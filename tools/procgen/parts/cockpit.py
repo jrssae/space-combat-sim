@@ -97,6 +97,7 @@ _WING_YAW_DEG = 2.0
 # How far a part stands proud of its surface, metres: a bezel's face, then the screen set into it; and how far a bezel reaches past its screen.
 _BEZEL_PROUD = 0.015
 _SCREEN_PROUD = 0.006
+_BACKING_LIFT = 0.002  # a screen's backing stands this far off its panel: in one plane they flicker (M10-T79)
 _BEZEL_GROW = 0.022
 _OCTAGON_SIZE = (0.375, 0.285)
 _OCTAGON_CORNER = 0.08
@@ -172,6 +173,9 @@ def cockpit_screens(spec: CockpitSpec, eye: tuple[float, float, float] | np.ndar
     }
 
 
+_MIRROR = np.array([-1.0, 1.0, 1.0])
+
+
 # --- the mesh --------------------------------------------------------------------------------------------------------------
 class _Shell:
     """Polygons mirrored or not, each facing the eye."""
@@ -184,7 +188,14 @@ class _Shell:
         self.builder.poly(pts, material, -pts.mean(axis=0))
 
     def both(self, points: list[np.ndarray] | np.ndarray, material: Material) -> None:
-        self.poly(points, material, 1.0)
+        """The polygon on the left and its mirror on the right, cut into the same triangles: a bent polygon (the struts' faces) folds
+        along the diagonal its fan starts from, so cut apart the two sides would not match."""
+        left = np.asarray(points, dtype=float) * _MIRROR
+        normal = sum(np.cross(left[k] - left[0], left[k + 1] - left[0]) for k in range(1, len(left) - 1))
+        if float(normal @ -left.mean(axis=0)) < 0.0:
+            left = left[::-1]
+        right = np.concatenate([left[:1], left[:0:-1]]) * _MIRROR
+        self.builder.poly(right, material, -right.mean(axis=0))
         self.poly(points, material, -1.0)
 
     def bar(self, p: np.ndarray, q: np.ndarray, across: np.ndarray, out: np.ndarray, width: float, height: float, material: Material) -> None:
@@ -289,7 +300,7 @@ def _surround(s: _Shell, screen: dict, sign: float, dark: Material, metal: Mater
     """The screen's backing, a thin rim, then a raised bezel. The screen sits just below the bezel's face, so it reads as built in."""
     normal = np.array(screen["normal"])
     below = -normal * _SCREEN_PROUD
-    s.poly(np.array(_outline(screen, 0.0)) + below, dark, sign)
+    s.poly(np.array(_outline(screen, 0.0)) + below + normal * _BACKING_LIFT, dark, sign)
     inner, lit, outer = _outline(screen, 0.0), _outline(screen, 0.004), _outline(screen, _BEZEL_GROW)
     count = len(inner)
     face = normal * (_BEZEL_PROUD - _SCREEN_PROUD)
@@ -353,7 +364,9 @@ def _sills(s: _Shell, spec: CockpitSpec, style: Style) -> None:
     aft_inner = on_sill(spec.tub_x, spec.aft)
     elbow = on_sill(spec.tub_x, -_TUB_FORWARD_D)
     s.both([knee, far, pillar], sill_mat)
-    s.both([pillar, aft_outer, aft_inner, elbow, knee], sill_mat)
+    # The pillar is the sill's one inward corner: fanned from anywhere else, the sill's faces fold over the front piece and flicker.
+    for a, b in ((aft_outer, aft_inner), (aft_inner, elbow), (elbow, knee)):
+        s.both([pillar, a, b], sill_mat)
 
     # The panel behind the side screen, from behind the strut to the sill and on down to the floor. Its inner edge lies behind the octagon's panel.
     inner_top = _on(spec, 185.0, -172.0, wing)
@@ -393,7 +406,7 @@ def _shell_walls(s: _Shell, spec: CockpitSpec, style: Style) -> None:
     bar_near, bar_far = 0.288, 0.298
     bar_low = spec.bar_y_px * bar_far / spec.focal_px
     bar_high = 0.31
-    z_front = -bar_near - 0.005
+    z_front = -bar_near  # meets the bar's face: run on under the bar, it shares the bar's under face's plane and flickers
     s.poly([np.array([-w, c, z_front]), np.array([w, c, z_front]), np.array([w, c, a]), np.array([-w, c, a])], dark)
     for x0, x1 in ((0.10, 0.42), (0.50, 0.68)):
         s.both([np.array([x0, c - 0.004, -0.24]), np.array([x1, c - 0.004, -0.24]), np.array([x1, c - 0.004, 0.14]), np.array([x0, c - 0.004, 0.14])], metal)

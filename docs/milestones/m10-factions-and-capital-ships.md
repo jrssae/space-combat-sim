@@ -2243,6 +2243,37 @@ On top of it:
   Before and after (sun into each bay, one shut door): `references/screenshots/M10-T72 interior layer/before_after_sheet.png`;
   judging the look is (H).
 
+### M10-T79 The Starfury cockpit's flicker
+
+- **Done notes (in progress until the maintainer closes it).** `core/coplanar.py` compares parts, and the cockpit interior is
+  one mesh: between parts (hull and interior) it found nothing, before or after. The flicker was inside the interior, found
+  per triangle (`tests/coplanar_checks.py`) with a 1 mm plane, the pilot's eye being under a metre away.
+- **Interior (`parts/cockpit.py`), 17 overlapping pairs to 0:** each screen's backing lay in its panel's plane (the octagon on
+  the console, the side screens on the wing panels) and now stands 2 mm off it (`_BACKING_LIFT`); the sill's fan from its
+  knee folded over the front piece, now fanned from the pillar, its inward corner; the ceiling ran 5 mm on under the bar's
+  under face, 0.3 mm apart, and now meets the bar's face. The deliberate 2 to 18 mm reliefs stay (76 pairs at the capitals'
+  1 cm plane, 75 before).
+- **The right V strut (maintainer's follow-up):** its faces are bent quads (the rails lie at different depths), and
+  `_Shell.both` cut the right one along the other diagonal, as the mirror reverses the winding; so the right strut folded
+  into a smooth wedge over its recessed panels. `both` now cuts the right side as the left's exact mirror; the left is
+  unchanged, and rays from the eye find both sides alike. Close-up: `struts_closeup.png`.
+- **Outside (`parts/starfury.py`), the struts, 156 pairs (42 / 36 a strut) to 0:** the deck and brace plates ran 2 cm into the
+  beam at full size, in its planes; they now tuck 1 cm inside it (`_into_beam`). The beam's slotted end caps folded over
+  themselves as centroid fans; `section_loft(ear_caps=True)` clips them into ears instead. Every hull part is clear;
+  34 428 triangles became 34 732.
+- **90 % rule:** `compare.py references/EA_STARFURY_fighter.stl starfury_aurora --length 9.85 --right=-x --up=+z --aft=+y
+  --model-offset=0,0,-4.93`, before and after alike: top 0.956, side 0.948, front 0.873, sizes within 0.2 %. The front was
+  0.87 already (`docs/assets-starfury.md`); this task does not move it.
+- **Tests:** `tools/procgen/tests/test_starfury_flicker.py` (interior alone and with the cockpit's hull faces at 1 mm,
+  interior against the hull parts round it, both struts, the slotted cap's area); it fails on the old generator. In the
+  staged copy (`scratch_project.sh t79 --staged`, Starfury rebuilt, imported): Python 110 tests OK (`test_starfury_flicker`,
+  `test_cockpit`, `test_starfury_parts`, `test_starfury_aurora`, `test_coplanar_overlaps`, `test_capital_paint`); GUT 8 files
+  (`test_cockpit_screens`, `test_ship_scene`, `test_ship_nodes`, `test_camera_rig`, `test_textured_hull`, `test_livery_hull`,
+  `test_fighter_texture_sets`, `test_debris_pool`), 116 of 116 passing.
+- **Shots** (oscar, R9 280X, Forward+, overlay off; `look` front, console, left, right, aft, up): before from the planning
+  commit's generator, after from the staged copy, both in scratch projects; `references/screenshots/M10-T79 cockpit flicker/`
+  (`before_*`, `after_*`, `*_sheet.jpg`, `struts_closeup.png`). A still cannot show flicker; judging it in flight is (H).
+
 ### M10-T43 to T47 Mechanics, sounds, bench, scenarios and performance
 
 - **T43 The special mechanics:** AC11, built exactly as T04's D12.11 says; a behaviour it does not cover goes to the
