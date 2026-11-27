@@ -394,6 +394,18 @@ impl ScsSimCore {
         }
     }
 
+    /// The player's orders for `body` (M10-T77): `target` the body to attack (0 none) with `part` the kind of part to aim at
+    /// there (`capital_brain::PART_*`, 0 its own aim), and `out` a jump out (it withdraws as its brain would, asking for an exit).
+    #[func]
+    fn capital_set_orders(&mut self, body: i64, target: i64, part: i64, out: bool) {
+        if let Some(i) = self.capitals.index_of(body) {
+            let s = &mut self.capitals.rows[i].entry.status;
+            s.ordered = target.max(0);
+            s.ordered_part = u8::try_from(part).unwrap_or(0);
+            s.ordered_out = out;
+        }
+    }
+
     /// Which of `body`'s mounts and points still work, one byte each in `capital_add`'s order.
     #[func]
     fn capital_set_works(&mut self, body: i64, mounts: PackedByteArray, points: PackedByteArray) {
@@ -545,7 +557,8 @@ impl ScsSimCore {
     }
 
     /// `body`'s brain as the console and tests read it: `[state, target body, aim (or null), attitude, thinks, mode, exit,
-    /// withdraw asked, order body, hostile fighters and warships within its launch reach, launching]`; empty without one.
+    /// withdraw asked, order body, hostile fighters and warships within its launch reach, launching, the player's ordered
+    /// target, its part and jump out (M10-T77)]`; empty without one.
     #[func]
     fn capital_brain_state(&self, body: i64) -> VarArray {
         let mut out = VarArray::new();
@@ -564,6 +577,9 @@ impl ScsSimCore {
             out.push(&i64::from(m.threat_fighters).to_variant());
             out.push(&i64::from(m.threat_warships).to_variant());
             out.push(&row.entry.status.launching.to_variant());
+            out.push(&row.entry.status.ordered.to_variant());
+            out.push(&i64::from(row.entry.status.ordered_part).to_variant());
+            out.push(&row.entry.status.ordered_out.to_variant());
         }
         out
     }

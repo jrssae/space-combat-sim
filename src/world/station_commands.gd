@@ -1,5 +1,5 @@
 class_name StationCommands
-extends Node
+extends CommsOrders
 ## Babylon 5's commands (M8-T34, maintainer 2026-11-19): with the station selected as the target (an ally), the comms menu shows
 ## these instead of the wing orders. They go to the station, any pilot may give them, and Control answers each on the comms
 ## panel. Main's child; the work itself is the station's own systems':
@@ -12,7 +12,7 @@ extends Node
 ## - **Shelter civilians** on/off: `StationTraffic.set_shelter`.
 ## - **Sitrep**: the station's damaged sections, the wings out, raiders near it and the grid's state.
 ##
-## Console: command `stationcmd`, provider `station_cmd`.
+## Console: command `stationcmd`, provider `station_cmd`. The comms panel, the answers' data and the toggles are `CommsOrders`'.
 
 const DATA_PATH: String = "res://data/station/commands.json"
 const PROVIDER: StringName = &"station_cmd"
@@ -22,21 +22,10 @@ const PAYLOAD_PREFIX: String = "station:"
 const COMMANDS: Array[StringName] = [&"launch", &"recall", &"grid", &"support", &"shelter", &"sitrep"]
 const LAUNCH_ALL: String = "all"
 
-var main: Main = null
 var cover_radius_m: float = 2000.0
 var raider_scan_km: float = 30.0
-## Control's answers by key (`data/station/commands.json`).
-var lines: Dictionary = {}
 ## Covering fire asked for and not yet ended.
 var support_on: bool = false
-## Commands carried out, and Control's last answer (for the console and tests).
-var given: int = 0
-var last_line: String = ""
-## Control's answers when no mission runs: its own queue, shown by its own panel.
-var queue: DialogQueue = DialogQueue.new()
-
-var _book: DialogBook = DialogBook.new()
-var _panel: CommsPanel = null
 
 
 ## The comms menu's page of station commands, given the grid's, covering fire's and the shelter's state now.
@@ -63,21 +52,12 @@ static func is_payload(payload: Variant) -> bool:
 func _ready() -> void:
 	name = "StationCommands"
 	_load_data()
-	var speakers: Dictionary = DialogBook._read_json(DialogBook.SPEAKERS_PATH)
-	if String(speakers["error"]).is_empty():
-		_book.add_speakers(speakers["data"], DialogBook.SPEAKERS_PATH)
-	_panel = CommsPanel.new()
-	add_child(_panel)
-	_panel.bind(queue, _book, main.audio if main != null else null)
+	_setup_comms()
 	_register_console()
 
 
-func _exit_tree() -> void:
-	DebugConsole.registry.unregister_owner(self)
-
-
 func _physics_process(delta: float) -> void:
-	queue.tick(delta)
+	super(delta)
 	# Covering fire follows the player's ship (a respawn is a new body); it ends with the pilot.
 	if support_on and _grid() != null:
 		var ship: Ship = main.ship if main.player_alive else null
@@ -146,7 +126,7 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 		_:
 			return {"ok": false, "lines": PackedStringArray(["no station command '%s' (%s)" % [command, ", ".join(COMMANDS)]])}
 	for text: String in said:
-		_say(text)
+		_say(&"station_cmd", SPEAKER, text)
 	given += 1
 	return {"ok": ok, "lines": said}
 
@@ -242,37 +222,8 @@ func _grid() -> StationGrid:
 	return s.grid if s != null and s.grid != null and is_instance_valid(s.grid) else null
 
 
-# `on`/`off` set a toggle; anything else flips it from `now`.
-static func _flip(arg: String, now: bool) -> bool:
-	match arg.to_lower():
-		"on":
-			return true
-		"off":
-			return false
-	return not now
-
-
-func _text(key: String, fill: Dictionary = {}) -> String:
-	return str(lines.get(key, key.to_upper())).format(fill)
-
-
-# Control's line on the comms panel: the mission's when one runs (one panel, one queue), else this node's own.
-func _say(text: String) -> void:
-	last_line = text
-	var line := DialogBook.Line.new(&"station_cmd", SPEAKER, text)
-	var api: MissionApi = main.mission.api if main.mission != null else null
-	if api != null:
-		api.dialog.say(line)
-	else:
-		queue.say(line)
-
-
 func _load_data() -> void:
-	var read: Dictionary = DialogBook._read_json(DATA_PATH)
-	if not String(read["error"]).is_empty() or not read["data"] is Dictionary:
-		push_error("StationCommands: %s" % read["error"])
-		return
-	var data: Dictionary = read["data"]
+	var data: Dictionary = _read_data(DATA_PATH, "StationCommands")
 	cover_radius_m = float(data.get("cover_radius_m", cover_radius_m))
 	raider_scan_km = float(data.get("raider_scan_km", raider_scan_km))
 	lines = data.get("lines", {})

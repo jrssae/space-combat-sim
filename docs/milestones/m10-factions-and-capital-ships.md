@@ -424,7 +424,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T74 | A | Apply the new seam and plating defaults to the existing hulls (Q69): remove T73's pins hull by hull (fighters, raiders, civilians, capitals, B5 and the other stations), rebuild, before/after sheets at 30 m and 150 m for the maintainer, tests, CI asset time unchanged | T73 | Opus | not started |
 | T75 | D | Beam hit landing in Rust (Q70): the per-tick beam hits (damage by section, mounts, subsystems, reveal of a disguised shooter) applied in a native batch instead of one GDScript call per hit; events (destroyed sections, kills) still raised to GDScript once each; measured before/after with 32 sustained beams | T12, T08 | Opus | in progress |
 | T76 | C | Blast landing in Rust (Q70): a blast's reach, falloff damage, push and section hits applied natively in one batch (fighters, capitals by section, stations, mines), including chain reactions (a blast setting off mines and other death blasts) resolved in the core in order; GDScript gets the resulting events once each; measured before/after with a capital dying beside a minefield and a fighter group | T09, T15 | Opus | in progress |
-| T77 | E | Orders for an allied capital (Q74, Q100): with an allied capital as the target, the comms menu shows its orders instead of the wing's, as Babylon 5's (`StationCommands`, M8-T34): attack my target (a ship or a subsystem kind), launch a wing (a ring of its wings, or all) and recall its fighters (carriers only), escort me, hold position, jump out (classes that open their own point, Q22) and a sitrep (damage, wings out, threats near); its captain answers on the comms panel; console command and provider; tests | T16, T17 | Opus | not started |
+| T77 | E | Orders for an allied capital (Q74, Q100): with an allied capital as the target, the comms menu shows its orders instead of the wing's, as Babylon 5's (`StationCommands`, M8-T34): attack my target (a ship or a subsystem kind), launch a wing (a ring of its wings, or all) and recall its fighters (carriers only), escort me, hold position, jump out (classes that open their own point, Q22) and a sitrep (damage, wings out, threats near); its captain answers on the comms panel; console command and provider; tests | T16, T17 | Opus | in progress |
 | T78 | E | The target box's wireframe for every ship (Q74): a small, simplified wireframe of the target made from the ship's own model (decimated, polygons and detail removed), seen still from in front and above (no turn), its damage drawn per subsystem (as the raiders' today, by T65's rules); every finished ship has one (a hull checklist line); the Starfury (the player's own damage view), raider and Babylon 5 drawings (`Silhouette`) replaced by ones made the same way from their models | T65, T18 | Opus | not started |
 | T79 | A | The Starfury cockpit's flicker (Q74): overlapping faces in the model flicker in the interior view; found with `core/coplanar.py` (T67) and set apart as T67 did the capitals', the cockpit and interior parts first; the outside keeps the 90 % rule; before and after shots from the cockpit camera | - | Opus | in progress |
 | T80 | G | ITF review (Q75): read https://gitlab.com/croxis/itf (a git clone works through the proxy; the GitLab API may not) for ideas (gameplay, flight, AI, missions, UI) and sounds; a short report to the maintainer, each idea with where it would fit (task or milestone) and each sound with its licence and whether it may be used in a GPL-3.0 fan project (`DISCLAIMER.md`: no official franchise assets, ever); nothing copied into the repo without the maintainer's OK and an entry in `docs/third-party.md` | - | Sonnet | in progress |
@@ -1729,6 +1729,42 @@ Q73, Q93; `docs/architecture.md` §22.11). Done notes (in progress until the mai
   cargo 409, clippy clean in the touched files, compile check 1 160 scripts; GUT 238 of 238 (`test_carrier_launch` 7,
   `test_carrier_launch_threads` 1, `test_hangar_rules` 10, and the neighbours and opted-out files).
 - **Open.** (1) and (2) settled (above). (3) The Nova's lift is a plate and a dark well drawn over the hall's floor; the hull mesh is not cut. (4) The Omega's craft appear at its hall's back (no lift or hangar deck); craft aboard are not drawn. (5) A returning craft may meet the hull on T19's way round. (6) The bench's stand-in launches stay until T45. (7) Faction fighters not built yet (Frazi, Nial, Sky Serpent, ...) are skipped by `stock_from_loadout`. (8) Settled: the rows place the bodies natively. Judging the look is (H).
+
+### M10-T77 Orders for an allied capital
+
+With an allied capital as the target, the comms menu shows its orders instead of the wing's, as Babylon 5's (M8-T34;
+`docs/architecture.md` §22.15). Done notes (in progress until the maintainer closes it):
+
+- **What it is.** `CapitalOrders` (Main's child, `src/capital/capital_orders.gd`, lines in `data/capitals/orders.json`) gives the
+  ring under the ship's name: ATTACK (the last target the player selected before the capital, with the subsystem kind picked on
+  it), LAUNCH WING (a ring of its wings by callsign, and ALL) and RECALL for carriers, ESCORT (me), HOLD POSITION, JUMP OUT for
+  hulls that open their own point (Q22), SITREP (hull and systems lost, wings out, hostile fighters and warships within 15 km).
+  The captain answers on the comms panel under the ship's name. `StationCommands` and it share a small base, `CommsOrders`.
+- **The rule (Q100).** `CapitalOrderRule`: renegades (a faction broadcasting another's transponder, by its true faction) never;
+  Earth Alliance always; any other faction by the mission's word (`MissionApi.set_capital_orders`), else the scenario's
+  (`capital_orders: {faction: bool}`), else its relation to the player (friendly yes, neutral or hostile no).
+- **Native.** Attack and jump out go through the brain's seam: `capital_set_orders(body, target, part, out)` puts them in the
+  entry's `Status`; `targets::ordered` takes the ordered target before the brain's own pick, aimed at the ordered kind's nearest
+  reachable part (`aim::aim_at_kind`); `out` makes it withdraw on a whole hull (its exit search as when hurt). Escort is the
+  brain's charge, hold is `set_course`. Inert without orders: 1 and 6 threads and the parity recordings unchanged.
+- **Hangar.** `CapitalHangar.launch_wing(index)` launches a chosen wing; a wing's craft take that wing's callsign (before, the
+  callsign counted wings sent over every fight). A recall order turns the hangar's own launches off until the next launch order.
+- **Tests (staged copy, GUT_SLOW).** Cargo 431 (new: `capital_brain` 3: an ordered target first at any range, the ordered kind's
+  aim, an ordered jump), clippy nothing in the touched files; compile check 1 199 scripts clean. GUT new: `test_capital_order_rule`
+  5, `test_capital_order_page` 4, `test_capital_orders` 5 (the menu by the rule, attack to the brain, a Nova's picked wing and
+  recall, escort, hold and jump through its own point, the sitrep and the captain), all passing. Kept green: `test_station_commands`
+  9, `test_station_command_page` 4, `test_comms_menu_input`, `test_comms_menu`, `test_comms_panel`, `test_console_command_list`,
+  `test_scenario_loader`, `test_hangar_rules`, `test_capital_brain` 8, `test_capital_brain_threads` 1, `test_capital_helm_parity`,
+  `test_carrier_launch_threads` 1, `test_capital_far_fleet`, `test_capital_far_helm`, `test_brain_parity`,
+  `test_brain_think_parity`, `test_carrier_logic` 23, `test_strike_carrier` 24, `test_core_threads`, `test_carrier_launch` 7
+  (the Omega, Nova and Hyperion built in the copy; oscar's shared Hyperion is stale). `test_sim_core`'s recorded flight step and `test_flight_parity_fight` fail the same on a HEAD-only copy on oscar (its shared
+  fighter assets), not from this change.
+- **GPU** (oscar, Forward+, 960x540): the ring with the Agamemnon targeted, its launch ring and the captain's sitrep on the panel,
+  `references/screenshots/M10-T77 capital orders/` (judging the look is (H)).
+- **Open.** (1) A disguised renegade capital (Q55) is judged by its true faction, so the player sees the wing orders where an
+  Earth Alliance capital would show its own: the menu gives the disguise away. (2) "Attack my target" means the target selected
+  last before the capital (the menu needs the capital selected). (3) A fighter as the ordered target is chased at the capital's
+  main range like a warship. (4) A recall holds the hangar's own launches until the next launch order.
 
 ### M10-T49 The player at a capital's helm
 

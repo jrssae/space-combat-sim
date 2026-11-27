@@ -9,6 +9,8 @@
 //!   while its hangar launches, and counts the hostiles within reach for it (`launch`).
 //! - **Targets** (`targets`): `threat x value / time_to_kill` with the faction's doctrine weights; anti-capital mounts take
 //!   it, with a subsystem to aim at when outgunned or when a withdrawing target is to be crippled.
+//! - **The player's orders** (M10-T77): a target its orders name (and the kind of part to aim at there) comes before its own
+//!   pick, and an ordered jump sends it out as a withdraw does.
 //!
 //! Engine-free (the guard in test_sim_core reads this file): plain rows and numbers in, plain numbers out. No randomness:
 //! the same frozen rows give the same answers on any thread.
@@ -63,6 +65,18 @@ pub const POINT_REACTOR: u8 = 2;
 pub const POINT_BRIDGE: u8 = 3;
 pub const POINT_MAGAZINE: u8 = 4;
 pub const POINT_SECTION: u8 = 5;
+
+/// The kind of part an attack order aims at (`Status.ordered_part`, M10-T77; `CapitalSubsystems`' kinds): none (the brain's
+/// own aim), the bridge, the reactor, the engines, the bays, the turrets (fixed guns and interceptors with them), the beams
+/// and the missile launchers.
+pub const PART_NONE: u8 = 0;
+pub const PART_BRIDGE: u8 = 1;
+pub const PART_REACTOR: u8 = 2;
+pub const PART_ENGINES: u8 = 3;
+pub const PART_BAYS: u8 = 4;
+pub const PART_TURRETS: u8 = 5;
+pub const PART_BEAMS: u8 = 6;
+pub const PART_MISSILES: u8 = 7;
 
 /// What the withdraw's exit search found (`Status.exit`): not asked yet, an exit to fly to, or none (it fights on).
 pub const EXIT_UNKNOWN: u8 = 0;
@@ -260,6 +274,11 @@ pub struct Status {
     pub exit_at: [f64; 3],
     /// Its hangar is launching (M10-T17): it holds its course.
     pub launching: bool,
+    /// The player's orders (M10-T77): the body to attack (0 none) and the kind of part to aim at there (`PART_*`), and a jump
+    /// out (it withdraws whatever its state).
+    pub ordered: i64,
+    pub ordered_part: u8,
+    pub ordered_out: bool,
 }
 
 impl Default for Status {
@@ -273,6 +292,9 @@ impl Default for Status {
             exit: EXIT_UNKNOWN,
             exit_at: [0.0; 3],
             launching: false,
+            ordered: 0,
+            ordered_part: PART_NONE,
+            ordered_out: false,
         }
     }
 }
@@ -456,14 +478,15 @@ fn think_one<F: Fn(i64) -> i64>(
     }
     let own_ix = rows.faction_ix[r];
     (memory.threat_fighters, memory.threat_warships) = launch::threats(job, spec, rows, row_of, r, own_ix);
-    let pick = targets::choose(job, spec, &memory, rows, row_of, r, own_ix);
+    let pick = targets::ordered(job, spec, &e.status, rows, row_of, r, own_ix)
+        .or_else(|| targets::choose(job, spec, &memory, rows, row_of, r, own_ix));
     memory.target = pick.map_or(0, |p| p.body);
     memory.aim = pick.and_then(|p| p.aim);
     let position = rows.positions[r];
     let basis = rows.bases[r];
     let own_v = add(rows.velocities[r], job.rest);
     // The state: orders first, then a withdraw, an escort's screen, a fight, else it holds its course.
-    let wants_out = withdraw_due(&e.status, rows.hull_fraction[r], t);
+    let wants_out = e.status.ordered_out || withdraw_due(&e.status, rows.hull_fraction[r], t);
     let can_leave = e.status.exit != EXIT_NONE;
     memory.state = if e.status.mode == MODE_HELD {
         STATE_HOLD

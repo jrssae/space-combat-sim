@@ -8012,3 +8012,32 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   first. The full hull's window lights show as sharp dots at range (tiny triangles caught at pixel centres); the far atlas spreads
   them into a faint glow of the same light. The raider carrier (112 m, a stand-in until T45) needs none: the importer's levels
   already take it from 10.4 k to 1.3 k at 15 km. No intermediate level yet (the maintainer's call, after T68's Omega).
+
+### 22.16 Orders for an allied capital (T77, Q74, Q100)
+
+```
+src/capital/capital_orders.gd      CapitalOrders (Main's child): the page, the orders, the captain's answers, `capcmd`, `capital_orders`
+src/capital/capital_order_rule.gd  CapitalOrderRule, pure: who takes the player's orders (Q100)
+src/hud/comms_orders.gd            CommsOrders: the base it shares with StationCommands (the comms panel, data lines, `_say`)
+data/capitals/orders.json          the captain's lines and the sitrep's reach
+```
+
+- **The menu.** With a capital that takes the player's orders selected, `CommsMenuDirector` opens its page under its name instead
+  of the wing orders (as Babylon 5's, §18.22, M8-T34): ATTACK, LAUNCH WING (a ring of its wings by callsign, and ALL) and RECALL
+  for carriers, ESCORT, HOLD POSITION, JUMP OUT for hulls that open their own point (Q22, `can_open_jump_point`), SITREP.
+- **The rule** (Q100, `CapitalOrderRule`). Renegades (a faction broadcasting another's transponder, judged by its true faction)
+  never take orders; Earth Alliance capitals always do; any other faction by the mission's word (`MissionApi.set_capital_orders`),
+  else the scenario's (`capital_orders: {faction: bool}`), else its relation to the player (friendly yes, neutral or hostile no).
+- **Attack my target.** The target the player selected last before the capital, with the subsystem kind picked on it (Q60), goes
+  to the native brain: `ScsSimCore.capital_set_orders(body, target, part, out)` puts it in the entry's `Status`, and at each
+  think `targets::ordered` takes it before its own pick (any range or kind, while it is in the rows, alive and hostile as the
+  ship sees it), aimed at the ordered kind's nearest reachable part (`aim::aim_at_kind`), else the brain's own aim. A target that
+  dies drops the order. One tick behind, on the frozen rows, like every brain answer.
+- **The rest.** Launch and recall through `CapitalHangar` (`launch_wing(index)`, its wing's own callsign; a recall turns its
+  `auto` off until the next launch order). Escort is the brain's charge (the player's ship, followed across a respawn). Hold
+  is `set_course` at the World's rest. Jump out sets the order's `out`: the brain withdraws as when hurt (`EVENT_WITHDRAW`,
+  `CapitalBrains.withdraw`, a carrier recovering first); refused while its jump drive charges. A hulk answers "no power" to
+  all but the sitrep (hull and systems lost, wings out, hostile fighters and warships within 15 km).
+- **The captain** speaks on the comms panel (the mission's when one runs) as a speaker made for the ship: its name as the
+  callsign, its faction's colour.
+- **Console.** `capcmd <attack|launch|recall|escort|hold|jump|sitrep|allow>`; provider `capital_orders` (`info.md`).

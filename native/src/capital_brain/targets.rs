@@ -6,8 +6,8 @@ use godot::builtin::Vector3;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, Rows};
 use crate::v3::{length, sub};
 
-use super::aim::aim;
-use super::{CapitalJob, CapitalSpec, Memory, ignored, is_warship_row, range_sq};
+use super::aim::{aim, aim_at_kind};
+use super::{CapitalJob, CapitalSpec, Memory, PART_NONE, Status, ignored, is_warship_row, range_sq};
 
 // A hull the brain has no entry for (a station, a stand-in): its threat in dps, its worth and hull points per metre of
 // radius.
@@ -83,6 +83,42 @@ pub fn choose<F: Fn(i64) -> i64>(
     let (_, mut pick) = best?;
     if let Some(other) = job.entry_of(pick.body) {
         pick.aim = aim(spec, &other.spec, other.memory.state, rows, r, pick.row, t.outgunned_ratio);
+    }
+    Some(pick)
+}
+
+/// The target the player's orders name for capital `spec` at row `r` (M10-T77), whatever its range or kind, while it is in the
+/// rows, alive and hostile to the ship as it sees it; its aim the ordered kind of part when one stands, else the brain's own.
+/// None without such an order (the brain then picks its own).
+pub fn ordered<F: Fn(i64) -> i64>(
+    job: &CapitalJob,
+    spec: &CapitalSpec,
+    status: &Status,
+    rows: &Rows,
+    row_of: &F,
+    r: usize,
+    own_ix: u32,
+) -> Option<Pick> {
+    if status.ordered == 0 {
+        return None;
+    }
+    let j = usize::try_from(row_of(status.ordered)).ok().filter(|&j| j < rows.positions.len())?;
+    if j == r || ignored(rows, j) || rows.is_part_of(j, spec.body) || !job.hostile(rows, own_ix, j) {
+        return None;
+    }
+    let mut pick = Pick {
+        body: status.ordered,
+        row: j,
+        range_m: f64::from(length(sub(rows.positions[j], rows.positions[r]))),
+        aim: None,
+    };
+    if let Some(other) = job.entry_of(pick.body) {
+        let wanted = if status.ordered_part == PART_NONE {
+            None
+        } else {
+            aim_at_kind(spec, &other.spec, status.ordered_part, rows, r, j)
+        };
+        pick.aim = wanted.or_else(|| aim(spec, &other.spec, other.memory.state, rows, r, j, job.tuning.outgunned_ratio));
     }
     Some(pick)
 }
