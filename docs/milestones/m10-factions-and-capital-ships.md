@@ -127,6 +127,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q98 | Agamemnon-pattern skin (2026-11-26) | The Omega's base skin is the **Agamemnon pattern** generated in code (Q83, Q87: the base colour wandering over big plates, darker patches at two or three sizes, a few proud plates, fine scratches; `styles/patch_skin.PatchSkin`, shared from the Asimov's), in the Omega's greys, **instead of the Hyperion mosaic** (overrides Q64 for the Omega; its paint layout stays: name board, hull letter, emblem, red fittings, warning stickers). It is the **default skin for every new hull**; the existing hulls move to it in T88. The Agamemnon files (Chris Kuhn's, Creative Commons per the maintainer) are a style reference only, never copied or sampled |
 | Q99 | Centauri shuttle and Minbari Flyer land in B5's main docking bay (2026-11-26) | Both join Babylon 5's steady civilian stream (the station run) and **land in the main docking bay**, arriving through the gate and leaving back out like the other docking civilians (replaces Q97's "not docking, flying out to the gate"). The Centauri shuttle's **wing fold is 110 degrees up** (was 72; `data/ships/wing_folds.json`; T17 keeps the animation): 5.7 m clear of the mouth level and centred, 3.6 m off by 2 m and 2 degrees, the tips 1.4 m apart over the spine. It folds on the approach, **finished before the mouth**, and spreads once clear after leaving (`station_bay` in the fold's data; `StationTraffic`); the Flyer docks as it flies (10.9 m clear). **Seeded picks:** both stay `traffic_only` with `docking: tunnel`, so `DockingPlan.tunnel_types()` and every scenario that does not pool them draw as before (`test_ship_catalog_recorded.gd` unchanged); only a scenario whose encounter pools list them (free flight) draws them for the bay (`tunnel_types(pools)`), so only free flight's own run draws change |
 | Q100 | Who takes the player's orders (T77, 2026-11-27) | **Earth Alliance capitals that are not renegades always comply** with the player's orders. Another faction's capital gets the orders menu or not by **that mission's faction relations**: by default an allied faction's capital takes orders and a neutral or hostile one does not, and a scenario or mission can set it per faction. Renegades never take orders from the player |
+| Q101 | Orders for an allied capital, T77's open points (2026-11-27) | (1) A **disguised renegade** capital shows the orders menu as its disguise would; its captain acknowledges but quietly does not comply. (2) **"Attack my target"** is the player's **current** target, followed live; the capital attacks only **hostile** targets the player selects, and while none is selected (the capital itself right after the order, too) the hostile **nearest to itself**. (3) A **fighter target** is still the capital's; guns that cannot bear on it keep firing at the nearest hostile. (4) After a **recall**, the carrier launches on its own again only for a **new threat**: more hostile fighters or warships within its launch reach than the fewest since the recall (a hostile not counted then has come in) |
 
 ## The hulls
 
@@ -1733,11 +1734,10 @@ Q73, Q93; `docs/architecture.md` §22.11). Done notes (in progress until the mai
 ### M10-T77 Orders for an allied capital
 
 With an allied capital as the target, the comms menu shows its orders instead of the wing's, as Babylon 5's (M8-T34;
-`docs/architecture.md` §22.15). Done notes (in progress until the maintainer closes it):
+`docs/architecture.md` §22.16). Done notes (in progress until the maintainer closes it):
 
 - **What it is.** `CapitalOrders` (Main's child, `src/capital/capital_orders.gd`, lines in `data/capitals/orders.json`) gives the
-  ring under the ship's name: ATTACK (the last target the player selected before the capital, with the subsystem kind picked on
-  it), LAUNCH WING (a ring of its wings by callsign, and ALL) and RECALL for carriers, ESCORT (me), HOLD POSITION, JUMP OUT for
+  ring under the ship's name: ATTACK (the player's target, Q101 below), LAUNCH WING (a ring of its wings by callsign, and ALL) and RECALL for carriers, ESCORT (me), HOLD POSITION, JUMP OUT for
   hulls that open their own point (Q22), SITREP (hull and systems lost, wings out, hostile fighters and warships within 15 km).
   The captain answers on the comms panel under the ship's name. `StationCommands` and it share a small base, `CommsOrders`.
 - **The rule (Q100).** `CapitalOrderRule`: renegades (a faction broadcasting another's transponder, by its true faction) never;
@@ -1757,15 +1757,25 @@ With an allied capital as the target, the comms menu shows its orders instead of
   `test_scenario_loader`, `test_hangar_rules`, `test_capital_brain` 8, `test_capital_brain_threads` 1, `test_capital_helm_parity`,
   `test_carrier_launch_threads` 1, `test_capital_far_fleet`, `test_capital_far_helm`, `test_brain_parity`,
   `test_brain_think_parity`, `test_carrier_logic` 23, `test_strike_carrier` 24, `test_core_threads`, `test_carrier_launch` 7
-  (the Omega, Nova and Hyperion built in the copy; oscar's shared Hyperion is stale). `test_sim_core`'s recorded flight step and `test_flight_parity_fight` fail the same on a HEAD-only copy on oscar (its shared
-  fighter assets), not from this change.
+  (the Omega, Nova and Hyperion built in the copy; oscar's shared Hyperion is stale). `test_sim_core`'s recorded flight step and `test_flight_parity_fight` fail the same on a HEAD-only copy (see Parity below).
 - **GPU** (oscar, Forward+, 960x540): the ring with the Agamemnon targeted, its launch ring and the captain's sitrep on the panel,
   `references/screenshots/M10-T77 capital orders/` (judging the look is (H)).
-- **Open.** (1) A disguised renegade capital (Q55) is judged by its true faction, so the player sees the wing orders where an
-  Earth Alliance capital would show its own: the menu gives the disguise away. (2) "Attack my target" means the target selected
-  last before the capital (the menu needs the capital selected). (3) A fighter as the ordered target is chased at the capital's
-  main range like a warship. (4) A recall holds the hangar's own launches until the next launch order.
-
+- **Q101 (2026-11-27).** (1) The menu follows the faction the player sees, the deed the true faction: a disguised renegade's
+  captain gives an ally's answer and nothing happens (`CapitalOrders.complies`); revealed, no menu. (2) ATTACK follows the
+  player's hostile target and its subsystem kind live (`_follow_target`, pushed on change); with none it takes the hostile
+  nearest to itself (native `ordered_attack`, `targets::nearest_hostile`). (3) A fighter order is every gun's that bears on it
+  (anti-fighter guns too); the others take the nearest hostile, class aside (`capital_gun_kernels::choose`; a warship order
+  unchanged). (4) `CapitalHangar.recall_and_hold`: no launches of its own until `HangarRules.new_threat` (more hostiles within
+  15 km than the fewest since the recall). Tests (staged copy): cargo 433 (new: `capital_brain` 1, the
+  nearest hostile; `capital_gun_kernels` 1, a fighter order and the spill-over; the old order test now orders a capital), clippy
+  nothing in the touched files; compile check 1 199 scripts; GUT `test_capital_orders` 6, `test_capital_order_rule` 6,
+  `test_hangar_rules` 11, `test_capital_order_page` 4, `test_console_command_list` 7, and 166 of 173 neighbours (gun, far fire,
+  brain, threads, parity, station and comms files) with the Hyperion's 4 tests failing and 1 pending on oscar's stale shared
+  Hyperion (they passed with one built in the copy before) and the two parity failures below.
+- **Parity (2026-11-27).** `test_sim_core`'s recorded flight step and `test_flight_parity_fight` fail the same (same digests) on
+  staged copies at `90a9a11d^` and at `90a9a11d`, each with its own native build: not T85's fix and not this task; they broke
+  earlier. No fixture re-recorded.
+- **Open.** Judging the look is (H).
 ### M10-T49 The player at a capital's helm
 
 Not needed here: moved to M11 (the maintainer, 2026-11-18), which plans it.

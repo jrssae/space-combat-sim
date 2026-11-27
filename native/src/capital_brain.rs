@@ -9,8 +9,9 @@
 //!   while its hangar launches, and counts the hostiles within reach for it (`launch`).
 //! - **Targets** (`targets`): `threat x value / time_to_kill` with the faction's doctrine weights; anti-capital mounts take
 //!   it, with a subsystem to aim at when outgunned or when a withdrawing target is to be crippled.
-//! - **The player's orders** (M10-T77): a target its orders name (and the kind of part to aim at there) comes before its own
-//!   pick, and an ordered jump sends it out as a withdraw does.
+//! - **The player's orders** (M10-T77, Q101): a target its orders name (and the kind of part to aim at there) comes before its
+//!   own pick; told to attack with no such target, it takes the hostile nearest to itself; an ordered jump sends it out as a
+//!   withdraw does.
 //!
 //! Engine-free (the guard in test_sim_core reads this file): plain rows and numbers in, plain numbers out. No randomness:
 //! the same frozen rows give the same answers on any thread.
@@ -274,10 +275,12 @@ pub struct Status {
     pub exit_at: [f64; 3],
     /// Its hangar is launching (M10-T17): it holds its course.
     pub launching: bool,
-    /// The player's orders (M10-T77): the body to attack (0 none) and the kind of part to aim at there (`PART_*`), and a jump
-    /// out (it withdraws whatever its state).
+    /// The player's orders (M10-T77, Q101): the body to attack (0 none) and the kind of part to aim at there (`PART_*`), whether
+    /// it attacks the hostile nearest to itself while that body is none or no hostile, and a jump out (it withdraws whatever its
+    /// state).
     pub ordered: i64,
     pub ordered_part: u8,
+    pub ordered_attack: bool,
     pub ordered_out: bool,
 }
 
@@ -294,6 +297,7 @@ impl Default for Status {
             launching: false,
             ordered: 0,
             ordered_part: PART_NONE,
+            ordered_attack: false,
             ordered_out: false,
         }
     }

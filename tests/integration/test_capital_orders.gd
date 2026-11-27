@@ -1,9 +1,10 @@
 extends GutTest
-## Orders for an allied capital (M10-T77, Q74, Q100) on the real main scene: with an Earth Alliance capital targeted the comms
-## menu shows its orders instead of the wing's (a renegade's never, another faction's by its relation or the scenario's word);
-## attack my target hands the player's last target and subsystem kind to its native brain; a carrier launches the wing picked
-## from the ring and recalls its fighters; escort, hold and jump out go to its brain and helm; the sitrep reports; the captain
-## answers on the comms panel under the ship's name; the console gives the same orders.
+## Orders for an allied capital (M10-T77, Q74, Q100, Q101) on the real main scene: with an Earth Alliance capital targeted the
+## comms menu shows its orders instead of the wing's (a disguised renegade's too, whose captain only says it complies; a revealed
+## one's never; another faction's by its relation or the scenario's word); attack follows the player's hostile target live, else
+## the hostile nearest the capital, a fighter included; a carrier launches the wing picked from the ring, recalls its fighters
+## and launches on its own again only for a new threat; escort, hold and jump out go to its brain and helm; the sitrep reports;
+## the captain answers on the comms panel under the ship's name; the console gives the same orders.
 
 const SPEED_UP: float = 4.0
 
@@ -71,6 +72,8 @@ func test_the_menu_shows_an_allied_capitals_orders_by_the_rule() -> void:
 	var narn: CapitalShip = _capital(&"ea_omega", &"narn", "GQUAN", 9000.0)
 	if ally == null or renegade == null or narn == null:
 		return
+	CapitalGuns.of(main.world).hold(renegade, true)  # a shot would give it away
+	CapitalBeams.of(main.world).hold(renegade, true)
 	await _press(InputAdapter.COMMS_MENU)
 	assert_eq(main.comms.menu.page_title(), "WING ORDERS", "nothing targeted: the wing orders")
 	await _press(InputAdapter.RADIAL_BACK)
@@ -81,8 +84,19 @@ func test_the_menu_shows_an_allied_capitals_orders_by_the_rule() -> void:
 	assert_eq(_read("comms_menu.entries"),
 			PackedStringArray(["attack", "launch wing", "recall", "escort", "hold position", "jump out", "sitrep"]))
 	await _press(InputAdapter.RADIAL_BACK)
+	# Q101: a disguised renegade shows its orders as an Earth Alliance capital would; its captain acknowledges and does nothing.
 	await _select("BLACK OMEGA")
-	assert_false(main.capital_orders.targeted(), "a renegade never takes orders, whatever it broadcasts")
+	assert_true(main.capital_orders.targeted(), "it passes for the Earth Alliance")
+	renegade.release_helm()
+	assert_true(_run("capcmd escort").ok)
+	assert_eq(main.capital_orders.last_line, "COPY. WE'LL COVER YOU", "the captain says it will")
+	assert_false(_read("capital_orders.complied"), "but does not")
+	assert_false(renegade.has_meta(&"capital_charge"), "no escort")
+	assert_true(_run("capcmd attack").ok)
+	assert_eq(_read("capital_orders.attacking"), 0, "no attack")
+	renegade.targetable.reveal()
+	await _ticks(1)
+	assert_false(main.capital_orders.targeted(), "revealed, a renegade never takes orders")
 	await _press(InputAdapter.COMMS_MENU)
 	assert_eq(main.comms.menu.page_title(), "WING ORDERS")
 	await _press(InputAdapter.RADIAL_BACK)
@@ -97,39 +111,60 @@ func test_the_menu_shows_an_allied_capitals_orders_by_the_rule() -> void:
 	assert_true(main.capital_orders.targeted())
 
 
-func test_attack_my_target_hands_the_last_target_to_its_brain() -> void:
+func test_attack_follows_the_players_hostile_target_live_else_the_nearest_hostile() -> void:
 	var ally: CapitalShip = _capital(&"ea_omega", Factions.EARTH_ALLIANCE, "AGAMEMNON", 3000.0)
-	var foe: CapitalShip = _capital(&"ea_omega", Factions.RAIDERS, "SCAVENGER", 7000.0)
-	if ally == null or foe == null:
-		return
-	CapitalGuns.of(main.world).hold(ally, true)
-	CapitalBeams.of(main.world).hold(ally, true)
-	await _select("AGAMEMNON")
-	assert_false(_run("capcmd attack").ok, "nothing designated yet")
-	assert_eq(main.capital_orders.last_line, "NEGATIVE, DESIGNATE A TARGET FIRST")
-	await _select("SCAVENGER")
-	assert_true(main.ship.targeting.select_subsystem("engines"), "its engines picked (Q60)")
-	await _ticks(1)
-	await _select("AGAMEMNON")
-	assert_eq(_read("capital_orders.designated"), "SCAVENGER ENGINES", "the last target and its kind")
-	await _press(InputAdapter.COMMS_MENU)
-	assert_eq(main.comms.menu.radial.slots()[0]["sub"], "scavenger engines")
-	await _press(InputAdapter.RADIAL_ENTRIES[0])  # key 1: ATTACK
-	assert_false(main.comms.is_open())
-	assert_eq(main.capital_orders.last_line, "COPY. ENGAGING SCAVENGER, TARGETING ITS ENGINES")
-	assert_eq(_read("capital_orders.brain_orders"), "attack SCAVENGER part 3", "the order is the native brain's")
-	await _fly(2.0)
-	var state: Dictionary = CapitalBrains.of(main.world).brain_state(ally)
-	assert_eq(int(state["target"]), foe.get_instance_id(), "its brain fights the ordered target")
-	assert_false(bool(state["held"]), "its helm is its brain's again")
-	# A ship that is not hostile, designated, is refused.
+	var near: CapitalShip = _capital(&"ea_omega", Factions.RAIDERS, "SCAVENGER", 7000.0)
+	var far: CapitalShip = _capital(&"ea_omega", Factions.RAIDERS, "MARAUDER", 12000.0)
 	Factions.table().set_relation(Factions.EARTH_ALLIANCE, &"narn", Factions.Relation.NEUTRAL)
-	if _capital(&"ea_omega", &"narn", "GQUAN", 9000.0) == null:
+	var narn: CapitalShip = _capital(&"ea_omega", &"narn", "GQUAN", 9000.0)
+	if ally == null or near == null or far == null or narn == null:
 		return
-	await _select("GQUAN")
+	for cap: CapitalShip in [ally, near, far]:
+		CapitalGuns.of(main.world).hold(cap, true)
+		CapitalBeams.of(main.world).hold(cap, true)
+	var brains: CapitalBrains = CapitalBrains.of(main.world)
 	await _select("AGAMEMNON")
-	assert_false(_run("capcmd attack").ok)
-	assert_eq(main.capital_orders.last_line, "NEGATIVE, GQUAN IS NOT HOSTILE")
+	await _press(InputAdapter.COMMS_MENU)
+	assert_eq(main.comms.menu.radial.slots()[0]["sub"], "my target")
+	await _press(InputAdapter.RADIAL_ENTRIES[0])  # key 1: ATTACK
+	assert_eq(main.capital_orders.last_line, "COPY. WE'LL ENGAGE YOUR TARGETS")
+	assert_eq(_read("capital_orders.brain_orders"), "attack nearest hostile part 0", "the capital itself selected: no hostile target")
+	await _fly(2.0)
+	assert_eq(int(brains.brain_state(ally)["target"]), near.get_instance_id(), "the hostile nearest to itself")
+	assert_false(bool(brains.brain_state(ally)["held"]), "its helm is its brain's")
+	# The player selects another hostile and picks its engines: the order follows at once.
+	await _select("MARAUDER")
+	assert_true(main.ship.targeting.select_subsystem("engines"))
+	await _ticks(2)
+	assert_eq(_read("capital_orders.player_target"), "MARAUDER ENGINES")
+	var raw: Array = main.capital_orders._core().capital_brain_state(ally.get_instance_id())
+	assert_eq([int(raw[12]), int(raw[13])], [far.get_instance_id(), 3], "the order its native brain holds: the target and its engines")
+	await _fly(2.0)
+	assert_eq(int(brains.brain_state(ally)["target"]), far.get_instance_id(), "the player's target, though further")
+	# A ship that is not hostile selected: back to the nearest hostile.
+	await _select("GQUAN")
+	assert_eq(_read("capital_orders.player_target"), "nearest hostile")
+	await _fly(2.0)
+	assert_eq(int(brains.brain_state(ally)["target"]), near.get_instance_id())
+
+
+func test_a_fighter_target_is_the_capitals_and_its_other_guns_keep_firing() -> void:
+	var ally: CapitalShip = _capital(&"ea_omega", Factions.EARTH_ALLIANCE, "AGAMEMNON", 2500.0)
+	if ally == null:
+		return
+	main.ships.prepare(ShipPool.DEFAULT_TYPE, 1)  # free flight keeps no raiders
+	var spawned: ConsoleResult = _run("spawn raider idle 1500")
+	assert_true(spawned.ok, spawned.text())
+	if not spawned.ok:
+		return
+	var raider: String = spawned.lines[0].split(" (")[0]
+	await _select("AGAMEMNON")
+	assert_true(_run("capcmd attack").ok)
+	await _select(raider)
+	var fighter: Node = (instance_from_id(main.ship.targeting.selected_id()) as Targetable).get_parent()
+	await _fly(2.0)
+	assert_eq(int(CapitalBrains.of(main.world).brain_state(ally)["target"]), fighter.get_instance_id(),
+			"the player's fighter target is the capital's (its guns take it where they bear; the rest the nearest, cargo tests)")
 
 
 func test_a_carrier_launches_the_wing_picked_and_recalls_its_fighters() -> void:
@@ -160,10 +195,17 @@ func test_a_carrier_launches_the_wing_picked_and_recalls_its_fighters() -> void:
 		assert_true((entry["combatant"] as Combatant).display_name.begins_with("Echo"), "the picked wing's callsign")
 	var sitrep: PackedStringArray = main.capital_orders.run(&"sitrep")["lines"]
 	assert_true(sitrep[1].begins_with("WINGS OUT: ECHO"), sitrep[1])
+	nova.hangar.auto = true
+	nova.hangar.on_threat(4, 0)
 	assert_true(_run("capcmd recall").ok)
 	assert_eq(main.capital_orders.last_line, "ALL FIGHTERS, RETURN TO NOVA")
 	assert_true(nova.hangar.recalling, "every craft called home")
-	assert_false(nova.hangar.auto, "and nothing of its own launched until told to again")
+	assert_true(nova.hangar.launch_held, "nothing of its own launched")
+	nova.hangar.on_threat(4, 0)
+	assert_true(nova.hangar.launch_held, "the hostiles counted at the recall are no new threat")
+	nova.hangar.on_threat(2, 0)
+	nova.hangar.on_threat(3, 0)
+	assert_false(nova.hangar.launch_held, "one more than the fewest since: a new threat, it may launch again (Q101)")
 
 
 func test_escort_hold_and_jump_out_go_to_its_brain() -> void:

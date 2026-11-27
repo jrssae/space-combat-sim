@@ -141,3 +141,12 @@ func test_a_scenario_capital_may_carry_its_loadouts_craft() -> void:
 			carriers += 1
 			assert_false(bool(entry["hangar"]), "the showcase's parked %s launches nothing" % entry["type"])
 	assert_gt(carriers, 0, "the line-up has its carriers")
+
+
+func test_after_the_players_recall_only_a_new_threat_launches_again() -> void:
+	# Q101: new means more hostiles within the launch reach than the fewest since the recall.
+	var fewest := Vector2i(3, 1)
+	assert_false(HangarRules.new_threat(3, 1, fewest), "the same hostiles as at the recall")
+	assert_false(HangarRules.new_threat(2, 0, fewest), "fewer")
+	assert_true(HangarRules.new_threat(4, 1, fewest), "a fighter not counted then")
+	assert_true(HangarRules.new_threat(0, 2, fewest), "a warship not counted then")

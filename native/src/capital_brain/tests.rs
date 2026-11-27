@@ -563,3 +563,23 @@ fn an_ordered_jump_withdraws_a_whole_ship() {
     assert_eq!(a.memory.state, STATE_WITHDRAW, "the hull is whole, but the player sent it out");
     assert_ne!(a.events & EVENT_WITHDRAW, 0, "it asks for an exit");
 }
+
+#[test]
+fn told_to_attack_with_no_hostile_target_it_takes_the_hostile_nearest_to_itself() {
+    // Q101: the player's target is followed live; with none hostile, the nearest hostile, a fighter here, over its own pick.
+    let mut rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 0.0), 1), (3, v(0.0, 0.0, 1500.0), 1), (4, v(0.0, 0.0, 500.0), 0)]);
+    rows.kinds[2] = 0; // a hostile fighter
+    rows.roles[2] = 0;
+    let mut j = job(vec![entry(broadside(1), 0)]);
+    j.entries[0].status.ordered_attack = true;
+    let a = &think(&mut j, &rows)[0];
+    assert_eq!(a.order, 3, "the nearest hostile, a fighter");
+    assert_eq!(a.memory.state, STATE_ENGAGE);
+    j.entries[0].status.ordered = 4;
+    assert_eq!(think(&mut j, &rows)[0].order, 3, "a friend as the player's target: still the nearest hostile");
+    j.entries[0].status.ordered = 2;
+    assert_eq!(think(&mut j, &rows)[0].order, 2, "a hostile target: that one");
+    j.entries[0].status.ordered = 0;
+    j.entries[0].status.ordered_attack = false;
+    assert_eq!(think(&mut j, &rows)[0].order, 2, "no order: its own pick, the warship");
+}

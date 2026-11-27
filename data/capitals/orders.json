@@ -1,11 +1,8 @@
 {
-  "_doc": "Orders for an allied capital from the comms menu (M10-T77, Q74, Q100; CapitalOrders): how far its sitrep counts hostiles, and what its captain answers. {SHIP} is the capital's name; {TARGET}, {PART}, {WING}, {WINGS}, {HULL}, {SYSTEMS}, {FIGHTERS}, {WARSHIPS} and {KM} are filled in.",
+  "_doc": "Orders for an allied capital from the comms menu (M10-T77, Q74, Q100, Q101; CapitalOrders): how far its sitrep counts hostiles, and what its captain answers. {SHIP} is the capital's name; {WING}, {WINGS}, {HULL}, {SYSTEMS}, {FIGHTERS}, {WARSHIPS} and {KM} are filled in.",
   "threat_scan_km": 15,
   "lines": {
-    "attack": "COPY. ENGAGING {TARGET}",
-    "attack_part": "COPY. ENGAGING {TARGET}, TARGETING ITS {PART}",
-    "attack_none": "NEGATIVE, DESIGNATE A TARGET FIRST",
-    "attack_friendly": "NEGATIVE, {TARGET} IS NOT HOSTILE",
+    "attack": "COPY. WE'LL ENGAGE YOUR TARGETS",
     "launch": "LAUNCHING {WING} WING",
     "launch_all": "LAUNCHING {WINGS}",
     "launch_out": "NEGATIVE, {WING} WING IS ALREADY OUT",

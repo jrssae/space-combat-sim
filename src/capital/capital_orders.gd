@@ -1,13 +1,15 @@
 class_name CapitalOrders
 extends CommsOrders
-## Orders for an allied capital (M10-T77, Q74, Q100): with a capital that takes the player's orders (`CapitalOrderRule`) as the
-## selected target, the comms menu shows these instead of the wing orders, as Babylon 5's (`StationCommands`, M8-T34), and its
-## captain answers each on the comms panel. Main's child; the work is the capital's own brain's and hangar's:
+## Orders for an allied capital (M10-T77, Q74, Q100, Q101): with a capital that shows the player its orders (`CapitalOrderRule`,
+## by the faction the player sees) as the selected target, the comms menu shows these instead of the wing orders, as Babylon 5's
+## (`StationCommands`, M8-T34), and its captain answers each on the comms panel. A disguised renegade's captain acknowledges as
+## its disguise would and does nothing. Main's child; the work is the capital's own brain's and hangar's:
 ##
-## - **Attack my target**: the target the player designated last before selecting the capital (a ship, and the subsystem kind
-##   picked on it, Q60), handed to its native brain as an order (`capital_set_orders`): it closes and its heavy weapons take it.
-## - **Launch wing** (a ring of its wings by callsign, or all) and **recall** its fighters, carriers only (`CapitalHangar`). A
-##   recall holds the hangar's own launches until the next launch order.
+## - **Attack my target**: the player's current target, followed live (a hostile ship, and the subsystem kind picked on it,
+##   Q60), handed to its native brain (`capital_set_orders`); while the player has no hostile target selected it takes the
+##   hostile nearest to itself. Its guns that cannot bear on a fighter target take the nearest hostile.
+## - **Launch wing** (a ring of its wings by callsign, or all) and **recall** its fighters, carriers only (`CapitalHangar`). After
+##   a recall it launches on its own again only for a new threat (`CapitalHangar.recall_and_hold`).
 ## - **Escort me**: it screens the player's ship (the brain's charge), a new body after a respawn too.
 ## - **Hold position**: its helm holds still on orders; its guns still fire.
 ## - **Jump out**, only hulls that open their own point (Q22): its brain withdraws as when hurt, a carrier recovering first.
@@ -26,12 +28,11 @@ const PARTS: Dictionary = {"bridge": 1, "reactor": 2, "engines": 3, "bays": 4, "
 
 var rule: CapitalOrderRule = CapitalOrderRule.new()
 var threat_scan_km: float = 15.0
-## The target the player designated last that is not an orderable capital (a `Targetable` id, 0 none), and the subsystem kind
-## picked on it then ("" the whole ship): what "attack my target" means once the capital is selected.
-var designated_id: int = 0
-var designated_kind: String = ""
+## Whether the last order was carried out (false: a disguised renegade's captain only said so).
+var last_complied: bool = true
 
-var _attacking: Dictionary = {}  # capital -> the body it was ordered to attack
+var _attacking: Array[CapitalShip] = []  # capitals attacking the player's target
+var _pushed: Array[int] = [-1, -1]  # the player's target body and part the attackers were last given (64-bit ids)
 var _escorting: Array[CapitalShip] = []
 
 
@@ -71,16 +72,24 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	_note_designation()
+	_follow_target()
 	_follow_escorts()
 
 
-## Whether a capital of `cap`'s faction takes the player's orders now (Q100).
+## Whether `cap` shows the player its orders (Q100), judged by the faction the player sees: a disguised renegade passes (Q101).
 func takes_orders(cap: CapitalShip) -> bool:
 	if cap == null or main == null or main.combatant == null:
 		return false
-	var mission: Dictionary = main.mission.api.capital_orders if main.mission != null and main.mission.api != null else {}
-	return rule.takes_orders(main.combatant.faction, cap.faction, mission)
+	return rule.takes_orders(main.combatant.faction, cap.targetable.faction_seen_by(main.combatant.faction), _mission_word())
+
+
+## Whether `cap` carries the player's orders out, by its true faction: a disguised renegade only says it will (Q101).
+func complies(cap: CapitalShip) -> bool:
+	return cap != null and main.combatant != null and rule.takes_orders(main.combatant.faction, cap.faction, _mission_word())
+
+
+func _mission_word() -> Dictionary:
+	return main.mission.api.capital_orders if main.mission != null and main.mission.api != null else {}
 
 
 ## The capital whose marker is `target_id` when it is in play under a brain and takes the player's orders; else null.
@@ -122,17 +131,16 @@ func current_page() -> Array[Dictionary]:
 	if cap.hangar != null:
 		for k: int in cap.hangar.wing_count():
 			wings.append({"callsign": HangarRules.callsign(cap.faction, k), "out": cap.hangar.wing_is_out(k)})
-	var marker: Targetable = _designated_marker()
-	return page(wings, cap.hangar != null, cap.can_open_jump_point(), designation_label().to_lower() if marker != null else "no target")
+	return page(wings, cap.hangar != null, cap.can_open_jump_point(), "my target")
 
 
-## The designated target as the captain names it ("" none): its name and the kind picked on it.
-func designation_label() -> String:
-	var marker: Targetable = _designated_marker()
-	if marker == null:
-		return ""
-	var kind: String = str(CapitalSubsystems.GROUP_LABELS.get(designated_kind, ""))
-	return marker.display_name + (" " + kind if not kind.is_empty() else "")
+## What the attackers go for now: the player's hostile target and the kind picked on it, else the hostile nearest each.
+func target_label() -> String:
+	var t: Dictionary = _player_target()
+	if t.is_empty():
+		return "nearest hostile"
+	var kind: String = str(CapitalSubsystems.GROUP_LABELS.get(main.ship.targeting.subsystem_key, "")) if int(t["part"]) > 0 else ""
+	return (t["marker"] as Targetable).display_name + (" " + kind if not kind.is_empty() else "")
 
 
 ## Carries out a comms entry's payload (`capital:command[:arg]`). Returns `{ok, lines}`.
@@ -149,7 +157,10 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 		return {"ok": false, "lines": PackedStringArray(["no allied capital that takes orders is the selected target"])}
 	var said := PackedStringArray()
 	var ok: bool = true
-	if cap.is_hulk() and command != &"sitrep":
+	last_complied = complies(cap)
+	if not last_complied:
+		ok = _pretend(cap, command, arg, said)
+	elif cap.is_hulk() and command != &"sitrep":
 		said.append(_text("no_power"))
 		ok = false
 	else:
@@ -183,28 +194,37 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 	return {"ok": ok, "lines": said}
 
 
-# The designated target, its kind of part aimed at, to the brain; the capital's helm is its brain's again.
+# From now on it attacks the player's target, followed live; its helm is its brain's again.
 func _attack(cap: CapitalShip, said: PackedStringArray) -> bool:
-	var marker: Targetable = _designated_marker()
-	var body := marker.get_parent() as RigidBody3D if marker != null else null
-	if body == null:
-		said.append(_text("attack_none"))
-		return false
-	if not Factions.is_hostile(cap.faction, marker.faction_seen_by(cap.faction)):
-		said.append(_text("attack_friendly", {"TARGET": marker.display_name}))
-		return false
 	_clear_orders(cap)
-	var part: int = int(PARTS.get(designated_kind, 0)) if body is CapitalShip else 0
-	_set_orders(cap, body.get_instance_id(), part, false)
-	_attacking[cap] = body
-	var hull: Damageable = Damageable.of(body)
-	var down: Callable = _on_target_down.bind(cap, body)
-	if hull != null and not hull.destroyed.is_connected(down):
-		hull.destroyed.connect(down, CONNECT_ONE_SHOT)
-	if part > 0:
-		said.append(_text("attack_part", {"TARGET": marker.display_name, "PART": CapitalSubsystems.GROUP_LABELS[designated_kind]}))
-	else:
-		said.append(_text("attack", {"TARGET": marker.display_name}))
+	_attacking.append(cap)
+	var t: Dictionary = _player_target()
+	_set_orders(cap, int(t.get("body", 0)), int(t.get("part", 0)), true, false)
+	said.append(_text("attack"))
+	return true
+
+
+# A disguised renegade's captain (Q101): the answer an ally would give, and nothing done. A sitrep is only talk.
+func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedStringArray) -> bool:
+	match command:
+		&"attack", &"escort", &"hold":
+			said.append(_text(String(command)))
+		&"launch":
+			if cap.hangar == null:
+				said.append(_text("no_hangar"))
+			elif arg == LAUNCH_ALL:
+				said.append(_text("launch_all", {"WINGS": "ALL WINGS"}))
+			else:
+				var k: int = _wing_index(cap, arg)
+				said.append(_text("launch", {"WING": HangarRules.callsign(cap.faction, k).to_upper() if k >= 0 else arg.to_upper()}))
+		&"recall":
+			said.append(_text("recall" if cap.hangar != null else "no_hangar", {"SHIP": cap.targetable.display_name}))
+		&"jump":
+			said.append(_text("jump" if cap.can_open_jump_point() else "jump_cannot"))
+		&"sitrep":
+			_sitrep(cap, said)
+		_:
+			return false
 	return true
 
 
@@ -214,7 +234,7 @@ func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 	if hangar == null:
 		said.append(_text("no_hangar"))
 		return false
-	hangar.auto = true
+	hangar.launch_held = false
 	if wing == LAUNCH_ALL:
 		var went := PackedStringArray()
 		for k: int in hangar.wing_count():
@@ -240,7 +260,7 @@ func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 	return true
 
 
-# Every craft out comes home, and the hangar launches nothing of its own until it is told to again.
+# Every craft out comes home, and the hangar launches nothing of its own until a new threat comes or it is told to.
 func _recall(cap: CapitalShip, said: PackedStringArray) -> bool:
 	var hangar: CapitalHangar = cap.hangar
 	if hangar == null:
@@ -249,8 +269,7 @@ func _recall(cap: CapitalShip, said: PackedStringArray) -> bool:
 	if hangar.out_count() == 0:
 		said.append(_text("recall_none"))
 		return false
-	hangar.recall_all()
-	hangar.auto = false
+	hangar.recall_and_hold()
 	said.append(_text("recall", {"SHIP": cap.targetable.display_name}))
 	return true
 
@@ -267,7 +286,7 @@ func _jump(cap: CapitalShip, said: PackedStringArray) -> bool:
 	var core: Object = _core()
 	if core != null:
 		core.capital_set_exit(cap.get_instance_id(), 0, 0.0, 0.0, 0.0)  # a fresh exit search
-	_set_orders(cap, 0, 0, true)
+	_set_orders(cap, 0, 0, false, true)
 	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.out_count() > 0 else "jump"))
 	return true
 
@@ -309,15 +328,36 @@ func threats_near(cap: CapitalShip) -> Vector2i:
 	return near
 
 
-# What the player had selected before the capital: the target "attack" names.
-func _note_designation() -> void:
-	if main == null or main.ship == null or not main.ship.targeting.system.has_selection():
+# The attackers follow the player's target as it changes: a hostile one, or none (each takes the hostile nearest itself).
+func _follow_target() -> void:
+	if _attacking.is_empty():
 		return
+	var t: Dictionary = _player_target()
+	var now: Array[int] = [int(t.get("body", 0)), int(t.get("part", 0))]
+	if now == _pushed:
+		return
+	_pushed = now
+	for cap: CapitalShip in _attacking.duplicate():
+		if not is_instance_valid(cap):
+			_attacking.erase(cap)
+		else:
+			_set_orders(cap, now[0], now[1], true, false)
+
+
+# The player's selected target when it is a hostile ship as the player sees it: `{marker, body, part}`, else {}.
+func _player_target() -> Dictionary:
+	if main == null or main.ship == null or main.combatant == null or not main.ship.targeting.system.has_selection():
+		return {}
 	var id: int = main.ship.targeting.selected_id()
-	if id != designated_id and capital_of(id) != null:
-		return  # the capital itself: the designation stays
-	designated_id = id
-	designated_kind = main.ship.targeting.subsystem_key
+	var marker := instance_from_id(id) as Targetable if is_instance_id_valid(id) else null
+	var body := marker.get_parent() as RigidBody3D if marker != null and marker.is_inside_tree() else null
+	if body == null or not (body is Ship or body is CapitalShip):
+		return {}
+	var player: StringName = main.combatant.faction
+	if not Factions.is_hostile(player, marker.faction_seen_by(player)):
+		return {}
+	var part: int = int(PARTS.get(main.ship.targeting.subsystem_key, 0)) if body is CapitalShip else 0
+	return {"marker": marker, "body": body.get_instance_id(), "part": part}
 
 
 # An escort screens the player's ship: after a respawn the new one.
@@ -331,13 +371,6 @@ func _follow_escorts() -> void:
 		elif int(cap.get_meta(&"capital_charge", 0)) != body:
 			cap.set_meta(&"capital_charge", body)
 			CapitalBrains.of(main.world).refresh(cap)
-
-
-func _designated_marker() -> Targetable:
-	if designated_id == 0 or not is_instance_id_valid(designated_id):
-		return null
-	var marker := instance_from_id(designated_id) as Targetable
-	return marker if marker != null and marker.is_inside_tree() and marker.get_parent() is RigidBody3D else null
 
 
 func _wing_index(cap: CapitalShip, wing: String) -> int:
@@ -357,20 +390,14 @@ func _clear_orders(cap: CapitalShip) -> void:
 	if cap.has_meta(&"capital_charge"):
 		cap.remove_meta(&"capital_charge")
 		CapitalBrains.of(main.world).refresh(cap)
-	_set_orders(cap, 0, 0, false)
+	_set_orders(cap, 0, 0, false, false)
 	cap.release_helm()
 
 
-func _set_orders(cap: CapitalShip, target: int, part: int, out: bool) -> void:
+func _set_orders(cap: CapitalShip, target: int, part: int, attack: bool, out: bool) -> void:
 	var core: Object = _core()
 	if core != null:
-		core.capital_set_orders(cap.get_instance_id(), target, part, out)
-
-
-func _on_target_down(_info: HitInfo, cap: CapitalShip, body: Node) -> void:
-	if is_instance_valid(cap) and _attacking.get(cap) == body:
-		_attacking.erase(cap)
-		_set_orders(cap, 0, 0, false)
+		core.capital_set_orders(cap.get_instance_id(), target, part, attack, out)
 
 
 # The captain as a comms speaker: the ship's name as the callsign, in its faction's colour.
@@ -391,10 +418,10 @@ func _brain_orders() -> String:
 	var cap: CapitalShip = capital()
 	var core: Object = _core()
 	var raw: Array = core.capital_brain_state(cap.get_instance_id()) if cap != null and core != null else []
-	if raw.size() < 15:
+	if raw.size() < 16:
 		return "none"
 	var target: Node = instance_from_id(int(raw[12])) as Node if int(raw[12]) > 0 and is_instance_id_valid(int(raw[12])) else null
-	var named: String = BeamConsole.name_of(target) if target != null else "none"
+	var named: String = BeamConsole.name_of(target) if target != null else ("nearest hostile" if bool(raw[15]) else "none")
 	return "attack %s part %d%s" % [named, int(raw[13]), ", jump out" if bool(raw[14]) else ""]
 
 
@@ -405,8 +432,10 @@ func _register_console() -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
 		&"targeted": {"get": func() -> bool: return targeted(), "doc": "An allied capital that takes orders is the selected target: the comms menu shows its orders"},
 		&"capital": {"get": func() -> String: return title() if targeted() else "none", "doc": "The capital the orders would go to"},
-		&"designated": {"get": func() -> String: return designation_label() if not designation_label().is_empty() else "none",
-				"doc": "What 'attack my target' names: the last target selected before the capital, and its subsystem kind"},
+		&"player_target": {"get": target_label,
+				"doc": "What capitals told to attack go for now: the player's hostile target and its subsystem kind, else the nearest hostile"},
+		&"attacking": {"get": func() -> int: return _attacking.size(), "doc": "Capitals attacking the player's target"},
+		&"complied": {"get": func() -> bool: return last_complied, "doc": "The last order was carried out (false: a disguised renegade only said so)"},
 		&"brain_orders": {"get": _brain_orders, "doc": "The selected capital's orders as its native brain holds them"},
 		&"given": {"get": func() -> int: return given, "doc": "Capital orders carried out"},
 		&"last_line": {"get": func() -> String: return last_line if not last_line.is_empty() else "none", "doc": "The captain's last answer"},

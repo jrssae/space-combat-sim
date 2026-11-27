@@ -70,6 +70,12 @@ static func next_wing_due(threat_now: float, threat_at_last: float, launched: in
 	return grew or hurt
 
 
+## Whether a threat is new after the player's recall (M10-T77, Q101): more hostile fighters or warships within the launch reach
+## than the fewest there have been since the recall (`fewest`), so a hostile not counted then has come in.
+static func new_threat(fighters: int, warships: int, fewest: Vector2i) -> bool:
+	return fighters > fewest.x or warships > fewest.y
+
+
 ## Whether everyone comes home because the fight is over: nothing hostile within reach for `calm_s`.
 static func fight_over(calm_for_s: float, options: Dictionary) -> bool:
 	return calm_for_s >= float(options["calm_s"])

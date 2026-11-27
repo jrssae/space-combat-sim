@@ -65,3 +65,13 @@ func test_a_scenarios_capital_orders_parse() -> void:
 	assert_true(CapitalOrderRule.parse({"no_such_side": true}, "s") is String, "an unknown faction")
 	assert_true(CapitalOrderRule.parse({"narn": "yes"}, "s") is String, "not a bool")
 	assert_true(CapitalOrderRule.parse(["narn"], "s") is String, "not an object")
+
+
+func test_a_disguised_renegade_shows_its_orders_but_does_not_carry_them_out() -> void:
+	# Q101: the menu by the faction the player sees, the deed by the true faction.
+	var rule := CapitalOrderRule.new()
+	var seen: StringName = Transponder.seen_faction(RENEGADES, EA, EA)
+	assert_eq(seen, EA, "it passes for the Earth Alliance")
+	assert_true(rule.takes_orders(EA, seen), "so it shows the orders menu")
+	assert_false(rule.takes_orders(EA, RENEGADES), "and its captain does not comply")
+	assert_false(rule.takes_orders(EA, Transponder.seen_faction(RENEGADES, &"", EA)), "revealed: no menu")
