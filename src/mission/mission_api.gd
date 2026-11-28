@@ -127,6 +127,8 @@ var closing_lines: Dictionary = {}  # String -> StringName
 var placeholders: Dictionary = {}  # String -> String
 ## The ships whose hull the HUD shows as a bar (`show_hull`), in the order the script named them.
 var hull_bars: PackedStringArray = PackedStringArray()
+## Whether each faction's capitals take the player's orders, as the script set it (M10-T77, Q100; `CapitalOrderRule`).
+var capital_orders: Dictionary = {}  # StringName -> bool
 ## The step the opening ends at (`MissionScript.opening_until`), or &"" for none.
 var opening_until: StringName = &""
 ## The control checks a script may run, or null (the runner loads them), and the runner of the open ones.
@@ -729,6 +731,15 @@ func show_hull(ship_name: String) -> void:
 		return
 	hull_bars.append(ship_name)
 	journal.append("show_hull %s" % ship_name)
+
+
+## Whether `faction`'s capitals take the player's orders from the comms menu (M10-T77, Q100), over the scenario's word and its
+## relation to the player. Renegades never do and the Earth Alliance always does, whatever is set here.
+func set_capital_orders(faction: StringName, takes: bool) -> void:
+	if has_ended():
+		return
+	capital_orders[faction] = takes
+	journal.append("set_capital_orders %s %s" % [faction, "on" if takes else "off"])
 
 
 ## Holds or frees the player's controls: while held, `Main` zeroes their flight and combat commands and the ship flies on.

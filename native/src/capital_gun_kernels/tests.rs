@@ -229,19 +229,49 @@ fn an_anti_fighter_gun_takes_fighters_first_and_an_anti_capital_gun_capitals_fir
 
 #[test]
 fn the_ships_order_comes_first_for_its_heavy_guns_but_not_its_anti_fighter_guns() {
+    // The brain orders warships only: the order is a capital (M10-T77 made a fighter order every gun's, below).
     let bodies = [
         (1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE),
         (2, v(0.0, 500.0, -1000.0), 8.0, 0, 1, LIVE),
-        (3, v(0.0, 500.0, -3000.0), 8.0, 0, 1, LIVE),
+        (3, v(0.0, 500.0, -3000.0), 300.0, 1, 1, LIVE),
+        (4, v(0.0, 500.0, 1500.0), 300.0, 1, 1, LIVE),
     ];
     let mut run = Run::new(rows_of(&bodies, None), gun(ROLE_AC));
     run.owners[0].order = 3;
     run.tick();
-    assert_eq!(run.mounts[0].target, 3);
+    assert_eq!(run.mounts[0].target, 3, "the ordered capital, not the nearer one");
     let mut af = Run::new(rows_of(&bodies, None), gun(ROLE_AF));
     af.owners[0].order = 3;
     af.tick();
     assert_eq!(af.mounts[0].target, 2);
+}
+
+#[test]
+fn a_fighter_order_is_every_guns_that_bears_and_the_rest_take_the_nearest_hostile() {
+    // The player's order on a fighter (M10-T77, Q101): an anti-fighter and an anti-capital gun both take it.
+    let bodies = [
+        (1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE),
+        (2, v(0.0, 500.0, -1000.0), 8.0, 0, 1, LIVE),
+        (3, v(0.0, 500.0, -2500.0), 8.0, 0, 1, LIVE),
+        (4, v(0.0, 500.0, 3500.0), 300.0, 1, 1, LIVE),
+    ];
+    for role in [ROLE_AF, ROLE_AC, ROLE_DUAL] {
+        let mut run = Run::new(rows_of(&bodies, None), gun(role));
+        run.owners[0].order = 3;
+        run.tick();
+        assert_eq!(run.mounts[0].target, 3, "role {role}: the ordered fighter");
+    }
+    // Below the base, out of every gun's arc: an anti-capital gun takes the nearest hostile, the fighter, not the capital.
+    let mut low = bodies;
+    low[2].1 = v(0.0, -1500.0, -2500.0);
+    let mut ac = Run::new(rows_of(&low, None), gun(ROLE_AC));
+    ac.owners[0].order = 3;
+    ac.tick();
+    assert_eq!(ac.mounts[0].target, 2, "the nearest hostile, whatever its class");
+    // Without the order it takes its own class first.
+    let mut own = Run::new(rows_of(&low, None), gun(ROLE_AC));
+    own.tick();
+    assert_eq!(own.mounts[0].target, 4);
 }
 
 #[test]

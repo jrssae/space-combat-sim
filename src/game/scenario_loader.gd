@@ -66,6 +66,8 @@ extends RefCounted
 ##      "placeholders": Dictionary,                 # (M5-T30) filled by `resolve_random_civilian`: "{civilian}" -> name
 ##      "relations": Array[Dictionary],             # (M10-T02) per-scenario faction relation overrides, `{a, b, relation}` with
 ##                                                  #       `Factions.Relation` values; `Factions.apply_overrides` lays them over the file
+##      "capital_orders": Dictionary,               # (M10-T77, Q100) faction -> whether its capitals take the player's orders
+##                                                  #       (`CapitalOrderRule`; absent: by the faction's relation to the player)
 ##      "hud": Dictionary,                          # (M8-T08) HUD options: {"capital_markers": bool} turns the far capitals' markers
 ##                                                  #       on or off for this scenario (absent: `data/hud/capital_markers.json`)
 ##      "frame": Dictionary}                        # (M6-T09) the `anchor` and `epoch` blocks: where the World anchors and
@@ -265,9 +267,14 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	if relations is String:
 		return _failure(relations as String)
 
+	var capital_orders: Variant = CapitalOrderRule.parse(root.get("capital_orders"), "%s: capital_orders" % source)
+	if capital_orders is String:
+		return _failure(capital_orders as String)
+
 	var result: Dictionary = _empty()
 	result["ok"] = true
 	result["relations"] = relations
+	result["capital_orders"] = capital_orders
 	result["capitals"] = capitals
 	result["scenario_id"] = StringName(scenario_id as String)
 	result["system_id"] = system
@@ -965,7 +972,7 @@ static func _empty() -> Dictionary:
 			"loop": {"from_wave": 0, "add_per_loop": 1}, "routes": [] as Array[Route], "spawns": [] as Array[Dictionary],
 			"wings": [] as Array[Dictionary], "mission": {}, "cinematics": {}, "belts": [] as Array[Dictionary],
 			"minefields": [] as Array[Dictionary], "civilian_names": {}, "placeholders": {}, "station": {}, "hud": {}, "relations": [] as Array[Dictionary],
-			"capitals": [] as Array[Dictionary]}
+			"capitals": [] as Array[Dictionary], "capital_orders": {}}
 
 
 static func _failure(message: String) -> Dictionary:

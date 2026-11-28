@@ -53,6 +53,8 @@ var options: Dictionary = {}
 var stock: Dictionary = {}
 ## Whether it launches and recovers on its own (the console and tests turn it off to drive it by hand; a jump still recalls).
 var auto: bool = true
+## After the player's recall (M10-T77, Q101) it launches nothing of its own until a new threat (`HangarRules.new_threat`).
+var launch_held: bool = false
 ## The brain's last count of hostiles within reach.
 var threat_fighters: int = 0
 var threat_warships: int = 0
@@ -88,6 +90,9 @@ var _moving: Array[BayElevator] = []  # the lifts on the move, stepped every tic
 var _lift_bay: Dictionary = {}  # lift -> its bay
 var _pool_ready: bool = false
 var _prepared: Dictionary = {}  # craft type -> ships this hangar has built into the pool
+var _held_floor: Vector2i = Vector2i.ZERO  # the fewest hostile fighters and warships within reach since the recall
+var _wings_gone: Array[int] = []  # the wings (0 first) out in this fight
+var _callsign_wing: int = 0  # the wing whose callsign the craft launching now take
 var _visitors: Dictionary = {}  # cradle -> whether the visiting craft kept there is passing the mouth now
 
 
@@ -259,6 +264,11 @@ func on_threat(fighters: int, warships: int) -> void:
 	_wake()
 	threat_fighters = maxi(fighters, 0)
 	threat_warships = maxi(warships, 0)
+	if launch_held:
+		if HangarRules.new_threat(threat_fighters, threat_warships, _held_floor):
+			launch_held = false
+		else:
+			_held_floor = Vector2i(mini(_held_floor.x, threat_fighters), mini(_held_floor.y, threat_warships))
 
 
 ## Queues `count` craft of `type` for launch (an order, the console). Returns how many it queued.
@@ -272,10 +282,16 @@ func launch(type: StringName, count: int) -> int:
 	return queued
 
 
-## Launches the next wing of fighters now. Returns how many it queued.
-func launch_wing() -> int:
+## Launches wing `index` (0 first; -1 the first still aboard) of fighters now. Returns how many it queued (0 when that wing is
+## out already or none is left).
+func launch_wing(index: int = -1) -> int:
 	set_physics_process(true)
-	var size: int = HangarRules.wing_size(options["wings"], wings_out, fighters_aboard())
+	if index < 0:
+		index = next_wing()
+	if index < 0 or _wings_gone.has(index):
+		return 0
+	var size: int = HangarRules.wing_size(options["wings"], index, fighters_aboard())
+	_callsign_wing = index
 	var queued: int = 0
 	for k: int in size:
 		var type: StringName = _next_fighter_type()
@@ -283,12 +299,31 @@ func launch_wing() -> int:
 			break
 		queued += 1
 	if queued > 0:
+		_wings_gone.append(index)
 		wings_out += 1
 		wings_sent += 1
 		wing_fighters += queued
 		threat_at_last = HangarRules.threat(threat_fighters, threat_warships, float(options["warship_weight"]))
 		wing_launched.emit(wings_out - 1, queued)
 	return queued
+
+
+## How many wings it launches in a fight (`HangarRules`' sizes for its hull).
+func wing_count() -> int:
+	return (options["wings"] as Array).size()
+
+
+## Whether wing `index` (0 first) went out in this fight and its craft are not all home yet.
+func wing_is_out(index: int) -> bool:
+	return _wings_gone.has(index)
+
+
+## The first wing still aboard (0 first), or -1 when every wing has gone.
+func next_wing() -> int:
+	for k: int in wing_count():
+		if not _wings_gone.has(k):
+			return k
+	return -1
 
 
 ## Calls every craft out home. Returns how many it could send to a bay now (the rest are called again at the next decision).
@@ -299,6 +334,14 @@ func recall_all() -> int:
 	for entry: Dictionary in _out.values():
 		n += 1 if _recall_one(entry) else 0
 	return n
+
+
+## The player's recall (M10-T77, Q101): every craft home, and none of its own launches until a new threat comes within reach.
+## Returns what `recall_all` does.
+func recall_and_hold() -> int:
+	launch_held = true
+	_held_floor = Vector2i(threat_fighters, threat_warships)
+	return recall_all()
 
 
 ## The ship wants to jump (its brain withdraws, D12.10): its craft are called home and the jump waits for them, up to
@@ -377,6 +420,7 @@ func _wake() -> void:
 # Everyone is home: the next fight starts with the first wing again.
 func _all_home() -> void:
 	wings_out = 0
+	_wings_gone.clear()
 	wing_fighters = 0
 	wing_losses = 0
 	recalling = false
@@ -427,7 +471,7 @@ func _decide(dt: float) -> void:
 	if _out.is_empty() and queued_count() == 0 and not is_launching():
 		_all_home()
 	_push_launching()
-	if not auto or jumping or recalling:
+	if not auto or jumping or recalling or launch_held:
 		return
 	if wings_out < (options["wings"] as Array).size() and fighters_aboard() > 0 and (HangarRules.first_wing_due(threat_now, wings_out)
 			or (wings_out > 0 and queued_count() == 0
@@ -548,7 +592,7 @@ func _acquire(type: StringName, index: int) -> Combatant:
 	var body: RigidBody3D = carrier()
 	var at: UniversePos = world.to_universe(body.global_transform * cradles.positions[index])
 	var callsign: String = ShipCatalog.entry_text(type, "callsign").capitalize() if not _is_fighter(type) else \
-			HangarRules.callsign(ship.faction, wings_sent - 1 if wings_sent > 0 else 0)
+			HangarRules.callsign(ship.faction, _callsign_wing)
 	var label: String = pool.next_name(callsign if not callsign.is_empty() else "Craft")
 	var made: Dictionary = BrainFactory.from_behaviour(_behaviour(type), at, hash([label, String(ship.name), sent]))
 	if not bool(made.get("ok", false)):

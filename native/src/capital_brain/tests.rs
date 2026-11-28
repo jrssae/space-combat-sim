@@ -519,3 +519,67 @@ fn a_launching_carrier_holds_its_course_instead_of_closing() {
     e.status.mode = MODE_HELD;
     assert_eq!(think(&mut job(vec![e]), &rows)[0].memory.state, STATE_HOLD, "orders come first");
 }
+
+#[test]
+fn an_ordered_target_comes_before_its_own_pick_whatever_its_range() {
+    // The near cruiser is its own pick; the player names one beyond its sensors (M10-T77).
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 0.0), 1), (3, v(-40000.0, 0.0, 0.0), 1), (4, v(0.0, 0.0, 3000.0), 0)]);
+    let mut j = job(vec![entry(broadside(1), 0)]);
+    assert_eq!(think(&mut j, &rows)[0].order, 2, "its own pick");
+    j.entries[0].status.ordered = 3;
+    let a = &think(&mut j, &rows)[0];
+    assert_eq!(a.order, 3, "the ordered target");
+    assert_eq!(a.memory.state, STATE_APPROACH);
+    // A friend named, or a target gone from the rows: its own pick again.
+    j.entries[0].status.ordered = 4;
+    assert_eq!(think(&mut j, &rows)[0].order, 2, "a friend is no target");
+    j.entries[0].status.ordered = 99;
+    assert_eq!(think(&mut j, &rows)[0].order, 2, "gone: its own pick");
+}
+
+#[test]
+fn an_attack_order_aims_at_the_ordered_kind_of_part() {
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 0.0), 1)]);
+    let mut j = job(vec![entry(broadside(1), 0), entry(broadside(2), 7)]);
+    j.entries[0].status.ordered = 2;
+    assert_eq!(think(&mut j, &rows)[0].order_aim, Some(v(0.0, 0.0, 0.0)), "no kind: its own aim, the reactor");
+    j.entries[0].status.ordered_part = PART_ENGINES;
+    assert_eq!(think(&mut j, &rows)[0].order_aim, Some(v(0.0, 0.0, 195.0)), "the engines");
+    j.entries[0].status.ordered_part = PART_TURRETS;
+    let aim = think(&mut j, &rows)[0].order_aim.expect("a turret");
+    assert!(aim.x < -20.0, "the nearest turret, on the flank facing it: {aim:?}");
+    // A kind with nothing standing (no beams on this hull): the brain's own aim (Q60).
+    j.entries[0].status.ordered_part = PART_BEAMS;
+    assert_eq!(think(&mut j, &rows)[0].order_aim, Some(v(0.0, 0.0, 0.0)));
+}
+
+#[test]
+fn an_ordered_jump_withdraws_a_whole_ship() {
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 0.0), 1)]);
+    let mut j = job(vec![entry(broadside(1), 0)]);
+    assert_eq!(think(&mut j, &rows)[0].memory.state, STATE_ENGAGE);
+    j.entries[0].status.ordered_out = true;
+    let a = &think(&mut j, &rows)[0];
+    assert_eq!(a.memory.state, STATE_WITHDRAW, "the hull is whole, but the player sent it out");
+    assert_ne!(a.events & EVENT_WITHDRAW, 0, "it asks for an exit");
+}
+
+#[test]
+fn told_to_attack_with_no_hostile_target_it_takes_the_hostile_nearest_to_itself() {
+    // Q101: the player's target is followed live; with none hostile, the nearest hostile, a fighter here, over its own pick.
+    let mut rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 0.0), 1), (3, v(0.0, 0.0, 1500.0), 1), (4, v(0.0, 0.0, 500.0), 0)]);
+    rows.kinds[2] = 0; // a hostile fighter
+    rows.roles[2] = 0;
+    let mut j = job(vec![entry(broadside(1), 0)]);
+    j.entries[0].status.ordered_attack = true;
+    let a = &think(&mut j, &rows)[0];
+    assert_eq!(a.order, 3, "the nearest hostile, a fighter");
+    assert_eq!(a.memory.state, STATE_ENGAGE);
+    j.entries[0].status.ordered = 4;
+    assert_eq!(think(&mut j, &rows)[0].order, 3, "a friend as the player's target: still the nearest hostile");
+    j.entries[0].status.ordered = 2;
+    assert_eq!(think(&mut j, &rows)[0].order, 2, "a hostile target: that one");
+    j.entries[0].status.ordered = 0;
+    j.entries[0].status.ordered_attack = false;
+    assert_eq!(think(&mut j, &rows)[0].order, 2, "no order: its own pick, the warship");
+}

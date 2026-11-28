@@ -10,7 +10,9 @@ use crate::surface;
 use crate::v3::{add, dot, length, normalized, scale, sub, xform, xform_inv};
 
 use super::{
-    BrainPoint, CapitalSpec, POINT_BRIDGE, POINT_ENGINE, POINT_MAGAZINE, POINT_REACTOR, POINT_SECTION, ROLE_AF, STATE_WITHDRAW,
+    BrainPoint, CapitalSpec, MOUNT_BEAM, MOUNT_LAUNCHER, PART_BAYS, PART_BEAMS, PART_BRIDGE, PART_ENGINES, PART_MISSILES,
+    PART_REACTOR, PART_TURRETS, POINT_BAY, POINT_BRIDGE, POINT_ENGINE, POINT_MAGAZINE, POINT_REACTOR, POINT_SECTION, ROLE_AF,
+    STATE_WITHDRAW,
 };
 
 // A mount as a part to aim at: this far round its place, m.
@@ -72,6 +74,41 @@ pub fn aim(
     let mut standing = parts(&target.points, &[POINT_SECTION, POINT_REACTOR, POINT_MAGAZINE, POINT_BRIDGE]);
     standing.sort_by(by_distance);
     standing.first().map(|&(at, _)| at)
+}
+
+/// The point to aim at for an attack order on a kind of part (`PART_*`, M10-T77): its nearest standing part of that kind a heavy
+/// weapon can reach, else its nearest standing one; none when none of the kind stands (the brain's own aim then, Q60).
+pub fn aim_at_kind(spec: &CapitalSpec, target: &CapitalSpec, kind: u8, rows: &Rows, r: usize, j: usize) -> Option<Vector3> {
+    let view = View { spec, rows, r, j };
+    let own_local = xform_inv(&rows.bases[j], sub(rows.positions[r], rows.positions[j]));
+    let point_kind = match kind {
+        PART_BRIDGE => Some(POINT_BRIDGE),
+        PART_REACTOR => Some(POINT_REACTOR),
+        PART_ENGINES => Some(POINT_ENGINE),
+        PART_BAYS => Some(POINT_BAY),
+        _ => None,
+    };
+    let part = Vector3::new(MOUNT_PART_M, MOUNT_PART_M, MOUNT_PART_M);
+    let mut found: Vec<(Vector3, Vector3)> = match point_kind {
+        Some(p) => parts(&target.points, &[p]),
+        None => target
+            .mounts
+            .iter()
+            .filter(|m| m.works && mount_part(m.kind) == kind)
+            .map(|m| (m.at, part))
+            .collect(),
+    };
+    found.sort_by(|a, b| box_distance(own_local, a.0, a.1).total_cmp(&box_distance(own_local, b.0, b.1)));
+    found.iter().find(|(at, half)| view.available(*at, *half)).or(found.first()).map(|&(at, _)| at)
+}
+
+// The kind of part a mount counts as for an attack order: beams, launchers, and every other gun with the turrets.
+fn mount_part(kind: u8) -> u8 {
+    match kind {
+        MOUNT_BEAM => PART_BEAMS,
+        MOUNT_LAUNCHER => PART_MISSILES,
+        _ => PART_TURRETS,
+    }
 }
 
 // The standing parts of `kinds` among `points`: place and half extents.

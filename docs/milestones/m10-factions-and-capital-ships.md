@@ -126,6 +126,8 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q97 | Centauri shuttle and Minbari Flyer: finish (2026-11-26) | After T58's stage 2. (1) **Flyer AI:** the Saturn civilians' profile, slightly more aggressive: it flees first and fights back when pursued if it judges the fight winnable (`civilian_armed`, `AiProfile.fight_odds`). (2) **Forward holes** with dark insides, modelled in the mesh, on the Flyer's gun pods, thruster pods and the small pods just inside the blades (those a larger rectangle with rounded corners); the 90 % rule still holds. (3) **Flyer thrusters:** both pods on each bow blade fire **forward** (no inward set); the small pod inside each blade is a **thrust-vectoring** thruster for the side and vertical movement, about 170° up and down and as wide sideways as it can go without the plume reaching the blade or the other side, its plume following the strafe and heave asked. (4) **Both shuttles** (Centauri, Kestrel) get up and down thruster ports on the wing roots. (5) Both craft are finished: **not** in the player's line-up, parked in the ship showcase, and standard civilian traffic in free flight, each of its own faction (Centauri, Minbari; Q24) |
 | Q98 | Agamemnon-pattern skin (2026-11-26) | The Omega's base skin is the **Agamemnon pattern** generated in code (Q83, Q87: the base colour wandering over big plates, darker patches at two or three sizes, a few proud plates, fine scratches; `styles/patch_skin.PatchSkin`, shared from the Asimov's), in the Omega's greys, **instead of the Hyperion mosaic** (overrides Q64 for the Omega; its paint layout stays: name board, hull letter, emblem, red fittings, warning stickers). It is the **default skin for every new hull**; the existing hulls move to it in T88. The Agamemnon files (Chris Kuhn's, Creative Commons per the maintainer) are a style reference only, never copied or sampled |
 | Q99 | Centauri shuttle and Minbari Flyer land in B5's main docking bay (2026-11-26) | Both join Babylon 5's steady civilian stream (the station run) and **land in the main docking bay**, arriving through the gate and leaving back out like the other docking civilians (replaces Q97's "not docking, flying out to the gate"). The Centauri shuttle's **wing fold is 110 degrees up** (was 72; `data/ships/wing_folds.json`; T17 keeps the animation): 5.7 m clear of the mouth level and centred, 3.6 m off by 2 m and 2 degrees, the tips 1.4 m apart over the spine. It folds on the approach, **finished before the mouth**, and spreads once clear after leaving (`station_bay` in the fold's data; `StationTraffic`); the Flyer docks as it flies (10.9 m clear). **Seeded picks:** both stay `traffic_only` with `docking: tunnel`, so `DockingPlan.tunnel_types()` and every scenario that does not pool them draw as before (`test_ship_catalog_recorded.gd` unchanged); only a scenario whose encounter pools list them (free flight) draws them for the bay (`tunnel_types(pools)`), so only free flight's own run draws change |
+| Q100 | Who takes the player's orders (T77, 2026-11-27) | **Earth Alliance capitals that are not renegades always comply** with the player's orders. Another faction's capital gets the orders menu or not by **that mission's faction relations**: by default an allied faction's capital takes orders and a neutral or hostile one does not, and a scenario or mission can set it per faction. Renegades never take orders from the player |
+| Q101 | Orders for an allied capital, T77's open points (2026-11-27) | (1) A **disguised renegade** capital shows the orders menu as its disguise would; its captain acknowledges but quietly does not comply. (2) **"Attack my target"** is the player's **current** target, followed live; the capital attacks only **hostile** targets the player selects, and while none is selected (the capital itself right after the order, too) the hostile **nearest to itself**. (3) A **fighter target** is still the capital's; guns that cannot bear on it keep firing at the nearest hostile. (4) After a **recall**, the carrier launches on its own again only for a **new threat**: more hostile fighters or warships within its launch reach than the fewest since the recall (a hostile not counted then has come in) |
 
 ## The hulls
 
@@ -423,13 +425,13 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T74 | A | Apply the new seam and plating defaults to the existing hulls (Q69): remove T73's pins hull by hull (fighters, raiders, civilians, capitals, B5 and the other stations), rebuild, before/after sheets at 30 m and 150 m for the maintainer, tests, CI asset time unchanged | T73 | Opus | not started |
 | T75 | D | Beam hit landing in Rust (Q70): the per-tick beam hits (damage by section, mounts, subsystems, reveal of a disguised shooter) applied in a native batch instead of one GDScript call per hit; events (destroyed sections, kills) still raised to GDScript once each; measured before/after with 32 sustained beams | T12, T08 | Opus | in progress |
 | T76 | C | Blast landing in Rust (Q70): a blast's reach, falloff damage, push and section hits applied natively in one batch (fighters, capitals by section, stations, mines), including chain reactions (a blast setting off mines and other death blasts) resolved in the core in order; GDScript gets the resulting events once each; measured before/after with a capital dying beside a minefield and a fighter group | T09, T15 | Opus | in progress |
-| T77 | E | Orders for an allied capital (Q74): with an allied capital as the target, the comms menu shows its orders instead of the wing's, as Babylon 5's (`StationCommands`, M8-T34): attack my target (a ship or a subsystem kind), launch a wing (a ring of its wings, or all) and recall its fighters (carriers only), escort me, hold position, jump out (classes that open their own point, Q22) and a sitrep (damage, wings out, threats near); its captain answers on the comms panel; console command and provider; tests | T16, T17 | Opus | not started |
+| T77 | E | Orders for an allied capital (Q74, Q100): with an allied capital as the target, the comms menu shows its orders instead of the wing's, as Babylon 5's (`StationCommands`, M8-T34): attack my target (a ship or a subsystem kind), launch a wing (a ring of its wings, or all) and recall its fighters (carriers only), escort me, hold position, jump out (classes that open their own point, Q22) and a sitrep (damage, wings out, threats near); its captain answers on the comms panel; console command and provider; tests | T16, T17 | Opus | in progress |
 | T78 | E | The target box's wireframe for every ship (Q74): a small, simplified wireframe of the target made from the ship's own model (decimated, polygons and detail removed), seen still from in front and above (no turn), its damage drawn per subsystem (as the raiders' today, by T65's rules); every finished ship has one (a hull checklist line); the Starfury (the player's own damage view), raider and Babylon 5 drawings (`Silhouette`) replaced by ones made the same way from their models | T65, T18 | Opus | not started |
-| T79 | A | The Starfury cockpit's flicker (Q74): overlapping faces in the model flicker in the interior view; found with `core/coplanar.py` (T67) and set apart as T67 did the capitals', the cockpit and interior parts first; the outside keeps the 90 % rule; before and after shots from the cockpit camera | - | Opus | not started |
+| T79 | A | The Starfury cockpit's flicker (Q74): overlapping faces in the model flicker in the interior view; found with `core/coplanar.py` (T67) and set apart as T67 did the capitals', the cockpit and interior parts first; the outside keeps the 90 % rule; before and after shots from the cockpit camera | - | Opus | in progress |
 | T80 | G | ITF review (Q75): read https://gitlab.com/croxis/itf (a git clone works through the proxy; the GitLab API may not) for ideas (gameplay, flight, AI, missions, UI) and sounds; a short report to the maintainer, each idea with where it would fit (task or milestone) and each sound with its licence and whether it may be used in a GPL-3.0 fan project (`DISCLAIMER.md`: no official franchise assets, ever); nothing copied into the repo without the maintainer's OK and an entry in `docs/third-party.md` | - | Sonnet | in progress |
 | T81 | A | Red lamps on the bay posts (Q75): the Omega and the Nova each have four leading posts round the launch bay; a small red lamp on each post's tip (emissive, Hyperion-style `hull_decals`/beacon technique as the Nova's running lights), dark in a hulk (Q72); look sheet; tests | T67, T68 | Opus | not started |
 | T82 | A | Babylon 5 at 11 miles long (Q75): the station scaled to **17 703 m** (from 8 000 m; x 2.213); the STL (`references/EA Babylon 5 Station.stl`) checked again at the new size with horizontal and vertical slice comparisons (`tools/refview` sections, T66's sweeps) per part, the 90 % rule; what scales with it and what keeps its size (bays, docks and doors sized for fighters and shuttles, the gate run, routes, cinematic shots, the tutorial's distances, far props) settled with the maintainer before building; the lighting (floods, running lights, bay lights, the interior layer) reviewed at the new size; tests, before/after sheets | - | Opus | not started |
-| T83 | G | Godot 4.8 evaluation (Q75): when 4.8 is released, list what it brings and what it would cost to move (texture streaming, contact shadows, `Trail3D`, multi-bounce ambient occlusion, and the rest), measured on a scratch copy on the maintainer's GPU (fps, draw calls, VRAM, the visual change); a report with a recommendation; no switch without the maintainer's OK (`scripts/setup_godot.sh` pins the version) | - | Opus | in progress |
+| T83 | G | Godot 4.8 evaluation (Q75): against the **4.8 beta**, available now (the maintainer, 2026-11-27; the latest beta when the task runs, its build named in the report: run on **4.8-rc1**, newer than the last beta, report in `docs/research/godot-4-8-evaluation.md`; checked again at the stable release), list what it brings and what it would cost to move (texture streaming, contact shadows, `Trail3D`, multi-bounce ambient occlusion, and the rest), measured on a scratch copy on the maintainer's GPU (fps, draw calls, VRAM, the visual change); a report with a recommendation; no switch without the maintainer's OK (`scripts/setup_godot.sh` pins the version) | - | Opus | in progress |
 | T84 | A | Hyperion follow-up (Q75): the conning tower's dome and forward dish taken from `references/EA Hyperion Class Heavy Cruiser.stl`, in plain medium grey metal (no mosaic, no seams); the conning tower's underside carries **two gun turrets** as that STL has them, replacing the two cylinders with badly placed turrets; the midship's vertically facing turrets removed (not in the model); the **beam weapons sit in the stubby side wings**, the mid-bow flank pods (Q77; a small recessed opening in each for the emitter), and the **nose antenna array holds no weapons** (maintainer 2026-11-24); loadout and hardpoints updated; a report explaining each remaining gun and weapon's place and capability (arc, range, damage, target kind); the 90 % rule and sections kept; look sheet; tests | T22 | Opus | not started |
 | T85 | D | Far capitals fire (found in T14's review): a real capital beyond the 10 km tier radius fires nothing, since the far group's rolls serve only the stand-ins; feed real capitals' mounts (guns, missiles, beams) into the low-attention tier's fire, native, 1 and 6 threads identical, parity kept, the disguise respected (Q55); before T45 removes the stand-ins | T14 | Opus | in progress |
 | T86 | G | Babylon 5 Classic model review (maintainer 2026-11-24): the "Babylon 5 Classic" model offered for download by Chris Kuhn (artist/modeler) in https://www.facebook.com/100063622114904/posts/2433942860027157/ (the post needs a logged-in browser). The maintainer downloaded it to `references/Babylon5_Station_FBX/`: `Babylon5FBX.fbx` and its textures in `Textures/` (colour and specular maps per part: base assembly, chassis, Cobra bay, cylinder accessories, main cylinder, reactor, solar panels with a glass mask; `Babylon5_Station_FBX.zip` is the original download). Find its licence and terms (the post, any readme); compare it with `references/EA Babylon 5 Station.stl` and today's generator (silhouettes, per-part sections with `tools/refview`, detail the STL lacks, and what its textures show of the hull's paint and markings for our procedural textures); a short report with a recommendation: use it as a new reference in `references/` (never committed, never shipped, `DISCLAIMER.md`), as a second reference beside the STL, or not at all; nothing changes without the maintainer's OK; before T82 rebuilds the station at its new size | - | Opus | not started |
@@ -1729,6 +1731,51 @@ Q73, Q93; `docs/architecture.md` §22.11). Done notes (in progress until the mai
   `test_carrier_launch_threads` 1, `test_hangar_rules` 10, and the neighbours and opted-out files).
 - **Open.** (1) and (2) settled (above). (3) The Nova's lift is a plate and a dark well drawn over the hall's floor; the hull mesh is not cut. (4) The Omega's craft appear at its hall's back (no lift or hangar deck); craft aboard are not drawn. (5) A returning craft may meet the hull on T19's way round. (6) The bench's stand-in launches stay until T45. (7) Faction fighters not built yet (Frazi, Nial, Sky Serpent, ...) are skipped by `stock_from_loadout`. (8) Settled: the rows place the bodies natively. Judging the look is (H).
 
+### M10-T77 Orders for an allied capital
+
+With an allied capital as the target, the comms menu shows its orders instead of the wing's, as Babylon 5's (M8-T34;
+`docs/architecture.md` §22.16). Done notes (in progress until the maintainer closes it):
+
+- **What it is.** `CapitalOrders` (Main's child, `src/capital/capital_orders.gd`, lines in `data/capitals/orders.json`) gives the
+  ring under the ship's name: ATTACK (the player's target, Q101 below), LAUNCH WING (a ring of its wings by callsign, and ALL) and RECALL for carriers, ESCORT (me), HOLD POSITION, JUMP OUT for
+  hulls that open their own point (Q22), SITREP (hull and systems lost, wings out, hostile fighters and warships within 15 km).
+  The captain answers on the comms panel under the ship's name. `StationCommands` and it share a small base, `CommsOrders`.
+- **The rule (Q100).** `CapitalOrderRule`: renegades (a faction broadcasting another's transponder, by its true faction) never;
+  Earth Alliance always; any other faction by the mission's word (`MissionApi.set_capital_orders`), else the scenario's
+  (`capital_orders: {faction: bool}`), else its relation to the player (friendly yes, neutral or hostile no).
+- **Native.** Attack and jump out go through the brain's seam: `capital_set_orders(body, target, part, out)` puts them in the
+  entry's `Status`; `targets::ordered` takes the ordered target before the brain's own pick, aimed at the ordered kind's nearest
+  reachable part (`aim::aim_at_kind`); `out` makes it withdraw on a whole hull (its exit search as when hurt). Escort is the
+  brain's charge, hold is `set_course`. Inert without orders: 1 and 6 threads and the parity recordings unchanged.
+- **Hangar.** `CapitalHangar.launch_wing(index)` launches a chosen wing; a wing's craft take that wing's callsign (before, the
+  callsign counted wings sent over every fight). A recall order turns the hangar's own launches off until the next launch order.
+- **Tests (staged copy, GUT_SLOW).** Cargo 431 (new: `capital_brain` 3: an ordered target first at any range, the ordered kind's
+  aim, an ordered jump), clippy nothing in the touched files; compile check 1 199 scripts clean. GUT new: `test_capital_order_rule`
+  5, `test_capital_order_page` 4, `test_capital_orders` 5 (the menu by the rule, attack to the brain, a Nova's picked wing and
+  recall, escort, hold and jump through its own point, the sitrep and the captain), all passing. Kept green: `test_station_commands`
+  9, `test_station_command_page` 4, `test_comms_menu_input`, `test_comms_menu`, `test_comms_panel`, `test_console_command_list`,
+  `test_scenario_loader`, `test_hangar_rules`, `test_capital_brain` 8, `test_capital_brain_threads` 1, `test_capital_helm_parity`,
+  `test_carrier_launch_threads` 1, `test_capital_far_fleet`, `test_capital_far_helm`, `test_brain_parity`,
+  `test_brain_think_parity`, `test_carrier_logic` 23, `test_strike_carrier` 24, `test_core_threads`, `test_carrier_launch` 7
+  (the Omega, Nova and Hyperion built in the copy; oscar's shared Hyperion is stale). `test_sim_core`'s recorded flight step and `test_flight_parity_fight` fail the same on a HEAD-only copy (see Parity below).
+- **GPU** (oscar, Forward+, 960x540): the ring with the Agamemnon targeted, its launch ring and the captain's sitrep on the panel,
+  `references/screenshots/M10-T77 capital orders/` (judging the look is (H)).
+- **Q101 (2026-11-27).** (1) The menu follows the faction the player sees, the deed the true faction: a disguised renegade's
+  captain gives an ally's answer and nothing happens (`CapitalOrders.complies`); revealed, no menu. (2) ATTACK follows the
+  player's hostile target and its subsystem kind live (`_follow_target`, pushed on change); with none it takes the hostile
+  nearest to itself (native `ordered_attack`, `targets::nearest_hostile`). (3) A fighter order is every gun's that bears on it
+  (anti-fighter guns too); the others take the nearest hostile, class aside (`capital_gun_kernels::choose`; a warship order
+  unchanged). (4) `CapitalHangar.recall_and_hold`: no launches of its own until `HangarRules.new_threat` (more hostiles within
+  15 km than the fewest since the recall). Tests (staged copy): cargo 433 (new: `capital_brain` 1, the
+  nearest hostile; `capital_gun_kernels` 1, a fighter order and the spill-over; the old order test now orders a capital), clippy
+  nothing in the touched files; compile check 1 199 scripts; GUT `test_capital_orders` 6, `test_capital_order_rule` 6,
+  `test_hangar_rules` 11, `test_capital_order_page` 4, `test_console_command_list` 7, and 166 of 173 neighbours (gun, far fire,
+  brain, threads, parity, station and comms files) with the Hyperion's 4 tests failing and 1 pending on oscar's stale shared
+  Hyperion (they passed with one built in the copy before) and the two parity failures below.
+- **Parity (2026-11-27).** `test_sim_core`'s recorded flight step and `test_flight_parity_fight` fail the same (same digests) on
+  staged copies at `90a9a11d^` and at `90a9a11d`, each with its own native build: not T85's fix and not this task; they broke
+  earlier. No fixture re-recorded.
+- **Open.** Judging the look is (H).
 ### M10-T49 The player at a capital's helm
 
 Not needed here: moved to M11 (the maintainer, 2026-11-18), which plans it.
@@ -2241,6 +2288,37 @@ On top of it:
   (`tests/bay_interiors.py`); `tests/unit/test_capital_bay_interiors.gd`, `tests/integration/test_capital_bay_interiors.gd`.
   Before and after (sun into each bay, one shut door): `references/screenshots/M10-T72 interior layer/before_after_sheet.png`;
   judging the look is (H).
+
+### M10-T79 The Starfury cockpit's flicker
+
+- **Done notes (in progress until the maintainer closes it).** `core/coplanar.py` compares parts, and the cockpit interior is
+  one mesh: between parts (hull and interior) it found nothing, before or after. The flicker was inside the interior, found
+  per triangle (`tests/coplanar_checks.py`) with a 1 mm plane, the pilot's eye being under a metre away.
+- **Interior (`parts/cockpit.py`), 17 overlapping pairs to 0:** each screen's backing lay in its panel's plane (the octagon on
+  the console, the side screens on the wing panels) and now stands 2 mm off it (`_BACKING_LIFT`); the sill's fan from its
+  knee folded over the front piece, now fanned from the pillar, its inward corner; the ceiling ran 5 mm on under the bar's
+  under face, 0.3 mm apart, and now meets the bar's face. The deliberate 2 to 18 mm reliefs stay (76 pairs at the capitals'
+  1 cm plane, 75 before).
+- **The right V strut (maintainer's follow-up):** its faces are bent quads (the rails lie at different depths), and
+  `_Shell.both` cut the right one along the other diagonal, as the mirror reverses the winding; so the right strut folded
+  into a smooth wedge over its recessed panels. `both` now cuts the right side as the left's exact mirror; the left is
+  unchanged, and rays from the eye find both sides alike. Close-up: `struts_closeup.png`.
+- **Outside (`parts/starfury.py`), the struts, 156 pairs (42 / 36 a strut) to 0:** the deck and brace plates ran 2 cm into the
+  beam at full size, in its planes; they now tuck 1 cm inside it (`_into_beam`). The beam's slotted end caps folded over
+  themselves as centroid fans; `section_loft(ear_caps=True)` clips them into ears instead. Every hull part is clear;
+  34 428 triangles became 34 732.
+- **90 % rule:** `compare.py references/EA_STARFURY_fighter.stl starfury_aurora --length 9.85 --right=-x --up=+z --aft=+y
+  --model-offset=0,0,-4.93`, before and after alike: top 0.956, side 0.948, front 0.873, sizes within 0.2 %. The front was
+  0.87 already (`docs/assets-starfury.md`); this task does not move it.
+- **Tests:** `tools/procgen/tests/test_starfury_flicker.py` (interior alone and with the cockpit's hull faces at 1 mm,
+  interior against the hull parts round it, both struts, the slotted cap's area); it fails on the old generator. In the
+  staged copy (`scratch_project.sh t79 --staged`, Starfury rebuilt, imported): Python 110 tests OK (`test_starfury_flicker`,
+  `test_cockpit`, `test_starfury_parts`, `test_starfury_aurora`, `test_coplanar_overlaps`, `test_capital_paint`); GUT 8 files
+  (`test_cockpit_screens`, `test_ship_scene`, `test_ship_nodes`, `test_camera_rig`, `test_textured_hull`, `test_livery_hull`,
+  `test_fighter_texture_sets`, `test_debris_pool`), 116 of 116 passing.
+- **Shots** (oscar, R9 280X, Forward+, overlay off; `look` front, console, left, right, aft, up): before from the planning
+  commit's generator, after from the staged copy, both in scratch projects; `references/screenshots/M10-T79 cockpit flicker/`
+  (`before_*`, `after_*`, `*_sheet.jpg`, `struts_closeup.png`). A still cannot show flicker; judging it in flight is (H).
 
 ### M10-T43 to T47 Mechanics, sounds, bench, scenarios and performance
 

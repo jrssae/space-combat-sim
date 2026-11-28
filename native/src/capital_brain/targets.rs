@@ -6,8 +6,11 @@ use godot::builtin::Vector3;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, Rows};
 use crate::v3::{length, sub};
 
-use super::aim::aim;
-use super::{CapitalJob, CapitalSpec, Memory, ignored, is_warship_row, range_sq};
+use super::aim::{aim, aim_at_kind};
+use super::{CapitalJob, CapitalSpec, Memory, PART_NONE, Status, ignored, is_warship_row, range_sq};
+
+// `BodyKind.SHIP`: a fighter or other small craft.
+const KIND_SHIP: u8 = 0;
 
 // A hull the brain has no entry for (a station, a stand-in): its threat in dps, its worth and hull points per metre of
 // radius.
@@ -85,4 +88,72 @@ pub fn choose<F: Fn(i64) -> i64>(
         pick.aim = aim(spec, &other.spec, other.memory.state, rows, r, pick.row, t.outgunned_ratio);
     }
     Some(pick)
+}
+
+/// The target the player's orders name for capital `spec` at row `r` (M10-T77, Q101), whatever its range or kind, while it is in
+/// the rows, alive and hostile to the ship as it sees it; its aim the ordered kind of part when one stands, else the brain's
+/// own. Told to attack with no such target, the hostile nearest to itself. None without an order (the brain picks its own).
+pub fn ordered<F: Fn(i64) -> i64>(
+    job: &CapitalJob,
+    spec: &CapitalSpec,
+    status: &Status,
+    rows: &Rows,
+    row_of: &F,
+    r: usize,
+    own_ix: u32,
+) -> Option<Pick> {
+    let named = usize::try_from(row_of(status.ordered))
+        .ok()
+        .filter(|&j| status.ordered != 0 && j < rows.positions.len() && attackable(job, spec, rows, r, j, own_ix));
+    let j = match named {
+        Some(j) => j,
+        None if status.ordered_attack => nearest_hostile(job, spec, rows, row_of, r, own_ix)?,
+        None => return None,
+    };
+    let body = rows.body_ids[j];
+    let mut pick = Pick {
+        body,
+        row: j,
+        range_m: f64::from(length(sub(rows.positions[j], rows.positions[r]))),
+        aim: None,
+    };
+    if let Some(other) = job.entry_of(body) {
+        let wanted = if named.is_some() && status.ordered_part != PART_NONE {
+            aim_at_kind(spec, &other.spec, status.ordered_part, rows, r, j)
+        } else {
+            None
+        };
+        pick.aim = wanted.or_else(|| aim(spec, &other.spec, other.memory.state, rows, r, j, job.tuning.outgunned_ratio));
+    }
+    Some(pick)
+}
+
+// Whether row `j` is a live hostile body capital `spec` at row `r` may be sent at.
+fn attackable(job: &CapitalJob, spec: &CapitalSpec, rows: &Rows, r: usize, j: usize, own_ix: u32) -> bool {
+    j != r && !ignored(rows, j) && !rows.is_part_of(j, spec.body) && job.hostile(rows, own_ix, j)
+}
+
+// The hostile ship or warship nearest to capital row `r` (no civilian, mine or rotating section), at any range.
+fn nearest_hostile<F: Fn(i64) -> i64>(
+    job: &CapitalJob,
+    spec: &CapitalSpec,
+    rows: &Rows,
+    row_of: &F,
+    r: usize,
+    own_ix: u32,
+) -> Option<usize> {
+    let mut best: Option<(f32, usize)> = None;
+    for j in 0..rows.positions.len() {
+        if !attackable(job, spec, rows, r, j, own_ix) || rows.is_civilian(j) || rows.is_mine[j] {
+            continue;
+        }
+        if !(is_warship_row(rows, j) || rows.kinds.get(j).copied() == Some(KIND_SHIP)) || row_of(rows.body_ids[j]) != j as i64 {
+            continue;
+        }
+        let d = range_sq(rows, r, j);
+        if best.is_none_or(|(b, _)| d < b) {
+            best = Some((d, j));
+        }
+    }
+    best.map(|(_, j)| j)
 }
