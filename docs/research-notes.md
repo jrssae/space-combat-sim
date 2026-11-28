@@ -7,7 +7,7 @@ bumping versions. "Container" means the Claude cloud Linux container used for im
 
 | Item | Verified value | How |
 |---|---|---|
-| Latest stable Godot | **4.7.2-stable** (4.7 stable 2026-06-19; 4.7.2 is a maintenance release) | GitHub release asset exists and runs; `4.7.3-stable` and `4.8-stable` assets return 404 |
+| Latest stable Godot | **4.7.2-stable** (4.7 stable 2026-06-19; 4.7.2 is a maintenance release). **4.8-rc1** exists (2026-11-28); 4.8-stable does not yet | GitHub release asset exists and runs; `4.7.3-stable` and `4.8-stable` assets return 404 (rechecked 2026-11-28); `4.8-rc1` is at `github.com/godotengine/godot-builds/releases` and was evaluated in M10-T83 (`docs/research/godot-4-8-evaluation.md`) |
 | Linux editor binary | `https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip` (77,860,424 bytes) | Downloaded in the container in 3.4 s |
 | SHA-256 of that zip | `cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4` | `sha256sum` after download |
 | `--version` output | `4.7.2.stable.official.ed1daf0bf` | Ran `--headless --version` in the container (no GPU, no X) |
