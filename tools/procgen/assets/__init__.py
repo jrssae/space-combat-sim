@@ -14,7 +14,7 @@ from . import centauri_brezebel, centauri_sentri, centauri_shuttle
 from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
 from . import grid_heavy_cannon
 from . import grid_interceptor_battery, jumpgate, planet, saturn_family, skylark_transport
-from . import maintenance_bot, minbari_flyer, narn_frazi, narn_transport, nav_buoy, organic_test_hull, raider_fighter, raider_strike_carrier
+from . import maintenance_bot, minbari_flyer, minbari_nial, narn_frazi, narn_transport, nav_buoy, organic_test_hull, raider_fighter, raider_strike_carrier
 from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
 from . import starfury_aurora
 
@@ -43,6 +43,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "jumpgate": jumpgate.build,
     "maintenance_bot": maintenance_bot.build,
     "minbari_flyer": minbari_flyer.build,
+    "minbari_nial": minbari_nial.build,
     "narn_frazi": narn_frazi.build,
     "narn_transport": narn_transport.build,
     "nav_buoy": nav_buoy.build,

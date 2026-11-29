@@ -1,0 +1,49 @@
+"""The Nial's look (M10-T39, Q103; docs/design-references.md, "Minbari Nial heavy fighter"): the Minbari texture pack (Q45, Q47:
+the hexagonal grid, a glossy semi-metal paint with no wear, its metal and roughness from ``styles/organic.MINBARI``) in the
+fighter's own paint, as the show's Nial reads: iridescent violet shading into blue-green, glowing at its edges, under the hexagons.
+
+The shading is painted by the generator (``VIOLET`` over the ``hull`` blue-green on the upper and forward faces); the fins' rims
+and the leaves' edges are ``edge_glow``, a faint violet-blue light of their own. Colours are sRGB as the show reads lit;
+``capture_albedo`` turns them into the paint that shows them in the game.
+"""
+
+from __future__ import annotations
+
+from ..core.color import capture_albedo
+from ..core.geometry import Material
+from . import SEAM_DEPTH_SHARE, SEAM_LINE_DARKNESS, SEAM_WIDTH_SHARE, Style
+from .ea_civilian import lin
+from .organic import MINBARI
+
+VIOLET = 0x5B3FA8  # the iridescence's violet end
+TEAL = 0x2B7C86  # its blue-green end: the paint under it
+DEEP = 0x1A1F4A  # the dark blue of the spindles and the prow's blades
+GLOW_SRGB = 0x9AA8FF  # the edges' light, a cold violet-blue
+DRIVE_SRGB = 0xB8C8FF  # the tail's gravitic glow
+HEX_M = 0.7  # the hexagons across their flats: a 22 m hull's share of the Flyer's 1.2 m on 40 m
+HEX_TONE = 0.05
+
+
+def _nial() -> Style:
+    """The Nial's paint on the Minbari pack: role names as the parts ask for them."""
+    metal, rough = MINBARI.metallic, MINBARI.roughness
+    hull = Material("nl_hull", capture_albedo(TEAL), paneled=True, metallic=metal, roughness=rough)
+    deep = Material("nl_deep", capture_albedo(DEEP), paneled=True, metallic=metal, roughness=rough)
+    glow = Material("nl_edge_glow", capture_albedo(0x4C4C9A), metallic=0.2, roughness=0.3, emissive=lin(GLOW_SRGB), emissive_strength=1.6)
+    drive = Material("nl_drive", capture_albedo(0x6C7CB0), metallic=0.3, emissive=lin(DRIVE_SRGB), emissive_strength=3.0)
+    dark = Material("nl_dark", capture_albedo(0x10101A))
+    materials = {
+        "hull": hull, "hull_panel": Material("nl_hull_panel", capture_albedo(TEAL), paneled=True, metallic=metal, roughness=rough),
+        "hull_dark": deep, "stripe": hull, "hazard": hull, "hazard_dark": deep,
+        "canopy_glass": Material("nl_canopy", capture_albedo(0x14122A), metallic=0.3, roughness=0.12), "canopy_frame": deep,
+        "nozzle": deep, "nozzle_throat": drive, "barrel": deep, "bore": dark, "interior": dark, "rcs": deep, "edge_glow": glow,
+    }  # fmt: skip
+    return Style(name="minbari_nial", materials=materials, panel_size_m=HEX_M, panel_line_width_m=0.03, panel_line_darkness=SEAM_LINE_DARKNESS,
+                 panel_tint_jitter=0.0, hatch_fraction=0.0, edge_wear=0.0, edge_wear_width_m=1e-9, streaks=0.0, grime=0.02, soot=0.0,
+                 seam_depth=SEAM_DEPTH_SHARE, seam_width=SEAM_WIDTH_SHARE,
+                 extra={"bare_metal": 0.0, "smudge": 0.0, "speckle": 0.0, "paint_roughness": rough, "rivets": 0.0})
+
+
+NIAL = _nial()
+
+__all__ = ["DEEP", "DRIVE_SRGB", "GLOW_SRGB", "HEX_M", "HEX_TONE", "NIAL", "TEAL", "VIOLET"]

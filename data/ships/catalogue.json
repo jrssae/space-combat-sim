@@ -70,6 +70,8 @@
     {"id": "narn_frazi", "finalized": true, "spec": "res://assets/ships/narn_frazi.tres", "asset": "narn_frazi",
       "faction": "narn", "role": "fighter", "ai_profile": "narn_fighter", "name": "Frazi", "look_sheet": "pool"},
     {"id": "centauri_sentri", "finalized": true, "spec": "res://assets/ships/centauri_sentri.tres", "asset": "centauri_sentri",
-      "faction": "centauri", "role": "fighter", "ai_profile": "centauri_fighter", "name": "Sentri", "look_sheet": "pool"}
+      "faction": "centauri", "role": "fighter", "ai_profile": "centauri_fighter", "name": "Sentri", "look_sheet": "pool"},
+    {"id": "minbari_nial", "finalized": true, "spec": "res://assets/ships/minbari_nial.tres", "asset": "minbari_nial",
+      "faction": "minbari", "role": "fighter", "ai_profile": "minbari_fighter", "name": "Nial", "look_sheet": "pool"}
   ]
 }

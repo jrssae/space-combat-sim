@@ -13,7 +13,7 @@ import math
 from collections.abc import Iterable
 from typing import Any
 
-from ..core.seams import EMPTY, Cut, Feature, Hatch, Hoop, Path, Plates, SeamLayout, every, rings, spokes
+from ..core.seams import EMPTY, Cut, Feature, Hatch, Hexes, Hoop, Path, Plates, SeamLayout, every, rings, spokes
 from . import Part
 
 INF = float("inf")
@@ -322,6 +322,21 @@ def sentri(centre_z: float, rib_angles_deg: Iterable[float], tone: float = 0.06)
     small = [*_plating(2, tone, wrap="sides", long_axis=2, cell=(1.0, 0.6), splits=1, min_m=0.3, keep=0.4, sheen=0.1, seed=187)]
     return {"deck": deck, "wing_r": crescent, "horn_r": crescent, "pod": SeamLayout.of(pod), "fairing_r": SeamLayout.of(small),
             "tray": SeamLayout.of(small), "wall_r": SeamLayout.of(small)}
+
+
+# --- Minbari: the hexagonal grid (Q45) ------------------------------------------------------------------------------------
+def hex_skin(cell_m: float, tone: float, seed: int, sheen: float = 0.04, dark: float = 0.6) -> SeamLayout:
+    """The Minbari's and the Interstellar Alliance's skin (Q45), as the Flyer wears it: regular hexagons ``cell_m`` across, each a
+    shade of its own in both texture sets, their seams faint and drawn only in the full one."""
+    return SeamLayout.of([Hexes(level=1, cell_m=cell_m, tone=tone, sheen=sheen, depth=0.0, dark=0.0, seed=seed),
+                          Hexes(level=2, cell_m=cell_m, tone=0.0, sheen=0.0, dark=dark, seed=seed)])
+
+
+def nial(parts: Iterable[str], cell_m: float, tone: float) -> dict[str, SeamLayout]:
+    """The Nial fighter's parts (docs/assets-fighters.md, "Nial"): the hexagonal grid on every hull part, one seed for the
+    whole hull so the cells run on across the joins."""
+    skin = hex_skin(cell_m, tone, 911)
+    return {name: skin for name in parts}
 
 
 # --- Centauri -----------------------------------------------------------------------------------------------------------
@@ -660,5 +675,5 @@ def raider_carrier(u: float, surface: Any) -> dict[str, SeamLayout]:
             "bar_top_r": SeamLayout.of(plain), "bar_bottom_r": SeamLayout.of(plain), "box_plate_r": SeamLayout.of(plain)}
 
 
-__all__ = ["brakiri", "brakiri_pod", "centauri", "dress", "narn", "raider", "raider_carrier", "saturn", "saturn_engine", "skylark",
-           "starfury"]
+__all__ = ["brakiri", "brakiri_pod", "centauri", "dress", "hex_skin", "narn", "nial", "raider", "raider_carrier", "saturn", "saturn_engine",
+           "skylark", "starfury"]

@@ -632,7 +632,9 @@
    "faction": "minbari",
    "role": "fighter",
    "damage": 14,
-   "cycle_s": 0.3
+   "cycle_s": 0.3,
+   "barrels": 3,
+   "tres": "res://assets/weapons/nial_fusion.tres"
   },
   "sky_serpent_gun": {
    "kind": "fighter_gun",
