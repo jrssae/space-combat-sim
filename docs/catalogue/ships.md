@@ -40,6 +40,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `narn_frazi` | narn | fighter | 16.8 x 8.4 x 3.5 | 320 | fixed `frazi_gun` | no | no |
 | `centauri_sentri` | centauri | fighter | 22.2 x 36.0 x 9.4 | 430 | fixed `sentri_gun` | no | no |
 | `minbari_nial` | minbari | fighter | 22.2 x 7.7 x 7.9 | 380 | fixed `nial_fusion` | no | no |
+| `drazi_sky_serpent` | drazi | fighter | 19.2 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
 
 ## What other code reads from each entry
 
@@ -80,3 +81,4 @@ civilian's radio name.
 | `narn_frazi` | `res://assets/ships/narn_frazi.tres` | narn_fighter | yes | - | - | pool | Frazi | - |
 | `centauri_sentri` | `res://assets/ships/centauri_sentri.tres` | centauri_fighter | yes | - | - | pool | Sentri | - |
 | `minbari_nial` | `res://assets/ships/minbari_nial.tres` | minbari_fighter | yes | - | - | pool | Nial | - |
+| `drazi_sky_serpent` | `res://assets/ships/drazi_sky_serpent.tres` | drazi_fighter | yes | - | - | pool | Sky Serpent | - |

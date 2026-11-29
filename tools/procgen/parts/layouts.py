@@ -339,6 +339,16 @@ def nial(parts: Iterable[str], cell_m: float, tone: float) -> dict[str, SeamLayo
     return {name: skin for name in parts}
 
 
+# --- Drazi --------------------------------------------------------------------------------------------------------------
+def sky_serpent(parts: Iterable[str], tone: float = 0.045) -> dict[str, SeamLayout]:
+    """The Sky Serpent fighter's parts (docs/assets-fighters.md, "Sky Serpent"): long plates fore and aft on the fuselage and the
+    pods, as the stills' panelling runs, smaller ones on the wings, fins and pylon."""
+    long = SeamLayout.of([*_plating(2, tone, wrap="sides", long_axis=2, cell=(2.2, 0.9), splits=2, min_m=0.4, keep=0.3, sheen=0.1,
+                                    grime=0.04, grime_m=0.1, seed=191)])
+    small = SeamLayout.of([*_plating(2, tone, wrap="sides", long_axis=2, cell=(1.2, 0.7), splits=1, min_m=0.3, keep=0.4, sheen=0.1, seed=193)])
+    return {name: (long if name == "body" or name.startswith("pod") else small) for name in parts}
+
+
 # --- Centauri -----------------------------------------------------------------------------------------------------------
 def centauri() -> dict[str, SeamLayout]:
     """The Brezebel's parts in the ship's authored frame: long strakes of plates following the hull fore and aft."""
@@ -676,4 +686,4 @@ def raider_carrier(u: float, surface: Any) -> dict[str, SeamLayout]:
 
 
 __all__ = ["brakiri", "brakiri_pod", "centauri", "dress", "hex_skin", "narn", "nial", "raider", "raider_carrier", "saturn", "saturn_engine",
-           "skylark", "starfury"]
+           "skylark", "sky_serpent", "starfury"]

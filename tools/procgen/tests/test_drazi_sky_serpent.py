@@ -1,0 +1,229 @@
+"""``drazi_sky_serpent`` (M10-T39): files, the class budget with the half-size low set, the look (gunmetal grey with red-orange
+rings on the Drazi pack), the shape against its reference model (the 90 % rule), frames and symmetry, chunks and joints, the
+hardpoints contract (two engines, three pod guns, the loadout), collision coverage, mass and inertia from the hull, determinism."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from tools.procgen.assets import ASSETS
+from tools.procgen.assets import drazi_sky_serpent as ss
+from tools.procgen.assets import faction_fighter as kit
+from tools.procgen.assets.starfury_aurora import centre
+from tools.procgen.core import loadout
+from tools.procgen.core import manifest as manifest_io
+from tools.procgen.core.budgets import CLASS_BUDGETS
+from tools.procgen.core.color import capture_albedo
+from tools.procgen.core.context import BuildContext
+from tools.procgen.core.geometry import Mesh
+from tools.procgen.core.image import read_png
+from tools.procgen.core.obj import read_obj
+from tools.procgen.styles.drazi import RING
+
+REPO = Path(__file__).resolve().parents[3]
+REFERENCE_STL = REPO / "references" / "Drazi_Sky_serpant_fighter_50m.stl"  # gitignored; the file name's 50 m is stale (Q103)
+SMALL = {"atlas_px": 512, "spacing": 0.12}
+PILOT_TERMS = {
+    "sway_left", "sway_right", "heave_up", "heave_down", "pitch_up", "pitch_down",
+    "yaw_left", "yaw_right", "roll_left", "roll_right",
+}  # fmt: skip
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def inside_primitive(points: np.ndarray, c: dict, inflate: float) -> np.ndarray:
+    """Points inside a hardpoints collision primitive grown by ``inflate`` metres."""
+    basis = np.array([c["basis"][k] for k in ("x", "y", "z")]).T
+    local = (points - np.array(c["position"])) @ basis
+    if c["type"] == "box":
+        return np.all(np.abs(local) <= 0.5 * np.array(c["size"]) + inflate, axis=1)
+    half = 0.5 * c["height"] - c["radius"]
+    along = np.clip(local[:, 2], -half, half)
+    return np.linalg.norm(local - np.column_stack([np.zeros_like(along), np.zeros_like(along), along]), axis=1) <= c["radius"] + inflate
+
+
+class SkySerpentTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        root = Path(cls._tmp.name)
+        cls.dir_a, cls.dir_b = root / "a", root / "b"
+        cls.out_a = ss.build(BuildContext(cls.dir_a, seed=42, options=SMALL))
+        cls.out_b = ss.build(BuildContext(cls.dir_b, seed=42, options=SMALL))
+        cls.manifest = manifest_io.read_manifest(cls.dir_a)
+        cls.placed, cls.offset = centre(ss.build_parts(ss.STYLE, BuildContext(cls.dir_a, seed=42), SMALL["spacing"]))
+        cls.samples = np.concatenate([p.samples.positions for p in cls.placed if p.samples is not None])
+        cls.hp = json.loads((cls.dir_a / "hardpoints.json").read_text(encoding="utf-8"))
+        cls.obj = read_obj(cls.dir_a / "drazi_sky_serpent.obj")
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def authored(self, point) -> np.ndarray:
+        return np.asarray(point, dtype=float) + np.asarray(self.offset)
+
+    # --- files, manifest, budget ---------------------------------------------------------------------------
+    def test_it_is_registered_and_every_file_is_listed(self) -> None:
+        self.assertIs(ASSETS[ss.ASSET_ID], ss.build)
+        expected = {"drazi_sky_serpent.obj", "drazi_sky_serpent.mtl", "hardpoints.json", "manifest.json", "drazi_sky_serpent.glb"}
+        expected |= {f"drazi_sky_serpent_{k}{s}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for s in ("", "_low") for ext in ("", ".import")}
+        for entry in self.hp["chunks"]:
+            expected |= {entry["obj"], entry["obj"].replace(".obj", ".mtl"), entry["mesh"]}
+        self.assertEqual({p.name for p in self.dir_a.iterdir()}, expected)
+        self.assertEqual({p.name for p in self.out_a.files}, expected)
+
+    def test_the_low_texture_set_is_a_mip_level_down_glow_map_included(self) -> None:
+        mesh = self.manifest["mesh"]
+        self.assertEqual(mesh["map_px"], {"albedo": 512, "normal": 1024, "orm": 512, "emissive": 512})
+        for surface in mesh["surfaces"]:
+            for key, file in surface["detail"]["low"].items():
+                self.assertEqual(read_png(self.dir_a / file).shape[0], mesh["map_px"][key] // 2, file)
+
+    def test_the_default_build_is_inside_the_fighter_budget(self) -> None:
+        budget = CLASS_BUDGETS["fighter"]
+        self.assertEqual(self.manifest["budget"]["class"], "fighter")
+        self.assertEqual(self.manifest["budget"]["over"], [])
+        self.assertLess(self.manifest["mesh"]["triangles"], budget.triangles)
+
+    def test_the_look_is_gunmetal_with_red_orange_rings(self) -> None:
+        hull = np.array(ss.STYLE.material("hull").albedo)
+        self.assertLess(float(np.ptp(hull)), 0.25 * float(hull.mean()), "grey")
+        self.assertGreater(hull[2], hull[0], "a cool, gunmetal grey")
+        ring = np.array(capture_albedo(RING))
+        self.assertGreater(ring[0], 2.0 * ring[1], "red-orange")
+        self.assertLess(ss.STYLE.seam_depth, 1.0, "a hull after Q69 wears the subtle seams")
+        marks = ss.markings_for(self.placed, self.offset)
+        for name in ("pod", "pod_r", "pod_l", "body"):
+            self.assertTrue(any(m.kind == "band" and m.colour == tuple(ring) for m in marks[name]), f"{name} carries rings")
+        self.assertTrue(any(m.kind == "paint" for m in marks["body"]), "the glazed nose")
+
+    def test_invalid_options_are_refused(self) -> None:
+        with self.assertRaisesRegex(ValueError, "spacing"):
+            ss.build(BuildContext(self.dir_a / "bad", seed=42, options={**SMALL, "spacing": 0.0}))
+
+    # --- the shape -------------------------------------------------------------------------------------------
+    def test_dimensions_are_the_references(self) -> None:
+        d = self.manifest["dimensions_m"]
+        self.assertAlmostEqual(d["length"], ss.REFERENCE_LENGTH_M, delta=0.06)
+        self.assertAlmostEqual(d["span"], 13.14, delta=0.05)
+        self.assertAlmostEqual(d["height"], 4.69, delta=0.05)
+
+    @unittest.skipUnless(REFERENCE_STL.is_file(), "the reference model is not in this checkout")
+    def test_the_silhouettes_score_ninety_percent_against_the_model(self) -> None:
+        import sys
+
+        sys.path.insert(0, str(REPO))
+        from tools.refview import compare, refview
+
+        raw, _ = refview.read_stl(REFERENCE_STL)
+        model, _ = refview.to_ship_frame(raw, refview.file_rotation(*ss.REFERENCE_MAPPING), ss.REFERENCE_LENGTH_M)
+        hull = Mesh.concatenate(p.part.mesh for p in self.placed if p.hull)
+        result = compare.compare_shapes(model, hull.vertices[hull.faces] + self.offset, float(np.ptp(model[..., 2])))
+        self.assertEqual(compare.judge({n: v.iou for n, v in result.views.items()}, result.ratios), [])
+
+    def test_three_pods_one_under_the_nose_two_on_the_gull_wings(self) -> None:
+        pods = {n: self.authored(next(p.part.anchor("muzzle").position for p in self.placed if p.part.name == n)) for n in ("pod", "pod_r", "pod_l")}
+        self.assertLess(pods["pod"][1], -1.5)
+        self.assertGreater(pods["pod_r"][1], 1.5, "the gull wings carry their pods up")
+        self.assertAlmostEqual(pods["pod_r"][0], -pods["pod_l"][0], places=6)
+        self.assertLess(pods["pod"][2], pods["pod_r"][2] - 5.0, "the ventral pod sits forward, under the nose")
+
+    # --- frames, symmetry, chunks --------------------------------------------------------------------------
+    def test_the_samples_are_centred_and_the_aabb_is_the_hulls(self) -> None:
+        np.testing.assert_allclose(self.samples.mean(axis=0), [0.0, 0.0, 0.0], atol=1e-6)
+        np.testing.assert_allclose(self.obj.vertices.min(axis=0), self.manifest["aabb_min"], atol=2e-4)
+        np.testing.assert_allclose(self.obj.vertices.max(axis=0), self.manifest["aabb_max"], atol=2e-4)
+
+    def test_sample_positions_are_exactly_mirror_symmetric_in_x(self) -> None:
+        key = lambda a: a[np.lexsort((a[:, 2], a[:, 1], a[:, 0]))]  # noqa: E731
+        np.testing.assert_allclose(key(self.samples), key(self.samples * np.array([-1.0, 1.0, 1.0])), atol=1e-6)
+
+    def test_the_chunks_are_the_hull_two_wings_and_the_ventral_pod(self) -> None:
+        self.assertEqual([c["name"] for c in self.hp["chunks"]], list(ss.CHUNK_ORDER))
+        for entry in self.hp["chunks"]:
+            members = [p for p in self.placed if ss.chunk_of(p.part.name) == entry["name"]]
+            points = np.concatenate([p.samples.positions for p in members if p.samples is not None])
+            np.testing.assert_allclose(entry["offset"], points.mean(axis=0), atol=2e-5)
+        self.assertEqual({ss.chunk_of(n) for n in ("wing_r", "fin_r", "pod_r")}, {"wing_r"})
+        self.assertEqual({ss.chunk_of(n) for n in ("pod", "pylon")}, {"pod"})
+        self.assertEqual({ss.chunk_of(n) for n in ("body", "antennae")}, {"hull"})
+
+    # --- hardpoints ------------------------------------------------------------------------------------------
+    def test_two_engines_in_the_wing_pods_with_weaker_retros_forward_on_the_thrust_line(self) -> None:
+        pods = self.hp["pods"]
+        self.assertEqual([(p["name"], p["side"]) for p in pods], [("l", "left"), ("r", "right")])
+        for pod in pods:
+            np.testing.assert_allclose(pod["main"]["exhaust"], [0.0, 0.0, 1.0], atol=1e-6)
+            np.testing.assert_allclose(pod["retro"]["exhaust"], [0.0, 0.0, -1.0], atol=1e-6)
+            self.assertGreater(pod["main"]["position"][2], pod["retro"]["position"][2] + 9.0)
+        mains = np.array([p["main"]["position"] for p in pods])
+        self.assertAlmostEqual(float(mains[:, 1].mean()), self.hp["center_of_mass"][1], places=4, msg="no pitch from the mains")
+
+    def test_a_gun_in_each_pod_taking_turns_and_the_loadout_holds(self) -> None:
+        muzzles = {m["name"]: m for m in self.hp["muzzles"]}
+        self.assertEqual(list(muzzles), list(ss.MUZZLE_ORDER))
+        np.testing.assert_allclose(muzzles["left"]["position"], np.array(muzzles["right"]["position"]) * [-1.0, 1.0, 1.0], atol=1e-6)
+        self.assertEqual(loadout.problems(self.hp, loadout.read(), ss.ASSET_ID), [])
+        row = loadout.read()["weapons"]["sky_serpent_gun"]
+        self.assertEqual((row["damage"], row["cycle_s"], row["barrels"]), (11, 0.3, 3), "T03's numbers, a gun a pod")
+
+    def test_cosmetic_rcs_ports_carry_pilot_terms_and_cover_every_turn(self) -> None:
+        rcs = self.hp["rcs"]
+        self.assertEqual(len({r["name"] for r in rcs}), 12)
+        tags = set()
+        for r in rcs:
+            self.assertTrue(r["tags"] and set(r["tags"]) <= PILOT_TERMS, r)
+            tags |= set(r["tags"])
+        self.assertEqual(tags, PILOT_TERMS)
+
+    def test_the_eye_is_in_the_glazed_nose_and_the_lights_on_the_fins(self) -> None:
+        eye = self.authored(self.hp["cockpit_camera"]["position"])
+        self.assertTrue(ss.GLASS_Z[0] < eye[2] < ss.GLASS_Z[1])
+        lights = self.hp["nav_lights"]
+        self.assertLess(lights["port"][0], -6.5)
+        self.assertGreater(lights["starboard"][0], 6.5)
+        self.assertGreater(lights["top_lamp"][1], lights["top"][1])
+
+    def test_mass_and_inertia_come_from_the_hull(self) -> None:
+        area = sum(p.part.mesh.area() for p in self.placed if p.hull)
+        self.assertAlmostEqual(self.hp["mass_kg"], area * kit.AREAL_DENSITY_KG_M2, delta=kit.MASS_ROUND_KG)
+        ix, iy, iz = self.hp["inertia_estimate_kg_m2"]
+        self.assertGreater(iy, ix, "the wing pods swing wide in yaw")
+
+    def test_collision_primitives_cover_the_surface_and_leave_the_gaps_free(self) -> None:
+        shapes = self.hp["collision"]
+        names = [c["name"] for c in shapes]
+        self.assertEqual(len(names), len(set(names)))
+        inside = np.zeros(len(self.samples), dtype=bool)
+        for c in shapes:
+            inside |= inside_primitive(self.samples, c, inflate=0.15)
+        self.assertGreaterEqual(float(inside.mean()), 0.97, "at least 97 % of the surface samples")
+        offset = np.asarray(self.offset)
+
+        def hit(authored) -> bool:
+            point = np.array([authored]) - offset
+            return any(inside_primitive(point, c, 0.0).any() for c in shapes)
+
+        self.assertTrue(hit((0.0, 0.6, 10.0)), "the fuselage")
+        self.assertTrue(hit((4.514, 1.775, 11.0)), "a wing pod")
+        self.assertTrue(hit((0.0, -1.775, 5.0)), "the ventral pod")
+        self.assertFalse(hit((4.5, 1.8, 3.0)), "ahead of a wing pod")
+        self.assertFalse(hit((3.0, -1.5, 8.0)), "below a wing, beside the ventral pod")
+
+    # --- determinism -----------------------------------------------------------------------------------------
+    def test_same_seed_gives_byte_identical_output(self) -> None:
+        for path in sorted(self.dir_a.iterdir()):
+            self.assertEqual(sha256(path), sha256(self.dir_b / path.name), path.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

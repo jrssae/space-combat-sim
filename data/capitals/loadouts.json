@@ -641,7 +641,9 @@
    "faction": "drazi",
    "role": "fighter",
    "damage": 11,
-   "cycle_s": 0.3
+   "cycle_s": 0.3,
+   "barrels": 3,
+   "tres": "res://assets/weapons/sky_serpent_gun.tres"
   },
   "falkosi_bolt": {
    "kind": "fighter_gun",

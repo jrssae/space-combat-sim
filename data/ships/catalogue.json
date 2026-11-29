@@ -72,6 +72,8 @@
     {"id": "centauri_sentri", "finalized": true, "spec": "res://assets/ships/centauri_sentri.tres", "asset": "centauri_sentri",
       "faction": "centauri", "role": "fighter", "ai_profile": "centauri_fighter", "name": "Sentri", "look_sheet": "pool"},
     {"id": "minbari_nial", "finalized": true, "spec": "res://assets/ships/minbari_nial.tres", "asset": "minbari_nial",
-      "faction": "minbari", "role": "fighter", "ai_profile": "minbari_fighter", "name": "Nial", "look_sheet": "pool"}
+      "faction": "minbari", "role": "fighter", "ai_profile": "minbari_fighter", "name": "Nial", "look_sheet": "pool"},
+    {"id": "drazi_sky_serpent", "finalized": true, "spec": "res://assets/ships/drazi_sky_serpent.tres", "asset": "drazi_sky_serpent",
+      "faction": "drazi", "role": "fighter", "ai_profile": "drazi_fighter", "name": "Sky Serpent", "look_sheet": "pool"}
   ]
 }

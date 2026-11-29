@@ -11,7 +11,7 @@ func _weapon(ship_path: String) -> WeaponSpec:
 
 func test_every_shipped_profile_loads_and_validates() -> void:
 	assert_eq(AiProfile.PATHS.keys(), [&"ally_starfury", &"raider", &"instructor", &"civilian", &"training_drone", &"civilian_armed",
-			&"narn_fighter", &"centauri_fighter", &"minbari_fighter"])
+			&"narn_fighter", &"centauri_fighter", &"minbari_fighter", &"drazi_fighter"])
 	for profile_name: StringName in AiProfile.PATHS:
 		var profile: AiProfile = AiProfile.load_named(profile_name)
 		assert_not_null(profile, String(profile_name))
@@ -73,6 +73,18 @@ func test_the_minbari_fighter_pilot_flies_as_well_as_an_allied_starfury_and_hold
 	assert_eq(minbari.aggression, ally.aggression)
 	assert_lt(minbari.retreat_below, ally.retreat_below)
 	assert_true(minbari.fires)
+
+
+func test_the_drazi_fighter_pilot_flies_as_well_as_an_allied_starfury_and_brawls() -> void:
+	# M10-T39 (Q103): the Sky Serpent's pilot is the Starfury pilot's equal in skill and aim, pressing harder and slower to jink.
+	var drazi: AiProfile = AiProfile.load_named(&"drazi_fighter")
+	var ally: AiProfile = AiProfile.load_named(&"ally_starfury")
+	assert_eq(drazi.skill, ally.skill)
+	assert_eq(drazi.aim_error_deg, ally.aim_error_deg)
+	assert_eq(drazi.tactics, ally.tactics, "the same gun runs")
+	assert_gt(drazi.aggression, ally.aggression)
+	assert_lt(drazi.weight(&"evade"), ally.weight(&"evade"))
+	assert_true(drazi.fires)
 
 
 func test_the_instructor_never_attacks_retreats_or_fires() -> void:

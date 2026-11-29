@@ -1,0 +1,103 @@
+extends GutTest
+## The Drazi Sky Serpent as a pooled AI fighter (M10-T39, Q103): its catalogue entry, its `ShipSpec` against the Starfury's (on par,
+## a heavy brawler: heavier to fly, slower to turn, a conventional fighter's weaker retros), its gun against T03's loadout row, and
+## its mass and inertia against the hull the generator derived them from. The hardpoint checks skip, saying why, without the
+## generated asset.
+
+const TYPE: StringName = &"drazi_sky_serpent"
+const LOADOUTS: String = "res://data/capitals/loadouts.json"
+const GEN_ASSETS_HINT: String = "run scripts/gen_assets.sh first"
+
+
+func _spec() -> ShipSpec:
+	return ShipCatalog.spec_for(TYPE)
+
+
+func _loadouts() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(LOADOUTS))
+
+
+func _hardpoints() -> Dictionary:
+	var path: String = ShipSpec.ASSET_ROOT.path_join("drazi_sky_serpent/hardpoints.json")
+	if not FileAccess.file_exists(path):
+		return {}
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+# Linear acceleration of the mains, m/s^2.
+func _main_accel(spec: ShipSpec, pods: int) -> float:
+	return spec.pod_main_thrust * pods / spec.mass
+
+
+func test_the_catalogue_lists_it_as_a_finalized_drazi_fighter_on_the_look_sheet() -> void:
+	var data: ShipCatalogData = ShipCatalog.data()
+	assert_true(data.has(TYPE))
+	assert_eq(data.faction(TYPE), &"drazi")
+	assert_eq(data.role(TYPE), &"fighter")
+	assert_true(data.is_pooled(TYPE))
+	assert_has(data.finalized_ids(), TYPE)
+	assert_eq(data.text(TYPE, "ai_profile"), "drazi_fighter")
+	assert_eq(data.text(TYPE, "look_sheet"), "pool")
+	assert_eq(LookScene.pool_types().get("drazi_sky_serpent"), TYPE, "its look sheet parks one")
+	assert_eq(_spec().asset_id, "drazi_sky_serpent")
+
+
+func test_its_combat_numbers_are_its_loadout_rows() -> void:
+	var spec: ShipSpec = _spec()
+	var row: Dictionary = _loadouts()["weapons"]["sky_serpent_gun"]
+	assert_eq(spec.hull_max, float(_loadouts()["hulls"][String(TYPE)]["hull"]))
+	assert_eq(spec.damage_layout, &"delta", "a centre and two wings")
+	assert_eq(spec.weapon, WeaponSpec.of_weapon(&"sky_serpent_gun"))
+	assert_eq(spec.weapon.damage, float(row["damage"]))
+	# A gun in each of the three pods: the row's cycle is each gun's, the three take turns.
+	assert_almost_eq(spec.weapon.shot_interval_s, float(row["cycle_s"]) / float(row["barrels"]), 1e-6)
+	var sustained: float = spec.weapon.capacitor_recharge_per_s / spec.weapon.capacitor_cost_per_shot * spec.weapon.damage
+	assert_almost_eq(sustained, float(row["damage"]) / float(row["cycle_s"]), 0.01)
+	assert_false(spec.has_cockpit_interior)
+
+
+func test_its_bolts_are_drazi() -> void:
+	assert_eq(_spec().weapon.bolt_material.resource_path, "res://assets/materials/capital_bolt_drazi.tres")
+
+
+func test_it_flies_heavier_than_the_starfury_with_weaker_retros() -> void:
+	var serpent: ShipSpec = _spec()
+	var fury: ShipSpec = ShipCatalog.spec_for(&"starfury_ally")
+	assert_eq(serpent.propulsion, &"reaction")
+	var ratio: float = _main_accel(serpent, 2) / _main_accel(fury, 4)
+	assert_between(ratio, 0.8, 1.0, "its mains push it a little less hard than the Starfury's")
+	assert_between(serpent.pod_retro_thrust / serpent.pod_main_thrust, 0.5, 0.6, "a conventional fighter: retros at 50 to 60 % of main")
+	for axis: int in 3:
+		var serpent_alpha: float = serpent.rcs_torque_max[axis] / serpent.inertia[axis]
+		var fury_alpha: float = fury.rcs_torque_max[axis] / fury.inertia[axis]
+		assert_lt(serpent_alpha, fury_alpha, "axis %d turns in slower" % axis)
+		assert_lt(serpent.rate_max[axis], fury.rate_max[axis], "axis %d tops out lower" % axis)
+	assert_almost_eq(serpent.fuel_capacity_kg, 2.0 * serpent.pod_main_thrust / serpent.exhaust_velocity * 600.0, 100.0, "ten minutes of mains")
+
+
+func test_its_mass_and_inertia_are_the_hulls() -> void:
+	var hp: Dictionary = _hardpoints()
+	if hp.is_empty():
+		pending("drazi_sky_serpent is not generated (%s)" % GEN_ASSETS_HINT)
+		return
+	var spec: ShipSpec = _spec()
+	assert_eq(spec.mass, float(hp["mass_kg"]))
+	var estimate: Array = hp["inertia_estimate_kg_m2"]
+	for axis: int in 3:
+		assert_almost_eq(spec.inertia[axis], float(estimate[axis]), 0.002 * float(estimate[axis]), "inertia axis %d" % axis)
+
+
+func test_its_hardpoints_carry_two_engines_three_guns_and_its_loadout() -> void:
+	var hp: Dictionary = _hardpoints()
+	if hp.is_empty():
+		pending("drazi_sky_serpent is not generated (%s)" % GEN_ASSETS_HINT)
+		return
+	assert_eq((hp["pods"] as Array).size(), 2)
+	assert_eq((hp["muzzles"] as Array).size(), 3, "a gun in each pod")
+	assert_eq(str(((hp["weapons"] as Array)[0] as Dictionary)["weapon"]), "sky_serpent_gun")
+	var layout: ThrusterLayout = ThrusterLayout.from_dict(hp, Vector3.ZERO)
+	assert_eq(layout.error, "", "the thruster layout reads")
+	var chunks: Array[String] = []
+	for chunk: Variant in hp["chunks"]:
+		chunks.append(str((chunk as Dictionary)["name"]))
+	assert_eq(chunks, ["hull", "wing_l", "wing_r", "pod"])
