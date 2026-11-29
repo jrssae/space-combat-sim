@@ -78,7 +78,27 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
   apart, both engaging at will, seven sim minutes headless with the low-attention tier off. Seed 1: the Frazis 4-1 (kills at
   276, 293, 393 s); seed 2: 4-2 (263, 329 s); seed 3: the Starfuries 4-2 (142, 212 s). Starfuries against renegade Starfuries
   in the same fixture went 0-4, 4-2 and 3-3 over the same seeds (in fifteen minutes), so on par holds. Fights left alone settle into long tail chases neither side closes (an AI
-  matter, not the Frazi's), and with the tier on a fight that drifts 10 km from an idle player stops landing hits.
+  matter, not the Frazi's). The test keeps the tier off because of its 6x speed-up, not the Frazi: the tier's think and beat
+  rates are counted in physics ticks, so at `Engine.time_scale` 6 a tier pilot thinks every 2 s of sim time and never fires
+  (no tier shot at all, Frazis and renegade Starfuries alike, while the rows close to 25 m; at 1x, or with `tier_brain_hz`
+  and `tier_hz` raised six times, they fire and hit as usual).
+- **The tier's term** (`tier_hit_scale` 3.3, fitted as M7-T16 refit the raider's, §17.14): six Frazis against six allied
+  Starfuries 1.8 km apart, both on their own pilots, 60 s at 20 km from the player (`TierWorld`), the tier against full
+  fidelity on fit seeds 101 to 106 (the fairness and fight tests use 1 to 3), the Starfury at its 2.3. Full fidelity: the
+  Frazis win 4 of 6, Frazi hits 608 against the Starfuries' 578, mean hull loss 0.50 and 0.68. Tier, by the Frazi's term:
+
+  | term | Frazis win | Frazi hits | Starfury hits | hull loss (Frazi, Starfury) |
+  |---|---|---|---|---|
+  | 2.3 | 4 of 6 | 313 | 347 | 0.30, 0.35 |
+  | 2.8 | 4 of 6 | 308 | 349 | 0.30, 0.34 |
+  | 3.3 | 4 of 6 | 345 | 373 | 0.32, 0.38 |
+  | 3.8 | 5 of 6 | 346 | 358 | 0.31, 0.38 |
+
+  3.3 is the largest term that keeps full fidelity's win share (3.8 tips a seed), and the Frazis' share of the hits rises
+  with the term toward full fidelity's 51 % (47 % at 2.3, 48 % at 3.3). Like the
+  raider's, the term barely moves the Frazi's hits (its close shots already roll near certain). Both sides land about 60 % of
+  their full-fidelity hits in this small fight (the Starfury on its own fitted term too), a tier matter, not the Frazi's. One
+  schedule: `delayed` is the threaded step's bit-for-bit reference.
 - **Tests.** `tools/procgen/tests/test_narn_frazi.py` (17: files, the low set's sizes, budget, the look's paint, dimensions,
   the 90 % compare where the model is present, frames, exact x symmetry, chunks and joints, engines, guns and the loadout, RCS
   terms, eye and lights, mass and inertia, collision coverage and what it leaves free, determinism by SHA-256);
@@ -88,5 +108,4 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
   views, the rear quarter, the low set), `showcase_row5.png`. Judging the look is (H).
 - **Known limits.** Faces buried in other parts (the cockpit's roof inside the body, the wing lofts' caps where they meet)
   still take atlas space. The reference's small parts are simplified: the engine boxes' teeth and top vents, the housings'
-  corner ports (one retro each is built), the canopy's frame. `tier_hit_scale` is the Starfury's default, not fitted for the
-  Frazi.
+  corner ports (one retro each is built), the canopy's frame.

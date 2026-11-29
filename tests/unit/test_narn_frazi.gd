@@ -60,6 +60,12 @@ func test_its_combat_numbers_are_t03s() -> void:
 	assert_false(spec.has_cockpit_interior)
 
 
+func test_its_tier_term_is_the_fitted_one_not_the_starfurys_default() -> void:
+	# Fitted against full fidelity in an even fight with the Starfury (docs/assets-fighters.md, Frazi).
+	assert_almost_eq(_spec().tier_hit_scale, 3.3, 1e-6)
+	assert_ne(_spec().tier_hit_scale, (load("res://assets/ships/starfury_ally.tres") as ShipSpec).tier_hit_scale)
+
+
 func test_it_flies_near_the_starfury_a_little_heavier_and_slower_to_turn() -> void:
 	var frazi: ShipSpec = _spec()
 	var fury: ShipSpec = ShipCatalog.spec_for(&"starfury_ally")

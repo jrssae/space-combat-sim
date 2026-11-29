@@ -3,8 +3,9 @@ extends GutTest
 ## `narn_fighter` pilot against four allied Starfuries 4 km away, both wings engaging at will, headless: for each seed both
 ## sides land hits and ships are lost within seven sim minutes. The real main scene, Jolt, the native core and the real
 ## pilots; sim time sped up as in the dogfight. The fight drifts kilometres from the idle player, so the low-attention tier is
-## off: every ship flies full fidelity (the tier has no fitted `tier_hit_scale` for the Frazi yet). Who wins is printed, not
-## judged: like Starfury against Starfury, these fights are close (Q102: on par). Skips, saying why, without the asset.
+## off: every ship flies full fidelity (the tier's rates count physics ticks, so at this speed-up its pilots never fire).
+## Who wins is printed, not judged: like Starfury against Starfury, these fights are close (Q102: on par). Skips, saying
+## why, without the asset.
 
 const SCENARIO_PATH: String = "res://tests/fixtures/scenarios/frazi_fight.json"
 const FRAZI: StringName = &"narn_frazi"
