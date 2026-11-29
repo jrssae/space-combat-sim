@@ -477,7 +477,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T35 | F | Shadow battlecrab | T06, T19, T62 | Fable | not started |
 | T36 | F | Vorlon destroyer, 131 m, with its petals (Q49) | T06, T19, T62 | Fable | not started |
 | T37 | F | Drakh carrier | T06, T19, T62 | Fable | not started |
-| T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
+| T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
 | T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Fable | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35 | Fable | not started |
@@ -1904,6 +1904,27 @@ On top of it:
   fidelity on seeds 101 to 106; `docs/assets-fighters.md`). Found on the way, not the Frazi's: at a 6x `Engine.time_scale` no
   tier pilot fires (the tier's rates count physics ticks). Look sheet `references/screenshots/M10-T38 Frazi/look_sheet.png`;
   judging the look is (H).
+- **T38 done (2026-11-29): both fighters.** The Frazi as above; the **Sentri** `centauri_sentri` (22.25 m long, 36.04 m across,
+  9.45 m tall; 4 954 triangles), a pooled AI fighter on the Frazi's shared writer: `tools/procgen/assets/centauri_sentri.py`,
+  `parts/sentri.py` (the crescent as a slab bent across the span, its edges thinned as the reference's), `styles/centauri_sentri.py`
+  (the Centauri pack in dark purple-maroon, gold-bronze ribs fanning across the crescent, the leading edge's face a row of dark
+  bays framed in gold), `layouts.sentri()`; as built in `docs/assets-fighters.md`, "Sentri". The 90 % compare (top, side, front
+  IoU): 0.987, 0.965, 0.962, sizes within 0.1 %. Budget: 29.3 MB high, 7.3 MB low; video memory measured on oscar 30 MB.
+  `ShipSpec` `assets/ships/centauri_sentri.tres` (hull 240, `delta`, 96.6 t from the hull, twice the Starfury's; mains 30 m/s2 as
+  the Starfury's, retros 55 % of main, turn-in 115 % and top rates 110 % of the Starfury's), `sentri_gun.tres` (T03's 8 per
+  0.25 s a barrel, two barrels taking turns every 0.125 s, 32/s sustained, Centauri green, converging at 1 000 m for barrels 14.2 m
+  apart), the `centauri_fighter` pilot (the ally Starfury's skill and nerve, readier to evade), the catalogue entry (finalized,
+  look sheet `pool`), row 5 of `ship_showcase`. The seeded fight (`tests/integration/test_centauri_sentri_fight.gd`, slow; tier
+  off) runs: both sides land hits and ships are lost on every seed, but **the Starfuries win all three** (the Sentris down to
+  0, 1 and 1 of four, every Starfury left, in seven sim minutes), and in the tier fit's six-a-side fights full fidelity has the Sentris win none of six with 37 % of the hits. Its
+  tier term is fitted (`tier_hit_scale` 1.8, against full fidelity on seeds 101 to 106). Look sheet `references/screenshots/M10-T38 Sentri/look_sheet.png` (llvmpipe:
+  the desktop was not drawing); judging both looks is (H).
+- **T38 open points.** (1) **The Sentri is not on par with the Starfury** (Q102): with T03's 240 hull and 32/s it loses every
+  fight. Its crescent is a big target (the Starfuries land about a third more hits on it than on Frazis in the same fight) and it
+  dies to 24 Starfury bolts where a Starfury takes 38 of its; a hull, damage or flight change beyond Q102's is the maintainer's call.
+  (2) **The tier's rates count physics ticks** (found on the Frazi, a general issue): at `Engine.time_scale` 6 a tier pilot thinks
+  every 2 s of sim time and never fires, whatever the hull, so the fighters' fight tests keep the tier off and the tier terms are
+  fitted at time scale 1.
 - **Thunderbolt (T50):** the model only, as a fighter (generator, hardpoints, break-up chunks), on the Starfury's
   generator and style where they fit (`docs/assets-starfury.md`).
 - **T50 done (2026-11-20).** `ea_thunderbolt` (16.24 m long, 12.05 m across, 6.34 m tall; 8 600 triangles), a model

@@ -68,6 +68,8 @@
       "faction": "minbari", "role": "civilian", "ai_profile": "civilian_armed", "name": "Minbari Flyer",
       "look_sheet": "pool", "docking": "tunnel", "callsign": "FLYER", "traffic_only": true},
     {"id": "narn_frazi", "finalized": true, "spec": "res://assets/ships/narn_frazi.tres", "asset": "narn_frazi",
-      "faction": "narn", "role": "fighter", "ai_profile": "narn_fighter", "name": "Frazi", "look_sheet": "pool"}
+      "faction": "narn", "role": "fighter", "ai_profile": "narn_fighter", "name": "Frazi", "look_sheet": "pool"},
+    {"id": "centauri_sentri", "finalized": true, "spec": "res://assets/ships/centauri_sentri.tres", "asset": "centauri_sentri",
+      "faction": "centauri", "role": "fighter", "ai_profile": "centauri_fighter", "name": "Sentri", "look_sheet": "pool"}
   ]
 }

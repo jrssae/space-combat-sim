@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 from ..core.context import AssetOutputs, BuildContext
 from . import asteroids, b5_interior, babylon5_station, brakiri_bokmai, capital_hulls, capital_test_cruiser, cargo_pod_craft
-from . import centauri_brezebel, centauri_shuttle
+from . import centauri_brezebel, centauri_sentri, centauri_shuttle
 from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
 from . import grid_heavy_cannon
 from . import grid_interceptor_battery, jumpgate, planet, saturn_family, skylark_transport
@@ -27,6 +27,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "capital_test_cruiser": capital_test_cruiser.build,
     "cargo_pod_craft": cargo_pod_craft.build,
     "centauri_brezebel": centauri_brezebel.build,
+    "centauri_sentri": centauri_sentri.build,
     "centauri_shuttle": centauri_shuttle.build,
     "ea_atmo_shuttle": ea_shuttles.build_atmo,
     "ea_construction_tender": ea_work_ships.build_tender,
