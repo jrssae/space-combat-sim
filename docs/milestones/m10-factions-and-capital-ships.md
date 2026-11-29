@@ -2482,6 +2482,13 @@ On top of it:
 - **Shots** (oscar, R9 280X, Forward+, overlay off; `look` front, console, left, right, aft, up): before from the planning
   commit's generator, after from the staged copy, both in scratch projects; `references/screenshots/M10-T79 cockpit flicker/`
   (`before_*`, `after_*`, `*_sheet.jpg`, `struts_closeup.png`). A still cannot show flicker; judging it in flight is (H).
+- **Physics pinned (M10-T68, maintainer 2026-11-29).** T79's mesh edits moved the samples' centroid, the body frame's
+  origin, by 0.6 mm, and with it every collision shape, hardpoint and muzzle, the centre of mass and the inertia; CI builds
+  the assets fresh, so every recorded Starfury battle went red there (from T77's run) while the stale shared assets still
+  matched. The frame's origin, the centre of mass's z, the inertia and the chunks' centres and joints are now pinned to the
+  pre-T79 values in `assets/starfury_aurora.py` (`PINNED_*`); the recordings stand unchanged and `hardpoints.json` is the
+  pre-T79 file but for the two running lights over the cabin top (0.06 mm, visual). `tests/test_starfury_physics_pin.py`
+  checks that a changed mesh moves none of the physics and that the pins stay within millimetres of the hull's own measure.
 
 ### M10-T43 to T47 Mechanics, sounds, bench, scenarios and performance
 
