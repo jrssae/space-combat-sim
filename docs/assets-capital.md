@@ -1395,7 +1395,7 @@ Minbari Flyer 300 hull points; the EA shuttles as built.
 | Fighter | Hull | Gun (damage / interval) |
 |---|---|---|
 | Thunderbolt T50 | 360 | Starfury nose gun + pod cannon 16 / 1.0 + missile (M11 flies it) |
-| Frazi T38 | 320 | 12 / 0.3 |
+| Frazi T38 | 320 | 10 / 0.3 (trimmed 2026-11-29, Q102; T03 had 12) |
 | Sentri T38 | 430 (240 until Q102 raised it for parity) | 8 / 0.25 |
 | Nial T39 | 380 | 14 / 0.3 |
 | Sky Serpent T39 | 300 | 11 / 0.3 |

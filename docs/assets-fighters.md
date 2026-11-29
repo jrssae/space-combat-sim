@@ -67,11 +67,11 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
   | top rates | 54, 54, 81 deg/s | 60, 60, 90 deg/s |
   | fuel | 13.9 t (ten minutes of mains) | 28.8 t |
   | hull | 320 | 300 |
-  | gun | 12 a bolt, two barrels taking turns every 0.15 s (80/s for a burst), 40/s sustained | 10 a bolt every 0.125 s (80/s), about 36/s sustained |
+  | gun | 10 a bolt (T03 12, trimmed 2026-11-29, Q102), two barrels taking turns every 0.15 s (67/s for a burst), 33/s sustained | 10 a bolt every 0.125 s (80/s), about 36/s sustained |
 
-- **The gun.** `frazi_gun` keeps T03's numbers (12 every 0.3 s a barrel): its row now says `barrels: 2` and names its
+- **The gun.** `frazi_gun` keeps T03's cycle (0.3 s a barrel) but its damage is trimmed from 12 to 10 a bolt (2026-11-29, Q102): its row now says `barrels: 2` and names its
   `.tres`, as `pulse_cannon_ef`'s does. The two barrels take turns, a bolt every 0.15 s, and the capacitor (200, 12 a bolt,
-  40 a second) holds the sustained rate to 12 per 0.3 s, 40/s against the Starfury's 36. Narn amber bolts
+  40 a second) holds the sustained rate to 10 per 0.3 s, 33/s against the Starfury's 36. Narn amber bolts
   (`capital_bolt_narn.tres`), 1 000 m/s, converging at 600 m (the barrels are 2.9 m apart).
 - **Pilot.** `narn_fighter`: the allied Starfury pilot's skill (0.7) and aim, a little more aggressive (0.6), retreats below
   20 % hull, on the Starfury's tactics.
@@ -83,7 +83,16 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
   rates are counted in physics ticks, so at `Engine.time_scale` 6 a tier pilot thinks every 2 s of sim time and never fires
   (no tier shot at all, Frazis and renegade Starfuries alike, while the rows close to 25 m; at 1x, or with `tier_brain_hz`
   and `tier_hz` raised six times, they fire and hit as usual).
-- **The tier's term** (`tier_hit_scale` 3.3, fitted as M7-T16 refit the raider's, §17.14): six Frazis against six allied
+- **The trim (2026-11-29, Q102).** At 12 the Frazis took 4 of 6 against the Starfuries and 72 % of the hits against the Sentris
+  (hull 430), ahead in 8 of 9 fights. Measured with the tier off, seven sim minutes at 6x, 6 against 6 on seeds 101 to 106
+  (Sentri also 4 against 4 on seeds 1 to 3); no side is wiped out in most fights, so "ahead" is more survivors at the limit.
+  At 11: against Starfuries 3 fights ahead, 1 behind, 2 level, mean survivors 5.2 to 4.2, 58 % of the hits; against Sentris
+  6 against 6, 5 ahead, 1 level, 5.8 to 2.5, 68 %, and 4 against 4, 3 ahead, 4.0 to 1.3, 73 %. At 10 (chosen, the floor): against
+  Starfuries 4 ahead, 1 behind, 1 level, 5.5 to 4.2, 65 %; against Sentris 6 against 6, 5 ahead, 1 level (one fight decided for
+  the Frazis, none for the Sentris), 5.7 to 2.7, 67 %, and 4 against 4, 3 ahead, 4.0 to 1.3, 75 %. Damage barely moves the
+  Sentri matchup: the Frazis land about twice the Sentris' hits, so the gap is in aim and fire time, not damage, and 10 is not
+  enough for balance there (a hull, rate or pilot change is the next lever, the maintainer's call).
+- **The tier's term** (`tier_hit_scale` 3.3, kept at damage 10: full fidelity 3 of 6 Frazi wins, 606 hits against 639; tier at 3.3 also 3 of 6, 363 against 360; 2.8 gives 1 of 6, 3.8 gives 1, 4.3 gives 5. Originally, fitted as M7-T16 refit the raider's, §17.14): six Frazis against six allied
   Starfuries 1.8 km apart, both on their own pilots, 60 s at 20 km from the player (`TierWorld`), the tier against full
   fidelity on fit seeds 101 to 106 (the fairness and fight tests use 1 to 3), the Starfury at its 2.3. Full fidelity: the
   Frazis win 4 of 6, Frazi hits 608 against the Starfuries' 578, mean hull loss 0.50 and 0.68. Tier, by the Frazi's term:
