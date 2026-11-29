@@ -118,3 +118,10 @@ spent taking torpedoes and energy-mine blasts and its death blast, Babylon 5's s
 `delayed` cases read the same entry. Recorded again from the same GDScript landing (HEAD 1c57fc10's code in a staged copy) when
 the native batch's commit added four probe blasts over the fighter group to time the landing a hull at a time (133 → 137
 blasts, 80 → 140 hits, 126 events); the native batch matches it bit for bit.
+
+**M10-T68 re-recorded `beam_landing.json` and `blast_landing.json` from the native batches** (HEAD's native library built from
+its sources in a staged copy, `--build-native`), when the Omega was rebuilt to the Agamemnon reference: its new hull and
+sections change where the beams and blasts land. Recorded with `SCS_RECORD_FIXTURES=1 GUT_SLOW=1 ...` and
+`-gunit_test_name=test_beam_hits` and `test_blasts_and`, then every case run again against the new entries. What moved
+(old → new): beams 1 171 → 1 171 hits, 19 → 11 damage events; blasts 143 → 142, 140 → 138 hits, 125 → 131 events, the
+same with 1 and 6 threads, delayed and a slow frame.
