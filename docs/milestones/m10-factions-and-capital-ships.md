@@ -501,6 +501,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T45 | G | The bench on real hulls: the stand-ins and their counters removed (L11), M4's bars measured again | T85, T14, T15, T17, the hulls | Opus | not started |
 | T46 | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Sonnet | not started |
 | T47 | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not started |
+| T90 | G | Balance testing and adjustment (maintainer 2026-11-29): every balance fight and the pending balance tests run on the finished hulls, measured, then tuned with the maintainer | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T47 | Opus | not started |
 | T48 | - | Integration, full suite, docs and acceptance | all | controller | not started |
 
 "Before a hull starts" (working rules) adds T05, T07 and T61 to the hull rows.
@@ -2490,6 +2491,25 @@ On top of it:
 - **T47 Performance and the GPU check** (AC14's GPU half): a fleet action of several factions in view on the
   maintainer's GPU, the tick inside the 60 Hz budget; fixes for what does not fit, or a report to the maintainer with
   options.
+
+### M10-T90 Balance testing and adjustment
+
+- **Goal:** AC10's balance half on the finished fleet (maintainer, 2026-11-29): the balance fights hold on the real hulls with
+  their final weapons, mechanics (T43) and brains, before T48's acceptance.
+- **Starts after:** all ship and Babylon 5 station work is complete (maintainer, 2026-11-29): every hull model, skin, seam and
+  station task (tracks A and F, T82's 11-mile station and T86's model review included) `done` or `not needed`, so the fights
+  run on the final hulls and the final station; then T43, T45, T46 and T47.
+- **Measure:** every fight in `docs/assets-capital.md`, "Balance fights (D14)" (B1 to B16, plus a fight for each hull built
+  after T03 that has none), the pending balance tests (`tests/balance_suite.txt`, `test_capital_balance`, B1 and B10's
+  pending notes), and the fleet sandbox (T46) with several factions; seeded headless runs, five seeds a fight, on the main
+  machine only (never `oscar`). A table per fight: wins, times, hull left and losses against its bar.
+- **Report first:** the table and the proposed number changes (the earlier proposals in the T13 notes included) go to the
+  maintainer before anything is tuned; a bar the maintainer wants moved is changed in `docs/assets-capital.md` with its reason.
+- **Adjust:** tune by numbers in the capital data (hull, damage, rates, ranges, doctrine weights), never by special cases; rerun
+  until each fight meets its bar or the maintainer accepts the miss.
+- **Done when:** every balance fight meets its bar or has the maintainer's recorded exception; the balance tests that can pass
+  are no longer pending; the changed numbers are in `docs/assets-capital.md`; the maintainer has flown the fleet sandbox and
+  judged the fights (H).
 
 ### M10-T48 Integration, full suite, docs and acceptance
 
