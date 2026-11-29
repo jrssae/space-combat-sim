@@ -89,7 +89,7 @@ RUNNING_RED = (1.0, 0.22, 0.05)  # the show's red-orange
 KEEL_LAMP_AT = (0.6, -200.1, 240.0)  # on the keel probe's underside (at y -200.2 there), set a little into it
 
 
-# The pulse turrets' mounts (the Agamemnon's, Q100): a foot on the spine's deck and a platform standing out over its corner, the
+# The pulse turrets' mounts (the Agamemnon's, Q103): a foot on the spine's deck and a platform standing out over its corner, the
 # turret on the platform. Across the spine (x, y; the top ones, the low ones mirrored): the foot's outline and the platform's
 # corners; then the mount's half length and the turret's seat.
 PULSE_FOOT = ((20.0, 54.0), (46.0, 54.0), (59.0, 63.5), (26.0, 63.5))

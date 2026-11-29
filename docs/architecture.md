@@ -7630,7 +7630,8 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   target's engines; outgunned (its dps over 1.5 x its own) its mounts whose arcs cover the ship, strongest first; then its
   reactor, magazine and bridge, nearest first. Available: standing, inside the cone of one of the ship's heavy weapons, on a line
   its own hull does not cross that first meets the target within 5 m of the part's box (at most 8 weapons tried a part). The
-  parts are `CapitalBrainSpec.points` (every section with its box, the engines, the bays), re-picked at each think. The
+  parts are `CapitalBrainSpec.points` (every section by the box round its largest collision volume, since a section's own box
+  can be open space, the Omega's two fuel tanks; the engines, the bays), re-picked at each think. The
   anti-capital and dual mounts take the order (`CapitalGuns.set_order_id`), the heavy ones at the aim when their own hull does not
   hide it; the beams sweep at it (`CapitalBeams.set_order_id`). Orders are handed on per change (`capital_take_changes`).
 - **Attitude** (`attitude.rs`). Each mount bears along those of 26 directions (faces, edges, corners of its frame) inside its cone
@@ -7943,8 +7944,9 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   already owed, so a ship crossing the tier's edge either way neither bursts nor pauses: the near step and the rolls share the
   mounts' timers. Each bolt's line is thrown off its aim by a uniform cone (the weapon's spread), a Gaussian of half the gate's
   allowance and the target's unforeseen manoeuvres over the flight (`FIGHTER_DODGE_MPS2`, `CAPITAL_DODGE_MPS2`), then met on the
-  target's surface (§22.6's volumes; the point names its section) or on 0.7 of a fighter's sphere. The aim is the brain's subsystem,
-  else where the line to the centre meets the hull, else its largest volume (an Omega's centre is its drum, a body of its own).
+  target's surface (§22.6's volumes; the point names its section), or a rotating piece's (an Omega's drum, a body of its own whose
+  surface goes by the hull's name) when the line reaches that first, or on 0.7 of a fighter's sphere. The aim is the brain's
+  subsystem, else where the line to the centre meets the hull, else its largest volume.
   A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its centre added to the hit
   (`set_warheads`, from `BlastTable`): out there no blast row goes off. The target's batteries take a share of what comes at its
   hull: `PD_SHARE` (0.95, fitted to two Omegas broadside in play with their hangars empty) to the power of the shot's toughness, scaled by the batteries
@@ -7957,7 +7959,8 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   the player or its broadcast faction's side reveals it (`Transponder.note_shot_at`). Near guns take far rows as targets too
   (`GunWorld.tier_targets`), so a fight across the tier's edge is fought from both ends.
 - **Readouts.** `ScsCapitalGuns.far_readouts`, `far_us`, `far_land_us`, `set_far_log`/`far_log`; provider `capital_guns` (`far_*`).
-- **Tests.** Rust `capital_far_fire::tests` (the line on a surface and a sphere, the cycle and its hits, the hand-over's timers, seeded,
+- **Tests.** Rust `capital_far_fire::tests` (the line on a surface, on a drum before the hull and on a sphere, the cycle and its
+  hits, the hand-over's timers, seeded,
   the disguise, a ship out of the far rows, the brain's order, the batteries' share, a round's flight and warhead, a lost round);
   GUT `test_capital_far_fire` (broadside far against in play, the disguise, a hulk, the hand-over), `test_capital_far_fire_threads`
   (24 far Omegas, 1 against 6 threads byte for byte, the cost); `test_sim_core`'s guard holds the kernel.

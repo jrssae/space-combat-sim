@@ -112,12 +112,42 @@ static func points(ship: CapitalShip) -> Dictionary:
 		var mouth: Array = b.get("mouth_m", [2.0 * PART_HALF_M, 2.0 * PART_HALF_M])
 		_point(keys, packed, "bay:%s" % b.get("name", ""), _vec3(b.get("exit", b.get("position"))), POINT_BAY,
 				ship.damage.bay_works(str(b.get("name", ""))), Vector3(0.5 * float(mouth[0]), 0.5 * float(mouth[1]), PART_HALF_M))
+	var pivots: Dictionary = {}
+	for rotor: CapitalRotor in ship.rotors:
+		pivots[rotor.piece_name] = rotor.pivot
 	for name: String in ship.damage.sections:
 		var s: CapitalSection = ship.damage.sections[name]
 		var kind: int = {CapitalSection.REACTOR: POINT_REACTOR, CapitalSection.BRIDGE: POINT_BRIDGE,
 				CapitalSection.MAGAZINE: POINT_MAGAZINE}.get(s.kind, POINT_SECTION)
-		_point(keys, packed, "section:%s" % name, s.box.get_center(), kind, not s.lost(), 0.5 * s.box.size)
+		var aim: AABB = largest_volume_box(ship.sections, name, s.box, pivots)
+		_point(keys, packed, "section:%s" % name, aim.get_center(), kind, not s.lost(), 0.5 * aim.size)
 	return {"keys": keys, "packed": packed}
+
+
+## Where to aim on section `name`: the box round its largest collision volume (maintainer, 2026-11-29). A section's own box
+## can be mostly open space (an Omega's fuel section is two tanks with a gap between), so its centre may be nothing to hit.
+## In the hull's frame with the rotating pieces at rest, as the section's box: a rotating piece's volumes sit in its own frame,
+## moved by its pivot (`pivots`, piece name to pivot). `fallback` (the section's box) when the collision has no volumes for it.
+static func largest_volume_box(sections: CapitalSections, name: String, fallback: AABB, pivots: Dictionary = {}) -> AABB:
+	if sections == null:
+		return fallback
+	var best: AABB = fallback
+	var best_volume: float = -1.0
+	for entry: Dictionary in sections.pieces:
+		if entry["name"] != name:
+			continue
+		var offset: Vector3 = pivots.get(entry["piece"], Vector3.ZERO)
+		for v: HitShape in entry["hit_volumes"]:
+			var half: Vector3 = v.half_extents
+			var volume: float = 8.0 * half.x * half.y * half.z
+			if v.kind != HitShape.Kind.BOX:
+				half = Vector3(v.radius, v.half_segment + v.radius, v.radius)
+				volume = PI * v.radius * v.radius * (2.0 * v.half_segment + 4.0 / 3.0 * v.radius)
+			if volume > best_volume:
+				best_volume = volume
+				best = v.transform * AABB(-half, 2.0 * half)
+				best.position += offset
+	return best
 
 
 ## Which of `mount_names` and `point_keys` still work on `ship`, a byte each (`capital_set_works`).

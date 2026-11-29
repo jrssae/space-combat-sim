@@ -1,7 +1,7 @@
 """``ea_omega`` (M10-T21, Q53; D12.1; rebuilt on the four-part kit and fitted to the Agamemnon in M10-T68): the Omega-class destroyer on the capital framework.
 Files and pieces, size, the sections and the rotating section's piece (its arms up and down at rest), the hardpoints against the
 loadout (32 mounts, one forward bay of 32 Starfuries), the lone sensor boom, collision coverage and its shape budget, the class
-budget, the looks and the renegade livery hook, and the 90 % rule against the Agamemnon model (CLAUDE.md, "STL fidelity"; Q100): three
+budget, the looks and the renegade livery hook, and the 90 % rule against the Agamemnon model (CLAUDE.md, "STL fidelity"; Q103): three
 silhouettes and the sizes, each part's sections, and the open-frame bow's face sweeps and depth map.
 
 The expected numbers are typed in from docs/assets-capital.md, data/capitals/loadouts.json and the generator's docstring.
@@ -250,7 +250,7 @@ class OmegaSpecTests(unittest.TestCase):
         self.assertEqual(len(rest), len(flat), "the same modules, only turned")
 
     def test_the_bow_is_the_kits_open_frame(self) -> None:
-        """M10-T68 (Q62, Q100; the spec-first rebuild): the bow block framing the bay, the bay's hall, the three-panel shields, the
+        """M10-T68 (Q62, Q103; the spec-first rebuild): the bow block framing the bay, the bay's hall, the three-panel shields, the
         face's fittings and the interior modules are there."""
         names = {m.name for m in cp.with_twins(eo.modules())}
         self.assertTrue({"bay_fore_frame", "bay_fore", "shield_lower_r", "shield_mid_l", "shield_upper_r", "bow_fittings_bow"} <= names)
@@ -282,7 +282,7 @@ def _box(lo: tuple[float, float, float], hi: tuple[float, float, float]) -> np.n
 
 @unittest.skipUnless(REFERENCE.is_file(), "the Agamemnon model in the ship's frame is gitignored (references/, on the maintainer's machine)")
 class OmegaSectionTests(unittest.TestCase):
-    """The 90 % rule against the Agamemnon (Q100): three silhouettes and the sizes, each part's sections (IoU >= 0.90, or an
+    """The 90 % rule against the Agamemnon (Q103): three silhouettes and the sizes, each part's sections (IoU >= 0.90, or an
     exemption with its reason) and the bow face's floors."""
 
     @classmethod

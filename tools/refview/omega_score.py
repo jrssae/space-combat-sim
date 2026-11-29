@@ -10,7 +10,7 @@ Three metrics per region, all against `omega_spec.json`:
   * depth: per camera, the share of covered pixels where the build lacks (Agamemnon nearer by > 1.5 m) or stands extra
     (build nearer by > 1.5 m); a camera passes when lack + extra <= its threshold;
   * strict: the share of the region's MODEL pieces with >= 60 % of their vertices within 1 m of the build;
-  * fill (Q102, made spatial in review 11): the share of the region's pieces the build makes in their real shape (listed in its
+  * fill (Q105, made spatial in review 11): the share of the region's pieces the build makes in their real shape (listed in its
     tables) that the build makes where the model has them: each piece's built geometry (from its table, checked to be in the
     built mesh) against the model piece inside the piece's box, the IoU of the two surfaces' voxel shells (:func:`shell_iou`;
     0.5 to 1 m voxels, a one-voxel band, so open meshes count) at 0.6 or over, the voxels the rest of the model explains there
@@ -337,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
         out.mkdir(parents=True, exist_ok=True)
     grid = Grid(surface_points(build))
     model_ids = {p["id"]: p["region"] for p in spec["pieces"] if p["build"] == "MODEL" and p["region"] != "structure"}
-    # The fill check (Q102, made spatial in review 11) scores the pieces the build makes in their real shape (``piece_<id>`` in
+    # The fill check (Q105, made spatial in review 11) scores the pieces the build makes in their real shape (``piece_<id>`` in
     # the generator's tables), each piece's own built geometry against the model's, with every piece the build leaves to paint
     # taken out of the model (the spec's PAINT pieces and the MODEL pieces the tables list as painted).
     shaped, painted, tables = _build_tables(root)
