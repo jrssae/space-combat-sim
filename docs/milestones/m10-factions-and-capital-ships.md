@@ -800,6 +800,14 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   resolver fixes A and B**: the swept volume loop in the native kernel, and a per-hull grid or tree of ram volumes so a pair
   tests only the few near it. C (a carrier's own craft out of the swept test in its lanes) and D (coarser ram volumes for
   large hulls) are held until A and B's gain is measured.
+- **Ram resolver A and B done (2026-11-29).** The swept test (`RamResolver._sweep_pair` and `ConvexSweep`'s GJK) is the
+  native kernel `native/src/ram_sweep.rs` (shell `ScsRamSweep`), bit for bit the GDScript test it replaces; each hull keeps a
+  tree over its volumes, so a pair tests only those near the other hull, in index order (same hits and points;
+  `test_ram_sweep_cull`'s recording holds, the GDScript pass is the reference in `tests/fixtures/ram_sweep_reference.gd`).
+  The measured cause was mostly elsewhere: `_rock()` built a rock's hull again at every ship-rock meeting (about 30 a tick;
+  its 32-bit radius never equalled the row's), now fixed. All-Omega typical 100: 20 to 74 fps, tick median 18.7 to 7.8 ms,
+  ram 10.9 to 0.46 ms; default mix unchanged at 145 fps (ram 0.87 to 0.14 ms). Flight (about 5 ms) is now the largest
+  stage. C and D stay held.
 
 ### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
 

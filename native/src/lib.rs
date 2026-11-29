@@ -114,3 +114,6 @@ mod damage_rows;
 mod damage_store;
 // M10-T76: every blast and its chain landed in one native batch on the damage store.
 mod blast_batch;
+// M10-T68: the ram resolver's swept test shape by shape, an engine-free kernel with a tree per hull, and its shell.
+mod ram_sweep;
+mod ram_sweep_rows;

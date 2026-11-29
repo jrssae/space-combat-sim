@@ -45,6 +45,8 @@ var shapes: Array[HitShape] = []
 ## (the ram resolver's swept test; built with the shapes).
 var ram_volumes: Array[ConvexSweep.Convex] = []
 var ram_cores: Array[ConvexSweep.Convex] = []
+## Counts the rebuilds of the volumes, so the native swept test knows when the copy it keeps is out of date (M10-T68).
+var ram_version: int = 0
 ## The axis-aligned box in the body frame that holds every shape.
 var ram_bounds: AABB = AABB()
 ## Radius of a sphere around the body origin that holds every shape (broad phase).
@@ -232,6 +234,7 @@ func _build_volumes() -> void:
 		ram_bounds = AABB(_whole_bounds.position * hull_scale, _whole_bounds.size * hull_scale)
 		bounding_radius = _whole_radius * hull_scale
 		core_radius = _whole_core * hull_scale
+	ram_version += 1
 	push_landing()  # a blast measures the new volumes
 	volumes_changed.emit()
 
