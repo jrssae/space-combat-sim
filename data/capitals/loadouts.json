@@ -613,7 +613,7 @@
    "kind": "fighter_gun",
    "faction": "narn",
    "role": "fighter",
-   "damage": 12,
+   "damage": 10,
    "cycle_s": 0.3,
    "barrels": 2,
    "tres": "res://assets/weapons/frazi_gun.tres"
