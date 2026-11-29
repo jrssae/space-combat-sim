@@ -1520,4 +1520,4 @@ sim time.
 | B14 | EA (Omega, Hyperion, 12 Starfuries) vs Centauri (Primus, 2 Vorchans, 8 Sentri) | each side wins at least 1 of 5; 6 to 12 min |
 | B15 | battlecrab vs 3 Omegas (until T04) | the battlecrab wins at least 4 of 5; 180 to 480 s |
 | B16 | Nova vs Omega | the Nova wins at least 3 of 5; 240 to 540 s |
-| F1 | 4 Starfuries vs 4 of each new younger-race fighter | the Starfuries win 30 to 70 % over 10 seeds; against the Nial, the Nial wins 60 to 85 % |
+| F1 | 4 Starfuries vs 4 of each new younger-race fighter | the Starfuries win 30 to 70 % over 10 seeds; against the Nial, the Nial wins at least 9 of 10 at `Engine.time_scale` 1 (Q104: it stays dominant; measured 10 of 10, T39) |

@@ -285,16 +285,17 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
 - **Chunks.** `hull`, `fin_top`, `fin_l`, `fin_r` (a fin with its rim, its leaf and what hangs on the leaf), each with its
   textured mesh cut from the hull's and its `joint` 1 m out from the axis in its fin's plane; the hull on the centre of mass. The
   `ShipSpec`'s `damage_layout` is `delta` (the lower fins lie past x = 1.8).
-- **Look** (Q103; judging it is (H)). The Minbari pack's semi-metal paint (`organic.MINBARI`'s metal and roughness), no wear;
-  hexagons 0.7 m across, each a shade of its own, their seams in the full set; blue-green (#2E8C8C) shading into violet (#8068D2)
-  on the faces turned up and forward in slow waves along and round the hull (the iridescence painted, not a sheen), the prow and
-  the fins mostly blue-green as on the show's still; the fins' rims a soft violet-blue glow (the glowing edges); the spindles,
-  petals and spikes dark blue; the drive cap glowing blue-white. Compared with the show's stills
+- **Look** (Q103, Q104; judging it is (H)). The Minbari pack's semi-metal paint (`organic.MINBARI`'s metal and roughness), no
+  wear; hexagons 0.7 m across, each a shade of its own, their seams in the full set; blue-green (#3C9E9A) under a pale lavender
+  (#A48EE6) that covers most of the body and shades back to blue-green on the faces turned down and aft, in slow waves along and
+  round the hull (the iridescence painted, not a sheen); the prow and the fins mostly blue-green as on the show's still. The fins'
+  rims are pale lavender (#C2B6F2) lit from within by lamps every 0.7 m along their outer crests (`Marking.flood`, 0.75 m pools,
+  strength 2): a soft glow that comes and goes along the rim and breaks on the hexagons' seams. The spindles, petals and spikes
+  dark blue; the drive cap glowing blue-white. Compared with the show's stills
   (`references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png`; the stills themselves in the gitignored
-  `reports/refs/minbari_nial/web/`): the first build was dark teal with little violet and white-hot rims, so the violet was made
-  the body's main colour, the prow and fins kept blue-green, and the rims dimmed. Left for (H): the stills' lavender is brighter
-  and more saturated than the game's light shows it; the still's gun pods read as rounded mouths where the reference has pointed
-  leaves; the rims read as solid light stripes.
+  `reports/refs/minbari_nial/web/`): the first build was dark teal with white-hot solid rims; Q104 asked for the show's lavender
+  and a softer edge, so the lavender is now the body's main colour and the rims glow in fading pools. Left for (H): the still's
+  gun pods read as rounded mouths where the reference has pointed leaves; at 30 m and beyond the rims' glow is subtle.
 - **Budget (Q38, a fighter).** 11 608 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The low
   set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar: Radeon R9 200 / Tahiti,
   RADV, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB with the high set, 8 MB with the low.
@@ -320,13 +321,13 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   0.3 s. Minbari yellow-green bolts (`capital_bolt_minbari.tres`), 1 000 m/s, converging at 800 m (the pods are up to 7 m apart).
 - **Pilot.** `minbari_fighter`: the allied Starfury pilot's skill (0.7), aim, aggression and tactics, slower to break off (retreats
   below 20 % hull against 25 %). The Nial's edge is its ship, not its pilot.
-- **Balance (F1, open for the maintainer).** F1 wants the Nials to win 60 to 85 % of 4 against 4 fights against Starfuries.
-  Measured with `tests/fixtures/scenarios/nial_fight.json` at `Engine.time_scale` 1 (`--fixed-fps 60`, headless), seeds 11 to 20,
-  300 s, a fight won by more ships left, then more hull:
+- **Balance (F1, Q104: the Nial stays dominant).** F1's Nial band is "the Nial wins at least 9 of 10" (docs/assets-capital.md;
+  T03's 60 to 85 % was not reachable without numbers below the Starfury's). Measured with `tests/fixtures/scenarios/nial_fight.json`
+  at `Engine.time_scale` 1 (`--fixed-fps 60`, headless), seeds 11 to 20, 300 s, a fight won by more ships left, then more hull:
 
   | Nial numbers | Nials win | |
   |---|---|---|
-  | T03 (380 hull, 14 a bolt), flight 120 % | 10 of 10 | every fight 4-0 or 4-1, the Nials keeping 50 to 85 % of their hull |
+  | T03 (380 hull, 14 a bolt), flight 120 % (kept, Q104) | 10 of 10 | every fight 4-0 or 4-1, the Nials keeping 50 to 85 % of their hull |
   | T03, flight 105 % | 10 of 10 | |
   | T03, flight 100 % (the Starfury's) | 10 of 10 | |
   | T03 but 12 a bolt, flight 100 % | 10 of 10 | |
@@ -334,15 +335,11 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   | the Starfury's 300 hull and 10 a bolt, flight 100 % | 7 of 10 | the hull's shape alone |
 
   In six-a-side full-fidelity fights (seeds 101 to 106, 60 s) the Nials land 751 hits to the Starfuries' 460 and lose a third of
-  their hull while the Starfuries lose nearly all of theirs: the slim three-finned hull is far harder to hit than the Starfury, so
-  even with the Starfury's own numbers it wins 7 of 10. Flight numbers alone cannot bring it into the band, and a modest cut to the
-  hull or the gun cannot either (combat parity still wins 9 of 10 at 120 % flight); the numbers that would (a hull or a gun below
-  the Starfury's, a weaker or slower-firing cannon, a slower Nial, or the band itself, given the canon's "a single Nial would
-  destroy ten Starfuries") are a design call, left to the maintainer. The ShipSpec keeps T03's numbers and 120 % flight until
-  then; `test_minbari_nial_fight.gd`'s balance test reports the share and stays pending while `F1_OPEN`.
+  their hull while the Starfuries lose nearly all of theirs: the slim three-finned hull is far harder to hit than the Starfury.
+  The maintainer kept it dominant, as T03 and the canon have it (Q104).
 - **The fight.** `tests/integration/test_minbari_nial_fight.gd`: the slow test (seeds 1, 2 and 5, sped up 6x; seeds 3 and 4 stall 4-4 at that speed-up, the tier off as the
   T38 fights) checks both sides land hits and ships are lost; the balance test (in `tests/balance_suite.txt`) flies F1 at time
-  scale 1 on seeds 11 to 20.
+  scale 1 on seeds 11 to 20 and checks the Nials win at least 9.
 - **The tier's term** (`tier_hit_scale` 2.8, fitted at `Engine.time_scale` 1 as T38's open point 4 asks: six Nials against six
   allied Starfuries 1.8 km apart, 60 s at 20 km from the player in `TierWorld`, seeds 101 to 106). Full fidelity: the Nials win 6
   of 6 with 62 % of the hits (751 to 460), mean hull loss 0.34 and 0.96. Tier:
@@ -355,9 +352,9 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   | 3.3 | 6 of 6 | 478 | 392 | 0.28, 0.62 |
 
   Every term keeps full fidelity's win share; 2.8 is the smallest at which the Nials' share of the hits (54 %) and the
-  Starfuries' losses stop rising. Refit it once F1's numbers are settled.
+  Starfuries' losses stop rising. It stands with Q104's numbers (the measurement was at them).
 - **Tests.** `tools/procgen/tests/test_minbari_nial.py` (19: files, the low set's sizes, budget, the look (hexagons on every hull
-  part, violet into blue-green, glowing rims), dimensions, the 90 % compare where the model is present, three fins at 120 degrees,
+  part, lavender into blue-green, rims lit by lamps along them), dimensions, the 90 % compare where the model is present, three fins at 120 degrees,
   the gull section, frames, exact x symmetry, chunks and joints, the drive, the cannons and the loadout, RCS terms, eye and lights,
   mass and inertia, collision coverage and what it leaves free, determinism by SHA-256); `tests/unit/test_minbari_nial.gd`
   (catalogue, combat numbers against the loadout rows, the bolts, the tier term, flight against the Starfury, mass and inertia

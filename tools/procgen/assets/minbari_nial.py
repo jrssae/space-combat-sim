@@ -28,6 +28,7 @@ from typing import Any
 import numpy as np
 
 from ..core.color import capture_albedo
+from ..styles.ea_civilian import lin
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh, lathe
 from ..core.sampling import sample_mesh
@@ -35,10 +36,10 @@ from ..core.textured_mesh import TexturedPart, phase_steps
 from ..core.textures import Marking
 from ..parts import Part, layouts
 from ..parts.frazi import fitted_box
-from ..parts.nial import LEAF, OCTAGON, ROUND, at, body, loft_boxes, plate, radial_axes, radial_basis, radial_loft, stations
+from ..parts.nial import LEAF, OCTAGON, ROUND, RadialStation, at, body, loft_boxes, plate, radial_axes, radial_basis, radial_loft, stations
 from ..parts.propulsion import pilot_tags
 from ..styles import Style
-from ..styles.minbari_nial import HEX_M, HEX_TONE, NIAL, VIOLET
+from ..styles.minbari_nial import GLOW_SRGB, HEX_M, HEX_TONE, NIAL, RIM_GLOW_STRENGTH, VIOLET
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
 
@@ -191,7 +192,7 @@ def _pair(rows, theta: float, tang: float, material, name: str):
 
 def _centre_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     """The parts on the centre plane (both sides at once) and their burial tests."""
-    hull, deep, glow = style.material("hull"), style.material("hull_dark"), style.material("edge_glow")
+    hull, deep, glow = style.material("hull"), style.material("hull_dark"), style.material("edge")
     out, solids = [], {}
     part, solids["body"] = body(BODY, BODY_SEGMENTS, hull, "body", AXIS_Y)
     out.append(part)
@@ -225,7 +226,7 @@ def _centre_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
 
 def _starboard_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     """The starboard side's own parts (the port side mirrors them) and their burial tests."""
-    hull, deep, glow = style.material("hull"), style.material("hull_dark"), style.material("edge_glow")
+    hull, deep, glow = style.material("hull"), style.material("hull_dark"), style.material("edge")
     out, solids = [], {}
     rail, solids["rail"] = _loft(RAIL_SIDE, LOWER, OCTAGON, hull, "rail", ((0, 15), (15, 23)))
     out.append(rail)
@@ -306,29 +307,52 @@ def violet_cover(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
     p = np.asarray(points, dtype=float)
     n = np.asarray(normals, dtype=float)
     wave = np.sin(p[:, 2] * (2.0 * np.pi / IRIDESCENT_WAVE_M) + 1.3 * np.arctan2(p[:, 1], p[:, 0]))
-    v = 0.7 + 0.3 * n[:, 1] - 0.2 * n[:, 2] + 0.25 * wave
+    v = 0.85 + 0.3 * n[:, 1] - 0.2 * n[:, 2] + 0.25 * wave
     return np.clip(v, 0.0, 1.0) ** 1.5
 
 
 TEAL_PARTS = ("prow", "fin")  # the show's still: the forked prow and the fins stay blue-green, the violet on the body
 
 
-def markings_for(placed: list[Placed]) -> dict[str, tuple[Marking, ...]]:
-    """What the maps paint on each part beyond its hexagons: the violet of the iridescence on the blue-green hull parts, only a
-    touch of it on the prow and the fins."""
+RIM_LAMP_STEP_M = 0.7  # lamps along a rim: their pools overlap a little, so the light comes and goes along it
+RIM_LAMP_OUT_M = 0.35  # how far outside the rim's outer face each lamp sits, shining back at it
+RIM_LAMP_RANGE_M = 0.75
+
+
+def rim_lamps(rows: tuple[RadialStation, ...], theta: float) -> list[np.ndarray]:
+    """Where the lamps that light a rim from within sit (authored frame): along its outer face, every ``RIM_LAMP_STEP_M``."""
+    zs = np.arange(rows[1].z, rows[-2].z, RIM_LAMP_STEP_M)
+    outer = np.interp(zs, [s.z for s in rows], [s.rho_hi for s in rows]) + RIM_LAMP_OUT_M
+    return [at(theta, rho, 0.0, z, AXIS_Y)[0] for rho, z in zip(outer, zs, strict=True)]
+
+
+def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
+    """What the maps paint on each part beyond its hexagons (centred frame): the lavender of the iridescence on the blue-green hull
+    parts, only a touch of it on the prow and the fins; and the rims' soft glow, pools of light along them that fade and break on
+    the hexagons' seams."""
     violet = capture_albedo(VIOLET)
+    glow = lin(GLOW_SRGB)
+    off = np.asarray(offset, dtype=float)
+    rims = {"rim_top": (UPPER_RIM, UP, 1.0), "rim_r": (LOWER_RIM, LOWER, 1.0), "rim_l": (LOWER_RIM, LOWER, -1.0)}
     out: dict[str, tuple[Marking, ...]] = {}
     for p in placed:
-        if p.part.mesh.materials and any(m.name == STYLE.material("hull").name for m in p.part.mesh.materials):
-            kind = p.part.name.rpartition("_")[0] or p.part.name
-            cover = (lambda q, n: 0.35 * violet_cover(q, n)) if kind in TEAL_PARTS or p.part.name in TEAL_PARTS else violet_cover
-            out[p.part.name] = (Marking.paint(p.part.name, violet, cover),)
+        name = p.part.name
+        if name in rims:
+            rows, theta, sign = rims[name]
+            r, _ = radial_axes(theta)
+            inward = -r * np.array([sign, 1.0, 1.0])
+            out[name] = tuple(Marking.flood(name, lamp * np.array([sign, 1.0, 1.0]) - off, inward, 80.0, 25.0, RIM_LAMP_RANGE_M, glow,
+                                            RIM_GLOW_STRENGTH) for lamp in rim_lamps(rows, theta))
+        elif p.part.mesh.materials and any(m.name == STYLE.material("hull").name for m in p.part.mesh.materials):
+            kind = name.rpartition("_")[0] or name
+            cover = (lambda q, n: 0.35 * violet_cover(q, n)) if kind in TEAL_PARTS or name in TEAL_PARTS else violet_cover
+            out[name] = (Marking.paint(name, violet, cover),)
     return out
 
 
-def textured_parts(placed: list[Placed]) -> list[TexturedPart]:
+def textured_parts(placed: list[Placed], offset: np.ndarray) -> list[TexturedPart]:
     """The hull parts as the textured mesh takes them: mesh, panel phase, markings and drawn surface; no livery."""
-    marks = markings_for(placed)
+    marks = markings_for(placed, offset)
     return [TexturedPart(p.part.mesh, phase_steps(p.part.name, True), marks.get(p.part.name, ()), p.part.name, 0, p.part.seams)
             for p in placed if p.hull]
 
@@ -430,7 +454,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
         raise ValueError("spacing must be positive")
     placed, offset = centre(build_parts(STYLE, ctx, spacing))
     files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M)
-    return write_fighter(ctx, files, placed, offset, textured_parts(placed), lambda chunks: hardpoints(placed, offset, chunks))
+    return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset), lambda chunks: hardpoints(placed, offset, chunks))
 
 
 __all__ = ["ASSET_ID", "AXIS_Y", "CHUNK_ORDER", "GENERATOR_VERSION", "MUZZLE_ORDER", "REFERENCE_LENGTH_M", "REFERENCE_MAPPING", "STYLE", "build",

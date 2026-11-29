@@ -2063,16 +2063,14 @@ On top of it:
   skill, slower to break off), the catalogue entry (finalized, look sheet `pool`), row 5 of `ship_showcase`,
   `heavy_fighter_death`. Seeded fight `tests/integration/test_minbari_nial_fight.gd` (slow; tier off) with F1 as a balance test.
   Tier term fitted at time scale 1 (`tier_hit_scale` 2.8). Visual compare against show stills:
-  `references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png`; judging the look is (H).
-- **T39 open points.** (1) **F1 is not met and needs the maintainer's call.** At T03's numbers and 120 % flight the Nials win 10 of
-  10 (time scale 1, seeds 11 to 20), almost always 4-0; flight numbers alone do not move it (10 of 10 at the Starfury's own flight),
-  and even with the Starfury's hull and gun the Nial wins 9 of 10 at 120 % flight, 7 of 10 at 100 %: its slim three-finned hull
-  takes far fewer hits (full fidelity, six a side: 751 Nial hits to 460). Reaching 60 to 85 % needs numbers below the Starfury's
-  (hull, gun or flight) or a different band (the canon has one Nial killing ten Starfuries); the ShipSpec keeps T03's numbers
-  until decided, and the balance test stays pending while `F1_OPEN`. The tier term should be refitted after. (2) The muzzles are
-  at the leaves' points (one cannon a pod, as "3 fusion cannons"); the show still fires from rounded pod mouths. (3) The shared
-  native library in `bin/` predates T68's swept ram tracker (`RamResolver` errors every tick in the shared checkout); the T39
-  measurements used a library built from HEAD's sources in a scratch copy.
+  `references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png`; judging the look is (H). F1's band: Q104.
+- **T39 open points.** (1) Closed by Q104 (2026-11-29): the Nial stays dominant at T03's numbers and 120 % flight (10 of 10 at
+  time scale 1, seeds 11 to 20; even the Starfury's own hull and gun win 9 of 10, its slim hull takes far fewer hits); F1's Nial
+  band is now "at least 9 of 10" and the balance test checks it; the look was brightened to the show's lavender and the rims' glow
+  softened into fading pools (sheet `references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png`). (2) The muzzles are
+  at the leaves' points (one cannon a pod, as "3 fusion cannons"); the show still fires from rounded pod mouths. (3) Closed: the shared
+  native library in `bin/` predated T68's swept ram tracker (`RamResolver` errored every tick); it was rebuilt from HEAD
+  (2026-11-29). The T39 measurements used a library built from HEAD's sources in a scratch copy.
 - **Thunderbolt (T50):** the model only, as a fighter (generator, hardpoints, break-up chunks), on the Starfury's
   generator and style where they fit (`docs/assets-starfury.md`).
 - **T50 done (2026-11-20).** `ea_thunderbolt` (16.24 m long, 12.05 m across, 6.34 m tall; 8 600 triangles), a model

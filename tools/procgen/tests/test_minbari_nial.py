@@ -102,7 +102,7 @@ class NialTests(unittest.TestCase):
         self.assertLess(self.manifest["mesh"]["triangles"], budget.triangles)
         self.assertEqual(kit.ATLAS_PX, budget.atlas_px)
 
-    def test_the_look_is_violet_into_blue_green_under_hexagons_with_glowing_rims(self) -> None:
+    def test_the_look_is_lavender_into_blue_green_under_hexagons_with_softly_glowing_rims(self) -> None:
         style = nl.STYLE
         hull = np.array(style.material("hull").albedo)
         self.assertGreater(min(hull[1], hull[2]), 1.5 * hull[0], "blue-green: green and blue over red")
@@ -111,20 +111,26 @@ class NialTests(unittest.TestCase):
         self.assertGreater(violet[0], violet[1], "and red over green")
         self.assertEqual((style.edge_wear, style.streaks, style.hatch_fraction), (0.0, 0.0, 0.0), "no wear on a Minbari hull")
         self.assertEqual(style.material("hull").metallic, MINBARI.metallic, "the Minbari pack's semi-metal")
-        glow = style.material("edge_glow")
-        self.assertGreater(glow.emissive_strength, 0.0)
+        edge = style.material("edge")
+        self.assertEqual(edge.emissive_strength, 0.0, "the rims glow by their lamps, not as solid stripes")
+        marks = nl.markings_for(self.placed, self.offset)
         for name in ("rim_top", "rim_r", "rim_l"):
             mesh = next(p.part.mesh for p in self.placed if p.part.name == name)
-            self.assertEqual([m.name for m in mesh.materials], [glow.name], f"{name} glows")
+            self.assertEqual([m.name for m in mesh.materials], [edge.name])
+            floods = [m for m in marks[name] if m.kind == "flood"]
+            self.assertGreater(len(floods), 8, f"{name}: lamps all along it")
+            self.assertTrue(all(m.params["range_m"] < 1.0 for m in floods), "each pool fades within a metre")
+        right = np.array([m.params["centre"] for m in marks["rim_r"]])
+        left = np.array([m.params["centre"] for m in marks["rim_l"]])
+        np.testing.assert_allclose(left, right * [-1.0, 1.0, 1.0], atol=1e-9, err_msg="the port rim's lamps mirror the starboard's")
         for p in self.placed:
             if p.hull and p.part.name not in ("cap",):
                 kinds = {type(f) for _, _, group in p.part.seams.groups for f in group}
                 self.assertEqual(kinds, {Hexes}, f"{p.part.name}: the hexagonal grid (Q45)")
                 cells = {f.cell_m for _, _, group in p.part.seams.groups for f in group}
                 self.assertEqual(cells, {HEX_M})
-        marks = nl.markings_for(self.placed)
         self.assertIn("body", marks)
-        self.assertNotIn("rim_top", marks, "the glowing rims keep their own colour")
+        self.assertFalse(any(m.kind == "paint" for m in marks["rim_top"]), "the rims keep their own colour")
         up, down = np.array([[0.0, 1.0, 0.0]]), np.array([[0.0, -1.0, 0.0]])
         at = np.array([[0.0, 0.0, 10.0]])
         self.assertGreater(float(nl.violet_cover(at, up)[0]), float(nl.violet_cover(at, down)[0]), "violet on the faces turned up")

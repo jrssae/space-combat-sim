@@ -4,8 +4,8 @@ extends GutTest
 ## core and the real pilots. The fight drifts kilometres from the idle player, so the low-attention tier is off: every ship flies
 ## full fidelity (the tier's rates count physics ticks, so at a speed-up its pilots never fire).
 ## - A slow test, sped up as the dogfight is: for each seed both sides land hits and ships are lost within seven sim minutes.
-## - A balance test (F1, Q103: the Nial is superior): over ten seeds at `Engine.time_scale` 1 (T38's open point 4: fights lean
-##   differently when sped up) the Nials win 60 to 85 % of the fights. A fight is won by the side with more ships left when the
+## - A balance test (F1, Q104: the Nial stays dominant): over ten seeds at `Engine.time_scale` 1 (T38's open point 4: fights lean
+##   differently when sped up) the Nials win at least 9 of 10. A fight is won by the side with more ships left when the
 ##   other is gone or the time is up, or, level on ships, with more hull left.
 ## Skips, saying why, without the asset.
 
@@ -19,11 +19,7 @@ const SEEDS: Array[int] = [1, 2, 5]  # seeds 3 and 4 end 4-4 at the limit at thi
 ## F1 (docs/assets-capital.md): the Nials' share of ten fights at time scale 1.
 const BALANCE_SEEDS: Array[int] = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 const BALANCE_LIMIT_S: float = 300.0
-const WIN_SHARE: Vector2 = Vector2(0.6, 0.85)
-## Open for the maintainer (docs/milestones M10, "T39 open points"): at T03's numbers the Nials win every fight, and flight
-## numbers alone cannot bring them into F1's band. While it is open the test reports the share instead of failing; set false once
-## the Nial's numbers are settled.
-const F1_OPEN: bool = true
+const WIN_SHARE: float = 0.9
 
 var _scale_backup: float = 1.0
 var _tier_backup: Variant
@@ -159,7 +155,4 @@ func test_the_nials_win_most_fights_at_time_scale_one() -> void:
 		await _close(main)
 	var share: float = float(wins) / float(BALANCE_SEEDS.size())
 	gut.p("nial balance (F1): the Nials win %d of %d; %s" % [wins, BALANCE_SEEDS.size(), "; ".join(lines)])
-	if F1_OPEN and (share < WIN_SHARE.x or share > WIN_SHARE.y):
-		pending("F1 open for the maintainer: the Nials win %d of %d (band 60 to 85 %%)" % [wins, BALANCE_SEEDS.size()])
-		return
-	assert_between(share, WIN_SHARE.x, WIN_SHARE.y, "F1: the Nials win 60 to 85 %% of the fights (%d of %d)" % [wins, BALANCE_SEEDS.size()])
+	assert_gte(share, WIN_SHARE, "F1 (Q104): the Nials win at least 9 of 10 fights (%d of %d)" % [wins, BALANCE_SEEDS.size()])
