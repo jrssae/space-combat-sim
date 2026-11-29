@@ -390,7 +390,8 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         pieces.append(piece)
     piece_of = {name: piece for piece in pieces for name in piece.sections}
 
-    skin = np.concatenate([s.samples.positions for s in sampled])
+    greebles = {m.name for m in originals if not m.covered}  # shots pass through them: no shapes need cover their surface
+    skin = np.concatenate([s.samples.positions for s in sampled if s.piece.part.name not in greebles and s.paint_name not in greebles])
     cover = col.skin_coverage([s for group in shapes.values() for s in group], skin, spec.cover_tolerance_m, spec.cover_reach_m, spacing)
     collision = col.section({name: [s.translated(-piece_of[name].frame) for s in group] for name, group in shapes.items()}, spec.collision)
     for entry in collision["pieces"]:

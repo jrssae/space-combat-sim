@@ -83,7 +83,9 @@ func _letters(cap: CapitalShip, faction_marks: bool = false) -> Array[HullMarkNo
 	for node: Node in cap.hull_piece.get_children():
 		if not node is HullMarkNode or (node as HullMarkNode).only_faction.is_empty() == faction_marks:
 			continue
-		if faction_marks or String(node.name).begins_with("MarkMarkInitial"):
+		var nm := String(node.name)
+		# The letter's own quads, not the board behind it (its Panel and Line layers, M10-T68).
+		if faction_marks or (nm.begins_with("MarkMarkInitial") and not nm.ends_with("Panel") and not nm.ends_with("Line")):
 			out.append(node)
 	return out
 

@@ -7,7 +7,8 @@ extends Node
 ## `name|asset[:option]|distance_m|view|low or high|lit or dark|aim|livery`: `view` one of VIEWS, or `turn:<yaw>:<pitch>` (degrees
 ## from nose-on, to match a show still's angle); `aim` the model point
 ## (`x;y;z`, its own frame) held `distance_m` ahead of the camera (empty: its centre); `livery` a `wing:number` (empty: plain).
-## `lit+bays` or `dark+bays` also lights every bay's red lamp, as an open door does in the game (M10-T22). A `livery` of
+## `lit+bays` or `dark+bays` also lights every bay's red lamp, as an open door does in the game (M10-T22); `lit+noglow` turns the
+## model's glow off (its engines dark, M10-T68). A `livery` of
 ## `name:<ship name>` paints the hull's name marks for that name (M10-T67) and its per-ship paint (a liner's livery, M10-T53).
 ## An option is read from `<asset>_options/<option>/<asset>/`, as the hull sheets'. An asset of `-` is a shot of the empty
 ## scene, whose video memory is the baseline for the model's.
@@ -123,6 +124,8 @@ func _park(shot: PackedStringArray) -> String:
 	var at: Vector3 = camera.global_position - camera.global_basis.z * float(shot[2])
 	_model.global_transform = Transform3D(basis, at - basis * aim)
 	_light(camera, shot[5].begins_with("dark"))
+	if shot[5].ends_with("+noglow"):
+		_no_glow(_model)
 	if shot[5].ends_with("+bays"):
 		_add_bay_lamps(asset_id, root)
 	if shot.size() > 7 and shot[7].begins_with("name:"):
@@ -190,6 +193,16 @@ func _add_rotors(asset_id: String, root: String) -> void:
 		var pivot: Array = entry["pivot"]
 		rotor.position = Vector3(float(pivot[0]), float(pivot[1]), float(pivot[2]))
 		_model.add_child(rotor)
+
+
+# The model with its engines and lamps dark (M10-T68): its materials' glow off, to see what the glow hides.
+func _no_glow(model: MeshInstance3D) -> void:
+	for i: int in model.mesh.get_surface_count():
+		var material := model.mesh.surface_get_material(i) as BaseMaterial3D
+		if material != null:
+			var dark := material.duplicate() as BaseMaterial3D
+			dark.emission_enabled = false
+			model.set_surface_override_material(i, dark)
 
 
 # Turns the key star as the look sheets do: over the camera's shoulder onto the model, or from behind it so only a rim shows.

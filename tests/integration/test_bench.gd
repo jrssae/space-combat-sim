@@ -637,6 +637,27 @@ func test_a_placed_battle_has_every_ship_from_the_start() -> void:
 	assert_false(BenchRunner.parse_options(PackedStringArray(["arrive=teleport"]))["ok"], "jump or placed only")
 
 
+# M10-T68: `hull=<type>` makes every capital a real capital ship of that type, placed; with `capitals=1` the run is all that class.
+func test_a_hull_run_places_real_capitals_of_that_type() -> void:
+	var read: Dictionary = BenchRunner.parse_options(PackedStringArray(["capitals=1", "hull=ea_omega"]))
+	assert_true(read["ok"])
+	assert_eq(String(read["hull"]), "ea_omega")
+	assert_eq(read["arrive"], BenchRunner.ARRIVE_PLACED, "a hull run places its ships")
+	assert_false(BenchRunner.parse_options(PackedStringArray(["hull=starfury_ally"]))["ok"], "capital types only")
+	assert_true(_exec("bench battle 4 1 warmup=0 seed=1 capitals=1 hull=ea_omega label=hull_test").ok)
+	await _ticks(2)
+	var mix: Dictionary = BenchLayout.mix(BenchLayout.BATTLE, 4)
+	var omegas: Array[CapitalShip] = []
+	for node: Node in main.world.get_children():
+		if node is CapitalShip:
+			omegas.append(node as CapitalShip)
+	assert_eq(omegas.size(), int(mix["capitals"]), "every capital a real ship")
+	assert_true(omegas.all(func(c: CapitalShip) -> bool: return c.type_id == &"ea_omega"), "all of the asked type")
+	assert_eq(main.bench.standins.capitals().size(), 0, "no stand-in boxes")
+	await wait_for_signal(main.bench.finished, 60.0, "the bench finishes")
+	assert_false(_summary_of("hull_test").is_empty(), "the report is written")
+
+
 # Whether `at` (World) lies inside the mouth of one of the bench's open points, near its plane.
 func _inside_a_point(at: Vector3) -> bool:
 	for point: JumpVortex in main.bench.jumps.points():

@@ -27,6 +27,7 @@ from .geometry import mirror_matrix
 
 MAX_SHAPES_PER_PIECE = 128
 MAX_HULL_POINTS = 32
+ON_FACE_M = 1e-3  # a point this close outside a hull's face plane lies on it (corners rounded to the centimetre)
 JSON_DIGITS = 5
 BOX, CAPSULE, HULL = "box", "capsule", "hull"
 KINDS = (BOX, CAPSULE, HULL)
@@ -205,7 +206,7 @@ class Shape:
             local[:, 2] -= np.clip(local[:, 2], -self.half_segment, self.half_segment)
             return np.maximum(np.linalg.norm(local, axis=1) - self.radius, 0.0)
         out = np.zeros(len(p))
-        outside = (p @ self.faces.normals.T - self.faces.offsets).max(axis=1) > 0.0
+        outside = (p @ self.faces.normals.T - self.faces.offsets).max(axis=1) > ON_FACE_M  # a point on a face is on the shape
         if outside.any():
             out[outside] = self._hull_distance(p[outside])
         return out

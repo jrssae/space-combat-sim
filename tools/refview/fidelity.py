@@ -43,7 +43,8 @@ REFERENCES = ROOT / "references"
 # axis is not), the built asset and the span of z the STL's rotating section is turned over (none now); or an ``npy`` of triangles
 # already in the generator's frame.
 PRESETS: dict[str, dict] = {
-    "omega": {"npy": "EA Omega kit assembled.npy", "asset": "ea_omega"},  # the four-part kit, tools/refview/kit.py (M10-T68)
+    "omega": {"npy": "Agamemnon_B5_FBX/agamemnon_ship_frame.npy", "asset": "ea_omega"},  # the Agamemnon model in the ship's frame (M10-T68, Q100)
+    "omega_kit": {"npy": "EA Omega kit assembled.npy", "asset": "ea_omega"},  # the four-part kit, tools/refview/kit.py (the secondary reference)
     "nova": {"stl": "EA_Nova_Dreadnought_(with_guns).stl", "mapping": ("-x", "+z", "+y"), "length": 1502.1, "axis": (0.25, 43.3, 0.0),
              "asset": "ea_nova", "turn": None},
     "nova1": {"stl": "EA Nova class destroyer.STL", "mapping": ("-x", "+z", "+y"), "length": 1502.1, "axis": (0.0, 43.3, 0.0),

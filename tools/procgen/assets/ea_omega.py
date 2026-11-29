@@ -1,8 +1,9 @@
 """``ea_omega``: the Earth Alliance Omega-class destroyer (M10-T21), the first real hull on the capital framework
 (``core/capital.py``; docs/assets-capital.md, "Capital framework"). 1 714.3 m long, a capital by its budget class.
 
-The structure is ``parts/ea_omega.py`` (measured off the reference model); this file stands the weapons, bays and lights on
-it and names the damage sections. The loadout is ``data/capitals/loadouts.json``, ``ea_omega`` (M10-T03, Q53): each mount's
+The structure is built region by region from the M10-T68 build spec (``parts/ea_omega.py`` lists the region files; the
+measured tables are ``parts/ea_omega_data``); this file stands the weapons and lights on it, turns the rotating section and
+names the damage sections. The loadout is ``data/capitals/loadouts.json``, ``ea_omega`` (M10-T03, Q53): each mount's
 ``weapon`` names the weapon that stands on it and each bay's ``craft`` and ``capacity`` what it launches.
 
 * 4 heavy plasma turrets on the forward spine's centre line, two above and two below;
@@ -36,9 +37,19 @@ from ..parts import capital as cp
 from ..parts import capital_fittings as fittings
 from ..parts import capital_solids as cs
 from ..parts import capital_weapons as weapons
+from ..core.geometry import Mesh
 from ..parts import ea_omega as om
+from ..parts import ea_omega_arms as arms
 from ..parts import ea_omega_bow as bow
+from ..parts import ea_omega_collars as collars
+from ..parts import ea_omega_command as command
+from ..parts import ea_omega_engines as engines
+from ..parts import ea_omega_guns as guns
+from ..parts import ea_omega_housing as housing
+from ..parts import ea_omega_hub as hub
 from ..parts import ea_omega_marks as marks
+from ..parts import ea_omega_pods as pods
+from ..parts import ea_omega_spine as spine
 from ..parts.capital_flush import set_back_flush_parts
 from ..styles import Style
 from ..styles.ea_capital import DEFAULT_LOOK
@@ -68,28 +79,44 @@ SECTIONS = (
 )
 PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX), cap.PieceSpec("drum", ATLAS_PX, om.DRUM_PIVOT, (0.0, 0.0, 1.0), DRUM_SPIN_RAD_S))
 MAGAZINE_Z = (om.AFT_SPINE_Z[0], om.MAGAZINE_END_Z)
+DRUM_SECTIONS = ("drum_hub", "hangar_r", "hangar_l")
 
-PLASMA_Z = (440.0, 505.0)  # the heavy plasma turrets' places along the forward spine
 TURRET_ARC = (-10.0, 90.0)  # T: a 200 degree cone round the mount's up
 HEMISPHERE_DEG = 90.0
 PULSE, PLASMA, BEAM, MISSILE, INTERCEPTOR = "ea_pulse_medium", "ea_plasma_heavy", "ea_sweep_beam", "ea_missile", "ea_interceptor"
 UP, DOWN, RIGHT = (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0)
 RUNNING_RED = (1.0, 0.22, 0.05)  # the show's red-orange
+KEEL_LAMP_AT = (0.6, -200.1, 240.0)  # on the keel probe's underside (at y -200.2 there), set a little into it
 
 
-def _turret(name: str, at: tuple[float, float, float], up: tuple[float, float, float], size: float, weapon: str, s: Style,
-            pedestal: tuple[float, float]) -> cp.Module:
-    """A gun turret on a pedestal (half width, height) standing on the hull at ``at``."""
-    half, tall = pedestal
-    sign = up[1]
-    y0, y1 = sorted((at[1], at[1] + sign * tall))
-    base = cs.box("pedestal", (at[0] - half, y0, at[2] - half), (at[0] + half, y1, at[2] + half), s, om.DARK, skin=cp.SKIN_FITTING)
-    gun = weapons.turret_mount(name, size, s, elevation_deg=TURRET_ARC).mounted((at[0], at[1] + sign * tall, at[2]), up)
-    turret = cs.compound(name, [gun, base]).with_params(weapon=weapon)
-    # The pedestal in the turret's body hull (one shape fewer a mount, for the hull's shape budget); the barrels keep theirs.
-    body, *rest = gun.shapes
-    joined = col.hull(f"{name}_0", np.concatenate([body.points, base.shapes[0].points]))
-    return dataclasses.replace(turret, shapes=(joined, *(q.renamed(f"{name}_{k + 1}") for k, q in enumerate(rest))))
+# The pulse turrets' mounts (the Agamemnon's, Q100): a foot on the spine's deck and a platform standing out over its corner, the
+# turret on the platform. Across the spine (x, y; the top ones, the low ones mirrored): the foot's outline and the platform's
+# corners; then the mount's half length and the turret's seat.
+PULSE_FOOT = ((20.0, 54.0), (46.0, 54.0), (59.0, 63.5), (26.0, 63.5))
+PULSE_PLATFORM, PULSE_MOUNT_HALF, PULSE_SEAT = ((36.0, 63.0), (77.0, 68.0)), 17.0, (61.0, 68.0)
+PULSE_Z = (424.0, 1016.0, 1139.0)  # the three rings of four: the Agamemnon's gun houses' middles
+
+
+def _pulse_turret(name: str, z: float, sign: float, s: Style) -> cp.Module:
+    """A pulse turret on its mount at ``z`` (``sign`` 1 on the top deck, -1 on the keel's), the platform and the foot a shape each
+    (one hull round them and the turret would fill the space beside and under the platform)."""
+    up, half = (0.0, sign, 0.0), PULSE_MOUNT_HALF
+    foot = cs.convex("mount_foot", [(x, sign * y, zz) for x, y in PULSE_FOOT for zz in (z - half, z + half)], s, om.DARK, skin=cp.SKIN_FITTING)
+    (x0, y0), (x1, y1) = PULSE_PLATFORM
+    ya, yb = sorted((sign * y0, sign * y1))
+    platform = cs.box("mount_platform", (x0, ya, z - half), (x1, yb, z + half), s, om.DARK, skin=cp.SKIN_FITTING)
+    gun = weapons.turret_mount(name, 20.0, s, elevation_deg=TURRET_ARC)
+    house = guns.gun_house(s)  # the Agamemnon's single-muzzle gun house in place of the library's twin-barrelled one
+    front = guns.GUN_HOUSE[2][0]
+    pivot = dataclasses.replace(gun.hardpoints[0], position=np.array([0.0, 10.0, 0.0]))  # the gun house's middle (the reviewer, round 7)
+    gun = dataclasses.replace(gun, part=dataclasses.replace(gun.part, mesh=house), hardpoints=(pivot,),
+                              shapes=(col.hull(f"{name}_house", house.vertices[house.vertices[:, 2] > front - 3.5]),  # the house and its mantlet
+                                      col.capsule_between(f"{name}_gun", (0.0, 10.0, front - 6.0), (0.0, 10.0, front - 15.0), 3.0),  # the barrel
+                                      col.box_around(f"{name}_muzzle", house.vertices[house.vertices[:, 2] <= front - 17.9])))  # its ring
+    gun = gun.mounted((PULSE_SEAT[0], sign * PULSE_SEAT[1], z), up)
+    turret = cs.compound(name, [gun, platform, foot]).with_params(weapon=PULSE)
+    shapes = (*gun.shapes, platform.shapes[0], foot.shapes[0])
+    return dataclasses.replace(turret, shapes=tuple(q.renamed(f"{name}_{k}") for k, q in enumerate(shapes)))
 
 
 def weapon_modules(s: Style) -> list[cp.Module]:
@@ -99,30 +126,103 @@ def weapon_modules(s: Style) -> list[cp.Module]:
     def add(section: str, m: cp.Module, side: str = cp.CENTRE) -> None:
         out.append(m.in_section(section).on_side(side))
 
-    # The heavies stand aft of the shields' ends and clear of the forward pulse ring's line, so the forward quarter is theirs too
-    # (M10-T68: at 388 and 474 m the rebuilt shields and the pulse turrets hid a target 50 degrees off the bow).
-    for k, z in enumerate(PLASMA_Z):
-        add("spine_fore", _turret(f"plasma_top_{k + 1}", (0.0, 57.0, z), UP, 24.0, PLASMA, s, (12.0, 9.0)))
-        add("spine_fore", _turret(f"plasma_low_{k + 1}", (0.0, -57.0, z), DOWN, 24.0, PLASMA, s, (12.0, 9.0)))
-    for tag, section, z in (("fore", "spine_fore", 420.0), ("mid", "magazine", 1030.0), ("aft", "spine_aft", 1135.0)):
-        add(section, _turret(f"pulse_{tag}_top_r", (46.0, 60.0, z), UP, 20.0, PULSE, s, (10.0, 6.0)), cp.RIGHT)
-        add(section, _turret(f"pulse_{tag}_low_r", (46.0, -60.0, z), DOWN, 20.0, PULSE, s, (10.0, 6.0)), cp.RIGHT)
+    # Every loadout weapon sits on a gun the Agamemnon shows (the maintainer, round 6; docs/assets-capital.md, "Weapons on visible
+    # guns"): the twelve gun houses fire the pulse bolts, the forward four also the heavy plasma; the beam pods' rings the fore
+    # beams and the bow's interceptors; the red pods the other interceptors and the missiles; the stern's barrels the aft beams and
+    # the stern's interceptors. No mount stands where the model shows no gun.
+    for (tag, section), z in zip((("fore", "spine_fore"), ("mid", "magazine"), ("aft", "spine_aft")), PULSE_Z, strict=True):
+        add(section, _pulse_turret(f"pulse_{tag}_top_r", z, 1.0, s), cp.RIGHT)
+        add(section, _pulse_turret(f"pulse_{tag}_low_r", z, -1.0, s), cp.RIGHT)
+    seat_x, seat_y = PULSE_SEAT
+    plasma = [weapons.turret_mount(name, 24.0, s, elevation_deg=TURRET_ARC).mounted((sx * seat_x, sy * seat_y, PULSE_Z[0]), (0.0, sy, 0.0))
+              .with_params(weapon=PLASMA).hardpoints[0] for name, sx, sy in (("plasma_top_1", 1.0, 1.0), ("plasma_top_2", -1.0, 1.0),
+                                                                             ("plasma_low_1", 1.0, -1.0), ("plasma_low_2", -1.0, -1.0))]
+    plasma = [dataclasses.replace(h, position=np.array([np.sign(h.position[0]) * seat_x, np.sign(h.position[1]) * (seat_y + 10.0), PULSE_Z[0]]))
+              for h in plasma]  # on the gun houses' middles, as the pulse turrets they share
+    add("spine_fore", _carrier("plasma_on_gun_houses", plasma, s))
+    z_mid = guns.POD_GRIDS[1][2] + guns.POD_PITCH
+    missiles = [weapons.missile_launcher(name, (3, 4), 5.0, s).mounted((sx * guns.POD_OUT, sy * guns.POD_ROW_Y, z_mid), (sx, 0.0, 0.0))
+                .with_params(weapon=MISSILE).hardpoints[0] for name, sx, sy in (("missile_top", 1.0, 1.0), ("missile_low", -1.0, -1.0))]
+    add("magazine", _carrier("missiles_on_pods", missiles, s))
+    rx, ry, _, (rz, _) = om.POD_RING
+    bow_points = [_beam_at("beam_fore_r", 34.0, (rx, ry, rz), RIGHT, (0.0, 0.0, -1.0), s),
+                  _interceptor("interceptor_bow_r", (rx, ry - 9.0, rz), (0.0, 0.0, -1.0), s)]
+    ring = _carrier("guns_on_pod_ring_r", bow_points, s).in_section("bow")
+    add("bow", ring, cp.LONE)
+    add("bow", om.turned_port(ring), cp.LONE)  # the port pod is the starboard one turned half round (the Agamemnon's)
+    grids = guns.POD_GRIDS
+    add("spine_fore", _carrier("interceptor_on_pods_fore_r", [_interceptor("interceptor_fore_r", (guns.POD_OUT, guns.POD_ROW_Y, grids[0][2]), RIGHT, s)], s),
+        cp.RIGHT)
+    last = grids[2][2] + guns.POD_PITCH * (guns.POD_COUNT - 1)
+    add("spine_aft", _carrier("interceptor_on_pods_aft_r", [_interceptor("interceptor_aft_r", (guns.POD_OUT, -guns.POD_ROW_Y, last), RIGHT, s)], s),
+        cp.RIGHT)
+    add("engine_r", stern_guns(s), cp.RIGHT)
+    return out
 
-    # The beams: fore on the shields' pods, aft on the skirt's corners at its stern edge.
-    fore = weapons.beam_emitter("beam_fore_r", 34.0, s, arc_deg=HEMISPHERE_DEG).mounted((88.0, 0.0, 226.0), RIGHT)
-    add("bow", fore.with_params(weapon=BEAM), cp.RIGHT)
-    for tag, sign in (("top", 1.0), ("low", -1.0)):
-        normal = (0.47, 0.88 * sign, 0.0)  # off the reactor cage's corner plate
-        aft = weapons.beam_emitter(f"beam_aft_{tag}_r", 30.0, s, arc_deg=HEMISPHERE_DEG).mounted((70.0, 84.6 * sign, 1385.0), normal, (0.0, 0.0, 1.0))
-        add("reactor", aft.with_params(weapon=BEAM), cp.RIGHT)
 
-    for tag, up, y in (("top", UP, 57.0), ("low", DOWN, -57.0)):
-        battery = weapons.missile_launcher(f"missile_{tag}", (3, 4), 5.0, s).mounted((0.0, y, 975.0), up)  # on the deck plate
-        add("magazine", battery.with_params(weapon=MISSILE))
+# The stern's guns (the Agamemnon's): two 6 m barrels a side between the block and the cowl, firing aft: x, the barrels' y, their z.
+STERN_GUN_X, STERN_GUN_Y, STERN_GUN_Z = 71.0, (4.5, -4.5), (1560.0, 1594.0)
 
-    for name, section, at in (("interceptor_bow_r", "bow", (68.0, 30.0, 310.0)), ("interceptor_fore_r", "spine_fore", (41.0, 0.0, 400.0)),
-                              ("interceptor_aft_r", "spine_aft", (41.0, 0.0, 1150.0)), ("interceptor_stern_r", "engine_r", (68.0, 0.0, 1560.0))):
-        add(section, weapons.interceptor_dome(name, 4.5, s).mounted(at, RIGHT).with_params(weapon=INTERCEPTOR), cp.RIGHT)
+
+def stern_guns(s: Style) -> cp.Module:
+    """The two stern barrels (starboard; the port pair follows) between the block and the cowl: the aft beams and the stern's
+    interceptors."""
+    z0, z1 = STERN_GUN_Z
+    parts, points = [], []
+    for tag, y in zip(("top", "low"), STERN_GUN_Y, strict=True):
+        parts.append(cs.round_body(f"stern_barrel_{tag}", (STERN_GUN_X, y, z0), (STERN_GUN_X, y, z1), [(0.0, 0.0), (0.0, 3.0), (z1 - z0, 3.0), (z1 - z0, 0.0)], s,
+                                   s.material("barrel"), sides=12, skin=cp.SKIN_FITTING))
+        points.append(_beam_at(f"beam_aft_{tag}_r", 30.0, (STERN_GUN_X, y, z1), RIGHT, (0.0, 0.0, 1.0), s))
+    lift = float(_interceptor("probe", (0.0, 0.0, 0.0), RIGHT, s).position[0])  # how far out of its seat the mount's point stands
+    points.append(_interceptor("interceptor_stern_r", (STERN_GUN_X + 3.0 - lift, STERN_GUN_Y[0], 0.5 * (z0 + z1)), RIGHT, s))  # on the upper barrel's face
+    guns = cs.compound("stern_guns_r", parts)
+    shapes = tuple(col.capsule_between(f"stern_guns_r_{k}", (STERN_GUN_X, y, z0 + 3.0), (STERN_GUN_X, y, z1 - 3.0), 3.0) for k, y in enumerate(STERN_GUN_Y))
+    return dataclasses.replace(guns, shapes=shapes, hardpoints=tuple(points))
+
+
+def _beam_at(name: str, length_m: float, lens: tuple[float, float, float], up: tuple[float, float, float], forward: tuple[float, float, float],
+             s: Style) -> cp.Hardpoint:
+    """A beam's mount with its lens on a visible gun's muzzle at ``lens``."""
+    probe = weapons.beam_emitter(name, length_m, s, arc_deg=HEMISPHERE_DEG).mounted((0.0, 0.0, 0.0), up, forward).hardpoints[0]
+    at = tuple(float(v) for v in np.asarray(lens) - np.asarray(probe.position))
+    return weapons.beam_emitter(name, length_m, s, arc_deg=HEMISPHERE_DEG).mounted(at, up, forward).with_params(weapon=BEAM).hardpoints[0]
+
+
+def _interceptor(name: str, at: tuple[float, float, float], facing: tuple[float, float, float], s: Style) -> cp.Hardpoint:
+    """An interceptor's mount on a visible gun (its dome left out: the gun is the Agamemnon's)."""
+    forward = (0.0, 1.0, 0.0) if abs(facing[2]) > 0.9 else (0.0, 0.0, -1.0)
+    return weapons.interceptor_dome(name, 4.5, s).mounted(at, facing, forward).with_params(weapon=INTERCEPTOR).hardpoints[0]
+
+
+CARRIER_M = 0.05  # a carrier block's half size: too small to see where the gun it hides in is a fitting now (M10-T68 rebuild)
+
+
+CARRIERS = ("plasma_on_gun_houses", "missiles_on_pods", "guns_on_pod_ring", "interceptor_on_pods")  # the carriers' names begin so
+CARRIER_REACH_M = 12.0  # a carrier block is seated on the hull's nearest corner within this
+
+
+def _carrier(name: str, points: list[cp.Hardpoint], s: Style, seats: list | None = None) -> cp.Module:
+    """Weapon mounts that share a visible gun built elsewhere: their hardpoints on small blocks, which shots pass through, each
+    seated on the hull (``seats``; at the mount itself until :func:`_seat_carriers` finds them) so none floats."""
+    blocks = [cs.box(f"{name}_{k}", tuple(np.asarray(at) - CARRIER_M), tuple(np.asarray(at) + CARRIER_M), s, om.DARK).part.mesh
+              for k, at in enumerate(seats or [h.position for h in points])]
+    return dataclasses.replace(guns.greeble(name, blocks, ""), hardpoints=tuple(points))
+
+
+def _seat_carriers(modules: list[cp.Module], s: Style) -> list[cp.Module]:
+    """Every carrier's blocks moved onto the nearest corner of the rest of the hull (the mounts stay where they are)."""
+    rest = [m for m in modules if not m.name.startswith(CARRIERS)]
+    corners = np.unique(np.concatenate([m.part.mesh.vertices for m in cp.with_twins(rest)]).round(4), axis=0)
+    out = []
+    for m in modules:
+        if m.name.startswith(CARRIERS):
+            seats = []
+            for h in m.hardpoints:
+                d = np.linalg.norm(corners - np.asarray(h.position), axis=1)
+                k = int(np.argmin(d))
+                seats.append(corners[k] if d[k] <= CARRIER_REACH_M else np.asarray(h.position))
+            m = dataclasses.replace(_carrier(m.name, list(m.hardpoints), s, seats), section=m.section, side=m.side)
+        out.append(m)
     return out
 
 
@@ -131,23 +231,22 @@ def light_modules() -> list[cp.Module]:
     beacons at the keel and the stern."""
     lamp = fittings.lamp
     return [
-        lamp("light_starboard", "starboard", (0.05, 1.0, 0.1), 400.0, 4.0).mounted((68.0, 40.0, 330.0), RIGHT).in_section("bow").on_side(cp.LONE),
-        lamp("light_port", "port", (1.0, 0.05, 0.03), 400.0, 4.0).mounted((-68.0, 40.0, 330.0), (-1.0, 0.0, 0.0)).in_section("bow").on_side(cp.LONE),
-        lamp("light_top", "top", (1.0, 1.0, 1.0), 400.0, 4.0).mounted((0.0, 62.5, 240.0 + 12.0), UP).in_section("bridge"),
-        lamp("light_keel", "beacon", RUNNING_RED, 600.0, 4.0).mounted((0.0, -207.0, 240.0), DOWN).in_section("bow"),
+        lamp("light_starboard", "starboard", (0.05, 1.0, 0.1), 400.0, 4.0).mounted((66.0, 40.0, 330.0), RIGHT).in_section("bow").on_side(cp.LONE),
+        lamp("light_port", "port", (1.0, 0.05, 0.03), 400.0, 4.0).mounted((-66.0, 40.0, 330.0), (-1.0, 0.0, 0.0)).in_section("bow").on_side(cp.LONE),
+        lamp("light_top", "top", (1.0, 1.0, 1.0), 400.0, 4.0).mounted((0.0, 83.0, 262.0), UP).in_section("bridge"),
+        lamp("light_keel", "beacon", RUNNING_RED, 600.0, 4.0).mounted(KEEL_LAMP_AT, DOWN).in_section("bow").on_side(cp.LONE),
         lamp("light_stern", "beacon", RUNNING_RED, 600.0, 4.0).mounted((0.0, 71.0, 1640.0), UP).in_section("reactor"),
     ]
 
 
 def _drum(s: Style, deg: float) -> list[cp.Module]:
-    """The rotating section's modules, its arms turned ``deg`` from port and starboard (at rest they stand up and down, the kit's
-    pose), both built where they stand; at 0 the port arm is the starboard one's twin."""
-    parts = [*om.drum_hub(s, "drum_hub"), *om.drum_arm(s, "hangar_r")]
-    if deg == 0.0:
+    """The rotating section's modules: the hub and both arms, built at rest (arms up and down, the spec's pose) and turned
+    ``deg - REST_DRUM_DEG`` about the spin axis."""
+    parts = [*hub.modules(s), *arms.modules(s)]
+    if deg == REST_DRUM_DEG:
         return parts
-    turn = rotation_z(math.radians(deg))
-    both = [q for m in parts for q in ((m, m.twin()) if m.side == cp.RIGHT else (m,))]
-    return [m.transformed(turn).on_side(cp.LONE) for m in both]
+    turn = rotation_z(math.radians(deg - REST_DRUM_DEG))
+    return [m.transformed(turn) for m in parts]
 
 
 def style(look: str = DEFAULT_LOOK) -> cap.CapitalStyle:
@@ -156,32 +255,77 @@ def style(look: str = DEFAULT_LOOK) -> cap.CapitalStyle:
 
 
 def modules(look: str = DEFAULT_LOOK, drum_deg: float = REST_DRUM_DEG) -> list[cp.Module]:
-    """Every module in its place and section (centre modules and the starboard one of each pair)."""
+    """Every module in its place and section (centre modules and the starboard one of each pair), bow to stern."""
     s = style(look).style
-    aft_a, aft_b = (om.AFT_SPINE_Z[0], MAGAZINE_Z[1]), (MAGAZINE_Z[1], om.AFT_SPINE_Z[1])
-    return set_back_flush_parts([_with_marks(m) for m in [
-        *om.shields(s), *om.command_block(s), *bow.bay(s), *bow.decks(s), *bow.under_bay(s), *om.aerials(s),
-        *om.spine(s, "spine_fore", "spine_fore", om.FORE_SPINE_Z, strakes=((471.0, om.FORE_SPINE_Z[1]),)),
-        om.spine_block(s, "spine_fore_block", "spine_fore", (494.0, om.FORE_SPINE_Z[1]), 55.0),
-        om.collar(s, "collar_fore", "spine_fore", om.FORE_COLLAR_Z), om.axle(s, "spine_fore"),
-        *_drum(s, drum_deg),
-        om.collar(s, "collar_aft", "magazine", om.AFT_COLLAR_Z),
-        *om.spine(s, "spine_mid", "magazine", aft_a, strakes=((aft_a[0], 961.0), (1053.0, aft_a[1]))),
-        om.spine_block(s, "spine_mid_block", "magazine", (aft_a[0], 932.0), 55.0),
-        *om.spine(s, "spine_aft", "spine_aft", aft_b, strakes=((aft_b[0], 1106.0), (1196.0, aft_b[1]))),
-        om.spine_block(s, "spine_aft_block", "spine_aft", (1196.0, aft_b[1]), 62.0),
-        *om.housing(s, "reactor"), *om.tail(s, "reactor"),
-        om.engine(s, "engine_top_r", "engine_r", 1.0), om.engine(s, "engine_low_r", "engine_r", -1.0), *om.engine_frame(s, "engine_r"),
-        *weapon_modules(s), *light_modules(), *marks.lamps(s), *marks.red_fittings(),
-    ]])  # fmt: skip
+    hull = [*bow.modules(s), *pods.modules(s), *command.modules(s), *spine.modules(s), *collars.modules(s), *_drum(s, drum_deg),
+            *housing.modules(s), *engines.modules(s), *guns.modules(s)]
+    built = _seat_carriers(_on_parts([*hull, *weapon_modules(s), *light_modules(), *marks.lamps(s)]), s)
+    return _marks_on_faces(set_back_flush_parts([_with_marks(m) for m in built]))
+
+
+MARK_REACH_M, MARK_PROUD_M = 8.0, 0.05
+
+
+def _marks_on_faces(modules: list[cp.Module]) -> list[cp.Module]:
+    """Every painted mark set on the outermost built face along its normal (within reach), so no fitting stands over it and it
+    never floats in front of its panel: the name board, the letter, the stickers."""
+    tris = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in cp.with_twins(modules)])
+    lo, hi = tris.min(1), tris.max(1)
+    out = []
+    for m in modules:
+        points = []
+        for h in m.hardpoints:
+            if h.kind == cp.MARK:
+                h = dataclasses.replace(h, position=_outermost(tris, lo, hi, h.position, h.forward))
+            points.append(h)
+        out.append(dataclasses.replace(m, hardpoints=tuple(points)))
+    return out
+
+
+def _outermost(tris: np.ndarray, lo: np.ndarray, hi: np.ndarray, at: np.ndarray, normal: np.ndarray) -> np.ndarray:
+    """The last face a ray along ``normal`` through ``at`` leaves within reach either side, a little proud of it."""
+    n = np.asarray(normal, dtype=float) / np.linalg.norm(normal)
+    a, b = at - MARK_REACH_M * n, at + MARK_REACH_M * n
+    box_lo, box_hi = np.minimum(a, b) - 0.01, np.maximum(a, b) + 0.01
+    t = tris[np.all((hi >= box_lo) & (lo <= box_hi), axis=1)]
+    if not len(t):
+        return at
+    e1, e2 = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+    d = b - a
+    p = np.cross(d, e2)
+    det = (e1 * p).sum(1)
+    ok = np.abs(det) > 1e-12
+    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+    s_ = a - t[:, 0]
+    u = (s_ * p).sum(1) * inv
+    q = np.cross(s_, e1)
+    v = (q * d).sum(1) * inv
+    w = (q * e2).sum(1) * inv
+    hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (w >= 0) & (w <= 1)
+    if not hit.any():
+        return at
+    return a + float(w[hit].max()) * d + MARK_PROUD_M * n
+
+
+def _on_parts(modules: list[cp.Module]) -> list[cp.Module]:
+    """The fittings that ride on a part rather than stand alone (no collision of their own, for the hull's shape budget): the bow
+    lamp on the deck block's face above and beside the bay."""
+    on: dict[str, list[cp.Module]] = {"command_fittings_bridge": [marks.bow_lamp()]}
+    out = []
+    for m in modules:
+        for f in on.get(m.name, []):
+            m = dataclasses.replace(m, part=dataclasses.replace(m.part, mesh=Mesh.concatenate([m.part.mesh, f.part.mesh])),
+                                    hardpoints=(*m.hardpoints, *f.hardpoints))
+        out.append(m)
+    return out
 
 
 def _with_marks(m: cp.Module) -> cp.Module:
     """The parts that wear paint marks: the starboard shield's vertical panel its name and emblem, the spine blocks their warning
     stickers (``parts/ea_omega_marks.py``)."""
     (fore, fore_x, fore_z, _), (aft, aft_x, aft_z, _) = marks.STICKERS
-    extra = {"shield_mid_r": (marks.name_mark(), marks.emblem_mark()), "spine_fore_block": marks.stickers(fore, fore_x, fore_z),
-             "spine_aft_block": marks.stickers(aft, aft_x, aft_z)}
+    extra = {"shield_mid_r": (marks.name_mark(), marks.emblem_mark()), "spine_fore_core": marks.stickers(fore, fore_x, fore_z),
+             "spine_aft_core": marks.stickers(aft, aft_x, aft_z)}
     if m.name not in extra:
         return m
     return dataclasses.replace(m, hardpoints=(*m.hardpoints, *extra[m.name]))

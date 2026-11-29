@@ -202,8 +202,9 @@ func test_a_renegade_capital_is_left_alone_until_its_own_shot_gives_it_away() ->
 
 func test_the_novas_fixed_pulse_cannons_fire_only_along_their_line() -> void:
 	var nova: CapitalShip = _spawn(&"ea_nova", "EAS Nova", Factions.EARTH_ALLIANCE, 3000.0)
-	# A hostile hull lying across the Nova's bow line 3 km ahead (its length spans every fore gun's line).
-	var raider: CapitalShip = _spawn(&"ea_omega", "Raider Omega", Factions.RAIDERS, 6000.0, 0.0, 90.0)
+	# A hostile hull lying across the Nova's bow line 3 km ahead, its rotating section on the line: the hub and the arms stand at
+	# every height the fore guns sit (the spine alone does not reach the upper and lower guns' lines).
+	var raider: CapitalShip = _spawn(&"ea_omega", "Raider Omega", Factions.RAIDERS, 6000.0, 250.0, 90.0)
 	if nova == null or raider == null:
 		return
 	raider.damageable.invulnerable = true

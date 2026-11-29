@@ -1,7 +1,7 @@
-"""``ea_omega`` (M10-T21, Q53; D12.1; rebuilt on the four-part kit in M10-T68): the Omega-class destroyer on the capital framework.
+"""``ea_omega`` (M10-T21, Q53; D12.1; rebuilt on the four-part kit and fitted to the Agamemnon in M10-T68): the Omega-class destroyer on the capital framework.
 Files and pieces, size, the sections and the rotating section's piece (its arms up and down at rest), the hardpoints against the
 loadout (32 mounts, one forward bay of 32 Starfuries), the lone sensor boom, collision coverage and its shape budget, the class
-budget, the looks and the renegade livery hook, and the 90 % rule against the assembled kit (CLAUDE.md, "STL fidelity"): three
+budget, the looks and the renegade livery hook, and the 90 % rule against the Agamemnon model (CLAUDE.md, "STL fidelity"; Q100): three
 silhouettes and the sizes, each part's sections, and the open-frame bow's face sweeps and depth map.
 
 The expected numbers are typed in from docs/assets-capital.md, data/capitals/loadouts.json and the generator's docstring.
@@ -19,6 +19,7 @@ import numpy as np
 from tools.procgen.assets import ASSETS, BUILD_ALONE
 from tools.procgen.assets import ea_omega as eo
 from tools.procgen.core import capital as cap
+from tools.procgen.core import floating
 from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import over_budget, texture_mb, low_set_mb
@@ -32,10 +33,12 @@ from tools.procgen.tests.budget_table import read_budgets
 from tools.refview.sections import PASS_IOU, section_score
 
 ROOT = Path(__file__).resolve().parents[3]
-KIT = ROOT / "references" / fid.KIT
+REFERENCE = ROOT / "references" / fid.REFERENCE
 TEST_OPTIONS = {"atlas_px": 1024, "detail_px": 128}  # the default sample spacing: the coverage check needs it; the fittings' charts need 1 024 px
-LENGTH, SPAN, HEIGHT = 1714.3, 206.0, 616.0  # T01's length; the drum's arms across and their reach up and down (at rest)
+LENGTH, SPAN, HEIGHT = 1714.3, 272.0, 616.0  # T01's length; the yard across the bow (the Agamemnon's); the drum's reach up and down (at rest)
 SHAPE_BUDGET = 400  # the hull's collision shapes, all sections (the maintainer, M10-T68)
+FLOAT_GAP_M = 0.05  # no drawn part further than this from the rest of the hull (review 11)
+DRAWN_BUDGET = 90_000  # LOD0 triangles the game draws (hull, drum, bay hall; the break-up chunks do not count: the maintainer, M10-T68)
 SECTIONS = ("bow", "bridge", "fuel", "spine_fore", "drum_hub", "hangar_r", "hangar_l", "magazine", "spine_aft", "reactor",
             "engine_r", "engine_l")
 DRUM_SECTIONS = ["drum_hub", "hangar_r", "hangar_l"]
@@ -122,8 +125,8 @@ class OmegaBuildTests(unittest.TestCase):
         for e in self.hp["engines"]:
             self.assertAlmostEqual(self.authored(e["position"])[2], eo.om.ENGINE_MOUTH_Z, places=3)
         roles = sorted(light["role"] for light in self.hp["lights"])
-        self.assertEqual(roles, ["bay"] * BAYS + ["beacon"] * 5 + ["flood"] * 4 + ["port", "starboard", "top"],
-                         "one red light in each bay, beacons at the keel, the stern and the three tips, a flood under each name and emblem")
+        self.assertEqual(roles, ["bay"] * BAYS + ["beacon"] * 6 + ["flood"] * 4 + ["port", "starboard", "top"],
+                         "one red light in each bay, beacons at the keel, the stern, the three tips and the bow, a flood under each name and emblem")
         bay_lights = {light["name"]: light for light in self.hp["lights"] if light["role"] == "bay"}
         for bay in self.hp["bays"]:
             light = bay_lights[f"{bay['name']}_light"]
@@ -134,7 +137,7 @@ class OmegaBuildTests(unittest.TestCase):
 
     def test_each_shield_wears_the_name_letter_on_its_lower_panel(self) -> None:
         marks = {m["name"]: m for m in self.hp["marks"]}
-        stickers = [f"mark_sticker_{block}_{tag}_{side}" for block in ("aft", "fore") for tag in ("low", "top") for side in ("l", "r")]
+        stickers = [f"mark_sticker_{block}_{side}" for block in ("aft", "fore") for side in ("l", "r")]
         self.assertEqual(sorted(marks), sorted(["mark_emblem_l", "mark_emblem_r", "mark_initial_l", "mark_initial_r", "mark_name_l", "mark_name_r",
                                                  *stickers, "mark_x_l", "mark_x_r", "mark_x_roof"]))
         right, left = marks["mark_initial_r"], marks["mark_initial_l"]
@@ -175,6 +178,7 @@ class OmegaBuildTests(unittest.TestCase):
         self.assertEqual(budget["class"], "capital")
         row = read_budgets()["capital"]
         self.assertLessEqual(budget["triangles"], row.triangles)
+        self.assertLessEqual(budget["triangles"], DRAWN_BUDGET, "the drawn mesh's LOD0")
         self.assertEqual([p.atlas_px for p in eo.PIECES], [4096, 4096])
         high, low = texture_mb([4096, 4096], 1024), low_set_mb([4096, 4096], 1024)
         self.assertEqual(over_budget("capital", budget["triangles"], high, low), [])
@@ -200,8 +204,39 @@ class OmegaSpecTests(unittest.TestCase):
         for m in cp.with_twins(eo.modules()):
             if m.name.startswith("bay_fore"):
                 continue
-            low, high = m.part.mesh.bounds()
-            self.assertFalse(bool(np.all(low < hi) and np.all(high > lo)), f"{m.name} stands ahead of the bay")
+            corners = m.part.mesh.vertices[m.part.mesh.faces]  # a face, not a part's box: the face's fittings are one part a section
+            ahead = np.all((corners.max(axis=1) > lo) & (corners.min(axis=1) < hi), axis=1)
+            self.assertFalse(bool(ahead.any()), f"{m.name} stands ahead of the bay")
+
+    def test_shots_fly_down_the_hall_to_its_back_wall(self) -> None:
+        """The hall is open to its back wall (413 m, the Agamemnon's): no collision but the hall's own stands in it."""
+        hw, hh = 0.5 * eo.om.BAY_MOUTH[0] - 1.0, 0.5 * eo.om.BAY_MOUTH[1] - 1.0
+        grid = np.meshgrid(np.linspace(-hw, hw, 9), eo.om.BAY_Y + np.linspace(-hh, hh, 5),
+                           np.arange(eo.om.BAY_MOUTH_Z + 1.0, eo.om.BAY_MOUTH_Z + eo.om.BAY_DEPTH - 1.0, 4.0), indexing="ij")
+        points = np.stack([g.ravel() for g in grid], 1)
+        for m in cp.with_twins(eo.modules()):
+            if m.name.startswith("bay_fore"):
+                continue
+            for shape in m.shapes:
+                self.assertFalse(bool((shape.distance(points) < 1e-6).any()), f"{shape.name} stands in the hall")
+
+    def test_nothing_floats(self) -> None:
+        """The drawn hull is one piece (reviews 11 and 12): every part joins the rest through parts that touch (cut in or within
+        5 cm), so no group of parts touching only each other stands off the hull."""
+        tris = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in cp.with_twins(eo.modules())])
+        loose = [(round(d, 3), lo.round(1).tolist(), (hi - lo).round(2).tolist()) for d, lo, hi, _ in floating.loose_groups(tris, FLOAT_GAP_M)]
+        self.assertEqual(loose, [], "groups off the hull: (distance, corner, size)")
+
+    def test_a_ring_face_closes_round_another_end(self) -> None:
+        """The command block's front is a ring round the bow block (``ea_omega_loft.ring_face``): the outer face less the inner."""
+        def square(r: float) -> np.ndarray:
+            return np.array([(-r, -r), (r, -r), (r, r), (-r, r)], dtype=float)
+
+        tris = eo.om.loft.ring_face(square(5.0), square(2.0), 10.0, facing_aft=False)
+        area = 0.5 * np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+        self.assertAlmostEqual(float(-area[:, 2].sum()), 100.0 - 16.0, places=6)
+        self.assertTrue(bool((area[:, 2] < 0.0).all()), "it faces the bow")
+        self.assertTrue(bool(np.allclose(tris[:, :, 2], 10.0)))
 
     def test_the_drum_rests_with_its_arms_up_and_down(self) -> None:
         """The kit's pose (M10-T68): both arms built where they stand, the starboard-built one up; turned to 0 the port arm
@@ -210,14 +245,15 @@ class OmegaSpecTests(unittest.TestCase):
         self.assertTrue(rest and all(m.side == cp.LONE for m in rest))
         self.assertEqual({m.section for m in rest}, set(DRUM_SECTIONS))
         top = [m for m in rest if m.section == "hangar_r"]
-        self.assertGreater(min(float(m.part.mesh.bounds()[0][1]) for m in top), 70.0, "hangar_r stands above the hub")
+        self.assertGreater(min(float(m.part.mesh.bounds()[0][1]) for m in top), 50.0, "hangar_r stands above the hub (its foot 54 m up, the spec's)")
         flat = [m for m in cp.with_twins(eo.modules(drum_deg=0.0)) if m.section in DRUM_SECTIONS]
         self.assertEqual(len(rest), len(flat), "the same modules, only turned")
 
     def test_the_bow_is_the_kits_open_frame(self) -> None:
-        """M10-T68 (Q62): the bay's octagonal frame and its wedge fins, the deck plates and the interior modules are there."""
+        """M10-T68 (Q62, Q100; the spec-first rebuild): the bow block framing the bay, the bay's hall, the three-panel shields, the
+        face's fittings and the interior modules are there."""
         names = {m.name for m in cp.with_twins(eo.modules())}
-        self.assertTrue({"bay_fore_frame", "bay_fin_top_r", "bay_fin_low_l", "deck_plate_top", "deck_plate_mid", "roof_frame_1"} <= names)
+        self.assertTrue({"bay_fore_frame", "bay_fore", "shield_lower_r", "shield_mid_l", "shield_upper_r", "bow_fittings_bow"} <= names)
         for name in eo.bow.INTERIOR_MODULES:
             self.assertIn(name, names)
         self.assertNotIn("command_head", names, "no solid plate round the bay")
@@ -244,14 +280,14 @@ def _box(lo: tuple[float, float, float], hi: tuple[float, float, float]) -> np.n
     return np.array([t for a, b, c, d in quads for t in ([v[a], v[b], v[c]], [v[a], v[c], v[d]])])
 
 
-@unittest.skipUnless(KIT.is_file(), "the assembled kit is gitignored: python3 -m tools.refview.kit build ea_omega (the STLs are on the maintainer's machine)")
+@unittest.skipUnless(REFERENCE.is_file(), "the Agamemnon model in the ship's frame is gitignored (references/, on the maintainer's machine)")
 class OmegaSectionTests(unittest.TestCase):
-    """The 90 % rule against the assembled kit: three silhouettes and the sizes, each part's sections (IoU >= 0.90, or an
-    exemption with its accepted reason) and the bow face's floors."""
+    """The 90 % rule against the Agamemnon (Q100): three silhouettes and the sizes, each part's sections (IoU >= 0.90, or an
+    exemption with its reason) and the bow face's floors."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.stl = np.load(KIT)
+        cls.stl = np.load(REFERENCE)
         mesh = Mesh.concatenate([m.part.mesh for m in cp.with_twins(eo.modules())])
         cls.model = mesh.vertices[mesh.faces]
 
@@ -270,16 +306,17 @@ class OmegaSectionTests(unittest.TestCase):
 
     def test_the_bow_face_holds_its_floors(self) -> None:
         """T66's sweeps and depth map over the open-frame bow (M10-T68, as the Nova's): each sweep's mean IoU (the x cuts by face
-        depth) and the face's depth agreement, the build's hall scored as closed at the kit's back wall."""
+        depth) and the face's depth agreement, both halls scored as closed at the build's back wall."""
         from tools.refview import fidelity  # noqa: PLC0415
 
-        model = np.concatenate([self.model, _box(*fid.BAY_PLUG)])
+        plug = _box(*fid.BAY_PLUG)
+        stl, model = np.concatenate([self.stl, plug]), np.concatenate([self.model, plug])
         for axis, (span, step, window) in fid.FACE_SWEEPS.items():
             by_depth = fid.FACE_BY_DEPTH[axis]
-            scores = fidelity.sweep(self.stl, model, "xyz".index(axis), span, step, 1.0, window, outline=not by_depth, face=by_depth)
+            scores = fidelity.sweep(stl, model, "xyz".index(axis), span, step, 1.0, window, outline=not by_depth, face=by_depth)
             with self.subTest(axis=axis):
                 self.assertGreaterEqual(float(np.mean([s.iou for s in scores])), fid.FACE_MEAN_IOU[axis])
-        maps = [fidelity.depth_map(m, "front", fid.FACE_BOX, 1.0) for m in (self.stl, model)]
+        maps = [fidelity.depth_map(m, "front", fid.FACE_BOX, 1.0) for m in (stl, model)]
         summary = fidelity.depth_diff(*maps, fidelity.DEFAULT_TOLERANCE_M, 1.0).summary
         self.assertGreaterEqual(summary["within_tolerance"], fid.FACE_DEPTH["within_tolerance"])
         self.assertLessEqual(summary["mean_abs_depth_diff_m"], fid.FACE_DEPTH["mean_abs_depth_diff_m"])

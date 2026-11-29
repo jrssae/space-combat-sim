@@ -107,7 +107,9 @@ def port_name(name: str) -> str:
 class Module:
     """One part of a capital hull with its collision and hardpoints. ``solid`` is the volume it buries (other modules'
     surface inside it does not count as skin), ``side`` :data:`CENTRE`, :data:`RIGHT` (a port twin follows) or :data:`LONE`, ``fine``
-    scales its surface sampling, ``section`` the damage section it belongs to and ``skin`` the layout that dresses it."""
+    scales its surface sampling, ``section`` the damage section it belongs to and ``skin`` the layout that dresses it. ``covered``
+    false makes it a greeble: drawn and painted as the rest, but shots pass through it, so it needs no shapes and its surface is
+    left out of the collision's coverage check (M10-T68)."""
 
     part: Part
     shapes: tuple[col.Shape, ...]
@@ -117,13 +119,14 @@ class Module:
     fine: float = 1.0
     section: str = ""
     skin: str = SKIN_HULL
+    covered: bool = True
 
     def __post_init__(self) -> None:
         if self.side not in (CENTRE, RIGHT, LONE):
             raise ValueError(f"module {self.name!r}: side must be {CENTRE!r}, {RIGHT!r} or {LONE!r}")
         if self.skin not in SKINS:
             raise ValueError(f"module {self.name!r}: unknown skin {self.skin!r}")
-        if not self.shapes:
+        if not self.shapes and self.covered:
             raise ValueError(f"module {self.name!r} has no collision shape")
 
     @property

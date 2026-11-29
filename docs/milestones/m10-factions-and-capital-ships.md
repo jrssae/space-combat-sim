@@ -128,6 +128,9 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q99 | Centauri shuttle and Minbari Flyer land in B5's main docking bay (2026-11-26) | Both join Babylon 5's steady civilian stream (the station run) and **land in the main docking bay**, arriving through the gate and leaving back out like the other docking civilians (replaces Q97's "not docking, flying out to the gate"). The Centauri shuttle's **wing fold is 110 degrees up** (was 72; `data/ships/wing_folds.json`; T17 keeps the animation): 5.7 m clear of the mouth level and centred, 3.6 m off by 2 m and 2 degrees, the tips 1.4 m apart over the spine. It folds on the approach, **finished before the mouth**, and spreads once clear after leaving (`station_bay` in the fold's data; `StationTraffic`); the Flyer docks as it flies (10.9 m clear). **Seeded picks:** both stay `traffic_only` with `docking: tunnel`, so `DockingPlan.tunnel_types()` and every scenario that does not pool them draw as before (`test_ship_catalog_recorded.gd` unchanged); only a scenario whose encounter pools list them (free flight) draws them for the bay (`tunnel_types(pools)`), so only free flight's own run draws change |
 | Q100 | Who takes the player's orders (T77, 2026-11-27) | **Earth Alliance capitals that are not renegades always comply** with the player's orders. Another faction's capital gets the orders menu or not by **that mission's faction relations**: by default an allied faction's capital takes orders and a neutral or hostile one does not, and a scenario or mission can set it per faction. Renegades never take orders from the player |
 | Q101 | Orders for an allied capital, T77's open points (2026-11-27) | (1) A **disguised renegade** capital shows the orders menu as its disguise would; its captain acknowledges but quietly does not comply. (2) **"Attack my target"** is the player's **current** target, followed live; the capital attacks only **hostile** targets the player selects, and while none is selected (the capital itself right after the order, too) the hostile **nearest to itself**. (3) A **fighter target** is still the capital's; guns that cannot bear on it keep firing at the nearest hostile. (4) After a **recall**, the carrier launches on its own again only for a **new threat**: more hostile fighters or warships within its launch reach than the fewest since the recall (a hostile not counted then has come in) |
+| Q100 | Agamemnon is the Omega's source of truth (2026-11-26) | The Agamemnon model (Chris Kuhn's, Creative Commons per the maintainer; `references/Agamemnon_B5_FBX/agamemnon_ship_frame.npy` at 1 714.3 m) is the **source of truth for the Omega class**, superseding Q63's kit as its build reference (the kit stays a secondary reference): the 90 % rule (top, side and front silhouette IoU >= 0.90, L/W/H within 10 %, per-part sections >= 0.90 for the bow, bay, drum, spine and engines) plus T66's sweeps and the bow depth map are scored against it (`parts/ea_omega_fidelity.py`). Its texture detail (plate relief, paint) is recreated in code, nothing sampled; its name board, emblem and letter are placed where its paint is. Round 4 also: more cross-brace detail on the drum's faces, a darker grey name board and letter board. (M10-T68) |
+| Q101 | Omega shells from tables measured off the Agamemnon (2026-11-27) | Follows Q100. The Omega's shells are lofted from station tables measured off the Agamemnon by `tools/refview/omega_measure.py` (run offline on the maintainer's machine) and committed as data (`tools/procgen/parts/ea_omega_data/*.json`, with the spec's piece boxes); the generator reads only those tables. No mesh is copied, and the mesh itself (`references/Agamemnon_B5_FBX/`) is never committed. Credited in docs/third-party.md (licence variant to be confirmed by the maintainer). (M10-T68) |
+| Q102 | Omega fill scored on the shaped pieces only (2026-11-28) | Follows Q100 and Q101; the maintainer's option 2 for review 10's fill check. The LOD0 bar stays 90 k drawn triangles. The harness's fill check (`tools/refview/omega_score.py`: per axis, the share of 16 by 16 rays across a piece's box that meet surface inside the box, within 0.15 of the Agamemnon's; a region passes at 80 %) scores only the pieces built in their real shape (the `piece_<id>` tables in `tools/procgen/parts/ea_omega_data/`), against a reference with the painted pieces (the spec's PAINT pieces and each table's `painted` list) left out. Every case the reviewer named is a shaped piece and must pass: the stern frames; the nacelles' cans, rings and teeth (the engines read as engines from behind); the arm faces' truss, its drawn panels at the Agamemnon's z 564; the bow band and ring tanks, round, not octagons; the keel frame; the command block's box; the spine's flank plates. The remaining boxes and paint are judged by eye by the next independent reviewer, in close-ups. Option C (every piece shaped and scored) was tried first and does not fit: the Agamemnon itself spends about 56 k triangles on its low-fill pieces, shaping them took about 70 k over the build's own, and the reference still counts the bracing the build paints, so the collars (0.71) and the aft spine (0.66) failed even with exact copies of the pieces. **Review 11 (2026-11-28) made the fill check spatial**: each shaped piece's built geometry (from its table, checked to lie in the built mesh) against the Agamemnon's piece inside the piece's box, the IoU of their voxel shells (0.5 to 1 m voxels, a one-voxel band, the voxels the rest of the model explains left out) at 0.6 or over, 80 % a region; every shaped piece's solid box must fail the same check (the box control), and the reference against itself passes. A piece is shaped when its box fails; a box-like piece (its box passes) stays a box, or is trimmed to its panels or outline (`trim_<id>`), judged by eye. Nothing floats: the drawn hull is one connected piece, every part joined to the rest through parts within 5 cm (review 12; `test_ea_omega.test_nothing_floats`). (M10-T68) |
 
 ## The hulls
 
@@ -691,6 +694,111 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   40 draw calls, 17.9 k triangles and 141 MB of video memory (high set; the low set at 10 km 62 MB); Godot's import LODs barely cut it
   (16 k at 15 km), so a ~3 k far mesh would need a game-side swap. Open: the recorded beam and blast parity battles (two Omegas)
   need re-recording on the new hull, the hulk re-engagement test and the mine one-against-six-threads check fail on it.
+- **Round 4 (2026-11-26, the maintainer via the overseer; Q100):** the Agamemnon is the source of truth.
+  `parts/ea_omega_fidelity.py` and `OmegaSectionTests` score against `references/Agamemnon_B5_FBX/agamemnon_ship_frame.npy`:
+  silhouettes 0.942 / 0.924 / 0.916, sizes 1.000 / 0.998 / 0.997, 31 of 37 planes >= 0.90, 6 exempt pending the maintainer (the
+  bay's hall at 240 m, 0.65, the Agamemnon's decks across it; the five engine planes, 0.76 to 0.88), face sweeps 0.922 / 0.77 /
+  0.924, depth 39 % within 2 m. Re-fitted: the bow face (flat bay frame with slots and bars, upper face, tanks, deep retros, keel,
+  2 m shields), the spine, the hub and nacelles, the pulse turrets on the Agamemnon's mounts (423, 1 010, 1 142 m), the yard
+  (span 272 m). The drum arms' end faces carry its truss; the name board, emblem and letter where its paint is (submesh boxes in the
+  ship's frame). Real renderer,
+  one Omega at 1.2 km: +55 draw calls (HEAD's hull +63), +122 k triangles counted with the shadow passes, +156 MB.
+- **Round 5 (2026-11-27, the maintainer via the overseer):** not approved on round 4; detail found by a checklist instead of whole-hull
+  scores. The Agamemnon's connected components (10 354 pieces of 2 m or more, 872 groups by region, size and paint) are scored
+  against the build (`round5/checklist.md`, `.json`: built where the build has surface within 2 m): 73 % before, 75 % after (forward
+  spine 0.78 to 0.91, aft spine 0.75 to 0.85, face 0.80 to 0.84). Built: the spines' red pod grids, the nacelles' red rings, ribs and
+  purple band, hub panels, the bow face's slot bars and blocks, upper-face fittings, the beam pods' housings and rings, the fore
+  antenna, the keel braces and tubes, deeper retro lips, round tanks; the skin back to nearly smooth; the letter large, white and
+  outlined; the name on the crisp placard (sRGB 0.36). Per-region difference maps (depth and normals, `round5/before_*`,
+  `after_*`, `*_numbers.json`). Collision 398 shapes (nacelles and retros on fewer hulls), 89 k triangles.
+- **Round 6 (2026-11-27, after the independent reviewer blocked round 5):** greebles without collision (`Module.covered` false, a
+  framework flag: drawn and painted, shots pass through, left out of the coverage check). The drum arms' end faces set back behind
+  a modelled truss (rim, spine, cross rib, struts; `parts/ea_omega_truss.py`), the arm lobes reshaped to the Agamemnon's, clamp
+  blocks and pipe bands on the arms, truss and pipe bands and panel boxes on the hub's sides; the stern's notched collars and
+  lips, its core block closing the gap between the nacelles, the cowls' housings and grilles, the reactor cage's framed bays and
+  louvres, pipe runs; the spines' raised flank plates (62.5 m) and the aft deck's dome and blocks; the pulse turrets as the
+  Agamemnon's single-muzzle gun houses on posts and a brace; the face's capsules solid pills; the two 130 m command-block pieces
+  built (the lower block and the deck block widened); the spine's pin rows cut. Every loadout weapon on a gun the model shows
+  (the maintainer's rule; the table and mismatches in docs/assets-capital.md). Strict checklist test (>= 60 % of a piece's
+  vertices within 1 m of the build): 12.7 % to 21.0 % (the Agamemnon's bare shell 25.5 %). Drawn LOD0 40.8 k triangles (the
+  maintainer: the drawn mesh counts, the break-up chunks do not), 354 shapes. Frame time with an Omega at 1.2 km: HEAD 6.94 ms
+  (+63 draws), staged 6.94-7.04 ms (+59; +28 with its marks hidden).
+- **Round 7 (2026-11-27, after the reviewer blocked round 6):** the arm faces stand 18 m back behind the truss (the Agamemnon's
+  rims at 546 m, panels at 564 m; the truss a part shots pass through, the lobes' collision on the set-back cores), the slope
+  lobe braced too; the arm lobes and the hub reshaped onto the Agamemnon's shells; the stern's wedge cowls (56 x 30 x 119 m to the
+  stern) with housings, grilles and fins, the block ahead of the stern guns, 6 m stern barrels, eight big teeth and a flared bell
+  on each nozzle, the housing's four wedge slabs with louvres; the spines' flank plates continuous at 63 m (bare beside the pod
+  grids, as the Agamemnon); the gun houses at its 27 x 16 x 32 m with a fat barrel and muzzle ring, the pivots on their middles
+  (424, 1 016, 1 139 m); the port beam pod turned half round instead of mirrored. Strict test 21.0 % to 27.1 % (bare shell
+  25.6 %); silhouettes 0.950 / 0.938 / 0.937; 388 shapes; drawn LOD0 about 45 k.
+- **Round 8 (2026-11-27):** the nacelles step in at 1 640 m to a flared bell (the bore opening from 12.5 to 16.5 m, the mouth
+  at 1 668 m) inside eight big teeth; the cowls narrowed and thinned aft as wedges, with a top box, louvres down the tail and
+  fins; a ribbed pipe and its web close the core's flank between the nacelles; the arm faces' truss laid out as the
+  Agamemnon's (a central rib, a cross rib, diagonals from the lobes' corners), the slope lobe braced too; the spines' flank
+  plates chamfered, covering the flank, lower beside the pod grids (the pods' band bare); the collars' lips and rim blocks;
+  the bulbed barrel under the bow at its 6 m barrel and 17 m bulb, rooted in the keel's cross-block (not a gun: the
+  maintainer); the keel's twin barrels with fins, their block and the rod across; a small barrel by each beam pod's ring.
+  Weapon mounts unchanged (the maintainer's decision pending). 397 shapes; drawn LOD0 about 48 k.
+- **Round 9 (2026-11-27, measured from the Agamemnon's sections):** the housing ends at 1 419 m in a flat aft bulkhead; each
+  nacelle's casing at its radii (body 29.7 m, waist 25.3 m, the can 32 m with its flat aft ring, the band, the neck), six
+  petals round the neck (their slots in line with the teeth), the bell narrowing to 18.6 m and a solid lip
+  (14.2-17 m, its aft face the mouth at 1 673 m) over a conical bore down to 1 646.6 m, and six teeth (17-19.8 m) at 30, 90 ... 330
+  degrees; the arms' lobes on the Agamemnon's outlines (the cap's face at 305.2 m with its fittings, the slope, the wing lobe
+  208.5-243.5 m at 69.9 m, the neck 24.5 m half wide, straight chamfers on the inner lobe, its flank recessed to 91.9 m round
+  the truss); the arm faces' struts 6 m back and 3 m wide, the central rib slotted, the cap a frame, ladder fins by the neck;
+  the hub's flanks at 60.8 m with its two blocks a side standing 10 m proud (561-659 m and 759-856 m), the truss and pipe bands
+  between them; the lattice of ribs and nodes down the hub's and the inner lobe's chamfers (at 17.5 m) and the upper chamfer's
+  (at 33.2 m) in place of the solid clamp wedge, the wing lobe's fins in pairs; each beam pod's lower box set back to show its
+  barrel; the spine's step out to 68.9 m at 1 060-1 100 m. Weapon mounts unchanged (the maintainer's decision pending).
+  395 shapes.
+- **Round 10 (2026-11-28, spec-first rebuild; Q101, Q102):** the hull rebuilt one region a file from tables measured off the
+  Agamemnon (`tools/refview/omega_measure.py`, offline; `tools/procgen/parts/ea_omega_data/`), scored by the spec's harness
+  (`tools/refview/omega_score.py`). After review 10: the stern frames, nacelle cans, rings and teeth, the arm faces' truss, the bow
+  band and round ring tanks, the keel frame, the command block's box and the spines' flank plates built in their shape (179 shaped
+  pieces, every one passing the fill check); the marks lifted onto built faces; the bay's hall to its back wall at 413 m, the
+  command block's and fore spine's collision cut round it; the stern interceptors on the barrels' surface; the beacons on the
+  masts' tips; nothing floating; `tank_r_z250` no longer exempt, nor the engines at 1 440, 1 480 and 1 640 m. All 13 harness
+  regions pass (strict share 0.72 lowest, the fore spine); silhouettes 0.977 / 0.972 / 0.967; drawn LOD0 84 126 triangles;
+  387 shapes, coverage 1.0 and reach 1.0. Weapon mounts unchanged.
+- **Round 11 (2026-11-28, after review 11 blocked round 10):** the fill check made spatial (Q102's addendum: each shaped piece's
+  built geometry against the Agamemnon's in voxel shells, IoU 0.6; its solid box must fail the same check; the reference against
+  itself passes); a piece is shaped when its box fails (658 pieces: lathes, round-section tubes, lofts, panel sets, part hulls),
+  box-like named cases trimmed to their panels (136 trimmed boxes). Each nacelle's body a lathe on a 15 degree grid (can, aft
+  ring, neck, bell, bore, lip; teeth and petal slots on the grid), the mouth's arcs and teeth, the stern pods and the fins shaped;
+  the ring tanks hollow; the arm faces' diagonal truss strips in front of the panels; nothing floats (`core/floating.py`, a test:
+  the keel crossbar, the x 69 fittings, the specks, the lamps and the carriers' blocks seated); the bow sweeps close the hall at
+  413 m. All 13 harness regions pass, every shaped piece's box fails its control; all 39 scored planes pass, the engines at 1 540
+  and 1 600 m no longer exempt; drawn LOD0 89 335 triangles; 391 shapes (61 a section at most), coverage 1.0 and
+  reach 1.0. Weapon mounts unchanged.
+- **Round 12 (2026-11-28, after review 12 blocked round 11):** the floating test checks that the drawn hull is one connected
+  piece (`core/floating.groups`), and the measure moves every loose group as one onto the hull (the 26 groups review 12 found: the
+  arm-tip truss strips, the rods at x 67-69, the port pod's piece, the frames and rails); the beam pods' parts sculpted as shaped
+  pieces (the housing a hull, the rings lathes); the spines' flank plates as lattices fitted to their slanted ribs; the round valves
+  on the spines' flank grids built as discs and the hub flanks' relief (truss rails, valve pods, tanks) built; round pieces as bars
+  about their roundest axis and balls where their sides match (the bow face's centre sphere); the nacelles' mouth parts named. The
+  budget: shaped pieces 9 500 triangles over their boxes, trimmed boxes 3 000. All 13 harness regions pass
+  (513 of 520 shaped pieces in place; every box control fails); all 39 scored planes pass; the drawn hull one connected piece;
+  drawn LOD0 88 758 triangles; 391 shapes, coverage 1.0 and reach 1.0. Weapon mounts unchanged.
+- **Round 13 (2026-11-28, after review 13 blocked on the drum hub's flank):** the hub's flank relief built (`omega_measure.relief`):
+  its truss bands' ring nodes and diagonals, its valve pods, tanks and rails of 8 m or more, each in its shape, inside the flank's
+  blocks and frames, now shaped open (named, at a 0.3 m tolerance); the hub flank (|x| 55-75 m, z 640-800 m) from 1 080 to 3 017
+  triangles. To make room: the fittings under 10 m on the bow face, command block, reactor housing and engines painted, only the
+  named boxy cases trimmed, the spines' valves six-sided, the named cases at the usual cap; the shaped budget 11 000. All 13 harness
+  regions pass (535 of 547 shaped pieces in place; every box control fails); all 39 scored planes pass; one connected hull;
+  drawn LOD0 89 698 triangles; 391 shapes, coverage 1.0, reach 1.0. Weapon mounts unchanged.
+- **Round 14 (2026-11-28, review 14 passed; the maintainer's look-sheet fixes):** the hub's port centre frame and its X-truss
+  built as starboard's mirrored (the truss had been seated 0.8 m deep under its plate); the port beam pod as the starboard one
+  turned; the forward thrusters (the bow's ring tanks) rounder with dark nozzle mouths (lit from port, the port one's grey floor
+  read as a solid oval; the two were the same shape), one collision hull each. All 13 harness
+  regions pass (494 of 501 shaped pieces in place; every box control fails); all 39 scored planes pass; one connected hull;
+  drawn LOD0 89 348 triangles; 383 shapes, coverage 1.0, reach 1.0. `bench ... hull=<type>` places real capitals (the all-Omega run).
+- **All-Omega bench (2026-11-29, typical layout, 100 Omegas):** 45 fps against 145 for the default mix (tick 18.8 ms against 2.9).
+  The ram resolver is 10.6 ms of the rise: with `ram_damage` off the run is back to 142 fps. Its swept test places a hull's 383
+  ram volumes one by one in GDScript, and the Omegas' launched fighters fly through their broad-phase boxes. Flight (+3.7 ms)
+  scales with the launched ships and Jolt adds 1 ms; rendering is not the limit (GPU 2.9 ms). **T68's scope now includes ram
+  resolver fixes A and B**: the swept volume loop in the native kernel, and a per-hull grid or tree of ram volumes so a pair
+  tests only the few near it. C (a carrier's own craft out of the swept test in its lanes) and D (coarser ram volumes for
+  large hulls) are held until A and B's gain is measured.
 
 ### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
 

@@ -462,57 +462,140 @@ over by its cradle. The `jump_point` anchor is where it opens the point it leave
 - The decks' sheen: square-on to the sun a deck shows one bright highlight; the plating stays readable beside it.
 - VRAM and frame cost on the target GPU (the sheets were shot on oscar's R9 280X).
 
-## `ea_omega` (M10-T21; rebuilt on the four-part kit in M10-T68)
+## `ea_omega` (M10-T21; rebuilt spec-first off the Agamemnon in M10-T68)
 
-`tools/procgen/assets/ea_omega.py` on `parts/ea_omega.py` (the structure), `parts/ea_omega_bow.py` (the open-frame bow),
-`parts/ea_omega_marks.py` (paint and lamps), the capital parts library, `parts/capital_solids.py` and `styles/ea_capital.py`. The
-shape is described in `docs/design-references.md`, "EA Omega-class destroyer". Earth Alliance only; the renegades fly it with
-their marking (M10-T02).
+`tools/procgen/assets/ea_omega.py` (weapons, lamps, marks, the drum's turn) on the region files, bow to stern, each lofted from
+measured tables: `parts/ea_omega_bow.py` (the sensor boom, the bow block round the launch bay, its hall, the three-panel shields,
+the face's fittings, the masts and the pill tanks), `ea_omega_command.py` (the command block and its fittings, the yard among them), `ea_omega_spine.py` (both
+spines and the red pod grids), `ea_omega_collars.py`, `ea_omega_hub.py` and `ea_omega_arms.py` (the rotating section),
+`ea_omega_housing.py` (the reactor housing and its fins), `ea_omega_engines.py` (the four nacelles, cowls, stern frames and tail),
+`ea_omega_pods.py` (the beam pods) and `ea_omega_guns.py` (the gun houses). `parts/ea_omega.py` holds the frame, the shared numbers
+and the helpers that wrap tables into modules (`shell_modules`, `fitting_modules`, `fitting_list`); `parts/ea_omega_loft.py` turns a
+table into triangles; `parts/ea_omega_marks.py` the paint and lamps; `styles/ea_omega.py` the surface. The shape is described in
+`docs/design-references.md`, "EA Omega-class destroyer". Earth Alliance only; the renegades fly it with their marking (M10-T02).
 
-**References (M10-T68, Q63).** The build reference is the four-part print kit (thing:4225115: `references/EA Omega head_x1.stl`,
-`middle_x1`, `rear_x1`, `outerrotate_x2`), assembled by `tools/refview/kit.py` from `tools/refview/kits/ea_omega.json` into
-`references/EA Omega kit assembled.{stl,npy}` (gitignored; `python3 -m tools.refview.kit build ea_omega`): the parts join flush on a
-3.6 mm spine rod, the arms glue to the hub's two plain faces (so at rest they stand up and down), sockets plugged and the arms'
-sealed hollows dropped; at **16.876 m a millimetre** (the body, shield front to nozzle exits, matched to the other models; the
-maintainer, 2026-11-26) with the stern at 1 714.3 m and the kit's short printed probe run forward to the bow's tip. The second
-reference, for detail and paint, is the Agamemnon model (`references/Agamemnon_B5_FBX/`, by **Chris Kuhn** (artist/modeler),
-**Creative Commons, per the maintainer**; no file names the variant, and a similar model on Sketchfab is not the source): a
-style reference only, nothing copied or sampled, never committed or shipped (`DISCLAIMER.md`). The old whole-ship STL
-(`EA Omega (lacking detail).stl`) was used for the kit's layout only.
+**References (M10-T68, Q63, Q100, Q101).** The **source of truth** is the Agamemnon model (`references/Agamemnon_B5_FBX/`, by **Chris
+Kuhn** (artist/modeler), **Creative Commons, per the maintainer**, variant to be confirmed; `docs/third-party.md`), its triangles in the
+generator's frame at `references/Agamemnon_B5_FBX/agamemnon_ship_frame.npy` (1 714.3 m, the drum's arms up and down). The mesh is
+never committed or shipped (`DISCLAIMER.md`). Per Q101 it is measured offline on the maintainer's machine by
+`tools/refview/omega_measure.py` into station tables, committed as data in `tools/procgen/parts/ea_omega_data/` (one JSON a
+region); the generator reads only those tables. The build spec (`references/screenshots/M10-T68 Omega review/spec/`: the
+Agamemnon split into 10 427 pieces, each with its box, region, shape and MODEL or PAINT verdict) and its harness
+(`tools/refview/omega_score.py`, unit-tested in `tools/procgen/tests/test_refview_omega_score.py`) judge the result. The four-part
+print kit (Q63; `tools/refview/kit.py`, preset `omega_kit`) is a secondary reference only.
+
+**How a table becomes hull.** A table holds the region's *shells* and *pieces*:
+- a **shell** is a loft along z through measured stations: half-breadths at fixed heights (`hb`, with holes and steps), polar radii
+  round an axis (`polar`), or convex panels (`hulls`, the shields). It carries its own collision, measured with it: convex hulls
+  over groups of stations, none more than 2.5 m off the skin, under 64 shapes a section. Tags on its faces (`OUTER`, `HOLE`,
+  `HOLE_END`, `CAP`, `CAP_AFT`) let a region file leave faces out where another part closes them (the arms' end frames' backs, the
+  bow block's bay hole). The drum arms' 18 m end frames are greebles; their recess floors go with the arm's core, whose
+  collision ends on them. Where the launch bay's hall runs on through the command block and the fore spine to its back wall, their
+  collision is cut round it (`parts/ea_omega.around_hall`), so shots fly down the open hall; the command block's front is drawn as a
+  ring round the bow block (`ea_omega_loft.ring_face`);
+- a **piece** is one of the spec's fittings, drawn as a box, an eight-sided bar about the axis it is round about (a rod along its
+  length, a disc across its thickness) or a ball when its round sides match, with no collision (`Module.covered` false: drawn,
+  shots pass through). Pieces are dropped where they would stand in the launch path or where the build draws them otherwise (the
+  stern barrels are the stern guns' own meshes);
+- a **shaped piece** (`piece_<id>` tables; Q102, reviews 11 to 13) is a fitting built in its real shape. A piece is shaped when
+  its solid box fails the harness's voxel-shell check where it stands (the **box control**, below): 501 pieces of 20 m or
+  more. Each is measured every way that fits its triangle cap (a lathe about its own axis, a round-section tube swept round a loop,
+  a half-breadth loft with or without a hole, its flat panels, a thin-walled open loft, a convex hull a part, a lattice of bars
+  fitted to the piece's own slants) and the cheapest that scores 0.7 on the harness's measure (or within 0.05 of the best) is kept;
+  one under 0.65 alone is not kept. The named cases come first: the reviews' pieces, the nacelles' mouths and the beam pods' parts
+  (a third of the usual cap), and the drum hub's flank blocks and frames (0.8 of it, at a 0.3 m tolerance so their recesses stay
+  open). The rest go by gain per triangle within 10 500 triangles over their boxes. The pill tanks are hollow rings with collision
+  of their own (the fuel section's); the masts that carry beacons have a hull of their own;
+- a **trimmed box** (`trim_<id>`) is a box-like named piece (its box passes the control, so the fill check leaves it to the eye)
+  cut to its panels or outline: the keel's cross-block 3643, the command block's deck block 1917, 1844 and a beam-pod part. The hub
+  flank's relief is also built as trimmed pieces (below).
+Pieces the spec marks PAINT, the arms' bays and cross-bracing, and the bracing under 10 m on the arms, spines and engines are
+painted, not modelled (each table's `painted` list), and so are the fittings under 10 m on the bow face, the command block, the
+reactor housing and the engines (review 13's budget), except the fore spine's bay-long struts (23 m or more), which are built.
+Some PAINT pieces are built: the round valves on the spines' flank grids (six-sided discs) and **the drum hub's flank relief**
+(review 13): its truss bands' ring nodes (diamonds in their own planes) and diagonals (thin bars along them), and its valve pods,
+tanks and rails of 8 m or more, each in its shape (`omega_measure.relief`), inside the flank's blocks and frames, now open. Eight
+pieces the measure misreads stay boxes (`tools/refview/omega_misread.json`).
+
+**The forward thrusters** (the two vertical ovals low on the bow face, the Agamemnon's ring tanks; `retro_r`, `retro_l`) are
+cups, open at the front and closed about 30 m in, as the Agamemnon's: rounder than the other round pieces (34 sides) and their
+mouths, wall and floor, in the dark `bore` paint of a cold nozzle, so both read as openings whichever way the light falls (review
+14: lit from port, the port one's grey floor read as a solid oval). Each has one collision hull over its mouth. **Twins** (review
+14): the port beam pod is built as the starboard one turned half round the spine, as the Agamemnon's is, and the hub's port centre
+frame and its X-truss as the starboard ones mirrored (`omega_measure.twins`, a table's `copy`).
+
+**Each nacelle** is a lathe of its body (`engine_up_r`, mirrored three ways) on a 15 degree grid: the casing, the can and its aft
+ring, the neck, the bell, the bore and the lip, cut at the profile's breaks; the teeth (at 30 + 60k degrees) and the petal slots
+between them fall on the grid. The C-ring arcs, the teeth and the mouth's other parts are shaped pieces of their own; the stern
+pods between the nacelles are shaped (rounded, as the Agamemnon's), as are the fins beside them.
+
+**Nothing floats** (reviews 11 and 12, `core/floating.py`, `test_ea_omega.test_nothing_floats`): the drawn hull is one piece,
+every part joined to the rest through parts that cut into or come within 5 cm of each other, so no group of fittings touching only
+each other stands off the hull. The measure stretches loose boxes to the hull, then moves each group still loose as one onto the
+hull's nearest point (within 3 m, sunk 2 cm in; a group farther off stood on something the build does not have and is left out:
+none this round). The weapon mounts that share a gun keep their positions; their small carrier blocks sit on the nearest hull corner
+(`assets/ea_omega._seat_carriers`).
+
+**Shaped pieces by region** (`ea_omega_data`; 8 lathes, 44 lofts, 449 hull sets; their twins' copies besides): beam pods 4 (the
+starboard pod's housing as a hull, its rings as lofts; the port pod its copy turned), bow face 6 (the forward thrusters' ring tanks,
+the keel frame, the masts; the centre sphere a ball), collars 40, drum hub 27 (the flank's blocks and frames, open round their
+relief; 380 relief pieces built as trims), drum arms 194 (the end faces' diagonal truss strips in front of the panels, which stand
+1.1 m behind the Agamemnon's at 564.2 and 853.3 m), engines 97 (the mouths' C-ring arcs, teeth and petals, the stern pods, the fins,
+the stern's three frames), reactor housing 123, spines 3 and 5 (the flank plates as lattices fitted to their slanted ribs), command
+block 2.
 
 ### Measurements
 
 | | |
 |---|---|
-| Reference | the assembled kit (above), in the generator's frame |
+| Reference | the Agamemnon model (above), in the generator's frame |
 | Length | **1 714.3 m** (T01), probe tip to the blades' edges |
-| Span, height | 206 m, 616 m: the drum's arms across and their reach up and down (at rest) |
-| Pieces | `hull` and `drum`, the rotating section (562 to 875 m from the probe's tip), on its own 4 096 px atlas, turning at 0.1 rad/s about the spine's axis; at rest its arms stand up and down (the kit's pose; `drum_deg` turns it, 0 puts them to port and starboard) |
-| Triangles | 17 858 (budget 100 000) |
-| Collision | 398 shapes over all sections (the maintainer's bar: under 400), coverage 1.0 within 1 m, no shape more than 2.2 m off the skin |
-| Texture sets | two 4 096 px atlases: 109.3 MB high, 29.3 MB low |
+| Span, height | 272 m, 616 m: the yard across the bow (the Agamemnon's); the drum's arms' reach up and down (at rest) |
+| Pieces | `hull` and `drum`, the rotating section (546 to 872 m from the probe's tip), on its own atlas, turning at 0.1 rad/s about the spine's axis; at rest its arms stand up and down (`drum_deg` turns it, 0 puts them to port and starboard) |
+| Triangles | drawn at LOD0: 89 698 (hull 55 914  drum 33 784; hull, drum and bay hall; the bar: 90 000, the drawn mesh only, the break-up chunks not counted) |
+| Collision | 383 shapes over twelve sections (the bar: under 400, at most 64 a section), coverage 1.0 within 1 m, no shape more than 2.5 m off the skin |
+| Texture sets | two 4 096 px atlases (the hull 0.91 m a texel, the drum 0.68 m): 106.7 MB high, 26.7 MB low |
+| Build | 326.6 s for the whole asset (far meshes and break-up chunks included: 145 272 triangles written) |
 | Mass (informational) | from the skin's area at 260 kg/m2; the `ShipSpec` keeps 1.05e9 kg |
+
+**Budget rules (the maintainer, M10-T68, for every hull).** The 90 000-triangle LOD0 bar counts the drawn mesh only (hull, drum,
+bay hall); the break-up chunks, drawn only when a ship breaks up, do not count (`test_ea_omega.DRAWN_BUDGET`). If the drawn mesh
+would pass it, the drum's cross-bracing is the first thing to paint (normal-mapped) instead of model. Painting detail on instead
+of modelling it is always open for the finer detail (small greebles, panel-scale relief), never for the big structural features
+(the stern's engines and cowls, the spine's flank plates, the turret houses, the bow face's features). Greebles need no collision:
+a part with `Module.covered` false is drawn and painted but shots pass through it, and the coverage check leaves it out.
 
 ### Sections and hardpoints
 
-Twelve sections: `bow`, `bridge`, `fuel` (the reactant tanks under the command block), `spine_fore`, the drum's `drum_hub`,
+Twelve sections: `bow`, `bridge`, `fuel` (the reactant tanks and the pill tanks), `spine_fore`, the drum's `drum_hub`,
 `hangar_r` and `hangar_l`, `magazine`, `spine_aft`, `reactor` (the engine housing), `engine_r` and `engine_l`; blast
-energies on the fuel, magazine and reactor. Mounts as `data/capitals/loadouts.json` (T03, Q53), each naming its `weapon`:
+energies on the fuel, magazine and reactor. Mounts as `data/capitals/loadouts.json` (T03, Q53), each naming its `weapon`, every
+one on a gun the Agamemnon shows (**weapons on visible guns**, the maintainer, M10-T68, for every hull: no mount where the model
+shows no gun; one visible gun may carry several loadout entries; a loadout count that does not fit the visible guns is reported,
+never changed silently). The rebuild moved no mount:
 
-- 4 `ea_plasma_heavy` turrets on the forward spine's centre line (two above, two below), 24 m (the maintainer, 2026-11-21), at 440 and
-  505 m: aft of the shields' ends and clear of the forward pulse ring, so the forward quarter is theirs too (M10-T68);
-- 12 `ea_pulse_medium` turrets on the spines' ears, in three rings of four (the kit's corner pods at 420, 1 030 and 1 135 m);
-- 6 `ea_sweep_beam` emitters: one on each shield's pod covering the fore hemisphere, four on the reactor cage's corner plates the aft;
-- 2 `ea_missile` batteries on the aft spine over the magazine;
-- 8 `ea_interceptor` domes along the flanks;
-- one launch bay facing the bow (the maintainer, 2026-11-21) above the two oval retro thrusters, in the `bow` section: the kit's
-  octagonal mouth, 72 by 35 m (fillets in its corners make it an octagon) at 188 m, in a proud octagonal frame with a wedge fin
-  each side out to the shield (Q62); the hall 134 m deep through the command block, lined in Babylon 5's grey bay metal and lit
-  red from inside, no glowing rim and no door (Q64; `launch_bay(metal=True, rim=False)`); `craft` `starfury_ally`, `capacity` 32.
-  The kit's hall is a print's shallow 58 m; the build's keeps room for its Starfuries. Nothing of the hull stands ahead of the
-  mouth (`test_the_launch_path_ahead_of_the_bay_is_clear`), so T17's launches leave straight ahead;
-- the two oval retro thrusters under the reactant tanks: the kit's shallow nozzles from 168 m to their dark throats at 196 m, in
-  their housings (`parts/ea_omega.retro_nozzle`, which the Nova shares), struts out to the shields;
+| Loadout | Count | On the model's | Where |
+|---|---|---|---|
+| `ea_pulse_medium` turrets | 12 | gun houses (single muzzle, rounded back) on their platforms, posts and brace | three rings of four, the pivots on the houses' middles at 424, 1 016, 1 139 m |
+| `ea_plasma_heavy` turrets | 4 | the forward ring's four gun houses (shared barrels) | 424 m |
+| `ea_sweep_beam` | 2 fore | the beam pods' ring emitters (the port pod is the starboard one turned half round the spine, as the Agamemnon's, so its ring sits low) | 191 m, each shield |
+| `ea_sweep_beam` | 4 aft | the stern's 6 m barrels, two a side, firing aft | 1 560 to 1 594 m |
+| `ea_missile` batteries | 2 | the mid grid's red pods (launch cells), one each flank | 1 000 m |
+| `ea_interceptor` | 8 | the pods' ring (bow, 2), the red pods (forward and aft grids, 4), the stern barrels (2, on the barrels' surface) | |
+
+Mismatches (for the maintainer): the Agamemnon shows no centreline heavy turret, no missile launcher and no interceptor domes,
+so the 4 plasma heavies share the forward gun houses and the missiles and most interceptors ride the red pods (proposals; the
+loadout keeps its counts).
+
+- one launch bay facing the bow (the maintainer, 2026-11-21) above the two pill tanks, in the `bow` section: the
+  Agamemnon's octagonal mouth, 66 by 32 m (fillets in its corners make it an octagon) at 191 m, in the bow block's frame, open
+  slots either side of it with a bar across each out to the shield (Q62, Q100); the hall runs 220 m to its back wall at 413 m, as
+  the Agamemnon's, lined in Babylon 5's grey bay metal and lit red from inside, no glowing rim and no door (Q64;
+  `launch_bay(metal=True, rim=False)`); `craft` `starfury_ally`, `capacity` 32. The Agamemnon's decks across the bay are left out
+  so the hall stays open for its Starfuries; nothing of the hull stands ahead of the mouth
+  (`test_the_launch_path_ahead_of_the_bay_is_clear`), so T17's launches leave straight ahead;
+- the two pill tanks standing on end under the reactant tanks (the Agamemnon's ringed capsules, front at 167 m), struts out to the
+  shields;
 - running lights (red to port, green to starboard, white on the roof, red-orange beacons at the keel and the stern), the
   four engines in a square, and a jump anchor 1 500 m ahead with a 450 m mouth.
 
@@ -525,41 +608,70 @@ station's: `BAY_RED` for the strips (1.6 at the mouth, as the station's mouth fr
 (`bay_light`, `bay_light_deep`, `bay_lamp`, `bay_hall`) come with `styles/ea_capital.bay_light_materials`, which the
 Hyperion, Nova, Warlock and Explorer get with the style.
 
-### Fidelity (Q10, M10-T68): the 90 % rule against the assembled kit
+### Fidelity (Q10, Q100, Q102): the harness, the 90 % rule and the sections
 
-`tools/procgen/tests/test_ea_omega.py` (`OmegaSectionTests`, skipped where the kit's mesh is not built) and
-`parts/ea_omega_fidelity.py`:
+**The build spec's harness** (`python -m tools.refview.omega_score --root .`, the spec's cameras and thresholds), scored region by
+region: every camera's lack plus extra under its bar; the strict share (the MODEL pieces' vertices within 1 m of the build) at 0.70
+or over; and the **fill check** on the shaped pieces (Q102, made spatial by review 11): each shaped piece's built geometry (from
+its table, which must lie in the built mesh: 95 % of its surface within 5 cm) against the Agamemnon's piece inside the piece's box,
+the IoU of their voxel shells (0.5 to 1 m voxels, a one-voxel band so open meshes count, the box grown a voxel so a face on its
+side counts, the voxels the rest of the model explains there left out) at 0.6 or over; a region passes at 80 %. Each piece also
+scores the **box control**, its solid box in its place, which must fail: it does for every shaped piece (the pieces whose box
+passes are boxes or trimmed boxes, judged by eye by the reviewer in close-ups). The reference against itself scores 1.0
+(`tools/procgen/tests/test_refview_omega_score.py`).
 
-| View | IoU | | Dimension | Build / kit |
+| Region | Strict share | Fill (shaped pieces passing) | Worst camera (lack + extra / bar) |
+|---|---|---|---|
+| bow face | 0.88 | 1.00 (10 of 10) | bow_side_port 0.179 / 0.260 |
+| beam pods | 0.70 | 1.00 (4 of 4) | pod_port 0.318 / 0.430 |
+| command block | 0.92 | 1.00 (2 of 2) | cmd_block_side 0.191 / 0.260 |
+| spine fore | 0.94 | 1.00 (3 of 3) | spine_fore_port 0.276 / 0.330 |
+| gun houses | 0.93 | 1.00 (0 of 0) | turret_mid_close 0.490 / 0.550 |
+| collars | 1.00 | 1.00 (40 of 40) | collar_aft 0.272 / 0.440 |
+| drum hub | 1.00 | 1.00 (27 of 27) | hub_side 0.102 / 0.310 |
+| spine aft | 0.78 | 1.00 (5 of 5) | spine_aft_stbd 0.305 / 0.350 |
+| reactor housing | 0.91 | 1.00 (123 of 123) | reactor_side 0.303 / 0.420 |
+| engines | 0.86 | 1.00 (97 of 97) | nacelles_q 0.243 / 0.530 |
+| whole | 1.00 | 1.00 (0 of 0) | whole_top 0.332 / 0.440 |
+| drum arm faces | 0.98 | 0.92 (75 of 82) | arm_upper_fore_face 0.298 / 0.500 |
+| drum arm sides | 0.89 | 1.00 (112 of 112) | arm_upper_side 0.328 / 0.440 |
+
+The built asset's scores (`--root` on the build): 494 of the 501 shaped pieces pass in place, and the box control fails for all 501.
+
+**The 90 % rule** (`tools/procgen/tests/test_ea_omega.py`, `OmegaSectionTests`, skipped where the Agamemnon's mesh is not on the
+machine, with `parts/ea_omega_fidelity.py`):
+
+| View | IoU | | Dimension | Build / Agamemnon |
 |---|---|---|---|---|
-| top | 0.958 | | length | 1.033 (the probe run forward to 0 m; the kit's prints from 55 m) |
-| side | 0.952 | | width | 0.982 |
-| front | 0.956 | | height | 0.999 |
+| top | 0.988 | | length | 1.000 |
+| side | 0.970 | | width | 1.000 |
+| front | 0.975 | | height | 1.000 |
 
-**Per-part sections**, 37 planes, every one at 0.90 or over, no exemptions (lowest 0.901, the retro nozzle as the bow sees it at
-240 m): the bow face (its frame, tanks and nozzles, 190 and 210 m), the bow block, the bay (its frame's octagon at 196 m and its
-mouth by relief at 240 m, ahead of the kit's back wall), the tankage, the retro thrusters, the command section, both spines (planes
-clear of the gun mounts, which the kit does not carry), the collars, each drum arm and the hub, the engine housing and its reactor
-cage, and the engines (five planes from the nacelles' cradles to the bells). Most planes compare outlines: the kit's parts are
-printed hollow and its faces carry greebles the plating paints.
-
-**The bow face** (T66's sweeps, as the Nova's, with the build's hall scored as closed at the kit's 244 m wall): the z sweep
-(182 to 450 m, every 4 m) means 0.930 and every slice of the bow and command section is at 0.90 or over; the slices under it are
-the spine's turret mounts (374 to 438 m). The x cuts by face depth mean 0.915 (the shields' outer edges and the deck blocks round
-the bay at 0.80 to 0.88), the y cuts 0.935 (the keel's tip under 0.90). The front depth map: 55 % within 2 m, 5.9 m mean
-difference (floors 0.55 and 6.0 m in `FACE_DEPTH`).
+**Per-part sections**, 40 planes: all 39 scored at 0.90 or over (lowest 0.910, the engines at 1 480 m; the engines at 1 540 and
+1 600 m, exempt before review 11, pass) over the bow face, the bow block, the bay's frame, the tankage, the retro
+thrusters, the command section, both spines, the collars, each drum arm, the hub, the engine housing and the engines. One is
+exempt, with its reason in `EXEMPT`: the bay as the bow sees it at 240 m (0.85: the Agamemnon's decks across its hall, left out for
+the Starfuries). **The bow face** (T66's sweeps, as the Nova's; both halls closed at their back wall at 413 m, `BAY_PLUG`): the z
+sweep (182 to 450 m, every 4 m) means 0.961, the y cuts 0.950, the x cuts by face depth 0.797; the front depth map 70 % within
+2 m, 12.1 m mean difference. Floors: 0.91, 0.91 and 0.75, and 0.38 and 18 m (`FACE_MEAN_IOU`, `FACE_DEPTH`).
 
 ### Surface (M10-T68): the Agamemnon pattern and layout
 
-The Agamemnon pattern (Q98, `styles/ea_omega.py` on the shared `styles/patch_skin.PatchSkin`): the soft finish's greys wandering in
-tone over big plates, darker patches at three sizes, a few proud plates and fine scratches, no seam lines; the bay lined in grey
-bay metal. Paint and lamps
-(`parts/ea_omega_marks.py`, after the show's stills and the Agamemnon's layout): the ship's name in black on a light grey board
-high on each shield's vertical panel, the Earth Alliance emblem under it aft of the beam pod, each lit by a flood on a bracket
-whose pool is baked; the name letter low on the leaning panel (T21); a darker edge band round the shields, collars, reactor cage
-and roof; rows of red-lit fittings along the spines' flanges; red beacons at the dorsal mast's, keel mast's and probe's tips;
-black and yellow warning stickers (`core/hull_decals.HAZARD`, drawn in code) on the spine blocks beside the collars and the
-housing; the nacelles' rings in the look's rust paint (the Agamemnon's red-orange engines, toned to the stills).
+The Agamemnon pattern (Q98, `styles/ea_omega.py` on the shared `styles/patch_skin.PatchSkin`), kept nearly smooth as the untextured
+Agamemnon (the maintainer, round 5): the soft finish's greys wandering a little in tone over big plates, faint darker patches and
+fine scratches, no seam lines and no relief; the bay lined in grey bay metal. Each fitting gets a chart of its own on the atlas
+(vertices welded, the chart unfolded), so the plates run across it unbroken. Fittings carry the region's paint roles: the red pods
+along the spines' flanks (`pod_red`), the nacelles' rings, the dark recess panels on the arms' end faces. Paint and lamps
+(`parts/ea_omega_marks.py`, after the show's stills and the Agamemnon's layout): the ship's name in black, printed 1.5 times wide
+as the Agamemnon's, on a mid grey board ringed in black (the game's crisp placard, sRGB 0.36; the maintainer) on each shield's
+vertical panel and the Earth Alliance emblem under it, both where the Agamemnon's paint puts them (its board y 26.4 to 40.7 m,
+z 238.7 to 336 m; its emblem y -34.9 to -14.4 m, z 268.6 to 326 m), each lit by a flood on a bracket whose pool is baked; the
+name letter low on the leaning panel; a darker edge band round the shields, collars, reactor cage and roof; red beacons at the
+dorsal mast's, keel mast's and probe's tips (each standing on its tip's collision);
+black and yellow warning stickers (`core/hull_decals.HAZARD`, drawn in code) on the spine's core beside the fore collar and the
+housing; the nacelles' rings in the look's rust paint (the Agamemnon's red-orange engines, toned to the stills). Every mark is
+lifted onto the outermost built face along its normal (`assets/ea_omega._marks_on_faces`, within 8 m, 5 cm proud), so no mark sits
+inside a fitting or floats off a recess.
 
 ### In the game
 
@@ -571,8 +683,9 @@ play through the destruction director, its sections gone from the core; the stag
 T11's. Its guns, beams, missiles and interceptors fire when T12 to T14 put capital weapons on the native rows; the weapon
 numbers are `data/capitals/loadouts.json`'s. Names: `data/ships/names.json` gives the Omegas twenty Greek names, the
 Agamemnon first, as `EAS <name>` (`ShipNames`; the console's `capital spawn ea_omega` uses them). **Name letter**: as the show's
-Zeus and Talos, each Omega wears the first letter of its name in large white block print at the bottom of each shield, on the
-leaning lower panel (`parts/ea_omega.shield_mark`, 40 m tall, a fifth of the way up the panel). The hull's `marks` and the glyph
+Zeus and Talos, each Omega wears the first letter of its name at the bottom of each shield, on the leaning lower panel, where the
+Agamemnon's letter is (x 31.6 to 42.7 m, y -168 to -132 m, z 220.7 to 257 m): large white block print ringed in black, 36 m tall
+(`parts/ea_omega_bow.shield_mark`). The hull's `marks` and the glyph
 atlas carry it; `CapitalShip` stands one `HullMarkNode` quad (`HullMarks` picks the letter from the display name, skipping the
 faction's all-capitals prefix) a little off each face when it is created, so any hull with a name list and marks reuses it.
 

@@ -30,6 +30,12 @@ unchanged (no table edited: both already map Unicode) and are the only font file
 | Babylon5 | `assets/fonts/babylon5.ttf` (the maintainer's `B5______.ttf`; SHA-256 `ef2fc09b554ca7b9e3610601314b90aeb9ae2d130a13ca92367e2e2dbb7a61ef`) | "Fantazia Fonts and Sounds" (its name table) | https://fonts2u.com/babylon5.font | Freeware (the maintainer, 2026-11-18); no licence text in the file | Titles and headlines |
 | Babylon5Credits | `assets/fonts/babylon5_credits.ttf` (the maintainer's `Bac_____.ttf`; SHA-256 `004332f046417bb2db9f445a32882198e5b7711fe2c1202a8b9354896b74c2bf`) | Unnamed; made with Fontographer 3.5, 1994 (its name table) | fonts2u.com (the maintainer) | Freeware (the maintainer, 2026-11-18); no licence text in the file | Body text and the whole HUD |
 
+## Reference measurements (data, no assets)
+
+| Source | Made by | Licence | What the project takes from it |
+|---|---|---|---|
+| Agamemnon model (`references/Agamemnon_B5_FBX/`, gitignored, on the maintainer's machine; never committed) | Chris Kuhn | Creative Commons (variant: TBD, maintainer to confirm) | The Omega's measured shell tables and piece boxes, `tools/procgen/parts/ea_omega_data/*.json` (written by `tools/refview/omega_measure.py`; M10-T68, Q100, Q101). Numbers only: no mesh, texture or other part of the model is copied |
+
 ## Removed (history)
 
 | Component | Removed | Why |
