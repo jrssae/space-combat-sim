@@ -15,10 +15,10 @@ from . import SEAM_DEPTH_SHARE, SEAM_LINE_DARKNESS, SEAM_WIDTH_SHARE, Style
 from .ea_civilian import lin
 from .organic import MINBARI
 
-VIOLET = 0x5B3FA8  # the iridescence's violet end
-TEAL = 0x2B7C86  # its blue-green end: the paint under it
+VIOLET = 0x8068D2  # the iridescence's violet end, the body's main colour on the show's still
+TEAL = 0x2E8C8C  # its blue-green end: the paint under it, the prow's and the fins' colour
 DEEP = 0x1A1F4A  # the dark blue of the spindles and the prow's blades
-GLOW_SRGB = 0x9AA8FF  # the edges' light, a cold violet-blue
+GLOW_SRGB = 0x8A86FF  # the edges' light, a soft violet-blue
 DRIVE_SRGB = 0xB8C8FF  # the tail's gravitic glow
 HEX_M = 0.7  # the hexagons across their flats: a 22 m hull's share of the Flyer's 1.2 m on 40 m
 HEX_TONE = 0.05
@@ -29,7 +29,7 @@ def _nial() -> Style:
     metal, rough = MINBARI.metallic, MINBARI.roughness
     hull = Material("nl_hull", capture_albedo(TEAL), paneled=True, metallic=metal, roughness=rough)
     deep = Material("nl_deep", capture_albedo(DEEP), paneled=True, metallic=metal, roughness=rough)
-    glow = Material("nl_edge_glow", capture_albedo(0x4C4C9A), metallic=0.2, roughness=0.3, emissive=lin(GLOW_SRGB), emissive_strength=1.6)
+    glow = Material("nl_edge_glow", capture_albedo(0x4C4C9A), metallic=0.2, roughness=0.3, emissive=lin(GLOW_SRGB), emissive_strength=0.55)
     drive = Material("nl_drive", capture_albedo(0x6C7CB0), metallic=0.3, emissive=lin(DRIVE_SRGB), emissive_strength=3.0)
     dark = Material("nl_dark", capture_albedo(0x10101A))
     materials = {

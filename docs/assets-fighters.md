@@ -245,3 +245,126 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
 - **Known limits.** The reference's leading edge is an open box frame (bays you can see into) and its rear bay is open round
   the engines; both are built solid, the bays painted. The gun mounts' arcs, the bay's frames and the small fittings in the
   leading edge are left out. The caps where the deck, the inner wings and the horns meet still take atlas space.
+
+## Nial (`minbari_nial`, M10-T39)
+
+The Minbari Nial heavy fighter (Q103: superior to the Starfury). `tools/procgen/assets/minbari_nial.py` places parts from
+`parts/nial.py` in the Nial's paint on the Minbari texture pack (`styles/minbari_nial.py`), the hexagonal grid drawn by
+`layouts.nial()` on the reusable `layouts.hex_skin()` (Q45; the Sharlin, White Star, Victory and Flyer can wear it too). Outputs:
+`minbari_nial.glb`, its four maps and their `_low` set, the OBJ, four chunks, `hardpoints.json`, `manifest.json`. Game side:
+`assets/ships/minbari_nial.tres`, `assets/weapons/nial_fusion.tres`, `assets/ai/minbari_fighter.tres`, the catalogue entry
+`minbari_nial` (faction `minbari`, role fighter, finalized, pooled, look sheet `pool`), parked in `ship_showcase`'s row 5 behind
+the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's and the White Star's launches are T17). Its stealth
+(Q13) waits for T04 and T43.
+
+- **Reference.** `references/Minbari Liara fighter.stl` at 22.23 m (the file's "Liara" is the Nial, Q49), mapping
+  `--right=+x --up=+z --aft=-y`, the bow at the forked prow's tips. A show still (`Nial_class`, the gun pods firing forward over
+  the prow) confirms the bow. The authored frame is the reference's ship frame: the prow's tips at z = 0, +z aft, x and y on its
+  box centre; the hull is built round an axis 0.043 m below it. `manifest.centroid_offset` is (0, -0.054, 13.08).
+- **Shape.** Three-fold round the axis, as the reference: every part but the body is laid out in a radial plane (`parts/nial.py`:
+  `RadialStation` lofts at constant z through a unit ring, flat `plate`s, the `body` of revolution). The body, a 16-sided spindle
+  2.5 m across near the stern, twelve petals round its tail and the glowing drive cap; four rails along it (up, down, and down
+  and out at -30 and 210 degrees), octagons growing aft, the upper and lower curving up into the forked prow whose two thin blades
+  fill the curve, the side ones running forward as prongs; three fins at 120 degrees (90, -30, 210), each a 0.15 m plate with a
+  glowing rim along its outer edge and a leaf across its tip (the gun pods; the leaves' section a gull, a ridged lens with thin
+  wings drooping to the axis, measured off the reference); twin spindles under the lower leaves and on the top leaf's tail; a
+  small leaf on each rail ahead of the fins (the side ones with twin spindles); two spikes down and forward under the body; a
+  needle aft from each lower leaf to the 22.23 m mark. 11 608 triangles.
+- **Fidelity (the 90 % rule).** Top 0.984, side 0.984, front 0.952; length 1.000, width 0.999, height 0.999 of the model's
+  (`.venv/bin/python3 -I tools/refview/compare.py "references/Minbari Liara fighter.stl" minbari_nial --length 22.23 --right=+x
+  --up=+z --aft=-y`; overlays in `references/screenshots/M10-T39 Nial/compare/`). The front view needed the leaves' gull section
+  (a plain lens scored 0.888). Fighters need no per-part sections.
+- **Hardpoints.** Three `muzzles` `top`, `left`, `right` at the leaves' points along -Z (a fusion cannon in each fin's pod, taking
+  turns); a `weapons` mount `guns` (kind `gun`, weapon `nial_fusion`), checked against `loadouts.json` by `core/loadout.problems`;
+  two `pods` `l` and `r`, the main on the drive cap (gravitic: no plume, the cap's light) and the retro at each side prong's tip;
+  twelve cosmetic `rcs` ports whose pilot tags cover every turn; `nav_lights` past the lower leaves' outer edges, on the top leaf, a
+  lamp over it, the cabin glow at the eye over the body ahead of the fins; the centre of mass on the drive's line.
+- **Collision.** 43 boxes named by part, square to each part's radial plane: the body in three, each rail along its prow curve,
+  the body and the stern, the prow's blades, the fin plates, each rim and leaf in two or three, the spindle pairs, the needles,
+  the spikes. They hold at least 97 % of the surface samples within 0.15 m and leave the gaps between the fins free.
+- **Chunks.** `hull`, `fin_top`, `fin_l`, `fin_r` (a fin with its rim, its leaf and what hangs on the leaf), each with its
+  textured mesh cut from the hull's and its `joint` 1 m out from the axis in its fin's plane; the hull on the centre of mass. The
+  `ShipSpec`'s `damage_layout` is `delta` (the lower fins lie past x = 1.8).
+- **Look** (Q103; judging it is (H)). The Minbari pack's semi-metal paint (`organic.MINBARI`'s metal and roughness), no wear;
+  hexagons 0.7 m across, each a shade of its own, their seams in the full set; blue-green (#2E8C8C) shading into violet (#8068D2)
+  on the faces turned up and forward in slow waves along and round the hull (the iridescence painted, not a sheen), the prow and
+  the fins mostly blue-green as on the show's still; the fins' rims a soft violet-blue glow (the glowing edges); the spindles,
+  petals and spikes dark blue; the drive cap glowing blue-white. Compared with the show's stills
+  (`references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png`; the stills themselves in the gitignored
+  `reports/refs/minbari_nial/web/`): the first build was dark teal with little violet and white-hot rims, so the violet was made
+  the body's main colour, the prow and fins kept blue-green, and the rims dimmed. Left for (H): the stills' lavender is brighter
+  and more saturated than the game's light shows it; the still's gun pods read as rounded mouths where the reference has pointed
+  leaves; the rims read as solid light stripes.
+- **Budget (Q38, a fighter).** 11 608 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The low
+  set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar: Radeon R9 200 / Tahiti,
+  RADV, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB with the high set, 8 MB with the low.
+- **Mass and inertia from the hull** (as the Frazi's). The hull's area (472 m2) at the Starfury's areal density gives 39.2 t; the
+  inertia is that mass spread evenly over the visible skin: (921 300, 898 800, 172 400) kg m2, pitch and yaw alike (three-fold).
+- **Flight next to the Starfury's** (Q103: faster and nimbler, a gravitic drive):
+
+  | | Nial | Starfury |
+  |---|---|---|
+  | mass | 39.2 t | 48 t |
+  | main thrust | 2 x 705.6 kN: 36 m/s2 (120 %) | 4 x 360 kN: 30 m/s2 |
+  | retro thrust | 2 x 705.6 kN: 36 m/s2 (gravitic, 100 % of main) | 30 m/s2 (100 %) |
+  | lateral RCS | 705.6 kN: 18 m/s2 (120 %) | 720 kN: 15 m/s2 |
+  | turn-in (pitch, yaw, roll) | 1.88, 1.88, 3.77 rad/s2 (120 %) | 1.57, 1.57, 3.14 rad/s2 |
+  | top rates | 72, 72, 108 deg/s (120 %) | 60, 60, 90 deg/s |
+  | fuel | 28.2 t (ten minutes of mains) | 28.8 t |
+  | hull | 380 (T03) | 300 |
+  | gun | 14 a bolt (T03), three cannons taking turns every 0.1 s (140/s for a burst), 46.7/s sustained | 10 every 0.125 s (80/s), about 36/s sustained |
+
+  `propulsion` is `gravitic` (no main plume, `gravitic_fraction` 1).
+- **The gun.** `nial_fusion` keeps T03's numbers (14 per 0.3 s a cannon): its row now says `barrels: 3` and names its `.tres`. The
+  three cannons take turns, a bolt every 0.1 s, and the capacitor (200, 14 a bolt, 46.7 a second) holds the sustained rate to 14 per
+  0.3 s. Minbari yellow-green bolts (`capital_bolt_minbari.tres`), 1 000 m/s, converging at 800 m (the pods are up to 7 m apart).
+- **Pilot.** `minbari_fighter`: the allied Starfury pilot's skill (0.7), aim, aggression and tactics, slower to break off (retreats
+  below 20 % hull against 25 %). The Nial's edge is its ship, not its pilot.
+- **Balance (F1, open for the maintainer).** F1 wants the Nials to win 60 to 85 % of 4 against 4 fights against Starfuries.
+  Measured with `tests/fixtures/scenarios/nial_fight.json` at `Engine.time_scale` 1 (`--fixed-fps 60`, headless), seeds 11 to 20,
+  300 s, a fight won by more ships left, then more hull:
+
+  | Nial numbers | Nials win | |
+  |---|---|---|
+  | T03 (380 hull, 14 a bolt), flight 120 % | 10 of 10 | every fight 4-0 or 4-1, the Nials keeping 50 to 85 % of their hull |
+  | T03, flight 105 % | 10 of 10 | |
+  | T03, flight 100 % (the Starfury's) | 10 of 10 | |
+  | T03 but 12 a bolt, flight 100 % | 10 of 10 | |
+  | the Starfury's 300 hull and 10 a bolt, flight 120 % | 9 of 10 | |
+  | the Starfury's 300 hull and 10 a bolt, flight 100 % | 7 of 10 | the hull's shape alone |
+
+  In six-a-side full-fidelity fights (seeds 101 to 106, 60 s) the Nials land 751 hits to the Starfuries' 460 and lose a third of
+  their hull while the Starfuries lose nearly all of theirs: the slim three-finned hull is far harder to hit than the Starfury, so
+  even with the Starfury's own numbers it wins 7 of 10. Flight numbers alone cannot bring it into the band, and a modest cut to the
+  hull or the gun cannot either (combat parity still wins 9 of 10 at 120 % flight); the numbers that would (a hull or a gun below
+  the Starfury's, a weaker or slower-firing cannon, a slower Nial, or the band itself, given the canon's "a single Nial would
+  destroy ten Starfuries") are a design call, left to the maintainer. The ShipSpec keeps T03's numbers and 120 % flight until
+  then; `test_minbari_nial_fight.gd`'s balance test reports the share and stays pending while `F1_OPEN`.
+- **The fight.** `tests/integration/test_minbari_nial_fight.gd`: the slow test (seeds 1, 2 and 5, sped up 6x; seeds 3 and 4 stall 4-4 at that speed-up, the tier off as the
+  T38 fights) checks both sides land hits and ships are lost; the balance test (in `tests/balance_suite.txt`) flies F1 at time
+  scale 1 on seeds 11 to 20.
+- **The tier's term** (`tier_hit_scale` 2.8, fitted at `Engine.time_scale` 1 as T38's open point 4 asks: six Nials against six
+  allied Starfuries 1.8 km apart, 60 s at 20 km from the player in `TierWorld`, seeds 101 to 106). Full fidelity: the Nials win 6
+  of 6 with 62 % of the hits (751 to 460), mean hull loss 0.34 and 0.96. Tier:
+
+  | term | Nials win | Nial hits | Starfury hits | hull loss (Nial, Starfury) |
+  |---|---|---|---|---|
+  | 1.8 | 6 of 6 | 347 | 396 | 0.29, 0.45 |
+  | 2.3 | 6 of 6 | 449 | 370 | 0.27, 0.58 |
+  | 2.8 | 6 of 6 | 476 | 402 | 0.29, 0.62 |
+  | 3.3 | 6 of 6 | 478 | 392 | 0.28, 0.62 |
+
+  Every term keeps full fidelity's win share; 2.8 is the smallest at which the Nials' share of the hits (54 %) and the
+  Starfuries' losses stop rising. Refit it once F1's numbers are settled.
+- **Tests.** `tools/procgen/tests/test_minbari_nial.py` (19: files, the low set's sizes, budget, the look (hexagons on every hull
+  part, violet into blue-green, glowing rims), dimensions, the 90 % compare where the model is present, three fins at 120 degrees,
+  the gull section, frames, exact x symmetry, chunks and joints, the drive, the cannons and the loadout, RCS terms, eye and lights,
+  mass and inertia, collision coverage and what it leaves free, determinism by SHA-256); `tests/unit/test_minbari_nial.gd`
+  (catalogue, combat numbers against the loadout rows, the bolts, the tier term, flight against the Starfury, mass and inertia
+  against the hardpoints, the thruster layout and chunks); the pilot in `tests/unit/test_ai_profile.gd`; the fight.
+- **Sheets.** `references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png` (the show still, a fan blueprint and
+  the Sharlin and Flyer stills beside the build's three quarters, rear quarter, top, side and front, and the STL's renders) and its
+  `shots/`; `references/screenshots/M10-T39 Nial/sheet/` (the first look, before the recolour). Judging the look is (H).
+- **Known limits.** The reference's small fittings are simplified: the spikes' edge rods, the lower leaves' curled tips, the
+  upper rim's platform under the top leaf (built as part of the rim). Faces buried in other parts (the rails in the body, the
+  plates' roots) still take atlas space, which is why the texel is 2.5 cm.

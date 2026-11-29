@@ -29,3 +29,4 @@ engine_glow_color = Color(1.0, 1.25, 2.0, 1)
 weapon = ExtResource("2_weapon")
 propulsion = &"gravitic"
 gravitic_fraction = 1.0
+tier_hit_scale = 2.8

@@ -209,7 +209,7 @@ def _centre_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     down, sd = _loft(RAIL_PROW, DOWN, OCTAGON, hull, "rails", runs, box="down")
     out.append(Part("rails", Mesh.concatenate([up.mesh, down.mesh]), collision=[*up.collision, *down.collision]))
     solids["rails"] = [su, sd]
-    blades = [plate(PROW_BLADE, deg, BLADE_M, deep, "prow", AXIS_Y, box=box) for deg, box in ((UP, "up"), (DOWN, "down"))]
+    blades = [plate(PROW_BLADE, deg, BLADE_M, hull, "prow", AXIS_Y, box=box) for deg, box in ((UP, "up"), (DOWN, "down"))]
     out.append(Part("prow", Mesh.concatenate([b.mesh for b in blades]), collision=[c for b in blades for c in b.collision]))
     out.append(plate(UPPER_FIN, UP, FIN_M, hull, "fin_top", AXIS_Y))
     rim, solids["rim_top"] = _loft(UPPER_RIM, UP, OCTAGON, glow, "rim_top", ((0, 8), (8, 20), (20, 32)))
@@ -306,17 +306,23 @@ def violet_cover(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
     p = np.asarray(points, dtype=float)
     n = np.asarray(normals, dtype=float)
     wave = np.sin(p[:, 2] * (2.0 * np.pi / IRIDESCENT_WAVE_M) + 1.3 * np.arctan2(p[:, 1], p[:, 0]))
-    v = 0.45 + 0.35 * n[:, 1] - 0.2 * n[:, 2] + 0.2 * wave
+    v = 0.7 + 0.3 * n[:, 1] - 0.2 * n[:, 2] + 0.25 * wave
     return np.clip(v, 0.0, 1.0) ** 1.5
 
 
+TEAL_PARTS = ("prow", "fin")  # the show's still: the forked prow and the fins stay blue-green, the violet on the body
+
+
 def markings_for(placed: list[Placed]) -> dict[str, tuple[Marking, ...]]:
-    """What the maps paint on each part beyond its hexagons: the violet of the iridescence on the blue-green hull parts."""
+    """What the maps paint on each part beyond its hexagons: the violet of the iridescence on the blue-green hull parts, only a
+    touch of it on the prow and the fins."""
     violet = capture_albedo(VIOLET)
     out: dict[str, tuple[Marking, ...]] = {}
     for p in placed:
         if p.part.mesh.materials and any(m.name == STYLE.material("hull").name for m in p.part.mesh.materials):
-            out[p.part.name] = (Marking.paint(p.part.name, violet, violet_cover),)
+            kind = p.part.name.rpartition("_")[0] or p.part.name
+            cover = (lambda q, n: 0.35 * violet_cover(q, n)) if kind in TEAL_PARTS or p.part.name in TEAL_PARTS else violet_cover
+            out[p.part.name] = (Marking.paint(p.part.name, violet, cover),)
     return out
 
 

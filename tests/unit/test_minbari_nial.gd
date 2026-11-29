@@ -66,6 +66,12 @@ func test_its_bolts_are_minbari() -> void:
 	assert_gt(weapon.bolt_color.g, weapon.bolt_color.b)
 
 
+func test_its_tier_term_is_the_fitted_one() -> void:
+	# Fitted against full fidelity in six-a-side fights with the Starfury at time scale 1 (docs/assets-fighters.md, Nial): the
+	# smallest term at which the Nials' share of the hits and the Starfuries' losses stop rising.
+	assert_almost_eq(_spec().tier_hit_scale, 2.8, 1e-6)
+
+
 func test_it_flies_faster_and_nimbler_than_the_starfury_on_a_gravitic_drive() -> void:
 	var nial: ShipSpec = _spec()
 	var fury: ShipSpec = ShipCatalog.spec_for(&"starfury_ally")

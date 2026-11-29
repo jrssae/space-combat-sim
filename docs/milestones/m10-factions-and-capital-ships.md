@@ -2051,6 +2051,27 @@ On top of it:
   numbers should be confirmed at time scale 1.
   (5) **Narn and Centauri are not hostile** in `data/factions.json`; the Frazi-Sentri measurement set them hostile in its own fixture.
   Points (3) to (5) moved to T90 ("Fighters"); T38 is closed (maintainer, 2026-11-29).
+- **T39 Nial done (2026-11-29; the Sky Serpent remains, so T39 stays in progress).** `minbari_nial` (22.23 m long, 7.68 m
+  across, 7.90 m tall; 11 608 triangles), a pooled AI fighter on the Frazi's shared writer: `tools/procgen/assets/minbari_nial.py`,
+  `parts/nial.py` (radial lofts, plates and a body of revolution laid out round one axis, three-fold), `styles/minbari_nial.py`,
+  `layouts.nial()` on the reusable `layouts.hex_skin()` (Q45); as built in `docs/assets-fighters.md`, "Nial". The 90 % compare
+  (top, side, front IoU): 0.984, 0.984, 0.952, sizes within 0.1 %. Budget: 29.3 MB high, 7.3 MB low; video memory measured on
+  oscar 30 MB and 8 MB. `ShipSpec` `assets/ships/minbari_nial.tres` (T03's hull 380, `delta`, 39.2 t from the hull, gravitic;
+  mains, retros, sideslip, turn-in and top rates 120 % of the Starfury's), `nial_fusion.tres` (T03's 14 per 0.3 s, a cannon in each
+  fin's pod, three taking turns; the row names `barrels: 3` and its `.tres`), the `minbari_fighter` pilot (the ally Starfury's
+  skill, slower to break off), the catalogue entry (finalized, look sheet `pool`), row 5 of `ship_showcase`,
+  `heavy_fighter_death`. Seeded fight `tests/integration/test_minbari_nial_fight.gd` (slow; tier off) with F1 as a balance test.
+  Tier term fitted at time scale 1 (`tier_hit_scale` 2.8). Visual compare against show stills:
+  `references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png`; judging the look is (H).
+- **T39 open points.** (1) **F1 is not met and needs the maintainer's call.** At T03's numbers and 120 % flight the Nials win 10 of
+  10 (time scale 1, seeds 11 to 20), almost always 4-0; flight numbers alone do not move it (10 of 10 at the Starfury's own flight),
+  and even with the Starfury's hull and gun the Nial wins 9 of 10 at 120 % flight, 7 of 10 at 100 %: its slim three-finned hull
+  takes far fewer hits (full fidelity, six a side: 751 Nial hits to 460). Reaching 60 to 85 % needs numbers below the Starfury's
+  (hull, gun or flight) or a different band (the canon has one Nial killing ten Starfuries); the ShipSpec keeps T03's numbers
+  until decided, and the balance test stays pending while `F1_OPEN`. The tier term should be refitted after. (2) The muzzles are
+  at the leaves' points (one cannon a pod, as "3 fusion cannons"); the show still fires from rounded pod mouths. (3) The shared
+  native library in `bin/` predates T68's swept ram tracker (`RamResolver` errors every tick in the shared checkout); the T39
+  measurements used a library built from HEAD's sources in a scratch copy.
 - **Thunderbolt (T50):** the model only, as a fighter (generator, hardpoints, break-up chunks), on the Starfury's
   generator and style where they fit (`docs/assets-starfury.md`).
 - **T50 done (2026-11-20).** `ea_thunderbolt` (16.24 m long, 12.05 m across, 6.34 m tall; 8 600 triangles), a model
