@@ -2034,6 +2034,13 @@ On top of it:
   (2) **The tier's rates count physics ticks** (found on the Frazi, a general issue): at `Engine.time_scale` 6 a tier pilot thinks
   every 2 s of sim time and never fires, whatever the hull, so the fighters' fight tests keep the tier off and the tier terms are
   fitted at time scale 1.
+  (3) **Frazi against Sentri** (measured 2026-11-29, after the Frazi's trim to 10): the Frazis land about two thirds of the hits
+  and lead on survivors in 5 of 6 (6 v 6, seeds 101-106), whatever the Frazi's damage; the pilots are alike, so the gap is likely
+  the small arrowhead against the 36 m crescent. **The maintainer accepted it as balanced enough for now.** If it is revisited,
+  the levers are the Sentri's hit disc or evasion; its damage would also move Sentri against Starfury.
+  (4) **Fights at time scale 6 lean differently from 1** (Frazi against Starfury: even at 1, Frazi-leaning at 6), so balance
+  numbers should be confirmed at time scale 1.
+  (5) **Narn and Centauri are not hostile** in `data/factions.json`; the Frazi-Sentri measurement set them hostile in its own fixture.
 - **Thunderbolt (T50):** the model only, as a fighter (generator, hardpoints, break-up chunks), on the Starfury's
   generator and style where they fit (`docs/assets-starfury.md`).
 - **T50 done (2026-11-20).** `ea_thunderbolt` (16.24 m long, 12.05 m across, 6.34 m tall; 8 600 triangles), a model
