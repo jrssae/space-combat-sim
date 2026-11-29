@@ -38,7 +38,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `centauri_shuttle` | centauri | civilian | 36.0 x 52.0 x 13.5 | 250 | none | no | no |
 | `minbari_flyer` | minbari | civilian | 40.0 x 18.5 x 8.2 | 300 | fixed `minbari_flyer_plasma` | no | no |
 | `narn_frazi` | narn | fighter | 16.8 x 8.4 x 3.5 | 320 | fixed `frazi_gun` | no | no |
-| `centauri_sentri` | centauri | fighter | 22.2 x 36.0 x 9.4 | 240 | fixed `sentri_gun` | no | no |
+| `centauri_sentri` | centauri | fighter | 22.2 x 36.0 x 9.4 | 430 | fixed `sentri_gun` | no | no |
 
 ## What other code reads from each entry
 

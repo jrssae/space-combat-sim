@@ -1178,7 +1178,7 @@
   "centauri_sentri": {
    "task": "T38",
    "class": "fighter",
-   "hull": 240,
+   "hull": 430,
    "jump": "none",
    "weapons": {
     "sentri_gun": 1

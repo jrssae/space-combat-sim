@@ -179,7 +179,7 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
   | turn-in (pitch, yaw, roll) | 1.80, 1.80, 3.61 rad/s2 (115 %) | 1.57, 1.57, 3.14 rad/s2 | 1.33, 1.33, 2.67 rad/s2 (85 %) |
   | top rates | 66, 66, 99 deg/s (110 %) | 60, 60, 90 deg/s | 54, 54, 81 deg/s |
   | fuel | 58 t (ten minutes of mains) | 28.8 t | 13.9 t |
-  | hull | 240 | 300 | 320 |
+  | hull | 430 (Q102; T03's 240) | 300 | 320 |
   | gun | 8 a bolt, two barrels taking turns every 0.125 s (64/s for a burst), 32/s sustained | 10 every 0.125 s (80/s), about 36/s sustained | 12 every 0.15 s (80/s), 40/s sustained |
 
 - **The gun.** `sentri_gun` keeps T03's numbers (8 every 0.25 s a barrel): its row now says `barrels: 2` and names its `.tres`.
@@ -189,29 +189,40 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
   than 600 m in the fit's fights; 1 400 m about the same as 1 000).
 - **Pilot.** `centauri_fighter`: the allied Starfury pilot's skill (0.7), aim, aggression (0.5) and retreat line (25 %), a little
   readier to evade (1.0 against 0.9), on the Starfury's tactics.
+- **The hull** (Q102, 2026-11-29). At T03's 240 the Starfuries won every fight: the crescent is a big target (in six-a-side
+  fights the Starfuries land 775 hits on Sentris where they landed 578 on Frazis) and a Sentri died to 24 Starfury bolts where a
+  Starfury takes 38 of its; tightening the crescent's collision (175 to 79 m2 seen from ahead) and the guns' convergence (600 to
+  1 000 m) did not change that. The maintainer raised the hull for parity, the gun and the mass kept; the value is tuned on the
+  fit seeds 101 to 106 (six Sentris against six allied Starfuries 1.8 km apart, both on their own pilots, 60 s at 20 km from the
+  player in `TierWorld`, full fidelity):
+
+  | hull | Sentris win | Sentri hits | Starfury hits | hull loss (Sentri, Starfury) |
+  |---|---|---|---|---|
+  | 240 | 0 of 6 | 455 | 775 | 0.90, 0.34 |
+  | 330 | 1 of 6 | 530 | 843 | 0.71, 0.39 |
+  | 380 | 2 of 6 | 608 | 872 | 0.64, 0.45 |
+  | **430** | **3 of 6** | 608 | 811 | 0.52, 0.45 |
+  | 480 | 4 of 6 | 661 | 843 | 0.49, 0.49 |
+
+  430 splits the fit's fights evenly, as the Frazi's 320 does.
 - **The fight.** `tests/integration/test_centauri_sentri_fight.gd` (a slow file): four Sentris against four allied Starfuries,
   4 km apart, both engaging at will, seven sim minutes headless with the low-attention tier off (as the Frazi's, for the tier's
-  tick-counted rates). Both sides land hits and ships are lost on every seed, but **the Starfuries win all three**: seed 1, the
-  Sentris lost at 62, 91, 97 and 117 s; seed 2 at 117, 138 and 167 s; seed 3 at 258, 305 and 332 s; no Starfury lost, the
-  Starfuries' hull loss 248, 240 and 288 (of 1 200). **Not on par** (Q102; open for the maintainer): the crescent is a big
-  target (in the fit's six-a-side fights the Starfuries land 775 hits on Sentris where they landed 578 on Frazis) and with
-  T03's 240 hull a Sentri dies to 24 Starfury bolts where a Starfury takes 38 of its. Tightening the crescent's collision (175 to
-  79 m2 seen from ahead) and the guns' convergence (600 to 1 000 m) did not change the outcome.
-- **The tier's term** (`tier_hit_scale` 1.8, fitted as the Frazi's at `Engine.time_scale` 1): six Sentris against six allied
-  Starfuries 1.8 km apart, both on their own pilots, 60 s at 20 km from the player (`TierWorld`), the tier against full fidelity
-  on seeds 101 to 106, the Starfury at its 2.3. Full fidelity: the Sentris win none of six, Sentri hits 455 against the
-  Starfuries' 775 (37 %), mean hull loss 0.90 and 0.34. Tier, by the Sentri's term:
+  tick-counted rates). At 430: seed 1, two Sentris lost (244 and 250 s), the Sentris 1 550 hull lost to the Starfuries' 440;
+  seed 2, the Starfuries win (all four Sentris lost by 229 s, two Starfuries with them); seed 3, a Starfury lost at 117 s and the
+  Sentris ahead at the end (550 lost against 764). Close, as Starfury against Starfury is.
+- **The tier's term** (`tier_hit_scale` 2.3, the Starfury's own, refitted at the 430 hull as the Frazi's at `Engine.time_scale`
+  1, on the same fit fights; full fidelity: the Sentris win 3 of 6 with 43 % of the hits). Tier, by the Sentri's term:
 
   | term | Sentris win | Sentri hits | Starfury hits | hull loss (Sentri, Starfury) |
   |---|---|---|---|---|
-  | 1.3 | 0 of 6 | 245 | 393 | 0.45, 0.18 |
-  | 1.5 | 0 of 6 | 270 | 384 | 0.44, 0.20 |
-  | 1.8 | 0 of 6 | 257 | 380 | 0.44, 0.19 |
-  | 2.3 | 2 of 6 | 352 | 310 | 0.36, 0.26 |
+  | 1.3 | 1 of 6 | 264 | 353 | 0.23, 0.20 |
+  | 1.8 | 1 of 6 | 286 | 369 | 0.24, 0.21 |
+  | 2.3 | 3 of 6 | 352 | 324 | 0.21, 0.26 |
+  | 2.8 | 4 of 6 | 351 | 361 | 0.23, 0.26 |
 
-  1.8 is the largest term that keeps full fidelity's win share (2.3 tips two seeds); the Sentris' share of the hits is 38 to
-  41 % from 1.3 to 1.8, within the seeds' noise of full fidelity's 37 %. As in the Frazi's fit, both sides land about half their
-  full-fidelity hits in this small fight, a tier matter, not the Sentri's.
+  2.3 is the only term that keeps full fidelity's win share (1.8 and below lose two seeds, 2.8 tips one); the Sentris' hit share
+  there (52 %) runs above full fidelity's 43 %. As in the Frazi's fit, both sides land about half their full-fidelity hits in
+  this small fight, a tier matter, not the Sentri's. (At the 240 hull the term fitted 1.8.)
 - **Tests.** `tools/procgen/tests/test_centauri_sentri.py` (18: files, the low set's sizes, budget, the look's paint and ribs,
   dimensions, the 90 % compare where the model is present, the crescent's droop, frames, exact x symmetry, chunks and joints,
   engines, guns and the loadout, RCS terms, eye and lights, mass and inertia, collision coverage and what it leaves free,

@@ -46,7 +46,8 @@ func test_the_catalogue_lists_it_as_a_finalized_centauri_fighter_on_the_look_she
 func test_its_combat_numbers_are_t03s() -> void:
 	var spec: ShipSpec = _spec()
 	var row: Dictionary = _row("sentri_gun")
-	assert_eq(spec.hull_max, 240.0)
+	# Q102 (2026-11-29): T03's 240 raised for parity, its crescent taking about a third more hits than a Frazi.
+	assert_eq(spec.hull_max, 430.0)
 	assert_eq(spec.damage_layout, &"delta", "a centre and two wings")
 	assert_eq(spec.weapon, WeaponSpec.of_weapon(&"sentri_gun"))
 	assert_eq(spec.weapon.weapon_id, &"sentri_gun")
@@ -66,10 +67,10 @@ func test_its_bolts_are_centauri_green() -> void:
 	assert_gt(weapon.bolt_color.g, 2.0 * weapon.bolt_color.b)
 
 
-func test_its_tier_term_is_the_fitted_one_not_the_starfurys_default() -> void:
-	# Fitted against full fidelity in an even fight with the Starfury (docs/assets-fighters.md, Sentri).
-	assert_almost_eq(_spec().tier_hit_scale, 1.8, 1e-6)
-	assert_ne(_spec().tier_hit_scale, (load("res://assets/ships/starfury_ally.tres") as ShipSpec).tier_hit_scale)
+func test_its_tier_term_is_the_fitted_one() -> void:
+	# Fitted against full fidelity in an even fight with the Starfury (docs/assets-fighters.md, Sentri); at the 430 hull the
+	# fit lands on the Starfury's own 2.3, so the value is set in the spec, not left to the default.
+	assert_almost_eq(_spec().tier_hit_scale, 2.3, 1e-6)
 
 
 func test_it_flies_near_the_starfury_and_turns_quicker() -> void:
