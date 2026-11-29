@@ -2049,6 +2049,7 @@ On top of it:
   (4) **Fights at time scale 6 lean differently from 1** (Frazi against Starfury: even at 1, Frazi-leaning at 6), so balance
   numbers should be confirmed at time scale 1.
   (5) **Narn and Centauri are not hostile** in `data/factions.json`; the Frazi-Sentri measurement set them hostile in its own fixture.
+  Points (3) to (5) moved to T90 ("Fighters"); T38 is closed (maintainer, 2026-11-29).
 - **Thunderbolt (T50):** the model only, as a fighter (generator, hardpoints, break-up chunks), on the Starfury's
   generator and style where they fit (`docs/assets-starfury.md`).
 - **T50 done (2026-11-20).** `ea_thunderbolt` (16.24 m long, 12.05 m across, 6.34 m tall; 8 600 triangles), a model
@@ -2514,6 +2515,15 @@ On top of it:
   maintainer before anything is tuned; a bar the maintainer wants moved is changed in `docs/assets-capital.md` with its reason.
 - **Adjust:** tune by numbers in the capital data (hull, damage, rates, ranges, doctrine weights), never by special cases; rerun
   until each fight meets its bar or the maintainer accepts the miss.
+- **Fighters (from T38, 2026-11-29):** measure the faction fighters against each other as well as against the Starfury, at
+  `Engine.time_scale` 1 (Frazi against Starfury was even at 1 but Frazi-leaning at the fight tests' 6), on the fit seeds
+  (101 to 106, 6 v 6). Known starting point: the Frazi (320 hull, 10 / 0.3 s after its trim) and the Sentri (430 hull, 8 / 0.25 s)
+  are each about even with the Starfury, but **the Frazis beat the Sentris**: two thirds of the hits and ahead on survivors in
+  5 of 6, whatever the Frazi's damage (11 and 10 gave the same split). The pilots are alike, so the cause is likely the small
+  arrowhead against the 36 m crescent; the levers are the Sentri's hit disc or evasion (its damage also moves Sentri against
+  Starfury). The maintainer accepted this as balanced enough for now. Narn and Centauri are not hostile in `data/factions.json`
+  (the measurement set them hostile in its own fixture): settle the relation before a Narn-Centauri fight is a bar.
+  Fighter fights with the low-attention tier on wait for the fix to the tier's tick-counted rates (T38's open point 2).
 - **Done when:** every balance fight meets its bar or has the maintainer's recorded exception; the balance tests that can pass
   are no longer pending; the changed numbers are in `docs/assets-capital.md`; the maintainer has flown the fleet sandbox and
   judged the fights (H).
