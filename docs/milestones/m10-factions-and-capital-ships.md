@@ -131,6 +131,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q100 | Agamemnon is the Omega's source of truth (2026-11-26) | The Agamemnon model (Chris Kuhn's, Creative Commons per the maintainer; `references/Agamemnon_B5_FBX/agamemnon_ship_frame.npy` at 1 714.3 m) is the **source of truth for the Omega class**, superseding Q63's kit as its build reference (the kit stays a secondary reference): the 90 % rule (top, side and front silhouette IoU >= 0.90, L/W/H within 10 %, per-part sections >= 0.90 for the bow, bay, drum, spine and engines) plus T66's sweeps and the bow depth map are scored against it (`parts/ea_omega_fidelity.py`). Its texture detail (plate relief, paint) is recreated in code, nothing sampled; its name board, emblem and letter are placed where its paint is. Round 4 also: more cross-brace detail on the drum's faces, a darker grey name board and letter board. (M10-T68) |
 | Q101 | Omega shells from tables measured off the Agamemnon (2026-11-27) | Follows Q100. The Omega's shells are lofted from station tables measured off the Agamemnon by `tools/refview/omega_measure.py` (run offline on the maintainer's machine) and committed as data (`tools/procgen/parts/ea_omega_data/*.json`, with the spec's piece boxes); the generator reads only those tables. No mesh is copied, and the mesh itself (`references/Agamemnon_B5_FBX/`) is never committed. Credited in docs/third-party.md (licence variant to be confirmed by the maintainer). (M10-T68) |
 | Q102 | Omega fill scored on the shaped pieces only (2026-11-28) | Follows Q100 and Q101; the maintainer's option 2 for review 10's fill check. The LOD0 bar stays 90 k drawn triangles. The harness's fill check (`tools/refview/omega_score.py`: per axis, the share of 16 by 16 rays across a piece's box that meet surface inside the box, within 0.15 of the Agamemnon's; a region passes at 80 %) scores only the pieces built in their real shape (the `piece_<id>` tables in `tools/procgen/parts/ea_omega_data/`), against a reference with the painted pieces (the spec's PAINT pieces and each table's `painted` list) left out. Every case the reviewer named is a shaped piece and must pass: the stern frames; the nacelles' cans, rings and teeth (the engines read as engines from behind); the arm faces' truss, its drawn panels at the Agamemnon's z 564; the bow band and ring tanks, round, not octagons; the keel frame; the command block's box; the spine's flank plates. The remaining boxes and paint are judged by eye by the next independent reviewer, in close-ups. Option C (every piece shaped and scored) was tried first and does not fit: the Agamemnon itself spends about 56 k triangles on its low-fill pieces, shaping them took about 70 k over the build's own, and the reference still counts the bracing the build paints, so the collars (0.71) and the aft spine (0.66) failed even with exact copies of the pieces. **Review 11 (2026-11-28) made the fill check spatial**: each shaped piece's built geometry (from its table, checked to lie in the built mesh) against the Agamemnon's piece inside the piece's box, the IoU of their voxel shells (0.5 to 1 m voxels, a one-voxel band, the voxels the rest of the model explains left out) at 0.6 or over, 80 % a region; every shaped piece's solid box must fail the same check (the box control), and the reference against itself passes. A piece is shaped when its box fails; a box-like piece (its box passes) stays a box, or is trimmed to its panels or outline (`trim_<id>`), judged by eye. Nothing floats: the drawn hull is one connected piece, every part joined to the rest through parts within 5 cm (review 12; `test_ea_omega.test_nothing_floats`). (M10-T68) |
+| Q102 | T38 fighters on par with the Starfury (2026-11-28) | The Frazi and Sentri are **roughly on par with the Starfury**. **Combat numbers stay T03's** (Frazi 320 hull, 12 / 0.3 s; Sentri 240 hull, 8 / 0.25 s; the Starfury 300 hull, about 36 dps sustained). **Flight: near the Starfury's acceleration and turn rates, each with its own flavour**: the Frazi a little heavier and slower to turn, the Sentri nimbler; retro thrust weaker than the Starfury's (conventional fighters, about 50 to 60 % of main). **Looks built as `docs/design-references.md` describes** (Frazi pale grey to white with orange-red chevrons and dark red trim; Sentri dark purple-maroon with gold-bronze ribs), on each faction's texture pack, no option sheet; judging the look is (H). **One fighter at a time**: the Frazi first, then the Sentri reusing what the Frazi built. **Mass from the hull** (2026-11-28): the Frazi's 25.8 t (the Starfury 48 t) is kept; it flies heavier through its thrust and turn rates. **Sentri parity** (2026-11-29): the Sentri's hull is raised to 430 for parity (its crescent takes about a third more hits), and its 96.6 t mass from the hull is kept. |
 
 ## The hulls
 
@@ -479,7 +480,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T35 | F | Shadow battlecrab | T06, T19, T62 | Fable | not started |
 | T36 | F | Vorlon destroyer, 131 m, with its petals (Q49) | T06, T19, T62 | Fable | not started |
 | T37 | F | Drakh carrier | T06, T19, T62 | Fable | not started |
-| T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | not started |
+| T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
 | T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Fable | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35 | Fable | not started |
@@ -1995,6 +1996,43 @@ On top of it:
   with T06's parts where organic; its `ShipSpec`, thruster layout, guns per T03, a pilot profile, break-up chunks. Done
   when a seeded fight against Starfuries also runs headless; its carriers launch it in T17.
   The Nial: hexagonal skin (Q45).
+- **T38 Frazi done (2026-11-28; the Sentri remains, so T38 stays in progress).** `narn_frazi` (16.8 m long, 8.42 m across,
+  3.5 m tall; 3 344 triangles), a pooled AI fighter: `tools/procgen/assets/narn_frazi.py`, `parts/frazi.py`,
+  `styles/narn_frazi.py`, `layouts.frazi()`, and the shared `assets/faction_fighter.py` (mass and inertia from the hull, chunks
+  with joints, the fighter's files with the half-size low set) the Sentri reuses; as built in `docs/assets-fighters.md`,
+  "Frazi". The 90 % compare (top, side, front IoU): 0.957, 0.965, 0.928, sizes within 0.1 %. Budget: 29.3 MB high, 7.3 MB low;
+  video memory measured on oscar 29 MB and about 7 MB. `ShipSpec` `assets/ships/narn_frazi.tres` (hull 320, `delta` damage
+  layout, 25.8 t from the hull at the Starfury's areal density; mains 27 m/s2 against the Starfury's 30, retros 55 % of main,
+  turn-in 85 % and top rates 90 % of the Starfury's), `frazi_gun.tres` (T03's 12 per 0.3 s a barrel, two barrels taking turns
+  every 0.15 s, the capacitor holding it to 40/s sustained; the row now names `barrels: 2` and its `.tres`), the
+  `narn_fighter` pilot (the ally Starfury's skill, aggression 0.6), the catalogue entry (finalized, look sheet `pool`), row 5
+  of `ship_showcase`, `heavy_fighter_death`. `core/loadout` maps `fighter_gun` to a `gun` mount, so a fighter's manifest is
+  checked against its row. The seeded fight (`tests/integration/test_narn_frazi_fight.gd`, slow; tier off): Frazis 4-1 and
+  4-2, Starfuries 4-2 over seeds 1 to 3 in seven sim minutes. Its tier term is fitted (`tier_hit_scale` 3.3, against full
+  fidelity on seeds 101 to 106; `docs/assets-fighters.md`). Found on the way, not the Frazi's: at a 6x `Engine.time_scale` no
+  tier pilot fires (the tier's rates count physics ticks). Look sheet `references/screenshots/M10-T38 Frazi/look_sheet.png`;
+  judging the look is (H).
+- **T38 done (2026-11-29): both fighters.** The Frazi as above; the **Sentri** `centauri_sentri` (22.25 m long, 36.04 m across,
+  9.45 m tall; 4 954 triangles), a pooled AI fighter on the Frazi's shared writer: `tools/procgen/assets/centauri_sentri.py`,
+  `parts/sentri.py` (the crescent as a slab bent across the span, its edges thinned as the reference's), `styles/centauri_sentri.py`
+  (the Centauri pack in dark purple-maroon, gold-bronze ribs fanning across the crescent, the leading edge's face a row of dark
+  bays framed in gold), `layouts.sentri()`; as built in `docs/assets-fighters.md`, "Sentri". The 90 % compare (top, side, front
+  IoU): 0.987, 0.965, 0.962, sizes within 0.1 %. Budget: 29.3 MB high, 7.3 MB low; video memory measured on oscar 30 MB.
+  `ShipSpec` `assets/ships/centauri_sentri.tres` (hull 430, Q102's parity raise from T03's 240; `delta`, 96.6 t from the hull, twice the Starfury's; mains 30 m/s2 as
+  the Starfury's, retros 55 % of main, turn-in 115 % and top rates 110 % of the Starfury's), `sentri_gun.tres` (T03's 8 per
+  0.25 s a barrel, two barrels taking turns every 0.125 s, 32/s sustained, Centauri green, converging at 1 000 m for barrels 14.2 m
+  apart), the `centauri_fighter` pilot (the ally Starfury's skill and nerve, readier to evade), the catalogue entry (finalized,
+  look sheet `pool`), row 5 of `ship_showcase`. At T03's 240 hull the Starfuries won every fight; Q102 (2026-11-29) raised it,
+  tuned on fit seeds 101 to 106 (six a side, 60 s, full fidelity: the Sentris win 1 of 6 at 330, 2 at 380, **3 at 430**, 4 at
+  480). The seeded fight (`tests/integration/test_centauri_sentri_fight.gd`, slow; tier off) at 430: seed 1 the Sentris lose two,
+  seed 2 the Starfuries win (two lost to four Sentris), seed 3 the Sentris lead 4-3 at seven sim minutes. Its tier term is refitted
+  (`tier_hit_scale` 2.3, the Starfury's own: the tier wins 3 of 6 as full fidelity does, 2.8 tips to 4). Look sheet
+  `references/screenshots/M10-T38 Sentri/look_sheet.png` (llvmpipe:
+  the desktop was not drawing); judging both looks is (H).
+- **T38 open points.** (1) The Sentri's parity is settled by Q102's hull raise (above); judging it in play is (H).
+  (2) **The tier's rates count physics ticks** (found on the Frazi, a general issue): at `Engine.time_scale` 6 a tier pilot thinks
+  every 2 s of sim time and never fires, whatever the hull, so the fighters' fight tests keep the tier off and the tier terms are
+  fitted at time scale 1.
 - **Thunderbolt (T50):** the model only, as a fighter (generator, hardpoints, break-up chunks), on the Starfury's
   generator and style where they fit (`docs/assets-starfury.md`).
 - **T50 done (2026-11-20).** `ea_thunderbolt` (16.24 m long, 12.05 m across, 6.34 m tall; 8 600 triangles), a model

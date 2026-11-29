@@ -246,7 +246,8 @@
   },
   "hulls": {
    "raider_fighter": "raider_death",
-   "ea_thunderbolt": "heavy_fighter_death"
+   "ea_thunderbolt": "heavy_fighter_death",
+   "narn_frazi": "heavy_fighter_death"
   },
   "by_role": {
    "fighter": "fighter_death",

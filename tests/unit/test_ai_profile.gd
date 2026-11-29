@@ -10,7 +10,8 @@ func _weapon(ship_path: String) -> WeaponSpec:
 
 
 func test_every_shipped_profile_loads_and_validates() -> void:
-	assert_eq(AiProfile.PATHS.keys(), [&"ally_starfury", &"raider", &"instructor", &"civilian", &"training_drone", &"civilian_armed"])
+	assert_eq(AiProfile.PATHS.keys(), [&"ally_starfury", &"raider", &"instructor", &"civilian", &"training_drone", &"civilian_armed",
+			&"narn_fighter", &"centauri_fighter"])
 	for profile_name: StringName in AiProfile.PATHS:
 		var profile: AiProfile = AiProfile.load_named(profile_name)
 		assert_not_null(profile, String(profile_name))
@@ -34,6 +35,31 @@ func test_allies_retreat_below_a_quarter_hull_and_raiders_fight_to_the_death() -
 	assert_gt(ally.weight(&"retreat"), 0.0)
 	assert_true(ally.fires)
 	assert_eq(AiProfile.load_named(&"raider").retreat_below, 0.0)
+
+
+func test_the_narn_fighter_pilot_flies_about_as_well_as_an_allied_starfury_and_presses_harder() -> void:
+	# M10-T38 (Q102): the Frazi's pilot is the Starfury pilot's equal in skill, a little keener to attack and slower to quit.
+	var narn: AiProfile = AiProfile.load_named(&"narn_fighter")
+	var ally: AiProfile = AiProfile.load_named(&"ally_starfury")
+	assert_eq(narn.skill, ally.skill)
+	assert_eq(narn.aim_error_deg, ally.aim_error_deg)
+	assert_eq(narn.tactics, ally.tactics, "the same gun runs")
+	assert_gt(narn.aggression, ally.aggression)
+	assert_lt(narn.retreat_below, ally.retreat_below)
+	assert_true(narn.fires)
+
+
+func test_the_centauri_fighter_pilot_flies_as_well_as_an_allied_starfury_and_evades_more_readily() -> void:
+	# M10-T38 (Q102): the Sentri's pilot is the Starfury pilot's equal in skill and nerve, quicker to jink out of a gun run.
+	var centauri: AiProfile = AiProfile.load_named(&"centauri_fighter")
+	var ally: AiProfile = AiProfile.load_named(&"ally_starfury")
+	assert_eq(centauri.skill, ally.skill)
+	assert_eq(centauri.aim_error_deg, ally.aim_error_deg)
+	assert_eq(centauri.tactics, ally.tactics, "the same gun runs")
+	assert_eq(centauri.aggression, ally.aggression)
+	assert_eq(centauri.retreat_below, ally.retreat_below)
+	assert_gt(centauri.weight(&"evade"), ally.weight(&"evade"))
+	assert_true(centauri.fires)
 
 
 func test_the_instructor_never_attacks_retreats_or_fires() -> void:

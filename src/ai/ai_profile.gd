@@ -2,8 +2,8 @@ class_name AiProfile
 extends Resource
 ## A pilot's character for `AiPilot` (architecture §16 D34): how much each behaviour's score counts, how readily it
 ## changes its mind, when it runs, how fast it cruises, how well it aims, and the attack's tactics. One resource per kind
-## of pilot in `assets/ai/` (`ally_starfury`, `raider`, `instructor`, the tutorial's unarmed `training_drone`, the `civilian`
-## and the `civilian_armed` that turns on a pursuer; `PATHS`); the defaults below are the plan's selection
+## of pilot in `assets/ai/` (`ally_starfury`, `raider`, `instructor`, the tutorial's unarmed `training_drone`, the `civilian`,
+## the `civilian_armed` that turns on a pursuer and the faction fighters' pilots, `narn_fighter` and `centauri_fighter`; `PATHS`); the defaults below are the plan's selection
 ## numbers. Tune in (H).
 ##
 ## How the numbers are used is in `AiPilot`.
@@ -15,6 +15,8 @@ const PATHS: Dictionary[StringName, String] = {
 	&"civilian": "res://assets/ai/civilian.tres",
 	&"training_drone": "res://assets/ai/training_drone.tres",
 	&"civilian_armed": "res://assets/ai/civilian_armed.tres",
+	&"narn_fighter": "res://assets/ai/narn_fighter.tres",
+	&"centauri_fighter": "res://assets/ai/centauri_fighter.tres",
 }
 const STARFURY_TACTICS_PATH: String = "res://assets/ai/starfury_tactics.tres"
 

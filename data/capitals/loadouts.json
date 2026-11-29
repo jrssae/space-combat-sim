@@ -614,14 +614,18 @@
    "faction": "narn",
    "role": "fighter",
    "damage": 12,
-   "cycle_s": 0.3
+   "cycle_s": 0.3,
+   "barrels": 2,
+   "tres": "res://assets/weapons/frazi_gun.tres"
   },
   "sentri_gun": {
    "kind": "fighter_gun",
    "faction": "centauri",
    "role": "fighter",
    "damage": 8,
-   "cycle_s": 0.25
+   "cycle_s": 0.25,
+   "barrels": 2,
+   "tres": "res://assets/weapons/sentri_gun.tres"
   },
   "nial_fusion": {
    "kind": "fighter_gun",
@@ -1174,7 +1178,7 @@
   "centauri_sentri": {
    "task": "T38",
    "class": "fighter",
-   "hull": 240,
+   "hull": 430,
    "jump": "none",
    "weapons": {
     "sentri_gun": 1
