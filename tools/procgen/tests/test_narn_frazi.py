@@ -195,7 +195,8 @@ class FraziTests(unittest.TestCase):
         self.assertAlmostEqual(muzzles[1]["position"][2], self.manifest["aabb_min"][2] + 0.4, delta=0.01, msg="at the barrels' tips")
         self.assertEqual(loadout.problems(self.hp, loadout.read(), fz.ASSET_ID), [])
         row = loadout.read()["weapons"]["frazi_gun"]
-        self.assertEqual((row["damage"], row["cycle_s"], row["barrels"]), (12, 0.3, 2), "T03's numbers, twin barrels")
+        self.assertEqual((row["damage"], row["cycle_s"], row["barrels"]), (10, 0.3, 2),
+                         "T03's cycle and twin barrels, damage trimmed to 10 (Q102)")
 
     def test_cosmetic_rcs_ports_carry_pilot_terms_and_cover_every_turn(self) -> None:
         rcs = self.hp["rcs"]
