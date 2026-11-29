@@ -1,4 +1,4 @@
-"""A capital hull's built mounts against its loadout (M10-T03's ``data/capitals/loadouts.json``): each hull task checks that
+"""A hull's built mounts against its loadout (M10-T03's ``data/capitals/loadouts.json``): each hull task checks that
 its manifest carries the weapons, interceptors and launch bays its loadout row names, on mounts of the right kind (a fixed
 gun's mount kept within its row's arc).
 
@@ -14,13 +14,14 @@ from pathlib import Path
 from typing import Any
 
 LOADOUTS = Path(__file__).resolve().parents[3] / "data" / "capitals" / "loadouts.json"
-# Which hardpoint kind (parts/capital.py) carries each weapon kind of the loadout file.
+# Which hardpoint kind (parts/capital.py; ``gun`` a faction fighter's) carries each weapon kind of the loadout file.
 MOUNT_FOR_KIND = {
     "bolt_light": "turret", "bolt_medium": "turret", "bolt_heavy": "turret", "bolt_fixed": "turret",
     "beam_pulsed": "beam", "beam_sustained": "beam",
     "missile": "missile", "torpedo": "missile",
     "interceptor": "interceptor",
     "mine_energy": "mine", "mine_guided": "mine",
+    "fighter_gun": "gun",  # a fighter's forward guns, one mount naming its muzzles (M10-T38 on)
 }  # fmt: skip
 
 

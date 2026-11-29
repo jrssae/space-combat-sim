@@ -1888,6 +1888,20 @@ On top of it:
   with T06's parts where organic; its `ShipSpec`, thruster layout, guns per T03, a pilot profile, break-up chunks. Done
   when a seeded fight against Starfuries also runs headless; its carriers launch it in T17.
   The Nial: hexagonal skin (Q45).
+- **T38 Frazi done (2026-11-28; the Sentri remains, so T38 stays in progress).** `narn_frazi` (16.8 m long, 8.42 m across,
+  3.5 m tall; 3 344 triangles), a pooled AI fighter: `tools/procgen/assets/narn_frazi.py`, `parts/frazi.py`,
+  `styles/narn_frazi.py`, `layouts.frazi()`, and the shared `assets/faction_fighter.py` (mass and inertia from the hull, chunks
+  with joints, the fighter's files with the half-size low set) the Sentri reuses; as built in `docs/assets-fighters.md`,
+  "Frazi". The 90 % compare (top, side, front IoU): 0.957, 0.965, 0.928, sizes within 0.1 %. Budget: 29.3 MB high, 7.3 MB low;
+  video memory measured on oscar 29 MB and about 7 MB. `ShipSpec` `assets/ships/narn_frazi.tres` (hull 320, `delta` damage
+  layout, 25.8 t from the hull at the Starfury's areal density; mains 27 m/s2 against the Starfury's 30, retros 55 % of main,
+  turn-in 85 % and top rates 90 % of the Starfury's), `frazi_gun.tres` (T03's 12 per 0.3 s a barrel, two barrels taking turns
+  every 0.15 s, the capacitor holding it to 40/s sustained; the row now names `barrels: 2` and its `.tres`), the
+  `narn_fighter` pilot (the ally Starfury's skill, aggression 0.6), the catalogue entry (finalized, look sheet `pool`), row 5
+  of `ship_showcase`, `heavy_fighter_death`. `core/loadout` maps `fighter_gun` to a `gun` mount, so a fighter's manifest is
+  checked against its row. The seeded fight (`tests/integration/test_narn_frazi_fight.gd`, slow; tier off): Frazis 4-1 and
+  4-2, Starfuries 4-2 over seeds 1 to 3 in seven sim minutes. Look sheet `references/screenshots/M10-T38 Frazi/look_sheet.png`;
+  judging the look is (H).
 - **Thunderbolt (T50):** the model only, as a fighter (generator, hardpoints, break-up chunks), on the Starfury's
   generator and style where they fit (`docs/assets-starfury.md`).
 - **T50 done (2026-11-20).** `ea_thunderbolt` (16.24 m long, 12.05 m across, 6.34 m tall; 8 600 triangles), a model

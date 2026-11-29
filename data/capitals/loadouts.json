@@ -614,7 +614,9 @@
    "faction": "narn",
    "role": "fighter",
    "damage": 12,
-   "cycle_s": 0.3
+   "cycle_s": 0.3,
+   "barrels": 2,
+   "tres": "res://assets/weapons/frazi_gun.tres"
   },
   "sentri_gun": {
    "kind": "fighter_gun",

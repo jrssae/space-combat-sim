@@ -268,6 +268,45 @@ def narn() -> dict[str, SeamLayout]:
     }
 
 
+def frazi(outline: tuple[tuple[float, float], ...], tone: float = 0.07) -> dict[str, SeamLayout]:
+    """The Frazi fighter's parts in its authored frame (the starboard side where a part has two; docs/assets-capital.md, "Frazi"):
+    the Narn construction the transport copied from it, at a fighter's scale. A trim line inside the wing's outline (``(z, x)``
+    along its outer edge), frames across the body square to the axes, panels outlined inside panels, and over all of it small
+    rectangles in slightly varied shades of the paint, with a few narrow bars standing proud. ``tone`` is how far the shades
+    wander."""
+
+    def outline_panel(x: float, z: float, size: tuple[float, float], level: int = 1) -> list[Feature]:
+        return [Hatch(centre=(x, 0.0, z), right=X, up=Z, size=size, corner_m=0.0, sunk=0.0, tone=1.0, facing=side, level=level)
+                for side in (UP, DOWN)]
+
+    def rectangles(seed: int, cell: tuple[float, float] = (1.2, 0.8)) -> list[Feature]:
+        return [
+            *_plating(3, tone, wrap="sides", long_axis=2, cell=cell, splits=2, min_m=0.22, keep=0.25, sheen=0.08, grime=0.06, grime_m=0.06,
+                      depth=0.3, dark=0.3, width=0.7, seed=seed),
+            _hatches((1.0, 0.28), 0.07, seed + 1, wrap="sides", long_axis=2),
+        ]
+
+    def trim(inset: float, level: int, width: float = 1.0) -> list[Feature]:
+        points = tuple((x - inset, 0.0, z) for z, x in outline)
+        return [Path(points=points, facing=side, level=level, width=width) for side in (UP, DOWN)]
+
+    wing: list[Feature] = [
+        *trim(0.45, 1, 1.3), Cut(axis=2, at=5.3, level=1, width=1.3), Cut(axis=2, at=8.9, level=1, width=1.3),
+        *outline_panel(2.75, 7.1, (0.9, 2.2)), *outline_panel(2.85, 11.0, (0.6, 1.4)),
+        *trim(0.8, 2), Cut(axis=2, at=3.0, level=2), Cut(axis=2, at=7.1, level=2), Cut(axis=2, at=11.0, level=2),
+        Cut(axis=0, at=2.3, level=2, **_zbox(5.3, 9.9)), *outline_panel(2.75, 7.1, (0.45, 1.3), 2),
+        *rectangles(171),
+    ]
+    body: list[Feature] = [
+        Cut(axis=2, at=8.9, level=1, width=1.3), Cut(axis=0, at=0.9, level=1), Cut(axis=0, at=-0.9, level=1),
+        *outline_panel(0.0, 7.6, (1.2, 2.2)), *rings(2, [6.4, 7.6], level=2), *outline_panel(0.0, 7.6, (0.6, 1.3), 2),
+        *rectangles(173),
+    ]
+    small = rectangles(177, (0.8, 0.5))
+    return {"wing_r": SeamLayout.of(wing), "body": SeamLayout.of(body), "cockpit": SeamLayout.of(small), "housing_r": SeamLayout.of(small),
+            "engine_r": SeamLayout.of(small), "spine": SeamLayout.of(small), "fin_r": SeamLayout.of(small), "tank_r": SeamLayout.of(small)}
+
+
 # --- Centauri -----------------------------------------------------------------------------------------------------------
 def centauri() -> dict[str, SeamLayout]:
     """The Brezebel's parts in the ship's authored frame: long strakes of plates following the hull fore and aft."""
