@@ -8,6 +8,23 @@ Three worked examples, all complete: the Frazi `narn_frazi` (simplest), the Nial
 fighter), the Sky Serpent `drazi_sky_serpent` (newest, on par with the Starfury). Copy the one whose shape and role are
 nearest. Their as-built records in `docs/assets-fighters.md` are the best reference for what "done" looks like.
 
+## 0. Confirm with the maintainer before building
+
+Before any code, look at the fighter's stills (`references/ship references/<id>/`, sources in its `SOURCES.md`), the STL and
+the docs, then put these five points to the maintainer in one round of questions, each with your reading and a recommended
+answer. Record the answers as the fighter's decision row in the milestone's decisions table. Building on a guess cost T39 a
+reversed Sky Serpent (Q110).
+
+1. **Size:** the length you will build at, its source, and any disagreement (an STL file name, a published figure).
+2. **Nose orientation:** which end is the bow, from the stills and the description (cockpit, guns, engine glow), and how
+   that maps onto the STL's axes.
+3. **Light sources:** what on the ship glows or lights up (cockpit or ports, engine glow, running lights, gun muzzles) and
+   where, from the stills.
+4. **Thrust behaviour:** where the main engines, retros and RCS are, and how it should fly against the Starfury (heavier or
+   nimbler, retro strength, turn rates).
+5. **Rough balance:** what it should do against the Starfury (for example on par, Starfuries win 30 to 70 %; or superior,
+   as the Nial), and the hull and gun to start from.
+
 ## 1. The files of one fighter
 
 | What | Path (`<id>` is the asset id) | Copy from |
@@ -46,7 +63,11 @@ nearest. Their as-built records in `docs/assets-fighters.md` are the best refere
 7. **Balance against F1** at time scale 1 with `tools/balance/tune_fight.gd` (below).
 8. **Tier term fit** (`tier_hit_scale`) with `tools/balance/tier_fit.gd` (below).
 9. **Budgets and video memory** (Q38: 40 000 triangles; the half-size low set; video memory from `scripts/model_sheet.sh`).
-10. **Docs:** the `docs/assets-fighters.md` section, the milestone's Done notes and the row set to `done`.
+10. **Docs:** the `docs/assets-fighters.md` section and the milestone's Done notes. The row stays `in progress`.
+11. **The maintainer's final confirmation.** Show the maintainer the comparison sheet, the balance numbers and where to see the
+    fighter in game (`play ship_showcase`, row 5). **The fighter is complete, and its row `done`, only when the maintainer has
+    confirmed it**; until then the Done notes say "awaiting the maintainer's confirmation". Record the confirmation, with its
+    date, in the Done notes.
 
 ## 3. Where the numbers come from, and when to stop
 
