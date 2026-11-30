@@ -111,3 +111,11 @@ func test_a_picture_mark_is_told_from_lettering() -> void:
 	assert_true(HullMarks.is_image({"image": "ea_hyperion_ea_emblem.png", "width_m": 42.0}), "the emblem")
 	assert_false(HullMarks.is_image({"text": "name"}))
 	assert_false(HullMarks.is_image({"image": ""}))
+
+
+func test_a_picture_is_never_tiled() -> void:
+	var texture := ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
+	var m: StandardMaterial3D = HullMarkNode.picture_material(texture)
+	assert_false(m.texture_repeat, "one edge of the emblem does not bleed into the other (M10-T68)")
+	assert_eq(m.albedo_texture, texture)
+	assert_eq(m.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA)

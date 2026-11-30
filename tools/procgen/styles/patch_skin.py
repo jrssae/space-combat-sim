@@ -63,10 +63,11 @@ class PatchSkin:
     proud: float = 0.12
     proud_cell: tuple[float, float] = (7.0, 4.5)
     scratches: float = 0.25
+    sheen: float = 0.03  # how far the big plates' roughness wanders from plate to plate
 
     def _layers(self, scale: float, seed: int) -> list[Feature]:
         base = dict(level=3, wrap="sides", long_axis=2, keep=0.3, dark=0.0, depth=0.0)
-        out: list[Feature] = [Plates(cell=(26.0 * scale, 16.0 * scale), splits=2, min_m=3.0 * scale, tone=self.tone, sheen=0.03, seed=seed, **base)]
+        out: list[Feature] = [Plates(cell=(26.0 * scale, 16.0 * scale), splits=2, min_m=3.0 * scale, tone=self.tone, sheen=self.sheen, seed=seed, **base)]
         for k, layer in enumerate(self.patches):
             cell = (layer.cell[0] * scale, layer.cell[1] * scale)
             out.append(PatchPlates(cell=cell, splits=2, min_m=0.25 * min(cell), scatter=layer.scatter, inset_m=0.0, tiers=layer.tiers,

@@ -262,20 +262,27 @@ def box_triangles(lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
     return np.array([t for a, b, c, d in quads for t in ([v[a], v[b], v[c]], [v[a], v[c], v[d]])])
 
 
+# Measured pieces the build leaves off because the show does (the maintainer's exemption, Q109): the plates behind the Earth Alliance
+# emblem on each vertical shield panel, where the emblem is painted flush. Scored as painted: out of the model and the fill check.
+SHOW_OVER_SPEC = (1823, 9095)
+
+
 def _build_tables(root: Path) -> tuple[set[int], list[int], dict[int, dict]]:
     """The pieces the generator's tables build in their real shape (and their tables) and the ones they leave to paint."""
-    shaped, painted, tables = set(), [], {}
+    shaped, painted, tables = set(), list(SHOW_OVER_SPEC), {}
     for f in sorted((root / "tools" / "procgen" / "parts" / "ea_omega_data").glob("*.json")):
         data = json.loads(f.read_text())
         for t in data["shells"]:
-            if t["name"].startswith("piece_"):
+            if t["name"].startswith("piece_") and int(t["name"][6:]) not in SHOW_OVER_SPEC:
                 shaped.add(int(t["name"][6:]))
                 tables[int(t["name"][6:])] = t
         painted += data.get("painted", [])
     return shaped, painted, tables
 
 
-PRESENT_M, PRESENT_SHARE = 0.05, 0.95  # a shaped piece is in the build when this share of its surface lies this near the build's
+# A shaped piece is in the build when this share of its surface lies this near the build's: 25 cm, since the z-fighting pass
+# (``core/coplanar.separate_meshes``, Q109) moves a flush face off its neighbour by a few 3 cm steps (21 cm at most measured).
+PRESENT_M, PRESENT_SHARE = 0.25, 0.95
 
 
 def present(own: np.ndarray, build: TriIndex) -> float:

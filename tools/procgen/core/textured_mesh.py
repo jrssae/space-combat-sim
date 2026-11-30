@@ -25,7 +25,7 @@ from .image import write_png
 from .chunks import ChunkCut, chunk_mesh_name
 from .sections import SectionCut, write_sections
 from .livery import digit_atlas, digit_import_sidecar, livery_section
-from .raster import dilate, rasterize, sharp_edges
+from .raster import continued_in_plane, dilate, flat_outlines, rasterize, sharp_edges
 from .seams import EMPTY, SeamLayout
 from .textures import NORMAL_SCALE, Atlas, Marking, bake_maps, plating_for, surface_emissive_strength
 from .uv_atlas import Packed, charts_of, pack
@@ -92,6 +92,18 @@ def pack_parts(parts: Sequence[TexturedPart], atlas_px: int, texel_m: float, gut
     return PackedParts(merged, face_part, packed.face_uv01(merged.face_count), packed.face_chart(merged.face_count), packed, vertex_zone)
 
 
+def band_edges(mesh: Mesh, face_part: np.ndarray, style: Style) -> np.ndarray | None:
+    """The edges a style's crease band follows (M10-T68, Q109): the creases and rims, every join between two parts and the outline
+    of every big flat face (``crease_band_face_m`` across), so a band rings each plate even where its bevel or neighbour meets it
+    at a shallow angle; none when the style has no band."""
+    if not float(style.extra.get("crease_band_m", 0.0)):
+        return None
+    creases = sharp_edges(mesh)
+    rims = sharp_edges(mesh, 180.0)  # the edges with no partner face: true rims, and cuts that left T-junctions
+    candidates = rims | (sharp_edges(mesh, 180.0, face_part) & ~rims) | flat_outlines(mesh, float(style.extra.get("crease_band_face_m", 4.0)))
+    return (creases & ~rims) | (candidates & ~continued_in_plane(mesh, candidates))
+
+
 def atlas_of(parts: Sequence[TexturedPart], atlas_px: int = DEFAULT_ATLAS_PX, texel_m: float = DEFAULT_TEXEL_M,
              style_phase_m: float | None = None, style: Style | None = None, grid: bool = True) -> Atlas:
     """Pack ``parts`` and rasterise the atlas buffers: what ``bake_maps`` paints from (each part's plating in ``style``, the
@@ -103,7 +115,7 @@ def atlas_of(parts: Sequence[TexturedPart], atlas_px: int = DEFAULT_ATLAS_PX, te
     corners = mesh.vertices[mesh.faces]
     normals = mesh.vertex_normals()[mesh.faces]
     buffers = rasterize(atlas_px, packed.face_uv01, corners, normals, packed.face_part, mesh.face_material, packed.face_chart,
-                        sharp_edges(mesh))
+                        sharp_edges(mesh), band_edges(mesh, packed.face_part, style))
     dilate(buffers, GUTTER_PX)
     panel = style_phase_m if style_phase_m is not None else 0.6
     phases = tuple(tuple(int(s) / float(PHASE_STEPS) * panel for s in p.phase) for p in parts)
@@ -256,7 +268,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     packed = pack_parts(parts, atlas_px, texel_m)
     mesh = packed.mesh
     buffers = rasterize(atlas_px, packed.face_uv01, mesh.vertices[mesh.faces], mesh.vertex_normals()[mesh.faces], packed.face_part,
-                        mesh.face_material, packed.face_chart, sharp_edges(mesh))
+                        mesh.face_material, packed.face_chart, sharp_edges(mesh), band_edges(mesh, packed.face_part, style))
     dilate(buffers, GUTTER_PX)
     phases = tuple(phase_of(p.phase, style) for p in parts)
     atlas = Atlas(buffers, mesh.materials, tuple(p.name for p in parts), phases, tuple(m for p in parts for m in p.markings),
@@ -337,5 +349,5 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     return paths, section
 
 
-__all__ = ["DEFAULT_ATLAS_PX", "DEFAULT_TEXEL_M", "ChunkCut", "PackedParts", "SectionCut", "TexturedPart", "atlas_of", "import_sidecar", "interior_mesh_name",
+__all__ = ["DEFAULT_ATLAS_PX", "DEFAULT_TEXEL_M", "ChunkCut", "PackedParts", "SectionCut", "TexturedPart", "atlas_of", "band_edges", "import_sidecar", "interior_mesh_name",
            "pack_parts", "write_textured_mesh"]

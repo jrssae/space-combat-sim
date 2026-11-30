@@ -135,6 +135,8 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q106 | T39 fighters (2026-11-29) | **Sky Serpent 19.12 m** as T01 approved (the reference file's new name, `Drazi_Sky_serpant_fighter_50m.stl`, is stale; the Nial's file is `Minbari Liara fighter.stl`). **The Nial is superior, as T03 planned**: T03's 380 hull and 14 / 0.3 s, tuned so it wins 60 to 85 % of 4 v 4 fights against Starfuries (F1); it flies faster and nimbler than the Starfury (gravitic drive). Its stealth (Q13) waits for T04 and T43. **The Sky Serpent is on par with the Starfury (Q102's rule), a heavy brawler**: T03's 300 hull and 11 / 0.3 s as the start, heavier and slower to turn, retros about 50 to 60 % of main. Looks as `docs/design-references.md` describes (the Nial's hexagonal skin, Q45), no option sheet; judging the look is (H). **One fighter at a time**: the Nial first, then the Sky Serpent reusing what the Nial and T38 built. |
 | Q107 | The Nial's balance and look (2026-11-29) | **The Nial stays dominant, as T03 and canon have it**: 380 hull, 14 / 0.3 s, flight 120 % of the Starfury's; it wins about 10 of 10 4 v 4 fights against Starfuries (its slim hull takes far fewer hits), and F1's band for the Nial is rewritten to match (no longer 60 to 85 %). **The look is adjusted before the Sky Serpent**: the body brighter, toward the show's lavender, and the edge glow softer than solid stripes. |
 | Q108 | The Nial's colours (2026-11-29) | The Nial shows **too much black and dark grey**. Its scheme is to be **lighter: pale grey, purple and blue, like the Minbari Flyer** (T58, `styles/minbari_flyer.py`), so the Minbari craft read as one family. |
+| Q109 | Omega skin: satin-matte grey metal, crease band, show over spec on the command section (2026-11-29) | The maintainer, after a side-by-side with the show's stills and the Agamemnon's textures (style references only): the hull read as a warm olive-brown balloon. (1) **Colour**: a neutral, slightly cool light grey (about 0x8E9094 lit), recesses and truss near black; the warm key star is allowed for in the Omega's paint, the global light unchanged. (2) **Sheen**: satin-matte, roughness 0.65 to 0.75 with per-plate variation, metallic 0.2 to 0.3. (3) **Pattern**: hard-edged rectangular plates at two or three sizes about 8 to 10 % apart in value, reading at 300 to 1000 m, with pits, specks and scratches. (4) **Edge band**: a darker grey band of even width on every real corner and edge; no added geometry. (5) **Show over spec**: every diagonal strip on the command section goes (they were the old band paint along the plates' triangles) the raised board behind the hull letter on each lower panel goes (box pieces 22 and 113) and so does the raised plate behind the emblem on each vertical panel with the fittings on it (box pieces 4 to 6 and 46 to 49, shaped pieces 1823 and 9095, scored as painted in `omega_score.SHOW_OVER_SPEC`), the letter and the emblem painted flush; the harness passes every region without them. (6) Second pass: a shade or two darker, the edge band clearly visible at close and mid range. (7) Third pass: the band on every join between plates too, the yellow dashes over the emblem gone (the picture was tiled, its feet bled into its top), the name board's backing lighter, and a z-fighting scan of the drawn hull with every hit fixed and a guard test. The Omega's alone: the shared default skin (T88) is unchanged. |
+| Q110 | Ship line-up regrouped by faction (T92, 2026-11-29) | The line-up (`ship_showcase`) is **one row per faction, rows in alphabetical faction order** (Brakiri, Centauri, Drazi, Earth Alliance, Minbari, Narn, raiders; x 1000 to 7000, 1000 m apart). Along each row the **civilian ships come first** (nearest the row's head buoy), **then the military** (fighters, then capitals); a hull's catalogue `role` decides which. A head buoy per row ("BRAKIRI CIVILIAN") and a second at the civilian/military seam ("CENTAURI MILITARY"); a row with one kind gets one buoy named for it. **Brakiri military capitals double as civilian transports**: the optional catalogue field `also_civilian` marks such a hull, and the line-up parks it **once, at the seam**. No hull has it yet (the Avioki, T31, sets it). |
 | Q111 | The Sky Serpent from its own stills (2026-11-30) | The maintainer added ship-specific stills under `references/ship references/<id>/` (sources in its `SOURCES.md`). The Sky Serpent's **paint follows its own stills**, not the Drazi capitals': a pale mauve to lilac-grey body with rust-red nose and pod tips under warm light, a dark grey-green hull with glowing orange ports in another; the red-orange rings go unless a still shows them, and `docs/design-references.md` is corrected. **The STL stays the shape authority** (the 90 % rule at 19.12 m); small details the stills show (nose spikes or antennae, lit ports, pod tips) are added only where they keep the IoU; a bigger mismatch goes to the maintainer. Only the Sky Serpent this round. |
 | Q112 | The Sky Serpent flies cone first (2026-11-30) | During T93 the maintainer confirmed that the Sky Serpent's **pointed cone is the bow** (the cockpit) and the round bulb the tail; T39 had built it bulb first. **T93 turns it round**: the reference mapping becomes `-x +z +y`, the canopy goes on the cone, the guns in the pods' pointed fronts, the drive in the twin openings of the pods' blunt tails with the lit orange ports on the bulb. The silhouette is unchanged (the 90 % rule holds); the seeded fight and F1 are rerun and stay on par with the Starfury (the Starfuries win 30 to 70 %). The recipe gains a step: confirm from the stills which end is the bow before building. **And (2026-11-30) the STL's detail is modelled in T93**: the build was a smoothed STL that the silhouettes could not catch, so every part is measured off the STL's own shells (spine ribs, housings, collars, gun boxes, the pods' bores, rails, fittings) within the 40 000-triangle budget, a per-part section check (fuselage, spine, each pod, the wing roots; each IoU >= 0.90) joins the 90 % rule for fighters, the STL's sections go on the sheet, and the fight and F1 are rerun once, after the detail. |
 
@@ -484,7 +486,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T28 | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Fable | not started |
 | T29 | F | Drazi Sunhawk | T19, T62 | Fable | not started |
 | T30 | F | Drazi Stormfalcon | T19, T62 | Fable | not started |
-| T31 | F | Brakiri Avioki cruiser | T19, T62 | Fable | not started |
+| T31 | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Fable | not started |
 | T32 | F | Vree Xill | T19, T62 | Fable | not started |
 | T33 | F | ISA White Star. **First, a model review (maintainer 2026-11-25):** the "White Star" model offered for download by Chris Kuhn (artist/modeler) in https://www.facebook.com/share/p/1ChAVAnDbf/ (the post needs a logged-in browser). The maintainer downloaded it to `references/WhiteStar Chris Kuhn/`: `White_Star_FBX.fbx`, two renders (`Render_1.jpg`, `Render_2.jpg`) and `Textures/` (colour, specular and bump maps, `White_Star_Classic_Texture.jpg`, an unused grey-purple mask); never committed, never shipped (`DISCLAIMER.md`). Find its licence and terms; compare it with `references/ISA Whitestar 266m.stl` (top, side and front silhouette IoU and L/W/H at the same length, per-part sections with `tools/refview`, detail the STL lacks, what its textures show of the paint and the veined hull for `HexColours`); a short report with a recommendation (build from the STL as planned, use the model as a second reference, or build from the model) before the generator is written; the build reference changes only with the maintainer's OK | T19, T06, T62 | Fable | not started |
 | T34 | F | ISA Victory-class destroyer | T33 | Fable | not started |
@@ -494,6 +496,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
 | T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | in progress |
 | T91 | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | done |
+| T92 | G | Ship line-up regrouped by faction (maintainer 2026-11-29): a row per faction, alphabetical, civilians then military; `also_civilian` hulls at the seam | T64 | Sonnet | in progress |
 | T93 | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
@@ -596,7 +599,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 - **Done (2026-11-22), the maintainer's flight is open (H).** `data/scenarios/ship_showcase.json` (was `civilian_showcase`; menu
   **Ship line-up**, tests, docs, `info.md` renamed) puts Babylon 5 in the scene as `station_showcase` does and the player at
   (2500, -1200, -1200) facing -Z, between the rows. Rows run along -Z, parallel to the station's axis (it stands at x 5500,
-  8 km long), every ship bow to -Z so a fly-down passes each side-on, all at y -1200:
+  8 km long), every ship bow to -Z so a fly-down passes each side-on, all at y -1200 (T92 regrouped them into seven faction rows, Q110; this table is the original layout):
   | row | x | holds |
   | 1 civilian and neutral traders | 1000 | the ten civilians (Saturn 8, 4, 3, Skylark, Narn, Brezebel, two Bokmai), 120 m apart |
   | 2 raiders | 2000 | the strike carrier (a `CapitalStandin`), three Delta-V raiders as a group |
@@ -610,13 +613,32 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   Brakiri, so no gun or brain fires; the Omega's drum rotor keeps turning. **Adding a hull (each later hull task):** set
   `"finalized": true` on its `data/ships/catalogue.json` entry (new optional flag, `ShipCatalogData.finalized_ids`), add a
   `spawns[]` entry (a ship: `idle` hold behaviour, `invulnerable`, a pool count in `pools`) or a `capitals[]` entry to its
-  faction's row at the next free z (half its length plus a gap past the last hull; the x of the row stays), and run
+  faction's row (T92 regrouped the rows: one per faction, alphabetical, the civilians first and the military behind them; a
+  fighter goes after the faction's civilians, a capital after its fighters; half its length plus a gap past the last hull;
+  the x of the row stays; a hull with `also_civilian` is parked once, at the seam between the civilians and the military), and run
   `scripts/gen_ship_catalog.sh`. `tests/integration/test_ship_showcase.gd` fails until every finalized hull is parked,
   checks the capitals do not overlap and that all 24 hulls move under 0.5 m over 60 s with no hit landing (0.000 m
   measured). The old flee tests moved with the old file to `tests/fixtures/civilian_row.json` (`test_civilian_ships.gd`).
   Capitals are not invulnerable (a player's shots can hurt them). Shots: `references/screenshots/M10-T64 ship showcase/`.
   **Thunderbolt added (2026-11-22):** a catalogue entry (`finalized`, a fighter, not player-flyable), `assets/ships/ea_thunderbolt.tres` (Starfury flight
   values as placeholders, M11 replaces them) and three parked in row 3 beside the Starfuries (x 2960 to 3040, z -2800 to -2880).
+
+### M10-T92 Ship line-up regrouped by faction (Q110)
+
+- **Goal (maintainer, 2026-11-29):** the line-up reads as seven faction rows, so a fly-down shows one faction's civilians and
+  then its warships, instead of five rows grouped by kind of ship.
+- **Plan:** rows at x 1000 to 7000 in alphabetical order (Brakiri, Centauri, Drazi, Earth Alliance, Minbari, Narn, raiders),
+  y -1200 and bows to -Z as before; civilians from z about -2700 backward, a nav buoy at each row's head and at the seam; the
+  EA capitals keep their order (Omega, Nova, Hyperion) after the EA fighters, 300 m between hulls. `ShipCatalogData` gains the
+  optional `also_civilian` flag (`is_also_civilian`) for hulls parked once at the seam (Q110). `tests/unit/test_ship_line_up_layout.gd`
+  checks the rows, the order along each row and the seam from the JSON and the catalogue.
+- **Done when:** the showcase tests pass, the layout test passes, the docs that describe the rows say the new layout, and the
+  maintainer has flown it (H).
+- **Done (2026-11-29), the maintainer's flight is open (H).** Rows: Brakiri x 1000 (two Bokmai, civilian only), Centauri 2000
+  (Brezebel, shuttle, then three Sentri), Drazi 3000 (three Sky Serpents, military only), Earth Alliance 4000 (ten civilians
+  to z -5022, seam buoy -5200, Starfuries, Thunderbolts, Omega -6787, Nova -8695, Hyperion -10258), Minbari 5000, Narn 6000
+  (a civilian, then three fighters), raiders 7000 (three fighters, the strike carrier stand-in at -2960). The player still
+  starts at (1500, -1200, -1200). No `also_civilian` hull exists yet.
 
 ### M10-T66 Fidelity checks (Q61)
 
@@ -813,13 +835,23 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   scales with the launched ships and Jolt adds 1 ms; rendering is not the limit (GPU 2.9 ms). **T68's scope now includes ram
   resolver fixes A and B**: the swept volume loop in the native kernel, and a per-hull grid or tree of ram volumes so a pair
   tests only the few near it. C (a carrier's own craft out of the swept test in its lanes) and D (coarser ram volumes for
-  large hulls) are held until A and B's gain is measured.
+  large hulls) are not needed (maintainer 2026-11-29): the ram stage is 0.46 ms after A and B and the rock fix.
 - **CI fixes for the rebuilt hull (2026-11-29, the maintainer's choices):** `test_capital_beams` saw every beam land on the
   fore spine: the brain aimed at the fuel section's box centre, the gap between the two forward-thruster tanks, and the beam
   went through the open-frame bow. A section's aim point is now the box round its largest collision volume
   (`CapitalBrainSpec.largest_volume_box`). `test_capital_far_fire` fell to 0.35: near guns hit the drum, whose arms stand up
   and down in the kit's pose, while far rolls met only the hull. Far rolls now also meet the rotating pieces' surfaces
   (`capital_far_fire::piece_rows`, `line_hit`). The Omega's Q rows that clashed with T77's and T38's are Q103 to Q105.
+- **Skin rework (2026-11-29, Q109):** greys 0x5D6A78 / 0x545F6E / 0x1E222A (bluer than they read, for the warm key star;
+  the second pass a shade darker), metallic 0.25, roughness 0.7 to 0.78 with 0.08 per plate, plates at three sizes 9 to 14 %
+  apart, a 3 m crease band at 0.3 on every crease, rim and join between parts (`textures.py`'s `crease_band_m`, opt-in, from
+  `raster.band_distance`) in place of the band paint, whose triangle diagonals were the strips; the letter's board and the
+  emblem's plate left off; the name board 0.62; picture marks never tiled (`HullMarkNode.picture_material`: the emblem's feet bled
+  into its top as two yellow dashes). Z-fighting scan (`coplanar.flicker_hits`): 481 pairs before, 0 after
+  (`coplanar.separate_meshes`: the smaller piece's face moved off in 3 cm steps, 21 cm at most, so the
+  harness's presence check allows 25 cm), guarded by `test_no_two_pieces_can_flicker`. LOD0 89 196 triangles, 383 shapes, maps
+  106.67 MB. Sheets: `references/screenshots/M10-T68 Omega
+  review/skin/before_after_sheet.png`, `before_after_v2.png`, `before_after_v3.png`.
 - **Ram resolver A and B done (2026-11-29).** The swept test (`RamResolver._sweep_pair` and `ConvexSweep`'s GJK) is the
   native kernel `native/src/ram_sweep.rs` (shell `ScsRamSweep`), bit for bit the GDScript test it replaces; each hull keeps a
   tree over its volumes, so a pair tests only those near the other hull, in index order (same hits and points;

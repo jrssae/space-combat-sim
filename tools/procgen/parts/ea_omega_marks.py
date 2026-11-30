@@ -6,7 +6,6 @@ layout (Chris Kuhn's, a style reference only: nothing copied or sampled) place t
 * **emblem**: the Earth Alliance emblem (``core/hull_decals.py``) on each vertical panel under the name, where the Agamemnon has it;
 * **floods**: a lamp on a short bracket under each, shining up the panel, their pools baked into the panel's maps;
 * **beacons**: red lamps beside the dorsal mast's tip, the keel mast's tip and the probe's tip;
-* **edge band**: a darker grey band round the edges of the big plates (``parts/capital_paint.py``);
 * **warning stickers**: black and yellow stripes on the spine's core beside the fore collar and the housing;
 * **bow lamp**: a red lamp on the deck block's face beside the bay.
 
@@ -28,11 +27,11 @@ from . import capital as cp
 from . import capital_fittings as fittings
 from . import capital_solids as cs
 from .ea_hyperion import Flood
-from .ea_nova_marks import BAND, BAND_SHADE, BEACON_RED, FLOOD_LAMP, FLOOD_RGB, NAME_INK, _linear, edge_bands
+from .ea_nova_marks import BEACON_RED, FLOOD_LAMP, FLOOD_RGB, NAME_INK, _linear
 from .ea_omega import PANEL
 
 RIGHT = (1.0, 0.0, 0.0)
-NAME_BOARD = ((0.36, 0.365, 0.36), (0.03, 0.03, 0.03))  # a mid grey board ringed in black (the maintainer: darker than the stills' white)
+NAME_BOARD = ((0.62, 0.63, 0.64), (0.03, 0.03, 0.03))  # a light grey board ringed in black (Q109: lighter than the first 0.36; the print stays black)
 PLATE_X = 66.0  # the shield's vertical panel's outer face
 NAME_HEIGHT_M, NAME_AT = 8.4, (33.6, 287.4)  # its letters' height and its centre's y and z: the Agamemnon's board (14.3 by 97 m)
 NAME_STRETCH = 1.5  # the print widened to the Agamemnon's (its AGAMEMNON fills a 97 m board)
@@ -41,9 +40,6 @@ EMBLEM_HEIGHT_M = EMBLEM_WIDTH_M * hull_decals.DESIGN_H / hull_decals.DESIGN_W
 # The beacons (name, at, section): beside each tip, facing out, so they add nothing to the hull's size.
 BEACONS = (("light_mast_top", (0.0, 177.7, 236.65), (0.0, 1.0, 0.0), "bridge"), ("light_mast_keel", (0.0, -304.7, 228.75), (0.0, -1.0, 0.0), "bow"),
            ("light_probe", (-25.96, -136.1, 1.0), (1.0, 0.0, 0.0), "bow"))  # on the masts' tips and the barrel's side at its tip (M10-T68)
-# The plates that wear the edge band (their port twins too): the shields, the collars, the reactor cage's plates, the roof.
-BANDED = ("shield_mid", "shield_upper", "shield_lower", "collar_fore", "collar_aft", "skirt_top", "skirt_low", "skirt_corner_top",
-          "skirt_corner_low", "skirt_side", "command_roof")
 # The warning stickers (each a strip four times as long as it is high): the core's flank x, the sticker's centre z, its section.
 STICKERS = (("sticker_fore", 63.0, 492.0, "spine_fore"), ("sticker_aft", 63.0, 1226.0, "spine_aft"))  # on the raised flank plates
 STICKER_SIZE_M, STICKER_Y = (16.0, 4.0), 12.0  # under the red fittings, clear of the flank's panels
@@ -116,10 +112,5 @@ def flood_pools() -> list[tuple[str, Marking]]:
             for f in FLOODS for part in f.parts for tag, sx in (("r", 1.0), ("l", -1.0))]
 
 
-def bands(modules: list[cp.Module], hull_albedo: tuple[float, float, float]) -> list[tuple[str, Marking]]:
-    """The edge band on the Omega's big plates."""
-    return edge_bands(modules, hull_albedo, BANDED, BAND, BAND_SHADE)
-
-
-__all__ = ["BANDED", "BEACONS", "EMBLEM_AT", "EMBLEM_WIDTH_M", "FLOODS", "NAME_AT", "NAME_BOARD", "STICKERS", "bands",
+__all__ = ["BEACONS", "EMBLEM_AT", "EMBLEM_WIDTH_M", "FLOODS", "NAME_AT", "NAME_BOARD", "STICKERS",
            "bow_lamp", "emblem_mark", "flood_pools", "lamps", "name_mark", "stickers"]

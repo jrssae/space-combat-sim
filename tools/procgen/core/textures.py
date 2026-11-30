@@ -857,6 +857,15 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         matte = paneled & (metallic < 0.3) & ~glass
         roughness = np.where(matte, float(paint_roughness), roughness)
     roughness = roughness + 0.25 * on_line + 0.1 * smudge + plate_rough
+    crease_m = float(extra.get("crease_band_m", 0.0))
+    if crease_m > 0.0:
+        # A darker, rougher band of even width along every crease and rim of the plating (M10-T68's skin), so the corners read
+        # from mid range; its outer edge is softened over a texel so it does not alias.
+        soft_edge = max(atlas.texel_m, 0.25 * crease_m)
+        to_edge = b.edge_distance if b.band_distance is None else b.band_distance
+        band = np.clip((crease_m - to_edge[idx]) / soft_edge + 0.5, 0.0, 1.0) * paneled * ~glass
+        albedo *= (1.0 - (1.0 - float(extra.get("crease_band_shade", 0.6))) * band)[:, None]
+        roughness = roughness + float(extra.get("crease_band_rough", 0.1)) * band
 
     # The markings, in world space, on their parts; what they cover is kept from the livery's paint.
     marked = np.zeros(n)

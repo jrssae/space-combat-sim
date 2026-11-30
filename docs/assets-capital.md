@@ -657,21 +657,31 @@ sweep (182 to 450 m, every 4 m) means 0.961, the y cuts 0.950, the x cuts by fac
 
 ### Surface (M10-T68): the Agamemnon pattern and layout
 
-The Agamemnon pattern (Q98, `styles/ea_omega.py` on the shared `styles/patch_skin.PatchSkin`), kept nearly smooth as the untextured
-Agamemnon (the maintainer, round 5): the soft finish's greys wandering a little in tone over big plates, faint darker patches and
-fine scratches, no seam lines and no relief; the bay lined in grey bay metal. Each fitting gets a chart of its own on the atlas
-(vertices welded, the chart unfolded), so the plates run across it unbroken. Fittings carry the region's paint roles: the red pods
+The Agamemnon pattern (Q98, `styles/ea_omega.py` on the shared `styles/patch_skin.PatchSkin`), reworked by Q109 (the maintainer,
+2026-11-29) as satin-matte light grey metal: every plating role painted a neutral, slightly cool grey (hull sRGB 0x5D6A78, panels
+0x545F6E, recesses a near-black 0x1E222A; a shade darker than the first pass, the maintainer), a little bluer than it reads because the key star is warm (in linear light it gives blue
+about two thirds of red, which with the old greenish 0x7D807C, its capture darkening and metallic 0.35 made the hull read olive
+brown); metallic 0.25, roughness 0.7 to 0.78 with each big plate's roughness wandering 0.08, so no curved plate shows a broad
+soft highlight. Hard-edged plates at three sizes (26 by 16, 18 by 11 and 9 by 6 m cells, then 4.5 by 3 m chips) step about 9 to
+14 % in value so the mosaic reads at 300 to 1000 m; pits, specks and scratches over it; no seam lines and no relief. A darker
+(0.3 of the paint), rougher band 3 m wide runs along every crease, rim and join between two parts (`crease_band_m`, baked from
+each texel's distance to the nearest such edge, `raster.band_distance`: the shield panels meet at 17 and 33 degrees, under the
+35-degree creases, so the joins carry it; three texels on the hull's 0.9 m atlas, so it reads at mid range and does not alias), in place of the
+old flat-face band paint, whose bands also ran along the plates' triangles and read as diagonal strips across the command section.
+The bay is lined in grey bay metal. Each fitting gets a chart of its own on the atlas (vertices welded, the chart unfolded), so the plates run across it unbroken. Fittings carry the region's paint roles: the red pods
 along the spines' flanks (`pod_red`), the nacelles' rings, the dark recess panels on the arms' end faces. Paint and lamps
 (`parts/ea_omega_marks.py`, after the show's stills and the Agamemnon's layout): the ship's name in black, printed 1.5 times wide
-as the Agamemnon's, on a mid grey board ringed in black (the game's crisp placard, sRGB 0.36; the maintainer) on each shield's
-vertical panel and the Earth Alliance emblem under it, both where the Agamemnon's paint puts them (its board y 26.4 to 40.7 m,
+as the Agamemnon's, on a light grey board ringed in black (the game's crisp placard, 0.62; Q109, lighter than the first 0.36) on each shield's
+vertical panel and the Earth Alliance emblem under it, painted flush on the plating (the raised plate behind it left off, Q109), both where the Agamemnon's paint puts them (its board y 26.4 to 40.7 m,
 z 238.7 to 336 m; its emblem y -34.9 to -14.4 m, z 268.6 to 326 m), each lit by a flood on a bracket whose pool is baked; the
-name letter low on the leaning panel; a darker edge band round the shields, collars, reactor cage and roof; red beacons at the
+name letter painted flush low on the leaning panel (the raised board the Agamemnon has behind it is left off, Q109); red beacons at the
 dorsal mast's, keel mast's and probe's tips (each standing on its tip's collision);
 black and yellow warning stickers (`core/hull_decals.HAZARD`, drawn in code) on the spine's core beside the fore collar and the
 housing; the nacelles' rings in the look's rust paint (the Agamemnon's red-orange engines, toned to the stills). Every mark is
 lifted onto the outermost built face along its normal (`assets/ea_omega._marks_on_faces`, within 8 m, 5 cm proud), so no mark sits
-inside a fitting or floats off a recess.
+inside a fitting or floats off a recess. No two pieces of the drawn hull may z-fight (Q109's scan, `core/coplanar.flicker_hits`,
+pieces within 2 cm, facing the same way, overlapping): 481 pairs before, mostly fittings merged into one greeble part, none after
+`assets/ea_omega._no_flicker` (`coplanar.separate_meshes`) sets the smaller piece's face 3 cm back, or a thin one 3 cm proud, a step at a time (21 cm at most; the harness's presence check allows 25 cm).
 
 ### In the game
 

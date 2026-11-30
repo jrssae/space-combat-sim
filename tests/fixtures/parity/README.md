@@ -131,3 +131,9 @@ collision volume instead of the section's own box (the maintainer's fix for the 
 between): the Omega's beams land elsewhere on the target. Recorded on freshly generated assets (with the Starfury's pinned
 centre of mass), native library built from the staged sources. What moved: 1 171 → 1 171 hits, 11 → 18 damage events.
 `blast_landing.json` is unchanged and passes on the same assets.
+
+**M10-T68 re-recorded `beam_landing.json` and `blast_landing.json` for the Omega's skin pass (Q109)**: the board behind the name
+letter and the plate behind the emblem are left off, and the z-fighting pass moves flush fittings a few centimetres, so beams and
+blasts meet the hull a little differently. Recorded on freshly generated assets, every case run again against the new entries.
+What moved: beams 1 171 → 1 171 hits, 18 → 19 damage events; blasts 142 blasts, 138 hits and 131 events as before, their tick by
+tick record changed.

@@ -131,3 +131,14 @@ func test_finalized_hulls_are_listed_for_the_line_up() -> void:
 	assert_eq(_parse(GOOD).finalized_ids(), [] as Array[StringName], "default: not finalized")
 	assert_string_contains(_parse(_with('{"id": "a", "spec": "res://a.tres", "asset": "a", "faction": "x", "role": "civilian", "finalized": "yes"}')).error,
 			"finalized must be true or false")
+
+
+func test_also_civilian_hulls_are_flagged() -> void:
+	var marked: String = GOOD.replace('"capital_class": "strike_carrier"', '"capital_class": "strike_carrier", "also_civilian": true')
+	var data: ShipCatalogData = _parse(marked)
+	assert_eq(data.error, "")
+	assert_true(data.is_also_civilian(&"c_carrier"))
+	assert_false(data.is_also_civilian(&"b_hauler"), "default: false")
+	assert_false(data.is_also_civilian(&"nothing"))
+	assert_string_contains(_parse(_with('{"id": "a", "spec": "res://a.tres", "asset": "a", "faction": "x", "role": "capital", "capital_class": "cruiser", "also_civilian": 1}')).error,
+			"also_civilian must be true or false")

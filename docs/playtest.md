@@ -794,8 +794,9 @@ one; `state encounters` shows the schedule; `encounters clear` sends every encou
 ## Civilian ships, turrets and the belt
 
 - `play ship_showcase` (or **New game**, **Ship line-up**): every finalized hull parked and held still beside Babylon 5, a row
-  per faction (the civilians, a Bokmai with three pods and one with none, in row 1). `goto "ROW 4 EA CAPITALS"` (nav buoys
-  name each row) and fly down the rows. `set settings.texture_detail low` and `high` switch every ship's surface detail live (Settings, Video, "Ship
+  per faction in alphabetical order, each with its civilians nearest you and its military behind (the two Bokmai, one with three pods
+  and one with none, in the Brakiri row). `goto "EARTH ALLIANCE MILITARY"` (nav buoys
+  name each row's head and its civilian/military seam) and fly down the rows. `set settings.texture_detail low` and `high` switch every ship's surface detail live (Settings, Video, "Ship
   texture detail"); `set settings.hull_sheen 0` shows the old flat paint.
 - Civilians carry no guns of their own but have light turrets, which fire only at ships that attacked them or a civilian or
   ally within 2 km. The showcase starts with no raiders (its hulls sit 1.8 km ahead: fly up to them); `spawn raider ai
