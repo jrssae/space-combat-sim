@@ -1,0 +1,94 @@
+extends GutTest
+## The ship line-up's layout rules (M10-T92, Q110): a row per faction in alphabetical order, civilians nearest the head, then
+## military; an `also_civilian` hull sits at the seam. Reads the JSON and the catalogue only, so no scene or asset is needed.
+
+const SHOWCASE: String = "res://data/scenarios/ship_showcase.json"
+## Most a hull may sit off its row's x, m.
+const ROW_SLACK_M: float = 100.0
+const SYNTHETIC: String = """{"ships": [
+	{"id": "a_civ", "spec": "res://a.tres", "asset": "a", "faction": "alpha", "role": "civilian"},
+	{"id": "a_fighter", "spec": "res://b.tres", "asset": "b", "faction": "alpha", "role": "fighter"},
+	{"id": "a_cap", "spec": "res://c.tres", "asset": "c", "faction": "alpha", "role": "capital", "capital_class": "cruiser", "also_civilian": true},
+	{"id": "b_cap", "spec": "res://d.tres", "asset": "d", "faction": "beta", "role": "capital", "capital_class": "cruiser"}
+]}"""
+
+
+# Every parked hull as {type, x, z}, ships and capitals alike.
+func _parked(scenario: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for key: String in ["spawns", "capitals"]:
+		for entry: Variant in scenario.get(key, []):
+			var at: Array = (entry as Dictionary)["offset"]
+			out.append({"type": StringName((entry as Dictionary)["type"]), "x": float(at[0]), "z": float(at[2])})
+	return out
+
+
+## What is wrong with `scenario`'s layout, judged by `catalogue`'s factions and roles (empty when it is right).
+func _problems(scenario: Dictionary, catalogue: ShipCatalogData) -> Array[String]:
+	var bad: Array[String] = []
+	var rows: Dictionary = {}  # faction -> Array of parked hulls
+	for hull: Dictionary in _parked(scenario):
+		var faction: String = catalogue.text(hull["type"], "faction")
+		if not rows.has(faction):
+			rows[faction] = []
+		(rows[faction] as Array).append(hull)
+	var factions: Array = rows.keys()
+	factions.sort()
+	var last_x: float = -INF
+	for faction: String in factions:
+		var hulls: Array = rows[faction]
+		var x: float = float((hulls[0] as Dictionary)["x"])
+		if x < last_x + 900.0:
+			bad.append("%s's row (x %.0f) is not a row after the previous faction's, alphabetically" % [faction, x])
+		last_x = x
+		var civil_z: Array[float] = []
+		var seam_z: Array[float] = []
+		var military_z: Array[float] = []
+		for hull: Dictionary in hulls:
+			if absf(float(hull["x"]) - x) > ROW_SLACK_M:
+				bad.append("%s (%s) is off the %s row" % [hull["type"], hull["x"], faction])
+			if catalogue.is_also_civilian(hull["type"]):
+				seam_z.append(float(hull["z"]))
+			elif catalogue.text(hull["type"], "role") == "civilian":
+				civil_z.append(float(hull["z"]))
+			else:
+				military_z.append(float(hull["z"]))
+		# Ahead means less negative z: every civilian before every seam hull before every military one.
+		if not civil_z.is_empty() and not military_z.is_empty() and civil_z.min() <= military_z.max():
+			bad.append("%s: a civilian is not ahead of every military hull" % faction)
+		for z: float in seam_z:
+			if not civil_z.is_empty() and z >= civil_z.min():
+				bad.append("%s: an also_civilian hull is not behind every civilian" % faction)
+			if not military_z.is_empty() and z <= military_z.max():
+				bad.append("%s: an also_civilian hull is not ahead of every military hull" % faction)
+	return bad
+
+
+func test_the_showcase_is_a_row_per_faction_civilians_first() -> void:
+	var scenario: Variant = JSON.parse_string(FileAccess.get_file_as_string(SHOWCASE))
+	assert_true(scenario is Dictionary, "the line-up parses")
+	var hulls: Array[Dictionary] = _parked(scenario as Dictionary)
+	assert_gt(hulls.size(), 40, "the line-up holds the fleet")
+	assert_eq(_problems(scenario as Dictionary, ShipCatalog.data()), [] as Array[String])
+	var factions: Dictionary = {}
+	for hull: Dictionary in hulls:
+		factions[ShipCatalog.data().text(hull["type"], "faction")] = true
+	assert_eq(factions.size(), 7, "Brakiri, Centauri, Drazi, Earth Alliance, Minbari, Narn and the raiders")
+
+
+func test_the_rule_catches_misplaced_hulls() -> void:
+	var data: ShipCatalogData = ShipCatalogData.parse(SYNTHETIC, "test")
+	var good: Dictionary = {"spawns": [
+		{"type": "a_civ", "offset": [1000, 0, -100]}, {"type": "a_cap", "offset": [1000, 0, -300]},
+		{"type": "a_fighter", "offset": [1000, 0, -500]}, {"type": "b_cap", "offset": [2000, 0, -100]}]}
+	assert_eq(_problems(good, data), [] as Array[String])
+	var seam_late: Dictionary = {"spawns": [
+		{"type": "a_civ", "offset": [1000, 0, -100]}, {"type": "a_cap", "offset": [1000, 0, -700]},
+		{"type": "a_fighter", "offset": [1000, 0, -500]}]}
+	assert_eq(_problems(seam_late, data).size(), 1, "the flagged hull behind the fighters")
+	var wrong_order: Dictionary = {"spawns": [
+		{"type": "a_civ", "offset": [1000, 0, -600]}, {"type": "a_fighter", "offset": [1000, 0, -500]}]}
+	assert_eq(_problems(wrong_order, data).size(), 1, "a civilian behind a fighter")
+	var wrong_row: Dictionary = {"spawns": [
+		{"type": "a_civ", "offset": [1000, 0, -100]}, {"type": "b_cap", "offset": [1050, 0, -100]}]}
+	assert_gt(_problems(wrong_row, data).size(), 0, "two factions in one row")

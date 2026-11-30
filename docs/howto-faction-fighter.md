@@ -22,7 +22,7 @@ nearest. Their as-built records in `docs/assets-fighters.md` are the best refere
 | Pilot | `assets/ai/<faction>_fighter.tres`, listed in `src/ai/ai_profile.gd` (`PATHS`) | `assets/ai/drazi_fighter.tres` |
 | Catalogue | `data/ships/catalogue.json`, then regenerate `docs/catalogue/ships.md` | the `drazi_sky_serpent` entry |
 | Loadout and death effect | `data/capitals/loadouts.json` (gun row, `barrels`), `data/capitals/capitals.json` (the id mapped to `heavy_fighter_death`) | the Sky Serpent's rows |
-| Showcase | `data/scenarios/ship_showcase.json`: a `pools` count and three spawns in row 5 | the Sky Serpent's |
+| Showcase | `data/scenarios/ship_showcase.json`: a `pools` count and three spawns in its faction's row (alphabetical rows, civilians then military) | the Sky Serpent's |
 | Fight fixture | `tests/fixtures/scenarios/<short>_fight.json` | `tests/fixtures/scenarios/sky_serpent_fight.json` |
 | Balance list | `tests/balance_suite.txt` (add the fight test) | |
 | Python tests | `tools/procgen/tests/test_<id>.py` | `tools/procgen/tests/test_drazi_sky_serpent.py` |
