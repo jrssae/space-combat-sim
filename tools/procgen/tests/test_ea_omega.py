@@ -328,5 +328,53 @@ class OmegaSectionTests(unittest.TestCase):
             self.assertGreater(len(reason), 20, name)
 
 
+class OmegaSkinTests(unittest.TestCase):
+    """The skin rework (the maintainer, 2026-11-29, Q109): satin-matte light grey metal, the plate mosaic, a dark crease band,
+    no band paint along the plates' triangles and no board behind the name letter; the Omega's alone."""
+
+    def test_satin_matte_metal_in_a_neutral_to_cool_grey(self) -> None:
+        from tools.procgen.styles.ea_omega import ea_omega  # noqa: PLC0415
+
+        style = ea_omega().style
+        for role in ("hull", "hull_panel", "hull_dark"):
+            m = style.material(role)
+            self.assertAlmostEqual(m.metallic, 0.25, places=6, msg=role)
+            self.assertGreaterEqual(m.roughness, 0.65, role)
+            self.assertLessEqual(m.albedo[0], m.albedo[2], f"{role}: no warmer than neutral (the key star is warm)")
+        self.assertGreater(style.material("hull").albedo[1], 4.0 * style.material("hull_dark").albedo[1], "near-black recesses")
+        self.assertGreaterEqual(float(style.extra["crease_band_m"]), 1.8, "two texels or more on the hull's 0.9 m atlas")
+
+    def test_the_skin_is_the_omegas_alone(self) -> None:
+        plain = ea_capital(DEFAULT_LOOK, finish="soft").style
+        self.assertNotIn("crease_band_m", plain.extra, "the fleet's soft finish keeps no crease band")
+
+    def test_only_the_floods_are_baked_beyond_the_plating(self) -> None:
+        kinds = {m.kind for _, m in eo.markings()}
+        self.assertEqual(kinds, {"flood"}, "no edge band paint (its diagonals read as strips across the command section)")
+
+    def test_the_name_letter_is_painted_on_the_panel_itself(self) -> None:
+        modules = eo.modules()
+        panel = next(m for m in modules if m.name == "shield_lower_r")
+        mark = next(h for m in modules for h in m.hardpoints if h.name == "mark_initial_r")
+        tris = panel.part.mesh.vertices[panel.part.mesh.faces]
+        gap = float(floating._point_triangle(np.asarray([mark.position], dtype=float), tris).min())
+        self.assertLess(gap, 0.2, "on the lower panel's face, no board under it")
+
+    def test_no_two_pieces_can_flicker(self) -> None:
+        """M10-T68's z-fighting scan: no two pieces of the drawn hull (within a part or across parts) face the same way within 2 cm
+        of each other over an overlap (481 such pairs before the scan, mostly fittings merged into one greeble part)."""
+        from tools.procgen.core.coplanar import flicker_hits  # noqa: PLC0415
+
+        hits = flicker_hits([(m.name, m.part.mesh) for m in cp.with_twins(eo.modules())], pieces=True)
+        self.assertEqual([(h.first, h.second, h.area, h.at) for h in hits], [])
+
+    def test_the_emblem_is_painted_on_the_panel_itself(self) -> None:
+        modules = eo.modules()
+        panel = next(m for m in modules if m.name == "shield_mid_r")
+        mark = next(h for m in modules for h in m.hardpoints if h.name == "mark_emblem_r")
+        tris = panel.part.mesh.vertices[panel.part.mesh.faces]
+        gap = float(floating._point_triangle(np.asarray([mark.position], dtype=float), tris).min())
+        self.assertLess(gap, 0.2, "on the vertical panel's face, no backing plate under it")
+
 if __name__ == "__main__":
     unittest.main()

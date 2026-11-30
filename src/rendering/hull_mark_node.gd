@@ -124,12 +124,7 @@ static func _image_material(path: String, glow_path: String, energy: float) -> S
 	var key: String = "%s|%s|%s" % [path, glow_path, energy]
 	if _materials.has(key):
 		return _materials[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(path) as Texture2D
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.roughness = 0.6
-	m.metallic = 0.2
+	var m := picture_material(load(path) as Texture2D)
 	if not glow_path.is_empty() and ResourceLoader.exists(glow_path) and energy > 0.0:
 		m.emission_enabled = true
 		m.emission = Color.WHITE
@@ -137,6 +132,19 @@ static func _image_material(path: String, glow_path: String, energy: float) -> S
 		m.emission_texture = load(glow_path) as Texture2D
 		m.emission_energy_multiplier = energy
 	_materials[key] = m
+	return m
+
+
+## A painted picture's material (the emblem, a warning sticker): drawn once, never tiled, so the colour at one edge of the image
+## never bleeds into the opposite edge through the mipmaps (M10-T68: yellow dashes above the Omega's emblem).
+static func picture_material(texture: Texture2D) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = texture
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.texture_repeat = false
+	m.roughness = 0.6
+	m.metallic = 0.2
 	return m
 
 

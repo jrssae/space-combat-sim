@@ -31,6 +31,7 @@ import numpy as np
 
 from ..core import capital as cap
 from ..core import collision as col
+from ..core import coplanar
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import rotation_z
 from ..parts import capital as cp
@@ -260,7 +261,14 @@ def modules(look: str = DEFAULT_LOOK, drum_deg: float = REST_DRUM_DEG) -> list[c
     hull = [*bow.modules(s), *pods.modules(s), *command.modules(s), *spine.modules(s), *collars.modules(s), *_drum(s, drum_deg),
             *housing.modules(s), *engines.modules(s), *guns.modules(s)]
     built = _seat_carriers(_on_parts([*hull, *weapon_modules(s), *light_modules(), *marks.lamps(s)]), s)
-    return _marks_on_faces(set_back_flush_parts([_with_marks(m) for m in built]))
+    return _marks_on_faces(_no_flicker(set_back_flush_parts([_with_marks(m) for m in built])))
+
+
+def _no_flicker(modules: list[cp.Module]) -> list[cp.Module]:
+    """``modules`` with no two pieces left to z-fight, within a part or across parts (M10-T68's scan: fittings merged into one
+    greeble part were never checked against each other; ``core/coplanar.separate_meshes``)."""
+    meshes = coplanar.separate_meshes([m.part.mesh for m in modules])
+    return [m if mesh is m.part.mesh else dataclasses.replace(m, part=dataclasses.replace(m.part, mesh=mesh)) for m, mesh in zip(modules, meshes, strict=True)]
 
 
 MARK_REACH_M, MARK_PROUD_M = 8.0, 0.05
@@ -332,8 +340,8 @@ def _with_marks(m: cp.Module) -> cp.Module:
 
 
 def markings(look: str = DEFAULT_LOOK) -> tuple:
-    """What the hull's maps bake beyond the plating: the floods' pools and the big plates' edge band."""
-    return (*marks.flood_pools(), *marks.bands(modules(look), style(look).style.materials["hull"].albedo))
+    """What the hull's maps bake beyond the plating: the floods' pools (the crease band is the style's, Q109)."""
+    return tuple(marks.flood_pools())
 
 
 def spec(look: str = DEFAULT_LOOK, drum_deg: float = REST_DRUM_DEG) -> cap.CapitalSpec:

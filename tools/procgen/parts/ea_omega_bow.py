@@ -85,14 +85,23 @@ def _carries_beacon(lo: np.ndarray, hi: np.ndarray) -> bool:
     return any(float(np.linalg.norm(np.maximum(0.0, np.maximum(lo - at, np.asarray(at) - hi)))) < BEACON_REACH for _, at, _, _ in BEACONS)
 
 
+def _letter_board(lo: np.ndarray, hi: np.ndarray) -> bool:
+    """The raised board behind the name letter on either lower shield panel, which the show leaves off (Q109): the letter is
+    painted flush on the panel."""
+    at = np.asarray(shield_mark().position, dtype=float)
+    return any(bool(np.all(lo <= p) and np.all(p <= hi)) for p in (at, at * np.array([-1.0, 1.0, 1.0])))
+
+
 def face_fittings(s: Style) -> list[cp.Module]:
     """The face's fittings by section, the two pill tanks (rings, measured as the shaped pieces with collision of their own) as
-    parts of their own (``retro_r`` and its twin), and the masts' tips that carry the beacons."""
+    parts of their own (``retro_r`` and its twin), and the masts' tips that carry the beacons; not the letter's board."""
     out = []
     keep = []
     tips = []
     for p in om.loft.region(REGION)["pieces"]:
         lo, hi = np.asarray(p[0:3]), np.asarray(p[3:6])
+        if _letter_board(lo, hi):
+            continue
         if _carries_beacon(lo, hi):
             tips.append(p)
         elif om.bay_clear(lo, hi):

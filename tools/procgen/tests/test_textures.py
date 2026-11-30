@@ -314,3 +314,71 @@ class GenericGridTests(unittest.TestCase):
 
         for style in (EA_CIVILIAN, NARN, CENTAURI, BRAKIRI, BRAKIRI_POD):
             self.assertNotIn("panel_grid", style.extra, style.name)
+
+
+class CreaseBandTests(unittest.TestCase):
+    """M10-T68 (Q109): a style may ask for a darker, rougher band of even width along every crease and rim; nothing else changes."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        import dataclasses  # noqa: PLC0415
+
+        cls.atlas = atlas_of([TexturedPart(_panel_box(4.0), (0, 0, 0), name="fuselage")], atlas_px=512, texel_m=0.012)
+        banded = dataclasses.replace(EARTHFORCE, extra={**EARTHFORCE.extra, "crease_band_m": 0.3, "crease_band_shade": 0.5,
+                                                         "crease_band_rough": 0.1})
+        cls.plain = bake_maps(cls.atlas, EARTHFORCE, seed=11, occlusion=False)
+        cls.banded = bake_maps(cls.atlas, banded, seed=11, occlusion=False)
+        b = cls.atlas.buffers
+        cls.edge = b.edge_distance[b.mask]
+
+    def _albedo(self, maps: dict) -> np.ndarray:
+        return srgb_to_linear8(maps["albedo"][self.atlas.buffers.mask][:, :3]).mean(axis=1)
+
+    def test_the_band_darkens_the_creases_by_its_shade(self) -> None:
+        near = self.edge < 0.2
+        ratio = self._albedo(self.banded)[near] / np.maximum(self._albedo(self.plain)[near], 1e-6)
+        self.assertGreater(int(near.sum()), 1000)
+        self.assertAlmostEqual(float(np.median(ratio)), 0.5, delta=0.05)
+
+    def test_the_band_is_rougher(self) -> None:
+        near = self.edge < 0.2
+        orm_plain = self.plain["orm"][self.atlas.buffers.mask][near, 1].astype(float)
+        orm_band = self.banded["orm"][self.atlas.buffers.mask][near, 1].astype(float)
+        self.assertGreater(float(np.mean(orm_band - orm_plain)), 0.05 * 255.0 * 0.5)
+
+    def test_away_from_the_creases_nothing_changes(self) -> None:
+        far = self.edge > 0.5
+        self.assertGreater(int(far.sum()), 1000)
+        np.testing.assert_array_equal(self.banded["albedo"][self.atlas.buffers.mask][far], self.plain["albedo"][self.atlas.buffers.mask][far])
+
+
+class BandEdgeTests(unittest.TestCase):
+    """M10-T68 (Q109): the edges a crease band follows: a big flat face's outline however shallow its bevel, never a quad's diagonal
+    or a round part's facets, and a texel's distance to its part's nearest band edge whichever triangle it lies in."""
+
+    def test_a_big_faces_outline_but_not_its_diagonal(self) -> None:
+        from tools.procgen.core.raster import flat_outlines  # noqa: PLC0415
+
+        plate = g.box((20.0, 1.0, 20.0), GREY)
+        out = flat_outlines(plate, 4.0)
+        top = plate.face_normals()[:, 1] > 0.99
+        self.assertEqual(int(out[top].sum()), 4, "the top's four sides, not the diagonal between its triangles")
+        self.assertEqual(int(out[np.abs(plate.face_normals()[:, 1]) < 0.5].sum()), 0, "the 1 m sides are too narrow to ring")
+
+    def test_a_round_parts_facets_are_not_outlined(self) -> None:
+        from tools.procgen.core.raster import flat_outlines  # noqa: PLC0415
+
+        tube = g.lathe([(-15.0, 0.0), (-15.0, 3.0), (15.0, 3.0), (15.0, 0.0)], 16, GREY, creases=(1, 2))
+        side = np.abs(tube.face_normals()[:, 2]) < 0.5
+        self.assertGreater(int(side.sum()), 16)
+        self.assertEqual(int(flat_outlines(tube, 4.0)[side].sum()), 0, "1.2 m facets are too narrow to ring")
+
+    def test_the_band_distance_reaches_across_the_parts_triangles(self) -> None:
+        import dataclasses  # noqa: PLC0415
+
+        banded = dataclasses.replace(EARTHFORCE, extra={**EARTHFORCE.extra, "crease_band_m": 0.3})
+        atlas = atlas_of([TexturedPart(_panel_box(4.0), (0, 0, 0), name="fuselage")], atlas_px=512, texel_m=0.012, style=banded)
+        b = atlas.buffers
+        d, edge = b.band_distance[b.mask], b.edge_distance[b.mask]
+        self.assertTrue(np.isfinite(d).all(), "every texel finds an edge")
+        self.assertTrue(np.all(d <= edge + 1e-9), "never further than its own triangle's sharp edges")
