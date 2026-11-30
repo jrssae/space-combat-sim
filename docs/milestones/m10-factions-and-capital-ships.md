@@ -172,7 +172,7 @@ identification, its length (Q4) and the fighters it launches.
 | Task | Fighter | Faction | Reference |
 |---|---|---|---|
 | T38 | Frazi; Sentri | Narn; Centauri | `Narn_Fighter 16.8m.stl`; `Centari_Sentri_Fighter.stl` |
-| T39 | Nial; Sky Serpent | Minbari; Drazi | `Minbari_Nial_22m.stl` (Q49); `Drazi_Sky_serpant_fighter_19m.stl` |
+| T39 | Nial; Sky Serpent | Minbari; Drazi | `Minbari_Nial_22m.stl` (Q49); `Drazi_Sky_serpant_fighter_50m.stl` (19.12 m, Q103; the name's 50 m is stale) |
 | T40 | Falkosi; Drakh fighter | Brakiri; Drakh | `Brakiri_Falkosi_fighter.STL`; `Drakh_Fighter_215m.stl` |
 | T41 | Shadow fighter; Shadow scout | Shadows | `Shadow_advanced_fighter_15.3m.stl`; `Shadow_Scout_fighter_356m.stl` (201 m: a small capital ship, built on the capital framework with the battlecrab's organic parts, Q49) |
 | T42 | Vorlon light fighter | Vorlons | `Vorlon_Light_Fighter (pedals open).stl` |
@@ -484,7 +484,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T36 | F | Vorlon destroyer, 131 m, with its petals (Q49) | T06, T19, T62 | Fable | not started |
 | T37 | F | Drakh carrier | T06, T19, T62 | Fable | not started |
 | T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
-| T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | in progress |
+| T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06 | Fable | not started |
@@ -2072,6 +2072,19 @@ On top of it:
   at the leaves' points (one cannon a pod, as "3 fusion cannons"); the show still fires from rounded pod mouths. (3) Closed: the shared
   native library in `bin/` predated T68's swept ram tracker (`RamResolver` errored every tick); it was rebuilt from HEAD
   (2026-11-29). The T39 measurements used a library built from HEAD's sources in a scratch copy.
+- **T39 done (2026-11-29): both fighters.** The Nial as above (recoloured into the Minbari Flyer's family by Q105: pale grey-blue,
+  purple and blue, low-gloss); the **Sky Serpent** `drazi_sky_serpent` (19.15 m long, 13.14 m across, 4.68 m tall; 4 536 triangles),
+  a pooled AI fighter on the shared writer: `tools/procgen/assets/drazi_sky_serpent.py`, `parts/sky_serpent.py` (egg-section lofts
+  for the fuselage and the three gun pods), the Sentri's span lofts (gull wings, fins), the Nial's plate (pylon), the new Drazi
+  texture pack `styles/drazi.py` (gunmetal, red-orange rings; ready for T29, T30, T59), `layouts.sky_serpent()`; as built in
+  `docs/assets-fighters.md`, "Sky Serpent". Reference `Drazi_Sky_serpant_fighter_50m.stl` at 19.12 m (Q103; the docs now name the
+  real file). The 90 % compare (top, side, front IoU): 0.989, 0.969, 0.937, sizes within 0.4 %. Budget 29.3 MB high, 7.3 MB low;
+  video memory measured on oscar 30 MB and 8 MB. `ShipSpec` (T03's hull 300, 33.2 t from the hull; mains 90 % of the Starfury's,
+  retros 55 % of main, turn-in 85 %, top rates 90 %), `sky_serpent_gun.tres` (T03's 11 per 0.3 s, a gun a pod, three taking turns),
+  the `drazi_fighter` pilot, catalogue entry, row 5 of `ship_showcase`, `heavy_fighter_death`. F1 met without tuning: the Starfuries
+  win 4 of 10 at time scale 1 (seeds 11 to 20); the balance test checks 30 to 70 %. Tier term fitted at time scale 1:
+  `tier_hit_scale` 2.8. Visual compare: `references/screenshots/M10-T39 Sky Serpent/compare_visual/sky_serpent_compare_visual.png`;
+  judging both looks is (H).
 - **Thunderbolt (T50):** the model only, as a fighter (generator, hardpoints, break-up chunks), on the Starfury's
   generator and style where they fit (`docs/assets-starfury.md`).
 - **T50 done (2026-11-20).** `ea_thunderbolt` (16.24 m long, 12.05 m across, 6.34 m tall; 8 600 triangles), a model

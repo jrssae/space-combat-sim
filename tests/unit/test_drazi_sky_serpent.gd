@@ -60,6 +60,12 @@ func test_its_bolts_are_drazi() -> void:
 	assert_eq(_spec().weapon.bolt_material.resource_path, "res://assets/materials/capital_bolt_drazi.tres")
 
 
+func test_its_tier_term_is_the_fitted_one() -> void:
+	# Fitted against full fidelity in six-a-side fights with the Starfury at time scale 1 (docs/assets-fighters.md, Sky Serpent):
+	# the term that keeps full fidelity's win share with the nearest share of the hits.
+	assert_almost_eq(_spec().tier_hit_scale, 2.8, 1e-6)
+
+
 func test_it_flies_heavier_than_the_starfury_with_weaker_retros() -> void:
 	var serpent: ShipSpec = _spec()
 	var fury: ShipSpec = ShipCatalog.spec_for(&"starfury_ally")
