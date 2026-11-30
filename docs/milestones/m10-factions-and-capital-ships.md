@@ -404,6 +404,9 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 - **Tracks** (the table's column): inside a track the order holds; T47 and T48 come last.
 - **Before a hull starts:** T62 (the section measure) for every hull; T61 (the catalogue), T05 (the framework) and T07
   (capitals in the game) for the capitals and big civilians, with T06 for the organic ones; T61 and T03 for the fighters.
+- **Building a fighter (T40, T41, T42 and any later one): read `docs/howto-faction-fighter.md` first** (T91). It lists every
+  file a fighter needs with the Frazi, Nial and Sky Serpent as worked examples, the steps in order, where each number comes
+  from, the balance harnesses and the known pitfalls; read the example files it names rather than T38's and T39's commits.
 - **Design calls are the maintainer's.** The controller holds T03 and T04 with the maintainer; a later question about
   weapons, balance or the ancients goes back to the maintainer.
 - **One working copy** on branch `m10` (a worktree beside the main checkout until M8 is accepted, Q48), no task branches.
@@ -485,9 +488,10 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T37 | F | Drakh carrier | T06, T19, T62 | Fable | not started |
 | T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
 | T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
-| T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06 | Fable | not started |
-| T41 | F | Shadow fighter and Shadow scout | T38, T06, T35 | Fable | not started |
-| T42 | F | Vorlon light fighter | T38, T06 | Fable | not started |
+| T91 | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | in progress |
+| T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
+| T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
+| T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
 | T50 | F | EA Thunderbolt fighter, model only | T01, T62; the Starfury's generator and style | Fable | done |
 | T51 | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | done |
 | T52 | F | EA Explorer class | T19, T62 | Fable | not started |
@@ -2013,7 +2017,7 @@ On top of it:
 - **Faction fighters (T38 to T42):** the fighter pipeline (the generator as `raider_fighter`, not the capital framework),
   with T06's parts where organic; its `ShipSpec`, thruster layout, guns per T03, a pilot profile, break-up chunks. Done
   when a seeded fight against Starfuries also runs headless; its carriers launch it in T17.
-  The Nial: hexagonal skin (Q45).
+  The Nial: hexagonal skin (Q45). **How to build one: `docs/howto-faction-fighter.md` (T91).**
 - **T38 Frazi done (2026-11-28; the Sentri remains, so T38 stays in progress).** `narn_frazi` (16.8 m long, 8.42 m across,
   3.5 m tall; 3 344 triangles), a pooled AI fighter: `tools/procgen/assets/narn_frazi.py`, `parts/frazi.py`,
   `styles/narn_frazi.py`, `layouts.frazi()`, and the shared `assets/faction_fighter.py` (mass and inertia from the hull, chunks
@@ -2575,6 +2579,42 @@ On top of it:
 - **Done when:** every balance fight meets its bar or has the maintainer's recorded exception; the balance tests that can pass
   are no longer pending; the changed numbers are in `docs/assets-capital.md`; the maintainer has flown the fleet sandbox and
   judged the fights (H).
+
+### M10-T91 The faction fighter recipe
+
+- **Goal (maintainer, 2026-11-29):** an agent with no context builds the next faction fighter (T40, T41, T42) without
+  rediscovering the pipeline from T38's and T39's commits; on T39 that orientation cost most of the agent's budget.
+- **Write `docs/howto-faction-fighter.md`**, one to two pages, a map and a checklist, not a copy of the code:
+  1. **The files of one fighter**, each naming the example to copy (the Frazi `narn_frazi`, the Nial `minbari_nial`, the Sky
+     Serpent `drazi_sky_serpent`): the generator (`tools/procgen/assets/<id>.py` on the shared `assets/faction_fighter.py`),
+     `parts/`, `styles/` (the faction's texture pack), `layouts.<name>()`, the registration in `tools/procgen/assets/__init__.py`,
+     `assets/ships/<id>.tres`, `assets/weapons/<gun>.tres`, the pilot `assets/ai/<faction>_fighter.tres` and `src/ai/ai_profile.gd`,
+     `data/ships/catalogue.json` (and the generated `docs/catalogue/ships.md`), `data/capitals/loadouts.json` and `capitals.json`,
+     the `ship_showcase` row, the death effect, `tests/balance_suite.txt`, the fight fixture under `tests/fixtures/scenarios/`, and
+     the tests (`tools/procgen/tests/test_<id>.py`, `tests/unit/test_<id>.gd`, `tests/integration/test_<id>_fight.gd`).
+  2. **The steps in order:** the reference (STL, axis mapping and length from `docs/assets-capital.md`, the description in
+     `docs/design-references.md`), the 90 % compare with `tools/refview`, a checkpoint commit once the model, spec and unit tests
+     pass, the visual comparison sheet against show stills and the STL (`references/screenshots/<task> <ship>/compare_visual/`,
+     overlay off; stills in gitignored `reports/refs/<id>/web/`), the seeded fight, the balance against F1, the tier term fit,
+     budgets and video memory, then docs (`docs/assets-fighters.md`, the milestone's Done notes and row).
+  3. **Where the numbers come from and when to stop:** hull and gun from T03's fighter table (`docs/assets-capital.md`) and
+     `loadouts.json`; flight relative to the Starfury; the decision rows (Q102, Q106 to Q108 as examples); F1's bars. A miss
+     beyond modest number changes goes to the maintainer, not guessed.
+  4. **Known pitfalls** (from T38 and T39): balance at `Engine.time_scale` 1, since fights at 6 lean differently and the tier never
+     fires there (its rates count physics ticks); tuning runs need `--fixed-fps 60`; hold a reference to the `ShipSpec` or
+     overrides are silently lost; the STL compare is skipped in a `--staged` scratch copy (no `references/`), so run it in the
+     main tree too; a shared `bin/libscs_native.so` older than `native/` breaks live runs (rebuild under the write lock, or use a
+     scratch build); a thin, small hull takes far fewer hits than its numbers suggest (the Nial), so measure before trusting T03.
+  5. **The commands:** `refview` compare, `scripts/model_sheet.sh`, `scripts/scratch_project.sh <name> --staged`, the lock
+     wrappers, the harnesses below.
+- **Move the harnesses into the repo:** the tuning and tier-fit scripts from `reports/refs/minbari_nial/tune_harness/`
+  (`test_tune.gd`, `test_tierfit.gd`, gitignored now) go to a tracked place (for example `tools/balance/`), made generic over the
+  fighter id, with a line in the recipe on how to run them; they must not run in the normal GUT suite.
+- **Make it findable:** a line in `CLAUDE.md`, "Where things are", pointing at the recipe; the recipe itself says it is updated
+  in the same commit as any change to the fighter pipeline; a small Python test checks that every repo path the recipe names
+  exists.
+- **Done when:** the recipe and the moved harnesses are committed, the path test passes, and the pointers in `CLAUDE.md` and this
+  file's working rules lead to it.
 
 ### M10-T48 Integration, full suite, docs and acceptance
 
