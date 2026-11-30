@@ -13,7 +13,7 @@ nearest. Their as-built records in `docs/assets-fighters.md` are the best refere
 Before any code, look at the fighter's stills (`references/ship references/<id>/`, sources in its `SOURCES.md`), the STL and
 the docs, then put these five points to the maintainer in one round of questions, each with your reading and a recommended
 answer. Record the answers as the fighter's decision row in the milestone's decisions table. Building on a guess cost T39 a
-reversed Sky Serpent (Q110).
+reversed Sky Serpent (Q112).
 
 1. **Size:** the length you will build at, its source, and any disagreement (an STL file name, a published figure).
 2. **Nose orientation:** which end is the bow, from the stills and the description (cockpit, guns, engine glow), and how
@@ -71,7 +71,7 @@ reversed Sky Serpent (Q110).
 9. **Budgets and video memory** (Q38: 40 000 triangles; the half-size low set; video memory from `scripts/model_sheet.sh`).
 10. **Docs:** the `docs/assets-fighters.md` section and the milestone's Done notes. The row stays `in progress`.
 11. **The maintainer's final confirmation.** Show the maintainer the comparison sheet, the balance numbers and where to see the
-    fighter in game (`play ship_showcase`, row 5). **The fighter is complete, and its row `done`, only when the maintainer has
+    fighter in game (`play ship_showcase`, in its faction's row). **The fighter is complete, and its row `done`, only when the maintainer has
     confirmed it**; until then the Done notes say "awaiting the maintainer's confirmation". Record the confirmation, with its
     date, in the Done notes.
 
@@ -97,7 +97,7 @@ reversed Sky Serpent (Q110).
   fittings one atlas chart each, or the packer fails on thousands of one-face charts.
 - **The 90 % rule cannot see a reversed hull.** Turned end for end, a fore-and-aft hull scores the same top, side and front IoU,
   so the mapping's `--aft` sign is the maintainer's call (section 0), not a measurement; a cockpit-looking end on the STL is no
-  proof. T39 built the Sky Serpent bulb first; T92 turned it cone first (Q110), which moved its guns, drive, canopy and eye.
+  proof. T39 built the Sky Serpent bulb first; T93 turned it cone first (Q112), which moved its guns, drive, canopy and eye.
 - **Balance at `Engine.time_scale` 1.** Fights at 6 lean differently, and the tier never fires at 6 (its rates count physics ticks).
 - **Tuning runs need `--fixed-fps 60`** (headless), as every T38 and T39 measurement used.
 - **Hold a reference to the `ShipSpec`** while overriding it in a script, or the cached resource is freed and the overrides are

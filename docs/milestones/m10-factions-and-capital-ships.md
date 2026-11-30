@@ -135,8 +135,8 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q106 | T39 fighters (2026-11-29) | **Sky Serpent 19.12 m** as T01 approved (the reference file's new name, `Drazi_Sky_serpant_fighter_50m.stl`, is stale; the Nial's file is `Minbari Liara fighter.stl`). **The Nial is superior, as T03 planned**: T03's 380 hull and 14 / 0.3 s, tuned so it wins 60 to 85 % of 4 v 4 fights against Starfuries (F1); it flies faster and nimbler than the Starfury (gravitic drive). Its stealth (Q13) waits for T04 and T43. **The Sky Serpent is on par with the Starfury (Q102's rule), a heavy brawler**: T03's 300 hull and 11 / 0.3 s as the start, heavier and slower to turn, retros about 50 to 60 % of main. Looks as `docs/design-references.md` describes (the Nial's hexagonal skin, Q45), no option sheet; judging the look is (H). **One fighter at a time**: the Nial first, then the Sky Serpent reusing what the Nial and T38 built. |
 | Q107 | The Nial's balance and look (2026-11-29) | **The Nial stays dominant, as T03 and canon have it**: 380 hull, 14 / 0.3 s, flight 120 % of the Starfury's; it wins about 10 of 10 4 v 4 fights against Starfuries (its slim hull takes far fewer hits), and F1's band for the Nial is rewritten to match (no longer 60 to 85 %). **The look is adjusted before the Sky Serpent**: the body brighter, toward the show's lavender, and the edge glow softer than solid stripes. |
 | Q108 | The Nial's colours (2026-11-29) | The Nial shows **too much black and dark grey**. Its scheme is to be **lighter: pale grey, purple and blue, like the Minbari Flyer** (T58, `styles/minbari_flyer.py`), so the Minbari craft read as one family. |
-| Q109 | The Sky Serpent from its own stills (2026-11-30) | The maintainer added ship-specific stills under `references/ship references/<id>/` (sources in its `SOURCES.md`). The Sky Serpent's **paint follows its own stills**, not the Drazi capitals': a pale mauve to lilac-grey body with rust-red nose and pod tips under warm light, a dark grey-green hull with glowing orange ports in another; the red-orange rings go unless a still shows them, and `docs/design-references.md` is corrected. **The STL stays the shape authority** (the 90 % rule at 19.12 m); small details the stills show (nose spikes or antennae, lit ports, pod tips) are added only where they keep the IoU; a bigger mismatch goes to the maintainer. Only the Sky Serpent this round. |
-| Q110 | The Sky Serpent flies cone first (2026-11-30) | During T92 the maintainer confirmed that the Sky Serpent's **pointed cone is the bow** (the cockpit) and the round bulb the tail; T39 had built it bulb first. **T92 turns it round**: the reference mapping becomes `-x +z +y`, the canopy goes on the cone, the guns in the pods' pointed fronts, the drive in the twin openings of the pods' blunt tails with the lit orange ports on the bulb. The silhouette is unchanged (the 90 % rule holds); the seeded fight and F1 are rerun and stay on par with the Starfury (the Starfuries win 30 to 70 %). The recipe gains a step: confirm from the stills which end is the bow before building. **And (2026-11-30) the STL's detail is modelled in T92**: the build was a smoothed STL that the silhouettes could not catch, so every part is measured off the STL's own shells (spine ribs, housings, collars, gun boxes, the pods' bores, rails, fittings) within the 40 000-triangle budget, a per-part section check (fuselage, spine, each pod, the wing roots; each IoU >= 0.90) joins the 90 % rule for fighters, the STL's sections go on the sheet, and the fight and F1 are rerun once, after the detail. |
+| Q111 | The Sky Serpent from its own stills (2026-11-30) | The maintainer added ship-specific stills under `references/ship references/<id>/` (sources in its `SOURCES.md`). The Sky Serpent's **paint follows its own stills**, not the Drazi capitals': a pale mauve to lilac-grey body with rust-red nose and pod tips under warm light, a dark grey-green hull with glowing orange ports in another; the red-orange rings go unless a still shows them, and `docs/design-references.md` is corrected. **The STL stays the shape authority** (the 90 % rule at 19.12 m); small details the stills show (nose spikes or antennae, lit ports, pod tips) are added only where they keep the IoU; a bigger mismatch goes to the maintainer. Only the Sky Serpent this round. |
+| Q112 | The Sky Serpent flies cone first (2026-11-30) | During T93 the maintainer confirmed that the Sky Serpent's **pointed cone is the bow** (the cockpit) and the round bulb the tail; T39 had built it bulb first. **T93 turns it round**: the reference mapping becomes `-x +z +y`, the canopy goes on the cone, the guns in the pods' pointed fronts, the drive in the twin openings of the pods' blunt tails with the lit orange ports on the bulb. The silhouette is unchanged (the 90 % rule holds); the seeded fight and F1 are rerun and stay on par with the Starfury (the Starfuries win 30 to 70 %). The recipe gains a step: confirm from the stills which end is the bow before building. **And (2026-11-30) the STL's detail is modelled in T93**: the build was a smoothed STL that the silhouettes could not catch, so every part is measured off the STL's own shells (spine ribs, housings, collars, gun boxes, the pods' bores, rails, fittings) within the 40 000-triangle budget, a per-part section check (fuselage, spine, each pod, the wing roots; each IoU >= 0.90) joins the 90 % rule for fighters, the STL's sections go on the sheet, and the fight and F1 are rerun once, after the detail. |
 
 ## The hulls
 
@@ -494,7 +494,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
 | T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | in progress |
 | T91 | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | done |
-| T92 | F | Sky Serpent fresh comparison against the maintainer's stills (Q109): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | in progress |
+| T93 | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2631,32 +2631,32 @@ On top of it:
   0.3 s cycle, and the tier fit averages over its own seed count. Each ran once against the Nial (one seed, `--fixed-fps 60`).
   Path test: `tools/procgen/tests/test_howto_faction_fighter.py`. Pointer added to `CLAUDE.md`, "Where things are".
 
-### M10-T92 Sky Serpent fresh comparison (Q109)
+### M10-T93 Sky Serpent fresh comparison (Q111)
 
 - **Goal:** the Sky Serpent (`drazi_sky_serpent`, T39) checked afresh against the maintainer's own stills in
   `references/ship references/drazi_sky_serpent/` (T39 found only one orange-washed still and took its colours from the Drazi
   capitals), following `docs/howto-faction-fighter.md`.
 - **Steps:** the 90 % compare rerun against `references/Drazi_Sky_serpant_fighter_50m.stl` at 19.12 m; the paint redone from the
-  Sky Serpent's stills (Q109); small details the stills show where they keep the IoU; a new comparison sheet with the stills
+  Sky Serpent's stills (Q111); small details the stills show where they keep the IoU; a new comparison sheet with the stills
   beside the build; the fight and F1 rerun only if the collision shape or mass changes; `docs/design-references.md`,
   `docs/assets-fighters.md` ("Sky Serpent") and the recipe updated where they were wrong.
 - **Done when:** the compare holds the 90 % rule, the sheet is made from the Sky Serpent's own stills, the touched tests pass in a
   `--staged` copy, and judging the look is (H).
-- **T92 work complete (2026-11-30), awaiting the maintainer's confirmation** (the recipe's last step; the row stays `in progress`
-  until then). Three commits: the turn and paint (checkpoint), the measured detail (checkpoint), the docs. **Q110: the cone is the
+- **T93 work complete (2026-11-30), awaiting the maintainer's confirmation** (the recipe's last step; the row stays `in progress`
+  until then). Three commits: the turn and paint (checkpoint), the measured detail (checkpoint), the docs. **Q112: the cone is the
   bow**, so the build is turned end for end (mapping `-x +z +y`): the canopy and eye on the cone, the guns in the pods' pointed
-  fronts, the drive in twin bores sunk into their tails, the lit ports on the tail bulb. **Q109: its own colours**
+  fronts, the drive in twin bores sunk into their tails, the lit ports on the tail bulb. **Q111: its own colours**
   (`styles/drazi.SKY_SERPENT`): a dusky lilac-grey (#8E7AAA), rust-red (#7E3426) cone and pod points, the pods' tips lit pale,
   orange ports, no rings (the capitals' `DRAZI` pack keeps them). The stills: `Pasted image` and `Pasted image (4)` (mauve under a
   warm sun), `Pasted image (3)` (near black under grey light, lit ports), `Pasted image (2)` (far, dark lilac-grey), `01.jpg`
-  (washed orange), `02.jpg` (a Drazi capital, not the fighter). **The STL's detail** (Q110's second part): 14 lofts and 62 fittings
+  (washed orange), `02.jpg` (a Drazi capital, not the fighter). **The STL's detail** (Q112's second part): 14 lofts and 62 fittings
   measured off its shells (`tools/refview/sky_serpent_measure.py`, `tools/procgen/parts/sky_serpent_data.json`), 34 748 triangles
   (4 536 at T39). Silhouettes 0.994, 0.987, 0.966 (T39: 0.989, 0.969, 0.937), sizes within 0.3 %; **per-part sections** (29 planes,
   4 cm) 0.92 to 0.995, each >= 0.90 (T39's smooth lofts: 0.70 to 0.97 on the fuselage, 0.37 at the pods' tails); left out with
   reasons in `SECTION_PLANES`. Mass 35.5 t from the showing skin (`visible_area`). **Fight and F1 rerun once, after the detail:**
   the seeded fight passes; F1 the Sky Serpents win 6 of 10 (the Starfuries 40 %, inside 30 to 70 %), no tuning (the turned,
   lighter build had won 8 of 10). The tier term (2.8) was not refitted. Sheet:
-  `references/screenshots/M10-T92 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build, the
+  `references/screenshots/M10-T93 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build, the
   STL's views, every section). Recipe: model the STL's detail with a per-part section check, the pitfalls. Open for the
   maintainer: judging the look (H); the STL's author and licence for `docs/third-party.md`.
 

@@ -367,11 +367,11 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   upper rim's platform under the top leaf (built as part of the rim). Faces buried in other parts (the rails in the body, the
   plates' roots) still take atlas space, which is why the texel is 2.5 cm.
 
-## Sky Serpent (`drazi_sky_serpent`, M10-T39, T92)
+## Sky Serpent (`drazi_sky_serpent`, M10-T39, T93)
 
 The Drazi Sky Serpent heavy fighter (Q106: on par with the Starfury, a heavy brawler). `tools/procgen/assets/drazi_sky_serpent.py`
 places parts from `parts/sky_serpent.py` (egg-section lofts: `EggStation`, `egg_loft`, `shifted`), the Sentri's span lofts and the
-Nial's plate in the fighter's own colours (`styles/drazi.SKY_SERPENT`, T92) on the Drazi texture pack (`styles/drazi.py`; its
+Nial's plate in the fighter's own colours (`styles/drazi.SKY_SERPENT`, T93) on the Drazi texture pack (`styles/drazi.py`; its
 `DRAZI` pack stays the capitals', T29, T30, T59), the plating
 drawn by `layouts.sky_serpent()`. Outputs: `drazi_sky_serpent.glb`, its four maps and their `_low` set, the OBJ, four chunks,
 `hardpoints.json`, `manifest.json`. Game side: `assets/ships/drazi_sky_serpent.tres`, `assets/weapons/sky_serpent_gun.tres`,
@@ -380,10 +380,10 @@ drawn by `layouts.sky_serpent()`. Outputs: `drazi_sky_serpent.glb`, its four map
 launches are T17).
 
 - **Reference.** `references/Drazi_Sky_serpant_fighter_50m.stl` at 19.12 m (Q106: the file name's 50 m is stale), mapping
-  `--right=-x --up=+z --aft=+y`, **the bow at the pointed cone** (Q110: the maintainer's stills fly it cone first; T39 had it bulb
+  `--right=-x --up=+z --aft=+y`, **the bow at the pointed cone** (Q112: the maintainer's stills fly it cone first; T39 had it bulb
   first, `+x +z -y`). The authored frame is the reference's ship frame: the cone's tip at z = 0, +z aft, x and y on its box centre;
   `manifest.centroid_offset` is (0, 0.678, 9.49).
-- **Shape** (T92: measured off the STL's own shells, detail included). `tools/refview/sky_serpent_measure.py` reads the
+- **Shape** (T93: measured off the STL's own shells, detail included). `tools/refview/sky_serpent_measure.py` reads the
   reference's shells into `tools/procgen/parts/sky_serpent_data.json` (numbers only; the STL is listed in `docs/third-party.md`):
   14 lofts through half-breadth sections (each station's floor and top, its left and right edges at 16 heights; the round tail bulb
   and the pods through 32 polar reaches) and 62 fittings as boxes and bars. The fuselage in two pieces (the fluted fore piece from
@@ -400,7 +400,7 @@ launches are T17).
   wing root (0.986) and wing (0.991), the pylon (0.97). Left out and why: the cone's last half metre (a section a few pixels
   across), z 4.0 to 5.0 (the reference's rows leak at the dorsal housing's front, 0.75 to 0.86), the pods' bored tails (walls a few
   pixels thick, 0.85 to 0.87). T39's smooth lofts scored 0.70 to 0.97 on the same fuselage stations and 0.37 at the pods' tails.
-  Turned end for end the silhouettes score the same, so the compare cannot tell the bow (Q110).
+  Turned end for end the silhouettes score the same, so the compare cannot tell the bow (Q112).
 - **Hardpoints.** Three `muzzles` `left`, `bottom`, `right` at the pods' pointed fronts along -Z (a gun in each pod, taking turns);
   a `weapons` mount `guns` (kind `gun`, weapon `sky_serpent_gun`), checked against `loadouts.json`; two `pods` `l` and `r`, the main
   at each wing pod's twin nozzles and a retro port under its front; twelve cosmetic `rcs` ports; `nav_lights` past the fins' tips,
@@ -408,7 +408,7 @@ launches are T17).
 - **Collision.** 18 boxes named by part: the fuselage in three, each pod in two, the pylon, each wing in three, each fin.
 - **Chunks.** `hull` (fuselage, antennae), `wing_l`, `wing_r` (a wing with its fin and pod), `pod` (the ventral pod and its
   pylon); `damage_layout` `delta`.
-- **Look** (T92, Q109, from the fighter's own stills in `references/ship references/drazi_sky_serpent/`; judging it is (H)).
+- **Look** (T93, Q111, from the fighter's own stills in `references/ship references/drazi_sky_serpent/`; judging it is (H)).
   `styles/drazi.SKY_SERPENT`: the Drazi pack's satin finish (metal 0.5, roughness 0.42, long plates with a mild tint, little wear,
   the subtle seams after Q69) in a **dusky lilac-grey** (#8E7AAA; panels #80709C, the pylon and frames #4C4458), **rust-red**
   (#7E3426) over the cone ahead of z 4.2 and the pods' first 1.4 m, the pods' points lit pale pink-white (glow 2.0), the twin
@@ -418,7 +418,7 @@ launches are T17).
   sun the hull is mauve to lilac (`Pasted image`, `Pasted image (4)`), under grey light near black with a green cast (`Pasted image
   (3)`), far off a dark lilac-grey (`Pasted image (2)`); `01.jpg` is washed orange; `02.jpg` shows a Drazi capital, not the
   fighter. The game's warm key light turns a neutral mauve taupe, so the base leans blue (rendered about #5A4859). Sheet:
-  `references/screenshots/M10-T92 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build at a
+  `references/screenshots/M10-T93 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build at a
   near angle, the STL's views). Left for (H): the lilac's exact shade, the ports' size and count, the canopy; the reference's small
   fittings (vents, grilles, the pods' rails) are left out.
 - **Budget (Q38, a fighter).** 34 748 triangles of 40 000 (4 536 at T39); 29.3 MB high, 7.3 MB low (the maps are unchanged in size). **Video memory measured** (oscar, Radeon R9 200 /
@@ -447,7 +447,7 @@ launches are T17).
 - **Balance (F1: the Starfuries win 30 to 70 %).** `tests/fixtures/scenarios/sky_serpent_fight.json` at `Engine.time_scale` 1
   (`--fixed-fps 60`, headless), seeds 11 to 20, 300 s, won by more ships left, then more hull: at T03's numbers and the flight above
   the Sky Serpents win 6 of 10 (seeds 13, 14, 16, 17, 18, 19), the Starfuries 4 (40 %, inside the band); no tuning was needed.
-  **T92:** turned cone first (Q110) the Sky Serpents won 8 of 10; with the STL's detail measured in (35.5 t) they win 6 of 10
+  **T93:** turned cone first (Q112) the Sky Serpents won 8 of 10; with the STL's detail measured in (35.5 t) they win 6 of 10
   (seeds 13, 15, 16, 17, 18, 19), the Starfuries 4 (40 %, inside the band); no tuning was needed. The tier term was not refitted.
 - **The fight.** `tests/integration/test_drazi_sky_serpent_fight.gd`: the slow test (seeds 1 to 3, sped up 6x, the tier off as the
   T38 fights) checks both sides land hits and ships are lost; the balance test (in `tests/balance_suite.txt`) flies F1 at time

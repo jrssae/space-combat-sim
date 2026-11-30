@@ -1,10 +1,10 @@
-"""The Drazi texture packs (M10-T39, T92; docs/design-references.md, the Drazi ships).
+"""The Drazi texture packs (M10-T39, T93; docs/design-references.md, the Drazi ships).
 
 ``DRAZI``, the capitals' pack (T29, T30, T59): gunmetal grey plating, satin, with a mild plate-to-plate tint and little wear,
 red-orange rings round the hulls (painted by each generator as bands in ``RING``), dark smoked glass, dark metal nozzles with
 orange-white throats. Read off the show's stills of the Sun-Hawk, whose hull carries the banded rings.
 
-``SKY_SERPENT``, the Sky Serpent fighter's own colours on the same finish (Q109): a dusky lilac-grey hull, a rust-red tail cone and
+``SKY_SERPENT``, the Sky Serpent fighter's own colours on the same finish (Q111): a dusky lilac-grey hull, a rust-red tail cone and
 pod tails (``RUST``), no rings. Read off the maintainer's stills of the fighter (``references/ship references/drazi_sky_serpent/``).
 
 A hull built after Q69, so it wears the subtle seams of every new style. Colours are sRGB as the stills read lit; ``capture_albedo``

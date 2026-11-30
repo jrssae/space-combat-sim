@@ -1,6 +1,6 @@
-"""``drazi_sky_serpent`` (M10-T39, T92): files, the class budget with the half-size low set, the look (Q109: lilac-grey with a
+"""``drazi_sky_serpent`` (M10-T39, T93): files, the class budget with the half-size low set, the look (Q111: lilac-grey with a
 rust-red cone, glowing pod tips and lit ports on the tail bulb, its own colours beside the Drazi capitals' pack), the cone as the
-bow (Q110), the shape against its reference model (the 90 % rule), frames and symmetry, chunks and joints, the hardpoints contract
+bow (Q112), the shape against its reference model (the 90 % rule), frames and symmetry, chunks and joints, the hardpoints contract
 (two engines, three pod guns, the loadout), collision coverage, mass and inertia from the hull, determinism."""
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ class SkySerpentTests(unittest.TestCase):
 
     @unittest.skipUnless(REFERENCE_STL.is_file(), "the reference model is not in this checkout")
     def test_every_part_s_sections_score_ninety_percent_against_the_model(self) -> None:
-        # T92: the silhouettes cannot see a part's shape inside the outline, so each part is cut through as the capitals are.
+        # T93: the silhouettes cannot see a part's shape inside the outline, so each part is cut through as the capitals are.
         import sys
 
         sys.path.insert(0, str(REPO))
@@ -164,7 +164,7 @@ class SkySerpentTests(unittest.TestCase):
         self.assertGreater(pods["pod"][2], pods["pod_r"][2] + 5.0, "the ventral pod sits aft, under the tail bulb")
 
     def test_the_cone_is_the_bow(self) -> None:
-        # Q110: the stills fly it cone first, so the narrow end of the fuselage leads and the guns are at the pods' pointed fronts.
+        # Q112: the stills fly it cone first, so the narrow end of the fuselage leads and the guns are at the pods' pointed fronts.
         body = ss.BODY
         self.assertLess(body[1].half_w, body[-2].half_w, "the cone narrows faster than the tail bulb")
         self.assertEqual(ss.REFERENCE_MAPPING, ("-x", "+z", "+y"))

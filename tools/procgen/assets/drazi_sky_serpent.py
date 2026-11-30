@@ -1,12 +1,12 @@
 """``drazi_sky_serpent``: the Drazi Sky Serpent heavy fighter, a pooled AI fighter (M10-T39, Q106; docs/assets-fighters.md,
-"Sky Serpent"; repainted from its own stills by T92, Q109).
+"Sky Serpent"; repainted from its own stills by T93, Q111).
 
 Composition only: parts from ``parts/sky_serpent.py`` (and the Sentri's span lofts, the Nial's plate) on the fighter's own colours in
 the Drazi texture pack (``styles/drazi.SKY_SERPENT``), the plating drawn by ``layouts.sky_serpent()``, and every output derived
 from the placed parts by the faction fighters' shared writer (``faction_fighter``), so the mesh, the OBJ, the hardpoints and the chunks agree by construction.
 
 The shape is the reference model's (``references/Drazi_Sky_serpant_fighter_50m.stl`` at 19.12 m, Q106: the file name's 50 m is
-stale; never committed), held to the 90 % rule. Its pointed cone is the bow and the round bulb the tail (the maintainer, Q110; T39
+stale; never committed), held to the 90 % rule. Its pointed cone is the bow and the round bulb the tail (the maintainer, Q112; T39
 had them the other way round). Authored frame, metres: the reference's ship frame, the cone's tip at z = 0 and +z aft (Godot's -Z
 forward), x and y on the reference's box centre:
 
@@ -54,7 +54,7 @@ TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
 # The reference model: its file's axes onto (right, up, aft) at T01's length (Q106); the 90 % rule scores against it.
 REFERENCE_LENGTH_M = 19.12
-REFERENCE_MAPPING = ("-x", "+z", "+y")  # the cone is the bow (Q110)
+REFERENCE_MAPPING = ("-x", "+z", "+y")  # the cone is the bow (Q112)
 
 DEFAULT_SPACING_M = 0.06
 BURIED_MARGIN_M = 0.01
@@ -144,7 +144,7 @@ EYE = (0.0, 1.2, 2.6)
 MAIN_R, RETRO_R = 0.35, 0.1
 
 
-# The per-part section check (T92, the 90 % rule's sections for a fighter): (part, axis, value, window (u0, u1, v0, v1)) in the
+# The per-part section check (T93, the 90 % rule's sections for a fighter): (part, axis, value, window (u0, u1, v0, v1)) in the
 # authored frame, scored at SECTION_PIXEL_M. Left out: the cone's last half metre (a section a few pixels across), z 4.0 to 5.0
 # (the reference's rows leak at the dorsal housing's front, so its fill is not its shape) and the pods' last 1.05 m (the bored
 # tails: walls a few pixels thick, 0.85 to 0.87).

@@ -1,4 +1,4 @@
-"""Measure the Sky Serpent's parts off its reference STL into the generator's table (``parts/sky_serpent_data.json``; M10-T92).
+"""Measure the Sky Serpent's parts off its reference STL into the generator's table (``parts/sky_serpent_data.json``; M10-T93).
 
 The reference (``references/Drazi_Sky_serpant_fighter_50m.stl``, gitignored, on the maintainer's machine) is built of separate
 shells: the fuselage in two pieces, its strakes, dorsal housing, ridge, keel and collars, the wings, fins, pylon, three pods and
@@ -25,7 +25,7 @@ from tools.refview.omega_measure import crossings_h, crossings_r, slice_segments
 
 STL = ROOT / "references" / "Drazi_Sky_serpant_fighter_50m.stl"
 OUT = ROOT / "tools" / "procgen" / "parts" / "sky_serpent_data.json"
-MAPPING = ("-x", "+z", "+y")  # the cone is the bow (Q110)
+MAPPING = ("-x", "+z", "+y")  # the cone is the bow (Q112)
 LENGTH_M = 19.12
 LEVELS = 16  # heights a half-breadth section is read at, floor to top
 ANGLES = 2 * LEVELS  # angles a polar section is read at, so both kinds give rings of one size

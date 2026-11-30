@@ -1,7 +1,7 @@
 """Drazi Sky Serpent heavy fighter parts (docs/design-references.md, "Drazi Sky Serpent heavy fighter"; docs/assets-fighters.md,
 "Sky Serpent").
 
-Since T92 every part is a loft measured off the reference's own shells (``tools/refview/sky_serpent_measure.py`` writes
+Since T93 every part is a loft measured off the reference's own shells (``tools/refview/sky_serpent_measure.py`` writes
 ``sky_serpent_data.json``): at each station its floor and top and its left and right edges at fixed heights, so the flutes,
 the strakes, the dorsal housing, the collars and the pods' domes keep the reference's sections, and its small fittings (the gun
 boxes, rails, hatches, the cone's spikes) are boxes and bars over their measured extents. The egg-section stations below (T39)
