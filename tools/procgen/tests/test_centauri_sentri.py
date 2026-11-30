@@ -207,6 +207,20 @@ class SentriTests(unittest.TestCase):
         row = loadout.read()["weapons"]["sentri_gun"]
         self.assertEqual((row["damage"], row["cycle_s"], row["barrels"]), (8, 0.25, 2), "T03's numbers, twin barrels")
 
+    def test_each_gun_has_a_bore_with_a_faintly_glowing_floor_at_its_muzzle(self) -> None:
+        # The maintainer, 2026-11-30: gun muzzles get a modelled bore, the hardpoint at its mouth.
+        depth, radius = st.DEFAULT_SPEC.barrel[0][0], st.DEFAULT_SPEC.barrel[1][1]
+        inner = {st.STYLE.material("bore").name, st.STYLE.material("gun_glow").name}
+        self.assertGreater(st.STYLE.material("gun_glow").emissive_strength, 0.0)
+        for m, side in zip(self.hp["muzzles"], ("l", "r"), strict=True):
+            mesh = next(p.part.mesh for p in self.placed if p.part.name == f"gun_{side}")
+            kinds = [k for k, mat in enumerate(mesh.materials) if mat.name in inner]
+            self.assertEqual(len(kinds), 2, "a dark barrel and its glowing floor")
+            local = mesh.vertices[mesh.faces[np.isin(mesh.face_material, kinds)].reshape(-1)] - np.array(m["position"])
+            self.assertAlmostEqual(float(local[:, 2].min()), 0.0, delta=0.01, msg="the muzzle at the bore's mouth")
+            self.assertAlmostEqual(float(local[:, 2].max()), depth, delta=0.01, msg="its depth behind the muzzle")
+            self.assertAlmostEqual(float(np.hypot(local[:, 0], local[:, 1]).max()), radius, delta=0.005, msg="the muzzle on its axis")
+
     def test_cosmetic_rcs_ports_carry_pilot_terms_and_cover_every_turn(self) -> None:
         rcs = self.hp["rcs"]
         self.assertEqual(len(rcs), 12)

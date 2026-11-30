@@ -2113,6 +2113,15 @@ On top of it:
   `test_centauri_sentri.py` now asserts no gold on the faces and the lattice's gold kept (18 pass; 7 in
   `tests/unit/test_centauri_sentri.gd`). Sheet (oscar GPU): `references/screenshots/M10-T38 Sentri stripes/`. Awaits the
   maintainer's approval, so T38 stays `in progress`.
+- **T38 Frazi and Sentri gun bores (the maintainer approved the gun places, 2026-11-30): awaiting the maintainer's
+  confirmation.** Each barrel's muzzle is bored as the Nial's: a round bore with a dark wall (`bore`) and a faintly glowing floor
+  (`gun_glow`, the throats' colour at 0.8), the face round it chamfered 0.03 m. Frazi: 0.13 m across in the 0.32 m sleeve, 0.30 m
+  deep (the old dish was 0.14 m and 0.06 m); Sentri: 0.11 m across in the 0.28 m tip, 0.30 m deep (was 0.14 m and 0.08 m). The
+  muzzles stay at the bores' mouths (they moved under 1 cm with the centroid), so no balance rerun. 3 344 to 3 408 and 4 954 to
+  5 018 triangles; silhouettes unchanged (Frazi 0.957, 0.965, 0.928; Sentri 0.987, 0.966, 0.962); collision unchanged. The
+  walls made the Sentri 96.7 t (thrusts and torques rescaled, every flight share kept) and the Frazi's inertia 0.3 % larger
+  (torques rescaled). Sheets `references/screenshots/M10 gun bores/frazi_gun_bores.png`, `sentri_gun_bores.png` (oscar GPU).
+  T38 stays `in progress`.
 - **T39 Nial done (2026-11-29; the Sky Serpent remains, so T39 stays in progress).** `minbari_nial` (22.23 m long, 7.68 m
   across, 7.90 m tall; 11 608 triangles), a pooled AI fighter on the Frazi's shared writer: `tools/procgen/assets/minbari_nial.py`,
   `parts/nial.py` (radial lofts, plates and a body of revolution laid out round one axis, three-fold), `styles/minbari_nial.py`,

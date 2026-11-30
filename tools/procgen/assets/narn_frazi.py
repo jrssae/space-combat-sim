@@ -135,9 +135,11 @@ class FraziSpec:
     """Everything else, by its place in the authored frame (starboard where there are two)."""
 
     housing: tuple[tuple[float, float, float], tuple[float, float, float]] = ((0.95, -0.03, 3.3), (2.15, 0.70, 5.45))
-    barrel_at: tuple[float, float, float] = (1.43, 0.35, 0.40)  # the muzzle
-    barrel: tuple[tuple[float, float], ...] = ((0.06, 0.0), (0.06, 0.07), (0.0, 0.07), (0.0, 0.16), (0.6, 0.16), (0.6, 0.12), (2.6, 0.12),
-                                               (2.9, 0.22), (2.95, 0.22), (2.95, 0.0))  # (z behind the muzzle, radius)
+    barrel_at: tuple[float, float, float] = (1.43, 0.35, 0.40)  # the muzzle, at the bore's mouth
+    # (z behind the muzzle, radius): the bore's glowing floor and wall (0.13 m across, 0.3 m deep), the sleeve's chamfered face,
+    # the sleeve, a thin run, a flared foot
+    barrel: tuple[tuple[float, float], ...] = ((0.3, 0.0), (0.3, 0.065), (0.0, 0.065), (0.0, 0.13), (0.03, 0.16), (0.6, 0.16), (0.6, 0.12),
+                                               (2.6, 0.12), (2.9, 0.22), (2.95, 0.22), (2.95, 0.0))
     retro_at: tuple[float, float, float] = (1.98, 0.12, 3.29)
     retro_radius: float = 0.09
     tank_at: tuple[float, float, float] = (1.45, -0.2, 5.4)  # the tank's front on its axis
@@ -156,9 +158,10 @@ DEFAULT_SPEC = FraziSpec()
 
 # --- parts ------------------------------------------------------------------------------------------------------------------
 def _barrel(spec: FraziSpec, style: Style) -> Part:
-    """A barrel along -z from its mount to the muzzle at the origin: a sleeve at the muzzle, a thin run, a flared foot."""
+    """A barrel along -z from its mount to the muzzle at the origin: a bore with a faintly glowing floor in a sleeve at the muzzle,
+    a thin run, a flared foot."""
     profile = list(spec.barrel)
-    materials = [style.material("bore")] * 2 + [style.material("barrel")] * (len(profile) - 3)
+    materials = [style.material("gun_glow"), style.material("bore")] + [style.material("barrel")] * (len(profile) - 3)
     mesh = lathe(profile, 16, materials, creases=set(range(1, len(profile) - 1)))
     length, radius = profile[-1][0], max(r for _, r in profile)
     hit = Collision("capsule", (0.0, 0.0, 0.5 * length), radius=radius, height=length)

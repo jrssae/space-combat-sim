@@ -140,11 +140,12 @@ FAIRING = tuple(OvalStation(*row) for row in (
 class SentriSpec:
     """Everything else, by its place in the authored frame (starboard where there are two)."""
 
-    barrel_at: tuple[float, float, float] = (7.09, 1.21, 6.19)  # the muzzle
+    barrel_at: tuple[float, float, float] = (7.09, 1.21, 6.19)  # the muzzle, at the bore's mouth
     barrel: tuple[tuple[float, float], ...] = (
-        (0.08, 0.0), (0.08, 0.07), (0.0, 0.07), (0.0, 0.14), (0.6, 0.2), (0.8, 0.3), (1.2, 0.36), (2.0, 0.47), (2.25, 0.45), (2.4, 0.39),
-        (3.6, 0.41), (3.8, 0.5), (4.0, 0.64), (4.6, 0.72), (5.58, 0.66), (5.58, 0.0),
-    )  # (z behind the muzzle, radius); the flash suppressor's bulb, the barrel, the breech in the wing  # fmt: skip
+        (0.3, 0.0), (0.3, 0.055), (0.0, 0.055), (0.0, 0.11), (0.03, 0.143), (0.6, 0.2), (0.8, 0.3), (1.2, 0.36), (2.0, 0.47), (2.25, 0.45),
+        (2.4, 0.39), (3.6, 0.41), (3.8, 0.5), (4.0, 0.64), (4.6, 0.72), (5.58, 0.66), (5.58, 0.0),
+    )  # (z behind the muzzle, radius); the bore's glowing floor and wall (0.11 m across, 0.3 m deep), the tip's chamfered face, the
+    # flash suppressor's bulb, the barrel, the breech in the wing  # fmt: skip
     engines_x: tuple[float, float] = (1.05, 2.96)  # inboard, outboard
     engine_y: float = 2.12
     engine_exit_z: float = 21.42
@@ -178,9 +179,9 @@ def _mirrored(stations: tuple[SpanStation, ...]) -> tuple[SpanStation, ...]:
 # --- parts ------------------------------------------------------------------------------------------------------------------
 def _barrel(spec: SentriSpec, style: Style) -> Part:
     """A barrel along -z from its breech to the muzzle at the origin: a slim tip, the flash suppressor's bulb, the barrel, the
-    breech."""
+    breech; a bore with a faintly glowing floor in the tip."""
     profile = list(spec.barrel)
-    materials = [style.material("bore")] * 2 + [style.material("barrel")] * (len(profile) - 3)
+    materials = [style.material("gun_glow"), style.material("bore")] + [style.material("barrel")] * (len(profile) - 3)
     mesh = lathe(profile, 16, materials, creases=set(range(1, len(profile) - 1)))
     length = profile[-1][0]
     hit = Collision("capsule", (0.0, 0.0, 0.5 * length), radius=0.5, height=length)

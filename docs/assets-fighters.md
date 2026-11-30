@@ -25,11 +25,14 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
   (a six-sided loft, its two roof faces glass, its tub running on under the belly to z = 8.3); a gun housing either side with a
   2.95 m barrel and a retro port in its face; a round tank under each wing root; in the aft notch two engine boxes, each with a
   flat oval nozzle, and the spine between them; a hexagonal fin through each aft prong, canted out above the wing and in below
-  (from ahead a shallow ">"). 3 344 triangles.
+  (from ahead a shallow ">"); each barrel's muzzle bored (below). 3 408 triangles.
 - **Fidelity (the 90 % rule).** Top 0.957, side 0.965, front 0.928; length 1.000, width 1.000, height 1.001 of the model's
   (`.venv/bin/python3 -I tools/refview/compare.py references/Narn_Fighter.stl narn_frazi --length 16.8 --right=-x --up=+z
   --aft=+y`; overlays in `references/screenshots/M10-T38 Frazi/compare/`). Fighters need no per-part sections.
-- **Hardpoints.** `muzzles` `left` and `right` at the barrels' tips along -Z (they take turns); a `weapons` mount `guns`
+- **Hardpoints.** `muzzles` `left` and `right` at the barrels' tips along -Z (they take turns). **Each barrel is bored**
+  (2026-11-30): the sleeve's face is chamfered (0.03 m) round a round bore 0.13 m across (about 40 % of the sleeve's 0.32 m) and
+  0.30 m deep, a dark barrel (`bore`) whose floor glows faintly (`gun_glow`, the throats' orange at 0.8); the muzzle sits at the
+  bore's mouth, where it was (it moved under 1 cm with the centroid). A `weapons` mount `guns`
   (kind `gun`, weapon `frazi_gun`, both muzzles), checked against `loadouts.json` by `core/loadout.problems` (the hull tasks'
   check; `fighter_gun` now maps to a `gun` mount); two `pods` `l` and `r`: the main at each oval nozzle's exit, the retro in
   each housing's face; twelve cosmetic `rcs` ports (up, down and outboard at each prong's front, up and down at each wing
@@ -47,13 +50,13 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
   streaks; the subtle seams of every hull after Q69, plates sized for a 17 m hull), two orange-red chevrons across each wing
   root top and belly pointing forward, a dark red band inside the outline's outer edge and on the fins' tips, dark glass,
   dark metal nozzles with orange-white throats, soot behind the nozzles and retro ports. No livery.
-- **Budget (Q38, a fighter).** 3 344 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The
+- **Budget (Q38, a fighter).** 3 408 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The
   low set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar: Radeon R9 200 /
   Tahiti, RADV, `forward_plus`, 1920x1080, the game's scene with and without the model): 29 MB with the high set, about 7 MB
   with the low.
 - **Mass and inertia from the hull.** The hull's area (311 m2) at the Starfury's areal density (its 48 t over its hull's
-  578 m2: 83 kg/m2) gives 25.8 t; the inertia is that mass spread evenly over the visible skin: (383 000, 475 500, 110 200)
-  kg m2. The `ShipSpec` carries both.
+  578 m2: 83 kg/m2) gives 25.8 t; the inertia is that mass spread evenly over the visible skin: (384 100, 476 500, 110 200)
+  kg m2 (the gun bores' walls added 0.3 %; the torques were rescaled with it). The `ShipSpec` carries both.
 - **Flight next to the Starfury's** (Q102: near its acceleration and turn rates, a little heavier to fly and slower to turn,
   retros 50 to 60 % of main):
 
@@ -142,13 +145,16 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
   tapering to a point at the stern), a strut under its nose; a gun barrel each side at x = 7.1 (its muzzle 4 m ahead of the
   leading edge, a flash suppressor's bulb, the breech in the wing) under an oval fairing on the crescent's top; four engine bells
   in the rear bay (x = 1.05 and 2.96), a retro port ahead of each in the leading edge's face; under the root a belly tray on two
-  slanted walls, the gap between them and the crescent open from ahead, as on the reference. 4 954 triangles.
+  slanted walls, the gap between them and the crescent open from ahead, as on the reference; each barrel's muzzle bored (below). 5 018 triangles.
 - **Fidelity (the 90 % rule).** Top 0.987, side 0.965, front 0.962; length 1.000, width 1.000, height 0.999 of the model's
   (`.venv/bin/python3 -I tools/refview/compare.py references/Centari_Sentri_Fighter.stl centauri_sentri --length 22.25 --right=+y
   --up=+z --aft=+x`; overlays in `references/screenshots/M10-T38 Sentri/compare/`). The thin crescent's front view needed the
   sections' top and belly at their extremes over the chord, not their medians, and the belly tray's walls as wedges. Fighters
   need no per-part sections.
-- **Hardpoints.** `muzzles` `left` and `right` at the barrels' tips along -Z, 14.2 m apart (they take turns); a `weapons` mount
+- **Hardpoints.** `muzzles` `left` and `right` at the barrels' tips along -Z, 14.2 m apart (they take turns). **Each barrel is
+  bored** (2026-11-30): the slim tip's face is chamfered (0.03 m) round a round bore 0.11 m across (about 40 % of the tip's
+  0.28 m) and 0.30 m deep, a dark barrel (`bore`) whose floor glows faintly (`gun_glow`, the throats' pink-white at 0.8); the
+  muzzle sits at the bore's mouth, where it was. A `weapons` mount
   `guns` (kind `gun`, weapon `sentri_gun`, both muzzles), checked against `loadouts.json` by `core/loadout.problems`; four
   `pods` `lo`, `li`, `ri`, `ro`, each a bell's exit for the main and a retro port in the leading edge's face; twelve cosmetic
   `rcs` ports (up, down and outboard at the nose, up and down near each horn's tip, outboard at the rear bay's corners) whose
@@ -169,23 +175,24 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
   the gold stripes across the faces went, neither the show nor the fan renders have them); the leading edge's face a row of dark
   bays framed in gold-bronze (#A67C3A), the ribs its posts, the reference's box frames; dark glass, dark metal bells with the Centauri
   drives' pink-white throats, soot behind the bells and round the retro ports. No livery.
-- **Budget (Q38, a fighter).** 4 954 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The
+- **Budget (Q38, a fighter).** 5 018 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The
   low set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar, `forward_plus`, the
   look scene with and without the ship): 30 MB with the high set on the Radeon R9 200 (Tahiti, RADV); 29 MB high and 7 MB low on
   llvmpipe.
 - **Mass and inertia from the hull** (as the Frazi's). The hull's area (1 164 m2) at the Starfury's areal density gives
-  96.6 t, twice the Starfury's 48 t: the crescent is 36 m across and up to 2 m thick. The inertia is that mass spread evenly over
-  the visible skin: (2 471 800, 9 821 000, 8 627 300) kg m2. The `ShipSpec` carries both; thrust and torques are set from them,
+  96.7 t (96.6 t before the gun bores' walls), twice the Starfury's 48 t: the crescent is 36 m across and up to 2 m thick. The
+  inertia is that mass spread evenly over the visible skin: (2 474 600, 9 831 400, 8 636 300) kg m2; the thrusts and torques were
+  rescaled with the bores so every flight figure stays the same share of the Starfury's. The `ShipSpec` carries both; thrust and torques are set from them,
   so it flies to its accelerations, not its weight.
 - **Flight next to the Starfury's and the Frazi's** (Q102: near the Starfury's acceleration and turn rates, nimbler, retros 50 to
   60 % of main):
 
   | | Sentri | Starfury | Frazi |
   |---|---|---|---|
-  | mass | 96.6 t | 48 t | 25.8 t |
-  | main thrust | 4 x 724.5 kN: 30 m/s2 (100 %) | 4 x 360 kN: 30 m/s2 | 2 x 348.3 kN: 27.0 m/s2 (90 %) |
-  | retro thrust | 4 x 398.5 kN: 16.5 m/s2 (55 % of main) | 30 m/s2 (100 %) | 14.9 m/s2 (55 % of main) |
-  | lateral RCS | 1 449 kN: 15 m/s2 | 720 kN: 15 m/s2 | 348.3 kN: 13.5 m/s2 |
+  | mass | 96.7 t | 48 t | 25.8 t |
+  | main thrust | 4 x 725.3 kN: 30 m/s2 (100 %) | 4 x 360 kN: 30 m/s2 | 2 x 348.3 kN: 27.0 m/s2 (90 %) |
+  | retro thrust | 4 x 398.9 kN: 16.5 m/s2 (55 % of main) | 30 m/s2 (100 %) | 14.9 m/s2 (55 % of main) |
+  | lateral RCS | 1 450.5 kN: 15 m/s2 | 720 kN: 15 m/s2 | 348.3 kN: 13.5 m/s2 |
   | turn-in (pitch, yaw, roll) | 1.80, 1.80, 3.61 rad/s2 (115 %) | 1.57, 1.57, 3.14 rad/s2 | 1.33, 1.33, 2.67 rad/s2 (85 %) |
   | top rates | 66, 66, 99 deg/s (110 %) | 60, 60, 90 deg/s | 54, 54, 81 deg/s |
   | fuel | 58 t (ten minutes of mains) | 28.8 t | 13.9 t |

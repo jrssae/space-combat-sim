@@ -21,6 +21,7 @@ CHEVRON = 0xD24A1E  # the orange-red chevrons
 TRIM = 0x6A1B17  # the dark red trim along the edges
 PAINT = {"hull": 0xD2D3CE, "hull_panel": 0xB8BAB4, "hull_dark": 0x4C4F4D, "stripe": CHEVRON}
 PLATE_TONE = 0.07  # how far plate to plate the paint's value wanders
+GUN_GLOW_STRENGTH = 0.8  # the faint light on each gun bore's floor, the throats' orange
 
 
 def _frazi() -> Style:
@@ -30,6 +31,7 @@ def _frazi() -> Style:
         materials[role] = replace(materials[role], name=materials[role].name.replace("nr_", "fz_"), albedo=capture_albedo(colour))
     materials["canopy_glass"] = Material("fz_canopy", capture_albedo(0x1A2420), metallic=0.3, roughness=0.15)
     materials["nozzle_throat"] = replace(materials["nozzle_throat"], name="fz_nozzle_throat", emissive=_lin(0xFFB070), emissive_strength=4.0)
+    materials["gun_glow"] = Material("fz_gun_glow", capture_albedo(0x141413), emissive=_lin(0xFFB070), emissive_strength=GUN_GLOW_STRENGTH)
     return replace(NARN, name="narn_frazi", materials=materials, panel_size_m=0.7, panel_line_width_m=0.03, panel_tint_jitter=0.07,
                    seam_depth=SEAM_DEPTH_SHARE, seam_width=SEAM_WIDTH_SHARE, panel_line_darkness=SEAM_LINE_DARKNESS,
                    extra={**NARN.extra, "streak_length_m": 0.2})
@@ -37,4 +39,4 @@ def _frazi() -> Style:
 
 FRAZI = _frazi()
 
-__all__ = ["CHEVRON", "FRAZI", "PAINT", "PLATE_TONE", "TRIM"]
+__all__ = ["CHEVRON", "FRAZI", "GUN_GLOW_STRENGTH", "PAINT", "PLATE_TONE", "TRIM"]
