@@ -25,7 +25,8 @@ from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
 from tools.procgen.parts.sky_serpent import lean
-from tools.procgen.styles.drazi import DRAZI, LILAC, RUST
+from tools.procgen.styles.drazi import DRAZI, LILAC, RUST, TIP_GLOW_SRGB
+from tools.procgen.styles.ea_civilian import lin
 
 REPO = Path(__file__).resolve().parents[3]
 REFERENCE_STL = REPO / "references" / "Drazi_Sky_serpant_fighter_50m.stl"  # gitignored; the file name's 50 m is stale (Q106)
@@ -108,8 +109,12 @@ class SkySerpentTests(unittest.TestCase):
         for name in ("pod", "pod_r", "pod_l", "body"):
             self.assertFalse(any(m.kind == "band" for m in marks[name]), f"{name} wears no rings")
             self.assertTrue(any(m.kind == "paint" and m.colour == rust for m in marks[name]), f"{name} has its rust-red point")
-        for name in ("pod", "pod_r", "pod_l", "body_aft"):
-            self.assertTrue(any(m.kind == "windows" for m in marks[name]), f"{name} carries its glow")
+        self.assertTrue(any(m.kind == "windows" for m in marks["body_aft"]), "the tail bulb's lit ports")
+        glow = ss.STYLE.material("gun_glow")
+        self.assertEqual(glow.emissive, lin(TIP_GLOW_SRGB), "the pods' pale tips: their guns' bores glow")
+        for name in ("pod", "pod_r", "pod_l"):
+            self.assertFalse(any(m.kind == "windows" for m in marks[name]), f"{name}: one glow, the bore's floor")
+            self.assertIn(glow.name, {m.name for m in next(p.part.mesh for p in self.placed if p.part.name == name).materials})
         self.assertTrue(any(m.kind == "paint" and m.colour != rust for m in marks["body"]), "the canopy")
 
     def test_invalid_options_are_refused(self) -> None:
@@ -171,6 +176,18 @@ class SkySerpentTests(unittest.TestCase):
         for m in self.hp["muzzles"]:
             pod = next(p for p in self.placed if p.part.name == {"left": "pod_l", "bottom": "pod", "right": "pod_r"}[m["name"]])
             self.assertAlmostEqual(self.authored(m["position"])[2], float(pod.part.mesh.vertices[:, 2].min()) + self.offset[2], delta=0.01)
+
+    def test_each_pod_s_gun_is_bored_its_muzzle_at_the_mouth(self) -> None:
+        # The maintainer, 2026-11-30: gun muzzles get a modelled bore, the hardpoint at its mouth.
+        inner = {ss.STYLE.material("bore").name, ss.STYLE.material("gun_glow").name}
+        for m in self.hp["muzzles"]:
+            mesh = next(p.part.mesh for p in self.placed if p.part.name == {"left": "pod_l", "bottom": "pod", "right": "pod_r"}[m["name"]])
+            kinds = [k for k, mat in enumerate(mesh.materials) if mat.name in inner]
+            self.assertEqual(len(kinds), 2, "a dark barrel and its glowing floor")
+            local = mesh.vertices[mesh.faces[np.isin(mesh.face_material, kinds)].reshape(-1)] - np.array(m["position"])
+            self.assertAlmostEqual(float(local[:, 2].min()), 0.0, delta=0.01, msg="the muzzle at the bore's mouth")
+            self.assertAlmostEqual(float(local[:, 2].max()), ss.GUN_BORE_DEPTH_M, delta=0.01, msg="its depth behind the muzzle")
+            self.assertAlmostEqual(float(np.hypot(local[:, 0], local[:, 1]).max()), ss.GUN_BORE_R, delta=0.005, msg="the muzzle on its axis")
 
     # --- frames, symmetry, chunks --------------------------------------------------------------------------
     def test_the_samples_are_centred_and_the_aabb_is_the_hulls(self) -> None:

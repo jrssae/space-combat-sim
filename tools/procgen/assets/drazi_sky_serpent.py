@@ -41,10 +41,10 @@ from ..parts.frazi import retro_port
 from ..parts.nial import plate
 from ..parts.propulsion import pilot_tags
 from ..parts.sentri import SpanStation, span_boxes
-from ..parts.sky_serpent import (LEAN_TOL_M, EggStation, Hidden, bored_pod, egg_boxes, fittings, lean, measured, measured_loft, measured_rings,
+from ..parts.sky_serpent import (LEAN_TOL_M, EggStation, Hidden, bored_pod, egg_boxes, fittings, gun_mouth, lean, measured, measured_loft, measured_rings,
                                  measured_solid, ring_boxes, shifted)
 from ..styles import Style
-from ..styles.drazi import PORT_GLOW_SRGB, RUST, SKY_SERPENT, TIP_GLOW_SRGB
+from ..styles.drazi import PORT_GLOW_SRGB, RUST, SKY_SERPENT
 from ..styles.ea_civilian import lin
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
@@ -108,11 +108,14 @@ WING_POD = (4.514, 1.775, 2.78)
 BORE_DX = 0.326  # the twin drive bores either side of a pod's centre, sunk into its blunt tail
 BORE_R = 0.25
 BORE_FROM = 9.72  # from the pod's front
-# The paint the stills show: the cone rust-red back to CONE_Z, each pod's first POD_TIP_M rust-red behind a pale glowing tip, two
-# rows of lit ports on each flank of the tail bulb.
+# Each pod's gun: a round bore in its pointed front's face (0.57 m by 0.30 m, already blunt), a dark barrel whose floor carries the
+# pale glow T93 painted over the whole tip; the muzzle sits at the bore's mouth.
+GUN_BORE_R = 0.11
+GUN_BORE_DEPTH_M = 0.3
+# The paint the stills show: the cone rust-red back to CONE_Z, each pod's first POD_TIP_M rust-red round its gun's glowing bore,
+# two rows of lit ports on each flank of the tail bulb.
 CONE_Z = 4.2
 POD_TIP_M = 1.4
-TIP_STRENGTH = 2.0
 PORTS = ((16.8, 0.75), (2.4, 0.9), (0.6, 0.45), (0.44, 0.34))  # centre (z, y), size, pitch, port: metres along z and y
 PORT_STRENGTH = 3.0
 PORTS_LIT = 0.85
@@ -173,10 +176,14 @@ SECTION_PLANES = (
 
 # --- parts ------------------------------------------------------------------------------------------------------------------
 def _pod(style: Style, name: str, at: tuple[float, float, float], shell: str, hidden: Hidden, tol: float | None) -> Part:
-    """A gun pod (the measured ``shell``), its gun in the pointed front and its twin drive bores glowing in the blunt tail."""
+    """A gun pod (the measured ``shell``), its gun's bore in the pointed front and its twin drive bores glowing in the blunt tail."""
     x, y, z = at
     rings = lean(measured_rings(shell)[1], 2, hidden, tol)
-    mesh = bored_pod(rings, BORE_DX, BORE_R, z + BORE_FROM, style.material("hull"), style.material("nozzle"), style.material("nozzle_throat"))
+    hull = style.material("hull")
+    mesh = Mesh.concatenate([
+        bored_pod(rings, BORE_DX, BORE_R, z + BORE_FROM, hull, style.material("nozzle"), style.material("nozzle_throat"), open_front=True),
+        gun_mouth(rings[0], (x, y), GUN_BORE_R, GUN_BORE_DEPTH_M, hull, style.material("bore"), style.material("gun_glow")),
+    ])
     front, tail = float(rings[0][0, 2]), float(rings[-1][0, 2])
     anchors = {"muzzle": Anchor((x, y, front), (0.0, 0.0, -1.0)), "rear": Anchor((x, y, tail), (0.0, 0.0, 1.0))}
     return Part(name, mesh, anchors, egg_boxes(shifted(POD, z, y), ((0, 7), (7, 12)), "", x))
@@ -351,17 +358,9 @@ def _ahead_of(z0: float):
     return lambda q, n: np.clip((z0 - q[:, 2]) / 0.05, 0.0, 1.0)
 
 
-def _pod_tip(name: str, front: np.ndarray) -> Marking:
-    """The pale glow on a pod's pointed front, as the stills show the pods' lit tips."""
-    pitch = np.array((2.0, 2.0))
-    corner = front - np.array((0.5 * pitch[0], 0.5 * pitch[1], 0.0))  # one port cell centred on the tip
-    return Marking.windows(name, corner, (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, -1.0), 2.0 * pitch, pitch, (1.2, 0.7),
-                           lin(TIP_GLOW_SRGB), TIP_STRENGTH, lit=1.0)
-
-
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
     """What the maps paint on each part beyond its plating (centred frame), as the Sky Serpent's stills show it: the rust-red
-    cone with its canopy, the pods' rust-red fronts round their glowing tips, the tail bulb's lit ports, soot behind the drive."""
+    cone with its canopy, the pods' rust-red fronts (their guns' bores glow), the tail bulb's lit ports, soot behind the drive."""
     off = np.asarray(offset, dtype=float)
     rust, glass = capture_albedo(RUST), STYLE.material("canopy_glass").albedo
     out: dict[str, tuple[Marking, ...]] = {}
@@ -370,7 +369,7 @@ def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Ma
         name = p.part.name
         if name in ("pod", "pod_r", "pod_l"):
             front = p.part.anchor("muzzle").position
-            marks = [Marking.paint(name, tuple(rust), _ahead_of(float(front[2]) + POD_TIP_M)), _pod_tip(name, front)]
+            marks = [Marking.paint(name, tuple(rust), _ahead_of(float(front[2]) + POD_TIP_M))]
             if "main" in p.part.anchors:
                 main = p.part.anchor("main")
                 marks.append(Marking.soot(name, main.position, main.direction, 0.45, 0.5, 0.6))
@@ -491,5 +490,5 @@ def build(ctx: BuildContext) -> AssetOutputs:
                          lambda chunks: hardpoints(placed, offset, chunks, spacing, skin))
 
 
-__all__ = ["ASSET_ID", "BODY", "SECTION_PIXEL_M", "SECTION_PLANES", "CHUNK_ORDER", "GENERATOR_VERSION", "MUZZLE_ORDER", "POD", "REFERENCE_LENGTH_M", "REFERENCE_MAPPING",
-           "STYLE", "VENTRAL_POD", "WING_POD", "build", "build_parts", "chunk_of", "hardpoints", "markings_for", "placed_parts"]
+__all__ = ["ASSET_ID", "BODY", "SECTION_PIXEL_M", "SECTION_PLANES", "CHUNK_ORDER", "GENERATOR_VERSION", "GUN_BORE_DEPTH_M", "GUN_BORE_R", "MUZZLE_ORDER",
+           "POD", "REFERENCE_LENGTH_M", "REFERENCE_MAPPING", "STYLE", "VENTRAL_POD", "WING_POD", "build", "build_parts", "chunk_of", "hardpoints", "markings_for", "placed_parts"]

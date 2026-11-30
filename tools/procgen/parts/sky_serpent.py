@@ -270,14 +270,20 @@ def _reach(poly: np.ndarray, c: np.ndarray, angles: np.ndarray) -> np.ndarray:
 
 
 def bored_pod(rings: Sequence[np.ndarray], bore_dx: float, bore_r: float, bore_from: float, hull: Material, wall: Material,
-              floor: Material, sides: int = 16) -> Mesh:
+              floor: Material, sides: int = 16, open_front: bool = False) -> Mesh:
     """A pod's measured skin with its twin drive bores sunk into the tail: closed up to the bores' floor (which glows), then an open
-    housing, the two bores' walls and the tail's end face round them."""
+    housing, the two bores' walls and the tail's end face round them. ``open_front``: no face on the front, where a gun's bore
+    (``gun_mouth``) goes in."""
     z = np.array([float(r[0, 2]) for r in rings])
     k = int(np.searchsorted(z, bore_from))
     f = (bore_from - z[k - 1]) / (z[k] - z[k - 1])
     start = (1.0 - f) * rings[k - 1] + f * rings[k]
     fore = outward(section_loft([*rings[:k], start], [hull] * len(start), floor, creases=[]))
+    if open_front:
+        n = len(start)
+        first_cap = 2 * n * k  # section_loft's faces: the tube's, then the front cap's n, then the back cap's
+        index = np.arange(fore.face_count)
+        fore = fore.face_subset((index < first_cap) | (index >= first_cap + n))
     housing = [start, *rings[k:]]
     centre = housing[-1].mean(axis=0)
     shell = np.concatenate([_band(a, b, centre, True) for a, b in zip(housing[:-1], housing[1:], strict=True)])
@@ -302,6 +308,41 @@ def bored_pod(rings: Sequence[np.ndarray], bore_dx: float, bore_r: float, bore_f
     return Mesh.concatenate([fore, _soup(pieces)])
 
 
+def gun_mouth(face: np.ndarray, axis: Sequence[float], bore_r: float, depth: float, hull: Material, wall: Material,
+              floor: Material, sides: int = 16) -> Mesh:
+    """A gun's bore in a pod's front ``face`` (a ring at one z, round the gun's ``axis`` (x, y)): the face round the mouth, a dark
+    barrel ``depth`` deep and its glowing floor. The face zips the bore's few points onto the ring's many, so it stays lean."""
+    c = np.asarray(axis, dtype=float)
+    ring = np.asarray(face, dtype=float)
+    z0 = float(ring[0, 2])
+    phi = np.unwrap(np.arctan2(ring[:, 1] - c[1], ring[:, 0] - c[0]))
+    if phi[-1] < phi[0]:
+        ring, phi = ring[::-1], phi[::-1]
+    psi = phi[0] + 2.0 * np.pi * np.arange(sides) / sides
+    circle = lambda zz: np.column_stack([c[0] + bore_r * np.cos(psi), c[1] + bore_r * np.sin(psi), np.full(sides, zz)])  # noqa: E731
+    mouth, m = circle(z0), len(ring)
+    front, i, j = [], 0, 0
+    while i < m or j < sides:  # walk both loops by angle, each step a triangle
+        next_out = phi[i + 1] if i + 1 < m else phi[0] + 2.0 * np.pi
+        if j < sides and (i == m or psi[j] + np.pi / sides < next_out):
+            front.append([ring[i % m], mouth[j], mouth[(j + 1) % sides]])
+            j += 1
+        else:
+            front.append([ring[i % m], mouth[j % sides], ring[(i + 1) % m]])
+            i += 1
+    front = np.array(front)
+    n = np.cross(front[:, 1] - front[:, 0], front[:, 2] - front[:, 0])
+    front[n[:, 2] > 0] = front[n[:, 2] > 0][:, ::-1]  # the face looks forward
+    centre = np.array([*c, z0])
+    tube = _band(mouth, circle(z0 + depth), centre, False)
+    back = circle(z0 + depth)
+    k = np.roll(np.arange(sides), -1)
+    base = np.stack([np.repeat([[*c, z0 + depth]], sides, axis=0), back, back[k]], axis=1)
+    n = np.cross(base[:, 1] - base[:, 0], base[:, 2] - base[:, 0])
+    base[n[:, 2] > 0] = base[n[:, 2] > 0][:, ::-1]  # the floor looks out of the mouth
+    return _soup([(front, hull, front[:, :, :2]), (tube, wall, round_uv(tube, centre)), (base, floor, base[:, :, :2])])
+
+
 def ring_boxes(rings: Sequence[np.ndarray], cuts: Sequence[float], name: str) -> list[Collision]:
     """Collision boxes round a lofted z-shell, one a run of its stations between ``cuts`` (z)."""
     z = np.array([float(r[0, 2]) for r in rings])
@@ -320,5 +361,5 @@ def fittings(material: Material, boxes: Sequence[Sequence[float]], name: str) ->
     return Part(name, _soup([(t, material, flat_uv(t)) for t in each]))
 
 
-__all__ = ["DATA", "bored_pod", "EGG_POINTS", "EggStation", "egg_boxes", "egg_loft", "fittings", "Hidden", "LEAN_TOL_M", "lean", "measured",
-           "measured_loft", "measured_solid", "measured_rings", "ring_boxes", "shifted"]
+__all__ = ["DATA", "bored_pod", "EGG_POINTS", "EggStation", "egg_boxes", "egg_loft", "fittings", "gun_mouth", "Hidden", "LEAN_TOL_M", "lean",
+           "measured", "measured_loft", "measured_solid", "measured_rings", "ring_boxes", "shifted"]

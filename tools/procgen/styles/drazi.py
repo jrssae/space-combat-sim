@@ -29,7 +29,8 @@ LILAC_PANEL = 0x80709C
 LILAC_DARK = 0x4C4458  # the dark violet-grey of its pylon, frames and shadowed hull
 RUST = 0x7E3426  # its tail cone and pod tails
 PORT_GLOW_SRGB = 0xFFA060  # the lit ports in its nose
-TIP_GLOW_SRGB = 0xFFC8B4  # its pod tails' pale pink-white glow
+TIP_GLOW_SRGB = 0xFFC8B4  # the pale pink-white glow in its pods' gun bores
+TIP_GLOW_STRENGTH = 2.0
 
 
 def _drazi() -> Style:
@@ -68,6 +69,7 @@ def _sky_serpent() -> Style:
         "hull_dark": dark,
         "stripe": Material("ss_stripe", capture_albedo(RUST), paneled=True, metallic=0.3, roughness=0.5),
         "canopy_frame": dark,
+        "gun_glow": Material("ss_gun_glow", capture_albedo(0x141413), emissive=lin(TIP_GLOW_SRGB), emissive_strength=TIP_GLOW_STRENGTH),
     }
     return dataclasses.replace(DRAZI, name="drazi_sky_serpent", materials=materials)
 
@@ -75,4 +77,4 @@ def _sky_serpent() -> Style:
 DRAZI = _drazi()
 SKY_SERPENT = _sky_serpent()
 
-__all__ = ["DRAZI", "GLOW_SRGB", "GUNMETAL", "LILAC", "PORT_GLOW_SRGB", "RING", "RING_DARK", "RUST", "SKY_SERPENT", "TIP_GLOW_SRGB"]
+__all__ = ["DRAZI", "GLOW_SRGB", "GUNMETAL", "LILAC", "PORT_GLOW_SRGB", "RING", "RING_DARK", "RUST", "SKY_SERPENT", "TIP_GLOW_SRGB", "TIP_GLOW_STRENGTH"]

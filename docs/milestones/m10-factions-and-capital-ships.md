@@ -2754,6 +2754,15 @@ On top of it:
   rerun. Sheet (wireframe and shaded, flat colour, three-quarter, side, top):
   `references/screenshots/M10-T94 Sky Serpent thinned/sky_serpent_thinned_wire_shaded.png`. Open for the maintainer: the look (H),
   the strakes' edge reads a little softer.
+- **Sky Serpent gun bores (the maintainer approved the gun places, 2026-11-30): awaiting the maintainer's confirmation.** Each
+  pod's measured front face (0.57 m by 0.30 m, already blunt, so not cut further) carries a round bore 0.22 m across and 0.30 m
+  deep (`sky_serpent.gun_mouth`; the pod's front cap dropped, `bored_pod(open_front=True)`): a dark wall and a floor that now
+  carries T93's pale pink-white tip glow (`gun_glow`, `TIP_GLOW_SRGB` at 2.0). The painted glow over the whole tip
+  (`_pod_tip`) is gone, so there is one glow, not two. Kept lean: 16 sides zipped onto the face's 32 points, 64 triangles a
+  pod, 14 658 to 14 850 (bar 15 000). Silhouettes 0.994, 0.989, 0.968 unchanged; 28 of the 29 sections unchanged, the pylon's
+  (x = 0, through the ventral pod's bore) 0.971 to 0.967. Muzzles stay at the mouths (moved under 1 cm with the centroid), so
+  no balance rerun; collision unchanged. The walls made it 35.6 t (thrusts, torques and fuel rescaled, every flight share kept).
+  Sheet `references/screenshots/M10 gun bores/sky_serpent_gun_bores.png` (oscar GPU). T94 stays `in progress`.
 
 ### M10-T48 Integration, full suite, docs and acceptance
 

@@ -417,24 +417,30 @@ launches are T17).
   and the pods through 32 polar reaches) and 62 fittings as boxes and bars. The fuselage in two pieces (the fluted fore piece from
   the cone, the tail bulb), a strake down each flank (an open sheet, filled in to the fuselage), the dorsal housing, deck, ridge,
   keel, two collars, the gull wings and fins, the pylon, and three pods (x +-4.51, y +1.78, from z 2.81; the ventral one y -1.78,
-  from z 8.37): the gun in each pointed front, twin drive bores (0.25 m, 0.326 m either side) sunk 1.05 m into each blunt tail,
+  from z 8.37): the gun bored into each pointed front (below), twin drive bores (0.25 m, 0.326 m either side) sunk 1.05 m into each blunt tail,
   their floors glowing. Fittings: the gun boxes on the pods' fronts, rails and hatches at their tails, the twin-hole boxes round
   the bulb, the cone's spikes, vents and grilles. The T39 egg-section tables stay only for the fuselage's and pods' collision
   boxes. **Thinned (T94):** the mesh lofts a lean subset of the table (`sky_serpent.lean`): a station or ring point goes where the
   rest stands in for it within 1 cm (`LEAN_TOL_M`; `LEAN_TOLS`: 2 cm on the fin, collars, keel, ridge, deck and pylon, 1.5 cm on
   the wing, 0.6 cm on the tail bulb and strakes, whose last fuselage section is small), a miss not counting where both lie 3 cm
-  inside another shell. 14 658 triangles (34 748 at T93): the lofts 33 328 to 13 238, the 62 fittings unchanged (1 420). The
-  burial tests, collision boxes, mass and frame stay the full table's (`placed_parts`).
+  inside another shell. 14 658 triangles (34 748 at T93): the lofts 33 328 to 13 238, the 62 fittings unchanged (1 420); the gun
+  bores (2026-11-30) brought it to 14 850. The burial tests, collision boxes, mass and frame stay the full table's (`placed_parts`).
 - **Fidelity (the 90 % rule).** Silhouettes: top 0.994, side 0.987, front 0.966; length 0.999, width 0.997, height 1.000 of the
   model's (`.venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_50m.stl drazi_sky_serpent --length
   19.12 --right=-x --up=+z --aft=+y`). **Sections per part** (`SECTION_PLANES`, 4 cm pixels, each IoU >= 0.90, checked by the
   Python test): the fuselage at 17 stations (0.92 to 0.995), the spine (0.984), each pod kind at four stations (0.95 to 0.99), the
   wing root (0.986) and wing (0.991), the pylon (0.97). Thinned (T94): silhouettes 0.994, 0.989, 0.968; sections 0.916 to 0.993,
-  none more than 0.007 below T93's. Left out and why: the cone's last half metre (a section a few pixels
+  none more than 0.007 below T93's. Bored guns (2026-11-30): silhouettes 0.994, 0.989, 0.968 and 28 of the 29 sections
+  unchanged; the pylon's cut (x = 0) runs through the ventral pod's bore, 0.971 to 0.967. Left out and why: the cone's last half metre (a section a few pixels
   across), z 4.0 to 5.0 (the reference's rows leak at the dorsal housing's front, 0.75 to 0.86), the pods' bored tails (walls a few
   pixels thick, 0.85 to 0.87). T39's smooth lofts scored 0.70 to 0.97 on the same fuselage stations and 0.37 at the pods' tails.
   Turned end for end the silhouettes score the same, so the compare cannot tell the bow (Q112).
-- **Hardpoints.** Three `muzzles` `left`, `bottom`, `right` at the pods' pointed fronts along -Z (a gun in each pod, taking turns);
+- **Hardpoints.** Three `muzzles` `left`, `bottom`, `right` at the pods' pointed fronts along -Z (a gun in each pod, taking turns).
+  **Each pod's gun is bored** (2026-11-30): the front's measured face (0.57 m by 0.30 m, already blunt, so no further cut) carries
+  a round bore 0.22 m across (about 40 % of its width) and 0.30 m deep, a dark barrel (`bore`) whose floor carries the pale
+  pink-white glow T93 painted over the whole tip (`gun_glow`, glow 2.0; the tip's painted glow is gone, so there is one glow, not
+  two). Lean: 16 sides zipped onto the face's 32 points, 64 triangles a pod (`sky_serpent.gun_mouth`). The muzzle sits at the
+  bore's mouth, where it was (it moved under 1 cm with the centroid);
   a `weapons` mount `guns` (kind `gun`, weapon `sky_serpent_gun`), checked against `loadouts.json`; two `pods` `l` and `r`, the main
   at each wing pod's twin nozzles and a retro port under its front; twelve cosmetic `rcs` ports; `nav_lights` past the fins' tips,
   on the spine, a lamp over it, the cabin glow at the eye under the canopy on the cone; the centre of mass on the drive's line.
@@ -444,7 +450,7 @@ launches are T17).
 - **Look** (T93, Q111, from the fighter's own stills in `references/ship references/drazi_sky_serpent/`; judging it is (H)).
   `styles/drazi.SKY_SERPENT`: the Drazi pack's satin finish (metal 0.5, roughness 0.42, long plates with a mild tint, little wear,
   the subtle seams after Q69) in a **dusky lilac-grey** (#8E7AAA; panels #80709C, the pylon and frames #4C4458), **rust-red**
-  (#7E3426) over the cone ahead of z 4.2 and the pods' first 1.4 m, the pods' points lit pale pink-white (glow 2.0), the twin
+  (#7E3426) over the cone ahead of z 4.2 and the pods' first 1.4 m, the pods' gun bores' floors lit pale pink-white (glow 2.0; T93 painted the whole point), the twin
   nozzles' throats orange, two rows of lit orange ports on each flank of the tail bulb (glow 3.0, 85 % lit), the canopy dark smoked
   glass on the cone's top (z 2.0 to 3.4). No rings: T39's red-orange rings came from the Drazi capitals' stills and no Sky Serpent
   still shows them (the capitals' `DRAZI` pack keeps them). Read across the stills, allowing for each shot's light: under a warm
@@ -454,23 +460,24 @@ launches are T17).
   `references/screenshots/M10-T93 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build at a
   near angle, the STL's views). Left for (H): the lilac's exact shade, the ports' size and count, the canopy; the reference's small
   fittings (vents, grilles, the pods' rails) are left out.
-- **Budget (Q38, a fighter).** 14 658 triangles of 40 000 (34 748 at T93, 4 536 at T39); 29.3 MB high, 7.3 MB low (the maps are unchanged in size). **Video memory measured** (oscar, Radeon R9 200 /
+- **Budget (Q38, a fighter).** 14 850 triangles of 40 000 (14 658 before the gun bores, 34 748 at T93, 4 536 at T39); 29.3 MB high, 7.3 MB low (the maps are unchanged in size). **Video memory measured** (oscar, Radeon R9 200 /
   Tahiti, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB high, 8 MB low.
 - **Mass and inertia from the hull.** The showing skin (about 427 m2: the measured shells overlap, so `visible_area` counts the
   kept surface samples, not every shell's area; `faction_fighter.mass_properties` takes it) at the Starfury's areal density gives
-  35.5 t (33.2 t at T39); inertia (791 400, 983 200, 381 300) kg m2. Since T94 they come from the full table's skin, not the lean
-  mesh (whose skin is 1.3 m2 smaller), so they are T93's to the kilogram.
+  35.6 t (35.5 t before the gun bores' walls, 33.2 t at T39); inertia (793 200, 985 900, 382 700) kg m2; the thrusts and torques
+  were rescaled with the bores so every flight figure stays the same share of the Starfury's. Since T94 they come from the full
+  table's skin, not the lean mesh (whose skin is 1.3 m2 smaller).
 - **Flight next to the Starfury's** (Q106: heavier to fly and slower to turn, retros 50 to 60 % of main):
 
   | | Sky Serpent | Starfury |
   |---|---|---|
-  | mass | 35.5 t | 48 t |
-  | main thrust | 2 x 448.2 kN: 27 m/s2 (90 %) | 4 x 360 kN: 30 m/s2 |
-  | retro thrust | 2 x 246.5 kN: 14.9 m/s2 (55 % of main) | 30 m/s2 (100 %) |
-  | lateral RCS | 448.2 kN: 13.5 m/s2 | 720 kN: 15 m/s2 |
+  | mass | 35.6 t | 48 t |
+  | main thrust | 2 x 449.5 kN: 27 m/s2 (90 %) | 4 x 360 kN: 30 m/s2 |
+  | retro thrust | 2 x 247.2 kN: 14.9 m/s2 (55 % of main) | 30 m/s2 (100 %) |
+  | lateral RCS | 449.5 kN: 13.5 m/s2 | 720 kN: 15 m/s2 |
   | turn-in (pitch, yaw, roll) | 1.33, 1.33, 2.67 rad/s2 (85 %) | 1.57, 1.57, 3.14 rad/s2 |
   | top rates | 54, 54, 81 deg/s (90 %) | 60, 60, 90 deg/s |
-  | fuel | 17.9 t (ten minutes of mains) | 28.8 t |
+  | fuel | 18.0 t (ten minutes of mains) | 28.8 t |
   | hull | 300 (T03) | 300 |
   | gun | 11 a bolt (T03), three guns taking turns every 0.1 s, 36.7/s sustained | 10 every 0.125 s, about 36/s sustained |
 
