@@ -2105,6 +2105,13 @@ On top of it:
 - **T38 and T39 reopened (maintainer, 2026-11-30): awaiting the maintainer's confirmation.** A fighter is complete only when the
   maintainer has confirmed it (docs/howto-faction-fighter.md, step 11); both rows stay `in progress` until the maintainer approves
   the Frazi, Sentri, Nial and Sky Serpent in game (`play ship_showcase`, each in its faction's row). The work itself is merged.
+- **T38 Sentri fix round (Q113, 2026-11-30).** The twelve thin gold-bronze ribs painted across both wing faces, top and belly, are
+  gone (`rib_cover` removed from `tools/procgen/assets/centauri_sentri.py`); neither the show nor the fan renders have them. Kept:
+  the dark purple-maroon plating and panel patchwork, the ribs' relief in the plating (unpainted), and the gold-framed lattice of
+  dark bays on the concave leading edge, the ribs still its posts. Paint only: shape, hull numbers and flight unchanged. Test:
+  `test_centauri_sentri.py` now asserts no gold on the faces and the lattice's gold kept (18 pass; 7 in
+  `tests/unit/test_centauri_sentri.gd`). Sheet (oscar GPU): `references/screenshots/M10-T38 Sentri stripes/`. Awaits the
+  maintainer's approval, so T38 stays `in progress`.
 - **T39 Nial done (2026-11-29; the Sky Serpent remains, so T39 stays in progress).** `minbari_nial` (22.23 m long, 7.68 m
   across, 7.90 m tall; 11 608 triangles), a pooled AI fighter on the Frazi's shared writer: `tools/procgen/assets/minbari_nial.py`,
   `parts/nial.py` (radial lofts, plates and a body of revolution laid out round one axis, three-fold), `styles/minbari_nial.py`,

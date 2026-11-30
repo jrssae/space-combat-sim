@@ -164,9 +164,10 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
   `horn_l`, `horn_r`, each with its textured mesh cut from the hull's and its `joint` at the section where it leaves its
   neighbour (x = +-4.5 and +-11), the hull on the centre of mass. The `ShipSpec`'s `damage_layout` is `delta`.
 - **Look** (Q102; judging it is (H)). Dark purple-maroon plating (#4E2242) on the Centauri pack's glossy, clean finish (the
-  subtle seams after Q69, plates sized for a 22 m hull, in strips across the crescent); twelve gold-bronze ribs a side (#A67C3A)
-  fanning out across the crescent from the centre of its leading edge's arc, top and belly, standing proud; the leading edge's
-  face a row of dark bays framed in the same gold, the reference's box frames; dark glass, dark metal bells with the Centauri
+  subtle seams after Q69, plates sized for a 22 m hull, in strips across the crescent); twelve ribs a side fanning out across the
+  crescent from the centre of its leading edge's arc, top and belly, standing proud in the plating but unpainted (Q113, 2026-11-30:
+  the gold stripes across the faces went, neither the show nor the fan renders have them); the leading edge's face a row of dark
+  bays framed in gold-bronze (#A67C3A), the ribs its posts, the reference's box frames; dark glass, dark metal bells with the Centauri
   drives' pink-white throats, soot behind the bells and round the retro ports. No livery.
 - **Budget (Q38, a fighter).** 4 954 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The
   low set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar, `forward_plus`, the
@@ -232,7 +233,7 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
   2.3 is the only term that keeps full fidelity's win share (1.8 and below lose two seeds, 2.8 tips one); the Sentris' hit share
   there (52 %) runs above full fidelity's 43 %. As in the Frazi's fit, both sides land about half their full-fidelity hits in
   this small fight, a tier matter, not the Sentri's. (At the 240 hull the term fitted 1.8.)
-- **Tests.** `tools/procgen/tests/test_centauri_sentri.py` (18: files, the low set's sizes, budget, the look's paint and ribs,
+- **Tests.** `tools/procgen/tests/test_centauri_sentri.py` (18: files, the low set's sizes, budget, the look's paint and gold lattice with no gold on the faces,
   dimensions, the 90 % compare where the model is present, the crescent's droop, frames, exact x symmetry, chunks and joints,
   engines, guns and the loadout, RCS terms, eye and lights, mass and inertia, collision coverage and what it leaves free,
   determinism by SHA-256); `tests/unit/test_centauri_sentri.gd` (catalogue, combat numbers against T03, the bolts' colour, the

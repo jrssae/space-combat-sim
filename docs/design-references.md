@@ -1457,7 +1457,8 @@ Every `refview` call below is `.venv/bin/python3 -I tools/refview/refview.py ref
   sweep forward to the bow line and whose arc trails to the stern; seen from ahead the crescent droops into an arc. Two
   small gun pods on the crescent near its root; a dorsal canopy fairing.
 - **Weapons and carrier.** Twin guns. **No carrier in M10** (the Primus has no bays, Q49): placed by scenarios.
-- **Colours (show).** Dark purple-maroon with gold-bronze ribs along the crescent.
+- **Colours (show).** Dark purple-maroon plating with plain faces, top and belly (no gold stripes across them, Q113); the
+  crescent's concave leading edge is an open lattice, gold-bronze frames round regular dark bays.
 
 ### Minbari Nial heavy fighter (`minbari_nial`, T39)
 

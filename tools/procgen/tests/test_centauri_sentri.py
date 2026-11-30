@@ -95,7 +95,7 @@ class SentriTests(unittest.TestCase):
         self.assertLess(self.manifest["mesh"]["triangles"], budget.triangles)
         self.assertEqual(kit.ATLAS_PX, budget.atlas_px)
 
-    def test_the_look_is_dark_purple_maroon_with_gold_bronze_ribs_on_the_centauri_pack(self) -> None:
+    def test_the_look_is_dark_purple_maroon_with_a_gold_lattice_on_the_centauri_pack(self) -> None:
         style = st.STYLE
         hull = np.array(style.material("hull").albedo)
         self.assertGreater(hull[0], hull[1] * 1.5, "purple-maroon: red over green")
@@ -104,21 +104,22 @@ class SentriTests(unittest.TestCase):
         for key in ("edge_wear", "streaks", "grime", "hatch_fraction", "panel_tint_jitter"):
             self.assertEqual(getattr(style, key), getattr(CENTAURI, key), f"the Centauri pack's {key}")
         self.assertLess(style.seam_depth, 1.0, "a hull after Q69 wears the subtle seams")
-        rib = np.array(capture_albedo(RIB))
-        self.assertGreater(rib[0], rib[1], "gold-bronze: red over green")
-        self.assertGreater(rib[1], 1.5 * rib[2], "and little blue")
-        self.assertGreater(float(rib.mean()), 3.0 * float(hull.mean()), "bright against the paint")
+        gold = np.array(capture_albedo(RIB))
+        self.assertGreater(gold[0], gold[1], "gold-bronze: red over green")
+        self.assertGreater(gold[1], 1.5 * gold[2], "and little blue")
+        self.assertGreater(float(gold.mean()), 3.0 * float(hull.mean()), "bright against the paint")
         marks = st.markings_for(self.placed, self.offset)
         offset = np.asarray(self.offset)
-        up = np.array([[0.0, 1.0, 0.0]])
-        wing = [m for m in marks["wing_r"] if m.kind == "paint" and m.colour == tuple(rib)]
-        angle = np.radians(st.RIB_ANGLES_DEG[3])
+        wing = [m for m in marks["wing_r"] if m.kind == "paint" and m.colour == tuple(gold)]
+        self.assertTrue(wing, "the leading edge's lattice keeps its gold frames")
+        # Q113: no gold ribs across the faces, top or belly, on a rib's line or between two.
         radius = 25.0
-        on_rib = np.array([[radius * np.sin(angle), 1.5, st.CRESCENT_CENTRE_Z + radius * np.cos(angle)]]) - offset
-        between = np.radians(0.5 * (st.RIB_ANGLES_DEG[3] + st.RIB_ANGLES_DEG[4]))
-        off_rib = np.array([[radius * np.sin(between), 1.5, st.CRESCENT_CENTRE_Z + radius * np.cos(between)]]) - offset
-        self.assertEqual(max(float(m.params["cover"](on_rib, up)[0]) for m in wing), 1.0)
-        self.assertEqual(max(float(m.params["cover"](off_rib, up)[0]) for m in wing), 0.0)
+        for deg in (st.RIB_ANGLES_DEG[3], 0.5 * (st.RIB_ANGLES_DEG[3] + st.RIB_ANGLES_DEG[4])):
+            angle = np.radians(deg)
+            point = np.array([[radius * np.sin(angle), 1.5, st.CRESCENT_CENTRE_Z + radius * np.cos(angle)]]) - offset
+            for normal in ([0.0, 1.0, 0.0], [0.0, -1.0, 0.0]):
+                cover = max(float(m.params["cover"](point, np.array([normal]))[0]) for m in wing)
+                self.assertEqual(cover, 0.0, f"no gold at {deg} deg facing {normal}")
         for side in ("l", "r"):
             self.assertTrue(any(m.kind == "soot" for m in marks[f"engines_{side}"]), side)
             self.assertTrue(any(m.kind == "paint" for m in marks[f"horn_{side}"]), side)

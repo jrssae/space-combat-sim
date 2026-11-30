@@ -70,7 +70,7 @@ NAV_LAMP_RANGE_M = 6.5
 NAV_CABIN_RANGE_M = 1.4
 RETRO_PROUD_M = 0.02  # how far a retro port's mouth stands out of the leading edge's face
 
-# The crescent's ribs fan out from this point on the centre line (z, authored), roughly the centre of the leading edge's arc.
+# The crescent's ribs (raised frames, and the posts between the leading edge's bays) fan out from this point on the centre line (z, authored), roughly the centre of the leading edge's arc.
 CRESCENT_CENTRE_Z = -9.8
 RIB_ANGLES_DEG = (5.0, 10.5, 15.0, 22.0, 27.0, 32.0, 36.5, 41.0, 45.0, 49.0, 53.0, 57.0)
 
@@ -341,7 +341,7 @@ def chunk_of(part_name: str) -> str:
 
 
 # --- paint ----------------------------------------------------------------------------------------------------------------
-RIB_WIDTH_M = 0.16
+RIB_WIDTH_M = 0.16  # the gold posts between the leading edge's bays (the faces carry no gold ribs, Q113)
 LE_FRAME_M = 0.14  # the gold frame round each dark bay in the leading edge's face
 LE_FACE_DOT = 0.4  # how squarely a face must look forward-inward to be the leading edge's
 
@@ -368,13 +368,6 @@ def _leading_face(a: np.ndarray, normals: np.ndarray) -> np.ndarray:
     return (np.einsum("ij,ij->i", normals, inward) > LE_FACE_DOT) & (a[:, 2] <= front)
 
 
-def rib_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
-    """Where the gold-bronze ribs lie (centred frame): bands across the crescent from its leading edge to its trailing edge, top and
-    belly, fanning out from the crescent's centre, and up the leading edge's face as the bays' posts."""
-    a = points + offset
-    return _within(_rib_distance(a), -1.0, 0.5 * RIB_WIDTH_M)
-
-
 def recess_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
     """The dark bays between the ribs in the leading edge's face, each framed in gold (centred frame)."""
     a = points + offset
@@ -392,10 +385,10 @@ def le_frame_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) 
 
 
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
-    """What the maps paint on each part beyond its plating (centred frame): soot behind the engines and round the retro ports, the
-    gold-bronze ribs across the crescent, the gold-framed dark bays in its leading edge's face."""
+    """What the maps paint on each part beyond its plating (centred frame): soot behind the engines and round the retro ports and
+    the gold-framed dark bays in the leading edge's face; the wing faces stay plain plating (Q113)."""
     off = np.asarray(offset, dtype=float)
-    rib, recess = capture_albedo(RIB), capture_albedo(RECESS)
+    gold, recess = capture_albedo(RIB), capture_albedo(RECESS)
     out: dict[str, list[Marking]] = {}
     for p in placed:
         name, kind = p.part.name, p.part.name.rpartition("_")[0]
@@ -406,9 +399,8 @@ def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Ma
                 marks.append(Marking.soot(name, main.position, main.direction, 0.5, 0.4, 0.8))
                 marks.append(Marking.soot(name, retro.position, retro.direction, 0.15, 0.2, 0.6))
         elif kind in ("wing", "horn") or name == "deck":
-            marks.append(Marking.paint(name, rib, lambda q, n: le_frame_cover(q, n, off)))
+            marks.append(Marking.paint(name, gold, lambda q, n: le_frame_cover(q, n, off)))
             marks.append(Marking.paint(name, recess, lambda q, n: recess_cover(q, n, off)))
-            marks.append(Marking.paint(name, rib, lambda q, n: rib_cover(q, n, off) * (1.0 - le_frame_cover(q, n, off))))
     return {name: tuple(marks) for name, marks in out.items() if marks}
 
 

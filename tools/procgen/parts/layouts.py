@@ -310,8 +310,8 @@ def frazi(outline: tuple[tuple[float, float], ...], tone: float = 0.07) -> dict[
 def sentri(centre_z: float, rib_angles_deg: Iterable[float], tone: float = 0.06) -> dict[str, SeamLayout]:
     """The Sentri fighter's parts in its authored frame (the starboard side where a part has two; docs/assets-capital.md,
     "Sentri"): the Centauri fighters' plating in strips across the crescent, broken by ribs standing proud that fan out from the
-    crescent's centre (``(0, centre_z)`` in x and z) at ``rib_angles_deg`` (from aft towards starboard), the frames the gold ribs
-    are painted on; the pod in long plates fore and aft."""
+    crescent's centre (``(0, centre_z)`` in x and z) at ``rib_angles_deg`` (from aft towards starboard), unpainted on the faces and
+    the gold posts of the leading edge's lattice (Q113); the pod in long plates fore and aft."""
     ribs = [*spokes(1, (0.0, 0.0, centre_z), rib_angles_deg, level=1, depth=-0.6, width=1.6, flat_m=0.05)]
     strips = [*_plating(2, tone, wrap="sides", long_axis=0, cell=(2.4, 1.6), splits=2, min_m=0.5, keep=0.35, sheen=0.12, grime=0.03,
                         grime_m=0.1, seed=181)]

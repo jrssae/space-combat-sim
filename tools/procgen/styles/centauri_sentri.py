@@ -1,7 +1,7 @@
 """The Sentri's look (M10-T38, Q102): the Centauri texture pack (``styles/centauri.py``: glossy paint, fine seams, an even tint,
 little wear) in the fighter's own paint, as docs/design-references.md describes the show's Sentri: dark purple-maroon plating
-with gold-bronze ribs along the crescent. The ribs are painted by the generator (``RIB``); the plating, the glass and the metal are
-the style's.
+with plain faces and a gold-framed lattice of dark bays in the crescent's leading edge (Q113: no gold ribs across the faces). The
+lattice is painted by the generator (``RIB``, ``RECESS``); the plating, the glass and the metal are the style's.
 
 A hull built after Q69, so it wears the subtle seams of every new style; the plates are sized for a 22 m fighter, not the
 Brezebel's 120 m. Colours are sRGB as the show reads lit; ``capture_albedo`` turns them into the paint that shows them in the
@@ -17,7 +17,7 @@ from ..core.geometry import Material
 from . import SEAM_DEPTH_SHARE, SEAM_LINE_DARKNESS, SEAM_WIDTH_SHARE, Style
 from .centauri import CENTAURI, GLOW_SRGB, _lin
 
-RIB = 0xA67C3A  # the gold-bronze ribs
+RIB = 0xA67C3A  # the gold-bronze frames of the leading edge's lattice
 RECESS = 0x24101F  # the dark bays between the ribs in the leading edge's face
 PAINT = {"hull": 0x4E2242, "hull_panel": 0x47203D, "hull_dark": 0x2C1328, "stripe": RIB}
 
