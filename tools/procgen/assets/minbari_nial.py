@@ -5,16 +5,20 @@ hexagonal grid drawn by ``layouts.nial()``, and every output derived from the pl
 (``faction_fighter``), so the mesh, the OBJ, the hardpoints and the chunks agree by construction.
 
 The shape is the reference model's (``references/Minbari Liara fighter.stl`` at 22.23 m, Q49; never committed), held to the 90 %
-rule. Authored frame, metres: the reference's ship frame, the forked prow's tips at z = 0 and +z aft (Godot's -Z forward), x and y
-on the reference's box centre; the hull is built round an axis ``AXIS_Y`` below it, three-fold as the reference is:
+rule. The rounded, petalled bulb is the bow and the forked blades the stern (the maintainer, Q113; T39 had them the other way
+round). Measured frame, metres, in which every table below is written: the reference's ship frame from the fork's tips (z = 0)
+towards the bulb, x and y on the reference's box centre; the hull is built round an axis ``AXIS_Y`` below it. ``turned`` takes the
+measured frame into the build frame, end for end: the needles' points at z = 0 and +z aft (Godot's -Z forward). Three-fold as the
+reference is:
 
-* the body, a spindle swelling to 2.5 m across near the stern, a ring of twelve petals round its tail and the glowing drive cap;
-* four rails along it (up, down, and down and out either side), each an octagon growing aft; the upper and lower ones curve up
-  into the forked prow, whose two blades fill the curve, the side ones run forward into thin prongs;
+* the body, a spindle swelling to 2.5 m across near the bow, a ring of twelve petals round the bulb and a cap on its nose; its
+  pointed tail inside the fork glows (the gravitic drive);
+* four rails along it (up, down, and down and out either side), each an octagon growing towards the bow; aft, the upper and lower
+  ones curve up into the fork, whose two blades fill the curve, the side ones run aft into thin prongs;
 * three fins at 120 degrees (one up, two down and out), each a plate with a glowing rim along its outer edge and a leaf across
-  its tip: the gun pods, a fusion cannon in each leaf's point; twin spindles under the lower leaves and the top leaf's tail;
-* a small leaf on each rail ahead of the fins (the side ones with twin spindles), two spikes down and forward under the body,
-  and a needle aft from each lower leaf.
+  its tip (the fin pods); twin spindles under the lower leaves and the top leaf's nose;
+* a small leaf on each rail behind the fins (the side ones with twin spindles), two spikes down and aft under the body, and a
+  needle forward from each lower leaf past the bulb.
 
 The sample set is exactly mirror-symmetric in x; the samples' centroid's y and z are moved to the origin, so the hardpoints frame
 equals the rendered frame. Class budget (M10 Q38): a fighter, one 2 048 px atlas with a 4 096 px normal map; the low texture set a
@@ -45,63 +49,64 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "minbari_nial"
 STYLE = NIAL
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
 # The reference model: its file's axes onto (right, up, aft) at T01's length; the 90 % rule scores against it.
 REFERENCE_LENGTH_M = 22.23
-REFERENCE_MAPPING = ("+x", "+z", "-y")
+REFERENCE_MAPPING = ("-x", "+z", "+y")  # the bulb is the bow (Q113)
 
 DEFAULT_SPACING_M = 0.06  # the surface samples' spacing: the centroid, the buried faces, the chunks, the inertia
 BURIED_MARGIN_M = 0.01
 CHASE_ANCHOR = (0.0, 5.0, 24.0)  # behind and above the centroid
 CHUNK_ORDER = ("hull", "fin_top", "fin_l", "fin_r")
 FIN_KINDS = ("fin", "rim", "leaf", "lobes", "guns", "needle")
-MUZZLE_ORDER = ("top", "left", "right")  # a fusion cannon in each fin's pod, taking turns (ALTERNATING)
+MUZZLE_ORDER = ("top", "left", "right")  # a fusion cannon in each of the three rails round the bulb, taking turns (ALTERNATING)
 NAV_LIGHT_CLEARANCE_M = 0.12
 NAV_LAMP_HEIGHT_M = 2.2
 NAV_LAMP_RANGE_M = 6.0
 NAV_CABIN_RANGE_M = 1.4
 BODY_SEGMENTS = 16
 
-# --- the parametric description (authored frame; measured off the reference's sections) --------------------------------------
+# --- the parametric description (measured frame; taken off the reference's sections) --------------------------------------
 AXIS_Y = -0.043  # the body's axis below the box centre
 UP, DOWN, LOWER = 90.0, 270.0, -30.0  # the radial planes: the upper fin and rail, the lower rail, the starboard fin and rail
 SPIKE = -71.3  # the starboard spike's plane, which runs a little outboard of the axis
 SPIKE_TANG = 0.04
-EYE = (0.0, AXIS_Y + 0.95, 9.0)
+EYE = (0.0, AXIS_Y + 0.75, 19.75)  # just over the bulb's nose, where a pilot would look out
 
-# The body, (z, radius) from its nose, and the drive cap on its tail.
+# The body, (z, radius) from its pointed tail, the cap on the bulb's nose and the glowing drive sheathing the tail.
 BODY = ((2.80, 0.0), (5.49, 0.374), (7.97, 0.428), (9.72, 0.512), (11.39, 0.67), (12.88, 0.854), (14.01, 1.052), (15.09, 1.203),
         (16.47, 1.258), (17.88, 1.194), (18.90, 1.037), (19.25, 0.905), (19.52, 0.725), (19.73, 0.434), (19.89, 0.0))  # fmt: skip
 CAP = ((19.53, 0.0), (19.54, 0.53), (19.70, 0.50), (19.85, 0.418), (20.0, 0.245), (20.07, 0.0))
+DRIVE = ((2.62, 0.0), (2.70, 0.035), (2.80, 0.045), (3.50, 0.127), (4.20, 0.225), (4.25, 0.0))
 PETAL_DEG = tuple(30.0 * k for k in range(12))
 PETAL = stations((
     (17.73, 1.15, 1.15, 0.0), (17.8, 1.116, 1.182, 0.05), (18.0, 1.105, 1.211, 0.114), (18.3, 1.051, 1.206, 0.173), (18.6, 0.985, 1.175, 0.215),
     (18.9, 0.901, 1.112, 0.241), (19.2, 0.791, 1.011, 0.243), (19.5, 0.649, 0.862, 0.208), (19.7, 0.434, 0.698, 0.128), (19.78, 0.45, 0.45, 0.0),
 ))  # fmt: skip
 
-# The rails: z, from rho to rho out from the axis, half width across. Every rail is the same aft of z = 7; ahead of it the upper
-# and lower rails curve up into the prow's tips, the side rails run forward as prongs.
-RAIL_AFT = (
+# The rails: z, from rho to rho out from the axis, half width across. Every rail is the same from z = 7 to the bow; aft of it the
+# upper and lower rails curve up into the fork's tips, the side rails run aft as prongs.
+RAIL_FORE = (
     (7.0, 0.391, 0.729, 0.237), (9.5, 0.459, 0.890, 0.301), (11.0, 0.585, 1.074, 0.340), (12.0, 0.697, 1.225, 0.367), (13.0, 0.827, 1.397, 0.393),
     (14.5, 1.065, 1.692, 0.432), (15.5, 1.18, 1.835, 0.458), (16.0, 1.201, 1.875, 0.471), (17.0, 1.177, 1.887, 0.497), (18.5, 1.123, 1.885, 0.535),
     (18.6, 1.148, 1.857, 0.503), (18.7, 1.255, 1.763, 0.391), (18.74, 1.51, 1.51, 0.0),
 )  # fmt: skip
-RAIL_PROW = stations((
+RAIL_FORK = stations((
     (0.71, 2.70, 2.70, 0.0), (0.75, 2.707, 2.79, 0.054), (1.0, 2.609, 2.703, 0.061), (1.25, 2.488, 2.599, 0.068), (1.5, 2.342, 2.47, 0.076),
     (1.75, 2.154, 2.309, 0.084), (2.0, 1.897, 2.095, 0.092), (2.25, 1.481, 1.791, 0.104), (2.5, 1.119, 1.384, 0.116), (2.75, 0.891, 1.116, 0.125),
     (3.0, 0.747, 0.954, 0.133), (3.25, 0.662, 0.867, 0.139), (3.5, 0.619, 0.83, 0.146), (4.0, 0.531, 0.761, 0.159), (4.5, 0.456, 0.702, 0.172),
-    (5.0, 0.401, 0.667, 0.185), (5.5, 0.387, 0.669, 0.198), (6.0, 0.375, 0.677, 0.211), *RAIL_AFT,
+    (5.0, 0.401, 0.667, 0.185), (5.5, 0.387, 0.669, 0.198), (6.0, 0.375, 0.677, 0.211), *RAIL_FORE,
 ))  # fmt: skip
 RAIL_SIDE = stations((
     (0.72, 0.478, 0.478, 0.0), (0.75, 0.439, 0.517, 0.054), (1.0, 0.434, 0.522, 0.061), (2.0, 0.415, 0.541, 0.088), (3.0, 0.396, 0.56, 0.115),
     (4.0, 0.376, 0.58, 0.142), (4.5, 0.37, 0.593, 0.156), (5.0, 0.37, 0.612, 0.169), (5.5, 0.37, 0.632, 0.183), (6.0, 0.371, 0.651, 0.196),
-    (6.5, 0.378, 0.678, 0.21), *RAIL_AFT,
+    (6.5, 0.378, 0.678, 0.21), *RAIL_FORE,
 ))  # fmt: skip
 
-# The flat plates, (z, rho) round their outlines: the prow's blades (up and down alike), the fins, the spikes.
-PROW_BLADE = ((3.684, 0.366), (1.581, 0.659), (0.0, 0.822), (0.696, 1.043), (1.094, 1.211), (1.316, 1.456), (1.323, 1.767), (1.145, 2.209),
+# The flat plates, (z, rho) round their outlines: the fork's blades (up and down alike), the fins, the spikes.
+FORK_BLADE = ((3.684, 0.366), (1.581, 0.659), (0.0, 0.822), (0.696, 1.043), (1.094, 1.211), (1.316, 1.456), (1.323, 1.767), (1.145, 2.209),
               (0.78, 2.731), (1.744, 2.24), (2.168, 1.751), (2.641, 1.099), (3.407, 0.708), (5.168, 0.463))  # fmt: skip
 UPPER_FIN = ((18.251, 1.031), (18.318, 1.783), (18.919, 3.55), (15.664, 3.395), (14.77, 2.477), (13.76, 2.334), (12.192, 2.65),
              (10.959, 2.377), (10.193, 1.894), (9.05, 1.293), (9.735, 1.207), (11.576, 0.373), (14.325, 0.923))  # fmt: skip
@@ -129,7 +134,7 @@ LOWER_RIM = stations((
     (16.44, 3.71, 3.71, 0.0),
 ))  # fmt: skip
 
-# The leaves across the fins' tips (the gun pods) and on the rails ahead of the fins.
+# The leaves across the fins' tips (the gun pods) and on the rails behind the fins.
 TOP_LEAF = stations((
     (14.48, 3.414, 3.414, 0.0), (14.85, 3.433, 3.475, 0.103), (15.2, 3.465, 3.518, 0.16), (15.55, 3.497, 3.561, 0.218), (15.9, 3.529, 3.604, 0.275),
     (16.25, 3.538, 3.645, 0.356), (16.6, 3.546, 3.685, 0.438), (16.95, 3.541, 3.73, 0.564), (17.3, 3.524, 3.779, 0.736), (17.65, 3.488, 3.84, 1.027),
@@ -142,19 +147,19 @@ LOWER_LEAF = stations((
     (14.9, 3.834, 4.239, 0.815), (15.25, 3.806, 4.273, 0.859), (15.6, 3.796, 4.285, 0.825), (15.95, 3.807, 4.276, 0.728), (16.3, 3.829, 4.255, 0.603),
     (16.65, 3.861, 4.223, 0.454), (17.0, 3.907, 4.177, 0.284), (17.22, 4.042, 4.042, 0.0),
 ))  # fmt: skip
-FRONT_LEAF = (
+RAIL_LEAF = (
     (0.0, 1.2, 1.2, 0.0), (0.39, 1.21, 1.234, 0.072), (0.74, 1.224, 1.256, 0.113), (1.09, 1.239, 1.277, 0.154), (1.44, 1.245, 1.297, 0.204),
     (1.79, 1.244, 1.317, 0.263), (2.14, 1.237, 1.339, 0.346), (2.49, 1.222, 1.366, 0.47), (2.84, 1.194, 1.401, 0.658), (3.19, 1.156, 1.443, 0.777),
     (3.54, 1.135, 1.468, 0.802), (3.89, 1.136, 1.468, 0.711), (4.24, 1.161, 1.445, 0.528), (4.59, 1.205, 1.401, 0.283), (4.73, 1.3, 1.3, 0.0),
-)  # (z behind the leaf's point, ...)  # fmt: skip
-FRONT_LEAF_Z = {UP: 4.06, LOWER: 6.23}
+)  # (z from the leaf's aft point, ...)  # fmt: skip
+RAIL_LEAF_Z = {UP: 4.06, LOWER: 6.23}
 
-# The twin spindles: under the lower leaves, beside the side rails' leaves and on the top leaf's tail, ``SPINDLE_TANG`` either side.
+# The twin spindles: under the lower leaves, beside the side rails' leaves and on the top leaf's nose, ``SPINDLE_TANG`` either side.
 TIP_GUN = stations((
     (13.69, 3.706, 3.706, 0.0), (13.7, 3.604, 3.809, 0.108), (14.0, 3.505, 3.907, 0.211), (14.5, 3.452, 3.968, 0.271), (15.0, 3.496, 3.968, 0.258),
     (15.5, 3.572, 3.935, 0.172), (16.0, 3.675, 3.846, 0.056), (16.18, 3.762, 3.762, 0.0),
 ))  # fmt: skip
-FRONT_GUN = stations((
+RAIL_GUN = stations((
     (7.94, 0.973, 0.973, 0.0), (7.95, 0.87, 1.077, 0.109), (8.5, 0.736, 1.211, 0.25), (9.0, 0.732, 1.242, 0.27), (9.5, 0.8, 1.222, 0.22),
     (10.0, 0.885, 1.168, 0.12), (10.43, 1.03, 1.03, 0.0),
 ))  # fmt: skip
@@ -166,10 +171,17 @@ SPINDLE_TANG = 0.28
 LOBE_TANG = 0.545
 NEEDLE = stations(((16.4, 3.667, 3.847, 0.09), (22.23, 3.757, 3.757, 0.0)))
 
-# The fusion cannons' muzzles at the leaves' points, and the drive: the mains on the tail cap, the retros at the side prongs' tips.
-MUZZLES = {"top": (UP, 3.414, 14.46), "right": (LOWER, 3.894, 11.34)}
-MAIN_X, MAIN_Z, MAIN_R = 0.3, 20.0, 0.3
-RETRO_R = 0.06
+# The fusion cannons' muzzles at the bow ends of the three rails 120 degrees apart round the bulb (the maintainer, Q113; the lower
+# rail carries none), and the drive: the mains at the glowing tail's point, the retros on the cap.
+MUZZLES = {"top": (UP, 1.51, 18.76), "right": (LOWER, 1.51, 18.76)}
+MAIN_X, MAIN_Z, MAIN_R = 0.1, 2.62, 0.15
+RETRO_X, RETRO_Z, RETRO_R = 0.25, 20.07, 0.15
+TURN = np.diag([1.0, 1.0, -1.0])  # the measured frame's z runs to the bow, the build frame's aft
+
+
+def turned(points) -> np.ndarray:
+    """Measured-frame points in the build frame: end for end, so the bulb leads."""
+    return np.asarray(points, dtype=float) @ TURN + np.array([0.0, 0.0, REFERENCE_LENGTH_M])
 
 
 # --- parts ------------------------------------------------------------------------------------------------------------------
@@ -196,8 +208,10 @@ def _centre_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     out, solids = [], {}
     part, solids["body"] = body(BODY, BODY_SEGMENTS, hull, "body", AXIS_Y)
     out.append(part)
-    cap = lathe(CAP, BODY_SEGMENTS, style.material("nozzle_throat")).translated((0.0, AXIS_Y, 0.0))
-    out.append(Part("cap", cap))  # inside the body's last box
+    cap = lathe(CAP, BODY_SEGMENTS, deep).translated((0.0, AXIS_Y, 0.0))
+    out.append(Part("cap", cap))  # inside the body's box at the bow
+    drive = lathe(DRIVE, BODY_SEGMENTS, style.material("nozzle_throat")).translated((0.0, AXIS_Y, 0.0))
+    out.append(Part("drive", drive))  # a sheath over the body's tail, in its box at the stern
     petals, petal_solids = [], []
     for deg in PETAL_DEG:
         p, s = radial_loft(PETAL, deg, ROUND, deep, "petals", AXIS_Y)
@@ -205,13 +219,13 @@ def _centre_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
         petal_solids.append(s)
     out.append(Part("petals", Mesh.concatenate(petals)))
     solids["petals"] = petal_solids
-    runs = ((0, 9), (9, 22), (22, 30))  # the prow's curve, along the body, the stern
-    up, su = _loft(RAIL_PROW, UP, OCTAGON, hull, "rails", runs, box="up")
-    down, sd = _loft(RAIL_PROW, DOWN, OCTAGON, hull, "rails", runs, box="down")
+    runs = ((0, 9), (9, 22), (22, 30))  # the fork's curve, along the body, the bow
+    up, su = _loft(RAIL_FORK, UP, OCTAGON, hull, "rails", runs, box="up")
+    down, sd = _loft(RAIL_FORK, DOWN, OCTAGON, hull, "rails", runs, box="down")
     out.append(Part("rails", Mesh.concatenate([up.mesh, down.mesh]), collision=[*up.collision, *down.collision]))
     solids["rails"] = [su, sd]
-    blades = [plate(PROW_BLADE, deg, BLADE_M, hull, "prow", AXIS_Y, box=box) for deg, box in ((UP, "up"), (DOWN, "down"))]
-    out.append(Part("prow", Mesh.concatenate([b.mesh for b in blades]), collision=[c for b in blades for c in b.collision]))
+    blades = [plate(FORK_BLADE, deg, BLADE_M, hull, "fork", AXIS_Y, box=box) for deg, box in ((UP, "up"), (DOWN, "down"))]
+    out.append(Part("fork", Mesh.concatenate([b.mesh for b in blades]), collision=[c for b in blades for c in b.collision]))
     out.append(plate(UPPER_FIN, UP, FIN_M, hull, "fin_top", AXIS_Y))
     rim, solids["rim_top"] = _loft(UPPER_RIM, UP, OCTAGON, glow, "rim_top", ((0, 8), (8, 20), (20, 32)))
     out.append(rim)
@@ -219,8 +233,8 @@ def _centre_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     out.append(leaf)
     lobes, solids["lobes_top"] = _pair(TOP_LOBE, UP, LOBE_TANG, deep, "lobes_top")
     out.append(lobes)
-    front, solids["front_leaf_top"] = _loft(_shifted(FRONT_LEAF, FRONT_LEAF_Z[UP]), UP, LEAF, hull, "front_leaf_top", ((0, 14),))
-    out.append(front)
+    rail_leaf, solids["rail_leaf_top"] = _loft(_shifted(RAIL_LEAF, RAIL_LEAF_Z[UP]), UP, LEAF, hull, "rail_leaf_top", ((0, 14),))
+    out.append(rail_leaf)
     return out, solids
 
 
@@ -237,10 +251,10 @@ def _starboard_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     out.append(leaf)
     guns, solids["guns"] = _pair(TIP_GUN, LOWER, SPINDLE_TANG, deep, "guns")
     out.append(guns)
-    front, solids["front_leaf"] = _loft(_shifted(FRONT_LEAF, FRONT_LEAF_Z[LOWER]), LOWER, LEAF, hull, "front_leaf", ((0, 14),))
-    out.append(front)
-    front_guns, solids["front_guns"] = _pair(FRONT_GUN, LOWER, SPINDLE_TANG, deep, "front_guns")
-    out.append(front_guns)
+    rail_leaf, solids["rail_leaf"] = _loft(_shifted(RAIL_LEAF, RAIL_LEAF_Z[LOWER]), LOWER, LEAF, hull, "rail_leaf", ((0, 14),))
+    out.append(rail_leaf)
+    rail_guns, solids["rail_guns"] = _pair(RAIL_GUN, LOWER, SPINDLE_TANG, deep, "rail_guns")
+    out.append(rail_guns)
     needle, _ = _loft(NEEDLE, LOWER, ROUND, deep, "needle", ((0, 1),))
     out.append(needle)
     out.append(plate(SPIKE_OUTLINE, SPIKE, SPIKE_M, deep, "spike", AXIS_Y, SPIKE_TANG))
@@ -263,9 +277,13 @@ def _sided(test):
     return inside
 
 
+def _turn(p: Placed) -> Placed:
+    return Placed(p.part.transformed(TURN, (0.0, 0.0, REFERENCE_LENGTH_M)), p.samples.transformed(TURN, (0.0, 0.0, REFERENCE_LENGTH_M)), p.hull)
+
+
 def build_parts(style: Style, ctx: BuildContext, spacing: float) -> list[Placed]:
-    """Every part in the authored frame, sampled, the port side mirrored from the starboard one (so the set is exactly symmetric);
-    samples inside another body are dropped."""
+    """Every part in the build frame (built in the measured frame, then turned), sampled, the port side mirrored from the starboard
+    one (so the set is exactly symmetric); samples inside another body are dropped."""
     centre_parts, centre_solids = _centre_parts(style)
     side_parts, side_solids = _starboard_parts(style)
     surface = layouts.nial([p.name for p in centre_parts] + [f"{p.name}_r" for p in side_parts], HEX_M, HEX_TONE)
@@ -286,7 +304,7 @@ def build_parts(style: Style, ctx: BuildContext, spacing: float) -> list[Placed]
         right = placed(part.renamed(f"{part.name}_r").with_seams(surface[f"{part.name}_r"]), False)
         left = Placed(right.part.mirrored("x").renamed(f"{part.name}_l"), right.samples.mirrored("x"))
         out += [right, left]
-    return out
+    return [_turn(p) for p in out]
 
 
 def chunk_of(part_name: str) -> str:
@@ -311,11 +329,11 @@ def violet_cover(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
     return np.clip(v, 0.0, 1.0) ** 1.5
 
 
-BLUE_PARTS = ("prow", "fin")  # the prow and the fins a clear blue, as the Flyer's fins
+BLUE_PARTS = ("fork", "fin")  # the fork and the fins a clear blue, as the Flyer's fins
 
 
 def blue_cover(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
-    """The prow and the fins: blue, paling a little towards their faces turned up."""
+    """The fork and the fins: blue, paling a little towards their faces turned up."""
     n = np.asarray(normals, dtype=float)
     return np.clip(1.0 - 0.15 * np.maximum(n[:, 1], 0.0), 0.0, 1.0)
 
@@ -326,15 +344,15 @@ RIM_LAMP_RANGE_M = 0.75
 
 
 def rim_lamps(rows: tuple[RadialStation, ...], theta: float) -> list[np.ndarray]:
-    """Where the lamps that light a rim from within sit (authored frame): along its outer face, every ``RIM_LAMP_STEP_M``."""
+    """Where the lamps that light a rim from within sit (build frame): along its outer face, every ``RIM_LAMP_STEP_M``."""
     zs = np.arange(rows[1].z, rows[-2].z, RIM_LAMP_STEP_M)
     outer = np.interp(zs, [s.z for s in rows], [s.rho_hi for s in rows]) + RIM_LAMP_OUT_M
-    return [at(theta, rho, 0.0, z, AXIS_Y)[0] for rho, z in zip(outer, zs, strict=True)]
+    return [turned(at(theta, rho, 0.0, z, AXIS_Y)[0]) for rho, z in zip(outer, zs, strict=True)]
 
 
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
     """What the maps paint on each part beyond its hexagons (centred frame): the purple of the iridescence in waves over the pale
-    hull parts, the prow and the fins blue with a touch of it; and the rims' soft glow, pools of light along them that fade and break on
+    hull parts, the fork and the fins blue with a touch of it; and the rims' soft glow, pools of light along them that fade and break on
     the hexagons' seams."""
     violet, blue = capture_albedo(VIOLET), capture_albedo(BLUE)
     glow = lin(GLOW_SRGB)
@@ -367,18 +385,19 @@ def textured_parts(placed: list[Placed], offset: np.ndarray) -> list[TexturedPar
 
 # --- hardpoints -----------------------------------------------------------------------------------------------------------
 def _authored(theta: float, rho: float, tang: float, z: float) -> np.ndarray:
-    return at(theta, rho, tang, z, AXIS_Y)[0]
+    """A point of a radial plane, given in the measured frame, in the build frame."""
+    return turned(at(theta, rho, tang, z, AXIS_Y)[0])
 
 
 def _rcs_ports(offset: np.ndarray) -> list[tuple[str, str, np.ndarray, np.ndarray]]:
-    """Cosmetic RCS ports (centred frame): up, down and outboard on the side rails' noses, up and down on the lower leaves, outboard
-    on the body's tail; the port side mirrors starboard."""
+    """Cosmetic RCS ports (centred frame): up, down and outboard on the side prongs at the stern, up and down on the lower leaves,
+    outboard on the bulb; the port side mirrors starboard."""
     r, t = radial_axes(LOWER)
-    nose = _authored(LOWER, 0.56, 0.0, 3.0)
+    prong = _authored(LOWER, 0.56, 0.0, 3.0)
     leaf = _authored(LOWER, 4.04, 0.0, 15.25)
     starboard = (
-        ("nose_u", nose + 0.05 * t, t), ("nose_d", nose - 0.05 * t, -t), ("nose_x", nose + 0.05 * r, r),
-        ("tip_u", leaf + 0.25 * r, r), ("tip_d", leaf - 0.25 * r, -r), ("tail_x", np.array([1.26, AXIS_Y, 16.5]), np.array([1.0, 0.0, 0.0])),
+        ("prong_u", prong + 0.05 * t, t), ("prong_d", prong - 0.05 * t, -t), ("prong_x", prong + 0.05 * r, r),
+        ("tip_u", leaf + 0.25 * r, r), ("tip_d", leaf - 0.25 * r, -r), ("bulb_x", turned([1.26, AXIS_Y, 16.5]), np.array([1.0, 0.0, 0.0])),
     )  # fmt: skip
     out = []
     for side, sign in (("r", 1.0), ("l", -1.0)):
@@ -396,8 +415,8 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
 
     pods = []
     for name, side, sign in (("l", "left", -1.0), ("r", "right", 1.0)):
-        main = np.array([sign * MAIN_X, AXIS_Y, MAIN_Z]) - offset
-        retro = _authored(LOWER, 0.478, 0.0, 0.70) * np.array([sign, 1.0, 1.0]) - offset
+        main = turned([sign * MAIN_X, AXIS_Y, MAIN_Z]) - offset
+        retro = turned([sign * RETRO_X, AXIS_Y, RETRO_Z]) - offset
         pods.append({
             "name": name,
             "side": side,
@@ -417,7 +436,7 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
         return _authored(theta, 1.0, 0.0, 13.5) * np.array([sign, 1.0, 1.0]) - offset
 
     joints = {"hull": np.array([0.0, thrust_y, 0.0]), "fin_top": fin_joint(UP, 1.0), "fin_l": fin_joint(LOWER, -1.0), "fin_r": fin_joint(LOWER, 1.0)}
-    eye = np.array(EYE) - offset
+    eye = turned(EYE) - offset
     tip = _authored(LOWER, 4.04, 0.86 + NAV_LIGHT_CLEARANCE_M, 15.25) - offset
     top = _authored(UP, 4.0 + NAV_LIGHT_CLEARANCE_M, 0.0, 18.7) - offset
     return {
@@ -466,4 +485,4 @@ def build(ctx: BuildContext) -> AssetOutputs:
 
 
 __all__ = ["ASSET_ID", "AXIS_Y", "CHUNK_ORDER", "GENERATOR_VERSION", "MUZZLE_ORDER", "REFERENCE_LENGTH_M", "REFERENCE_MAPPING", "STYLE", "build",
-           "build_parts", "chunk_of", "hardpoints", "markings_for", "violet_cover"]
+           "build_parts", "chunk_of", "hardpoints", "markings_for", "turned", "violet_cover"]

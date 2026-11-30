@@ -128,7 +128,7 @@ class NialTests(unittest.TestCase):
         left = np.array([m.params["centre"] for m in marks["rim_l"]])
         np.testing.assert_allclose(left, right * [-1.0, 1.0, 1.0], atol=1e-9, err_msg="the port rim's lamps mirror the starboard's")
         for p in self.placed:
-            if p.hull and p.part.name not in ("cap",):
+            if p.hull and p.part.name not in ("cap", "drive"):
                 kinds = {type(f) for _, _, group in p.part.seams.groups for f in group}
                 self.assertEqual(kinds, {Hexes}, f"{p.part.name}: the hexagonal grid (Q45)")
                 cells = {f.cell_m for _, _, group in p.part.seams.groups for f in group}
@@ -203,33 +203,47 @@ class NialTests(unittest.TestCase):
         self.assertAlmostEqual(joints["fin_l"][0], -joints["fin_r"][0], places=4)
         self.assertEqual({nl.chunk_of(n) for n in ("leaf_r", "rim_r", "guns_r", "needle_r", "fin_r")}, {"fin_r"})
         self.assertEqual({nl.chunk_of(n) for n in ("leaf_top", "lobes_top", "rim_top", "fin_top")}, {"fin_top"})
-        self.assertEqual({nl.chunk_of(n) for n in ("body", "rails", "rail_r", "front_leaf_r", "front_guns_l", "spike_r", "prow", "petals")},
+        self.assertEqual({nl.chunk_of(n) for n in ("body", "rails", "rail_r", "rail_leaf_r", "rail_guns_l", "spike_r", "fork", "petals", "drive")},
                          {"hull"})
 
     # --- hardpoints ------------------------------------------------------------------------------------------
-    def test_a_gravitic_drive_on_the_tail_and_retros_at_the_prongs_on_the_thrust_line(self) -> None:
+    def test_a_gravitic_drive_in_the_fork_and_retros_on_the_bulb_on_the_thrust_line(self) -> None:
         pods = self.hp["pods"]
         self.assertEqual([(p["name"], p["side"]) for p in pods], [("l", "left"), ("r", "right")])
+        fork = next(p for p in self.placed if p.part.name == "fork").part.mesh.vertices
+        cap = next(p for p in self.placed if p.part.name == "cap").part.mesh.vertices
+        drive = next(p for p in self.placed if p.part.name == "drive").part.mesh
+        self.assertTrue(drive.materials[0].emissive_strength > 0.0, "the drive glows")
+        self.assertTrue(all(m.emissive_strength == 0.0 for m in next(p for p in self.placed if p.part.name == "cap").part.mesh.materials),
+                        "the bulb's cap does not")
         for pod in pods:
             np.testing.assert_allclose(pod["main"]["exhaust"], [0.0, 0.0, 1.0], atol=1e-6)
             np.testing.assert_allclose(pod["retro"]["exhaust"], [0.0, 0.0, -1.0], atol=1e-6)
-            self.assertGreater(pod["main"]["position"][2], pod["retro"]["position"][2] + 18.0, "the tail and the prow")
+            self.assertGreater(pod["main"]["position"][2], pod["retro"]["position"][2] + 15.0, "the stern and the bow")
+            self.assertTrue(fork[:, 2].min() < pod["main"]["position"][2] < fork[:, 2].max(), "the mains inside the fork")
+            self.assertLess(abs(pod["retro"]["position"][2] - cap[:, 2].min()), 0.05, "the retros on the bulb's cap")
         mains = np.array([p["main"]["position"] for p in pods])
         self.assertAlmostEqual(float(mains[:, 1].mean()), self.hp["center_of_mass"][1], places=4, msg="no pitch from the mains")
         self.assertAlmostEqual(float(mains[:, 0].sum()), 0.0, places=4)
 
-    def test_three_fusion_cannons_in_the_fins_pods_and_the_loadout_holds(self) -> None:
+    def test_three_fusion_cannons_in_the_rails_round_the_bulb_and_the_loadout_holds(self) -> None:
         muzzles = {m["name"]: m for m in self.hp["muzzles"]}
         self.assertEqual(list(muzzles), list(nl.MUZZLE_ORDER))
+        rails = {n: next(p for p in self.placed if p.part.name == n).part.mesh.vertices for n in ("rails", "rail_r")}
         for m in muzzles.values():
             np.testing.assert_allclose(m["direction"], [0.0, 0.0, -1.0], atol=1e-6)
+        for name, rail in (("top", "rails"), ("right", "rail_r")):
+            self.assertLess(muzzles[name]["position"][2], rails[rail][:, 2].min(), f"{name}: at its rail's bow end, firing clear of it")
+            self.assertGreater(muzzles[name]["position"][2], rails[rail][:, 2].min() - 0.1)
+        for name, theta in (("top", 90.0), ("right", -30.0), ("left", -150.0)):
+            q = self.authored(muzzles[name]["position"])
+            self.assertAlmostEqual(np.degrees(np.arctan2(q[1] - nl.AXIS_Y, q[0])), theta, delta=0.5, msg=f"{name}: three rails 120 degrees apart")
+            self.assertAlmostEqual(float(np.hypot(q[0], q[1] - nl.AXIS_Y)), 1.51, delta=0.05, msg=f"{name}: round the bulb")
         np.testing.assert_allclose(muzzles["left"]["position"], np.array(muzzles["right"]["position"]) * [-1.0, 1.0, 1.0], atol=1e-6)
         self.assertEqual(muzzles["top"]["position"][0], 0.0)
-        self.assertGreater(self.authored(muzzles["top"]["position"])[1], 3.0, "on the top fin's pod")
-        self.assertGreater(self.authored(muzzles["right"]["position"])[0], 3.0, "on a lower fin's pod")
         self.assertEqual(loadout.problems(self.hp, loadout.read(), nl.ASSET_ID), [])
         row = loadout.read()["weapons"]["nial_fusion"]
-        self.assertEqual((row["damage"], row["cycle_s"], row["barrels"]), (14, 0.3, 3), "T03's numbers, a cannon a fin")
+        self.assertEqual((row["damage"], row["cycle_s"], row["barrels"]), (14, 0.3, 3), "T03's numbers, a cannon a rail")
 
     def test_cosmetic_rcs_ports_carry_pilot_terms_and_cover_every_turn(self) -> None:
         rcs = self.hp["rcs"]
@@ -243,10 +257,13 @@ class NialTests(unittest.TestCase):
             tags |= set(r["tags"])
         self.assertEqual(tags, PILOT_TERMS)
 
-    def test_the_eye_is_over_the_body_and_the_lights_on_the_pods(self) -> None:
-        eye = self.authored(self.hp["cockpit_camera"]["position"])
+    def test_the_eye_is_on_the_bulb_and_the_lights_on_the_pods(self) -> None:
+        eye = self.hp["cockpit_camera"]["position"]
+        cap = next(p for p in self.placed if p.part.name == "cap").part.mesh.vertices
+        body = next(p for p in self.placed if p.part.name == "body").part.mesh.vertices
         self.assertAlmostEqual(eye[0], 0.0)
-        self.assertTrue(5.0 < eye[2] < 12.0, "ahead of the fins")
+        self.assertTrue(cap[:, 2].min() < eye[2] < body[:, 2].min() + 1.0, "over the bulb's nose")
+        self.assertGreater(eye[1], body[:, 1].mean(), "above the axis")
         lights = self.hp["nav_lights"]
         self.assertLess(lights["port"][0], -3.5)
         self.assertGreater(lights["starboard"][0], 3.5)
@@ -276,13 +293,17 @@ class NialTests(unittest.TestCase):
             point = np.array([authored]) - offset
             return any(inside_primitive(point, c, 0.0).any() for c in shapes)
 
-        self.assertTrue(hit((0.0, nl.AXIS_Y, 15.0)), "the body")
-        self.assertTrue(hit(parts.at(nl.LOWER, 4.04, 0.0, 15.25, nl.AXIS_Y)[0]), "a lower pod")
-        self.assertTrue(hit(parts.at(nl.UP, 3.68, 0.0, 18.7, nl.AXIS_Y)[0]), "the top pod")
-        self.assertTrue(hit(parts.at(nl.UP, 2.0, 0.0, 15.0, nl.AXIS_Y)[0]), "the top fin")
-        self.assertFalse(hit(parts.at(30.0, 3.0, 0.0, 15.0, nl.AXIS_Y)[0]), "between the top and a lower fin")
-        self.assertFalse(hit(parts.at(-90.0, 2.5, 0.0, 9.0, nl.AXIS_Y)[0]), "below the body, ahead of the spikes")
-        self.assertFalse(hit((2.0, 1.5, 4.0)), "beside the prow")
+        def measured(theta: float, rho: float, z: float) -> np.ndarray:
+            return nl.turned(parts.at(theta, rho, 0.0, z, nl.AXIS_Y)[0])
+
+        self.assertTrue(hit(nl.turned((0.0, nl.AXIS_Y, 15.0))), "the body")
+        self.assertTrue(hit(measured(nl.LOWER, 4.04, 15.25)), "a lower pod")
+        self.assertTrue(hit(measured(nl.UP, 3.68, 18.7)), "the top pod")
+        self.assertTrue(hit(measured(nl.UP, 2.0, 15.0)), "the top fin")
+        self.assertTrue(hit(nl.turned((0.0, nl.AXIS_Y, 3.0))), "the drive in the fork")
+        self.assertFalse(hit(measured(30.0, 3.0, 15.0)), "between the top and a lower fin")
+        self.assertFalse(hit(measured(-90.0, 2.5, 9.0)), "below the body, behind the spikes")
+        self.assertFalse(hit(nl.turned((2.0, 1.5, 4.0))), "beside the fork")
 
     # --- determinism -----------------------------------------------------------------------------------------
     def test_same_seed_gives_byte_identical_output(self) -> None:

@@ -1264,7 +1264,7 @@ is the approved length unless noted.
 | `drakh_carrier` | `Drakh carrier 7km.STL` | `+x +z -y` | bow at the prongs |
 | `narn_frazi` | `Narn_Fighter 16.8m.stl` | `-x +z +y` | bow at the gun barrels |
 | `centauri_sentri` | `Centari_Sentri_Fighter.stl` | `+y +z +x` | |
-| `minbari_nial` | `Minbari_Nial_22m.stl` | `+x +z -y` | |
+| `minbari_nial` | `Minbari_Nial_22m.stl` | `-x +z +y` | bow at the petalled bulb (Q113; T39 had `+x +z -y`, fork first) |
 | `drazi_sky_serpent` | `Drazi_Sky_serpant_fighter_50m.stl` (19.12 m, Q106; the name's 50 m is stale) | `-x +z +y` | bow at the pointed cone (Q112; T39 had `+x +z -y`, bulb first) |
 | `brakiri_falkosi` | `Brakiri_Falkosi_fighter.STL` | `-x +z +y` | |
 | `drakh_fighter` | `Drakh_Fighter_215m.stl` | `-x +z +y` | |

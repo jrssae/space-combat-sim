@@ -53,7 +53,7 @@ func test_its_combat_numbers_are_its_loadout_rows() -> void:
 	assert_eq(spec.weapon, WeaponSpec.of_weapon(&"nial_fusion"))
 	assert_eq(spec.weapon.weapon_id, &"nial_fusion")
 	assert_eq(spec.weapon.damage, float(row["damage"]))
-	# A cannon in each fin's pod: the row's cycle is each cannon's, the three take turns.
+	# A cannon in each of the three rails round the bulb: the row's cycle is each cannon's, the three take turns.
 	assert_almost_eq(spec.weapon.shot_interval_s, float(row["cycle_s"]) / float(row["barrels"]), 1e-6)
 	var sustained: float = spec.weapon.capacitor_recharge_per_s / spec.weapon.capacitor_cost_per_shot * spec.weapon.damage
 	assert_almost_eq(sustained, float(row["damage"]) / float(row["cycle_s"]), 0.01)
@@ -105,7 +105,7 @@ func test_its_hardpoints_carry_two_drive_pods_three_cannons_and_its_loadout() ->
 		pending("minbari_nial is not generated (%s)" % GEN_ASSETS_HINT)
 		return
 	assert_eq((hp["pods"] as Array).size(), 2)
-	assert_eq((hp["muzzles"] as Array).size(), 3, "a cannon in each fin's pod")
+	assert_eq((hp["muzzles"] as Array).size(), 3, "a cannon in each of the three rails round the bulb")
 	var weapons: Array = hp["weapons"]
 	assert_eq(weapons.size(), 1)
 	assert_eq(str((weapons[0] as Dictionary)["weapon"]), "nial_fusion")

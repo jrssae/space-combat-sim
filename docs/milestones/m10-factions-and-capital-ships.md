@@ -2145,6 +2145,19 @@ On top of it:
   win 4 of 10 at time scale 1 (seeds 11 to 20); the balance test checks 30 to 70 %. Tier term fitted at time scale 1:
   `tier_hit_scale` 2.8. Visual compare: `references/screenshots/M10-T39 Sky Serpent/compare_visual/sky_serpent_compare_visual.png`;
   judging both looks is (H).
+- **T39 Nial fix round (Q113, 2026-11-30): the Nial flies bulb first; awaiting the maintainer's confirmation.** The petalled bulb is
+  the bow and the forked blades the stern (T39 had it fork first). `minbari_nial.py` (generator v2) keeps its measured tables and
+  turns the placed parts end for end (`turned`; mapping `-x +z +y`): the silhouettes still pass (0.984, 0.983, 0.951; sizes within
+  0.1 %). Moved with the bow: the three fusion cannons to the bow ends of the three rails 120 degrees apart round the bulb (the
+  maintainer during the round: the guns are in those tubes round the cockpit window, not the lower rail, nor the fins' pods); the
+  mains and their glow to the body's pointed tail inside the fork (a new emissive sheath, `drive`: on the axis and thrust line, framed
+  by the fork's rails; the prongs and blades are too thin to carry a glow), the bulb's cap no longer glowing; the retros onto the
+  cap, facing forward; the RCS (side prongs, lower leaves, bulb); the cockpit eye and cabin glow just over the bulb's nose. The
+  sheath adds 0.1 t (39.3 t, inertia from the hull); the thrusts, torques and fuel were rescaled with it, so every flight figure
+  stays 120 % of the Starfury's. F1 rerun at time scale 1 (seeds 11 to 20, `--fixed-fps 60`): the Nials win 10 of 10,
+  most 4-0, no numbers changed. Seeded fight (seeds 1, 2, 5, sped up 6x): passes, the Nials winning each 4-0. Sheet
+  `references/screenshots/M10-T39 Nial bulb first/nial_bulb_first.png` (side, top and front beside the STL, the bow, muzzles,
+  drive, retros and eye marked; GPU renders on oscar). The T39 row stays `in progress`.
 - **Thunderbolt (T50):** the model only, as a fighter (generator, hardpoints, break-up chunks), on the Starfury's
   generator and style where they fit (`docs/assets-starfury.md`).
 - **T50 done (2026-11-20).** `ea_thunderbolt` (16.24 m long, 12.05 m across, 6.34 m tall; 8 600 triangles), a model

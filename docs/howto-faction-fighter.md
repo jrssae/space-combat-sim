@@ -97,7 +97,9 @@ reversed Sky Serpent (Q112).
   fittings one atlas chart each, or the packer fails on thousands of one-face charts.
 - **The 90 % rule cannot see a reversed hull.** Turned end for end, a fore-and-aft hull scores the same top, side and front IoU,
   so the mapping's `--aft` sign is the maintainer's call (section 0), not a measurement; a cockpit-looking end on the STL is no
-  proof. T39 built the Sky Serpent bulb first; T93 turned it cone first (Q112), which moved its guns, drive, canopy and eye.
+  proof. T39 built the Sky Serpent bulb first; T93 turned it cone first (Q112), which moved its guns, drive, canopy and eye. T39
+  also built the Nial fork first; its fix round turned it bulb first (Q113) by building in the measured frame and turning the
+  placed parts end for end (`minbari_nial.turned`), so the measured tables stayed as they were.
 - **Balance at `Engine.time_scale` 1.** Fights at 6 lean differently, and the tier never fires at 6 (its rates count physics ticks).
 - **Tuning runs need `--fixed-fps 60`** (headless), as every T38 and T39 measurement used.
 - **Hold a reference to the `ShipSpec`** while overriding it in a script, or the cached resource is freed and the overrides are
