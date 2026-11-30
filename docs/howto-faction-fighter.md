@@ -11,7 +11,7 @@ nearest. Their as-built records in `docs/assets-fighters.md` are the best refere
 ## 0. Confirm with the maintainer before building
 
 Before any code, look at the fighter's stills (`references/ship references/<id>/`, sources in its `SOURCES.md`), the STL and
-the docs, then put these five points to the maintainer in one round of questions, each with your reading and a recommended
+the docs, then put these six points to the maintainer in one round of questions, each with your reading and a recommended
 answer. Record the answers as the fighter's decision row in the milestone's decisions table. Building on a guess cost T39 a
 reversed Sky Serpent (Q112).
 
@@ -24,6 +24,11 @@ reversed Sky Serpent (Q112).
    nimbler, retro strength, turn rates).
 5. **Rough balance:** what it should do against the Starfury (for example on par, Starfuries win 30 to 70 %; or superior,
    as the Nial), and the hull and gun to start from.
+6. **Guns:** where each gun sits and which way it fires (show a top and side silhouette with the muzzles marked, as
+   `references/screenshots/M10 fighter review/weapon_mounts.png` does), that each muzzle gets a modelled **bore** (a recessed
+   barrel mouth, the hardpoint at its mouth), and the **bolt colour**: from stills of the fighter firing, else the faction's
+   weapon colour. List the colours already in `assets/weapons/*.tres` (`bolt_color`) and say whether this gun reuses one or
+   adds a new one (each new colour adds a spare hit flash at load, `ImpactFlash.warm`).
 
 ## 1. The files of one fighter
 
@@ -35,7 +40,7 @@ reversed Sky Serpent (Q112).
 | Plating layout | a function in `tools/procgen/parts/layouts.py` | `layouts.sky_serpent()`, `layouts.hex_skin()` |
 | Registration | `tools/procgen/assets/__init__.py` | the Sky Serpent's line |
 | ShipSpec | `assets/ships/<id>.tres` | `assets/ships/drazi_sky_serpent.tres` |
-| Gun | `assets/weapons/<gun>.tres` | `assets/weapons/sky_serpent_gun.tres` |
+| Gun | `assets/weapons/<gun>.tres`: damage, `shot_interval_s` (muzzles take turns unless `fire_linked`), `bolt_color` (point 6) | `assets/weapons/sky_serpent_gun.tres` |
 | Pilot | `assets/ai/<faction>_fighter.tres`, listed in `src/ai/ai_profile.gd` (`PATHS`) | `assets/ai/drazi_fighter.tres` |
 | Catalogue | `data/ships/catalogue.json`, then regenerate `docs/catalogue/ships.md` | the `drazi_sky_serpent` entry |
 | Loadout and death effect | `data/capitals/loadouts.json` (gun row, `barrels`), `data/capitals/capitals.json` (the id mapped to `heavy_fighter_death`) | the Sky Serpent's rows |

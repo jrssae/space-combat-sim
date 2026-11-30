@@ -412,8 +412,8 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 - **Building a fighter (T40, T41, T42 and any later one): read `docs/howto-faction-fighter.md` first** (T91). It lists every
   file a fighter needs with the Frazi, Nial and Sky Serpent as worked examples, the steps in order, where each number comes
   from, the balance harnesses and the known pitfalls; read the example files it names rather than T38's and T39's commits.
-  **Confirm first, confirm last (maintainer, 2026-11-30):** size, nose orientation, light sources, thrust behaviour and rough
-  balance are confirmed with the maintainer before building (the recipe's section 0); a fighter's row becomes `done` only after
+  **Confirm first, confirm last (maintainer, 2026-11-30):** size, nose orientation, light sources, thrust behaviour, rough
+  balance and the guns (positions, bores, bolt colour) are confirmed with the maintainer before building (the recipe's section 0); a fighter's row becomes `done` only after
   the maintainer's final confirmation of the finished fighter.
 - **Design calls are the maintainer's.** The controller holds T03 and T04 with the maintainer; a later question about
   weapons, balance or the ancients goes back to the maintainer.
