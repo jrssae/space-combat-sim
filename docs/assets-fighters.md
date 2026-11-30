@@ -74,8 +74,8 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
 
 - **The gun.** `frazi_gun` keeps T03's cycle (0.3 s a barrel) but its damage is trimmed from 12 to 10 a bolt (2026-11-29, Q102): its row now says `barrels: 2` and names its
   `.tres`, as `pulse_cannon_ef`'s does. The two barrels take turns, a bolt every 0.15 s, and the capacitor (200, 12 a bolt,
-  40 a second) holds the sustained rate to 10 per 0.3 s, 33/s against the Starfury's 36. Narn amber bolts
-  (`capital_bolt_narn.tres`), 1 000 m/s, converging at 600 m (the barrels are 2.9 m apart).
+  40 a second) holds the sustained rate to 10 per 0.3 s, 33/s against the Starfury's 36. White bolts tinted pale green
+  (`fighter_bolt_frazi.tres`, maintainer 2026-11-30), 1 000 m/s, converging at 600 m (the barrels are 2.9 m apart).
 - **Pilot.** `narn_fighter`: the allied Starfury pilot's skill (0.7) and aim, a little more aggressive (0.6), retreats below
   20 % hull, on the Starfury's tactics.
 - **The fight.** `tests/integration/test_narn_frazi_fight.gd` (a slow file): four Frazis against four allied Starfuries, 4 km
@@ -201,7 +201,7 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
 
 - **The gun.** `sentri_gun` keeps T03's numbers (8 every 0.25 s a barrel): its row now says `barrels: 2` and names its `.tres`.
   The two barrels take turns, a bolt every 0.125 s, and the capacitor (200, 8 a bolt, 32 a second) holds the sustained rate to
-  8 per 0.25 s. Centauri green bolts (`capital_bolt_centauri.tres`), 1 000 m/s, converging at 1 000 m: the barrels are 14.2 m
+  8 per 0.25 s. Orange-red bolts (`fighter_bolt_sentri.tres`, maintainer 2026-11-30), 1 000 m/s, converging at 1 000 m: the barrels are 14.2 m
   apart, so at the Frazi's 600 m the bolts crossed early in the pilots' 500 to 1 800 m gun runs (1 000 m lands 19 % more hits
   than 600 m in the fit's fights; 1 400 m about the same as 1 000).
 - **Pilot.** `centauri_fighter`: the allied Starfury pilot's skill (0.7), aim, aggression (0.5) and retreat line (25 %), a little
@@ -344,7 +344,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   `propulsion` is `gravitic` (no main plume, `gravitic_fraction` 1).
 - **The gun.** `nial_fusion` keeps T03's numbers (14 per 0.3 s a cannon): its row now says `barrels: 3` and names its `.tres`. The
   three cannons take turns, a bolt every 0.1 s, and the capacitor (200, 14 a bolt, 46.7 a second) holds the sustained rate to 14 per
-  0.3 s. Minbari yellow-green bolts (`capital_bolt_minbari.tres`), 1 000 m/s, converging at 800 m (the rails' muzzles are 2.6 m apart).
+  0.3 s. Green bolts with a hint of yellow (`fighter_bolt_nial.tres`, maintainer 2026-11-30), 1 000 m/s, converging at 800 m (the rails' muzzles are 2.6 m apart).
 - **Pilot.** `minbari_fighter`: the allied Starfury pilot's skill (0.7), aim, aggression and tactics, slower to break off (retreats
   below 20 % hull against 25 %). The Nial's edge is its ship, not its pilot.
 - **Balance (F1, Q107: the Nial stays dominant).** F1's Nial band is "the Nial wins at least 9 of 10" (docs/assets-capital.md;

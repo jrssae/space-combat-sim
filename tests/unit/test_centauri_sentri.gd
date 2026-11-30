@@ -60,11 +60,12 @@ func test_its_combat_numbers_are_t03s() -> void:
 	assert_false(spec.has_cockpit_interior)
 
 
-func test_its_bolts_are_centauri_green() -> void:
+# Orange-red, apart from the Centauri capitals' green (maintainer, 2026-11-30).
+func test_its_bolts_are_orange_red() -> void:
 	var weapon: WeaponSpec = _spec().weapon
-	assert_eq(weapon.bolt_material.resource_path, "res://assets/materials/capital_bolt_centauri.tres")
-	assert_gt(weapon.bolt_color.g, 2.0 * weapon.bolt_color.r)
-	assert_gt(weapon.bolt_color.g, 2.0 * weapon.bolt_color.b)
+	assert_eq(weapon.bolt_material.resource_path, "res://assets/materials/fighter_bolt_sentri.tres")
+	assert_gt(weapon.bolt_color.r, 2.0 * weapon.bolt_color.g)
+	assert_gt(weapon.bolt_color.g, weapon.bolt_color.b)
 
 
 func test_its_tier_term_is_the_fitted_one() -> void:

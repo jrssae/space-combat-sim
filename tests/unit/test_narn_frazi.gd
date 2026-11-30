@@ -60,6 +60,15 @@ func test_its_combat_numbers_are_t03s() -> void:
 	assert_false(spec.has_cockpit_interior)
 
 
+# White with a pale green tint (maintainer, 2026-11-30).
+func test_its_bolts_are_white_tinted_green() -> void:
+	var weapon: WeaponSpec = _spec().weapon
+	assert_eq(weapon.bolt_material.resource_path, "res://assets/materials/fighter_bolt_frazi.tres")
+	assert_gt(weapon.bolt_color.g, weapon.bolt_color.r)
+	assert_gt(weapon.bolt_color.r, 0.7 * weapon.bolt_color.g, "nearly white")
+	assert_almost_eq(weapon.bolt_color.r, weapon.bolt_color.b, 0.01)
+
+
 func test_its_tier_term_is_the_fitted_one_not_the_starfurys_default() -> void:
 	# Fitted against full fidelity in an even fight with the Starfury (docs/assets-fighters.md, Frazi).
 	assert_almost_eq(_spec().tier_hit_scale, 3.3, 1e-6)

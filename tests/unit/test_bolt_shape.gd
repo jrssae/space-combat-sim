@@ -128,7 +128,8 @@ func test_the_bolt_materials_draw_it_as_intended() -> void:
 	var specs: Array[String] = ["res://assets/weapons/pulse_cannon_ef.tres", "res://assets/weapons/raider_plasma.tres",
 			"res://assets/weapons/grid_light_pulse.tres", "res://assets/weapons/turret_light.tres",
 			"res://assets/weapons/grid_interceptor.tres", "res://assets/weapons/grid_heavy_cannon.tres",
-			"res://assets/weapons/turret_light_brakiri.tres"]
+			"res://assets/weapons/turret_light_brakiri.tres", "res://assets/weapons/frazi_gun.tres",
+			"res://assets/weapons/sentri_gun.tres", "res://assets/weapons/nial_fusion.tres"]
 	for path: String in specs:
 		var spec := load(path) as WeaponSpec
 		var material := spec.bolt_material as StandardMaterial3D

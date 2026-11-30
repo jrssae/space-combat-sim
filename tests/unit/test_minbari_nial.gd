@@ -60,10 +60,14 @@ func test_its_combat_numbers_are_its_loadout_rows() -> void:
 	assert_false(spec.has_cockpit_interior)
 
 
-func test_its_bolts_are_minbari() -> void:
+# Mostly green with a hint of yellow, greener than the Sky Serpent's (maintainer, 2026-11-30).
+func test_its_bolts_are_green_with_a_hint_of_yellow() -> void:
 	var weapon: WeaponSpec = _spec().weapon
-	assert_eq(weapon.bolt_material.resource_path, "res://assets/materials/capital_bolt_minbari.tres")
-	assert_gt(weapon.bolt_color.g, weapon.bolt_color.b)
+	assert_eq(weapon.bolt_material.resource_path, "res://assets/materials/fighter_bolt_nial.tres")
+	assert_gt(weapon.bolt_color.g, 3.0 * weapon.bolt_color.r)
+	assert_gt(weapon.bolt_color.r, weapon.bolt_color.b)
+	var serpent := load("res://assets/weapons/sky_serpent_gun.tres") as WeaponSpec
+	assert_lt(weapon.bolt_color.r, serpent.bolt_color.r)
 
 
 func test_its_tier_term_is_the_fitted_one() -> void:

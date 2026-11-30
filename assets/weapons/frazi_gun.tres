@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="WeaponSpec" load_steps=3 format=3]
 
 [ext_resource type="Script" uid="uid://bsfm2yga6u8tr" path="res://src/weapons/weapon_spec.gd" id="1_weapon_spec"]
-[ext_resource type="Material" path="res://assets/materials/capital_bolt_narn.tres" id="2_bolt"]
+[ext_resource type="Material" path="res://assets/materials/fighter_bolt_frazi.tres" id="2_bolt"]
 
 [resource]
 script = ExtResource("1_weapon_spec")
@@ -13,7 +13,7 @@ hit_radius_m = 0.25
 bolt_material = ExtResource("2_bolt")
 bolt_length_m = 1.5
 bolt_radius_m = 0.05
-bolt_color = Color(3.0, 2.2, 0.3, 1)
+bolt_color = Color(2.4, 3.0, 2.4, 1)
 convergence_range_m = 600.0
 capacitor_capacity = 200.0
 capacitor_cost_per_shot = 12.0
