@@ -140,7 +140,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q111 | The Sky Serpent from its own stills (2026-11-30) | The maintainer added ship-specific stills under `references/ship references/<id>/` (sources in its `SOURCES.md`). The Sky Serpent's **paint follows its own stills**, not the Drazi capitals': a pale mauve to lilac-grey body with rust-red nose and pod tips under warm light, a dark grey-green hull with glowing orange ports in another; the red-orange rings go unless a still shows them, and `docs/design-references.md` is corrected. **The STL stays the shape authority** (the 90 % rule at 19.12 m); small details the stills show (nose spikes or antennae, lit ports, pod tips) are added only where they keep the IoU; a bigger mismatch goes to the maintainer. Only the Sky Serpent this round. |
 | Q112 | The Sky Serpent flies cone first (2026-11-30) | During T93 the maintainer confirmed that the Sky Serpent's **pointed cone is the bow** (the cockpit) and the round bulb the tail; T39 had built it bulb first. **T93 turns it round**: the reference mapping becomes `-x +z +y`, the canopy goes on the cone, the guns in the pods' pointed fronts, the drive in the twin openings of the pods' blunt tails with the lit orange ports on the bulb. The silhouette is unchanged (the 90 % rule holds); the seeded fight and F1 are rerun and stay on par with the Starfury (the Starfuries win 30 to 70 %). The recipe gains a step: confirm from the stills which end is the bow before building. **And (2026-11-30) the STL's detail is modelled in T93**: the build was a smoothed STL that the silhouettes could not catch, so every part is measured off the STL's own shells (spine ribs, housings, collars, gun boxes, the pods' bores, rails, fittings) within the 40 000-triangle budget, a per-part section check (fuselage, spine, each pod, the wing roots; each IoU >= 0.90) joins the 90 % rule for fighters, the STL's sections go on the sheet, and the fight and F1 are rerun once, after the detail. |
 | Q113 | Fighter review (2026-11-30) | From the review sheets (`references/screenshots/M10 fighter review/`): **the Nial flies bulb first**: the rounded, petalled bulb is its bow and the forked blades its stern (T39 had it reversed; the one still was ambiguous), so the guns, engines, retros, RCS and cockpit move with it and the fight and F1 are rerun (T39's fix round). **The Sentri's thin gold stripes across both wing faces go** (neither the show nor the fan renders have them); the faces stay dark purple-maroon and the gold-framed lattice on the concave edge stays (T38's fix round). **The Sky Serpent keeps the reference model's slim shape** (fuselage 3.55 m wide; the model is slim, the build matches it). |
-| Q114 | Fighter paint review (2026-11-30) | In the showcase the maintainer **approved the Centauri Sentri and the Minbari Nial** as finished. **The Frazi's colours are wrong:** repaint it from its own stills (`references/ship references/narn_frazi/`), confirming the paint reading with the maintainer first (T95). **The Sky Serpent is too dark:** lighten it toward grey (T96). The recipe's section 0 gains a seventh confirm point: the references and the paint read from them, asked for if missing. **Bolt colours (same day):** the Frazi fires white bolts tinted pale green, the Sentri orange-red, the Nial mostly green with a hint of yellow (greener than the Sky Serpent's, which stays); each gun has its own `assets/materials/fighter_bolt_<ship>.tres`, as the bolt's look comes from its material and `bolt_color` tints only the hit flash |
+| Q114 | Fighter paint review (2026-11-30) | In the showcase the maintainer **approved the Centauri Sentri and the Minbari Nial** as finished. **The Frazi's colours are wrong:** repaint it from its own stills (`references/ship references/narn_frazi/`), confirming the paint reading with the maintainer first (T95). **The Sky Serpent is too dark:** lighten it toward grey (T96). The recipe's section 0 gains a seventh confirm point: the references and the paint read from them, asked for if missing. **Bolt colours (same day):** the Frazi fires white bolts tinted pale green, the Sentri orange-red, the Nial mostly green with a hint of yellow (greener than the Sky Serpent's, which stays); each gun has its own `assets/materials/fighter_bolt_<ship>.tres`, as the bolt's look comes from its material and `bolt_color` tints only the hit flash. **Closed out (same day):** the maintainer approved the repainted Frazi and the lightened Sky Serpent; T38, T39 and T93 to T96 are done |
 
 ## The hulls
 
@@ -495,14 +495,14 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T35 | F | Shadow battlecrab | T06, T19, T62 | Fable | not started |
 | T36 | F | Vorlon destroyer, 131 m, with its petals (Q49) | T06, T19, T62 | Fable | not started |
 | T37 | F | Drakh carrier | T06, T19, T62 | Fable | not started |
-| T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
-| T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | in progress |
+| T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
+| T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
 | T91 | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | done |
 | T92 | G | Ship line-up regrouped by faction (maintainer 2026-11-29): a row per faction, alphabetical, civilians then military; `also_civilian` hulls at the seam | T64 | Sonnet | in progress |
-| T93 | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | in progress |
-| T94 | F | Sky Serpent mesh thinned (maintainer 2026-11-30): 34 748 triangles down to 15 000 or fewer with the fidelity kept, and the method in the recipe | T93 | Opus | in progress |
-| T95 | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | in progress |
-| T96 | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | in progress |
+| T93 | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | done |
+| T94 | F | Sky Serpent mesh thinned (maintainer 2026-11-30): 34 748 triangles down to 15 000 or fewer with the fidelity kept, and the method in the recipe | T93 | Opus | done |
+| T95 | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | done |
+| T96 | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2109,6 +2109,8 @@ On top of it:
 - **T38 and T39 reopened (maintainer, 2026-11-30): awaiting the maintainer's confirmation.** A fighter is complete only when the
   maintainer has confirmed it (docs/howto-faction-fighter.md, step 11); both rows stay `in progress` until the maintainer approves
   the Frazi, Sentri, Nial and Sky Serpent in game (`play ship_showcase`, each in its faction's row). The work itself is merged.
+- **T38 and T39 approved and closed (maintainer, 2026-11-30, Q114):** the Sentri and Nial as they stand; the Frazi after T95's repaint
+  and the Sky Serpent after T93, T94 and T96. Both rows are `done`.
 - **T38 Sentri fix round (Q113, 2026-11-30).** The twelve thin gold-bronze ribs painted across both wing faces, top and belly, are
   gone (`rib_cover` removed from `tools/procgen/assets/centauri_sentri.py`); neither the show nor the fan renders have them. Kept:
   the dark purple-maroon plating and panel patchwork, the ribs' relief in the plating (unpainted), and the gold-framed lattice of
@@ -2732,6 +2734,7 @@ On top of it:
   `references/screenshots/M10-T93 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build, the
   STL's views, every section). Recipe: model the STL's detail with a per-part section check, the pitfalls. Open for the
   maintainer: judging the look (H); the STL's author and licence for `docs/third-party.md`.
+- **Approved (maintainer, 2026-11-30):** the Sky Serpent's fresh comparison; T93 closed.
 
 ### M10-T94 Sky Serpent mesh thinned
 
@@ -2766,6 +2769,7 @@ On top of it:
   (x = 0, through the ventral pod's bore) 0.971 to 0.967. Muzzles stay at the mouths (moved under 1 cm with the centroid), so
   no balance rerun; collision unchanged. The walls made it 35.6 t (thrusts, torques and fuel rescaled, every flight share kept).
   Sheet `references/screenshots/M10 gun bores/sky_serpent_gun_bores.png` (oscar GPU). T94 stays `in progress`.
+- **Approved (maintainer, 2026-11-30):** the thinned mesh; T94 closed.
 
 ### M10-T48 Integration, full suite, docs and acceptance
 
@@ -2796,6 +2800,7 @@ On top of it:
   below the wing), brightest there and fading toward the tips and the edges; the outer faces stay unlit. Same baked-glow method.
   `test_narn_frazi.py` 18 (1 skipped) and `test_narn_frazi.gd` 7/7 in a `--staged` copy. Sheet:
   `references/screenshots/M10-T95 Frazi paint/sheet_fin_falloff.png` (oscar GPU).
+- **Approved (maintainer, 2026-11-30):** the repaint, the root-lamp fin light and the gunmetal machinery; T95 closed.
 
 ### M10-T96 Sky Serpent lightened toward grey
 
@@ -2810,3 +2815,4 @@ On top of it:
   #80709C to #A09AAA, the pylon and frames #4C4458 to #6E6A78; the rust cone and pod points, the glows and ports unchanged.
   Paint only (`styles/drazi.py`); the Python test now asks for a light hull. In a `--staged` copy: `test_drazi_sky_serpent.py` 23 (2 skipped),
   `test_drazi_sky_serpent.gd` 7/7. The shared asset is rebuilt.
+- **Approved (maintainer, 2026-11-30):** the strong lightening (#ACA6B6); T96 closed.
