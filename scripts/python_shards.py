@@ -29,6 +29,7 @@ PACKAGE = "tools.procgen.tests"
 # an entry; the balance is a heuristic, coverage never depends on it. A module with no entry counts as DEFAULT_WEIGHT, so a
 # new heavy test file lands somewhere sensible even before someone adds it here.
 WEIGHTS: dict[str, float] = {
+    "test_ea_omega": 1150,  # M10-T68: the rebuilt Omega took 19 min on CI (2026-11-30)
     "test_saturn_family": 445,
     "test_station_sections": 390,
     "test_babylon5_station": 355,
@@ -39,7 +40,6 @@ WEIGHTS: dict[str, float] = {
     "test_ea_hyperion": 230,
     "test_raider_fighter": 210,
     "test_textured_mesh": 155,
-    "test_ea_omega": 150,
     "test_station_hardpoints": 130,
     "test_b5_interior": 100,
     "test_organic_test_hull": 92,
