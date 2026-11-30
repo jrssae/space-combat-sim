@@ -1,6 +1,7 @@
-"""``drazi_sky_serpent`` (M10-T39): files, the class budget with the half-size low set, the look (gunmetal grey with red-orange
-rings on the Drazi pack), the shape against its reference model (the 90 % rule), frames and symmetry, chunks and joints, the
-hardpoints contract (two engines, three pod guns, the loadout), collision coverage, mass and inertia from the hull, determinism."""
+"""``drazi_sky_serpent`` (M10-T39, T92): files, the class budget with the half-size low set, the look (Q109: lilac-grey with a
+rust-red cone, glowing pod tips and lit ports on the tail bulb, its own colours beside the Drazi capitals' pack), the cone as the
+bow (Q110), the shape against its reference model (the 90 % rule), frames and symmetry, chunks and joints, the hardpoints contract
+(two engines, three pod guns, the loadout), collision coverage, mass and inertia from the hull, determinism."""
 
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
-from tools.procgen.styles.drazi import RING
+from tools.procgen.styles.drazi import DRAZI, LILAC, RUST
 
 REPO = Path(__file__).resolve().parents[3]
 REFERENCE_STL = REPO / "references" / "Drazi_Sky_serpant_fighter_50m.stl"  # gitignored; the file name's 50 m is stale (Q106)
@@ -94,17 +95,21 @@ class SkySerpentTests(unittest.TestCase):
         self.assertEqual(self.manifest["budget"]["over"], [])
         self.assertLess(self.manifest["mesh"]["triangles"], budget.triangles)
 
-    def test_the_look_is_gunmetal_with_red_orange_rings(self) -> None:
-        hull = np.array(ss.STYLE.material("hull").albedo)
-        self.assertLess(float(np.ptp(hull)), 0.25 * float(hull.mean()), "grey")
-        self.assertGreater(hull[2], hull[0], "a cool, gunmetal grey")
-        ring = np.array(capture_albedo(RING))
-        self.assertGreater(ring[0], 2.0 * ring[1], "red-orange")
+    def test_the_look_is_lilac_grey_with_a_rust_cone_and_lit_tips_and_ports(self) -> None:
+        lit = np.array([(LILAC >> 16) & 255, (LILAC >> 8) & 255, LILAC & 255], dtype=float)  # sRGB, as the stills read it
+        self.assertLess(float(np.ptp(lit)), 0.4 * float(lit.mean()), "a greyish hull")
+        self.assertGreater(min(lit[0], lit[2]), lit[1], "lilac: red and blue over green")
+        self.assertEqual(ss.STYLE.material("hull").albedo, capture_albedo(LILAC))
+        self.assertNotEqual(ss.STYLE.name, DRAZI.name, "the fighter's own colours; the capitals keep the shared pack")
+        rust = tuple(capture_albedo(RUST))
+        self.assertGreater(rust[0], 2.0 * rust[1], "rust-red")
         self.assertLess(ss.STYLE.seam_depth, 1.0, "a hull after Q69 wears the subtle seams")
         marks = ss.markings_for(self.placed, self.offset)
         for name in ("pod", "pod_r", "pod_l", "body"):
-            self.assertTrue(any(m.kind == "band" and m.colour == tuple(ring) for m in marks[name]), f"{name} carries rings")
-        self.assertTrue(any(m.kind == "paint" for m in marks["body"]), "the glazed nose")
+            self.assertFalse(any(m.kind == "band" for m in marks[name]), f"{name} wears no rings")
+            self.assertTrue(any(m.kind == "paint" and m.colour == rust for m in marks[name]), f"{name} has its rust-red point")
+            self.assertTrue(any(m.kind == "windows" for m in marks[name]), f"{name} carries its glow")
+        self.assertTrue(any(m.kind == "paint" and m.colour != rust for m in marks["body"]), "the canopy")
 
     def test_invalid_options_are_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "spacing"):
@@ -130,12 +135,21 @@ class SkySerpentTests(unittest.TestCase):
         result = compare.compare_shapes(model, hull.vertices[hull.faces] + self.offset, float(np.ptp(model[..., 2])))
         self.assertEqual(compare.judge({n: v.iou for n, v in result.views.items()}, result.ratios), [])
 
-    def test_three_pods_one_under_the_nose_two_on_the_gull_wings(self) -> None:
+    def test_three_pods_one_under_the_tail_two_on_the_gull_wings(self) -> None:
         pods = {n: self.authored(next(p.part.anchor("muzzle").position for p in self.placed if p.part.name == n)) for n in ("pod", "pod_r", "pod_l")}
         self.assertLess(pods["pod"][1], -1.5)
         self.assertGreater(pods["pod_r"][1], 1.5, "the gull wings carry their pods up")
         self.assertAlmostEqual(pods["pod_r"][0], -pods["pod_l"][0], places=6)
-        self.assertLess(pods["pod"][2], pods["pod_r"][2] - 5.0, "the ventral pod sits forward, under the nose")
+        self.assertGreater(pods["pod"][2], pods["pod_r"][2] + 5.0, "the ventral pod sits aft, under the tail bulb")
+
+    def test_the_cone_is_the_bow(self) -> None:
+        # Q110: the stills fly it cone first, so the narrow end of the fuselage leads and the guns are at the pods' pointed fronts.
+        body = ss.BODY
+        self.assertLess(body[1].half_w, body[-2].half_w, "the cone narrows faster than the tail bulb")
+        self.assertEqual(ss.REFERENCE_MAPPING, ("-x", "+z", "+y"))
+        for m in self.hp["muzzles"]:
+            pod = next(p for p in self.placed if p.part.name == {"left": "pod_l", "bottom": "pod", "right": "pod_r"}[m["name"]])
+            self.assertAlmostEqual(self.authored(m["position"])[2], float(pod.part.mesh.vertices[:, 2].min()) + self.offset[2], delta=0.01)
 
     # --- frames, symmetry, chunks --------------------------------------------------------------------------
     def test_the_samples_are_centred_and_the_aabb_is_the_hulls(self) -> None:
@@ -185,7 +199,7 @@ class SkySerpentTests(unittest.TestCase):
             tags |= set(r["tags"])
         self.assertEqual(tags, PILOT_TERMS)
 
-    def test_the_eye_is_in_the_glazed_nose_and_the_lights_on_the_fins(self) -> None:
+    def test_the_eye_is_under_the_canopy_and_the_lights_on_the_fins(self) -> None:
         eye = self.authored(self.hp["cockpit_camera"]["position"])
         self.assertTrue(ss.GLASS_Z[0] < eye[2] < ss.GLASS_Z[1])
         lights = self.hp["nav_lights"]
@@ -213,11 +227,11 @@ class SkySerpentTests(unittest.TestCase):
             point = np.array([authored]) - offset
             return any(inside_primitive(point, c, 0.0).any() for c in shapes)
 
-        self.assertTrue(hit((0.0, 0.6, 10.0)), "the fuselage")
-        self.assertTrue(hit((4.514, 1.775, 11.0)), "a wing pod")
-        self.assertTrue(hit((0.0, -1.775, 5.0)), "the ventral pod")
-        self.assertFalse(hit((4.5, 1.8, 3.0)), "ahead of a wing pod")
-        self.assertFalse(hit((3.0, -1.5, 8.0)), "below a wing, beside the ventral pod")
+        self.assertTrue(hit((0.0, 0.6, 9.1)), "the fuselage")
+        self.assertTrue(hit((4.514, 1.775, 8.1)), "a wing pod")
+        self.assertTrue(hit((0.0, -1.775, 14.1)), "the ventral pod")
+        self.assertFalse(hit((4.5, 1.8, 0.3)), "ahead of a wing pod")
+        self.assertFalse(hit((3.0, -1.5, 11.1)), "below a wing, beside the ventral pod")
 
     # --- determinism -----------------------------------------------------------------------------------------
     def test_same_seed_gives_byte_identical_output(self) -> None:

@@ -56,7 +56,8 @@ reversed Sky Serpent (Q110).
 4. **Checkpoint commit** once the model, spec and unit tests pass (T39 did one per fighter).
 5. **Visual comparison sheet** under `references/screenshots/<task> <ship>/compare_visual/`, debug overlay off: the build's
    views (`scripts/model_sheet.sh`) beside show stills and the STL's renders. Keep the stills in `reports/refs/<id>/web/`
-   (gitignored). **Compare colours against stills of that fighter first.** Stills of same-faction ships (capitals, other
+   (gitignored), or use the maintainer's in `references/ship references/<id>/`. **Compare colours against stills of that fighter
+   first.** Stills of same-faction ships (capitals, other
    fighters) are a fallback only: label them as such on the sheet and say so in your report and the Done notes. If the
    fighter's own stills are thin or missing, ask the maintainer for references before choosing colours.
 6. **Seeded fight** (the fixture and the slow test, tier off, sped up 6x as the T38 and T39 fights).
@@ -84,6 +85,9 @@ reversed Sky Serpent (Q110).
 
 ## 4. Known pitfalls
 
+- **The 90 % rule cannot see a reversed hull.** Turned end for end, a fore-and-aft hull scores the same top, side and front IoU,
+  so the mapping's `--aft` sign is the maintainer's call (section 0), not a measurement; a cockpit-looking end on the STL is no
+  proof. T39 built the Sky Serpent bulb first; T92 turned it cone first (Q110), which moved its guns, drive, canopy and eye.
 - **Balance at `Engine.time_scale` 1.** Fights at 6 lean differently, and the tier never fires at 6 (its rates count physics ticks).
 - **Tuning runs need `--fixed-fps 60`** (headless), as every T38 and T39 measurement used.
 - **Hold a reference to the `ShipSpec`** while overriding it in a script, or the cached resource is freed and the overrides are
@@ -103,7 +107,7 @@ asset builds and `--import`, `scripts/godot_lock.sh read --` for tests and harne
 # build one asset, then the 90 % compare (STL, axes and length from docs/assets-capital.md)
 scripts/godot_lock.sh write -- python3 -m tools.procgen build drazi_sky_serpent --out assets/generated
 .venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_50m.stl drazi_sky_serpent \
-    --length 19.12 --right=+x --up=+z --aft=-y
+    --length 19.12 --right=-x --up=+z --aft=+y
 # shots for the visual sheet and video memory (usage in the script's header)
 scripts/godot_lock.sh read --gpu -- scripts/model_sheet.sh <out_dir> <shot> ...
 # regenerate docs/catalogue/ships.md after a catalogue or .tres change

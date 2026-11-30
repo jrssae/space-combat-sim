@@ -367,11 +367,12 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   upper rim's platform under the top leaf (built as part of the rim). Faces buried in other parts (the rails in the body, the
   plates' roots) still take atlas space, which is why the texel is 2.5 cm.
 
-## Sky Serpent (`drazi_sky_serpent`, M10-T39)
+## Sky Serpent (`drazi_sky_serpent`, M10-T39, T92)
 
 The Drazi Sky Serpent heavy fighter (Q106: on par with the Starfury, a heavy brawler). `tools/procgen/assets/drazi_sky_serpent.py`
 places parts from `parts/sky_serpent.py` (egg-section lofts: `EggStation`, `egg_loft`, `shifted`), the Sentri's span lofts and the
-Nial's plate on the Drazi texture pack (`styles/drazi.py`, new here and ready for the Drazi capitals T29, T30, T59), the plating
+Nial's plate in the fighter's own colours (`styles/drazi.SKY_SERPENT`, T92) on the Drazi texture pack (`styles/drazi.py`; its
+`DRAZI` pack stays the capitals', T29, T30, T59), the plating
 drawn by `layouts.sky_serpent()`. Outputs: `drazi_sky_serpent.glb`, its four maps and their `_low` set, the OBJ, four chunks,
 `hardpoints.json`, `manifest.json`. Game side: `assets/ships/drazi_sky_serpent.tres`, `assets/weapons/sky_serpent_gun.tres`,
 `assets/ai/drazi_fighter.tres`, the catalogue entry `drazi_sky_serpent` (faction `drazi`, role fighter, finalized, pooled, look sheet
@@ -379,39 +380,48 @@ drawn by `layouts.sky_serpent()`. Outputs: `drazi_sky_serpent.glb`, its four map
 launches are T17).
 
 - **Reference.** `references/Drazi_Sky_serpant_fighter_50m.stl` at 19.12 m (Q106: the file name's 50 m is stale), mapping
-  `--right=+x --up=+z --aft=-y`, the bow at the glazed nose. The authored frame is the reference's ship frame: the nose at z = 0,
-  +z aft, x and y on its box centre; `manifest.centroid_offset` is (0, 0.676, 9.61).
+  `--right=-x --up=+z --aft=+y`, **the bow at the pointed cone** (Q110: the maintainer's stills fly it cone first; T39 had it bulb
+  first, `+x +z -y`). The authored frame is the reference's ship frame: the cone's tip at z = 0, +z aft, x and y on its box centre;
+  `manifest.centroid_offset` is (0, 0.678, 9.49).
 - **Shape.** A fuselage 4.2 m across lofted through egg-shaped sections (a superellipse whose upper and lower halves have their
-  own heights, widest at its own height, its power from a diamond at the glazed nose to rounder aft), a dorsal spine along its top,
-  tapering to antennae; two gull wings rising from its flanks (span lofts) to a gun pod each (x +-4.51, y +1.78, from z 5.57), a
-  short fin outboard of each; a third pod under the nose (y -1.78, from z 0) on a pylon. The three pods are one table, moved; each
-  blunt front holds twin barrels' mouths. 4 536 triangles.
-- **Fidelity (the 90 % rule).** Top 0.989, side 0.969, front 0.937; length 1.002, width 1.000, height 0.996 of the model's
+  own heights, widest at its own height, its power from a diamond at the tail bulb to rounder forward), from the pointed cone (the
+  canopy on its top, spikes reaching forward) to the round tail bulb, a dorsal spine along its top; two gull wings rising from its
+  flanks (span lofts) to a gun pod each (x +-4.51, y +1.78, from z 2.78), a short fin outboard of each; a third pod under the tail
+  (y -1.78, from z 8.35) on a pylon. The three pods are one table, moved: the gun in each pointed front, twin drive nozzles in each
+  blunt tail. 4 536 triangles.
+- **Fidelity (the 90 % rule).** Top 0.989, side 0.969, front 0.935; length 1.002, width 1.000, height 0.996 of the model's
   (`.venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_50m.stl drazi_sky_serpent --length 19.12
-  --right=+x --up=+z --aft=-y`). The barrels' mouths stand 3 cm proud of the pods' fronts (the 19.15 m length).
-- **Hardpoints.** Three `muzzles` `left`, `bottom`, `right` at the pods' fronts along -Z (a gun in each pod, taking turns); a
-  `weapons` mount `guns` (kind `gun`, weapon `sky_serpent_gun`), checked against `loadouts.json`; two `pods` `l` and `r`, the main
-  at each wing pod's rounded tail and a retro port under its front; twelve cosmetic `rcs` ports; `nav_lights` past the fins' tips,
-  on the spine, a lamp over it, the cabin glow at the eye in the glazed nose; the centre of mass on the drive's line.
+  --right=-x --up=+z --aft=+y`). The nozzles stand 3 cm proud of the pods' tails (the 19.15 m length). Turned end for end the
+  silhouettes score the same, so the compare cannot tell the bow (Q110).
+- **Hardpoints.** Three `muzzles` `left`, `bottom`, `right` at the pods' pointed fronts along -Z (a gun in each pod, taking turns);
+  a `weapons` mount `guns` (kind `gun`, weapon `sky_serpent_gun`), checked against `loadouts.json`; two `pods` `l` and `r`, the main
+  at each wing pod's twin nozzles and a retro port under its front; twelve cosmetic `rcs` ports; `nav_lights` past the fins' tips,
+  on the spine, a lamp over it, the cabin glow at the eye under the canopy on the cone; the centre of mass on the drive's line.
 - **Collision.** 18 boxes named by part: the fuselage in three, each pod in two, the pylon, each wing in three, each fin.
 - **Chunks.** `hull` (fuselage, antennae), `wing_l`, `wing_r` (a wing with its fin and pod), `pod` (the ventral pod and its
   pylon); `damage_layout` `delta`.
-- **Look** (Q106; judging it is (H)). The Drazi pack: gunmetal grey (#8C9299) satin plating (metal 0.55, roughness 0.42), long
-  plates fore and aft with a mild tint, little wear, the subtle seams after Q69; red-orange rings (#C8492A) round the pods (three
-  each) and the fuselage (two), as the stills' red sections and the Drazi capitals' bands; the glazed nose dark smoked glass; orange
-  drive light. Compared with the show's stills (`references/screenshots/M10-T39 Sky Serpent/compare_visual/sky_serpent_compare_visual.png`,
-  beside the STL's views; the stills in the gitignored `reports/refs/drazi_sky_serpent/web/`): the first build's gunmetal read
-  near black in the game's light, so it was lifted. Left for (H): the one close still is washed in orange light, so the grey's
-  exact shade and the rings' spacing are a judgement; the reference's small fittings (vents, grilles, the pods' rails) are left out.
+- **Look** (T92, Q109, from the fighter's own stills in `references/ship references/drazi_sky_serpent/`; judging it is (H)).
+  `styles/drazi.SKY_SERPENT`: the Drazi pack's satin finish (metal 0.5, roughness 0.42, long plates with a mild tint, little wear,
+  the subtle seams after Q69) in a **dusky lilac-grey** (#8E7AAA; panels #80709C, the pylon and frames #4C4458), **rust-red**
+  (#7E3426) over the cone ahead of z 4.2 and the pods' first 1.4 m, the pods' points lit pale pink-white (glow 2.0), the twin
+  nozzles' throats orange, two rows of lit orange ports on each flank of the tail bulb (glow 3.0, 85 % lit), the canopy dark smoked
+  glass on the cone's top (z 2.0 to 3.4). No rings: T39's red-orange rings came from the Drazi capitals' stills and no Sky Serpent
+  still shows them (the capitals' `DRAZI` pack keeps them). Read across the stills, allowing for each shot's light: under a warm
+  sun the hull is mauve to lilac (`Pasted image`, `Pasted image (4)`), under grey light near black with a green cast (`Pasted image
+  (3)`), far off a dark lilac-grey (`Pasted image (2)`); `01.jpg` is washed orange; `02.jpg` shows a Drazi capital, not the
+  fighter. The game's warm key light turns a neutral mauve taupe, so the base leans blue (rendered about #5A4859). Sheet:
+  `references/screenshots/M10-T92 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build at a
+  near angle, the STL's views). Left for (H): the lilac's exact shade, the ports' size and count, the canopy; the reference's small
+  fittings (vents, grilles, the pods' rails) are left out.
 - **Budget (Q38, a fighter).** 4 536 triangles of 40 000; 29.3 MB high, 7.3 MB low. **Video memory measured** (oscar, Radeon R9 200 /
   Tahiti, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB high, 8 MB low.
-- **Mass and inertia from the hull.** The hull's area (400 m2) at the Starfury's areal density gives 33.2 t; inertia
-  (718 100, 900 500, 371 300) kg m2.
+- **Mass and inertia from the hull.** The hull's area (401 m2) at the Starfury's areal density gives 33.3 t (33.2 t before T92
+  turned it round: the retro ports and nozzles sit on different faces); inertia (717 500, 901 300, 372 600) kg m2.
 - **Flight next to the Starfury's** (Q106: heavier to fly and slower to turn, retros 50 to 60 % of main):
 
   | | Sky Serpent | Starfury |
   |---|---|---|
-  | mass | 33.2 t | 48 t |
+  | mass | 33.3 t | 48 t |
   | main thrust | 2 x 448.2 kN: 27 m/s2 (90 %) | 4 x 360 kN: 30 m/s2 |
   | retro thrust | 2 x 246.5 kN: 14.9 m/s2 (55 % of main) | 30 m/s2 (100 %) |
   | lateral RCS | 448.2 kN: 13.5 m/s2 | 720 kN: 15 m/s2 |
@@ -428,6 +438,8 @@ launches are T17).
 - **Balance (F1: the Starfuries win 30 to 70 %).** `tests/fixtures/scenarios/sky_serpent_fight.json` at `Engine.time_scale` 1
   (`--fixed-fps 60`, headless), seeds 11 to 20, 300 s, won by more ships left, then more hull: at T03's numbers and the flight above
   the Sky Serpents win 6 of 10 (seeds 13, 14, 16, 17, 18, 19), the Starfuries 4 (40 %, inside the band); no tuning was needed.
+  **T92 (in progress):** turned cone first (Q110), the Sky Serpents won 8 of 10 (outside the band); F1 is retuned once the
+  STL's detail is modelled.
 - **The fight.** `tests/integration/test_drazi_sky_serpent_fight.gd`: the slow test (seeds 1 to 3, sped up 6x, the tier off as the
   T38 fights) checks both sides land hits and ships are lost; the balance test (in `tests/balance_suite.txt`) flies F1 at time
   scale 1 on seeds 11 to 20 and checks the Starfuries win 30 to 70 %.
@@ -443,8 +455,8 @@ launches are T17).
   | 3.3 | 4 of 6 | 448 | 331 | 0.31, 0.46 |
 
   2.8 keeps full fidelity's win share with the nearest share of the hits (55 % against 54 %).
-- **Tests.** `tools/procgen/tests/test_drazi_sky_serpent.py` (18: files, the low set, budget, the look, dimensions, the 90 % compare
-  where the model is present, the three pods' places, frames, exact x symmetry, chunks, the engines, the guns and the loadout, RCS
+- **Tests.** `tools/procgen/tests/test_drazi_sky_serpent.py` (19: files, the low set, budget, the look, dimensions, the 90 % compare
+  where the model is present, the cone as the bow, the three pods' places, frames, exact x symmetry, chunks, the engines, the guns and the loadout, RCS
   terms, eye and lights, mass and inertia, collision coverage and what it leaves free, determinism); `tests/unit/test_drazi_sky_serpent.gd`
   (catalogue, combat numbers, bolts, the tier term, flight against the Starfury, mass and inertia, the hardpoints); the pilot in
   `tests/unit/test_ai_profile.gd`; the fight.

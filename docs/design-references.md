@@ -1471,13 +1471,16 @@ Every `refview` call below is `.venv/bin/python3 -I tools/refview/refview.py ref
 
 ### Drazi Sky Serpent heavy fighter (`drazi_sky_serpent`, T39)
 
-- **Reference.** `Drazi_Sky_serpant_fighter_50m.stl` (19.12 m, Q106; the name's 50 m is stale), mapping `--right=+x --up=+z --aft=-y`, 19.12 m. Box 13.1 m wide,
-  4.7 m tall. Show: `drazi_sky_serpent/` (two close stills).
-- **Shape.** A long cigar **fuselage** (about 4 m across) with a pointed nose and a ribbed dorsal spine; two short
-  drooping wings at 30 to 60 % carrying **gun pods** (x ±5.5, y -1) as long as half the fuselage; a ventral pod under the
-  wing root.
+- **Reference.** `Drazi_Sky_serpant_fighter_50m.stl` (19.12 m, Q106; the name's 50 m is stale), mapping `--right=-x --up=+z --aft=+y`
+  (the bow at the pointed cone, Q110), 19.12 m. Box 13.1 m wide, 4.7 m tall. Show: the maintainer's stills in
+  `references/ship references/drazi_sky_serpent/` (sources in its `SOURCES.md`).
+- **Shape.** A long fuselage (about 4 m across) from a **pointed cone at the bow** (the cockpit, spikes reaching forward) to a
+  round **tail bulb**, a ribbed dorsal spine between them; two gull wings carrying **gun pods** (x ±4.5, y +1.8) as long as half
+  the fuselage, each pod pointed at the front (its gun) and blunt at the tail (twin drive nozzles); a third pod under the tail bulb.
 - **Weapons and carrier.** Pod guns. Launched by the Stormfalcon (1); can ride the Sunhawk's dorsal cradle.
-- **Colours (show).** Gunmetal grey with red-orange rings, as the Drazi capitals.
+- **Colours (show, Q109).** A dusky lilac-grey hull (mauve under warm light, near black in shadow), the cone and the pods' points
+  rust-red, the pods' tips lit pale pink-white, lit orange ports on the tail bulb. No rings: those are the Drazi capitals' (the
+  Sun-Hawk's banded hull).
 
 ### Brakiri Falkosi light interceptor (`brakiri_falkosi`, T40)
 

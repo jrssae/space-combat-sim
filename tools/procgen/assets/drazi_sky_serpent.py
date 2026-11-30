@@ -1,17 +1,19 @@
 """``drazi_sky_serpent``: the Drazi Sky Serpent heavy fighter, a pooled AI fighter (M10-T39, Q106; docs/assets-fighters.md,
-"Sky Serpent").
+"Sky Serpent"; repainted from its own stills by T92, Q109).
 
-Composition only: parts from ``parts/sky_serpent.py`` (and the Sentri's span lofts, the Nial's plate) on the Drazi texture pack
-(``styles/drazi.py``), the plating drawn by ``layouts.sky_serpent()``, and every output derived from the placed parts by the
-faction fighters' shared writer (``faction_fighter``), so the mesh, the OBJ, the hardpoints and the chunks agree by construction.
+Composition only: parts from ``parts/sky_serpent.py`` (and the Sentri's span lofts, the Nial's plate) on the fighter's own colours in
+the Drazi texture pack (``styles/drazi.SKY_SERPENT``), the plating drawn by ``layouts.sky_serpent()``, and every output derived
+from the placed parts by the faction fighters' shared writer (``faction_fighter``), so the mesh, the OBJ, the hardpoints and the chunks agree by construction.
 
 The shape is the reference model's (``references/Drazi_Sky_serpant_fighter_50m.stl`` at 19.12 m, Q106: the file name's 50 m is
-stale; never committed), held to the 90 % rule. Authored frame, metres: the reference's ship frame, the nose at z = 0 and +z aft
-(Godot's -Z forward), x and y on the reference's box centre:
+stale; never committed), held to the 90 % rule. Its pointed cone is the bow and the round bulb the tail (the maintainer, Q110; T39
+had them the other way round). Authored frame, metres: the reference's ship frame, the cone's tip at z = 0 and +z aft (Godot's -Z
+forward), x and y on the reference's box centre:
 
-* a long fuselage, diamond in section at the glazed nose, rounder aft, a dorsal spine along its top, tapering to antennae;
+* a long fuselage from a pointed cone (the canopy on its top, spikes reaching forward) to a round tail bulb, a dorsal spine along
+  its top;
 * two gull wings rising from its flanks to a gun pod each (x +-4.5, y +1.8), a short fin outboard of each pod;
-* a third gun pod under the nose on a pylon; each pod's blunt front holds twin barrels.
+* a third gun pod under the tail on a pylon; each pod's gun in its pointed front, twin drive nozzles in its blunt tail.
 
 The sample set is exactly mirror-symmetric in x; the samples' centroid's y and z are moved to the origin, so the hardpoints frame
 equals the rendered frame. Class budget (M10 Q38): a fighter, one 2 048 px atlas with a 4 096 px normal map; the low texture set a
@@ -37,18 +39,19 @@ from ..parts.propulsion import pilot_tags
 from ..parts.sentri import SpanStation, span_boxes, span_loft, span_solid
 from ..parts.sky_serpent import EggStation, egg_boxes, egg_loft, shifted
 from ..styles import Style
-from ..styles.drazi import DRAZI, RING
+from ..styles.drazi import PORT_GLOW_SRGB, RUST, SKY_SERPENT, TIP_GLOW_SRGB
+from ..styles.ea_civilian import lin
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
 
 ASSET_ID = "drazi_sky_serpent"
-STYLE = DRAZI
-GENERATOR_VERSION = 1
+STYLE = SKY_SERPENT
+GENERATOR_VERSION = 2
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
 # The reference model: its file's axes onto (right, up, aft) at T01's length (Q106); the 90 % rule scores against it.
 REFERENCE_LENGTH_M = 19.12
-REFERENCE_MAPPING = ("+x", "+z", "-y")
+REFERENCE_MAPPING = ("-x", "+z", "+y")  # the cone is the bow (Q110)
 
 DEFAULT_SPACING_M = 0.06
 BURIED_MARGIN_M = 0.01
@@ -66,36 +69,42 @@ def _eggs(rows: tuple[tuple[float, ...], ...]) -> tuple[EggStation, ...]:
 
 
 # --- the parametric description (authored frame; measured off the reference's sections) --------------------------------------
-# The fuselage: z, half width, belly, top, the height of its widest line, the section's power (diamond at the nose, rounder aft).
+# The fuselage: z, half width, belly, top, the height of its widest line, the section's power (diamond at the cone, rounder aft).
 BODY = _eggs((
-    (0.13, 0.12, 0.52, 0.72, 0.62, 1.0), (0.3, 0.409, 0.375, 0.88, 0.616, 1.0), (0.6, 0.698, 0.175, 1.079, 0.612, 1.5),
-    (1.0, 0.994, -0.018, 1.273, 0.613, 1.3), (1.6, 1.292, -0.324, 1.488, 0.611, 1.3), (2.2, 1.506, -0.513, 1.727, 0.605, 1.2),
-    (2.8, 1.632, -0.63, 1.867, 0.602, 1.1), (3.6, 1.739, -0.695, 1.961, 0.603, 1.1), (4.4, 1.803, -0.669, 1.961, 0.601, 1.1),
-    (5.2, 1.842, -0.613, 1.904, 0.615, 1.0), (6.0, 1.881, -0.539, 1.817, 0.638, 1.1), (6.8, 1.92, -0.553, 1.717, 0.674, 1.2),
-    (7.6, 1.961, -0.581, 1.722, 0.702, 1.3), (8.4, 2.0, -0.608, 1.84, 0.717, 1.3), (9.2, 2.036, -0.638, 1.927, 0.738, 1.3),
-    (10.0, 2.067, -0.669, 2.01, 0.764, 1.3), (10.8, 2.085, -0.701, 2.047, 0.788, 1.3), (11.6, 2.088, -0.717, 2.055, 0.809, 1.4),
-    (12.4, 2.067, -0.71, 2.042, 0.826, 1.4), (13.2, 2.019, -0.703, 2.029, 0.838, 1.4), (14.0, 1.945, -0.665, 2.018, 0.845, 1.4),
-    (14.8, 1.831, -0.605, 1.992, 0.846, 1.3), (15.6, 1.674, -0.53, 1.575, 0.844, 1.5), (16.3, 1.51, -0.405, 1.48, 0.848, 1.5),
-    (17.0, 1.285, -0.276, 1.38, 0.848, 1.5), (17.6, 1.018, -0.114, 1.255, 0.836, 1.5), (18.1, 0.772, 0.021, 1.138, 0.823, 1.4),
-    (18.4, 0.619, 0.476, 1.056, 0.814, 1.9), (18.55, 0.355, 0.548, 1.016, 0.886, 1.9), (18.6, 0.05, 0.85, 0.9, 0.88, 2.0),
+    (0.52, 0.05, 0.85, 0.9, 0.88, 2.0), (0.57, 0.355, 0.548, 1.016, 0.886, 1.9), (0.72, 0.619, 0.476, 1.056, 0.814, 1.9),
+    (1.02, 0.772, 0.021, 1.138, 0.823, 1.4), (1.52, 1.018, -0.114, 1.255, 0.836, 1.5), (2.12, 1.285, -0.276, 1.38, 0.848, 1.5),
+    (2.82, 1.51, -0.405, 1.48, 0.848, 1.5), (3.52, 1.674, -0.53, 1.575, 0.844, 1.5), (4.32, 1.831, -0.605, 1.992, 0.846, 1.3),
+    (5.12, 1.945, -0.665, 2.018, 0.845, 1.4), (5.92, 2.019, -0.703, 2.029, 0.838, 1.4), (6.72, 2.067, -0.71, 2.042, 0.826, 1.4),
+    (7.52, 2.088, -0.717, 2.055, 0.809, 1.4), (8.32, 2.085, -0.701, 2.047, 0.788, 1.3), (9.12, 2.067, -0.669, 2.01, 0.764, 1.3),
+    (9.92, 2.036, -0.638, 1.927, 0.738, 1.3), (10.72, 2.0, -0.608, 1.84, 0.717, 1.3), (11.52, 1.961, -0.581, 1.722, 0.702, 1.3),
+    (12.32, 1.92, -0.553, 1.717, 0.674, 1.2), (13.12, 1.881, -0.539, 1.817, 0.638, 1.1), (13.92, 1.842, -0.613, 1.904, 0.615, 1.0),
+    (14.72, 1.803, -0.669, 1.961, 0.601, 1.1), (15.52, 1.739, -0.695, 1.961, 0.603, 1.1), (16.32, 1.632, -0.63, 1.867, 0.602, 1.1),
+    (16.92, 1.506, -0.513, 1.727, 0.605, 1.2), (17.52, 1.292, -0.324, 1.488, 0.611, 1.3), (18.12, 0.994, -0.018, 1.273, 0.613, 1.3),
+    (18.52, 0.698, 0.175, 1.079, 0.612, 1.5), (18.82, 0.409, 0.375, 0.88, 0.616, 1.0), (18.99, 0.12, 0.52, 0.72, 0.62, 1.0),
 ))  # fmt: skip
-GLASS_Z = (0.5, 4.4)  # the glazed nose: dark glass on its top and flanks
-# A gun pod from its blunt front (z = 0), centred on y = 0: every pod is this one, moved.
+GLASS_Z = (2.0, 3.4)  # the canopy along the cone's top
+GLASS_UP = 0.7  # how squarely up the glazed surface faces
+# A gun pod from its pointed front (z = 0), centred on y = 0: every pod is this one, moved.
 POD = _eggs((
-    (0.0, 0.598, -0.283, 0.283, 0.0, 3.5), (0.3, 0.669, -0.327, 0.328, 0.0, 3.5), (0.6, 0.711, -0.369, 0.355, 0.0, 3.1),
-    (1.0, 0.761, -0.407, 0.399, 0.0, 2.7), (2.0, 0.836, -0.45, 0.451, 0.0, 2.6), (4.0, 0.906, -0.473, 0.473, 0.0, 3.4),
-    (6.0, 0.945, -0.516, 0.516, 0.0, 3.4), (8.0, 0.941, -0.522, 0.521, 0.0, 3.4), (9.5, 0.898, -0.567, 0.566, 0.0, 2.6),
-    (10.2, 0.666, -0.389, 0.389, 0.0, 3.0), (10.5, 0.62, -0.358, 0.358, 0.0, 3.0), (10.7, 0.415, -0.222, 0.222, 0.0, 3.0),
-    (10.77, 0.05, -0.03, 0.03, 0.0, 2.0),
+    (0.0, 0.05, -0.03, 0.03, 0.0, 2.0), (0.07, 0.415, -0.222, 0.222, 0.0, 3.0), (0.27, 0.62, -0.358, 0.358, 0.0, 3.0),
+    (0.57, 0.666, -0.389, 0.389, 0.0, 3.0), (1.27, 0.898, -0.567, 0.566, 0.0, 2.6), (2.77, 0.941, -0.522, 0.521, 0.0, 3.4),
+    (4.77, 0.945, -0.516, 0.516, 0.0, 3.4), (6.77, 0.906, -0.473, 0.473, 0.0, 3.4), (8.77, 0.836, -0.45, 0.451, 0.0, 2.6),
+    (9.77, 0.761, -0.407, 0.399, 0.0, 2.7), (10.17, 0.711, -0.369, 0.355, 0.0, 3.1), (10.47, 0.669, -0.327, 0.328, 0.0, 3.5),
+    (10.77, 0.598, -0.283, 0.283, 0.0, 3.5),
 ))  # fmt: skip
 POD_LENGTH = 10.77
-VENTRAL_POD = (0.0, -1.775, 0.0)  # x, y, z of a pod's front centre
-WING_POD = (4.514, 1.775, 5.57)
-BARREL_X = 0.27  # the twin barrels either side of a pod's centre
-BARREL_R = 0.22
-POD_RINGS = (1.3, 4.6, 8.9)  # where the red-orange rings sit along a pod, from its front
-BODY_RINGS = (5.4, 15.2)
-RING_WIDTH_M = 0.45
+VENTRAL_POD = (0.0, -1.775, 8.35)  # x, y, z of a pod's pointed front
+WING_POD = (4.514, 1.775, 2.78)
+NOZZLE_X = 0.27  # the twin drive nozzles either side of a pod's centre, in its blunt tail
+NOZZLE_R = 0.22
+# The paint the stills show: the cone rust-red back to CONE_Z, each pod's first POD_TIP_M rust-red behind a pale glowing tip, two
+# rows of lit ports on each flank of the tail bulb.
+CONE_Z = 4.2
+POD_TIP_M = 1.4
+TIP_STRENGTH = 2.0
+PORTS = ((16.8, 0.75), (2.4, 0.9), (0.6, 0.45), (0.44, 0.34))  # centre (z, y), size, pitch, port: metres along z and y
+PORT_STRENGTH = 3.0
+PORTS_LIT = 0.85
 
 
 def _span(rows: tuple[tuple[float, ...], ...]) -> tuple[SpanStation, ...]:
@@ -110,43 +119,46 @@ def _span(rows: tuple[tuple[float, ...], ...]) -> tuple[SpanStation, ...]:
 
 # x, leading edge z, trailing edge z, belly y, top y: the gull wing from the fuselage up into the pod, and the fin outboard of it.
 WING = _span((
-    (1.7, 13.69, 15.33, 0.59, 1.13), (1.9, 8.72, 15.2, 0.56, 1.17), (2.1, 9.06, 15.05, 0.7, 1.2), (2.4, 9.71, 14.84, 0.87, 1.34),
-    (2.7, 10.29, 14.71, 1.02, 1.48), (3.0, 10.74, 14.73, 1.16, 1.62), (3.3, 11.05, 14.9, 1.31, 1.76), (3.5, 11.19, 15.09, 1.4, 1.86),
-    (3.65, 11.33, 15.34, 1.45, 2.01), (3.8, 11.4, 15.4, 1.5, 2.05),
+    (1.7, 3.79, 5.43, 0.59, 1.13), (1.9, 3.92, 10.4, 0.56, 1.17), (2.1, 4.07, 10.06, 0.7, 1.2), (2.4, 4.28, 9.41, 0.87, 1.34),
+    (2.7, 4.41, 8.83, 1.02, 1.48), (3.0, 4.39, 8.38, 1.16, 1.62), (3.3, 4.22, 8.07, 1.31, 1.76), (3.5, 4.03, 7.93, 1.4, 1.86),
+    (3.65, 3.78, 7.79, 1.45, 2.01), (3.8, 3.72, 7.72, 1.5, 2.05),
 ))  # fmt: skip
 FIN = _span((
-    (5.2, 10.75, 14.65, 1.47, 1.96), (5.35, 10.84, 14.58, 1.45, 1.93), (5.5, 10.94, 14.5, 1.42, 1.88), (5.9, 11.26, 14.25, 1.34, 1.71),
-    (6.3, 11.61, 14.01, 1.27, 1.53), (6.5, 11.8, 13.55, 1.23, 1.43), (6.57, 11.94, 12.34, 1.26, 1.32),
+    (5.2, 4.47, 8.37, 1.47, 1.96), (5.35, 4.54, 8.28, 1.45, 1.93), (5.5, 4.62, 8.18, 1.42, 1.88), (5.9, 4.87, 7.86, 1.34, 1.71),
+    (6.3, 5.11, 7.51, 1.27, 1.53), (6.5, 5.57, 7.32, 1.23, 1.43), (6.57, 6.78, 7.18, 1.26, 1.32),
 ))  # fmt: skip
 # The ventral pod's pylon, (z, y) round its outline in the centre plane.
-PYLON = ((3.1, -1.353), (4.0, -1.209), (5.0, -1.036), (6.0, -0.832), (7.0, -0.493), (8.0, -0.25), (9.85, -0.25), (9.5, -0.429),
-         (9.0, -0.716), (8.6, -1.354))  # fmt: skip
+PYLON = ((10.52, -1.354), (10.12, -0.716), (9.62, -0.429), (9.27, -0.25), (11.12, -0.25), (12.12, -0.493), (13.12, -0.832),
+         (14.12, -1.036), (15.12, -1.209), (16.02, -1.353))  # fmt: skip
 PYLON_M = 0.43
-ANTENNAE = (((0.0, 0.82), 18.3, 19.12, 0.05), ((0.17, 0.6), 18.3, 18.95, 0.05))  # (x, y), from z, to z, radius (starboard)
-EYE = (0.0, 1.35, 2.6)
+ANTENNAE = (((0.0, 0.82), 0.82, 0.0, 0.05), ((0.17, 0.6), 0.82, 0.17, 0.05))  # (x, y), base z, tip z, radius (starboard): the cone's spikes
+EYE = (0.0, 1.2, 2.6)
 MAIN_R, RETRO_R = 0.35, 0.1
 
 
 # --- parts ------------------------------------------------------------------------------------------------------------------
 def _pod(style: Style, name: str, at: tuple[float, float, float]) -> tuple[Part, Any]:
-    """A gun pod with its twin barrels' mouths in its blunt front."""
+    """A gun pod, its gun in the pointed front and its twin drive nozzles glowing in the blunt tail."""
     x, y, z = at
     rows = shifted(POD, z, y)
     part, solid = egg_loft(rows, style.material("hull"), name, x)
-    mouths = []
+    tail = z + POD_LENGTH
+    turn = np.diag([-1.0, 1.0, -1.0])  # the tube's mouth turned to face aft
+    nozzles = []
     for side in (-1.0, 1.0):
-        tube = lathe([(-0.03, 0.0), (-0.03, BARREL_R), (0.25, BARREL_R)], 14, [style.material("bore"), style.material("barrel")])
-        mouths.append(tube.translated((x + side * BARREL_X, y, z)))
-    mesh = Mesh.concatenate([part.mesh, *mouths])
-    anchors = {"muzzle": Anchor((x, y, z - 0.03), (0.0, 0.0, -1.0)), "rear": Anchor((x, y, z + POD_LENGTH), (0.0, 0.0, 1.0))}
-    return Part(name, mesh, anchors, egg_boxes(rows, ((0, 5), (5, 12)), "", x)), solid
+        tube = lathe([(-0.03, 0.0), (-0.03, NOZZLE_R), (0.25, NOZZLE_R)], 14, [style.material("nozzle_throat"), style.material("nozzle")])
+        nozzles.append(tube.transformed(turn, (x + side * NOZZLE_X, y, tail)))
+    mesh = Mesh.concatenate([part.mesh, *nozzles])
+    anchors = {"muzzle": Anchor((x, y, z), (0.0, 0.0, -1.0)), "rear": Anchor((x, y, tail + 0.03), (0.0, 0.0, 1.0))}
+    return Part(name, mesh, anchors, egg_boxes(rows, ((0, 7), (7, 12)), "", x)), solid
 
 
 def _antennae(style: Style) -> Part:
+    """The spikes reaching forward from the cone."""
     pieces = []
-    for (x, y), z0, z1, r in ANTENNAE:
+    for (x, y), base, tip, r in ANTENNAE:
         for sign in ((1.0,) if x == 0.0 else (1.0, -1.0)):
-            rod = lathe([(z0, 0.0), (z0, r), (z1, r * 0.4), (z1, 0.0)], 8, style.material("barrel"))
+            rod = lathe([(tip, 0.0), (tip, r * 0.4), (base, r), (base, 0.0)], 8, style.material("barrel"))
             pieces.append(rod.translated((sign * x, y, 0.0)))
     return Part("antennae", Mesh.concatenate(pieces))
 
@@ -172,8 +184,8 @@ def _starboard_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     solids["fin"] = span_solid(FIN)
     pod, solids["pod"] = _pod(style, "pod", WING_POD)
     x, y, z = WING_POD
-    retro = retro_port(RETRO_R, style).translated((x, y - 0.42, z + 0.4))
-    main_at = np.array((x, y, z + POD_LENGTH - 0.05))
+    retro = retro_port(RETRO_R, style).translated((x, y - 0.6, z + 1.2))
+    main_at = np.array((x, y, z + POD_LENGTH + 0.03))
     pod = Part("pod", Mesh.concatenate([pod.mesh, retro.mesh]),
                {**pod.anchors, "retro": retro.anchor("exit"), "main": Anchor(main_at, (0.0, 0.0, 1.0)), "center": Anchor((x, y, z + 0.5 * POD_LENGTH))},
                pod.collision)
@@ -227,32 +239,47 @@ def chunk_of(part_name: str) -> str:
 
 # --- paint ----------------------------------------------------------------------------------------------------------------
 def glass_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
-    """The glazed nose (centred frame): its top and flanks between ``GLASS_Z``, a dark frame line across it."""
+    """The canopy (centred frame): the cone's upward faces between ``GLASS_Z``, a dark frame line across it."""
     a = points + offset
     within = np.clip((a[:, 2] - GLASS_Z[0]) / 0.05, 0.0, 1.0) * np.clip((GLASS_Z[1] - a[:, 2]) / 0.05, 0.0, 1.0)
-    frame = np.abs(a[:, 2] - 1.6) > 0.06
-    return within * frame * (normals[:, 1] > -0.2)
+    frame = np.abs(a[:, 2] - 2.6) > 0.06
+    return within * frame * (normals[:, 1] > GLASS_UP)
+
+
+def _ahead_of(z0: float):
+    """Paint cover ahead of ``z0`` (centred frame), its edge softened over 5 cm."""
+    return lambda q, n: np.clip((z0 - q[:, 2]) / 0.05, 0.0, 1.0)
+
+
+def _pod_tip(name: str, front: np.ndarray) -> Marking:
+    """The pale glow on a pod's pointed front, as the stills show the pods' lit tips."""
+    pitch = np.array((2.0, 2.0))
+    corner = front - np.array((0.5 * pitch[0], 0.5 * pitch[1], 0.0))  # one port cell centred on the tip
+    return Marking.windows(name, corner, (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, -1.0), 2.0 * pitch, pitch, (1.2, 0.7),
+                           lin(TIP_GLOW_SRGB), TIP_STRENGTH, lit=1.0)
 
 
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
-    """What the maps paint on each part beyond its plating (centred frame): the red-orange rings round the pods and the fuselage,
-    the glazed nose, soot behind the drive."""
+    """What the maps paint on each part beyond its plating (centred frame), as the Sky Serpent's stills show it: the rust-red
+    cone with its canopy, the pods' rust-red fronts round their glowing tips, the tail bulb's lit ports, soot behind the drive."""
     off = np.asarray(offset, dtype=float)
-    ring, glass = capture_albedo(RING), STYLE.material("canopy_glass").albedo
+    rust, glass = capture_albedo(RUST), STYLE.material("canopy_glass").albedo
     out: dict[str, tuple[Marking, ...]] = {}
     for p in placed:
         name = p.part.name
         if name.startswith("pod"):
             front = p.part.anchor("muzzle").position
-            marks = [Marking.band(name, front, (0.0, 0.0, 1.0), at, RING_WIDTH_M, ring) for at in POD_RINGS]
+            marks = [Marking.paint(name, tuple(rust), _ahead_of(float(front[2]) + POD_TIP_M)), _pod_tip(name, front)]
             if "main" in p.part.anchors:
                 main = p.part.anchor("main")
                 marks.append(Marking.soot(name, main.position, main.direction, 0.45, 0.5, 0.6))
             out[name] = tuple(marks)
         elif name == "body":
-            nose = np.array((0.0, 0.6, 0.0)) - off
-            out[name] = (*[Marking.band(name, nose, (0.0, 0.0, 1.0), at, RING_WIDTH_M, ring) for at in BODY_RINGS],
-                         Marking.paint(name, tuple(glass), lambda q, n: glass_cover(q, n, off)))
+            (z, y), size, pitch, port = PORTS
+            ports = [Marking.windows(name, np.array((0.0, y, z)) - off, (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (side, 0.0, 0.0), size, pitch,
+                                     port, lin(PORT_GLOW_SRGB), PORT_STRENGTH, lit=PORTS_LIT) for side in (1.0, -1.0)]
+            out[name] = (Marking.paint(name, tuple(rust), _ahead_of(CONE_Z - float(off[2]))),
+                         Marking.paint(name, tuple(glass), lambda q, n: glass_cover(q, n, off)), *ports)
     return out
 
 
@@ -264,12 +291,12 @@ def textured_parts(placed: list[Placed], offset: np.ndarray) -> list[TexturedPar
 
 # --- hardpoints -----------------------------------------------------------------------------------------------------------
 def _rcs_ports(offset: np.ndarray) -> list[tuple[str, str, np.ndarray, np.ndarray]]:
-    """Cosmetic RCS ports (centred frame): up, down and outboard at the nose, up and down at each fin's tip, outboard at the tail;
-    the port side mirrors starboard."""
+    """Cosmetic RCS ports (centred frame): up, down and outboard on the cone, up and down at each fin's tip, outboard on the tail
+    bulb; the port side mirrors starboard."""
     starboard = (
-        ("nose_u", (0.9, 1.6, 2.4), (0.0, 1.0, 0.0)), ("nose_d", (0.9, -0.45, 2.4), (0.0, -1.0, 0.0)),
-        ("nose_x", (1.55, 0.6, 2.6), (1.0, 0.0, 0.0)), ("tip_u", (6.2, 1.52, 13.0), (0.0, 1.0, 0.0)),
-        ("tip_d", (6.2, 1.28, 13.0), (0.0, -1.0, 0.0)), ("tail_x", (1.3, 0.85, 17.0), (1.0, 0.0, 0.0)),
+        ("nose_u", (0.6, 1.35, 2.6), (0.0, 1.0, 0.0)), ("nose_d", (0.6, -0.3, 2.6), (0.0, -1.0, 0.0)),
+        ("nose_x", (1.4, 0.85, 2.8), (1.0, 0.0, 0.0)), ("tip_u", (6.2, 1.52, 6.3), (0.0, 1.0, 0.0)),
+        ("tip_d", (6.2, 1.28, 6.3), (0.0, -1.0, 0.0)), ("tail_x", (1.55, 0.6, 16.6), (1.0, 0.0, 0.0)),
     )  # fmt: skip
     out = []
     for side, sign in (("r", 1.0), ("l", -1.0)):
@@ -299,12 +326,12 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
                for n in MUZZLE_ORDER]
     joints = {
         "hull": np.array([0.0, thrust_y, 0.0]),
-        **{f"wing_{s}": np.array([sign * 2.0, 0.95, 12.5]) - offset for s, sign in (("l", -1.0), ("r", 1.0))},
-        "pod": np.array([0.0, -0.6, 7.0]) - offset,
+        **{f"wing_{s}": np.array([sign * 2.0, 0.95, 6.6]) - offset for s, sign in (("l", -1.0), ("r", 1.0))},
+        "pod": np.array([0.0, -0.6, 12.1]) - offset,
     }
     eye = by_name["body"].anchor("eye")
     tip = np.array([FIN[-1].x + NAV_LIGHT_CLEARANCE_M, 0.5 * (FIN[-1].y_low + FIN[-1].y_high), 0.5 * (FIN[-1].z_le + FIN[-1].z_te)]) - offset
-    top = np.array([0.0, float(hi[1]) + offset[1] + NAV_LIGHT_CLEARANCE_M, 12.0]) - offset
+    top = np.array([0.0, float(hi[1]) + offset[1] + NAV_LIGHT_CLEARANCE_M, 7.1]) - offset
     return {
         "asset_id": ASSET_ID,
         "generator_version": GENERATOR_VERSION,

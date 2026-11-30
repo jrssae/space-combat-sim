@@ -1,13 +1,19 @@
-"""The Drazi texture pack (M10-T39; docs/design-references.md, "Drazi Sky Serpent heavy fighter" and the Drazi capitals): gunmetal
-grey plating, satin, with a mild plate-to-plate tint and little wear, red-orange rings round the hulls (painted by each generator as
-bands in ``RING``), dark smoked glass, dark metal nozzles with orange-white throats. Read off the show's stills of the Sky Serpent
-and the Sun-Hawk (gitignored, ``reports/refs/drazi_sky_serpent/web/``); the Drazi capitals (T29, T30, T59) can take it as it is.
+"""The Drazi texture packs (M10-T39, T92; docs/design-references.md, the Drazi ships).
+
+``DRAZI``, the capitals' pack (T29, T30, T59): gunmetal grey plating, satin, with a mild plate-to-plate tint and little wear,
+red-orange rings round the hulls (painted by each generator as bands in ``RING``), dark smoked glass, dark metal nozzles with
+orange-white throats. Read off the show's stills of the Sun-Hawk, whose hull carries the banded rings.
+
+``SKY_SERPENT``, the Sky Serpent fighter's own colours on the same finish (Q109): a dusky lilac-grey hull, a rust-red tail cone and
+pod tails (``RUST``), no rings. Read off the maintainer's stills of the fighter (``references/ship references/drazi_sky_serpent/``).
 
 A hull built after Q69, so it wears the subtle seams of every new style. Colours are sRGB as the stills read lit; ``capture_albedo``
 turns them into the paint that shows them in the game.
 """
 
 from __future__ import annotations
+
+import dataclasses
 
 from ..core.color import capture_albedo
 from ..core.geometry import Material
@@ -18,6 +24,12 @@ GUNMETAL = 0x8C9299
 RING = 0xC8492A  # the red-orange rings
 RING_DARK = 0x8A2A1A  # the rings' darker edge
 GLOW_SRGB = 0xFFB070
+LILAC = 0x8E7AAA  # the Sky Serpent's hull: mauve under warm light, near black in shadow
+LILAC_PANEL = 0x80709C
+LILAC_DARK = 0x4C4458  # the dark violet-grey of its pylon, frames and shadowed hull
+RUST = 0x7E3426  # its tail cone and pod tails
+PORT_GLOW_SRGB = 0xFFA060  # the lit ports in its nose
+TIP_GLOW_SRGB = 0xFFC8B4  # its pod tails' pale pink-white glow
 
 
 def _drazi() -> Style:
@@ -46,6 +58,21 @@ def _drazi() -> Style:
     )
 
 
-DRAZI = _drazi()
+def _sky_serpent() -> Style:
+    """The capitals' pack with the fighter's own hull colours."""
+    dark = Material("ss_hull_dark", capture_albedo(LILAC_DARK), paneled=True, metallic=0.5, roughness=0.45)
+    materials = {
+        **DRAZI.materials,
+        "hull": Material("ss_hull", capture_albedo(LILAC), paneled=True, metallic=0.5, roughness=0.42),
+        "hull_panel": Material("ss_hull_panel", capture_albedo(LILAC_PANEL), paneled=True, metallic=0.5, roughness=0.42),
+        "hull_dark": dark,
+        "stripe": Material("ss_stripe", capture_albedo(RUST), paneled=True, metallic=0.3, roughness=0.5),
+        "canopy_frame": dark,
+    }
+    return dataclasses.replace(DRAZI, name="drazi_sky_serpent", materials=materials)
 
-__all__ = ["DRAZI", "GLOW_SRGB", "GUNMETAL", "RING", "RING_DARK"]
+
+DRAZI = _drazi()
+SKY_SERPENT = _sky_serpent()
+
+__all__ = ["DRAZI", "GLOW_SRGB", "GUNMETAL", "LILAC", "PORT_GLOW_SRGB", "RING", "RING_DARK", "RUST", "SKY_SERPENT", "TIP_GLOW_SRGB"]
