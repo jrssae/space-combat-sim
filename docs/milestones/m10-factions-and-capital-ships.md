@@ -499,6 +499,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T91 | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | done |
 | T92 | G | Ship line-up regrouped by faction (maintainer 2026-11-29): a row per faction, alphabetical, civilians then military; `also_civilian` hulls at the seam | T64 | Sonnet | in progress |
 | T93 | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | in progress |
+| T94 | F | Sky Serpent mesh thinned (maintainer 2026-11-30): 34 748 triangles down to 15 000 or fewer with the fidelity kept, and the method in the recipe | T93 | Opus | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2699,6 +2700,18 @@ On top of it:
   `references/screenshots/M10-T93 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build, the
   STL's views, every section). Recipe: model the STL's detail with a per-part section check, the pitfalls. Open for the
   maintainer: judging the look (H); the STL's author and licence for `docs/third-party.md`.
+
+### M10-T94 Sky Serpent mesh thinned
+
+- **Goal (maintainer, 2026-11-30):** T93's measured build of the Sky Serpent (`drazi_sky_serpent`) has 34 748 triangles, three
+  times the Nial's, most of them from even sampling rather than visible detail. Cut it to **15 000 or fewer** with no visible loss.
+- **Levers:** drop loft stations a neighbour pair predicts within about 1 cm (the pods' straight middles); fewer height levels on
+  small parts (fin, collars, keel, wing); remove faces buried inside the body where shells overlap; keep the 62 fittings.
+- **Bars:** the silhouettes (top, side, front) and each of the 29 section cuts within 0.01 of T93's and still at 0.90 or over;
+  sizes within 0.3 %; the collision shape and mass unchanged, so the fight and F1 need no rerun (rerun them if either changes).
+- **Also:** a before-and-after sheet (wireframe and shaded) for the maintainer; the method added to `docs/howto-faction-fighter.md`
+  so later fighters start lean; `docs/assets-fighters.md` ("Sky Serpent") updated.
+- **Done when:** the bars hold, the touched tests pass in a `--staged` copy, and the maintainer confirms the look.
 
 ### M10-T48 Integration, full suite, docs and acceptance
 
