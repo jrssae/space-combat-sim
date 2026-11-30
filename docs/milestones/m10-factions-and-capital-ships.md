@@ -140,6 +140,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q111 | The Sky Serpent from its own stills (2026-11-30) | The maintainer added ship-specific stills under `references/ship references/<id>/` (sources in its `SOURCES.md`). The Sky Serpent's **paint follows its own stills**, not the Drazi capitals': a pale mauve to lilac-grey body with rust-red nose and pod tips under warm light, a dark grey-green hull with glowing orange ports in another; the red-orange rings go unless a still shows them, and `docs/design-references.md` is corrected. **The STL stays the shape authority** (the 90 % rule at 19.12 m); small details the stills show (nose spikes or antennae, lit ports, pod tips) are added only where they keep the IoU; a bigger mismatch goes to the maintainer. Only the Sky Serpent this round. |
 | Q112 | The Sky Serpent flies cone first (2026-11-30) | During T93 the maintainer confirmed that the Sky Serpent's **pointed cone is the bow** (the cockpit) and the round bulb the tail; T39 had built it bulb first. **T93 turns it round**: the reference mapping becomes `-x +z +y`, the canopy goes on the cone, the guns in the pods' pointed fronts, the drive in the twin openings of the pods' blunt tails with the lit orange ports on the bulb. The silhouette is unchanged (the 90 % rule holds); the seeded fight and F1 are rerun and stay on par with the Starfury (the Starfuries win 30 to 70 %). The recipe gains a step: confirm from the stills which end is the bow before building. **And (2026-11-30) the STL's detail is modelled in T93**: the build was a smoothed STL that the silhouettes could not catch, so every part is measured off the STL's own shells (spine ribs, housings, collars, gun boxes, the pods' bores, rails, fittings) within the 40 000-triangle budget, a per-part section check (fuselage, spine, each pod, the wing roots; each IoU >= 0.90) joins the 90 % rule for fighters, the STL's sections go on the sheet, and the fight and F1 are rerun once, after the detail. |
 | Q113 | Fighter review (2026-11-30) | From the review sheets (`references/screenshots/M10 fighter review/`): **the Nial flies bulb first**: the rounded, petalled bulb is its bow and the forked blades its stern (T39 had it reversed; the one still was ambiguous), so the guns, engines, retros, RCS and cockpit move with it and the fight and F1 are rerun (T39's fix round). **The Sentri's thin gold stripes across both wing faces go** (neither the show nor the fan renders have them); the faces stay dark purple-maroon and the gold-framed lattice on the concave edge stays (T38's fix round). **The Sky Serpent keeps the reference model's slim shape** (fuselage 3.55 m wide; the model is slim, the build matches it). |
+| Q114 | Fighter paint review (2026-11-30) | In the showcase the maintainer **approved the Centauri Sentri and the Minbari Nial** as finished. **The Frazi's colours are wrong:** repaint it from its own stills (`references/ship references/narn_frazi/`), confirming the paint reading with the maintainer first (T95). **The Sky Serpent is too dark:** lighten it toward grey (T96). The recipe's section 0 gains a seventh confirm point: the references and the paint read from them, asked for if missing |
 
 ## The hulls
 
@@ -413,7 +414,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   file a fighter needs with the Frazi, Nial and Sky Serpent as worked examples, the steps in order, where each number comes
   from, the balance harnesses and the known pitfalls; read the example files it names rather than T38's and T39's commits.
   **Confirm first, confirm last (maintainer, 2026-11-30):** size, nose orientation, light sources, thrust behaviour, rough
-  balance and the guns (positions, bores, bolt colour) are confirmed with the maintainer before building (the recipe's section 0); a fighter's row becomes `done` only after
+  balance, the guns (positions, bores, bolt colour) and the references and paint scheme read from the fighter's own stills (asked for if missing) are confirmed with the maintainer before building (the recipe's section 0); a fighter's row becomes `done` only after
   the maintainer's final confirmation of the finished fighter.
 - **Design calls are the maintainer's.** The controller holds T03 and T04 with the maintainer; a later question about
   weapons, balance or the ancients goes back to the maintainer.
@@ -500,6 +501,8 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T92 | G | Ship line-up regrouped by faction (maintainer 2026-11-29): a row per faction, alphabetical, civilians then military; `also_civilian` hulls at the seam | T64 | Sonnet | in progress |
 | T93 | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | in progress |
 | T94 | F | Sky Serpent mesh thinned (maintainer 2026-11-30): 34 748 triangles down to 15 000 or fewer with the fidelity kept, and the method in the recipe | T93 | Opus | in progress |
+| T95 | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | in progress |
+| T96 | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2770,3 +2773,21 @@ On top of it:
 - **Steps:** the architecture section, `docs/assets-capital.md`, the M10 section of `docs/playtest.md` and the roadmap row
   as built; `scripts/run_tests.sh` once, read from the suite's own totals; the GPU check; then ask the maintainer to
   confirm the milestone, and once confirmed merge `m10` into `main`.
+
+### M10-T95 Frazi repainted from its stills
+
+- **Goal (maintainer, 2026-11-30, Q114):** the Frazi's (`narn_frazi`) colours do not look right. Compare its paint scheme with its
+  own stills (`references/ship references/narn_frazi/`) and repaint it to match.
+- **First:** a sheet of the current build beside the stills and the paint as read from them (base hull colour, accents and where
+  they sit, markings, how light or dark), put to the maintainer before any change (the recipe's section 0, point 7).
+- **Bars:** geometry, collision, mass and guns unchanged (paint only), so the fidelity compare, fight and F1 need no rerun.
+- **Done when:** the touched tests pass in a `--staged` copy, a before-and-after sheet is made, `docs/assets-fighters.md`
+  ("Frazi") is updated, and the maintainer confirms the look.
+
+### M10-T96 Sky Serpent lightened toward grey
+
+- **Goal (maintainer, 2026-11-30, Q114):** the Sky Serpent (`drazi_sky_serpent`) reads too dark in the showcase. Lighten its paint
+  toward grey, keeping T93's scheme from its stills (Q111: lilac-grey hull, rust cone).
+- **Bars:** paint only; geometry, collision, mass and guns unchanged.
+- **Done when:** the touched tests pass in a `--staged` copy, a before-and-after sheet (showcase lighting) is made,
+  `docs/assets-fighters.md` ("Sky Serpent") is updated, and the maintainer confirms the look.

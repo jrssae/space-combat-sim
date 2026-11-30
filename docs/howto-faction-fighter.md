@@ -11,7 +11,7 @@ nearest. Their as-built records in `docs/assets-fighters.md` are the best refere
 ## 0. Confirm with the maintainer before building
 
 Before any code, look at the fighter's stills (`references/ship references/<id>/`, sources in its `SOURCES.md`), the STL and
-the docs, then put these six points to the maintainer in one round of questions, each with your reading and a recommended
+the docs, then put these seven points to the maintainer in one round of questions, each with your reading and a recommended
 answer. Record the answers as the fighter's decision row in the milestone's decisions table. Building on a guess cost T39 a
 reversed Sky Serpent (Q112).
 
@@ -29,6 +29,10 @@ reversed Sky Serpent (Q112).
    barrel mouth, the hardpoint at its mouth), and the **bolt colour**: from stills of the fighter firing, else the faction's
    weapon colour. List the colours already in `assets/weapons/*.tres` (`bolt_color`) and say whether this gun reuses one or
    adds a new one (each new colour adds a spare hit flash at load, `ImpactFlash.warm`).
+7. **References and paint:** which stills of this fighter you have (its own, in `references/ship references/<id>/`; same-faction
+   ships do not count) and the paint scheme you read from them: base hull colour, accent colours and where they sit, markings,
+   and how light or dark it is overall. If the fighter has no stills of its own, or too few to read its colours, ask the
+   maintainer for references now, before building. The Frazi and Sky Serpent were both repainted after review for skipping this.
 
 ## 1. The files of one fighter
 
