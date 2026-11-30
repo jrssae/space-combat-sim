@@ -55,8 +55,8 @@ reversed Sky Serpent (Q110).
    front IoU >= 0.90, sizes within 10 %) **and a section check per part** (fuselage stations, spine, each pod, the wing roots; each
    IoU >= 0.90 with `tools/refview/sections.py`, planes and pixel in the generator, a Python test that runs them; the Sky Serpent's
    `SECTION_PLANES`). Model the STL's surface detail (strakes, housings, collars, gun boxes, bores, rails), not just its
-   silhouette: measure its shells into a table (`tools/refview/sky_serpent_measure.py` writes `parts/sky_serpent_data.json`;
-   `parts/sky_serpent.py` lofts it) and credit the STL in `docs/third-party.md`.
+   silhouette: measure its shells into a table (`tools/refview/sky_serpent_measure.py` writes `tools/procgen/parts/sky_serpent_data.json`;
+   `tools/procgen/parts/sky_serpent.py` lofts it) and credit the STL in `docs/third-party.md`.
 3. **Game side:** ShipSpec, gun, pilot, catalogue, loadout, showcase, death effect, unit and Python tests.
 4. **Checkpoint commit** once the model, spec and unit tests pass (T39 did one per fighter).
 5. **Visual comparison sheet** under `references/screenshots/<task> <ship>/compare_visual/`, debug overlay off: the build's
