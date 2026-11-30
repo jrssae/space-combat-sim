@@ -488,7 +488,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T37 | F | Drakh carrier | T06, T19, T62 | Fable | not started |
 | T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
 | T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
-| T91 | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | in progress |
+| T91 | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | done |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2615,6 +2615,12 @@ On top of it:
   exists.
 - **Done when:** the recipe and the moved harnesses are committed, the path test passes, and the pointers in `CLAUDE.md` and this
   file's working rules lead to it.
+- **T91 done (2026-11-30).** `docs/howto-faction-fighter.md` (files with the example to copy, ten steps, where the numbers come
+  from, pitfalls, commands; colours compared against the fighter's own stills first, same-faction ships only as a labelled
+  fallback). The harnesses are `tools/balance/tune_fight.gd` and `tools/balance/tier_fit.gd`, generic over the fighter through a
+  JSON config (`example_tune.json`, `example_tier.json`); the capacitor now scales with the damage ratio instead of the Nial's
+  0.3 s cycle, and the tier fit averages over its own seed count. Each ran once against the Nial (one seed, `--fixed-fps 60`).
+  Path test: `tools/procgen/tests/test_howto_faction_fighter.py`. Pointer added to `CLAUDE.md`, "Where things are".
 
 ### M10-T48 Integration, full suite, docs and acceptance
 

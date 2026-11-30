@@ -22,6 +22,7 @@ official or ripped franchise assets (models, textures, audio, footage, logos). A
   Reference images are not in the repo; if you need more detail, **ask the maintainer for references**.
 - `docs/research-notes.md`: verified versions, URLs, container quirks (what is reachable, what is not).
 - `docs/third-party.md`: every dependency and its licence; update it in the same PR as the dependency.
+- `docs/howto-faction-fighter.md`: the recipe for a new faction fighter (files, steps, numbers, pitfalls, balance harnesses); read it before building one.
 
 ## Start here
 

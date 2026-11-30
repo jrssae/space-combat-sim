@@ -1,0 +1,109 @@
+# How to build a faction fighter
+
+A map and a checklist for adding one pooled AI fighter (T40, T41, T42 and later). Read it first, then read the example files
+it names; you should not need T38's or T39's commits. **Update this file in the same commit as any change to the fighter
+pipeline.** `tools/procgen/tests/test_howto_faction_fighter.py` checks that every repo path named here exists.
+
+Three worked examples, all complete: the Frazi `narn_frazi` (simplest), the Nial `minbari_nial` (radial build, superior
+fighter), the Sky Serpent `drazi_sky_serpent` (newest, on par with the Starfury). Copy the one whose shape and role are
+nearest. Their as-built records in `docs/assets-fighters.md` are the best reference for what "done" looks like.
+
+## 1. The files of one fighter
+
+| What | Path (`<id>` is the asset id) | Copy from |
+|---|---|---|
+| Generator, on the shared writer | `tools/procgen/assets/<id>.py` on `tools/procgen/assets/faction_fighter.py` | `tools/procgen/assets/drazi_sky_serpent.py` |
+| Parts (lofts, plates) | `tools/procgen/parts/` (reuse `tools/procgen/parts/frazi.py`, `tools/procgen/parts/sentri.py` first) | `tools/procgen/parts/sky_serpent.py` |
+| Texture pack, one per faction | `tools/procgen/styles/` | `tools/procgen/styles/drazi.py` |
+| Plating layout | a function in `tools/procgen/parts/layouts.py` | `layouts.sky_serpent()`, `layouts.hex_skin()` |
+| Registration | `tools/procgen/assets/__init__.py` | the Sky Serpent's line |
+| ShipSpec | `assets/ships/<id>.tres` | `assets/ships/drazi_sky_serpent.tres` |
+| Gun | `assets/weapons/<gun>.tres` | `assets/weapons/sky_serpent_gun.tres` |
+| Pilot | `assets/ai/<faction>_fighter.tres`, listed in `src/ai/ai_profile.gd` (`PATHS`) | `assets/ai/drazi_fighter.tres` |
+| Catalogue | `data/ships/catalogue.json`, then regenerate `docs/catalogue/ships.md` | the `drazi_sky_serpent` entry |
+| Loadout and death effect | `data/capitals/loadouts.json` (gun row, `barrels`), `data/capitals/capitals.json` (the id mapped to `heavy_fighter_death`) | the Sky Serpent's rows |
+| Showcase | `data/scenarios/ship_showcase.json`: a `pools` count and three spawns in row 5 | the Sky Serpent's |
+| Fight fixture | `tests/fixtures/scenarios/<short>_fight.json` | `tests/fixtures/scenarios/sky_serpent_fight.json` |
+| Balance list | `tests/balance_suite.txt` (add the fight test) | |
+| Python tests | `tools/procgen/tests/test_<id>.py` | `tools/procgen/tests/test_drazi_sky_serpent.py` |
+| Unit tests | `tests/unit/test_<id>.gd`, plus the pilot in `tests/unit/test_ai_profile.gd` and `tests/unit/test_brain_factory.gd` | `tests/unit/test_drazi_sky_serpent.gd` |
+| Fight test | `tests/integration/test_<id>_fight.gd` (slow test plus F1 balance test) | `tests/integration/test_drazi_sky_serpent_fight.gd` |
+| Docs | a section in `docs/assets-fighters.md`; the milestone's Done notes and task row | the "Sky Serpent" section |
+
+## 2. The steps, in order
+
+1. **Reference.** The STL, its axis mapping and length are in `docs/assets-capital.md` ("Fighters" table and "Axis mappings and
+   measurements"); the description is in `docs/design-references.md` (grep the asset id).
+2. **Build the model** and hold it to the 90 % rule with `tools/refview/compare.py` (top, side, front IoU >= 0.90, sizes within 10 %).
+3. **Game side:** ShipSpec, gun, pilot, catalogue, loadout, showcase, death effect, unit and Python tests.
+4. **Checkpoint commit** once the model, spec and unit tests pass (T39 did one per fighter).
+5. **Visual comparison sheet** under `references/screenshots/<task> <ship>/compare_visual/`, debug overlay off: the build's
+   views (`scripts/model_sheet.sh`) beside show stills and the STL's renders. Keep the stills in `reports/refs/<id>/web/`
+   (gitignored). **Compare colours against stills of that fighter first.** Stills of same-faction ships (capitals, other
+   fighters) are a fallback only: label them as such on the sheet and say so in your report and the Done notes. If the
+   fighter's own stills are thin or missing, ask the maintainer for references before choosing colours.
+6. **Seeded fight** (the fixture and the slow test, tier off, sped up 6x as the T38 and T39 fights).
+7. **Balance against F1** at time scale 1 with `tools/balance/tune_fight.gd` (below).
+8. **Tier term fit** (`tier_hit_scale`) with `tools/balance/tier_fit.gd` (below).
+9. **Budgets and video memory** (Q38: 40 000 triangles; the half-size low set; video memory from `scripts/model_sheet.sh`).
+10. **Docs:** the `docs/assets-fighters.md` section, the milestone's Done notes and the row set to `done`.
+
+## 3. Where the numbers come from, and when to stop
+
+- **Hull and gun:** T03's fighter table in `docs/assets-capital.md` ("Weapons and loadouts (T03)", "Hull loadouts", grep
+  `**Fighters**`) and the gun's row in `data/capitals/loadouts.json`.
+- **Flight:** as percentages of the Starfury's (mains, retros, RCS, turn-in, top rates); see the flight tables in
+  `docs/assets-fighters.md`. Mass and inertia come from the hull (the shared writer computes them).
+- **The design call:** the maintainer's decision row for the fighter in the milestone's decisions table (examples: Q102 for the
+  Frazi and Sentri, Q106 to Q108 for the Nial and Sky Serpent). Ask for one before starting if it is missing.
+- **F1** (in `docs/assets-capital.md`, "Balance fights"): 4 Starfuries against 4 of the fighter, the Starfuries win 30 to 70 % over
+  10 seeds, unless a decision row says otherwise (the Nial wins at least 9 of 10, Q107).
+- **When to stop:** if modest changes (flight within the decision's flavour, a hull or damage trim) do not reach F1, report the
+  numbers to the maintainer; do not guess bigger changes.
+
+## 4. Known pitfalls
+
+- **Balance at `Engine.time_scale` 1.** Fights at 6 lean differently, and the tier never fires at 6 (its rates count physics ticks).
+- **Tuning runs need `--fixed-fps 60`** (headless), as every T38 and T39 measurement used.
+- **Hold a reference to the `ShipSpec`** while overriding it in a script, or the cached resource is freed and the overrides are
+  silently lost (the harnesses keep `_keep`).
+- **The STL compare is skipped in a `--staged` scratch copy** (it has no `references/`), so run the Python tests in the main tree too.
+- **A stale native library breaks live runs:** if `bin/libscs_native.so` is older than the last change under `native/`, rebuild it
+  under the write lock (`scripts/build_native.sh`) or use a scratch copy with `--build-native`.
+- **A thin, small hull takes far fewer hits than its numbers suggest** (the Nial won with the Starfury's own hull and gun), so
+  measure before trusting T03's numbers.
+
+## 5. Commands
+
+Wrap every Godot or asset-building command in the lock, with `SCS_LOCK_LABEL=<task id>` set: `scripts/godot_lock.sh write --` for
+asset builds and `--import`, `scripts/godot_lock.sh read --` for tests and harnesses, `read --gpu --` for anything with a window.
+
+```
+# build one asset, then the 90 % compare (STL, axes and length from docs/assets-capital.md)
+scripts/godot_lock.sh write -- python3 -m tools.procgen build drazi_sky_serpent --out assets/generated
+.venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_50m.stl drazi_sky_serpent \
+    --length 19.12 --right=+x --up=+z --aft=-y
+# shots for the visual sheet and video memory (usage in the script's header)
+scripts/godot_lock.sh read --gpu -- scripts/model_sheet.sh <out_dir> <shot> ...
+# regenerate docs/catalogue/ships.md after a catalogue or .tres change
+scripts/gen_ship_catalog.sh
+# verify a commit against HEAD plus staged changes only
+scripts/scratch_project.sh t40 --staged      # then --import and test with --path reports/scratch/t40; --clean t40 after
+```
+
+**The balance harnesses** (`tools/balance/`) are GUT scripts outside `res://tests`, so the normal suite never runs them. Each
+reads a JSON config named by `BALANCE_CONFIG`; copy `tools/balance/example_tune.json` or `tools/balance/example_tier.json` and
+set the fighter, fixture or faction, pilot, seeds and parameter sets or terms. Results print as `TUNE` or `TIER` lines and append
+to `reports/balance/<id>_tune_results.txt` or `<id>_tier_results.txt` (or the config's `results`).
+
+```
+BALANCE_CONFIG=tools/balance/example_tune.json scripts/godot_lock.sh read -- .tools/godot/godot --headless --fixed-fps 60 \
+    --path . -s addons/gut/gut_cmdln.gd -gtest=res://tools/balance/tune_fight.gd -gexit
+BALANCE_CONFIG=tools/balance/example_tier.json scripts/godot_lock.sh read -- .tools/godot/godot --headless --fixed-fps 60 \
+    --path . -s addons/gut/gut_cmdln.gd -gtest=res://tools/balance/tier_fit.gd -gexit
+```
+
+A `tune_fight` set scales the fighter's flight (`accel`, `turn`, `rate`, `retro`) and sets `hull` and `damage`; an empty set is the
+spec as committed. A fight lasts at most `limit_s` sim seconds (300 for F1, 10 seeds). `tier_fit` runs six a side for 60 s (the
+fits so far used seeds 101 to 106); pick the term whose wins and hit share are nearest full fidelity's. One 300 s F1 fight takes a few
+minutes of wall time, so sweep a few sets at a time.
