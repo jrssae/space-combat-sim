@@ -491,8 +491,8 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T35 | F | Shadow battlecrab | T06, T19, T62 | Fable | not started |
 | T36 | F | Vorlon destroyer, 131 m, with its petals (Q49) | T06, T19, T62 | Fable | not started |
 | T37 | F | Drakh carrier | T06, T19, T62 | Fable | not started |
-| T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
-| T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
+| T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
+| T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | in progress |
 | T91 | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | done |
 | T92 | F | Sky Serpent fresh comparison against the maintainer's stills (Q109): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
@@ -2069,6 +2069,9 @@ On top of it:
   numbers should be confirmed at time scale 1.
   (5) **Narn and Centauri are not hostile** in `data/factions.json`; the Frazi-Sentri measurement set them hostile in its own fixture.
   Points (3) to (5) moved to T90 ("Fighters"); T38 is closed (maintainer, 2026-11-29).
+- **T38 and T39 reopened (maintainer, 2026-11-30): awaiting the maintainer's confirmation.** A fighter is complete only when the
+  maintainer has confirmed it (docs/howto-faction-fighter.md, step 11); both rows stay `in progress` until the maintainer approves
+  the Frazi, Sentri, Nial and Sky Serpent in game (`play ship_showcase`, each in its faction's row). The work itself is merged.
 - **T39 Nial done (2026-11-29; the Sky Serpent remains, so T39 stays in progress).** `minbari_nial` (22.23 m long, 7.68 m
   across, 7.90 m tall; 11 608 triangles), a pooled AI fighter on the Frazi's shared writer: `tools/procgen/assets/minbari_nial.py`,
   `parts/nial.py` (radial lofts, plates and a body of revolution laid out round one axis, three-fold), `styles/minbari_nial.py`,
