@@ -272,15 +272,20 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   degrees (90, -30, 210), each a 0.15 m plate with a glowing rim along its outer edge and a leaf across its tip (the fin pods; the
   leaves' section a gull, a ridged lens with thin wings drooping to the axis, measured off the reference); twin spindles under the
   lower leaves and on the top leaf's nose; a small leaf on each rail behind the fins (the side ones with twin spindles); two
-  spikes down and aft under the body; a needle forward from each lower leaf past the bulb (the bow-most points). 11 736 triangles.
-- **Fidelity (the 90 % rule).** Top 0.984, side 0.983, front 0.951; length 1.000, width 0.999, height 0.999 of the model's
+  spikes down and aft under the body; a needle forward from each lower leaf past the bulb (the bow-most points); the three gun rails' bow ends bored (below). 13 096 triangles.
+- **Fidelity (the 90 % rule).** Top 0.983, side 0.982, front 0.952 (with the bores; bulb first before them 0.984, 0.983, 0.951); length 1.000, width 0.999, height 0.999 of the model's
   (`.venv/bin/python3 -I tools/refview/compare.py "references/Minbari Liara fighter.stl" minbari_nial --length 22.23 --right=-x
   --up=+z --aft=+y`; overlays in `reports/refs/minbari_nial/compare/`; before Q113, fork first: 0.984, 0.984, 0.952). The front view needed the leaves' gull section
   (a plain lens scored 0.888). Fighters need no per-part sections.
 - **Hardpoints** (Q113: everything with a direction follows the bulb). Three `muzzles` `top`, `left`, `right` just ahead of the
   bow ends of the three rails 120 degrees apart round the bulb (90, -30, 210; the maintainer during the fix round, Q113: the
   guns are in those three tubes round the cockpit window, the lower rail at 270 carries none), 1.51 m out from the axis, firing
-  along -Z (a fusion cannon in each, taking turns; T39 had them in the fins' pods); a `weapons` mount `guns` (kind
+  along -Z (a fusion cannon in each, taking turns; T39 had them in the fins' pods). **Each gun rail is bored** (2026-11-30): its
+  rounded bow tip is cut back 0.08 m to a face with a 0.8 chamfer, and a round bore 0.30 m across (about 40 % of the rail's
+  0.71 m depth there) runs 0.30 m into it, a dark barrel (`bore`) whose floor glows faintly (`gun_glow`, the rims' violet at
+  0.8; the parts `bore_top`, `bore_r`, `bore_l`); deeper, the fins' bow edges would show through the floor. The muzzle sits 0.02 m
+  ahead of the bore's mouth (0.08 m aft of the solid tip's). The rails' collision and burial tests stay the whole rail's, so
+  the bores change neither; a `weapons` mount `guns` (kind
   `gun`, weapon `nial_fusion`), checked against `loadouts.json` by `core/loadout.problems`; two `pods` `l` and `r`, the main at
   the glowing drive's point inside the fork (gravitic: no plume, the drive's light) and the retro on the bulb's cap, facing
   forward; twelve cosmetic `rcs` ports whose pilot tags cover every turn (up, down and outboard on the side prongs, up and down on
@@ -308,24 +313,24 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   rims; Q107 brightened it to lavender; Q108 found it still too dark and took it to the Flyer's pale grey, purple and blue. Left
   for (H): the show still is more saturated than the Flyer's family look; the still's fin pods read as rounded mouths where the
   reference has pointed leaves; the fork's thin blades read dark edge-on in shadow.
-- **Budget (Q38, a fighter).** 11 736 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The low
+- **Budget (Q38, a fighter).** 13 096 triangles of 40 000 (the gun rails' sections doubled to 16 points so a round bore fits). One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The low
   set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar: Radeon R9 200 / Tahiti,
   RADV, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB with the high set, 8 MB with the low.
-- **Mass and inertia from the hull** (as the Frazi's). The hull's area (474 m2) at the Starfury's areal density gives 39.3 t; the
-  inertia is that mass spread evenly over the visible skin: (932 500, 910 100, 172 100) kg m2, pitch and yaw alike (three-fold).
-  The drive's sheath (Q113) added the 0.1 t; the thrusts, torques and fuel below were rescaled with it so every flight figure stays
-  the same share of the Starfury's.
+- **Mass and inertia from the hull** (as the Frazi's). The hull's area (474.5 m2) at the Starfury's areal density gives 39.4 t;
+  the inertia is that mass spread evenly over the visible skin: (934 800, 912 200, 172 600) kg m2, pitch and yaw alike (three-fold).
+  The drive's sheath (Q113) and the gun bores' walls added 0.2 t; the thrusts, torques and fuel below were rescaled with it so every
+  flight figure stays the same share of the Starfury's.
 - **Flight next to the Starfury's** (Q106: faster and nimbler, a gravitic drive):
 
   | | Nial | Starfury |
   |---|---|---|
-  | mass | 39.3 t | 48 t |
-  | main thrust | 2 x 707.4 kN: 36 m/s2 (120 %) | 4 x 360 kN: 30 m/s2 |
-  | retro thrust | 2 x 707.4 kN: 36 m/s2 (gravitic, 100 % of main) | 30 m/s2 (100 %) |
-  | lateral RCS | 707.4 kN: 18 m/s2 (120 %) | 720 kN: 15 m/s2 |
+  | mass | 39.4 t | 48 t |
+  | main thrust | 2 x 709.2 kN: 36 m/s2 (120 %) | 4 x 360 kN: 30 m/s2 |
+  | retro thrust | 2 x 709.2 kN: 36 m/s2 (gravitic, 100 % of main) | 30 m/s2 (100 %) |
+  | lateral RCS | 709.2 kN: 18 m/s2 (120 %) | 720 kN: 15 m/s2 |
   | turn-in (pitch, yaw, roll) | 1.88, 1.88, 3.77 rad/s2 (120 %) | 1.57, 1.57, 3.14 rad/s2 |
   | top rates | 72, 72, 108 deg/s (120 %) | 60, 60, 90 deg/s |
-  | fuel | 28.3 t (ten minutes of mains) | 28.8 t |
+  | fuel | 28.4 t (ten minutes of mains) | 28.8 t |
   | hull | 380 (T03) | 300 |
   | gun | 14 a bolt (T03), three cannons taking turns every 0.1 s (140/s for a burst), 46.7/s sustained | 10 every 0.125 s (80/s), about 36/s sustained |
 
@@ -375,7 +380,8 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   (catalogue, combat numbers against the loadout rows, the bolts, the tier term, flight against the Starfury, mass and inertia
   against the hardpoints, the thruster layout and chunks); the pilot in `tests/unit/test_ai_profile.gd`; the fight.
 - **Sheets.** `references/screenshots/M10-T39 Nial bulb first/nial_bulb_first.png` (Q113: the build's side and top beside the
-  STL's with the bow, muzzles, drive and retros marked, and GPU renders); `references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png` (the show still, a fan blueprint and
+  STL's with the bow, muzzles, drive and retros marked, and GPU renders); `references/screenshots/M10-T39 Nial gun bores/nial_gun_bores.png`
+  (the three bores close up, from ahead, lit and dark); `references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png` (the show still, a fan blueprint and
   the Sharlin and Flyer stills beside the build's three quarters, rear quarter, top, side and front, and the STL's renders) and its
   `shots/`; `references/screenshots/M10-T39 Nial/sheet/` (the first look, before the recolour). Judging the look is (H).
 - **Known limits.** The reference's small fittings are simplified: the spikes' edge rods, the lower leaves' curled tips, the

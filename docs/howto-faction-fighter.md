@@ -67,7 +67,8 @@ reversed Sky Serpent (Q112).
    where a section is small; a miss counts nothing where both the table and the lean surface lie buried in another shell, so the
    shells stay closed and their sections still fill. Keep the burial tests, collision boxes and mass on the full table
    (`placed_parts`), so thinning never moves the physics; check the sections stay within 0.01 of the unthinned build's.
-3. **Game side:** ShipSpec, gun, pilot, catalogue, loadout, showcase, death effect, unit and Python tests.
+3. **Game side:** ShipSpec, gun, pilot, catalogue, loadout, showcase, death effect, unit and Python tests. Gun muzzles get a
+   modelled bore; the hardpoint sits at its mouth (the Nial's `_gun_rail` and `_bore`).
 4. **Checkpoint commit** once the model, spec and unit tests pass (T39 did one per fighter).
 5. **Visual comparison sheet** under `references/screenshots/<task> <ship>/compare_visual/`, debug overlay off: the build's
    views (`scripts/model_sheet.sh`) beside show stills and the STL's renders. Keep the stills in `reports/refs/<id>/web/`

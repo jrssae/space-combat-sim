@@ -229,16 +229,24 @@ class NialTests(unittest.TestCase):
     def test_three_fusion_cannons_in_the_rails_round_the_bulb_and_the_loadout_holds(self) -> None:
         muzzles = {m["name"]: m for m in self.hp["muzzles"]}
         self.assertEqual(list(muzzles), list(nl.MUZZLE_ORDER))
-        rails = {n: next(p for p in self.placed if p.part.name == n).part.mesh.vertices for n in ("rails", "rail_r")}
+        side_rail = next(p for p in self.placed if p.part.name == "rail_r").part.mesh.vertices
         for m in muzzles.values():
             np.testing.assert_allclose(m["direction"], [0.0, 0.0, -1.0], atol=1e-6)
-        for name, rail in (("top", "rails"), ("right", "rail_r")):
-            self.assertLess(muzzles[name]["position"][2], rails[rail][:, 2].min(), f"{name}: at its rail's bow end, firing clear of it")
-            self.assertGreater(muzzles[name]["position"][2], rails[rail][:, 2].min() - 0.1)
+        self.assertLess(muzzles["right"]["position"][2], side_rail[:, 2].min(), "at its rail's bored bow end, firing clear of it")
+        self.assertGreater(muzzles["right"]["position"][2], side_rail[:, 2].min() - 0.1)
         for name, theta in (("top", 90.0), ("right", -30.0), ("left", -150.0)):
             q = self.authored(muzzles[name]["position"])
             self.assertAlmostEqual(np.degrees(np.arctan2(q[1] - nl.AXIS_Y, q[0])), theta, delta=0.5, msg=f"{name}: three rails 120 degrees apart")
             self.assertAlmostEqual(float(np.hypot(q[0], q[1] - nl.AXIS_Y)), 1.51, delta=0.05, msg=f"{name}: round the bulb")
+        for name, bore in (("top", "bore_top"), ("right", "bore_r"), ("left", "bore_l")):
+            mesh = next(p for p in self.placed if p.part.name == bore).part.mesh
+            self.assertEqual({m.name for m in mesh.materials}, {nl.STYLE.material("bore").name, nl.STYLE.material("gun_glow").name},
+                             f"{bore}: a dark barrel with a faintly glowing floor")
+            mouth = np.array(muzzles[name]["position"])
+            local = mesh.vertices - mouth
+            depth = float(local[:, 2].max())
+            self.assertAlmostEqual(depth, nl.BORE_DEPTH_M + nl.MUZZLE_OUT_M, delta=0.01, msg=f"{bore}: its depth behind the muzzle")
+            self.assertAlmostEqual(float(np.hypot(local[:, 0], local[:, 1]).max()), nl.BORE_R, delta=0.01, msg=f"{bore}: the muzzle on its axis")
         np.testing.assert_allclose(muzzles["left"]["position"], np.array(muzzles["right"]["position"]) * [-1.0, 1.0, 1.0], atol=1e-6)
         self.assertEqual(muzzles["top"]["position"][0], 0.0)
         self.assertEqual(loadout.problems(self.hp, loadout.read(), nl.ASSET_ID), [])

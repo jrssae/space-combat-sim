@@ -40,7 +40,10 @@ from ..core.textured_mesh import TexturedPart, phase_steps
 from ..core.textures import Marking
 from ..parts import Part, layouts
 from ..parts.frazi import fitted_box
-from ..parts.nial import LEAF, OCTAGON, ROUND, RadialStation, at, body, loft_boxes, plate, radial_axes, radial_basis, radial_loft, stations
+from ..parts.frazi import outward
+from ..parts.nial import (LEAF, OCTAGON, ROUND, RadialStation, at, body, loft_boxes, plate, radial_axes, radial_basis, radial_loft, radial_rings,
+                          stations)
+from ..parts.starfury import section_loft
 from ..parts.propulsion import pilot_tags
 from ..styles import Style
 from ..styles.minbari_nial import BLUE, GLOW_SRGB, HEX_M, HEX_TONE, NIAL, RIM_GLOW_STRENGTH, VIOLET
@@ -171,9 +174,18 @@ SPINDLE_TANG = 0.28
 LOBE_TANG = 0.545
 NEEDLE = stations(((16.4, 3.667, 3.847, 0.09), (22.23, 3.757, 3.757, 0.0)))
 
-# The fusion cannons' muzzles at the bow ends of the three rails 120 degrees apart round the bulb (the maintainer, Q113; the lower
-# rail carries none), and the drive: the mains at the glowing tail's point, the retros on the cap.
-MUZZLES = {"top": (UP, 1.51, 18.76), "right": (LOWER, 1.51, 18.76)}
+# The fusion cannons in the bow ends of the three rails 120 degrees apart round the bulb (the maintainer, Q113; the lower rail
+# carries none): each rail's rounded tip is cut back to a chamfered face at BORE_FACE_Z with a round bore in it, a dark barrel
+# BORE_DEPTH_M deep whose floor glows faintly; the muzzle sits at the bore's mouth. And the drive: the mains at the glowing tail's
+# point, the retros on the cap.
+BORE_STATION_Z = 18.6  # the last rail station kept; its section frames the face
+BORE_FACE_Z = 18.66
+BORE_LIP = 0.8  # the face's octagon as a share of that section: the chamfer round the mouth
+BORE_R = 0.15
+BORE_DEPTH_M = 0.3  # stops short of the fins' bow edges, which run through the rails just behind
+MUZZLE_OUT_M = 0.02  # how far ahead of the mouth a bolt starts
+OCT16 = np.repeat(OCTAGON, 2, axis=0)
+OCT16[1::2] = 0.5 * (OCTAGON + np.roll(OCTAGON, -1, axis=0))  # the rails' octagon with its sides' midpoints, so a round bore fits it
 MAIN_X, MAIN_Z, MAIN_R = 0.1, 2.62, 0.15
 RETRO_X, RETRO_Z, RETRO_R = 0.25, 20.07, 0.15
 TURN = np.diag([1.0, 1.0, -1.0])  # the measured frame's z runs to the bow, the build frame's aft
@@ -188,6 +200,43 @@ def turned(points) -> np.ndarray:
 def _loft(rows, theta: float, shape: np.ndarray, material, name: str, runs, tang: float = 0.0, smooth: bool = True, box: str = ""):
     part, solid = radial_loft(rows, theta, shape, material, name, AXIS_Y, tang, smooth)
     return Part(name, part.mesh, collision=loft_boxes(rows, theta, shape, AXIS_Y, runs, box, tang)), solid
+
+
+def _bore_axis(rows) -> float:
+    """How far out from the axis a gun rail's bore runs: the middle of the section framing its face."""
+    s = next(r for r in rows if r.z == BORE_STATION_Z)
+    return 0.5 * (s.rho_lo + s.rho_hi)
+
+
+def _circle(theta: float, rho: float, z: float, r: float) -> np.ndarray:
+    """A ring of the bore at ``z``, its points at the octagon's own angles so it lofts onto the rail's sections."""
+    a = np.arctan2(OCT16[:, 1], OCT16[:, 0])
+    return at(theta, rho + r * np.sin(a), r * np.cos(a), np.full(len(a), z), AXIS_Y)
+
+
+def _gun_rail(rows, theta: float, material, name: str, runs, box: str = ""):
+    """A rail carrying a gun: its rounded bow tip cut back to a chamfered face, open where the bore goes in. The collision and the
+    burial test stay the whole rail's, so the bore changes neither."""
+    kept = tuple(r for r in rows if r.z <= BORE_STATION_Z)
+    rho = _bore_axis(rows)
+    last = kept[-1]
+    lip = RadialStation(BORE_FACE_Z, rho - BORE_LIP * 0.5 * (last.rho_hi - last.rho_lo), rho + BORE_LIP * 0.5 * (last.rho_hi - last.rho_lo),
+                        BORE_LIP * last.half_t)
+    rings = [*radial_rings((*kept, lip), theta, OCT16, AXIS_Y), _circle(theta, rho, BORE_FACE_Z, BORE_R)]
+    mesh = outward(section_loft(rings, [material] * len(OCT16), material, creases=[]))
+    mesh = mesh.face_subset(np.arange(mesh.face_count) < mesh.face_count - len(OCT16))  # the last cap would close the mouth
+    _, solid = radial_loft(rows, theta, OCTAGON, material, name, AXIS_Y)
+    return Part(name, mesh, collision=loft_boxes(rows, theta, OCTAGON, AXIS_Y, runs, box)), solid
+
+
+def _bore(rows, theta: float, style: Style, name: str) -> Part:
+    """A gun's barrel seen from its mouth: a dark tube into the rail and a faintly glowing floor."""
+    rho = _bore_axis(rows)
+    rings = [_circle(theta, rho, BORE_FACE_Z, BORE_R), _circle(theta, rho, BORE_FACE_Z - BORE_DEPTH_M, BORE_R)]
+    n = len(OCT16)
+    tube = outward(section_loft(rings, [style.material("bore")] * n, style.material("gun_glow"), creases=[]))
+    mouth = (np.arange(tube.face_count) >= 2 * n) & (np.arange(tube.face_count) < 3 * n)  # the first ring's cap
+    return Part(name, tube.face_subset(~mouth).flipped())  # seen from inside
 
 
 def _shifted(rows: tuple[tuple[float, float, float, float], ...], dz: float):
@@ -220,10 +269,11 @@ def _centre_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     out.append(Part("petals", Mesh.concatenate(petals)))
     solids["petals"] = petal_solids
     runs = ((0, 9), (9, 22), (22, 30))  # the fork's curve, along the body, the bow
-    up, su = _loft(RAIL_FORK, UP, OCTAGON, hull, "rails", runs, box="up")
+    up, su = _gun_rail(RAIL_FORK, UP, hull, "rails", runs, box="up")
     down, sd = _loft(RAIL_FORK, DOWN, OCTAGON, hull, "rails", runs, box="down")
     out.append(Part("rails", Mesh.concatenate([up.mesh, down.mesh]), collision=[*up.collision, *down.collision]))
     solids["rails"] = [su, sd]
+    out.append(_bore(RAIL_FORK, UP, style, "bore_top"))
     blades = [plate(FORK_BLADE, deg, BLADE_M, hull, "fork", AXIS_Y, box=box) for deg, box in ((UP, "up"), (DOWN, "down"))]
     out.append(Part("fork", Mesh.concatenate([b.mesh for b in blades]), collision=[c for b in blades for c in b.collision]))
     out.append(plate(UPPER_FIN, UP, FIN_M, hull, "fin_top", AXIS_Y))
@@ -242,8 +292,9 @@ def _starboard_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     """The starboard side's own parts (the port side mirrors them) and their burial tests."""
     hull, deep, glow = style.material("hull"), style.material("hull_dark"), style.material("edge")
     out, solids = [], {}
-    rail, solids["rail"] = _loft(RAIL_SIDE, LOWER, OCTAGON, hull, "rail", ((0, 15), (15, 23)))
+    rail, solids["rail"] = _gun_rail(RAIL_SIDE, LOWER, hull, "rail", ((0, 15), (15, 23)))
     out.append(rail)
+    out.append(_bore(RAIL_SIDE, LOWER, style, "bore"))
     out.append(plate(LOWER_FIN, LOWER, FIN_M, hull, "fin", AXIS_Y))
     rim, solids["rim"] = _loft(LOWER_RIM, LOWER, OCTAGON, glow, "rim", ((0, 9), (9, 15)))
     out.append(rim)
@@ -426,9 +477,8 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
         })
     rcs = [{"name": n, "pod": pod, "position": rounded(where), "exhaust": rounded(ex), "tags": pilot_tags(where, ex, mass.center_of_mass)}
            for n, pod, where, ex in _rcs_ports(offset)]
-    top_theta, top_rho, top_z = MUZZLES["top"]
-    side_theta, side_rho, side_z = MUZZLES["right"]
-    muzzle_at = {"top": _authored(top_theta, top_rho, 0.0, top_z), "right": _authored(side_theta, side_rho, 0.0, side_z)}
+    mouth = BORE_FACE_Z + MUZZLE_OUT_M
+    muzzle_at = {"top": _authored(UP, _bore_axis(RAIL_FORK), 0.0, mouth), "right": _authored(LOWER, _bore_axis(RAIL_SIDE), 0.0, mouth)}
     muzzle_at["left"] = muzzle_at["right"] * np.array([-1.0, 1.0, 1.0])
     muzzles = [{"name": n, "position": rounded(muzzle_at[n] - offset), "direction": [0.0, 0.0, -1.0]} for n in MUZZLE_ORDER]
 

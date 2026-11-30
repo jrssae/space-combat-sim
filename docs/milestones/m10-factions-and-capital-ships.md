@@ -2158,6 +2158,13 @@ On top of it:
   most 4-0, no numbers changed. Seeded fight (seeds 1, 2, 5, sped up 6x): passes, the Nials winning each 4-0. Sheet
   `references/screenshots/M10-T39 Nial bulb first/nial_bulb_first.png` (side, top and front beside the STL, the bow, muzzles,
   drive, retros and eye marked; GPU renders on oscar). The T39 row stays `in progress`.
+- **T39 Nial gun bores (the maintainer, 2026-11-30): awaiting the maintainer's confirmation.** The three gun rails' bow tips are
+  cut back 0.08 m to chamfered faces, each with a round bore 0.30 m across and 0.30 m deep (0.4 m let the fins' bow edges show
+  through the floor): a dark barrel with a faintly glowing floor (`gun_glow`, the rims' violet at 0.8). The muzzles sit at the
+  bores' mouths, 0.08 m aft of where they were, so no balance rerun. Collision unchanged (43 boxes, the whole rails'); the 90 %
+  compare 0.983, 0.982, 0.952; 13 096 triangles (the gun rails' sections at 16 points); the bores' walls make the hull 39.4 t, the
+  flight numbers rescaled with it (still 120 % of the Starfury's). Sheet `references/screenshots/M10-T39 Nial gun bores/nial_gun_bores.png`.
+  The recipe gains the rule: gun muzzles get a modelled bore, the hardpoint at its mouth. The T39 row stays `in progress`.
 - **Thunderbolt (T50):** the model only, as a fighter (generator, hardpoints, break-up chunks), on the Starfury's
   generator and style where they fit (`docs/assets-starfury.md`).
 - **T50 done (2026-11-20).** `ea_thunderbolt` (16.24 m long, 12.05 m across, 6.34 m tall; 8 600 triangles), a model

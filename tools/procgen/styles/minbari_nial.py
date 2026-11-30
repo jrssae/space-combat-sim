@@ -25,6 +25,7 @@ GLOW_SRGB = 0xA89CFF  # the edges' light, a soft violet-blue
 EDGE = 0xC2B6F2  # the rims' pale lavender under their light
 RIM_GLOW_STRENGTH = 2.0
 DRIVE_SRGB = 0xB8C8FF  # the tail's gravitic glow
+GUN_GLOW_STRENGTH = 0.8  # the faint light on each gun bore's floor
 HEX_M = 0.7  # the hexagons across their flats: a 22 m hull's share of the Flyer's 1.2 m on 40 m
 HEX_TONE = 0.05
 
@@ -37,11 +38,12 @@ def _nial() -> Style:
     edge = Material("nl_edge", capture_albedo(EDGE), paneled=True, metallic=metal, roughness=0.3)
     drive = Material("nl_drive", capture_albedo(0x6C7CB0), metallic=0.3, emissive=lin(DRIVE_SRGB), emissive_strength=3.0)
     dark = Material("nl_dark", capture_albedo(0x10101A))
+    gun_glow = Material("nl_gun_glow", capture_albedo(0x10101A), emissive=lin(GLOW_SRGB), emissive_strength=GUN_GLOW_STRENGTH)
     materials = {
         "hull": hull, "hull_panel": Material("nl_hull_panel", capture_albedo(PALE), paneled=True, metallic=metal, roughness=rough),
         "hull_dark": deep, "stripe": hull, "hazard": hull, "hazard_dark": deep,
         "canopy_glass": Material("nl_canopy", capture_albedo(0x14122A), metallic=0.3, roughness=0.12), "canopy_frame": deep,
-        "nozzle": deep, "nozzle_throat": drive, "barrel": deep, "bore": dark, "interior": dark, "rcs": deep, "edge": edge,
+        "nozzle": deep, "nozzle_throat": drive, "barrel": deep, "bore": dark, "interior": dark, "rcs": deep, "edge": edge, "gun_glow": gun_glow,
     }  # fmt: skip
     return Style(name="minbari_nial", materials=materials, panel_size_m=HEX_M, panel_line_width_m=0.03, panel_line_darkness=SEAM_LINE_DARKNESS,
                  panel_tint_jitter=0.0, hatch_fraction=0.0, edge_wear=0.0, edge_wear_width_m=1e-9, streaks=0.0, grime=0.02, soot=0.0,
