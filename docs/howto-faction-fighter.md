@@ -51,7 +51,12 @@ reversed Sky Serpent (Q110).
 
 1. **Reference.** The STL, its axis mapping and length are in `docs/assets-capital.md` ("Fighters" table and "Axis mappings and
    measurements"); the description is in `docs/design-references.md` (grep the asset id).
-2. **Build the model** and hold it to the 90 % rule with `tools/refview/compare.py` (top, side, front IoU >= 0.90, sizes within 10 %).
+2. **Build the model from the STL's parts, detail included,** and hold it to the 90 % rule: `tools/refview/compare.py` (top, side,
+   front IoU >= 0.90, sizes within 10 %) **and a section check per part** (fuselage stations, spine, each pod, the wing roots; each
+   IoU >= 0.90 with `tools/refview/sections.py`, planes and pixel in the generator, a Python test that runs them; the Sky Serpent's
+   `SECTION_PLANES`). Model the STL's surface detail (strakes, housings, collars, gun boxes, bores, rails), not just its
+   silhouette: measure its shells into a table (`tools/refview/sky_serpent_measure.py` writes `parts/sky_serpent_data.json`;
+   `parts/sky_serpent.py` lofts it) and credit the STL in `docs/third-party.md`.
 3. **Game side:** ShipSpec, gun, pilot, catalogue, loadout, showcase, death effect, unit and Python tests.
 4. **Checkpoint commit** once the model, spec and unit tests pass (T39 did one per fighter).
 5. **Visual comparison sheet** under `references/screenshots/<task> <ship>/compare_visual/`, debug overlay off: the build's
@@ -85,6 +90,11 @@ reversed Sky Serpent (Q110).
 
 ## 4. Known pitfalls
 
+- **The silhouettes cannot see the detail.** A smooth loft through a few sections scores 0.99 top and 0.97 side while dropping
+  everything inside the outline (T39's Sky Serpent: 4 536 triangles against the STL's 62 500); only the per-part sections catch
+  it. Measure each STL shell: an open sheet (a strake laid over the flank) crosses each row once, so fill it in to the fuselage;
+  a mesh of overlapping shells needs its mass from the showing skin (`visible_area`), not every shell's area; give small
+  fittings one atlas chart each, or the packer fails on thousands of one-face charts.
 - **The 90 % rule cannot see a reversed hull.** Turned end for end, a fore-and-aft hull scores the same top, side and front IoU,
   so the mapping's `--aft` sign is the maintainer's call (section 0), not a measurement; a cockpit-looking end on the STL is no
   proof. T39 built the Sky Serpent bulb first; T92 turned it cone first (Q110), which moved its guns, drive, canopy and eye.

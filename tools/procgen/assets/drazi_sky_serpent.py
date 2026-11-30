@@ -22,6 +22,9 @@ mip level down, its glow map included (Q52).
 
 from __future__ import annotations
 
+import dataclasses
+
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -36,8 +39,8 @@ from ..parts import Anchor, Part, layouts
 from ..parts.frazi import retro_port
 from ..parts.nial import plate
 from ..parts.propulsion import pilot_tags
-from ..parts.sentri import SpanStation, span_boxes, span_loft, span_solid
-from ..parts.sky_serpent import EggStation, egg_boxes, egg_loft, shifted
+from ..parts.sentri import SpanStation, span_boxes
+from ..parts.sky_serpent import EggStation, bored_pod, egg_boxes, fittings, measured, measured_loft, ring_boxes, shifted
 from ..styles import Style
 from ..styles.drazi import PORT_GLOW_SRGB, RUST, SKY_SERPENT, TIP_GLOW_SRGB
 from ..styles.ea_civilian import lin
@@ -95,8 +98,9 @@ POD = _eggs((
 POD_LENGTH = 10.77
 VENTRAL_POD = (0.0, -1.775, 8.35)  # x, y, z of a pod's pointed front
 WING_POD = (4.514, 1.775, 2.78)
-NOZZLE_X = 0.27  # the twin drive nozzles either side of a pod's centre, in its blunt tail
-NOZZLE_R = 0.22
+BORE_DX = 0.326  # the twin drive bores either side of a pod's centre, sunk into its blunt tail
+BORE_R = 0.25
+BORE_FROM = 9.72  # from the pod's front
 # The paint the stills show: the cone rust-red back to CONE_Z, each pod's first POD_TIP_M rust-red behind a pale glowing tip, two
 # rows of lit ports on each flank of the tail bulb.
 CONE_Z = 4.2
@@ -131,68 +135,117 @@ FIN = _span((
 PYLON = ((10.52, -1.354), (10.12, -0.716), (9.62, -0.429), (9.27, -0.25), (11.12, -0.25), (12.12, -0.493), (13.12, -0.832),
          (14.12, -1.036), (15.12, -1.209), (16.02, -1.353))  # fmt: skip
 PYLON_M = 0.43
-ANTENNAE = (((0.0, 0.82), 0.82, 0.0, 0.05), ((0.17, 0.6), 0.82, 0.17, 0.05))  # (x, y), base z, tip z, radius (starboard): the cone's spikes
+# The measured shells on the centre line besides the fuselage's fore piece: (table name, part name, material role).
+CENTRE_SHELLS = (("body_aft", "body_aft", "hull"), ("dorsal", "dorsal", "hull_panel"), ("deck", "deck", "hull"),
+                 ("ridge", "ridge", "hull_panel"), ("keel", "keel", "hull_dark"), ("collar_low", "collar_low", "hull_dark"),
+                 ("collar_high", "collar_high", "hull_dark"))
+POD_HALF = (0.95, 0.57)  # a pod's half width and half height
 EYE = (0.0, 1.2, 2.6)
 MAIN_R, RETRO_R = 0.35, 0.1
 
 
+# The per-part section check (T92, the 90 % rule's sections for a fighter): (part, axis, value, window (u0, u1, v0, v1)) in the
+# authored frame, scored at SECTION_PIXEL_M. Left out: the cone's last half metre (a section a few pixels across), z 4.0 to 5.0
+# (the reference's rows leak at the dorsal housing's front, so its fill is not its shape) and the pods' last 1.05 m (the bored
+# tails: walls a few pixels thick, 0.85 to 0.87).
+SECTION_PIXEL_M = 0.04
+_BODY_W = (-2.4, 2.4, -1.0, 2.4)
+SECTION_PLANES = (
+    *[("fuselage", 2, z, _BODY_W) for z in (1.5, 2.5, 3.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5, 17.5, 18.5)],
+    ("spine", 0, 0.0, (0.0, 19.2, -1.0, 2.4)),
+    *[("pod_r", 2, WING_POD[2] + d, (WING_POD[0] - 1.1, WING_POD[0] + 1.1, WING_POD[1] - 0.8, WING_POD[1] + 0.8)) for d in (1.0, 3.0, 6.0, 9.0)],
+    *[("pod", 2, VENTRAL_POD[2] + d, (-1.1, 1.1, VENTRAL_POD[1] - 0.8, VENTRAL_POD[1] + 0.8)) for d in (1.0, 3.0, 6.0, 9.0)],
+    ("wing root", 0, 2.2, (3.0, 11.0, 0.0, 2.0)),
+    ("wing", 0, 3.2, (3.0, 11.0, 0.5, 2.3)),
+    ("pylon", 0, 0.0, (8.0, 19.2, -2.6, -0.2)),
+)
+
+
 # --- parts ------------------------------------------------------------------------------------------------------------------
-def _pod(style: Style, name: str, at: tuple[float, float, float]) -> tuple[Part, Any]:
-    """A gun pod, its gun in the pointed front and its twin drive nozzles glowing in the blunt tail."""
+def _pod(style: Style, name: str, at: tuple[float, float, float], shell: str) -> tuple[Part, Any]:
+    """A gun pod (the measured ``shell``), its gun in the pointed front and its twin drive bores glowing in the blunt tail."""
     x, y, z = at
-    rows = shifted(POD, z, y)
-    part, solid = egg_loft(rows, style.material("hull"), name, x)
-    tail = z + POD_LENGTH
-    turn = np.diag([-1.0, 1.0, -1.0])  # the tube's mouth turned to face aft
-    nozzles = []
-    for side in (-1.0, 1.0):
-        tube = lathe([(-0.03, 0.0), (-0.03, NOZZLE_R), (0.25, NOZZLE_R)], 14, [style.material("nozzle_throat"), style.material("nozzle")])
-        nozzles.append(tube.transformed(turn, (x + side * NOZZLE_X, y, tail)))
-    mesh = Mesh.concatenate([part.mesh, *nozzles])
-    anchors = {"muzzle": Anchor((x, y, z), (0.0, 0.0, -1.0)), "rear": Anchor((x, y, tail + 0.03), (0.0, 0.0, 1.0))}
-    return Part(name, mesh, anchors, egg_boxes(rows, ((0, 7), (7, 12)), "", x)), solid
+    _, solid, rings = measured_loft(shell, style.material("hull"), name)
+    mesh = bored_pod(rings, BORE_DX, BORE_R, z + BORE_FROM, style.material("hull"), style.material("nozzle"), style.material("nozzle_throat"))
+    front, tail = float(rings[0][0, 2]), float(rings[-1][0, 2])
+    anchors = {"muzzle": Anchor((x, y, front), (0.0, 0.0, -1.0)), "rear": Anchor((x, y, tail), (0.0, 0.0, 1.0))}
+    return Part(name, mesh, anchors, egg_boxes(shifted(POD, z, y), ((0, 7), (7, 12)), "", x)), solid
 
 
-def _antennae(style: Style) -> Part:
-    """The spikes reaching forward from the cone."""
-    pieces = []
-    for (x, y), base, tip, r in ANTENNAE:
-        for sign in ((1.0,) if x == 0.0 else (1.0, -1.0)):
-            rod = lathe([(tip, 0.0), (tip, r * 0.4), (base, r), (base, 0.0)], 8, style.material("barrel"))
-            pieces.append(rod.translated((sign * x, y, 0.0)))
-    return Part("antennae", Mesh.concatenate(pieces))
+def _near(box: Sequence[float], at: tuple[float, float, float], reach: float) -> bool:
+    """Whether a fitting's box sits on the pod whose pointed front is ``at``."""
+    x, y, z = at
+    c = 0.5 * (np.asarray(box[0:3]) + np.asarray(box[3:6]))
+    return abs(c[0] - x) < POD_HALF[0] + reach and abs(c[1] - y) < POD_HALF[1] + reach and z - reach < c[2] < z + POD_LENGTH + reach
+
+
+def _mirrored_too(boxes: list) -> list:
+    """Starboard fittings and their port twins (the measured table holds the starboard side and the centre)."""
+    out = []
+    for b in boxes:
+        out.append(b)
+        if b[0] > 0.02:
+            out.append([-b[3], b[1], b[2], -b[0], b[4], b[5], b[6]])
+    return out
+
+
+def _fitting_sets() -> tuple[list, list, list]:
+    """The measured fittings split three ways: the centre's (both sides), the ventral pod's, the starboard pod's."""
+    centre, ventral, starboard = [], [], []
+    for b in measured()["pieces"]:
+        if _near(b, VENTRAL_POD, 0.15):
+            ventral.append(b)
+        elif _near(b, WING_POD, 0.15):
+            starboard.append(b)
+        else:
+            centre.append(b)
+    return _mirrored_too(centre), ventral, starboard
 
 
 def _centre_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     hull = style.material("hull")
     solids: dict[str, Any] = {}
-    body, solids["body"] = egg_loft(BODY, hull, "body")
+    body, solids["body"], _ = measured_loft("body_fore", hull, "body")
     body = Part("body", body.mesh, {"eye": Anchor(EYE, (0.0, 0.0, -1.0))}, egg_boxes(BODY, ((0, 9), (9, 20), (20, 29)), ""))
-    pod, solids["pod"] = _pod(style, "pod", VENTRAL_POD)
-    pylon = plate(PYLON, 90.0, PYLON_M, style.material("hull_dark"), "pylon", 0.0)
-    return [body, pod, pylon, _antennae(style)], solids
+    parts = [body]
+    for name, part, material in CENTRE_SHELLS:
+        p, solids[part], _ = measured_loft(name, style.material(material), part)
+        parts.append(p)
+    pod, solids["pod"] = _pod(style, "pod", VENTRAL_POD, "pod_ventral")
+    pylon, solids["pylon"], rings = measured_loft("pylon", style.material("hull_dark"), "pylon")
+    pylon = Part("pylon", pylon.mesh, collision=ring_boxes(rings, (), "pylon"))
+    centre, ventral, _ = _fitting_sets()
+    return [*parts, pod, pylon, fittings(style.material("barrel"), centre, "fittings"),
+            fittings(style.material("hull_dark"), ventral, "pod_fit")], solids
 
 
 def _starboard_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
     hull = style.material("hull")
     solids: dict[str, Any] = {}
-    wing = span_loft(WING, hull, "wing")
+    wing, solids["wing"], _ = measured_loft("wing", hull, "wing")
     wing = Part("wing", wing.mesh, collision=span_boxes(WING, ((0, 1), (1, 5), (5, 9)), "span"))
-    solids["wing"] = span_solid(WING)
-    fin = span_loft(FIN, style.material("hull_panel"), "fin")
+    fin, solids["fin"], _ = measured_loft("fin", style.material("hull_panel"), "fin")
     fin = Part("fin", fin.mesh, collision=span_boxes(FIN, ((0, 6),), "span"))
-    solids["fin"] = span_solid(FIN)
-    pod, solids["pod"] = _pod(style, "pod", WING_POD)
+    strake, solids["strake"], _ = measured_loft("strake", style.material("hull_panel"), "strake")
+    pod, solids["pod"] = _pod(style, "pod", WING_POD, "pod")
     x, y, z = WING_POD
     retro = retro_port(RETRO_R, style).translated((x, y - 0.6, z + 1.2))
-    main_at = np.array((x, y, z + POD_LENGTH + 0.03))
+    main_at = np.array(pod.anchor("rear").position)
     pod = Part("pod", Mesh.concatenate([pod.mesh, retro.mesh]),
                {**pod.anchors, "retro": retro.anchor("exit"), "main": Anchor(main_at, (0.0, 0.0, 1.0)), "center": Anchor((x, y, z + 0.5 * POD_LENGTH))},
                pod.collision)
-    return [wing, fin, pod], solids
+    _, _, starboard = _fitting_sets()
+    return [wing, fin, strake, pod, fittings(style.material("hull_dark"), starboard, "pod_fit")], solids
+
+
+def visible_area(placed: list[Placed], spacing: float) -> float:
+    """The hull's showing skin, for its mass: the measured shells overlap, and what one buries inside another is not hull. Each
+    kept surface sample stands for ``spacing`` squared of skin (``sample_mesh`` draws about area / spacing**2)."""
+    return sum(len(p.samples.positions) for p in placed if p.hull and p.samples is not None) * spacing * spacing
 
 
 def _sided(test):
+    """A starboard part's burial test that serves its port twin too."""
     def inside(points: np.ndarray, margin: float) -> np.ndarray:
         p = np.array(points, dtype=float).reshape(-1, 3)
         p[:, 0] = np.abs(p[:, 0])
@@ -228,11 +281,12 @@ def build_parts(style: Style, ctx: BuildContext, spacing: float) -> list[Placed]
 
 
 def chunk_of(part_name: str) -> str:
-    """The break-up chunk a part belongs to: a wing with its fin and pod, the ventral pod with its pylon, the rest the hull."""
+    """The break-up chunk a part belongs to: a wing with its fin, pod and the pod's fittings, the ventral pod with its pylon and
+    fittings, the rest (the strakes too) the hull."""
     kind, _, side = part_name.rpartition("_")
-    if side in ("l", "r") and kind in ("wing", "fin", "pod"):
+    if side in ("l", "r") and kind in ("wing", "fin", "pod", "pod_fit"):
         return f"wing_{side}"
-    if part_name in ("pod", "pylon"):
+    if part_name in ("pod", "pylon", "pod_fit"):
         return "pod"
     return "hull"
 
@@ -265,21 +319,24 @@ def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Ma
     off = np.asarray(offset, dtype=float)
     rust, glass = capture_albedo(RUST), STYLE.material("canopy_glass").albedo
     out: dict[str, tuple[Marking, ...]] = {}
+    cone = Marking.paint("", tuple(rust), _ahead_of(CONE_Z - float(off[2])))
     for p in placed:
         name = p.part.name
-        if name.startswith("pod"):
+        if name in ("pod", "pod_r", "pod_l"):
             front = p.part.anchor("muzzle").position
             marks = [Marking.paint(name, tuple(rust), _ahead_of(float(front[2]) + POD_TIP_M)), _pod_tip(name, front)]
             if "main" in p.part.anchors:
                 main = p.part.anchor("main")
                 marks.append(Marking.soot(name, main.position, main.direction, 0.45, 0.5, 0.6))
             out[name] = tuple(marks)
-        elif name == "body":
+        elif name in ("body", "deck"):
+            out[name] = (dataclasses.replace(cone, part=name), Marking.paint(name, tuple(glass), lambda q, n: glass_cover(q, n, off)))
+        elif name == "body_aft":
             (z, y), size, pitch, port = PORTS
-            ports = [Marking.windows(name, np.array((0.0, y, z)) - off, (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (side, 0.0, 0.0), size, pitch,
-                                     port, lin(PORT_GLOW_SRGB), PORT_STRENGTH, lit=PORTS_LIT) for side in (1.0, -1.0)]
-            out[name] = (Marking.paint(name, tuple(rust), _ahead_of(CONE_Z - float(off[2]))),
-                         Marking.paint(name, tuple(glass), lambda q, n: glass_cover(q, n, off)), *ports)
+            out[name] = tuple(Marking.windows(name, np.array((0.0, y, z)) - off, (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (side, 0.0, 0.0), size,
+                                              pitch, port, lin(PORT_GLOW_SRGB), PORT_STRENGTH, lit=PORTS_LIT) for side in (1.0, -1.0))
+        elif name in ("strake_r", "strake_l", "keel", "dorsal"):
+            out[name] = (dataclasses.replace(cone, part=name),)
     return out
 
 
@@ -306,12 +363,12 @@ def _rcs_ports(offset: np.ndarray) -> list[tuple[str, str, np.ndarray, np.ndarra
     return out
 
 
-def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, Any]]) -> dict[str, Any]:
+def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, Any]], spacing: float = DEFAULT_SPACING_M) -> dict[str, Any]:
     """The hardpoints document (centred Godot frame) from the placed parts; ``chunks`` are the ``write_chunks`` entries."""
     by_name = {p.part.name: p.part for p in placed}
     lo, hi = Mesh.concatenate(p.part.mesh for p in placed if p.hull).bounds()
     thrust_y = float(by_name["pod_r"].anchor("main").position[1])
-    mass = mass_properties(placed, thrust_y)
+    mass = mass_properties(placed, thrust_y, visible_area(placed, spacing))
     pods = []
     for name, side in (("l", "left"), ("r", "right")):
         part = by_name[f"pod_{name}"]
@@ -374,8 +431,8 @@ def build(ctx: BuildContext) -> AssetOutputs:
         raise ValueError("spacing must be positive")
     placed, offset = centre(build_parts(STYLE, ctx, spacing))
     files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M)
-    return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset), lambda chunks: hardpoints(placed, offset, chunks))
+    return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset), lambda chunks: hardpoints(placed, offset, chunks, spacing))
 
 
-__all__ = ["ASSET_ID", "BODY", "CHUNK_ORDER", "GENERATOR_VERSION", "MUZZLE_ORDER", "POD", "REFERENCE_LENGTH_M", "REFERENCE_MAPPING",
+__all__ = ["ASSET_ID", "BODY", "SECTION_PIXEL_M", "SECTION_PLANES", "CHUNK_ORDER", "GENERATOR_VERSION", "MUZZLE_ORDER", "POD", "REFERENCE_LENGTH_M", "REFERENCE_MAPPING",
            "STYLE", "VENTRAL_POD", "WING_POD", "build", "build_parts", "chunk_of", "hardpoints", "markings_for"]

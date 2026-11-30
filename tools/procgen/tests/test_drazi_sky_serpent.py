@@ -108,6 +108,7 @@ class SkySerpentTests(unittest.TestCase):
         for name in ("pod", "pod_r", "pod_l", "body"):
             self.assertFalse(any(m.kind == "band" for m in marks[name]), f"{name} wears no rings")
             self.assertTrue(any(m.kind == "paint" and m.colour == rust for m in marks[name]), f"{name} has its rust-red point")
+        for name in ("pod", "pod_r", "pod_l", "body_aft"):
             self.assertTrue(any(m.kind == "windows" for m in marks[name]), f"{name} carries its glow")
         self.assertTrue(any(m.kind == "paint" and m.colour != rust for m in marks["body"]), "the canopy")
 
@@ -134,6 +135,26 @@ class SkySerpentTests(unittest.TestCase):
         hull = Mesh.concatenate(p.part.mesh for p in self.placed if p.hull)
         result = compare.compare_shapes(model, hull.vertices[hull.faces] + self.offset, float(np.ptp(model[..., 2])))
         self.assertEqual(compare.judge({n: v.iou for n, v in result.views.items()}, result.ratios), [])
+
+    @unittest.skipUnless(REFERENCE_STL.is_file(), "the reference model is not in this checkout")
+    def test_every_part_s_sections_score_ninety_percent_against_the_model(self) -> None:
+        # T92: the silhouettes cannot see a part's shape inside the outline, so each part is cut through as the capitals are.
+        import sys
+
+        sys.path.insert(0, str(REPO))
+        from tools.refview import refview
+        from tools.refview.sections import PASS_IOU, SectionPlane, section_score
+
+        raw, _ = refview.read_stl(REFERENCE_STL)
+        model, _ = refview.to_ship_frame(raw, refview.file_rotation(*ss.REFERENCE_MAPPING), ss.REFERENCE_LENGTH_M)
+        hull = Mesh.concatenate(p.part.mesh for p in self.placed if p.hull)
+        build = hull.vertices[hull.faces] + self.offset
+        failures = []
+        for part, axis, value, window in ss.SECTION_PLANES:
+            score = section_score(model, build, SectionPlane(part, axis, value, window), ss.SECTION_PIXEL_M)
+            if score.iou < PASS_IOU:
+                failures.append(f"{part} at {'xyz'[axis]} {value:.2f}: {score.iou:.3f}")
+        self.assertEqual(failures, [])
 
     def test_three_pods_one_under_the_tail_two_on_the_gull_wings(self) -> None:
         pods = {n: self.authored(next(p.part.anchor("muzzle").position for p in self.placed if p.part.name == n)) for n in ("pod", "pod_r", "pod_l")}
@@ -208,7 +229,7 @@ class SkySerpentTests(unittest.TestCase):
         self.assertGreater(lights["top_lamp"][1], lights["top"][1])
 
     def test_mass_and_inertia_come_from_the_hull(self) -> None:
-        area = sum(p.part.mesh.area() for p in self.placed if p.hull)
+        area = ss.visible_area(self.placed, SMALL["spacing"])
         self.assertAlmostEqual(self.hp["mass_kg"], area * kit.AREAL_DENSITY_KG_M2, delta=kit.MASS_ROUND_KG)
         ix, iy, iz = self.hp["inertia_estimate_kg_m2"]
         self.assertGreater(iy, ix, "the wing pods swing wide in yaw")

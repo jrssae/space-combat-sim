@@ -50,12 +50,13 @@ class MassProperties:
     inertia: np.ndarray  # diagonal, kg m2: x pitch, y yaw, z roll
 
 
-def mass_properties(placed: Sequence[Placed], thrust_y: float) -> MassProperties:
+def mass_properties(placed: Sequence[Placed], thrust_y: float, area: float | None = None) -> MassProperties:
     """The hull's design mass and inertia from its skin: its area at ``AREAL_DENSITY_KG_M2``, spread evenly over the visible
     surface samples. The centre of mass is trimmed onto the main engines' line (``thrust_y``) by ballast, as on every fighter, so
-    the mains make no pitch."""
+    the mains make no pitch. ``area`` overrides the meshes' summed area (a hull of overlapping shells counts only what shows)."""
     hull = [p for p in placed if p.hull]
-    area = sum(p.part.mesh.area() for p in hull)
+    if area is None:
+        area = sum(p.part.mesh.area() for p in hull)
     mass = round(area * AREAL_DENSITY_KG_M2 / MASS_ROUND_KG) * MASS_ROUND_KG
     points = np.concatenate([p.samples.positions for p in hull if p.samples is not None])
     com = np.array([0.0, thrust_y, float(points[:, 2].mean())])

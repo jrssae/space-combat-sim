@@ -7,8 +7,8 @@
 script = ExtResource("1_ship_spec")
 damage_layout = &"delta"
 asset_id = "drazi_sky_serpent"
-mass = 33300.0
-inertia = Vector3(717500, 901300, 372600)
+mass = 35500.0
+inertia = Vector3(791400, 983200, 381300)
 pod_main_thrust = 448200.0
 pod_retro_thrust = 246500.0
 rcs_force_max = Vector3(448200, 448200, 0)
