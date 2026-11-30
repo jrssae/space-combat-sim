@@ -2791,6 +2791,11 @@ On top of it:
   (lamps inboard of it shining out, `Marking.flood` as on the Nial's rims). Paint only: geometry, collision, mass and guns as they
   were. `test_narn_frazi.py` 18 (1 skipped, the STL score) and `test_narn_frazi.gd` 6/6 in a `--staged` copy. Sheet:
   `references/screenshots/M10-T95 Frazi paint/sheet_before_after.png` (oscar GPU).
+- **Review round (maintainer, 2026-11-30):** the gunmetal machinery (#62655F) is approved. The fin light lit each inner face
+  evenly and read as red paint, so it now **falls off from a source**: two lamps at each fin's root by the engines (above and
+  below the wing), brightest there and fading toward the tips and the edges; the outer faces stay unlit. Same baked-glow method.
+  `test_narn_frazi.py` 18 (1 skipped) and `test_narn_frazi.gd` 7/7 in a `--staged` copy. Sheet:
+  `references/screenshots/M10-T95 Frazi paint/sheet_fin_falloff.png` (oscar GPU).
 
 ### M10-T96 Sky Serpent lightened toward grey
 

@@ -52,11 +52,12 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
   the top and the belly, from behind the canopy (its front edge swept forward outboard) to the aft prongs' roots, a dark grey
   line (`LINE` #3A3C3E, 0.12 m) between them, and one bold orange chevron a side on the panel (`CHEVRON` #E8723A, 0.35 m, its
   point outboard). The fins wear the same scheme (a pale panel in a green border and line), and a **red light falls on their
-  inner faces** (`FIN_LIGHT` #FF3020 at 3.0): twelve flood lamps a fin, 0.6 m inboard of it and shining out at it, baked as
-  glow on the face toward the other fin and the hull only (`fin_lamps`, `Marking.flood`, the Nial's rim glow's way). Gun
+  inner faces** (`FIN_LIGHT` #FF3020 at 3.0): two flood lamps at each fin's root by the engines, one above the wing and one
+  below, 0.55 m inboard and shining out at it, baked as glow on the face toward the other fin and the hull only (`fin_lamps`,
+  `Marking.flood`, the Nial's rim glow's way); brightest at the root, fading toward the tips and the edges (range 3 m). Gun
   housings, engine boxes and tanks in gunmetal (`GUNMETAL` #62655F, the `hull_panel` role); dark glass, dark metal nozzles with
   orange-white throats, soot behind the nozzles and retro ports. No livery. Before and after:
-  `references/screenshots/M10-T95 Frazi paint/sheet_before_after.png`.
+  `references/screenshots/M10-T95 Frazi paint/sheet_before_after.png`; the fin light: `sheet_fin_falloff.png` beside it.
 - **Budget (Q38, a fighter).** 3 408 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The
   low set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar: Radeon R9 200 /
   Tahiti, RADV, `forward_plus`, 1920x1080, the game's scene with and without the model): 29 MB with the high set, about 7 MB

@@ -322,11 +322,14 @@ CHEVRON_ENDS = ((1.6, 6.5), (1.6, 8.9))
 CHEVRON_WIDTH_M = 0.35
 # The fins wear the hull's scheme too: a pale panel inset from their edges inside a green border.
 FIN_FRAME_M = 0.28
-# The red light on each fin's inner face: lamps inboard of the fin, shining out at it.
-FIN_LAMP_YS = (-1.2, -0.5, 0.6, 1.2)
-FIN_LAMP_ZS = (13.4, 14.5, 15.6)
-FIN_LAMP_IN_M = 0.6
-FIN_LAMP_RANGE_M = 2.2
+# The red light on each fin's inner face (Q114): a lamp at the fin's root by the engines, one above the wing and one below, so the
+# light is brightest there and fades toward the tips and the edges.
+FIN_LAMP_Z = 14.4
+FIN_LAMP_RISE = 0.25  # metres above and below the wing's plane
+FIN_LAMP_TILT = 0.35  # how far each lamp leans toward its tip, per metre outboard
+FIN_LAMP_IN_M = 0.55
+FIN_LAMP_RANGE_M = 3.0
+FIN_LAMP_CONE_DEG = (85.0, 15.0)  # outer, inner
 
 
 def _within(values: np.ndarray, lo: float, hi: float, soft: float = 0.01) -> np.ndarray:
@@ -388,14 +391,11 @@ def fin_panel_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray,
 
 
 def fin_lamps(spec: FinSpec, sign: float) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Where the lamps that light a fin's inner face sit and which way they shine (authored frame): inboard of the fin's mid-plane,
-    shining outboard at it, so only the face toward the other fin and the hull catches the red."""
-    out = []
-    for y in FIN_LAMP_YS:
-        share = abs(y - spec.root_y) / (spec.upper[0] - spec.root_y if y >= spec.root_y else spec.root_y - spec.lower[0])
-        x = spec.x_root + share * (spec.x_tip - spec.x_root) - FIN_LAMP_IN_M
-        out += [(np.array([sign * x, y, z]), np.array([sign, 0.0, 0.0])) for z in FIN_LAMP_ZS]
-    return out
+    """Where the lamps that light a fin's inner face sit and which way they shine (authored frame): at its root, inboard of it,
+    shining out at it, so only the face toward the other fin and the hull catches the red, and most of it near the root."""
+    x = sign * (spec.x_root - FIN_LAMP_IN_M)
+    return [(np.array([x, spec.root_y + up * FIN_LAMP_RISE, FIN_LAMP_Z]), np.array([sign, up * FIN_LAMP_TILT, 0.0]) / np.hypot(1.0, FIN_LAMP_TILT))
+            for up in (1.0, -1.0)]
 
 
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
@@ -423,7 +423,7 @@ def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Ma
             marks.append(Marking.paint(name, line, lambda q, n: fin_line_cover(q, n, off, fin)))
             marks.append(Marking.paint(name, panel, lambda q, n: fin_panel_cover(q, n, off, fin)))
             sign = -1.0 if name.endswith("_l") else 1.0
-            marks += [Marking.flood(name, lamp - off, direction, 80.0, 45.0, FIN_LAMP_RANGE_M, light, FIN_LIGHT_STRENGTH)
+            marks += [Marking.flood(name, lamp - off, direction, *FIN_LAMP_CONE_DEG, FIN_LAMP_RANGE_M, light, FIN_LIGHT_STRENGTH)
                       for lamp, direction in fin_lamps(fin, sign)]
     return {name: tuple(marks) for name, marks in out.items() if marks}
 
