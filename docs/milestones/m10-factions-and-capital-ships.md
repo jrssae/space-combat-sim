@@ -2783,6 +2783,14 @@ On top of it:
 - **Bars:** geometry, collision, mass and guns unchanged (paint only), so the fidelity compare, fight and F1 need no rerun.
 - **Done when:** the touched tests pass in a `--staged` copy, a before-and-after sheet is made, `docs/assets-fighters.md`
   ("Frazi") is updated, and the maintainer confirms the look.
+- **Done (2026-11-30, awaiting the maintainer's look):** the reading put to the maintainer
+  (`references/screenshots/M10-T95 Frazi paint/sheet_before.png`): a green frame round a pale grey panel, a dark grey line
+  between, one bold orange chevron a side, red fins, gunmetal machinery. **Decision (maintainer):** the scheme as proposed (frame
+  #3E7A4A, panel #BEBEB8, line, chevron #E8723A, no dark red trim, the belly like the top), **but the fins are not painted red**:
+  they wear the hull's scheme, and a red light falls on their inner faces only. Built as baked flood glow on each fin's inner face
+  (lamps inboard of it shining out, `Marking.flood` as on the Nial's rims). Paint only: geometry, collision, mass and guns as they
+  were. `test_narn_frazi.py` 18 (1 skipped, the STL score) and `test_narn_frazi.gd` 6/6 in a `--staged` copy. Sheet:
+  `references/screenshots/M10-T95 Frazi paint/sheet_before_after.png` (oscar GPU).
 
 ### M10-T96 Sky Serpent lightened toward grey
 

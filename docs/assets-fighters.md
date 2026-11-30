@@ -46,10 +46,17 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
 - **Chunks.** `hull`, `wing_l`, `wing_r` (a wing and its fin), `engine_l`, `engine_r`, each with its textured mesh cut from the
   hull's and its `joint`: a wing where it leaves the body (x = +-1.8, the delta damage layout's line), an engine at its front
   face, the hull on the centre of mass. The `ShipSpec`'s `damage_layout` is `delta`.
-- **Look** (Q102; judging it is (H)). Pale grey-white plating with dark seams on the Narn pack's wear (chipped edges, grime,
-  streaks; the subtle seams of every hull after Q69, plates sized for a 17 m hull), two orange-red chevrons across each wing
-  root top and belly pointing forward, a dark red band inside the outline's outer edge and on the fins' tips, dark glass,
-  dark metal nozzles with orange-white throats, soot behind the nozzles and retro ports. No livery.
+- **Look** (repainted from its own stills in M10-T95, Q114; judging it is (H)). On the Narn pack's wear (chipped edges, grime,
+  streaks; the subtle seams of every hull after Q69, plates sized for a 17 m hull): a mid green frame (`GREEN` #3E7A4A, the
+  `hull` role: the outline's band 0.5 m wide, the prongs, the cockpit and the spine) round a pale grey panel (`PALE` #BEBEB8) on
+  the top and the belly, from behind the canopy (its front edge swept forward outboard) to the aft prongs' roots, a dark grey
+  line (`LINE` #3A3C3E, 0.12 m) between them, and one bold orange chevron a side on the panel (`CHEVRON` #E8723A, 0.35 m, its
+  point outboard). The fins wear the same scheme (a pale panel in a green border and line), and a **red light falls on their
+  inner faces** (`FIN_LIGHT` #FF3020 at 3.0): twelve flood lamps a fin, 0.6 m inboard of it and shining out at it, baked as
+  glow on the face toward the other fin and the hull only (`fin_lamps`, `Marking.flood`, the Nial's rim glow's way). Gun
+  housings, engine boxes and tanks in gunmetal (`GUNMETAL` #62655F, the `hull_panel` role); dark glass, dark metal nozzles with
+  orange-white throats, soot behind the nozzles and retro ports. No livery. Before and after:
+  `references/screenshots/M10-T95 Frazi paint/sheet_before_after.png`.
 - **Budget (Q38, a fighter).** 3 408 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The
   low set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar: Radeon R9 200 /
   Tahiti, RADV, `forward_plus`, 1920x1080, the game's scene with and without the model): 29 MB with the high set, about 7 MB

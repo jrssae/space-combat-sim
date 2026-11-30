@@ -56,7 +56,8 @@ from ..parts.narn import LoftSolid
 from ..parts.propulsion import pilot_tags
 from ..parts.solids import box_solid
 from ..styles import Style
-from ..styles.narn_frazi import CHEVRON, FRAZI, TRIM
+from ..styles.ea_civilian import lin
+from ..styles.narn_frazi import CHEVRON, FIN_LIGHT, FIN_LIGHT_STRENGTH, FRAZI, LINE, PALE
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
 
@@ -308,48 +309,102 @@ def chunk_of(part_name: str) -> str:
 
 
 # --- paint ----------------------------------------------------------------------------------------------------------------
-CHEVRON_Z = (4.9, 5.6)  # where each chevron crosses the cockpit's flanks
-CHEVRON_SWEEP = 0.7  # metres aft for each metre outboard: the chevrons point forward
-CHEVRON_WIDTH_M = 0.3
-CHEVRON_X = (0.95, 3.3)
-TRIM_WIDTH_M = 0.3  # the dark red band inside the outline's outer edge
-FIN_TRIM_FROM_TIP_M = 0.35
+# The pale panel on the top and the belly (authored frame): from behind the canopy, its front edge swept forward outboard, back to
+# the aft prongs' roots, inset from the outline so the green frame shows round it.
+PANEL_FRONT_Z = 5.7
+PANEL_FRONT_SWEEP = 0.3  # metres forward for each metre outboard
+PANEL_BACK_Z = 10.3
+FRAME_M = 0.5  # the green frame's width inside the outline
+LINE_M = 0.12  # the dark line round the panel
+# One chevron a side, its point outboard: (x, z) of the point and of its two arms' inboard ends.
+CHEVRON_POINT = (3.0, 7.7)
+CHEVRON_ENDS = ((1.6, 6.5), (1.6, 8.9))
+CHEVRON_WIDTH_M = 0.35
+# The fins wear the hull's scheme too: a pale panel inset from their edges inside a green border.
+FIN_FRAME_M = 0.28
+# The red light on each fin's inner face: lamps inboard of the fin, shining out at it.
+FIN_LAMP_YS = (-1.2, -0.5, 0.6, 1.2)
+FIN_LAMP_ZS = (13.4, 14.5, 15.6)
+FIN_LAMP_IN_M = 0.6
+FIN_LAMP_RANGE_M = 2.2
 
 
 def _within(values: np.ndarray, lo: float, hi: float, soft: float = 0.01) -> np.ndarray:
     return np.clip((np.minimum(values - lo, hi - values)) / soft + 0.5, 0.0, 1.0)
 
 
+def _panel_inset(a: np.ndarray) -> np.ndarray:
+    """How far inside the pale panel each point lies (authored frame, metres; negative outside it)."""
+    x, z = np.abs(a[:, 0]), a[:, 2]
+    edge = np.interp(z, [p[0] for p in OUTLINE], [p[1] for p in OUTLINE]) - FRAME_M
+    return np.minimum.reduce([edge - x, z - (PANEL_FRONT_Z - PANEL_FRONT_SWEEP * x), PANEL_BACK_Z - z])
+
+
+def _faces_up_or_down(normals: np.ndarray) -> np.ndarray:
+    return (np.abs(normals[:, 1]) > 0.3).astype(float)
+
+
+def line_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
+    """The dark line round the pale panel, laid under it so only its rim shows (centred frame)."""
+    return _within(_panel_inset(points + offset), -LINE_M, 99.0) * _faces_up_or_down(normals)
+
+
+def panel_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
+    """The pale panel inside the green frame, on the top and the belly (centred frame)."""
+    return _within(_panel_inset(points + offset), 0.0, 99.0) * _faces_up_or_down(normals)
+
+
+def _segment_distance(x: np.ndarray, z: np.ndarray, a: tuple[float, float], b: tuple[float, float]) -> np.ndarray:
+    ax, az, dx, dz = a[0], a[1], b[0] - a[0], b[1] - a[1]
+    t = np.clip(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0.0, 1.0)
+    return np.hypot(x - ax - t * dx, z - az - t * dz)
+
+
 def chevron_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
-    """Where the chevrons lie (centred frame): two forward-pointing bands across the top and the belly of each wing root."""
+    """Where the chevrons lie (centred frame): one bold chevron a side on the panel, its point outboard, top and belly."""
     a = points + offset
-    x = np.abs(a[:, 0])
-    out = np.zeros(len(a))
-    for z0 in CHEVRON_Z:
-        along = a[:, 2] - (z0 + CHEVRON_SWEEP * x)
-        out = np.maximum(out, _within(along, -0.5 * CHEVRON_WIDTH_M, 0.5 * CHEVRON_WIDTH_M))
-    return out * _within(x, *CHEVRON_X) * (np.abs(normals[:, 1]) > 0.3)
+    x, z = np.abs(a[:, 0]), a[:, 2]
+    d = np.minimum(*(_segment_distance(x, z, CHEVRON_POINT, end) for end in CHEVRON_ENDS))
+    return _within(d, -1.0, 0.5 * CHEVRON_WIDTH_M) * _faces_up_or_down(normals)
 
 
-def trim_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
-    """The dark red trim inside the outline's outer edge (centred frame)."""
-    a = points + offset
-    edge = np.interp(a[:, 2], [p[0] for p in OUTLINE], [p[1] for p in OUTLINE])
-    return _within(edge - np.abs(a[:, 0]), -1.0, TRIM_WIDTH_M)
+def _fin_inset(a: np.ndarray, spec: FinSpec) -> np.ndarray:
+    """How far inside a fin's outline each point lies, along its span and its chord (authored frame, metres)."""
+    y, z = a[:, 1], a[:, 2]
+    ys = [spec.lower[0], spec.root_y, spec.upper[0]]
+    lead = np.interp(y, ys, [spec.lower[1], spec.root[0], spec.upper[1]])
+    trail = np.interp(y, ys, [spec.lower[2], spec.root[1], spec.upper[2]])
+    return np.minimum.reduce([z - lead, trail - z, spec.upper[0] - y, y - spec.lower[0]])
 
 
-def fin_trim_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray, spec: FinSpec) -> np.ndarray:
-    """The fins' tips in dark red (centred frame)."""
-    a = points + offset
-    reach = np.where(a[:, 1] >= spec.root_y, spec.upper[0] - a[:, 1], a[:, 1] - spec.lower[0])
-    return _within(reach, -1.0, FIN_TRIM_FROM_TIP_M)
+def fin_line_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray, spec: FinSpec) -> np.ndarray:
+    """The dark line round each fin's pale panel, on its two broad faces (centred frame)."""
+    return _within(_fin_inset(points + offset, spec), FIN_FRAME_M - LINE_M, 99.0) * (np.abs(normals[:, 0]) > 0.5)
+
+
+def fin_panel_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray, spec: FinSpec) -> np.ndarray:
+    """Each fin's pale panel inside its green border, on its two broad faces (centred frame)."""
+    return _within(_fin_inset(points + offset, spec), FIN_FRAME_M, 99.0) * (np.abs(normals[:, 0]) > 0.5)
+
+
+def fin_lamps(spec: FinSpec, sign: float) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Where the lamps that light a fin's inner face sit and which way they shine (authored frame): inboard of the fin's mid-plane,
+    shining outboard at it, so only the face toward the other fin and the hull catches the red."""
+    out = []
+    for y in FIN_LAMP_YS:
+        share = abs(y - spec.root_y) / (spec.upper[0] - spec.root_y if y >= spec.root_y else spec.root_y - spec.lower[0])
+        x = spec.x_root + share * (spec.x_tip - spec.x_root) - FIN_LAMP_IN_M
+        out += [(np.array([sign * x, y, z]), np.array([sign, 0.0, 0.0])) for z in FIN_LAMP_ZS]
+    return out
 
 
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
-    """What the maps paint on each part beyond its plating (centred frame): soot behind each nozzle and each retro port, the
-    orange-red chevrons on the wing roots, the dark red trim along the outline and on the fins' tips."""
+    """What the maps paint on each part beyond its plating (centred frame): soot behind each nozzle and each retro port; on the
+    body and the wings the pale panel inside the green frame, its dark line and the orange chevrons; on the fins a pale panel in a
+    green border and the red light on their inner faces."""
     off = np.asarray(offset, dtype=float)
-    chevron, trim = capture_albedo(CHEVRON), capture_albedo(TRIM)
+    line, panel, chevron = capture_albedo(LINE), capture_albedo(PALE), capture_albedo(CHEVRON)
+    fin, light = DEFAULT_SPEC.fin, lin(FIN_LIGHT)
     out: dict[str, list[Marking]] = {}
     for p in placed:
         name, kind = p.part.name, p.part.name.rpartition("_")[0]
@@ -360,13 +415,16 @@ def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Ma
         elif kind == "housing":
             a = p.part.anchor("retro")
             marks.append(Marking.soot(name, a.position, a.direction, 0.15, 0.2, 0.6))
-        elif kind == "wing":
-            marks.append(Marking.paint(name, trim, lambda q, n: trim_cover(q, n, off)))
+        elif kind == "wing" or name == "body":
+            marks.append(Marking.paint(name, line, lambda q, n: line_cover(q, n, off)))
+            marks.append(Marking.paint(name, panel, lambda q, n: panel_cover(q, n, off)))
             marks.append(Marking.paint(name, chevron, lambda q, n: chevron_cover(q, n, off)))
         elif kind == "fin":
-            marks.append(Marking.paint(name, trim, lambda q, n: fin_trim_cover(q, n, off, DEFAULT_SPEC.fin)))
-        elif name == "body":
-            marks.append(Marking.paint(name, chevron, lambda q, n: chevron_cover(q, n, off)))
+            marks.append(Marking.paint(name, line, lambda q, n: fin_line_cover(q, n, off, fin)))
+            marks.append(Marking.paint(name, panel, lambda q, n: fin_panel_cover(q, n, off, fin)))
+            sign = -1.0 if name.endswith("_l") else 1.0
+            marks += [Marking.flood(name, lamp - off, direction, 80.0, 45.0, FIN_LAMP_RANGE_M, light, FIN_LIGHT_STRENGTH)
+                      for lamp, direction in fin_lamps(fin, sign)]
     return {name: tuple(marks) for name, marks in out.items() if marks}
 
 

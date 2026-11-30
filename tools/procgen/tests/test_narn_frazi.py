@@ -24,7 +24,7 @@ from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
 from tools.procgen.styles.narn import NARN
-from tools.procgen.styles.narn_frazi import CHEVRON, TRIM
+from tools.procgen.styles.narn_frazi import CHEVRON, LINE, PALE
 
 REPO = Path(__file__).resolve().parents[3]
 REFERENCE_STL = REPO / "references" / "Narn_Fighter.stl"  # gitignored: the score test runs where the maintainer keeps it
@@ -95,34 +95,40 @@ class FraziTests(unittest.TestCase):
         self.assertLess(self.manifest["mesh"]["triangles"], budget.triangles)
         self.assertEqual(kit.ATLAS_PX, budget.atlas_px)
 
-    def test_the_look_is_pale_grey_with_orange_red_chevrons_and_dark_red_trim_on_the_narn_pack(self) -> None:
+    def test_the_look_is_a_green_frame_round_a_pale_panel_with_orange_chevrons_on_the_narn_pack(self) -> None:
         style = fz.STYLE
         hull = np.array(style.material("hull").albedo)
-        self.assertGreater(float(hull.mean()), 2.0 * float(np.mean(NARN.material("hull").albedo)), "pale, where the transport is green")
-        self.assertLess(float(np.ptp(hull)) / float(hull.mean()), 0.1, "a neutral grey-white")
+        self.assertGreater(hull[1], 1.5 * max(hull[0], hull[2]), "the frame is green")
         for key in ("edge_wear", "streaks", "grime", "hatch_fraction"):
             self.assertEqual(getattr(style, key), getattr(NARN, key), f"the Narn pack's {key}")
         self.assertLess(style.seam_depth, 1.0, "a hull after Q69 wears the subtle seams")
-        chevron, trim = np.array(capture_albedo(CHEVRON)), np.array(capture_albedo(TRIM))
-        self.assertGreater(chevron[0], 3.0 * chevron[2], "orange-red")
-        self.assertGreater(chevron[1], 0.1 * chevron[0], "orange, not pure red")
-        self.assertGreater(trim[0], 3.0 * trim[2])
-        self.assertLess(float(trim.max()), 0.5 * float(chevron.max()), "the trim is darker")
+        pale, line, chevron = (np.array(capture_albedo(c)) for c in (PALE, LINE, CHEVRON))
+        self.assertLess(float(np.ptp(pale)) / float(pale.mean()), 0.1, "a neutral pale grey")
+        self.assertGreater(float(pale.mean()), 2.0 * float(hull.mean()), "the panel is the bright part")
+        self.assertLess(float(line.max()), 0.5 * float(hull.max()), "the line is darker than the frame")
+        self.assertGreater(chevron[0], 3.0 * chevron[2], "orange")
+        self.assertGreater(chevron[1], 0.2 * chevron[0], "orange, not red")
         marks = fz.markings_for(self.placed, self.offset)
         offset = np.asarray(self.offset)
         up = np.array([[0.0, 1.0, 0.0]])
         wing = {m.colour: m for m in marks["wing_r"] if m.kind == "paint"}
-        on_chevron = np.array([[2.0, 0.9, fz.CHEVRON_Z[0] + fz.CHEVRON_SWEEP * 2.0]]) - offset
-        between = np.array([[2.0, 0.9, 0.5 * sum(fz.CHEVRON_Z) + fz.CHEVRON_SWEEP * 2.0]]) - offset
-        self.assertEqual(float(wing[tuple(chevron)].params["cover"](on_chevron, up)[0]), 1.0)
-        self.assertEqual(float(wing[tuple(chevron)].params["cover"](between, up)[0]), 0.0)
-        at_edge = np.array([[fz.half_width(7.0) - 0.1, 0.4, 7.0]]) - offset
-        inboard = np.array([[fz.half_width(7.0) - 1.0, 0.6, 7.0]]) - offset
-        self.assertEqual(float(wing[tuple(trim)].params["cover"](at_edge, up)[0]), 1.0)
-        self.assertEqual(float(wing[tuple(trim)].params["cover"](inboard, up)[0]), 0.0)
-        for side in ("l", "r"):
+
+        def cover(colour: np.ndarray, at: tuple[float, float, float]) -> float:
+            return float(wing[tuple(colour)].params["cover"](np.array([at]) - offset, up)[0])
+
+        self.assertEqual(cover(pale, (2.3, 0.9, 7.7)), 1.0, "the panel inboard")
+        self.assertEqual(cover(pale, (fz.half_width(7.6) - 0.1, 0.4, 7.6)), 0.0, "the frame at the outline")
+        self.assertEqual(cover(chevron, (fz.CHEVRON_POINT[0], 0.6, fz.CHEVRON_POINT[1])), 1.0, "the chevron's point")
+        self.assertEqual(cover(chevron, (2.3, 0.9, fz.CHEVRON_POINT[1])), 0.0, "inside the chevron's V")
+        for side, sign in (("l", -1.0), ("r", 1.0)):
             self.assertTrue(any(m.kind == "soot" for m in marks[f"engine_{side}"]), side)
-            self.assertTrue(any(m.kind == "paint" for m in marks[f"fin_{side}"]), side)
+            floods = [m for m in marks[f"fin_{side}"] if m.kind == "flood"]
+            self.assertTrue(floods, f"the red light on fin {side}")
+            fin_x = sign * fz.DEFAULT_SPEC.fin.x_root - offset[0]
+            for m in floods:
+                self.assertGreater(m.colour[0], 5.0 * m.colour[1], "red")
+                self.assertLess(abs(m.params["centre"][0]), abs(fin_x), "the lamp sits inboard of the fin")
+                self.assertGreater(m.params["direction"][0] * sign, 0.9, "and shines out at its inner face")
 
     def test_invalid_options_are_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "spacing"):
