@@ -25,28 +25,38 @@ ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = ROOT / "tools" / "procgen" / "tests"
 PACKAGE = "tools.procgen.tests"
 
-# Rough seconds per module on a CI runner, measured from the run log of 2026-11-26 (M10-T53). Only the heavy modules need
-# an entry; the balance is a heuristic, coverage never depends on it. A module with no entry counts as DEFAULT_WEIGHT, so a
-# new heavy test file lands somewhere sensible even before someone adds it here.
+# Rough seconds per module on a CI runner, measured from the run log of 2026-11-30 (run 46350899150; the Omega's tests grew to
+# 15 minutes and ran shard 4 past its limit). Only the heavy modules need an entry; the balance is a heuristic, coverage never
+# depends on it. A module with no entry counts as DEFAULT_WEIGHT, so a new heavy test file lands somewhere sensible even before
+# someone adds it here.
 WEIGHTS: dict[str, float] = {
-    "test_saturn_family": 445,
-    "test_station_sections": 390,
-    "test_babylon5_station": 355,
-    "test_starfury_aurora": 340,
-    "test_ea_asimov": 310,
-    "test_ea_nova": 285,
+    "test_ea_omega": 900,
+    "test_saturn_family": 440,
+    "test_cockpit": 375,
+    "test_babylon5_station": 290,
+    "test_ea_asimov": 280,
+    "test_station_sections": 280,
+    "test_color": 260,
     "test_textured_hulls": 235,
-    "test_ea_hyperion": 230,
-    "test_raider_fighter": 210,
-    "test_textured_mesh": 155,
-    "test_ea_omega": 150,
-    "test_station_hardpoints": 130,
+    "test_textured_mesh": 205,
+    "test_minbari_nial": 200,
+    "test_starfury_aurora": 190,
+    "test_ea_craft_bay_clearance": 180,
+    "test_raider_fighter": 170,
+    "test_coplanar_overlaps": 155,
+    "test_station_hardpoints": 140,
+    "test_ea_hyperion": 110,
     "test_b5_interior": 100,
     "test_organic_test_hull": 92,
+    "test_ea_nova": 50,
+    "test_capital_loadouts": 45,
     "test_jumpgate": 43,
     "test_skylark_transport": 30,
+    "test_narn_transport": 28,
+    "test_cli": 28,
     "test_planet": 27,
     "test_cargo_pod_craft": 26,
+    "test_drazi_sky_serpent": 25,
     "test_ea_work_ships": 23,
     "test_centauri_brezebel": 22,
     "test_raider_strike_carrier": 22,
@@ -59,9 +69,9 @@ WEIGHTS: dict[str, float] = {
 }
 DEFAULT_WEIGHT = 10.0
 
-# Five shards: the suite grew to about 65 minutes of tests (the capitals' builds), and shard 3 of four hit the 25-minute
-# job limit (M10-T53), so each shard now carries about 13 minutes.
-SHARDS = 5
+# Six shards: the suite grew to about 95 minutes of tests (the Omega's alone about 15), and shard 4 of five hit the 25-minute
+# job limit (2026-11-30), so each shard now carries about 16 minutes.
+SHARDS = 6
 
 
 def discover() -> list[str]:
