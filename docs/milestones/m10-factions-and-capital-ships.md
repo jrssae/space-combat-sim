@@ -2725,6 +2725,19 @@ On top of it:
 - **Also:** a before-and-after sheet (wireframe and shaded) for the maintainer; the method added to `docs/howto-faction-fighter.md`
   so later fighters start lean; `docs/assets-fighters.md` ("Sky Serpent") updated.
 - **Done when:** the bars hold, the touched tests pass in a `--staged` copy, and the maintainer confirms the look.
+- **T94 done (2026-11-30): awaiting the maintainer's confirmation** (the row stays `in progress` until then). **34 748 to 14 658
+  triangles**: the lofts 33 328 to 13 238 (`sky_serpent.lean`: a station or ring point goes where the rest stands in for it within
+  1 cm, 2 cm on the fin, collars, keel, ridge, deck and pylon, 1.5 cm on the wing, 0.6 cm on the tail bulb and strakes; a miss
+  counts nothing where both the table and the lean surface lie 3 cm inside another shell), the 62 fittings unchanged (1 420).
+  Lean alone at 1 cm gave 17 292; thinning through the buried parts brought it under 15 000. Deleting buried faces instead was
+  tried and dropped: open shells leak through the section fill (fuselage z 5.5 fell to 0.817). **Bars, T93 to T94:** silhouettes
+  0.994, 0.987, 0.966 to 0.994, 0.989, 0.968; sections 0.919 to 0.995 before, 0.916 to 0.993 after, none down more than 0.007
+  (worst: fuselage z 12.5, 0.978 to 0.971), all >= 0.90; sizes 13.104 x 4.694 x 19.1 m unchanged. **Collision and mass
+  unchanged:** the burial tests, the 18 collision boxes, the mass (35.5 t), inertia and the frame (`centroid_offset`) come from the
+  full table's skin (`placed_parts`), identical to T93's; only the chunks' offsets moved (under 2 cm). So the fight and F1 were not
+  rerun. Sheet (wireframe and shaded, flat colour, three-quarter, side, top):
+  `references/screenshots/M10-T94 Sky Serpent thinned/sky_serpent_thinned_wire_shaded.png`. Open for the maintainer: the look (H),
+  the strakes' edge reads a little softer.
 
 ### M10-T48 Integration, full suite, docs and acceptance
 

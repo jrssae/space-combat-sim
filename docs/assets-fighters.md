@@ -382,7 +382,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   upper rim's platform under the top leaf (built as part of the rim). Faces buried in other parts (the rails in the body, the
   plates' roots) still take atlas space, which is why the texel is 2.5 cm.
 
-## Sky Serpent (`drazi_sky_serpent`, M10-T39, T93)
+## Sky Serpent (`drazi_sky_serpent`, M10-T39, T93, T94)
 
 The Drazi Sky Serpent heavy fighter (Q106: on par with the Starfury, a heavy brawler). `tools/procgen/assets/drazi_sky_serpent.py`
 places parts from `parts/sky_serpent.py` (egg-section lofts: `EggStation`, `egg_loft`, `shifted`), the Sentri's span lofts and the
@@ -406,13 +406,18 @@ launches are T17).
   keel, two collars, the gull wings and fins, the pylon, and three pods (x +-4.51, y +1.78, from z 2.81; the ventral one y -1.78,
   from z 8.37): the gun in each pointed front, twin drive bores (0.25 m, 0.326 m either side) sunk 1.05 m into each blunt tail,
   their floors glowing. Fittings: the gun boxes on the pods' fronts, rails and hatches at their tails, the twin-hole boxes round
-  the bulb, the cone's spikes, vents and grilles. 34 748 triangles. The T39 egg-section tables stay only for the fuselage's and
-  pods' collision boxes.
+  the bulb, the cone's spikes, vents and grilles. The T39 egg-section tables stay only for the fuselage's and pods' collision
+  boxes. **Thinned (T94):** the mesh lofts a lean subset of the table (`sky_serpent.lean`): a station or ring point goes where the
+  rest stands in for it within 1 cm (`LEAN_TOL_M`; `LEAN_TOLS`: 2 cm on the fin, collars, keel, ridge, deck and pylon, 1.5 cm on
+  the wing, 0.6 cm on the tail bulb and strakes, whose last fuselage section is small), a miss not counting where both lie 3 cm
+  inside another shell. 14 658 triangles (34 748 at T93): the lofts 33 328 to 13 238, the 62 fittings unchanged (1 420). The
+  burial tests, collision boxes, mass and frame stay the full table's (`placed_parts`).
 - **Fidelity (the 90 % rule).** Silhouettes: top 0.994, side 0.987, front 0.966; length 0.999, width 0.997, height 1.000 of the
   model's (`.venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_50m.stl drazi_sky_serpent --length
   19.12 --right=-x --up=+z --aft=+y`). **Sections per part** (`SECTION_PLANES`, 4 cm pixels, each IoU >= 0.90, checked by the
   Python test): the fuselage at 17 stations (0.92 to 0.995), the spine (0.984), each pod kind at four stations (0.95 to 0.99), the
-  wing root (0.986) and wing (0.991), the pylon (0.97). Left out and why: the cone's last half metre (a section a few pixels
+  wing root (0.986) and wing (0.991), the pylon (0.97). Thinned (T94): silhouettes 0.994, 0.989, 0.968; sections 0.916 to 0.993,
+  none more than 0.007 below T93's. Left out and why: the cone's last half metre (a section a few pixels
   across), z 4.0 to 5.0 (the reference's rows leak at the dorsal housing's front, 0.75 to 0.86), the pods' bored tails (walls a few
   pixels thick, 0.85 to 0.87). T39's smooth lofts scored 0.70 to 0.97 on the same fuselage stations and 0.37 at the pods' tails.
   Turned end for end the silhouettes score the same, so the compare cannot tell the bow (Q112).
@@ -436,11 +441,12 @@ launches are T17).
   `references/screenshots/M10-T93 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build at a
   near angle, the STL's views). Left for (H): the lilac's exact shade, the ports' size and count, the canopy; the reference's small
   fittings (vents, grilles, the pods' rails) are left out.
-- **Budget (Q38, a fighter).** 34 748 triangles of 40 000 (4 536 at T39); 29.3 MB high, 7.3 MB low (the maps are unchanged in size). **Video memory measured** (oscar, Radeon R9 200 /
+- **Budget (Q38, a fighter).** 14 658 triangles of 40 000 (34 748 at T93, 4 536 at T39); 29.3 MB high, 7.3 MB low (the maps are unchanged in size). **Video memory measured** (oscar, Radeon R9 200 /
   Tahiti, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB high, 8 MB low.
 - **Mass and inertia from the hull.** The showing skin (about 427 m2: the measured shells overlap, so `visible_area` counts the
   kept surface samples, not every shell's area; `faction_fighter.mass_properties` takes it) at the Starfury's areal density gives
-  35.5 t (33.2 t at T39); inertia (791 400, 983 200, 381 300) kg m2.
+  35.5 t (33.2 t at T39); inertia (791 400, 983 200, 381 300) kg m2. Since T94 they come from the full table's skin, not the lean
+  mesh (whose skin is 1.3 m2 smaller), so they are T93's to the kilogram.
 - **Flight next to the Starfury's** (Q106: heavier to fly and slower to turn, retros 50 to 60 % of main):
 
   | | Sky Serpent | Starfury |

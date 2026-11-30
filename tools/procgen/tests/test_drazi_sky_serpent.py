@@ -16,7 +16,6 @@ import numpy as np
 from tools.procgen.assets import ASSETS
 from tools.procgen.assets import drazi_sky_serpent as ss
 from tools.procgen.assets import faction_fighter as kit
-from tools.procgen.assets.starfury_aurora import centre
 from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import CLASS_BUDGETS
@@ -25,6 +24,7 @@ from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
+from tools.procgen.parts.sky_serpent import lean
 from tools.procgen.styles.drazi import DRAZI, LILAC, RUST
 
 REPO = Path(__file__).resolve().parents[3]
@@ -60,7 +60,7 @@ class SkySerpentTests(unittest.TestCase):
         cls.out_a = ss.build(BuildContext(cls.dir_a, seed=42, options=SMALL))
         cls.out_b = ss.build(BuildContext(cls.dir_b, seed=42, options=SMALL))
         cls.manifest = manifest_io.read_manifest(cls.dir_a)
-        cls.placed, cls.offset = centre(ss.build_parts(ss.STYLE, BuildContext(cls.dir_a, seed=42), SMALL["spacing"]))
+        cls.placed, cls.skin, cls.offset = ss.placed_parts(BuildContext(cls.dir_a, seed=42), SMALL["spacing"])
         cls.samples = np.concatenate([p.samples.positions for p in cls.placed if p.samples is not None])
         cls.hp = json.loads((cls.dir_a / "hardpoints.json").read_text(encoding="utf-8"))
         cls.obj = read_obj(cls.dir_a / "drazi_sky_serpent.obj")
@@ -174,7 +174,9 @@ class SkySerpentTests(unittest.TestCase):
 
     # --- frames, symmetry, chunks --------------------------------------------------------------------------
     def test_the_samples_are_centred_and_the_aabb_is_the_hulls(self) -> None:
-        np.testing.assert_allclose(self.samples.mean(axis=0), [0.0, 0.0, 0.0], atol=1e-6)
+        skin = np.concatenate([p.samples.positions for p in self.skin if p.samples is not None])
+        np.testing.assert_allclose(skin.mean(axis=0), [0.0, 0.0, 0.0], atol=1e-6)
+        np.testing.assert_allclose(self.samples.mean(axis=0), [0.0, 0.0, 0.0], atol=0.01)
         np.testing.assert_allclose(self.obj.vertices.min(axis=0), self.manifest["aabb_min"], atol=2e-4)
         np.testing.assert_allclose(self.obj.vertices.max(axis=0), self.manifest["aabb_max"], atol=2e-4)
 
@@ -228,8 +230,18 @@ class SkySerpentTests(unittest.TestCase):
         self.assertGreater(lights["starboard"][0], 6.5)
         self.assertGreater(lights["top_lamp"][1], lights["top"][1])
 
+    def test_the_mesh_is_lean_and_keeps_the_measured_fittings(self) -> None:
+        # T94: the evenly sampled table thinned to what its neighbours cannot stand in for; every fitting kept whole.
+        self.assertLessEqual(self.manifest["mesh"]["triangles"], 15_000)
+        lean = {p.part.name: p.part.mesh.face_count for p in self.placed}
+        full = {p.part.name: p.part.mesh.face_count for p in self.skin}
+        self.assertLess(sum(lean.values()), 0.5 * sum(full.values()))
+        for name in ("fittings", "pod_fit", "pod_fit_r", "pod_fit_l"):
+            self.assertEqual(lean[name], full[name], name)
+
     def test_mass_and_inertia_come_from_the_hull(self) -> None:
-        area = ss.visible_area(self.placed, SMALL["spacing"])
+        # The measured skin's (T94): thinning the mesh leaves the physics as it was.
+        area = ss.visible_area(self.skin, SMALL["spacing"])
         self.assertAlmostEqual(self.hp["mass_kg"], area * kit.AREAL_DENSITY_KG_M2, delta=kit.MASS_ROUND_KG)
         ix, iy, iz = self.hp["inertia_estimate_kg_m2"]
         self.assertGreater(iy, ix, "the wing pods swing wide in yaw")
@@ -253,6 +265,20 @@ class SkySerpentTests(unittest.TestCase):
         self.assertTrue(hit((0.0, -1.775, 14.1)), "the ventral pod")
         self.assertFalse(hit((4.5, 1.8, 0.3)), "ahead of a wing pod")
         self.assertFalse(hit((3.0, -1.5, 11.1)), "below a wing, beside the ventral pod")
+
+    def test_lean_rings_keep_the_bends_and_drop_what_their_neighbours_predict(self) -> None:
+        corners = np.array([(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)])
+        square = np.concatenate([[c, 0.5 * (c + d)] for c, d in zip(corners, np.roll(corners, -1, axis=0), strict=True)])
+        widths = [1.0] * 6 + [1.0 + 0.2 * k for k in range(1, 5)]  # straight, then flaring
+        rings = [np.column_stack([w * square, np.full(len(square), float(z))]) for z, w in enumerate(widths)]
+        thin = lean(rings, 2)
+        self.assertEqual([float(r[0, 2]) for r in thin], [0.0, 5.0, 9.0])
+        self.assertEqual(len(thin[0]), 4, "a flat side needs only its corners")
+        bumped = [r.copy() for r in rings]
+        bumped[3][1, 1] += 0.05  # a bump on the top, kept while it shows, dropped where another shell buries it
+        shown, buried = lean(bumped, 2), lean(bumped, 2, hidden=lambda q: q[:, 1] > 0.9)
+        self.assertEqual(([float(r[0, 2]) for r in shown], len(shown[0])), ([0.0, 2.0, 3.0, 4.0, 5.0, 9.0], 5))
+        self.assertEqual(([float(r[0, 2]) for r in buried], len(buried[0])), ([0.0, 5.0, 9.0], 4))
 
     # --- determinism -----------------------------------------------------------------------------------------
     def test_same_seed_gives_byte_identical_output(self) -> None:

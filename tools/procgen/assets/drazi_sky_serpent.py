@@ -15,8 +15,9 @@ forward), x and y on the reference's box centre:
 * two gull wings rising from its flanks to a gun pod each (x +-4.5, y +1.8), a short fin outboard of each pod;
 * a third gun pod under the tail on a pylon; each pod's gun in its pointed front, twin drive nozzles in its blunt tail.
 
-The sample set is exactly mirror-symmetric in x; the samples' centroid's y and z are moved to the origin, so the hardpoints frame
-equals the rendered frame. Class budget (M10 Q38): a fighter, one 2 048 px atlas with a 4 096 px normal map; the low texture set a
+The sample set is exactly mirror-symmetric in x; the measured skin's samples' centroid's y and z are moved to the origin, so the
+hardpoints frame equals the rendered frame. The mesh is the table thinned (T94, ``placed_parts``): the mass, the frame and the
+collision boxes stay the full table's. Class budget (M10 Q38): a fighter, one 2 048 px atlas with a 4 096 px normal map; the low texture set a
 mip level down, its glow map included (Q52).
 """
 
@@ -24,7 +25,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import numpy as np
@@ -40,7 +41,8 @@ from ..parts.frazi import retro_port
 from ..parts.nial import plate
 from ..parts.propulsion import pilot_tags
 from ..parts.sentri import SpanStation, span_boxes
-from ..parts.sky_serpent import EggStation, bored_pod, egg_boxes, fittings, measured, measured_loft, ring_boxes, shifted
+from ..parts.sky_serpent import (LEAN_TOL_M, EggStation, Hidden, bored_pod, egg_boxes, fittings, lean, measured, measured_loft, measured_rings,
+                                 measured_solid, ring_boxes, shifted)
 from ..styles import Style
 from ..styles.drazi import PORT_GLOW_SRGB, RUST, SKY_SERPENT, TIP_GLOW_SRGB
 from ..styles.ea_civilian import lin
@@ -58,6 +60,11 @@ REFERENCE_MAPPING = ("-x", "+z", "+y")  # the cone is the bow (Q112)
 
 DEFAULT_SPACING_M = 0.06
 BURIED_MARGIN_M = 0.01
+LEAN_BURIED_M = 0.03  # the lean mesh may leave the table only this deep inside another shell, so no seam opens at a junction (T94)
+# How far each table's lean loft may leave it (T94; the rest LEAN_TOL_M): the small parts further, the tail bulb and the strakes
+# less, since the fuselage's last section is small enough for a centimetre to show.
+LEAN_TOLS = {"body_aft": 0.006, "strake": 0.006, "wing": 0.015,
+             **dict.fromkeys(("fin", "collar_low", "collar_high", "keel", "ridge", "deck", "pylon"), 0.02)}
 CHASE_ANCHOR = (0.0, 5.0, 22.0)
 CHUNK_ORDER = ("hull", "wing_l", "wing_r", "pod")
 MUZZLE_ORDER = ("left", "bottom", "right")  # a gun in each pod, taking turns (ALTERNATING)
@@ -139,6 +146,9 @@ PYLON_M = 0.43
 CENTRE_SHELLS = (("body_aft", "body_aft", "hull"), ("dorsal", "dorsal", "hull_panel"), ("deck", "deck", "hull"),
                  ("ridge", "ridge", "hull_panel"), ("keel", "keel", "hull_dark"), ("collar_low", "collar_low", "hull_dark"),
                  ("collar_high", "collar_high", "hull_dark"))
+# Each measured shell's table by part: the centre's, then the starboard side's (placed as ``_r`` and mirrored to ``_l``).
+CENTRE_TABLE = {"body": "body_fore", **{part: name for name, part, _ in CENTRE_SHELLS}, "pod": "pod_ventral", "pylon": "pylon"}
+SIDE_TABLE = {"wing": "wing", "fin": "fin", "strake": "strake", "pod": "pod"}
 POD_HALF = (0.95, 0.57)  # a pod's half width and half height
 EYE = (0.0, 1.2, 2.6)
 MAIN_R, RETRO_R = 0.35, 0.1
@@ -162,14 +172,14 @@ SECTION_PLANES = (
 
 
 # --- parts ------------------------------------------------------------------------------------------------------------------
-def _pod(style: Style, name: str, at: tuple[float, float, float], shell: str) -> tuple[Part, Any]:
+def _pod(style: Style, name: str, at: tuple[float, float, float], shell: str, hidden: Hidden, tol: float | None) -> Part:
     """A gun pod (the measured ``shell``), its gun in the pointed front and its twin drive bores glowing in the blunt tail."""
     x, y, z = at
-    _, solid, rings = measured_loft(shell, style.material("hull"), name)
+    rings = lean(measured_rings(shell)[1], 2, hidden, tol)
     mesh = bored_pod(rings, BORE_DX, BORE_R, z + BORE_FROM, style.material("hull"), style.material("nozzle"), style.material("nozzle_throat"))
     front, tail = float(rings[0][0, 2]), float(rings[-1][0, 2])
     anchors = {"muzzle": Anchor((x, y, front), (0.0, 0.0, -1.0)), "rear": Anchor((x, y, tail), (0.0, 0.0, 1.0))}
-    return Part(name, mesh, anchors, egg_boxes(shifted(POD, z, y), ((0, 7), (7, 12)), "", x)), solid
+    return Part(name, mesh, anchors, egg_boxes(shifted(POD, z, y), ((0, 7), (7, 12)), "", x))
 
 
 def _near(box: Sequence[float], at: tuple[float, float, float], reach: float) -> bool:
@@ -202,32 +212,31 @@ def _fitting_sets() -> tuple[list, list, list]:
     return _mirrored_too(centre), ventral, starboard
 
 
-def _centre_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
+Tol = Callable[[str], float | None]  # a table's lean tolerance (None: the full table)
+
+
+def _centre_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol) -> list[Part]:
     hull = style.material("hull")
-    solids: dict[str, Any] = {}
-    body, solids["body"], _ = measured_loft("body_fore", hull, "body")
+    body, _ = measured_loft("body_fore", hull, "body", hidden("body"), tol("body_fore"))
     body = Part("body", body.mesh, {"eye": Anchor(EYE, (0.0, 0.0, -1.0))}, egg_boxes(BODY, ((0, 9), (9, 20), (20, 29)), ""))
     parts = [body]
     for name, part, material in CENTRE_SHELLS:
-        p, solids[part], _ = measured_loft(name, style.material(material), part)
-        parts.append(p)
-    pod, solids["pod"] = _pod(style, "pod", VENTRAL_POD, "pod_ventral")
-    pylon, solids["pylon"], rings = measured_loft("pylon", style.material("hull_dark"), "pylon")
+        parts.append(measured_loft(name, style.material(material), part, hidden(part), tol(name))[0])
+    pod = _pod(style, "pod", VENTRAL_POD, "pod_ventral", hidden("pod"), tol("pod_ventral"))
+    pylon, rings = measured_loft("pylon", style.material("hull_dark"), "pylon", hidden("pylon"), tol("pylon"))
     pylon = Part("pylon", pylon.mesh, collision=ring_boxes(rings, (), "pylon"))
     centre, ventral, _ = _fitting_sets()
-    return [*parts, pod, pylon, fittings(style.material("barrel"), centre, "fittings"),
-            fittings(style.material("hull_dark"), ventral, "pod_fit")], solids
+    return [*parts, pod, pylon, fittings(style.material("barrel"), centre, "fittings"), fittings(style.material("hull_dark"), ventral, "pod_fit")]
 
 
-def _starboard_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
+def _starboard_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol) -> list[Part]:
     hull = style.material("hull")
-    solids: dict[str, Any] = {}
-    wing, solids["wing"], _ = measured_loft("wing", hull, "wing")
+    wing, _ = measured_loft("wing", hull, "wing", hidden("wing_r"), tol("wing"))
     wing = Part("wing", wing.mesh, collision=span_boxes(WING, ((0, 1), (1, 5), (5, 9)), "span"))
-    fin, solids["fin"], _ = measured_loft("fin", style.material("hull_panel"), "fin")
+    fin, _ = measured_loft("fin", style.material("hull_panel"), "fin", hidden("fin_r"), tol("fin"))
     fin = Part("fin", fin.mesh, collision=span_boxes(FIN, ((0, 6),), "span"))
-    strake, solids["strake"], _ = measured_loft("strake", style.material("hull_panel"), "strake")
-    pod, solids["pod"] = _pod(style, "pod", WING_POD, "pod")
+    strake, _ = measured_loft("strake", style.material("hull_panel"), "strake", hidden("strake_r"), tol("strake"))
+    pod = _pod(style, "pod", WING_POD, "pod", hidden("pod_r"), tol("pod"))
     x, y, z = WING_POD
     retro = retro_port(RETRO_R, style).translated((x, y - 0.6, z + 1.2))
     main_at = np.array(pod.anchor("rear").position)
@@ -235,7 +244,7 @@ def _starboard_parts(style: Style) -> tuple[list[Part], dict[str, Any]]:
                {**pod.anchors, "retro": retro.anchor("exit"), "main": Anchor(main_at, (0.0, 0.0, 1.0)), "center": Anchor((x, y, z + 0.5 * POD_LENGTH))},
                pod.collision)
     _, _, starboard = _fitting_sets()
-    return [wing, fin, strake, pod, fittings(style.material("hull_dark"), starboard, "pod_fit")], solids
+    return [wing, fin, strake, pod, fittings(style.material("hull_dark"), starboard, "pod_fit")]
 
 
 def visible_area(placed: list[Placed], spacing: float) -> float:
@@ -254,22 +263,59 @@ def _sided(test):
     return inside
 
 
-def build_parts(style: Style, ctx: BuildContext, spacing: float) -> list[Placed]:
+def _boxed(table: str) -> Callable[[np.ndarray, float], np.ndarray]:
+    """A measured shell's burial test, asked only about the points inside its box (the lean lofts ask it often, and most of the
+    ship is far from any one shell)."""
+    solid = measured_solid(table)
+    others = [i for i in range(3) if i != solid.axis]
+    flat = np.concatenate(solid.rings)
+    lo, hi = np.empty(3), np.empty(3)
+    lo[solid.axis], hi[solid.axis] = solid.levels[0], solid.levels[-1]
+    lo[others], hi[others] = flat.min(axis=0), flat.max(axis=0)
+
+    def inside(points: np.ndarray, margin: float) -> np.ndarray:
+        p = np.asarray(points, dtype=float).reshape(-1, 3)
+        out = np.zeros(len(p), dtype=bool)
+        near = np.all((p > lo) & (p < hi), axis=1)
+        if near.any():
+            out[near] = solid.contains(p[near], margin)
+        return out
+
+    return inside
+
+
+def _burial_tests() -> dict[str, Callable[[np.ndarray, float], np.ndarray]]:
+    """Each placed shell's burial test by part name, from the full table (a starboard one serves its port twin too)."""
+    tests = {part: _boxed(table) for part, table in CENTRE_TABLE.items()}
+    return tests | {f"{part}_r": _sided(_boxed(table)) for part, table in SIDE_TABLE.items()}
+
+
+def _buried(tests: dict[str, Callable[[np.ndarray, float], np.ndarray]], name: str, margin: float) -> Hidden:
+    """What the shells other than ``name`` bury deeper than ``margin``."""
+    def hidden(points: np.ndarray) -> np.ndarray:
+        out = np.zeros(len(points), dtype=bool)
+        for other, inside in tests.items():
+            if other != name:
+                out |= inside(points, margin)
+        return out
+
+    return hidden
+
+
+def build_parts(style: Style, ctx: BuildContext, spacing: float, full: bool = False) -> list[Placed]:
     """Every part in the authored frame, sampled, the port side mirrored from the starboard one (so the set is exactly symmetric);
-    samples inside another body are dropped."""
-    centre_parts, centre_solids = _centre_parts(style)
-    side_parts, side_solids = _starboard_parts(style)
+    samples inside another body are dropped, and the lean lofts may cut through what another body buries. ``full``: the lofts
+    through the whole table, the measured skin the mass and the frame come from."""
+    tests = _burial_tests()
+    hidden = lambda name: _buried(tests, name, LEAN_BURIED_M)  # noqa: E731
+    tol = lambda table: None if full else LEAN_TOLS.get(table, LEAN_TOL_M)  # noqa: E731
+    centre_parts = _centre_parts(style, hidden, tol)
+    side_parts = _starboard_parts(style, hidden, tol)
     surface = layouts.sky_serpent([p.name for p in centre_parts] + [f"{p.name}_r" for p in side_parts])
-    tests = {name: s.contains for name, s in centre_solids.items()}
-    tests |= {f"{name}_r": _sided(s.contains) for name, s in side_solids.items()}
 
     def placed(part: Part, symmetric: bool) -> Placed:
         samples = sample_mesh(part.mesh, spacing, ctx.rng("surface", part.name))
-        buried = np.zeros(len(samples), dtype=bool)
-        for name, inside in tests.items():
-            if name != part.name:
-                buried |= inside(samples.positions, BURIED_MARGIN_M)
-        samples = samples.subset(~buried)
+        samples = samples.subset(~_buried(tests, part.name, BURIED_MARGIN_M)(samples.positions))
         return Placed(part, samples.symmetrized("x") if symmetric else samples)
 
     out = [placed(p.renamed(p.name, group="hull").with_seams(surface[p.name].mirrored_too()), True) for p in centre_parts]
@@ -363,12 +409,15 @@ def _rcs_ports(offset: np.ndarray) -> list[tuple[str, str, np.ndarray, np.ndarra
     return out
 
 
-def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, Any]], spacing: float = DEFAULT_SPACING_M) -> dict[str, Any]:
-    """The hardpoints document (centred Godot frame) from the placed parts; ``chunks`` are the ``write_chunks`` entries."""
+def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, Any]], spacing: float = DEFAULT_SPACING_M,
+               skin: list[Placed] | None = None) -> dict[str, Any]:
+    """The hardpoints document (centred Godot frame) from the placed parts; ``chunks`` are the ``write_chunks`` entries; the mass
+    from ``skin`` (``placed_parts``), else from ``placed``."""
     by_name = {p.part.name: p.part for p in placed}
     lo, hi = Mesh.concatenate(p.part.mesh for p in placed if p.hull).bounds()
     thrust_y = float(by_name["pod_r"].anchor("main").position[1])
-    mass = mass_properties(placed, thrust_y, visible_area(placed, spacing))
+    skin = placed if skin is None else skin
+    mass = mass_properties(skin, thrust_y, visible_area(skin, spacing))
     pods = []
     for name, side in (("l", "left"), ("r", "right")):
         part = by_name[f"pod_{name}"]
@@ -421,6 +470,13 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
 
 
 # --- build ------------------------------------------------------------------------------------------------------------------
+def placed_parts(ctx: BuildContext, spacing: float) -> tuple[list[Placed], list[Placed], np.ndarray]:
+    """The lean parts and the measured skin, both in the skin's centred frame, and that frame's offset. The mass, the frame and so
+    the collision boxes come from the measured table, so thinning the mesh never moves the ship's physics (T94)."""
+    skin, offset = centre(build_parts(STYLE, ctx, spacing, full=True))
+    return [p.translated(-offset) for p in build_parts(STYLE, ctx, spacing)], skin, offset
+
+
 def build(ctx: BuildContext) -> AssetOutputs:
     """Generate the fighter into ``ctx.out_dir``.
 
@@ -429,10 +485,11 @@ def build(ctx: BuildContext) -> AssetOutputs:
     spacing = float(ctx.option("spacing", DEFAULT_SPACING_M))
     if spacing <= 0.0:
         raise ValueError("spacing must be positive")
-    placed, offset = centre(build_parts(STYLE, ctx, spacing))
+    placed, skin, offset = placed_parts(ctx, spacing)
     files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M)
-    return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset), lambda chunks: hardpoints(placed, offset, chunks, spacing))
+    return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset),
+                         lambda chunks: hardpoints(placed, offset, chunks, spacing, skin))
 
 
 __all__ = ["ASSET_ID", "BODY", "SECTION_PIXEL_M", "SECTION_PLANES", "CHUNK_ORDER", "GENERATOR_VERSION", "MUZZLE_ORDER", "POD", "REFERENCE_LENGTH_M", "REFERENCE_MAPPING",
-           "STYLE", "VENTRAL_POD", "WING_POD", "build", "build_parts", "chunk_of", "hardpoints", "markings_for"]
+           "STYLE", "VENTRAL_POD", "WING_POD", "build", "build_parts", "chunk_of", "hardpoints", "markings_for", "placed_parts"]

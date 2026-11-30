@@ -56,7 +56,12 @@ reversed Sky Serpent (Q112).
    IoU >= 0.90 with `tools/refview/sections.py`, planes and pixel in the generator, a Python test that runs them; the Sky Serpent's
    `SECTION_PLANES`). Model the STL's surface detail (strakes, housings, collars, gun boxes, bores, rails), not just its
    silhouette: measure its shells into a table (`tools/refview/sky_serpent_measure.py` writes `tools/procgen/parts/sky_serpent_data.json`;
-   `tools/procgen/parts/sky_serpent.py` lofts it) and credit the STL in `docs/third-party.md`.
+   `tools/procgen/parts/sky_serpent.py` lofts it) and credit the STL in `docs/third-party.md`. **Then thin it** (T94, `lean` in
+   `tools/procgen/parts/sky_serpent.py`): build the mesh from the stations and ring points the rest cannot stand in for within
+   about 1 cm (a station its neighbours predict, a ring point on a flat side), looser on small parts (fin, collars, keel), tighter
+   where a section is small; a miss counts nothing where both the table and the lean surface lie buried in another shell, so the
+   shells stay closed and their sections still fill. Keep the burial tests, collision boxes and mass on the full table
+   (`placed_parts`), so thinning never moves the physics; check the sections stay within 0.01 of the unthinned build's.
 3. **Game side:** ShipSpec, gun, pilot, catalogue, loadout, showcase, death effect, unit and Python tests.
 4. **Checkpoint commit** once the model, spec and unit tests pass (T39 did one per fighter).
 5. **Visual comparison sheet** under `references/screenshots/<task> <ship>/compare_visual/`, debug overlay off: the build's
@@ -95,6 +100,11 @@ reversed Sky Serpent (Q112).
   it. Measure each STL shell: an open sheet (a strake laid over the flank) crosses each row once, so fill it in to the fuselage;
   a mesh of overlapping shells needs its mass from the showing skin (`visible_area`), not every shell's area; give small
   fittings one atlas chart each, or the packer fails on thousands of one-face charts.
+- **Sample evenly and the count balloons.** A table read at even steps and fixed heights spends most of its triangles on straight
+  runs and flat sides: T93's Sky Serpent had 34 748, and T94's thinning brought it to 14 658 with the sections within 0.007. Do not
+  delete faces buried inside another shell: an open shell leaks through the section fill (a fuselage section fell from 0.92 to
+  0.82); thin through the buried part instead. The lean skin is a little smaller (chords cut inside curves), so take the mass from
+  the full table, or the 100 kg rounding can flip it.
 - **The 90 % rule cannot see a reversed hull.** Turned end for end, a fore-and-aft hull scores the same top, side and front IoU,
   so the mapping's `--aft` sign is the maintainer's call (section 0), not a measurement; a cockpit-looking end on the STL is no
   proof. T39 built the Sky Serpent bulb first; T93 turned it cone first (Q112), which moved its guns, drive, canopy and eye. T39

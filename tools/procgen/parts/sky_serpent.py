@@ -7,6 +7,9 @@ the strakes, the dorsal housing, the collars and the pods' domes keep the refere
 boxes, rails, hatches, the cone's spikes) are boxes and bars over their measured extents. The egg-section stations below (T39)
 still give the fuselage's and the pods' collision boxes.
 
+The table samples every shell evenly, so the mesh is built from a lean subset of it (T94, ``lean``): the stations and ring points
+the kept ones predict within ``LEAN_TOL_M`` are left out, while the burial tests and collision boxes keep the full table.
+
 Authored frame of the reference: x to starboard, y up, z aft from the cone's tip (z = 0), metres, x and y on the reference's box
 centre.
 """
@@ -14,7 +17,7 @@ centre.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -31,6 +34,7 @@ from .starfury import section_loft
 EGG_POINTS = 24
 DATA = Path(__file__).with_name("sky_serpent_data.json")
 LOFT_AXES = {"z": (0, 1, 2), "x": (2, 1, 0), "y": (0, 2, 1)}  # the (u, v, along) world axes of a loft along each axis
+LEAN_TOL_M = 0.01  # how far a left-out station or ring point may lie from the surface the kept ones make
 
 
 @dataclass(frozen=True)
@@ -101,15 +105,115 @@ def measured_rings(name: str) -> tuple[int, list[np.ndarray]]:
     return w, rings
 
 
-def measured_loft(name: str, material: Material, part: str, dz: Sequence[float] = (0.0, 0.0, 0.0)) -> tuple[Part, LoftSolid, list[np.ndarray]]:
-    """A measured shell as a part, moved by ``dz``, its burial test and its rings. The test takes its sections as convex, so in a
-    flute it calls a point outside: it errs towards keeping a sample, never burying a showing one."""
+Hidden = Callable[[np.ndarray], np.ndarray]  # which of some points (m, 3) lie buried inside the other shells
+
+
+def _nearest(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """The nearest point to each point on the segment a-b (broadcast over the leading axes)."""
+    ab = b - a
+    t = np.clip(((p - a) * ab).sum(-1) / np.maximum((ab * ab).sum(-1), 1e-18), 0.0, 1.0)
+    return a + t[..., None] * ab
+
+
+def _nearest_on_ring(p: np.ndarray, ring: np.ndarray) -> np.ndarray:
+    """The nearest point to each point (m, 3) on a closed ring (n, 3)."""
+    q = _nearest(p[:, None], ring[None], np.roll(ring, -1, axis=0)[None])
+    return q[np.arange(len(p)), np.linalg.norm(q - p[:, None], axis=-1).argmin(axis=1)]
+
+
+def _miss(p: np.ndarray, q: np.ndarray, tol: float, hidden: Hidden | None, hidden_p: np.ndarray | None = None) -> float:
+    """The worst gap from the points ``p`` to their stand-ins ``q``, a gap past ``tol`` counting nothing where both lie buried
+    (``hidden_p`` says which of ``p`` are, when known)."""
+    gap = np.linalg.norm(p - q, axis=-1).reshape(-1)
+    both = gap > tol
+    if hidden is not None and both.any():
+        p, q = p.reshape(-1, 3), q.reshape(-1, 3)
+        if hidden_p is None:
+            both[both] = hidden(p[both])
+        else:
+            both &= hidden_p.reshape(-1)
+        both[both] = hidden(q[both])
+        gap = np.where(both, 0.0, gap)
+    return float(gap.max(initial=0.0))
+
+
+def _greedy(count: int, ends: int, cost, tol: float, closed: bool) -> list[int]:
+    """Indices left after dropping, cheapest first, every one whose neighbours stand in for it within ``tol``."""
+    keep = list(range(count))
+    known: dict[tuple[int, int], float] = {}
+
+    def gap(a: int, b: int) -> float:
+        if (a, b) not in known:
+            known[(a, b)] = cost(a, b)
+        return known[(a, b)]
+
+    while len(keep) > ends:
+        inner = range(len(keep)) if closed else range(1, len(keep) - 1)
+        costs = [(gap(keep[i - 1], keep[(i + 1) % len(keep)]), i) for i in inner]
+        worst, i = min(costs)
+        if worst > tol:
+            break
+        keep.pop(i)
+    return keep
+
+
+def _lean_points(full: np.ndarray, tol: float, hid: np.ndarray, hidden: Hidden | None) -> list[int]:
+    """The ring points to keep, the same at every station (a loft needs rings of one size): a point goes where the chord between
+    its kept neighbours passes within ``tol`` of it at every station (a flat side needs only its corners)."""
+    n = full.shape[1]
+
+    def cost(a: int, b: int) -> float:
+        between = [(a + k) % n for k in range(1, (b - a) % n)]
+        p = full[:, between]
+        return _miss(p, _nearest(p, full[:, a, None], full[:, b, None]), tol, hidden, hid[:, between])
+
+    return _greedy(n, 4, cost, tol, closed=True)
+
+
+def _lean_stations(full: np.ndarray, thin: np.ndarray, axis: int, tol: float, hid: np.ndarray, hidden: Hidden | None) -> list[int]:
+    """The stations to keep: the ends, and every one the thinned stations either side of it cannot stand in for within ``tol`` of
+    its full ring, both ways round (a straight run needs only its ends)."""
+    t = full[:, 0, axis]
+
+    def cost(a: int, b: int) -> float:
+        worst = 0.0
+        for m in range(a + 1, b):
+            f = (t[m] - t[a]) / (t[b] - t[a])
+            guess = (1.0 - f) * thin[a] + f * thin[b]
+            out = _miss(full[m], _nearest_on_ring(full[m], guess), tol, hidden, hid[m])
+            back = _miss(guess, _nearest_on_ring(guess, full[m]), tol, hidden)
+            worst = max(worst, out, back)
+        return worst
+
+    return _greedy(len(full), 2, cost, tol, closed=False)
+
+
+def lean(rings: Sequence[np.ndarray], axis: int, hidden: Hidden | None = None, tol: float | None = LEAN_TOL_M) -> list[np.ndarray]:
+    """A loft's rings with what the rest stands in for left out (T94): an evenly sampled table spends most of its triangles on
+    straight runs and flat sides. The lean surface stays within ``tol`` of every measured ring, except where both lie buried inside
+    the other shells (``hidden``), which no one sees; the shell stays closed, so its sections still fill. No ``tol``: the full table."""
+    if tol is None:
+        return [np.asarray(r, dtype=float) for r in rings]
+    full = np.stack([np.asarray(r, dtype=float) for r in rings])
+    hid = np.zeros(full.shape[:2], dtype=bool) if hidden is None else hidden(full.reshape(-1, 3)).reshape(full.shape[:2])
+    thin = full[:, _lean_points(full, tol, hid, hidden)]
+    return list(thin[_lean_stations(full, thin, axis, tol, hid, hidden)])
+
+
+def measured_solid(name: str) -> LoftSolid:
+    """A measured shell's burial test, from its full table. It takes the sections as convex, so in a flute it calls a point outside:
+    it errs towards keeping a sample, never burying a showing one."""
     axis, rings = measured_rings(name)
-    rings = [r + np.asarray(dz, dtype=float) for r in rings]
-    mesh = outward(section_loft(rings, [material] * len(rings[0]), material, creases=[]))
     others = [i for i in range(3) if i != axis]
-    solid = LoftSolid(axis, tuple(float(r[0, axis]) for r in rings), tuple(r[:, others] for r in rings))
-    return Part(part, mesh), solid, rings
+    return LoftSolid(axis, tuple(float(r[0, axis]) for r in rings), tuple(r[:, others] for r in rings))
+
+
+def measured_loft(name: str, material: Material, part: str, hidden: Hidden | None = None,
+                  tol: float | None = LEAN_TOL_M) -> tuple[Part, list[np.ndarray]]:
+    """A measured shell as a part, lofted through its lean rings (``lean``), and its full rings."""
+    axis, rings = measured_rings(name)
+    thin = lean(rings, axis, hidden, tol)
+    return Part(part, outward(section_loft(thin, [material] * len(thin[0]), material, creases=[]))), rings
 
 
 def flat_uv(tris: np.ndarray) -> np.ndarray:
@@ -216,5 +320,5 @@ def fittings(material: Material, boxes: Sequence[Sequence[float]], name: str) ->
     return Part(name, _soup([(t, material, flat_uv(t)) for t in each]))
 
 
-__all__ = ["DATA", "bored_pod", "EGG_POINTS", "EggStation", "egg_boxes", "egg_loft", "fittings", "measured", "measured_loft", "measured_rings",
-           "ring_boxes", "shifted"]
+__all__ = ["DATA", "bored_pod", "EGG_POINTS", "EggStation", "egg_boxes", "egg_loft", "fittings", "Hidden", "LEAN_TOL_M", "lean", "measured",
+           "measured_loft", "measured_solid", "measured_rings", "ring_boxes", "shifted"]
