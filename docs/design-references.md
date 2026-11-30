@@ -1482,7 +1482,8 @@ Every `refview` call below is `.venv/bin/python3 -I tools/refview/refview.py ref
   round **tail bulb**, a ribbed dorsal spine between them; two gull wings carrying **gun pods** (x ±4.5, y +1.8) as long as half
   the fuselage, each pod pointed at the front (its gun) and blunt at the tail (twin drive nozzles); a third pod under the tail bulb.
 - **Weapons and carrier.** Pod guns. Launched by the Stormfalcon (1); can ride the Sunhawk's dorsal cradle.
-- **Colours (show, Q111).** A dusky lilac-grey hull (mauve under warm light, near black in shadow), the cone and the pods' points
+- **Colours (show, Q111).** A lilac-grey hull (mauve under warm or blast light, grey under neutral light, near black in shadow;
+  built light, T96), the cone and the pods' points
   rust-red, the pods' tips lit pale pink-white, lit orange ports on the tail bulb. No rings: those are the Drazi capitals' (the
   Sun-Hawk's banded hull).
 

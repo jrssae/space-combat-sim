@@ -2804,3 +2804,9 @@ On top of it:
 - **Bars:** paint only; geometry, collision, mass and guns unchanged.
 - **Done when:** the touched tests pass in a `--staged` copy, a before-and-after sheet (showcase lighting) is made,
   `docs/assets-fighters.md` ("Sky Serpent") is updated, and the maintainer confirms the look.
+- **Done (2026-11-30):** two strengths rendered in `ship_showcase`'s light beside the stills
+  (`references/screenshots/M10-T96 Sky Serpent lighter/sky_serpent_lighter_sheet.png`): the neutral-lit stills read grey, the
+  mauve in the others is the red blasts' light. **Decision (maintainer): the strong one.** Hull #8E7AAA to #ACA6B6, panels
+  #80709C to #A09AAA, the pylon and frames #4C4458 to #6E6A78; the rust cone and pod points, the glows and ports unchanged.
+  Paint only (`styles/drazi.py`); the Python test now asks for a light hull. In a `--staged` copy: `test_drazi_sky_serpent.py` 23 (2 skipped),
+  `test_drazi_sky_serpent.gd` 7/7. The shared asset is rebuilt.

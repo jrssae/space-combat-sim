@@ -4,7 +4,7 @@
 red-orange rings round the hulls (painted by each generator as bands in ``RING``), dark smoked glass, dark metal nozzles with
 orange-white throats. Read off the show's stills of the Sun-Hawk, whose hull carries the banded rings.
 
-``SKY_SERPENT``, the Sky Serpent fighter's own colours on the same finish (Q111): a dusky lilac-grey hull, a rust-red tail cone and
+``SKY_SERPENT``, the Sky Serpent fighter's own colours on the same finish (Q111): a light lilac-grey hull (T96), a rust-red tail cone and
 pod tails (``RUST``), no rings. Read off the maintainer's stills of the fighter (``references/ship references/drazi_sky_serpent/``).
 
 A hull built after Q69, so it wears the subtle seams of every new style. Colours are sRGB as the stills read lit; ``capture_albedo``
@@ -24,9 +24,9 @@ GUNMETAL = 0x8C9299
 RING = 0xC8492A  # the red-orange rings
 RING_DARK = 0x8A2A1A  # the rings' darker edge
 GLOW_SRGB = 0xFFB070
-LILAC = 0x8E7AAA  # the Sky Serpent's hull: mauve under warm light, near black in shadow
-LILAC_PANEL = 0x80709C
-LILAC_DARK = 0x4C4458  # the dark violet-grey of its pylon, frames and shadowed hull
+LILAC = 0xACA6B6  # the Sky Serpent's hull: a light lilac-grey (T96, Q114: lightened toward grey)
+LILAC_PANEL = 0xA09AAA
+LILAC_DARK = 0x6E6A78  # the violet-grey of its pylon and frames
 RUST = 0x7E3426  # its tail cone and pod tails
 PORT_GLOW_SRGB = 0xFFA060  # the lit ports in its nose
 TIP_GLOW_SRGB = 0xFFC8B4  # the pale pink-white glow in its pods' gun bores

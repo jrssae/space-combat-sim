@@ -100,6 +100,7 @@ class SkySerpentTests(unittest.TestCase):
         lit = np.array([(LILAC >> 16) & 255, (LILAC >> 8) & 255, LILAC & 255], dtype=float)  # sRGB, as the stills read it
         self.assertLess(float(np.ptp(lit)), 0.4 * float(lit.mean()), "a greyish hull")
         self.assertGreater(min(lit[0], lit[2]), lit[1], "lilac: red and blue over green")
+        self.assertGreater(float(lit.mean()), 160.0, "light enough to read in the showcase (T96)")
         self.assertEqual(ss.STYLE.material("hull").albedo, capture_albedo(LILAC))
         self.assertNotEqual(ss.STYLE.name, DRAZI.name, "the fighter's own colours; the capitals keep the shared pack")
         rust = tuple(capture_albedo(RUST))

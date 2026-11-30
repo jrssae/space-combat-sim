@@ -403,7 +403,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   upper rim's platform under the top leaf (built as part of the rim). Faces buried in other parts (the rails in the body, the
   plates' roots) still take atlas space, which is why the texel is 2.5 cm.
 
-## Sky Serpent (`drazi_sky_serpent`, M10-T39, T93, T94)
+## Sky Serpent (`drazi_sky_serpent`, M10-T39, T93, T94, T96)
 
 The Drazi Sky Serpent heavy fighter (Q106: on par with the Starfury, a heavy brawler). `tools/procgen/assets/drazi_sky_serpent.py`
 places parts from `parts/sky_serpent.py` (egg-section lofts: `EggStation`, `egg_loft`, `shifted`), the Sentri's span lofts and the
@@ -455,18 +455,22 @@ launches are T17).
 - **Collision.** 18 boxes named by part: the fuselage in three, each pod in two, the pylon, each wing in three, each fin.
 - **Chunks.** `hull` (fuselage, antennae), `wing_l`, `wing_r` (a wing with its fin and pod), `pod` (the ventral pod and its
   pylon); `damage_layout` `delta`.
-- **Look** (T93, Q111, from the fighter's own stills in `references/ship references/drazi_sky_serpent/`; judging it is (H)).
+- **Look** (T93, Q111, lightened by T96, from the fighter's own stills in `references/ship references/drazi_sky_serpent/`; judging it is (H)).
   `styles/drazi.SKY_SERPENT`: the Drazi pack's satin finish (metal 0.5, roughness 0.42, long plates with a mild tint, little wear,
-  the subtle seams after Q69) in a **dusky lilac-grey** (#8E7AAA; panels #80709C, the pylon and frames #4C4458), **rust-red**
+  the subtle seams after Q69) in a **light lilac-grey** (#ACA6B6; panels #A09AAA, the pylon and frames #6E6A78; T93's dusky #8E7AAA read too dark in the
+  showcase, T96), **rust-red**
   (#7E3426) over the cone ahead of z 4.2 and the pods' first 1.4 m, the pods' gun bores' floors lit pale pink-white (glow 2.0; T93 painted the whole point), the twin
   nozzles' throats orange, two rows of lit orange ports on each flank of the tail bulb (glow 3.0, 85 % lit), the canopy dark smoked
   glass on the cone's top (z 2.0 to 3.4). No rings: T39's red-orange rings came from the Drazi capitals' stills and no Sky Serpent
   still shows them (the capitals' `DRAZI` pack keeps them). Read across the stills, allowing for each shot's light: under a warm
   sun the hull is mauve to lilac (`Pasted image`, `Pasted image (4)`), under grey light near black with a green cast (`Pasted image
   (3)`), far off a dark lilac-grey (`Pasted image (2)`); `01.jpg` is washed orange; `02.jpg` shows a Drazi capital, not the
-  fighter. The game's warm key light turns a neutral mauve taupe, so the base leans blue (rendered about #5A4859). Sheet:
+  fighter. The game's warm key light turns a neutral mauve taupe, so the base leans blue. **T96 (Q114):** the mauve and pink
+  in `Pasted image` and `Pasted image (4)` is mostly the red blasts' light; the stills under neutral light read grey, so the hull
+  went light silver-grey with a faint lilac tint (the maintainer chose the stronger of two strengths). Sheets:
   `references/screenshots/M10-T93 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build at a
-  near angle, the STL's views). Left for (H): the lilac's exact shade, the ports' size and count, the canopy; the reference's small
+  near angle, the STL's views); `references/screenshots/M10-T96 Sky Serpent lighter/sky_serpent_lighter_sheet.png` (before,
+  #9C92AC and #ACA6B6 in the showcase's light, beside the stills). Left for (H): the lilac's exact shade, the ports' size and count, the canopy; the reference's small
   fittings (vents, grilles, the pods' rails) are left out.
 - **Budget (Q38, a fighter).** 14 850 triangles of 40 000 (14 658 before the gun bores, 34 748 at T93, 4 536 at T39); 29.3 MB high, 7.3 MB low (the maps are unchanged in size). **Video memory measured** (oscar, Radeon R9 200 /
   Tahiti, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB high, 8 MB low.
