@@ -135,6 +135,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q106 | T39 fighters (2026-11-29) | **Sky Serpent 19.12 m** as T01 approved (the reference file's new name, `Drazi_Sky_serpant_fighter_50m.stl`, is stale; the Nial's file is `Minbari Liara fighter.stl`). **The Nial is superior, as T03 planned**: T03's 380 hull and 14 / 0.3 s, tuned so it wins 60 to 85 % of 4 v 4 fights against Starfuries (F1); it flies faster and nimbler than the Starfury (gravitic drive). Its stealth (Q13) waits for T04 and T43. **The Sky Serpent is on par with the Starfury (Q102's rule), a heavy brawler**: T03's 300 hull and 11 / 0.3 s as the start, heavier and slower to turn, retros about 50 to 60 % of main. Looks as `docs/design-references.md` describes (the Nial's hexagonal skin, Q45), no option sheet; judging the look is (H). **One fighter at a time**: the Nial first, then the Sky Serpent reusing what the Nial and T38 built. |
 | Q107 | The Nial's balance and look (2026-11-29) | **The Nial stays dominant, as T03 and canon have it**: 380 hull, 14 / 0.3 s, flight 120 % of the Starfury's; it wins about 10 of 10 4 v 4 fights against Starfuries (its slim hull takes far fewer hits), and F1's band for the Nial is rewritten to match (no longer 60 to 85 %). **The look is adjusted before the Sky Serpent**: the body brighter, toward the show's lavender, and the edge glow softer than solid stripes. |
 | Q108 | The Nial's colours (2026-11-29) | The Nial shows **too much black and dark grey**. Its scheme is to be **lighter: pale grey, purple and blue, like the Minbari Flyer** (T58, `styles/minbari_flyer.py`), so the Minbari craft read as one family. |
+| Q109 | The Sky Serpent from its own stills (2026-11-30) | The maintainer added ship-specific stills under `references/ship references/<id>/` (sources in its `SOURCES.md`). The Sky Serpent's **paint follows its own stills**, not the Drazi capitals': a pale mauve to lilac-grey body with rust-red nose and pod tips under warm light, a dark grey-green hull with glowing orange ports in another; the red-orange rings go unless a still shows them, and `docs/design-references.md` is corrected. **The STL stays the shape authority** (the 90 % rule at 19.12 m); small details the stills show (nose spikes or antennae, lit ports, pod tips) are added only where they keep the IoU; a bigger mismatch goes to the maintainer. Only the Sky Serpent this round. |
 
 ## The hulls
 
@@ -489,6 +490,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
 | T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
 | T91 | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | done |
+| T92 | F | Sky Serpent fresh comparison against the maintainer's stills (Q109): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2621,6 +2623,18 @@ On top of it:
   JSON config (`example_tune.json`, `example_tier.json`); the capacitor now scales with the damage ratio instead of the Nial's
   0.3 s cycle, and the tier fit averages over its own seed count. Each ran once against the Nial (one seed, `--fixed-fps 60`).
   Path test: `tools/procgen/tests/test_howto_faction_fighter.py`. Pointer added to `CLAUDE.md`, "Where things are".
+
+### M10-T92 Sky Serpent fresh comparison (Q109)
+
+- **Goal:** the Sky Serpent (`drazi_sky_serpent`, T39) checked afresh against the maintainer's own stills in
+  `references/ship references/drazi_sky_serpent/` (T39 found only one orange-washed still and took its colours from the Drazi
+  capitals), following `docs/howto-faction-fighter.md`.
+- **Steps:** the 90 % compare rerun against `references/Drazi_Sky_serpant_fighter_50m.stl` at 19.12 m; the paint redone from the
+  Sky Serpent's stills (Q109); small details the stills show where they keep the IoU; a new comparison sheet with the stills
+  beside the build; the fight and F1 rerun only if the collision shape or mass changes; `docs/design-references.md`,
+  `docs/assets-fighters.md` ("Sky Serpent") and the recipe updated where they were wrong.
+- **Done when:** the compare holds the 90 % rule, the sheet is made from the Sky Serpent's own stills, the touched tests pass in a
+  `--staged` copy, and judging the look is (H).
 
 ### M10-T48 Integration, full suite, docs and acceptance
 
