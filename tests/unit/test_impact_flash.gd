@@ -76,3 +76,23 @@ func test_a_meeting_flash_keeps_its_smaller_size_as_it_grows() -> void:
 	add_child_autofree(reused)
 	reused.advance(ImpactFlash.FLASH_S * 0.6)
 	assert_almost_eq(reused.scale.x, hit.scale.x, 1e-5, "a hull hit's flash is full size")
+
+
+func test_a_pooled_flash_freed_elsewhere_is_not_counted_as_a_spare() -> void:
+	# A test's autofree (or an old scene) can free a flash after it went back to the pool: warming must still top the pool up.
+	var passes: FramePasses = FramePasses.current()
+	assert_not_null(passes, "the passes autoload")
+	var colours: Array[Color] = WeaponSpec.known_bolt_colors()
+	ImpactFlash.warm(colours)
+	var before: int = passes.impact_pool_size()
+	var taken: ImpactFlash = ImpactFlash.create(colours[0])
+	add_child(taken)
+	taken.advance(ImpactFlash.FLASH_S * 2.0)  # over: back in the pool
+	assert_eq(passes.impact_pool_size(), before, "the finished flash is a spare again")
+	taken.free()
+	assert_eq(passes.impact_pool_size(), before - 1, "a freed flash is no spare")
+	ImpactFlash.warm(colours)
+	var built: int = ImpactFlash.built_count
+	for color: Color in colours:
+		add_child_autofree(ImpactFlash.create(color))
+	assert_eq(ImpactFlash.built_count, built, "the pool was topped up past the freed flash")
