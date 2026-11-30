@@ -1,5 +1,5 @@
 extends GutTest
-## The Minbari Nial as a pooled AI fighter (M10-T39, Q103): its catalogue entry, its `ShipSpec` against the Starfury's (superior:
+## The Minbari Nial as a pooled AI fighter (M10-T39, Q106): its catalogue entry, its `ShipSpec` against the Starfury's (superior:
 ## faster and nimbler on its gravitic drive, its retros as strong as its mains), its gun against T03's loadout row, and its mass
 ## and inertia against the hull the generator derived them from. The hardpoint checks skip, saying why, without the generated asset.
 

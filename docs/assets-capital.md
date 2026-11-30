@@ -474,10 +474,10 @@ and the helpers that wrap tables into modules (`shell_modules`, `fitting_modules
 table into triangles; `parts/ea_omega_marks.py` the paint and lamps; `styles/ea_omega.py` the surface. The shape is described in
 `docs/design-references.md`, "EA Omega-class destroyer". Earth Alliance only; the renegades fly it with their marking (M10-T02).
 
-**References (M10-T68, Q63, Q100, Q101).** The **source of truth** is the Agamemnon model (`references/Agamemnon_B5_FBX/`, by **Chris
+**References (M10-T68, Q63, Q103, Q104).** The **source of truth** is the Agamemnon model (`references/Agamemnon_B5_FBX/`, by **Chris
 Kuhn** (artist/modeler), **Creative Commons, per the maintainer**, variant to be confirmed; `docs/third-party.md`), its triangles in the
 generator's frame at `references/Agamemnon_B5_FBX/agamemnon_ship_frame.npy` (1 714.3 m, the drum's arms up and down). The mesh is
-never committed or shipped (`DISCLAIMER.md`). Per Q101 it is measured offline on the maintainer's machine by
+never committed or shipped (`DISCLAIMER.md`). Per Q104 it is measured offline on the maintainer's machine by
 `tools/refview/omega_measure.py` into station tables, committed as data in `tools/procgen/parts/ea_omega_data/` (one JSON a
 region); the generator reads only those tables. The build spec (`references/screenshots/M10-T68 Omega review/spec/`: the
 Agamemnon split into 10 427 pieces, each with its box, region, shape and MODEL or PAINT verdict) and its harness
@@ -497,7 +497,7 @@ print kit (Q63; `tools/refview/kit.py`, preset `omega_kit`) is a secondary refer
   length, a disc across its thickness) or a ball when its round sides match, with no collision (`Module.covered` false: drawn,
   shots pass through). Pieces are dropped where they would stand in the launch path or where the build draws them otherwise (the
   stern barrels are the stern guns' own meshes);
-- a **shaped piece** (`piece_<id>` tables; Q102, reviews 11 to 13) is a fitting built in its real shape. A piece is shaped when
+- a **shaped piece** (`piece_<id>` tables; Q105, reviews 11 to 13) is a fitting built in its real shape. A piece is shaped when
   its solid box fails the harness's voxel-shell check where it stands (the **box control**, below): 501 pieces of 20 m or
   more. Each is measured every way that fits its triangle cap (a lathe about its own axis, a round-section tube swept round a loop,
   a half-breadth loft with or without a hole, its flat panels, a thin-walled open loft, a convex hull a part, a lattice of bars
@@ -589,7 +589,7 @@ loadout keeps its counts).
 
 - one launch bay facing the bow (the maintainer, 2026-11-21) above the two pill tanks, in the `bow` section: the
   Agamemnon's octagonal mouth, 66 by 32 m (fillets in its corners make it an octagon) at 191 m, in the bow block's frame, open
-  slots either side of it with a bar across each out to the shield (Q62, Q100); the hall runs 220 m to its back wall at 413 m, as
+  slots either side of it with a bar across each out to the shield (Q62, Q103); the hall runs 220 m to its back wall at 413 m, as
   the Agamemnon's, lined in Babylon 5's grey bay metal and lit red from inside, no glowing rim and no door (Q64;
   `launch_bay(metal=True, rim=False)`); `craft` `starfury_ally`, `capacity` 32. The Agamemnon's decks across the bay are left out
   so the hall stays open for its Starfuries; nothing of the hull stands ahead of the mouth
@@ -608,11 +608,11 @@ station's: `BAY_RED` for the strips (1.6 at the mouth, as the station's mouth fr
 (`bay_light`, `bay_light_deep`, `bay_lamp`, `bay_hall`) come with `styles/ea_capital.bay_light_materials`, which the
 Hyperion, Nova, Warlock and Explorer get with the style.
 
-### Fidelity (Q10, Q100, Q102): the harness, the 90 % rule and the sections
+### Fidelity (Q10, Q103, Q105): the harness, the 90 % rule and the sections
 
 **The build spec's harness** (`python -m tools.refview.omega_score --root .`, the spec's cameras and thresholds), scored region by
 region: every camera's lack plus extra under its bar; the strict share (the MODEL pieces' vertices within 1 m of the build) at 0.70
-or over; and the **fill check** on the shaped pieces (Q102, made spatial by review 11): each shaped piece's built geometry (from
+or over; and the **fill check** on the shaped pieces (Q105, made spatial by review 11): each shaped piece's built geometry (from
 its table, which must lie in the built mesh: 95 % of its surface within 5 cm) against the Agamemnon's piece inside the piece's box,
 the IoU of their voxel shells (0.5 to 1 m voxels, a one-voxel band so open meshes count, the box grown a voxel so a face on its
 side counts, the voxels the rest of the model explains there left out) at 0.6 or over; a region passes at 80 %. Each piece also
@@ -1255,7 +1255,7 @@ is the approved length unless noted.
 | `narn_frazi` | `Narn_Fighter 16.8m.stl` | `-x +z +y` | bow at the gun barrels |
 | `centauri_sentri` | `Centari_Sentri_Fighter.stl` | `+y +z +x` | |
 | `minbari_nial` | `Minbari_Nial_22m.stl` | `+x +z -y` | |
-| `drazi_sky_serpent` | `Drazi_Sky_serpant_fighter_50m.stl` (19.12 m, Q103; the name's 50 m is stale) | `+x +z -y` | |
+| `drazi_sky_serpent` | `Drazi_Sky_serpant_fighter_50m.stl` (19.12 m, Q106; the name's 50 m is stale) | `+x +z -y` | |
 | `brakiri_falkosi` | `Brakiri_Falkosi_fighter.STL` | `-x +z +y` | |
 | `drakh_fighter` | `Drakh_Fighter_215m.stl` | `-x +z +y` | |
 | `shadow_fighter` | `Shadow_advanced_fighter_15.3m.stl` | `+y +z +x` | |
@@ -1520,4 +1520,4 @@ sim time.
 | B14 | EA (Omega, Hyperion, 12 Starfuries) vs Centauri (Primus, 2 Vorchans, 8 Sentri) | each side wins at least 1 of 5; 6 to 12 min |
 | B15 | battlecrab vs 3 Omegas (until T04) | the battlecrab wins at least 4 of 5; 180 to 480 s |
 | B16 | Nova vs Omega | the Nova wins at least 3 of 5; 240 to 540 s |
-| F1 | 4 Starfuries vs 4 of each new younger-race fighter | the Starfuries win 30 to 70 % over 10 seeds; against the Nial, the Nial wins at least 9 of 10 at `Engine.time_scale` 1 (Q104: it stays dominant; measured 10 of 10, T39) |
+| F1 | 4 Starfuries vs 4 of each new younger-race fighter | the Starfuries win 30 to 70 % over 10 seeds; against the Nial, the Nial wins at least 9 of 10 at `Engine.time_scale` 1 (Q107: it stays dominant; measured 10 of 10, T39) |

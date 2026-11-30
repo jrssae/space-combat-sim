@@ -4,7 +4,7 @@ Reads the spec (``references/screenshots/M10-T68 Omega review/spec``: the pieces
 model in the ship's frame (gitignored, on the maintainer's machine). Writes, per region, the shells as station tables (the
 outline at each station, see ``parts/ea_omega_loft.py``) with their collision groups, and the MODEL pieces' extents. Nothing
 of the model's mesh is copied: each shell is re-measured as a loft through sections, each piece as its box. The mesh itself stays
-gitignored, on the maintainer's machine, and is never committed; only the measured tables are (Q101; credited in
+gitignored, on the maintainer's machine, and is never committed; only the measured tables are (Q104; credited in
 docs/third-party.md).
 
     python3 -m tools.refview.omega_measure [--only drum_arms,engines]
@@ -108,7 +108,7 @@ HUB_CAP_SCALE = 0.8  # the hub flank's blocks and frames (its open centre frame 
 SHAPED_ROUND_REGIONS = ("engines", "bow_face")  # their round pieces of 20 m or more too
 SHAPED_ALL_REGIONS = ("drum_arm_faces",)  # all their pieces of 20 m or more
 LOW_FILL_M = 20.0  # pieces this long or more are candidates to be shaped
-SHAPED_TRI_BUDGET = 10500  # triangles the shaped fittings may add over their boxes (the 90 k drawn budget, Q102)
+SHAPED_TRI_BUDGET = 10500  # triangles the shaped fittings may add over their boxes (the 90 k drawn budget, Q105)
 # Unnamed shaped pieces the harness's fill check found reading untrue in place (their neighbours' boxes, the shells round them):
 # left as boxes. Written by hand from a score run (``omega_score --out``'s fill rows); the named cases are never left out.
 MISREAD = Path(__file__).with_name("omega_misread.json")
@@ -1318,7 +1318,7 @@ SPINE_STRUT_M = 23.0  # the fore spine's struts this long (a bay's length) are b
 
 
 def painted(p: dict) -> bool:
-    """A MODEL piece moved to paint for the triangle budget (Q102): the arms' cross-braced bays, the arms', spines' and engines'
+    """A MODEL piece moved to paint for the triangle budget (Q105): the arms' cross-braced bays, the arms', spines' and engines'
     bracing (struts, and bars 2 m or thinner) and their pieces under 10 m; never a named case."""
     if p["region"] == "structure" or named_case(p) or p["id"] in KEPT_PIECES:
         return False

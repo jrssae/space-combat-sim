@@ -1,4 +1,4 @@
-"""The Nial's look (M10-T39, Q103, Q105; docs/design-references.md, "Minbari Nial heavy fighter"): the Minbari Flyer's family
+"""The Nial's look (M10-T39, Q106, Q108; docs/design-references.md, "Minbari Nial heavy fighter"): the Minbari Flyer's family
 (``styles/minbari_flyer.py``, T58): a pale grey-blue body under the hexagonal grid (Q45), purple shading over it in soft waves (the
 show's iridescence), the prow and the fins a clear blue, the small fittings a mid blue; dark tones only in the hexagons' thin seams.
 A low-gloss paint with little metal, as the Flyer's, so the faces in shadow stay light.

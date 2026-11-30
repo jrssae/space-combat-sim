@@ -4,7 +4,7 @@ extends GutTest
 ## core and the real pilots. The fight drifts kilometres from the idle player, so the low-attention tier is off: every ship flies
 ## full fidelity (the tier's rates count physics ticks, so at a speed-up its pilots never fire).
 ## - A slow test, sped up as the dogfight is: for each seed both sides land hits and ships are lost within seven sim minutes.
-## - A balance test (F1, Q104: the Nial stays dominant): over ten seeds at `Engine.time_scale` 1 (T38's open point 4: fights lean
+## - A balance test (F1, Q107: the Nial stays dominant): over ten seeds at `Engine.time_scale` 1 (T38's open point 4: fights lean
 ##   differently when sped up) the Nials win at least 9 of 10. A fight is won by the side with more ships left when the
 ##   other is gone or the time is up, or, level on ships, with more hull left.
 ## Skips, saying why, without the asset.
@@ -155,4 +155,4 @@ func test_the_nials_win_most_fights_at_time_scale_one() -> void:
 		await _close(main)
 	var share: float = float(wins) / float(BALANCE_SEEDS.size())
 	gut.p("nial balance (F1): the Nials win %d of %d; %s" % [wins, BALANCE_SEEDS.size(), "; ".join(lines)])
-	assert_gte(share, WIN_SHARE, "F1 (Q104): the Nials win at least 9 of 10 fights (%d of %d)" % [wins, BALANCE_SEEDS.size()])
+	assert_gte(share, WIN_SHARE, "F1 (Q107): the Nials win at least 9 of 10 fights (%d of %d)" % [wins, BALANCE_SEEDS.size()])

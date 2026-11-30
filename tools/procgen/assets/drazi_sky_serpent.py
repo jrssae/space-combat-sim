@@ -1,11 +1,11 @@
-"""``drazi_sky_serpent``: the Drazi Sky Serpent heavy fighter, a pooled AI fighter (M10-T39, Q103; docs/assets-fighters.md,
+"""``drazi_sky_serpent``: the Drazi Sky Serpent heavy fighter, a pooled AI fighter (M10-T39, Q106; docs/assets-fighters.md,
 "Sky Serpent").
 
 Composition only: parts from ``parts/sky_serpent.py`` (and the Sentri's span lofts, the Nial's plate) on the Drazi texture pack
 (``styles/drazi.py``), the plating drawn by ``layouts.sky_serpent()``, and every output derived from the placed parts by the
 faction fighters' shared writer (``faction_fighter``), so the mesh, the OBJ, the hardpoints and the chunks agree by construction.
 
-The shape is the reference model's (``references/Drazi_Sky_serpant_fighter_50m.stl`` at 19.12 m, Q103: the file name's 50 m is
+The shape is the reference model's (``references/Drazi_Sky_serpant_fighter_50m.stl`` at 19.12 m, Q106: the file name's 50 m is
 stale; never committed), held to the 90 % rule. Authored frame, metres: the reference's ship frame, the nose at z = 0 and +z aft
 (Godot's -Z forward), x and y on the reference's box centre:
 
@@ -46,7 +46,7 @@ STYLE = DRAZI
 GENERATOR_VERSION = 1
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
-# The reference model: its file's axes onto (right, up, aft) at T01's length (Q103); the 90 % rule scores against it.
+# The reference model: its file's axes onto (right, up, aft) at T01's length (Q106); the 90 % rule scores against it.
 REFERENCE_LENGTH_M = 19.12
 REFERENCE_MAPPING = ("+x", "+z", "-y")
 

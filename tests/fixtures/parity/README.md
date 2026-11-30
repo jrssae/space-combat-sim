@@ -125,3 +125,9 @@ sections change where the beams and blasts land. Recorded with `SCS_RECORD_FIXTU
 `-gunit_test_name=test_beam_hits` and `test_blasts_and`, then every case run again against the new entries. What moved
 (old → new): beams 1 171 → 1 171 hits, 19 → 11 damage events; blasts 143 → 142, 140 → 138 hits, 125 → 131 events, the
 same with 1 and 6 threads, delayed and a slow frame.
+
+**M10-T68 re-recorded `beam_landing.json` again** when a capital's brain began aiming at the box round a section's largest
+collision volume instead of the section's own box (the maintainer's fix for the Omega's fuel section, two tanks with a gap
+between): the Omega's beams land elsewhere on the target. Recorded on freshly generated assets (with the Starfury's pinned
+centre of mass), native library built from the staged sources. What moved: 1 171 → 1 171 hits, 11 → 18 damage events.
+`blast_landing.json` is unchanged and passes on the same assets.

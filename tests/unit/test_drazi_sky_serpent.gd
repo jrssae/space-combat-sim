@@ -1,5 +1,5 @@
 extends GutTest
-## The Drazi Sky Serpent as a pooled AI fighter (M10-T39, Q103): its catalogue entry, its `ShipSpec` against the Starfury's (on par,
+## The Drazi Sky Serpent as a pooled AI fighter (M10-T39, Q106): its catalogue entry, its `ShipSpec` against the Starfury's (on par,
 ## a heavy brawler: heavier to fly, slower to turn, a conventional fighter's weaker retros), its gun against T03's loadout row, and
 ## its mass and inertia against the hull the generator derived them from. The hardpoint checks skip, saying why, without the
 ## generated asset.

@@ -4,7 +4,7 @@ extends GutTest
 ## core and the real pilots. The fight drifts kilometres from the idle player, so the low-attention tier is off: every ship flies
 ## full fidelity (the tier's rates count physics ticks, so at a speed-up its pilots never fire).
 ## - A slow test, sped up as the dogfight is: for each seed both sides land hits and ships are lost within seven sim minutes.
-## - A balance test (F1, Q103: on par with the Starfury): over ten seeds at `Engine.time_scale` 1 (T38's open point 4: fights lean
+## - A balance test (F1, Q106: on par with the Starfury): over ten seeds at `Engine.time_scale` 1 (T38's open point 4: fights lean
 ##   differently when sped up) the Starfuries win 30 to 70 % of the fights. A fight is won by the side with more ships left when the
 ##   other is gone or the time is up, or, level on ships, with more hull left.
 ## Skips, saying why, without the asset.
@@ -156,5 +156,5 @@ func test_the_fights_are_even_at_time_scale_one() -> void:
 		await _close(main)
 	var fury_share: float = 1.0 - float(wins) / float(BALANCE_SEEDS.size())
 	gut.p("sky serpent balance (F1): the Sky Serpents win %d of %d; %s" % [wins, BALANCE_SEEDS.size(), "; ".join(lines)])
-	assert_between(fury_share, FURY_SHARE.x, FURY_SHARE.y, "F1 (Q103): the Starfuries win 30 to 70 %% (the Sky Serpents %d of %d)" % [wins,
+	assert_between(fury_share, FURY_SHARE.x, FURY_SHARE.y, "F1 (Q106): the Starfuries win 30 to 70 %% (the Sky Serpents %d of %d)" % [wins,
 			BALANCE_SEEDS.size()])

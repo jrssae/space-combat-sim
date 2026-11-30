@@ -108,7 +108,7 @@ class NialTests(unittest.TestCase):
         hull = np.array(style.material("hull").albedo)
         self.assertGreater(hull[2], hull[0], "pale grey-blue: blue over red")
         flyer = np.array(flyer_looks()["p1"].style.material("hull").albedo)
-        self.assertGreaterEqual(float(hull.mean()), 0.95 * float(flyer.mean()), "as pale as the Flyer's body (Q105)")
+        self.assertGreaterEqual(float(hull.mean()), 0.95 * float(flyer.mean()), "as pale as the Flyer's body (Q108)")
         self.assertGreater(float(np.array(style.material("hull_dark").albedo).mean()), 0.25 * float(flyer.mean()), "the fittings a mid blue, not black")
         violet = np.array(capture_albedo(VIOLET))
         self.assertGreater(violet[2], violet[1] * 1.5, "violet: blue over green")

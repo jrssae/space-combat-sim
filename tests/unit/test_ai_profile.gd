@@ -63,7 +63,7 @@ func test_the_centauri_fighter_pilot_flies_as_well_as_an_allied_starfury_and_eva
 
 
 func test_the_minbari_fighter_pilot_flies_as_well_as_an_allied_starfury_and_holds_on_longer() -> void:
-	# M10-T39 (Q103): the Nial's edge is its ship, not its pilot: the Starfury pilot's skill, aim and gun runs, a little slower
+	# M10-T39 (Q106): the Nial's edge is its ship, not its pilot: the Starfury pilot's skill, aim and gun runs, a little slower
 	# to break off.
 	var minbari: AiProfile = AiProfile.load_named(&"minbari_fighter")
 	var ally: AiProfile = AiProfile.load_named(&"ally_starfury")
@@ -76,7 +76,7 @@ func test_the_minbari_fighter_pilot_flies_as_well_as_an_allied_starfury_and_hold
 
 
 func test_the_drazi_fighter_pilot_flies_as_well_as_an_allied_starfury_and_brawls() -> void:
-	# M10-T39 (Q103): the Sky Serpent's pilot is the Starfury pilot's equal in skill and aim, pressing harder and slower to jink.
+	# M10-T39 (Q106): the Sky Serpent's pilot is the Starfury pilot's equal in skill and aim, pressing harder and slower to jink.
 	var drazi: AiProfile = AiProfile.load_named(&"drazi_fighter")
 	var ally: AiProfile = AiProfile.load_named(&"ally_starfury")
 	assert_eq(drazi.skill, ally.skill)

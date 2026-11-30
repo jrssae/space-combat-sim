@@ -1,4 +1,4 @@
-"""``minbari_nial``: the Minbari Nial heavy fighter, a pooled AI fighter (M10-T39, Q103; docs/assets-fighters.md, "Nial").
+"""``minbari_nial``: the Minbari Nial heavy fighter, a pooled AI fighter (M10-T39, Q106; docs/assets-fighters.md, "Nial").
 
 Composition only: parts from ``parts/nial.py`` in the Nial's paint on the Minbari texture pack (``styles/minbari_nial.py``), the
 hexagonal grid drawn by ``layouts.nial()``, and every output derived from the placed parts by the faction fighters' shared writer
@@ -303,7 +303,7 @@ IRIDESCENT_WAVE_M = 3.5  # how far along the hull the purple comes and goes
 
 def violet_cover(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
     """Where the iridescence turns purple over the pale body: soft waves along the hull and round it, more on the faces turned up,
-    so the purple comes and goes with no line between it and the pale (Q105: the pale stays the main colour)."""
+    so the purple comes and goes with no line between it and the pale (Q108: the pale stays the main colour)."""
     p = np.asarray(points, dtype=float)
     n = np.asarray(normals, dtype=float)
     wave = np.sin(p[:, 2] * (2.0 * np.pi / IRIDESCENT_WAVE_M) + 1.3 * np.arctan2(p[:, 1], p[:, 0]))

@@ -248,7 +248,7 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
 
 ## Nial (`minbari_nial`, M10-T39)
 
-The Minbari Nial heavy fighter (Q103: superior to the Starfury). `tools/procgen/assets/minbari_nial.py` places parts from
+The Minbari Nial heavy fighter (Q106: superior to the Starfury). `tools/procgen/assets/minbari_nial.py` places parts from
 `parts/nial.py` in the Nial's paint on the Minbari texture pack (`styles/minbari_nial.py`), the hexagonal grid drawn by
 `layouts.nial()` on the reusable `layouts.hex_skin()` (Q45; the Sharlin, White Star, Victory and Flyer can wear it too). Outputs:
 `minbari_nial.glb`, its four maps and their `_low` set, the OBJ, four chunks, `hardpoints.json`, `manifest.json`. Game side:
@@ -285,7 +285,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
 - **Chunks.** `hull`, `fin_top`, `fin_l`, `fin_r` (a fin with its rim, its leaf and what hangs on the leaf), each with its
   textured mesh cut from the hull's and its `joint` 1 m out from the axis in its fin's plane; the hull on the centre of mass. The
   `ShipSpec`'s `damage_layout` is `delta` (the lower fins lie past x = 1.8).
-- **Look** (Q103, Q104, Q105; judging it is (H)). The Minbari Flyer's family (`styles/minbari_flyer.py`, T58), as Q105 asks: a pale
+- **Look** (Q106, Q107, Q108; judging it is (H)). The Minbari Flyer's family (`styles/minbari_flyer.py`, T58), as Q108 asks: a pale
   grey-blue body (#B6C6E6) under the hexagonal grid (0.7 m cells, each a shade of its own, their thin dark seams the only dark lines
   on it), purple (#9A7EDC) in soft waves over it, more on the faces turned up (the show's iridescence, painted, not a sheen); the
   prow and the fins a clear blue (#5080E6) with a touch of the purple; the spindles, petals and spikes a mid blue (#4C66C0); the
@@ -294,7 +294,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   comes and goes along the rim and breaks on the hexagons' seams. The drive cap glows blue-white. Compared with the show's stills
   and the Flyer (`references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png`, its last row the Flyer's build beside
   the Nial; the stills themselves in the gitignored `reports/refs/minbari_nial/web/`): the first build was dark teal with white-hot
-  rims; Q104 brightened it to lavender; Q105 found it still too dark and took it to the Flyer's pale grey, purple and blue. Left
+  rims; Q107 brightened it to lavender; Q108 found it still too dark and took it to the Flyer's pale grey, purple and blue. Left
   for (H): the show still is more saturated than the Flyer's family look; the still's gun pods read as rounded mouths where the
   reference has pointed leaves; the prow's thin blades read dark edge-on in shadow.
 - **Budget (Q38, a fighter).** 11 608 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The low
@@ -302,7 +302,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   RADV, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB with the high set, 8 MB with the low.
 - **Mass and inertia from the hull** (as the Frazi's). The hull's area (472 m2) at the Starfury's areal density gives 39.2 t; the
   inertia is that mass spread evenly over the visible skin: (921 300, 898 800, 172 400) kg m2, pitch and yaw alike (three-fold).
-- **Flight next to the Starfury's** (Q103: faster and nimbler, a gravitic drive):
+- **Flight next to the Starfury's** (Q106: faster and nimbler, a gravitic drive):
 
   | | Nial | Starfury |
   |---|---|---|
@@ -322,13 +322,13 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   0.3 s. Minbari yellow-green bolts (`capital_bolt_minbari.tres`), 1 000 m/s, converging at 800 m (the pods are up to 7 m apart).
 - **Pilot.** `minbari_fighter`: the allied Starfury pilot's skill (0.7), aim, aggression and tactics, slower to break off (retreats
   below 20 % hull against 25 %). The Nial's edge is its ship, not its pilot.
-- **Balance (F1, Q104: the Nial stays dominant).** F1's Nial band is "the Nial wins at least 9 of 10" (docs/assets-capital.md;
+- **Balance (F1, Q107: the Nial stays dominant).** F1's Nial band is "the Nial wins at least 9 of 10" (docs/assets-capital.md;
   T03's 60 to 85 % was not reachable without numbers below the Starfury's). Measured with `tests/fixtures/scenarios/nial_fight.json`
   at `Engine.time_scale` 1 (`--fixed-fps 60`, headless), seeds 11 to 20, 300 s, a fight won by more ships left, then more hull:
 
   | Nial numbers | Nials win | |
   |---|---|---|
-  | T03 (380 hull, 14 a bolt), flight 120 % (kept, Q104) | 10 of 10 | every fight 4-0 or 4-1, the Nials keeping 50 to 85 % of their hull |
+  | T03 (380 hull, 14 a bolt), flight 120 % (kept, Q107) | 10 of 10 | every fight 4-0 or 4-1, the Nials keeping 50 to 85 % of their hull |
   | T03, flight 105 % | 10 of 10 | |
   | T03, flight 100 % (the Starfury's) | 10 of 10 | |
   | T03 but 12 a bolt, flight 100 % | 10 of 10 | |
@@ -337,7 +337,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
 
   In six-a-side full-fidelity fights (seeds 101 to 106, 60 s) the Nials land 751 hits to the Starfuries' 460 and lose a third of
   their hull while the Starfuries lose nearly all of theirs: the slim three-finned hull is far harder to hit than the Starfury.
-  The maintainer kept it dominant, as T03 and the canon have it (Q104).
+  The maintainer kept it dominant, as T03 and the canon have it (Q107).
 - **The fight.** `tests/integration/test_minbari_nial_fight.gd`: the slow test (seeds 1, 2 and 5, sped up 6x; seeds 3 and 4 stall 4-4 at that speed-up, the tier off as the
   T38 fights) checks both sides land hits and ships are lost; the balance test (in `tests/balance_suite.txt`) flies F1 at time
   scale 1 on seeds 11 to 20 and checks the Nials win at least 9.
@@ -353,7 +353,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   | 3.3 | 6 of 6 | 478 | 392 | 0.28, 0.62 |
 
   Every term keeps full fidelity's win share; 2.8 is the smallest at which the Nials' share of the hits (54 %) and the
-  Starfuries' losses stop rising. It stands with Q104's numbers (the measurement was at them).
+  Starfuries' losses stop rising. It stands with Q107's numbers (the measurement was at them).
 - **Tests.** `tools/procgen/tests/test_minbari_nial.py` (19: files, the low set's sizes, budget, the look (hexagons on every hull
   part, lavender into blue-green, rims lit by lamps along them), dimensions, the 90 % compare where the model is present, three fins at 120 degrees,
   the gull section, frames, exact x symmetry, chunks and joints, the drive, the cannons and the loadout, RCS terms, eye and lights,
@@ -369,7 +369,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
 
 ## Sky Serpent (`drazi_sky_serpent`, M10-T39)
 
-The Drazi Sky Serpent heavy fighter (Q103: on par with the Starfury, a heavy brawler). `tools/procgen/assets/drazi_sky_serpent.py`
+The Drazi Sky Serpent heavy fighter (Q106: on par with the Starfury, a heavy brawler). `tools/procgen/assets/drazi_sky_serpent.py`
 places parts from `parts/sky_serpent.py` (egg-section lofts: `EggStation`, `egg_loft`, `shifted`), the Sentri's span lofts and the
 Nial's plate on the Drazi texture pack (`styles/drazi.py`, new here and ready for the Drazi capitals T29, T30, T59), the plating
 drawn by `layouts.sky_serpent()`. Outputs: `drazi_sky_serpent.glb`, its four maps and their `_low` set, the OBJ, four chunks,
@@ -378,7 +378,7 @@ drawn by `layouts.sky_serpent()`. Outputs: `drazi_sky_serpent.glb`, its four map
 `pool`), parked in `ship_showcase`'s row 5 behind the Nials, `heavy_fighter_death`. No carrier launches it yet (the Stormfalcon's
 launches are T17).
 
-- **Reference.** `references/Drazi_Sky_serpant_fighter_50m.stl` at 19.12 m (Q103: the file name's 50 m is stale), mapping
+- **Reference.** `references/Drazi_Sky_serpant_fighter_50m.stl` at 19.12 m (Q106: the file name's 50 m is stale), mapping
   `--right=+x --up=+z --aft=-y`, the bow at the glazed nose. The authored frame is the reference's ship frame: the nose at z = 0,
   +z aft, x and y on its box centre; `manifest.centroid_offset` is (0, 0.676, 9.61).
 - **Shape.** A fuselage 4.2 m across lofted through egg-shaped sections (a superellipse whose upper and lower halves have their
@@ -396,7 +396,7 @@ launches are T17).
 - **Collision.** 18 boxes named by part: the fuselage in three, each pod in two, the pylon, each wing in three, each fin.
 - **Chunks.** `hull` (fuselage, antennae), `wing_l`, `wing_r` (a wing with its fin and pod), `pod` (the ventral pod and its
   pylon); `damage_layout` `delta`.
-- **Look** (Q103; judging it is (H)). The Drazi pack: gunmetal grey (#8C9299) satin plating (metal 0.55, roughness 0.42), long
+- **Look** (Q106; judging it is (H)). The Drazi pack: gunmetal grey (#8C9299) satin plating (metal 0.55, roughness 0.42), long
   plates fore and aft with a mild tint, little wear, the subtle seams after Q69; red-orange rings (#C8492A) round the pods (three
   each) and the fuselage (two), as the stills' red sections and the Drazi capitals' bands; the glazed nose dark smoked glass; orange
   drive light. Compared with the show's stills (`references/screenshots/M10-T39 Sky Serpent/compare_visual/sky_serpent_compare_visual.png`,
@@ -407,7 +407,7 @@ launches are T17).
   Tahiti, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB high, 8 MB low.
 - **Mass and inertia from the hull.** The hull's area (400 m2) at the Starfury's areal density gives 33.2 t; inertia
   (718 100, 900 500, 371 300) kg m2.
-- **Flight next to the Starfury's** (Q103: heavier to fly and slower to turn, retros 50 to 60 % of main):
+- **Flight next to the Starfury's** (Q106: heavier to fly and slower to turn, retros 50 to 60 % of main):
 
   | | Sky Serpent | Starfury |
   |---|---|---|
