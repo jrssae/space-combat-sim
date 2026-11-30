@@ -28,9 +28,10 @@ from tools.procgen.core.obj import read_obj
 from tools.procgen.core.seams import Hexes
 from tools.procgen.parts import nial as parts
 from tools.procgen.styles.minbari_nial import HEX_M, VIOLET
-from tools.procgen.styles.organic import MINBARI
+from tools.procgen.styles.minbari_flyer import looks as flyer_looks
 
 REPO = Path(__file__).resolve().parents[3]
+MINBARI_FLYER_METALLIC = flyer_looks()["p1"].style.material("hull").metallic
 REFERENCE_STL = REPO / "references" / "Minbari Liara fighter.stl"  # gitignored: the score test runs where the maintainer keeps it
 SMALL = {"atlas_px": 512, "spacing": 0.12}  # a quick build: the design is the same, the maps are small
 PILOT_TERMS = {
@@ -102,15 +103,18 @@ class NialTests(unittest.TestCase):
         self.assertLess(self.manifest["mesh"]["triangles"], budget.triangles)
         self.assertEqual(kit.ATLAS_PX, budget.atlas_px)
 
-    def test_the_look_is_lavender_into_blue_green_under_hexagons_with_softly_glowing_rims(self) -> None:
+    def test_the_look_is_the_flyers_family_pale_purple_and_blue_under_hexagons_with_softly_glowing_rims(self) -> None:
         style = nl.STYLE
         hull = np.array(style.material("hull").albedo)
-        self.assertGreater(min(hull[1], hull[2]), 1.5 * hull[0], "blue-green: green and blue over red")
+        self.assertGreater(hull[2], hull[0], "pale grey-blue: blue over red")
+        flyer = np.array(flyer_looks()["p1"].style.material("hull").albedo)
+        self.assertGreaterEqual(float(hull.mean()), 0.95 * float(flyer.mean()), "as pale as the Flyer's body (Q105)")
+        self.assertGreater(float(np.array(style.material("hull_dark").albedo).mean()), 0.25 * float(flyer.mean()), "the fittings a mid blue, not black")
         violet = np.array(capture_albedo(VIOLET))
         self.assertGreater(violet[2], violet[1] * 1.5, "violet: blue over green")
         self.assertGreater(violet[0], violet[1], "and red over green")
         self.assertEqual((style.edge_wear, style.streaks, style.hatch_fraction), (0.0, 0.0, 0.0), "no wear on a Minbari hull")
-        self.assertEqual(style.material("hull").metallic, MINBARI.metallic, "the Minbari pack's semi-metal")
+        self.assertLessEqual(style.material("hull").metallic, MINBARI_FLYER_METALLIC, "the Flyer's low-gloss paint: shaded faces stay light")
         edge = style.material("edge")
         self.assertEqual(edge.emissive_strength, 0.0, "the rims glow by their lamps, not as solid stripes")
         marks = nl.markings_for(self.placed, self.offset)

@@ -285,17 +285,18 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
 - **Chunks.** `hull`, `fin_top`, `fin_l`, `fin_r` (a fin with its rim, its leaf and what hangs on the leaf), each with its
   textured mesh cut from the hull's and its `joint` 1 m out from the axis in its fin's plane; the hull on the centre of mass. The
   `ShipSpec`'s `damage_layout` is `delta` (the lower fins lie past x = 1.8).
-- **Look** (Q103, Q104; judging it is (H)). The Minbari pack's semi-metal paint (`organic.MINBARI`'s metal and roughness), no
-  wear; hexagons 0.7 m across, each a shade of its own, their seams in the full set; blue-green (#3C9E9A) under a pale lavender
-  (#A48EE6) that covers most of the body and shades back to blue-green on the faces turned down and aft, in slow waves along and
-  round the hull (the iridescence painted, not a sheen); the prow and the fins mostly blue-green as on the show's still. The fins'
-  rims are pale lavender (#C2B6F2) lit from within by lamps every 0.7 m along their outer crests (`Marking.flood`, 0.75 m pools,
-  strength 2): a soft glow that comes and goes along the rim and breaks on the hexagons' seams. The spindles, petals and spikes
-  dark blue; the drive cap glowing blue-white. Compared with the show's stills
-  (`references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png`; the stills themselves in the gitignored
-  `reports/refs/minbari_nial/web/`): the first build was dark teal with white-hot solid rims; Q104 asked for the show's lavender
-  and a softer edge, so the lavender is now the body's main colour and the rims glow in fading pools. Left for (H): the still's
-  gun pods read as rounded mouths where the reference has pointed leaves; at 30 m and beyond the rims' glow is subtle.
+- **Look** (Q103, Q104, Q105; judging it is (H)). The Minbari Flyer's family (`styles/minbari_flyer.py`, T58), as Q105 asks: a pale
+  grey-blue body (#B6C6E6) under the hexagonal grid (0.7 m cells, each a shade of its own, their thin dark seams the only dark lines
+  on it), purple (#9A7EDC) in soft waves over it, more on the faces turned up (the show's iridescence, painted, not a sheen); the
+  prow and the fins a clear blue (#5080E6) with a touch of the purple; the spindles, petals and spikes a mid blue (#4C66C0); the
+  Flyer's low-gloss paint (metallic 0.12, roughness 0.6), so the faces in shadow stay light. The fins' rims are pale lavender
+  (#C2B6F2) lit from within by lamps every 0.7 m along their crests (`Marking.flood`, 0.75 m pools, strength 2): a soft glow that
+  comes and goes along the rim and breaks on the hexagons' seams. The drive cap glows blue-white. Compared with the show's stills
+  and the Flyer (`references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png`, its last row the Flyer's build beside
+  the Nial; the stills themselves in the gitignored `reports/refs/minbari_nial/web/`): the first build was dark teal with white-hot
+  rims; Q104 brightened it to lavender; Q105 found it still too dark and took it to the Flyer's pale grey, purple and blue. Left
+  for (H): the show still is more saturated than the Flyer's family look; the still's gun pods read as rounded mouths where the
+  reference has pointed leaves; the prow's thin blades read dark edge-on in shadow.
 - **Budget (Q38, a fighter).** 11 608 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The low
   set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar: Radeon R9 200 / Tahiti,
   RADV, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB with the high set, 8 MB with the low.

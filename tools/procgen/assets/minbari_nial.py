@@ -39,7 +39,7 @@ from ..parts.frazi import fitted_box
 from ..parts.nial import LEAF, OCTAGON, ROUND, RadialStation, at, body, loft_boxes, plate, radial_axes, radial_basis, radial_loft, stations
 from ..parts.propulsion import pilot_tags
 from ..styles import Style
-from ..styles.minbari_nial import GLOW_SRGB, HEX_M, HEX_TONE, NIAL, RIM_GLOW_STRENGTH, VIOLET
+from ..styles.minbari_nial import BLUE, GLOW_SRGB, HEX_M, HEX_TONE, NIAL, RIM_GLOW_STRENGTH, VIOLET
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
 
@@ -298,20 +298,26 @@ def chunk_of(part_name: str) -> str:
 
 
 # --- paint ----------------------------------------------------------------------------------------------------------------
-IRIDESCENT_WAVE_M = 3.5  # how far along the hull the violet comes and goes
+IRIDESCENT_WAVE_M = 3.5  # how far along the hull the purple comes and goes
 
 
 def violet_cover(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
-    """Where the iridescence turns violet over the blue-green: on the faces turned up and forward, in slow waves along the hull
-    and round it, so the two colours shade into each other with no line between them."""
+    """Where the iridescence turns purple over the pale body: soft waves along the hull and round it, more on the faces turned up,
+    so the purple comes and goes with no line between it and the pale (Q105: the pale stays the main colour)."""
     p = np.asarray(points, dtype=float)
     n = np.asarray(normals, dtype=float)
     wave = np.sin(p[:, 2] * (2.0 * np.pi / IRIDESCENT_WAVE_M) + 1.3 * np.arctan2(p[:, 1], p[:, 0]))
-    v = 0.85 + 0.3 * n[:, 1] - 0.2 * n[:, 2] + 0.25 * wave
+    v = 0.3 + 0.25 * n[:, 1] - 0.15 * n[:, 2] + 0.5 * wave
     return np.clip(v, 0.0, 1.0) ** 1.5
 
 
-TEAL_PARTS = ("prow", "fin")  # the show's still: the forked prow and the fins stay blue-green, the violet on the body
+BLUE_PARTS = ("prow", "fin")  # the prow and the fins a clear blue, as the Flyer's fins
+
+
+def blue_cover(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
+    """The prow and the fins: blue, paling a little towards their faces turned up."""
+    n = np.asarray(normals, dtype=float)
+    return np.clip(1.0 - 0.15 * np.maximum(n[:, 1], 0.0), 0.0, 1.0)
 
 
 RIM_LAMP_STEP_M = 0.7  # lamps along a rim: their pools overlap a little, so the light comes and goes along it
@@ -327,10 +333,10 @@ def rim_lamps(rows: tuple[RadialStation, ...], theta: float) -> list[np.ndarray]
 
 
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
-    """What the maps paint on each part beyond its hexagons (centred frame): the lavender of the iridescence on the blue-green hull
-    parts, only a touch of it on the prow and the fins; and the rims' soft glow, pools of light along them that fade and break on
+    """What the maps paint on each part beyond its hexagons (centred frame): the purple of the iridescence in waves over the pale
+    hull parts, the prow and the fins blue with a touch of it; and the rims' soft glow, pools of light along them that fade and break on
     the hexagons' seams."""
-    violet = capture_albedo(VIOLET)
+    violet, blue = capture_albedo(VIOLET), capture_albedo(BLUE)
     glow = lin(GLOW_SRGB)
     off = np.asarray(offset, dtype=float)
     rims = {"rim_top": (UPPER_RIM, UP, 1.0), "rim_r": (LOWER_RIM, LOWER, 1.0), "rim_l": (LOWER_RIM, LOWER, -1.0)}
@@ -345,8 +351,10 @@ def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Ma
                                             RIM_GLOW_STRENGTH) for lamp in rim_lamps(rows, theta))
         elif p.part.mesh.materials and any(m.name == STYLE.material("hull").name for m in p.part.mesh.materials):
             kind = name.rpartition("_")[0] or name
-            cover = (lambda q, n: 0.35 * violet_cover(q, n)) if kind in TEAL_PARTS or name in TEAL_PARTS else violet_cover
-            out[name] = (Marking.paint(name, violet, cover),)
+            if kind in BLUE_PARTS or name in BLUE_PARTS:
+                out[name] = (Marking.paint(name, blue, blue_cover), Marking.paint(name, violet, lambda q, n: 0.25 * violet_cover(q, n)))
+            else:
+                out[name] = (Marking.paint(name, violet, violet_cover),)
     return out
 
 
