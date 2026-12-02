@@ -25,6 +25,8 @@ from .ea_civilian import lin
 OPTIONS: tuple[str, ...] = ("p1",)
 DEFAULT_OPTION = "p1"
 GLOW_SRGB = 0xA8C8FF  # a cold blue-white
+GLASS_SRGB = 0x2C3080  # the cockpit window: tinted Minbari blue-violet, darker than the hull (the maintainer, 2026-12-02)
+GLASS_RIM_SRGB = 0x4856B4  # its lighter edge, so the dome reads as glass and not as a hole
 
 
 @dataclass(frozen=True)
@@ -56,7 +58,7 @@ def _style(name: str, hull: int, panel: int, dark: int, metallic: float) -> Styl
         "stripe": Material(f"{name}_stripe", capture_albedo(panel), paneled=True, metallic=metallic),
         "hazard": Material(f"{name}_hazard", capture_albedo(panel)),
         "hazard_dark": Material(f"{name}_hazard_dark", capture_albedo(dark)),
-        "canopy_glass": Material(f"{name}_canopy", capture_albedo(dark), metallic=0.3),
+        "canopy_glass": Material(f"{name}_canopy", capture_albedo(GLASS_SRGB), metallic=0.3, roughness=0.12),
         "canopy_frame": Material(f"{name}_canopy_frame", capture_albedo(dark), metallic=0.5),
         "nozzle": Material(f"{name}_nozzle", capture_albedo(dark), metallic=0.6),
         "nozzle_throat": Material(f"{name}_drive", capture_albedo(0x6C7CB0), metallic=0.3, emissive=lin(GLOW_SRGB), emissive_strength=2.5),

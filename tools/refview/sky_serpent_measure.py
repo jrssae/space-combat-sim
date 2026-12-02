@@ -32,7 +32,8 @@ ANGLES = 2 * LEVELS  # angles a polar section is read at, so both kinds give rin
 POLAR = {"body_aft", "pod", "pod_ventral"}  # round shells, read round their centres (their outermost reach)
 SHEETS = {"strake": 0.25}  # open sheets laid over the fuselage: each row filled in to this x, inside the fuselage
 END_STATIONS = (0.06, 0.15, 0.3)  # extra stations this far inside each end, where a dome or a point turns quickly
-AXES = {"z": (0, 1, 2), "x": (2, 1, 0), "y": (0, 2, 1)}  # (u, v, along) for a loft along each axis
+# (u, v, along) for a loft along each axis; "xf" for a flat shell along x, its levels spread along its chord, not its thickness
+AXES = {"z": (0, 1, 2), "x": (2, 1, 0), "y": (0, 2, 1), "xf": (1, 2, 0)}
 
 # The lofted shells: name, where the shell's box centre sits (x, y, z), the loft's axis and its station spacing (m).
 LOFTS = (

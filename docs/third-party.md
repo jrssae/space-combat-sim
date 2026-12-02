@@ -36,6 +36,7 @@ unchanged (no table edited: both already map Unicode) and are the only font file
 |---|---|---|---|
 | Agamemnon model (`references/Agamemnon_B5_FBX/`, gitignored, on the maintainer's machine; never committed) | Chris Kuhn | Creative Commons (variant: TBD, maintainer to confirm) | The Omega's measured shell tables and piece boxes, `tools/procgen/parts/ea_omega_data/*.json` (written by `tools/refview/omega_measure.py`; M10-T68, Q103, Q104). Numbers only: no mesh, texture or other part of the model is copied |
 | Sky Serpent model (`references/Drazi_Sky_serpant_fighter_19m.stl`, gitignored, on the maintainer's machine; never committed) | TBD (maintainer to confirm) | TBD (maintainer to confirm) | The Sky Serpent's measured section tables and fitting boxes, `tools/procgen/parts/sky_serpent_data.json` (written by `tools/refview/sky_serpent_measure.py`; M10-T93). Numbers only: no mesh, texture or other part of the model is copied |
+| Minbari Flyer model (`references/Minbari_Flyer_diplomat_transport_40m.stl`, from https://www.thingiverse.com/thing:4238760; gitignored, on the maintainer's machine; never committed) | The author of Thingiverse thing:4238760 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) | The Flyer's measured section tables and fitting boxes, `tools/procgen/parts/minbari_flyer_data.json` (written by `tools/refview/minbari_flyer_measure.py`; M10-T97, Q115). Numbers only: no mesh, texture or other part of the model is copied |
 
 ## Removed (history)
 

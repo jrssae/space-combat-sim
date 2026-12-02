@@ -31,7 +31,8 @@ LAYERS = ("blue", "purple", "dark")  # painted in this order
 
 @dataclass(frozen=True)
 class Tube:
-    """A round lobe about an axis along z through ``(cx, cy)``; ``split_y`` puts a pair of lobes either side of y = 0."""
+    """A round lobe about an axis along z through ``(cx, cy)``; ``split_y`` puts a pair of lobes either side of y = 0; ``track``
+    (z, x pairs) bends the axis to follow a curving hull, in place of ``cx``."""
 
     cx: float
     cy: float = 0.0
@@ -40,6 +41,7 @@ class Tube:
     outline: float = 1.0
     edge: float = 3.0
     line: bool = True
+    track: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -81,7 +83,8 @@ def _layout(p: np.ndarray, lobe: Tube | Sheet, seed: float) -> tuple[np.ndarray,
     """Each point's place along the lobe's line, its signed distance from the line (m), and how far strokes reach there."""
     if isinstance(lobe, Tube):
         cy = np.where(p[:, 1] >= 0.0, lobe.cy, -lobe.cy) if lobe.split_y else np.full(len(p), lobe.cy)
-        dx, dy = p[:, 0] - lobe.cx, p[:, 1] - cy
+        cx = np.interp(p[:, 2], [z for z, _ in lobe.track], [x for _, x in lobe.track]) if lobe.track else lobe.cx
+        dx, dy = p[:, 0] - cx, p[:, 1] - cy
         r = np.hypot(dx, dy)
         theta = np.arctan2(dy, dx)
         s = p[:, 2]

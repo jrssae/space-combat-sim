@@ -2840,6 +2840,18 @@ On top of it:
   side-by-sides against the checklist; the maintainer OKs a before-and-after sheet; then the commit. The results go in a fixed list here.
 - **Done when:** every hull above passes the bar (or a waiver is the maintainer's), the touched tests pass in a `--staged` copy,
   `docs/assets-civilian.md` is updated, and the maintainer confirms.
+- **Flyer done (2026-12-02):** `minbari_flyer` rebuilt from the STL's measured shells (`tools/procgen/parts/minbari_flyer_data.json`,
+  written by `tools/refview/minbari_flyer_measure.py`). Before to after: silhouettes (top, side, front) 0.941 / 0.972 / 0.912 to
+  0.991 / 0.997 / 0.980; section planes at 0.90 or better 13 of 77 to 77 of 77; piece fill 11 of 43 to 42 of 43; the detail
+  checklist 53 % to 100 %; 8 284 to 28 336 triangles. The independent reviewer passed it. Waivers, accepted by the maintainer:
+  the crossbar's y and z cuts (the STL's shell is open there); the port strut, 0.13 m off (the STL is not mirrored); the first
+  metre behind the forward holes (Q97's thrusters); the texel, 4.8 cm against 4 cm; the lean mesh within 0.025 m against 0.01 m.
+  The cockpit glass is tinted blue-violet (#2C3080, lighter towards the rim; the maintainer: "cockpit glass must be tinted").
+  STL credited in `docs/third-party.md`. Checked in a `--staged` copy: the Python file 80 of 80, GUT
+  `test_centauri_minbari_craft.gd` 6 of 6 and `test_station_visitors.gd` 4 of 4. Sheets:
+  `references/screenshots/M10-T97 civilian rebuild/minbari_flyer/`.
+- **Fixed list:**
+  - `minbari_flyer` (2026-12-02): 77 of 77 sections, silhouettes 0.991 / 0.997 / 0.980, checklist 100 %, five waivers accepted.
 
 ### M10-T98 Ship choice in free flight
 

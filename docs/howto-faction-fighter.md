@@ -65,7 +65,8 @@ reversed Sky Serpent (Q112).
    IoU >= 0.90 with `tools/refview/sections.py`, planes and pixel in the generator, a Python test that runs them; the Sky Serpent's
    `SECTION_PLANES`). Model the STL's surface detail (strakes, housings, collars, gun boxes, bores, rails), not just its
    silhouette: measure its shells into a table (`tools/refview/sky_serpent_measure.py` writes `tools/procgen/parts/sky_serpent_data.json`;
-   `tools/procgen/parts/sky_serpent.py` lofts it) and credit the STL in `docs/third-party.md`. **Then thin it** (T94, `lean` in
+   `tools/procgen/parts/sky_serpent.py` lofts it) and credit the STL in `docs/third-party.md`. A thin flat shell is read along its chord
+   (axis `"xf"`), and `tools/refview/piece_fill.py` checks every shell of the STL, one by one, against the build (T97's Flyer). **Then thin it** (T94, `lean` in
    `tools/procgen/parts/sky_serpent.py`): build the mesh from the stations and ring points the rest cannot stand in for within
    about 1 cm (a station its neighbours predict, a ring point on a flat side), looser on small parts (fin, collars, keel), tighter
    where a section is small; a miss counts nothing where both the table and the lean surface lie buried in another shell, so the

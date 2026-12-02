@@ -33,7 +33,8 @@ from .starfury import section_loft
 
 EGG_POINTS = 24
 DATA = Path(__file__).with_name("sky_serpent_data.json")
-LOFT_AXES = {"z": (0, 1, 2), "x": (2, 1, 0), "y": (0, 2, 1)}  # the (u, v, along) world axes of a loft along each axis
+# The (u, v, along) world axes of a loft along each axis; "xf" a flat shell along x, read at levels along its chord.
+LOFT_AXES = {"z": (0, 1, 2), "x": (2, 1, 0), "y": (0, 2, 1), "xf": (1, 2, 0)}
 LEAN_TOL_M = 0.01  # how far a left-out station or ring point may lie from the surface the kept ones make
 
 
@@ -84,9 +85,13 @@ def measured() -> dict:
 
 
 def measured_rings(name: str) -> tuple[int, list[np.ndarray]]:
-    """A measured loft's axis and its rings in the ship's frame, one a station: a round shell's from its centre's reach along fixed
+    """A measured loft's axis and its rings (``loft_rings``)."""
+    return loft_rings(measured()["lofts"][name])
+
+
+def loft_rings(loft: dict) -> tuple[int, list[np.ndarray]]:
+    """One table loft's axis and its rings in the ship's frame, one a station: a round shell's from its centre's reach along fixed
     angles, the others' up the right edge and down the left."""
-    loft = measured()["lofts"][name]
     u, v, w = LOFT_AXES[loft["axis"]]
     rings = []
     for t, *rest in loft["stations"]:
@@ -309,9 +314,10 @@ def bored_pod(rings: Sequence[np.ndarray], bore_dx: float, bore_r: float, bore_f
 
 
 def gun_mouth(face: np.ndarray, axis: Sequence[float], bore_r: float, depth: float, hull: Material, wall: Material,
-              floor: Material, sides: int = 16) -> Mesh:
+              floor: Material, sides: int = 16, reach: Callable[[np.ndarray], np.ndarray] | None = None) -> Mesh:
     """A gun's bore in a pod's front ``face`` (a ring at one z, round the gun's ``axis`` (x, y)): the face round the mouth, a dark
-    barrel ``depth`` deep and its glowing floor. The face zips the bore's few points onto the ring's many, so it stays lean."""
+    barrel ``depth`` deep and its glowing floor. The face zips the bore's few points onto the ring's many, so it stays lean.
+    ``reach``: a mouth that is not round, its radius at each angle in place of ``bore_r``."""
     c = np.asarray(axis, dtype=float)
     ring = np.asarray(face, dtype=float)
     z0 = float(ring[0, 2])
@@ -319,7 +325,8 @@ def gun_mouth(face: np.ndarray, axis: Sequence[float], bore_r: float, depth: flo
     if phi[-1] < phi[0]:
         ring, phi = ring[::-1], phi[::-1]
     psi = phi[0] + 2.0 * np.pi * np.arange(sides) / sides
-    circle = lambda zz: np.column_stack([c[0] + bore_r * np.cos(psi), c[1] + bore_r * np.sin(psi), np.full(sides, zz)])  # noqa: E731
+    r = bore_r if reach is None else reach(psi)
+    circle = lambda zz: np.column_stack([c[0] + r * np.cos(psi), c[1] + r * np.sin(psi), np.full(sides, zz)])  # noqa: E731
     mouth, m = circle(z0), len(ring)
     front, i, j = [], 0, 0
     while i < m or j < sides:  # walk both loops by angle, each step a triangle
@@ -361,5 +368,5 @@ def fittings(material: Material, boxes: Sequence[Sequence[float]], name: str) ->
     return Part(name, _soup([(t, material, flat_uv(t)) for t in each]))
 
 
-__all__ = ["DATA", "bored_pod", "EGG_POINTS", "EggStation", "egg_boxes", "egg_loft", "fittings", "gun_mouth", "Hidden", "LEAN_TOL_M", "lean",
+__all__ = ["DATA", "bored_pod", "EGG_POINTS", "EggStation", "egg_boxes", "egg_loft", "fittings", "gun_mouth", "Hidden", "LEAN_TOL_M", "lean", "loft_rings",
            "measured", "measured_loft", "measured_solid", "measured_rings", "ring_boxes", "shifted"]

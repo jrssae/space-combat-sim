@@ -27,6 +27,7 @@ from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import LOW_SHRINK, low_set_mb, over_budget, texture_mb
 from tools.procgen.core.color import capture_albedo
 from tools.procgen.core.context import BuildContext
+from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
 from tools.procgen.core.seams import Hexes
@@ -34,8 +35,10 @@ from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
 from tools.procgen.styles import centauri_shuttle as cs_style
 from tools.procgen.styles import minbari_flyer as mf_style
 from tools.procgen.tests.test_ea_shuttles import PILOT_TERMS, inside_primitive
-from tools.procgen.tests.mesh_checks import TEST_OPTIONS, assert_chunks_cut_the_hull, assert_hull_mesh, assert_mirror_symmetric, glowing_points
+from tools.procgen.tests.mesh_checks import TEST_OPTIONS, assert_chunks_cut_the_hull, assert_hull_mesh, assert_mirror_symmetric, glowing_points, painted_faces, painted_points
 
+REPO = Path(__file__).resolve().parents[3]
+REFERENCE_STL = REPO / "references" / "Minbari_Flyer_diplomat_transport_40m.stl"  # gitignored, on the maintainer's machine
 TEXEL_MAX_M = 0.04  # a small craft at the default 2 048 px atlas
 
 
@@ -60,6 +63,7 @@ class CraftChecks:
     THRUST_Y: float
     PORTS: set[str]  # the RCS ports' names
     GLOW_FROM = 0.8  # the glow lies aft of this share of the length
+    TEXEL_MAX = TEXEL_MAX_M
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -124,7 +128,7 @@ class CraftChecks:
 
     def test_the_default_atlas_lands_under_four_centimetres_a_texel(self) -> None:
         parts = [TexturedPart(p.part.mesh, phase_steps(p.name, False), (), p.name) for p in cv.with_twins(self.pieces)]
-        self.assertLess(cv.texel_of(parts, cv.HULL_ATLAS_PX), TEXEL_MAX_M)
+        self.assertLess(cv.texel_of(parts, cv.HULL_ATLAS_PX), self.TEXEL_MAX)
 
     # --- size, frame, shape ----------------------------------------------------------------------------------------------
     def test_dimensions_match_the_reference(self) -> None:
@@ -173,7 +177,7 @@ class CraftChecks:
         for pod in self.hp["pods"]:
             main = self.authored(pod["main"]["position"])
             self.assertEqual(pod["main"]["exhaust"], [0.0, 0.0, 1.0], pod["name"])
-            self.assertAlmostEqual(main[1], self.THRUST_Y, places=4, msg=pod["name"])
+            self.assertAlmostEqual(main[1], self.THRUST_Y, delta=1e-4, msg=pod["name"])  # the manifest's offset is rounded to 1e-4
             self.assertEqual(pod["side"], "left" if main[0] < 0.0 else "right", pod["name"])
         np.testing.assert_allclose(by_name["l"]["main"]["position"], mirrored(by_name["r"]["main"]["position"]), atol=1e-4)
 
@@ -189,7 +193,7 @@ class CraftChecks:
     def test_the_centre_of_mass_is_on_the_thrust_line(self) -> None:
         com = self.authored(self.hp["center_of_mass"])
         self.assertAlmostEqual(com[0], 0.0, places=5)
-        self.assertAlmostEqual(com[1], self.THRUST_Y, places=4)
+        self.assertAlmostEqual(com[1], self.THRUST_Y, delta=1e-4)
         self.assertTrue(0.3 * self.LENGTH < com[2] < 0.8 * self.LENGTH, com)
 
     def test_the_retros_fire_forward_from_the_bow(self) -> None:
@@ -375,42 +379,43 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
     CHUNKS = ("body", "bow", "tail", "crossbar", "spindle_l", "spindle_r")
     THRUST_Y = 0.0  # the spindles' axes
     GLOW_FROM = 0.7  # the panel under the crossbar glows too
+    TEXEL_MAX = 0.05  # T97: the reference's lobed hulls have two thirds more skin than the first build's flat webs, on the same atlas
     PORTS = {"r_blade_up", "l_blade_up", "r_blade_down", "l_blade_down", "r_inner", "l_inner"}
 
-    def test_two_plasma_guns_fire_forward_from_the_gun_pods(self) -> None:
-        """Q91, Q97: two forward guns, in the holes of the pods either side of the central pod."""
+    def test_two_plasma_guns_fire_forward_from_the_inner_hulls(self) -> None:
+        """Q91, Q97: two forward guns, each at the mouth of a modelled bore in an inner hull's front, either side of the fuselage."""
         guns = {m["name"]: m for m in self.hp["muzzles"]}
         self.assertEqual(set(guns), {"r_gun", "l_gun"})
         np.testing.assert_allclose(guns["l_gun"]["position"], mirrored(guns["r_gun"]["position"]), atol=1e-4)
         for name, gun in guns.items():
             self.assertEqual(gun["direction"], [0.0, 0.0, -1.0], name)
             at = self.authored(gun["position"])
-            self.assertAlmostEqual(abs(at[0]), mp.POD_STATIONS[2][1], places=4, msg=f"{name}: on its gun pod's axis")
-            self.assertTrue(mp.POD_HOLE[0] < at[2] < mp.POD_HOLE[0] + mp.POD_HOLE[3], f"{name}: inside the pod's hole")
+            self.assertAlmostEqual(abs(at[0]), mp.GUN_AT[0], places=4, msg=f"{name}: on its bore's axis")
+            self.assertAlmostEqual(at[2], mp.GUN_MOUTH[0], places=4, msg=f"{name}: at the bore's mouth")
             ahead = self.xyz + self.offset
             ahead = ahead[ahead[:, 2] < at[2] - 0.3]
             self.assertGreater(float(np.hypot(ahead[:, 0] - at[0], ahead[:, 1] - at[1]).min()), 0.2, f"{name}: a clear line ahead")
 
     def test_the_blades_pods_fire_forward_and_draw_the_braking_thrust(self) -> None:
         """Q97: both pods on each blade fire forward from their holes (no inward set); they stand in for the pod's retro."""
-        x, y = mp.INTAKE_AT
+        x, y = mp.THRUSTER_AT
         ports = {port["name"]: port for port in self.hp["rcs"]}
         for side, sx in (("r", 1.0), ("l", -1.0)):
             for way, sy in (("up", 1.0), ("down", -1.0)):
                 port = ports[f"{side}_blade_{way}"]
-                np.testing.assert_allclose(self.authored(port["position"]), [sx * x, sy * y, 0.0], atol=1e-4)
+                np.testing.assert_allclose(self.authored(port["position"]), [sx * x, sy * y, mp.THRUSTER_Z], atol=1e-4)
                 self.assertEqual(port["exhaust"], [0.0, 0.0, -1.0])
                 self.assertEqual(port["pod"], side)
                 self.assertIn("retro", port["tags"])
                 self.assertIn("yaw_right" if sx > 0.0 else "yaw_left", port["tags"], "braking on one side turns it that way")
-                self.assertAlmostEqual(port["radius"], mp.INTAKE_HOLE_R, places=3)
+                self.assertAlmostEqual(port["radius"], mp.THRUSTER_HOLE_R, places=3)
         for pod in self.hp["pods"]:
             retro = self.authored(pod["retro"]["position"])
-            self.assertAlmostEqual(abs(retro[0]), mp.BLADE_STATIONS[0][1], places=4, msg="the thrust acts between the blade's two pods")
-            self.assertAlmostEqual(retro[1], 0.0, places=4)
+            self.assertAlmostEqual(abs(retro[0]), mp.BLADE_NOSE[0], places=4, msg="the thrust acts between the blade's two pods")
+            self.assertAlmostEqual(retro[1], 0.0, delta=1e-4)
 
     def test_the_inner_pods_vector_their_thrust(self) -> None:
-        """Q97: the small pod inside each blade swings its plume about 170 degrees up and down, and sideways as far as it can
+        """Q97: the thruster in each outer hull's front, just inside the blade, swings its plume about 170 degrees up and down, and sideways as far as it can
         without the plume touching the blade beside it or reaching the other side of the craft."""
         ports = {port["name"]: port for port in self.hp["rcs"]}
         right, left = ports["r_inner"], ports["l_inner"]
@@ -423,7 +428,7 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
                          "mirrored: each swings further inboard than outboard")
         self.assertGreater(right["vector"]["left_deg"], right["vector"]["right_deg"])
         at = self.authored(right["position"])
-        self.assertTrue(mp.POD_STATIONS[2][1] < at[0] < mp.BLADE_STATIONS[2][1], "between the gun pod and the blade")
+        self.assertTrue(mp.GUN_AT[0] < at[0] < mp.BLADE_NOSE[0], "between the gun and the blade")
         # The plume at every limit and corner, as the game draws it (ten radii long, narrowing to 0.3): clear of the hull
         # once it has left its own pod's mouth.
         hull = self.xyz + self.offset
@@ -439,30 +444,190 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
                     gap = float(np.linalg.norm(hull - (at + way * length * t), axis=1).min())
                     self.assertGreater(gap, reach, f"az {az_deg} el {el_deg}: the plume meets the hull {length * t:.1f} m out")
 
-    def test_the_pods_open_forward_in_dark_holes(self) -> None:
-        """Q97: a modelled hole in each gun pod, each thruster pod and each inner pod, its inside dark; the inner pods' is
-        the larger, a rounded rectangle."""
+    def test_the_hulls_and_pods_open_forward_in_dark_holes(self) -> None:
+        """Q97: a modelled hole in each inner hull (the gun's bore), each thruster pod and each outer hull (the vectoring thruster's),
+        its inside dark; the outer hulls' is the larger, a rounded rectangle."""
         by_name = {p.part.name: p.part for p in self.pieces}
-        pod_x, (lobe_z, lobe_rx, lobe_ry, lobe_d) = mp.POD_STATIONS[1][1], mp.LOBE_HOLE
-        holes = {"gun": ("pod_r", (pod_x, 0.0, mp.POD_HOLE[0] + mp.POD_HOLE[3])),
-                 "thruster up": ("blade_r", (mp.INTAKE_AT[0], mp.INTAKE_AT[1], mp.INTAKE_HOLE_DEPTH)),
-                 "thruster down": ("blade_r", (mp.INTAKE_AT[0], -mp.INTAKE_AT[1], mp.INTAKE_HOLE_DEPTH)),
-                 "inner": ("blade_r", (mp.LOBE_X, 0.0, lobe_z + lobe_d))}
+        (gz, _, _, gd), (vz, vw, vh, vd) = mp.GUN_MOUTH, mp.VECTOR_MOUTH
+        tx, ty = mp.THRUSTER_AT
+        holes = {"gun": ("pod_r", (*mp.GUN_AT, gz + gd)),
+                 "thruster up": ("blade_r", (tx, ty, mp.THRUSTER_Z + mp.THRUSTER_HOLE_DEPTH)),
+                 "thruster down": ("blade_r", (tx, -ty, mp.THRUSTER_Z + mp.THRUSTER_HOLE_DEPTH)),
+                 "vectoring": ("lobe_r", (*mp.VECTOR_AT, vz + vd))}
+        dark = self.CRAFT.look.style.material("interior").name
         for name, (piece, floor) in holes.items():
-            v = by_name[piece].mesh.vertices
-            self.assertLess(float(np.linalg.norm(v - np.array(floor), axis=1).min()), 1e-6, f"{name}: the hole has a floor inside the pod")
+            mesh = by_name[piece].mesh
+            self.assertLess(float(np.linalg.norm(mesh.vertices - np.array(floor), axis=1).min()), 1e-6, f"{name}: the hole has a floor inside")
+            self.assertIn(dark, {m.name for m in mesh.materials}, f"{name}: its wall and floor are the dark inside")
             self.assertEqual(float(mp.in_holes(np.array([floor]), np.zeros((1, 3)))[0]), 1.0, f"{name}: its inside is painted dark")
-        self.assertGreater(lobe_rx * lobe_ry, mp.INTAKE_HOLE_R ** 2, "the inner pod's hole is the larger")
-        corner = mp.ellipse_ring(lobe_z, mp.LOBE_X, 0.0, lobe_rx, lobe_ry, 64, mp.LOBE_HOLE_POWER) - np.array([mp.LOBE_X, 0.0, lobe_z])
-        fill = float(np.abs(corner[:, 0] * corner[:, 1]).max()) / (lobe_rx * lobe_ry)
+        self.assertGreater(vw * vh, mp.THRUSTER_HOLE_R ** 2, "the vectoring thruster's hole is the larger")
+        psi = np.linspace(0.0, 2.0 * np.pi, 256, endpoint=False)
+        r = mp.mouth_reach(vw, vh, mp.VECTOR_POWER)(psi)
+        fill = float(np.abs(r * np.cos(psi) * r * np.sin(psi)).max()) / (vw * vh)
         self.assertTrue(0.6 < fill < 1.0, f"a rectangle with rounded corners, not an ellipse (0.5) or a sharp box (1): {fill:.2f}")
-        self.assertEqual(float(mp.in_holes(np.array([[pod_x, 1.2, 8.0]]), np.zeros((1, 3)))[0]), 0.0, "the hull outside stays painted")
+        self.assertEqual(float(mp.in_holes(np.array([[mp.GUN_AT[0], 1.2, 8.0]]), np.zeros((1, 3)))[0]), 0.0, "the hull outside stays painted")
+        # Each mouth lies inside the front it is cut into, with a rim left round it.
+        for shell, at, z, reach in (("inner", mp.GUN_AT, gz, mp.mouth_reach(*mp.GUN_MOUTH[1:3])), ("outer", mp.VECTOR_AT, vz, mp.mouth_reach(vw, vh, mp.VECTOR_POWER))):
+            ring = mp.ring_at(mp.rings_of(shell), z)
+            d = ring[:, :2] - np.array(at)
+            self.assertGreater(float((np.hypot(d[:, 0], d[:, 1]) - reach(np.arctan2(d[:, 1], d[:, 0]))).min()), 0.03, f"{shell}: a rim round the mouth")
         # In the built atlas the holes' floors are near black.
         dressed, marks = mf.dress(self.pieces, self.CRAFT.look)
-        for name in ("pod_r", "pod_l", "blade_r", "blade_l"):
+        for name in mf.HOLED:
             last = marks[name][-1]
             self.assertEqual(last.kind, "paint")
             self.assertLess(max(last.colour), 0.02, f"{name}: the holes' coat is laid last and is dark")
+
+    # --- the shape against the reference (T97, Q115) -----------------------------------------------------------------------
+    def reference(self) -> np.ndarray:
+        import sys
+
+        sys.path.insert(0, str(REPO))
+        from tools.refview import refview
+
+        raw, _ = refview.read_stl(REFERENCE_STL)
+        return refview.to_ship_frame(raw, refview.file_rotation(*mf.REFERENCE_MAPPING), mf.REFERENCE_LENGTH_M)[0]
+
+    @staticmethod
+    def triangles(pieces) -> np.ndarray:
+        hull = Mesh.concatenate(p.part.mesh for p in cv.with_twins(pieces))
+        return hull.vertices[hull.faces]
+
+    @unittest.skipUnless(REFERENCE_STL.is_file(), "the reference model is not in this checkout")
+    def test_the_silhouettes_score_ninety_percent_against_the_model(self) -> None:
+        from tools.refview import compare
+
+        model = self.reference()
+        result = compare.compare_shapes(model, self.triangles(self.pieces), float(np.ptp(model[..., 2])))
+        self.assertEqual(compare.judge({n: v.iou for n, v in result.views.items()}, result.ratios), [])
+
+    @unittest.skipUnless(REFERENCE_STL.is_file(), "the reference model is not in this checkout")
+    def test_every_part_s_sections_score_ninety_percent_against_the_model(self) -> None:
+        """T97: the silhouettes cannot see a part's shape inside the outline, so each part is cut through as the fighters' are;
+        the thinned mesh scores within 0.025 of the whole table's (T94's check; the worst is an inner hull's tail, a section
+        0.3 m across, where a centimetre of thinning is a fortieth of it)."""
+        model = self.reference()
+        from tools.refview.sections import PASS_IOU, SectionPlane, section_score
+
+        build, full = self.triangles(self.pieces), self.triangles(mp.assemble(self.CRAFT.look.style, full=True))
+        parts = {part for part, *_ in mf.SECTION_PLANES}
+        self.assertEqual(parts, {"fuselage", "inner_hull", "tail_fork", "outer_hull", "web", "blade", "thruster_pod", "waist_pod", "inner_fin",
+                                 "crossbar", "spindle", "rods"}, "a cut through every part")
+        failures = []
+        for part, axis, value, window, pixel in mf.SECTION_PLANES:
+            plane = SectionPlane(part, axis, value, window)
+            score, whole = section_score(model, build, plane, pixel), section_score(model, full, plane, pixel)
+            if score.iou < PASS_IOU or score.iou < whole.iou - 0.025:
+                failures.append(f"{part} at {'xyz'[axis]} {value:.2f}: {score.iou:.3f} (the whole table {whole.iou:.3f})")
+        self.assertEqual(failures, [])
+
+    @unittest.skipUnless(REFERENCE_STL.is_file(), "the reference model is not in this checkout")
+    def test_every_piece_of_the_model_is_filled(self) -> None:
+        """T97's per-piece check: each of the reference's shells 0.3 m or more, cut through its middle, is filled as the build
+        is. One waiver: the port strut between a spindle's rods, which the reference offsets the same way on both sides
+        (0.13 m; the build mirrors the starboard one)."""
+        from tools.refview.piece_fill import piece_fill
+        from tools.refview.sections import PASS_IOU
+
+        scores = piece_fill(self.reference(), self.triangles(self.pieces))
+        self.assertEqual(len(scores), 43)
+        failed = [s.plane.name for s in scores if s.iou < PASS_IOU]
+        self.assertEqual(failed, ["shell at (-8.4, +0.2, 27.6), 0.1 x 0.8 x 0.2 m"])
+
+    def test_the_table_holds_numbers_not_a_mesh(self) -> None:
+        """The reference's shells as lofts (stations of a floor, a top and edges, or a reach round a centre) and boxes."""
+        table = mp.measured()
+        self.assertEqual((table["source"], table["length_m"], tuple(table["mapping"])), (REFERENCE_STL.name, mf.REFERENCE_LENGTH_M, mf.REFERENCE_MAPPING))
+        self.assertEqual(set(table["lofts"]), {"fuselage", "cap", "petal", "outer", "inner", "web", "blade", "thruster", "waist", "fin", "spindle",
+                                               "rod_up", "rod_down", "bulb_up", "bulb_down", "crossbar"})
+        for name, loft in table["lofts"].items():
+            self.assertIn(loft["kind"], ("hb", "polar"), name)
+            self.assertGreaterEqual(len(loft["stations"]), 3, name)
+            self.assertLess(loft["span"][0], loft["span"][1], name)
+        self.assertEqual(len(table["pieces"]), 4, "the strut between a spindle's rods and three studs on the web")
+        self.assertNotIn("triangles", table)
+
+    def test_the_parts_are_the_references(self) -> None:
+        """The detail checklist's sizes, places and counts (docs/assets-civilian.md, "Minbari Flyer: the rebuild")."""
+        by_name = {p.part.name: p.part.mesh for p in self.pieces}
+
+        def box(name: str) -> tuple[np.ndarray, np.ndarray]:
+            return by_name[name].vertices.min(axis=0), by_name[name].vertices.max(axis=0)
+
+        expected = {  # piece: (x from, x to), (y from, y to), (z from, z to)
+            "body": ((-3.06, 3.06), (-3.06, 3.06), (1.57, 39.46)),  # the fuselage and the petals' tips
+            "canopy": ((-1.23, 1.23), (-1.23, 1.23), (0.71, 1.94)),  # the nose cap: the cockpit window
+            "pod_r": ((0.68, 4.61), (-1.36, 1.37), (mp.GUN_MOUTH[0], 39.48)),  # the inner hull, to the tail fork
+            "lobe_r": ((2.6, 8.26), (-1.48, 1.48), (mp.VECTOR_MOUTH[0], 31.31)),  # the outer hull
+            "web_r": ((1.2, 7.3), (-0.2, 0.19), (2.97, 29.93)),
+            "blade_r": ((7.67, 9.04), (-4.1, 4.1), (0.0, 13.52)),
+            "waist_r": ((1.56, 2.82), (-1.28, 1.28), (23.42, 29.26)),
+            "fin_r": ((2.76, 3.64), (-1.7, 1.69), (21.88, 33.0)),
+            "crossbar": ((-8.33, 8.33), (-0.31, 0.25), (29.88, 34.75)),
+            "spindle_r": ((7.42, 9.24), (-3.67, 3.66), (25.19, 40.0)),
+        }
+        self.assertEqual(set(by_name), set(expected))
+        for name, spans in expected.items():
+            lo, hi = box(name)
+            for axis, (a, b) in enumerate(spans):
+                slack = 0.12 if name == "web_r" else 0.06  # the web's thin tips fall between its stations
+                self.assertAlmostEqual(float(lo[axis]), a, delta=slack, msg=f"{name}: {'xyz'[axis]} from")
+                self.assertAlmostEqual(float(hi[axis]), b, delta=slack, msg=f"{name}: {'xyz'[axis]} to")
+        # Counts: twelve petals round the nose, a waist pod above and below the middle plane, two rods with a bulb each.
+        self.assertEqual(mp.PETALS, 12)
+        waist = by_name["waist_r"].vertices
+        gap = waist[np.abs(waist[:, 2] - 24.5) < 0.3]
+        self.assertGreater(float(np.abs(gap[:, 1]).min()), 0.1, "two pods, apart forward of their neck")
+        for rod, bulb in (("rod_up", "bulb_up"), ("rod_down", "bulb_down")):
+            r, b = mp.rings_of(rod), mp.rings_of(bulb)
+            self.assertGreater(float(np.ptp(b[-1][:, 0])), 1.2 * float(np.ptp(r[len(r) // 2][:, 0])), f"{bulb} is wider than its rod")
+            self.assertLess(float(b[0][0, 2]), float(r[0][0, 2]), f"{bulb} leads its rod")
+
+    def test_the_cockpit_window_is_tinted_glossy_glass(self) -> None:
+        """The nose cap inside the petals is the cockpit's window (the fan orthos' front view): a part of its own in glass
+        tinted blue-violet (the maintainer, 2026-12-02), glossy, lighter towards its rim, with none of the body's pattern over it."""
+        by_name = {p.part.name: p.part for p in self.pieces}
+        glass = self.CRAFT.look.style.material("canopy_glass")
+        self.assertEqual({m.name for m in by_name[mp.CANOPY].mesh.materials}, {glass.name}, "the cap is all glass")
+        self.assertNotIn(glass.name, {m.name for m in by_name["body"].mesh.materials})
+        red, green, blue = glass.albedo[:3]
+        self.assertGreater(blue, 0.03, "tinted, not near-black")
+        self.assertGreater(blue, 2.0 * max(red, green), "and the tint is blue")
+        self.assertLess(glass.roughness_value, 0.2, "glossy")
+        _, marks = mf.dress(self.pieces, self.CRAFT.look)
+        self.assertEqual([m.kind for m in marks[mp.CANOPY]], ["paint"], "the pattern stops at the glass: only its rim's lighter tint")
+        self.assertNotIn(mp.CANOPY, mf.LOBES)
+        # In the built atlas: the dome's fore part, ahead of the petals' tips, where nothing else stands.
+        centres, rgb, area, _ = painted_faces(self.dir_a, self.manifest["mesh"])
+        _, orm = painted_points(self.dir_a, self.manifest["mesh"], "orm")
+        at = centres + self.offset
+        radius = np.hypot(at[:, 0], at[:, 1])
+        dome = (at[:, 2] < 1.5) & (radius < 1.2)
+        self.assertGreater(float(area[dome].sum()), 2.0, "the glass region exists: a dome some 2.4 m across")
+        tint = rgb[dome]
+        self.assertGreater(float(tint[:, 2].min()), 0.12, "every texel of it tinted, none black")
+        self.assertTrue(bool((tint[:, 2] > 1.6 * tint[:, :2].max(axis=1)).all()), "and blue")
+        self.assertLess(float(tint.max(axis=1).max()), 0.6, "none as light as the hull")
+        middle, edge = dome & (radius < 0.3), dome & (radius > 0.9)
+        self.assertGreater(float(rgb[edge].mean()), 1.3 * float(rgb[middle].mean()), "lighter towards the rim")
+        self.assertLess(float(orm[dome][:, 1].mean()), 0.3, "and glossy")
+        skin = (at[:, 2] > 2.5) & (at[:, 2] < 6.0) & (radius < 3.1)  # the petals and the fuselage behind it
+        self.assertGreater(float(rgb[skin].mean()), 1.7 * float(rgb[dome].mean()), "darker than the pale petals round it")
+        # It keeps its hit volume and its share of the mass.
+        self.assertEqual([c.name for c in by_name[mp.CANOPY].collision], ["cap"])
+        self.assertGreater(by_name[mp.CANOPY].mass_kg, 100.0)
+
+    def test_the_mesh_is_thinned_and_the_mass_is_the_whole_tables(self) -> None:
+        """T94: the mesh from the stations and ring points the rest cannot stand in for; the masses and hit volumes from all."""
+        full = mp.assemble(self.CRAFT.look.style, full=True)
+        lean_count = sum(p.part.mesh.face_count for p in cv.with_twins(self.pieces))
+        full_count = sum(p.part.mesh.face_count for p in cv.with_twins(full))
+        self.assertLess(lean_count, 0.6 * full_count)
+        self.assertLess(lean_count, 30_000, "the small craft budget (Q38)")
+        for a, b in zip(self.pieces, full, strict=True):
+            self.assertEqual(a.part.mass_kg, b.part.mass_kg, a.name)
+            self.assertEqual([c.to_json(digits=5) for c in a.part.collision], [c.to_json(digits=5) for c in b.part.collision], a.name)
+        self.assertAlmostEqual(sum(p.part.mass_kg for p in cv.with_twins(self.pieces)), mp.HULL_MASS_KG, delta=5.0)
 
     OPTIONS = ("p1",)
 
@@ -495,6 +660,9 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
         dressed, marks = mf.dress(self.pieces, self.CRAFT.look)
         seams = {}
         for p in dressed:
+            if p.name == mp.CANOPY:
+                self.assertFalse(p.part.seams, "the cockpit window is plain glass: no grid")
+                continue
             features = p.part.seams.features()
             self.assertTrue(features and all(isinstance(f, Hexes) for f in features), p.name)
             self.assertIn(1, {f.level for f in features}, p.name)
@@ -503,7 +671,7 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
         fin = seams["blade_r"]
         self.assertEqual((fin.width, fin.depth, fin.dark), (1.0, 1.0, 0.6), "the fins' seams as the maintainer passed them")
         self.assertEqual(seams["spindle_r"], fin)
-        for name in ("body", "pod_r", "web_r", "strake_r", "waist_r", "crossbar"):
+        for name in ("body", "pod_r", "lobe_r", "web_r", "fin_r", "waist_r", "crossbar"):
             seam = seams[name]
             self.assertTrue(seam.width > fin.width and seam.depth > fin.depth and seam.dark > fin.dark, name)
         for name in mf.LOBES:
@@ -515,7 +683,7 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
             self.assertEqual(len(marks[name]), 2 + len(mfp.LAYERS) + (name.startswith("blade")), f"{name}: the fins' blue, their outboard blue, the pattern, and on the blades the holes' dark")
         floods = [m for m in marks["crossbar"] if m.kind == "flood"]
         self.assertEqual(len(floods), mf.PANEL_LAMPS, "a soft mottled glow from scattered pools, not a grid")
-        self.assertTrue(all(m.params["centre"][1] < mp.CROSSBAR[2] - mp.CROSSBAR[3] for m in floods), "lit from below")
+        self.assertTrue(all(m.params["centre"][1] < mp.CROSSBAR_Y[0] for m in floods), "lit from below")
 
     def test_the_fins_outboard_faces_are_the_bright_blue(self) -> None:
         pts = np.array([[8.0, 0.0, 4.0], [8.0, 0.0, 4.0], [-8.0, 0.0, 4.0], [-8.0, 0.0, 4.0], [8.0, 3.0, 4.0]])
@@ -601,7 +769,17 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
         for layer in mfp.LAYERS:
             self.assertEqual(float(mfp.cover(pts, edge, sheet, 1.0, layer).max()), 0.0, layer)
         self.assertGreater(float(mfp.cover(pts, face, sheet, 1.0, "dark").max()), 0.9)
-        self.assertTrue(all(mf.LOBES[name].flat for name in ("web_r", "web_l", "strake_r", "strake_l", "crossbar")))
+        self.assertTrue(all(mf.LOBES[name].flat for name in ("web_r", "web_l", "crossbar")))
+        self.assertFalse(mf.LOBES["fin_r"].line, "the inner fins wear the body's bands, without a line")
+
+    def test_a_curving_hull_s_line_follows_it(self) -> None:
+        """T97: the inner hulls sweep in towards the tail, so their paint's line follows their crown, not a straight axis."""
+        lobe = mf.LOBES["pod_r"]
+        for z, x in lobe.track[1:-1]:
+            crown = np.array([[x, 1.0, z]])
+            self.assertLess(abs(float(mfp.strokes(crown, lobe, 1.0).distance[0])), 0.15, f"the line runs over the crown at z {z:.1f}")
+        self.assertGreater(lobe.track[1][1] - lobe.track[-2][1], 1.0, "the hull's axis moves inboard by over a metre")
+        self.assertEqual([x for _, x in mf.LOBES["pod_l"].track], [-x for _, x in lobe.track])
 
     def test_the_crossbar_carries_a_spindle_at_each_tip(self) -> None:
         starboard = self.authored(self.hp["nav_lights"]["starboard"])
