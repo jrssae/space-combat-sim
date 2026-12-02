@@ -47,11 +47,11 @@ func _focused_text() -> String:
 	return (focused as Button).text if focused is Button else ""
 
 
-# The pad alone: open the menu, walk to Quit to desktop and press A.
+# The pad alone: open the menu, walk to Quit to desktop (past free flight's Change ship, M10-T98) and press A.
 func _open_the_question() -> void:
 	main.pause_menu.open()
 	await get_tree().process_frame
-	for i: int in 4:
+	for i: int in 5:
 		await _pad(&"ui_down")
 	assert_eq(_focused_text(), "Quit to desktop")
 	await _pad(&"ui_accept")

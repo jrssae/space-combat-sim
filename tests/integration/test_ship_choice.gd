@@ -1,0 +1,224 @@
+extends TestSteps
+## The free-flight ship choice (M10-T98, Q116): the Free flight page's Ship row cycles and keeps the setting, its right panel
+## shows the chosen hull's turning wireframe; in a free flight the pause menu's Change ship page (absent in the sandbox) swaps
+## the player's ship in place, keeping position, heading and velocity, with everything that follows the player following it.
+
+const FrameScene: PackedScene = preload("res://src/frontend/menu_frame.tscn")
+const SHUTTLE: StringName = &"ea_shuttle"
+
+var main: Main = null
+var _saved: Variant = null
+
+
+func before_each() -> void:
+	get_tree().paused = false
+	_saved = Settings.get_value(FreeFlightShips.SETTING)
+	Settings.set_value(FreeFlightShips.SETTING, String(ShipCatalog.PLAYER_TYPE))
+
+
+func after_each() -> void:
+	get_tree().paused = false
+	Settings.set_value(FreeFlightShips.SETTING, _saved)
+
+
+func _main(scenario: String = ScenarioLoader.FREE_FLIGHT_PATH, ship: StringName = &"") -> Main:
+	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
+	main.input_source = FakeInputSource.new()
+	main.scenario_path = scenario
+	main.waves_auto_start = false
+	main.raider_pool_size = 1
+	main.player_ship = ship
+	add_child_autofree(main)
+	await _ticks(2)
+	return main
+
+
+func _free_flight_page() -> FreeFlightSelect:
+	var frame: MenuFrame = FrameScene.instantiate() as MenuFrame
+	add_child_autofree(frame)
+	var page := FreeFlightSelect.new()
+	page.setup_free_flight()
+	frame.set_root(page)
+	return page
+
+
+func _views(frame: MenuFrame) -> Array[Control]:
+	return frame.objectives_panel().shown_views()
+
+
+func _asset(type: StringName) -> String:
+	return ShipCatalog.spec_for(type).asset_id
+
+
+# --- The Free flight page ------------------------------------------------------------------------------------------
+
+
+func test_the_ship_row_comes_first_and_cycles_on_press_keeping_the_setting() -> void:
+	var page: FreeFlightSelect = _free_flight_page()
+	var row := page.get_child(0) as Button
+	assert_eq(row.text, "Ship: Starfury", "the row before the switches, the Starfury by default")
+	row.pressed.emit()
+	assert_eq(row.text, "Ship: EA crew shuttle")
+	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "ea_shuttle", "each press is kept in the setting")
+	assert_eq(page.chosen_ship(), SHUTTLE, "Start asks for it")
+	row.pressed.emit()
+	assert_eq(row.text, "Ship: Starfury", "and round again")
+	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "starfury_aurora")
+
+
+func test_the_page_starts_on_the_saved_ship_or_the_starfury() -> void:
+	Settings.set_value(FreeFlightShips.SETTING, "ea_shuttle")
+	assert_eq((_free_flight_page().get_child(0) as Button).text, "Ship: EA crew shuttle")
+	Settings.set_value(FreeFlightShips.SETTING, "gone_hull")
+	assert_eq((_free_flight_page().get_child(0) as Button).text, "Ship: Starfury", "an unknown saved ship falls back")
+
+
+func test_the_right_panel_shows_the_chosen_hull_turning_and_swaps_it_on_cycle() -> void:
+	var page: FreeFlightSelect = _free_flight_page()
+	var frame: MenuFrame = _frame_of(page)
+	await get_tree().process_frame
+	var views: Array[Control] = _views(frame)
+	assert_eq(views.size(), 1, "one wireframe in the panel")
+	var view := views[0] as ShipWireView
+	assert_not_null(view)
+	assert_eq(view.hull_key(), _asset(ShipCatalog.PLAYER_TYPE))
+	assert_true(view.wire.live, "it renders while it shows")
+	var lines: PackedStringArray = frame.objectives_panel().shown_lines()
+	assert_eq(lines[0], "Starfury", "the ship's name above")
+	assert_eq(lines[1], "Fly the nav buoys at your own pace.", "the free-flight text below")
+	var yaw: float = view.wire.yaw()
+	await _ticks(10)
+	assert_ne(view.wire.yaw(), yaw, "it turns")
+	(page.get_child(0) as Button).pressed.emit()
+	assert_eq(_views(frame), [view] as Array[Control], "the same view, kept in the panel")
+	assert_eq(view.hull_key(), _asset(SHUTTLE), "showing the new choice")
+	assert_eq(frame.objectives_panel().shown_lines()[0], "EA crew shuttle")
+
+
+func _frame_of(node: Node) -> MenuFrame:
+	var at: Node = node
+	while at != null and not at is MenuFrame:
+		at = at.get_parent()
+	return at as MenuFrame
+
+
+# --- The pause menu ------------------------------------------------------------------------------------------------
+
+
+func test_change_ship_is_in_the_pause_menu_in_free_flight_only() -> void:
+	await _main()
+	var ids: Array[StringName] = []
+	for entry: Dictionary in main.pause_menu.entries():
+		ids.append(entry["id"])
+	assert_eq(ids, [&"resume", &"restart", &"change_ship", &"settings", &"quit", &"quit_game"] as Array[StringName])
+
+
+func test_the_sandbox_offers_no_change_of_ship() -> void:
+	await _main("res://data/scenarios/combat_sandbox.json")
+	var ids: Array[StringName] = []
+	for entry: Dictionary in main.pause_menu.entries():
+		ids.append(entry["id"])
+	assert_false(ids.has(&"change_ship"), "not in the sandbox")
+	assert_true(main.ship_swap.refusal(SHUTTLE).contains("free flight"), "nor by the console")
+
+
+func test_the_change_ship_page_cycles_and_confirm_swaps_and_resumes() -> void:
+	await _main()
+	main.pause_menu.open()
+	var page: ShipChangeScreen = main.pause_menu.open_ship_change()
+	assert_not_null(page)
+	var row := page.get_child(0) as Button
+	assert_eq(row.text, "Ship: Starfury", "the row starts on the ship flying")
+	await get_tree().process_frame
+	assert_eq(_views(main.pause_menu.frame()).size(), 1, "the same turning wireframe panel as the Free flight page")
+	row.pressed.emit()
+	assert_eq(row.text, "Ship: EA crew shuttle")
+	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "starfury_aurora", "nothing is kept before Confirm")
+	(page.get_child(1) as Button).pressed.emit()
+	assert_false(main.pause_menu.is_open(), "Confirm closes the menu onto the new ship")
+	assert_eq(main.player_type(), SHUTTLE)
+	assert_eq(main.ship.spec.asset_id, _asset(SHUTTLE))
+	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "ea_shuttle", "Confirm keeps the choice")
+
+
+# --- The swap ------------------------------------------------------------------------------------------------------
+
+
+func test_the_swap_keeps_position_heading_and_velocity_with_a_full_hull() -> void:
+	await _main()
+	var old: Ship = main.ship
+	old.global_basis = Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, 0.2)
+	old.linear_velocity = Vector3(12.0, -3.0, -40.0)
+	old.angular_velocity = Vector3(0.1, 0.2, -0.05)
+	main.combatant.damageable.hull.apply(main.combatant.damageable.hull.max_hp * 0.5)
+	assert_lt(main.combatant.damageable.hull.fraction(), 0.9, "the old hull is damaged")
+	var at: Vector3 = old.global_position
+	var basis: Basis = old.global_basis
+	var velocity: Vector3 = old.linear_velocity
+	var spin: Vector3 = old.angular_velocity
+	assert_eq(main.ship_swap.swap_to(SHUTTLE), "")
+	var ship: Ship = main.ship
+	assert_ne(ship, old, "a new hull")
+	assert_eq(ship.spec.asset_id, _asset(SHUTTLE))
+	assert_almost_eq(ship.global_position, at, Vector3.ONE * 0.01, "in the same place")
+	assert_true(ship.global_basis.is_equal_approx(basis), "facing the same way")
+	assert_almost_eq(ship.linear_velocity, velocity, Vector3.ONE * 0.001, "at the same velocity")
+	assert_almost_eq(ship.angular_velocity, spin, Vector3.ONE * 0.001, "with the same spin")
+	assert_eq(main.combatant.damageable.hull.fraction(), 1.0, "a full hull")
+	assert_true(old.is_queued_for_deletion() and not old.is_inside_tree(), "the old hull leaves play")
+	assert_eq(main.world.focus, ship, "the World's origin follows it")
+	assert_eq(main.flight_reference.ship, ship, "the flight reference")
+	assert_eq(main.ships.player, ship, "the console's spawn")
+	assert_eq(main.director.player, main.combatant, "its death and respawn")
+	assert_eq(AiPilotDriver.player, main.combatant, "the AI think rate's distance rule")
+	assert_true(main.wings.player_wing().leader == main.combatant, "it leads the player's wing")
+	var follows: bool = false
+	for child: Node in ship.cockpit_anchor.get_children():
+		follows = follows or child is RemoteTransform3D
+	assert_true(follows, "the cockpit camera rides the new hull")
+	await _ticks(3)
+	assert_almost_eq(ship.linear_velocity, velocity, Vector3.ONE * 0.5, "and flies on at that velocity")
+
+
+func test_respawns_and_restarts_keep_the_new_ship() -> void:
+	await _main()
+	assert_eq(main.ship_swap.swap_to(SHUTTLE), "")
+	var ship: Ship = main.ship
+	main.respawn()
+	await _ticks(2)
+	assert_eq(main.ship, ship, "the respawn puts the same hull back at the start")
+	assert_eq(main.player_type(), SHUTTLE)
+
+
+func test_a_free_flight_request_starts_in_its_ship() -> void:
+	await _main(ScenarioLoader.FREE_FLIGHT_PATH, SHUTTLE)
+	assert_eq(main.player_type(), SHUTTLE)
+	assert_eq(main.ship.spec.asset_id, _asset(SHUTTLE))
+
+
+func test_without_a_ship_asked_for_free_flight_flies_the_starfury() -> void:
+	await _main(ScenarioLoader.FREE_FLIGHT_PATH, &"")
+	assert_eq(main.player_type(), ShipCatalog.PLAYER_TYPE, "no ship asked for: the Starfury as before")
+
+
+func test_ai_that_targeted_the_old_ship_turns_on_the_new_one() -> void:
+	await _main()
+	assert_true(_exec("spawn raider attack 400").ok)
+	await _ticks(20)
+	var raider: Combatant = main.ships.alive()[0]
+	ContactScan.note_selection(raider.ship)
+	raider.ship.targeting.select_id(main.combatant.targetable.get_instance_id())
+	assert_eq(raider.ship.targeting.selected_id(), main.combatant.targetable.get_instance_id(), "it hunts the player")
+	assert_eq(main.ship_swap.swap_to(SHUTTLE), "")
+	await _ticks(2)
+	assert_eq(raider.ship.targeting.selected_id(), main.combatant.targetable.get_instance_id(), "and now the new hull")
+
+
+func test_the_console_reads_the_choice() -> void:
+	await _main()
+	assert_eq(DebugConsole.registry.read("ship_choice.flying")["value"], "starfury_aurora")
+	assert_true(_exec("changeship ea_shuttle").ok)
+	assert_eq(DebugConsole.registry.read("ship_choice.flying")["value"], "ea_shuttle")
+	assert_eq(DebugConsole.registry.read("ship_choice.chosen")["value"], "ea_shuttle")
+	assert_eq(DebugConsole.registry.read("ship_choice.swaps")["value"], 1)
+	assert_false(_exec("changeship raider").ok, "only the listed ships")

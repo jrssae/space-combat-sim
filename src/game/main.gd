@@ -37,6 +37,9 @@ var mission_checkpoint: Dictionary = {}
 var encounters: bool = false
 ## Overrides the scenario's encounter pools file (tests). Empty = `data/encounters/<scenario_id>.json`, if there is one.
 var encounter_pools_path: String = ""
+## The hull the request puts the player in (M10-T98: the Free flight page's ship), over the scenario's `player.type`. Empty, or
+## a type the catalogue does not know: the scenario's.
+var player_ship: StringName = &""
 
 ## Set before the node enters the tree to drive Main from a script (tests use FakeInputSource).
 var input_source: InputSource = null
@@ -82,6 +85,8 @@ var comms: CommsMenuDirector = null
 var target_menu: TargetMenuDirector = null
 ## Free-flight encounters (M5-T17): null in a scenario without an encounter pools file.
 var encounter_director: EncounterDirector = null
+## Changing the player's ship in flight (M10-T98): offered in free flight only; console `changeship`.
+var ship_swap: ShipSwapHost = null
 ## The scenario's jumpgates and the player's jump through one (M6-T14); always present, with no gate in most scenarios.
 var gates: JumpgateHost = null
 ## The long hold of X on a target that offers an interaction (M7-T27): a gate's jump, the station bays' placeholders.
@@ -213,6 +218,8 @@ func _ready() -> void:
 		_scenario_capitals = scenario["capitals"]
 		_scenario_routes = scenario["routes"]
 		_scenario_wings = scenario["wings"]
+	if not player_ship.is_empty() and ShipCatalog.has_type(player_ship):
+		_player_type = player_ship
 	_spawn_ship()
 	# The player leads wing ALPHA (architecture §16 D36). Members join later (M3-T08, M3-T10).
 	wings.setup(world, ships)
@@ -342,6 +349,13 @@ func _ready() -> void:
 	pause_menu.objectives_source = objectives
 	pause_menu.skip_source = func() -> String: return mission.skip_label() if mission != null else ""
 	pause_menu.skip_taken = func() -> String: return mission.take_skip() if mission != null else "no mission"
+	ship_swap = ShipSwapHost.new()
+	ship_swap.name = ShipSwapHost.NODE_NAME
+	ship_swap.main = self
+	ship_swap.offered = ShipSwapHost.offered_in(StringName(scenario.get("scenario_id", &"")), mission != null)
+	add_child(ship_swap)
+	pause_menu.ship_source = ship_swap.offered_type
+	pause_menu.ship_taken = ship_swap.swap_to
 	# The button that closed the menu may still be down: it must not also tap a target or toggle something.
 	pause_menu.resumed.connect(func() -> void: adapter.resync_edges(input_source))
 	pause_menu.opened.connect(_start_pause_backdrop)
@@ -979,21 +993,38 @@ func _apply_input_settings() -> void:
 
 
 func _spawn_ship() -> void:
-	var spec: ShipSpec = ShipCatalog.spec_for(_player_type)
-	combatant = ShipAssembly.build(spec, world, projectiles, {
+	var built: Combatant = build_player(_player_type)
+	world.spawn(built.ship, _spawn_position, _spawn_basis)
+	built.ship.linear_velocity = _start_velocity + world.rest_velocity()  # the scenario's velocity is against the place
+	adopt_player(built, _player_type)
+
+
+## The player's ship of `type`, built but not yet in the world (the first spawn, and a change of ship, M10-T98).
+func build_player(type: StringName) -> Combatant:
+	var built: Combatant = ShipAssembly.build(ShipCatalog.spec_for(type), world, projectiles, {
 		ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE,
 		ShipAssembly.OPT_DISPLAY_NAME: "PLAYER",
 		ShipAssembly.OPT_CONSOLE_OWNER: true,
 	})
-	world.spawn(combatant.ship, _spawn_position, _spawn_basis)
-	combatant.ship.linear_velocity = _start_velocity + world.rest_velocity()  # the scenario's velocity is against the place
 	# The player is part of the wing the allies broadcast for (M3-T10): heard like an allied Starfury, to 100 km.
-	combatant.targetable.broadcast_range_m = ShipPool.ALLY_BROADCAST_RANGE_M
-	combatant.home = _player_home
-	combatant.home_assigned = _player_home != &""
-	ship = combatant.ship
-	thrusters = combatant.thrusters
-	cannon = combatant.cannon
+	built.targetable.broadcast_range_m = ShipPool.ALLY_BROADCAST_RANGE_M
+	built.home = _player_home
+	built.home_assigned = _player_home != &""
+	return built
+
+
+## Makes `next` the player's ship for Main's own reads; `ShipSwapHost` points the rest of the scene at it.
+func adopt_player(next: Combatant, type: StringName) -> void:
+	combatant = next
+	ship = next.ship
+	thrusters = next.thrusters
+	cannon = next.cannon
+	_player_type = type
+
+
+## The hull the player flies now: the scenario's `player.type`, the request's ship, or the last change of ship.
+func player_type() -> StringName:
+	return _player_type
 
 
 func _spawn_props(props: Array) -> void:

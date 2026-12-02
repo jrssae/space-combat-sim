@@ -1,7 +1,8 @@
 class_name ObjectivesPanel
 extends VBoxContainer
 ## The menu frame's right panel (architecture §18, D57, Q15): a heading and the lines of an `ObjectivesModel` content. It only
-## draws what it is given; the frame decides whether that is a mission's objectives, the run, or a briefing.
+## draws what it is given; the frame decides whether that is a mission's objectives, the run, or a briefing. A line with a
+## `view` (a page's control, M10-T98) shows that control in its place.
 
 const DONE_COLOR: Color = Color(0.4, 0.75, 0.5)
 const FAILED_COLOR: Color = Color(1.0, 0.42, 0.36)
@@ -76,10 +77,22 @@ func show_content(new_content: Dictionary) -> void:
 	_heading.text = String(content.get("title", ""))
 	var compact: bool = bool(content.get("compact", false))
 	_lines.add_theme_constant_override(&"separation", COMPACT_SEPARATION if compact else LINE_SEPARATION)
-	for child: Node in _lines.get_children():
-		_lines.remove_child(child)
-		child.queue_free()
+	var views: Array[Control] = []
 	for line: Dictionary in content.get("lines", []):
+		if line.get("view") is Control:
+			views.append(line["view"])
+	for child: Node in _lines.get_children():
+		if child is Label:
+			_lines.remove_child(child)
+			child.queue_free()
+		elif not views.has(child):
+			_lines.remove_child(child)  # a page's view: the page frees it
+	var index: int = 0
+	for line: Dictionary in content.get("lines", []):
+		if line.get("view") is Control:
+			_place_view(line["view"] as Control, index)
+			index += 1
+			continue
 		var label := Label.new()
 		var mark: String = String(line.get("mark", ""))
 		label.text = "%s %s" % [mark, line["text"]] if not mark.is_empty() else String(line["text"])
@@ -98,6 +111,28 @@ func show_content(new_content: Dictionary) -> void:
 				if bool(line.get("optional", false)):
 					label.add_theme_color_override(&"font_color", OPTIONAL_COLOR)
 		_lines.add_child(label)
+		_lines.move_child(label, index)
+		index += 1
+
+
+# A line that is a control of the page's (the Free flight page's turning ship, M10-T98): kept in place across refreshes, so it
+# does not leave the tree and start over each time the panel is redrawn.
+func _place_view(view: Control, index: int) -> void:
+	if view.get_parent() != _lines:
+		if view.get_parent() != null:
+			view.get_parent().remove_child(view)
+		_lines.add_child(view)
+	_lines.move_child(view, index)
+
+
+## The page's controls showing among the lines, for tests.
+func shown_views() -> Array[Control]:
+	var out: Array[Control] = []
+	if _lines != null:
+		for child: Node in _lines.get_children():
+			if not child is Label and not child.is_queued_for_deletion():
+				out.append(child as Control)
+	return out
 
 
 ## The scroll area and the height the lines want, for tests.
@@ -114,6 +149,6 @@ func shown_lines() -> PackedStringArray:
 	var out := PackedStringArray()
 	if _lines != null:
 		for child: Node in _lines.get_children():
-			if not child.is_queued_for_deletion():
+			if child is Label and not child.is_queued_for_deletion():
 				out.append((child as Label).text)
 	return out

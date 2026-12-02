@@ -1,0 +1,185 @@
+class_name ShipSwapHost
+extends Node
+## Changing the player's ship in flight (M10-T98, Q116): the pause menu's Change ship page in free flight, and the console's
+## `changeship`. The new hull takes the old one's place, heading, velocity and spin with a full hull; the camera, HUD, targeting,
+## flight reference, wing, sounds and console follow it, and AI ships that had the old one targeted turn on the new one once
+## the game runs again. The choice is kept in the `free_flight_ship` setting and in the run's request, so respawns and Restart
+## fly it too.
+##
+## Console: command `changeship`, provider `ship_choice`.
+
+const NODE_NAME: String = "ShipSwapHost"
+
+var main: Main = null
+## Whether this run offers a change of ship (`offered_in`).
+var offered: bool = false
+## Ships changed in this run, and how the last ask went ("ok", or why it was refused; "none" before any).
+var swaps: int = 0
+var last_result: String = "none"
+
+# AI ships that had the old hull targeted, turned on the new one at the next running tick, and the player's own target.
+var _hunters: Array[Combatant] = []
+var _player_target: int = 0
+
+
+## A change of ship is offered in free flight only: never in a mission or the sandbox scenes.
+static func offered_in(scenario_id: StringName, has_mission: bool) -> bool:
+	return scenario_id == &"free_flight" and not has_mission
+
+
+func _ready() -> void:
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"changeship",
+			"Change the player's ship in place in free flight, as the pause menu's Change ship does; `open [ship]` shows that page, `status` the choice",
+			[ConsoleArg.string_optional(&"what", "status"), ConsoleArg.string_optional(&"ship", "")]), _cmd_change_ship, self)
+	DebugConsole.registry.register_provider(&"ship_choice", ConsoleVars.new({
+		&"offered": {"get": func() -> bool: return offered, "doc": "This run offers a change of ship (free flight only)"},
+		&"flying": {"get": func() -> String: return String(main.player_type()), "doc": "The hull the player flies now"},
+		&"chosen": {"get": func() -> String: return String(FreeFlightShips.chosen()),
+				"doc": "The free-flight ship the setting names, resolved (an unknown one is the Starfury)"},
+		&"choices": {"get": func() -> String: return ", ".join(PackedStringArray(FreeFlightShips.types())),
+				"doc": "The ships the Free flight page and Change ship step through"},
+		&"swaps": {"get": func() -> int: return swaps, "doc": "Ships changed in this run"},
+		&"last": {"get": func() -> String: return last_result, "doc": "How the last change went: ok, or why it was refused"},
+	}), self)
+
+
+func _exit_tree() -> void:
+	DebugConsole.registry.unregister_owner(self)
+
+
+## The ship the player flies while a change is offered, else &"" (the pause menu's `ship_source`).
+func offered_type() -> StringName:
+	return main.player_type() if offered else &""
+
+
+## Why `type` cannot be flown now, or "".
+func refusal(type: StringName) -> String:
+	if not offered:
+		return "ships are changed in free flight only"
+	if not FreeFlightShips.has(type):
+		return "no ship '%s' to choose (%s)" % [type, ", ".join(PackedStringArray(FreeFlightShips.types()))]
+	if not main.player_alive:
+		return "your ship is down; change it after the respawn"
+	if main.controls_locked():
+		return "not while an autopilot or a launch has the controls"
+	return ""
+
+
+## Keeps `type` as the choice and, when it is not the hull flying, swaps it in. Returns "" or why not (the pause menu's
+## `ship_taken`).
+func swap_to(type: StringName) -> String:
+	var problem: String = refusal(type)
+	last_result = problem if not problem.is_empty() else "ok"
+	if not problem.is_empty():
+		return problem
+	Settings.set_value(FreeFlightShips.SETTING, String(type))
+	_keep_in_request(type)
+	if type != main.player_type():
+		_swap(type)
+		swaps += 1
+	return ""
+
+
+func _physics_process(_delta: float) -> void:
+	if (_hunters.is_empty() and _player_target == 0) or get_tree().paused:
+		return
+	_retarget()
+
+
+func _swap(type: StringName) -> void:
+	var old: Combatant = main.combatant
+	var old_ship: Ship = old.ship
+	var world: WorldFrame = main.world
+	var pose: Transform3D = world.global_transform.affine_inverse() * old_ship.global_transform
+	var velocity: Vector3 = old_ship.linear_velocity
+	var spin: Vector3 = old_ship.angular_velocity
+	var assist: bool = old_ship.assist_on
+	var lights: bool = old_ship.running_lights
+	_player_target = old_ship.targeting.selected_id()
+	_hunters = _hunters_of(old.targetable.get_instance_id())
+	# The old hull leaves first, so its console providers and its row in the flight batch are free for the new one.
+	main.audio.unwatch_ship(old)
+	old_ship.get_parent().remove_child(old_ship)
+	old_ship.queue_free()
+	var next: Combatant = main.build_player(type)
+	world.spawn(next.ship, world.to_universe(pose.origin), pose.basis)
+	next.ship.linear_velocity = velocity
+	next.ship.angular_velocity = spin
+	next.ship.assist_on = assist
+	next.ship.running_lights = lights
+	main.adopt_player(next, type)
+	main.debris.prepare(type)
+	_follow(old, next)
+
+
+# Everything that holds the player's ship turns to the new one.
+func _follow(old: Combatant, next: Combatant) -> void:
+	var ship: Ship = next.ship
+	main.ships.player = ship
+	main.director.player = next
+	main.director.watch(next)
+	main.waves.player = next
+	main.audio.follow_player(next)
+	main.audio.watch_ship(next)
+	for wing: Wing in main.wings.wings:
+		if wing.leader == old:
+			wing.leader = next
+	main.hud.screens = ship.cockpit_screens
+	main.camera_rig.setup(ship, ship.cockpit_anchor, ship.get_chase_offset(), ship.set_cockpit_interior_visible)
+	main.world.focus = ship
+	main.flight_reference.ship = ship
+	var standins := main.world.get_node_or_null(^"Standins") as StandinDirector
+	if standins != null:
+		standins.player = ship
+	ship.reset_physics_interpolation()
+
+
+# The AI ships in play whose target is the hull with this `Targetable` id.
+func _hunters_of(target_id: int) -> Array[Combatant]:
+	var out: Array[Combatant] = []
+	for c: Combatant in main.ships.alive():
+		if c.ship != null and c.ship.targeting != null and c.ship.targeting.selected_id() == target_id:
+			out.append(c)
+	return out
+
+
+# The old hull's hunters take the new one, and the player keeps the target it had.
+func _retarget() -> void:
+	var player_id: int = main.combatant.targetable.get_instance_id()
+	for c: Combatant in _hunters:
+		if c.ship == null or not is_instance_valid(c.ship) or not main.ships.alive().has(c):
+			continue
+		ContactScan.note_selection(c.ship)
+		if not c.ship.targeting.select_id(player_id) and c.driver != null:
+			c.driver._retarget_in_s = 0.0  # its nearest-hostile pick runs at its next think, as after a respawn
+	_hunters.clear()
+	if _player_target != 0 and _player_target != TargetingSystem.NO_TARGET:
+		main.ship.targeting.select_id(_player_target)
+	_player_target = 0
+
+
+# A Restart from the pause menu plays the run's request again: it flies the new ship too.
+func _keep_in_request(type: StringName) -> void:
+	var game: Node = get_node_or_null(^"/root/Game")
+	var flow: GameFlow = game.get(&"flow") as GameFlow if game != null else null
+	if flow != null and StringName(str(flow.request.get("kind", ""))) == &"free_flight":
+		flow.request["ship"] = type
+
+
+func _cmd_change_ship(args: Dictionary) -> ConsoleResult:
+	var what := String(args[&"what"])
+	match what:
+		"status":
+			return ConsoleResult.line("flying %s; free-flight choice %s; ships: %s%s" % [main.player_type(), FreeFlightShips.chosen(),
+					", ".join(PackedStringArray(FreeFlightShips.types())), "" if offered else " (not offered: free flight only)"])
+		"open":
+			if not offered:
+				return ConsoleResult.failure(refusal(&""))
+			main.pause_menu.open()
+			if main.pause_menu.open_ship_change(StringName(args[&"ship"])) == null:
+				return ConsoleResult.failure("the Change ship page did not open")
+			return ConsoleResult.line("Change ship page open")
+	var problem: String = swap_to(StringName(what))
+	if not problem.is_empty():
+		return ConsoleResult.failure(problem)
+	return ConsoleResult.line("flying the %s" % FreeFlightShips.display_name(main.player_type()))

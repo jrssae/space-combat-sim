@@ -105,9 +105,14 @@ func debrief_problem() -> String:
 	return ""
 
 
-## A request: what to play, with or without free-flight encounters, and the seed that makes it repeatable.
-static func make_request(kind: StringName, scenario_id: StringName, encounters: bool = false, seed_value: int = 0) -> Dictionary:
-	return {"kind": kind, "scenario_id": scenario_id, "encounters": encounters, "seed": seed_value}
+## A request: what to play, with or without free-flight encounters, and the seed that makes it repeatable. `ship` is the hull
+## free flight puts the player in (M10-T98); without one the scenario's own (the Starfury) flies.
+static func make_request(kind: StringName, scenario_id: StringName, encounters: bool = false, seed_value: int = 0,
+		ship: StringName = &"") -> Dictionary:
+	var out: Dictionary = {"kind": kind, "scenario_id": scenario_id, "encounters": encounters, "seed": seed_value}
+	if not ship.is_empty():
+		out["ship"] = ship
+	return out
 
 
 ## Whether `candidate` asks for a mission, the only kind of run that ends in a debrief.
@@ -127,6 +132,8 @@ static func validate_request(candidate: Dictionary) -> String:
 		return "a request needs encounters on or off"
 	if not candidate.get("seed") is int:
 		return "a request needs an integer seed"
+	if candidate.has("ship") and (not (candidate["ship"] is StringName or candidate["ship"] is String) or String(candidate["ship"]).is_empty()):
+		return "a request's ship must name a hull, got %s" % candidate["ship"]
 	return ""
 
 
@@ -155,8 +162,9 @@ static func state_name(value: State) -> String:
 static func describe_request(value: Dictionary) -> String:
 	if value.is_empty():
 		return "none"
-	return "%s (%s), encounters %s, seed %d" % [value.get("scenario_id", ""), value.get("kind", ""),
+	var text: String = "%s (%s), encounters %s, seed %d" % [value.get("scenario_id", ""), value.get("kind", ""),
 			"on" if bool(value.get("encounters", false)) else "off", int(value.get("seed", 0))]
+	return text + (", ship %s" % value["ship"] if value.has("ship") else "")
 
 
 static func describe_result(value: Dictionary) -> String:

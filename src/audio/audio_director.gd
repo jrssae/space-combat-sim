@@ -337,7 +337,6 @@ func _on_setting_changed(key: StringName, value: Variant) -> void:
 
 ## Wires the combat events: hits, explosions, the player's warnings and target blip.
 func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_player: Combatant) -> void:
-	player = p_player
 	if resolver != null:
 		resolver.hit_resolved.connect(func(info: HitInfo) -> void: play(&"hit_hull", info.point, 0.0, randf_range(0.92, 1.08)))
 	if destruction != null:
@@ -345,6 +344,12 @@ func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_p
 		destruction.buoy_destroyed.connect(func(buoy: NavBuoy, _info: HitInfo) -> void: play(&"explosion", buoy.global_position, -3.0, 1.15))
 		destruction.player_destroyed.connect(func(_info: HitInfo) -> void: play(&"explosion", destruction.last_blast_position))
 		destruction.mine_exploded.connect(func(at: Vector3) -> void: play(&"explosion", at, 0.0, 0.85))
+	follow_player(p_player)
+
+
+## Makes `p_player` the ship the warnings and the target blip are for (the first spawn, and a change of ship, M10-T98).
+func follow_player(p_player: Combatant) -> void:
+	player = p_player
 	if player != null:
 		player.ship.targeting.target_changed.connect(func(id: int) -> void:
 			if id != TargetingSystem.NO_TARGET:
