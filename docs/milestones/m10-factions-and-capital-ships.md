@@ -142,6 +142,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q113 | Fighter review (2026-11-30) | From the review sheets (`references/screenshots/M10 fighter review/`): **the Nial flies bulb first**: the rounded, petalled bulb is its bow and the forked blades its stern (T39 had it reversed; the one still was ambiguous), so the guns, engines, retros, RCS and cockpit move with it and the fight and F1 are rerun (T39's fix round). **The Sentri's thin gold stripes across both wing faces go** (neither the show nor the fan renders have them); the faces stay dark purple-maroon and the gold-framed lattice on the concave edge stays (T38's fix round). **The Sky Serpent keeps the reference model's slim shape** (fuselage 3.55 m wide; the model is slim, the build matches it). |
 | Q114 | Fighter paint review (2026-11-30) | In the showcase the maintainer **approved the Centauri Sentri and the Minbari Nial** as finished. **The Frazi's colours are wrong:** repaint it from its own stills (`references/ship references/narn_frazi/`), confirming the paint reading with the maintainer first (T95). **The Sky Serpent is too dark:** lighten it toward grey (T96). The recipe's section 0 gains a seventh confirm point: the references and the paint read from them, asked for if missing. **Bolt colours (same day):** the Frazi fires white bolts tinted pale green, the Sentri orange-red, the Nial mostly green with a hint of yellow (greener than the Sky Serpent's, which stays); each gun has its own `assets/materials/fighter_bolt_<ship>.tres`, as the bolt's look comes from its material and `bolt_color` tints only the hit flash. **Closed out (same day):** the maintainer approved the repainted Frazi and the lightened Sky Serpent; T38, T39 and T93 to T96 are done |
 | Q115 | Civilian hulls to the fighter recipe (2026-12-02) | An independent review (2026-12-02) put the Minbari Flyer at 52 %, the Centauri shuttle 35 %, the EA crew shuttle 65 % and the Kestrel 75 % against `docs/howto-faction-fighter.md`: outlines pass, per-part sections and STL detail do not. **Rework all four to pass, then review every other civilian hull of every faction (the Saturns, Skylark, Narn transport, Brezebel, Bokmai, Panama, construction tender) and the Asimov liner, and fix as needed** (T97). Each STL may be measured into committed numeric tables (no mesh copied), credited in `docs/third-party.md` with licence TBD for the maintainer. Approved paint is kept and re-applied; a before-and-after sheet per hull goes to the maintainer for OK before its commit. Two agents at a time: one builder, one independent reviewer |
+| Q116 | Ship choice in free flight (2026-12-02) | The Free flight page gets a **ship row that cycles on press** (`Ship: Starfury`), saved as a setting, Starfury by default; for now only the Starfury (`starfury_aurora`) and the EA crew shuttle (`ea_shuttle`). **The right panel always shows the chosen ship's turning wireframe** (the target menu's `WirePreview`, same slow turn) with its name, the free-flight text below. Once it works, **the fighter recipe (`docs/howto-faction-fighter.md`) ends with a step: add the ship to the free-flight selector and fly it there**. **In free flight only, the pause menu gets a `Change ship` entry**: a page with the same cycling row and turning wireframe, Confirm and Back; on Confirm the new ship replaces the current one **in place** (same position, facing and velocity) and traffic and encounters carry on. Capital ships will be flyable from the selector too, but their recipe (not yet written) takes that step when it is written; no capital doc now (T98) |
 
 ## The hulls
 
@@ -505,6 +506,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T95 | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | done |
 | T96 | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
 | T97 | F | Civilian hulls rebuilt to the fighter recipe (Q115): the Flyer, Centauri shuttle, EA crew shuttle and Kestrel first, then every other civilian hull and the Asimov reviewed and fixed | T57, T58, T53 | Fable | in progress |
+| T98 | G | Ship choice in free flight (Q116): a cycling ship row (Starfury, EA crew shuttle), the chosen ship's turning wireframe in the right panel, the start flies it; a free-flight-only `Change ship` page in the pause menu swaps the ship in place; then the fighter recipe's last step adds and tests a new ship there | T57, T91 | Opus | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2836,3 +2838,29 @@ On top of it:
   side-by-sides against the checklist; the maintainer OKs a before-and-after sheet; then the commit. The results go in a fixed list here.
 - **Done when:** every hull above passes the bar (or a waiver is the maintainer's), the touched tests pass in a `--staged` copy,
   `docs/assets-civilian.md` is updated, and the maintainer confirms.
+
+### M10-T98 Ship choice in free flight
+
+- **Goal (maintainer, 2026-12-02, Q116):** the player picks which ship to fly in free flight. Only the Starfury
+  (`starfury_aurora`, the default) and the EA crew shuttle (`ea_shuttle`) for now; more come from the recipe step below.
+- **Menu:** `src/frontend/free_flight_select.gd` gets a `Ship: <name>` row before the switches that cycles to the next ship on
+  press (keyboard and pad alike), kept in a new `SettingsSchema` entry; an unknown saved value falls back to the Starfury. The
+  list of choosable ships is data in one place, so adding a ship is one line.
+- **Right panel:** always the chosen ship's green wireframe turning at the target menu's rate (reuse `WirePreview` from
+  `src/hud/wire_preview.gd`, not a copy), its name above, the existing free-flight text below; it updates when the row cycles.
+- **Start:** the request (`GameFlow.make_request`) carries the chosen hull and the free-flight scenario puts the player in it
+  (`player.type`, as T53's liner-dock scene does); respawns keep it. The Starfury path is unchanged.
+- **Pause menu (free flight only):** `src/hud/pause_menu.gd` gets a `Change ship` entry (like its mission-only `skip` entry,
+  absent in missions and the sandbox). It opens a page with the same cycling `Ship` row and wireframe panel (shared code with the
+  Free flight page, not a copy), `Confirm` and `Back`. Confirm saves the choice and swaps the player's ship in place: same
+  position, facing and linear and angular velocity, full health, the camera, HUD, targeting, flight reference and console
+  following the new ship; traffic, encounters and their targets carry on (AI that targeted the old ship retargets the new one).
+  Later respawns use the new ship.
+- **Recipe:** once the above works, `docs/howto-faction-fighter.md` gets a final step: add the new fighter to the free-flight
+  ship list and fly it there (launch, fly, fire if armed, respawn), with what to check. Capital ships take the same step in
+  their recipe when it is written (Q116); no capital doc now.
+- **Done when:** both ships can be chosen, shown and flown from Free flight; GUT tests cover the cycling, the setting's
+  fallback, the request carrying the hull, the panel's wireframe swap, the pause entry present only in free flight and the
+  in-place swap keeping position, facing and velocity; the debug console can read the choice (provider or
+  `state`), and `info.md` lists any new command; the recipe step is in; touched tests pass in a `--staged` copy; a real-renderer
+  screenshot of the page with each ship and of a swap from the pause menu; the maintainer confirms.
