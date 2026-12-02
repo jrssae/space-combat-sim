@@ -143,6 +143,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q114 | Fighter paint review (2026-11-30) | In the showcase the maintainer **approved the Centauri Sentri and the Minbari Nial** as finished. **The Frazi's colours are wrong:** repaint it from its own stills (`references/ship references/narn_frazi/`), confirming the paint reading with the maintainer first (T95). **The Sky Serpent is too dark:** lighten it toward grey (T96). The recipe's section 0 gains a seventh confirm point: the references and the paint read from them, asked for if missing. **Bolt colours (same day):** the Frazi fires white bolts tinted pale green, the Sentri orange-red, the Nial mostly green with a hint of yellow (greener than the Sky Serpent's, which stays); each gun has its own `assets/materials/fighter_bolt_<ship>.tres`, as the bolt's look comes from its material and `bolt_color` tints only the hit flash. **Closed out (same day):** the maintainer approved the repainted Frazi and the lightened Sky Serpent; T38, T39 and T93 to T96 are done |
 | Q115 | Civilian hulls to the fighter recipe (2026-12-02) | An independent review (2026-12-02) put the Minbari Flyer at 52 %, the Centauri shuttle 35 %, the EA crew shuttle 65 % and the Kestrel 75 % against `docs/howto-faction-fighter.md`: outlines pass, per-part sections and STL detail do not. **Rework all four to pass, then review every other civilian hull of every faction (the Saturns, Skylark, Narn transport, Brezebel, Bokmai, Panama, construction tender) and the Asimov liner, and fix as needed** (T97). Each STL may be measured into committed numeric tables (no mesh copied), credited in `docs/third-party.md` with licence TBD for the maintainer. Approved paint is kept and re-applied; a before-and-after sheet per hull goes to the maintainer for OK before its commit. Two agents at a time: one builder, one independent reviewer |
 | Q116 | Ship choice in free flight (2026-12-02) | The Free flight page gets a **ship row that cycles on press** (`Ship: Starfury`), saved as a setting, Starfury by default; for now only the Starfury (`starfury_aurora`) and the EA crew shuttle (`ea_shuttle`). **The right panel always shows the chosen ship's turning wireframe** (the target menu's `WirePreview`, same slow turn) with its name, the free-flight text below. Once it works, **the fighter recipe (`docs/howto-faction-fighter.md`) ends with a step: add the ship to the free-flight selector and fly it there**. **In free flight only, the pause menu gets a `Change ship` entry**: a page with the same cycling row and turning wireframe, Confirm and Back; on Confirm the new ship replaces the current one **in place** (same position, facing and velocity) and traffic and encounters carry on. Capital ships will be flyable from the selector too, but their recipe (not yet written) takes that step when it is written; no capital doc now (T98) |
+| Q117 | The capital-ship recipe (2026-11-29 to 2026-12-02) | From T68's post-mortem (about 9 patch rounds on the wrong base, 5 reviews, 5 skin passes; the maintainer found about 12 look items one at a time). **Sampled section tables are the default** for any hull whose reference mesh's licence allows it (widens Q104; licence and credit checked first). **One look sheet before each build**: grey value, metallic and roughness, pattern scale, edge band, every marking (on the hull or on a plate, its colour), measured from the reference textures and the show stills, approved once by the maintainer. **A setup interview before any build**: size, nose orientation, light sources, thrust behaviour, weapons loadout and where each sits, fighter complement and docking bay support (if any), rough balance expectation. **A ship is complete only with a human's final confirmation.** The last steps are a flicker scan of every LOD and **adding the ship to free flight and testing it there** (Q116). Written up as `docs/howto-capital-ship.md` with a generic harness (T99) |
 
 ## The hulls
 
@@ -507,6 +508,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T96 | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
 | T97 | F | Civilian hulls rebuilt to the fighter recipe (Q115): the Flyer, Centauri shuttle, EA crew shuttle and Kestrel first, then every other civilian hull and the Asimov reviewed and fixed | T57, T58, T53 | Fable | in progress |
 | T98 | G | Ship choice in free flight (Q116): a cycling ship row (Starfury, EA crew shuttle), the chosen ship's turning wireframe in the right panel, the start flies it; a free-flight-only `Change ship` page in the pause menu swaps the ship in place; then the fighter recipe's last step adds and tests a new ship there | T57, T91 | Opus | in progress |
+| T99 | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, a short guide a context-free agent reads before building or rebuilding a capital ship or station, and a generic fidelity harness lifted from the Omega's tools (measure, score with negative controls, connectivity, bleed-through, flicker, bench gate); its last step adds the ship to free flight and tests it there | T68, T91, T98 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2864,3 +2866,42 @@ On top of it:
   in-place swap keeping position, facing and velocity; the debug console can read the choice (provider or
   `state`), and `info.md` lists any new command; the recipe step is in; touched tests pass in a `--staged` copy; a real-renderer
   screenshot of the page with each ship and of a swap from the pause menu; the maintainer confirms.
+
+### M10-T99 The capital-ship recipe
+
+- **Goal (maintainer, 2026-11-29 to 2026-12-02, Q117):** future capital ships come out right without T68's back and forth. Write
+  `docs/howto-capital-ship.md` (same shape as T91's `docs/howto-faction-fighter.md`, which it links rather than repeats), and lift the
+  Omega's one-off tools into a harness any hull can use.
+- **Setup, before any geometry:**
+  - Lock the source of truth, its licence and its credit, and decide whether to rebuild or patch. When the reference changes, rebuild.
+  - Run a setup interview with the maintainer covering: size, nose orientation, light sources, thrust behaviour, the weapons loadout and where each weapon sits (on guns visible on the reference only), the fighter complement and docking-bay support (if any), and the rough balance expectation.
+  - Send one look sheet (swatches and a mock-up) for approval: grey value, metallic and roughness, pattern scale, edge band, and every marking (on the hull or on a plate, its colour), measured from the reference textures and the show stills.
+- **Spec, measured once:**
+  - Measure section tables (sampled when the licence allows), a component list with size, position and count, and modelled vs painted parts.
+  - Give each region a triangle budget against the reference's own spend, and self-score thresholds per region.
+  - Paint the finest detail first when over budget. Small fittings where only a sliver of hull grey would show take the darker detail colour.
+- **Harness (generic, from `tools/refview/omega_score.py`, `omega_measure.py`, `core/coplanar.py`, `core/bleed.py`):**
+  - Every check ships with negative controls that must fail: a solid box, a stack of boxes, a slab, a floating group.
+  - Fill is scored spatially (voxel IoU), and the whole hull must be one connected piece.
+  - Further checks: the bleed-through scan (parts through another part's face, balloon shading across hard corners, near-coplanar fuzz) and the z-fight scan on LOD0, LOD1 and the far mesh.
+- **Surface:**
+  - Fine pattern goes in the world-detail tile, with contrast in fine features (lines, grain, chips) that falls as feature size grows. Big tonal variation goes in the atlas as smooth patches.
+  - Report metres per texel per region.
+  - Draw the edge band from a baked distance field in the shader.
+  - Before blaming resolution, isolate with renders: a flat atlas, a flat tile, a grid tile.
+  - Include close-ups at about 50 m, 300 m and 1.5 km in every look sheet.
+- **Gates from round 1:**
+  - `bench ... hull=<id>` with 100 of the hull against the usual mix.
+  - Markings rendered in game.
+  - The standard six-view, wide-frame sheet.
+  - A hull's Python test module builds once and runs in about 5 minutes or less, with its weight set in `scripts/python_shards.py`.
+  - A shared-core edit runs every hull's digest and parity tests in the `--staged` copy before push.
+- **Process:**
+  - The builder reports "fixed" with before and after numbers.
+  - An independent reviewer checks each round before the maintainer does, and blocks only on what a player would notice or what breaks a rule.
+  - The builder stops before committing.
+- **Last steps:**
+  - A final flicker and overlap scan of every LOD, fixed to 0.
+  - Add the ship to free flight and test it there (Q116, T98's step): launch, fly, fire if armed, respawn, and its fighters and bay if any.
+  - The maintainer's final confirmation. Only then is the ship complete.
+- **Done when:** the doc is in and linked from `CLAUDE.md`'s "Where things are" (the maintainer's file, so ask first) and from `docs/assets-capital.md`; the harness runs on the Omega with its controls tested; the touched tests pass in a `--staged` copy; the maintainer confirms.
