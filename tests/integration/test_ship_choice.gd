@@ -122,6 +122,18 @@ func test_the_sandbox_offers_no_change_of_ship() -> void:
 	assert_true(main.ship_swap.refusal(SHUTTLE).contains("free flight"), "nor by the console")
 
 
+func test_a_mission_offers_no_change_of_ship() -> void:
+	for path: String in ["res://data/scenarios/civilian_escort.json", "res://data/scenarios/tutorial.json"]:
+		await _main(path)
+		var ids: Array[StringName] = []
+		for entry: Dictionary in main.pause_menu.entries():
+			ids.append(entry["id"])
+		assert_false(ids.has(&"change_ship"), "not in %s" % path)
+		assert_false(main.ship_swap.offered, "%s does not offer it" % path)
+		main.queue_free()
+		await _ticks(1)
+
+
 func test_the_change_ship_page_cycles_and_confirm_swaps_and_resumes() -> void:
 	await _main()
 	main.pause_menu.open()

@@ -52,3 +52,19 @@ func test_a_change_of_ship_is_offered_in_free_flight_only() -> void:
 	assert_false(ShipSwapHost.offered_in(&"free_flight", true), "not in a mission")
 	assert_false(ShipSwapHost.offered_in(&"combat_sandbox", false), "not in the sandbox")
 	assert_false(ShipSwapHost.offered_in(&"tutorial", true))
+
+
+## Every scene but free flight, with or without a mission, keeps the pause menu's change of ship away.
+func test_no_other_scenario_offers_a_change_of_ship() -> void:
+	var others: int = 0
+	for file: String in DirAccess.get_files_at("res://data/scenarios"):
+		if not file.ends_with(".json"):
+			continue
+		var scenario: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/scenarios/" + file))
+		var id := StringName(str(scenario.get("scenario_id", "")))
+		if id == &"free_flight":
+			continue
+		others += 1
+		assert_false(ShipSwapHost.offered_in(id, false), "%s" % id)
+		assert_false(ShipSwapHost.offered_in(id, true), "%s with a mission" % id)
+	assert_gt(others, 5, "the scenario files were found")
