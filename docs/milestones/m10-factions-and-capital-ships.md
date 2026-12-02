@@ -141,6 +141,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q112 | The Sky Serpent flies cone first (2026-11-30) | During T93 the maintainer confirmed that the Sky Serpent's **pointed cone is the bow** (the cockpit) and the round bulb the tail; T39 had built it bulb first. **T93 turns it round**: the reference mapping becomes `-x +z +y`, the canopy goes on the cone, the guns in the pods' pointed fronts, the drive in the twin openings of the pods' blunt tails with the lit orange ports on the bulb. The silhouette is unchanged (the 90 % rule holds); the seeded fight and F1 are rerun and stay on par with the Starfury (the Starfuries win 30 to 70 %). The recipe gains a step: confirm from the stills which end is the bow before building. **And (2026-11-30) the STL's detail is modelled in T93**: the build was a smoothed STL that the silhouettes could not catch, so every part is measured off the STL's own shells (spine ribs, housings, collars, gun boxes, the pods' bores, rails, fittings) within the 40 000-triangle budget, a per-part section check (fuselage, spine, each pod, the wing roots; each IoU >= 0.90) joins the 90 % rule for fighters, the STL's sections go on the sheet, and the fight and F1 are rerun once, after the detail. |
 | Q113 | Fighter review (2026-11-30) | From the review sheets (`references/screenshots/M10 fighter review/`): **the Nial flies bulb first**: the rounded, petalled bulb is its bow and the forked blades its stern (T39 had it reversed; the one still was ambiguous), so the guns, engines, retros, RCS and cockpit move with it and the fight and F1 are rerun (T39's fix round). **The Sentri's thin gold stripes across both wing faces go** (neither the show nor the fan renders have them); the faces stay dark purple-maroon and the gold-framed lattice on the concave edge stays (T38's fix round). **The Sky Serpent keeps the reference model's slim shape** (fuselage 3.55 m wide; the model is slim, the build matches it). |
 | Q114 | Fighter paint review (2026-11-30) | In the showcase the maintainer **approved the Centauri Sentri and the Minbari Nial** as finished. **The Frazi's colours are wrong:** repaint it from its own stills (`references/ship references/narn_frazi/`), confirming the paint reading with the maintainer first (T95). **The Sky Serpent is too dark:** lighten it toward grey (T96). The recipe's section 0 gains a seventh confirm point: the references and the paint read from them, asked for if missing. **Bolt colours (same day):** the Frazi fires white bolts tinted pale green, the Sentri orange-red, the Nial mostly green with a hint of yellow (greener than the Sky Serpent's, which stays); each gun has its own `assets/materials/fighter_bolt_<ship>.tres`, as the bolt's look comes from its material and `bolt_color` tints only the hit flash |
+| Q115 | Civilian hulls to the fighter recipe (2026-12-02) | An independent review (2026-12-02) put the Minbari Flyer at 52 %, the Centauri shuttle 35 %, the EA crew shuttle 65 % and the Kestrel 75 % against `docs/howto-faction-fighter.md`: outlines pass, per-part sections and STL detail do not. **Rework all four to pass, then review every other civilian hull of every faction (the Saturns, Skylark, Narn transport, Brezebel, Bokmai, Panama, construction tender) and the Asimov liner, and fix as needed** (T97). Each STL may be measured into committed numeric tables (no mesh copied), credited in `docs/third-party.md` with licence TBD for the maintainer. Approved paint is kept and re-applied; a before-and-after sheet per hull goes to the maintainer for OK before its commit. Two agents at a time: one builder, one independent reviewer |
 
 ## The hulls
 
@@ -503,6 +504,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T94 | F | Sky Serpent mesh thinned (maintainer 2026-11-30): 34 748 triangles down to 15 000 or fewer with the fidelity kept, and the method in the recipe | T93 | Opus | in progress |
 | T95 | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | in progress |
 | T96 | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | in progress |
+| T97 | F | Civilian hulls rebuilt to the fighter recipe (Q115): the Flyer, Centauri shuttle, EA crew shuttle and Kestrel first, then every other civilian hull and the Asimov reviewed and fixed | T57, T58, T53 | Fable | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2810,3 +2812,21 @@ On top of it:
   #80709C to #A09AAA, the pylon and frames #4C4458 to #6E6A78; the rust cone and pod points, the glows and ports unchanged.
   Paint only (`styles/drazi.py`); the Python test now asks for a light hull. In a `--staged` copy: `test_drazi_sky_serpent.py` 23 (2 skipped),
   `test_drazi_sky_serpent.gd` 7/7. The shared asset is rebuilt.
+
+### M10-T97 Civilian hulls rebuilt to the fighter recipe
+
+- **Goal (maintainer, 2026-12-02, Q115):** every civilian hull passes `docs/howto-faction-fighter.md`'s fidelity steps against its
+  STL. First `minbari_flyer`, `centauri_shuttle`, `ea_shuttle`, `ea_atmo_shuttle` (review 2026-12-02: 52, 35, 65, 75 %; sheets in
+  `references/screenshots/M10-T58 review vs recipe/`); then review and fix the Saturns (3, 4, 8), `skylark_transport`,
+  `narn_transport`, `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`, `ea_construction_tender` and `ea_asimov`.
+- **Pass bar, per hull:** top, side and front IoU >= 0.90 and L/W/H within 10 %; a `SECTION_PLANES` set in the generator through every
+  part seen up close, each plane >= 0.90 (`tools/refview/sections.py`), run by a Python test; a detail checklist from the STL
+  (components >= 0.3 m on small craft, >= 2 m on hulls over 100 m, by region with size, place and count), each item built or waived
+  with a reason, with a per-piece fill check; the shells measured into a committed table and thinned (T94); the triangle budget
+  (Q38); the STL credited in `docs/third-party.md`.
+- **Kept:** the approved paint (Q89, Q90, T57's option C, the others' as built), hardpoints, guns and their bores, thrusters, docking
+  ports, the wing folds (Q99), the bay clearances (T70, Q99), mass from the full table, ShipSpecs and catalogue entries.
+- **Process:** one builder and one independent reviewer at a time; the builder stops before committing; the reviewer checks the
+  side-by-sides against the checklist; the maintainer OKs a before-and-after sheet; then the commit. The results go in a fixed list here.
+- **Done when:** every hull above passes the bar (or a waiver is the maintainer's), the touched tests pass in a `--staged` copy,
+  `docs/assets-civilian.md` is updated, and the maintainer confirms.
