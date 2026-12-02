@@ -415,7 +415,7 @@ drawn by `layouts.sky_serpent()`. Outputs: `drazi_sky_serpent.glb`, its four map
 `pool`), parked in `ship_showcase`'s row 5 behind the Nials, `heavy_fighter_death`. No carrier launches it yet (the Stormfalcon's
 launches are T17).
 
-- **Reference.** `references/Drazi_Sky_serpant_fighter_50m.stl` at 19.12 m (Q106: the file name's 50 m is stale), mapping
+- **Reference.** `references/Drazi_Sky_serpant_fighter_19m.stl` at 19.12 m (Q106), mapping
   `--right=-x --up=+z --aft=+y`, **the bow at the pointed cone** (Q112: the maintainer's stills fly it cone first; T39 had it bulb
   first, `+x +z -y`). The authored frame is the reference's ship frame: the cone's tip at z = 0, +z aft, x and y on its box centre;
   `manifest.centroid_offset` is (0, 0.678, 9.49).
@@ -434,7 +434,7 @@ launches are T17).
   inside another shell. 14 658 triangles (34 748 at T93): the lofts 33 328 to 13 238, the 62 fittings unchanged (1 420); the gun
   bores (2026-11-30) brought it to 14 850. The burial tests, collision boxes, mass and frame stay the full table's (`placed_parts`).
 - **Fidelity (the 90 % rule).** Silhouettes: top 0.994, side 0.987, front 0.966; length 0.999, width 0.997, height 1.000 of the
-  model's (`.venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_50m.stl drazi_sky_serpent --length
+  model's (`.venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_19m.stl drazi_sky_serpent --length
   19.12 --right=-x --up=+z --aft=+y`). **Sections per part** (`SECTION_PLANES`, 4 cm pixels, each IoU >= 0.90, checked by the
   Python test): the fuselage at 17 stations (0.92 to 0.995), the spine (0.984), each pod kind at four stations (0.95 to 0.99), the
   wing root (0.986) and wing (0.991), the pylon (0.97). Thinned (T94): silhouettes 0.994, 0.989, 0.968; sections 0.916 to 0.993,

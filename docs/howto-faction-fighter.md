@@ -145,7 +145,7 @@ asset builds and `--import`, `scripts/godot_lock.sh read --` for tests and harne
 ```
 # build one asset, then the 90 % compare (STL, axes and length from docs/assets-capital.md)
 scripts/godot_lock.sh write -- python3 -m tools.procgen build drazi_sky_serpent --out assets/generated
-.venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_50m.stl drazi_sky_serpent \
+.venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_19m.stl drazi_sky_serpent \
     --length 19.12 --right=-x --up=+z --aft=+y
 # shots for the visual sheet and video memory (usage in the script's header)
 scripts/godot_lock.sh read --gpu -- scripts/model_sheet.sh <out_dir> <shot> ...

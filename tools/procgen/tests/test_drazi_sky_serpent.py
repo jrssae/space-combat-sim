@@ -29,7 +29,7 @@ from tools.procgen.styles.drazi import DRAZI, LILAC, RUST, TIP_GLOW_SRGB
 from tools.procgen.styles.ea_civilian import lin
 
 REPO = Path(__file__).resolve().parents[3]
-REFERENCE_STL = REPO / "references" / "Drazi_Sky_serpant_fighter_50m.stl"  # gitignored; the file name's 50 m is stale (Q106)
+REFERENCE_STL = REPO / "references" / "Drazi_Sky_serpant_fighter_19m.stl"  # gitignored; 19.12 m (Q106)
 SMALL = {"atlas_px": 512, "spacing": 0.12}
 PILOT_TERMS = {
     "sway_left", "sway_right", "heave_up", "heave_down", "pitch_up", "pitch_down",

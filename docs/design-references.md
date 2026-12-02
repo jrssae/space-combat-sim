@@ -1475,7 +1475,7 @@ Every `refview` call below is `.venv/bin/python3 -I tools/refview/refview.py ref
 
 ### Drazi Sky Serpent heavy fighter (`drazi_sky_serpent`, T39)
 
-- **Reference.** `Drazi_Sky_serpant_fighter_50m.stl` (19.12 m, Q106; the name's 50 m is stale), mapping `--right=-x --up=+z --aft=+y`
+- **Reference.** `Drazi_Sky_serpant_fighter_19m.stl` (19.12 m, Q106), mapping `--right=-x --up=+z --aft=+y`
   (the bow at the pointed cone, Q112), 19.12 m. Box 13.1 m wide, 4.7 m tall. Show: the maintainer's stills in
   `references/ship references/drazi_sky_serpent/` (sources in its `SOURCES.md`).
 - **Shape.** A long fuselage (about 4 m across) from a **pointed cone at the bow** (the cockpit, spikes reaching forward) to a

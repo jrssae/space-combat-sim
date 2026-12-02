@@ -5,8 +5,8 @@ Composition only: parts from ``parts/sky_serpent.py`` (and the Sentri's span lof
 the Drazi texture pack (``styles/drazi.SKY_SERPENT``), the plating drawn by ``layouts.sky_serpent()``, and every output derived
 from the placed parts by the faction fighters' shared writer (``faction_fighter``), so the mesh, the OBJ, the hardpoints and the chunks agree by construction.
 
-The shape is the reference model's (``references/Drazi_Sky_serpant_fighter_50m.stl`` at 19.12 m, Q106: the file name's 50 m is
-stale; never committed), held to the 90 % rule. Its pointed cone is the bow and the round bulb the tail (the maintainer, Q112; T39
+The shape is the reference model's (``references/Drazi_Sky_serpant_fighter_19m.stl`` at 19.12 m, Q106;
+never committed), held to the 90 % rule. Its pointed cone is the bow and the round bulb the tail (the maintainer, Q112; T39
 had them the other way round). Authored frame, metres: the reference's ship frame, the cone's tip at z = 0 and +z aft (Godot's -Z
 forward), x and y on the reference's box centre:
 
