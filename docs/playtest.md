@@ -1626,3 +1626,17 @@ too quiet or right, against the engines (the bed the rest sits on).
       the keyboard) steps to the next subsystem, keeps stepping every 0.5 s while held, and goes back to the whole ship after the
       last; key 9 steps once. A quick tap of X still auto-tracks (now on the release), and a long hold with no capital targeted does
       nothing. During a gate jump or docking run the hold of X is still the 1 s abort and never steps. L3 is free look only. `set targeting.subsystem next|whole|<key>` does the same from the console.
+
+## Play-testing the free-flight ship choice (M10-T98)
+
+- [ ] **(H) The Free flight page:** its first row reads `Ship: Starfury`; A (or Enter, or a click) steps to `Ship: EA crew shuttle`
+      and back. The right panel shows the chosen ship's green wireframe turning at the target menu's pace, its name above and the
+      free-flight text below, and changes at once on each press. Leave and come back: the page remembers the ship.
+- [ ] **(H) Flying it:** Start with the shuttle chosen: you launch in the crew shuttle (camera, HUD and cockpit sit right, it handles
+      as a shuttle, no guns). Die (`kill player`) or press Back: you respawn in the shuttle. With the Starfury chosen, everything is
+      as before.
+- [ ] **(H) Change ship in the pause menu:** in free flight only (not in a mission or the sandbox) the pause menu has Change ship
+      after Restart. Its page has the same Ship row and turning wireframe, Confirm and Back. Confirm while flying fast and turning:
+      the menu closes onto the new ship at the same place, heading, speed and spin, with a full hull; the camera, HUD, target and
+      radar follow it, your wing keeps forming on you, traffic and encounters carry on, and raiders that were after you turn on the
+      new ship. Later respawns and Restart fly the new ship. `state ship_choice` shows it.

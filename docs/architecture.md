@@ -4348,6 +4348,17 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
   `title`, else the id made readable, and `briefing`). Civilian escort is the one shipped mission; with none the page says "No missions yet".
 - **Free flight.** `encounters` lives in `Game`'s request (true when any of free flight's three switches is on, M8-T28; `play` and boot keep it
   off); T17 (§18.12) added the setting and a fresh session seed for each menu start. Restart is `Game.restart()`: the request that started the run, else the scenario setting.
+- **Ship choice (M10-T98, Q116).** The Free flight page's first row, `Ship: <name>`, steps through `FreeFlightShips.SHIPS` (the
+  Starfury, then the EA crew shuttle; a new ship is one line there) and keeps each press in `free_flight_ship` (a saved id not in
+  the list flies the Starfury). The right panel is `ShipPicker.panel`: the ship's name, its turning `ShipWireView` (the target
+  menu's `WirePreview`, so the same turn; an `ObjectivesPanel` line with a `view`) and the free-flight text. The request carries
+  the hull (`make_request(..., ship)`, `Main.player_ship` over the scenario's `player.type`); respawns reset that hull. In free
+  flight only (`ShipSwapHost.offered_in`), the pause menu adds Change ship after Restart: the same picker on `ShipChangeScreen`,
+  Confirm and Back. Confirm (`ShipSwapHost.swap_to`, console `changeship`) keeps the setting and the request's ship (so Restart
+  flies it), takes the old hull out of the tree and frees it, builds the new one through `Main.build_player` at the same pose,
+  velocity and spin with a full hull, and turns the camera, HUD screens, World focus, flight reference, wing lead, destruction
+  and wave directors, sounds and the AI think rate to it; AI ships that had the old hull targeted select the new one on the next
+  running tick. Refused while dead or while an autopilot or launch holds the controls. Provider `ship_choice`.
 - **Loading.** Leaving the loading screen mid-load collects the threaded request; a failed load is collected too. `Game` refuses a scene
   it cannot build instead of failing on a null.
 - **Sky.** The front end's camera has the rig's far plane (50 km): the sky sphere is 20 km across and a default far plane clips the stars.

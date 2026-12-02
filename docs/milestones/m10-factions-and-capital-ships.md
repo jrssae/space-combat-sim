@@ -2866,6 +2866,22 @@ On top of it:
   in-place swap keeping position, facing and velocity; the debug console can read the choice (provider or
   `state`), and `info.md` lists any new command; the recipe step is in; touched tests pass in a `--staged` copy; a real-renderer
   screenshot of the page with each ship and of a swap from the pause menu; the maintainer confirms.
+- **Done (2026-12-02, awaiting the maintainer's confirmation):** `FreeFlightShips` (`src/game/free_flight_ships.gd`) holds the list
+  (one line a ship) and the `free_flight_ship` setting's fallback; `ShipPicker` is the shared `Ship: <name>` row and right panel,
+  whose `ShipWireView` puts the target menu's `WirePreview` in the menu panel (an `ObjectivesPanel` line with a `view`). The Free
+  flight page and the pause menu's `ShipChangeScreen` (Change ship after Restart, free flight only) both use it. The request
+  carries `ship` (`Main.player_ship`); `ShipSwapHost` does the in-place swap through `Main.build_player`/`adopt_player`: the old
+  hull leaves the tree and is freed, the new one takes its pose, velocity, spin, assist and lights with a full hull, and the camera,
+  HUD screens, World focus, flight reference, wing lead, destruction and wave directors, sounds and AI think rate follow; AI ships
+  that had the old hull selected select the new one on the next running tick, and the player's own target is kept. The swap also
+  writes the run's request, so Restart and respawns fly the new ship. Refused while dead or while an autopilot or launch holds the
+  controls. Console: `freeflight [open|next|start]` (front end), `changeship [status|open|<ship>]` and provider `ship_choice`
+  (in flight). Recipe step 11 added to `docs/howto-faction-fighter.md` §2 (the maintainer's confirmation stays last, now 12).
+  Tests: `test_free_flight_ships.gd`, `test_ship_choice.gd` (new), and the request tests in `test_game_flow.gd`; the pause and
+  front-end tests step past the new rows. In the `--staged` copy 295 of 295 GUT tests pass across 19 files (the touched ones, the
+  pause, front-end, boot, menu, debrief, console-list, settings and audio files). Real renderer (RX 6950 XT, forward_plus, 60 fps):
+  `references/screenshots/M10-T98 free flight ship choice/` shows the page with each ship (two shots a second apart, turning),
+  free flight in the shuttle, the pause page and the swap at 36 m/s (speed and position unchanged across it).
 
 ### M10-T99 The capital-ship recipe
 
