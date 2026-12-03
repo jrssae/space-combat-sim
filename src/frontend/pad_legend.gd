@@ -27,6 +27,8 @@ const ACTION_LABELS: Dictionary = {
 	&"pitch_down": "Pitch", &"pitch_up": "Pitch", &"yaw_left": "Yaw", &"yaw_right": "Yaw",
 	&"strafe_left": "Strafe", &"strafe_right": "Strafe", &"strafe_down": "Strafe", &"strafe_up": "Strafe",
 	&"roll_left": "Roll", &"roll_right": "Roll",
+	&"roll_left_climb": "Roll left and climb", &"roll_right_climb": "Roll right and climb",
+	&"roll_left_dive": "Roll left and dive", &"roll_right_dive": "Roll right and dive",
 	&"target_next": "Target / target menu", &"target_prev": "Previous target", &"target_ahead": "Target ahead",
 	&"target_cycle": "Target / target menu", &"weapon_next": "Next weapon", &"fire": "Fire",
 	&"toggle_flight_assist": "Flight assist", &"brake": "Brake", &"toggle_camera": "Camera", &"reset_ship": "Reset ship",

@@ -35,30 +35,33 @@ const KEYBOARD_ONLY: Array[StringName] = [
 	&"debug_toggle_overlay", &"target_ahead", &"target_prev", &"screenshot",
 	&"wing_attack", &"wing_form", &"wing_engage", &"wing_cover", &"roll_left", &"roll_right", &"target_next",
 	&"wing_dock", &"wing_form_hold", &"wing_hold", &"subsystem_next",
+	&"roll_left_climb", &"roll_right_climb", &"roll_left_dive", &"roll_right_dive",
 ]
 
-# Keyboard layout B (architecture §6.1, M3-T01): every flight key under the left hand, because the right hand flies the
-# mouse. action -> physical keys in event order (an action not listed has none). The mouse flies pitch and yaw, so those
-# have no keys; target_prev is the wheel and target_ahead the hold of B / Mouse 2, so neither has a key. Keys 1-4 give the
-# wing orders (M3-T07). Ctrl, Alt, the rest of the number row and ` are unbound (Alt frees the mouse, ` is the console).
+# The left-hand keyboard (architecture §6.1; layout B of M3-T01, remapped by M10-T104, Q125): every flight key under the left
+# hand, because the right hand flies the mouse. action -> physical keys in event order (an action not listed has none). The
+# mouse flies pitch and yaw, so those have no keys; target_prev is the wheel and target_ahead has no key. Q/E and Z/C roll while
+# climbing and diving; the plain roll actions have no key. Keys 1-4 give the wing orders (M3-T07). Alt, the rest of the number
+# row and ` are unbound (Alt frees the mouse, ` is the console).
 const KEYS_B: Dictionary = {
-	&"main_left": [KEY_Q, KEY_W],
-	&"main_right": [KEY_E, KEY_W],
-	&"retro_left": [KEY_A, KEY_S],
-	&"retro_right": [KEY_D, KEY_S],
-	&"strafe_up": [KEY_R],
-	&"strafe_down": [KEY_F],
-	&"strafe_left": [KEY_Z],
-	&"strafe_right": [KEY_C],
-	&"roll_left": [KEY_CAPSLOCK],
-	&"roll_right": [KEY_G],
+	&"main_left": [KEY_W],
+	&"main_right": [KEY_W],
+	&"retro_left": [KEY_S],
+	&"retro_right": [KEY_S],
+	&"strafe_up": [KEY_SPACE],
+	&"strafe_down": [KEY_CTRL],
+	&"strafe_left": [KEY_A],
+	&"strafe_right": [KEY_D],
+	&"roll_left_climb": [KEY_Q],
+	&"roll_right_climb": [KEY_E],
+	&"roll_left_dive": [KEY_Z],
+	&"roll_right_dive": [KEY_C],
 	&"brake": [KEY_X],
-	&"autotrack": [KEY_SHIFT],
-	&"fire": [KEY_SPACE],
+	&"autotrack": [KEY_TAB],
 	&"weapon_next": [KEY_V],
-	&"target_next": [KEY_B],
-	&"toggle_flight_assist": [KEY_T],
-	&"toggle_camera": [KEY_TAB],
+	&"target_next": [KEY_T],
+	&"toggle_flight_assist": [KEY_R],
+	&"toggle_camera": [KEY_G],
 	&"pause": [KEY_ESCAPE],
 	&"reset_ship": [KEY_BACKSPACE],
 	&"screenshot": [KEY_N, KEY_PRINT],
@@ -71,7 +74,7 @@ const KEYS_B: Dictionary = {
 	&"wing_dock": [KEY_6],
 	&"wing_form_hold": [KEY_7],
 	&"wing_hold": [KEY_8],
-	&"comms_menu": [KEY_CTRL],
+	&"comms_menu": [KEY_F],
 	&"subsystem_next": [KEY_9],  # a direct cycle of the targeted capital's subsystems; X's long press does it on the pad (M10-T18)
 }
 
@@ -85,7 +88,7 @@ const MOUSE_B: Dictionary = {
 }
 
 # The left block of a US keyboard: the 1-5, Q-T, A-G and Z-B columns, Shift, Caps Lock, Tab, Space and Ctrl. The number keys
-# are the wing orders (M3-T07), Ctrl the comms menu (M5-T07).
+# are the wing orders (M3-T07), F the comms menu (M10-T104).
 const LEFT_BLOCK: Array[Key] = [
 	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5,
 	KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B,
@@ -151,13 +154,13 @@ func test_only_standard_sdl_indices_and_any_device() -> void:
 
 
 func test_every_action_is_reachable_from_somewhere() -> void:
-	# Layout B leaves the mouse wheel (target_prev) and a held B / Mouse 2 (target_ahead) to cover two actions that have no
-	# event of their own; pitch and yaw keep their pad bindings and the mouse's motion.
-	var eventless: Array[StringName] = [&"target_ahead", &"target_prev"]
+	# The mouse wheel covers target_prev and the target menu target_ahead; the right stick's diagonals and the banked-roll keys
+	# cover the plain roll actions (M10-T104). Pitch and yaw keep their pad bindings and the mouse's motion.
+	var eventless: Array[StringName] = [&"target_ahead", &"target_prev", &"roll_left", &"roll_right"]
 	for action: StringName in InputAdapter.ACTIONS:
 		var count: int = InputMap.action_get_events(action).size()
 		if eventless.has(action):
-			assert_eq(count, 0, "%s: no key, no pad button (the wheel and the B hold reach it)" % action)
+			assert_eq(count, 0, "%s: no key, no pad button (reached another way)" % action)
 		else:
 			assert_gt(count, 0, "%s has a binding" % action)
 
@@ -212,13 +215,27 @@ func test_console_key_is_never_bound() -> void:
 
 
 func test_both_sides_keys() -> void:
-	# Pods by position: the left key of a row drives the left pod, the right key the right pod, the middle key both.
+	# W and S fire both pods of a pair; the single-pod keys went with M10-T104 (Q125), so Q, E, A and D drive no pod.
 	assert_true(_has_key(&"main_right", KEY_W) and _has_key(&"main_left", KEY_W), "W = both mains")
 	assert_true(_has_key(&"retro_right", KEY_S) and _has_key(&"retro_left", KEY_S), "S = both retros")
-	assert_true(_has_key(&"main_left", KEY_Q) and _has_key(&"main_right", KEY_E), "Q / E = left / right main")
-	assert_true(_has_key(&"retro_left", KEY_A) and _has_key(&"retro_right", KEY_D), "A / D = left / right retro")
-	assert_false(_has_key(&"main_right", KEY_Q) or _has_key(&"main_left", KEY_E), "Q and E each drive one pod")
-	assert_false(_has_key(&"retro_right", KEY_A) or _has_key(&"retro_left", KEY_D), "A and D each drive one pod")
+	for action: StringName in [&"main_left", &"main_right", &"retro_left", &"retro_right"]:
+		for key: Key in [KEY_Q, KEY_E, KEY_A, KEY_D]:
+			assert_false(_has_key(action, key), "%s: no single-pod key %s" % [action, OS.get_keycode_string(key)])
+
+
+func test_no_key_does_two_things_in_flight() -> void:
+	# M10-T104: every key and mouse button of a flight action belongs to that action alone (W and S drive a pod pair: one thing).
+	var pairs: Array = [[&"main_left", &"main_right"], [&"retro_left", &"retro_right"]]
+	var owner: Dictionary = {}
+	for action: StringName in InputAdapter.ACTIONS:
+		for event: InputEvent in InputMap.action_get_events(action):
+			var id: String = ControlProfile.descriptor_of(event)
+			if id.begins_with("pad:"):
+				continue
+			if owner.has(id):
+				var shared: bool = pairs.has([owner[id], action]) or pairs.has([action, owner[id]])
+				assert_true(shared, "%s drives %s and %s" % [id, owner[id], action])
+			owner[id] = action
 
 
 func test_trigger_deadzone() -> void:
@@ -236,7 +253,8 @@ func test_the_right_stick_pitches_and_yaws_and_the_dpad_sides_are_lights_and_fre
 		assert_false(_has_pad_button(action), "%s: no pad button" % action)
 		for event: InputEvent in InputMap.action_get_events(action):
 			assert_false(event is InputEventJoypadMotion, "%s: no stick axis" % action)
-	assert_true(_has_key(&"roll_left", KEY_CAPSLOCK) and _has_key(&"roll_right", KEY_G), "Caps Lock / G roll (left hand)")
+	assert_eq(InputMap.action_get_events(&"roll_left").size() + InputMap.action_get_events(&"roll_right").size(), 0,
+			"no plain roll key: Q/E and Z/C roll with pitch (M10-T104)")
 	assert_eq(_actions_on_button(JOY_BUTTON_DPAD_LEFT), [&"toggle_running_lights"] as Array[StringName], "D-pad Left: the lights")
 	assert_eq(_actions_on_button(JOY_BUTTON_DPAD_RIGHT), [&"comms_menu"] as Array[StringName], "D-pad Right: the comms menu (M5-T07)")
 
@@ -247,7 +265,7 @@ func test_pad_b_cycles_targets_and_dpad_up_toggles_assist() -> void:
 	assert_false(InputAdapter.EDGE_ACTIONS.has(&"target_cycle"), "a tap-or-hold button: the tap fires on release")
 	assert_false(InputAdapter.EDGE_ACTIONS.has(&"target_next"), "and so is target_next")
 	assert_true(InputAdapter.EDGE_ACTIONS.has(&"target_ahead"), "an event bound to target_ahead stays a press edge")
-	assert_true(_has_key(&"target_next", KEY_B), "keyboard B: the same tap and hold")
+	assert_true(_has_key(&"target_next", KEY_T), "keyboard T: the same tap and hold (M10-T104)")
 	assert_eq(InputMap.action_get_events(&"target_ahead").size(), 0, "nearest the nose stays an action, unbound (M5-T25)")
 	assert_true(_has_mouse(&"target_next", MOUSE_BUTTON_RIGHT), "and so does Mouse 2")
 	assert_false(_has_pad_button(&"target_next"), "the pad targets with target_cycle")

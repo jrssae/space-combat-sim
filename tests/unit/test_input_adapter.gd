@@ -124,16 +124,46 @@ func test_the_right_stick_drives_one_axis_at_a_time_inside_its_radial_deadzone()
 
 func test_the_roll_keys_add_to_the_sticks_roll() -> void:
 	adapter.stick_deadzone = 0.0
-	source.hold(InputAdapter.ROLL_LEFT)  # Caps Lock
+	source.hold(InputAdapter.ROLL_LEFT)  # unbound by default since M10-T104; a profile may bind it
 	assert_eq(adapter.sample(source, DT).flight.rot, Vector3(0.0, 0.0, -1.0), "full roll from the first tick")
 	source.release_all()
-	source.hold(InputAdapter.ROLL_RIGHT)  # G
+	source.hold(InputAdapter.ROLL_RIGHT)
 	source.hold(InputAdapter.YAW_RIGHT, 0.5)
 	source.hold(InputAdapter.PITCH_UP, 0.5)  # up-right diagonal: roll right too
 	assert_eq(adapter.sample(source, DT).flight.rot.z, 1.0, "clamped at full")
 	source.release(InputAdapter.ROLL_RIGHT)
 	source.hold(InputAdapter.ROLL_LEFT)
 	assert_almost_eq(adapter.sample(source, DT).flight.rot.z, pow(sqrt(0.5), 1.5) - 1.0, 1e-6, "the key against the stick")
+
+
+func test_the_banked_roll_keys_roll_and_pitch_together() -> void:
+	# M10-T104 (Q125): Q/E roll left/right while climbing, Z/C while diving; full roll, BANK_PITCH of pitch.
+	var cases: Dictionary = {
+		InputAdapter.ROLL_LEFT_CLIMB: Vector3(InputAdapter.BANK_PITCH, 0.0, -1.0),
+		InputAdapter.ROLL_RIGHT_CLIMB: Vector3(InputAdapter.BANK_PITCH, 0.0, 1.0),
+		InputAdapter.ROLL_LEFT_DIVE: Vector3(-InputAdapter.BANK_PITCH, 0.0, -1.0),
+		InputAdapter.ROLL_RIGHT_DIVE: Vector3(-InputAdapter.BANK_PITCH, 0.0, 1.0),
+	}
+	for action: StringName in cases:
+		source.release_all()
+		source.hold(action)
+		assert_eq(adapter.sample(source, DT).flight.rot, cases[action], String(action))
+	assert_gt(InputAdapter.BANK_PITCH, 0.0)
+	assert_lt(InputAdapter.BANK_PITCH, 1.0, "less pitch than roll: a bank, not a loop")
+
+
+func test_the_banked_roll_keys_combine_and_clamp() -> void:
+	source.hold(InputAdapter.ROLL_LEFT_CLIMB)
+	source.hold(InputAdapter.ROLL_RIGHT_CLIMB)
+	assert_eq(adapter.sample(source, DT).flight.rot, Vector3(InputAdapter.BANK_PITCH, 0.0, 0.0), "Q and E: the rolls cancel, one climb")
+	source.release_all()
+	source.hold(InputAdapter.ROLL_LEFT_CLIMB)
+	source.hold(InputAdapter.ROLL_LEFT_DIVE)
+	assert_eq(adapter.sample(source, DT).flight.rot, Vector3(0.0, 0.0, -1.0), "Q and Z: the pitches cancel, roll clamped at full")
+	source.release_all()
+	adapter.invert_y = true
+	source.hold(InputAdapter.ROLL_RIGHT_CLIMB)
+	assert_eq(adapter.sample(source, DT).flight.rot.x, InputAdapter.BANK_PITCH, "invert_y leaves the keys alone: E climbs")
 
 
 func test_invert_y_flips_only_the_sticks_pitch() -> void:

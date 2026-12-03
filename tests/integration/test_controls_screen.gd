@@ -416,12 +416,12 @@ func test_unbind_removes_one_binding() -> void:
 	await _open_controls()
 	await _walk_to("Fire:")
 	await _pad(&"ui_accept")
-	await _walk_to("Unbind Key Space")
+	await _walk_to("Unbind Mouse left")
 	await _pad(&"ui_accept")
 	var left: PackedStringArray = _bindings(InputAdapter.FIRE)
-	assert_does_not_have(left, "key:Space")
+	assert_does_not_have(left, "mouse:1")
 	assert_has(left, "pad:button:0")
-	assert_string_contains(screen.status(), "Unbound Key Space from Fire")
+	assert_string_contains(screen.status(), "Unbound Mouse left from Fire")
 	assert_eq(screen.current_view(), ControlsScreen.View.ACTION)
 
 

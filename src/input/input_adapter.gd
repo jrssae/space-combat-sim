@@ -5,8 +5,9 @@ extends RefCounted
 ##
 ## Layout (§6.1, M3-T15): the right stick flies three axes by direction, read as one vector with a radial deadzone and
 ## expo: straight up or down pitches, straight left or right yaws, the four diagonals roll toward the side the stick leans
-## (`split_stick`). The roll keys (Caps Lock, G) add to its roll. The target buttons (B on the pad, `target_cycle`; B on the
-## keyboard and Mouse 2, `target_next`) are tap = the nearest enemy, or the 2nd nearest when the nearest is selected
+## (`split_stick`). The roll actions (unbound by default) and the banked-roll keys (Q/E roll while climbing, Z/C while
+## diving, M10-T104) add to it. The target buttons (B on the pad, `target_cycle`; T on the keyboard and Mouse 2,
+## `target_next`) are tap = the nearest enemy, or the 2nd nearest when the nearest is selected
 ## (`CombatCommand.target_nearest`), hold = open the target menu (`UiCommand.target_menu_open`, M5-T25); the mouse wheel still
 ## cycles every target. D-pad Up toggles flight assist. The mouse is pitch (Y) and yaw (X): its speed, smoothed over a few
 ## ticks, is the rate command. Holding
@@ -15,10 +16,11 @@ extends RefCounted
 ##
 ## The keyboard (layout B) is all under the left hand because the right hand flies the mouse: this class sees only action
 ## names, so which key drives which action is project.godot's and the control profile's business. Two keys drive a pair
-## of actions at once (W = both main pods, S = both retro pods), which needs nothing here: each pod reads its own action.
+## of actions at once (W = both main pods, S = both retro pods), which needs nothing here: each pod reads its own action. A
+## banked-roll key is one action that rolls and pitches together (`BANK_PITCH`).
 ## The mouse side buttons are bound like any other (Mouse 4 `autotrack`, Mouse 5 `weapon_next`). Keys 1-4 are the wing orders
 ## (attack my target, form on me, engage at will, cover me; M3-T07), press edges in `UiCommand` for `Main` to pass on. D-pad Left
-## and key 5 switch the running lights (M3-T27). D-pad Right and Ctrl open the comms menu (M5-T07), a radial menu (T46) that
+## and key 5 switch the running lights (M3-T27). D-pad Right and F open the comms menu (M5-T07), a radial menu (T46) that
 ## pauses the game: while it is open the left stick, A and B belong to the menu (below), so no flight action fires. X (auto-track) is
 ## also the interaction button (M7-T27, `HoldInteract`): while the selected target offers an interaction (`interaction_offered`, set
 ## by `Main`: a gate's jump, a bay's placeholder) a tap still toggles auto-track and a 2 s hold gives `UiCommand.interact`, with
@@ -45,6 +47,11 @@ const STRAFE_DOWN := &"strafe_down"
 const STRAFE_UP := &"strafe_up"
 const ROLL_LEFT := &"roll_left"
 const ROLL_RIGHT := &"roll_right"
+## The banked-roll keys (M10-T104, Q125): each rolls one way and pitches the nose up (climb) or down (dive) at once.
+const ROLL_LEFT_CLIMB := &"roll_left_climb"
+const ROLL_RIGHT_CLIMB := &"roll_right_climb"
+const ROLL_LEFT_DIVE := &"roll_left_dive"
+const ROLL_RIGHT_DIVE := &"roll_right_dive"
 const TARGET_NEXT := &"target_next"
 const WEAPON_NEXT := &"weapon_next"
 const TARGET_AHEAD := &"target_ahead"
@@ -88,8 +95,9 @@ const RADIAL_ENTRIES: Array[StringName] = [&"radial_entry_1", &"radial_entry_2",
 ## Every action the game reads; project.godot must declare each one (tests/unit/test_input_map.gd).
 const ACTIONS: Array[StringName] = [
 	MAIN_RIGHT, MAIN_LEFT, RETRO_RIGHT, RETRO_LEFT, PITCH_DOWN, PITCH_UP, YAW_LEFT, YAW_RIGHT,
-	STRAFE_LEFT, STRAFE_RIGHT, STRAFE_DOWN, STRAFE_UP, ROLL_LEFT, ROLL_RIGHT, TARGET_NEXT, WEAPON_NEXT,
-	TARGET_AHEAD, FIRE, TOGGLE_ASSIST, BRAKE, TOGGLE_CAMERA, RESET_SHIP, PAUSE, TOGGLE_OVERLAY,
+	STRAFE_LEFT, STRAFE_RIGHT, STRAFE_DOWN, STRAFE_UP, ROLL_LEFT, ROLL_RIGHT, ROLL_LEFT_CLIMB, ROLL_RIGHT_CLIMB,
+	ROLL_LEFT_DIVE, ROLL_RIGHT_DIVE, TARGET_NEXT, WEAPON_NEXT, TARGET_AHEAD, FIRE, TOGGLE_ASSIST, BRAKE, TOGGLE_CAMERA,
+	RESET_SHIP, PAUSE, TOGGLE_OVERLAY,
 	TARGET_PREV, AUTOTRACK, CAMERA_LOOK, SCREENSHOT, WING_ATTACK, WING_FORM, WING_ENGAGE, WING_COVER, TARGET_CYCLE,
 	TOGGLE_RUNNING_LIGHTS, COMMS_MENU, WING_DOCK, WING_FORM_HOLD, WING_HOLD, SUBSYSTEM_NEXT,
 ]
@@ -116,6 +124,9 @@ const MOUSE_SMOOTHING := 0.4
 ## Half-width of the right stick's pitch and yaw sectors, degrees from straight up/down and left/right; the diagonals
 ## between them roll (`split_stick`).
 const STICK_SECTOR_HALF_DEG := 22.5
+## How hard a banked-roll key pitches, against its full roll: half, so the nose climbs or dives through the turn without
+## out-turning the roll (M10-T104).
+const BANK_PITCH := 0.5
 ## The tap-or-hold target buttons: a tap picks the nearest enemy, a hold opens the target menu.
 const TAP_HOLD: Array[StringName] = [TARGET_NEXT, TARGET_CYCLE]
 # Where the comms key's own (keyboard) edge is remembered while a radial menu is open.
@@ -129,7 +140,7 @@ const _HOLD_EPS := 1e-6
 
 var stick_deadzone: float = 0.15
 var invert_y: bool = false
-## `target_next` (keyboard B, Mouse 2) and `target_cycle` (pad B) are tap-or-hold buttons, on separate timers: released
+## `target_next` (keyboard T, Mouse 2) and `target_cycle` (pad B) are tap-or-hold buttons, on separate timers: released
 ## sooner than this they give the tap on the release; held this long they give the hold once, as the threshold is crossed,
 ## and the release then gives nothing, so a hold never also taps and never repeats (`Settings.target_hold_s`).
 var target_hold_s: float = TARGET_HOLD_S:
@@ -223,8 +234,9 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 		stick = Vector3.ZERO
 	var pitch: float = -stick.x if invert_y else stick.x
 	var mouse_pitch: float = -mouse_turn.y if invert_y else mouse_turn.y
-	var key_roll: float = (1.0 if source.is_pressed(ROLL_RIGHT) else 0.0) - (1.0 if source.is_pressed(ROLL_LEFT) else 0.0)
-	flight.rot = Vector3(clampf(pitch + mouse_pitch, -1.0, 1.0), clampf(stick.y + mouse_turn.x, -1.0, 1.0),
+	var bank: Vector2 = banked_roll(source)
+	var key_roll: float = _held(source, ROLL_RIGHT) - _held(source, ROLL_LEFT) + bank.y
+	flight.rot = Vector3(clampf(pitch + mouse_pitch + bank.x, -1.0, 1.0), clampf(stick.y + mouse_turn.x, -1.0, 1.0),
 			clampf(stick.z + key_roll, -1.0, 1.0))
 	flight.brake = source.is_pressed(BRAKE)
 
@@ -325,7 +337,7 @@ func sample_radial(source: InputSource, dt: float) -> UiCommand:
 	var cmd := PilotCommand.new()
 	var ui: UiCommand = cmd.ui
 	ui.pause = source.is_pressed(PAUSE) and not bool(_prev_pressed.get(PAUSE, false))
-	# Ctrl closes the comms menu again (the target menu ignores it); D-pad Right, the pad's comms button, does not.
+	# F closes the comms menu again (the target menu ignores it); D-pad Right, the pad's comms button, does not.
 	var comms_key: bool = source.is_key_pressed(COMMS_MENU)
 	ui.comms_open = comms_key and not bool(_prev_pressed.get(_COMMS_KEY, false))
 	_prev_pressed[_COMMS_KEY] = comms_key
@@ -378,6 +390,20 @@ func reset() -> void:
 		_disarm(button)
 	hold.reset()
 	console_hold_s = 0.0
+
+
+## The banked-roll keys held now, as (pitch, roll): full roll toward the key's side, `BANK_PITCH` up for the climbing pair and
+## down for the diving pair, each clamped. Not flipped by `invert_y`: the keys name the way the nose goes.
+static func banked_roll(source: InputSource) -> Vector2:
+	var roll: float = _held(source, ROLL_RIGHT_CLIMB) + _held(source, ROLL_RIGHT_DIVE) \
+			- _held(source, ROLL_LEFT_CLIMB) - _held(source, ROLL_LEFT_DIVE)
+	var climb: float = maxf(_held(source, ROLL_LEFT_CLIMB), _held(source, ROLL_RIGHT_CLIMB))
+	var dive: float = maxf(_held(source, ROLL_LEFT_DIVE), _held(source, ROLL_RIGHT_DIVE))
+	return Vector2((climb - dive) * BANK_PITCH, clampf(roll, -1.0, 1.0))
+
+
+static func _held(source: InputSource, action: StringName) -> float:
+	return 1.0 if source.is_pressed(action) else 0.0
 
 
 # The left stick alone (no strafe keys), past the deadzone: what the radial menus point with.

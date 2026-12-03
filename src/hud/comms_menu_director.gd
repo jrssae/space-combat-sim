@@ -3,7 +3,7 @@ extends Node
 ## Runs the comms menu in flight (architecture §18.22, M5-T46): a thin node around the pure `CommsMenu` and a `RadialMenuView`,
 ## the same ring, side and focus pull as the target menu. D-pad Right opens it and pauses the game; the pad then belongs to
 ## the menu (`InputAdapter.sample_radial`) until an order is sent (the stick and A, or the D-pad or a numbered key by the entry's
-## place, M8-T24), B backs out of the first ring, the comms key (Ctrl) again closes it, or Start hands over to the pause menu. The order is given once the game runs again, through the call keys 1-4 make. Closed,
+## place, M8-T24), B backs out of the first ring, the comms key (F) again closes it, or Start hands over to the pause menu. The order is given once the game runs again, through the call keys 1-4 make. Closed,
 ## it does nothing per tick: `Main` only calls `step` while it is open.
 ##
 ## Console: provider `comms_menu`, command `commsmenu open|pick <entry>|highlight <entry>|back|close`.

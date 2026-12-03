@@ -139,7 +139,7 @@ func test_the_bay_offers_docking_only_within_its_reach() -> void:
 	assert_not_null(offer, "within 2 km the bay offers its interaction")
 	assert_eq(offer.kind, &"dock")
 	assert_true(offer.is_available(), "and it does something now")
-	assert_eq(main.interactions.prompt_line(), "HOLD X / SHIFT / MOUSE 4: DOCK")
+	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: DOCK")
 	# 3 km off the bow: nothing is offered, the line says how close to come, and a hold runs nothing.
 	var out: Vector3 = station.docking_bay.global_position + station.global_basis * Vector3(0.0, 0.0, -3000.0)
 	main.ship.reset_to(Transform3D(main.ship.global_basis, out))

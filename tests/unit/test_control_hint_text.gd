@@ -41,39 +41,39 @@ func test_a_pair_names_both_pad_controls_and_the_key_that_drives_both() -> void:
 
 
 func test_a_stick_is_named_with_its_way_for_one_action_and_alone_for_a_pair() -> void:
-	assert_eq(ControlHintText.bindings(_check({"actions": ["strafe_left"]})), "L STICK LEFT / Z")
-	assert_eq(ControlHintText.bindings(_check({"actions": ["strafe_up"]})), "L STICK UP / R")
+	assert_eq(ControlHintText.bindings(_check({"actions": ["strafe_left"]})), "L STICK LEFT / A")
+	assert_eq(ControlHintText.bindings(_check({"actions": ["strafe_up"]})), "L STICK UP / SPACE")
 	assert_eq(ControlHintText.bindings(_check({"actions": ["pitch_up", "pitch_down"], "keys_extra": "MOUSE"})), "R STICK / MOUSE",
 			"either way on the stick; the mouse stands in for the keys")
 
 
 func test_extras_name_what_no_action_binds() -> void:
 	var roll: ControlCheck = _check({"actions": ["roll_left", "roll_right"], "pad_extra": "R STICK DIAGONAL"})
-	assert_eq(ControlHintText.bindings(roll), "R STICK DIAGONAL / CAPSLOCK or G")
+	assert_eq(ControlHintText.bindings(roll), "R STICK DIAGONAL", "the plain roll actions have no key (M10-T104)")
 
 
 func test_hold_and_tap_lead_the_buttons_as_the_interaction_prompt_does() -> void:
 	var hold: ControlCheck = _check({"actions": ["autotrack"], "press": "hold", "label": "RUN IT"})
-	assert_eq(ControlHintText.line(hold), "HOLD X / SHIFT / MOUSE 4: RUN IT")
+	assert_eq(ControlHintText.line(hold), "HOLD X / TAB / MOUSE 4: RUN IT")
 	assert_eq(ControlHintText.bindings(hold), "HOLD " + BindingNames.of_action(InputAdapter.AUTOTRACK), "the prompt line's naming")
-	assert_eq(ControlHintText.bindings(_check({"actions": ["target_cycle", "target_next"], "press": "tap"})), "TAP B / B / RMB",
+	assert_eq(ControlHintText.bindings(_check({"actions": ["target_cycle", "target_next"], "press": "tap"})), "TAP B / T / RMB",
 			"the pad's B and its keyboard twin")
 
 
 func test_an_alternative_shows_each_way_in() -> void:
-	assert_eq(ControlHintText.bindings(_check({"actions": ["comms_menu", "wing_form"]})), "D-PAD RIGHT / CTRL or 2")
+	assert_eq(ControlHintText.bindings(_check({"actions": ["comms_menu", "wing_form"]})), "D-PAD RIGHT / F or 2")
 
 
 func test_a_rebind_changes_the_hint() -> void:
 	var check: ControlCheck = _check({"actions": ["toggle_flight_assist"], "label": "ASSIST OFF"})
-	assert_eq(ControlHintText.line(check), "D-PAD UP / T: ASSIST OFF")
+	assert_eq(ControlHintText.line(check), "D-PAD UP / R: ASSIST OFF")
 	_rebind({InputAdapter.TOGGLE_ASSIST: ["pad:button:11", "key:F9"]})
 	assert_eq(ControlHintText.line(check), "D-PAD UP / F9: ASSIST OFF", "the keyboard's side follows")
 	_rebind({InputAdapter.TOGGLE_CAMERA: ["pad:button:11", "key:Tab"], InputAdapter.TOGGLE_ASSIST: ["pad:button:3", "key:F9"]})
 	assert_eq(ControlHintText.line(check), "Y / F9: ASSIST OFF", "and the pad's")
 	var pods: ControlCheck = _check({"actions": ["main_left", "main_right"], "need": "all"})
 	_rebind({InputAdapter.MAIN_LEFT: ["pad:axis:4+", "key:Q"]})
-	assert_eq(ControlHintText.bindings(pods), "LT + RT / Q + E", "with no shared key left, each pod's own")
+	assert_eq(ControlHintText.bindings(pods), "LT + RT / Q + W", "with no shared key left, each pod's own")
 
 
 func test_an_unbound_check_says_so_and_counts_as_not_bound() -> void:
@@ -95,3 +95,33 @@ func test_injected_events_stand_in_for_the_input_map() -> void:
 	assert_eq(ControlHintText.bindings(check, func(_action: StringName) -> Array: return [key, axis]), "HOLD LT / K")
 	assert_eq(BindingNames.pad_name(axis), "LT")
 	assert_eq(BindingNames.key_name(axis), "")
+
+
+func test_the_tutorials_hints_name_the_left_hand_keys() -> void:
+	# M10-T104 (Q125): the tutorial's checks (data/checks/controls.json) read the live default bindings.
+	var loaded: Dictionary = ControlCheckBook.load_file()
+	assert_true(bool(loaded["ok"]), str(loaded["error"]))
+	var book: ControlCheckBook = loaded["book"]
+	var expected: Dictionary = {
+		&"roll": "R STICK DIAGONAL / Q or E or Z or C",
+		&"main_pods": "LT + RT / W",
+		&"retros": "LB + RB / S",
+		&"strafe_left": "L STICK LEFT / A",
+		&"strafe_right": "L STICK RIGHT / D",
+		&"strafe_up": "L STICK UP / SPACE",
+		&"strafe_down": "L STICK DOWN / CTRL",
+		&"assist_off": "D-PAD UP / R",
+		&"brake": "HOLD R3 / X",
+		&"camera_to_chase": "Y / G",
+		&"autotrack": "TAP X / TAB / MOUSE 4",
+		&"interact": "HOLD X / TAB / MOUSE 4",
+		&"target_next": "TAP B / T or MOUSE WHEEL DOWN / RMB",
+		&"target_menu": "HOLD B / T / RMB",
+		&"wing_form": "D-PAD RIGHT / F or 2",
+	}
+	for id: StringName in expected:
+		assert_eq(ControlHintText.bindings(book.make(id)), expected[id], String(id))
+	for id: StringName in book.ids():
+		var keys: String = ControlHintText.bindings(book.make(id))
+		for gone: String in ["SHIFT", "CAPSLOCK", " / B /"]:
+			assert_false(keys.contains(gone), "%s still names %s: %s" % [id, gone, keys])

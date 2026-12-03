@@ -137,7 +137,7 @@ func test_the_player_docks_with_a_hold_of_x_and_leaves_with_another() -> void:
 	var dock: ShipDock = liner.dock
 	assert_true(main.ship.targeting.select_id(dock.nav.targetable.get_instance_id()), "the collars can be selected")
 	await wait_physics_frames(2)
-	assert_eq(main.interactions.prompt_line(), "HOLD X / SHIFT / MOUSE 4: DOCK", "pad and keyboard both named")
+	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: DOCK", "pad and keyboard both named")
 	assert_eq(main.interactions.run_offered(), "", "the hold starts the docking")
 	assert_eq(main.interactions.last_kind, &"dock")
 	assert_true(main.controls_locked(), "the autopilot has the ship")
@@ -151,7 +151,7 @@ func test_the_player_docks_with_a_hold_of_x_and_leaves_with_another() -> void:
 	assert_true(main.controls_locked(), "mated, the controls stay held")
 	assert_eq(main.autopilot_abort.offered(), AutopilotAbort.UNDOCK, "now the hold leaves")
 	await wait_physics_frames(3)
-	assert_eq(main.autopilot_abort.prompt_line(), "HOLD X / SHIFT / MOUSE 4: UNDOCK")
+	assert_eq(main.autopilot_abort.prompt_line(), "HOLD X / TAB / MOUSE 4: UNDOCK")
 	assert_almost_eq(main.ship.linear_velocity, liner.linear_velocity, Vector3.ONE * 0.01)
 	(main.input_source as FakeInputSource).hold(InputAdapter.AUTOTRACK)
 	await _fly(20.0, func() -> bool: return visit.state == DockVisit.State.LAUNCHING)
@@ -296,7 +296,7 @@ func test_the_player_picks_the_bay_with_a_hold_of_x_on_it() -> void:
 	var dock: ShipDock = liner.dock
 	assert_true(main.ship.targeting.select_id(dock.bay_nav.targetable.get_instance_id()), "the bay can be selected")
 	await wait_physics_frames(2)
-	assert_eq(main.interactions.prompt_line(), "HOLD X / SHIFT / MOUSE 4: DOCK")
+	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: DOCK")
 	assert_eq(main.interactions.run_offered(), "", "the hold starts the docking")
 	assert_eq(dock.ports.names[dock.port_of(main.ship)], "bay_shuttle_0", "bound for the crew shuttle's berth")
 	assert_eq(main.autopilot_abort.offered(), AutopilotAbort.SHIP_DOCK)

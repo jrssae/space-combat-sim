@@ -425,7 +425,7 @@ func test_open_console_masks_keyboard_but_not_pad() -> void:
 	var source := OnePadSource.new()
 	var adapter := InputAdapter.new()
 	DebugConsole.set_input_source(source, adapter)
-	_key(KEY_E, true)  # main_right
+	_key(KEY_W, true)  # main_right (and main_left)
 	_pad_button(JOY_BUTTON_A, true)  # fire
 	var cmd: PilotCommand = adapter.sample(source, 1.0 / 60.0)
 	assert_eq(cmd.flight.main_right, 1.0, "keyboard flies while the console is closed")
@@ -465,24 +465,24 @@ func test_opening_and_closing_with_a_key_held_fires_no_edge() -> void:
 	var source := OnePadSource.new()
 	var adapter := InputAdapter.new()
 	DebugConsole.set_input_source(source, adapter)
-	_key(KEY_TAB, true)  # toggle_camera
+	_key(KEY_G, true)  # toggle_camera
 	assert_true(adapter.sample(source, 1.0 / 60.0).ui.toggle_camera, "a fresh press is an edge")
 	assert_false(adapter.sample(source, 1.0 / 60.0).ui.toggle_camera, "held is not")
 
 	_key(KEY_QUOTELEFT, true, 96)
-	assert_false(adapter.sample(source, 1.0 / 60.0).ui.toggle_camera, "opening with Tab held")
-	_key(KEY_B, true)  # target_next (B), pressed while typing
+	assert_false(adapter.sample(source, 1.0 / 60.0).ui.toggle_camera, "opening with G held")
+	_key(KEY_T, true)  # target_next (T), pressed while typing
 	assert_false(adapter.sample(source, 1.0 / 60.0).combat.target_nearest, "typing never fires")
 	_key(KEY_QUOTELEFT, true, 96)
 	var after_close: PilotCommand = adapter.sample(source, 1.0 / 60.0)
-	assert_false(after_close.ui.toggle_camera, "closing with Tab still held fires no edge")
-	assert_false(after_close.combat.target_nearest, "closing with B still held fires no edge")
+	assert_false(after_close.ui.toggle_camera, "closing with G still held fires no edge")
+	assert_false(after_close.combat.target_nearest, "closing with T still held fires no edge")
 
-	_key(KEY_B, false)
-	assert_false(adapter.sample(source, 1.0 / 60.0).combat.target_nearest, "nor does releasing it: B is tap-on-release")
-	_key(KEY_B, true)
+	_key(KEY_T, false)
+	assert_false(adapter.sample(source, 1.0 / 60.0).combat.target_nearest, "nor does releasing it: T is tap-on-release")
+	_key(KEY_T, true)
 	assert_false(adapter.sample(source, 1.0 / 60.0).combat.target_nearest, "a tap acts on release")
-	_key(KEY_B, false)
+	_key(KEY_T, false)
 	assert_true(adapter.sample(source, 1.0 / 60.0).combat.target_nearest, "a real tap after closing still works")
 
 
@@ -558,7 +558,7 @@ func _pad_axis(axis: JoyAxis, value: float) -> void:
 
 
 func _release_inputs() -> void:
-	for key: Key in [KEY_E, KEY_V, KEY_T, KEY_B, KEY_QUOTELEFT, KEY_ESCAPE, KEY_TAB, KEY_ENTER, KEY_UP, KEY_DOWN]:
+	for key: Key in [KEY_E, KEY_W, KEY_G, KEY_V, KEY_T, KEY_B, KEY_QUOTELEFT, KEY_ESCAPE, KEY_TAB, KEY_ENTER, KEY_UP, KEY_DOWN]:
 		if Input.is_physical_key_pressed(key):
 			_key(key, false)
 	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_X]:

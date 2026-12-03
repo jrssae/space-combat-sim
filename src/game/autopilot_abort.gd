@@ -1,7 +1,7 @@
 class_name AutopilotAbort
 extends Node
 ## The one rule for leaving an autopilot (M8-T32, maintainer 2026-11-19): while the gate jump lines up and runs in, or docking
-## approaches and flies the lane, holding X (pad X, Shift, Mouse 4) for `hold_s` (data) aborts it: the shots stop, the cinematic
+## approaches and flies the lane, holding X (pad X, Tab, Mouse 4) for `hold_s` (data) aborts it: the shots stop, the cinematic
 ## cuts, the ship keeps its velocity and the controls come back. Past the point of no return (the ship in the gate's funnel, the
 ## docking ship through the inner doors) the prompt and the bar go away and nothing aborts. Main's child: `Main` asks `offered`
 ## before sampling X, sets the hold time from it, and calls `take` with the tick's UI command.

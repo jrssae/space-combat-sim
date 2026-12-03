@@ -19,7 +19,7 @@ var wing_form_hold: bool = false
 var wing_hold: bool = false
 ## D-pad Left, key 5 (M3-T27): the player's running lights on or off.
 var toggle_running_lights: bool = false
-## The comms menu (D54, M5-T46): D-pad Right or Ctrl (an edge) opens it; while it is open Ctrl closes it again (the D-pad does
+## The comms menu (D54, M5-T46): D-pad Right or F (an edge) opens it; while it is open F closes it again (the D-pad does
 ## nothing in a radial menu, M8-T24; B closes it on the pad); its stick, A and B are the radial ones below.
 var comms_open: bool = false
 ## The target menu (M5-T25): a hold of the target button asks for it (`target_menu_open`, an edge). While a radial menu is open

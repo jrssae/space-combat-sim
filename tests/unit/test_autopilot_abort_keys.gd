@@ -1,5 +1,5 @@
 extends GutTest
-## Keyboard parity for the autopilot's abort (M8-T32): Shift and Mouse 4, the keyboard's and mouse's X, hold to abort exactly as the
+## Keyboard parity for the autopilot's abort (M8-T32): Tab (M10-T104) and Mouse 4, the keyboard's and mouse's X, hold to abort exactly as the
 ## pad's X does (the data's 1 s), half a hold does nothing, and a tap toggles no auto-track while the controls are held.
 
 const DT: float = 1.0 / 60.0
@@ -27,11 +27,11 @@ func _adapter() -> InputAdapter:
 
 
 func _key(pressed: bool) -> void:
-	if not pressed and not Input.is_physical_key_pressed(KEY_SHIFT):
+	if not pressed and not Input.is_physical_key_pressed(KEY_TAB):
 		return
 	var event := InputEventKey.new()
-	event.physical_keycode = KEY_SHIFT
-	event.keycode = KEY_SHIFT
+	event.physical_keycode = KEY_TAB
+	event.keycode = KEY_TAB
 	event.pressed = pressed
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
@@ -62,8 +62,8 @@ func test_the_hold_time_is_data() -> void:
 	assert_almost_eq(AutopilotAbort.hold_s(), 1.0, 1e-6, "data/controls/autopilot_abort.json: the maintainer's 1 s")
 
 
-func test_shift_and_mouse_4_abort_on_a_full_hold_only() -> void:
-	for button: Array in [["Shift", _key], ["Mouse 4", _mouse4]]:
+func test_tab_and_mouse_4_abort_on_a_full_hold_only() -> void:
+	for button: Array in [["Tab", _key], ["Mouse 4", _mouse4]]:
 		var adapter: InputAdapter = _adapter()
 		assert_eq(_press(adapter, button[1], roundi(0.5 / DT)), 0, "%s held half a second: nothing" % button[0])
 		assert_eq(_press(adapter, button[1], roundi(1.05 / DT)), 1, "%s held a second: the abort, once" % button[0])
@@ -72,11 +72,11 @@ func test_shift_and_mouse_4_abort_on_a_full_hold_only() -> void:
 
 
 func test_the_prompt_names_the_keys() -> void:
-	assert_eq(AutopilotAbort.prompt_text(BindingNames.of_action(InputAdapter.AUTOTRACK)), "HOLD X / SHIFT / MOUSE 4: ABORT")
+	assert_eq(AutopilotAbort.prompt_text(BindingNames.of_action(InputAdapter.AUTOTRACK)), "HOLD X / TAB / MOUSE 4: ABORT")
 
 
-func test_shift_and_mouse_4_step_subsystems_on_a_long_press_like_the_pads_x() -> void:
-	for button: Array in [["Shift", _key], ["Mouse 4", _mouse4]]:
+func test_tab_and_mouse_4_step_subsystems_on_a_long_press_like_the_pads_x() -> void:
+	for button: Array in [["Tab", _key], ["Mouse 4", _mouse4]]:
 		var adapter: InputAdapter = _adapter()
 		adapter.interaction_offered = false
 		adapter.taps_blocked = false

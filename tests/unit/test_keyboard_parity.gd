@@ -1,14 +1,14 @@
 extends GutTest
 ## Keyboard parity (maintainer, M7-T27): anything the pad can do, the keyboard and mouse can do too. Every action with a pad
 ## binding has a key or mouse binding in each built-in layout; the auto-track key splits into tap and hold exactly as the pad's
-## X does; and the HUD names both (`HOLD X / SHIFT / MOUSE 4`).
+## X does; and the HUD names both (`HOLD X / TAB / MOUSE 4`).
 
 const DT: float = 1.0 / 60.0
 ## Pad bindings the mouse stands in for: the right stick turns the ship, the mouse's motion does the same (`InputAdapter`).
 const MOUSE_MOTION: Array[StringName] = [InputAdapter.PITCH_DOWN, InputAdapter.PITCH_UP, InputAdapter.YAW_LEFT,
 		InputAdapter.YAW_RIGHT]
 const BUILTIN: Array[String] = ["default", "m1_classic"]
-## Pad actions whose keyboard side is a twin action with the same behaviour: pad B's target button and keyboard B / Mouse 2 are
+## Pad actions whose keyboard side is a twin action with the same behaviour: pad B's target button and keyboard T / Mouse 2 are
 ## separate actions on one tap-or-hold rule (`InputAdapter.TAP_HOLD`), each on its own timer.
 const KEYBOARD_TWIN: Dictionary = {InputAdapter.TARGET_CYCLE: InputAdapter.TARGET_NEXT}
 
@@ -20,7 +20,7 @@ func before_all() -> void:
 
 
 func after_each() -> void:
-	_release_shift()
+	_release_tab()
 	_source = null
 
 
@@ -66,43 +66,43 @@ func test_binding_names_name_the_pad_the_key_and_the_mouse() -> void:
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_X
 	var key := InputEventKey.new()
-	key.physical_keycode = KEY_SHIFT
+	key.physical_keycode = KEY_TAB
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = MOUSE_BUTTON_XBUTTON1
 	var events: Array[InputEvent] = [pad, key, mouse]
-	assert_eq(BindingNames.short(events), "X / SHIFT / MOUSE 4")
+	assert_eq(BindingNames.short(events), "X / TAB / MOUSE 4")
 	var keys_only: Array[InputEvent] = [key]
-	assert_eq(BindingNames.short(keys_only), "SHIFT", "a layout with no pad button names only its key")
-	assert_eq(BindingNames.of_action(InputAdapter.AUTOTRACK), "X / SHIFT / MOUSE 4", "the default layout")
+	assert_eq(BindingNames.short(keys_only), "TAB", "a layout with no pad button names only its key")
+	assert_eq(BindingNames.of_action(InputAdapter.AUTOTRACK), "X / TAB / MOUSE 4", "the default layout")
 
 
 # --- the auto-track key through the real input source -----------------------------------------------------------------
 
 
-func _shift(pressed: bool) -> void:
+func _tab(pressed: bool) -> void:
 	var event := InputEventKey.new()
-	event.physical_keycode = KEY_SHIFT
-	event.keycode = KEY_SHIFT
+	event.physical_keycode = KEY_TAB
+	event.keycode = KEY_TAB
 	event.pressed = pressed
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
 
-func _release_shift() -> void:
-	if Input.is_physical_key_pressed(KEY_SHIFT):
-		_shift(false)
+func _release_tab() -> void:
+	if Input.is_physical_key_pressed(KEY_TAB):
+		_tab(false)
 
 
-# Holds Shift for `ticks` samples, then lets go for one; returns how often the interaction fired and the bar's peak.
-func _press_shift(adapter: InputAdapter, ticks: int) -> Dictionary:
+# Holds Tab for `ticks` samples, then lets go for one; returns how often the interaction fired and the bar's peak.
+func _press_tab(adapter: InputAdapter, ticks: int) -> Dictionary:
 	var fired: int = 0
 	var peak: float = 0.0
-	_shift(true)
+	_tab(true)
 	for i: int in ticks:
 		var cmd: PilotCommand = adapter.sample(_source, DT)
 		fired += int(cmd.ui.interact)
 		peak = maxf(peak, cmd.ui.interact_progress)
-	_shift(false)
+	_tab(false)
 	var last: PilotCommand = adapter.sample(_source, DT)
 	fired += int(last.ui.interact)
 	return {"fired": fired, "peak": peak, "after": last.ui.interact_progress}
@@ -112,21 +112,88 @@ func test_the_keyboard_taps_and_holds_like_the_pads_x() -> void:
 	_source = GodotInputSource.new()
 	_source.keyboard_mouse_enabled = true
 	var adapter := InputAdapter.new()
-	_shift(true)
-	assert_true(_source.is_pressed(InputAdapter.AUTOTRACK), "Shift is the auto-track key")
-	_shift(false)
+	_tab(true)
+	assert_true(_source.is_pressed(InputAdapter.AUTOTRACK), "Tab is the auto-track key (M10-T104; the pad's X)")
+	_tab(false)
 	adapter.interaction_offered = true
-	var tap: Dictionary = _press_shift(adapter, 5)
-	assert_true(adapter.autotrack_on, "a tap of Shift toggles auto-track, on the release")
+	var tap: Dictionary = _press_tab(adapter, 5)
+	assert_true(adapter.autotrack_on, "a tap of Tab toggles auto-track, on the release")
 	assert_eq(tap["fired"], 0)
 	assert_eq(tap["peak"], 0.0, "a tap never shows the bar")
-	var hold: Dictionary = _press_shift(adapter, 125)
-	assert_eq(hold["fired"], 1, "a 2 s hold of Shift runs the interaction once")
+	var hold: Dictionary = _press_tab(adapter, 125)
+	assert_eq(hold["fired"], 1, "a 2 s hold of Tab runs the interaction once")
 	assert_true(adapter.autotrack_on, "and leaves auto-track as it was")
 	assert_gt(hold["peak"], 0.9, "the bar filled")
-	var half: Dictionary = _press_shift(adapter, 60)
+	var half: Dictionary = _press_tab(adapter, 60)
 	assert_eq(half["fired"], 0, "let go halfway, it is cancelled")
 	assert_eq(half["after"], 0.0, "and the bar empties")
 	adapter.interaction_offered = false
-	_press_shift(adapter, 3)
-	assert_false(adapter.autotrack_on, "with nothing offered Shift toggles at once, as before")
+	_press_tab(adapter, 3)
+	assert_false(adapter.autotrack_on, "with nothing offered Tab toggles at once, as before")
+
+
+# --- the left-hand remap (M10-T104, Q125) through the real input source --------------------------------------------------------
+
+
+func _key(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+# One sample with `key` held, then lets it go.
+func _sample_with(adapter: InputAdapter, key: Key) -> PilotCommand:
+	_key(key, true)
+	var cmd: PilotCommand = adapter.sample(_source, DT)
+	_key(key, false)
+	return cmd
+
+
+func test_t_taps_and_holds_like_the_pads_b() -> void:
+	_source = GodotInputSource.new()
+	_source.keyboard_mouse_enabled = true
+	var adapter := InputAdapter.new()
+	_key(KEY_T, true)
+	var tapped: bool = false
+	for i: int in 5:
+		tapped = tapped or adapter.sample(_source, DT).combat.target_nearest
+	_key(KEY_T, false)
+	tapped = tapped or adapter.sample(_source, DT).combat.target_nearest
+	assert_true(tapped, "a tap of T picks the nearest enemy, as pad B does")
+	_key(KEY_T, true)
+	var menu: bool = false
+	for i: int in 30:
+		menu = menu or adapter.sample(_source, DT).ui.target_menu_open
+	_key(KEY_T, false)
+	adapter.sample(_source, DT)
+	assert_true(menu, "a hold of T opens the target menu, as pad B does")
+
+
+func test_each_flight_key_gives_its_command() -> void:
+	_source = GodotInputSource.new()
+	_source.keyboard_mouse_enabled = true
+	var adapter := InputAdapter.new()
+	var f: FlightCommand = _sample_with(adapter, KEY_W).flight
+	assert_true(f.main_left == 1.0 and f.main_right == 1.0, "W: both mains")
+	f = _sample_with(adapter, KEY_S).flight
+	assert_true(f.retro_left == 1.0 and f.retro_right == 1.0, "S: both retros")
+	assert_lt(_sample_with(adapter, KEY_A).flight.strafe.x, -0.9, "A: strafe left")
+	assert_gt(_sample_with(adapter, KEY_D).flight.strafe.x, 0.9, "D: strafe right")
+	assert_gt(_sample_with(adapter, KEY_SPACE).flight.strafe.y, 0.9, "Space: ascend")
+	assert_lt(_sample_with(adapter, KEY_CTRL).flight.strafe.y, -0.9, "Ctrl: descend")
+	assert_true(_sample_with(adapter, KEY_X).flight.brake, "X: full stop")
+	assert_true(_sample_with(adapter, KEY_R).flight.toggle_assist, "R: flight assist")
+	assert_true(_sample_with(adapter, KEY_G).ui.toggle_camera, "G: the camera")
+	assert_true(_sample_with(adapter, KEY_F).ui.comms_open, "F: the comms menu")
+	assert_false(_sample_with(adapter, KEY_SPACE).combat.fire, "Space no longer fires: the left mouse button does")
+	# Banked rolls: (pitch, roll), + is nose up and roll right.
+	var banks: Dictionary = {KEY_Q: Vector2(1.0, -1.0), KEY_E: Vector2(1.0, 1.0), KEY_Z: Vector2(-1.0, -1.0), KEY_C: Vector2(-1.0, 1.0)}
+	for key: Key in banks:
+		var rot: Vector3 = _sample_with(adapter, key).flight.rot
+		var want: Vector2 = banks[key]
+		assert_almost_eq(rot.x, want.x * InputAdapter.BANK_PITCH, 1e-6, "%s pitch" % OS.get_keycode_string(key))
+		assert_almost_eq(rot.z, want.y, 1e-6, "%s roll" % OS.get_keycode_string(key))
+		assert_almost_eq(rot.y, 0.0, 1e-6, "%s: no yaw" % OS.get_keycode_string(key))

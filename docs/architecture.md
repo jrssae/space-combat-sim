@@ -470,6 +470,33 @@ are the wing orders of M3-T07) and ` (console) are not bound to flight. Caps Loc
 `Input.is_physical_key_pressed(KEY_CAPSLOCK)` like any other; a desktop that delivers it as a toggle would need Ctrl instead.
 Saved user profiles in `user://controls/` keep the keys they were saved with; `controls use default` loads layout B.
 
+**Left-hand remap (M10-T104, maintainer Q125).** The default keyboard is now:
+
+| Keys | Action |
+|---|---|
+| W / S | thrust forward / back (both mains, both retros) |
+| A / D | strafe left / right |
+| Space / Ctrl | strafe up / down (ascend / descend) |
+| Q / E | roll left / right while pitching up (`roll_left_climb`, `roll_right_climb`) |
+| Z / C | roll left / right while pitching down (`roll_left_dive`, `roll_right_dive`) |
+| X | brake (full stop, hold) |
+| Tab | auto-track, the pad's X: tap toggles, hold runs the target's interaction, a long press steps subsystems |
+| T | the target button, the pad's B: tap the nearest enemy, hold the target menu (with Mouse 2) |
+| R | flight assist |
+| F | comms menu (F again closes it) |
+| G | cockpit / chase camera |
+| V, 1-9, Backspace, Esc, N, Print, F3 | fire mode, wing orders, lights (5), subsystem (9), reset, pause, screenshot, overlay: unchanged |
+| Mouse 1 | fire (the only fire key: Space ascends) |
+
+A banked-roll key gives full roll toward its side and `InputAdapter.BANK_PITCH` (0.5) of pitch, up for Q/E and down for Z/C,
+not flipped by `invert_y` (the keys name where the nose goes); keys held together add and clamp (Q + E climbs without rolling).
+The single-pod keys (Q/E one main, A/D one retro) went; yaw stays on the mouse. `roll_left` / `roll_right` stay as actions with
+no default key (the stick's diagonals roll on the pad), so a profile can still bind a plain roll. Caps Lock, Shift and B are free.
+Ctrl is bound as a plain key (`key:Ctrl`, no modifier mask; `GodotInputSource` polls the physical key, so it never blocks another
+key). The named `m1_classic` profile keeps layout B's keys. A user profile saved before the remap keeps its keys: the four
+banked-roll actions are filled from the default only with keys the profile does not already use (`ControlProfile.from_config`),
+so no key does two things.
+
 Revised after the M1 play test on the maintainer's generic pad: yaw and roll swapped places (right stick X was
 yaw, the D-pad was roll), and because that pad has no stick clicks, `target_ahead` moved onto a D-pad Up hold
 (R3 still works where it exists). Revised again after the M3 play test (M3-T15, Q15): the right stick flies all three
@@ -487,30 +514,32 @@ use for the standard layout; any pad SDL3 recognises, generic XInput clones incl
 
 | Action | Pad (Godot enum, index) | Keyboard | Type | Deadzone | Curve |
 |---|---|---|---|---|---|
-| `main_right` | RT `JOY_AXIS_TRIGGER_RIGHT` (axis 5, +) | E, W | analog 0..1 via `get_trigger` | 0.05 | linear |
-| `main_left` | LT `JOY_AXIS_TRIGGER_LEFT` (axis 4, +) | Q, W | analog 0..1 via `get_trigger` | 0.05 | linear |
-| `retro_right` | RB `JOY_BUTTON_RIGHT_SHOULDER` (10) | D, S | hold | - | - |
-| `retro_left` | LB `JOY_BUTTON_LEFT_SHOULDER` (9) | A, S | hold | - | - |
+| `main_right` | RT `JOY_AXIS_TRIGGER_RIGHT` (axis 5, +) | W | analog 0..1 via `get_trigger` | 0.05 | linear |
+| `main_left` | LT `JOY_AXIS_TRIGGER_LEFT` (axis 4, +) | W | analog 0..1 via `get_trigger` | 0.05 | linear |
+| `retro_right` | RB `JOY_BUTTON_RIGHT_SHOULDER` (10) | S | hold | - | - |
+| `retro_left` | LB `JOY_BUTTON_LEFT_SHOULDER` (9) | S | hold | - | - |
 | `pitch_down` / `pitch_up` | Right stick Y `JOY_AXIS_RIGHT_Y` (axis 3, -/+): stick back = nose up; `Settings.invert_y` flips | none (the mouse's Y) | analog pair, split by direction (below) | radial 0.15 | expo 1.5 |
 | `yaw_left` / `yaw_right` | Right stick X `JOY_AXIS_RIGHT_X` (axis 2, -/+): stick right = yaw right; the diagonals roll | none (the mouse's X) | analog pair with pitch, split by direction | radial 0.15 (one deadzone with pitch) | expo 1.5 |
-| `roll_left` / `roll_right` | none (the right stick's diagonals) | Caps Lock / G | hold, full roll, added to the stick's | - | - |
-| `strafe_left` / `strafe_right` | Left stick X `JOY_AXIS_LEFT_X` (axis 0, -/+) | Z / C | analog pair | radial 0.15 | linear |
-| `strafe_down` / `strafe_up` | Left stick Y `JOY_AXIS_LEFT_Y` (axis 1, +/-) | F / R | analog pair | radial 0.15 | linear |
+| `roll_left` / `roll_right` | none (the right stick's diagonals) | none (M10-T104; m1_classic: Caps Lock / G) | hold, full roll, added to the stick's | - | - |
+| `roll_left_climb` / `roll_right_climb` | none | Q / E | hold: full roll and `BANK_PITCH` (0.5) pitch up, added to the stick's (M10-T104) | - | - |
+| `roll_left_dive` / `roll_right_dive` | none | Z / C | hold: full roll and `BANK_PITCH` (0.5) pitch down (M10-T104) | - | - |
+| `strafe_left` / `strafe_right` | Left stick X `JOY_AXIS_LEFT_X` (axis 0, -/+) | A / D | analog pair | radial 0.15 | linear |
+| `strafe_down` / `strafe_up` | Left stick Y `JOY_AXIS_LEFT_Y` (axis 1, +/-) | Ctrl / Space | analog pair | radial 0.15 | linear |
 | `radial_up` / `radial_down` / `radial_left` / `radial_right` | **Left** stick `JOY_AXIS_LEFT_Y` / `JOY_AXIS_LEFT_X` (axes 1 and 0, M7-T37; the right stick is not read) | arrow keys | analog, a radial menu's pointer; read only while one is open, outside the control profiles | radial 0.15 | linear |
 | `target_cycle` | B `JOY_BUTTON_B` (1) | none | tap or hold: a tap gives `target_next` on release; a hold of 0.35 s gives `target_prev` once | - | - |
-| `target_next` | none (pad B, `target_cycle`) | B, mouse 2 | tap or hold: a tap gives `target_next` on release; a hold of 0.35 s gives `target_ahead` once | - | - |
+| `target_next` | none (pad B, `target_cycle`) | T, mouse 2 | tap or hold: a tap gives `target_next` on release; a hold of 0.35 s gives `target_ahead` once | - | - |
 | `target_prev` | none (the wheel steps both ways) | none | edge | - | - |
 | `weapon_next` | D-pad `JOY_BUTTON_DPAD_DOWN` (12) | V, mouse 5 | edge | - | - |
 | `target_ahead` | none | none (the B / mouse 2 hold) | edge | - | - |
-| `fire` | A `JOY_BUTTON_A` (0) | Space, mouse 1 | hold | - | - |
-| `toggle_flight_assist` | D-pad `JOY_BUTTON_DPAD_UP` (11) | T | edge | - | - |
+| `fire` | A `JOY_BUTTON_A` (0) | mouse 1 | hold | - | - |
+| `toggle_flight_assist` | D-pad `JOY_BUTTON_DPAD_UP` (11) | R | edge | - | - |
 | `toggle_running_lights` | D-pad `JOY_BUTTON_DPAD_LEFT` (13) | 5 | edge (M3-T27) | - | - |
 | `subsystem_next` | none: a long press (0.5 s, repeating) of `autotrack` (X) steps it, `HoldInteract.cycled` | 9 | edge (M10-T18: the targeted capital's next subsystem, the whole ship after the last) | - | - |
-| `comms_menu` | D-pad `JOY_BUTTON_DPAD_RIGHT` (14) | Ctrl | edge (opens the comms menu, M5-T07; while it is open the same press closes it, M5-T46) | - | - |
+| `comms_menu` | D-pad `JOY_BUTTON_DPAD_RIGHT` (14) | F | edge (opens the comms menu, M5-T07; while it is open the same press closes it, M5-T46) | - | - |
 | `brake` | R3 `JOY_BUTTON_RIGHT_STICK` (8) | X | hold | - | - |
-| `autotrack` | X `JOY_BUTTON_X` (2) | Shift, mouse 4 | edge (toggles auto-track; `InputAdapter.autotrack_on`); on a target that offers an interaction, tap (on release, under `target_hold_s`) or hold `interact_hold_s` (M7-T27, `HoldInteract`), the same on every binding; the HUD prompt names them all | - | - |
+| `autotrack` | X `JOY_BUTTON_X` (2) | Tab, mouse 4 | edge (toggles auto-track; `InputAdapter.autotrack_on`); on a target that offers an interaction, tap (on release, under `target_hold_s`) or hold `interact_hold_s` (M7-T27, `HoldInteract`), the same on every binding; the HUD prompt names them all | - | - |
 | `camera_look` | L3 `JOY_BUTTON_LEFT_STICK` (7) | mouse 3 (middle) | hold | - | - |
-| `toggle_camera` | Y `JOY_BUTTON_Y` (3) | Tab | edge | - | - |
+| `toggle_camera` | Y `JOY_BUTTON_Y` (3) | G | edge | - | - |
 | `reset_ship` | Back `JOY_BUTTON_BACK` (4) | Backspace | edge | - | - |
 | `pause` | Start `JOY_BUTTON_START` (6) | Esc | edge | - | - |
 | `debug_toggle_overlay` | none | F3 | edge (toggles `settings.show_overlay`) | - | - |
@@ -545,8 +574,8 @@ Notes:
   file's line is ignored and dropped on the next `save`.
 - Sticks: `Input.get_vector(neg_x, pos_x, neg_y, pos_y, Settings.stick_deadzone)` (radial deadzone with
   rescaling), then `sign(r)·|r|^1.5` on the right stick's length in `InputAdapter`. The right stick is one vector (x yaw,
-  y pitch, split as above), so its three axes share the radial deadzone. The keyboard's Caps Lock/G give full roll at
-  once (no ramp), added to the stick's roll and clamped; yaw and pitch have no keys (the mouse flies them, §16 D38).
+  y pitch, split as above), so its three axes share the radial deadzone. The keyboard's roll keys (Q/E/Z/C by default) give full roll
+  at once (no ramp), added to the stick's roll and clamped; yaw and pitch have no keys (the mouse flies them, §16 D38).
 
 Generic-pad quirks, handled in the input layer (never in gameplay code):
 

@@ -60,7 +60,7 @@ func test_the_player_jumps_out_and_comes_back_through_the_blue_vortex() -> void:
 	await _ticks(2)
 	assert_true(main.gates.jump_offered())
 	assert_eq(main.gates.prompt_line(), GateJumpPrompt.TEXT, "the HUD's prompt")
-	assert_eq(main.interactions.prompt_line(), "HOLD X / SHIFT / MOUSE 4: " + GateJumpPrompt.LABEL, "the hold's prompt (M7-T27)")
+	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: " + GateJumpPrompt.LABEL, "the hold's prompt (M7-T27)")
 	source.hold(InputAdapter.AUTOTRACK)
 	await _ticks(60)
 	assert_false(main.gates.jump.is_active(), "a second of holding X is not yet the jump (M7-T27)")

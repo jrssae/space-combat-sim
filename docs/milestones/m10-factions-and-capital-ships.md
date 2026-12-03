@@ -521,7 +521,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T101 | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | not started |
 | T102 | F | Existing fighters reviewed to the fighter recipe (maintainer, 2026-12-03): the Aurora Starfury, Delta-V raider, Thunderbolt, Frazi, Sentri and Nial scored against `docs/howto-faction-fighter.md` (a baseline % each, no changes), then each failing hull rebuilt to pass with its approved paint kept; the Sky Serpent gets the per-piece fill check it lacks | T91, T97 | Opus | not started |
 | T103 | F | Cockpit views for every vessel (Q125): each flyable hull's cockpit view made right, as the Starfury's is (the only one that passes today); a review per hull with the maintainer first, then fixed hull by hull | T100, T97 | Opus | not started |
-| T104 | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | not started |
+| T104 | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -3288,3 +3288,29 @@ On top of it:
   - the parity and control tests pass in a `--staged` copy;
   - a real-renderer run flies the Starfury on the keyboard;
   - the maintainer confirms.
+- **Done (2026-12-03, awaiting the maintainer's confirmation):**
+  - **Keys as built** (`project.godot`): W/S both mains/both retros, A/D strafe, Space/Ctrl strafe up/down, Q/E
+    `roll_left_climb`/`roll_right_climb`, Z/C `roll_left_dive`/`roll_right_dive`, X brake, Tab auto-track (the pad's X: tap
+    toggles, a 2 s hold runs the target's interaction, a long press steps subsystems, all through `HoldInteract` as before), T
+    `target_next` (the pad's B: tap the nearest enemy, hold the target menu; Mouse 2 too), R assist, F comms menu (F again closes
+    it), G camera, Mouse 1 fire only. V, 1-9, Backspace, Esc, N, Print, F3 and the mouse buttons are unchanged. Caps Lock, Shift
+    and B are free; `roll_left`/`roll_right` stay as actions with no default key (a profile can bind a plain roll).
+  - **Banked roll:** four new keyboard-only actions; each gives full roll and `InputAdapter.BANK_PITCH` = 0.5 of pitch (one
+    constant; keys held together add and clamp, Q + E climbs without rolling; `invert_y` does not flip them). Real renderer,
+    assist on: Q gives +29.6 deg/s pitch and 87.6 deg/s roll left, E/Z/C the mirrored signs; assist off the same keys torque
+    the same way (Q: +20.6 pitch, 81.3 roll after 0.5 s). W, S, A, D, Space, Ctrl, X, R, G, F, T (RAIDER 1 picked, the
+    target menu on a hold), Tab (auto-track on and off) all checked in `state` reads; Space no longer fires.
+  - **Clashes:** a new test fails if any key or mouse button drives two flight actions (W and S drive their pod pairs). Ctrl
+    parses as the plain key `key:Ctrl` (no modifier mask) and is polled as a physical key, so it blocks nothing. A saved
+    profile that lacks the new actions gets them from the default only with keys it does not already use
+    (`ControlProfile.from_config`; this also stops a filled action from taking a pad button the profile uses, such as pad B
+    for assist in an M1-style layout). `m1_classic` keeps layout B's keys (four empty banked-roll lines added so it stays
+    complete, and its header note).
+  - **Tutorial:** the roll check lists the banked-roll actions (`R STICK DIAGONAL / Q or E or Z or C: ROLL`); every hint reads
+    the live bindings; a test pins each check's hint to the new keys. Docs: architecture 6.1 (table and a remap note),
+    playtest.md (controls and the X-hold mentions), info.md, the settings docs.
+  - **Verified** in a `--staged` copy (HEAD plus this change): compile check 1247 scripts clean; 46 GUT files (the input map,
+    parity, adapter, profiles and store, hint text, control checks and the tutorial, console, controls screen, prompts, docking,
+    gates, HUD, settings): 719 tests, 710 passing, 9 pending (slow files), 0 failing. Real renderer (forward_plus, RX 6950 XT):
+    free flight and combat_sandbox flown on synthetic key events; screenshot under
+    `references/screenshots/M10-T104 keyboard remap/`.

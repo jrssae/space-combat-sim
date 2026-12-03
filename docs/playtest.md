@@ -92,31 +92,34 @@ A             fire                                   Y  cockpit / chase camera
 Back          respawn                                Start  pause
 ```
 
-Keyboard and mouse (layout B: the left hand flies, the right hand stays on the mouse, which flies pitch and yaw):
+Keyboard and mouse (the left-hand layout of M10-T104: the left hand flies, the right hand stays on the mouse, which flies pitch
+and yaw):
 
 ```
-Q / W / E     left main / both mains / right main     A / S / D   left retro / both retros / right retro
-R / F         strafe up / down                        Z / C       strafe left / right
-Caps Lock / G roll left / right                       X           brake (hold)           Shift  auto-track (toggle)
-Space         fire                                    V           fire mode              T      flight assist on/off
-5             running lights on/off (as D-pad Left)
-B             tap: nearest enemy, hold: the target menu (as Mouse 2)                   Tab    cockpit / chase camera
+W / S         thrust forward / back (both mains / both retros)   A / D   strafe left / right
+Space / Ctrl  ascend / descend (strafe up / down)                X       brake to a full stop (hold)
+Q / E         roll left / right while pitching up                Z / C   roll left / right while pitching down
+Tab           auto-track (toggle), as pad X                      R       flight assist on/off
+T             tap: nearest enemy, hold: the target menu (as pad B and Mouse 2)
+F             comms menu (F again closes it)                     G       cockpit / chase camera
+V             fire mode                                          5       running lights on/off (as D-pad Left)
 Mouse         pitch and yaw: how fast you move it is how fast you turn (stop the mouse and the turn stops)
 Alt (hold)    frees the mouse: the cursor appears, the ship ignores it and clicks do not fire; Alt + drag moves the window
-Mouse 1       fire                                    Mouse 2     tap: nearest enemy, hold: the target menu
-Wheel         previous / next target                  Middle button (hold)  free look, as L3
-Mouse 4       auto-track (toggle)                     Mouse 5     fire mode (the side buttons, if your mouse has them)
-Shift or Mouse 4 held 2 s   the pad's X hold (M7-T27): acts on the targeted gate or bay, the bar across the top; a tap toggles auto-track
+Mouse 1       fire (the only fire key: Space ascends)            Mouse 2     tap: nearest enemy, hold: the target menu
+Wheel         previous / next target                             Middle button (hold)  free look, as L3
+Mouse 4       auto-track (toggle)                                Mouse 5     fire mode (the side buttons, if your mouse has them)
+Tab or Mouse 4 held 2 s   the pad's X hold (M7-T27): acts on the targeted gate or bay, the bar across the top; a tap toggles auto-track
 Arrows / Enter / Backspace  point, pick and back in the target and comms menus (the mouse points and clicks too)
 N or Print    screenshot (saved to user://screenshots/, path printed)
 Backspace     respawn                                 Esc         pause (also frees the mouse)       F3  debug overlay
 ```
 
-No flight key sits right of G and B: pitch and yaw are the mouse (or the pad). Previous target and "nearest the nose" have no
-keys of their own since M5 (the wheel cycles; `bind target_ahead key:H` gives the second one back). Ctrl opens the comms menu (M5), and keys 1-4 are the wing orders and 5 the
-running lights. Caps Lock is read as a held key (down = roll left); if your desktop turns it into a toggle, tell the
-maintainer (the fallback is Ctrl). Your own saved control profiles keep the keys they had: `controls use default` in the console
-loads layout B.
+No flight key sits right of G and B: pitch and yaw are the mouse (or the pad). Q/E and Z/C bank: full roll with half as much pitch
+(`InputAdapter.BANK_PITCH`), so the nose climbs or dives through the roll; Q and E together climb without rolling. The single-pod
+keys are gone. Previous target and "nearest the nose" have no keys of their own since M5 (the wheel cycles; `bind target_ahead key:H`
+gives the second one back). F opens the comms menu, and keys 1-4 are the wing orders and 5 the running lights. Caps Lock, Shift and B
+are free. Your own saved control profiles keep the keys they had (a new banked-roll key is left off where your profile already uses
+it); `controls use default` in the console loads the new layout, `controls use m1_classic` the old keyboard.
 
 Wing orders (keys 1-4, or `wing order <attack|form|engage|cover>`): **1** attack my target (your selected hostile only),
 **2** form on me (they keep their slots and shoot from them at a hostile in reach ahead: M8-T19), **3** engage at will (anything
@@ -156,7 +159,7 @@ Flight notes:
 - R3 (keyboard X) is an all stop in both assist modes: it kills drift and any spin, and ignores the sticks and triggers
   while held. With a target selected it also turns the nose onto the target (about 2.6 s from 90° off) and holds it
   there; release it to fly again.
-- Pad X (keyboard Shift) auto-tracks: only the nose is taken over (pitch and yaw; roll stays yours), the thrust and the drift are not.
+- Pad X (keyboard Tab) auto-tracks: only the nose is taken over (pitch and yaw; roll stays yours), the thrust and the drift are not.
 - Speed: thrust fades as you go faster (the ship gets heavier, like relativity without the rest), so 9 999 m/s is the most you
   can reach and the last thousand take a long time. With assist on the flight computer stops adding speed at 5 000 m/s,
   the "maximum safe speed"; switch assist off (pad D-pad Up, keyboard T) to go beyond it. Bolts leave at 1 000 m/s relative to your ship, so fired
@@ -363,18 +366,18 @@ scenario free_flight         only the nav buoys
 
 ## Controls
 
-The tables in "Controls" at the top of this page are current. In short, keyboard layout B puts every flight key under your left hand and
+The tables in "Controls" at the top of this page are current. In short, the left-hand keyboard (M10-T104) puts every flight key under your left hand and
 the mouse flies pitch and yaw:
 
 ```
-Q / W / E        left main / both mains / right main       A / S / D     left retro / both retros / right retro
-R / F            strafe up / down                          Z / C         strafe left / right
-Caps Lock / G    roll left / right                         X             brake (hold)
-Space or Mouse 1 fire                                      V             fire mode
-B or Mouse 2     tap: next target, hold: nearest the nose  Wheel         previous / next target
-Shift or Mouse 4 auto-track                                T             flight assist
-Tab              cockpit / chase camera                    Middle mouse  free look (hold)
-1 2 3 4          wing orders                               5             running lights
+W / S            thrust forward / back                     A / D         strafe left / right
+Space / Ctrl     ascend / descend                          X             brake (hold)
+Q / E            roll left / right, pitching up            Z / C         roll left / right, pitching down
+Mouse 1          fire                                      V             fire mode
+T or Mouse 2     tap: nearest enemy, hold: target menu     Wheel         previous / next target
+Tab or Mouse 4   auto-track                                R             flight assist
+G                cockpit / chase camera                    Middle mouse  free look (hold)
+F                comms menu                                1 2 3 4 / 5   wing orders / running lights
 ```
 
 On the pad the triggers are the mains and the bumpers the retros. The right stick pitches straight up or down, yaws straight left or
@@ -390,11 +393,11 @@ comms menu it is DOCK, the fifth entry, after the four orders (left out while no
 form up and hold fire (`wing order form_hold`) and hold position and hold fire (`wing order hold`), on the ring as FORM UP and HOLD
 POSITION after DOCK. The ring has one slice per entry (M8-T24).
 
-The comms menu (D-pad Right, or Ctrl) is a radial menu like the target menu: the same ring at the left, the game paused and the view
+The comms menu (D-pad Right, or F) is a radial menu like the target menu: the same ring at the left, the game paused and the view
 blurred behind it. Point the left stick (M7-T37; or the arrow keys, or the mouse) at WING ORDERS' slices, from the top going clockwise: ATTACK
 (my target), FORM ON ME, ENGAGE (at will), COVER ME, then DOCK, FORM UP, HOLD POSITION. A sends the order and the game resumes. The
 number keys send the entry in that place at once: 1 to however many the ring has, a key past the last does nothing (M8-T24). The
-D-pad does nothing while the menu is open. B closes the menu (from a sub-page it goes back a page); Ctrl again also closes it; Start hands over to the pause menu. There is no timeout. Nothing held (fire, the
+D-pad does nothing while the menu is open. B closes the menu (from a sub-page it goes back a page); F again also closes it; Start hands over to the pause menu. There is no timeout. Nothing held (fire, the
 left stick, a D-pad press) acts when it closes; the left stick strafes again only once it has been back near centre. The right
 stick is not read by the menu and flies as soon as it closes. Console: `commsmenu open`, `commsmenu pick "form on me"`, `state comms_menu`.
 
@@ -702,7 +705,7 @@ the list while it is focused. Each start from the menu draws a new seed, and wit
 - **The intro.** The mission opens on the civilian beside NAV ALPHA with the belt somewhere ahead, then cuts to you, ALPHA 2 and ALPHA 3
   coasting past the camera. The civilian's master hails over the fly-past; Control briefs once the camera is back (the cargo is sensitive and
   must get through, the escort is a show of force, then the tasking; M8-T26), with your
-  controls held until "the flight is yours". **A** or **Start** skips one shot; holding **X** (keyboard Shift or Mouse 4) for 2 s
+  controls held until "the flight is yours". **A** or **Start** skips one shot; holding **X** (keyboard Tab or Mouse 4) for 2 s
   skips the whole opening, intro and briefing, to the hand-over (M7-T54; `HOLD X / SHIFT / MOUSE 4: SKIP` and its bar show while
   it can).
 - **The crossing (H, changed 2026-11-21).** The civilian flies to NAV BETA, 60 km out (45 and 30 before), at up to 120 m/s,
@@ -770,10 +773,10 @@ From the console: `targetmenu open`, `targetmenu pick enemies`, `targetmenu pick
 
 ## Comms menu (M5-T46)
 
-D-pad Right (or Ctrl) opens a ring like the target menu's: the game pauses and the view blurs behind it. WING ORDERS lists ATTACK
+D-pad Right (or F) opens a ring like the target menu's: the game pauses and the view blurs behind it. WING ORDERS lists ATTACK
 (my target), FORM ON ME, ENGAGE (at will), COVER ME, DOCK (M8-T06, only while a home dock is in range), FORM UP and HOLD POSITION
 (M8-T19), one equal slice each, clockwise from the top (M8-T24). The left stick (arrow keys, mouse) points and A sends; keys 1 to N
-send the entry in that place at once; the D-pad does nothing; B or Ctrl closes it, Start hands over to the pause menu. There
+send the entry in that place at once; the D-pad does nothing; B or F closes it, Start hands over to the pause menu. There
 is no timeout. Closed, keys 1 to 4 still give the orders directly. Console: `commsmenu open`, `commsmenu pick "form on me"`,
 `state comms_menu`.
 
@@ -861,7 +864,7 @@ T20's own, taken at the end on the RX 6950 XT, are in `references/screenshots/T2
 **Civilian escort** (`T30 civilian escort/`)
 
 - [x] **The intro** reads well: the civilian at the buoy, the wing passing close, the lines readable in their time on screen;
-      A or Start skips a shot; holding X (Shift, Mouse 4) skips the whole opening to the hand-over, with the prompt and its bar
+      A or Start skips a shot; holding X (Tab, Mouse 4) skips the whole opening to the hand-over, with the prompt and its bar
       readable over the letterbox (M7-T54).
 - [x] **The pacing:** the whole mission takes about 6 to 8 minutes when you fight each wave (Q40, M7-T54: about 7 min with seed
       3 in the test); the last wave no longer comes too soon, and no wave comes too late.
@@ -1113,7 +1116,7 @@ the station's traffic runs too.
   on the station or its friends.
 - **Traffic.** Civilians run between the gate and the docking bay, Saturns hold at the cargo bay while cargo pods carry their
   cargo, maintenance bots patrol and repair.
-- **Navigation targets.** The bays and the gate sit in the target menu's NAVIGATION ring; within 2 km hold X (Shift, Mouse 4).
+- **Navigation targets.** The bays and the gate sit in the target menu's NAVIGATION ring; within 2 km hold X (Tab, Mouse 4).
 
 ## Console for M7 (all in `info.md`)
 
@@ -1329,7 +1332,7 @@ with `damage 50` (hull points; `state ship` shows the hull) so the repair has so
 the Fury stops, rolls to the bay's turn and goes in rolling with it. `state dock.shots` lists the shots; the review strips are in
 `references/screenshots/M8-T31 docking shots/review/`.
 
-- [ ] **(H) Docking:** target `BABYLON 5 DOCKING BAY` (target menu, NAVIGATION), hold X (Shift, Mouse 4) for 2 s inside 2 km. The
+- [ ] **(H) Docking:** target `BABYLON 5 DOCKING BAY` (target menu, NAVIGATION), hold X (Tab, Mouse 4) for 2 s inside 2 km. The
       controls lock, the ship turns for the bay and flies in down the middle of the mouth; the inner doors open ahead of it and shut
       behind it. Say if the approach looks sensible from beside the drum and from above the spine (it should go round, never
       through), and if the speeds feel right (140 m/s out, 40 m/s to the mouth, 20 m/s inside).
@@ -1400,7 +1403,7 @@ or `gate shots arrive:<id>` repeats one opening (`auto` picks again). The review
 
 ### Hold X to abort an autopilot (M8-T32)
 
-During the gate jump's line-up and run-in, and docking's approach and lane, hold X (Shift, Mouse 4) for 1 s: the bar fills under
+During the gate jump's line-up and run-in, and docking's approach and lane, hold X (Tab, Mouse 4) for 1 s: the bar fills under
 `HOLD X / SHIFT / MOUSE 4: ABORT`, the cinematic cuts, and you fly on from where you were. Once the ship is in the gate's funnel, or
 through the docking bay's inner doors, the prompt goes away and X does nothing.
 
@@ -1442,7 +1445,7 @@ do it: `spawn raider ai 1500`).
 
 Every radial ring has one equal slice per entry (M8-T24): three are 120 degrees, five are 72; entries that are not available
 (DOCK with no home dock in range) leave the ring. The stick points and A picks; keys 1 to N pick by place; the D-pad does nothing
-while a ring is open; B (Ctrl or Escape on the keyboard) closes it.
+while a ring is open; B (F or Escape on the keyboard) closes it.
 
 **Babylon 5's commands (M8-T34).** `play station_dock`, select BABYLON 5 (the wheel, or the target menu's ALLIES ring) and open the comms
 menu: its first ring is BABYLON 5 with LAUNCH WING (a second ring: Alpha, Beta, Delta, Zeta, All), RECALL, DEFENSE GRID, FIRE
@@ -1622,7 +1625,7 @@ too quiet or right, against the engines (the bed the rest sits on).
       a ring of WHOLE SHIP, BRIDGE, REACTOR, ENGINES, LAUNCH BAYS, TURRETS and BEAM EMITTERS opens (A picks, B backs out a ring);
       TURRETS opens a ring of its nearest eight with their state and points. The pick sets the target and the subsystem.
 - [ ] **(H) The box and the lead:** the target box shows `NAME  STATE %` under the hull bar and a square marker on the hull where the
-      subsystem is; the lead diamond and auto-track aim at it. `capital damage <mount> 200` changes its state; a long press of X (hold ~0.5 s; Shift or Mouse 4 on
+      subsystem is; the lead diamond and auto-track aim at it. `capital damage <mount> 200` changes its state; a long press of X (hold ~0.5 s; Tab or Mouse 4 on
       the keyboard) steps to the next subsystem, keeps stepping every 0.5 s while held, and goes back to the whole ship after the
       last; key 9 steps once. A quick tap of X still auto-tracks (now on the release), and a long hold with no capital targeted does
       nothing. During a gate jump or docking run the hold of X is still the 1 s abort and never steps. L3 is free look only. `set targeting.subsystem next|whole|<key>` does the same from the console.

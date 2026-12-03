@@ -262,7 +262,7 @@ func test_holding_the_keyboards_auto_track_key_skips_the_opening_too() -> void:
 	_shift(true)
 	await _wait_for("the hand-over", func() -> bool: return not _api().controls_locked, 200)
 	_shift(false)
-	assert_eq(_api().step_name(), &"depart", "Shift held skips it as X does (keyboard parity)")
+	assert_eq(_api().step_name(), &"depart", "Tab held skips it as X does (keyboard parity)")
 
 
 func test_the_hud_shows_the_civilians_name_and_hull_as_a_bar() -> void:
@@ -285,8 +285,8 @@ func test_the_hud_shows_the_civilians_name_and_hull_as_a_bar() -> void:
 
 func _shift(pressed: bool) -> void:
 	var event := InputEventKey.new()
-	event.physical_keycode = KEY_SHIFT
-	event.keycode = KEY_SHIFT
+	event.physical_keycode = KEY_TAB
+	event.keycode = KEY_TAB
 	event.pressed = pressed
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
