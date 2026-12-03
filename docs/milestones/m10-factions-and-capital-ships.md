@@ -3101,6 +3101,9 @@ On top of it:
   `references/screenshots/M10-T100 launch and dock by hull/` (the Starfury on its Cobra rack; the crew shuttle and the Flyer in
   the bay, in the tunnel turning with the drum and out on their own; the Saturn 8 off the sphere with the refusal on the HUD; the
   shuttle docking, out of the bay again and handed back).
+- **No refusal for oversize hulls (2026-12-03, Q124):** an oversize hull asking to dock is an expected case, so the bay's dock
+  interaction (the HOLD X prompt) and Control's repair offer are simply not offered to it and nothing shows on the HUD; the size
+  rule stays, and `dock player` still answers why on the console. `test_launch_by_hull.gd` checks it.
 
 ### M10-T101 Cargo vessels at Babylon 5's cargo bay
 

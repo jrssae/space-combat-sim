@@ -589,7 +589,9 @@ func _wire(s: Station) -> void:
 	var interaction: TargetInteraction = s.docking_bay.targetable.interaction
 	if interaction != null:
 		interaction.action = func() -> String: return start_player(DockVisit.WHY_HOLD)
-		interaction.offered = func() -> bool: return _player_entry().is_empty() and home_dock(main.combatant) == s.docking_bay
+		# A hull too big for the bay is never offered the dock: an expected case, not an error, so no refusal on the HUD (Q124).
+		interaction.offered = func() -> bool: return _player_entry().is_empty() and home_dock(main.combatant) == s.docking_bay \
+				and DockingBayFit.fits(main.player_type())
 
 
 func _step_player_visit(entry: Dictionary, s: Station, delta: float) -> void:
@@ -1209,7 +1211,8 @@ func _watch_offer() -> void:
 	if hull >= offer_hull_below:
 		_offer_armed = true
 		return
-	if not _offer_armed or not _player_entry().is_empty() or not dock_refusal(main.combatant).is_empty():
+	if not _offer_armed or not _player_entry().is_empty() or not dock_refusal(main.combatant).is_empty() \
+			or not DockingBayFit.fits(main.player_type()):
 		return
 	_offer_armed = false
 	dock_offered.emit()

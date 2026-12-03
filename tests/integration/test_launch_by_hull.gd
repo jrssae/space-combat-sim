@@ -109,8 +109,14 @@ func test_the_saturn_8_starts_off_the_sphere_and_may_not_dock() -> void:
 	var to_mouth: Vector3 = (s.global_transform * main.docking.plan.mouth - main.ship.global_position).normalized()
 	assert_gt(-main.ship.global_basis.z.dot(to_mouth), 0.999, "nose on the docking bay")
 	assert_lt((main.ship.linear_velocity - main.world.anchored_velocity()).length(), 0.5, "at rest")
+	var dock: TargetInteraction = s.docking_bay.targetable.interaction
+	assert_eq(main.docking.dock_refusal(main.combatant), "", "its home dock is the bay")
+	assert_false(dock.is_offered(), "no dock offered to an oversize hull, so the HUD shows no refusal (Q124)")
+	main.docking.offer_hull_below = 1.1
+	await _ticks(2)
+	assert_eq(main.docking.notice_text(), "", "nor the repair offer's line")
 	var refused: String = main.docking.start_player(DockVisit.WHY_HOLD)
-	assert_eq(refused, "the Saturn 8 transport is too big for the docking bay")
+	assert_eq(refused, "the Saturn 8 transport is too big for the docking bay", "the console still says why")
 	assert_eq(_state(), "none", "no docking started")
 	assert_false(main.controls_locked())
 	var console: ConsoleResult = _exec("dock fit")
