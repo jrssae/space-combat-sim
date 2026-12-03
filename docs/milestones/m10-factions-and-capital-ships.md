@@ -3110,7 +3110,8 @@ On top of it:
   the Cobra launch). A probe of `Engine.get_frames_drawn()` shows the game running at about 130 fps while nothing is drawn, and
   the frames stopped before `dock player`, in plain chase flight; the GNOME session was locked throughout (`LockedHint=yes`), so
   the compositor sent the window no frame events, and on X11 (XWayland) the same run crawled at 1 fps. It is the locked screen,
-  not the game (`docs/research-notes.md`, "The maintainer's machine"); an unlocked play-test of the dock and the skip stays (H).
+  not the game (`docs/research-notes.md`, "The maintainer's machine"). Rerun once the session was unlocked, the same `dock player`
+  and `dock skip` drew a steady 60 frames a second throughout (2 607 to 4 205 frames drawn over the 27 s), so nothing to fix.
 
 ### M10-T101 Cargo vessels at Babylon 5's cargo bay
 
