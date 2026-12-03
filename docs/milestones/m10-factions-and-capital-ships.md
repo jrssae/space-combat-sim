@@ -921,6 +921,19 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   (counts as before, beams 17 damage events instead of 19). `test_capital_far_fire` flips between 1 724 and 6 149 hull points in
   the near duel from run to run on HEAD and this build alike (the 6 149 runs kill both drum hubs): flaky, reported, not changed.
   Shots: `references/screenshots/M10-T68 Omega review/turrets/` (`turrets_before_after.png`).
+- **The drum's lattice turns with the drum (2026-12-03; awaiting the maintainer's confirmation).** The lattice on the drum's fore
+  face (1 188 faces, z 547 to 568 m, out to 300 m from the axis) was measured with the collars and filed by position in the
+  fixed `magazine`, so it stood still while the drum turned. A regression from 80d425aa (the rebuild to the Agamemnon
+  reference): before it the drum carried its own fore face, but the rebuild measured that lattice into the collars' band and
+  filed the collar fittings by `section_at`. Those collar fittings inside the drum's span are now their arms' (`hangar_r`,
+  `hangar_l`; `ea_omega_collars.drum_modules`), built with the drum and turned with it, so they are in the drum's mesh at every
+  level of detail and in its far mesh. `hull_gates.rotor_strays` (a fixed part inside a rotor's swept volume, or a rotor part
+  outside it) and a check that the hull's mesh and far mesh draw nothing the drum sweeps are in `test_ea_omega`; the check
+  fails on 80d425aa (1 168 faces of `collar_fittings_magazine` inside the drum). The suite missed it because nothing related a
+  part's section to the rotor's swept volume, and the fidelity, silhouette, sheet and bench checks all ran with the drum at
+  rest, where a lattice that stands still looks right. The recipe's gates now say moving parts keep all their geometry (the
+  test plus a spin clip or before-and-after frames).
+  Frames: `references/screenshots/M10-T68 Omega review/drum/` (`drum_before_after.png`, built at rest and turned 45°).
 
 ### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
 

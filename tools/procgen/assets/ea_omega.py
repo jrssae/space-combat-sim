@@ -243,9 +243,9 @@ def light_modules() -> list[cp.Module]:
 
 
 def _drum(s: Style, deg: float) -> list[cp.Module]:
-    """The rotating section's modules: the hub and both arms, built at rest (arms up and down, the spec's pose) and turned
-    ``deg - REST_DRUM_DEG`` about the spin axis."""
-    parts = [*hub.modules(s), *arms.modules(s)]
+    """The rotating section's modules: the hub, both arms and their lattice on the fore face, built at rest (arms up and down, the
+    spec's pose) and turned ``deg - REST_DRUM_DEG`` about the spin axis."""
+    parts = [*hub.modules(s), *arms.modules(s), *collars.drum_modules(s)]
     if deg == REST_DRUM_DEG:
         return parts
     turn = rotation_z(math.radians(deg - REST_DRUM_DEG))

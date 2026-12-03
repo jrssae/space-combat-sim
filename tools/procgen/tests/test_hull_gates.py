@@ -1,6 +1,6 @@
 """The generic hull gates (M10-T99; docs/howto-capital-ship.md, sections 5, 6, 8 and 10) on made-up meshes: one hull, balloon
 shading, flicker per level, a sliced hull's joins and cut planes, metres a texel, the detail tile's contrast by feature size, and
-the bench rule, and turrets only on the model's own seats."""
+the bench rule, turrets only on the model's own seats, and rotors that keep all their geometry."""
 
 from __future__ import annotations
 
@@ -148,6 +148,19 @@ class SeatGateTests(unittest.TestCase):
         hp = _hardpoints((3.0, 1.0, 4.0), [(3.0, 1.0, 4.0)])
         self.assertEqual(hg.mounts_on_marks(hp), [("gun", "board"), ("seat_0", "board")])
         self.assertEqual(hg.mounts_on_marks(_hardpoints((3.0, 1.0, 9.0), [])), [], "clear of the board's edge")
+
+
+
+class RotorGateTests(unittest.TestCase):
+    def test_a_fixed_part_inside_the_drum_and_a_drum_part_outside_are_named(self) -> None:
+        def tris(z: float) -> np.ndarray:
+            box = box_mesh((-1.0, -1.0, z - 1.0), (1.0, 1.0, z + 1.0))
+            return box.vertices[box.faces]
+
+        depth = lambda p: np.minimum(p[:, 2] - 10.0, 20.0 - p[:, 2])  # noqa: E731 - a drum spanning z 10 to 20
+        parts = [("spine", "hull", tris(0.0)), ("arm", "drum", tris(15.0)), ("lattice", "hull", tris(13.0)), ("stray", "drum", tris(30.0))]
+        self.assertEqual(hg.rotor_strays(parts, ["drum"], depth),
+                         ["lattice (hull): 12 faces inside the rotor's swept volume", "stray (drum): 12 faces outside the rotor's swept volume"])
 
 
 if __name__ == "__main__":

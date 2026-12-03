@@ -151,3 +151,8 @@ plates under them and fought once imported in single precision, so the Omega's z
 generated turret drawn inside each measured house, so their collision is now the measured house, gun block and platform. Beams
 land as before (1 171 hits) with 17 damage events instead of 19; blasts as before (142 blasts, 138 hits, 131 events); the tick by
 tick records and end states changed. Recorded on freshly generated assets, every case run again.
+
+**M10-T68 re-recorded both again for the drum's lattice (2026-12-03)**: the collar fittings inside the drum's span moved from the
+fixed `magazine` to the arms' `hangar_r` and `hangar_l`, so hits on the drum's fore-face lattice land on the hangars. Counts as
+before (beams 1 171 hits, 17 events; blasts 142, 138 hits, 131 events); the tick by tick records and end states changed.
+Recorded on freshly generated assets, every case run again.

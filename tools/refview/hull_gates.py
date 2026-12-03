@@ -7,11 +7,12 @@ Each takes plain triangles or ``Mesh`` parts, so any capital, station or liner c
   * a sliced hull's sections: neighbours' cut planes agree, no section too long to switch detail on its own, no flicker across
     a cut plane (Babylon 5's sections, M7-T19);
   * the skin: metres a texel per region of the atlas, and the detail tile's contrast falling as its features grow;
-  * turrets only on the model's own guns: every mount on a seat the generator exported, none on a painted mark (M10-T68).
+  * turrets only on the model's own guns: every mount on a seat the generator exported, none on a painted mark (M10-T68);
+  * moving parts keep all their geometry: nothing of the fixed hull inside a rotor's swept volume, nothing of the rotor outside.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +28,7 @@ MARK_CLEAR_M = 2.0  # how far past a painted mark's edge a mount must stand
 MARK_DEPTH_M = 20.0  # a mount this near a mark's panel (a house's height and more) stands on it
 TEXT_WIDTH = 0.75  # a painted letter's width over its height; a ship's name is taken at NAME_CHARS letters
 NAME_CHARS = 16
+ROTOR_TOLERANCE_M = 1.0  # how far a face may reach across a rotor's swept volume's boundary (an axle seated in its bearing)
 BLOCK_SIZES = (8, 16, 32, 64, 128)  # the block sizes, in pixels of a 1 024 px tile, the contrast is measured at (the Nova review's)
 
 
@@ -189,4 +191,19 @@ def mounts_on_marks(hardpoints: Mapping) -> list[tuple[str, str]]:
             if (abs(float(d @ n)) < MARK_DEPTH_M and abs(float(d @ up)) < 0.5 * height + MARK_CLEAR_M
                     and abs(float(d @ side)) < 0.5 * width + MARK_CLEAR_M):
                 out.append((p["name"], mark["name"]))
+    return out
+
+
+def rotor_strays(parts: Sequence[tuple[str, str, np.ndarray]], rotor_sections: Sequence[str], depth: Callable[[np.ndarray], np.ndarray],
+                 tol_m: float = ROTOR_TOLERANCE_M) -> list[str]:
+    """The parts that would not turn as they should: a fixed part's faces inside a rotor's swept volume (they stand still while
+    the rotor turns round them), or a rotor part's faces outside it. ``parts`` are (name, section, triangles); ``depth`` gives
+    points' depth inside the swept volume (negative outside)."""
+    out = []
+    for name, section, tris in parts:
+        d = depth(np.asarray(tris, dtype=float).reshape(-1, 3, 3).mean(1))
+        stray = int((d < -tol_m).sum()) if section in rotor_sections else int((d > tol_m).sum())
+        if stray:
+            where = "outside" if section in rotor_sections else "inside"
+            out.append(f"{name} ({section}): {stray} faces {where} the rotor's swept volume")
     return out

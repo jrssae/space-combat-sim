@@ -26,6 +26,7 @@ from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import over_budget, texture_mb, low_set_mb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Mesh
+from tools.procgen.core.glb import read_glb
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_omega_fidelity as fid
 from tools.procgen.parts import ea_omega_guns as guns
@@ -157,6 +158,23 @@ class OmegaBuildTests(unittest.TestCase):
                     c = m.part.mesh.vertices[m.part.mesh.faces].mean(1)
                     inside = int(np.all((c > lo) & (c < hi), axis=1).sum())
                     self.assertEqual(inside, 0, f"{m.name} draws {inside} faces inside {own[0]}'s house: a second turret on it")
+
+    def test_every_drum_piece_turns_with_the_drum(self) -> None:
+        # The maintainer, 2026-12-03: the lattice on the drum's fore face sat in the fixed hull and stood still while the drum turned.
+        z0, z1 = eo.om.DRUM_Z
+        depth = lambda p: np.minimum(p[:, 2] - z0, z1 - p[:, 2])  # noqa: E731 - the drum's swept volume, generator frame
+        parts = [(m.name, m.section, m.part.mesh.vertices[m.part.mesh.faces]) for m in cp.with_twins(eo.modules())]
+        self.assertEqual(hull_gates.rotor_strays(parts, DRUM_SECTIONS, depth), [])
+        for name in ("ea_omega.glb", "ea_omega_far.glb"):  # the fixed hull as drawn, near and far, draws nothing the drum sweeps
+            mesh = read_glb(self.dir / name).primitives
+            tris = np.concatenate([p.positions[p.indices.reshape(-1, 3)] for p in mesh]) + self.offset
+            self.assertEqual(int((depth(tris.mean(1)) > hull_gates.ROTOR_TOLERANCE_M).sum()), 0, name)
+        s = eo.style().style
+        turned = [m for m in eo._drum(s, eo.REST_DRUM_DEG + 45.0) if m.name.startswith("collar_fittings_hangar")]
+        rest = {m.name: m for m in eo._drum(s, eo.REST_DRUM_DEG) if m.name.startswith("collar_fittings_hangar")}
+        self.assertEqual(sorted(m.name for m in turned), sorted(rest), "the lattice is the drum's")
+        for m in turned:
+            self.assertFalse(np.allclose(m.part.mesh.vertices, rest[m.name].part.mesh.vertices), f"{m.name} turns with the drum")
 
     def test_engines_and_lights(self) -> None:
         self.assertEqual(len(self.hp["engines"]), 4)

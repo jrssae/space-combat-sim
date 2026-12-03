@@ -32,7 +32,7 @@ paths, tables and exemptions in a thin script (the Omega's `tools/refview/omega_
 6. Skin by the surface rules (section 6).
 7. Harness green, every negative control failing (section 7).
 8. Every gate, every round, from round 1 (section 8), the turrets-on-seats test among them: every turret on a seat of the
-   model's own guns, none on a marking, none doubled.
+   model's own guns, none on a marking, none doubled; and every moving part keeps all its geometry.
 9. Builder stops before committing; independent review; one sheet to the maintainer (section 9).
 10. Final flicker pass on every LOD, fixed to 0 (section 10).
 11. Add the ship to free flight and fly it there (section 11).
@@ -159,6 +159,9 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
 - **Small fittings** where only a sliver of hull grey would show take the darker detail colour.
 - **Nozzles, cups and recesses** are painted dark inside. Why: an Omega thruster cup painted hull grey read as a solid oval.
 - **Gun muzzles get a modelled bore**, the hardpoint at its mouth (fighter recipe, section 2 step 3).
+- **Sections by position stop at a rotor.** A region's measured fittings are filed by where they stand
+  (`ea_omega.section_at`); one standing on a rotor's face goes to the rotor and is built with it (the Omega's collars'
+  `drum_modules`). Why: the Omega's drum lattice was filed in the fixed magazine and stood still while the drum turned.
 - **A turret is the model's own gun.** Its mount stands on the measured seat (the house's middle), and the gun drawn there is
   the measured one: no library turret or second house on top of it, no turret where the reference shows none. Why: T68's
   twelve gun houses were each drawn twice, a generated house 4.6 m low with an invented 23 m barrel inside the measured one,
@@ -276,6 +279,11 @@ ran only at the end, and each found work that a geometry round had to redo.
   all empty in the hull's test, plus a check that no other part draws faces inside a seat's house (the Omega's
   `test_turrets_only_on_the_models_own_guns` in `tools/procgen/tests/test_ea_omega.py`). Close-ups of the top deck, the keel
   and the name board on the standard sheet.
+- **Moving parts keep all their geometry (required):** every piece on a rotor (a drum, a turning arm, its face's lattice) is in
+  the rotor's sections, so it turns with it and is in the rotor's mesh at every level of detail and in its far mesh.
+  `hull_gates.rotor_strays` is empty in the hull's test, and the fixed hull's mesh and far mesh draw nothing in the swept
+  volume (the Omega's `test_every_drum_piece_turns_with_the_drum`). A spin clip or before-and-after frames of the rotor
+  turning go on the sheet.
 - **The standard sheet:** six views in a wide frame, plus close-ups at 50 m, 300 m and 1.5 km on named parts beside the
   show stills (`scripts/hull_sheet.sh`, `scripts/model_sheet.sh`). Each close-up is framed on its part. Why: v5.1's 50 m
   shots showed a slab edge-on and a red recess, so the maintainer could not judge the skin.
@@ -390,6 +398,8 @@ maintainer's explicit OK**, recorded with its date. Why: rows flipped to done on
 - **Turrets drawn twice and off the model.** Each of the Omega's twelve gun houses carried a generated turret 4.6 m low inside
   the measured house, with a 23 m barrel the Agamemnon lacks; the aft ring pointed forward against the reference. The
   maintainer found it in the showcase (2026-12-03).
+- **A drum lattice that stood still.** The lattice on the Omega's drum's fore face (1 188 faces) was measured with the collars and
+  filed in the fixed magazine, so it stayed put while the drum turned; the maintainer saw it in the showcase (2026-12-03).
 - **Late gates.** The 100-Omega bench found a GDScript ram check costing 10.6 ms; the catalogue page went stale; two
   capital-gun tests broke on CI.
 - **Unaccounted memory.** A black emissive map bound for 10.7 MB; band maps missing from the manifest budget.
