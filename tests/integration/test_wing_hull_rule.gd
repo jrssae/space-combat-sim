@@ -122,6 +122,24 @@ func test_a_swap_to_a_shuttle_hands_the_flight_over_and_a_starfury_retakes_it() 
 	assert_push_error_count(0)
 
 
+func test_a_flight_handed_over_by_a_swap_engages_at_will() -> void:
+	await _main(ShipCatalog.PLAYER_TYPE)
+	var wing: Wing = main.wings.player_wing()
+	assert_eq(main.wings.replenish().size(), 3)
+	assert_true(main.wings.give_order(AiContext.Order.FORM_HOLD_FIRE)["ok"], "form up, hold fire")
+	assert_eq(main.ship_swap.swap_to(SHUTTLE), "")
+	await _ticks(2)
+	assert_ne(wing.leader, main.combatant, "an AI lead has the flight")
+	assert_eq(wing.order, AiContext.Order.ENGAGE_AT_WILL, "the new lead's flight engages at will")
+	for member: Combatant in wing.members():
+		var pilot := member.driver.brain as AiPilot
+		assert_eq(pilot.context.order, AiContext.Order.ENGAGE_AT_WILL, "%s engages at will" % member.display_name)
+	assert_eq(main.ship_swap.swap_to(ShipCatalog.PLAYER_TYPE), "")
+	await _ticks(2)
+	assert_eq(wing.leader, main.combatant, "the Starfury retakes the flight")
+	assert_eq(wing.order, AiContext.Order.ENGAGE_AT_WILL, "with the order it has by then")
+
+
 func test_a_flight_lost_while_in_the_shuttle_leaves_an_empty_alpha_that_fills() -> void:
 	await _main(ShipCatalog.PLAYER_TYPE)
 	assert_eq(main.ship_swap.swap_to(SHUTTLE), "")

@@ -375,7 +375,9 @@ func player_wing() -> Wing:
 
 
 ## The player leaves its wing for a hull with no wing (Q120): the first wingman leads the flight on, as when a lead docks
-## (`hand_lead`); a wing with nobody left to lead is dropped. Either way the player flies alone from now on.
+## (`hand_lead`); a wing with nobody left to lead is dropped. Either way the player flies alone from now on. The flight
+## engages at will under its new lead, whatever the player last ordered (maintainer, 2026-12-03); a docking lead's hand-over
+## keeps the order.
 func release_player(player: Combatant) -> void:
 	player_flies_alone = true
 	_left_wing = null
@@ -383,6 +385,7 @@ func release_player(player: Combatant) -> void:
 		if wing.leader != player:
 			continue
 		wing.leader_away = false
+		wing.order = AiContext.Order.ENGAGE_AT_WILL
 		refresh(wing)
 		if wing.members().is_empty():
 			wings.erase(wing)
