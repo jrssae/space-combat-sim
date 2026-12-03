@@ -43,6 +43,9 @@ var audio: AudioDirector = null
 var _pages: Array[MenuScreen] = []
 var _lit_actions: Array[StringName] = []
 var _presses: PadPresses = PadPresses.new()
+## Held up/down/left/right keep moving the highlight (M10-T98).
+var _repeat: MenuRepeat = MenuRepeat.new()
+var _injecting: bool = false
 
 @onready var _title: Label = %Title
 @onready var _host: VBoxContainer = %Host
@@ -66,6 +69,8 @@ func _ready() -> void:
 	if joypads != null:
 		joypads.connect(&"changed", _forget_presses)  # a pad that goes away never sends its releases
 	resized.connect(_apply_layout)
+	visibility_changed.connect(_repeat.clear)
+	process_mode = Node.PROCESS_MODE_ALWAYS  # menus keep working while the pause menu holds the tree
 	refresh()
 
 
@@ -76,6 +81,51 @@ func _input(event: InputEvent) -> void:
 		return
 	if _presses.feed(event) and _pad != null:
 		_pad.set_pressed(_presses.widgets())
+	if not _injecting and _track_direction(event):
+		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_repeat.clear()  # a release that happens in another window never arrives
+
+
+func _process(delta: float) -> void:
+	if _pages.is_empty() or not is_visible_in_tree():
+		return
+	var direction: StringName = _repeat.active()
+	for i: int in _repeat.advance(delta):
+		if not _focus_in_frame():
+			break
+		_inject(direction)
+
+
+# Follows which menu directions are held, from the events themselves (key, pad button, stick or action alike). True for an
+# event that must not move the highlight again: a key's OS echo or a stick jittering past the deadzone.
+func _track_direction(event: InputEvent) -> bool:
+	var swallow: bool = false
+	for direction: StringName in MenuRepeat.OPPOSITE:
+		if event.is_action_pressed(direction, true):
+			swallow = not _repeat.press(direction) and _focus_in_frame()
+		elif event.is_action_released(direction):
+			_repeat.release(direction)
+	return swallow
+
+
+func _focus_in_frame() -> bool:
+	var holder: Control = get_viewport().gui_get_focus_owner()
+	return holder == null or is_ancestor_of(holder)  # the console has the arrows otherwise
+
+
+# One repeat move, sent as the press the focus walk and the settings rows already understand.
+func _inject(direction: StringName) -> void:
+	var event := InputEventAction.new()
+	event.action = direction
+	event.pressed = true
+	event.strength = 1.0
+	_injecting = true
+	get_viewport().push_input(event)
+	_injecting = false
 
 
 ## Replaces every page with `page`, the first of the stack.
@@ -333,6 +383,7 @@ func _drop(page: MenuScreen) -> void:
 
 func _forget_presses() -> void:
 	_presses.clear()
+	_repeat.clear()
 	if _pad != null:
 		_pad.set_pressed([])
 

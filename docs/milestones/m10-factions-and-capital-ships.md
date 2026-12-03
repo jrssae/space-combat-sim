@@ -2993,6 +2993,16 @@ On top of it:
   Real renderer (RX 6950 XT, forward_plus, 122 to 145 fps): `references/screenshots/M10-T98 ship list/` (the page, the list on
   the Sentri, the pause list on the raider; the pause shot is taken with `--display-driver x11`, as Wayland stops presenting
   frames while the tree is paused in a console run, at HEAD too). (H): the feel of the list on the pad.
+- **Held directions repeat (2026-12-03):** holding up, down, left or right keeps moving the highlight in every menu, not only
+  this list: the left stick past its deadzone, the d-pad and the arrow keys, one rule. `MenuRepeat` (`src/frontend/menu_repeat.gd`,
+  pure `RefCounted`): the press moves once, after 0.35 s it repeats every 0.1 s, every 0.05 s after 1.5 s held; it stops on release,
+  the newest direction wins and restarts the delay, and an OS key echo or a stick jittering past the deadzone is not a new press.
+  `MenuFrame` (which every page lives in: front end, pause menu, settings, controls, debrief, this list) feeds it from the menu's
+  own events, swallows the echoes, and sends the repeats from `_process(delta)` (it always processes, so it works behind the pause
+  menu) as `ui_*` action presses the focus walk already understands. Left/right repeat too, so a held d-pad nudges a slider or
+  choice row steadily. Not while the console has the keyboard; the radial menus are untouched. Constants, no settings. Tests:
+  `test_menu_repeat.gd` (delay, rate, fast phase, release, direction change, echo), `test_menu_repeat_input.gd` (arrow key, d-pad and
+  stick on an option list and on this list). (H): how the speed feels on the pad.
 
 ### M10-T99 The capital-ship recipe
 
