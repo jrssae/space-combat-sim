@@ -153,6 +153,7 @@ func _ready() -> void:
 	# A cut never lands on nearly the angle on screen (maintainer, 2026-12-03): the sequencer places each take against the view.
 	shots.actor_pose = _actor_pose
 	shots.origin_to_local = _origin_to_local
+	shots.barred = _take_in_void
 	shots.camera_now = func() -> Variant:
 		var rig: CameraRig = main.camera_rig if main != null else null
 		return rig.active_camera().global_transform if rig != null and rig.is_playing_shot() else null  # the pilot's camera: exempt
@@ -894,6 +895,7 @@ func _undock_player(entry: Dictionary) -> bool:
 	(entry["visit"] as DockVisit).enter(DockVisit.State.UNDOCK)
 	if lock != null:
 		lock.doors.ask(entry["key"])
+	_depart_stage(&"undock")
 	return true
 
 
@@ -929,10 +931,23 @@ func _step_undock(entry: Dictionary, s: Station, local: Vector3) -> void:
 			lock.doors.release(entry["key"])
 			entry["past_doors"] = true
 	_fold_player(entry, along)
-	if along < 0.0 and shots.is_running():
-		stop_shots()  # out of the mouth: the pilot's own camera
+	# The departure's shots follow the ship out (Q124): the void and the doors, the tunnel and the mouth, then the sphere behind
+	# it until the hand-over gives the pilot the camera back.
+	if not DockingBayLaunch.in_mouth(along, reach.y):
+		_depart_stage(&"away")
+	elif lock != null and lock.depth_of(local) < 0.0:
+		_depart_stage(&"exit")
 	if DockingBayLaunch.released(along) or visit.state_s > timeout_s:
 		_undock_done(entry, visit.state_s > timeout_s)
+
+
+# The departure's shots in `stage`, begun anew when a skip has stopped them.
+func _depart_stage(stage: StringName) -> void:
+	if shots.is_running():
+		shots.to_stage(stage, _play_shot)
+	else:
+		shots.usable = _take_clear
+		shots.begin(stage, _play_shot)
 
 
 # The ship is out: the doors let go and the controls back. `jump` (a skip, an overdue launch) puts it at the hand-over point
@@ -1453,7 +1468,8 @@ func _take_clear(stage: StringName, id: String) -> bool:
 		var camera: Vector3 = shot.pose_at(t, poses, _origin_to_local).transform.origin
 		if _solid_near(space, camera, ship):
 			return false
-		if ship.visible:
+		# A ship in the void is inside the station: a take then films the bay, not the ship.
+		if ship.visible and not _in_void(at.origin):
 			looked += 1
 			var ray := PhysicsRayQueryParameters3D.create(camera, at.origin, CollisionLayers.ROCK | CollisionLayers.CAPITAL,
 					[ship.get_rid()])
@@ -1461,6 +1477,23 @@ func _take_clear(stage: StringName, id: String) -> bool:
 				blocked += 1
 		t += 0.5
 	return looked == 0 or float(blocked) / float(looked) <= SHOT_MAX_BLOCKED
+
+
+# Whether a docking take's camera would stand in the inner void over its length, the ship flying on as it flies now: never
+# allowed (maintainer, 2026-12-03).
+func _take_in_void(stage: StringName, id: String) -> bool:
+	var made: Dictionary = CinematicShot.from_dict(&"check", {"keys": shots.pool.keys(stage, id)})
+	if not bool(made["ok"]) or main == null or main.ship == null or station() == null:
+		return false
+	var ship: Ship = main.ship
+	return BayVoid.take_enters(made["shot"], shots.pool.max_s(stage, id), ship.global_transform,
+			ship.linear_velocity - main.world.anchored_velocity(), _actor_pose, _in_void, _origin_to_local)
+
+
+# Whether a World point lies in the station's inner void.
+func _in_void(point: Vector3) -> bool:
+	var s: Station = station()
+	return s != null and s.airlock != null and s.airlock.holds(s.global_transform.affine_inverse() * point)
 
 
 static func _solid_near(space: PhysicsDirectSpaceState3D, at: Vector3, ship: Ship) -> bool:

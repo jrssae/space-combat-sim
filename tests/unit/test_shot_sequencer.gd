@@ -135,6 +135,18 @@ func test_every_cut_of_the_docking_lands_on_a_new_angle() -> void:
 		assert_eq(bad.size(), 0, "docking seed %d: %s" % [seed_value, "; ".join(bad)])
 
 
+# The docking-bay departure (Q124) on the same lane, out along -z from the void: its stages are in the pool and every cut, from
+# the bay's wait on, lands on a new angle.
+func test_every_cut_of_the_departure_lands_on_a_new_angle() -> void:
+	for stage: StringName in [&"undock", &"exit", &"away"]:
+		assert_gte(pool.ids(stage).size(), 2, "%s has a choice" % stage)
+	var departure: Array = [130.0, [&"wait", 3.0, 0.0, Basis.IDENTITY], [&"undock", 8.0, -6.0, Basis.IDENTITY],
+			[&"exit", 5.0, -20.0, Basis.IDENTITY], [&"away", 8.0, -40.0, Basis.IDENTITY]]
+	for seed_value: int in 40:
+		var bad: PackedStringArray = _fly_stand_in(departure, seed_value)
+		assert_eq(bad.size(), 0, "departure seed %d: %s" % [seed_value, "; ".join(bad)])
+
+
 # One sequence over `plan` (the ship's z at the start, then `[stage, seconds, speed along z, nose]` each): the cuts that land on
 # nearly the same angle.
 func _fly_stand_in(plan: Array, seed_value: int) -> PackedStringArray:

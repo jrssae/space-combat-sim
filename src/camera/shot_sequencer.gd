@@ -5,12 +5,16 @@ extends RefCounted
 ## the take on screen has had its second (a feature take its 2.5 s). Takes are seeded per sequence, never the same twice in a row, never the last sequence's
 ## opening, and only those `usable(stage, id)` passes (the caller's clearance test). A cut never lands on nearly the angle on
 ## screen (`CutAngle`, maintainer 2026-12-03), across stages too: that rule gives way only when no take of the stage keeps it, and
-## before it the clearance test does. `stop` ends it all in one call (an abort).
+## before it the clearance test does. `barred` is a rule that never gives way (no camera in the docking bay's void). `stop` ends it
+## all in one call (an abort).
 ## Pure but for `play(shot)`, `stop`'s callable and the pose callables, which the caller supplies.
 
 var pool: ShotPool = null
 ## The caller's clearance test, `func(stage: StringName, id: String) -> bool`; unset: every take.
 var usable: Callable = Callable()
+## Takes that must never play now, `func(stage: StringName, id: String) -> bool` (maintainer, 2026-12-03: no camera in the inner
+## void); unlike `usable` no fallback relaxes it, and the take on screen stays when every take of the stage is barred. Unset: none.
+var barred: Callable = Callable()
 ## This sequence's takes in order: `{stage, id, at_s}` on its clock; and the clock.
 var played: Array[Dictionary] = []
 var clock_s: float = 0.0
@@ -126,11 +130,16 @@ func _cut(play: Callable) -> void:
 	if id.is_empty():
 		var check: Callable = usable if usable.is_valid() else func(_s: StringName, _i: String) -> bool: return true
 		var fresh: Callable = _fresh_angle_test()
-		# The strictest choice first: clear and a new angle, then a new angle, then clear (the pool falls back to any take).
-		var tests: Array[Callable] = [func(s: StringName, i: String) -> bool: return fresh.call(s, i) and check.call(s, i), fresh, check]
-		for k: int in tests.size():
-			if k == tests.size() - 1 or Array(pool.ids(_stage)).any(func(i: String) -> bool: return tests[k].call(_stage, i)):
-				id = pool.next(_rng, _stage, used, previous, last_opening if opening else "", tests[k])
+		var allowed: Callable = func(s: StringName, i: String) -> bool: return not (barred.is_valid() and bool(barred.call(s, i)))
+		# The strictest choice first: clear and a new angle, then a new angle, then clear, then any take the hard rule allows.
+		var tests: Array[Callable] = [
+			func(s: StringName, i: String) -> bool: return allowed.call(s, i) and fresh.call(s, i) and check.call(s, i),
+			func(s: StringName, i: String) -> bool: return allowed.call(s, i) and fresh.call(s, i),
+			func(s: StringName, i: String) -> bool: return allowed.call(s, i) and check.call(s, i),
+			allowed]
+		for test: Callable in tests:
+			if Array(pool.ids(_stage)).any(func(i: String) -> bool: return test.call(_stage, i)):
+				id = pool.next(_rng, _stage, used, previous, last_opening if opening else "", test)
 				break
 	if id.is_empty():
 		_take_until = INF

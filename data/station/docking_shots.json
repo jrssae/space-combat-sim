@@ -1,5 +1,5 @@
 {
- "_comment": "The player's docking shots (M8-T31, maintainer 2026-11-19), a pool per stage, cut by `ShotSequencer`: 'approach' while the autopilot brings the ship to the lane, 'lane' down the lane, 'roll' while it holds short of the mouth and matches the drum's turn, 'entry' from then through the mouth and the inner doors, 'wait' on the bay while it is inside until the launch. Picked at random per visit, never the same take twice in a row, never the last visit's opening, only takes clear of the station. Each take 1 s or more and under 3 s (keys 0 to 2.9 s), a take marked 'feature': true under 5 s (keys 0 to 4.9 s). A take with 'near_m' plays only once the Fury is that close to the bay's mouth. Actors: 'player' (its frame: +z behind, +y above), 'bay' (the main docking bay's mouth in the station's frame: +z into the bay, -z out in front of it) and 'drum' (the same mouth turning with the drum). The ship holds 300 m out on the axis for the roll match (bay or drum offset z -300).",
+ "_comment": "The player's docking shots (M8-T31, maintainer 2026-11-19), a pool per stage, cut by `ShotSequencer`: 'approach' while the autopilot brings the ship to the lane, 'lane' down the lane, 'roll' while it holds short of the mouth and matches the drum's turn, 'entry' from then through the mouth and the inner doors, 'wait' on the bay while it is inside until the launch. Picked at random per visit, never the same take twice in a row, never the last visit's opening, only takes clear of the station. Each take 1 s or more and under 3 s (keys 0 to 2.9 s), a take marked 'feature': true under 5 s (keys 0 to 4.9 s). A take with 'near_m' plays only once the Fury is that close to the bay's mouth. Actors: 'player' (its frame: +z behind, +y above), 'bay' (the main docking bay's mouth in the station's frame: +z into the bay, -z out in front of it) and 'drum' (the same mouth turning with the drum). The ship holds 300 m out on the axis for the roll match (bay or drum offset z -300). The departure out of the docking bay (M10-T100, Q124: a hull that is no Starfury or Thunderbolt leaves by the bay): 'undock' while it lies in the void and comes up to the opening inner doors (the doors from the tunnel, the sphere from outside), 'exit' from the doors' plane until its stern is out of the mouth, 'away' from there to the hand-over 300 m out, where the pilot's camera comes back. Inside the drum the takes turn with it ('drum', or 'player', which turns with the drum there too). No camera ever stands in the void behind the inner doors, the hidden space where ships are loaded and unloaded (maintainer, 2026-12-03): the director never plays a take whose camera would enter it (`BayVoid`), and while the ship is in there the takes film the bay.",
  "approach": [
   {
    "id": "trail_close",
@@ -541,6 +541,57 @@
      }
     }
    ]
+  },
+  {
+   "id": "mouth_below",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "drum",
+      "offset": [
+       -50,
+       -120,
+       -100
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 38,
+     "up": {
+      "actor": "drum",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "drum",
+      "offset": [
+       -48,
+       -116,
+       -96
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 36,
+     "up": {
+      "actor": "drum",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    }
+   ]
   }
  ],
  "wait": [
@@ -676,6 +727,485 @@
       ]
      },
      "fov": 50
+    }
+   ]
+  }
+ ],
+ "undock": [
+  {
+   "id": "doors_part",
+   "feature": true,
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "drum",
+      "offset": [
+       6,
+       2,
+       8
+      ]
+     },
+     "look_at": {
+      "actor": "drum",
+      "offset": [
+       0,
+       0,
+       90
+      ]
+     },
+     "fov": 34,
+     "up": {
+      "actor": "drum",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "t": 4.9,
+     "position": {
+      "actor": "drum",
+      "offset": [
+       6,
+       2,
+       12
+      ]
+     },
+     "look_at": {
+      "actor": "drum",
+      "offset": [
+       0,
+       0,
+       90
+      ]
+     },
+     "fov": 30,
+     "up": {
+      "actor": "drum",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "sphere_port",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "bay",
+      "offset": [
+       -230,
+       60,
+       -150
+      ]
+     },
+     "look_at": {
+      "actor": "bay",
+      "offset": [
+       0,
+       0,
+       40
+      ]
+     },
+     "fov": 40
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "bay",
+      "offset": [
+       -222,
+       58,
+       -140
+      ]
+     },
+     "look_at": {
+      "actor": "bay",
+      "offset": [
+       0,
+       0,
+       40
+      ]
+     },
+     "fov": 40
+    }
+   ]
+  },
+  {
+   "id": "mouth_under",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "drum",
+      "offset": [
+       40,
+       -150,
+       -110
+      ]
+     },
+     "look_at": {
+      "actor": "drum",
+      "offset": [
+       0,
+       0,
+       60
+      ]
+     },
+     "fov": 36,
+     "up": {
+      "actor": "drum",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "drum",
+      "offset": [
+       36,
+       -146,
+       -104
+      ]
+     },
+     "look_at": {
+      "actor": "drum",
+      "offset": [
+       0,
+       0,
+       60
+      ]
+     },
+     "fov": 34,
+     "up": {
+      "actor": "drum",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "exit": [
+  {
+   "id": "mouth_ahead",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "bay",
+      "offset": [
+       -60,
+       -25,
+       -160
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 26
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "bay",
+      "offset": [
+       -60,
+       -25,
+       -170
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 24
+    }
+   ]
+  },
+  {
+   "id": "sphere_rim",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "drum",
+      "offset": [
+       0,
+       55,
+       -45
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 55,
+     "up": {
+      "actor": "drum",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "drum",
+      "offset": [
+       0,
+       55,
+       -45
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 55,
+     "up": {
+      "actor": "drum",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "mouth_low",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "drum",
+      "offset": [
+       95,
+       -50,
+       -60
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 40,
+     "up": {
+      "actor": "drum",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "drum",
+      "offset": [
+       95,
+       -50,
+       -66
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 40,
+     "up": {
+      "actor": "drum",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "away": [
+  {
+   "id": "ahead_back",
+   "feature": true,
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "player",
+      "offset": [
+       18,
+       10,
+       -90
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       10
+      ]
+     },
+     "fov": 40,
+     "up": {
+      "actor": "player",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "t": 4.9,
+     "position": {
+      "actor": "player",
+      "offset": [
+       20,
+       11,
+       -96
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       10
+      ]
+     },
+     "fov": 40,
+     "up": {
+      "actor": "player",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "wide_departure",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "bay",
+      "offset": [
+       -450,
+       180,
+       -700
+      ]
+     },
+     "look_at": {
+      "actor": "bay",
+      "offset": [
+       0,
+       0,
+       -250
+      ]
+     },
+     "fov": 34
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "bay",
+      "offset": [
+       -445,
+       178,
+       -690
+      ]
+     },
+     "look_at": {
+      "actor": "bay",
+      "offset": [
+       0,
+       0,
+       -270
+      ]
+     },
+     "fov": 34
+    }
+   ]
+  },
+  {
+   "id": "beside_out",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -70,
+       -12,
+       40
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       4,
+       0
+      ]
+     },
+     "fov": 32,
+     "up": {
+      "actor": "player",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -72,
+       -12,
+       44
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       4,
+       0
+      ]
+     },
+     "fov": 32,
+     "up": {
+      "actor": "player",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
     }
    ]
   }

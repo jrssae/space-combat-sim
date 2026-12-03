@@ -3175,6 +3175,20 @@ On top of it:
   the compositor sent the window no frame events, and on X11 (XWayland) the same run crawled at 1 fps. It is the locked screen,
   not the game (`docs/research-notes.md`, "The maintainer's machine"). Rerun once the session was unlocked, the same `dock player`
   and `dock skip` drew a steady 60 frames a second throughout (2 607 to 4 205 frames drawn over the 27 s), so nothing to fix.
+- **Docking-bay departure shots (2026-12-03, Q124):** the launch out of the docking bay had only the docking's `wait` takes (the
+  bay from outside) until the mouth, then the chase camera. It now has its own stages in `data/station/docking_shots.json`, cut by
+  the same `ShotSequencer` with the same clearance test, skip and hand-back: `undock` (the inner doors parting seen from the
+  tunnel, the sphere's mouth from port and from below), `exit` (the mouth from ahead, the ship passing under the sphere's rim, the
+  mouth from low beside it) and `away` (ahead looking back at the sphere, the station wide, beside it), to the hand-over 300 m out.
+  Review (maintainer, 2026-12-03): "camera angles within the inner void are not ideal" (the hidden space behind the inner doors).
+  The takes filming from it (`undock/void_lead`, `undock/void_side`, and `exit/tunnel_trail`, `exit/shoulder_out` trailing the ship
+  from it at the stage's start) gave way to the ones above; no take of any pool may now put its camera there (`BayVoid`, a hard
+  rule on the sequencer; §21, "No camera in the inner void"), docking's `entry` gained `mouth_below` so the bay from outside is
+  never a single take while the ship is inside, and a take's ray to a ship in the void no longer counts against it.
+  `test_launch_by_hull.gd` checks that all three stages play, the camera is the pilot's at the hand-over and no frame in or out
+  is filmed from the void; `test_shot_sequencer.gd` checks the takes' lengths; `test_no_camera_in_void.gd` every pool against the
+  void. Every cut lands on a new angle (the rule below): four seeded departures in `test_launch_by_hull.gd`, the stand-in lane in
+  `test_shot_sequencer.gd`.
 - **No same angle after a cut (2026-12-03, maintainer):** the pickers only checked take ids, so two different takes filming from
   nearly the same place could follow each other (docking's `wait_bay` and `wait_wide`, `entry`'s `trail_doors` and `mouth_side`,
   the gate's behind-the-ship mouth takes, and across stages). `CutAngle` sets the margin (the view turns 30 degrees and the camera

@@ -6822,6 +6822,11 @@ This chapter holds the parts that are new systems; the rest went into the sectio
   `set camera.cut_frames <dir>` saves the frames either side for review sheets); `test_shot_sequencer` (the margin, a toy pool's
   refusal, docking on a stand-in lane over many seeds), `test_gate_shots` (eight jumps), `test_launch_bay` (four seeded launches)
   and `test_docking` assert no logged cut is within it.
+- **No camera in the inner void (maintainer, 2026-12-03):** no cinematic camera ever stands in the void behind the docking bay's
+  inner doors, the hidden space where ships are loaded and unloaded. `BayVoid.take_enters` checks a take's camera over its length
+  (the ship flying on) against `StationAirlock.holds`; the docking director sets it as `ShotSequencer.barred`, a rule no fallback
+  relaxes; while the ship is in the void the takes film the bay from outside or the doors from the tunnel. `test_no_camera_in_void`
+  checks every pool (docking, departure, Cobra launch) and cut sequences on a stand-in lane, `test_launch_by_hull` every frame.
 - §21.4 has the measurements (T16).
 
 ### 21.1 Docking for repair and relaunch (D82, T06)
@@ -6952,6 +6957,13 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   short of the mouth (`ROLL_GATE_M`) and only there turns it with the drum: `DockAutopilot.roll_with` feeds the drum's turn forward
   about the nose and rolls it onto the nearest of the bay's four square sides at no more than 0.4 rad/s, so the match is seen; it
   goes on in once `rolls_with` has held for 0.5 s and it has waited at least 3.5 s, and keeps turning with the drum down the tunnel.
+- **The departure's shots (M10-T100, Q124).** A hull that leaves by the docking bay (`UNDOCK`: free flight's start, or a relaunch
+  after docking) is filmed from the same pool and sequencer in three more stages: `undock` while it lies in the void and comes
+  up to the opening inner doors (the doors from the tunnel, the sphere from outside: no camera in the void, §21), `exit` once its
+  origin is past the doors' plane, `away` once its stern is out of the mouth. They
+  run to the hand-over 300 m out, where `_drop`'s `stop_shots()` gives the pilot the camera back; the shot skip (A or Start) jumps
+  to the hand-over as before (`skip`, `_undock_done`). The new-angle rule holds across them (§21, "No same angle after a cut"):
+  `test_shot_sequencer` flies them on its stand-in lane over many seeds, `test_launch_by_hull` checks four departures' logged cuts.
 
 ### 21.2 Flights of three and the hold-fire orders (D85, T19)
 

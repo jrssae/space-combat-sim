@@ -1,8 +1,9 @@
 extends TestSteps
 ## Free flight's start and docking by hull on the real main scene (M10-T100, Q122): a Starfury starts on a Cobra bay's rack; the EA
-## crew shuttle starts in the docking bay's void and flies out of the mouth with the controls back; a Saturn 8 starts off the
-## docking sphere at rest, nose on the bay, and is refused when it asks to dock; the shuttle that docks leaves by the docking bay, not
-## a Cobra bay; a respawn starts it the same way again. Flown with the physics rate and the time scale raised together.
+## crew shuttle starts in the docking bay's void and flies out of the mouth under the departure's own shots (Q124) with the controls
+## back; a Saturn 8 starts off the docking sphere at rest, nose on the bay, and is never offered the dock (no HUD message, Q124); the
+## shuttle that docks leaves by the docking bay, not a Cobra bay; a respawn starts it the same way again; no shot in or out films from
+## the inner void (maintainer, 2026-12-03). Flown with the physics rate and the time scale raised together.
 
 const SPEED_UP: float = 8.0
 
@@ -63,6 +64,17 @@ func _state() -> String:
 	return String(DebugConsole.registry.read("dock.player")["value"])
 
 
+# Notes the shot on screen when its camera stands in the station's inner void (maintainer, 2026-12-03: never).
+func _note_void(seen: PackedStringArray) -> void:
+	var s: Station = main.far_props.station
+	if s == null or s.airlock == null or not main.camera_rig.is_playing_shot():
+		return
+	var camera: Vector3 = s.global_transform.affine_inverse() * main.camera_rig.active_camera().global_position
+	var id: String = String(main.camera_rig.playing_shot().id)
+	if s.airlock.holds(camera) and not seen.has(id):
+		seen.append(id)
+
+
 # Depth of the player's ship into the bay from its mouth, metres (negative: out in front of it).
 func _along() -> float:
 	var s: Station = main.far_props.station
@@ -88,15 +100,77 @@ func test_the_shuttle_starts_in_the_docking_bay_and_flies_out_with_the_controls_
 	assert_true(await _until(func() -> bool: return _state() == "undock", 30.0), "it comes into play in the void")
 	assert_gt(_along(), 0.0, "inside the bay")
 	assert_true(main.ship.visible, "seen")
-	assert_true(await _until(func() -> bool: return _state() == "none", 120.0), "out and handed over (%s)" % _state())
+	var cinematic_out: Array[bool] = [false]
+	var in_void := PackedStringArray()
+	main.camera_rig.cuts.clear()
+	assert_true(await _until(func() -> bool:
+		if _along() < -60.0 and main.camera_rig.is_playing_shot():
+			cinematic_out[0] = true
+		_note_void(in_void)
+		return _state() == "none", 120.0), "out and handed over (%s)" % _state())
+	assert_eq(in_void, PackedStringArray(), "no shot films from the inner void (maintainer, 2026-12-03)")
 	assert_lte(_along(), -DockingBayLaunch.RELEASE_OUT_M + 5.0, "out of the mouth at the hand-over")
 	assert_false(main.controls_locked(), "the pilot has the controls")
+	var takes: String = " ".join(main.docking.shots.sequence())
+	for stage: String in ["undock/", "exit/", "away/"]:
+		assert_string_contains(takes, stage, "the departure's %s shots played (Q124)" % stage.trim_suffix("/"))
+	assert_true(cinematic_out[0], "the shots follow it out past the mouth")
+	var cuts: Array[Dictionary] = main.camera_rig.cuts.between_shots()
+	assert_gte(cuts.size(), 3, "the departure cuts between its shots")
+	assert_eq(CutLog.same_angle(cuts), PackedStringArray(), "every cut lands on a clearly new angle (maintainer, 2026-12-03)")
+	gut.p("departure cuts: %s" % ", ".join(cuts.map(func(c: Dictionary) -> String: return c["text"])))
+	assert_false(main.camera_rig.is_playing_shot(), "the camera is the pilot's again at the hand-over")
 	assert_true(main.player_alive, "unharmed")
 	assert_almost_eq(main.combatant.damageable.hull.fraction(), 1.0, 1e-3, "nothing hit on the way out")
 	assert_gt((main.ship.linear_velocity - main.world.anchored_velocity()).length(), 5.0, "flying out")
 	assert_lt(-main.ship.global_basis.z.dot(main.docking.lane_axis()), -0.95, "nose out along the lane")
 	assert_eq(main.docking.last_visit.why, DockVisit.WHY_START)
 	assert_eq(main.docking.relaunched_count, 1)
+
+
+# Four departures in a row (the start, then respawns: each a new sequence, so a new seed): every cut between the departure's
+# shots, logged by the rig with the camera either side, lands on a clearly new angle (maintainer, 2026-12-03).
+func test_seeded_departures_never_cut_to_nearly_the_same_angle() -> void:
+	if not await _start(&"ea_shuttle"):
+		return
+	_fast()
+	var checked: int = 0
+	var in_void := PackedStringArray()
+	for k: int in 4:
+		main.camera_rig.cuts.clear()
+		assert_true(await _until(func() -> bool:
+			_note_void(in_void)
+			return _state() == "none" and not main.camera_rig.is_playing_shot(), 150.0), "departure %d handed over" % k)
+		var cuts: Array[Dictionary] = main.camera_rig.cuts.between_shots()
+		checked += cuts.size()
+		gut.p("departure %d (%s): %s" % [k, " ".join(main.docking.shots.sequence()),
+				"; ".join(cuts.map(func(c: Dictionary) -> String: return c["text"]))])
+		assert_eq(CutLog.same_angle(cuts), PackedStringArray(), "departure %d: every cut lands on a new angle" % k)
+		main.respawn()
+		await _ticks(1)
+	assert_gt(checked, 12, "the departures cut between their shots")
+	assert_eq(in_void, PackedStringArray(), "no shot of the four films from the inner void (maintainer, 2026-12-03)")
+
+
+# The whole docking flown in (no skip) and out again by the docking bay: no frame of either is filmed from the inner void, the
+# hidden space behind the doors (maintainer, 2026-12-03).
+func test_no_shot_films_from_the_void_on_the_way_in_or_out() -> void:
+	if not await _start(&"ea_shuttle"):
+		return
+	_fast()
+	assert_true(await _until(func() -> bool: return _state() == "none", 150.0), "the start's launch is done")
+	assert_eq(main.docking.start_player(DockVisit.WHY_CONSOLE), "", "it may dock")
+	var in_void := PackedStringArray()
+	var went: Dictionary = {}
+	assert_true(await _until(func() -> bool:
+		went[_state()] = true
+		_note_void(in_void)
+		return went.has("undock") and _state() == "none", 400.0), "in and out again (%s)" % main.docking.describe())
+	assert_true(went.has("inside"), "it flew into the void itself")
+	var takes: String = " ".join(main.docking.shots.sequence())
+	gut.p("shots: %s" % takes)
+	assert_string_contains(takes, "exit/", "filmed to the end")
+	assert_eq(in_void, PackedStringArray(), "no shot films from the inner void")
 
 
 func test_the_saturn_8_starts_off_the_sphere_and_may_not_dock() -> void:
