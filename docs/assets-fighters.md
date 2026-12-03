@@ -353,6 +353,11 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
 - **The gun.** `nial_fusion` keeps T03's numbers (14 per 0.3 s a cannon): its row now says `barrels: 3` and names its `.tres`. The
   three cannons take turns, a bolt every 0.1 s, and the capacitor (200, 14 a bolt, 46.7 a second) holds the sustained rate to 14 per
   0.3 s. Green bolts with a hint of yellow (`fighter_bolt_nial.tres`, maintainer 2026-11-30), 1 000 m/s, converging at 800 m (the rails' muzzles are 2.6 m apart).
+  **Beam pulses since 2026-12-03 (Q122, M10-T58):** the same gate, damage, capacitor and convergence, but each shot is an instant
+  green lance 1.5 km long, drawn for 0.1 s (`beam_kind` pulsed, `beam_range_m` 1500, `beam_on_s` 0.1, `beam_width_m` 0.12 in the
+  `.tres`; `WeaponSpec.is_lance`), landed on the first hull along it by the hit resolver with the bolt's damage rules. Its pilot
+  aims with next to no lead and opens fire only within 1.5 km. The bolt numbers (speed, material) stay in the `.tres` unused, so
+  setting `beam_kind` back to none gives the bolts again. Architecture §22, "Fighter lances".
 - **Pilot.** `minbari_fighter`: the allied Starfury pilot's skill (0.7), aim, aggression and tactics, slower to break off (retreats
   below 20 % hull against 25 %). The Nial's edge is its ship, not its pilot.
 - **Balance (F1, Q107: the Nial stays dominant).** F1's Nial band is "the Nial wins at least 9 of 10" (docs/assets-capital.md;

@@ -458,7 +458,7 @@ func step_now(delta: float) -> void:
 	for k: int in positions.size():
 		var cannon: PulseCannon = _cannons_by_slot.get(int(shots[k * 3]))
 		if cannon != null:
-			cannon.on_kernel_fired(int(shots[k * 3 + 1]), positions[k])
+			cannon.on_kernel_fired(int(shots[k * 3 + 1]), positions[k], int(shots[k * 3 + 2]))
 	turrets.step(now_s, delta)
 	if capital_guns != null and is_instance_valid(capital_guns):
 		capital_guns.step_now(self, now_s, delta)
@@ -579,10 +579,12 @@ func register_cannon(cannon: PulseCannon, body_id: int, muzzles: PackedVector3Ar
 	if cannons == null:
 		return -1
 	var slot: int = int(cannons.register(body_id, muzzles, weapon.shot_interval_s, weapon.capacitor_capacity,
-			weapon.capacitor_cost_per_shot, weapon.capacitor_recharge_per_s, weapon.muzzle_speed_mps, weapon.convergence_range_m,
-			weapon.lifetime_s, weapon.damage, weapon.hit_radius_m, weapon.bolt_color, BoltMesh.look_for(weapon), faction))
+			weapon.capacitor_cost_per_shot, weapon.capacitor_recharge_per_s, weapon.aim_speed_mps(), weapon.convergence_range_m,
+			weapon.aim_lifetime_s(), weapon.damage, weapon.hit_radius_m, weapon.bolt_color, BoltMesh.look_for(weapon), faction))
 	if slot >= 0:
 		_cannons_by_slot[slot] = cannon
+		if weapon.is_lance():
+			cannons.set_lance(slot, weapon.beam_range_m)  # beam pulses, not bolts (M10-T58)
 	return slot
 
 

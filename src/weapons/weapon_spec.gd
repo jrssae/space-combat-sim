@@ -62,6 +62,8 @@ extends Resource
 ## `beam_dps` each tick to the first hull under the line). A beam fires every `shot_interval_s` (its cycle), after
 ## `beam_charge_s` of charge, as far as `beam_range_m`, its emitter turning at `turret_traverse_deg_s`; it is drawn in
 ## `bolt_color`, `beam_width_m` across. A pulsed emitter with `burst_shots` barrels lands them as one pulse.
+## A fighter's weapon (`role` fighter) with a pulsed kind is a lance (M10-T58, `is_lance`): it reads only `beam_range_m`,
+## `beam_on_s` (how long each pulse is drawn) and `beam_width_m`; the rest is its bolt numbers.
 @export_enum("none", "pulsed", "sustained") var beam_kind: int = 0
 @export var beam_dps: float = 0.0
 @export var beam_on_s: float = 0.0
@@ -80,6 +82,27 @@ extends Resource
 @export var toughness: int = 1
 
 
+## Whether a fighter's cannon fires this weapon as beam pulses (M10-T58, Q122): each shot an instant lance `beam_range_m` long,
+## drawn for `beam_on_s`, at the bolt's rate, damage per shot and capacitor cost.
+func is_lance() -> bool:
+	return beam_kind == BEAM_PULSED and role == &"fighter"
+
+
+## What a pilot and the HUD lead a target with: a bolt's speed and life, or a lance's, which crosses its whole reach in the
+## one tick the hit resolver sweeps it (so the lead is next to nothing and ends at its range).
+func aim_speed_mps() -> float:
+	return beam_range_m / LANCE_SWEEP_S if is_lance() else muzzle_speed_mps
+
+
+func aim_lifetime_s() -> float:
+	return LANCE_SWEEP_S if is_lance() else lifetime_s
+
+
+## m, the farthest a pilot should fire from: a lance's reach, no limit for a bolt (its tactics' range holds).
+func fire_reach_m() -> float:
+	return beam_range_m if is_lance() else INF
+
+
 ## A capacitor sized for this weapon, full.
 func make_capacitor() -> WeaponCapacitor:
 	return WeaponCapacitor.new(capacitor_capacity, capacitor_cost_per_shot, capacitor_recharge_per_s)
@@ -89,6 +112,8 @@ const WEAPON_DIR: String = "res://assets/weapons"
 const BEAM_NONE: int = 0
 const BEAM_PULSED: int = 1
 const BEAM_SUSTAINED: int = 2
+## s, the physics tick a lance's line is swept over (`Projectile.fire_beam`, the core's lance rows).
+const LANCE_SWEEP_S: float = 1.0 / 60.0
 const WARHEAD_NONE: int = 0
 const WARHEAD_MISSILE: int = 1
 const WARHEAD_TORPEDO: int = 2
@@ -100,8 +125,8 @@ static func of_weapon(id: StringName) -> WeaponSpec:
 	return load(path) as WeaponSpec if ResourceLoader.exists(path) else null
 
 
-## The bolt colour of every bolt weapon's spec under `assets/weapons` (not the beams'), each once: what the impact flashes
-## are warmed for at load.
+## The bolt colour of every bolt weapon's spec under `assets/weapons` and every fighter's lance (not the capitals' beams'),
+## each once: what the impact flashes are warmed for at load.
 static func known_bolt_colors() -> Array[Color]:
 	var out: Array[Color] = []
 	for file: String in DirAccess.get_files_at(WEAPON_DIR):
@@ -109,6 +134,6 @@ static func known_bolt_colors() -> Array[Color]:
 		if not path.ends_with(".tres"):
 			continue
 		var spec := load(path) as WeaponSpec
-		if spec != null and spec.beam_kind == BEAM_NONE and not out.has(spec.bolt_color):
+		if spec != null and (spec.beam_kind == BEAM_NONE or spec.is_lance()) and not out.has(spec.bolt_color):
 			out.append(spec.bolt_color)
 	return out

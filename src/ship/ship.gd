@@ -1110,7 +1110,7 @@ func _lead_offset() -> Vector3:
 			muzzle_centre += xf * (entry["transform"] as Transform3D).origin  # a marker's global position, without the marker
 		muzzle_centre /= float(_hardpoints.muzzles.size())
 	var lead: Dictionary = InterceptMath.solve(muzzle_centre, linear_velocity, readout.aim_position(), readout.velocity,
-			weapon.muzzle_speed_mps, weapon.lifetime_s)
+			weapon.aim_speed_mps(), weapon.aim_lifetime_s())
 	return (lead["lead_point"] as Vector3) - global_position
 
 

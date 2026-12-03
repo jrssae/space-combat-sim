@@ -11,6 +11,9 @@ use crate::rows::{FLAG_HULK, FLAG_HULL, FLAG_RIGID, FLAG_TIER};
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 use crate::tier_fire;
 
+// How long a lance's row may stay when no hit resolver retires it, s (the resolver retires it in the tick it is laid).
+const LANCE_ROW_S: f64 = 0.05;
+
 // One registered cannon: its ship, its muzzles in the ship's frame, its gate and what its bolts carry.
 struct Cannon {
     body_id: i64,
@@ -23,6 +26,8 @@ struct Cannon {
     hit_radius: f64,
     color: [f32; 4],
     look: u8,
+    // A lance's reach, m (M10-T58): above 0 each shot is an instant line this long instead of a bolt.
+    lance_range_m: f64,
     faction: StringName,
     // The trigger GDScript last pushed (used when the ship flies no row command) and a pending mode cycle.
     trigger: bool,
@@ -100,6 +105,7 @@ impl ScsCannons {
             hit_radius,
             color: [color.r, color.g, color.b, color.a],
             look: u8::try_from(look).unwrap_or(crate::rows::LOOK_NONE),
+            lance_range_m: 0.0,
             faction,
             trigger: false,
             weapon_next: false,
@@ -145,6 +151,14 @@ impl ScsCannons {
     fn set_tier_scale(&mut self, slot: i64, scale: f64) {
         if let Some(c) = self.cannon_mut(slot) {
             c.tier_scale = scale.max(0.0);
+        }
+    }
+
+    /// Makes the cannon fire lances `range_m` long instead of bolts (M10-T58, a fighter's beam pulses); 0 for bolts again.
+    #[func]
+    fn set_lance(&mut self, slot: i64, range_m: f64) {
+        if let Some(c) = self.cannon_mut(slot) {
+            c.lance_range_m = if range_m.is_finite() { range_m.max(0.0) } else { 0.0 };
         }
     }
 
@@ -386,6 +400,24 @@ impl ScsCannons {
         let faction_ix = core.faction_index(cannon.faction.clone());
         for &m in fired.iter() {
             let muzzle = bolt_kernels::muzzle_world(basis, position, cannon.muzzles[m]);
+            if cannon.lance_range_m > 0.0 {
+                let end = bolt_kernels::lance_end(basis, position, muzzle, cannon.convergence_m, cannon.lance_range_m);
+                let id = core.add_owned_lance(
+                    muzzle,
+                    end,
+                    faction_ix,
+                    cannon.body_id,
+                    cannon.hit_radius,
+                    cannon.damage,
+                    cannon.color,
+                    now_s + LANCE_ROW_S,
+                );
+                shots.push(slot as i64);
+                shots.push(m as i64);
+                shots.push(id);
+                shot_at.push(muzzle);
+                continue;
+            }
             let shot = bolt_kernels::shot_velocity(
                 basis,
                 position,

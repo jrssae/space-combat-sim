@@ -344,6 +344,12 @@ pub fn shot_velocity(
     add(body_velocity, scale(direction, muzzle_speed as f32))
 }
 
+/// Where a lance from `muzzle` ends (M10-T58): `range_m` along the line a bolt from that muzzle would leave on.
+pub fn lance_end(basis: &Basis, position: Vector3, muzzle: Vector3, convergence_m: f64, range_m: f64) -> Vector3 {
+    let direction = shot_velocity(basis, position, Vector3::ZERO, muzzle, convergence_m, 1.0);
+    add(muzzle, scale(direction, range_m as f32))
+}
+
 /// The multimesh transforms of the owned bolts drawn with `look`, drawn `fraction` of the way from their last tick's
 /// place to this one (so a frame between ticks shows them where the interpolated node would be), the capsule pointed
 /// along the velocity as `Projectile._face` points it, `child` the mesh's own basis under the node, `visual_scale` the
@@ -581,6 +587,40 @@ mod pull_tests {
         assert_eq!(expire(&mut bolts, 1.0), 1);
         assert_eq!(bolts.owned, 2);
         assert_eq!(bolts.ids, vec![-1, -3]);
+    }
+
+    // M10-T58: a fighter's beam pulse is a row whose one tick of flight is its whole reach.
+    #[test]
+    fn a_lance_spans_its_reach_in_the_tick_it_is_laid_and_never_flies_on() {
+        let mut bolts = three_bolts();
+        let from = Vector3::new(1.0, 2.0, 3.0);
+        let to = Vector3::new(1.0, 2.0, -1497.0);
+        let at = bolts.insert_owned_lance(-9, from, to, 0, 77, 8, 0.25, 14.0, [0.8, 3.0, 0.45, 1.0], 0.05, 4);
+        assert_eq!(at, 3, "after the owned rows, in launch order");
+        assert_eq!((bolts.kinds[at], bolts.damage[at], bolts.shooters[at]), (8, 14.0, 77));
+        assert_eq!(bolts.looks[at], 255, "no look (`LOOK_NONE`): no bolt is drawn for it");
+        assert_eq!(expire(&mut bolts, 0.0), 0, "it outlives the bolt step of its own tick");
+        advance(&mut bolts, DT, 4, &[]);
+        assert_eq!(sub(bolts.positions[at], bolts.last_steps[at]), from, "the sweep starts at the muzzle");
+        assert_eq!(bolts.positions[at], to, "and ends at full reach");
+        assert_eq!(length(bolts.last_steps[at]), 1500.0);
+        advance(&mut bolts, DT, 5, &[]);
+        assert_eq!(bolts.positions[at], to);
+        assert_eq!(bolts.last_steps[at], Vector3::ZERO, "a row no resolver retired sweeps nothing a tick later");
+        assert_eq!(expire(&mut bolts, 0.05), 1, "and is gone when its short life is up");
+    }
+
+    #[test]
+    fn a_lance_ends_its_range_along_the_line_a_bolt_would_leave_on() {
+        let muzzle = Vector3::new(1.3, 0.0, -2.0);
+        let straight = lance_end(&Basis::IDENTITY, Vector3::ZERO, muzzle, 0.0, 1500.0);
+        assert_eq!(straight, Vector3::new(1.3, 0.0, -1502.0), "parallel guns: along the nose");
+        let converged = lance_end(&Basis::IDENTITY, Vector3::ZERO, muzzle, 800.0, 1500.0);
+        assert!((length(sub(converged, muzzle)) - 1500.0).abs() < 1e-2, "its full reach whatever the angle");
+        let bolt = shot_velocity(&Basis::IDENTITY, Vector3::ZERO, Vector3::ZERO, muzzle, 800.0, 1000.0);
+        let along = normalized(sub(converged, muzzle));
+        assert!(length(sub(along, normalized(bolt))) < 1e-6, "the bolt's own line through the convergence point");
+        assert!(converged.x < 0.0, "past the convergence point it has crossed the nose line");
     }
 }
 

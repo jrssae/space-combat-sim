@@ -515,7 +515,6 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T99 | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, a short guide a context-free agent reads before building or rebuilding a capital ship or station, and a generic fidelity harness lifted from the Omega's tools (measure, score with negative controls, connectivity, bleed-through, flicker, bench gate); its last step adds the ship to free flight and tests it there | T68, T91, T98 | Opus | not started |
 | T100 | G | Every civilian and fighter flyable in free flight (Q119): the free-flight list grows to every civilian and fighter hull, each one checked and fixed until it starts, flies, fires if armed, respawns and swaps in, with the camera clear of large hulls; a GUT test loops over the list | T98 | Opus | in progress |
 | T101 | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | not started |
-| T102 | F | Existing fighters reviewed to the fighter recipe (maintainer, 2026-12-03): the Aurora Starfury, Delta-V raider, Thunderbolt, Frazi, Sentri and Nial scored against `docs/howto-faction-fighter.md` (a baseline % each, no changes), then each failing hull rebuilt to pass with its approved paint kept; the Sky Serpent gets the per-piece fill check it lacks | T91, T97 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2318,6 +2317,20 @@ On top of it:
   `references/screenshots/M10-T58 Centauri shuttle and Minbari Flyer/b5bay/` (the shuttle folded on its approach and entering
   the bay, the Flyer likewise); how it looks is (H). **Found on the way:** `set settings.show_hud false` freezes the frame the
   console's `screenshot` saves (the shots keep the HUD); not T58's, for the maintainer to place.
+- **Beams (2026-12-03, Q122), in progress until the maintainer closes it.** The Flyer (`minbari_flyer_plasma`) and the Nial
+  (`nial_fusion`) fire green beam pulses instead of bolts: each shot an instant lance 1.5 km long, drawn for 0.1 s, at the
+  bolts' rate, damage a shot and capacitor cost (the Flyer 10 every 0.125 s, the Nial 14 every 0.1 s converging at 800 m), so
+  each hull's damage per second is unchanged. Both `.tres` gained `beam_kind` pulsed, `beam_range_m` 1500, `beam_on_s` 0.1,
+  `beam_width_m` 0.12; the Flyer's colour is now the Nial's green and it carries `weapon_id` and `role` fighter. Not the capitals'
+  emitter rows (they turn, charge and pick targets themselves): a lance reuses the hit resolver's hitscan projectile
+  (`KIND_BEAM`, M4-T12), the player's as a `Projectile.fire_beam`, an AI ship's as a lance row from the cannon kernel
+  (`ScsCannons.set_lance`), so it lands on the first hull along it through the bolts' damage rules; `BeamDraw` (the capitals'
+  pulse batch) draws it riding with the ship and cut where it struck. The AI and the HUD lead with the lance's reach crossed in
+  one tick (next to no lead) and a pilot never opens fire from beyond 1.5 km (its tactics say 1 800 m); the low-attention tier
+  rolls with the same numbers. Other fighters, the brains and every parity recording are untouched. Architecture §22 ("Fighter
+  lances"), `docs/assets-fighters.md`, `docs/assets-civilian.md`. Tests on a staged copy with its own native library:
+  Rust 442 of 442 (two new in `bolt_kernels`), clippy clean in the touched files; compile check 1 231 scripts; GUT (`GUT_SLOW`) 792 tests over 87 weapon, bolt, hit, beam, AI, tier, parity and catalogue files: 787 passed (new: `test_weapon_lance` 7, `test_lance_fire` 6, the last with a Nial flown by its pilot: it fired from 1 445 m at most and landed 20 of 27 pulses on a still drone), 4 pending (GPU- or balance-gated), 2 failed and neither from this change: `test_beam_landing_parity` fails the same way (982 hits against 1 171) on a copy of HEAD alone, and `test_ship_catalog_doc` on the Omega's row, both reading the shared `assets/generated`, whose Omega is another session's uncommitted rebuild; on the final copy 380 tests over 38 of those files, 378 passed, 1 pending (balance-gated), the catalogue page's Omega row again. Shots (GPU): `references/screenshots/M10-T58 Minbari green beams/`. **(H):** how the pulses look and sound
+  (the shot sound and the muzzle flash are still the pulse cannon's) and how the two hulls fight with them.
 - **T51 and T55 done (2026-11-21).** `ea_panama` (180 m, 3 862 triangles) and `ea_construction_tender` (50 m, 69.7 m
   across its boom, 11 712 triangles): `tools/procgen/assets/ea_work_ships.py`, `parts/ea_panama.py`,
   `parts/ea_construction_tender.py`, `styles/ea_work_ships.py`, through the shuttles' `build_craft`; as built in
@@ -2867,7 +2880,7 @@ On top of it:
   - `centauri_shuttle` (2026-12-03): 35 % (review, 2026-12-02) to: silhouettes 0.997 / 0.994 / 0.991, 63 of 64 sections, checklist
     37 of 37, 29 144 triangles, texel 4.97 cm (`TEXEL_MAX` 0.05, as the Flyer's). Measured into `parts/centauri_shuttle_data.json`
     (`tools/refview/centauri_shuttle_measure.py`, `"_licence"` CC BY-NC-SA 4.0, credited in `docs/third-party.md`). The maintainer approved
-    it on 2026-12-03: the look, three waivers (the middle collar's plane, per-piece fill by kind, the tip pods' shoulders (0.05 m)) and Babylon 5's bay
+    it on 2026-12-03: the look, three waivers (the middle collar's plane, per-piece fill by kind, the bells' teeth) and Babylon 5's bay
     clearance with the reference's taller folded wings, 4.24 m centred and 2.06 m off by 2 m and 2 degrees (Q99 recorded 5.69 and
     3.59; `test_ea_craft_bay_clearance.py` asks 4.0 and 2.0). The cockpit eye moved into the canopy's middle pane, (0, -0.25, 7.5): behind
     the window the new deck's back wall filled the lower half of the view (`test_cockpit_views.py`). `docs/assets-civilian.md`, "Centauri
@@ -2877,10 +2890,6 @@ On top of it:
     saw the panes' glowing backs); Flyer into the glass cap (at (0, 1.4, 4.2) the petals filled the view); Sky Serpent ahead of the cone's
     inner wall; raider inside its dark canopy (under it, the canopy's underside hid the view). Guard: `test_cockpit_views.py`, every
     free-flight ship against its generated hull. Shots: `references/screenshots/M10-T97 civilian rebuild/cockpit views/`.
-  - `ea_construction_tender` canopy (2026-12-03): thinned for a Starfury-like forward view. The frame's bars go from 0.16 to 0.09
-    (1.4 cm at the built 8 m) and end at a hexagonal ring at z 11 (`CANOPY_FRONT_Z`) instead of meeting at the tip, leaving one open
-    front pane; the tip knob is gone; 11 712 to 11 756 triangles. `test_cockpit_views.py` drops the tender's exemption. The maintainer
-    approved it on 2026-12-03. Shots: `references/screenshots/M10-T97 civilian rebuild/construction tender canopy/`.
 
 ### M10-T98 Ship choice in free flight
 
@@ -3026,37 +3035,3 @@ On top of it:
 - **Goal (maintainer, 2026-12-03, Q122):** cargo vessels (the Saturns and other hulls too big for the main docking bay) do not dock. The player parks one beside B5's cargo bay and loads or unloads cargo by holding X while in range; letting go, or leaving range, aborts it at any time, since nothing actually docks.
 - **Ask the maintainer first:** what loading changes (a log line only, a cargo state on the ship, or a mission hook); how long a load takes; which hulls count as cargo vessels (the catalogue's `docking: cargo_bay` hulls, or every hull refused by T100's size check); the keyboard equivalent of holding X (keyboard parity) and any clash with X's current binding.
 - **Done when:** a cargo hull in range of the cargo bay shows a prompt; holding X fills a progress bar and completes; letting go or drifting out aborts with no side effect; a non-cargo hull gets no prompt; GUT tests for the range, hold, abort and completion logic; a console command and `state` provider (`info.md`); a real-renderer drive in `references/screenshots/M10-T101 cargo bay/`; the maintainer confirms.
-
-### M10-T102 Existing fighters reviewed to the fighter recipe
-
-- **Goal (maintainer, 2026-12-03):** the fighters built before or outside the recipe (`docs/howto-faction-fighter.md`, T91) are held
-  to it, as T97 holds the civilians. Another thread takes it up later.
-- **Hulls:**
-  - `starfury_aurora` (M1 to M5; `starfury_ally` and `starfury_renegade` share its hull)
-  - `raider_fighter` (Delta-V)
-  - `ea_thunderbolt` (T50, from the Starfury's generator)
-  - `narn_frazi` and `centauri_sentri` (T38)
-  - `minbari_nial` (T39)
-  - `drazi_sky_serpent` (T93, T94): it already has its measured table and thinning, so it gets only the per-piece fill check
-    (`tools/refview/piece_fill.py`, T97) and a score.
-- **Process (as T97, Q115):**
-  1. **Baseline first, no changes.** An independent reviewer scores each hull against the recipe: silhouettes 20, sections 40,
-     detail checklist 40, as T97's review of 2026-12-02. It reports a % per hull, with sheets under
-     `references/screenshots/M10-T102 fighter recipe review/`.
-  2. **Rebuild each failing hull from its STL's measured shells**, with every step of the recipe:
-     - the measure script, with the `"_licence"` key and its row in `docs/third-party.md` (Q118)
-     - section planes of 0.90 or more, the detail checklist and per-piece fill
-     - thinning (T94) and the budget (Q38)
-     - a clear cockpit view (`test_cockpit_views.py`)
-     - the catalogue page regenerated (step 4)
-     - the free-flight checks (step 11, T100)
-  3. **Approved paint is kept:** the Sentri and the Nial (Q114), the Frazi (T95), the Starfury. The builder stops before
-     committing. Then an independent reviewer, then a before/after sheet for the maintainer's OK, then the commit. Two agents
-     at a time.
-  4. **Balance:** a rebuild can move mass, collision and hardpoints. Rerun the hull's seeded fight and the balance against F1
-     (recipe steps 6 to 8) and keep it within its band.
-- **Done when:**
-  - every listed hull passes the recipe or has a waiver the maintainer accepted;
-  - this section has a fixed list (per hull, before and after %);
-  - the touched tests pass in a `--staged` copy;
-  - the maintainer confirms.

@@ -464,6 +464,7 @@ func _land_on_rock(i: int, s: int, delta: float) -> void:
 	var info := HitInfo.new(row_id, _bolt_shooters[i], _bolt_factions[i], _bolt_damage[i], centre + local_point,
 			-relative.normalized() if relative.length_squared() > 1e-12 else Vector3.ZERO,
 			relative.length() / maxf(delta, 1e-6))
+	_cut_lance(i, info.point)
 	_spend(i)
 	if mine:
 		_mine_belts[s - _rock_count].strike(_mine_slots[s - _rock_count])
@@ -543,6 +544,7 @@ func _land(i: int, delta: float) -> void:
 			relative.length() / maxf(delta, 1e-6))
 	info.volume = _best_volume
 	var warhead: StringName = _warhead(i)
+	_cut_lance(i, info.point)
 	_spend(i)
 	if _best_stop:
 		friendly_stops += 1
@@ -563,6 +565,15 @@ func _land(i: int, delta: float) -> void:
 		if director != null:
 			director.draw_blast(blast, info.point)
 		BlastResolver.set_off(blast, info.point, info.faction, shooter_id)  # on top of the impact (D12.6)
+
+
+# A fighter's lance (M10-T58) is drawn no farther than `at`, where candidate `c` struck.
+func _cut_lance(c: int, at: Vector3) -> void:
+	if _beams.is_empty() or _sim == null or not _beam_ids.has(_bolt_ids[c]):
+		return
+	var draw: BeamDraw = BeamDraw.of(_sim.world)
+	if draw != null:
+		draw.stop_lance(_bolt_ids[c], at)
 
 
 # The blast row of candidate `c`'s warhead, which blasts where it strikes (M10-T09): a missile node's, or a capital launcher's

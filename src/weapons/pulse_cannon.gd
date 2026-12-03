@@ -17,6 +17,11 @@ extends Node3D
 ## each muzzle instead aims at the point that far ahead of the body along its nose. Projectiles go under `projectiles_parent`
 ## (`World/Projectiles`), never under the ship, so they stop following the ship the moment they leave it.
 ##
+## A lance weapon (M10-T58, Q122: `WeaponSpec.is_lance`, the Minbari Nial and Flyer) fires beam pulses instead of bolts, with
+## the same gate, capacitor, damage and muzzle lines: each shot is an instant line `beam_range_m` long that the hit resolver
+## lands on the first hull along it in the tick it fires (the player's a `Projectile.fire_beam`, the kernel's a lance row),
+## and `BeamDraw` shows it for `beam_on_s`.
+##
 ## `weapon_next` is a one-tick edge: it is remembered when `set_combat_command` receives it and used once, so a tick
 ## that runs without a fresh command never cycles the mode twice.
 ##
@@ -42,6 +47,8 @@ signal shot_fired(muzzle_index: int, at: Vector3)
 
 const PROJECTILE_SCENE: PackedScene = preload("res://src/weapons/projectile.tscn")
 const MODE_CHOICES: Array[StringName] = [&"alternating", &"linked"]
+## s, how long a lance's node may stay when no hit resolver retires it (the resolver retires it in the tick it fires).
+const LANCE_NODE_S: float = 0.05
 
 ## Muzzle speed relative to the shooter, m/s.
 @export var muzzle_speed_mps: float = 1000.0
@@ -310,7 +317,10 @@ func step(now_s: float) -> void:
 		var direction: Vector3 = forward
 		if weapon.convergence_range_m > 0.0:
 			direction = (converge_at - _muzzle_position(index)).normalized()
-		_spawn(index, _body.linear_velocity + direction * muzzle_speed_mps, now_s)
+		if weapon.is_lance():
+			_spawn_lance(index, direction, now_s)
+		else:
+			_spawn(index, _body.linear_velocity + direction * muzzle_speed_mps, now_s)
 
 
 # --- the kernel (M4-T35) --------------------------------------------------------------------------------------------
@@ -329,9 +339,12 @@ func step_without_row(now_s: float) -> Array:
 	return _kernel.step_one(_sim.core, _slot, _body.global_basis, _body.global_position, _body.linear_velocity, now_s)
 
 
-## The kernel fired muzzle `muzzle_index` of this cannon: the flash and the signal.
-func on_kernel_fired(muzzle_index: int, at: Vector3) -> void:
+## The kernel fired muzzle `muzzle_index` of this cannon: the flash and the signal, and a lance's line (`shot_id` is the
+## shot's row in the core).
+func on_kernel_fired(muzzle_index: int, at: Vector3, shot_id: int = 0) -> void:
 	_flash(muzzle_index)
+	if shot_id != 0 and weapon.is_lance():
+		_draw_lance(muzzle_index, shot_id)
 	shot_fired.emit(muzzle_index, at)
 
 
@@ -410,3 +423,36 @@ func _spawn(muzzle_index: int, launch_velocity: Vector3, now_s: float) -> void:
 	_flash(muzzle_index)
 	projectile_fired.emit(muzzle_index, projectile)
 	shot_fired.emit(muzzle_index, at)
+
+
+# A beam pulse from muzzle `muzzle_index` along `direction` (M10-T58, Q122): an instant lance the hit resolver lands on the
+# first hull within the weapon's reach this tick, with the bolt's damage.
+func _spawn_lance(muzzle_index: int, direction: Vector3, now_s: float) -> void:
+	var projectile: Projectile = PROJECTILE_SCENE.instantiate() as Projectile
+	_projectiles_parent.add_child(projectile)
+	projectile.configure(weapon)
+	projectile.lifetime_s = LANCE_NODE_S
+	projectile.shooter_id = _body.get_instance_id()
+	projectile.faction = faction
+	var at: Vector3 = _muzzle_position(muzzle_index)
+	projectile.fire_beam(at, at + direction * weapon.beam_range_m, now_s)
+	projectile.hit_radius_m = weapon.hit_radius_m  # the weapon's own, as the core's lance rows carry
+	_flash(muzzle_index)
+	_draw_lance(muzzle_index, projectile.get_instance_id())
+	projectile_fired.emit(muzzle_index, projectile)
+	shot_fired.emit(muzzle_index, at)
+
+
+# Shows the lance of muzzle `muzzle_index` for the weapon's `beam_on_s`, riding with the ship; `key` names the shot to the
+# hit resolver, which cuts the line where it struck.
+func _draw_lance(muzzle_index: int, key: int) -> void:
+	if not _is_wired() or muzzle_index >= _muzzle_locals.size():
+		return
+	var draw: BeamDraw = BeamDraw.attach(_projectiles_parent.get_parent())
+	if draw == null:
+		return
+	var from: Vector3 = _muzzle_locals[muzzle_index]
+	var aim: Vector3 = Vector3.FORWARD
+	if weapon.convergence_range_m > 0.0:
+		aim = (Vector3.FORWARD * weapon.convergence_range_m - from).normalized()
+	draw.add_lance(key, _body, from, from + aim * weapon.beam_range_m, weapon.bolt_color, weapon.beam_width_m, weapon.beam_on_s)

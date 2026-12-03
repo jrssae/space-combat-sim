@@ -20,3 +20,7 @@ capacitor_cost_per_shot = 14.0
 capacitor_recharge_per_s = 46.667
 weapon_id = &"nial_fusion"
 role = &"fighter"
+beam_kind = 1
+beam_on_s = 0.1
+beam_range_m = 1500.0
+beam_width_m = 0.12

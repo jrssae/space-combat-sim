@@ -598,6 +598,30 @@ impl Bolts {
         at
     }
 
+    /// Adds a lance the core owns (M10-T58): a shot of `kind` whose whole line from `from` to `to` is this tick's flight, so
+    /// the tick's hit sweep lands it on the first hull along it. It is never drawn as a bolt.
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_owned_lance(
+        &mut self,
+        id: i64,
+        from: Vector3,
+        to: Vector3,
+        faction_ix: u32,
+        shooter: i64,
+        kind: u8,
+        radius: f64,
+        damage: f64,
+        color: [f32; 4],
+        expires_at: f64,
+        launched: i64,
+    ) -> usize {
+        let at = self.insert_owned(
+            id, to, Vector3::ZERO, faction_ix, shooter, kind, radius, damage, color, LOOK_NONE, expires_at, launched,
+        );
+        self.last_steps[at] = Vector3::new(to.x - from.x, to.y - from.y, to.z - from.z);
+        at
+    }
+
     /// Removes the owned rows `keep` says to drop (one flag per owned row), keeping the order of the rest and the node rows.
     pub fn retain_owned(&mut self, keep: &[bool]) {
         let owned = self.owned;

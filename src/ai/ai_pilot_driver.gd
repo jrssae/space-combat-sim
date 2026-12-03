@@ -644,8 +644,9 @@ func perceive() -> Perception:
 	_ensure_muzzle(ship)
 	p.muzzle_offset = ship.global_basis * _muzzle_local
 	var weapon: WeaponSpec = combatant.cannon.weapon
-	p.muzzle_speed_mps = weapon.muzzle_speed_mps
-	p.weapon_lifetime_s = weapon.lifetime_s
+	p.muzzle_speed_mps = weapon.aim_speed_mps()
+	p.weapon_lifetime_s = weapon.aim_lifetime_s()
+	p.weapon_reach_m = weapon.fire_reach_m()
 	if world != null:
 		p.frame_origin = world.origin  # a rebase assigns a new origin, so keep this tick's
 	var targeting: TargetingController = ship.targeting
@@ -701,8 +702,9 @@ func _perceive_lite(scan: ContactScan, host: Object) -> Perception:
 	_ensure_muzzle(ship)
 	p.muzzle_local = _muzzle_local
 	var weapon: WeaponSpec = combatant.cannon.weapon
-	p.muzzle_speed_mps = weapon.muzzle_speed_mps
-	p.weapon_lifetime_s = weapon.lifetime_s
+	p.muzzle_speed_mps = weapon.aim_speed_mps()
+	p.weapon_lifetime_s = weapon.aim_lifetime_s()
+	p.weapon_reach_m = weapon.fire_reach_m()
 	if world != null:
 		p.frame_origin = world.origin
 	p.brains = host

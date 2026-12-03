@@ -793,8 +793,8 @@ func _build_hud_input() -> HudInput:
 	for muzzle: Node3D in muzzles:
 		mean += muzzle.global_position
 	input.muzzle_position = mean / float(muzzles.size()) if not muzzles.is_empty() else ship.global_position
-	input.weapon_speed_mps = cannon.weapon.muzzle_speed_mps
-	input.weapon_lifetime_s = cannon.weapon.lifetime_s
+	input.weapon_speed_mps = cannon.weapon.aim_speed_mps()
+	input.weapon_lifetime_s = cannon.weapon.aim_lifetime_s()
 	input.faction = combatant.faction
 	input.hull_fraction = combatant.damageable.hull.fraction()
 	input.damage_layout = combatant.damageable.zones.layout
@@ -1051,6 +1051,9 @@ func player_armed() -> bool:
 
 func _spawn_props(props: Array) -> void:
 	for entry: Dictionary in props:
+		if StringName(entry["type"]) == DisplayModel.TYPE:
+			world.spawn(DisplayModel.create(String(entry["asset"]), String(entry["name"])), entry["position"], Basis.IDENTITY, targets)
+			continue
 		if StringName(entry["type"]) != &"nav_buoy":
 			push_warning("Main: unknown prop type '%s'" % entry["type"])
 			continue

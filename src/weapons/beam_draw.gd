@@ -5,6 +5,9 @@ extends Node3D
 ## thinner on screen than `MIN_PX`. A sustained beam is drawn as the last tick left it; a pulse lasts one tick in the game but
 ## is drawn for `PULSE_S`, fading. A child of `World` at its origin, its lines in World-local metres, moved with a rebase.
 ## Visual only: `CapitalBeams` hands it the lines each tick; `_process` writes the buffers.
+##
+## A fighter's lance (M10-T58, Q122) is a pulse too, in the same batch: it rides with its ship for its short life
+## (`add_lance`), and the hit resolver cuts it where it struck (`stop_lance`).
 
 const NODE_NAME: StringName = &"BeamDraw"
 const SHADER: Shader = preload("res://assets/shaders/beam.gdshader")
@@ -24,9 +27,11 @@ var sustained_shown: int = 0
 
 var _pulsed: MultiMeshInstance3D = null
 var _sustained: MultiMeshInstance3D = null
-# The sustained lines of the last tick and the pulses still shown: [from, to, colour, width, age_s].
+# The sustained lines of the last tick and the pulses still shown: [from, to, colour, width, age_s, life_s, lance key].
 var _lines: Array[Array] = []
 var _pulses: Array[Array] = []
+# The lances still shown, by the shot's id: [body id, muzzle and end in the body's frame, the pulse it draws].
+var _lances: Dictionary[int, Array] = {}
 var _buffer := PackedFloat32Array()
 
 
@@ -67,7 +72,55 @@ func set_lines(lines: Array[Array]) -> void:
 
 ## A pulse just fired from `from` to `to`, drawn for `PULSE_S`.
 func add_pulse(from: Vector3, to: Vector3, color: Color, width_m: float) -> void:
-	_pulses.append([from, to, color, width_m, 0.0])
+	_pulses.append([from, to, color, width_m, 0.0, PULSE_S, 0])
+
+
+## A fighter's lance just fired (M10-T58): drawn for `life_s` from `from_local` to `to_local` in `body`'s frame, riding with
+## it. `key` is the shot's id (its bolt row's or its projectile's), which `stop_lance` names.
+func add_lance(key: int, body: Node3D, from_local: Vector3, to_local: Vector3, color: Color, width_m: float, life_s: float) -> void:
+	var pulse: Array = [Vector3.ZERO, Vector3.ZERO, color, width_m, 0.0, maxf(life_s, 1e-3), key]
+	_lances[key] = [body.get_instance_id(), from_local, to_local, pulse]
+	_ride(_lances[key])
+	_pulses.append(pulse)
+
+
+## Lance `key` struck something at `at` (World-local): it is drawn no farther. True when it is still shown.
+func stop_lance(key: int, at: Vector3) -> bool:
+	var lance: Array = _lances.get(key, [])
+	if lance.is_empty():
+		return false
+	var body := instance_from_id(int(lance[0])) as Node3D if is_instance_id_valid(int(lance[0])) else null
+	if body == null or not body.is_inside_tree():
+		return false
+	var from_local: Vector3 = lance[1]
+	var along: Vector3 = (lance[2] as Vector3) - from_local
+	var struck: Vector3 = body.global_transform.affine_inverse() * (global_transform * at)
+	var reach: float = clampf((struck - from_local).dot(along.normalized()), 0.0, along.length())
+	lance[2] = from_local + along.normalized() * reach
+	_ride(lance)
+	return true
+
+
+## Lances still shown (a readout for the tests).
+func lance_count() -> int:
+	return _lances.size()
+
+
+## Lance `key`'s line now, `[from, to]` World-local; empty when it is gone.
+func lance_line(key: int) -> PackedVector3Array:
+	var lance: Array = _lances.get(key, [])
+	return PackedVector3Array() if lance.is_empty() else PackedVector3Array([lance[3][0], lance[3][1]])
+
+
+# Puts a lance's pulse where its ship is on this frame; a ship that is gone leaves the line where it was.
+func _ride(lance: Array) -> void:
+	var body := instance_from_id(int(lance[0])) as Node3D if is_instance_id_valid(int(lance[0])) else null
+	if body == null or not body.is_inside_tree():
+		return
+	var frame: Transform3D = global_transform.affine_inverse() * body.get_global_transform_interpolated()
+	var pulse: Array = lance[3]
+	pulse[0] = frame * (lance[1] as Vector3)
+	pulse[1] = frame * (lance[2] as Vector3)
 
 
 ## Instances of `kind` (`WeaponSpec.BEAM_PULSED` or `BEAM_SUSTAINED`) the last frame drew: two tubes a beam.
@@ -80,9 +133,13 @@ func _process(delta: float) -> void:
 	var kept: Array[Array] = []
 	for p: Array in _pulses:
 		p[4] = float(p[4]) + delta
-		if float(p[4]) < PULSE_S:
+		if float(p[4]) < float(p[5]):
 			kept.append(p)
+		elif int(p[6]) != 0:
+			_lances.erase(int(p[6]))
 	_pulses = kept
+	for lance: Array in _lances.values():
+		_ride(lance)
 	pulsed_shown = _write(_pulsed, _pulses, camera, true)
 	sustained_shown = _write(_sustained, _lines, camera, false)
 
@@ -104,7 +161,7 @@ func _write(batch: MultiMeshInstance3D, lines: Array[Array], camera: Camera3D, f
 		var from: Vector3 = line[0]
 		var to: Vector3 = line[1]
 		var color: Color = line[2]
-		var fade: float = 1.0 - float(line[4]) / PULSE_S if fading else 1.0
+		var fade: float = 1.0 - float(line[4]) / float(line[5]) if fading else 1.0
 		var near: float = eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, from, to)) if camera != null else 0.0
 		var width: float = maxf(float(line[3]), near * px_rad * MIN_PX)
 		_put(k, from, to, width, Color(color.r, color.g, color.b, fade))

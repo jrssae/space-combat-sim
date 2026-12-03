@@ -537,7 +537,7 @@ func prepare_native(p: Perception) -> int:
 		_native = host
 		_slot = -1
 	if _slot < 0:
-		_slot = host.create(seed_value, native_profile(base_profile), native_tactics(base_profile.tactics), native_kinds(behaviours),
+		_slot = host.create(seed_value, native_profile(base_profile), native_tactics(base_profile.tactics, p.weapon_reach_m), native_kinds(behaviours),
 				temperament.skill, temperament.aggression)
 		if _slot < 0:
 			_native_ok = 0
@@ -940,9 +940,10 @@ static func native_profile(p: AiProfile) -> PackedFloat64Array:
 	return out
 
 
-## `RaiderTactics` as the host takes it, in field order.
-static func native_tactics(t: RaiderTactics) -> PackedFloat64Array:
-	return PackedFloat64Array([t.closing_far_mps, t.closing_near_mps, t.near_range_m, t.face_lead_delta_v_mps, t.fire_range_m,
+## `RaiderTactics` as the host takes it, in field order; a pilot never opens fire from beyond its weapon's `reach_m` (a
+## lance's range, M10-T58).
+static func native_tactics(t: RaiderTactics, reach_m: float = INF) -> PackedFloat64Array:
+	return PackedFloat64Array([t.closing_far_mps, t.closing_near_mps, t.near_range_m, t.face_lead_delta_v_mps, minf(t.fire_range_m, reach_m),
 			t.fire_cone_deg, t.fire_miss_m, t.break_range_m, t.max_time_on_target_s, t.break_speed_mps, t.break_duration_s,
 			t.extend_min_s, t.extend_range_m, t.max_speed_mps])
 

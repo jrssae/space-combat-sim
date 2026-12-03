@@ -7,7 +7,7 @@ use godot::prelude::*;
 
 use crate::bolt_kernels;
 use crate::frame_rows;
-use crate::sim_core::{KIND_BOLT, ScsSimCore, kind_of};
+use crate::sim_core::{KIND_BEAM, KIND_BOLT, ScsSimCore, kind_of};
 
 impl ScsSimCore {
     /// Adds a bolt the core owns and returns its id (negative, never an instance id). `launched` is the core's tick, so
@@ -31,6 +31,28 @@ impl ScsSimCore {
         self.bolts.insert_owned(
             id, position, velocity, faction_ix, shooter, kind, radius, damage, color, look,
             expires_at, self.tick,
+        );
+        id
+    }
+
+    /// Adds a lance the core owns (M10-T58, a fighter's beam pulse) and returns its id: the hit resolver lands it on the
+    /// first hull between `from` and `to` this tick and retires it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_owned_lance(
+        &mut self,
+        from: Vector3,
+        to: Vector3,
+        faction_ix: u32,
+        shooter: i64,
+        radius: f64,
+        damage: f64,
+        color: [f32; 4],
+        expires_at: f64,
+    ) -> i64 {
+        self.next_bolt_id -= 1;
+        let id = self.next_bolt_id;
+        self.bolts.insert_owned_lance(
+            id, from, to, faction_ix, shooter, KIND_BEAM, radius, damage, color, expires_at, self.tick,
         );
         id
     }
