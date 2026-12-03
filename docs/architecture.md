@@ -6286,12 +6286,12 @@ src/world/station_traffic.gd     StationTraffic (Main's child): dock, undock, fr
 src/world/liner_traffic.gd       LinerTraffic (StationTraffic's, M10-T53): the Asimov liners' visits and their shuttles' trips
 src/world/liner_visit.gd         LinerVisit: one liner's record (phase, stay, its shuttles' legs and trips) and console line
 src/world/liner_schedule.gd      LinerSchedule (pure): the seeded waits, pairs, stays and names of the liners' visits
-src/world/station_airlock.gd     StationAirlock (M7-T25): the docking bay's inner doors in play, the void's bounds (holds, M7-T62)
-src/world/airlock_doors.gd       AirlockDoors (pure): how far open, opening while any ship asks; AirlockLeaves slides the props
 src/world/station_call.gd        StationCall (pure, M10-T101): how a hull calls (docking bay, cargo bay, standoff); cargo state
 src/world/standoff_area.gd       StandoffArea (pure, M10-T101): where oversize hulls hold station (the liners' spots)
 src/world/cargo_load_time.gd     CargoLoadTime (pure, M10-T101): a load's time, the cargo pods' own job run off screen
 src/world/cargo_bay_host.gd      CargoBayHost (Main's child, M10-T101): the player's load and unload by a hold of X; `cargo`
+src/world/station_airlock.gd     StationAirlock (M7-T25): the docking bay's inner doors in play, the void's bounds (holds, M7-T62)
+src/world/airlock_doors.gd       AirlockDoors (pure): how far open, opening while any ship asks; AirlockLeaves slides the props
 src/ship/ship.gd                 + inside_station (M7-T62): SimCore.set_sheltered, native FLAG_SHELTERED
 src/mission/launch_director.gd   + launch_wing's station wings and the player-led wing (M7-T58), launch_all_wings
 src/ai/wing.gd                   + resize, fill_order (M7-T58, T74); close_gaps, lost_callsign (M8-T13)
@@ -6563,8 +6563,6 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
 - **Console.** Provider and command `interact` (`status`, `run` as a completed hold, `hold [s]`: X held that long through
   `InputAdapter.console_hold_s`, for scripts and captures). Tests: `test_hold_interact`, `test_nav_interaction`,
   `test_nav_targets`, `test_gate_jump`, `test_jumpgate_in_play` (the jump now takes a 2 s hold).
-
-### 20.6 The station's surfaces: texel tiers, the hull material and the two texture sets (T24)
 - **How a hull calls at the station (M10-T101, Q122, Q124; `StationCall`, pure).** Cargo vessels (the catalogue's `docking:
   cargo_bay` Saturns plus `StationCall.EXTRA_CARGO_TYPES`, the Brakiri Bokmai) never dock; hulls that fit (`DockingBayFit`) dock
   in the main docking bay; every other oversize hull (the Asimov) holds station in the `StandoffArea` and sends shuttles of its
@@ -6584,6 +6582,8 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     (a flyable capital's hangar ferrying to the bay) waits for flyable capitals.
   - Console: provider and command `cargo` (`park`, `hold`, `release`, `load`, `unload`, `time [s]`). Tests:
     `test_station_call`, `test_standoff_area`, `test_cargo_bay`.
+
+### 20.6 The station's surfaces: texel tiers, the hull material and the two texture sets (T24)
 
 ```
 tools/procgen/core/pieces.py          Tier, write_tiered_piece, clip_mesh: a piece written as runs of its sections, an atlas each

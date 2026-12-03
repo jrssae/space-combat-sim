@@ -3208,6 +3208,7 @@ On top of it:
 
 - **Goal (maintainer, 2026-12-03, Q122):** cargo vessels (the Saturns and other hulls too big for the main docking bay) do not dock. The player parks one beside B5's cargo bay and loads or unloads cargo by holding X while in range; letting go, or leaving range, aborts it at any time, since nothing actually docks.
 - **Answers (maintainer, 2026-12-03, Q124):** loading sets a cargo state on the ship (loaded/empty; later a mission hook); a load or unload takes as long as the AI traffic's automated cargo-bay visit; cargo vessels are the catalogue's `cargo_bay` hulls plus `brakiri_bokmai`; the input is the existing hold-X action used for docking/abort and the hyperspace jump/abort (same keyboard equivalent). Oversize hulls that are not cargo vessels (the Asimov) hold station in an area forward of the docking sphere, clear of the traffic lanes and of T100's oversize free-flight spawn point, and unload by shuttles of their faction (EA crew shuttles for the Asimov), for the AI liner traffic and for the player alike.
+- **Done when:** a cargo hull in range of the cargo bay shows a prompt; holding X fills a progress bar and completes; letting go or drifting out aborts with no side effect; a non-cargo hull gets no prompt; GUT tests for the range, hold, abort and completion logic; a console command and `state` provider (`info.md`); a real-renderer drive in `references/screenshots/M10-T101 cargo bay/`; the maintainer confirms.
 - **Done (2026-12-03, awaiting the maintainer):** one hull rule, `StationCall` (`src/world/station_call.gd`): cargo vessels (the
   five `cargo_bay` Saturns and the Bokmai) load at the cargo bay, hulls that fit (`DockingBayFit`) dock, every other oversize hull
   (the Asimov, the warships) holds station in the `StandoffArea`. **Cargo:** `CargoBayHost` (Main's child) fills the cargo bay's
@@ -3234,7 +3235,6 @@ On top of it:
   jumpgate in play, autopilot abort, debug console); compile check clean. Real renderer (RX 6950 XT,
   forward_plus, 145 fps, 230 draw calls): `references/screenshots/M10-T101 cargo bay/` (a Saturn 4 parked with the real 5:10
   prompt, holding with the bar, loaded and offered the unload; the Bokmai holding; the crew shuttle with no prompt).
-- **Done when:** a cargo hull in range of the cargo bay shows a prompt; holding X fills a progress bar and completes; letting go or drifting out aborts with no side effect; a non-cargo hull gets no prompt; GUT tests for the range, hold, abort and completion logic; a console command and `state` provider (`info.md`); a real-renderer drive in `references/screenshots/M10-T101 cargo bay/`; the maintainer confirms.
 
 ### M10-T102 Existing fighters reviewed to the fighter recipe
 
