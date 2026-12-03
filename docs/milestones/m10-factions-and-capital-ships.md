@@ -145,6 +145,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q116 | Ship choice in free flight (2026-12-02) | The Free flight page gets a **ship row that cycles on press** (`Ship: Starfury`), saved as a setting, Starfury by default; for now only the Starfury (`starfury_aurora`) and the EA crew shuttle (`ea_shuttle`). **The right panel always shows the chosen ship's turning wireframe** (the target menu's `WirePreview`, same slow turn) with its name, the free-flight text below. Once it works, **the fighter recipe (`docs/howto-faction-fighter.md`) ends with a step: add the ship to the free-flight selector and fly it there**. **In free flight only, the pause menu gets a `Change ship` entry**: a page with the same cycling row and turning wireframe, Confirm and Back; on Confirm the new ship replaces the current one **in place** (same position, facing and velocity) and traffic and encounters carry on. Capital ships will be flyable from the selector too, but their recipe (not yet written) takes that step when it is written; no capital doc now (T98) |
 | Q117 | The capital-ship recipe (2026-11-29 to 2026-12-02) | From T68's post-mortem (about 9 patch rounds on the wrong base, 5 reviews, 5 skin passes; the maintainer found about 12 look items one at a time). **Sampled section tables are the default** for any hull whose reference mesh's licence allows it (widens Q104; licence and credit checked first). **One look sheet before each build**: grey value, metallic and roughness, pattern scale, edge band, every marking (on the hull or on a plate, its colour), measured from the reference textures and the show stills, approved once by the maintainer. **A setup interview before any build**: size, nose orientation, light sources, thrust behaviour, weapons loadout and where each sits, fighter complement and docking bay support (if any), rough balance expectation. **A ship is complete only with a human's final confirmation.** The last steps are a flicker scan of every LOD and **adding the ship to free flight and testing it there** (Q116). Written up as `docs/howto-capital-ship.md` with a generic harness (T99) |
 | Q118 | Licence split: code and reference-derived data (2026-12-02) | Option A. **The code stays GPL-3.0. Numeric tables measured from reference models (the STLs, the Agamemnon FBX) and the hull assets generated from them keep the reference's licence**: for the Thingiverse STLs, CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/), because ShareAlike keeps adapted material under that licence and BY-NC-SA cannot be relicensed under the GPL. `LICENSE` carries a note on the split above the GPL text (the maintainer asked for it; the GPL text is unchanged); every measured table has a top-level `"_licence"` key, written by its measure script; attribution is in `docs/third-party.md` ("Reference-derived data", one row per table); the recipe's step 2 says so. Open: the Agamemnon's CC variant and the Sky Serpent STL's maker and licence (maintainer to confirm) (T97) |
+| Q119 | Every civilian and fighter flyable in free flight (2026-12-02) | The maintainer: **make sure all civilian craft are playable in free flight, then add all fighter craft.** Every catalogue hull of role `civilian` and every faction fighter joins the free-flight ship list (Q116), each one playable: it starts, flies on its own spec and thrusters, fires if armed, respawns in the same hull and swaps in from the pause menu's Change ship page, with the camera clear of the hull. The Starfury's ally and renegade variants (the Aurora's hull) are left out; the Asimov (role `capital`) belongs to the capital recipe (Q117). Menu order: the Starfury, the fighters, then the civilians (T100) |
 
 ## The hulls
 
@@ -510,6 +511,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T97 | F | Civilian hulls rebuilt to the fighter recipe (Q115): the Flyer, Centauri shuttle, EA crew shuttle and Kestrel first, then every other civilian hull and the Asimov reviewed and fixed | T57, T58, T53 | Fable | in progress |
 | T98 | G | Ship choice in free flight (Q116): a cycling ship row (Starfury, EA crew shuttle), the chosen ship's turning wireframe in the right panel, the start flies it; a free-flight-only `Change ship` page in the pause menu swaps the ship in place; then the fighter recipe's last step adds and tests a new ship there | T57, T91 | Opus | in progress |
 | T99 | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, a short guide a context-free agent reads before building or rebuilding a capital ship or station, and a generic fidelity harness lifted from the Omega's tools (measure, score with negative controls, connectivity, bleed-through, flicker, bench gate); its last step adds the ship to free flight and tests it there | T68, T91, T98 | Opus | not started |
+| T100 | G | Every civilian and fighter flyable in free flight (Q119): the free-flight list grows to every civilian and fighter hull, each one checked and fixed until it starts, flies, fires if armed, respawns and swaps in, with the camera clear of large hulls; a GUT test loops over the list | T98 | Opus | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -2938,3 +2940,25 @@ On top of it:
   - Add the ship to free flight and test it there (Q116, T98's step): launch, fly, fire if armed, respawn, and its fighters and bay if any.
   - The maintainer's final confirmation. Only then is the ship complete.
 - **Done when:** the doc is in and linked from `CLAUDE.md`'s "Where things are" (the maintainer's file, so ask first) and from `docs/assets-capital.md`; the harness runs on the Omega with its controls tested; the touched tests pass in a `--staged` copy; the maintainer confirms.
+
+### M10-T100 Every civilian and fighter flyable in free flight
+
+- **Goal (maintainer, 2026-12-02, Q119):** "Make sure all civilian craft are playable in free flight. Then go through and add all
+  fighter craft." T98 listed only the Starfury and the EA crew shuttle.
+- **Ships:**
+  - Fighters: `ea_thunderbolt`, `raider_fighter`, `centauri_sentri`, `minbari_nial`, `narn_frazi`, `drazi_sky_serpent`.
+  - Civilians (catalogue role `civilian`): `ea_shuttle`, `ea_atmo_shuttle`, `ea_panama`, `ea_construction_tender`,
+    `saturn_3_freighter`, `saturn_4_transport`, `saturn_4_tanker`, `saturn_8_transport`, `saturn_8_tanker`, `skylark_transport`,
+    `centauri_shuttle`, `centauri_brezebel`, `minbari_flyer`, `narn_transport`, `brakiri_bokmai`.
+  - Left out: `starfury_ally` and `starfury_renegade` (the Aurora's hull), and `ea_asimov` (role `capital`, the capital recipe's step).
+  - Menu order: the Starfury, the fighters, then the civilians, by the catalogue's names.
+- **Playable means:** the ship starts from the Free flight page (or `freeflight start`) clear of the station and other hulls; chase and
+  cockpit cameras sit outside the hull at any size (the Starfury's framing unchanged); thrust, turn, roll, strafe, boost and
+  flight assist respond on the ship's own spec and thrusters; it fires if armed and the fire input is harmless when unarmed; HUD
+  and targeting work with a clean log; it respawns in the same hull; `changeship <id>` swaps it in place; the Centauri shuttle's
+  wing fold does not break player control.
+- **Done when:** every ship above is in `FreeFlightShips.SHIPS` or listed here with the reason it is not; a GUT test loops over the
+  list and checks the built player ship (spec, mass, thrust on every axis, camera clear of the hull, weapons exactly when armed); the
+  T98 tests stay green; touched tests pass in a `--staged` copy; a real-renderer drive per ship (start, thrust and turn, fire,
+  `state ship`, screenshot), with a pause-menu swap to the large hulls and the shuttle, in
+  `references/screenshots/M10-T100 free flight all ships/`; the maintainer confirms.
