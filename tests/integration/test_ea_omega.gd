@@ -80,8 +80,8 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 # M10-T68: the name, the emblem and the warning stickers are marks too; the letters are the `mark_initial_*` nodes.
 func _letters(cap: CapitalShip, faction_marks: bool = false) -> Array[HullMarkNode]:
 	var out: Array[HullMarkNode] = []
-	for node: Node in cap.hull_piece.get_children():
-		if not node is HullMarkNode or (node as HullMarkNode).only_faction.is_empty() == faction_marks:
+	for node: HullMarkNode in cap.marks():
+		if node.only_faction.is_empty() == faction_marks:
 			continue
 		var nm := String(node.name)
 		# The letter's own quads, not the board behind it (its Panel and Line layers, M10-T68).
@@ -128,6 +128,37 @@ func test_the_red_x_marks_show_on_a_renegade_omega_only() -> void:
 		shown[faction] = xs
 	assert_eq(shown.get(Factions.EARTH_ALLIANCE), 0, "a loyal Omega wears no X")
 	assert_eq(shown.get(&"renegades"), 3, "a renegade one wears three")
+
+
+# M10-T68's cut plan (2026-12-03): the hull drawn in four sections on one far mesh, its marks riding their sections, the drum whole.
+func test_its_hull_is_drawn_in_sections_under_one_far_mesh() -> void:
+	var rest: Vector3 = main.world.rest_velocity()
+	var cap: CapitalShip = CapitalShip.create(TYPE, Factions.EARTH_ALLIANCE, "EAS Agamemnon", rest)
+	assert_not_null(cap, "the Omega is generated (scripts/gen_assets.sh)")
+	if cap == null:
+		return
+	main.world.spawn(cap, main.world.to_universe(main.ship.global_position + Vector3(0.0, 0.0, -9000.0)), Basis.IDENTITY)
+	var piece: RenderPiece = cap.hull_piece
+	assert_not_null(piece.sections, "the hull is sliced")
+	if piece.sections == null:
+		return
+	assert_eq(piece.sections.names(), PackedStringArray(["bow", "spine_fore", "midship", "stern"]))
+	assert_null(piece.mesh(), "no whole mesh is drawn")
+	assert_not_null(cap.drawn_mesh(), "the tier's far proxy still has the whole hull to draw")
+	assert_not_null(piece.far_node, "one far mesh for the whole hull")
+	for s: Dictionary in piece.sections.sections:
+		var node: MeshInstance3D = piece.section_node(String(s["name"]))
+		assert_not_null(node.mesh, "%s is generated" % s["name"])
+		assert_eq(node.get_node(node.visibility_parent), piece.far_node, "%s hides behind the far mesh" % s["name"])
+		assert_eq(node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "drawn as the whole hull was, with no shadow")
+		assert_eq(node.get_instance_shader_parameter(&"piece_offset"), s["origin"], "its tile in the piece's frame")
+	assert_gt(cap.marks().size(), 0)
+	for mark: HullMarkNode in cap.marks():
+		var holder: Node = mark.get_parent()
+		assert_true(holder is MeshInstance3D and holder.get_parent() == piece, "%s rides a section" % mark.name)
+		var at: Vector3 = (holder as Node3D).position + mark.position
+		assert_eq(piece.section_node(piece.sections.section_at(at.z)), holder, "%s rides the section that holds it" % mark.name)
+	assert_null(cap.rotors[0].visual_pivot.get_child(0).sections, "the drum turns whole")
 
 
 func test_it_spawns_named_with_its_drum_on_its_own_body() -> void:

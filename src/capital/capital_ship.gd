@@ -60,6 +60,7 @@ var layout: ThrusterLayout = null
 var flight_spec: ShipSpec = null
 var rotors: Array[CapitalRotor] = []
 var hull_piece: RenderPiece = null
+var _marks: Array[HullMarkNode] = []
 ## The bays' roll-up doors (M10-T22), by bay name; shut until a launch or a docking opens one.
 var bay_doors: Dictionary = {}
 ## Its bays' halls as trigger volumes (a ship inside is lit as the hall is) and its open bays' lamps; null without (M10-T72).
@@ -205,7 +206,12 @@ func half_extents() -> Vector3:
 
 
 func drawn_mesh() -> Mesh:
-	return hull_piece.mesh() if hull_piece != null else null
+	return hull_piece.whole_mesh() if hull_piece != null else null
+
+
+## The painted marks it wears (name, letters, emblem, stickers), wherever they hang: a sliced hull's ride their sections.
+func marks() -> Array[HullMarkNode]:
+	return _marks
 
 
 func set_faction(p_faction: StringName) -> void:
@@ -464,6 +470,7 @@ func _build_hull(entry: Dictionary, display_name: String) -> void:
 	_hull_shapes = shapes.size()
 	hull_piece = RenderPiece.new()
 	hull_piece.name = "Hull"
+	hull_piece.section_shadows = false  # a sliced hull draws as its whole one does, casting no shadow
 	hull_piece.build(_dir, entry)
 	hull_piece.set_skin_variant(skin_variant)
 	add_child(hull_piece)
@@ -547,7 +554,15 @@ func _add_marks(display_name: String) -> void:
 	if ShipNames.names_for(type_id).is_empty() or not _hardpoints.get("mark_atlas") is Dictionary:
 		return
 	for node: HullMarkNode in HullMarkNode.build_all(HullMarks.marks_of(_hardpoints), _hardpoints["mark_atlas"], _dir, display_name):
-		hull_piece.add_child(node)
+		var holder: Node3D = hull_piece
+		var section: MeshInstance3D = null
+		if hull_piece.sections != null:
+			section = hull_piece.section_node(hull_piece.sections.section_at(node.position.z))
+		if section != null:
+			holder = section
+			node.position -= holder.position
+		holder.add_child(node)
+		_marks.append(node)
 	_show_marks_for_faction()
 
 
@@ -555,10 +570,8 @@ func _add_marks(display_name: String) -> void:
 func _show_marks_for_faction() -> void:
 	if hull_piece == null:
 		return
-	for node: Node in hull_piece.get_children():
-		if node is HullMarkNode:
-			var mark := node as HullMarkNode
-			mark.visible = HullMarks.shown_for({"only_faction": String(mark.only_faction)}, faction)
+	for mark: HullMarkNode in _marks:
+		mark.visible = HullMarks.shown_for({"only_faction": String(mark.only_faction)}, faction)
 
 
 func _build_rotor(piece_name: String, entry: Dictionary) -> void:

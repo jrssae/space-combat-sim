@@ -25,8 +25,9 @@ from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import over_budget, texture_mb, low_set_mb
 from tools.procgen.core.context import BuildContext
-from tools.procgen.core.geometry import Mesh
+from tools.procgen.core.geometry import Material, Mesh
 from tools.procgen.core.glb import read_glb
+from tools.procgen.core.sections import SKIRT_INSET_M
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_omega_fidelity as fid
 from tools.procgen.parts import ea_omega_guns as guns
@@ -48,6 +49,7 @@ SECTIONS = ("bow", "bridge", "fuel", "spine_fore", "drum_hub", "hangar_r", "hang
 DRUM_SECTIONS = ["drum_hub", "hangar_r", "hangar_l"]
 MOUNTS = {"turret": 16, "beam": 6, "missile": 2, "interceptor": 8}
 BAYS, STARFURIES = 1, 32
+MARK_CLEAR_OF_CUTS_M = 10.0  # a mark this far from every cut plane rides one section whole (the cut plan)
 
 
 _UNCACHED = eo.modules
@@ -175,6 +177,36 @@ class OmegaBuildTests(unittest.TestCase):
         self.assertEqual(sorted(m.name for m in turned), sorted(rest), "the lattice is the drum's")
         for m in turned:
             self.assertFalse(np.allclose(m.part.mesh.vertices, rest[m.name].part.mesh.vertices), f"{m.name} turns with the drum")
+
+    def test_the_hull_is_drawn_in_its_cut_plan_sections(self) -> None:
+        # M10-T68's cut plan (the maintainer, 2026-12-03): four sections cut on joints, the drum whole, no mark near a cut.
+        whole = self.manifest["pieces"]["hull"]["mesh"]
+        listed = whole["sections"]
+        self.assertEqual([s["name"] for s in listed], list(eo.HULL_SLICES))
+        self.assertEqual(hull_gates.section_joins(listed), [])
+        planes = [z - float(self.offset[2]) for z in eo.HULL_SLICE_Z]
+        np.testing.assert_allclose([s["z1"] for s in listed[:-1]], planes, atol=1e-3)
+        self.assertNotIn("sections", self.manifest["pieces"]["drum"]["mesh"], "the drum turns as one")
+        cut = sum(int(s["triangles"]) for s in listed)
+        self.assertTrue(whole["triangles"] <= cut <= 1.02 * whole["triangles"], f"{cut} triangles cut from {whole['triangles']}")
+        grey = (Material("grey", (0.5, 0.5, 0.5)),)
+        drawn = []
+        for s in listed:
+            prims = read_glb(self.dir / s["file"]).primitives
+            tris = np.concatenate([q.positions[q.indices.reshape(-1, 3)] for q in prims]) + np.array(s["origin"])
+            # The skirts (walls in the cut planes, behind the hull, seen only through a crack) overlap each other by design.
+            skirt = np.zeros(len(tris), dtype=bool)
+            for z in planes:
+                for side in (-1.0, 1.0):
+                    skirt |= np.abs(tris[:, :, 2] - (z + side * SKIRT_INSET_M)).max(1) < 1e-3
+            self.assertEqual(int(skirt.sum()), int(s["skirt_triangles"]), f"{s['name']}: only its skirts lie in a cut plane")
+            hull = tris[~skirt]
+            drawn.append((s["name"], Mesh(hull.reshape(-1, 3), np.arange(3 * len(hull)).reshape(-1, 3), np.zeros(len(hull), dtype=int), grey)))
+        self.assertEqual(hull_gates.cut_plane_flicker(drawn, planes), [])
+        self.assertEqual(hull_gates.flicker_scan({"sections": drawn})["sections"], [])
+        for mark in self.hp["marks"]:
+            gap = min(abs(float(mark["position"][2]) - z) for z in planes)
+            self.assertGreater(gap, MARK_CLEAR_OF_CUTS_M, f"{mark['name']} is {gap:.1f} m from a cut")
 
     def test_engines_and_lights(self) -> None:
         self.assertEqual(len(self.hp["engines"]), 4)

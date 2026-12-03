@@ -247,7 +247,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                         interior: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
                         surface_suffix: str = "", detail_shrink: Mapping[str, int] | None = None,
                         high_quality_keys: Sequence[str] = (), joints: Sequence[GlbJoint] = (),
-                        livery_scheme: Scheme = STARFURY) -> tuple[list[Path], dict[str, Any]]:
+                        livery_scheme: Scheme = STARFURY, whole_interior: bool = False) -> tuple[list[Path], dict[str, Any]]:
     """Write the textured mesh of ``parts`` into ``out_dir`` and return its files and the manifest's ``mesh`` section. With
     ``paintable`` material names the hull takes wing liveries (M4-T30b): the vertices carry their parts' zones, the albedo's alpha
     says where paint may go, and the digit atlas and the ``livery`` section (``livery_scheme``'s table) are written too. With ``fine_mesh`` the parts are a
@@ -259,7 +259,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     the game picks a set by ``settings.texture_detail``; the maps without a suffix are the full layouts. ``sections`` (M7-T19) cut
     the mesh across z into ``<asset_id>_sec_<name>.glb`` on the same maps, listed in the section's ``sections``; ``interior``
     (face centroids, face normals -> a flag per face) says which faces lie inside a hall or a bay, written apart in each section
-    (or, with no sections, taken out of ``<asset_id>.glb`` into ``interior_file``, M10-T72) so the game keeps the sun off them (no
+    (or, with no sections or with ``whole_interior``, taken out of ``<asset_id>.glb`` into ``interior_file``, M10-T72) so the game keeps
+    the sun off them (no
     light casts shadows). ``surface_suffix`` follows the surfaces' names, so the tiers of one
     big piece (M7-T24, each its own atlas) draw with their own materials; ``detail_shrink`` writes a detail set's maps that many
     times smaller (a lighter set; above 1 the set names a glow map of its own, shrunk too); ``high_quality_keys`` are the maps imported with the better compression. With ``joints`` (M7-T33)
@@ -279,9 +280,10 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     if any(not 0 <= p.joint < max(len(joints), 1) for p in parts):
         raise ValueError(f"{asset_id}: a part names a joint the skin does not have")
     inside = None if interior is None else np.asarray(interior(mesh.face_centroids(), mesh.face_normals()), dtype=bool)
-    # A hull drawn whole (no sections) keeps its interior faces out of its own glb, in one of their own (M10-T72).
+    # A hull drawn whole keeps its interior faces out of its own glb, in one of their own (M10-T72); so does a sliced one whose
+    # whole mesh is still drawn somewhere (``whole_interior``: a capital's far proxy and its viewers, M10-T68).
     whole_inside = None
-    if inside is not None and not sections:
+    if inside is not None and (not sections or whole_interior):
         glass_face = np.array([m.transmittance for m in mesh.materials], dtype=float)[mesh.face_material] > 0.0
         whole_inside = inside & ~glass_face
         if not whole_inside.any():

@@ -479,6 +479,11 @@ and the helpers that wrap tables into modules (`shell_modules`, `fitting_modules
 table into triangles; `parts/ea_omega_marks.py` the paint and lamps; `styles/ea_omega.py` the surface. The shape is described in
 `docs/design-references.md`, "EA Omega-class destroyer". Earth Alliance only; the renegades fly it with their marking (M10-T02).
 
+**Render sections (M10-T68, 2026-12-03).** The hull is drawn in four sections, bow, spine_fore, midship and stern (`HULL_SLICES`,
+cut at `HULL_SLICE_Z`: just aft of the command block, in the drum's span and just aft of the housing's front), each its own
+mesh and LOD chain under the one far mesh; the drum turns whole. Collision stays on the damage sections. The recipe's
+"Slicing an enormous hull" (`docs/howto-capital-ship.md`) has the rules.
+
 **References (M10-T68, Q63, Q103, Q104).** The **source of truth** is the Agamemnon model (`references/Agamemnon_B5_FBX/`, by **Chris
 Kuhn** (artist/modeler), **Creative Commons, per the maintainer**, variant to be confirmed; `docs/third-party.md`), its triangles in the
 generator's frame at `references/Agamemnon_B5_FBX/agamemnon_ship_frame.npy` (1 714.3 m, the drum's arms up and down). The mesh is

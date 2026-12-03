@@ -8,8 +8,8 @@ extends Node3D
 ## part near the camera draws full detail and the far end coarse, and its near-only props as instanced meshes under their
 ## sections. The sections are rigid children: a turning piece turns them as one. A piece drawn whole with an `interior_file` (a
 ## capital's bay halls, M10-T72) draws those faces as a child of its mesh on `LightRig.INTERIOR_LAYER`, out of the sun's light.
-## A piece drawn whole whose mesh lists a far level (a capital's, M10-T89) draws that far away instead (`FarMeshRange`): the full
-## mesh and whatever else hangs on the piece are the far mesh's visibility dependents.
+## A piece whose mesh lists a far level (a capital's, M10-T89) draws that far away instead (`FarMeshRange`): the full mesh, or
+## every section of a sliced one (the Omega's, M10-T68), and whatever else hangs on the piece are the far mesh's visibility dependents.
 
 ## The interior node's key for a piece drawn whole (a capital's bays, M10-T72).
 const WHOLE: String = ""
@@ -22,11 +22,16 @@ var sections: PieceSections = null
 var far_node: MeshInstance3D = null
 ## The far level's manifest entry (`mesh.lods[0]`), empty without one.
 var far_lod: Dictionary = {}
+## Whether the sections cast the key star's shadow (set before `build`): the station's do; a capital's draw as its whole hull
+## would, with none.
+var section_shadows: bool = true
 
 ## The pieces with a far mesh, so the console can change how every one is used.
 static var _with_far: Array[RenderPiece] = []
 
 var _mesh_node: MeshInstance3D = null
+var _dir: String = ""
+var _mesh_entry: Dictionary = {}
 ## Each section's mesh node, by name.
 var _section_nodes: Dictionary = {}
 ## The mesh nodes of the sections' interior faces, by section name (only the sections that have any).
@@ -37,9 +42,12 @@ var _prop_nodes: Array[MultiMeshInstance3D] = []
 ## Builds the mesh from `entry`, files under `dir`.
 func build(dir: String, entry: Dictionary) -> void:
 	var mesh_entry: Dictionary = entry.get("mesh", {})
+	_dir = dir
+	_mesh_entry = mesh_entry
 	sections = PieceSections.from_entry(mesh_entry, entry.get("props", {}))
 	if sections != null:
 		_build_sections(dir, mesh_entry)
+		_add_far(dir, mesh_entry)
 	else:
 		_mesh_node = MeshInstance3D.new()
 		_mesh_node.name = "HullMesh"
@@ -124,6 +132,16 @@ func mesh() -> Mesh:
 	return _mesh_node.mesh if _mesh_node != null else null
 
 
+## The whole piece as one mesh, also for a piece drawn in sections (loaded once and shared): what a capital's far proxy in the
+## low-attention tier draws. Null before it is generated.
+func whole_mesh() -> Mesh:
+	if _mesh_node != null:
+		return _mesh_node.mesh
+	if sections == null or String(_mesh_entry.get("file", "")).is_empty():
+		return null
+	return MeshAssets.load_textured(_dir, _mesh_entry)
+
+
 ## The drawn meshes' box in the piece's frame: the whole mesh's, or every section's together.
 func bounds() -> AABB:
 	if _mesh_node != null and _mesh_node.mesh != null:
@@ -171,8 +189,8 @@ func _build_sections(dir: String, mesh_entry: Dictionary) -> void:
 		node.mesh = MeshAssets.section_mesh(dir, mesh_entry, String(s["file"]))
 		# The station hull's tiles run in the piece's space (M7-T24), unbroken across the section joints.
 		node.set_instance_shader_parameter(&"piece_offset", s["origin"])
-		node.cast_shadow = PieceSections.CAST_SHADOW
-		node.layers = 1 | LightRig.SHADOW_CASTER_LAYER
+		node.cast_shadow = PieceSections.CAST_SHADOW if section_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.layers = 1 | (LightRig.SHADOW_CASTER_LAYER if section_shadows else 0)
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		add_child(node)
 		_section_nodes[String(s["name"])] = node
@@ -188,8 +206,8 @@ func _add_interior(dir: String, mesh_entry: Dictionary, section: MeshInstance3D,
 	node.name = "Interior"
 	node.mesh = MeshAssets.section_mesh(dir, mesh_entry, String(s["interior_file"]))
 	node.set_instance_shader_parameter(&"piece_offset", s["origin"])
-	node.layers = LightRig.INTERIOR_LAYER | LightRig.SHADOW_CASTER_LAYER
-	node.cast_shadow = PieceSections.CAST_SHADOW
+	node.layers = LightRig.INTERIOR_LAYER | (LightRig.SHADOW_CASTER_LAYER if section_shadows else 0)
+	node.cast_shadow = PieceSections.CAST_SHADOW if section_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	section.add_child(node)
 	_interior_nodes[String(s["name"])] = node

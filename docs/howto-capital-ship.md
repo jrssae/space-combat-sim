@@ -184,15 +184,21 @@ models get sliced.
 
 - **When:** required for every station and for any hull over about 1 km long, or whose far end lies past the near range
   (about 1.5 km, where Babylon 5's near props fade) while the camera is at the other end. Optional for a big capital: decide
-  in the setup interview and record it in the spec. The Omega, at 1.7 km and unsliced today, is the example to assess.
+  in the setup interview and record it in the spec. The Omega (1.7 km) is the capital example: four sections, the drum whole
+  (`HULL_SLICES`, `HULL_SLICE_Z` in `tools/procgen/assets/ea_omega.py`, through `PieceSpec.slices` and `slice_z`).
 - **How:** copy Babylon 5's (`tools/procgen/assets/babylon5_station.py`: `DRUM_SECTIONS`, `FRAME_SECTIONS`, their planes and
   `section_cuts`; `tools/procgen/core/sections.py` cuts the packed piece exactly). Put the cut planes on the hull's own joints
   (band edges, rings, gaps between modules), never through a detail or a bay. Each section gets its own LOD chain, a far
   mesh and a triangle budget; finer texel tiers may go to the sections seen close (Babylon 5's `Tier`, `NEAR_TEXEL_M`).
   Neighbours' cut planes agree within `PieceSections.JOIN_TOLERANCE_M` (`src/rendering/piece_sections.gd`). Small repeated
-  parts become near-only props (`tools/procgen/core/near_props.py`, shown within `near_m`). Collision follows the same cuts.
-  Shadows as Babylon 5's (every section casts the key star's). Details: `docs/assets-station.md`, "Sections and near-only
-  props"; tests in `tests/unit/test_piece_sections.gd` and `tools/procgen/tests/test_station_sections.py`.
+  parts become near-only props (`tools/procgen/core/near_props.py`, shown within `near_m`). On a static station, collision
+  follows the same cuts; a moving ship keeps its damage-section collision on its one body (the maintainer, 2026-12-03). A
+  station's sections cast the key star's shadow; a capital's draw as its whole hull did, with none
+  (`RenderPiece.section_shadows`). A capital's far mesh stays one piece over every section (each section is its visibility
+  dependent), and its marks ride the section that holds them, so keep every mark well clear of a cut. A shader that lays a tile
+  by position adds the section's `piece_offset`. Details: `docs/assets-station.md`, "Sections and near-only props"; tests in
+  `tests/unit/test_piece_sections.gd`, `tools/procgen/tests/test_station_sections.py` and the Omega's
+  `test_the_hull_is_drawn_in_its_cut_plan_sections`.
 - **Gates** (section 8; `hull_gates.section_joins`, `cut_plane_flicker`): per-section LOD switch distances checked; a bench shot
   with the player at one end showing the far sections drawn at low detail, with draw calls and triangles drawn reported;
   close-ups at the cut planes with no cracks; the flicker scan per section and across each cut plane.

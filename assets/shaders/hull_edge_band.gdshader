@@ -32,11 +32,15 @@ uniform float band_threshold = 0.5;
 uniform float band_shade = 0.3;
 uniform float band_rough = 0.1;
 
+// A sliced hull's section sits at its own origin: this puts it back in the piece's frame, so the detail tile runs unbroken across
+// the joints (as the station's hull does, M7-T24).
+instance uniform vec3 piece_offset = vec3(0.0);
+
 varying vec3 v_pos;
 varying vec3 v_nrm;
 
 void vertex() {
-	v_pos = VERTEX;
+	v_pos = VERTEX + piece_offset;
 	v_nrm = NORMAL;
 }
 

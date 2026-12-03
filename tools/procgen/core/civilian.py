@@ -33,6 +33,7 @@ from .livery import Scheme
 from .obj import write_obj
 from .sampling import SurfaceSamples, sample_mesh
 from .seams import EMPTY, MAJOR, SeamLayout
+from .sections import SectionCut
 from .textured_mesh import DEFAULT_TEXEL_M, TexturedPart, pack_parts, phase_steps, write_textured_mesh
 from .textures import Marking
 
@@ -273,6 +274,7 @@ def write_hull(
     comments: Sequence[str] = (),
     low_shrink: int = 1,
     interior: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
+    sections: Sequence[SectionCut] = (),  # its render sections: an enormous hull drawn as slabs, each its own LOD chain (D72)
     livery: tuple[Scheme, dict[str, int], tuple[str, ...]] | None = None,
 ) -> HullFiles:
     """The hull as ``<id>.glb`` with its maps, the fallback ``<id>.obj`` and one chunk per group in ``chunk_order``
@@ -307,7 +309,7 @@ def write_hull(
     paths, section = write_textured_mesh(
         out_dir, asset_id, textured, at_texel(style, texel), atlas_px=atlas_px, texel_m=texel, seed=ctx.seed,
         occlusion=bool(ctx.option("occlusion", False)), normal_scale=1, chunks=cuts, grid=False, detail_levels=DETAIL_LEVELS,
-        detail_shrink={name: low_shrink for name in DETAIL_LEVELS}, interior=interior,
+        detail_shrink={name: low_shrink for name in DETAIL_LEVELS}, interior=interior, sections=sections, whole_interior=True,
         **({"livery_scheme": livery[0], "paintable": livery[2]} if livery else {}),
     )  # fmt: skip
     files += paths

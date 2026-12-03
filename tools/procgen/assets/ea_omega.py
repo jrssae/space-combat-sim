@@ -80,9 +80,14 @@ SECTIONS = (
     cap.Section("reactor", "reactor", 0.14, BLAST_J["reactor"]),
     cap.Section("engine_r", "engine", 0.075),  # and its port twin, engine_l
 )
+# The hull's render sections (M10-T68's cut plan, 2026-12-03), so the far end of a 1.7 km hull draws coarse and what is out of view
+# is culled. The cuts sit on joints, never through a bay or a mark: just aft of the command block, in the drum's span (where the
+# fixed hull has nothing) and just aft of the housing's front. The drum turns and is short enough to stay whole.
+HULL_SLICES = ("bow", "spine_fore", "midship", "stern")
+HULL_SLICE_Z = (om.COMMAND_Z[1] + 1.0, 846.0, om.HOUSING_Z[0] + 5.0)
 # The drum's crease band map at half size: its finer texels (0.77 m) keep the band's line there, and the class budget is saved 8 MB
 # (the maintainer, Q121).
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX),
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z),
           cap.PieceSpec("drum", ATLAS_PX, om.DRUM_PIVOT, (0.0, 0.0, 1.0), DRUM_SPIN_RAD_S, band_shrink=2))
 MAGAZINE_Z = (om.AFT_SPINE_Z[0], om.MAGAZINE_END_Z)
 DRUM_SECTIONS = ("drum_hub", "hangar_r", "hangar_l")
@@ -452,4 +457,4 @@ def build(ctx: BuildContext) -> AssetOutputs:
     return cap.build(spec(str(ctx.option("look", DEFAULT_LOOK)), float(ctx.option("drum_deg", REST_DRUM_DEG))), ctx)
 
 
-__all__ = ["ASSET_ID", "GENERATOR_VERSION", "LENGTH_M", "PIECES", "REST_DRUM_DEG", "SECTIONS", "SHIP_CLASS", "build", "modules", "spec"]
+__all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "REST_DRUM_DEG", "SECTIONS", "SHIP_CLASS", "build", "modules", "spec"]

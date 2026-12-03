@@ -43,6 +43,7 @@ from .budgets import LOW_SHRINK, low_set_mb, texture_mb
 from .context import AssetOutputs, BuildContext
 from .image import write_png
 from .manifest import build_manifest, validate_manifest, write_manifest
+from .sections import cuts_from_planes
 from .silhouette import far_section
 from .textured_mesh import import_sidecar
 from .textures import FLOOD_GREY, Marking
@@ -88,6 +89,10 @@ class PieceSpec:
     axis: Vec3 = (0.0, 0.0, 1.0)
     spin_rad_s: float = 0.0
     band_shrink: int = 1  # its crease band map this many times smaller than its atlas (1 or 2; M10-T68, Q121)
+    # An enormous piece is drawn in render sections, each its own LOD chain (docs/howto-capital-ship.md, "Slicing an enormous
+    # hull"): their names bow to stern, and the cut planes between them as authored z (one fewer, ascending).
+    slices: tuple[str, ...] = ()
+    slice_z: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -384,8 +389,10 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         piece_ctx = dataclasses.replace(ctx, options={"atlas_px": p.atlas_px, **ctx.options})
         style = spec.style.style if p.band_shrink == 1 else dataclasses.replace(
             spec.style.style, extra={**spec.style.style.extra, "crease_band_map_shrink": p.band_shrink})
+        cuts = cuts_from_planes(p.slices, [z - float(piece.frame[2]) for z in p.slice_z]) if p.slices else ()
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
-                                   low_shrink=LOW_SHRINK, interior=_hall_faces([h for section, h in halls if by_name[section].piece == p.name], piece.frame))
+                                   low_shrink=LOW_SHRINK, interior=_hall_faces([h for section, h in halls if by_name[section].piece == p.name], piece.frame),
+                                   sections=cuts)
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
             if not surface["blend"]:

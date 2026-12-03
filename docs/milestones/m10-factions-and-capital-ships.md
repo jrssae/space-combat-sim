@@ -936,6 +936,49 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   rest, where a lattice that stands still looks right. The recipe's gates now say moving parts keep all their geometry (the
   test plus a spin clip or before-and-after frames).
   Frames: `references/screenshots/M10-T68 Omega review/drum/` (`drum_before_after.png`, built at rest and turned 45°).
+- **The maintainer's answers (2026-12-03).**
+  - Bench: profile and propose, no change. The 74 to 48 fps "drop" was not a commit: the 74 was a ram-off run on a quiet
+    machine, and the same build reads 65, 58 and 31 fps at load averages 3, 3.5 and 6.6.
+  - The maintainer added `~/Code/.stignore` (outside the repo).
+  - Gate runs now take the machine alone and flag a run above load 2 as noisy (d1fbbda9, M10-T99).
+  - The drum's collision moves only near the player: approved, its own commit next.
+  - The Omega's flight cost per hull, about twice a Nova's: accepted, not profiled.
+  - Moving the drum's per-tick turn into the core is M10-T105.
+  - Slice the Omega: done (below).
+  - Split `test_ea_omega` into modules of at most 5 minutes after the slicing build.
+  - Free flight in an Omega: deferred, "blocked: player-flown capitals".
+- **The Omega's hull is drawn in four sections (2026-12-03, the cut plan the maintainer approved).**
+  - Sections: bow, spine_fore, midship and stern, cut at authored z 373, 846 and 1245 (body −412.6, +60.4, +459.4). Each cut sits
+    on a joint: just aft of the command block, inside the drum's span where the fixed hull is empty, and just aft of the
+    housing's front. The drum turns whole.
+  - Triangles: 7 245, 6 605, 11 160 and 26 234 per section (the whole hull 50 408), plus 1 672 skirt triangles.
+  - The far mesh (3 682 triangles, from 13.5 km) stays one piece; every section is its visibility dependent (`RenderPiece` now
+    gives a sliced piece its far mesh).
+  - Marks ride the section that holds them (all at least 19 m from a cut). The sections cast no shadow, as the whole hull
+    (`RenderPiece.section_shadows`). The edge-band shader takes `piece_offset`, so the detail tile runs unbroken across the
+    joints.
+  - The whole glb is still written, with its bay hall apart (`whole_interior`), for the tier's far proxy and the whole-hull
+    viewers.
+  - Collision stays on the damage sections; the recipe now says "collision follows the cuts" is for static stations.
+  - Gates:
+    - `section_joins` and `cut_plane_flicker` are clean.
+    - The flicker scan per section, skirts left out, is clean (the 92 hits with skirts are skirts overlapping skirts, by design).
+    - Every mark clears the cuts.
+    - Close-ups at the cuts show no cracks, and the sliced and whole renders differ in under 0.1 % of their pixels.
+  - Measured (1920×1080, GPU), sliced against whole:
+    - At the bay looking out: 7 875 triangles against 50 458.
+    - By the bow looking across: 49 672 against 85 070.
+    - By the engines looking aft: 26 540 against 50 458.
+    - From the bow looking aft, and at 2 km and 6 km: 87 578 in 9 draws against 85 070 in 4 (everything in view).
+  - The importer's own levels switch late: the first switch is at 8.7 km for spine_fore and 23 to 120 km for the others (the
+    whole hull's at 42 km, past the far swap). So the gain is culling, not detail.
+  - The flicker scan on the imported levels (the four sections and the drum together, skirts left out) is clean at every level:
+    LOD0 to LOD3, 85 716 down to 8 604 triangles.
+  - The bays' interior layer needs the whole hull's bay hall, so a sliced hull still writes it (`write_textured_mesh`'s
+    `whole_interior`, which `write_hull` sets; unsliced hulls are unchanged).
+  - The fidelity harness's section checks and the Omega's, gates' and sections' Python tests pass (67), with the GUT files
+    the change reaches (16, among them both parity recordings).
+  - Shots and numbers: `references/screenshots/M10-T68 Omega review/slicing/gates/`.
 
 ### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
 
