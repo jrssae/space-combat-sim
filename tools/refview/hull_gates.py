@@ -1,0 +1,149 @@
+"""The gates a hull build passes every round (M10-T99; docs/howto-capital-ship.md, sections 5, 6, 8 and 10).
+
+Each takes plain triangles or ``Mesh`` parts, so any capital, station or liner can call it from its tests or a review script:
+  * one hull: no group of parts stands off the rest (``core/floating``);
+  * bleed-through: pieces mostly buried in another part, and smooth shading across hard corners (``core/bleed``);
+  * flicker: same-facing faces of different pieces within 2 cm, per level of detail (``core/coplanar``);
+  * a sliced hull's sections: neighbours' cut planes agree, no section too long to switch detail on its own, no flicker across
+    a cut plane (Babylon 5's sections, M7-T19);
+  * the skin: metres a texel per region of the atlas, and the detail tile's contrast falling as its features grow.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
+
+import numpy as np
+
+from tools.procgen.core import bleed, coplanar, floating
+from tools.procgen.core.geometry import Mesh
+
+JOIN_TOLERANCE_M = 0.01  # how far two neighbours' cut planes may disagree: PieceSections.JOIN_TOLERANCE_M (src/rendering/piece_sections.gd)
+SECTION_MAX_M = 1500.0  # a section longer than the near range (Babylon 5's props fade there) keeps one end at the wrong detail
+CUT_BAND_M = 1.0  # how near a cut plane faces are taken for the flicker scan across it
+BLOCK_SIZES = (8, 16, 32, 64, 128)  # the block sizes, in pixels of a 1 024 px tile, the contrast is measured at (the Nova review's)
+
+
+def one_hull(parts: Iterable[np.ndarray], gap_m: float = 0.05) -> list[tuple[float, np.ndarray, np.ndarray, int]]:
+    """The groups standing off the hull (distance, box corners, triangle count), worst first; empty for one connected hull."""
+    return floating.loose_groups(np.concatenate(list(parts)), gap_m)
+
+
+def bleed_scan(parts: Sequence[tuple[str, Mesh]], solids: Sequence[tuple[str, np.ndarray]] = ()) -> list[bleed.Finding]:
+    """Balloon shading (smooth normals across hard corners) on every part, and with ``solids`` (closed parts' triangles), the
+    pieces poking through them."""
+    found = bleed.bulbous_parts(parts)
+    if solids:
+        pieces = [(f"{name}#{k}", name, mesh.vertices[mesh.faces][floating.parts(mesh.vertices[mesh.faces]) == k])
+                  for name, mesh in parts for k in np.unique(floating.parts(mesh.vertices[mesh.faces]))]
+        found += bleed.buried_pieces(pieces, solids)
+    return found
+
+
+def flicker_scan(levels: Mapping[str, Sequence[tuple[str, Mesh]]]) -> dict[str, list[coplanar.FlickerHit]]:
+    """The flicker hits on each level of detail (``LOD0``, ``LOD1``, ``far``: whatever the caller has), each part split into its
+    pieces. The final pass wants every list empty (section 10)."""
+    return {level: coplanar.flicker_hits(parts, pieces=True) for level, parts in levels.items()}
+
+
+def section_joins(sections: Sequence[Mapping], tol_m: float = JOIN_TOLERANCE_M) -> list[str]:
+    """What is wrong with a sliced piece's section list (the manifest's ``mesh.sections``, bow to stern): neighbours whose cut planes
+    disagree, an inner end left open, a section longer than ``SECTION_MAX_M``."""
+    problems = []
+    for k, s in enumerate(sections):
+        z0, z1 = s.get("z0"), s.get("z1")
+        if k > 0 and z0 is None or k < len(sections) - 1 and z1 is None:
+            problems.append(f"{s['name']}: an inner end is open")
+        if k > 0 and z0 is not None and sections[k - 1].get("z1") is not None and abs(float(z0) - float(sections[k - 1]["z1"])) > tol_m:
+            problems.append(f"{sections[k - 1]['name']} / {s['name']}: cut planes {sections[k - 1]['z1']} and {z0} disagree")
+        lo, hi = s.get("aabb_min"), s.get("aabb_max")
+        if lo is not None and hi is not None and float(hi[2]) - float(lo[2]) > SECTION_MAX_M:
+            problems.append(f"{s['name']}: {float(hi[2]) - float(lo[2]):.0f} m long, over {SECTION_MAX_M:.0f} m")
+    return problems
+
+
+def cut_plane_flicker(sections: Sequence[tuple[str, Mesh]], planes: Sequence[float], band_m: float = CUT_BAND_M) -> list[coplanar.FlickerHit]:
+    """Flicker between neighbouring sections at their cut planes (z, in the piece's frame): each section's faces within ``band_m``
+    of a plane, scanned against the others'."""
+    hits = []
+    for z in planes:
+        near = []
+        for name, mesh in sections:
+            tris = mesh.vertices[mesh.faces]
+            keep = np.abs(tris[:, :, 2].mean(1) - z) <= band_m
+            if keep.any():
+                n = int(keep.sum())
+                near.append((name, Mesh(tris[keep].reshape(-1, 3), np.arange(3 * n).reshape(-1, 3), np.zeros(n, dtype=int), mesh.materials[:1])))
+        if len(near) > 1:
+            hits += coplanar.flicker_hits(near)
+    return hits
+
+
+def metres_per_texel(tris: np.ndarray, uvs: np.ndarray, atlas_px: int, regions: Mapping[str, tuple[Sequence[float], Sequence[float]]]) -> dict[str, float]:
+    """The area-weighted median metres a texel over each region's faces (a region: its box, ``(lo, hi)``; a face belongs to the
+    region its middle lies in). ``tris`` (n, 3, 3) in metres, ``uvs`` (n, 3, 2) in the atlas's 0..1. A figure near 1 m on a hull
+    seen at 50 m means its fine pattern must live in the detail tile, not the atlas (section 6)."""
+    world = 0.5 * np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1)
+    e1, e2 = uvs[:, 1] - uvs[:, 0], uvs[:, 2] - uvs[:, 0]
+    texels = 0.5 * np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) * atlas_px * atlas_px
+    ok = (texels > 1e-9) & (world > 1e-9)
+    m = np.sqrt(world[ok] / texels[ok])
+    mid, w = tris[ok].mean(1), world[ok]
+    out = {}
+    for name, (lo, hi) in regions.items():
+        inside = np.all((mid >= np.asarray(lo)) & (mid <= np.asarray(hi)), axis=1)
+        if not inside.any():
+            continue
+        order = np.argsort(m[inside])
+        cum = np.cumsum(w[inside][order])
+        out[name] = round(float(m[inside][order][np.searchsorted(cum, 0.5 * cum[-1])]), 3)
+    return out
+
+
+def asset_texels(folder: Path, atlas_px: int | None = None) -> tuple[np.ndarray, np.ndarray, int]:
+    """A built asset's faces and their atlas coordinates, for :func:`metres_per_texel`: every piece's mesh (its glb) in the asset's
+    authored frame, and the atlas size from the manifest."""
+    from tools.procgen.core.glb import read_glb  # noqa: PLC0415
+    from tools.refview import compare  # noqa: PLC0415
+
+    manifest = compare.read_asset_manifest(folder)
+    offset = np.asarray(manifest.get("centroid_offset", (0.0, 0.0, 0.0)), float)
+    files = compare.asset_pieces(manifest) or [(compare.asset_mesh_name(manifest), np.zeros(3))]
+    tris, uvs = [], []
+    for file, pivot in files:
+        for p in read_glb(folder / file).primitives:
+            idx = np.asarray(p.indices, dtype=np.int64).reshape(-1, 3)
+            tris.append(np.asarray(p.positions, float)[idx] + offset + pivot)
+            uvs.append(np.asarray(p.uv, float)[idx])
+    px = atlas_px or int((manifest.get("mesh") or next(iter(manifest["pieces"].values()))["mesh"])["atlas_px"])
+    return np.concatenate(tris), np.concatenate(uvs), px
+
+
+def block_std_curve(img: np.ndarray, sizes: Sequence[int] = BLOCK_SIZES) -> dict[int, float]:
+    """The detail tile's contrast by feature size: the std of its luminance averaged over blocks of each size. A tile whose
+    contrast sits in fine features (lines, grain, chips) falls as the block grows; one of soft metre-sized rectangles does not,
+    and reads as magnified pixels (the Omega's v4)."""
+    lum = img[..., :3].mean(-1) if img.ndim == 3 else img
+    lum = np.asarray(lum, float)
+    out = {}
+    for s in sizes:
+        h, w = (lum.shape[0] // s) * s, (lum.shape[1] // s) * s
+        if h == 0 or w == 0:
+            break
+        out[s] = float(lum[:h, :w].reshape(h // s, s, w // s, s).mean((1, 3)).std())
+    return out
+
+
+def contrast_ratio(curve: Mapping[int, float]) -> float:
+    """The contrast at the biggest block over the finest's: the number the tile check reports."""
+    sizes = sorted(curve)
+    return curve[sizes[-1]] / curve[sizes[0]] if len(sizes) > 1 and curve[sizes[0]] > 0 else 1.0
+
+
+TILE_RATIO_MAX = 0.6  # the Nova's tile measured 0.49 and reads sharp; the Omega's v4 tile 0.77 and read as big pixels
+
+
+def falls_with_size(curve: Mapping[int, float], ratio: float = TILE_RATIO_MAX) -> bool:
+    """Whether the tile's contrast falls as its features grow (section 6). A tile whose crisp plates are flat by design may stay
+    over the bar (the Omega's approved v5 measures 0.62); report the ratio and say so."""
+    return contrast_ratio(curve) <= ratio

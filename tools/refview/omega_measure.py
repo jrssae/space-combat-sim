@@ -23,6 +23,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from tools.refview.hull_measure import component_boxes, crossings_h, crossings_r, slice_segments  # noqa: E402,F401 - generic since M10-T99
+from tools.refview.hull_measure import connected_parts as _components  # noqa: E402
 SPEC = ROOT / "references" / "screenshots" / "M10-T68 Omega review" / "spec"
 MODEL = ROOT / "references" / "Agamemnon_B5_FBX" / "agamemnon_ship_frame.npy"
 OUT = ROOT / "tools" / "procgen" / "parts" / "ea_omega_data"
@@ -290,26 +292,6 @@ def _box_score(tris: np.ndarray) -> float:
     return _shape_score(tris, omega_score.box_triangles(lo, hi))
 
 
-def _components(tris: np.ndarray) -> list[np.ndarray]:
-    """A piece's connected parts (triangles sharing corners), largest first."""
-    keys = np.unique(tris.reshape(-1, 3).round(3), axis=0, return_inverse=True)[1].reshape(-1, 3)
-    parent = np.arange(keys.max() + 1)
-
-    def find(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    for a, b, c in keys:
-        ra, rb, rc = find(a), find(b), find(c)
-        parent[rb] = ra
-        parent[find(rc)] = ra
-    root = np.array([find(k[0]) for k in keys])
-    parts = [tris[root == r] for r in np.unique(root)]
-    return sorted(parts, key=lambda t: -float(np.ptp(t.reshape(-1, 3), axis=0).prod() + np.ptp(t.reshape(-1, 3), axis=0).sum()))
-
-
 PART_CORNERS, PART_MAX = 16, 48  # a part's hull kept to this many corners; at most this many parts a piece
 ROUND_CORNERS = 24  # a round piece's hull keeps more of its round
 
@@ -534,51 +516,6 @@ def _plain_loft(pid: int, tris: np.ndarray, region: str, seen: int | None, tol: 
 
 
 # --- sections ----------------------------------------------------------------------------------------------------------------
-def slice_segments(tris: np.ndarray, z0: float) -> np.ndarray:
-    """The section of a triangle soup at z0 as 2D segments (n, 2, 2)."""
-    z = tris[:, :, 2] - z0
-    tris = tris[(z.min(1) < 0) & (z.max(1) > 0)]
-    z = tris[:, :, 2] - z0
-    out = []
-    for i, j in ((0, 1), (1, 2), (2, 0)):
-        a, b, za, zb = tris[:, i], tris[:, j], z[:, i], z[:, j]
-        cut = za * zb < 0
-        u = np.where(cut, za / np.where(cut, za - zb, 1.0), 0.0)
-        out.append((a[:, :2] + u[:, None] * (b[:, :2] - a[:, :2]), cut))
-    pts = np.stack([p for p, _ in out], 1)
-    cut = np.stack([c for _, c in out], 1)
-    segs = [pts[k][cut[k]] for k in range(len(tris)) if cut[k].sum() == 2]
-    return np.asarray(segs).reshape(-1, 2, 2)
-
-
-def crossings_h(segs: np.ndarray, ys: np.ndarray) -> list[np.ndarray]:
-    """The sorted x where each horizontal line y crosses the outline."""
-    if not len(segs):
-        return [np.zeros(0) for _ in ys]
-    a, b = segs[:, 0], segs[:, 1]
-    dy = b[:, 1] - a[:, 1]
-    with np.errstate(divide="ignore", invalid="ignore"):
-        u = (ys[:, None] - a[None, :, 1]) / dy[None]
-    ok = (u >= 0) & (u < 1) & (np.abs(dy) > 1e-9)[None]
-    x = a[None, :, 0] + u * (b[:, 0] - a[:, 0])[None]
-    return [np.sort(x[k][ok[k]]) for k in range(len(ys))]
-
-
-def crossings_r(segs: np.ndarray, c: tuple[float, float], ang: np.ndarray) -> list[np.ndarray]:
-    """The sorted distances where each ray from c crosses the outline."""
-    if not len(segs):
-        return [np.zeros(0) for _ in ang]
-    d = np.stack([np.cos(ang), np.sin(ang)], 1)
-    a = segs[:, 0] - np.asarray(c)
-    e = segs[:, 1] - segs[:, 0]
-    den = d[:, None, 0] * e[None, :, 1] - d[:, None, 1] * e[None, :, 0]
-    with np.errstate(divide="ignore", invalid="ignore"):
-        t = (a[None, :, 0] * e[None, :, 1] - a[None, :, 1] * e[None, :, 0]) / den
-        u = (a[None, :, 0] * d[:, None, 1] - a[None, :, 1] * d[:, None, 0]) / den
-    ok = (np.abs(den) > 1e-12) & (u >= 0) & (u < 1) & (t > 0)
-    return [np.sort(t[k][ok[k]]) for k in range(len(ang))]
-
-
 def hb_line(xs: np.ndarray, half: bool, sym: bool, hole: bool) -> tuple[float, float, float, float]:
     """One height's outer left and right x and its hole's (nan when none) from the line's crossings."""
     nan = float("nan")
@@ -1492,27 +1429,6 @@ def touch(regions: dict[str, dict]) -> int:
     for k in loose[:12]:
         print("   loose:", pieces[k])
     return stretched
-
-
-def component_boxes(tris: np.ndarray) -> list[list]:
-    """Each connected part of a triangle soup as a box fitting (its extent)."""
-    v, inv = np.unique(tris.reshape(-1, 3).round(3), axis=0, return_inverse=True)
-    inv = inv.reshape(-1, 3)
-    parent = np.arange(len(v))
-
-    def root(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    for a, b, c in inv:
-        for x, y in ((a, b), (b, c)):
-            ra, rb = root(x), root(y)
-            if ra != rb:
-                parent[ra] = rb
-    roots = np.array([root(i) for i in range(len(v))])
-    return [[*_r(v[roots == r].min(0)), *_r(v[roots == r].max(0)), 0] for r in np.unique(roots)]
 
 
 def _structure_region(p: dict) -> str:

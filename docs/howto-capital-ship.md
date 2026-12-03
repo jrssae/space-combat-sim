@@ -17,9 +17,10 @@ Worked examples: `ea_omega` (spec-first, measured off a licensed mesh, the edge-
 `docs/assets-capital.md`, "`ea_omega`") and `capital_test_cruiser` (one of every framework part). The capital framework, the
 class budgets and the far meshes are in `docs/assets-capital.md` ("Capital framework", "Class budgets", "Far meshes").
 
-The fidelity harness is today a set of Omega tools. Stage 2 of M10-T99 lifts them into hull-agnostic modules; until it lands,
-copy the Omega's file named in each step and swap in your hull's spec. Stage 2 also adds a test that every repo path named
-here exists, as `tools/procgen/tests/test_howto_faction_fighter.py` does for the fighter recipe.
+The fidelity harness is hull-agnostic (M10-T99 stage 2): `tools/refview/hull_measure.py`, `hull_score.py`,
+`hull_controls.py`, `hull_gates.py` and `bench_gate.py`, each named in the step that uses it. A hull keeps only its own
+paths, tables and exemptions in a thin script (the Omega's `tools/refview/omega_score.py` and `omega_measure.py`).
+`tools/procgen/tests/test_howto_capital_ship.py` checks that every repo path named here exists.
 
 ## Checklist
 
@@ -65,9 +66,9 @@ Serpent (Q112), and the Omega's fighter count came up mid-build.
 
 ## 2. Reference lock and licence
 
-- **One source of truth, named before any geometry:** the licensed mesh model when its licence allows, the STL as the
-  second reference (Q123), confirmed in the setup interview and recorded in the decision row (Q103 for the Omega). Why: T68 built
-  on the STL, then the maintainer made the Agamemnon the truth, and 9 rounds of patches fought the old shape.
+- **One source of truth, named before any geometry:** the licensed mesh model when its licence allows, the STL as the second
+  reference (Q123), confirmed in the setup interview and recorded in the decision row (Q103 for the Omega). Why: T68 built on
+  the STL, then the maintainer made the Agamemnon the truth, and 9 rounds of patches fought the old shape.
 - **When the reference changes, rebuild; do not patch.** Throw away the geometry, keep the tooling, cameras, markings and
   mounts. Why: round 9 still left 30 to 45 % of most regions missing; the spec-first rebuild that followed
   passes all 13 regions.
@@ -106,14 +107,17 @@ Measure the whole reference once, into one spec, before building. Why: on T68 ea
 regions, and the reviewer found the next set next time.
 
 The spec holds, per region (bow, command section, spine, drum, engines and so on):
-- **Section tables** at fixed stations, sampled from the mesh (today `tools/refview/omega_measure.py` writes
-  `tools/procgen/parts/ea_omega_data/*.json`). Large assets also need per-part section planes at IoU >= 0.90 (CLAUDE.md, "STL
+- **Section tables** at fixed stations, sampled from the mesh (`hull_measure.slice_segments`, `crossings_h`, `crossings_r`;
+  the Omega's `tools/refview/omega_measure.py` writes `tools/procgen/parts/ea_omega_data/*.json`), each written with its
+  licence first (`hull_measure.write_table`). Large assets also need per-part section planes at IoU >= 0.90 (CLAUDE.md, "STL
   fidelity").
-- **A component list:** every piece of about 2 m or more, with size, position and count, each marked modelled or painted.
-  Every item gets built or waived with a reason. Why: whole-ship IoU cannot see a 5 m pod on a 1.7 km hull.
-- **A triangle budget** against the reference's own spend in that region. Why: shaping every Omega piece cost about 70 k
-  triangles over the build's own, which no budget holds.
-- **Self-score bars and cameras** for the region (today `omega_score.py`'s cameras and thresholds).
+- **A component list:** every piece of about 2 m or more, with size, position and count, each marked modelled or painted
+  (`hull_measure.component_list`, `region_by_z`). Every item gets built or waived with a reason. Why: whole-ship IoU cannot see
+  a 5 m pod on a 1.7 km hull.
+- **A triangle budget** against the reference's own spend in that region (`hull_measure.region_spend`). Why: shaping every Omega
+  piece cost about 70 k triangles over the build's own, which no budget holds.
+- **Self-score bars and cameras** for the region, in the spec's `harness.regions` (the shape `hull_score.score_regions`
+  reads; the Omega's spec is the example).
 - **Mirror symmetry:** where the reference is symmetric, check port against starboard. Why: the Omega's port hub truss sat
   0.8 m too deep, behind a closed panel.
 
@@ -172,17 +176,19 @@ models get sliced.
   parts become near-only props (`tools/procgen/core/near_props.py`, shown within `near_m`). Collision follows the same cuts.
   Shadows as Babylon 5's (every section casts the key star's). Details: `docs/assets-station.md`, "Sections and near-only
   props"; tests in `tests/unit/test_piece_sections.gd` and `tools/procgen/tests/test_station_sections.py`.
-- **Gates** (section 8): per-section LOD switch distances checked; a bench shot with the player at one end showing the far
-  sections drawn at low detail, with draw calls and triangles drawn reported; close-ups at the cut planes with no cracks; the
-  flicker scan per section and across each cut plane.
+- **Gates** (section 8; `hull_gates.section_joins`, `cut_plane_flicker`): per-section LOD switch distances checked; a bench shot
+  with the player at one end showing the far sections drawn at low detail, with draw calls and triangles drawn reported;
+  close-ups at the cut planes with no cracks; the flicker scan per section and across each cut plane.
 
 ## 6. Surface rules
 
-- **Fine pattern in the world detail tile** (centimetres a pixel), only macro paint in the atlas. Report the metres a texel
-  per region. Why: the Omega's plate pattern baked into a 4 096 atlas at about 1 m a texel read as blurry blocks.
-- **The tile's contrast sits in fine features** (lines, grain, chips): its block-mean std falls as block size grows. Big
-  tonal variation goes in the atlas as smooth patches. Why: a tile of soft, metre-sized rectangles reads as magnified pixels
-  at any resolution, and shows its repeat at 300 m.
+- **Fine pattern in the world detail tile** (centimetres a pixel), only macro paint in the atlas. Report the metres a texel per
+  region (`hull_gates.metres_per_texel` on `hull_gates.asset_texels`). Why: the Omega's plate pattern baked into a 4 096 atlas
+  at about 1 m a texel read as blurry blocks.
+- **The tile's contrast sits in fine features** (lines, grain, chips): its block-mean std falls as block size grows
+  (`hull_gates.block_std_curve`, `contrast_ratio`: the Nova's tile 0.49, the Omega's v4 0.77, its approved v5 0.62). Big tonal
+  variation goes in the atlas as smooth patches. Why: a tile of soft, metre-sized rectangles reads as magnified pixels at any
+  resolution, and shows its repeat at 300 m.
 - **Break the repeat:** each 16 m tile cell turned its own way (`patch_skin.py`, `turnable`; the shader's `detail_turns`).
   Measure the weave at 300 m before and after.
 - **Mind the tile's alpha:** the shader blends by it, so an alpha of 0.5 halves every plate's depth. Why: the v5.1 plates
@@ -204,23 +210,33 @@ models get sliced.
 
 ## 7. Fidelity harness with negative controls
 
-| Piece | Checks | Today |
+| Piece | Checks | Module |
 |---|---|---|
-| Measure | the reference into section tables and piece tables, with `"_licence"` | `tools/refview/omega_measure.py` |
-| Region score | per camera, the depth lack plus extra under its bar; the strict share (reference vertices within 1 m of the build) | `tools/refview/omega_score.py` |
-| Fill | each shaped piece against the reference's piece inside its box: voxel-shell IoU >= 0.6, a region passes at 80 % | `omega_score.fill_check` |
+| Measure | sections, the component list, a region's spend, tables with `"_licence"` | `tools/refview/hull_measure.py` |
+| Region score | per camera, the depth lack plus extra under its bar; the strict share (reference vertices within 1 m of the build) | `tools/refview/hull_score.py`, `score_regions` |
+| Fill | each shaped piece against the reference's piece inside its box: voxel-shell IoU >= 0.6, a region passes at 80 % | `hull_score.fill_check` |
+| Controls | the reference passes; solid box, box stack and slab fail the fill by 0.1; a group moved off is found floating | `tools/refview/hull_controls.py` |
 | STL shells | each shell of an STL cut through its middle against the build | `tools/refview/piece_fill.py` |
 | 90 % rule | top, side, front IoU >= 0.90, L/W/H within 10 %, per-part sections >= 0.90 | `tools/refview/compare.py`, `tools/refview/sections.py` |
-| One hull | the drawn hull is one piece, every part within 5 cm of the rest | `tools/procgen/core/floating.py` |
-| Bleed-through | pieces 60 to 99.5 % buried in another part; smooth shading across hard corners | `tools/procgen/core/bleed.py` |
-| Flicker | faces of different pieces within 2 cm, parallel and overlapping | `tools/procgen/core/coplanar.py`, `flicker_hits` |
+| One hull | the drawn hull is one piece, every part within 5 cm of the rest | `hull_gates.one_hull` (`tools/procgen/core/floating.py`) |
+| Bleed-through | pieces 60 to 99.5 % buried in another part; smooth shading across hard corners | `hull_gates.bleed_scan` (`tools/procgen/core/bleed.py`) |
+| Flicker | faces of different pieces within 2 cm, parallel and overlapping, per level of detail | `hull_gates.flicker_scan` (`tools/procgen/core/coplanar.py`) |
 
-**Negative controls ship with every check** and must fail: a solid box in the piece's place, a stack of two or three boxes,
-a slab, and a floating group. The reference against itself scores 1.0 (`test_refview_omega_score.py`). Why: a limit
-calibrated on a box-proxy build let boxes pass, and the camera scores alone could not tell a box from a shaped piece.
+A hull's thin script loads its spec, reference, piece labels and built tables, then calls `hull_score.score_regions` (the
+Omega's: `python3 -m tools.refview.omega_score`, usage in its header).
 
-- **Controls must fail by a margin, not by a hair.** Why: the best Omega box scored 0.599 against a pass mark of 0.6, which
-  proved little; the reviewer then tested the borderline pieces with boxes and stacks.
+**Negative controls ship with every check** and must fail: a solid box in the piece's place, a stack of boxes (three, along
+whichever axis scores best), a slab, and a floating group (`hull_controls.fill_controls`, `floating_control`, `report`). The
+reference against itself must pass. `tools/procgen/tests/test_hull_controls.py` holds them on a small made-up hull (a ring, an
+open frame and a round tube score 0.04 to 0.49 as boxes, stacks and slabs, against a bar of 0.5), and a build of boxes fails
+the region score there. Why: a limit calibrated on a box-proxy build let boxes pass, and the camera scores alone could not
+tell a box from a shaped piece.
+
+- **Controls must fail by a margin, not by a hair** (`hull_controls.CONTROL_MARGIN`, 0.1 under the 0.6 bar). Why: the best
+  Omega box scored 0.599 against a pass mark of 0.6, which proved little; the reviewer then tested the borderline pieces with
+  boxes and stacks.
+- **A piece whose stand-ins pass is not worth shaping:** leave it a box and judge it by eye (Q105). A wedge or ramp is the
+  usual case: a stack of three boxes scores about 0.59 against a wedge, so the fill check cannot tell them apart.
 - **Run heavy steps one region at a time**, under a memory limit. Why: a reviewer ran out of memory testing the controls and
   lost its run.
 
@@ -230,13 +246,16 @@ Every round, not just the last, reports each of these with its number. Why: on T
 ran only at the end, and each found work that a geometry round had to redo.
 
 - Triangles and texture memory against the class row (section 5, section 6).
-- One connected hull, the bleed-through scan and the flicker scan on LOD0, LOD1 and the far mesh.
+- One connected hull, the bleed-through scan and the flicker scan on LOD0, LOD1 and the far mesh
+  (`tools/refview/hull_gates.py`).
 - Every harness region and every control (section 7).
-- **The bench (a standing rule, Q123):** `bench battle 100 capitals=1 hull=<id>` against 100 ships of the usual mix in the
-  same layout (`info.md`, `bench`). Report fps, sim tick, GPU time, draw calls and the hull's collision shape count. Worse
-  means at least 15 % lower fps or 2 ms more frame time; then measure the top causes (sim tick, draw calls, far-mesh swap,
-  collision, shadows) and propose fixes with gains and costs, changing nothing without the maintainer's OK. Report one
-  consistent set of readings. Why: the 100-Omega run fell to 20 to 45 fps, and the builder's two readings disagreed.
+- **The bench (a standing rule, Q123):** `bench typical 100 capitals=1 hull=<id>` against `bench typical 100` (the usual mix)
+  in the same layout (`info.md`, `bench`), then `python3 -m tools.refview.bench_gate <mix summary.json> <hull summary.json>
+  --asset assets/generated/<id>`: fps, frame and GPU time, draw calls, the sim tick and the hull's collision shape count, all
+  from the runs' measured window. Worse means at least 15 % lower fps or 2 ms more frame time; then measure the top causes
+  (sim tick, draw calls, far-mesh swap, collision, shadows) and propose fixes with gains and costs, changing nothing without
+  the maintainer's OK. Report one consistent set of readings. Why: the 100-Omega run read 20 fps in its measured window and 45
+  in an earlier phase of the same run, and the builder quoted both.
 - **Markings rendered in game**, not only in the atlas.
 - **The standard sheet:** six views in a wide frame, plus close-ups at 50 m, 300 m and 1.5 km on named parts beside the
   show stills (`scripts/hull_sheet.sh`, `scripts/model_sheet.sh`). Each close-up is framed on its part. Why: v5.1's 50 m
@@ -261,7 +280,7 @@ ran only at the end, and each found work that a geometry round had to redo.
 
 ## 10. Final flicker pass
 
-The last step before the maintainer's final look: run `coplanar.flicker_hits` on LOD0, LOD1 and the far mesh, fix every
+The last step before the maintainer's final look: run `hull_gates.flicker_scan` on LOD0, LOD1 and the far mesh, fix every
 hit (`coplanar.separate_pieces`, `set_back`) and report the counts at 0. Keep a guard test (the Omega's
 `test_no_two_pieces_can_flicker`). Run it even if an earlier round passed. Why: later fixes bring overlaps back, and the
 maintainer asked for this pass by name (2026-11-30).
@@ -296,8 +315,8 @@ and the ship waits for it, or the maintainer waives the step.
 - **Test against HEAD plus your staged changes only:** `scripts/scratch_project.sh <name> --staged`, build the hull there,
   `--import`, run the touched Python and GUT files, `--clean` after (CLAUDE.md, "Verify against the committed code").
 - **A shared-core edit runs every hull's tests.** If you touch `tools/procgen/core/capital.py`, `tools/procgen/core/raster.py`,
-  `tools/procgen/core/textures.py`, `patch_skin.py`, the collision code or another shared file, rebuild and test every
-  capital and its digest and parity tests in the staged copy. Why: Omega edits to shared code turned other hulls' tests red on CI.
+  `tools/procgen/core/textures.py`, `patch_skin.py`, the collision code or another shared file, rebuild and test every capital
+  and its digest and parity tests in the staged copy. Why: Omega edits to shared code turned other hulls' tests red on CI.
 - **A geometry change moves gameplay tests.** Rerun `test_capital_beams.gd`, `test_capital_far_fire.gd`, the balance fights
   and the parity recordings `tests/fixtures/parity/beam_landing.json` and `blast_landing.json`; re-record those only with
   `SCS_RECORD_FIXTURES=1` and say why in the commit (`tests/fixtures/parity/README.md`). Why: the Omega rebuild broke

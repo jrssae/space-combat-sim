@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1].parent
 sys.path.insert(0, str(ROOT))
 
 from tools.refview import refview  # noqa: E402
-from tools.refview.omega_measure import crossings_h, crossings_r, slice_segments  # noqa: E402
+from tools.refview.hull_measure import crossings_h, crossings_r, slice_segments  # noqa: E402
 
 STL = ROOT / "references" / "Centauri_Shuttle.stl"
 OUT = ROOT / "tools" / "procgen" / "parts" / "centauri_shuttle_data.json"

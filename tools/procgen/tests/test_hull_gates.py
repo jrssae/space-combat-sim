@@ -1,0 +1,127 @@
+"""The generic hull gates (M10-T99; docs/howto-capital-ship.md, sections 5, 6, 8 and 10) on made-up meshes: one hull, balloon
+shading, flicker per level, a sliced hull's joins and cut planes, metres a texel, the detail tile's contrast by feature size, and
+the bench rule."""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from tools.procgen.core import geometry as g
+from tools.refview import bench_gate as bg
+from tools.refview import hull_gates as hg
+from tools.refview.hull_score import box_triangles
+
+REPO = Path(__file__).resolve().parents[3]
+
+
+GREY = g.Material("grey", (0.5, 0.5, 0.5))
+
+
+def box_mesh(lo: tuple[float, float, float], hi: tuple[float, float, float]) -> g.Mesh:
+    """A box with hard edges (its corners not shared between faces)."""
+    lo_, hi_ = np.asarray(lo, float), np.asarray(hi, float)
+    return g.box(hi_ - lo_, GREY, center=0.5 * (lo_ + hi_))
+
+
+class MeshGateTests(unittest.TestCase):
+    def test_one_hull_finds_only_the_group_standing_off(self) -> None:
+        hull, seated, off = (box_triangles(np.array(lo, float), np.array(hi, float)) for lo, hi in
+                             (((0, 0, 0), (10, 10, 100)), ((10, 0, 0), (14, 4, 4)), ((12, 0, 20), (16, 4, 24))))
+        self.assertEqual(hg.one_hull([hull, seated]), [])
+        loose = hg.one_hull([hull, seated, off])
+        self.assertEqual(len(loose), 1)
+        self.assertAlmostEqual(float(loose[0][0]), 2.0, places=3)
+
+    def test_flicker_is_scanned_per_level(self) -> None:
+        a, b = box_mesh((0, 0, 0), (10, 10, 10)), box_mesh((2, 2, 8), (8, 8, 10.01))  # b's top 1 cm over a's, facing the same way
+        hits = hg.flicker_scan({"LOD0": [("a", a), ("b", b)], "far": [("a", a)]})
+        self.assertEqual(len(hits["LOD0"]), 1)
+        self.assertEqual(hits["far"], [])
+
+    def test_a_welded_box_reads_as_a_balloon(self) -> None:
+        """Smooth normals across a box's corners (a welded box): the bleed-through scan names it."""
+        welded = g.Mesh(np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)], float),
+                      np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4],
+                                [1, 5, 7], [1, 7, 3]]), np.zeros(12, dtype=int), (GREY,))
+        self.assertEqual([f.kind for f in hg.bleed_scan([("welded", welded)])], ["bulbous"])
+        self.assertEqual(hg.bleed_scan([("split", box_mesh((0, 0, 0), (1, 1, 1)))]), [])
+
+
+class SectionGateTests(unittest.TestCase):
+    SECTIONS = [dict(name="bow", z0=None, z1=-100.0, aabb_min=[0, 0, -50], aabb_max=[0, 0, 50]),
+                dict(name="mid", z0=-100.0, z1=100.0, aabb_min=[0, 0, -100], aabb_max=[0, 0, 100]),
+                dict(name="stern", z0=100.0, z1=None, aabb_min=[0, 0, -60], aabb_max=[0, 0, 60])]
+
+    def test_sound_sections_have_no_problems(self) -> None:
+        self.assertEqual(hg.section_joins(self.SECTIONS), [])
+
+    def test_disagreeing_planes_an_open_inner_end_and_a_long_section_are_named(self) -> None:
+        bad = [dict(s) for s in self.SECTIONS]
+        bad[1]["z0"] = -99.9
+        bad[2]["aabb_max"] = [0, 0, 2000.0]
+        bad.append(dict(name="tail", z0=None, z1=None))
+        problems = hg.section_joins(bad)
+        self.assertTrue(any("disagree" in p for p in problems), problems)
+        self.assertTrue(any("over 1500" in p for p in problems), problems)
+        self.assertTrue(any("tail: an inner end is open" in p for p in problems), problems)
+
+    def test_the_join_tolerance_is_the_games(self) -> None:
+        gd = (REPO / "src" / "rendering" / "piece_sections.gd").read_text(encoding="utf-8")
+        self.assertAlmostEqual(float(re.search(r"JOIN_TOLERANCE_M: float = ([\d.]+)", gd).group(1)), hg.JOIN_TOLERANCE_M)
+
+    def test_faces_fighting_across_a_cut_plane_are_found(self) -> None:
+        fore = box_mesh((0, 0, -10), (10, 10, 0))  # its end face at the cut, facing aft
+        fitting, set_back = box_mesh((2, 2, -0.5), (8, 8, 0.01)), box_mesh((2, 2, -0.5), (8, 8, 0.5))  # in the aft section
+        self.assertEqual(len(hg.cut_plane_flicker([("fore", fore), ("aft", fitting)], [0.0])), 1, "its top 1 cm past the end face")
+        self.assertEqual(hg.cut_plane_flicker([("fore", fore), ("aft", set_back)], [0.0]), [], "half a metre past it")
+
+
+class SkinGateTests(unittest.TestCase):
+    def test_metres_a_texel_per_region(self) -> None:
+        """Two 10 m squares, one over a quarter of a 1 024 px atlas (512 px: about 2 cm a texel), one over a 64 px corner."""
+        def square(x0: float) -> np.ndarray:
+            return np.array([[(x0, 0, 0), (x0 + 10, 0, 0), (x0 + 10, 10, 0)], [(x0, 0, 0), (x0 + 10, 10, 0), (x0, 10, 0)]], float)
+
+        def uv(size: float) -> np.ndarray:
+            return np.array([[(0, 0), (size, 0), (size, size)], [(0, 0), (size, size), (0, size)]], float)
+
+        tris, uvs = np.concatenate([square(0.0), square(100.0)]), np.concatenate([uv(0.5), uv(1 / 16)])
+        got = hg.metres_per_texel(tris, uvs, 1024, {"fine": ((-1, -1, -1), (11, 11, 1)), "coarse": ((99, -1, -1), (111, 11, 1)),
+                                                    "empty": ((500, 0, 0), (600, 1, 1))})
+        self.assertAlmostEqual(got["fine"], 10 / 512, places=3)
+        self.assertAlmostEqual(got["coarse"], 10 / 64, places=3)
+        self.assertNotIn("empty", got)
+
+    def test_fine_grain_falls_with_block_size_and_soft_blocks_do_not(self) -> None:
+        rng = np.random.default_rng(3)
+        grain = rng.random((512, 512))
+        blocks = np.kron(rng.random((4, 4)), np.ones((128, 128)))  # soft rectangles as big as the biggest block: magnified pixels
+        self.assertTrue(hg.falls_with_size(hg.block_std_curve(grain)))
+        self.assertFalse(hg.falls_with_size(hg.block_std_curve(blocks)))
+        self.assertLess(hg.contrast_ratio(hg.block_std_curve(grain)), 0.2)
+        self.assertAlmostEqual(hg.contrast_ratio(hg.block_std_curve(blocks)), 1.0)
+
+
+def summary(fps: float, frame_ms: float) -> dict:
+    return {"render": {"window": {"fps": fps, "frame_ms_median": frame_ms, "gpu_ms_median": 2.0, "draw_calls_median": 250.0}},
+            "stages": {"tick": {"median_us": 3000.0}}}
+
+
+class BenchGateTests(unittest.TestCase):
+    def test_the_bench_rule(self) -> None:
+        mix = summary(144.0, 6.9)
+        self.assertFalse(bg.verdict(mix, summary(130.0, 7.7))[0], "10 % fewer fps and +0.8 ms is within the rule")
+        self.assertTrue(bg.verdict(mix, summary(120.0, 8.3))[0], "17 % fewer fps")
+        self.assertTrue(bg.verdict(summary(40.0, 25.0), summary(37.0, 27.5))[0], "+2.5 ms at a low frame rate")
+
+    def test_the_collision_shapes_are_every_sections(self) -> None:
+        self.assertEqual(bg.collision_shapes({"sections": [{"shapes": 43}, {"shapes": 7}, {"name": "x"}]}), 50)
+        self.assertIn("collision shapes a hull: 50", bg.report(summary(144.0, 6.9), summary(144.0, 6.9), 50))
+
+
+if __name__ == "__main__":
+    unittest.main()
