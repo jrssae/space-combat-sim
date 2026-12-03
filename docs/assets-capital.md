@@ -581,7 +581,7 @@ never changed silently). The rebuild moved no mount:
 
 | Loadout | Count | On the model's | Where |
 |---|---|---|---|
-| `ea_pulse_medium` turrets | 12 | gun houses (single muzzle, rounded back) on their platforms, posts and brace | three rings of four, the pivots on the houses' middles at 424, 1 016, 1 139 m |
+| `ea_pulse_medium` turrets | 12 | the measured gun houses themselves (house, gun block, platform and posts), each a `seats` entry; no second turret drawn on them (the maintainer, 2026-12-03) | three rings of four, the pivots on the houses' middles at 424.2, 1 015.9, 1 138.9 m; the aft ring points aft, as the Agamemnon's |
 | `ea_plasma_heavy` turrets | 4 | the forward ring's four gun houses (shared barrels) | 424 m |
 | `ea_sweep_beam` | 2 fore | the beam pods' ring emitters (the port pod is the starboard one turned half round the spine, as the Agamemnon's, so its ring sits low) | 191 m, each shield |
 | `ea_sweep_beam` | 4 aft | the stern's 6 m barrels, two a side, firing aft | 1 560 to 1 594 m |

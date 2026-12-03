@@ -28,9 +28,11 @@ from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Mesh
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_omega_fidelity as fid
+from tools.procgen.parts import ea_omega_guns as guns
 from tools.procgen.styles.ea_capital import DEFAULT_LOOK, LOOKS, ea_capital
 from tools.procgen.tests import bay_interiors
 from tools.procgen.tests.budget_table import read_budgets
+from tools.refview import hull_gates
 from tools.refview.sections import PASS_IOU, section_score
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -133,6 +135,28 @@ class OmegaBuildTests(unittest.TestCase):
         retro_top = max(float(m.part.mesh.bounds()[1][1]) for m in retros)
         self.assertGreater(eo.om.BAY_Y - 0.5 * eo.om.BAY_MOUTH[1], retro_top, "the mouth above the retro thrusters")
         self.assertNotIn(bay["section"], DRUM_SECTIONS, "the drum's rims have no bays")
+
+    def test_turrets_only_on_the_models_own_guns(self) -> None:
+        # The maintainer, 2026-12-03: every turret on a gun house the Agamemnon shows, none on a painted mark, none drawn twice.
+        self.assertEqual(len(self.hp["seats"]), 12, "the twelve gun houses")
+        self.assertEqual(hull_gates.mounts_off_seats(self.hp), [], "every turret's pivot on a house's middle")
+        self.assertEqual(hull_gates.doubled_seats(self.hp), [])
+        self.assertEqual(hull_gates.mounts_on_marks(self.hp), [], "no mount on the name board, an emblem or a sticker")
+        built = cp.with_twins(eo.modules())
+        for seat in guns.seats():
+            house = np.array(max(seat.pieces, key=guns._volume), dtype=float)
+            for sx in (1.0, -1.0):
+                at = seat.pivot * (sx, 1.0, 1.0)
+                lo = np.minimum(house[0:3] * (sx, 1.0, 1.0), house[3:6] * (sx, 1.0, 1.0)) + 0.5
+                hi = np.maximum(house[0:3] * (sx, 1.0, 1.0), house[3:6] * (sx, 1.0, 1.0)) - 0.5
+                own = [m.name for m in built if any(h.kind == cp.SEAT and np.allclose(h.position, at, atol=1e-3) for h in m.hardpoints)]
+                self.assertEqual(len(own), 1, f"{seat.name} at x {sx:+.0f}: one gun drawn on the house")
+                for m in built:
+                    if m.name in own or m.name.startswith(eo.CARRIERS):  # a carrier's 5 cm blocks hold mounts sharing the gun
+                        continue
+                    c = m.part.mesh.vertices[m.part.mesh.faces].mean(1)
+                    inside = int(np.all((c > lo) & (c < hi), axis=1).sum())
+                    self.assertEqual(inside, 0, f"{m.name} draws {inside} faces inside {own[0]}'s house: a second turret on it")
 
     def test_engines_and_lights(self) -> None:
         self.assertEqual(len(self.hp["engines"]), 4)

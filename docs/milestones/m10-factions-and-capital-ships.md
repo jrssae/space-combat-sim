@@ -908,6 +908,19 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   collision shapes a hull), worse by the gate, so causes go to the maintainer and nothing changed. Open with the maintainer:
   slicing (1.7 km, unsliced), the Python test's 9.7 min against the recipe's 5, the Agamemnon's licence variant (Q118); free
   flight blocked (no player-flown capitals yet).
+- **Turrets only on the model's own seats (2026-12-03; awaiting the maintainer's confirmation).** In the showcase the Omega's
+  turrets did not line up with the model. Each of the twelve gun houses was drawn twice: the measured house, and over it a
+  generated house 4.6 m low and 0.9 m outboard with a 23 m barrel the Agamemnon lacks. The aft ring pointed forward, though
+  the Agamemnon's houses there point aft. The pulse turrets are now the measured houses themselves
+  (`ea_omega_guns.seats`, `seat_module`: house, gun block, platform and posts, three solids a house). Each turret's pivot
+  is on its house's middle (424.2, 1 015.9 and 1 138.9 m), and the forward ring's houses also carry the 4 plasma
+  heavies. The seats go into `hardpoints.json` as `seats` (the new `cp.SEAT` kind). `hull_gates.mounts_off_seats`,
+  `doubled_seats` and `mounts_on_marks`, with a check that no other part draws inside a house, are a required gate in the
+  capital recipe (setup item 5, measured spec, build, gates, pitfalls, checklist): turrets only where the model has
+  them, and when the builder does not know where one goes, it stops and asks with a candidate-seat sheet. Beam and blast parity re-recorded
+  (counts as before, beams 17 damage events instead of 19). `test_capital_far_fire` flips between 1 724 and 6 149 hull points in
+  the near duel from run to run on HEAD and this build alike (the 6 149 runs kill both drum hubs): flaky, reported, not changed.
+  Shots: `references/screenshots/M10-T68 Omega review/turrets/` (`turrets_before_after.png`).
 
 ### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
 

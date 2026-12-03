@@ -6,7 +6,8 @@ Each takes plain triangles or ``Mesh`` parts, so any capital, station or liner c
   * flicker: same-facing faces of different pieces within 2 cm, per level of detail (``core/coplanar``);
   * a sliced hull's sections: neighbours' cut planes agree, no section too long to switch detail on its own, no flicker across
     a cut plane (Babylon 5's sections, M7-T19);
-  * the skin: metres a texel per region of the atlas, and the detail tile's contrast falling as its features grow.
+  * the skin: metres a texel per region of the atlas, and the detail tile's contrast falling as its features grow;
+  * turrets only on the model's own guns: every mount on a seat the generator exported, none on a painted mark (M10-T68).
 """
 from __future__ import annotations
 
@@ -21,6 +22,11 @@ from tools.procgen.core.geometry import Mesh
 JOIN_TOLERANCE_M = 0.01  # how far two neighbours' cut planes may disagree: PieceSections.JOIN_TOLERANCE_M (src/rendering/piece_sections.gd)
 SECTION_MAX_M = 1500.0  # a section longer than the near range (Babylon 5's props fade there) keeps one end at the wrong detail
 CUT_BAND_M = 1.0  # how near a cut plane faces are taken for the flicker scan across it
+SEAT_TOLERANCE_M = 0.05  # how far a turret's mount may stand from the seat of the gun the model shows
+MARK_CLEAR_M = 2.0  # how far past a painted mark's edge a mount must stand
+MARK_DEPTH_M = 20.0  # a mount this near a mark's panel (a house's height and more) stands on it
+TEXT_WIDTH = 0.75  # a painted letter's width over its height; a ship's name is taken at NAME_CHARS letters
+NAME_CHARS = 16
 BLOCK_SIZES = (8, 16, 32, 64, 128)  # the block sizes, in pixels of a 1 024 px tile, the contrast is measured at (the Nova review's)
 
 
@@ -147,3 +153,40 @@ def falls_with_size(curve: Mapping[int, float], ratio: float = TILE_RATIO_MAX) -
     """Whether the tile's contrast falls as its features grow (section 6). A tile whose crisp plates are flat by design may stay
     over the bar (the Omega's approved v5 measures 0.62); report the ratio and say so."""
     return contrast_ratio(curve) <= ratio
+
+
+def mounts_off_seats(hardpoints: Mapping, kinds: Sequence[str] = ("turret",), tol_m: float = SEAT_TOLERANCE_M) -> list[str]:
+    """The mounts of ``kinds`` in a hull's ``hardpoints.json`` standing on no ``seats`` entry (a gun the model shows): empty
+    when every turret is on one of the model's own guns (docs/howto-capital-ship.md, "Turrets only where the model has them")."""
+    seats = np.array([s["position"] for s in hardpoints.get("seats", [])], dtype=float).reshape(-1, 3)
+    out = []
+    for w in hardpoints.get("weapons", []):
+        if w["kind"] in kinds and (not len(seats) or float(np.linalg.norm(seats - np.asarray(w["position"]), axis=1).min()) > tol_m):
+            out.append(w["name"])
+    return out
+
+
+def doubled_seats(hardpoints: Mapping, gap_m: float = 1.0) -> list[tuple[str, str]]:
+    """Pairs of seats closer than ``gap_m``: one gun the model shows exported twice, so two turrets would be drawn on it."""
+    seats = hardpoints.get("seats", [])
+    return [(a["name"], b["name"]) for i, a in enumerate(seats) for b in seats[i + 1:]
+            if float(np.linalg.norm(np.subtract(a["position"], b["position"]))) < gap_m]
+
+
+def mounts_on_marks(hardpoints: Mapping) -> list[tuple[str, str]]:
+    """(mount, mark) pairs where a weapon mount or a seat stands on a painted mark (a name board, an emblem, a sticker): within
+    its panel's outline and :data:`MARK_CLEAR_M` beyond, and within :data:`MARK_DEPTH_M` of its plane."""
+    points = [*hardpoints.get("weapons", []), *hardpoints.get("seats", [])]
+    out = []
+    for mark in hardpoints.get("marks", []):
+        n, up = np.asarray(mark["normal"], dtype=float), np.asarray(mark["up"], dtype=float)
+        side = np.cross(up, n)
+        height = float(mark["height_m"])
+        letters = NAME_CHARS if mark.get("text") == "name" else len(str(mark.get("text", "")))
+        width = float(mark.get("width_m", height * TEXT_WIDTH * float(mark.get("stretch", 1.0)) * max(letters, 1)))
+        for p in points:
+            d = np.asarray(p["position"], dtype=float) - np.asarray(mark["position"], dtype=float)
+            if (abs(float(d @ n)) < MARK_DEPTH_M and abs(float(d @ up)) < 0.5 * height + MARK_CLEAR_M
+                    and abs(float(d @ side)) < 0.5 * width + MARK_CLEAR_M):
+                out.append((p["name"], mark["name"]))
+    return out

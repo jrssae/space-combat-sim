@@ -1,6 +1,6 @@
 """The generic hull gates (M10-T99; docs/howto-capital-ship.md, sections 5, 6, 8 and 10) on made-up meshes: one hull, balloon
 shading, flicker per level, a sliced hull's joins and cut planes, metres a texel, the detail tile's contrast by feature size, and
-the bench rule."""
+the bench rule, and turrets only on the model's own seats."""
 
 from __future__ import annotations
 
@@ -121,6 +121,33 @@ class BenchGateTests(unittest.TestCase):
     def test_the_collision_shapes_are_every_sections(self) -> None:
         self.assertEqual(bg.collision_shapes({"sections": [{"shapes": 43}, {"shapes": 7}, {"name": "x"}]}), 50)
         self.assertIn("collision shapes a hull: 50", bg.report(summary(144.0, 6.9), summary(144.0, 6.9), 50))
+
+
+
+def _hardpoints(turret: tuple[float, float, float], seats: list[tuple[float, float, float]]) -> dict:
+    """A made-up ``hardpoints.json``: one turret, the seats given, and a 10 m name board facing +x at the origin."""
+    return {"weapons": [{"name": "gun", "kind": "turret", "position": list(turret)}],
+            "seats": [{"name": f"seat_{k}", "position": list(p)} for k, p in enumerate(seats)],
+            "marks": [{"name": "board", "position": [0.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0], "up": [0.0, 1.0, 0.0], "height_m": 4.0,
+                       "width_m": 10.0}]}
+
+
+class SeatGateTests(unittest.TestCase):
+    def test_a_turret_on_its_seat_passes(self) -> None:
+        hp = _hardpoints((50.0, 8.0, 0.0), [(50.0, 8.0, 0.02)])
+        self.assertEqual((hg.mounts_off_seats(hp), hg.doubled_seats(hp), hg.mounts_on_marks(hp)), ([], [], []))
+
+    def test_a_turret_off_every_seat_or_with_none_is_named(self) -> None:
+        self.assertEqual(hg.mounts_off_seats(_hardpoints((50.0, 8.0, 0.0), [(50.0, 8.0, 0.2)])), ["gun"])
+        self.assertEqual(hg.mounts_off_seats(_hardpoints((50.0, 8.0, 0.0), [])), ["gun"])
+
+    def test_one_gun_exported_twice_is_doubled(self) -> None:
+        self.assertEqual(hg.doubled_seats(_hardpoints((50.0, 8.0, 0.0), [(50.0, 8.0, 0.0), (50.3, 8.0, 0.0)])), [("seat_0", "seat_1")])
+
+    def test_a_turret_on_the_name_board_is_named(self) -> None:
+        hp = _hardpoints((3.0, 1.0, 4.0), [(3.0, 1.0, 4.0)])
+        self.assertEqual(hg.mounts_on_marks(hp), [("gun", "board"), ("seat_0", "board")])
+        self.assertEqual(hg.mounts_on_marks(_hardpoints((3.0, 1.0, 9.0), [])), [], "clear of the board's edge")
 
 
 if __name__ == "__main__":

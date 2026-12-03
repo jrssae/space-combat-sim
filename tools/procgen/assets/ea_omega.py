@@ -96,33 +96,31 @@ KEEL_LAMP_AT = (0.6, -200.1, 240.0)  # on the keel probe's underside (at y -200.
 
 
 # The pulse turrets' mounts (the Agamemnon's, Q103): a foot on the spine's deck and a platform standing out over its corner, the
-# turret on the platform. Across the spine (x, y; the top ones, the low ones mirrored): the foot's outline and the platform's
-# corners; then the mount's half length and the turret's seat.
+# gun house on the platform. Across the spine (x, y; the top ones, the low ones mirrored): the foot's outline and the platform's
+# corners; then the mount's half length. The houses themselves, and so the turrets' pivots, are the measured ones (guns.seats).
 PULSE_FOOT = ((20.0, 54.0), (46.0, 54.0), (59.0, 63.5), (26.0, 63.5))
-PULSE_PLATFORM, PULSE_MOUNT_HALF, PULSE_SEAT = ((36.0, 63.0), (77.0, 68.0)), 17.0, (61.0, 68.0)
-PULSE_Z = (424.0, 1016.0, 1139.0)  # the three rings of four: the Agamemnon's gun houses' middles
+PULSE_PLATFORM, PULSE_MOUNT_HALF = ((36.0, 63.0), (77.0, 68.0)), 17.0
+SEAT_SECTIONS = {"fore": "spine_fore", "mid": "magazine", "aft": "spine_aft"}
 
 
-def _pulse_turret(name: str, z: float, sign: float, s: Style) -> cp.Module:
-    """A pulse turret on its mount at ``z`` (``sign`` 1 on the top deck, -1 on the keel's), the platform and the foot a shape each
-    (one hull round them and the turret would fill the space beside and under the platform)."""
-    up, half = (0.0, sign, 0.0), PULSE_MOUNT_HALF
+def _pulse_turret(seat: guns.Seat, s: Style) -> cp.Module:
+    """A gun house the Agamemnon shows, as the pulse turret it is (no second turret drawn over it, the maintainer, 2026-12-03):
+    the measured house, its mount's foot and platform a shape each, the turret's pivot and its seat on the house's middle."""
+    sign, z, half, name = seat.up[1], float(seat.pivot[2]), PULSE_MOUNT_HALF, f"{seat.name}_r"
     foot = cs.convex("mount_foot", [(x, sign * y, zz) for x, y in PULSE_FOOT for zz in (z - half, z + half)], s, om.DARK, skin=cp.SKIN_FITTING)
     (x0, y0), (x1, y1) = PULSE_PLATFORM
     ya, yb = sorted((sign * y0, sign * y1))
     platform = cs.box("mount_platform", (x0, ya, z - half), (x1, yb, z + half), s, om.DARK, skin=cp.SKIN_FITTING)
-    gun = weapons.turret_mount(name, 20.0, s, elevation_deg=TURRET_ARC)
-    house = guns.gun_house(s)  # the Agamemnon's single-muzzle gun house in place of the library's twin-barrelled one
-    front = guns.GUN_HOUSE[2][0]
-    pivot = dataclasses.replace(gun.hardpoints[0], position=np.array([0.0, 10.0, 0.0]))  # the gun house's middle (the reviewer, round 7)
-    gun = dataclasses.replace(gun, part=dataclasses.replace(gun.part, mesh=house), hardpoints=(pivot,),
-                              shapes=(col.hull(f"{name}_house", house.vertices[house.vertices[:, 2] > front - 3.5]),  # the house and its mantlet
-                                      col.capsule_between(f"{name}_gun", (0.0, 10.0, front - 6.0), (0.0, 10.0, front - 15.0), 3.0),  # the barrel
-                                      col.box_around(f"{name}_muzzle", house.vertices[house.vertices[:, 2] <= front - 17.9])))  # its ring
-    gun = gun.mounted((PULSE_SEAT[0], sign * PULSE_SEAT[1], z), up)
-    turret = cs.compound(name, [gun, platform, foot]).with_params(weapon=PULSE)
-    shapes = (*gun.shapes, platform.shapes[0], foot.shapes[0])
-    return dataclasses.replace(turret, shapes=tuple(q.renamed(f"{name}_{k}") for k, q in enumerate(shapes)))
+    gun = weapons.turret_mount(name, 20.0, s, elevation_deg=TURRET_ARC).hardpoints[0]
+    pivot = dataclasses.replace(gun, position=seat.pivot, forward=np.array(seat.forward), up=np.array(seat.up), params={**gun.params, "weapon": PULSE})
+    house = guns.seat_module(seat, s)
+    turret = cs.compound(name, [house, platform, foot])
+    return dataclasses.replace(turret, hardpoints=(pivot, _seat_point(seat)))
+
+
+def _seat_point(seat: guns.Seat) -> cp.Hardpoint:
+    """Where a gun the model shows stands, for the mounts that ride on it (written to ``hardpoints.json``'s ``seats``)."""
+    return cp.Hardpoint(f"seat_{seat.name}_r", cp.SEAT, seat.pivot, seat.forward, seat.up)
 
 
 def weapon_modules(s: Style) -> list[cp.Module]:
@@ -136,15 +134,14 @@ def weapon_modules(s: Style) -> list[cp.Module]:
     # guns"): the twelve gun houses fire the pulse bolts, the forward four also the heavy plasma; the beam pods' rings the fore
     # beams and the bow's interceptors; the red pods the other interceptors and the missiles; the stern's barrels the aft beams and
     # the stern's interceptors. No mount stands where the model shows no gun.
-    for (tag, section), z in zip((("fore", "spine_fore"), ("mid", "magazine"), ("aft", "spine_aft")), PULSE_Z, strict=True):
-        add(section, _pulse_turret(f"pulse_{tag}_top_r", z, 1.0, s), cp.RIGHT)
-        add(section, _pulse_turret(f"pulse_{tag}_low_r", z, -1.0, s), cp.RIGHT)
-    seat_x, seat_y = PULSE_SEAT
-    plasma = [weapons.turret_mount(name, 24.0, s, elevation_deg=TURRET_ARC).mounted((sx * seat_x, sy * seat_y, PULSE_Z[0]), (0.0, sy, 0.0))
-              .with_params(weapon=PLASMA).hardpoints[0] for name, sx, sy in (("plasma_top_1", 1.0, 1.0), ("plasma_top_2", -1.0, 1.0),
-                                                                             ("plasma_low_1", 1.0, -1.0), ("plasma_low_2", -1.0, -1.0))]
-    plasma = [dataclasses.replace(h, position=np.array([np.sign(h.position[0]) * seat_x, np.sign(h.position[1]) * (seat_y + 10.0), PULSE_Z[0]]))
-              for h in plasma]  # on the gun houses' middles, as the pulse turrets they share
+    seats = {seat.name: seat for seat in guns.seats()}
+    for seat in seats.values():
+        add(SEAT_SECTIONS[seat.name.split("_")[1]], _pulse_turret(seat, s), cp.RIGHT)
+    plasma = []  # on the forward houses' pivots, as the pulse turrets they share
+    for name, sx, deck in (("plasma_top_1", 1.0, "top"), ("plasma_top_2", -1.0, "top"), ("plasma_low_1", 1.0, "low"), ("plasma_low_2", -1.0, "low")):
+        seat = seats[f"pulse_fore_{deck}"]
+        gun = weapons.turret_mount(name, 24.0, s, elevation_deg=TURRET_ARC).with_params(weapon=PLASMA).hardpoints[0]
+        plasma.append(dataclasses.replace(gun, position=seat.pivot * (sx, 1.0, 1.0), forward=np.array(seat.forward), up=np.array(seat.up)))
     add("spine_fore", _carrier("plasma_on_gun_houses", plasma, s))
     z_mid = guns.POD_GRIDS[1][2] + guns.POD_PITCH
     missiles = [weapons.missile_launcher(name, (3, 4), 5.0, s).mounted((sx * guns.POD_OUT, sy * guns.POD_ROW_Y, z_mid), (sx, 0.0, 0.0))

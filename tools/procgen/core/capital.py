@@ -234,9 +234,10 @@ def _json_params(params: dict[str, Any], offset: np.ndarray) -> dict[str, Any]:
 
 def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[str, list[dict[str, Any]]]:
     """The capital hardpoints by list (body frame): ``weapons``, ``bays``, ``engines``, ``lights``, ``marks`` (painted
-    lettering, ``core/glyphs.py``) and, when the hull has any, ``doors`` (a bay's roll-up door) and ``docking_ports`` (collars, in
-    the small craft's form: ``position``, ``out``, ``up``), in module order."""
-    out: dict[str, list[dict[str, Any]]] = {"weapons": [], "bays": [], "engines": [], "lights": [], "marks": [], "doors": [], "docking_ports": []}
+    lettering, ``core/glyphs.py``) and, when the hull has any, ``doors`` (a bay's roll-up door), ``docking_ports`` (collars, in
+    the small craft's form: ``position``, ``out``, ``up``) and ``seats`` (the guns the model shows, M10-T68), in module order."""
+    out: dict[str, list[dict[str, Any]]] = {"weapons": [], "bays": [], "engines": [], "lights": [], "marks": [], "doors": [], "docking_ports": [],
+                                            "seats": []}
     for m in modules:
         for h in m.hardpoints:
             base = {"name": h.name, "section": m.section, "position": cv.r(h.position - offset)}
@@ -253,9 +254,11 @@ def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[st
                 out["doors"].append({**base, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             elif h.kind == cp.DOCK:
                 out["docking_ports"].append({**base, "out": cv.r(h.forward), "up": cv.r(h.up), **params})
+            elif h.kind == cp.SEAT:
+                out["seats"].append({**base, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             else:
                 out["lights"].append({**base, "direction": cv.r(h.forward), **params})
-    for optional in ("doors", "docking_ports"):
+    for optional in ("doors", "docking_ports", "seats"):
         if not out[optional]:
             del out[optional]  # a hull without them writes what it always did
     return out

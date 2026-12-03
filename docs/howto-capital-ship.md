@@ -31,7 +31,8 @@ paths, tables and exemptions in a thin script (the Omega's `tools/refview/omega_
 5. Build one region at a time and self-score each before the next (section 5).
 6. Skin by the surface rules (section 6).
 7. Harness green, every negative control failing (section 7).
-8. Every gate, every round, from round 1 (section 8).
+8. Every gate, every round, from round 1 (section 8), the turrets-on-seats test among them: every turret on a seat of the
+   model's own guns, none on a marking, none doubled.
 9. Builder stops before committing; independent review; one sheet to the maintainer (section 9).
 10. Final flicker pass on every LOD, fixed to 0 (section 10).
 11. Add the ship to free flight and fly it there (section 11).
@@ -52,8 +53,11 @@ Serpent (Q112), and the Omega's fighter count came up mid-build.
 3. **Light sources:** what glows and where (windows, engine glow, running lights, floods, bay mouths).
 4. **Thrust behaviour:** where the mains, retros and manoeuvring thrusters sit; how it turns and stops.
 5. **Weapons:** the loadout and where each weapon sits, on guns visible on the reference only. No extra mounts; one barrel
-   may fire several kinds. A count that does not match goes to the maintainer, never silently changed. Why: the
-   maintainer's rule from T68 (2026-11-27).
+   may fire several kinds. A count that does not match goes to the maintainer, never silently changed. **Turrets go only
+   where the model has them:** the model's own seats, measured from the reference, are the only source. Never add a turret
+   the reference does not show, never put one on a marking, a name board or a plate, never draw two on one seat. When you
+   do not know where a turret goes, stop and ask the maintainer with a sheet that marks the candidate seats on the
+   reference; never guess. Why: the maintainer's rules from T68 (2026-11-27 and 2026-12-03).
 6. **Fighter complement and docking bay:** how many craft, which bays launch and recover them, and whether the bay takes
    docking (`data/capitals/ship_docks.json`).
 7. **Rough balance:** which fights in `docs/assets-capital.md` ("Balance fights (D14)") it joins, and the bar for each.
@@ -120,6 +124,10 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
   piece cost about 70 k triangles over the build's own, which no budget holds.
 - **Self-score bars and cameras** for the region, in the spec's `harness.regions` (the shape `hull_score.score_regions`
   reads; the Omega's spec is the example).
+- **Weapon seats:** every gun the reference shows (turret house, barrel, launcher cell), with its pivot, its up and the way
+  it points at rest, measured off the mesh. The generator exports them as `seats` (the `cp.SEAT` hardpoint kind in
+  `tools/procgen/parts/capital.py`; the Omega's `ea_omega_guns.seats` groups the measured gun houses). A gun whose place
+  the reference leaves unclear goes to the maintainer on a candidate-seat sheet (section 1, item 5).
 - **Mirror symmetry:** where the reference is symmetric, check port against starboard. Why: the Omega's port hub truss sat
   0.8 m too deep, behind a closed panel.
 
@@ -151,6 +159,10 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
 - **Small fittings** where only a sliver of hull grey would show take the darker detail colour.
 - **Nozzles, cups and recesses** are painted dark inside. Why: an Omega thruster cup painted hull grey read as a solid oval.
 - **Gun muzzles get a modelled bore**, the hardpoint at its mouth (fighter recipe, section 2 step 3).
+- **A turret is the model's own gun.** Its mount stands on the measured seat (the house's middle), and the gun drawn there is
+  the measured one: no library turret or second house on top of it, no turret where the reference shows none. Why: T68's
+  twelve gun houses were each drawn twice, a generated house 4.6 m low with an invented 23 m barrel inside the measured one,
+  and the aft ring faced the wrong way.
 - **Keep the collision coarse.** Count the shapes and say the number. Why: 383 collision shapes an Omega made the ram check
   cost 10.6 ms a tick with 100 Omegas, until it moved to native code.
 - **The far mesh comes from the finished piece** (`tools/procgen/core/far_mesh.py`); check its triangles and swap distance.
@@ -259,6 +271,11 @@ ran only at the end, and each found work that a geometry round had to redo.
   the maintainer's OK. Report one consistent set of readings. Why: the 100-Omega run read 20 fps in its measured window and 45
   in an earlier phase of the same run, and the builder quoted both.
 - **Markings rendered in game**, not only in the atlas.
+- **Turrets on the model's own seats (required):** `hull_gates.mounts_off_seats` (every turret within 5 cm of an exported
+  seat), `hull_gates.doubled_seats` and `hull_gates.mounts_on_marks` (no mount or seat on a name board, emblem or sticker)
+  all empty in the hull's test, plus a check that no other part draws faces inside a seat's house (the Omega's
+  `test_turrets_only_on_the_models_own_guns` in `tools/procgen/tests/test_ea_omega.py`). Close-ups of the top deck, the keel
+  and the name board on the standard sheet.
 - **The standard sheet:** six views in a wide frame, plus close-ups at 50 m, 300 m and 1.5 km on named parts beside the
   show stills (`scripts/hull_sheet.sh`, `scripts/model_sheet.sh`). Each close-up is framed on its part. Why: v5.1's 50 m
   shots showed a slab edge-on and a red recess, so the maintainer could not judge the skin.
@@ -370,6 +387,9 @@ maintainer's explicit OK**, recorded with its date. Why: rows flipped to done on
 - **A tile of soft rectangles.** Magnified-pixel look and a 16 m weave at 300 m, whatever its resolution.
 - **Raised plates and diagonal strips the show lacks.** Removed in Q109 after the build.
 - **A name-board ratio for tone.** Misleading; the maintainer judges tone by eye.
+- **Turrets drawn twice and off the model.** Each of the Omega's twelve gun houses carried a generated turret 4.6 m low inside
+  the measured house, with a 23 m barrel the Agamemnon lacks; the aft ring pointed forward against the reference. The
+  maintainer found it in the showcase (2026-12-03).
 - **Late gates.** The 100-Omega bench found a GDScript ram check costing 10.6 ms; the catalogue page went stale; two
   capital-gun tests broke on CI.
 - **Unaccounted memory.** A black emissive map bound for 10.7 MB; band maps missing from the manifest budget.

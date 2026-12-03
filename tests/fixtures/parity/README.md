@@ -146,3 +146,8 @@ few beam and blast points meet the hull a little differently; the counts are as 
 plates under them and fought once imported in single precision, so the Omega's z-fighting pass now keeps 5 mm more
 (`ea_omega.FLICKER_MARGIN_M`) and a few rim faces moved 3 cm. The counts are as before (beams 1 171 hits, 19 events; blasts 142,
 138 hits, 131 events); the end states changed. Recorded on freshly generated assets, every case run again.
+
+**M10-T68 re-recorded both again for the turrets on the model's own seats (2026-12-03)**: the twelve gun houses lost the
+generated turret drawn inside each measured house, so their collision is now the measured house, gun block and platform. Beams
+land as before (1 171 hits) with 17 damage events instead of 19; blasts as before (142 blasts, 138 hits, 131 events); the tick by
+tick records and end states changed. Recorded on freshly generated assets, every case run again.
