@@ -273,6 +273,10 @@ ran only at the end, and each found work that a geometry round had to redo.
   (sim tick, draw calls, far-mesh swap, collision, shadows) and propose fixes with gains and costs, changing nothing without
   the maintainer's OK. Report one consistent set of readings. Why: the 100-Omega run read 20 fps in its measured window and 45
   in an earlier phase of the same run, and the builder quoted both.
+  Gate runs take the machine alone: `python3 -m tools.refview.bench_gate --run <id> --asset assets/generated/<id>` runs both
+  benches under `scripts/godot_lock.sh write --gpu --bench` (no other Godot run, GPU user or bench beside them). A run whose
+  load average was above 2 is noisy: the gate gives no verdict (exit 2), so run it again on a quiet machine. Why: the same
+  Omega build read 65, 58 and 31 fps at load averages 3, 3.5 and 6.6, and a 74 to 48 fps "drop" was the machine, not the code.
 - **Markings rendered in game**, not only in the atlas.
 - **Turrets on the model's own seats (required):** `hull_gates.mounts_off_seats` (every turret within 5 cm of an exported
   seat), `hull_gates.doubled_seats` and `hull_gates.mounts_on_marks` (no mount or seat on a name board, emblem or sticker)

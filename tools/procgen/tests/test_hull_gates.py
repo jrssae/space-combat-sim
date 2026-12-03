@@ -106,9 +106,9 @@ class SkinGateTests(unittest.TestCase):
         self.assertAlmostEqual(hg.contrast_ratio(hg.block_std_curve(blocks)), 1.0)
 
 
-def summary(fps: float, frame_ms: float) -> dict:
+def summary(fps: float, frame_ms: float, load: str = "0.80 0.95 1.10 2/3210 837216") -> dict:
     return {"render": {"window": {"fps": fps, "frame_ms_median": frame_ms, "gpu_ms_median": 2.0, "draw_calls_median": 250.0}},
-            "stages": {"tick": {"median_us": 3000.0}}}
+            "stages": {"tick": {"median_us": 3000.0}}, "machine": {"load_average": load}}
 
 
 class BenchGateTests(unittest.TestCase):
@@ -121,6 +121,23 @@ class BenchGateTests(unittest.TestCase):
     def test_the_collision_shapes_are_every_sections(self) -> None:
         self.assertEqual(bg.collision_shapes({"sections": [{"shapes": 43}, {"shapes": 7}, {"name": "x"}]}), 50)
         self.assertIn("collision shapes a hull: 50", bg.report(summary(144.0, 6.9), summary(144.0, 6.9), 50))
+
+    def test_a_run_on_a_busy_machine_is_noisy(self) -> None:
+        self.assertEqual(bg.noisy(summary(144.0, 6.9)), "")
+        self.assertEqual(bg.noisy(summary(144.0, 6.9, "5.65 5.45 4.39 1/3405 913811")), "load average 5.65 above 2.0")
+        self.assertEqual(bg.noisy({"machine": {}}), "no load average recorded")
+        text = bg.report(summary(144.0, 6.9), summary(60.0, 16.0, "3.10 2.0 1.0 1/1 1"))
+        self.assertIn("NOISY", text)
+        self.assertNotIn("WORSE", text, "no verdict from a noisy run")
+
+    def test_gate_runs_hold_every_lock(self) -> None:
+        runs = bg.gate_commands("ea_omega", "gate/ea_omega")
+        self.assertEqual(set(runs), {"mix", "hull"})
+        for name, cmd in runs.items():
+            self.assertEqual(tuple(cmd[:4]), ("scripts/godot_lock.sh", "write", "--gpu", "--bench"), name)
+            self.assertIn(f"label=gate/ea_omega/{name}", cmd[-1])
+        self.assertIn("capitals=1 hull=ea_omega", runs["hull"][-1])
+        self.assertNotIn("hull=", runs["mix"][-1])
 
 
 
