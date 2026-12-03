@@ -137,3 +137,7 @@ letter and the plate behind the emblem are left off, and the z-fighting pass mov
 blasts meet the hull a little differently. Recorded on freshly generated assets, every case run again against the new entries.
 What moved: beams 1 171 → 1 171 hits, 18 → 19 damage events; blasts 142 blasts, 138 hits and 131 events as before, their tick by
 tick record changed.
+
+**M10-T68 re-recorded both again for the bleed-through pass (Q109's v4)**: three pieces buried in other parts are left out, so a
+few beam and blast points meet the hull a little differently; the counts are as before (beams 1 171 hits, 19 events; blasts 142,
+138 hits, 131 events), the tick by tick records changed. Recorded on freshly generated assets, every case run again.

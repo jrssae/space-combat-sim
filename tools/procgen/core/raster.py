@@ -33,6 +33,7 @@ class AtlasBuffers:
     edge_distance: np.ndarray
     overlaps: int = 0
     band_distance: np.ndarray | None = None  # to the nearest band edge, when a style's crease band asks for its own edges
+    face: np.ndarray | None = None  # the triangle under each texel, when a style's crease band asks for its own edges
 
     @staticmethod
     def empty(size: int) -> AtlasBuffers:
@@ -101,6 +102,9 @@ def _segments_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarra
         nearest = a[s:s + 256][None, :, :] + t[:, :, None] * ab[s:s + 256][None, :, :]
         best = np.minimum(best, np.linalg.norm(p[:, None, :] - nearest, axis=2).min(axis=1))
     return best
+
+
+BAND_BEHIND_M = 0.15  # a band edge this far behind a face's plane lies under it (a fitting's buried end), not on it
 
 
 def _band_segments(corners: np.ndarray, face_part: np.ndarray, band_sharp: np.ndarray) -> dict[int, tuple[np.ndarray, ...]]:
@@ -235,6 +239,7 @@ def rasterize(
     if band_sharp is not None:
         segments = _band_segments(np.asarray(corners, dtype=float), np.asarray(face_part), np.asarray(band_sharp, dtype=bool))
         buffers.band_distance = np.full((size, size), np.inf, dtype=np.float64)
+        buffers.face = np.full((size, size), -1, dtype=np.int32)
     uv = np.asarray(uv01, dtype=float) * float(size)
     corners = np.asarray(corners, dtype=float)
     corner_normals = np.asarray(corner_normals, dtype=float)
@@ -288,6 +293,8 @@ def rasterize(
         buffers.part[py, px] = face_part[t]
         buffers.material[py, px] = face_material[t]
         buffers.chart[py, px] = face_chart[t]
+        if buffers.face is not None:
+            buffers.face[py, px] = t
         distance = buffers.edge_distance[py, px]
         for k in range(3):
             if sharp[t, k]:
@@ -298,6 +305,8 @@ def rasterize(
             own = np.cross(corners[t, 1] - corners[t, 0], corners[t, 2] - corners[t, 0])
             own /= max(float(np.linalg.norm(own)), 1e-12)
             near = np.all((hi_s >= corners[t].min(0) - band_reach_m) & (lo_s <= corners[t].max(0) + band_reach_m), axis=1) & (facing @ own > 0.5)
+            # An edge behind the face is a piece buried under it, never seen from it: its band would show through as dark islands.
+            near &= ((a - corners[t, 0]) @ own > -BAND_BEHIND_M) | ((b - corners[t, 0]) @ own > -BAND_BEHIND_M)
             if near.any():
                 buffers.band_distance[py, px] = np.minimum(buffers.band_distance[py, px], _segments_distance(position, a[near], b[near]))
     buffers.filled = buffers.mask.copy()
@@ -309,7 +318,7 @@ def dilate(buffers: AtlasBuffers, passes: int) -> None:
     """Copy every buffer into the empty texels next to filled ones, ``passes`` texels deep (the gutters)."""
     shifts = ((0, 1), (0, -1), (1, 0), (-1, 0))
     arrays = (buffers.position, buffers.normal, buffers.part, buffers.material, buffers.chart, buffers.edge_distance,
-              *(() if buffers.band_distance is None else (buffers.band_distance,)))
+              *(() if buffers.band_distance is None else (buffers.band_distance,)), *(() if buffers.face is None else (buffers.face,)))
     for _ in range(passes):
         filled = buffers.filled.copy()
         for dy, dx in shifts:

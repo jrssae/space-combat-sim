@@ -30,7 +30,7 @@ PACKAGE = "tools.procgen.tests"
 # depends on it. A module with no entry counts as DEFAULT_WEIGHT, so a new heavy test file lands somewhere sensible even before
 # someone adds it here.
 WEIGHTS: dict[str, float] = {
-    "test_ea_omega": 1150,  # M10-T68: the rebuilt Omega took 19 min on CI (2026-11-30)
+    "test_ea_omega": 600,  # M10-T68: 9.7 min with the modules built once a file (19 min before, 2026-11-30)
     "test_saturn_family": 440,
     "test_cockpit": 375,
     "test_babylon5_station": 290,

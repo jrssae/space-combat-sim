@@ -209,6 +209,18 @@ def groups(tris: np.ndarray, gap: float = 0.05) -> np.ndarray:
     return np.argsort(rank)[inverse]
 
 
+def touching(tris_a: np.ndarray, tris_b: np.ndarray, gap: float = 0.05) -> bool:
+    """Whether two triangle sets touch as :func:`groups` joins parts: a corner within ``gap`` of the other's faces, or the two
+    surfaces cutting into each other, looked for only where their boxes meet."""
+    lo = np.maximum(tris_a.reshape(-1, 3).min(0), tris_b.reshape(-1, 3).min(0)) - gap
+    hi = np.minimum(tris_a.reshape(-1, 3).max(0), tris_b.reshape(-1, 3).max(0)) + gap
+    if np.any(lo > hi):
+        return False
+    a = tris_a[np.all(tris_a.max(1) >= lo, axis=1) & np.all(tris_a.min(1) <= hi, axis=1)]
+    b = tris_b[np.all(tris_b.max(1) >= lo, axis=1) & np.all(tris_b.min(1) <= hi, axis=1)]
+    return bool(len(a) and len(b) and _touch(a, b, gap))
+
+
 def loose_groups(tris: np.ndarray, gap: float = 0.05) -> list[tuple[float, np.ndarray, np.ndarray, int]]:
     """Every group but the largest (the hull): (its distance to the hull, its box's corners, its triangle count)."""
     label = parts(tris)
@@ -224,4 +236,4 @@ def loose_groups(tris: np.ndarray, gap: float = 0.05) -> list[tuple[float, np.nd
     return sorted(out, key=lambda r: -r[0])
 
 
-__all__ = ["floating", "groups", "loose_groups", "nearest_pair", "parts"]
+__all__ = ["floating", "groups", "loose_groups", "nearest_pair", "parts", "touching"]

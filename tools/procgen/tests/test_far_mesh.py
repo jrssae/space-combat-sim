@@ -125,6 +125,24 @@ class FarMeshTests(unittest.TestCase):
         glow = emissive[px[bow, 1], px[bow, 0]].astype(float).sum(axis=1)
         self.assertGreater(glow.mean(), 100.0, "the bow's face keeps its glow")
 
+    def test_the_edge_band_is_baked_into_the_far_maps(self) -> None:
+        """Q109's v5.1: a surface whose band the hull shader cuts from its ``band`` map gets it painted on its far mesh, as the near
+        one shows it, and the darkening of its world-space tile with it."""
+        values = {"albedo": np.full((3, 3), 0.5), "orm": np.full((3, 3), 0.6), "emissive": np.zeros((3, 3)),
+                  "band": np.array([[0.2, 0.0, 0.0], [0.8, 0.0, 0.0], [0.2, 0.0, 0.0]])}
+        band = {"threshold": 0.5, "shade": 0.3, "rough": 0.1}
+        out = fm.with_edge_band(values, np.array([0, 0, 1]), [{"name": "hull", "edge_band": band, "band": "b.png"}, {"name": "other"}])
+        np.testing.assert_allclose(out["albedo"][:, 0], [0.15, 0.5, 0.5])
+        np.testing.assert_allclose(out["orm"][:, 1], [0.7, 0.6, 0.6])
+        np.testing.assert_allclose(out["orm"][:, 0], [0.6, 0.6, 0.6], err_msg="the occlusion is left alone")
+        self.assertEqual(values["albedo"][0, 0], 0.5, "the input is left alone")
+        tiled = fm.with_edge_band(values, np.array([0, 0, 1]), [{"name": "hull", "edge_band": band, "band": "b.png", "world_detail": {"mean": 0.8}},
+                                                                {"name": "other"}])
+        np.testing.assert_allclose(tiled["albedo"][:, 0], [0.12, 0.4, 0.5], err_msg="darkened by the tile's mean, as the near hull at range")
+        far = fm._far_surface({"name": "hull", "albedo": "a", "normal": "n", "orm": "o", "emissive": "e", "edge_band": band, "band": "b.png"}, "far")
+        self.assertNotIn("edge_band", far, "the far mesh draws plain")
+        self.assertNotIn("band", far)
+
     def test_manifest_entry_and_files(self) -> None:
         manifest_io.validate_mesh_section({**{k: v for k, v in self.lod.items() if k not in ("from_m", "margin_m")}, "lods": []})
         self.assertEqual(self.lod["from_m"], fm.far_from_m(LENGTH))

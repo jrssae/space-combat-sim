@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..core.color import linear_to_srgb
 from ..core.seams import Feature, PatchPlates, Plates, Relief, SeamLayout, _keyed_hash, _smooth
 
 
@@ -52,6 +53,138 @@ class Scratches(Feature):
 
 
 @dataclass(frozen=True)
+class PatchTile:
+    """The Agamemnon manner up close (M10-T68, Q109's v5), in the manner of its Grey_Base texture (a style reference: nothing
+    sampled): a fine grain, mottling under a metre, ragged dark chips, short cracks and hairlines at ``alpha`` strength, over
+    plates a quarter metre to a few metres across in two fixed darker shades with crisp edges (the maintainer, 2026-12-02: "more
+    visible plate patches"; Q109's v5.2: Grey_Base's plates span about 0.8 to 1.2 of its median). The game multiplies the hull's
+    paint by it in the hull's own space, each 16 m cell turned and mirrored its own way (``hull_edge_band.gdshader``) so its period
+    does not weave; for that, nothing crosses the tile's border and its noise meets every border alike (:meth:`maps`). Every
+    seed's tile darkens by :meth:`mean` and a hull's paint is lifted by as much."""
+
+    alpha: float = 0.5  # the fine features' strength: half their depth, so the plates and the atlas's tones show through them
+    grain: float = 1.0
+    mottle: float = 0.6
+    mottle_m: tuple[float, float] = (0.25, 0.8)
+    chip_cell_m: float = 0.22
+    chip_share: float = 0.26
+    chip_r_m: tuple[float, float] = (0.012, 0.07)  # the larger read at 50 m, as Grey_Base's do (the maintainer, v5.1)
+    chip_dark: float = 0.7
+    crack_share: float = 0.06
+    crack_w_m: float = 0.008
+    hairlines: int = 40
+    hair_m: tuple[float, float] = (0.3, 1.5)
+    hair_w_m: float = 0.006
+    hair_dark: float = 0.08
+    # The plates' two shades: the share of the tile each covers and its multiply factor (linear), the darker over the lighter.
+    plates: tuple[tuple[float, float], ...] = ((0.25, 0.80), (0.12, 0.62))
+    plate_m: tuple[float, float] = (0.25, 3.0)  # their sides' range
+    turnable: bool = True  # made to tile turned and mirrored: the game turns each cell its own way
+    spread: float = 0.14  # the grain and mottle's spread (linear), before ``alpha``
+    target_mean: float = 0.84  # what the tile darkens the paint by on the whole, whatever the seed: room for the specks
+    relief: float = 0.0015  # the grain's height (m): a matte metal grain under a grazing light, never a bump
+
+    def mean(self) -> float:
+        """The tile's mean multiply factor after its blend (linear), whatever the seed: what it darkens the paint by on the whole."""
+        return self.target_mean
+
+    def maps(self, px: int, tile_m: float, seed: int) -> dict[str, np.ndarray]:
+        """The tile's ``albedo`` (RGBA: the multiply factor in sRGB, alpha 1, so the factor filters true) and ``normal`` (tangent
+        space, +Y up). It
+        tiles turned and mirrored any of eight ways against any other: its noise is the same along all four borders and reads the
+        same both ways, and no plate, chip or hairline crosses a border."""
+        rng = np.random.default_rng(seed)
+        texel = tile_m / px
+        centres = (np.arange(px) + 0.5) * texel
+        u, v = np.meshgrid(centres, centres)
+        grain = rng.standard_normal(u.shape) + 0.5 * _wrapped_noise(px, px // 2, rng)
+        fine = _wrapped_noise(px, round(tile_m / self.mottle_m[0]), rng) + 0.6 * _wrapped_noise(px, round(tile_m / self.mottle_m[1]), rng)
+        tone = self.grain * grain / grain.std() + self.mottle * fine / fine.std()
+        for _ in range(self.hairlines):  # short hairlines along the tile's axes, inside it
+            length = rng.uniform(*self.hair_m)
+            at, start = rng.uniform(0.1, tile_m - 0.1), rng.uniform(0.1, tile_m - 0.1 - length)
+            a, b = (v, u) if rng.random() < 0.5 else (u, v)
+            line = np.clip(1.0 - np.abs(a - at) / self.hair_w_m, 0.0, 1.0)
+            tone -= (self.hair_dark / self.spread) * tone.std() * line * ((b >= start) & (b < start + length))
+        factor = 1.0 + (tone - tone.mean()) * self.spread / max(1e-9, float(tone.std()))
+        # Chips and cracks on cells that divide the tile evenly, none in the border's cells.
+        n = max(1, round(tile_m / self.chip_cell_m))
+        cell = tile_m / n
+        cu, cv = np.floor(u / cell), np.floor(v / cell)
+        ckey = (cu * 7919 + cv * 104729 + 13).astype(np.int64)
+        inside = (cu > 0) & (cu < n - 1) & (cv > 0) & (cv < n - 1)
+        chip = np.zeros(u.shape)
+        r0 = self.chip_r_m[0] + (self.chip_r_m[1] - self.chip_r_m[0]) * _keyed_hash(ckey, seed + 611) ** 3
+        pu = (cu + 0.3 + 0.4 * _keyed_hash(ckey, seed + 601)) * cell
+        pv = (cv + 0.3 + 0.4 * _keyed_hash(ckey, seed + 607)) * cell
+        for k in range(3):  # a ragged chip: three discs clustered round one place
+            r = r0 * (0.5 + 0.5 * _keyed_hash(ckey, seed + 631 + k))
+            ou = r0 * (2.0 * _keyed_hash(ckey, seed + 641 + k) - 1.0)
+            ov = r0 * (2.0 * _keyed_hash(ckey, seed + 651 + k) - 1.0)
+            chip = np.maximum(chip, np.clip((r - np.hypot(u - pu - ou, v - pv - ov)) / texel + 0.5, 0.0, 1.0))
+        chip *= (_keyed_hash(ckey, seed + 619) < self.chip_share) & inside
+        a = np.pi * _keyed_hash(ckey, seed + 661)
+        along = (u - pu) * np.cos(a) + (v - pv) * np.sin(a)
+        across = np.abs(-(u - pu) * np.sin(a) + (v - pv) * np.cos(a))
+        crack = np.clip(1.0 - across / self.crack_w_m, 0.0, 1.0) * (np.abs(along) < 0.4 * cell) * (_keyed_hash(ckey, seed + 667) < self.crack_share)
+        chip = np.maximum(chip, 0.6 * crack * inside)
+        factor *= 1.0 - self.chip_dark * chip
+        # A multiply factor stays at or under one: shift the whole down so the brightest grain is one, lay the fine features at
+        # ``alpha`` over the plates, then scale their darkening so the tile darkens by ``target_mean`` whatever the seed.
+        factor = np.clip(factor / max(1.0, float(np.percentile(factor, 99.5))), 0.0, 1.0)
+        plates = self._plates(u, v, texel, tile_m, rng)
+        dark = self.alpha * (1.0 - factor) * plates
+        scale = max(0.0, float(plates.mean()) - self.target_mean) / max(1e-6, float(dark.mean()))
+        factor = np.clip(plates - scale * dark, 0.0, 1.0)
+        rgb = np.clip(linear_to_srgb(factor), 0.0, 1.0)
+        albedo = np.concatenate([np.repeat(rgb[..., None], 3, axis=-1), np.ones(u.shape + (1,))], axis=-1)
+        height = self.alpha * (self.relief * grain / grain.std() - 0.004 * chip)
+        dhdu = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) / (2.0 * texel)
+        dhdv = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) / (2.0 * texel)
+        n3 = np.stack([-dhdu, dhdv, np.ones_like(height)], axis=-1)
+        n3 /= np.linalg.norm(n3, axis=-1, keepdims=True)
+        to8 = lambda x: np.clip(np.rint(x * 255.0), 0, 255).astype(np.uint8)  # noqa: E731
+        return {"albedo": to8(albedo), "normal": to8(n3 * 0.5 + 0.5)}
+
+    def _plates(self, u: np.ndarray, v: np.ndarray, texel: float, tile_m: float, rng: np.random.Generator) -> np.ndarray:
+        """The plates as a multiply factor: rectangles in each shade, the darkest first, added until each shade shows over its
+        share of the tile; each edge a crisp step one texel wide, every plate inside the tile."""
+        out = np.ones(u.shape)
+        taken = np.zeros(u.shape)
+        margin = 2.0 * texel
+        lo, hi = np.log(self.plate_m[0]), np.log(min(self.plate_m[1], 0.5 * tile_m))
+        for share, shade in sorted(self.plates, key=lambda p: p[1]):
+            mine = np.zeros(u.shape)
+            while float((mine * (1.0 - taken)).mean()) < share:
+                w, h = np.exp(rng.uniform(lo, hi, 2))
+                x0, y0 = rng.uniform(margin, tile_m - margin - w), rng.uniform(margin, tile_m - margin - h)
+                d = np.minimum(np.minimum(u - x0, x0 + w - u), np.minimum(v - y0, y0 + h - v))
+                mine = np.maximum(mine, np.clip(d / texel + 0.5, 0.0, 1.0))
+            mine *= 1.0 - taken
+            out -= (1.0 - shade) * mine
+            taken += mine
+        return out
+
+
+def _wrapped_noise(px: int, cells: int, rng: np.random.Generator) -> np.ndarray:
+    """Smooth value noise of ``cells`` across, seamless round a ``px`` square, about unit spread. Its border (the lattice's first
+    row and column) holds one run of values that reads the same both ways, so the square tiles turned or mirrored any way."""
+    cells = max(2, int(cells))
+    grid = rng.standard_normal((cells, cells))
+    edge = grid[0].copy()
+    edge[1:] = 0.5 * (edge[1:] + edge[1:][::-1])
+    grid[0], grid[:, 0] = edge, edge
+    t = (np.arange(px) + 0.5) * cells / px
+    i0 = np.floor(t).astype(int) % cells
+    i1 = (i0 + 1) % cells
+    f = t - np.floor(t)
+    f = f * f * (3.0 - 2.0 * f)
+    rows = grid[i0][:, i0] * (1 - f)[None, :] + grid[i0][:, i1] * f[None, :]
+    rows2 = grid[i1][:, i0] * (1 - f)[None, :] + grid[i1][:, i1] * f[None, :]
+    return rows * (1 - f)[:, None] + rows2 * f[:, None]
+
+
+@dataclass(frozen=True)
 class PatchSkin:
     """The Agamemnon manner (Q87): big plates wandering in tone (``tone``), darker patches at several sizes (``patches``), a few low
     plates standing proud (``proud``: share of the ``proud_cell`` plates) and scratches; no seam lines and no near tile."""
@@ -64,6 +197,7 @@ class PatchSkin:
     proud_cell: tuple[float, float] = (7.0, 4.5)
     scratches: float = 0.25
     sheen: float = 0.03  # how far the big plates' roughness wanders from plate to plate
+    tile: PatchTile | None = None  # the near-range tile the game lays in world space (``tile_m`` across), or none
 
     def _layers(self, scale: float, seed: int) -> list[Feature]:
         base = dict(level=3, wrap="sides", long_axis=2, keep=0.3, dark=0.0, depth=0.0)
@@ -86,8 +220,8 @@ class PatchSkin:
         size = min(b - a for a, b in zip(lo, hi, strict=True))
         return SeamLayout.of(self._layers(max(0.08, min(0.4, size / 30.0)), seed))
 
-    def detail_tile(self, px: int, seed: int) -> None:
-        return None
+    def detail_tile(self, px: int, seed: int) -> dict[str, np.ndarray] | None:
+        return None if self.tile is None or self.tile_m <= 0.0 else self.tile.maps(px, self.tile_m, seed)
 
 
-__all__ = ["PatchSkin", "Patches", "Scratches"]
+__all__ = ["PatchSkin", "PatchTile", "Patches", "Scratches"]

@@ -18,6 +18,8 @@ MIP_CHAIN = 4.0 / 3.0
 # Bytes a texel as imported: the albedo, ORM and emissive maps in BC1, the normal map in BC5.
 ATLAS_BYTES_PER_TEXEL = 0.5 + 1.0 + 0.5 + 0.5
 NORMAL_BYTES_PER_TEXEL = 1.0
+# A crease band's distance field (M10-T68): one channel, BC4.
+BAND_BYTES_PER_TEXEL = 0.5
 # The shared detail tile, the same in both sets: its albedo carries alpha (BC3), its normal map is BC5.
 DETAIL_BYTES_PER_TEXEL = 1.0 + 1.0
 DETAIL_PX = 1024
@@ -38,33 +40,35 @@ class ClassBudget:
     normal_px: int
     texture_mb: float
     texture_mb_low: float
+    band_px: tuple[int, ...] = ()  # the crease band maps it may carry (M10-T68), the same in both sets
 
 
-def texture_mb(atlas_px: Sequence[int], detail_px: int = 0, normal_px: int = 0) -> float:
-    """The card memory of one texture set, MB: an atlas of each size in ``atlas_px`` with its four maps, the detail tile, and
-    what a normal map of ``normal_px`` adds over the first atlas's own."""
+def texture_mb(atlas_px: Sequence[int], detail_px: int = 0, normal_px: int = 0, band_px: Sequence[int] = ()) -> float:
+    """The card memory of one texture set, MB: an atlas of each size in ``atlas_px`` with its four maps, the detail tile, the
+    band maps of ``band_px`` (M10-T68) and what a normal map of ``normal_px`` adds over the first atlas's own."""
     texels = sum(int(px) ** 2 for px in atlas_px) * ATLAS_BYTES_PER_TEXEL + int(detail_px) ** 2 * DETAIL_BYTES_PER_TEXEL
+    texels += sum(int(px) ** 2 for px in band_px) * BAND_BYTES_PER_TEXEL
     if normal_px:
         texels += (int(normal_px) ** 2 - int(atlas_px[0]) ** 2) * NORMAL_BYTES_PER_TEXEL
     return texels * MIP_CHAIN / MIB
 
 
-def low_set_mb(atlas_px: Sequence[int], detail_px: int = 0, normal_px: int = 0) -> float:
-    """The same hull's low set: every atlas map ``LOW_SHRINK`` times smaller, the detail tile as it is."""
-    return texture_mb([int(px) // LOW_SHRINK for px in atlas_px], detail_px, int(normal_px) // LOW_SHRINK)
+def low_set_mb(atlas_px: Sequence[int], detail_px: int = 0, normal_px: int = 0, band_px: Sequence[int] = ()) -> float:
+    """The same hull's low set: every atlas map ``LOW_SHRINK`` times smaller, the detail tile and the band maps as they are."""
+    return texture_mb([int(px) // LOW_SHRINK for px in atlas_px], detail_px, int(normal_px) // LOW_SHRINK, band_px)
 
 
-def _budget(name: str, triangles: int, atlas_px: int, atlases: int, normal_px: int = 0) -> ClassBudget:
+def _budget(name: str, triangles: int, atlas_px: int, atlases: int, normal_px: int = 0, band_px: tuple[int, ...] = ()) -> ClassBudget:
     sizes = [atlas_px] * atlases
-    return ClassBudget(name, triangles, atlas_px, atlases, normal_px, round(texture_mb(sizes, DETAIL_PX, normal_px), 1),
-                       round(low_set_mb(sizes, DETAIL_PX, normal_px), 1))
+    return ClassBudget(name, triangles, atlas_px, atlases, normal_px, round(texture_mb(sizes, DETAIL_PX, normal_px, band_px), 1),
+                       round(low_set_mb(sizes, DETAIL_PX, normal_px, band_px), 1), band_px)
 
 
 CLASS_BUDGETS: dict[str, ClassBudget] = {b.name: b for b in (
     _budget("fighter", 40_000, 2048, 1, normal_px=4096),  # the Starfury's normal map is twice its atlas
     _budget("small_craft", 30_000, 2048, 1),
     _budget("cruiser", 60_000, 4096, 1),
-    _budget("capital", 100_000, 4096, 2),
+    _budget("capital", 100_000, 4096, 2, band_px=(4096, 2048)),  # room for the Omega's crease band maps (M10-T68, Q121)
     _budget("dreadnought", 150_000, 4096, 4),
 )}
 

@@ -29,9 +29,11 @@ import math
 
 import numpy as np
 
+from ..core import bleed
 from ..core import capital as cap
 from ..core import collision as col
 from ..core import coplanar
+from ..core import floating
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import rotation_z
 from ..parts import capital as cp
@@ -78,7 +80,10 @@ SECTIONS = (
     cap.Section("reactor", "reactor", 0.14, BLAST_J["reactor"]),
     cap.Section("engine_r", "engine", 0.075),  # and its port twin, engine_l
 )
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX), cap.PieceSpec("drum", ATLAS_PX, om.DRUM_PIVOT, (0.0, 0.0, 1.0), DRUM_SPIN_RAD_S))
+# The drum's crease band map at half size: its finer texels (0.77 m) keep the band's line there, and the class budget is saved 8 MB
+# (the maintainer, Q121).
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX),
+          cap.PieceSpec("drum", ATLAS_PX, om.DRUM_PIVOT, (0.0, 0.0, 1.0), DRUM_SPIN_RAD_S, band_shrink=2))
 MAGAZINE_Z = (om.AFT_SPINE_Z[0], om.MAGAZINE_END_Z)
 DRUM_SECTIONS = ("drum_hub", "hangar_r", "hangar_l")
 
@@ -261,7 +266,87 @@ def modules(look: str = DEFAULT_LOOK, drum_deg: float = REST_DRUM_DEG) -> list[c
     hull = [*bow.modules(s), *pods.modules(s), *command.modules(s), *spine.modules(s), *collars.modules(s), *_drum(s, drum_deg),
             *housing.modules(s), *engines.modules(s), *guns.modules(s)]
     built = _seat_carriers(_on_parts([*hull, *weapon_modules(s), *light_modules(), *marks.lamps(s)]), s)
-    return _marks_on_faces(_no_flicker(set_back_flush_parts([_with_marks(m) for m in built])))
+    return _marks_on_faces(_flat_corners(_no_buried(_no_flicker(set_back_flush_parts([_with_marks(m) for m in built])))))
+
+
+FLOAT_GAP_M = 0.05  # no drawn piece further than this from the rest (the hull stays one piece)
+BURIED_DROP = 0.85  # a piece this far inside another part's closed surface only shows what pokes through it: left out
+
+
+def _no_buried(modules: list[cp.Module]) -> list[cp.Module]:
+    """``modules`` without the pieces mostly buried in another part, whose bits poke through its faces (M10-T68's bleed-through
+    pass, ``core/bleed.buried_pieces``); a piece buried whole is hidden and kept, a fitting seated in its plate is meant."""
+    pieces, solids, labels = [], [], []
+    for m in cp.with_twins(modules):
+        tris = m.part.mesh.vertices[m.part.mesh.faces]
+        lab = floating.parts(tris) if len(tris) else np.zeros(0, dtype=int)
+        for k in range(int(lab.max()) + 1 if len(lab) else 0):
+            piece = tris[lab == k]
+            if len(piece) >= 4 and bleed.closed(piece):
+                solids.append((m.name, piece))
+        labels.append((m.name, lab))
+    names = {m.name for m in modules if not m.shapes}  # a part with collision keeps its pieces, or its shapes would stand off it
+    for name, lab in labels:
+        if name not in names:
+            continue
+        tris = next(m for m in modules if m.name == name).part.mesh
+        tris = tris.vertices[tris.faces]
+        pieces += [(f"{name}#{k}", name, tris[lab == k]) for k in range(int(lab.max()) + 1 if len(lab) else 0)]
+    drop: dict[str, set[int]] = {}
+    for f in bleed.buried_pieces(pieces, solids, share=(BURIED_DROP, 1.0), poke_m2=0.0):
+        name, k = f.piece.rsplit("#", 1)
+        drop.setdefault(name, set()).add(int(k))
+    lab_of = dict(labels)
+
+    def without(dropped: dict[str, set[int]]) -> list[cp.Module]:
+        out = []
+        for m in modules:
+            if not dropped.get(m.name):
+                out.append(m)
+                continue
+            keep = ~np.isin(lab_of[m.name], sorted(dropped[m.name]))
+            mesh = m.part.mesh
+            mesh = dataclasses.replace(mesh, faces=mesh.faces[keep], face_material=mesh.face_material[keep],
+                                       face_chart=None if mesh.face_chart is None else mesh.face_chart[keep],
+                                       face_uv=None if mesh.face_uv is None else mesh.face_uv[keep])
+            out.append(dataclasses.replace(m, part=dataclasses.replace(m.part, mesh=mesh)))
+        return out
+
+    # A piece another hangs from stays, or what hung from it would float (the hull stays one piece): put back only the dropped
+    # pieces that touch a group come loose, and look again.
+    tris_of = {(p[1], int(p[0].rsplit("#", 1)[1])): p[2] for p in pieces}
+    flips = (np.array([1.0, 1.0, 1.0]), np.array([-1.0, 1.0, 1.0]), np.array([-1.0, -1.0, 1.0]))  # the piece, its port twin mirrored or turned
+    while True:
+        out = without(drop)
+        tris = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in cp.with_twins(out)])
+        group = floating.groups(tris, FLOAT_GAP_M)[floating.parts(tris)]
+        back = set()
+        for g in range(1, int(group.max()) + 1):
+            mine = tris[group == g]
+            lo, hi = mine.reshape(-1, 3).min(0) - FLOAT_GAP_M, mine.reshape(-1, 3).max(0) + FLOAT_GAP_M
+            for name, ks in drop.items():
+                for k in ks:
+                    for flip in flips:
+                        piece = tris_of[(name, k)] * flip
+                        if np.any(piece.reshape(-1, 3).max(0) < lo) or np.any(piece.reshape(-1, 3).min(0) > hi):
+                            continue
+                        if floating.touching(mine, piece, FLOAT_GAP_M):
+                            back.add((name, k))
+                            break
+        if not back:
+            return out
+        for name, k in back:
+            drop[name].discard(k)
+
+
+def _flat_corners(modules: list[cp.Module]) -> list[cp.Module]:
+    """``modules`` shaded flat across their hard corners (``core/bleed.split_hard_corners``): a box welded for its chart no
+    longer reads as a balloon, while a curve's shallow facets stay smooth."""
+    out = []
+    for m in modules:
+        mesh = bleed.split_hard_corners(m.part.mesh)
+        out.append(m if mesh is m.part.mesh else dataclasses.replace(m, part=dataclasses.replace(m.part, mesh=mesh)))
+    return out
 
 
 def _no_flicker(modules: list[cp.Module]) -> list[cp.Module]:

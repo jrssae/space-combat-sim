@@ -220,13 +220,15 @@ static func _surface_named(surfaces: Array, name: String, index: int) -> Diction
 	return surfaces[index] if index < surfaces.size() else {}
 
 
-## A surface's material: the standard one, the sheen layer's for a surface that names a `sheen` (M10-T06), or the per-ship band
-## colours' for one that names a `band_tint` (M10-T53).
+## A surface's material: the standard one, the sheen layer's for a surface that names a `sheen` (M10-T06), the per-ship band
+## colours' for one that names a `band_tint` (M10-T53), or the sharp crease band's for one that names an `edge_band` (M10-T68).
 static func paint_material(dir: String, surface: Dictionary) -> Material:
 	if HULL_SHEEN.wants(surface):
 		return HULL_SHEEN.make(dir, surface)
 	if BandTintMaterial.wants(surface):
 		return BandTintMaterial.make(dir, surface)
+	if HullEdgeBandMaterial.wants(surface):
+		return HullEdgeBandMaterial.make(dir, surface)
 	return textured_material(dir, surface)
 
 

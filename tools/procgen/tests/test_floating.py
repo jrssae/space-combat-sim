@@ -48,5 +48,18 @@ class FloatingTests(unittest.TestCase):
         self.assertAlmostEqual(float(b[0]), 1.0)
 
 
+
+class TouchingTests(unittest.TestCase):
+    def test_two_bars_crossing_touch_though_no_corner_is_near(self) -> None:
+        across = _box((-10.0, -0.5, -0.5), (10.0, 0.5, 0.5))
+        along = _box((-0.5, -0.5, -10.0), (0.5, 0.5, 10.0))
+        self.assertTrue(floating.touching(across, along))
+
+    def test_parts_apart_do_not_touch_and_a_near_one_does(self) -> None:
+        a = _box((0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
+        self.assertFalse(floating.touching(a, _box((1.2, 0.0, 0.0), (2.0, 1.0, 1.0))))
+        self.assertTrue(floating.touching(a, _box((1.03, 0.0, 0.0), (2.0, 1.0, 1.0))))
+
+
 if __name__ == "__main__":
     unittest.main()

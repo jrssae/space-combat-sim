@@ -32,13 +32,19 @@ class BudgetTests(unittest.TestCase):
 
     def test_each_rows_memory_is_its_maps_in_both_sets(self) -> None:
         for name, row in self.table.items():
-            sizes = [row.atlas_px] * row.atlases
-            self.assertAlmostEqual(row.high_mb, texture_mb(sizes, 1024, row.normal_px), delta=0.06, msg=f"{name} high")
-            self.assertAlmostEqual(row.low_mb, low_set_mb(sizes, 1024, row.normal_px), delta=0.06, msg=f"{name} low")
-            # A mip level down is a quarter of the atlases' memory; the shared tile is the same in both sets.
-            tile = texture_mb([], 1024)
+            sizes, bands = [row.atlas_px] * row.atlases, CLASS_BUDGETS[name].band_px
+            self.assertAlmostEqual(row.high_mb, texture_mb(sizes, 1024, row.normal_px, bands), delta=0.06, msg=f"{name} high")
+            self.assertAlmostEqual(row.low_mb, low_set_mb(sizes, 1024, row.normal_px, bands), delta=0.06, msg=f"{name} low")
+            # A mip level down is a quarter of the atlases' memory; the shared tile and band maps are the same in both sets.
+            tile = texture_mb([], 1024, band_px=bands)
             self.assertAlmostEqual(row.low_mb - tile, (row.high_mb - tile) / 4.0, delta=0.06, msg=name)
             self.assertLess(row.low_mb, 0.4 * row.high_mb, name)
+
+    def test_a_crease_bands_map_counts_in_both_sets(self) -> None:
+        """M10-T68: a hull whose band the shader cuts carries one channel at its atlas's size (BC4, half a byte a texel), shared by
+        both sets."""
+        self.assertAlmostEqual(texture_mb([4096], band_px=[4096]) - texture_mb([4096]), 16.0 * 0.5 * 4.0 / 3.0, places=6)
+        self.assertAlmostEqual(low_set_mb([4096], band_px=[4096]) - low_set_mb([4096]), 16.0 * 0.5 * 4.0 / 3.0, places=6)
 
     def test_a_texture_sets_memory_is_its_compressed_maps_with_mipmaps(self) -> None:
         # 4 096 px: colour, ORM and glow at half a byte a texel, the normal map at one, a third more for the mipmaps.

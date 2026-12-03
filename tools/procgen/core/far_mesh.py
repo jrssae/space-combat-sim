@@ -353,11 +353,13 @@ def map_values(samples: Samples, files: Sequence[Mapping[str, str]], out_dir: Pa
     there is one: the far atlas is coarser than either)."""
     cache: dict[str, np.ndarray] = {}
     out: dict[str, np.ndarray] = {}
-    for key in ("albedo", "orm", "emissive"):
+    for key in ("albedo", "orm", "emissive", "band"):
+        if key == "band" and not any(names.get("band") for names in files):
+            continue
         values = np.zeros((len(samples.position), 3))
         for k, names in enumerate(files):
             mine = samples.surface == k
-            if not mine.any():
+            if not mine.any() or not names.get(key):
                 continue
             name = names[key]
             if name not in cache:
@@ -370,6 +372,25 @@ def map_values(samples: Samples, files: Sequence[Mapping[str, str]], out_dir: Pa
             texel = image[py, px][..., :3].astype(np.float64) if image.ndim == 3 else np.repeat(image[py, px][:, None], 3, axis=1)
             values[mine] = _linear(texel) if key in SRGB_KEYS else texel / 255.0
         out[key] = values
+    return out
+
+
+def with_edge_band(values: Mapping[str, np.ndarray], surface: np.ndarray, surfaces: Sequence[Mapping[str, Any]]) -> dict[str, np.ndarray]:
+    """``values`` with the edge band painted in where a surface draws it in its shader (``edge_band``, M10-T68's v5: its field in the
+    surface's ``band`` map, sampled as ``values["band"]``), and darkened by its world-space tile's ``mean``, so the far mesh's plain
+    material shows the paint as the near one does at range."""
+    out = {k: np.array(v, copy=True) for k, v in values.items()}
+    for k, entry in enumerate(surfaces):
+        band = entry.get("edge_band")
+        mine = surface == k
+        detail = entry.get("world_detail")
+        if isinstance(detail, Mapping) and "mean" in detail and mine.any():
+            out["albedo"][mine] *= float(detail["mean"])
+        if not isinstance(band, Mapping) or "band" not in out or not entry.get("band") or not mine.any():
+            continue
+        on = mine & (out["band"][:, 0] < float(band.get("threshold", 0.5)))
+        out["albedo"][on] *= float(band.get("shade", 1.0))
+        out["orm"][on, 1] = np.minimum(1.0, out["orm"][on, 1] + float(band.get("rough", 0.0)))
     return out
 
 
@@ -465,12 +486,15 @@ def thinned(vertices: np.ndarray, faces: np.ndarray, triangles: int, full: tuple
 # --- the whole step ------------------------------------------------------------------------------------------------------
 def _surface_files(surface: Mapping[str, Any]) -> dict[str, str]:
     low = surface.get("detail", {}).get("low", {}) if isinstance(surface.get("detail"), Mapping) else {}
-    return {key: str(low.get(key, surface[key])) for key in ("albedo", "orm", "emissive")}
+    out = {key: str(low.get(key, surface[key])) for key in ("albedo", "orm", "emissive")}
+    if surface.get("band"):
+        out["band"] = str(surface["band"])
+    return out
 
 
 def _far_surface(surface: Mapping[str, Any], stem: str) -> dict[str, Any]:
     # The far atlas is one set: no lighter set, and no world-space detail tile (far beyond where it shows).
-    out = {k: v for k, v in surface.items() if k not in ("detail", "world_detail")}
+    out = {k: v for k, v in surface.items() if k not in ("detail", "world_detail", "edge_band", "band")}  # the band is baked in its maps
     out.update({key: f"{stem}_{key}.png" for key in MAP_KEYS})
     out["blend"] = False
     out["transmittance"] = 0.0
@@ -509,7 +533,7 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     dilate(buffers, GUTTER_PX)
 
     visible = Samples(samples.position[seen], samples.normal[seen], samples.uv[seen], samples.surface[seen])
-    values = map_values(visible, [_surface_files(s) for s in surfaces], out_dir)
+    values = with_edge_band(map_values(visible, [_surface_files(s) for s in surfaces], out_dir), visible.surface, surfaces)
     texels = np.flatnonzero(buffers.filled.reshape(-1))
     baked = bake(buffers.position.reshape(-1, 3)[texels], buffers.normal.reshape(-1, 3)[texels], visible, values,
                  max(1.5 * packed.texel_m, 0.5 * grid.cell), grid.lo)
@@ -580,4 +604,4 @@ def add_far_meshes(out_dir: Path, manifest: dict[str, Any], ship_class: str, atl
 
 
 __all__ = ["FAR_FROM_LENGTHS", "atlas_size", "FAR_MARGIN_SHARE", "FAR_SHARE", "add_far_meshes", "build_far", "far_from_m", "far_name",
-           "far_triangles", "outline_iou", "outline_px", "piece_shares", "sample", "skin"]
+           "far_triangles", "outline_iou", "outline_px", "piece_shares", "sample", "skin", "with_edge_band"]

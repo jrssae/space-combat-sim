@@ -9,6 +9,7 @@ The expected numbers are typed in from docs/assets-capital.md, data/capitals/loa
 
 from __future__ import annotations
 
+import functools
 import json
 import tempfile
 import unittest
@@ -44,6 +45,20 @@ SECTIONS = ("bow", "bridge", "fuel", "spine_fore", "drum_hub", "hangar_r", "hang
 DRUM_SECTIONS = ["drum_hub", "hangar_r", "hangar_l"]
 MOUNTS = {"turret": 16, "beam": 6, "missile": 2, "interceptor": 8}
 BAYS, STARFURIES = 1, 32
+
+
+_UNCACHED = eo.modules
+
+
+def setUpModule() -> None:  # noqa: N802 - unittest's hook
+    """Builds the Omega's modules once for the whole file (each build takes about a minute): every test, and ``spec`` and
+    ``build`` inside them, reads the same modules for a look and a drum angle, each time as a list of its own."""
+    cached = functools.lru_cache(maxsize=8)(_UNCACHED)
+    eo.modules = lambda *args, **kwargs: list(cached(*args, **kwargs))
+
+
+def tearDownModule() -> None:  # noqa: N802 - unittest's hook
+    eo.modules = _UNCACHED
 
 
 class OmegaBuildTests(unittest.TestCase):
@@ -180,9 +195,11 @@ class OmegaBuildTests(unittest.TestCase):
         self.assertLessEqual(budget["triangles"], row.triangles)
         self.assertLessEqual(budget["triangles"], DRAWN_BUDGET, "the drawn mesh's LOD0")
         self.assertEqual([p.atlas_px for p in eo.PIECES], [4096, 4096])
-        high, low = texture_mb([4096, 4096], 1024), low_set_mb([4096, 4096], 1024)
+        self.assertEqual([p.band_shrink for p in eo.PIECES], [1, 2], "the drum's band map at half size (Q121)")
+        high, low = texture_mb([4096, 4096], 1024, band_px=[4096, 2048]), low_set_mb([4096, 4096], 1024, band_px=[4096, 2048])
         self.assertEqual(over_budget("capital", budget["triangles"], high, low), [])
-        self.assertAlmostEqual(budget["texture_mb"], texture_mb([1024, 1024], 0), places=2, msg="this build's: the Agamemnon pattern has no near tile (Q98)")
+        self.assertAlmostEqual(budget["texture_mb"], texture_mb([1024, 1024], TEST_OPTIONS["detail_px"], band_px=[1024, 512]), places=2,
+                               msg="this build's, with its near tile (Q109's v4) and both pieces' band maps (the drum's at half, Q121)")
 
 
 class OmegaSpecTests(unittest.TestCase):
@@ -359,6 +376,41 @@ class OmegaSkinTests(unittest.TestCase):
         tris = panel.part.mesh.vertices[panel.part.mesh.faces]
         gap = float(floating._point_triangle(np.asarray([mark.position], dtype=float), tris).min())
         self.assertLess(gap, 0.2, "on the lower panel's face, no board under it")
+
+    def test_hard_corners_are_shaded_flat(self) -> None:
+        """The bleed-through pass (Q109's v4): a box welded for its chart read as a balloon; its corners are split now, and what
+        still shares a normal across 30 degrees is a curve's chained facets, a few percent of the vertices at most."""
+        from tools.procgen.core.bleed import smoothed_corners  # noqa: PLC0415
+
+        mods = cp.with_twins(eo.modules())
+        smooth = sum(int(smoothed_corners(m.part.mesh).sum()) for m in mods)
+        total = sum(len(m.part.mesh.vertices) for m in mods)
+        self.assertLess(smooth / total, 0.05, f"{smooth} of {total} vertices shaded across hard corners")
+
+    def test_the_skin_lays_its_near_tile(self) -> None:
+        """Q109's v4: the atlas, at about a metre a texel, keeps no hard-edged pattern (it read as blurred blocks up close); the
+        plating is a 16 m tile the game lays in world space."""
+        from tools.procgen.styles.ea_omega import ea_omega  # noqa: PLC0415
+
+        skin = ea_omega().skin
+        self.assertEqual(skin.patches, ())
+        self.assertEqual(skin.tone, 0.0)
+        self.assertAlmostEqual(skin.tile_m, 16.0)
+        maps = skin.detail_tile(64, 0)
+        self.assertIsNotNone(maps)
+        self.assertEqual(maps["albedo"].shape, (64, 64, 4))
+
+    def test_the_crease_band_is_cut_in_the_shader(self) -> None:
+        """Q109's v5: the atlas holds the band's distance and the hull shader cuts it sharp (``edge_band``), in the approved width and
+        shade; the broad tones are soft patches a dozen metres across, smooth at the atlas's texel."""
+        from tools.procgen.styles.ea_omega import CREASE_BAND, EDGE_BAND, ea_omega  # noqa: PLC0415
+
+        style = ea_omega()
+        self.assertTrue(style.style.extra["crease_band_in_shader"])
+        self.assertEqual(style.surface["edge_band"], EDGE_BAND)
+        self.assertAlmostEqual(EDGE_BAND["shade"], CREASE_BAND["crease_band_shade"])
+        self.assertAlmostEqual(float(style.style.extra["crease_band_m"]), 3.0)
+        self.assertGreaterEqual(float(style.style.extra["mottle_m"]), 8.0, "many texels across: no blocks")
 
     def test_no_two_pieces_can_flicker(self) -> None:
         """M10-T68's z-fighting scan: no two pieces of the drawn hull (within a part or across parts) face the same way within 2 cm

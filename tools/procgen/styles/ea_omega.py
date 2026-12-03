@@ -15,7 +15,7 @@ from ..core.geometry import Material
 from .capital import CapitalStyle
 from .ea_capital import DEFAULT_LOOK, LOOKS, SOFT_PAINT, bay_metal_materials, capital_style
 from .ea_civilian import lin
-from .patch_skin import Patches, PatchSkin
+from .patch_skin import Patches, PatchSkin, PatchTile
 
 PREFIX = "eao"
 # The Agamemnon's manner in the stills' plating: big plates a little apart in tone, then patches a shade or two darker at three sizes
@@ -23,17 +23,34 @@ PREFIX = "eao"
 # (the maintainer, round 5: its bump map's plate relief read far too strong).
 # The skin rework (the maintainer, 2026-11-29, Q109): hard-edged plates at three sizes about 8 to 10 % apart in value, so the mosaic
 # reads at 300 to 1000 m as the stills' does, their roughness wandering from plate to plate, with pits, specks and scratches.
-SKIN = PatchSkin(tone=0.11, patches=(Patches((18.0, 11.0), 0.35, ((0.6, 0.09), (0.4, 0.14))), Patches((9.0, 6.0), 0.3, ((0.7, 0.08), (0.3, 0.12))),
-                                     Patches((4.5, 3.0), 0.25, ((1.0, 0.09),))), proud=0.0, scratches=0.4, sheen=0.08)
+# Since Q109's v5 the atlas, at about a metre a texel, keeps no hard-edged pattern of its own: its broad tones are soft patches a
+# dozen metres across (``MOTTLE``), smooth at that texel, and its crease band is a distance field the hull shader cuts sharp at any
+# range (``EDGE_BAND``). The fine grain, chips and hairlines in the manner of the Agamemnon's Grey_Base are a 16 m tile the game
+# lays over the hull in its own space (``PatchTile``), over crisp plates up to 3 m across in two darker shades (the maintainer,
+# 2026-12-02: "more visible plate patches"), each 16 m cell turned and mirrored its own way so its period does not weave.
+TILE = PatchTile()
+SKIN = PatchSkin(tone=0.0, patches=(), proud=0.0, scratches=0.0, sheen=0.08, tile_m=16.0, tile=TILE)
 # The plating's greys (Q109): read neutral to slightly cool when lit, as the stills' and the Agamemnon textures' light grey, with
 # near-black recesses for contrast. The key star is warm (it gives blue about two thirds of red), so the paint is bluer than it
 # reads, by about three quarters of that; painted as is, not darkened as a capture.
-GREYS = {"hull": 0x5D6A78, "hull_panel": 0x545F6E, "hull_dark": 0x1E222A}  # a shade darker than the first pass (the maintainer)
+# Darkened together by about half in linear light (the maintainer, 2026-12-02: "darken the main skin tone to better match the
+# reference images"): a lit flank now sits at about half the name board's brightness on screen, as in the stills (0.45 to 0.53),
+# where it sat at two thirds (0x5D6A78, 0x545F6E, 0x1E222A before). The band darkens whatever it covers by the same share.
+GREYS = {"hull": 0x45505A, "hull_panel": 0x3E4753, "hull_dark": 0x14171E}
 # Satin-matte metal: low-mid metallic and rough enough that big curved plates show no broad soft highlight (the balloon look).
 METALLIC = 0.25
 ROUGHNESS = {"hull": 0.7, "hull_panel": 0.72, "hull_dark": 0.78, "stripe": 0.72}
 # A darker, rougher band of even width along every crease and rim (Q109), in place of the old flat-face band paint.
-CREASE_BAND = {"crease_band_m": 3.0, "crease_band_shade": 0.3, "crease_band_rough": 0.1}  # three texels on the hull atlas: clear at mid range
+CREASE_BAND = {"crease_band_m": 3.0, "crease_band_shade": 0.3, "crease_band_rough": 0.1, "crease_band_in_shader": True}  # three texels on the hull atlas: clear at mid range
+# The manifest's ``edge_band`` (the game's ``HullEdgeBandMaterial``): where the band's field in the occlusion channel cuts, and its
+# shade and roughness, as the baked band had them.
+EDGE_BAND = {"threshold": 0.5, "shade": CREASE_BAND["crease_band_shade"], "rough": CREASE_BAND["crease_band_rough"]}
+MOTTLE = {"mottle": 0.10, "mottle_m": 12.0}  # "a bit more" (the maintainer, v5.1)
+# Small details are painted in the band's dark whole (the maintainer, 2026-12-01: "there are details that are small enough that
+# they should be painted uses the darker color since only a tiny amount of grey is visible"): grey the band leaves in a patch
+# under about six metres across (none of it this far past the band; 3 m before v5.3, the maintainer: "paint more dark" over
+# the stern's lumps). Big plates keep their grey; coloured pieces their colour.
+FILL_M = 3.0
 
 
 # The Agamemnon's red pods and nacelle rings and its purple engine bands (M10-T68, round 5).
@@ -52,8 +69,14 @@ def ea_omega(look: str = DEFAULT_LOOK, livery: Mapping[str, int] | None = None) 
     for role, rough in ROUGHNESS.items():
         grey = {} if role in (livery or {}) or role not in GREYS else {"albedo": lin(GREYS[role])}
         materials[role] = dataclasses.replace(materials[role], roughness=rough, **grey)
-    extra = {**style.style.extra, "speckle": 0.07, "smudge": 0.06, "bare_metal": 0.04, **CREASE_BAND}  # pits and specks, a little wear
-    return dataclasses.replace(style, style=dataclasses.replace(style.style, materials=materials, extra=extra))
+    # The tile darkens what it covers by its mean: every paint is brightened as much, so the grey reads as approved (the far mesh,
+    # which has no tile, bakes the same mean into its maps).
+    lift = 1.0 / TILE.mean()
+    materials = {k: m if m.emissive_strength > 0.0 else dataclasses.replace(m, albedo=tuple(min(1.0, c * lift) for c in m.albedo))
+                 for k, m in materials.items()}
+    extra = {**style.style.extra, "speckle": 0.0, "smudge": 0.06, "bare_metal": 0.04, **CREASE_BAND, **MOTTLE,  # the specks are the tile's
+             "crease_band_fill_m": FILL_M, "crease_band_fill_materials": tuple(materials[role].name for role in GREYS)}
+    return dataclasses.replace(style, style=dataclasses.replace(style.style, materials=materials, extra=extra), surface={"edge_band": dict(EDGE_BAND)})
 
 
-__all__ = ["CREASE_BAND", "GREYS", "METALLIC", "PAINTS", "PREFIX", "ROUGHNESS", "SKIN", "ea_omega"]
+__all__ = ["CREASE_BAND", "EDGE_BAND", "FILL_M", "GREYS", "METALLIC", "MOTTLE", "PAINTS", "PREFIX", "ROUGHNESS", "SKIN", "TILE", "ea_omega"]

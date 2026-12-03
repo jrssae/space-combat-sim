@@ -87,6 +87,7 @@ class PieceSpec:
     pivot: Vec3 = (0.0, 0.0, 0.0)
     axis: Vec3 = (0.0, 0.0, 1.0)
     spin_rad_s: float = 0.0
+    band_shrink: int = 1  # its crease band map this many times smaller than its atlas (1 or 2; M10-T68, Q121)
 
 
 @dataclass(frozen=True)
@@ -305,7 +306,11 @@ def _write_detail(out_dir: Path, spec: CapitalSpec, seed: int, px: int) -> tuple
         sidecar.write_text(import_sidecar(key), encoding="utf-8", newline="\n")
         files += [png, sidecar]
         names[key] = name
-    return files, {**names, "tile_m": float(spec.style.skin.tile_m), "px": int(px)}
+    # A tile made to turn is turned cell by cell in the game; one that darkens by a known mean has it baked into the far maps.
+    tile = getattr(spec.style.skin, "tile", None)
+    turns = {"turns": True} if getattr(tile, "turnable", False) else {}
+    mean = {"mean": round(float(tile.mean()), 4)} if callable(getattr(tile, "mean", None)) else {}
+    return files, {**names, "tile_m": float(spec.style.skin.tile_m), "px": int(px), **turns, **mean}
 
 
 def _joint(section: Section, shapes: Sequence[col.Shape], centre: np.ndarray) -> np.ndarray:
@@ -374,7 +379,9 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
                        [s.name for s in sections if s.piece == p.name])
         mine = [s for s in sampled if by_name[s.piece.group].piece == p.name]
         piece_ctx = dataclasses.replace(ctx, options={"atlas_px": p.atlas_px, **ctx.options})
-        piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, spec.style.style, piece_ctx, comments,
+        style = spec.style.style if p.band_shrink == 1 else dataclasses.replace(
+            spec.style.style, extra={**spec.style.style.extra, "crease_band_map_shrink": p.band_shrink})
+        piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
                                    low_shrink=LOW_SHRINK, interior=_hall_faces([h for section, h in halls if by_name[section].piece == p.name], piece.frame))
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
@@ -485,6 +492,8 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         faces.append(p.hull.mesh.faces + base)
         base += len(p.hull.mesh.vertices)
     atlases, tile_px = [int(p.hull.mesh_section["atlas_px"]) for p in pieces], int(detail.get("px", 0))
+    bands = [int(p.hull.mesh_section["atlas_px"]) // p.spec.band_shrink for p in pieces
+             if any(s.get("band") for s in p.hull.mesh_section.get("surfaces", []))]
     manifest = build_manifest(
         asset_id=spec.asset_id,
         generator_version=spec.generator_version,
@@ -501,8 +510,8 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
             "chunks": [c["name"] for c in chunks],
             "surface_spacing_m": spacing,
             "dimensions_m": {"length": hp["length_m"], "span": hp["span_m"], "height": hp["height_m"]},
-            "budget": {"class": spec.ship_class, "triangles": triangles, "texture_mb": round(texture_mb(atlases, tile_px), 2),
-                       "texture_mb_low": round(low_set_mb(atlases, tile_px), 2)},
+            "budget": {"class": spec.ship_class, "triangles": triangles, "texture_mb": round(texture_mb(atlases, tile_px, band_px=bands), 2),
+                       "texture_mb_low": round(low_set_mb(atlases, tile_px, band_px=bands), 2)},
             "skin": spec.style.skin.name,
             **({"notes": list(spec.notes)} if spec.notes else {}),
             "far": far_section(at_rest, np.concatenate(faces)),

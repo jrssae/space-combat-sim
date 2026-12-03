@@ -263,13 +263,16 @@ and `test_budgets.py` reads this one and holds the two together.
 | fighter | 40 000 | 1 x 2 048 px | 4 096 px | 32.0 | 10.0 |
 | small_craft | 30 000 | 1 x 2 048 px | as the atlas | 16.0 | 6.0 |
 | cruiser | 60 000 | 1 x 4 096 px | as the atlas | 56.0 | 16.0 |
-| capital | 100 000 | 2 x 4 096 px | as the atlas | 109.3 | 29.3 |
+| capital | 100 000 | 2 x 4 096 px | as the atlas | 122.7 | 42.7 |
 | dreadnought | 150 000 | 4 x 4 096 px | as the atlas | 216.0 | 56.0 |
 
 - **Triangles**: the whole hull, every piece, the same in both texture sets. The importer's levels of detail come on top.
 - **Texture memory** is one texture set on the card as the game imports it: block compressed with mipmaps, half a byte a
   texel for the colour, ORM and glow maps, one for the normal map (53.3 MB a 4 096 px atlas, 13.3 MB a 2 048 px one), plus
   the shared 1 024 px detail tile (2.7 MB, the same in both sets). Only one set is loaded.
+- **Crease band maps** (M10-T68, Q121): a hull whose band the shader cuts carries one BC4 map a piece, half a byte a texel, the
+  same in both sets. The capital row holds one at 4 096 px and one at 2 048 (13.3 MB), raised for the Omega, whose drum takes
+  its map at half size (`PieceSpec.band_shrink`).
 - **High** is the atlas at its full size. **Low** is one mip level down: every map of the set half as wide (2 048 px for
   4 096, 1 024 for 2 048, a fighter's 4 096 px normal map 2 048), about a quarter of the memory; it also keeps the major
   seams alone, as the civilians' low set does. `core/capital.py` writes both (`LOW_SHRINK`); the low set names its own
@@ -658,16 +661,33 @@ sweep (182 to 450 m, every 4 m) means 0.961, the y cuts 0.950, the x cuts by fac
 ### Surface (M10-T68): the Agamemnon pattern and layout
 
 The Agamemnon pattern (Q98, `styles/ea_omega.py` on the shared `styles/patch_skin.PatchSkin`), reworked by Q109 (the maintainer,
-2026-11-29) as satin-matte light grey metal: every plating role painted a neutral, slightly cool grey (hull sRGB 0x5D6A78, panels
-0x545F6E, recesses a near-black 0x1E222A; a shade darker than the first pass, the maintainer), a little bluer than it reads because the key star is warm (in linear light it gives blue
+2026-11-29) as satin-matte grey metal: every plating role painted a neutral, slightly cool grey (hull sRGB 0x45505A, panels
+0x3E4753, recesses a near-black 0x14171E; darkened together by 0.55 in linear light on 2026-12-02 so a lit flank sits at about
+half the name board's brightness on screen, as in the stills, the maintainer: "darken the main skin tone"), a little bluer than it reads because the key star is warm (in linear light it gives blue
 about two thirds of red, which with the old greenish 0x7D807C, its capture darkening and metallic 0.35 made the hull read olive
 brown); metallic 0.25, roughness 0.7 to 0.78 with each big plate's roughness wandering 0.08, so no curved plate shows a broad
-soft highlight. Hard-edged plates at three sizes (26 by 16, 18 by 11 and 9 by 6 m cells, then 4.5 by 3 m chips) step about 9 to
-14 % in value so the mosaic reads at 300 to 1000 m; pits, specks and scratches over it; no seam lines and no relief. A darker
-(0.3 of the paint), rougher band 3 m wide runs along every crease, rim and join between two parts (`crease_band_m`, baked from
-each texel's distance to the nearest such edge, `raster.band_distance`: the shield panels meet at 17 and 33 degrees, under the
-35-degree creases, so the joins carry it; three texels on the hull's 0.9 m atlas, so it reads at mid range and does not alias), in place of the
-old flat-face band paint, whose bands also ran along the plates' triangles and read as diagonal strips across the command section.
+soft highlight. The hull's atlas runs about 0.93 m a texel (the drum's 0.77 m), so it keeps no hard-edged pattern (up close
+it read as blurred blocks; Q109's v4 and v5): its broad tones are soft patches about 12 m across (`mottle` 0.10), smooth at
+that texel. The fine detail is a 16 m tile at 1.6 cm a pixel (`styles/patch_skin.PatchTile`, the surfaces' `world_detail`, laid
+triplanar in the hull's own space) in the manner of the Agamemnon's Grey_Base texture (nothing sampled): a fine grain, mottling
+under a metre, ragged dark chips 2 to 14 cm across (they read at 50 m, as Grey_Base's do), short cracks and hairlines, laid at
+half strength over plates a quarter metre to 3 m across in two fixed darker shades (0.80 over a quarter of the tile, 0.62 over an
+eighth; Grey_Base's span about 0.8 to 1.2 of its median), each edge a crisp one-pixel step (the maintainer, 2026-12-02: "more
+visible plate patches"). The tile holds its whole multiply factor at alpha 1, so the plates keep their depth. Against the weave its period would make at range, the shader
+turns and mirrors each 16 m cell one of eight ways (a hash of the cell; `world_detail.turns`); the tile is made for it: its noise
+runs the same both ways along all four borders and no plate, chip or hairline crosses one. Every seed's tile darkens by its mean on
+the whole (0.84, `world_detail.mean`) and the paint is lifted as much, so the grey reads as approved; the far mesh, without the tile,
+bakes that mean into its maps. No seam lines. A darker
+(0.3 of the paint), rougher band 3 m wide runs along every crease, rim and join between two parts (`crease_band_m`, from each
+texel's distance to the nearest such edge, `raster.band_distance`: the shield panels meet at 17 and 33 degrees, under the
+35-degree creases, so the joins carry it), in place of the old flat-face band paint, whose bands also ran along the plates'
+triangles and read as diagonal strips across the command section. Since v5 a map of its own holds that distance (`<asset>_band.png`,
+the atlas's size, the drum's half, Q121; one channel, BC4, counted in `budget.texture_mb`; the surfaces' `band`) and the hull shader (`hull_edge_band.gdshader`,
+`HullEdgeBandMaterial`, the surfaces' `edge_band`) cuts the band sharp at any range; the far mesh has it baked. An edge behind a
+face (a fitting's buried end) rings nothing on it, and grey the band leaves in a patch under about 6 m across is painted dark
+whole (the maintainer, 2026-12-01: small details take the darker colour; 2026-12-03: "paint more dark"; `crease_band_fill_m`), the grey materials only: the
+patches are found on each flat face in the hull's own space, whichever charts it was cut into, and the distance is lowered just
+under the band's width there rather than stamped, so the cut stays smooth.
 The bay is lined in grey bay metal. Each fitting gets a chart of its own on the atlas (vertices welded, the chart unfolded), so the plates run across it unbroken. Fittings carry the region's paint roles: the red pods
 along the spines' flanks (`pod_red`), the nacelles' rings, the dark recess panels on the arms' end faces. Paint and lamps
 (`parts/ea_omega_marks.py`, after the show's stills and the Agamemnon's layout): the ship's name in black, printed 1.5 times wide
@@ -679,7 +699,9 @@ dorsal mast's, keel mast's and probe's tips (each standing on its tip's collisio
 black and yellow warning stickers (`core/hull_decals.HAZARD`, drawn in code) on the spine's core beside the fore collar and the
 housing; the nacelles' rings in the look's rust paint (the Agamemnon's red-orange engines, toned to the stills). Every mark is
 lifted onto the outermost built face along its normal (`assets/ea_omega._marks_on_faces`, within 8 m, 5 cm proud), so no mark sits
-inside a fitting or floats off a recess. No two pieces of the drawn hull may z-fight (Q109's scan, `core/coplanar.flicker_hits`,
+inside a fitting or floats off a recess. The drawn hull is shaded flat across its hard corners (`core/bleed.split_hard_corners`: boxes
+welded for their charts read as balloons) and leaves out a piece 85 % or more buried in another part's closed surface
+(`core/bleed.buried_pieces`), unless another piece hangs from it. No two pieces of the drawn hull may z-fight (Q109's scan, `core/coplanar.flicker_hits`,
 pieces within 2 cm, facing the same way, overlapping): 481 pairs before, mostly fittings merged into one greeble part, none after
 `assets/ea_omega._no_flicker` (`coplanar.separate_meshes`) sets the smaller piece's face 3 cm back, or a thin one 3 cm proud, a step at a time (21 cm at most; the harness's presence check allows 25 cm).
 

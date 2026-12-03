@@ -186,8 +186,8 @@ def shrink_map(image: np.ndarray, factor: int, key: str) -> np.ndarray:
 def import_sidecar(kind: str, high_quality: bool = False) -> str:
     """Godot's ``.import`` for one map: VRAM compressed with mipmaps; the normal map flagged, the linear maps packed as data.
     ``high_quality`` asks for the better (twice the size) compression, without the colour noise of the usual one."""
-    normal_map = {"albedo": 2, "emissive": 2, "normal": 1, "orm": 2}[kind]
-    channel_pack = {"albedo": 0, "emissive": 0, "normal": 1, "orm": 1}[kind]
+    normal_map = {"albedo": 2, "emissive": 2, "normal": 1, "orm": 2, "band": 2}[kind]
+    channel_pack = {"albedo": 0, "emissive": 0, "normal": 1, "orm": 1, "band": 1}[kind]  # the band's one channel: BC4, 8 bits
     return (
         "[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n\n[params]\n\n"
         f"compress/mode=2\ncompress/high_quality={'true' if high_quality else 'false'}\n"
@@ -309,6 +309,15 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         sidecar.write_text(import_sidecar(key, key in high_quality_keys), encoding="utf-8", newline="\n")
         paths.append(sidecar)
     section = manifest_section(asset_id, parts, packed, [opaque, glass], maps, atlas)
+    if "band" in maps:  # the crease band's field (M10-T68's v5.1): the hull shader cuts the band from it, so its opaque surface names it
+        band = out_dir / f"{asset_id}_band.png"
+        paths.append(write_png(band, np.repeat(maps["band"][..., None], 3, axis=-1) * np.array([1, 0, 0], dtype=np.uint8)))
+        sidecar = Path(str(band) + ".import")
+        sidecar.write_text(import_sidecar("band"), encoding="utf-8", newline="\n")
+        paths.append(sidecar)
+        for surface in section["surfaces"]:
+            if not surface["blend"]:
+                surface["band"] = band.name
     if whole_inside is not None:
         section["interior_file"] = interior_mesh_name(asset_id)
         section["interior_triangles"] = int(whole_inside.sum())
