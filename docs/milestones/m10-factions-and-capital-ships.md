@@ -522,6 +522,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T102 | F | Existing fighters reviewed to the fighter recipe (maintainer, 2026-12-03): the Aurora Starfury, Delta-V raider, Thunderbolt, Frazi, Sentri and Nial scored against `docs/howto-faction-fighter.md` (a baseline % each, no changes), then each failing hull rebuilt to pass with its approved paint kept; the Sky Serpent gets the per-piece fill check it lacks | T91, T97 | Opus | not started |
 | T103 | F | Cockpit views for every vessel (Q125): each flyable hull's cockpit view made right, as the Starfury's is (the only one that passes today); a review per hull with the maintainer first, then fixed hull by hull | T100, T97 | Opus | not started |
 | T104 | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | in progress |
+| T105 | E | Capital drums turned by the native core (maintainer, 2026-12-03): the per-tick turn of every rotating section (`CapitalShip.step_rotors` -> `CapitalRotor.step`, GDScript today) moves into the Rust core with the flight batch, the engine-side drum body only posed from its output; turn angle, near-player collision rule and parity unchanged | T68, T16 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -3314,3 +3315,17 @@ On top of it:
     gates, HUD, settings): 719 tests, 710 passing, 9 pending (slow files), 0 failing. Real renderer (forward_plus, RX 6950 XT):
     free flight and combat_sandbox flown on synthetic key events; screenshot under
     `references/screenshots/M10-T104 keyboard remap/`.
+
+### M10-T105 Capital drums turned by the native core
+
+- **Goal (maintainer, 2026-12-03):** CLAUDE.md's two-language rule puts per-tick work that scales with ship count in the Rust
+  core. A capital's rotating sections (the Omega's drum today) are turned every tick in GDScript (`CapitalShip.step_rotors` ->
+  `CapitalRotor.step`, called by `CapitalFlight` before Jolt's step). Move the turn into the native core with the capital flight
+  batch: the core computes each rotor's angle and pose (one row per rotor, seeded per entity, 1 and 6 threads identical); GDScript
+  only applies the pose to the drum's body and visual at the join, on the main thread.
+- **Keeps:** the visual turn rate and angle; T68's rule that the drum's collision moves only within the full-rate radius (about
+  2 km of the player) and snaps to the visual angle on the way in; the native hit surface that bolts and beams meet; `snap()` on
+  unpark from the low-attention tier.
+- **Done when:** no per-tick rotor maths left in GDScript (a guard test); a Rust unit test of the rotor rows; a GUT test that the
+  drum's pose matches the old path over a 60 Hz run (or a recorded fixture) and the parity recordings in `tests/fixtures/` stay
+  green; a bench before and after with 100 Omegas on a quiet machine (`bench_gate` load flag); the maintainer confirms.
