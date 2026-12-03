@@ -15,7 +15,8 @@ measure the top causes (sim tick, draw calls, the far-mesh swap, collision, shad
 costs, changing nothing without the maintainer's OK. Every reading comes from the run's measured window (``render.window``):
 the Omega's builder once quoted the window's 20 fps beside the opening's 45 for the same run. A run taken while the machine's
 load average was above ``LOAD_MAX`` is noisy and the gate says nothing (exit 2): the same Omega build read 65, 58 and 31 fps
-at load averages 3, 3.5 and 6.6 (T68, 2026-12-03).
+at load averages 3, 3.5 and 6.6 (T68, 2026-12-03). The load is read inside the locks just before Godot starts, once it has
+settled from the run before: the bench's own report reads it after the run, when its own threads count.
 """
 from __future__ import annotations
 
@@ -34,6 +35,10 @@ LOCK = ("scripts/godot_lock.sh", "write", "--gpu", "--bench")
 # X11 and no vsync: on Wayland the compositor capped the mix at 60 fps, which hid the difference.
 WINDOW = ("--display-driver", "x11", "--disable-vsync", "--resolution", "1920x1080", "--audio-driver", "Dummy")
 BENCH = "bench typical 100 30 warmup=10 seed=1"
+SETTLE_S = 120  # waits up to this long, inside the locks, for the last run's own load to fade below the bar
+# Under the locks, before Godot: waits for the load to settle, keeps it in the file named first, then starts the command.
+SAMPLE = ('for i in $(seq ' + str(SETTLE_S // 5) + '); do awk -v m=' + str(LOAD_MAX) +
+          ' \'{exit !($1 <= m)}\' /proc/loadavg && break; sleep 5; done; cat /proc/loadavg > "$0"; exec "$@"')
 
 
 def readings(summary: dict) -> dict[str, float]:
@@ -50,8 +55,9 @@ def collision_shapes(manifest: dict) -> int:
 
 
 def load_average(summary: dict) -> float | None:
-    """The one-minute load average the run recorded, or None when it has none."""
-    text = str(summary.get("machine", {}).get("load_average", "")).split()
+    """The one-minute load average before the run (the gate's own reading), else the one the run recorded; None for neither."""
+    machine = summary.get("machine", {})
+    text = str(machine.get("load_average_before") or machine.get("load_average", "")).split()
     try:
         return float(text[0]) if text else None
     except ValueError:
@@ -67,11 +73,13 @@ def noisy(summary: dict) -> str:
 
 
 def gate_commands(hull_id: str, label: str, godot: str = ".tools/godot/godot") -> dict[str, list[str]]:
-    """The mix's run and the hull's, each under every lock, by run name; their summaries land in reports/perf/<label>/<name>."""
+    """The mix's run and the hull's, each under every lock, by run name; their summaries land in reports/perf/<label>/<name>,
+    and the load before each in reports/perf/<label>/<name>.load."""
     out = {}
     for name, extra in (("mix", ""), ("hull", f" capitals=1 hull={hull_id}")):
         exec_text = f"scenario combat_sandbox; wait 30; {BENCH} label={label}/{name}{extra}; quit"
-        out[name] = [*LOCK, "--", godot, "--path", ".", *WINDOW, "--", f"--console-exec={exec_text}"]
+        out[name] = [*LOCK, "--", "sh", "-c", SAMPLE, f"reports/perf/{label}/{name}.load", godot, "--path", ".", *WINDOW,
+                     "--", f"--console-exec={exec_text}"]
     return out
 
 
@@ -79,12 +87,16 @@ def run(hull_id: str, label: str, root: Path) -> dict[str, dict]:
     """Runs the mix and the hull one after the other in the project at ``root``; their summaries by run name."""
     env = {**os.environ, "SCS_LOCK_LABEL": os.environ.get("SCS_LOCK_LABEL", f"bench_gate {hull_id}")}
     out = {}
+    (root / "reports" / "perf" / label).mkdir(parents=True, exist_ok=True)
     for name, cmd in gate_commands(hull_id, label).items():
         subprocess.run(cmd, cwd=root, env=env, check=True)
         found = sorted((root / "reports" / "perf" / label / name).rglob("summary.json"), key=lambda f: f.stat().st_mtime)
         if not found:
             raise FileNotFoundError(f"no summary for the {name} run under reports/perf/{label}/{name}")
         out[name] = json.loads(found[-1].read_text())
+        before = root / "reports" / "perf" / label / f"{name}.load"
+        if before.exists():
+            out[name].setdefault("machine", {})["load_average_before"] = before.read_text().strip()
     return out
 
 

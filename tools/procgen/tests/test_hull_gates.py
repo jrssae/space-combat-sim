@@ -4,9 +4,13 @@ the bench rule, turrets only on the model's own seats, and rotors that keep all 
 
 from __future__ import annotations
 
+import json
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -138,6 +142,27 @@ class BenchGateTests(unittest.TestCase):
             self.assertIn(f"label=gate/ea_omega/{name}", cmd[-1])
         self.assertIn("capitals=1 hull=ea_omega", runs["hull"][-1])
         self.assertNotIn("hull=", runs["mix"][-1])
+
+    def test_the_load_is_read_before_godot_starts(self) -> None:
+        cmd = bg.gate_commands("ea_omega", "gate/ea_omega")["hull"]
+        sample = cmd.index("sh")
+        self.assertEqual(cmd[sample:sample + 4], ["sh", "-c", bg.SAMPLE, "reports/perf/gate/ea_omega/hull.load"],
+                         "under the locks, before Godot")
+        self.assertLess(sample, cmd.index(".tools/godot/godot"))
+        self.assertIn("/proc/loadavg", bg.SAMPLE)
+
+        def fake_run(argv: list[str], cwd: Path, **_: object) -> None:  # a run whose own report read a busy machine
+            name = argv[-1].split("label=gate/ea_omega/")[1].split()[0].rstrip(";")
+            out = cwd / "reports" / "perf" / "gate" / "ea_omega" / name / "x"
+            out.mkdir(parents=True)
+            (out / "summary.json").write_text(json.dumps(summary(144.0, 6.9, "3.40 2.1 1.0 9/9 9")))
+            (cwd / argv[argv.index("-c") + 2]).write_text("0.60 0.80 1.00 1/1 1\n")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(subprocess, "run", fake_run):
+            runs = bg.run("ea_omega", "gate/ea_omega", Path(tmp))
+        for name, s in runs.items():
+            self.assertEqual(bg.load_average(s), 0.6, f"{name}: the load before the run, not its own")
+            self.assertEqual(bg.noisy(s), "", name)
 
 
 
