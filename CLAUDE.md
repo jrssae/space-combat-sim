@@ -135,6 +135,8 @@ been planned were taken for done.
   `--build-native` rebuilds the library from the staged sources when they touch `native/`), then rebuild the assets whose generators
   you touched there (`cd reports/scratch/<name> && python3 -m tools.procgen build <id> --out assets/generated`), `--import` and test
   with `--path reports/scratch/<name>` (Python tests from inside it). Report the counts from that copy, and `--clean` it after.
+- Scratch copies are 7-10 GB each (maintainer, 2026-12-03: `reports/` reached 269 GB): `--clean` a copy as soon as you no longer
+  need it, and delete any copy under `reports/scratch/` untouched for more than 48 hours (check no process uses it first).
 - Screenshots: every screenshot or captured frame an agent takes, for any request, goes under `references/screenshots/`
   (gitignored) in a subfolder named for the request, e.g. `references/screenshots/T13 Saturn 4 current replacement/`.
   Never `/tmp` or `reports/`, and never commit them. In a worktree, use the main checkout's `references/` so the
