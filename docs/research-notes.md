@@ -72,6 +72,11 @@ GDGS behaviours that shape our pipeline (read from the v3.3.0 source):
 - VRAM in use: `/sys/class/drm/card1/device/mem_info_vram_used` (bytes); total in `mem_info_vram_total`.
 - Headless runs (`--headless`) still have no GDGS backend and a 64 x 64 px viewport; tests that need screen sizes set the
   root window size themselves.
+- **A locked screen stops the window drawing** (M10-T100, 2026-12-03). While the GNOME session is locked
+  (`loginctl show-session <id> -p LockedHint` says yes) the compositor sends the game window no frame events: on Wayland Godot's
+  backend stops drawing for stretches while the game runs on at full rate (`Engine.get_frames_drawn()` stands still, so
+  `screenshot` saves the same stale frame again and again, during cinematics and in plain flight alike), and on X11 (XWayland)
+  every frame waits out vsync and the game crawls at 1 fps. Check the lock before reading a frozen or slow window as a bug.
 
 ## Sharing one machine between agents (2026-11-13, M7)
 

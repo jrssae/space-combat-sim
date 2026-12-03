@@ -3105,6 +3105,12 @@ On top of it:
 - **No refusal for oversize hulls (2026-12-03, Q124):** an oversize hull asking to dock is an expected case, so the bay's dock
   interaction (the HOLD X prompt) and Control's repair offer are simply not offered to it and nothing shows on the HUD; the size
   rule stays, and `dock player` still answers why on the console. `test_launch_by_hull.gd` checks it.
+- **The Wayland frame stall after `dock skip` rechecked (2026-12-03, Q124):** not caused by T100's change, and not by `dock
+  skip`. The same freeze shows on the code before it (`b4d3251f^`, a scratch copy: frozen frames through the docking cinematic and
+  the Cobra launch). A probe of `Engine.get_frames_drawn()` shows the game running at about 130 fps while nothing is drawn, and
+  the frames stopped before `dock player`, in plain chase flight; the GNOME session was locked throughout (`LockedHint=yes`), so
+  the compositor sent the window no frame events, and on X11 (XWayland) the same run crawled at 1 fps. It is the locked screen,
+  not the game (`docs/research-notes.md`, "The maintainer's machine"); an unlocked play-test of the dock and the skip stays (H).
 
 ### M10-T101 Cargo vessels at Babylon 5's cargo bay
 
