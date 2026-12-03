@@ -151,6 +151,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q122 | Minbari beams, the ship list, the Asimov, docking and launch in free flight (2026-12-03) | The maintainer: **the Minbari Flyer and the Nial fire green beams**, not bolts: short beam pulses (about 0.1 s each, an instant-hit lance) at the current shot rate and damage per shot (each hull's damage per second unchanged), **1.5 km** range (T58). **Free flight's ship choice is a scrollable list**, not a row that cycles on press: one shared list on the Free flight page and the pause menu's Change ship page, grouped by faction (civilians, then military, the line-up's order), the turning wireframe of the highlighted ship kept in the right panel (T98). **The Asimov is a civilian**, not an ally capital: a liner that carries craft but has no offensive weapons and no fighter wings, so no wing launch or capital orders in the comms menu (T97). **Launch and docking by hull (T100):** only Starfuries and Thunderbolts launch from the Cobra bays; any other ship that docks in B5's main docking bay launches from the docking bay; a hull too big for the bay (by a size check against the bay's clearance, e.g. the Saturn 8) may not dock. **Free flight starts with the selected ship's launch:** Cobra bay for Starfuries and Thunderbolts, the docking bay for other hulls that fit; a hull too big to launch spawns near the docking sphere, facing the docking bay, out of the traffic lanes. **Cargo vessels** park by the cargo bay and load or unload by holding X in range, abortable at any time (T101). |
 | Q123 | The capital-ship recipe's scope and rules (2026-12-03) | The maintainer, on T99's stage-1 questions: (1) **every big hull**: warships, stations (Babylon 5 and others) and big civilian liners such as the Asimov; a step that does not apply (guns, wings, free flight for a station) is skipped with a note. (2) **A capital in free flight** flies as a turreted civilian (auto turrets plus trigger, Q119), with a chase camera pulled out to the hull's size, spawned near the docking sphere out of the lanes (too big for a bay, Q122), and **the player can launch and order its fighter wings**; no stations in the flyable list. Player-flown capitals and their wing control do not exist yet (`FreeFlightShips` lists only `Ship` hulls; `CapitalOrders`, T77, orders only a selected allied capital): a new task, not yet planned. (3) **Source of truth**: the licensed mesh model when its licence allows, the STL as the second reference, confirmed in the setup interview. (4) **The bench rule is standing**: 15 % lower fps or 2 ms more frame time than the usual 100-ship mix means measure the causes and propose fixes, changing nothing; report the collision shape count. (5) `CLAUDE.md` links the recipe under "Where things are". (6) Stage 2 adds a path-existence test for the doc. (7) The Agamemnon's CC variant stays open (Q118). (8) The independent reviewer is always a separate agent, never the overseer alone. (9) **Stations and other enormous models are sliced** into sections (M7-T19, D72) so the far ones draw at low detail; some capitals may benefit too, decided in the setup interview (T99) |
 | Q124 | Cargo at B5, oversize hulls and the docking-bay launch shots (2026-12-03) | The maintainer, after T100's launch and dock by hull: **no HUD refusal message for oversize hulls** (an oversize hull asking to dock is an expected case, not an error); the **docking-bay launch gets cinematic camera shots** like the Cobra bay launch and the docking-bay docking, if it has none; the Wayland frame stall after `dock skip` is rechecked (T100). **T101:** loading gives the ship a **cargo state** (a mission hook later); a load takes **the same time as the AI traffic's automated cargo-bay visit**; **cargo vessels are the catalogue's `cargo_bay` hulls plus the Brakiri Bokmai**; the key is **the same hold-X action (and its keyboard equivalent) as docking/abort and the hyperspace jump/abort**. Oversize hulls that are not cargo vessels (the Asimov) **wait in a station-keeping area forward of the docking sphere**, out of the traffic lanes and away from the oversize free-flight spawn point, and **unload with shuttles of their faction** (EA crew shuttles for the Asimov). |
+| Q125 | Approvals, the crew shuttle's markings, cockpit views, the left-hand keys (2026-12-03) | The maintainer: **the EA crew shuttle's rebuild and its four waivers are approved** (T97). **The Nial and the Flyer feel good: approved** (their beams, Q122); **the Centauri shuttle is approved, so T58 is done**; **T100 is approved** (its row closes once the open T100 work, the Q124 fixes and the same-angle rule, is pushed and green). **The crew shuttle wears a number and a band colour like a Starfury's livery, taken from its home** (the station or ship it belongs to: Babylon 5's, the Asimov's), its own number from a seed so two shuttles differ; and its triangle count is cut as far as it goes without a visible change (T97). **Every vessel's cockpit view made right; only the Starfury's passes today** (T103). **The left-hand keys remapped** (T104): W/S thrust forward/back, A/D strafe left/right, Space/Left Ctrl ascend/descend, Q/E roll left/right while pitching up, Z/C roll left/right while pitching down, X full stop, Tab the auto-target / select action (the pad's X), T target / select from the menu (the pad's B); fire on the left mouse button only, flight assist on R, comms menu on F; the camera toggle leaves Tab for G. The Starfury's single-pod keys (Q/E main, A/D retro) go; yaw stays on the mouse |
 
 ## The hulls
 
@@ -519,6 +520,8 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T100 | G | Every civilian and fighter flyable in free flight (Q119): the free-flight list grows to every civilian and fighter hull, each one checked and fixed until it starts, flies, fires if armed, respawns and swaps in, with the camera clear of large hulls; a GUT test loops over the list | T98 | Opus | in progress |
 | T101 | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | not started |
 | T102 | F | Existing fighters reviewed to the fighter recipe (maintainer, 2026-12-03): the Aurora Starfury, Delta-V raider, Thunderbolt, Frazi, Sentri and Nial scored against `docs/howto-faction-fighter.md` (a baseline % each, no changes), then each failing hull rebuilt to pass with its approved paint kept; the Sky Serpent gets the per-piece fill check it lacks | T91, T97 | Opus | not started |
+| T103 | F | Cockpit views for every vessel (Q125): each flyable hull's cockpit view made right, as the Starfury's is (the only one that passes today); a review per hull with the maintainer first, then fixed hull by hull | T100, T97 | Opus | not started |
+| T104 | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -530,7 +533,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T55 | F | EA construction tender | T19, T62 | Fable | done |
 | T56 | F | EA mining transport (Q43): the mining variant of T53's generator | T53 | Fable | not started |
 | T57 | F | EA shuttle and EA atmospheric shuttle | T01, T62 | Fable | done |
-| T58 | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | in progress |
+| T58 | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | done |
 | T59 | F | Drazi Firehawk | T19, T62 | Fable | not started |
 | T60 | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | not started |
 | T43 | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | not started |
@@ -3171,4 +3174,56 @@ On top of it:
   - every listed hull passes the recipe or has a waiver the maintainer accepted;
   - this section has a fixed list (per hull, before and after %);
   - the touched tests pass in a `--staged` copy;
+  - the maintainer confirms.
+
+### M10-T103 Cockpit views for every vessel
+
+- **Goal (maintainer, 2026-12-03, Q125):** every vessel the player can fly has a right cockpit view. Only the Starfury's passes today.
+  T97's cockpit fixes (commit 9c273056 and later) only moved eyes clear of the hull and keep the middle of the view open
+  (`tools/procgen/tests/test_cockpit_views.py`). That is a floor, not this task's bar.
+- **Hulls:** every entry in `FreeFlightShips` (`src/game/free_flight_ships.gd`) and any hull added later.
+- **Process:**
+  1. **Review first, no changes.** Capture each hull's cockpit view on the real renderer beside the Starfury's. Score it against a
+     short list agreed with the maintainer before any fix: the eye where a pilot sits; the view through that hull's own windows
+     and frame; the instrument panels and screens the HUD needs, as the Starfury's; nothing glowing or blocking.
+  2. **Fix hull by hull.** A before/after sheet goes to the maintainer before each commit; paint and outer looks are kept.
+     The fighter recipe gets a cockpit step once the bar is agreed (T102 rebuilds the fighters, so share findings with it).
+- **Done when:**
+  - every hull passes the agreed list or has a waiver the maintainer accepted;
+  - `test_cockpit_views.py` (or its successor) guards the list;
+  - the touched tests pass in a `--staged` copy;
+  - the maintainer confirms.
+
+### M10-T104 Left-hand keyboard remap
+
+- **Goal (maintainer, 2026-12-03, Q125):** the default keyboard layout moves the flight keys under the left hand as follows.
+
+  | Keys | Action |
+  |---|---|
+  | W / S | thrust forward / back (both main, both retro) |
+  | A / D | strafe left / right |
+  | Space / Left Ctrl | ascend / descend |
+  | Q / E | roll left / right while pitching up |
+  | Z / C | roll left / right while pitching down |
+  | X | full stop (`brake`, unchanged) |
+  | Tab | the auto-target / select action: what the pad's X does |
+  | T | target / select from the menu: what the pad's B does |
+
+  - **Moved:** fire to the left mouse button only (Space is now ascend), flight assist from T to R, comms menu from Left Ctrl to F,
+    the camera toggle from Tab to G.
+  - **Dropped:** the Starfury's single-pod keys (Q/E one main, A/D one retro). Yaw stays on the mouse.
+  - **Freed:** CapsLock (old roll left), and B if target-next moves to T.
+- **Where:**
+  - `project.godot`'s input map, the default control profile and its validation (`src/input/control_profile.gd`).
+  - The keyboard parity table test (every pad action keeps a keyboard key, tap and hold included).
+  - The tutorial's control checks and their hints (`data/checks/controls.json`).
+  - `docs/playtest.md`'s controls, `docs/architecture.md` 6.1, and `info.md` where it names keys.
+  - The M1 classic profile (`data/controls/m1_classic.cfg`) stays as it is: it is a named profile, not the default.
+  - A player's saved custom profile is kept as saved.
+- **Done when:**
+  - the new defaults fly as listed;
+  - Q/E and Z/C give a banked roll with pitch;
+  - no key does two things in flight;
+  - the parity and control tests pass in a `--staged` copy;
+  - a real-renderer run flies the Starfury on the keyboard;
   - the maintainer confirms.
