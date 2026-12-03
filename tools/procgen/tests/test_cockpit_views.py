@@ -25,8 +25,6 @@ AHEAD_HALF_DEG = 15.0  # the middle of the view, where the pilot aims
 AHEAD_CLEAR_M = 1.0  # no hull this close in the middle of the view: farther off it is the nose, which a pilot does see
 NEARBY_M, NEARBY_SHARE = 3.0, 0.5  # the hull within this reach fills at most this share of the view and of its middle
 FOV_DEG, ASPECT = 75.0, 16.0 / 9.0  # the cockpit camera's vertical field of view, at the captures' aspect
-# Views the hull's own design frames; checked by eye, not by this rule.
-FRAMED = {"ea_construction_tender": "the bubble canopy's frame bars meet ahead of the pilot (the tender's design)"}
 
 
 def free_flight_ships() -> list[str]:
@@ -95,8 +93,6 @@ class CockpitViewTests(unittest.TestCase):
 
     def test_no_hull_by_the_eye_hides_the_view_ahead(self) -> None:
         for ship in free_flight_ships():
-            if ship in FRAMED:
-                continue
             with self.subTest(ship=ship):
                 seen = nearest_seen(ship, AHEAD, AHEAD_CLEAR_M)
                 blocked = int(np.isfinite(seen).sum())

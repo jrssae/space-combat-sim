@@ -41,6 +41,8 @@ TUBE_Z = (17.3, 32.0)
 SHOULDERS = (((4.2, 9.3), (4.2, 8.9)), ((-7.05, -2.3), (-7.5, -2.3)))
 ARM_Y = (7.1, -5.6)  # the two grab arms' axes, on the centre line
 EYE = (0.0, 0.7, 13.6)  # the pilot's eye behind the nose's glass
+CANOPY_FRONT_Z = 11.0  # the canopy frame's front ring: ahead of it one open pane, at least 26 degrees round the pilot's line of sight
+CANOPY_BAR_R = 0.09  # the frame's bars (1.4 cm at the built 8 m)
 
 # The boom: a box lattice from the body out to each pod, drooping a little outboard.
 BOOM_X = (4.0, 27.2)  # its chords' ends: inside the body, at the pod
@@ -102,9 +104,12 @@ def body_pieces(style: Style) -> list[Piece]:
     tip = np.array(NOSE_TIP)
     nose_rings = [hexagon(NOSE[0][1], tip[2] + 0.1, 0.04, tip[:2]), *(hexagon(shape, z) for z, shape in NOSE)]
     nose = faceted(nose_rings, glass, cap_start=frame, cap_end=inside)
-    ribs = [bar(a, b, 0.16, frame, 6) for one, two in zip(nose_rings[:-1], nose_rings[1:], strict=True) for a, b in zip(one, two, strict=True)]
-    ribs += [bar(a, b, 0.16, frame, 6) for ring in nose_rings[1:] for a, b in zip(ring, np.roll(ring, -1, axis=0), strict=True)]
-    ribs.append(ellipsoid(tip - np.array([0.0, 0.0, 0.25]), (0.45, 0.45, 0.45), frame, segments=10, rings=6))
+    # The frame stops at a ring short of the tip, so the pilot looks out through one open front pane (the Starfury's open view,
+    # not its bars).
+    front = nose_rings[0] + (nose_rings[1] - nose_rings[0]) * (CANOPY_FRONT_Z - nose_rings[0][0, 2]) / (nose_rings[1][0, 2] - nose_rings[0][0, 2])
+    framed = [front, *nose_rings[1:]]
+    ribs = [bar(a, b, CANOPY_BAR_R, frame, 6) for one, two in zip(framed[:-1], framed[1:], strict=True) for a, b in zip(one, two, strict=True)]
+    ribs += [bar(a, b, CANOPY_BAR_R, frame, 6) for ring in framed for a, b in zip(ring, np.roll(ring, -1, axis=0), strict=True)]
     mid = [hexagon(NOSE[-1][1], z0), hexagon(HEX, 16.6), hexagon(HEX, cut)]
     case = block((-5.3, -5.6, 17.0), (5.3, 7.3, 32.0), panel)
     tubes = [tube_z(sx * x, y, [(TUBE_Z[0], 0.0), (TUBE_Z[0], TUBE_R - 0.3), (TUBE_Z[0] + 0.3, TUBE_R), (TUBE_Z[1], TUBE_R), (TUBE_Z[1], 0.0)], hull, 18,
