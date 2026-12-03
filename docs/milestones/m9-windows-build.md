@@ -1,4 +1,4 @@
-# Milestone 9: Windows build
+# Milestone 9: Windows build and Linux distributions
 
 > "A second platform." (`docs/roadmap.md`)
 
@@ -11,7 +11,11 @@ by file and line, checked against `af5492c9`). The maintainer answered their que
 **Windows session (2026-11-27, maintainer):** work continues on the RTX 3060 PC (Windows 11, Ryzen 9 5900X), which overrides
 D9.3 for this session: agents build and verify the Windows side locally, with CI as the later confirmation (T09, T10). Rust
 (MSVC), the VS Build Tools, Godot 4.7.2 and `gh` may be installed there; assets are generated on that PC for local use only (D9.1
-stands for CI). The Linux-side tasks (T04, T05, T13) wait for the Linux machine. Agents commit on `m9` and ask before every push.
+stands for CI). The Linux-side tasks (T04, T05, T13, T14, T15) wait for the Linux machine. Agents commit on `m9` and ask before every push.
+
+**Linux distributions (2026-12-03, maintainer):** M9 also checks the Linux release on Arch, CachyOS and Linux Mint, in
+distroboxes on the maintainer's Linux machine (Bazzite 45, glibc 2.44, the RX 6950 XT reference machine; D9.6). T14 creates the
+boxes and T15 runs the release in each. Both run on that machine, not on CI.
 
 Read `CLAUDE.md` first, then only the files a task names. Grep the big docs (`docs/architecture.md`, the M4 and M10 milestone
 files); never read them whole. No agent machine runs Windows: everything Windows-only is proven on GitHub's Windows runner
@@ -23,6 +27,10 @@ The game runs on Windows x86_64 as it does on Linux: the native library built fo
 release zip with the gamepad and the keyboard, Forward+ on Vulkan, `user://` under `%APPDATA%`. CI proves it on every push.
 Linux stays the main platform and does not change: its CI, its release and its recordings stay green, and every later
 milestone keeps both builds green.
+
+The Linux release also runs on the distributions players are likely to use: Arch, CachyOS and Linux Mint, besides the
+Fedora-based machine it is built on. The likely break is the C library: the native library is built on Bazzite against glibc
+2.44, Mint's glibc is older, and a library that needs newer symbols than the system has will not load.
 
 The hard part is parity. The fixtures in `tests/fixtures/parity/` are bit for bit and many are SHA-256 digests of whole
 seeded battles (`ParityFixture.digest`). Rust's `f64::sin` and its kin call the platform C runtime (glibc on Linux, the
@@ -60,6 +68,12 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
   `JPH_DEBUG_RENDERER` and `JPH_DOUBLE_PRECISION`, never `JPH_CROSS_PLATFORM_DETERMINISTIC`; the repo already claims only
   same-machine determinism (`docs/milestones/m4-performance-and-scale.md:1264`, architecture §17.9). A recording that passes
   through Jolt is therefore Linux-only bit-exact.
+- **D9.6 Other Linux distributions are checked in distroboxes.** Arch, CachyOS and Linux Mint run as distrobox containers
+  (podman) on the maintainer's Linux machine, created by one script from images pinned by digest, each with its own home
+  directory so its `user://` and dotfiles stay apart from the host's. A box shares the host's kernel, its `amdgpu` driver,
+  `/dev/dri`, `/dev/input` and the Wayland, X11 and PipeWire sockets, so it tests the distribution's user space (glibc, Mesa's
+  Vulkan driver, SDL's dependencies, the audio client libraries), not its kernel. Each box holds only what a default desktop
+  install of that distribution has, so a missing dependency shows.
 
 ## Scope
 
@@ -70,6 +84,7 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
 - **Scripts:** the test and build scripts under Git Bash on the runner.
 - **Release:** the "Windows release" preset and the zip folder; the renderer driver named in `state render` and the log.
 - **CI:** a Windows job per Q4; the confirmation run.
+- **Linux distributions:** the distroboxes (T14) and the Linux release run in each, with its glibc floor measured (T15).
 - **Docs, the (H) play-test, the close-out.**
 
 ## Out of scope
@@ -83,6 +98,9 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
 - A Windows `performance_cores()` (`native/src/threads.rs:352`): on Windows it falls back to logical cores; results do not
   change (1 against 6 threads), only the default thread count. Documented, not ported.
 - Code signing, an installer, Windows on ARM, macOS.
+- Distribution kernels (CachyOS's kernels, Mint's HWE kernel), NVIDIA's proprietary driver and bare-metal installs: a distrobox
+  shares the host's kernel and GPU (D9.6). Building from source on the other distributions (the setup, asset and test scripts):
+  only the release is checked. Distribution packages (AUR, Flatpak, `.deb`).
 
 ## Design: parity after the switch
 
@@ -113,6 +131,9 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC7 | Renderer: `state render` names the driver (`vulkan` or `d3d12`) and the log warns when the fallback is in use (tests); Vulkan in use on the RTX 3060 PC | A | |
 | AC8 | Docs: `CLAUDE.md`, `docs/architecture.md`, `docs/research-notes.md`, `docs/playtest.md` "M9 acceptance checklist", `docs/third-party.md`, `info.md` and the roadmap row as built | A | |
 | AC9 | (H) On the RTX 3060 PC from the release zip: the tutorial start to finish with the gamepad and again with the keyboard; Vulkan in use; settings persist in `%APPDATA%`; no error in the log; fps noted | H | |
+| AC10 | Distroboxes: `scripts/distrobox_setup.sh` creates `scs-arch`, `scs-cachyos` and `scs-mint` from digest-pinned images, does nothing for a box that exists, and removes them again; the digests, glibc and Mesa versions in `docs/research-notes.md` | A | |
+| AC11 | The Linux release in each box: `release_smoke.sh` exit 0 with no `ERROR:` line; a windowed run under Wayland and one under X11 (XWayland), each with `state render` showing `forward_plus` and `vulkan` on the RX 6950 XT and a screenshot; the release's glibc floor (the highest `GLIBC_` version its binaries need) at or below Mint's | A | |
+| AC12 | (H) In each box: the tutorial's opening with the gamepad, sound heard, a changed setting kept after a restart | H | |
 
 ## Verified fine
 
@@ -152,6 +173,14 @@ Only a Windows machine settles these; T10 (confirm on the runner) or T12 (the pl
   `m9` is the manual trigger.
 - **M10 after M9:** new kernels on `m10` written with std trig will fail T04's guard once `m10` takes M9 from `main`, and fixtures
   re-recorded on `m10` collide with T04's re-record; `m10` resolves both when it merges `main` after M9.
+- **The glibc floor on Mint:** `libscs_native.so` built on Bazzite (glibc 2.44) may need symbols newer than Mint's glibc (2.39 on
+  Mint 22, Ubuntu 24.04); the game then refuses the library at start. Godot's own templates are built against an old glibc. If
+  T15 finds the floor too high, a new task builds the release's native library against the oldest box's glibc (inside the Mint
+  box, or with `cargo-zigbuild`); the dev build stays on the host.
+- **The images:** CachyOS publishes `x86-64` and `x86-64-v3` images, and Mint's come from the `linuxmintd` account on Docker Hub;
+  T14 confirms each works under distrobox 1.8 and records the choice.
+- **X11 on Mint:** Mint's default Cinnamon session is X11 and the host runs Wayland, so the X11 run goes through XWayland, close
+  to a native X server but not the same. `project.godot` asks for the Wayland driver, so the X11 run is the fallback path.
 - **The plan's counts were taken on `af5492c9` (M10):** T04's call-site list and the Design table name M10-only files
   (`capital_helm_parity`, `beam_landing_parity`, the capital, beam and mine kernels). T04 and T05 recount them on `main` first.
 
@@ -172,6 +201,9 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **Native changes** keep the parity recordings green on Linux; T04's re-record is the only one, with its README section. No
   GDScript fallback, no switch back to the C runtime's maths.
 - **Merges (Q7, revised).** `m9` is based on `main`; no `m10` merges. M9 merges to `main` once accepted.
+- **Distroboxes (T14, T15)** run on the maintainer's Linux machine only. Godot in a box is locked from the host:
+  `SCS_LOCK_LABEL=M9-T15 scripts/godot_lock.sh read --gpu distrobox enter scs-arch -- ...`. Screenshots go to
+  `references/screenshots/M9-T15 distros/`, logs to `reports/distro/`. A box is never removed or recreated without asking.
 - **Models.** Sonnet for mechanical script and doc work; Opus for the `libm` and parity work (T04, T05), the CI job and the
   Windows diagnosis. High effort, never max.
 - **One working copy** on branch `m9` in its worktree (`/media/bonnet/Code/space-combat-sim-m9`), no task branches; locks as
@@ -196,6 +228,8 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T10 | Confirm on the Windows runner: `maths_golden`, the exact classes, the Windows mode, the full GUT run once | T04, T05, T09 | Opus | Windows runner | AC2, AC3, AC5; the open checks answered in `docs/research-notes.md` | not started |
 | T11 | Docs: `CLAUDE.md`, architecture, research notes, the playtest checklist, third-party, `info.md` | T10 | Sonnet | - | AC8 except the roadmap row | not started |
 | T12 | (H) Play-test on the RTX 3060 PC: the tutorial with the gamepad and the keyboard (Q6) | T10, T11 | maintainer | RTX 3060 PC | AC9 | not started |
+| T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | not started |
+| T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7 | all | controller | Linux | AC4; the maintainer accepts | not started |
 
 ### M9-T01 Repo plumbing
@@ -367,7 +401,9 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   release build), the baseline-x86-64 maths line, D9.1 to D9.5.
 - **`docs/research-notes.md`:** the Windows editor hash, the template names, the runner's answers (T10), D9.5.
 - **`docs/playtest.md`:** "M9 acceptance checklist" with a Windows section (the zip, `%APPDATA%`, `platform:Windows` lines in
-  `user://gamecontrollerdb.txt`, `user://` screenshot paths, the driver in `state render`); the Linux-only tools marked.
+  `user://gamecontrollerdb.txt`, `user://` screenshot paths, the driver in `state render`) and a Linux distributions section (AC12:
+  entering each box, the release path inside it); the Linux-only tools marked.
+- **`CLAUDE.md`'s commands:** `scripts/distrobox_setup.sh` and `scripts/distro_smoke.sh`.
 - **`docs/third-party.md`:** `libm` (T04), the Windows templates (`:45` says Linux only). **`info.md`:** `state render`.
 - **Done when:** AC8 but the roadmap row (T13).
 
@@ -380,6 +416,39 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 
 ### M9-T13 Close-out
 
-- **Steps:** the standard suite on Linux once (AC4) and the Linux release built and smoked; the roadmap row as built; this file's
+- **Steps:** the standard suite on Linux once (AC4) and the Linux release built and smoked, also in the three boxes
+  (`distro_smoke.sh all`, AC11 on the merge candidate); the roadmap row as built; this file's
   status line and every row; acceptance asked of the maintainer; then, per Q7 (revised), `m9` merges to `main`.
 - **Done when:** AC4; the maintainer accepts.
+
+### M9-T14 Distroboxes for Arch, CachyOS and Linux Mint
+
+- **Script** `scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]`: makes `scs-arch`, `scs-cachyos` and
+  `scs-mint` with `distrobox create --image <image>@sha256:<digest> --home ~/.local/share/scs-distrobox/<box> --yes`. `create`
+  leaves an existing box alone; `remove` asks unless given `--yes`. Linux only; it refuses with a message when `distrobox` or
+  `podman` is missing.
+- **Images:** `docker.io/library/archlinux`; CachyOS's own image on Docker Hub (`cachyos/cachyos`, or its `-v3` variant if the
+  host CPU supports x86-64-v3, as most CachyOS installs do); the current Linux Mint from `docker.io/linuxmintd` (22.x on Ubuntu
+  24.04, or newer if released). Digests taken once and written into the script and `docs/research-notes.md`, with each image's
+  glibc and Mesa versions.
+- **Packages:** only what the distribution's default desktop install carries for a game: Mesa's Vulkan driver for AMD and the
+  Vulkan loader, the X11 and Wayland client libraries, the PipeWire or PulseAudio client; plus `vulkan-tools` and `binutils`
+  (for `objdump`) as test tools. One list per box in the script, each package with a short reason.
+- **Checks:** in each box `vulkaninfo --summary` names the RX 6950 XT on RADV; the pad shows under `/dev/input`; `pactl info`
+  reaches the host's audio server.
+- **Done when:** AC10; the checks recorded in `docs/research-notes.md`.
+
+### M9-T15 The Linux release on Arch, CachyOS and Linux Mint
+
+- **Build:** the Linux release from `scripts/build_release.sh` on the host, from a commit with T04's library. The boxes read
+  it from a read-only `--volume` mount, never from the shared checkout's `bin/`.
+- **Script** `scripts/distro_smoke.sh [arch|cachyos|mint|all]`, run on the host: per box, `release_smoke.sh` inside it; a
+  windowed run with `--display-driver wayland` and one with `--display-driver x11`, each with `--console-exec="wait 10; state
+  render; state joypads; screenshot ...; quit"`; output kept under `reports/distro/<box>/`. One Godot lock per run, taken on
+  the host.
+- **glibc floor:** `objdump -T` over the release's binaries (the game executable and `libscs_native.so`) for the highest
+  `GLIBC_` symbol version, against each box's `ldd --version`. Above Mint's, the run stops there and a new task joins the table
+  (Risks).
+- **Results:** a table in `docs/research-notes.md` (box, image digest, glibc, Mesa, driver, fps from `state render`, smoke
+  result, pad, findings), and the boxes in `docs/playtest.md`'s M9 checklist for AC12.
+- **Done when:** AC11; AC12 asked of the maintainer.
