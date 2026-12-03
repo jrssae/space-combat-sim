@@ -1,7 +1,7 @@
 // The core's shell around the defensive turrets (M5-T21, D61): mounts bound to their ships' rows, the attacker memory,
 // the main-thread step (aim, fire gate, shot as an owned bolt row) and the picks handed over at the AI job's join. Every
 // engine type stays here; the maths is `turret_kernels`, engine-free.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use godot::prelude::*;
@@ -66,6 +66,11 @@ pub struct TurretState {
     pulse_hits: Vec<PulseHit>,
     // Pulses the batteries fired (a readout).
     grid_pulses: i64,
+    /// The player's trigger over its own turrets (M10-T100): its ship's body, the body it holds the trigger on. Empty for every
+    /// AI ship, so their turrets fire as they pick.
+    focus: HashMap<i64, i64>,
+    // What each slot aimed at in the latest step, its pick or the focus (a readout; 0 for nothing).
+    aimed: Vec<i64>,
 }
 
 /// What the batteries did in a tick (M7-T41): the pulses fired (slot, muzzle, bolt id, barrel) and the projectiles they met (slot of
@@ -118,6 +123,21 @@ impl ScsSimCore {
                 t.memory.note_provoked(victim, shooter, t.provoked_now_s);
             }
         }
+    }
+
+    // Whether mount `s` (on row `own`, frame `f`, aiming from `at`) can bear on the player's focus: alive, in its arc and range,
+    // its own hull clear of the line (Q33).
+    fn focus_bears(&self, m: &Mounts, s: usize, own: usize, f: &tk::Frame, at: &tk::Frame, focus: i64) -> bool {
+        let Some(fr) = tk::usable_row(&self.rows, self.row_for_kernel(focus)) else {
+            return false;
+        };
+        let target_at = self.rows.positions[fr];
+        if !tk::bears(at, m.min_elevation[s], m.gun[s].range_m, target_at) {
+            return false;
+        }
+        let from = add(f.pivot, scale(f.up, m.line_lift(s) as f32));
+        let own_hull = self.turrets.hulls.of(m.body[s]);
+        !tk::line_blocked(&self.rows.bases[own], self.rows.positions[own], from, target_at, own_hull)
     }
 }
 
@@ -512,6 +532,23 @@ impl ScsSimCore {
         self.turrets.stride as i64
     }
 
+    /// The player holds the trigger on `target_id` (a body) from ship `body_id` (M10-T100): each of the ship's turrets that can
+    /// bear on it fires at it, the rest keep their own pick. 0 lets go.
+    #[func]
+    fn set_turret_focus(&mut self, body_id: i64, target_id: i64) {
+        if target_id == 0 || target_id == body_id {
+            self.turrets.focus.remove(&body_id);
+        } else {
+            self.turrets.focus.insert(body_id, target_id);
+        }
+    }
+
+    /// The body ship `body_id`'s trigger is held on, 0 for none.
+    #[func]
+    fn turret_focus(&self, body_id: i64) -> i64 {
+        self.turrets.focus.get(&body_id).copied().unwrap_or(0)
+    }
+
     /// Turrets mounted now.
     #[func]
     fn turret_count(&self) -> i64 {
@@ -530,6 +567,7 @@ impl ScsSimCore {
         out.set("azimuth", m.azimuth[s]);
         out.set("elevation", m.elevation[s]);
         out.set("target", m.target[s]);
+        out.set("aimed_at", self.turrets.aimed.get(s).copied().unwrap_or(0));
         out.set("ready_at", m.ready_at[s]);
         out.set("shots", m.shots[s]);
         out.set("stamp", i64::from(m.stamp[s]));
@@ -571,12 +609,20 @@ impl ScsSimCore {
         let mut surface_rows = std::mem::take(&mut self.turrets.surface_rows);
         self.grid_surface_rows(&mut surface_rows);
         let mut m = std::mem::take(&mut self.turrets.mounts);
+        let mut aimed = std::mem::take(&mut self.turrets.aimed);
+        aimed.clear();
+        aimed.resize(m.taken.len(), 0);
+        let focusing = !self.turrets.focus.is_empty();
         for s in 0..m.taken.len() {
-            if !m.taken[s] || !m.live[s] || m.out[s] || m.target[s] == 0 || m.kind[s] == MOUNT_INTERCEPTOR {
+            if !m.taken[s] || !m.live[s] || m.out[s] || m.kind[s] == MOUNT_INTERCEPTOR {
                 continue;
             }
             let body = m.body[s];
             let grid = m.kind[s] != MOUNT_TURRET;
+            let focus = if focusing && !grid { self.turrets.focus.get(&body).copied().unwrap_or(0) } else { 0 };
+            if m.target[s] == 0 && focus == 0 {
+                continue;
+            }
             if grid && self.turrets.latch.is_off(m.faction_ix[s]) {
                 m.target[s] = 0;  // a pick made before the grid went off
                 continue;
@@ -585,12 +631,6 @@ impl ScsSimCore {
             let Some(own) = (if grid { gk::firing_row(&self.rows, row) } else { tk::firing_row(&self.rows, row) }) else {
                 continue;
             };
-            let Some(tr) = tk::usable_row(&self.rows, self.row_for_kernel(m.target[s])) else {
-                continue;
-            };
-            if self.rows.body_ids[tr] == body {
-                continue;
-            }
             let f = tk::frame(
                 &self.rows.bases[own],
                 self.rows.positions[own],
@@ -600,6 +640,18 @@ impl ScsSimCore {
             );
             // A raised gun leads, gates and fires from its trunnion, so its shot runs down the line it aimed.
             let at = tk::raised(&f, m.lift_m[s]);
+            // The player's held trigger takes every turret that can bear; the rest keep their own pick.
+            let target = if focus != 0 && self.focus_bears(&m, s, own, &f, &at, focus) { focus } else { m.target[s] };
+            if target == 0 {
+                continue;
+            }
+            let Some(tr) = tk::usable_row(&self.rows, self.row_for_kernel(target)) else {
+                continue;
+            };
+            if self.rows.body_ids[tr] == body {
+                continue;
+            }
+            aimed[s] = target;
             // A drum's gun moves with the skin under it: its bolts and its lead take that speed.
             let ship_velocity = if grid {
                 gk::mount_velocity(&self.rows, own, at.pivot)
@@ -678,6 +730,7 @@ impl ScsSimCore {
         starts.extend_from_slice(&i.shot_starts);
         ids.extend_from_slice(&i.shot_ids);
         self.turrets.mounts = m;
+        self.turrets.aimed = aimed;
         self.turrets.surface_rows = surface_rows;
         self.turrets.shots_total += slots.len() as i64;
         self.turrets.step_us = started.elapsed().as_micros() as i64;

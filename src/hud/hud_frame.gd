@@ -94,6 +94,8 @@ var own_zones: PackedFloat32Array = PackedFloat32Array()
 var target_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var target_zones: PackedFloat32Array = PackedFloat32Array()
 var charge_fraction: float = 1.0
+## False: the hull has nothing the trigger fires, so no charge bar (M10-T100).
+var armed: bool = true
 var fire_mode: String = ""
 ## The running-lights indicator (M3-T27): its text; `running_lights_dark` when off.
 var running_lights_text: String = ""

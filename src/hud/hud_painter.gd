@@ -89,7 +89,7 @@ func paint(f: HudFrame, surface: HudSurface) -> void:
 	if items.has(HudSurface.FUEL_BAR) and not f.fuel_unlimited:
 		_bar(surface.fuel_rect, f.fuel_fraction, LINE_COLOR, w)
 		_text("FUEL", surface.fuel_rect.position + Vector2(0.0, -6.0 * s), 14.0 * s, LINE_COLOR)
-	if items.has(HudSurface.CHARGE_BAR):
+	if items.has(HudSurface.CHARGE_BAR) and f.armed:
 		if surface.charge_vertical:
 			_draw_vertical_charge(f, surface, s, w)
 		else:

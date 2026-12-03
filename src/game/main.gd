@@ -61,6 +61,8 @@ var mission: MissionRunner = null
 ## The bars of a cinematic, and the filter that takes the ship out of the player's hands during one (M5-T08, D55).
 var letterbox: Letterbox = null
 var control_lock: ControlLock = ControlLock.new()
+## The player's trigger over the turrets of a turreted hull (M10-T100 follow-up).
+var turret_focus: TurretFocus = TurretFocus.new()
 var combatant: Combatant = null
 var ship: Ship = null
 var thrusters: ThrusterVisuals = null
@@ -440,6 +442,8 @@ func _physics_process(delta: float) -> void:
 	if not get_tree().paused and player_alive:
 		combatant.apply_commands(pc.flight, pc.combat)
 	if not get_tree().paused:
+		turret_focus.step(combatant, pc.combat.fire and player_alive, SimCore.for_tree(get_tree()))
+	if not get_tree().paused:
 		camera_rig.set_look(delta, pc.ui.look_active, pc.ui.look_stick, pc.ui.look_mouse_px)
 	_handle_ui(pc.ui)
 	if pc.ui.comms_open:
@@ -798,6 +802,7 @@ func _build_hud_input() -> HudInput:
 	input.fuel_fraction = tank.fraction()
 	input.fuel_unlimited = tank.unlimited
 	input.charge_fraction = cannon.charge_fraction()
+	input.armed = player_armed()
 	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
 	input.target = ship.targeting.selected_readout()
 	input.target_unknown = input.target != null and not ship.targeting.selection_identified
@@ -1034,6 +1039,12 @@ func adopt_player(next: Combatant, type: StringName) -> void:
 ## The hull the player flies now: the scenario's `player.type`, the request's ship, or the last change of ship.
 func player_type() -> StringName:
 	return _player_type
+
+
+## Whether the trigger does anything in the hull the player flies: a gun of its own or turrets it directs (M10-T100). The HUD
+## hides the charge bar otherwise.
+func player_armed() -> bool:
+	return combatant != null and ship != null and (not ship.get_muzzles().is_empty() or not combatant.turrets.is_empty())
 
 
 func _spawn_props(props: Array) -> void:

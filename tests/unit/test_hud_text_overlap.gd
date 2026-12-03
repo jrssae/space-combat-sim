@@ -157,3 +157,19 @@ func test_a_long_roster_tag_stops_short_of_the_charge_bar() -> void:
 			rows += 1
 			assert_lte((box["rect"] as Rect2).end.x, surface.charge_rect.position.x, "%s ends before the bar" % box["text"])
 	assert_eq(rows, ROSTER_TAGS.size())
+
+
+## An unarmed hull has nothing for the trigger to charge (M10-T100): no charge bar on the chase view or the cockpit's right screen.
+func test_an_unarmed_hull_shows_no_charge_bar() -> void:
+	for armed: bool in [true, false]:
+		for cockpit: bool in [false, true]:
+			var input: HudInput = _hud_input(VIEWS[0], cockpit)
+			input.armed = armed
+			var frame: HudFrame = HudLayout.compute(input)
+			var surface: HudSurface = frame.screens[&"right"] if cockpit else frame
+			var captions: int = 0
+			for box: Dictionary in await _painted(frame, surface):
+				if String(box["text"]).begins_with("CHARGE"):
+					captions += 1
+			assert_eq(captions, 1 if armed else 0, "%s, %s: the charge bar %s" % ["cockpit" if cockpit else "chase view",
+					"armed" if armed else "unarmed", "shows" if armed else "is hidden"])
