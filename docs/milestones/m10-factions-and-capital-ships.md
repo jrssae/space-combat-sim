@@ -892,6 +892,19 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   parity re-recorded once). Capital class row raised to 122.7 / 42.7 MB for the two band maps (Q121). Reviewed at each round
   by an independent reviewer; sheets under `references/screenshots/M10-T68 Omega review/skin/` (`before_after_v5_1.png` to
   `v5_3/before_after_v5_3.png`).
+- **Recipe audit and play copy (2026-12-03; awaiting the maintainer's confirmation).** The maintainer saw the old Omega in the
+  ship showcase: every skin round had been built in scratch copies, so the main checkout still held the 2026-11-24 build. It was
+  refreshed with the capitals the shared-code changes touch (Hyperion, Nova, Asimov, the test cruiser, the raider carrier) and
+  checked in the showcase in the real renderer; both recipes gained the step (copy the reviewed build into the play copy).
+  Audited against `docs/howto-capital-ship.md`: setup, reference and licence, look sheet, spec, build, surface rules, harness
+  (13 of 13), review and commit done. The final flicker pass, run on the imported meshes, found 20 pairs at LOD0 and LOD1 (the
+  drum rim's strips exactly 2 cm from the plates under them, fighting in single precision): the z-fighting pass keeps 5 mm more
+  (`FLICKER_MARGIN_M`, parity re-recorded) and LOD0 to LOD3 and the far mesh read 0. Six-view sheet with close-ups at 50 m,
+  300 m and 1.5 km: `references/screenshots/M10-T68 Omega review/sheet_v5_3/`. Bench (typical 100, X11 without vsync): the mix
+  183 fps, 100 Omegas 48 fps (frame 19.8 ms; tick 9.3 ms, of it flight 5.3 and physics 1.6; GPU 2.6 ms; 310 draws; 383
+  collision shapes a hull), worse by the gate, so causes go to the maintainer and nothing changed. Open with the maintainer:
+  slicing (1.7 km, unsliced), the Python test's 9.7 min against the recipe's 5, the Agamemnon's licence variant (Q118); free
+  flight blocked (no player-flown capitals yet).
 
 ### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
 

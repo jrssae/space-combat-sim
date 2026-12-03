@@ -35,7 +35,9 @@ paths, tables and exemptions in a thin script (the Omega's `tools/refview/omega_
 9. Builder stops before committing; independent review; one sheet to the maintainer (section 9).
 10. Final flicker pass on every LOD, fixed to 0 (section 10).
 11. Add the ship to free flight and fly it there (section 11).
-12. Commit from a `--staged` copy, catalogue page regenerated, CI green (section 12).
+12. Commit from a `--staged` copy, catalogue page regenerated, CI green; then refresh the play copy: copy the reviewed build
+    into the main checkout, import, native library if stale, the showcase checked in the real renderer, and only then clean
+    the scratch copy (section 12).
 13. Complete only with the maintainer's OK (section 13).
 
 ## 1. Setup interview
@@ -335,6 +337,19 @@ and the ship waits for it, or the maintainer waives the step.
 - **CI green:** the maintainer gets an email for every red run. The overseer pushes, checks `gh run list --branch <branch>`
   and holds further pushes while CI is red.
 - Commit subjects start with the task id. Do not push unless asked.
+- **Refresh the play copy after the commit.** A scratch copy builds the hull for its review and tests only; the maintainer
+  plays the main checkout, whose `assets/generated/` keeps the old build until it is replaced there.
+  1. **Keep the approved scratch copy until after the commit.**
+  2. Then, under the write lock, **copy its built models** into the main checkout's `assets/generated/`: the hull, plus any
+     other hull whose output the commit's shared-code changes altered. Rebuild in the main checkout
+     (`python3 -m tools.procgen build <id> --out assets/generated`) only when no reviewed copy exists.
+  3. `--import`; rebuild `bin/libscs_native.so` (`scripts/build_native.sh`) if it is older than the last commit under `native/`.
+  4. Look at the ship in `play ship_showcase` in the real renderer and keep the shot under
+     `references/screenshots/<task> .../showcase/`.
+  5. Only then `--clean` the scratch copy.
+
+  Why: a copy is fast and byte for byte what was reviewed (the generators are deterministic). T68's skin rounds v4 to v5.3
+  were all built in scratch copies, so the showcase still showed the Omega of 2026-11-24 after v5.3 was committed (2026-12-03).
 
 ## 13. Completion only with the maintainer's OK
 

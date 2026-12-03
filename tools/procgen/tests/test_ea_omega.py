@@ -414,10 +414,12 @@ class OmegaSkinTests(unittest.TestCase):
 
     def test_no_two_pieces_can_flicker(self) -> None:
         """M10-T68's z-fighting scan: no two pieces of the drawn hull (within a part or across parts) face the same way within 2 cm
-        of each other over an overlap (481 such pairs before the scan, mostly fittings merged into one greeble part)."""
-        from tools.procgen.core.coplanar import flicker_hits  # noqa: PLC0415
+        of each other over an overlap (481 such pairs before the scan, mostly fittings merged into one greeble part), with a margin
+        for the game's single-precision meshes (the drum rim's strips sat exactly 2 cm apart and fought once imported)."""
+        from tools.procgen.core.coplanar import FLICKER_GAP_M, flicker_hits  # noqa: PLC0415
 
-        hits = flicker_hits([(m.name, m.part.mesh) for m in cp.with_twins(eo.modules())], pieces=True)
+        hits = flicker_hits([(m.name, m.part.mesh) for m in cp.with_twins(eo.modules())], gap_m=FLICKER_GAP_M + eo.FLICKER_MARGIN_M,
+                            pieces=True)
         self.assertEqual([(h.first, h.second, h.area, h.at) for h in hits], [])
 
     def test_the_emblem_is_painted_on_the_panel_itself(self) -> None:

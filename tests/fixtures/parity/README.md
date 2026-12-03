@@ -141,3 +141,8 @@ tick record changed.
 **M10-T68 re-recorded both again for the bleed-through pass (Q109's v4)**: three pieces buried in other parts are left out, so a
 few beam and blast points meet the hull a little differently; the counts are as before (beams 1 171 hits, 19 events; blasts 142,
 138 hits, 131 events), the tick by tick records changed. Recorded on freshly generated assets, every case run again.
+
+**M10-T68 re-recorded both again for the final flicker pass (2026-12-03)**: the drum rim's strips sat exactly 2 cm from the
+plates under them and fought once imported in single precision, so the Omega's z-fighting pass now keeps 5 mm more
+(`ea_omega.FLICKER_MARGIN_M`) and a few rim faces moved 3 cm. The counts are as before (beams 1 171 hits, 19 events; blasts 142,
+138 hits, 131 events); the end states changed. Recorded on freshly generated assets, every case run again.

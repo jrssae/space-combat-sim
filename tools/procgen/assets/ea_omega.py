@@ -349,10 +349,13 @@ def _flat_corners(modules: list[cp.Module]) -> list[cp.Module]:
     return out
 
 
+FLICKER_MARGIN_M = 0.005  # the game's meshes are single precision: a pair left just 2 cm apart at the drum's rim read as fighting
+
+
 def _no_flicker(modules: list[cp.Module]) -> list[cp.Module]:
     """``modules`` with no two pieces left to z-fight, within a part or across parts (M10-T68's scan: fittings merged into one
     greeble part were never checked against each other; ``core/coplanar.separate_meshes``)."""
-    meshes = coplanar.separate_meshes([m.part.mesh for m in modules])
+    meshes = coplanar.separate_meshes([m.part.mesh for m in modules], gap_m=coplanar.FLICKER_GAP_M + FLICKER_MARGIN_M)
     return [m if mesh is m.part.mesh else dataclasses.replace(m, part=dataclasses.replace(m.part, mesh=mesh)) for m, mesh in zip(modules, meshes, strict=True)]
 
 

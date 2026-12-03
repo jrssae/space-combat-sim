@@ -84,6 +84,15 @@ reversed Sky Serpent (Q112).
    with the change): the page lists each hull's size, mass and guns from the built assets, and
    `test_ship_catalog_doc.gd` fails in CI while it is stale (the Flyer's rebuild left it 0.1 m wide of the build and turned three
    runs red, T97).
+   **After every commit, refresh the play copy** (as the capital recipe, `docs/howto-capital-ship.md` section 12, "Refresh the
+   play copy"): a scratch copy builds the hull for its review and tests only, and the maintainer plays the main checkout.
+   **Keep the approved scratch copy until after the commit.** Then, under the write lock, **copy its built models** into the
+   main checkout's `assets/generated/`: the hull, plus any other hull whose output the commit's shared-code changes altered;
+   rebuild there (`python3 -m tools.procgen build <id> --out assets/generated`) only when no reviewed copy exists. Then
+   `--import`, rebuild `bin/libscs_native.so` (`scripts/build_native.sh`) if it is older than the last commit under `native/`,
+   and look at the fighter in its faction's row of `play ship_showcase` in the real renderer. Only then `--clean` the scratch
+   copy. Why: a copy is fast and byte for byte what was reviewed (the generators are deterministic); scratch builds left the
+   play copy stale (the showcase showed the Omega of 2026-11-24 after its v5.3 skin was committed, T68).
 5. **Visual comparison sheet** under `references/screenshots/<task> <ship>/compare_visual/`, debug overlay off: the build's
    views (`scripts/model_sheet.sh`) beside show stills and the STL's renders. Keep the stills in `reports/refs/<id>/web/`
    (gitignored), or use the maintainer's in `references/ship references/<id>/`. **Compare colours against stills of that fighter
@@ -167,6 +176,10 @@ scripts/godot_lock.sh read --gpu -- scripts/model_sheet.sh <out_dir> <shot> ...
 scripts/gen_ship_catalog.sh
 # verify a commit against HEAD plus staged changes only
 scripts/scratch_project.sh t40 --staged      # then --import and test with --path reports/scratch/t40; --clean t40 after
+# after the commit, refresh the play copy in the main checkout (step 4): copy the reviewed build, import, check the showcase
+scripts/godot_lock.sh write -- cp -a reports/scratch/t40/assets/generated/drazi_sky_serpent/. assets/generated/drazi_sky_serpent/
+scripts/godot_lock.sh write -- scripts/build_native.sh       # only if bin/libscs_native.so is older than the last native/ commit
+scripts/godot_lock.sh write -- .tools/godot/godot --headless --path . --import
 ```
 
 **The balance harnesses** (`tools/balance/`) are GUT scripts outside `res://tests`, so the normal suite never runs them. Each
