@@ -2914,7 +2914,7 @@ On top of it:
 - **Licence (Q118, 2026-12-02):** a measured table and the hull built from it keep the STL's licence (CC BY-NC-SA 4.0 for the Thingiverse
   models), not the code's GPL-3.0: each table carries a `"_licence"` key from its measure script and a row in `docs/third-party.md`
   ("Reference-derived data"); `LICENSE` notes the split above the GPL text. Labelled so far: the Omega's 11 tables, the Sky Serpent's,
-  the Flyer's and the Centauri shuttle's; the builds are byte-identical with and without the key.
+  the Flyer's, the Centauri shuttle's and the EA crew shuttle's; the builds are byte-identical with and without the key.
 - **Fixed list:**
   - `minbari_flyer` (2026-12-02): 77 of 77 sections, silhouettes 0.991 / 0.997 / 0.980, checklist 100 %, five waivers accepted.
   - `centauri_shuttle` (2026-12-03): 35 % (review, 2026-12-02) to: silhouettes 0.997 / 0.994 / 0.991, 63 of 64 sections, checklist
@@ -2926,6 +2926,17 @@ On top of it:
     the window the new deck's back wall filled the lower half of the view (`test_cockpit_views.py`). `docs/assets-civilian.md`, "Centauri
     shuttle: the rebuild". Sheets:
     `references/screenshots/M10-T97 civilian rebuild/centauri_shuttle/`.
+  - `ea_shuttle` (2026-12-03): 65 % (review, 2026-12-02) to 100 % with the waivers (93 % read plain): silhouettes 0.999 / 0.998 /
+    0.996 (were 0.984 / 0.984 / 0.971), 44 of 44 section planes as `SHUTTLE_SECTION_PLANES` reads them and 37 of 44 read plain (were 29
+    and 24), per-piece fill 279 of 282 with 3 waived by name (was 69), 28 651 triangles (was 1 456), texel 4.48 cm (`TEXEL_M` 0.05, as
+    the Flyer's). Measured into `parts/ea_shuttle_data.json` as stacks of slabs (`tools/refview/ea_shuttle_measure.py`, `parts/slabs.py`;
+    `"_licence"` CC BY-NC-SA 4.0, credited in `docs/third-party.md`, Thingiverse link TBD). The maintainer approved it on 2026-12-03
+    (Q125): the look and four waivers (seven stern planes read `closed` or by `outline`, the reference's side rails and manifolds being
+    open shells; per-piece fill of the two upper stern side rails (0.77) and a 0.1 m nose plate (0.87); the texel up to 0.05; the lean
+    mesh within 3 cm). Babylon 5's bay clearance 9.39 m centred and 7.22 m off by 2 m and 2 degrees (was 9.48 and 7.45; the test's 9.0
+    and 7.0 unchanged). Hit boxes 65 to 128. Paint, drive, ports, lights, docking port, chunks, ShipSpec and catalogue entry kept; the
+    eye moved behind the measured window. `docs/assets-civilian.md`, "EA shuttle: the rebuild". Sheet:
+    `references/screenshots/M10-T97 civilian rebuild/ea_shuttle/before_after_look.png`.
   - Cockpit views (2026-12-03, T100's captures): eyes moved, no hull or paint change. Brezebel into its middle window's pane (behind the row it
     saw the panes' glowing backs); Flyer into the glass cap (at (0, 1.4, 4.2) the petals filled the view); Sky Serpent ahead of the cone's
     inner wall; raider inside its dark canopy (under it, the canopy's underside hid the view). Guard: `test_cockpit_views.py`, every

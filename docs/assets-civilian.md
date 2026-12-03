@@ -279,7 +279,7 @@ within a pixel; the splat column is gone with the splats.
 | `brakiri_bokmai` | whole ship with its three pods (`--pods-from-hardpoints`, no shift) | 0.966 | 0.977 | 0.954 | 0.999 | 0.999 | 0.999 | 2026-11-07 |
 | `centauri_brezebel` | whole ship (best shift x -0.15 m, the model's fins sit 0.2 m to port; unshifted 0.972, 0.983, 0.945) | 0.965 | 0.983 | 0.970 | 1.000 | 1.000 | 0.999 | 2026-11-07 |
 | `skylark_transport` | whole ship (no shift) | 0.979 | 0.980 | 0.956 | 1.001 | 1.000 | 0.998 | 2026-11-07 |
-| `ea_shuttle` | whole craft at 38 m (no shift; M10-T57, re-run at T69's size) | 0.984 | 0.984 | 0.971 | 1.000 | 0.999 | 0.998 | 2026-11-23 |
+| `ea_shuttle` | whole craft at 38 m (no shift; rebuilt in M10-T97, T57's build scored 0.984 / 0.984 / 0.971) | 0.999 | 0.998 | 0.996 | 1.000 | 1.000 | 0.999 | 2026-12-03 |
 | `ea_atmo_shuttle` | whole craft at 29 m (best shift x +0.07 m, the model's vanes sit 0.15 m to starboard; unshifted 0.979, 0.974, 0.917; M10-T57, re-run at T69's size) | 0.973 | 0.974 | 0.932 | 1.000 | 0.999 | 0.988 | 2026-11-23 |
 | `ea_panama` | whole hull at 20 m tall, 121.6 m (no shift; M10-T51, re-run at T71's size) | 0.982 | 0.983 | 0.972 | 1.000 | 0.999 | 1.006 | 2026-11-24 |
 | `ea_construction_tender` | whole craft at 8 m (no shift; M10-T55, re-run at T69's size) | 0.934 | 0.959 | 0.926 | 1.000 | 1.000 | 1.000 | 2026-11-23 |
@@ -594,6 +594,9 @@ build them at their measured size and let the splat check show the reading loss.
 `parts/ea_atmo_shuttle.py`, looks in `tools/procgen/styles/ea_shuttle.py`, built through the shared civilian pipeline
 (`core/civilian.py`). Both are **small craft** by the class budgets (`docs/assets-capital.md`, "Class budgets", M10 Q38):
 one 2 048 px atlas, the low texture set a mip level down. Neither carries a turret.
+
+**The crew shuttle was rebuilt from its reference's measured shells in M10-T97** ("EA shuttle: the rebuild", below): it is
+now modelled at 38 m, and the shuttle's rows in this section's tables describe T57's first build.
 
 **Built at Q65's lengths (M10-T69, 2026-11-23).** The maintainer re-sized the small EA craft: the shuttle **38 m** (it
 was modelled at 18.64 m), the atmospheric shuttle **29 m** (modelled at 25.59 m), the construction tender **8 m** (modelled
@@ -1015,6 +1018,107 @@ Sheets: `references/screenshots/M10-T97 civilian rebuild/centauri_shuttle/` (`co
 
 ```
 .venv/bin/python3 -I tools/refview/centauri_shuttle_measure.py
+```
+
+### EA shuttle: the rebuild (M10-T97, Q115)
+
+The first build (T57) lofted the crew shuttle through four stations and hung boxes on it: silhouettes 0.984 / 0.984 / 0.971, but
+24 of the 44 section planes below at 0.90, 69 of the reference's 282 pieces filled, 1 456 triangles against the reference's 10 449
+(the review of 2026-12-02 put it at 65 %). T97 rebuilds it to the fighter recipe (`docs/howto-faction-fighter.md`). The maintainer
+approved the look and the four waivers below on 2026-12-03 (Q125).
+
+**Measured, then built.** `tools/refview/ea_shuttle_measure.py` reads `references/EA Shuttle.stl` (mapping `-x, +z, +y`, 38 m)
+into `tools/procgen/parts/ea_shuttle_data.json`: numbers only, no triangle copied. The table keeps the STL's licence
+(CC BY-NC-SA 4.0, Q118): the script writes its `"_licence"` key, and `docs/third-party.md` credits it ("Reference-derived data").
+
+The reference is 298 shells, nearly all flat-sided, so each is measured as a **stack of slabs** across the axis that needs the
+fewest: per slab, the corners of its section where it starts and where it ends (`tools/procgen/parts/slabs.py` builds, cuts,
+charts and thins such a stack). 282 shells are 0.3 m or more; the table holds 162 (473 slabs, 8 758 corners): 27 astride the
+centre plane, measured on their starboard half and mirrored, 120 of a mirrored pair, measured once, and 15 on the bow with no
+twin, built where they sit. The 16 shells under 0.3 m are left out (the script prints the count). A shell open where it stands
+against another has its gaps filled before it is measured; 15 shells lying askew (the cheek pods' fittings) are measured in
+their own frame. Each stack is checked against its own shell by sections (0.95; the script names the nine below it, 0.89 to
+0.92, and the one shell it measures as a plain prism, a 0.10 m plate).
+
+**The mesh** (`parts/ea_shuttle.py`) builds every stack and thins it (T94, `slabs.lean`: 3 cm, 1 cm on a pipe or a rail under
+0.6 m, then each flat side redrawn in as few triangles as its rim asks for): 28 651 triangles of the small craft's 30 000 (the
+whole table is 43 259). Mass (478 700 kg as T57's, shared out by measured skin) and the hit volumes come from the whole table.
+The hull is one shell cut at z 11.11 and 26.09 into the bow, cabin and stern chunks, each closed at its cut. The texel is 4.48 cm
+on the 2 048 px atlas (T57: 3.83 cm with a third of the skin), so `EaShuttleTests.TEXEL_M` in `test_ea_shuttles.py` is 0.05, as the
+Flyer's and the Centauri shuttle's.
+
+**Scores** (`tools/procgen/tests/test_ea_shuttle_recipe.py`; "before" is T57's build on the same planes):
+
+| Check | Before | After |
+|---|---|---|
+| Silhouettes top / side / front | 0.984 / 0.984 / 0.971 | 0.999 / 0.998 / 0.996 |
+| L / W / H against the reference | 1.000 / 0.999 / 0.998 | 1.000 / 1.000 / 0.999 |
+| Section planes at 0.90, read as they are | 24 of 44 | 37 of 44 |
+| Section planes at 0.90, as `SHUTTLE_SECTION_PLANES` reads them | 29 of 44 | 44 of 44 (worst: stern hatch z 36.9 and 37.1 0.909, engine block z 36.1 0.922, stern kit z 34.9 0.930) |
+| Per-piece fill (282 shells of 0.3 m+) | 69 | 279 filled, 3 waived by name |
+| Triangles | 1 456 | 28 651 |
+| Texel | 3.83 cm | 4.48 cm |
+| Hit boxes | 65 | 128 |
+| Babylon 5 bay clearance, centred / off by 2 m and 2 degrees | 9.48 / 7.45 m | 9.39 / 7.22 m (the test asks 9.0 / 7.0, unchanged) |
+
+Two ways of reading a plane (`SHUTTLE_SECTION_PLANES` flags), because many of the reference's shells are open where they stand
+against another: `closed` (against the reference with each shell's gaps filled, `ea_shuttle_measure.closed`) and `outline` (rows
+filled between their outer edges).
+
+**Waivers (approved by the maintainer, 2026-12-03, Q125).**
+- Seven stern planes are read `closed` or by `outline`, not as they are: stern kit z 32.1 (0.619 plain, 0.999 closed), engine
+  block z 35.8 (0.851, 1.000 outline), engine nozzle z 35.8 and 36.3 (0.719 and 0.876; 0.968 and 0.955 outline), stern hatch
+  z 36.3 (0.661, 1.000 closed), z 36.9 and 37.1 (0.526 and 0.525; 0.909 closed and outline). The cause is the reference's, not
+  a missing part: the four side rails at x 9 (y -1.3 and 0.1, z 32.5 to 37.4) and the roof's manifolds are open shells, and a
+  row through an open shell does not close, so the plain fill draws a bar across the whole window at the rails' heights (no
+  shell of the reference spans the stern there). The build's surfaces are the measured ones; T57's build scores 0.34 to 0.66
+  on the same planes read plain.
+- Per-piece fill, by name (`PIECE_WAIVERS` in the test): the two upper stern side rails (0.3 x 0.4 x 4.9 m at x 9.0, y 0.1),
+  0.77: the reference's is a channel 0.10 m wide with its inboard side open, built as the closed bar its three walls bound;
+  and a 0.6 x 0.2 x 0.1 m plate on the nose's face, 0.87: 15 pixels thick in its window. The whole table scores the same.
+  `tools/refview/piece_fill.py` assumes closed shells; the test reads each cut plain, against the closed reference and by
+  outline, and takes the best (227 of the 282 pass read plain).
+- Not built: the reference's 16 shells under 0.3 m.
+- The texel, 4.48 cm against the small craft's 4 cm (three times the skin on the same atlas).
+- The lean mesh strays up to 3 cm from the table (1 cm on pipes and rails) against the recipe's 1 cm: under a texel; no plane
+  moves by more than 0.03 against the whole table's (`THINNING_COSTS` 0.04; the roof's plan loses the most, its pipes).
+
+**Detail checklist** (components of 0.3 m or more, by region; all built from their measured shells):
+the octagonal hull with its tapered nose, the flared stern skirt and the slots along the upper chines; on the nose's face the
+docking and sensor blocks, off centre as the reference has them (15 shells, the largest 3.9 x 1.9 x 1.5 m to port); a cheek pod
+on each flank of the nose (4.4 x 2.5 x 9.5 m) with two fittings; the cockpit hood (7.1 x 1.7 x 6.1 m) with its sunk window;
+on the roof a rail housing each side (17.5 m), the central fairing (9 m), four tubes forward (4.9 m), two pipe runs each side
+(12.1 and 11.7 m) and the antenna block; under the keel the same pipe runs and four tubes (4.4 m); six framed panels with
+their clamps along each flank (35 shells a side with the roof's and keel's); the raised spine (4.2 x 9.5 x 14.7 m); three
+manifolds across the stern's roof (7.9 m) with three rails on top; a pod on each of the four chines aft (3.6 x 2.9 x 5.6 m)
+with its flaps, vanes and rails (81 shells a side); two side rails each side with their struts; the bulkhead's wing plates with
+the sunk engine panels and the arches over them; the hatch plate (2.4 x 6.2 m) with its two rings. 17 of the pipes, tubes and
+rails are round (eight sides or more), not boxes. 282 of 282 pieces built; none painted in place of geometry.
+
+**Kept from T57:** the approved paint (Q90: the grey patchwork, the green nose band with its number, seams, hatches, the five
+dark slots on each upper chine), laid out on T57's hull and grown with it (`PAINT_K`), so the same seams and marks sit on the new
+skin; the style module is untouched. The reaction drive's two plumes, now out of the measured engine panels (radius 1.22 m), the
+braking ports on the nose's face, the six cosmetic RCS ports a side, the running lights, the hatch's docking port (z 37.24), the
+three chunks, the ShipSpec, the catalogue entry and its size on the catalogue page (38.0 x 18.8 x 10.7 m).
+
+**Changed.**
+- The pilot's eye sits behind the hood's measured window, (0, 2.38, 5.9) in the authored frame (0.39 m lower and 0.58 m further
+  forward than T57's in the body frame); `test_cockpit_views.py` passes.
+- The hit volumes follow the measured shells: a slab under each large flat side of the hull, a box round each fitting of 0.6 m or
+  more (neighbours merged), 128 boxes against 65. No slab stands more than 0.3 m past the hull's own box.
+- The pieces are named for the table (`hull_bow`, `hull_cabin`, `hull_stern`, `nose_blocks`, `nose_pipes_r`, `hood`, `spine`,
+  `engine_r`, `stern_plate`, `fittings_<chunk>[_r]`); the T57 tables above describe the first build.
+- The chine slots are now real recesses, so the paint's dark marks have no flat chine to sit on: every face inside a slot
+  (`in_slots`) wears the window's dark glass, matte, and shades with the chine's normal (`slot_normals`). The game's clear coat
+  (`settings.hull_sheen`) lies over the whole hull at one sharpness whatever the paint's roughness, and the slots' level floors
+  mirrored the key light into a top view: the forward port slots read nearly white. With the chine's normal they light as the
+  approved painted slots did.
+
+Sheets: `references/screenshots/M10-T97 civilian rebuild/ea_shuttle/before_after_look.png` (the views, the cockpit view and the
+20 planes that failed at baseline, reference beside before and after).
+
+```
+.venv/bin/python3 -I tools/refview/ea_shuttle_measure.py
 ```
 
 ## Styles

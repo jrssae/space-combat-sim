@@ -3,9 +3,9 @@ docs/design-references.md, "EA shuttle" and "EA atmospheric shuttle").
 
 Both are small craft by the class budgets (M10 Q38): one 2 048 px atlas, the low texture set a mip level down.
 
-Composition only: the pieces of ``parts/ea_shuttle.py`` (modelled at 18.64 m, a blunt octagonal box hull) and
-``parts/ea_atmo_shuttle.py`` (modelled at 25.59 m long, 45.6 m across its swept wings, a lifting body), built at the
-maintainer's lengths (M10 Q65, T69: 38 m and 29 m), each in its look from
+Composition only: the pieces of ``parts/ea_shuttle.py`` (rebuilt from its reference's measured shells at 38 m, M10-T97) and
+``parts/ea_atmo_shuttle.py`` (modelled at 25.59 m long, 45.6 m across its swept wings, a lifting body, grown to the
+maintainer's 29 m, M10 Q65, T69), each in its look from
 ``styles/ea_shuttle.py``, through the shared civilian pipeline (``core/civilian.py``): one textured mesh with a full and
 a low texture set, the fallback mesh, the break-up chunks as cuts of the hull, ``hardpoints.json`` and the manifest,
 every output derived from the placed pieces so they agree by construction. Neither craft carries a turret.
@@ -42,7 +42,7 @@ from ..styles.ea_shuttle import ATMO_LOOK, SHUTTLE_LOOK, Look
 SHUTTLE_ID = "ea_shuttle"
 ATMO_ID = "ea_atmo_shuttle"
 GENERATOR_VERSION = 1
-SHUTTLE_LENGTH_M = 38.0  # the maintainer's lengths (M10 Q65): the parts are modelled at T01's, then grown
+SHUTTLE_LENGTH_M = 38.0  # the maintainer's lengths (M10 Q65)
 ATMO_LENGTH_M = 29.0
 SHIP_CLASS = "small_craft"  # the class budget both are held to (docs/assets-capital.md, "Class budgets")
 HARDPOINTS_NAME = "hardpoints.json"
@@ -106,22 +106,36 @@ def _bands(part: str, look: Look) -> tuple[Marking, ...]:
     return tuple(Marking.band(part, (0.0, 0.0, 0.0), sp.Z_AXIS, z + 0.5 * width, width, capture_albedo(colour)) for z, width, colour in look.bands)
 
 
+# The shuttle's approved paint (M10-T57) was laid out on the hull as first modelled, 18.64 m long: its numbers are kept and
+# grown with the hull, so the rebuilt shuttle (M10-T97) wears the same seams, band, number and slots.
+PAINT_K = SHUTTLE_LENGTH_M / 18.64
+PAINT_ROOF = ((0.55, 0.39), (1.17, 0.55), (2.00, 0.76), (5.45, 1.65))  # z, the roof's y along the nose
+PAINT_CABIN_Z = (5.45, 12.8)
+PAINT_ROOF_Y, PAINT_KEEL_Y, PAINT_FLANK_Y = 1.65, -2.27, (0.35, -0.97)
+PAINT_CHINE = np.array([1.30, 1.98]) / float(np.hypot(1.30, 1.98))  # out of the upper starboard chine face, in x and y
+PAINT_SLOT_AT, PAINT_SLOT_Z = (2.97, 1.035), (6.96, 7.90, 8.84, 9.775, 10.715)
+
+
+def _paint_roof(z: float) -> float:
+    return float(np.interp(z, [s[0] for s in PAINT_ROOF], [s[1] for s in PAINT_ROOF]))
+
+
 def dress_shuttle(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict[str, tuple[Marking, ...]]]:
     """The shuttle's seams and paint: frames along the hull, hatches on roof and keel, the patchwork, the nose band with its
     number, and the dark slots along each upper chine."""
-    roof, keel = sp.CABIN[0], sp.CABIN[5]
+    roof, keel = PAINT_ROOF_Y, PAINT_KEEL_Y
     up, down = {"facing": sp.Y_AXIS, "min_dot": 0.8}, {"facing": (0.0, -1.0, 0.0), "min_dot": 0.8}
-    major: list[Feature] = [Cut(axis=2, at=z, level=1, width=1.4) for z in (2.0, sp.CABIN_Z[0], sp.CABIN_Z[1])]
+    major: list[Feature] = [Cut(axis=2, at=z, level=1, width=1.4) for z in (2.0, *PAINT_CABIN_Z)]
     major += [Cut(axis=0, at=0.0, level=1, lo=(-INF, 0.0, 5.6), **up)]
     full: list[Feature] = [Cut(axis=2, at=z, level=2) for z in (1.17, 3.6, 7.3, 9.15, 11.0, 14.6, 16.4)]
-    full += [Cut(axis=1, at=y, level=2, lo=(-INF, -INF, sp.CABIN_Z[0])) for y in (sp.CABIN[3], sp.CABIN[4])]
+    full += [Cut(axis=1, at=y, level=2, lo=(-INF, -INF, PAINT_CABIN_Z[0])) for y in PAINT_FLANK_Y]
     full += [
         Hatch(centre=(0.0, roof, 6.9), right=sp.X_AXIS, up=sp.Z_AXIS, size=(1.3, 0.9), corner_m=0.06, sunk=0.6, tone=0.9, level=2, **up),
         Hatch(centre=(0.0, keel, 10.5), right=sp.X_AXIS, up=sp.Z_AXIS, size=(2.2, 3.0), corner_m=0.1, sunk=0.6, tone=0.92, level=2, **down),
         Hatch(centre=(0.0, keel, 15.6), right=sp.X_AXIS, up=sp.Z_AXIS, size=(1.6, 1.4), corner_m=0.08, sunk=0.6, tone=0.88, level=2, slats=5, **down),
-        Hatch(centre=(1.1, sp.roof_y(3.4), 3.4), right=sp.X_AXIS, up=sp.Z_AXIS, size=(0.7, 0.5), corner_m=0.04, sunk=0.6, tone=0.9, level=2, **up),
+        Hatch(centre=(1.1, _paint_roof(3.4), 3.4), right=sp.X_AXIS, up=sp.Z_AXIS, size=(0.7, 0.5), corner_m=0.04, sunk=0.6, tone=0.9, level=2, **up),
     ]
-    layout = SeamLayout.of(major + full + plating(look, (1.6, 1.0), 571)).mirrored_too()
+    layout = SeamLayout.of(major + full + plating(look, (1.6, 1.0), 571)).mirrored_too().transformed(PAINT_K * np.eye(3))
     dressed = [cv.Piece(p.part.with_seams(layout), p.solid, p.side, p.fine) for p in pieces]
 
     marks: dict[str, list[Marking]] = {"hull_bow": list(_bands("hull_bow", look)), "nose_pipes_r": list(_bands("nose_pipes_r", look)),
@@ -129,16 +143,16 @@ def dress_shuttle(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], d
     if look.number:
         band_z, band_w, _ = look.bands[0]
         at = band_z + 0.5 * band_w
-        marks["hull_bow"].append(Marking.text("hull_bow", look.number, (0.0, sp.roof_y(at), at), (-1.0, 0.0, 0.0), sp.Z_AXIS, sp.Y_AXIS,
+        marks["hull_bow"].append(Marking.text("hull_bow", look.number, (0.0, _paint_roof(at), at), (-1.0, 0.0, 0.0), sp.Z_AXIS, sp.Y_AXIS,
                                               0.6 * band_w, capture_albedo(look.number_colour)))
     # Five dark slots on each upper chine, as the reference's cabin has them.
     glass = capture_albedo(GLASS_SRGB)
-    nx, ny = sp.CHINE_NORMAL
+    nx, ny = PAINT_CHINE
     for side in (1.0, -1.0):
-        for z in (6.96, 7.90, 8.84, 9.775, 10.715):
-            marks.setdefault("hull_cabin", []).append(Marking.rect("hull_cabin", (side * 2.97, 1.035, z), sp.Z_AXIS, (-side * ny, nx, 0.0),
-                                                                    (side * nx, ny, 0.0), (0.62, 1.1), glass))
-    return dressed, {name: tuple(m) for name, m in marks.items()}
+        for z in PAINT_SLOT_Z:
+            marks.setdefault("hull_cabin", []).append(Marking.rect("hull_cabin", (side * PAINT_SLOT_AT[0], PAINT_SLOT_AT[1], z), sp.Z_AXIS,
+                                                                    (-side * ny, nx, 0.0), (side * nx, ny, 0.0), (0.62, 1.1), glass))
+    return dressed, cv.scaled_markings({name: tuple(m) for name, m in marks.items()}, PAINT_K)
 
 
 def dress_atmo(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict[str, tuple[Marking, ...]]]:
@@ -161,29 +175,37 @@ def dress_atmo(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict
 
 
 # --- hardpoints ----------------------------------------------------------------------------------------------------------------
+SHUTTLE_PORTS_Z = (6.5, 31.6, 3.7, 29.6)  # the bow's and the stern's side ports, then the bow's and the stern's up and down
+SHUTTLE_PORTS_X = (2.85, 3.1)  # the up and down ports off the centre line, bow and stern
+SHUTTLE_LAMP_Z = 20.45  # the side lamps, on a flank block amidships
+
+
 def shuttle_ports(by_name: dict[str, Part]) -> list[Port]:
-    """Cosmetic RCS (authored frame; ``r_`` names are mirrored): on the bow's and the stern's flank, the roof and the keel."""
-    bow_w, stern_w = sp.flank_half_width(3.2), sp.CABIN[2] + 0.42
+    """Cosmetic RCS (``r_`` names are mirrored): on the bow's and the stern's flank, the roof and the keel, each on the skin
+    as measured."""
+    side_bow, side_stern, lift_bow, lift_stern = SHUTTLE_PORTS_Z
+    down = (0.0, -1.0, 0.0)
     return [
-        ("r_bow", (bow_w + 0.17, sp.AXIS_Y, 3.2), sp.X_AXIS),
-        ("r_stern", (stern_w, sp.AXIS_Y, 15.5), sp.X_AXIS),
-        ("r_bow_up", (1.4, sp.roof_y(1.8), 1.8), sp.Y_AXIS),
-        ("r_bow_down", (1.4, 2.0 * sp.AXIS_Y - sp.roof_y(1.8), 1.8), (0.0, -1.0, 0.0)),
-        ("r_stern_up", (1.53, sp.CABIN[0] + 0.34, 14.5), sp.Y_AXIS),
-        ("r_stern_down", (1.53, sp.CABIN[5] - 0.33, 14.5), (0.0, -1.0, 0.0)),
+        ("r_bow", sp.on_skin((0.0, sp.AXIS_Y, side_bow), sp.X_AXIS), sp.X_AXIS),
+        ("r_stern", sp.on_skin((0.0, sp.AXIS_Y, side_stern), sp.X_AXIS), sp.X_AXIS),
+        ("r_bow_up", sp.on_skin((SHUTTLE_PORTS_X[0], sp.AXIS_Y, lift_bow), sp.Y_AXIS), sp.Y_AXIS),
+        ("r_bow_down", sp.on_skin((SHUTTLE_PORTS_X[0], sp.AXIS_Y, lift_bow), down), down),
+        ("r_stern_up", sp.on_skin((SHUTTLE_PORTS_X[1], sp.AXIS_Y, lift_stern), sp.Y_AXIS), sp.Y_AXIS),
+        ("r_stern_down", sp.on_skin((SHUTTLE_PORTS_X[1], sp.AXIS_Y, lift_stern), down), down),
     ]
 
 
 def shuttle_lights(by_name: dict[str, Part]) -> dict[str, np.ndarray]:
     """Running lights: red and green on the flank blocks amidships, white on the stern's crown, the cabin glow behind the hood."""
-    top = by_name["roof_fins"].anchor("top").position
-    return {"starboard": np.array([sp.CABIN[2] + 0.42 + NAV_CLEARANCE_M, sp.AXIS_Y, sp.FLANK_BLOCK_Z[2] + 0.5 * sp.FLANK_BLOCK_LENGTH]),
-            "top": top + np.array([0.0, NAV_CLEARANCE_M, 0.0]), "top_lamp": top + np.array([0.0, 1.5, 0.0]), "cabin": np.array(sp.EYE)}
+    top = by_name["fittings_stern"].anchor("top").position
+    flank = sp.on_skin((0.0, sp.AXIS_Y, SHUTTLE_LAMP_Z), sp.X_AXIS)
+    return {"starboard": flank + np.array([NAV_CLEARANCE_M, 0.0, 0.0]), "top": top + np.array([0.0, NAV_CLEARANCE_M, 0.0]),
+            "top_lamp": top + np.array([0.0, 3.0, 0.0]), "cabin": np.array(sp.EYE)}
 
 
 def shuttle_joints(by_name: dict[str, Part]) -> dict[str, np.ndarray]:
     """Where each chunk breaks away: on the hull's axis at the two cuts, the cabin between them."""
-    bow, stern = np.array([0.0, sp.AXIS_Y, sp.CABIN_Z[0]]), np.array([0.0, sp.AXIS_Y, sp.CABIN_Z[1]])
+    bow, stern = np.array([0.0, sp.AXIS_Y, sp.CHUNK_CUTS[0]]), np.array([0.0, sp.AXIS_Y, sp.CHUNK_CUTS[1]])
     return {"bow": bow, "cabin": 0.5 * (bow + stern), "stern": stern}
 
 
@@ -224,13 +246,53 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
     return []
 
 
-SHUTTLE = Craft(SHUTTLE_ID, 0.2, ("bow", "cabin", "stern"), SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
-                (("l", "left", "engine_l", 0.6), ("r", "right", "engine_r", 0.6)), 0.0, (1.5, sp.AXIS_Y, sp.HULL_STATIONS[0][0], 0.25),
-                shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, scale=SHUTTLE_LENGTH_M / sp.LENGTH_M)  # fmt: skip
+SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
+                (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, (sp.RETRO[0], sp.AXIS_Y, sp.RETRO[1], sp.RETRO[2]),
+                shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks)  # fmt: skip
 ATMO = Craft(ATMO_ID, 0.25, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
               ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), 0.3,
              (2.0, ap.EDGE_Y, 0.8, 0.3), atmo_ports, atmo_lights, atmo_joints, no_docks, scale=ATMO_LENGTH_M / ap.LENGTH_M)  # fmt: skip
+
+
+# --- the crew shuttle against its reference (M10-T97) ------------------------------------------------------------------------
+SHUTTLE_REFERENCE = "EA Shuttle.stl"  # under references/ (gitignored)
+SHUTTLE_REFERENCE_MAPPING = ("-x", "+z", "+y")  # the file's axes for the ship's right, up and aft
+# How a cut is read. The reference is 298 shells, many left open where they stand against another, and a cut through an open
+# shell does not close: the scan then fills whole rows. CLOSED reads the cut against the reference with each shell's gaps
+# filled (``tools/refview/ea_shuttle_measure.py``, ``closed``); OUTLINE reads each row from its first solid pixel to its last.
+CLOSED, OUTLINE = "closed", "outline"
+_WHOLE, _PLAN, _PROFILE = (-10.0, 10.0, -6.0, 6.0), (-10.0, 10.0, -0.5, 38.5), (-0.5, 38.5, -6.0, 6.0)
+_HATCH, _NOZZLE, _KIT = (-2.0, 2.0, -4.0, 3.0), (1.5, 8.0, -2.6, 1.4), (-5.0, 5.0, 3.0, 5.6)
+# The cuts the shape is held to (the 90 % rule's per-part sections): part, axis, where, window (u0, u1, v0, v1), pixel, flags.
+SHUTTLE_SECTION_PLANES: tuple[tuple[str, int, float, tuple[float, float, float, float], float, tuple[str, ...]], ...] = (
+    ("bow_block", 2, 0.7, (-5.0, 5.0, -3.0, 2.0), 0.02, ()),
+    *(("nose", 2, z, (-6.5, 6.5, -4.0, 3.0), 0.02, ()) for z in (0.6, 1.5, 3.0)),
+    *(("cheek_pods", 2, z, (3.5, 9.5, -2.5, 1.5), 0.02, ()) for z in (5.0, 7.0, 9.0, 10.5)),
+    *(("hood", 2, z, (-4.0, 4.0, 1.5, 3.8), 0.02, ()) for z in (6.0, 9.0)),
+    *(("cabin", 2, z, _WHOLE, 0.05, ()) for z in (12.4, 14.2, 16.8, 20.4, 24.2, 27.9)),
+    ("dorsal_antenna", 2, 20.5, (-2.5, 2.5, 3.0, 5.6), 0.02, ()),
+    ("dorsal_rails", 2, 20.3, (-5.0, 5.0, 3.0, 4.6), 0.02, ()),
+    ("ventral_tubes", 2, 14.2, (-5.0, 5.0, -5.6, -4.2), 0.02, ()),
+    ("dorsal_stern_kit", 2, 32.1, _KIT, 0.02, (CLOSED,)),
+    ("dorsal_stern_kit", 2, 34.9, _KIT, 0.02, ()),
+    *(("stern", 2, z, _WHOLE, 0.05, ()) for z in (29.6, 31.0)),
+    *(("engine_block", 2, z, _WHOLE, 0.05, ()) for z in (32.1, 33.5, 35.0, 36.1)),
+    ("engine_block", 2, 35.8, _WHOLE, 0.05, (OUTLINE,)),
+    *(("engine_nozzle", 2, z, _NOZZLE, 0.02, ()) for z in (36.0, 36.1)),
+    *(("engine_nozzle", 2, z, _NOZZLE, 0.02, (OUTLINE,)) for z in (35.8, 36.3)),
+    ("stern_hatch", 2, 36.0, _HATCH, 0.02, ()),
+    ("stern_hatch", 2, 36.3, _HATCH, 0.02, (CLOSED,)),
+    *(("stern_hatch", 2, z, _HATCH, 0.02, (CLOSED, OUTLINE)) for z in (36.9, 37.1)),
+    ("stern_side_rails", 2, 35.0, (7.8, 9.6, -1.8, 1.8), 0.02, ()),
+    ("roof_plan", 1, 3.7, _PLAN, 0.05, ()),
+    ("keel_plan", 1, -4.8, _PLAN, 0.05, ()),
+    ("plan", 1, -0.6, _PLAN, 0.05, ()),
+    ("flank_panels", 0, 8.6, _PROFILE, 0.05, ()),
+    ("cheek_engine_profile", 0, 6.3, _PROFILE, 0.05, ()),
+    ("rails_profile", 0, 3.0, _PROFILE, 0.05, ()),
+    ("spine_profile", 0, 0.02, _PROFILE, 0.05, ()),
+)
 
 
 def hardpoints(craft: Craft, pieces: list[cv.Piece], chunks: list[dict[str, Any]], offset: np.ndarray) -> dict[str, Any]:
