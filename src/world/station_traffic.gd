@@ -182,6 +182,14 @@ func alive_of(kind: StringName) -> int:
 	return n
 
 
+## A freighter is on the cargo lane (backing in, held at the bay, or leaving it): the player's cargo visit waits (M10-T101).
+func freighter_at_cargo_bay() -> bool:
+	for entry: Dictionary in _own:
+		if entry["kind"] == &"freighter" and entry["state"] == &"lane":
+			return true
+	return false
+
+
 ## Of them, ships inside the station now (M7-T62: in the docking bay's black void, unavailable to everyone outside).
 func inside_count() -> int:
 	var n: int = 0
@@ -817,6 +825,11 @@ func _bay_busy() -> bool:
 	return _fighters_claim()
 
 
+# The player's cargo visit has the cargo bay (M10-T101).
+func _player_at_cargo_bay() -> bool:
+	return main != null and main.cargo_bay != null and main.cargo_bay.holds_bay()
+
+
 # A fighter is cleared to dock (`DockingDirector.claims_bay`).
 func _fighters_claim() -> bool:
 	return main != null and main.docking != null and main.docking.claims_bay()
@@ -963,8 +976,8 @@ func _start_auto() -> void:
 	events += 1
 	_last_flow_s = elapsed_s
 	var kind: StringName = _draw_kind(index)
-	if kind == &"freighter" and (alive_of(&"freighter") > 0 or _pending_flow > 0):
-		kind = &"dock"  # one freighter at the cargo bay at a time
+	if kind == &"freighter" and (alive_of(&"freighter") > 0 or _pending_flow > 0 or _player_at_cargo_bay()):
+		kind = &"dock"  # one freighter at the cargo bay at a time, the player's own included
 	if kind == &"undock" and _bay_busy():
 		kind = &"dock"
 	var flow: Dictionary = {"flow": true}
@@ -1017,7 +1030,8 @@ func _step(i: int) -> void:
 	var done: bool = path != null and path.phase == BehaviourFollowPath.Phase.DONE
 	match entry["state"]:
 		&"transit":
-			if done and not (kind == &"dock" and _bay_busy()):  # a docking ship waits its turn at its entry point
+			# A docking ship waits its turn at its entry point, a freighter while the player's cargo visit has the cargo bay.
+			if done and not (kind == &"dock" and _bay_busy()) and not (kind == &"freighter" and _player_at_cargo_bay()):
 				BehaviourFollowPath.attach(entry["brain"] as AiPilot, _lane_route(kind, plan.freighter if kind == &"freighter" else plan.dock_in))
 				entry["state"] = &"lane"
 		&"shelter":  # standing off behind the station until the shelter is lifted

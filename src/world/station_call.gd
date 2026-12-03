@@ -3,7 +3,7 @@ extends RefCounted
 ## How a hull calls at Babylon 5 (M10-T101, Q122, Q124). Pure, hull-driven:
 ##
 ## - **Cargo vessels** (the catalogue's `docking: cargo_bay` hulls, the Saturns, plus the Brakiri Bokmai) never dock: they park
-##   beside the cargo bay and load or unload by holding X (`CargoBayHost`).
+##   beside the cargo bay and load or unload there, the autopilot backing them in and the cargo pods doing the work (`CargoBayHost`).
 ## - **Hulls that fit** the main docking bay (`DockingBayFit`) dock there.
 ## - **Every other oversize hull** (the Asimov) holds station in the area forward of the docking sphere (`StandoffArea`) and
 ##   sends shuttles of its faction to the docking bay.

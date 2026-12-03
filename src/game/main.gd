@@ -439,6 +439,8 @@ func _physics_process(delta: float) -> void:
 	if autopilot == null and not get_tree().paused:
 		autopilot = ship_docks.step_player(delta)  # or onto a ship's docking collar (M10-T53)
 	if autopilot == null and not get_tree().paused:
+		autopilot = cargo_bay.step_player(delta)  # or backs a cargo vessel in at the cargo bay (M10-T101)
+	if autopilot == null and not get_tree().paused:
 		autopilot = launches.step_player(delta)  # a launched fighter's engines light as it clears the arm (M7-T08)
 	if autopilot != null:
 		pc.flight = autopilot
@@ -701,6 +703,7 @@ func respawn() -> void:
 	gates.cancel_jump("respawn")
 	docking.cancel_player("respawn")
 	ship_docks.cancel_player("respawn")
+	cargo_bay.cancel_player("respawn")
 	if wings != null:
 		wings.regroup(wings.player_wing())  # the wing flies back to the respawned player (M8-T17)
 	_restart_lessons()
@@ -746,7 +749,7 @@ func objectives() -> Array[Dictionary]:
 func controls_locked() -> bool:
 	return (mission != null and mission.api != null and mission.api.controls_locked) or (gates != null and gates.locks_controls()) \
 			or (launches != null and launches.locks_controls()) or (docking != null and docking.locks_controls()) \
-			or (ship_docks != null and ship_docks.locks_controls())
+			or (ship_docks != null and ship_docks.locks_controls()) or (cargo_bay != null and cargo_bay.locks_controls())
 
 
 # A cinematic hides the HUD and brings the letterbox in; the comms panel keeps its subtitles (D55).
@@ -828,11 +831,15 @@ func _build_hud_input() -> HudInput:
 	if _capital_rules != null and _capital_rules.enabled:
 		input.capitals = CapitalContacts.gather(get_tree(), ship, _capital_rules.max_range_m)
 	input.status_line = status_line
+	if not cargo_bay.visit_line().is_empty():
+		input.status_line = cargo_bay.visit_line()  # a cargo visit's stage and the pods' time left, above the abort's prompt
 	input.roster = wings.hud_roster()
 	input.roster_color = Factions.FRIENDLY_COLOR
 	input.ack_line = wings.ack_text()
 	if not docking.notice_text().is_empty():
 		input.ack_line = docking.notice_text()  # a docking's line (Control's offer, a wingman's call) takes the same place
+	if not cargo_bay.notice_text().is_empty():
+		input.ack_line = cargo_bay.notice_text()  # how a cargo visit ended
 	input.prompt_line = interactions.prompt_line()
 	var hazard: String = VortexHazard.warning(ship, get_tree())
 	if not hazard.is_empty():

@@ -6289,7 +6289,8 @@ src/world/liner_schedule.gd      LinerSchedule (pure): the seeded waits, pairs, 
 src/world/station_call.gd        StationCall (pure, M10-T101): how a hull calls (docking bay, cargo bay, standoff); cargo state
 src/world/standoff_area.gd       StandoffArea (pure, M10-T101): where oversize hulls hold station (the liners' spots)
 src/world/cargo_load_time.gd     CargoLoadTime (pure, M10-T101): a load's time, the cargo pods' own job run off screen
-src/world/cargo_bay_host.gd      CargoBayHost (Main's child, M10-T101): the player's load and unload by a hold of X; `cargo`
+src/world/cargo_bay_host.gd      CargoBayHost (Main's child, M10-T101): the player's cargo visit (start, autopilot, pods, abort); `cargo`
+src/world/cargo_visit.gd         CargoVisit (pure, M10-T101 Q127): a cargo visit's stages and work clock, the back-in command
 src/world/station_airlock.gd     StationAirlock (M7-T25): the docking bay's inner doors in play, the void's bounds (holds, M7-T62)
 src/world/airlock_doors.gd       AirlockDoors (pure): how far open, opening while any ship asks; AirlockLeaves slides the props
 src/ship/ship.gd                 + inside_station (M7-T62): SimCore.set_sheltered, native FLAG_SHELTERED
@@ -6522,7 +6523,7 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   the radar's dots keep their faction colours.
 - **The interaction.** `Targetable.interaction` holds a `TargetInteraction` (`kind`, `label`, an `offered` and an `action`
   Callable); with no action it is a placeholder whose `run()` answers `not available`. The docking bay's `dock` docks the player
-  (M8-T06), the cargo bay's `cargo` loads or unloads a cargo vessel (M10-T101, below); an interaction's `hold_s` above 0 replaces
+  (M8-T06), the cargo bay's `cargo` starts a cargo vessel's cargo visit (M10-T101, below); an interaction's `hold_s` above 0 replaces
   the settings' 2 s hold (`InteractionHost.hold_s()`, which `Main` gives `HoldInteract` each tick). The gate's is the player's jump: `Main` gives each
   placed gate one offered while it is targeted and no jump runs, whose action is `JumpgateHost.start_jump(gate)`.
 - **Reach (maintainer: no button prompt out of range).** Each interaction has a reach (`TargetInteraction.range_m`): the gate's
@@ -6567,21 +6568,36 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   cargo_bay` Saturns plus `StationCall.EXTRA_CARGO_TYPES`, the Brakiri Bokmai) never dock; hulls that fit (`DockingBayFit`) dock
   in the main docking bay; every other oversize hull (the Asimov) holds station in the `StandoffArea` and sends shuttles of its
   faction to the docking bay. The rule is by hull, so it holds for the player in any hull and for the traffic alike.
-  - **Cargo (`CargoBayHost`, Main's child).** It fills the cargo bay's `cargo` interaction: offered only while the player flies a
-    cargo vessel (other hulls get no prompt), the bay's 2 km reach as any bay. The hold runs as long as the traffic's own load or
-    unload of that hull (`CargoLoadTime`: the station's cargo pods' `CargoFerryJob` for its blocks, planned at the hold point and
-    run off screen at 10 Hz, within half a percent of 60 Hz; a Saturn 4 about 5 min, a Saturn 8 about 10; the Bokmai, with no
-    blocks of its own, the Saturn 3's), computed once per hull. The prompt names it and counts down (`HOLD X: LOAD CARGO (5:10)`)
-    over the usual bar; completed, it flips the ship's cargo state (`StationCall.is_loaded` / `set_loaded`, a meta on the ship:
-    empty at first; the hook for missions); let go, out of reach or untargeted it stops with nothing changed (counted as an
-    abort). Nothing docks and no pods fly for the player.
+  - **Cargo (`CargoBayHost`, Main's child; `CargoVisit`, pure; Q127 replaced Q124's hold for the whole load).** It fills the cargo
+    bay's `cargo` interaction: offered only while the player flies a cargo vessel (other hulls get no prompt), the bay's 2 km reach
+    as any bay, the docking request's short hold (the settings' 2 s). The hold starts a visit, mirroring docking: the controls are
+    held (`Main.controls_locked`), assist on, and the autopilot (`Main` takes `step_player`'s command after the docking ones)
+    flies the ship round the docking director's keep-out boxes (`DockKeepOut`) toward the freighters' turning point 700 m out on
+    the cargo lane (`DockingPlan.TURN_SHORT_M`), and from within 150 m of it, slow, backs it in to the hold point stern first as
+    the traffic's Saturns come in (`CargoVisit.back_in`: nose held away from the bay, turned before it moves, the lane speed its
+    brakes allow up to the freighters' 20 m/s, a pull onto the lane no faster than its side thrusters can stop it, so a weak
+    Saturn does not swing across the lane); a ship already on the lane backs straight in. At the hold point, at rest, the station's
+    cargo pods work it as they work a traffic freighter of its hull (`FreighterCargo.attach` and `start`: the same
+    `CargoFerryJob`) while the autopilot holds it there; the work's time is `CargoLoadTime` (the pods' job run off screen at 10 Hz,
+    within half a percent of 60 Hz; a Saturn 4 about 5 min, a Saturn 8 about 10; the Bokmai, with no blocks of its own, waits the
+    Saturn 3's time alone), and the visit ends when the pods are done (`cargo time` makes it a fixed time for drives and tests).
+    Done, the ship's cargo state flips (`StationCall.is_loaded` / `set_loaded`, a meta on the ship: empty at first; the hook for
+    missions), an unloaded Saturn keeps the hull without its cargo blocks (a traffic freighter's look), and the controls come back
+    at rest at the hold point (handed back in place; the pilot leaves). The HUD's status line shows the stage, then the work's
+    percent and time left, above `AutopilotAbort`'s prompt; its answer line says how it ended. **Abort:** `AutopilotAbort` offers
+    `cargo` at every stage, the same 1 s hold of X / Tab / Mouse 4 as a docking's abort: the pods still out go home, the cargo state
+    and the look stay as they came, the controls come back at once with the ship's velocity. Under the autopilot the ship cannot
+    leave the reach, so no reach check runs during a visit; a respawn or a change of ship ends it as an abort. The cargo lane is
+    one ship's: a visit is refused while a traffic freighter is on the lane or the `pods cargo` scene holds the bay, and while a
+    visit runs the run starts no freighter and one arriving waits at its lane's start (`StationTraffic.freighter_at_cargo_bay`,
+    `CargoBayHost.holds_bay`).
   - **Standoff (`StandoffArea`).** The AI liners' two spots (`traffic.json` `liner.spots`, 3 km forward of the mouth, 2.5 km to
     the side, 1.5 km above and below the axis), each with `standoff_room_m` (600 m, an Asimov's length) round it; `LinerTraffic`
     takes its spots from it. Tested clear of the docking lane and its queue, the yield slots, the fighters' entry and waiting
     points, the cargo lane and T100's oversize free-flight start. The AI liner's shuttle ferry is T53's; the player's own
     (a flyable capital's hangar ferrying to the bay) waits for flyable capitals.
-  - Console: provider and command `cargo` (`park`, `hold`, `release`, `load`, `unload`, `time [s]`). Tests:
-    `test_station_call`, `test_standoff_area`, `test_cargo_bay`.
+  - Console: provider and command `cargo` (`park [m]`, `start`, `abort`, `load`, `unload`, `time [s]`). Tests:
+    `test_station_call`, `test_cargo_visit`, `test_standoff_area`, `test_cargo_bay`.
 
 ### 20.6 The station's surfaces: texel tiers, the hull material and the two texture sets (T24)
 

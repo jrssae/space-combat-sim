@@ -14,6 +14,8 @@ const DEFAULT_HOLD_S: float = 1.0
 const GATE: StringName = &"gate"
 const DOCK: StringName = &"dock"
 const SHIP_DOCK: StringName = &"ship_dock"
+## The player's cargo visit at Babylon 5's cargo bay, at any stage (M10-T101, Q127).
+const CARGO: StringName = &"cargo"
 ## Not an abort but the same hold: the player's craft, mated on a ship's docking collar, leaves it (M10-T53).
 const UNDOCK: StringName = &"undock"
 const ACTIONS: Array[StringName] = [&"status", &"abort"]
@@ -55,7 +57,7 @@ func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 
 
-## Which autopilot may be aborted now: `GATE`, `DOCK`, or &"" (none flies the ship, or it is past its point of no return).
+## Which autopilot may be aborted now: `GATE`, `DOCK`, `CARGO`, or &"" (none flies the ship, or it is past its point of no return).
 func offered() -> StringName:
 	if main == null or not main.player_alive:
 		return &""
@@ -63,6 +65,8 @@ func offered() -> StringName:
 		return GATE
 	if main.docking != null and main.docking.abort_offered():
 		return DOCK
+	if main.cargo_bay != null and main.cargo_bay.abort_offered():
+		return CARGO
 	if main.ship_docks != null and main.ship_docks.abort_offered():
 		return SHIP_DOCK  # docking at a ship's collar, until it is mated (M10-T53)
 	if main.ship_docks != null and main.ship_docks.undock_offered():
@@ -101,6 +105,8 @@ func abort() -> String:
 			why = main.docking.abort()
 		SHIP_DOCK:
 			why = main.ship_docks.abort()
+		CARGO:
+			why = main.cargo_bay.abort()
 		UNDOCK:
 			why = main.ship_docks.undock_player()
 	if why.is_empty():
@@ -115,7 +121,7 @@ func abort() -> String:
 func _register_console() -> void:
 	DebugConsole.registry.register_provider(&"autopilot", ConsoleVars.new({
 		&"offered": {"get": func() -> String: return String(offered()) if offered() != &"" else "none",
-				"doc": "Which autopilot a hold of X aborts now: gate, dock, ship_dock, undock (mated on a ship's collar: the hold leaves it), or none (none flies, or it is past its point of no return)"},
+				"doc": "Which autopilot a hold of X aborts now: gate, dock, cargo (a cargo visit, any stage), ship_dock, undock (mated on a ship's collar: the hold leaves it), or none (none flies, or it is past its point of no return)"},
 		&"hold_s": {"get": hold_s, "unit": "s", "doc": "How long X is held to abort (data/controls/autopilot_abort.json)"},
 		&"prompt": {"get": prompt_line, "doc": "The abort prompt on screen"},
 		&"progress": {"get": progress, "doc": "How far the abort's hold has run, 0..1 (the bar)"},
@@ -123,7 +129,7 @@ func _register_console() -> void:
 		&"last": {"get": func() -> String: return String(last) if last != &"" else "none", "doc": "The last autopilot aborted"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"autopilot",
-			"The autopilots (M8-T32): status (which one a hold of X aborts now), abort (as a completed hold: the gate jump or the docking, until its point of no return)",
+			"The autopilots (M8-T32): status (which one a hold of X aborts now), abort (as a completed hold: the gate jump or the docking, until its point of no return; a cargo visit at any stage)",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"status")] as Array[ConsoleArg]), _cmd_autopilot, self)
 
 

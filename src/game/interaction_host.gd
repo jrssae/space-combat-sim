@@ -77,7 +77,7 @@ func offer() -> TargetInteraction:
 	return interaction
 
 
-## How long the hold runs for what is offered now: the interaction's own time (a cargo load, M10-T101), else the settings' hold.
+## How long the hold runs for what is offered now: the interaction's own time when it sets one, else the settings' hold.
 func hold_s() -> float:
 	var interaction: TargetInteraction = offer()
 	if interaction != null and interaction.hold_s > 0.0:
@@ -160,7 +160,7 @@ func _register_console() -> void:
 		&"progress": {"get": func() -> float: return main.adapter.last.ui.interact_progress if main != null else 0.0,
 				"doc": "How far the hold has run, 0..1 (the bar across the top)"},
 		&"hold_s": {"get": hold_s, "unit": "s",
-				"doc": "How long the hold takes: settings.interact_hold_s, or the offered interaction's own (a cargo load)"},
+				"doc": "How long the hold takes: settings.interact_hold_s, or the offered interaction's own when it sets one"},
 		&"prompt": {"get": prompt_line, "doc": "The HUD's prompt or answer line"},
 		&"reach_m": {"get": func() -> float: return _offered_anywhere().current_range_m() if _offered_anywhere() != null else 0.0,
 				"unit": "m", "doc": "The selected target's live reach: the bays 2 km, the gate farther out closing fast (M8-T18)"},

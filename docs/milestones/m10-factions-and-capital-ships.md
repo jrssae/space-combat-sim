@@ -155,6 +155,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q126 | Livery choice and ship descriptions in the ship list (2026-12-03) | The maintainer: **in the free-flight ship list and the pause menu's Change ship list, left and right (the left stick's directions) cycle the highlighted craft's liveries** for every craft that has alternates (the Starfury's wings, the crew shuttle's homes, ...); **the right-hand (briefing) panel carries the instruction in bold, large text**. Answers (2026-12-03): **a Starfury's or Thunderbolt's livery
 is its wing**, so the change also moves the player to that wing (callsign and wingmen's paint); **the panel shows a top view of
 the painted hull to the left of the turning wireframe**. **Every craft gets a one or two sentence description**, from Babylon 5's lore and how it performs in this game; **each description is checked with the maintainer before it goes in** (T107) |
+| Q127 | Cargo visits start and abort by a short hold, autopilot in (2026-12-03) | The maintainer, reviewing T101: holding X (or Tab) for the whole load, 5 to 10 minutes, is unreasonable. **A cargo visit mirrors the docking request:** within the cargo bay's 2 km reach, the bay targeted, in a cargo vessel, **a short hold of the same action (the docking request's hold) starts it**; **the ship comes in on autopilot the rest of the way**, from where it is to the cargo bay's hold point along the cargo lane as the AI freighters do, its controls held and the HUD saying so; at the hold point **the station's cargo pods work it exactly as they work an AI freighter of that hull, for the same time** (`CargoLoadTime` stays the one source), the HUD showing the progress and the time left; **completion is automatic**: the cargo state flips, the pods return and the controls come back at rest at the hold point; **holding the same action again aborts it at any stage** (the autopilot leg or the pods' work: the pods return, nothing changes, the controls come back at once); leaving the reach under the player's own control also ends it. Who counts as a cargo vessel, no prompt for other hulls, the standoff area and the console stay (T101) |
 
 ## The hulls
 
@@ -3297,6 +3298,39 @@ On top of it:
   jumpgate in play, autopilot abort, debug console); compile check clean. Real renderer (RX 6950 XT,
   forward_plus, 145 fps, 230 draw calls): `references/screenshots/M10-T101 cargo bay/` (a Saturn 4 parked with the real 5:10
   prompt, holding with the bar, loaded and offered the unload; the Bokmai holding; the crew shuttle with no prompt).
+- **Rework (2026-12-03, Q127):** the hold for the whole load is gone; a cargo visit mirrors the docking request. The bay's
+  `cargo` interaction now takes the settings' short hold (as `dock`) and starts a `CargoVisit` (`src/world/cargo_visit.gd`,
+  pure: stages `approach`, `back_in`, `work`, the work clock, the back-in command). `CargoBayHost` holds the controls
+  (`Main.controls_locked`, assist on) and flies the ship (`Main` takes its `step_player` after the docking ones): round the
+  docking keep-out boxes (`DockKeepOut`, `DockAutopilot.approach`) toward the freighters' turning point 700 m out, then from
+  within 150 m of it, slow, backs it in stern first to the hold point (`CargoVisit.back_in`: nose held away from the bay, turned
+  before it moves, the lane speed its brakes allow up to the freighters' 20 m/s, a sideways pull no faster than its side
+  thrusters can stop: a firmer one swung a Saturn 4 across the lane and back); a ship already on the lane backs straight in. At
+  rest there the station's cargo pods work it with the traffic's own `FreighterCargo` job for its hull, the autopilot holding
+  it in place, until the pods are done (`CargoLoadTime` is the time shown; the Bokmai, with no blocks, waits it out alone).
+  Done: the cargo state flips, an unloaded Saturn keeps its hull without the cargo blocks (the traffic's look), the controls
+  come back at rest at the hold point (**departure: handed back in place**, the pilot flies off). HUD: the status line shows
+  the stage (`AUTOPILOT ENGAGED, TO THE CARGO LANE` / `BACKING IN`, then `LOADING 52% (0:12 LEFT)`) above
+  `AutopilotAbort`'s `HOLD X / TAB / MOUSE 4: ABORT`; the answer line says how it ended. **Abort:** `AutopilotAbort` offers
+  `cargo` at every stage, the docking abort's 1 s hold: the pods still out go home, cargo state and look unchanged, controls
+  back at once with the ship's velocity; a respawn or a change of ship ends it the same way. Under the autopilot the ship
+  cannot leave the reach, so the reach rule only gates the start. The cargo lane is one ship's: a start is refused while a
+  traffic freighter is on the lane or the `pods cargo` scene holds the bay; during a visit the run starts no freighter and an
+  arriving one waits at its lane's start (`StationTraffic.freighter_at_cargo_bay`, `CargoBayHost.holds_bay`). No cinematic
+  shots (the chase or cockpit view stays). Console `cargo`: `status`, `park [m]` (m out off the lane's side), `start`,
+  `abort`, `load`, `unload`, `time [s]`; provider adds `state`, `seconds_left`, `to_hold_m` (`holding` gone); `info.md`.
+  `TargetInteraction.hold_s` stays as a generic field, unused now. Tests: `test_cargo_visit.gd` (new: stages, clock, lane
+  and arrival rules, the back-in command), `test_cargo_bay.gd` rewritten (the short hold starts it and half a hold does not;
+  backed in and held against the throttle; pods out and home; completion flips the state and hands back at rest; the unload
+  started with Tab; the autopilot from 400 m off the lane, stern to the bay, the stick ignored; abort by Tab on the autopilot
+  leg and by X during the pods' real 10 min work, then a fresh start; the Bokmai; no prompt or visit for the crew shuttle;
+  nothing out of reach; the approach cue). In the `--staged` copy 154 of 154 GUT tests pass across 19 files (those two,
+  station call, standoff area, autopilot abort and its keys, hold interact, keyboard parity, console list, nav targets, nav
+  interaction, docking, dock visit, station traffic, docking traffic, liner traffic and visit, main scene, debug console);
+  compile check clean. Real renderer (RX 6950 XT, forward_plus, 60 fps, 269 draw calls):
+  `references/screenshots/M10-T101 cargo bay/round2/` (a Saturn 4 500 m off the lane offered the visit, the autopilot engaged,
+  its approach, backing in, the pods' work at 12 % and 52 % looking aft at the bay with `cargo time 25`, loaded and handed back,
+  the unload under way and aborted with the hull whole again); about 2 min 15 s from the start to the pods' work from there.
 
 ### M10-T102 Existing fighters reviewed to the fighter recipe
 
