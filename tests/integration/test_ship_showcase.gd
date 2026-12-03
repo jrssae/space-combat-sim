@@ -9,6 +9,9 @@ const WATCH_S: float = 60.0
 const SPEED_UP: float = 4.0
 ## Most a held hull may stray, m. A capital's rotor turns about its own pivot, so the hull origin must not move at all.
 const HELD_M: float = 0.5
+## Clear space kept round the Asimov's box for a neighbour or a buoy, m: covers its box sitting up to 32 m off its origin and
+## a small craft's own half length.
+const ASIMOV_CLEAR_M: float = 100.0
 
 var _rate_backup: int = 60
 var _scale_backup: float = 1.0
@@ -56,7 +59,7 @@ func _stands(main: Main) -> Dictionary:
 
 func test_the_catalogue_flags_what_the_line_up_must_hold() -> void:
 	var finalized: Array[StringName] = ShipCatalog.data().finalized_ids()
-	for type: StringName in [&"ea_omega", &"ea_nova", &"ea_hyperion", &"raider_strike_carrier", &"saturn_3_freighter", &"ea_panama"]:
+	for type: StringName in [&"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov", &"raider_strike_carrier", &"saturn_3_freighter", &"ea_panama"]:
 		assert_has(finalized, type, "%s is finalized" % type)
 	assert_does_not_have(finalized, &"capital_test_cruiser", "the test cruiser is not a finished hull")
 
@@ -79,7 +82,7 @@ func test_the_big_hulls_never_overlap_and_each_ship_has_a_name() -> void:
 		return
 	var main: Main = await _line_up()
 	var caps: Array[CapitalBody] = main.scenario_capitals
-	assert_gte(caps.size(), 4, "the carrier, Omega, Nova and Hyperion")
+	assert_gte(caps.size(), 5, "the carrier, Asimov, Omega, Nova and Hyperion")
 	for i: int in caps.size():
 		assert_false(caps[i].targetable.display_name.is_empty(), "%s has a contact name" % caps[i].get_meta(&"line_up_type"))
 		for j: int in range(i + 1, caps.size()):
@@ -90,6 +93,34 @@ func test_the_big_hulls_never_overlap_and_each_ship_has_a_name() -> void:
 	for c: Combatant in main.scenario_ships:
 		assert_false(c.display_name.is_empty(), "%s has a contact name" % main.ships.type_of(c))
 		assert_false(c.targetable == null, "%s can be targeted by name" % c.display_name)
+
+
+func test_the_asimov_parks_clear_of_its_row_as_a_civilian() -> void:
+	if _skipped():
+		return
+	var main: Main = await _line_up()
+	var liner: CapitalShip = null
+	for cap: CapitalBody in main.scenario_capitals:
+		if cap.get_meta(&"line_up_type") == &"ea_asimov":
+			liner = cap as CapitalShip
+	assert_not_null(liner, "the Asimov is parked")
+	if liner == null:
+		return
+	assert_true(liner.civilian, "a civilian liner (Q122): no wings, no orders")
+	assert_true(liner.hangar == null or liner.hangar.stock.is_empty(), "it carries no craft to launch")
+	var reach: Vector3 = liner.half_extents() + Vector3.ONE * ASIMOV_CLEAR_M
+	var around: Array[Node3D] = []
+	for c: Combatant in main.scenario_ships:
+		around.append(c.ship)
+	for buoy: NavBuoy in main.buoys:
+		around.append(buoy)
+	for cap: CapitalBody in main.scenario_capitals:
+		if cap != liner:
+			around.append(cap)
+	for node: Node3D in around:
+		var at: Vector3 = liner.to_local(node.global_position)
+		var inside: bool = absf(at.x) < reach.x and absf(at.y) < reach.y and absf(at.z) < reach.z
+		assert_false(inside, "%s stands clear of the Asimov (%.0f m along it)" % [node.name, at.z])
 
 
 func test_the_line_up_holds_still_and_nothing_fires_for_a_minute() -> void:
@@ -118,5 +149,9 @@ func test_the_line_up_holds_still_and_nothing_fires_for_a_minute() -> void:
 		var moved: float = Vector3(b.x - a.x, b.y - a.y, b.z - a.z).length()
 		worst = maxf(worst, moved)
 		assert_lt(moved, HELD_M, "%s stays where it was parked (%.2f m)" % [node.name, moved])
+	for cap: CapitalBody in main.scenario_capitals:
+		var ship := cap as CapitalShip
+		if ship != null and ship.hangar != null:
+			assert_eq(ship.hangar.sent, 0, "%s launches nothing" % cap.get_meta(&"line_up_type"))
 	gut.p("line-up of %d hulls: the worst drift in %.0f s is %.3f m, %d hits" % [before.size(), WATCH_S, worst, hits.size()])
 	assert_true(hits.is_empty(), "nothing fires in the line-up: %s" % [hits])
