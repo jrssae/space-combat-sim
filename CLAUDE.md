@@ -145,6 +145,9 @@ been planned were taken for done.
 - Comments in the code must explain the goal of the method, not the functionality of the code. complex logic must explain what it's purpose is, not what it is actually doing. Comments must be human readable and short; do not over explain. 
 - Each task mentioned to the user must use a short, one sentence explanation in parenthesis such as this example: "After that I'll start T19 (Splat LOD chain and LodSwitcher) properly." This is so the user can more easily understand what the task is.
 - Keep a list of all console commands in an info.md document
+- Cinematic shots (maintainer, 2026-12-03): a cut never lands on the same or nearly the same camera angle as the shot before
+  it, even from a different take; consecutive shots differ clearly in camera position and direction (`docs/architecture.md`,
+  "No same angle after a cut").
 - The main thread is primarily an overseer and organizer. Agents are spun up for task work, with the model and effort appropriate
   for the work being done.
 - Briefs: name the exact sections and files an agent should read, tell it to grep rather than read whole docs, and ask for short

@@ -6805,6 +6805,9 @@ This chapter holds the parts that are new systems; the rest went into the sectio
 - **Shot lengths (maintainer, 2026-11-19):** every cinematic camera angle lasts 1 s to under 3 s, up to 5 s for a take flagged
   `feature`; the launch, gate and docking pools never repeat a take back to back (`ShotPool`, `ShotSequencer`;
   `test_cinematic_shot_lengths` reads every shot in the data).
+- **No same angle after a cut (maintainer, 2026-12-03):** a cut never lands on the same or nearly the same camera angle as
+  the shot before it, even from a different take: consecutive shots differ clearly in camera position and direction. Applies to
+  every cinematic sequence (launches, docking, gates, missions).
 - §21.4 has the measurements (T16).
 
 ### 21.1 Docking for repair and relaunch (D82, T06)
