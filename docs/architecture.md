@@ -6812,7 +6812,10 @@ This chapter holds the parts that are new systems; the rest went into the sectio
 ```
 src/world/docking_director.gd    DockingDirector (Main's child, priority -44): the visits, the bay's `dock` interaction, the
                                  player's autopilot, the wingmen's docking pilot, repair, relaunch; command and provider `dock`
-src/world/dock_visit.gd          DockVisit (pure): one ship's visit as a state (approach, lane, inside, repair, relaunch, launching)
+src/world/dock_visit.gd          DockVisit (pure): one ship's visit as a state (approach, lane, inside, repair, relaunch, launching,
+                                 undock: out by the docking bay, M10-T100)
+src/world/docking_bay_fit.gd     DockingBayFit (pure, M10-T100): the bay's size rule per hull and how each hull launches
+src/world/docking_bay_launch.gd  DockingBayLaunch (pure, M10-T100): the start in the void, the hand-over point, the oversize start
 src/world/dock_autopilot.gd      DockAutopilot (pure): the approach to the lane and the flight along it, one FlightCommand a tick
 src/world/dock_keep_out.gd       DockKeepOut (pure): the station's solids near the bay as boxes, the next clear point toward the lane
 src/world/dock_repair.gd         DockRepair (pure): the time in the bay from the hull, charge and reaction mass missing
@@ -6856,6 +6859,19 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
 - **Relaunch.** The ship is given back its layers and handed to `LaunchDirector`: `launch_player(wing, door, false)` for the
   player (the launch's own camera, skip, hand-off and burn), `launch_ships` for a wingman; the arm in `relaunch`, else the next
   arm that is not launching, tried every `retry_s`; after `give_up_s` the ship is put off the bow at rest instead.
+- **By hull (M10-T100, Q122).** Only Starfuries and Thunderbolts (the catalogue's `wing` hulls) relaunch from a Cobra bay. Any
+  other hull leaves by the docking bay (`UNDOCK`): it lies in the void nose out, wholly behind the inner doors
+  (`DockingBayLaunch.start_pose`), waits while the tunnel is taken (it claims the bay meanwhile, so the traffic starts nothing),
+  asks the doors open, flies the lane out at `inner_mps` then `lane_mps` turning with the drum while any of it is in the mouth,
+  lets the doors go once its stern is past them and is handed back 300 m out. **Size rule** (`DockingBayFit`, the one source):
+  a hull's collision shapes seen from ahead, lying level, stay 2 m inside the manifest's `main_docking_bay_opening` (folded
+  for a craft that folds for the station) and it lies wholly in the void with 10 m to spare at each end; a hull that fits only
+  level (the Sentri, the Panama) is rolled to the drum's top or bottom, never its sides; a bigger hull (the Saturns, the Bokmai)
+  is refused (`player_refusal`: "the Saturn 8 transport is too big for the docking bay"). A long hull stops deep enough for the
+  doors to shut behind it (`stop_depth`). **Free flight** from the front end (`Main.start_by_hull`) starts, and respawns, with
+  the hull's launch (`Main.start_with_hull_launch`): a Cobra bay (the `relaunch` arm, no wingmen), the docking bay, or off the
+  docking sphere for an oversize hull (`docking.json` `outside_start`: 1.5 km off the mouth, 1.2 km aside, 300 m toward the
+  spine, nose on the mouth, clear of the lanes and waiting points). The pause menu's change of ship stays in place.
 - **Camera and skip.** T06's three fixed shots (`dock_approach`, `dock_entry`, `dock_wait`) were replaced by T31's takes (the
   last bullet of this section). `Main`'s shot skip (A or Start) calls `skip`: to the bay,
   then to the end of the repair, then the launch's own skip. A visit that has not reached the bay in `timeout_s` jumps there too.

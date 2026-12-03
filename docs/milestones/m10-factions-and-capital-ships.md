@@ -3072,6 +3072,33 @@ On top of it:
   Starfury wing is limited. A flight handed over by a change of ship engages at will (`release_player` sets the order; the
   docking lead's `hand_lead` keeps it), and back in a wing hull the player retakes it with that order. The YOU panel's wrong
   hull (a Starfury-like wireframe in the Thunderbolt) is left to T78.
+- **Launch and dock by hull (2026-12-03, Q122):** one size rule, `DockingBayFit` (`src/world/docking_bay_fit.gd`): a hull fits
+  B5's main docking bay when its collision shapes seen from ahead, lying level, stay 2 m inside the station manifest's mouth
+  outline (the Centauri shuttle measured folded, as it flies in) and it lies wholly in the void behind the inner doors with 10 m
+  to spare. Starfuries and Thunderbolts (`wing: true`) launch from a Cobra bay as before; the other fighters, the shuttles, the
+  tender, the Panama, the Skylark, the Brezebel, the Flyer and the Narn transport fit and leave by the docking bay (`UNDOCK`:
+  nose out in the void, the doors open, out along the lane turning with the drum, handed back 300 m out); the five Saturns
+  and the Bokmai do not fit and are refused when they ask to dock ("MAIN DOCKING BAY: THE SATURN 8 TRANSPORT IS TOO BIG FOR THE
+  DOCKING BAY"). The traffic's tunnel hulls all pass the rule and its cargo-bay Saturns all fail it (tested). Hulls that fit
+  only level (the Sentri, the Panama) roll to the drum's top or bottom; a long hull stops deep enough for the doors to shut.
+  **Free flight** from the front end starts with the hull's launch (`Main.start_by_hull`, set by `Game` for a free-flight
+  request; a test's Main keeps the scenario's start): a Cobra bay (alpha 1, no wingmen), the docking bay, or for an oversize
+  hull off the docking sphere at rest, 1.5 km off the mouth, 1.2 km aside and 300 m toward the spine, nose on the bay
+  (`docking.json` `outside_start`; `DockingBayLaunch`), clear of the docking lane and its queue, the yield slots, the fighters'
+  waiting points, the cargo lane and the Cobra arms. **Respawn** uses the same start for the hull flying; the pause menu's
+  **change of ship stays in place** (no relaunch). Console: `dock launch`, `dock fit [type]`, provider `dock.launch_by_hull`.
+  The T101 cargo task is untouched.
+  Tests: `test_docking_bay_fit.gd` (the table for all 22 ships, the traffic's agreement, the refusal, the folded shuttle, level
+  only, box controls), `test_docking_bay_launch.gd` (the void start, the stop depth, the hand-over, the oversize start's pose and
+  its clearance), `test_launch_by_hull.gd` (on the real scene: Starfury on a Cobra rack, the shuttle out of the bay with the
+  controls back, the Saturn 8 off the sphere and refused, the shuttle docking and leaving by the bay, its respawn there). In the
+  `--staged` copy 220 of 220 GUT tests pass across 26 files (those three, and the docking, docking traffic, docking wing,
+  docking fit and plan, dock visit, roll, autopilot and keep-out, ship choice, ship list model and input, free-flight ships, all
+  ships and trigger, wing hull rule, launch bay, respawn in play, game flow, boot routing, console list, ship dock and main
+  scene files); compile check clean. Real renderer (RX 6950 XT, forward_plus, 145 fps):
+  `references/screenshots/M10-T100 launch and dock by hull/` (the Starfury on its Cobra rack; the crew shuttle and the Flyer in
+  the bay, in the tunnel turning with the drum and out on their own; the Saturn 8 off the sphere with the refusal on the HUD; the
+  shuttle docking, out of the bay again and handed back).
 
 ### M10-T101 Cargo vessels at Babylon 5's cargo bay
 

@@ -40,6 +40,9 @@ var encounter_pools_path: String = ""
 ## The hull the request puts the player in (M10-T98: the Free flight page's ship), over the scenario's `player.type`. Empty, or
 ## a type the catalogue does not know: the scenario's.
 var player_ship: StringName = &""
+## Free flight from the front end starts, and respawns, with the hull's own launch (M10-T100, Q122; `start_by_hull`). Off for a
+## Main a test builds, which keeps the scenario's start.
+var start_by_hull: bool = false
 
 ## Set before the node enters the tree to drive Main from a script (tests use FakeInputSource).
 var input_source: InputSource = null
@@ -384,6 +387,8 @@ func _ready() -> void:
 	nav_goto.main = self
 	add_child(nav_goto)
 	_register_console()
+	if start_by_hull:
+		start_with_hull_launch()
 
 
 func _exit_tree() -> void:
@@ -704,6 +709,8 @@ func respawn() -> void:
 	player_alive = true
 	if was_dead:
 		player_respawned.emit()
+	if start_by_hull:
+		start_with_hull_launch()
 
 
 # Gun sounds and engine hums for every ship, and the combat events (hits, explosions, warnings).
@@ -1036,6 +1043,22 @@ func adopt_player(next: Combatant, type: StringName) -> void:
 	thrusters = next.thrusters
 	cannon = next.cannon
 	_player_type = type
+
+
+## Free flight's start for the hull flying (M10-T100, Q122): a Starfury or a Thunderbolt launches from a Cobra bay, any other hull
+## that fits the main docking bay launches out of it, and a bigger one starts off the docking sphere. "" or why not.
+func start_with_hull_launch() -> String:
+	var why: String = ""
+	match DockingBayFit.launch_of(_player_type):
+		DockingBayFit.Launch.COBRA_BAY:
+			why = launches.launch_player(docking.relaunch_wing, docking.relaunch_door, false)
+		DockingBayFit.Launch.DOCKING_BAY:
+			why = docking.launch_player_from_bay()
+		_:
+			why = docking.place_player_outside()
+	if not why.is_empty():
+		push_warning("Main: free flight starts where the scenario does: %s" % why)
+	return why
 
 
 ## The hull the player flies now: the scenario's `player.type`, the request's ship, or the last change of ship.
