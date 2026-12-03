@@ -134,7 +134,8 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 		return
 	var muzzles: Array[Node3D] = ship.get_muzzles()
 	if muzzles.is_empty():
-		if combatant.turrets.is_empty():  # a turreted hull without guns (a civilian) fights with its turrets only
+		# A turreted hull without guns (a civilian) fights with its turrets only; the player may fly an unarmed one (M10-T100).
+		if combatant.turrets.is_empty() and not console_owner:
 			push_warning("ShipAssembly: %s has no muzzles; its cannon cannot fire" % ship.spec.asset_id)
 		return
 	combatant.cannon.setup(ship, muzzles, projectiles_parent, ship.spec.weapon, console_owner, combatant.faction)

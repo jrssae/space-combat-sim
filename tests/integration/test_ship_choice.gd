@@ -5,6 +5,8 @@ extends TestSteps
 
 const FrameScene: PackedScene = preload("res://src/frontend/menu_frame.tscn")
 const SHUTTLE: StringName = &"ea_shuttle"
+## The ship one press of the row steps to from the Starfury.
+var _second: StringName = FreeFlightShips.next(ShipCatalog.PLAYER_TYPE)
 
 var main: Main = null
 var _saved: Variant = null
@@ -58,10 +60,11 @@ func test_the_ship_row_comes_first_and_cycles_on_press_keeping_the_setting() -> 
 	var row := page.get_child(0) as Button
 	assert_eq(row.text, "Ship: Starfury", "the row before the switches, the Starfury by default")
 	row.pressed.emit()
-	assert_eq(row.text, "Ship: EA crew shuttle")
-	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "ea_shuttle", "each press is kept in the setting")
-	assert_eq(page.chosen_ship(), SHUTTLE, "Start asks for it")
-	row.pressed.emit()
+	assert_eq(row.text, "Ship: %s" % FreeFlightShips.display_name(_second))
+	assert_eq(Settings.get_value(FreeFlightShips.SETTING), String(_second), "each press is kept in the setting")
+	assert_eq(page.chosen_ship(), _second, "Start asks for it")
+	for i: int in FreeFlightShips.SHIPS.size() - 1:
+		row.pressed.emit()
 	assert_eq(row.text, "Ship: Starfury", "and round again")
 	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "starfury_aurora")
 
@@ -91,8 +94,8 @@ func test_the_right_panel_shows_the_chosen_hull_turning_and_swaps_it_on_cycle() 
 	assert_ne(view.wire.yaw(), yaw, "it turns")
 	(page.get_child(0) as Button).pressed.emit()
 	assert_eq(_views(frame), [view] as Array[Control], "the same view, kept in the panel")
-	assert_eq(view.hull_key(), _asset(SHUTTLE), "showing the new choice")
-	assert_eq(frame.objectives_panel().shown_lines()[0], "EA crew shuttle")
+	assert_eq(view.hull_key(), _asset(_second), "showing the new choice")
+	assert_eq(frame.objectives_panel().shown_lines()[0], FreeFlightShips.display_name(_second))
 
 
 func _frame_of(node: Node) -> MenuFrame:
@@ -144,13 +147,13 @@ func test_the_change_ship_page_cycles_and_confirm_swaps_and_resumes() -> void:
 	await get_tree().process_frame
 	assert_eq(_views(main.pause_menu.frame()).size(), 1, "the same turning wireframe panel as the Free flight page")
 	row.pressed.emit()
-	assert_eq(row.text, "Ship: EA crew shuttle")
+	assert_eq(row.text, "Ship: %s" % FreeFlightShips.display_name(_second))
 	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "starfury_aurora", "nothing is kept before Confirm")
 	(page.get_child(1) as Button).pressed.emit()
 	assert_false(main.pause_menu.is_open(), "Confirm closes the menu onto the new ship")
-	assert_eq(main.player_type(), SHUTTLE)
-	assert_eq(main.ship.spec.asset_id, _asset(SHUTTLE))
-	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "ea_shuttle", "Confirm keeps the choice")
+	assert_eq(main.player_type(), _second)
+	assert_eq(main.ship.spec.asset_id, _asset(_second))
+	assert_eq(Settings.get_value(FreeFlightShips.SETTING), String(_second), "Confirm keeps the choice")
 
 
 # --- The swap ------------------------------------------------------------------------------------------------------

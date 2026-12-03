@@ -13,17 +13,43 @@ func after_each() -> void:
 	Settings.set_value(FreeFlightShips.SETTING, _saved)
 
 
-func test_the_starfury_comes_first_then_the_crew_shuttle() -> void:
-	assert_eq(FreeFlightShips.types(), [&"starfury_aurora", &"ea_shuttle"] as Array[StringName])
+const FIGHTERS: Array[StringName] = [&"ea_thunderbolt", &"raider_fighter", &"centauri_sentri", &"minbari_nial",
+		&"narn_frazi", &"drazi_sky_serpent"]
+const CIVILIANS: Array[StringName] = [&"ea_shuttle", &"ea_atmo_shuttle", &"ea_panama", &"ea_construction_tender",
+		&"saturn_3_freighter", &"saturn_4_transport", &"saturn_4_tanker", &"saturn_8_transport", &"saturn_8_tanker",
+		&"skylark_transport", &"centauri_shuttle", &"centauri_brezebel", &"minbari_flyer", &"narn_transport", &"brakiri_bokmai"]
+
+
+## The Starfury, then every fighter, then every civilian (M10-T100, Q119).
+func test_the_starfury_comes_first_then_the_fighters_then_the_civilians() -> void:
+	var expected: Array[StringName] = [ShipCatalog.PLAYER_TYPE]
+	expected.append_array(FIGHTERS)
+	expected.append_array(CIVILIANS)
+	assert_eq(FreeFlightShips.types(), expected)
 	assert_eq(FreeFlightShips.types()[0], ShipCatalog.PLAYER_TYPE, "the default is the player's Starfury")
 	for type: StringName in FreeFlightShips.types():
 		assert_true(ShipCatalog.has_type(type), "%s is a catalogue type" % type)
 
 
+## Every civilian hull in the catalogue is offered; the Asimov is a capital and waits for the capital recipe.
+func test_every_civilian_in_the_catalogue_is_offered() -> void:
+	var catalogue: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ships/catalogue.json"))
+	var civilians: int = 0
+	for entry: Dictionary in catalogue["ships"]:
+		if String(entry.get("role", "")) == "civilian":
+			civilians += 1
+			assert_true(FreeFlightShips.has(StringName(entry["id"])), "%s is offered" % entry["id"])
+	assert_eq(civilians, CIVILIANS.size(), "no civilian left out")
+	assert_false(FreeFlightShips.has(&"ea_asimov"), "the liner is a capital")
+
+
 func test_cycling_steps_through_the_list_and_wraps_round() -> void:
-	assert_eq(FreeFlightShips.next(&"starfury_aurora"), &"ea_shuttle")
-	assert_eq(FreeFlightShips.next(&"ea_shuttle"), &"starfury_aurora", "after the last, the first again")
-	assert_eq(FreeFlightShips.next(&"no_such_ship"), &"ea_shuttle", "an unknown ship steps on from the first")
+	var types: Array[StringName] = FreeFlightShips.types()
+	assert_eq(FreeFlightShips.next(&"starfury_aurora"), &"ea_thunderbolt")
+	for i: int in types.size() - 1:
+		assert_eq(FreeFlightShips.next(types[i]), types[i + 1])
+	assert_eq(FreeFlightShips.next(types[-1]), &"starfury_aurora", "after the last, the first again")
+	assert_eq(FreeFlightShips.next(&"no_such_ship"), types[1], "an unknown ship steps on from the first")
 
 
 func test_an_unknown_value_falls_back_to_the_starfury() -> void:
@@ -37,6 +63,8 @@ func test_an_unknown_value_falls_back_to_the_starfury() -> void:
 func test_the_names_the_row_shows() -> void:
 	assert_eq(FreeFlightShips.display_name(&"starfury_aurora"), "Starfury")
 	assert_eq(FreeFlightShips.display_name(&"ea_shuttle"), "EA crew shuttle")
+	assert_eq(FreeFlightShips.display_name(&"saturn_8_tanker"), "Saturn 8 tanker")
+	assert_eq(FreeFlightShips.display_name(&"drazi_sky_serpent"), "Sky Serpent")
 
 
 func test_the_setting_defaults_to_the_starfury_and_an_unknown_saved_value_flies_it() -> void:

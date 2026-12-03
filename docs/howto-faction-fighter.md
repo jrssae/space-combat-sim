@@ -90,12 +90,14 @@ reversed Sky Serpent (Q112).
 9. **Budgets and video memory** (Q38: 40 000 triangles; the half-size low set; video memory from `scripts/model_sheet.sh`).
 10. **Docs:** the `docs/assets-fighters.md` section and the milestone's Done notes. The row stays `in progress`.
 11. **Fly it in free flight** (M10-T98, Q116). Add one line for it to `FreeFlightShips.SHIPS` (`src/game/free_flight_ships.gd`:
-    its catalogue type and the menu name), then in the game: on the Free flight page press the `Ship` row until it names the
+    its catalogue type and the menu name, after the other fighters and before the civilians, M10-T100), then in the game: on the Free flight page press the `Ship` row until it names the
     fighter and check the right panel's green wireframe is its hull (the whole of it, turning, no stray lines); Start, fly it
     (the camera, HUD and cockpit sit right, the thrusters answer), fire its guns if it has any (they leave the muzzles, the HUD
     lead sight works), die or press Back to respawn (it comes back as this fighter); then in the pause menu use Change ship to
     swap to the Starfury and back (the swap keeps its place, heading and speed, nothing jumps, the target and the camera follow).
-    `changeship <type>` and `state ship_choice` do the same from the console. Add the type to `test_free_flight_ships.gd`'s list.
+    `changeship <type>` and `state ship_choice` do the same from the console, and `throttle`, `stick` and `fire` fly and fire it
+    for a capture. Add the type to `test_free_flight_ships.gd`'s `FIGHTERS`; `test_free_flight_all_ships.gd` then checks its
+    thrust on every axis, the chase camera clear of the hull, its guns and its respawn.
 12. **The maintainer's final confirmation.** Show the maintainer the comparison sheet, the balance numbers and where to see the
     fighter in game (`play ship_showcase`, in its faction's row, and the Free flight page). **The fighter is complete, and its row `done`, only when the maintainer has
     confirmed it**; until then the Done notes say "awaiting the maintainer's confirmation". Record the confirmation, with its

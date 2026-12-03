@@ -49,6 +49,11 @@ var adapter: InputAdapter = InputAdapter.new()
 var status_line: String = ""
 ## Debug: both main pods are held at this level (0..1) on top of the pilot's input (console `throttle`), for captures and tests.
 var debug_throttle: float = 0.0
+## Debug: the stick held at pitch, yaw, roll (x, y, z) and the strafe at sway, heave, each -1..1, in place of the pilot's
+## (console `stick`); and the guns held firing (console `fire`). For captures that fly and fire a ship with no pad (M10-T100).
+var debug_rot: Vector3 = Vector3.ZERO
+var debug_strafe: Vector2 = Vector2.ZERO
+var debug_fire: bool = false
 ## False from the player's death until the respawn; input is ignored meanwhile.
 var player_alive: bool = true
 ## The running mission (M5-T05), or null: free flight and the sandbox have none.
@@ -425,6 +430,10 @@ func _physics_process(delta: float) -> void:
 	if debug_throttle > 0.0:
 		pc.flight.main_left = maxf(pc.flight.main_left, debug_throttle)
 		pc.flight.main_right = maxf(pc.flight.main_right, debug_throttle)
+	if debug_rot != Vector3.ZERO or debug_strafe != Vector2.ZERO:
+		pc.flight.rot = debug_rot
+		pc.flight.strafe = debug_strafe
+	pc.combat.fire = pc.combat.fire or debug_fire
 	if pc.flight.autotrack and not _target_for_autotrack():
 		adapter.autotrack_on = false
 		pc.flight.autotrack = false
@@ -1160,6 +1169,13 @@ func _register_console() -> void:
 			[ConsoleArg.string_required(&"width_or_mode"), ConsoleArg.int_optional(&"height", null, 200, 4320)]), _cmd_window, self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"throttle", "Hold both main pods at this level, 0..1 (debug; on top of the pilot's input)",
 			[ConsoleArg.float_required(&"level", 0.0, 1.0)]), _cmd_throttle, self)
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"stick",
+			"Hold the stick at pitch, yaw and roll and the strafe at sway and heave, each -1..1, in place of the pilot's (debug; all 0 lets go)",
+			[ConsoleArg.float_required(&"pitch", -1.0, 1.0), ConsoleArg.float_required(&"yaw", -1.0, 1.0),
+			ConsoleArg.float_required(&"roll", -1.0, 1.0), ConsoleArg.float_optional(&"sway", 0.0, -1.0, 1.0),
+			ConsoleArg.float_optional(&"heave", 0.0, -1.0, 1.0)]), _cmd_stick, self)
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"fire", "Hold the guns firing, or let go (debug; on top of the pilot's input)",
+			[ConsoleArg.bool_required(&"on")]), _cmd_fire, self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"pause", "Pause or resume the game (toggles with no argument)",
 			[ConsoleArg.bool_optional(&"state")] as Array[ConsoleArg]), _cmd_pause, self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"pausemenu", "Open or close the pause menu (toggles with no argument)",
@@ -1195,6 +1211,18 @@ func _route_demo() -> String:
 func _cmd_throttle(args: Dictionary) -> String:
 	debug_throttle = float(args[&"level"])
 	return "main pods held at %.2f" % debug_throttle
+
+
+func _cmd_stick(args: Dictionary) -> String:
+	debug_rot = Vector3(float(args[&"pitch"]), float(args[&"yaw"]), float(args[&"roll"]))
+	debug_strafe = Vector2(float(args[&"sway"]), float(args[&"heave"]))
+	return "stick held at pitch %.2f, yaw %.2f, roll %.2f, strafe (%.2f, %.2f)" % [debug_rot.x, debug_rot.y, debug_rot.z,
+			debug_strafe.x, debug_strafe.y]
+
+
+func _cmd_fire(args: Dictionary) -> String:
+	debug_fire = bool(args[&"on"])
+	return "guns held firing" if debug_fire else "guns let go"
 
 
 func _cmd_window(args: Dictionary) -> ConsoleResult:
