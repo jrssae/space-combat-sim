@@ -96,12 +96,17 @@ func test_two_far_hostile_omegas_close_on_each_other_under_their_brains() -> voi
 	var b: CapitalShip = _omega("Far Raider Omega", Factions.RAIDERS, FAR_M + 9000.0, 180.0)
 	if a == null or b == null:
 		return
+	# Their fire held: head on, each one's far rolls take the other's bridge in about 100 s, and a hulk's brain idles (D12.7).
+	for cap: CapitalShip in [a, b]:
+		CapitalGuns.of(main.world).hold(cap, true)
+		CapitalBeams.of(main.world).hold(cap, true)
 	await _fly(10.0, func() -> bool: return bool(_core().tier_has(a.get_instance_id())) and bool(_core().tier_has(b.get_instance_id())))
 	var gap: float = _gap(a, b)
 	var thinks: int = int(CapitalBrains.of(main.world).brain_state(a).get("thinks", 0))
 	await _fly(120.0)
 	assert_true(bool(_core().tier_has(a.get_instance_id())), "both stay far")
 	assert_gt(int(CapitalBrains.of(main.world).brain_state(a).get("thinks", 0)), thinks + 100, "its brain kept thinking")
+	assert_false(a.damage.is_disabled, "held fire leaves its bridge whole")
 	assert_eq(CapitalBrains.of(main.world).brain_state(a).get("state"), &"approach", "it approaches its target")
 	assert_lt(_gap(a, b), gap - 2000.0, "they closed on each other (%.0f to %.0f m)" % [gap, _gap(a, b)])
 
