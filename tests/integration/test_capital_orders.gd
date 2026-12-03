@@ -66,6 +66,19 @@ func _select(label: String) -> void:
 	await _ticks(2)
 
 
+func test_a_civilian_liner_is_no_ally_capital_and_takes_no_orders() -> void:
+	var liner: CapitalShip = _capital(&"ea_asimov", Factions.EARTH_ALLIANCE, "ODYSSEY", 3000.0)
+	if liner == null:
+		return
+	assert_eq(liner.targetable.role, Targetable.Role.CIVILIAN, "the HUD reads it as a civilian, not an ally")
+	assert_true(Factions.contact_color(Factions.Relation.FRIENDLY, liner.targetable.role == Targetable.Role.CIVILIAN) == Factions.CIVILIAN_COLOR)
+	await _select("ODYSSEY")
+	assert_false(main.capital_orders.targeted(), "no capital orders for a liner")
+	await _press(InputAdapter.COMMS_MENU)
+	assert_ne(main.comms.menu.page_title(), "ODYSSEY", "no page of its own")
+	assert_false(_read("comms_menu.entries").has("launch wing"), "no wing launch")
+
+
 func test_the_menu_shows_an_allied_capitals_orders_by_the_rule() -> void:
 	var ally: CapitalShip = _capital(&"ea_omega", Factions.EARTH_ALLIANCE, "AGAMEMNON", 3000.0)
 	var renegade: CapitalShip = _capital(&"ea_omega", &"renegades", "BLACK OMEGA", 6000.0)

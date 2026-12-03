@@ -26,13 +26,15 @@ extends RefCounted
 ##   it once, at the seam between its faction's civilians and military. Default false.
 ## - `wing`: the hull flies in a Starfury wing (M10 Q120: only the Starfuries and the Thunderbolt do). The player leads a wing
 ##   only in such a hull, and a wing that holds one takes no other kind. Default false.
+## - `civilian`: a capital-scale hull (role `capital`, so it keeps its sections, far mesh and helm) that is a civilian in play: the
+##   HUD shows it as one, the comms menu offers no capital orders, it carries no fighter wings (M10 Q122: the Asimov). Default false.
 ## Entry order matters: every list built from the file keeps it, and seeded picks index into those lists.
 
 const ROLES: Array[String] = ["fighter", "civilian", "capital"]
 const DOCKING: Array[String] = ["", "tunnel", "cargo_bay"]
 const LOOK_SHEETS: Array[String] = ["", "pool", "hull"]
 const REQUIRED: Array[String] = ["id", "spec", "asset", "faction", "role"]
-const OPTIONAL: Array[String] = ["ai_profile", "capital_class", "pooled", "name", "look_sheet", "docking", "callsign", "random_pool", "traffic_only", "finalized", "also_civilian", "wing"]
+const OPTIONAL: Array[String] = ["ai_profile", "capital_class", "pooled", "name", "look_sheet", "docking", "callsign", "random_pool", "traffic_only", "finalized", "also_civilian", "wing", "civilian"]
 
 ## Why the file was refused ("" when it is good); a refused file has no entries.
 var error: String = ""
@@ -147,6 +149,11 @@ func is_also_civilian(id: StringName) -> bool:
 	return _by_id.has(id) and bool(_by_id[id].get("also_civilian", false))
 
 
+## Whether `id` is a capital-scale hull that plays as a civilian (`civilian`, Q122).
+func is_civilian_capital(id: StringName) -> bool:
+	return _by_id.has(id) and bool(_by_id[id].get("civilian", false))
+
+
 ## Whether `id` flies in a Starfury wing (`wing`, Q120).
 func in_wing(id: StringName) -> bool:
 	return _by_id.has(id) and bool(_by_id[id].get("wing", false))
@@ -204,6 +211,8 @@ func _add(raw: Variant) -> String:
 		return "role must be one of %s" % [ROLES]
 	if e["role"] == "capital" and str(e.get("capital_class", "")).is_empty():
 		return "a capital needs its capital_class"
+	if e.has("civilian") and not (e["civilian"] is bool):
+		return "civilian must be true or false"
 	if not DOCKING.has(str(e.get("docking", ""))):
 		return "docking must be one of %s" % [DOCKING]
 	if not LOOK_SHEETS.has(str(e.get("look_sheet", ""))):

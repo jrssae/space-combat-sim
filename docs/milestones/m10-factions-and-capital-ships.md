@@ -2831,6 +2831,7 @@ On top of it:
 
 ### M10-T97 Civilian hulls rebuilt to the fighter recipe
 
+- **Fix (2026-12-03, Q122):** the Asimov is a civilian. Catalogue key `civilian: true` on a capital-scale hull (role stays `capital`: sections, far mesh, helm); `CapitalShip.civilian` makes its `Targetable` role CIVILIAN (HUD and target box read it as a civilian, not an ally) and `CapitalOrders.takes_orders` refuses it, so the comms menu has no capital orders and no wing launch. It was already unarmed; its hangar still launches its shuttles. The capital brain has no civilian AI profile (the liner is flown by `LinerTraffic`'s helm orders), so none was added.
 - **Goal (maintainer, 2026-12-02, Q115):** every civilian hull passes `docs/howto-faction-fighter.md`'s fidelity steps against its
   STL. First `minbari_flyer`, `centauri_shuttle`, `ea_shuttle`, `ea_atmo_shuttle` (review 2026-12-02: 52, 35, 65, 75 %; sheets in
   `references/screenshots/M10-T58 review vs recipe/`); then review and fix the Saturns (3, 4, 8), `skylark_transport`,

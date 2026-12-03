@@ -163,3 +163,18 @@ func test_the_game_catalogue_flags_the_starfuries_and_the_thunderbolt_only() -> 
 		if data.in_wing(id):
 			flagged.append(id)
 	assert_eq(flagged, [&"starfury_aurora", &"starfury_ally", &"starfury_renegade", &"ea_thunderbolt"] as Array[StringName])
+
+
+func test_a_civilian_capital_keeps_its_role_and_is_flagged() -> void:
+	var marked: String = GOOD.replace('"capital_class": "strike_carrier", "pooled": false', '"capital_class": "strike_carrier", "civilian": true, "pooled": false')
+	var data: ShipCatalogData = _parse(marked)
+	assert_eq(data.error, "")
+	assert_true(data.is_civilian_capital(&"c_carrier"))
+	assert_eq(data.role(&"c_carrier"), &"capital", "it is still built as a capital")
+	assert_false(_parse(GOOD).is_civilian_capital(&"c_carrier"), "the default")
+	assert_ne(_parse(marked.replace('"civilian": true', '"civilian": "yes"')).error, "", "a bool only")
+
+
+func test_the_asimov_is_a_civilian_capital() -> void:
+	assert_true(ShipCatalog.data().is_civilian_capital(&"ea_asimov"), "Q122")
+	assert_false(ShipCatalog.data().is_civilian_capital(&"ea_omega"))

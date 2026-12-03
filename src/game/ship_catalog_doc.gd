@@ -20,7 +20,7 @@ static func rows(data: ShipCatalogData, asset_root: String = ShipSpec.ASSET_ROOT
 		var asset: String = data.text(id, "asset")
 		var role: String = data.text(id, "role")
 		if role == "capital":
-			role = "capital (%s)" % data.text(id, "capital_class")
+			role = "capital (%s%s)" % [data.text(id, "capital_class"), ", civilian" if data.is_civilian_capital(id) else ""]
 		var row: Dictionary = {"id": String(id), "faction": data.text(id, "faction"), "role": role,
 				"size": _size(_json(asset_root.path_join(asset).path_join("manifest.json"))), "hull": "?", "weapons": "?",
 				"jump": "?", "fighters": _fighters(_json(asset_root.path_join(asset).path_join("hardpoints.json")))}

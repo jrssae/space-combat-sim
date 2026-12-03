@@ -78,8 +78,8 @@ func _physics_process(delta: float) -> void:
 
 ## Whether `cap` shows the player its orders (Q100), judged by the faction the player sees: a disguised renegade passes (Q101).
 func takes_orders(cap: CapitalShip) -> bool:
-	if cap == null or main == null or main.combatant == null:
-		return false
+	if cap == null or cap.civilian or main == null or main.combatant == null:
+		return false  # a civilian liner has no captain to command (Q122)
 	return rule.takes_orders(main.combatant.faction, cap.targetable.faction_seen_by(main.combatant.faction), _mission_word())
 
 

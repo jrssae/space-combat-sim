@@ -53,6 +53,7 @@ const REST_POINT_META: StringName = &"capital_rest_point"
 ## The catalogue type it was built from and its capital class (`capital_class` there: what its broadcast and drive read).
 var type_id: StringName = &""
 var capital_class: StringName = &""
+var civilian: bool = false  # a liner: shown as a civilian, takes no orders, flies no wings (Q122)
 ## The sections as its collision knows them, the engines as nozzles and the spec the flight step flies (its helm is native).
 var sections: CapitalSections = null
 var layout: ThrusterLayout = null
@@ -117,6 +118,7 @@ static func create(type: StringName, p_faction: StringName, display_name: String
 	var cap := CapitalShip.new()
 	cap.type_id = type
 	cap.capital_class = StringName(ShipCatalog.entry_text(type, "capital_class"))
+	cap.civilian = catalog.is_civilian_capital(type)
 	cap.faction = p_faction
 	cap.cruise_velocity = velocity
 	cap.linear_velocity = velocity
@@ -477,6 +479,8 @@ func _build_hull(entry: Dictionary, display_name: String) -> void:
 	targetable.display_name = display_name
 	targetable.faction = faction
 	targetable.kind = Targetable.Kind.CAPITAL
+	if civilian:
+		targetable.role = Targetable.Role.CIVILIAN
 	targetable.broadcast_range_m = CapitalData.broadcast_range_m(capital_class)
 	add_child(targetable)
 	targetable.disguise_as(Factions.table().transponder(faction))  # capitals broadcast it too (Q55)
