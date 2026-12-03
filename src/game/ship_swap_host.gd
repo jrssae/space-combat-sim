@@ -3,7 +3,8 @@ extends Node
 ## Changing the player's ship in flight (M10-T98, Q116): the pause menu's Change ship page in free flight, and the console's
 ## `changeship`. The new hull takes the old one's place, heading, velocity and spin with a full hull; the camera, HUD, targeting,
 ## flight reference, wing, sounds and console follow it, and AI ships that had the old one targeted turn on the new one once
-## the game runs again. The choice is kept in the `free_flight_ship` setting and in the run's request, so respawns and Restart
+## the game runs again. The wing follows only into a Starfury or a Thunderbolt (Q120): any other hull leaves it to its first
+## wingman, and a wing hull later takes it back. The choice is kept in the `free_flight_ship` setting and in the run's request, so respawns and Restart
 ## fly it too.
 ##
 ## Console: command `changeship`, provider `ship_choice`.
@@ -121,9 +122,7 @@ func _follow(old: Combatant, next: Combatant) -> void:
 	main.waves.player = next
 	main.audio.follow_player(next)
 	main.audio.watch_ship(next)
-	for wing: Wing in main.wings.wings:
-		if wing.leader == old:
-			wing.leader = next
+	_follow_wing(old, next)
 	main.hud.screens = ship.cockpit_screens
 	main.camera_rig.setup(ship, ship.cockpit_anchor, ship.get_chase_offset(), ship.set_cockpit_interior_visible)
 	main.world.focus = ship
@@ -132,6 +131,22 @@ func _follow(old: Combatant, next: Combatant) -> void:
 	if standins != null:
 		standins.player = ship
 	ship.reset_physics_interpolation()
+
+
+# The player's wing follows it into another wing hull; it hands the wing over when the new hull has none, and takes it back
+# when a wing hull follows one with none (Q120).
+func _follow_wing(old: Combatant, next: Combatant) -> void:
+	var wings: WingDirector = main.wings
+	var was_alone: bool = wings.player_flies_alone
+	var alone: bool = not ShipCatalog.is_wing_hull(main.player_type())
+	if not was_alone and alone:
+		wings.release_player(old)
+	elif was_alone and not alone:
+		wings.retake_player(next)
+	elif not alone:
+		for wing: Wing in wings.wings:
+			if wing.leader == old:
+				wing.leader = next
 
 
 # The AI ships in play whose target is the hull with this `Targetable` id.

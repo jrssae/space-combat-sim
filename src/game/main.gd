@@ -228,9 +228,11 @@ func _ready() -> void:
 	if not player_ship.is_empty() and ShipCatalog.has_type(player_ship):
 		_player_type = player_ship
 	_spawn_ship()
-	# The player leads wing ALPHA (architecture §16 D36). Members join later (M3-T08, M3-T10).
+	# The player leads wing ALPHA (architecture §16 D36). Members join later (M3-T08, M3-T10). Only in a Starfury or a
+	# Thunderbolt: any other hull flies alone, with no wingmen (Q120).
 	wings.setup(world, ships)
-	if not _ai_leads_player_wing():
+	wings.player_flies_alone = not ShipCatalog.is_wing_hull(_player_type)
+	if not _ai_leads_player_wing() and not wings.player_flies_alone:
 		wings.create_wing(Wing.DEFAULT_NAME, combatant).home = combatant.home  # its wingmen belong where it does (M8-T06)
 	wings.declare(_scenario_wings)
 	ships.world = world

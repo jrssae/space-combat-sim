@@ -46,6 +46,12 @@ static func is_civilian(type: StringName) -> bool:
 	return has_type(type) and data().role(type) == &"civilian"
 
 
+## Whether ships of `type` fly in a Starfury wing (M10 Q120: the Starfuries and the Thunderbolt). Any other hull has no
+## wingmen and joins no wing of them.
+static func is_wing_hull(type: StringName) -> bool:
+	return data().in_wing(type)
+
+
 static func types() -> Array[StringName]:
 	return data().pooled_ids()
 

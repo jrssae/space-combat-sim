@@ -36,6 +36,12 @@ extends Node
 ##
 ## Running lights (M3-T27): the members of the player's wing copy the player's, every tick.
 ##
+## Wing hulls (M10 Q120): only the Starfuries and the Thunderbolt fly in a Starfury wing (`ShipCatalog.is_wing_hull`). A wing
+## that holds one takes no other hull, and a group of other hulls (the raiders' RED) takes none of them (`hull_refusal`). The
+## player in any other hull flies alone (`player_flies_alone`): it leads no wing and `player_wing` is null, so no wingman,
+## order, roster or replenish reaches it. A change of ship in flight hands the player's wing to its first wingman
+## (`release_player`, as a lead that docks does) and takes it back in a wing hull (`retake_player`).
+##
 ## Flights of three (M8-T19, D85; `FlightRules`, `data/wings/flights.json`): a squadron split into flights is several wings
 ## of one name, numbered by `Wing.flight` (`flights_of`). Newcomers take the next place (`next_flight_place`, `take_place`):
 ## the first flight without a lead, then its empty slots, then a new flight. The pilots of an AI-led flight get the flight's
@@ -73,11 +79,15 @@ var _ack_age_s: float = INF
 var _declared: Dictionary = {}
 # Replacements launched so far; part of each brain seed so a run repeats.
 var _launched: int = 0
+## The player flies a hull that has no wing (Q120): `Main` sets it at load, `ShipSwapHost` on a change of ship.
+var player_flies_alone: bool = false
 ## How flights fly (M8-T19); a test may set its own.
 var flight_rules: FlightRules = FlightRules.shared()
 ## A squadron's most ships at once, by lowered name: what its losses on a capital ship count from (M10-T16).
 var _squadron_peak: Dictionary = {}
 var _abort_share: float = -1.0
+# The wing the player left for a hull with no wing (`release_player`), taken back by `retake_player`.
+var _left_wing: Wing = null
 
 
 func _init() -> void:
@@ -174,6 +184,10 @@ func join(wing_name: String, ship: Combatant) -> Wing:
 		wing.press = bool(d.get("press", false))
 	else:
 		refresh(wing)
+	var unfit: String = hull_refusal(wing, ship)
+	if not unfit.is_empty():
+		push_warning("WingDirector: %s could not join %s: %s" % [ship.display_name, wing.name, unfit])
+		return null
 	give_home(wing, ship)
 	var named_leader: String = String(d.get("leader", ""))
 	if wing.leader != null and wing.leader.is_player:
@@ -199,8 +213,10 @@ static func give_home(wing: Wing, ship: Combatant) -> void:
 func _add_joining(wing: Wing, ship: Combatant) -> Wing:
 	if add_member(wing, ship) > 0:
 		return wing
-	var why: String = "already in it" if wing.slot_of(ship) > 0 else ("not in play" if ship.damageable == null
-			or not ship.damageable.is_active() else "the wing is full")
+	var why: String = hull_refusal(wing, ship)
+	if why.is_empty():
+		why = "already in it" if wing.slot_of(ship) > 0 else ("not in play" if ship.damageable == null
+				or not ship.damageable.is_active() else "the wing is full")
 	push_warning("WingDirector: %s could not join %s: %s" % [ship.display_name, wing.name, why])
 	return null
 
@@ -320,6 +336,10 @@ func take_place(place: Dictionary, ship: Combatant) -> Wing:
 		push_warning("WingDirector: %s could not join %s: it flies no AiPilot" % [ship.display_name if ship != null else "null",
 				wing.name])
 		return null
+	var unfit: String = hull_refusal(wing, ship)
+	if not unfit.is_empty():
+		push_warning("WingDirector: %s could not join %s flight %d: %s" % [ship.display_name, wing.name, wing.flight, unfit])
+		return null
 	give_home(wing, ship)
 	if int(place["slot"]) == 0:
 		_lead(wing, ship)
@@ -346,19 +366,84 @@ func squadron_lead(squadron_name: String) -> Combatant:
 	return null
 
 
-## The wing the player leads, else the first wing, else null.
+## The wing the player leads, else the first wing, else null; null while the player flies alone (Q120).
 func player_wing() -> Wing:
 	for wing: Wing in wings:
 		if wing.leader != null and wing.leader.is_player:
 			return wing
-	return wings[0] if not wings.is_empty() else null
+	return wings[0] if not wings.is_empty() and not player_flies_alone else null
+
+
+## The player leaves its wing for a hull with no wing (Q120): the first wingman leads the flight on, as when a lead docks
+## (`hand_lead`); a wing with nobody left to lead is dropped. Either way the player flies alone from now on.
+func release_player(player: Combatant) -> void:
+	player_flies_alone = true
+	_left_wing = null
+	for wing: Wing in wings.duplicate():
+		if wing.leader != player:
+			continue
+		wing.leader_away = false
+		refresh(wing)
+		if wing.members().is_empty():
+			wings.erase(wing)
+			continue
+		_lead(wing, wing.members()[0])  # the player is not given a slot back
+		refresh(wing)
+		_left_wing = wing
+
+
+## The player is back in a wing hull (Q120): it leads the wing it left if that still flies, else a new empty ALPHA that fills
+## as the player's wing always does. Returns the player's wing.
+func retake_player(player: Combatant) -> Wing:
+	player_flies_alone = false
+	var wing: Wing = _left_wing if _left_wing != null and wings.has(_left_wing) else null
+	_left_wing = null
+	if wing == null:
+		wing = create_wing(Wing.DEFAULT_NAME, player)
+		wing.home = player.home
+		return wing
+	_lead(wing, player)  # its AI lead, if still flying, takes a slot again
+	refresh(wing)
+	return wing
+
+
+## Why `ship` may not fly in `wing` (Q120), or "": a Starfury wing takes only wing hulls, and a group of other hulls none.
+func hull_refusal(wing: Wing, ship: Combatant) -> String:
+	var kind: int = _wing_kind(ship)
+	if wing == null or kind < 0:
+		return ""
+	var flown: Array[Combatant] = wing.members()
+	if wing.leader != null:
+		flown.append(wing.leader)
+	for other: Combatant in flown:
+		var other_kind: int = _wing_kind(other) if other != ship else kind
+		if other_kind >= 0 and other_kind != kind:
+			return "only Starfuries and Thunderbolts fly in a Starfury wing" if other_kind == 1 \
+					else "a Starfury or a Thunderbolt flies in no wing of other hulls"
+	return ""
+
+
+# Whether `c` flies a wing hull: 1 yes, 0 no, -1 unknown (a ship built outside the pool, as some tests make). The player
+# leads a wing only in a wing hull.
+func _wing_kind(c: Combatant) -> int:
+	if c == null:
+		return -1
+	if c.is_player:
+		return 0 if player_flies_alone else 1
+	var type: StringName = pool.type_of(c) if pool != null else &""
+	if type == &"":
+		return -1
+	return 1 if ShipCatalog.is_wing_hull(type) else 0
 
 
 ## Puts a ship in play into `slot` of `wing` (-1: the one `Wing.fill_order` picks) and briefs its pilot. Returns the slot, or -1 when the
-## wing refuses it, it does not fly an `AiPilot`, or it is not in play (`refresh` would drop it).
+## wing refuses it (full, or its hull does not fit: `hull_refusal`), it does not fly an `AiPilot`, or it is not in play (`refresh`
+## would drop it).
 func add_member(wing: Wing, member: Combatant, slot: int = -1) -> int:
 	var pilot: AiPilot = _pilot_of(member)
 	if wing == null or pilot == null or member.damageable == null or not member.damageable.is_active():
+		return -1
+	if not hull_refusal(wing, member).is_empty():
 		return -1
 	var at: int = wing.add_member(member, slot)
 	if at < 0:
@@ -815,7 +900,8 @@ func _value_words() -> PackedStringArray:
 func _cmd_wing(args: Dictionary) -> ConsoleResult:
 	var wing: Wing = player_wing()
 	if wing == null:
-		return ConsoleResult.failure("there is no wing in this scenario")
+		return ConsoleResult.failure("you fly alone: only a Starfury or a Thunderbolt leads a wing" if player_flies_alone
+				else "there is no wing in this scenario")
 	var what: Variant = args.get(&"what")
 	var value: Variant = args.get(&"value")
 	if what == null:

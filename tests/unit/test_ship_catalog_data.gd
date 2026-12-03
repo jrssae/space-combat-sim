@@ -142,3 +142,24 @@ func test_also_civilian_hulls_are_flagged() -> void:
 	assert_false(data.is_also_civilian(&"nothing"))
 	assert_string_contains(_parse(_with('{"id": "a", "spec": "res://a.tres", "asset": "a", "faction": "x", "role": "capital", "capital_class": "cruiser", "also_civilian": 1}')).error,
 			"also_civilian must be true or false")
+
+
+func test_wing_hulls_are_flagged() -> void:
+	var marked: String = GOOD.replace('"name": "A fighter"', '"name": "A fighter", "wing": true')
+	var data: ShipCatalogData = _parse(marked)
+	assert_eq(data.error, "")
+	assert_true(data.in_wing(&"a_fighter"))
+	assert_false(data.in_wing(&"b_hauler"), "default: false")
+	assert_false(data.in_wing(&"nothing"))
+	assert_string_contains(_parse(_with('{"id": "a", "spec": "res://a.tres", "asset": "a", "faction": "x", "role": "fighter", "wing": 1}')).error,
+			"wing must be true or false")
+
+
+## M10 Q120: only the Starfuries and the Thunderbolt fly in a Starfury wing.
+func test_the_game_catalogue_flags_the_starfuries_and_the_thunderbolt_only() -> void:
+	var data: ShipCatalogData = ShipCatalog.data()
+	var flagged: Array[StringName] = []
+	for id: StringName in data.ids():
+		if data.in_wing(id):
+			flagged.append(id)
+	assert_eq(flagged, [&"starfury_aurora", &"starfury_ally", &"starfury_renegade", &"ea_thunderbolt"] as Array[StringName])

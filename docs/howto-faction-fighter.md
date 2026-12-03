@@ -76,7 +76,8 @@ reversed Sky Serpent (Q112).
    shells stay closed and their sections still fill. Keep the burial tests, collision boxes and mass on the full table
    (`placed_parts`), so thinning never moves the physics; check the sections stay within 0.01 of the unthinned build's.
 3. **Game side:** ShipSpec, gun, pilot, catalogue, loadout, showcase, death effect, unit and Python tests. Gun muzzles get a
-   modelled bore; the hardpoint sits at its mouth (the Nial's `_gun_rail` and `_bore`).
+   modelled bore; the hardpoint sits at its mouth (the Nial's `_gun_rail` and `_bore`). The catalogue entry sets `"wing": true`
+   only for a Starfury or a Thunderbolt (Q120): any other fighter flies in no Starfury wing, and the player in it has no wingmen.
 4. **Checkpoint commit** once the model, spec and unit tests pass (T39 did one per fighter). **Every commit that changes the
    catalogue entry, the `.tres` or the hull's generator (a rebuild, a resize, a new part) regenerates `docs/catalogue/ships.md`**
    (`scripts/gen_ship_catalog.sh`, run in the `--staged` copy after building the hull there, then copy the page back and commit it

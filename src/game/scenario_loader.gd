@@ -236,6 +236,10 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	if waves is String:
 		return _failure(waves as String)
 	var wave_list: Array[Dictionary] = waves
+	var unfit: String = _wing_hulls(wings as Array[Dictionary], spawns as Array[Dictionary], wave_list,
+			StringName(player_type as String), source)
+	if not unfit.is_empty():
+		return _failure(unfit)
 	if (loop as Dictionary)["from_wave"] > wave_list.size():
 		return _failure("%s: loop.from_wave %d is beyond the %d waves" % [source, (loop as Dictionary)["from_wave"], wave_list.size()])
 
@@ -600,6 +604,46 @@ static func _wings(raw: Variant, spawns: Array[Dictionary], system: StringName, 
 				"leader": leader as String, "formation": shape_value, "order": order, "home": home_id(wing_home as String),
 				"flight": flight as bool, "press": press as bool})
 	return out
+
+
+## The wing-hull rule (M10 Q120): only Starfuries and Thunderbolts fly in a Starfury wing, so every wing the spawns and waves
+## fill holds wing hulls only or none, and a wing the player leads holds wing hulls with the player in one. "" or an error.
+static func _wing_hulls(wings: Array[Dictionary], spawns: Array[Dictionary], waves: Array[Dictionary], player_type: StringName,
+		source: String) -> String:
+	var all: Array[Dictionary] = spawns.duplicate()
+	for wave: Dictionary in waves:
+		all.append_array(wave["spawns"] as Array[Dictionary])
+	var types_by_wing: Dictionary = {}  # lowered wing name -> {"wing": [types], "other": [types]}
+	for d: Dictionary in wings:
+		if String(d["leader"]) == "player":
+			types_by_wing[String(d["name"]).to_lower()] = {"wing": [] as Array[StringName], "other": [] as Array[StringName],
+					"player": true}
+	for spawn: Dictionary in all:
+		var key: String = String(spawn.get("wing", "")).to_lower()
+		if key.is_empty():
+			continue
+		if not types_by_wing.has(key):
+			types_by_wing[key] = {"wing": [] as Array[StringName], "other": [] as Array[StringName], "player": false}
+		var type: StringName = spawn["type"]
+		var side: Array[StringName] = types_by_wing[key]["wing" if ShipCatalog.is_wing_hull(type) else "other"]
+		if not side.has(type):
+			side.append(type)
+	for key: String in types_by_wing:
+		var seen: Dictionary = types_by_wing[key]
+		var led: bool = seen["player"]
+		if led and not ShipCatalog.is_wing_hull(player_type):
+			return "%s: wing %s is led by the player in a %s: only a Starfury or a Thunderbolt leads a wing (Q120)" % [source,
+					key.to_upper(), player_type]
+		if (led or not (seen["wing"] as Array).is_empty()) and not (seen["other"] as Array).is_empty():
+			var fliers := PackedStringArray(["the player"] if led else [])
+			for type: StringName in seen["wing"]:
+				fliers.append(String(type))
+			var others := PackedStringArray()
+			for type: StringName in seen["other"]:
+				others.append(String(type))
+			return "%s: wing %s mixes %s with %s: only Starfuries and Thunderbolts fly in a Starfury wing (Q120)" % [source,
+					key.to_upper(), ", ".join(others), ", ".join(fliers)]
+	return ""
 
 
 ## `pools`: ship type -> count (whole, 0 or more), or an error string. Any `ShipCatalog` type may be named.

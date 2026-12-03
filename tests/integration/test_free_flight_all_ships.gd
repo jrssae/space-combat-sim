@@ -2,6 +2,7 @@ extends TestSteps
 ## Every free-flight ship is playable (M10-T100, Q119): each one in `FreeFlightShips` is swapped in on one free flight and
 ## checked as the player flies it: a flight spec with mass and thrust on every axis, the chase camera clear of the hull,
 ## guns that fire exactly when the spec arms the hull (an unarmed hull's trigger does nothing), and a respawn in the same hull.
+## Each also starts a free flight as the first hull, leading a wing only in a Starfury or a Thunderbolt (Q120).
 
 var main: Main = null
 
@@ -66,6 +67,30 @@ func _torque(model: FlightModel, rot: Vector3) -> Vector3:
 	var cmd := FlightCommand.new()
 	cmd.rot = rot
 	return model.compute(cmd, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, true, 1.0 / 60.0).torque_b
+
+
+## Each ship starts a free flight as the player's first hull, with a clean log: in a Starfury or a Thunderbolt it leads
+## ALPHA, in any other hull it flies alone (Q120).
+func test_every_ship_starts_a_free_flight() -> void:
+	for type: StringName in FreeFlightShips.types():
+		var started := (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
+		started.input_source = FakeInputSource.new()
+		started.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
+		started.waves_auto_start = false
+		started.raider_pool_size = 1
+		started.player_ship = type
+		add_child(started)
+		await _ticks(2)
+		assert_eq(started.player_type(), type, "%s starts" % type)
+		assert_true(started.player_alive, "%s is in play" % type)
+		var wing: Wing = started.wings.player_wing()
+		if ShipCatalog.is_wing_hull(type):
+			assert_true(wing != null and wing.leader == started.combatant, "%s leads ALPHA" % type)
+		else:
+			assert_null(wing, "%s flies alone" % type)
+		started.queue_free()
+		await _ticks(1)
+	assert_push_error_count(0)
 
 
 ## Each ship, swapped in as the pause menu does: the camera sits outside it, it fires when armed, and it respawns as itself.

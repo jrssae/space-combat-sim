@@ -24,13 +24,15 @@ extends RefCounted
 ##   until the scenario parks every finalized hull. Default false.
 ## - `also_civilian`: a military hull that doubles as a civilian transport (the Brakiri capitals, M10 Q110). The line-up parks
 ##   it once, at the seam between its faction's civilians and military. Default false.
+## - `wing`: the hull flies in a Starfury wing (M10 Q120: only the Starfuries and the Thunderbolt do). The player leads a wing
+##   only in such a hull, and a wing that holds one takes no other kind. Default false.
 ## Entry order matters: every list built from the file keeps it, and seeded picks index into those lists.
 
 const ROLES: Array[String] = ["fighter", "civilian", "capital"]
 const DOCKING: Array[String] = ["", "tunnel", "cargo_bay"]
 const LOOK_SHEETS: Array[String] = ["", "pool", "hull"]
 const REQUIRED: Array[String] = ["id", "spec", "asset", "faction", "role"]
-const OPTIONAL: Array[String] = ["ai_profile", "capital_class", "pooled", "name", "look_sheet", "docking", "callsign", "random_pool", "traffic_only", "finalized", "also_civilian"]
+const OPTIONAL: Array[String] = ["ai_profile", "capital_class", "pooled", "name", "look_sheet", "docking", "callsign", "random_pool", "traffic_only", "finalized", "also_civilian", "wing"]
 
 ## Why the file was refused ("" when it is good); a refused file has no entries.
 var error: String = ""
@@ -145,6 +147,11 @@ func is_also_civilian(id: StringName) -> bool:
 	return _by_id.has(id) and bool(_by_id[id].get("also_civilian", false))
 
 
+## Whether `id` flies in a Starfury wing (`wing`, Q120).
+func in_wing(id: StringName) -> bool:
+	return _by_id.has(id) and bool(_by_id[id].get("wing", false))
+
+
 ## A text field of `id`'s entry, "" when absent or for an unknown id.
 func text(id: StringName, key: String) -> String:
 	return str(_by_id[id].get(key, "")) if _by_id.has(id) else ""
@@ -211,6 +218,8 @@ func _add(raw: Variant) -> String:
 		return "finalized must be true or false"
 	if e.has("also_civilian") and not (e["also_civilian"] is bool):
 		return "also_civilian must be true or false"
+	if e.has("wing") and not (e["wing"] is bool):
+		return "wing must be true or false"
 	_entries.append(e)
 	_by_id[id] = e
 	return ""

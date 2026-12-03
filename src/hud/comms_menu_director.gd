@@ -70,6 +70,8 @@ func open() -> String:
 		menu.set_root_page(STATION_TITLE, main.station_commands.current_page())
 	elif main.capital_orders != null and main.capital_orders.targeted():
 		menu.set_root_page(main.capital_orders.title(), main.capital_orders.current_page())  # an allied capital's (M10-T77)
+	elif main.wings != null and main.wings.player_wing() == null:
+		return "no wing to order: only a Starfury or a Thunderbolt leads one"  # Q120
 	else:
 		menu.set_root_page("WING ORDERS", CommsMenu.wing_orders(main.docking != null and main.docking.order_available()))
 	menu.open()

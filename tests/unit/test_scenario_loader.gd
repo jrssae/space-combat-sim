@@ -502,6 +502,41 @@ func test_a_wave_spawn_names_its_wing() -> void:
 	assert_eq(result["wings"], [] as Array[Dictionary], "an undeclared group needs no declaration")
 
 
+# The wing-hull rule (M10 Q120): only Starfuries and Thunderbolts fly in a Starfury wing.
+func test_a_wing_that_mixes_wing_hulls_with_others_is_refused() -> void:
+	var pools: Dictionary = {"raider_fighter": 6, "starfury_ally": 4, "ea_shuttle": 2, "ea_thunderbolt": 2}
+	var shuttle: Dictionary = _ai_member("SHUTTLE 1", "ea_shuttle")
+	(shuttle["behaviour"] as Dictionary)["profile"] = "civilian"
+	_assert_fails(_wing_data([{"name": "ALPHA", "leader": "player", "members": [_ai_member("ALPHA 2", "starfury_ally"), shuttle]}],
+			pools), "case: wing ALPHA mixes ea_shuttle with the player, starfury_ally: only Starfuries and Thunderbolts")
+	_assert_fails(_wing_data([{"name": "ALPHA", "leader": "player", "members": [shuttle]}], pools), "wing ALPHA mixes ea_shuttle")
+	_assert_fails(_wing_data([{"name": "RED", "members": [_ai_member("RAIDER 1"), _ai_member("ALPHA 2", "starfury_ally")]}], pools),
+			"case: wing RED mixes raider_fighter with starfury_ally")
+	var wave: Dictionary = _wing_data([{"name": "BLUE", "members": [_ai_member("ALPHA 2", "starfury_ally")]}], pools)
+	wave["waves"] = [{"name": "W", "spawns": [{"type": "raider_fighter", "wing": "blue", "behaviour": {"type": "ai", "profile": "raider"}}]}]
+	_assert_fails(wave, "case: wing BLUE mixes raider_fighter with starfury_ally")
+	var led: Dictionary = _wing_data([{"name": "ALPHA", "leader": "player"}], pools)
+	(led["player"] as Dictionary)["type"] = "ea_shuttle"
+	_assert_fails(led, "case: wing ALPHA is led by the player in a ea_shuttle: only a Starfury or a Thunderbolt leads a wing")
+
+
+func test_wings_of_wing_hulls_and_groups_of_other_hulls_pass() -> void:
+	var pools: Dictionary = {"raider_fighter": 6, "starfury_ally": 4, "ea_thunderbolt": 2}
+	var data: Dictionary = _wing_data([
+		{"name": "ALPHA", "leader": "player", "members": [_ai_member("ALPHA 2", "starfury_ally"), _ai_member("ALPHA 3", "ea_thunderbolt")]},
+		{"name": "RED", "members": [_ai_member("RAIDER 1"), _ai_member("RAIDER 2")]}], pools)
+	(data["player"] as Dictionary)["type"] = "ea_thunderbolt"
+	var result: Dictionary = ScenarioLoader.from_data(data, "case")
+	assert_true(result["ok"], str(result["error"]))
+
+
+func test_every_committed_scenario_keeps_the_wing_hull_rule() -> void:
+	for file_name: String in DirAccess.get_files_at("res://data/scenarios"):
+		if file_name.ends_with(".json"):
+			var file: Dictionary = ScenarioLoader.load("res://data/scenarios/" + file_name)
+			assert_true(file["ok"], "%s: %s" % [file_name, file.get("error", "")])
+
+
 # --- the mission block (M5-T05, D51) -------------------------------------------------------------------------------------
 
 

@@ -186,7 +186,7 @@ func test_the_swap_keeps_position_heading_and_velocity_with_a_full_hull() -> voi
 	assert_eq(main.ships.player, ship, "the console's spawn")
 	assert_eq(main.director.player, main.combatant, "its death and respawn")
 	assert_eq(AiPilotDriver.player, main.combatant, "the AI think rate's distance rule")
-	assert_true(main.wings.player_wing().leader == main.combatant, "it leads the player's wing")
+	assert_null(main.wings.player_wing(), "a shuttle leads no wing (Q120)")
 	var follows: bool = false
 	for child: Node in ship.cockpit_anchor.get_children():
 		follows = follows or child is RemoteTransform3D

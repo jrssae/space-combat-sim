@@ -48,37 +48,38 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 may draw a civilian (`no`: only a mission that names it places it; `traffic`: the traffic and encounters of a scenario
 that pools it, never a mission's `random_civilian`). `docking`: `tunnel` (the main docking bay) or
 `cargo_bay`. `look_sheet`: what `sheet <asset>` parks. `name`: the target preview's class line. `callsign`: a
-civilian's radio name.
+civilian's radio name. `wing`: it flies in a Starfury wing (Q120); the player leads a wing only in such a hull, and
+a wing that holds one takes no other kind.
 
-| id | spec | ai_profile | pooled | random_pool | docking | look_sheet | name | callsign |
-|---|---|---|---|---|---|---|---|---|
-| `starfury_aurora` | `res://assets/ships/starfury_aurora.tres` | - | yes | - | - | - | Aurora Starfury | - |
-| `starfury_ally` | `res://assets/ships/starfury_ally.tres` | ally_starfury | yes | - | - | pool | - | - |
-| `raider_fighter` | `res://assets/ships/raider_delta_v.tres` | raider | yes | - | - | pool | Delta-V raider | - |
-| `saturn_3_freighter` | `res://assets/ships/saturn_3_freighter.tres` | civilian | yes | yes | cargo_bay | pool | Saturn 3 freighter | SATURN |
-| `saturn_4_transport` | `res://assets/ships/saturn_4_transport.tres` | civilian | yes | yes | cargo_bay | pool | Saturn 4 transport | SATURN |
-| `saturn_4_tanker` | `res://assets/ships/saturn_4_tanker.tres` | civilian | yes | yes | cargo_bay | pool | Saturn 4 tanker | SATURN |
-| `saturn_8_transport` | `res://assets/ships/saturn_8_transport.tres` | civilian | yes | yes | cargo_bay | pool | Saturn 8 transport | SATURN |
-| `saturn_8_tanker` | `res://assets/ships/saturn_8_tanker.tres` | civilian | yes | yes | cargo_bay | pool | Saturn 8 tanker | SATURN |
-| `skylark_transport` | `res://assets/ships/skylark_transport.tres` | civilian | yes | yes | tunnel | pool | Skylark transport | SKYLARK |
-| `narn_transport` | `res://assets/ships/narn_transport.tres` | civilian | yes | yes | tunnel | pool | Narn transport | NARN |
-| `centauri_brezebel` | `res://assets/ships/centauri_brezebel.tres` | civilian | yes | yes | tunnel | pool | Brezebel transport | BREZEBEL |
-| `brakiri_bokmai` | `res://assets/ships/brakiri_bokmai.tres` | civilian | yes | yes | - | pool | Bokmai hauler | BOKMAI |
-| `raider_strike_carrier` | `res://assets/ships/raider_strike_carrier.tres` | - | no | - | - | hull | - | - |
-| `capital_test_cruiser` | `res://assets/ships/capital_test_cruiser.tres` | - | no | - | - | - | Test cruiser | - |
-| `ea_omega` | `res://assets/ships/ea_omega.tres` | - | no | - | - | - | Omega-class destroyer | - |
-| `ea_nova` | `res://assets/ships/ea_nova.tres` | - | no | - | - | - | Nova-class dreadnought | - |
-| `ea_hyperion` | `res://assets/ships/ea_hyperion.tres` | - | no | - | - | - | Hyperion-class heavy cruiser | - |
-| `ea_asimov` | `res://assets/ships/ea_asimov.tres` | - | no | - | - | - | Asimov-class liner | - |
-| `ea_shuttle` | `res://assets/ships/ea_shuttle.tres` | civilian | yes | no | - | pool | EA shuttle | SHUTTLE |
-| `ea_atmo_shuttle` | `res://assets/ships/ea_atmo_shuttle.tres` | civilian | yes | no | - | pool | EA atmospheric shuttle | KESTREL |
-| `ea_panama` | `res://assets/ships/ea_panama.tres` | civilian | yes | no | - | pool | Panama transport | PANAMA |
-| `ea_construction_tender` | `res://assets/ships/ea_construction_tender.tres` | civilian | yes | no | - | pool | EA construction tender | TENDER |
-| `starfury_renegade` | `res://assets/ships/starfury_renegade.tres` | ally_starfury | yes | - | - | pool | - | - |
-| `ea_thunderbolt` | `res://assets/ships/ea_thunderbolt.tres` | ally_starfury | yes | - | - | pool | Thunderbolt | - |
-| `centauri_shuttle` | `res://assets/ships/centauri_shuttle.tres` | civilian | yes | traffic | tunnel | pool | Centauri shuttle | CENTAURI SHUTTLE |
-| `minbari_flyer` | `res://assets/ships/minbari_flyer.tres` | civilian_armed | yes | traffic | tunnel | pool | Minbari Flyer | FLYER |
-| `narn_frazi` | `res://assets/ships/narn_frazi.tres` | narn_fighter | yes | - | - | pool | Frazi | - |
-| `centauri_sentri` | `res://assets/ships/centauri_sentri.tres` | centauri_fighter | yes | - | - | pool | Sentri | - |
-| `minbari_nial` | `res://assets/ships/minbari_nial.tres` | minbari_fighter | yes | - | - | pool | Nial | - |
-| `drazi_sky_serpent` | `res://assets/ships/drazi_sky_serpent.tres` | drazi_fighter | yes | - | - | pool | Sky Serpent | - |
+| id | spec | ai_profile | pooled | random_pool | docking | look_sheet | name | callsign | wing |
+|---|---|---|---|---|---|---|---|---|---|
+| `starfury_aurora` | `res://assets/ships/starfury_aurora.tres` | - | yes | - | - | - | Aurora Starfury | - | yes |
+| `starfury_ally` | `res://assets/ships/starfury_ally.tres` | ally_starfury | yes | - | - | pool | - | - | yes |
+| `raider_fighter` | `res://assets/ships/raider_delta_v.tres` | raider | yes | - | - | pool | Delta-V raider | - | - |
+| `saturn_3_freighter` | `res://assets/ships/saturn_3_freighter.tres` | civilian | yes | yes | cargo_bay | pool | Saturn 3 freighter | SATURN | - |
+| `saturn_4_transport` | `res://assets/ships/saturn_4_transport.tres` | civilian | yes | yes | cargo_bay | pool | Saturn 4 transport | SATURN | - |
+| `saturn_4_tanker` | `res://assets/ships/saturn_4_tanker.tres` | civilian | yes | yes | cargo_bay | pool | Saturn 4 tanker | SATURN | - |
+| `saturn_8_transport` | `res://assets/ships/saturn_8_transport.tres` | civilian | yes | yes | cargo_bay | pool | Saturn 8 transport | SATURN | - |
+| `saturn_8_tanker` | `res://assets/ships/saturn_8_tanker.tres` | civilian | yes | yes | cargo_bay | pool | Saturn 8 tanker | SATURN | - |
+| `skylark_transport` | `res://assets/ships/skylark_transport.tres` | civilian | yes | yes | tunnel | pool | Skylark transport | SKYLARK | - |
+| `narn_transport` | `res://assets/ships/narn_transport.tres` | civilian | yes | yes | tunnel | pool | Narn transport | NARN | - |
+| `centauri_brezebel` | `res://assets/ships/centauri_brezebel.tres` | civilian | yes | yes | tunnel | pool | Brezebel transport | BREZEBEL | - |
+| `brakiri_bokmai` | `res://assets/ships/brakiri_bokmai.tres` | civilian | yes | yes | - | pool | Bokmai hauler | BOKMAI | - |
+| `raider_strike_carrier` | `res://assets/ships/raider_strike_carrier.tres` | - | no | - | - | hull | - | - | - |
+| `capital_test_cruiser` | `res://assets/ships/capital_test_cruiser.tres` | - | no | - | - | - | Test cruiser | - | - |
+| `ea_omega` | `res://assets/ships/ea_omega.tres` | - | no | - | - | - | Omega-class destroyer | - | - |
+| `ea_nova` | `res://assets/ships/ea_nova.tres` | - | no | - | - | - | Nova-class dreadnought | - | - |
+| `ea_hyperion` | `res://assets/ships/ea_hyperion.tres` | - | no | - | - | - | Hyperion-class heavy cruiser | - | - |
+| `ea_asimov` | `res://assets/ships/ea_asimov.tres` | - | no | - | - | - | Asimov-class liner | - | - |
+| `ea_shuttle` | `res://assets/ships/ea_shuttle.tres` | civilian | yes | no | - | pool | EA shuttle | SHUTTLE | - |
+| `ea_atmo_shuttle` | `res://assets/ships/ea_atmo_shuttle.tres` | civilian | yes | no | - | pool | EA atmospheric shuttle | KESTREL | - |
+| `ea_panama` | `res://assets/ships/ea_panama.tres` | civilian | yes | no | - | pool | Panama transport | PANAMA | - |
+| `ea_construction_tender` | `res://assets/ships/ea_construction_tender.tres` | civilian | yes | no | - | pool | EA construction tender | TENDER | - |
+| `starfury_renegade` | `res://assets/ships/starfury_renegade.tres` | ally_starfury | yes | - | - | pool | - | - | yes |
+| `ea_thunderbolt` | `res://assets/ships/ea_thunderbolt.tres` | ally_starfury | yes | - | - | pool | Thunderbolt | - | yes |
+| `centauri_shuttle` | `res://assets/ships/centauri_shuttle.tres` | civilian | yes | traffic | tunnel | pool | Centauri shuttle | CENTAURI SHUTTLE | - |
+| `minbari_flyer` | `res://assets/ships/minbari_flyer.tres` | civilian_armed | yes | traffic | tunnel | pool | Minbari Flyer | FLYER | - |
+| `narn_frazi` | `res://assets/ships/narn_frazi.tres` | narn_fighter | yes | - | - | pool | Frazi | - | - |
+| `centauri_sentri` | `res://assets/ships/centauri_sentri.tres` | centauri_fighter | yes | - | - | pool | Sentri | - | - |
+| `minbari_nial` | `res://assets/ships/minbari_nial.tres` | minbari_fighter | yes | - | - | pool | Nial | - | - |
+| `drazi_sky_serpent` | `res://assets/ships/drazi_sky_serpent.tres` | drazi_fighter | yes | - | - | pool | Sky Serpent | - | - |

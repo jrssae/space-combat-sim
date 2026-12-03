@@ -8,7 +8,8 @@ const OUT_PATH: String = "res://docs/catalogue/ships.md"
 const COLUMNS: Array[String] = ["id", "faction", "role", "size", "hull", "weapons", "jump", "fighters"]
 const HEADERS: Array[String] = ["id", "faction", "role", "size L x W x H (m)", "hull points", "weapons", "jump capable",
 		"carries fighters"]
-const FLAG_COLUMNS: Array[String] = ["id", "spec", "ai_profile", "pooled", "random_pool", "docking", "look_sheet", "name", "callsign"]
+const FLAG_COLUMNS: Array[String] = ["id", "spec", "ai_profile", "pooled", "random_pool", "docking", "look_sheet", "name", "callsign",
+		"wing"]
 
 
 ## One row of facts per catalogue entry, in catalogue order, every value already text.
@@ -31,6 +32,8 @@ static func rows(data: ShipCatalogData, asset_root: String = ShipSpec.ASSET_ROOT
 			if not row.has(key):
 				if key == "pooled":
 					row[key] = "yes" if data.is_pooled(id) else "no"
+				elif key == "wing":
+					row[key] = "yes" if data.in_wing(id) else ""
 				elif key == "random_pool":
 					row[key] = "" if data.role(id) != &"civilian" else ("traffic" if data.is_traffic_only(id) else ("yes" if data.in_random_pool(id) else "no"))
 				else:
@@ -60,7 +63,8 @@ static func render(p_rows: Array[Dictionary]) -> String:
 		"may draw a civilian (`no`: only a mission that names it places it; `traffic`: the traffic and encounters of a scenario",
 		"that pools it, never a mission's `random_civilian`). `docking`: `tunnel` (the main docking bay) or",
 		"`cargo_bay`. `look_sheet`: what `sheet <asset>` parks. `name`: the target preview's class line. `callsign`: a",
-		"civilian's radio name.", ""])
+		"civilian's radio name. `wing`: it flies in a Starfury wing (Q120); the player leads a wing only in such a hull, and",
+		"a wing that holds one takes no other kind.", ""])
 	lines.append_array(_table(p_rows, FLAG_COLUMNS, FLAG_COLUMNS))
 	return "\n".join(lines) + "\n"
 
