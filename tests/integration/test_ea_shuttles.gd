@@ -28,8 +28,7 @@ func test_each_imports_as_a_textured_mesh_with_a_low_texture_set() -> void:
 		assert_not_null(mesh, "%s imported (%s)" % [asset_id, GEN_ASSETS_HINT])
 		if mesh == null:
 			continue
-		var material := mesh.surface_get_material(0) as StandardMaterial3D
-		assert_true(material != null and material.albedo_texture != null and material.normal_texture != null, "%s draws with its maps" % asset_id)
+		assert_true(_has_maps(mesh.surface_get_material(0)), "%s draws with its maps" % asset_id)
 		var lo: Array = section["aabb_min"]
 		var hi: Array = section["aabb_max"]
 		var aabb: AABB = mesh.get_aabb()
@@ -135,3 +134,12 @@ func test_in_play_each_is_an_earth_alliance_civilian_that_breaks_into_its_chunks
 		assert_gt(chunks, 2, "%s has its chunks" % type)
 		assert_eq(main.debris.active_chunk_count() - before, chunks, "%s breaks into its %d chunks" % [type, chunks])
 		assert_has(destroyed, c, "%s was destroyed" % type)
+
+
+# A hull's paint carries its albedo and normal maps, whether a plain material or the livery shader (the crew shuttle, M10-T97).
+func _has_maps(material: Material) -> bool:
+	if material is ShaderMaterial:
+		var shader := material as ShaderMaterial
+		return shader.get_shader_parameter(&"albedo_map") != null and shader.get_shader_parameter(&"normal_map") != null
+	var standard := material as StandardMaterial3D
+	return standard != null and standard.albedo_texture != null and standard.normal_texture != null
