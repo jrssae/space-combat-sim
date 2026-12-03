@@ -2859,6 +2859,10 @@ On top of it:
   the Flyer's; the builds are byte-identical with and without the key.
 - **Fixed list:**
   - `minbari_flyer` (2026-12-02): 77 of 77 sections, silhouettes 0.991 / 0.997 / 0.980, checklist 100 %, five waivers accepted.
+  - Cockpit views (2026-12-03, T100's captures): eyes moved, no hull or paint change. Brezebel into its middle window's pane (behind the row it
+    saw the panes' glowing backs); Flyer into the glass cap (at (0, 1.4, 4.2) the petals filled the view); Sky Serpent ahead of the cone's
+    inner wall; raider inside its dark canopy (under it, the canopy's underside hid the view). Guard: `test_cockpit_views.py`, every
+    free-flight ship against its generated hull. Shots: `references/screenshots/M10-T97 civilian rebuild/cockpit views/`.
 
 ### M10-T98 Ship choice in free flight
 

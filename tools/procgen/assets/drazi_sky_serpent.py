@@ -153,7 +153,7 @@ CENTRE_SHELLS = (("body_aft", "body_aft", "hull"), ("dorsal", "dorsal", "hull_pa
 CENTRE_TABLE = {"body": "body_fore", **{part: name for name, part, _ in CENTRE_SHELLS}, "pod": "pod_ventral", "pylon": "pylon"}
 SIDE_TABLE = {"wing": "wing", "fin": "fin", "strake": "strake", "pod": "pod"}
 POD_HALF = (0.95, 0.57)  # a pod's half width and half height
-EYE = (0.0, 1.2, 2.6)
+EYE = (0.0, 1.2, 2.03)  # under the canopy's front, ahead of the cone's inner wall that filled the view farther back (M10-T97)
 MAIN_R, RETRO_R = 0.35, 0.1
 
 

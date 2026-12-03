@@ -318,17 +318,20 @@ class CentauriBrezebelTests(unittest.TestCase):
                 twin = by_name["l_" + name[2:]]
                 np.testing.assert_allclose(twin["position"], mirrored(port["position"]), atol=SYM_TOL)
 
-    def test_cockpit_camera_is_behind_the_window_row_looking_forward(self) -> None:
+    def test_cockpit_camera_looks_out_through_the_middle_window(self) -> None:
+        # M10-T97: inside the middle pane, just behind the face; behind the row it saw the panes' glowing backs.
         cam = self.hp["cockpit_camera"]
         self.assertEqual(cam["forward"], [0.0, 0.0, -1.0])
         self.assertEqual(cam["up"], [0.0, 1.0, 0.0])
         eye = np.array(cam["position"])
-        np.testing.assert_allclose(eye + self.offset, [0.0, 3.5, 2.5], atol=1e-3)
+        dorsal = brez.DorsalSpec()
+        face = np.array([0.0, dorsal.window_y, dorsal.front_z(dorsal.window_y)])
+        behind = float(np.linalg.norm(eye + self.offset - face))
+        self.assertAlmostEqual(behind, brez.EYE_BEHIND_FACE_M, delta=1e-3)
+        self.assertLess(behind, 0.5 * dorsal.window_depth, "inside the pane, not behind it")
+        self.assertGreater(eye[2] + self.offset[2], face[2], "behind the face, inside the fitting")
         fitting = [c for c in self.hp["collision"] if c["name"].startswith("dorsal")]
         self.assertTrue(any(inside_primitive(eye[None, :], c, 0.0)[0] for c in fitting), "inside the dorsal fitting")
-        above = self.xyz[(np.abs(self.xyz[:, 0]) < 0.5) & (np.abs(self.xyz[:, 2] - eye[2]) < 0.5) & (self.xyz[:, 1] > eye[1])]
-        self.assertGreater(len(above), 0, "hull over the eye: it is not outside the ship")
-        self.assertLess(float(above[:, 1].min() - eye[1]), 1.5)
 
     def test_chase_anchor_is_behind_and_above_by_the_length(self) -> None:
         anchor = self.hp["chase_anchor"]["position"]

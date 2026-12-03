@@ -81,7 +81,9 @@ TURRET_ARC_DEG = 200.0  # a dorsal mount: a hemisphere plus 10 degrees below its
 
 BURIED_MARGIN_M = 0.03
 JSON_DIGITS = 5
-EYE = (0.0, 3.5, 2.5)  # behind the window row (authored frame)
+# The pilot looks out through the middle window: the eye sits inside its pane, just behind the face. Behind the panes it would
+# look at their glowing backs (M10-T97).
+EYE_BEHIND_FACE_M = 0.05
 CHASE_ANCHOR_SHARE = (0.3, 1.2)  # above and behind the centroid, in lengths
 NAV_LIGHT_CLEARANCE_M = 0.15
 NAV_LAMP_HEIGHT_M = 6.0
@@ -221,6 +223,12 @@ def chunk_joints(spec: BrezebelSpec, offset: np.ndarray) -> dict[str, list[float
     return {name: _r(point - offset) for name, point in joints.items()}
 
 
+def eye(by_name: dict[str, Part]) -> np.ndarray:
+    """The pilot's eye, authored frame."""
+    windows = by_name["dorsal"].anchor("windows")
+    return np.asarray(windows.position, dtype=float) + EYE_BEHIND_FACE_M * np.asarray(windows.direction, dtype=float)
+
+
 def nav_lights(spec: BrezebelSpec, by_name: dict[str, Part], offset: np.ndarray, length: float) -> dict[str, Any]:
     """Running lights: red and green just past the bow's widest points, white on its top behind the fitting with a lamp
     standing over it, the cabin glow at the window row."""
@@ -292,7 +300,7 @@ def hardpoints(spec: BrezebelSpec, style: Style, chunks: list[dict[str, Any]], o
         "mass_kg": round(total_mass(parts), 1),
         "inertia_estimate_kg_m2": _r(inertia),
         "center_of_mass": _r(com - offset),
-        "cockpit_camera": {"position": _r(np.array(EYE) - offset), "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0]},
+        "cockpit_camera": {"position": _r(eye(by_name) - offset), "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0]},
         "chase_anchor": {"position": _r((0.0, CHASE_ANCHOR_SHARE[0] * length, CHASE_ANCHOR_SHARE[1] * length))},
         "muzzles": [],
         "pods": pods,

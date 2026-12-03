@@ -43,7 +43,7 @@ HULL_MASS_KG = 72_900.0  # shared out by each shell's measured skin
 PETALS = 12
 CANOPY = "canopy"  # the nose cap's piece: the cockpit window
 GLOW_FROM_Z = 37.0  # the spindles' tails glow: the Flyer's drive
-EYE = (0.0, 1.4, 4.2)
+EYE = (0.0, 0.3, 1.35)  # inside the glass cap, looking out through it; farther back the petals filled the view (M10-T97)
 LEAN_TOL_M = 0.01
 RODS = ("rod_up", "rod_down", "bulb_up", "bulb_down")  # each spindle's two forward rods and the bulbs at their tips
 # Looser on the petals, which repeat twelve times; tighter where a section is small against the pixel it is scored at.
