@@ -117,7 +117,9 @@ class ShuttleChecks:
             self.assertTrue(p.is_file(), p)
 
     def test_the_hull_is_its_textured_mesh_inside_the_budget(self) -> None:
-        assert_hull_mesh(self, self.dir_a, self.manifest, f"{self.asset_id}.obj")
+        # The crew shuttle alone is painted by its home (M10-T97, Q125); the rest of the hull's contract is every civilian's.
+        mesh = {k: v for k, v in self.manifest["mesh"].items() if not (self.CRAFT.livery and k == "livery")}
+        assert_hull_mesh(self, self.dir_a, {**self.manifest, "mesh": mesh}, f"{self.asset_id}.obj")
         self.assertEqual((self.manifest["asset_id"], self.manifest["frame"], self.manifest["seed"]), (self.asset_id, "godot", 42))
 
     def test_the_low_texture_set_is_a_mip_level_down(self) -> None:
@@ -321,6 +323,19 @@ class EaShuttleTests(ShuttleChecks, unittest.TestCase):
     def test_the_shuttle_is_number_03(self) -> None:
         self.assertIs(self.CRAFT.look, SHUTTLE_LOOK)
         self.assertEqual(SHUTTLE_LOOK.number, "03")
+        self.assertEqual(self.manifest["mesh"]["livery"]["plain"]["number"], 3, "a shuttle with no home wears 03")
+
+    def test_the_look_carries_the_chosen_band(self) -> None:
+        # The band is the livery's (M10-T97, Q125): a shuttle with no home and Babylon 5's wear the approved green, laid on a
+        # clean coat of the hull's paint so it shows as flat as the baked band did.
+        livery = self.manifest["mesh"]["livery"]
+        self.assertTrue(livery["by_home"])
+        self.assertEqual(livery["plain"]["primary"], livery["liveries"]["babylon5"]["primary"])
+        green = livery["plain"]["primary"]
+        self.assertEqual(int(np.argmax(green)), 1, "green")
+        np.testing.assert_allclose(livery["hull_paint"], SHUTTLE_LOOK.style.material("hull").albedo, atol=1e-5)
+        others = {name: row["primary"] for name, row in livery["liveries"].items()}
+        self.assertEqual(len({tuple(c) for c in others.values()}), len(others), "each named home its own colour")
 
     def test_the_stern_hatch_is_the_docking_port(self) -> None:
         (port,) = self.hp["docking_ports"]

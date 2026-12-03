@@ -63,7 +63,9 @@ static func for_wing(p_wing: String, p_number: int, section: Dictionary) -> Live
 	out.number_colour = _colour(row.get("number_colour", [0.8, 0.8, 0.8]))
 	out.pattern = String(row.get("pattern", "plain"))
 	out.fields = PackedStringArray(row.get("numbers", []))
-	out.number = maxi(p_number, 0) if not out.fields.is_empty() else 0
+	# A ship given no number wears its row's own, if it has one (a home-less crew shuttle's 03, M10-T97).
+	var own: int = maxi(p_number, 0) if p_number > 0 else int(row.get("number", 0))
+	out.number = own if not out.fields.is_empty() else 0
 	out.pattern_index = maxi((section.get("patterns", {}) as Dictionary).keys().find(out.pattern), 0)
 	var field_names: Array = (section.get("number_fields", {}) as Dictionary).keys()
 	for field: String in out.fields:
@@ -102,9 +104,11 @@ func with_engine_glow(glow: Color) -> Livery:
 	return self
 
 
-## The player's own livery until the paint-scheme choice exists: Alpha 01.
+## The player's own livery until the paint-scheme choice exists: Alpha 01, or the one the hull's table names for its pilot (the crew
+## shuttle's plain green and 03, M10-T97).
 static func player(section: Dictionary) -> Livery:
-	return for_wing(PLAYER_WING, PLAYER_NUMBER, section)
+	var own: Dictionary = section.get("player", {})
+	return for_wing(String(own.get("wing", PLAYER_WING)), int(own.get("number", PLAYER_NUMBER)), section)
 
 
 ## Splits a ship's name in the pool's form (`ALPHA 2`) into its wing and number; ["", 0] when it has none.

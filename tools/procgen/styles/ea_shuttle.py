@@ -45,6 +45,15 @@ SHUTTLE_LOOK = Look(
            smudge=0.22, edge_wear=0.55, grime=0.13, streaks=0.26),
     bands=((1.35, 0.9, 0x2E8B4E),), number="03", number_colour=0x62D0BE, plate_tone=0.12, plate_grime=0.16,
 )  # fmt: skip
+# The crew shuttle's paint by its home (M10-T97, Q125): band and number (sRGB), as a Starfury's by its wing. A home is a station's
+# id or a capital's hull type; a shuttle with none wears SHUTTLE_LOOK's green and 03, and any home not named here one of
+# SHUTTLE_OTHER_HOMES, picked by its name.
+SHUTTLE_HOMES: dict[str, tuple[int, int]] = {
+    "babylon5": (0x2E8B4E, 0x62D0BE),  # the approved green with its teal number
+    "ea_asimov": (0x2450B8, 0xE8E8E8),  # the liners' own deep blue, a white number
+    "ea_hyperion": (0xD89A1E, 0x2E3034),  # amber, a charcoal number
+}
+SHUTTLE_OTHER_HOMES: tuple[tuple[int, int], ...] = ((0x14918C, 0xE8E8E8), (0x8C2232, 0xE8E8E8), (0x5A6A2A, 0xE8E8E8))
 ATMO_LOOK = Look(
     _style("ea_atmo_shuttle", {"hull": 0xA4A7AA, "hull_panel": 0x8A8D90, "hull_dark": 0x4F5256, "stripe": 0xA8322C}, ENGINE_GLOW_ATMO,
            edge_wear=0.35, grime=0.07, streaks=0.14),

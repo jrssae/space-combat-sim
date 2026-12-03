@@ -24,7 +24,7 @@ from .color import linear_to_srgb, srgb_to_linear
 from .image import write_png
 from .chunks import ChunkCut, chunk_mesh_name
 from .sections import SectionCut, write_sections
-from .livery import digit_atlas, digit_import_sidecar, livery_section
+from .livery import STARFURY, Scheme, digit_atlas, digit_import_sidecar, livery_section
 from .raster import continued_in_plane, dilate, flat_outlines, rasterize, sharp_edges
 from .seams import EMPTY, SeamLayout
 from .textures import NORMAL_SCALE, Atlas, Marking, bake_maps, plating_for, surface_emissive_strength
@@ -246,10 +246,11 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                         sections: Sequence[SectionCut] = (),
                         interior: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
                         surface_suffix: str = "", detail_shrink: Mapping[str, int] | None = None,
-                        high_quality_keys: Sequence[str] = (), joints: Sequence[GlbJoint] = ()) -> tuple[list[Path], dict[str, Any]]:
+                        high_quality_keys: Sequence[str] = (), joints: Sequence[GlbJoint] = (),
+                        livery_scheme: Scheme = STARFURY) -> tuple[list[Path], dict[str, Any]]:
     """Write the textured mesh of ``parts`` into ``out_dir`` and return its files and the manifest's ``mesh`` section. With
     ``paintable`` material names the hull takes wing liveries (M4-T30b): the vertices carry their parts' zones, the albedo's alpha
-    says where paint may go, and the digit atlas and the ``livery`` section are written too. With ``fine_mesh`` the parts are a
+    says where paint may go, and the digit atlas and the ``livery`` section (``livery_scheme``'s table) are written too. With ``fine_mesh`` the parts are a
     coarse render mesh (``render_triangles``) and the normal map carries the fine mesh's shape. ``normal_scale`` is the normal map's
     size over the atlas's (big hulls take 1). Each of ``chunks`` (M4-T30d) is written as ``<asset_id>_chunk_<name>.glb``: its parts'
     faces on the same atlas, so it draws with these maps. ``grid`` off leaves the generic staggered plating out (a hull whose parts
@@ -354,7 +355,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         sidecar.write_text(digit_import_sidecar(), encoding="utf-8", newline="\n")
         paths.append(sidecar)
         hull = style.materials.get("hull")
-        section["livery"] = livery_section(digits.name, hull.albedo if hull is not None else (0.35, 0.35, 0.35))
+        section["livery"] = livery_section(digits.name, hull.albedo if hull is not None else (0.35, 0.35, 0.35), livery_scheme)
     return paths, section
 
 

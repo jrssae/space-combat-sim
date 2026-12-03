@@ -23,6 +23,8 @@ from tools.procgen.parts import slabs
 REPO = Path(__file__).resolve().parents[3]
 REFERENCE_STL = REPO / "references" / es.SHUTTLE_REFERENCE  # gitignored, on the maintainer's machine
 THINNING_COSTS = 0.035  # the thinned mesh's score against the whole table's (the roof's plan loses the most, 0.03: its pipes)
+DRAWN_SHARE = 0.6  # the drawn mesh against the whole table's (Q125: hidden faces left out, flat sides refilled)
+DRAWN_FLOOR = 20_000
 PIECES = 282  # the reference's shells of 0.3 m or more
 PIECES_FILLED = 279
 # Shells under the bar, each for a reason of the reference's own (docs/assets-civilian.md, "EA shuttle: the rebuild").
@@ -64,7 +66,7 @@ class EaShuttleRecipeTests(unittest.TestCase):
         return hull.vertices[hull.faces]
 
     def by_name(self) -> dict[str, Mesh]:
-        return {p.part.name: p.part.mesh for p in self.pieces}
+        return {p.part.name: sp.drawn(p.part.mesh) for p in self.pieces}  # as drawn
 
     # --- the table ------------------------------------------------------------------------------------------------------
     def test_the_table_holds_slabs_not_a_mesh(self) -> None:
@@ -235,11 +237,11 @@ class EaShuttleRecipeTests(unittest.TestCase):
     def test_the_mesh_is_thinned_and_the_mass_is_the_whole_tables(self) -> None:
         """T94: the mesh leaves out the corners and planes the rest stands in for and draws each flat side in as few triangles
         as its rim asks for; the mass and the hit volumes come from the whole table."""
-        count = lambda pieces: sum(p.part.mesh.face_count for p in cv.with_twins(pieces))  # noqa: E731
+        count = lambda pieces: sum(sp.drawn(p.part.mesh).face_count for p in cv.with_twins(pieces))  # noqa: E731
         thin, whole = count(self.pieces), count(self.whole)
         self.assertLessEqual(thin, CLASS_BUDGETS["small_craft"].triangles)
-        self.assertLess(thin, 0.7 * whole)
-        self.assertGreater(thin, 25_000, "the detail is there")
+        self.assertLess(thin, DRAWN_SHARE * whole)
+        self.assertGreater(thin, DRAWN_FLOOR, "the detail is there")
         masses = lambda pieces: {p.part.name: p.part.mass_kg for p in pieces}  # noqa: E731
         self.assertEqual(masses(self.pieces), masses(self.whole))
         self.assertAlmostEqual(sum(p.part.mass_kg for p in cv.with_twins(self.pieces)), sp.HULL_MASS_KG, delta=1.0)

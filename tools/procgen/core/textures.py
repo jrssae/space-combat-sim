@@ -971,8 +971,10 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
             albedo *= (1.0 - (1.0 - float(extra.get("crease_band_shade", 0.6))) * band)[:, None]
             roughness = roughness + float(extra.get("crease_band_rough", 0.1)) * band
 
-    # The markings, in world space, on their parts; what they cover is kept from the livery's paint.
+    # The markings, in world space, on their parts; what they cover is kept from the livery's paint, except a ``ground`` marking:
+    # a clean coat the livery paints over (the crew shuttle's band, M10-T97).
     marked = np.zeros(n)
+    ground = np.zeros(n)
     window_glow = np.zeros((n, 3))
     window_strength = np.zeros(n)
     for marking in atlas.markings:
@@ -1042,7 +1044,8 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         albedo[sel] = albedo[sel] * (1.0 - cover)[:, None] + colour * cover[:, None]
         if marking.kind != "soot":
             metallic[sel] *= 1.0 - 0.6 * cover
-            marked[np.flatnonzero(sel)] = np.maximum(marked[np.flatnonzero(sel)], cover)
+            kept = ground if q.get("ground") else marked
+            kept[np.flatnonzero(sel)] = np.maximum(kept[np.flatnonzero(sel)], cover)
 
     def glow_map() -> np.ndarray:  # the same in every texture set
         surface_strength = np.where(glass, surface_emissive_strength(table, True), surface_emissive_strength(table, False, atlas.markings))
@@ -1100,7 +1103,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
     if paintable:
         may_paint = np.isin(np.array([m.name for m in table])[mat], list(paintable)) & ~glass
         paint = np.zeros((size, size))
-        paint[idx] = np.where(may_paint, np.clip(1.0 - chips - marked, 0.0, 1.0), 0.0)
+        paint[idx] = np.maximum(np.where(may_paint, np.clip(1.0 - chips - marked, 0.0, 1.0), 0.0), ground * ~glass)
         albedo8 = np.concatenate([albedo8, _to8(paint)[..., None]], axis=-1)
     out = {
         "albedo": albedo8,
@@ -1113,7 +1116,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         # The band's field, a map of its own at the atlas's size (at half, its 1.9 m texels left lumps on small faces; a piece
         # with finer texels may take half, ``crease_band_map_shrink``), no band under a marking, as the baked band has none.
         full = np.ones((size, size))
-        full[idx] = np.maximum(band_field, marked)
+        full[idx] = np.maximum(band_field, np.maximum(marked, ground))
         shrink = int(style.extra.get("crease_band_map_shrink", 1))
         if shrink not in (1, 2):
             raise ValueError(f"crease_band_map_shrink is 1 or 2, not {shrink}")

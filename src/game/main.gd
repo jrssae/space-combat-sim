@@ -948,6 +948,7 @@ func _place_spawn(entry: Dictionary) -> void:
 	if bool(entry.get("home_set", false)):
 		placed.home = entry["home"]  # the scenario's own word, even "none": no wing or launch changes it (M8-T06)
 		placed.home_assigned = true
+		HomeLivery.paint(placed, String(placed.home), ship_name)  # a crew shuttle wears its home's colours (M10-T97, Q125)
 	scenario_ships.append(placed)
 	_scenario_brains.append(brain)
 	_scenario_entries.append(entry)

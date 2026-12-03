@@ -601,6 +601,8 @@ func _acquire(type: StringName, index: int) -> Combatant:
 			made["brain"] as PilotBrain, type)
 	if combatant != null and combatant.faction != ship.faction:
 		_give_faction(combatant, ship.faction)
+	# A crew shuttle wears its ship's colours, its number kept by its cradle across trips (Q125).
+	HomeLivery.paint(combatant, String(ship.type_id), "%s %s" % [String(ship.name), type], index)
 	return combatant
 
 

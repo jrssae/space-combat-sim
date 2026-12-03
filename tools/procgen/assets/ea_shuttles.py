@@ -17,6 +17,7 @@ Minbari Flyer, M10-T58); the shuttles have none.
 from __future__ import annotations
 
 import json
+import dataclasses
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -27,7 +28,8 @@ import numpy as np
 
 from ..core import civilian as cv
 from ..core.budgets import LOW_SHRINK, low_set_mb, texture_mb
-from ..core.color import capture_albedo
+from ..core import livery as lv
+from ..core.color import capture_albedo, linear_to_srgb
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
@@ -37,7 +39,7 @@ from ..parts import Part, mass_centroid, total_mass
 from ..parts import ea_atmo_shuttle as ap
 from ..parts import ea_shuttle as sp
 from ..parts.propulsion import pilot_tags
-from ..styles.ea_shuttle import ATMO_LOOK, SHUTTLE_LOOK, Look
+from ..styles.ea_shuttle import ATMO_LOOK, SHUTTLE_HOMES, SHUTTLE_LOOK, SHUTTLE_OTHER_HOMES, Look
 
 SHUTTLE_ID = "ea_shuttle"
 ATMO_ID = "ea_atmo_shuttle"
@@ -89,6 +91,9 @@ class Craft:
     atlas_px: int = cv.HULL_ATLAS_PX
     scale: float = 1.0  # built this many times the authored size (M10-T69, Q65); every authored number above is at 1
     muzzles: Callable[[dict[str, Part]], list[Muzzle]] = no_muzzles  # fixed forward guns (``r_`` names are mirrored)
+    # The table the game paints each ship from, given the body's offset: its scheme, each piece's zone and the materials it paints.
+    livery: Callable[[np.ndarray, Look], tuple[lv.Scheme, dict[str, int], tuple[str, ...]]] | None = None
+    drawn: Callable[[Mesh], Mesh] | None = None  # a piece's mesh as drawn, its hidden faces left out (the crew shuttle's, Q125)
 
 
 # --- surfaces ------------------------------------------------------------------------------------------------------------------
@@ -106,6 +111,15 @@ def _bands(part: str, look: Look) -> tuple[Marking, ...]:
     return tuple(Marking.band(part, (0.0, 0.0, 0.0), sp.Z_AXIS, z + 0.5 * width, width, capture_albedo(colour)) for z, width, colour in look.bands)
 
 
+SHUTTLE_BAND_PIECES = ("hull_bow", "nose_pipes_r", "nose_pipes_l")  # the pieces the nose band crosses
+
+
+def _ground(part: str, look: Look) -> tuple[Marking, ...]:
+    """The band's ground: the hull's paint, clean, under the livery the game paints (``shuttle_livery``)."""
+    hull = tuple(look.style.material("hull").albedo)
+    return tuple(dataclasses.replace(m, colour=hull, params={**m.params, "ground": True}) for m in _bands(part, look))
+
+
 # The shuttle's approved paint (M10-T57) was laid out on the hull as first modelled, 18.64 m long: its numbers are kept and
 # grown with the hull, so the rebuilt shuttle (M10-T97) wears the same seams, band, number and slots.
 PAINT_K = SHUTTLE_LENGTH_M / 18.64
@@ -121,8 +135,8 @@ def _paint_roof(z: float) -> float:
 
 
 def dress_shuttle(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict[str, tuple[Marking, ...]]]:
-    """The shuttle's seams and paint: frames along the hull, hatches on roof and keel, the patchwork, the nose band with its
-    number, and the dark slots along each upper chine."""
+    """The shuttle's seams and paint: frames along the hull, hatches on roof and keel, the patchwork and the dark slots along
+    each upper chine."""
     roof, keel = PAINT_ROOF_Y, PAINT_KEEL_Y
     up, down = {"facing": sp.Y_AXIS, "min_dot": 0.8}, {"facing": (0.0, -1.0, 0.0), "min_dot": 0.8}
     major: list[Feature] = [Cut(axis=2, at=z, level=1, width=1.4) for z in (2.0, *PAINT_CABIN_Z)]
@@ -138,13 +152,9 @@ def dress_shuttle(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], d
     layout = SeamLayout.of(major + full + plating(look, (1.6, 1.0), 571)).mirrored_too().transformed(PAINT_K * np.eye(3))
     dressed = [cv.Piece(p.part.with_seams(layout), p.solid, p.side, p.fine) for p in pieces]
 
-    marks: dict[str, list[Marking]] = {"hull_bow": list(_bands("hull_bow", look)), "nose_pipes_r": list(_bands("nose_pipes_r", look)),
-                                       "nose_pipes_l": list(_bands("nose_pipes_l", look))}
-    if look.number:
-        band_z, band_w, _ = look.bands[0]
-        at = band_z + 0.5 * band_w
-        marks["hull_bow"].append(Marking.text("hull_bow", look.number, (0.0, _paint_roof(at), at), (-1.0, 0.0, 0.0), sp.Z_AXIS, sp.Y_AXIS,
-                                              0.6 * band_w, capture_albedo(look.number_colour)))
+    # The nose band and the number are the ship's livery, painted by the game from its home (``shuttle_livery``, Q125); here the
+    # band is only a clean coat of the hull's paint, so the livery's colour shows as flat as the baked band did.
+    marks: dict[str, list[Marking]] = {name: list(_ground(name, look)) for name in SHUTTLE_BAND_PIECES}
     # Five dark slots on each upper chine, as the reference's cabin has them.
     glass = capture_albedo(GLASS_SRGB)
     nx, ny = PAINT_CHINE
@@ -172,6 +182,50 @@ def dress_atmo(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict
 
     marks = {name: _bands(name, look) for name in ("body", "spine", "intake_r", "intake_l")}
     return dressed, marks
+
+
+# --- the crew shuttle's livery (M10-T97, Q125) -----------------------------------------------------------------------------
+# Its nose band and number come from its home, as a Starfury's come from its wing: the game repaints each ship (``HomeLivery``).
+SHUTTLE_ZONES = {"hull": 1, "cheeks": 2}
+SHUTTLE_ZONE_OF = {"hull_bow": 1, "hull_cabin": 1, "hull_stern": 1, "nose_pipes_r": 2, "nose_pipes_l": 2}
+SHUTTLE_PAINTABLE_ROLES = ("hull", "hull_dark")  # the band crosses the hull's grey and the cheek pods' dark
+NUMBER_WEIGHT = 0.84  # the stroke as the baked number had it, in glyph units (0.14 of its height)
+BAND_PATTERN, NUMBER_FIELD = "band", "roof"
+
+
+def _captured(hex_rgb: int) -> tuple[float, float, float]:
+    """A livery colour that paints the capture's albedo, as the baked band and number did. The game hands a livery's colours
+    to the shader as a Color, which the engine reads as sRGB and turns linear once more, so the table's value is encoded twice."""
+    shown = linear_to_srgb(np.asarray(capture_albedo(hex_rgb)))
+    return tuple(float(c) for c in np.clip(linear_to_srgb(shown), 0.0, 1.0) * 255.0)
+
+
+def _home_livery(name: str, band: int, number: int, look: Look) -> lv.Livery:
+    colour = _captured(band)
+    return lv.Livery(name, colour, colour, BAND_PATTERN, _captured(number), (NUMBER_FIELD,),
+                     int(look.number) if name == lv.PLAIN_PATTERN else 0)
+
+
+
+def shuttle_livery(offset: np.ndarray, look: Look) -> tuple[lv.Scheme, dict[str, int], tuple[str, ...]]:
+    """The shuttle's livery table in the body frame: the band where the approved paint had it, the number on the roof in it, a
+    livery per home (``SHUTTLE_HOMES``), today's green and 03 for a shuttle with none, and a colour by name for any other home."""
+    band_z, band_w, band = look.bands[0]
+    lo, hi = PAINT_K * band_z - offset[2], PAINT_K * (band_z + band_w) - offset[2]
+    stripe = lv.Stripe(tuple(SHUTTLE_ZONES.values()), (0.0, 0.0, 1.0), float(lo), float(hi), 1, mirror=False)
+    at = band_z + 0.5 * band_w
+    centre = np.array([0.0, _paint_roof(at), at]) * PAINT_K - offset
+    field = lv.NumberField((SHUTTLE_ZONES["hull"],), tuple(float(v) for v in centre), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0), lv.UP,
+                               float(0.6 * band_w * PAINT_K), NUMBER_WEIGHT)
+    plain = _home_livery(lv.PLAIN_PATTERN, band, look.number_colour, look)
+    scheme = lv.Scheme(
+        SHUTTLE_ZONES, {lv.PLAIN_PATTERN: (), BAND_PATTERN: (stripe,)}, {NUMBER_FIELD: field}, {},
+        {home: _home_livery(home, colour, number, look) for home, (colour, number) in SHUTTLE_HOMES.items()}, plain,
+        tuple((_captured(c), _captured(c), _captured(n)) for c, n in SHUTTLE_OTHER_HOMES), (BAND_PATTERN,), (NUMBER_FIELD,),
+        {"by_home": True, "player": {"wing": "", "number": 0}},
+    )  # fmt: skip
+    paintable = tuple(look.style.material(role).name for role in SHUTTLE_PAINTABLE_ROLES)
+    return scheme, SHUTTLE_ZONE_OF, paintable
 
 
 # --- hardpoints ----------------------------------------------------------------------------------------------------------------
@@ -248,7 +302,7 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
 
 SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
                 (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, (sp.RETRO[0], sp.AXIS_Y, sp.RETRO[1], sp.RETRO[2]),
-                shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks)  # fmt: skip
+                shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn)  # fmt: skip
 ATMO = Craft(ATMO_ID, 0.25, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
               ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), 0.3,
@@ -408,8 +462,11 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
     built, markings = cv.scaled_pieces(pieces, craft.scale), cv.scaled_markings(markings, craft.scale)
     sampled = cv.sample_pieces(built, ctx, spacing, buried_margin=BURIED_MARGIN_M * craft.scale)
     offset = cv.centroid(sampled)
-    hull = cv.write_hull(out_dir, craft.asset_id, cv.hull_parts(sampled, offset, markings), craft.chunk_order, look.style, ctx, comments,
-                         low_shrink=LOW_SHRINK)
+    parts = cv.hull_parts(sampled, offset, markings)
+    if craft.drawn is not None:
+        parts = [dataclasses.replace(p, mesh=craft.drawn(p.mesh)) for p in parts]
+    hull = cv.write_hull(out_dir, craft.asset_id, parts, craft.chunk_order, look.style, ctx, comments,
+                         low_shrink=LOW_SHRINK, livery=craft.livery(offset, look) if craft.livery else None)
     atlas = [int(hull.mesh_section["atlas_px"])]
     files: list[Path] = list(hull.files)
 

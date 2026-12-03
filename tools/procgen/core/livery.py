@@ -14,7 +14,7 @@ Names are matched case-insensitively. A wing that is not named here gets a stabl
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -87,6 +87,7 @@ class Livery:
     pattern: str
     number_colour: Vec3 = (236.0, 238.0, 236.0)
     numbers: tuple[str, ...] = ("dorsal", "wing")  # Q37: large on the deck, small on the upper left wing
+    number: int = 0  # painted when the ship is given none (0: none): a home-less crew shuttle's 03 (M10-T97, Q125)
 
     @property
     def numbered(self) -> bool:
@@ -222,6 +223,26 @@ FALLBACK_PATTERNS: tuple[str, ...] = ("sash", "tips", "two_tone")
 FALLBACK_NUMBERS: tuple[str, ...] = ("dorsal", "wing")
 
 
+@dataclass(frozen=True)
+class Scheme:
+    """Everything one hull's liveries paint: the Starfury's wings by default, or another hull's own table (M10-T97, Q125: the crew
+    shuttle's band and number by its home). ``extra`` adds keys the game reads (``by_home``, the pilot's own ``player`` livery)."""
+
+    zones: dict[str, int]
+    patterns: dict[str, tuple[Stripe, ...]]
+    number_fields: dict[str, NumberField]
+    markers: dict[str, Marker]
+    liveries: dict[str, Livery]
+    plain: Livery
+    fallback_palettes: tuple[tuple[Vec3, Vec3, Vec3], ...]
+    fallback_patterns: tuple[str, ...]
+    fallback_numbers: tuple[str, ...]
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+STARFURY = Scheme(ZONES, PATTERNS, NUMBER_FIELDS, MARKERS, LIVERIES, PLAIN, FALLBACK_PALETTES, FALLBACK_PATTERNS, FALLBACK_NUMBERS)
+
+
 def fnv1a32(text: str) -> int:
     """FNV-1a, 32 bits, over the UTF-8 bytes: the stable hash Godot's ``Livery`` repeats."""
     h = 0x811C9DC5
@@ -323,6 +344,7 @@ def _livery_json(livery: Livery) -> dict[str, Any]:
         "number_colour": _r(livery.linear("number_colour")),
         "pattern": livery.pattern,
         "numbers": list(livery.numbers),
+        **({"number": livery.number} if livery.number else {}),
     }
 
 
@@ -337,44 +359,45 @@ def _marker_json(marker: Marker) -> dict[str, Any]:
     }
 
 
-def livery_section(digit_file: str, hull_paint: Sequence[float]) -> dict[str, Any]:
+def livery_section(digit_file: str, hull_paint: Sequence[float], scheme: Scheme = STARFURY) -> dict[str, Any]:
     """The manifest's ``livery`` section: the hull paint the base map was painted with (linear), the zones, every pattern's
     stripes, the number fields, the named liveries (linear RGB), the plain one and the fallback's palettes, patterns and number
-    fields, and the digit atlas's file and cell."""
+    fields, and the digit atlas's file and cell; ``scheme`` is the hull's table (the Starfury's by default)."""
     return {
         "hull_paint": _r(hull_paint),
-        "zones": dict(ZONES),
+        "zones": dict(scheme.zones),
         "patterns": {
             name: [
                 {"zones": list(s.zones), "axis": _r(s.axis), "lo": s.lo, "hi": s.hi, "slot": s.slot, "mirror": s.mirror,
                  "facing": _r(s.facing), "min_facing": s.min_facing}
                 for s in stripes
             ]
-            for name, stripes in PATTERNS.items()
+            for name, stripes in scheme.patterns.items()
         },
         "number_fields": {
             name: {"zones": list(f.zones), "centre": _r(f.centre), "right": _r(f.right), "up": _r(f.up), "facing": _r(f.facing),
                    "height_m": f.height_m, "weight": f.weight}
-            for name, f in NUMBER_FIELDS.items()
+            for name, f in scheme.number_fields.items()
         },
-        "markers": {name: _marker_json(m) for name, m in MARKERS.items()},
-        "liveries": {name: _livery_json(livery) for name, livery in LIVERIES.items()},
-        "plain": _livery_json(PLAIN),
+        "markers": {name: _marker_json(m) for name, m in scheme.markers.items()},
+        "liveries": {name: _livery_json(livery) for name, livery in scheme.liveries.items()},
+        "plain": _livery_json(scheme.plain),
         "fallback": {
             "palettes": [
                 {"primary": _r(srgb_to_linear(np.asarray(p, dtype=float) / 255.0)),
                  "secondary": _r(srgb_to_linear(np.asarray(s, dtype=float) / 255.0)),
                  "number_colour": _r(srgb_to_linear(np.asarray(c, dtype=float) / 255.0))}
-                for p, s, c in FALLBACK_PALETTES
+                for p, s, c in scheme.fallback_palettes
             ],
-            "patterns": list(FALLBACK_PATTERNS),
-            "numbers": list(FALLBACK_NUMBERS),
+            "patterns": list(scheme.fallback_patterns),
+            "numbers": list(scheme.fallback_numbers),
         },
         "digits": {"file": digit_file, "cell_px": list(DIGIT_CELL_PX), "px_per_unit": DIGIT_PX_PER_UNIT,
                    "range_units": DIGIT_RANGE_UNITS, "glyph": [GLYPH_W, GLYPH_H], "advance": DIGIT_ADVANCE},
+        **scheme.extra,
     }
 
 
-__all__ = ["DIGIT_ADVANCE", "DIGIT_CELL_PX", "LIVERIES", "Livery", "NUMBER_FIELDS", "NumberField", "PATTERNS", "PLAIN", "PLAIN_PATTERN", "Stripe",
+__all__ = ["DIGIT_ADVANCE", "DIGIT_CELL_PX", "LIVERIES", "Livery", "NUMBER_FIELDS", "NumberField", "PATTERNS", "PLAIN", "PLAIN_PATTERN", "STARFURY", "Scheme", "Stripe",
            "ZONES", "digit_atlas", "digit_import_sidecar", "fnv1a32", "livery_for", "livery_section", "number_text", "paint_slots",
            "zone_of"]

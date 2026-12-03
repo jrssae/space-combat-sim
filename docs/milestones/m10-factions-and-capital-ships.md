@@ -2964,6 +2964,11 @@ On top of it:
     and 7.0 unchanged). Hit boxes 65 to 128. Paint, drive, ports, lights, docking port, chunks, ShipSpec and catalogue entry kept; the
     eye moved behind the measured window. `docs/assets-civilian.md`, "EA shuttle: the rebuild". Sheet:
     `references/screenshots/M10-T97 civilian rebuild/ea_shuttle/before_after_look.png`.
+    Follow-up (Q125, approved 2026-12-03): the band and number are the game's livery, from the shuttle's home (`HomeLivery`,
+    `SHUTTLE_HOMES` in `styles/ea_shuttle.py`: Babylon 5 green, the Asimov blue, the Hyperion amber, other homes by name; a number
+    seeded per ship; no home keeps green and 03); hidden faces dropped from the drawn mesh and flat sides refilled
+    (`parts/flat_fill.py`): 28 651 to 23 885 triangles, fidelity unchanged; a deeper cut waits for a later optimisation pass.
+    Sheet: `references/screenshots/M10-T97 civilian rebuild/ea_shuttle/followup/`.
   - Cockpit views (2026-12-03, T100's captures): eyes moved, no hull or paint change. Brezebel into its middle window's pane (behind the row it
     saw the panes' glowing backs); Flyer into the glass cap (at (0, 1.4, 4.2) the petals filled the view); Sky Serpent ahead of the cone's
     inner wall; raider inside its dark canopy (under it, the canopy's underside hid the view). Guard: `test_cockpit_views.py`, every

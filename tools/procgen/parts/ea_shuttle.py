@@ -30,7 +30,7 @@ import numpy as np
 from ..core.civilian import CENTRE, LONE, RIGHT, Piece
 from ..core.geometry import Material, Mesh, box
 from ..styles import Style
-from . import Anchor, Collision, Part, slabs
+from . import Anchor, Collision, Part, flat_fill, slabs
 from .narn import LoftSolid
 from .solids import Solid, union
 
@@ -60,6 +60,8 @@ PIPE_SIDES = 8  # a slender shell with at least this many sides is a pipe
 PIPE_SLENDER = 3.0
 SMALL_M = 1.2  # a fitting under this is mechanical clutter, painted dark
 BURIED_M = 0.02
+HIDDEN = "hidden_"  # a hidden face's role and material carry this (``drawn``)
+HIDDEN_PUSH_M = 0.04  # a face this far out along its normal still inside another shell lies on it, turned into it
 SLOTTED, SLOT_ROLE = "cabin", "slot"  # the chunk whose upper chines carry the slots, and their faces' role
 SLOT_SUNK_M, SLOT_DEEP_M = 0.02, 1.5  # a hull face this far under an upper chine, and no further, lies in one of its slots
 UNSEEN_TEXELS = 0.1  # how much of its true size a face shut inside the craft takes in the atlas
@@ -313,7 +315,11 @@ def skin(entry: dict, shell: slabs.Shell, full: bool = False) -> np.ndarray:
     """A shell's triangles: thinned (T94) unless ``full``; a shell astride the centre plane as its two mirrored halves, without
     the wall between them."""
     slender = float(np.sort(_box(entry)[1] - _box(entry)[0])[1]) < LEAN_SLENDER_M  # a pipe or a rail keeps its roundness
-    tris = slabs.triangles(shell) if full else slabs.flat_sides(slabs.triangles(slabs.lean(shell, LEAN_FINE_M if slender else LEAN_TOL_M)))
+    if full:
+        tris = slabs.triangles(shell)
+    else:
+        tris = slabs.flat_sides(slabs.triangles(slabs.lean(shell, LEAN_FINE_M if slender else LEAN_TOL_M)))
+        tris = flat_fill.redraw(tris, slabs.facet_charts(tris)[0])
     if entry["side"] != "c":
         return tris
     half = tris[np.abs(tris[:, :, 0]).max(axis=1) > 1e-6]
@@ -343,7 +349,11 @@ def charted(tris: np.ndarray, unseen: np.ndarray | None = None) -> tuple[np.ndar
 
 
 def material_of(style: Style, role: str) -> Material:
-    """A role's material. The slots wear the window's dark glass made matte, so a sunk floor does not glint back at the eye."""
+    """A role's material. The slots wear the window's dark glass made matte, so a sunk floor does not glint back at the eye. A
+    hidden face's is its role's under a name of its own, so the drawn mesh can leave it out (``drawn``)."""
+    if role.startswith(HIDDEN):
+        material = material_of(style, role[len(HIDDEN) :])
+        return replace(material, name=material.name + HIDDEN)
     if role != SLOT_ROLE:
         return style.material(role)
     glass = style.material("canopy_glass")
@@ -388,18 +398,39 @@ def _hiding() -> tuple[tuple[dict, Solid], ...]:
     return tuple((entry, solid_of(entry, shell)) for entry, shell in shells() if buries(entry))
 
 
-def shut_in(entry: dict, tris: np.ndarray) -> np.ndarray:
-    """Which of a shell's triangles lie wholly inside another shell (a fitting's foot in the hull): never seen, so they need
-    no room in the atlas."""
+def shut_in(entry: dict, tris: np.ndarray, margin: float = BURIED_M, push: float = 0.0) -> np.ndarray:
+    """Which of a shell's triangles lie wholly inside another shell (a fitting's foot in the hull), ``margin`` deep: never seen,
+    so they need no room in the atlas. With ``push``, whether they would, moved that far out along their own normal: a face
+    lying on another shell and turned into it."""
     points = np.concatenate([tris, tris.mean(axis=1, keepdims=True), 0.5 * (tris + np.roll(tris, -1, axis=1))], axis=1)
+    if push:
+        normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+        points = points + push * (normal / np.maximum(np.linalg.norm(normal, axis=1), 1e-12)[:, None])[:, None, :]
     flat = points.reshape(-1, 3)
     starboard = np.abs(flat) * np.array([1.0, 0.0, 0.0]) + flat * np.array([0.0, 1.0, 1.0])
     inside = np.zeros(len(flat), dtype=bool)
     for other, solid in _hiding():
         if other is not entry:
             # A shell of a mirrored pair stands for its twin too.
-            inside |= solid.contains(flat if other["side"] == "a" else starboard, BURIED_M)
+            inside |= solid.contains(flat if other["side"] == "a" else starboard, margin)
     return inside.reshape(len(tris), -1).all(axis=1)
+
+
+def drawn(mesh: Mesh) -> Mesh:
+    """A piece's mesh as the game draws it: without its hidden faces. The pieces keep them, so every shell stays closed for its
+    sections, its chunk and its samples."""
+    keep = np.array([not m.name.endswith(HIDDEN) for m in mesh.materials], dtype=bool)
+    if keep.all():
+        return mesh
+    shown = mesh.face_subset(keep[mesh.face_material])
+    index = np.cumsum(keep) - 1
+    return replace(shown, face_material=index[shown.face_material], materials=tuple(m for m, k in zip(mesh.materials, keep, strict=True) if k))
+
+
+def hidden(entry: dict, tris: np.ndarray) -> np.ndarray:
+    """Faces the thinned mesh leaves out (Q125): buried deeper in another shell than the thinning may move its skin, or lying on
+    another shell turned into it. Neither shows from outside."""
+    return shut_in(entry, tris, LEAN_TOL_M) | shut_in(entry, tris, 0.0, HIDDEN_PUSH_M)
 
 
 def buries(entry: dict) -> bool:
@@ -625,7 +656,10 @@ def assemble(style: Style, full: bool = False) -> list[Piece]:
         batches = []
         for entry, shell in members:
             tris = skin(entry, shell, full)
-            batches.append((tris, roles(entry, shell, tris), shut_in(entry, tris)))
+            kinds = roles(entry, shell, tris)
+            if not full:
+                kinds = [HIDDEN + kind if gone else kind for kind, gone in zip(kinds, hidden(entry, tris), strict=True)]
+            batches.append((tris, kinds, shut_in(entry, tris)))
         hiding = [solid_of(entry, shell) for entry, shell in members if buries(entry)]
         solid = None if not hiding else hiding[0] if len(hiding) == 1 else union(*hiding)
         out.append(piece(name, chunk, soup(style, batches), masses()[name], side, solid=solid, collision=fitting_boxes(members, side == CENTRE),
