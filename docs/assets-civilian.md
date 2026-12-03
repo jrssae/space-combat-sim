@@ -805,7 +805,7 @@ bays (Q93).
 | `pods[]` retro | the nose, (±1.2, -2.25, 1.0), radius 0.3 | each bow blade's nose, (±8.35, 0, 0.96), between its two thruster pods, which draw it (Q97) |
 | `rcs[]` | the nose each side, up and down; the side thrust on the outer (lower) face of each wing's root, (±16.0, -0.62, 31.0), with a port up and a port down beside it at x ±17.0 (Q97), the root ports 0.2 m in radius; none at the wing tips (10, Q93) | each blade's two thruster pods, (±8.33, ±1.28, 0), firing forward from their holes and tagged `retro` (they draw their side's braking), radius 0.34; the outer hull's front just inside each blade, (±7.42, 0, 1.7), a vectored port: `"vector"` 85° up and down, 80° inboard, 20° outboard, radius 0.27 (6, Q97) |
 | `muzzles[]` | none (Q93) | `l_gun`, `r_gun` at the mouths of the bores in the inner hulls' fronts either side of the fuselage, (±3.59, 0, 3.8), firing forward (Q91, Q97) |
-| `cockpit_camera`, `nav_lights.cabin` | behind the canopy, (0, 0.2, 8.6) | inside the glass cap, (0, 0.3, 1.35) (M10-T97: at (0, 1.4, 4.2) the petals filled the view) |
+| `cockpit_camera`, `nav_lights.cabin` | in the canopy's middle pane, (0, -0.25, 7.5) (M10-T97: behind it at (0, 0.1, 8.6) the deck behind the window hid the lower half of the view) | inside the glass cap, (0, 0.3, 1.35) (M10-T97: at (0, 1.4, 4.2) the petals filled the view) |
 | `nav_lights` port and starboard, top | the wing tips; the spine's crown aft | the spindles' flanks; the fuselage's crown |
 | Chunks | `body`, `stern`, `wing_l`, `wing_r` | `body`, `bow`, `tail`, `crossbar`, `spindle_l`, `spindle_r` |
 | Collision | 28 boxes: the body's runs, the spine, blisters, louvres, keel pod and nozzles; each wing a box per pair of sections, leaning with its rise but square to the hull's length (the tip's upright) | 55 boxes, round runs of the full measured table (T97): the fuselage in four runs, its cap and petals; per side the inner hull, the outer hull and the web in four runs each, the blade in three and its two thruster pods, the two waist pods, the fin and the spindle in two runs each and the rods; the crossbar |
@@ -923,6 +923,98 @@ the catalogue and the low texture set. Sheets: `references/screenshots/M10-T97 c
 ```
 .venv/bin/python3 -I tools/refview/minbari_flyer_measure.py
 .venv/bin/python3 -I tools/refview/piece_fill.py references/Minbari_Flyer_diplomat_transport_40m.stl minbari_flyer --length 40 --right=+y --up=+z --aft=+x
+```
+
+### Centauri shuttle: the rebuild (M10-T97, Q115)
+
+The first build (T58) drew the shuttle from a handful of stations: silhouettes 0.958 / 0.959 / 0.926, 3 of 27 section planes at
+0.90, 3 774 triangles against the reference's 88 179. T97 rebuilds it to the fighter recipe (`docs/howto-faction-fighter.md`).
+The maintainer approved the rebuild on 2026-12-03: its look, its waivers (below) and the lower bay clearance against Q99's.
+
+**Measured, then built.** `tools/refview/centauri_shuttle_measure.py` reads `references/Centauri_Shuttle.stl` (mapping
+`+y, +z, +x`, 36 m) into `tools/procgen/parts/centauri_shuttle_data.json`: numbers only, no triangle copied. The table keeps the STL's licence
+(CC BY-NC-SA 4.0, Q118): the script writes its `"_licence"` key, and `docs/third-party.md` credits it ("Reference-derived data").
+
+| Table | What it holds |
+|---|---|
+| `body`, `recess` | 49 hull sections (a true diamond: deck and belly flat across) and the stern's pocket (z 32.12 to 33.71) |
+| `lofts` | spine (rails, ribs, ridge), stern column, keel housing, wing (both skins, x 8.2 to 25.98), blister, the frame at its front |
+| `nozzles` | three a side at x 3.29 / 6.81 / 9.44, y -2.28: bell profile (outside and inside), dished throat ring, 24 teeth, three housings of 11 fins, two pipes |
+| `thrusters` | four a side: axis, eight fins each (where they stand, reach, crest) |
+| `pieces` | the other 94 shells of 0.3 m or more (starboard and centre), each a small loft: deck fins, rails and posts, 28 radiator slats a side, thruster tubes, nose fin and plates, retro housings, canopy bars, tanks, hooks, skids, tip pod |
+
+Every reference shell of 0.3 m or more is in the table (the script prints the ones left out: none).
+
+**The mesh** (`parts/centauri_shuttle.py`) lofts every table and thins it (T94's `lean`: 3.5 cm on the hull, 1.2 cm on the wing,
+a tenth of its thickness on a fitting): 29 144 triangles of the small craft's 30 000 (the whole table is 93 456). Mass
+(87 400 kg, shared by skin area) and hit boxes come from the whole table. Fittings thinner than 0.6 m are one atlas chart each and
+the hull's skin is cut into five runs, which brings the texel from 5.8 to 4.97 cm on the 2 048 px atlas (the first build: under
+4 cm with a third of the skin). The limit is 5 cm, so the margin is thin: the packer's result moves by 0.2 cm with small changes.
+
+**Scores** (`tools/procgen/tests/test_centauri_shuttle_recipe.py`):
+
+| Check | Before | After |
+|---|---|---|
+| Silhouettes top / side / front | 0.958 / 0.959 / 0.926 | 0.997 / 0.994 / 0.991 |
+| Section planes at 0.90 | 3 of 27 | 63 of 64 (worst three passing: wing tip x 25.5 0.903, fuselage x 10 0.907, stern pocket z 32.4 0.911) |
+| Per-piece fill (274 shells of 0.3 m+) | not run | 169 filled, 105 waived by kind |
+| Triangles | 3 774 | 29 144 |
+
+Three ways of reading a plane (`SECTION_PLANES` flags), because the reference is 420 shells and nearly all are open:
+`outline` (rows filled between their outer edges: the blisters are sheets with no floor, a bell is a thin hollow shell),
+`no_wings` (against the reference less its four wing skins, which are open at the root and make every row through them
+'solid' across the pocket), `turned` (an x cut read up the hull, for the long low blister).
+
+**Waivers.**
+- Plane `collar z 32.7` (middle nozzle): 0.872, the whole table 0.895. Its window holds two stern thrusters (hollow 0.02 m
+  tubes, 0.05 m fins) and the collar's own fins stand 0.08 m tall: all under the 0.3 m bar, at a 2 cm pixel.
+- Per-piece fill, by kind (`piece_waiver` in the test): 62 thruster fins (0.05 m thick, built as three-cornered blades); 16
+  thruster tubes and studs (hollow in the reference, solid in the build); 10 sheets of the blister frames (0.1 m slots, built
+  solid); 4 rods ahead of the blisters and 2 tip pods (built, scored against an open sheet or the open wing); 4 throat rings
+  (single sheets); 7 near misses at 0.87 to 0.90 (canopy bars, studs, posts, the belly's dome plate, the main collars).
+  `tools/refview/piece_fill.py` assumes closed shells; the test reads each cut plain, without wings and by outline, and takes the best.
+  The four rods and the frames are scored inside open sheets. A tip pod is not: it is 0.3 x 0.5 m and lies aslant with the wing, and
+  its loft, read across at six points, rounds its upper and lower shoulders off by 0.05 m (0.78; the whole table 0.81).
+- Not built, under 0.3 m: the 144 teeth in the bells' mouths (0.26 m, each a two-face sheet; counted in the table).
+- The inboard collar's side cut (`nozzle x 3.29`) is read by outline (0.968). Read plain it scores 0.76, from two artefacts of
+  the even-odd fill and no missing part: the cut passes through the top and bottom teeth, single sheets, so the reference
+  reads as solid across the whole bore for the teeth's 0.25 m (0.81 without them); and the build's lowest collar fin stands in
+  the cut plane, buried in its housing, which the fill reads as a hole. The surfaces themselves lie within 1 cm of the
+  reference's along the cut; there is no back plate behind the bell.
+
+**Detail checklist** (components of 0.3 m or more, by region; all built unless noted):
+nose fin with side plates, two retro housings, ear bumps; canopy with two bars, three dark glass panes, buttresses; spine rails,
+ten ribbed rods, ridge and blade; two blisters with their front frames (slots filled) and rods; five deck fins a side, each a
+body, a rail and posts; the diamond hull, rim, stern lip, pocket and back wall; 28 radiator slats a side; stern column with two
+tanks and three hooks; four thrusters a side with eight fins (tubes solid); mount plates; six bells with throat rings, 18 finned
+housings (198 fins), 12 pipes; keel housing, rails and skids; belly dome; wings at full thickness with strakes and tip pods.
+Scribed in the skin (the reference's grooves are 0.05 m, so they are painted lines 0.12 m wide in the machinery's dark, measured
+into the table's `skin`): four six-sided belly hatches (2.4 m), two split panels (the I-marks, 3.2 x 4.7 m), the nose's panel
+astride the centre (3.2 x 4.7 m), four nested frames under the keel, three dimples in each flank of the canopy.
+37 of 37 component kinds built, 2 simplified (frame slots, thruster tubes); the teeth (0.26 m) waived.
+
+**Kept from T58:** Q89's D2 paint (violet, dark machinery, gold lines, panels and crest, brass spine strip, red-orange lamps, Q83's
+mottle) laid on the new UVs; Q93's reaction drive with plumes from the two main nozzles and retros under the nose; no weapons, no
+docking ports; Q97's nose and wing-root thruster ports; the ShipSpec and catalogue entry; chunks `body`, `stern`, `wing_l`,
+`wing_r` for `WingFold`.
+
+**Changed with the true wing (approved by the maintainer, 2026-12-03).**
+- The wing rises 6.6 m to its tip and its root falls 2 m to the trailing edge, so the fold's joint moved to the root's highest
+  point (x 14.0, y 0.16; T58: x 13.0, y about -1.4): the only line a wing can turn 110 degrees about without passing through
+  the hull. Folded, the wings stand 1.2 m taller: 4.2 m clear of Babylon 5's bay mouth centred and 2.1 m off by 2 m and 2
+  degrees (Q99 recorded 5.7 and 3.6; the maintainer accepted the lower clearance on 2026-12-03), the tips 7 m apart over the
+  spine (was 1.4 m). `test_ea_craft_bay_clearance.py` now asks 4.0 and 2.0 (was 5.5 and 3.5).
+- Q89's lamps: nine a side, still 0.28 m across at 93 % of the chord, but the wing is now 0.7 to 1.3 m thick and hid a row on
+  its upper face from ahead, abeam and below. Each lamp is now a low lens (0.1 m proud) on the upper face and another on the
+  lower, so the row reads from every side without thickening the wing's outline.
+- All six throats glow (the reference has six nozzles; the plumes still come from the two main ones).
+- The atlas texel is 4.97 cm, so `CentauriShuttleTests.TEXEL_MAX` in `test_centauri_minbari_craft.py` is 0.05 (as the Flyer's).
+
+Sheets: `references/screenshots/M10-T97 civilian rebuild/centauri_shuttle/` (`compare_visual/compare_visual.png`,
+`section_planes.png`, `piece_fill.png`, `before_after_look.png`, `folded_wings.png`).
+
+```
+.venv/bin/python3 -I tools/refview/centauri_shuttle_measure.py
 ```
 
 ## Styles

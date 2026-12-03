@@ -126,7 +126,8 @@ class CraftChecks:
         atlas = [cv.HULL_ATLAS_PX]  # the default build's one atlas; the test build's is smaller
         self.assertEqual(over_budget("small_craft", budget["triangles"], texture_mb(atlas), low_set_mb(atlas)), [])
 
-    def test_the_default_atlas_lands_under_four_centimetres_a_texel(self) -> None:
+    def test_the_default_atlas_lands_under_its_texel_limit(self) -> None:
+        """Four centimetres for a small craft, five for the two rebuilt from their references (``TEXEL_MAX``)."""
         parts = [TexturedPart(p.part.mesh, phase_steps(p.name, False), (), p.name) for p in cv.with_twins(self.pieces)]
         self.assertLess(cv.texel_of(parts, cv.HULL_ATLAS_PX), self.TEXEL_MAX)
 
@@ -279,6 +280,7 @@ class CentauriShuttleTests(CraftChecks, unittest.TestCase):
     CHUNKS = ("body", "stern", "wing_l", "wing_r")
     THRUST_Y = -2.28  # the nozzles' axes
     PORTS = {"r_nose", "l_nose", "nose_up", "nose_down", "r_root", "l_root", "r_root_up", "l_root_up", "r_root_down", "l_root_down"}
+    TEXEL_MAX = 0.05  # T97: three and a half times the first build's skin (both wing skins, the pocket, the engines) on the same atlas
 
     def test_the_wing_roots_lift_and_roll_it(self) -> None:
         """Q97: a port up and a port down on each wing's root, beside the side thruster, for the lift and the roll."""
@@ -314,8 +316,9 @@ class CentauriShuttleTests(CraftChecks, unittest.TestCase):
         """Q93: a reaction drive; the plumes come from the two nozzles either side of the keel, the retros from the nose."""
         for pod in self.hp["pods"]:
             main = self.authored(pod["main"]["position"])
-            self.assertAlmostEqual(abs(main[0]), cp.NOZZLE_X, places=4)
-            self.assertAlmostEqual(main[2], cp.NOZZLE_EXIT_Z, places=4)
+            # Within a millimetre: the manifest's centroid offset is rounded to 0.1 mm, the hardpoints to 0.01 mm.
+            self.assertAlmostEqual(abs(main[0]), cp.NOZZLE_X, delta=1e-3)
+            self.assertAlmostEqual(main[2], cp.NOZZLE_EXIT_Z, delta=1e-3)
             self.assertAlmostEqual(pod["main"]["radius"], cp.NOZZLE_EXIT_R, places=3)
 
     def test_the_chosen_look_is_d2(self) -> None:

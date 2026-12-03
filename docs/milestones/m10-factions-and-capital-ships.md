@@ -2859,10 +2859,19 @@ On top of it:
   `references/screenshots/M10-T97 civilian rebuild/minbari_flyer/`.
 - **Licence (Q118, 2026-12-02):** a measured table and the hull built from it keep the STL's licence (CC BY-NC-SA 4.0 for the Thingiverse
   models), not the code's GPL-3.0: each table carries a `"_licence"` key from its measure script and a row in `docs/third-party.md`
-  ("Reference-derived data"); `LICENSE` notes the split above the GPL text. Labelled so far: the Omega's 11 tables, the Sky Serpent's and
-  the Flyer's; the builds are byte-identical with and without the key.
+  ("Reference-derived data"); `LICENSE` notes the split above the GPL text. Labelled so far: the Omega's 11 tables, the Sky Serpent's,
+  the Flyer's and the Centauri shuttle's; the builds are byte-identical with and without the key.
 - **Fixed list:**
   - `minbari_flyer` (2026-12-02): 77 of 77 sections, silhouettes 0.991 / 0.997 / 0.980, checklist 100 %, five waivers accepted.
+  - `centauri_shuttle` (2026-12-03): 35 % (review, 2026-12-02) to: silhouettes 0.997 / 0.994 / 0.991, 63 of 64 sections, checklist
+    37 of 37, 29 144 triangles, texel 4.97 cm (`TEXEL_MAX` 0.05, as the Flyer's). Measured into `parts/centauri_shuttle_data.json`
+    (`tools/refview/centauri_shuttle_measure.py`, `"_licence"` CC BY-NC-SA 4.0, credited in `docs/third-party.md`). The maintainer approved
+    it on 2026-12-03: the look, three waivers (the middle collar's plane, per-piece fill by kind, the bells' teeth) and Babylon 5's bay
+    clearance with the reference's taller folded wings, 4.24 m centred and 2.06 m off by 2 m and 2 degrees (Q99 recorded 5.69 and
+    3.59; `test_ea_craft_bay_clearance.py` asks 4.0 and 2.0). The cockpit eye moved into the canopy's middle pane, (0, -0.25, 7.5): behind
+    the window the new deck's back wall filled the lower half of the view (`test_cockpit_views.py`). `docs/assets-civilian.md`, "Centauri
+    shuttle: the rebuild". Sheets:
+    `references/screenshots/M10-T97 civilian rebuild/centauri_shuttle/`.
   - Cockpit views (2026-12-03, T100's captures): eyes moved, no hull or paint change. Brezebel into its middle window's pane (behind the row it
     saw the panes' glowing backs); Flyer into the glass cap (at (0, 1.4, 4.2) the petals filled the view); Sky Serpent ahead of the cone's
     inner wall; raider inside its dark canopy (under it, the canopy's underside hid the view). Guard: `test_cockpit_views.py`, every
