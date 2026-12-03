@@ -3,7 +3,7 @@ extends GutTest
 ## with no damping, its compound collision, a rotating section and its sections as the core's surfaces; flown by the native
 ## flight step from its helm (reaction with retros brakes with its bow held, one with no retros flips, a gravitic one slides);
 ## carried through a rebase; handed to the low-attention tier and back; rammed on a named section; opening and holding its own
-## jump point; driven from the console.
+## jump point; driven from the console; its rotor's collision moving only near the player (M10-T68).
 
 const TYPE: StringName = &"capital_test_cruiser"
 const SPEED_UP: float = 4.0
@@ -14,6 +14,7 @@ var _rate_backup: int = 60
 var _scale_backup: float = 1.0
 var _steps_backup: int = 8
 var _radius_backup: float = 10000.0
+var _near_backup: float = 2000.0
 
 
 func before_each() -> void:
@@ -22,6 +23,7 @@ func before_each() -> void:
 	_scale_backup = Engine.time_scale
 	_steps_backup = Engine.max_physics_steps_per_frame
 	_radius_backup = float(Settings.get_value(&"tier_radius_m"))
+	_near_backup = float(Settings.get_value(&"ai_think_near_m"))
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = FakeInputSource.new()
 	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
@@ -36,6 +38,7 @@ func after_each() -> void:
 	Engine.time_scale = _scale_backup
 	Engine.max_physics_steps_per_frame = _steps_backup
 	Settings.set_value(&"tier_radius_m", _radius_backup)
+	Settings.set_value(&"ai_think_near_m", _near_backup)
 	DebugConsole.flags.invulnerable = false
 
 
@@ -70,6 +73,15 @@ static func _in_jolt(body: PhysicsBody3D) -> bool:
 	return PhysicsServer3D.body_get_space(body.get_rid()).is_valid()
 
 
+# How many of the rotor's parked shape copies on the hull are live.
+static func _parked_shapes(cap: CapitalShip, rotor: CapitalRotor) -> int:
+	var live: int = 0
+	for owner_id: int in cap.get_shape_owners():
+		if cap.shape_owner_get_owner(owner_id) == rotor and not cap.is_shape_owner_disabled(owner_id):
+			live += cap.shape_owner_get_shape_count(owner_id)
+	return live
+
+
 func test_the_body_is_built_from_its_spec_and_manifest_with_no_damping() -> void:
 	var cap: CapitalShip = _spawn()
 	await wait_physics_frames(3)
@@ -98,7 +110,8 @@ func test_the_body_is_built_from_its_spec_and_manifest_with_no_damping() -> void
 	var rotor: CapitalRotor = cap.rotors[0]
 	assert_true(rotor is AnimatableBody3D)
 	assert_eq(rotor.shape_count, rotor_shapes)
-	assert_true(_in_jolt(rotor) and _in_jolt(cap))
+	assert_true(_in_jolt(cap))
+	assert_eq(_in_jolt(rotor), rotor.moving, "the rotor's body in Jolt only while it moves")
 	assert_true(cap.surfaces_held(), "the sections are the core's surfaces")
 	assert_gt(int(SimCore.for_tree(get_tree()).core.surface_volume_count(rotor.get_instance_id())), 0, "the rotor's too")
 	assert_true(cap.can_open_jump_point(), "the test hull opens its own points (Q51)")
@@ -207,11 +220,50 @@ func test_the_tier_takes_it_as_a_row_and_gives_it_back() -> void:
 	await _fly(1.0, func() -> bool: return not cap.is_tier_parked())
 	assert_false(cap.is_tier_parked(), "back within the radius it is a body again")
 	await wait_physics_frames(2)
-	assert_true(_in_jolt(cap) and _in_jolt(cap.rotors[0]))
 	var rotor: CapitalRotor = cap.rotors[0]
+	assert_true(_in_jolt(cap))
+	assert_false(_in_jolt(rotor), "its rotor still parked out of Jolt, 15 km from the player")
 	assert_lt(rotor.global_position.distance_to(rotor.pose_for(cap.global_transform, rotor.angle).origin), 1.0,
 			"its rotor beside it")
 	assert_lt((cap.linear_velocity - main.world.rest_velocity()).z, -3.0, "with its row's motion")
+
+
+func test_its_rotor_moves_in_jolt_only_near_the_player() -> void:
+	Settings.set_value(&"ai_think_near_m", 0.0)
+	var cap: CapitalShip = _spawn()
+	await wait_physics_frames(3)
+	var rotor: CapitalRotor = cap.rotors[0]
+	assert_false(rotor.moving, "2.5 km out, past a near radius of 0, it parks")
+	assert_false(_in_jolt(rotor), "its body out of Jolt")
+	assert_eq(_parked_shapes(cap, rotor), rotor.shape_count, "its collision rests on the hull")
+	var a0: float = rotor.angle
+	var pic0: Basis = rotor.visual_pivot.transform.basis
+	await _fly(1.0)
+	assert_almost_eq(fposmod(rotor.angle - a0, TAU), rotor.spin_rad_s, 0.05, "parked, it still turns")
+	assert_false(rotor.visual_pivot.transform.basis.is_equal_approx(pic0), "and so does its picture")
+	var expected: Transform3D = rotor.pose_for(cap.global_transform, rotor.angle)
+	assert_lt(rotor.global_position.distance_to(expected.origin), 0.5, "the node (the core's hit surface) on its pivot")
+	assert_lt(rotor.global_basis.z.angle_to(expected.basis.z) + rotor.global_basis.x.angle_to(expected.basis.x), 0.05,
+			"at its turn")
+	Settings.set_value(&"ai_think_near_m", 10000.0)
+	await wait_physics_frames(2)
+	assert_true(rotor.moving, "the player within reach: it moves again")
+	assert_true(_in_jolt(rotor))
+	assert_eq(_parked_shapes(cap, rotor), 0, "its parked copies off")
+	var body: Transform3D = PhysicsServer3D.body_get_state(rotor.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
+	var now: Transform3D = rotor.pose_for(cap.global_transform, rotor.angle)
+	assert_lt(body.origin.distance_to(now.origin), 1.0, "its collision at the turn the picture shows")
+	assert_lt(body.basis.x.angle_to(now.basis.x), 0.05, "no jump in its turn")
+	var swept: Vector3 = PhysicsServer3D.body_get_state(rotor.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
+	assert_lt((swept - cap.linear_velocity).length(), 50.0, "placed, not swept from where it parked")
+	var a1: float = rotor.angle
+	var pic1: Basis = rotor.visual_pivot.transform.basis
+	await _fly(1.0)
+	assert_almost_eq(fposmod(rotor.angle - a1, TAU), rotor.spin_rad_s, 0.05, "near, it turns as before")
+	assert_false(rotor.visual_pivot.transform.basis.is_equal_approx(pic1), "and its picture with it")
+	body = PhysicsServer3D.body_get_state(rotor.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
+	assert_lt(body.basis.x.angle_to(rotor.pose_for(cap.global_transform, rotor.angle).basis.x), 0.05,
+			"its collision follows the turn")
 
 
 func test_a_ram_lands_on_the_section_it_hit() -> void:

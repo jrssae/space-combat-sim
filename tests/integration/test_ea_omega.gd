@@ -183,7 +183,8 @@ func test_it_spawns_named_with_its_drum_on_its_own_body() -> void:
 	assert_eq(cap.rotors.size(), 1, "the rotating section turns on its own body")
 	var rotor: CapitalRotor = cap.rotors[0]
 	assert_true(rotor is AnimatableBody3D, "as the station's drum")
-	assert_true(PhysicsServer3D.body_get_space(rotor.get_rid()).is_valid(), "in Jolt")
+	assert_false(rotor.moving, "4 km from the player its drum's collision parks on the hull")
+	assert_false(PhysicsServer3D.body_get_space(rotor.get_rid()).is_valid(), "out of Jolt")
 	var on_drum: Array[String] = []
 	for entry: Dictionary in cap.sections.on("drum"):
 		on_drum.append(str(entry["name"]))

@@ -293,7 +293,9 @@ ran only at the end, and each found work that a geometry round had to redo.
   the rotor's sections, so it turns with it and is in the rotor's mesh at every level of detail and in its far mesh.
   `hull_gates.rotor_strays` is empty in the hull's test, and the fixed hull's mesh and far mesh draw nothing in the swept
   volume (the Omega's `test_every_drum_piece_turns_with_the_drum`). A spin clip or before-and-after frames of the rotor
-  turning go on the sheet.
+  turning go on the sheet. Nothing to build for its cost: a rotor's body moves in Jolt only within the player's near radius
+  (`CapitalRotor.moving`, `ai_think_near_m`); farther out its collision rests on the hull at the rest turn while the picture
+  and the core's hit surface keep turning (M10-T68; about 0.3 ms of engine time a tick saved with 16 live Omegas).
 - **The standard sheet:** six views in a wide frame, plus close-ups at 50 m, 300 m and 1.5 km on named parts beside the
   show stills (`scripts/hull_sheet.sh`, `scripts/model_sheet.sh`). Each close-up is framed on its part. Why: v5.1's 50 m
   shots showed a slab edge-on and a red recess, so the maintainer could not judge the skin.

@@ -979,6 +979,21 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   - The fidelity harness's section checks and the Omega's, gates' and sections' Python tests pass (67), with the GUT files
     the change reaches (16, among them both parity recordings).
   - Shots and numbers: `references/screenshots/M10-T68 Omega review/slicing/gates/`.
+- **The drum's collision moves only near the player (2026-12-03, approved by the maintainer).** `CapitalRotor` keeps its body
+  in Jolt and moving only while the player flies within `ai_think_near_m` (2 km) of the drum's skin, the think rate's rule,
+  with a 200 m margin to leave it. Farther out the body leaves Jolt and copies of its shapes rest on the hull at the rest turn.
+  The picture and the core's hit surface (which follows the node) turn everywhere. Back in reach, the body snaps to the
+  turn the picture shows, with no sweep. With no live player the drum moves, as before. One function places the body
+  (`apply_pose`), so M10-T105 (capital drums turned by the native core) can feed it.
+  - Tests: `test_its_rotor_moves_in_jolt_only_near_the_player` (`test_capital_ship.gd`: parked far out, still turning, picture
+    too; near again, in Jolt at the picture's turn with no sweep, and following the turn). The tier and spawn tests now
+    expect a parked drum 4 to 15 km out.
+  - Bench (100 Omegas, `typical`, seed 1, alternating, load 2.3 to 3.7 with Syncthing at 60 % CPU, so every run is flagged
+    noisy): all 16 live drums parked, 3 to 10 km from the player; the other 84 capitals are tier rows. Engine time per tick:
+    windowed 14.68 and 14.23 ms stock against 14.16 and 14.14; headless, the closest-load round, 14.15 stock, 13.82 parked,
+    13.37 with the drum frozen. So the gain is about 0.3 ms, up to 0.8 ms; the 2.4 ms estimate came from noisy runs.
+  - The bench reads the load average when it writes its report, so its own threads count toward the load-2 flag (M10-T99,
+    the capital recipe and harness).
 
 ### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
 
