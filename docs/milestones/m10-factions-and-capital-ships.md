@@ -518,7 +518,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T98 | G | Ship choice in free flight (Q116): a cycling ship row (Starfury, EA crew shuttle), the chosen ship's turning wireframe in the right panel, the start flies it; a free-flight-only `Change ship` page in the pause menu swaps the ship in place; then the fighter recipe's last step adds and tests a new ship there | T57, T91 | Opus | in progress |
 | T99 | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, a short guide a context-free agent reads before building or rebuilding a capital ship or station, and a generic fidelity harness lifted from the Omega's tools (measure, score with negative controls, connectivity, bleed-through, flicker, bench gate); its last step adds the ship to free flight and tests it there | T68, T91, T98 | Opus | in progress |
 | T100 | G | Every civilian and fighter flyable in free flight (Q119): the free-flight list grows to every civilian and fighter hull, each one checked and fixed until it starts, flies, fires if armed, respawns and swaps in, with the camera clear of large hulls; a GUT test loops over the list | T98 | Opus | in progress |
-| T101 | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | not started |
+| T101 | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | in progress |
 | T102 | F | Existing fighters reviewed to the fighter recipe (maintainer, 2026-12-03): the Aurora Starfury, Delta-V raider, Thunderbolt, Frazi, Sentri and Nial scored against `docs/howto-faction-fighter.md` (a baseline % each, no changes), then each failing hull rebuilt to pass with its approved paint kept; the Sky Serpent gets the per-piece fill check it lacks | T91, T97 | Opus | not started |
 | T103 | F | Cockpit views for every vessel (Q125): each flyable hull's cockpit view made right, as the Starfury's is (the only one that passes today); a review per hull with the maintainer first, then fixed hull by hull | T100, T97 | Opus | not started |
 | T104 | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | in progress |
@@ -3208,6 +3208,32 @@ On top of it:
 
 - **Goal (maintainer, 2026-12-03, Q122):** cargo vessels (the Saturns and other hulls too big for the main docking bay) do not dock. The player parks one beside B5's cargo bay and loads or unloads cargo by holding X while in range; letting go, or leaving range, aborts it at any time, since nothing actually docks.
 - **Answers (maintainer, 2026-12-03, Q124):** loading sets a cargo state on the ship (loaded/empty; later a mission hook); a load or unload takes as long as the AI traffic's automated cargo-bay visit; cargo vessels are the catalogue's `cargo_bay` hulls plus `brakiri_bokmai`; the input is the existing hold-X action used for docking/abort and the hyperspace jump/abort (same keyboard equivalent). Oversize hulls that are not cargo vessels (the Asimov) hold station in an area forward of the docking sphere, clear of the traffic lanes and of T100's oversize free-flight spawn point, and unload by shuttles of their faction (EA crew shuttles for the Asimov), for the AI liner traffic and for the player alike.
+- **Done (2026-12-03, awaiting the maintainer):** one hull rule, `StationCall` (`src/world/station_call.gd`): cargo vessels (the
+  five `cargo_bay` Saturns and the Bokmai) load at the cargo bay, hulls that fit (`DockingBayFit`) dock, every other oversize hull
+  (the Asimov, the warships) holds station in the `StandoffArea`. **Cargo:** `CargoBayHost` (Main's child) fills the cargo bay's
+  `cargo` interaction, offered only to a cargo vessel within the bay's 2 km reach with the bay targeted (no prompt for any other
+  hull). The hold is the same hold of X as docking and the jump (`TargetInteraction.hold_s`, which `InteractionHost.hold_s()` hands
+  to `HoldInteract` through `Main`; no input file changed) and lasts as long as the traffic's own cargo-bay work on that hull
+  (`CargoLoadTime`: the cargo pods' `CargoFerryJob` for its blocks, planned at the hold point and run off screen; Saturn 3 440 s
+  unloading and 446 s loading, Saturn 4 transport 306/310, tanker 299/303, Saturn 8 transport 599/613, tanker 592/605; the Bokmai,
+  with no blocks, the Saturn 3's). The prompt reads `HOLD X / ...: LOAD CARGO (5:10)`, counting down over the usual bar;
+  completed it flips the ship's cargo state (`StationCall.is_loaded` / `set_loaded`, empty at first: the mission hook); let go, out
+  of reach or another target, it stops with nothing changed. Nothing docks and no pods fly for the player. **Standoff:** the area
+  is the AI liners' two spots (`traffic.json` `liner.spots`, now read through `StandoffArea`, with `standoff_room_m` 600 m round
+  each); tested clear of the docking lane and its queue, the yield slots, the fighters' entry and wing stand-off points, the cargo
+  lane and T100's oversize start (each spot more than 900 m from all of them). The AI liner already waits there and ferries with
+  its own EA shuttles (T53), unchanged. **Follow-up:** the player's own ferry in an oversize hull (its hangar's shuttles to the
+  docking bay and back) waits for capitals to be flyable; until then the rule reports `standoff` (`cargo.call`, `standoff_m`).
+  `test_nav_targets.gd`'s two cargo-bay placeholder tests now check that a Starfury is offered nothing there (the HUD bar and
+  prompt checks moved to `test_cargo_bay.gd`). Console `cargo`, provider `cargo` (`info.md`). Tests: `test_station_call.gd` (the
+  hull table, the cargo state, the load time against the pods' job and a 60 Hz run), `test_standoff_area.gd` (the spots' pose and
+  clearance, the liners' agreement), `test_cargo_bay.gd` (on the real scene: prompt, bar and countdown, completion both ways, let
+  go, drifting out, the real time, the Bokmai, no prompt for the crew shuttle, the approach cue). In the `--staged` copy 233 of
+  233 GUT tests pass across 21 files (those three, nav targets, console list, hold interact, nav interaction, docking bay fit and
+  launch, keyboard parity, HUD layout, target menu, docking plan, liner traffic and visit, main scene, docking, launch by hull,
+  jumpgate in play, autopilot abort, debug console); compile check clean. Real renderer (RX 6950 XT,
+  forward_plus, 145 fps, 230 draw calls): `references/screenshots/M10-T101 cargo bay/` (a Saturn 4 parked with the real 5:10
+  prompt, holding with the bar, loaded and offered the unload; the Bokmai holding; the crew shuttle with no prompt).
 - **Done when:** a cargo hull in range of the cargo bay shows a prompt; holding X fills a progress bar and completes; letting go or drifting out aborts with no side effect; a non-cargo hull gets no prompt; GUT tests for the range, hold, abort and completion logic; a console command and `state` provider (`info.md`); a real-renderer drive in `references/screenshots/M10-T101 cargo bay/`; the maintainer confirms.
 
 ### M10-T102 Existing fighters reviewed to the fighter recipe

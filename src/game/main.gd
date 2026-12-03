@@ -101,6 +101,8 @@ var ship_swap: ShipSwapHost = null
 var gates: JumpgateHost = null
 ## The long hold of X on a target that offers an interaction (M7-T27): a gate's jump, the station bays' placeholders.
 var interactions: InteractionHost = null
+## Loading and unloading cargo at the station's cargo bay with that hold (M10-T101); console `cargo`.
+var cargo_bay: CargoBayHost = null
 ## The far props' console and the station's stand-in for captures (M6-T15).
 var far_props: FarPropHost = null
 ## The star system the scene flies in (M6-T03).
@@ -284,6 +286,10 @@ func _ready() -> void:
 	interactions.name = InteractionHost.NODE_NAME
 	interactions.main = self
 	add_child(interactions)
+	cargo_bay = CargoBayHost.new()
+	cargo_bay.name = CargoBayHost.NODE_NAME
+	cargo_bay.main = self
+	add_child(cargo_bay)
 	far_props = FarPropHost.new()
 	far_props.name = FarPropHost.NODE_NAME
 	far_props.main = self
@@ -413,7 +419,7 @@ func _physics_process(delta: float) -> void:
 	# An autopilot flying the ship is left with its own hold of X (M8-T32); a tap of X does nothing while the controls are held.
 	var abortable: StringName = autopilot_abort.offered()
 	adapter.interaction_offered = opening or abortable != &"" or interactions.offer() != null
-	adapter.hold.hold_s = AutopilotAbort.hold_s() if abortable != &"" else adapter.interact_hold_s
+	adapter.hold.hold_s = AutopilotAbort.hold_s() if abortable != &"" else interactions.hold_s()
 	adapter.taps_blocked = controls_locked()
 	# A long press of X steps a capital's subsystems unless X already means an interaction, an abort or the opening's skip.
 	adapter.subsystems_offered = not adapter.interaction_offered and ship != null and not ship.targeting.subsystem_entries().is_empty()

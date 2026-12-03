@@ -1,0 +1,45 @@
+class_name StationCall
+extends RefCounted
+## How a hull calls at Babylon 5 (M10-T101, Q122, Q124). Pure, hull-driven:
+##
+## - **Cargo vessels** (the catalogue's `docking: cargo_bay` hulls, the Saturns, plus the Brakiri Bokmai) never dock: they park
+##   beside the cargo bay and load or unload by holding X (`CargoBayHost`).
+## - **Hulls that fit** the main docking bay (`DockingBayFit`) dock there.
+## - **Every other oversize hull** (the Asimov) holds station in the area forward of the docking sphere (`StandoffArea`) and
+##   sends shuttles of its faction to the docking bay.
+##
+## A ship's cargo state (loaded or empty) lives on the ship itself, for missions to read and set.
+
+enum Kind { DOCKING_BAY, CARGO_BAY, STANDOFF }
+const KIND_NAMES: Array[String] = ["docking_bay", "cargo_bay", "standoff"]
+## Cargo vessels the catalogue does not send to the cargo bay (the traffic's freighters are only the Saturns), Q124.
+const EXTRA_CARGO_TYPES: Array[StringName] = [&"brakiri_bokmai"]
+## The ship's meta key for its cargo state.
+const LOADED_META: StringName = &"cargo_loaded"
+
+
+## Whether a hull of `type` loads and unloads at the cargo bay.
+static func is_cargo_vessel(type: StringName) -> bool:
+	return ShipCatalog.entry_text(type, "docking") == "cargo_bay" or EXTRA_CARGO_TYPES.has(type)
+
+
+## How a hull of `type` calls at the station.
+static func kind_of(type: StringName) -> Kind:
+	if is_cargo_vessel(type):
+		return Kind.CARGO_BAY
+	return Kind.DOCKING_BAY if DockingBayFit.fits(type) else Kind.STANDOFF
+
+
+static func kind_name(type: StringName) -> String:
+	return KIND_NAMES[kind_of(type)]
+
+
+## Whether `ship` carries cargo now (empty until something loads it).
+static func is_loaded(ship: Node) -> bool:
+	return ship != null and is_instance_valid(ship) and bool(ship.get_meta(LOADED_META, false))
+
+
+## Sets `ship`'s cargo state: the mission hook, and what a completed load or unload does.
+static func set_loaded(ship: Node, loaded: bool) -> void:
+	if ship != null and is_instance_valid(ship):
+		ship.set_meta(LOADED_META, loaded)

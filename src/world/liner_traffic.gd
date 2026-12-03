@@ -52,7 +52,7 @@ var visits: Array[LinerVisit] = []
 ## as there, how far ahead of its bow a shuttle is handed over, where it lines up on the gate.
 var cruise_mps: float = 120.0
 var brake_mps2: float = 0.2
-var spots: Array[Vector3] = [Vector3(2500.0, 1500.0, -6500.0), Vector3(2500.0, -1500.0, -6500.0)]
+var spots: Array[Vector3] = StandoffArea.DEFAULT_SPOTS.duplicate()
 var arrive_m: float = 150.0
 var home_ahead_m: float = 500.0
 var line_up_m: float = 6000.0
@@ -90,11 +90,10 @@ func load_data(data: Dictionary) -> void:
 	line_up_m = maxf(float(data.get("line_up_m", line_up_m)), 1000.0)
 	inside_s = LinerSchedule.span_of(data.get("inside_s"), inside_s)
 	aboard_s = LinerSchedule.span_of(data.get("aboard_s"), aboard_s)
-	var raw: Variant = data.get("spots")
-	if raw is Array and (raw as Array).size() >= LinerSchedule.MAX_AT_ONCE:
-		spots.clear()
-		for spot: Variant in raw:
-			spots.append(Vector3(float(spot[0]), float(spot[1]), float(spot[2])))
+	# The spots are the oversize hulls' standoff area (M10-T101), shared with the player.
+	var area: StandoffArea = StandoffArea.from_data(data)
+	if area.spots.size() >= LinerSchedule.MAX_AT_ONCE:
+		spots = area.spots
 	schedule = LinerSchedule.from_data(data, schedule.seed_value, ShipNames.names_for(TYPE).size())
 
 

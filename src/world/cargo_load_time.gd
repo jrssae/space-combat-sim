@@ -1,0 +1,69 @@
+class_name CargoLoadTime
+extends RefCounted
+## How long a load or unload at Babylon 5's cargo bay takes (M10-T101, Q124: as long as the traffic's own cargo-bay visit). The one
+## source is the traffic's: the station's cargo pods' job for the hull (`CargoFerryPlan.for_freighter`, `CargoFerryJob`), run
+## here off screen tick by tick, undisturbed, with the hull at the bay's hold point. A cargo vessel without cargo blocks of its own
+## (the Bokmai) takes the traffic's reference freighter's time. Pure; each answer is worked out once and kept.
+
+## The tick the pods are stepped at, s: within half a percent of the game's 60 Hz, at a sixth of the cost (a Saturn 8 is ~0.1 s).
+const STEP_S: float = 1.0 / 10.0
+## The longest a job is run, s (the traffic's own limit on a freighter's wait).
+const LIMIT_S: float = DockingPlan.WAIT_S
+
+static var _cache: Dictionary = {}  # "type:loading" -> seconds
+static var _bay: Dictionary = {}
+
+
+## Seconds a hull of `type` takes to load (`loading`) or unload; 0 when the station or the hull's asset is missing.
+static func of(type: StringName, loading: bool) -> float:
+	var key: String = "%s:%s" % [type, loading]
+	if not _cache.has(key):
+		var seconds: float = job_seconds(type, loading)
+		if seconds <= 0.0 and type != DockingPlan.FREIGHTER_TYPE:
+			seconds = of(DockingPlan.FREIGHTER_TYPE, loading)
+		_cache[key] = seconds
+	return float(_cache[key])
+
+
+## Forgets the kept answers (tests that swap assets).
+static func reset() -> void:
+	_cache.clear()
+	_bay.clear()
+
+
+## The pods' job for `type`'s own cargo blocks, run to its end at `step_s` a tick: seconds, or 0 when it has none or cannot be
+## planned.
+static func job_seconds(type: StringName, loading: bool, step_s: float = STEP_S) -> float:
+	var spec: ShipSpec = ShipCatalog.spec_for(type) if ShipCatalog.has_type(type) else null
+	var bay: Dictionary = _cargo_bay()
+	if spec == null or bay.is_empty():
+		return 0.0
+	var dir: String = ShipSpec.ASSET_ROOT.path_join(spec.asset_id)
+	var chunks: Array[Dictionary] = FreighterCargo.chunk_boxes_of(spec.asset_id)
+	var collision: Array[Dictionary] = Hardpoints.load_collision_only(dir.path_join("hardpoints.json"))
+	var has_cargo: bool = false
+	for entry: Dictionary in chunks:
+		has_cargo = has_cargo or FreighterCargo.is_cargo(String(entry["name"]))
+	if not has_cargo or collision.is_empty():
+		return 0.0
+	var plan: CargoFerryPlan = CargoFerryPlan.for_freighter(bay, chunks, collision)
+	if not plan.valid or plan.trips.is_empty():
+		return 0.0
+	var job: CargoFerryJob = CargoFerryJob.create(plan, loading)
+	job.berth()
+	var t: float = 0.0
+	while t < LIMIT_S:
+		for m: CargoPodMotion in job.crew:
+			m.step(step_s, false)
+		t += step_s
+		if job.update():
+			return t
+	return LIMIT_S
+
+
+static func _cargo_bay() -> Dictionary:
+	if _bay.is_empty():
+		var hardpoints := StationHardpoints.from_manifest(MeshAssets.read_manifest(Station.ASSET_ID))
+		if hardpoints.valid:
+			_bay = hardpoints.cargo_bay
+	return _bay
