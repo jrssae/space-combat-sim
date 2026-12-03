@@ -6,8 +6,10 @@ extends RefCounted
 ## the last mouth take with a hard cut to the arrival side, where it cuts the departure vortex's collapse and the blue one's
 ## opening, then the ship's burst back out, the same way. Takes come from `GateShotPool`, seeded per jump, never the same take
 ## twice in a row, never the last jump's opening take, and only takes whose camera stays clear of the gate, the station and the
-## planets and can see the ship. `stop` ends everything in one call (a skip or an abort). Scene glue for `JumpgateHost`: the
-## physics queries run on the main thread, a few hundred per stage.
+## planets and can see the ship, and never on nearly the angle on screen (`CutAngle`, maintainer 2026-12-03: that rule gives way
+## only when no take of the slice keeps it; the arrival side's first take is a new place and exempt). `stop` ends everything in
+## one call (a skip or an abort). Scene glue for `JumpgateHost`: the physics queries run on the main thread, a few hundred per
+## stage.
 
 ## The least room the camera keeps from any collision surface, m.
 const CLEAR_M: float = 40.0
@@ -44,6 +46,11 @@ var pinned_arrival: String = ""
 var played: Array[Dictionary] = []
 ## Seconds into the current stage (the run-in with its ring, or the way back).
 var clock_s: float = 0.0
+## For the new-angle rule: the shot's camera on screen (`func() -> Transform3D or null`; null: the pilot's own camera, exempt) and
+## the actors' poses as the takes read them (`CinematicShot.pose_at`'s callables); unset: no rule.
+var camera_now: Callable = Callable()
+var actor_pose: Callable = Callable()
+var origin_to_local: Callable = Callable()
 
 var _rng := RandomNumberGenerator.new()
 var _ctx: Dictionary = {}
@@ -54,6 +61,7 @@ var _stage: StringName = &""  # the slot of the take on screen
 var _take_at: float = 0.0
 var _holding: bool = false  # the ring's flash: no more cuts until the arrival side
 var _clear: Dictionary = {}  # "slot/id" -> bool, per stage
+var _new_place: bool = false  # the next cut is to the arrival side: no angle on screen to differ from
 
 
 ## Starts the run-in's takes. `ctx`: `gate` (Jumpgate), `ship` (Ship), `axis` (World, unit, the way in), `to_plane_m`,
@@ -85,7 +93,9 @@ func begin_arrival(ctx: Dictionary, play: Callable) -> String:
 	_clear.clear()
 	_holding = false
 	_stage_start(GateShotPool.ARRIVAL_OPEN, OPEN_S)
+	_new_place = true
 	_cut(play)
+	_new_place = false
 	var opening: String = String(played[played.size() - 1]["id"]) if not played.is_empty() else ""
 	last_arrival_opening = opening
 	return opening
@@ -288,7 +298,7 @@ func _cut(play: Callable) -> void:
 	if id.is_empty() and slot == GateShotPool.HOLD and _ctx.get("hold_order") is Callable:
 		id = _hold_pick(previous)
 	if id.is_empty():
-		id = pool.next(_rng, slot, used, previous, avoid, _usable, kind)
+		id = pool.next(_rng, slot, used, previous, avoid, _pick_test(slot, kind), kind)
 	if id.is_empty():
 		return
 	var length: float = GateShotPool.take_length(clock_s, stage_end if clock_s < stage_end - 1e-3 else INF, pool.max_s(slot, id))
@@ -307,13 +317,55 @@ func _cut(play: Callable) -> void:
 	play.call(made["shot"])
 
 
-# The hold's take: the first of the host's order that is clear and not the one before (M8-T17).
+# The hold's take: the first of the host's order that is clear, not the one before and on a new angle (M8-T17; the angle rule
+# gives way when none is).
 func _hold_pick(previous: String) -> String:
 	var order: PackedStringArray = (_ctx["hold_order"] as Callable).call()
-	for id: String in order:
-		if id != previous and pool.ids(GateShotPool.HOLD).has(id) and _usable(GateShotPool.HOLD, id):
-			return id
+	var fresh: Callable = _fresh_angle_test()
+	for strict: bool in [true, false]:
+		for id: String in order:
+			if id != previous and pool.ids(GateShotPool.HOLD).has(id) and _usable(GateShotPool.HOLD, id) \
+					and (not strict or fresh.call(GateShotPool.HOLD, id)):
+				return id
 	return order[0] if not order.is_empty() and order[0] != previous else ""
+
+
+# The test `pool.next` picks by: clear and on a new angle when a take of the slice is, else on a new angle, else clear (the
+# maintainer's rule outranks the clearance; the pool falls back to any take).
+func _pick_test(slot: StringName, slice: String) -> Callable:
+	var fresh: Callable = _fresh_angle_test()
+	var both: Callable = func(s: StringName, i: String) -> bool: return fresh.call(s, i) and _usable(s, i)
+	for test: Callable in [both, fresh]:
+		for id: String in pool.ids(slot):
+			if _may_fill(slot, id, slice) and test.call(slot, id):
+				return test
+	return _usable
+
+
+# Whether `pool.next` would play the take in this slice at all: an entry only by a take made for it, a take made for before the
+# entry only there.
+func _may_fill(slot: StringName, id: String, slice: String) -> bool:
+	var tag: String = pool.when(slot, id)
+	if slice == GateShotPool.ENTRY:
+		return GateShotPool.fits(tag, slice)
+	return tag != GateShotPool.BEFORE or slice == GateShotPool.BEFORE
+
+
+# Whether a take would open on a clearly new angle on the camera now (`CutAngle`); every take passes when the poses are unknown.
+func _fresh_angle_test() -> Callable:
+	var now: Variant = camera_now.call() if camera_now.is_valid() and actor_pose.is_valid() and not _new_place else null
+	if not now is Transform3D:
+		return func(_s: StringName, _i: String) -> bool: return true
+	var gate_actor: String = _ctx.get("gate_actor", "")
+	return func(slot: StringName, id: String) -> bool:
+		var made: Dictionary = CinematicShot.from_dict(&"check", {"keys": pool.keys(slot, id, gate_actor)})
+		if not bool(made["ok"]):
+			return true
+		var pose: CinematicShot.Pose = (made["shot"] as CinematicShot).pose_at(0.0, actor_pose, origin_to_local)
+		# The hold films the wingman it watches, every other stage the player.
+		var who: Variant = actor_pose.call(GateShotPool.WINGMAN_ACTOR if slot == GateShotPool.HOLD else "player")
+		return pose == null or CutAngle.is_new(now as Transform3D, pose.transform, CutAngle.subject_of(pose.transform,
+				pose.look_at, pose.fov, (who as Transform3D).origin if who is Transform3D else null))
 
 
 ## The take on screen's id ("" before any).

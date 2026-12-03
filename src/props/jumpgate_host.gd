@@ -105,6 +105,12 @@ var shots: GateShotDirector = GateShotDirector.new()
 
 
 func _ready() -> void:
+	# A cut never lands on nearly the angle on screen (maintainer, 2026-12-03): the takes are placed against the view.
+	shots.actor_pose = _actor_pose
+	shots.origin_to_local = _origin_to_local
+	shots.camera_now = func() -> Variant:
+		var rig: CameraRig = main.camera_rig if main != null else null
+		return rig.active_camera().global_transform if rig != null and rig.is_playing_shot() else null  # the pilot's camera: exempt
 	if main != null and main.world != null:
 		VortexTransits.attach(main.world)  # its `transit` provider in every flight scene
 	if main != null and main.effects != null:

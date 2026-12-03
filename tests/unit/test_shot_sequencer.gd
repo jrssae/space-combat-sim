@@ -71,3 +71,98 @@ func test_blocked_takes_are_skipped_and_one_call_stops_everything() -> void:
 	assert_true(stopped[0])
 	assert_false(seq.is_running())
 	assert_eq(names.size(), count, "nothing plays after the stop")
+
+
+# The new-angle rule's margin (maintainer, 2026-12-03): a cut must turn the view and move the camera, both clearly.
+func test_a_cut_must_turn_the_view_and_move_the_camera_clearly() -> void:
+	var ship := Vector3.ZERO
+	var behind := Transform3D(Basis.IDENTITY, Vector3(0, 5, 40)).looking_at(ship)
+	assert_false(CutAngle.is_new(behind, behind, ship), "the same view")
+	var farther := Transform3D(Basis.IDENTITY, Vector3(0, 10, 400)).looking_at(ship)
+	assert_false(CutAngle.is_new(behind, farther, ship), "pulled back along the same line: the same angle")
+	var turned_in_place := behind.looking_at(Vector3(100, 5, 40))
+	assert_false(CutAngle.is_new(behind, turned_in_place, ship), "turned where it stands: the same place")
+	var slightly_round := Transform3D(Basis.IDENTITY, Vector3(40.0 * sin(0.3), 5, 40.0 * cos(0.3))).looking_at(ship)
+	assert_false(CutAngle.is_new(behind, slightly_round, ship), "17 degrees round the ship: nearly the same")
+	var beside := Transform3D(Basis.IDENTITY, Vector3(40, 5, 0)).looking_at(ship)
+	assert_true(CutAngle.is_new(behind, beside, ship), "a quarter round the ship: a new angle")
+	# The subject is the ship while it is in the picture, else the point the view aims at.
+	assert_eq(CutAngle.subject_of(behind, Vector3(0, 0, -500), 50.0, ship), ship, "the ship in the picture")
+	var away := Transform3D(Basis.IDENTITY, Vector3(0, 5, 40)).looking_at(Vector3(0, 5, 500))
+	assert_eq(CutAngle.subject_of(away, Vector3(0, 5, 500), 50.0, ship), Vector3(0, 5, 500), "the ship behind it: the aim")
+	assert_eq(CutAngle.subject_of(behind, Vector3(1, 2, 3), 50.0, null), Vector3(1, 2, 3), "no ship: the aim")
+	# The rig's log marks the cuts within the margin, and leaves the pilot's camera out of the shot-to-shot list.
+	var log := CutLog.new()
+	log.record("a", behind, "b", farther, ship)
+	log.record("b", farther, "c", beside, ship)
+	log.record("c", beside, CutLog.PILOT, behind, ship)
+	assert_eq(log.between_shots().size(), 2)
+	assert_eq(CutLog.same_angle(log.between_shots()).size(), 1, "a > b only")
+	assert_string_starts_with(CutLog.same_angle(log.between_shots())[0], "a > b: turn ")
+
+
+# A toy pool where two takes film from nearly the same place: after one the other never follows, whatever the seed.
+func test_the_sequencer_refuses_a_take_on_nearly_the_angle_on_screen() -> void:
+	var take: Callable = func(id: String, at: Array) -> Dictionary:
+		var key: Dictionary = {"position": {"actor": "player", "offset": at}, "look_at": {"actor": "player"}}
+		return {"id": id, "keys": [key.merged({"t": 0.0}), key.merged({"t": 2.9})]}
+	var toy: ShotPool = ShotPool.from_dict({"a": [take.call("behind", [0, 5, 40]), take.call("behind_too", [3, 6, 44]),
+			take.call("beside", [40, 5, 0])]})
+	for seed_value: int in 30:
+		var seq := ShotSequencer.new(toy, "toy")
+		seq.actor_pose = func(_actor: String) -> Variant: return Transform3D.IDENTITY
+		seq.pinned = "behind" if seed_value % 2 == 0 else "behind_too"
+		var names: Array[String] = []
+		var play: Callable = func(shot: CinematicShot) -> void: names.append(String(shot.id).trim_prefix("a_"))
+		seq.begin(&"a", play, seed_value)
+		for i: int in 600:
+			seq.tick(1.0 / 60.0, play)
+		for i: int in names.size() - 1:
+			assert_true(names[i] == "beside" or names[i + 1] == "beside", "seed %d: %s after %s" % [seed_value, names[i + 1], names[i]])
+	var unruled := ShotSequencer.new(toy, "toy")  # without poses the rule cannot apply: the old behaviour
+	unruled.begin(&"a", func(_s: CinematicShot) -> void: pass)
+	assert_eq(unruled.sequence().size(), 1)
+
+
+# Docking flown on a stand-in lane (the bay's frame, its mouth at the origin, in along +z) from many seeds: every cut, across
+# stages too, lands on a clearly new angle, so each stage holds enough distinct takes.
+func test_every_cut_of_the_docking_lands_on_a_new_angle() -> void:
+	var inward := Basis(Vector3.UP, PI)  # nose into the bay
+	var docking: Array = [-1500.0, [&"approach", 7.0, 140.0, inward], [&"lane", 2.0, 40.0, inward], [&"roll", 6.0, 23.0, inward],
+			[&"entry", 12.0, 30.0, inward], [&"wait", 9.0, 0.0, inward]]
+	for seed_value: int in 40:
+		var bad: PackedStringArray = _fly_stand_in(docking, seed_value)
+		assert_eq(bad.size(), 0, "docking seed %d: %s" % [seed_value, "; ".join(bad)])
+
+
+# One sequence over `plan` (the ship's z at the start, then `[stage, seconds, speed along z, nose]` each): the cuts that land on
+# nearly the same angle.
+func _fly_stand_in(plan: Array, seed_value: int) -> PackedStringArray:
+	var ship: Array = [Transform3D.IDENTITY]
+	var poses: Callable = func(actor: String) -> Variant: return ship[0] if actor == "player" else Transform3D.IDENTITY
+	var seq := ShotSequencer.new(pool, "stand_in")
+	seq.actor_pose = poses
+	var bad := PackedStringArray()
+	var on: Array = [null, 0.0]  # the shot on screen and when it began
+	var play: Callable = func(shot: CinematicShot) -> void:
+		if on[0] != null:
+			var before: Transform3D = (on[0] as CinematicShot).pose_at(seq.clock_s - float(on[1]), poses, Callable()).transform
+			var after: CinematicShot.Pose = shot.pose_at(0.0, poses, Callable())
+			var filmed: Vector3 = CutAngle.subject_of(after.transform, after.look_at, after.fov, (ship[0] as Transform3D).origin)
+			if not CutAngle.is_new(before, after.transform, filmed):
+				bad.append("%s > %s (%s)" % [(on[0] as CinematicShot).id, shot.id, CutAngle.describe(before, after.transform, filmed)])
+		on[0] = shot
+		on[1] = seq.clock_s
+	var dt: float = 1.0 / 30.0
+	ship[0] = Transform3D(Basis.IDENTITY, Vector3(0, 0, plan[0]))
+	for k: int in range(1, plan.size()):
+		var step: Array = plan[k]
+		ship[0] = Transform3D(step[3], (ship[0] as Transform3D).origin)
+		if k == 1:
+			seq.begin(step[0], play, seed_value)
+		else:
+			seq.to_stage(step[0], play)
+		for i: int in roundi(float(step[1]) / dt):
+			ship[0] = Transform3D(step[3], (ship[0] as Transform3D).origin + Vector3(0, 0, float(step[2]) * dt))
+			seq.tick(dt, play)
+	return bad

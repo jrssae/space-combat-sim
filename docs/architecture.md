@@ -6807,7 +6807,18 @@ This chapter holds the parts that are new systems; the rest went into the sectio
   `test_cinematic_shot_lengths` reads every shot in the data).
 - **No same angle after a cut (maintainer, 2026-12-03):** a cut never lands on the same or nearly the same camera angle as
   the shot before it, even from a different take: consecutive shots differ clearly in camera position and direction. Applies to
-  every cinematic sequence (launches, docking, gates, missions).
+  every cinematic sequence (launches, docking, gates, missions). **The margin** (`src/camera/cut_angle.gd`, M10-T100): the view
+  turns at least 30 degrees (`TURN_DEG`) **and** the camera moves at least half the nearer camera's distance to the subject
+  (`MOVE_SHARE`, about 30 degrees round it), the subject being the ship when it is in the new view's picture, else the point the
+  view aims at. So a pull-back along the same line, a turn on the spot and a few degrees round the ship are all the same angle.
+  Each picker places a candidate take's opening pose against the camera on screen and plays only one on a new angle, across stage
+  boundaries too (a cut from the pilot's own camera is exempt: it is no shot); the rule gives way only when no take of the stage
+  (the gate: of the slice) keeps it, and it outranks the clearance test: `ShotSequencer` (docking), `GateShotDirector` (run-in, arrival, hold; the arrival
+  side's first take is another place and exempt) and `LaunchDirector` (another variant of the cut's phase, a filler on a new
+  angle first). `CameraRig.cuts` (`CutLog`) logs every cut with the views either side (`set camera.cut_log true` prints them,
+  `set camera.cut_frames <dir>` saves the frames either side for review sheets); `test_shot_sequencer` (the margin, a toy pool's
+  refusal, docking on a stand-in lane over many seeds), `test_gate_shots` (eight jumps), `test_launch_bay` (four seeded launches)
+  and `test_docking` assert no logged cut is within it.
 - §21.4 has the measurements (T16).
 
 ### 21.1 Docking for repair and relaunch (D82, T06)

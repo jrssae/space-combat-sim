@@ -3125,6 +3125,13 @@ On top of it:
   the compositor sent the window no frame events, and on X11 (XWayland) the same run crawled at 1 fps. It is the locked screen,
   not the game (`docs/research-notes.md`, "The maintainer's machine"). Rerun once the session was unlocked, the same `dock player`
   and `dock skip` drew a steady 60 frames a second throughout (2 607 to 4 205 frames drawn over the 27 s), so nothing to fix.
+- **No same angle after a cut (2026-12-03, maintainer):** the pickers only checked take ids, so two different takes filming from
+  nearly the same place could follow each other (docking's `wait_bay` and `wait_wide`, `entry`'s `trail_doors` and `mouth_side`,
+  the gate's behind-the-ship mouth takes, and across stages). `CutAngle` sets the margin (the view turns 30 degrees and the camera
+  moves half its distance to the subject); `ShotSequencer`, `GateShotDirector` and `LaunchDirector` refuse a take within it
+  against the camera on screen, giving way only when no take of the stage keeps it; `CameraRig.cuts` (`CutLog`) logs every cut.
+  Existing pools that lacked distinct takes gained some: docking `approach/lead_back`, `entry/lead_in` and `wait/wait_below`, the gate's
+  `mouth/side_rim` (before), `mouth/rim_entry` (entry) and `arrival_open/side_glow`. Architecture §21, "No same angle after a cut".
 
 ### M10-T101 Cargo vessels at Babylon 5's cargo bay
 

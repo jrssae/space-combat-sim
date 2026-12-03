@@ -3,7 +3,8 @@ extends GutTest
 ## and in sight of the ship, along the predicted run-in at several ways the line-up can hand the ship over (roll, offset from the
 ## axis, speed) and along the way back out; a camera inside an arm, or a planet over the gate, rules a take out; a whole jump is
 ## cut into takes under 3 s, never the same take twice in a row, the entry held by a take made for it, and the ring's flash ends
-## the run-in's last take with a hard cut to the arrival side.
+## the run-in's last take with a hard cut to the arrival side; no cut of a jump lands on nearly the angle before it (maintainer,
+## 2026-12-03).
 
 var main: Main
 var gate: Jumpgate
@@ -145,6 +146,69 @@ func test_a_jump_is_cut_into_short_takes_that_never_repeat_back_to_back() -> voi
 	director.on_placed(func(_s: CinematicShot) -> void: pass)
 	assert_true(stopped[0], "one call stops the takes")
 	assert_eq(director.played.size(), count, "and nothing more plays")
+
+
+# Eight jumps cut with the new-angle rule on, the ship flying its predicted run-in and way out: every cut, across the approach,
+# mouth and arrival stages, lands on a clearly new angle (`CutAngle`); the arrival side's first take is a new place, not checked.
+func test_no_cut_of_a_jump_lands_on_nearly_the_same_angle() -> void:
+	await _start()
+	var ctx: Dictionary = await _hand_over(0.0, 0.0, 250.0)
+	var back: Dictionary = main.gates._arrival_context()
+	var start: Transform3D = main.ship.global_transform
+	var axis: Vector3 = ctx["axis"]
+	var director := GateShotDirector.new()
+	var gate_actor: String = ctx["gate_actor"]
+	var way: Array = ["in"]  # the side the ship is on: "in" (the run-in) or "back" (the arrival side)
+	var poses: Callable = func(actor: String) -> Variant:
+		if actor == gate_actor:
+			return gate.global_transform
+		if way[0] == "in":
+			var flown: float = GateAutopilot.run_in_travel_m(PackedFloat32Array([director.clock_s]), ctx["to_plane_m"],
+					ctx["open_in_s"], ctx["speed_mps"], ctx["capability"])[0]
+			return Transform3D(start.basis, start.origin + axis * flown)
+		var placed: Transform3D = back["arrival_pose"]
+		if director._stage != GateShotPool.ARRIVAL_OUT:
+			return placed  # the vortex opening, the ship not yet out
+		return Transform3D(placed.basis, placed.origin + (back["arrival_velocity"] as Vector3) * director.clock_s)
+	var on: Array = [null, 0.0, 0.0]  # the take on screen, when it began, and the time now, on one clock through the jump
+	director.actor_pose = poses
+	director.camera_now = func() -> Variant:
+		return (on[0] as CinematicShot).pose_at(float(on[2]) - float(on[1]), poses, Callable()).transform if on[0] != null else null
+	var bad := PackedStringArray()
+	var cuts: Array[int] = [0]
+	var play: Callable = func(shot: CinematicShot) -> void:
+		if on[0] != null:
+			var before: Transform3D = director.camera_now.call()
+			var after: CinematicShot.Pose = shot.pose_at(0.0, poses, Callable())
+			var ship: Vector3 = (poses.call("player") as Transform3D).origin
+			var filmed: Vector3 = CutAngle.subject_of(after.transform, after.look_at, after.fov, ship)
+			cuts[0] += 1
+			if not CutAngle.is_new(before, after.transform, filmed):
+				bad.append("%s > %s (%s)" % [(on[0] as CinematicShot).id, shot.id, CutAngle.describe(before, after.transform, filmed)])
+		on[0] = shot
+		on[1] = on[2]
+	var dt: float = 1.0 / 60.0
+	var step: Callable = func() -> void:
+		on[2] = float(on[2]) + dt
+		director.tick(dt, play)
+	for jump: int in 8:
+		way[0] = "in"
+		on[0] = null
+		director.begin(ctx, play)
+		while director.clock_s < float(ctx["arrival_s"]) + GateShotDirector.FUNNEL_S:
+			step.call()
+		director.on_through(play)
+		way[0] = "back"
+		on[0] = null  # the arrival side is another place
+		director.begin_arrival(back, play)
+		for i: int in roundi(GateShotDirector.OPEN_S / dt):
+			step.call()
+		for i: int in roundi(12.0 / dt):
+			director.on_placed(play)
+			step.call()
+	gut.p("%d cuts checked" % cuts[0])
+	assert_gt(cuts[0], 40, "the jumps cut between takes")
+	assert_eq(bad, PackedStringArray(), "every cut lands on a clearly new angle")
 
 
 func _assert_short(starts: Array[float], limits: Array[float], end_s: float, label: String) -> void:

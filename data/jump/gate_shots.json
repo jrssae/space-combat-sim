@@ -334,6 +334,78 @@
      "fov": 62
     }
    ]
+  },
+  {
+   "id": "side_rim",
+   "when": "before",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "gate",
+      "offset": [
+       -1050,
+       -180,
+       -650
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 14
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "gate",
+      "offset": [
+       -1040,
+       -180,
+       -640
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 12
+    }
+   ]
+  },
+  {
+   "id": "rim_entry",
+   "when": "entry",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "gate",
+      "offset": [
+       900,
+       260,
+       -380
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 18
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "gate",
+      "offset": [
+       900,
+       260,
+       -380
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 18
+    }
+   ]
   }
  ],
  "arrival_open": [
@@ -513,6 +585,51 @@
        0,
        0,
        300
+      ]
+     },
+     "fov": 48
+    }
+   ]
+  },
+  {
+   "id": "side_glow",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "gate",
+      "offset": [
+       -2200,
+       -350,
+       -600
+      ]
+     },
+     "look_at": {
+      "actor": "gate",
+      "offset": [
+       0,
+       0,
+       0
+      ]
+     },
+     "fov": 50
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "gate",
+      "offset": [
+       -2180,
+       -350,
+       -620
+      ]
+     },
+     "look_at": {
+      "actor": "gate",
+      "offset": [
+       0,
+       0,
+       100
       ]
      },
      "fov": 48

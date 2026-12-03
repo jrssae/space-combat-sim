@@ -126,6 +126,51 @@
      "fov": 53
     }
    ]
+  },
+  {
+   "id": "lead_back",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -45,
+       -15,
+       -80
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       10
+      ]
+     },
+     "fov": 50
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -42,
+       -14,
+       -74
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       10
+      ]
+     },
+     "fov": 50
+    }
+   ]
   }
  ],
  "lane": [
@@ -435,6 +480,67 @@
      "fov": 45
     }
    ]
+  },
+  {
+   "id": "lead_in",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -8,
+       5,
+       -44
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       8
+      ]
+     },
+     "fov": 55,
+     "up": {
+      "actor": "player",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -8,
+       5,
+       -40
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       8
+      ]
+     },
+     "fov": 55,
+     "up": {
+      "actor": "player",
+      "direction": [
+       0,
+       1,
+       0
+      ]
+     }
+    }
+   ]
   }
  ],
  "wait": [
@@ -525,6 +631,51 @@
       ]
      },
      "fov": 55
+    }
+   ]
+  },
+  {
+   "id": "wait_below",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "bay",
+      "offset": [
+       10,
+       -260,
+       -220
+      ]
+     },
+     "look_at": {
+      "actor": "bay",
+      "offset": [
+       0,
+       0,
+       60
+      ]
+     },
+     "fov": 50
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "bay",
+      "offset": [
+       16,
+       -268,
+       -232
+      ]
+     },
+     "look_at": {
+      "actor": "bay",
+      "offset": [
+       0,
+       0,
+       80
+      ]
+     },
+     "fov": 50
     }
    ]
   }

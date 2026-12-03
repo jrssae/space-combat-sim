@@ -122,6 +122,7 @@ func test_the_scenario_starts_the_player_on_its_rack_with_the_wingmen_beside() -
 
 func test_the_player_is_handed_over_with_the_bays_velocity() -> void:
 	await _start()
+	main.camera_rig.cuts.clear()
 	var rig: LightRig = LightRig.of(main)
 	assert_true(await _until(func() -> bool: return main.launches.fill != null, 400), "the drop is lit by its fill")
 	assert_true(rig.has_emitter(main.launches.fill), "through the scene's light rig (the LightPicker's budget)")
@@ -158,6 +159,9 @@ func test_the_player_is_handed_over_with_the_bays_velocity() -> void:
 					"each shot held at least a second")
 	assert_eq(shots_seen, played, "the launch camera played its cut as the sequencer called it")
 	assert_true(played.size() >= 4, "rack, turn, drop and chase at least (%s)" % played)
+	var cuts: Array[Dictionary] = main.camera_rig.cuts.between_shots()
+	gut.p("cuts: %s" % "; ".join(cuts.map(func(c: Dictionary) -> String: return c["text"])))
+	assert_eq(CutLog.same_angle(cuts), PackedStringArray(), "the launch: every cut lands on a clearly new angle (maintainer, 2026-12-03)")
 	assert_false(main.camera_rig.is_playing_shot(), "and gave the view back")
 	assert_null(main.launches.fill, "the fill went out with its shot")
 	assert_false(rig.has_emitter(drop_fill), "and left the light rig")
@@ -589,6 +593,28 @@ func test_each_launch_draws_a_cut_and_a_pinned_seed_repeats_it() -> void:
 	assert_string_contains(main.launches._cut_text(), "seed 4242")
 	assert_eq(main.launches._cut_text().split(": ")[1], expected, "a pinned seed with fresh bags gives the seed's cut")
 	assert_eq(DebugConsole.registry.execute("get launch.launches")[0].lines[0], "launch.launches = 5")
+
+
+# The new-angle rule over several seeded launches (maintainer, 2026-12-03): every cut from one launch shot to the next, the
+# camera's poses logged by the rig at each, lands on a clearly new angle (`CutAngle`).
+func test_seeded_launches_never_cut_to_nearly_the_same_angle() -> void:
+	await _start()
+	DebugConsole.registry.execute("launch skip")
+	assert_true(await _until(func() -> bool: return not main.launches.locks_controls(), 900), "the start's launch is over")
+	var checked: int = 0
+	for k: int in 4:
+		main.launches.cut_seed = 1000 + 37 * k
+		main.camera_rig.cuts.clear()
+		var wing: String = ["zeta", "beta", "delta", "zeta"][k]
+		assert_eq(main.launches.launch_player(wing, 2 + k % 2, false), "", "launch %d from %s" % [k, wing])
+		assert_true(await _until(func() -> bool: return not main.launches.locks_controls() and not main.camera_rig.is_playing_shot(),
+				1500), "launch %d is over" % k)
+		var cuts: Array[Dictionary] = main.camera_rig.cuts.between_shots()
+		checked += cuts.size()
+		gut.p("seed %d: %s" % [main.launches.cut_seed, "; ".join(cuts.map(func(c: Dictionary) -> String: return c["text"]))])
+		assert_eq(CutLog.same_angle(cuts), PackedStringArray(), "seed %d: every cut lands on a new angle" % main.launches.cut_seed)
+	main.launches.cut_seed = -1
+	assert_gt(checked, 8, "the launches cut between their shots")
 
 
 # No plume, RCS puff or engine level: what the flight output (read by the plumes and the engine voices) and the plumes show.

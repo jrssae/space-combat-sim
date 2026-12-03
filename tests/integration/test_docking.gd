@@ -186,6 +186,7 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	assert_true(main.controls_locked(), "the controls are held")
 	assert_null(main.interactions.offer(), "and nothing more is offered")
 	assert_true(ship.assist_on, "the autopilot flies with the assist on")
+	main.camera_rig.cuts.clear()
 	_fast()
 	var lock: StationAirlock = station.airlock
 	var seen: Dictionary = {"off_axis": 0.0, "open_at_nose": -1.0, "fastest": 0.0, "roll_rate": INF}
@@ -269,6 +270,9 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	assert_gt(shots_seen.size(), 2, "then the launch's own shots")
 	var outside: Array = Array(shots_seen).filter(func(id: String) -> bool: return id.begins_with("ext_"))
 	assert_false(outside.is_empty(), "the exterior launch shots played after the dock (%s)" % ", ".join(shots_seen))
+	var cuts: Array[Dictionary] = main.camera_rig.cuts.between_shots()
+	gut.p("cuts: %s" % "; ".join(cuts.map(func(c: Dictionary) -> String: return c["text"])))
+	assert_eq(CutLog.same_angle(cuts), PackedStringArray(), "the docking and the relaunch: every cut lands on a clearly new angle (maintainer, 2026-12-03)")
 
 
 func test_a_ship_coming_in_fast_is_slowed_and_still_docks() -> void:
