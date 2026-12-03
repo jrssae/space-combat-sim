@@ -47,7 +47,7 @@ reversed Sky Serpent (Q112).
 | ShipSpec | `assets/ships/<id>.tres` | `assets/ships/drazi_sky_serpent.tres` |
 | Gun | `assets/weapons/<gun>.tres`: damage, `shot_interval_s` (muzzles take turns unless `fire_linked`), `bolt_color` (point 6) | `assets/weapons/sky_serpent_gun.tres` |
 | Pilot | `assets/ai/<faction>_fighter.tres`, listed in `src/ai/ai_profile.gd` (`PATHS`) | `assets/ai/drazi_fighter.tres` |
-| Catalogue | `data/ships/catalogue.json`, then regenerate `docs/catalogue/ships.md` | the `drazi_sky_serpent` entry |
+| Catalogue | `data/ships/catalogue.json`, then regenerate `docs/catalogue/ships.md` (again after any generator change, step 4) | the `drazi_sky_serpent` entry |
 | Loadout and death effect | `data/capitals/loadouts.json` (gun row, `barrels`), `data/capitals/capitals.json` (the id mapped to `heavy_fighter_death`) | the Sky Serpent's rows |
 | Showcase | `data/scenarios/ship_showcase.json`: a `pools` count and three spawns in its faction's row (alphabetical rows, civilians then military) | the Sky Serpent's |
 | Fight fixture | `tests/fixtures/scenarios/<short>_fight.json` | `tests/fixtures/scenarios/sky_serpent_fight.json` |
@@ -77,7 +77,12 @@ reversed Sky Serpent (Q112).
    (`placed_parts`), so thinning never moves the physics; check the sections stay within 0.01 of the unthinned build's.
 3. **Game side:** ShipSpec, gun, pilot, catalogue, loadout, showcase, death effect, unit and Python tests. Gun muzzles get a
    modelled bore; the hardpoint sits at its mouth (the Nial's `_gun_rail` and `_bore`).
-4. **Checkpoint commit** once the model, spec and unit tests pass (T39 did one per fighter).
+4. **Checkpoint commit** once the model, spec and unit tests pass (T39 did one per fighter). **Every commit that changes the
+   catalogue entry, the `.tres` or the hull's generator (a rebuild, a resize, a new part) regenerates `docs/catalogue/ships.md`**
+   (`scripts/gen_ship_catalog.sh`, run in the `--staged` copy after building the hull there, then copy the page back and commit it
+   with the change): the page lists each hull's size, mass and guns from the built assets, and
+   `test_ship_catalog_doc.gd` fails in CI while it is stale (the Flyer's rebuild left it 0.1 m wide of the build and turned three
+   runs red, T97).
 5. **Visual comparison sheet** under `references/screenshots/<task> <ship>/compare_visual/`, debug overlay off: the build's
    views (`scripts/model_sheet.sh`) beside show stills and the STL's renders. Keep the stills in `reports/refs/<id>/web/`
    (gitignored), or use the maintainer's in `references/ship references/<id>/`. **Compare colours against stills of that fighter
@@ -155,7 +160,7 @@ scripts/godot_lock.sh write -- python3 -m tools.procgen build drazi_sky_serpent 
     --length 19.12 --right=-x --up=+z --aft=+y
 # shots for the visual sheet and video memory (usage in the script's header)
 scripts/godot_lock.sh read --gpu -- scripts/model_sheet.sh <out_dir> <shot> ...
-# regenerate docs/catalogue/ships.md after a catalogue or .tres change
+# regenerate docs/catalogue/ships.md after a catalogue, .tres or generator change (step 4)
 scripts/gen_ship_catalog.sh
 # verify a commit against HEAD plus staged changes only
 scripts/scratch_project.sh t40 --staged      # then --import and test with --path reports/scratch/t40; --clean t40 after
