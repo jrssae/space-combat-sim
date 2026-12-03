@@ -36,7 +36,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `starfury_renegade` | renegades | fighter | 9.8 x 15.4 x 7.5 | 300 | fixed `pulse_cannon_ef` | no | no |
 | `ea_thunderbolt` | earth_alliance | fighter | 16.2 x 12.0 x 6.3 | 300 | fixed `pulse_cannon_ef` | no | no |
 | `centauri_shuttle` | centauri | civilian | 36.0 x 52.0 x 13.5 | 250 | none | no | no |
-| `minbari_flyer` | minbari | civilian | 40.0 x 18.5 x 8.2 | 300 | fixed `minbari_flyer_plasma` | no | no |
+| `minbari_flyer` | minbari | civilian | 40.0 x 18.4 x 8.2 | 300 | fixed `minbari_flyer_plasma` | no | no |
 | `narn_frazi` | narn | fighter | 16.8 x 8.4 x 3.5 | 320 | fixed `frazi_gun` | no | no |
 | `centauri_sentri` | centauri | fighter | 22.2 x 36.0 x 9.4 | 430 | fixed `sentri_gun` | no | no |
 | `minbari_nial` | minbari | fighter | 22.2 x 7.7 x 7.9 | 380 | fixed `nial_fusion` | no | no |
