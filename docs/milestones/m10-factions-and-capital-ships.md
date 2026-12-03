@@ -152,6 +152,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q123 | The capital-ship recipe's scope and rules (2026-12-03) | The maintainer, on T99's stage-1 questions: (1) **every big hull**: warships, stations (Babylon 5 and others) and big civilian liners such as the Asimov; a step that does not apply (guns, wings, free flight for a station) is skipped with a note. (2) **A capital in free flight** flies as a turreted civilian (auto turrets plus trigger, Q119), with a chase camera pulled out to the hull's size, spawned near the docking sphere out of the lanes (too big for a bay, Q122), and **the player can launch and order its fighter wings**; no stations in the flyable list. Player-flown capitals and their wing control do not exist yet (`FreeFlightShips` lists only `Ship` hulls; `CapitalOrders`, T77, orders only a selected allied capital): a new task, not yet planned. (3) **Source of truth**: the licensed mesh model when its licence allows, the STL as the second reference, confirmed in the setup interview. (4) **The bench rule is standing**: 15 % lower fps or 2 ms more frame time than the usual 100-ship mix means measure the causes and propose fixes, changing nothing; report the collision shape count. (5) `CLAUDE.md` links the recipe under "Where things are". (6) Stage 2 adds a path-existence test for the doc. (7) The Agamemnon's CC variant stays open (Q118). (8) The independent reviewer is always a separate agent, never the overseer alone. (9) **Stations and other enormous models are sliced** into sections (M7-T19, D72) so the far ones draw at low detail; some capitals may benefit too, decided in the setup interview (T99) |
 | Q124 | Cargo at B5, oversize hulls and the docking-bay launch shots (2026-12-03) | The maintainer, after T100's launch and dock by hull: **no HUD refusal message for oversize hulls** (an oversize hull asking to dock is an expected case, not an error); the **docking-bay launch gets cinematic camera shots** like the Cobra bay launch and the docking-bay docking, if it has none; the Wayland frame stall after `dock skip` is rechecked (T100). **T101:** loading gives the ship a **cargo state** (a mission hook later); a load takes **the same time as the AI traffic's automated cargo-bay visit**; **cargo vessels are the catalogue's `cargo_bay` hulls plus the Brakiri Bokmai**; the key is **the same hold-X action (and its keyboard equivalent) as docking/abort and the hyperspace jump/abort**. Oversize hulls that are not cargo vessels (the Asimov) **wait in a station-keeping area forward of the docking sphere**, out of the traffic lanes and away from the oversize free-flight spawn point, and **unload with shuttles of their faction** (EA crew shuttles for the Asimov). |
 | Q125 | Approvals, the crew shuttle's markings, cockpit views, the left-hand keys (2026-12-03) | The maintainer: **the EA crew shuttle's rebuild and its four waivers are approved** (T97). **The Nial and the Flyer feel good: approved** (their beams, Q122); **the Centauri shuttle is approved, so T58 is done**; **T100 is approved** (its row closes once the open T100 work, the Q124 fixes and the same-angle rule, is pushed and green). **The crew shuttle wears a number and a band colour like a Starfury's livery, taken from its home** (the station or ship it belongs to: Babylon 5's, the Asimov's), its own number from a seed so two shuttles differ; and its triangle count is cut as far as it goes without a visible change (T97). **Every vessel's cockpit view made right; only the Starfury's passes today** (T103). **The left-hand keys remapped** (T104): W/S thrust forward/back, A/D strafe left/right, Space/Left Ctrl ascend/descend, Q/E roll left/right while pitching up, Z/C roll left/right while pitching down, X full stop, Tab the auto-target / select action (the pad's X), T target / select from the menu (the pad's B); fire on the left mouse button only, flight assist on R, comms menu on F; the camera toggle leaves Tab for G. The Starfury's single-pod keys (Q/E main, A/D retro) go; yaw stays on the mouse. **Follow-up (2026-12-03):** T97 found every livery colour turned linear twice on its way to the hull shader, so wing liveries render darker than their table says; the maintainer asked for the fix: **each authored colour converted once**, the crew shuttle's approved band and number unchanged on screen (T106) |
+| Q126 | Livery choice and ship descriptions in the ship list (2026-12-03) | The maintainer: **in the free-flight ship list and the pause menu's Change ship list, left and right (the left stick's directions) cycle the highlighted craft's liveries** for every craft that has alternates (the Starfury's wings, the crew shuttle's homes, ...); **the right-hand (briefing) panel carries the instruction in bold, large text**. **Every craft gets a one or two sentence description**, from Babylon 5's lore and how it performs in this game; **each description is checked with the maintainer before it goes in** (T107) |
 
 ## The hulls
 
@@ -524,6 +525,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T104 | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | in progress |
 | T105 | E | Capital drums turned by the native core (maintainer, 2026-12-03): the per-tick turn of every rotating section (`CapitalShip.step_rotors` -> `CapitalRotor.step`, GDScript today) moves into the Rust core with the flight batch, the engine-side drum body only posed from its output; turn angle, near-player collision rule and parity unchanged | T68, T16 | Opus | not started |
 | T106 | G | Livery colours converted once (Q125 follow-up): every livery colour (wing primary and secondary, number, faction marker) reaches the hull shader as `srgb_to_linear(authored)`, converted once, not twice; the crew shuttle's home table loses its compensation and looks the same | T97 | Opus | done |
+| T107 | G | Livery choice and ship descriptions in the ship list (Q126): left/right cycles the highlighted craft's liveries in the free-flight ship list and the pause menu's Change ship list, with a bold, large instruction in the right panel; every craft gets a one or two sentence description (lore and in-game performance), each approved by the maintainer first | T98, T100, T106 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -3447,3 +3449,39 @@ On top of it:
   table colour linear once), `test_ea_shuttles.py` (each home's band and number are the capture's albedo).
 - **Done (2026-12-03):** cd506d39; the maintainer accepted the brighter wings and the unchanged crew shuttle. Shared
   `assets/generated/ea_shuttle` rebuilt from the committed generator.
+
+### M10-T107 Livery choice and ship descriptions in the ship list
+
+- **Goal (maintainer, 2026-12-03, Q126):** the player picks a livery as well as a ship, and reads what each craft is before flying it.
+- **Where:** `ShipListScreen` (`src/frontend/ship_list_screen.gd`), the one list shared by the Free flight page's Ship row and the
+  pause menu's Change ship entry (T98, Q122), so both get it at once.
+- **Livery choice:**
+  - Left and right (left stick, d-pad, the arrow keys: keyboard parity) cycle the highlighted craft's liveries. Up and down
+    still walk the list; A still chooses.
+  - Craft with alternates: every hull whose manifest `mesh.livery` table names more than one livery. Today the Starfury
+    (`starfury_aurora`: alpha, beta, delta, zeta) and the Thunderbolt (the same wings), and the crew shuttle (`ea_shuttle`:
+    babylon5, ea_asimov, ea_hyperion and the fallback home). Read the list from the manifests, not a hand list, so later hulls
+    join on their own.
+  - The right panel names the livery shown and shows its colours (a swatch row, or the lit hull if the wireframe cannot show
+    paint; agree which with the maintainer before building).
+  - The choice is kept per hull (a `SettingsSchema` entry); an unknown saved value falls back to the hull's default. The player
+    still flies as number 1 (`Livery.PLAYER_NUMBER`) unless the maintainer says otherwise.
+  - The pause menu applies it in place with the ship swap (`Livery.apply`, converted once as T106 left it).
+- **Instruction:** for a craft with alternates, the right (briefing) panel carries the instruction in **bold, large text**, e.g.
+  "◀ ▶ CHANGE LIVERY" with the key and pad glyphs; no instruction for a craft with one livery.
+- **Descriptions:**
+  - Every craft in `FreeFlightShips` gets one or two sentences under its name in the right panel: what it is in Babylon 5
+    (from the sources the milestone already cites, `docs/design-references.md`) and how it flies in this game (from its
+    `.tres` ShipSpec and catalogue: speed, turn, armament, size).
+  - Kept as data in one place (the catalogue or the free-flight list), so a new ship adds one line.
+  - **Each description goes to the maintainer before it is applied.** Draft them all in one list, the maintainer approves or
+    edits each, then they go in.
+- **Open questions for the maintainer before building:**
+  1. Do Starfury liveries change the player's wing name too (callsign, wingmen's paint), or only the paint?
+  2. Swatches or a lit hull in the right panel?
+- **Done when:**
+  - left/right cycles liveries on every craft with alternates, in both lists, with the instruction shown, and nothing on the rest;
+  - the chosen livery is what the player flies, after a start, a respawn and a pause-menu swap;
+  - every craft has its approved description;
+  - GUT tests cover the cycling, the saved choice, the fallback and keyboard parity; the touched tests pass in a `--staged` copy;
+  - the maintainer confirms.
