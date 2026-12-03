@@ -10,6 +10,8 @@
   {"type": "nav_buoy", "name": "CENTAURI MILITARY", "position": [2000, -1200, -3050]},
   {"type": "nav_buoy", "name": "DRAZI MILITARY", "position": [3000, -1200, -2150]},
   {"type": "nav_buoy", "name": "EARTH ALLIANCE CIVILIAN", "position": [4000, -1200, -2150]},
+  {"type": "display_model", "asset": "cargo_pod_craft", "name": "CARGO POD", "position": [3985, -1200, -2400]},
+  {"type": "display_model", "asset": "maintenance_bot", "name": "MAINTENANCE BOT", "position": [4015, -1200, -2400]},
   {"type": "nav_buoy", "name": "EARTH ALLIANCE MILITARY", "position": [4000, -1200, -5200]},
   {"type": "nav_buoy", "name": "MINBARI CIVILIAN", "position": [5000, -1200, -2150]},
   {"type": "nav_buoy", "name": "MINBARI MILITARY", "position": [5000, -1200, -2900]},

@@ -20,7 +20,8 @@ extends RefCounted
 ##                                                  #       in at the cargo bay and that many cargo pods, 0 for none), and (M7-T13)
 ##                                                  #       "reserve_traffic": bool (build the raids' and wings' ships at load); {} for none
 ##      "props": Array[Dictionary],                 # each {"type": StringName, "name": String,
-##                                                  #       "position": UniversePos, "velocity": Vector3}
+##                                                  #       "position": UniversePos, "velocity": Vector3}; a `display_model`
+##                                                  #       (M10-T97) also "asset" (String, one of `DisplayModel.ASSETS`)
 ##      "jumpgates": Array[Dictionary],             # (M6-T14) `jumpgates[]`, each {"type": &"jumpgate", "name", "position"
 ##                                                  #       (UniversePos, or null: placed from the system data), "place",
 ##                                                  #       "from" (StringName ids in `data/star_systems.json`), "station"
@@ -87,7 +88,7 @@ const FREE_FLIGHT_PATH: String = "res://data/scenarios/free_flight.json"
 ## A launch bay's name begins so (M7-T08): `cobra_bay_<wing>_<door>`.
 const LAUNCH_BAY_PREFIX: String = "cobra_bay_"
 ## Prop types a scenario may spawn (the caller maps each to a scene). Unknown types are an error, not a silent skip.
-const PROP_TYPES: Array[StringName] = [&"nav_buoy"]
+const PROP_TYPES: Array[StringName] = [&"nav_buoy", &"display_model"]
 ## A `jumpgates[]` entry's type (M6-T14): placed from `data/star_systems.json` beside the station's stand-in unless it gives a
 ## position.
 const JUMPGATE: StringName = &"jumpgate"
@@ -183,8 +184,14 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 		var velocity: Variant = _vector3(entry.get("velocity", [0.0, 0.0, 0.0]))
 		if velocity == null:
 			return _failure("%s: velocity must be [x, y, z] (numbers)" % where)
-		props.append({"type": StringName(prop_type as String), "name": prop_name as String,
-				"position": position as UniversePos, "velocity": velocity as Vector3})
+		var prop: Dictionary = {"type": StringName(prop_type as String), "name": prop_name as String,
+				"position": position as UniversePos, "velocity": velocity as Vector3}
+		if prop["type"] == DisplayModel.TYPE:
+			var asset: Variant = entry.get("asset")
+			if not (asset is String) or not DisplayModel.ASSETS.has(asset):
+				return _failure("%s: asset must be one of %s, got %s" % [where, DisplayModel.ASSETS, JSON.stringify(asset)])
+			prop["asset"] = asset as String
+		props.append(prop)
 
 	var gates_raw: Variant = root.get("jumpgates", [])
 	if not (gates_raw is Array):

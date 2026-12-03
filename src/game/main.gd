@@ -1051,6 +1051,9 @@ func player_armed() -> bool:
 
 func _spawn_props(props: Array) -> void:
 	for entry: Dictionary in props:
+		if StringName(entry["type"]) == DisplayModel.TYPE:
+			world.spawn(DisplayModel.create(String(entry["asset"]), String(entry["name"])), entry["position"], Basis.IDENTITY, targets)
+			continue
 		if StringName(entry["type"]) != &"nav_buoy":
 			push_warning("Main: unknown prop type '%s'" % entry["type"])
 			continue

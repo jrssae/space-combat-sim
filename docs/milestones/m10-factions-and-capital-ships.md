@@ -510,7 +510,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T94 | F | Sky Serpent mesh thinned (maintainer 2026-11-30): 34 748 triangles down to 15 000 or fewer with the fidelity kept, and the method in the recipe | T93 | Opus | done |
 | T95 | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | done |
 | T96 | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
-| T97 | F | Civilian hulls rebuilt to the fighter recipe (Q115): the Flyer, Centauri shuttle, EA crew shuttle and Kestrel first, then every other civilian hull and the Asimov reviewed and fixed | T57, T58, T53 | Fable | in progress |
+| T97 | F | Civilian hulls rebuilt to the fighter recipe (Q115): the Flyer, Centauri shuttle, EA crew shuttle and Kestrel first, then every other civilian hull, the Asimov, the cargo pod and the maintenance bot reviewed and fixed | T57, T58, T53 | Fable | in progress |
 | T98 | G | Ship choice in free flight (Q116): a cycling ship row (Starfury, EA crew shuttle), the chosen ship's turning wireframe in the right panel, the start flies it; a free-flight-only `Change ship` page in the pause menu swaps the ship in place; then the fighter recipe's last step adds and tests a new ship there | T57, T91 | Opus | in progress |
 | T99 | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, a short guide a context-free agent reads before building or rebuilding a capital ship or station, and a generic fidelity harness lifted from the Omega's tools (measure, score with negative controls, connectivity, bleed-through, flicker, bench gate); its last step adds the ship to free flight and tests it there | T68, T91, T98 | Opus | not started |
 | T100 | G | Every civilian and fighter flyable in free flight (Q119): the free-flight list grows to every civilian and fighter hull, each one checked and fixed until it starts, flies, fires if armed, respawns and swaps in, with the camera clear of large hulls; a GUT test loops over the list | T98 | Opus | in progress |
@@ -2850,7 +2850,15 @@ On top of it:
 - **Goal (maintainer, 2026-12-02, Q115):** every civilian hull passes `docs/howto-faction-fighter.md`'s fidelity steps against its
   STL. First `minbari_flyer`, `centauri_shuttle`, `ea_shuttle`, `ea_atmo_shuttle` (review 2026-12-02: 52, 35, 65, 75 %; sheets in
   `references/screenshots/M10-T58 review vs recipe/`); then review and fix the Saturns (3, 4, 8), `skylark_transport`,
-  `narn_transport`, `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`, `ea_construction_tender` and `ea_asimov`.
+  `narn_transport`, `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`, `ea_construction_tender` and `ea_asimov`; then (the
+  maintainer, 2026-12-03) the cargo pod (`cargo_pod_craft`, M7-T33, `references/EA_cargo_pod.stl`) and the maintenance bot
+  (`maintenance_bot`, M7-T11). **Their in-game status is unchanged:** they stay the station's props (`CargoPodCraft`,
+  `MaintenanceBot`), not catalogue ships, not traffic, not flyable. The bot has **no reference STL**, only the maintainer's
+  four-view sheet `references/maintenance bot.webp` (M7-T36 scored its silhouettes against that sheet), so the recipe's STL steps
+  (sections, the measured shells) need the maintainer's STL or a waiver. Both stand in the ship line-up as display models
+  (`DisplayModel`, a `props[]` entry of type `display_model`) at the head of the Earth Alliance row, z -2400, named and targetable
+  (the target menu draws their wireframes), the pod's arms in their rest pose; `tests/integration/test_showcase_display_models.gd`.
+  Shots: `references/screenshots/M10-T97 civilian rebuild/showcase pod and bot/`.
 - **Pass bar, per hull:** top, side and front IoU >= 0.90 and L/W/H within 10 %; a `SECTION_PLANES` set in the generator through every
   part seen up close, each plane >= 0.90 (`tools/refview/sections.py`), run by a Python test; a detail checklist from the STL
   (components >= 0.3 m on small craft, >= 2 m on hulls over 100 m, by region with size, place and count), each item built or waived

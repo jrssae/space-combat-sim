@@ -18,6 +18,8 @@ const FIELDS: Dictionary = {
 const PROP_CLASS_NAMES: Dictionary = {
 	"nav_buoy": "Nav buoy",
 	"jumpgate": "Jumpgate",
+	"cargo_pod_craft": "Cargo pod",
+	"maintenance_bot": "Maintenance bot",
 }
 const FLAG_ATTACKING: String = "ATTACKING YOU"
 ## The pilot behaviours (`PilotBrain.describe`) that are an attack on their target.
