@@ -4,6 +4,8 @@ extends GutTest
 ## Omega leaves a disguised renegade alone until it fires; a hulk out there is silent; and a ship crossing the tier's edge
 ## keeps its rate of fire, with neither a burst nor a pause. Beams are held in the comparisons: they fire from tier rows by
 ## their own kernel (M10-T12), where the far helm turns the ships differently from the near one.
+## Known gap (M10-T68): far rolls never meet a far capital's drum (its rotor parks with the hull, so its row goes inactive) while
+## near bolts land most of their damage there; the broadside compares hull hits only until M10-T105 gives the tier row its drum.
 
 const SPEED_UP: float = 16.0
 const RENEGADES: StringName = &"renegades"
@@ -86,7 +88,7 @@ func _far(cap: CapitalShip) -> bool:
 	return bool(_core().tier_has(cap.get_instance_id()))
 
 
-# A pair broadside `ahead_m` off, beams held; the hull points both lost in `seconds`.
+# A pair broadside `ahead_m` off, beams held; the hull points both lost in `seconds` off their hulls, the drums' hits left out.
 func _duel(ahead_m: float, seconds: float) -> Dictionary:
 	var a: CapitalShip = _omega("EAS Agamemnon", Factions.EARTH_ALLIANCE, ahead_m)
 	var b: CapitalShip = _omega("Raider Omega", Factions.RAIDERS, ahead_m + GAP_M)
@@ -100,8 +102,14 @@ func _duel(ahead_m: float, seconds: float) -> Dictionary:
 	await _fly(4.0)
 	var far: bool = _far(a) and _far(b)
 	var before: float = a.damageable.hull.hp + b.damageable.hull.hp
+	var on_drums: Array[float] = [0.0]
+	for cap: CapitalShip in [a, b]:
+		cap.damageable.damaged.connect(func(info: HitInfo, applied: float) -> void:
+			if info.has_meta(CapitalShip.PIECE_META):
+				on_drums[0] += applied)
 	await _fly(seconds)
-	return {"far": far, "lost": before - a.damageable.hull.hp - b.damageable.hull.hp, "still_far": _far(a) and _far(b)}
+	var lost: float = before - a.damageable.hull.hp - b.damageable.hull.hp
+	return {"far": far, "lost": lost - on_drums[0], "on_drums": on_drums[0], "still_far": _far(a) and _far(b)}
 
 
 func test_far_omegas_broadside_take_about_what_they_take_in_play() -> void:
@@ -113,8 +121,10 @@ func test_far_omegas_broadside_take_about_what_they_take_in_play() -> void:
 	assert_false(bool(near["far"]), "in play")
 	assert_true(bool(far["far"]) and bool(far["still_far"]), "out there, tier rows throughout")
 	var ratio: float = float(far["lost"]) / maxf(float(near["lost"]), 1.0)
-	gut.p("guns and launchers broadside, 60 s: %.0f hull points in play, %.0f far (x%.2f)" % [near["lost"], far["lost"], ratio])
+	gut.p("guns and launchers broadside, 60 s, hulls only: %.0f hull points in play (%.0f more on the drums), %.0f far (x%.2f)"
+			% [near["lost"], near["on_drums"], far["lost"], ratio])
 	assert_gt(float(far["lost"]), 0.0, "far capitals fire")
+	# Far reads high here (x2.2, 2026-12-03): a far line that a near bolt would end on the drum reaches the hull behind it.
 	assert_between(ratio, 0.5, 2.5, "about the near fight's damage")
 
 

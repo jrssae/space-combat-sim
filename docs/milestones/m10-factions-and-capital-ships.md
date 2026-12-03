@@ -526,7 +526,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T102 | F | Existing fighters reviewed to the fighter recipe (maintainer, 2026-12-03): the Aurora Starfury, Delta-V raider, Thunderbolt, Frazi, Sentri and Nial scored against `docs/howto-faction-fighter.md` (a baseline % each, no changes), then each failing hull rebuilt to pass with its approved paint kept; the Sky Serpent gets the per-piece fill check it lacks | T91, T97 | Opus | not started |
 | T103 | F | Cockpit views for every vessel (Q125): each flyable hull's cockpit view made right, as the Starfury's is (the only one that passes today); a review per hull with the maintainer first, then fixed hull by hull | T100, T97 | Opus | not started |
 | T104 | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | in progress |
-| T105 | E | Capital drums turned by the native core (maintainer, 2026-12-03): the per-tick turn of every rotating section (`CapitalShip.step_rotors` -> `CapitalRotor.step`, GDScript today) moves into the Rust core with the flight batch, the engine-side drum body only posed from its output; turn angle, near-player collision rule and parity unchanged | T68, T16 | Opus | not started |
+| T105 | E | Capital drums turned by the native core (maintainer, 2026-12-03): the per-tick turn of every rotating section (`CapitalShip.step_rotors` -> `CapitalRotor.step`, GDScript today) moves into the Rust core with the flight batch, the engine-side drum body only posed from its output; turn angle, near-player collision rule and parity unchanged; far rolls meet a tier capital's drum at the tier row's pose × pivot × drum angle (gap found in T68: far fire never hits a far capital's drum) | T68, T16, T85 | Opus | not started |
 | T106 | G | Livery colours converted once (Q125 follow-up): every livery colour (wing primary and secondary, number, faction marker) reaches the hull shader as `srgb_to_linear(authored)`, converted once, not twice; the crew shuttle's home table loses its compensation and looks the same | T97 | Opus | done |
 | T107 | G | Livery choice and ship descriptions in the ship list (Q126): left/right cycles the highlighted craft's liveries in the free-flight ship list and the pause menu's Change ship list, with a bold, large instruction in the right panel; every craft gets a one or two sentence description (lore and in-game performance), each approved by the maintainer first | T98, T100, T106 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
@@ -999,6 +999,15 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
     13.37 with the drum frozen. So the gain is about 0.3 ms, up to 0.8 ms; the 2.4 ms estimate came from noisy runs.
   - The bench reads the load average when it writes its report, so its own threads count toward the load-2 flag (M10-T99,
     the capital recipe and harness).
+- **The far tests after the seats and the lattice (2026-12-03, the maintainer chose the fixes).**
+  - `test_capital_far_helm`: head on, each far Omega's rolls take the other's 1 500-point bridge in about 104 s and a hulk's
+    brain idles (D12.7). The test passed only while the hulk's last think came before the flag, which the lattice fix moved;
+    both ships now hold their fire (bac6fd9c).
+  - `test_capital_far_fire`: the seats moved the 8 interceptor batteries onto the model's own seats, where fewer bear: near they
+    took 747 of the 974 shots headed for the hulls (850 of 905 before), so near hits went from 49 to 211, 140 of them on the
+    drum. The far batteries' `PD_SHARE` is re-fitted from 0.95 to 0.79. Far rolls never meet a far drum (the rotor parks with
+    its hull), so the test compares hull hits only (near 1 839, far 3 995, x2.17: far lines a near bolt would end on the drum
+    reach the hull behind it) and names the gap; the fix is M10-T105's.
 
 ### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
 
@@ -3454,6 +3463,10 @@ On top of it:
 - **Keeps:** the visual turn rate and angle; T68's rule that the drum's collision moves only within the full-rate radius (about
   2 km of the player) and snaps to the visual angle on the way in; the native hit surface that bolts and beams meet; `snap()` on
   unpark from the low-attention tier.
+- **Also (gap found in T68, 2026-12-03):** far rolls meet a tier capital's drum at the tier row's pose × pivot × drum angle.
+  Today a tier-parked capital's rotor is parked with it, so its row goes inactive and `capital_far_fire::piece_rows` finds
+  nothing: far fire never hits a far capital's drum, which takes about 70 % of the near bolts in a broadside.
+  `test_capital_far_fire` compares hull hits only until then (its known gap names T105).
 - **Done when:** no per-tick rotor maths left in GDScript (a guard test); a Rust unit test of the rotor rows; a GUT test that the
   drum's pose matches the old path over a 60 Hz run (or a recorded fixture) and the parity recordings in `tests/fixtures/` stay
   green; a bench before and after with 100 Omegas on a quiet machine (`bench_gate` load flag); the maintainer confirms.
