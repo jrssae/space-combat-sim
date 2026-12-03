@@ -539,7 +539,7 @@ ring, the neck, the bell, the bore and the lip, cut at the profile's breaks; the
 between them fall on the grid. The C-ring arcs, the teeth and the mouth's other parts are shaped pieces of their own; the stern
 pods between the nacelles are shaped (rounded, as the Agamemnon's), as are the fins beside them.
 
-**Nothing floats** (reviews 11 and 12, `core/floating.py`, `test_ea_omega.test_nothing_floats`): the drawn hull is one piece,
+**Nothing floats** (reviews 11 and 12, `core/floating.py`, `test_ea_omega_modules.test_nothing_floats`): the drawn hull is one piece,
 every part joined to the rest through parts that cut into or come within 5 cm of each other, so no group of fittings touching only
 each other stands off the hull. The measure stretches loose boxes to the hull, then moves each group still loose as one onto the
 hull's nearest point (within 3 m, sunk 2 cm in; a group farther off stood on something the build does not have and is left out:
@@ -569,7 +569,7 @@ block 2.
 | Mass (informational) | from the skin's area at 260 kg/m2; the `ShipSpec` keeps 1.05e9 kg |
 
 **Budget rules (the maintainer, M10-T68, for every hull).** The 90 000-triangle LOD0 bar counts the drawn mesh only (hull, drum,
-bay hall); the break-up chunks, drawn only when a ship breaks up, do not count (`test_ea_omega.DRAWN_BUDGET`). If the drawn mesh
+bay hall); the break-up chunks, drawn only when a ship breaks up, do not count (`omega_fixture.DRAWN_BUDGET`). If the drawn mesh
 would pass it, the drum's cross-bracing is the first thing to paint (normal-mapped) instead of model. Painting detail on instead
 of modelling it is always open for the finer detail (small greebles, panel-scale relief), never for the big structural features
 (the stern's engines and cowls, the spine's flank plates, the turret houses, the bow face's features). Greebles need no collision:
@@ -648,7 +648,7 @@ passes are boxes or trimmed boxes, judged by eye by the reviewer in close-ups). 
 
 The built asset's scores (`--root` on the build): 494 of the 501 shaped pieces pass in place, and the box control fails for all 501.
 
-**The 90 % rule** (`tools/procgen/tests/test_ea_omega.py`, `OmegaSectionTests`, skipped where the Agamemnon's mesh is not on the
+**The 90 % rule** (`tools/procgen/tests/test_ea_omega_modules.py`, `OmegaSectionTests`, skipped where the Agamemnon's mesh is not on the
 machine, with `parts/ea_omega_fidelity.py`):
 
 | View | IoU | | Dimension | Build / Agamemnon |

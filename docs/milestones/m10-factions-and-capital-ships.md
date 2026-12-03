@@ -950,7 +950,9 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   - The Omega's flight cost per hull, about twice a Nova's: accepted, not profiled.
   - Moving the drum's per-tick turn into the core is M10-T105.
   - Slice the Omega: done (below).
-  - Split `test_ea_omega` into modules of at most 5 minutes after the slicing build.
+  - Split `test_ea_omega` into modules of at most 5 minutes: done, three files sharing `tests/omega_fixture.py`, locally
+    `test_ea_omega_build` 5:03, `test_ea_omega_looks` 3:22 and `test_ea_omega_modules` 2:34 (10:20 as one). The module
+    cache now keys `build`'s call and a bare `modules()` as one; keyed apart, the default hull had built twice.
   - Free flight in an Omega: deferred, "blocked: player-flown capitals".
 - **The Omega's hull is drawn in four sections (2026-12-03, the cut plan the maintainer approved).**
   - Sections: bow, spine_fore, midship and stern, cut at authored z 373, 846 and 1245 (body −412.6, +60.4, +459.4). Each cut sits

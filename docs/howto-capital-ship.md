@@ -172,7 +172,8 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
 - **Slice an enormous hull** (below).
 - **The hull's Python test module builds the hull once** (a cached build or `setUpClass`), runs in about 5 minutes or less,
   and has its weight in `scripts/python_shards.py`. Why: `test_ea_omega` built the hull per test and ran 19 minutes on CI,
-  past the shard limit.
+  past the shard limit; it is now three files of at most about 5 minutes (build, looks, modules) sharing
+  `tools/procgen/tests/omega_fixture.py`.
 
 ### Slicing an enormous hull
 
@@ -289,7 +290,7 @@ ran only at the end, and each found work that a geometry round had to redo.
 - **Turrets on the model's own seats (required):** `hull_gates.mounts_off_seats` (every turret within 5 cm of an exported
   seat), `hull_gates.doubled_seats` and `hull_gates.mounts_on_marks` (no mount or seat on a name board, emblem or sticker)
   all empty in the hull's test, plus a check that no other part draws faces inside a seat's house (the Omega's
-  `test_turrets_only_on_the_models_own_guns` in `tools/procgen/tests/test_ea_omega.py`). Close-ups of the top deck, the keel
+  `test_turrets_only_on_the_models_own_guns` in `tools/procgen/tests/test_ea_omega_build.py`). Close-ups of the top deck, the keel
   and the name board on the standard sheet.
 - **Moving parts keep all their geometry (required):** every piece on a rotor (a drum, a turning arm, its face's lattice) is in
   the rotor's sections, so it turns with it and is in the rotor's mesh at every level of detail and in its far mesh.
