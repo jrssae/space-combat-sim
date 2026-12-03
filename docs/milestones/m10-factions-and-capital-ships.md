@@ -2868,7 +2868,8 @@ On top of it:
   (`maintenance_bot`, M7-T11). **Their in-game status is unchanged:** they stay the station's props (`CargoPodCraft`,
   `MaintenanceBot`), not catalogue ships, not traffic, not flyable. The bot has **no reference STL**, only the maintainer's
   four-view sheet `references/maintenance bot.webp` (M7-T36 scored its silhouettes against that sheet), so the recipe's STL steps
-  (sections, the measured shells) need the maintainer's STL or a waiver. Both stand in the ship line-up as display models
+  (sections, the measured shells) need the maintainer's STL or a waiver. **Waived (maintainer, 2026-12-03):** the bot skips the
+  recipe's 3D-model checks; its review uses the four-view sheet (silhouettes, detail checklist, look) only. Both stand in the ship line-up as display models
   (`DisplayModel`, a `props[]` entry of type `display_model`) at the head of the Earth Alliance row, z -2400, named and targetable
   (the target menu draws their wireframes), the pod's arms in their rest pose; `tests/integration/test_showcase_display_models.gd`.
   Shots: `references/screenshots/M10-T97 civilian rebuild/showcase pod and bot/`.
