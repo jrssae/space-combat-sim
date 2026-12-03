@@ -10,6 +10,8 @@ M10-T05 (the old M12-T05) built the shared capital framework (D12.1: sections, t
 under "Capital framework" below; every capital hull from M10-T21 on is built on it. The strike carrier was built ahead of
 it (the early delivery, Q25) on the civilians' pipeline, `core/civilian.py`, and stays there until a task moves it.
 
+Before building or rebuilding a capital ship, station or big liner, read `docs/howto-capital-ship.md` (the capital-ship recipe, M10-T99).
+
 ## Output contract
 
 The civilians' (`docs/assets-civilian.md`, "Output contract"), per asset id in `assets/generated/<id>/`: `<id>.glb` with

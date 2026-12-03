@@ -23,6 +23,7 @@ official or ripped franchise assets (models, textures, audio, footage, logos). A
 - `docs/research-notes.md`: verified versions, URLs, container quirks (what is reachable, what is not).
 - `docs/third-party.md`: every dependency and its licence; update it in the same PR as the dependency.
 - `docs/howto-faction-fighter.md`: the recipe for a new faction fighter (files, steps, numbers, pitfalls, balance harnesses); read it before building one.
+- `docs/howto-capital-ship.md`: the recipe for a capital ship, station or big liner (setup interview, look sheet, measured spec, fidelity harness, gates, review, free flight, pitfalls); read it before building or rebuilding one.
 
 ## Start here
 
