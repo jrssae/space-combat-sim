@@ -3,6 +3,7 @@ extends MenuScreen
 ## The front end's Free flight page (architecture §18, D57): the ship to fly (M10-T98), three switches (civilian traffic,
 ## allied patrols, enemy encounters), then Start. Each switch starts from its setting (on by default) and keeps the player's
 ## choice there; any combination works and all off is an empty sky (M8-T28). The right panel shows the chosen ship turning.
+## The `Ship` row opens the ship list (`ShipListScreen`, Q122); a ship chosen there is kept in the `free_flight_ship` setting.
 
 signal start_requested(encounters: bool)
 
@@ -13,18 +14,25 @@ const SWITCHES: Array[Dictionary] = [
 ]
 const TEXT: String = "Fly the nav buoys at your own pace.\nCivilian traffic: neutral ships, and the station's docking queues and gate runs.\nAllied patrols: Starfuries passing through.\nEnemy encounters: raiders and their carriers.\nAll off is an empty sky."
 
-## The ship row and its wireframe, kept in the `free_flight_ship` setting on each press.
-var picker: ShipPicker = null
+const LIST_TEXT: String = "The ship to fly in free flight.\nBack keeps the one you had."
+
+## The ship Start flies, kept in the `free_flight_ship` setting.
+var ship: StringName = &""
+## The right panel's turning wireframe of `ship`.
+var view: ShipWireView = null
 
 var _buttons: Dictionary = {}
+var _ship_row: Button = null
 
 
 func setup_free_flight() -> void:
 	title = "Free flight"
 	compact = true
 	wide_right = true
-	picker = ShipPicker.new(FreeFlightShips.chosen(), true)
-	picker.add_row(self)
+	ship = FreeFlightShips.chosen()
+	view = ShipWireView.new()
+	view.show_type(ship)
+	_ship_row = add_option(_ship_text(), func() -> void: open_ship_list())
 	for entry: Dictionary in SWITCHES:
 		var key: StringName = entry["key"]
 		_buttons[key] = add_option("", func() -> void: _toggle(key))
@@ -43,17 +51,43 @@ func any_on() -> bool:
 
 ## The ship the request carries.
 func chosen_ship() -> StringName:
-	return picker.type if picker != null else FreeFlightShips.chosen()
+	return ship if not ship.is_empty() else FreeFlightShips.chosen()
+
+
+## The Ship row's press: the ship list over this page, on the chosen ship. A ship chosen there comes back here.
+func open_ship_list() -> ShipListScreen:
+	var list := ShipListScreen.new()
+	list.setup_ship_list("Ship", chosen_ship(), LIST_TEXT)
+	list.chosen.connect(func(type: StringName) -> void:
+		choose(type)
+		list.back_requested.emit())
+	push_requested.emit(list)
+	return list
+
+
+## Makes `type` the ship to fly: kept in the setting, shown in the row and the panel.
+func choose(type: StringName) -> void:
+	ship = FreeFlightShips.resolve(type)
+	Settings.set_value(FreeFlightShips.SETTING, String(ship))
+	if _ship_row != null:
+		_ship_row.text = _ship_text()
+	if view != null:
+		view.show_type(ship)
+	info_changed.emit()
 
 
 ## The right panel: the chosen ship turning, and what the switches mean.
 func info() -> Dictionary:
-	return picker.panel(TEXT) if picker != null else ObjectivesModel.briefing("Free flight", TEXT)
+	return ShipWireView.panel_content(view, chosen_ship(), TEXT) if view != null else ObjectivesModel.briefing("Free flight", TEXT)
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and picker != null:
-		picker.release()
+	if what == NOTIFICATION_PREDELETE and view != null and is_instance_valid(view):
+		ShipWireView.release(view)
+
+
+func _ship_text() -> String:
+	return "Ship: %s" % FreeFlightShips.display_name(chosen_ship())
 
 
 func _toggle(key: StringName) -> void:

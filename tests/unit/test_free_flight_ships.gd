@@ -1,6 +1,6 @@
 extends GutTest
-## FreeFlightShips (M10-T98, Q116): the ships free flight offers, stepped through in order and round again, and the setting
-## that keeps the choice, where a ship not in the list falls back to the Starfury.
+## FreeFlightShips (M10-T98, Q116): the ships free flight offers, in the ship list's order (Q122) and stepped through round
+## again, and the setting that keeps the choice, where a ship not in the list falls back to the Starfury.
 
 var _saved: Variant = null
 
@@ -20,14 +20,19 @@ const CIVILIANS: Array[StringName] = [&"ea_shuttle", &"ea_atmo_shuttle", &"ea_pa
 		&"skylark_transport", &"centauri_shuttle", &"centauri_brezebel", &"minbari_flyer", &"narn_transport", &"brakiri_bokmai"]
 
 
-## The Starfury, then every fighter, then every civilian (M10-T100, Q119).
-func test_the_starfury_comes_first_then_the_fighters_then_the_civilians() -> void:
+## The Starfury, every fighter and every civilian (M10-T100, Q119), in the order the ship list shows them (Q122); the Starfury
+## stays the default.
+func test_the_starfury_every_fighter_and_every_civilian_in_the_list_order() -> void:
 	var expected: Array[StringName] = [ShipCatalog.PLAYER_TYPE]
 	expected.append_array(FIGHTERS)
 	expected.append_array(CIVILIANS)
-	assert_eq(FreeFlightShips.types(), expected)
-	assert_eq(FreeFlightShips.types()[0], ShipCatalog.PLAYER_TYPE, "the default is the player's Starfury")
-	for type: StringName in FreeFlightShips.types():
+	var types: Array[StringName] = FreeFlightShips.types()
+	assert_eq(types.size(), expected.size())
+	for type: StringName in expected:
+		assert_true(types.has(type), "%s is offered" % type)
+	assert_eq(types, ShipListModel.from_free_flight().ships(), "SHIPS is written in the list's order")
+	assert_eq(FreeFlightShips.DEFAULT, ShipCatalog.PLAYER_TYPE, "the default is the player's Starfury")
+	for type: StringName in types:
 		assert_true(ShipCatalog.has_type(type), "%s is a catalogue type" % type)
 
 
@@ -43,13 +48,12 @@ func test_every_civilian_in_the_catalogue_is_offered() -> void:
 	assert_false(FreeFlightShips.has(&"ea_asimov"), "the liner is a capital")
 
 
-func test_cycling_steps_through_the_list_and_wraps_round() -> void:
+func test_next_steps_through_the_list_and_wraps_round() -> void:
 	var types: Array[StringName] = FreeFlightShips.types()
-	assert_eq(FreeFlightShips.next(&"starfury_aurora"), &"ea_thunderbolt")
 	for i: int in types.size() - 1:
 		assert_eq(FreeFlightShips.next(types[i]), types[i + 1])
-	assert_eq(FreeFlightShips.next(types[-1]), &"starfury_aurora", "after the last, the first again")
-	assert_eq(FreeFlightShips.next(&"no_such_ship"), types[1], "an unknown ship steps on from the first")
+	assert_eq(FreeFlightShips.next(types[-1]), types[0], "after the last, the first again")
+	assert_eq(FreeFlightShips.next(&"no_such_ship"), FreeFlightShips.next(&"starfury_aurora"), "an unknown ship steps on from the default")
 
 
 func test_an_unknown_value_falls_back_to_the_starfury() -> void:

@@ -19,6 +19,8 @@ const ENTRIES: Array[Dictionary] = [
 	{"id": &"quit", "text": "Quit to menu"},
 	{"id": &"quit_game", "text": "Quit to desktop"},
 ]
+## The Change ship page's text under the highlighted ship.
+const SHIP_CHANGE_TEXT: String = "Choosing a ship swaps it in where you fly: same place, heading and speed, full hull.\nTraffic and encounters carry on."
 
 var game: GameScript = null  ## null: /root/Game
 ## Plays the menu sounds. Set by `Main` to its `AudioDirector`.
@@ -115,14 +117,14 @@ func entries() -> Array[Dictionary]:
 	return out
 
 
-## Opens the Change ship page over the list (the entry, and the console's `changeship open`). `start` is the ship its row
-## starts on; empty: the one flying. Returns the page, or null when no change is offered.
-func open_ship_change(start: StringName = &"") -> ShipChangeScreen:
+## Opens the Change ship page over the list (the entry, and the console's `changeship open`): the ship list
+## (`ShipListScreen`, Q122), on `start` or, when empty, the ship flying. Returns the page, or null when no change is offered.
+func open_ship_change(start: StringName = &"") -> ShipListScreen:
 	if _flying().is_empty() or not _open:
 		return null
-	var page := ShipChangeScreen.new()
-	page.setup_ship_change(start if not start.is_empty() else _flying())
-	page.confirmed.connect(_on_ship_confirmed)
+	var page := ShipListScreen.new()
+	page.setup_ship_list("Change ship", _flying(), SHIP_CHANGE_TEXT, start)
+	page.chosen.connect(_on_ship_confirmed)
 	_push(page)
 	return page
 
@@ -169,7 +171,7 @@ func _on_chosen(id: StringName) -> void:
 			_push(confirm)
 
 
-# Confirm on the Change ship page: the swap happens behind the menu, which closes onto the new ship.
+# A ship chosen on the Change ship page: the swap happens behind the menu, which closes onto the new ship.
 func _on_ship_confirmed(type: StringName) -> void:
 	var problem: String = String(ship_taken.call(type)) if ship_taken.is_valid() else "ships cannot be changed here"
 	if problem.is_empty():

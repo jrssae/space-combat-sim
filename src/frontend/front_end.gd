@@ -10,7 +10,7 @@ extends Control
 
 const GameScript := preload("res://src/autoload/game.gd")
 const JoypadsScript := preload("res://src/autoload/joypads.gd")
-const FREE_FLIGHT_STEPS: Array[StringName] = [&"open", &"next", &"start"]
+const FREE_FLIGHT_STEPS: Array[StringName] = [&"open", &"list", &"next", &"start"]
 
 ## The sky's drift (without the hangar): the camera sways about the view that has the nebula in it, never turning to the empty side.
 const DRIFT_YAW_DEG: float = 30.0
@@ -56,7 +56,7 @@ func _ready() -> void:
 		_frame.show_message("The game cannot start a run: no Game autoload.")
 	_add_joypad_notice()
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"freeflight",
-			"The Free flight page: open it, press its Ship row (the next ship) or press Start",
+			"The Free flight page: open it, open its ship list (`list`), choose the next ship (`next`) or press Start",
 			[ConsoleArg.enum_optional(&"step", FREE_FLIGHT_STEPS, &"open")]), _cmd_free_flight, self)
 	_backdrop.environment = $Sky/SpaceEnvironment as SpaceEnvironment
 	if _backdrop.load_interior():
@@ -176,14 +176,23 @@ func open_free_flight() -> FreeFlightSelect:
 
 func _cmd_free_flight(args: Dictionary) -> ConsoleResult:
 	var page := _frame.current_page() as FreeFlightSelect
+	var list := _frame.current_page() as ShipListScreen
+	if list != null and _frame.depth() >= 2:
+		page = _frame.pages()[-2] as FreeFlightSelect  # the page under its ship list
 	match StringName(args[&"step"]):
 		&"open":
 			if page == null:
 				page = open_free_flight()
+		&"list":
+			if page == null:
+				return ConsoleResult.failure("the Free flight page is not open (freeflight open)")
+			if list == null:
+				page.open_ship_list()
+			return ConsoleResult.line("ship list open on the %s" % FreeFlightShips.display_name(page.chosen_ship()))
 		&"next":
 			if page == null:
 				return ConsoleResult.failure("the Free flight page is not open (freeflight open)")
-			page.picker.cycle()
+			page.choose(FreeFlightShips.next(page.chosen_ship()))
 		&"start":
 			if page == null:
 				return ConsoleResult.failure("the Free flight page is not open (freeflight open)")

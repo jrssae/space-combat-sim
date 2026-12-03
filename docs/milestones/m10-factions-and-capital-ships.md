@@ -2946,6 +2946,22 @@ On top of it:
   pause, front-end, boot, menu, debrief, console-list, settings and audio files). Real renderer (RX 6950 XT, forward_plus, 60 fps):
   `references/screenshots/M10-T98 free flight ship choice/` shows the page with each ship (two shots a second apart, turning),
   free flight in the shuttle, the pause page and the swap at 36 m/s (speed and position unchanged across it).
+- **Ship list (2026-12-03, Q122):** the cycling row took too long, so both places now use one scrollable list, `ShipListScreen`
+  (`src/frontend/ship_list_screen.gd`; rows and highlight in the pure `ShipListModel`): every `FreeFlightShips` ship under its
+  faction's name, the factions in the ship line-up's order (Brakiri to raiders), each faction's civilians before its military,
+  `SHIPS` now written in that order (`FreeFlightShips.DEFAULT` keeps the Starfury the default). The right panel turns the
+  highlighted ship. Up/down (d-pad, left stick, arrows) walk it, LB/RB and PageUp/PageDown jump six ships, Home/End go to the
+  ends, A/Enter/click chooses, B/Esc goes back without a choice; it opens on the current ship (the one flying or chosen, marked
+  "(current)") and scrolls to keep the highlight and its faction's name in view; the mouse wheel scrolls it. The Free flight
+  page's `Ship: <name>` row opens it and keeps a choice in the setting; the pause menu's Change ship opens it on the ship flying
+  and a choice swaps in place as before (no separate Confirm). `ShipPicker` and `ShipChangeScreen` are gone. Console: `freeflight list` opens it, `freeflight
+  next` chooses the next ship in its order. Tests: `test_ship_list_model.gd` and `test_ship_list_input.gd` (new: grouping and
+  line-up order, jumps, scroll rows, every pad jump has a key; real key, pad and mouse events), `test_ship_choice.gd` and
+  `test_free_flight_ships.gd` updated; in the `--staged` copy 215 of 215 GUT tests pass across 19 files (those, front end, pause
+  menu and quit, menu frame, all ships, wing hull rule, boot routing, game flow, keyboard parity, console lists, settings, line-up).
+  Real renderer (RX 6950 XT, forward_plus, 122 to 145 fps): `references/screenshots/M10-T98 ship list/` (the page, the list on
+  the Sentri, the pause list on the raider; the pause shot is taken with `--display-driver x11`, as Wayland stops presenting
+  frames while the tree is paused in a console run, at HEAD too). (H): the feel of the list on the pad.
 
 ### M10-T99 The capital-ship recipe
 

@@ -1,7 +1,8 @@
 class_name ShipWireView
 extends Control
 ## A ship type's hull as the target menu draws it (M10-T98, Q116): `WirePreview`'s turning green wireframe, here in a menu
-## page's right panel. It renders only while it shows; a hull's edges are found once and kept, as in the target menu.
+## page's right panel (the Free flight page and the ship list). It renders only while it shows; a hull's edges are found once
+## and kept, as in the target menu.
 
 ## The view's shape: as wide as the panel gives it, this share of that high, within these bounds.
 const HEIGHT_SHARE: float = 0.45
@@ -11,6 +12,8 @@ const MAX_HEIGHT: float = 220.0
 var wire: WirePreview = null
 ## The ship type showing, &"" for none.
 var type: StringName = &""
+
+var _stale: bool = false
 
 
 func _init() -> void:
@@ -27,11 +30,29 @@ func _ready() -> void:
 	_apply()
 
 
-## Shows `ship_type`'s hull; a type with no mesh shows nothing.
+## Shows `ship_type`'s hull; a type with no mesh shows nothing. Out of the tree (a page hidden under another), it shows it
+## when it is back.
 func show_type(ship_type: StringName) -> void:
 	type = ship_type
-	if is_node_ready():
+	_stale = true
+	if is_inside_tree() and is_node_ready():
 		_apply()
+
+
+## A menu page's right panel for `type`: its name, `view` showing it, then `text` a paragraph a line
+## (`ObjectivesModel.briefing`'s shape, with a `view` line the panel shows as the control itself).
+static func panel_content(view: ShipWireView, type: StringName, text: String) -> Dictionary:
+	var content: Dictionary = ObjectivesModel.briefing(FreeFlightShips.display_name(type), text)
+	(content["lines"] as Array).insert(1, {"text": "", "view": view})
+	return content
+
+
+## Frees a page's view as the page goes: at once when no panel holds it, else at the frame's end.
+static func release(view: ShipWireView) -> void:
+	if view.get_parent() == null:
+		view.free()
+	else:
+		view.queue_free()
 
 
 ## The hull key the wireframe shows (its asset id), "" for none.
@@ -40,6 +61,9 @@ func hull_key() -> String:
 
 
 func _apply() -> void:
+	if not is_inside_tree():
+		return
+	_stale = false
 	var spec: ShipSpec = ShipCatalog.spec_for(type) if not type.is_empty() else null
 	var mesh: Mesh = MeshAssets.for_asset(spec.asset_id) if spec != null else null
 	if mesh == null:
@@ -52,7 +76,11 @@ func _apply() -> void:
 
 func _notification(what: int) -> void:
 	match what:
-		NOTIFICATION_VISIBILITY_CHANGED, NOTIFICATION_ENTER_TREE:
+		NOTIFICATION_VISIBILITY_CHANGED:
+			_sync_live()
+		NOTIFICATION_ENTER_TREE:
+			if _stale and is_node_ready():
+				_apply.call_deferred()  # the wireframe joins the tree after this notification
 			_sync_live()
 		NOTIFICATION_EXIT_TREE:
 			wire.set_live(false)

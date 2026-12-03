@@ -1,11 +1,12 @@
 extends TestSteps
-## The free-flight ship choice (M10-T98, Q116): the Free flight page's Ship row cycles and keeps the setting, its right panel
-## shows the chosen hull's turning wireframe; in a free flight the pause menu's Change ship page (absent in the sandbox) swaps
-## the player's ship in place, keeping position, heading and velocity, with everything that follows the player following it.
+## The free-flight ship choice (M10-T98, Q116, Q122): the Free flight page's Ship row opens the ship list, a choice there is
+## kept in the setting, and the right panel shows the chosen (in the list, the highlighted) hull's turning wireframe; in a free
+## flight the pause menu's Change ship page, the same list (absent in the sandbox), swaps the player's ship in place, keeping
+## position, heading and velocity, with everything that follows the player following it.
 
 const FrameScene: PackedScene = preload("res://src/frontend/menu_frame.tscn")
 const SHUTTLE: StringName = &"ea_shuttle"
-## The ship one press of the row steps to from the Starfury.
+## A ship other than the Starfury, chosen in the list.
 var _second: StringName = FreeFlightShips.next(ShipCatalog.PLAYER_TYPE)
 
 var main: Main = null
@@ -55,17 +56,43 @@ func _asset(type: StringName) -> String:
 # --- The Free flight page ------------------------------------------------------------------------------------------
 
 
-func test_the_ship_row_comes_first_and_cycles_on_press_keeping_the_setting() -> void:
+func test_the_ship_row_comes_first_and_opens_the_list_on_the_chosen_ship() -> void:
+	Settings.set_value(FreeFlightShips.SETTING, String(SHUTTLE))
 	var page: FreeFlightSelect = _free_flight_page()
 	var row := page.get_child(0) as Button
-	assert_eq(row.text, "Ship: Starfury", "the row before the switches, the Starfury by default")
+	assert_eq(row.text, "Ship: EA crew shuttle", "the row before the switches, on the saved ship")
 	row.pressed.emit()
+	var list := _frame_of(page).current_page() as ShipListScreen
+	assert_not_null(list, "the press opens the ship list over the page")
+	assert_eq(list.highlighted(), SHUTTLE, "on the chosen ship")
+	assert_eq(list.focused_option(), list.button_of(SHUTTLE), "with the focus there")
+	assert_string_contains(list.button_of(SHUTTLE).text, ShipListScreen.CURRENT_MARK.strip_edges(), "marked as the current one")
+	assert_eq(list.model.ships().size(), FreeFlightShips.SHIPS.size(), "every ship")
+
+
+func test_choosing_in_the_list_keeps_the_setting_and_comes_back_to_the_page() -> void:
+	var page: FreeFlightSelect = _free_flight_page()
+	var frame: MenuFrame = _frame_of(page)
+	var row := page.get_child(0) as Button
+	row.grab_focus()
+	var list: ShipListScreen = page.open_ship_list()
+	list.button_of(_second).pressed.emit()
+	assert_eq(frame.current_page(), page, "the list closes on a choice")
 	assert_eq(row.text, "Ship: %s" % FreeFlightShips.display_name(_second))
-	assert_eq(Settings.get_value(FreeFlightShips.SETTING), String(_second), "each press is kept in the setting")
+	assert_eq(Settings.get_value(FreeFlightShips.SETTING), String(_second), "the choice is kept in the setting")
 	assert_eq(page.chosen_ship(), _second, "Start asks for it")
-	for i: int in FreeFlightShips.SHIPS.size() - 1:
-		row.pressed.emit()
-	assert_eq(row.text, "Ship: Starfury", "and round again")
+	assert_eq(page.focused_option(), row, "the focus back on the row")
+
+
+func test_back_in_the_list_keeps_the_old_ship() -> void:
+	var page: FreeFlightSelect = _free_flight_page()
+	var frame: MenuFrame = _frame_of(page)
+	var list: ShipListScreen = page.open_ship_list()
+	list.jump(&"end")
+	assert_ne(list.highlighted(), ShipCatalog.PLAYER_TYPE, "the highlight moved")
+	frame.go_back()
+	assert_eq(frame.current_page(), page)
+	assert_eq(page.chosen_ship(), ShipCatalog.PLAYER_TYPE, "nothing chosen")
 	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "starfury_aurora")
 
 
@@ -76,7 +103,7 @@ func test_the_page_starts_on_the_saved_ship_or_the_starfury() -> void:
 	assert_eq((_free_flight_page().get_child(0) as Button).text, "Ship: Starfury", "an unknown saved ship falls back")
 
 
-func test_the_right_panel_shows_the_chosen_hull_turning_and_swaps_it_on_cycle() -> void:
+func test_the_right_panel_shows_the_chosen_hull_turning_and_the_list_shows_the_highlighted_one() -> void:
 	var page: FreeFlightSelect = _free_flight_page()
 	var frame: MenuFrame = _frame_of(page)
 	await get_tree().process_frame
@@ -92,8 +119,17 @@ func test_the_right_panel_shows_the_chosen_hull_turning_and_swaps_it_on_cycle() 
 	var yaw: float = view.wire.yaw()
 	await _ticks(10)
 	assert_ne(view.wire.yaw(), yaw, "it turns")
-	(page.get_child(0) as Button).pressed.emit()
-	assert_eq(_views(frame), [view] as Array[Control], "the same view, kept in the panel")
+	var list: ShipListScreen = page.open_ship_list()
+	await get_tree().process_frame
+	assert_eq(_views(frame), [list.view] as Array[Control], "the list's own wireframe in the panel")
+	assert_false(view.wire.live, "the page's stops while hidden")
+	list.button_of(_second).grab_focus()
+	assert_eq(list.highlighted(), _second, "the highlight follows the focus")
+	assert_eq(list.view.hull_key(), _asset(_second), "and the wireframe the highlight")
+	assert_eq(frame.objectives_panel().shown_lines()[0], FreeFlightShips.display_name(_second))
+	list.button_of(_second).pressed.emit()
+	await get_tree().process_frame
+	assert_eq(_views(frame), [view] as Array[Control], "back on the page, its view")
 	assert_eq(view.hull_key(), _asset(_second), "showing the new choice")
 	assert_eq(frame.objectives_panel().shown_lines()[0], FreeFlightShips.display_name(_second))
 
@@ -137,23 +173,36 @@ func test_a_mission_offers_no_change_of_ship() -> void:
 		await _ticks(1)
 
 
-func test_the_change_ship_page_cycles_and_confirm_swaps_and_resumes() -> void:
+func test_the_change_ship_list_opens_on_the_ship_flying_and_a_choice_swaps_and_resumes() -> void:
 	await _main()
 	main.pause_menu.open()
-	var page: ShipChangeScreen = main.pause_menu.open_ship_change()
+	var page: ShipListScreen = main.pause_menu.open_ship_change()
 	assert_not_null(page)
-	var row := page.get_child(0) as Button
-	assert_eq(row.text, "Ship: Starfury", "the row starts on the ship flying")
+	assert_eq(page.title, "Change ship")
+	assert_eq(page.highlighted(), ShipCatalog.PLAYER_TYPE, "the list opens on the ship flying")
+	assert_eq(page.focused_option(), page.button_of(ShipCatalog.PLAYER_TYPE))
 	await get_tree().process_frame
 	assert_eq(_views(main.pause_menu.frame()).size(), 1, "the same turning wireframe panel as the Free flight page")
-	row.pressed.emit()
-	assert_eq(row.text, "Ship: %s" % FreeFlightShips.display_name(_second))
-	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "starfury_aurora", "nothing is kept before Confirm")
-	(page.get_child(1) as Button).pressed.emit()
-	assert_false(main.pause_menu.is_open(), "Confirm closes the menu onto the new ship")
+	page.button_of(_second).grab_focus()
+	assert_eq(Settings.get_value(FreeFlightShips.SETTING), "starfury_aurora", "nothing is kept by moving the highlight")
+	page.button_of(_second).pressed.emit()
+	assert_false(main.pause_menu.is_open(), "a choice closes the menu onto the new ship")
 	assert_eq(main.player_type(), _second)
 	assert_eq(main.ship.spec.asset_id, _asset(_second))
-	assert_eq(Settings.get_value(FreeFlightShips.SETTING), String(_second), "Confirm keeps the choice")
+	assert_eq(Settings.get_value(FreeFlightShips.SETTING), String(_second), "the choice is kept")
+
+
+func test_back_on_the_change_ship_list_keeps_the_ship() -> void:
+	await _main()
+	main.pause_menu.open()
+	var page: ShipListScreen = main.pause_menu.open_ship_change(SHUTTLE)
+	assert_eq(page.highlighted(), SHUTTLE, "`changeship open <ship>` opens on that ship")
+	assert_false(page.button_of(SHUTTLE).text.contains(ShipListScreen.CURRENT_MARK), "the mark stays on the ship flying")
+	assert_true(page.button_of(ShipCatalog.PLAYER_TYPE).text.ends_with(ShipListScreen.CURRENT_MARK))
+	main.pause_menu.frame().go_back()
+	assert_true(main.pause_menu.is_open(), "back to the pause list")
+	assert_eq(main.pause_menu.frame().current_page().title, "PAUSED")
+	assert_eq(main.player_type(), ShipCatalog.PLAYER_TYPE, "the same ship")
 
 
 # --- The swap ------------------------------------------------------------------------------------------------------

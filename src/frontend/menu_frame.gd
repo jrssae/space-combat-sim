@@ -131,6 +131,11 @@ func depth() -> int:
 	return _pages.size()
 
 
+## The stack, the root first.
+func pages() -> Array[MenuScreen]:
+	return _pages.duplicate()
+
+
 ## Says something under the options (a start that was refused); empty clears it.
 func show_message(text: String) -> void:
 	_message.text = text

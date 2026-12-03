@@ -96,11 +96,13 @@ reversed Sky Serpent (Q112).
 9. **Budgets and video memory** (Q38: 40 000 triangles; the half-size low set; video memory from `scripts/model_sheet.sh`).
 10. **Docs:** the `docs/assets-fighters.md` section and the milestone's Done notes. The row stays `in progress`.
 11. **Fly it in free flight** (M10-T98, Q116). Add one line for it to `FreeFlightShips.SHIPS` (`src/game/free_flight_ships.gd`:
-    its catalogue type and the menu name, after the other fighters and before the civilians, M10-T100), then in the game: on the Free flight page press the `Ship` row until it names the
-    fighter and check the right panel's green wireframe is its hull (the whole of it, turning, no stray lines); Start, fly it
+    its catalogue type and the menu name, in its faction's place in the ship line-up's order, after that faction's civilians:
+    the ship list groups by faction, Q122), then in the game: on the Free flight page press the `Ship` row, highlight the
+    fighter under its faction in the list and check the right panel's green wireframe is its hull (the whole of it, turning, no
+    stray lines); choose it, Start, fly it
     (the camera, HUD and cockpit sit right, the thrusters answer), fire its guns if it has any (they leave the muzzles, the HUD
-    lead sight works), die or press Back to respawn (it comes back as this fighter); then in the pause menu use Change ship to
-    swap to the Starfury and back (the swap keeps its place, heading and speed, nothing jumps, the target and the camera follow).
+    lead sight works), die or press Back to respawn (it comes back as this fighter); then in the pause menu use Change ship (the
+    same list) to swap to the Starfury and back (the swap keeps its place, heading and speed, nothing jumps, the target and the camera follow).
     `changeship <type>` and `state ship_choice` do the same from the console, and `throttle`, `stick` and `fire` fly and fire it
     for a capture. Add the type to `test_free_flight_ships.gd`'s `FIGHTERS`; `test_free_flight_all_ships.gd` then checks its
     thrust on every axis, the chase camera clear of the hull, its guns and its respawn.
