@@ -19,11 +19,12 @@ from tools.procgen.assets import ea_shuttles as es
 from tools.procgen.core import civilian as cv
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import LOW_SHRINK, low_set_mb, over_budget, texture_mb
+from tools.procgen.core.color import capture_albedo
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
 from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
-from tools.procgen.styles.ea_shuttle import ATMO_LOOK, SHUTTLE_LOOK
+from tools.procgen.styles.ea_shuttle import ATMO_LOOK, SHUTTLE_HOMES, SHUTTLE_LOOK, SHUTTLE_OTHER_HOMES
 from tools.procgen.tests.mesh_checks import (
     TEST_OPTIONS,
     assert_chunks_cut_the_hull,
@@ -336,6 +337,19 @@ class EaShuttleTests(ShuttleChecks, unittest.TestCase):
         np.testing.assert_allclose(livery["hull_paint"], SHUTTLE_LOOK.style.material("hull").albedo, atol=1e-5)
         others = {name: row["primary"] for name, row in livery["liveries"].items()}
         self.assertEqual(len({tuple(c) for c in others.values()}), len(others), "each named home its own colour")
+
+    def test_each_home_reaches_the_shader_as_the_approved_albedo(self) -> None:
+        # M10-T106: the table's colours are turned linear once and reach the shader as they are, so each home's band and number
+        # are the capture's albedo that the approved paint showed, with no compensation for a second conversion.
+        livery = self.manifest["mesh"]["livery"]
+        rows = {**{home: livery["liveries"][home] for home in SHUTTLE_HOMES}, "plain": livery["plain"]}
+        authored = {**SHUTTLE_HOMES, "plain": (SHUTTLE_LOOK.bands[0][2], SHUTTLE_LOOK.number_colour)}
+        for home, (band, number) in authored.items():
+            np.testing.assert_allclose(rows[home]["primary"], capture_albedo(band), atol=1e-4, err_msg=home)
+            np.testing.assert_allclose(rows[home]["number_colour"], capture_albedo(number), atol=1e-4, err_msg=home)
+        for row, (band, number) in zip(livery["fallback"]["palettes"], SHUTTLE_OTHER_HOMES):
+            np.testing.assert_allclose(row["primary"], capture_albedo(band), atol=1e-4)
+            np.testing.assert_allclose(row["number_colour"], capture_albedo(number), atol=1e-4)
 
     def test_the_stern_hatch_is_the_docking_port(self) -> None:
         (port,) = self.hp["docking_ports"]

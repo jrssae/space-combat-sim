@@ -3376,3 +3376,14 @@ On top of it:
   encoded the old darkening updated; a real-renderer before and after sheet (several Starfury wings, a faction-marked hull, the
   crew shuttle with and without a home, a swatch row of each colour as authored, before and after) in
   `references/screenshots/M10 livery color fix/before_after.png`; the shuttle unchanged; the maintainer confirms the lighter wings.
+- **Found (2026-12-03):** procgen writes each table colour linear once (`Livery.linear`, the manifest's `mesh.livery`), and
+  `Livery.apply` handed it to the hull's `instance uniform vec4`s as a `Color`; Godot turns every `Color` set on an instance
+  uniform from sRGB to linear (with or without `source_color`; checked on the RX 6950 XT: `Color(0.5)` arrives as 0.214,
+  `Vector4(0.5)` as 0.5). Primary, secondary, number and marker colours were all hit. The engine tint is a faction's sRGB
+  `Color` (`engine_glow`, which the plumes' materials also take as sRGB), converted once: correct, left as it is.
+- **Fix (the maintainer approved the sheet, 2026-12-03):** `Livery.apply` passes the four table colours as `Vector4` (`Livery.shader_value`), so the
+  engine leaves them alone; the manifests are unchanged. The shuttle's `_captured` (`assets/ea_shuttles.py`) loses its extra
+  `linear_to_srgb`: `SHUTTLE_HOMES` keeps its hex colours and the shader gets the same albedo as before (renders identical
+  within 1/255). Tests: `test_livery.gd` (Alpha's colour and the renegade red arrive as `srgb_to_linear(authored)`, as
+  vectors; the engine tint stays a Color), `test_livery_hull.gd` (the instance value is the table's), `test_livery.py` (every
+  table colour linear once), `test_ea_shuttles.py` (each home's band and number are the capture's albedo).

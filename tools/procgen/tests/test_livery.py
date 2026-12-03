@@ -8,6 +8,11 @@ import unittest
 import numpy as np
 
 from tools.procgen.core import livery as lv
+from tools.procgen.core.color import srgb_to_linear
+
+
+def linear_once(srgb_255) -> np.ndarray:
+    return srgb_to_linear(np.asarray(srgb_255, dtype=float) / 255.0)
 
 
 def colour_distance(a, b) -> float:
@@ -136,6 +141,18 @@ class MarkerTests(unittest.TestCase):
         row = section["markers"]["renegades"]
         self.assertEqual(len(row["marks"]), len(lv.MARKERS["renegades"].marks))
         self.assertTrue(all(0.0 <= c <= 1.0 for c in row["colour"]))
+
+    def test_every_table_colour_is_turned_linear_exactly_linear_once(self) -> None:
+        # M10-T106: the manifest carries srgb_to_linear(authored) and the game hands it to the shader unconverted, so a colour is
+        # converted once. Alpha's yellow-green 194 is 0.539 linear, not 0.253 (converted twice).
+        section = lv.livery_section("digits.png", (0.3, 0.3, 0.3))
+        for name, livery in lv.LIVERIES.items():
+            row = section["liveries"][name]
+            for key in ("primary", "secondary", "number_colour"):
+                np.testing.assert_allclose(row[key], linear_once(getattr(livery, key)), atol=1e-5, err_msg=f"{name} {key}")
+        self.assertAlmostEqual(section["liveries"]["alpha"]["primary"][1], 0.539, places=3)
+        np.testing.assert_allclose(section["markers"]["renegades"]["colour"], linear_once(lv.MARK_RED), atol=1e-5)
+        np.testing.assert_allclose(section["plain"]["primary"], linear_once(lv.PLAIN.primary), atol=1e-5)
 
     def test_no_livery_recolours_the_hull_for_the_renegades(self) -> None:
         self.assertFalse([name for name in lv.LIVERIES if "renegade" in name], "the renegades wear a marker, not a livery")

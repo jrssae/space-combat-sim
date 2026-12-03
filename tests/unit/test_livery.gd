@@ -37,6 +37,28 @@ func test_a_named_wing_gets_its_own_livery_and_number() -> void:
 		assert_ne(other.primary, alpha.primary, wing)
 
 
+func test_a_table_colour_reaches_the_shader_turned_linear_once() -> void:
+	# M10-T106: Alpha's authored sRGB (182, 194, 82) and the renegades' red (178, 34, 30) arrive as srgb_to_linear(authored), as
+	# vectors the engine passes unconverted; the faction's engine tint stays a Color, converted once by the engine.
+	var section: Dictionary = _section()
+	var livery: Livery = Livery.for_wing("alpha", 1, section).with_marking("renegades", section).with_engine_glow(Color(1.9, 0.3, 0.2))
+	var node := MeshInstance3D.new()
+	add_child_autofree(node)
+	livery.apply(node)
+	var alpha: Color = Color8(182, 194, 82).srgb_to_linear()
+	var red: Color = Color8(178, 34, 30).srgb_to_linear()
+	var primary: Variant = node.get_instance_shader_parameter(&"livery_primary")
+	assert_typeof(primary, TYPE_VECTOR4, "a vector, which the engine does not convert again")
+	assert_almost_eq(primary as Vector4, Vector4(alpha.r, alpha.g, alpha.b, 1.0), Vector4.ONE * 1e-4)
+	assert_almost_eq((primary as Vector4).y, 0.539, 0.001, "not 0.253, converted twice")
+	var marker: Variant = node.get_instance_shader_parameter(&"livery_marker_colour")
+	assert_typeof(marker, TYPE_VECTOR4)
+	assert_almost_eq(marker as Vector4, Vector4(red.r, red.g, red.b, 1.0), Vector4.ONE * 1e-4)
+	assert_typeof(node.get_instance_shader_parameter(&"livery_secondary"), TYPE_VECTOR4)
+	assert_typeof(node.get_instance_shader_parameter(&"livery_number_colour"), TYPE_VECTOR4)
+	assert_typeof(node.get_instance_shader_parameter(&"livery_engine_tint"), TYPE_COLOR, "the faction's sRGB engine colour")
+
+
 func test_another_wing_gets_procgens_fallback() -> void:
 	var section: Dictionary = _section()
 	var kilo: Livery = Livery.for_wing("Kilo", 4, section)

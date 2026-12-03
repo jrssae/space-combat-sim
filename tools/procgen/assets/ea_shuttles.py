@@ -194,10 +194,9 @@ BAND_PATTERN, NUMBER_FIELD = "band", "roof"
 
 
 def _captured(hex_rgb: int) -> tuple[float, float, float]:
-    """A livery colour that paints the capture's albedo, as the baked band and number did. The game hands a livery's colours
-    to the shader as a Color, which the engine reads as sRGB and turns linear once more, so the table's value is encoded twice."""
+    """A livery colour (sRGB 0..255) that paints the capture's albedo, as the baked band and number did."""
     shown = linear_to_srgb(np.asarray(capture_albedo(hex_rgb)))
-    return tuple(float(c) for c in np.clip(linear_to_srgb(shown), 0.0, 1.0) * 255.0)
+    return tuple(float(c) for c in np.clip(shown, 0.0, 1.0) * 255.0)
 
 
 def _home_livery(name: str, band: int, number: int, look: Look) -> lv.Livery:

@@ -61,8 +61,9 @@ func test_an_ally_named_alpha_2_draws_the_alpha_livery_and_02() -> void:
 	assert_eq(node.get_instance_shader_parameter(&"livery_pattern"), _pattern("bands"))
 	assert_eq(node.get_instance_shader_parameter(&"livery_number"), 2)
 	var row: Array = section["liveries"]["alpha"]["primary"]
-	var primary: Color = node.get_instance_shader_parameter(&"livery_primary")
-	assert_true(primary.is_equal_approx(Color(row[0], row[1], row[2])), str(primary))
+	# The table's linear colour as it is (a Vector4: a Color would be turned linear again, M10-T106).
+	var primary: Vector4 = node.get_instance_shader_parameter(&"livery_primary")
+	assert_almost_eq(primary, Vector4(row[0], row[1], row[2], 1.0), Vector4.ONE * 1e-6)
 	assert_eq(ally.ship.livery.describe(), "alpha 02 (bands)")
 
 

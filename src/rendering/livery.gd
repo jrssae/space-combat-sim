@@ -12,6 +12,7 @@ const PLAYER_NUMBER: int = 1
 
 var wing: String = ""
 var number: int = 0
+## Linear, as the manifest's table has them (`livery.py` turns each authored sRGB colour linear once).
 var primary: Color = Color(0.3, 0.3, 0.3)
 var secondary: Color = Color(0.3, 0.3, 0.3)
 var number_colour: Color = Color(0.8, 0.8, 0.8)
@@ -124,19 +125,26 @@ func number_text() -> String:
 	return "%02d" % (number % 100) if number > 0 else ""
 
 
-## Gives `instance` this livery's per-instance shader values (the hull material's `instance uniform`s).
+## Gives `instance` this livery's per-instance shader values (the hull material's `instance uniform`s). The table's colours are
+## linear already, so they go as vectors: the engine turns a Color in an instance uniform linear again (M10-T106). The engine tint
+## is a faction's sRGB Color, as the plumes take it, so it goes as one and is turned linear once.
 func apply(instance: GeometryInstance3D) -> void:
 	if instance == null:
 		return
-	instance.set_instance_shader_parameter(&"livery_primary", primary)
-	instance.set_instance_shader_parameter(&"livery_secondary", secondary)
-	instance.set_instance_shader_parameter(&"livery_number_colour", number_colour)
+	instance.set_instance_shader_parameter(&"livery_primary", shader_value(primary))
+	instance.set_instance_shader_parameter(&"livery_secondary", shader_value(secondary))
+	instance.set_instance_shader_parameter(&"livery_number_colour", shader_value(number_colour))
 	instance.set_instance_shader_parameter(&"livery_pattern", pattern_index)
 	instance.set_instance_shader_parameter(&"livery_fields", field_bits)
 	instance.set_instance_shader_parameter(&"livery_number", number)
 	instance.set_instance_shader_parameter(&"livery_marker", marker_index)
-	instance.set_instance_shader_parameter(&"livery_marker_colour", marker_colour)
+	instance.set_instance_shader_parameter(&"livery_marker_colour", shader_value(marker_colour))
 	instance.set_instance_shader_parameter(&"livery_engine_tint", engine_tint)
+
+
+## A linear table colour as the shader must receive it: unchanged, as a vector the engine does not convert.
+static func shader_value(linear: Color) -> Vector4:
+	return Vector4(linear.r, linear.g, linear.b, linear.a)
 
 
 ## A short line for the console and the state provider.
