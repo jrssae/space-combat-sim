@@ -40,6 +40,7 @@ reversed Sky Serpent (Q112).
 |---|---|---|
 | Generator, on the shared writer | `tools/procgen/assets/<id>.py` on `tools/procgen/assets/faction_fighter.py` | `tools/procgen/assets/drazi_sky_serpent.py` |
 | Parts (lofts, plates) | `tools/procgen/parts/` (reuse `tools/procgen/parts/frazi.py`, `tools/procgen/parts/sentri.py` first) | `tools/procgen/parts/sky_serpent.py` |
+| Measured table and its script (step 2) | `tools/procgen/parts/<name>_data.json` with its `"_licence"` key, written by `tools/refview/<name>_measure.py`; a row in `docs/third-party.md` ("Reference-derived data") | `tools/procgen/parts/sky_serpent_data.json`, `tools/refview/sky_serpent_measure.py` |
 | Texture pack, one per faction | `tools/procgen/styles/` | `tools/procgen/styles/drazi.py` |
 | Plating layout | a function in `tools/procgen/parts/layouts.py` | `layouts.sky_serpent()`, `layouts.hex_skin()` |
 | Registration | `tools/procgen/assets/__init__.py` | the Sky Serpent's line |
@@ -65,7 +66,9 @@ reversed Sky Serpent (Q112).
    IoU >= 0.90 with `tools/refview/sections.py`, planes and pixel in the generator, a Python test that runs them; the Sky Serpent's
    `SECTION_PLANES`). Model the STL's surface detail (strakes, housings, collars, gun boxes, bores, rails), not just its
    silhouette: measure its shells into a table (`tools/refview/sky_serpent_measure.py` writes `tools/procgen/parts/sky_serpent_data.json`;
-   `tools/procgen/parts/sky_serpent.py` lofts it) and credit the STL in `docs/third-party.md`. A thin flat shell is read along its chord
+   `tools/procgen/parts/sky_serpent.py` lofts it). The table is not GPL: it keeps the STL's licence (Q118), so its measure script writes
+   a top-level `"_licence"` key into it (`LICENCE` in the script; loaders read their keys by name and ignore it), and the table gets its
+   row in `docs/third-party.md` ("Reference-derived data": reference file, maker, source link, licence, what is taken) in the same commit. A thin flat shell is read along its chord
    (axis `"xf"`), and `tools/refview/piece_fill.py` checks every shell of the STL, one by one, against the build (T97's Flyer). **Then thin it** (T94, `lean` in
    `tools/procgen/parts/sky_serpent.py`): build the mesh from the stations and ring points the rest cannot stand in for within
    about 1 cm (a station its neighbours predict, a ring point on a flat side), looser on small parts (fin, collars, keel), tighter

@@ -25,6 +25,11 @@ from tools.refview.omega_measure import crossings_h, crossings_r, slice_segments
 
 STL = ROOT / "references" / "Drazi_Sky_serpant_fighter_19m.stl"
 OUT = ROOT / "tools" / "procgen" / "parts" / "sky_serpent_data.json"
+# The table keeps the reference's licence, not the code's (Q118; docs/third-party.md, "Reference-derived data").
+LICENCE = (
+    "The reference's licence (expected CC BY-NC-SA 4.0, https://creativecommons.org/licenses/by-nc-sa/4.0/; maintainer to confirm): "
+    "measured from a third-party reference model, not GPL; attribution in docs/third-party.md, 'Reference-derived data'"
+)
 MAPPING = ("-x", "+z", "+y")  # the cone is the bow (Q112)
 LENGTH_M = 19.12
 LEVELS = 16  # heights a half-breadth section is read at, floor to top
@@ -141,7 +146,7 @@ def main() -> int:
         if i in used or (labels == i).sum() < MIN_PIECE_TRIS or hi[0] < -0.02:  # the port side mirrors starboard
             continue
         pieces.append([*(round(float(a), 3) for a in lo), *(round(float(a), 3) for a in hi), is_round(lo, hi)])
-    OUT.write_text(json.dumps({"source": STL.name, "mapping": MAPPING, "length_m": LENGTH_M, "levels": LEVELS, "lofts": lofts,
+    OUT.write_text(json.dumps({"_licence": LICENCE, "source": STL.name, "mapping": MAPPING, "length_m": LENGTH_M, "levels": LEVELS, "lofts": lofts,
                                "pieces": pieces}, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"{len(lofts)} lofts ({sum(len(v['stations']) for v in lofts.values())} stations), {len(pieces)} pieces -> {OUT}")
     return 0

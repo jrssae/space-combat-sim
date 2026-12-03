@@ -1,3 +1,19 @@
+space-combat-sim: what is licensed how
+
+The project's code is licensed under the GNU General Public License, version 3
+(GPL-3.0), whose full text follows below.
+
+Data measured from third-party reference models (the `*_data.json` tables and
+`*_data/` folders under tools/procgen/parts/, and similar tables) and the hull
+assets generated from them are not under the GPL: they keep each reference's own
+licence, which for the Thingiverse models is Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 (CC BY-NC-SA 4.0,
+https://creativecommons.org/licenses/by-nc-sa/4.0/). Each table names its licence
+in its "_licence" key; the references, their makers and what is taken from each
+are listed in docs/third-party.md ("Reference-derived data").
+
+================================================================================
+
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 

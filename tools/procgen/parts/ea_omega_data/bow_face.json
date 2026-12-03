@@ -1,4 +1,4 @@
-{"shells":[{"name":"probe_bulb","kind":"polar","axis":"z","frame":[0.0,0.0,0.0],"mirror":[],"covered":true,"stations":[[84.32,[3.08,3.09,3.05,3.09,3.08,3.07,3.02,3.07],null],
+{"_licence":"The reference's Creative Commons licence (variant TBD, maintainer to confirm): measured from a third-party reference model, not GPL; attribution in docs/third-party.md, 'Reference-derived data'","shells":[{"name":"probe_bulb","kind":"polar","axis":"z","frame":[0.0,0.0,0.0],"mirror":[],"covered":true,"stations":[[84.32,[3.08,3.09,3.05,3.09,3.08,3.07,3.02,3.07],null],
 [87.74,[7.41,7.42,7.32,7.42,7.41,7.4,7.29,7.4],null],
 [92.59,[8.01,8.02,7.9,8.02,8.01,8.0,7.88,8.0],null],
 [111.99,[4.78,4.79,4.73,4.8,4.79,4.78,4.7,4.78],null],

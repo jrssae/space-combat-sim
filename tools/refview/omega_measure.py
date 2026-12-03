@@ -26,6 +26,11 @@ sys.path.insert(0, str(ROOT))
 SPEC = ROOT / "references" / "screenshots" / "M10-T68 Omega review" / "spec"
 MODEL = ROOT / "references" / "Agamemnon_B5_FBX" / "agamemnon_ship_frame.npy"
 OUT = ROOT / "tools" / "procgen" / "parts" / "ea_omega_data"
+# The tables keep the reference's licence, not the code's (Q118; docs/third-party.md, "Reference-derived data").
+LICENCE = (
+    "The reference's Creative Commons licence (variant TBD, maintainer to confirm): "
+    "measured from a third-party reference model, not GPL; attribution in docs/third-party.md, 'Reference-derived data'"
+)
 EPS = 0.03  # how far inside a station's z the section is cut
 COLLISION_REACH = 3.5  # a collision hull may stand this far off the skin (the check allows 2.5 m past samples 4 m apart)
 
@@ -1635,7 +1640,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{moved} loose groups seated on the hull; groups still loose: {len(left)}")
     OUT.mkdir(parents=True, exist_ok=True)
     for region, data in regions.items():
-        text = json.dumps(data, separators=(",", ":"))
+        text = json.dumps({"_licence": LICENCE, **data}, separators=(",", ":"))
         (OUT / f"{region}.json").write_text(text.replace("],[", "],\n[") + "\n", encoding="utf-8")
     return 0
 

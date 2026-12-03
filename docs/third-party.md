@@ -30,13 +30,23 @@ unchanged (no table edited: both already map Unicode) and are the only font file
 | Babylon5 | `assets/fonts/babylon5.ttf` (the maintainer's `B5______.ttf`; SHA-256 `ef2fc09b554ca7b9e3610601314b90aeb9ae2d130a13ca92367e2e2dbb7a61ef`) | "Fantazia Fonts and Sounds" (its name table) | https://fonts2u.com/babylon5.font | Freeware (the maintainer, 2026-11-18); no licence text in the file | Titles and headlines |
 | Babylon5Credits | `assets/fonts/babylon5_credits.ttf` (the maintainer's `Bac_____.ttf`; SHA-256 `004332f046417bb2db9f445a32882198e5b7711fe2c1202a8b9354896b74c2bf`) | Unnamed; made with Fontographer 3.5, 1994 (its name table) | fonts2u.com (the maintainer) | Freeware (the maintainer, 2026-11-18); no licence text in the file | Body text and the whole HUD |
 
-## Reference measurements (data, no assets)
+## Reference-derived data
 
-| Source | Made by | Licence | What the project takes from it |
-|---|---|---|---|
-| Agamemnon model (`references/Agamemnon_B5_FBX/`, gitignored, on the maintainer's machine; never committed) | Chris Kuhn | Creative Commons (variant: TBD, maintainer to confirm) | The Omega's measured shell tables and piece boxes, `tools/procgen/parts/ea_omega_data/*.json` (written by `tools/refview/omega_measure.py`; M10-T68, Q103, Q104). Numbers only: no mesh, texture or other part of the model is copied |
-| Sky Serpent model (`references/Drazi_Sky_serpant_fighter_19m.stl`, gitignored, on the maintainer's machine; never committed) | TBD (maintainer to confirm) | TBD (maintainer to confirm) | The Sky Serpent's measured section tables and fitting boxes, `tools/procgen/parts/sky_serpent_data.json` (written by `tools/refview/sky_serpent_measure.py`; M10-T93). Numbers only: no mesh, texture or other part of the model is copied |
-| Minbari Flyer model (`references/Minbari_Flyer_diplomat_transport_40m.stl`, from https://www.thingiverse.com/thing:4238760; gitignored, on the maintainer's machine; never committed) | The author of Thingiverse thing:4238760 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) | The Flyer's measured section tables and fitting boxes, `tools/procgen/parts/minbari_flyer_data.json` (written by `tools/refview/minbari_flyer_measure.py`; M10-T97, Q115). Numbers only: no mesh, texture or other part of the model is copied |
+Not GPL (maintainer, 2026-12-02, Q118). The project's code is GPL-3.0, but a table of numbers measured from a third-party
+reference model is adapted from that model, so it keeps the model's licence, and so do the hull assets generated from it
+(`assets/generated/`, built locally, never committed). For the Thingiverse models that is CC BY-NC-SA 4.0: its ShareAlike term
+keeps adapted material under the same licence, and it cannot be relicensed under the GPL. `LICENSE` says so above the GPL text,
+and each table names its licence in its top-level `"_licence"` key (written by its measure script; the generators ignore it). The
+reference files themselves are gitignored, on the maintainer's machine and never committed. A new measured table gets its row here
+in the same commit (`docs/howto-faction-fighter.md`, step 2).
+
+| Table | Reference file | Made by | Source | Licence | What is taken | Changes |
+|---|---|---|---|---|---|---|
+| `tools/procgen/parts/ea_omega_data/*.json` (11 files; written by `tools/refview/omega_measure.py`; M10-T68, Q103, Q104) | `references/Agamemnon_B5_FBX/` | Chris Kuhn | TBD (maintainer to confirm) | Creative Commons (variant: TBD, maintainer to confirm) | The Omega's measured shell tables and piece boxes; built into `ea_omega` | Measured and rebuilt procedurally; no mesh, texture or other part of the model is copied |
+| `tools/procgen/parts/sky_serpent_data.json` (written by `tools/refview/sky_serpent_measure.py`; M10-T93) | `references/Drazi_Sky_serpant_fighter_19m.stl` | TBD (maintainer to confirm) | TBD (maintainer to confirm; likely Thingiverse) | TBD (maintainer to confirm; likely Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)) | The Sky Serpent's measured section tables and fitting boxes; built into `drazi_sky_serpent` | Measured and rebuilt procedurally; no mesh, texture or other part of the model is copied |
+| `tools/procgen/parts/minbari_flyer_data.json` (written by `tools/refview/minbari_flyer_measure.py`; M10-T97, Q115) | `references/Minbari_Flyer_diplomat_transport_40m.stl` | The author of Thingiverse thing:4238760 | https://www.thingiverse.com/thing:4238760 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) | The Flyer's measured section tables and fitting boxes; built into `minbari_flyer` | Measured and rebuilt procedurally; no mesh, texture or other part of the model is copied |
+
+The Centauri shuttle's row (`tools/procgen/parts/centauri_shuttle_data.json`) arrives with its rebuild (M10-T97).
 
 ## Removed (history)
 
