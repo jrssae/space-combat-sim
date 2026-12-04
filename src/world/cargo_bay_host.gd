@@ -42,7 +42,6 @@ var _keep_out: DockKeepOut = null
 var _assist_was: bool = true
 var _cargo: FreighterCargo = null
 var _pods_done: bool = false
-var _empty_look_before: bool = false
 var _notice: String = ""
 var _notice_left_s: float = 0.0
 static var _boxes: Array[AABB] = []
@@ -174,8 +173,7 @@ func start_player() -> String:
 	_capability = ShipCapability.from_spec(_ship.spec, _ship.get_layout())
 	_assist_was = _ship.assist_on
 	_ship.assist_on = true
-	_empty_look_before = false
-	visit = CargoVisit.new(not is_loaded(), hold_s())
+	visit = CargoVisit.new(not is_loaded(), hold_s())  # the ship's cargo state picks the work: a loaded ship unloads
 	_keep_out = DockKeepOut.build(_keep_out_boxes(), _turn(s), main.docking.clear_m, main.docking.via_m)
 	if CargoVisit.on_lane(_local(s, _ship.global_position), _hold(s), _toward(s), DockingPlan.TURN_SHORT_M):
 		visit.enter(CargoVisit.State.BACK_IN)  # already on the lane: straight in
@@ -191,7 +189,7 @@ func abort(reason: String = "aborted by the pilot") -> String:
 	aborts += 1
 	last_abort = reason
 	if working:
-		_put_look(_empty_look_before)  # the pods go home and the ship looks as it came
+		_put_look()  # the pods go home and the ship looks as it came
 	_end()
 	_say("%s: CARGO VISIT ABORTED" % Station.CARGO_BAY_NAME)
 	return ""
@@ -233,13 +231,13 @@ func notice_text() -> String:
 ## A completed visit: the cargo state flips, the pods have gone home, the ship is the pilot's again at the hold point.
 func complete() -> void:
 	var loaded: bool = visit.loading
-	StationCall.set_loaded(_ship, loaded)
+	StationCall.record_loaded(_ship, loaded)
 	visit.enter(CargoVisit.State.DONE)
 	if loaded:
 		loads += 1
 	else:
 		unloads += 1
-	_put_look(not loaded)
+	_put_look()
 	var ship: Ship = _ship
 	_end()
 	_say("%s: CARGO %s, CONTROLS YOURS" % [Station.CARGO_BAY_NAME, "LOADED" if loaded else "UNLOADED"])
@@ -314,7 +312,6 @@ func _start_work(s: Station) -> void:
 	visit.enter(CargoVisit.State.WORK)
 	_pods_done = false
 	var old: FreighterCargo = _look_of(_ship)
-	_empty_look_before = old != null
 	if old != null:
 		old.restore()
 	_cargo = FreighterCargo.attach(_ship, not visit.loading)
@@ -339,19 +336,13 @@ func _end() -> void:
 	_pods_done = false
 
 
-# The ship's look after the pods' work: the pods still out go home, and a Saturn left empty shows its hull without its cargo
-# blocks (`empty_look`), as a traffic freighter that unloaded does.
-func _put_look(empty_look: bool) -> void:
+# The ship's look after the pods' work or an abort: the pods still out go home and the hull shows its cargo state.
+func _put_look() -> void:
 	if _cargo != null and is_instance_valid(_cargo) and not _cargo.restored:
 		_cargo.restore()
 	_cargo = null
-	if not is_instance_valid(_ship):
-		return
-	var old: FreighterCargo = _look_of(_ship)
-	if old != null:
-		old.restore()
-	if empty_look:
-		FreighterCargo.attach(_ship, false)
+	if is_instance_valid(_ship):
+		StationCall.set_loaded(_ship, StationCall.is_loaded(_ship))
 
 
 static func _look_of(ship: Ship) -> FreighterCargo:

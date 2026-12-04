@@ -3292,7 +3292,7 @@ On top of it:
   (`CargoLoadTime`: the cargo pods' `CargoFerryJob` for its blocks, planned at the hold point and run off screen; Saturn 3 440 s
   unloading and 446 s loading, Saturn 4 transport 306/310, tanker 299/303, Saturn 8 transport 599/613, tanker 592/605; the Bokmai,
   with no blocks, the Saturn 3's). The prompt reads `HOLD X / ...: LOAD CARGO (5:10)`, counting down over the usual bar;
-  completed it flips the ship's cargo state (`StationCall.is_loaded` / `set_loaded`, empty at first: the mission hook); let go, out
+  completed it flips the ship's cargo state (`StationCall.is_loaded` / `set_loaded`, the mission hook; loaded at first since the fix below); let go, out
   of reach or another target, it stops with nothing changed. Nothing docks and no pods fly for the player. **Standoff:** the area
   is the AI liners' two spots (`traffic.json` `liner.spots`, now read through `StandoffArea`, with `standoff_room_m` 600 m round
   each); tested clear of the docking lane and its queue, the yield slots, the fighters' entry and wing stand-off points, the cargo
@@ -3342,6 +3342,16 @@ On top of it:
   `references/screenshots/M10-T101 cargo bay/round2/` (a Saturn 4 500 m off the lane offered the visit, the autopilot engaged,
   its approach, backing in, the pods' work at 12 % and 52 % looking aft at the bay with `cargo time 25`, loaded and handed back,
   the unload under way and aborted with the hull whole again); about 2 min 15 s from the start to the pods' work from there.
+- **Fix (2026-12-03, play-test):** a Saturn 4 set out showing its cargo but read empty, so its first visit loaded it, the cargo
+  vanishing first. The cargo state is the one truth and the look always follows it: `StationCall.set_out` gives every new ship
+  its hull's state (a cargo vessel loaded, as built) at the player's spawn and change of ship (`Main.build_player`) and at every
+  pool acquire (`ShipPool.acquire`); `set_loaded` (a completed visit, console `cargo load|unload`, missions) also puts the look
+  to match (`FreighterCargo.show_state`: the hull as built, or without its cargo blocks); an abort puts back the state's look.
+  The traffic's freighters, whose pods draw their own look, record their state (`record_loaded`: empty when they come to load,
+  flipped when the pods finish, loaded when a shelter sends the pods home). The visit picks unload for a loaded ship, load for
+  an empty one. Tests: `test_cargo_bay.gd` (a Saturn sets out loaded and looks it, unloads first and keeps the empty look, then
+  loads; the aborts and the Bokmai from loaded; console and change of ship keep look and state together; a pooled Saturn sets
+  out loaded whatever its last flight left), `test_station_call.gd` (`set_out` per hull).
 
 ### M10-T102 Existing fighters reviewed to the fighter recipe
 

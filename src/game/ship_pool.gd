@@ -137,6 +137,7 @@ func acquire(display_name: String, at: UniversePos, basis: Basis = Basis.IDENTIT
 	combatant.damageable.invulnerable = false  # per spawn (M3-T09); the caller sets it
 	if combatant.cargo_pods != null:
 		combatant.cargo_pods.set_count(-1)  # every pod mounted (M5-T16); the spawn says otherwise after
+	StationCall.set_out(ship, type)  # its hull's cargo, as built (M10-T101); the traffic says otherwise after
 	combatant.display_name = display_name
 	combatant.targetable.display_name = display_name
 	combatant.home = &""  # a home dock is per flight (M8-T06): the spawn, the wing or the launch gives it

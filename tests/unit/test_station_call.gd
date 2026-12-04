@@ -47,13 +47,19 @@ func test_no_cargo_vessel_fits_the_docking_bay() -> void:
 			assert_false(DockingBayFit.fits(type), "%s never docks" % type)
 
 
-func test_a_ship_is_empty_until_loaded() -> void:
+func test_a_cargo_vessel_sets_out_loaded_and_the_state_flips() -> void:
 	var ship := Node.new()
-	assert_false(StationCall.is_loaded(ship), "empty at first")
-	StationCall.set_loaded(ship, true)
-	assert_true(StationCall.is_loaded(ship))
+	assert_false(StationCall.is_loaded(ship), "nothing set: empty")
+	StationCall.set_out(ship, &"saturn_4_transport")
+	assert_true(StationCall.is_loaded(ship), "a Saturn sets out loaded, as its hull shows")
 	StationCall.set_loaded(ship, false)
 	assert_false(StationCall.is_loaded(ship))
+	StationCall.set_out(ship, &"brakiri_bokmai")
+	assert_true(StationCall.is_loaded(ship), "the Bokmai too")
+	StationCall.set_out(ship, &"ea_shuttle")
+	assert_false(StationCall.is_loaded(ship), "any other hull carries none")
+	StationCall.record_loaded(ship, true)
+	assert_true(StationCall.is_loaded(ship))
 	assert_false(StationCall.is_loaded(null))
 	ship.free()
 

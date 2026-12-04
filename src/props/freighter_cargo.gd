@@ -88,6 +88,16 @@ static func attach(freighter: Ship, aboard: bool) -> FreighterCargo:
 	return cargo
 
 
+## Shows `ship`'s cargo state on its hull (M10-T101): loaded as built, empty without its cargo blocks, as a freighter that unloaded
+## leaves the bay. Any cargo work on it ends.
+static func show_state(ship: Ship, loaded: bool) -> void:
+	for child: Node in ship.get_children():
+		if child is FreighterCargo and not (child as FreighterCargo).restored:
+			(child as FreighterCargo).restore()
+	if not loaded:
+		attach(ship, false)
+
+
 ## Sends the station's cargo pods to carry the cargo, the Saturn where it is now (or, `early`, still on its way to the hold point:
 ## the pods go out now and `berth` plans again from where it stops). "" or why not (no pods, no plan).
 func start(station: Station, early: bool = false) -> String:

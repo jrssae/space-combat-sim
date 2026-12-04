@@ -3,6 +3,7 @@ extends GutTest
 ## bay targeted is offered a visit; a short hold of X (or Tab) starts it, the autopilot takes the ship to the hold point with the
 ## controls held, the station's cargo pods work it and, done, its cargo state flips and the controls come back at rest there; the
 ## same hold aborts it at any stage with nothing changed and the pods home; a hull that is not a cargo vessel is offered nothing.
+## A cargo vessel sets out loaded, as its hull shows, so its first visit unloads; the look always follows the cargo state.
 ## The pods' work runs as long as the traffic's load of the hull; most tests shorten it with `cargo time`. The autopilot's legs
 ## fly with the physics rate and the time scale raised together.
 
@@ -108,13 +109,22 @@ func _at_hold() -> float:
 	return main.ship.global_position.distance_to(s.to_global(s.hardpoints.cargo_bay["cargo_bay_hold"]))
 
 
-func test_a_short_hold_starts_a_visit_the_pods_work_it_and_hand_it_back_loaded() -> void:
+# Whether the ship looks as its cargo state says: the hull as built when loaded, without its cargo blocks when empty.
+func _look_is(loaded: bool) -> bool:
+	var empty_look: bool = false
+	for child: Node in main.ship.get_children():
+		empty_look = empty_look or (child is FreighterCargo and not (child as FreighterCargo).restored)
+	return main.ship.hull.visible == loaded and empty_look == not loaded
+
+
+func test_a_short_hold_starts_a_visit_the_pods_work_it_and_hand_it_back_unloaded_then_loaded() -> void:
 	if not await _start(&"saturn_4_transport"):
 		return
 	await _park()
 	assert_true(main.cargo_bay.offered(), "offered beside the bay with it targeted")
-	assert_false(main.cargo_bay.is_loaded(), "empty at first")
-	assert_string_contains(main.interactions.prompt_line(), "LOAD CARGO", "the HUD's prompt")
+	assert_true(main.cargo_bay.is_loaded(), "a Saturn sets out loaded")
+	assert_true(_look_is(true), "and shows its cargo")
+	assert_string_contains(main.interactions.prompt_line(), "UNLOAD CARGO", "the HUD's prompt")
 	assert_almost_eq(main.interactions.hold_s(), main.adapter.interact_hold_s, 1e-3, "the docking request's short hold")
 	var pods_before: int = main.far_props.station.cargo_pods.pods.size()
 	await _hold_x(0.5)
@@ -132,26 +142,33 @@ func test_a_short_hold_starts_a_visit_the_pods_work_it_and_hand_it_back_loaded()
 	await _seconds(1.0)
 	assert_lt(_at_hold(), CargoVisit.HOLD_AT_M + 1.0, "held at the hold point against the throttle")
 	var hud: String = main._build_hud_input().status_line
-	assert_string_contains(hud, "LOADING", "the HUD shows the work")
+	assert_string_contains(hud, "UNLOADING", "the HUD shows the work")
 	assert_string_contains(hud, "LEFT)", "and the time left")
 	source.release(InputAdapter.MAIN_LEFT)
 	source.release(InputAdapter.MAIN_RIGHT)
 	assert_true(await _until(func() -> bool: return main.cargo_bay.visit == null, roundi((SHORT_S + 2.0) / DT)), "done")
-	assert_true(main.cargo_bay.is_loaded(), "loaded")
-	assert_true(StationCall.is_loaded(main.ship), "the state is the ship's")
-	assert_eq([main.cargo_bay.loads, main.cargo_bay.aborts], [1, 0])
+	assert_false(main.cargo_bay.is_loaded(), "unloaded")
+	assert_false(StationCall.is_loaded(main.ship), "the state is the ship's")
+	assert_true(_look_is(false), "the Saturn is left without its cargo")
+	assert_eq([main.cargo_bay.unloads, main.cargo_bay.aborts], [1, 0])
 	assert_false(main.controls_locked(), "the controls are the pilot's again")
 	assert_eq(main.far_props.station.cargo_pods.pods.size(), pods_before, "the pods have gone home")
 	assert_lt(_at_hold(), CargoVisit.HOLD_AT_M + 1.0, "handed back at the hold point")
 	assert_lt((main.ship.linear_velocity - main.world.anchored_velocity()).length(), 1.0, "at rest")
-	assert_string_contains(main._build_hud_input().ack_line, "CARGO LOADED, CONTROLS YOURS", "the HUD says how it ended")
+	assert_string_contains(main._build_hud_input().ack_line, "CARGO UNLOADED, CONTROLS YOURS", "the HUD says how it ended")
+	await _ticks(2)
+	assert_true(_look_is(false), "the empty look stays")
+	assert_string_contains(main.interactions.prompt_line(), "HOLD", "the next visit is offered")
+	assert_false(main.interactions.prompt_line().contains("UNLOAD"), "and it loads")
+	# The load, started with Tab: the cargo comes out of the bay onto the Saturn.
+	await _start_hold(true)
+	assert_true(main.cargo_bay.visit.loading, "an empty ship loads")
+	assert_true(await _until(func() -> bool: return main.cargo_bay.visit == null, roundi((SHORT_S + 30.0) / DT)), "loaded")
+	assert_true(main.cargo_bay.is_loaded(), "loaded again")
+	assert_true(_look_is(true), "and shows its cargo again")
+	assert_eq([main.cargo_bay.loads, main.cargo_bay.unloads], [1, 1])
 	await _ticks(2)
 	assert_string_contains(main.interactions.prompt_line(), "UNLOAD CARGO", "it offers the unload next")
-	# The unload, started with Tab: the cargo goes into the bay and the Saturn is left empty.
-	await _start_hold(true)
-	assert_true(await _until(func() -> bool: return main.cargo_bay.visit == null, roundi((SHORT_S + 30.0) / DT)), "unloaded")
-	assert_false(main.cargo_bay.is_loaded(), "empty again")
-	assert_eq(main.cargo_bay.unloads, 1)
 
 
 func test_the_autopilot_flies_in_from_off_the_lane_and_backs_in() -> void:
@@ -181,7 +198,7 @@ func test_an_abort_on_the_autopilot_leg_changes_nothing() -> void:
 	if not await _start(&"saturn_3_freighter"):
 		return
 	await _park(400.0)
-	StationCall.set_loaded(main.ship, true)  # the mission hook: it came loaded
+	assert_true(main.cargo_bay.is_loaded(), "it came loaded")
 	await _start_hold()
 	assert_eq(_state(), "approach")
 	await _seconds(1.0)
@@ -208,10 +225,10 @@ func test_an_abort_during_the_pods_work_sends_them_home_with_nothing_changed() -
 	await _hold_x(AutopilotAbort.hold_s() + 0.1)
 	assert_null(main.cargo_bay.visit, "aborted")
 	assert_false(main.controls_locked())
-	assert_false(main.cargo_bay.is_loaded(), "still empty")
-	assert_eq([main.cargo_bay.loads, main.cargo_bay.aborts], [0, 1])
+	assert_true(main.cargo_bay.is_loaded(), "still loaded")
+	assert_eq([main.cargo_bay.unloads, main.cargo_bay.aborts], [0, 1])
 	assert_eq(main.far_props.station.cargo_pods.pods.size(), pods_before, "the pods are home")
-	assert_true(main.ship.hull.visible, "the Saturn looks as it came")
+	assert_true(_look_is(true), "the Saturn looks as it came")
 	# A new visit starts from the beginning.
 	await _start_hold()
 	assert_not_null(main.cargo_bay.visit)
@@ -227,15 +244,15 @@ func test_the_bokmai_waits_out_the_traffics_time_alone() -> void:
 	assert_true(main.cargo_bay.offered(), "the Bokmai is a cargo vessel")
 	assert_true(_run("cargo time 0").ok)
 	await _ticks(1)
-	assert_almost_eq(main.cargo_bay.hold_s(), CargoLoadTime.of(&"brakiri_bokmai", true), 1e-3, "a load: the traffic's own")
-	assert_string_contains(main.interactions.prompt_line(), "LOAD CARGO (", "the prompt says how long")
+	assert_almost_eq(main.cargo_bay.hold_s(), CargoLoadTime.of(&"brakiri_bokmai", false), 1e-3, "an unload: the traffic's own")
+	assert_string_contains(main.interactions.prompt_line(), "UNLOAD CARGO (", "it came loaded; the prompt says how long")
 	assert_true(_run("cargo time %f" % SHORT_S).ok)
 	var pods_before: int = main.far_props.station.cargo_pods.pods.size()
 	await _start_hold()
 	assert_true(await _until(func() -> bool: return _state() == "work", 600))
 	assert_eq(main.far_props.station.cargo_pods.pods.size(), pods_before, "no cargo blocks: no pods")
 	assert_true(await _until(func() -> bool: return main.cargo_bay.visit == null, roundi((SHORT_S + 2.0) / DT)))
-	assert_true(main.cargo_bay.is_loaded())
+	assert_false(main.cargo_bay.is_loaded())
 	assert_eq(String(DebugConsole.registry.read("cargo.call")["value"]), "cargo_bay")
 
 
@@ -285,4 +302,38 @@ func test_a_saturn_closing_on_the_bay_gets_the_approach_cue() -> void:
 	main.ship.linear_velocity = main.world.anchored_velocity() + (point.global_position - main.ship.global_position).normalized() * 50.0
 	await _ticks(1)
 	assert_not_null(main.interactions.cue(), "the cue on the cargo bay (M8-T18)")
-	assert_string_contains(main.interactions.prompt_line(), "TO LOAD CARGO", "out of reach: how close to come")
+	assert_string_contains(main.interactions.prompt_line(), "TO UNLOAD CARGO", "out of reach: how close to come")
+
+
+func test_the_console_and_a_change_of_ship_keep_the_look_with_the_cargo_state() -> void:
+	if not await _start(&"saturn_4_tanker"):
+		return
+	await _park()
+	assert_true(_run("cargo unload").ok)
+	assert_false(main.cargo_bay.is_loaded())
+	assert_true(_look_is(false), "an empty tanker shows no tanks")
+	await _ticks(1)
+	assert_false(main.interactions.prompt_line().contains("UNLOAD"), "the prompt offers the load")
+	assert_true(_run("cargo load").ok)
+	assert_true(_look_is(true), "loaded: the tanks are back")
+	assert_true(_run("cargo unload").ok)
+	# A change of ship (the pause menu's list) sets out loaded, whatever the last hull carried.
+	var saved: Variant = Settings.get_value(FreeFlightShips.SETTING)
+	assert_eq(main.ship_swap.swap_to(&"saturn_8_transport"), "")
+	Settings.set_value(FreeFlightShips.SETTING, saved)
+	await _ticks(2)
+	assert_true(main.cargo_bay.is_loaded(), "the new Saturn came loaded")
+	assert_true(_look_is(true))
+	# A pooled Saturn sets out loaded too, whatever its last flight left it.
+	main.ensure_free(&"saturn_4_transport", 1)
+	var at: UniversePos = main.world.to_universe(main.ship.global_position + Vector3(0.0, 2000.0, 0.0))
+	var c: Combatant = main.ships.acquire("T101 SATURN", at, Basis.IDENTITY, Vector3.ZERO, null, &"saturn_4_transport")
+	assert_not_null(c, "a pooled Saturn")
+	if c == null:
+		return
+	StationCall.set_loaded(c.ship, false)
+	main.ships.release(c)
+	c = main.ships.acquire("T101 SATURN", at, Basis.IDENTITY, Vector3.ZERO, null, &"saturn_4_transport")
+	assert_true(StationCall.is_loaded(c.ship), "a pooled cargo vessel sets out loaded")
+	assert_true(c.ship.hull.visible, "and shows its cargo")
+	main.ships.release(c)

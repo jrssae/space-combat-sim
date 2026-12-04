@@ -1047,6 +1047,7 @@ func build_player(type: StringName) -> Combatant:
 	built.targetable.broadcast_range_m = ShipPool.ALLY_BROADCAST_RANGE_M
 	built.home = _player_home
 	built.home_assigned = _player_home != &""
+	StationCall.set_out(built.ship, type)  # a Saturn sets out loaded, as its hull shows (M10-T101)
 	return built
 
 

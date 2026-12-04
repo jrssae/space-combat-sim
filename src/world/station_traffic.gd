@@ -957,6 +957,7 @@ func _take(type: StringName, route: Route, at: Vector3, basis: Basis, velocity: 
 	# A freighter come to load arrives without its pods.
 	if kind == &"freighter" and bool(entry["loading"]):
 		entry["cargo"] = FreighterCargo.attach(c.ship, false)
+		StationCall.record_loaded(c.ship, false)
 	_own.append(entry)
 	last_event = "%s %s" % [kind, callsign]
 	return c
@@ -1096,7 +1097,9 @@ func _start_cargo(entry: Dictionary, early: bool = false) -> void:
 			pods_out += 1
 		else:
 			pods_in += 1)
-	cargo.finished.connect(func() -> void: entry["cargo_state"] = &"done")
+	cargo.finished.connect(func() -> void:
+		entry["cargo_state"] = &"done"
+		StationCall.record_loaded(c.ship, loading))
 	if loading:
 		freighter_loading.emit(c.display_name)
 	else:
@@ -1155,7 +1158,8 @@ func _stand_off(entry: Dictionary) -> void:
 	if s == null:
 		return
 	if entry["kind"] == &"freighter":
-		_drop_pods(entry)
+		_drop_pods(entry)  # its hull shows its cargo again
+		StationCall.record_loaded((entry["combatant"] as Combatant).ship, true)
 		entry["cargo_state"] = &"gone"
 	var gate: Jumpgate = _gate()
 	var away: Vector3 = s.global_basis.z
