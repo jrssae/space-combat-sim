@@ -593,7 +593,8 @@ func _acquire(type: StringName, index: int) -> Combatant:
 	var at: UniversePos = world.to_universe(body.global_transform * cradles.positions[index])
 	var callsign: String = ShipCatalog.entry_text(type, "callsign").capitalize() if not _is_fighter(type) else \
 			HangarRules.callsign(ship.faction, _callsign_wing)
-	var label: String = pool.next_name(callsign if not callsign.is_empty() else "Craft")
+	var label: String = pool.next_name(callsign if not callsign.is_empty() else "Craft") if _is_fighter(type) \
+			else pool.name_for(type, hash([String(ship.name), "hangar name", sent]), callsign if not callsign.is_empty() else "Craft")
 	var made: Dictionary = BrainFactory.from_behaviour(_behaviour(type), at, hash([label, String(ship.name), sent]))
 	if not bool(made.get("ok", false)):
 		return null

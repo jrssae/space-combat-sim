@@ -14,7 +14,8 @@ extends RefCounted
 ## - `look_sheet`: `pool` parks a pooled ship of this type for the asset's look sheet, `hull` the bare hull (`LookScene`).
 ## - `docking`: where it docks at the station: `tunnel` (the main docking bay) or `cargo_bay` (`DockingPlan`). A `traffic_only`
 ##   hull docks only in a scenario that pools it (`docking_pool`).
-## - `callsign`: the name an encounter or station civilian of this type calls in under.
+## - `callsign`: the name an encounter or station civilian of this type calls in under when no list in `data/ships/names.json`
+##   names its type (M10-T109).
 ## - `random_pool`: false keeps a civilian out of the hulls random traffic, encounters and `random_civilian` spawns draw from
 ##   (default true); a mission names such a hull itself (the shuttles, M10-T57).
 ## - `traffic_only`: true keeps a civilian of the random pool to the traffic and encounters of a scenario whose encounter

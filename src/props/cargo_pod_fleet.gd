@@ -211,7 +211,7 @@ func _register_console() -> void:
 		&"hidden": {"get": hidden_count, "type": TYPE_INT, "doc": "Cargo pods inside the cargo bay's wall"},
 		&"held": {"get": func() -> bool: return held_in, "type": TYPE_BOOL, "doc": "pods hide holds them inside until pods show"},
 		&"scene": {"get": func() -> String: return "%d pods in the cargo scene%s" % [cargo.own_pods.size() if cargo != null else 0,
-				", %s at its hold point" % CargoPodScene.FREIGHTER_NAME if cargo != null and cargo.freighter != null else ""],
+				", %s at its hold point" % cargo.freighter.display_name if cargo != null and cargo.freighter != null else ""],
 				"doc": "The cargo scene (pods cargo): its pods, and whether the Saturn 3 is at the hold point"},
 		&"jobs": {"get": _jobs_text, "doc": "Each pod: what it is doing, and its arms (reach 0..1, jaws 1 open to 0 shut)"},
 	}), self)

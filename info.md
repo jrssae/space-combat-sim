@@ -10,6 +10,10 @@ same commit; `tests/integration/test_console_command_list.gd` fails when the fil
 - State is read through `provider.key` paths (`get ship.speed`, `set weapons.mode linked`, `watch hull.hp`). `state` lists
   the providers and `state <provider>` shows all of one's keys. Only whitelisted keys exist.
 - Several commands go on one line, separated by `;`. `#` starts a comment.
+- Ship names (M10-T109): Earth's civilians (the Saturns, Skylark, Panama, Kestrel), Earth military hulls with no class list
+  (`capital spawn capital_test_cruiser`: `EAS ...`) and every non-fighter of another faction take a name from their list in
+  `data/ships/names.json`, so a name may hold spaces, apostrophes or accents: quote it where a command takes a name
+  (`set targeting.selected "Andromeda's Reach"`, `capital focus "EAS Sovereign"`).
 - Scripts after `--` on the command line:
   - `--console-exec="cmd; cmd"` runs commands once the first scene is ready.
   - `--console-file=<path>` runs a file of commands, one or more per line (`user://autoexec.cfg` runs first, if present).

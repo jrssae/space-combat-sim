@@ -887,6 +887,9 @@ func _spawn_scenario_capitals() -> void:
 			label = ShipNames.pick(type, faction, int(named.get(type, 0)))
 			named[type] = int(named.get(type, 0)) + 1
 		if label.is_empty():
+			label = ShipNames.free_name(type, faction, hash([scenario_seed, "capital name", entry["offset"]]),
+					ShipNames.names_in_play(get_tree()))
+		if label.is_empty():
 			label = ShipCatalog.entry_text(type, "name").to_upper()
 		var at: UniversePos = anchor.plus_local(entry["offset"])
 		var basis: Basis = ScenarioLoader.basis_facing(entry["forward"])
@@ -939,7 +942,7 @@ func _place_spawn(entry: Dictionary) -> void:
 	var ship_name: String = String(entry["name"])
 	if ship_name.is_empty():
 		ship_name = ships.next_name(ShipPool.ALLY_NAME_PREFIX, ShipPool.ALLY_FIRST_NUMBER) if type == ShipPool.ALLY_TYPE \
-				else ships.next_name()
+				else ships.name_for(type, hash([scenario_seed, "spawn name", entry["offset"]]))
 	var made: Dictionary = BrainFactory.from_behaviour(entry["behaviour"], anchor, hash([ship_name, scenario_seed]))
 	if not bool(made["ok"]):
 		push_warning("Main: spawn %s: %s" % [ship_name, made["error"]])

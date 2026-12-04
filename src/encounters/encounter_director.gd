@@ -528,7 +528,7 @@ func _anchor_of(e: EncounterEvent, target: Combatant) -> UniversePos:
 func _place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, anchor_velocity: Vector3,
 		target_name: String, depart_by: Jumpgate = null) -> void:
 	var ships: ShipPool = main.ships
-	var ship_name: String = _name_for(e, type)
+	var ship_name: String = _name_for(e, k, type)
 	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
 	var at: UniversePos = anchor.plus_local(e.positions[k])
 	var made: Dictionary = BrainFactory.from_behaviour(behaviour, at, hash([seed_value, e.index, k]))
@@ -564,7 +564,7 @@ func _place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, an
 # One ship of an event that comes out of the gate: taken from its pool once the blue vortex is open, beside the others of its
 # event, flying out along the gate's axis; a raider goes for its target, a patrol or traffic flies on along the axis.
 func _arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: String, gate: Jumpgate) -> void:
-	var ship_name: String = _name_for(e, type)
+	var ship_name: String = _name_for(e, k, type)
 	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
 	var offset := Vector3((float(k) - float(e.count() - 1) * 0.5) * GATE_SPREAD_M, 0.0, 0.0)
 	var made: Dictionary = BrainFactory.from_behaviour(behaviour, main.world.to_universe(gate.global_position),
@@ -606,16 +606,16 @@ func _gate_for(_e: EncounterEvent) -> Jumpgate:
 	return gate
 
 
-func _name_for(e: EncounterEvent, type: StringName) -> String:
+func _name_for(e: EncounterEvent, k: int, type: StringName) -> String:
 	match e.kind:
 		&"raid":
 			return main.ships.next_name()
 		&"patrol":
 			return main.ships.next_name(PATROL_CALLSIGNS[e.index % PATROL_CALLSIGNS.size()], 1)
-	return main.ships.next_name(civilian_callsign(type), 1)
+	return main.ships.name_for(type, hash([seed_value, "encounter name", e.index, k]), civilian_callsign(type))
 
 
-## The name a civilian of `type` calls in under: its catalogue `callsign` (M10-T61).
+## The callsign a civilian of `type` with no name list calls in under: its catalogue `callsign` (M10-T61).
 static func civilian_callsign(type: StringName) -> String:
 	var callsign: String = ShipCatalog.entry_text(type, "callsign")
 	return callsign if not callsign.is_empty() else CIVILIAN_CALLSIGN

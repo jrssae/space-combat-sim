@@ -1,5 +1,5 @@
 {
-  "_doc": "Ship names by catalogue type (M10-T21): every hull of a type in the lists below is given one of its names, in order, with its faction's prefix; a type with no list keeps its role's name. Omegas carry Greek names, mythological and historical (the show's Agamemnon); Novas the names of generals and admirals (the show's Schwarzkopf); Asimov-class liners science-fiction authors (the show's Asimov first, then the show's Callisto, the one exception, M10-T53, Q88), whose place in the list picks their band livery (Q86). Add a list per class; ShipNames reads the file.",
+  "_doc": "Ship names by catalogue type (M10-T21): every hull of a type in the lists below is given one of its names, in order, with its faction's prefix; a type with no list keeps its role's name. Omegas carry Greek names, mythological and historical (the show's Agamemnon); Novas the names of generals and admirals (the show's Schwarzkopf); Asimov-class liners science-fiction authors (the show's Asimov first, then the show's Callisto, the one exception, M10-T53, Q88), whose place in the list picks their band livery (Q86). Add a list per class; ShipNames reads the file. Pools (M10-T109): a type with no class list takes a free name from the first pool that lists it in `types`, else from the first whose `factions` holds its faction and whose `roles` (if given) holds its role and `except_roles` does not; `prefix` adds the faction's prefix. A pool name that is also in a class list is skipped, and no two ships in play share a name across pools. Add a pool, or a type to one, to name a new hull.",
   "prefixes": {
     "earth_alliance": "EAS"
   },
@@ -19,5 +19,104 @@
     ],
     "ea_nova": ["Schwarzkopf", "Einstein", "Bohr", "Curie", "Newton", "Galileo", "Kepler", "Copernicus", "Darwin", "Faraday", "Maxwell", "Planck", "Feynman", "Hawking", "Fermi", "Rutherford", "Tesla", "Pasteur", "Heisenberg", "Sagan"],
     "ea_asimov": ["Asimov", "Callisto", "Heinlein", "Clarke", "Bradbury", "Le Guin", "Herbert", "Verne", "Wells", "Butler", "Sturgeon", "Pohl", "Niven", "Dick", "Shelley", "Bester", "Simak", "Zelazny", "Cherryh", "Vonnegut", "Lem"]
+  },
+  "pools": {
+    "earth_civilian": {"types": ["saturn_3_freighter", "saturn_4_transport", "saturn_4_tanker", "saturn_8_transport", "saturn_8_tanker", "skylark_transport", "ea_panama", "ea_atmo_shuttle"], "prefix": false,
+      "names": [
+        "Starlight", "Moonshadow", "Sunburst", "Solar Wind", "Supernova", "Pulsar", "Quasar", "Nebula", "Singularity",
+        "Event Horizon", "Lightyear", "Parsec", "Andromeda's Reach", "Sirius", "Vega", "Altair", "Deneb", "Rigel", "Betelgeuse",
+        "Aldebaran", "Antares", "Arcturus", "Capella", "Procyon", "Fomalhaut", "Canopus", "Achernar", "Polaris", "Cassiopeia",
+        "Perseus Arm", "Cygnus", "Lyra", "Aquila", "Draconis", "Kepler", "Galileo", "Copernicus", "Huygens", "Cassini",
+        "Voyager", "Pioneer", "Mariner", "Viking", "Surveyor", "Juno", "New Horizons", "Artemis Rising", "Apollo's Chariot",
+        "Serenity", "Wayfarer", "Pathfinders' Hope", "Trailblazer", "Vanguard Prime", "Astral Wanderer", "Void Runner",
+        "Starstrider", "Slipstream", "Warpweaver", "Aegis", "Bastion", "Citadel", "Redoubt", "Bulwark", "Vanguardia II",
+        "Ironclad", "Steelheart", "Copperhead", "Nighthawk", "Shadowfax", "Stormbringer", "Dawnbreaker", "Nightfall", "Daybreak",
+        "Dusk runner", "Twilight", "Eclipse", "Corona", "Chromosphere", "Magnetar", "Gravitas", "Momentum", "Velocity", "Vector",
+        "Trajectory", "Apogee", "Perigee", "Zenithal", "Astral", "Celestial", "Empyrean", "Elysium", "Arcadia", "Shangri-La",
+        "Eldorado", "Atlantis", "Horizon's Edge", "Cutty Sark", "Thermopylae", "Flying Cloud", "Lightning",
+        "Sovereign of the Seas", "Great Republic", "Red Jacket", "Ariel", "Taeping", "Sir Lancelot", "Star of India",
+        "Falls of Clyde", "Balclutha", "Wavertree", "Elissa", "Peking", "Passat", "Pamir", "Herzogin Cecilie", "Preussen",
+        "Potosi", "Amerigo Vespucci", "Gorch Fock", "Sagres", "Statsraad Lehmkuhl", "Christian Radich", "Sørlandet",
+        "Dar Młodzieży", "Mir", "Sedov", "Kruzenshtern", "Pallada", "Bluenose", "Gertrude L. Thebaud", "Columbia",
+        "Spirit of Bermuda", "Picton Castle", "Bounty II", "Rose", "Lady Washington", "Hawaiian Chieftain", "Kalmar Nyckel",
+        "Nina", "Pinta", "Santa Maria", "San Salvador", "Victoria", "Trinidad", "Concepción", "Santiago", "São Gabriel",
+        "São Rafael", "Bérrio", "Albatross", "Petrel", "Cormorant", "Gannet", "Fulmar", "Kittiwake", "Skua", "Puffin", "Murre",
+        "Auk", "Guillemot", "Shearwater", "Storm Petrel", "Wandering Albatross", "Sooty Tern", "Arctic Tern", "Royal Tern",
+        "Osprey", "Peregrine", "Merlin", "Falcon", "Gyrfalcon", "Harrier", "Swift", "Swallow", "Martin", "Sea Eagle",
+        "White Gull", "Silver Mew", "Northern Star", "Southern Cross", "Morning Star", "Evening Star", "Guiding Star",
+        "Lone Star", "Bright Star", "Polar Star", "Sea Star", "Ocean Star", "Horizon", "Meridian", "Zenith", "Nadir", "Equinox",
+        "Solstice", "Halcyon"
+      ]},
+    "earth_military": {"factions": ["earth_alliance"], "roles": ["capital"], "prefix": true,
+      "names": [
+        "Sovereign", "Vanguard", "Enterprise", "Constitution", "Intrepid", "Indefatigable", "Reliant", "Audacious", "Defiant",
+        "Dauntless", "Valiant", "Invincible", "Illustrious", "Formidable", "Victorious", "Implacable", "Indomitable", "Renown",
+        "Repulse", "Hood", "Iron Duke", "Monarch", "Colossus", "Leviathan", "Behemoth", "Goliath", "Titan", "Argonaut",
+        "Endeavour", "Resolution", "Discovery", "Beagle", "Challenger", "Fram", "Endurance", "Terra Nova", "Nimrod", "Erebus",
+        "Terror", "Investigator", "Alert", "Rattlesnake", "Adventure", "Bounty", "Pandora", "Mayflower", "Golden Hind",
+        "Revenge", "Ark Royal", "Warspite", "Barham", "Malaya", "Queen Elizabeth", "Prince of Wales", "King George V",
+        "Duke of York", "Howe", "Anson", "Vanguardia", "Bismarck", "Tirpitz", "Scharnhorst", "Gneisenau", "Graf Spee",
+        "Prinz Eugen", "Yamato", "Musashi", "Shinano", "Kongō", "Hiei", "Kirishima", "Haruna", "Nagato", "Mutsu", "Akagi",
+        "Kaga", "Shōkaku", "Zuikaku", "Saratoga", "Lexington", "Yorktown", "Hornet", "Wasp", "Ranger", "Missouri", "Iowa",
+        "Washington", "Dakota", "Lakota", "Indiana", "Alabama", "Constellation", "President", "Chesapeake"
+      ]},
+    "narn": {"factions": ["narn"], "except_roles": ["fighter"], "prefix": false,
+      "names": [
+        "G'Varn", "G'Tosh", "G'Nok", "G'Rath", "G'Morn", "G'Kael", "G'Dren", "G'Thar", "G'Vash", "G'Korr", "G'Zul", "G'Taan",
+        "G'Renn", "G'Brenn", "G'Valen", "G'Kresh", "G'Torr", "G'Marek", "G'Vok", "G'Shaan", "Na'Vek", "Na'Korr", "Na'Shat",
+        "Na'Grel", "Na'Thok", "Na'Varr", "Na'Jeth", "Na'Rosh", "Na'Kael", "Na'Dorn", "Na'Trell", "Na'Zhar", "Na'Besh", "Na'Kurn",
+        "Na'Vosh", "Na'Marn", "Na'Gath", "Na'Soren", "Na'Thal", "Na'Kresh", "Ta'Vok", "Ta'Grel", "Ta'Nosh", "Ta'Korr", "Ta'Marn",
+        "Ta'Reth", "Ta'Zul", "Ta'Dren", "Ta'Kesh", "Ta'Varn", "Ta'Borr", "Ta'Shat", "Ta'Gath", "Ta'Jorr", "Ta'Nekk", "Ko'Varn",
+        "Ko'Trell", "Ko'Nosh", "Ko'Gath", "Ko'Marn", "Ko'Reth", "Ko'Zhar", "Ko'Besh", "Ka'Toth", "Ka'Vek", "Ka'Dorn", "Ka'Rosh",
+        "Ka'Morn", "Ka'Grel", "Ka'Thal", "Mi'Toth", "Mi'Korr", "Mi'Varn", "Mi'Grel", "Mi'Shat", "Du'Vek", "Du'Kaar", "Du'Nosh",
+        "Du'Thar", "Du'Marn", "Sho'Karr", "Sho'Varn", "Sho'Trell", "Sho'Gath", "Sho'Nekk", "N'Vek", "N'Toth", "N'Korr", "N'Gath",
+        "N'Rosh", "V'Kaar", "V'Tosh", "V'Nok", "V'Dren", "V'Marn", "Koshak", "Torgath", "Varek", "Drakosh", "Morath"
+      ]},
+    "centauri": {"factions": ["centauri"], "except_roles": ["fighter"], "prefix": false,
+      "names": [
+        "Cartagia", "Turhan", "Refa", "Timov", "Mariel", "Daggair", "Adira Tyree", "Carn Mollari", "Urza Jaddo", "Malachi",
+        "Elric", "Antono Refa", "Milo Virini", "Shiv'kala", "Durla", "Valerius", "Kiro", "Senna Refa", "Centauri Prime",
+        "Morgrath", "Vintari", "Jaddo", "Cotto", "Mollari", "Virini", "Tyree", "Tavari", "Varen", "Corian", "Darian", "Lucian",
+        "Cassian", "Aurelius", "Octavius", "Severus", "Valerian", "Tullius", "Fabius", "Vespera", "Lavinia", "Octavia",
+        "Aurelia", "Valeria", "Cassia", "Tullia", "Fabia", "Livia", "Drusilla", "Seraphina", "Celestia", "Bellatrix", "Solaria",
+        "Lunaria", "Astrea", "Lyra", "Vesper", "Solon", "Orin", "Tarquin", "Marius", "Sulla", "Crassus", "Pompey", "Cato",
+        "Brutus", "Cassius", "Decimus", "Quintus", "Sextus", "Septimus", "Nonus", "Decima", "Varia", "Maro", "Varro", "Flaccus",
+        "Naso", "Cicero", "Seneca", "Pliny", "Tacitus", "Livy", "Suetonius", "Sallust", "Nepos", "Ovid", "Virgil", "Horace"
+      ]},
+    "minbari": {"factions": ["minbari"], "except_roles": ["fighter"], "prefix": false,
+      "names": [
+        "Talenn", "Velenn", "Sarenn", "Kaelenn", "Thalenn", "Varenn", "Malenn", "Darenn", "Jalenn", "Corinn", "Alenn", "Eliann",
+        "Sorinn", "Tarenn", "Valennar", "Durenn", "Merenn", "Nerenn", "Halenn", "Belenn", "Teshann", "Leshann", "Deshann",
+        "Reshann", "Keshann", "Veshann", "Neshann", "Shalar", "Shalin", "Shalor", "Shalenn", "Shathar", "Shavenn", "Shador",
+        "Sharath", "Tishar", "Tinash", "Torin", "Toral", "Toren", "Torath", "Torvenn", "Morath", "Morvenn", "Morlin", "Moresh",
+        "Moriel", "Dralenn", "Drashar", "Draven", "Dralor", "Drelinn", "Ingar", "Ingor", "Ingal", "Ingash", "Delar", "Delor",
+        "Delash", "Delin", "Lenar", "Lenor", "Lenash", "Lenth", "Dukhann", "Dukhor", "Dukhal", "Kalenn", "Kalor", "Kalash",
+        "Kalin", "Brannor", "Brannal", "Branneth", "Branash", "Ashar", "Ashor", "Ashal", "Ashenn", "Coplar", "Coplen", "Rathen",
+        "Rathor", "Rathal", "Rathinn", "Hedral", "Hedror", "Hedrenn", "Valeth", "Valen'ar", "Shaal'ar", "Shaal'enn", "Anla'rin",
+        "Anla'thor", "Entil'ar", "Entil'enn", "Nial'ar", "Nial'enn", "Morshinn", "Tishann"
+      ]},
+    "drazi": {"factions": ["drazi"], "except_roles": ["fighter"], "prefix": false,
+      "names": [
+        "Vizak", "Krazak", "Vornak", "Drazak", "Gornak", "Torvak", "Zarnak", "Kragash", "Vorgash", "Dorgash", "Torgash",
+        "Zargash", "Skarnak", "Skorgash", "Dravak", "Gravak", "Kravak", "Vrakash", "Drokash", "Grokash", "Trokash", "Zrokash",
+        "Vezak", "Kezak", "Trezak", "Drezak", "Grezak", "Zevak", "Kevak", "Trevak", "Drevak", "Grevak", "Voshak", "Koshak",
+        "Troshak", "Droshak", "Groshak", "Zroshak", "Vurnak", "Kurnak", "Turnak", "Durnak", "Gurnak", "Zurnak", "Kragor",
+        "Vragor", "Dragor", "Tragor", "Gragor", "Zragor", "Varkon", "Karkon", "Tarkon", "Darkon", "Garkon", "Zarkon", "Vashak",
+        "Kashak", "Tashak", "Dashak", "Gashak", "Zashak", "Vrok", "Krok", "Drok", "Trok", "Grok", "Zrok", "Skar", "Skorn",
+        "Skrag", "Skraz", "Vraz", "Kraz", "Draz", "Traz", "Graz", "Zraz", "Vorn", "Korn", "Dorn", "Torn", "Gorn", "Zorn", "Vash",
+        "Kash", "Dash", "Tash", "Gash", "Zash", "Krag", "Vrag", "Drag", "Trag", "Grag", "Zrag", "Vek", "Krek", "Drek", "Trek"
+      ]},
+    "brakiri": {"factions": ["brakiri"], "except_roles": ["fighter"], "prefix": false,
+      "names": [
+        "Lethki", "Hathki", "Kathki", "Rathki", "Mathki", "Sathki", "Vathki", "Lathki", "Kethki", "Methki", "Sethki", "Vethki",
+        "Kavoki", "Ravoki", "Mavoki", "Savoki", "Tavoki", "Lavoki", "Navoki", "Shakiri", "Makiri", "Rakiri", "Lakiri", "Takiri",
+        "Vakiri", "Nakiri", "Kakiri", "Trokados", "Krokados", "Vrokados", "Mrokados", "Srokados", "Lrokados", "Kalori", "Malori",
+        "Ralori", "Talori", "Valori", "Salori", "Nalori", "Halori", "Brakal", "Trakal", "Krakal", "Vrakal", "Mrakal", "Srakal",
+        "Lrakal", "Kirova", "Mirova", "Rirova", "Tirova", "Virova", "Sirova", "Lirova", "Nirova", "Halika", "Malika", "Ralika",
+        "Talika", "Valika", "Salika", "Lalika", "Nalika", "Korian", "Morian", "Rorian", "Torian", "Vorian", "Sorian", "Lorian",
+        "Norian", "Brakion", "Trakion", "Krakion", "Vrakion", "Mrakion", "Srakion", "Lrakion", "Kelani", "Melani", "Relani",
+        "Telani", "Velani", "Selani", "Lelani", "Nelani", "Kavari", "Mavari", "Ravari", "Tavari", "Vavari", "Savari", "Lavari",
+        "Navari", "Brakis", "Trakis"
+      ]}
   }
 }

@@ -275,6 +275,13 @@ func next_name(prefix: String = NAME_PREFIX, first: int = 1) -> String:
 	return "%s %d" % [prefix, n]
 
 
+## The name a new ship of `type` flies under: a free one from its faction's list (M10-T109, `ShipNames.free_name`), picked by
+## `seed_value`, or `<fallback> <n>` (`next_name`) when its type draws from no list.
+func name_for(type: StringName, seed_value: int, fallback: String = NAME_PREFIX, first: int = 1) -> String:
+	var named: String = ShipNames.free_name(type, ShipCatalog.data().faction(type), seed_value, ShipNames.names_in_play(get_tree()))
+	return named if not named.is_empty() else next_name(fallback, first)
+
+
 # --- internals ---------------------------------------------------------------------------------------------------
 
 

@@ -261,12 +261,15 @@ func _spawn(type_text: StringName, ahead_m: float) -> ConsoleResult:
 		return ConsoleResult.failure("capital spawn: no player to place it by")
 	_spawned += 1
 	var faction: StringName = StringName(parts[1]) if parts.size() > 1 else ShipCatalog.data().faction(type)
-	# A class with a name list gives its ships their names (the Omegas' Greek ones); the rest are numbered by type.
+	# A class with a name list gives its ships their names (the Omegas' Greek ones); others take a free one from their faction's
+	# list (M10-T109); the rest are numbered by type.
 	var label: String = ShipNames.pick(type, faction, _named.get(type, 0))
+	if not label.is_empty():
+		_named[type] = int(_named.get(type, 0)) + 1
+	else:
+		label = ShipNames.free_name(type, faction, hash(["capital spawn", _spawned]), ShipNames.names_in_play(flight.get_tree()))
 	if label.is_empty():
 		label = "%s %d" % [String(type).to_upper().replace("_", " "), _spawned]
-	else:
-		_named[type] = int(_named.get(type, 0)) + 1
 	var ship: CapitalShip = CapitalShip.create(type, faction, label, player.ship.linear_velocity)
 	if ship == null:
 		return ConsoleResult.failure("capital spawn: %s is not generated (scripts/gen_assets.sh, then import)" % type)

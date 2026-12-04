@@ -1,0 +1,11 @@
+{"scenario_id": "ship_names_row", "description": "Test fixture (M10-T109): unnamed spawns of named and unnamed types, parked in a row, to read the names they are given.", "system_id": "local",
+ "anchor": {"place": "babylon5", "at": [5500, -1200, -6000]}, "epoch": 540148,
+ "player": {"position": [0, 0, 0], "forward": [0, 0, -1]},
+ "pools": {"saturn_3_freighter": 2, "skylark_transport": 1, "narn_transport": 1, "centauri_brezebel": 1, "raider_fighter": 1},
+ "spawns": [
+   {"type": "saturn_3_freighter", "anchor": "origin", "offset": [-600, 0, -1800], "forward": [1, 0, 0], "behaviour": {"type": "idle", "hold": true}},
+   {"type": "saturn_3_freighter", "anchor": "origin", "offset": [-200, 0, -1800], "forward": [1, 0, 0], "behaviour": {"type": "idle", "hold": true}},
+   {"type": "skylark_transport", "anchor": "origin", "offset": [200, 0, -1800], "forward": [1, 0, 0], "behaviour": {"type": "idle", "hold": true}},
+   {"type": "narn_transport", "anchor": "origin", "offset": [600, 0, -1800], "forward": [1, 0, 0], "behaviour": {"type": "idle", "hold": true}},
+   {"type": "centauri_brezebel", "anchor": "origin", "offset": [1000, 0, -1800], "forward": [1, 0, 0], "behaviour": {"type": "idle", "hold": true}},
+   {"type": "raider_fighter", "anchor": "origin", "offset": [0, 600, -3000], "forward": [0, 0, 1], "behaviour": {"type": "idle", "hold": true}}]}

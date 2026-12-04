@@ -151,7 +151,8 @@ func send_craft(dock: ShipDock, type: StringName = SEND_TYPE, port: int = -1, wh
 	var out: Vector3 = dock.ports.outs[index]
 	# Off the collar's lane, to one side, so its first leg is seen as an approach.
 	var at: Vector3 = hull * (dock.ports.positions[index] + out * SEND_OUT_M + dock.ports.ups[index].cross(out) * 0.4 * SEND_OUT_M)
-	var label: String = pool.next_name(ShipCatalog.entry_text(type, "callsign").capitalize() if not ShipCatalog.entry_text(type, "callsign").is_empty() else "Shuttle")
+	var label: String = pool.name_for(type, hash([String(dock.ship.name), "dock name", sent]),
+			ShipCatalog.entry_text(type, "callsign").capitalize() if not ShipCatalog.entry_text(type, "callsign").is_empty() else "Shuttle")
 	var made: Dictionary = BrainFactory.from_behaviour({"type": "idle", "hold": false}, world.to_universe(at), hash([label, sent]))
 	var combatant: Combatant = pool.acquire(label, world.to_universe(at), Basis.looking_at(hull.basis * -out, hull.basis.y),
 			dock.ship.linear_velocity, made["brain"] as PilotBrain, type) if bool(made.get("ok", false)) else null

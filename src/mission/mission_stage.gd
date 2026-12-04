@@ -257,7 +257,7 @@ func spawn(entry: Dictionary) -> Combatant:
 	var ship_name: String = String(entry["name"])
 	if ship_name.is_empty():
 		ship_name = ships.next_name(ShipPool.ALLY_NAME_PREFIX, ShipPool.ALLY_FIRST_NUMBER) if type == ShipPool.ALLY_TYPE \
-				else ships.next_name()
+				else ships.name_for(type, hash([seed_value, "mission name", entry["offset"]]))
 	var made: Dictionary = BrainFactory.from_behaviour(entry["behaviour"], anchor, hash([ship_name, seed_value]))
 	if not bool(made["ok"]):
 		push_error("Mission: spawn %s: %s" % [ship_name, made["error"]])
@@ -322,7 +322,7 @@ func spawn_through_gate(entry: Dictionary) -> String:
 	var ship_name: String = String(entry["name"])
 	if ship_name.is_empty():
 		ship_name = ships.next_name(ShipPool.ALLY_NAME_PREFIX, ShipPool.ALLY_FIRST_NUMBER) if type == ShipPool.ALLY_TYPE \
-				else ships.next_name()
+				else ships.name_for(type, hash([seed_value, "mission name", entry["offset"]]))
 	var made: Dictionary = BrainFactory.from_behaviour(entry["behaviour"], world.to_universe(gate.global_position),
 			hash([ship_name, seed_value]))
 	if not bool(made["ok"]):

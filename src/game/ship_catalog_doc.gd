@@ -63,8 +63,8 @@ static func render(p_rows: Array[Dictionary]) -> String:
 		"may draw a civilian (`no`: only a mission that names it places it; `traffic`: the traffic and encounters of a scenario",
 		"that pools it, never a mission's `random_civilian`). `docking`: `tunnel` (the main docking bay) or",
 		"`cargo_bay`. `look_sheet`: what `sheet <asset>` parks. `name`: the target preview's class line. `callsign`: a",
-		"civilian's radio name. `wing`: it flies in a Starfury wing (Q120); the player leads a wing only in such a hull, and",
-		"a wing that holds one takes no other kind.", ""])
+		"civilian's radio name when no list in `data/ships/names.json` names its type (M10-T109). `wing`: it flies in a",
+		"Starfury wing (Q120); the player leads a wing only in such a hull, and a wing that holds one takes no other kind.", ""])
 	lines.append_array(_table(p_rows, FLAG_COLUMNS, FLAG_COLUMNS))
 	return "\n".join(lines) + "\n"
 
