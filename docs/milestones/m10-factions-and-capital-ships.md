@@ -3645,14 +3645,15 @@ On top of it:
   maintenance bots, construction tender or crew shuttles, and not the Asimov liners (already named, T53).
 - **Work:**
   - The maintainer's list goes into `data/ships/names.json` as one shared Earth civilian pool, in the order given, every
-  name kept as written (accents, apostrophes). It holds names that also name a hull (Kestrel, Nova, Centauri): they stay.
+  name kept as written (accents, apostrophes) but with no navy prefix (HMS Rose is Rose; maintainer, 2026-12-04). Names that
+  match a ship class or race are dropped from the list (Nova, Orion, Centauri, Chronos, Kestrel).
   - Each spawn of those types takes a free name from the pool (`ShipNames`), picked by a seeded per-entity hash, never one in
     use; the class shows beside it where the HUD shows a class (`Saturn 4 transport`). Station traffic, encounters, the
     cargo-bay cycle and console spawns all use it (`EncounterDirector.civilian_callsign`, `StationTraffic`).
   - **Military (maintainer, 2026-12-04):** a second list, Earth military ships, names every Earth Alliance military hull whose
     type has no list of its own in `names.json` (today only the test cruiser; later classes such as new frigates join on their
     own). Hyperions, Omegas and Novas keep their class lists. A name already in a class list (Lexington, a Hyperion's) is
-    skipped, so two ships never share one. Military names take the faction prefix (`EAS`) as the class lists do; civilian
+    skipped, so two ships never share one. Victory and Dreadnought are dropped as class names (maintainer, 2026-12-04). Military names take the faction prefix (`EAS`) as the class lists do; civilian
     names do not.
   - Comms, the target box and the console's state read the name; console commands that take a ship name accept it.
   - Update `info.md` and the catalogue docs where they show a civilian callsign.
