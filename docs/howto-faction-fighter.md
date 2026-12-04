@@ -103,6 +103,11 @@ reversed Sky Serpent (Q112).
 7. **Balance against F1** at time scale 1 with `tools/balance/tune_fight.gd` (below).
 8. **Tier term fit** (`tier_hit_scale`) with `tools/balance/tier_fit.gd` (below).
 9. **Budgets and video memory** (Q38: 40 000 triangles; the half-size low set; video memory from `scripts/model_sheet.sh`).
+   **Spend triangles where curvature shows** (the maintainer, 2026-12-04): canopies, intakes, nozzles and bells, drums, domes,
+   rims and round silhouette edges get enough sides to read round in the cockpit-distance close-up, smooth-shaded; flat
+   panels, plates and boxes stay lean. A reduction pass takes triangles from flat and hidden faces first, never from a curve
+   the eye reads. Why: the section scores measure outline, not smoothness (the Saturns' 12-sided dish passed every score and
+   looked worse than the old round one, M10-T97).
 10. **Docs:** the `docs/assets-fighters.md` section and the milestone's Done notes. The row stays `in progress`.
 11. **Fly it in free flight** (M10-T98, Q116). Add one line for it to `FreeFlightShips.SHIPS` (`src/game/free_flight_ships.gd`:
     its catalogue type and the menu name, in its faction's place in the ship line-up's order, after that faction's civilians:
@@ -141,7 +146,7 @@ reversed Sky Serpent (Q112).
   a mesh of overlapping shells needs its mass from the showing skin (`visible_area`), not every shell's area; give small
   fittings one atlas chart each, or the packer fails on thousands of one-face charts.
 - **Sample evenly and the count balloons.** A table read at even steps and fixed heights spends most of its triangles on straight
-  runs and flat sides: T93's Sky Serpent had 34 748, and T94's thinning brought it to 14 658 with the sections within 0.007. Do not
+  runs and flat sides (thin those, not the curves; step 9): T93's Sky Serpent had 34 748, and T94's thinning brought it to 14 658 with the sections within 0.007. Do not
   delete faces buried inside another shell: an open shell leaks through the section fill (a fuselage section fell from 0.92 to
   0.82); thin through the buried part instead. The lean skin is a little smaller (chords cut inside curves), so take the mass from
   the full table, or the 100 kg rounding can flip it.
