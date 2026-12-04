@@ -68,6 +68,24 @@ func test_a_ship_lined_up_with_the_mouth_carries_its_speed_to_the_run_in() -> vo
 	assert_eq(GateAutopilot.line_up_arrival(Vector3(600.0, 0.0, -9000.0), inbound, departure, forward), GateAutopilot.LINE_UP_MPS)
 
 
+# Q135: the gate's shots start on the run-in's straight final run: near the axis, heading in, nose along it and done turning
+# (a ship sliding back onto the axis with its nose on the burn counts).
+func test_the_final_run_is_near_the_axis_heading_in_and_done_turning() -> void:
+	var departure := Vector3(0.0, 0.0, -1500.0)
+	var forward := Vector3.BACK
+	var at := Vector3(40.0, 0.0, -1400.0)
+	var sliding := Vector3(-45.0, 0.0, 90.0)
+	var nose: Vector3 = forward.rotated(Vector3.UP, deg_to_rad(20.0))
+	assert_true(GateAutopilot.on_final_run(at, Vector3(0.0, 0.0, 250.0), forward, 0.0, departure, forward), "straight in")
+	assert_true(GateAutopilot.on_final_run(at, sliding, nose, 0.05, departure, forward), "sliding onto the axis, nose on the burn")
+	assert_true(GateAutopilot.on_final_run(at, Vector3.ZERO, forward, 0.0, departure, forward), "at rest, nose in")
+	assert_false(GateAutopilot.on_final_run(at, sliding, nose, 0.5, departure, forward), "still turning")
+	assert_false(GateAutopilot.on_final_run(at, sliding, forward.rotated(Vector3.UP, deg_to_rad(45.0)), 0.0, departure, forward),
+			"nose across the axis")
+	assert_false(GateAutopilot.on_final_run(Vector3(300.0, 0.0, -1400.0), sliding, forward, 0.0, departure, forward), "off the axis")
+	assert_false(GateAutopilot.on_final_run(at, Vector3(0.0, 0.0, -30.0), forward, 0.0, departure, forward), "backing away")
+
+
 func test_the_line_up_brakes_from_any_speed_and_lets_a_lined_up_ship_arrive_at_the_run_in() -> void:
 	var cap := ShipCapability.new()
 	cap.a_main = 30.0

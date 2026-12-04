@@ -29,6 +29,10 @@ const FACE_DV_MPS: float = 30.0
 ## Lined up with the mouth (M8-T18): out in front of the departure point, within this of the axis, heading in within this angle.
 const LINED_UP_RADIUS_M: float = 150.0
 const LINED_UP_DEG: float = 15.0
+## On the final run (Q135) the nose is within this of the axis, degrees, and the ship turns no faster than this, rad/s: the run-in
+## flies its nose on the burn, so a ship sliding back onto the axis holds its nose up to about 25 degrees off it.
+const FINAL_RUN_DEG: float = 30.0
+const FINAL_RUN_TURN_RAD_S: float = 0.1
 ## The arrival's prediction steps the run-in this finely, s, and gives up past this (the run-in's own timeout).
 const PREDICT_STEP_S: float = 1.0 / 30.0
 const PREDICT_LIMIT_S: float = 45.0
@@ -57,6 +61,18 @@ static func lined_up(local: Vector3, local_velocity: Vector3, departure: Vector3
 		return false
 	var speed: float = local_velocity.length()
 	return speed > LINE_UP_MPS and local_velocity.dot(forward) >= speed * cos(deg_to_rad(LINED_UP_DEG))
+
+
+## Whether the run-in has the ship on its straight final run into the mouth (Q135: the gate's shots film only that): near the axis
+## through `departure` along `forward`, heading in, its nose `nose` within `FINAL_RUN_DEG` of the axis and done turning
+## (`turn_rad_s`, its rate of turn). It may still slide onto the axis: the run-in flies its nose on the burn, not on the course. All
+## gate-local, the velocity against the gate's rest.
+static func on_final_run(local: Vector3, local_velocity: Vector3, nose: Vector3, turn_rad_s: float, departure: Vector3,
+		forward: Vector3) -> bool:
+	var rel: Vector3 = local - departure
+	if (rel - forward * rel.dot(forward)).length() > LINED_UP_RADIUS_M or local_velocity.dot(forward) < 0.0:
+		return false
+	return turn_rad_s <= FINAL_RUN_TURN_RAD_S and not nose.is_zero_approx() and nose.angle_to(forward) <= deg_to_rad(FINAL_RUN_DEG)
 
 
 ## The speed the line-up arrives at the departure point with: the run-in's for a lined-up ship (no stop on the way), else the

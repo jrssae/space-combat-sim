@@ -19,7 +19,7 @@ const STATE_NAMES: Array[String] = ["idle", "line_up", "run_in", "flash", "away"
 
 ## Events for the host, at most a few per tick, in order.
 const EV_START: StringName = &"start"  # lock the controls, assist on
-const EV_RUN_IN: StringName = &"run_in"  # tell the gate a departure is coming, start the departure shot
+const EV_RUN_IN: StringName = &"run_in"  # tell the gate a departure is coming; its shots wait for the final run (Q135)
 const EV_THROUGH: StringName = &"through"  # hide the ship, close the departure
 const EV_HOLD: StringName = &"hold"  # the vortex waits for following wingmen: the camera goes outside on the gate
 const EV_HOLD_END: StringName = &"hold_end"  # the last is through (or the hold was called off): on to the black

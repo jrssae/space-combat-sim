@@ -460,7 +460,9 @@ button held (`InputAdapter.autopilot_look`, `AutopilotLook`): the resting view i
 (`Main.autopilot_look_point`, each host's `autopilot_look_point`), the chase camera orbiting the ship to look past it and the
 cockpit head turning toward it within 135° / 80°, following as both move; once the pilot turns it the view stays put; a press of
 L3 or R3 (middle mouse or X, `UiCommand.look_reset`) puts it back on the destination and neither brakes nor aborts. Shots play as
-before; a shot or a change of view starts the pilot's camera on the destination again, and the hand-back eases it to the nose. The debug overlay is F3
+before, but only on the docking bay's lane and the gate's straight final run (Q135): the free look has the way to the lane, the
+gate's turn and line-up and, leaving the bay, the way out past the mouth. A shot or a change of view starts the pilot's camera on
+the destination again, and the hand-back eases it to the nose. The debug overlay is F3
 only. The mouse flies (its speed, smoothed over a few ticks, is the pitch and yaw rate command; `settings.mouse_full_rate_px_s`),
 mouse 1 fires, mouse 2 is the tap-or-hold target button, the wheel steps through the targets, the middle button is free look.
 The mouse is captured while flying and freed by holding Alt, the console, the pause or a lost window focus
@@ -5634,10 +5636,14 @@ At 1 000 km (GPU): the gate 23 draw calls, 145 fps (the display's cap), 379 MB; 
   300 m/s (`GateJump.RUN_IN_ENTRY_MAX_MPS`): a faster ship passes the point, turns and comes back round the arms as M7-T28's does,
   and the line-up's limit grows with the speed at the request (`GateJump.line_up_timeout_for`). The departure shot's keys come from
   the predicted arrival at the mouth (`GateAutopilot.predicted_arrival_s` flies the run-in's pacing from the ship's speed, no sooner
-  than the vortex opens; `departure_shot_keys` closes in 2 s before it); `gate.run_in_eta_s` shows it.
+  than the vortex opens; `departure_shot_keys` closes in 2 s before it); `gate.run_in_eta_s` shows it, `gate.shot_eta_s` the
+  prediction the takes are cut from once they start on the final run (Q135).
 - **Camera takes and the jump's beats (M8-T29, maintainer and a show-likeness review, 2026-11-19).** The jump is cut into short
   takes from pools in `data/jump/gate_shots.json` (`GateShotPool`, pure; `GateShotDirector`, the glue `JumpgateHost` drives):
-  approach takes until 3.5 s before the predicted arrival at the mouth (T18), mouth takes to the ring (a take tagged `entry` holds
+  approach takes from the run-in's straight final run (Q135, `GateAutopilot.on_final_run`: within 150 m of the axis, heading in,
+  the nose within 30 degrees of it and turning slower than 0.1 rad/s, since the run-in flies its nose on the burn; a run that never
+  straightens gets its takes 3.5 s out; before it, through the turn and the line-up, the pilot's free look, M10-T110) until 3.5 s
+  before the predicted arrival at the mouth (T18), mouth takes to the ring (a take tagged `entry` holds
   the entry, one tagged `before` never runs past it), then on the way back `arrival_open` takes (one tagged `after` waits 1.5 s for
   the blue vortex) and `arrival_out` takes from the moment the ship comes out of the ring until control returns. Each take is
   picked at random per jump (seeded, the session's sim time in the seed), never the same twice in a row, never the last jump's
@@ -7029,19 +7035,22 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
 - **Camera variety and the roll match (M8-T31, maintainer and a show-likeness review, 2026-11-19).** The player's docking is cut
   into short takes from `data/station/docking_shots.json` by the shared `ShotPool` and `ShotSequencer` (`src/camera/`: stages that
   last as long as the action, each take held to its longest, a new stage once the take on screen has had its second, a feature
-  take its 2.5 s; seeded per visit, never the same take twice in a row, never the last visit's opening): `approach`, `lane`, `roll`,
-  `entry`, `wait`. A take must keep its camera 12 m off the station's hull with the ship in sight (`_take_clear`, physics
+  take its 2.5 s; seeded per visit, never the same take twice in a row, never the last visit's opening): `lane`, `roll`,
+  `entry`, `wait`. They start as the ship takes the lane (Q135: the autopilot's jog to it is the pilot's free look, M10-T110; the
+  `approach` takes went), and stop again if it is pushed off the lane. A take must keep its camera 12 m off the station's hull
+  with the ship in sight (`_take_clear`, physics
   queries per pick); the actors are `player`, `bay` (the mouth, station frame) and `drum` (the mouth turning with the drum). The
   Fury carries the shared `CinematicKeyLight`; `stop_shots()` aborts the takes in one call. The autopilot holds the Fury 300 m
   short of the mouth (`ROLL_GATE_M`) and only there turns it with the drum: `DockAutopilot.roll_with` feeds the drum's turn forward
   about the nose and rolls it onto the nearest of the bay's four square sides at no more than 0.4 rad/s, so the match is seen; it
   goes on in once `rolls_with` has held for 0.5 s and it has waited at least 3.5 s, and keeps turning with the drum down the tunnel.
 - **The departure's shots (M10-T100, Q124).** A hull that leaves by the docking bay (`UNDOCK`: free flight's start, or a relaunch
-  after docking) is filmed from the same pool and sequencer in three more stages: `undock` while it lies in the void and comes
+  after docking) is filmed from the same pool and sequencer in two more stages: `undock` while it lies in the void and comes
   up to the opening inner doors (the doors from the tunnel, the sphere from outside: no camera in the void, §21), `exit` once its
-  origin is past the doors' plane, `away` once its stern is out of the mouth. They
-  run to the hand-over 300 m out, where `_drop`'s `stop_shots()` gives the pilot the camera back; the shot skip (A or Start) jumps
-  to the hand-over as before (`skip`, `_undock_done`). The new-angle rule holds across them (§21, "No same angle after a cut"):
+  origin is past the doors' plane, until its stern is out of the mouth. There, once the take on screen has had its second
+  (`ShotSequencer.take_held`), `stop_shots()` gives the camera to the pilot's free look, aimed out along the lane, until the
+  hand-over 300 m out (Q135; the `away` takes went); the shot skip (A or Start) jumps to the hand-over as before (`skip`,
+  `_undock_done`). The new-angle rule holds across them (§21, "No same angle after a cut"):
   `test_shot_sequencer` flies them on its stand-in lane over many seeds, `test_launch_by_hull` checks four departures' logged cuts.
 
 ### 21.2 Flights of three and the hold-fire orders (D85, T19)

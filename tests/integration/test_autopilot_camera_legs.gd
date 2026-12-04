@@ -2,7 +2,8 @@ extends GutTest
 ## A free camera under every autopilot that flies the player (M10-T110, Q133), on the real main scene: the docking bay's approach
 ## and departure, the cargo visit, the jumpgate run and docking at a ship. On the pilot's own camera (no shot playing) the right
 ## stick looks with no button held and the default view rests on the leg's destination; L3 and R3 put it back there without
-## braking or ending the leg; the hand-back returns the camera to normal flight.
+## braking or ending the leg; the hand-back returns the camera to normal flight. Q135: the docking bay's jog to its lane, its way
+## out past the mouth and the gate's line-up are on that camera, the shots only on the lane and on the gate's final run.
 
 const DT: float = 1.0 / 60.0
 const SPEED_UP: float = 8.0
@@ -137,7 +138,7 @@ func test_the_docking_bay_approach_looks_at_the_mouth_and_resets_without_braking
 		pending("the babylon5_station asset is not generated")
 		return
 	assert_eq(main.docking.start_player(), "")
-	main.docking.stop_shots()  # shots skipped: the stretch is on the pilot's camera
+	assert_false(main.camera_rig.is_playing_shot(), "no shot on the way to the lane (Q135)")
 	await _settle()
 	var mouth: Vector3 = main.far_props.station.global_transform * main.docking.plan.mouth
 	assert_lt((main.autopilot_look_point() as Vector3).distance_to(mouth), 1.0, "the destination is the bay's mouth")
@@ -157,11 +158,13 @@ func test_the_docking_bay_departure_looks_out_along_the_lane() -> void:
 		pending("the babylon5_station asset is not generated")
 		return
 	_fast()
-	var undocking: bool = await _until(func() -> bool: return main.docking.player_visit() != null \
-			and main.docking.player_visit().state == DockVisit.State.UNDOCK, roundi(30.0 / DT * SPEED_UP))
+	# Q135: the departure's shots end once its stern is out of the mouth; the pilot's free look has the rest of the way out.
+	var cleared: bool = await _until(func() -> bool: return main.docking.player_visit() != null \
+			and main.docking.player_visit().state == DockVisit.State.UNDOCK and not main.camera_rig.is_playing_shot(),
+			roundi(60.0 / DT * SPEED_UP))
 	_normal()
-	assert_true(undocking, "flying out of the bay")
-	_skip_shots = main.docking.stop_shots
+	assert_true(cleared, "out of the mouth, its shots over")
+	assert_false(main.docking.shots.sequence().is_empty(), "the shots filmed it out of the bay")
 	await _settle()
 	var out: Vector3 = ((main.autopilot_look_point() as Vector3) - main.ship.global_position).normalized()
 	assert_gt(out.dot(-main.docking.lane_axis()), 0.95, "the destination is out along the lane")
@@ -204,6 +207,51 @@ func test_the_jumpgate_run_looks_at_the_gate() -> void:
 	assert_lt(_off_aim_deg(), AIM_TOL_DEG, "the camera looks past the ship at the gate")
 	await _press_reset_and_look(func() -> bool: return main.gates.jump.is_active())
 	gut.p("gate run: %s, %.1f s to the mouth predicted" % [main.gates.jump.state_name(), main.gates.run_in_eta_s])
+
+
+# Q135: asked from beside the axis with the nose across it, the jump turns and lines up on the pilot's free look; its shots start
+# only once the run-in has the ship on its straight final run.
+func test_the_gate_shots_wait_for_the_final_run() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH)
+	var gate: Jumpgate = main.gates.gate()
+	if gate == null:
+		pending("no jumpgate in free flight")
+		return
+	assert_true(main.gates._cmd_gate({&"action": &"approach", &"option": "1.9"}).ok)
+	await _ticks(3)
+	var side: Vector3 = gate.global_basis.x
+	main.ship.reset_to(Transform3D(Basis.looking_at(side, gate.global_basis.y), main.ship.global_position + side * 500.0))
+	await _ticks(3)
+	assert_eq(main.gates.start_jump(gate), "")
+	var forward: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
+	var seen: Dictionary = {"line_up_shots": 0, "free_look": 0, "first": {}}
+	_fast()
+	var filmed: bool = await _until(func() -> bool:
+		var filming: bool = main.camera_rig.is_playing_shot()
+		if main.gates.jump.state == GateJump.State.LINE_UP:
+			seen["line_up_shots"] = int(seen["line_up_shots"]) + int(filming)
+		if not filming and main.adapter.autopilot_look:
+			seen["free_look"] = int(seen["free_look"]) + 1
+		if filming:
+			var local: Vector3 = gate.local_of(main.ship.global_position)
+			var rel: Vector3 = local - gate.departure_point
+			seen["first"] = {"state": main.gates.jump.state_name(), "nose_deg": rad_to_deg((-main.ship.global_basis.z).angle_to(forward)),
+					"off_axis_m": (rel - gate.departure_forward * rel.dot(gate.departure_forward)).length(),
+					"turn_rad_s": main.ship.angular_velocity.length(), "eta_s": main.gates.shot_eta_s,
+					"slot": String(main.gates.shots.played[0]["slot"])}
+		return filming, roundi(60.0 / DT * SPEED_UP))
+	_normal()
+	assert_true(filmed, "the run-in's shots started (%s)" % main.gates.jump.state_name())
+	var first: Dictionary = seen["first"]
+	gut.p("first gate shot: %s" % first)
+	assert_eq(int(seen["line_up_shots"]), 0, "no shot while it lines up")
+	assert_gt(int(seen["free_look"]), 120, "the pilot's free look has the turn and the line-up")
+	assert_eq(first.get("state"), "run_in", "the shots start on the run-in")
+	assert_lt(float(first.get("nose_deg", 180.0)), GateAutopilot.FINAL_RUN_DEG + 1.0, "with the nose along the axis")
+	assert_lt(float(first.get("turn_rad_s", INF)), GateAutopilot.FINAL_RUN_TURN_RAD_S + 0.02, "done turning")
+	assert_lt(float(first.get("off_axis_m", INF)), GateAutopilot.LINED_UP_RADIUS_M, "on the axis")
+	assert_gt(float(first.get("eta_s", -1.0)), 5.0, "early enough in the run-in for its approach takes")
+	assert_eq(first.get("slot"), String(GateShotPool.APPROACH), "an approach take opens them")
 
 
 func test_docking_at_a_ship_looks_at_its_collar() -> void:
