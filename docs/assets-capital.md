@@ -1427,8 +1427,9 @@ excluding interceptors.
 | Asimov T53, mining transport T56 | capital | 9 000 | unarmed | | | | 0 |
 | Strike carrier T19, test cruiser T07 | cruiser | 10 000, 20 000 | unarmed (as built) | | 6 Delta-Vs / none | | 0 |
 
-\* T04 placeholders. Unarmed civilians (Q53): the Panama 185 (T71: by volume at 20 m tall), the construction tender 50 (T69: 8 m long), the Centauri shuttle 250 and the
-Minbari Flyer 300 hull points; the EA shuttles as built.
+\* T04 placeholders. Unarmed civilians (Q53): the Panama 185 (T71: by volume at 20 m tall), the construction tender 50 (T69: 8 m long), the Centauri shuttle 250 hull points;
+the EA shuttles as built. The Minbari Flyer (300 hull points) is not unarmed (Q91): two forward-facing plasma guns near its
+central pod, about a Starfury's gun power, and it turns slower than a Starfury; its loadout comes with T58's stage 2.
 
 **Fighters** (flight numbers are the hull tasks'):
 
