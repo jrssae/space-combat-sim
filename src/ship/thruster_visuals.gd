@@ -35,8 +35,13 @@ extends MultiMeshInstance3D
 ## `glow_color` (the ship's `engine_glow_color`) tints the plumes: the shared materials carry the Starfury's blue-white,
 ## and any other colour gets its own copies of the materials (set it before `setup`); instanced ships share one per colour.
 ##
+## Plume sizes (M10-T108): `main_*_m` and `retro_*_m` are the Starfury's plumes, drawn from its nozzles (`REFERENCE_*_NOZZLE_M`);
+## a pod nozzle with a bigger `radius` in the hardpoints draws a plume that much bigger, radius and length alike, so a big
+## hull's plume clears its own bell. A smaller nozzle keeps the Starfury's plume. An RCS port with no `radius` of its own grows
+## with the hull's biggest main nozzle, so a freighter's attitude jets show at its size.
+##
 ## Lights (M3-T22): each main pod nozzle also owns a `LightEmitter`, `EmitterCurves.NOZZLE_OFFSET_M` out along the exhaust, so
-## the plume lights its pod and strut. Its energy follows the smoothed level (0 at idle), its colour is the plume's, and
+## the plume lights its pod and strut; a bigger plume's light sits further out, reaches further and shines brighter. Its energy follows the smoothed level (0 at idle), its colour is the plume's, and
 ## it competes through the `LightRig`'s `LightPicker` for a slot. RCS and retro nozzles give no light (too many). The
 ## emitters are in the rig's candidates only while the ship is in play: a parked or freed ship takes them out, and
 ## the pass puts them back when it is back. `own_ship` (the player's) gives them the picker's top priority.
@@ -79,13 +84,18 @@ const MIN_RADIUS_FRACTION: float = 0.6
 const STRIDE: int = 16
 ## A plume this close to its target level counts as there (M4-T36): about a thousandth of a millimetre on a main plume.
 const SETTLE_LEVEL: float = 1e-4
+## The Starfury's nozzle radii, m (its hardpoints): the plume sizes below are drawn from these.
+const REFERENCE_MAIN_NOZZLE_M: float = 0.43
+const REFERENCE_RETRO_NOZZLE_M: float = 0.19
+## The Starfury's main plume radius, the measure a plume's light is scaled by.
+const REFERENCE_MAIN_RADIUS_M: float = 0.4
 
 ## Full-level length of the cone, m, per kind of nozzle.
 @export var main_length_m: float = 2.6
 @export var retro_length_m: float = 1.5
 @export var rcs_length_m: float = 0.6
-## Full-level radius of the cone at the nozzle, m (the Starfury's bells are 0.5 m main, 0.25 m retro).
-@export var main_radius_m: float = 0.4
+## Full-level radius of the cone at a Starfury-sized nozzle, m.
+@export var main_radius_m: float = REFERENCE_MAIN_RADIUS_M
 @export var retro_radius_m: float = 0.2
 @export var rcs_radius_m: float = 0.06
 ## HDR colour of the plumes; differs from the default only for ships with another engine colour.
@@ -122,6 +132,8 @@ var _cones: Array[MeshInstance3D] = []
 var _cores: Array[MeshInstance3D] = []
 var _lengths: PackedFloat64Array = PackedFloat64Array()
 var _radii: PackedFloat64Array = PackedFloat64Array()
+# Per plume: its light's size against the Starfury's main plume (0 for a plume with no light).
+var _light_scales: PackedFloat64Array = PackedFloat64Array()
 var _levels: PackedFloat64Array = PackedFloat64Array()
 # One entry per plume: 0 for a nozzle that only lights (a gravitic drive's mains).
 var _drawn: PackedByteArray = PackedByteArray()
@@ -201,13 +213,17 @@ func setup(layout: ThrusterLayout, output_source: Callable) -> void:
 		push_warning("ThrusterVisuals.setup: no usable thruster layout (%s)" % ("none" if layout == null else layout.error))
 		_layout = null
 		return
+	var rcs_size: float = 1.0
 	for i: int in layout.nozzle_count():
 		var is_main: bool = ThrusterLayout.is_main_group(layout.nozzle_groups[i])
+		if is_main:
+			rcs_size = maxf(rcs_size, plume_scale(layout.nozzle_radii[i], REFERENCE_MAIN_NOZZLE_M))
+		var size: float = plume_scale(layout.nozzle_radii[i], REFERENCE_MAIN_NOZZLE_M if is_main else REFERENCE_RETRO_NOZZLE_M)
 		_add_plume(POD_PREFIX + layout.nozzle_names[i], layout.nozzle_positions[i], layout.nozzle_exhausts[i],
-				main_length_m if is_main else retro_length_m, main_radius_m if is_main else retro_radius_m, is_main,
-				main_plumes if is_main else not layout.retro_drawn_by_ports(layout.nozzle_pods[i]))
+				(main_length_m if is_main else retro_length_m) * size, (main_radius_m if is_main else retro_radius_m) * size,
+				is_main, main_plumes if is_main else not layout.retro_drawn_by_ports(layout.nozzle_pods[i]))
 	for entry: Dictionary in layout.rcs_nozzles:
-		var radius: float = entry["radius"] if float(entry["radius"]) > 0.0 else rcs_radius_m
+		var radius: float = entry["radius"] if float(entry["radius"]) > 0.0 else rcs_radius_m * rcs_size
 		if not (entry["swing"] as PackedFloat64Array).is_empty():
 			_swing_plumes.append(_levels.size())
 			_swing_limits.append(entry["swing"])
@@ -254,6 +270,22 @@ func cone(index: int) -> MeshInstance3D:
 ## The core disc node of the plume at `index` (null when instanced).
 func core(index: int) -> MeshInstance3D:
 	return null if instanced else _cores[index]
+
+
+## How much bigger than the Starfury's a pod nozzle of `nozzle_radius` draws its plume, against the Starfury's nozzle of
+## `reference_radius`: never smaller (a nozzle without a radius, or a fighter's small one, keeps the Starfury's plume).
+static func plume_scale(nozzle_radius: float, reference_radius: float) -> float:
+	return maxf(nozzle_radius / reference_radius, 1.0) if nozzle_radius > 0.0 else 1.0
+
+
+## Full-level radius of the plume at `index` where it leaves the nozzle, m.
+func plume_radius(index: int) -> float:
+	return _radii[index]
+
+
+## Full-level length of the plume at `index`, m.
+func plume_length(index: int) -> float:
+	return _lengths[index]
 
 
 ## Whether the plume at `index` is drawn now.
@@ -326,7 +358,7 @@ func advance(delta: float) -> void:
 	for i: int in _levels.size():
 		_apply(i)
 		if _lights[i] != null:
-			_lights[i].energy = EmitterCurves.nozzle_energy(_levels[i])
+			_lights[i].energy = EmitterCurves.nozzle_energy(_levels[i], _light_scales[i])
 	_upload()
 	_settled = settled
 	if settled:
@@ -489,8 +521,9 @@ static func _cone_arrays() -> Array:
 
 func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float, radius: float, lit: bool = false,
 		drawn: bool = true) -> void:
+	var light_scale: float = radius / REFERENCE_MAIN_RADIUS_M if lit else 0.0
 	var anchor: Node3D = self
-	var offset: Vector3 = at + exhaust.normalized() * EmitterCurves.NOZZLE_OFFSET_M  # out along the exhaust
+	var offset: Vector3 = at + exhaust.normalized() * EmitterCurves.nozzle_offset(light_scale)  # out along the exhaust
 	if instanced:
 		_bases.append(Transform3D(plume_basis(exhaust), at))
 	else:
@@ -520,16 +553,17 @@ func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float
 		_cones.append(cone_node)
 		_cores.append(core_node)
 		anchor = plume
-		offset = Vector3(0.0, EmitterCurves.NOZZLE_OFFSET_M, 0.0)  # +Y is along the exhaust
+		offset = Vector3(0.0, EmitterCurves.nozzle_offset(light_scale), 0.0)  # +Y is along the exhaust
 	var light: LightEmitter = null
 	if lit:
 		light = LightEmitter.new(plume_name, LightEmitter.PRIORITY_PLAYER_OWN if own_ship else LightEmitter.PRIORITY_NOZZLE,
-				EmitterCurves.light_color(glow_color), 0.0, EmitterCurves.NOZZLE_RANGE_M)
+				EmitterCurves.light_color(glow_color), 0.0, EmitterCurves.nozzle_range(light_scale))
 		light.anchor = anchor
 		light.offset = offset
 	_lights.append(light)
 	_lengths.append(length)
 	_radii.append(radius)
+	_light_scales.append(light_scale)
 	_levels.append(0.0)
 	_drawn.append(1 if drawn else 0)
 
@@ -658,7 +692,7 @@ func _enter_rig() -> void:
 		return
 	for i: int in _lights.size():
 		if _lights[i] != null:
-			_lights[i].energy = EmitterCurves.nozzle_energy(_levels[i])
+			_lights[i].energy = EmitterCurves.nozzle_energy(_levels[i], _light_scales[i])
 			_rig.add_emitter(_lights[i])
 	_lights_in_rig = true
 
@@ -685,6 +719,7 @@ func _clear() -> void:
 	_bases.clear()
 	_lengths.clear()
 	_radii.clear()
+	_light_scales.clear()
 	_drawn.clear()
 	_swing_plumes.clear()
 	_swing_limits.clear()

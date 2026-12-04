@@ -58,7 +58,7 @@ const ASSET_ROOT: String = "res://assets/generated"
 @export var ram_lethal_dv_mps: float = 18.0
 ## HDR colour of the engine plumes (`ThrusterVisuals`). The default is the Starfury's blue-white.
 @export var engine_glow_color: Color = Color(0.7, 0.9, 1.8, 1.0)
-## The main plumes' size against the Starfury's (2.6 m long from a 0.5 m bell), for a hull with bigger nozzles (M10-T58).
+## An extra scale on the main plumes, on top of the size their nozzles give them (M10-T108).
 @export var main_plume_scale: float = 1.0
 ## Which main components the HUD's damage silhouette shows (`DamageZones.layout_from_name`): `x_fighter` or `delta`.
 @export var damage_layout: StringName = &"x_fighter"

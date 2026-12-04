@@ -243,8 +243,9 @@ func test_the_flyer_carries_two_plasma_guns_of_a_starfurys_power_and_turns_slowe
 	assert_gt(shuttle.ship.spec.pod_retro_thrust, 0.0, "retros as built")
 	var thrusters: ThrusterVisuals = shuttle.thrusters
 	assert_true(thrusters.main_plumes)
-	assert_almost_eq(thrusters.main_radius_m, 0.4 * shuttle.ship.spec.main_plume_scale, 1e-6)
 	var layout: ThrusterLayout = shuttle.ship.get_layout()
+	for i: int in layout.nozzle_count():
+		assert_gte(thrusters.plume_radius(i), 0.9 * layout.nozzle_radii[i], "%s's plume fills its nozzle" % layout.nozzle_names[i])
 	assert_eq(_nozzles(layout, true).size(), 2, "two main nozzles")
 	var burn := FlightCommand.new()
 	burn.main_left = 1.0

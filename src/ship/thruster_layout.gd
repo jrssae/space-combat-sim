@@ -38,6 +38,8 @@ var nozzle_positions: PackedVector3Array = []
 var nozzle_exhausts: PackedVector3Array = []
 ## Per nozzle: lever arm `r_i = p_i - center_of_mass`.
 var nozzle_arms: PackedVector3Array = []
+## Per nozzle: the nozzle's exit radius, m, or 0 when the hardpoints give none (M10-T108: the plumes are sized from it).
+var nozzle_radii: PackedFloat64Array = []
 ## Cosmetic RCS nozzles for effects (decision D14): `name`, `pod`, `position`, `exhaust`, `tags` (PackedStringArray).
 var rcs_nozzles: Array[Dictionary] = []
 
@@ -183,6 +185,7 @@ func _append_nozzle(record: Dictionary) -> void:
 	nozzle_positions.append(position)
 	nozzle_exhausts.append(record["exhaust"])
 	nozzle_arms.append(position - center_of_mass)
+	nozzle_radii.append(record["radius"])
 
 
 func _build_group_axes() -> void:
@@ -213,14 +216,13 @@ func _read_rcs(rcs: Variant) -> void:
 				if tag is String:
 					tags.append(tag)
 		var pod: String = str(entry.get("pod", ""))
-		var radius: Variant = entry.get("radius")
 		rcs_nozzles.append({
 			"name": str(entry.get("name", "")),
 			"pod": pod,
 			"position": _to_vec3(entry.get("position")),
 			"exhaust": _to_vec3(entry.get("exhaust")).normalized(),
 			"tags": tags,
-			"radius": maxf(float(radius), 0.0) if radius is float or radius is int else 0.0,
+			"radius": _radius(entry.get("radius")),
 			"retro_pod": pod_names.find(pod) if tags.has(ThrusterGlowLevels.RETRO_TAG) else -1,
 			"swing": _swing(entry.get("vector")),
 		})
@@ -267,7 +269,13 @@ static func _nozzle_record(pod: Dictionary, key: String, pod_index: int, group: 
 		"group": group,
 		"position": _to_vec3(position),
 		"exhaust": exhaust_vec.normalized(),
+		"radius": _radius((nozzle as Dictionary).get("radius")),
 	}
+
+
+# A nozzle's radius from the hardpoints, 0 when absent or not a number.
+static func _radius(value: Variant) -> float:
+	return maxf(float(value), 0.0) if value is float or value is int else 0.0
 
 
 static func _is_vec3(value: Variant) -> bool:

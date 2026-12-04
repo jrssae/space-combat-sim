@@ -50,7 +50,8 @@ var adapter: InputAdapter = InputAdapter.new()
 
 ## One line for the HUD's top centre (wave, raiders left, kills); the wave director sets it (M2-T09).
 var status_line: String = ""
-## Debug: both main pods are held at this level (0..1) on top of the pilot's input (console `throttle`), for captures and tests.
+## Debug: both main pods are held at this level (0..1), or both retro pods at minus it, on top of the pilot's input (console
+## `throttle`), for captures and tests.
 var debug_throttle: float = 0.0
 ## Debug: the stick held at pitch, yaw, roll (x, y, z) and the strafe at sway, heave, each -1..1, in place of the pilot's
 ## (console `stick`); and the guns held firing (console `fire`). For captures that fly and fire a ship with no pad (M10-T100).
@@ -447,6 +448,9 @@ func _physics_process(delta: float) -> void:
 	if debug_throttle > 0.0:
 		pc.flight.main_left = maxf(pc.flight.main_left, debug_throttle)
 		pc.flight.main_right = maxf(pc.flight.main_right, debug_throttle)
+	elif debug_throttle < 0.0:
+		pc.flight.retro_left = maxf(pc.flight.retro_left, -debug_throttle)
+		pc.flight.retro_right = maxf(pc.flight.retro_right, -debug_throttle)
 	if debug_rot != Vector3.ZERO or debug_strafe != Vector2.ZERO:
 		pc.flight.rot = debug_rot
 		pc.flight.strafe = debug_strafe
@@ -1225,8 +1229,9 @@ func _register_console() -> void:
 			[] as Array[ConsoleArg]), _cmd_respawn, self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"window", "Resize the game window (width and height in pixels), or `window max` / `window normal` to maximize or restore it",
 			[ConsoleArg.string_required(&"width_or_mode"), ConsoleArg.int_optional(&"height", null, 200, 4320)]), _cmd_window, self)
-	DebugConsole.registry.register_command(ConsoleCommand.new(&"throttle", "Hold both main pods at this level, 0..1 (debug; on top of the pilot's input)",
-			[ConsoleArg.float_required(&"level", 0.0, 1.0)]), _cmd_throttle, self)
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"throttle",
+			"Hold both main pods at this level, 0..1, or both retro pods at a negative one (debug; on top of the pilot's input)",
+			[ConsoleArg.float_required(&"level", -1.0, 1.0)]), _cmd_throttle, self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"stick",
 			"Hold the stick at pitch, yaw and roll and the strafe at sway and heave, each -1..1, in place of the pilot's (debug; all 0 lets go)",
 			[ConsoleArg.float_required(&"pitch", -1.0, 1.0), ConsoleArg.float_required(&"yaw", -1.0, 1.0),
@@ -1268,6 +1273,8 @@ func _route_demo() -> String:
 
 func _cmd_throttle(args: Dictionary) -> String:
 	debug_throttle = float(args[&"level"])
+	if debug_throttle < 0.0:
+		return "retro pods held at %.2f" % -debug_throttle
 	return "main pods held at %.2f" % debug_throttle
 
 

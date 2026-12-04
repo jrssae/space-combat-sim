@@ -25,6 +25,5 @@ ram_safe_dv_mps = 3.0
 ram_lethal_dv_mps = 12.0
 has_cockpit_interior = false
 engine_glow_color = Color(1.8, 1, 1.4, 1)
-main_plume_scale = 3.2
 damage_layout = &""
 tier_hit_scale = 1.0

@@ -189,6 +189,21 @@ func test_minimal_two_pod_layout_is_accepted() -> void:
 	assert_almost_eq(built.torque_axis(ThrusterLayout.Group.L_RETRO), Vector3(0.0, 2.0, 0.0), Vector3.ONE * EPS)
 
 
+func test_pod_nozzle_radii_are_read_and_zero_when_absent() -> void:
+	# The fixture's Starfury-like pods: 0.55 m mains, 0.28 m retros (mains first, then retros).
+	assert_eq(layout.nozzle_radii.size(), layout.nozzle_count())
+	assert_almost_eq(layout.nozzle_radii[0], 0.55, EPS)
+	assert_almost_eq(layout.nozzle_radii[layout.pod_count()], 0.28, EPS)
+	var data: Dictionary = {"pods": [
+		{"name": "r", "side": "right", "main": _nozzle(1.0, 2.0), "retro": _nozzle(-1.0, 2.0)},
+		{"name": "l", "side": "left", "main": _nozzle(1.0, -2.0), "retro": _nozzle(-1.0, -2.0)},
+	]}
+	(data["pods"][0]["main"] as Dictionary)["radius"] = "wide"
+	var built: ThrusterLayout = ThrusterLayout.from_dict(data, Vector3.ZERO)
+	assert_true(built.valid, built.error)
+	assert_eq(Array(built.nozzle_radii), [0.0, 0.0, 0.0, 0.0], "none given, or not a number")
+
+
 func _nozzle(exhaust_z: float, x: float = 1.0) -> Dictionary:
 	return {"position": [x, 0.0, 1.0], "exhaust": [0.0, 0.0, exhaust_z]}
 
