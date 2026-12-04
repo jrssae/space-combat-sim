@@ -535,7 +535,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T106 | G | Livery colours converted once (Q125 follow-up): every livery colour (wing primary and secondary, number, faction marker) reaches the hull shader as `srgb_to_linear(authored)`, converted once, not twice; the crew shuttle's home table loses its compensation and looks the same | T97 | Opus | done |
 | T107 | G | Livery choice and ship descriptions in the ship list (Q126): left/right cycles the highlighted craft's liveries in the free-flight ship list and the pause menu's Change ship list, with a bold, large instruction in the right panel; every craft gets a one or two sentence description (lore and in-game performance), each approved by the maintainer first | T98, T100, T106 | Opus | not started |
 | T108 | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | in progress |
-| T109 | G | Names for Earth's civilian ships (maintainer, 2026-12-04): every Saturn, Skylark, Panama and Kestrel calls in under a ship name drawn from the maintainer's list (`data/ships/names.json`), not `SATURN 1`; cargo pods, maintenance bots, the tender, crew shuttles and the named Asimov liners keep theirs; Earth military ships with no class list draw from a second list, Narn ships from a third, Centauri ships from a fourth | T97, T101 | Opus | not started |
+| T109 | G | Names for Earth's civilian ships (maintainer, 2026-12-04): every Saturn, Skylark, Panama and Kestrel calls in under a ship name drawn from the maintainer's list (`data/ships/names.json`), not `SATURN 1`; cargo pods, maintenance bots, the tender, crew shuttles and the named Asimov liners keep theirs; Earth military ships with no class list draw from a second list, Narn ships from a third, Centauri ships from a fourth, Minbari ships from a fifth | T97, T101 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -3663,6 +3663,9 @@ On top of it:
     keep their wing callsigns and the Centauri shuttle keeps its callsign, as Earth's crew shuttles do. No prefix. The class
     names in the maintainer's list (Vorchan, Primus, Octurion, Balvarin, Dargan, Rutarian, Sentri, Altarian, Maximus, Covran)
     are dropped. Lyra is in both the Earth civilian and Centauri lists: only one ship in play carries it.
+  - **Minbari (maintainer, 2026-12-04):** a fifth list, Minbari ships (100 names: Talenn, Velenn ... Tishann), names every
+    Minbari vessel but fighters: the Flyer today and Minbari capitals when they come. Nial fighters keep their wing callsigns.
+    No prefix. No name in it is a Minbari class. Morath is in both the Narn and Minbari lists: only one ship in play carries it.
   - Comms, the target box and the console's state read the name; console commands that take a ship name accept it.
   - Update `info.md` and the catalogue docs where they show a civilian callsign.
 - **Done when:** every listed type flies under a name from the list, unique while in play; GUT tests cover the pool, the
