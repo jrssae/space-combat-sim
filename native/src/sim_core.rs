@@ -100,6 +100,10 @@ struct Attrs {
     role: u8,
     // Inside a station (M7-T62, `set_sheltered`): its row flies, but takes `FLAG_SHELTERED` in place of an active hull.
     sheltered: bool,
+    // Disabled (M10-T14, `set_disabled`): its row takes `FLAG_DISABLED`.
+    disabled: bool,
+    // The faction index plus one its transponder broadcasts while the ship is disguised (M10-T02, `set_disguise`), else 0.
+    disguise: u32,
 }
 
 // One `Targetable` (or, for a body without one, one `Damageable`) of the tree, with the body it marks.
@@ -256,6 +260,8 @@ pub struct ScsSimCore {
     // The tier's fire (M4-T22): the seed every roll draws from, the fighters' hits rolled since GDScript took them, and the
     // shots and hits rolled so far.
     pub(crate) tier_seed: u64,
+    // The sim clock's tick count at this tick's sync (M10-T11 fix), when GDScript gives it: the beats and seeded rolls use it.
+    pub(crate) sim_tick: Option<i64>,
     pub(crate) tier_hits: crate::tier_fire::Hits,
     pub(crate) tier_shots_total: i64,
     pub(crate) tier_hits_total: i64,
@@ -264,6 +270,8 @@ pub struct ScsSimCore {
     pub(crate) tier_ram_scratch: std::collections::HashSet<(i64, i64)>,
     // The defensive turrets (M5-T21): mounts on the ships' rows and the attacker memory.
     pub(crate) turrets: crate::turret_rows::TurretState,
+    // The capital ships' helms and brains (M10-T16): stepped here, thought in the AI job.
+    pub(crate) capitals: crate::capital_brain_rows::CapitalTable,
     // Promotions moved clear of a rock or mine they overlapped (M4-T23).
     pub(crate) tier_cleared: i64,
     // The last first sync's wall-clock parts, microseconds (readouts only, M5-T35): the tier's step, the bodies, the
@@ -286,6 +294,10 @@ pub struct ScsSimCore {
     pub(crate) nav_bodies: std::collections::HashSet<i64>,
     // The ships sheltered inside a station by id (M7-T62, `set_sheltered`): their rows take `FLAG_SHELTERED`.
     pub(crate) sheltered: std::collections::HashSet<i64>,
+    // The disabled ships by id (M10-T14, `set_disabled`): their rows take `FLAG_DISABLED`.
+    pub(crate) disabled: std::collections::HashSet<i64>,
+    // The ships broadcasting another faction's transponder, by body id (M10-T02, `set_disguise`): the faction index to show.
+    pub(crate) disguised: std::collections::HashMap<i64, u32>,
 }
 
 #[godot_api]
@@ -463,6 +475,50 @@ impl ScsSimCore {
         self.touch(body_id);
     }
 
+    /// Marks a ship disabled (or whole again, M10-T14): the guns engage it only when nothing live is in reach. The ship's own
+    /// disabled state is the one source (`CapitalShip`), told here from the next sync on.
+    #[func]
+    pub fn set_disabled(&mut self, body_id: i64, on: bool) {
+        if on {
+            self.disabled.insert(body_id);
+        } else {
+            self.disabled.remove(&body_id);
+        }
+        self.touch(body_id);
+    }
+
+    /// Ships marked disabled now.
+    #[func]
+    fn disabled_count(&self) -> i64 {
+        self.disabled.len() as i64
+    }
+
+    /// Makes a ship broadcast `transponder` as its faction to every other side (M10-T02), or, with an empty name, shows its
+    /// own again: a renegade looks like an Earth Alliance ship until it fires. The ship's own side still sees it as it is.
+    #[func]
+    pub fn set_disguise(&mut self, body_id: i64, transponder: StringName) {
+        if transponder.is_empty() {
+            self.disguised.remove(&body_id);
+        } else {
+            let at = self.faction_index(transponder);
+            self.disguised.insert(body_id, at);
+        }
+        self.touch(body_id);
+    }
+
+    /// The flag bits a row of body `body_id` takes for its disguise (0 when it broadcasts its own faction).
+    pub(crate) fn disguise_bits(&self, body_id: i64) -> u32 {
+        self.disguised
+            .get(&body_id)
+            .map_or(0, |&f| (f + 1) << crate::rows::FLAG_DISGUISE_SHIFT)
+    }
+
+    /// Ships broadcasting a disguise now.
+    #[func]
+    fn disguised_count(&self) -> i64 {
+        self.disguised.len() as i64
+    }
+
     /// Ships sheltered inside a station now.
     #[func]
     fn sheltered_count(&self) -> i64 {
@@ -494,6 +550,21 @@ impl ScsSimCore {
     #[func]
     pub fn syncs(&self) -> i64 {
         self.syncs as i64
+    }
+
+    /// The sim clock's tick count (`SimClock.ticks`, ticks since its last reset) for the coming sync: the tier's beat and the
+    /// seeded rolls and spreads count on it, so a scene plays the same however its first frames fell (M10-T11 fix). The core's
+    /// own sync count also holds whatever ticks a scene ran before its clock started, which differ with a slow load or a
+    /// process's first scene. Negative: back to the sync count.
+    #[func]
+    pub fn set_sim_tick(&mut self, tick: i64) {
+        self.sim_tick = (tick >= 0).then_some(tick);
+    }
+
+    /// The tick the beats and seeded rolls use now: the sim clock's, or the sync count when no clock was given (unit tests
+    /// driving the core by hand).
+    pub(crate) fn clock_tick(&self) -> i64 {
+        self.sim_tick.unwrap_or_else(|| self.syncs())
     }
 
     /// The tick's first sync point: builds this tick's rows from the bodies, the statics after the bodies, and keeps only
@@ -576,6 +647,9 @@ impl ScsSimCore {
         // The tier's rows after the statics (M4-T21): contacts to the brains, out of the scan GDScript builds.
         let tier_base = rows.body_ids.len();
         self.tier.append_to(&mut rows);
+        for (k, body_id) in self.tier.body_ids.iter().enumerate() {
+            rows.flags[tier_base + k] |= self.disguise_bits(*body_id);
+        }
         // A tier ship's selection is its own (M4-T23): its brain sees what it holds, as a near brain does.
         for (k, body_id) in self.tier.body_ids.iter().enumerate() {
             if let Some(&target) = self.latest_target.get(body_id) {
@@ -838,6 +912,7 @@ impl ScsSimCore {
         self.rows.boost(dv);
         self.bolts.boost(dv);
         self.tier.boost(dv);
+        self.capitals.boost(dv);
     }
 
     /// `rows_version` for the crate's own readers (the brain host's grid, M4-T17).
@@ -1025,6 +1100,9 @@ impl ScsSimCore {
                 });
                 if let Some(&i) = map.get(id) {
                     self.tier.push_row(i, &mut rows);
+                    if let Some(f) = rows.flags.last_mut() {
+                        *f |= self.disguise_bits(self.tier.body_ids[i]);
+                    }
                     self.row_name_ids.push(self.tier_name_ids[i]);
                     found.push(j as i32);
                 }
@@ -1164,14 +1242,16 @@ impl ScsSimCore {
     /// The hit resolver's bolts for one tick (M5-T32, L2): only the bolts with a live pair, in launch order, and what the
     /// narrow phase reads of them and of the hulls they pair with. `hull_keys` (`bolt * hulls + hull`, ascending, the
     /// hulls in `sweep_rows` order, as `pairs_core` gives them) lose the pairs of spent bolts and of a bolt with its own
-    /// shooter's hull; `rock_keys` (`bolt * rock_count + rock`) lose those of spent bolts. Returns `[index, id, start, end,
+    /// shooter's hull or one of its rotating sections (M10-T14 review: a capital's missiles leave through its drum); `rock_keys` (`bolt * rock_count + rock`) lose those of spent bolts. Returns `[index, id, start, end,
     /// radius, shooter, faction, damage, color, hull_first, hull_next, rock_first, rock_next, hull_slots, rock_keys, beams,
     /// beam_ids, owned, bolt_count, hull_body_ids, hull_ids, hull_positions, hull_velocities, hull_bases, hull_total]`: one
     /// entry per bolt kept in the first thirteen (ranges into `hull_slots` and `rock_keys`); per kept hull pair the paired
     /// hull's slot in the hull columns that follow (only hulls some kept pair names, bases three columns each); the beams'
     /// indices and ids; the rows the core owns, the bolt count and the hull count. Then, per kept hull pair, where along
     /// the bolt's tick it enters a big hull's surface (M7-T06: the station; -1 for any other hull, which GDScript sweeps
-    /// itself): a pair whose bolt misses the surface is not kept, so 4 km of bounding sphere costs GDScript nothing.
+    /// itself): a pair whose bolt misses the surface is not kept, so 4 km of bounding sphere costs GDScript nothing. Last,
+    /// per kept hull pair, the index of the surface volume it enters first (-1 for any other hull): a capital's hit lands
+    /// on that volume's section (M10-T08).
     /// `delta` is the tick, the hull's own move across it taken off the bolt's end as the resolver does.
     #[func]
     fn hit_bolts(
@@ -1189,6 +1269,7 @@ impl ScsSimCore {
         // Each bolt's run of kept keys in the filtered lists.
         let mut kept_hulls: Vec<i32> = Vec::with_capacity(hull_keys.len());
         let mut kept_t: Vec<f64> = Vec::with_capacity(hull_keys.len());
+        let mut kept_volume: Vec<i32> = Vec::with_capacity(hull_keys.len());
         let mut hull_range = vec![(0i32, 0i32); n];
         let mut slot_of_hull: HashMap<usize, i32> = HashMap::new();
         let mut hull_list: Vec<u32> = Vec::new();
@@ -1198,20 +1279,20 @@ impl ScsSimCore {
             if i >= n || b.spent[i] || b.kinds[i] == KIND_INTERCEPT {
                 continue;
             }
-            let body = self
-                .sweep_rows
-                .get(j)
-                .map_or(0, |&r| self.rows.body_ids[r as usize]);
-            if body == b.shooters[i] {
+            let Some(&row) = self.sweep_rows.get(j) else {
+                continue;
+            };
+            let row = row as usize;
+            // A ship's own bolts and missiles pass through its own hull and rotating sections.
+            if self.rows.is_part_of(row, b.shooters[i]) {
                 continue;
             }
-            let row = self.sweep_rows[j] as usize;
-            let surface_t = match self.rows.surface(row) {
+            let (surface_t, volume) = match self.rows.surface(row) {
                 Some(surface) => match self.surface_entry(surface, row, i, delta) {
-                    Some(t) => t,
+                    Some((t, k)) => (t, k as i32),
                     None => continue, // the bolt passes the big hull's volumes
                 },
-                None => -1.0,
+                None => (-1.0, -1),
             };
             if hull_range[i].1 == hull_range[i].0 {
                 hull_range[i] = (kept_hulls.len() as i32, kept_hulls.len() as i32);
@@ -1222,6 +1303,7 @@ impl ScsSimCore {
             });
             kept_hulls.push(slot);
             kept_t.push(surface_t);
+            kept_volume.push(volume);
             hull_range[i].1 = kept_hulls.len() as i32;
         }
         let mut kept_rocks: Vec<i64> = Vec::with_capacity(rock_keys.len());
@@ -1300,6 +1382,7 @@ impl ScsSimCore {
         }
         out.push(&(hull_total as i64).to_variant());
         out.push(&PackedFloat64Array::from(kept_t.as_slice()).to_variant());
+        out.push(&PackedInt32Array::from(kept_volume.as_slice()).to_variant());
         out
     }
 
@@ -1322,9 +1405,10 @@ impl ScsSimCore {
 }
 
 impl ScsSimCore {
-    // Where bolt `i`'s path this tick enters `surface`, row `row`'s big hull, as a fraction of it (M7-T06), or none: the
-    // path taken into the hull's frame at its pose this tick, the hull's own move off its end, as `HitResolver` does.
-    fn surface_entry(&self, surface: &crate::rows::Surface, row: usize, i: usize, delta: f64) -> Option<f64> {
+    // Where bolt `i`'s path this tick enters `surface`, row `row`'s big hull, as a fraction of it (M7-T06), and the volume it
+    // enters (a capital's section, M10-T08), or none: the path taken into the hull's frame at its pose this tick, the hull's
+    // own move off its end, as `HitResolver` does.
+    fn surface_entry(&self, surface: &crate::rows::Surface, row: usize, i: usize, delta: f64) -> Option<(f64, usize)> {
         let b = &self.bolts;
         let start = sub(b.positions[i], b.last_steps[i]);
         let at = self.rows.positions[row];
@@ -1332,7 +1416,7 @@ impl ScsSimCore {
         let basis = &self.rows.bases[row];
         let a = crate::surface::into_body(basis, at, start);
         let end = crate::surface::into_body(basis, moved, b.positions[i]);
-        crate::surface::sweep(surface, a, end, b.radii[i]).map(|(t, _)| t)
+        crate::surface::sweep(surface, a, end, b.radii[i])
     }
 
     // The index of `faction` in the core's table, added on first sight.
@@ -1431,6 +1515,10 @@ impl ScsSimCore {
         } else if has_hull && !attrs.destroyed {
             flags |= FLAG_HULL_ACTIVE;
         }
+        if attrs.disabled {
+            flags |= crate::rows::FLAG_DISABLED;
+        }
+        flags |= attrs.disguise << crate::rows::FLAG_DISGUISE_SHIFT;
         // The brains' two live reads of a contact (M4-T17), `Damageable.hull.fraction()` and the ship's selection: the
         // values the events last gave (M4-T35), read live only with the attributes.
         Read {
@@ -1903,6 +1991,8 @@ impl ScsSimCore {
         Attrs {
             role,
             sheltered: self.sheltered.contains(&m.body_id),
+            disabled: self.disabled.contains(&m.body_id),
+            disguise: self.disguised.get(&m.body_id).map_or(0, |&f| f + 1),
             faction_ix: self.faction_index(faction),
             name_id,
             key_id,
@@ -2217,6 +2307,12 @@ impl ScsSimCore {
         let mut faction_ix: Vec<i32> = Vec::new();
         let mut reach: Vec<f64> = Vec::new();
         let mut civilian: Vec<u8> = Vec::new();
+        // The player sees a disguised ship as the faction it broadcasts, unless it is the ship's own side (M10-T02).
+        let observer = r
+            .body_ids
+            .iter()
+            .position(|&b| b == own_body)
+            .map_or(u32::MAX, |i| r.faction_ix[i]);
         for i in 0..r.body_ids.len() {
             let marked =
                 r.flags[i] & FLAG_TIER != 0 || (r.ids[i] != r.body_ids[i] && !r.is_static[i]);
@@ -2236,7 +2332,7 @@ impl ScsSimCore {
             }
             ids.push(r.ids[i]);
             positions.push(p);
-            faction_ix.push(r.faction_ix[i] as i32);
+            faction_ix.push(r.seen_ix(i, observer) as i32);
             reach.push(r.reach[i]);
             civilian.push(u8::from(r.is_civilian(i)));
         }

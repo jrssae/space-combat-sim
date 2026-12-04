@@ -3,7 +3,8 @@ extends GutTest
 ## and in sight of the ship, along the predicted run-in at several ways the line-up can hand the ship over (roll, offset from the
 ## axis, speed) and along the way back out; a camera inside an arm, or a planet over the gate, rules a take out; a whole jump is
 ## cut into takes under 3 s, never the same take twice in a row, the entry held by a take made for it, and the ring's flash ends
-## the run-in's last take with a hard cut to the arrival side.
+## the run-in's last take with a hard cut to the arrival side; no cut of a jump lands on nearly the angle before it (maintainer,
+## 2026-12-03).
 
 var main: Main
 var gate: Jumpgate
@@ -135,8 +136,19 @@ func test_a_jump_is_cut_into_short_takes_that_never_repeat_back_to_back() -> voi
 				entry_take = take["id"]
 		assert_almost_eq(mouth_at, director.pool.cut_s(arrival), 0.05, "jump %d: the mouth takes start on the predicted arrival's clock" % jump)
 		assert_eq(director.pool.when(GateShotPool.MOUTH, entry_take), GateShotPool.ENTRY, "jump %d: the entry held by %s" % [jump, entry_take])
-		if jump > 0:
-			assert_ne(openings[jump], openings[jump - 1], "jump %d opens as the last did" % jump)
+		for before: int in range(maxi(jump - GateShotDirector.OPENER_WINDOW, 0), jump):
+			assert_ne(openings[jump], openings[before], "jump %d opens as jump %d did" % [jump, before])
+		assert_true(director.pool.opens(GateShotPool.APPROACH, openings[jump]), "jump %d opens on %s" % [jump, openings[jump]])
+		var run_in: PackedStringArray = PackedStringArray(Array(takes).filter(func(t: String) -> bool: return t.begins_with("approach/")))
+		for i: int in range(1, run_in.size()):
+			assert_false(director.pool.apart(GateShotPool.APPROACH, run_in[i].trim_prefix("approach/"),
+					run_in[i - 1].trim_prefix("approach/")), "jump %d: %s next to %s" % [jump, run_in[i], run_in[i - 1]])
+	# Q137: every legal opener in turn, each round of four using all of them.
+	for round_start: int in [0, 4]:
+		var kinds: Dictionary = {}
+		for i: int in 4:
+			kinds[openings[round_start + i]] = true
+		assert_eq(kinds.size(), 4, "jumps %d to %d open on every opener: %s" % [round_start + 1, round_start + 4, openings])
 	var stopped: Array[bool] = [false]
 	director.begin(ctx, func(_s: CinematicShot) -> void: pass)
 	director.stop(func() -> void: stopped[0] = true)
@@ -145,6 +157,120 @@ func test_a_jump_is_cut_into_short_takes_that_never_repeat_back_to_back() -> voi
 	director.on_placed(func(_s: CinematicShot) -> void: pass)
 	assert_true(stopped[0], "one call stops the takes")
 	assert_eq(director.played.size(), count, "and nothing more plays")
+
+
+# Eight jumps cut with the new-angle rule on, the ship flying its predicted run-in and way out: every cut, across the approach,
+# mouth and arrival stages, lands on a clearly new angle (`CutAngle`); the arrival side's first take is a new place, not checked.
+func test_no_cut_of_a_jump_lands_on_nearly_the_same_angle() -> void:
+	await _start()
+	var ctx: Dictionary = await _hand_over(0.0, 0.0, 250.0)
+	var back: Dictionary = main.gates._arrival_context()
+	var start: Transform3D = main.ship.global_transform
+	var axis: Vector3 = ctx["axis"]
+	var director := GateShotDirector.new()
+	var gate_actor: String = ctx["gate_actor"]
+	var way: Array = ["in"]  # the side the ship is on: "in" (the run-in) or "back" (the arrival side)
+	var poses: Callable = func(actor: String) -> Variant:
+		if actor == gate_actor:
+			return gate.global_transform
+		if way[0] == "in":
+			var flown: float = GateAutopilot.run_in_travel_m(PackedFloat32Array([director.clock_s]), ctx["to_plane_m"],
+					ctx["open_in_s"], ctx["speed_mps"], ctx["capability"])[0]
+			return Transform3D(start.basis, start.origin + axis * flown)
+		var placed: Transform3D = back["arrival_pose"]
+		if director._stage != GateShotPool.ARRIVAL_OUT:
+			return placed  # the vortex opening, the ship not yet out
+		return Transform3D(placed.basis, placed.origin + (back["arrival_velocity"] as Vector3) * director.clock_s)
+	var on: Array = [null, 0.0, 0.0]  # the take on screen, when it began, and the time now, on one clock through the jump
+	director.actor_pose = poses
+	director.camera_now = func() -> Variant:
+		return (on[0] as CinematicShot).pose_at(float(on[2]) - float(on[1]), poses, Callable()).transform if on[0] != null else null
+	var bad := PackedStringArray()
+	var cuts: Array[int] = [0]
+	var play: Callable = func(shot: CinematicShot) -> void:
+		if on[0] != null:
+			var before: Transform3D = director.camera_now.call()
+			var after: CinematicShot.Pose = shot.pose_at(0.0, poses, Callable())
+			var ship: Vector3 = (poses.call("player") as Transform3D).origin
+			var filmed: Vector3 = CutAngle.subject_of(after.transform, after.look_at, after.fov, ship)
+			cuts[0] += 1
+			if not CutAngle.is_new(before, after.transform, filmed):
+				bad.append("%s > %s (%s)" % [(on[0] as CinematicShot).id, shot.id, CutAngle.describe(before, after.transform, filmed)])
+		on[0] = shot
+		on[1] = on[2]
+	var dt: float = 1.0 / 60.0
+	var step: Callable = func() -> void:
+		on[2] = float(on[2]) + dt
+		director.tick(dt, play)
+	for jump: int in 8:
+		way[0] = "in"
+		on[0] = null
+		director.begin(ctx, play)
+		while director.clock_s < float(ctx["arrival_s"]) + GateShotDirector.FUNNEL_S:
+			step.call()
+		director.on_through(play)
+		way[0] = "back"
+		on[0] = null  # the arrival side is another place
+		director.begin_arrival(back, play)
+		for i: int in roundi(GateShotDirector.OPEN_S / dt):
+			step.call()
+		for i: int in roundi(12.0 / dt):
+			director.on_placed(play)
+			step.call()
+	gut.p("%d cuts checked" % cuts[0])
+	assert_gt(cuts[0], 40, "the jumps cut between takes")
+	assert_eq(bad, PackedStringArray(), "every cut lands on a clearly new angle")
+
+
+# Q137: from the default autopilot view (the chase camera behind the ship, aimed at the gate) and from views the pilot has turned,
+# several approach takes open on a clearly new angle, and jumps open on each of them in turn, none twice within two jumps.
+func test_several_approach_takes_open_on_a_new_angle_from_the_free_camera() -> void:
+	await _start()
+	var director: GateShotDirector = main.gates.shots
+	for case: Array in [[0.0, 0.0, 250.0], [90.0, 0.0, 250.0], [180.0, 120.0, 80.0], [-45.0, -150.0, 300.0]]:
+		var ctx: Dictionary = await _hand_over(case[0], case[1], case[2])
+		var ship: Transform3D = main.ship.global_transform
+		var eye: Vector3 = ship * Vector3(0.0, 2.5, 9.0)
+		var on_gate := Transform3D(Basis.looking_at(gate.global_position - eye, ship.basis.y), eye)
+		var views: Dictionary = {"default": on_gate}
+		for turn: Array in [[60.0, 0.0], [-90.0, 0.0], [0.0, 40.0], [150.0, -20.0]]:
+			var b: Basis = ship.basis * Basis(Vector3.UP, deg_to_rad(-turn[0])) * Basis(Vector3.RIGHT, deg_to_rad(turn[1]))
+			views["turned %.0f/%.0f" % turn] = Transform3D(b, eye)
+		director.actor_pose = main.gates._actor_pose
+		director.origin_to_local = main.gates._origin_to_local
+		director._ctx = ctx
+		var default_legal: int = 0
+		for view: String in views:
+			var now: Transform3D = views[view]
+			director.camera_now = func() -> Variant: return now
+			var fresh: Callable = director._fresh_angle_test()
+			var legal := PackedStringArray()
+			for id: String in director.pool.openers(GateShotPool.APPROACH):
+				if fresh.call(GateShotPool.APPROACH, id) and director.is_clear(GateShotPool.APPROACH, id, ctx):
+					legal.append(id)
+			gut.p("roll %.0f, %.0f m off, %s: %s" % [case[0], case[1], view, ", ".join(legal)])
+			if view == "default":
+				default_legal = legal.size()
+			assert_gte(legal.size(), 3 if view == "default" else 2, "roll %.0f, %.0f m off, %s view: %s" % [case[0], case[1], view,
+					", ".join(legal)])
+		# Eight jumps from the default view: the opening varies and is always a new angle on it.
+		director.camera_now = func() -> Variant: return on_gate
+		var openings := PackedStringArray()
+		for jump: int in 8:
+			var shots: Array[CinematicShot] = []
+			openings.append(director.begin(ctx, func(shot: CinematicShot) -> void: shots.append(shot)))
+			var pose: CinematicShot.Pose = shots[0].pose_at(0.0, director.actor_pose, director.origin_to_local)
+			var filmed: Vector3 = CutAngle.subject_of(pose.transform, pose.look_at, pose.fov, ship.origin)
+			assert_true(CutAngle.is_new(on_gate, pose.transform, filmed), "jump %d opens on %s: %s" % [jump, openings[jump],
+					CutAngle.describe(on_gate, pose.transform, filmed)])
+			for back: int in range(maxi(jump - GateShotDirector.OPENER_WINDOW, 0), jump):
+				assert_ne(openings[jump], openings[back], "jump %d opens as jump %d did" % [jump, back])
+		var kinds: Dictionary = {}
+		for id: String in openings:
+			kinds[id] = true
+		gut.p("openings: %s" % ", ".join(openings))
+		assert_eq(kinds.size(), default_legal, "every legal opener comes up: %s" % ", ".join(openings))
+		director.stop(func() -> void: pass)
 
 
 func _assert_short(starts: Array[float], limits: Array[float], end_s: float, label: String) -> void:

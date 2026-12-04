@@ -55,6 +55,18 @@ const ROLL_DONE_M: float = 80.0
 const ROLL_LENGTH_M: float = 120.0
 ## Its cargo pods may let a block go only while its leading face is this far short of the bay's mouth, m.
 const DROP_SHORT_M: float = 60.0
+## The convoy (M10-T101, Q131): a cargo pod waiting at its hold keeps its centre this far from another block carried past and from
+## another pod's way, m; the check looks this far past the stern, where every block has joined the bay's line.
+const CRAFT_CLEAR_M: float = 9.0
+const SWEEP_STEP_M: float = 4.0
+const ROUTE_STEP_M: float = 3.0
+## One wave (Q134): a cargo pod waiting on its way while a block in its own block's way is worked keeps this far from that block,
+## and from the pods holding it, wherever it goes, m. Past its face a block's pods reach this far (hands and craft), m.
+const STAGE_CLEAR_M: float = 15.0
+const CREW_REACH_M: float = HOLD_REACH_M + CRAFT_HALF_M
+## Blocks taken off a spindle are all taken at one spot past the stern: each later one's cargo pod waits this far beside its way in,
+## a side each in turn, while the one before is carried off, m.
+const WAIT_ASIDE_M: float = 30.0
 
 var valid: bool = false
 var error: String = ""
@@ -75,6 +87,13 @@ var pod_boxes: Array[AABB] = []
 ## `for_freighter`: the pods' trips in unloading order (loading is the reverse), and the bay's middle the pods fly through.
 var trips: Array[CargoTrip] = []
 var bay_mid: Vector3 = Vector3.ZERO
+## The stern's z (station frame), and beyond it (+Z) where every block's way has joined the bay's line.
+var stern_z: float = 0.0
+var line_z: float = 0.0
+
+var _conflicts: Dictionary = {}
+var _stages: Dictionary = {}
+var _clear_zs: Dictionary = {}
 
 
 ## The plan for `bay` (`StationHardpoints.cargo_bay`) and the freighter's collision `shapes` (`Hardpoints.load_collision_only`).
@@ -176,7 +195,11 @@ static func for_freighter(bay: Dictionary, chunks: Array[Dictionary], collision:
 	var pods: Array[Dictionary] = []
 	for entry: Dictionary in chunks:
 		if FreighterCargo.is_cargo(String(entry["name"])):
-			pods.append({"name": entry["name"], "local": entry["box"], "box": _moved(xf, entry["box"])})
+			# A spindle's blocks come off aft (the plan's way off the hull); one that slides any other way cannot be planned.
+			if float(entry.get("slide_m", 0.0)) > 0.0 and (entry.get("slide", Vector3.ZERO) as Vector3).dot(Vector3.BACK) < 0.999:
+				plan.error = "%s slides off its spindle along %s, not aft" % [entry["name"], entry["slide"]]
+				return plan
+			pods.append({"name": entry["name"], "local": entry["box"], "box": _moved(xf, entry["box"]), "slide_m": entry.get("slide_m", 0.0)})
 	if pods.is_empty():
 		plan.error = "the freighter has no cargo chunks (pod*, tank*)"
 		return plan
@@ -201,21 +224,210 @@ static func for_freighter(bay: Dictionary, chunks: Array[Dictionary], collision:
 			fixed.append(_moved(xf, box))
 	for entry: Dictionary in chunks:
 		stern_z = maxf(stern_z, _moved(xf, entry["box"]).end.z)
+	plan.stern_z = stern_z
+	var longest: float = 0.0
+	for pod: Dictionary in pods:
+		longest = maxf(longest, (pod["box"] as AABB).size.z)
+	plan.line_z = stern_z + longest * 0.5 + STERN_MARGIN_M + CARRY_BLEND_M
+	var obstacles_of: Array = []
 	for n: int in order.size():
 		var obstacles: Array[AABB] = fixed.duplicate()
 		for later: int in range(n + 1, order.size()):
 			obstacles.append(pods[order[later]]["box"])
-		var trip: CargoTrip = plan._trip(pods[order[n]], obstacles, stern_z)
+		obstacles_of.append(obstacles)
+		var trip: CargoTrip = plan._trip(pods[order[n]], obstacles, stern_z, [], n)
 		if trip == null:
 			return plan
 		plan.trips.append(trip)
 	plan.valid = true
+	# One wave (Q134): the pods of a block in another's way whose ways give them nowhere to wait go round that one's work instead.
+	for n: int in order.size():
+		var wide: Array[AABB] = []
+		for a: int in n:
+			if plan.conflicts(a, n) and not plan.staged(a, n):
+				wide.append_array(plan._sweep(plan.trips[a]))
+		if wide.is_empty():
+			continue
+		var wider: CargoTrip = plan._trip(pods[order[n]], obstacles_of[n], stern_z, wide, n)
+		if wider != null:
+			plan.trips[n] = wider
+			plan._conflicts.clear()
+			plan._stages.clear()
+			plan._clear_zs.clear()
+	plan.error = ""
 	return plan
 
 
-# One pod's trip, keeping clear of `obstacles` (the Saturn's boxes and the pods still on it, station frame). Null and `error` when
-# no lift off the hull clears them.
-func _trip(pod: Dictionary, obstacles: Array[AABB], stern_z: float) -> CargoTrip:
+## Whether trips `a` and `b` (indices into `trips`, `a` coming off first) must be worked one after the other (M10-T101): each trip
+## is planned with the blocks before it gone, so a convoy may not work `b` while `a` is still on the hull if `b`'s pods would fly
+## or wait too near `a`'s block, nor carry `a` past where `b`'s pods wait, nor send either's pods past where the other's wait.
+func conflicts(a: int, b: int) -> bool:
+	var key: int = a * 1000 + b
+	if not _conflicts.has(key):
+		_conflicts[key] = _conflict(trips[a], trips[b])
+	return bool(_conflicts[key])
+
+
+## One wave (Q134): where cargo pod `k` of trip `b` waits on its way out while trip `a` (`conflicts(a, b)`, off first) is worked,
+## metres along that way; its whole way when its hold is clear of `a`'s work, -1 when nowhere is (`b` then waits for `a` to be
+## done). Loading, the pod backs off to the same place once it has let `b` go, until `a` is on.
+func stage_s(a: int, b: int, k: int) -> float:
+	var key: int = (a * 1000 + b) * 10 + k
+	if not _stages.has(key):
+		_stages[key] = _stage(trips[a], trips[b], k)
+	return float(_stages[key])
+
+
+## Whether every cargo pod of trip `b` has somewhere to wait while trip `a` is worked (`stage_s`).
+func staged(a: int, b: int) -> bool:
+	for k: int in trips[b].bot_count():
+		if stage_s(a, b, k) < 0.0:
+			return false
+	return true
+
+
+## The station z beyond which (toward the bay) trip `a`'s block and its pods keep clear of trip `b`'s block on the hull and of its
+## pods waiting or going on to it: unloading, `b` goes on once `a` is past it; loading, `a` comes no nearer until `b` is on and
+## its pods have backed off.
+func clear_z(a: int, b: int) -> float:
+	var key: int = a * 1000 + b
+	if not _clear_zs.has(key):
+		var later: CargoTrip = trips[b]
+		var top: float = (later.pose_at(0.0) * AABB(-later.size * 0.5, later.size)).end.z
+		for k: int in later.bot_count():
+			var route: BotRoute = later.out_routes[k]
+			var at: float = maxf(stage_s(a, b, k), 0.0)
+			while at < route.length_m:
+				top = maxf(top, route.point_at(at).z)
+				at += ROUTE_STEP_M
+			top = maxf(top, route.point_at(route.length_m).z)
+		_clear_zs[key] = top + STAGE_CLEAR_M
+	return float(_clear_zs[key])
+
+
+# The last place on pod `k`'s way to `later`'s block before it would pass `first`'s block or pods waiting on the hull, past the
+# lane and far from wherever `first` and its pods go.
+func _stage(first: CargoTrip, later: CargoTrip, k: int) -> float:
+	var route: BotRoute = later.out_routes[k]
+	var box: Array[AABB] = [first.pose_at(0.0) * AABB(-first.size * 0.5, first.size)]
+	var holds: PackedVector3Array = _holds(first)
+	var swept: Array[AABB] = _sweep(first)
+	var crew := PackedVector3Array()
+	var s: float = 0.0
+	while s <= first.carry.length_m and first.pose_at(s).origin.z - first.size.z * 0.5 <= line_z:
+		for c: int in first.bot_count():
+			if first.grab_s[c] <= s:
+				crew.append(first.bot_position(c, s))
+		s += SWEEP_STEP_M
+	# Off a spindle: its own spot beside the way in, if the first block's work keeps clear of it.
+	if k < later.wait_s.size():
+		var spot: Vector3 = route.point_at(later.wait_s[k])
+		var clear: bool = _clearance(spot, swept) >= STAGE_CLEAR_M and _nearest(spot, crew) >= STAGE_CLEAR_M
+		return later.wait_s[k] if clear and _nearest(spot, holds) >= CRAFT_CLEAR_M else -1.0
+	var short_z: float = stern_z + STERN_MARGIN_M - CargoFerryJob.LANE_SHORT_M
+	var best: float = -1.0
+	var at: float = 0.0
+	while true:
+		var here: float = minf(at, route.length_m)
+		var p: Vector3 = route.point_at(here)
+		if _clearance(p, box) < GRAB_CLEAR_M or _nearest(p, holds) < CRAFT_CLEAR_M:
+			break
+		if p.z < short_z and _clearance(p, swept) >= STAGE_CLEAR_M and _nearest(p, crew) >= STAGE_CLEAR_M:
+			best = here
+		if here >= route.length_m:
+			break
+		at += ROUTE_STEP_M
+	return best
+
+
+# A trip's block along its way until it is on the bay's line.
+func _sweep(trip: CargoTrip) -> Array[AABB]:
+	var out: Array[AABB] = []
+	var s: float = 0.0
+	while s <= trip.carry.length_m:
+		var moved: AABB = trip.pose_at(s) * AABB(-trip.size * 0.5, trip.size)
+		if moved.position.z > line_z:
+			break
+		out.append(moved)
+		s += SWEEP_STEP_M
+	return out
+
+
+static func _nearest(p: Vector3, points: PackedVector3Array) -> float:
+	var least: float = INF
+	for q: Vector3 in points:
+		least = minf(least, p.distance_to(q))
+	return least
+
+
+func _conflict(first: CargoTrip, later: CargoTrip) -> bool:
+	var box: Array[AABB] = [first.pose_at(0.0) * AABB(-first.size * 0.5, first.size)]
+	var holds_first: PackedVector3Array = _holds(first)
+	var holds_later: PackedVector3Array = _holds(later)
+	# The later block's pods flying out to it, or waiting there, too near the first block still on the hull.
+	for route: BotRoute in later.out_routes:
+		for p: Vector3 in _near_points(route):
+			if _clearance(p, box) < GRAB_CLEAR_M:
+				return true
+	# Either's pods flying past where the other's wait.
+	for pair: Array in [[later.out_routes, holds_first], [first.out_routes, holds_later]]:
+		for route: BotRoute in pair[0]:
+			for p: Vector3 in _near_points(route, CargoFerryPlan.APPROACH_IN_M + 2.0):
+				for h: Vector3 in pair[1]:
+					if p.distance_to(h) < CRAFT_CLEAR_M:
+						return true
+	# The later block carried past the first one still on the hull (closer than it sits beside it there).
+	var at: float = 0.0
+	var beside: float = _gap(later.pose_at(0.0) * AABB(-later.size * 0.5, later.size), box[0])
+	while at <= later.carry.length_m:
+		var moved: AABB = later.pose_at(at) * AABB(-later.size * 0.5, later.size)
+		if moved.position.z > line_z:
+			break
+		var gap: float = _gap(moved, box[0])
+		if gap < SWEEP_CLEAR_M and gap < beside - 0.5:
+			return true
+		at += SWEEP_STEP_M
+	# The first block, and its pods holding it, carried past where the later block's pods wait.
+	var s: float = 0.0
+	while s <= first.carry.length_m:
+		var pose: Transform3D = first.pose_at(s)
+		if pose.origin.z - first.size.z * 0.5 > line_z:
+			break
+		var swept: Array[AABB] = [pose * AABB(-first.size * 0.5, first.size)]
+		for h: Vector3 in holds_later:
+			if _clearance(h, swept) < CRAFT_CLEAR_M:
+				return true
+			for k: int in first.bot_count():
+				if first.grab_s[k] <= s and first.bot_position(k, s).distance_to(h) < CRAFT_CLEAR_M:
+					return true
+		s += SWEEP_STEP_M
+	return false
+
+
+# Where a trip's cargo pods take hold of its block (and, loading, let go of it).
+static func _holds(trip: CargoTrip) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for k: int in trip.bot_count():
+		out.append(trip.bot_position(k, trip.grab_s[k]))
+	return out
+
+
+# Points along a pod's way out that lie short of the bay's line (where the convoy's ways part), leaving out the last `skip_end` m.
+func _near_points(route: BotRoute, skip_end: float = 0.0) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var at: float = 0.0
+	while at <= route.length_m - skip_end:
+		var p: Vector3 = route.point_at(at)
+		if p.z <= line_z:
+			out.append(p)
+		at += ROUTE_STEP_M
+	return out
+
+
+# One pod's trip, keeping clear of `obstacles` (the Saturn's boxes and the pods still on it, station frame), its pods' ways in
+# from the side kept wide of `wide` (another block's way off the hull); `rank` is its place in the plan's order. Null and `error`
+# when no lift off the hull clears them.
+func _trip(pod: Dictionary, obstacles: Array[AABB], stern_z: float, wide: Array[AABB] = [], rank: int = 0) -> CargoTrip:
 	var trip := CargoTrip.new()
 	var box: AABB = pod["box"]
 	var local: AABB = pod["local"]
@@ -235,10 +447,13 @@ func _trip(pod: Dictionary, obstacles: Array[AABB], stern_z: float) -> CargoTrip
 	trip.offsets = [axis * reach] as Array[Vector3]
 	if two:
 		trip.offsets.append(-axis * reach)
+	# A pod on a spindle (the Bokmai's, Q131) slides off it on its own, aft between the engines and out past the stern, and is taken
+	# there: the blocks behind it on the spindle are gone first, so first in, last out.
+	var spindle: bool = float(pod.get("slide_m", 0.0)) > 0.0
 	var at_hull: Array[bool] = []
 	for off: Vector3 in trip.offsets:
-		at_hull.append(_clearance(c0 + off, obstacles) >= GRAB_CLEAR_M)
-	if not at_hull[0] and (not two or not at_hull[1]):
+		at_hull.append(not spindle and _clearance(c0 + off, obstacles) >= GRAB_CLEAR_M)
+	if not spindle and not at_hull[0] and (not two or not at_hull[1]):
 		error = "%s: neither end can be held on the hull" % trip.pod_name
 		return null
 	# Mounts reaching into the pod's front (a Saturn 3's pylons) are left behind by sliding it aft first; mounts along its side (the
@@ -250,6 +465,8 @@ func _trip(pod: Dictionary, obstacles: Array[AABB], stern_z: float) -> CargoTrip
 			slide = maxf(slide, other.end.z - box.position.z + SWEEP_CLEAR_M)
 		else:
 			aside.append(other)
+	if spindle:
+		slide = maxf(slide, maxf(float(pod["slide_m"]), stern_z - box.position.z + SWEEP_CLEAR_M))
 	var lift: float = -1.0
 	for u: float in LIFTS_M:
 		var moved := AABB(box.position + axis * slide + outboard * u, box.size)
@@ -259,7 +476,8 @@ func _trip(pod: Dictionary, obstacles: Array[AABB], stern_z: float) -> CargoTrip
 			ok = ok and _gap(swept, other) >= SWEEP_CLEAR_M
 		for k: int in trip.offsets.size():
 			if not at_hull[k]:
-				ok = ok and _clearance(c0 + axis * slide + outboard * u + trip.offsets[k], obstacles) >= GRAB_CLEAR_M
+				var held: Vector3 = c0 + axis * slide + (Vector3.ZERO if spindle else outboard * u) + trip.offsets[k]
+				ok = ok and _clearance(held, obstacles) >= GRAB_CLEAR_M
 		if ok:
 			lift = u
 			break
@@ -299,40 +517,51 @@ func _trip(pod: Dictionary, obstacles: Array[AABB], stern_z: float) -> CargoTrip
 	trip.commit_s = _s_at_z(trip.carry, throat_z - DROP_SHORT_M - half.z)
 	trip.roll_to_z = throat_z - ROLL_DONE_M - half.z
 	trip.roll_from_z = trip.roll_to_z - ROLL_LENGTH_M
+	var taken_s: float = _s_nearest(trip.carry, slid) if spindle else trip.unberth_s
+	# Every block off a spindle is taken at the same spot: past the first, each pod comes in by a spot of its own beside its way.
+	var wait_off := Vector3.ZERO
+	if spindle and rank > 0:
+		wait_off = axis.cross(outboard).normalized() * WAIT_ASIDE_M * ceilf(float(rank) * 0.5) * (1.0 if rank % 2 == 1 else -1.0)
 	for k: int in trip.offsets.size():
-		trip.grab_s.append(0.0 if at_hull[k] else trip.unberth_s)
+		trip.grab_s.append(0.0 if at_hull[k] else taken_s)
 		var route: BotRoute = _approach(k, trip.bot_position(k, trip.grab_s[k]), trip.offsets[k].normalized(), outboard, obstacles,
-				trip.pose_at(trip.grab_s[k]) * AABB(-local.size * 0.5, local.size), stern_z)
+				trip.pose_at(trip.grab_s[k]) * AABB(-local.size * 0.5, local.size), stern_z, wide, wait_off)
 		if route == null:
 			error = "%s: cargo pod %d finds no clear way to its hold" % [trip.pod_name, k]
 			return null
 		trip.out_routes.append(route)
+		if wait_off != Vector3.ZERO:
+			var pre: Vector3 = trip.bot_position(k, trip.grab_s[k]) + trip.offsets[k].normalized() * APPROACH_IN_M
+			trip.wait_s.append(_s_nearest(route, pre + wait_off))
 	return trip
 
 
 # A pod's route from the bay's back wall to its hold `grab` (on lane `k`): down the lane, round behind the stern, in from the side
 # to `APPROACH_IN_M` off the hold along `out` (from the block toward the hold) and straight in, nose first. It steps outboard until
-# the way clears `obstacles` and the block `own` (only the last leg comes closer to `own` than a hold's clearance).
-func _approach(k: int, grab: Vector3, out: Vector3, outboard: Vector3, obstacles: Array[AABB], own: AABB, stern_z: float) -> BotRoute:
+# the way clears `obstacles` and the block `own` (only the last leg comes closer to `own` than a hold's clearance), and its way in
+# from the side keeps `STAGE_CLEAR_M` off `wide`. With `aside`, it comes in by its waiting spot that far beside the hold's approach.
+func _approach(k: int, grab: Vector3, out: Vector3, outboard: Vector3, obstacles: Array[AABB], own: AABB, stern_z: float,
+		wide: Array[AABB] = [], aside: Vector3 = Vector3.ZERO) -> BotRoute:
 	var pre: Vector3 = grab + out * APPROACH_IN_M
 	var gate_z: float = maxf(stern_z + STERN_MARGIN_M, maxf(grab.z, pre.z) + 30.0)
 	var around: Array[AABB] = obstacles.duplicate()
 	around.append(own)
-	for w: float in SIDESTEPS_M:
-		var side: Vector3 = pre + outboard * w
+	for w: float in ([0.0] if aside != Vector3.ZERO else SIDESTEPS_M):
+		var side: Vector3 = pre + outboard * w + aside
 		var gate := Vector3(side.x, side.y, gate_z)
 		# The way in from the side need only be as clear as the hold itself.
 		var ok: bool = true
 		for i: int in 41:
 			var t: float = float(i) / 40.0
 			ok = ok and _clearance(gate.lerp(side, t), around) >= BOT_CLEAR_M
+			ok = ok and (wide.is_empty() or _clearance(gate.lerp(side, t), wide) >= STAGE_CLEAR_M)
 			ok = ok and _clearance(side.lerp(pre, t), around) >= GRAB_CLEAR_M
 			ok = ok and _clearance(pre.lerp(grab, t), obstacles) >= GRAB_CLEAR_M
 		if not ok:
 			continue
 		var lane := _points(Vector2((-1.0 if k == 0 else 1.0) * LANE_X_M, lane_y + LANE_Y_M), gate)
 		var near := PackedVector3Array([gate])
-		if w > 0.0:
+		if w > 0.0 or aside != Vector3.ZERO:
 			near.append(side)
 		near.append(pre)
 		near.append(grab)

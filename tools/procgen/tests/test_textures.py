@@ -314,3 +314,131 @@ class GenericGridTests(unittest.TestCase):
 
         for style in (EA_CIVILIAN, NARN, CENTAURI, BRAKIRI, BRAKIRI_POD):
             self.assertNotIn("panel_grid", style.extra, style.name)
+
+
+class CreaseBandTests(unittest.TestCase):
+    """M10-T68 (Q109): a style may ask for a darker, rougher band of even width along every crease and rim; nothing else changes."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        import dataclasses  # noqa: PLC0415
+
+        cls.atlas = atlas_of([TexturedPart(_panel_box(4.0), (0, 0, 0), name="fuselage")], atlas_px=512, texel_m=0.012)
+        banded = dataclasses.replace(EARTHFORCE, extra={**EARTHFORCE.extra, "crease_band_m": 0.3, "crease_band_shade": 0.5,
+                                                         "crease_band_rough": 0.1})
+        cls.plain = bake_maps(cls.atlas, EARTHFORCE, seed=11, occlusion=False)
+        cls.banded = bake_maps(cls.atlas, banded, seed=11, occlusion=False)
+        b = cls.atlas.buffers
+        cls.edge = b.edge_distance[b.mask]
+
+    def _albedo(self, maps: dict) -> np.ndarray:
+        return srgb_to_linear8(maps["albedo"][self.atlas.buffers.mask][:, :3]).mean(axis=1)
+
+    def test_the_band_darkens_the_creases_by_its_shade(self) -> None:
+        near = self.edge < 0.2
+        ratio = self._albedo(self.banded)[near] / np.maximum(self._albedo(self.plain)[near], 1e-6)
+        self.assertGreater(int(near.sum()), 1000)
+        self.assertAlmostEqual(float(np.median(ratio)), 0.5, delta=0.05)
+
+    def test_the_band_is_rougher(self) -> None:
+        near = self.edge < 0.2
+        orm_plain = self.plain["orm"][self.atlas.buffers.mask][near, 1].astype(float)
+        orm_band = self.banded["orm"][self.atlas.buffers.mask][near, 1].astype(float)
+        self.assertGreater(float(np.mean(orm_band - orm_plain)), 0.05 * 255.0 * 0.5)
+
+    def test_away_from_the_creases_nothing_changes(self) -> None:
+        far = self.edge > 0.5
+        self.assertGreater(int(far.sum()), 1000)
+        np.testing.assert_array_equal(self.banded["albedo"][self.atlas.buffers.mask][far], self.plain["albedo"][self.atlas.buffers.mask][far])
+
+    def test_in_the_shader_the_band_is_a_field_of_its_own(self) -> None:
+        """Q109's v5.2: the band's distance in a map of its own at the atlas's size, for the hull shader to cut sharp at any range;
+        the paint, the roughness and the occlusion are left alone."""
+        import dataclasses  # noqa: PLC0415
+
+        style = dataclasses.replace(EARTHFORCE, extra={**EARTHFORCE.extra, "crease_band_m": 0.3, "crease_band_shade": 0.5,
+                                                        "crease_band_rough": 0.1, "crease_band_in_shader": True})
+        maps = bake_maps(self.atlas, style, seed=11, occlusion=False)
+        mask = self.atlas.buffers.mask
+        np.testing.assert_array_equal(maps["albedo"][mask], self.plain["albedo"][mask])
+        np.testing.assert_array_equal(maps["orm"], self.plain["orm"])
+        self.assertEqual(maps["band"].shape, mask.shape)
+        expect = np.clip(self.atlas.buffers.edge_distance / 0.6, 0.0, 1.0)
+        np.testing.assert_allclose(maps["band"][mask] / 255.0, expect[mask], atol=0.5 / 255.0 + 1e-6)
+        self.assertNotIn("band", self.plain, "no field without the switch")
+        half = dataclasses.replace(style, extra={**style.extra, "crease_band_map_shrink": 2})
+        self.assertEqual(bake_maps(self.atlas, half, seed=11, occlusion=False)["band"].shape, (mask.shape[0] // 2, mask.shape[1] // 2),
+                         "a piece may take its band map at half size (Q121)")
+
+    def test_grey_the_band_leaves_only_a_sliver_of_is_painted_dark(self) -> None:
+        """The maintainer (2026-12-01): small details take the darker colour whole; a big plate keeps its grey, and its band's line
+        is where it was (Q109's v5.1: the fill lowers a distance, it does not stamp a mask)."""
+        import dataclasses  # noqa: PLC0415
+
+        base = {**EARTHFORCE.extra, "crease_band_m": 0.3, "crease_band_in_shader": True}
+        style = dataclasses.replace(EARTHFORCE, extra={**base, "crease_band_fill_m": 0.2, "crease_band_fill_materials": (GREY.name,)})
+        small = g.box((0.8, 0.8, 0.8), GREY, center=(10.0, 0.0, 0.0))
+        atlas = atlas_of([TexturedPart(_panel_box(4.0), (0, 0, 0), name="plate"), TexturedPart(small, (0, 0, 0), name="small")],
+                         atlas_px=512, texel_m=0.012, style=style)
+        b = atlas.buffers
+        band = bake_maps(atlas, style, seed=11, occlusion=False)["band"]
+        on_small = b.mask & (b.position[..., 0] > 9.0)
+        on_plate = b.mask & (b.position[..., 0] < 3.0)
+        middle = b.mask & (b.position[..., 0] < 3.0) & (b.band_distance > 1.0)
+        self.assertGreater(int(on_small.sum()), 50)
+        self.assertTrue(np.all(band[on_small] < 128), "the small box is band all over")
+        self.assertTrue(np.all(band[middle] == 255), "the plate's middle keeps its grey")
+        unfilled = bake_maps(atlas, dataclasses.replace(EARTHFORCE, extra=base), seed=11, occlusion=False)["band"]
+        np.testing.assert_array_equal(band[on_plate], unfilled[on_plate], "the plate's band unmoved")
+        other = dataclasses.replace(style, extra={**style.extra, "crease_band_fill_materials": ("something else",)})
+        self.assertGreater(int(bake_maps(atlas, other, seed=11, occlusion=False)["band"][on_small].max()), 128, "only the named greys")
+
+
+class BandEdgeTests(unittest.TestCase):
+    """M10-T68 (Q109): the edges a crease band follows: a big flat face's outline however shallow its bevel, never a quad's diagonal
+    or a round part's facets, and a texel's distance to its part's nearest band edge whichever triangle it lies in."""
+
+    def test_a_big_faces_outline_but_not_its_diagonal(self) -> None:
+        from tools.procgen.core.raster import flat_outlines  # noqa: PLC0415
+
+        plate = g.box((20.0, 1.0, 20.0), GREY)
+        out = flat_outlines(plate, 4.0)
+        top = plate.face_normals()[:, 1] > 0.99
+        self.assertEqual(int(out[top].sum()), 4, "the top's four sides, not the diagonal between its triangles")
+        self.assertEqual(int(out[np.abs(plate.face_normals()[:, 1]) < 0.5].sum()), 0, "the 1 m sides are too narrow to ring")
+
+    def test_a_round_parts_facets_are_not_outlined(self) -> None:
+        from tools.procgen.core.raster import flat_outlines  # noqa: PLC0415
+
+        tube = g.lathe([(-15.0, 0.0), (-15.0, 3.0), (15.0, 3.0), (15.0, 0.0)], 16, GREY, creases=(1, 2))
+        side = np.abs(tube.face_normals()[:, 2]) < 0.5
+        self.assertGreater(int(side.sum()), 16)
+        self.assertEqual(int(flat_outlines(tube, 4.0)[side].sum()), 0, "1.2 m facets are too narrow to ring")
+
+    def test_a_piece_buried_under_a_face_casts_no_band_on_it(self) -> None:
+        """Q109's v5: a fitting's end buried in a plate is not seen from the plate's face, so its edges ring nothing there (they
+        showed through the turret bases as dark islands round light ones)."""
+        import dataclasses  # noqa: PLC0415
+
+        banded = dataclasses.replace(EARTHFORCE, extra={**EARTHFORCE.extra, "crease_band_m": 1.0})
+        plate = g.box((8.0, 2.0, 8.0), GREY)
+        buried = g.box((2.0, 1.0, 2.0), GREY, center=(0.0, 0.2, 0.0))  # its top 0.3 m under the plate's
+        proud = g.box((2.0, 1.0, 2.0), GREY, center=(0.0, 1.3, 0.0))  # standing on it, its top 0.8 m above
+        for extra, expect_band in ((buried, False), (proud, True)):
+            atlas = atlas_of([TexturedPart(g.Mesh.concatenate([plate, extra]), (0, 0, 0), name="fuselage")], atlas_px=512, texel_m=0.03,
+                             style=banded)
+            b = atlas.buffers
+            on_top = b.mask & (b.normal[..., 1] > 0.99) & (np.abs(b.position[..., 1] - 1.0) < 0.01)
+            near = on_top & (np.abs(b.position[..., 0] - 1.4) < 0.1) & (np.abs(b.position[..., 2]) < 0.5)
+            self.assertGreater(int(near.sum()), 3)
+            self.assertEqual(bool(np.all(b.band_distance[near] < 1.0)), expect_band, f"band from the {'proud' if expect_band else 'buried'} box")
+
+    def test_the_band_distance_reaches_across_the_parts_triangles(self) -> None:
+        import dataclasses  # noqa: PLC0415
+
+        banded = dataclasses.replace(EARTHFORCE, extra={**EARTHFORCE.extra, "crease_band_m": 0.3})
+        atlas = atlas_of([TexturedPart(_panel_box(4.0), (0, 0, 0), name="fuselage")], atlas_px=512, texel_m=0.012, style=banded)
+        b = atlas.buffers
+        d, edge = b.band_distance[b.mask], b.edge_distance[b.mask]
+        self.assertTrue(np.isfinite(d).all(), "every texel finds an edge")
+        self.assertTrue(np.all(d <= edge + 1e-9), "never further than its own triangle's sharp edges")

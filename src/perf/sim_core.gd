@@ -84,6 +84,11 @@ static var _civilians: Dictionary[int, bool] = {}
 static var _nav_bodies: Dictionary[int, bool] = {}
 # The ships sheltered inside a station (M7-T62, `set_sheltered`), given again to each core that attaches.
 static var _sheltered: Dictionary[int, bool] = {}
+# The disabled ships (M10-T14, `set_disabled`), given again to each core that attaches.
+static var _disabled: Dictionary[int, bool] = {}
+# The ships broadcasting another faction's transponder (M10-T02, `Targetable.disguise_as`): body id -> the faction it shows,
+# given again to each core that attaches.
+static var _disguised: Dictionary[int, StringName] = {}
 ## Warnings that bodies were asked about in a tree with no world (said once a run).
 static var no_world_warnings: int = 0
 
@@ -140,6 +145,8 @@ var selection_clears_last_tick: int = 0
 var _bolt_mesh: BoltMesh = null
 ## The defensive turrets on the core (M5-T21).
 var turrets: TurretRows = null
+## The capital turrets and launchers (M10-T14), stepped with the turrets; set by `CapitalGuns` when its rows are made.
+var capital_guns: CapitalGuns = null
 
 
 ## Runs `sync_out` last in every physics tick (an internal child, so World's children stay its world objects).
@@ -222,6 +229,16 @@ func _ready() -> void:
 			core.set_sheltered(body_id, true)
 		else:
 			_sheltered.erase(body_id)
+	for body_id: int in _disabled.keys():
+		if is_instance_id_valid(body_id):
+			core.set_disabled(body_id, true)
+		else:
+			_disabled.erase(body_id)
+	for body_id: int in _disguised.keys():
+		if is_instance_id_valid(body_id):
+			core.set_disguise(body_id, _disguised[body_id])
+		else:
+			_disguised.erase(body_id)
 	TurretMount.rebind_all()
 
 
@@ -331,6 +348,42 @@ static func set_sheltered(body_id: int, on: bool) -> void:
 		sim.core.set_sheltered(body_id, on)
 
 
+## Marks ship `body_id` disabled (M10-T14, `CapitalShip` on its `CapitalDamage.disabled`) or whole again: the guns and beams
+## engage it only when nothing live is in reach.
+static func set_disabled(body_id: int, on: bool) -> void:
+	if on:
+		_disabled[body_id] = true
+	else:
+		_disabled.erase(body_id)
+	var sim: SimCore = current()
+	if sim != null and sim.core != null:
+		sim.core.set_disabled(body_id, on)
+
+
+## Makes ship `body_id` broadcast `transponder` as its faction to every other side (M10-T02), or its own again with `&""`: the
+## scan, the brains and the radar then take it for that faction.
+static func set_disguise(body_id: int, transponder: StringName) -> void:
+	if transponder.is_empty():
+		_disguised.erase(body_id)
+	else:
+		_disguised[body_id] = transponder
+	var sim: SimCore = current()
+	if sim != null and sim.core != null:
+		sim.core.set_disguise(body_id, transponder)
+
+
+## Whether body `body_id` is broadcasting a disguise now.
+static func is_disguised(body_id: int) -> bool:
+	return _disguised.has(body_id)
+
+
+## The faction a ship of `observer` takes body `body_id` (of `true_faction`) to be: the transponder it broadcasts while disguised.
+static func seen_faction(body_id: int, true_faction: StringName, observer: StringName) -> StringName:
+	if _disguised.is_empty() or not _disguised.has(body_id):
+		return true_faction
+	return Transponder.seen_faction(true_faction, _disguised[body_id], observer)
+
+
 ## A bolt of `shooter_id` hit `victim_id` (the hit resolver, in the sweep's order): the turrets' attacker memory (M5-T21).
 func note_hit(victim_id: int, shooter_id: int) -> void:
 	if core != null and turrets != null and turrets.count() > 0:
@@ -405,8 +458,11 @@ func step_now(delta: float) -> void:
 	for k: int in positions.size():
 		var cannon: PulseCannon = _cannons_by_slot.get(int(shots[k * 3]))
 		if cannon != null:
-			cannon.on_kernel_fired(int(shots[k * 3 + 1]), positions[k])
+			cannon.on_kernel_fired(int(shots[k * 3 + 1]), positions[k], int(shots[k * 3 + 2]))
 	turrets.step(now_s, delta)
+	if capital_guns != null and is_instance_valid(capital_guns):
+		capital_guns.step_now(self, now_s, delta)
+	MineField.step_all(now_s, delta)  # after the interceptors' pulses met the mines in flight (M10-T15)
 	var fired: int = Time.get_ticks_usec()
 	cannon_us = fired - started
 	expired_last_tick = int(core.step_bolts(now_s, delta))
@@ -523,10 +579,12 @@ func register_cannon(cannon: PulseCannon, body_id: int, muzzles: PackedVector3Ar
 	if cannons == null:
 		return -1
 	var slot: int = int(cannons.register(body_id, muzzles, weapon.shot_interval_s, weapon.capacitor_capacity,
-			weapon.capacitor_cost_per_shot, weapon.capacitor_recharge_per_s, weapon.muzzle_speed_mps, weapon.convergence_range_m,
-			weapon.lifetime_s, weapon.damage, weapon.hit_radius_m, weapon.bolt_color, BoltMesh.look_for(weapon), faction))
+			weapon.capacitor_cost_per_shot, weapon.capacitor_recharge_per_s, weapon.aim_speed_mps(), weapon.convergence_range_m,
+			weapon.aim_lifetime_s(), weapon.damage, weapon.hit_radius_m, weapon.bolt_color, BoltMesh.look_for(weapon), faction))
 	if slot >= 0:
 		_cannons_by_slot[slot] = cannon
+		if weapon.is_lance():
+			cannons.set_lance(slot, weapon.beam_range_m)  # beam pulses, not bolts (M10-T58)
 	return slot
 
 
@@ -548,6 +606,17 @@ func add_bolt(at: Vector3, velocity: Vector3, faction: StringName, shooter_id: i
 		return -1
 	return int(core.add_bolt(at, velocity, faction, shooter_id, kind, weapon.hit_radius_m, weapon.damage, weapon.bolt_color,
 			BoltMesh.look_for(weapon), weapon.lifetime_s, now_s))
+
+
+## Owned bolt `id` takes `hits` interceptor pulses to shoot down (Q81's toughness: tests and scripted shots; a capital gun's
+## shots take their weapon's at fire time); false when there is none.
+func set_bolt_hits(id: int, hits: int) -> bool:
+	return core != null and bool(core.set_bolt_hits(id, hits))
+
+
+## The interceptor pulses owned bolt `id` still takes, 0 when it is gone.
+func bolt_hits(id: int) -> int:
+	return int(core.bolt_hits(id)) if core != null else 0
 
 
 ## Spends the owned bolt `id` (an interceptor shot it down); false when there is none.
@@ -596,6 +665,7 @@ func _sync_in() -> void:
 		reader.close_tick()
 	_tick_open = true
 	var before_core: int = Time.get_ticks_usec()
+	core.set_sim_tick(SimClock.ticks)  # the beats and seeded rolls count the sim clock's ticks (M10-T11 fix)
 	core.sync_in(frame, delta)
 	core_sync_us = Time.get_ticks_usec() - before_core
 	reader.read(core, tree.get_nodes_in_group(Projectile.GROUP), frame, delta, true, false)
@@ -747,11 +817,18 @@ func _watch(node: Node) -> void:
 		var body_id: int = body.get_instance_id()
 		hull.destroyed.connect(_on_hull_destroyed.bind(body_id))
 		hull.damaged.connect(_on_hull_damaged.bind(hull, body_id))
+		hull.hits_landed.connect(_on_hull_hits_landed.bind(hull, body_id))
 		hull.restored.connect(_on_hull_restored.bind(hull, body_id))
 
 
 func _on_hull_damaged(_info: HitInfo, _applied: float, hull: Damageable, body_id: int) -> void:
 	if core != null:
+		core.note_hull(body_id, hull.hull.hp, hull.hull.max_hp)
+
+
+# A tick's beam hits (M10-T75): the hull column as a hit's `damaged` leaves it.
+func _on_hull_hits_landed(summary: HitSummary, hull: Damageable, body_id: int) -> void:
+	if core != null and summary.applied > 0.0:
 		core.note_hull(body_id, hull.hull.hp, hull.hull.max_hp)
 
 

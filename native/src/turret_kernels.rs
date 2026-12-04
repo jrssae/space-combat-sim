@@ -729,6 +729,17 @@ pub fn gate(a: &Aim, gun: &Gun, target_radius: f64, ready_at: f64, now_s: f64) -
     a.lead_range_m * a.error_rad.sin() <= a.lead_range_m * gun.spread_rad.tan() + target_radius
 }
 
+/// Whether a mount can bear on a point (M10-T100's trigger focus): above its base's arc and within its gun's range. The own
+/// hull's line is the shell's test.
+pub fn bears(f: &Frame, min_elevation: f64, range_m: f64, target_at: Vector3) -> bool {
+    let d_sq = f64::from(dist_sq(target_at, f.pivot));
+    if d_sq > range_m * range_m || d_sq <= 0.0 {
+        return false;
+    }
+    let toward = normalized(sub(target_at, f.pivot));
+    f64::from(dot(toward, f.up)).clamp(-1.0, 1.0).asin() >= min_elevation
+}
+
 /// A shot's direction: the axis thrown off by up to `spread_rad`, evenly over the cone's disc, from a hash of the mount's
 /// id and the tick, so every run of a seeded fight throws the same.
 pub fn spread(axis: Vector3, spread_rad: f64, id: i64, tick: i64) -> Vector3 {

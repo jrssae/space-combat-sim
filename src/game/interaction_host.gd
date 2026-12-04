@@ -77,6 +77,14 @@ func offer() -> TargetInteraction:
 	return interaction
 
 
+## How long the hold runs for what is offered now: the interaction's own time when it sets one, else the settings' hold.
+func hold_s() -> float:
+	var interaction: TargetInteraction = offer()
+	if interaction != null and interaction.hold_s > 0.0:
+		return interaction.hold_s
+	return main.adapter.interact_hold_s if main != null else HoldInteract.HOLD_S
+
+
 # The selected target's interaction as offered, its reach aside.
 func _offered_anywhere() -> TargetInteraction:
 	if main == null or not main.player_alive or main.controls_locked():
@@ -151,8 +159,8 @@ func _register_console() -> void:
 				"doc": "The offered interaction does something yet (the bays' placeholders do not)"},
 		&"progress": {"get": func() -> float: return main.adapter.last.ui.interact_progress if main != null else 0.0,
 				"doc": "How far the hold has run, 0..1 (the bar across the top)"},
-		&"hold_s": {"get": func() -> float: return main.adapter.interact_hold_s if main != null else 0.0, "unit": "s",
-				"doc": "How long the hold takes (settings.interact_hold_s)"},
+		&"hold_s": {"get": hold_s, "unit": "s",
+				"doc": "How long the hold takes: settings.interact_hold_s, or the offered interaction's own when it sets one"},
 		&"prompt": {"get": prompt_line, "doc": "The HUD's prompt or answer line"},
 		&"reach_m": {"get": func() -> float: return _offered_anywhere().current_range_m() if _offered_anywhere() != null else 0.0,
 				"unit": "m", "doc": "The selected target's live reach: the bays 2 km, the gate farther out closing fast (M8-T18)"},
@@ -188,11 +196,11 @@ func _cmd_interact(args: Dictionary) -> ConsoleResult:
 			var result: String = run_offered()
 			return ConsoleResult.line("%s ran" % interaction.kind if result.is_empty() else "%s: %s" % [interaction.kind, result])
 		&"hold":
-			var seconds: float = float(args[&"seconds"]) if args[&"seconds"] != null else main.adapter.interact_hold_s + 0.1
+			var seconds: float = float(args[&"seconds"]) if args[&"seconds"] != null else hold_s() + 0.1
 			main.adapter.console_hold_s = seconds
 			return ConsoleResult.line("holding X for %.2f s (%s)" % [seconds,
 					"offers %s" % interaction.kind if interaction != null else "nothing offered: a tap"])
 	if interaction == null:
 		return ConsoleResult.line("nothing offered")
 	return ConsoleResult.line("%s offers %s (%s); hold %.2f s" % [selected().display_name, interaction.kind,
-			"available" if interaction.is_available() else TargetInteraction.NOT_AVAILABLE, main.adapter.interact_hold_s])
+			"available" if interaction.is_available() else TargetInteraction.NOT_AVAILABLE, hold_s()])

@@ -1,9 +1,9 @@
 {
   "battle_on_the_old_paths": {
-    "rows": "822a8dd567d0087a54f36050508a414bd4bfe37b4350f9bb6e2149eefb77bf0f",
-    "commands": "ce6e748affb915495d80386ac3ad6d12e0963e7dd5bf1acfb94b81be0549b28c",
-    "hits": "449e21ed12b5b197af56c3f7482d0a502a2e4ae30d3d4984b7b6b2dc4075505b",
-    "hits_total": 67.0,
+    "rows": "73837bda11f14b2b6c98ed187b3cc6108903013aef02b6dfa529bcc8450cb7a3",
+    "commands": "ec8d5e8768f50576e2c9fe0665226520ac110bb4d2fe1498196ffb2ff5011e17",
+    "hits": "68123a88198b436b1e902625fe8a9328d66a68cf1039f109c3d86e08e59d648b",
+    "hits_total": 93.0,
     "rams": 0.0,
     "ticks": 240.0
   },

@@ -1,7 +1,7 @@
-"""``narn_transport`` (M5-T14, AC12; textured meshes from M5-T27): files, the mesh contract, frames, symmetry, chunk cuts,
-collision coverage, the hardpoint contract with ``turrets[]``, the turret model, colours, the texture pack and determinism.
-The visible surface (the samples that place the body origin) stands in for the hull's skin where a test asks what the eye
-sees."""
+"""``narn_transport`` (M5-T14, AC12; textured meshes from M5-T27; rebuilt from its reference in M10-T97): files, the mesh
+contract, frames, symmetry, chunk cuts, collision coverage, the hardpoint contract with ``turrets[]``, the turret model,
+colours, the texture pack and determinism. The visible surface (the samples that place the body origin) stands in for the
+hull's skin where a test asks what the eye sees."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import numpy as np
 
 from tools.procgen.assets import narn_transport as narn
 from tools.procgen.core import civilian as cv
+from tools.procgen.core.budgets import CLASS_BUDGETS
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.color import capture_albedo, linear_to_srgb
 from tools.procgen.core.context import BuildContext
@@ -36,7 +37,7 @@ PILOT_TERMS = {
     "yaw_left", "yaw_right", "roll_left", "roll_right",
 }  # fmt: skip
 SYM_TOL = 1e-6
-TRIANGLE_BUDGET = 15_000  # 5 692 as built; the importer adds the levels of detail
+TRIANGLE_BUDGET = CLASS_BUDGETS["small_craft"].triangles  # the small craft class (Q38); the importer adds the levels of detail
 TURRET_TRIANGLE_BUDGET = 5_000
 TEXEL_MAX_M = 0.08  # the hull at the default 2 048 px atlas
 
@@ -76,7 +77,7 @@ class NarnTransportTests(unittest.TestCase):
         cls.hp = json.loads((cls.dir_a / narn.HARDPOINTS_NAME).read_text(encoding="utf-8"))
         cls.obj = read_obj(cls.dir_a / narn.OBJ_NAME)
         cls.length = cls.hp["length_m"]
-        placed, _ = narn.centre(narn.build_parts(narn.DEFAULT_SPEC, narn.NARN, BuildContext(cls.dir_a, seed=42), narn.DEFAULT_SPACING_M))
+        placed, _ = narn.centre(narn.build_parts(narn.NARN, BuildContext(cls.dir_a, seed=42), narn.DEFAULT_SPACING_M))
         cls.xyz = np.concatenate([p.samples.positions for p in placed if p.samples is not None])  # the visible surface, body frame
         cls.paint_at, cls.rgb, cls.area, metal = painted_faces(cls.dir_a, cls.manifest["mesh"])
         cls.painted = metal < 0.3  # the paint, not the bare metal of the chipped edges
@@ -107,7 +108,7 @@ class NarnTransportTests(unittest.TestCase):
             self.assertNotIn(key, self.manifest)
 
     def test_the_default_atlas_lands_under_eight_centimetres_a_texel(self) -> None:
-        placed, _ = narn.centre(narn.build_parts(narn.DEFAULT_SPEC, narn.NARN, BuildContext(Path("unused"), seed=42), 1.0))
+        placed, _ = narn.centre(narn.build_parts(narn.NARN, BuildContext(Path("unused"), seed=42), 1.0))
         parts = [TexturedPart(p.part.mesh, phase_steps(p.part.name, False), (), p.part.name) for p in placed if p.hull]
         self.assertLess(cv.texel_of(parts, cv.HULL_ATLAS_PX), TEXEL_MAX_M)
 
@@ -144,7 +145,7 @@ class NarnTransportTests(unittest.TestCase):
         # Area-weighted: the test atlas is coarse, so its scaled wear covers the small faces.
         rgb, at, area = self.rgb[self.painted], self.paint_at[self.painted], self.area[self.painted]
         y, z = at[:, 1], at[:, 2]
-        box_side = (np.abs(np.abs(at[:, 0]) - 12.75) < 0.05) & (z > np.percentile(self.xyz[:, 2], 85))
+        box_side = (np.abs(np.abs(at[:, 0]) - 12.84) < 0.05) & (z > np.percentile(self.xyz[:, 2], 85))
         grey = np.average(rgb[box_side], axis=0, weights=area[box_side])
         self.assertLess(float(np.ptp(grey)), 0.08, "the box is a neutral grey")
         self.assertGreater(float(grey.mean()), 0.25, "a light grey (darker than the capture, which shows lit paint)")
@@ -391,7 +392,8 @@ class NarnTransportTests(unittest.TestCase):
         np.testing.assert_allclose(v.min(axis=0), self.xyz.min(axis=0), atol=slack)
         np.testing.assert_allclose(v.max(axis=0), self.xyz.max(axis=0), atol=slack)
         self.assertIn("nr_hull", self.obj.materials)
-        self.assertIn("nr_stripe", self.obj.materials, "the painted regions reach the mesh")
+        for material in ("nr_canopy", "nr_canopy_frame", "nr_hull_dark", "nr_hull_panel", "nr_nozzle_throat"):
+            self.assertIn(material, self.obj.materials, "the glass, its frame, the vanes and grille slots, the box, the throats")
 
     # --- determinism, options --------------------------------------------------------------------------------------------
     def test_same_seed_gives_byte_identical_output(self) -> None:

@@ -5,12 +5,14 @@
 //! vector, the engine's order of operations and its rolls, so a native brain and its GDScript twin give the same bits.
 //! Plain data in and out, the caller's scratch, no engine type (the guard in `test_sim_core` reads this file).
 use std::f64::consts::TAU;
+use std::sync::Arc;
 
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::{
     self, Capability, FlightCmd, Manoeuvre, Pcg, Pose, Temperament, hash_seed,
 };
+use crate::capital_brain::{CapitalSpec, RunTuning};
 use crate::civilian;
 use crate::keep_out::{self, KeepOut};
 use crate::surface;
@@ -21,6 +23,9 @@ use crate::v3::{
     length_squared, limit_length, maxf, minf, neg, normalized, rad_to_deg, rotated, scale,
     snappedf, sub, xform,
 };
+
+mod capital_run;
+use capital_run::{CapitalRun, KIND_CAPITAL};
 
 /// The behaviour kinds in `AiPilot.TIE_ORDER`.
 pub const KINDS: usize = 9;
@@ -112,6 +117,8 @@ pub struct Profile {
     pub fires: bool,
     pub slashing: bool,
     pub idle_hold: bool,
+    /// How many pursuers an armed civilian turns on once it cannot shake them (M10 Q97); 0: it only runs.
+    pub fight_odds: f64,
     pub tactics: Tactics,
 }
 
@@ -200,6 +207,11 @@ pub struct Field {
     /// The working weapon mounts on big hulls (the station's grid), in slot order: what an attack on the hull aims at.
     /// Filled by the job from the launch's copy of the mounts, before any think.
     pub sub_points: Vec<SubPoint>,
+    /// The capital ships as their brains know them (M10-T16), by body id, sorted: what a fighter's attack run on one reads
+    /// (its mounts' arcs, its subsystems); the runs' numbers; and the raiders' faction index (they never attack a warship).
+    pub capitals: Vec<(i64, Arc<CapitalSpec>)>,
+    pub runs: RunTuning,
+    pub raiders_ix: Option<u32>,
 }
 
 /// A weapon mount on a big hull as an attacker sees it (M7-T10): its hull's row, its slot and its place in the hull's frame.
@@ -385,6 +397,9 @@ pub struct Context {
     pub form_engage_m: f64,
     pub form_leash_m: f64,
     pub form_off_slot_s: f64,
+    /// The squadron lost half its ships on a capital (M10-T16, `AiContext.capital_abort`, set by `WingDirector`): its
+    /// fighters regroup off any capital they were running on and hold their fire there.
+    pub capital_abort: bool,
 }
 
 impl Context {
@@ -417,6 +432,7 @@ impl Context {
         self.form_engage_m = 0.0;
         self.form_leash_m = 0.0;
         self.form_off_slot_s = 0.0;
+        self.capital_abort = false;
     }
 }
 
@@ -488,6 +504,9 @@ struct Tick<'a> {
     // The big hulls' rows, for a civilian's shelter at a station of its people or a neutral port (M7-T55).
     hulls: &'a [u32],
     points: &'a [SubPoint],
+    capitals: &'a [(i64, Arc<CapitalSpec>)],
+    runs: RunTuning,
+    raiders_ix: Option<u32>,
     relations: &'a [u8],
     contacts: &'a [i32],
     broadcasts: &'a [i32],
@@ -502,9 +521,27 @@ struct Tick<'a> {
     ctx_leash_m: f64,
     ctx_catch_up: (f64, f64),
     ctx_form_fire: (f64, f64, f64),
+    ctx_capital_abort: bool,
 }
 
 impl Tick<'_> {
+    // The capital whose body is `body`, as its brain knows it (M10-T16).
+    fn capital_spec(&self, body: i64) -> Option<&CapitalSpec> {
+        self.capitals
+            .binary_search_by_key(&body, |e| e.0)
+            .ok()
+            .map(|k| self.capitals[k].1.as_ref())
+    }
+
+    // Whether row `j` is a warship a raider leaves alone (D12.10): a capital ship with a brain (the bench's stand-ins until
+    // T45 are not), no civilian.
+    fn raider_shuns(&self, j: usize) -> bool {
+        self.raiders_ix == Some(self.rows.faction_ix[self.own_row])
+            && self.rows.kinds.get(j).copied() == Some(KIND_CAPITAL)
+            && !self.rows.is_civilian(j)
+            && self.capital_spec(self.rows.body_ids[j]).is_some()
+    }
+
     // Contact `k`'s row.
     fn row(&self, k: usize) -> usize {
         self.contacts[k] as usize
@@ -512,7 +549,7 @@ impl Tick<'_> {
 
     fn relation(&self, row: usize) -> u8 {
         self.relations
-            .get(self.rows.faction_ix[row] as usize)
+            .get(self.rows.seen_ix(row, self.rows.faction_ix[self.own_row]) as usize)
             .copied()
             .unwrap_or(pilot::NEUTRAL)
     }
@@ -623,6 +660,9 @@ impl<'a> Tick<'a> {
             alarmed: &field.alarmed,
             hulls: &field.surface_rows,
             points: &field.sub_points,
+            capitals: &field.capitals,
+            runs: field.runs,
+            raiders_ix: field.raiders_ix,
             relations,
             contacts,
             broadcasts,
@@ -636,6 +676,7 @@ impl<'a> Tick<'a> {
             ctx_leash_m: ctx.leash_m,
             ctx_catch_up: (ctx.catch_up_m, ctx.catch_up_mps),
             ctx_form_fire: (ctx.form_engage_m, ctx.form_leash_m, ctx.form_off_slot_s),
+            ctx_capital_abort: ctx.capital_abort,
         }
     }
 }
@@ -657,6 +698,8 @@ pub struct Brain {
     pub dwell_s: f64,
     pub switches: i64,
     reacted_hit_s: f64,
+    // The first bolt hit since it last reacted (Q80): a burst is answered on time, not once it stops.
+    unanswered_hit_s: f64,
     pub wanted_target_id: i64,
     pub avoid_exempt_id: i64,
     pub has_desired_velocity: bool,
@@ -707,6 +750,7 @@ impl Brain {
             dwell_s: 0.0,
             switches: 0,
             reacted_hit_s: f64::NEG_INFINITY,
+            unanswered_hit_s: f64::NEG_INFINITY,
             wanted_target_id: TARGET_NONE,
             avoid_exempt_id: 0,
             has_desired_velocity: false,
@@ -780,6 +824,7 @@ impl Brain {
         self.dwell_s = 0.0;
         self.switches = 0;
         self.reacted_hit_s = f64::NEG_INFINITY;
+        self.unanswered_hit_s = f64::NEG_INFINITY;
         self.avoid_exempt_id = 0;
         for v in self.raw.iter_mut() {
             *v = 0.0;
@@ -908,6 +953,8 @@ impl Brain {
             body_ids: &rows.body_ids,
             positions: &rows.positions,
             body_faction: &rows.faction_ix,
+            body_flags: &rows.flags,
+            observer: rows.faction_ix[own_row],
             is_ship: &rows.rigid,
             reach: &rows.reach,
             is_static: &rows.is_static,
@@ -1066,7 +1113,7 @@ impl Brain {
             );
             if let Some(&r) = scratch.contacts.iter().find(|&&r| rows.body_ids[r as usize] == shooter && shooter != 0) {
                 let j = r as usize;
-                let relation = inputs.relations.get(rows.faction_ix[j] as usize).copied().unwrap_or(pilot::NEUTRAL);
+                let relation = inputs.relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize).copied().unwrap_or(pilot::NEUTRAL);
                 // A hostile's fire is M5's business (the threat list); this is for everyone else's. A big hull's (the
                 // station's grid) is aimed past its traffic, not at it (M7-T40).
                 if relation != pilot::HOSTILE && rows.surface(j).is_none() {
@@ -1081,6 +1128,7 @@ impl Brain {
         pilot::context_lists(
             rows,
             inputs.relations,
+            rows.faction_ix[own_row],
             &scratch.contacts,
             p.position,
             inputs.self_id,
@@ -1278,7 +1326,7 @@ impl Brain {
             // A wingman forming up keeps off its friends whatever the dodges ask (M7-T76).
             scratch.friend_rows.clear();
             if self.current_kind() == i32::from(KIND_FORMATION) {
-                let relation = |j: usize| inputs.relations.get(rows.faction_ix[j] as usize).copied();
+                let relation = |j: usize| inputs.relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize).copied();
                 scratch.friend_rows.extend(scratch.contacts.iter().copied().filter(|&r| {
                     let j = r as usize;
                     j != own_row
@@ -1392,12 +1440,16 @@ impl Brain {
         let evade_index = self.index_of(KIND_EVADE);
         if evade_index >= 0 && self.weights[evade_index as usize] > 0.0 {
             let hit_s = tick.p.last_bolt_hit_s;
+            if hit_s > self.reacted_hit_s && self.unanswered_hit_s == f64::NEG_INFINITY {
+                self.unanswered_hit_s = hit_s;
+            }
             let committed = self.current_kind() == i32::from(KIND_RAM) && self.ram.committed;
-            if hit_s > self.reacted_hit_s
+            if self.unanswered_hit_s > f64::NEG_INFINITY
                 && !committed
-                && tick.p.now_s + dt - hit_s >= self.temperament.reaction_s() - 1e-6
+                && tick.p.now_s + dt - self.unanswered_hit_s >= self.temperament.reaction_s() - 1e-6
             {
                 self.reacted_hit_s = hit_s;
+                self.unanswered_hit_s = f64::NEG_INFINITY;
                 if self.current != evade_index {
                     self.switch_to(evade_index);
                 }
@@ -1438,7 +1490,15 @@ impl Brain {
             KIND_RAM => self.ram.score(tick, &self.ctx),
             KIND_RETREAT => self.retreat.score(tick, &self.ctx),
             KIND_EVADE => self.evade.score(tick, &self.ctx),
-            KIND_ATTACK => self.attack.score(tick, &self.ctx),
+            KIND_ATTACK => {
+                let score = self.attack.score(tick, &self.ctx);
+                // An armed civilian attacks only once it has turned on its pursuers (M10 Q97); retreat scores first.
+                if self.retreat.fight_odds > 0.0 && !self.retreat.standing {
+                    0.0
+                } else {
+                    score
+                }
+            }
             KIND_GUARD => self.guard.score(tick, &self.ctx),
             KIND_FORMATION => self.formation.score(tick, &self.ctx),
             KIND_RALLY => self.rally.score(tick, &self.ctx),
@@ -2008,11 +2068,24 @@ struct RetreatState {
     // Until when a civilian keeps running from hostiles in sight after one last came near or hit it (M7-T55), so an
     // attacker swinging out for its next pass never turns it back onto its route.
     threat_until_s: f64,
+    // An armed civilian (M10 Q97): how many pursuers it will take on (0: it only runs), since when a hostile has been
+    // inside its flee range, and whether it has turned on them.
+    fight_odds: f64,
+    chased_since_s: f64,
+    standing: bool,
 }
 
 impl RetreatState {
     const EXTRA_MPS: f64 = 50.0;
     const SCORE_MIN: f64 = 0.85;
+    /// How long an armed civilian runs before it turns on pursuers it has not shaken (M10 Q97): it flees first.
+    const FLEE_FIRST_S: f64 = 8.0;
+    /// The share of its flee range a pursuer is still within when the run has not shaken it.
+    const PURSUED_SHARE: f64 = 0.5;
+    /// The hull it needs left to think a fight winnable.
+    const FIGHT_HULL: f64 = 0.5;
+    /// A hostile this many times its own size is no fight for it.
+    const FIGHT_SIZE: f64 = 3.0;
     /// Below this much velocity left to change, a civilian's nose goes where it is heading rather than where it burns.
     const BURN_FACE_MPS: f64 = 5.0;
 
@@ -2033,6 +2106,9 @@ impl RetreatState {
             scare_body: 0,
             scare_until_s: f64::NEG_INFINITY,
             threat_until_s: f64::NEG_INFINITY,
+            fight_odds: 0.0,
+            chased_since_s: f64::INFINITY,
+            standing: false,
         }
     }
 
@@ -2040,6 +2116,7 @@ impl RetreatState {
         self.retreat_below = profile.retreat_below;
         self.speed_mps = profile.cruise_mps + Self::EXTRA_MPS;
         self.retreat_within_m = profile.retreat_within_m;
+        self.fight_odds = profile.fight_odds;
     }
 
     fn reset(&mut self) {
@@ -2053,6 +2130,45 @@ impl RetreatState {
         self.scare_body = 0;
         self.scare_until_s = f64::NEG_INFINITY;
         self.threat_until_s = f64::NEG_INFINITY;
+        self.chased_since_s = f64::INFINITY;
+        self.standing = false;
+    }
+
+    // Whether an armed civilian turns on its pursuers this think (M10 Q97). It flees first: only after `FLEE_FIRST_S` with
+    // an armed hostile inside its flee range, and that hostile still close or hitting it, is it pursued. The fight is
+    // winnable against no more of them than its odds, none far bigger than itself, with its hull mostly whole.
+    fn stands(&mut self, tick: &Tick) -> bool {
+        if self.fight_odds <= 0.0 || self.retreat_within_m <= 0.0 {
+            return false;
+        }
+        let p = &tick.p;
+        let own_radius = tick.rows.radii[tick.own_row];
+        let mut near = 0.0;
+        let mut nearest = f64::INFINITY;
+        let mut outmatched = false;
+        for h in 0..tick.lists.hostiles.len() {
+            let d = tick.lists.ranges[h];
+            let row = tick.hostile_row(h);
+            if d > self.retreat_within_m || tick.rows.is_civilian(row) {
+                continue;
+            }
+            near += 1.0;
+            nearest = minf(nearest, d);
+            outmatched |= tick.rows.surface(row).is_some() || tick.rows.radii[row] > Self::FIGHT_SIZE * own_radius;
+        }
+        if near == 0.0 {
+            // Shaken off: the next chase starts with a run again.
+            self.chased_since_s = f64::INFINITY;
+            self.standing = false;
+            return false;
+        }
+        self.chased_since_s = minf(self.chased_since_s, p.now_s);
+        let hit = p.now_s - p.last_bolt_hit_s <= brain_maths::PROVOKED_S;
+        let pursued = p.now_s - self.chased_since_s >= Self::FLEE_FIRST_S
+            && (self.standing || hit || nearest <= self.retreat_within_m * Self::PURSUED_SHARE);
+        let winnable = !outmatched && near <= self.fight_odds && p.hull_fraction >= Self::FIGHT_HULL;
+        self.standing = pursued && winnable;
+        self.standing
     }
 
     fn score(&mut self, tick: &Tick, ctx: &Context) -> f64 {
@@ -2074,6 +2190,7 @@ impl RetreatState {
         // A civilian runs on its people's alarm too (Q25), with no threat of its own in sight, and from whoever's fire
         // came close, hostile or not (M7-T29); and keeps running while its attackers are in sight (M7-T55).
         let panicked = civilian && (self.panicked(tick) | self.attacked(tick));
+        let stands = civilian && self.stands(tick);
         let scared = civilian && self.scared_by(tick) >= 0;
         // Under the guns of a station that shelters it a civilian keeps its course against raiders (M7-T55): a docking lane
         // is no place to turn. A friend's fire close by still frightens it: the guns do not answer that. One that began its
@@ -2089,6 +2206,9 @@ impl RetreatState {
         let mut low = 0.0;
         if self.retreat_below > 0.0 && hull < self.retreat_below {
             low = Self::SCORE_MIN + (1.0 - Self::SCORE_MIN) * (1.0 - hull / self.retreat_below);
+        }
+        if stands {
+            return low;
         }
         if self.retreat_within_m > 0.0 && low < Self::SCORE_MIN {
             for &d in &tick.lists.ranges {
@@ -2612,6 +2732,9 @@ struct AttackState {
     wander: [f64; 8],
     brain: AttackBrainState,
     slash: SlashState,
+    // The runs on a capital ship (M10-T16), when that is the target.
+    run: CapitalRun,
+    on_capital: bool,
 }
 
 impl AttackState {
@@ -2637,6 +2760,8 @@ impl AttackState {
             wander: [0.0; 8],
             brain: AttackBrainState::new(profile.tactics, hash_seed(seed, "attack brain")),
             slash: SlashState::new(profile.tactics),
+            run: CapitalRun::new(seed),
+            on_capital: false,
         };
         s.reset();
         s
@@ -2668,6 +2793,8 @@ impl AttackState {
         self.aim_slot = -1;
         self.time_s = 0.0;
         self.transit = false;
+        self.run.restart(0);
+        self.on_capital = false;
         let mut rng = Pcg::seeded(hash_seed(self.seed, "aim"));
         for axis in 0..2 {
             let k = axis * 4;
@@ -2730,6 +2857,9 @@ impl AttackState {
             if !at_will && !may_attack(tick, ctx, h) {
                 continue;
             }
+            if tick.raider_shuns(row) {
+                continue;
+            }
             let los = tick.lists.offsets[h];
             // A big civilian hull is as near as its skin (M5-T16): a raider picks a freighter by how close it really is.
             let d = if tick.rows.is_civilian(row) {
@@ -2778,6 +2908,7 @@ impl AttackState {
             && let Ok(j) = usize::try_from(tick.rows.row_of_id(answer))
             && tick.rows.surface(j).is_some()
             && tick.relation(j) == pilot::HOSTILE
+            && !tick.raider_shuns(j)
             && tick.contacts.contains(&(j as i32))
         {
             let range = f64::from(distance(tick.rows.positions[j], p.position));
@@ -2824,6 +2955,7 @@ impl AttackState {
     ) -> bool {
         self.transit = false;
         self.goal = None;
+        self.on_capital = false;
         if self.target < 0 {
             self.brain.firing = false;
             return false;
@@ -2869,6 +3001,31 @@ impl AttackState {
         self.brain.aim_offset_rad = aim;
         self.slash.aim_offset_rad = aim;
         let t = self.target as usize;
+        // A capital ship is taken by attack runs on its subsystems, set up where its arcs cover least (M10-T16, D12.10).
+        if on_hull
+            && tick.rows.kinds[t] == KIND_CAPITAL
+            && let Some(spec) = tick.capital_spec(tick.rows.body_ids[t])
+        {
+            self.uses_slash = false;
+            self.on_capital = true;
+            let runs = tick.runs;
+            let firing = self.run.engage(
+                tick,
+                ship,
+                &mut self.brain,
+                spec,
+                t,
+                self.target_id,
+                &runs,
+                tick.ctx_capital_abort,
+                dt,
+                cmd,
+                wish,
+            );
+            self.brain.firing = firing;
+            self.goal = Some(self.run.goal);
+            return firing;
+        }
         // A run on a big hull goes for one of its weapon mounts, else its nearest skin: a point, flown as a gun run
         // (a slashing pass would carry on through the hull).
         let (target_position, target_velocity, surface_m) = if on_hull {
@@ -3021,6 +3178,13 @@ impl AttackState {
             d.flags.push(("firing", false));
             return;
         }
+        if self.on_capital {
+            d.state = format!("capital {}", self.run.leg_name());
+            d.numbers.push(("range_m", snappedf(self.run.last_range_m, 1.0)));
+            d.numbers.push(("runs", self.run.runs as f64));
+            d.flags.push(("firing", self.run.firing));
+            return;
+        }
         let (state, range_m, firing) = if self.uses_slash {
             (
                 SlashState::STATE_NAMES[usize::from(self.slash.state)],
@@ -3067,6 +3231,7 @@ fn lane_clear(tick: &Tick, range_m: f64, target_id: i64) -> bool {
     pilot::fire_lane(
         tick.rows,
         tick.relations,
+        tick.rows.faction_ix[tick.own_row],
         tick.contacts,
         tick.p.position,
         tick.p.forward,

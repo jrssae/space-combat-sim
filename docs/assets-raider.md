@@ -73,7 +73,7 @@ textured mesh is the hull's faces of the group on the hull's UVs (M4-T30d), so c
   leading edge's line at the step's inner edge to the trailing edge, as thick as the wing's thickest section in the strip (0.34 m;
   0.28 at the tip). At least 97 % of the surface samples lie inside the primitives inflated by 0.15 m, and no primitive reaches more
   than 0.5 m past the samples' box (tested, AC4). Before M7-T16 the drums were capsules (r 0.78) and the steps 1.7 m strips.
-- `cockpit_camera` under the canopy and `chase_anchor` behind and above (the parser
+- `cockpit_camera` inside the canopy (M10-T97) and `chase_anchor` behind and above (the parser
   requires both; the AI raider uses neither).
 
 ## Style `raider`

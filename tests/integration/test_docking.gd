@@ -4,7 +4,8 @@ extends GutTest
 ## mouth and the inner doors; inside it leaves play, is repaired by a clock set from its damage and launches again from a Cobra
 ## bay with the controls back; a ship that comes in fast is slowed first; the skip jumps a stage ahead; a cancel gives the ship
 ## back; a rebase moves nothing; a wingman docks on the order and by itself below the hull threshold, keeps its slot while
-## away and rejoins. Flown with the physics rate and the time scale raised together.
+## away and rejoins; a station that loses power aborts every docking at once, inside or on the way in (M10-T65, Q78). Flown
+## with the physics rate and the time scale raised together.
 
 const SCENARIO: String = "res://data/scenarios/station_dock.json"
 const SPEED_UP: float = 8.0
@@ -138,7 +139,7 @@ func test_the_bay_offers_docking_only_within_its_reach() -> void:
 	assert_not_null(offer, "within 2 km the bay offers its interaction")
 	assert_eq(offer.kind, &"dock")
 	assert_true(offer.is_available(), "and it does something now")
-	assert_eq(main.interactions.prompt_line(), "HOLD X / SHIFT / MOUSE 4: DOCK")
+	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: DOCK")
 	# 3 km off the bow: nothing is offered, the line says how close to come, and a hold runs nothing.
 	var out: Vector3 = station.docking_bay.global_position + station.global_basis * Vector3(0.0, 0.0, -3000.0)
 	main.ship.reset_to(Transform3D(main.ship.global_basis, out))
@@ -185,14 +186,24 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	assert_true(main.controls_locked(), "the controls are held")
 	assert_null(main.interactions.offer(), "and nothing more is offered")
 	assert_true(ship.assist_on, "the autopilot flies with the assist on")
+	main.camera_rig.cuts.clear()
 	_fast()
 	var lock: StationAirlock = station.airlock
-	var seen: Dictionary = {"off_axis": 0.0, "open_at_nose": -1.0, "fastest": 0.0, "roll_rate": INF}
+	var seen: Dictionary = {"off_axis": 0.0, "open_at_nose": -1.0, "fastest": 0.0, "roll_rate": INF, "shot_on_approach": 0,
+			"free_look": 0, "first_shot_state": ""}
 	var spin_axis: Vector3 = (station.global_basis * main.docking.plan.spin).normalized()
 	var spin_rate: float = main.docking.plan.spin.length()
 	var reach: Vector2 = StationAirlock.hull_reach(ship)
 	var ok: bool = await _until(func() -> bool:
 		if docked.is_empty():
+			# Q135: the jog to the lane is the pilot's free look; the shots start as the ship takes the lane.
+			var state: DockVisit.State = main.docking.player_visit().state
+			var filming: bool = main.camera_rig.is_playing_shot()
+			if filming and String(seen["first_shot_state"]).is_empty():
+				seen["first_shot_state"] = main.docking.player_visit().state_name()
+			if state == DockVisit.State.APPROACH:
+				seen["shot_on_approach"] = int(seen["shot_on_approach"]) + int(filming)
+				seen["free_look"] = int(seen["free_look"]) + int(main.adapter.autopilot_look and not filming)
 			var local: Vector3 = _local(ship)
 			var depth: float = lock.depth_of(local)
 			seen["fastest"] = maxf(float(seen["fastest"]), _speed(ship))
@@ -224,6 +235,16 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	assert_lt(float(seen["off_axis"]), 10.0, "down the middle of the mouth and the tunnel")
 	assert_eq(float(seen["open_at_nose"]), 1.0, "the inner doors stood open before its nose reached them")
 	assert_lte(float(seen["fastest"]), main.docking.approach_mps + 5.0, "never faster than the approach speed")
+	assert_eq(int(seen["shot_on_approach"]), 0, "no shot while the autopilot brings it to the lane (Q135)")
+	assert_gt(int(seen["free_look"]), 60, "the pilot's free look has that stretch (M10-T110)")
+	assert_eq(String(seen["first_shot_state"]), "lane", "the first shot comes as it takes the lane")
+	assert_eq(main.docking.shots.played[0]["stage"], &"lane", "a lane take opens the docking (%s)" % main.docking.shots.sequence())
+	# Q136: the cut from the free look into it lands on a new angle too.
+	var into_lane: Array = main.camera_rig.cuts.entries.filter(func(c: Dictionary) -> bool:
+		return c["from"] == CutLog.PILOT and String(c["to"]).begins_with("lane_"))
+	assert_false(into_lane.is_empty(), "the cut from the pilot's camera into the lane is logged")
+	if not into_lane.is_empty():
+		assert_true(bool(into_lane[0]["new"]), "on a new angle: %s" % into_lane[0]["text"])
 	# Inside: out of play behind the shut doors, the damage still on it.
 	var visit: DockVisit = main.docking.player_visit()
 	assert_false(visit.skipped, "it flew the whole way in")
@@ -260,7 +281,7 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	assert_gt(_speed(ship), 20.0, "flying, with the rail's speed")
 	assert_eq(main.docking.docked_count, 1)
 	assert_eq(main.docking.relaunched_count, 1)
-	for stage: String in ["approach_", "roll_", "entry_"]:
+	for stage: String in ["lane_", "roll_", "entry_"]:
 		assert_true(Array(shots_seen).any(func(id: String) -> bool: return id.begins_with(stage)),
 				"the docking's %s shots played (M8-T31: %s)" % [stage, ", ".join(shots_seen)])
 	assert_false(Array(shots_seen).any(func(id: String) -> bool: return id.begins_with("wait_")),
@@ -268,6 +289,9 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	assert_gt(shots_seen.size(), 2, "then the launch's own shots")
 	var outside: Array = Array(shots_seen).filter(func(id: String) -> bool: return id.begins_with("ext_"))
 	assert_false(outside.is_empty(), "the exterior launch shots played after the dock (%s)" % ", ".join(shots_seen))
+	var cuts: Array[Dictionary] = main.camera_rig.cuts.between_shots()
+	gut.p("cuts: %s" % "; ".join(cuts.map(func(c: Dictionary) -> String: return c["text"])))
+	assert_eq(CutLog.same_angle(cuts), PackedStringArray(), "the docking and the relaunch: every cut lands on a clearly new angle (maintainer, 2026-12-03)")
 
 
 func test_a_ship_coming_in_fast_is_slowed_and_still_docks() -> void:
@@ -299,7 +323,8 @@ func test_the_skip_jumps_a_stage_and_a_cancel_gives_the_ship_back() -> void:
 	assert_true(_run("dock player").ok)
 	await _ticks(30)
 	assert_true(main.controls_locked())
-	assert_true(main.camera_rig.is_playing_shot())
+	assert_false(main.camera_rig.is_playing_shot(), "on the way to the lane: the pilot's free look (Q135)")
+	assert_true(main.adapter.autopilot_look)
 	assert_true(_run("dock cancel").ok)
 	await _ticks(2)
 	assert_false(main.controls_locked(), "cancelled: the controls are back")
@@ -309,8 +334,13 @@ func test_the_skip_jumps_a_stage_and_a_cancel_gives_the_ship_back() -> void:
 	assert_true(ship.visible)
 	assert_almost_eq(main.combatant.damageable.hull.fraction(), 0.5, 0.01, "nothing was repaired")
 	assert_false(_run("dock cancel").ok, "nothing left to cancel")
-	# The cinematic's skip (Start): straight through the bay onto the launch, then the launch's own skip.
+	# The cinematic's skip (Start), once the lane's shots play: straight through the bay onto the launch, then the launch's own skip.
 	assert_true(_run("dock player").ok)
+	_fast()
+	assert_true(await _until(func() -> bool: return main.camera_rig.is_playing_shot(), 120.0), "the lane's shots start")
+	Engine.physics_ticks_per_second = _rate_backup
+	Engine.time_scale = _scale_backup
+	assert_eq(_state(), "lane", "on the lane")
 	await _ticks(5)
 	source.hold(InputAdapter.PAUSE)
 	await _ticks(2)
@@ -385,6 +415,86 @@ func test_a_rebase_during_docking_moves_nothing() -> void:
 	assert_true(ok, "and it docks all the same (%s)" % main.docking.describe())
 	assert_false(main.docking.player_visit().skipped)
 	assert_eq(rams, 0)
+
+
+func test_a_station_that_loses_power_aborts_every_docking_at_once() -> void:
+	if not await _start():
+		pending("the babylon5_station asset is not generated")
+		return
+	var ship: Ship = main.ship
+	_damage(main.combatant, 0.5)
+	# The player on the autopilot's way in: the command section lost leaves a hulk, and the pilot has the ship at once (Q78).
+	assert_true(_run("dock player").ok)
+	await _ticks(30)
+	assert_true(main.controls_locked())
+	station.damage_section(station.sections.index_of("command"), StationSections.SECTION_HEALTH)
+	assert_false(station.has_power())
+	await _ticks(2)
+	assert_null(main.docking.player_visit(), "the docking is aborted")
+	assert_eq(main.docking.last_visit.state, DockVisit.State.CANCELLED)
+	assert_eq(main.docking.last_visit.cancel_reason, DockingDirector.POWER_LOST)
+	assert_string_contains(main.docking.last_notice, "NO POWER")
+	assert_false(main.controls_locked(), "the controls are back")
+	assert_false(main.camera_rig.is_playing_shot(), "and the cinematic ends")
+	assert_true(ship.visible)
+	assert_false(ship.inside_station)
+	assert_false(ship.clamped)
+	assert_ne(ship.collision_layer, 0)
+	assert_string_contains(main.docking.player_refusal(), "no power", "nor can it start again")
+	station.heal()
+	await _ticks(2)
+	# A wingman already inside under repair: the reactor at a tenth shuts the station down, and the wingman is let out off the
+	# bow, flown by its own pilot again.
+	var wing: Wing = main.wings.player_wing()
+	var two: Combatant = _ship("ALPHA 2")
+	var pilot_two: PilotBrain = two.driver.brain
+	_damage(two, 0.7)
+	assert_true(_run("dock wing ALPHA 2").ok)
+	_fast()
+	var inside: bool = await _until(func() -> bool:
+		var visit: DockVisit = main.docking.visit_of("ALPHA 2")
+		return visit != null and visit.state == DockVisit.State.REPAIR, 300.0)
+	assert_true(inside, "ALPHA 2 docked (%s)" % main.docking.describe())
+	if not inside:
+		return
+	assert_false(two.ship.visible)
+	station.damage_section(station.sections.index_of("reactor"), StationSections.SECTION_HEALTH * 0.91)
+	assert_false(station.has_power(), "the reactor at 9 %: no power")
+	assert_false(station.is_destroyed())
+	await _ticks(2)
+	assert_null(main.docking.visit_of("ALPHA 2"), "its docking is aborted too")
+	assert_eq(main.docking.last_visit.cancel_reason, DockingDirector.POWER_LOST)
+	assert_true(two.ship.visible, "back in play")
+	assert_false(two.ship.inside_station)
+	assert_false(two.ship.clamped)
+	assert_false(two.ship.custom_integrator)
+	assert_ne(two.ship.collision_layer, 0)
+	assert_gt(main.docking.plan.mouth.distance_to(_local(two.ship)), 100.0, "outside, off the bow")
+	assert_eq(two.driver.brain, pilot_two, "its own pilot again")
+	assert_false(two.driver.in_passage, "and flying it")
+	assert_false(wing.is_away(two))
+	assert_lt(two.damageable.hull.fraction(), 1.0, "not repaired")
+	assert_eq(main.docking.visits().size(), 0)
+
+
+func test_a_civilian_on_its_way_in_turns_away_when_the_station_loses_power() -> void:
+	if not await _start():
+		pending("the babylon5_station asset is not generated")
+		return
+	_fast()
+	assert_true(_run("traffic dock").ok)
+	var civilian: Combatant = main.traffic.last_ship()
+	assert_true(await _until(func() -> bool: return main.traffic.state_of(civilian) == &"lane", 60.0), "the civilian has the lane")
+	var along: float = _on_lane(civilian.ship).x
+	station.damage_section(station.sections.index_of("command"), StationSections.SECTION_HEALTH)
+	await _ticks(2)
+	assert_eq(main.traffic.state_of(civilian), &"leave", "it gives up and leaves (Q78)")
+	assert_false(main.traffic.bay_busy(), "the bay is nobody's")
+	var away: bool = await _until(func() -> bool: return _on_lane(civilian.ship).x < along - 200.0, 120.0)
+	assert_true(away, "once it has turned it flies away from the mouth (%.0f m along the lane, %.0f m when the power went)" % [
+			_on_lane(civilian.ship).x, along])
+	assert_eq(main.traffic.state_of(civilian), &"leave")
+	assert_eq(main.traffic.docked_count, 0, "it never docks")
 
 
 func test_wingmen_dock_on_the_order_and_below_the_hull_threshold_and_rejoin() -> void:

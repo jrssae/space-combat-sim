@@ -76,7 +76,7 @@ REFERENCE_MAPPING = ("-x", "+z", "+y")
 REFERENCE_MODEL_OFFSET = (0.0, 0.079, 0.0)
 DEFAULT_SPACING_M = 0.09  # the surface samples' spacing: the centroid, the buried faces, the chunks' offsets
 CHASE_ANCHOR = (0.0, 3.5, 14.0)  # authored frame: behind and above, frames the 16 m span at 70 degrees
-EYE = (0.0, 0.40, 2.1)  # the pilot's eye under the canopy (authored frame); looks down -Z
+EYE = (0.0, 0.52, 2.0)  # the pilot's eye inside the canopy (authored frame), looking down -Z; under it the canopy's dark underside hid the view (M10-T97)
 JSON_DIGITS = 5
 # Running lights (M3-T27): how far a marker stands off the hull, where the top one sits, and the lamp over the hump.
 NAV_LIGHT_CLEARANCE_M = 0.12

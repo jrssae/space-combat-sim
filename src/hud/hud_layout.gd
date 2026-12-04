@@ -44,6 +44,9 @@ const INTERACT_BAR_HEIGHT_PX: float = 10.0
 const ACK_BELOW_STATUS_PX: float = 56.0
 ## The skip prompt's text size (M7-T54): alone over a cinematic, it reads larger than an acknowledgement.
 const PROMPT_TEXT_PX: float = 24.0
+## An autopilot's abort prompt sits this far below the acknowledgement line's baseline (M10-T100): what the autopilot says there
+## (docking, the gate, a cargo visit) reads above the prompt, never under it.
+const ABORT_BELOW_ACK_PX: float = 34.0
 const STATUS_Y_PX: float = 36.0
 ## The objectives list (M5-T05), top right (at 1080 px; scaled): the caption's baseline below the FPS counter, and the line pitch.
 const OBJECTIVES_TOP_PX: float = 110.0
@@ -216,6 +219,7 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		return
 	f.target_present = true
 	f.target_name = t.display_name
+	f.target_iff = "" if t.role == Targetable.Role.BEACON else Factions.table().display_name(t.faction).to_upper()
 	f.target_range_m = t.range_m
 	f.target_closing_mps = t.closing_mps
 	f.target_hull = t.hull_fraction
@@ -227,6 +231,7 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	if input.target_unknown:
 		# Too far to tell what it is (M5-T25): no name, no hull, no faction colour.
 		f.target_name = TargetMenu.UNKNOWN_LABEL
+		f.target_iff = ""
 		f.target_hull = -1.0
 		f.target_relation = Factions.Relation.NEUTRAL
 		f.target_color = Factions.UNIDENTIFIED_COLOR
@@ -244,8 +249,10 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		f.edge_arrow_visible = true
 	if f.target_nav:
 		return  # a place to fly to, not to shoot at: no lead (M7-T27)
-	# The lead: where the bolt meets the target, from the mean muzzle position, hidden when there is no solution in range.
-	var lead: Dictionary = InterceptMath.solve(input.muzzle_position, input.own_velocity, t.position, t.velocity,
+	if not t.subsystem.is_empty() and not input.target_unknown:
+		_subsystem(input, f, t)
+	# The lead: where the bolt meets the target (a picked subsystem's point), from the mean muzzle position, hidden when there is no solution in range.
+	var lead: Dictionary = InterceptMath.solve(input.muzzle_position, input.own_velocity, t.aim_position(), t.velocity,
 			input.weapon_speed_mps, input.weapon_lifetime_s)
 	if bool(lead["ok"]):
 		var at: Dictionary = project(input, lead["lead_point"])
@@ -253,6 +260,22 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 			f.lead_pos = at["pos"]
 			f.lead_visible = on_screen(input, f.lead_pos)
 			f.lead_tof_s = float(lead["t"])
+
+
+# The picked kind's line (its count standing, the part aimed at and its state), its state colour and its marker on the hull
+# (M10-T18; by kind, M10-T65). A kind with none left has no marker: the guns lead the whole ship.
+static func _subsystem(input: HudInput, f: HudFrame, t: TargetReadout) -> void:
+	var sub: Dictionary = t.subsystem
+	var part: String = CapitalSubsystems.part_label(sub)
+	f.subsystem_line = "%s  %s%s" % [sub["label"], part + "  " if not part.is_empty() else "", CapitalSubsystems.state_text(sub)]
+	f.subsystem_fraction = float(sub["fraction"])
+	f.subsystem_color = hull_color(f.subsystem_fraction) if bool(sub["works"]) else Factions.UNIDENTIFIED_COLOR
+	if not bool(sub["works"]):
+		return
+	var shown: Dictionary = project(input, t.aim_position())
+	if bool(shown["in_front"]) and on_screen(input, shown["pos"]):
+		f.subsystem_marker_visible = true
+		f.subsystem_marker_pos = shown["pos"]
 
 
 # A square at least MIN_BOX_PX (scaled) wide, or the target's projected bounding radius if that is larger.
@@ -317,6 +340,7 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.own_layout = input.damage_layout
 	f.own_zones = input.damage_zones
 	f.charge_fraction = clampf(input.charge_fraction, 0.0, 1.0)
+	f.armed = input.armed
 	f.fire_mode = input.fire_mode
 	var w: float = input.viewport_size.x
 	var h: float = input.viewport_size.y
@@ -481,8 +505,9 @@ static func _interact(input: HudInput, f: HudFrame) -> void:
 
 
 ## A prompt and its hold's bar alone (M7-T54: the opening's skip, on its own layer over a cinematic's letterbox): placed as the HUD
-## places an interaction's, so both read the same.
-static func prompt_frame(viewport: Vector2, prompt: String, progress: float) -> HudFrame:
+## places an interaction's, so both read the same. `below_ack` (an autopilot's abort, M10-T100) puts it one line lower, so the HUD's
+## status and acknowledgement lines stay readable above it.
+static func prompt_frame(viewport: Vector2, prompt: String, progress: float, below_ack: bool = false) -> HudFrame:
 	var input := HudInput.new()
 	input.viewport_size = viewport
 	input.prompt_line = prompt
@@ -492,6 +517,8 @@ static func prompt_frame(viewport: Vector2, prompt: String, progress: float) -> 
 	f.size = viewport
 	f.scale = maxf(viewport.y / 1080.0, 0.25)
 	_wing(input, f)
+	if below_ack:
+		f.ack_pos.y += ABORT_BELOW_ACK_PX * f.scale
 	f.ack_text_size = PROMPT_TEXT_PX
 	f.items = []
 	if not prompt.is_empty():

@@ -261,7 +261,8 @@ func test_a_bolt_lands_on_the_real_shape_and_lowers_only_its_section() -> void:
 			assert_almost_eq(station.sections.health[i], StationSections.SECTION_HEALTH - 6.0, 1e-6, "the command section took it")
 		else:
 			assert_eq(station.sections.health[i], StationSections.SECTION_HEALTH, "%s untouched" % station.sections.sections[i]["name"])
-	assert_eq(station.frame_hull.hull.hp, Station.HULL_MAX, "the hull itself never falls")
+	assert_almost_eq(station.hull.hp, station.damage.hull_max - 3.0, 1e-6, "the command section is its bridge: the hull takes half (Q72)")
+	assert_eq(station.drum_hull.hull, station.frame_hull.hull, "one hull for both pieces")
 	# The target box shows the sections: the player targets the station.
 	assert_true(main.ship.targeting.select_id(station.targetable.get_instance_id()))
 	var info: TargetInfo = station.targetable.to_target_info()
@@ -281,9 +282,43 @@ func test_a_lost_section_says_so_once_and_the_station_goes_on() -> void:
 	assert_true(station.damage_section(cargo, 5.0), "this hit loses it")
 	assert_false(station.damage_section(cargo, 5.0), "lost already")
 	assert_eq(lost, ["cargo"] as Array[String], "once")
-	assert_true(station.is_inside_tree() and station.targetable.is_active(), "never destroyed or disabled (Q5)")
+	assert_true(station.has_power() and station.targetable.is_active(), "a lost hull section leaves it fighting (Q72)")
+	assert_almost_eq(station.hull.hp, station.damage.hull_max - StationSections.SECTION_HEALTH - 9.0, 1e-6,
+			"hull damage off the total; the lost section's last hit too")
 	station.heal()
 	assert_eq(station.sections.health[cargo], StationSections.SECTION_HEALTH)
+
+
+func test_the_command_section_lost_leaves_a_dark_hulk_and_the_reactor_lost_destroys_it() -> void:
+	await _start()
+	var lost_station: Array[Station] = []
+	main.director.station_destroyed.connect(func(s: Station) -> void: lost_station.append(s))
+	var command: int = station.sections.index_of("command")
+	station.damage_section(command, StationSections.SECTION_HEALTH)
+	assert_true(station.damage.is_disabled, "the bridge at 0: a hulk (Q72)")
+	assert_false(station.has_power())
+	assert_false(station.grid.is_on(), "no power: its grid is off")
+	assert_false(station.station_lights.shown, "its lights are out")
+	assert_string_contains(main.launches.launch_wing("alpha"), "no power", "nothing launches")
+	assert_string_contains(main.docking.player_refusal(), "no power", "nothing docks")
+	assert_true(lost_station.is_empty(), "a hulk, not destroyed")
+	station.heal()
+	assert_true(station.has_power() and station.grid.is_on() and station.station_lights.shown, "whole again with power")
+	var reactor: int = station.sections.index_of("reactor")
+	station.damage_section(reactor, StationSections.SECTION_HEALTH * 0.85)
+	assert_true(station.has_power(), "the reactor at 15 %: still powered")
+	station.damage_section(reactor, StationSections.SECTION_HEALTH * 0.06)
+	assert_true(station.damage.is_disabled, "the reactor at 9 % shuts it down into a hulk (Q78)")
+	assert_false(station.grid.is_on(), "its grid is off")
+	assert_false(station.station_lights.shown, "its lights are out")
+	assert_string_contains(main.launches.launch_wing("alpha"), "no power", "nothing launches")
+	assert_true(lost_station.is_empty(), "a hulk, not destroyed")
+	DebugConsole.flags.invulnerable = true  # the player rides out the reactor's blast
+	station.damage_section(reactor, StationSections.SECTION_HEALTH)
+	assert_true(station.is_destroyed(), "the hulk's reactor at 0 destroys it: no mission flag protects it")
+	assert_eq(lost_station, [station] as Array[Station], "its blast is drawn once")
+	assert_eq(station.hull.hp, 0.0)
+	station.heal()
 
 
 func test_the_ai_hears_the_station_out_to_about_1000_km() -> void:
@@ -353,6 +388,10 @@ func test_ramming_the_frame_is_a_contact_ram_and_scraping_the_drum_rams_at_the_s
 		rams.append(info)
 		ship_at.append(main.ship.global_position))
 	var player_id: int = main.ship.get_instance_id()
+	var station_hurt: Array[HitInfo] = []  # anything but a blast (M10-T09: the player's death blast may reach it)
+	station.frame_hull.damaged.connect(func(info: HitInfo, _applied: float) -> void:
+		if info.cause != HitInfo.CAUSE_BLAST:
+			station_hurt.append(info))
 	# The frame: the player at 30 m/s straight into the command section's top.
 	var command: AABB = station.sections.sections[station.sections.index_of("command")]["aabb"]
 	var above: Vector3 = station.global_transform * Vector3(command.get_center().x, command.end.y + 300.0, command.get_center().z)
@@ -368,7 +407,7 @@ func test_ramming_the_frame_is_a_contact_ram_and_scraping_the_drum_rams_at_the_s
 		assert_eq(on_player[0].cause, HitInfo.CAUSE_RAM)
 		assert_lt(on_player[0].point.distance_to(ship_at[rams.find(on_player[0])]), 12.0, "where it touched, on the ship's skin")
 		assert_almost_eq(on_player[0].relative_speed_mps, 30.0, 0.5, "at the speed it flew in")
-	assert_eq(station.sections.health[station.sections.index_of("command")], StationSections.SECTION_HEALTH, "rams never hurt the station")
+	assert_eq(station_hurt.size(), 0, "rams never hurt the station")
 	# The drum: a fresh player beside the forward drum's skin, at rest against the station, drifting onto it at 1 m/s.
 	main.respawn()
 	await _ticks(2)

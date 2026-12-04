@@ -1,7 +1,7 @@
 extends GutTest
 ## Navigation targets and the hold-X interaction in play (M7-T27), on the real main scene in free flight: Babylon 5's main docking
-## bay and cargo bay and the jumpgate are navigation targets (not civilian), the cargo bay answers a 2 s hold of X with "not
-## available" (the docking bay's hold docks the ship since M8-T06: `test_docking`),
+## bay and cargo bay and the jumpgate are navigation targets (not civilian), the cargo bay offers a Starfury no hold (only cargo
+## vessels load there since M10-T101: `test_cargo_bay`; the docking bay's hold docks the ship since M8-T06: `test_docking`),
 ## a tap still toggles auto-track, and the HUD shows the navigation look, the prompt and the bar. The selection moves from a
 ## bay to the other bay and to the gate by every path a pilot has (the target menu, the console, the wheel, the nose; the
 ## target button's tap takes an enemy); the gate's hold beyond 2 km answers "out of range". The jump itself is flown in
@@ -70,47 +70,37 @@ func test_the_bays_and_the_gate_are_navigation_targets() -> void:
 			"main_docking_bay_mouth"] as Vector3 + station.drum_origin)), 1.0, "at the docking bay's mouth")
 
 
-func test_holding_x_on_the_cargo_bay_answers_not_available_and_a_tap_still_tracks() -> void:
+func test_the_cargo_bay_offers_a_starfury_nothing_and_a_tap_still_tracks() -> void:
 	await _start()
 	await _target(station.cargo_bay.targetable)
-	var offer: TargetInteraction = main.interactions.offer()
-	assert_not_null(offer, "the bay offers its interaction")
-	assert_eq(main.interactions.prompt_line(), "HOLD X / SHIFT / MOUSE 4: CARGO", "pad and keyboard both named")
+	assert_null(main.interactions.offer(), "only a cargo vessel loads there (M10-T101; test_cargo_bay)")
+	assert_eq(main.interactions.prompt_line(), "", "no prompt")
 	var hud: HudFrame = HudLayout.compute(main._build_hud_input())
 	assert_true(hud.target_nav, "the HUD draws it as a navigation target")
-	assert_eq(hud.ack_line, "HOLD X / SHIFT / MOUSE 4: CARGO", "the prompt on the acknowledgement line")
-	source.hold(InputAdapter.AUTOTRACK)
-	await _ticks(60)
-	hud = HudLayout.compute(main._build_hud_input())
-	assert_has(hud.items, HudSurface.INTERACT, "a second in, the bar shows")
-	assert_almost_eq(hud.interact_progress, 0.5, 0.05)
-	await _ticks(65)
-	source.release(InputAdapter.AUTOTRACK)
-	await _ticks(1)
-	assert_eq(main.interactions.runs, 1, "the hold ran the bay's interaction once")
-	assert_eq(main.interactions.last_result, TargetInteraction.NOT_AVAILABLE)
-	assert_eq(main.interactions.prompt_line(), "BABYLON 5 CARGO BAY: NOT AVAILABLE", "the answer shows")
-	assert_false(main.adapter.autotrack_on, "the hold left auto-track alone")
+	var held: Dictionary = await _hold_x(125)
+	assert_eq(held["peak"], 0.0, "no bar")
+	assert_eq(held["runs"], 0, "and nothing runs")
+	await _ticks(2)
+	assert_true(main.adapter.autotrack_on, "the press switched auto-track on at once, as anywhere else")
 	source.hold(InputAdapter.AUTOTRACK)
 	await _ticks(5)
 	source.release(InputAdapter.AUTOTRACK)
 	await _ticks(2)
-	assert_true(main.adapter.autotrack_on, "a tap of X still switches auto-track on")
-	assert_eq(main.interactions.runs, 1, "and runs nothing")
+	assert_false(main.adapter.autotrack_on, "a tap of X switches it off again")
 
 
 func test_the_console_runs_and_holds() -> void:
 	await _start()
 	await _target(station.cargo_bay.targetable)
-	assert_eq(DebugConsole.registry.read("interact.offered")["value"], "cargo")
-	var out: Array[ConsoleResult] = DebugConsole.registry.execute("interact run")
-	assert_true(out[0].ok, "interact run")
-	assert_eq(main.interactions.last_result, TargetInteraction.NOT_AVAILABLE)
+	assert_eq(DebugConsole.registry.read("interact.offered")["value"], "none", "the cargo bay offers a Starfury nothing")
+	assert_false(DebugConsole.registry.execute("interact run")[0].ok, "interact run: nothing within reach")
+	await _target(station.docking_bay.targetable)
+	assert_eq(DebugConsole.registry.read("interact.offered")["value"], "dock")
 	DebugConsole.registry.execute("interact hold 1")
 	await _ticks(30)
 	assert_gt(float(DebugConsole.registry.read("interact.progress")["value"]), 0.2, "the console's hold fills the bar")
 	await _ticks(40)
-	assert_eq(main.interactions.runs, 1, "released after 1 s, before the 2 s: nothing more ran")
+	assert_eq(main.interactions.runs, 0, "released after 1 s, before the 2 s: nothing ran")
 
 
 func _run(line: String) -> ConsoleResult:
@@ -149,6 +139,8 @@ func test_the_target_menu_moves_the_selection_from_a_bay_to_the_other_bay_and_th
 			# 50 km out: no button, only how close to come (maintainer's rule).
 			assert_null(main.interactions.offer(), "the gate is out of reach")
 			assert_string_contains(main.interactions.prompt_line(), "CLOSE TO 2.0 km TO JUMP")
+		elif wanted == Station.CARGO_BAY_NAME:
+			assert_null(main.interactions.offer(), "a Starfury loads no cargo (M10-T101)")
 		else:
 			assert_not_null(main.interactions.offer(), "and X can act on it")
 	# A plain nav buoy is still the waypoint, never the target (M5-T25).
@@ -249,7 +241,7 @@ func test_the_gate_prompts_and_holds_only_within_two_km() -> void:
 	await _ticks(3)
 	assert_true(main.ship.targeting.select_id(gate.targetable.get_instance_id()))
 	await _ticks(1)
-	assert_eq(main.interactions.prompt_line(), "HOLD X / SHIFT / MOUSE 4: JUMP", "within 2 km: the buttons")
+	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: JUMP", "within 2 km: the buttons")
 	source.hold(InputAdapter.AUTOTRACK)
 	await _ticks(125)
 	source.release(InputAdapter.AUTOTRACK)
@@ -272,18 +264,19 @@ func test_a_bay_prompts_and_holds_only_within_its_reach() -> void:
 	assert_eq(far["peak"], 0.0, "no bar")
 	assert_eq(far["runs"], 0, "and nothing runs")
 	await _target(bay)
-	assert_eq(main.interactions.prompt_line(), "HOLD X / SHIFT / MOUSE 4: DOCK", "1.5 km: the buttons")
+	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: DOCK", "1.5 km: the buttons")
 	var near: Dictionary = await _hold_x(125)
 	assert_gt(near["peak"], 0.9, "the bar fills within reach")
 	assert_eq(near["runs"], 1)
 
 
 # M8-T18 (D84, AC14): the approach cue shows on the gate and both bays: on the status line (closing speed and state) and on the
-# target's box and panel (one HUD frame feeds both views).
+# target's box and panel (one HUD frame feeds both views). The cargo bay offers a Starfury nothing, so no cue there (M10-T101; a
+# cargo vessel's cue is in `test_cargo_bay`).
 func test_the_gate_and_both_bays_show_the_approach_cue() -> void:
 	await _start()
 	var gate: Jumpgate = main.gates.gate()
-	for point: Targetable in [gate.targetable, station.docking_bay.targetable, station.cargo_bay.targetable]:
+	for point: Targetable in [gate.targetable, station.docking_bay.targetable]:
 		var basis: Basis = gate.global_basis if point == gate.targetable else station.global_basis
 		var at: Vector3 = point.global_position + basis * Vector3(0.0, 0.0, -6000.0)
 		main.ship.reset_to(Transform3D(Basis.looking_at(point.global_position - at, basis.y), at))

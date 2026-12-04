@@ -87,7 +87,8 @@ var force_assist: bool = false:
 		if value:
 			set_assist(true)
 
-## Running lights (M3-T27, architecture §7.3): the three markers and the top lamp, on at spawn. The cabin glow stays on either way.
+## Running lights (M3-T27, architecture §7.3): the three markers, the top lamp and any lamps painted on the hull (M10-T97), on at
+## spawn. The cabin glow, windows and engine glow stay on either way.
 ## Visual only: radar and AI contact lists never read it.
 var running_lights: bool = true:
 	set = set_running_lights
@@ -710,6 +711,7 @@ func _apply_hull_visuals() -> void:
 	hull.mesh = _cockpit_hull if inside else _hull_mesh
 	hull.visible = not _far_dot
 	_apply_canopy_glass(inside)
+	RunningLights.apply_hull_lamps(hull, running_lights)  # the overrides were just cleared
 
 
 ## The hull's textured mesh as loaded (null before the assets are generated).
@@ -881,6 +883,20 @@ func _build_collision() -> void:
 		_collision_nodes.append(node)
 
 
+## Moves the hit volumes whose names begin with `prefix` by `turn` (the hull's frame) from where they were built: a shuttle's
+## wings fold up for a bay (M10-T53), and what it collides with folds with them.
+func turn_collision(prefix: String, turn: Transform3D) -> void:
+	for i: int in _hardpoints.collision.size():
+		var entry: Dictionary = _hardpoints.collision[i]
+		if not str(entry["name"]).begins_with(prefix):
+			continue
+		var placed: Transform3D = turn * (entry["transform"] as Transform3D)
+		if lean and i < _shape_owners.size():
+			shape_owner_set_transform(_shape_owners[i], placed)
+		elif not lean and i < _collision_nodes.size():
+			_collision_nodes[i].transform = placed
+
+
 func _build_muzzles() -> void:
 	if lean:
 		return  # the muzzles are data (M4-T35): the cannon fires from the transforms, the pool flashes them
@@ -930,6 +946,7 @@ func _load_visuals() -> void:
 	if livery == null and not section.is_empty():
 		livery = Livery.player(section) if console_owner else Livery.for_wing("", 0, section)
 	_apply_livery()
+	apply_band_livery()
 	_cockpit_hull = null
 	if cockpit_interior != null:
 		var with_interior: bool = spec.has_cockpit_interior
@@ -950,6 +967,16 @@ func set_livery(p_livery: Livery) -> void:
 	var section: Dictionary = MeshAssets.livery_section(spec.asset_id) if spec != null else {}
 	livery = p_livery if p_livery != null else (Livery.for_wing("", 0, section) if not section.is_empty() else null)
 	_apply_livery()
+
+
+## Paints the hull's accent in this ship's own colour (M10-T97, Q130: the Panama's band, picked from its name as the Asimov liners'
+## are, Q86). A hull whose bands are not repainted per ship is left alone.
+func apply_band_livery() -> void:
+	if hull == null or spec == null:
+		return
+	var tint: Dictionary = MeshAssets.band_tint_of(spec.asset_id)
+	if not tint.is_empty():
+		HullSheenMaterial.set_variant(hull, float(BandTintMaterial.variant(tint, display_name())))
 
 
 # The hull node carries the livery as instance values.
@@ -1050,7 +1077,7 @@ func _idle_output() -> FlightOutput:
 func _take_combat_edges() -> bool:
 	var fresh: bool = _combat_fresh
 	_combat_fresh = false
-	if not fresh and (_combat.weapon_next or _combat.target_next or _combat.target_ahead):
+	if not fresh and (_combat.weapon_next or _combat.target_next or _combat.target_ahead or _combat.subsystem_next):
 		var held := CombatCommand.new()
 		held.fire = _combat.fire
 		_combat = held
@@ -1095,8 +1122,8 @@ func _lead_offset() -> Vector3:
 		for entry: Dictionary in _hardpoints.muzzles:
 			muzzle_centre += xf * (entry["transform"] as Transform3D).origin  # a marker's global position, without the marker
 		muzzle_centre /= float(_hardpoints.muzzles.size())
-	var lead: Dictionary = InterceptMath.solve(muzzle_centre, linear_velocity, readout.position, readout.velocity,
-			weapon.muzzle_speed_mps, weapon.lifetime_s)
+	var lead: Dictionary = InterceptMath.solve(muzzle_centre, linear_velocity, readout.aim_position(), readout.velocity,
+			weapon.aim_speed_mps(), weapon.aim_lifetime_s())
 	return (lead["lead_point"] as Vector3) - global_position
 
 
@@ -1225,7 +1252,7 @@ func _register_console() -> void:
 				"doc": "Angular rate in body axes (+x pitch up, +y yaw left, +z roll left)"},
 		&"assist_on": {"get": get_assist, "set": set_assist, "type": TYPE_BOOL, "doc": "Flight assist"},
 		&"running_lights": {"get": func() -> bool: return running_lights, "set": set_running_lights, "type": TYPE_BOOL,
-				"doc": "Port, starboard and top lights (the cabin glow stays on)"},
+				"doc": "Port, starboard and top lights and the hull's painted lamps (the cabin glow stays on)"},
 		&"trim": {"get": func() -> float: return _output.trim,
 				"doc": "0..1: how far the flight computer cut the trimmed pod side (POD TRIM)"},
 		&"pod_yaw": {"get": _pod_yaw_dps, "unit": "deg/s",

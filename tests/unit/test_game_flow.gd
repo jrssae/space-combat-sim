@@ -321,3 +321,29 @@ func test_a_new_request_never_carries_a_checkpoint() -> void:
 	request["checkpoint"] = {"step": &"raid"}
 	assert_true(flow.start_loading(request))
 	assert_false(flow.request.has("checkpoint"), "only a debrief's restart sets one")
+
+
+# --- The free-flight ship (M10-T98) ----------------------------------------------------------------------------------
+
+
+func test_a_free_flight_request_carries_the_chosen_hull() -> void:
+	var request: Dictionary = GameFlow.make_request(&"free_flight", &"free_flight", true, 5, &"ea_shuttle")
+	assert_eq(request["ship"], &"ea_shuttle")
+	assert_eq(GameFlow.validate_request(request), "")
+	assert_true(flow.start_loading(request))
+	assert_eq(flow.request["ship"], &"ea_shuttle", "the request keeps it through loading")
+	assert_string_contains(GameFlow.describe_request(request), "ship ea_shuttle")
+
+
+func test_a_request_without_a_ship_is_as_before() -> void:
+	var request: Dictionary = GameFlow.make_request(&"free_flight", &"free_flight", true, 5)
+	assert_false(request.has("ship"), "the Starfury path is unchanged: the scenario's own hull")
+	assert_eq(GameFlow.describe_request(request), "free_flight (free_flight), encounters on, seed 5")
+
+
+func test_a_request_ship_must_name_a_hull() -> void:
+	var request: Dictionary = GameFlow.make_request(&"free_flight", &"free_flight")
+	request["ship"] = ""
+	assert_string_contains(GameFlow.validate_request(request), "ship")
+	request["ship"] = 3
+	assert_string_contains(GameFlow.validate_request(request), "ship")

@@ -33,6 +33,8 @@
               "claim_within_m": 3000.0, "commit_out_m": 700.0, "yield_off_m": 300.0, "wait_off_m": 150.0},
  "wing_wait": {"_doc": "The player's wingmen break off while the player docks (maintainer, 2026-11-20): each goes to a stand-off beside the bow, clear of the docking lane, the cargo bay's and the Cobra bays' ways out: side_m to its own side of the lane (spacing_m more per slot), below_m below it and out_m off the mouth, in the station's frame. Under a hold-fire order it holds there and does not fire; under any other it fights what comes and stands by there otherwise.",
                "side_m": 1500.0, "below_m": 700.0, "out_m": 800.0, "spacing_m": 150.0, "cruise_mps": 120.0},
+ "outside_start": {"_doc": "Free flight's start in a hull too big for the main docking bay (M10-T100, Q122): out_m off the mouth along the lane, side_m to its side and up_m toward the spine, in the station's frame, nose on the mouth. Clear of the docking lane and the fighters' waiting points beside and below it (priority, wing_wait), the cargo bay's lane along the spine (339 m up) and the Cobra bays' arms (1.4 km aft of the mouth).",
+                   "out_m": 1500.0, "side_m": 1200.0, "up_m": 300.0},
  "relaunch": {
   "wing": "alpha",
   "door": 1,

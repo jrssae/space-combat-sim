@@ -11,8 +11,9 @@ extends PilotBrain
 ## Temperament (M3-T13, Q12): the pilot flies `profile`, its `base_profile` scaled by `temperament` (skill, aggression).
 ##
 ## Hit reaction (M3-T10, Q11): a fresh bolt hit hands control to evade after the pilot's reaction time (ace 0.1 s, regular
-## 0.25 s, rookie 0.6 s), whatever the scores, and evade keeps it while `BehaviourEvade.locked()`. A pilot without evade, or
-## weighting it 0 (the instructor), never reacts.
+## 0.25 s, rookie 0.6 s), whatever the scores, and evade keeps it while `BehaviourEvade.locked()`. The time counts from the
+## first hit it has not yet answered (Q80), so a burst faster than the reaction still breaks it off. A pilot without evade,
+## or weighting it 0 (the instructor), never reacts.
 ##
 ## `wanted_target_id` follows the behaviour in control, so the targeting computer shows what the ship is really attacking.
 ## With `profile.fires` false the trigger is never pulled.
@@ -101,6 +102,8 @@ var _idle_index: int = -1
 var _evade_index: int = -1
 ## The latest bolt hit reacted to (sim time), so each hit interrupts once.
 var _reacted_hit_s: float = -INF
+## The first bolt hit since it last reacted (Q80), so a burst is answered on time rather than once it stops.
+var _unanswered_hit_s: float = -INF
 ## The seed the behaviours roll from (M4-T17: the native slot rolls from the same).
 var seed_value: int = 0
 ## Whether the last think ran in the native brains, and what the driver reads of it: the dodge and the contacts seen.
@@ -154,6 +157,7 @@ var _pushed_link_velocity: Vector3 = Vector3.ZERO
 var _pushed_cover: bool = false
 var _pushed_cohesion: float = 0.0
 var _pushed_leash: float = 0.0
+var _pushed_capital_abort: bool = false
 var _pushed_rejoined: float = 0.0
 var _pushed_catch_up: Vector2 = Vector2.ZERO
 var _pushed_form_fire: Vector3 = Vector3.ZERO
@@ -353,10 +357,13 @@ func select(dt: float) -> AiBehaviour:
 	if _evade_index >= 0 and _weights[_evade_index] > 0.0:
 		var evade := behaviours[_evade_index] as BehaviourEvade
 		var hit_s: float = context.perception.last_bolt_hit_s
+		if hit_s > _reacted_hit_s and _unanswered_hit_s == -INF:
+			_unanswered_hit_s = hit_s
 		var committed: bool = current != null and current.id == &"ram" and (current as BehaviourRam).committed
-		if hit_s > _reacted_hit_s and not committed \
-				and context.perception.now_s + dt - hit_s >= temperament.reaction_s() - 1e-6:  # by the end of this tick
+		if _unanswered_hit_s > -INF and not committed \
+				and context.perception.now_s + dt - _unanswered_hit_s >= temperament.reaction_s() - 1e-6:  # by the end of this tick
 			_reacted_hit_s = hit_s
+			_unanswered_hit_s = -INF
 			if _current_index != _evade_index:
 				_switch(_evade_index)
 			if evade != null:
@@ -419,6 +426,7 @@ func reset() -> void:
 	switches = 0
 	_current_index = -1
 	_reacted_hit_s = -INF
+	_unanswered_hit_s = -INF
 	avoid_exempt_id = 0
 	_raw.fill(0.0)
 	_weighted.fill(0.0)
@@ -529,7 +537,7 @@ func prepare_native(p: Perception) -> int:
 		_native = host
 		_slot = -1
 	if _slot < 0:
-		_slot = host.create(seed_value, native_profile(base_profile), native_tactics(base_profile.tactics), native_kinds(behaviours),
+		_slot = host.create(seed_value, native_profile(base_profile), native_tactics(base_profile.tactics, p.weapon_reach_m), native_kinds(behaviours),
 				temperament.skill, temperament.aggression)
 		if _slot < 0:
 			_native_ok = 0
@@ -547,6 +555,7 @@ func prepare_native(p: Perception) -> int:
 		_pushed_catch_up = Vector2(context.catch_up_m, context.catch_up_mps)
 		_pushed_form_fire = Vector3(context.form_engage_m, context.form_leash_m, context.form_off_slot_s)
 		_pushed_leash = context.leash_m
+		_pushed_capital_abort = context.capital_abort
 		_pushed_objective = ""
 		_pushed_guard_radius = -1.0
 		_pushed_route_count = -1
@@ -861,6 +870,9 @@ func _sync_context(host: Object) -> void:
 		_pushed_cohesion = c.cohesion_m
 		_pushed_rejoined = c.rejoined_m
 		host.set_flight(_slot, c.cover, c.cohesion_m, c.rejoined_m)
+	if c.capital_abort != _pushed_capital_abort:
+		_pushed_capital_abort = c.capital_abort
+		host.set_capital_abort(_slot, c.capital_abort)
 	if c.leash_m != _pushed_leash:
 		_pushed_leash = c.leash_m
 		host.set_leash(_slot, c.leash_m)
@@ -917,19 +929,21 @@ func _notification(what: int) -> void:
 
 
 ## `AiProfile` as the host takes it: the nine weights by `TIE_ORDER`, then stickiness, emergency_margin, min_dwell_s,
-## retreat_below, retreat_within_m, cruise_mps, aim_error_deg, fires, slashing, idle_hold.
+## retreat_below, retreat_within_m, cruise_mps, aim_error_deg, fires, slashing, idle_hold, fight_odds.
 static func native_profile(p: AiProfile) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	for id: StringName in TIE_ORDER:
 		out.append(p.weight(id))
 	out.append_array([p.stickiness, p.emergency_margin, p.min_dwell_s, p.retreat_below, p.retreat_within_m, p.cruise_mps,
-			p.aim_error_deg, 1.0 if p.fires else 0.0, 1.0 if p.slashing else 0.0, 1.0 if p.idle_hold else 0.0])
+			p.aim_error_deg, 1.0 if p.fires else 0.0, 1.0 if p.slashing else 0.0, 1.0 if p.idle_hold else 0.0,
+			float(p.fight_odds)])
 	return out
 
 
-## `RaiderTactics` as the host takes it, in field order.
-static func native_tactics(t: RaiderTactics) -> PackedFloat64Array:
-	return PackedFloat64Array([t.closing_far_mps, t.closing_near_mps, t.near_range_m, t.face_lead_delta_v_mps, t.fire_range_m,
+## `RaiderTactics` as the host takes it, in field order; a pilot never opens fire from beyond its weapon's `reach_m` (a
+## lance's range, M10-T58).
+static func native_tactics(t: RaiderTactics, reach_m: float = INF) -> PackedFloat64Array:
+	return PackedFloat64Array([t.closing_far_mps, t.closing_near_mps, t.near_range_m, t.face_lead_delta_v_mps, minf(t.fire_range_m, reach_m),
 			t.fire_cone_deg, t.fire_miss_m, t.break_range_m, t.max_time_on_target_s, t.break_speed_mps, t.break_duration_s,
 			t.extend_min_s, t.extend_range_m, t.max_speed_mps])
 
@@ -967,6 +981,7 @@ static func native_push_context(host: Object, slot: int, ctx: AiContext) -> void
 			link.z if link != null else 0.0, ctx.leader_link_velocity)
 	host.set_flight(slot, ctx.cover, ctx.cohesion_m, ctx.rejoined_m)
 	host.set_leash(slot, ctx.leash_m)
+	host.set_capital_abort(slot, ctx.capital_abort)
 	host.set_catch_up(slot, ctx.catch_up_m, ctx.catch_up_mps)
 	host.set_form_fire(slot, ctx.form_engage_m, ctx.form_leash_m, ctx.form_off_slot_s)
 	host.set_objective(slot, ctx.objective_name)

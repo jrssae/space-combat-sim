@@ -138,7 +138,7 @@ func test_the_cone_starts_at_the_nozzle_and_extends_along_the_exhaust() -> void:
 		var plume: Node3D = _pod_plume(layout.nozzle_names[i])
 		var aabb: AABB = _cone_of(plume).mesh.get_aabb()
 		assert_almost_eq(aabb.position.y, 0.0, 1e-5, "the cone's base is at the plume origin, i.e. the nozzle")
-		var length: float = visuals.main_length_m if ThrusterLayout.is_main_group(layout.nozzle_groups[i]) else visuals.retro_length_m
+		var length: float = visuals.plume_length(i)
 		assert_almost_eq(_tip_of(plume), layout.nozzle_positions[i] + layout.nozzle_exhausts[i] * length, _vec_tol(1e-4),
 				"%s: tip is one plume length down the exhaust" % layout.nozzle_names[i])
 
@@ -241,9 +241,9 @@ func test_plume_length_is_proportional_to_the_level() -> void:
 	_settle()
 	var full: MeshInstance3D = _cone_of(_pod_plume("ur_main"))
 	var half: MeshInstance3D = _cone_of(_pod_plume("lr_main"))
-	assert_almost_eq(full.scale.y, visuals.main_length_m, 0.01 * visuals.main_length_m)
+	assert_almost_eq(full.scale.y, visuals.plume_length(0), 0.01 * visuals.plume_length(0))
 	assert_almost_eq(half.scale.y / full.scale.y, 0.5, 0.01)
-	assert_almost_eq(full.scale.x, visuals.main_radius_m, 0.01 * visuals.main_radius_m, "full radius at full level")
+	assert_almost_eq(full.scale.x, visuals.plume_radius(0), 0.01 * visuals.plume_radius(0), "full radius at full level")
 	assert_lt(half.scale.x, full.scale.x, "a weaker plume is slimmer")
 	assert_almost_eq(full.scale.x, full.scale.z, 1e-6, "round")
 
@@ -253,8 +253,8 @@ func test_retro_plumes_are_smaller_than_main_plumes() -> void:
 	_settle()
 	var main_cone: MeshInstance3D = _cone_of(_pod_plume("ur_main"))
 	var retro_cone: MeshInstance3D = _cone_of(_pod_plume("ur_retro"))
-	assert_almost_eq(main_cone.scale.y, visuals.main_length_m, 0.02)
-	assert_almost_eq(retro_cone.scale.y, visuals.retro_length_m, 0.02)
+	assert_almost_eq(main_cone.scale.y, visuals.plume_length(0), 0.02)
+	assert_almost_eq(retro_cone.scale.y, visuals.plume_length(layout.pod_count()), 0.02)
 	assert_lt(retro_cone.scale.y, main_cone.scale.y)
 	assert_lt(retro_cone.scale.x, main_cone.scale.x)
 
@@ -338,7 +338,8 @@ func test_rcs_plume_lights_only_for_its_own_directions() -> void:
 		if tags.has("sway_right"):
 			lit += 1
 			assert_true(plume.visible, "%s pushes right" % layout.rcs_nozzles[j]["name"])
-			assert_almost_eq(_cone_of(plume).scale.y, visuals.rcs_length_m, 0.01 * visuals.rcs_length_m)
+			var length: float = visuals.plume_length(layout.nozzle_count() + j)
+			assert_almost_eq(_cone_of(plume).scale.y, length, 0.01 * length)
 		else:
 			assert_false(plume.visible, "%s does not push right" % layout.rcs_nozzles[j]["name"])
 	assert_gt(lit, 0)
@@ -383,3 +384,179 @@ func test_advance_before_setup_does_nothing() -> void:
 	add_child_autofree(bare)
 	bare.advance(DT)
 	assert_eq(bare.glow_count(), 0)
+
+
+func test_a_new_glow_colour_retints_the_plumes_and_back() -> void:
+	var red := Color(1.9, 0.3, 0.2)
+	visuals.set_glow_color(red)
+	var cone: MeshInstance3D = _cone_of(_pod_plume(layout.nozzle_names[0]))
+	assert_eq((cone.material_override as StandardMaterial3D).emission, red)
+	assert_eq((_core_of(_pod_plume(layout.nozzle_names[0])).material_override as StandardMaterial3D).albedo_color, red)
+	visuals.set_glow_color(ThrusterVisuals.DEFAULT_GLOW_COLOR)
+	assert_null(cone.material_override, "the shared default materials again")
+
+
+# --- ports with a size, a pod's braking or a swing (M10 Q97) -------------------------------------------------
+
+
+# A bow like the Minbari Flyer's: a blade port a side that draws its pod's braking, and a vectored inner port.
+func _bow_layout() -> ThrusterLayout:
+	var nozzle := func(z: float, x: float) -> Dictionary: return {"position": [x, 0.0, 1.0], "exhaust": [0.0, 0.0, z]}
+	return ThrusterLayout.from_dict({"pods": [
+		{"name": "r", "side": "right", "main": nozzle.call(1.0, 2.0), "retro": nozzle.call(-1.0, 2.0)},
+		{"name": "l", "side": "left", "main": nozzle.call(1.0, -2.0), "retro": nozzle.call(-1.0, -2.0)},
+	], "rcs": [
+		{"name": "r_blade", "pod": "r", "position": [3.0, 1.0, -5.0], "exhaust": [0.0, 0.0, -1.0], "tags": ["yaw_right", "retro"], "radius": 0.3},
+		{"name": "r_inner", "pod": "r", "position": [2.5, 0.0, -4.0], "exhaust": [0.0, 0.0, -1.0], "radius": 0.27,
+			"tags": ["sway_left", "sway_right", "heave_up", "heave_down"], "vector": {"up_deg": 85.0, "down_deg": 85.0, "left_deg": 80.0, "right_deg": 20.0}},
+	]}, Vector3.ZERO)
+
+
+func _bow_visuals(instanced: bool) -> ThrusterVisuals:
+	layout = _bow_layout()
+	assert_true(layout.valid, layout.error)
+	var made := ThrusterVisuals.new()
+	made.instanced = instanced
+	add_child_autofree(made)
+	made.setup(layout, _source)
+	return made
+
+
+func test_a_port_that_draws_its_pods_braking_replaces_the_pods_own_retro_plume() -> void:
+	visuals = _bow_visuals(false)
+	output = _levels([0.0, 0.0], [1.0, 1.0])
+	_settle()
+	var right_retro: int = layout.nozzle_names.find("r_retro")
+	var left_retro: int = layout.nozzle_names.find("l_retro")
+	assert_false(visuals.glow_shown(right_retro), "the right pod's braking is drawn by its blade port")
+	assert_true(visuals.glow_shown(left_retro), "the left pod has no such port and draws its own")
+	var blade: int = _rcs_index("r_blade")
+	assert_true(visuals.glow_shown(blade))
+	assert_almost_eq(visuals.glow_level(blade), 1.0, 1e-3)
+	# A port that names its radius draws a plume that size, in the usual plume's proportions.
+	assert_almost_eq(visuals.cone(blade).scale.x, 0.3, 1e-3)
+	assert_almost_eq(visuals.cone(blade).scale.y, visuals.rcs_length_m * 0.3 / visuals.rcs_radius_m, 1e-2)
+
+
+func test_a_vectored_plume_turns_against_the_side_thrust_and_holds_as_it_fades() -> void:
+	for instanced: bool in [false, true]:
+		visuals = _bow_visuals(instanced)
+		var inner: int = _rcs_index("r_inner")
+		assert_almost_eq(visuals.plume_direction(inner), Vector3.FORWARD, _vec_tol(1e-5), "straight ahead at rest")
+		output = _levels([0.0, 0.0], [0.0, 0.0])
+		output.rcs_force_level = Vector3(0.0, 1.0, 0.0)  # heave up
+		_settle()
+		var down: Vector3 = visuals.plume_direction(inner)
+		assert_almost_eq(down, ThrusterGlowLevels.swing_direction(Vector3.FORWARD, Vector2(0.0, -deg_to_rad(85.0))), _vec_tol(1e-3),
+				"heave up: the plume points down at its limit (instanced %s)" % instanced)
+		assert_almost_eq(visuals.glow_level(inner), 1.0, 1e-3)
+		assert_true(visuals.is_settled())
+		output = _levels([0.0, 0.0], [0.0, 0.0])
+		output.rcs_force_level = Vector3(1.0, 0.0, 0.0)  # sway right
+		visuals.advance(DT)
+		assert_false(visuals.is_settled(), "it swings over, not snaps")
+		_settle()
+		assert_lt(visuals.plume_direction(inner).x, -0.95, "sway right: the plume points left, 80 degrees over")
+		output = _levels([0.0, 0.0], [0.0, 0.0])
+		_settle()
+		assert_lt(visuals.plume_direction(inner).x, -0.95, "with nothing asked it fades where it was")
+		assert_false(visuals.glow_shown(inner))
+		if instanced:
+			assert_almost_eq(visuals.instance_transform(inner).basis.y.normalized(), visuals.plume_direction(inner), _vec_tol(1e-4))
+
+
+# --- sizes from the nozzles (M10-T108) ------------------------------------------------------------------------------
+
+
+# A two-pod layout whose main and retro nozzles have the given radii (0: none given).
+func _sized_layout(main_radius: float, retro_radius: float) -> ThrusterLayout:
+	var pods: Array = []
+	for side: String in ["right", "left"]:
+		var x: float = 3.0 if side == "right" else -3.0
+		var main: Dictionary = {"position": [x, 0.0, 5.0], "exhaust": [0.0, 0.0, 1.0]}
+		var retro: Dictionary = {"position": [x, 0.0, -5.0], "exhaust": [0.0, 0.0, -1.0]}
+		if main_radius > 0.0:
+			main["radius"] = main_radius
+		if retro_radius > 0.0:
+			retro["radius"] = retro_radius
+		pods.append({"name": side.left(1), "side": side, "main": main, "retro": retro})
+	return ThrusterLayout.from_dict({"pods": pods}, Vector3.ZERO)
+
+
+func _sized_visuals(sized: ThrusterLayout, as_instanced: bool) -> ThrusterVisuals:
+	var made := ThrusterVisuals.new()
+	made.instanced = as_instanced
+	add_child_autofree(made)
+	made.setup(sized, _source)
+	return made
+
+
+func test_the_starfurys_nozzles_keep_the_starfurys_plumes() -> void:
+	var sized: ThrusterVisuals = _sized_visuals(
+			_sized_layout(ThrusterVisuals.REFERENCE_MAIN_NOZZLE_M, ThrusterVisuals.REFERENCE_RETRO_NOZZLE_M), false)
+	assert_almost_eq(sized.plume_radius(0), 0.4, 1e-6)
+	assert_almost_eq(sized.plume_length(0), 2.6, 1e-6)
+	assert_almost_eq(sized.plume_radius(2), 0.2, 1e-6)
+	assert_almost_eq(sized.plume_length(2), 1.5, 1e-6)
+	assert_almost_eq(sized.nozzle_light(0).omni_range, EmitterCurves.NOZZLE_RANGE_M, 1e-6, "and its lights")
+
+
+func test_a_bigger_nozzle_draws_a_plume_that_much_bigger() -> void:
+	# A Saturn's nozzles (2.2 m main, 1.4 m retro): both the radius and the length grow with the bell.
+	var sized: ThrusterVisuals = _sized_visuals(_sized_layout(2.2, 1.4), false)
+	var main_scale: float = 2.2 / ThrusterVisuals.REFERENCE_MAIN_NOZZLE_M
+	var retro_scale: float = 1.4 / ThrusterVisuals.REFERENCE_RETRO_NOZZLE_M
+	assert_almost_eq(sized.plume_radius(0), 0.4 * main_scale, 1e-5)
+	assert_almost_eq(sized.plume_length(0), 2.6 * main_scale, 1e-5)
+	assert_almost_eq(sized.plume_radius(2), 0.2 * retro_scale, 1e-5)
+	assert_almost_eq(sized.plume_length(2), 1.5 * retro_scale, 1e-5)
+
+
+func test_a_small_or_unsized_nozzle_keeps_the_starfurys_plume() -> void:
+	for radii: Vector2 in [Vector2(0.15, 0.1), Vector2.ZERO]:
+		var sized: ThrusterVisuals = _sized_visuals(_sized_layout(radii.x, radii.y), false)
+		assert_almost_eq(sized.plume_radius(0), sized.main_radius_m, 1e-6, "main from %s" % radii)
+		assert_almost_eq(sized.plume_radius(2), sized.retro_radius_m, 1e-6, "retro from %s" % radii)
+
+
+func test_an_ai_ship_draws_the_same_sized_plumes() -> void:
+	var sized_layout: ThrusterLayout = _sized_layout(2.2, 1.4)
+	var nodes: ThrusterVisuals = _sized_visuals(sized_layout, false)
+	var instanced: ThrusterVisuals = _sized_visuals(sized_layout, true)
+	output = _levels([1.0, 1.0], [1.0, 1.0])
+	for i: int in roundi(SETTLE_S / DT):
+		nodes.advance(DT)
+		instanced.advance(DT)
+	for i: int in nodes.glow_count():
+		var cone: MeshInstance3D = nodes.cone(i)
+		var pose: Transform3D = instanced.instance_transform(i)
+		assert_almost_eq(pose.basis.y.length(), cone.scale.y, 1e-4, "plume %d length" % i)
+		assert_almost_eq(pose.basis.x.length(), cone.scale.x, 1e-4, "plume %d radius" % i)
+
+
+func test_a_bigger_plumes_light_sits_further_out_and_reaches_further() -> void:
+	var sized: ThrusterVisuals = _sized_visuals(_sized_layout(2.2, 1.4), false)
+	var light: LightEmitter = sized.nozzle_light(0)
+	var size: float = sized.plume_radius(0) / ThrusterVisuals.REFERENCE_MAIN_RADIUS_M
+	assert_almost_eq(light.omni_range, EmitterCurves.nozzle_range(size), 1e-5)
+	assert_gt(light.omni_range, EmitterCurves.NOZZLE_RANGE_M)
+	assert_almost_eq(light.offset.y, EmitterCurves.nozzle_offset(size), 1e-5, "out along the exhaust")
+	output = _levels([1.0, 1.0], [0.0, 0.0])
+	for i: int in roundi(SETTLE_S / DT):
+		sized.advance(DT)
+	assert_almost_eq(light.energy, EmitterCurves.nozzle_energy(1.0, size), 1e-4)
+	assert_gt(light.energy, EmitterCurves.NOZZLE_PEAK_ENERGY, "brighter, to light the bigger hull")
+
+
+func test_an_unsized_rcs_port_grows_with_the_hulls_main_nozzles() -> void:
+	var sized_layout: ThrusterLayout = _sized_layout(2.2, 1.4)
+	sized_layout._read_rcs([{"name": "nose", "position": [0.0, 0.0, -6.0], "exhaust": [0.0, 1.0, 0.0], "tags": ["pitch_down"]}])
+	var sized: ThrusterVisuals = _sized_visuals(sized_layout, false)
+	var index: int = sized_layout.nozzle_count()
+	var size: float = 2.2 / ThrusterVisuals.REFERENCE_MAIN_NOZZLE_M
+	assert_almost_eq(sized.plume_radius(index), sized.rcs_radius_m * size, 1e-5)
+	assert_almost_eq(sized.plume_length(index), sized.rcs_length_m * size, 1e-5)
+	# The fixture's ports keep their Starfury size next to its Starfury-sized mains (0.55 m, a little bigger).
+	var port: int = layout.nozzle_count()
+	assert_almost_eq(visuals.plume_radius(port), visuals.rcs_radius_m * 0.55 / ThrusterVisuals.REFERENCE_MAIN_NOZZLE_M, 1e-5)
+

@@ -19,7 +19,7 @@ const STATE_NAMES: Array[String] = ["idle", "line_up", "run_in", "flash", "away"
 
 ## Events for the host, at most a few per tick, in order.
 const EV_START: StringName = &"start"  # lock the controls, assist on
-const EV_RUN_IN: StringName = &"run_in"  # tell the gate a departure is coming, start the departure shot
+const EV_RUN_IN: StringName = &"run_in"  # tell the gate a departure is coming; its shots wait for the final run (Q135)
 const EV_THROUGH: StringName = &"through"  # hide the ship, close the departure
 const EV_HOLD: StringName = &"hold"  # the vortex waits for following wingmen: the camera goes outside on the gate
 const EV_HOLD_END: StringName = &"hold_end"  # the last is through (or the hold was called off): on to the black
@@ -185,6 +185,15 @@ func cancel(why: String = "cancelled") -> PackedStringArray:
 	if state == State.IDLE:
 		return PackedStringArray()
 	return _abort(why)
+
+
+## The pilot's skip of the way in (Q136: A while the line-up or the run-in has no shot on screen): the ship is through at once, as
+## if the ring had taken it, and the black and the arrival follow as after the ring. Nothing once it is through.
+func skip_through() -> PackedStringArray:
+	if state != State.LINE_UP and state != State.RUN_IN:
+		return PackedStringArray()
+	_enter(State.AWAY)
+	return PackedStringArray([EV_THROUGH])
 
 
 ## The ship should be out of sight (between going through and coming back).

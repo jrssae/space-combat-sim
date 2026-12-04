@@ -482,7 +482,7 @@ func _register_core_commands() -> void:
 		[ConsoleCommand.new(&"help", "List commands, or show one command's usage",
 				[ConsoleArg.string_optional(&"command").with_suggestions(_command_name_list)]), _cmd_help],
 		[ConsoleCommand.new(&"clear", "Clear the console log"), _cmd_clear],
-		[ConsoleCommand.new(&"state", "List state providers, or every key = value of one (* = unsaved)",
+		[ConsoleCommand.new(&"state", "List state providers, or every key = value of one (* = unsaved), or one key (state gate.shots)",
 				[ConsoleArg.string_optional(&"provider").with_suggestions(_provider_name_list)]), _cmd_state],
 		[ConsoleCommand.new(&"get", "Print one value, e.g. get ship.speed",
 				[ConsoleArg.path_required(&"path")]), _cmd_get],
@@ -539,6 +539,8 @@ func _cmd_state(args: Dictionary) -> ConsoleResult:
 	if args[&"provider"] == null:
 		return ConsoleResult.line("providers: " + ", ".join(_provider_name_list()))
 	var provider_name := StringName(String(args[&"provider"]).to_lower())
+	if String(provider_name).contains(".") and not registry.has_provider(provider_name):
+		return ConsoleResult.line(registry.format_path(String(args[&"provider"])))  # one key, as the docs' `state gate.shots`
 	if not registry.has_provider(provider_name):
 		return ConsoleResult.failure("unknown provider '%s'%s" % [provider_name,
 				ConsoleFormat.did_you_mean(String(provider_name), _provider_name_list())])

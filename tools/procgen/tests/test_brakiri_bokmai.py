@@ -1,6 +1,7 @@
-"""``brakiri_bokmai`` (M5-T22, AC12, D59, D61, Q17, Q22; textured meshes from M5-T27): files, the mesh contract, frames,
-symmetry, chunk cuts, collision coverage, the hardpoint contract with its two flank turrets and three cargo mounts, the pod
-model, the turret model, paint and determinism; and the shared civilian pipeline (``core/civilian.py``).
+"""``brakiri_bokmai`` (M5-T22, AC12, D59, D61, Q17, Q22; textured meshes from M5-T27; rebuilt in M10-T97): files, the mesh
+contract, frames, symmetry, chunk cuts, collision coverage, the hardpoint contract with its two flank turrets and three cargo
+mounts, the pod model, the turret model, paint (the Avioki's look, Q128) and determinism; and the shared civilian pipeline
+(``core/civilian.py``). The shape against the reference is test_brakiri_bokmai_recipe.py's.
 
 The expected numbers are typed in from docs/assets-civilian.md and docs/design-references.md ("Brakiri Bokmai
 transport"), not read from the generator. The visible surface (the samples that place the body origin) stands in for the
@@ -22,6 +23,7 @@ from tools.procgen.assets import ASSETS
 from tools.procgen.assets import brakiri_bokmai as bok
 from tools.procgen.core import civilian as cv
 from tools.procgen.core import manifest as manifest_io
+from tools.procgen.core.budgets import CLASS_BUDGETS, DETAIL_PX, low_set_mb, over_budget, texture_mb
 from tools.procgen.core.color import capture_albedo, linear_to_srgb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.obj import read_obj
@@ -36,6 +38,7 @@ from tools.procgen.tests.mesh_checks import (
     assert_mirror_symmetric,
     assert_model_mesh,
     glowing_points,
+    painted_faces,
     painted_points,
 )
 
@@ -44,16 +47,18 @@ PILOT_TERMS = {
     "yaw_left", "yaw_right", "roll_left", "roll_right",
 }  # fmt: skip
 CHUNKS = ("bow", "arm_l", "arm_r", "engine_l", "engine_r")
-TRIANGLE_BUDGET = 20_000  # the hull without its pods (9 284 as built); the importer adds the levels of detail
-MODEL_TRIANGLE_BUDGET = 5_000  # the pod or the turret
-TEXEL_MAX_M = 0.06  # the hull at the default 2 048 px atlas
+TRIANGLE_BUDGET = CLASS_BUDGETS["cruiser"].triangles  # the hull and three pods; the importer adds the levels of detail
+MODEL_TRIANGLE_BUDGET = 8_000  # the pod or the turret
+TEXEL_MAX_M = 0.05  # the hull at its 3 840 px atlas
 LENGTH, SPAN, HEIGHT = 80.0, 31.62, 30.91  # Q17 and the reference's box at 80 m
 NACELLE_AXIS = (13.16, 2.09)  # x, y of the cups and domes: the thrust line
 MOUNTS = {"pod_fwd": (0.0, 1.70, 24.63), "pod_mid": (0.0, 1.70, 39.07), "pod_aft": (0.0, 1.70, 53.57)}
 POD_SPANS = {"pod_fwd": (17.94, 31.33), "pod_mid": (32.37, 45.76), "pod_aft": (46.87, 60.26)}  # the reference's pods' z
 POD = (17.81, 11.74, 13.39)  # width, height, length
 SLEEVE_R = 1.48  # the bore round the spindle the pod-volume test leaves out
-FLANK_TURRET = (2.04, 8.45, 6.58)  # Q22: in the stepped inset high on the right flank, up +x (the maintainer's sheet)
+# Q22: on the raised inset high on the right flank, up +x, at the maintainer's height and station (2026-11-03); its x the measured
+# inset plate's face (2.04 before M10-T97).
+FLANK_TURRET = (2.035, 8.45, 6.58)
 
 
 def sha256(path: Path) -> str:
@@ -99,6 +104,22 @@ def mirrored(v: list[float]) -> list[float]:
 def srgb_hex(albedo: tuple[float, float, float]) -> int:
     r, g, b = (round(float(c) * 255) for c in linear_to_srgb(np.array(albedo)))
     return (r << 16) | (g << 8) | b
+
+
+def skin_distance(tris: np.ndarray, p: np.ndarray) -> float:
+    """How far ``p`` is from the nearest of ``tris`` (its closest point on each, clamped to the triangle)."""
+    a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
+    n = np.cross(b - a, c - a)
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+    q = p - np.einsum("ij,ij->i", p - a, n)[:, None] * n
+    inside = np.ones(len(tris), dtype=bool)
+    for u, v in ((a, b), (b, c), (c, a)):
+        inside &= np.einsum("ij,ij->i", np.cross(v - u, q - u), n) >= -1e-9
+    best = np.where(inside, np.linalg.norm(p - q, axis=1), np.inf)
+    for u, v in ((a, b), (b, c), (c, a)):
+        t = np.clip(np.einsum("ij,ij->i", p - u, v - u) / np.maximum(np.einsum("ij,ij->i", v - u, v - u), 1e-12), 0.0, 1.0)
+        best = np.minimum(best, np.linalg.norm(p - (u + t[:, None] * (v - u)), axis=1))
+    return float(best.min())
 
 
 class BrakiriBokmaiTests(unittest.TestCase):
@@ -149,13 +170,22 @@ class BrakiriBokmaiTests(unittest.TestCase):
 
     def test_the_hull_is_its_textured_mesh_inside_the_budget(self) -> None:
         assert_hull_mesh(self, self.dir_a, self.manifest, bok.OBJ_NAME)
-        self.assertLessEqual(self.manifest["mesh"]["triangles"], TRIANGLE_BUDGET)
+        budget = self.manifest["budget"]
+        pods = len(self.hp["cargo_pods"]) * self.manifest["pod"]["mesh"]["triangles"]
+        self.assertEqual(budget["triangles"], self.manifest["mesh"]["triangles"] + pods, "the hull and a full load of pods")
+        self.assertLessEqual(budget["triangles"], TRIANGLE_BUDGET)
+        # As shipped, every texture set with the detail tile under the class's memory (this test builds smaller atlases).
+        sets = [bok.ATLAS_PX, bok.POD_ATLAS_PX, bok.TURRET_ATLAS_PX]
+        self.assertEqual(over_budget("cruiser", budget["triangles"], texture_mb(sets, DETAIL_PX), low_set_mb(sets, DETAIL_PX)), [])
+        self.assertAlmostEqual(budget["texture_mb"], texture_mb([512, 256, 256], DETAIL_PX), places=2, msg="this build's")
         for key in ("lods", "counts", "sampling", "paint_mesh", "chunk_lod"):
             self.assertNotIn(key, self.manifest)
 
     def test_the_default_atlas_lands_under_six_centimetres_a_texel(self) -> None:
         parts = [TexturedPart(p.part.mesh, phase_steps(p.name, False), (), p.name) for p in cv.with_twins(bok.hull_pieces())]
-        self.assertLess(cv.texel_of(parts, cv.HULL_ATLAS_PX), TEXEL_MAX_M)
+        self.assertLess(cv.texel_of(parts, bok.ATLAS_PX), TEXEL_MAX_M)
+        self.assertLessEqual(bok.ATLAS_PX, CLASS_BUDGETS["cruiser"].atlas_px, "inside a cruiser's atlas")
+        self.assertEqual(self.manifest["budget"]["class"], "cruiser")
 
     def test_dimensions_match_the_design(self) -> None:
         self.assertAlmostEqual(self.hp["length_m"], LENGTH, delta=0.01 * LENGTH)
@@ -207,41 +237,81 @@ class BrakiriBokmaiTests(unittest.TestCase):
             self.assertGreater(int((np.abs(rod[:, 2] - z) < 1.0).sum()), 10, name)
 
     # --- paint ---------------------------------------------------------------------------------------------------------
-    def test_the_brakiri_style_carries_the_confirmed_scheme(self) -> None:
+    def test_the_brakiri_style_carries_the_avioki_scheme(self) -> None:
         m = BRAKIRI.materials
-        written = {"hull": 0x5A6B59, "hull_dark": 0x3A4538, "pod": 0xABAE9A, "stripe": 0xD8B840, "window": 0xE8F0DC,
+        written = {"hull": 0x5F6B46, "hull_dark": 0x3D4530, "pod": 0xABAE9A, "pod_plate": 0x5F6B46, "stripe": 0xD8B840, "window": 0xF2F0D2,
                    "window_strip": 0x1E2620, "nozzle": 0x2E3530, "engine_dome": 0xF2EDC4}  # fmt: skip
         for role, value in written.items():
             # The scheme is what a lit face shows; the paint is the albedo that shows it (core/color.py, capture_albedo).
-            # The pods are painted paler than written so they stay pale in shade (M5-T39).
-            expected = 0xC8CCB4 if role == "pod" else srgb_hex(capture_albedo(value))
-            self.assertEqual(srgb_hex(m[role].albedo), expected, role)
+            self.assertEqual(srgb_hex(m[role].albedo), srgb_hex(capture_albedo(value)), role)
         self.assertEqual((GLOW_SRGB, BOLT_SRGB), (0xFFF0B0, 0x7CFF4F), "the glow and the bright green bolts (Q22)")
-        # The texture pack (M5-T27): seams darker than the paint, a mild tint, worn to primer; the windows and domes glow.
+        # The Avioki's skin (Q130 item 4): fine plates, a satin paint mottled plate to plate and over them; the domes glow.
+        # The pods take its plates in plain paint: no mottle or blotches.
         for style in (BRAKIRI, BRAKIRI_POD):
+            self.assertLessEqual(style.panel_size_m, 1.2, style.name)
             self.assertLess(style.panel_line_darkness, 0.9, style.name)
             self.assertGreater(style.panel_tint_jitter, 0.0, style.name)
             self.assertEqual(style.extra["bare_metal"], 0.0, style.name)
+        self.assertGreater(BRAKIRI.extra["mottle"], 0.0)
+        self.assertEqual((BRAKIRI_POD.extra["mottle"], BRAKIRI_POD.extra["smudge"]), (0.0, 0.0), "plain pods")
         self.assertEqual(srgb_hex(m["engine_dome"].emissive), GLOW_SRGB)
         self.assertGreater(m["window"].emissive_strength, 0.0)
 
     def test_the_paint_reaches_the_maps(self) -> None:
         at, rgb = painted_points(self.dir_a, self.manifest["mesh"])
         authored = at + self.offset
-        fins_top = authored[:, 1] > 14.2
-        self.assertGreater(float(np.median(rgb[fins_top][:, 0])), 0.32, "the fins' yellow tops (darkened paint)")
+        fin = np.abs(authored[:, 0]) > 11.0
+        tip = float(authored[fin, 1].max())
+        yellow = lambda pts: float(np.median(pts[:, 0] - pts[:, 2]))  # noqa: E731 - red over blue: yellow, not olive
+        for at_m, width in bok.FIN_BANDS:
+            band = fin & (np.abs(authored[:, 1] - (tip - at_m)) < 0.3 * width)
+            self.assertGreater(yellow(rgb[band]), 0.15, f"a yellow band {at_m} m short of the upper fins' tips")
+        self.assertLess(yellow(rgb[fin & (authored[:, 1] > tip - 0.4)]), 0.12, "the tips themselves are olive (no solid caps)")
         spine = (authored[:, 2] > 20) & (authored[:, 2] < 40) & (authored[:, 1] > 12.5)
         self.assertLess(float(np.median(rgb[spine][:, 0])), float(np.median(rgb[spine][:, 1])), "the spine is green")
-        _, pod_rgb = painted_points(self.dir_a, self.manifest["pod"]["mesh"])
-        self.assertGreater(float(np.median(pod_rgb.mean(axis=1))), float(np.median(rgb.mean(axis=1))), "the pods are paler")
+        bow = (authored[:, 2] < 12.0) & (authored[:, 1] > 6.0)
+        self.assertGreater(float(np.median(rgb[bow].mean(axis=1))), 0.6 * float(np.median(rgb[spine].mean(axis=1))), "no dark bow blocks")
+        # The pods: mostly pale green, the rest (straps and raised parts) the frame's darker olive.
+        _, pod_rgb, area, _ = painted_faces(self.dir_a, self.manifest["pod"]["mesh"])
+        body, trim = (float(linear_to_srgb(np.array(BRAKIRI.materials[k].albedo)).mean()) for k in ("pod", "pod_plate"))
+        pale = pod_rgb.mean(axis=1) > 0.5 * (body + trim)
+        self.assertGreater(float(area[pale].sum() / area.sum()), 0.4, "the pods are pale")
+        self.assertGreater(float(np.median(pod_rgb[pale][:, 1] - pod_rgb[pale][:, 2])), 0.03, "and green")
+        self.assertGreater(float(area[~pale].sum() / area.sum()), 0.1, "with darker trim")
 
     def test_the_engine_domes_and_the_windows_glow(self) -> None:
         glowing = glowing_points(self.dir_a, self.manifest["mesh"]) + self.offset
         self.assertGreater(len(glowing), 0)
-        domes = glowing[glowing[:, 2] > 70.0]
+        domes = glowing[glowing[:, 2] > 77.0]
         self.assertTrue((domes[:, 0] > 5.0).any() and (domes[:, 0] < -5.0).any(), "both engine domes")
-        self.assertTrue((glowing[:, 2] < 20.0).any(), "the bow's window strips")
-        self.assertEqual(len(glowing_points(self.dir_a, self.manifest["pod"]["mesh"])), 0, "the pods are dark")
+        # The Avioki's window groups at their places (the maintainer, 2026-12-04), lit round their spots (a light is about a texel
+        # of this test's small atlas, so half of them at least; the next test places every light), none mirrored on the other side.
+        lit = 0
+        for part, aim, side, _, count, spread, _ in bok.WINDOW_GROUPS:
+            lit += bool((np.linalg.norm(glowing - np.asarray(aim), axis=1) < 0.5 * max(spread) + 1.5).any())
+            mirror = np.asarray(aim) * np.array([-1.0, 1.0, 1.0])
+            if abs(aim[0]) > 2.0 and not any(abs(np.asarray(g[1]) - mirror).max() < 3.0 for g in bok.WINDOW_GROUPS):
+                self.assertFalse((np.linalg.norm(glowing - mirror, axis=1) < 1.0).any(), f"{part}'s group is not mirrored")
+        self.assertGreaterEqual(lit, len(bok.WINDOW_GROUPS) // 2)
+
+    def test_each_window_group_is_its_count_of_lights_on_its_part_s_skin_round_its_spot(self) -> None:
+        pieces = bok.hull_pieces()
+        marks = bok.markings(pieces)
+        meshes = {p.name: p.part.mesh for p in cv.with_twins(pieces)}
+        for part, aim, side, _, count, spread, _ in bok.WINDOW_GROUPS:
+            lights = [m for m in marks[part] if m.kind == "windows"]
+            at = np.array([m.params["centre"] for m in lights])
+            self.assertEqual(len(at), sum(g[4] for g in bok.WINDOW_GROUPS if g[0] == part), part)
+            mine = at[np.linalg.norm(at - np.asarray(aim), axis=1) < 0.5 * max(spread) + 3.0]
+            self.assertEqual(len(mine), count, f"{part}'s group at {aim}")
+            gaps = np.linalg.norm(mine[:, None] - mine[None], axis=2) + np.eye(len(mine)) * 9.0
+            self.assertLessEqual(int((gaps < bok.WINDOW_GAP_M - 0.05).sum(axis=1).max()), 2, "ones, pairs and the odd three where the skin curves, not blocks")
+            facing = np.array([m.params["facing"] for m in lights])[np.linalg.norm(at - np.asarray(aim), axis=1) < 0.5 * max(spread) + 3.0]
+            self.assertTrue((facing @ (np.asarray(side) / np.linalg.norm(side)) > 0.0).all(), f"{part}'s lights face its side")
+            tris = meshes[part].vertices[meshes[part].faces]
+            for p in mine:
+                self.assertLess(skin_distance(tris, p), 0.005, f"{part}: a light on the skin")
+        self.assertEqual(len(glowing_points(self.dir_a, self.manifest["pod"]["mesh"])), 0, "the pods are cargo containers: no windows")
 
     # --- chunks ------------------------------------------------------------------------------------------------------
     def test_chunks_cut_the_hull(self) -> None:
@@ -315,8 +385,8 @@ class BrakiriBokmaiTests(unittest.TestCase):
         cam = self.hp["cockpit_camera"]
         np.testing.assert_allclose(self.authored(cam["position"]), bp.EYE, atol=1e-3)
         self.assertEqual(cam["forward"], [0.0, 0.0, -1.0])
-        eye = self.authored(cam["position"])
-        self.assertGreater(bp.bow_half_width(float(eye[1]), float(eye[2])), 1.0, "inside the blade")
+        bow = next(p for p in bp.assemble(BRAKIRI) if p.name == "bow")
+        self.assertTrue(bool(bow.solid.contains(self.authored(cam["position"])[None], 0.5)[0]), "inside the blade")
 
     def test_the_top_lamp_stands_over_the_spine_and_the_bow_joint_on_the_structure(self) -> None:
         lamp = self.authored(self.hp["nav_lights"]["top_lamp"])
@@ -348,11 +418,11 @@ class BrakiriBokmaiTests(unittest.TestCase):
         self.assertEqual(turrets["flank_l"]["up"], [-1.0, 0.0, 0.0])
         np.testing.assert_allclose(turrets["flank_l"]["position"], mirrored(right["position"]), atol=1e-4)
         self.assertEqual((right["arc_deg"], right["barrel_m"]), (200.0, 3.0))
-        # The seat is on the blade's skin, inside the inset's full-height step.
-        x, y, z = FLANK_TURRET
-        self.assertAlmostEqual(bp.bow_half_width(y, z), x, delta=0.15)
-        (_u0, u1, _u2, u3), (l0, _l1, l2, _l3) = bp.INSET_STRIPS
-        self.assertTrue(l0 < z < u1 and l2 < y < u3, "in the inset's full-height step")
+        # The seat is on the measured inset's outer face.
+        inset = next(p for p in bp.assemble(BRAKIRI) if p.name == "inset_r")
+        seat = np.array(FLANK_TURRET)
+        self.assertTrue(bool(inset.solid.contains((seat - [0.02, 0.0, 0.0])[None], 0.0)[0]), "on the inset")
+        self.assertFalse(bool(inset.solid.contains((seat + [0.02, 0.0, 0.0])[None], 0.0)[0]), "on its face, not in it")
 
     def test_the_turret_model_is_the_approved_brakiri_turret(self) -> None:
         turret = self.manifest["turret"]
@@ -370,14 +440,15 @@ class BrakiriBokmaiTests(unittest.TestCase):
         assert_mirror_symmetric(self, local, "turret")
 
     # --- cargo pods ----------------------------------------------------------------------------------------------------
-    def test_three_cargo_mounts_on_the_spindle(self) -> None:
-        cargo = {c["name"]: c for c in self.hp["cargo_pods"]}
-        self.assertEqual(set(cargo), set(MOUNTS))
-        for name, mount in MOUNTS.items():
-            c = cargo[name]
-            self.assertEqual(set(c), {"name", "position", "up", "forward"})
+    def test_three_cargo_mounts_on_the_spindle_innermost_first_each_sliding_off_its_open_end(self) -> None:
+        self.assertEqual([c["name"] for c in self.hp["cargo_pods"]], list(MOUNTS), "innermost first: the order a part load fills")
+        spindle_end = bp.SPINDLE[3]
+        for c, (name, mount) in zip(self.hp["cargo_pods"], MOUNTS.items(), strict=True):
+            self.assertEqual(set(c), {"name", "position", "up", "forward", "slide", "slide_m"})
             np.testing.assert_allclose(self.authored(c["position"]), mount, atol=1e-3)
-            self.assertEqual((c["up"], c["forward"]), ([0.0, 1.0, 0.0], [0.0, 0.0, -1.0]))
+            self.assertEqual((c["up"], c["forward"], c["slide"]), ([0.0, 1.0, 0.0], [0.0, 0.0, -1.0], [0.0, 0.0, 1.0]), name)
+            front = mount[2] + c["slide_m"] - 0.5 * POD[2]
+            self.assertTrue(spindle_end < front < spindle_end + 2.0, f"{name}: just clear of the spindle's open end")
 
     def test_the_pod_model_is_a_textured_mesh_inside_its_budget(self) -> None:
         pod = self.manifest["pod"]
@@ -450,12 +521,13 @@ class BrakiriBokmaiTests(unittest.TestCase):
 
     # --- meshes --------------------------------------------------------------------------------------------------------
     def test_the_fallback_mesh_and_chunk_meshes_hold_every_piece(self) -> None:
-        parts = [p.part for p in cv.with_twins(bp.assemble(BRAKIRI))]
+        parts = [p.part for p in cv.with_twins(bok.hull_pieces())]
         self.assertEqual(
             {p.name for p in parts},
-            {"bow", "inset_r", "inset_l", "windows_r", "windows_l", "spine", "spindle", "web_r", "web_l", "arm_r", "arm_l",
-             "strut_r", "strut_l", "post_r", "post_l", "nacelle_r", "nacelle_l", "dome_r", "dome_l", "fin_top_r",
-             "fin_top_l", "fin_bot_r", "fin_bot_l"},
+            {"bow", "crown", "keel", "inset_r", "inset_l", "spine", "spindle", "web_r", "web_l", "arm_r", "arm_l", "strut_r",
+             "strut_l", "post_r", "post_l", "nacelle_r", "nacelle_l", "dome_r", "dome_l", "hood_r", "hood_l", "retro_r", "retro_l",
+             "fin_top_r", "fin_top_l", "fin_bot_r", "fin_bot_l", "fin_panel_in_r", "fin_panel_in_l", "fin_panel_out_r",
+             "fin_panel_out_l"},
         )  # fmt: skip
         self.assertTrue(all(p.mesh.face_count > 0 for p in parts))
         self.assertEqual(len(self.obj.faces), sum(p.mesh.face_count for p in parts), "the hull OBJ is every piece")
@@ -470,7 +542,7 @@ class BrakiriBokmaiTests(unittest.TestCase):
         slack = 2.0 * self.spacing
         np.testing.assert_allclose(v.min(axis=0), self.xyz.min(axis=0), atol=slack)
         np.testing.assert_allclose(v.max(axis=0), self.xyz.max(axis=0), atol=slack)
-        for name in ("bk_hull", "bk_stripe", "bk_hull_dark", "bk_nozzle", "bk_engine_dome", "bk_window"):
+        for name in ("bk_hull", "bk_stripe", "bk_hull_dark", "bk_nozzle", "bk_engine_dome"):
             self.assertIn(name, self.obj.materials, name)
 
     # --- determinism, options ------------------------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 class_name PauseMenu
 extends CanvasLayer
 ## The pause menu (architecture §18, D57, Q15): Start (the `pause` action) in flight opens a `MenuFrame` over the game with
-## Resume, Restart, Settings (with Controls inside), Quit to menu and Quit to desktop (after a yes/no). The world pauses while
-## it is open; the menu itself keeps running.
+## Resume, Restart, Settings (with Controls inside), Quit to menu and Quit to desktop (after a yes/no); in free flight also
+## Change ship (M10-T98). The world pauses while it is open; the menu itself keeps running.
 ##
 ## `Main` hands it the pause action's edge (`on_pause_action`): it opens the menu, goes back one page, or at the root resumes.
 ## Esc is that same action, so the pages ignore the key themselves and one press never counts twice.
@@ -19,6 +19,8 @@ const ENTRIES: Array[Dictionary] = [
 	{"id": &"quit", "text": "Quit to menu"},
 	{"id": &"quit_game", "text": "Quit to desktop"},
 ]
+## The Change ship page's text under the highlighted ship.
+const SHIP_CHANGE_TEXT: String = "Choosing a ship swaps it in where you fly: same place, heading and speed, full hull.\nTraffic and encounters carry on."
 
 var game: GameScript = null  ## null: /root/Game
 ## Plays the menu sounds. Set by `Main` to its `AudioDirector`.
@@ -29,6 +31,10 @@ var objectives_source: Callable = Callable()
 ## and returns "" or why not (M8 D79: the tutorial's training block). Unset: no such entry.
 var skip_source: Callable = Callable()
 var skip_taken: Callable = Callable()
+## A Callable returning the ship the player flies while a change of ship is offered (free flight, M10-T98), else &"";
+## `ship_taken` takes the ship chosen on the Change ship page and returns "" or why not. Unset: no such entry.
+var ship_source: Callable = Callable()
+var ship_taken: Callable = Callable()
 ## Called when Quit to desktop is confirmed. Unset: quits the game.
 var quit_game: Callable = Callable()
 
@@ -99,13 +105,28 @@ func on_pause_action() -> void:
 		open()
 
 
-## The list's entries: the fixed ones, with the mission's skip after Resume while it is offered.
+## The list's entries: the fixed ones, with the mission's skip after Resume while it is offered and Change ship after Restart
+## in free flight.
 func entries() -> Array[Dictionary]:
 	var out: Array[Dictionary] = ENTRIES.duplicate()
 	var label: String = String(skip_source.call()) if skip_source.is_valid() else ""
 	if not label.is_empty():
 		out.insert(1, {"id": &"skip", "text": label})
+	if not _flying().is_empty():
+		out.insert(_index_of(out, &"restart") + 1, {"id": &"change_ship", "text": "Change ship"})
 	return out
+
+
+## Opens the Change ship page over the list (the entry, and the console's `changeship open`): the ship list
+## (`ShipListScreen`, Q122), on `start` or, when empty, the ship flying. Returns the page, or null when no change is offered.
+func open_ship_change(start: StringName = &"") -> ShipListScreen:
+	if _flying().is_empty() or not _open:
+		return null
+	var page := ShipListScreen.new()
+	page.setup_ship_list("Change ship", _flying(), SHIP_CHANGE_TEXT, start)
+	page.chosen.connect(_on_ship_confirmed)
+	_push(page)
+	return page
 
 
 func _list_page() -> MenuScreen:
@@ -136,6 +157,8 @@ func _on_chosen(id: StringName) -> void:
 				_frame.show_message(problem)
 		&"restart":
 			_ask_game(func() -> String: return game.restart())
+		&"change_ship":
+			open_ship_change()
 		&"settings":
 			_push(MenuScreens.settings())
 		&"quit":
@@ -146,6 +169,26 @@ func _on_chosen(id: StringName) -> void:
 			confirm.setup_confirm("Quit to desktop?")
 			confirm.confirmed.connect(_quit_to_desktop)
 			_push(confirm)
+
+
+# A ship chosen on the Change ship page: the swap happens behind the menu, which closes onto the new ship.
+func _on_ship_confirmed(type: StringName) -> void:
+	var problem: String = String(ship_taken.call(type)) if ship_taken.is_valid() else "ships cannot be changed here"
+	if problem.is_empty():
+		close()
+	else:
+		_frame.show_message(problem)
+
+
+func _flying() -> StringName:
+	return StringName(ship_source.call()) if ship_source.is_valid() else &""
+
+
+static func _index_of(list: Array[Dictionary], id: StringName) -> int:
+	for i: int in list.size():
+		if list[i]["id"] == id:
+			return i
+	return list.size() - 1
 
 
 # The yes on the confirm page: leave the game for good.

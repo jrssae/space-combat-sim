@@ -9,7 +9,8 @@ use godot::builtin::{Basis, Vector3};
 /// sweep and the rams see it), a hull at all, a row added after the tick's first sync (a ship back from the pool), a
 /// low-attention tier row with no body and no node (M4-T21: integrated by the tier, skipped by the kernels that write to
 /// a body or fire from one), a hulk (a tier row that drifts with no brain and no force), and a ship sheltered inside a
-/// station (M7-T62: in the docking bay's black void; it flies its own row, but nothing outside sees, targets or hits it).
+/// station (M7-T62: in the docking bay's black void; it flies its own row, but nothing outside sees, targets or hits it), and
+/// a near ship disabled (M10-T14: its `CapitalDamage.is_disabled`, the one source; guns engage it last).
 pub const FLAG_RIGID: u32 = 1;
 pub const FLAG_HULL: u32 = 2;
 pub const FLAG_HULL_ACTIVE: u32 = 4;
@@ -17,6 +18,21 @@ pub const FLAG_LATE: u32 = 8;
 pub const FLAG_TIER: u32 = 16;
 pub const FLAG_HULK: u32 = 32;
 pub const FLAG_SHELTERED: u32 = 64;
+pub const FLAG_DISABLED: u32 = 128;
+/// The transponder disguise (M10-T02): from this bit up a row's flags hold the index of the faction it broadcasts plus one
+/// (0 for no disguise). Ships of other factions see the row as that faction until it is revealed; its own side sees it as it is.
+pub const FLAG_DISGUISE_SHIFT: u32 = 8;
+
+/// The faction index an `observer` of faction index `observer` perceives for a row with `flags` and true faction
+/// `true_ix`: the broadcast faction while disguised, the true one for the row's own side or when nothing is disguised.
+pub fn seen_ix(flags: u32, true_ix: u32, observer: u32) -> u32 {
+    let broadcast = flags >> FLAG_DISGUISE_SHIFT;
+    if broadcast != 0 && true_ix != observer {
+        broadcast - 1
+    } else {
+        true_ix
+    }
+}
 
 /// A row's role (M5-T16, Q24): what the ship is for, beside its faction and kind. A civilian is a big non-combat hull (a
 /// freighter up to 260 m) that the brains, the raiders' picks, the turrets, avoidance and the tier treat by its size.
@@ -133,6 +149,8 @@ pub struct Bolts {
     // How far each bolt has flown since it was fired (M7-T52): its drawn tail is never longer, so it never reaches back
     // behind its muzzle.
     pub flown: Vec<f32>,
+    // Interceptor pulses each shot still takes before it is shot down (M10-T13, Q81: its weapon's toughness); a node's row 1.
+    pub hits_left: Vec<u8>,
     /// How many rows at the front the core owns.
     pub owned: usize,
     // The multimesh instance each owned bolt is drawn in (-1 for none): a bolt keeps its slot for life, so instance k
@@ -273,6 +291,7 @@ impl Clone for Bolts {
             launched,
             spent,
             flown,
+            hits_left,
             owned,
             draw_slots,
             slots_used,
@@ -293,6 +312,7 @@ impl Clone for Bolts {
         self.launched.clone_from(launched);
         self.spent.clone_from(spent);
         self.flown.clone_from(flown);
+        self.hits_left.clone_from(hits_left);
         self.owned = *owned;
         self.draw_slots.clone_from(draw_slots);
         self.slots_used.clone_from(slots_used);
@@ -417,6 +437,11 @@ impl Rows {
         self.flags.get(r).is_some_and(|f| f & FLAG_SHELTERED != 0)
     }
 
+    /// The faction index a ship of faction index `observer` perceives row `r` to have (`seen_ix`).
+    pub fn seen_ix(&self, r: usize, observer: u32) -> u32 {
+        seen_ix(self.flags.get(r).copied().unwrap_or(0), self.faction_ix[r], observer)
+    }
+
     /// Whether row `r` is a navigation marker (M7-T27).
     pub fn is_nav(&self, r: usize) -> bool {
         self.role(r) == ROLE_NAV
@@ -429,6 +454,12 @@ impl Rows {
         }
         let surfaces = self.surfaces.as_ref()?;
         surfaces.get(self.body_ids.get(r)?).map(|s| s.as_ref())
+    }
+
+    /// Whether row `r` is part of body `owner`: the body itself or a rotating section of its hull (a capital's drum, the
+    /// station's), so a ship's own shots pass through its own pieces.
+    pub fn is_part_of(&self, r: usize, owner: i64) -> bool {
+        self.body_ids.get(r) == Some(&owner) || self.surface(r).is_some_and(|s| s.named_by != 0 && s.named_by == owner)
     }
 
     /// The row whose marker id is `id`, or -1.
@@ -457,6 +488,7 @@ impl Bolts {
         self.launched.clear();
         self.spent.clear();
         self.flown.clear();
+        self.hits_left.clear();
         self.draw_slots.clear();
         self.slots_used.clear();
         self.keep_scratch.clear();
@@ -522,6 +554,7 @@ impl Bolts {
         self.launched.truncate(n);
         self.spent.truncate(n);
         self.flown.truncate(n);
+        self.hits_left.truncate(n);
         self.draw_slots.truncate(n);
     }
 
@@ -560,7 +593,32 @@ impl Bolts {
         self.launched.insert(at, launched);
         self.spent.insert(at, false);
         self.flown.insert(at, 0.0);
+        self.hits_left.insert(at.min(self.hits_left.len()), 1);
         self.owned += 1;
+        at
+    }
+
+    /// Adds a lance the core owns (M10-T58): a shot of `kind` whose whole line from `from` to `to` is this tick's flight, so
+    /// the tick's hit sweep lands it on the first hull along it. It is never drawn as a bolt.
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_owned_lance(
+        &mut self,
+        id: i64,
+        from: Vector3,
+        to: Vector3,
+        faction_ix: u32,
+        shooter: i64,
+        kind: u8,
+        radius: f64,
+        damage: f64,
+        color: [f32; 4],
+        expires_at: f64,
+        launched: i64,
+    ) -> usize {
+        let at = self.insert_owned(
+            id, to, Vector3::ZERO, faction_ix, shooter, kind, radius, damage, color, LOOK_NONE, expires_at, launched,
+        );
+        self.last_steps[at] = Vector3::new(to.x - from.x, to.y - from.y, to.z - from.z);
         at
     }
 
@@ -593,6 +651,9 @@ impl Bolts {
         compact(&mut self.launched, owned, keep);
         compact(&mut self.spent, owned, keep);
         compact(&mut self.flown, owned, keep);
+        if self.hits_left.len() >= owned {
+            compact(&mut self.hits_left, owned, keep);
+        }
         self.owned = kept;
     }
 }
@@ -634,6 +695,28 @@ impl Rows {
 }
 
 impl Bolts {
+    /// The interceptor pulses bolt `p` still takes (Q81), at least 1; a row with no entry (a test's) takes one.
+    pub fn hits_left_of(&self, p: usize) -> u8 {
+        self.hits_left.get(p).copied().unwrap_or(1).max(1)
+    }
+
+    /// Sets the pulses bolt `p` still takes (0: shot down).
+    pub fn set_hits_left(&mut self, p: usize, n: u8) {
+        if p >= self.hits_left.len() && p < self.ids.len() {
+            self.hits_left.resize(self.ids.len(), 1);
+        }
+        if let Some(h) = self.hits_left.get_mut(p) {
+            *h = n;
+        }
+    }
+
+    /// The newest owned bolt (the one just added) takes `n` pulses to shoot down (its weapon's toughness).
+    pub fn set_newest_owned_hits(&mut self, n: u8) {
+        if self.owned > 0 {
+            self.set_hits_left(self.owned - 1, n.max(1));
+        }
+    }
+
     /// A velocity rebase: every bolt loses `dv`. Its last step stays: that displacement was flown in the old frame.
     pub fn boost(&mut self, dv: Vector3) {
         for v in self.velocities.iter_mut() {

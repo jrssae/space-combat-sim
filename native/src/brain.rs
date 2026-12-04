@@ -33,8 +33,8 @@ pub const KIND_STATIC: u8 = 5;
 pub const SENSOR_RANGE_M: f64 = 5000.0;
 
 /// `AiProfile` as the facade packs it: the nine weights in tie order, then stickiness, emergency_margin, min_dwell_s,
-/// retreat_below, retreat_within_m, cruise_mps, aim_error_deg, fires, slashing, idle_hold.
-pub const PROFILE_LEN: usize = KINDS + 10;
+/// retreat_below, retreat_within_m, cruise_mps, aim_error_deg, fires, slashing, idle_hold, fight_odds.
+pub const PROFILE_LEN: usize = KINDS + 11;
 /// `RaiderTactics` as the facade packs it, in its field order.
 pub const TACTICS_LEN: usize = 14;
 /// A batch think's inputs per ship: the slot, the relation row's offset and length in the batch's relations, the
@@ -489,6 +489,15 @@ impl ScsBrains {
         }
     }
 
+    /// The pilot's squadron lost half its ships on a capital (M10-T16; `AiContext.capital_abort`): its runs on a capital
+    /// regroup off it and hold their fire.
+    #[func]
+    fn set_capital_abort(&mut self, slot: i64, abort: bool) {
+        if let Some(b) = self.brain_mut(slot) {
+            b.ctx.capital_abort = abort;
+        }
+    }
+
     /// A long rejoin's band for the pilot (M8-T17; `AiContext.catch_up_m`, `catch_up_mps`): in formation farther than
     /// `beyond_m` from its slot it closes at up to `fast_mps`, braking back to formation's own closing in time (0: none).
     #[func]
@@ -890,7 +899,9 @@ impl ScsBrains {
                 .take_commands(&mut handover.snapshot.commands, true);
         }
         if let Some(core) = self.core.as_mut() {
-            core.bind_mut().take_turret_picks(&handover.snapshot.turrets);
+            let mut c = core.bind_mut();
+            c.take_turret_picks(&handover.snapshot.turrets);
+            c.take_capital_answers(&handover.snapshot.capitals);
         }
         self.spare = Some(handover.snapshot);
         self.handed_events = handover.events;
@@ -1528,6 +1539,7 @@ fn profile_of(profile: &PackedFloat64Array, tactics: &PackedFloat64Array) -> Opt
         fires: p[KINDS + 7] != 0.0,
         slashing: p[KINDS + 8] != 0.0,
         idle_hold: p[KINDS + 9] != 0.0,
+        fight_odds: p[KINDS + 10],
         tactics: Tactics {
             closing_far_mps: t[0],
             closing_near_mps: t[1],
@@ -1763,6 +1775,7 @@ impl ScsBrains {
                 snapshot.touched.clear();
                 snapshot.commands.clear();
                 snapshot.turrets.clear();
+                snapshot.capitals.clear();
                 snapshot.rows_version = self.own_version;
                 if own_pool {
                     self.step_pool.runner()
@@ -1862,7 +1875,9 @@ impl ScsBrains {
                 .take_commands(&mut done.snapshot.commands, filter);
         }
         if let Some(core) = self.core.as_mut() {
-            core.bind_mut().take_turret_picks(&done.snapshot.turrets);
+            let mut c = core.bind_mut();
+            c.take_turret_picks(&done.snapshot.turrets);
+            c.take_capital_answers(&done.snapshot.capitals);
         }
         self.spare = Some(done.snapshot);
         self.handed_events = events;

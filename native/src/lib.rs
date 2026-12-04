@@ -48,6 +48,8 @@ mod tier_fire;
 mod grid_kernels;
 mod turret_kernels;
 mod turret_rows;
+// M10-T13: the interceptor batteries the grid and the capitals share, an engine-free kernel.
+mod intercept_kernels;
 
 // M5-T28: the engine voices' ship query, an engine-free kernel and the core's shell around it.
 mod voice_kernels;
@@ -83,3 +85,35 @@ mod surface_rows;
 // M12-T19: a carrier's docking, an engine-free kernel and its rows for GDScript.
 mod dock_kernels;
 mod dock_rows;
+
+// M10-T09: the blast model's reach, an engine-free kernel and its shell on the core.
+mod blast_kernels;
+mod blast_rows;
+
+// M10-T12: the capital beams, an engine-free kernel and its rows for GDScript.
+mod beam_kernels;
+mod beam_rows;
+
+// M10-T14: the capital turrets and missile launchers, an engine-free kernel and its rows for GDScript.
+// M10-T85: far capitals fire as seeded rolls on the tier rows, stepped by the capital guns' shell.
+mod capital_far_fire;
+mod capital_gun_kernels;
+mod capital_gun_rows;
+// M10-T13: the capitals' interceptor batteries, an engine-free kernel stepped by the capital guns' shell.
+mod capital_intercepts;
+// M10-T16: the capital ships' helm and brain, engine-free kernels and the core's shell around them.
+mod capital_brain;
+mod capital_brain_rows;
+mod capital_helm;
+// M10-T15: mines and minefields, engine-free kernels and the core's shell around them.
+mod mine_kernels;
+mod mine_layers;
+mod mine_rows;
+// M10-T75: the damage store (every hull's, section's and part's points), an engine-free kernel and its shell for GDScript.
+mod damage_rows;
+mod damage_store;
+// M10-T76: every blast and its chain landed in one native batch on the damage store.
+mod blast_batch;
+// M10-T68: the ram resolver's swept test shape by shape, an engine-free kernel with a tree per hull, and its shell.
+mod ram_sweep;
+mod ram_sweep_rows;

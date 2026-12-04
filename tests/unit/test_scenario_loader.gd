@@ -180,7 +180,8 @@ func test_the_combat_sandbox_file_validates() -> void:
 	assert_true(result["ok"], result["error"])
 	assert_eq(result["scenario_id"], &"combat_sandbox")
 	assert_eq((result["props"] as Array).size(), 5, "the buoys stay as scenery")
-	assert_eq(result["pools"], {&"raider_fighter": 9, &"starfury_ally": 4}, "nine raiders and four allied Starfuries (M3-T10)")
+	assert_eq(result["pools"], {&"raider_fighter": 9, &"starfury_ally": 4, &"starfury_renegade": 3},
+			"nine raiders, four allied Starfuries (M3-T10) and three renegades (M10-T02)")
 	assert_eq(result["loop"], {"from_wave": 3, "add_per_loop": 1, "skill_step": 0.1})
 	var waves: Array[Dictionary] = result["waves"]
 	assert_eq(waves.size(), 3)
@@ -501,6 +502,41 @@ func test_a_wave_spawn_names_its_wing() -> void:
 	assert_eq(result["wings"], [] as Array[Dictionary], "an undeclared group needs no declaration")
 
 
+# The wing-hull rule (M10 Q120): only Starfuries and Thunderbolts fly in a Starfury wing.
+func test_a_wing_that_mixes_wing_hulls_with_others_is_refused() -> void:
+	var pools: Dictionary = {"raider_fighter": 6, "starfury_ally": 4, "ea_shuttle": 2, "ea_thunderbolt": 2}
+	var shuttle: Dictionary = _ai_member("SHUTTLE 1", "ea_shuttle")
+	(shuttle["behaviour"] as Dictionary)["profile"] = "civilian"
+	_assert_fails(_wing_data([{"name": "ALPHA", "leader": "player", "members": [_ai_member("ALPHA 2", "starfury_ally"), shuttle]}],
+			pools), "case: wing ALPHA mixes ea_shuttle with the player, starfury_ally: only Starfuries and Thunderbolts")
+	_assert_fails(_wing_data([{"name": "ALPHA", "leader": "player", "members": [shuttle]}], pools), "wing ALPHA mixes ea_shuttle")
+	_assert_fails(_wing_data([{"name": "RED", "members": [_ai_member("RAIDER 1"), _ai_member("ALPHA 2", "starfury_ally")]}], pools),
+			"case: wing RED mixes raider_fighter with starfury_ally")
+	var wave: Dictionary = _wing_data([{"name": "BLUE", "members": [_ai_member("ALPHA 2", "starfury_ally")]}], pools)
+	wave["waves"] = [{"name": "W", "spawns": [{"type": "raider_fighter", "wing": "blue", "behaviour": {"type": "ai", "profile": "raider"}}]}]
+	_assert_fails(wave, "case: wing BLUE mixes raider_fighter with starfury_ally")
+	var led: Dictionary = _wing_data([{"name": "ALPHA", "leader": "player"}], pools)
+	(led["player"] as Dictionary)["type"] = "ea_shuttle"
+	_assert_fails(led, "case: wing ALPHA is led by the player in a ea_shuttle: only a Starfury or a Thunderbolt leads a wing")
+
+
+func test_wings_of_wing_hulls_and_groups_of_other_hulls_pass() -> void:
+	var pools: Dictionary = {"raider_fighter": 6, "starfury_ally": 4, "ea_thunderbolt": 2}
+	var data: Dictionary = _wing_data([
+		{"name": "ALPHA", "leader": "player", "members": [_ai_member("ALPHA 2", "starfury_ally"), _ai_member("ALPHA 3", "ea_thunderbolt")]},
+		{"name": "RED", "members": [_ai_member("RAIDER 1"), _ai_member("RAIDER 2")]}], pools)
+	(data["player"] as Dictionary)["type"] = "ea_thunderbolt"
+	var result: Dictionary = ScenarioLoader.from_data(data, "case")
+	assert_true(result["ok"], str(result["error"]))
+
+
+func test_every_committed_scenario_keeps_the_wing_hull_rule() -> void:
+	for file_name: String in DirAccess.get_files_at("res://data/scenarios"):
+		if file_name.ends_with(".json"):
+			var file: Dictionary = ScenarioLoader.load("res://data/scenarios/" + file_name)
+			assert_true(file["ok"], "%s: %s" % [file_name, file.get("error", "")])
+
+
 # --- the mission block (M5-T05, D51) -------------------------------------------------------------------------------------
 
 
@@ -606,7 +642,7 @@ func test_the_civilian_escort_file_validates() -> void:
 	assert_almost_eq(origin.offset_to(first.waypoint(first.count() - 1).position).distance_to(hold), 0.0, 1.0, "its route ends where the script says it waits")
 	assert_lt(hold.z, (script.get("POINT_75") as Vector3).z - 2.0 * MissionStage.HOLD_END_M, "past the 75 % mark by more than it may stop short")
 	assert_eq((routes[1] as Route).name, script.get("LAST_LEG"))
-	assert_eq((result["civilian_names"] as Dictionary).size(), ShipCatalog.CIVILIAN_TYPES.size(), "names for all nine hulls")
+	assert_eq((result["civilian_names"] as Dictionary).size(), ShipCatalog.civilian_types().size(), "names for all nine hulls")
 	var mission: Dictionary = result["mission"]
 	assert_eq(mission["script"], "res://data/missions/civilian_escort.gd")
 	var ids: Array = []
@@ -670,7 +706,7 @@ func test_the_seed_draws_every_civilian_hull_and_only_that_hull_is_pooled() -> v
 		seen[spawn["type"]] = true
 		if spawn["type"] == &"brakiri_bokmai":
 			assert_between(int(spawn["cargo_pods"]), 1, 3, "a Bokmai flies 1 to 3 pods")
-	assert_eq(seen.size(), ShipCatalog.CIVILIAN_TYPES.size(), "all nine hulls come up")
+	assert_eq(seen.size(), ShipCatalog.civilian_types().size(), "all nine hulls come up")
 
 
 func test_a_retry_with_the_same_seed_flies_the_same_ship() -> void:
@@ -763,3 +799,32 @@ func test_hud_options() -> void:
 		if file_name.ends_with(".json"):
 			var file: Dictionary = ScenarioLoader.load("res://data/scenarios/" + file_name)
 			assert_false(bool((file["hud"] as Dictionary).get("capital_markers", false)), "%s keeps the markers off" % file_name)
+
+
+func test_capitals_are_read_for_the_line_up() -> void:
+	var data: Dictionary = {"scenario_id": "t", "player": {"position": [0, 0, 0]}}
+	assert_eq(ScenarioLoader.from_data(data)["capitals"], [], "none given")
+	data["capitals"] = [{"type": "ea_omega", "offset": [4000, -1200, -3000]},
+			{"type": "raider_strike_carrier", "name": "CARRIER", "forward": [1, 0, 0], "standin": true}]
+	var made: Array = ScenarioLoader.from_data(data)["capitals"]
+	assert_eq(made.size(), 2)
+	assert_eq(made[0]["offset"], Vector3(4000, -1200, -3000))
+	assert_eq(made[0]["forward"], Vector3(0, 0, -1), "the bow faces -Z unless told")
+	assert_false(bool(made[0]["standin"]))
+	assert_true(bool(made[1]["standin"]))
+	data["capitals"] = [{"type": "starfury_ally"}]
+	_assert_fails(data, "type must be a capital in the catalogue")
+	data["capitals"] = [{"type": "ea_omega", "forward": [0, 0, 0]}]
+	_assert_fails(data, "forward not zero")
+	data["capitals"] = {}
+	_assert_fails(data, "capitals must be an array")
+
+
+func test_a_scenario_capital_is_held_unless_its_helm_is_free() -> void:
+	var data: Dictionary = {"scenario_id": "t", "player": {"position": [0, 0, 0]}, "capitals": [{"type": "ea_omega"},
+			{"type": "ea_omega", "helm": "free"}]}
+	var made: Array = ScenarioLoader.from_data(data)["capitals"]
+	assert_eq(made[0]["helm"], ScenarioLoader.HELM_HOLD, "held where it stands by default (the line-up)")
+	assert_eq(made[1]["helm"], ScenarioLoader.HELM_FREE, "its brain fights it")
+	data["capitals"] = [{"type": "ea_omega", "helm": "loose"}]
+	_assert_fails(data, "helm must be one of hold, free")

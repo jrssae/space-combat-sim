@@ -1,7 +1,8 @@
 extends GutTest
 ## Cargo pods carrying a freighter's cargo (M7-T30, M7-T34): `CargoFerryJob`, `FerryPod` and `CargoPodMotion`'s carrying, stepped
 ## by hand. ("Pod" in the test names is the freighter's block, "bot" the cargo pod carrying it, as in T30.) A block only moves while
-## its pods hold it, jaws shut and arms out, and they hold it at fixed places; the job goes block by block; loading is the trip
+## its pods hold it, jaws shut and arms out, and they hold it at fixed places; the job is a convoy (M10-T101; its rules in
+## `test_cargo_convoy`); loading is the trip
 ## reversed; fighting near makes the pods let go away from the bay and come back for the block after the quiet, and nearer the bay
 ## carry it on inside (or back inside when loading). The arms through a trip: reach and open on the way in, shut on the grip, held
 ## while carrying, opened standing still and folded on the way home.
@@ -25,32 +26,43 @@ func _job(hull: String, loading: bool) -> CargoFerryJob:
 	return CargoFerryJob.create(plan, loading)
 
 
-# Steps the crew `seconds` (or until `until` is true), checking each tick that the pod moved only while held and that every bot
-# holding it sits at its place.
+# Steps the crew `seconds` (or until `until` is true), checking each tick that every block moved only while held and that every pod
+# holding one sits at its place.
 func _run(job: CargoFerryJob, seconds: float, alarm: bool = false, until: Callable = Callable(), dt: float = DT) -> float:
 	var t: float = 0.0
 	while t < seconds:
 		if until.is_valid() and until.call():
 			break
-		var pod: FerryPod = job.current()
-		var before: float = pod.s if pod != null else 0.0
-		# Who held it as the tick began: a pod taking hold where the block has just stopped did not carry it.
-		var held_before: PackedByteArray = pod.holding.duplicate() if pod != null else PackedByteArray()
+		var before := PackedFloat64Array()
+		# Who held each as the tick began: a pod taking hold where the block has just stopped did not carry it.
+		var held_before: Array[PackedByteArray] = []
+		for pod: FerryPod in job.pods:
+			before.append(pod.s)
+			held_before.append(pod.holding.duplicate())
 		for m: CargoPodMotion in job.crew:
 			m.step(dt, alarm)
-		if pod != null:
-			if absf(pod.s - before) > 1e-6:
-				for k: int in pod.trip.bot_count():
+		for i: int in job.pods.size():
+			var pod: FerryPod = job.pods[i]
+			for k: int in pod.trip.bot_count():
+				var holder: CargoPodMotion = _holder(job, pod, k)
+				if absf(pod.s - before[i]) > 1e-6:
 					if pod.needs(k) and pod.holding[k] == 0:
 						held_violations += 1
-					if held_before[k] != 0 and pod.holding[k] != 0 and (job.crew[k].jaw_open > 0.0 or job.crew[k].extend < 1.0):
+					if held_before[i][k] != 0 and pod.holding[k] != 0 and holder != null and (holder.jaw_open > 0.0 or holder.extend < 1.0):
 						arm_violations += 1
-			for k: int in pod.trip.bot_count():
-				if pod.holding[k] != 0:
-					offset_error = maxf(offset_error, job.crew[k].position.distance_to(pod.trip.bot_position(k, pod.s)))
+				if pod.holding[k] != 0 and holder != null:
+					offset_error = maxf(offset_error, holder.position.distance_to(pod.trip.bot_position(k, pod.s)))
 		job.update()
 		t += dt
 	return t
+
+
+# The convoy's pod that is pod `k` of block `pod`'s crew.
+static func _holder(job: CargoFerryJob, pod: FerryPod, k: int) -> CargoPodMotion:
+	for m: CargoPodMotion in job.crew:
+		if m.pod == pod and m.crew_index == k and not m.idle:
+			return m
+	return null
 
 
 func before_each() -> void:
@@ -63,25 +75,27 @@ func after_each() -> void:
 	assert_eq(arm_violations, 0, "a block moves only with its pods' jaws shut and arms out")
 
 
-func test_a_saturn_3_is_unloaded_pod_by_pod_by_one_bot() -> void:
+func test_a_saturn_3s_blocks_go_out_together_a_cargo_pod_each() -> void:
+	# M10-T101, Q131: the convoy; a Saturn 3 block has one cargo pod.
 	var job: CargoFerryJob = _job("saturn_3_freighter", false)
 	assert_eq(job.pods.size(), 3)
-	assert_true(job.crew[1].idle, "a Saturn 3 pod has one bot; the other stays in")
+	assert_eq(job.crew.size(), 3, "a cargo pod a block, all out together")
 	var first: FerryPod = job.current()
 	var t: float = _run(job, LIMIT_S, false, func() -> bool: return first.state == FerryPod.State.MOVING)
-	assert_eq(first.holding[0], 1, "its bot holds it")
-	assert_lt(t, 120.0, "the bot flew out and took it (%.0f s)" % t)
-	var bot: CargoPodMotion = job.crew[0]
+	assert_eq(first.holding[0], 1, "its pod holds it")
+	assert_lt(t, 120.0, "the pod flew out and took it (%.0f s)" % t)
+	var bot: CargoPodMotion = _holder(job, first, 0)
 	assert_eq(bot.phase, CargoPodMotion.Phase.CARRY)
 	t = _run(job, LIMIT_S, false, func() -> bool: return job.done())
 	assert_true(job.done(), "all three in the bay (%.0f s)" % t)
 	assert_eq(job.pods_done(), 3)
 	for pod: FerryPod in job.pods:
 		assert_true(pod.inside_wall(), "%s is inside the back wall" % pod.trip.pod_name)
-	assert_true(job.crew_inside(), "the bots are inside too")
-	assert_eq(held_violations, 0, "no pod moved by itself")
-	assert_lt(offset_error, 1e-3, "a held pod and its bot move together")
-	assert_eq(bot.trips, 3, "one bot, three trips")
+	assert_true(job.crew_inside(), "the pods are inside too")
+	assert_eq(held_violations, 0, "no block moved by itself")
+	assert_lt(offset_error, 1e-3, "a held block and its pod move together")
+	for m: CargoPodMotion in job.crew:
+		assert_eq(m.trips, 1, "each pod one trip")
 
 
 func test_a_long_pod_or_a_tank_has_two_bots_front_and_back() -> void:
@@ -118,6 +132,7 @@ func test_loading_is_the_trip_reversed() -> void:
 	for pod: FerryPod in job.pods:
 		assert_almost_eq(pod.s, 0.0, 1e-6, "%s is on the hull" % pod.trip.pod_name)
 		assert_almost_eq(pod.pose().origin, pod.trip.centre_at(0.0), Vector3.ONE * 1e-3)
+	_run(job, LIMIT_S, false, func() -> bool: return job.crew_inside())
 	assert_true(job.crew_inside(), "the bots flew home empty")
 	assert_eq(held_violations, 0)
 
@@ -166,6 +181,43 @@ func test_fighting_while_loading_near_the_bay_takes_the_pod_back_inside() -> voi
 	assert_true(job.done(), "and the loading finished after the quiet")
 
 
+func test_fighting_while_a_loading_pod_is_lowered_onto_its_slot_puts_it_on() -> void:
+	# M10-T101: a tank let go beside its open slot looked set on the wrong place for a minute and more.
+	var job: CargoFerryJob = _job("saturn_4_tanker", true)
+	var pod: FerryPod = job.current()
+	_run(job, LIMIT_S, false, func() -> bool: return pod.s <= pod.trip.unberth_s + FerryPod.EPS_M)
+	assert_true(pod.setting_on(), "on its last legs off the hull")
+	_run(job, 30.0, true, func() -> bool: return pod.done())
+	assert_true(pod.done(), "put on its slot in the fight")
+	assert_eq([pod.drops, pod.retreats], [0, 0])
+	assert_eq(held_violations, 0)
+
+
+func test_a_fight_holds_the_work_up_until_the_pod_is_back_where_it_was() -> void:
+	var job: CargoFerryJob = _job("saturn_3_freighter", true)
+	var pod: FerryPod = job.current()
+	_run(job, LIMIT_S, false, func() -> bool: return pod.state == FerryPod.State.MOVING and not pod.inside_wall())
+	assert_false(job.held_up(), "undisturbed")
+	var furthest: float = pod.s
+	_run(job, 5.0, true)
+	assert_true(job.held_up(), "fighting near")
+	_run(job, 120.0, true)
+	assert_true(pod.inside_wall(), "taken back inside")
+	_run(job, LIMIT_S, false, func() -> bool: return pod.s < furthest - 1.0)
+	assert_false(job.held_up(), "past where it was: the work runs on")
+	_run(job, LIMIT_S, false, func() -> bool: return job.done())
+	assert_true(job.done())
+
+
+func test_the_cargo_is_done_as_the_last_block_goes_on_before_its_crew_is_home() -> void:
+	var job: CargoFerryJob = _job("saturn_4_tanker", true)
+	var t: float = _run(job, LIMIT_S, false, func() -> bool: return job.cargo_done())
+	assert_true(job.cargo_done(), "every tank on the hull (%.0f s)" % t)
+	assert_false(job.crew_inside(), "its crew still flying home")
+	assert_almost_eq(CargoLoadTime.job_seconds(&"saturn_4_tanker", true, DT), t, 0.5,
+			"the work's time ends there too, not with the crew home")
+
+
 func test_bots_sent_early_wait_for_the_freighter_and_take_the_plan_from_where_it_stopped() -> void:
 	var job: CargoFerryJob = _job("saturn_3_freighter", false)
 	for pod: FerryPod in job.pods:
@@ -205,16 +257,19 @@ func test_at_small_time_steps_a_pod_still_stops_for_its_second_bot() -> void:
 
 func test_the_arms_reach_and_open_on_the_way_in_shut_on_the_grip_and_open_then_fold_after_letting_go() -> void:
 	var job: CargoFerryJob = _job("saturn_4_transport", false)
-	var m: CargoPodMotion = job.crew[0]
 	var pod: FerryPod = job.current()
+	var m: CargoPodMotion = null
+	for c: CargoPodMotion in job.crew:
+		if c.pod == pod and c.crew_index == 0:
+			m = c  # the pod at the block's end toward the bay, which comes straight in
 	_run(job, LIMIT_S, false, func() -> bool: return m.phase == CargoPodMotion.Phase.OUT)
 	assert_eq(m.extend, 0.0, "stowed out of the bay")
 	assert_eq(m.jaw_open, 1.0)
-	var route: BotRoute = pod.trip.out_routes[0]
+	var route: BotRoute = pod.trip.out_routes[m.crew_index]
 	_run(job, LIMIT_S, false, func() -> bool: return m.phase == CargoPodMotion.Phase.OUT and route.length_m - m.s < CargoPodMotion.REACH_FROM_M * 0.5)
 	assert_gt(m.extend, 0.0, "reaching over the last metres")
 	assert_eq(m.jaw_open, 1.0, "jaws open as it comes in")
-	assert_almost_eq(m.heading, pod.trip.bot_heading(0), Vector3.ONE * 0.05, "coming straight in, nose to the block")
+	assert_almost_eq(m.heading, pod.trip.bot_heading(m.crew_index), Vector3.ONE * 0.05, "coming straight in, nose to the block")
 	_run(job, LIMIT_S, false, func() -> bool: return m.phase == CargoPodMotion.Phase.CARRY)
 	assert_almost_eq(m.extend, 1.0, 1e-6, "arms out at the hold")
 	var closing: float = m.jaw_open
@@ -224,7 +279,7 @@ func test_the_arms_reach_and_open_on_the_way_in_shut_on_the_grip_and_open_then_f
 	assert_eq(m.jaw_open, 0.0, "shut before the block moves")
 	_run(job, 30.0)
 	assert_eq(m.jaw_open, 0.0, "held while carrying")
-	assert_almost_eq(m.heading, pod.trip.bot_heading(0), Vector3.ONE * 1e-6, "facing the block")
+	assert_almost_eq(m.heading, pod.trip.bot_heading(m.crew_index), Vector3.ONE * 1e-6, "facing the block")
 	# Unloading, both hold it into the wall; the first release is loading's, at the hull. (Lambdas capture by value: an array.)
 	var found: Array[CargoPodMotion] = [null]
 	job = _job("saturn_4_transport", true)
@@ -245,9 +300,11 @@ func test_the_arms_reach_and_open_on_the_way_in_shut_on_the_grip_and_open_then_f
 	assert_eq(released.extend, 1.0, "arms still out")
 	_run(job, CargoPodMotion.RELEASE_S + 0.1)
 	assert_eq(released.jaw_open, 1.0, "open")
-	assert_gt(released.position.distance_to(at), 0.0, "and away")
 	_run(job, 3.0)
-	assert_eq(released.extend, 0.0, "arms folded going home")
+	assert_eq(released.extend, 0.0, "arms folded")
+	# The convoy's pods set off home once no block is on its way out (M10-T101, Q131).
+	_run(job, LIMIT_S, false, func() -> bool: return released.position.distance_to(at) > 1.0)
+	assert_gt(released.position.distance_to(at), 1.0, "and away home")
 
 
 func test_a_pod_loading_takes_the_block_behind_the_wall_already_gripping() -> void:

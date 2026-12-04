@@ -22,17 +22,19 @@ const DEFAULT_NAME: String = "default"
 ## Profile names double as file names (`user://controls/<name>.cfg`) and as `settings.control_profile` values.
 const NAME_PATTERN: String = "^[a-z0-9_]{1,32}$"
 ## Actions that need no pad binding: no pad button is free for them, or the pad reaches the function another way. The roll
-## keys add to the right stick's diagonal roll; target_next, target_prev and target_ahead are the keyboard's and the
-## mouse's (the pad targets with B, `target_cycle`, which a layout that targets with another button, such as m1_classic's
+## keys and the banked-roll keys (M10-T104) add to the right stick's diagonal roll; target_next, target_prev and target_ahead
+## are the keyboard's and the mouse's (the pad targets with B, `target_cycle`, which a layout that targets with another button, such as m1_classic's
 ## D-pad Up on target_next, can leave unbound). The wing orders are keys 1-4, the console and the comms menu (architecture §16
 ## D36, §18 D54). The running lights and the comms menu are D-pad Left and Right in the default, but a layout that rolls on the
-## D-pad (m1_classic) has no button left for them.
+## D-pad (m1_classic) has no button left for them. `subsystem_next` is key 9; the pad steps subsystems with a long press of X
+## (`HoldInteract`, M10-T18).
 const KEYBOARD_ONLY: Array[StringName] = [
 	InputAdapter.TOGGLE_OVERLAY, InputAdapter.TARGET_AHEAD, InputAdapter.TARGET_PREV,
 	InputAdapter.SCREENSHOT, InputAdapter.WING_ATTACK, InputAdapter.WING_FORM, InputAdapter.WING_ENGAGE,
 	InputAdapter.WING_COVER, InputAdapter.ROLL_LEFT, InputAdapter.ROLL_RIGHT, InputAdapter.TARGET_NEXT,
 	InputAdapter.TARGET_CYCLE, InputAdapter.TOGGLE_RUNNING_LIGHTS, InputAdapter.COMMS_MENU, InputAdapter.WING_DOCK,
-	InputAdapter.WING_FORM_HOLD, InputAdapter.WING_HOLD,
+	InputAdapter.WING_FORM_HOLD, InputAdapter.WING_HOLD, InputAdapter.SUBSYSTEM_NEXT, InputAdapter.ROLL_LEFT_CLIMB,
+	InputAdapter.ROLL_RIGHT_CLIMB, InputAdapter.ROLL_LEFT_DIVE, InputAdapter.ROLL_RIGHT_DIVE,
 ]
 ## The default pad layout before M3-T15 (action -> pad descriptors; actions without one are left out). A saved profile with
 ## exactly these pad bindings and no `target_cycle` gets the current default's pad bindings (`from_config`): its keys and
@@ -383,8 +385,9 @@ func to_config_text() -> String:
 ## Reads profile text. Returns {"ok", "profile", "errors", "filled"}; `profile` is set whenever the text parsed, even if it
 ## then failed validation (so a caller can show what is in it). Syntax errors also print an engine error. With
 ## `fill_from`, an action the text does not mention at all (neither a binding nor a deadzone: one added to the game after
-## the profile was saved) takes `fill_from`'s bindings and deadzone, listed in `filled`; an action mentioned in one section
-## only, or with bad entries, stays invalid. Entries for a `REMOVED_ACTIONS` action are ignored, listed in `dropped`.
+## the profile was saved) takes `fill_from`'s bindings and deadzone, listed in `filled`, less any key or button the profile
+## already uses for another action (a saved layout is kept as saved: M10-T104's Q/E/Z/C stay the old pods' and strafes'); an
+## action mentioned in one section only, or with bad entries, stays invalid. Entries for a `REMOVED_ACTIONS` action are ignored, listed in `dropped`.
 static func from_config_text(text: String, p_name: String = "", fill_from: ControlProfile = null) -> Dictionary:
 	var cfg := ConfigFile.new()
 	var err: Error = cfg.parse(text)
@@ -450,14 +453,13 @@ static func from_config(cfg: ConfigFile, p_name: String = "", fill_from: Control
 		else:
 			push_warning("Controls: profile '%s' has its own pad bindings; the M3-T15 pad layout (stick yaw and diagonal roll, B for targets, D-pad Up for assist) leaves them as they are" % p_name)
 	if fill_from != null:
+		var saved: Dictionary = profile.bindings.duplicate()
 		for action: StringName in InputAdapter.ACTIONS:
 			if profile.bindings.has(action) or profile.deadzones.has(action) or not fill_from.bindings.has(action):
 				continue
-			var taken: Array = (fill_from.bindings[action] as Array).duplicate()
-			if action == InputAdapter.TOGGLE_RUNNING_LIGHTS or action == InputAdapter.COMMS_MENU:
-				# A layout that rolls on D-pad Left or Right keeps it; the lights and the comms menu keep their key.
-				taken = profile._free_of_others(taken, action)
-			profile.bindings[action] = taken
+			# A layout that already uses one of the new action's keys or buttons keeps it there (one that rolls on D-pad Left keeps
+			# it, and the lights get key 5 alone), so no control ends up doing two things.
+			profile.bindings[action] = profile._free_of_others((fill_from.bindings[action] as Array).duplicate(), action, saved)
 			profile.deadzones[action] = fill_from.deadzones.get(action, 0.5)
 			filled.append(String(action))
 	errors.append_array(profile.validate())
@@ -465,13 +467,13 @@ static func from_config(cfg: ConfigFile, p_name: String = "", fill_from: Control
 			"dropped": dropped}
 
 
-# `descriptors` without those another action of this profile already uses.
-func _free_of_others(descriptors: Array, action: StringName) -> Array:
+# `descriptors` without those another action of `among` (the profile as saved) already uses.
+func _free_of_others(descriptors: Array, action: StringName, among: Dictionary) -> Array:
 	var kept: Array = []
 	for descriptor: Variant in descriptors:
 		var taken_by: StringName = &""
-		for other: Variant in bindings.keys():
-			if StringName(other) != action and (bindings[other] as Array).has(descriptor):
+		for other: Variant in among.keys():
+			if StringName(other) != action and (among[other] as Array).has(descriptor):
 				taken_by = StringName(other)
 		if taken_by == &"":
 			kept.append(descriptor)

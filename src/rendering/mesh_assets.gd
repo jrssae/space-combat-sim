@@ -9,27 +9,38 @@ const LIVERY_SHADER: Shader = preload("res://assets/shaders/hull_livery.gdshader
 const HULL_GLASS_SHADER: Shader = preload("res://assets/shaders/hull_glass.gdshader")
 ## The station hull's material (M7-T24), by path so an import cache without its class still loads.
 const STATION_HULL := preload("res://src/rendering/station_hull_material.gd")
+## The material of a hull with a sheen layer (M10-T06: organic and semi-organic skins), by path for the same reason.
+const HULL_SHEEN := preload("res://src/rendering/hull_sheen_material.gd")
 ## The shader's table sizes (`hull_livery.gdshader`).
 const MAX_STRIPES: int = 48
 const MAX_PATTERNS: int = 12
 const MAX_FIELDS: int = 8
+const MAX_MARKERS: int = 6
+const MAX_MARKS: int = 24
 
 const GLASS_SURFACE: String = "glass"
+## The surface the generator puts a hull's painted running lamps on (M10-T97), so they can go out with the running lights.
+const LAMP_SURFACE: String = "lamps"
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
 ## The maps a texture detail set replaces (`settings.texture_detail`, M5-T40); the glow is the same in every set.
 const DETAIL_KEYS: Array[String] = ["albedo", "normal", "orm"]
 ## The same for a glass surface, which has no normal map.
 const GLASS_DETAIL_KEYS: Array[String] = ["albedo", "orm"]
+## Every map a glass surface draws: a set written smaller names its own glow map too (M10-T50).
+const GLASS_KEYS: Array[String] = ["albedo", "orm", "emissive"]
 
 static var _cache: Dictionary = {}
 ## The textured meshes' glass materials and their manifest strengths, for `settings.cabin_glow_level` (Q36).
 static var _glass: Array[ShaderMaterial] = []
 static var _glass_strength: Array[float] = []
 static var _livery_sections: Dictionary = {}
+static var _band_tints: Dictionary = {}
 ## The hulls' paint materials, for `settings.hull_sheen`: a clear coat so painted metal catches the light.
 static var _sheen: Array[Material] = []
 ## The materials whose surface names a second texture set, with where their maps are, for `settings.texture_detail`.
 static var _detailed: Array[Dictionary] = []
+## Each lamp surface's material and its unlit twin (`lamps_dark`).
+static var _lamps_dark: Dictionary[Material, Material] = {}
 ## How sharp the sheen's highlight and reflection are.
 const SHEEN_ROUGHNESS: float = 0.35
 
@@ -53,11 +64,21 @@ static func for_asset(asset_id: String, asset_root: String = ShipSpec.ASSET_ROOT
 
 ## A break-up chunk's textured mesh (M4-T30d): `file` (the chunk's glb, under `dir`) drawn with its parent's materials, so it shares
 ## the parent's maps and instances with the hull. `dir` is the parent asset's directory. Null when either mesh is missing.
-static func chunk_mesh(dir: String, file: String) -> Mesh:
+## A chunk of another piece than the hull (a capital's rotating section, M10-T07) passes that piece's `mesh` entry as `piece`
+## and is drawn with that piece's maps instead. A model with its own texture set in the manifest (the Bokmai's cargo pod, `pod`)
+## is drawn with its own maps without being asked (M10-T97: on the hull's, its faces read the hull's atlas as camouflage).
+static func chunk_mesh(dir: String, file: String, piece: Dictionary = {}) -> Mesh:
 	var path: String = dir.path_join(file)
 	if _cache.has(path):
 		return _cache[path]
-	var parent: Mesh = for_asset(dir.get_file(), dir.get_base_dir())
+	var manifest: Dictionary = read_manifest(dir.get_file(), dir.get_base_dir())
+	var hull: Dictionary = manifest.get("mesh", {})
+	var own: Dictionary = (manifest.get("pod", {}) as Dictionary).get("mesh", {})
+	if piece.is_empty() and not file.is_empty() and String(own.get("file", "")) == file:
+		piece = own
+	if not piece.is_empty() and piece != hull:
+		return section_mesh(dir, piece, file)
+	var parent: Mesh = load_textured(dir, hull) if not hull.is_empty() else null
 	var mesh: Mesh = _imported_mesh(path) if parent != null else null
 	if mesh == null:
 		push_warning("MeshAssets: %s or its parent's mesh is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
@@ -95,6 +116,44 @@ static func section_mesh(dir: String, entry: Dictionary, file: String) -> Mesh:
 	return mesh
 
 
+## A whole hull's interior faces (`interior_file`, M10-T72), drawn with the materials of `hull` (its loaded mesh): both meshes
+## start with the opaque surface, so the halls change texture set with the hull.
+static func interior_mesh(dir: String, entry: Dictionary, hull: Mesh) -> Mesh:
+	var path: String = dir.path_join(String(entry.get("interior_file", "")))
+	if _cache.has(path):
+		return _cache[path]
+	var mesh: Mesh = _imported_mesh(path)
+	if mesh == null:
+		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
+		return null
+	for i: int in mini(mesh.get_surface_count(), hull.get_surface_count() if hull != null else 0):
+		mesh.surface_set_material(i, hull.surface_get_material(i))
+	_cache[path] = mesh
+	return mesh
+
+
+## A whole hull's interior faces as a node to put under its mesh node, on the layer the sun's light leaves out (M10-T72); null
+## when its `mesh` entry has none. `hull` is the hull's loaded mesh, whose materials it shares.
+static func interior_node(dir: String, entry: Dictionary, hull: Mesh) -> MeshInstance3D:
+	if String(entry.get("interior_file", "")).is_empty():
+		return null
+	var mesh: Mesh = interior_mesh(dir, entry, hull)
+	if mesh == null:
+		return null
+	var node := MeshInstance3D.new()
+	node.name = "Interior"
+	node.mesh = mesh
+	node.layers = LightRig.INTERIOR_LAYER
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	return node
+
+
+## `interior_node` for an asset's hull as `for_asset` loads it.
+static func interior_for_asset(asset_id: String, hull: Mesh, asset_root: String = ShipSpec.ASSET_ROOT) -> MeshInstance3D:
+	return interior_node(asset_root.path_join(asset_id), read_manifest(asset_id, asset_root).get("mesh", {}), hull)
+
+
 ## A big piece's materials by surface name, made once from its `mesh` entry (paint with the hull sheen, glass without).
 static func piece_materials(dir: String, entry: Dictionary) -> Dictionary:
 	var key: String = dir.path_join(String(entry.get("file", ""))) + "#materials"
@@ -104,7 +163,7 @@ static func piece_materials(dir: String, entry: Dictionary) -> Dictionary:
 	for surface: Dictionary in entry.get("surfaces", []):
 		# The station's tiers draw with its own hull material (M7-T24); other pieces with the standard one.
 		var material: Material = STATION_HULL.make(dir, surface) if STATION_HULL.wants(surface) \
-				else textured_material(dir, surface)
+				else paint_material(dir, surface)
 		out[String(surface.get("name", ""))] = _with_sheen(material, not bool(surface.get("blend", false)))
 	_cache[key] = out
 	return out
@@ -149,20 +208,37 @@ static func load_textured(dir: String, entry: Dictionary, sheen: bool = true) ->
 		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
 	var surfaces: Array = entry.get("surfaces", [])
+	var livery: Dictionary = entry.get("livery", {})
 	for i: int in mesh.get_surface_count():
 		var current: Material = mesh.surface_get_material(i)
 		var name: String = String(current.resource_name) if current != null else ""
 		var surface: Dictionary = _surface_named(surfaces, name, i)
-		var livery: Dictionary = entry.get("livery", {})
-		if bool(surface.get("blend", false)) and not livery.is_empty():
-			mesh.surface_set_material(i, glass_material(dir, surface))
-		elif not livery.is_empty():
-			mesh.surface_set_material(i, _with_sheen(livery_material(dir, surface, livery), sheen))
-		else:
-			var material: StandardMaterial3D = textured_material(dir, surface)
-			mesh.surface_set_material(i, _with_sheen(material, sheen and not bool(surface.get("blend", false))))
+		var material: Material = _surface_material(dir, surface, livery, sheen)
+		mesh.surface_set_material(i, material)
+		if is_lamp_surface(material):
+			# The same surface with its glow at zero: what the lamps look like with the running lights off.
+			_lamps_dark[material] = _surface_material(dir, surface.merged({"emissive_strength": 0.0}, true), livery, sheen)
 	_cache[path] = mesh
 	return mesh
+
+
+## Whether a hull surface's material is its running lamps' (M10-T97), which go out with the ship's running lights.
+static func is_lamp_surface(material: Material) -> bool:
+	return material != null and String(material.resource_name).begins_with(LAMP_SURFACE)
+
+
+## The unlit twin of a lamp surface's material (`is_lamp_surface`), made with the hull; null for any other material.
+static func lamps_dark(material: Material) -> Material:
+	return _lamps_dark.get(material, null)
+
+
+# One textured surface's material: glass, a livery hull's paint or the plain paint.
+static func _surface_material(dir: String, surface: Dictionary, livery: Dictionary, sheen: bool) -> Material:
+	if bool(surface.get("blend", false)) and not livery.is_empty():
+		return glass_material(dir, surface)
+	if not livery.is_empty():
+		return _with_sheen(livery_material(dir, surface, livery), sheen)
+	return _with_sheen(paint_material(dir, surface), sheen and not bool(surface.get("blend", false)))
 
 
 # The manifest surface whose name the imported material carries, else the one at the primitive's index.
@@ -173,6 +249,18 @@ static func _surface_named(surfaces: Array, name: String, index: int) -> Diction
 	return surfaces[index] if index < surfaces.size() else {}
 
 
+## A surface's material: the standard one, the sheen layer's for a surface that names a `sheen` (M10-T06), the per-ship band
+## colours' for one that names a `band_tint` (M10-T53), or the sharp crease band's for one that names an `edge_band` (M10-T68).
+static func paint_material(dir: String, surface: Dictionary) -> Material:
+	if HULL_SHEEN.wants(surface):
+		return HULL_SHEEN.make(dir, surface)
+	if BandTintMaterial.wants(surface):
+		return BandTintMaterial.make(dir, surface)
+	if HullEdgeBandMaterial.wants(surface):
+		return HullEdgeBandMaterial.make(dir, surface)
+	return textured_material(dir, surface)
+
+
 ## A PBR material for one surface of a textured mesh: the albedo (sRGB), the normal map, occlusion, roughness and metal from the
 ## ORM map's channels, the emissive map at the surface's strength; glass as an alpha-blended, two-sided surface that lets the
 ## manifest's transmittance through.
@@ -180,18 +268,9 @@ static func textured_material(dir: String, surface: Dictionary) -> StandardMater
 	var material := StandardMaterial3D.new()
 	material.resource_name = String(surface.get("name", ""))
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_apply_surface_maps(material, dir, surface, DETAIL_KEYS)
-	_watch_detail(material, dir, surface, DETAIL_KEYS)
-	var emissive_file: String = String(surface.get("emissive", ""))
-	var emissive: Texture2D = _texture(dir.path_join(emissive_file)) if not emissive_file.is_empty() else null
-	if emissive == null and not emissive_file.is_empty():
-		push_warning("MeshAssets: %s is missing or not imported" % dir.path_join(emissive_file))
-	var strength: float = float(surface.get("emissive_strength", 1.0))
-	if emissive != null and strength > 0.0:
-		material.emission_enabled = true
-		material.emission_texture = emissive
-		material.emission = Color.BLACK
-		material.emission_energy_multiplier = strength
+	# The glow map follows the texture set too: a set written smaller (M10-T05, the capitals' low set) names its own.
+	_apply_surface_maps(material, dir, surface, MAP_KEYS)
+	_watch_detail(material, dir, surface, MAP_KEYS)
 	if bool(surface.get("blend", false)):
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.albedo_color = Color(1.0, 1.0, 1.0, 1.0 - float(surface.get("transmittance", 0.0)))
@@ -226,7 +305,8 @@ static func apply_world_detail(material: StandardMaterial3D, dir: String, surfac
 
 
 ## The file of one of a surface's maps in the texture set `settings.texture_detail` picks: a set the surface's `detail` names
-## (`low`, M5-T40), else the surface's own map: the full set, and the only set of a hull written with one.
+## (`low`, M5-T40), else the surface's own map: the full set, and the only set of a hull written with one. A set names the maps
+## it replaces: the paint's three, and the glow map too when the set is written smaller.
 static func map_file(surface: Dictionary, key: String) -> String:
 	var sets: Dictionary = surface.get("detail", {})
 	var chosen: Dictionary = sets.get(String(Settings.get_value(&"texture_detail")), {})
@@ -270,6 +350,12 @@ static func _apply_surface_maps(material: Material, dir: String, surface: Dictio
 		standard.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 		standard.roughness = 1.0
 		standard.metallic = 1.0
+	if maps.has("emissive"):
+		var strength: float = float(surface.get("emissive_strength", 1.0))
+		standard.emission_enabled = maps["emissive"] != null and strength > 0.0
+		standard.emission_texture = maps["emissive"] if standard.emission_enabled else null
+		standard.emission = Color.BLACK
+		standard.emission_energy_multiplier = strength
 
 
 ## The livery section of an asset's textured mesh (M4-T30b), empty when it takes no livery; read once per asset.
@@ -280,19 +366,29 @@ static func livery_section(asset_id: String, asset_root: String = ShipSpec.ASSET
 	return _livery_sections[key]
 
 
+## The band liveries of an asset's textured mesh (M10-T97: the Panama's accent, Q130): its first band-tinted surface's
+## `band_tint`, empty for a hull whose bands are not repainted per ship; read once per asset.
+static func band_tint_of(asset_id: String, asset_root: String = ShipSpec.ASSET_ROOT) -> Dictionary:
+	var key: String = asset_root.path_join(asset_id)
+	if not _band_tints.has(key):
+		var tint: Dictionary = {}
+		for surface: Dictionary in (read_manifest(asset_id, asset_root).get("mesh", {}) as Dictionary).get("surfaces", []):
+			if BandTintMaterial.wants(surface):
+				tint = surface["band_tint"]
+				break
+		_band_tints[key] = tint
+	return _band_tints[key]
+
+
 ## The hull surface of a mesh that takes wing liveries: the four maps and the livery table (`hull_livery.gdshader`); each ship's
 ## colours, pattern and number are instance uniforms, so one material serves every wing.
 static func livery_material(dir: String, surface: Dictionary, section: Dictionary) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = LIVERY_SHADER
 	material.resource_name = String(surface.get("name", ""))
-	_apply_surface_maps(material, dir, surface, DETAIL_KEYS)
-	_watch_detail(material, dir, surface, DETAIL_KEYS)
-	var glow_file: String = String(surface.get("emissive", ""))
-	var glow: Texture2D = _texture(dir.path_join(glow_file)) if not glow_file.is_empty() else null
-	if glow == null and not glow_file.is_empty():
-		push_warning("MeshAssets: %s is missing or not imported" % dir.path_join(glow_file))
-	material.set_shader_parameter(&"emissive_map", glow)
+	# The glow map follows the texture set as the paint does: a fighter's low set written smaller names its own (M10-T50).
+	_apply_surface_maps(material, dir, surface, MAP_KEYS)
+	_watch_detail(material, dir, surface, MAP_KEYS)
 	material.set_shader_parameter(&"emission_energy", float(surface.get("emissive_strength", 1.0)))
 	var paint: Array = section.get("hull_paint", [0.35, 0.35, 0.35])
 	material.set_shader_parameter(&"hull_paint", Vector3(float(paint[0]), float(paint[1]), float(paint[2])))
@@ -356,6 +452,43 @@ static func _set_livery_tables(material: ShaderMaterial, section: Dictionary) ->
 	material.set_shader_parameter(&"field_right", right)
 	material.set_shader_parameter(&"field_up", up)
 	material.set_shader_parameter(&"field_facing", face)
+	_set_marker_tables(material, section)
+
+
+# The marker sets' marks as the shader's uniform arrays; a set's index is its place in the section's `markers` (plus one: 0 is none).
+static func _set_marker_tables(material: ShaderMaterial, section: Dictionary) -> void:
+	var centre := PackedVector4Array()
+	var right := PackedVector4Array()
+	var up := PackedVector4Array()
+	var face := PackedVector4Array()
+	var shape := PackedVector4Array()
+	var spans := PackedVector2Array([Vector2.ZERO])
+	var markers: Dictionary = section.get("markers", {})
+	for name: String in markers:
+		var marks: Array = (markers[name] as Dictionary).get("marks", [])
+		spans.append(Vector2(centre.size(), marks.size()))
+		for mark: Dictionary in marks:
+			var c: Array = mark.get("centre", [0, 0, 0])
+			var r: Array = mark.get("right", [1, 0, 0])
+			var u: Array = mark.get("up", [0, 0, -1])
+			var f: Array = mark.get("facing", [0, 1, 0])
+			var h: Array = mark.get("half", [0.1, 0.1])
+			centre.append(Vector4(float(c[0]), float(c[1]), float(c[2]), float(_zone_bits(mark.get("zones", [])))))
+			right.append(Vector4(float(r[0]), float(r[1]), float(r[2]), 0.0))
+			up.append(Vector4(float(u[0]), float(u[1]), float(u[2]), 0.0))
+			face.append(Vector4(float(f[0]), float(f[1]), float(f[2]), 0.0))
+			shape.append(Vector4(float(mark.get("shape", 0)), float(h[0]), float(h[1]), 1.0 if bool(mark.get("mirror", true)) else 0.0))
+	if centre.size() > MAX_MARKS or spans.size() > MAX_MARKERS:
+		push_warning("MeshAssets: the marker table has %d marks in %d sets, over the shader's %d and %d" % [centre.size(), spans.size() - 1, MAX_MARKS, MAX_MARKERS - 1])
+	for array: PackedVector4Array in [centre, right, up, face, shape]:
+		array.resize(MAX_MARKS)
+	spans.resize(MAX_MARKERS)
+	material.set_shader_parameter(&"mark_centre", centre)
+	material.set_shader_parameter(&"mark_right", right)
+	material.set_shader_parameter(&"mark_up", up)
+	material.set_shader_parameter(&"mark_facing", face)
+	material.set_shader_parameter(&"mark_shape", shape)
+	material.set_shader_parameter(&"marker_span", spans)
 
 
 static func _zone_bits(zones: Array) -> int:
@@ -371,10 +504,8 @@ static func glass_material(dir: String, surface: Dictionary) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = HULL_GLASS_SHADER
 	material.resource_name = String(surface.get("name", ""))
-	_apply_surface_maps(material, dir, surface, GLASS_DETAIL_KEYS)
-	_watch_detail(material, dir, surface, GLASS_DETAIL_KEYS)
-	var glow_file: String = String(surface.get("emissive", ""))
-	material.set_shader_parameter(&"emissive_map", _texture(dir.path_join(glow_file)) if not glow_file.is_empty() else null)
+	_apply_surface_maps(material, dir, surface, GLASS_KEYS)
+	_watch_detail(material, dir, surface, GLASS_KEYS)
 	material.set_shader_parameter(&"glass_alpha", 1.0 - float(surface.get("transmittance", 0.0)))
 	_glass.append(material)
 	_glass_strength.append(float(surface.get("emissive_strength", 0.0)))

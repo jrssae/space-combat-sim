@@ -176,7 +176,7 @@ func test_a_saturns_manifest_builds_one_body_inside_the_budget() -> void:
 	assert_eq(parsed.pieces.size(), 1)
 	var hull: Dictionary = parsed.piece("hull")
 	var shapes: Array[Dictionary] = hull["shapes"]
-	assert_eq(shapes.size(), 76, "one shape a part")
+	assert_eq(shapes.size(), 73, "one shape a part")
 	assert_eq((hull["hit_volumes"] as Array[HitShape]).size(), shapes.size())
 	var capsules: int = 0
 	for entry: Dictionary in shapes:

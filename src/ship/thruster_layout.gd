@@ -38,6 +38,8 @@ var nozzle_positions: PackedVector3Array = []
 var nozzle_exhausts: PackedVector3Array = []
 ## Per nozzle: lever arm `r_i = p_i - center_of_mass`.
 var nozzle_arms: PackedVector3Array = []
+## Per nozzle: the nozzle's exit radius, m, or 0 when the hardpoints give none (M10-T108: the plumes are sized from it).
+var nozzle_radii: PackedFloat64Array = []
 ## Cosmetic RCS nozzles for effects (decision D14): `name`, `pod`, `position`, `exhaust`, `tags` (PackedStringArray).
 var rcs_nozzles: Array[Dictionary] = []
 
@@ -183,6 +185,7 @@ func _append_nozzle(record: Dictionary) -> void:
 	nozzle_positions.append(position)
 	nozzle_exhausts.append(record["exhaust"])
 	nozzle_arms.append(position - center_of_mass)
+	nozzle_radii.append(record["radius"])
 
 
 func _build_group_axes() -> void:
@@ -212,13 +215,36 @@ func _read_rcs(rcs: Variant) -> void:
 			for tag: Variant in raw_tags as Array:
 				if tag is String:
 					tags.append(tag)
+		var pod: String = str(entry.get("pod", ""))
 		rcs_nozzles.append({
 			"name": str(entry.get("name", "")),
-			"pod": str(entry.get("pod", "")),
+			"pod": pod,
 			"position": _to_vec3(entry.get("position")),
 			"exhaust": _to_vec3(entry.get("exhaust")).normalized(),
 			"tags": tags,
+			"radius": _radius(entry.get("radius")),
+			"retro_pod": pod_names.find(pod) if tags.has(ThrusterGlowLevels.RETRO_TAG) else -1,
+			"swing": _swing(entry.get("vector")),
 		})
+
+
+## Whether an RCS port draws pod `pod_index`'s braking thrust, so the pod's own retro nozzle draws none (M10 Q97).
+func retro_drawn_by_ports(pod_index: int) -> bool:
+	for port: Dictionary in rcs_nozzles:
+		if int(port["retro_pod"]) == pod_index:
+			return true
+	return false
+
+
+# A vectored port's limits in radians (up, down, left, right), empty for a fixed port.
+static func _swing(vector: Variant) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	if not (vector is Dictionary):
+		return out
+	for key: String in ["up_deg", "down_deg", "left_deg", "right_deg"]:
+		var value: Variant = (vector as Dictionary).get(key)
+		out.append(deg_to_rad(clampf(float(value), 0.0, 90.0)) if value is float or value is int else 0.0)
+	return out
 
 
 # Validates one nozzle of a pod and returns its record; empty (with `layout.error` set) when malformed.
@@ -243,7 +269,13 @@ static func _nozzle_record(pod: Dictionary, key: String, pod_index: int, group: 
 		"group": group,
 		"position": _to_vec3(position),
 		"exhaust": exhaust_vec.normalized(),
+		"radius": _radius((nozzle as Dictionary).get("radius")),
 	}
+
+
+# A nozzle's radius from the hardpoints, 0 when absent or not a number.
+static func _radius(value: Variant) -> float:
+	return maxf(float(value), 0.0) if value is float or value is int else 0.0
 
 
 static func _is_vec3(value: Variant) -> bool:

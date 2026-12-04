@@ -12,13 +12,16 @@ extends RefCounted
 ##      "player": {"position": UniversePos, "forward": Vector3, "basis": Basis,
 ##                 "velocity": Vector3,             # the start velocity (M5-T10), zero unless given
 ##                 "home": StringName,              # (M8-T06) `player.home`: the dock it belongs to ("babylon5"), &"" for none
+##                 "type": StringName,              # (M10-T53) `player.type`: the hull the player flies (a test scene's crew
+##                                                  #       shuttle); the Starfury unless given
 ##                 "launch_bay": String},           # (M7-T08) `player.launch_bay` or `player.launch` {wing, door}: the start on
 ##                                                  #       that Cobra bay's rack ("cobra_bay_alpha_3"); "" in flight
 ##      "station": Dictionary,                      # (M7-T12) the station's traffic at the start: {"cargo_ferry": int} (the Saturn 3 backed
 ##                                                  #       in at the cargo bay and that many cargo pods, 0 for none), and (M7-T13)
 ##                                                  #       "reserve_traffic": bool (build the raids' and wings' ships at load); {} for none
 ##      "props": Array[Dictionary],                 # each {"type": StringName, "name": String,
-##                                                  #       "position": UniversePos, "velocity": Vector3}
+##                                                  #       "position": UniversePos, "velocity": Vector3}; a `display_model`
+##                                                  #       (M10-T97) also "asset" (String, one of `DisplayModel.ASSETS`)
 ##      "jumpgates": Array[Dictionary],             # (M6-T14) `jumpgates[]`, each {"type": &"jumpgate", "name", "position"
 ##                                                  #       (UniversePos, or null: placed from the system data), "place",
 ##                                                  #       "from" (StringName ids in `data/star_systems.json`), "station"
@@ -35,13 +38,20 @@ extends RefCounted
 ##      "spawns": Array[Dictionary],                # ships placed at load (M3-T09): a wave spawn's fields plus
 ##                                                  #       "invulnerable" (bool, false) and "route" (a route's name, "" none);
 ##                                                  #       the members of `wings[]` come last, in their order
+##      "capitals": Array[Dictionary],              # (M10-T64) `capitals[]`, capital ships parked at load, held still: each {type,
+##                                                  #       name ("" = its class's names), offset (from the origin), forward,
+##                                                  #       standin (bool, false: build the class's `CapitalStandin`, as the raiders' strike carrier is),
+##                                                  #       hangar (bool, true: M10-T17, its hangar carries its loadout's craft; false empties it),
+##                                                  #       helm (StringName, M10-T16: `hold` keeps it where it stands, its guns free; `free` starts
+##                                                  #       it under its `capital` brain, which fights it)}
 ##      "wings": Array[Dictionary],                 # `wings[]` (M3-T10): {name, faction (StringName, &"" for any), leader
 ##                                                  #       ("player", a spawn's name, or "" for its first ship), formation
 ##                                                  #       (Formation.Shape), order (AiContext.Order), home (StringName, M8-T06: the
 ##                                                  #       dock its ships belong to; a spawn's own `home` goes before it, and
 ##                                                  #       `home_set` says the spawn gave one), flight (bool, M8-T19: the wing
 ##                                                  #       flies as flights of three; led by the player, only the player's own
-##                                                  #       flight of two wingmen takes its orders)}; may be empty
+##                                                  #       flight of two wingmen takes its orders), press (bool,
+##                                                  #       M10-T16: its runs on a capital never abort)}; may be empty
 ##      "mission": Dictionary,                      # (M5-T05, D51) {} for none, else {title, briefing, script (a res://
 ##                                                  #       MissionScript path, loaded by the runner), dialog (a dialog file
 ##                                                  #       path), objectives: the raw `objectives[]`, already checked by
@@ -53,8 +63,14 @@ extends RefCounted
 ##                                                  #       count, radius_m: Vector2 (min, max bounding radius), seed, min_gap_m,
 ##                                                  #       lane_m (a clear lane along its Z axis, M8-T26; 0: none)},
 ##                                                  #       the input `BeltLayout.place` takes; may be empty
+##      "minefields": Array[Dictionary],            # `minefields[]` (M10-T15, Q20): each {anchor: UniversePos (its `centre`), entry:
+##                                                  #       the `MineFieldPlan` entry with its centre at the anchor}; may be empty
 ##      "civilian_names": Dictionary,               # (M5-T30) civilian hull -> PackedStringArray of names; may be empty
 ##      "placeholders": Dictionary,                 # (M5-T30) filled by `resolve_random_civilian`: "{civilian}" -> name
+##      "relations": Array[Dictionary],             # (M10-T02) per-scenario faction relation overrides, `{a, b, relation}` with
+##                                                  #       `Factions.Relation` values; `Factions.apply_overrides` lays them over the file
+##      "capital_orders": Dictionary,               # (M10-T77, Q100) faction -> whether its capitals take the player's orders
+##                                                  #       (`CapitalOrderRule`; absent: by the faction's relation to the player)
 ##      "hud": Dictionary,                          # (M8-T08) HUD options: {"capital_markers": bool} turns the far capitals' markers
 ##                                                  #       on or off for this scenario (absent: `data/hud/capital_markers.json`)
 ##      "frame": Dictionary}                        # (M6-T09) the `anchor` and `epoch` blocks: where the World anchors and
@@ -66,11 +82,15 @@ extends RefCounted
 ## but not declared in `wings[]` is a group led by its first ship, engaging at will, in a finger-four.
 ## Errors are returned, not pushed: the caller decides how loud a broken scenario is.
 
+## A scenario capital's helm (M10-T16, `capitals[].helm`): held where it stands (its guns still free), or its brain's.
+const HELM_HOLD: StringName = &"hold"
+const HELM_FREE: StringName = &"free"
+const CAPITAL_HELMS: Array[StringName] = [HELM_HOLD, HELM_FREE]
 const FREE_FLIGHT_PATH: String = "res://data/scenarios/free_flight.json"
 ## A launch bay's name begins so (M7-T08): `cobra_bay_<wing>_<door>`.
 const LAUNCH_BAY_PREFIX: String = "cobra_bay_"
 ## Prop types a scenario may spawn (the caller maps each to a scene). Unknown types are an error, not a silent skip.
-const PROP_TYPES: Array[StringName] = [&"nav_buoy"]
+const PROP_TYPES: Array[StringName] = [&"nav_buoy", &"display_model"]
 ## A `jumpgates[]` entry's type (M6-T14): placed from `data/star_systems.json` beside the station's stand-in unless it gives a
 ## position.
 const JUMPGATE: StringName = &"jumpgate"
@@ -119,6 +139,9 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	var player_dict: Dictionary = player
 	if not (player_dict.get("home", "") is String):
 		return _failure("%s: player.home must be a dock's id (\"babylon5\") or \"none\"" % source)
+	var player_type: Variant = player_dict.get("type", String(ShipCatalog.PLAYER_TYPE))
+	if not (player_type is String) or not _is_ship_type(StringName(player_type as String)):
+		return _failure("%s: player.type must be a ship type of the catalogue" % source)
 	var launch_bay: Variant = _launch_bay(player_dict, source)
 	if launch_bay is Dictionary:
 		return launch_bay
@@ -163,8 +186,14 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 		var velocity: Variant = _vector3(entry.get("velocity", [0.0, 0.0, 0.0]))
 		if velocity == null:
 			return _failure("%s: velocity must be [x, y, z] (numbers)" % where)
-		props.append({"type": StringName(prop_type as String), "name": prop_name as String,
-				"position": position as UniversePos, "velocity": velocity as Vector3})
+		var prop: Dictionary = {"type": StringName(prop_type as String), "name": prop_name as String,
+				"position": position as UniversePos, "velocity": velocity as Vector3}
+		if prop["type"] == DisplayModel.TYPE:
+			var asset: Variant = entry.get("asset")
+			if not (asset is String) or not DisplayModel.ASSETS.has(asset):
+				return _failure("%s: asset must be one of %s, got %s" % [where, DisplayModel.ASSETS, JSON.stringify(asset)])
+			prop["asset"] = asset as String
+		props.append(prop)
 
 	var gates_raw: Variant = root.get("jumpgates", [])
 	if not (gates_raw is Array):
@@ -216,12 +245,19 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	if waves is String:
 		return _failure(waves as String)
 	var wave_list: Array[Dictionary] = waves
+	var unfit: String = _wing_hulls(wings as Array[Dictionary], spawns as Array[Dictionary], wave_list,
+			StringName(player_type as String), source)
+	if not unfit.is_empty():
+		return _failure(unfit)
 	if (loop as Dictionary)["from_wave"] > wave_list.size():
 		return _failure("%s: loop.from_wave %d is beyond the %d waves" % [source, (loop as Dictionary)["from_wave"], wave_list.size()])
 
 	var belts: Variant = _belts(root.get("asteroid_belts", []), system, source)
 	if belts is String:
 		return _failure(belts as String)
+	var minefields: Variant = _minefields(root.get("minefields", []), system, source)
+	if minefields is String:
+		return _failure(minefields as String)
 	var civilian_names: Variant = _civilian_names(root.get("civilian_names", {}), source)
 	if civilian_names is String:
 		return _failure(civilian_names as String)
@@ -236,13 +272,28 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	if hud is String:
 		return _failure(hud as String)
 
+	var capitals: Variant = _capitals(root.get("capitals", []), source)
+	if capitals is String:
+		return _failure(capitals as String)
+
+	var relations: Variant = Factions.table().overrides_from(root.get("relations", []), "%s: relations" % source)
+	if relations is String:
+		return _failure(relations as String)
+
+	var capital_orders: Variant = CapitalOrderRule.parse(root.get("capital_orders"), "%s: capital_orders" % source)
+	if capital_orders is String:
+		return _failure(capital_orders as String)
+
 	var result: Dictionary = _empty()
 	result["ok"] = true
+	result["relations"] = relations
+	result["capital_orders"] = capital_orders
+	result["capitals"] = capitals
 	result["scenario_id"] = StringName(scenario_id as String)
 	result["system_id"] = system
 	result["player"] = {"position": player_pos as UniversePos, "forward": forward_unit,
 			"basis": basis_facing(forward_unit), "velocity": start_velocity as Vector3, "launch_bay": launch_bay as String,
-			"home": home_id(player_dict.get("home", "") as String)}
+			"home": home_id(player_dict.get("home", "") as String), "type": StringName(player_type as String)}
 	result["props"] = props
 	result["jumpgates"] = jumpgates
 	result["pools"] = pools
@@ -254,6 +305,7 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	result["mission"] = mission
 	result["cinematics"] = cinematics
 	result["belts"] = belts
+	result["minefields"] = minefields
 	result["station"] = station
 	result["hud"] = hud
 	result["civilian_names"] = civilian_names
@@ -269,7 +321,7 @@ static func resolve_random_civilian(scenario: Dictionary, seed_value: int) -> vo
 	var pools: Dictionary = scenario.get("pools", {})
 	if not pools.has(RANDOM_CIVILIAN):
 		return
-	var types: Array[StringName] = ShipCatalog.CIVILIAN_TYPES
+	var types: Array[StringName] = ShipCatalog.civilian_types()
 	var hull: StringName = types[posmod(hash([seed_value, "random_civilian"]), types.size())]
 	var names: PackedStringArray = (scenario.get("civilian_names", {}) as Dictionary).get(hull, PackedStringArray())
 	var ship_name: String = names[posmod(hash([seed_value, "civilian_name"]), names.size())] if not names.is_empty() \
@@ -322,7 +374,7 @@ static func _civilian_names(raw: Variant, source: String) -> Variant:
 	for key: Variant in raw as Dictionary:
 		var hull := StringName(str(key))
 		if not ShipCatalog.is_civilian(hull):
-			return "%s: civilian_names.%s is not a civilian hull (%s)" % [source, key, ShipCatalog.CIVILIAN_TYPES]
+			return "%s: civilian_names.%s is not a civilian hull (%s)" % [source, key, ShipCatalog.civilian_types()]
 		var list: Variant = (raw as Dictionary)[key]
 		var names := PackedStringArray()
 		if list is Array:
@@ -406,6 +458,32 @@ static func _belts(raw: Variant, system: StringName, source: String) -> Variant:
 		out.append({"centre": centre as UniversePos, "size": size as Vector3, "count": int(count),
 				"radius_m": Vector2(float((radii as Array)[0]), float((radii as Array)[1])), "seed": int(seed_value),
 				"min_gap_m": float(gap), "lane_m": float(lane)})
+	return out
+
+
+## `minefields[]` (M10-T15, Q20): each field's anchor (`centre`) and its `MineFieldPlan` entry (`faction`, `kind`, `pattern` and
+## the pattern's numbers, `seed`, `min_gap_m`); or an error string. The mines lie round the anchor by the entry's own numbers.
+static func _minefields(raw: Variant, system: StringName, source: String) -> Variant:
+	if not (raw is Array):
+		return "%s: minefields must be an array" % source
+	var out: Array[Dictionary] = []
+	for m: int in (raw as Array).size():
+		var where: String = "%s: minefields[%d]" % [source, m]
+		var entry: Variant = (raw as Array)[m]
+		if not (entry is Dictionary):
+			return "%s must be an object" % where
+		var field: Dictionary = (entry as Dictionary).duplicate()
+		var centre: Variant = _universe_pos(field.get("centre"), system)
+		if centre == null:
+			return "%s: centre must be [x, y, z] (numbers)" % where
+		field["centre"] = [0, 0, 0]
+		if not Factions.is_known(StringName(str(field.get("faction", "")))):
+			return "%s: faction must be a known faction, got %s" % [where, JSON.stringify(field.get("faction"))]
+		var problem: String = MineFieldPlan.problem(field)
+		if not problem.is_empty():
+			return "%s: %s" % [where, problem]
+		field["id"] = str(field.get("id", "%s_%d" % [source.get_file().get_basename(), m]))
+		out.append({"anchor": centre as UniversePos, "entry": field})
 	return out
 
 
@@ -500,6 +578,9 @@ static func _wings(raw: Variant, spawns: Array[Dictionary], system: StringName, 
 		var flight: Variant = wing.get("flight", false)
 		if not (flight is bool):
 			return "%s.flight must be true or false" % where
+		var press: Variant = wing.get("press", false)
+		if not (press is bool):
+			return "%s.press must be true or false" % where
 		if flight and leader != "player" and not (leader as String).is_empty():
 			return "%s: a wing of flights names no leader but \"player\": the first ship of each flight leads it" % where
 		var members_raw: Variant = wing.get("members", [])
@@ -530,8 +611,48 @@ static func _wings(raw: Variant, spawns: Array[Dictionary], system: StringName, 
 			return "%s.leader '%s' is not a spawn of this scenario (\"player\", or the name of a spawn or member)" % [where, leader]
 		out.append({"name": (wing_name as String).strip_edges(), "faction": StringName(faction as String),
 				"leader": leader as String, "formation": shape_value, "order": order, "home": home_id(wing_home as String),
-				"flight": flight as bool})
+				"flight": flight as bool, "press": press as bool})
 	return out
+
+
+## The wing-hull rule (M10 Q120): only Starfuries and Thunderbolts fly in a Starfury wing, so every wing the spawns and waves
+## fill holds wing hulls only or none, and a wing the player leads holds wing hulls with the player in one. "" or an error.
+static func _wing_hulls(wings: Array[Dictionary], spawns: Array[Dictionary], waves: Array[Dictionary], player_type: StringName,
+		source: String) -> String:
+	var all: Array[Dictionary] = spawns.duplicate()
+	for wave: Dictionary in waves:
+		all.append_array(wave["spawns"] as Array[Dictionary])
+	var types_by_wing: Dictionary = {}  # lowered wing name -> {"wing": [types], "other": [types]}
+	for d: Dictionary in wings:
+		if String(d["leader"]) == "player":
+			types_by_wing[String(d["name"]).to_lower()] = {"wing": [] as Array[StringName], "other": [] as Array[StringName],
+					"player": true}
+	for spawn: Dictionary in all:
+		var key: String = String(spawn.get("wing", "")).to_lower()
+		if key.is_empty():
+			continue
+		if not types_by_wing.has(key):
+			types_by_wing[key] = {"wing": [] as Array[StringName], "other": [] as Array[StringName], "player": false}
+		var type: StringName = spawn["type"]
+		var side: Array[StringName] = types_by_wing[key]["wing" if ShipCatalog.is_wing_hull(type) else "other"]
+		if not side.has(type):
+			side.append(type)
+	for key: String in types_by_wing:
+		var seen: Dictionary = types_by_wing[key]
+		var led: bool = seen["player"]
+		if led and not ShipCatalog.is_wing_hull(player_type):
+			return "%s: wing %s is led by the player in a %s: only a Starfury or a Thunderbolt leads a wing (Q120)" % [source,
+					key.to_upper(), player_type]
+		if (led or not (seen["wing"] as Array).is_empty()) and not (seen["other"] as Array).is_empty():
+			var fliers := PackedStringArray(["the player"] if led else [])
+			for type: StringName in seen["wing"]:
+				fliers.append(String(type))
+			var others := PackedStringArray()
+			for type: StringName in seen["other"]:
+				others.append(String(type))
+			return "%s: wing %s mixes %s with %s: only Starfuries and Thunderbolts fly in a Starfury wing (Q120)" % [source,
+					key.to_upper(), ", ".join(others), ", ".join(fliers)]
+	return ""
 
 
 ## `pools`: ship type -> count (whole, 0 or more), or an error string. Any `ShipCatalog` type may be named.
@@ -730,6 +851,32 @@ static func _waves(raw: Variant, pools: Dictionary, system: StringName, source: 
 	return out
 
 
+## `capitals[]` (M10-T64): capital ships placed at load and held where they stand (the ship line-up), or an error string.
+static func _capitals(raw: Variant, source: String) -> Variant:
+	if not (raw is Array):
+		return "%s: capitals must be an array" % source
+	var out: Array[Dictionary] = []
+	for i: int in (raw as Array).size():
+		var where: String = "%s: capitals[%d]" % [source, i]
+		if not ((raw as Array)[i] is Dictionary):
+			return "%s must be an object" % where
+		var entry: Dictionary = (raw as Array)[i]
+		var type: Variant = entry.get("type")
+		if not (type is String) or ShipCatalog.entry_text(StringName(type as String), "role") != "capital":
+			return "%s: type must be a capital in the catalogue, got %s" % [where, JSON.stringify(type)]
+		var offset: Variant = _vector3(entry.get("offset", [0.0, 0.0, 0.0]))
+		var forward: Variant = _vector3(entry.get("forward", [0.0, 0.0, -1.0]))
+		if offset == null or forward == null or (forward as Vector3).is_zero_approx():
+			return "%s: offset and forward must be [x, y, z] (numbers), forward not zero" % where
+		var helm: Variant = entry.get("helm", String(HELM_HOLD))
+		if not (helm is String) or not CAPITAL_HELMS.has(StringName(helm as String)):
+			return "%s: helm must be one of %s, got %s" % [where, ", ".join(PackedStringArray(CAPITAL_HELMS)), JSON.stringify(helm)]
+		out.append({"type": StringName(type as String), "name": str(entry.get("name", "")),
+				"offset": offset as Vector3, "forward": forward as Vector3, "standin": bool(entry.get("standin", false)),
+				"hangar": bool(entry.get("hangar", true)), "helm": StringName(helm as String)})
+	return out
+
+
 ## One spawn, or an error string. The behaviour is checked by building it once (its own errors are returned with the path).
 static func _spawn(raw: Variant, where: String, system: StringName) -> Variant:
 	if not (raw is Dictionary):
@@ -877,7 +1024,8 @@ static func _empty() -> Dictionary:
 			"props": [] as Array[Dictionary], "jumpgates": [] as Array[Dictionary], "pools": {}, "waves": [] as Array[Dictionary],
 			"loop": {"from_wave": 0, "add_per_loop": 1}, "routes": [] as Array[Route], "spawns": [] as Array[Dictionary],
 			"wings": [] as Array[Dictionary], "mission": {}, "cinematics": {}, "belts": [] as Array[Dictionary],
-			"civilian_names": {}, "placeholders": {}, "station": {}, "hud": {}}
+			"minefields": [] as Array[Dictionary], "civilian_names": {}, "placeholders": {}, "station": {}, "hud": {}, "relations": [] as Array[Dictionary],
+			"capitals": [] as Array[Dictionary], "capital_orders": {}}
 
 
 static func _failure(message: String) -> Dictionary:

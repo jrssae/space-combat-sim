@@ -120,6 +120,26 @@ func test_the_jump_holds_for_following_wingmen_without_black_then_goes_on() -> v
 	assert_almost_eq(GateJump.FOLLOW_RANGE_M, 3000.0, 1e-3, "data/jump/player_jump.json")
 
 
+# Q136: A on the way in with no shot on screen takes the ship through at once: straight to the black, then the arrival as after
+# the ring. Nothing to skip once it is through.
+func test_the_skip_takes_the_ship_through_from_the_line_up_or_the_run_in() -> void:
+	for run_in: bool in [false, true]:
+		var jump := GateJump.new()
+		jump.start()
+		if run_in:
+			_run(jump, DT, DEPARTURE)
+		assert_eq(jump.state, GateJump.State.RUN_IN if run_in else GateJump.State.LINE_UP)
+		assert_eq(jump.skip_through(), PackedStringArray([GateJump.EV_THROUGH]), "through at once (run-in %s)" % run_in)
+		assert_eq(jump.state, GateJump.State.AWAY)
+		assert_true(jump.ship_hidden())
+		assert_eq(jump.black_level, 1.0, "the black, as after the ring's flash")
+		assert_eq(jump.skip_through(), PackedStringArray(), "through already: nothing to skip")
+		assert_eq(_run(jump, GateJump.AWAY_S + 2.0 * DT, Vector3.ZERO), PackedStringArray([GateJump.EV_ASK_ARRIVAL]))
+		assert_eq(_run(jump, DT, Vector3(0.0, 0.0, 1200.0), false, true), PackedStringArray([GateJump.EV_ARRIVED]))
+		assert_eq(jump.skip_through(), PackedStringArray(), "nothing to skip on the way out")
+	assert_eq(GateJump.new().skip_through(), PackedStringArray(), "no jump: nothing to skip")
+
+
 # A ship just out of the gate crosses the departure point flying away: the run-in (and with it the vortex and the shot) waits
 # until it has turned round (M7-T28).
 func test_the_run_in_waits_for_a_ship_flying_away_from_the_gate() -> void:

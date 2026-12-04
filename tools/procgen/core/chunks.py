@@ -11,7 +11,7 @@ UVs, so it is drawn with the parent's maps and materials and names no map of its
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -50,16 +50,24 @@ def chunk_file_name(asset_id: str, name: str) -> str:
 
 
 def write_chunks(
-    out_dir: Path, asset_id: str, sources: Sequence[ChunkSource], comments: Sequence[str] = (), with_meshes: bool = False
+    out_dir: Path,
+    asset_id: str,
+    sources: Sequence[ChunkSource],
+    comments: Sequence[str] = (),
+    with_meshes: bool = False,
+    centroids: Mapping[str, Sequence[float]] | None = None,
 ) -> tuple[list[Path], list[dict[str, Any]]]:
     """Writes ``<id>_chunk_<name>.obj`` for every source; returns the files and the ``hardpoints.chunks[]`` entries
-    ``{name, obj, offset}``, plus ``mesh`` (the chunk's textured mesh, which the caller writes from its cuts) when ``with_meshes``."""
+    ``{name, obj, offset}``, plus ``mesh`` (the chunk's textured mesh, which the caller writes from its cuts) when ``with_meshes``.
+    ``centroids`` gives a chunk's centre in place of its samples' centroid (a ship whose physics is pinned, M10-T68)."""
     files: list[Path] = []
     entries: list[dict[str, Any]] = []
     for source in sources:
         if len(source.points) == 0:
             raise ValueError(f"chunk {source.name!r} has no surface samples")
         centroid = np.asarray(source.points, dtype=float).mean(axis=0)
+        if centroids is not None and source.name in centroids:
+            centroid = np.asarray(centroids[source.name], dtype=float)
         obj_name = chunk_file_name(asset_id, source.name)
         files += write_obj(out_dir / obj_name, source.mesh.translated(-centroid), f"{asset_id}_chunk_{source.name}", comments[:1])
         entries.append(

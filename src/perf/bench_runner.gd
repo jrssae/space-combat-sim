@@ -2,7 +2,7 @@ class_name BenchRunner
 extends Node
 ## Runs one many-ships benchmark on the live main scene (M4-T01, architecture §17.1): `bench <layout> <n> [seconds]
 ## [warmup=<s>] [seed=<k>] [label=<name>] [probe=paired] [rebase_m=<m>] [sleep=keep] [rocks=<count>] [capitals=<share>] [boost=<m/s>]
-## [arrive=jump|placed]`. Sets the scene up from
+## [arrive=jump|placed] [hull=<capital type>]`. Sets the scene up from
 ## the pools, warms up, records ticks with the `PerfProbe`, writes the report and puts back what it changed; the ships stay in
 ## play.
 ##
@@ -21,12 +21,16 @@ extends Node
 ## `JumpPointPool` of 100): the first wave at the start, the rest in later waves during the warm-up, which is stretched until the
 ## last wave is in, so the measured window holds the whole battle. The report's `arrivals` gives the points and the waves,
 ## `engine_ticks` the engine's tick time in the warm-up against the window, `render` what the GPU drew (with a window).
-## `arrive=placed` puts every ship in place at the start instead (the comparison).
+## `arrive=placed` puts every ship in place at the start instead (the comparison). `hull=<type>` (M10-T68) makes every capital of
+## the mix a real capital ship of that catalog type (`CapitalShip`, its own mesh, far mesh, guns and sections) in place of the
+## stand-in boxes, placed at the start; with `capitals=1` the whole run is that class (the all-Omega render test).
 
 ## The report is written; the run's summary.
 signal finished(summary: Dictionary)
 
 const DEFAULT_SECONDS: float = 30.0
+## A real capital's cross-section radius for the arrival bookkeeping, m (a `hull=` run places its ships, so it is not used for a point).
+const REAL_CAPITAL_RADIUS_M: float = 150.0
 const DEFAULT_WARMUP_S: float = 5.0
 const REBASE_THRESHOLD_M: float = 180.0
 ## The player's cruise along its nose (RebaseFight's default), m/s.
@@ -38,7 +42,7 @@ const MAX_SLOWDOWN: float = 10.0
 ## The console waits this many frames at most; the run releases the wait when it ends.
 const HOLD_FRAMES: int = 1_000_000
 const DEFAULT_ROOT: String = "res://reports/perf"
-const OPTION_KEYS: Array[String] = ["warmup", "seed", "label", "probe", "rebase_m", "sleep", "rocks", "capitals", "boost", "arrive"]
+const OPTION_KEYS: Array[String] = ["warmup", "seed", "label", "probe", "rebase_m", "sleep", "rocks", "capitals", "boost", "arrive", "hull"]
 const ARRIVE_JUMP: StringName = &"jump"
 const ARRIVE_PLACED: StringName = &"placed"
 ## With arrivals, the measured window starts at least this long after the last point opened: its ships fly out of the funnel
@@ -101,6 +105,7 @@ var _next_point: int = 0  # the next point of `arrivals` to open
 var _radii := PackedFloat32Array()  # by plan entry: the ship's radius once it is in play
 var _warmup_engine := PackedFloat64Array()  # the engine's physics time of each warm-up tick after the load's, us
 var _window_engine := PackedFloat64Array()  # and of each measured tick
+var _real_capitals: Array[CapitalShip] = []  # the real capitals a `hull=` run placed, freed when the next run sets up
 var _bodies: Array[RigidBody3D] = []  # each plan entry's body once in play (null before), for its passage out of its point
 var _arrival_spawn_us: int = 0  # the worst tick's own cost of bringing ships in, us
 var _render_frames: Array[PackedFloat64Array] = []  # with a window: what each frame drew (`render_phases`)
@@ -126,12 +131,13 @@ func _exit_tree() -> void:
 
 
 ## Reads the words after `bench <layout> <n>`: an optional window in seconds first, then `key=value` options.
-## `{"ok", "error", "seconds", "warmup", "seed", "label", "paired", "rebase_m", "keep_sleep", "rocks", "capitals", "boost", "arrive"}`
-## (`rocks` and `capitals`, the capital share, -1: the mix's; `boost`, m/s, 0 for none; `arrive`, jump or placed).
+## `{"ok", "error", "seconds", "warmup", "seed", "label", "paired", "rebase_m", "keep_sleep", "rocks", "capitals", "boost", "arrive",
+## "hull"}` (`rocks` and `capitals`, the capital share, -1: the mix's; `boost`, m/s, 0 for none; `arrive`, jump or placed; `hull`,
+## the capital type every capital is, empty for the stand-ins; a hull places its ships).
 static func parse_options(words: PackedStringArray) -> Dictionary:
 	var out: Dictionary = {"ok": true, "error": "", "seconds": DEFAULT_SECONDS, "warmup": DEFAULT_WARMUP_S, "seed": 1, "label": "",
 			"paired": false, "rebase_m": REBASE_THRESHOLD_M, "keep_sleep": false, "rocks": -1,
-			"capitals": -1.0, "boost": 0.0, "arrive": ARRIVE_JUMP}
+			"capitals": -1.0, "boost": 0.0, "arrive": ARRIVE_JUMP, "hull": ""}
 	for i: int in words.size():
 		var word: String = words[i]
 		var pair: PackedStringArray = word.split("=", true, 1)
@@ -184,8 +190,14 @@ static func parse_options(words: PackedStringArray) -> Dictionary:
 				if text != String(ARRIVE_JUMP) and text != String(ARRIVE_PLACED):
 					return _bad("arrive must be jump or placed")
 				out["arrive"] = StringName(text)
+			"hull":
+				if ShipCatalog.entry_text(StringName(text), "role") != "capital":
+					return _bad("hull must be a capital type (%s)" % ", ".join(ShipCatalog.data().ids_where("role", "capital")))
+				out["hull"] = text
 			_:
 				return _bad("unknown option '%s' (%s)" % [key, ", ".join(PackedStringArray(OPTION_KEYS))])
+	if not String(out["hull"]).is_empty():
+		out["arrive"] = ARRIVE_PLACED  # real capitals come in placed: the jump arrivals drive the stand-ins
 	return out
 
 
@@ -257,6 +269,10 @@ func _set_up_scene() -> void:
 		main.ships.release(c)
 	if standins != null and is_instance_valid(standins):
 		standins.clear()  # a past run's capitals, rocks and mines go with its ships (M7-T50)
+	for cap: CapitalShip in _real_capitals:
+		if is_instance_valid(cap):
+			cap.queue_free()
+	_real_capitals.clear()
 	BenchLayout.capital_share = float(_options.get("capitals", -1.0))
 	var plan: Array[Dictionary] = BenchLayout.plan(_layout, _n, int(_options["seed"]))
 	if TierDirector.current() != null:
@@ -397,9 +413,22 @@ func _place_fighter(i: int, rest: Vector3, xform: Variant = null, velocity: Vari
 	return placed
 
 
-# Plan entry `i`, a capital, into play as a stand-in.
+# Plan entry `i`, a capital, into play as a stand-in, or as a real capital of the run's `hull` type.
 func _place_capital(i: int, rest: Vector3) -> void:
 	var e: Dictionary = _plan[i]
+	var hull_type: String = String(_options.get("hull", ""))
+	if not hull_type.is_empty():
+		var velocity: Vector3 = (e["velocity"] as Vector3) + rest
+		var ship: CapitalShip = CapitalShip.create(StringName(hull_type), StringName(e["faction"]), _names[i], velocity)
+		if ship == null:
+			push_error("bench: %s is not generated" % hull_type)
+			return
+		main.world.spawn(ship, _anchor.plus_local(e["offset"]), e["basis"])
+		ship.set_course(-(e["basis"] as Basis).z, velocity)
+		_real_capitals.append(ship)
+		_radii[i] = REAL_CAPITAL_RADIUS_M
+		_bodies[i] = ship
+		return
 	var cap: CapitalStandin = standins.add_capital(StringName(e["class"]), StringName(e["faction"]), _names[i],
 			_anchor.plus_local(e["offset"]), e["basis"], (e["velocity"] as Vector3) + rest)
 	cap.damageable.invulnerable = true

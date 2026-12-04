@@ -5,9 +5,12 @@ extends Control
 ## menu (M5-T45: New game, Load game (greyed out until saves exist), Free flight, Settings, Quit). New game (the missions, then
 ## the sandbox scenes) and Free flight start a run through `Game.play` (the loading screen); Settings opens the shared pages in
 ## the frame; Quit leaves. Everything is reachable and usable with the pad alone.
+##
+## Console: `freeflight` (the Free flight page, for captures and tests).
 
 const GameScript := preload("res://src/autoload/game.gd")
 const JoypadsScript := preload("res://src/autoload/joypads.gd")
+const FREE_FLIGHT_STEPS: Array[StringName] = [&"open", &"list", &"next", &"start"]
 
 ## The sky's drift (without the hangar): the camera sways about the view that has the nebula in it, never turning to the empty side.
 const DRIFT_YAW_DEG: float = 30.0
@@ -52,11 +55,18 @@ func _ready() -> void:
 		push_error("FrontEnd: no Game autoload; nothing can be started")
 		_frame.show_message("The game cannot start a run: no Game autoload.")
 	_add_joypad_notice()
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"freeflight",
+			"The Free flight page: open it, open its ship list (`list`), choose the next ship (`next`) or press Start",
+			[ConsoleArg.enum_optional(&"step", FREE_FLIGHT_STEPS, &"open")]), _cmd_free_flight, self)
 	_backdrop.environment = $Sky/SpaceEnvironment as SpaceEnvironment
 	if _backdrop.load_interior():
 		_camera.transform = _backdrop.camera_pose()
 	else:
 		_camera.basis = drift_basis(0.0)
+
+
+func _exit_tree() -> void:
+	DebugConsole.registry.unregister_owner(self)
 
 
 func _process(delta: float) -> void:
@@ -143,12 +153,7 @@ func _on_main_chosen(id: StringName) -> void:
 					_start(GameFlow.make_request(&"sandbox", picked)))
 			_frame.push_screen(page)
 		&"free_flight":
-			var page := FreeFlightSelect.new()
-			page.setup_free_flight()
-			page.show_pad = false
-			page.start_requested.connect(func(encounters: bool) -> void:
-				_start(GameFlow.make_request(&"free_flight", &"free_flight", encounters, session_seed())))
-			_frame.push_screen(page)
+			open_free_flight()
 		&"settings":
 			_frame.push_screen(MenuScreens.settings())
 		&"quit":
@@ -156,6 +161,44 @@ func _on_main_chosen(id: StringName) -> void:
 				quit_game.call()
 			else:
 				get_tree().quit()
+
+
+## Pushes the Free flight page; its Start asks for a free flight in the chosen ship.
+func open_free_flight() -> FreeFlightSelect:
+	var page := FreeFlightSelect.new()
+	page.setup_free_flight()
+	page.show_pad = false
+	page.start_requested.connect(func(encounters: bool) -> void:
+		_start(GameFlow.make_request(&"free_flight", &"free_flight", encounters, session_seed(), page.chosen_ship())))
+	_frame.push_screen(page)
+	return page
+
+
+func _cmd_free_flight(args: Dictionary) -> ConsoleResult:
+	var page := _frame.current_page() as FreeFlightSelect
+	var list := _frame.current_page() as ShipListScreen
+	if list != null and _frame.depth() >= 2:
+		page = _frame.pages()[-2] as FreeFlightSelect  # the page under its ship list
+	match StringName(args[&"step"]):
+		&"open":
+			if page == null:
+				page = open_free_flight()
+		&"list":
+			if page == null:
+				return ConsoleResult.failure("the Free flight page is not open (freeflight open)")
+			if list == null:
+				page.open_ship_list()
+			return ConsoleResult.line("ship list open on the %s" % FreeFlightShips.display_name(page.chosen_ship()))
+		&"next":
+			if page == null:
+				return ConsoleResult.failure("the Free flight page is not open (freeflight open)")
+			page.choose(FreeFlightShips.next(page.chosen_ship()))
+		&"start":
+			if page == null:
+				return ConsoleResult.failure("the Free flight page is not open (freeflight open)")
+			page.start_requested.emit(page.any_on())
+			return ConsoleResult.line("starting free flight in the %s" % FreeFlightShips.display_name(page.chosen_ship()))
+	return ConsoleResult.line("Free flight page, ship: %s" % FreeFlightShips.display_name(page.chosen_ship()))
 
 
 func _start(request: Dictionary) -> void:

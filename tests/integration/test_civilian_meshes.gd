@@ -103,8 +103,12 @@ func test_the_texture_detail_setting_picks_each_hulls_texture_set() -> void:
 			continue
 		var surface: Dictionary = surfaces[0]
 		var low: Dictionary = (surface.get("detail", {}) as Dictionary).get("low", {})
-		assert_eq(low.keys(), MeshAssets.DETAIL_KEYS, "%s names a low set of the colour, normal and ORM maps" % asset_id)
-		if low.size() != MeshAssets.DETAIL_KEYS.size():
+		# A cruiser-class hull's low set is a mip level down (Q38: the Saturns, Q129; the Bokmai, M10-T97), so it carries its own glow map too.
+		var budget: Dictionary = MeshAssets.read_manifest(asset_id).get("budget", {})
+		var smaller: bool = String(budget.get("class", "")) == "cruiser"
+		var keys: Array[String] = MeshAssets.MAP_KEYS if smaller else MeshAssets.DETAIL_KEYS
+		assert_eq(low.keys(), keys, "%s names a low set of the colour, normal and ORM maps (and the glow when smaller)" % asset_id)
+		if low.size() != keys.size():
 			continue
 		Settings.set_value(&"texture_detail", &"high")
 		var mesh: Mesh = MeshAssets.for_asset(asset_id)
@@ -126,7 +130,10 @@ func test_the_texture_detail_setting_picks_each_hulls_texture_set() -> void:
 		assert_eq(material.normal_texture.resource_path, _dir(asset_id).path_join(String(low["normal"])), "%s low normal" % asset_id)
 		for map: Texture2D in [material.roughness_texture, material.ao_texture, material.metallic_texture]:
 			assert_eq(map.resource_path, _dir(asset_id).path_join(String(low["orm"])), "%s low ORM" % asset_id)
-		assert_same(material.emission_texture, glow, "the glow is one map for both sets")
+		if smaller:
+			assert_eq(material.emission_texture.resource_path, _dir(asset_id).path_join(String(low["emissive"])), "%s low glow" % asset_id)
+		else:
+			assert_same(material.emission_texture, glow, "the glow is one map for both sets")
 		assert_same(MeshAssets.for_asset(asset_id), mesh, "the same mesh and material, so every copy still instances")
 	Settings.set_value(&"texture_detail", before)
 

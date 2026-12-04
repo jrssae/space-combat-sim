@@ -111,11 +111,16 @@ func test_a_skylark_leaving_runs_back_to_babylon_5_and_the_panic_sends_a_freight
 	var from_raider: float = skylark.ship.global_position.distance_to(raider.ship.global_position)
 	var from_station: float = skylark.ship.global_position.distance_to(station)
 	var held: bool = true
+	var resumed: bool = false
 	t0 = SimClock.now()
-	while SimClock.now() - t0 < 120.0:
+	# Judged when the run ends: its way back past the station toward the gate is its route's, and that course differs between
+	# machines (on some it grazes the station's hull).
+	while SimClock.now() - t0 < 120.0 and not resumed:
 		await get_tree().physics_frame
 		var seen_it: bool = skylark.ship.global_position.distance_to(raider.ship.global_position) < SENSOR_M
 		held = held and (_behaviour(skylark) == "retreat" or not seen_it)
+		resumed = _behaviour(skylark) == "follow_path"
+	assert_true(resumed, "once the raider is out of sight it takes up its route again: %s" % _describe(skylark))
 	var now_raider: float = skylark.ship.global_position.distance_to(raider.ship.global_position)
 	var now_station: float = skylark.ship.global_position.distance_to(station)
 	gut.p("skylark: from the raider %.0f -> %.0f m, from the station %.0f -> %.0f m; freighter %s" % [from_raider, now_raider,

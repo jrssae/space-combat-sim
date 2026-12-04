@@ -4,9 +4,12 @@ extends Node
 ## cargo between its hull and the cargo bay (`FreighterCargo`, `CargoFerryJob`), and the ambient cargo scene (`pods cargo`, a
 ## Saturn 3 with pods shuttling, T11). They launch from the cargo bay's back wall and land in it, and hang from the station's frame.
 ##
-## **Fighting near them** stops them as it stops the maintenance crew: they read the crew's own alarm log (`BotFleet.alert`, every
-## hit near the station, every grid shot, the grid going weapons free), so a pod out goes home and the blocks wait until the quiet
-## has held (T30's habit). A bare fleet keeps its own log. `pods hide` holds them all in.
+## **Raiders** hold them up (M10-T101, Q134; `CargoRaidWatch`): while a hostile ship has the cargo bay, a pod or a freighter being
+## worked within its own weapons' reach, every pod out goes home and the blocks wait; `CargoRaidWatch.RESUME_S` after the last one
+## is out of reach or dead, they carry on. The station's guns firing and the grid going weapons free hold nothing by themselves
+## (Q131: the heavy cannons beside the bay reach 6 km, so a fight off the bow kept the pods in for good). `pods hide` holds them in.
+##
+## **Capacity**: the bay has `CAPACITY` cargo pods; every craft out or in counts (the freighters' convoys and the cargo scene's).
 ##
 ## Console: provider and command `pods`.
 
@@ -14,13 +17,15 @@ const PROVIDER: StringName = &"pods"
 const ACTIONS: Array[StringName] = [&"info", &"hide", &"show", &"cargo"]
 ## How often the alarms are asked, s (as the crew's).
 const POLL_S: float = 0.25
+## Babylon 5's cargo pods (Q131: a convoy of up to 8 for one freighter).
+const CAPACITY: int = 8
 
 var pods: Array[CargoPodCraft] = []
 ## The cargo scene (a Saturn 3 and its shuttling pods), null in a bare fleet.
 var cargo: CargoPodScene = null
-## The log of fighting the pods heed (the crew's when there is one), in `origin`'s frame.
-var alert := BotAlert.new()
-## The station (or any node whose frame the alert's points are in).
+## When raiders hold them up (M10-T101, Q134).
+var raid := CargoRaidWatch.new()
+## The station (or any node whose frame the pods fly in).
 var origin: Node3D = null
 var station: Station = null
 ## `pods hide`: every pod goes in and stays in until `pods show`.
@@ -31,7 +36,8 @@ var asset_root: String = ShipSpec.ASSET_ROOT
 var _crew: BotFleet = null
 var _now_s: float = 0.0
 var _poll_s: float = 0.0
-var _alarmed := PackedByteArray()
+# Raiders hold every pod up now.
+var _raided: bool = false
 var _frame_parent: Node3D = null
 var _made: int = 0
 
@@ -47,14 +53,12 @@ func build(p_station: Station) -> void:
 	add_child(cargo)
 
 
-## Pods on `frame_parent` (in `p_origin`'s frame), heeding `crew`'s alarm log or, without one, their own. For tests and `build`.
+## Pods on `frame_parent` (in `p_origin`'s frame), on `crew`'s clock when there is one. For tests and `build`.
 func build_on(p_origin: Node3D, frame_parent: Node3D, crew: BotFleet = null) -> void:
 	name = "CargoPods"
 	origin = p_origin
 	_frame_parent = frame_parent
 	_crew = crew
-	if crew != null:
-		alert = crew.alert
 
 
 func _ready() -> void:
@@ -71,18 +75,30 @@ func _physics_process(delta: float) -> void:
 	if _poll_s >= POLL_S:
 		_poll_s = 0.0
 		_refresh_alarms()
+	var home: Array[CargoPodCraft] = []
 	for i: int in pods.size():
-		pods[i].advance(delta, held_in or _alarmed[i] != 0)
+		pods[i].advance(delta, held_in or _raided)
+		if pods[i].motion.retire and pods[i].motion.phase == CargoPodMotion.Phase.HIDDEN:
+			home.append(pods[i])
+	# A finished job's crew is taken off once it is back inside the wall.
+	for craft: CargoPodCraft in home:
+		remove_pod(craft)
 
 
-## A shot or hit at `point` (World frame) now: the pods near it go home.
-func note_combat_at(point: Vector3) -> void:
-	alert.note(origin.to_local(point), now_s())
+## Cargo pods the bay could still send out (none below zero).
+func free_capacity() -> int:
+	return maxi(CAPACITY - pods.size(), 0)
 
 
-## Fighting on the station that has no place of its own: every pod goes in.
-func note_combat_everywhere() -> void:
-	alert.note_everywhere(now_s())
+## A raider has the pods' work within its reach now (tests; the fleet's own poll finds them in play): every pod goes in.
+func note_raider() -> void:
+	raid.note(now_s())
+	_raided = true
+
+
+## Whether raiders hold the pods up now.
+func raided() -> bool:
+	return _raided
 
 
 ## The alarm log's clock, s (the crew's when the log is the crew's).
@@ -97,7 +113,6 @@ func add_pod(motion: CargoPodMotion) -> CargoPodCraft:
 	craft.setup("CargoPod%d" % _made, motion, asset_root)
 	_frame_parent.add_child(craft)
 	pods.append(craft)
-	_alarmed.resize(pods.size())
 	return craft
 
 
@@ -107,7 +122,6 @@ func remove_pod(craft: CargoPodCraft) -> void:
 	if i < 0:
 		return
 	pods.remove_at(i)
-	_alarmed.remove_at(i)
 	if is_instance_valid(craft):
 		craft.get_parent().remove_child(craft)
 		craft.free()
@@ -119,7 +133,6 @@ func clear() -> void:
 		craft.get_parent().remove_child(craft)
 		craft.free()
 	pods.clear()
-	_alarmed.clear()
 
 
 ## The node the pods (and the blocks they carry) hang from: the station's frame.
@@ -136,9 +149,29 @@ func hidden_count() -> int:
 
 
 func _refresh_alarms() -> void:
-	for i: int in pods.size():
-		var here: Vector3 = origin.to_local(pods[i].global_position) if pods[i].is_inside_tree() else Vector3.ZERO
-		_alarmed[i] = 1 if alert.is_alarmed(here, now_s()) else 0
+	if not pods.is_empty():
+		_watch_raiders()
+	_raided = raid.held(now_s())
+
+
+# Hostile ships with the bay, a pod or a freighter being worked (where its blocks sit) within their weapons' reach.
+func _watch_raiders() -> void:
+	if station == null or not is_instance_valid(station) or station.main == null or station.main.ships == null:
+		return
+	var side: StringName = station.grid.faction if station.grid != null else Factions.EARTH_ALLIANCE
+	var guarded := PackedVector3Array()
+	if station.cargo_bay != null:
+		guarded.append(origin.to_local(station.cargo_bay.global_position))
+	for craft: CargoPodCraft in pods:
+		guarded.append(craft.motion.position)
+		if craft.motion.pod != null:
+			guarded.append(craft.motion.pod.trip.pose_at(0.0).origin)
+	for c: Combatant in station.main.ships.alive():
+		if not is_instance_valid(c.ship) or not c.ship.is_inside_tree() or not Factions.is_hostile(c.faction, side):
+			continue
+		if CargoRaidWatch.threatens(origin.to_local(c.ship.global_position), CargoRaidWatch.reach_of_ship(c), guarded):
+			raid.note(now_s())
+			return
 
 
 func _register_console() -> void:
@@ -147,7 +180,7 @@ func _register_console() -> void:
 		&"hidden": {"get": hidden_count, "type": TYPE_INT, "doc": "Cargo pods inside the cargo bay's wall"},
 		&"held": {"get": func() -> bool: return held_in, "type": TYPE_BOOL, "doc": "pods hide holds them inside until pods show"},
 		&"scene": {"get": func() -> String: return "%d pods in the cargo scene%s" % [cargo.own_pods.size() if cargo != null else 0,
-				", %s at its hold point" % CargoPodScene.FREIGHTER_NAME if cargo != null and cargo.freighter != null else ""],
+				", %s at its hold point" % cargo.freighter.display_name if cargo != null and cargo.freighter != null else ""],
 				"doc": "The cargo scene (pods cargo): its pods, and whether the Saturn 3 is at the hold point"},
 		&"jobs": {"get": _jobs_text, "doc": "Each pod: what it is doing, and its arms (reach 0..1, jaws 1 open to 0 shut)"},
 	}), self)
@@ -172,8 +205,8 @@ func _cmd_pods(args: Dictionary) -> ConsoleResult:
 			return ConsoleResult.line("cargo pods going home")
 		&"show":
 			held_in = false
-			if _crew == null:
-				alert.clear()
+			raid.clear()
+			_raided = false
 			return ConsoleResult.line("cargo pods free to go out again")
 		&"cargo":
 			if cargo == null:

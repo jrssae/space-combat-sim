@@ -443,6 +443,8 @@ X  auto-track (toggle): the nose follows the lead point of the selected target; 
 Y  camera 1st/3rd
 R3  brake (hold): all stop; faces the target if one is selected
 L3  free look (hold): the right stick turns the camera, not the ship; the view stays where it is left until L3 is released
+Under an autopilot (M10-T110): the right stick looks with nothing held, the view resting on the destination; L3 or R3 puts it
+  back there, and neither brakes nor aborts
 Back  reset                       Start  pause
 ```
 
@@ -452,7 +454,21 @@ direction is turning, fed forward so a crossing target is followed without the s
 and drift are untouched; with no target it takes the nearest hostile, and `Main` switches it off when none is left), R3 is the
 brake, L3 is free look (`CameraLook`: cockpit head turn up to 135° / 80°, chase orbit around the ship; the right stick turns the
 view at up to 180°/s and a centred stick holds it (M3-T15; it was an absolute direction), the mouse turns it by its travel; only
-releasing the button eases the view back to centre). The debug overlay is F3
+releasing the button eases the view back to centre). While an autopilot flies the ship (M10-T110, Q133: the docking bay's approach
+and departure, the cargo visit, the gate jump, docking at a ship, a Cobra-bay launch) the right stick and the mouse look with no
+button held (`InputAdapter.autopilot_look`, `AutopilotLook`): the resting view is the autopilot's destination
+(`Main.autopilot_look_point`, each host's `autopilot_look_point`), the chase camera orbiting the ship to look past it and the
+cockpit head turning toward it within 135° / 80°, following as both move; once the pilot turns it the view stays put; a press of
+L3 or R3 (middle mouse or X, `UiCommand.look_reset`) puts it back on the destination and neither brakes nor aborts. Shots play as
+before, but only on the docking bay's lane and the gate's straight final run (Q135): the free look has the way to the lane, the
+gate's turn and line-up and, leaving the bay, the way out past the mouth. A shot or a change of view starts the pilot's camera on
+the destination again, and the hand-back eases it to the nose. Q136: the cut from that camera into the first shot keeps the
+new-angle rule against wherever the pilot has turned it (`CameraRig.view_before_cut`, §21), and on a leg with no shot on screen a
+fresh A (the left mouse button) skips the leg as it skips a shot (`ControlLock.apply`'s `leg_skippable`, `Main._leg_skip`): the
+docking bay's way to the lane and in (into the bay) or out past the mouth (to the hand-over), the gate's line-up and run-in
+(straight through: `GateJump.skip_through`, the black, then the arrival) and the cargo visit's way to the hold point (put there,
+the pods start). Start still opens the pause menu there; the A that skipped fires nothing until released. Docking at a ship and a
+launch's burn have no such skip. The debug overlay is F3
 only. The mouse flies (its speed, smoothed over a few ticks, is the pitch and yaw rate command; `settings.mouse_full_rate_px_s`),
 mouse 1 fires, mouse 2 is the tap-or-hold target button, the wheel steps through the targets, the middle button is free look.
 The mouse is captured while flying and freed by holding Alt, the console, the pause or a lost window focus
@@ -469,6 +485,33 @@ or `target_ahead`: the mouse flies, the wheel steps targets both ways, and a hol
 are the wing orders of M3-T07) and ` (console) are not bound to flight. Caps Lock is read as a held key by polling
 `Input.is_physical_key_pressed(KEY_CAPSLOCK)` like any other; a desktop that delivers it as a toggle would need Ctrl instead.
 Saved user profiles in `user://controls/` keep the keys they were saved with; `controls use default` loads layout B.
+
+**Left-hand remap (M10-T104, maintainer Q125).** The default keyboard is now:
+
+| Keys | Action |
+|---|---|
+| W / S | thrust forward / back (both mains, both retros) |
+| A / D | strafe left / right |
+| Space / Ctrl | strafe up / down (ascend / descend) |
+| Q / E | roll left / right while pitching up (`roll_left_climb`, `roll_right_climb`) |
+| Z / C | roll left / right while pitching down (`roll_left_dive`, `roll_right_dive`) |
+| X | brake (full stop, hold) |
+| Tab | auto-track, the pad's X: tap toggles, hold runs the target's interaction, a long press steps subsystems |
+| T | the target button, the pad's B: tap the nearest enemy, hold the target menu (with Mouse 2) |
+| R | flight assist |
+| F | comms menu (F again closes it) |
+| G | cockpit / chase camera |
+| V, 1-9, Backspace, Esc, N, Print, F3 | fire mode, wing orders, lights (5), subsystem (9), reset, pause, screenshot, overlay: unchanged |
+| Mouse 1 | fire (the only fire key: Space ascends) |
+
+A banked-roll key gives full roll toward its side and `InputAdapter.BANK_PITCH` (0.5) of pitch, up for Q/E and down for Z/C,
+not flipped by `invert_y` (the keys name where the nose goes); keys held together add and clamp (Q + E climbs without rolling).
+The single-pod keys (Q/E one main, A/D one retro) went; yaw stays on the mouse. `roll_left` / `roll_right` stay as actions with
+no default key (the stick's diagonals roll on the pad), so a profile can still bind a plain roll. Caps Lock, Shift and B are free.
+Ctrl is bound as a plain key (`key:Ctrl`, no modifier mask; `GodotInputSource` polls the physical key, so it never blocks another
+key). The named `m1_classic` profile keeps layout B's keys. A user profile saved before the remap keeps its keys: the four
+banked-roll actions are filled from the default only with keys the profile does not already use (`ControlProfile.from_config`),
+so no key does two things.
 
 Revised after the M1 play test on the maintainer's generic pad: yaw and roll swapped places (right stick X was
 yaw, the D-pad was roll), and because that pad has no stick clicks, `target_ahead` moved onto a D-pad Up hold
@@ -487,29 +530,32 @@ use for the standard layout; any pad SDL3 recognises, generic XInput clones incl
 
 | Action | Pad (Godot enum, index) | Keyboard | Type | Deadzone | Curve |
 |---|---|---|---|---|---|
-| `main_right` | RT `JOY_AXIS_TRIGGER_RIGHT` (axis 5, +) | E, W | analog 0..1 via `get_trigger` | 0.05 | linear |
-| `main_left` | LT `JOY_AXIS_TRIGGER_LEFT` (axis 4, +) | Q, W | analog 0..1 via `get_trigger` | 0.05 | linear |
-| `retro_right` | RB `JOY_BUTTON_RIGHT_SHOULDER` (10) | D, S | hold | - | - |
-| `retro_left` | LB `JOY_BUTTON_LEFT_SHOULDER` (9) | A, S | hold | - | - |
+| `main_right` | RT `JOY_AXIS_TRIGGER_RIGHT` (axis 5, +) | W | analog 0..1 via `get_trigger` | 0.05 | linear |
+| `main_left` | LT `JOY_AXIS_TRIGGER_LEFT` (axis 4, +) | W | analog 0..1 via `get_trigger` | 0.05 | linear |
+| `retro_right` | RB `JOY_BUTTON_RIGHT_SHOULDER` (10) | S | hold | - | - |
+| `retro_left` | LB `JOY_BUTTON_LEFT_SHOULDER` (9) | S | hold | - | - |
 | `pitch_down` / `pitch_up` | Right stick Y `JOY_AXIS_RIGHT_Y` (axis 3, -/+): stick back = nose up; `Settings.invert_y` flips | none (the mouse's Y) | analog pair, split by direction (below) | radial 0.15 | expo 1.5 |
 | `yaw_left` / `yaw_right` | Right stick X `JOY_AXIS_RIGHT_X` (axis 2, -/+): stick right = yaw right; the diagonals roll | none (the mouse's X) | analog pair with pitch, split by direction | radial 0.15 (one deadzone with pitch) | expo 1.5 |
-| `roll_left` / `roll_right` | none (the right stick's diagonals) | Caps Lock / G | hold, full roll, added to the stick's | - | - |
-| `strafe_left` / `strafe_right` | Left stick X `JOY_AXIS_LEFT_X` (axis 0, -/+) | Z / C | analog pair | radial 0.15 | linear |
-| `strafe_down` / `strafe_up` | Left stick Y `JOY_AXIS_LEFT_Y` (axis 1, +/-) | F / R | analog pair | radial 0.15 | linear |
+| `roll_left` / `roll_right` | none (the right stick's diagonals) | none (M10-T104; m1_classic: Caps Lock / G) | hold, full roll, added to the stick's | - | - |
+| `roll_left_climb` / `roll_right_climb` | none | Q / E | hold: full roll and `BANK_PITCH` (0.5) pitch up, added to the stick's (M10-T104) | - | - |
+| `roll_left_dive` / `roll_right_dive` | none | Z / C | hold: full roll and `BANK_PITCH` (0.5) pitch down (M10-T104) | - | - |
+| `strafe_left` / `strafe_right` | Left stick X `JOY_AXIS_LEFT_X` (axis 0, -/+) | A / D | analog pair | radial 0.15 | linear |
+| `strafe_down` / `strafe_up` | Left stick Y `JOY_AXIS_LEFT_Y` (axis 1, +/-) | Ctrl / Space | analog pair | radial 0.15 | linear |
 | `radial_up` / `radial_down` / `radial_left` / `radial_right` | **Left** stick `JOY_AXIS_LEFT_Y` / `JOY_AXIS_LEFT_X` (axes 1 and 0, M7-T37; the right stick is not read) | arrow keys | analog, a radial menu's pointer; read only while one is open, outside the control profiles | radial 0.15 | linear |
 | `target_cycle` | B `JOY_BUTTON_B` (1) | none | tap or hold: a tap gives `target_next` on release; a hold of 0.35 s gives `target_prev` once | - | - |
-| `target_next` | none (pad B, `target_cycle`) | B, mouse 2 | tap or hold: a tap gives `target_next` on release; a hold of 0.35 s gives `target_ahead` once | - | - |
+| `target_next` | none (pad B, `target_cycle`) | T, mouse 2 | tap or hold: a tap gives `target_next` on release; a hold of 0.35 s gives `target_ahead` once | - | - |
 | `target_prev` | none (the wheel steps both ways) | none | edge | - | - |
 | `weapon_next` | D-pad `JOY_BUTTON_DPAD_DOWN` (12) | V, mouse 5 | edge | - | - |
 | `target_ahead` | none | none (the B / mouse 2 hold) | edge | - | - |
-| `fire` | A `JOY_BUTTON_A` (0) | Space, mouse 1 | hold | - | - |
-| `toggle_flight_assist` | D-pad `JOY_BUTTON_DPAD_UP` (11) | T | edge | - | - |
+| `fire` | A `JOY_BUTTON_A` (0) | mouse 1 | hold | - | - |
+| `toggle_flight_assist` | D-pad `JOY_BUTTON_DPAD_UP` (11) | R | edge | - | - |
 | `toggle_running_lights` | D-pad `JOY_BUTTON_DPAD_LEFT` (13) | 5 | edge (M3-T27) | - | - |
-| `comms_menu` | D-pad `JOY_BUTTON_DPAD_RIGHT` (14) | Ctrl | edge (opens the comms menu, M5-T07; while it is open the same press closes it, M5-T46) | - | - |
-| `brake` | R3 `JOY_BUTTON_RIGHT_STICK` (8) | X | hold | - | - |
-| `autotrack` | X `JOY_BUTTON_X` (2) | Shift, mouse 4 | edge (toggles auto-track; `InputAdapter.autotrack_on`); on a target that offers an interaction, tap (on release, under `target_hold_s`) or hold `interact_hold_s` (M7-T27, `HoldInteract`), the same on every binding; the HUD prompt names them all | - | - |
-| `camera_look` | L3 `JOY_BUTTON_LEFT_STICK` (7) | mouse 3 (middle) | hold | - | - |
-| `toggle_camera` | Y `JOY_BUTTON_Y` (3) | Tab | edge | - | - |
+| `subsystem_next` | none: a long press (0.5 s, repeating) of `autotrack` (X) steps it, `HoldInteract.cycled` | 9 | edge (M10-T18: the targeted capital's next subsystem, the whole ship after the last) | - | - |
+| `comms_menu` | D-pad `JOY_BUTTON_DPAD_RIGHT` (14) | F | edge (opens the comms menu, M5-T07; while it is open the same press closes it, M5-T46) | - | - |
+| `brake` | R3 `JOY_BUTTON_RIGHT_STICK` (8) | X | hold; under an autopilot a press puts the view back on its destination instead (M10-T110) | - | - |
+| `autotrack` | X `JOY_BUTTON_X` (2) | Tab, mouse 4 | edge (toggles auto-track; `InputAdapter.autotrack_on`); on a target that offers an interaction, tap (on release, under `target_hold_s`) or hold `interact_hold_s` (M7-T27, `HoldInteract`), the same on every binding; the HUD prompt names them all | - | - |
+| `camera_look` | L3 `JOY_BUTTON_LEFT_STICK` (7) | mouse 3 (middle) | hold; under an autopilot free look needs no hold and a press puts the view back on its destination (M10-T110) | - | - |
+| `toggle_camera` | Y `JOY_BUTTON_Y` (3) | G | edge | - | - |
 | `reset_ship` | Back `JOY_BUTTON_BACK` (4) | Backspace | edge | - | - |
 | `pause` | Start `JOY_BUTTON_START` (6) | Esc | edge | - | - |
 | `debug_toggle_overlay` | none | F3 | edge (toggles `settings.show_overlay`) | - | - |
@@ -544,8 +590,8 @@ Notes:
   file's line is ignored and dropped on the next `save`.
 - Sticks: `Input.get_vector(neg_x, pos_x, neg_y, pos_y, Settings.stick_deadzone)` (radial deadzone with
   rescaling), then `sign(r)·|r|^1.5` on the right stick's length in `InputAdapter`. The right stick is one vector (x yaw,
-  y pitch, split as above), so its three axes share the radial deadzone. The keyboard's Caps Lock/G give full roll at
-  once (no ramp), added to the stick's roll and clamped; yaw and pitch have no keys (the mouse flies them, §16 D38).
+  y pitch, split as above), so its three axes share the radial deadzone. The keyboard's roll keys (Q/E/Z/C by default) give full roll
+  at once (no ramp), added to the stick's roll and clamped; yaw and pitch have no keys (the mouse flies them, §16 D38).
 
 Generic-pad quirks, handled in the input layer (never in gameplay code):
 
@@ -579,6 +625,13 @@ flight. `JoypadReport` (pure) holds the pads and the last events and words the l
 "no gamepad" notice and the `joypads` command; `JoypadDevices` is the seam over `Input` that tests replace, and in a test run no
 hardware is read. In the menus `PadPresses` (pure) follows the joypad events `MenuFrame._input` receives and `PadDiagram` lights
 those parts, so a player sees which button is which.
+
+**Pad layout (M10-T63).** Bindings are positional (the Xbox 360 layout: `a` bottom, `b` right, `x` left, `y` top). `PadLayout`
+(pure) names the layout in force (setting `pad_layout`: auto, xbox360, xbox_one, switch, playstation, generic; `Joypads` keeps
+`PadLayout.active` current from the setting and the first pad's name and GUID) and words each pad part through
+`PadLegend.tag_of`, so prompts, comms lines, hints and the Controls page show the printed labels. SDL3 reports a Nintendo pad's
+face buttons by label, so under the Switch layout A/B and X/Y are swapped where buttons are read, captured and lit, and on the
+menus' `ui_*` pad actions (`PadUiBindings`).
 
 ### 6.2 Commands
 
@@ -873,8 +926,10 @@ the distance where the real disc is one pixel wide (about 70 m at 1080p) the foo
 square of distance, `(real_px / floor_px)^2`, so the light delivered is what the real disc would deliver and there is no jump at the crossover
 (`RunningLightDimming` is the tested copy of that sum; there is no atmosphere to scatter a far light into a globe). It keeps its
 centre's depth, so hulls in front of it hide it, and it hides with a parked or destroyed ship. The markers are all there is: the top lamp's glow is
-the lens in the hull's emissive map, and it is on whether or not the markers are (M4-T31). `Ship.running_lights` holds the state; nothing per frame
-reads it, and radar and AI contact lists never do.
+the lens in the hull's emissive map, and it is on whether or not the markers are (M4-T31). Lamps painted on a hull to stand for running lights
+(M10-T97: the Centauri shuttle's wing rows) go out with the markers: their generator material is flagged `lamp`, the textured mesh puts them on a
+`lamps` surface of their own, and `RunningLights` swaps that surface for its unlit twin (`MeshAssets.lamps_dark`, one shared by every dark ship of
+that hull). `Ship.running_lights` holds the state; nothing per frame reads it, and radar and AI contact lists never do.
 
 The cabin glow stays on when a ship is dark. Outside it is the canopy glass's own dark red emission (`hull_glass.gdshader`, M4-T30b, Q36):
 `settings.cabin_glow_level` 0.3 at the manifest's strength, seen within `settings.cabin_glow_view_m` 150 m and fading over the last 30 m. Inside, the
@@ -890,7 +945,7 @@ off and comes back. In `combat_sandbox` the PATROL wave's five raiders start dar
 nodes. Main pod nozzles (`ThrusterVisuals`): one emitter each, 1.5 m out along the exhaust so it falls on the pod and strut, energy
 from the smoothed plume level (0 at idle, 2.5 at full thrust), the plume's colour at display brightness, range 15 m; the player's
 own are class 16. RCS and retro nozzles and bolts give none. A shot (`MuzzleFlash`): the flash owns one emitter for life, 1 m ahead of
-the muzzle, in the competition for 60 ms per shot, so a shot allocates nothing. The explosion (`Explosion`): its old `OmniLight3D`
+the muzzle, in the competition for 60 ms per shot, so a shot allocates nothing. The explosion (an `ExplosionPool` slot since M10-T11): its old `OmniLight3D`
 is now an emitter with the same curve (0 to 8 to 0 over 0.25 s, range 4 x radius), in the competition only while it shines. Emitters
 follow their node's drawn pose each frame, so a rebase moves them with it. A ship that is parked, freed or out of the tree takes its
 emitters out (`ThrusterVisuals` and `MuzzleFlash` watch the node's disable and exit), and the frame's pass puts them back when it
@@ -1547,7 +1602,7 @@ src/combat/intercept_math.gd      RefCounted, pure: lead solution for bolts that
 src/combat/damageable.gd          Node component, group "damageable": HullHealth + HitShapes, signals
 src/combat/hit_resolver.gd        Node: per-tick swept hits, damage, impact flashes; console `combat`, `damage`, `heal`
 src/combat/impact_flash.gd        short additive flash, one pooled node on the hit ship at the hit point (sparks: FxPool; §17.21)
-src/combat/explosion.tscn|.gd     generated explosion (fireball shader, light emitter since M3-T22; its sparks come from the FxPool since M3-T23); drifts, self-frees
+src/combat/explosion_pool.gd       every explosion, pooled (M10-T11, L10): fixed slots, two multimeshes (fireball and flash shaders), a light emitter a slot; sparks from the FxPool
 src/combat/explosion_fireball.gdshader
 src/combat/debris_chunk.tscn|.gd  one chunk: its textured mesh (the OBJ for an entry without one)
 src/combat/debris_pool.gd         Node: pooled chunk sets, one-shot chunks and generic shards; drift, spin, shrink-out
@@ -1634,7 +1689,7 @@ PilotBrain <-Perception- AiPilotDriver --+          InputAdapter (player) --+
                                                |- PulseCannon (WeaponSpec) -> Projectile (shooter, faction, damage, last_step)
                                                '- TargetingController (hostile first)
 Projectiles + active Damageables -> HitResolver (SweepMath) -> Damageable.apply_hit -> hit_taken / damaged / destroyed
-destroyed -> DestructionDirector -> Explosion, DebrisPool, ShipPool.release | player respawn -> WaveDirector
+destroyed -> DestructionDirector -> ExplosionPool, DebrisPool, ShipPool.release | player respawn -> WaveDirector
 player ship + selected target + active camera -> HudLayout (InterceptMath) -> Hud
 ```
 
@@ -1649,6 +1704,41 @@ player ship + selected target + active camera -> HudLayout (InterceptMath) -> Hu
   processing.
 - Starting values (tune in (H)): Starfury hull 300, pulse bolt 10; Delta-V hull 60, raider bolt 6. A raider dies
   to 6 hits, the player to 50.
+
+- **The damage store (M10-T75, Q70, Q94).** Every hull's, section's and part's points live in one native store
+  (`native/src/damage_store.rs`, engine-free: `capital.rs` the capitals' Q72/Q78 rules, `station.rs` Babylon 5's sections, grid
+  mounts and rules, `landing.rs` the beams' batch; the shell `damage_rows.rs`, `ScsDamageStore`, one a process as
+  `DamageStore.store`). `HullHealth`, `CapitalDamage` (with its `CapitalSection`, `CapitalMount`, `CapitalPart`),
+  `StationSections`, `GridMountHealth` and `StationDamage` register a ledger there and keep read-only copies: each call that
+  changes points (`apply`, `hit`, `hit_part`, `scuttle`, `damage`, `wear`, `heal`, `repair`, `restore`) runs the rules natively
+  and answers with its result and a write log (four numbers an entry), which the copy replays in order, raising its signals
+  (`section_changed`, `mount_lost`, `part_lost`, `drive_changed`, `disabled`, `blew`, `lost`, a mount knocked out through
+  `StationDamage.mount_out`, `destroyed`) where the log says, so a listener sees the state as the rules left it at that point.
+  A direct write to a copy's field (a test, the console: `hp`, `state`, `alive`, `health`, the flags) goes through its setter
+  to the store (`DamageStore.quiet` keeps the replay's own writes off it). Bolts, rams, the console and every other
+  source land one call a hit through `Damageable.apply_hit` as before (beams and blasts in their batches, below and §22.4); the rules are op for op the GDScript ones, recorded before
+  the move (`tests/fixtures/parity/damage_rules.json`, `test_damage_rules_parity`, bit for bit).
+- **The beams' batch.** Each `Damageable` tells the store how a beam lands on it (`push_landing`, on setup, ready and every
+  change of its faction, hull, flags; `set_landing` from the capital, its rotors and the station: route plain, capital by its
+  piece's surface volumes' section slots and the rotor's pivot, or station by body). `ScsBeamRows.land` lands a tick's beam
+  hits in step order on the store, as the GDScript landing did hit by hit: a hull its side may hurt (friendly fire, hit by
+  anyone), god mode and invulnerable hulls taking the hit but no points, a capital on its volume's section and the part there, the
+  station by section and grid mount, a fighter's points on its silhouette zone; the point in the hit body's frame by the
+  engine's own maths (`v3::affine_inverse_xform`, bit for bit, `test_damage_store`), the turrets' attacker memory natively
+  (`note_attacker_pairs`), a disguised shooter's reveal. It hands back the writes coalesced by ledger (`DamageStore.take_writes`),
+  the events, and one `HitSummary` a damaged `Damageable` (`hits_landed`: every attacker in the order each first hit, their
+  factions, the last shooter, hits, damage and points removed, the last point, each hit's section slot, the zones; the fields
+  read the batch's columns when asked) instead of a `hit_taken` and a `damaged` a hit. The AI driver's attacker memory (the last
+  hit's shooter), `CarrierJumps` (the last enemy), `CapitalShip.section_hits`, the HUD zones (`Damageable.land_summary`,
+  `Station._on_hits_landed`) and the core's hull column (`SimCore`) read it; a rotor passes its summary to the hull's. A hit
+  that raises an event (a section's state, a part lost, the drive, a hulk, a blast, a kill, a reveal) ends the batch: GDScript
+  takes the writes, replays its events, emits the summaries and the kill's `destroyed` (a `HitInfo` as before), and the next
+  batch lands the rest, so a death blast lands before the next beam hit as it did. A hull with no landing, or a capital volume
+  with no section, is left to GDScript (`CapitalBeams._land_one`, the old path; `deferred` counts them, 0 in the recordings).
+  Tests read the beams' native hit log (`CapitalBeams.set_hit_log`, `hit_log`). Cost: see §22.6. Blasts land on the same
+  batch code (`landing::land_more` with `Ctx.blast`: friend or foe alike, no attacker memory, no reveal) from the blast batch,
+  §22.4 (M10-T76); `push_landing` also tells the store what a blast needs (`target_blast`: the key a capital's pieces share, the
+  body a push moves, the push's box area, the hit volumes), refreshed when the volumes change.
 
 ### 15.5 Hit detection
 
@@ -1687,7 +1777,7 @@ hit point (World-local) = t0 + v_t * dt * t + B * (a + t * (b - a))
 ### 15.7 Destruction
 
 `DestructionDirector` listens to every `Damageable.destroyed`. Raider: hide and disable it in the same tick, spawn
-an `Explosion` at its position with its velocity (scaled by `bounding_radius`), and `DebrisPool.burst` its chunks
+an explosion at its position with its velocity (scaled by `bounding_radius`), and `DebrisPool.burst` its chunks
 (from hardpoints `chunks[]`) at its pose: velocity = ship velocity + `w × r` + 4-15 m/s outward, spin up to
 90 °/s, an RNG seeded from the ship id and the tick (reproducible). The raider goes straight back to the pool;
 debris lives 8 s, shrinks to zero over 0.5 s and hides. Assets without `chunks[]` (the Starfury in M2) get the
@@ -1696,10 +1786,21 @@ after 3 s of sim time with a full hull, and `WaveDirector.on_player_respawned()`
 raiders re-target the player; maintainer decision).
 `kill` (console) bypasses god mode.
 
+**Pooled explosions (M10-T11, roadmap L10).** Every explosion (a death, a mine, a missile's or torpedo's warhead, a capital's
+break-up blasts) is a slot of the world's `ExplosionPool` (`World/Effects/ExplosionPool`, made on first use): 64 slots, drawn
+by two `MultiMeshInstance3D`s that share one sphere and one `explosion_fireball.gdshader` material (age and noise seed in each
+instance's custom data) and one quad and one `explosion_flash.gdshader` material (a camera-facing additive glow). An explosion
+builds no node, mesh or material: two draw calls for any number. Each slot owns one `LightEmitter`, made once, in the rig's
+competition for the light's 0.25 s. The physics tick moves the slots (drift and pull), `_process` ages them and draws them a
+tick behind between their last two places, as interpolated nodes are. A slot is free again at 1.5 s, when the fireball is
+gone (the sparks, fragments and gas are the `FxPool`'s and live on). With all 64 busy, the oldest gives its slot to the new
+one (`stolen`). The reduced effect is a slot with no light and the gas shell only. Mines keep their cap of 12 live
+explosions, counted by the pool's tag.
+
 **A Starfury dies where it was hit (M3-T28, Q28).** For a ship with the X-fighter damage layout (the player, the allies,
 the instructor) the director takes the killing `HitInfo.point` (`World`-local), puts it in the ship's frame with the
 transform it read before the ship left play, and `DamageZones.zone_for` names the part: the cabin or one of the four
-arms, which are the five chunks. The main `Explosion` (same size, light and sound as before) starts at that chunk's
+arms, which are the five chunks. The main explosion (same size, light and sound as before) starts at that chunk's
 `joint` (`hardpoints.json` `chunks[].joint`, `docs/assets-starfury.md`) and `DestructionDirector.last_blast_position`
 carries the place to `AudioDirector`. A console `kill` has no point: the blast is at the ship's centre and the order
 is drawn from the seed alone. A ram is a hit with its contact point. Raiders, buoys and shards break up as before.
@@ -1834,7 +1935,7 @@ with bad entries, still makes the profile invalid. The built-in data profiles ar
 | `waves` | WaveDirector (T09, M3-T16) | `scenario`, `index`, `name`, `state`, `next_in_s`, `alive`, `kills`, `player_kills`, `player_assists`, `losses` |
 | `hud` | Hud (T08) | `visible`, `lead_tof_s`, `lead_on_screen`, `prograde_on_screen`, `target_box` |
 | `controls` | ControlProfiles (T11) | `profile`, `profiles`, `unsaved` |
-| `audio` | AudioDirector (T12) | `sounds`, `voices_active`, `volume`, `master_peak_db`, `sfx_peak_db` (M8-T12) |
+| `audio` | AudioDirector (T12) | `sounds`, `voices_active`, `volume`, `master_peak_db`, `sfx_peak_db` (M8-T12), `tails_fading` (M10-T87) |
 
 | Command | Owner | Does |
 |---|---|---|
@@ -1912,6 +2013,7 @@ below are M3 tasks.
 | # | Decision | Rationale (short) |
 |---|---|---|
 | D30 | Factions come from `data/factions.json` (ids, names, symmetric relation pairs, a default). `Factions.relation` / `is_hostile` keep their signatures; the table is loaded lazily and can be swapped for tests and the console | M2's fixed rule was the seam (D25); callers do not change, and M12's factions are data |
+| D30a | A faction profile may carry `transponder` (M10-T02): the faction its ships broadcast until each one's first hostile act (a shot at, or a hit on, the player or a ship of that faction or its friends). `Targetable.transponder` holds it per ship, and `SimCore.set_disguise` gives it to the native core, whose row flags carry the broadcast faction index above bit 8 (`rows::seen_ix`). Everything that perceives a ship (the brains' contacts and relations, the nearest-hostile pick (a far capital's guns, beams and missiles too), the radar, the player's target list and HUD, `ContactScan`) reads the broadcast faction, except the ship's own faction, which sees it as it is; hits, friendly fire, mines and grids use the true faction. `Targetable.reveal` (from `Transponder.note_shot` / `note_hit`, or the console's `transponder`) ends the disguise for that ship's life; a pool acquire starts it again | The renegades are scary because they cannot be told from Earth Alliance ships at range; the close-range tells (red X, red engines) stay |
 | D31 | Friendly fire is `settings.friendly_fire` (default off, maintainer Q2; on since M7-T47, the maintainer's wish). AI ships always check their fire lane for friends before firing | The forgiving default suits wingmen crossing the player's line; the check keeps AI behaviour right with the setting on |
 | D32 | Ram damage from the ship's own velocity change: `hull_max × clamp((Δv - safe) / (lethal - safe))²` (Δv per ship; a 30 m/s head-on between equals is about 15 m/s each). Jolt contacts give Δv at ordinary speeds; at tunnelling speeds and for props without bodies, a swept test of each hit volume against each of the other's (exact for boxes and capsules) finds the hit, with the momentum split for both sides (fatal once that Δv reaches lethal) | Physical (the lighter ship suffers more), tunable per `ShipSpec`. At tunnelling speed (and always for props), hit volumes that overlap by 0.3 m or more always ram and a pass 0.3 m clear never does; below it, and for a shallower clip between two ships, Jolt's contacts decide |
 | D33 | Collision avoidance is a filter in `AiPilotDriver` on every brain's desired velocity (closest-approach maths against `Perception.contacts`), not a behaviour | Every AI ship, M2 brains included, avoids collisions whatever it is doing |
@@ -2010,7 +2112,7 @@ M3-T21: provider `lights` (`picked`, `candidates`, `active`, `cost_us`). M3-T25:
 Hull hits, rams, explosions and debris throw sparks and glowing fragments from `GPUParticles3D` (D8).
 `FxPool` (`World/Fx`) holds a fixed set of one-shot emitters per effect (`FxSpecs`: `hit` 12, `ram` 6, `explosion_sparks` 4,
 `explosion_fragments` 4, `explosion_gas` 4, `debris` 16), built once in `_ready` and restarted for each burst, so the particle node
-count never changes. `HitResolver`, `RamResolver`, `Explosion` (through `DestructionDirector`) and `DebrisPool` hold a reference
+count never changes. `HitResolver`, `RamResolver`, `ExplosionPool` (through `DestructionDirector`) and `DebrisPool` hold a reference
 (`fx`, set by `Main`) and call `FxPool.burst(effect, position, direction, velocity, duration)` in the physics tick.
 
 - **Newtonian.** The process materials (`assets/fx/fx_*.tres`) have zero gravity and zero damping (the damping guard test checks
@@ -2491,7 +2593,7 @@ assets/shaders/far_ship_dot.gdshader   the dot: the hull's angular size with a 1
 ```
 src/perf/standins/missile_standin.gd   MissileStandin (RefCounted): a missile's steering, proportional navigation, the launch
 src/perf/standins/beam_standin.gd      BeamStandin (Node3D under a capital): fires a 3 km hitscan beam as a one-tick projectile
-src/perf/standins/mine_standin.gd      MineStandin (Node3D): every mine of the battle as rows, the trigger cadence and the blast
+src/perf/standins/mine_standin.gd      (gone, M10-T15: `MineField`, section 22.9) every mine of the battle as rows
 src/weapons/projectile.gd              + `steering` (a guided projectile's hook), `fire_beam` (a beam's one tick)
 src/combat/hit_resolver.gd             + a beam is retired after the resolve that swept it
 ```
@@ -2514,7 +2616,7 @@ src/combat/hit_resolver.gd             + a beam is retired after the resolve tha
 - **Interceptors** now take candidates from the hit broad phase: once a tick the director gathers every projectile in flight but
   beams and asks the grid which lie within 1.5 km of each interceptor due (the interceptors as hulls of 1.5 km reach, the
   projectiles as points), then each interceptor shoots down the nearest hostile missile in reach, else the nearest hostile bolt.
-- **Mines** are rows in one `MineStandin` node (no node per mine, one `MultiMeshInstance3D` draws them): 50 m trigger, 100 m blast,
+- **Mines** (M4-T12; since M10-T15 the `MineField` of section 22.9, with T03's 60 m trigger and falloff blasts, where this note's flat numbers no longer hold) are rows in one node (no node per mine, one `MultiMeshInstance3D` draws them): 50 m trigger, 100 m blast,
   200 hull points. The layout lays the mix's mines (`max(100, N)`, every one) as small groups (M7-T65): each side's share in seeded
   groups of 4 to 8 (sizes adding up to the share), laid only in the fights inside the rock slab, where the fighters were measured
   to fight: 2.5 to 4.4 km out from a fight's centre along a side's direction, 700 m either way across it and 1 km below to 300 m
@@ -3277,6 +3379,10 @@ scripts/input_latency.gd         the input latency probe: a pad press on the fak
   tick for tick (rows, commands, hits, thinks; one thread and six) and the order of the results' application is the
   batch's order on the main thread, as before. The delay itself changes outcomes against today: the seeded references
   the Cycle log records are the delayed step's.
+- **A scene loaded again** (M10-T85 follow-up). Each `Main` starts at sim time 0 (`SimClock.reset`) and takes a `World3D` of its
+  own (`Main._fresh_world`, the old world's environments carried over): Jolt's results hang on the order its bodies were made in,
+  and a physics space reused by a second scene in the same process (the `scenario` command's reload, a test's second run) made
+  them in another order, so overlapping hulls pushed apart there came out differently. `test_scene_repeat` holds it.
 - **The catch-up cap.** `physics_max_steps_per_frame` (3; Godot's default is 8) caps the ticks a frame may run to catch
   up, so a tick slower than a frame lowers the simulation rate instead of the frame rate (refactor finding 15); applied
   live by `Main` beside the jitter fix. Measured at `battle` 500: 3 had the best 1 % low and p99 frame against 2 and 8
@@ -3371,8 +3477,8 @@ src/perf/standins/capital_standin.gd   park_for_tier, unpark_from_tier; the dire
   its row with it (`ShipPool.release`); a capital freed by the bench's `clear` loses its row at the next tick.
 - **A hulk's promotion** brings the body back as a hulk: `Ship.hulk` (its assist off for good; `set_hulk` clears its command),
   its pilot dropped, its trigger released, so it coasts under Jolt as it drifted in the tier; demoted again it goes back into a
-  row as a hulk. The pool clears `hulk` when it hands the ship out again. Today nothing disables a ship without destroying it, so this
-  is a row state and a test, not gameplay.
+  row as a hulk. The pool clears `hulk` when it hands the ship out again. Since M10-T10 a disabled capital goes in as a hulk row
+  (§22.5); no fighter is disabled without being destroyed yet.
 - **What a tier ship is not, in T21.** Not hittable (no sweep, no ram, no blast: T22), not drawn (T23: a dot from its row; its
   far dot leaves with its hidden body), not on the player's radar or targetable by the player (both read active markers; T23),
   not fuelled, not heard. It stays a wing member: `WingDirector` counts a tier-parked, undestroyed ship as in play, so a
@@ -3497,8 +3603,8 @@ src/combat/destruction_director.gd   a tier death where its row flew; every deat
 - **Deaths.** A tier ship destroyed goes through `DestructionDirector` as a near one does (released to the pool, its row
   with it, `ship_destroyed` and `raider_destroyed`), its pose read from its row (`TierDirector.row_pose`), with no explosion
   or debris (since T23 a far death is drawn by the explosion level of detail). Every pooled ship's or the player's killing hit carries the
-  death's blast (`HitInfo.blast_energy_j`, `blast_radius_m`, `blast_point`; placeholders until M12 sizes a blast by class and
-  cargo: 1e5 J a kilogram of hull, four bounding radii), for T23 and M12.
+  death's blast (`HitInfo.blast_energy_j`, `blast_radius_m`, `blast_point`), for T23; since M10-T09 sized by class and cargo
+  and landed on whatever is near, a tier row too (§22.4).
 - **Cost.** The tier's main-thread work (the integration, the cannons' tier pass, the landing; the far capitals' rolls and
   launches, with their share of the integration) is timed and its means since the bench window began are `tier.cost_us` and
   the bench summary's tier line, beside the tier thinks (count, most in a tick, their time on the step's clock): at `battle`
@@ -3760,7 +3866,9 @@ scripts/look_sheet.sh, look_sheet.gd  the look sheet: every shot and the compose
 - **The maps.** Colour: `Style.shade_panels`'s own lattice per part (`panel_lattice`, the same cells, lines and tint the splats and the
   painted mesh had, with the part's phase), an inset hatch in some cells, the markings in world space (a band round an axis, text from a
   4 by 6 stroke font stencilled on the side facing a direction, flat decals, soot round a nozzle's mouth) and seeded wear (chips of bare
-  metal along the sharp edges, streaks trailing aft from the panel lines, low-frequency grime), written sRGB. Normal: a height field of
+  metal along the sharp edges, streaks trailing aft from the panel lines, low-frequency grime; a style's `crease_band_m` adds a darker,
+  rougher band of that width along every sharp edge and every join between two parts, from its own `band_distance` buffer, the
+  Omega's, Q106), written sRGB. Normal: a height field of
   panel grooves and hatch bevels differentiated in texture space and scaled by the metres each texel spans (from the position buffer), in
   the texel's tangent frame with Godot's +Y up; a flat panel centre is (0.5, 0.5, 1). ORM: occlusion from a disk-to-point sum over
   surface samples of the whole hull (12 cm apart, within 0.7 m, every fourth texel and spread between), roughness from the material (rougher
@@ -4275,6 +4383,9 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
 - **Input.** Menus are UI and use Godot's `ui_*` actions; gameplay still never reads them. Godot 4.7's defaults put the D-pad and the
   left stick on `ui_up/down/left/right` but only keys on `ui_accept` and `ui_cancel`, so `project.godot` adds pad A and B to those two.
   `ControlProfile` covers `InputAdapter.ACTIONS` only, so applying a profile leaves every `ui_*` action alone (test).
+- **Held directions repeat (M10-T98).** `MenuRepeat` (pure) times the auto-repeat of a held `ui_up/down/left/right` (first move on
+  the press, 0.35 s delay, 0.1 s steps, 0.05 s after 1.5 s); `MenuFrame` feeds it from the events it sees (key, d-pad, left stick
+  alike), swallows OS echoes and stick jitter, and injects the repeats from `_process`, so every page in the frame gets them.
 - **Esc and Start.** In flight Esc is both `ui_cancel` and the `pause` action, so one press would go back twice. The pause menu's pages
   ignore the key (`MenuScreen.cancel_ignores_keys`); `Main` hands the pause edge (Start, Esc) to `PauseMenu.on_pause_action`, which
   opens the menu, goes back a page, or at the list resumes. B on the pad is `ui_cancel`: the page asks the frame to go back, and at
@@ -4289,6 +4400,20 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
   `title`, else the id made readable, and `briefing`). Civilian escort is the one shipped mission; with none the page says "No missions yet".
 - **Free flight.** `encounters` lives in `Game`'s request (true when any of free flight's three switches is on, M8-T28; `play` and boot keep it
   off); T17 (§18.12) added the setting and a fresh session seed for each menu start. Restart is `Game.restart()`: the request that started the run, else the scenario setting.
+- **Ship choice (M10-T98, Q116, Q122).** The Free flight page's first row, `Ship: <name>`, opens the ship list
+  (`ShipListScreen`): every ship in `FreeFlightShips.SHIPS` (a new ship is one line there) under its faction's name, the factions
+  in the line-up's order, civilians before military (`ShipListModel`, pure); up/down walk it, LB/RB and PageUp/PageDown jump a
+  page, Home/End go to the ends, A chooses, B keeps the old ship. A choice is kept in `free_flight_ship` (a saved id not in the
+  list flies the Starfury). The right panel (`ShipWireView.panel_content`) is the ship's name, its turning `ShipWireView` (the
+  target menu's `WirePreview`, so the same turn; an `ObjectivesPanel` line with a `view`) and the page's text: the chosen ship on
+  the Free flight page, the highlighted one in the list. The request carries
+  the hull (`make_request(..., ship)`, `Main.player_ship` over the scenario's `player.type`); respawns reset that hull. In free
+  flight only (`ShipSwapHost.offered_in`), the pause menu adds Change ship after Restart: the same `ShipListScreen`, opened on the
+  ship flying. Choosing a ship there (`ShipSwapHost.swap_to`, console `changeship`) keeps the setting and the request's ship (so Restart
+  flies it), takes the old hull out of the tree and frees it, builds the new one through `Main.build_player` at the same pose,
+  velocity and spin with a full hull, and turns the camera, HUD screens, World focus, flight reference, wing lead, destruction
+  and wave directors, sounds and the AI think rate to it; AI ships that had the old hull targeted select the new one on the next
+  running tick. Refused while dead or while an autopilot or launch holds the controls. Provider `ship_choice`.
 - **Loading.** Leaving the loading screen mid-load collects the threaded request; a failed load is collected too. `Game` refuses a scene
   it cannot build instead of failing on a null.
 - **Sky.** The front end's camera has the rig's far plane (50 km): the sky sphere is 20 km across and a default far plane clips the stars.
@@ -4462,12 +4587,13 @@ M4-T20's capital stand-ins rather than into `weapon_kernels.rs` and `weapon_rows
 ```
 data/factions.json               + narn, centauri, brakiri (hostile to raiders, neutral to everyone else; Q24)
 assets/ships/<civilian>.tres     a ShipSpec per hull: mass and inertia from its hardpoints, heavy and slow, no cannon
-src/game/ship_catalog.gd         the nine types, each its people's faction; CIVILIAN_TYPES, is_civilian (the role)
+src/game/ship_catalog.gd         the nine types, each its people's faction; civilian_types, is_civilian (the role), read from data/ships/catalogue.json (M10-T61)
 src/ship/cargo_pods.gd           CargoPods: the Bokmai's 0-3 pods (mass, inertia, Jolt shapes, hit volumes, far dot, debris)
 native/src/rows.rs               the role column (ROLE_COMBAT, ROLE_CIVILIAN), fed from SimCore.set_civilian, kept in the tier
 native/src/civilian.rs           the civilian flight: kin, shelter, group, alarm; engine-free, tests in civilian/tests.rs
 native/src/brain_behaviours.rs   the retreat runs the civilian flight for a civilian row; Field marks the fleeing civilians
-data/scenarios/civilian_showcase.json   all nine parked in view, a Bokmai with three pods and one with none
+data/scenarios/ship_showcase.json   the ship line-up beside Babylon 5 (M10-T64): every finalized hull parked and held still, a row per faction (alphabetical, civilians then military, T92)
+tests/fixtures/civilian_row.json     the old civilian showcase (civilians parked, they flee a raider) kept for test_civilian_ships.gd
 tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_balance.gd (GUT_SLOW)
 ```
 
@@ -4765,6 +4891,21 @@ latches for the player's selection until it changes. `Targetable.role` (ship, ci
 it is set anew (`mission:<serial>`, `route:NAV n`); `Hud.final_input` lets the director settle the frame's waypoint after
 the mission's part. `HudInput.waypoint_id` marks the waypoint's radar contact.
 
+**Subsystems (M10-T18, Q17; by kind since M10-T65, Q60).** Picking an identified capital on a ship ring opens a third ring
+instead of targeting it: WHOLE SHIP, then BRIDGE, REACTOR, ENGINES, LAUNCH BAYS, TURRETS, BEAM EMITTERS and MISSILES for the
+kinds it has (at most eight slices), each picked at once: a kind, never one part (ENGINES over "3 of 4 working"). A kind aims
+at its standing part nearest the pilot, picked again every read, so a lost part or a nearer one moves the aim; with none left the
+kind shows destroyed and the aim falls back to the whole ship. `CapitalSubsystems` (pure, `src/targeting/`) lists them from
+the ship's `CapitalDamage` (`list`, `parts_of`, `cycled`, `state_text`, `part_label`); `TargetMenu.subsystems_of` is the
+director's source (empty for an unidentified hull, so a disguised or far contact gives nothing away); `select` returns
+`subsystem` (a kind, "" for the whole ship). `TargetingController.subsystem_key` holds the kind and `subsystem_part` the part
+aimed at (cleared when the selection changes; `select_subsystem`, `cycle_subsystem`; `subsystem_next` on a long press of X
+(`HoldInteract`, only when no interaction or abort is on offer) or key 9 steps through kinds). `selected_readout()` then carries
+`subsystem` and `aim_offset`: the HUD's lead, the target box's subsystem line (kind with its count standing, the part aimed at,
+its state and points), its marker on the hull and the ship's auto-track all use `aim_position()`. A part sits at its mount, an
+engine's nozzle or a bay's mouth (else its section's box centre), with the rotating pieces at rest, so a turret on the drum is
+marked where it sits when the drum is at rest.
+
 **Cost.** Opening: 0.28 ms with 10 candidates, 2.56 ms with 304 (the list is most of it). Closed: nothing per tick.
 
 ### 18.20 The target preview as built (T43, Q44)
@@ -4992,7 +5133,7 @@ start it. A shot playing, no ship or the setting off leave the still frame.
 
 ```
 FrontEnd root list   New game | Load game (disabled, tooltip) | Free flight | Settings | Quit; show_pad = show_right = false
-NewGameSelect        missions of MissionCatalog, then SCENES (combat_sandbox, dogfight, instructor_route, civilian_showcase);
+NewGameSelect        missions of MissionCatalog, then SCENES (combat_sandbox, dogfight, instructor_route, ship_showcase);
                      scene text = "description" in data/scenarios/<id>.json; chosen -> mission or sandbox request
 MenuScreen           show_pad, show_right (the frame hides those panels); push_requested(page) (the frame pushes it)
 MenuFrame            _apply_layout(): panels per top page; right panel hidden -> Detail label under the list (detail_text())
@@ -5035,6 +5176,11 @@ manifest mesh.surfaces[].detail.low = { albedo, normal, orm }      settings.text
   keeps the frame it was drawn in and is transformed with the part, so placed, turned and mirrored copies need no second
   description. The baker asks it per texel for relief (into the normal map), seam cover (darker paint, rougher), and each
   plate's tone and roughness shift. A seam is 2.2 texels wide (`SEAM_TEXELS`), so it is as thin as each hull's atlas allows.
+- **The finish (M10 Q69, T73).** A layout is drawn at full size; the bake wears it at the style's shares
+  (`Style.seam_depth`, `seam_width`, `textures.worn_seams`): every groove that share as deep and as wide, ribs and paint-only
+  plating as drawn, and the generic grid's grooves, hatches and lines alike. A new style takes the Hyperion's finish by default
+  (`styles.SEAM_DEPTH_SHARE` 0.22, `SEAM_WIDTH_SHARE` 0.6, line darkness `SEAM_LINE_DARKNESS` 0.89); the hulls built before Q69
+  pin full shares (`styles.LEGACY_SEAMS`, and `LEGACY_LINE_DARKNESS` 0.55 where a style relied on the old default) until T74.
 - **Plating.** `Plates` cuts fields into rectangles by rounds of uneven splits (never under `min_m`), hashed from the seed:
   mixed sizes, no rows, no stagger. A plate's tone is a share of the paint's own value, so base colours stay T39's. Plating
   mirrors across the part's centre plane. `scatter` draws only a share of the plates, standing proud (hatches).
@@ -5093,6 +5239,15 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
 - **The re-rank (T28).** Four times a second the director asks the core for the ships near the listener and offers them
   until the cap is spent, so its work follows the ships in earshot, not the ships in play. The rows are the tick's, so a
   candidate's node is checked before it is offered. Without a core only the player's voices sound.
+- **Our own gun (M10-T87, Q82; approved by the maintainer's A/B).** `tools/procgen/assets/sfx_gun.py` makes the Starfury's
+  shot as noise shaped by level maps (`audio.spectral_noise`: 14 bands under 2 kHz, the top 2.5-11 kHz finer), a sparkle of
+  short sine grains and a faint ping, fitted with `tools/procgen/core/sound_match.py` (log-mel similarity, the top in the
+  middle, loudness envelope correlation, audible length) against the local reference clip. `sfx_combat` builds it as
+  `pulse_fire` and its family by `sfx_gun.WEAPONS`: `raider_fire` +3 semitones, `turret_fire`, `gun_light`, `gun_medium`,
+  `gun_railgun`, `gun_heavy` pitched down and lengthened; `interceptor_fire` is the old light turret pulse, kept for the
+  batteries. `GunSounds` maps a weapon to its shot (particle cannons, beams, missiles: none); `CapitalGuns.shot_fired` and the
+  grid's `StationGrid.SOUND_NAME` feed it. In play a ship's (a turret's, a grid mount's) next shot fades its last tail out in
+  40 ms (`ShotTails`; `AudioDirector.play_shot(..., owner)`), so each holds at most two voices; every shot is ±4 % off pitch.
 - **Culling (T37)** is §18.26.
 - **One loudness reference and the mix (M8-T12).** Every generated sound is written at -20 LUFS (BS.1770 K-weighting, 50 ms
   blocks every 12.5 ms, gated at -70 LUFS and 10 LU under; a loop read circularly), never above -1 dBFS:
@@ -5489,10 +5644,15 @@ At 1 000 km (GPU): the gate 23 draw calls, 145 fps (the display's cap), 379 MB; 
   300 m/s (`GateJump.RUN_IN_ENTRY_MAX_MPS`): a faster ship passes the point, turns and comes back round the arms as M7-T28's does,
   and the line-up's limit grows with the speed at the request (`GateJump.line_up_timeout_for`). The departure shot's keys come from
   the predicted arrival at the mouth (`GateAutopilot.predicted_arrival_s` flies the run-in's pacing from the ship's speed, no sooner
-  than the vortex opens; `departure_shot_keys` closes in 2 s before it); `gate.run_in_eta_s` shows it.
+  than the vortex opens; `departure_shot_keys` closes in 2 s before it); `gate.run_in_eta_s` shows it, `gate.shot_eta_s` the
+  prediction the takes are cut from once they start on the final run (Q135).
 - **Camera takes and the jump's beats (M8-T29, maintainer and a show-likeness review, 2026-11-19).** The jump is cut into short
   takes from pools in `data/jump/gate_shots.json` (`GateShotPool`, pure; `GateShotDirector`, the glue `JumpgateHost` drives):
-  approach takes until 3.5 s before the predicted arrival at the mouth (T18), mouth takes to the ring (a take tagged `entry` holds
+  approach takes from the run-in's straight final run (Q135, `GateAutopilot.on_final_run`: within 150 m of the axis, heading in,
+  the nose within 30 degrees of it and turning slower than 0.1 rad/s, since the run-in flies its nose on the burn; a run that never
+  straightens gets its takes 3.5 s out; before it, through the turn and the line-up, the pilot's free look, M10-T110, which the
+  first take must cut away from to a new angle, Q136; A there skips through the gate, `JumpgateHost.skip`) until 3.5 s
+  before the predicted arrival at the mouth (T18), mouth takes to the ring (a take tagged `entry` holds
   the entry, one tagged `before` never runs past it), then on the way back `arrival_open` takes (one tagged `after` waits 1.5 s for
   the blue vortex) and `arrival_out` takes from the moment the ship comes out of the ring until control returns. Each take is
   picked at random per jump (seeded, the session's sim time in the seed), never the same twice in a row, never the last jump's
@@ -5710,7 +5870,7 @@ velocity rebase is `World.auto_boost_speed_mps`, an export of `main.tscn`, not a
 - **The drive's recharge** (M8-T08, D83; `JumpDrive`, pure). Opening a point empties its opener's jump drive, and the ship
   opens no other until its class's recharge has passed: `JumpPointPool.open_for` / `open_with` refuse it until then
   (`refused_charging`). The recharge per class is data (`data/capitals/capitals.json`, `CapitalData.jump_recharge_s`: cruiser
-  60 s, destroyer 90 s, carrier 120 s, the raiders' strike carrier 240 s, the longest). A jumpgate is no pool's point and needs
+  60 s, destroyer 90 s, carrier and dreadnought 120 s, the raiders' strike carrier 240 s, the longest). A jumpgate is no pool's point and needs
   no drive: a ship leaves through it whatever its drive's state. A pooled carrier comes into a raid charged (the jump in is
   the one that empties it); one with no cradles (the cruiser stand-in) holds its course once its fighters are out, its
   arrival point let go to close by its timing, and opens its point out when the drive is ready.
@@ -5870,9 +6030,19 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
     Every other row's arithmetic is unchanged (parity recordings green); the surfaces travel with the rows into the AI job.
 - **Damage (Q5).** A hit's point in its piece's frame picks the damage section whose box holds it (`StationSections.section_at`);
   the section's health falls (`StationSections.SECTION_HEALTH`, 5 000 each since T07's fix round, first 20 000), the `DamageZones` layout `STATION` shows each section's
-  own share and `Silhouette.set_station_sections` draws them side on; `Station.section_lost` fires once per section. The hulls are
-  invulnerable: the station is never destroyed or disabled. Only the repair crew (`Station.repair_section`, §20.9) and
-  `station heal` give health back.
+  own share and `Silhouette.set_station_sections` draws them side on; `Station.section_lost` fires once per section. Only the
+  repair crew (`Station.repair_section`, §20.9) and `station heal` give health back.
+- **Babylon 5's damage (M10-T65, Q72).** The capitals' rules on the station (`StationDamage`, pure): both pieces' `Damageable`s
+  share one hull (`Station.hull`, the sections' points together, 55 000) and route their hits by what they strike. The nearest
+  live grid mount within its radius (`GridMountHealth.nearest`) or the `command` (bridge) or `reactor` section takes the full
+  damage and the hull half; any other hit lowers its section and the hull; a lost section's hits go to the hull. The reactor at
+  0 or the hull at 0 destroys the station (`Station.station_destroyed`; the destruction director draws and sets off its blast,
+  `station_damage.babylon5.blast`; the wreck stays, no break-up yet), and a mission that needs it (`MissionApi.needs_station`,
+  default true) ends lost ("station destroyed"). The command section at 0, the reactor at or below 10 % (Q78) or the hull below
+  10 % leaves a hulk. With no power (`Station.has_power`) its grid stays off (`StationGrid.set_powered`), its lights, bay and grid
+  lamps and hull glow go out, and launches, docking and civilian traffic refuse; a docking under way aborts at once (Q78: a ship
+  on its way in is its pilot's again, one inside is let out off the bow, a civilian coming in turns away). No mission flag protects it. Section kinds and the blast row are in
+  `data/capitals/capitals.json` `station_damage`.
 - **Marker.** `BABYLON 5`, `earth_alliance`, kind `PROP`, broadcasting to 1 000 km (the AI hears it, M3-T17).
 - **Cost.** Jolt's physics stage with a fighter in the tunnel, along the spine and along the drum: +11 to +31 us a tick on a quiet
   machine (one and six core threads), +43 to +91 us under load (`test_station_jolt_cost`, slow); T05's 192 shapes a piece stand.
@@ -6015,6 +6185,10 @@ src/world/grid_mount_health.gd   GridMountHealth: each mount's own health, worn 
 assets/weapons/grid_*.tres       the light pulse turret, the heavy cannon and the interceptor battery
 ```
 
+The batteries' model (incoming fire, choice, barrels, cover, the pulse sweep) is shared with the capitals' interceptors since
+M10-T13 (`intercept_kernels.rs`, §22.8); `grid_kernels` wraps it with the grid's relations and guarded set, and the grid takes
+the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
+
 - **Kinds on the turret rows.** `Mounts.kind` (and `PickMount.kind`) is `grid_kernels::MOUNT_*`: 0 a ship's turret (§18.10,
   unchanged), 1 light pulse, 2 heavy cannon, 3 interceptor battery. `add_turret` mounts kind 0; `add_grid_mount(..., kind)` the
   grid's. A grid mount binds to a big hull's body (the station's frame or drum row: a live hull, not a rigid body); its shot
@@ -6134,6 +6308,14 @@ src/targeting/targetable.gd      + SPEAKS_FOR: a body whose shots are answered a
 src/world/docking_plan.gd        DockingPlan (pure): the main docking bay's lane in and out, the freighter's lane
 src/world/station_traffic.gd     StationTraffic (Main's child): dock, undock, freighter, raid, scramble, the run (M7-T56);
                                  command and provider `traffic`
+src/world/liner_traffic.gd       LinerTraffic (StationTraffic's, M10-T53): the Asimov liners' visits and their shuttles' trips
+src/world/liner_visit.gd         LinerVisit: one liner's record (phase, stay, its shuttles' legs and trips) and console line
+src/world/liner_schedule.gd      LinerSchedule (pure): the seeded waits, pairs, stays and names of the liners' visits
+src/world/station_call.gd        StationCall (pure, M10-T101): how a hull calls (docking bay, cargo bay, standoff); cargo state
+src/world/standoff_area.gd       StandoffArea (pure, M10-T101): where oversize hulls hold station (the liners' spots)
+src/world/cargo_load_time.gd     CargoLoadTime (pure, M10-T101): a load's time, the cargo pods' own job run off screen
+src/world/cargo_bay_host.gd      CargoBayHost (Main's child, M10-T101): the player's cargo visit (start, autopilot, pods, abort); `cargo`
+src/world/cargo_visit.gd         CargoVisit (pure, M10-T101 Q127): a cargo visit's stages and work clock, the back-in command
 src/world/station_airlock.gd     StationAirlock (M7-T25): the docking bay's inner doors in play, the void's bounds (holds, M7-T62)
 src/world/airlock_doors.gd       AirlockDoors (pure): how far open, opening while any ship asks; AirlockLeaves slides the props
 src/ship/ship.gd                 + inside_station (M7-T62): SimCore.set_sheltered, native FLAG_SHELTERED
@@ -6254,7 +6436,41 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   it, in the tunnel or in the void, docking or undocking. A ship sent on after a lane gets a new route
   that starts at its first waypoint (`BehaviourFollowPath.attach` resets on a different route, `AiPilot` restarts the native
   slot): before M7-T56 a departing ship took its lane's end for its departure route's and was let go 5 km out.
-- **Cargo carried to the cargo bay (T30, maintainer 2026-11-14; the carriers are cargo pods since T34, below).** Any of the five Saturns (`DockingPlan.FREIGHTER_TYPES`;
+- **Liners (M10-T53, Q85; `LinerTraffic`, numbers in `data/station/traffic.json` `liner`).** An Asimov liner's call is a
+  `LinerVisit` (liner_visit.gd) that `StationTraffic` steps with its own ships: phases `gate`, `inbound`, `holding`, `outbound`.
+  - **The liner** is a `CapitalShip` built when the gate's arrival vortex is open (`Jumpgate.request_arrival`,
+    `bring_through`), out of the low-attention tier for its visit and flown by its helm's orders (`CapitalShip.set_course`),
+    which `LinerTraffic` gives twice a second: at traffic cruise (120 m/s) toward its **standoff spot**, slowing by
+    `sqrt(2 a d)` with `brake_mps2` 0.2 (the hull's retros give 0.3), its bow turned at the docking bay's waiting points for
+    the last 600 m, then holding there. The two spots are 2.5 km to the gate's side of the docking lane, 1.5 km above and below
+    its axis and 3 km out from the mouth (station frame `[2500, +-1500, -6500]`): off the sphere, between the run's two sides
+    and clear of both lanes. About 11.5 min from the gate to the spot. Leaving, it flies to a point 6 km out on the gate's
+    axis and on through (`Jumpgate.send_departure`; the vortex opens for it as for any departure); one the vortex did not
+    take (an arrival had the gate) is let go 1.5 km past it. A pair comes out of the gate one at a time (3 km apart) and
+    leaves 8 km apart, and no liner comes out while another flies out toward the gate (the two ways share its axis).
+  - **The shuttles** are the hangar's own two (`CapitalHangar`, its `auto` off: `launch`, `recall`). Let go ahead of the bay
+    a craft gets a `civilian` pilot (`AiPilotDriver.brain`) and joins the docking bay's queue as any docking ship
+    (`StationTraffic.adopt_docking`: a waiting point, the lane in its turn, fighters first). Behind the shut inner doors it is
+    not released but kept inside (`shuttle_inside`: no collision, clamped, `inside_station`, held 400 m behind the void in the
+    hull, where no ship in the void meets it) for `inside_s`, then sent out as an undocking ship (`send_out`) once the bay is
+    free; at its lane's end `StationTraffic._leave` hands it back (`take_home`): a route to a point 500 m ahead of the liner's
+    bow, where the hangar takes it in (its entry stays on the traffic's list as kind `shuttle` until then). Two trips each
+    (unload, load), `aboard_s` between them; no trip starts once the stay is over, while Control shelters the civilians or
+    while the station has no power. Both shuttles' two trips take about 19 min, so a stay at the short end of its range
+    runs on until they are home.
+  - **The schedule** (`LinerSchedule`, pure: hashes of the session seed and the visit's index) runs on the traffic's clock
+    while the run is on: the first visit 2 to 15 min in, the next 10 to 30 min (20 on average) after the last liner of a
+    visit left its spot, none while a liner is at the station or on its way in; one visit in ten brings two, never more
+    (`MAX_AT_ONCE`, the console included), each with its own spot and name (`data/ships/names.json`, so liveries and bar
+    counts vary); a stay is 15 to 30 min at the spot.
+  - A liner disabled or destroyed ends its visit where it is, and its shuttles out leave through the gate as civilians.
+    A liner is placed with its hangar empty and stocked on its first look, each launch taking a free shuttle from the pool
+    (`Main.ensure_free`): a hangar placed stocked builds its craft into the pool anew, two more ships every visit.
+    Cost: `LinerTraffic`'s own tick is 3 to 6 us with a liner in play (`traffic.liner_mean_us`), nothing with none; the
+    liner and its shuttles fly on the native rows as any capital and pooled ship.
+  - Console: `traffic liner [near|show] [stay_s]`; state in `traffic.liners`. Tests: `tests/unit/test_liner_schedule.gd`,
+    `tests/integration/test_liner_traffic.gd`, `test_liner_visit.gd` (slow: a whole visit, gate to gate).
+- **Cargo carried to the cargo bay (T30, maintainer 2026-11-14; the carriers are cargo pods since T34, below).** Any of the five Saturns (`DockingPlan.freighter_types()`;
   the traffic draws hull and unloading or loading from the session seed) holds at the cargo bay while the station's bots carry its
   cargo between it and the bay's back wall; nothing flies by itself.
   - **Cargo** is the break-up chunks named `pod*` and `tank*` (`FreighterCargo.is_cargo`): a Saturn 3's three pods, a Saturn 4's
@@ -6331,8 +6547,9 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   navigation target is drawn as a diamond round its box in the NAVIGATION colour (`HudFrame.target_nav`), not corner brackets;
   the radar's dots keep their faction colours.
 - **The interaction.** `Targetable.interaction` holds a `TargetInteraction` (`kind`, `label`, an `offered` and an `action`
-  Callable); with no action it is a placeholder whose `run()` answers `not available`. The bays carry `dock` and `cargo`
-  placeholders for the missions to fill (docking, loading, unloading). The gate's is the player's jump: `Main` gives each
+  Callable); with no action it is a placeholder whose `run()` answers `not available`. The docking bay's `dock` docks the player
+  (M8-T06), the cargo bay's `cargo` starts a cargo vessel's cargo visit (M10-T101, below); an interaction's `hold_s` above 0 replaces
+  the settings' 2 s hold (`InteractionHost.hold_s()`, which `Main` gives `HoldInteract` each tick). The gate's is the player's jump: `Main` gives each
   placed gate one offered while it is targeted and no jump runs, whose action is `JumpgateHost.start_jump(gate)`.
 - **Reach (maintainer: no button prompt out of range).** Each interaction has a reach (`TargetInteraction.range_m`): the gate's
   request range (`GateJumpRequest.range_m()`, 2 km, M7-T28), each bay `Station.BAY_REACH_M` (2 km). Out of reach nothing is
@@ -6372,6 +6589,40 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
 - **Console.** Provider and command `interact` (`status`, `run` as a completed hold, `hold [s]`: X held that long through
   `InputAdapter.console_hold_s`, for scripts and captures). Tests: `test_hold_interact`, `test_nav_interaction`,
   `test_nav_targets`, `test_gate_jump`, `test_jumpgate_in_play` (the jump now takes a 2 s hold).
+- **How a hull calls at the station (M10-T101, Q122, Q124; `StationCall`, pure).** Cargo vessels (the catalogue's `docking:
+  cargo_bay` Saturns plus `StationCall.EXTRA_CARGO_TYPES`, the Brakiri Bokmai) never dock; hulls that fit (`DockingBayFit`) dock
+  in the main docking bay; every other oversize hull (the Asimov) holds station in the `StandoffArea` and sends shuttles of its
+  faction to the docking bay. The rule is by hull, so it holds for the player in any hull and for the traffic alike.
+  - **Cargo (`CargoBayHost`, Main's child; `CargoVisit`, pure; Q127 replaced Q124's hold for the whole load).** It fills the cargo
+    bay's `cargo` interaction: offered only while the player flies a cargo vessel (other hulls get no prompt), the bay's 2 km reach
+    as any bay, the docking request's short hold (the settings' 2 s). The hold starts a visit, mirroring docking: the controls are
+    held (`Main.controls_locked`), assist on, and the autopilot (`Main` takes `step_player`'s command after the docking ones)
+    flies the ship round the docking director's keep-out boxes (`DockKeepOut`) toward the freighters' turning point 700 m out on
+    the cargo lane (`DockingPlan.TURN_SHORT_M`), and from within 150 m of it, slow, backs it in to the hold point stern first as
+    the traffic's Saturns come in (`CargoVisit.back_in`: nose held away from the bay, turned before it moves, the lane speed its
+    brakes allow up to the freighters' 20 m/s, a pull onto the lane no faster than its side thrusters can stop it, so a weak
+    Saturn does not swing across the lane); a ship already on the lane backs straight in. At the hold point, at rest, the station's
+    cargo pods work it as they work a traffic freighter of its hull (`FreighterCargo.attach` and `start`: the same
+    `CargoFerryJob`) while the autopilot holds it there; the work's time is `CargoLoadTime` (the pods' job run off screen at 10 Hz,
+    within half a percent of 60 Hz; a Saturn 4 about 5 min, a Saturn 8 about 10; the Bokmai, with no blocks of its own, waits the
+    Saturn 3's time alone), and the visit ends when the pods are done (`cargo time` makes it a fixed time for drives and tests).
+    Done, the ship's cargo state flips (`StationCall.is_loaded` / `set_loaded`, a meta on the ship: empty at first; the hook for
+    missions), an unloaded Saturn keeps the hull without its cargo blocks (a traffic freighter's look), and the controls come back
+    at rest at the hold point (handed back in place; the pilot leaves). The HUD's status line shows the stage, then the work's
+    percent and time left, above `AutopilotAbort`'s prompt; its answer line says how it ended. **Abort:** `AutopilotAbort` offers
+    `cargo` at every stage, the same 1 s hold of X / Tab / Mouse 4 as a docking's abort: the pods still out go home, the cargo state
+    and the look stay as they came, the controls come back at once with the ship's velocity. Under the autopilot the ship cannot
+    leave the reach, so no reach check runs during a visit; a respawn or a change of ship ends it as an abort. The cargo lane is
+    one ship's: a visit is refused while a traffic freighter is on the lane or the `pods cargo` scene holds the bay, and while a
+    visit runs the run starts no freighter and one arriving waits at its lane's start (`StationTraffic.freighter_at_cargo_bay`,
+    `CargoBayHost.holds_bay`).
+  - **Standoff (`StandoffArea`).** The AI liners' two spots (`traffic.json` `liner.spots`, 3 km forward of the mouth, 2.5 km to
+    the side, 1.5 km above and below the axis), each with `standoff_room_m` (600 m, an Asimov's length) round it; `LinerTraffic`
+    takes its spots from it. Tested clear of the docking lane and its queue, the yield slots, the fighters' entry and waiting
+    points, the cargo lane and T100's oversize free-flight start. The AI liner's shuttle ferry is T53's; the player's own
+    (a flyable capital's hangar ferrying to the bay) waits for flyable capitals.
+  - Console: provider and command `cargo` (`park [m]`, `start`, `abort`, `load`, `unload`, `time [s]`). Tests:
+    `test_station_call`, `test_cargo_visit`, `test_standoff_area`, `test_cargo_bay`.
 
 ### 20.6 The station's surfaces: texel tiers, the hull material and the two texture sets (T24)
 
@@ -6651,6 +6902,27 @@ This chapter holds the parts that are new systems; the rest went into the sectio
 - **Shot lengths (maintainer, 2026-11-19):** every cinematic camera angle lasts 1 s to under 3 s, up to 5 s for a take flagged
   `feature`; the launch, gate and docking pools never repeat a take back to back (`ShotPool`, `ShotSequencer`;
   `test_cinematic_shot_lengths` reads every shot in the data).
+- **No same angle after a cut (maintainer, 2026-12-03):** a cut never lands on the same or nearly the same camera angle as
+  the shot before it, even from a different take: consecutive shots differ clearly in camera position and direction. Applies to
+  every cinematic sequence (launches, docking, gates, missions). **The margin** (`src/camera/cut_angle.gd`, M10-T100): the view
+  turns at least 30 degrees (`TURN_DEG`) **and** the camera moves at least half the nearer camera's distance to the subject
+  (`MOVE_SHARE`, about 30 degrees round it), the subject being the ship when it is in the new view's picture, else the point the
+  view aims at. So a pull-back along the same line, a turn on the spot and a few degrees round the ship are all the same angle.
+  Each picker places a candidate take's opening pose against the camera on screen and plays only one on a new angle, across stage
+  boundaries too (a cut from the pilot's own camera in free flight is exempt: it is no shot; from the free camera under an
+  autopilot it is not, Q136: `CameraRig.view_before_cut`, measured where the pilot has turned it); the rule gives way only
+  when no take of the stage
+  (the gate: of the slice) keeps it, and it outranks the clearance test: `ShotSequencer` (docking), `GateShotDirector` (run-in, arrival, hold; the arrival
+  side's first take is another place and exempt) and `LaunchDirector` (another variant of the cut's phase, a filler on a new
+  angle first). `CameraRig.cuts` (`CutLog`) logs every cut with the views either side (`set camera.cut_log true` prints them,
+  `set camera.cut_frames <dir>` saves the frames either side for review sheets); `test_shot_sequencer` (the margin, a toy pool's
+  refusal, docking on a stand-in lane over many seeds), `test_gate_shots` (eight jumps), `test_launch_bay` (four seeded launches)
+  and `test_docking` assert no logged cut is within it.
+- **No camera in the inner void (maintainer, 2026-12-03):** no cinematic camera ever stands in the void behind the docking bay's
+  inner doors, the hidden space where ships are loaded and unloaded. `BayVoid.take_enters` checks a take's camera over its length
+  (the ship flying on) against `StationAirlock.holds`; the docking director sets it as `ShotSequencer.barred`, a rule no fallback
+  relaxes; while the ship is in the void the takes film the bay from outside or the doors from the tunnel. `test_no_camera_in_void`
+  checks every pool (docking, departure, Cobra launch) and cut sequences on a stand-in lane, `test_launch_by_hull` every frame.
 - §21.4 has the measurements (T16).
 
 ### 21.1 Docking for repair and relaunch (D82, T06)
@@ -6658,7 +6930,10 @@ This chapter holds the parts that are new systems; the rest went into the sectio
 ```
 src/world/docking_director.gd    DockingDirector (Main's child, priority -44): the visits, the bay's `dock` interaction, the
                                  player's autopilot, the wingmen's docking pilot, repair, relaunch; command and provider `dock`
-src/world/dock_visit.gd          DockVisit (pure): one ship's visit as a state (approach, lane, inside, repair, relaunch, launching)
+src/world/dock_visit.gd          DockVisit (pure): one ship's visit as a state (approach, lane, inside, repair, relaunch, launching,
+                                 undock: out by the docking bay, M10-T100)
+src/world/docking_bay_fit.gd     DockingBayFit (pure, M10-T100): the bay's size rule per hull and how each hull launches
+src/world/docking_bay_launch.gd  DockingBayLaunch (pure, M10-T100): the start in the void, the hand-over point, the oversize start
 src/world/dock_autopilot.gd      DockAutopilot (pure): the approach to the lane and the flight along it, one FlightCommand a tick
 src/world/dock_keep_out.gd       DockKeepOut (pure): the station's solids near the bay as boxes, the next clear point toward the lane
 src/world/dock_repair.gd         DockRepair (pure): the time in the bay from the hull, charge and reaction mass missing
@@ -6702,9 +6977,25 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
 - **Relaunch.** The ship is given back its layers and handed to `LaunchDirector`: `launch_player(wing, door, false)` for the
   player (the launch's own camera, skip, hand-off and burn), `launch_ships` for a wingman; the arm in `relaunch`, else the next
   arm that is not launching, tried every `retry_s`; after `give_up_s` the ship is put off the bow at rest instead.
+- **By hull (M10-T100, Q122).** Only Starfuries and Thunderbolts (the catalogue's `wing` hulls) relaunch from a Cobra bay. Any
+  other hull leaves by the docking bay (`UNDOCK`): it lies in the void nose out, wholly behind the inner doors
+  (`DockingBayLaunch.start_pose`), waits while the tunnel is taken (it claims the bay meanwhile, so the traffic starts nothing),
+  asks the doors open, flies the lane out at `inner_mps` then `lane_mps` turning with the drum while any of it is in the mouth,
+  lets the doors go once its stern is past them and is handed back 300 m out. **Size rule** (`DockingBayFit`, the one source):
+  a hull's collision shapes seen from ahead, lying level, stay 2 m inside the manifest's `main_docking_bay_opening` (folded
+  for a craft that folds for the station) and it lies wholly in the void with 10 m to spare at each end; a hull that fits only
+  level (the Sentri, the Panama) is rolled to the drum's top or bottom, never its sides; a bigger hull (the Saturns, the Bokmai)
+  may not dock: the bay's dock interaction and Control's repair offer are not offered to it, so nothing shows on the HUD (Q124:
+  an expected case, not an error); `dock player` still answers why (`player_refusal`). A long hull stops deep enough for the
+  doors to shut behind it (`stop_depth`). **Free flight** from the front end (`Main.start_by_hull`) starts, and respawns, with
+  the hull's launch (`Main.start_with_hull_launch`): a Cobra bay (the `relaunch` arm, no wingmen), the docking bay, or off the
+  docking sphere for an oversize hull (`docking.json` `outside_start`: 1.5 km off the mouth, 1.2 km aside, 300 m toward the
+  spine, nose on the mouth, clear of the lanes and waiting points). The pause menu's change of ship stays in place.
 - **Camera and skip.** T06's three fixed shots (`dock_approach`, `dock_entry`, `dock_wait`) were replaced by T31's takes (the
   last bullet of this section). `Main`'s shot skip (A or Start) calls `skip`: to the bay,
-  then to the end of the repair, then the launch's own skip. A visit that has not reached the bay in `timeout_s` jumps there too.
+  then to the end of the repair, then the launch's own skip. With no shot on screen (the way to the lane, the way out past the
+  mouth) A alone does the same (Q136, `skip_offered`); Start pauses there.
+  A visit that has not reached the bay in `timeout_s` jumps there too.
 - **Cancel.** `dock cancel` (and a respawn, whatever the state) ends a visit; from the console only while the ship is outside
   the inner doors.
 - **Home docks (maintainer, 2026-11-18).** Every fighter docks only at its own home: `Combatant.home` is a dock's id, a
@@ -6757,13 +7048,23 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
 - **Camera variety and the roll match (M8-T31, maintainer and a show-likeness review, 2026-11-19).** The player's docking is cut
   into short takes from `data/station/docking_shots.json` by the shared `ShotPool` and `ShotSequencer` (`src/camera/`: stages that
   last as long as the action, each take held to its longest, a new stage once the take on screen has had its second, a feature
-  take its 2.5 s; seeded per visit, never the same take twice in a row, never the last visit's opening): `approach`, `lane`, `roll`,
-  `entry`, `wait`. A take must keep its camera 12 m off the station's hull with the ship in sight (`_take_clear`, physics
+  take its 2.5 s; seeded per visit, never the same take twice in a row, never the last visit's opening): `lane`, `roll`,
+  `entry`, `wait`. They start as the ship takes the lane (Q135: the autopilot's jog to it is the pilot's free look, M10-T110; the
+  `approach` takes went), and stop again if it is pushed off the lane. A take must keep its camera 12 m off the station's hull
+  with the ship in sight (`_take_clear`, physics
   queries per pick); the actors are `player`, `bay` (the mouth, station frame) and `drum` (the mouth turning with the drum). The
   Fury carries the shared `CinematicKeyLight`; `stop_shots()` aborts the takes in one call. The autopilot holds the Fury 300 m
   short of the mouth (`ROLL_GATE_M`) and only there turns it with the drum: `DockAutopilot.roll_with` feeds the drum's turn forward
   about the nose and rolls it onto the nearest of the bay's four square sides at no more than 0.4 rad/s, so the match is seen; it
   goes on in once `rolls_with` has held for 0.5 s and it has waited at least 3.5 s, and keeps turning with the drum down the tunnel.
+- **The departure's shots (M10-T100, Q124).** A hull that leaves by the docking bay (`UNDOCK`: free flight's start, or a relaunch
+  after docking) is filmed from the same pool and sequencer in two more stages: `undock` while it lies in the void and comes
+  up to the opening inner doors (the doors from the tunnel, the sphere from outside: no camera in the void, §21), `exit` once its
+  origin is past the doors' plane, until its stern is out of the mouth. There, once the take on screen has had its second
+  (`ShotSequencer.take_held`), `stop_shots()` gives the camera to the pilot's free look, aimed out along the lane, until the
+  hand-over 300 m out (Q135; the `away` takes went); the shot skip (A or Start) jumps to the hand-over as before (`skip`,
+  `_undock_done`). The new-angle rule holds across them (§21, "No same angle after a cut"):
+  `test_shot_sequencer` flies them on its stand-in lane over many seeds, `test_launch_by_hull` checks four departures' logged cuts.
 
 ### 21.2 Flights of three and the hold-fire orders (D85, T19)
 
@@ -6866,7 +7167,8 @@ src/mission/trigger_fact.gd           TriggerFact (`TriggerSpec.fact`, JSON kind
   `gate_point(ahead_m)`; `gather(names, at)` (in a skipped step only: where flying the step would have left those ships);
   `fact(name)` with `TriggerSpec.fact`; `when(trigger, action)` (an action run once when its trigger first holds, while the
   steps go on: Control's docking offer, a launch asked again while the arm is busy); `note` / `noted`; `checkpoint(step, label)`;
-  `debrief_line(text)`; `award_rank(rank)`; `own_dock_offer()`.
+  `debrief_line(text)`; `award_rank(rank)`; `own_dock_offer()`; `dock_at(craft, ship, collar)` and `undock(craft)` (M10-T53:
+  an AI craft to a ship's docking collar and off it again, §22.12).
 - **Two ships until the alarm (M8-T33).** `m.pilot(ship, profile)` gives an AI ship another pilot (`MissionStage` keeps
   the one it had and `m.pilot(ship)` gives it back); `m.join_flight(ship)` and `m.leave_flight(ship)` put it in the player's
   flight and take it out. The instructor joins the flight for the launch (the squadron launch with one flight carries the
@@ -6940,3 +7242,988 @@ src/mission/control_hint_text.gd      ControlHintText: the live pad and keyboard
 - `scripts/release_smoke.sh` runs the binary headless with `--console-strict`, plays the tutorial's opening (`SMOKE_SCENARIO` for another scenario) for 600 ticks and quits: exit 0,
   no `ERROR:` lines. It is not part of `run_tests.sh` (it needs the build). The bench writes to `user://reports` in an export
   (T14, `BenchPaths`).
+
+## 22. Factions and capital ships (M10)
+
+M10 as it is built (tasks in `docs/milestones/m10-factions-and-capital-ships.md`, design D12.1 to D12.11 there). Each part goes in
+here when its task lands; until then the milestone file's design section is the plan.
+
+### 22.1 The capital asset framework (D12.1; T05)
+
+```
+tools/procgen/parts/capital.py           Module: a part, its convex collision shapes and its hardpoints in one frame; twins, mounts
+tools/procgen/parts/capital_*.py         the library: hull, weapons, bays, engines, fittings (rotating sections, antennae, lamps)
+tools/procgen/styles/capital.py          CapitalStyle: a faction's paint and its skin (PanelMosaic, HexGrid for Q45, Seamless for Q46)
+tools/procgen/core/capital.py            Section, PieceSpec, CapitalSpec; problems (the checks); build (the writer)
+tools/procgen/core/budgets.py            the class budgets (Q38): triangles, and a texture set's memory at high and at low
+tools/procgen/assets/capital_test_cruiser.py   the test hull, for T07 and as the worked example
+scripts/class_budget_probe.sh            the GPU test behind the budgets (a fleet of stand-in hulls at their ceilings)
+```
+
+- **One generator per hull, composed of modules.** A library part returns a `Module`, so a turret's mesh, its collision and its
+  mount move together and cannot disagree; the generator places modules, names each one's damage section and hands a
+  `CapitalSpec` to `capital.build`. Starboard modules and `..._r` sections get their port twins. Organic bodies (T06) join as
+  modules through `capital.module`.
+- **Sections are whole modules** (`manifest.sections[]`: kind, hull share, hardpoints held, blast energy for a reactor, magazine or
+  fuel section). So a section's break-up chunk is cut on its modules' boundaries from its piece's mesh, and its collision is one
+  entry of `manifest.collision.pieces` from M7's builder (§20.7): a chunk keeps its collision, and a hit names its section.
+- **Pieces** as the station's (§20.7): the hull, and one piece per rotating section with a pivot, an axis and a spin, its mesh and
+  collision in its own frame (the game turns it as an `AnimatableBody3D`, T07). `manifest.mesh` is the hull piece's, so
+  `MeshAssets.for_asset` and `RenderPiece` draw a capital with no new code.
+- **Two texel tiers** (M7's D72): a piece's own atlas for paint, frames and plating, and one shared 16 m tile laid triplanar in
+  the mesh's space (`world_detail`, `MeshAssets.apply_world_detail`), so a 1 to 3 km hull reads from 50 m.
+- **Two texture sets** (Q38): high at the atlas's size; low one mip level down (every map half as wide, the glow map too, and the
+  major seams alone), about a quarter of the memory. A set names the maps it replaces and `MeshAssets.map_file` picks by
+  `settings.texture_detail`; the standard hull material now takes the glow map from the set as well.
+- **Hardpoints** (`hardpoints.json`): the ships' contract, plus `weapons` (turret, beam, interceptor, missile, mine), `bays` (a
+  craft's start pose and way out), `engines` (thrust direction and share), `rotors` and `lights`, each naming its section, so a
+  section lost takes what it holds (D12.5).
+- **Budgets by class** (fighter, small craft, cruiser, capital, dreadnought): triangles and both texture sets' memory, in
+  `docs/assets-capital.md` ("Class budgets"), which the Python tests read. On the RX 6950 XT a fleet of 96 hulls at their ceilings
+  drew in 0.6 to 0.8 ms of GPU time at 1920x1080 (1.9 ms with no level of detail, 4.5 million triangles) and held 1.1 GB of
+  textures at high: texture memory binds, not triangles.
+- The contract in full, the test hull and the GPU test's numbers are in `docs/assets-capital.md` ("Capital framework", "Class
+  budgets"). Tests: `test_capital_parts`, `test_capital_style`, `test_capital_framework`, `test_budgets`,
+  `test_capital_test_cruiser` (Python); `test_capital_framework_asset.gd` (the hull loads, both sets).
+
+### 22.2 Capital ships in the game (D12.4; T07)
+
+```
+src/capital/capital_body.gd        CapitalBody (RigidBody3D): what every capital shares (no damping, Targetable, Damageable, side,
+                                   jump drive, tier hand-over); CapitalStandin (bench, until T45) and CapitalShip extend it
+src/capital/capital_ship.gd        CapitalShip: a catalogue capital built from its spec and manifest (T05's framework)
+src/capital/capital_rotor.gd       CapitalRotor (AnimatableBody3D): one rotating section, turned about its pivot each tick
+src/capital/capital_flight.gd      CapitalFlight (World child, priority -1): every capital through ScsFlightStep in one call
+native/src/capital_helm.rs         the helm (M10-T16, Q70; T07's GDScript CapitalHelm before): heading, velocity and top to a command (§22.10)
+src/capital/capital_propulsion.gd  CapitalPropulsion, pure: the engines as the step's nozzles; the gravitic flight spec (Q51)
+src/capital/capital_sections.gd    CapitalSections, pure: the collision pieces as sections per body; a point named by its section
+src/capital/capital_damage.gd      CapitalDamage, pure: damage by section (T08, D12.5): states, mounts, engines, bays, power
+src/capital/capital_section.gd     CapitalSection, pure: one section's points, state and what it holds
+src/capital/capital_mount.gd       CapitalMount, pure: one weapon mount's own points and reach
+src/capital/capital_console.gd     the `capital` provider and command
+src/capital/hulk_stages.gd         HulkStages, pure: a disabled hull's wind-down (T10, §22.5)
+src/capital/hulk_roster.gd         HulkRoster, pure: the hulks kept, oldest first, and the cap (T10)
+src/capital/capital_hulk_lights.gd CapitalHulkLights: one disabled ship's own glow materials, dimmed (T10)
+```
+
+- **The body.** `CapitalShip.create(type, faction, name, velocity)` reads the catalogue entry (`role: capital`, its
+  `capital_class`), the `ShipSpec` and the manifest: mass and inertia from the spec, the centre of mass from the hardpoints, no
+  damping (`DAMP_MODE_REPLACE`), the hull piece's sections as `CollisionShape3D`s on the one body (Jolt's compound), drawn as
+  the hull piece (`RenderPiece`). `Targetable` of kind capital, heard as far as its class broadcasts (`CapitalData`,
+  Q51: cruiser 200 km, capital 500 km, dreadnought 1 000 km); its hull points are its sections' (T08, below).
+- **Flight.** The hardpoints' `engines[]` become the step's mains with a stand-in retro at each main's place, pointing the other
+  way (`CapitalPropulsion.layout`; an engine on the centre line counts on both sides). A `reaction` spec flies as written: its
+  `pod_retro_thrust` is its retros (0: none, and the helm flips it: it turns toward the change, burns, turns back once it
+  is met; under 3 m/s it coasts rather than turning). A `gravitic` spec flies a copy whose retros and RCS give
+  `gravitic_fraction` of the forward thrust, so the helm pushes along every axis with the bow held. `CapitalFlight` packs each
+  ship's helm command and calls `step_core` once a tick on its own `ScsFlightStep` (the fighters' slots and parity recordings
+  untouched); forces are re-applied every tick, the core adds the frame's pull. The helm's turns are paced to what the torque can
+  stop. Its `capital` brain steers the helm (M10-T16, §22.10) until `set_course` gives it orders; every helm is worked out
+  natively in one call a tick (`ScsSimCore.capital_helm_commands`) and `CapitalFlight` shapes only a disabled hull's command.
+- **Rotating sections.** Each rotating piece is a `CapitalRotor`: a kinematic body under the capital but placed by script
+  (`top_level`), aimed one tick ahead of the hull (its velocity and spin) so the two move together through Jolt's step, its
+  collision the piece's sections in its own frame, no collision with its own hull. Its picture turns on a pivot under the hull,
+  interpolated each frame. A rebase or the tier's return puts it beside the hull as a teleport (static, placed, kinematic again),
+  as the station's drum. Its `Damageable` shares the capital's hull points and passes its signals on. Its break-up chunk draws
+  with its own piece's maps (`MeshAssets.chunk_mesh`'s `piece`).
+- **Hit volumes in the core.** The hull's and each rotor's section volumes, with the convex hulls they are fitted to, are the
+  bodies' surfaces (`ScsSimCore.set_surface`, §20.1; the rotor named by its hull): the hit sweep lands bolts on the shape Jolt
+  collides with, the fire lane and avoidance go round it, the brains range to it. A bolt's hit is named by the section of the
+  volume the core's sweep entered first (`hit_bolts` returns it per pair, T08; `HitInfo.volume`), a ram's by its point
+  (`CapitalSections.section_at`); `section_hit` says which.
+- **Damage by what is hit (T08, D12.5, Q53; T65, Q72).** No armour: each section holds its `hull_share` of the hull's points,
+  and the `Damageable`'s `hit_router` (the hull's and each rotor's) sends every hit to `CapitalDamage`. Only the part hit takes
+  it: a live weapon mount within reach (10 m, or its barrel's length), an engine's nozzle or a bay's mouth (`CapitalPart`, their
+  own points: `mount_hit_points`, `engine_hit_points`, `bay_hit_points`), or the bridge or reactor section itself, takes the full
+  damage and the hull's total `subsystem_hull_share` (half) of it; any other hit lowers the section it lands in and the total; a
+  lost section's hits go to the total alone. A section at 0 is lost (`disabled`) with what its hardpoints name. A magazine, fuel
+  or reactor section at 0 blows (`destroyed`, a hulk or not), and the hull goes with it, so the destruction director takes
+  the death; below half its points a reactor gives half power. The bridge at 0, a reactor at or below `reactor_shutdown_at`
+  (10 %, Q78: its shut-down) or the total below `hulk_below` (10 %) makes a hulk with no power (`has_power`: nothing fires,
+  launches or docks, and a docking under way aborts: `CarrierDock` lets a returning fighter go; its lights and bay lamps go out;
+  §22.5), and a Vorlon or Shadow hull explodes instead (`CapitalData.never_hulk`). The rules are `section_damage` in the same file; a station takes
+  the same (`StationDamage`, §20.1 "Babylon 5's damage"). Effects: an engine lost or a power stage refits the drive
+  (`CapitalPropulsion.live_layout`: the live engines' nozzles at their thrust as built, an engine left alone on one side listed
+  on both, scaled by the power); `mount_works`, `bay_works`, `damage.fire_rate()`, `damage.is_disabled` (the one source of
+  disabled status) and the signals `section_changed`, `mount_lost`, `part_lost`, `disabled`, `blew` are what T09 to T18 build
+  on. All of it runs per event in GDScript (about 6 us a hit); the native change is the sweep's volume column.
+- **The tier.** A capital beyond the radius is a capital row (§17.14) holding `cruise_velocity`, the velocity its helm holds;
+  parked, hull and rotors leave Jolt and the flight step; promoted, it comes back where its row is with the rotors placed.
+- **Jump points.** `can_open_jump_point` per hull type (Q22; the test cruiser can, as a test hull); `open_own_point(pool)` opens
+  a point at its `jump_point` anchor, sized for its anchor's mouth, held by it (hold range a length past the anchor) and
+  collapsing as M6-T23 says; its drive recharges by class (`CapitalData`).
+- **Per tick and per event.** Native: the helm (M10-T16), the flight step, the surfaces, the rams. GDScript per tick and per
+  capital: the rotors' placing, the wind-down and the flight's packing.
+- **Console.** Command `capital [info|list|spawn|helm|jump|focus|sections|damage]`, provider `capital` (`info.md`).
+- **Tests.** `test_capital_propulsion`, `test_capital_helm`, `test_capital_sections` (unit); `test_capital_ship` (the main
+  scene: the body and damping, both drives flown natively, a flip, a rebase, the tier hand-over, a ram on the bow, a held point,
+  the console); `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
+  reactor lost, a drifting hulk, the magazine blowing, the console).
+- **Known gaps.** A rotor is kinematic, so as heavy as the world to Jolt: a capital ramming another's rotor is stopped as by a
+  wall, and a ram on a rotor takes the rotor's motion but not its skin's own turn (a few m/s at the test hull). The tier's
+  capital law caps at 2 m/s^2 whatever the hull. Engines with unequal shares fly as equal until the step takes a thrust per
+  nozzle. The raider strike carrier still rides `CapitalStandin`.
+
+### 22.3 Organic hulls and the sheen layer (D12.2; T06)
+
+```
+tools/procgen/core/sdf.py, isosurface.py, decimate.py   fields, their mesher (marching cubes, sparse) and the thinning to a budget
+tools/procgen/core/sweep.py                             paths with frames; limbs written directly along them
+tools/procgen/core/organic.py                           one body cut into a module per section; convex collision for organic shapes
+tools/procgen/parts/organic.py, organic_petal.py        lobes, pods, limb roots, claws, legs, tendrils, ribs; petals that morph
+tools/procgen/core/sheen.py, styles/organic.py          the sheen layer's numbers; the Vorlon, Shadow and hexagonal looks
+assets/shaders/hull_sheen_layer.gdshaderinc             the layer; hull_organic.gdshader includes it
+src/rendering/hull_sheen_material.gd                    HullSheenMaterial
+```
+
+- **Bodies are fields.** An organic hull's body is a signed distance field melted from parts, meshed once (watertight by
+  construction, deterministic) and thinned to its class's triangles; limbs are swept directly. It then goes through T05's
+  framework unchanged: `organic.sectioned` cuts the one mesh into a module per damage section, so sections, chunks,
+  collision per section and hardpoints are the capital contract's (§22.1). No generic model builder (Q40): a hull is still a
+  hand-written generator, now with organic parts.
+- **One skin across the cuts.** `Mesh` may carry its builder's normals (`vertex_normal`, the field's); the sections share
+  their cut's vertices and normals, so the hull draws seamless (Q46) and only shows a cut when a section breaks away.
+- **Collision** stays M7's convex pieces (§20.7): fitted per body part, with points inside the body, cut further only where
+  a hull would bridge a hollow. The test hull: 94 shapes, the skin and the collision within about 3 m of each other.
+- **The sheen is a layer, not a bake.** A surface whose manifest entry has a `sheen` draws with `HullSheenMaterial`: the
+  four maps and the detail tile as the standard material draws them, and one shader include over them (iridescence from nine
+  spherical-harmonic coefficients, a mottling or cell pattern in the hull's own space, ridges and liquid pools, a glow). Its
+  numbers are a style's (`core/sheen.Sheen`), one uniform each. `MeshAssets.paint_material` picks the material, so every
+  loader (ships, pieces, chunks) gets it; `settings.texture_detail` and `settings.hull_sheen` work as on any hull.
+- **Time in the shader is a visual only.** The Vorlons' swelling mottling and the Shadows' rippling pools read the shader's
+  `TIME`; nothing in gameplay does.
+- **A second colouring per ship** (the red-based Vorlons, a fifth of them): an instance uniform (`skin_variant`) on the
+  ship's drawn pieces, chosen by `HullSheenMaterial.variant_for` from a seeded hash of the ship's own name, never a shared
+  generator, so it is the same in every run and with any thread count. `CapitalShip.skin_variant` holds it; chunks and
+  pooled fighters take it when their tasks land.
+- **Looks per hull.** Vorlon and Shadow are one sheen each; the hexagonal hulls (Minbari, Interstellar Alliance) share a
+  sheen and differ by a colour set a hull (`HexColours`, handed by the hull task). The contract, the numbers and the looks
+  are in `docs/assets-capital.md` ("Organic hulls and the sheen layer"). Tests: `test_sdf`, `test_organic_parts`,
+  `test_sheen`, `test_organic_test_hull` (Python); `test_organic_test_hull_asset.gd`.
+
+### 22.4 The blast model (D12.6; T09)
+
+```
+native/src/blast_kernels.rs   the reach, engine-free: the hulls a blast touches and each one's nearest hit volume
+native/src/blast_rows.rs      ScsSimCore.blast_reach, its shell on the core (the rows of the tick's sync, the sweep's order)
+native/src/damage_store/blasts.rs  the landing's maths, engine-free (M10-T76): falloff, damage, push, a fighter's nearest
+                              hit volume, each ship once by its nearest piece
+native/src/blast_batch.rs     ScsBlastBatch (M10-T76): the queue of blasts and the minefields' landings, landed in one batch
+                              on the damage store with the pushes; GDScript gets the events once each
+src/combat/blast_spec.gd      BlastSpec, pure: one blast's d0, radius and impulse; the falloff, the damage, the push, the energy
+src/combat/blast_table.gd     BlastTable: the rows of data/capitals/capitals.json `blasts`; a death's blast by class and cargo
+src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, answers its events (kills, mines), readouts
+```
+
+- **One curve for every explosion.** A blast has a centre damage `d0`, a radius `R` and an impulse `I0`. A hull whose
+  nearest hit volume lies `d` from the centre takes `d0 x f(d)` and gains `dv = I0 x f(d) x A / m` away from the centre (`A`
+  the mean face area of its box, `m` its mass; capped at 50 m/s), with `f(d) = (1 - (d/R)^2)^2`: 1 at the centre or inside
+  the hull, 0 at the radius and beyond, smooth at the rim. A blast's energy, what the far flashes read, is `5e6 J x d0`;
+  `ExplosionLod.FLASH_S_PER_CBRT_J` was refitted so a Starfury's flash lasts as long as before.
+- **The table** (T03, Q53; `docs/assets-capital.md`, "Sections, mounts and blasts") is `blasts` in
+  `data/capitals/capitals.json`: `sources` (the deaths of raiders, fighters, heavy fighters, small craft and civilians;
+  missiles, torpedoes, the three mines), and `sections`, a `[d0, R]` per explosive kind (magazine, fuel, reactor) and an
+  impulse per blast class (cruiser, capital, dreadnought, and the ancients' T04 placeholder). A capital's class is its
+  side's own row (`factions`: Shadows and Vorlons), else its loadout's class (`data/capitals/loadouts.json`), else its
+  catalogue class (`classes` maps destroyer and carrier to capital, the strike carrier to cruiser). A pooled hull's death is
+  `hulls` (the raider, the Thunderbolt as a heavy fighter), else a small craft's when the loadouts say so, else `by_role`; a
+  hull in `cargo` (the Saturn tankers: fuel) is scaled by `cargo_scale`. The manifests' `sections[].blast_energy_j` is no
+  longer read.
+- **A capital's blast scales with its size and its power** (maintainer, after T09). The class rows are the blasts of a
+  reference hull (cruiser: the test cruiser, 20000 hull points; capital: the Omega, 30000; dreadnought: 45000). A hull's death
+  is its class row times `k = (hull / reference)^2 x damage_scale^0.5` (`hull` and `damage_scale`, the power ladder of Q54, from
+  `data/capitals/loadouts.json`), its radius and impulse times `sqrt(k)` (`blasts.scaling`; `BlastTable.hull_scale`). A stand-in
+  with no type id scales as the hull `blasts.stand_ins` names; a faction row (the ancients) is not scaled, and fighter, small
+  craft and civilian rows, the Thunderbolt's heavy-fighter row and the tankers' fuel multipliers stay as they are. Reactor blasts
+  that result (a launched raider dies within the "kills a raider" range; a Starfury, 300 hull points, within its own):
+
+  | hull | hull pts | power | k | d0 | radius | kills a raider to | kills a Starfury to |
+  |---|---|---|---|---|---|---|---|
+  | raider_strike_carrier | 10000 | 1.0 | 0.25 | 450 | 500 m | 400 m | 210 m |
+  | capital_test_cruiser | 20000 | 1.0 | 1.0 | 1800 | 1000 m | 900 m | 770 m |
+  | ea_hyperion | 17000 | 0.71 | 0.27 | 1220 | 1300 m | 1150 m | 920 m |
+  | ea_omega | 30000 | 1.0 | 1.0 | 4500 | 2500 m | 2350 m | 2150 m |
+  | ea_nova | 36000 | 1.0 | 0.64 | 4800 | 2800 m | 2640 m | 2430 m |
+  | ea_warlock (for scale) | 45000 | 1.48 | 1.22 | 9120 | 3860 m | 3700 m | 3490 m |
+
+  Civilians keep `civilian_death` (400 at the centre, 300 m; the tankers 600 at 375 m).
+- **Who blows.** Every death through `DestructionDirector`: a pooled hull's (and the player's) from where its explosion
+  starts; a capital's with the row of the section that blew (its first reactor's for a console kill or a stand-in), from that
+  section's centre. A missile's warhead (`HitResolver`, `MissileStandin`'s projectiles) blasts where it struck, on top of the
+  impact, with the missile's shooter on its hits. The mines keep their flat damage until M10-T15 moves them onto this model
+  (their flash already reads the table's `mine_prox` energy). The console's `blast` sets one off ahead of the player.
+- **Landing (native since M10-T76, Q70).** `BlastResolver.set_off(spec, centre, faction, shooter)` queues the blast on the
+  native batch (`ScsBlastBatch`, one a process, on `DamageStore.store`) and, unless a landing is under way, drives it. For each
+  blast in order the batch first sets off the mines it reaches (each field's `in_blast`; they wait in their rows for the
+  field's landing), then takes the core's reach (`blast_kernels::reach`: near hulls then tier rows, skipping hulls out of play
+  and ships sheltered in a station; a big hull measured to its surface's nearest volume, which names the volume, any other
+  hull to its bounding sphere), keeps the hulls a blast can hurt (in play or a tier row, not destroyed), measures a hull without
+  a surface to its own hit volumes (`damage_store::blasts::nearest_on`, `HitShape.nearest_point` op for op), keeps one piece per
+  owner (a rotor answers for its ship), and lands each hull in that order: `d0 x f(d)` through the store (`landing::land_more`
+  with `Ctx.blast`: cause `blast`, the nearest volume naming a capital's section, the station by section and grid mount, a
+  fighter's silhouette zone; god mode as for any hit), then the push on the body (`linear_velocity`; a rotor's on its capital;
+  a frozen or kinematic body is not pushed) or on the tier row. Friend and foe alike. A death's blast has no shooter (no kill
+  credit, no one for a brain to answer). Each damaged ship hears of a batch's blast hits once, as a `HitSummary` (cause
+  `blast`, Q94); a `hit_taken` and a `damaged` a hit are gone for blasts.
+- **Chains in the tick.** A hit that kills, or raises a damage event, ends a batch: GDScript takes the writes, replays the
+  events, emits the summaries and the kill's `destroyed` (a `HitInfo` as before), the director sets off the dead hull's blast
+  (queued behind the ones being landed), and the next `run` pushes the killed hull and lands the rest, so a chain is never
+  recursive and lands in the order set off, as the GDScript landing did. A minefield's landing at the end of its step
+  (`BlastResolver.land_field`) runs in the batch too: each mine waiting goes off, its blast lands with every death it causes
+  before the next mine, and a mine a blast reaches joins the same loop, so a field goes off as one chain; each mine that went
+  off comes back to its field once (`MineField.went_off`: counted, drawn, out of the rows, `detonated`). A hull the batch has no
+  landing for, or a capital volume with no section, is landed in GDScript through `apply_hit` (the old path, 0 in the
+  recordings). Tests read the batch's native hit log (`BlastResolver.set_hit_log`, `hit_log`) or `BlastHits` (the summaries).
+- **Threads.** Everything runs on the main thread from the rows of the tick's sync, so 1 and 6 threads land the same blasts
+  bit for bit (`test_blast_threads`, `test_blast_landing_parity` with one thread, six and the `delayed` step). Nothing runs
+  per tick: the cost is per blast. Before T76 (T09, the seeded battle, debug build): 170 to 220 us a blast with two to three
+  hulls hurt and mostly killed, of which the core's walk 8 to 13 us; the rest GDScript. After T76 the batch's own share is
+  about 5 us a hull hurt; what stays GDScript is per damaged ship (its summary's listeners, about 9 us, and its copy's write)
+  and per event (a death's effects, a mine's drawing): numbers in the T76 Done notes.
+- **Console.** Command `blast [source] [ahead_m]`, provider `blasts` (`info.md`).
+- **Tests.** `test_blast_model` (unit: the curve pinned, the push and its cap, the energy, the table's rows, classes, roles
+  and cargo, D12.6's three checks, the nearest point); `test_blasts` (the main scene: a death's falloff and push and nothing past
+  its radius, a chain in the same tick, an Omega's magazine from its section, a blast on a capital's nearest section, a tier
+  row hurt and pushed, a missile's warhead, the console); `test_blast_threads` (1 vs 6 threads); Rust `blast_kernels::tests`
+  (spheres, surfaces, a turned hull, flags and order). M10-T76: `test_blast_landing_parity` (the recording from the GDScript
+  landing, bit for bit: fighters, an Omega by section, Babylon 5, a 100-mine chain; 1 and 6 threads, `delayed`),
+  `test_blast_batch` (unit: the shapes' numbers, a blast with no core) and Rust `damage_store::blasts::tests`.
+- **Known gaps.** Blasts do not see through or around hulls: a hull behind another takes the same blast. (A dead capital's
+  unblown magazines, fuel and reactor blow in its staged break-up since M10-T11, §22.13.)
+
+### 22.5 Disabled hulks (D12.7; T10)
+
+```
+src/capital/hulk_stages.gd          HulkStages, pure: the stages, the drive's and the lights' share, the command shaped by stage
+src/capital/hulk_roster.gd          HulkRoster, pure: the hulks kept, oldest first; the ones past the cap
+src/capital/capital_hulk_lights.gd  CapitalHulkLights: a disabled ship's glowing surfaces on materials of its own, dimmed
+src/capital/capital_ship.gd         the wind-down wired in: flight_command, flight_assist, advance_hulk, is_hulk, settle_as_hulk, scuttle
+src/capital/capital_flight.gd       advances each disabled ship's wind-down before its command; keeps the roster of hulks
+src/ai/tier_director.gd             a disabled capital demoted as a hulk row; mark_hulk for one disabled in the tier
+```
+
+- **Staged loss** (`HulkStages`, numbers in `data/capitals/capitals.json` `hulks`). A capital is disabled when its power or its
+  control is gone (D12.5, §22.2). From that tick: **power** goes at once (`mount_works` and `bay_works` false, so it stops
+  fighting; its lights die over `lights_fade_s`, 3 s, stuttering); the helm still steers on its last orders with what the drive has
+  left. **Control** goes at `control_loss_s` (2 s): no steering, no thrusters, the assist off; the mains hold the setting the helm
+  last gave. **Thrust**: the drive's share falls evenly from 1 at the loss to 0 at `cold_s` (6 s), scaling the command (the drive
+  keeps the power it had before the loss until then, `_power_for_drive`); cold, the drive is refitted to no thrust and the hull
+  drifts on its last motion and tumble with no force, the pull aside (it stays in the flight step with an empty command, so the
+  core's pull still acts; zero damping as every body). Its brain is released: `set_course` is ignored from the loss.
+- **Still in play.** It stays `Targetable` (kind capital) and its sections take hits as before, so a magazine or fuel section at
+  0, or its reactor at 0, blows it up later through the destruction director (D12.8's break-up is T11's). A jump point it
+  held collapses (`JumpCapability.is_disabled` reads `CapitalBody.is_hulk`; M6-T23's rule).
+- **The lights.** On the loss its hull's and rotors' glowing surfaces (a `StandardMaterial3D` with emission, a shader with
+  `emission_energy` or the sheen's `glow_energy`) get copies of their materials as surface overrides, and `_process` sets their
+  strength to the stage's lights level while it changes; whole again (`Damageable.restore`), the shared materials come back. The
+  copies do not follow a later `texture_detail` change, and a hulk drawn as a far hull in the tier (`FarHulls`) shares the lit mesh.
+- **Rows.** In the low-attention tier it is a `FLAG_HULK` row (§17.14): no force, no brain, never removed for being idle, its cruise
+  ignored, the pull still on it. A hulk demoted goes cold at once (`settle_as_hulk`); one disabled while in the tier has its row
+  marked (`TierDirector.mark_hulk`) and goes cold; promoted, its own damage keeps it a hulk. The drift is native already (Jolt near,
+  the tier's integrator far); T10 adds no native code, only a Rust test that a capital hulk row ignores its cruise.
+- **No cap, scuttling, ancients (maintainer, 2026-11-21).** Hulks are not capped: one stays until it is destroyed
+  (`CapitalFlight.hulks`, `HulkRoster`, only a list). `CapitalShip.scuttle()` (console `capital scuttle`) is the crew's order for
+  the AI and the missions: silent, no blast and no explosion, the ship disabled with every section whole (`CapitalDamage.scuttle`),
+  so it stops firing and winds down into a hulk. A hulk destroyed later blasts as any ship of its kind does (§22.4's table; no
+  special scuttle blast). Vorlon and Shadow ships never become hulks (`data/capitals/capitals.json` `hulks.never_hulk`, factions
+  and hulls; `CapitalData.never_hulk`): disabled, or ordered to scuttle, they explode at once (cause `no_hulk`, deferred a frame
+  out of the hit that disabled them).
+- **Threads and cost.** All of it is per event or per disabled ship on the main thread; the rows it changes are the ones a body
+  or a tier row already gives, so 1 and 6 threads give the same rows (`test_hulk_threads`). Per capital per tick in GDScript (debug
+  build): about 0.9 us more while live (two calls beside the helm's 2.7 us), about 2 us more while winding down, and less than
+  before once cold (no helm).
+- **Console.** `capital disable` (shuts the focused ship's reactors down), `capital scuttle`, `capital hulks`; provider fields `hulk` and
+  `hulks` (`info.md`).
+- **Tests.** `test_hulk_stages` (unit: the file's numbers, the stages in order, the drive's even wind-down and steering only with
+  control, the lights' stutter and fade, finish and reset, the roster, the ancients' flag, the Omega's turn rate); `test_capital_hulks` (the main scene, on the Omega:
+  the stages and the cold drift, still a target that blows on its magazine, the lights out beside a lit sister and back whole, a
+  held point collapsing, a hulk row ignoring its cruise and coming back a hulk, one disabled in the tier, a silent scuttle with
+  no cap, a destroyed hulk's class blast, a Vorlon exploding instead, the console); `test_hulk_threads` (1 vs 6 threads beside the seeded battle); `test_capital_damage` (the reactor's loss now winds
+  down before it drifts); Rust `tier::tests` (a capital hulk row drifts and falls, its cruise ignored).
+- **Known gaps.** Fighters have no sections, so nothing disables one yet (a `Ship.hulk` row and promotion exist since M4). A near
+  hulk's body row carries no `FLAG_HULK` (only tier rows do), so a near brain still sees it as a ship. A hulk demoted mid-wind-down
+  skips the rest of its few seconds of thrust.
+
+### 22.6 Beams (D12.9; T12)
+
+```
+native/src/beam_kernels.rs   the emitters, engine-free: cycle (charge, fire, cool), target pick, the turn, the line to the first hull
+native/src/beam_rows.rs      ScsBeamRows, the shell: emitters added and removed per ship, works and rate, orders, one step a tick
+src/capital/beam_mounts.gd   BeamMounts, pure: a hull's beam mounts with their WeaponSpec, arc and damage scale, packed for the rows
+src/capital/capital_beams.gd CapitalBeams: joins each CapitalShip's emitters, steps the rows, lands the hits, hands the lines over
+src/capital/beam_console.gd  the `beam` command and the `beams` provider
+src/weapons/beam_draw.gd     BeamDraw: one multimesh per kind (pulsed, sustained), visual only
+assets/shaders/beam.gdshader the tube: additive, bright where it faces the eye
+assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capitals/loadouts.json (20; fighter beams wait for T04)
+```
+
+- **Kinds** (T03, Q53; `docs/assets-capital.md`, "Kinds and base numbers"). A **pulsed** beam lands `damage` once on the first hull
+  on its line (a twin array's barrels as one pulse); a **sustained** beam stays on for `beam_on_s` and lands `beam_dps x delta` each
+  tick on the first hull under its line. Each emitter charges (`beam_charge_s`: 0.5 s pulsed, 1 s sustained, placeholders), fires,
+  and is ready again `shot_interval_s` (the cycle) after a pulse, or the cycle less its time on after a sustained beam ends; a lower
+  rate of fire (`CapitalDamage.fire_rate()`, half with the bridge lost) stretches the cooldown. The `WeaponSpec`'s new groups:
+  `weapon_id`, `role`, `weapon_trait` (Capital) and `beam_kind`, `beam_dps`, `beam_on_s`, `beam_charge_s`, `beam_range_m`,
+  `beam_width_m` (Beam); the turn is `turret_traverse_deg_s` (4 deg/s pulsed, 3 deg/s sustained), the colour `bolt_color`.
+- **Mounts.** `BeamMounts` reads the hull's `hardpoints.json` `weapons[]` of kind `beam`: the place and `forward` in the body frame
+  (rotating pieces at rest), the arc's half angle from the mount's `arc_deg`, else half the weapon's `arc_deg` in the loadouts, else a
+  hemisphere. An anti-capital weapon's damage is multiplied by the hull's `damage_scale` (Q54). The Omega's six `ea_sweep_beam`s: two
+  fore and four aft hemispheres.
+- **Aim and pick.** An emitter's aim is a unit vector in its ship's frame, turned toward its target at its turn rate (resting forward
+  with none; a sustained beam that loses its target holds its line for the rest of its time on), so a beam sweeps after a crossing
+  target. It fires once its aim is within half a degree of the target's centre (or the angle half the target's size subtends). It
+  holds its ship's order (`CapitalBeams.set_order`, the `capital` brain's target from T16) when that bears, else picks the nearest
+  hostile capital, else the nearest hostile ship, in range and inside the mount's arc, every 15 ticks while it has none (staggered by
+  emitter). Hostility is by what its ship perceives (`rows::seen_ix`, so a disguised renegade is left alone until it is revealed),
+  from a table by the core's faction indices kept in step with `Factions`. Only a row with a target marker is a target: a hull-only
+  piece (a capital's rotor) still stops a line.
+- **The line.** From the emitter along its aim to its range, over the core's hulls in the sweep's order (near hulls, then tier rows):
+  a big hull is met on its surface volumes (`surface::sweep` on the part of the line inside its bounding sphere; the volume names the
+  section, as a bolt's does), any other on 0.7 of its bounding sphere; its own ship's bodies (hull and rotors) never stop it; mines
+  and sheltered ships do not. `surface::sweep` now skips a volume the segment cannot reach before the best entry so far (same answers,
+  about a third less work on a long line along a hull).
+- **Landing** (`CapitalBeams`, main thread, priority 195: after the flight, before the hit resolver). The step's hits land in one
+  native batch on the damage store (M10-T75, §15.4 "The beams' batch"): in the step's order, cause `beam`, a capital's on its
+  surface volume's section; friend or foe stops the line, but only a hull a bolt of the shooter's side could hurt takes damage
+  (friendly fire); the turrets' attacker memory and the disguise (a renegade's beam on Earth Alliance gives it away) as for a
+  bolt. Each damaged ship gets one `HitSummary` a tick (`Damageable.hits_landed`), not a `hit_taken` a hit; events end a batch.
+- **Works.** A lost mount, a lost section, a disabled (hulk) or destroyed ship stops its beams: `mount_lost`, `section_changed`,
+  `ship_disabled`, `restored` and `destroyed` push each emitter's `works` and the rate to the rows. `CapitalBeams.hold(ship, held)`
+  holds a ship's fire (an order for the AI and the missions). A ship out of the rows (parked in a pool) holds its state; a far ship in
+  the tier keeps firing from its tier row, against the rows around it.
+- **Drawing** (`BeamDraw`, a child of `World`, `_process`). One `MultiMeshInstance3D` per kind, so every beam of a kind is one draw
+  call: each beam two tubes (the colour's glow, and a core a third as wide, whiter), never thinner than 2 px on screen. A sustained
+  beam is drawn as the last tick left it; a pulse, one tick in the game, is drawn for 0.4 s, fading. A rebase moves the lines held.
+- **Fighter lances (M10-T58, Q122).** The Minbari Nial and Flyer fire green beam pulses, not bolts: a `WeaponSpec` with `role`
+  fighter and `beam_kind` pulsed is a lance (`is_lance`), and `PulseCannon` fires it with the bolt's gate, capacitor, damage and
+  muzzle lines (convergence too), so the rate and the damage a shot are the bolt's. They do not use the emitters above (those turn,
+  charge and pick their own targets); a lance is the hit resolver's hitscan projectile (`KIND_BEAM`, M4-T12, §15.5): the whole line
+  from the muzzle to `beam_range_m` (1.5 km) is one tick of flight, so the resolver's sweep lands it on the first hull, rock or mine
+  along it in the tick it fires, through `Damageable.apply_hit` like a bolt (zones, sections, friend or foe, kill credit),
+  and retires it. The player's is a `Projectile.fire_beam` node; every other cannon's is a lance row the core's cannon kernel adds
+  (`ScsCannons.set_lance`, `Bolts::insert_owned_lance`: `last_step` is the whole line, no look, so nothing is drawn or stepped as a
+  bolt; interceptors and the mines' own sweep already leave beams alone). `BeamDraw.add_lance` shows each pulse for `beam_on_s`
+  (0.1 s) in the pulse batch, riding with its ship, and the resolver cuts it where it struck (`stop_lance`). Aim: the pilot's and
+  the HUD's lead use `aim_speed_mps` and `aim_lifetime_s` (the reach crossed in one tick: next to no lead, no solution past it),
+  the tier's rolls the same numbers, and a pilot's tactics never open fire from beyond `fire_reach_m`
+  (`AiPilot.native_tactics`). No brain or kernel maths changed, so the recordings hold. Tests: `test_weapon_lance.gd`,
+  `test_lance_fire.gd`, Rust `bolt_kernels` (two).
+- **Threads.** All of it on the main thread from the rows of the tick's sync, in emitter order, with no randomness: 1 and 6 threads
+  land the same hits byte for byte (`test_beam_threads`, two Omegas beaming each other across the seeded battle, a third of the
+  hits on fighters crossing the lines). The parity recordings are untouched.
+- **Cost** (release library, debug Godot, beside the seeded battle's 106 rows, Omega pairs 3.2 km apart beaming each other): the
+  native step about 4 us per firing beam (12 emitters, 4 firing: 18 us; 96 emitters, 32 firing: 127 us), mostly the line through
+  the target's surface volumes; an idle emitter well under 1 us. Landing in GDScript about 6 to 9 us per hit (a sustained beam lands
+  every tick): 93 us with 4 beams on, 302 us with 32. On the maintainer's GPU (Forward+) beams add two draw calls. **T75**
+  (`test_beam_cost`: 16 Omegas in pairs bow to bow beside the seeded battle, 32 sustained beams on capitals, debug Godot,
+  release library, the same machine and load): the landing with the drawing 833 to 870 us a tick before the batch (26 to 27 us a
+  hit, Q72's rules in GDScript), 261 to 283 us after (8.2 to 8.8 us a hit); of it the native batch about 48 us (1.5 us a hit), the copies' writes
+  about 70 us, the 16 summaries and their listeners about 105 us, the drawing about 30 us.
+- **Console.** Command `beam [info|fire [player|selection|<capital name>]|clear]` on the `capital` command's focus; provider `beams`;
+  `capital spawn <type>:<faction>` spawns a capital for another side (`info.md`).
+- **Tests.** Rust `beam_kernels::tests` (a pulse charges, lands once, cools; a sustained beam's ticks and dps; the first hull on the
+  line, friend or foe; arcs and the turn; a lost mount; half rate; the disguise; capitals before fighters and an order before both; a
+  hull-only piece; its own hull; a ship out of the rows; determinism); GUT `test_beam_mounts` (every capital beam's spec against the
+  loadouts, the Omega's mounts, the damage scale, arcs); `test_capital_beams` (the main scene on the Omega: fore emitters beam a
+  hull dead ahead by section; a lost mount stops while its sister fires; a disabled ship is silent; a disguised renegade left alone
+  until its beam gives it away; the console); `test_beam_threads`; `test_sim_core`'s guard holds the kernel to the kernels' rules.
+- **Known gaps.** The `capital` brain (T16) names a ship's target and the point to sweep (`set_order_at`), and when it bears the
+  beams take it; else they pick their own; a renegade capital is not disguised
+  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; the
+  `push` trait is gone (Q56: no push beams; the Brakiri carry pulse lasers); charging draws nothing and a hit draws no impact flash; the far tier's own beam
+  rolls (`tier_fire`, the stand-ins) stay until T45; interceptors never stop beams (D12.9), so T13 has nothing to do here.
+
+### 22.7 Capital guns and missiles (D12.9; T14)
+
+```
+native/src/capital_gun_kernels.rs   the mounts' pick, aim, gate and shots, the missiles' guidance; engine-free, under test_sim_core's
+                                    guard; Rust tests in capital_gun_kernels/tests.rs
+native/src/capital_gun_rows.rs      ScsCapitalGuns: the mounts as rows, stepped from SimCore.step_now; shots become the core's own bolts
+src/capital/capital_gun_mounts.gd   CapitalGunMounts (pure): a hull's turret, fixed gun and launcher mounts with their WeaponSpecs
+src/capital/capital_guns.gd         CapitalGuns (a child of World): ships join and leave, works and rate pushed, the step and the reveal
+src/capital/gun_console.gd          the `gun` command and the `capital_guns` provider
+src/capital/native_hostility.gd     the hostility table by the core's faction indices, kept in step with Factions (beams and guns)
+```
+
+- **Mounts.** Every `turret` and `missile` mount of a capital's hardpoints whose weapon has a bolt or launcher `WeaponSpec`
+  (`assets/weapons/<id>.tres`, T03's numbers; `barrels` bolts a shot, `burst_shots` a burst; the hull's `damage_scale` on an
+  anti-capital weapon, Q54). Three shapes: a **turret** covers the cone round its base's up down to its lowest elevation (the
+  usual 10 deg below the base) and slews at its traverse and elevation rates; a **fixed gun** (traverse under 90 deg: the
+  Hyperion's bow heavies, the Nova's 12 fixed pulse cannons, Q71) aims only within its gimbal round its `forward` and holds targets in a
+  cone 25 deg wider, so the helm can bring one onto its line; a **launcher** covers 120 deg round its cells' axis (its rounds climb
+  out and turn; a torpedo tube 45 deg). Interceptor mounts are rows of the same table (§22.8), beams T12's.
+- **Pick.** On a staggered beat every 15 ticks: its ship's order (`CapitalGuns.set_order`, for T16) for an anti-capital or
+  dual weapon, else the nearest hostile by rank (`rank`: a live hull of its own class first, anti-fighter guns fighters,
+  anti-capital guns capitals, dual either; then a live hull of the other class; last a disabled hull or hulk; a torpedo
+  capitals only), within 1.1 x its reach and its cone. A mount holding a target weighs it on the same beat and trades it only
+  for its order or a better-ranked hostile (review round: an anti-fighter gun left a capital for no fighter). A disabled ship
+  is `FLAG_DISABLED` on its row (`SimCore.set_disabled`, from `CapitalShip` on `CapitalDamage.disabled`, the one source; T65's
+  extra hulk rules come through it too), so it draws fire only from mounts with nothing live in reach (the beams rank it last
+  too); destroyed, it still blasts (Q57). Picks reuse scratch buffers (`Scratch`). Hostility is what its ship perceives
+  (`rows::seen_ix`), so a renegade broadcasting Earth Alliance is passed by, launchers included (Q55). A gun's own hull (hull
+  and rotors) must not hide the target: it aims at the centre when that shows, else at the first of a big hull's six surface
+  volume centres lying highest over its base that does (`aim_local`, in the target's frame); a mount whose every candidate is
+  hidden waits 60 ticks. A launcher is never hidden.
+- **Fire.** A gun leads its aim point (the turret kernels' `aim`, `gate`, `spread`, `shot`) and fires when its miss is within the
+  target's radius (a capital: a tenth of it, at least 20 m); a fixed gun fires when its barrel's line, against the target's
+  motion over the flight, meets the target's surface or one of its rotating sections (its sphere for a small hull). The line
+  from the trunnion to the lead point (a fixed gun's barrel line, from its muzzle, so the pod round the barrel never hides the
+  target) must clear its own hull, else it drops the target and picks again. A launcher fires a salvo of its
+  barrels between its cells' axis and the target's lead, guided by proportional navigation at its gain and turn rate until its
+  bolt is spent; it launches only at a target its round reaches in 0.9 of its flight (`GunSpec::reach_m`: speed x lifetime,
+  under its range; a torpedo's range was its whole flight). Every shot is an owned bolt row (a missile's of the missile kind): the hit sweep lands it like any bolt, a
+  capital's by the section its volume names (T08); a missile's or torpedo's warhead blasts there too (`BlastTable` rows `missile`
+  and `torpedo`, `CapitalGuns.warhead_blast`). A ship's own bolts and missiles pass through its own rotating sections as through
+  its hull (`Rows::is_part_of`: the sweep's shooter test takes the bodies `named_by` it). Interceptors (the grid's and the capitals', §22.8) see missiles as missile-kind bolts, each shot carrying its weapon's toughness.
+- **Works and the disguise.** `mount_lost`, `section_changed`, `ship_disabled`, `restored` and `destroyed` push each mount's
+  `works` and the rate of fire (`fire_rate()`) to the rows; `CapitalGuns.hold` holds a ship's guns. A renegade capital broadcasts
+  its faction's transponder from its spawn (Q55; `CapitalShip` calls `disguise_as`), and a disguised shooter's shot at the
+  player or a friend of its transponder gives it away (`Transponder.note_shot_at`), as a hit does.
+- **Threads.** All on the main thread, from `SimCore.step_now` after the station turrets and before the bolts move, over the
+  rows of the tick's sync, in mount order, the spread from a hash of the mount and the tick: 1 and 6 threads fire and land the
+  same byte for byte (`test_capital_gun_threads`). The parity recordings are untouched.
+- **Cost** (release library, debug Godot): about 0.6 us per mount holding a target a tick (its lead and slew), well under that
+  idle; 8 Omegas (144 mounts) firing broadside 3 km apart, median 41 to 55 us a tick, mean 58 to 70 (p99 about 280 to 300 us, on
+  pick ticks with hulls hidden), alike with 1 and 6 threads; held, 5 to 10 us.
+- **Console.** `gun [info|fire [player|selection|<capital name>]|clear|hold|free]` on the `capital` command's focus; provider
+  `capital_guns` (`info.md`).
+- **Tests.** Rust `capital_gun_kernels::tests` (review round: a held capital traded for a fighter, an order taken while
+  holding, disabled hulls last, launcher reach, `remove_owner` keeping each missile on its own mount, picks on the beat alike;
+  `rows::tests` the own drum), lead and cycle, friends and range, arcs, roles, orders, lost mounts and half rate,
+  the disguise, its own hull, a hidden centre aimed past, fixed guns on their line, across a big hull, on its rotating section
+  and past their own pods, bursts, barrels,
+  salvos, torpedoes, guidance, determinism); GUT `test_capital_gun_mounts` (every gun and launcher spec against the loadouts, no
+  `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_capital_guns` (the main scene: Omegas
+  side by side hit by section and the missiles blast; a lost mount and a disabled ship; the renegade's disguise; the Nova's fixed
+  guns; the Nova's swivelling hangar pods abeam; two renegades, only the one that fires revealed and engaged; a disabled capital
+  engaged only with nothing live in reach; a ship's own bolt through its drum; the console), `test_capital_gun_threads`.
+- **Known gaps.** The `capital` brain (T16, §22.10) orders the anti-capital and dual mounts onto its target (the heavy ones at a
+  subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; mounts on a rotating piece would aim from the piece at rest; no muzzle flash or
+  sound per shot; the far tier's own fire (`tier_fire`, the stand-ins) stays until T45; a real capital that is a tier row
+  (beyond `tier_radius_m`) fires its guns and launchers as seeded rolls from these mounts (T85, §22.14); renegade capitals show the red X marks
+  but not yet red engines (capitals are not on the livery shader).
+
+### 22.8 Interceptors (D12.9; T13, Q81)
+
+```
+native/src/intercept_kernels.rs     the battery model the grid and the capitals share: incoming fire, the choice, the barrels and
+                                    the lay, cover with toughness, the pulse sweep; engine-free (guard test); intercept_kernels/tests.rs
+native/src/capital_intercepts.rs    the capitals' batteries: guarded sets by side, perceived hostility, the tick, counts and shares;
+                                    engine-free (guard test); capital_intercepts/tests.rs
+native/src/capital_gun_rows.rs      + ROLE_PD mounts on ScsCapitalGuns, toughness on every shot, intercept_readouts, intercept_share
+native/src/rows.rs                  + Bolts.hits_left (pulses a shot still takes); bolt_rows.rs set_bolt_hits, bolt_hits
+src/capital/capital_gun_mounts.gd   + interceptors_of: a hull's interceptor mounts; the packed spec carries the toughness
+src/capital/capital_guns.gd         + the batteries' flashes, sparks, sound (pulse_fired, pulse_met), counts, hold_interceptors
+src/capital/intercept_console.gd    the `intercept` command and the `interceptors` provider
+assets/weapons/*_interceptor*.tres  ea_interceptor (4 barrels, 0.25 s), ea_interceptor_pod (2, 0.5 s), drazi_ (2, 0.5 s), brakiri_, isa_
+```
+
+- **One kernel.** The grid's battery logic (§20.3) moved into `intercept_kernels` unchanged: `gather` (the shots in reach
+  whose path meets a guarded hull, a hull time cached per bolt a tick), `choose_by` (a missile first, then the caller's class,
+  then the soonest; the grid passes one class), `fire_battery` (the next ready barrel laid on the lead from its muzzle, the
+  seeded spread, cover and this tick's takes), `pulse_hits_by` (each pulse the first hostile shot its swept sphere touches,
+  found through the hit broad phase's cells; who owns a pulse and who is hostile are the caller's). `grid_kernels` keeps thin
+  wrappers with the grid's true-faction relations and its "every big hull" guarded set, so its tests and recordings stand.
+- **Toughness (Q81).** `Bolts.hits_left` per row, 1 by default (a node's row is read again each tick), set at fire time from the
+  weapon's `toughness` for a capital gun's shot (`GunSpec.toughness`, packed spec index 18): pulse and medium bolts and missiles
+  1, heavy, fixed and kinetic bolts 2, torpedoes 3. A pulse that meets a shot takes one off; the shot is spent at 0. Cover lets
+  as many pulses fly at a shot as it has hits left (`PulseCover` keeps the earliest four meetings); a battery takes a shot again
+  in the same tick only while it needs more. The grid takes toughness too (its meetings report `downed`; `TurretRows` spends
+  only a downed shot).
+- **The guarded set.** Per side (the battery's ship's faction) and tick: every live big hull (a row with a surface: capitals,
+  their rotating sections, the station's frame and drum) its ship perceives as its own side or friendly (`rows::seen_ix`; the
+  relations table carries 2 for friendly). Fighters are never guarded. A bolt's first guarded hull and time are cached per side
+  (`Side::times`), so it is swept once a tick per side; a capital's guided missile or torpedo is judged by its target (guarded:
+  the gap over its speed), not its straight path.
+- **The pick.** A battery (a `ROLE_PD` mount: its base's up the axis, the hemisphere over it) takes, from the shots near its
+  pivot (the cell grid of the tick's shots, sorted to row order), those hostile to what its ship perceives of the shooter
+  (`hostile_to`: a still-disguised shooter's shots and friendly fire are left), within its reach (1 500 m), whose path meets a
+  guarded hull within 6 s; then a missile or torpedo first, then its own hull's shots before its friends', the soonest first;
+  inside its arc, not covered, one its pulse can catch, its line clear of its own hull (`own_hull_blocks`). It fires every
+  `cycle_s / rate` (Q81: 4 a second, the Nova's pods and the Drazi 2) from its barrels in turn (`Battery::row`: side by side at
+  `radius_m`, each recharging in the time all fire once). No pulses without power: a lost mount or section, a hulk, a wreck, or
+  `intercept hold` (`works` false, rate 0). Beams, blasts, rams and mines are never candidates; pulses never hurt a hull.
+- **Order and threads.** `ScsCapitalGuns.step`: the batteries' pulses meet (their own only: `PulseBook.owns`), the batteries fire,
+  the missiles are steered, the guns fire; then the pulses and the shots join the bolt rows. Main thread, mount order, the
+  spread hashed from the mount's id, its pulse count and the tick: 1 and 6 threads fire and meet alike
+  (`test_capital_interceptor_threads`). The grid's batteries step first (in `step_turrets`), each owner sweeping its own pulses.
+- **Counts.** Pulses, pulses that met, shots down by kind (bolt, heavy bolt, missile, torpedo) and each ship's share (hostile
+  shots its batteries saw headed for its own hull, and those shot down); in the guns' digest. Console `intercept
+  [info|hold|free]`, provider `interceptors` (`info.md`).
+- **Looks and sound.** The grid battery's: a blue-white muzzle flash at the pulse's start, a small flash and the `intercept`
+  sparks in the shot's colour where they meet, the turret shot pitched 1.6 (`AudioDirector.watch_capital_guns`).
+- **Known gaps.** Far capitals (tier rows) intercept nothing yet (T85); the grid's and a capital's pulses do not share cover; a
+  capital's battery model has no muzzles of its own (barrels side by side); no retune (Q78, Q81): B1 and B10 report only.
+
+### 22.9 Mines and minefields (D12.9; T15, Q20)
+
+```
+native/src/mine_kernels.rs      the mines: slots in a field's frame, triggers, touches, flights, arming, the guided mine's homing,
+                                blast reach, the radar's short range; engine-free (guard test); mine_kernels/tests.rs
+native/src/mine_layers.rs       the hulls that lay mines in battle: what a mount sees, when it lays, where an energy mine
+                                stops; engine-free (guard test); mine_layers/tests.rs
+native/src/mine_rows.rs         ScsMineRows: one a field, the core's shell (step, lay, detonate, in_blast, radar, layers, digest)
+native/src/weapon_kernels.rs    - the M4 stand-in's mine kernels (mine_hits, mine_touches, blast, ...); weapon_rows.rs - set_mines,
+                                mine_step, blast, mines_in_blast
+src/combat/mines/mine_field.gd  MineField (Node3D): a field's draw (a MultiMesh a kind), its static rows, what a step names landed
+src/combat/mines/mine_kinds.gd  MineKinds: data/capitals/mines.json as the rows take it, the blast of each kind
+src/combat/mines/mine_field_plan.gd  MineFieldPlan: where a field's mines lie, from one data entry (pure, seeded)
+src/combat/mines/mine_layers.gd MineLayers: a ship's `mine` mounts joined to the battle's field
+src/combat/mines/mine_console.gd the `mines` command and provider
+tools/procgen/assets/space_mines.py  the three kinds' textured meshes (assets/generated/space_mines)
+data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays it
+```
+
+- **Three kinds, one table.** A field's mines are slots of one native table in the field's frame (offsets from its node, which
+  rides the anchor: a rebase moves the node, the frame's drift carries the mines). A kind is data (`mines.json`; the blast is
+  `BlastTable`'s row of the same name): `mine_prox` (60 m from the hull's surface, hostile only, 3 m body, blast 300 / 120 m),
+  `mine_energy` (flies at 900 m/s to a lead point, arms there, goes off on a hostile capital within 200 m or 5 s after arriving,
+  toughness 3, blast 250 / 300 m) and `mine_guided` (dormant 60 s, then homes at 150 m/s on a hostile within 800 m, 30 m trigger,
+  blast 400 / 60 m).
+- **What sets one off.** A hull **hostile to the layer by its true faction** (a transponder's disguise does not fool a mine, Q55)
+  within the trigger of its **surface** (a big hull's nearest hit volume, a fighter's sphere), one tick in three by slot (the
+  cadence `CHECK_TICKS`); any hull of any side whose body touches a mine's 3 m body, every tick along its move (a fast hull
+  cannot pass through; a big hull by its volumes; a laid mine ignores its own ship's touch for 6 s); a shot (the hit resolver
+  stops any side's bolt on a placed mine, `MineField.strike`, M7-T64); a blast of any source reaching its body (the blast
+  batch's `in_blast` on every field, so a death's blast sets mines off and a mine's sets its neighbours off: a field goes off as
+  a chain); a fuse; a flight that ended. The core names the mines (`ScsMineRows.step`); the mines set off wait in the rows
+  (`queue`, `is_queued`) for the field's landing at the end of its step, which the native blast batch runs (M10-T76, §22.4:
+  one blast each, falloff damage and push on every hull in reach, friend or foe), and the field draws each one that went off
+  (`MineField.went_off`, `DestructionDirector.watch_mines`).
+- **In flight a mine is a bolt row.** An energy mine and a homing guided mine are owned bolt rows of the missile kind (no
+  damage, no look, `hits_left` from the kind's toughness): the capitals' interceptors shoot them down like any missile (three
+  pulses for an energy mine), and so do the guns of any hostile ship, the player's and the fighters' included: each tick
+  `mine_kernels::shots_on_flights` takes every hostile bolt or missile whose swept sphere touched a flying mine's body on its last
+  move (`intercept_kernels::first_touch`, bolt rows in row order, never a beam or a pulse) and spends it against one of the mine's
+  hits (`ScsMineRows.shots_on_flight`; main thread, no randomness: 1 and 6 threads alike, `test_mine_flight_threads`); the field draws the mine itself from its row's place. A row spent by the pulses takes the mine out
+  of play with no blast; a row that vanished (a hull struck it, its time ran out) sets it off where it was. A mine on the ground
+  is no bolt: only touches, shots (placed fields) and blasts reach it. Batteries cover the hemispheres over their decks, so an
+  Omega's side batteries engage a mine coming in from the flank, not one level along its axis.
+- **Laying in battle.** `MineLayers` joins a hull's `mine` mounts (hardpoints `weapons[]` of kind `mine`; the weapon id's kind in
+  `loadouts.json` decides it) to the battle's own `MineField` (`MineField.battle`, 256 slots, made on demand). The core's
+  `mine_layers::decide` runs each mount on its cycle: the G'Quan's energy launchers (`narn_energy_mine`, 2) pick the nearest
+  hostile capital (as the ship perceives it, so a disguised renegade is passed by) 4 to 12 km away inside a 60 deg cone and send a
+  mine at where it will be, stopping 100 m short of its surface (`surface::path_entry`); the Vorchan's mount (`centauri_guided_mine`)
+  drops 4 guided mines side by side every 30 s while a hostile hull is within 3 km astern, at most 12 in play from the ship. A
+  lost section, a hulk or a wreck stops a mount (`MineLayers.refresh`). No hull has these mounts yet (T25, T26): the tests drive
+  the layers with the test cruiser's.
+- **Placing fields (data).** A scenario's `minefields[]` and a mission's `MissionApi.lay_minefield` take one entry
+  (`MineFieldPlan`: `faction`, `kind`, `pattern` box, sphere, shell, ring, line or points, its numbers, `seed`, `min_gap_m`;
+  `centre` the field's anchor in a scenario, `at` and `anchor` in a mission). The mines of a placed field are `StaticRows` of
+  kind `MINE` (its own side and its friends' steer round them, an enemy's stay hidden, Q27) and shootable; the battle's field is
+  neither (its mines move).
+- **Radar (Q20).** `RadarContacts.gather` adds the mines the player's side may see from `ScsMineRows.radar`: its own and its
+  friends' (any not hostile to it) always, a hostile one only within 1 km, in flight too; ids below `MineField.RADAR_ID_BASE`
+  (never a body). The AI's perception keeps its rule (an enemy's mine is hidden until it goes off).
+- **Cost and threads.** The step is on the main thread after the capital guns (so the interceptors' pulses have met the mines in
+  flight) and before the bolts move (`SimCore.step_now` calls `MineField.step_all`); no randomness, slot and hull order, a
+  cadence counted per field: 1 and 6 threads go off alike (`test_mine_field_threads`). 500 mines through the seeded furball
+  (102 rows): median 40 us a tick, p99 70 us, with one thread and six (`test_mine_cost`); a blast's landing is T09's
+  170 to 220 us each.
+- **Console and state.** `mines [view|set_off|list|spawn|clear]`, provider `mines` (`info.md`); `MineConsole` is registered by
+  `Main`. Tests: `mine_kernels` and `mine_layers` in cargo; `test_mine_kinds`, `test_mine_field_plan`, `test_mine_field`
+  (the scene: trigger, falloff, chain, a death's blast, the hull touch, the energy mine arriving and shot down, guided drops,
+  radar, scenario and mission data, console), `test_mine_field_threads`, `test_mine_cost`, and the M7-T64 files ported
+  (`test_standins`, `test_rocks_and_mines`, `test_mine_blast`, `test_bench`).
+- **Known gaps.** A mine on the ground laid in battle is reached only by touches and blasts (a placed field's mines are shot by the hit resolver's rock grid, any side's bolt, one hit each); a guided mine does not
+  home on a hull with no hit volumes beyond its sphere's gap; an energy mine's stand-off is read from the surface at launch (a
+  target that turns after launch may be missed); the bench's counters and `StandinDirector.add_mines` stay until T45.
+
+### 22.10 The capital brain and helm (D12.10; T16, Q70)
+
+```
+native/src/capital_helm.rs                 the helm, engine-free: heading, velocity and top to a command; flips a hull with no retros
+native/src/capital_brain.rs                the brain, engine-free: states, the course, the stagger (5 Hz), `CapitalJob` in the AI job
+native/src/capital_brain/targets.rs        the target (threat x value / time to kill, doctrine weights)
+native/src/capital_brain/aim.rs            the part to aim at: a vital spot in arc with a clear line, else the nearest standing part
+native/src/capital_brain/attitude.rs       the attitude that bears the most mount dps, and the heading and top that take it
+native/src/capital_brain_rows.rs           ScsSimCore's shell: the table, the helm every tick, the launch's copy, the join's answers
+native/src/brain_behaviours/capital_run.rs a fighter's attack runs on a capital (set up, inbound, break, open, regroup)
+src/capital/capital_brains.gd              CapitalBrains (World child, priority -5): ships join, works and status pushed, orders handed on
+src/capital/capital_brain_spec.gd          CapitalBrainSpec, pure: a ship's helm, worth, doctrine, mounts and subsystems as numbers
+src/capital/capital_withdraw.gd            CapitalWithdraw: a withdraw's exit (its own point, a friendly one, a gate, none) booked
+src/capital/capital_brain_console.gd       the `capbrain` command and the `capital_brain` provider
+data/capitals/capitals.json                `capital_brain`: the brain's numbers, class worth, doctrine per faction, the fighters' runs
+```
+
+- **The helm** (Q70). One per capital in the core's table (`ScsSimCore.capital_add`, from `CapitalBrainSpec`): a heading, a
+  velocity and, for an attitude off the bow, the top to roll onto; a reaction hull with retros or a gravitic one pushes along every
+  axis with its bow held, one with none flips to burn against its motion (T07's rules, op for op). It keeps the hull level (its
+  top rolled back onto the World's up square to the bow) unless told a top, and flies a half turn about the hull's own up, not as
+  a loop (fix round 2: T07's helm left a hull told 180 degrees rolled 90; only the parity probe flies without levelling). `CapitalFlight` hands every
+  ship's basis and velocity to `capital_helm_commands` once a tick and flies the commands it gives (`cruise_velocity` mirrors the
+  helm's velocity for the tier); a disabled hull's is shaped by its wind-down in GDScript. `set_course` is orders: the helm holds
+  them and the brain stops steering (Hold) until `release_helm`. A velocity rebase boosts the helms with the rows.
+  **Far capitals** (the maintainer, 2026-11-26): a capital that is a low-attention tier row (§17.14) is steered live too. At its
+  demotion `TierDirector` registers its drive as a tier type (`CapitalShip.tier_type`, its flight spec and nozzles) and marks
+  the row helmed (`capital_tier_helm`); each tick, before the tier's step, its helm's command is worked out from the row's
+  pose (`capital_tier_helms`) and the tier flies it through the flight kernel as it flies a fighter's row, instead of the
+  stand-ins' cruise law; its brain keeps its beat on its row. Back in play, `cruise_velocity` takes the helm's course. Cost:
+  24 far Omegas add about 0.2 us a capital to the tier's step and 0.7 us a tick a capital of brain (`test_capital_far_fleet`,
+  1 and 6 threads byte for byte).
+- **The brain.** It thinks in the AI job (`brain_step::think_capitals`, after the fighters' pass) on the job's frozen rows, at 5 Hz:
+  each capital on its own beat (its age in flown ticks plus its place at joining, never the core's clock), once a tick at most. Its
+  answer (state, target, aim, attitude, course, events) is applied at the join to the entry whose stamp it was thought for (a ship
+  that left or joined again meanwhile drops it, `stale`); the helm flies the course from the next tick. No randomness.
+  States: **hold** on orders; **withdraw** at hull under 30 %, reactor under 50 % or every main engine lost, once its exit is
+  found (asked for once, `EVENT_WITHDRAW`; none found and it fights on); **screen** with a charge (the `capital_charge` meta, a
+  body id): 0.8 to 1.2 km off it on the threat's side, matching its motion, bearing on the target; **approach** a target beyond
+  1.15 x the hold (1.3 once engaged), bow on at `approach_mps`; **engage** at `engage_share` (0.7) of the main weapon's range (the
+  range whose guns and beams give the most dps, launchers and anti-fighter guns left out: the Omega's pulse cannons, 4 km), the
+  range met over `arrive_s`, in the attitude below; **idle** with no target: the course it had before the fight, taken up again.
+  **launch** (M10-T17, §22.11): a carrier whose hangar is launching holds its course and bow (over approach, engage and idle).
+- **Targets** (`targets.rs`). Hostile warships (capitals and stations' own hulls, as the ship perceives them) within `sensor_m`
+  (30 km): `(threat + 1)^threat_w x value^value_w / time_to_kill`, the time to kill its hull points at its own dps plus the time
+  to close to its main range; a disabled hull at 5 %, the held target 1.25 x. No capital in reach: no order, and the guns pick
+  their own (fighters too, Q77). The **aim** (Q17, `aim.rs`; the maintainer, 2026-11-25): the first available vital spot, else
+  the nearest standing section of the hull. Vital, in order: under a cripple doctrine (`centauri`, `drazi`) a withdrawing
+  target's engines; outgunned (its dps over 1.5 x its own) its mounts whose arcs cover the ship, strongest first; then its
+  reactor, magazine and bridge, nearest first. Available: standing, inside the cone of one of the ship's heavy weapons, on a line
+  its own hull does not cross that first meets the target within 5 m of the part's box (at most 8 weapons tried a part). The
+  parts are `CapitalBrainSpec.points` (every section by the box round its largest collision volume, since a section's own box
+  can be open space, the Omega's two fuel tanks; the engines, the bays), re-picked at each think. The
+  anti-capital and dual mounts take the order (`CapitalGuns.set_order_id`), the heavy ones at the aim when their own hull does not
+  hide it; the beams sweep at it (`CapitalBeams.set_order_id`). Orders are handed on per change (`capital_take_changes`).
+- **Attitude** (`attitude.rs`). Each mount bears along those of 26 directions (faces, edges, corners of its frame) inside its cone
+  whose line its own hull does not cross (worked out once against the hull's own surface volumes); the attitude is the
+  direction to hold the target on that bears the most dps (mounts out of reach at a quarter), the held one kept within 10 %; of
+  near-equal ones (a flank and its mirror) the one the hull reaches soonest. The heading and top turn the hull's chosen axis
+  onto the target by the shortest turn; bow-on and stern-on leave the roll alone. The Omega holds its target on its aft quarter.
+- **Fighters' runs** (`capital_run.rs`, D12.10). A fighter whose attack target is a capital with a brain sets up `open_m` (3 km)
+  off its skin along the direction its arcs cover least (beams weigh 3, anti-fighter guns 1.5, dual 1, the rest 0.5; plus a share
+  for the way round and a seeded share per run, so a squadron spreads), re-planned every `replan_s`; runs in on a subsystem (a
+  working mount covering the way in, else an interceptor on that side, an engine, a bay; torpedo craft would take the reactor:
+  none fly yet) with the attack's own gun run, firing from `fire_from_m` (1.5 km) to `fire_to_m` (400 m); breaks across the line
+  of sight away from the nearest working beam; opens to `open_m`; sets up again. A squadron (its flights, or the wing alone)
+  that has lost `abort_share` (half) of the most ships it had (`WingDirector.capital_abort_of`) regroups `regroup_m` (5 km) off
+  with its fire held, unless its scenario wing says `press` (B10). **Raiders never attack warships** (D12.10): a raider's attack
+  passes over a capital with a brain, and over one firing at it; the bench's stand-ins until T45 are not covered.
+- **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one and its drive is charged (booked with
+  `CarrierJumps.send_departure`), else a friendly ship's open departure point within 20 km, else the nearest jumpgate
+  (`Jumpgate.send_departure`); the brain flies for the far end of the point or the gate; through, the ship leaves play
+  (`CapitalBrains.withdrew`). None: it fights on.
+- **Threads.** The brain on the job's frozen rows, its answers applied at the join; the helm on the main thread from the bodies'
+  state: 1 and 6 threads keep every brain, helm and order and every ship's place byte for byte (`test_capital_brain_threads`, four
+  Omegas across the seeded battle). The helm matches the recorded GDScript helm (`test_capital_helm_parity`, Q70's recording,
+  `tests/fixtures/parity/capital_helm.json`); the fighters' recordings are untouched (no capital there has a brain).
+- **Cost** (release library, debug Godot, four Omegas across the seeded battle's 110 rows): the brain 21 us a think, 1.8 us a tick
+  a capital at 5 Hz; the helm 0.8 us a capital a tick (packing included); Q70's budget is 8 us. The whole capital flight (rotors,
+  wind-down, packing, the native step) for 8 Omegas: median 97 us, 12 us a capital (239 us, 30 us a capital with the GDScript
+  helm).
+- **Console.** `capbrain [info|list|hold|free|withdraw|charge <name|none>]` on the `capital` command's focus; provider
+  `capital_brain` (`info.md`).
+- **Tests.** Rust `capital_helm::tests` (retros, a flip and back, a small slowing, gravitic, paced turns, no heading, the top),
+  `capital_brain::tests` (approach, broadside and bow-on attitudes, the mirror flank, the hold range, a held attitude and target,
+  friends and fighters no targets, the score, the outgunned and cripple aims, withdraw and fight on, reactor and engines, orders,
+  a hulk, screening, the stagger, determinism, bearings through the own hull, the top, the cruise taken up again); GUT
+  `test_capital_brain` (the main scene: two Omegas approach and engage at range in their attitude, orders held, withdraw through
+  its own point, for the gate, or fighting on, a fighter's runs and a raider leaving a warship alone, the console),
+  `test_capital_brain_threads`, `test_capital_helm_parity`; `test_sim_core`'s guard holds the kernels to the kernels' rules.
+- **Scenario capitals** (for mission authors). A scenario's `capitals[]` entry starts on orders, held where it stands with its
+  guns free (the line-up); `"helm": "free"` starts it under its brain instead, which fights it (`ScenarioLoader.CAPITAL_HELMS`,
+  `hold` or `free`). From a script, `set_course` gives a capital orders and `release_helm` hands it back.
+- **Known gaps.** A far capital's guns and beams fire nothing yet (T85); no Xill belly-on passes yet (no Xill hull); torpedo craft have
+  no reactor runs (none fly); the fighters' abort counts a squadron's losses from its peak, not only those to a capital.
+
+### 22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)
+
+```
+src/capital/capital_hangar.gd       CapitalHangar (extends CarrierDock, a child of the CapitalShip): stock, wings, bays, recovery
+src/capital/hangar_rules.gd         HangarRules, pure: the hull's options, wing sizes, the next wing, calm, hurt, the jump's wait
+src/capital/bay_berths.gd           BayBerths, pure: a hull's bays as CarrierCradles (lanes on a lift, at a hall's back, mid-hall)
+src/capital/bay_elevator.gd         BayElevator, pure: a bay's hidden lift (up, sinking, down, rising, lowering, returning)
+src/capital/bay_elevator_node.gd    BayElevatorNode: the lift's deck plate and the dark well in the floor
+src/capital/hangar_console.gd       the `hangar` command and the `hangars` provider
+src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint
+src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks
+native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
+native/src/capital_brain/launch.rs  the brain's count of hostiles within `launch_m` for a carrier's hangar
+data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lanes, the wait; `capital_brain.launch_m` (15 km)
+```
+
+- **Craft.** A carrier's craft are counts by type (`stock`), filled from its loadout's `launches` up to its bays' capacity when it
+  is made (full by default, the maintainer 2026-11-26); once in play the pool gets their worth of ships. A lone capital opts out:
+  `CapitalHangar.stocked_on_spawn` off (tests, the balance fights) or `empty` (a scenario capital with `"hangar": false`, the
+  showcase's parked line-up, `hangar empty`). A craft exists only while out: it is
+  taken from the ship pool to launch (as the carrier's faction, its catalogue pilot, a wing callsign from `carrier_launch.callsigns`
+  so a Starfury wears its wing's livery) and given back when it docks; `prepare_pool` builds the stock's worth into the pool.
+- **Bays** (`BayBerths`, from `hardpoints.json` `bays`). Each bay gives cradles nose out of its mouth on its floor (a third of the
+  mouth under the exit point): a bay with a lift (the Nova, Q71) `elevator_abreast` (3) lanes side by side in `elevator_rows` (2)
+  rows 14 m apart on the lift; a big hall
+  (the Omega) `lanes` (3) at its back; a bay with `berths` (the Hyperion's shuttle bay) that many mid-hall; any other one
+  mid-hall (the Hyperion's single-fury bays, Q58). A bay takes its `craft` and any its `poses` name (the Kestrel).
+- **Launch and recovery rows** (`dock_kernels.rs`, native, per tick for every craft under a dock). A bay row runs out along the
+  mouth for `run in + clear_m` at the cradle's acceleration (15 m/s²) and is let go with that speed; a lift row first rises
+  `elevator_travel_m` over `LIFT_S` (4 s, eased). A recalled craft flies to its lane's approach point outside the mouth (craft
+  share a lane's point and wait their turn: a lane is kept only while one is drawn in), is drawn in at a walk (`BAY_ENTRY_MPS`,
+  30 m/s at most), and in a lift bay waits on the floor (`EVENT_IN_BAY`) until the lift takes the craft aboard down
+  (`begin_lower`). Rows depend on themselves alone. A hangar's rows run `step_bodies` on the main thread: they read the carrier
+  and each craft flying home from the physics server and place every other craft's body themselves (transform, velocity, the
+  carrier's spin); GDScript hears the events and steers the craft flying home. 1 and 6 threads are identical.
+- **Bays at work** (`CapitalHangar`, at 10 Hz; a moving lift every tick). A door (Hyperion, Q73) opens for its own bay's launch, for a craft of its
+  bay being drawn in or within `door_lead_m` (1.5 km) of its mouth, and shuts `DOOR_IDLE_S` (3 s) after the bay was last used. A
+  lift sinks empty, takes a trip up (its rows start their lift the same tick, `BayElevator` in step with them), frees its lanes once
+  the trip is at the floor and sinks for the next 1.5 s later (a wing of 12 in about 22 s); craft drawn in gather on it for `LIFT_GATHER_S` and go down together. Lane bays send a craft
+  every `launch_gap_s` (0.8 s) onto a free lane. A bay launches nothing while a craft coming home is within 400 m of its approach
+  point. A shuttle that folds its wings (`WingFoldNode`) folds them before it is drawn in and spreads them once let go.
+- **Decisions** (`HangarRules`, at 2 Hz). The brain counts the hostile fighters and warships within `launch_m` (15 km) of a
+  carrier at each think (`launch.rs`; `EVENT_THREAT` hands changes on, `CapitalBrains` passes them to `on_threat`). The first wing
+  goes on any threat; the next (Q73: the Nova's two wings of 12; the Omega's four of 8) once the threat, a warship weighing `warship_weight` fighters,
+  grows to `next_wing_threat` (1.5) times what the last met or the wings out lose `next_wing_losses` (a quarter). Recovery as the
+  raider carrier's (Q25 to Q30): after a fight, nothing hostile within reach for `calm_s` (30 s) calls everyone home; a craft
+  under `fighter_return_hull` (20 %) comes home alone; a withdraw calls them all (`ready_to_jump`) and `CapitalBrains` holds the
+  exit search until they are aboard or `wait_s` (90 s) has passed, then leaves the rest. While its hangar launches the brain is in
+  **launch** (`capital_set_launching`): it holds its course and bow (not over hold, withdraw or screen). `auto = false` (the
+  console, tests) stops the hangar's own launches and recalls; a jump still recalls.
+- **Power** (Q72, Q78). No power (a hulk), a lost bay or a dead carrier launches nothing; a recall is refused and a craft on its
+  way back is let go (T19's rule); doors without power stay where they are. Craft aboard die with the carrier (Q28).
+- **Cost.** Two carriers launching through the seeded battle (debug Godot): 18 to 19 us a carrier a tick (82 us when GDScript
+  placed the bodies), the native rows about 1.7 us a craft under the dock; a hangar with nobody out and its bays at rest sleeps.
+- **Console.** `hangar [info|list|stock|launch [type|wing] [n]|recall|jump|auto on|off|door <bay> open|shut|fold <ship>]`;
+  provider `hangars` (`info.md`).
+- **Tests.** Rust `dock_kernels::tests` (a bay launch's run and speed, a lift up then the run, a capture at a walk, the wait and the
+  lift down, a pad row unchanged), `capital_brain::tests` (threat counts, no event for an unchanged count, launching holds the
+  course); GUT `test_hangar_rules` (options, wing sizes, the next wing, calm, hurt, the jump's wait, callsigns, lanes on a lift, at a
+  hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (the
+  Nova's wing up its lift, the Hyperion's doors per craft and a recovery, a Kestrel's fold, a threat and losses and calm, the
+  jump's wait, a hulk) and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
+  byte for byte).
+- **Known gaps.** A craft flying home is steered in GDScript (`CarrierDock._steer`). The Nova's lift is drawn over the hall's floor (its plate and a dark well), not cut into it; the Omega's craft
+  appear at its hall's back; craft aboard are not drawn; a returning craft may meet the hull on its way round (T19's way round);
+  the bench's stand-in launches stay until T45; fighters of factions whose craft are not built yet (Frazi, Nial, ...) are skipped.
+
+### 22.12 Docking at a ship (T53, Q84)
+
+```
+src/capital/ship_dock.gd            ShipDock (a child of every CapitalShip whose hull has `docking_ports`): the collars, the
+                                    visits, the flying, the hold on a mated craft, the collars' nav point (HOLD X: DOCK)
+src/capital/ship_dock_ports.gd      ShipDockPorts (pure): a hull's collars and the mated pose of a craft's own lock on one
+src/capital/ship_dock_rules.gd      ShipDockRules (pure): a hull's options, the way round its keep-out boxes, the lane's speeds
+src/capital/ship_docks.gd           ShipDocks (Main's child): orders by name, a pooled shuttle sent in, the player's docking;
+                                    command `shipdock`, provider `ship_docks`
+data/capitals/ship_docks.json       `defaults` and a hull's own entry: speeds, the lane, the gap, the keep-out boxes
+data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`) 1.5 km off an Asimov's bow
+```
+
+- **What was generalised.** M8-T06's docking pieces were already pure and frame-free (§21.1): `DockKeepOut` routes round
+  boxes to a goal in whatever frame its boxes are in, `DockAutopilot` takes World poses and a velocity against the dock, and
+  `DockVisit` is a state. `ShipDock` uses all three in a **hull's** frame: the boxes are the hull's (`ship_docks.json`,
+  `hulls.<type>.keep_out`), the velocity is against the capital ship, and the dock is found from the hull's hardpoints, not
+  from the station. `DockAutopilot.lane` gained a `nose` direction (a craft that mates by its stern backs down the lane with
+  its nose out) and `fine` (`fine_seek`: `PilotSteering.seek` has a 1 m/s dead band, too coarse for the last decimetres).
+  The station's `DockingDirector` is unchanged: its bay, doors, repair and Cobra-bay relaunch stay its own.
+- **Collars are data.** A capital hull's `docking_ports` (`position`, `out`, `up`; the generator's `dock` hardpoint kind,
+  written only by a hull that has collars) and a small craft's own `docking_ports` (the crew shuttle's `stern_hatch`) are the
+  same contract. `ShipDockPorts.mate` puts the craft's lock on the collar's, the two `out`s opposed, `gap_m` apart. A craft
+  without a port cannot mate: the Kestrel only lands in bays (Q93). Any hull that gets `docking_ports` gets a dock; nothing
+  names the liner.
+- **A visit.** *Approach:* `DockKeepOut.next_target` to the lane's start, `join_out_m` out on the collar's axis, with
+  `brake_share` of the mains planned (a heavy shuttle turns for seconds before it brakes, and the hull lies beyond the
+  lane's start). *Lane:* within `join_m` and under `join_max_mps` the craft turns as it will lie mated and only then backs
+  in (`nose_tol_deg`): `lane_mps`, `final_mps` over the last `final_m`, easing onto the lock. Within `capture_m` and
+  `capture_mps` it is taken. *Inside:* placed on the collar every tick with the ship's velocity, a collision exception with
+  the ship from the last `final_m` on. *Launching:* out along the lane, let go `release_m` out. An AI craft's pilot is in
+  `in_passage` for the whole visit and the dock sets its command; the player's comes from `ShipDocks.step_player` in
+  `Main`'s autopilot chain (after the gate's and the station's), with `controls_locked` for the whole visit.
+- **The ship holds station (Q84).** `closed_reason`: no visit starts, and a craft on its way in is let go, while the ship
+  moves faster than `hold_max_mps` against the place's rest, is a hulk (Q78) or is lost. `hold_station()` (`shipdock hold`)
+  has it hold; `is_busy()` says a craft is on its way, mated or leaving, for whoever wants to move the ship (stage 3's
+  traffic). A lost ship lets every craft go.
+- **The player.** The collars are one `NavPoint` (kind `dock`, in `NavPoint.DOCKS_GROUP`, `home_id` the ship's name): target
+  it and hold X within `range_m`. `AutopilotAbort` offers the same hold as ABORT until the craft is mated (`ship_dock`) and
+  as UNDOCK once it is (`undock`), since no interaction is offered while the controls are held. Pad X, Shift and Mouse 4 are
+  the one action (`InputAdapter.AUTOTRACK`), so the keyboard has it too.
+- **Callers.** `ShipDocks.dock_ship(craft, ship, collar)`, `undock_ship`, `cancel_ship`, `send_craft(dock, type, collar)`;
+  missions `m.dock_at(craft, ship, collar)` and `m.undock(craft)` (§21.3's API list); the console's `shipdock`.
+- **Cost.** A dock with nobody visiting does not tick. With one visitor 76 us a tick in the debug build (GDScript: one
+  `DockKeepOut` lookup or lane command, the hold). At most one craft a collar, so four a liner; if many ships take visitors
+  at once this is the loop to move into the dock kernel (as §22.11's rows).
+- **The shuttle bay (stage 2, Q96).** A bay whose hardpoint says `visitors` (the Asimov's, `docs/assets-capital.md`) adds
+  its berths to the dock's places, after the collars (`ShipDockPorts.add_berths`; `is_berth`, `takes`, `berth_for`). A berth
+  is one of the hangar's cradles (`BayBerths`, §22.11): its point on the deck, its own lane out of the mouth, the one craft it
+  takes. So one bay serves two kinds of craft and there is one list of berths:
+  - *the ship's own* (its loadout's `launches`) are the hangar's: pooled, flown on the dock rows, gone back to their pool
+    once docked (§22.11, unchanged);
+  - *visitors* (the player, a mission's shuttle, `shipdock send`) are `ShipDock`'s: the same visit as at a collar, except
+    that the craft needs no lock, rests on its `rest` point nose out (`ShipDock.points_of`), passes through the hull from
+    the lane's start (the lane is flown true; `test_ea_asimov.py` holds its clearance), folds its wings before it moves down
+    the lane and spreads them when it is let go `BAY_RELEASE_M` out, and stays in play, seen, in its berth.
+  The two share the mouth through three calls on `CapitalHangar`: `free_for_visitor(cradle)` (the cradle is free and the
+  ship's own craft that it would take, aboard, queued or out, leave a berth over), `set_visitor(cradle, here, passing)` (the
+  cradle is kept; while `passing` the door is open and nothing of the hangar's launches or is drawn in) and
+  `mouth_in_use(bay)` (a visitor waits while one of the hangar's craft is in the mouth). One visitor passes at a time.
+  A fanned bay (`berth_fan_deg`, `berth_run_m`, `berth_craft` in the hardpoint) gives each berth its own straight lane
+  through the middle of the mouth's sill: `BayBerths._fan`; any other bay is read as before. A craft with no lock is sent to
+  its berth when no place is named, a craft with one to a collar; `bay` names the berth that takes the craft
+  (`ShipDock.place_named`). The player has two targets, the collars and the bay (`ShipDock.nav`, `bay_nav`), with the same
+  hold. A docking called off after the craft is among the hull's walls turns it round: it flies out along its lane and is
+  let go there. `WingFoldNode` now turns the wings' hit volumes with the wings (`Ship.turn_collision`): a folded Kestrel
+  rests beside another craft, which its spread hit volumes would reach.
+- Tests: `tests/unit/test_ship_dock_ports.gd`, `test_ship_dock_rules.gd`, `tests/integration/test_ship_dock.gd`; the collars
+  and a crew shuttle swept onto each, and both shuttles swept down the bay's lanes, in
+  `tools/procgen/tests/test_ea_asimov.py`.
+
+### 22.13 Staged break-up (D12.8; T11)
+
+A `CapitalShip`'s death is a plan played over seconds, not one blast (a stand-in, `CapitalStandin`, keeps the single blast
+until T45 replaces it).
+
+- **The plan.** `CapitalBreakup.from_ship` reads the dying ship once: its sections (kind, box, state), each section's break-up
+  chunk (`hardpoints.json` `chunks[]`: offset, piece; a rotor's chunk turned as the rotor stopped) and collision piece, and its
+  class's row of `breakup` in `data/capitals/capitals.json`. `BreakupPlan.for_sections` (pure, seeded from the ship's name and
+  type, so a death plays the same with any thread count) orders the sections: the one that blew first (else the one the
+  killing hit named or landed nearest, else, for a death with no point, the reactor, as T09's death blast was), the rest
+  outward from it nearest first, each `step_s` after the last, the reactors last after `reactor_after_s`. Each section blows as
+  it goes: an explosive kind with its `blasts.sections` row, any other with the class's `structure` row
+  (`BlastTable.capital_section`, scaled to the hull as the death is), a section that already blew with none. `one_blast` (the
+  ancients) makes the death one blast, the reactor's row, and the rest come apart silently. `StagedWreck` (M3's, now with
+  per-chunk poses) holds what has not gone yet on the ship's last motion.
+- **Playing it.** `CapitalWrecks` (a `World` child, physics priority 205: after the hit resolver, before the rams) advances
+  every plan each tick. A section that lets go releases its `CapitalChunk`, sets off its blast through `BlastResolver` (a D12.6
+  blast in the native batch: it hurts, pushes, sets off mines and chains like any other) and draws it at its level of
+  detail (`DestructionDirector.draw_explosion`: the pool near, a reduced one farther, a far flash with its energy past that;
+  the fireball is the section's size, at least `fireball_share` of the blast's reach). Loose chunks burn for `fire_s`: small
+  pooled fireballs at seeded points on their box, drawn only. The first step runs inside the death itself, so the death's
+  blast lands in its own tick and its `HitInfo` carries it (`set_blast`), as before.
+- **Chunks.** A `CapitalChunk` is a `RigidBody3D` of its section's share of the ship's mass, drawing its chunk's mesh on its
+  piece's maps (the ship's skin variant set) with its section's collision shapes (D12.5: one collision piece a section), zero
+  damping, the frame's pull read once a second. Held frozen (kinematic, placed by the wreck each tick) until its step, then
+  loose on the wreck's motion at its centre, a kick outward and its own tumble. Sister chunks never collide. Ships bounce off
+  chunks through Jolt only: no hit volumes, no rows in the core, no ram damage. They stay as wreckage; past `chunks_max` the
+  oldest wreck's are freed. A death in the low-attention tier plays its blasts on the wreck's motion with no bodies.
+- **Cost.** Building the chunks about 2 to 3 ms a death, the first blast 0.3 to 0.9 ms, a wreck's tick a few microseconds;
+  chunk meshes load at spawn (`CapitalShip._build`), once a type. Nine capitals dying at once among 24 fighters: 38 to 44 ms in
+  that tick, physics 5.6 ms a tick on average over the next 15 s against 4.9 ms before.
+- **Console.** `wrecks [list|clear]`, provider `breakups` (`info.md`).
+- **Tests.** `tests/unit/test_capital_breakup_plan.gd` (order, steps, the reactor's pause, blast kinds, one blast, seeds, turned
+  chunks), `tests/integration/test_capital_breakup.gd` (an Omega's magazine: the plan outward, the reactor last, a blast a
+  section, a later blast hurting a raider out of the first one's reach, chunks with collision drifting apart and staying, a
+  death in the tier, a Vorlon ship's one blast, a Hyperion, the console), `test_breakup_threads.gd` (1 vs 6 threads, the blast
+  hits byte for byte), `test_blast_landing_parity.gd` (re-recorded with the break-up; a 40 ms frame at a death changes nothing).
+- **Test pacing.** A test that scripts events one awaited physics frame at a time holds `physics_max_steps_per_frame` at 1:
+  `Main` sets the engine's catch-up from it (8 by default), and after a slow frame two ticks could pass between the script's
+  steps while the tier rows flew both. The capital guns' and interceptors' seeded spread is hashed on sim-time ticks
+  (`now_s / delta`), not the core's sync count, which also holds the ticks a scene ran before its clock started.
+
+### 22.14 Far capitals fire (T85, Q55, Q72, Q78)
+
+A `CapitalShip` beyond `tier_radius_m` is a tier row (§17.14) with no body in play; its native helm and brain still fly and think
+for it (T16). Its guns and launchers fire there as seeded rolls, its beams by their own kernel.
+
+- **Where.** `native/src/capital_far_fire.rs` (engine-free, under the guard) is stepped by `ScsCapitalGuns.step` after the near
+  mounts, over the same mounts: a ship whose row is a live tier row (not a hulk, not `FLAG_DISABLED`: no power, no fire, Q72/Q78)
+  rolls once a second, staggered by ship (`STAGGER_TICKS`), on the sim clock's ticks and `tier_seed` (fe249a2a).
+- **The model.** Each mount keeps or picks its target as near (`capital_gun_kernels::bears`/`choose`: the brain's order for the
+  anti-capital and dual mounts, rank by role, what the ship perceives, so a disguised renegade is passed by, Q55; its arc; its own
+  hull hiding the target). A fixed gun fires only with the target in its own cone (the helm's job). The shots are those its own
+  cycle gives since the last roll (`turret_kernels::next_ready`: bursts, spacing, its ship's rate of fire), never shots it was
+  already owed, so a ship crossing the tier's edge either way neither bursts nor pauses: the near step and the rolls share the
+  mounts' timers. Each bolt's line is thrown off its aim by a uniform cone (the weapon's spread), a Gaussian of half the gate's
+  allowance and the target's unforeseen manoeuvres over the flight (`FIGHTER_DODGE_MPS2`, `CAPITAL_DODGE_MPS2`), then met on the
+  target's surface (§22.6's volumes; the point names its section), or a rotating piece's (an Omega's drum, a body of its own whose
+  surface goes by the hull's name) when the line reaches that first, or on 0.7 of a fighter's sphere. The aim is the brain's
+  subsystem, else where the line to the centre meets the hull, else its largest volume.
+  A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its centre added to the hit
+  (`set_warheads`, from `BlastTable`): out there no blast row goes off. The target's batteries take a share of what comes at its
+  hull: `PD_SHARE` (0.95, fitted to two Omegas broadside in play with their hangars empty) to the power of the shot's toughness, scaled by the batteries
+  still working; friendly fire and a disguised shooter's shots are not taken (Q81).
+- **Tier rows keep their surface.** A capital's tier row has `ROLE_SURFACE` (`tier_add`), so beams and the far rolls meet its
+  volumes and name a section; before, far beam hits met a sphere and fell to the per-hit GDScript path.
+- **Landing.** Far hits land on the damage store in one batch (`ScsCapitalGuns.land_far`, T75's `landing::land`, the point in the
+  body's frame from its row), with one `HitSummary` (cause `bolt`) a damaged ship a tick, the turrets' attacker memory and the
+  disguise given away by a hit; `FarCapitalFire` (GDScript) takes the batches as `CapitalBeams` does, and a far shooter's shot at
+  the player or its broadcast faction's side reveals it (`Transponder.note_shot_at`). Near guns take far rows as targets too
+  (`GunWorld.tier_targets`), so a fight across the tier's edge is fought from both ends.
+- **Readouts.** `ScsCapitalGuns.far_readouts`, `far_us`, `far_land_us`, `set_far_log`/`far_log`; provider `capital_guns` (`far_*`).
+- **Tests.** Rust `capital_far_fire::tests` (the line on a surface, on a drum before the hull and on a sphere, the cycle and its
+  hits, the hand-over's timers, seeded,
+  the disguise, a ship out of the far rows, the brain's order, the batteries' share, a round's flight and warhead, a lost round);
+  GUT `test_capital_far_fire` (broadside far against in play, the disguise, a hulk, the hand-over), `test_capital_far_fire_threads`
+  (24 far Omegas, 1 against 6 threads byte for byte, the cost); `test_sim_core`'s guard holds the kernel.
+- **Known gaps.** Far interceptors take the far rolls' shots only; a far capital's batteries do not shoot near bolts in flight (a
+  near ship's shots crossing the edge are rare), and they guard their own hull, not friends. Far beams fire by their kernel, as in
+  play. The stand-ins' far rolls (`ScsWeaponRows`, `tier_fire`) stay until T45.
+
+### 22.15 Far meshes for capitals (T89)
+
+Godot's import levels of detail cannot thin a hull made of many small boxes (each box keeps its twelve triangles): an Omega drew
+its whole 17.9 k triangles at 1, 3 and 15 km alike. Every capital piece now carries a far mesh of about 3 k triangles for an
+Omega-size hull, drawn past a swap distance instead.
+
+```
+tools/procgen/core/far_mesh.py      the far mesh of a built piece: shape, paint, outline check, manifest entry (run by core/capital.build)
+src/rendering/far_mesh_range.gd     FarMeshRange, pure: the swap distances and fade, the console's modes
+src/rendering/render_piece.gd       RenderPiece draws the far mesh and makes everything else on the piece its visibility dependent
+scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and without their far meshes, a far fleet
+```
+
+- **Built from the finished piece.** `core/capital.build` runs the full build, then (its working data gone, so memory stays
+  under the full build's peak) `far_mesh.add_far_meshes` reads each piece's glb (and its bay halls, `interior_file`) and maps back:
+  the triangles sampled at half a cell, a grid of the hull's length over 384, the outside flooded in from the grid's border
+  (closed rooms and buried boxes are solid), a distance field signed by the flood and next to the skin by the nearest visible
+  sample's facing, plates and masts thinner than a cell taken in at about a cell's thickness, gaps of two cells closed (each hole
+  is triangles the thinning cannot remove), the skin extracted (`isosurface.extract`) and thinned (`decimate`). A hull's far
+  triangles are `FAR_SHARE` (3 %) of its class's budget (capital 3 000), split over its pieces by their triangles; if the top, side
+  or front outline (pixel coverage on a 4K view at the swap) falls under 0.95, it is thinned less, up to twice that.
+- **Paint.** One atlas (1 024 px at most, about 2.5 m a texel), each texel the mean of the full maps (the lighter set) near it on
+  surfaces seen from outside facing the same way (six bins), colour in linear light; ORM and glow the same; a flat normal map (the
+  skin is faceted). The surface entry is the hull's, without the detail tile and texture sets, so the far mesh is drawn by
+  `MeshAssets.load_textured` with the hull's own material kinds (sheen, band tints).
+- **Manifest.** The piece's `mesh.lods[0]` (the textured mesh's contract): `file`, `triangles`, `from_m` (7.9 hull lengths: an
+  Omega at 13.5 km), `margin_m` (a tenth of it), the atlas and surfaces, `outline_iou`.
+- **The swap.** `RenderPiece` adds `FarMesh` with `visibility_range_begin` at `from_m` and `VISIBILITY_RANGE_FADE_SELF` over the
+  margin; the full mesh and every other child of the piece (bay halls, and the marks and doors `CapitalShip` adds, then
+  `hide_when_far`) take it as their `visibility_parent`. Godot draws a dependent while its parent is hidden for being near or is
+  fading, so the full hull stays opaque under the far mesh fading in, and stops only once the far mesh is opaque: never a frame
+  with neither, no pop, and no flapping on the boundary, since the fade is a function of distance alone (the hysteresis is the band).
+  Only the fading far mesh goes through the transparent pass. A rotor's picture builds its own far mesh, turning with its pivot.
+  A hulk's lights (`CapitalHulkLights`) dim the far mesh's glow with the rest; the break-up's chunks are cut from the full pieces.
+- **Console.** `capital far [auto|full|far]` (every live piece and every one built after: by distance, never, always), provider
+  key `capital.far_mesh`.
+- **Measured** (RX 6950 XT, 1920x1080, the HEAD hulls of 2026-11-27; `scripts/far_mesh_probe.sh`): see `docs/assets-capital.md`,
+  "Far meshes". At 15 km an Omega draws 3.1 k triangles instead of 17.9 k, a Nova 6.2 k instead of 24.1 k, a Hyperion 3.1 k
+  instead of 17.8 k; 16 capitals 15 to 30 km off 65 k instead of 223 k, in 13 draw calls instead of 23. Under 1 MB of maps a hull.
+- **Tests.** Python `test_far_mesh` (a toy hull: budget, outline, thin parts kept and buried ones gone, a closed skin, paint by
+  facing, glow, the manifest entry, determinism; the test cruiser's build); GUT `test_far_mesh_range` (swap distances by mode, the
+  fade with no gap, the node's range), `test_far_mesh_asset` (every piece's far mesh and its dependents, children added later,
+  the console's modes, a hulk's glow, the chunks).
+- **Known gaps.** The Nova keeps its side outline at 0.949 even at twice the budget (6.2 k): the thinning eats its thin side struts
+  first. The full hull's window lights show as sharp dots at range (tiny triangles caught at pixel centres); the far atlas spreads
+  them into a faint glow of the same light. The raider carrier (112 m, a stand-in until T45) needs none: the importer's levels
+  already take it from 10.4 k to 1.3 k at 15 km. No intermediate level yet (the maintainer's call, after T68's Omega).
+
+### 22.16 Orders for an allied capital (T77, Q74, Q100, Q101)
+
+```
+src/capital/capital_orders.gd      CapitalOrders (Main's child): the page, the orders, the captain's answers, `capcmd`, `capital_orders`
+src/capital/capital_order_rule.gd  CapitalOrderRule, pure: who takes the player's orders (Q100)
+src/hud/comms_orders.gd            CommsOrders: the base it shares with StationCommands (the comms panel, data lines, `_say`)
+data/capitals/orders.json          the captain's lines and the sitrep's reach
+```
+
+- **The menu.** With a capital that takes the player's orders selected, `CommsMenuDirector` opens its page under its name instead
+  of the wing orders (as Babylon 5's, §18.22, M8-T34): ATTACK, LAUNCH WING (a ring of its wings by callsign, and ALL) and RECALL
+  for carriers, ESCORT, HOLD POSITION, JUMP OUT for hulls that open their own point (Q22, `can_open_jump_point`), SITREP.
+- **The rule** (Q100, `CapitalOrderRule`). Renegades (a faction broadcasting another's transponder) never take orders; Earth
+  Alliance capitals always do; any other faction by the mission's word (`MissionApi.set_capital_orders`), else the scenario's
+  (`capital_orders: {faction: bool}`), else its relation to the player (friendly yes, neutral or hostile no). The menu asks it of
+  the faction the player sees, the deed of the true faction (Q101): a disguised renegade's captain answers as an ally would and
+  does nothing; once revealed it shows no menu.
+- **Attack my target** (Q101). The player's current target, followed live: on each change of the player's hostile target or its
+  subsystem kind (Q60) `CapitalOrders` pushes it to every capital told to attack, `ScsSimCore.capital_set_orders(body, target,
+  part, attack, out)`, into the entry's `Status`. At each think `targets::ordered` takes it before the brain's own pick (any
+  range or kind, while it is in the rows, alive and hostile as the ship sees it), aimed at the kind's nearest reachable part
+  (`aim::aim_at_kind`); with no hostile target, the hostile ship or warship nearest the capital. One tick behind, on the frozen
+  rows, like every brain answer.
+- **Guns on a fighter order** (Q101). The brain hands its target on as its guns' order. An order on a fighter (only the player's
+  can be one) is every gun's that bears on it, anti-fighter guns too; a gun it does not bear on takes the nearest hostile,
+  class aside (`capital_gun_kernels::choose`). A warship order works as before.
+- **The rest.** Launch and recall through `CapitalHangar` (`launch_wing(index)`, its wing's own callsign). After the player's
+  recall (`recall_and_hold`) the hangar launches nothing of its own until a **new threat**: more hostile fighters or warships
+  within its launch reach (15 km) than the fewest there have been since the recall, so a hostile not counted then has come in
+  (`HangarRules.new_threat`); a launch order lifts the hold too. Escort is the brain's charge (the player's ship, followed across
+  a respawn). Hold is `set_course` at the World's rest. Jump out sets the order's `out`: the brain withdraws as when hurt
+  (`EVENT_WITHDRAW`, `CapitalBrains.withdraw`, a carrier recovering first); refused while its jump drive charges. A hulk answers
+  "no power" to all but the sitrep (hull and systems lost, wings out, hostile fighters and warships within 15 km).
+- **The captain** speaks on the comms panel (the mission's when one runs) as a speaker made for the ship: its name as the
+  callsign, its faction's colour.
+- **Console.** `capcmd <attack|launch|recall|escort|hold|jump|sitrep|allow>`; provider `capital_orders` (`info.md`).

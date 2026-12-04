@@ -5,3 +5,5 @@ res://tests/integration/test_m3_sandbox.gd
 res://tests/integration/test_turret_balance.gd
 res://tests/integration/test_station_grid_balance.gd
 res://tests/integration/test_tutorial.gd
+res://tests/integration/test_minbari_nial_fight.gd
+res://tests/integration/test_drazi_sky_serpent_fight.gd

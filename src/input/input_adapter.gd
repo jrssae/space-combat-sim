@@ -5,20 +5,24 @@ extends RefCounted
 ##
 ## Layout (§6.1, M3-T15): the right stick flies three axes by direction, read as one vector with a radial deadzone and
 ## expo: straight up or down pitches, straight left or right yaws, the four diagonals roll toward the side the stick leans
-## (`split_stick`). The roll keys (Caps Lock, G) add to its roll. The target buttons (B on the pad, `target_cycle`; B on the
-## keyboard and Mouse 2, `target_next`) are tap = the nearest enemy, or the 2nd nearest when the nearest is selected
+## (`split_stick`). The roll actions (unbound by default) and the banked-roll keys (Q/E roll while climbing, Z/C while
+## diving, M10-T104) add to it. The target buttons (B on the pad, `target_cycle`; T on the keyboard and Mouse 2,
+## `target_next`) are tap = the nearest enemy, or the 2nd nearest when the nearest is selected
 ## (`CombatCommand.target_nearest`), hold = open the target menu (`UiCommand.target_menu_open`, M5-T25); the mouse wheel still
 ## cycles every target. D-pad Up toggles flight assist. The mouse is pitch (Y) and yaw (X): its speed, smoothed over a few
 ## ticks, is the rate command. Holding
 ## `camera_look` (L3, the middle mouse button) sends the right stick and the mouse to the camera instead
-## (`UiCommand.look_*`); the ship ignores them.
+## (`UiCommand.look_*`); the ship ignores them. While an autopilot flies the ship (`autopilot_look`, set by `Main`; M10-T110)
+## they go to the camera with no button held, and a press of L3 or R3 (the middle mouse button or X) is `UiCommand.look_reset`,
+## not a brake.
 ##
 ## The keyboard (layout B) is all under the left hand because the right hand flies the mouse: this class sees only action
 ## names, so which key drives which action is project.godot's and the control profile's business. Two keys drive a pair
-## of actions at once (W = both main pods, S = both retro pods), which needs nothing here: each pod reads its own action.
+## of actions at once (W = both main pods, S = both retro pods), which needs nothing here: each pod reads its own action. A
+## banked-roll key is one action that rolls and pitches together (`BANK_PITCH`).
 ## The mouse side buttons are bound like any other (Mouse 4 `autotrack`, Mouse 5 `weapon_next`). Keys 1-4 are the wing orders
 ## (attack my target, form on me, engage at will, cover me; M3-T07), press edges in `UiCommand` for `Main` to pass on. D-pad Left
-## and key 5 switch the running lights (M3-T27). D-pad Right and Ctrl open the comms menu (M5-T07), a radial menu (T46) that
+## and key 5 switch the running lights (M3-T27). D-pad Right and F open the comms menu (M5-T07), a radial menu (T46) that
 ## pauses the game: while it is open the left stick, A and B belong to the menu (below), so no flight action fires. X (auto-track) is
 ## also the interaction button (M7-T27, `HoldInteract`): while the selected target offers an interaction (`interaction_offered`, set
 ## by `Main`: a gate's jump, a bay's placeholder) a tap still toggles auto-track and a 2 s hold gives `UiCommand.interact`, with
@@ -45,6 +49,11 @@ const STRAFE_DOWN := &"strafe_down"
 const STRAFE_UP := &"strafe_up"
 const ROLL_LEFT := &"roll_left"
 const ROLL_RIGHT := &"roll_right"
+## The banked-roll keys (M10-T104, Q125): each rolls one way and pitches the nose up (climb) or down (dive) at once.
+const ROLL_LEFT_CLIMB := &"roll_left_climb"
+const ROLL_RIGHT_CLIMB := &"roll_right_climb"
+const ROLL_LEFT_DIVE := &"roll_left_dive"
+const ROLL_RIGHT_DIVE := &"roll_right_dive"
 const TARGET_NEXT := &"target_next"
 const WEAPON_NEXT := &"weapon_next"
 const TARGET_AHEAD := &"target_ahead"
@@ -56,6 +65,8 @@ const RESET_SHIP := &"reset_ship"
 const PAUSE := &"pause"
 const TOGGLE_OVERLAY := &"debug_toggle_overlay"
 const TARGET_PREV := &"target_prev"
+## The next subsystem of the targeted capital (M10-T18, Q17): the left stick's click and key 9; the target menu reaches them all too.
+const SUBSYSTEM_NEXT := &"subsystem_next"
 ## The pad's tap-or-hold target button (B): tap = next, hold = previous.
 const TARGET_CYCLE := &"target_cycle"
 const AUTOTRACK := &"autotrack"
@@ -86,10 +97,11 @@ const RADIAL_ENTRIES: Array[StringName] = [&"radial_entry_1", &"radial_entry_2",
 ## Every action the game reads; project.godot must declare each one (tests/unit/test_input_map.gd).
 const ACTIONS: Array[StringName] = [
 	MAIN_RIGHT, MAIN_LEFT, RETRO_RIGHT, RETRO_LEFT, PITCH_DOWN, PITCH_UP, YAW_LEFT, YAW_RIGHT,
-	STRAFE_LEFT, STRAFE_RIGHT, STRAFE_DOWN, STRAFE_UP, ROLL_LEFT, ROLL_RIGHT, TARGET_NEXT, WEAPON_NEXT,
-	TARGET_AHEAD, FIRE, TOGGLE_ASSIST, BRAKE, TOGGLE_CAMERA, RESET_SHIP, PAUSE, TOGGLE_OVERLAY,
+	STRAFE_LEFT, STRAFE_RIGHT, STRAFE_DOWN, STRAFE_UP, ROLL_LEFT, ROLL_RIGHT, ROLL_LEFT_CLIMB, ROLL_RIGHT_CLIMB,
+	ROLL_LEFT_DIVE, ROLL_RIGHT_DIVE, TARGET_NEXT, WEAPON_NEXT, TARGET_AHEAD, FIRE, TOGGLE_ASSIST, BRAKE, TOGGLE_CAMERA,
+	RESET_SHIP, PAUSE, TOGGLE_OVERLAY,
 	TARGET_PREV, AUTOTRACK, CAMERA_LOOK, SCREENSHOT, WING_ATTACK, WING_FORM, WING_ENGAGE, WING_COVER, TARGET_CYCLE,
-	TOGGLE_RUNNING_LIGHTS, COMMS_MENU, WING_DOCK, WING_FORM_HOLD, WING_HOLD,
+	TOGGLE_RUNNING_LIGHTS, COMMS_MENU, WING_DOCK, WING_FORM_HOLD, WING_HOLD, SUBSYSTEM_NEXT,
 ]
 
 ## A radial menu's own actions: declared in project.godot, read only while one is open, never rebound by a profile.
@@ -103,7 +115,7 @@ const RADIAL_ACTIONS: Array[StringName] = [RADIAL_UP, RADIAL_DOWN, RADIAL_LEFT, 
 const EDGE_ACTIONS: Array[StringName] = [
 	TOGGLE_ASSIST, WEAPON_NEXT, TARGET_AHEAD, TOGGLE_CAMERA, RESET_SHIP, PAUSE, TOGGLE_OVERLAY,
 	TARGET_PREV, SCREENSHOT, AUTOTRACK, WING_ATTACK, WING_FORM, WING_ENGAGE, WING_COVER, TOGGLE_RUNNING_LIGHTS,
-	COMMS_MENU, WING_DOCK, WING_FORM_HOLD, WING_HOLD,
+	COMMS_MENU, WING_DOCK, WING_FORM_HOLD, WING_HOLD, SUBSYSTEM_NEXT,
 ]
 
 const AIM_EXPO := 1.5
@@ -114,6 +126,9 @@ const MOUSE_SMOOTHING := 0.4
 ## Half-width of the right stick's pitch and yaw sectors, degrees from straight up/down and left/right; the diagonals
 ## between them roll (`split_stick`).
 const STICK_SECTOR_HALF_DEG := 22.5
+## How hard a banked-roll key pitches, against its full roll: half, so the nose climbs or dives through the turn without
+## out-turning the roll (M10-T104).
+const BANK_PITCH := 0.5
 ## The tap-or-hold target buttons: a tap picks the nearest enemy, a hold opens the target menu.
 const TAP_HOLD: Array[StringName] = [TARGET_NEXT, TARGET_CYCLE]
 # Where the comms key's own (keyboard) edge is remembered while a radial menu is open.
@@ -127,7 +142,7 @@ const _HOLD_EPS := 1e-6
 
 var stick_deadzone: float = 0.15
 var invert_y: bool = false
-## `target_next` (keyboard B, Mouse 2) and `target_cycle` (pad B) are tap-or-hold buttons, on separate timers: released
+## `target_next` (keyboard T, Mouse 2) and `target_cycle` (pad B) are tap-or-hold buttons, on separate timers: released
 ## sooner than this they give the tap on the release; held this long they give the hold once, as the threshold is crossed,
 ## and the release then gives nothing, so a hold never also taps and never repeats (`Settings.target_hold_s`).
 var target_hold_s: float = TARGET_HOLD_S:
@@ -151,6 +166,11 @@ var autotrack_on: bool = false
 ## The selected target offers an interaction now (set by `Main` each tick, `InteractionHost`, M7-T27): X then splits into a tap
 ## (auto-track) and a hold (the interaction).
 var interaction_offered: bool = false
+## The selected target is a capital whose subsystems X may step through (set by `Main` each tick, M10-T18): a long press of X then
+## picks the next subsystem, and a tap of X (auto-track) comes on its release instead of its press.
+var subsystems_offered: bool = false
+## An autopilot flies the ship (set by `Main` each tick, M10-T110): free look with no button, L3 and R3 reset the view.
+var autopilot_look: bool = false
 ## X's tap and hold (M7-T27).
 var hold: HoldInteract = HoldInteract.new()
 ## Taps of X do nothing (M8-T32: while an autopilot holds the controls, X is only its abort's hold, never auto-track).
@@ -159,6 +179,8 @@ var taps_blocked: bool = false
 var console_hold_s: float = 0.0
 
 var _prev_pressed: Dictionary = {}
+# L3 or R3 was down last tick, so only a fresh press resets the autopilot's view.
+var _look_reset_down: bool = false
 ## The mouse's turn command, -1..1 per axis (x yaw right, y pitch up), after smoothing.
 var _mouse_rate: Vector2 = Vector2.ZERO
 ## Per tap-or-hold button: how long it has been down in the current press (s), and whether the press is armed (from the
@@ -210,7 +232,11 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 	# Right stick: x yaw, y pitch, one radial deadzone over the pair, then split by direction (pitch, yaw or roll).
 	var aim: Vector2 = source.get_vector(YAW_LEFT, YAW_RIGHT, PITCH_DOWN, PITCH_UP, stick_deadzone)
 	var mouse_px: Vector2 = source.take_mouse_delta()
-	var looking: bool = source.is_pressed(CAMERA_LOOK)
+	var look_held: bool = source.is_pressed(CAMERA_LOOK)
+	var looking: bool = autopilot_look or look_held
+	var reset_down: bool = look_held or source.is_pressed(BRAKE)
+	var look_reset: bool = autopilot_look and reset_down and not _look_reset_down
+	_look_reset_down = reset_down
 	var mouse_turn: Vector2 = _step_mouse(mouse_px, dt, looking)
 	var stick: Vector3 = split_stick(aim)
 	if looking:
@@ -218,10 +244,11 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 		stick = Vector3.ZERO
 	var pitch: float = -stick.x if invert_y else stick.x
 	var mouse_pitch: float = -mouse_turn.y if invert_y else mouse_turn.y
-	var key_roll: float = (1.0 if source.is_pressed(ROLL_RIGHT) else 0.0) - (1.0 if source.is_pressed(ROLL_LEFT) else 0.0)
-	flight.rot = Vector3(clampf(pitch + mouse_pitch, -1.0, 1.0), clampf(stick.y + mouse_turn.x, -1.0, 1.0),
+	var bank: Vector2 = banked_roll(source)
+	var key_roll: float = _held(source, ROLL_RIGHT) - _held(source, ROLL_LEFT) + bank.y
+	flight.rot = Vector3(clampf(pitch + mouse_pitch + bank.x, -1.0, 1.0), clampf(stick.y + mouse_turn.x, -1.0, 1.0),
 			clampf(stick.z + key_roll, -1.0, 1.0))
-	flight.brake = source.is_pressed(BRAKE)
+	flight.brake = source.is_pressed(BRAKE) and not autopilot_look  # R3 resets the autopilot's view instead
 
 	var edges: Dictionary = _sample_edges(source)
 	flight.toggle_assist = edges[TOGGLE_ASSIST]
@@ -229,7 +256,7 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 	# runs that instead.
 	var x_down: bool = source.is_pressed(AUTOTRACK) or console_hold_s > 0.0
 	console_hold_s = maxf(console_hold_s - dt, 0.0)
-	hold.step(x_down, interaction_offered, dt)
+	hold.step(x_down, interaction_offered, dt, subsystems_offered and not taps_blocked)
 	if hold.tapped and not taps_blocked:
 		autotrack_on = not autotrack_on
 	flight.autotrack = autotrack_on
@@ -249,6 +276,7 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 	cmd.combat.target_next = wheel > 0
 	cmd.combat.target_prev = edges[TARGET_PREV] or wheel < 0
 	cmd.combat.target_ahead = edges[TARGET_AHEAD]
+	cmd.combat.subsystem_next = edges[SUBSYSTEM_NEXT] or hold.cycled  # key 9, or a long press of X
 
 	cmd.ui.toggle_camera = edges[TOGGLE_CAMERA]
 	cmd.ui.reset = edges[RESET_SHIP]
@@ -264,7 +292,8 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 	cmd.ui.wing_hold = edges[WING_HOLD]
 	cmd.ui.toggle_running_lights = edges[TOGGLE_RUNNING_LIGHTS]
 	cmd.ui.comms_open = edges[COMMS_MENU]
-	cmd.ui.look_active = looking
+	cmd.ui.look_active = look_held
+	cmd.ui.look_reset = look_reset
 	if looking:
 		var look_y: float = -aim.y if not invert_y else aim.y
 		cmd.ui.look_stick = Vector2(aim.x, look_y)
@@ -284,6 +313,7 @@ func resync_edges(source: InputSource) -> void:
 		_prev_pressed[button] = source.is_pressed(button)
 		_disarm(button)
 	hold.resync(source.is_pressed(AUTOTRACK))
+	_look_reset_down = source.is_pressed(CAMERA_LOOK) or source.is_pressed(BRAKE)
 
 
 ## One tick while a menu has the pad (the pause menu): only the pause edge is read, so Start or Esc can close the menu. Every other
@@ -319,7 +349,7 @@ func sample_radial(source: InputSource, dt: float) -> UiCommand:
 	var cmd := PilotCommand.new()
 	var ui: UiCommand = cmd.ui
 	ui.pause = source.is_pressed(PAUSE) and not bool(_prev_pressed.get(PAUSE, false))
-	# Ctrl closes the comms menu again (the target menu ignores it); D-pad Right, the pad's comms button, does not.
+	# F closes the comms menu again (the target menu ignores it); D-pad Right, the pad's comms button, does not.
 	var comms_key: bool = source.is_key_pressed(COMMS_MENU)
 	ui.comms_open = comms_key and not bool(_prev_pressed.get(_COMMS_KEY, false))
 	_prev_pressed[_COMMS_KEY] = comms_key
@@ -364,6 +394,7 @@ func end_radial(source: InputSource) -> void:
 ## Forget held state and any tap-or-hold press in progress (respawn, scene change).
 func reset() -> void:
 	_prev_pressed.clear()
+	_look_reset_down = false
 	_mouse_rate = Vector2.ZERO
 	autotrack_on = false
 	_fire_held_over = false
@@ -372,6 +403,20 @@ func reset() -> void:
 		_disarm(button)
 	hold.reset()
 	console_hold_s = 0.0
+
+
+## The banked-roll keys held now, as (pitch, roll): full roll toward the key's side, `BANK_PITCH` up for the climbing pair and
+## down for the diving pair, each clamped. Not flipped by `invert_y`: the keys name the way the nose goes.
+static func banked_roll(source: InputSource) -> Vector2:
+	var roll: float = _held(source, ROLL_RIGHT_CLIMB) + _held(source, ROLL_RIGHT_DIVE) \
+			- _held(source, ROLL_LEFT_CLIMB) - _held(source, ROLL_LEFT_DIVE)
+	var climb: float = maxf(_held(source, ROLL_LEFT_CLIMB), _held(source, ROLL_RIGHT_CLIMB))
+	var dive: float = maxf(_held(source, ROLL_LEFT_DIVE), _held(source, ROLL_RIGHT_DIVE))
+	return Vector2((climb - dive) * BANK_PITCH, clampf(roll, -1.0, 1.0))
+
+
+static func _held(source: InputSource, action: StringName) -> float:
+	return 1.0 if source.is_pressed(action) else 0.0
 
 
 # The left stick alone (no strafe keys), past the deadzone: what the radial menus point with.

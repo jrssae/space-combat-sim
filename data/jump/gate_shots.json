@@ -1,63 +1,68 @@
 {
- "_comment": "The gate jump's camera takes (M8-T29, maintainer 2026-11-19, after show-likeness reviews; every take under 3 s). The jump is cut into short takes from these pools, picked at random per jump, never the same take twice in a row and never the last jump's opening take, and only takes whose camera stays clear of the gate, the station and the planets and can see the ship: the run-in's 'approach' takes until cut_lead_s before the ship is predicted at the mouth (M8-T18), then 'mouth' takes to the ring (a take tagged 'when': 'entry' goes on the take that holds the moment of entry, one tagged 'before' only before it; on the way back a take tagged 'after' waits 1.5 s, until the blue vortex opens); at the ring's 0.3 s flash a hard cut to the arrival side: 'arrival_open' takes from the pylons' glow, which starts at the cut, as the blue vortex opens, then 'arrival_out' takes from the moment the ship bursts out of the ring (about 1 s through the funnel) until control returns (3 s or 500 m in front of the mouth). Each take's keys run 0 to 2.9 s and it is cut at most 2.6 s in (under 3 s with the ring's 0.3 s flash); a take marked 'feature': true (an interesting angle, maintainer 2026-11-19) runs 0 to 4.9 s and is cut at most 4.6 s in. Actors: 'player' (offsets in its frame: +z behind it, +y above it) and 'gate' (its frame: -z in front of the mouth, the ship flies in along +z, the funnel runs on to about +1200). 'roll' turns the picture, degrees. M8-T17 (maintainer 2026-11-20, shot review rounds 2 to 4): 'hold' takes run while the departure vortex is held open for the player's following wingmen, from the ring flash's peak until the last is through, then the hard cut to black as before. Actor 'wingman' is the follower nearest the mouth at the take's cut, 'last_wingman' the last of them still on its way (offsets in their frame, +z behind). The host orders them by the moment: every hold opens on 'exterior', an insert of at most 'max_s' (outside the gate: an arm, the rim, the stars), then by the lead's distance: 'beside_pair' (within 400 m: beside and behind the last, aimed halfway to the core, the last in the right third, both wingmen against the core), 'long_lens' (400 m to 1 km), 'beside_wing' (1 to 2 km), 'wing_trail' (farther, closing), and 'follow_in' (40 m behind the next to go in) as one enters the mouth. A take's 'max_s' cuts it sooner than its kind's limit.",
+ "_comment": "The gate jump's camera takes (M8-T29, maintainer 2026-11-19, after show-likeness reviews; every take under 3 s). The jump is cut into short takes from these pools, picked at random per jump, never the same take twice in a row, and only takes whose camera stays clear of the gate, the station and the planets and can see the ship: the run-in's 'approach' takes from the moment the ship is on its straight final run (Q135: the turn and the line-up are the pilot's free look, M10-T110) until cut_lead_s before it is predicted at the mouth (M8-T18), then 'mouth' takes to the ring (a take tagged 'when': 'entry' goes on the take that holds the moment of entry, one tagged 'before' only before it; on the way back a take tagged 'after' waits 1.5 s, until the blue vortex opens); at the ring's 0.3 s flash a hard cut to the arrival side: 'arrival_open' takes from the pylons' glow, which starts at the cut, as the blue vortex opens, then 'arrival_out' takes from the moment the ship bursts out of the ring (about 1 s through the funnel) until control returns (3 s or 500 m in front of the mouth). Q137 (maintainer 2026-12-04): the approach pool holds takes that open on a clear new angle from the default autopilot view (behind the ship, on the gate): 'gate_side', 'high_over', 'quarter_low' and 'fly_past'; 'beside_behind' and 'trail_wide' look along that view's line and play only after another take ('opens': false); a take's 'apart' names takes it never follows or precedes (near-copies). Each jump opens on a legal opener this round of openers has not used and none of the last two jumps opened on. Each take's keys run 0 to 2.9 s and it is cut at most 2.6 s in (under 3 s with the ring's 0.3 s flash); a take marked 'feature': true (an interesting angle, maintainer 2026-11-19) runs 0 to 4.9 s and is cut at most 4.6 s in. Actors: 'player' (offsets in its frame: +z behind it, +y above it) and 'gate' (its frame: -z in front of the mouth, the ship flies in along +z, the funnel runs on to about +1200). 'roll' turns the picture, degrees. M8-T17 (maintainer 2026-11-20, shot review rounds 2 to 4): 'hold' takes run while the departure vortex is held open for the player's following wingmen, from the ring flash's peak until the last is through, then the hard cut to black as before. Actor 'wingman' is the follower nearest the mouth at the take's cut, 'last_wingman' the last of them still on its way (offsets in their frame, +z behind). The host orders them by the moment: every hold opens on 'exterior', an insert of at most 'max_s' (outside the gate: an arm, the rim, the stars), then by the lead's distance: 'beside_pair' (within 400 m: beside and behind the last, aimed halfway to the core, the last in the right third, both wingmen against the core), 'long_lens' (400 m to 1 km), 'beside_wing' (1 to 2 km), 'wing_trail' (farther, closing), and 'follow_in' (40 m behind the next to go in) as one enters the mouth. A take's 'max_s' cuts it sooner than its kind's limit.",
  "cut_lead_s": 3.5,
  "approach": [
   {
    "id": "beside_behind",
+   "opens": false,
+   "apart": [
+    "trail_wide"
+   ],
    "keys": [
     {
      "t": 0,
      "position": {
       "actor": "player",
       "offset": [
-       45,
-       18,
-       95
+       -45,
+       6,
+       40
       ]
      },
      "look_at": {
       "actor": "player",
       "offset": [
+       -4,
        0,
-       0,
-       -300
+       -60
       ]
      },
-     "fov": 62
+     "fov": 66
     },
     {
      "t": 2.9,
      "position": {
       "actor": "player",
       "offset": [
-       28,
-       10,
-       60
+       -40,
+       8,
+       32
       ]
      },
      "look_at": {
       "actor": "player",
       "offset": [
+       -4,
        0,
-       0,
-       -150
+       -64
       ]
      },
-     "fov": 50
+     "fov": 64
     }
    ]
   },
   {
    "id": "trail_wide",
+   "opens": false,
    "keys": [
     {
      "t": 0,
      "position": {
       "actor": "player",
       "offset": [
-       25,
-       18,
-       120
+       20,
+       14,
+       96
       ]
      },
      "look_at": {
@@ -75,9 +80,9 @@
      "position": {
       "actor": "player",
       "offset": [
-       28,
-       20,
-       130
+       22,
+       16,
+       104
       ]
      },
      "look_at": {
@@ -98,32 +103,177 @@
     {
      "t": 0,
      "position": {
-      "actor": "gate",
+      "actor": "player",
       "offset": [
-       650,
-       450,
-       -1300
+       47,
+       2,
+       27
       ]
      },
      "look_at": {
-      "actor": "player"
+      "actor": "player",
+      "offset": [
+       -10,
+       0,
+       -10
+      ]
      },
-     "fov": 12
+     "fov": 55
     },
     {
      "t": 2.9,
      "position": {
-      "actor": "gate",
+      "actor": "player",
       "offset": [
-       650,
-       450,
-       -1300
+       50,
+       3,
+       17
       ]
      },
      "look_at": {
-      "actor": "player"
+      "actor": "player",
+      "offset": [
+       -12,
+       0,
+       -12
+      ]
      },
-     "fov": 14
+     "fov": 52
+    }
+   ]
+  },
+  {
+   "id": "high_over",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -30,
+       66,
+       42
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       -40
+      ]
+     },
+     "fov": 86
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "player",
+      "offset": [
+       26,
+       56,
+       30
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       -40
+      ]
+     },
+     "fov": 86
+    }
+   ]
+  },
+  {
+   "id": "quarter_low",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -38,
+       -21,
+       50
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       0
+      ]
+     },
+     "fov": 60
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -33,
+       -18,
+       43
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       -6
+      ]
+     },
+     "fov": 58
+    }
+   ]
+  },
+  {
+   "id": "fly_past",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -30,
+       4,
+       -12
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       -8
+      ]
+     },
+     "fov": 66
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -34,
+       10,
+       40
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       -50
+      ]
+     },
+     "fov": 70
     }
    ]
   }
@@ -334,6 +484,88 @@
      "fov": 62
     }
    ]
+  },
+  {
+   "id": "side_rim",
+   "when": "before",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -62,
+       -8,
+       22
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       10,
+       0,
+       0
+      ]
+     },
+     "fov": 42
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "player",
+      "offset": [
+       -58,
+       -6,
+       14
+      ]
+     },
+     "look_at": {
+      "actor": "player",
+      "offset": [
+       10,
+       0,
+       -4
+      ]
+     },
+     "fov": 40
+    }
+   ]
+  },
+  {
+   "id": "rim_entry",
+   "when": "entry",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "gate",
+      "offset": [
+       900,
+       260,
+       -380
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 18
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "gate",
+      "offset": [
+       900,
+       260,
+       -380
+      ]
+     },
+     "look_at": {
+      "actor": "player"
+     },
+     "fov": 18
+    }
+   ]
   }
  ],
  "arrival_open": [
@@ -513,6 +745,51 @@
        0,
        0,
        300
+      ]
+     },
+     "fov": 48
+    }
+   ]
+  },
+  {
+   "id": "side_glow",
+   "keys": [
+    {
+     "t": 0,
+     "position": {
+      "actor": "gate",
+      "offset": [
+       -2200,
+       -350,
+       -600
+      ]
+     },
+     "look_at": {
+      "actor": "gate",
+      "offset": [
+       0,
+       0,
+       0
+      ]
+     },
+     "fov": 50
+    },
+    {
+     "t": 2.9,
+     "position": {
+      "actor": "gate",
+      "offset": [
+       -2180,
+       -350,
+       -620
+      ]
+     },
+     "look_at": {
+      "actor": "gate",
+      "offset": [
+       0,
+       0,
+       100
       ]
      },
      "fov": 48

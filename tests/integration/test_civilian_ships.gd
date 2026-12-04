@@ -3,9 +3,10 @@ extends TestSteps
 ## and slow, turning by torque alone; in play each carries its people's faction with the civilian role, shows its running
 ## lights, takes hull damage and breaks into its chunks; raiders attack them through the faction data; a Bokmai flies with
 ## its 0-3 cargo pods (mass, collision, hit volumes, the far dot) and sheds them as debris when it breaks up. The in-play
-## half runs the real main scene on `civilian_showcase`. Skips, saying why, without the generated assets.
+## half runs the real main scene on `civilian_row`. Skips, saying why, without the generated assets.
 
-const SHOWCASE: String = "res://data/scenarios/civilian_showcase.json"
+# The old civilian showcase, kept as a fixture: the real `ship_showcase` is a held line-up (M10-T64) where nobody flees.
+const SHOWCASE: String = "res://tests/fixtures/civilian_row.json"
 const BOKMAI: StringName = &"brakiri_bokmai"
 ## Ticks per real tick: the physics rate and the time scale raised together, so each step is still 1/60 s of sim time.
 const SPEED_UP: float = 4.0
@@ -26,7 +27,7 @@ func after_each() -> void:
 
 
 func _skipped() -> bool:
-	for type: StringName in ShipCatalog.CIVILIAN_TYPES:
+	for type: StringName in ShipCatalog.civilian_types():
 		if not Hardpoints.load_file(ShipCatalog.spec_for(type).hardpoints_path()).valid:
 			pending("%s is not generated (scripts/gen_assets.sh)" % type)
 			return true
@@ -44,7 +45,7 @@ func test_every_hull_flies_newtonian_with_zero_damping_and_turns_by_torque_alone
 	add_child_autofree(world)
 	var thrusting: Array[Ship] = []
 	var turning: Array[Ship] = []
-	var types: Array[StringName] = ShipCatalog.CIVILIAN_TYPES
+	var types: Array[StringName] = ShipCatalog.civilian_types()
 	for i: int in types.size():
 		var spec: ShipSpec = ShipCatalog.spec_for(types[i])
 		for row: int in 2:
@@ -125,7 +126,7 @@ func test_the_showcase_parks_every_hull_with_its_people_and_role() -> void:
 		var lights := c.ship.get_node_or_null(^"RunningLights") as RunningLights
 		assert_not_null(lights, "%s shows running lights" % type)
 		assert_lt(c.ship.global_position.length(), 2500.0, "%s is parked in view" % type)
-	for type: StringName in ShipCatalog.CIVILIAN_TYPES:
+	for type: StringName in ShipCatalog.civilian_types():
 		assert_true(types.has(type), "%s is in the showcase" % type)
 	assert_eq(int(types[BOKMAI]), 2)
 
@@ -188,7 +189,7 @@ func test_the_target_preview_draws_a_bokmai_with_its_pods_and_counts_them() -> v
 	assert_true(preview.is_showing())
 	assert_eq(preview.model.kind, TargetPreviewModel.Kind.SHIP)
 	assert_true(preview.wire.has_hull(), "a civilian hull is drawn")
-	assert_true(TargetPreviewModel.CLASS_NAMES.values().has(preview.model.subtitle.get_slice(" · ", 0)), preview.model.subtitle)
+	assert_true(TargetPreviewModel.class_names().values().has(preview.model.subtitle.get_slice(" · ", 0)), preview.model.subtitle)
 	director.close()
 	assert_false(preview.is_showing())
 
@@ -202,9 +203,11 @@ func test_each_hull_takes_damage_and_breaks_into_its_chunks_a_bokmai_shedding_it
 	for c: Combatant in main.scenario_ships.duplicate():
 		var name: String = c.display_name
 		var max_hp: float = c.damageable.hull.max_hp
+		# The earlier hulls' death blasts may already have scorched this one (M10-T09), so measure the hit, not the total.
+		var start: float = c.damageable.hull.fraction()
 		c.damageable.apply_hit(HitInfo.new(c.ship.get_instance_id(), 0, Factions.RAIDERS, max_hp * 0.25, c.ship.global_position,
 				Vector3.UP, 0.0))
-		assert_almost_eq(c.damageable.hull.fraction(), 0.75, 1e-4, "%s takes hull damage" % name)
+		assert_almost_eq(c.damageable.hull.fraction(), start - 0.25, 1e-4, "%s takes hull damage" % name)
 		var before: int = main.debris.active_chunk_count()
 		var pods: int = c.cargo_pods.count if c.cargo_pods != null else 0
 		c.damageable.apply_hit(HitInfo.new(c.ship.get_instance_id(), 0, Factions.RAIDERS, max_hp, c.ship.global_position,

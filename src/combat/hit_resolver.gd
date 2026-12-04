@@ -20,8 +20,9 @@ extends Node
 ## are `StaticRows` with no node: they stay in a grid of their own between ticks, rebuilt only when a rock changes, and a bolt
 ## that reaches one first is spent there (rocks never break; any bolt of another faction stops on one). The mines' bodies
 ## (M7-T64) share that grid, every belt's mines after the rocks: a shot of any side that reaches one first is spent there and
-## sets it off (`MineStandin.strike`). The bolt is spent,
-## `Damageable.apply_hit` runs, an `ImpactFlash` is added and `hit_resolved` is emitted for the HUD and sound. Nothing is cached
+## sets it off (`MineField.strike`). The bolt is spent,
+## `Damageable.apply_hit` runs, an `ImpactFlash` is added and `hit_resolved` is emitted for the HUD and sound; a missile's
+## warhead then blasts there too (M10-T09, `BlastResolver`). Nothing is cached
 ## between ticks, so a `World.rebase()` changes nothing. The target's rotation during one
 ## tick is ignored. A big hull with a surface (the station's frame and drum, M7-T06) is swept by the core against its
 ## volumes: only a bolt that hits one reaches GDScript, with where it entered.
@@ -35,8 +36,11 @@ extends Node
 signal hit_resolved(info: HitInfo)
 
 const LATE_PRIORITY: int = 200
+## A missile's warhead blasts where it strikes (M10-T09, D12.6): this row of `BlastTable`.
+const MISSILE_BLAST: StringName = &"missile"
 const TARGET_CHOICES: Array[StringName] = [&"player", &"target"]
 const HEAL_CHOICES: Array[StringName] = [&"player", &"target", &"all"]
+const TRANSPONDER_ACTIONS: Array[StringName] = [&"reveal", &"hide"]
 
 ## Bolts considered and ship pairs swept on the last tick, total hits, and the last tick's cost in microseconds.
 var projectiles_last_tick: int = 0
@@ -79,6 +83,7 @@ var _bolt_ids := PackedInt64Array()
 var _bolt_count: int = 0
 var _hull_keys := PackedInt32Array()  # per kept hull pair, the paired hull's slot in the hull columns
 var _surface_t := PackedFloat64Array()  # per kept hull pair: where the bolt enters a big hull's surface (M7-T06), else -1
+var _surface_volume := PackedInt32Array()  # per kept hull pair: the surface volume it enters first (M10-T08), else -1
 var _rock_keys := PackedInt64Array()
 var _beam_ids := PackedInt64Array()
 var _hull_first := PackedInt32Array()
@@ -113,9 +118,9 @@ var _solid_moves: int = -1
 var _rock_count: int = 0
 var _static_positions := PackedVector3Array()
 var _static_radii := PackedFloat64Array()
-var _mine_belts: Array[MineStandin] = []
+var _mine_belts: Array[MineField] = []
 var _mine_slots := PackedInt32Array()
-var _kept_belts: Array[MineStandin] = []
+var _kept_belts: Array[MineField] = []
 var _kept_origins := PackedVector3Array()
 var _belts_version: int = -1
 var _rock_t: float = INF
@@ -127,6 +132,7 @@ var _best_t: float = INF
 var _best_a := Vector3.ZERO
 var _best_b := Vector3.ZERO
 var _best_stop: bool = false  # the best hit is a bolt stopping on a big hull it cannot hurt (M7-T07)
+var _best_volume: int = -1  # the big hull's volume the best hit enters (M10-T08), else -1
 ## `settings.friendly_fire` as of the last tick.
 var friendly_fire: bool = false
 ## Throws the sparks of a hull hit (`Main` sets it); none without it.
@@ -163,6 +169,10 @@ func _ready() -> void:
 			[ConsoleArg.enum_optional(&"who", HEAL_CHOICES, &"player")]), _cmd_heal, self)
 	DebugConsole.registry.register_provider(&"factions", FactionConsole.provider(), self)
 	DebugConsole.registry.register_command(FactionConsole.command(), FactionConsole.run, self)
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"transponder",
+			"Reveal or hide (M10-T02) the transponder of a ship whose faction broadcasts another's: the selected target, the player or all",
+			[ConsoleArg.enum_required(&"action", TRANSPONDER_ACTIONS), ConsoleArg.enum_optional(&"who", HEAL_CHOICES, &"target")]),
+			_cmd_transponder, self)
 
 
 func _exit_tree() -> void:
@@ -249,6 +259,7 @@ func _candidates(sim: SimCore, keys: PackedInt64Array, rock_keys: PackedInt64Arr
 	_bases = c[23]
 	hulls_last_tick = int(c[24])
 	_surface_t = c[25]
+	_surface_volume = c[26]
 	_hull_count = _body_ids.size()
 	_damageables.clear()
 	_damageables.resize(_hull_count)
@@ -374,10 +385,10 @@ func _rock_pairs(sim: SimCore) -> PackedInt64Array:
 
 # Whether a belt came, went or moved since the grid was kept.
 func _belts_changed() -> bool:
-	if MineStandin.belts_version != _belts_version:
+	if MineField.fields_version != _belts_version:
 		return true
 	for k: int in _kept_belts.size():
-		var belt: MineStandin = _kept_belts[k]
+		var belt: MineField = _kept_belts[k]
 		if not is_instance_valid(belt) or belt.global_position != _kept_origins[k]:
 			return true
 	return false
@@ -392,19 +403,19 @@ func _keep_statics() -> void:
 	_mine_slots.clear()
 	_kept_belts.clear()
 	_kept_origins.clear()
-	for belt: MineStandin in MineStandin.belts:
-		if not is_instance_valid(belt) or not belt.is_inside_tree():
-			continue
+	for belt: MineField in MineField.fields:
+		if not is_instance_valid(belt) or not belt.placed or not belt.is_inside_tree():
+			continue  # the battle's field holds moving mines: shots reach the placed ones only
 		var origin: Vector3 = belt.global_position
 		_kept_belts.append(belt)
 		_kept_origins.append(origin)
 		var offsets: PackedVector3Array = belt.offsets()
 		for i: int in offsets.size():
 			_static_positions.append(origin + offsets[i])
-			_static_radii.append(MineStandin.DRAWN_RADIUS_M)
+			_static_radii.append(MineField.BODY_RADIUS_M)
 			_mine_belts.append(belt)
 			_mine_slots.append(i)
-	_belts_version = MineStandin.belts_version
+	_belts_version = MineField.fields_version
 	_rocks.keep(_static_positions, _static_radii)
 
 
@@ -427,7 +438,7 @@ func _earliest_rock(c: int, keys: PackedInt64Array, first: int, next: int, rock_
 			if not friendly_fire and bolt_faction == _solid.factions[s]:
 				continue  # a rock's own faction passes it, as a buoy's does
 		else:
-			var belt: MineStandin = _mine_belts[s - _rock_count]
+			var belt: MineField = _mine_belts[s - _rock_count]
 			if not is_instance_valid(belt) or not belt.can_strike(_mine_slots[s - _rock_count]):
 				continue  # spent, or already hit this tick
 		var centre: Vector3 = _static_positions[s]
@@ -453,6 +464,7 @@ func _land_on_rock(i: int, s: int, delta: float) -> void:
 	var info := HitInfo.new(row_id, _bolt_shooters[i], _bolt_factions[i], _bolt_damage[i], centre + local_point,
 			-relative.normalized() if relative.length_squared() > 1e-12 else Vector3.ZERO,
 			relative.length() / maxf(delta, 1e-6))
+	_cut_lance(i, info.point)
 	_spend(i)
 	if mine:
 		_mine_belts[s - _rock_count].strike(_mine_slots[s - _rock_count])
@@ -510,6 +522,7 @@ func _earliest_hit(c: int, first: int, next: int) -> bool:
 			_best_a = a
 			_best_b = b
 			_best_stop = stops
+			_best_volume = _surface_volume[k] if _surface_t[k] >= 0.0 else -1
 	return _best >= 0
 
 
@@ -529,6 +542,9 @@ func _land(i: int, delta: float) -> void:
 			t0 + move * t + basis * local_point,
 			-relative.normalized() if relative.length_squared() > 1e-12 else Vector3.ZERO,
 			relative.length() / maxf(delta, 1e-6))
+	info.volume = _best_volume
+	var warhead: StringName = _warhead(i)
+	_cut_lance(i, info.point)
 	_spend(i)
 	if _best_stop:
 		friendly_stops += 1
@@ -537,11 +553,36 @@ func _land(i: int, delta: float) -> void:
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	if sim != null:
 		sim.note_hit(info.target_id, shooter_id)  # the turrets' attacker memory, in the sweep's order (M5-T21)
+	Transponder.note_hit(shooter_id, damageable)  # a disguised shooter that hit its own side's friend is found out (M10-T02)
 	_apply(damageable, info)
 	_flash_at(j, local_point, i)
 	if fx != null:
 		_throw_sparks(info, t0 + move * t, move / maxf(delta, 1e-6))
 	hit_resolved.emit(info)
+	if not warhead.is_empty():
+		var blast: BlastSpec = BlastTable.spec(warhead)
+		var director: DestructionDirector = DestructionDirector.current()
+		if director != null:
+			director.draw_blast(blast, info.point)
+		BlastResolver.set_off(blast, info.point, info.faction, shooter_id)  # on top of the impact (D12.6)
+
+
+# A fighter's lance (M10-T58) is drawn no farther than `at`, where candidate `c` struck.
+func _cut_lance(c: int, at: Vector3) -> void:
+	if _beams.is_empty() or _sim == null or not _beam_ids.has(_bolt_ids[c]):
+		return
+	var draw: BeamDraw = BeamDraw.of(_sim.world)
+	if draw != null:
+		draw.stop_lance(_bolt_ids[c], at)
+
+
+# The blast row of candidate `c`'s warhead, which blasts where it strikes (M10-T09): a missile node's, or a capital launcher's
+# missile or torpedo on the core's rows (M10-T14); `&""` for a plain bolt.
+func _warhead(c: int) -> StringName:
+	var bolt: Projectile = _bolt_node(_bolt_index[c], _bolt_ids[c])
+	if bolt != null:
+		return MISSILE_BLAST if bolt.kind == Projectile.KIND_MISSILE else &""
+	return CapitalGuns.warhead_blast(_bolt_ids[c])
 
 
 # The bolt's flash where it struck, sized to its damage, riding with the hull. A destroyed hull is hidden and the explosion replaces the flash; a
@@ -625,6 +666,25 @@ func _cmd_damage(args: Dictionary) -> ConsoleResult:
 	hit_resolved.emit(info)
 	return ConsoleResult.line("%s: %.1f applied of %.1f, hull %.1f / %.1f%s" % [who, info.applied, info.damage,
 			damageable.hull.hp, damageable.hull.max_hp, " (destroyed)" if damageable.hull.destroyed else ""])
+
+
+func _cmd_transponder(args: Dictionary) -> ConsoleResult:
+	var who: StringName = StringName(args[&"who"])
+	var ships: Array[Targetable] = []
+	match who:
+		&"all":
+			for node: Node in get_tree().get_nodes_in_group(Targetable.GROUP):
+				if node is Targetable:
+					ships.append(node as Targetable)
+		&"player":
+			var hull: Damageable = _player_damageable()
+			if hull != null:
+				ships.append(Targetable.of(hull.body()))
+		_:
+			var damageable: Damageable = _target_damageable()
+			if damageable != null:
+				ships.append(Targetable.of(damageable.body()))
+	return TransponderConsole.apply(StringName(args[&"action"]), ships)
 
 
 func _cmd_heal(args: Dictionary) -> ConsoleResult:

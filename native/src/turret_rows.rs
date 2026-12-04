@@ -6,13 +6,12 @@ use std::time::Instant;
 
 use godot::prelude::*;
 
-use crate::brain_maths::solve;
 use crate::grid_kernels::{
-    self as gk, Battery, Incoming, KIND_INTERCEPT, KIND_MISSILE, Latch, MOUNT_HEAVY, MOUNT_INTERCEPTOR, MOUNT_LIGHT,
-    MOUNT_TURRET, PulseHit, PulseScratch,
+    self as gk, KIND_INTERCEPT, KIND_MISSILE, Latch, MOUNT_HEAVY, MOUNT_INTERCEPTOR, MOUNT_LIGHT, MOUNT_TURRET,
 };
+use crate::intercept_kernels::{self as ik, Battery, Incoming, PulseBook, PulseHit, PulseScratch};
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
-use crate::v3::{add, scale, sub};
+use crate::v3::{add, scale};
 use crate::turret_kernels::{
     self as tk, Gun, Hulls, Memory, Mounts, PickJob, REL_NEUTRAL,
 };
@@ -54,33 +53,29 @@ pub struct TurretState {
     // The interceptors' scratch: candidates, the bolts taken this tick, each bolt's time to the hull this tick, the big
     // hulls' rows and their bodies.
     incoming: Vec<Incoming>,
-    taken: Vec<bool>,
+    taken: Vec<u8>,
     hull_times: Vec<f64>,
     surface_rows: Vec<usize>,
     surface_bodies: Vec<i64>,
     /// Each interceptor battery's barrels by slot (M7-T41); none for the other kinds.
     pub batteries: Vec<Option<Battery>>,
-    // The batteries' pulses in flight by bolt id: who fired each, at what and when its lead said it would meet it.
-    pulses: HashMap<i64, Pulse>,
-    // This tick's targets with a pulse on the way, and the earliest meeting each expects.
-    cover: HashMap<i64, f64>,
-    live_pulses: HashSet<i64>,
+    // The batteries' pulses in flight by bolt id (who fired each, at what, when its lead said it would meet it) and this tick's
+    // cover from them.
+    book: PulseBook,
     pulse_scratch: PulseScratch,
     pulse_hits: Vec<PulseHit>,
     // Pulses the batteries fired (a readout).
     grid_pulses: i64,
-}
-
-// A battery's pulse in flight (M7-T41).
-#[derive(Clone, Copy)]
-struct Pulse {
-    slot: usize,
-    target: i64,
-    meet_at: f64,
+    /// The player's trigger over its own turrets (M10-T100): its ship's body, the body it holds the trigger on. Empty for every
+    /// AI ship, so their turrets fire as they pick.
+    focus: HashMap<i64, i64>,
+    // What each slot aimed at in the latest step, its pick or the focus (a readout; 0 for nothing).
+    aimed: Vec<i64>,
 }
 
 /// What the batteries did in a tick (M7-T41): the pulses fired (slot, muzzle, bolt id, barrel) and the projectiles they met (slot of
-/// the battery that fired the pulse, -1 when it is gone; the projectile's id; where they met; its colour).
+/// the battery that fired the pulse, -1 when it is gone; the projectile's id; where they met; its colour; whether that downed it,
+/// Q81's toughness).
 #[derive(Default)]
 struct Interceptions {
     shot_slots: Vec<i32>,
@@ -91,6 +86,7 @@ struct Interceptions {
     kill_ids: Vec<i64>,
     kill_points: Vec<Vector3>,
     kill_colors: Vec<Color>,
+    kill_downed: Vec<u8>,
 }
 
 impl TurretState {
@@ -127,6 +123,21 @@ impl ScsSimCore {
                 t.memory.note_provoked(victim, shooter, t.provoked_now_s);
             }
         }
+    }
+
+    // Whether mount `s` (on row `own`, frame `f`, aiming from `at`) can bear on the player's focus: alive, in its arc and range,
+    // its own hull clear of the line (Q33).
+    fn focus_bears(&self, m: &Mounts, s: usize, own: usize, f: &tk::Frame, at: &tk::Frame, focus: i64) -> bool {
+        let Some(fr) = tk::usable_row(&self.rows, self.row_for_kernel(focus)) else {
+            return false;
+        };
+        let target_at = self.rows.positions[fr];
+        if !tk::bears(at, m.min_elevation[s], m.gun[s].range_m, target_at) {
+            return false;
+        }
+        let from = add(f.pivot, scale(f.up, m.line_lift(s) as f32));
+        let own_hull = self.turrets.hulls.of(m.body[s]);
+        !tk::line_blocked(&self.rows.bases[own], self.rows.positions[own], from, target_at, own_hull)
     }
 }
 
@@ -521,6 +532,23 @@ impl ScsSimCore {
         self.turrets.stride as i64
     }
 
+    /// The player holds the trigger on `target_id` (a body) from ship `body_id` (M10-T100): each of the ship's turrets that can
+    /// bear on it fires at it, the rest keep their own pick. 0 lets go.
+    #[func]
+    fn set_turret_focus(&mut self, body_id: i64, target_id: i64) {
+        if target_id == 0 || target_id == body_id {
+            self.turrets.focus.remove(&body_id);
+        } else {
+            self.turrets.focus.insert(body_id, target_id);
+        }
+    }
+
+    /// The body ship `body_id`'s trigger is held on, 0 for none.
+    #[func]
+    fn turret_focus(&self, body_id: i64) -> i64 {
+        self.turrets.focus.get(&body_id).copied().unwrap_or(0)
+    }
+
     /// Turrets mounted now.
     #[func]
     fn turret_count(&self) -> i64 {
@@ -539,6 +567,7 @@ impl ScsSimCore {
         out.set("azimuth", m.azimuth[s]);
         out.set("elevation", m.elevation[s]);
         out.set("target", m.target[s]);
+        out.set("aimed_at", self.turrets.aimed.get(s).copied().unwrap_or(0));
         out.set("ready_at", m.ready_at[s]);
         out.set("shots", m.shots[s]);
         out.set("stamp", i64::from(m.stamp[s]));
@@ -567,7 +596,7 @@ impl ScsSimCore {
     /// the barrel's tip; then the station grid's interceptor pulses meet what they meet and the batteries fire new ones at
     /// what is coming at the hull (M7-T07, M7-T41). Returns `[slots that fired (the guns', then the batteries'), the shots'
     /// starts, their bolt ids, the batteries whose pulses met a projectile, the projectiles' ids, where they met, the
-    /// projectiles' colours, each shot's barrel (-1 for a gun)]`.
+    /// projectiles' colours, each shot's barrel (-1 for a gun), whether each meeting downed its projectile (bytes, Q81)]`.
     #[func]
     fn step_turrets(&mut self, now_s: f64, delta: f64) -> VarArray {
         let started = Instant::now();
@@ -576,16 +605,24 @@ impl ScsSimCore {
         let mut ids: Vec<i64> = Vec::new();
         self.turrets.memory.prune(now_s);
         self.turrets.provoked_now_s = now_s;
-        let tick = self.syncs();
+        let tick = self.clock_tick();
         let mut surface_rows = std::mem::take(&mut self.turrets.surface_rows);
         self.grid_surface_rows(&mut surface_rows);
         let mut m = std::mem::take(&mut self.turrets.mounts);
+        let mut aimed = std::mem::take(&mut self.turrets.aimed);
+        aimed.clear();
+        aimed.resize(m.taken.len(), 0);
+        let focusing = !self.turrets.focus.is_empty();
         for s in 0..m.taken.len() {
-            if !m.taken[s] || !m.live[s] || m.out[s] || m.target[s] == 0 || m.kind[s] == MOUNT_INTERCEPTOR {
+            if !m.taken[s] || !m.live[s] || m.out[s] || m.kind[s] == MOUNT_INTERCEPTOR {
                 continue;
             }
             let body = m.body[s];
             let grid = m.kind[s] != MOUNT_TURRET;
+            let focus = if focusing && !grid { self.turrets.focus.get(&body).copied().unwrap_or(0) } else { 0 };
+            if m.target[s] == 0 && focus == 0 {
+                continue;
+            }
             if grid && self.turrets.latch.is_off(m.faction_ix[s]) {
                 m.target[s] = 0;  // a pick made before the grid went off
                 continue;
@@ -594,12 +631,6 @@ impl ScsSimCore {
             let Some(own) = (if grid { gk::firing_row(&self.rows, row) } else { tk::firing_row(&self.rows, row) }) else {
                 continue;
             };
-            let Some(tr) = tk::usable_row(&self.rows, self.row_for_kernel(m.target[s])) else {
-                continue;
-            };
-            if self.rows.body_ids[tr] == body {
-                continue;
-            }
             let f = tk::frame(
                 &self.rows.bases[own],
                 self.rows.positions[own],
@@ -609,6 +640,18 @@ impl ScsSimCore {
             );
             // A raised gun leads, gates and fires from its trunnion, so its shot runs down the line it aimed.
             let at = tk::raised(&f, m.lift_m[s]);
+            // The player's held trigger takes every turret that can bear; the rest keep their own pick.
+            let target = if focus != 0 && self.focus_bears(&m, s, own, &f, &at, focus) { focus } else { m.target[s] };
+            if target == 0 {
+                continue;
+            }
+            let Some(tr) = tk::usable_row(&self.rows, self.row_for_kernel(target)) else {
+                continue;
+            };
+            if self.rows.body_ids[tr] == body {
+                continue;
+            }
+            aimed[s] = target;
             // A drum's gun moves with the skin under it: its bolts and its lead take that speed.
             let ship_velocity = if grid {
                 gk::mount_velocity(&self.rows, own, at.pivot)
@@ -687,6 +730,7 @@ impl ScsSimCore {
         starts.extend_from_slice(&i.shot_starts);
         ids.extend_from_slice(&i.shot_ids);
         self.turrets.mounts = m;
+        self.turrets.aimed = aimed;
         self.turrets.surface_rows = surface_rows;
         self.turrets.shots_total += slots.len() as i64;
         self.turrets.step_us = started.elapsed().as_micros() as i64;
@@ -699,6 +743,7 @@ impl ScsSimCore {
         out.push(&PackedVector3Array::from(i.kill_points.as_slice()).to_variant());
         out.push(&PackedColorArray::from(i.kill_colors.as_slice()).to_variant());
         out.push(&PackedInt32Array::from(barrels.as_slice()).to_variant());
+        out.push(&PackedByteArray::from(i.kill_downed.as_slice()).to_variant());
         out
     }
 
@@ -706,10 +751,16 @@ impl ScsSimCore {
     /// an attacker of its victim for `MEMORY_S`. Nothing is kept while no turret is mounted.
     #[func]
     fn note_attackers(&mut self, victims: PackedInt64Array, shooters: PackedInt64Array, now_s: f64) {
+        let pairs: Vec<(i64, i64)> = victims.as_slice().iter().copied().zip(shooters.as_slice().iter().copied()).collect();
+        self.note_attacker_pairs(&pairs, now_s);
+    }
+
+    /// `note_attackers` for `(victim, shooter)` pairs in order (M10-T75: the beams' batch, natively).
+    pub(crate) fn note_attacker_pairs(&mut self, pairs: &[(i64, i64)], now_s: f64) {
         if self.turrets.mounts.count() == 0 {
             return;
         }
-        for (&victim, &shooter) in victims.as_slice().iter().zip(shooters.as_slice()) {
+        for &(victim, shooter) in pairs {
             self.latch_on_hit(victim, shooter);
             let t = &mut self.turrets;
             let civilian = t.civilians.contains(&victim);
@@ -868,12 +919,11 @@ impl ScsSimCore {
         bodies
     }
 
-    // The interceptor batteries' tick (D75, M7-T41). First the pulses in flight meet what their last move touched (both spent).
-    // Then each battery looks at the hostile missiles and pulse bolts within its reach whose path meets the hull (any such shot
-    // sets the grid weapons free against its side: it was fired at the station), and when its next barrel is ready fires a
-    // pulse at one it can reach (inside its arc, not behind the hull, not already covered by a pulse that gets there before it
-    // hits, and one the pulse can catch): a missile first, then the one that hits soonest. The pulse leaves the barrel's
-    // muzzle on a lead course from there, thrown off by a spread hashed from the battery, its shot count and the tick.
+    // The interceptor batteries' tick (D75, M7-T41, on the shared battery model of M10-T13). First the pulses in flight meet what
+    // their last move touched. Then each battery looks at the hostile missiles and pulse bolts within its reach whose path meets
+    // the hull (any such shot sets the grid weapons free against its side: it was fired at the station), and when its next
+    // barrel is ready fires a pulse at one it can reach (`intercept_kernels::fire_battery`): a missile first, then the one that
+    // hits soonest, inside its arc, not behind the hull and not already covered by enough pulses for its toughness.
     fn step_interceptors(
         &mut self,
         m: &mut Mounts,
@@ -890,19 +940,19 @@ impl ScsSimCore {
         if surface_rows.is_empty() {
             return out;
         }
-        self.pulse_cover(now_s);
+        self.turrets.book.refresh(&self.bolts, now_s);
         let mut incoming = std::mem::take(&mut self.turrets.incoming);
         let mut taken = std::mem::take(&mut self.turrets.taken);
         taken.clear();
-        taken.resize(self.bolts.ids.len(), false);
+        taken.resize(self.bolts.ids.len(), 0);
         let mut hull_times = std::mem::take(&mut self.turrets.hull_times);
         hull_times.clear();
-        hull_times.resize(self.bolts.ids.len(), gk::NOT_SWEPT);
+        hull_times.resize(self.bolts.ids.len(), ik::NOT_SWEPT);
         let relations = std::mem::take(&mut self.turrets.relations);
-        let mut cover = std::mem::take(&mut self.turrets.cover);
+        let mut book = std::mem::take(&mut self.turrets.book);
         let stride = self.turrets.stride;
         // New pulses join the rows after the loop: adding a row moves the rows the loop indexes.
-        let mut fired: Vec<(usize, usize, Vector3, Vector3, i64, f64)> = Vec::new();
+        let mut fired: Vec<(usize, ik::Fired)> = Vec::new();
         for s in 0..m.taken.len() {
             if !m.taken[s] || !m.live[s] || m.out[s] || m.kind[s] != MOUNT_INTERCEPTOR {
                 continue;
@@ -938,69 +988,44 @@ impl ScsSimCore {
                 continue;
             }
             let gun = m.gun[s];
-            let mount_velocity = gk::mount_velocity(&self.rows, own, f.pivot);
-            let trunnion = gk::muzzle_point(&f, m.azimuth[s], m.elevation[s], battery.trunnion, Vector3::ZERO);
-            let bolts = &self.bolts;
-            // A pulse does not move on its launch tick: it is led to where the target will be when it starts to fly.
-            let lead_from = |from: Vector3, p: usize| {
-                let ahead = add(bolts.positions[p], scale(bolts.velocities[p], delta as f32));
-                solve(from, mount_velocity, ahead, bolts.velocities[p], gun.muzzle_speed, gun.lifetime_s)
+            let rows = &self.rows;
+            let mut at = ik::BatteryAt {
+                velocity: gk::mount_velocity(rows, own, f.pivot),
+                frame: f,
+                min_elevation: m.min_elevation[s],
+                azimuth: m.azimuth[s],
+                elevation: m.elevation[s],
+                battery: &mut battery,
+                gun: &gun,
+                lane: m.id[s].wrapping_mul(1 << 20).wrapping_add(m.shots[s]),
             };
-            let pick = gk::choose_in_reach_if(
-                &self.rows,
-                surface_rows,
-                bolts,
-                &f,
-                m.min_elevation[s],
+            let shot = ik::fire_battery(
+                &mut at,
+                &self.bolts,
                 &incoming,
-                &taken,
-                |c| {
-                    let p = c.bolt as usize;
-                    let covered = cover.get(&bolts.ids[p]).is_some_and(|&meet| meet <= now_s + c.hit_in_s);
-                    !covered && lead_from(trunnion, p).ok
-                },
+                &mut book.cover,
+                &mut taken,
+                |_| 0,
+                |from, to| !gk::line_blocked(rows, surface_rows, from, to),
+                now_s,
+                delta,
+                tick,
             );
-            let Some(pick) = pick else {
+            let Some(shot) = shot else {
                 continue;
             };
-            let p = pick.bolt as usize;
-            taken[p] = true;
-            let barrel = battery.fire(now_s);
-            let shot = gk::battery_shot(
-                &f,
-                &gk::Barrel {
-                    min_elevation: m.min_elevation[s],
-                    azimuth: m.azimuth[s],
-                    trunnion: battery.trunnion,
-                    muzzle: battery.muzzles[barrel],
-                },
-                gun.muzzle_speed,
-                {
-                    let lead = lead_from(trunnion, p);
-                    (lead.aim_dir, lead.t)
-                },
-                |from| Some(lead_from(from, p)).filter(|l| l.ok).map(|l| (l.aim_dir, l.t)),
-            );
-            let (muzzle, flight_s) = (shot.muzzle, shot.flight_s);
-            let direction =
-                tk::spread(shot.aim, gun.spread_rad, m.id[s].wrapping_mul(1 << 20).wrapping_add(m.shots[s]), tick);
-            let velocity = add(mount_velocity, scale(direction, gun.muzzle_speed as f32));
-            let meet_at = now_s + delta + flight_s;
-            let target = bolts.ids[p];
-            let earliest = cover.entry(target).or_insert(meet_at);
-            *earliest = earliest.min(meet_at);
             self.turrets.batteries[s] = Some(battery);
             m.ready_at[s] = now_s + gun.interval_s;
             m.shots[s] += 1;
             m.azimuth[s] = shot.azimuth;
             m.elevation[s] = shot.elevation;
-            fired.push((s, barrel, muzzle, velocity, target, meet_at));
+            fired.push((s, shot));
         }
-        for (s, barrel, muzzle, velocity, target, meet_at) in fired {
+        for (s, shot) in fired {
             let gun = m.gun[s];
             let id = self.add_owned_bolt(
-                muzzle,
-                velocity,
+                shot.muzzle,
+                shot.velocity,
                 m.faction_ix[s],
                 m.body[s],
                 KIND_INTERCEPT,
@@ -1010,68 +1035,56 @@ impl ScsSimCore {
                 gun.look,
                 now_s + gun.lifetime_s,
             );
-            self.turrets.pulses.insert(id, Pulse { slot: s, target, meet_at });
+            book.pulses.insert(id, ik::Pulse { battery: s as i64, target: shot.target, meet_at: shot.meet_at });
             self.turrets.grid_pulses += 1;
             out.shot_slots.push(s as i32);
-            out.shot_starts.push(muzzle);
+            out.shot_starts.push(shot.muzzle);
             out.shot_ids.push(id);
-            out.shot_barrels.push(barrel as i32);
+            out.shot_barrels.push(shot.barrel as i32);
         }
         self.turrets.relations = relations;
-        self.turrets.cover = cover;
+        self.turrets.book = book;
         self.turrets.incoming = incoming;
         self.turrets.taken = taken;
         self.turrets.hull_times = hull_times;
         out
     }
 
-    // The pulses that met a projectile along the bolts' last move (M7-T41): both spent, the projectile reported with the battery
-    // that fired the pulse, where they met and the projectile's colour (its flash and spark).
+    // The grid's pulses that met a shot along the bolts' last move (M7-T41): the pulse spent, the shot one hit fewer (spent at
+    // none left, Q81), reported with the battery that fired the pulse, where they met, the shot's colour (its flash and spark)
+    // and whether it went down. Only the grid's own pulses: a capital's meet in its own step (`capital_gun_rows`).
     fn meet_pulses(&mut self, out: &mut Interceptions) {
         let mut hits = std::mem::take(&mut self.turrets.pulse_hits);
         let mut scratch = std::mem::take(&mut self.turrets.pulse_scratch);
-        gk::pulse_hits(&self.bolts, &self.turrets.relations, self.turrets.stride, &mut scratch, &mut hits);
+        {
+            let (b, t) = (&self.bolts, &self.turrets);
+            ik::pulse_hits_by(
+                b,
+                |p| t.book.owns(b.ids[p]),
+                |p, q| tk::relation(&t.relations, t.stride, b.faction_ix[p], b.faction_ix[q]) == tk::REL_HOSTILE,
+                &mut scratch,
+                &mut hits,
+            );
+        }
         for h in &hits {
             let (p, q) = (h.pulse as usize, h.target as usize);
-            let b = &mut self.bolts;
-            let step = b.last_steps[p];
-            let at = add(sub(b.positions[p], step), scale(step, h.t as f32));
-            b.spent[p] = true;
-            b.spent[q] = true;
-            let slot = self.turrets.pulses.get(&b.ids[p]).map_or(-1, |info| info.slot as i32);
-            self.turrets.grid_intercepts += 1;
-            self.turrets.grid_missile_intercepts += i64::from(b.kinds[q] == KIND_MISSILE);
+            let b = &self.bolts;
+            let at = ik::meeting_point(b, h);
+            let slot = self.turrets.book.pulses.get(&b.ids[p]).map_or(-1, |info| info.battery as i32);
+            if h.downed {
+                self.turrets.grid_intercepts += 1;
+                self.turrets.grid_missile_intercepts += i64::from(b.kinds[q] == KIND_MISSILE);
+            }
             let c = b.colors[q];
             out.kill_slots.push(slot);
             out.kill_ids.push(b.ids[q]);
             out.kill_points.push(at);
             out.kill_colors.push(Color::from_rgba(c[0], c[1], c[2], c[3]));
+            out.kill_downed.push(u8::from(h.downed));
         }
+        ik::apply_hits(&mut self.bolts, &hits);
         self.turrets.pulse_hits = hits;
         self.turrets.pulse_scratch = scratch;
-    }
-
-    // The pulses still flying and, for each target, the earliest meeting a pulse on its way expects (M7-T41). A pulse past its
-    // meeting by `COVER_SLACK_S` missed: its target is free to be shot at again. Records of pulses gone are dropped.
-    fn pulse_cover(&mut self, now_s: f64) {
-        let t = &mut self.turrets;
-        t.cover.clear();
-        t.live_pulses.clear();
-        let b = &self.bolts;
-        for p in 0..b.owned {
-            if b.kinds[p] != KIND_INTERCEPT || b.spent[p] {
-                continue;
-            }
-            t.live_pulses.insert(b.ids[p]);
-            if let Some(info) = t.pulses.get(&b.ids[p])
-                && now_s <= info.meet_at + gk::COVER_SLACK_S
-            {
-                let earliest = t.cover.entry(info.target).or_insert(info.meet_at);
-                *earliest = earliest.min(info.meet_at);
-            }
-        }
-        let live = &t.live_pulses;
-        t.pulses.retain(|id, _| live.contains(id));
     }
 
     // A landed hit sets the grid weapons free against the shooter's side when the victim is the station or a friendly

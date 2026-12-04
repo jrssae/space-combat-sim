@@ -11,23 +11,17 @@ extends Node
 ## apart (`raider_fighter_chunks`, `starfury_aurora_chunks`), a capital stand-in of each class (`capital_cruiser`, `capital_destroyer`,
 ## `capital_carrier`) and the Babylon 5 station (`babylon5_station`, M7-T04).
 ##
-## M12-T19: the sheet parks a capital hull (`HULL_ASSETS`) as its bare textured mesh, its nearest corner `distance_m` away, with a
+## M12-T19: the sheet parks a capital hull (`hull_assets`) as its bare textured mesh, its nearest corner `distance_m` away, with a
 ## Delta-V on one cradle for scale. `<asset>:<option>` shows a surface option built beside it
 ## (`<asset>_options/<option>/<asset>/`, for the A/B/C sheets).
 
 const LIGHTS: Array[StringName] = [&"lit", &"dark", &"off"]
 ## How the parked ship faces the camera: three-quarters on (the sheets' rows), its back (the dorsal number), or its left side.
-const VIEWS: Array[StringName] = [&"three_quarter", &"top", &"side", &"front"]
-const POOL_TYPES: Dictionary = {"starfury_aurora": ShipPool.ALLY_TYPE, "raider_fighter": ShipPool.DEFAULT_TYPE,
-		"saturn_3_freighter": &"saturn_3_freighter", "saturn_4_transport": &"saturn_4_transport",
-		"saturn_4_tanker": &"saturn_4_tanker", "saturn_8_transport": &"saturn_8_transport", "saturn_8_tanker": &"saturn_8_tanker",
-		"skylark_transport": &"skylark_transport", "narn_transport": &"narn_transport",
-		"centauri_brezebel": &"centauri_brezebel", "brakiri_bokmai": &"brakiri_bokmai"}  # the civilians (M5-T16)
+const VIEWS: Array[StringName] = [&"three_quarter", &"top", &"side", &"front", &"below"]
 ## The hulls that are not pooled ships, for the sheets (M4-T30d).
 const PROP_ASSETS: Array[String] = ["nav_buoy", "raider_fighter_chunks", "starfury_aurora_chunks", "capital_cruiser", "capital_destroyer",
 		"capital_carrier", "babylon5_station"]
-## The capital hulls shown as their bare mesh (M12-T19), and the cradle that holds the scale fighter.
-const HULL_ASSETS: Array[String] = ["raider_strike_carrier"]
+## The cradle that holds the scale fighter beside a bare capital hull.
 const SCALE_FIGHTER: String = "raider_fighter"
 const SCALE_CRADLE: String = "outer_000"
 const DOCK_GAP_M: float = 0.05
@@ -64,6 +58,9 @@ func _ready() -> void:
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"livery",
 			"Paint a ship in a wing's livery with a number (plain for none), for looking at it: the player's ship, `sheet` for the parked one, or a ship by name",
 			[ConsoleArg.string_required(&"wing"), ConsoleArg.int_optional(&"number", 1, 0, 99), ConsoleArg.string_rest(&"ship").make_optional("player")]), _cmd_livery, self)
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"marker",
+			"Put a faction unit marking (`renegades`, M10-T02) over a ship's paint, or `none`: the player's ship, `sheet` or a ship by name",
+			[ConsoleArg.string_required(&"marker"), ConsoleArg.string_rest(&"ship").make_optional("player")]), _cmd_marker, self)
 	DebugConsole.registry.register_provider(&"livery", ConsoleVars.new({
 		&"player": {"get": func() -> String: return _describe(player if player != null else _player_ship()),
 				"doc": "The player's ship's livery: wing, number, pattern"},
@@ -73,6 +70,16 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+
+
+## Asset id -> the pooled type parked for its sheet: the catalogue's `look_sheet: pool` entries (M10-T61).
+static func pool_types() -> Dictionary:
+	return ShipCatalog.data().by_asset("look_sheet", "pool")
+
+
+## The capital hulls shown as their bare mesh (M12-T19): the catalogue's `look_sheet: hull` entries.
+static func hull_assets() -> Array:
+	return ShipCatalog.data().by_asset("look_sheet", "hull").keys()
 
 
 ## Whether a ship or a prop is parked now.
@@ -94,9 +101,10 @@ func parked() -> Combatant:
 func show(asset_id: String, distance_m: float, light: StringName, view: StringName = &"three_quarter") -> String:
 	if not _resolve():
 		return "sheet needs the world, the ship pool, the player's ship and the key star"
-	var is_hull: bool = HULL_ASSETS.has(asset_id.get_slice(":", 0))
-	if not POOL_TYPES.has(asset_id) and not PROP_ASSETS.has(asset_id) and not is_hull:
-		return "no pooled ship or prop draws %s (one of %s, %s)" % [asset_id, ", ".join(POOL_TYPES.keys()), ", ".join(PROP_ASSETS)]
+	var is_hull: bool = hull_assets().has(asset_id.get_slice(":", 0))
+	var pooled: Dictionary = pool_types()
+	if not pooled.has(asset_id) and not PROP_ASSETS.has(asset_id) and not is_hull:
+		return "no pooled ship or prop draws %s (one of %s, %s)" % [asset_id, ", ".join(pooled.keys()), ", ".join(PROP_ASSETS)]
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return "no current camera"
@@ -117,7 +125,7 @@ func show(asset_id: String, distance_m: float, light: StringName, view: StringNa
 
 # Parks one idle pooled ship of `asset_id` for the sheet.
 func _show_ship(asset_id: String, camera: Camera3D, distance_m: float, light: StringName, view: StringName) -> String:
-	var type: StringName = POOL_TYPES[asset_id]
+	var type: StringName = pool_types()[asset_id]
 	if pool.prepare(type, 1) < 1:
 		return "the %s pool is empty" % type
 	var at: Vector3 = camera.global_position - camera.global_basis.z * distance_m
@@ -130,7 +138,7 @@ func _show_ship(asset_id: String, camera: Camera3D, distance_m: float, light: St
 	return ""
 
 
-# How the parked subject faces the camera: three-quarters on, its back (the nose up the picture), or its left side (the nose left).
+# How the parked subject faces the camera: three-quarters on, its back or its belly (the nose up the picture), its front, or its left side (the nose left).
 func _sheet_basis(camera: Camera3D, at: Vector3, view: StringName) -> Basis:
 	var cam: Transform3D = camera.global_transform
 	var to_camera: Vector3 = (cam.origin - at).normalized()
@@ -139,6 +147,8 @@ func _sheet_basis(camera: Camera3D, at: Vector3, view: StringName) -> Basis:
 		basis = Basis.looking_at(cam.basis.y, to_camera)
 	elif view == &"front":
 		basis = Basis.looking_at(to_camera, cam.basis.y)
+	elif view == &"below":
+		basis = Basis.looking_at(cam.basis.y, -to_camera)  # its belly to the camera, the nose up the picture
 	elif view == &"side":
 		basis = Basis.looking_at(-cam.basis.x, cam.basis.y)
 	return basis.orthonormalized()
@@ -185,7 +195,7 @@ func _release() -> void:
 func _show_prop(asset_id: String, camera: Camera3D, distance_m: float, light: StringName, view: StringName) -> String:
 	var at: Vector3 = camera.global_position - camera.global_basis.z * distance_m
 	var basis: Basis = _sheet_basis(camera, at, view)
-	if HULL_ASSETS.has(asset_id.get_slice(":", 0)):
+	if hull_assets().has(asset_id.get_slice(":", 0)):
 		var hull: Node3D = _hull_prop(asset_id)
 		if hull == null:
 			return "%s is not generated (run scripts/gen_assets.sh, then import)" % asset_id
@@ -244,6 +254,9 @@ func _hull_prop(asset_id: String) -> Node3D:
 	var hull := MeshInstance3D.new()
 	hull.mesh = mesh
 	node.add_child(hull)
+	var interior: MeshInstance3D = MeshAssets.interior_for_asset(hull_id, mesh, root)
+	if interior != null:
+		hull.add_child(interior)  # its bays' halls, as the game draws them (M10-T72)
 	node.set_meta(&"aabb", mesh.get_aabb())
 	var fighter: Mesh = MeshAssets.for_asset(SCALE_FIGHTER, asset_root)
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(root.path_join(hull_id).path_join("hardpoints.json")))
@@ -323,6 +336,21 @@ func _cmd_livery(args: Dictionary) -> ConsoleResult:
 	var wing: String = String(args[&"wing"])
 	var livery: Livery = Livery.for_wing("" if wing.to_lower() == "plain" else wing, int(args[&"number"]),
 			MeshAssets.livery_section(target.spec.asset_id))
+	target.set_livery(livery)
+	return ConsoleResult.line("livery: %s" % livery.describe())
+
+
+func _cmd_marker(args: Dictionary) -> ConsoleResult:
+	var target: Ship = _ship_named(String(args[&"ship"]))
+	if target == null or target.livery == null:
+		return ConsoleResult.failure("no ship called '%s' that takes a livery" % String(args[&"ship"]))
+	var section: Dictionary = MeshAssets.livery_section(target.spec.asset_id)
+	var wanted: String = String(args[&"marker"])
+	var livery: Livery = Livery.for_wing(target.livery.wing, target.livery.number, section)
+	if wanted.to_lower() != "none":
+		if not (section.get("markers", {}) as Dictionary).has(wanted):
+			return ConsoleResult.failure("no marker '%s' (known: %s)" % [wanted, ", ".join(PackedStringArray((section.get("markers", {}) as Dictionary).keys()))])
+		livery.with_marking(wanted, section)
 	target.set_livery(livery)
 	return ConsoleResult.line("livery: %s" % livery.describe())
 

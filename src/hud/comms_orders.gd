@@ -1,0 +1,78 @@
+class_name CommsOrders
+extends Node
+## What the comms menu's orders to another ship or a station share (M8-T34's `StationCommands`, M10-T77's `CapitalOrders`):
+## the one who takes them answers on the comms panel, the mission's when one runs, else this node's own; the answers are data
+## (a `lines` table by key). Main's child; a subclass calls `_setup_comms` in its `_ready` and `super` in `_physics_process`.
+
+var main: Main = null
+## The answers by key, from the subclass's data file.
+var lines: Dictionary = {}
+## Orders carried out, and the last answer (for the console and tests).
+var given: int = 0
+var last_line: String = ""
+## The answers when no mission runs: its own queue, shown by its own panel.
+var queue: DialogQueue = DialogQueue.new()
+
+var _book: DialogBook = DialogBook.new()
+var _panel: CommsPanel = null
+
+
+func _physics_process(delta: float) -> void:
+	queue.tick(delta)
+
+
+func _exit_tree() -> void:
+	DebugConsole.registry.unregister_owner(self)
+
+
+# The speakers everyone knows and its own panel, for when no mission runs.
+func _setup_comms() -> void:
+	var speakers: Dictionary = DialogBook._read_json(DialogBook.SPEAKERS_PATH)
+	if String(speakers["error"]).is_empty():
+		_book.add_speakers(speakers["data"], DialogBook.SPEAKERS_PATH)
+	_panel = CommsPanel.new()
+	add_child(_panel)
+	_panel.bind(queue, _book, main.audio if main != null else null)
+
+
+# A data file's object, or {} with an error pushed.
+static func _read_data(path: String, owner_name: String) -> Dictionary:
+	var read: Dictionary = DialogBook._read_json(path)
+	if not String(read["error"]).is_empty() or not read["data"] is Dictionary:
+		push_error("%s: %s" % [owner_name, read["error"]])
+		return {}
+	return read["data"]
+
+
+# `on`/`off` set a toggle; anything else flips it from `now`.
+static func _flip(arg: String, now: bool) -> bool:
+	match arg.to_lower():
+		"on":
+			return true
+		"off":
+			return false
+	return not now
+
+
+func _text(key: String, fill: Dictionary = {}) -> String:
+	return str(lines.get(key, key.to_upper())).format(fill)
+
+
+# A speaker made at run time (a capital's captain) known to both books that may show its lines.
+func _ensure_speaker(id: StringName, speaker_name: String, callsign: String, faction: StringName) -> void:
+	var entry: Dictionary = {"speakers": [{"id": String(id), "name": speaker_name, "callsign": callsign, "faction": String(faction)}]}
+	var api: MissionApi = main.mission.api if main != null and main.mission != null else null
+	for book: DialogBook in [_book, api.dialog_book if api != null else null]:
+		if book != null and book.speaker(id) == null:
+			book.add_speakers(entry, "comms orders")
+
+
+# One answer on the comms panel: the mission's when one runs (one panel, one queue), else this node's own.
+func _say(line_id: StringName, speaker: StringName, text: String) -> void:
+	last_line = text
+	var line := DialogBook.Line.new(line_id, speaker, text)
+	var api: MissionApi = main.mission.api if main != null and main.mission != null else null
+	if api != null:
+		api.dialog.say(line)
+	else:
+		queue.say(line)

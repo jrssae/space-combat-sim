@@ -12,7 +12,7 @@ const SCENARIO_DIR := "res://data/scenarios/"
 ## The debug overlay's text is rebuilt this often while it shows (M4-T36): a readout, not an animation.
 const OVERLAY_INTERVAL_S: float = 0.1
 const SCENARIO_CHOICES: Array[StringName] = [&"combat_sandbox", &"free_flight", &"instructor_route", &"dogfight",
-		&"civilian_showcase", &"belt_showcase", &"station_launch", &"station_showcase"]
+		&"ship_showcase", &"belt_showcase", &"station_launch", &"station_showcase", &"liner_dock"]
 
 ## The player's hull reached zero (the ship is hidden and disabled; input is ignored until the respawn).
 signal player_died
@@ -37,6 +37,12 @@ var mission_checkpoint: Dictionary = {}
 var encounters: bool = false
 ## Overrides the scenario's encounter pools file (tests). Empty = `data/encounters/<scenario_id>.json`, if there is one.
 var encounter_pools_path: String = ""
+## The hull the request puts the player in (M10-T98: the Free flight page's ship), over the scenario's `player.type`. Empty, or
+## a type the catalogue does not know: the scenario's.
+var player_ship: StringName = &""
+## Free flight from the front end starts, and respawns, with the hull's own launch (M10-T100, Q122; `start_by_hull`). Off for a
+## Main a test builds, which keeps the scenario's start.
+var start_by_hull: bool = false
 
 ## Set before the node enters the tree to drive Main from a script (tests use FakeInputSource).
 var input_source: InputSource = null
@@ -44,8 +50,14 @@ var adapter: InputAdapter = InputAdapter.new()
 
 ## One line for the HUD's top centre (wave, raiders left, kills); the wave director sets it (M2-T09).
 var status_line: String = ""
-## Debug: both main pods are held at this level (0..1) on top of the pilot's input (console `throttle`), for captures and tests.
+## Debug: both main pods are held at this level (0..1), or both retro pods at minus it, on top of the pilot's input (console
+## `throttle`), for captures and tests.
 var debug_throttle: float = 0.0
+## Debug: the stick held at pitch, yaw, roll (x, y, z) and the strafe at sway, heave, each -1..1, in place of the pilot's
+## (console `stick`); and the guns held firing (console `fire`). For captures that fly and fire a ship with no pad (M10-T100).
+var debug_rot: Vector3 = Vector3.ZERO
+var debug_strafe: Vector2 = Vector2.ZERO
+var debug_fire: bool = false
 ## False from the player's death until the respawn; input is ignored meanwhile.
 var player_alive: bool = true
 ## The running mission (M5-T05), or null: free flight and the sandbox have none.
@@ -53,6 +65,8 @@ var mission: MissionRunner = null
 ## The bars of a cinematic, and the filter that takes the ship out of the player's hands during one (M5-T08, D55).
 var letterbox: Letterbox = null
 var control_lock: ControlLock = ControlLock.new()
+## The player's trigger over the turrets of a turreted hull (M10-T100 follow-up).
+var turret_focus: TurretFocus = TurretFocus.new()
 var combatant: Combatant = null
 var ship: Ship = null
 var thrusters: ThrusterVisuals = null
@@ -60,6 +74,8 @@ var cannon: PulseCannon = null
 var buoys: Array[NavBuoy] = []
 ## The scenario's asteroid belts (M5-T29).
 var asteroid_belts: Array[AsteroidBelt] = []
+## The scenario's minefields (M10-T15).
+var minefields: Array[MineField] = []
 ## The ships the scenario places at load (`spawns`, M3-T09), from the pool; the route leaders are placed again on a respawn.
 var scenario_ships: Array[Combatant] = []
 ## The ship leading a route (the instructor) and its follow-path behaviour; null when the scenario has none.
@@ -80,10 +96,14 @@ var comms: CommsMenuDirector = null
 var target_menu: TargetMenuDirector = null
 ## Free-flight encounters (M5-T17): null in a scenario without an encounter pools file.
 var encounter_director: EncounterDirector = null
+## Changing the player's ship in flight (M10-T98): offered in free flight only; console `changeship`.
+var ship_swap: ShipSwapHost = null
 ## The scenario's jumpgates and the player's jump through one (M6-T14); always present, with no gate in most scenarios.
 var gates: JumpgateHost = null
 ## The long hold of X on a target that offers an interaction (M7-T27): a gate's jump, the station bays' placeholders.
 var interactions: InteractionHost = null
+## Loading and unloading cargo at the station's cargo bay with that hold (M10-T101); console `cargo`.
+var cargo_bay: CargoBayHost = null
 ## The far props' console and the station's stand-in for captures (M6-T15).
 var far_props: FarPropHost = null
 ## The star system the scene flies in (M6-T03).
@@ -94,10 +114,14 @@ var launches: LaunchDirector = null
 var traffic: StationTraffic = null
 ## Docking for repair in the main docking bay (M8-T06): the player's hold of X there, the wing's order; console `dock`.
 var docking: DockingDirector = null
+## Docking at ships' collars (M10-T53): the player's hold of X on a liner's collars, AI craft sent to dock; console `shipdock`.
+var ship_docks: ShipDocks = null
 ## Holding X aborts the gate jump's or docking's autopilot until its point of no return (M8-T32).
 var autopilot_abort: AutopilotAbort = null
 ## Babylon 5's commands from the comms menu with the station targeted (M8-T34).
 var station_commands: StationCommands = null
+## Orders for an allied capital from the comms menu (M10-T77).
+var capital_orders: CapitalOrders = null
 ## The station's exterior tour (M7-T12): console `tour`; the tour's shots play on the cinematic camera.
 var tours: TourDirector = null
 ## Where and when the scenario is in its star system (M6-T09): `ScenarioFrame.resolve`'s result, empty without a system.
@@ -110,12 +134,17 @@ var _spawn_basis: Basis = Basis.IDENTITY
 var _start_velocity: Vector3 = Vector3.ZERO
 # The dock the scenario says the player belongs to (`player.home`, M8-T06); a launch from a Cobra bay gives one too.
 var _player_home: StringName = &""
+# The hull the scenario puts the player in (`player.type`, M10-T53: the docking scene's crew shuttle); the Starfury otherwise.
+var _player_type: StringName = ShipCatalog.PLAYER_TYPE
 ## What the player's speed is read against (M6-T08): the HUD's REF, and the ship's brake, assist, fade and ceiling.
 var flight_reference: FlightReference = null
 var _system_id: StringName = &"local"
 ## The far capital markers' rules, on as the scenario's `hud.capital_markers` says, else as the data file (M8-T08: off).
 var _capital_rules: CapitalMarkerRules = null
 var _scenario_spawns: Array[Dictionary] = []
+var _scenario_capitals: Array[Dictionary] = []
+## The capital hulls the scenario's `capitals[]` parked (M10-T64), each tagged with its catalogue type in meta `line_up_type`.
+var scenario_capitals: Array[CapitalBody] = []
 var _scenario_routes: Array[Route] = []
 var _scenario_wings: Array[Dictionary] = []
 # By `scenario_ships` index: the brain each was given, to tell when the pool has reused the ship, and the spawn it came from.
@@ -149,6 +178,7 @@ func _enter_tree() -> void:
 		# Each battle starts at sim time 0, also a scene loaded again in the same process (the `scenario` command), so its
 		# timers round as a first run's do (M4-T37). Before the children enter, so none reads the old time.
 		SimClock.reset()
+		_fresh_world()
 		return
 	_refused = true
 	process_mode = Node.PROCESS_MODE_DISABLED
@@ -156,6 +186,22 @@ func _enter_tree() -> void:
 	if DisplayServer.get_name() != "headless":
 		OS.alert(why, "Space Combat Sim")
 	get_tree().quit(1)
+
+
+# Each battle gets a physics space of its own (M10-T85 follow-up): Jolt's results hang on the order its bodies were made in,
+# which a space reused by a scene loaded again in the same process no longer repeats, so two overlapping hulls pushed apart
+# there came out differently. The world's environments carry over.
+func _fresh_world() -> void:
+	var viewport: Viewport = get_viewport()
+	if viewport == null:
+		return
+	var old: World3D = viewport.find_world_3d()
+	var fresh := World3D.new()
+	if old != null:
+		fresh.environment = old.environment
+		fresh.fallback_environment = old.fallback_environment
+		fresh.camera_attributes = old.camera_attributes
+	viewport.world_3d = fresh
 
 
 func _ready() -> void:
@@ -171,21 +217,28 @@ func _ready() -> void:
 	if not bool(scenario.get("ok", false)):
 		push_warning("Main: %s; spawning at the origin with no props" % scenario.get("error", "no scenario"))
 	else:
+		Factions.apply_overrides(scenario["relations"])
 		var player: Dictionary = scenario["player"]
 		_spawn_position = player["position"]
 		_spawn_basis = player["basis"]
 		_start_velocity = player["velocity"]
 		_player_home = player.get("home", &"")
+		_player_type = player.get("type", ShipCatalog.PLAYER_TYPE)
 		_system_id = scenario["system_id"]
 		# Every position the scenario places is in its own system, the World's origin too (M8-T23).
 		world.origin = UniversePos.new(world.origin.x, world.origin.y, world.origin.z, _system_id)
 		_scenario_spawns = scenario["spawns"]
+		_scenario_capitals = scenario["capitals"]
 		_scenario_routes = scenario["routes"]
 		_scenario_wings = scenario["wings"]
+	if not player_ship.is_empty() and ShipCatalog.has_type(player_ship):
+		_player_type = player_ship
 	_spawn_ship()
-	# The player leads wing ALPHA (architecture §16 D36). Members join later (M3-T08, M3-T10).
+	# The player leads wing ALPHA (architecture §16 D36). Members join later (M3-T08, M3-T10). Only in a Starfury or a
+	# Thunderbolt: any other hull flies alone, with no wingmen (Q120).
 	wings.setup(world, ships)
-	if not _ai_leads_player_wing():
+	wings.player_flies_alone = not ShipCatalog.is_wing_hull(_player_type)
+	if not _ai_leads_player_wing() and not wings.player_flies_alone:
 		wings.create_wing(Wing.DEFAULT_NAME, combatant).home = combatant.home  # its wingmen belong where it does (M8-T06)
 	wings.declare(_scenario_wings)
 	ships.world = world
@@ -200,6 +253,8 @@ func _ready() -> void:
 		ships.prepare(ShipPool.ALLY_TYPE, ally_count)
 	# The Starfury's break-up chunks serve the allies and the player (the player can die in any scenario).
 	debris.prepare(ShipCatalog.PLAYER_TYPE)
+	if _player_type != ShipCatalog.PLAYER_TYPE:
+		debris.prepare(_player_type)
 	_prepare_other_pools(scenario)
 	hud.input_provider = _build_hud_input
 	hud.screens = ship.cockpit_screens
@@ -232,6 +287,10 @@ func _ready() -> void:
 	interactions.name = InteractionHost.NODE_NAME
 	interactions.main = self
 	add_child(interactions)
+	cargo_bay = CargoBayHost.new()
+	cargo_bay.name = CargoBayHost.NODE_NAME
+	cargo_bay.main = self
+	add_child(cargo_bay)
 	far_props = FarPropHost.new()
 	far_props.name = FarPropHost.NODE_NAME
 	far_props.main = self
@@ -244,6 +303,7 @@ func _ready() -> void:
 		for entry: Dictionary in scenario["jumpgates"]:
 			_offer_jump(gates.place(entry, star_system.system, frame))
 		_spawn_belts(scenario["belts"])
+		_spawn_minefields(scenario["minefields"])
 	_spawn_scenario_ships()
 	launches = LaunchDirector.new()
 	launches.main = self
@@ -258,9 +318,16 @@ func _ready() -> void:
 	docking = DockingDirector.new()
 	docking.main = self
 	add_child(docking)
+	ship_docks = ShipDocks.new()
+	ship_docks.main = self
+	add_child(ship_docks)
 	station_commands = StationCommands.new()
 	station_commands.main = self
 	add_child(station_commands)
+	capital_orders = CapitalOrders.new()
+	capital_orders.main = self
+	capital_orders.rule.per_faction.assign(scenario.get("capital_orders", {}))
+	add_child(capital_orders)
 	if bool((scenario.get("station", {}) as Dictionary).get("reserve_traffic", false)):
 		traffic.reserve_pools()  # the raids' and wings' ships are built now, not in the middle of a fight
 	_warm_flashes()
@@ -301,6 +368,13 @@ func _ready() -> void:
 	pause_menu.objectives_source = objectives
 	pause_menu.skip_source = func() -> String: return mission.skip_label() if mission != null else ""
 	pause_menu.skip_taken = func() -> String: return mission.take_skip() if mission != null else "no mission"
+	ship_swap = ShipSwapHost.new()
+	ship_swap.name = ShipSwapHost.NODE_NAME
+	ship_swap.main = self
+	ship_swap.offered = ShipSwapHost.offered_in(StringName(scenario.get("scenario_id", &"")), mission != null)
+	add_child(ship_swap)
+	pause_menu.ship_source = ship_swap.offered_type
+	pause_menu.ship_taken = ship_swap.swap_to
 	# The button that closed the menu may still be down: it must not also tap a target or toggle something.
 	pause_menu.resumed.connect(func() -> void: adapter.resync_edges(input_source))
 	pause_menu.opened.connect(_start_pause_backdrop)
@@ -320,6 +394,8 @@ func _ready() -> void:
 	nav_goto.main = self
 	add_child(nav_goto)
 	_register_console()
+	if start_by_hull:
+		start_with_hull_launch()
 
 
 func _exit_tree() -> void:
@@ -344,21 +420,37 @@ func _physics_process(delta: float) -> void:
 	# An autopilot flying the ship is left with its own hold of X (M8-T32); a tap of X does nothing while the controls are held.
 	var abortable: StringName = autopilot_abort.offered()
 	adapter.interaction_offered = opening or abortable != &"" or interactions.offer() != null
-	adapter.hold.hold_s = AutopilotAbort.hold_s() if abortable != &"" else adapter.interact_hold_s
+	adapter.hold.hold_s = AutopilotAbort.hold_s() if abortable != &"" else interactions.hold_s()
 	adapter.taps_blocked = controls_locked()
+	# While an autopilot flies the ship the right stick and the mouse look around, and L3 or R3 put the view back (M10-T110).
+	var look_point: Variant = autopilot_look_point() if not get_tree().paused else null
+	adapter.autopilot_look = look_point != null
+	# A long press of X steps a capital's subsystems unless X already means an interaction, an abort or the opening's skip.
+	adapter.subsystems_offered = not adapter.interaction_offered and ship != null and not ship.targeting.subsystem_entries().is_empty()
 	var pc: PilotCommand = adapter.sample(input_source, delta)
 	var aborted: bool = autopilot_abort.take(pc.ui, abortable)
 	if opening:
 		mission.take_opening_hold(pc.ui)
-	if control_lock.apply(pc, controls_locked(), camera_rig.is_playing_shot()):
-		camera_rig.stop_shot()
-		launches.skip()  # a launch's shot skipped jumps the player to the hand-off (M7-T08)
-		docking.skip()  # a docking's shot skipped jumps to the bay, then to the end of the repair (M8-T06)
+	var filming: bool = camera_rig.is_playing_shot()
+	# With no shot on screen, A skips the autopilot's leg as it would skip a shot (Q136); Start still pauses.
+	var leg_skip: Callable = _leg_skip() if look_point != null and not filming and controls_locked() else Callable()
+	if control_lock.apply(pc, controls_locked(), filming, leg_skip.is_valid()):
+		if filming:
+			camera_rig.stop_shot()
+			launches.skip()  # a launch's shot skipped jumps the player to the hand-off (M7-T08)
+			docking.skip()  # a docking's shot skipped jumps to the bay, then to the end of the repair (M8-T06)
+			gates.skip()  # a gate run's shot skipped goes through the gate, as A on the line-up does (Q137)
+		else:
+			leg_skip.call()
 	if pc.ui.interact and not opening and abortable == &"" and not aborted:  # a hold spent on the opening or an abort runs nothing else
 		interactions.run_offered()
 	var autopilot: FlightCommand = gates.step_player(delta) if not get_tree().paused else null
 	if autopilot == null and not get_tree().paused:
 		autopilot = docking.step_player(delta)  # the docking autopilot flies the ship into the bay (M8-T06)
+	if autopilot == null and not get_tree().paused:
+		autopilot = ship_docks.step_player(delta)  # or onto a ship's docking collar (M10-T53)
+	if autopilot == null and not get_tree().paused:
+		autopilot = cargo_bay.step_player(delta)  # or backs a cargo vessel in at the cargo bay (M10-T101)
 	if autopilot == null and not get_tree().paused:
 		autopilot = launches.step_player(delta)  # a launched fighter's engines light as it clears the arm (M7-T08)
 	if autopilot != null:
@@ -366,12 +458,23 @@ func _physics_process(delta: float) -> void:
 	if debug_throttle > 0.0:
 		pc.flight.main_left = maxf(pc.flight.main_left, debug_throttle)
 		pc.flight.main_right = maxf(pc.flight.main_right, debug_throttle)
+	elif debug_throttle < 0.0:
+		pc.flight.retro_left = maxf(pc.flight.retro_left, -debug_throttle)
+		pc.flight.retro_right = maxf(pc.flight.retro_right, -debug_throttle)
+	if debug_rot != Vector3.ZERO or debug_strafe != Vector2.ZERO:
+		pc.flight.rot = debug_rot
+		pc.flight.strafe = debug_strafe
+	pc.combat.fire = pc.combat.fire or debug_fire
 	if pc.flight.autotrack and not _target_for_autotrack():
 		adapter.autotrack_on = false
 		pc.flight.autotrack = false
 	if not get_tree().paused and player_alive:
 		combatant.apply_commands(pc.flight, pc.combat)
 	if not get_tree().paused:
+		turret_focus.step(combatant, pc.combat.fire and player_alive, SimCore.for_tree(get_tree()))
+	if look_point != null:
+		camera_rig.set_autopilot_look(delta, look_point, pc.ui.look_stick, pc.ui.look_mouse_px, pc.ui.look_reset)
+	elif not get_tree().paused:
 		camera_rig.set_look(delta, pc.ui.look_active, pc.ui.look_stick, pc.ui.look_mouse_px)
 	_handle_ui(pc.ui)
 	if pc.ui.comms_open:
@@ -551,6 +654,11 @@ func _setup_perf() -> void:
 	standins.player = ship
 	world.add_child(standins)
 	TierDirector.attach(world, ships, standins)  # the low-attention tier (M4-T21): far ships as core rows
+	CapitalFlight.attach(world)  # capital ships fly here, and its `capital` console is in every flight scene (M10-T07)
+	CapitalBeams.attach(world)  # their beams fire here, and its `beam` console is in every flight scene (M10-T12)
+	CapitalGuns.attach(world)  # their guns and launchers fire here, and its `gun` console is in every flight scene (M10-T14)
+	CapitalBrains.attach(world)  # their brains think here, and its `capbrain` console is in every flight scene (M10-T16)
+	_spawn_scenario_capitals()
 	perf_probe = PerfProbe.new()
 	perf_probe.name = "PerfProbe"
 	perf_probe.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -610,6 +718,9 @@ func respawn() -> void:
 	director.cancel_respawn()  # Back while dead: the death's own respawn must not follow
 	gates.cancel_jump("respawn")
 	docking.cancel_player("respawn")
+	ship_docks.cancel_player("respawn")
+	cargo_bay.cancel_player("respawn")
+	StationCall.set_out(ship, _player_type)  # the look and the cargo state go back to the hull as built
 	if wings != null:
 		wings.regroup(wings.player_wing())  # the wing flies back to the respawned player (M8-T17)
 	_restart_lessons()
@@ -624,11 +735,14 @@ func respawn() -> void:
 	player_alive = true
 	if was_dead:
 		player_respawned.emit()
+	if start_by_hull:
+		start_with_hull_launch()
 
 
 # Gun sounds and engine hums for every ship, and the combat events (hits, explosions, warnings).
 func _wire_audio() -> void:
 	audio.connect_combat($Combat/HitResolver as HitResolver, director, combatant)
+	audio.watch_capital_guns(CapitalGuns.attach(world))  # the capitals' interceptor pulses (M10-T13)
 	audio.watch_ship(combatant)
 	for pooled: Combatant in ships.all_ships():
 		audio.watch_ship(pooled)
@@ -651,7 +765,39 @@ func objectives() -> Array[Dictionary]:
 ## on a Cobra bay's rack (M7-T08), or it is docking for repair (M8-T06): the ship flies on without them.
 func controls_locked() -> bool:
 	return (mission != null and mission.api != null and mission.api.controls_locked) or (gates != null and gates.locks_controls()) \
-			or (launches != null and launches.locks_controls()) or (docking != null and docking.locks_controls())
+			or (launches != null and launches.locks_controls()) or (docking != null and docking.locks_controls()) \
+			or (ship_docks != null and ship_docks.locks_controls()) or (cargo_bay != null and cargo_bay.locks_controls())
+
+
+## Where the camera looks while an autopilot flies the player's ship (M10-T110, Q133), a world point, or null when none does: the
+## one place that knows every autopilot leg, in the order `_physics_process` flies them.
+func autopilot_look_point() -> Variant:
+	if not player_alive or ship == null:
+		return null
+	var point: Variant = gates.autopilot_look_point() if gates != null else null
+	if point == null and docking != null:
+		point = docking.autopilot_look_point()
+	if point == null and ship_docks != null and ship_docks.player_visit() != null:
+		var dock: ShipDock = ship_docks.dock_of(ship)
+		point = dock.look_point_for(ship) if dock != null else null
+	if point == null and cargo_bay != null:
+		point = cargo_bay.autopilot_look_point()
+	if point == null and launches != null:
+		point = launches.autopilot_look_point()
+	return point
+
+
+# The skip of the autopilot leg flying the player with no shot on screen (Q136), or an empty Callable when the leg has none: the
+# gate's way in (through the gate), the docking bay's way in or out (into the bay, to the hand-over), the cargo visit's way to
+# the hold point. Docking at a ship and a launch's burn have no skip.
+func _leg_skip() -> Callable:
+	if gates != null and gates.skip_offered():
+		return gates.skip
+	if docking != null and docking.skip_offered():
+		return docking.skip
+	if cargo_bay != null and cargo_bay.skip_offered():
+		return cargo_bay.skip
+	return Callable()
 
 
 # A cinematic hides the HUD and brings the letterbox in; the comms panel keeps its subtitles (D55).
@@ -711,8 +857,8 @@ func _build_hud_input() -> HudInput:
 	for muzzle: Node3D in muzzles:
 		mean += muzzle.global_position
 	input.muzzle_position = mean / float(muzzles.size()) if not muzzles.is_empty() else ship.global_position
-	input.weapon_speed_mps = cannon.weapon.muzzle_speed_mps
-	input.weapon_lifetime_s = cannon.weapon.lifetime_s
+	input.weapon_speed_mps = cannon.weapon.aim_speed_mps()
+	input.weapon_lifetime_s = cannon.weapon.aim_lifetime_s()
 	input.faction = combatant.faction
 	input.hull_fraction = combatant.damageable.hull.fraction()
 	input.damage_layout = combatant.damageable.zones.layout
@@ -722,6 +868,7 @@ func _build_hud_input() -> HudInput:
 	input.fuel_fraction = tank.fraction()
 	input.fuel_unlimited = tank.unlimited
 	input.charge_fraction = cannon.charge_fraction()
+	input.armed = player_armed()
 	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
 	input.target = ship.targeting.selected_readout()
 	input.target_unknown = input.target != null and not ship.targeting.selection_identified
@@ -732,11 +879,15 @@ func _build_hud_input() -> HudInput:
 	if _capital_rules != null and _capital_rules.enabled:
 		input.capitals = CapitalContacts.gather(get_tree(), ship, _capital_rules.max_range_m)
 	input.status_line = status_line
+	if not cargo_bay.visit_line().is_empty():
+		input.status_line = cargo_bay.visit_line()  # a cargo visit's stage and the pods' time left, above the abort's prompt
 	input.roster = wings.hud_roster()
 	input.roster_color = Factions.FRIENDLY_COLOR
 	input.ack_line = wings.ack_text()
 	if not docking.notice_text().is_empty():
 		input.ack_line = docking.notice_text()  # a docking's line (Control's offer, a wingman's call) takes the same place
+	if not cargo_bay.notice_text().is_empty():
+		input.ack_line = cargo_bay.notice_text()  # how a cargo visit ended
 	input.prompt_line = interactions.prompt_line()
 	var hazard: String = VortexHazard.warning(ship, get_tree())
 	if not hazard.is_empty():
@@ -771,6 +922,44 @@ func _spawn_scenario_ships() -> void:
 		_place_spawn(entry)
 
 
+# Parks the scenario's capital hulls at their places with the helm holding still (the ship line-up, M10-T64).
+func _spawn_scenario_capitals() -> void:
+	var anchor := UniversePos.new(0.0, 0.0, 0.0, _system_id)
+	var named: Dictionary = {}
+	for entry: Dictionary in _scenario_capitals:
+		var type: StringName = entry["type"]
+		var faction: StringName = ShipCatalog.data().faction(type)
+		var label: String = String(entry["name"])
+		if label.is_empty():
+			label = ShipNames.pick(type, faction, int(named.get(type, 0)))
+			named[type] = int(named.get(type, 0)) + 1
+		if label.is_empty():
+			label = ShipNames.free_name(type, faction, hash([scenario_seed, "capital name", entry["offset"]]),
+					ShipNames.names_in_play(get_tree()))
+		if label.is_empty():
+			label = ShipCatalog.entry_text(type, "name").to_upper()
+		var at: UniversePos = anchor.plus_local(entry["offset"])
+		var basis: Basis = ScenarioLoader.basis_facing(entry["forward"])
+		var cap: CapitalBody = null
+		if bool(entry["standin"]):
+			cap = (world.get_node(^"Standins") as StandinDirector).add_capital(StringName(ShipCatalog.entry_text(type, "capital_class")), faction, label, at, basis,
+					world.rest_velocity())
+		else:
+			var made: CapitalShip = CapitalShip.create(type, faction, label, world.rest_velocity())
+			if made != null:
+				world.spawn(made, at, basis)
+				if StringName(entry.get("helm", ScenarioLoader.HELM_HOLD)) != ScenarioLoader.HELM_FREE:
+					made.set_course(Vector3.ZERO, world.rest_velocity())  # held still; `helm: free` leaves it to its brain
+				if not bool(entry.get("hangar", true)) and made.hangar != null:
+					made.hangar.empty()  # a parked line-up ship carries no craft (M10-T17: full by default)
+				cap = made
+		if cap == null:
+			push_warning("Main: capital %s could not be built" % type)
+			continue
+		cap.set_meta(&"line_up_type", type)
+		scenario_capitals.append(cap)
+
+
 # A respawn restarts the lessons: the ships leading a route are placed again. Wing ships and fighting ships stay in play.
 func _restart_lessons() -> void:
 	var restarted: Array[Dictionary] = []
@@ -800,7 +989,7 @@ func _place_spawn(entry: Dictionary) -> void:
 	var ship_name: String = String(entry["name"])
 	if ship_name.is_empty():
 		ship_name = ships.next_name(ShipPool.ALLY_NAME_PREFIX, ShipPool.ALLY_FIRST_NUMBER) if type == ShipPool.ALLY_TYPE \
-				else ships.next_name()
+				else ships.name_for(type, hash([scenario_seed, "spawn name", entry["offset"]]))
 	var made: Dictionary = BrainFactory.from_behaviour(entry["behaviour"], anchor, hash([ship_name, scenario_seed]))
 	if not bool(made["ok"]):
 		push_warning("Main: spawn %s: %s" % [ship_name, made["error"]])
@@ -823,6 +1012,7 @@ func _place_spawn(entry: Dictionary) -> void:
 	if bool(entry.get("home_set", false)):
 		placed.home = entry["home"]  # the scenario's own word, even "none": no wing or launch changes it (M8-T06)
 		placed.home_assigned = true
+		HomeLivery.paint(placed, String(placed.home), ship_name)  # a crew shuttle wears its home's colours (M10-T97, Q125)
 	scenario_ships.append(placed)
 	_scenario_brains.append(brain)
 	_scenario_entries.append(entry)
@@ -891,25 +1081,68 @@ func _apply_input_settings() -> void:
 
 
 func _spawn_ship() -> void:
-	var spec: ShipSpec = ShipCatalog.spec_for(ShipCatalog.PLAYER_TYPE)
-	combatant = ShipAssembly.build(spec, world, projectiles, {
+	var built: Combatant = build_player(_player_type)
+	world.spawn(built.ship, _spawn_position, _spawn_basis)
+	built.ship.linear_velocity = _start_velocity + world.rest_velocity()  # the scenario's velocity is against the place
+	adopt_player(built, _player_type)
+
+
+## The player's ship of `type`, built but not yet in the world (the first spawn, and a change of ship, M10-T98).
+func build_player(type: StringName) -> Combatant:
+	var built: Combatant = ShipAssembly.build(ShipCatalog.spec_for(type), world, projectiles, {
 		ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE,
 		ShipAssembly.OPT_DISPLAY_NAME: "PLAYER",
 		ShipAssembly.OPT_CONSOLE_OWNER: true,
 	})
-	world.spawn(combatant.ship, _spawn_position, _spawn_basis)
-	combatant.ship.linear_velocity = _start_velocity + world.rest_velocity()  # the scenario's velocity is against the place
 	# The player is part of the wing the allies broadcast for (M3-T10): heard like an allied Starfury, to 100 km.
-	combatant.targetable.broadcast_range_m = ShipPool.ALLY_BROADCAST_RANGE_M
-	combatant.home = _player_home
-	combatant.home_assigned = _player_home != &""
-	ship = combatant.ship
-	thrusters = combatant.thrusters
-	cannon = combatant.cannon
+	built.targetable.broadcast_range_m = ShipPool.ALLY_BROADCAST_RANGE_M
+	built.home = _player_home
+	built.home_assigned = _player_home != &""
+	StationCall.set_out(built.ship, type)  # a Saturn sets out loaded, as its hull shows (M10-T101)
+	return built
+
+
+## Makes `next` the player's ship for Main's own reads; `ShipSwapHost` points the rest of the scene at it.
+func adopt_player(next: Combatant, type: StringName) -> void:
+	combatant = next
+	ship = next.ship
+	thrusters = next.thrusters
+	cannon = next.cannon
+	_player_type = type
+
+
+## Free flight's start for the hull flying (M10-T100, Q122): a Starfury or a Thunderbolt launches from a Cobra bay, any other hull
+## that fits the main docking bay launches out of it, and a bigger one starts off the docking sphere. "" or why not.
+func start_with_hull_launch() -> String:
+	var why: String = ""
+	match DockingBayFit.launch_of(_player_type):
+		DockingBayFit.Launch.COBRA_BAY:
+			why = launches.launch_player(docking.relaunch_wing, docking.relaunch_door, false)
+		DockingBayFit.Launch.DOCKING_BAY:
+			why = docking.launch_player_from_bay()
+		_:
+			why = docking.place_player_outside()
+	if not why.is_empty():
+		push_warning("Main: free flight starts where the scenario does: %s" % why)
+	return why
+
+
+## The hull the player flies now: the scenario's `player.type`, the request's ship, or the last change of ship.
+func player_type() -> StringName:
+	return _player_type
+
+
+## Whether the trigger does anything in the hull the player flies: a gun of its own or turrets it directs (M10-T100). The HUD
+## hides the charge bar otherwise.
+func player_armed() -> bool:
+	return combatant != null and ship != null and (not ship.get_muzzles().is_empty() or not combatant.turrets.is_empty())
 
 
 func _spawn_props(props: Array) -> void:
 	for entry: Dictionary in props:
+		if StringName(entry["type"]) == DisplayModel.TYPE:
+			world.spawn(DisplayModel.create(String(entry["asset"]), String(entry["name"])), entry["position"], Basis.IDENTITY, targets)
+			continue
 		if StringName(entry["type"]) != &"nav_buoy":
 			push_warning("Main: unknown prop type '%s'" % entry["type"])
 			continue
@@ -947,6 +1180,17 @@ func _spawn_belts(belts: Array) -> void:
 		world.rebased.connect(belt.on_rebased)
 		world.drifted.connect(belt.on_rebased)
 		asteroid_belts.append(belt)
+
+
+# The scenario's minefields (M10-T15, Q20): each laid out from its entry's seed and built as placed mines round its anchor.
+func _spawn_minefields(fields: Array) -> void:
+	for entry: Dictionary in fields:
+		var plan: MineFieldPlan = MineFieldPlan.place(entry["entry"])
+		if plan.shortfall > 0:
+			push_warning("Minefield %s: %d mines found no room with the gap asked for" % [entry["entry"].get("id", "?"), plan.shortfall])
+		var field: MineField = MineField.spawn_in(world, entry["anchor"], true)
+		field.build(plan.rows)
+		minefields.append(field)
 
 
 func _handle_ui(ui: UiCommand) -> void:
@@ -1014,6 +1258,7 @@ func _update_bracket() -> void:
 
 
 func _register_console() -> void:
+	MineConsole.new().register(self)  # the `mines` provider and command (M10-T15)
 	DebugConsole.registry.register_provider(&"belts", ConsoleVars.new({
 		&"count": {"get": func() -> int: return asteroid_belts.size(), "doc": "Asteroid belts in the scenario (M5-T29)"},
 		&"rocks": {"get": func() -> int: return asteroid_belts.reduce(func(n: int, b: AsteroidBelt) -> int: return n + b.rock_count, 0),
@@ -1027,8 +1272,16 @@ func _register_console() -> void:
 			[] as Array[ConsoleArg]), _cmd_respawn, self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"window", "Resize the game window (width and height in pixels), or `window max` / `window normal` to maximize or restore it",
 			[ConsoleArg.string_required(&"width_or_mode"), ConsoleArg.int_optional(&"height", null, 200, 4320)]), _cmd_window, self)
-	DebugConsole.registry.register_command(ConsoleCommand.new(&"throttle", "Hold both main pods at this level, 0..1 (debug; on top of the pilot's input)",
-			[ConsoleArg.float_required(&"level", 0.0, 1.0)]), _cmd_throttle, self)
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"throttle",
+			"Hold both main pods at this level, 0..1, or both retro pods at a negative one (debug; on top of the pilot's input)",
+			[ConsoleArg.float_required(&"level", -1.0, 1.0)]), _cmd_throttle, self)
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"stick",
+			"Hold the stick at pitch, yaw and roll and the strafe at sway and heave, each -1..1, in place of the pilot's (debug; all 0 lets go)",
+			[ConsoleArg.float_required(&"pitch", -1.0, 1.0), ConsoleArg.float_required(&"yaw", -1.0, 1.0),
+			ConsoleArg.float_required(&"roll", -1.0, 1.0), ConsoleArg.float_optional(&"sway", 0.0, -1.0, 1.0),
+			ConsoleArg.float_optional(&"heave", 0.0, -1.0, 1.0)]), _cmd_stick, self)
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"fire", "Hold the guns firing, or let go (debug; on top of the pilot's input)",
+			[ConsoleArg.bool_required(&"on")]), _cmd_fire, self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"pause", "Pause or resume the game (toggles with no argument)",
 			[ConsoleArg.bool_optional(&"state")] as Array[ConsoleArg]), _cmd_pause, self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"pausemenu", "Open or close the pause menu (toggles with no argument)",
@@ -1063,7 +1316,21 @@ func _route_demo() -> String:
 
 func _cmd_throttle(args: Dictionary) -> String:
 	debug_throttle = float(args[&"level"])
+	if debug_throttle < 0.0:
+		return "retro pods held at %.2f" % -debug_throttle
 	return "main pods held at %.2f" % debug_throttle
+
+
+func _cmd_stick(args: Dictionary) -> String:
+	debug_rot = Vector3(float(args[&"pitch"]), float(args[&"yaw"]), float(args[&"roll"]))
+	debug_strafe = Vector2(float(args[&"sway"]), float(args[&"heave"]))
+	return "stick held at pitch %.2f, yaw %.2f, roll %.2f, strafe (%.2f, %.2f)" % [debug_rot.x, debug_rot.y, debug_rot.z,
+			debug_strafe.x, debug_strafe.y]
+
+
+func _cmd_fire(args: Dictionary) -> String:
+	debug_fire = bool(args[&"on"])
+	return "guns held firing" if debug_fire else "guns let go"
 
 
 func _cmd_window(args: Dictionary) -> ConsoleResult:

@@ -5,6 +5,8 @@ I am still disappointed I never got to play the Bablyon 5 game created by Sierra
 The following projects were used for inspiration. All assets were generated from scratch but compared against screenshots from the show, STL models, and other fan art. This project wouldn't have been possible without these creators' work.  
 
 Reference Sources:  
+
+Where each model came from: every ship, station or liner built from a specific reference model is credited in [docs/third-party.md](docs/third-party.md) ("Reference-derived data" or "Reference models"), with its author, link and licence, and its link is removed from the list below. The list keeps the general references and the models not yet matched to a ship.  
    
  https://babylon5.fandom.com/  
    
@@ -12,7 +14,7 @@ Reference Sources:
    
  https://www.deviantart.com/mallacore/  
    
- https://cults3d.com/en/3d-model/game/isa-destroyer-class-white-star   
+ https://www.thingiverse.com/thing:4297684  
    
  https://www.thingiverse.com/thing:4966198  
    
@@ -22,11 +24,7 @@ Reference Sources:
    
  https://www.thingiverse.com/thing:4289955  
    
- https://www.thingiverse.com/thing:4289918  
-   
  https://www.thingiverse.com/thing:4266853  
-   
- https://www.thingiverse.com/thing:4262685  
    
  https://www.thingiverse.com/thing:4305185  
    
@@ -34,43 +32,7 @@ Reference Sources:
    
  https://www.thingiverse.com/thing:4285571  
    
- https://www.thingiverse.com/thing:4264727  
-   
- https://www.thingiverse.com/thing:4269354  
-   
- https://www.thingiverse.com/thing:6499749  
-   
- https://www.thingiverse.com/thing:4232565  
-   
  https://www.thingiverse.com/thing:6528463  
-   
- https://www.thingiverse.com/thing:3218985  
-   
- https://www.thingiverse.com/thing:12730  
-   
- https://www.thingiverse.com/thing:3727755  
-   
- https://www.thingiverse.com/thing:917326  
-   
- https://www.thingiverse.com/thing:4295670  
-   
- https://www.thingiverse.com/thing:4439655  
-   
- https://www.thingiverse.com/thing:4393829  
-   
- https://www.thingiverse.com/thing:4387168  
-   
- https://www.thingiverse.com/thing:4269275  
-   
- https://www.thingiverse.com/thing:4312048  
-   
- https://www.thingiverse.com/thing:4312194  
-   
- https://www.thingiverse.com/thing:4312226  
-   
- https://www.thingiverse.com/thing:4312414  
-   
- https://www.thingiverse.com/thing:4238788  
    
  https://www.thingiverse.com/thing:4287565  
    
@@ -80,21 +42,9 @@ Reference Sources:
    
  https://www.thingiverse.com/thing:4364092  
    
- https://www.thingiverse.com/thing:4238801  
-   
  https://www.thingiverse.com/thing:4333199  
    
- https://www.thingiverse.com/thing:4238805  
-   
  https://www.thingiverse.com/thing:3784126  
-   
- https://www.thingiverse.com/thing:4238760  
-   
- https://www.thingiverse.com/thing:4354480  
-   
- https://www.thingiverse.com/thing:4134929  
-   
- https://www.thingiverse.com/thing:4262544  
    
  https://www.thingiverse.com/thing:4287694  
    

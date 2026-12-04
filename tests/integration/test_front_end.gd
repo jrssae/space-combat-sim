@@ -12,6 +12,7 @@ var quits: int = 0
 const SWITCH_KEYS: Array[StringName] = [&"encounters_civilian", &"encounters_allied", &"encounters_enemy"]
 
 var _encounters_backup: Dictionary = {}
+var _ship_backup: Variant = null
 
 
 func before_each() -> void:
@@ -19,6 +20,7 @@ func before_each() -> void:
 	for key: StringName in SWITCH_KEYS:
 		_encounters_backup[key] = Settings.get_value(key)
 		Settings.set_value(key, true)
+	_ship_backup = Settings.get_value(FreeFlightShips.SETTING)
 	game = RecordingGame.new()
 	autofree(game)
 	quits = 0
@@ -27,6 +29,7 @@ func before_each() -> void:
 func after_each() -> void:
 	for key: StringName in SWITCH_KEYS:
 		Settings.set_value(key, _encounters_backup[key])
+	Settings.set_value(FreeFlightShips.SETTING, _ship_backup)
 
 
 func _missions() -> Array[Dictionary]:
@@ -158,6 +161,8 @@ func test_quit_quits() -> void:
 func _open_free_flight(front: FrontEnd) -> void:
 	await _pad(&"ui_down")
 	await _pad(&"ui_accept")
+	assert_eq(_focused_text(front), "Ship: %s" % FreeFlightShips.display_name(FreeFlightShips.chosen()), "the ship row first (M10-T98)")
+	await _pad(&"ui_down")  # on to the switches
 
 
 func test_free_flight_starts_with_all_three_switches_on_by_default() -> void:
@@ -212,7 +217,8 @@ func _assert_free_flight(encounters: bool) -> void:
 	if game.played.size() != 1:
 		return
 	var request: Dictionary = game.played[0]
-	assert_eq(request, GameFlow.make_request(&"free_flight", &"free_flight", encounters, int(request["seed"])))
+	assert_eq(request, GameFlow.make_request(&"free_flight", &"free_flight", encounters, int(request["seed"]),
+			FreeFlightShips.chosen()))
 	assert_gt(int(request["seed"]), 0, "a fresh session seed")
 
 
@@ -229,13 +235,13 @@ func test_a_refused_start_is_shown_not_swallowed() -> void:
 # --- New game ----------------------------------------------------------------------------------------------------
 
 
-func test_new_game_lists_the_missions_then_the_five_scenes() -> void:
+func test_new_game_lists_the_missions_then_the_scenes() -> void:
 	var front: FrontEnd = await _front_end(_missions())
 	await _pad(&"ui_accept")
 	assert_eq(_page_title(front), "New game")
 	var page: NewGameSelect = front.frame().current_page() as NewGameSelect
 	assert_eq(page.option_ids(), [&"mission_demo", &"mission_second", &"combat_sandbox", &"dogfight", &"instructor_route",
-			&"civilian_showcase", &"station_showcase"] as Array[StringName])
+			&"ship_showcase", &"station_showcase", &"liner_dock"] as Array[StringName])
 	assert_eq(_focused_text(front), "Demo Run")
 	assert_true(page.show_right, "the text sits in its own box beside the list (M7-T31)")
 
@@ -273,7 +279,7 @@ func test_new_game_starts_each_sandbox_scene() -> void:
 	var front: FrontEnd = await _front_end()
 	await _pad(&"ui_accept")
 	var page: NewGameSelect = front.frame().current_page() as NewGameSelect
-	assert_eq(page.option_ids(), [&"combat_sandbox", &"dogfight", &"instructor_route", &"civilian_showcase", &"station_showcase"] as Array[StringName],
+	assert_eq(page.option_ids(), [&"combat_sandbox", &"dogfight", &"instructor_route", &"ship_showcase", &"station_showcase", &"liner_dock"] as Array[StringName],
 			"with no missions the scenes alone")
 	for id: StringName in page.option_ids():
 		page.button_of(id).pressed.emit()
@@ -281,8 +287,9 @@ func test_new_game_starts_each_sandbox_scene() -> void:
 		GameFlow.make_request(&"sandbox", &"combat_sandbox"),
 		GameFlow.make_request(&"sandbox", &"dogfight"),
 		GameFlow.make_request(&"sandbox", &"instructor_route"),
-		GameFlow.make_request(&"sandbox", &"civilian_showcase"),  # M5-T16
+		GameFlow.make_request(&"sandbox", &"ship_showcase"),  # M5-T16
 		GameFlow.make_request(&"sandbox", &"station_showcase"),  # M7-T12
+		GameFlow.make_request(&"sandbox", &"liner_dock"),  # M10-T53
 	] as Array[Dictionary])
 	for request: Dictionary in game.played:
 		assert_true(FileAccess.file_exists(GameFlow.scenario_path(request["scenario_id"])), "%s exists" % request["scenario_id"])

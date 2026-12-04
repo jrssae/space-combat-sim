@@ -94,8 +94,8 @@ class StarfuryAuroraTests(unittest.TestCase):
         cls.out_b = ship.build(BuildContext(cls.dir_b, seed=42))
         cls.manifest = manifest_io.read_manifest(cls.dir_a)
         spacing = ship.DEFAULT_SPACING_M
-        cls.placed, _ = ship.centre(ship.build_parts(SPEC, ship.STYLE, BuildContext(cls.dir_a, seed=42), spacing,
-                                                     ship.COCKPIT_SPACING_FACTOR * spacing))
+        cls.placed, _ = ship.body_centre(ship.build_parts(SPEC, ship.STYLE, BuildContext(cls.dir_a, seed=42), spacing,
+                                                          ship.COCKPIT_SPACING_FACTOR * spacing))
         sampled = [p.samples for p in cls.placed if p.samples is not None]
         cls.godot_xyz = np.concatenate([s.positions for s in sampled])  # centred Godot frame (the hardpoints frame)
         cls.glass = np.concatenate([s.transmittance() for s in sampled]) > 0.0
@@ -193,8 +193,9 @@ class StarfuryAuroraTests(unittest.TestCase):
         self.assertEqual(counts["strut_ur"], counts["strut_ul"])  # the upper struts are one pair, the lower another
         self.assertEqual(counts["strut_lr"], counts["strut_ll"])
 
-    def test_the_samples_are_centred_within_1e_4(self) -> None:
-        self.assertLess(float(np.abs(self.godot_xyz.mean(axis=0)).max()), 1e-4)  # exact by construction
+    def test_the_samples_are_centred_within_2_mm(self) -> None:
+        # The origin is pinned at the centroid measured before M10-T79 (`PINNED_OFFSET`, M10-T68), not measured again.
+        self.assertLess(float(np.abs(self.godot_xyz.mean(axis=0)).max()), 0.002)
         self.assertEqual(self.manifest["centroid_offset"][0], 0.0)
 
     def test_manifest_aabb_is_the_hulls(self) -> None:
@@ -653,7 +654,8 @@ class StarfuryAuroraTests(unittest.TestCase):
             name = entry["name"]
             self.assertEqual(set(entry), {"name", "obj", "offset", "mesh", "joint"}, name)
             self.assertEqual(entry["obj"], f"starfury_aurora_chunk_{name}.obj")
-            np.testing.assert_allclose(entry["offset"], parts[name].mean(axis=0), atol=1e-4)
+            # Pinned (M10-T68): the centre as measured before T79, within millimetres of the samples' centroid now.
+            np.testing.assert_allclose(entry["offset"], parts[name].mean(axis=0), atol=0.005)
         self.assertEqual(sum(len(v) for v in parts.values()), len(self.godot_xyz), "the chunks share out every sample")
 
     def test_chunks_are_the_cabin_and_four_arms(self) -> None:

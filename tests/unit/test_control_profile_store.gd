@@ -167,7 +167,7 @@ func test_a_broken_file_loads_with_its_errors_and_is_flagged_in_the_listing() ->
 	assert_true(rows.filter(func(row: Dictionary) -> bool: return row["name"] == "default")[0]["valid"])
 
 
-func test_a_profile_saved_before_the_comms_menu_gains_dpad_right_and_ctrl() -> void:
+func test_a_profile_saved_before_the_comms_menu_gains_dpad_right_and_its_key() -> void:
 	var old: ControlProfile = default_profile.duplicate_profile()
 	old.name = "pre_t07_comms"
 	old.bindings[&"fire"] = (old.bindings[&"fire"] as Array) + ["key:K"]
@@ -178,12 +178,12 @@ func test_a_profile_saved_before_the_comms_menu_gains_dpad_right_and_ctrl() -> v
 	assert_true(loaded["ok"], "\n".join(loaded["errors"]))
 	assert_eq(loaded["filled"], PackedStringArray(["comms_menu"]))
 	var profile: ControlProfile = loaded["profile"]
-	assert_eq(profile.descriptors_for(InputAdapter.COMMS_MENU), PackedStringArray(["pad:button:14", "key:Ctrl"]))
-	assert_eq(profile.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "key:Space", "mouse:1", "key:K"]),
+	assert_eq(profile.descriptors_for(InputAdapter.COMMS_MENU), PackedStringArray(["pad:button:14", "key:F"]))
+	assert_eq(profile.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "mouse:1", "key:K"]),
 			"its own bindings are kept")
 
 
-func test_a_profile_that_rolls_on_dpad_right_keeps_it_and_gets_the_comms_menu_on_ctrl_alone() -> void:
+func test_a_profile_that_rolls_on_dpad_right_keeps_it_and_gets_the_comms_menu_on_its_key_alone() -> void:
 	var old: ControlProfile = default_profile.duplicate_profile()
 	old.name = "pre_t07_roll"
 	old.bindings[InputAdapter.ROLL_RIGHT] = ["pad:button:14", "key:G"]
@@ -194,8 +194,48 @@ func test_a_profile_that_rolls_on_dpad_right_keeps_it_and_gets_the_comms_menu_on
 	assert_true(loaded["ok"], "\n".join(loaded["errors"]))
 	var profile: ControlProfile = loaded["profile"]
 	assert_eq(profile.descriptors_for(InputAdapter.ROLL_RIGHT), PackedStringArray(["pad:button:14", "key:G"]))
-	assert_eq(profile.descriptors_for(InputAdapter.COMMS_MENU), PackedStringArray(["key:Ctrl"]))
+	assert_eq(profile.descriptors_for(InputAdapter.COMMS_MENU), PackedStringArray(["key:F"]))
 	assert_push_warning_count(1)
+
+
+func test_a_profile_saved_on_the_old_keyboard_keeps_its_keys_and_gets_no_clashing_banked_rolls() -> void:
+	# M10-T104 (Q125): a layout saved before the left-hand remap stays as saved. The banked-roll actions are new to it, but their
+	# default keys (Q/E/Z/C) are its pods' and strafes', so it gets none of them and no key does two things.
+	var old: ControlProfile = default_profile.duplicate_profile()
+	old.name = "pre_t104"
+	old.bindings[InputAdapter.MAIN_LEFT] = ["pad:axis:4+", "key:Q", "key:W"]
+	old.bindings[InputAdapter.MAIN_RIGHT] = ["pad:axis:5+", "key:E", "key:W"]
+	old.bindings[InputAdapter.STRAFE_LEFT] = ["pad:axis:0-", "key:Z"]
+	old.bindings[InputAdapter.STRAFE_RIGHT] = ["pad:axis:0+", "key:C"]
+	old.bindings[InputAdapter.FIRE] = ["pad:button:0", "key:Space", "mouse:1"]
+	var banks: Array[StringName] = [InputAdapter.ROLL_LEFT_CLIMB, InputAdapter.ROLL_RIGHT_CLIMB, InputAdapter.ROLL_LEFT_DIVE,
+			InputAdapter.ROLL_RIGHT_DIVE]
+	for action: StringName in banks:
+		old.bindings.erase(action)
+		old.deadzones.erase(action)
+	_write_user_file("pre_t104", old.to_config_text())
+	var loaded: Dictionary = store.load_profile("pre_t104")
+	assert_true(loaded["ok"], "\n".join(loaded["errors"]))
+	assert_eq(loaded["filled"], PackedStringArray(["roll_left_climb", "roll_right_climb", "roll_left_dive", "roll_right_dive"]))
+	var profile: ControlProfile = loaded["profile"]
+	for action: StringName in banks:
+		assert_eq(profile.descriptors_for(action), PackedStringArray(), "%s: its key is taken, so none" % action)
+	assert_eq(profile.descriptors_for(InputAdapter.MAIN_LEFT), PackedStringArray(["pad:axis:4+", "key:Q", "key:W"]), "kept")
+	assert_eq(profile.descriptors_for(InputAdapter.FIRE), PackedStringArray(["pad:button:0", "key:Space", "mouse:1"]), "kept")
+	assert_push_warning_count(4)
+
+
+func test_filling_new_actions_keeps_a_key_shared_between_them() -> void:
+	# W drives both mains: a profile missing both still gets W on each (only the saved bindings block a key).
+	var old: ControlProfile = default_profile.duplicate_profile()
+	old.name = "no_mains"
+	for action: StringName in [InputAdapter.MAIN_LEFT, InputAdapter.MAIN_RIGHT]:
+		old.bindings.erase(action)
+		old.deadzones.erase(action)
+	_write_user_file("no_mains", old.to_config_text())
+	var profile: ControlProfile = store.load_profile("no_mains")["profile"]
+	assert_eq(profile.descriptors_for(InputAdapter.MAIN_LEFT), PackedStringArray(["pad:axis:4+", "key:W"]))
+	assert_eq(profile.descriptors_for(InputAdapter.MAIN_RIGHT), PackedStringArray(["pad:axis:5+", "key:W"]))
 
 
 func test_a_profile_saved_before_the_wing_orders_keeps_its_bindings_and_gains_keys_1_to_4() -> void:
@@ -212,7 +252,7 @@ func test_a_profile_saved_before_the_wing_orders_keeps_its_bindings_and_gains_ke
 	assert_true(loaded["ok"], "\n".join(loaded["errors"]))
 	assert_eq(loaded["filled"], PackedStringArray(["wing_attack", "wing_form", "wing_engage", "wing_cover"]))
 	var profile: ControlProfile = loaded["profile"]
-	assert_eq(profile.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "key:Space", "mouse:1", "key:K"]),
+	assert_eq(profile.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "mouse:1", "key:K"]),
 			"its own bindings are kept")
 	assert_eq(profile.descriptors_for(InputAdapter.WING_ATTACK), PackedStringArray(["key:1"]))
 	assert_eq(profile.descriptors_for(InputAdapter.WING_COVER), PackedStringArray(["key:4"]))

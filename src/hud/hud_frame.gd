@@ -50,6 +50,8 @@ var target_box: Rect2 = Rect2()
 var target_color: Color = Factions.NEUTRAL_COLOR
 var target_relation: Factions.Relation = Factions.Relation.NEUTRAL
 var target_name: String = ""
+## The target's transponder line (its faction's name, M10-T02); "" for a beacon or an unidentified contact.
+var target_iff: String = ""
 var target_range_m: float = 0.0
 var target_closing_mps: float = 0.0
 ## 0..1, or -1 without a hull (no bar).
@@ -67,6 +69,13 @@ var cue_color: Color = Color.WHITE
 var edge_arrow_visible: bool = false
 var edge_arrow_pos: Vector2 = Vector2.ZERO
 var edge_arrow_angle: float = 0.0
+## The selected subsystem of a capital (M10-T18, Q17): its line for the box ("" for none: the whole ship), the colour of its state,
+## its points 0..1, and its marker where it projects on the hull (only on screen).
+var subsystem_line: String = ""
+var subsystem_color: Color = Factions.HUD_LINE_COLOR
+var subsystem_fraction: float = 1.0
+var subsystem_marker_visible: bool = false
+var subsystem_marker_pos: Vector2 = Vector2.ZERO
 ## Lead reticle (a diamond): hidden without an intercept solution or beyond the bolt's range.
 var lead_visible: bool = false
 var lead_pos: Vector2 = Vector2.ZERO
@@ -85,6 +94,8 @@ var own_zones: PackedFloat32Array = PackedFloat32Array()
 var target_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var target_zones: PackedFloat32Array = PackedFloat32Array()
 var charge_fraction: float = 1.0
+## False: the hull has nothing the trigger fires, so no charge bar (M10-T100).
+var armed: bool = true
 var fire_mode: String = ""
 ## The running-lights indicator (M3-T27): its text; `running_lights_dark` when off.
 var running_lights_text: String = ""

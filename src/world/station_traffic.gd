@@ -24,15 +24,19 @@ extends Node
 ##   stay there, and every other civilian (leaving, undocking once clear, freighters) stands off behind the station, away from
 ##   the gate, until the shelter is lifted and they leave. The run's own spawn rule (T28's switch) is untouched.
 ##
+## - **No power** (M10-T65, Q78): nothing starts, and a civilian still on its way in turns away and leaves.
+##
+## - **Liners** (M10-T53, Q85; `LinerTraffic`): an Asimov liner comes through the gate, holds off the docking sphere while its
+##   two shuttles fly into the docking bay and back twice, and leaves through the gate; about every 20 min while the run is on.
+##
 ## Console: command and provider `traffic`.
 
 const NODE_NAME: StringName = &"StationTraffic"
 const DATA_PATH: String = "res://data/station/traffic.json"
 const PROVIDER: StringName = &"traffic"
-const ACTIONS: Array[StringName] = [&"status", &"dock", &"undock", &"freighter", &"raid", &"scramble", &"auto", &"clear"]
+const ACTIONS: Array[StringName] = [&"status", &"dock", &"undock", &"freighter", &"liner", &"raid", &"scramble", &"auto", &"clear"]
 ## What the run's own starts may be (raids at the station come with the encounters).
 const KINDS: Array[StringName] = [&"dock", &"undock", &"freighter"]
-const CIVILIAN_AI: Dictionary = {"type": "ai", "profile": "civilian"}
 const RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider", "orders": "attack"}
 const TRANSIT_CRUISE_MPS: float = 120.0
 ## Sheltering civilians wait this far behind the station, this far apart, metres (M8-T34).
@@ -73,6 +77,10 @@ const MAX_RAID: int = 12
 const WING_FIT_SHARE: float = 0.5
 ## An undocking ship waits in the void behind the inner doors at most this long for them to open, seconds.
 const UNDOCK_WAIT_S: float = 600.0
+## A craft that folds its wings for the docking bay (`WingFold.folds_for_station`) has them folded from this far short of the
+## mouth on its way in, and until it is this far out of it on its way out, metres.
+const FOLD_IN_M: float = 400.0
+const FOLD_OUT_M: float = 120.0
 ## `traffic freighter show`: the Saturn starts this far short of the hold point backing in at this speed (m, m/s), and the player
 ## watches from toward the bay, on the left (the side whose pods come off first) and above, looking a little toward the bay
 ## from the hold point (m).
@@ -82,6 +90,14 @@ const VIEW_TOWARD_M: float = 190.0
 const VIEW_SIDE_M: float = -85.0
 const VIEW_UP_M: float = 35.0
 const VIEW_LOOK_M: float = 20.0
+## `dock show` puts the player this far out of the docking bay's mouth, to its side and above the lane, looking at a point
+## `DOCK_VIEW_LOOK_M` out of the mouth, metres.
+const DOCK_VIEW_OUT_M: float = 220.0
+const DOCK_VIEW_SIDE_M: float = 65.0
+const DOCK_VIEW_UP_M: float = 30.0
+const DOCK_VIEW_LOOK_M: float = 20.0
+## Its nose points this far below that point, degrees, so the mouth shows in the canopy's clear pane between the struts.
+const DOCK_VIEW_BELOW_DEG: float = 24.0
 
 signal docked(ship_name: String)
 signal undocked(ship_name: String)
@@ -104,6 +120,8 @@ var events: int = 0
 var docked_count: int = 0
 ## Times a docking civilian stood aside for a fighter (maintainer, 2026-11-19: fighters first at the bay).
 var yielded_count: int = 0
+## Times a freighter still positioning at the cargo bay gave way to the player's cargo visit (Q138).
+var gave_way_count: int = 0
 var undocked_count: int = 0
 var freighters_done: int = 0
 ## Freighters' cargo blocks the cargo pods carried into the cargo bay, and onto freighters.
@@ -115,6 +133,8 @@ var reserved_ms: float = 0.0
 var last_event: String = "none"
 ## Control's shelter is on (M8-T34): see the class comment.
 var sheltering: bool = false
+## The Asimov liners and their shuttles (M10-T53).
+var liners: LinerTraffic = LinerTraffic.new(self)
 # One entry a ship: {combatant, brain, kind, state, cargo, loading, cargo_state} (the last three for freighters).
 var _own: Array[Dictionary] = []
 var _spawned: int = 0
@@ -164,6 +184,42 @@ func alive_of(kind: StringName) -> int:
 	return n
 
 
+## How the cargo bay stands for the player's cargo visit (Q138): free, or its freighter on the cargo lane still positioning, being
+## worked by the pods, or pulling out (`CargoQueue`). A freighter giving way, or waiting out a visit off the lane, leaves it free.
+func cargo_bay_phase() -> CargoQueue.Phase:
+	var phase: CargoQueue.Phase = CargoQueue.Phase.FREE
+	for entry: Dictionary in _own:
+		if entry["kind"] == &"freighter" and entry["state"] == &"lane" and _still_ours(entry):
+			phase = CargoQueue.busier(phase, CargoQueue.phase_of(entry["cargo_state"]))
+	return phase
+
+
+## The player's cargo visit goes first (Q138): every freighter still positioning on the cargo lane gives way, flies to the waiting
+## spot beside it and comes in after the player. Returns how many gave way.
+func give_way_at_cargo_bay() -> int:
+	var n: int = 0
+	for entry: Dictionary in _own:
+		if entry["kind"] == &"freighter" and entry["state"] == &"lane" and entry["cargo_state"] == &"" and _still_ours(entry):
+			_give_way(entry)
+			n += 1
+	return n
+
+
+## Each freighter at the cargo bay or on its way there: its hull, unloading or loading, and what it does (`cargo status`).
+func cargo_bay_ships() -> String:
+	return _cargo_text()
+
+
+## The cargo bay's waiting spot in the station's frame (Q138, `CargoQueue.spot`): off the cargo lane, away from the docking lane.
+func cargo_wait_spot() -> Vector3:
+	var s: Station = station()
+	if s == null or s.hardpoints.cargo_bay.is_empty() or not _ready_plan().is_empty():
+		return Vector3.ZERO
+	var hold: Vector3 = s.hardpoints.cargo_bay["cargo_bay_hold"]
+	var toward: Vector3 = (s.hardpoints.cargo_bay["cargo_bay_hold_forward"] as Vector3).normalized()
+	return CargoQueue.spot(hold, toward, CargoQueue.to_dock_lane(plan, hold - toward * CargoQueue.SPOT_OUT_M))
+
+
 ## Of them, ships inside the station now (M7-T62: in the docking bay's black void, unavailable to everyone outside).
 func inside_count() -> int:
 	var n: int = 0
@@ -202,7 +258,7 @@ func dock(type: StringName = &"", near: bool = false, extra: Dictionary = {}) ->
 		return why
 	var hull: StringName = _tunnel_type(type)
 	if hull == &"":
-		return "%s does not fit the docking tunnel (%s do)" % [type, ", ".join(DockingPlan.TUNNEL_TYPES)]
+		return "%s does not fit the docking tunnel (%s do)" % [type, ", ".join(DockingPlan.tunnel_types())]
 	return _arrive(hull, &"dock", plan.dock_in, near, extra)
 
 
@@ -213,25 +269,76 @@ func undock(type: StringName = &"", extra: Dictionary = {}) -> String:
 		return why
 	var hull: StringName = _tunnel_type(type)
 	if hull == &"":
-		return "%s does not fit the docking tunnel (%s do)" % [type, ", ".join(DockingPlan.TUNNEL_TYPES)]
-	var s: Station = station()
-	var xform: Transform3D = s.global_transform
-	var airlock: Vector3 = plan.airlock
-	var out_dir: Vector3 = ((plan.dock_out[0]["at"] as Vector3) - airlock).normalized()
-	# Lying square in the black void behind the inner doors as the drum has turned it, waiting there until they open (M7-T25).
-	var basis: Basis = Basis.looking_at(xform.basis * out_dir, s.drum_body.global_basis.y)
-	var wait: Array[Dictionary] = [{"at": airlock, "hold_s": UNDOCK_WAIT_S, "face": Vector3.ZERO, "spin": plan.spin}]
-	var route: Route = DockingPlan.route_of(wait, xform, main.world, DockingPlan.DOCK_CRUISE_MPS, "UNDOCKING")
-	var c: Combatant = _take(hull, route, xform * airlock, basis, main.world.rest_velocity(), &"undock", &"airlock", extra)
+		return "%s does not fit the docking tunnel (%s do)" % [type, ", ".join(DockingPlan.tunnel_types())]
+	var at: Transform3D = _void_start()
+	var c: Combatant = _take(hull, _void_wait(), at.origin, at.basis, main.world.rest_velocity(), &"undock", &"airlock", extra)
 	if c == null:
 		return "no %s is free in the ship pool" % hull
-	c.ship.angular_velocity = xform.basis * plan.spin  # it comes out turning with the drum
+	c.ship.angular_velocity = station().global_basis * plan.spin  # it comes out turning with the drum
+	_fold_step(_own[_own.size() - 1], true)  # it waited inside folded
 	_shelter(_own[_own.size() - 1])  # inside the station from its first tick
 	_ask_doors(_own[_own.size() - 1])
 	return ""
 
 
-## A Saturn of `type` (any of `DockingPlan.FREIGHTER_TYPES`; "" picks one) flies the cargo bay's cycle, unloading or `loading`.
+## A craft already in play (a liner's shuttle, M10-T53) joins the docking bay's queue as a docking ship flown by `brain`: to a
+## waiting point off the lane, then in by the lane in its turn. Returns its entry.
+func adopt_docking(c: Combatant, brain: PilotBrain, extra: Dictionary = {}) -> Dictionary:
+	var entry: Dictionary = _entry(c, brain, &"dock", &"transit", extra)
+	_requeue(entry)
+	_own.append(entry)
+	last_event = "dock %s" % c.display_name
+	return entry
+
+
+## Sends a craft kept inside the station (`LinerTraffic.shuttle_inside`) out through the docking bay as an undocking ship.
+func send_out(entry: Dictionary) -> void:
+	var c: Combatant = entry["combatant"]
+	c.ship.reset_to(_void_start())
+	c.ship.linear_velocity = main.world.rest_velocity()
+	c.ship.angular_velocity = station().global_basis * plan.spin
+	BehaviourFollowPath.attach(entry["brain"] as AiPilot, _void_wait())
+	entry["kind"] = &"undock"
+	entry["state"] = &"airlock"
+	entry.erase("through")
+	_shelter(entry)
+	_ask_doors(entry)
+
+
+## Sends one of the traffic's ships away as any leaving civilian (a shuttle whose liner is lost).
+func send_away(entry: Dictionary) -> void:
+	entry["kind"] = &"undock"
+	_leave(entry)
+
+
+## Lets go of an entry without touching its ship (its owner took the ship back: a shuttle home in its liner's bay).
+func forget(entry: Dictionary) -> void:
+	for i: int in _own.size():
+		if is_same(_own[i], entry):
+			_let_doors_go(entry)
+			_own.remove_at(i)
+			return
+
+
+## Whether the docking lane, the tunnel or the void is taken, or a fighter is cleared to dock: nobody else starts in or out.
+func lane_taken() -> bool:
+	return _bay_busy()
+
+
+# Where an undocking ship starts: lying square in the black void behind the inner doors as the drum has turned it (M7-T25).
+func _void_start() -> Transform3D:
+	var s: Station = station()
+	var out_dir: Vector3 = ((plan.dock_out[0]["at"] as Vector3) - plan.airlock).normalized()
+	return Transform3D(Basis.looking_at(s.global_basis * out_dir, s.drum_body.global_basis.y), s.global_transform * plan.airlock)
+
+
+# It waits there, turning with the drum, until the doors open.
+func _void_wait() -> Route:
+	var wait: Array[Dictionary] = [{"at": plan.airlock, "hold_s": UNDOCK_WAIT_S, "face": Vector3.ZERO, "spin": plan.spin}]
+	return DockingPlan.route_of(wait, station().global_transform, main.world, DockingPlan.DOCK_CRUISE_MPS, "UNDOCKING")
+
+
+## A Saturn of `type` (any of `DockingPlan.freighter_types()`; "" picks one) flies the cargo bay's cycle, unloading or `loading`.
 ## `start`: "" out of the gate (or far out), `near` on the lane's first point, `hold` already holding at the bay, `show` backing in
 ## its last `SHOW_BACK_M` with the cargo pods already on their way and the player put beside the lane to watch. Returns "" or why not.
 func freighter(type: StringName = &"", loading: bool = false, start: StringName = &"", extra: Dictionary = {}) -> String:
@@ -240,9 +347,9 @@ func freighter(type: StringName = &"", loading: bool = false, start: StringName 
 		return why
 	var hull: StringName = type
 	if hull == &"":
-		hull = DockingPlan.FREIGHTER_TYPES[_spawned % DockingPlan.FREIGHTER_TYPES.size()]
-	if not DockingPlan.FREIGHTER_TYPES.has(hull):
-		return "%s does not come to the cargo bay (%s do)" % [type, ", ".join(DockingPlan.FREIGHTER_TYPES)]
+		hull = DockingPlan.freighter_types()[_spawned % DockingPlan.freighter_types().size()]
+	if not DockingPlan.freighter_types().has(hull):
+		return "%s does not come to the cargo bay (%s do)" % [type, ", ".join(DockingPlan.freighter_types())]
 	if start == &"hold" or start == &"show":
 		var xform: Transform3D = station().global_transform
 		var lane: Array[Dictionary] = [plan.freighter[plan.freighter_hold_index], plan.freighter[plan.freighter.size() - 1]]
@@ -262,6 +369,27 @@ func freighter(type: StringName = &"", loading: bool = false, start: StringName 
 	var more: Dictionary = extra.duplicate()
 	more["loading"] = loading
 	return _arrive(hull, &"freighter", plan.freighter, start == &"near", more)
+
+
+## Puts the player beside the docking lane just outside the mouth, looking at it: a docking ship comes past and flies in. "" or
+## why not.
+func view_docking_bay() -> String:
+	var s: Station = station()
+	var why: String = _ready_plan()
+	if not why.is_empty():
+		return why
+	if not main.player_alive:
+		return "no player to move"
+	main.world.return_home()  # the station's rail first (M7-T71)
+	var axis: Vector3 = _lane_axis()
+	var side: Vector3 = axis.cross(Vector3.UP).normalized()
+	var at: Vector3 = s.to_global(plan.mouth - axis * DOCK_VIEW_OUT_M + side * DOCK_VIEW_SIDE_M + Vector3.UP * DOCK_VIEW_UP_M)
+	var look: Vector3 = s.to_global(plan.mouth - axis * DOCK_VIEW_LOOK_M)
+	var facing: Basis = Basis.looking_at((look - at).normalized(), s.global_basis.y)
+	main.ship.reset_to(Transform3D(facing.rotated(facing.x, -deg_to_rad(DOCK_VIEW_BELOW_DEG)), at))
+	main.ship.linear_velocity = main.world.rest_velocity()
+	main.ship.angular_velocity = Vector3.ZERO
+	return ""
 
 
 ## Puts the player beside the freighters' lane, toward the bay from the hold point, looking at a held Saturn's cargo: the cargo pods come
@@ -392,21 +520,32 @@ func flow_count() -> int:
 
 ## Starts an encounter's traffic event on the run: its ships come in one behind the other toward the station, joining the run
 ## past the player's radar where it can. A Saturn goes to the cargo bay when no freighter is there or on its way; every other hull,
-## and any Saturn after that, flies to the docking bay in a hull that fits its tunnel. Whether any ship started.
+## and any Saturn after that, flies to the docking bay in a hull that fits its tunnel (the Centauri shuttle and the Minbari Flyer
+## as themselves, M10 Q99); a `traffic_only` hull that does not dock here flies out to the gate instead. Whether any ship started.
 func lane_event(e: EncounterEvent, seed_value: int) -> bool:
 	if not lanes_ready() or _gate() == null:
 		return false
 	var along: float = _join_along(hash([seed_value, "traffic join", e.index]))
 	var step: float = CONVOY_SPACING_M / maxf(_run_length(plan.dock_in), 1.0)
 	var freighter_taken: bool = alive_of(&"freighter") > 0
+	var tunnel: Array[StringName] = _tunnel_types()
 	var placed: int = 0
 	for k: int in e.count():
 		var type: StringName = e.types[k]
-		if DockingPlan.FREIGHTER_TYPES.has(type) and not freighter_taken:
+		if ShipCatalog.data().is_traffic_only(type) and not tunnel.has(type):
+			# A visitor that does not dock here (M10 Q97) is seen leaving for the gate.
+			if _join_outbound(type, along + step * float(k), {"encounter": true}) != null:
+				placed += 1
+			continue
+		if DockingPlan.freighter_types().has(type) and not freighter_taken:
 			freighter_taken = true
-			type = _free_hull(DockingPlan.FREIGHTER_TYPES, DockingPlan.FREIGHTER_TYPES.find(type))
+			type = _free_hull(DockingPlan.freighter_types(), DockingPlan.freighter_types().find(type))
+		elif ShipCatalog.data().is_traffic_only(type):
+			type = _free_hull(tunnel, tunnel.find(type))
 		else:
-			type = _free_hull(DockingPlan.TUNNEL_TYPES, DockingPlan.TUNNEL_TYPES.find(type) if DockingPlan.TUNNEL_TYPES.has(type) else e.index + k)
+			# The catalogue's own list, so these draws stay as they were before the visitors docked.
+			var own: Array[StringName] = DockingPlan.tunnel_types()
+			type = _free_hull(own, own.find(type) if own.has(type) else e.index + k)
 		if _join_inbound(type, along + step * float(k), {"loading": _unit("load", e.index * 4 + k) < 0.5, "encounter": true}) != null:
 			placed += 1
 	return placed > 0
@@ -448,7 +587,7 @@ func _engage_at_will(wing_name: String) -> void:
 
 ## Every traffic ship back to its pool. Returns how many.
 func clear() -> int:
-	var n: int = 0
+	var n: int = liners.clear()
 	for i: int in range(_own.size() - 1, -1, -1):
 		if _still_ours(_own[i]):
 			_release(i)
@@ -466,8 +605,25 @@ func _physics_process(delta: float) -> void:
 		elapsed_s += delta
 		if not sheltering:
 			_keep_flow()
+	var s: Station = station()
+	if s != null and not s.has_power():
+		_turn_away(s)
 	for i: int in range(_own.size() - 1, -1, -1):
 		_step(i)
+	liners.step(delta)
+
+
+# The station lost power (Q78): every civilian still on its way in, the lane included, gives up and leaves; one already
+# through the doors is inside.
+func _turn_away(s: Station) -> void:
+	for entry: Dictionary in _own:
+		if entry["kind"] != &"dock" or bool(entry.get("through", false)) or not _still_ours(entry):
+			continue
+		var state: StringName = entry["state"]
+		if state == &"transit" or state == &"lane" or state == &"yield":
+			_let_doors_go(entry)
+			var c: Combatant = entry["combatant"]
+			_leave(entry, (c.ship.global_position - s.global_position).normalized())
 
 
 # --- starting ---------------------------------------------------------------------------------------------------
@@ -477,6 +633,8 @@ func _ready_plan() -> String:
 	var s: Station = station()
 	if s == null:
 		return "no station in this scenario"
+	if not s.has_power():
+		return "%s has no power" % Station.DISPLAY_NAME  # no civilian docks at a hulk or a wreck (M10-T65)
 	if plan == null or not plan.valid:
 		plan = DockingPlan.build(s.hardpoints, s.drum_origin)
 	return "" if plan.valid else plan.error
@@ -484,8 +642,13 @@ func _ready_plan() -> String:
 
 func _tunnel_type(type: StringName) -> StringName:
 	if type == &"":
-		return DockingPlan.TUNNEL_TYPES[_spawned % DockingPlan.TUNNEL_TYPES.size()]
-	return type if DockingPlan.TUNNEL_TYPES.has(type) else &""
+		return DockingPlan.tunnel_types()[_spawned % DockingPlan.tunnel_types().size()]
+	return type if DockingPlan.fits_tunnel(type) else &""
+
+
+# The hulls the run sends to the docking bay: the catalogue's, and the visitors this scenario's encounters pool (M10 Q99).
+func _tunnel_types() -> Array[StringName]:
+	return DockingPlan.tunnel_types(main.encounter_director.pools if main.encounter_director != null else {})
 
 
 func _gate() -> Jumpgate:
@@ -597,8 +760,13 @@ func _seed_run() -> void:
 		if k % 2 == 0:
 			_join_inbound(_arrival_hull(k), along, {"flow": true, "loading": _unit("load", k) < 0.5})
 		else:
-			_join_outbound(_free_hull(ShipCatalog.CIVILIAN_TYPES, hash([main.scenario_seed, "traffic out", k])), along, {"flow": true})
+			_join_outbound(_free_hull(_traffic_types(), hash([main.scenario_seed, "traffic out", k])), along, {"flow": true})
 	_last_flow_s = elapsed_s
+
+
+# The hulls the run's departures draw from: the encounters' own list when they are on, so both fly the same traffic.
+func _traffic_types() -> Array[StringName]:
+	return main.encounter_director.traffic_types() if main.encounter_director != null else ShipCatalog.civilian_types()
 
 
 # A point of the run from `lane`'s first point to the gate, `along` 0 at the station's end and 1 at the gate's, its ends kept clear,
@@ -627,7 +795,7 @@ func _join_along(draw: int) -> float:
 
 # A ship of `type` already on the run at `along`, flying in to its lane: a Saturn to the cargo bay, any other hull to the docking bay.
 func _join_inbound(type: StringName, along: float, extra: Dictionary) -> Combatant:
-	var freighter_hull: bool = DockingPlan.FREIGHTER_TYPES.has(type)
+	var freighter_hull: bool = DockingPlan.freighter_types().has(type)
 	var lane: Array[Dictionary] = plan.freighter if freighter_hull else plan.dock_in
 	var transit: Route = _transit_route(lane, false)
 	var at: Vector3 = _run_point(lane, along, 1.0)
@@ -652,8 +820,8 @@ func _join_outbound(type: StringName, along: float, extra: Dictionary) -> Combat
 # The run's next arrival: a Saturn for the cargo bay by its share while none is there or on its way, else a hull for the tunnel.
 func _arrival_hull(index: int) -> StringName:
 	if alive_of(&"freighter") == 0 and _pending_flow == 0 and _unit("freighter", index) < FREIGHTER_SHARE:
-		return _free_hull(DockingPlan.FREIGHTER_TYPES, hash([main.scenario_seed, "traffic freighter", index]))
-	return _free_hull(DockingPlan.TUNNEL_TYPES, hash([main.scenario_seed, "traffic hull", index]))
+		return _free_hull(DockingPlan.freighter_types(), hash([main.scenario_seed, "traffic freighter", index]))
+	return _free_hull(_tunnel_types(), hash([main.scenario_seed, "traffic hull", index]))
 
 
 # The first of `types` from `start` on with a ship free in its pool (so a start never builds one mid-flight); `start`'s own when none is.
@@ -685,6 +853,11 @@ func _bay_busy() -> bool:
 				or (entry["kind"] == &"undock" and (entry["state"] == &"airlock" or entry["state"] == &"lane")):
 			return true
 	return _fighters_claim()
+
+
+# The player's cargo visit has the cargo bay (M10-T101), or its ship still lies on the cargo lane (Q138).
+func _player_at_cargo_bay() -> bool:
+	return main != null and main.cargo_bay != null and main.cargo_bay.holds_bay()
 
 
 # A fighter is cleared to dock (`DockingDirector.claims_bay`).
@@ -797,28 +970,36 @@ func _lane_route(kind: StringName, lane: Array[Dictionary]) -> Route:
 func _take(type: StringName, route: Route, at: Vector3, basis: Basis, velocity: Vector3, kind: StringName, state: StringName,
 		extra: Dictionary = {}) -> Combatant:
 	_ensure_free(type, 1)
-	var made: Dictionary = BrainFactory.from_behaviour(CIVILIAN_AI, main.world.to_universe(at), hash([main.scenario_seed, "traffic", _spawned]))
+	var made: Dictionary = BrainFactory.from_behaviour(ShipCatalog.civilian_behaviour(type), main.world.to_universe(at), hash([main.scenario_seed, "traffic", _spawned]))
 	if not bool(made["ok"]):
 		push_error("StationTraffic: %s" % made["error"])
 		return null
 	var brain: PilotBrain = made["brain"]
 	BehaviourFollowPath.attach(brain as AiPilot, route)
-	var callsign: String = main.ships.next_name(EncounterDirector.CIVILIAN_CALLSIGNS.get(type, "CIVILIAN"), 1)
+	var callsign: String = main.ships.name_for(type, hash([main.scenario_seed, "traffic name", _spawned]),
+			EncounterDirector.civilian_callsign(type))
 	var c: Combatant = main.ships.acquire(callsign, main.world.to_universe(at), basis, velocity, brain, type)
 	if c == null:
 		return null
 	_spawned += 1
 	c.ship.tier_exempt = true  # a lane is flown in full, wherever the player is
 	c.targetable.broadcast_range_m = ShipPool.CIVILIAN_BROADCAST_RANGE_M
-	var entry: Dictionary = {"combatant": c, "brain": brain, "kind": kind, "state": state, "cargo": null, "loading": false,
-			"cargo_state": &"", "hold_index": plan.freighter_hold_index if plan != null else -1}
-	entry.merge(extra, true)
+	var entry: Dictionary = _entry(c, brain, kind, state, extra)
 	# A freighter come to load arrives without its pods.
 	if kind == &"freighter" and bool(entry["loading"]):
 		entry["cargo"] = FreighterCargo.attach(c.ship, false)
+		StationCall.record_loaded(c.ship, false)
 	_own.append(entry)
 	last_event = "%s %s" % [kind, callsign]
 	return c
+
+
+# What the traffic keeps about one of its ships.
+func _entry(c: Combatant, brain: PilotBrain, kind: StringName, state: StringName, extra: Dictionary) -> Dictionary:
+	var entry: Dictionary = {"combatant": c, "brain": brain, "kind": kind, "state": state, "cargo": null, "loading": false,
+			"cargo_state": &"", "hold_index": plan.freighter_hold_index if plan != null else -1}
+	entry.merge(extra, true)
+	return entry
 
 
 # One more of the run's civilians: arriving through the gate (to the docking bay, or a Saturn to the cargo bay) or undocking.
@@ -827,19 +1008,19 @@ func _start_auto() -> void:
 	events += 1
 	_last_flow_s = elapsed_s
 	var kind: StringName = _draw_kind(index)
-	if kind == &"freighter" and (alive_of(&"freighter") > 0 or _pending_flow > 0):
-		kind = &"dock"  # one freighter at the cargo bay at a time
+	if kind == &"freighter" and (alive_of(&"freighter") > 0 or _pending_flow > 0 or _player_at_cargo_bay()):
+		kind = &"dock"  # one freighter at the cargo bay at a time, the player's own included
 	if kind == &"undock" and _bay_busy():
 		kind = &"dock"
 	var flow: Dictionary = {"flow": true}
 	var why: String = ""
 	match kind:
 		&"dock":
-			why = dock(_free_hull(DockingPlan.TUNNEL_TYPES, hash([main.scenario_seed, "traffic hull", index])), false, flow)
+			why = dock(_free_hull(_tunnel_types(), hash([main.scenario_seed, "traffic hull", index])), false, flow)
 		&"undock":
-			why = undock(_free_hull(DockingPlan.TUNNEL_TYPES, hash([main.scenario_seed, "traffic hull", index])), flow)
+			why = undock(_free_hull(_tunnel_types(), hash([main.scenario_seed, "traffic hull", index])), flow)
 		&"freighter":
-			var hull: StringName = _free_hull(DockingPlan.FREIGHTER_TYPES, hash([main.scenario_seed, "traffic freighter", index]))
+			var hull: StringName = _free_hull(DockingPlan.freighter_types(), hash([main.scenario_seed, "traffic freighter", index]))
 			why = freighter(hull, _unit("load", index) < 0.5, &"", flow)
 	last_event = "%s (auto)%s" % [kind, "" if why.is_empty() else ": " + why]
 
@@ -867,23 +1048,29 @@ func _step(i: int) -> void:
 	if not _still_ours(entry):
 		_drop_pods(entry)
 		_let_doors_go(entry)
+		_spread(entry)
 		_own.remove_at(i)
 		return
 	var c: Combatant = entry["combatant"]
 	var kind: StringName = entry["kind"]
-	if kind == &"raid":
+	if kind == &"raid" or kind == &"shuttle":  # a liner's shuttle inside the station or flying home is `LinerTraffic`'s
 		return
 	if kind == &"dock" or kind == &"undock":
 		_shelter(entry)
+		_fold_step(entry)
 	var path := (entry["brain"] as AiPilot).behaviour(&"follow_path") as BehaviourFollowPath
 	var done: bool = path != null and path.phase == BehaviourFollowPath.Phase.DONE
 	match entry["state"]:
 		&"transit":
-			if done and not (kind == &"dock" and _bay_busy()):  # a docking ship waits its turn at its entry point
+			# A docking ship waits its turn at its entry point, a freighter while the player's cargo visit has the cargo bay.
+			if done and not (kind == &"dock" and _bay_busy()) and not (kind == &"freighter" and _player_at_cargo_bay()):
 				BehaviourFollowPath.attach(entry["brain"] as AiPilot, _lane_route(kind, plan.freighter if kind == &"freighter" else plan.dock_in))
 				entry["state"] = &"lane"
 		&"shelter":  # standing off behind the station until the shelter is lifted
 			return
+		&"give_way":  # at the cargo bay's waiting spot while the player's cargo visit has the bay (Q138), then in after it
+			if not _player_at_cargo_bay():
+				_resume_cargo_lane(entry)
 		&"airlock":  # an undocking ship waits in the void until the inner doors stand open
 			if sheltering:
 				return
@@ -914,7 +1101,7 @@ func _step(i: int) -> void:
 			if kind == &"freighter" and entry["cargo_state"] == &"done":
 				_depart(entry)
 			if done:
-				if sheltering:
+				if sheltering and not entry.has("liner"):
 					_stand_off(entry)
 				else:
 					_leave(entry)
@@ -944,11 +1131,33 @@ func _start_cargo(entry: Dictionary, early: bool = false) -> void:
 			pods_out += 1
 		else:
 			pods_in += 1)
-	cargo.finished.connect(func() -> void: entry["cargo_state"] = &"done")
+	cargo.finished.connect(func() -> void:
+		entry["cargo_state"] = &"done"
+		StationCall.record_loaded(c.ship, loading))
 	if loading:
 		freighter_loading.emit(c.display_name)
 	else:
 		freighter_unloading.emit(c.display_name)
+
+
+# Q138: a freighter not yet worked leaves the cargo lane for the waiting spot beside it, and holds there.
+func _give_way(entry: Dictionary) -> void:
+	var s: Station = station()
+	var c: Combatant = entry["combatant"]
+	BehaviourFollowPath.attach(entry["brain"] as AiPilot, _leg_route("GIVING WAY", c.ship.global_position,
+			s.global_transform * cargo_wait_spot(), 1.0e9, DockingPlan.FREIGHTER_CRUISE_MPS))
+	entry["state"] = &"give_way"
+	gave_way_count += 1
+	last_event = "%s gives the cargo bay to the player" % c.display_name
+
+
+# The player's visit is over and its ship off the lane: the freighter that gave way comes in from the turning point, as at first.
+func _resume_cargo_lane(entry: Dictionary) -> void:
+	var lane: Array[Dictionary] = plan.freighter.slice(1)
+	entry["hold_index"] = plan.freighter_hold_index - 1
+	BehaviourFollowPath.attach(entry["brain"] as AiPilot, _lane_route(&"freighter", lane))
+	entry["state"] = &"lane"
+	last_event = "%s back on the cargo lane" % (entry["combatant"] as Combatant).display_name
 
 
 # The cargo pods are done: the freighter leaves its hold point now, out along its lane.
@@ -1003,7 +1212,11 @@ func _stand_off(entry: Dictionary) -> void:
 	if s == null:
 		return
 	if entry["kind"] == &"freighter":
-		_drop_pods(entry)
+		# As an aborted cargo visit (Q131): the blocks already moved stay, one in a grip goes back where it came from.
+		var cargo: Variant = entry.get("cargo")
+		if entry["cargo_state"] == &"working" and cargo is FreighterCargo and is_instance_valid(cargo) \
+				and not (cargo as FreighterCargo).restored:
+			StationCall.record_blocks((entry["combatant"] as Combatant).ship, (cargo as FreighterCargo).abort())
 		entry["cargo_state"] = &"gone"
 	var gate: Jumpgate = _gate()
 	var away: Vector3 = s.global_basis.z
@@ -1023,8 +1236,10 @@ func _stand_off(entry: Dictionary) -> void:
 	entry["state"] = &"shelter"
 
 
-# The way out after a lane: through the gate when there is one, else straight on to where it is let go.
-func _leave(entry: Dictionary) -> void:
+# The way out after a lane: through the gate when there is one, else straight on (or along `away`) to where it is let go.
+func _leave(entry: Dictionary, away: Vector3 = Vector3.ZERO) -> void:
+	if entry.has("liner") and liners.take_home(entry):
+		return  # a liner's shuttle flies back to its liner
 	var c: Combatant = entry["combatant"]
 	var brain: PilotBrain = entry["brain"]
 	entry["state"] = &"leave"
@@ -1037,7 +1252,7 @@ func _leave(entry: Dictionary) -> void:
 	route.name = "LEAVING"
 	route.pace = Route.PACE_NONE
 	route.cruise_mps = TRANSIT_CRUISE_MPS
-	var heading: Vector3 = -c.ship.global_basis.z
+	var heading: Vector3 = away if away != Vector3.ZERO else -c.ship.global_basis.z
 	route.add(main.world.to_universe(c.ship.global_position + heading * LEAVE_OUT_M))
 	BehaviourFollowPath.attach(brain as AiPilot, route)
 
@@ -1107,9 +1322,42 @@ func _shelter(entry: Dictionary) -> void:
 	c.ship.inside_station = lock != null and lock.holds(station().global_transform.affine_inverse() * c.ship.global_position)
 
 
+# The bay is too low for some craft's spread wings (the Centauri shuttle, M10 Q99): one that folds for it has them up before the
+# mouth on its way in and spreads them once it is clear on its way out. `at_once` for one that starts inside.
+func _fold_step(entry: Dictionary, at_once: bool = false) -> void:
+	if not entry.has("fold"):
+		var ship: Ship = (entry["combatant"] as Combatant).ship
+		entry["fold"] = WingFoldNode.attach(ship) if ship.spec != null and WingFold.folds_for_station(ship.spec.asset_id) else null
+	var fold: WingFoldNode = entry["fold"]
+	if fold == null or plan == null:
+		return
+	var state: StringName = entry["state"]
+	var want: bool = false
+	if entry["kind"] == &"dock":
+		want = state == &"lane" and _along(entry) >= -FOLD_IN_M
+	elif entry["kind"] == &"undock":
+		want = state == &"airlock" or (state == &"lane" and _along(entry) >= -FOLD_OUT_M)
+	if at_once:
+		fold.snap(want)
+	elif want != bool(entry.get("folded", false)):
+		fold.set_folded(want)
+	entry["folded"] = want
+
+
+# A ship that goes back to its pool goes with its wings spread.
+static func _spread(entry: Dictionary) -> void:
+	var fold: Variant = entry.get("fold")
+	if fold is WingFoldNode and is_instance_valid(fold):
+		(fold as WingFoldNode).snap(false)
+
+
 func _docked(i: int) -> void:
 	docked_count += 1
 	docked.emit((_own[i]["combatant"] as Combatant).display_name)
+	if _own[i].has("liner"):
+		liners.shuttle_inside(_own[i])  # it waits inside and comes out again
+		if _own[i].has("liner"):
+			return
 	_release(i)
 
 
@@ -1149,6 +1397,7 @@ func _release(i: int) -> void:
 	_own.remove_at(i)
 	_drop_pods(entry)
 	_let_doors_go(entry)
+	_spread(entry)
 	var gate: Jumpgate = _gate()
 	if gate != null:
 		gate.cancel_departure(c.ship)
@@ -1183,6 +1432,8 @@ func _load_data() -> void:
 	if raw_weights is Dictionary:
 		for kind: StringName in KINDS:
 			weights[kind] = float((raw_weights as Dictionary).get(String(kind), 0.0))
+	if data.get("liner") is Dictionary:
+		liners.load_data(data["liner"])
 	var wings: Variant = data.get("scramble", [])
 	if wings is Array:
 		for wing: Variant in wings:
@@ -1210,6 +1461,8 @@ func _register_console() -> void:
 		&"docked": {"get": func() -> int: return docked_count, "doc": "Ships that docked: flew into the void behind the inner doors, which shut behind them"},
 		&"yielded": {"get": func() -> int: return yielded_count, "type": TYPE_INT,
 				"doc": "Times a docking civilian stood aside for a fighter cleared to dock (fighters first at the bay)"},
+		&"gave_way": {"get": func() -> int: return gave_way_count, "type": TYPE_INT,
+				"doc": "Times a freighter still positioning at the cargo bay gave way to the player's cargo visit (Q138)"},
 		&"undocked": {"get": func() -> int: return undocked_count, "doc": "Ships that came out of the bay and left"},
 		&"freighters_done": {"get": func() -> int: return freighters_done, "doc": "Freighter cycles finished"},
 		&"pods_in": {"get": func() -> int: return pods_in, "doc": "Freighters' cargo blocks the cargo pods carried into the cargo bay"},
@@ -1217,10 +1470,16 @@ func _register_console() -> void:
 		&"cargo": {"get": _cargo_text, "doc": "Each freighter at the cargo bay: its hull, unloading or loading, and pods carried"},
 		&"raids": {"get": func() -> int: return raids, "doc": "Raids sent at the station"},
 		&"reserved_ms": {"get": func() -> float: return reserved_ms, "doc": "Milliseconds the load spent building the raids' and wings' ships"},
+		&"liners": {"get": liners.text, "doc": "Each Asimov liner calling at the station (M10-T53): its name, phase (gate, inbound, holding with the seconds of its stay left, outbound) and each shuttle's leg (aboard, launching, to_station, inside, from_station, home, berthing, done, lost) and trip"},
+		&"liner_next_s": {"get": liners.next_in_s, "unit": "s", "doc": "Seconds of the run's clock until the next scheduled liner (-1: none is timed, as while one is at the station or the run is off)"},
+		&"liners_left": {"get": func() -> int: return liners.liners_left, "doc": "Liners that left through the gate"},
+		&"liner_trips": {"get": func() -> int: return liners.trips_flown, "doc": "Shuttle trips flown from a liner into the docking bay and home"},
+		&"liner_us": {"get": func() -> int: return liners.last_us, "unit": "us", "doc": "What the liners and their shuttles cost on the last tick here (their own ships fly in the native core as any other)"},
+		&"liner_mean_us": {"get": liners.mean_us, "unit": "us", "doc": "Its mean over the ticks with a liner in play"},
 		&"last_event": {"get": func() -> String: return last_event, "doc": "The last thing the traffic started"},
 	}), self)
 	registry.register_command(ConsoleCommand.new(&"traffic",
-			"Station traffic: status, dock [near] (a civilian into the main docking bay), undock (one out of it), freighter [type] [near|hold|show] [load] (a Saturn's cargo cycle: the station's cargo pods carry its cargo blocks or tanks into the cargo bay, or with load onto it; near starts it on the lane, hold already at the bay, show backing in its last 300 m with the cargo pods on their way and you beside the lane to watch; type is one of %s, default each in turn), raid [n] (raiders at the station; a scrambled wing still out takes it, else the next wing launches), scramble <wing>, auto <on|off>, clear" % ", ".join(DockingPlan.FREIGHTER_TYPES),
+			"Station traffic: status, dock [type] [near|show] (a civilian into the main docking bay; type names its hull, the Centauri shuttle and the Minbari Flyer too; near starts it on the lane, show also puts you beside the mouth to watch), undock [type] (one out of it), freighter [type] [near|hold|show] [load] (a Saturn's cargo cycle: the station's cargo pods carry its cargo blocks or tanks into the cargo bay, or with load onto it; near starts it on the lane, hold already at the bay, show backing in its last 300 m with the cargo pods on their way and you beside the lane to watch; type is one of %s, default each in turn), liner [near|show] [stay_s] (an Asimov liner through the gate to its standoff spot off the docking sphere, its two shuttles into the docking bay and back twice, then out through the gate; near starts it at its spot, show also puts you beside it to watch; never more than two), raid [n] (raiders at the station; a scrambled wing still out takes it, else the next wing launches), scramble <wing>, auto <on|off>, clear" % ", ".join(DockingPlan.freighter_types()),
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"status"), _rest_arg()] as Array[ConsoleArg]),
 			_cmd_traffic, self)
 
@@ -1230,10 +1489,13 @@ func _cmd_traffic(args: Dictionary) -> ConsoleResult:
 	var why: String = ""
 	match StringName(args[&"action"]):
 		&"dock":
-			why = dock(&"", arg == "near")
+			var dock_words: PackedStringArray = arg.split(" ", false)
+			why = dock(_named_hull(dock_words), dock_words.has("near") or dock_words.has("show"))
+			if why.is_empty() and dock_words.has("show"):
+				why = view_docking_bay()
 			return _answer(why, "a civilian is on its way into the main docking bay%s" % _gate_wait_note())
 		&"undock":
-			why = undock()
+			why = undock(_named_hull(arg.split(" ", false)))
 			return _answer(why, "a civilian is coming out of the main docking bay")
 		&"freighter":
 			var words: PackedStringArray = arg.split(" ", false)
@@ -1249,6 +1511,17 @@ func _cmd_traffic(args: Dictionary) -> ConsoleResult:
 			var c: Combatant = last_ship()
 			var hull: String = String(main.ships.type_of(c)) if c != null and why.is_empty() and main.ships.type_of(c) != &"" else "a Saturn"
 			return _answer(why, "%s is on its way to the cargo bay to %s" % [hull, "load" if loading else "unload"])
+		&"liner":
+			var words: PackedStringArray = arg.split(" ", false)
+			var near: bool = words.has("near") or words.has("show")
+			var stay: float = -1.0
+			for word: String in words:
+				stay = float(word) if word.is_valid_float() else stay
+			why = liners.start(stay, near)
+			if why.is_empty() and words.has("show"):
+				why = liners.view()
+			return _answer(why, "a liner %s; its shuttles fly into the docking bay and back twice, then it leaves through the gate" % (
+					"holds off the docking sphere" if near else "is coming through the gate to its spot off the docking sphere"))
 		&"raid":
 			var n: int = int(arg) if arg.is_valid_int() else DEFAULT_RAID
 			why = raid(n)
@@ -1265,9 +1538,17 @@ func _cmd_traffic(args: Dictionary) -> ConsoleResult:
 			return ConsoleResult.line("traffic by itself %s (%d civilians on the run between the gate and the station)" % [arg, lane_ships])
 		&"clear":
 			return ConsoleResult.line("returned %d traffic ship(s) to their pools" % clear())
-	return ConsoleResult.line("traffic: %d in play%s (%d docking, %d undocking, %d inside, %d freighters, %d raiders); docked %d, undocked %d, freighter cycles %d, pods in %d, pods out %d, raids %d; auto %s; cargo: %s; last: %s" % [
+	return ConsoleResult.line("traffic: %d in play%s (%d docking, %d undocking, %d inside, %d freighters, %d raiders); docked %d, undocked %d, freighter cycles %d, pods in %d, pods out %d, raids %d; auto %s; cargo: %s; liners: %s; last: %s" % [
 			alive_count(), "" if _pending_gate == 0 else " + %d waiting for the gate to open" % _pending_gate, alive_of(&"dock"), alive_of(&"undock"), inside_count(), alive_of(&"freighter"), alive_of(&"raid"), docked_count,
-			undocked_count, freighters_done, pods_in, pods_out, raids, "on" if auto else "off", _cargo_text(), last_event])
+			undocked_count, freighters_done, pods_in, pods_out, raids, "on" if auto else "off", _cargo_text(), liners.text(), last_event])
+
+
+# The hull a `dock` or `undock` line names ("" for none: each in turn).
+static func _named_hull(words: PackedStringArray) -> StringName:
+	for word: String in words:
+		if word != "near" and word != "show":
+			return StringName(word)
+	return &""
 
 
 func _cargo_text() -> String:
@@ -1280,8 +1561,10 @@ func _cargo_text() -> String:
 		var carried: String = ""
 		if cargo is FreighterCargo and is_instance_valid(cargo):
 			carried = ", %d of %d pods" % [(cargo as FreighterCargo).pods_done(), (cargo as FreighterCargo).pod_count()]
+		var doing: String = "giving way" if entry["state"] == &"give_way" \
+				else String(entry["cargo_state"]) if entry["cargo_state"] != &"" else "on its way"
 		parts.append("%s %s %s (%s%s)" % [c.display_name, main.ships.type_of(c), "loading" if bool(entry["loading"]) else "unloading",
-				entry["cargo_state"] if entry["cargo_state"] != &"" else "on its way", carried])
+				doing, carried])
 	return "; ".join(parts) if not parts.is_empty() else "none"
 
 

@@ -35,10 +35,12 @@ func after_each() -> void:
 	ContactScan.invalidate()
 
 
-func _start() -> bool:
+func _start(scenario: String = SCENARIO, player: StringName = &"") -> bool:
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = FakeInputSource.new()
-	main.scenario_path = SCENARIO
+	main.scenario_path = scenario
+	if player != &"":
+		main.player_ship = player
 	main.raider_pool_size = 0
 	main.waves_auto_start = false
 	add_child_autofree(main)
@@ -91,7 +93,7 @@ func test_a_civilian_matches_the_drums_roll_flies_through_the_opened_doors_and_l
 	assert_not_null(c, "a civilian took the lane")
 	if c == null:
 		return
-	assert_true(DockingPlan.TUNNEL_TYPES.has(main.ships.type_of(c)), "a hull that fits the mouth")
+	assert_true(DockingPlan.tunnel_types().has(main.ships.type_of(c)), "a hull that fits the mouth")
 	_watch_rams(c)
 	var lock: StationAirlock = station.airlock
 	assert_not_null(lock, "the bay has its inner doors")
@@ -193,7 +195,7 @@ func test_every_tunnel_hull_undocks_lying_square_without_touching_the_bay() -> v
 		pending("the babylon5_station asset is not generated")
 		return
 	var lock: StationAirlock = station.airlock
-	for type: StringName in DockingPlan.TUNNEL_TYPES:
+	for type: StringName in DockingPlan.tunnel_types():
 		assert_eq(main.traffic.undock(type), "", String(type))
 		var c: Combatant = main.traffic.last_ship()
 		if c == null:
@@ -251,7 +253,7 @@ func test_a_freighter_backs_in_and_the_cargo_pods_carry_its_first_block_into_the
 	var cargo := ship.get_node_or_null(NodePath(FreighterCargo.NODE_NAME)) as FreighterCargo
 	assert_not_null(cargo)
 	assert_eq(cargo.pod_count(), 3)
-	assert_eq(cargo.crew_pods.size(), CargoFerryJob.CREW, "a crew of cargo pods for it in the station's fleet")
+	assert_eq(cargo.crew_pods.size(), 3, "a convoy of cargo pods for it in the station's fleet, one a block (Q131)")
 	var moved_alone: Array[int] = [0]
 	var last: Array = [null, 0.0]
 	var carried: bool = await _until(func() -> bool:
@@ -266,9 +268,60 @@ func test_a_freighter_backs_in_and_the_cargo_pods_carry_its_first_block_into_the
 	assert_eq(main.traffic.alive_of(&"freighter"), 1, "the freighter never went in")
 	assert_eq(rams, 0, "and touched nothing")
 	var pods_before: int = station.cargo_pods.pods.size()
+	var crew: int = cargo.crew_pods.size()
 	_run("traffic clear")
-	assert_eq(station.cargo_pods.pods.size(), pods_before - CargoFerryJob.CREW, "its crew went with it")
+	assert_eq(station.cargo_pods.pods.size(), pods_before - crew, "its crew went with it")
 	assert_true(ship.hull.visible or ship.is_far_dot(), "back in its pool whole")
+
+
+func test_a_freighter_sent_to_shelter_mid_unload_keeps_the_blocks_moved() -> void:
+	if not await _start():
+		pending("the babylon5_station asset is not generated")
+		return
+	assert_true(_run("traffic freighter saturn_4_transport hold").ok)
+	var c: Combatant = main.traffic.last_ship()
+	var ship: Ship = c.ship
+	assert_true(await _until(func() -> bool: return main.traffic.pods_in >= 1, 400.0), "the first block is in the bay")
+	var cargo := ship.get_node_or_null(NodePath(FreighterCargo.NODE_NAME)) as FreighterCargo
+	assert_not_null(cargo)
+	assert_eq(main.traffic.set_shelter(true), 1)
+	assert_eq(main.traffic.state_of(c), &"shelter")
+	# As an aborted cargo visit (Q131): the block carried stays carried, the other goes back on (or stays) on its slot.
+	assert_eq(StationCall.blocks_on(ship).size(), 1, "one of two blocks still on")
+	assert_true(StationCall.is_loaded(ship), "loaded until every block is off")
+	assert_true(await _until(func() -> bool: return not is_instance_valid(cargo) or cargo.job.cargo_done(), 120.0), "settled")
+	assert_true(is_instance_valid(cargo) and not cargo.restored, "its look shows the one block left")
+	assert_false(ship.hull.visible)
+	main.traffic.set_shelter(false)
+
+
+func test_a_freighter_on_its_way_in_gives_way_to_the_player_and_comes_in_once_the_lane_is_clear() -> void:
+	# Q138: the player's cargo visit goes first while the bay's freighter is still positioning; it waits at the spot beside the
+	# lane while the player's ship lies on the lane, and comes in after.
+	if not await _start(ScenarioLoader.FREE_FLIGHT_PATH, &"saturn_4_tanker"):
+		pending("the babylon5_station asset is not generated")
+		return
+	main.traffic.auto = false  # only the console's freighter
+	assert_true(_run("traffic freighter saturn_4_transport near").ok)
+	var c: Combatant = main.traffic.last_ship()
+	_watch_rams(c)
+	assert_eq(main.traffic.cargo_bay_phase(), CargoQueue.Phase.POSITIONING, "on its way in")
+	assert_true(_run("cargo park").ok)  # the player's ship on the lane at the hold point, as a visit hands it back
+	await get_tree().physics_frame
+	assert_true(main.cargo_bay.holds_bay(), "the player's ship holds the lane")
+	assert_eq(main.traffic.give_way_at_cargo_bay(), 1)
+	assert_eq(main.traffic.state_of(c), &"give_way")
+	assert_eq(main.traffic.cargo_bay_phase(), CargoQueue.Phase.FREE, "off the lane")
+	var spot: Vector3 = station.to_global(main.traffic.cargo_wait_spot())
+	assert_true(await _until(func() -> bool: return c.ship.global_position.distance_to(spot) < 100.0, 150.0), "at the waiting spot")
+	await _until(func() -> bool: return false, 10.0)
+	assert_eq(main.traffic.state_of(c), &"give_way", "it waits while the player's ship lies on the lane")
+	assert_true(_run("cargo park 400").ok)  # off the lane
+	assert_true(await _until(func() -> bool: return main.traffic.state_of(c) == &"lane", 2.0), "back on the lane")
+	assert_true(await _until(func() -> bool: return main.traffic.cargo_bay_phase() == CargoQueue.Phase.WORKING, 300.0),
+			"backed in and worked by the pods")
+	assert_eq(rams, 0, "and touched nothing")
+	_run("traffic clear")
 
 
 func test_a_scrambled_wing_is_a_wing_with_orders_and_engages_a_raid_on_the_station() -> void:

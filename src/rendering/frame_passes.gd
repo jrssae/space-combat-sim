@@ -326,7 +326,10 @@ func take_impact() -> ImpactFlash:
 	return null
 
 
+## Spare hit flashes ready for a hit. One freed while pooled (a test's autofree, an old scene) is no spare, so it is dropped
+## here: `ImpactFlash.warm` tops the pool up from this count.
 func impact_pool_size() -> int:
+	_impact_pool = _impact_pool.filter(func(kept: Variant) -> bool: return is_instance_valid(kept))
 	return _impact_pool.size()
 
 
