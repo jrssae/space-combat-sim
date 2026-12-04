@@ -502,7 +502,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T19 | F | Raider strike carrier: hull, flight, collision, cradle launch and retrieval, its own jump points, no weapons (Q25 to Q30; approved 2026-11-19) | - (early start) | Fable | done |
 | T20 | F | not needed: dropped (M8-T27, not from the show) | - | - | not needed |
 | T21 | F | EA Omega-class destroyer | T19, T62 | Fable | done |
-| T22 | F | EA Hyperion-class heavy cruiser | T19, T62 | Fable | done |
+| T22 | F | EA Hyperion-class heavy cruiser | T19, T62 | Fable | in progress |
 | T23 | F | EA Nova-class dreadnought | T19, T62 | Fable | done |
 | T24 | F | EA Warlock-class destroyer | T19, T62 | Fable | not started |
 | T25 | F | Narn G'Quan-class heavy cruiser | T19, T62 | Fable | not started |
@@ -2231,6 +2231,12 @@ On top of it:
   mid-hall, and the Kestrel's wings folded up 90 degrees at their joints (22.9 x 19.4 m); the fold animation is left for T17.
   Fidelity: top 0.944, side 0.919, front 0.964; girder z570 0.943, z605 0.931, tower z455 0.919, every section 0.919 or over.
   Sheet `references/screenshots/M10-T22 Hyperion/bays/bays_built.png`.
+- **T22 reopened (2026-12-04, the maintainer).** The second reference, `references/EA-Hyperion-V5c.stl`, may no longer be
+  used, and the maintainer deletes it. The Hyperion is rebuilt on `references/EA Hyperion Class Heavy Cruiser.stl` alone
+  (Thingiverse thing:917326; `docs/third-party.md`, "Reference models"), by `docs/howto-capital-ship.md`. Every number,
+  section and test taken from the V5c goes (`parts/ea_hyperion.py`, `parts/ea_hyperion_fidelity.py`,
+  `tests/test_ea_hyperion.py`, `tools/refview/fidelity.py`, `docs/assets-capital.md`). Design questions go to the
+  maintainer before the build starts.
 - **Faction fighters (T38 to T42):** the fighter pipeline (the generator as `raider_fighter`, not the capital framework),
   with T06's parts where organic; its `ShipSpec`, thruster layout, guns per T03, a pilot profile, break-up chunks. Done
   when a seeded fight against Starfuries also runs headless; its carriers launch it in T17.
