@@ -14,7 +14,7 @@ Where each model came from: every ship, station or liner built from a specific r
    
  https://www.deviantart.com/mallacore/  
    
- https://cults3d.com/en/3d-model/game/isa-destroyer-class-white-star   
+ https://www.thingiverse.com/thing:4297684  
    
  https://www.thingiverse.com/thing:4966198  
    
@@ -28,8 +28,6 @@ Where each model came from: every ship, station or liner built from a specific r
    
  https://www.thingiverse.com/thing:4266853  
    
- https://www.thingiverse.com/thing:4262685  
-   
  https://www.thingiverse.com/thing:4305185  
    
  https://www.thingiverse.com/thing:4300455  
@@ -40,11 +38,7 @@ Where each model came from: every ship, station or liner built from a specific r
    
  https://www.thingiverse.com/thing:6499749  
    
- https://www.thingiverse.com/thing:4232565  
-   
  https://www.thingiverse.com/thing:6528463  
-   
- https://www.thingiverse.com/thing:3218985  
    
  https://www.thingiverse.com/thing:12730  
    
@@ -56,10 +50,6 @@ Where each model came from: every ship, station or liner built from a specific r
    
  https://www.thingiverse.com/thing:4439655  
    
- https://www.thingiverse.com/thing:4393829  
-   
- https://www.thingiverse.com/thing:4387168  
-   
  https://www.thingiverse.com/thing:4312048  
    
  https://www.thingiverse.com/thing:4312194  
@@ -67,8 +57,6 @@ Where each model came from: every ship, station or liner built from a specific r
  https://www.thingiverse.com/thing:4312226  
    
  https://www.thingiverse.com/thing:4312414  
-   
- https://www.thingiverse.com/thing:4238788  
    
  https://www.thingiverse.com/thing:4287565  
    

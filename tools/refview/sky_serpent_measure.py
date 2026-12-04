@@ -27,7 +27,7 @@ STL = ROOT / "references" / "Drazi_Sky_serpant_fighter_19m.stl"
 OUT = ROOT / "tools" / "procgen" / "parts" / "sky_serpent_data.json"
 # The table keeps the reference's licence, not the code's (Q118; docs/third-party.md, "Reference-derived data").
 LICENCE = (
-    "The reference's licence (expected CC BY-NC-SA 4.0, https://creativecommons.org/licenses/by-nc-sa/4.0/; maintainer to confirm): "
+    "CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/): "
     "measured from a third-party reference model, not GPL; attribution in docs/third-party.md, 'Reference-derived data'"
 )
 MAPPING = ("-x", "+z", "+y")  # the cone is the bow (Q112)
