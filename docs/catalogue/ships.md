@@ -20,11 +20,8 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `saturn_8_transport` | earth_alliance | civilian | 258.5 x 106.2 x 24.7 | 715 | none | no | no |
 | `saturn_8_tanker` | earth_alliance | civilian | 258.5 x 51.3 x 31.3 | 380 | none | no | no |
 | `skylark_transport` | earth_alliance | civilian | 60.0 x 40.2 x 10.3 | 440 | none | no | no |
-| `narn_transport` | narn | civilian | 70.0 x 46.0 x 18.0 | 340 | none | no | no |
-| `centauri_brezebel` | centauri | civilian | 60.0 x 39.1 x 25.4 | 300 | none | no | no |
-| `skylark_transport` | earth_alliance | civilian | 60.0 x 40.2 x 10.2 | 440 | none | no | no |
 | `narn_transport` | narn | civilian | 70.0 x 46.0 x 18.1 | 340 | none | no | no |
-| `centauri_brezebel` | centauri | civilian | 60.0 x 39.1 x 25.2 | 300 | none | no | no |
+| `centauri_brezebel` | centauri | civilian | 60.0 x 39.1 x 25.4 | 300 | none | no | no |
 | `brakiri_bokmai` | brakiri | civilian | 79.9 x 31.6 x 30.9 | 330 | turrets `turret_light_brakiri` | no | no |
 | `raider_strike_carrier` | raiders | capital (strike_carrier) | 112.0 x 85.5 x 84.3 | 10000 | none | yes | yes (18 cradles) |
 | `capital_test_cruiser` | earth_alliance | capital (cruiser) | 300.0 x 60.0 x 45.6 | 20000 | none | yes | no |
