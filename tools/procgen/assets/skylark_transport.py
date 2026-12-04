@@ -1,20 +1,20 @@
-"""``skylark_transport``: the Earth Alliance "Delta Gamma 9" type transport, 60 m (M5-T13, D59; docs/assets-civilian.md and
-docs/design-references.md, "Skylark transport").
+"""``skylark_transport``: the Earth Alliance "Delta Gamma 9" type transport, 60 m (M5-T13, D59; rebuilt from its reference in
+M10-T97; docs/assets-civilian.md and docs/design-references.md, "Skylark transport").
 
-Composition only, like ``narn_transport``: the pieces of ``parts/skylark.py`` in the ``ea_civilian`` style with the
-Skylark's own paint, and every output (the textured mesh, fallback mesh, hardpoints, chunks, the turret model) derived
-from the placed pieces so they agree by construction.
+Composition only, like ``narn_transport``: the pieces of ``parts/skylark.py`` (every shell measured off the reference STL) in the
+``ea_civilian`` style with the Skylark's own paint, and every output (the textured mesh, fallback mesh, hardpoints, chunks, the
+turret model) derived from the placed pieces so they agree by construction.
 
 Layout (authored frame, metres, before re-centring; -Z is forward, the nose vanes' tips at z = 0, x and y centred on the
 reference model's box, as ``tools/refview`` draws it):
 
-* a capsule 7.46 m across (z 1.7 to 20.5) with a dark nose face, four splayed vanes, a raised bridge plate with a glazed
-  front, two red-orange bands and two thin fins under it; behind it the spine and the collar with a ring of vanes at
-  each end, and beside them the side tanks (a band each) with a dumbbell tank ahead of each;
-* the faceted body (z 32.1 to 51.6), 23.9 m wide, with swept fins at its aft corners, the dorsal fin, the centre
-  engine's drum and exhaust cone, and the dorsal turret seated on the body's ridge (Q19, the only turret);
-* the nacelles against the body's flanks on a thrust line 0.26 m below the box centre: a ribbed intake, two pods
-  pointing up and down outboard, a ribbed dark bell, and two forked claws on short pylons reaching aft to z 60.
+* a capsule 7.46 m across (z 1.7 to 20.5) with a dark recessed nose face, four splayed vanes, the raised bridge with a glazed
+  front, two red-orange bands and two fins under it; behind it the spine and the collar with a ring of vanes at each end, and
+  beside them the side tanks (a band each) with a dumbbell tank ahead of each;
+* the hollow faceted body (z 32.1 to 54.6), 23.9 m wide, the dorsal fin, the centre engine's drum and exhaust cone, the blocks
+  and grilles on its aft face, and the dorsal turret seated on the body's ridge (Q19, the only turret);
+* the nacelles against the body's flanks on a thrust line 0.26 m below the box centre: a ribbed intake, two pods pointing up
+  and down outboard, a ribbed dark bell, and two forked claws on short pylons reaching aft to z 60.
 
 The hull is one textured mesh (``core/civilian.py``; Godot's importer builds its levels of detail), each chunk group a cut
 of it. The body origin is the visible surface's centroid (right-hand pieces sampled once and mirrored, centre-line pieces
@@ -25,7 +25,7 @@ thirds of its size, its own textured mesh.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -35,16 +35,14 @@ from ..core import civilian as cv
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
-from ..core.sampling import SurfaceSamples, sample_mesh
 from ..parts import Part, mass_centroid, total_mass
 from ..parts import skylark as sp
 from ..parts.propulsion import pilot_tags
-from ..parts.skylark import CENTRE, RIGHT, Piece
 from ..parts.turret import write_turret
 from ..styles.ea_civilian import ea_civilian
 
 ASSET_ID = "skylark_transport"
-GENERATOR_VERSION = 2  # 2: textured meshes (M5-T27)
+GENERATOR_VERSION = 3  # 2: textured meshes (M5-T27); 3: measured off the reference (M10-T97)
 OBJ_NAME = f"{ASSET_ID}.obj"
 HARDPOINTS_NAME = "hardpoints.json"
 
@@ -68,74 +66,53 @@ NAV_SIDE_Z = 46.5  # the nacelles' outboard flank between the pods and the bell 
 NAV_LAMP_HEIGHT_M = 4.0
 NAV_LAMP_RANGE_SHARE = 0.3
 NAV_CABIN_RANGE_SHARE = 0.05
+KEEL_Z = 50.5  # the keel port under the body's aft end
+
+# --- the Skylark against its reference (M10-T97) ------------------------------------------------------------------------------
+SKYLARK_REFERENCE = "EA_Skylark_transport.stl"  # under references/ (gitignored)
+SKYLARK_REFERENCE_MAPPING = ("-x", "+z", "+y")
+CLOSED, OUTLINE = "closed", "outline"  # how a cut is read (``ea_shuttles.CLOSED``)
+_S_CAPSULE, _S_BODY, _S_NACELLE = (-4.5, 4.5, -4.6, 3.7), (-12.5, 12.5, -4.5, 3.6), (9.7, 16.9, -4.4, 3.4)
+_S_PROFILE, _S_PLAN = (-1.0, 61.0, -6.0, 6.0), (-21.0, 21.0, -1.0, 61.0)
+# The cuts the Skylark's shape is held to (the 90 % rule's per-part sections): part, axis, where, window (u0, u1, v0, v1), pixel,
+# flags. A starboard part is cut on its own side; the port twin is its mirror image. The reference's spine plates, collar, dorsal
+# fin and bells are open shells, read CLOSED (and the collar's front and the fin by OUTLINE); its body is open between z 41.3 and
+# 42.3, where any cut fills whole rows, so the body's middle cut is at z 43.
+SKYLARK_SECTION_PLANES: tuple[tuple[str, int, float, tuple[float, float, float, float], float, tuple[str, ...]], ...] = (
+    ("nose", 2, 2.2, (-5.0, 5.0, -4.5, 3.5), 0.02, ()),
+    *(("capsule", 2, z, _S_CAPSULE, 0.03, ()) for z in (5.0, 9.0, 13.0, 17.0, 21.0, 26.0)),
+    *(("bridge", 2, z, (-2.2, 2.2, 3.0, 4.6), 0.02, ()) for z in (12.0, 15.0)),
+    ("belly_fin", 2, 9.4, (2.0, 8.0, -5.5, -2.0), 0.02, ()),
+    ("dumbbell", 2, 15.5, (4.2, 6.7, -1.7, 0.8), 0.02, ()),
+    *(("tank", 2, z, (2.8, 8.1, -3.1, 2.2), 0.02, ()) for z in (22.0, 27.0, 32.0)),
+    ("spine_vanes", 2, 20.7, (-2.0, 2.0, -3.8, 3.0), 0.02, ()),
+    ("spine_plate", 2, 25.0, (0.6, 4.6, -1.0, 0.4), 0.02, (CLOSED,)),
+    ("collar", 2, 31.0, (-3.6, 3.6, -4.0, 3.1), 0.02, (CLOSED, OUTLINE)),
+    ("collar", 2, 34.0, (-3.6, 3.6, -4.0, 3.1), 0.02, ()),
+    ("front_bar", 2, 33.3, (6.5, 8.3, -1.2, 0.1), 0.02, ()),
+    *(("body", 2, z, _S_BODY, 0.04, ()) for z in (34.0, 38.0, 46.0, 50.0, 53.0)),
+    ("body", 2, 43.0, _S_BODY, 0.04, (CLOSED,)),
+    *(("intake", 2, z, (10.4, 15.7, -2.9, 2.4), 0.02, ()) for z in (36.5, 38.5)),
+    *(("nacelle", 2, z, _S_NACELLE, 0.03, ()) for z in (41.0, 45.0, 49.0)),
+    *(("bell", 2, z, _S_NACELLE, 0.03, (CLOSED,)) for z in (53.0, 55.0)),
+    ("pods", 2, 41.9, (15.0, 17.2, -4.6, 3.5), 0.02, ()),
+    *(("dorsal_fin", 2, z, (-1.6, 1.6, 1.2, 5.5), 0.02, (CLOSED, OUTLINE)) for z in (44.0, 48.0)),
+    ("dorsal_fin", 2, 52.0, (-1.6, 1.6, 1.2, 5.5), 0.02, ()),
+    ("aft_blocks", 2, 50.7, (1.4, 5.3, -1.6, 0.9), 0.02, ()),
+    ("pylons", 2, 51.5, (14.7, 18.2, -1.2, 0.3), 0.02, ()),
+    *(("claw_in", 2, z, (7.6, 10.5, -2.0, 1.2), 0.02, ()) for z in (53.0, 56.0)),
+    *(("cone", 2, z, (-2.3, 2.3, -2.8, 1.9), 0.02, ()) for z in (54.5, 57.0, 58.8)),
+    *(("claw_out", 2, z, (16.2, 20.6, -2.8, 1.9), 0.02, ()) for z in (52.0, 56.0, 59.0)),
+    *(("profile", 0, x, _S_PROFILE, 0.05, (CLOSED,)) for x in (0.0, 5.4, 13.0)),
+    *(("plan", 1, y, _S_PLAN, 0.05, ()) for y in (-2.5, 2.0)),
+    ("plan", 1, -0.45, _S_PLAN, 0.05, (CLOSED,)),
+)
 
 
-# --- the visible surface ----------------------------------------------------------------------------------------------------------
-def _left(name: str) -> str:
-    return name[:-2] + "_l" if name.endswith("_r") else name + "_l"
-
-
-def mirror_group(group: str) -> str:
-    """The chunk of a right piece's left twin: ``nacelle_r`` -> ``nacelle_l``; centre chunks stay."""
-    return group[:-2] + "_l" if group.endswith("_r") else group
-
-
-def with_twins(pieces: list[Piece]) -> list[Piece]:
-    """The pieces plus each right piece's mirrored left twin, twin after original."""
-    out = []
-    for p in pieces:
-        out.append(p)
-        if p.side == RIGHT:
-            out.append(p.mirrored(_left(p.name), mirror_group(p.group)))
-    return out
-
-
-@dataclass
-class Sampled:
-    piece: Piece
-    samples: SurfaceSamples
-    spacing: float
-    paint_name: str  # the right twin's name: both twins get the same panel phase
-
-
-def _right_half_first(mesh: Mesh) -> Mesh:
-    """The same faces with the right half's first, so systematic rounding gives a centre piece's kept half its exact
-    share of samples."""
-    right = mesh.face_centroids()[:, 0] > 0.0
-    order = np.concatenate([np.flatnonzero(right), np.flatnonzero(~right)])
-    return Mesh(mesh.vertices, mesh.faces[order], mesh.face_material[order], mesh.materials)
-
-
-def sample_hull(pieces: list[Piece], ctx: BuildContext, spacing: float, suffix: tuple[str, ...] = ()) -> list[Sampled]:
-    """Every piece of the hull with its visible surface: hidden samples dropped, centre pieces symmetrised, right pieces
-    mirrored."""
-    solids = [(p.name, p.solid, p.solid.bounds()) for p in with_twins(pieces) if p.solid is not None]
-    out: list[Sampled] = []
-    for p in pieces:
-        step = spacing * p.fine
-        mesh = p.part.mesh if p.side == RIGHT else _right_half_first(p.part.mesh)
-        s = sample_mesh(mesh, step, ctx.rng("surface", p.name, *suffix), systematic=True)
-        if len(s):
-            lo, hi = s.positions.min(axis=0), s.positions.max(axis=0)
-            hidden = np.zeros(len(s), dtype=bool)
-            for name, solid, (slo, shi) in solids:
-                if name == p.name or np.any(shi < lo) or np.any(slo > hi):
-                    continue
-                hidden |= solid.contains(s.positions, BURIED_MARGIN_M)
-            s = s.subset(~hidden)
-        if p.side == CENTRE:
-            out.append(Sampled(p, s.symmetrized("x"), step, p.name))
-        else:
-            out.append(Sampled(p, s, step, p.name))
-            out.append(Sampled(p.mirrored(_left(p.name), mirror_group(p.group)), s.mirrored("x"), step, p.name))
-    return out
-
-
-def centre(sampled: list[Sampled]) -> np.ndarray:
-    """The visible surface's centroid (x is zero by symmetry): the authored position of the body origin."""
-    total = sum(len(s.samples) for s in sampled)
-    mean = sum(s.samples.positions.sum(axis=0) for s in sampled) / total
-    return np.array([0.0, float(mean[1]), float(mean[2])])
+def sample_hull(pieces: list[cv.Piece], ctx: BuildContext, spacing: float, suffix: tuple[str, ...] = ()) -> list[cv.Sampled]:
+    """Every piece of the hull with its visible surface: hidden samples dropped, centre pieces symmetrised, right pieces mirrored,
+    lone pieces as they stand."""
+    return cv.sample_pieces(pieces, ctx, spacing, suffix, buried_margin=BURIED_MARGIN_M)
 
 
 # --- hardpoints --------------------------------------------------------------------------------------------------------
@@ -144,31 +121,28 @@ def _r(v: Any) -> list[float]:
 
 
 def rcs_ports(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray]]:
-    """Cosmetic RCS (authored frame): the right side's nose vane, nacelle pods and corner fin (``r_`` names, mirrored by
-    the caller) and, on the centre line, the top and bottom nose vanes, the dorsal fin's crest and the keel aft."""
-    vanes = by_name["vanes"]
-    keel_z = 50.5
-    keel_y = float(sp.BodySpec().at(keel_z)[8])
+    """Cosmetic RCS (authored frame): the right side's nose vane, nacelle pods and outer pylon (``r_`` names, mirrored by the
+    caller) and, on the centre line, the top and bottom nose vanes, the dorsal fin's crest and the keel aft."""
     ports = [
-        ("r_vane", by_name["vane_r"].anchor("vane")),
-        ("r_pod_up", by_name["cone_up_r"].anchor("tip")),
-        ("r_pod_down", by_name["cone_down_r"].anchor("tip")),
-        ("r_corner", by_name["corner_fin_r"].anchor("tip")),
-        ("vane_top", vanes.anchor("vane_top")),
-        ("vane_bottom", vanes.anchor("vane_bottom")),
+        ("r_vane", by_name["nose_r"].anchor("vane")),
+        ("r_pod_up", by_name["pods_r"].anchor("tip_up")),
+        ("r_pod_down", by_name["pods_r"].anchor("tip_down")),
+        ("r_corner", by_name["pylons_r"].anchor("tip")),
+        ("vane_top", by_name["nose"].anchor("vane_top")),
+        ("vane_bottom", by_name["nose"].anchor("vane_bottom")),
         ("fin_top", by_name["dorsal_fin"].anchor("top")),
     ]
     out = [(name, a.position, a.direction) for name, a in ports]
-    out.append(("keel", np.array([0.0, keel_y, keel_z]), np.array([0.0, -1.0, 0.0])))
+    out.append(("keel", sp.on_skin((0.0, 20.0, KEEL_Z), (0.0, -1.0, 0.0)), np.array([0.0, -1.0, 0.0])))
     return out
 
 
 def chunk_joints() -> dict[str, np.ndarray]:
-    """Where each chunk breaks away (authored frame): the capsule where the collar meets the body, a nacelle along its
-    seam with the body's flank, the body at the middle of the three."""
+    """Where each chunk breaks away (authored frame): the capsule where the collar meets the body, a nacelle along its seam with
+    the body's flank, the body at the middle of the three."""
     nacelle = np.array([sp.NACELLE_AXIS[0] - 2.4, sp.NACELLE_AXIS[1], 45.5])
     joints = {
-        "capsule": np.array([0.0, sp.CAPSULE_AXIS[1], sp.BodySpec().stations[0][0]]),
+        "capsule": np.array([0.0, sp.CAPSULE_AXIS[1], sp.BODY_FRONT_Z]),
         "nacelle_r": nacelle,
         "nacelle_l": nacelle * np.array([-1.0, 1.0, 1.0]),
     }
@@ -180,7 +154,7 @@ def nav_lights(by_name: dict[str, Part], offset: np.ndarray, length: float) -> d
     """Running lights: red and green just outboard of the nacelles' flanks, white on the dorsal fin's crest with a lamp
     standing over it, the cabin glow in the bridge."""
     ax, ay = sp.NACELLE_AXIS
-    side = np.array([ax + sp.nacelle_radius(NAV_SIDE_Z) + NAV_CLEARANCE_M, ay, NAV_SIDE_Z])
+    side = sp.on_skin((ax, ay, NAV_SIDE_Z), (1.0, 0.0, 0.0)) + np.array([NAV_CLEARANCE_M, 0.0, 0.0])
     crest = by_name["dorsal_fin"].anchor("top").position
     top = crest + np.array([0.0, NAV_CLEARANCE_M, 0.0])
     return {
@@ -194,7 +168,7 @@ def nav_lights(by_name: dict[str, Part], offset: np.ndarray, length: float) -> d
     }
 
 
-def hardpoints(everything: list[Piece], chunks: list[dict[str, Any]], offset: np.ndarray) -> dict[str, Any]:
+def hardpoints(everything: list[cv.Piece], chunks: list[dict[str, Any]], offset: np.ndarray) -> dict[str, Any]:
     """The hardpoints document in the centred frame (authored positions minus ``offset``); ``chunks`` are the
     ``write_chunks`` entries."""
     parts = [p.part for p in everything]
@@ -279,10 +253,11 @@ def build(ctx: BuildContext) -> AssetOutputs:
     comments = (f"{ASSET_ID} generator v{GENERATOR_VERSION} seed {ctx.seed}",)
 
     pieces = sp.assemble(style)
-    everything = with_twins(pieces)
+    everything = cv.with_twins(pieces)
     sampled = sample_hull(pieces, ctx, spacing)
-    offset = centre(sampled)
-    hull = cv.write_hull(out_dir, ASSET_ID, cv.hull_parts(sampled, offset), CHUNK_ORDER, style, ctx, comments)
+    offset = cv.centroid(sampled)
+    parts = [replace(p, mesh=sp.drawn(p.mesh)) for p in cv.hull_parts(sampled, offset)]
+    hull = cv.write_hull(out_dir, ASSET_ID, parts, CHUNK_ORDER, style, ctx, comments)
     files: list[Path] = list(hull.files)
 
     turret_files, turret_entry = write_turret(out_dir, ASSET_ID, TURRET, style, ctx, comments)

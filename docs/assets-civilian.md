@@ -71,13 +71,13 @@ plating reads the same on every hull. As built (M5-T27, seed 42):
 | `saturn_8_transport` | 258.5 m | 54 998 | 19.2 cm | 0.60 | 1 012 |
 | `saturn_8_tanker` | 258.5 m | 52 506 | 13.1 cm | 0.70 | 1 012 |
 | `saturn_3_freighter` | 96.8 m | 41 518 | 11.3 cm | 0.64 | 1 012 |
-| `skylark_transport` | 60 m | 26 052 | 5.2 cm | 0.65 | 1 012 (at two thirds) |
+| `skylark_transport` | 60 m | 23 121 | 4.4 cm | 0.68 | 1 012 (at two thirds; M10-T97's rebuild) |
 | `narn_transport` | 70 m | 5 692 | 7.1 cm | 0.66 | 388 |
 | `centauri_brezebel` | 60 m | 16 810 | 5.8 cm | 0.72 | 2 572 |
 | `brakiri_bokmai` (hull) | 80 m | 9 284 | 6.0 cm | 0.71 | 1 296 |
 | `brakiri_bokmai_pod` | 13.4 m | 3 284 | 5.6 cm | | |
 
-The tests hold each hull under a triangle budget (70 000 for a Saturn, 35 000 for the Skylark, 25 000 for the Brezebel,
+The tests hold each hull under a triangle budget (70 000 for a Saturn, 30 000 for the Skylark (the small-craft class, M10-T97), 25 000 for the Brezebel,
 20 000 for the Bokmai, 15 000 for the Narn, 5 000 for a turret or the pod) and its texel at the default atlas under a
 bound (20 cm for the Saturns, 8 cm for the Narn, 6 cm for the others). Four maps of 2 048 px, VRAM-compressed with
 mipmaps, are about 11 MB per hull type; T16 measures the real figure on the GPU.
@@ -146,7 +146,7 @@ The Saturns' thrust line is the spine axis, so their centre of mass is trimmed o
 
 | Hull | Pods (`l`, `r`): main / retro | RCS | Cockpit camera | Port / starboard light | Chunks |
 |---|---|---|---|---|---|
-| Skylark | main: the bells' exits on the nacelles' axis, (±13.03, -0.26, 55.48), radius 1.62; retro: the intakes' faces, (±13.03, -0.26, 35.64), radius 1.3 (T13: the axis measured off the nacelles; ±13.45, -0.45 was their box with the pods) | the tips of the nacelles' two pods each, the four nose vanes' tips, the corner fins' tips, the dorsal fin's crest and the keel aft (12) | in the bridge plate behind its glazing, (0, +3.6, 11.8) | the nacelles' outboard flanks, (±15.84, -0.26, 46.5) | `capsule` (nose, vanes, capsule, bridge, belly fins, spine, collar, side tanks), `body` (body, corner fins, dorsal fin, centre engine), `nacelle_l`, `nacelle_r` (pods, ribs, claws, pylons) |
+| Skylark | main: the bells' exits on the nacelles' axis, (±13.026, -0.259, 55.477), radius 1.49; retro: the intakes' mouths, (±13.026, -0.259, 35.641), radius 1.194 (M10-T97: measured off the reference's recesses; T13's ±13.03, -0.26) | the tips of the nacelles' two pods each, the four nose vanes' tips, the outer pylons' tips, the dorsal fin's crest and the keel aft (12) | in the bridge plate behind its glazing, (0, +3.6, 11.8) | the nacelles' outboard flanks, (±15.84, -0.26, 46.5) | `capsule` (nose, vanes, capsule, bridge, belly fins, spine and its vanes, collar, side tanks and their fittings), `body` (body, dorsal fin, centre engine, aft blocks), `nacelle_l`, `nacelle_r` (intake, pods, ribs, claws, pylons) |
 | Narn | main: a 0.9 m bell on each tower's aft face (z 43.9), its exit at (±15.0, +5.0, 44.72), radius 1.4; retro: the towers' fronts (the vanes' front face on the thrust line), (±15.0, +5.0, 35.7), radius 1.0 | the prong tips (forward and outboard), the fin tips (up and down), the box's aft corners | in the windscreen block behind the canopy, (0, +1.2, 11.3) | the crescent's widest points (±23.0, 0, 27.0) | `cockpit` (cockpit block, dorsal block, the crescent's centre), `wing_l`, `wing_r` (prong, crescent half, fin, tower), `box` |
 | Brezebel | main: the arm tips, (±12.0, 0, 60.0), radius 1.2, in the middle of the arm's flat tip face (z 59.4, x 10.67 to 13.2; T15: at x 12.2 the bell would stand out of it); retro: on the fairings' axis where it leaves the bow's rim, (±14.6, 0, 5.7), radius 1.0, firing forward clear of the hull (T15 review: at the fairing's front, z 22.1, it sat 2.6 m inside the arm and the depth proxy hid its plume) | the twelve blocks on the engine bay's walls (their top or bottom faces, exhausting up or down), the four fins' outer faces near their tips (outboard) | inside the middle window's pane, 0.05 m behind the face, (0, 2.93, 2.02) (M10-T97: behind the row it saw the panes' glowing backs) | the bow's widest points (±19.6, 0, 17.0) | `bow` (bow, dorsal fitting, engine bay, main engine), `arm_l`, `arm_r` (arm, fairing, fins) |
 
@@ -278,7 +278,7 @@ within a pixel; the splat column is gone with the splats.
 | `narn_transport` | whole ship (no shift) | 0.991 | 0.985 | 0.974 | 1.000 | 1.000 | 0.997 | 2026-11-07 |
 | `brakiri_bokmai` | whole ship with its three pods (`--pods-from-hardpoints`, no shift) | 0.966 | 0.977 | 0.954 | 0.999 | 0.999 | 0.999 | 2026-11-07 |
 | `centauri_brezebel` | whole ship (best shift x -0.15 m, the model's fins sit 0.2 m to port; unshifted 0.972, 0.983, 0.945) | 0.965 | 0.983 | 0.970 | 1.000 | 1.000 | 0.999 | 2026-11-07 |
-| `skylark_transport` | whole ship (no shift) | 0.979 | 0.980 | 0.956 | 1.001 | 1.000 | 0.998 | 2026-11-07 |
+| `skylark_transport` | whole ship (no shift; rebuilt in M10-T97, T13's build scored 0.979 / 0.980 / 0.956) | 0.992 | 0.992 | 0.986 | 1.000 | 1.000 | 0.999 | 2026-12-04 |
 | `ea_shuttle` | whole craft at 38 m (no shift; rebuilt in M10-T97, T57's build scored 0.984 / 0.984 / 0.971) | 0.999 | 0.998 | 0.996 | 1.000 | 1.000 | 0.999 | 2026-12-03 |
 | `ea_atmo_shuttle` | whole craft at 29 m (best shift x +0.07 m, the model's vanes sit 0.15 m to starboard; unshifted 0.979, 0.974, 0.917; M10-T57, re-run at T69's size) | 0.973 | 0.974 | 0.932 | 1.000 | 0.999 | 0.988 | 2026-11-23 |
 | `ea_panama` | whole hull at 121.6 m (no shift; rebuilt from the measured shells in M10-T97, T51's build at T71's size scored 0.982, 0.983, 0.972) | 0.999 | 0.999 | 0.997 | 1.000 | 1.000 | 1.000 | 2026-12-03 |
@@ -401,6 +401,8 @@ Sheets: `references/screenshots/M10-T97 civilian rebuild/saturn lead ship/` (clo
 the GPU shots loaded and unloaded; the review's in `review/`).
 
 ## `skylark_transport` (T13)
+
+Rebuilt from its reference in M10-T97 ("Skylark: the rebuild", below the Panama's); this section is T13's build.
 
 As built (2026-11-03): `tools/procgen/assets/skylark_transport.py` places the pieces of `tools/procgen/parts/skylark.py`
 in the authored frame of the design references (x and y from the model's box centre, the nose vanes' tips at z = 0), so
@@ -1370,6 +1372,76 @@ Sheets: `references/screenshots/M10-T97 civilian rebuild/ea_panama/`.
 .venv/bin/python3 -I tools/refview/ea_panama_measure.py
 ```
 
+### Skylark: the rebuild (M10-T97)
+
+T13's build modelled the Skylark from the design references in lathes, lofts and prisms: silhouettes 0.979 / 0.980 / 0.956, 12 of the
+baseline's 24 section planes plain (18 by outline), 81 of the reference's 332 pieces filled, 26 052 triangles. T97 rebuilds it from
+`references/EA_Skylark_transport.stl` on the **fighter recipe** (`docs/howto-faction-fighter.md`), as the crew shuttle and the Kestrel:
+at 60 m it is a small craft by its budget (Q38: 30 000 triangles, one 2 048 px atlas), not a cruiser like the Panama, and it has no
+guns, decks or capital damage for the capital recipe's steps to serve. It stays on the civilian pipeline.
+
+**Measured, then built.** `tools/refview/skylark_measure.py` reads the STL (mapping `-x, +z, +y`, 60 m) into
+`tools/procgen/parts/skylark_data.json` with the crew shuttle's readers: numbers only, no triangle copied. The table keeps the STL's
+licence (CC BY-NC-SA 4.0, Q118; `docs/third-party.md`, the Thingiverse link pending). 174 shells (29 centre, 123 starboard of a
+mirrored pair, 22 lone), 770 slabs, 18 407 corners:
+- the reference is mirrored only to within a few centimetres, so a port twin is built as its starboard twin's mirror image and a
+  centre shell from its starboard half;
+- many of its parts were placed twice, 0.07 to 0.16 m apart (the body, the aft face's blocks and plates, the cone's neck vanes):
+  each pair is one shell, stretched to cover both, so the copies cannot z-fight;
+- round shells (the drum, cone, collar) are read ray by ray about their axis, the nacelles cut into body, intake and pods;
+- left out: a flat disc on the port intake's floor and the pods' end caps, which have no solid to read;
+- the capsule, the bridge and a few nose and spine fittings are built where they sit (lone): the bridge's slot keeps the capsule
+  from halving, and the fittings stand up to 3 cm off the centre plane. One small bar on the port pylon has its starboard copy
+  fused into the outer claw, so it is measured from port and built as a pair.
+
+**The mesh** (`parts/skylark.py`) builds every stack, thins it (T94: 3 cm; the side tanks 2.5 cm and dumbbells 2 cm, the body 3.5 cm, the capsule 4 cm, the
+dorsal fin 6 cm, the nacelles and intakes 8 cm but 4.5 cm under the pods; as far as each part's cuts and volume allow), closes up
+every edge under 2 cm the thinning leaves (`welded`) and redraws each flat side; faces shut inside another shell (inside the hollow body and dorsal fin, under the collar and tanks) are left out of the
+drawn mesh (Q125). The bands are cut into the capsule and tanks at their painted edges, and the olive patches' edges into the body's upper skin
+(painted face by face, the long faces broke them into a sawtooth). Two nose struts lie face to face on their
+vanes and are set 3 cm apart (`coplanar.separate_pieces`). 23 121 triangles of the small craft's 30 000 (29 605 before the
+reduction pass). Texel 4.4 cm on the 2 048
+px atlas, fill 0.68: each shell is charted the cheapest of four ways (by its flat sides, by 26 or 6 directions, or unrolled about
+its axis). Mass (1 771 t, T13's) is shared out by measured skin. Hit volumes: a capsule round the capsule's barrel with boxes for
+its neck and spine, the body in five bands across its diamond, a capsule along each nacelle with a box at each end, boxes round
+the rest; 139 against 44. The turret seat is 3 cm above the lowest hull under the base's rim: (0, 2.724, 37.5).
+
+**Kept:** T13's paint (the sand plating, olive patches on the ridge's flanks and the side faces, the capsule's and tanks' red-orange
+bands, dark bells and ribs, the warm throats), the seam layout's piece names (`layouts.skylark`), the ShipSpec, the catalogue
+entry (60.0 x 40.2 x 10.3 m), the four chunks, the hardpoints (the axis measured off the recesses: (±13.026, -0.259)), Babylon
+5's bay fit, free flight and the cockpit view. The pattern's size is the current one; the `MID_HULL` tier is on the comparison
+sheet for the maintainer to choose.
+
+**Scores** (`tools/procgen/tests/test_skylark_recipe.py`; "before" is T13's build on the same planes):
+
+| Check | Before | After |
+|---|---|---|
+| Silhouettes top / side / front | 0.979 / 0.980 / 0.956 | 0.991 / 0.993 / 0.987 |
+| L / W / H against the reference | 1.001 / 1.000 / 0.998 | 1.000 / 1.000 / 0.999 |
+| Section planes at 0.90 (`SKYLARK_SECTION_PLANES`, 52: 41 plain, 8 closed, 3 closed + outline) | 30 of 52 | 52 of 52, the worst 0.918 (the front bar); each within 0.07 of the unthinned table |
+| Baseline's 24 planes plain / outline | 12 / 18 | 22 / 24 |
+| Per-piece fill (332 shells of 0.3 m+): the best of plain, filled and outline | 81 | 296; the 36 others no worse than the reference's own mirror image |
+| Triangles drawn | 26 052 | 23 121 |
+| Texel | 5.2 cm | 4.4 cm |
+| Hit volumes | 44 | 139 |
+| One hull / flicker / bleed (LOD0) | - | none / none / none |
+
+The reference's spine plates, collar, dorsal fin and bells are open shells, read CLOSED (the collar's front and the fin also by
+outline). Its body is open between z 41.3 and 42.3, where any cut fills whole rows (T13's build read 0.60 there, this one 0.61), so
+the body's middle cut is at z 43.
+
+**Proposed waivers** (for the maintainer):
+- Piece fill 296 of 332: the other 36 are port copies up to 0.12 m off their starboard twins (the inner claw 0.51, its pylon bars) and
+  small centre parts 3 cm off the centre plane; each fills as well as the reference's own starboard twin turned over (within 0.04).
+- Silhouettes 0.99 rather than the crew shuttle's 0.999: the port copies' offsets and the pods' end caps left out.
+- The mesh is mirror-symmetric except the lone pieces; the visible surface's centroid sits 2.6 mm off the centre plane.
+
+Sheets: `references/screenshots/M10-T97 civilian rebuild/skylark_transport/`.
+
+```
+.venv/bin/python3 -I tools/refview/skylark_measure.py
+```
+
 ## Styles
 
 Four styles, each a `Style` with the required roles plus extras and the faction's texture pack (M5-T27): plating, seams,
@@ -1460,7 +1532,7 @@ From the design references, authored frame; `up` is (0, 1, 0) for dorsal mounts,
 | Saturn 8 transport (3) | `flank_l` (-14.43, 0, 19.1), `flank_r` (14.43, 0, 19.1), `dorsal_mid` (0, +7.2, 149.4) |
 | Saturn 8 tanker (3) | `flank_l` (-14.43, 0, 19.1), `flank_r` (14.43, 0, 19.1), `dorsal_mid` (0, +9.0, 149.4) |
 | Saturn 3 (2) | `flank_l` (-14.43, 0, 19.1), `flank_r` (14.43, 0, 19.1) |
-| Skylark (1) | `dorsal` (0, +2.766, 37.5), seated on the body's ridge; no ventral (Q19) |
+| Skylark (1) | `dorsal` (0, +2.724, 37.5), seated on the body's ridge; no ventral (Q19) |
 | Narn (2) | `tower_l` (-14.85, +9.0, 41.7), `tower_r` (14.85, +9.0, 41.7), on the slotted crowns |
 | Brezebel (1) | `dorsal` (0, +4.3, 7.0), on the dorsal fitting's turret ring |
 | Bokmai (2) | `flank_l` (-2.04, +8.45, 6.58), `flank_r` (2.04, +8.45, 6.58), in the bow's flank insets, up (∓1, 0, 0) outboard (Q22) |

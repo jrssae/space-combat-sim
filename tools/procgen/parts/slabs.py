@@ -359,8 +359,8 @@ def facet_charts(tris: np.ndarray, pack: bool = False) -> tuple[np.ndarray, np.n
         if not pack:
             uv[faces] = flat
             continue
-        for patch in _patches(flat):
-            uv[faces[patch]] = _narrowest(flat[patch])
+        for patch in patches(flat):
+            uv[faces[patch]] = narrowest(flat[patch])
             out[faces[patch]] = out.max() + 1
     return (np.unique(out, return_inverse=True)[1].reshape(-1) if pack else chart), uv
 
@@ -369,7 +369,7 @@ def _box_area(flat: np.ndarray) -> float:
     return float(np.prod(np.ptp(flat.reshape(-1, 2), axis=0)))
 
 
-def _narrowest(flat: np.ndarray) -> np.ndarray:
+def narrowest(flat: np.ndarray) -> np.ndarray:
     """A flat patch turned so the box round it is smallest: square to one of its longer edges."""
     edges = (np.roll(flat, -1, axis=1) - flat).reshape(-1, 2)
     longest = edges[np.argsort((edges**2).sum(axis=1))[::-1][:PACK_EDGES]]
@@ -385,11 +385,11 @@ def _narrowest(flat: np.ndarray) -> np.ndarray:
     return best
 
 
-def _patches(flat: np.ndarray) -> list[np.ndarray]:
+def patches(flat: np.ndarray) -> list[np.ndarray]:
     """A flat side's triangles by patch, where the side lies in patches that leave most of the box round it empty; else whole."""
     whole = [np.arange(len(flat))]
     area = 0.5 * np.abs(np.cross(np.pad(flat[:, 1] - flat[:, 0], ((0, 0), (0, 1))), np.pad(flat[:, 2] - flat[:, 0], ((0, 0), (0, 1))))[:, 2]).sum()
-    if len(flat) < 2 or area > PACK_FULL * _box_area(_narrowest(flat)):
+    if len(flat) < 2 or area > PACK_FULL * _box_area(narrowest(flat)):
         return whole
     # Patches by touch: triangles whose boxes, grown a little, overlap (the mesh shares no corners to follow).
     lo, hi = flat.min(axis=1) - PACK_TOUCH_M, flat.max(axis=1) + PACK_TOUCH_M
@@ -476,5 +476,5 @@ def lean(shell: Shell, tol: float) -> Shell:
     return Shell(shell.axis, tuple(out), shell.frame)
 
 
-__all__ = ["PLANE_AXES", "Shell", "Slab", "contains", "face_triangles", "facet_charts", "flat_chart", "lean", "skin_area", "split", "step_faces", "triangles",
-           "wall_triangles"]
+__all__ = ["PLANE_AXES", "Shell", "Slab", "contains", "face_triangles", "facet_charts", "flat_chart", "lean", "narrowest", "patches", "skin_area", "split", "step_faces",
+           "triangles", "wall_triangles"]

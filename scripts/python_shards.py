@@ -53,7 +53,8 @@ WEIGHTS: dict[str, float] = {
     "test_ea_nova": 50,
     "test_capital_loadouts": 45,
     "test_jumpgate": 43,
-    "test_skylark_transport": 30,
+    "test_skylark_transport": 140,  # M10-T97: measured off the reference, built twice (137 s locally, 2026-12-04)
+    "test_skylark_recipe": 40,  # its reference checks skip on CI
     "test_narn_transport": 28,
     "test_cli": 28,
     "test_planet": 27,

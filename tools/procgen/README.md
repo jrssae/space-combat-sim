@@ -69,9 +69,9 @@ styles/ea_civilian.py the Earth Alliance civilian palette and texture pack; ea_c
                    roles per hull
 parts/centauri.py  the Centauri Brezebel (M5-T15): the elliptic lens hull (bow, arms), engine bay, dorsal fitting,
                    fairings, hooked tip fins and the Centauri turret, each with its burial solid
-parts/skylark.py   the Skylark transport (M5-T13): capsule with nose vanes, bridge and belly fins, spine vane rings,
-                   collar, side tanks, the faceted body with corner fins, dorsal fin, centre engine and the turret's
-                   seat on its ridge, nacelles with pods, ribbed rings, forked claws and their pylons; burial solids and sides
+parts/skylark.py   the Skylark transport (M5-T13; rebuilt in M10-T97): its 174 shells measured off the reference into
+                   parts/skylark_data.json (tools/refview/skylark_measure.py), built as slab stacks, thinned and
+                   charted, grouped into the seam layout's pieces, with hit volumes, burial solids and sides
 styles/centauri.py the Centauri palette (violet, gold, lavender trim) and texture pack (polished paint)
 parts/brakiri.py   the Brakiri Bokmai (M5-T22): bow blade lofted up through measured sections, flank insets, windows,
                    spine, keel web, swept arms and fork struts, posts, engine lofts with cups and domes, fins, spindle;
