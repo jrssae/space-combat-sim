@@ -75,8 +75,9 @@ func test_a_load_lasts_as_long_as_the_traffics_cargo_visit() -> void:
 			assert_between(seconds, 60.0, CargoLoadTime.LIMIT_S - 1.0, "%s: minutes of cargo work, ended by the pods' convoy" % type)
 	assert_gt(CargoLoadTime.of(&"saturn_8_transport", false), CargoLoadTime.of(&"saturn_4_transport", false),
 			"four blocks take longer than two")
-	assert_eq(CargoLoadTime.of(&"brakiri_bokmai", true), CargoLoadTime.of(DockingPlan.FREIGHTER_TYPE, true),
-			"the Bokmai, with no blocks of its own, takes the reference freighter's time")
+	for loading: bool in [false, true]:
+		assert_eq(CargoLoadTime.of(&"brakiri_bokmai", loading), CargoLoadTime.job_seconds(&"brakiri_bokmai", loading),
+				"the Bokmai's three pods are its own blocks (M10-T97): its own job's time")
 	# The coarse tick keeps to the game's own 60 Hz run of the same job.
 	var fine: float = CargoLoadTime.job_seconds(&"saturn_4_tanker", false, 1.0 / 60.0)
 	assert_almost_eq(CargoLoadTime.of(&"saturn_4_tanker", false), fine, fine * 0.01, "within 1% of the 60 Hz run")

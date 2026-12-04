@@ -189,21 +189,12 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	main.camera_rig.cuts.clear()
 	_fast()
 	var lock: StationAirlock = station.airlock
-	var seen: Dictionary = {"off_axis": 0.0, "open_at_nose": -1.0, "fastest": 0.0, "roll_rate": INF, "shot_on_approach": 0,
-			"free_look": 0, "first_shot_state": ""}
+	var seen: Dictionary = {"off_axis": 0.0, "open_at_nose": -1.0, "fastest": 0.0, "roll_rate": INF}
 	var spin_axis: Vector3 = (station.global_basis * main.docking.plan.spin).normalized()
 	var spin_rate: float = main.docking.plan.spin.length()
 	var reach: Vector2 = StationAirlock.hull_reach(ship)
 	var ok: bool = await _until(func() -> bool:
 		if docked.is_empty():
-			# Q135: the jog to the lane is the pilot's free look; the shots start as the ship takes the lane.
-			var state: DockVisit.State = main.docking.player_visit().state
-			var filming: bool = main.camera_rig.is_playing_shot()
-			if filming and String(seen["first_shot_state"]).is_empty():
-				seen["first_shot_state"] = main.docking.player_visit().state_name()
-			if state == DockVisit.State.APPROACH:
-				seen["shot_on_approach"] = int(seen["shot_on_approach"]) + int(filming)
-				seen["free_look"] = int(seen["free_look"]) + int(main.adapter.autopilot_look and not filming)
 			var local: Vector3 = _local(ship)
 			var depth: float = lock.depth_of(local)
 			seen["fastest"] = maxf(float(seen["fastest"]), _speed(ship))
@@ -235,10 +226,6 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	assert_lt(float(seen["off_axis"]), 10.0, "down the middle of the mouth and the tunnel")
 	assert_eq(float(seen["open_at_nose"]), 1.0, "the inner doors stood open before its nose reached them")
 	assert_lte(float(seen["fastest"]), main.docking.approach_mps + 5.0, "never faster than the approach speed")
-	assert_eq(int(seen["shot_on_approach"]), 0, "no shot while the autopilot brings it to the lane (Q135)")
-	assert_gt(int(seen["free_look"]), 60, "the pilot's free look has that stretch (M10-T110)")
-	assert_eq(String(seen["first_shot_state"]), "lane", "the first shot comes as it takes the lane")
-	assert_eq(main.docking.shots.played[0]["stage"], &"lane", "a lane take opens the docking (%s)" % main.docking.shots.sequence())
 	# Inside: out of play behind the shut doors, the damage still on it.
 	var visit: DockVisit = main.docking.player_visit()
 	assert_false(visit.skipped, "it flew the whole way in")
@@ -275,7 +262,7 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	assert_gt(_speed(ship), 20.0, "flying, with the rail's speed")
 	assert_eq(main.docking.docked_count, 1)
 	assert_eq(main.docking.relaunched_count, 1)
-	for stage: String in ["lane_", "roll_", "entry_"]:
+	for stage: String in ["approach_", "roll_", "entry_"]:
 		assert_true(Array(shots_seen).any(func(id: String) -> bool: return id.begins_with(stage)),
 				"the docking's %s shots played (M8-T31: %s)" % [stage, ", ".join(shots_seen)])
 	assert_false(Array(shots_seen).any(func(id: String) -> bool: return id.begins_with("wait_")),
@@ -317,8 +304,7 @@ func test_the_skip_jumps_a_stage_and_a_cancel_gives_the_ship_back() -> void:
 	assert_true(_run("dock player").ok)
 	await _ticks(30)
 	assert_true(main.controls_locked())
-	assert_false(main.camera_rig.is_playing_shot(), "on the way to the lane: the pilot's free look (Q135)")
-	assert_true(main.adapter.autopilot_look)
+	assert_true(main.camera_rig.is_playing_shot())
 	assert_true(_run("dock cancel").ok)
 	await _ticks(2)
 	assert_false(main.controls_locked(), "cancelled: the controls are back")
@@ -328,13 +314,8 @@ func test_the_skip_jumps_a_stage_and_a_cancel_gives_the_ship_back() -> void:
 	assert_true(ship.visible)
 	assert_almost_eq(main.combatant.damageable.hull.fraction(), 0.5, 0.01, "nothing was repaired")
 	assert_false(_run("dock cancel").ok, "nothing left to cancel")
-	# The cinematic's skip (Start), once the lane's shots play: straight through the bay onto the launch, then the launch's own skip.
+	# The cinematic's skip (Start): straight through the bay onto the launch, then the launch's own skip.
 	assert_true(_run("dock player").ok)
-	_fast()
-	assert_true(await _until(func() -> bool: return main.camera_rig.is_playing_shot(), 120.0), "the lane's shots start")
-	Engine.physics_ticks_per_second = _rate_backup
-	Engine.time_scale = _scale_backup
-	assert_eq(_state(), "lane", "on the lane")
 	await _ticks(5)
 	source.hold(InputAdapter.PAUSE)
 	await _ticks(2)

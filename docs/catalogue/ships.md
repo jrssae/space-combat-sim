@@ -22,7 +22,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `skylark_transport` | earth_alliance | civilian | 60.0 x 40.2 x 10.3 | 440 | none | no | no |
 | `narn_transport` | narn | civilian | 70.0 x 46.0 x 18.1 | 340 | none | no | no |
 | `centauri_brezebel` | centauri | civilian | 60.0 x 39.1 x 25.4 | 300 | none | no | no |
-| `brakiri_bokmai` | brakiri | civilian | 79.9 x 31.6 x 30.9 | 330 | turrets `turret_light_brakiri` | no | no |
+| `brakiri_bokmai` | brakiri | civilian | 80.0 x 31.6 x 30.9 | 330 | turrets `turret_light_brakiri` | no | no |
 | `raider_strike_carrier` | raiders | capital (strike_carrier) | 112.0 x 85.5 x 84.3 | 10000 | none | yes | yes (18 cradles) |
 | `capital_test_cruiser` | earth_alliance | capital (cruiser) | 300.0 x 60.0 x 45.6 | 20000 | none | yes | no |
 | `ea_omega` | earth_alliance | capital (destroyer) | 1714.3 x 272.5 x 619.6 | 30000 | none | yes | no |

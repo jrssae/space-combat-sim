@@ -79,14 +79,14 @@ func test_no_take_framed_on_the_bay_stands_in_the_void() -> void:
 
 
 # The departure's takes were built to stay out of the void wherever the ship is in their stage: not one is left to the director's
-# rule. The ship lies in the void, flies out to the doors and through the tunnel until its stern is out (Q135: then the pilot's
-# free look).
+# rule. The ship lies in the void, flies out to the doors, through the tunnel and on to the hand-over.
 func test_the_departure_takes_stay_out_of_the_void_along_the_way_out() -> void:
 	if lock == null:
 		pending("the babylon5_station asset is not generated")
 		return
 	var start: float = doors_along + lock.void_depth_m - START_FROM_WALL_M
-	var ways: Dictionary = {&"undock": [start, doors_along, INNER_MPS], &"exit": [doors_along, -60.0, LANE_MPS]}
+	var ways: Dictionary = {&"undock": [start, doors_along, INNER_MPS], &"exit": [doors_along, -15.0, INNER_MPS],
+			&"away": [-15.0, -DockingBayLaunch.RELEASE_OUT_M, LANE_MPS]}
 	for stage: StringName in ways:
 		var way: Array = ways[stage]
 		assert_gte(pool.ids(stage).size(), 3, "%s keeps a choice of takes" % stage)
@@ -110,13 +110,14 @@ func test_cut_dockings_and_departures_never_film_from_the_void() -> void:
 		return
 	var inward := Basis(Vector3.UP, PI)
 	var stop: float = doors_along + 40.0
-	var docking: Array = [-520.0, [&"lane", 5.0, 40.0, inward], [&"roll", 6.0, 3.0, inward],
+	var docking: Array = [-1500.0, [&"approach", 7.0, 140.0, inward], [&"lane", 5.0, 40.0, inward], [&"roll", 6.0, 3.0, inward],
 			[&"entry", 10.0, 30.0, inward], [&"entry", (stop - (-302.0 + 300.0)) / 20.0, 20.0, inward], [&"entry", 2.0, 0.0, inward],
 			[&"wait", 6.0, 0.0, inward]]
 	var start: float = doors_along + lock.void_depth_m - START_FROM_WALL_M
 	var departure: Array = [start, [&"wait", 4.0, 0.0, Basis.IDENTITY], [&"undock", 3.0, 0.0, Basis.IDENTITY],
 			[&"undock", (start - doors_along) / INNER_MPS, -INNER_MPS, Basis.IDENTITY],
-			[&"exit", doors_along / INNER_MPS, -INNER_MPS, Basis.IDENTITY], [&"exit", 60.0 / LANE_MPS, -LANE_MPS, Basis.IDENTITY]]
+			[&"exit", (doors_along + 15.0) / INNER_MPS, -INNER_MPS, Basis.IDENTITY],
+			[&"away", (DockingBayLaunch.RELEASE_OUT_M - 15.0) / LANE_MPS, -LANE_MPS, Basis.IDENTITY]]
 	for seed_value: int in 30:
 		for plan: Array in [docking, departure]:
 			var bad: PackedStringArray = _fly(plan, seed_value)

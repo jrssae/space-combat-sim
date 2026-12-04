@@ -1,7 +1,7 @@
 extends TestSteps
 ## Free flight's start and docking by hull on the real main scene (M10-T100, Q122): a Starfury starts on a Cobra bay's rack; the EA
-## crew shuttle starts in the docking bay's void and flies out of the mouth under the departure's own shots (Q124), then on the
-## pilot's free look once its stern is out (Q135), with the controls back; a Saturn 8 starts off the docking sphere at rest, nose on the bay, and is never offered the dock (no HUD message, Q124); the
+## crew shuttle starts in the docking bay's void and flies out of the mouth under the departure's own shots (Q124) with the controls
+## back; a Saturn 8 starts off the docking sphere at rest, nose on the bay, and is never offered the dock (no HUD message, Q124); the
 ## shuttle that docks leaves by the docking bay, not a Cobra bay; a respawn starts it the same way again; no shot in or out films from
 ## the inner void (maintainer, 2026-12-03). Flown with the physics rate and the time scale raised together.
 
@@ -100,32 +100,23 @@ func test_the_shuttle_starts_in_the_docking_bay_and_flies_out_with_the_controls_
 	assert_true(await _until(func() -> bool: return _state() == "undock", 30.0), "it comes into play in the void")
 	assert_gt(_along(), 0.0, "inside the bay")
 	assert_true(main.ship.visible, "seen")
-	var out: Dictionary = {"last_shot_m": INF, "free_look": 0, "in_mouth_free": 0}
-	var reach_aft: float = StationAirlock.hull_reach(main.ship).y
+	var cinematic_out: Array[bool] = [false]
 	var in_void := PackedStringArray()
 	main.camera_rig.cuts.clear()
 	assert_true(await _until(func() -> bool:
-		var filming: bool = main.camera_rig.is_playing_shot()
-		if filming:
-			out["last_shot_m"] = _along()
-		elif _state() == "undock" and main.adapter.autopilot_look:
-			out["free_look"] = int(out["free_look"]) + 1
-			out["in_mouth_free"] = int(out["in_mouth_free"]) + int(_along() + reach_aft > 0.0)
+		if _along() < -60.0 and main.camera_rig.is_playing_shot():
+			cinematic_out[0] = true
 		_note_void(in_void)
 		return _state() == "none", 120.0), "out and handed over (%s)" % _state())
 	assert_eq(in_void, PackedStringArray(), "no shot films from the inner void (maintainer, 2026-12-03)")
 	assert_lte(_along(), -DockingBayLaunch.RELEASE_OUT_M + 5.0, "out of the mouth at the hand-over")
 	assert_false(main.controls_locked(), "the pilot has the controls")
 	var takes: String = " ".join(main.docking.shots.sequence())
-	for stage: String in ["undock/", "exit/"]:
+	for stage: String in ["undock/", "exit/", "away/"]:
 		assert_string_contains(takes, stage, "the departure's %s shots played (Q124)" % stage.trim_suffix("/"))
-	assert_false(takes.contains("away/"), "no shots past the mouth (Q135)")
-	# The shots end as the stern clears the mouth, once the take on screen has had its second (40 m/s on the lane).
-	assert_gt(float(out["last_shot_m"]), -reach_aft - 60.0, "the shots end at the mouth (the last at %.0f m)" % float(out["last_shot_m"]))
-	assert_eq(int(out["in_mouth_free"]), 0, "the shots film it all the way out of the mouth")
-	assert_gt(int(out["free_look"]), 60, "then the pilot's free look until the hand-over (M10-T110)")
+	assert_true(cinematic_out[0], "the shots follow it out past the mouth")
 	var cuts: Array[Dictionary] = main.camera_rig.cuts.between_shots()
-	assert_gte(cuts.size(), 2, "the departure cuts between its shots")
+	assert_gte(cuts.size(), 3, "the departure cuts between its shots")
 	assert_eq(CutLog.same_angle(cuts), PackedStringArray(), "every cut lands on a clearly new angle (maintainer, 2026-12-03)")
 	gut.p("departure cuts: %s" % ", ".join(cuts.map(func(c: Dictionary) -> String: return c["text"])))
 	assert_false(main.camera_rig.is_playing_shot(), "the camera is the pilot's again at the hand-over")

@@ -1,15 +1,13 @@
-"""Brakiri design language (docs/design-references.md, "Brakiri Bokmai transport"; docs/assets-civilian.md, "brakiri"):
-olive green frame, pale putty green cargo pods, Brakiri yellow on the fins, neck bands,
-pod straps and turret trim, cream engine domes in dark metal cups.
+"""Brakiri design language (docs/design-references.md, "Brakiri Bokmai transport"; docs/assets-civilian.md, "brakiri").
 
-Albedos are linear RGB from the written sRGB scheme, confirmed by the maintainer (Q19, Q22, 2026-11-03). Roles the
-design leaves open (canopy, barrels, interior) are our choice. The pods use their own role, ``pod``. The turret bolts'
-green is a gameplay colour for T21 and T16, not paint.
+The Bokmai never appeared on screen, so it wears the Avioki's look (Q128, Q130 item 4; the Brakiri cruiser's stills,
+``references/show/m10/brakiri_avioki/``), replacing Q19's: a warm olive over fine mottled matte plating, Brakiri yellow in
+bands short of the fin tips, on the neck bands and the turret trim, cream engine domes in dark metal cups. Clusters of tiny lit
+windows over the hull are markings (the asset's ``markings``). The cargo pods keep their pale putty green (Q22), plain, with
+the frame's darker olive on their straps and raised parts and no windows: cargo containers (the maintainer, 2026-12-04).
 
-The texture pack (M5-T27; docs/design-references.md, "Brakiri Bokmai transport", texture): no capture of a Bokmai
-exists, so the plating follows the Brakiri cruiser's (Brakiri ship.jpg): a mottled satin paint over plates of moderate
-size, darker seams, a mild plate-to-plate tint, edges worn to primer, light grime.
-The window strips glow pale green-white and the cream engine domes glow yellow-white.
+Albedos are linear RGB from the written sRGB values. Roles the design leaves open (canopy, barrels, interior) are our choice.
+The turret bolts' green is a gameplay colour for T21 and T16, not paint.
 """
 
 from __future__ import annotations
@@ -31,36 +29,41 @@ def _lin(hex_rgb: int) -> tuple[float, float, float]:
     return (rr, g, b)
 
 
-HULL_SRGB, HULL_DARK_SRGB = 0x5A6B59, 0x3A4538
+HULL_SRGB, HULL_DARK_SRGB = 0x5F6B46, 0x3D4530  # the Avioki's warm olive, read off its lit faces
 # The texture pack at a fighter's scale (``core/civilian.py``'s ``at_texel`` scales it to the hull's texel).
+# The Avioki's skin: fine plates, faint seams, a matte paint mottled plate to plate and in plain blotches over them.
 TEXTURE_PACK = {
-    "panel_line_darkness": 0.7,
-    "panel_tint_jitter": 0.06,
-    "hatch_fraction": 0.12,
-    "edge_wear": 0.35,
-    "streaks": 0.12,
-    "grime": 0.08,
-    "extra": {"bare_metal": 0.0, "smudge": 0.1, "speckle": 0.03, "paint_roughness": 0.65, "rivets": 0.3},
+    "panel_line_darkness": 0.45,
+    "panel_tint_jitter": 0.12,
+    "hatch_fraction": 0.06,
+    "edge_wear": 0.2,
+    "streaks": 0.08,
+    "grime": 0.06,
+    "extra": {"bare_metal": 0.0, "smudge": 0.14, "smudge_scale_m": 0.3, "speckle": 0.05, "paint_roughness": 0.7, "rivets": 0.2,
+              "mottle": 0.25, "mottle_m": 3.0},
 }
-POD_SRGB = 0xABAE9A
-POD_PAINT_SRGB = 0xC8CCB4  # the pods' paint, lighter than the written colour (M5-T39)
+POD_PAINT_SRGB = 0xABAE9A  # the pods' pale putty green as written (Q22), what a lit face shows like the hull's olive
+POD_TRIM_SRGB = HULL_SRGB  # the pods' straps and raised parts: the frame's darker olive
+# The pods' plain paint: the hull's plates and seams without its mottle and blotches.
+POD_TEXTURE_PACK = {**TEXTURE_PACK, "panel_tint_jitter": 0.05,
+                    "extra": {**TEXTURE_PACK["extra"], "mottle": 0.0, "smudge": 0.0, "speckle": 0.03}}
 YELLOW_SRGB = 0xD8B840
+WINDOW_SRGB = 0xF2F0D2  # the tiny windows' pale glow
 
 
 BRAKIRI = Style(
     name="brakiri",
     materials={
         "hull": Material("bk_hull", capture_albedo(HULL_SRGB), paneled=True),  # the frame
-        "hull_dark": Material("bk_hull_dark", capture_albedo(HULL_DARK_SRGB)),  # recesses, the spindle, sleeves, rails, insets
+        "hull_dark": Material("bk_hull_dark", capture_albedo(HULL_DARK_SRGB)),  # the spindle, sleeves and rails
         "hull_panel": Material("bk_hull_panel", capture_albedo(HULL_SRGB), paneled=True),
-        "frame_plain": Material("bk_frame_plain", capture_albedo(HULL_SRGB)),  # the frame's green on the pods (top plate, saddles)
-        # The cargo pods' plating: paler than written, so they stay pale putty green in shade (the maintainer, M5-T39).
-        "pod": Material("bk_pod", _lin(POD_PAINT_SRGB), paneled=True),
+        "pod": Material("bk_pod", capture_albedo(POD_PAINT_SRGB), paneled=True),  # the pods' body
         "stripe": Material("bk_stripe", capture_albedo(YELLOW_SRGB)),  # the yellow
-        "window": Material("bk_window", capture_albedo(0xE8F0DC), emissive=_lin(0xE8F0DC), emissive_strength=2.0),
+        "window": Material("bk_window", capture_albedo(WINDOW_SRGB), emissive=_lin(WINDOW_SRGB), emissive_strength=2.0),
         "window_strip": Material("bk_window_strip", capture_albedo(0x1E2620)),
         "engine_dome": Material("bk_engine_dome", capture_albedo(0xF2EDC4), emissive=_lin(GLOW_SRGB), emissive_strength=2.5),
-        "hazard": Material("bk_hazard", capture_albedo(YELLOW_SRGB)),
+        "pod_plate": Material("bk_pod_plate", capture_albedo(POD_TRIM_SRGB)),  # the pods' straps, plates, saddles, rails, sleeve
+        "hazard": Material("bk_hazard", capture_albedo(YELLOW_SRGB)),  # a required role; the Bokmai paints nothing with it
         "hazard_dark": Material("bk_hazard_dark", capture_albedo(HULL_DARK_SRGB)),
         "canopy_glass": Material("bk_canopy", capture_albedo(0x1E2620)),
         "canopy_frame": Material("bk_canopy_frame", capture_albedo(HULL_DARK_SRGB), metallic=0.5),
@@ -71,18 +74,18 @@ BRAKIRI = Style(
         "interior": Material("bk_interior", capture_albedo(0x101210)),
         "rcs": Material("bk_rcs", capture_albedo(HULL_DARK_SRGB), metallic=0.6),
     },
-    panel_size_m=2.4,
-    panel_line_width_m=0.25,
+    panel_size_m=1.2,
+    panel_line_width_m=0.12,
     **TEXTURE_PACK,
     **LEGACY_SEAMS,  # the seams before Q69, pinned until T74
 )
 
-# The pods' own style over the same roles and pack, a little finer plating.
+# The pods' own style over the same roles, a little finer plating, plain paint.
 BRAKIRI_POD = Style(
     name="brakiri_pod",
     materials=BRAKIRI.materials,
-    panel_size_m=2.0,
-    panel_line_width_m=0.25,
-    **TEXTURE_PACK,
+    panel_size_m=1.0,
+    panel_line_width_m=0.12,
+    **POD_TEXTURE_PACK,
     **LEGACY_SEAMS,  # the seams before Q69, pinned until T74
 )

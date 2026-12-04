@@ -1,111 +1,247 @@
 """Brakiri Bokmai transport parts (docs/design-references.md "Brakiri Bokmai transport", docs/assets-civilian.md
-"brakiri_bokmai").
+"brakiri_bokmai" and "Bokmai: the rebuild").
 
-The frame: the tall bow blade with its flank insets (the turret mounts, Q22) and a window row, the dorsal spine to the
-fork, the fork struts and posts, the lower arms, the joints, necks and nacelles with their cups and engine domes, the
-upper and lower fins, and the spindle the pods ride on. Then the cargo pod model (its own frame, origin at the mount)
-and the Brakiri turret model.
+The frame: the tall bow blade with its crown and keel, the keel's web into the two lower arms, the dorsal spine to the fork,
+the fork struts and posts, the joints, necks and nacelles with their open cups and engine domes, and the four fins; on it the
+bow's flank insets (the turret mounts, Q22), the upper fins' raised panels and the spindle the pods ride on. Then the cargo pod
+model (its own frame, origin at the mount) and the Brakiri turret model.
 
-Frame of the design references: x to starboard, y up from the reference model's box centre, z aft from the prow,
-metres (Godot's axes). Every shape is our own loft through station tables measured off the reference's sections and
-views (rounded, a handful of numbers per station); no reference geometry is copied.
+Rebuilt to the fighter recipe in M10-T97: every part is measured off the reference (``tools/refview/brakiri_bokmai_measure.py``
+writes ``brakiri_bokmai_data.json``). The frame's parts are lofts through their measured rings, thinned where a ring's
+neighbours stand in for it within a centimetre (T94); the small shells (the insets, panels, dome, the pod's fittings) are stacks
+of measured slabs (``parts/slabs.py``). The burial volumes, the hit boxes and the masses keep the whole table.
+
+Frame: x to starboard, y up from the reference model's box centre, z aft from the prow, metres (Godot's axes).
 """
 
 from __future__ import annotations
 
-from . import layouts
-
+import dataclasses
+import json
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 
 import numpy as np
 
+from ..core import bleed, coplanar, uv_atlas
+from ..core import civilian as cv
 from ..core.civilian import CENTRE, RIGHT, Piece
-from ..core.geometry import Mesh, assign_material_by_predicate, box, ellipsoid_cap, lathe, rotation_x, sweep_rect
-from ..styles import Style
-from . import Anchor, Collision, Part
+from ..core.geometry import Mesh, assign_material_by_predicate, ellipsoid_cap, lathe, rotation_x
+from ..styles import Material, Style
+from . import Anchor, Collision, Part, layouts, slabs
 from .narn import LoftSolid
 from .solids import Solid, lathe_solid
 from .starfury import section_loft
 from .weapons import BarrelSpec, gun_barrel
 
 _Z_TO_Y = rotation_x(-0.5 * math.pi)  # takes local +Z to +Y
+DATA = Path(__file__).with_name("brakiri_bokmai_data.json")
+LEAN_TOL_M = 0.01  # a ring its neighbours predict this closely is left out of the mesh: the recipe's centimetre
+# The cruiser's budget (hull and three pods): each part thinned as far as its section cuts still read 0.91 of the reference's,
+# at most 8 cm a ring and 4 cm a point (the reduction pass, 2026-12-04); the rest keep the recipe's centimetre.
+THIN = ("bow", "crown", "keel", "spine", "web", "arm", "strut", "post", "fin_bot", "engine", "cup", "lip_top", "lip_bot", "pod_body")
+LEAN_TOLS = {"fin_top": 0.05, **dict.fromkeys(THIN, 0.08)}
+# Ring points their neighbours predict this closely go too; not the engine, cup and lips, which share their rings' points.
+COLUMN_TOLS = dict.fromkeys(("bow", "crown", "keel", "spine", "web", "arm", "strut", "post", "fin_top", "fin_bot", "pod_body"), 0.04)
+MIN_RING_POINTS = 12
+BURIED_FACE_M = (0.02, 0.005)  # a face is left out where another piece buries its centre this deep and every corner this deep
+FLIP = np.array([-1.0, 1.0, 1.0])
 
-# --- the bow ---------------------------------------------------------------------------------------------------------
-# Horizontal sections of the blade, bottom to top: (y, z front, z rear, half-widths at 2, 10, 25, 50, 75, 90 and 98 %
-# of the way from front to rear). The rear is concave in side view (the socket under the spine); from y 9.9 up the blade
-# runs on into the spine, which takes over behind z 16. The keel rows keep the blade only (the lower arms leave it).
-BOW_FRACTIONS = (0.02, 0.10, 0.25, 0.50, 0.75, 0.90, 0.98)
-BOW_ROWS = (
-    (-0.33, 6.94, 8.25, 0.03, 0.17, 0.37, 0.44, 0.43, 0.26, 0.10),
-    (-0.20, 5.72, 9.49, 0.41, 0.57, 0.77, 0.84, 0.88, 0.76, 0.62),
-    (0.10, 4.77, 13.16, 0.65, 1.03, 1.15, 1.40, 1.50, 1.30, 0.90),
-    (0.80, 3.82, 14.50, 0.94, 1.32, 1.43, 1.55, 1.60, 1.40, 1.00),
-    (1.50, 3.27, 14.55, 1.00, 1.41, 1.55, 1.65, 1.65, 1.45, 1.00),
-    (2.20, 2.87, 14.53, 1.02, 1.45, 1.60, 1.68, 1.70, 1.50, 1.05),
-    (2.90, 2.52, 14.28, 1.03, 1.49, 1.64, 1.67, 1.85, 1.71, 1.30),
-    (3.60, 2.19, 13.99, 1.02, 1.52, 1.67, 1.65, 1.66, 1.50, 1.17),
-    (4.30, 1.86, 13.74, 1.03, 1.56, 1.71, 1.66, 1.62, 1.45, 1.06),
-    (5.00, 1.52, 13.55, 1.06, 1.64, 1.77, 1.68, 1.62, 1.44, 1.02),
-    (5.70, 1.16, 13.45, 1.10, 1.73, 1.84, 1.72, 1.62, 1.44, 1.01),
-    (6.40, 0.81, 13.40, 1.16, 1.84, 1.96, 1.78, 1.63, 1.45, 1.01),
-    (7.10, 0.49, 13.42, 1.24, 1.95, 2.06, 1.83, 1.65, 1.47, 1.01),
-    (7.80, 0.22, 13.57, 1.33, 2.09, 2.19, 1.89, 1.69, 1.50, 1.02),
-    (8.50, 0.07, 13.88, 1.45, 2.25, 2.32, 1.96, 1.73, 1.52, 0.99),
-    (9.20, 0.06, 14.62, 1.63, 2.45, 2.44, 2.03, 1.80, 1.54, 0.89),
-    (9.90, 0.25, 16.00, 1.97, 2.59, 2.54, 2.09, 1.87, 1.56, 1.31),
-    (10.60, 0.65, 16.00, 2.27, 2.73, 2.65, 2.25, 2.07, 1.92, 1.88),
-    (11.30, 1.28, 16.00, 2.45, 2.82, 2.74, 2.41, 2.29, 2.25, 2.22),
-    (12.00, 2.42, 16.00, 2.56, 2.80, 2.76, 2.56, 2.50, 2.49, 2.49),
-    (12.70, 4.90, 16.00, 2.33, 2.64, 2.64, 2.61, 2.60, 2.61, 2.61),
-    (12.90, 6.36, 16.00, 2.29, 2.45, 2.60, 2.59, 2.59, 2.59, 2.59),
-    (13.05, 7.97, 16.00, 2.25, 2.33, 2.44, 2.53, 2.56, 2.57, 2.57),
-    (13.15, 9.46, 16.00, 2.22, 2.27, 2.32, 2.38, 2.41, 2.41, 2.41),
-)  # fmt: skip
-
-# The stepped inset high on each flank (Q22: the turret mounts), in side view: two strips 1.2 m tall, the upper one
-# further forward, (z from, z to, y bottom, y top). The turret's seat is the middle of the full-height step.
-INSET_STRIPS = ((4.1, 7.35, 8.4, 9.6), (5.8, 8.95, 7.25, 8.45))
-_UP, _LOW = INSET_STRIPS
-INSET_OUTLINE = ((_UP[0], _UP[3]), (_UP[1], _UP[3]), (_UP[1], _LOW[3]), (_LOW[1], _LOW[3]), (_LOW[1], _LOW[2]), (_LOW[0], _LOW[2]),
-                 (_LOW[0], _UP[2]), (_UP[0], _UP[2]))  # fmt: skip
-TURRET_SEAT = (2.04, 8.45, 6.58)  # flank_r on the inset (the maintainer's sheet, 2026-11-03); up +x, outboard
-WINDOW_ROW = (10.9, (4.0, 5.2, 6.4, 7.6, 8.8, 10.0))  # y, window centres z: a row on each flank above the inset
-WINDOW_SIZE = (0.36, 0.5)  # height, length
-EYE = (0.0, 8.5, 6.5)  # inside the bow behind the insets
+EYE = (0.0, 8.5, 6.5)  # inside the bow behind the flank insets
+AXIS = (13.16, 2.09)  # the right nacelle's axis (x, y): the cups, domes and the thrust line
+SPINDLE = (1.70, 0.965, 12.5, 58.0)  # axis y, radius, z from, z to (the reference's rod)
+DRUM = (1.215, 15.35, 17.22)  # radius, z from, z to
+SLEEVE_R = 1.48  # the pods' sleeves: the bore round the spindle the hull's pod-volume test leaves out
+NECK_BAND = (63.4, 65.4)  # z of the band round each neck: two ring levels, so its edges run straight round
 
 
-def bow_half_width(y: float, z: float) -> float:
-    """The blade's half-width at height ``y`` and station ``z`` (0 outside it): the burial and placement rule."""
-    ys = [row[0] for row in BOW_ROWS]
-    if not ys[0] <= y <= ys[-1]:
-        return 0.0
-    k = min(int(np.searchsorted(ys, y, side="right")) - 1, len(ys) - 2)
-    t = (y - ys[k]) / (ys[k + 1] - ys[k])
-    row = (1.0 - t) * np.array(BOW_ROWS[k]) + t * np.array(BOW_ROWS[k + 1])
-    zf, zr, hws = row[1], row[2], row[3:]
-    if not zf <= z <= zr:
-        return 0.0
-    f = (z - zf) / (zr - zf)
-    return float(np.interp(f, (0.0, *BOW_FRACTIONS, 1.0), (0.0, *hws, 0.0)))
+# --- the measured table ---------------------------------------------------------------------------------------------------
+@cache
+def measured() -> dict:
+    """The measured table (``tools/refview/brakiri_bokmai_measure.py``)."""
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
-def _bow_ring(row: Sequence[float]) -> np.ndarray:
-    y, zf, zr = row[:3]
-    right = [(hw, y, zf + f * (zr - zf)) for f, hw in zip(BOW_FRACTIONS, row[3:])]
-    left = [(-x, yy, zz) for x, yy, zz in reversed(right)]
-    return np.array([(0.0, y, zf), *right, (0.0, y, zr), *left])
+MIDDLE_PARTS = ("bow", "crown", "keel", "spine", "pod_body")  # parts on the centre line, built exactly mirror-symmetric
 
 
-def _loft_solid(axis: int, levels: Sequence[float], rings: Sequence[np.ndarray]) -> Solid:
-    """The burial volume of a loft whose convex sections stand across ``axis`` at ``levels``."""
-    others = [i for i in range(3) if i != axis]
-    loft = LoftSolid(axis, tuple(float(v) for v in levels), tuple(np.asarray(r)[:, others] for r in rings))
-    pts = np.concatenate([np.asarray(r) for r in rings])
-    return Solid(lambda p, m: loft.contains(p, m), (pts.min(axis=0), pts.max(axis=0)))
+def rings_of(name: str, full: bool = False) -> list[np.ndarray]:
+    """A frame part's rings, in order: thinned (T94) unless ``full``."""
+    rings = [np.asarray(r["ring"], dtype=float) for r in measured()["parts"][name]]
+    if name in MIDDLE_PARTS:
+        rings = [_symmetric(r) for r in rings]
+    if full:
+        return rings
+    kept = lean(rings, LEAN_TOLS.get(name, LEAN_TOL_M))
+    if name in COLUMN_TOLS:
+        cols = lean_columns(kept, COLUMN_TOLS[name], name in MIDDLE_PARTS)
+        kept = [r[cols] for r in kept]
+    if name != "engine":
+        return kept
+    edges = [r for r in rings if any(abs(float(r[0, 2]) - z) < 1e-6 for z in NECK_BAND)]  # the band's edges stay ring levels
+    return sorted(kept + [r for r in edges if not any(r is k for k in kept)], key=lambda r: float(r[0, 2]))
 
 
+def _symmetric(ring: np.ndarray) -> np.ndarray:
+    """A centre-line ring made exactly mirror-symmetric in x: its starboard half, from its top on the centre line round to its
+    bottom, and that half's mirror (the reference is symmetric to the millimetre; its cuts were read round off-centre points)."""
+    n = len(ring)
+    axis = int(np.argmin(np.ptp(ring, axis=0)))
+    up = 2 if axis == 1 else 1
+    half = _starboard(ring, up)
+    half = _sized(half, n // 2 + 1)
+    return np.concatenate([half, half[-2:0:-1] * FLIP])
+
+
+def _starboard(ring: np.ndarray, up: int) -> np.ndarray:
+    """The ring's run on the x >= 0 side between its top and bottom crossings of the centre line, top first."""
+    n, x = len(ring), ring[:, 0]
+    cuts = []  # (index the run starts after, the crossing point)
+    for i in range(n):
+        j = (i + 1) % n
+        if (x[i] < 0.0) != (x[j] < 0.0):
+            f = x[i] / (x[i] - x[j])
+            cuts.append((i, ring[i] + f * (ring[j] - ring[i])))
+    if len(cuts) < 2:
+        raise ValueError("a centre-line ring does not cross the centre line")
+    top = max(cuts, key=lambda c: c[1][up])
+    bottom = min(cuts, key=lambda c: c[1][up])
+    step = 1 if x[(top[0] + 1) % n] >= 0.0 else -1
+    run, k = [top[1]], (top[0] + 1) % n if step == 1 else top[0]
+    end = bottom[0] if step == 1 else (bottom[0] + 1) % n
+    while True:
+        run.append(ring[k])
+        if k == end:
+            break
+        k = (k + step) % n
+    run.append(bottom[1])
+    run = np.array(run)
+    run[[0, -1], 0] = 0.0
+    run[1:-1, 0] = np.maximum(run[1:-1, 0], 0.0)
+    keep = np.concatenate([[True], np.linalg.norm(np.diff(run, axis=0), axis=1) > 1e-3])
+    keep[-1] = True  # the bottom crossing ends the run, not the point beside it
+    if np.linalg.norm(run[-1] - run[-2]) <= 1e-3 and len(run) > 2:
+        keep[-2] = False
+    return run[keep]
+
+
+def _sized(run: np.ndarray, m: int) -> np.ndarray:
+    """An open run of points brought to ``m`` points: its longest spans split, or the points that bend it least dropped."""
+    run = [np.asarray(p) for p in run]
+    while len(run) < m:
+        k = int(np.argmax([np.linalg.norm(run[i + 1] - run[i]) for i in range(len(run) - 1)]))
+        run.insert(k + 1, 0.5 * (run[k] + run[k + 1]))
+    while len(run) > m:
+        bend = [_off_line(run[i], run[i - 1], run[i + 1]) for i in range(1, len(run) - 1)]
+        run.pop(1 + int(np.argmin(bend)))
+    return np.array(run)
+
+
+def _off_line(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> float:
+    """How far ``p`` stands off the segment from ``a`` to ``b``."""
+    d = b - a
+    t = float(np.clip(np.dot(p - a, d) / max(float(np.dot(d, d)), 1e-12), 0.0, 1.0))
+    return float(np.linalg.norm(p - (a + t * d)))
+
+
+def lean(rings: Sequence[np.ndarray], tol: float) -> list[np.ndarray]:
+    """The rings without those their neighbours predict within ``tol`` (every point, blended by the ring centres' spacing);
+    the most predictable goes first, then the rest are checked again."""
+    keep = list(range(len(rings)))
+    while len(keep) > 2:
+        best, at = tol, -1
+        for i in range(1, len(keep) - 1):
+            a, b, c = rings[keep[i - 1]], rings[keep[i]], rings[keep[i + 1]]
+            span = float(np.linalg.norm(c.mean(axis=0) - a.mean(axis=0)))
+            f = float(np.linalg.norm(b.mean(axis=0) - a.mean(axis=0))) / span if span > 1e-9 else 0.5
+            err = float(np.abs((1.0 - f) * a + f * c - b).max())
+            if err < best:
+                best, at = err, i
+        if at < 0:
+            break
+        keep.pop(at)
+    return [rings[k] for k in keep]
+
+
+def lean_columns(rings: Sequence[np.ndarray], tol: float, mirrored: bool) -> list[int]:
+    """The ring points to keep: those the points either side predict within ``tol`` on every ring go, the most predictable
+    first; a centre-line part drops each point with its mirror twin and keeps its two points on the centre line."""
+    pts = np.stack(rings)
+    n = pts.shape[1]
+    keep = list(range(n))
+    fixed = {0, n // 2} if mirrored else set()
+
+    def error(j: int) -> float:
+        k = keep.index(j)
+        a, b, p = pts[:, keep[k - 1]], pts[:, keep[(k + 1) % len(keep)]], pts[:, j]
+        ab = b - a
+        t = np.clip(np.einsum("ij,ij->i", p - a, ab) / np.maximum(np.einsum("ij,ij->i", ab, ab), 1e-12), 0.0, 1.0)
+        return float(np.linalg.norm(p - (a + t[:, None] * ab), axis=1).max())
+
+    while len(keep) > MIN_RING_POINTS:
+        best, drop = tol, None
+        for j in keep:
+            if j in fixed or (mirrored and j > n // 2):
+                continue
+            group = [j, n - j] if mirrored else [j]
+            err = max(error(g) for g in group)
+            if err <= best:
+                best, drop = err, group
+        if drop is None:
+            break
+        for g in drop:
+            keep.remove(g)
+    return keep
+
+
+def shell_named(name: str) -> tuple[dict, slabs.Shell]:
+    entry = next(e for e in measured()["shells"] if e["name"] == name)
+    return entry, slabs.Shell.of(entry)
+
+
+def shell_box(name: str) -> tuple[np.ndarray, np.ndarray]:
+    box = shell_named(name)[0]["box"]
+    return np.array(box[:3]), np.array(box[3:])
+
+
+def _flat(tris: np.ndarray, material: Material) -> Mesh:
+    """Slab triangles as a flat-shaded mesh, a chart per flat side."""
+    chart, uv = slabs.facet_charts(tris, pack=True)
+    return Mesh(tris.reshape(-1, 3), np.arange(3 * len(tris)).reshape(-1, 3), np.zeros(len(tris), dtype=np.int64), (material,), chart, uv)
+
+
+def slab_mesh(name: str, material: Material, full: bool = False, facing: int | None = None, centred: bool = False) -> Mesh:
+    """A measured shell's skin, thinned unless ``full``; ``facing``: the ship axis a plate or cap faces along, laid on the atlas
+    as one chart seen from there (a rounded shell's facets would be hundreds of charts); ``centred``: built exactly mirror-symmetric
+    about x = 0."""
+    _, shell = shell_named(name)
+    tris = slabs.triangles(shell if full else slabs.lean(shell, LEAN_TOL_M))
+    if centred:  # read off the reference a hair askew: its starboard half and that half's mirror
+        half, cap = slabs.cut(tris, 0, 0.0, math.inf)
+        half = half[~cap]
+        tris = np.concatenate([half, (half * FLIP)[:, ::-1]])
+    if facing is None:
+        return _flat(tris, material)
+    normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    face_on = np.abs(normal[:, facing]) > 0.5 * np.linalg.norm(normal, axis=1)
+    front = tris[face_on]
+    across = [a for a in range(3) if a != facing]
+    plate = Mesh(front.reshape(-1, 3), np.arange(3 * len(front)).reshape(-1, 3), np.zeros(len(front), dtype=np.int64), (material,),
+                 np.zeros(len(front), dtype=np.int64), front[:, :, across])
+    return Mesh.concatenate([plate, _flat(tris[~face_on], material)]) if (~face_on).any() else plate  # its edges: a chart a side, unsmeared
+
+
+def slab_solid(name: str, offset: Sequence[float] = (0.0, 0.0, 0.0)) -> Solid:
+    _, shell = shell_named(name)
+    lo, hi = shell.bounds()
+    off = np.asarray(offset, dtype=float)
+    return Solid(lambda p, m: slabs.contains(shell, np.asarray(p, dtype=float) - off, m), (lo + off, hi + off))
+
+
+# --- helpers ----------------------------------------------------------------------------------------------------------------
 def _box_of(points: np.ndarray, basis: np.ndarray | None = None, name: str = "") -> Collision:
     """The smallest box with the given axes (columns of ``basis``) round some points."""
     b = np.eye(3) if basis is None else np.asarray(basis, dtype=float)
@@ -125,329 +261,264 @@ def _basis_along(direction: Sequence[float]) -> np.ndarray:
     return np.column_stack([x, np.cross(d, x), d])
 
 
-def _boxes_along(rings: Sequence[np.ndarray], spans: Sequence[tuple[int, int]], name: str) -> list[Collision]:
-    """Oriented boxes round runs of a loft's rings, each aligned with its run."""
+def _boxes_along(rings: Sequence[np.ndarray], runs: int, name: str, square: bool = False) -> list[Collision]:
+    """Hit boxes round ``runs`` even runs of a part's rings, each turned along its run (``square``: the ship's axes)."""
+    edges = np.linspace(0, len(rings) - 1, runs + 1).round().astype(int)
     out = []
-    for k, (a, b) in enumerate(spans):
-        pts = np.concatenate([np.asarray(rr) for rr in rings[a : b + 1]])
-        axis = np.asarray(rings[b]).mean(axis=0) - np.asarray(rings[a]).mean(axis=0)
-        out.append(_box_of(pts, _basis_along(axis), f"{name}{k}"))
+    for k, (a, b) in enumerate(zip(edges[:-1], edges[1:], strict=True)):
+        pts = np.concatenate([np.asarray(r) for r in rings[a : b + 1]])
+        basis = None if square else _basis_along(np.asarray(rings[b]).mean(axis=0) - np.asarray(rings[a]).mean(axis=0))
+        out.append(_box_of(pts, basis, f"{name}{k}"))
     return out
 
 
-def bow(style: Style) -> Piece:
-    """The blade, lofted up through its horizontal sections. Anchors: ``eye`` (the cockpit camera), ``prow``."""
-    hull = style.material("hull")
-    rings = [_bow_ring(row) for row in BOW_ROWS]
-    mesh = section_loft(rings, [hull] * len(rings[0]), hull, creases=())
-    solid = _loft_solid(1, [row[0] for row in BOW_ROWS], rings)
-    pts = np.concatenate(rings)
-    low = np.concatenate([r for r, row in zip(rings, BOW_ROWS) if row[0] <= 9.9])
-    high = np.concatenate([r for r, row in zip(rings, BOW_ROWS) if row[0] >= 9.9])
-    collision = [_box_of(low, name="blade"), _box_of(high, name="crown")]
-    prow = pts[np.argmin(pts[:, 2])]
-    return Piece(Part("bow", mesh, {"eye": Anchor(EYE), "prow": Anchor(prow, (0.0, 0.0, -1.0))}, collision, 260_000.0, "bow"), solid)
-
-
-def _on_flank(z: float, y: float, proud: float) -> np.ndarray:
-    return np.array([bow_half_width(y, z) + proud, y, z])
-
-
-def flank_inset(style: Style) -> Piece:
-    """The stepped inset on the right flank, a dark panel on the blade's skin; the turret sits in its middle. Anchors:
-    ``turret`` (the seat, up outboard)."""
-    dark = style.material("hull_dark")
-    verts = np.array([_on_flank(z, y, 0.03) for z, y in INSET_OUTLINE])
-    # The outline's two steps as triangles: the upper strip (points 0, 1, 2, 6, 7) and the lower one (2, 3, 4, 5, 6).
-    faces_arr = np.array([(0, 1, 2), (0, 2, 6), (0, 6, 7), (6, 2, 3), (6, 3, 5), (3, 4, 5)])
-    normals = np.cross(verts[faces_arr[:, 1]] - verts[faces_arr[:, 0]], verts[faces_arr[:, 2]] - verts[faces_arr[:, 0]])
-    faces_arr[normals[:, 0] < 0.0] = faces_arr[normals[:, 0] < 0.0][:, ::-1]  # facing outboard
-    mesh = Mesh(verts, faces_arr, np.zeros(len(faces_arr), dtype=np.int64), (dark,))
-    seat = Anchor(TURRET_SEAT, (1.0, 0.0, 0.0))
-    return Piece(Part("inset_r", mesh, {"turret": seat}, [], 0.0, "bow"), None, RIGHT, fine=0.5)
-
-
-def window_row(style: Style) -> Piece:
-    """A dark strip with a row of small windows on the right flank above the inset."""
-    strip, window = style.material("window_strip"), style.material("window")
-    y, zs = WINDOW_ROW
-    h, length = WINDOW_SIZE
-    meshes = []
-    z0, z1 = zs[0] - 0.5, zs[-1] + 0.5
-    for za, zb in zip(np.linspace(z0, z1, 8)[:-1], np.linspace(z0, z1, 8)[1:]):
-        zc = 0.5 * (za + zb)
-        x = bow_half_width(y, zc)
-        meshes.append(box((0.04, h + 0.24, zb - za), strip, center=(x + 0.01, y, zc)))
-    for zc in zs:
-        x = bow_half_width(y, zc)
-        meshes.append(box((0.04, h, length), window, center=(x + 0.04, y, zc)))
-    return Piece(Part("windows_r", Mesh.concatenate(meshes), {}, [], 0.0, "bow"), None, RIGHT, fine=0.4)
-
-
-# --- the spine ---------------------------------------------------------------------------------------------------------
-# (z, bottom y, top y, half-widths at 3, 12.5, 25, 37.5, 50, 62.5, 75, 87.5 and 97 % of the way up): a rounded section
-# widest near its top, from inside the bow's crown to the fork, where it widens and ends between the struts.
-SPINE_FRACTIONS = (0.03, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 0.97)
-SPINE_ROWS = (
-    (12.0, 9.59, 13.30, 0.91, 1.42, 1.80, 2.08, 2.28, 2.47, 2.59, 2.59, 2.36),
-    (16.0, 9.59, 13.30, 0.91, 1.42, 1.80, 2.08, 2.28, 2.47, 2.59, 2.59, 2.36),
-    (20.0, 9.75, 13.26, 0.91, 1.44, 1.82, 2.10, 2.31, 2.48, 2.60, 2.59, 2.35),
-    (25.0, 9.75, 13.17, 0.91, 1.44, 1.81, 2.10, 2.31, 2.48, 2.59, 2.59, 2.36),
-    (30.0, 9.75, 13.06, 0.97, 1.49, 1.86, 2.14, 2.34, 2.51, 2.63, 2.63, 2.41),
-    (35.0, 9.77, 12.93, 1.13, 1.65, 2.00, 2.27, 2.46, 2.62, 2.74, 2.74, 2.54),
-    (40.0, 9.79, 12.77, 1.54, 2.01, 2.32, 2.57, 2.75, 2.89, 2.99, 2.99, 2.81),
-    (44.0, 9.81, 12.58, 2.18, 2.59, 2.88, 3.08, 3.23, 3.36, 3.44, 3.43, 3.26),
-    (46.0, 9.81, 12.46, 2.62, 3.05, 3.31, 3.52, 3.66, 3.76, 3.83, 3.81, 3.63),
-    (47.0, 9.81, 12.39, 2.97, 3.37, 3.63, 3.82, 3.95, 4.04, 4.09, 4.07, 3.90),
-    (48.0, 9.81, 12.31, 3.31, 3.70, 3.94, 4.14, 4.26, 4.35, 4.39, 4.34, 4.17),
-)  # fmt: skip
-
-
-def _spine_ring(row: Sequence[float]) -> np.ndarray:
-    z, y0, y1 = row[:3]
-    right = [(hw, y0 + f * (y1 - y0), z) for f, hw in zip(SPINE_FRACTIONS, row[3:])]
-    left = [(-x, y, zz) for x, y, zz in reversed(right)]
-    return np.array([(0.0, y0, z), *right, (0.0, y1, z), *left])
-
-
-def spine(style: Style) -> Piece:
-    """The dorsal spine from inside the crown to the fork."""
-    hull = style.material("hull")
-    rings = [_spine_ring(row) for row in SPINE_ROWS]
-    mesh = section_loft(rings, [hull] * len(rings[0]), hull, creases=())
-    solid = _loft_solid(2, [row[0] for row in SPINE_ROWS], rings)
-    collision = [_box_of(np.concatenate(rings[1:6]), name="fore"), _box_of(np.concatenate(rings[5:]), name="fork")]
-    return Piece(Part("spine", mesh, {"top": Anchor((0.0, 13.3, 15.0), (0.0, 1.0, 0.0))}, collision, 160_000.0, "bow"), solid)
-
-
-# --- sweeps ------------------------------------------------------------------------------------------------------------
-def _ellipse(width: float, height: float, points: int, exponent: float) -> np.ndarray:
-    t = 2.0 * math.pi * np.arange(points) / points
-    c, s = np.cos(t), np.sin(t)
-    k = 2.0 / exponent
-    return np.stack([0.5 * width * np.sign(c) * np.abs(c) ** k, 0.5 * height * np.sign(s) * np.abs(s) ** k], axis=1)
-
-
-def sweep_rings(path: Sequence[Sequence[float]], widths: Sequence[float], heights: Sequence[float], exponent: float = 3.0,
-                points: int = 16) -> list[np.ndarray]:  # fmt: skip
-    """Rounded sections along a path: ``widths`` across it horizontally, ``heights`` across it in the vertical plane
-    through it."""
-    p = np.asarray(path, dtype=float)
-    seg = np.diff(p, axis=0)
-    tangents = np.vstack([seg[:1], seg[:-1] + seg[1:], seg[-1:]])
-    rings = []
-    for i, pt in enumerate(p):
-        b = _basis_along(tangents[i])
-        ring2 = _ellipse(widths[i], heights[i], points, exponent)
-        rings.append(pt + ring2[:, :1] * b[:, 0] + ring2[:, 1:] * b[:, 1])
-    return rings
-
-
-# The right lower arm's centre line (x, y, z), from inside the keel out along the measured leading edge (moved half the
-# arm's width inboard) and straight aft, rising, into the joint.
-ARM_PATH = (
-    (1.20, 0.30, 9.80), (2.60, 0.20, 10.79), (3.92, 0.05, 11.81), (5.47, -0.15, 12.83), (6.96, -0.40, 13.82),
-    (8.28, -0.65, 14.79), (9.40, -0.95, 15.73), (10.31, -1.12, 16.66), (10.98, -1.29, 17.55), (11.48, -1.38, 18.45),
-    (11.90, -1.43, 19.38), (12.22, -1.45, 20.29), (12.45, -1.45, 21.22), (12.64, -1.45, 22.14), (12.84, -1.43, 24.07),
-    (12.90, -1.33, 26.01), (12.92, -1.04, 30.01), (12.95, -0.60, 35.00), (12.97, -0.15, 40.00), (12.99, 0.34, 45.00),
-    (13.01, 0.86, 50.00), (13.03, 1.31, 54.01), (13.06, 1.94, 58.01), (13.09, 2.30, 59.50),
-)  # fmt: skip
-ARM_WIDTH, ARM_HEIGHT = 2.0, 1.3
-ARM_ROOT = ((2.6, 1.4), (2.5, 1.4), (2.4, 1.35), (2.3, 1.3), (2.2, 1.3), (2.1, 1.3))  # the first stations, thicker at the keel
-
-
-def lower_arm(style: Style) -> Piece:
-    """The right lower arm, from the keel out and aft to the joint."""
-    hull = style.material("hull")
-    n = len(ARM_PATH)
-    widths = [ARM_ROOT[i][0] if i < len(ARM_ROOT) else ARM_WIDTH for i in range(n)]
-    heights = [ARM_ROOT[i][1] if i < len(ARM_ROOT) else ARM_HEIGHT for i in range(n)]
-    heights[-2:] = [1.8, 2.4]  # thickening into the joint
-    rings = sweep_rings(ARM_PATH, widths, heights)
-    mesh = section_loft(rings, [hull] * len(rings[0]), hull, creases=())
-    collision = _boxes_along(rings, [(0, 6), (6, 13), (13, 17), (17, 20), (20, n - 1)], "run")
-    return Piece(Part("arm_r", mesh, {}, collision, 40_000.0, "arm_r"), None, RIGHT)
-
-
-# The fillet between the keel and the right arm's root, under the spindle's socket: sections across x (x, z front, z
-# rear, y bottom, y top), from inside the keel out to where the arm runs on alone.
-WEB_STATIONS = ((0.5, 9.0, 14.0, -0.2, 1.3), (2.0, 9.3, 14.4, -0.1, 1.3), (3.0, 10.1, 14.9, -0.2, 1.3),
-                (4.0, 10.7, 15.2, -0.3, 1.1), (5.0, 11.4, 15.3, -0.4, 0.9), (6.0, 12.2, 15.4, -0.7, 0.5),
-                (7.0, 13.0, 15.6, -1.0, 0.3))  # fmt: skip
-
-
-def keel_web(style: Style) -> Piece:
-    """The fillet joining the keel to the right arm's root, as the keel flares into the two arms (8.7 m across at
-    z 10.9)."""
-    hull = style.material("hull")
-    rings = []
-    for x, z0, z1, y0, y1 in WEB_STATIONS:
-        e = _ellipse(z1 - z0, y1 - y0, 16, 3.0)
-        rings.append(np.column_stack([np.full(16, x), 0.5 * (y0 + y1) + e[:, 1], 0.5 * (z0 + z1) + e[:, 0]]))
-    mesh = section_loft(rings, [hull] * 16, hull, creases=())
-    solid = _loft_solid(0, [st[0] for st in WEB_STATIONS], rings)
-    return Piece(Part("web_r", mesh, {}, [_box_of(np.concatenate(rings), name="")], 10_000.0, "arm_r"), solid, RIGHT)
-
-
-# The right fork strut's centre line, from the fork to the post's top, and its section (horizontal width, height).
-STRUT_PATH = ((2.0, 11.07, 46.8), (3.36, 11.00, 49.0), (4.61, 10.92, 51.0), (5.93, 10.82, 53.0), (7.36, 10.70, 55.0),
-              (9.08, 10.55, 57.0), (11.20, 10.30, 59.0), (12.60, 10.10, 60.4))  # fmt: skip
-STRUT_SECTION = ((2.4, 2.5), (2.3, 2.35), (2.2, 2.15), (2.2, 1.95), (2.2, 1.8), (2.2, 1.75), (2.1, 1.9), (1.9, 2.0))
-
-
-def fork_strut(style: Style) -> Piece:
-    """The right fork strut from the spine's end out and aft to the post."""
-    hull = style.material("hull")
-    rings = sweep_rings(STRUT_PATH, [w for w, _ in STRUT_SECTION], [h for _, h in STRUT_SECTION])
-    mesh = section_loft(rings, [hull] * len(rings[0]), hull, creases=())
-    collision = _boxes_along(rings, [(0, 3), (3, len(rings) - 1)], "run")
-    return Piece(Part("strut_r", mesh, {}, collision, 20_000.0, "engine_r"), None, RIGHT)
-
-
-POST = (12.9, 60.45, 1.6, 2.5, 3.4, 11.2)  # x, z, width, depth, bottom y, top y
-
-
-def post(style: Style) -> Piece:
-    """The right post from the strut down into the joint."""
-    hull = style.material("hull")
-    x, z, w, d, y0, y1 = POST
-    rings = [np.column_stack([x + e[:, 0], np.full(len(e), y), z + e[:, 1]]) for y in np.linspace(y0, y1, 6)
-             for e in [_ellipse(w, d, 16, 4.0)]]  # fmt: skip
-    mesh = section_loft(rings, [hull] * 16, hull, creases=())
-    solid = _loft_solid(1, np.linspace(y0, y1, 6), rings)
-    return Piece(Part("post_r", mesh, {}, [_box_of(np.concatenate(rings), name="")], 15_000.0, "engine_r"), solid, RIGHT)
-
-
-# --- the joint, neck, nacelle, cup and dome ---------------------------------------------------------------------------
-# Stations (z, centre x, centre y, width, height, exponent) of the right engine run from the arm's joint aft: the joint
-# (with the post's foot), the neck (an upright oval), the nacelle swelling round the fin roots, and the tail closing to
-# the cup's rim. Then the cup's inner wall back to its floor.
-ENGINE_STATIONS = (
-    (59.0, 13.12, 2.20, 2.05, 4.4, 2.6), (60.0, 13.12, 2.10, 2.10, 4.9, 2.6), (61.5, 13.12, 2.10, 2.10, 4.9, 2.6),
-    (62.0, 13.08, 2.15, 2.00, 4.4, 2.4), (63.0, 13.08, 2.15, 1.96, 4.0, 2.4), (63.5, 13.08, 2.15, 1.96, 4.0, 2.4),
-    (65.5, 13.08, 2.15, 2.00, 4.0, 2.4), (66.0, 13.09, 2.16, 2.15, 4.0, 2.4), (67.0, 13.13, 2.15, 2.58, 4.05, 2.4),
-    (68.0, 13.24, 2.13, 3.25, 4.16, 2.4), (68.5, 13.31, 2.10, 3.64, 4.25, 2.5), (69.0, 13.37, 2.09, 3.94, 4.40, 2.5),
-    (69.5, 13.40, 2.10, 4.12, 4.75, 2.3), (70.0, 13.44, 2.05, 4.29, 5.10, 2.3), (71.0, 13.46, 2.02, 4.45, 5.90, 2.3),
-    (72.0, 13.48, 2.00, 4.57, 6.50, 2.3), (74.0, 13.48, 2.00, 4.64, 6.60, 2.3), (76.0, 13.46, 1.95, 4.51, 6.50, 2.3),
-    (77.0, 13.43, 2.05, 4.35, 6.10, 2.3), (78.0, 13.32, 2.08, 3.86, 5.50, 2.3), (78.5, 13.25, 2.09, 3.29, 5.30, 2.4),
-    (78.9, 13.16, 2.09, 2.70, 4.80, 2.3),
-)  # fmt: skip
-CUP = (13.16, 2.09, 2.0, 4.0, 78.9, 76.0)  # axis x, y; opening width, height; rim z, floor z
-NECK_BAND = (63.5, 65.5)
-DOME = (13.16, 2.09, 78.06, 1.70, 2.83, 3.89)  # centre x, y, z; width, height, length
-RETRO = (14.5, 2.09, 67.1)  # on the nacelle's front shoulder, outboard of the neck, firing forward clear of the skin
-
-
-def _engine_ring(st: Sequence[float], points: int = 20) -> np.ndarray:
-    z, cx, cy, w, h, n = st
-    e = _ellipse(w, h, points, n)
-    return np.column_stack([cx + e[:, 0], cy + e[:, 1], np.full(points, z)])
-
-
-def engine(style: Style) -> list[Piece]:
-    """The right joint, neck and nacelle with its open cup (yellow band round the neck), and the engine dome in the cup.
-    Anchors on the nacelle: ``main`` (the cup's mouth, aft), ``retro`` (the front shoulder, forward), ``centre``."""
-    hull, yellow, cup_mat = style.material("hull"), style.material("stripe"), style.material("nozzle")
-    rings = [_engine_ring(st) for st in ENGINE_STATIONS]
-    cx, cy, cw, ch, rim_z, floor_z = CUP
-    e = _ellipse(cw, ch, 20, 2.3)
-    inner = [np.column_stack([cx + e[:, 0], cy + e[:, 1], np.full(20, z)]) for z in (rim_z - 0.05, floor_z)]
-    mesh = section_loft(rings + inner, [hull] * 20, cup_mat, creases=())
-    cent = mesh.face_centroids()
-    in_cup = np.hypot((cent[:, 0] - cx) / (0.5 * cw + 0.05), (cent[:, 1] - cy) / (0.5 * ch + 0.05)) <= 1.0
-    mesh = assign_material_by_predicate(mesh, cup_mat, in_cup & (cent[:, 2] > floor_z - 0.01))
-    band = (cent[:, 2] > NECK_BAND[0]) & (cent[:, 2] < NECK_BAND[1])
-    mesh = assign_material_by_predicate(mesh, yellow, band & ~in_cup)
-    solid = _loft_solid(2, [st[0] for st in ENGINE_STATIONS], rings)
-    collision = [
-        _box_of(np.concatenate(rings[:3]), name="joint"),
-        Collision("capsule", (13.3, 2.1, 0.5 * (60.5 + 80.3)), radius=2.3, height=80.3 - 60.5, name="nacelle"),
-        _box_of(np.concatenate(rings[12:]), name="body"),
-    ]
-    main = Anchor((cx, cy, DOME[2] + 0.5 * DOME[5] + 0.05), (0.0, 0.0, 1.0))  # just behind the dome, so the plume shows
-    retro = Anchor(RETRO, (0.0, 0.0, -1.0))
-    nacelle = Part("nacelle_r", mesh, {"main": main, "retro": retro, "centre": Anchor((cx, cy, 72.0))}, collision, 90_000.0, "engine_r")
-    dx, dy, dz, dw, dh, dl = DOME
-    dome_mesh = ellipsoid_cap((0.5 * dw, 0.5 * dh, 0.5 * dl), -0.5 * dl + 0.02, style.material("engine_dome"), rings=10,
-                              segments=24, axis_up=2).translated((dx, dy, dz))  # fmt: skip
-    dome = Part("dome_r", dome_mesh, {}, [_box_of(dome_mesh.vertices, name="")], 2_000.0, "engine_r")
-    return [Piece(nacelle, solid, RIGHT), Piece(dome, None, RIGHT, fine=0.7)]
-
-
-# --- the fins ----------------------------------------------------------------------------------------------------------
-# (y, leading edge z, trailing edge z, inboard x, outboard x), root (inside the nacelle) to tip, upper and lower.
-UPPER_FIN = (
-    (3.0, 69.50, 78.90, 12.15, 13.75), (5.5, 69.63, 79.30, 12.09, 13.91), (6.0, 69.69, 79.00, 12.15, 13.78),
-    (7.0, 69.78, 78.32, 12.22, 13.64), (8.0, 69.83, 77.61, 12.24, 13.60), (9.0, 69.85, 76.91, 12.26, 13.58),
-    (10.0, 69.85, 76.25, 12.27, 13.57), (11.0, 69.82, 75.64, 12.28, 13.55), (12.0, 69.79, 75.09, 12.31, 13.53),
-    (13.0, 69.75, 74.61, 12.35, 13.48), (14.0, 69.71, 74.24, 12.43, 13.41), (14.5, 69.73, 74.07, 12.50, 13.34),
-    (15.0, 69.93, 73.79, 12.61, 13.23), (15.3, 70.51, 73.21, 12.73, 13.10), (15.45, 71.40, 72.50, 12.86, 12.97),
-)  # fmt: skip
-LOWER_FIN = (
-    (1.0, 69.80, 78.90, 11.95, 14.10), (-1.0, 70.01, 78.75, 11.95, 14.10), (-2.0, 70.36, 78.39, 11.98, 14.00),
-    (-3.0, 70.58, 77.99, 12.04, 13.87), (-4.0, 70.76, 77.60, 12.07, 13.81), (-6.0, 71.03, 76.91, 12.11, 13.75),
-    (-8.0, 71.25, 76.37, 12.16, 13.69), (-10.0, 71.43, 75.95, 12.24, 13.61), (-12.0, 71.59, 75.61, 12.33, 13.51),
-    (-13.0, 71.67, 75.43, 12.38, 13.46), (-14.0, 71.77, 75.21, 12.42, 13.42), (-14.8, 71.94, 74.88, 12.47, 13.36),
-    (-15.2, 72.25, 74.46, 12.57, 13.27), (-15.43, 72.85, 73.80, 12.86, 12.97),
-)  # fmt: skip
-FIN_INSET = (8.2, 12.8, 69.9, 77.0)  # the upper fins' yellow insets: y and z ranges, inside the outline
-FIN_CAP_M = 1.5  # every fin's yellow top (or bottom) 1.5 m
-FIN_STEP_M = 0.5
-
-
-def _fin_ring(y: float, le: float, te: float, x0: float, x1: float) -> np.ndarray:
-    """A chamfered plate section: sharp-ish leading and trailing edges, flat faces between."""
-    c = te - le
-    xm = 0.5 * (x0 + x1)
-    pts = [(xm, le), (x1, le + 0.15 * c), (x1, te - 0.2 * c), (xm, te), (x0, te - 0.2 * c), (x0, le + 0.15 * c)]
-    return np.array([(x, y, z) for x, z in pts])
-
-
-def _fin_rows(table: Sequence[Sequence[float]]) -> list[np.ndarray]:
-    """The table resampled every ``FIN_STEP_M`` so the yellow bands have crisp edges."""
-    ys = [row[0] for row in table]
-    order = np.argsort(ys)
-    ys_sorted = np.array(ys)[order]
-    cols = np.array(table)[order]
-    sample = sorted(set(np.round(np.arange(ys_sorted[0], ys_sorted[-1], FIN_STEP_M), 3)) | set(np.round(ys_sorted, 3)))
-    if ys[0] > ys[-1]:
-        sample = sample[::-1]
-    return [_fin_ring(y, *(np.interp(y, ys_sorted, cols[:, k]) for k in range(1, 5))) for y in sample]
-
-
-def fin(style: Style, upper: bool) -> Piece:
-    """The right upper or lower fin through the nacelle: thin chamfered sections stacked along y, yellow on its top (or
-    bottom) 1.5 m and, on the upper fin, the inset on each face. Anchors: ``tip`` (outwards)."""
-    hull, yellow = style.material("hull"), style.material("stripe")
-    table = UPPER_FIN if upper else LOWER_FIN
-    rings = _fin_rows(table)
-    mesh = section_loft(rings, [hull] * 6, hull, creases=[0, 1, 2, 3, 4, 5])
-    cent = mesh.face_centroids()
-    tip_y = table[-1][0]
-    cap = cent[:, 1] > tip_y - FIN_CAP_M if upper else cent[:, 1] < tip_y + FIN_CAP_M
-    mesh = assign_material_by_predicate(mesh, yellow, cap)
-    if upper:
-        y0, y1, z0, z1 = FIN_INSET
-        te = np.interp(cent[:, 1], [r[0] for r in table], [r[2] for r in table])
-        inset = (cent[:, 1] > y0) & (cent[:, 1] < y1) & (cent[:, 2] > z0 + 0.4) & (cent[:, 2] < np.minimum(z1, te - 0.6))
-        mesh = assign_material_by_predicate(mesh, yellow, inset)
-    levels = [float(r[0, 1]) for r in rings]
+def _axis_solid(axis: int, rings: Sequence[np.ndarray]) -> Solid:
+    """The burial volume of a part read across a ship axis: its rings as (convex) sections at their levels."""
+    others = [i for i in range(3) if i != axis]
+    levels = [float(r[0, axis]) for r in rings]
     if levels[0] > levels[-1]:
-        rings_s, levels_s = rings[::-1], levels[::-1]
-    else:
-        rings_s, levels_s = rings, levels
-    solid = _loft_solid(1, levels_s, rings_s)
-    tip = table[-1]
-    anchor = Anchor((0.5 * (tip[3] + tip[4]), tip[0], 0.5 * (tip[1] + tip[2])), (0.0, 1.0 if upper else -1.0, 0.0))
-    name = "fin_top_r" if upper else "fin_bot_r"
-    collision = _boxes_along(rings, [(0, len(rings) // 2), (len(rings) // 2, len(rings) - 1)], "")
-    return Piece(Part(name, mesh, {"tip": anchor}, collision, 12_000.0, "engine_r"), solid, RIGHT)
+        rings, levels = list(rings)[::-1], levels[::-1]
+    loft = LoftSolid(axis, tuple(levels), tuple(np.asarray(r)[:, others] for r in rings))
+    pts = np.concatenate([np.asarray(r) for r in rings])
+    return Solid(lambda p, m: loft.contains(p, m), (pts.min(axis=0), pts.max(axis=0)))
 
 
-# --- the spindle -------------------------------------------------------------------------------------------------------
-SPINDLE = (1.70, 0.965, 12.5, 58.0)  # axis y, radius, z from, z to
-DRUM = (1.215, 15.35, 17.22)  # radius, z from, z to
-SLEEVE_R = 1.48  # the pods' sleeves: the bore round the spindle the hull's pod-volume test leaves out
+def loft(rings: Sequence[np.ndarray], material: Material) -> Mesh:
+    """A closed loft through rings of equal size, its faces outward whichever way the rings run, smooth but at its hard corners."""
+    rings = aligned(rings)
+    mesh = outward(section_loft(rings, [material] * len(rings[0]), material, creases=()), (len(rings) - 1) * 2 * len(rings[0]))
+    return _hard_corners(mesh.face_subset(mesh.face_areas() > 1e-9))  # a sliver ring's collapsed faces have no side to shade
+
+
+def _hard_corners(mesh: Mesh) -> Mesh:
+    """A loft shaded flat across its hard corners (no box reading as a balloon), smooth along its curves; a corner its faces
+    curve into by small steps is shaded flat too. Charted first, so the split corners keep the loft's few charts."""
+    mesh = _charted(mesh)
+    mesh = bleed.split_hard_corners(mesh)
+    bad = bleed.smoothed_corners(mesh)
+    if not bad.any():
+        return mesh
+    faces, vertices = mesh.faces.copy(), [mesh.vertices]
+    corners = np.argwhere(bad[faces])
+    vertices.append(mesh.vertices[faces[corners[:, 0], corners[:, 1]]])
+    faces[corners[:, 0], corners[:, 1]] = len(mesh.vertices) + np.arange(len(corners))
+    return dataclasses.replace(mesh, vertices=np.concatenate(vertices), faces=faces)
+
+
+def aligned(rings: Sequence[np.ndarray]) -> list[np.ndarray]:
+    """The rings each turned to start where its forerunner does, so a loft through rings read round wandering centres runs
+    straight instead of twisting."""
+    out = [np.asarray(rings[0])]
+    for ring in rings[1:]:
+        ring = np.asarray(ring)
+        shifts = [np.roll(ring, -k, axis=0) for k in range(len(ring))]
+        out.append(min(shifts, key=lambda r: float(np.linalg.norm(r - out[-1], axis=1).sum())))
+    return out
+
+
+def outward(mesh: Mesh, tube: int | None = None) -> Mesh:
+    """A closed mesh with its faces turned outward (the sections read it by its winding). ``tube``: the loft's first faces; its two
+    end caps are turned to agree with them first, where a wandering run of rings fooled the loft's own guess."""
+    if tube is not None:
+        index = np.arange(mesh.face_count)
+        cap = (mesh.face_count - tube) // 2
+        options = [_turned(mesh, ((index >= tube) & (index < tube + cap) & first) | ((index >= tube + cap) & last))
+                   for first in (False, True) for last in (False, True)]  # fmt: skip
+        mesh = min(options, key=lambda m: _clashes(m.vertices, m.faces))
+    t = mesh.vertices[mesh.faces]
+    if np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() >= 0.0:
+        return mesh
+    return _turned(mesh, np.ones(mesh.face_count, dtype=bool))
+
+
+def _clashes(vertices: np.ndarray, faces: np.ndarray) -> int:
+    """How many shared edges two faces run along the same way (a closed surface wound two ways)."""
+    pts = np.unique(np.round(vertices, 6), axis=0, return_inverse=True)[1].reshape(-1)[faces]
+    edges = np.concatenate([pts[:, [0, 1]], pts[:, [1, 2]], pts[:, [2, 0]]])
+    edges = edges[edges[:, 0] != edges[:, 1]]
+    return len(edges) - len(np.unique(edges, axis=0))
+
+
+def _turned(mesh: Mesh, which: np.ndarray) -> Mesh:
+    faces, uv = mesh.faces.copy(), mesh.face_uv.copy()
+    faces[which], uv[which] = faces[which][:, ::-1], uv[which][:, ::-1]
+    return Mesh(mesh.vertices, faces, mesh.face_material, mesh.materials, mesh.face_chart, uv, mesh.vertex_normal)
+
+
+# --- the frame --------------------------------------------------------------------------------------------------------------
+# Each frame part: its piece, its chunk, its side, the ship axis its rings stand across (None: along a centre line), its hit
+# boxes (runs of rings), whether they turn along it, and its mass (kg; the frame's 735 t shared as before).
+FRAME = {
+    "bow": ("bow", "bow", CENTRE, 1, 2, True, 200_000.0),
+    "crown": ("crown", "bow", CENTRE, 2, 2, True, 40_000.0),
+    "keel": ("keel", "bow", CENTRE, 2, 2, True, 20_000.0),
+    "spine": ("spine", "bow", CENTRE, 2, 3, True, 160_000.0),
+    "web": ("web_r", "arm_r", RIGHT, 0, 1, True, 10_000.0),
+    "arm": ("arm_r", "arm_r", RIGHT, None, 6, False, 40_000.0),
+    "strut": ("strut_r", "engine_r", RIGHT, None, 3, False, 20_000.0),
+    "post": ("post_r", "engine_r", RIGHT, 1, 1, True, 15_000.0),
+    "fin_top": ("fin_top_r", "engine_r", RIGHT, 1, 2, True, 12_000.0),
+    "fin_bot": ("fin_bot_r", "engine_r", RIGHT, 1, 2, True, 12_000.0),
+}  # fmt: skip
+
+
+def frame_part(name: str, style: Style, full: bool = False) -> Piece:
+    """One frame part, lofted through its measured rings."""
+    piece_name, chunk, side, axis, runs, square, mass = FRAME[name]
+    hull = style.material("hull")
+    rings, whole = rings_of(name, full), rings_of(name, True)
+    mesh = loft(rings, hull)
+    solid = _axis_solid(axis, whole) if axis is not None else None
+    anchors: dict[str, Anchor] = {}
+    if name == "bow":
+        pts = np.concatenate(whole)
+        anchors = {"eye": Anchor(EYE), "prow": Anchor(pts[np.argmin(pts[:, 2])], (0.0, 0.0, -1.0))}
+    elif name == "spine":
+        top = max(whole, key=lambda r: float(r[:, 1].max()))
+        anchors = {"top": Anchor((0.0, float(top[:, 1].max()), float(top[0, 2])), (0.0, 1.0, 0.0))}
+    elif name in ("fin_top", "fin_bot"):
+        tip = whole[-1] if name == "fin_top" else whole[0]
+        anchors = {"tip": Anchor(tip.mean(axis=0), (0.0, 1.0 if name == "fin_top" else -1.0, 0.0))}
+    return Piece(Part(piece_name, mesh, anchors, _boxes_along(whole, runs, "", square), mass, chunk), solid, side)
+
+
+def engine(style: Style, full: bool = False) -> list[Piece]:
+    """The right joint, neck and nacelle with its open cup (a band round the neck), and the engine dome in the cup. Anchors on the
+    nacelle: ``main`` (just behind the dome, aft), ``retro`` (on the nacelle's front shoulder, forward), ``centre``."""
+    hull, band, cup_mat = style.material("hull"), style.material("stripe"), style.material("nozzle")
+    outer, inner = rings_of("engine", full), rings_of("cup", full)
+    whole = rings_of("engine", True)
+    mesh = outward(section_loft(outer + inner[::-1], [hull] * len(outer[0]), cup_mat, creases=()), (len(outer) + len(inner) - 1) * 2 * len(outer[0]))
+    mesh = _hard_corners(mesh)
+    cent = mesh.face_centroids()
+    rim = float(inner[-1][0, 2])
+    floor = float(inner[0][0, 2])
+    cup = rings_of("cup", True)
+    opening = np.array([[float(np.ptp(r[:, 0])), float(np.ptp(r[:, 1]))] for r in cup]).max(axis=0)
+    in_cup = (np.hypot((cent[:, 0] - AXIS[0]) / (0.5 * opening[0] + 0.05), (cent[:, 1] - AXIS[1]) / (0.5 * opening[1] + 0.05)) <= 1.0) & (
+        cent[:, 2] > floor - 0.01)  # fmt: skip
+    mesh = assign_material_by_predicate(mesh, cup_mat, in_cup)
+    neck = (cent[:, 2] > NECK_BAND[0]) & (cent[:, 2] < NECK_BAND[1])
+    mesh = assign_material_by_predicate(mesh, band, neck & ~in_cup)
+    shell, hollow = _axis_solid(2, whole), _axis_solid(2, rings_of("cup", True))
+    solid = Solid(lambda p, m: shell.test(p, m) & ~hollow.test(p, 0.0), shell.local_bounds)  # the open cup is no part of it
+    body = [r for r in whole if r[0, 2] > 66.0]
+    collision = [
+        _box_of(np.concatenate([r for r in whole if r[0, 2] < 62.5]), name="joint"),
+        Collision("capsule", (AXIS[0], AXIS[1], 0.5 * (60.5 + rim)), radius=2.3, height=rim - 60.5, name="nacelle"),
+        _box_of(np.concatenate(body), name="body"),
+    ]
+    lo, hi = shell_box("dome")
+    main = Anchor((AXIS[0], AXIS[1], float(hi[2]) + 0.05), (0.0, 0.0, 1.0))  # just behind the dome, so the plume shows
+    anchors = {"main": main, "retro": Anchor(retro_port(), (0.0, 0.0, -1.0)), "centre": Anchor((AXIS[0], AXIS[1], 72.0))}
+    nacelle = Part("nacelle_r", mesh, anchors, collision, 90_000.0, "engine_r")
+    dome_mesh = slab_mesh("dome", style.material("engine_dome"), full, facing=2)
+    dome = Part("dome_r", dome_mesh, {}, [_box_of(np.array([lo, hi]), name="")], 2_000.0, "engine_r")
+    return [Piece(nacelle, solid, RIGHT), Piece(dome, None, RIGHT, fine=0.7), hood(style, full), retro_bell(style)]
+
+
+def hood(style: Style, full: bool = False) -> Piece:
+    """The right cup's two aft lips, past where its wall opens outboard; their faces toward the nacelle's axis in the cup's metal."""
+    meshes, solids, whole = [], [], []
+    start = float(rings_of("engine", True)[-1][0, 2])  # the nacelle's last ring, where the cup's wall is last whole
+    for name in ("lip_top", "lip_bot"):
+        rings = rings_of(name, full)
+        mesh = loft([rings[0] - np.array([0.0, 0.0, float(rings[0][0, 2]) - start]), *rings], style.material("hull"))  # no slit
+        cent, normal = mesh.face_centroids(), mesh.face_normals()
+        toward = np.stack([AXIS[0] - cent[:, 0], AXIS[1] - cent[:, 1]], axis=1)
+        inner = np.einsum("ij,ij->i", normal[:, :2], toward) > 0.3 * np.linalg.norm(toward, axis=1)
+        meshes.append(assign_material_by_predicate(mesh, style.material("nozzle"), inner))
+        solids.append(_axis_solid(2, rings_of(name, True)))
+        whole += rings_of(name, True)
+    top, bottom = solids
+    solid = Solid(lambda p, m: top.test(p, m) | bottom.test(p, m), (np.minimum(top.local_bounds[0], bottom.local_bounds[0]),
+                                                                    np.maximum(top.local_bounds[1], bottom.local_bounds[1])))  # fmt: skip
+    collision = [_box_of(np.concatenate(whole), name="")]
+    return Piece(Part("hood_r", Mesh.concatenate(meshes), {}, collision, 3_000.0, "engine_r"), solid, RIGHT)
+
+
+RETRO_RADIUS_M = 0.6
+RETRO_AT = (14.8, 2.09)  # the right retro's axis (x, y): on the nacelle's outboard shoulder, the one spot whose way ahead the arm leaves clear
+RETRO_CLEAR_M = 0.05  # the bell's mouth stands this far ahead of the skin
+RETRO_WALL_M = 0.08
+
+
+def retro_span() -> tuple[float, float]:
+    """Where the right retro's rim first meets the nacelle's front shoulder and where the shoulder takes in all of it (z)."""
+    angles = np.linspace(0.0, 2.0 * np.pi, 16, endpoint=False)
+    x, y = RETRO_AT
+    rim = np.stack([x + RETRO_RADIUS_M * np.cos(angles), y + RETRO_RADIUS_M * np.sin(angles)], axis=1)
+    rings = [r for r in rings_of("engine", True) if r[0, 2] > NECK_BAND[1]]
+    first = [_meets(rings, p) for p in rim]
+    return min(first), max(first)
+
+
+def _meets(rings: Sequence[np.ndarray], point: np.ndarray) -> float:
+    """Where (z), walking aft between the measured rings, the skin first takes in a point (x, y)."""
+    k = next(i for i, r in enumerate(rings) if _covers(r[:, :2], point[None]))
+    a, b = rings[k - 1], rings[k]
+    lo, hi = 0.0, 1.0
+    for _ in range(20):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (lo, mid) if _covers(((1.0 - mid) * a + mid * b)[:, :2], point[None]) else (mid, hi)
+    return float((1.0 - hi) * a[0, 2] + hi * b[0, 2])
+
+
+def retro_port() -> np.ndarray:
+    """The right retro's mouth, just ahead of the skin, firing forward."""
+    return np.array([*RETRO_AT, retro_span()[0] - RETRO_CLEAR_M])
+
+
+def retro_bell(style: Style) -> Piece:
+    """The right retro: a short bell from its mouth back into the sloping shoulder, so its whole rim stands on the hull."""
+    z0, z1 = retro_span()
+    mouth, r, w = z0 - RETRO_CLEAR_M, RETRO_RADIUS_M, RETRO_WALL_M
+    profile = [(mouth + 0.3, 0.0), (mouth + 0.3, r - w), (mouth, r - w), (mouth, r + w), (z1 + 0.2, r + w), (z1 + 0.2, 0.0)]
+    mats = [style.material("nozzle_throat"), style.material("nozzle"), style.material("nozzle"), style.material("nozzle"),
+            style.material("nozzle")]  # fmt: skip
+    mesh = lathe(profile, 20, mats, creases={1, 2, 3, 4}).translated((*RETRO_AT, 0.0))
+    box = Collision("box", (*RETRO_AT, 0.5 * (mouth + z1 + 0.2)), size=(2 * (r + w), 2 * (r + w), z1 + 0.2 - mouth), name="")
+    return Piece(Part("retro_r", mesh, {}, [box], 500.0, "engine_r"), None, RIGHT, fine=0.5)
+
+
+def _covers(ring: np.ndarray, points: np.ndarray) -> bool:
+    """Whether every point lies inside a closed ring (even-odd)."""
+    a, b = ring, np.roll(ring, -1, axis=0)
+    for p in points:
+        on = (a[:, 1] > p[1]) != (b[:, 1] > p[1])
+        u = a[on, 0] + (p[1] - a[on, 1]) / (b[on, 1] - a[on, 1]) * (b[on, 0] - a[on, 0])
+        if not (u > p[0]).sum() % 2:
+            return False
+    return True
+
+
+def flank_inset(style: Style, full: bool = False) -> Piece:
+    """The raised inset high on the right flank of the bow; the turret sits on it (Q22). Anchors: ``turret`` (the seat on its
+    outer face, up outboard)."""
+    lo, hi = shell_box("flank_inset")
+    seat = Anchor(turret_seat(), (1.0, 0.0, 0.0))
+    mesh = slab_mesh("flank_inset", style.material("hull_panel"), full, facing=0)
+    return Piece(Part("inset_r", mesh, {"turret": seat}, [], 0.0, "bow"), slab_solid("flank_inset"), RIGHT, fine=0.5)
+
+
+TURRET_SEAT_YZ = (8.45, 6.58)  # the seat's height and station (the maintainer's sheet, 2026-11-03)
+
+
+def turret_seat() -> tuple[float, float, float]:
+    """The right turret's seat: on the inset's outer face at the approved height and station."""
+    _, shell = shell_named("flank_inset")
+    y, z = TURRET_SEAT_YZ
+    for x in np.arange(3.0, 1.5, -0.005):
+        if slabs.contains(shell, np.array([[x, y, z]]))[0]:
+            return (round(float(x), 3), y, z)
+    raise ValueError("the inset has no face at the seat")
+
+
+def fin_panels(style: Style, full: bool = False) -> list[Piece]:
+    """The two raised panels on each face of the right upper fin."""
+    panel = style.material("hull_panel")
+    return [Piece(Part(f"{name.replace('fin_inset', 'fin_panel')}_r", slab_mesh(name, panel, full, facing=0), {}, [], 400.0, "engine_r"), None, RIGHT,
+                  fine=0.5) for name in ("fin_inset_in", "fin_inset_out")]  # fmt: skip
 
 
 def spindle(style: Style) -> Piece:
@@ -462,68 +533,104 @@ def spindle(style: Style) -> Piece:
     return Piece(Part("spindle", mesh, {}, collision, 30_000.0, "bow"), solid, CENTRE)
 
 
-def assemble(style: Style) -> list[Piece]:
-    """Every centre and right piece of the hull (no pods), authored frame (the asset mirrors the right ones)."""
-    pieces = [bow(style), flank_inset(style), window_row(style), spine(style), spindle(style)]
-    pieces += [keel_web(style), lower_arm(style), fork_strut(style), post(style), *engine(style), fin(style, True), fin(style, False)]
+def assemble(style: Style, full: bool = False) -> list[Piece]:
+    """Every centre and right piece of the hull (no pods), authored frame (the asset mirrors the right ones); ``full``: built
+    from the whole table, the skin the thinned build is checked against."""
+    pieces = [frame_part(name, style, full) for name in FRAME]
+    pieces += [flank_inset(style, full), *engine(style, full), *fin_panels(style, full), spindle(style)]
     names = [p.name for p in pieces]
     if len(names) != len(set(names)):
         raise ValueError("piece names repeat")
-    layouts.dress((p.part for p in pieces), layouts.brakiri())
-    return pieces
+    layouts.dress((p.part for p in pieces), seam_layouts())
+    return _unfought(pieces)
+
+
+def _unfought(pieces: list[Piece]) -> list[Piece]:
+    """The pieces with no two faces z-fighting where the reference's parts share a surface (the smaller one's faces set back)."""
+    both = cv.with_twins(pieces)
+    moved = coplanar.separate_meshes([p.part.mesh for p in both])
+    mesh = {id(p): m if p.side != CENTRE else _mirror_moves(p.part.mesh, m) for p, m in zip(both, moved, strict=True)}
+    return [p if mesh[id(p)] is p.part.mesh else dataclasses.replace(p, part=dataclasses.replace(p.part, mesh=_hard_corners(mesh[id(p)])))
+            for p in pieces]
+
+
+def drawn(pieces: list[Piece]) -> list[Piece]:
+    """The pieces as drawn: the faces another piece buries whole are left out (the cruiser's budget), the corners they joined
+    kept flat; their burial volumes and the pieces the sections are cut from stay whole."""
+    both = cv.with_twins(pieces)
+    out = []
+    for p in pieces:
+        tri = p.part.mesh.vertices[p.part.mesh.faces]
+        hidden = np.zeros(len(tri), dtype=bool)
+        for q in both:
+            if q.name == p.name or q.solid is None:
+                continue
+            deep = q.solid.contains(tri.mean(axis=1), BURIED_FACE_M[0])
+            for k in range(3):
+                deep &= q.solid.contains(tri[:, k], BURIED_FACE_M[1])
+            hidden |= deep
+        out.append(dataclasses.replace(p, part=dataclasses.replace(p.part, mesh=_hard_corners(p.part.mesh.face_subset(~hidden)))) if hidden.any() else p)
+    return out
+
+
+def _charted(mesh: Mesh) -> Mesh:
+    """``mesh`` with the atlas's own charts written in, as it would unwrap it."""
+    chart, uv = mesh.face_chart.copy(), mesh.face_uv.copy()
+    for k, c in enumerate(uv_atlas.charts_of(mesh)):
+        chart[c.faces], uv[c.faces] = k, c.uv_m.reshape(-1, 3, 2)
+    return dataclasses.replace(mesh, face_chart=chart, face_uv=uv)
+
+
+def _mirror_moves(before: Mesh, after: Mesh) -> Mesh:
+    """A centre piece's faces moved off its neighbours on both sides alike: a corner moved on one side moves its mirror too, and
+    every copy of a corner moves with it."""
+    shift = after.vertices - before.vertices
+    if not shift.any():
+        return after
+    spots, at = np.unique(np.round(before.vertices, 4), axis=0, return_inverse=True)
+    at = at.reshape(-1)
+    norm = np.linalg.norm(shift, axis=1)
+    moved = np.zeros_like(spots)
+    best = np.full(len(spots), -1.0)
+    for i in np.argsort(norm):  # the biggest move at a spot wins
+        moved[at[i]], best[at[i]] = shift[i], norm[i]
+    partner = np.array([int(np.argmin(np.abs(spots - p).sum(axis=1))) for p in spots * FLIP])
+    mirrored = moved[partner] * FLIP
+    own, other = best, best[partner]
+    pick = np.where((own > other + 1e-9)[:, None], moved, np.where((other > own + 1e-9)[:, None], mirrored, 0.5 * (moved + mirrored)))
+    return dataclasses.replace(after, vertices=before.vertices + pick[at])
+
+
+def seam_layouts() -> dict:
+    """The Bokmai's seams by piece: the shared layouts, the crown and keel drawn as the bow, the fin panels as their fin."""
+    lay = dict(layouts.brakiri())
+    lay["crown"] = lay["keel"] = lay["bow"]
+    return lay
 
 
 # --- the cargo pod (its own frame: origin at the mount on the spindle's axis, +y up, -z forward) ------------------------
-POD_SIZE = (17.81, 11.74, 13.39)
-# (distance in from an end face, width, height, exponent): the domed ends reach the full section 4 m in.
-POD_STATIONS = ((0.0, 9.15, 3.08, 2.2), (0.05, 9.91, 3.84, 2.4), (0.2, 11.64, 5.57, 2.6), (0.4, 12.61, 6.53, 2.8),
-                (0.7, 13.79, 7.72, 3.0), (1.0, 14.57, 8.50, 3.2), (1.5, 15.62, 9.55, 3.4), (2.0, 16.39, 10.32, 3.6),
-                (2.5, 16.92, 10.85, 3.75), (3.0, 17.34, 11.27, 3.85), (3.5, 17.59, 11.52, 3.95), (4.0, 17.72, 11.65, 4.0),
-                (6.695, 17.81, 11.74, 4.0))  # fmt: skip
-POD_SLEEVE = (1.48, 0.35)  # radius, how far it stands out of each end
-POD_STRAPS = (3.47, 0.49, 0.15)  # x, width, how far proud
-POD_TOP_PLATE = (2.25, 0.25, 4.13)
-POD_SIDE_PLATE = (0.24, 1.84, 3.65)
-POD_RAILS = ((8.32, 4.44), (7.48, 5.28))  # (x, y) of the two rods along each upper corner
-POD_RAIL_R = 0.19
 POD_MASS_KG = 120_000.0
+POD_RAIL_SPAN = 0.5  # the pod's rails run to its end faces and this far short (its couplers stay with the rails' ends)
 
 
-def _pod_ring(st: Sequence[float], z: float, points: int = 32) -> np.ndarray:
-    _d, w, h, n = st
-    e = _ellipse(w, h, points, n)
-    return np.column_stack([e, np.full(points, z)])
-
-
-def pod_rings() -> list[np.ndarray]:
-    half = 0.5 * POD_SIZE[2]
-    front = [_pod_ring(st, -half + st[0]) for st in POD_STATIONS]
-    back = [_pod_ring(st, half - st[0]) for st in reversed(POD_STATIONS[:-1])]
-    return front + back
+def pod_size() -> tuple[float, float, float]:
+    """The pod's body: width, height, length."""
+    pts = np.concatenate(rings_of("pod_body", True))
+    return tuple(float(v) for v in np.ptp(pts, axis=0))
 
 
 def pod_half_height(x: float, z: float) -> float:
-    """The pod's top above its axis at ``x`` and ``z`` (0 outside it)."""
-    half = 0.5 * POD_SIZE[2]
-    d = half - abs(z)
-    if d < 0.0:
+    """The pod body's top above its axis at ``x`` and ``z`` (0 outside it)."""
+    rings = rings_of("pod_body", True)
+    zs = [float(r[0, 2]) for r in rings]
+    if not zs[0] <= z <= zs[-1]:
         return 0.0
-    ds = [st[0] for st in POD_STATIONS]
-    w, h, n = (float(np.interp(d, ds, [st[k] for st in POD_STATIONS])) for k in (1, 2, 3))
-    u = abs(x) / (0.5 * w)
-    return 0.0 if u >= 1.0 else 0.5 * h * (1.0 - u**n) ** (1.0 / n)
-
-
-def _strap_loop(x: float, proud: float) -> np.ndarray:
-    """The strap's path in the plane at ``x``: over the top, down the aft end, under the bottom and up the front."""
-    half = 0.5 * POD_SIZE[2]
-    zs = np.linspace(-half + 0.02, half - 0.02, 27)
-    top = [(x, pod_half_height(x, z) + proud, z) for z in zs]
-    bottom = [(x, -pod_half_height(x, z) - proud, z) for z in zs[::-1]]
-    end = pod_half_height(x, half - 0.02)
-    aft = [(x, y, half + proud) for y in np.linspace(end, -end, 5)[1:-1]]
-    fore = [(x, y, -half - proud) for y in np.linspace(-end, end, 5)[1:-1]]
-    return np.array(top + aft + bottom + fore + top[:1])
+    k = min(int(np.searchsorted(zs, z, side="right")) - 1, len(zs) - 2)
+    f = (z - zs[k]) / (zs[k + 1] - zs[k])
+    ring = (1.0 - f) * rings[k] + f * rings[k + 1]
+    top = ring[ring[:, 1] > 0.0]
+    order = np.argsort(top[:, 0])
+    return float(np.interp(x, top[order, 0], top[order, 1], left=0.0, right=0.0))
 
 
 @dataclass(frozen=True)
@@ -532,44 +639,38 @@ class PodModel:
     solids: tuple[Solid, ...]
 
 
-def cargo_pod(style: Style) -> PodModel:
-    """The cargo pod in its own frame: a rounded box with domed ends, its sleeve round the spindle, two yellow straps,
-    a top plate with two blocks, a plate on each side, saddles on the upper corners and the corner rails."""
-    pod, dark, hull, yellow, hazard = (style.material(k) for k in ("pod", "hull_dark", "hull", "stripe", "hazard"))
-    rings = pod_rings()
-    body = section_loft(rings, [pod] * len(rings[0]), pod, creases=())
-    half = 0.5 * POD_SIZE[2]
-    sr, out = POD_SLEEVE
-    sleeve = lathe([(-half - out, SPINDLE[1]), (-half - out, sr), (half + out, sr), (half + out, SPINDLE[1])], 24, dark,
-                   creases={1, 2})  # fmt: skip
-    meshes = [body, sleeve]
-    sx, sw, proud = POD_STRAPS
-    for x in (sx, -sx):
-        loop = _strap_loop(x, 0.5 * proud)  # half buried, ``proud`` standing out
-        meshes.append(sweep_rect(loop, (1.0, 0.0, 0.0), np.full(len(loop), sw), np.full(len(loop), proud + 0.12), yellow))
-    pw, ph, pl = POD_TOP_PLATE
-    top = pod_half_height(0.0, 0.0)
-    trim = style.material("frame_plain")  # the frame's green without the pod's panel grid
-    meshes.append(box((pw, ph + 0.1, pl), trim, center=(0.0, top + 0.5 * ph - 0.05, 0.0)))
-    for z in (-0.9, 0.9):
-        meshes.append(box((0.7, 0.3, 0.8), dark, center=(0.0, top + ph + 0.1, z)))
-    tw, th, tl = POD_SIDE_PLATE
-    for x in (1.0, -1.0):
-        meshes.append(box((tw + 0.1, th, tl), hazard, center=(x * (0.5 * POD_SIZE[0] + 0.5 * tw - 0.05), 0.0, 0.0)))
-    for (rx, ry), sgn in ((POD_RAILS[0], 1.0), (POD_RAILS[1], 1.0), (POD_RAILS[0], -1.0), (POD_RAILS[1], -1.0)):
-        rod = lathe([(-half, 0.0), (-half, POD_RAIL_R), (half, POD_RAIL_R), (half, 0.0)], 10, dark, creases={1, 2})
-        meshes.append(rod.translated((sgn * rx, ry, 0.0)))
-    for sgn in (1.0, -1.0):
-        cx, cy = 0.5 * (POD_RAILS[0][0] + POD_RAILS[1][0]), 0.5 * (POD_RAILS[0][1] + POD_RAILS[1][1])
-        saddle = ellipsoid_cap((0.75, 0.75, 1.45), -0.74, trim, rings=6, segments=16, axis_up=1)
-        meshes.append(saddle.translated((sgn * cx, cy, 0.0)))
+def _rail(name: str, half: float) -> np.ndarray:
+    """A corner rail of the pod's (it runs on across the three pods in the reference), cut to the pod's length."""
+    _, shell = shell_named(name)
+    return slabs.cut(slabs.triangles(shell), 2, -half + POD_RAIL_SPAN, half - POD_RAIL_SPAN)[0]
+
+
+def cargo_pod(style: Style, full: bool = False) -> PodModel:
+    """The cargo pod in its own frame, every part measured: the rounded body with its domed ends, its sleeve round the spindle,
+    two straps round it, a top plate with two saddles, a plate with two lugs on each side and the corner rails. The body is the
+    pale ``pod`` paint, everything on it the darker ``pod_plate`` olive."""
+    pod, trim = style.material("pod"), style.material("pod_plate")
+    body_rings = rings_of("pod_body", full)
+    meshes = [loft(body_rings, pod), slab_mesh("pod_sleeve", trim, full, centred=True)]
+    strap = slab_mesh("pod_strap", trim, full)
+    side = Mesh.concatenate([slab_mesh(name, trim, full, facing=0) for name in ("pod_side", "pod_lug_low", "pod_lug_high")])
+    meshes += [strap, _mirrored(strap), side, _mirrored(side), slab_mesh("pod_top", trim, full, facing=1)]
+    meshes += [slab_mesh("pod_saddle_fwd", trim, full, facing=1), slab_mesh("pod_saddle_aft", trim, full, facing=1)]
+    half = 0.5 * pod_size()[2]
+    for name in ("rail_out", "rail_in"):
+        rail = _flat(_rail(name, half), trim)
+        meshes += [rail, _mirrored(rail)]
     mesh = Mesh.concatenate(meshes)
-    body_solid = _loft_solid(2, [float(r[0, 2]) for r in rings], rings)
-    sleeve_solid = lathe_solid([(-half - out, sr), (half + out, sr)])
+    body_solid = _axis_solid(2, rings_of("pod_body", True))
+    sleeve_solid = lathe_solid([(-half - 0.35, SLEEVE_R), (half + 0.35, SLEEVE_R)])
     lo, hi = mesh.bounds()
     collision = [Collision("box", 0.5 * (lo + hi), size=tuple(hi - lo), name="body")]
     anchors = {"mount": Anchor((0.0, 0.0, 0.0), (0.0, 1.0, 0.0))}
     return PodModel(Part("pod", mesh, anchors, collision, POD_MASS_KG, "pod"), (body_solid, sleeve_solid))
+
+
+def _mirrored(mesh: Mesh) -> Mesh:
+    return mesh.mirrored("x")
 
 
 # --- the turret (its own frame: pivot at the origin on the mount, +y up, barrels along -z) -------------------------------
@@ -621,21 +722,5 @@ def brakiri_turret(spec: BrakiriTurretSpec, style: Style) -> Part:
     return Part("turret", Mesh.concatenate(meshes), anchors=anchors, mass_kg=spec.mass_kg)
 
 
-__all__ = [
-    "BOW_ROWS",
-    "BrakiriTurretSpec",
-    "ENGINE_STATIONS",
-    "EYE",
-    "INSET_OUTLINE",
-    "INSET_STRIPS",
-    "POD_SIZE",
-    "PodModel",
-    "SLEEVE_R",
-    "SPINDLE",
-    "TURRET_SEAT",
-    "assemble",
-    "bow_half_width",
-    "brakiri_turret",
-    "cargo_pod",
-    "pod_half_height",
-]
+__all__ = ["AXIS", "EYE", "FRAME", "SLEEVE_R", "SPINDLE", "BrakiriTurretSpec", "PodModel", "assemble", "brakiri_turret", "cargo_pod",
+           "engine", "measured", "pod_half_height", "pod_size", "retro_port", "retro_span", "rings_of", "turret_seat"]

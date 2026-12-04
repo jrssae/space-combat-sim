@@ -149,8 +149,6 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 		var farthest_m: float = 0.0
 		var watched_other: int = 0
 		var squares: int = 0
-		var line_up_shots: int = 0
-		var first_nose_deg: float = -1.0
 		for i: int in 90 * 60:
 			await _ticks(1)
 			var active: bool = gate.vortex.is_active()
@@ -164,13 +162,7 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 			var state: GateJump.State = main.gates.jump.state
 			if main.camera_rig.is_playing_shot() and main.overlay.bracket().is_shown():
 				squares += 1
-			# Q135: the line-up and the run-in's turn are the pilot's free look; the shots start on the straight final run.
-			if state == GateJump.State.LINE_UP and main.camera_rig.is_playing_shot():
-				line_up_shots += 1
-			if state == GateJump.State.RUN_IN and main.camera_rig.is_playing_shot() and first_nose_deg < 0.0:
-				first_nose_deg = rad_to_deg((-main.ship.global_basis.z).angle_to(axis))
-			var filmed: bool = state == GateJump.State.CLEARING or (state == GateJump.State.RUN_IN and main.gates.shot_eta_s >= 0.0)
-			if main.ship.visible and filmed:
+			if main.ship.visible and (state == GateJump.State.RUN_IN or state == GateJump.State.CLEARING):
 				var cam: Camera3D = main.camera_rig.active_camera()
 				var to_ship: Vector3 = main.ship.get_global_transform_interpolated().origin - cam.global_position
 				if cam != main.camera_rig.cinematic_camera or main.gates._actor_pose("player") != main.ship.get_global_transform_interpolated():
@@ -191,8 +183,6 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 		assert_eq(arrivals, 1, "%s: the blue vortex opened once" % label)
 		assert_eq(gate.vortex.openings - openings_before, 2, "%s: two openings in all" % label)
 		assert_eq(watched_other, 0, "%s: the cinematic camera follows the player's own ship every tick" % label)
-		assert_eq(line_up_shots, 0, "%s: no shot while it lines up (Q135)" % label)
-		assert_between(first_nose_deg, 0.0, GateAutopilot.FINAL_RUN_DEG + 1.0, "%s: the shots start with its nose on the axis" % label)
 		assert_lt(farthest_m, 800.0, "%s: a trailing camera stays by the ship (the wide trail is at most about 710 m back)" % label)
 		var opening: String = main.gates.shots.sequence()[0]
 		assert_false(not openings.is_empty() and openings[openings.size() - 1] == opening, "%s: not the last jump's opening (M8-T29)" % label)

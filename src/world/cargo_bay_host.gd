@@ -332,8 +332,7 @@ func _step_visit(s: Station, delta: float) -> void:
 				complete()
 
 
-# The station's cargo pods come for the ship's cargo, as for a traffic freighter of its hull; a hull without cargo blocks of its
-# own (the Bokmai) waits out the time alone.
+# The station's cargo pods come for the ship's cargo, as for a traffic freighter of its hull (the Bokmai's pods too, M10-T97).
 func _start_work(s: Station) -> void:
 	visit.enter(CargoVisit.State.WORK)
 	_pods_done = false

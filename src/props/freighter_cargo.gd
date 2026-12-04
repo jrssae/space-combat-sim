@@ -8,6 +8,8 @@ extends Node3D
 ## The job is `finished` as its last block is on the hull or in the bay (M10-T101): the crew still out fly home on their own.
 ## Only the blocks named are carried (the rest stay as they are: a partly loaded ship, Q131), and an `abort` keeps the blocks
 ## already carried while a block in a pod's grip goes back where it came from (`returned` once all are back; nothing finishes).
+## A hull with removable pods (`CargoPods`, the Bokmai) keeps its hull drawn: its pods are the blocks, each sliding off its spindle
+## before the cargo pods take it (M10-T97, Q131), and its look and mass follow `CargoPods.set_count` when the work is done.
 ##
 ## Ambient: the pods have no body, target or row, and the freighter's mass and hit volumes stay as they were. A few nodes for a
 ## few minutes, so this is GDScript (`CLAUDE.md`'s split). Runs after the cargo pods each tick, so a block and its pods move together.
@@ -49,7 +51,8 @@ static func is_cargo(chunk_name: String) -> bool:
 	return chunk_name.begins_with("pod") or chunk_name.begins_with("tank")
 
 
-## The freighter's break-up chunks as boxes in its own frame, `{name, box, mesh, offset}` (only those with a mesh).
+## The freighter's break-up chunks as boxes in its own frame, `{name, box, mesh, offset}` (only those with a mesh), then any
+## removable pods, each with the way it slides off its spindle and how far (`slide`, `slide_m`).
 static func chunk_boxes(freighter: Ship) -> Array[Dictionary]:
 	return chunk_boxes_of(freighter.spec.asset_id, freighter.get_hardpoints())
 
@@ -69,6 +72,25 @@ static func chunk_boxes_of(asset_id: String, hardpoints: Hardpoints = null) -> A
 		var offset: Vector3 = entry.get("offset", Vector3.ZERO)
 		var box: AABB = mesh.get_aabb()
 		out.append({"name": String(entry.get("name", "")), "box": AABB(box.position + offset, box.size), "mesh": mesh, "offset": offset})
+	out.append_array(_pod_boxes(asset_id, dir, hardpoints))
+	return out
+
+
+# A hull's removable pods as cargo blocks, innermost first: each mount's pod model where it sits (mounts are upright, so the offset
+# places it) and how it comes off its spindle.
+static func _pod_boxes(asset_id: String, dir: String, hardpoints: Hardpoints) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if hardpoints.cargo_pods.is_empty():
+		return out
+	var file: String = String((MeshAssets.read_manifest(asset_id).get("pod", {}).get("mesh", {}) as Dictionary).get("file", ""))
+	var mesh: Mesh = MeshAssets.chunk_mesh(dir, file) if not file.is_empty() else null
+	if mesh == null:
+		return out
+	for mount: Dictionary in hardpoints.cargo_pods.slice(0, CargoPods.MAX_PODS):
+		var offset: Vector3 = mount["position"]
+		var box: AABB = (mount["transform"] as Transform3D) * mesh.get_aabb()
+		out.append({"name": String(mount["name"]), "box": box, "mesh": mesh, "offset": offset, "slide": mount["slide"],
+				"slide_m": float(mount["slide_m"])})
 	return out
 
 
@@ -82,6 +104,8 @@ static func cargo_names(freighter: Node) -> PackedStringArray:
 		var chunk_name: String = String(entry.get("name", ""))
 		if is_cargo(chunk_name) and entry.has("mesh"):
 			out.append(chunk_name)
+	for mount: Dictionary in hardpoints.cargo_pods.slice(0, CargoPods.MAX_PODS):
+		out.append(String(mount["name"]))
 	return out
 
 
@@ -100,7 +124,10 @@ static func attach_blocks(freighter: Ship, on: PackedStringArray, p_loading: boo
 	cargo.loading = p_loading
 	cargo.on_at_start = on.duplicate()
 	cargo.process_physics_priority = PRIORITY
+	var pods: CargoPods = CargoPods.of(freighter)
 	for entry: Dictionary in chunk_boxes(freighter):
+		if pods != null and not is_cargo(String(entry["name"])):
+			continue  # the hull stays drawn: no stand-ins
 		var instance := MeshInstance3D.new()
 		instance.name = String(entry["name"]).to_pascal_case()
 		instance.mesh = entry["mesh"]
@@ -117,7 +144,10 @@ static func attach_blocks(freighter: Ship, on: PackedStringArray, p_loading: boo
 		cargo.free()
 		return null
 	freighter.add_child(cargo)
-	freighter.hull.visible = false
+	if pods != null:
+		pods.set_drawn(false)
+	else:
+		freighter.hull.visible = false
 	return cargo
 
 
@@ -132,6 +162,10 @@ static func show_blocks(ship: Ship, on: PackedStringArray) -> void:
 	for child: Node in ship.get_children():
 		if child is FreighterCargo and not (child as FreighterCargo).restored:
 			(child as FreighterCargo).restore()
+	var pods: CargoPods = CargoPods.of(ship)
+	if pods != null:
+		pods.set_count(_mounted(pods, on))
+		return
 	var all: PackedStringArray = cargo_names(ship)
 	for block: String in all:
 		if not on.has(block):
@@ -300,7 +334,7 @@ func _process(_delta: float) -> void:
 		return
 	# The ship's own LOD switch shows the hull again when it comes back from a far dot: the stand-ins follow it.
 	var far: bool = ship.is_far_dot()
-	ship.hull.visible = false
+	ship.hull.visible = CargoPods.of(ship) != null and not far
 	for part: MeshInstance3D in _riding:
 		part.visible = not far
 	for entry: Dictionary in _pods.values():
@@ -318,8 +352,26 @@ func restore() -> void:
 			node.queue_free()
 	if is_instance_valid(ship):
 		ship.hull.visible = not ship.is_far_dot()
+		var pods: CargoPods = CargoPods.of(ship)
+		if pods != null:
+			var on := PackedStringArray()
+			for block: String in _pods.keys():
+				if bool(_pods[block]["aboard"]):
+					on.append(block)
+			pods.set_count(_mounted(pods, on))
+			pods.set_drawn(true)
 	restored = true
 	queue_free()
+
+
+# How many of a pod hull's mounts the blocks named fill: first in, last out keeps them the innermost.
+static func _mounted(pods: CargoPods, on: PackedStringArray) -> int:
+	var n: int = 0
+	for mount: String in pods.mount_names():
+		if not on.has(mount):
+			break
+		n += 1
+	return n
 
 
 # Takes the crew off the fleet, or (`send_home`, the job done) lets those still out fly home first.

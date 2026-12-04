@@ -7,8 +7,7 @@ extends Node
 ##   whatever speed it had. Behind the doors the ship leaves play (hidden, sheltered, touching nothing), `DockRepair`'s clock runs
 ##   (an AI wingman's, a fixed time; the player does not wait), the hull, the guns' charge and the tank are restored, and it
 ##   launches from a Cobra bay through `LaunchDirector` (its exterior shots, M8-T03; its skip, its hand-off). The cinematic's skip jumps a
-##   stage ahead: to the bay and its launch, then to the hand-off. The shots film only the lane and the bay (Q135): the way to the
-##   lane, and the way out once the stern is out of the mouth, are the pilot's free look (M10-T110).
+##   stage ahead: to the bay and its launch, then to the hand-off.
 ## - **By hull** (M10-T100, Q122; `DockingBayFit`): only Starfuries and Thunderbolts relaunch from a Cobra bay; any other hull that
 ##   docks flies back out of the docking bay (`UNDOCK`, `DockingBayLaunch`), and a hull too big for the bay is refused. Free flight
 ##   starts there too: `launch_player_from_bay` for a hull that fits, `place_player_outside` off the docking sphere for one that
@@ -305,6 +304,8 @@ func start_player(why: StringName = DockVisit.WHY_HOLD) -> String:
 	_entries.append(entry)
 	_started += 1
 	_player_pose = null
+	shots.usable = _take_clear
+	shots.begin(&"approach", _play_shot, roundi(SimClock.now() * 10.0))
 	_break_wing_off()
 	_say("%s: DOCKING, AUTOPILOT ENGAGED" % Station.DOCKING_BAY_NAME)
 	return ""
@@ -632,9 +633,7 @@ func _step_player_visit(entry: Dictionary, s: Station, delta: float) -> void:
 				_dock_now(entry)
 			elif _in_corridor(ship, s, local) and not _bay_taken(entry):
 				visit.enter(DockVisit.State.LANE)
-				_lane_shots()
-			else:
-				_end_shots_when_held()  # pushed off the lane: the pilot's free look until it is back on it
+				shots.to_stage(&"lane", _play_shot)
 		DockVisit.State.LANE:
 			_fly_in(entry, s, local)
 			var along: float = (local - plan.mouth).dot(_axis())
@@ -950,29 +949,14 @@ func _step_undock(entry: Dictionary, s: Station, local: Vector3) -> void:
 			lock.doors.release(entry["key"])
 			entry["past_doors"] = true
 	_fold_player(entry, along)
-	# The departure's shots follow the ship out (Q124): the void and the doors, the tunnel and the mouth; once its stern is out of
-	# the mouth the pilot's free look has the way out until the hand-over (Q135).
+	# The departure's shots follow the ship out (Q124): the void and the doors, the tunnel and the mouth, then the sphere behind
+	# it until the hand-over gives the pilot the camera back.
 	if not DockingBayLaunch.in_mouth(along, reach.y):
-		_end_shots_when_held()
+		_depart_stage(&"away")
 	elif lock != null and lock.depth_of(local) < 0.0:
 		_depart_stage(&"exit")
 	if DockingBayLaunch.released(along) or visit.state_s > timeout_s:
 		_undock_done(entry, visit.state_s > timeout_s)
-
-
-# The lane's shots: the docking's cinematic starts as the ship takes the lane (Q135), from the pilot's free look.
-func _lane_shots() -> void:
-	if shots.is_running():
-		shots.to_stage(&"lane", _play_shot)
-	else:
-		shots.usable = _take_clear
-		shots.begin(&"lane", _play_shot, roundi(SimClock.now() * 10.0))
-
-
-# Hands the camera back to the pilot's free look (Q135) once the take on screen has had its second, so none flashes by.
-func _end_shots_when_held() -> void:
-	if shots.is_running() and shots.take_held():
-		stop_shots()
 
 
 # The departure's shots in `stage`, begun anew when a skip has stopped them.

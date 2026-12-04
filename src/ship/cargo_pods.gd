@@ -13,6 +13,8 @@ const MAX_PODS: int = 3
 
 ## Pods mounted now.
 var count: int = 0
+## Whether the mounted pods are drawn here (the station's cargo pods draw their own while they carry them, `FreighterCargo`).
+var drawn: bool = true
 ## The pod's mass, kg (the manifest's `pod.mass_kg`).
 var pod_mass_kg: float = 0.0
 
@@ -68,13 +70,28 @@ func set_count(n: int) -> void:
 	count = _mounts.size() if n < 0 else clampi(n, 0, _mounts.size())
 	for i: int in _mounts.size():
 		var on: bool = i < count
-		_meshes[i].visible = on
+		_meshes[i].visible = on and drawn
 		for owner_id: int in _owners[i]:
 			_ship.shape_owner_set_disabled(owner_id, not on)
 	_apply_mass()
 	_apply_hit_volumes()
 	if _ship.is_inside_tree():
 		ContactScan.touch(_ship)  # the core reads the hull's new bounding radius at its next sync
+
+
+## Shows or hides the mounted pods' meshes alone (mass and hit volumes stay): the cargo pods' work draws the blocks it carries.
+func set_drawn(on: bool) -> void:
+	drawn = on
+	for i: int in _mounts.size():
+		_meshes[i].visible = i < count and drawn
+
+
+## The mounts' names, innermost first (the order `set_count` fills them in).
+func mount_names() -> PackedStringArray:
+	var out := PackedStringArray()
+	for mount: Dictionary in _mounts:
+		out.append(String(mount["name"]))
+	return out
 
 
 ## The hull's hit volumes with the mounted pods' (ship frame).

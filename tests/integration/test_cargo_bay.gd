@@ -240,23 +240,40 @@ func test_an_abort_early_in_the_pods_work_sends_them_home_with_nothing_changed()
 	assert_true(main.cargo_bay.abort().is_empty())
 
 
-func test_the_bokmai_waits_out_the_traffics_time_alone() -> void:
+func test_a_bokmai_has_its_pods_taken_off_and_put_back_by_the_cargo_pods_first_in_last_out() -> void:
 	if not await _start(&"brakiri_bokmai"):
 		return
-	await _park()
-	assert_true(main.cargo_bay.offered(), "the Bokmai is a cargo vessel")
-	assert_true(_run("cargo time 0").ok)
-	await _ticks(1)
-	assert_almost_eq(main.cargo_bay.hold_s(), CargoLoadTime.of(&"brakiri_bokmai", false), 1e-3, "an unload: the traffic's own")
-	assert_string_contains(main.interactions.prompt_line(), "UNLOAD CARGO (", "it came loaded; the prompt says how long")
-	assert_true(_run("cargo time %f" % SHORT_S).ok)
-	var pods_before: int = main.far_props.station.cargo_pods.pods.size()
-	await _start_hold()
-	assert_true(await _until(func() -> bool: return _state() == "work", 600))
-	assert_eq(main.far_props.station.cargo_pods.pods.size(), pods_before, "no cargo blocks: no pods")
-	assert_true(await _until(func() -> bool: return main.cargo_bay.visit == null, roundi((SHORT_S + 2.0) / DT)))
-	assert_false(main.cargo_bay.is_loaded())
-	assert_eq(String(DebugConsole.registry.read("cargo.call")["value"]), "cargo_bay")
+	var pods: CargoPods = CargoPods.of(main.ship)
+	assert_eq(pods.count, CargoPods.MAX_PODS, "it sets out with its three pods")
+	var fleet: CargoPodFleet = main.far_props.station.cargo_pods
+	var pods_before: int = fleet.pods.size()
+	await _start_real_visit()
+	var host: CargoBayHost = main.cargo_bay
+	assert_almost_eq(host.visit.work_s, CargoLoadTime.of(&"brakiri_bokmai", false), 1e-3, "its own pods' time")
+	assert_gt(fleet.pods.size(), pods_before, "the station's cargo pods come for its pods")
+	var order: Array[String] = []
+	var cargo: FreighterCargo = main.ship.get_node(NodePath(FreighterCargo.NODE_NAME))
+	cargo.pod_done.connect(func(pod_name: String) -> void: order.append(pod_name))
+	assert_true(main.ship.hull.visible, "the hull stays drawn: only its pods are carried")
+	assert_false(pods.drawn, "the pods carried draw themselves")
+	assert_true(await _until(func() -> bool: return host.visit == null, roundi((host.visit.work_s + 120.0) / DT)), "unloaded")
+	assert_eq(order, ["pod_aft", "pod_mid", "pod_fwd"], "the outermost first")
+	assert_false(host.is_loaded())
+	assert_eq([pods.count, pods.drawn], [0, true], "no pod mounted")
+	assert_almost_eq(main.ship.mass, main.ship.spec.mass, 1.0, "nor its mass")
+	assert_true(await _pods_home(pods_before), "the cargo pods went home")
+	# The load: the innermost goes on first.
+	order.clear()
+	assert_true(_run("cargo start").ok)
+	assert_true(await _until(func() -> bool: return _state() == "work", roundi(120.0 / DT * SPEED_UP)), "the pods' work starts")
+	assert_true(host.visit.loading, "an empty Bokmai loads")
+	cargo = main.ship.get_node(NodePath(FreighterCargo.NODE_NAME))
+	cargo.pod_done.connect(func(pod_name: String) -> void: order.append(pod_name))
+	assert_true(await _until(func() -> bool: return host.visit == null, roundi((host.visit.work_s + 120.0) / DT)), "loaded")
+	assert_eq(order, ["pod_fwd", "pod_mid", "pod_aft"], "the innermost first")
+	assert_true(host.is_loaded())
+	assert_eq([pods.count, pods.drawn], [CargoPods.MAX_PODS, true], "all three mounted and drawn again")
+	assert_almost_eq(main.ship.mass, main.ship.spec.mass + 3.0 * pods.pod_mass_kg, 1.0, "with their mass")
 
 
 func test_a_hull_that_is_not_a_cargo_vessel_gets_no_prompt() -> void:

@@ -1,9 +1,8 @@
 extends GutTest
 ## A gate jump asked at speed (M8-T18, D84, AC14) on the real main scene: the ship flies at the gate on its axis, is offered the
 ## jump at the speed-scaled reach, holds X, and the autopilot takes it as it comes: line-up (an overshoot and a turn back when it is
-## too fast to stop), the run-in, the departure shots from its straight final run (Q135) timed from the predicted arrival at the
-## mouth, out through the orange vortex and back through the blue one. Far from the gate sim time is sped up with
-## `Engine.time_scale`; near it the step is the game's.
+## too fast to stop), the run-in, the departure shot timed from the predicted arrival at the mouth, out through the orange vortex
+## and back through the blue one. Far from the gate sim time is sped up with `Engine.time_scale`; near it the step is the game's.
 
 const SPEED_UP: float = 8.0
 ## Beyond this from the gate the sped-up step is safe: nothing to hit, nothing timed.
@@ -92,7 +91,6 @@ func _jump_at(speed: float) -> void:
 	var eta: float = -1.0
 	var crossed_s: float = -1.0
 	var first_shot: String = ""
-	var shots_at_s: float = -1.0
 	var shot_at_crossing: String = ""
 	var cut_seen_s: float = -1.0
 	var take: CinematicShot = null
@@ -131,9 +129,8 @@ func _jump_at(speed: float) -> void:
 			if not saw_run_in:
 				saw_run_in = true
 				eta = main.gates.run_in_eta_s
-			if first_shot.is_empty() and main.camera_rig.is_playing_shot():
-				first_shot = String(main.camera_rig.playing_shot().id)  # on the final run (Q135), not before
-				shots_at_s = main.gates.jump.state_s
+				assert_true(main.camera_rig.is_playing_shot(), "the departure shot starts with the run-in")
+				first_shot = String(main.camera_rig.playing_shot().id) if main.camera_rig.is_playing_shot() else ""
 			var playing: String = String(main.camera_rig.playing_shot().id) if main.camera_rig.is_playing_shot() else ""
 			if cut_seen_s < 0.0 and playing.begins_with("gate_mouth_"):
 				cut_seen_s = main.gates.jump.state_s
@@ -156,9 +153,7 @@ func _jump_at(speed: float) -> void:
 	assert_true(shot_at_crossing.begins_with("gate_mouth_"), "a mouth take is on at the mouth (%s)" % shot_at_crossing)
 	assert_eq(main.gates.shots.pool.when(GateShotPool.MOUTH, shot_at_crossing.trim_prefix("gate_mouth_")), GateShotPool.ENTRY,
 			"one made for the entry")
-	assert_gte(shots_at_s, 0.0, "the run-in's shots started")
-	assert_almost_eq(cut_seen_s, shots_at_s + main.gates.shots.pool.cut_s(main.gates.shot_eta_s), 0.1,
-			"the mouth takes start on the predicted arrival's clock")
+	assert_almost_eq(cut_seen_s, main.gates.shots.pool.cut_s(eta), 0.1, "the mouth takes start on the predicted arrival's clock")
 	assert_lt(cut_seen_s, crossed_s, "before the ship reaches the mouth")
 	assert_lt(longest_take_s, 3.0, "no take held to its limit, 3 s or a feature's 5 s (the closest: %s)" % longest_take)
 	assert_gt(takes, 6, "the jump is cut into many takes")

@@ -65,14 +65,20 @@ static func for_asset(asset_id: String, asset_root: String = ShipSpec.ASSET_ROOT
 ## A break-up chunk's textured mesh (M4-T30d): `file` (the chunk's glb, under `dir`) drawn with its parent's materials, so it shares
 ## the parent's maps and instances with the hull. `dir` is the parent asset's directory. Null when either mesh is missing.
 ## A chunk of another piece than the hull (a capital's rotating section, M10-T07) passes that piece's `mesh` entry as `piece`
-## and is drawn with that piece's maps instead.
+## and is drawn with that piece's maps instead. A model with its own texture set in the manifest (the Bokmai's cargo pod, `pod`)
+## is drawn with its own maps without being asked (M10-T97: on the hull's, its faces read the hull's atlas as camouflage).
 static func chunk_mesh(dir: String, file: String, piece: Dictionary = {}) -> Mesh:
-	if not piece.is_empty() and piece != read_manifest(dir.get_file(), dir.get_base_dir()).get("mesh", {}):
-		return section_mesh(dir, piece, file)
 	var path: String = dir.path_join(file)
 	if _cache.has(path):
 		return _cache[path]
-	var parent: Mesh = for_asset(dir.get_file(), dir.get_base_dir())
+	var manifest: Dictionary = read_manifest(dir.get_file(), dir.get_base_dir())
+	var hull: Dictionary = manifest.get("mesh", {})
+	var own: Dictionary = (manifest.get("pod", {}) as Dictionary).get("mesh", {})
+	if piece.is_empty() and not file.is_empty() and String(own.get("file", "")) == file:
+		piece = own
+	if not piece.is_empty() and piece != hull:
+		return section_mesh(dir, piece, file)
+	var parent: Mesh = load_textured(dir, hull) if not hull.is_empty() else null
 	var mesh: Mesh = _imported_mesh(path) if parent != null else null
 	if mesh == null:
 		push_warning("MeshAssets: %s or its parent's mesh is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
