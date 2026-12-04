@@ -3352,6 +3352,29 @@ On top of it:
   an empty one. Tests: `test_cargo_bay.gd` (a Saturn sets out loaded and looks it, unloads first and keeps the empty look, then
   loads; the aborts and the Bokmai from loaded; console and change of ship keep look and state together; a pooled Saturn sets
   out loaded whatever its last flight left), `test_station_call.gd` (`set_out` per hull).
+- **Fix (2026-12-03, play-test round 3):** loading a Saturn 4 tanker, the HUD read 99 % and 0:00 a minute before the second
+  tank came, the tank sat above the hull instead of in its open slot, and the visit still waited after it went on. Three causes
+  (the fight and the roll inferred from the symptoms, both reproduced headless). The clock ran on its own while a fight near the station (any shot or hit within 1.5 km, then `BotAlert`'s 60 s quiet) held
+  the pods: the tank was let go short of the hull and fetched after the quiet. The player's ship backed in at whatever roll it
+  had, while the pods' plan lays the blocks for an upright freighter, so a tank came to where an upright ship's slot would be
+  and snapped onto the real one only when set down. And the visit ended on `FreighterCargo.finished`, which waited for the crew's
+  flight home (about 65 s after the last tank went on). Now the clock is the pods': `CargoVisit.held` stops it while a fight
+  holds them up (`CargoFerryJob.held_up`: fighting near, a block let go, the crew fleeing or flying back to it, a block going
+  over ground it had already covered, `FerryPod.best_s`), and it never reads 0:00 or 100 % before the last block is on
+  (`LAST_S`); the HUD says `HELD UP`. `finished` fires as the last block goes on the hull or into the bay (`cargo_done`) for the
+  player and the traffic alike, and the crew still out fly home on their own (`CargoPodMotion.retire`, taken off inside by
+  `CargoPodFleet`); `CargoLoadTime` measures to the same moment (loads now Saturn 3 382 s, Saturn 4 transport 240, tanker 235, Saturn 8
+  transport 553, tanker 545; unloads unchanged). A loading block on its last legs
+  off the hull is put on in a fight rather than let go beside its slot (`FerryPod.setting_on`, shared with the traffic). The
+  back-in leg rolls the ship upright and the hold point needs it upright within 0.1 rad (`CargoVisit.back_in`, `at_hold`). A
+  visit whose pods are still not done 300 s past its time ends anyway, with a warning (`LATE_S`). The AI freighters spawn
+  upright (their roll at the hold point not checked) and share the pods' code, so they get the fight and finish fixes. Tests: `test_cargo_visit.gd` (the clock held up,
+  never 0:00 early, overdue; upright at the hold point; the roll command), `test_ferry_pod.gd` (a tank lowered onto its slot is
+  put on in a fight; held up until back where it was; the cargo is done before the crew is home, and the work's time ends
+  there), `test_cargo_pod_fleet.gd` (a finished job's crew is taken off inside), `test_cargo_bay.gd` (a Saturn 4 tanker load
+  at the traffic's time with a fight on the second tank: the HUD never reads done early, says `HELD UP`, the clock waits out
+  the fight and otherwise runs within 10 s of the pods, the visit ends as the last tank goes on, the crew gets home; a ship
+  rolled a quarter turn is righted before the pods come and its tank lands on its own slot).
 
 ### M10-T102 Existing fighters reviewed to the fighter recipe
 

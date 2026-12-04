@@ -54,6 +54,10 @@ var crew_index: int = 0
 var drops: int = 0
 ## A crew pod with no block this trip stays inside the wall.
 var idle: bool = false
+## Its job is over: it flies home and its fleet takes it off once it is inside (M10-T101).
+var retire: bool = false
+## Whether fighting near held it on its last tick.
+var alarmed: bool = false
 ## The arms' pose (`CargoPodRig.set_pose`): the reach 0..1 and the jaws, 1 open to 0 shut.
 var extend: float = 0.0
 var jaw_open: float = 1.0
@@ -125,6 +129,7 @@ func phase_name() -> String:
 func step(delta: float, alarm: bool) -> void:
 	if idle:
 		return
+	alarmed = alarm
 	if pod != null:
 		_clock_s += delta
 		pod.advance_to(_clock_s, alarm)
@@ -168,6 +173,12 @@ func step(delta: float, alarm: bool) -> void:
 				_enter_hidden()
 	_pose()
 	_move_arms(delta)
+
+
+## Whether a fight holds its block's work up: fighting near, fleeing, hurrying home after letting go, or on its way back to a
+## block it let go.
+func held_up() -> bool:
+	return not idle and (alarmed or phase == Phase.FLEE or _hurry or _return_route != null)
 
 
 ## Where on its out route the craft is, 0 to 1 (for the stagger and the console).

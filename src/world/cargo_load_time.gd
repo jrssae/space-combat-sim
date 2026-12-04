@@ -2,7 +2,8 @@ class_name CargoLoadTime
 extends RefCounted
 ## How long a load or unload at Babylon 5's cargo bay takes (M10-T101, Q124: as long as the traffic's own cargo-bay visit). The one
 ## source is the traffic's: the station's cargo pods' job for the hull (`CargoFerryPlan.for_freighter`, `CargoFerryJob`), run
-## here off screen tick by tick, undisturbed, with the hull at the bay's hold point. A cargo vessel without cargo blocks of its own
+## here off screen tick by tick, undisturbed, with the hull at the bay's hold point, until its last block is on the hull or in the
+## bay (the crew's flight home after it is not the freighter's wait). A cargo vessel without cargo blocks of its own
 ## (the Bokmai) takes the traffic's reference freighter's time. Pure; each answer is worked out once and kept.
 
 ## The tick the pods are stepped at, s: within half a percent of the game's 60 Hz, at a sixth of the cost (a Saturn 8 is ~0.1 s).
@@ -56,7 +57,8 @@ static func job_seconds(type: StringName, loading: bool, step_s: float = STEP_S)
 		for m: CargoPodMotion in job.crew:
 			m.step(step_s, false)
 		t += step_s
-		if job.update():
+		job.update()
+		if job.cargo_done():
 			return t
 	return LIMIT_S
 

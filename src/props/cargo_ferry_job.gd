@@ -51,6 +51,22 @@ func pods_done() -> int:
 	return n
 
 
+## Every block is carried (the cargo is in the bay, or on the hull): the freighter's part is over, whether or not its crew is home.
+func cargo_done() -> bool:
+	return pods_done() == pods.size()
+
+
+## Whether a fight holds the work up (the block being carried, or its crew).
+func held_up() -> bool:
+	var pod: FerryPod = current()
+	if pod != null and pod.held_up():
+		return true
+	for m: CargoPodMotion in crew:
+		if m.held_up():
+			return true
+	return false
+
+
 ## Moves on to the next pod once the current one is done and its crew is back inside. True when the whole job is done.
 func update() -> bool:
 	var pod: FerryPod = current()

@@ -166,6 +166,43 @@ func test_fighting_while_loading_near_the_bay_takes_the_pod_back_inside() -> voi
 	assert_true(job.done(), "and the loading finished after the quiet")
 
 
+func test_fighting_while_a_loading_pod_is_lowered_onto_its_slot_puts_it_on() -> void:
+	# M10-T101: a tank let go beside its open slot looked set on the wrong place for a minute and more.
+	var job: CargoFerryJob = _job("saturn_4_tanker", true)
+	var pod: FerryPod = job.current()
+	_run(job, LIMIT_S, false, func() -> bool: return pod.s <= pod.trip.unberth_s + FerryPod.EPS_M)
+	assert_true(pod.setting_on(), "on its last legs off the hull")
+	_run(job, 30.0, true, func() -> bool: return pod.done())
+	assert_true(pod.done(), "put on its slot in the fight")
+	assert_eq([pod.drops, pod.retreats], [0, 0])
+	assert_eq(held_violations, 0)
+
+
+func test_a_fight_holds_the_work_up_until_the_pod_is_back_where_it_was() -> void:
+	var job: CargoFerryJob = _job("saturn_3_freighter", true)
+	var pod: FerryPod = job.current()
+	_run(job, LIMIT_S, false, func() -> bool: return pod.state == FerryPod.State.MOVING and not pod.inside_wall())
+	assert_false(job.held_up(), "undisturbed")
+	var furthest: float = pod.s
+	_run(job, 5.0, true)
+	assert_true(job.held_up(), "fighting near")
+	_run(job, 120.0, true)
+	assert_true(pod.inside_wall(), "taken back inside")
+	_run(job, LIMIT_S, false, func() -> bool: return pod.s < furthest - 1.0)
+	assert_false(job.held_up(), "past where it was: the work runs on")
+	_run(job, LIMIT_S, false, func() -> bool: return job.done())
+	assert_true(job.done())
+
+
+func test_the_cargo_is_done_as_the_last_block_goes_on_before_its_crew_is_home() -> void:
+	var job: CargoFerryJob = _job("saturn_4_tanker", true)
+	var t: float = _run(job, LIMIT_S, false, func() -> bool: return job.cargo_done())
+	assert_true(job.cargo_done(), "every tank on the hull (%.0f s)" % t)
+	assert_false(job.crew_inside(), "its crew still flying home")
+	assert_almost_eq(CargoLoadTime.job_seconds(&"saturn_4_tanker", true, DT), t, 0.5,
+			"the work's time ends there too, not with the crew home")
+
+
 func test_bots_sent_early_wait_for_the_freighter_and_take_the_plan_from_where_it_stopped() -> void:
 	var job: CargoFerryJob = _job("saturn_3_freighter", false)
 	for pod: FerryPod in job.pods:

@@ -5,7 +5,8 @@ extends GutTest
 ## same hold aborts it at any stage with nothing changed and the pods home; a hull that is not a cargo vessel is offered nothing.
 ## A cargo vessel sets out loaded, as its hull shows, so its first visit unloads; the look always follows the cargo state.
 ## The pods' work runs as long as the traffic's load of the hull; most tests shorten it with `cargo time`. The autopilot's legs
-## fly with the physics rate and the time scale raised together.
+## fly with the physics rate and the time scale raised together. At the traffic's own time the pods set the clock (M10-T101): it
+## waits while a fight holds them up, reads 100% and 0:00 only as the last block goes on its own slot, and the visit ends then.
 
 const SHORT_S: float = 3.0
 const DT: float = 1.0 / 60.0
@@ -337,3 +338,83 @@ func test_the_console_and_a_change_of_ship_keep_the_look_with_the_cargo_state() 
 	assert_true(StationCall.is_loaded(c.ship), "a pooled cargo vessel sets out loaded")
 	assert_true(c.ship.hull.visible, "and shows its cargo")
 	main.ships.release(c)
+
+
+func test_at_the_traffics_time_the_pods_set_the_clock_through_a_fight_and_the_visit_ends_as_the_last_tank_goes_on() -> void:
+	if not await _start(&"saturn_4_tanker"):
+		return
+	assert_true(_run("cargo park").ok)
+	assert_true(_run("cargo unload").ok)
+	assert_true(_run("cargo time 0").ok)
+	await _until(func() -> bool: return main.cargo_bay.offered(), 60)
+	_fast()
+	assert_true(_run("cargo start").ok)
+	assert_true(await _until(func() -> bool: return _state() == "work", 600), "the pods' work starts")
+	var host: CargoBayHost = main.cargo_bay
+	var visit: CargoVisit = host.visit
+	var cargo: FreighterCargo = host._cargo
+	assert_not_null(cargo, "the pods come for the tanks")
+	var job: CargoFerryJob = cargo.job
+	var fleet: CargoPodFleet = main.far_props.station.cargo_pods
+	var work_s: float = visit.work_s
+	var tick_s: float = 1.0 / 60.0
+	var elapsed: float = 0.0
+	var held_s: float = 0.0
+	var fought: bool = false
+	var early: int = 0  # ticks the HUD read done (100% or 0:00) before the last tank was on
+	var held_hud: bool = false
+	var last_on: bool = false
+	while host.visit != null and elapsed < work_s + CargoVisit.LATE_S + 60.0:
+		await get_tree().physics_frame
+		elapsed += tick_s
+		held_s += tick_s if visit.held else 0.0
+		last_on = job.cargo_done()
+		var hud: String = host.visit_line() if host.visit != null else ""
+		if not last_on and (hud.contains("100%") or hud.contains("(0:00") or visit.progress() >= 1.0):
+			early += 1
+		held_hud = held_hud or hud.contains("HELD UP")
+		var pod: FerryPod = job.current()
+		# The second tank, on its way to the hull well short of it: fighting breaks out near the station.
+		if not fought and job.index == 1 and pod != null and pod.state == FerryPod.State.MOVING and pod.s < pod.trip.commit_s - 300.0:
+			fought = true
+			fleet.note_combat_everywhere()
+	assert_true(fought, "a fight broke out during the second tank")
+	assert_null(host.visit, "the visit ended (%.0f s)" % elapsed)
+	assert_eq([host.loads, host.aborts], [1, 0], "loaded")
+	assert_true(last_on, "after the last tank went on")
+	assert_eq(early, 0, "the HUD never read done before the last tank was on")
+	assert_true(held_hud, "and said the fight held the work up")
+	assert_gt(held_s, BotAlert.QUIET_S, "the clock waited out the fight")
+	assert_almost_eq(elapsed - held_s, work_s, 10.0, "and otherwise ran with the pods")
+	assert_true(host.is_loaded())
+	assert_true(_look_is(true), "the hull shows its tanks")
+	# The crew still out when the last tank went on flies home on its own and is taken off there.
+	assert_true(await _until(func() -> bool: return fleet.pods.all(func(c: CargoPodCraft) -> bool: return not c.motion.retire),
+			roundi(120.0 / tick_s)), "the crew got home")
+
+
+func test_a_rolled_ship_is_righted_before_the_pods_come_so_the_tanks_go_on_their_slots() -> void:
+	if not await _start(&"saturn_4_tanker"):
+		return
+	await _park()
+	assert_true(_run("cargo unload").ok)
+	assert_true(_run("cargo time 0").ok)  # the pods' own work: they bring the tanks
+	# Rolled a quarter turn about its nose: the pods' plan lays the tanks for an upright freighter.
+	var s: Station = main.far_props.station
+	var xform: Transform3D = main.ship.global_transform
+	main.ship.reset_to(Transform3D(Basis(-xform.basis.z, PI * 0.5) * xform.basis, xform.origin))
+	await _ticks(2)
+	assert_gt(main.ship.global_basis.y.angle_to(s.global_basis.y), 1.0, "on its side")
+	_fast()
+	assert_true(_run("cargo start").ok)
+	assert_true(await _until(func() -> bool: return _state() == "work", roundi(120.0 / DT * SPEED_UP)), "backed in")
+	assert_lt(main.ship.global_basis.y.angle_to(s.global_basis.y), CargoVisit.FACING_RAD + 0.01, "righted first")
+	var cargo: FreighterCargo = main.cargo_bay._cargo
+	assert_true(await _until(func() -> bool: return cargo.job.pods_done() == 1, roundi(400.0 / DT)), "the first tank is on")
+	var trip: CargoTrip = cargo.job.pods[0].trip
+	var node: Node3D = cargo._pods[trip.pod_name]["node"]
+	assert_eq(node.get_parent(), cargo, "on the hull")
+	assert_almost_eq(node.position, cargo._pods[trip.pod_name]["offset"] as Vector3, Vector3.ONE * 1e-3, "on its own slot")
+	var slot: Vector3 = main.ship.global_transform * (cargo._pods[trip.pod_name]["offset"] as Vector3)
+	assert_lt(s.to_global(trip.pose_at(0.0).origin).distance_to(slot), 3.0, "where the pods brought it")
+	assert_true(main.cargo_bay.abort().is_empty())

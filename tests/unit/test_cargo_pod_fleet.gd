@@ -96,3 +96,25 @@ func test_with_a_crew_the_pods_heed_the_crews_alarm() -> void:
 	crew.note_hit_at(origin.to_global(plan.entry))
 	assert_true(pods.alert.is_alarmed(plan.entry, pods.now_s()), "a hit the crew hears stops the pods too")
 	pods.free()
+
+
+func test_a_finished_jobs_crew_flies_home_and_is_taken_off_inside() -> void:
+	# M10-T101: the freighter is done as its last block goes on; its crew still out flies home on its own.
+	var out: CargoPodCraft = fleet.pods[0]
+	var home: CargoPodCraft = fleet.pods[1]
+	_step(1.0)
+	while out.motion.phase == CargoPodMotion.Phase.HIDDEN:
+		_step(1.0)
+	out.motion.retire = true
+	home.motion._enter_hidden()
+	home.motion.retire = true
+	_step(DT * 2.0)
+	assert_false(is_instance_valid(home), "one already inside goes at once")
+	assert_true(is_instance_valid(out), "one still out keeps flying")
+	assert_eq(fleet.pods.size(), 4)
+	for i: int in 400:
+		if not is_instance_valid(out):
+			break
+		_step(1.0)
+	assert_false(is_instance_valid(out), "and goes once it is home")
+	assert_eq(fleet.pods.size(), 3)

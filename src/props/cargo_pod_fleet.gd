@@ -71,8 +71,14 @@ func _physics_process(delta: float) -> void:
 	if _poll_s >= POLL_S:
 		_poll_s = 0.0
 		_refresh_alarms()
+	var home: Array[CargoPodCraft] = []
 	for i: int in pods.size():
 		pods[i].advance(delta, held_in or _alarmed[i] != 0)
+		if pods[i].motion.retire and pods[i].motion.phase == CargoPodMotion.Phase.HIDDEN:
+			home.append(pods[i])
+	# A finished job's crew is taken off once it is back inside the wall.
+	for craft: CargoPodCraft in home:
+		remove_pod(craft)
 
 
 ## A shot or hit at `point` (World frame) now: the pods near it go home.

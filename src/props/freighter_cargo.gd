@@ -5,6 +5,7 @@ extends Node3D
 ## hidden and its break-up chunks stand in: the parts that are not cargo ride the ship, and each pod is a node of its own, on the
 ## ship while it sits on the hull and in the station's frame while the cargo pods carry it (`CargoFerryJob`). Unloading leaves the
 ## Saturn without its pods (`restore` when it goes back to its pool); loading puts the hull back once the last pod is on.
+## The job is `finished` as its last block is on the hull or in the bay (M10-T101): the crew still out fly home on their own.
 ##
 ## Ambient: the pods have no body, target or row, and the freighter's mass and hit volumes stay as they were. A few nodes for a
 ## few minutes, so this is GDScript (`CLAUDE.md`'s split). Runs after the cargo pods each tick, so a block and its pods move together.
@@ -147,15 +148,20 @@ func pod_count() -> int:
 
 
 func busy() -> bool:
-	return job != null and not job.done()
+	return job != null and not _told_finished
+
+
+## Whether a fight holds the cargo pods' work up (the work's clock waits meanwhile).
+func held_up() -> bool:
+	return busy() and job.held_up()
 
 
 func _physics_process(_delta: float) -> void:
-	if job == null or restored:
+	if job == null or restored or _told_finished:
 		return
 	for pod: FerryPod in job.pods:
 		_place(pod)
-	var all_done: bool = job.update()
+	var all_done: bool = job.update() or job.cargo_done()
 	for pod: FerryPod in job.pods:
 		var entry: Dictionary = _pods[pod.trip.pod_name]
 		if pod.done() and not bool(entry["told"]):
@@ -163,7 +169,7 @@ func _physics_process(_delta: float) -> void:
 			pod_done.emit(pod.trip.pod_name)
 	if all_done and not _told_finished:
 		_told_finished = true
-		_remove_crew()
+		_remove_crew(true)
 		finished.emit()
 		if loading:
 			restore()  # the last pod is on: the hull is whole again
@@ -217,8 +223,14 @@ func restore() -> void:
 	queue_free()
 
 
-func _remove_crew() -> void:
+# Takes the crew off the fleet, or (`send_home`, the job done) lets those still out fly home first.
+func _remove_crew(send_home: bool = false) -> void:
 	if fleet != null and is_instance_valid(fleet):
 		for craft: CargoPodCraft in crew_pods:
-			fleet.remove_pod(craft)
+			if not is_instance_valid(craft):
+				continue
+			if send_home and craft.motion.phase != CargoPodMotion.Phase.HIDDEN and not craft.motion.idle:
+				craft.motion.retire = true
+			else:
+				fleet.remove_pod(craft)
 	crew_pods.clear()

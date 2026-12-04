@@ -66,8 +66,8 @@ static func status_text(v: CargoVisit) -> String:
 		CargoVisit.State.BACK_IN:
 			return "%s: AUTOPILOT ENGAGED, BACKING IN" % Station.CARGO_BAY_NAME
 		CargoVisit.State.WORK:
-			return "%s: %s %d%% (%s LEFT)" % [Station.CARGO_BAY_NAME, "LOADING" if v.loading else "UNLOADING",
-					floori(v.progress() * 100.0), clock_text(v.seconds_left())]
+			return "%s: %s %d%% (%s%s LEFT)" % [Station.CARGO_BAY_NAME, "LOADING" if v.loading else "UNLOADING",
+					floori(v.progress() * 100.0), "HELD UP, " if v.held else "", clock_text(v.seconds_left())]
 	return ""
 
 
@@ -215,7 +215,7 @@ func step_player(_delta: float) -> FlightCommand:
 				main.docking.approach_mps, arrive, _capability)
 	# Backing in, and held at the hold point while the pods work.
 	return CargoVisit.back_in(_ship.global_position, velocity, _ship.global_basis, xform * _hold(s), xform.basis * _toward(s),
-			DockingPlan.FREIGHTER_CRUISE_MPS, _capability)
+			xform.basis.y, DockingPlan.FREIGHTER_CRUISE_MPS, _capability)
 
 
 ## The HUD's status line while a visit runs (its stage, the pods' progress and time left; above the abort's prompt); "" for none.
@@ -290,6 +290,7 @@ func _step_visit(s: Station, delta: float) -> void:
 	if not main.player_alive or main.ship != _ship or not is_instance_valid(_ship) or s == null:
 		abort("the ship is lost" if not main.player_alive else "the ship changed")
 		return
+	visit.held = _cargo != null and is_instance_valid(_cargo) and _cargo.held_up()
 	visit.advance(delta)
 	var local: Vector3 = _local(s, _ship.global_position)
 	var local_velocity: Vector3 = s.global_basis.inverse() * (_ship.linear_velocity - main.world.anchored_velocity())
@@ -298,11 +299,16 @@ func _step_visit(s: Station, delta: float) -> void:
 			if CargoVisit.at_turn(local, local_velocity, _turn(s)):
 				visit.enter(CargoVisit.State.BACK_IN)
 		CargoVisit.State.BACK_IN:
-			var nose: Vector3 = s.global_basis.inverse() * -_ship.global_basis.z
-			if CargoVisit.at_hold(local, local_velocity, nose, _hold(s), -_toward(s)):
+			var to_station: Basis = s.global_basis.inverse()
+			if CargoVisit.at_hold(local, local_velocity, to_station * -_ship.global_basis.z, to_station * _ship.global_basis.y,
+					_hold(s), -_toward(s), Vector3.UP):
 				_start_work(s)
 		CargoVisit.State.WORK:
 			if _pods_done or (visit.timed_out() and (time_override_s > 0.0 or _cargo == null)):
+				complete()
+			elif visit.overdue():
+				push_warning("CargoBayHost: the cargo pods are not done %.0f s past the work's time; the visit ends without them"
+						% CargoVisit.LATE_S)
 				complete()
 
 

@@ -6,7 +6,8 @@ extends RefCounted
 ## (`CargoPodMotion`) read it and step it. (The code's "bot k" is cargo pod k of its crew, as in T30.)
 ##
 ## Fighting near: away from the bay its pods let go and it waits where it is; nearer the bay they carry on inside (unloading) or
-## back inside (loading), and the trip starts again after the quiet. Pure.
+## back inside (loading), and the trip starts again after the quiet. A block being set on the hull (loading, on its last legs off
+## it) is put on in a hurry rather than left floating beside its slot (M10-T101). Pure.
 
 enum State { WAITING, MOVING, DROPPED, DONE }
 
@@ -34,6 +35,8 @@ var berthed: bool = true
 ## Times its bots let it go in a fight, and times it went back inside instead.
 var drops: int = 0
 var retreats: int = 0
+## The furthest it has come along its work (least `s` loading, most unloading): ground it covers again is lost time.
+var best_s: float = 0.0
 
 var _clock_s: float = 0.0
 var _pending_alarm: bool = false
@@ -45,6 +48,7 @@ func _init(p_trip: CargoTrip, p_loading: bool) -> void:
 	loading = p_loading
 	holding.resize(trip.bot_count())
 	s = trip.carry.length_m if loading else 0.0
+	best_s = s
 	dir = -1.0 if loading else 1.0
 
 
@@ -52,6 +56,7 @@ func _init(p_trip: CargoTrip, p_loading: bool) -> void:
 func take_over(old: FerryPod) -> void:
 	_clock_s = old._clock_s
 	holding = old.holding.duplicate()
+	best_s = s
 
 
 func pose() -> Transform3D:
@@ -60,6 +65,18 @@ func pose() -> Transform3D:
 
 func done() -> bool:
 	return state == State.DONE
+
+
+## Whether a fight has set it back (let go, or going over ground it had already covered): the work's clock waits meanwhile.
+func held_up() -> bool:
+	if state == State.DROPPED:
+		return true
+	return s > best_s + EPS_M if loading else s < best_s - EPS_M
+
+
+## Loading, on its last legs off the hull (lowered onto its slot): a fight no longer stops it there.
+func setting_on() -> bool:
+	return loading and s <= trip.unberth_s + EPS_M
 
 
 ## Whether bot `k` is needed to hold the pod for its next move from here.
@@ -96,10 +113,10 @@ func _step(dt: float, alarm: bool) -> void:
 	match state:
 		State.WAITING, State.DROPPED:
 			# Held still away from the bay when fighting starts: its bots let go there too.
-			if alarm and state == State.WAITING and s <= trip.commit_s and holding.has(1):
+			if alarm and state == State.WAITING and s <= trip.commit_s and holding.has(1) and not setting_on():
 				state = State.DROPPED
 				drops += 1
-			if not alarm and berthed and _crew_ready():
+			if (not alarm or (setting_on() and state == State.WAITING)) and berthed and _crew_ready():
 				_held_s += dt
 				if _held_s >= GRAB_S:
 					state = State.MOVING
@@ -108,7 +125,7 @@ func _step(dt: float, alarm: bool) -> void:
 			else:
 				_held_s = 0.0
 		State.MOVING:
-			if alarm and dir * (-1.0 if loading else 1.0) > 0.0:
+			if alarm and dir * (-1.0 if loading else 1.0) > 0.0 and not setting_on():
 				if s <= trip.commit_s:
 					state = State.DROPPED
 					speed_mps = 0.0
@@ -138,10 +155,12 @@ func _move(dt: float, alarm: bool) -> void:
 	speed_mps = maxf(MIN_SPEED_MPS, move_toward(speed_mps, minf(target, limit), ACCEL_MPS2 * dt))
 	var moved: float = minf(speed_mps * dt, remaining)
 	s += moved * dir
+	best_s = minf(best_s, s) if loading else maxf(best_s, s)
 	# Within the stop's own band it has arrived (the next stop is looked for past half of it).
 	if remaining - moved > EPS_M:
 		return
 	s = stop
+	best_s = minf(best_s, s) if loading else maxf(best_s, s)
 	speed_mps = 0.0
 	if stop >= trip.carry.length_m and not loading:
 		state = State.DONE
