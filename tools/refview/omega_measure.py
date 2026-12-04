@@ -28,10 +28,11 @@ from tools.refview.hull_measure import connected_parts as _components  # noqa: E
 SPEC = ROOT / "references" / "screenshots" / "M10-T68 Omega review" / "spec"
 MODEL = ROOT / "references" / "Agamemnon_B5_FBX" / "agamemnon_ship_frame.npy"
 OUT = ROOT / "tools" / "procgen" / "parts" / "ea_omega_data"
-# The tables keep the reference's licence, not the code's (Q118; docs/third-party.md, "Reference-derived data").
+# The tables name the reference's licence: the Agamemnon FBX is CC0, so they are GPL-3.0 like the code (Q118; docs/third-party.md,
+# "Reference-derived data").
 LICENCE = (
-    "The reference's Creative Commons licence (variant TBD, maintainer to confirm): "
-    "measured from a third-party reference model, not GPL; attribution in docs/third-party.md, 'Reference-derived data'"
+    "CC0 1.0 (Chris Kuhn's Agamemnon FBX, Q118): measured from a public-domain reference model, so these tables are GPL-3.0 "
+    "like the code; source and credit in docs/third-party.md, 'Reference-derived data'"
 )
 EPS = 0.03  # how far inside a station's z the section is cut
 COLLISION_REACH = 3.5  # a collision hull may stand this far off the skin (the check allows 2.5 m past samples 4 m apart)

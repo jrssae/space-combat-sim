@@ -1,4 +1,4 @@
-{"_licence":"The reference's Creative Commons licence (variant TBD, maintainer to confirm): measured from a third-party reference model, not GPL; attribution in docs/third-party.md, 'Reference-derived data'","shells":[],"pieces":[[-76.1,-74.99,407.76,-45.85,-67.2,438.0,1],
+{"_licence":"CC0 1.0 (Chris Kuhn's Agamemnon FBX, Q118): measured from a public-domain reference model, so these tables are GPL-3.0 like the code; source and credit in docs/third-party.md, 'Reference-derived data'","shells":[],"pieces":[[-76.1,-74.99,407.76,-45.85,-67.2,438.0,1],
 [-76.1,-74.99,999.46,-45.85,-67.2,1029.7,1],
 [-76.1,-74.99,1125.08,-45.85,-67.2,1155.32,1],
 [-76.1,67.2,407.76,-45.85,74.99,438.0,1],
