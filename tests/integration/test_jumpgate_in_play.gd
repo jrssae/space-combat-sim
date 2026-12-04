@@ -127,6 +127,7 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 	# from afar or frame the gate.
 	var on_ship: Dictionary = {}
 	var at_ship: Dictionary = {}
+	var looks_in: Dictionary = {}  # trailing takes aimed along the ship's nose, into the gate
 	var pool: GateShotPool = main.gates.shots.pool
 	for slot: StringName in GateShotPool.SLOTS:
 		for id: String in pool.ids(slot):
@@ -134,6 +135,9 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 			var name := StringName("gate_%s_%s" % [slot, id])
 			on_ship[name] = keys.all(func(key: Dictionary) -> bool: return String(key["position"]["actor"]) == "player")
 			at_ship[name] = keys.all(func(key: Dictionary) -> bool: return String(key["look_at"]["actor"]) == "player")
+			looks_in[name] = bool(on_ship[name]) and keys.all(func(key: Dictionary) -> bool:
+				var aim: Vector3 = _offset(key["look_at"]) - _offset(key["position"])
+				return rad_to_deg(aim.angle_to(Vector3.FORWARD)) < 30.0)
 	var openings: Array[String] = []
 	for n: int in waits.size():
 		await _ticks(waits[n])
@@ -152,8 +156,19 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 		var squares: int = 0
 		var line_up_shots: int = 0
 		var first_nose_deg: float = -1.0
+		var cuts_seen: int = 0
+		var seen_pilot_cuts := PackedStringArray()  # cuts back to the pilot's camera on a same angle, in sight
 		for i: int in 90 * 60:
 			await _ticks(1)
+			# A cut back to the pilot's camera on nearly the same angle is allowed only under the black or the flash, unseen (the
+			# mouth's last take into the hard cut to black, Q137).
+			var entries: Array[Dictionary] = main.camera_rig.cuts.entries
+			while cuts_seen < entries.size():
+				var cut: Dictionary = entries[cuts_seen]
+				cuts_seen += 1
+				var hidden: bool = main.gates.jump.black_level >= 0.99 or main.gates.jump.flash_level >= 0.99
+				if cut["to"] == CutLog.PILOT and not bool(cut["new"]) and not hidden:
+					seen_pilot_cuts.append(String(cut["text"]))
 			var active: bool = gate.vortex.is_active()
 			if active and (not was_active or gate.vortex.direction != was_direction):
 				if gate.vortex.direction == JumpVortex.Direction.DEPARTURE:
@@ -183,7 +198,7 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 				# Whole, in front of the mouth: down the funnel it shrinks, and a tick's lag is a large angle at that size.
 				if gate.local_of(main.ship.global_position).z < 0.0 and bool(at_ship.get(shot_id, true)):
 					worst_off_ship_deg = maxf(worst_off_ship_deg, rad_to_deg((-cam.global_basis.z).angle_to(to_ship)))
-				if state == GateJump.State.RUN_IN and trailing:
+				if state == GateJump.State.RUN_IN and bool(looks_in.get(shot_id, true)):
 					worst_off_axis_deg = maxf(worst_off_axis_deg, rad_to_deg((-cam.global_basis.z).angle_to(axis)))
 			if not main.gates.jump.is_active():
 				break
@@ -196,13 +211,15 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 		assert_between(first_nose_deg, 0.0, GateAutopilot.FINAL_RUN_DEG + 1.0, "%s: the shots start with its nose on the axis" % label)
 		assert_lt(farthest_m, 800.0, "%s: a trailing camera stays by the ship (the wide trail is at most about 710 m back)" % label)
 		var opening: String = main.gates.shots.sequence()[0]
-		# Q136: the cut from the free look into the opening lands on a new angle. That rule outranks M8-T29's "never the last jump's
-		# opening": from the default view (behind the ship, on the gate) only `gate_side` of the approach takes keeps it, so a jump
-		# may open as the last one did.
+		# Q136: the cut from the free look into the opening lands on a new angle. Q137: from the default view (behind the ship, on
+		# the gate) several approach takes keep it, so no jump opens as the last one did.
 		var into: Array = main.camera_rig.cuts.entries.filter(func(c: Dictionary) -> bool: return c["from"] == CutLog.PILOT)
 		assert_false(into.is_empty(), "%s: the cut from the pilot's camera is logged" % label)
 		if not into.is_empty():
 			assert_true(bool(into[0]["new"]), "%s: the opening is a new angle on the free look (%s)" % [label, into[0]["text"]])
+		for back: int in range(maxi(openings.size() - GateShotDirector.OPENER_WINDOW, 0), openings.size()):
+			assert_ne(opening, openings[back], "%s opens as jump %d did" % [label, back + 1])
+		assert_eq(seen_pilot_cuts, PackedStringArray(), "%s: no cut back to the pilot's camera on a same angle in sight" % label)
 		openings.append(opening)
 		gut.p("%s opened on %s" % [label, opening])
 		assert_lt(worst_off_ship_deg, 30.0, "%s: with the ship in the picture" % label)
@@ -212,6 +229,12 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 		assert_false(main.controls_locked(), "%s: the controls are back" % label)
 	assert_eq(gate.departed, 3)
 	assert_eq(gate.arrived, 3)
+
+
+# A key's offset in its actor's frame (none: the actor's origin).
+func _offset(point: Dictionary) -> Vector3:
+	var o: Array = point.get("offset", [0.0, 0.0, 0.0])
+	return Vector3(o[0], o[1], o[2])
 
 
 # M7-T28: the gate takes the player's request only from within 2 km; farther out it answers "out of range" and nothing starts.

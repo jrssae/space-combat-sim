@@ -258,6 +258,8 @@ func test_help_state_and_clear() -> void:
 	assert_string_contains(_log(console), "providers: debug, settings, time")
 	console.submit("state time")
 	assert_string_contains(_log(console), "time.timescale = 1.00")
+	console.submit("state time.timescale")  # one key, as the docs write it (`state gate.shots`)
+	assert_false(_log(console).contains("unknown provider"))
 	console.submit("clear")
 	assert_eq(console.log_lines().size(), 0)
 	console.submit("hepl")

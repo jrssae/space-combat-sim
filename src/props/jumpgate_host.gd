@@ -302,14 +302,14 @@ func abort() -> String:
 	return ""
 
 
-## Whether A may skip the way in now (Q136): while the jump lines up and runs in, until the ship is in the vortex's funnel (`Main`
-## asks only while no shot is on screen).
+## Whether A may skip the way in now (Q136): while the jump lines up and runs in, until the ship is in the vortex's funnel.
 func skip_offered() -> bool:
 	return abort_offered()
 
 
-## A's skip of the way in (Q136): straight through the gate, the black, then the arrival as after the ring. Followers already in
-## the funnel come along; the rest stay and rejoin after.
+## A's skip of the way in (Q136), with no shot on screen or over a run-in shot (Q137): straight through the gate, the black, then
+## the arrival out of the same gate as after the ring (hyperspace left out until it exists). Followers already in the funnel come
+## along; the rest stay and rejoin after.
 func skip() -> void:
 	if not skip_offered():
 		return

@@ -351,6 +351,7 @@ func test_a_skips_the_gate_line_up_through_the_gate() -> void:
 	await _settle()
 	assert_eq(main.gates.jump.state, GateJump.State.LINE_UP, "lining up on the free look")
 	var done: int = main.gates.jump.completed
+	var arrived: int = gate.arrived
 	await _press(InputAdapter.FIRE)
 	assert_true(main.gates.jump.ship_hidden(), "through at once (%s)" % main.gates.jump.state_name())
 	_fast()
@@ -358,6 +359,37 @@ func test_a_skips_the_gate_line_up_through_the_gate() -> void:
 	_normal()
 	assert_true(out, "the arrival brought it out and handed it back")
 	assert_eq(main.gates.jump.completed, done + 1, "a jump completed, not aborted (%s)" % main.gates.jump.ended_why)
+	assert_eq(gate.arrived, arrived + 1, "out of the same gate (Q137: hyperspace left out until it exists)")
+	assert_true(main.ship.visible)
+	assert_false(main.controls_locked())
+
+
+# Q137: A over a run-in shot lands as A on the line-up does: through the gate at once, the black, and out of the same gate with
+# the controls back (hyperspace left out until it exists).
+func test_a_over_a_gate_shot_goes_through_the_gate_as_the_line_up_skip_does() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH)
+	var gate: Jumpgate = main.gates.gate()
+	if gate == null:
+		pending("no jumpgate in free flight")
+		return
+	assert_true(main.gates._cmd_gate({&"action": &"approach", &"option": "1.9"}).ok)
+	await _ticks(3)
+	assert_eq(main.gates.start_jump(gate), "")
+	_fast()
+	var filmed: bool = await _until(func() -> bool: return main.camera_rig.is_playing_shot(), roundi(60.0 / DT * SPEED_UP))
+	_normal()
+	assert_true(filmed, "the run-in's shots started")
+	assert_eq(main.gates.jump.state, GateJump.State.RUN_IN, "a run-in shot on screen")
+	var done: int = main.gates.jump.completed
+	var arrived: int = gate.arrived
+	await _press(InputAdapter.FIRE)
+	assert_true(main.gates.jump.ship_hidden(), "through at once (%s)" % main.gates.jump.state_name())
+	_fast()
+	var out: bool = await _until(func() -> bool: return not main.gates.jump.is_active(), roundi(30.0 / DT * SPEED_UP))
+	_normal()
+	assert_true(out, "the arrival brought it out and handed it back")
+	assert_eq(main.gates.jump.completed, done + 1, "a jump completed, not aborted (%s)" % main.gates.jump.ended_why)
+	assert_eq(gate.arrived, arrived + 1, "out of the same gate")
 	assert_true(main.ship.visible)
 	assert_false(main.controls_locked())
 

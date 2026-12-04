@@ -6,7 +6,7 @@ extends RefCounted
 ## holding the predicted entry is one made for it; a close take made for before it is kept there). The ring's 0.3 s flash ends
 ## the last mouth take with a hard cut to the arrival side, where it cuts the departure vortex's collapse and the blue one's
 ## opening, then the ship's burst back out, the same way. Takes come from `GateShotPool`, seeded per jump, never the same take
-## twice in a row, never the last jump's opening take, and only takes whose camera stays clear of the gate, the station and the
+## twice in a row, the run-in opening on each legal opener in turn and never on one of the last two jumps' (Q137), and only takes whose camera stays clear of the gate, the station and the
 ## planets and can see the ship, and never on nearly the angle on screen (`CutAngle`, maintainer 2026-12-03: that rule gives
 ## way only when no take of the slice keeps it; the arrival side's first take is a new place and exempt). `stop` ends
 ## everything in one call (a skip or an abort). Scene glue for `JumpgateHost`: the physics queries run on the main thread, a
@@ -34,11 +34,17 @@ const OPEN_LATE_S: float = 1.5
 const MAX_BLOCKED_SHARE: float = 0.2
 ## What a camera keeps clear of and cannot see through: the gate's arms, the station, rocks and capital hulls.
 const SOLID_MASK: int = CollisionLayers.ROCK | CollisionLayers.CAPITAL
+## A jump never opens on a take one of the last this many jumps opened on (Q137), while another opener is legal.
+const OPENER_WINDOW: int = 2
 
 var pool: GateShotPool = GateShotPool.load_file()
 ## Jumps begun so far (each jump's seed), and the opening takes of the last jump's run-in and way back out.
 var picks: int = 0
 var last_opening: String = ""
+## The run-in's openings so far, newest last, and this round's openers not yet used (Q137: every legal opener in turn, none twice
+## within `OPENER_WINDOW` jumps).
+var openings: PackedStringArray = PackedStringArray()
+var opener_bag: PackedStringArray = PackedStringArray()
 var last_arrival_opening: String = ""
 ## Takes every jump opens its run-in and its way out with instead of a pick (`gate shots`, for captures and look reviews).
 var pinned: PackedStringArray = PackedStringArray()
@@ -84,6 +90,10 @@ func begin(ctx: Dictionary, play: Callable) -> String:
 	clock_s = 0.0
 	_cut(play)
 	last_opening = String(played[0]["id"]) if not played.is_empty() else ""
+	if not last_opening.is_empty():
+		openings.append(last_opening)
+		if openings.size() > 8:
+			openings.remove_at(0)
 	return last_opening
 
 
@@ -299,6 +309,8 @@ func _cut(play: Callable) -> void:
 	var id: String = _pinned_for(slot, used)
 	if id.is_empty() and slot == GateShotPool.HOLD and _ctx.get("hold_order") is Callable:
 		id = _hold_pick(previous)
+	if id.is_empty() and opening and slot == GateShotPool.APPROACH:
+		id = _opener_pick(kind)
 	if id.is_empty():
 		id = pool.next(_rng, slot, used, previous, avoid, _pick_test(slot, kind), kind)
 	if id.is_empty():
@@ -330,6 +342,33 @@ func _hold_pick(previous: String) -> String:
 					and (not strict or fresh.call(GateShotPool.HOLD, id)):
 				return id
 	return order[0] if not order.is_empty() and order[0] != previous else ""
+
+
+# The run-in's opening (Q137): among the openers on a new angle and clear (else on a new angle, else clear), one this round has
+# not used and the last jumps did not open on; the round starts again once its openers are spent.
+func _opener_pick(slice: String) -> String:
+	var openers := PackedStringArray()
+	for id: String in pool.openers(GateShotPool.APPROACH):
+		if _may_fill(GateShotPool.APPROACH, id, slice):
+			openers.append(id)
+	var fresh: Callable = _fresh_angle_test()
+	var both: Callable = func(s: StringName, i: String) -> bool: return fresh.call(s, i) and _usable(s, i)
+	for test: Callable in [both, fresh, _usable]:
+		var legal := PackedStringArray()
+		for id: String in openers:
+			if test.call(GateShotPool.APPROACH, id):
+				legal.append(id)
+		if legal.is_empty():
+			continue
+		if not Array(legal).any(func(id: String) -> bool: return opener_bag.has(id)):
+			opener_bag = pool.openers(GateShotPool.APPROACH)
+		var recent: PackedStringArray = openings.slice(maxi(openings.size() - mini(OPENER_WINDOW, legal.size() - 1), 0))
+		var id: String = GateShotPool.pick_opener(_rng, legal, opener_bag, recent)
+		var at: int = opener_bag.find(id)
+		if at >= 0:
+			opener_bag.remove_at(at)
+		return id
+	return ""
 
 
 # The test `pool.next` picks by: clear and on a new angle when a take of the slice is, else on a new angle, else clear (the

@@ -8,7 +8,7 @@ same commit; `tests/integration/test_console_command_list.gd` fails when the fil
 - The console is always on. Press the ` key to open or close it; Esc also closes it. Type
   `help` for the command list and `help <command>` for one command's usage. Tab completes names.
 - State is read through `provider.key` paths (`get ship.speed`, `set weapons.mode linked`, `watch hull.hp`). `state` lists
-  the providers and `state <provider>` shows all of one's keys. Only whitelisted keys exist.
+  the providers and `state <provider>` shows all of one's keys (`state <provider>.<key>` one of them). Only whitelisted keys exist.
 - Several commands go on one line, separated by `;`. `#` starts a comment.
 - Ship names (M10-T109): Earth's civilians (the Saturns, Skylark, Panama, Kestrel), Earth military hulls with no class list
   (`capital spawn capital_test_cruiser`: `EAS ...`) and every non-fighter of another faction take a name from their list in
@@ -47,7 +47,7 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 |---|---|---|---|
 | `help` | `[command]` | List the commands, or show one command's usage | always |
 | `clear` | | Clear the console log | always |
-| `state` | `[provider]` | List the state providers, or every key = value of one (`*` marks unsaved settings) | always |
+| `state` | `[provider\|provider.key]` | List the state providers, or every key = value of one (`*` marks unsaved settings), or one key as `get` does (`state gate.shots`) | always |
 | `get` | `<path>` | Print one value, e.g. `get ship.speed` | always |
 | `set` | `<path> <value>` | Type-checked write; `settings.*` applies now and stays session-only until `save` | always |
 | `toggle` | `<path>` | Flip a writable bool | always |

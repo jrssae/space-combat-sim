@@ -24,7 +24,7 @@ func _rng(seed_value: int) -> RandomNumberGenerator:
 func test_the_pools_hold_the_reviewed_takes_each_under_three_seconds() -> void:
 	assert_eq(pool.error, "")
 	var expected: Dictionary = {
-		GateShotPool.APPROACH: ["beside_behind", "trail_wide", "gate_side"],
+		GateShotPool.APPROACH: ["beside_behind", "trail_wide", "gate_side", "high_over", "quarter_low", "fly_past"],
 		GateShotPool.MOUTH: ["close_behind", "trail_mid", "pull_out", "over_shoulder"],
 		GateShotPool.ARRIVAL_OPEN: ["pylons_wide", "centre_close", "wide_burst", "reverse_exit"],
 		GateShotPool.ARRIVAL_OUT: ["centre_close", "arm_side", "head_on"],
@@ -40,7 +40,7 @@ func test_the_pools_hold_the_reviewed_takes_each_under_three_seconds() -> void:
 			assert_lt(length, 5.0 if pool.is_feature(slot, id) else 3.0, "%s %s lasts %.1f s" % [slot, id, length])
 			assert_gt(length, pool.max_s(slot, id), "%s %s outlasts its longest cut, so it never ends early" % [slot, id])
 			assert_true(bool(CinematicShot.from_dict(&"t", {"keys": keys})["ok"]), "%s %s is a valid shot" % [slot, id])
-	assert_eq(pool.keys(GateShotPool.APPROACH, "gate_side", "gate:G")[0]["position"]["actor"], "gate:G")
+	assert_eq(pool.keys(GateShotPool.ARRIVAL_OPEN, "pylons_wide", "gate:G")[0]["position"]["actor"], "gate:G")
 	for id: String in ["pull_out", "trail_mid"]:
 		assert_eq(pool.when(GateShotPool.MOUTH, id), GateShotPool.ENTRY, "%s is made for the entry" % id)
 	for id: String in ["close_behind", "over_shoulder"]:
@@ -80,10 +80,48 @@ func test_the_next_take_never_repeats_the_one_before_or_the_last_jumps_opening()
 			assert_ne(id, previous, "seed %d take %d repeats" % [seed_value, take])
 			if take == 0:
 				assert_ne(id, "trail_wide", "never the last jump's opening")
-			if take < pool.ids(GateShotPool.APPROACH).size() - 1:
+			var unused: Array = Array(pool.ids(GateShotPool.APPROACH)).filter(func(i: String) -> bool:
+				return not used.has(i) and i != "trail_wide" and not pool.apart(GateShotPool.APPROACH, i, previous))
+			if not unused.is_empty():
 				assert_false(used.has(id), "seed %d: %s used twice while others were left" % [seed_value, id])
 			used.append(id)
 			previous = id
+
+
+# Q137: the takes looking along the default autopilot view's line never open the run-in, and the near-copies never follow each
+# other, whichever way round.
+func test_takes_along_the_default_view_never_open_and_near_copies_never_meet() -> void:
+	assert_eq(Array(pool.openers(GateShotPool.APPROACH)), ["gate_side", "high_over", "quarter_low", "fly_past"])
+	assert_true(pool.apart(GateShotPool.APPROACH, "beside_behind", "trail_wide"))
+	assert_true(pool.apart(GateShotPool.APPROACH, "trail_wide", "beside_behind"), "either way round")
+	assert_false(pool.apart(GateShotPool.APPROACH, "gate_side", "trail_wide"))
+	var none_clear: Callable = func(_slot: StringName, _id: String) -> bool: return false
+	for seed_value: int in 200:
+		for usable: Callable in [_all, none_clear]:
+			var first: String = pool.next(_rng(seed_value), GateShotPool.APPROACH, PackedStringArray(), "", "", usable)
+			assert_true(pool.opens(GateShotPool.APPROACH, first), "seed %d opens on %s" % [seed_value, first])
+		var rng: RandomNumberGenerator = _rng(seed_value)
+		var used := PackedStringArray()
+		var previous: String = ""
+		for take: int in 8:
+			var id: String = pool.next(rng, GateShotPool.APPROACH, used, previous, "", _all)
+			assert_false(pool.apart(GateShotPool.APPROACH, id, previous), "seed %d: %s right after %s" % [seed_value, id, previous])
+			used.append(id)
+			previous = id
+
+
+# Q137: the opening comes from this round's bag and never from the last openings while another is left; a spent bag or an
+# opener the camera cannot take gives way in that order.
+func test_the_opener_pick_prefers_the_round_then_avoids_the_recent_ones() -> void:
+	var legal := PackedStringArray(["gate_side", "high_over", "quarter_low", "fly_past"])
+	for seed_value: int in 50:
+		var got: String = GateShotPool.pick_opener(_rng(seed_value), legal, PackedStringArray(["high_over", "fly_past"]),
+				PackedStringArray(["fly_past"]))
+		assert_eq(got, "high_over", "the round's opener not used lately")
+		got = GateShotPool.pick_opener(_rng(seed_value), legal, PackedStringArray(["fly_past"]), PackedStringArray(["fly_past"]))
+		assert_true(got in ["gate_side", "high_over", "quarter_low"], "not a recent one, out of the round if need be: %s" % got)
+		got = GateShotPool.pick_opener(_rng(seed_value), PackedStringArray(["fly_past"]), PackedStringArray(), PackedStringArray(["fly_past"]))
+		assert_eq(got, "fly_past", "the only legal opener plays again")
 
 
 func test_the_entry_slice_gets_an_entry_take_and_blocked_takes_never_play() -> void:

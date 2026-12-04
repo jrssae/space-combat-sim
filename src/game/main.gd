@@ -439,6 +439,7 @@ func _physics_process(delta: float) -> void:
 			camera_rig.stop_shot()
 			launches.skip()  # a launch's shot skipped jumps the player to the hand-off (M7-T08)
 			docking.skip()  # a docking's shot skipped jumps to the bay, then to the end of the repair (M8-T06)
+			gates.skip()  # a gate run's shot skipped goes through the gate, as A on the line-up does (Q137)
 		else:
 			leg_skip.call()
 	if pc.ui.interact and not opening and abortable == &"" and not aborted:  # a hold spent on the opening or an abort runs nothing else
