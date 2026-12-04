@@ -3108,6 +3108,9 @@ On top of it:
     hull's painted lamps get the same check (windows and engine glow stay lit).
   - Nozzles that start inside the hull (T108's ray cast): the Bokmai's retro rim (0.76 m) is fixed in its rebuild, the Panama's
     right retro (0.49 m) here. Plumes still show past the hull meanwhile.
+  - The Asimov's docking bay (maintainer, 2026-12-04): the player can dock at the docking collars but not in the docking bay.
+    Fix in the Asimov rebuild: the bay takes the player's ship, making the interior deeper and wider as needed (the liner's own
+    shuttles keep their berths), with a test that a player ship docks there.
   - Not to change: the Saturns have no roll jets, by design. The Minbari Flyer rolls by its directional and gravitic thrust,
     with no roll jets.
 
