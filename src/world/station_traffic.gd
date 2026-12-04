@@ -120,6 +120,8 @@ var events: int = 0
 var docked_count: int = 0
 ## Times a docking civilian stood aside for a fighter (maintainer, 2026-11-19: fighters first at the bay).
 var yielded_count: int = 0
+## Times a freighter still positioning at the cargo bay gave way to the player's cargo visit (Q138).
+var gave_way_count: int = 0
 var undocked_count: int = 0
 var freighters_done: int = 0
 ## Freighters' cargo blocks the cargo pods carried into the cargo bay, and onto freighters.
@@ -182,12 +184,40 @@ func alive_of(kind: StringName) -> int:
 	return n
 
 
-## A freighter is on the cargo lane (backing in, held at the bay, or leaving it): the player's cargo visit waits (M10-T101).
-func freighter_at_cargo_bay() -> bool:
+## How the cargo bay stands for the player's cargo visit (Q138): free, or its freighter on the cargo lane still positioning, being
+## worked by the pods, or pulling out (`CargoQueue`). A freighter giving way, or waiting out a visit off the lane, leaves it free.
+func cargo_bay_phase() -> CargoQueue.Phase:
+	var phase: CargoQueue.Phase = CargoQueue.Phase.FREE
 	for entry: Dictionary in _own:
-		if entry["kind"] == &"freighter" and entry["state"] == &"lane":
-			return true
-	return false
+		if entry["kind"] == &"freighter" and entry["state"] == &"lane" and _still_ours(entry):
+			phase = CargoQueue.busier(phase, CargoQueue.phase_of(entry["cargo_state"]))
+	return phase
+
+
+## The player's cargo visit goes first (Q138): every freighter still positioning on the cargo lane gives way, flies to the waiting
+## spot beside it and comes in after the player. Returns how many gave way.
+func give_way_at_cargo_bay() -> int:
+	var n: int = 0
+	for entry: Dictionary in _own:
+		if entry["kind"] == &"freighter" and entry["state"] == &"lane" and entry["cargo_state"] == &"" and _still_ours(entry):
+			_give_way(entry)
+			n += 1
+	return n
+
+
+## Each freighter at the cargo bay or on its way there: its hull, unloading or loading, and what it does (`cargo status`).
+func cargo_bay_ships() -> String:
+	return _cargo_text()
+
+
+## The cargo bay's waiting spot in the station's frame (Q138, `CargoQueue.spot`): off the cargo lane, away from the docking lane.
+func cargo_wait_spot() -> Vector3:
+	var s: Station = station()
+	if s == null or s.hardpoints.cargo_bay.is_empty() or not _ready_plan().is_empty():
+		return Vector3.ZERO
+	var hold: Vector3 = s.hardpoints.cargo_bay["cargo_bay_hold"]
+	var toward: Vector3 = (s.hardpoints.cargo_bay["cargo_bay_hold_forward"] as Vector3).normalized()
+	return CargoQueue.spot(hold, toward, CargoQueue.to_dock_lane(plan, hold - toward * CargoQueue.SPOT_OUT_M))
 
 
 ## Of them, ships inside the station now (M7-T62: in the docking bay's black void, unavailable to everyone outside).
@@ -825,7 +855,7 @@ func _bay_busy() -> bool:
 	return _fighters_claim()
 
 
-# The player's cargo visit has the cargo bay (M10-T101).
+# The player's cargo visit has the cargo bay (M10-T101), or its ship still lies on the cargo lane (Q138).
 func _player_at_cargo_bay() -> bool:
 	return main != null and main.cargo_bay != null and main.cargo_bay.holds_bay()
 
@@ -1038,6 +1068,9 @@ func _step(i: int) -> void:
 				entry["state"] = &"lane"
 		&"shelter":  # standing off behind the station until the shelter is lifted
 			return
+		&"give_way":  # at the cargo bay's waiting spot while the player's cargo visit has the bay (Q138), then in after it
+			if not _player_at_cargo_bay():
+				_resume_cargo_lane(entry)
 		&"airlock":  # an undocking ship waits in the void until the inner doors stand open
 			if sheltering:
 				return
@@ -1105,6 +1138,26 @@ func _start_cargo(entry: Dictionary, early: bool = false) -> void:
 		freighter_loading.emit(c.display_name)
 	else:
 		freighter_unloading.emit(c.display_name)
+
+
+# Q138: a freighter not yet worked leaves the cargo lane for the waiting spot beside it, and holds there.
+func _give_way(entry: Dictionary) -> void:
+	var s: Station = station()
+	var c: Combatant = entry["combatant"]
+	BehaviourFollowPath.attach(entry["brain"] as AiPilot, _leg_route("GIVING WAY", c.ship.global_position,
+			s.global_transform * cargo_wait_spot(), 1.0e9, DockingPlan.FREIGHTER_CRUISE_MPS))
+	entry["state"] = &"give_way"
+	gave_way_count += 1
+	last_event = "%s gives the cargo bay to the player" % c.display_name
+
+
+# The player's visit is over and its ship off the lane: the freighter that gave way comes in from the turning point, as at first.
+func _resume_cargo_lane(entry: Dictionary) -> void:
+	var lane: Array[Dictionary] = plan.freighter.slice(1)
+	entry["hold_index"] = plan.freighter_hold_index - 1
+	BehaviourFollowPath.attach(entry["brain"] as AiPilot, _lane_route(&"freighter", lane))
+	entry["state"] = &"lane"
+	last_event = "%s back on the cargo lane" % (entry["combatant"] as Combatant).display_name
 
 
 # The cargo pods are done: the freighter leaves its hold point now, out along its lane.
@@ -1408,6 +1461,8 @@ func _register_console() -> void:
 		&"docked": {"get": func() -> int: return docked_count, "doc": "Ships that docked: flew into the void behind the inner doors, which shut behind them"},
 		&"yielded": {"get": func() -> int: return yielded_count, "type": TYPE_INT,
 				"doc": "Times a docking civilian stood aside for a fighter cleared to dock (fighters first at the bay)"},
+		&"gave_way": {"get": func() -> int: return gave_way_count, "type": TYPE_INT,
+				"doc": "Times a freighter still positioning at the cargo bay gave way to the player's cargo visit (Q138)"},
 		&"undocked": {"get": func() -> int: return undocked_count, "doc": "Ships that came out of the bay and left"},
 		&"freighters_done": {"get": func() -> int: return freighters_done, "doc": "Freighter cycles finished"},
 		&"pods_in": {"get": func() -> int: return pods_in, "doc": "Freighters' cargo blocks the cargo pods carried into the cargo bay"},
@@ -1506,8 +1561,10 @@ func _cargo_text() -> String:
 		var carried: String = ""
 		if cargo is FreighterCargo and is_instance_valid(cargo):
 			carried = ", %d of %d pods" % [(cargo as FreighterCargo).pods_done(), (cargo as FreighterCargo).pod_count()]
+		var doing: String = "giving way" if entry["state"] == &"give_way" \
+				else String(entry["cargo_state"]) if entry["cargo_state"] != &"" else "on its way"
 		parts.append("%s %s %s (%s%s)" % [c.display_name, main.ships.type_of(c), "loading" if bool(entry["loading"]) else "unloading",
-				entry["cargo_state"] if entry["cargo_state"] != &"" else "on its way", carried])
+				doing, carried])
 	return "; ".join(parts) if not parts.is_empty() else "none"
 
 

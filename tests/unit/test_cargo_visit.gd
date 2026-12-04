@@ -146,3 +146,17 @@ func test_back_in_turns_first_then_backs_toward_the_bay_and_settles() -> void:
 	var rolled := Basis(-TOWARD, PI * 0.5) * nose_out
 	var righting: FlightCommand = CargoVisit.back_in(HOLD, Vector3.ZERO, rolled, HOLD, TOWARD, Vector3.UP, 20.0, cap)
 	assert_gt(absf(righting.rot.z), 0.5, "rolling upright")
+
+
+func test_waiting_in_line_is_a_flying_stage_with_no_work() -> void:
+	# Q138: next in line at the waiting spot, the autopilot holding the ship; the pods' clock has not started.
+	var v := CargoVisit.new(false, 120.0)
+	v.enter(CargoVisit.State.QUEUE)
+	assert_eq(v.state_name(), "queue")
+	assert_true(v.is_active() and v.is_flying())
+	v.advance(60.0)
+	assert_eq([v.worked_s, v.progress(), v.seconds_left()], [0.0, 0.0, 120.0], "no work while waiting")
+	assert_false(v.timed_out() or v.overdue())
+	v.abort("aborted by the pilot")
+	assert_false(v.is_active())
+	assert_string_contains(v.describe(), "aborted by the pilot")

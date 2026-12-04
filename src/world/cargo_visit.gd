@@ -8,9 +8,12 @@ extends RefCounted
 ## The work clock is the pods' (M10-T101): it waits while a fight holds them up, never reads done before the last block is on the
 ## hull or in the bay, and the visit ends then; a visit the pods never finish ends `LATE_S` past its time anyway. The HUD says
 ## when raiders hold the pods up, and for `ALL_CLEAR_S` once they resume (Q131, Q134: `CargoRaidWatch`).
+##
+## While another freighter is worked at the bay the visit starts next in line (`QUEUE`, Q138: `CargoQueue`): the autopilot holds
+## the ship at the waiting spot beside the lane and goes on in once the bay is free.
 
-enum State { APPROACH, BACK_IN, WORK, DONE, ABORTED }
-const STATE_NAMES: Array[String] = ["approach", "back_in", "work", "done", "aborted"]
+enum State { APPROACH, BACK_IN, WORK, DONE, ABORTED, QUEUE }
+const STATE_NAMES: Array[String] = ["approach", "back_in", "work", "done", "aborted", "queue"]
 
 ## Near enough the turning point to start backing in, m, at no more than this speed, m/s: the back-in leg's own pull onto the lane
 ## finishes the way there, since a Saturn's slow turns cannot settle nose first on a point (it circles it).
@@ -84,12 +87,12 @@ func advance(delta: float) -> void:
 
 
 func is_active() -> bool:
-	return state == State.APPROACH or state == State.BACK_IN or state == State.WORK
+	return state == State.APPROACH or state == State.BACK_IN or state == State.WORK or state == State.QUEUE
 
 
-## The autopilot flies the ship (before the pods take it).
+## The autopilot flies the ship (before the pods take it), the wait in line included.
 func is_flying() -> bool:
-	return state == State.APPROACH or state == State.BACK_IN
+	return state == State.APPROACH or state == State.BACK_IN or state == State.QUEUE
 
 
 ## How far the work has run, 0..1; it reads short of 1 until the pods are really done.

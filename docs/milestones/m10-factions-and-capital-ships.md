@@ -3525,6 +3525,36 @@ On top of it:
   `test_cargo_bay.gd` (the grid going weapons free and a raider 3.5 km off or 300 m beyond its reach hold nothing; one within
   reach holds the pods, flown out of reach they resume 10 s later with the all clear, another shot down the same, and the load
   completes).
+- **Fix (2026-12-04, Q138): the false "busy" and the cargo bay's line.** The play-test's block after a visit and a change of ship
+  was no stale claim of the old ship (a change of ship and a respawn leave nothing behind, now tested): a traffic freighter had
+  come onto the cargo lane, 700 m to 1.1 km out and still on its way in, and any freighter on the lane refused the visit
+  (`a freighter is at the cargo bay`). The waiting one is let onto the lane the moment the player's visit ends, while the player
+  still lies at the hold point. Now one rule, `CargoQueue` (`src/world/cargo_queue.gd`, pure): the bay's traffic freighter is
+  free, positioning (no pods yet), working or leaving (`StationTraffic.cargo_bay_phase`). **Working or leaving: the player waits
+  in line.** The visit starts in the new `CargoVisit` stage `queue`: the autopilot takes the ship round the station's keep-out
+  boxes to the waiting spot and holds it there, the HUD reading `CARGO BAY: NEXT IN LINE`; once the freighter is off the lane it
+  flies in as usual. The spot (`CargoQueue.spot`, `StationTraffic.cargo_wait_spot`) is 400 m out along the lane from the hold
+  point and 500 m off it, straight away from the docking lane (which runs 339 m below the cargo lane): clear of a Saturn 8 at the
+  hold point or turning, of the pods and the lane, within the bay's reach. **Positioning: the player goes first.** The freighter
+  gives way (`give_way_at_cargo_bay`, traffic state `give_way`, `gave_way` counted), waits at the same spot and, once the player's
+  visit is over and its ship off the lane, comes in again from the turning point. One ship on the lane at a time still: no
+  traffic freighter comes onto the lane while the player's visit runs (next in line included) or while the player's ship lies on
+  it (`CargoBayHost.holds_bay`, `on_cargo_lane`); arriving ones wait at their entry point as before. The abort's hold works at
+  every stage, in line included; A's skip is not offered in line. A visit is still refused while the console's `pods cargo`
+  scene holds the bay (its Saturn never leaves). `CargoBayHost` keeps nothing of a ship once its visit ends. Console: `cargo
+  status` ends with the line (`bay working; freighters: ...; player: next in line`); provider `cargo` adds `bay`, `queue`,
+  `to_spot_m`; `traffic` adds `gave_way`; `info.md`. Tests: `test_cargo_queue.gd` (new: phases, priority, the spot's place and
+  its clearances on the generated station), `test_cargo_visit.gd` (the queue stage), `test_cargo_bay.gd` (a visit, a freighter
+  coming on, a change of ship: no block, the freighter gives way, then a respawn and a fresh start; a freighter being worked: next
+  in line, held at the spot within reach, in once it has pulled out, the visit completes, no rams; a freighter positioning:
+  the player first, the freighter waits at the spot while the player lies on the lane, then backs in and is worked, no rams; an
+  abort in line), `test_station_traffic.gd` (a freighter on its way in gives way, waits at the spot while the player's ship lies
+  on the lane, comes in and is worked once it is clear). In the `--staged` copy (HEAD with both play-test fixes) 269 of 269 GUT
+  tests pass across 25 files (those, HUD layout and text overlap, autopilot abort and keys, autopilot look and camera legs,
+  console list, debug console, docking, dock visit, docking traffic and freighter cargo with `GUT_SLOW=1`, station call,
+  standoff area, hold interact, keyboard parity, nav targets, nav interaction, liner traffic, main scene, launch by hull);
+  compile check clean. Real renderer (RX 6950 XT, forward_plus, 145 fps): `references/screenshots/M10-T101 cargo bay/queue/`
+  (a Saturn 4 next in line while a tanker is loaded, on its way to the spot and held there).
 
 ### M10-T102 Existing fighters reviewed to the fighter recipe
 
