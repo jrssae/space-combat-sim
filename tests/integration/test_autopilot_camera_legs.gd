@@ -3,7 +3,9 @@ extends GutTest
 ## and departure, the cargo visit, the jumpgate run and docking at a ship. On the pilot's own camera (no shot playing) the right
 ## stick looks with no button held and the default view rests on the leg's destination; L3 and R3 put it back there without
 ## braking or ending the leg; the hand-back returns the camera to normal flight. Q135: the docking bay's jog to its lane, its way
-## out past the mouth and the gate's line-up are on that camera, the shots only on the lane and on the gate's final run.
+## out past the mouth and the gate's line-up are on that camera, the shots only on the lane and on the gate's final run. Q136: the
+## first shot after that camera cuts to a new angle on it, and on a leg with no shot A skips the leg as it skips a shot (into the
+## bay, out to the hand-over, through the gate, to the cargo bay's hold point), firing nothing, while Start still pauses.
 
 const DT: float = 1.0 / 60.0
 const SPEED_UP: float = 8.0
@@ -132,6 +134,14 @@ func _press_reset_and_look(ongoing: Callable, keyboard: bool = false) -> void:
 	assert_eq(main.autopilot_abort.aborts, 0)
 
 
+# One press of `action` (pad, or its key with `keyboard`): two ticks down, two up.
+func _press(action: StringName, keyboard: bool = false) -> void:
+	source.hold(action, 1.0, keyboard)
+	await _ticks(2)
+	source.release(action)
+	await _ticks(2)
+
+
 func test_the_docking_bay_approach_looks_at_the_mouth_and_resets_without_braking() -> void:
 	await _start("res://data/scenarios/station_dock.json")
 	if main.far_props.station == null:
@@ -222,6 +232,7 @@ func test_the_gate_shots_wait_for_the_final_run() -> void:
 	var side: Vector3 = gate.global_basis.x
 	main.ship.reset_to(Transform3D(Basis.looking_at(side, gate.global_basis.y), main.ship.global_position + side * 500.0))
 	await _ticks(3)
+	main.camera_rig.cuts.clear()
 	assert_eq(main.gates.start_jump(gate), "")
 	var forward: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
 	var seen: Dictionary = {"line_up_shots": 0, "free_look": 0, "first": {}}
@@ -252,6 +263,12 @@ func test_the_gate_shots_wait_for_the_final_run() -> void:
 	assert_lt(float(first.get("off_axis_m", INF)), GateAutopilot.LINED_UP_RADIUS_M, "on the axis")
 	assert_gt(float(first.get("eta_s", -1.0)), 5.0, "early enough in the run-in for its approach takes")
 	assert_eq(first.get("slot"), String(GateShotPool.APPROACH), "an approach take opens them")
+	# Q136: the cut from the free look into it lands on a new angle.
+	var into: Array = main.camera_rig.cuts.entries.filter(func(c: Dictionary) -> bool: return c["from"] == CutLog.PILOT)
+	assert_false(into.is_empty(), "the cut from the pilot's camera is logged")
+	if not into.is_empty():
+		gut.p("into the gate's shots: %s" % into[0]["text"])
+		assert_true(bool(into[0]["new"]), "on a new angle: %s" % into[0]["text"])
 
 
 func test_docking_at_a_ship_looks_at_its_collar() -> void:
@@ -266,3 +283,102 @@ func test_docking_at_a_ship_looks_at_its_collar() -> void:
 	assert_eq(main.autopilot_look_point(), dock.look_point_for(main.ship), "the destination is the collar")
 	assert_lt(_off_aim_deg(), AIM_TOL_DEG, "the camera looks past the ship at the collar")
 	await _press_reset_and_look(func() -> bool: return main.ship_docks.player_visit() != null)
+
+
+# Q136: on the way to the lane (no shot) Start opens the pause menu and skips nothing; a fresh A skips the leg into the bay, as
+# the shot skip does, and fires nothing while it is held.
+func test_a_skips_the_way_to_the_lane_into_the_bay_and_start_still_pauses() -> void:
+	await _start("res://data/scenarios/station_dock.json")
+	if main.far_props.station == null:
+		pending("the babylon5_station asset is not generated")
+		return
+	var fired: Array[int] = [0]
+	main.cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: fired[0] += 1)
+	assert_eq(main.docking.start_player(), "")
+	await _settle()
+	await _press(InputAdapter.PAUSE)
+	assert_true(main.pause_menu.is_open(), "Start opens the pause menu on the leg")
+	main.pause_menu.close()
+	await _ticks(2)
+	assert_eq(main.docking.player_visit().state, DockVisit.State.APPROACH, "and skips nothing")
+	assert_false(main.docking.player_visit().skipped)
+	source.hold(InputAdapter.FIRE)
+	await _ticks(3)
+	var visit: DockVisit = main.docking.player_visit()
+	assert_true(visit != null and visit.skipped, "A skipped the leg")
+	if visit != null:
+		assert_eq(visit.state, DockVisit.State.LAUNCHING, "into the bay and onto a Cobra bay's rack, as the shot skip goes")
+	await _ticks(30)
+	source.release(InputAdapter.FIRE)
+	await _ticks(2)
+	assert_eq(fired[0], 0, "the A that skipped fired nothing")
+
+
+# Q136: past the mouth on the way out (no shot), A jumps the ship to the hand-over 300 m out, as the shot skip does.
+func test_a_skips_the_way_out_to_the_hand_over() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH, &"ea_shuttle", true)
+	if main.far_props.station == null or not DockingBayFit.bay().valid:
+		pending("the babylon5_station asset is not generated")
+		return
+	_fast()
+	var cleared: bool = await _until(func() -> bool: return main.docking.player_visit() != null \
+			and main.docking.player_visit().state == DockVisit.State.UNDOCK and not main.camera_rig.is_playing_shot(),
+			roundi(60.0 / DT * SPEED_UP))
+	_normal()
+	assert_true(cleared, "out of the mouth, its shots over")
+	await _ticks(3)
+	assert_true(main.controls_locked(), "the autopilot still has it")
+	await _press(InputAdapter.FIRE)
+	assert_null(main.docking.player_visit(), "A ended the leg")
+	assert_true(main.docking.last_visit != null and main.docking.last_visit.skipped, "by a skip")
+	assert_false(main.controls_locked(), "the controls are the pilot's")
+	var mouth: Vector3 = main.far_props.station.global_transform * main.docking.plan.mouth
+	var out_m: float = (main.ship.global_position - mouth).dot(-main.docking.lane_axis())
+	assert_almost_eq(out_m, DockingBayLaunch.RELEASE_OUT_M, 10.0, "at the hand-over point out along the lane")
+
+
+# Q136: A while the jump lines up (no shot) takes the ship through the gate at once: the black, then the arrival, and the jump
+# ends as one flown through.
+func test_a_skips_the_gate_line_up_through_the_gate() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH)
+	var gate: Jumpgate = main.gates.gate()
+	if gate == null:
+		pending("no jumpgate in free flight")
+		return
+	assert_true(main.gates._cmd_gate({&"action": &"approach", &"option": "1.9"}).ok)
+	await _ticks(3)
+	assert_eq(main.gates.start_jump(gate), "")
+	await _settle()
+	assert_eq(main.gates.jump.state, GateJump.State.LINE_UP, "lining up on the free look")
+	var done: int = main.gates.jump.completed
+	await _press(InputAdapter.FIRE)
+	assert_true(main.gates.jump.ship_hidden(), "through at once (%s)" % main.gates.jump.state_name())
+	_fast()
+	var out: bool = await _until(func() -> bool: return not main.gates.jump.is_active(), roundi(30.0 / DT * SPEED_UP))
+	_normal()
+	assert_true(out, "the arrival brought it out and handed it back")
+	assert_eq(main.gates.jump.completed, done + 1, "a jump completed, not aborted (%s)" % main.gates.jump.ended_why)
+	assert_true(main.ship.visible)
+	assert_false(main.controls_locked())
+
+
+# Q136: on the cargo visit's way to the hold point A puts the ship there at once and the pods start; their work is not skipped.
+func test_a_skips_the_cargo_visit_to_the_hold_point() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH, &"saturn_3_freighter")
+	if main.far_props.station == null or main.cargo_bay.station() == null:
+		pending("the babylon5_station asset is not generated")
+		return
+	if main.traffic != null:
+		main.traffic.auto = false
+	assert_true(DebugConsole.registry.execute("cargo park 400")[0].ok)
+	await _until(func() -> bool: return main.cargo_bay.offered(), 60)
+	assert_eq(main.cargo_bay.start_player(), "")
+	await _settle()
+	assert_eq(main.cargo_bay.visit.state, CargoVisit.State.APPROACH)
+	await _press(InputAdapter.FIRE, true)
+	assert_eq(main.cargo_bay.visit.state, CargoVisit.State.WORK, "at the hold point, the pods at work")
+	var s: Station = main.far_props.station
+	var hold: Vector3 = s.global_transform * (s.hardpoints.cargo_bay["cargo_bay_hold"] as Vector3)
+	assert_lt(main.ship.global_position.distance_to(hold), CargoVisit.HOLD_AT_M, "put at the hold point")
+	assert_false(main.cargo_bay.skip_offered(), "the pods' work is not skipped")
+	assert_eq(main.cargo_bay.abort(), "")

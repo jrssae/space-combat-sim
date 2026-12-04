@@ -205,6 +205,24 @@ func abort(reason: String = "aborted by the pilot") -> String:
 	return ""
 
 
+## Whether A may skip the autopilot's way to the hold point (Q136): while it flies there or backs in; the pods' work is not skipped.
+func skip_offered() -> bool:
+	return visit != null and (visit.state == CargoVisit.State.APPROACH or visit.state == CargoVisit.State.BACK_IN) \
+			and station() != null and is_instance_valid(_ship)
+
+
+## A's skip (Q136): the ship is put at rest at the hold point, stern to the bay as the autopilot would leave it, and the pods start.
+func skip() -> void:
+	if not skip_offered():
+		return
+	var s: Station = station()
+	_ship.global_transform = Transform3D(Basis.looking_at(-(s.global_basis * _toward(s)), s.global_basis.y), s.to_global(_hold(s)))
+	_ship.linear_velocity = main.world.anchored_velocity()
+	_ship.angular_velocity = Vector3.ZERO
+	_ship.reset_physics_interpolation()
+	_start_work(s)
+
+
 ## Ends the player's visit whatever its stage (a respawn, the scene's own reset), as an abort.
 func cancel_player(reason: String) -> void:
 	if visit != null:

@@ -187,6 +187,15 @@ func cancel(why: String = "cancelled") -> PackedStringArray:
 	return _abort(why)
 
 
+## The pilot's skip of the way in (Q136: A while the line-up or the run-in has no shot on screen): the ship is through at once, as
+## if the ring had taken it, and the black and the arrival follow as after the ring. Nothing once it is through.
+func skip_through() -> PackedStringArray:
+	if state != State.LINE_UP and state != State.RUN_IN:
+		return PackedStringArray()
+	_enter(State.AWAY)
+	return PackedStringArray([EV_THROUGH])
+
+
 ## The ship should be out of sight (between going through and coming back).
 func ship_hidden() -> bool:
 	return state == State.FLASH or state == State.HOLD or state == State.AWAY or state == State.ARRIVING

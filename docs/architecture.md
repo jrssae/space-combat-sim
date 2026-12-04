@@ -462,7 +462,13 @@ cockpit head turning toward it within 135° / 80°, following as both move; once
 L3 or R3 (middle mouse or X, `UiCommand.look_reset`) puts it back on the destination and neither brakes nor aborts. Shots play as
 before, but only on the docking bay's lane and the gate's straight final run (Q135): the free look has the way to the lane, the
 gate's turn and line-up and, leaving the bay, the way out past the mouth. A shot or a change of view starts the pilot's camera on
-the destination again, and the hand-back eases it to the nose. The debug overlay is F3
+the destination again, and the hand-back eases it to the nose. Q136: the cut from that camera into the first shot keeps the
+new-angle rule against wherever the pilot has turned it (`CameraRig.view_before_cut`, §21), and on a leg with no shot on screen a
+fresh A (the left mouse button) skips the leg as it skips a shot (`ControlLock.apply`'s `leg_skippable`, `Main._leg_skip`): the
+docking bay's way to the lane and in (into the bay) or out past the mouth (to the hand-over), the gate's line-up and run-in
+(straight through: `GateJump.skip_through`, the black, then the arrival) and the cargo visit's way to the hold point (put there,
+the pods start). Start still opens the pause menu there; the A that skipped fires nothing until released. Docking at a ship and a
+launch's burn have no such skip. The debug overlay is F3
 only. The mouse flies (its speed, smoothed over a few ticks, is the pitch and yaw rate command; `settings.mouse_full_rate_px_s`),
 mouse 1 fires, mouse 2 is the tap-or-hold target button, the wheel steps through the targets, the middle button is free look.
 The mouse is captured while flying and freed by holding Alt, the console, the pause or a lost window focus
@@ -5642,7 +5648,8 @@ At 1 000 km (GPU): the gate 23 draw calls, 145 fps (the display's cap), 379 MB; 
   takes from pools in `data/jump/gate_shots.json` (`GateShotPool`, pure; `GateShotDirector`, the glue `JumpgateHost` drives):
   approach takes from the run-in's straight final run (Q135, `GateAutopilot.on_final_run`: within 150 m of the axis, heading in,
   the nose within 30 degrees of it and turning slower than 0.1 rad/s, since the run-in flies its nose on the burn; a run that never
-  straightens gets its takes 3.5 s out; before it, through the turn and the line-up, the pilot's free look, M10-T110) until 3.5 s
+  straightens gets its takes 3.5 s out; before it, through the turn and the line-up, the pilot's free look, M10-T110, which the
+  first take must cut away from to a new angle, Q136; A there skips through the gate, `JumpgateHost.skip`) until 3.5 s
   before the predicted arrival at the mouth (T18), mouth takes to the ring (a take tagged `entry` holds
   the entry, one tagged `before` never runs past it), then on the way back `arrival_open` takes (one tagged `after` waits 1.5 s for
   the blue vortex) and `arrival_out` takes from the moment the ship comes out of the ring until control returns. Each take is
@@ -6900,7 +6907,9 @@ This chapter holds the parts that are new systems; the rest went into the sectio
   (`MOVE_SHARE`, about 30 degrees round it), the subject being the ship when it is in the new view's picture, else the point the
   view aims at. So a pull-back along the same line, a turn on the spot and a few degrees round the ship are all the same angle.
   Each picker places a candidate take's opening pose against the camera on screen and plays only one on a new angle, across stage
-  boundaries too (a cut from the pilot's own camera is exempt: it is no shot); the rule gives way only when no take of the stage
+  boundaries too (a cut from the pilot's own camera in free flight is exempt: it is no shot; from the free camera under an
+  autopilot it is not, Q136: `CameraRig.view_before_cut`, measured where the pilot has turned it); the rule gives way only
+  when no take of the stage
   (the gate: of the slice) keeps it, and it outranks the clearance test: `ShotSequencer` (docking), `GateShotDirector` (run-in, arrival, hold; the arrival
   side's first take is another place and exempt) and `LaunchDirector` (another variant of the cut's phase, a filler on a new
   angle first). `CameraRig.cuts` (`CutLog`) logs every cut with the views either side (`set camera.cut_log true` prints them,
@@ -6982,7 +6991,9 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   spine, nose on the mouth, clear of the lanes and waiting points). The pause menu's change of ship stays in place.
 - **Camera and skip.** T06's three fixed shots (`dock_approach`, `dock_entry`, `dock_wait`) were replaced by T31's takes (the
   last bullet of this section). `Main`'s shot skip (A or Start) calls `skip`: to the bay,
-  then to the end of the repair, then the launch's own skip. A visit that has not reached the bay in `timeout_s` jumps there too.
+  then to the end of the repair, then the launch's own skip. With no shot on screen (the way to the lane, the way out past the
+  mouth) A alone does the same (Q136, `skip_offered`); Start pauses there.
+  A visit that has not reached the bay in `timeout_s` jumps there too.
 - **Cancel.** `dock cancel` (and a respawn, whatever the state) ends a visit; from the console only while the ship is outside
   the inner doors.
 - **Home docks (maintainer, 2026-11-18).** Every fighter docks only at its own home: `Combatant.home` is a dock's id, a

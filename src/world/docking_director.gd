@@ -157,7 +157,8 @@ func _ready() -> void:
 	shots.barred = _take_in_void
 	shots.camera_now = func() -> Variant:
 		var rig: CameraRig = main.camera_rig if main != null else null
-		return rig.active_camera().global_transform if rig != null and rig.is_playing_shot() else null  # the pilot's camera: exempt
+		# The free autopilot camera counts too (Q136); the pilot's camera in free flight is exempt.
+		return rig.view_before_cut(main.autopilot_look_point() != null) if rig != null else null
 
 
 func _exit_tree() -> void:
@@ -483,7 +484,22 @@ func cancel_player(reason: String) -> void:
 		_end(entry, reason)
 
 
-## The cinematic's skip (`Main`): the player's visit jumps ahead to the bay, and so straight to its launch.
+## Whether A may skip the leg the autopilot flies now (Q136; `Main` asks only while no shot is on screen): the way to the lane and
+## in (into the bay), or out past the mouth (to the hand-over).
+func skip_offered() -> bool:
+	var entry: Dictionary = _player_entry()
+	if entry.is_empty():
+		return false
+	match (entry["visit"] as DockVisit).state:
+		DockVisit.State.APPROACH, DockVisit.State.LANE, DockVisit.State.INSIDE:
+			return true
+		DockVisit.State.UNDOCK:
+			return _leaves_by_bay(entry)
+	return false
+
+
+## The cinematic's skip (`Main`), and A's on a leg with no shot (Q136): the player's visit jumps ahead to the bay, and so
+## straight to its launch; on the way out, to the hand-over.
 func skip() -> void:
 	var entry: Dictionary = _player_entry()
 	if entry.is_empty():

@@ -239,6 +239,12 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	assert_gt(int(seen["free_look"]), 60, "the pilot's free look has that stretch (M10-T110)")
 	assert_eq(String(seen["first_shot_state"]), "lane", "the first shot comes as it takes the lane")
 	assert_eq(main.docking.shots.played[0]["stage"], &"lane", "a lane take opens the docking (%s)" % main.docking.shots.sequence())
+	# Q136: the cut from the free look into it lands on a new angle too.
+	var into_lane: Array = main.camera_rig.cuts.entries.filter(func(c: Dictionary) -> bool:
+		return c["from"] == CutLog.PILOT and String(c["to"]).begins_with("lane_"))
+	assert_false(into_lane.is_empty(), "the cut from the pilot's camera into the lane is logged")
+	if not into_lane.is_empty():
+		assert_true(bool(into_lane[0]["new"]), "on a new angle: %s" % into_lane[0]["text"])
 	# Inside: out of play behind the shut doors, the damage still on it.
 	var visit: DockVisit = main.docking.player_visit()
 	assert_false(visit.skipped, "it flew the whole way in")

@@ -113,7 +113,8 @@ func _ready() -> void:
 	shots.origin_to_local = _origin_to_local
 	shots.camera_now = func() -> Variant:
 		var rig: CameraRig = main.camera_rig if main != null else null
-		return rig.active_camera().global_transform if rig != null and rig.is_playing_shot() else null  # the pilot's camera: exempt
+		# The free autopilot camera counts too (Q136); the pilot's camera in free flight is exempt.
+		return rig.view_before_cut(main.autopilot_look_point() != null) if rig != null else null
 	if main != null and main.world != null:
 		VortexTransits.attach(main.world)  # its `transit` provider in every flight scene
 	if main != null and main.effects != null:
@@ -299,6 +300,21 @@ func abort() -> String:
 		return "no jump to abort, or the ship is in the vortex"
 	cancel_jump("aborted by the pilot")
 	return ""
+
+
+## Whether A may skip the way in now (Q136): while the jump lines up and runs in, until the ship is in the vortex's funnel (`Main`
+## asks only while no shot is on screen).
+func skip_offered() -> bool:
+	return abort_offered()
+
+
+## A's skip of the way in (Q136): straight through the gate, the black, then the arrival as after the ring. Followers already in
+## the funnel come along; the rest stay and rejoin after.
+func skip() -> void:
+	if not skip_offered():
+		return
+	jump_gate.cancel_departure(main.ship)
+	_handle(jump.skip_through())
 
 
 ## Ends a jump under way (the console, a respawn); the ship is put back in sight at the arrival if it was away.

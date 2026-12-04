@@ -3818,6 +3818,27 @@ On top of it:
   out unskipped; the gate's shots wait for the final run from 500 m off the axis), `test_jumpgate_in_play` (no shot in the
   line-up, the first with the nose on the axis), `test_gate_jump_at_speed` (the mouth takes on the shots' own prediction),
   `test_gate_jump_request` (`on_final_run`). Real-renderer drive in `references/screenshots/M10-T110 autopilot camera/q135/`.
+- **Q136 (2026-12-04, awaiting the maintainer): the first shot's angle and a skip without a shot.** The cut from the free
+  autopilot camera into a shot keeps the new-angle rule: `CameraRig.view_before_cut` gives the camera on screen to the docking
+  bay's and the gate's pickers while an autopilot flies the ship (wherever the pilot has turned it), so the pilot's camera is
+  exempt only in free flight. On the default view (behind the ship, on the destination) the lane opens on `mouth_out` or
+  `beside_lane`, never `trail_low`; **the gate's approach pool has one legal take, `gate_side`** (`beside_behind` and
+  `trail_wide` look along the same line as the chase view), so every jump from the default view opens on it, the M8-T29 "never the
+  last jump's opening" giving way (a mouth take opening a late final run likewise: only `side_rim` or `rim_entry`); no take
+  was added
+  (new takes need the shot review). The departure's `undock` follows the bay's `wait` takes, shot to shot as before. With no shot
+  on screen a fresh A (keyboard: the left mouse button, the shot skip's key) skips the leg as the shot skip does
+  (`ControlLock.apply`'s `leg_skippable`, `Main._leg_skip`): the docking bay's way to the lane and in (`DockingDirector.skip`:
+  into the bay) and its way out past the mouth (to the hand-over), the gate's line-up and run-in (`JumpgateHost.skip`,
+  `GateJump.skip_through`: straight through, the black, then the arrival; followers not yet in the funnel stay and rejoin) and
+  the cargo visit's way to the hold point (`CargoBayHost.skip`: put there at rest, the pods start; their work is not skipped).
+  Docking at a ship (no way to jump onto a collar) and a launch's burn (the controls are the pilot's, A fires) have none. Start
+  still opens the pause menu on these legs; the A that skipped fires nothing until released. The gate's shot skip itself still
+  ends only the take on screen (the next is cut on schedule), unchanged. Tests: `test_shot_sequencer` (the first lane take from
+  the default and a turned free camera), `test_control_lock`, `test_keyboard_parity` (the left mouse button skips, Esc pauses),
+  `test_gate_jump` (`skip_through`), `test_docking` (the cut into the lane logged as new), `test_jumpgate_in_play` (each jump's
+  opening a new angle on the free look), `test_autopilot_camera_legs` (the gate's first cut; A skips the jog into the bay, the
+  way out to the hand-over, the gate's line-up through the gate, the cargo visit to the hold point; Start pauses; A fires nothing).
 
 ### M10-T111 The sheen layer on small craft
 

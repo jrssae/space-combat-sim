@@ -1,15 +1,16 @@
 class_name GateShotDirector
 extends RefCounted
 ## Cuts the gate jump into short camera takes (M8-T29, maintainer 2026-11-19: every angle under 3 s, no two jumps alike). Once the
-## run-in has the ship on its straight final run (Q135; before it, the pilot's free look) it cuts the rest into approach takes
-## up to `GateShotPool.cut_s` and mouth takes on to the ring (the take holding the predicted entry is one made for it; a close
-## take made for before it is kept there). The ring's 0.3 s flash ends the last mouth take with a hard cut to the arrival side,
-## where it cuts the departure vortex's collapse and the blue one's opening, then the ship's burst back out, the same way. Takes
-## come from `GateShotPool`, seeded per jump, never the same take twice in a row, never the last jump's opening take, and only
-## takes whose camera stays clear of the gate, the station and the planets and can see the ship, and never on nearly the angle
-## on screen (`CutAngle`, maintainer 2026-12-03: that rule gives way only when no take of the slice keeps it; the arrival side's
-## first take is a new place and exempt). `stop` ends everything in one call (a skip or an abort). Scene glue for
-## `JumpgateHost`: the physics queries run on the main thread, a few hundred per stage.
+## run-in has the ship on its straight final run (Q135; before it, the pilot's free look, which the first take must clearly
+## differ from, Q136) it cuts the rest into approach takes up to `GateShotPool.cut_s` and mouth takes on to the ring (the take
+## holding the predicted entry is one made for it; a close take made for before it is kept there). The ring's 0.3 s flash ends
+## the last mouth take with a hard cut to the arrival side, where it cuts the departure vortex's collapse and the blue one's
+## opening, then the ship's burst back out, the same way. Takes come from `GateShotPool`, seeded per jump, never the same take
+## twice in a row, never the last jump's opening take, and only takes whose camera stays clear of the gate, the station and the
+## planets and can see the ship, and never on nearly the angle on screen (`CutAngle`, maintainer 2026-12-03: that rule gives
+## way only when no take of the slice keeps it; the arrival side's first take is a new place and exempt). `stop` ends
+## everything in one call (a skip or an abort). Scene glue for `JumpgateHost`: the physics queries run on the main thread, a
+## few hundred per stage.
 
 ## The least room the camera keeps from any collision surface, m.
 const CLEAR_M: float = 40.0
@@ -46,8 +47,9 @@ var pinned_arrival: String = ""
 var played: Array[Dictionary] = []
 ## Seconds into the current stage (the run-in with its ring, or the way back).
 var clock_s: float = 0.0
-## For the new-angle rule: the shot's camera on screen (`func() -> Transform3D or null`; null: the pilot's own camera, exempt) and
-## the actors' poses as the takes read them (`CinematicShot.pose_at`'s callables); unset: no rule.
+## For the new-angle rule: the camera on screen (`func() -> Transform3D or null`: a shot's, or the free autopilot camera's before
+## the first take, Q136; null: the pilot's own camera in free flight, exempt) and the actors' poses as the takes read them
+## (`CinematicShot.pose_at`'s callables); unset: no rule.
 var camera_now: Callable = Callable()
 var actor_pose: Callable = Callable()
 var origin_to_local: Callable = Callable()

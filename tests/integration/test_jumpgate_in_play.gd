@@ -139,6 +139,7 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 		await _ticks(waits[n])
 		var label: String = "jump %d" % (n + 1)
 		var openings_before: int = gate.vortex.openings
+		main.camera_rig.cuts.clear()
 		assert_eq(main.gates.start_jump(gate), "", label)
 		var departures: int = 0
 		var arrivals: int = 0
@@ -195,8 +196,15 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 		assert_between(first_nose_deg, 0.0, GateAutopilot.FINAL_RUN_DEG + 1.0, "%s: the shots start with its nose on the axis" % label)
 		assert_lt(farthest_m, 800.0, "%s: a trailing camera stays by the ship (the wide trail is at most about 710 m back)" % label)
 		var opening: String = main.gates.shots.sequence()[0]
-		assert_false(not openings.is_empty() and openings[openings.size() - 1] == opening, "%s: not the last jump's opening (M8-T29)" % label)
+		# Q136: the cut from the free look into the opening lands on a new angle. That rule outranks M8-T29's "never the last jump's
+		# opening": from the default view (behind the ship, on the gate) only `gate_side` of the approach takes keeps it, so a jump
+		# may open as the last one did.
+		var into: Array = main.camera_rig.cuts.entries.filter(func(c: Dictionary) -> bool: return c["from"] == CutLog.PILOT)
+		assert_false(into.is_empty(), "%s: the cut from the pilot's camera is logged" % label)
+		if not into.is_empty():
+			assert_true(bool(into[0]["new"]), "%s: the opening is a new angle on the free look (%s)" % [label, into[0]["text"]])
 		openings.append(opening)
+		gut.p("%s opened on %s" % [label, opening])
 		assert_lt(worst_off_ship_deg, 30.0, "%s: with the ship in the picture" % label)
 		assert_lt(worst_off_axis_deg, 35.0, "%s: looking into the gate all the way in, not swinging round with a turning ship" % label)
 		assert_eq(squares, 0, "%s: no target square over the gate while the cinematic plays" % label)

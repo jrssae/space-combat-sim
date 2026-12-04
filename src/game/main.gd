@@ -431,10 +431,16 @@ func _physics_process(delta: float) -> void:
 	var aborted: bool = autopilot_abort.take(pc.ui, abortable)
 	if opening:
 		mission.take_opening_hold(pc.ui)
-	if control_lock.apply(pc, controls_locked(), camera_rig.is_playing_shot()):
-		camera_rig.stop_shot()
-		launches.skip()  # a launch's shot skipped jumps the player to the hand-off (M7-T08)
-		docking.skip()  # a docking's shot skipped jumps to the bay, then to the end of the repair (M8-T06)
+	var filming: bool = camera_rig.is_playing_shot()
+	# With no shot on screen, A skips the autopilot's leg as it would skip a shot (Q136); Start still pauses.
+	var leg_skip: Callable = _leg_skip() if look_point != null and not filming and controls_locked() else Callable()
+	if control_lock.apply(pc, controls_locked(), filming, leg_skip.is_valid()):
+		if filming:
+			camera_rig.stop_shot()
+			launches.skip()  # a launch's shot skipped jumps the player to the hand-off (M7-T08)
+			docking.skip()  # a docking's shot skipped jumps to the bay, then to the end of the repair (M8-T06)
+		else:
+			leg_skip.call()
 	if pc.ui.interact and not opening and abortable == &"" and not aborted:  # a hold spent on the opening or an abort runs nothing else
 		interactions.run_offered()
 	var autopilot: FlightCommand = gates.step_player(delta) if not get_tree().paused else null
@@ -778,6 +784,19 @@ func autopilot_look_point() -> Variant:
 	if point == null and launches != null:
 		point = launches.autopilot_look_point()
 	return point
+
+
+# The skip of the autopilot leg flying the player with no shot on screen (Q136), or an empty Callable when the leg has none: the
+# gate's way in (through the gate), the docking bay's way in or out (into the bay, to the hand-over), the cargo visit's way to
+# the hold point. Docking at a ship and a launch's burn have no skip.
+func _leg_skip() -> Callable:
+	if gates != null and gates.skip_offered():
+		return gates.skip
+	if docking != null and docking.skip_offered():
+		return docking.skip
+	if cargo_bay != null and cargo_bay.skip_offered():
+		return cargo_bay.skip
+	return Callable()
 
 
 # A cinematic hides the HUD and brings the letterbox in; the comms panel keeps its subtitles (D55).

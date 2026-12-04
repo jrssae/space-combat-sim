@@ -16,6 +16,7 @@ extends Node3D
 ##
 ## - Under an autopilot (M10-T110, Q133) `set_autopilot_look` keeps free look on with no button held (`AutopilotLook`): the view
 ##   rests on the autopilot's destination until the pilot turns it. A shot or a change of view puts it back on the destination.
+##   The first shot after it must still cut to a new angle on it (Q136, `view_before_cut`).
 ##
 ## - Every cut is logged in `cuts` (`CutLog`, M10-T100) with the views either side, so a test or a capture can check that no cut
 ##   lands on nearly the same angle (`CutAngle`); `camera.cut_frames <dir>` saves the frames either side of each.
@@ -388,6 +389,15 @@ func playing_shot() -> CinematicShot:
 
 func is_playing_shot() -> bool:
 	return _shot != null
+
+
+## The view a cut into a shot must clearly differ from (the no-same-angle rule, `CutAngle`): the shot on screen, or the pilot's
+## camera while an autopilot flies the ship (`under_autopilot`; Q136: wherever the pilot has turned it). Null for the pilot's
+## camera in free flight, which is exempt.
+func view_before_cut(under_autopilot: bool) -> Variant:
+	if _shot != null or under_autopilot:
+		return active_camera().global_transform
+	return null
 
 
 ## Sim seconds into the shot playing.

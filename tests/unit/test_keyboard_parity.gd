@@ -197,3 +197,36 @@ func test_each_flight_key_gives_its_command() -> void:
 		assert_almost_eq(rot.x, want.x * InputAdapter.BANK_PITCH, 1e-6, "%s pitch" % OS.get_keycode_string(key))
 		assert_almost_eq(rot.z, want.y, 1e-6, "%s roll" % OS.get_keycode_string(key))
 		assert_almost_eq(rot.y, 0.0, 1e-6, "%s: no yaw" % OS.get_keycode_string(key))
+
+
+# --- the skip on an autopilot leg (M10-T110, Q136) --------------------------------------------------------------------------
+
+
+func _mouse_button(button: MouseButton, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+# The shot skip's key (the left mouse button, A's) skips an autopilot leg with no shot on screen as A does and fires nothing;
+# Esc (Start's key) still opens the pause menu there.
+func test_the_skip_key_skips_a_shotless_autopilot_leg_and_esc_still_pauses() -> void:
+	_source = GodotInputSource.new()
+	_source.keyboard_mouse_enabled = true
+	var adapter := InputAdapter.new()
+	adapter.autopilot_look = true  # as `Main` sets them while an autopilot flies the ship
+	adapter.taps_blocked = true
+	var lock := ControlLock.new()
+	assert_false(lock.apply(adapter.sample(_source, DT), true, false, true), "nothing pressed")
+	_mouse_button(MOUSE_BUTTON_LEFT, true)
+	var pc: PilotCommand = adapter.sample(_source, DT)
+	_mouse_button(MOUSE_BUTTON_LEFT, false)
+	assert_true(pc.combat.fire, "the left mouse button is A's key")
+	assert_true(lock.apply(pc, true, false, true), "it skips the leg")
+	assert_false(pc.combat.fire, "and fires nothing")
+	pc = _sample_with(adapter, KEY_ESCAPE)
+	assert_true(pc.ui.pause, "Esc is Start's key")
+	assert_false(lock.apply(pc, true, false, true), "it does not skip the leg")
+	assert_true(pc.ui.pause, "it opens the pause menu")

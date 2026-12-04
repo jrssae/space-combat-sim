@@ -147,6 +147,41 @@ func test_the_sequencer_refuses_a_take_on_nearly_the_angle_on_screen() -> void:
 	assert_eq(unruled.sequence().size(), 1)
 
 
+# Q136: the cut from the free autopilot camera into the lane's first take keeps the new-angle rule, wherever the pilot has turned
+# it: on the default view (behind the ship, looking past it at the mouth) `trail_low`, nearly the same view, never opens; turned
+# to look back from ahead of the ship, `mouth_out` (from the mouth back at it) never does.
+func test_the_first_take_after_the_free_autopilot_camera_is_a_new_angle() -> void:
+	var ship := Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -600))  # on the lane, nose into the bay
+	var poses: Callable = func(actor: String) -> Variant: return ship if actor == "player" else Transform3D.IDENTITY
+	var views: Dictionary = {
+		"trail_low": Transform3D(Basis.IDENTITY, ship * Vector3(0, 2.5, 9)).looking_at(Vector3.ZERO),
+		"mouth_out": Transform3D(Basis.IDENTITY, ship * Vector3(0, 2.5, -9)).looking_at(ship.origin),
+	}
+	for same: String in views:
+		var view: Transform3D = views[same]
+		var opened: Dictionary = {}
+		for seed_value: int in 40:
+			var seq := ShotSequencer.new(pool, "free_look")
+			seq.actor_pose = poses
+			seq.camera_now = func() -> Variant: return view
+			var first: Array = []
+			seq.begin(&"lane", func(shot: CinematicShot) -> void: first.append(shot), seed_value)
+			var pose: CinematicShot.Pose = (first[0] as CinematicShot).pose_at(0.0, poses, Callable())
+			var filmed: Vector3 = CutAngle.subject_of(pose.transform, pose.look_at, pose.fov, ship.origin)
+			assert_true(CutAngle.is_new(view, pose.transform, filmed), "seed %d, %s: %s" % [seed_value, first[0].id,
+					CutAngle.describe(view, pose.transform, filmed)])
+			opened[String(first[0].id).trim_prefix("lane_")] = true
+		assert_false(opened.has(same), "never %s from this view (%s)" % [same, opened.keys()])
+		assert_gt(opened.size(), 1, "and still a choice (%s)" % [opened.keys()])
+	var exempt := ShotSequencer.new(pool, "free_flight")  # the pilot's camera in free flight: no rule
+	exempt.actor_pose = poses
+	exempt.camera_now = func() -> Variant: return null
+	var any: Dictionary = {}
+	for seed_value: int in 40:
+		exempt.begin(&"lane", func(shot: CinematicShot) -> void: any[String(shot.id)] = true, seed_value)
+	assert_eq(any.size(), pool.ids(&"lane").size(), "every lane take may open from it")
+
+
 # Docking flown on a stand-in lane (the bay's frame, its mouth at the origin, in along +z) from many seeds: every cut, across
 # stages too, lands on a clearly new angle, so each stage holds enough distinct takes.
 func test_every_cut_of_the_docking_lands_on_a_new_angle() -> void:

@@ -24,8 +24,9 @@ var sequences: int = 0
 ## A take every sequence opens with instead of a pick (console captures); "" picks.
 var pinned: String = ""
 ## For the new-angle rule, where a take's camera would open: `actor_pose(name) -> Transform3D or null` and `origin_to_local(offset)`
-## as `CinematicShot.pose_at` takes them (unset: no rule); `camera_now() -> Transform3D or null`, the shot's camera on screen (null:
-## the pilot's own camera, exempt; unset: the take on screen at its time); `filmed`, the actor the takes film (`CutAngle.subject_of`).
+## as `CinematicShot.pose_at` takes them (unset: no rule); `camera_now() -> Transform3D or null`, the camera on screen (a shot's, or
+## the free autopilot camera's, Q136; null: the pilot's own camera in free flight, exempt; unset: the take on screen at its time);
+## `filmed`, the actor the takes film (`CutAngle.subject_of`).
 var actor_pose: Callable = Callable()
 var origin_to_local: Callable = Callable()
 var camera_now: Callable = Callable()
