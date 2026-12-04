@@ -247,7 +247,8 @@ class EaShuttleRecipeTests(unittest.TestCase):
         self.assertAlmostEqual(sum(p.part.mass_kg for p in cv.with_twins(self.pieces)), sp.HULL_MASS_KG, delta=1.0)
         boxes = lambda pieces: [(c.name, c.center.tolist(), c.size.tolist()) for p in pieces for c in p.part.collision]  # noqa: E731
         self.assertEqual(boxes(self.pieces), boxes(self.whole))
-        self.assertLessEqual(sum(len(p.part.collision) for p in cv.with_twins(self.pieces)), 130)
+        # 156 since the bow cheeks' slabs were split to keep the hit volumes inside the hull (13c0a448)
+        self.assertLessEqual(sum(len(p.part.collision) for p in cv.with_twins(self.pieces)), 160)
 
     def test_thinning_keeps_a_shell_s_volume(self) -> None:
         """A thinned shell, its flat sides redrawn, is still closed and holds what the table's does."""
