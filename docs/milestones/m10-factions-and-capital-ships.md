@@ -534,6 +534,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T105 | E | Capital drums turned by the native core (maintainer, 2026-12-03): the per-tick turn of every rotating section (`CapitalShip.step_rotors` -> `CapitalRotor.step`, GDScript today) moves into the Rust core with the flight batch, the engine-side drum body only posed from its output; turn angle, near-player collision rule and parity unchanged; far rolls meet a tier capital's drum at the tier row's pose × pivot × drum angle (gap found in T68: far fire never hits a far capital's drum) | T68, T16, T85 | Opus | not started |
 | T106 | G | Livery colours converted once (Q125 follow-up): every livery colour (wing primary and secondary, number, faction marker) reaches the hull shader as `srgb_to_linear(authored)`, converted once, not twice; the crew shuttle's home table loses its compensation and looks the same | T97 | Opus | done |
 | T107 | G | Livery choice and ship descriptions in the ship list (Q126): left/right cycles the highlighted craft's liveries in the free-flight ship list and the pause menu's Change ship list, with a bold, large instruction in the right panel; every craft gets a one or two sentence description (lore and in-game performance), each approved by the maintainer first | T98, T100, T106 | Opus | not started |
+| T108 | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -3615,3 +3616,22 @@ On top of it:
   - every craft has its approved description;
   - GUT tests cover the cycling, the saved choice, the fallback and keyboard parity; the touched tests pass in a `--staged` copy;
   - the maintainer confirms.
+
+### M10-T108 Engine plumes sized to every hull
+
+- **Why:** the maintainer flew a Saturn (2026-12-04) and saw no plume from its mains or its reverse thrusters, where the
+  Starfury shows one; likely on more hulls than the Saturns.
+- **Likely cause (to confirm):** `ThrusterVisuals.setup` draws every pod main and retro plume at the Starfury's fixed size
+  (`main_radius_m` 0.4 m, `main_length_m` 2.6 m; retro 0.2 m, 1.5 m) and ignores the nozzle `radius` the hardpoints carry
+  (2.2 m on a Saturn main), so a big hull's plume sits inside its own nozzle. RCS ports already scale by their `radius`.
+- **Work:**
+  - Size each pod main and retro plume from its nozzle's radius (length in proportion, as the RCS ports do); the Starfury keeps
+    its look.
+  - Audit every hull in `FreeFlightShips`, player (nodes) and AI (instanced): mains, reverse and RCS each visible when fired.
+    Fix any hull whose nozzles are missing, buried in the hull or pointed wrong, at the generator or hardpoints.
+  - The nozzle light reach scales with the plume, within the `LightRig` budget.
+- **Done when:**
+  - every flyable hull shows main, reverse and RCS plumes when fired, player and AI; real-renderer shots per hull go to the
+    maintainer;
+  - a GUT test fails if a plume is smaller than its nozzle;
+  - the touched tests pass in a `--staged` copy; the maintainer confirms.
