@@ -540,9 +540,10 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T108 | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | in progress |
 | T109 | G | Names for Earth's civilian ships (maintainer, 2026-12-04): every Saturn, Skylark, Panama and Kestrel calls in under a ship name drawn from the maintainer's list (`data/ships/names.json`), not `SATURN 1`; cargo pods, maintenance bots, the tender, crew shuttles and the named Asimov liners keep theirs; Earth military ships with no class list draw from a second list, Narn ships from a third, Centauri ships from a fourth, Minbari ships from a fifth, Drazi ships from a sixth, Brakiri ships from a seventh | T97, T101 | Opus | in progress |
 | T110 | G | A free camera under the autopilot (Q133): while the autopilot flies the player's ship (docking bay, cargo bay, jumpgate, docking with any ship) the right stick looks around, the default view tracks the destination, L3 or R3 resets it | T100, T101 | Opus | in progress |
+| T111 | A | The sheen layer on small craft (maintainer, 2026-12-04): T06's view-dependent sheen (iridescence, pattern, glow) worn by fighters and civilian craft, not only capital hulls; first the Minbari Flyer and Nial, later the Shadow and Vorlon fighters | T06 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
-| T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
-| T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
+| T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
+| T42 | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
 | T50 | F | EA Thunderbolt fighter, model only | T01, T62; the Starfury's generator and style | Fable | done |
 | T51 | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | done |
 | T52 | F | EA Explorer class | T19, T62 | Fable | not started |
@@ -3789,3 +3790,20 @@ On top of it:
   cargo visit, the gate run (head-on, and with the nose 87 degrees off the gate) and the approach to a liner's collar, each on the
   default view. Open: the docking bay's approach and departure are filmed end to end by their shots and a skip jumps the visit
   ahead, so free look shows there only in tests (shots stopped); a setting to turn the shots off would open those stretches.
+
+### M10-T111 The sheen layer on small craft
+
+- **Why (maintainer, 2026-12-04):** T06's sheen layer (`core/sheen.py`, `assets/shaders/hull_sheen_layer.gdshaderinc`,
+  `HullSheenMaterial`) reaches only hulls built on the capital framework, through `CapitalStyle.surface`. The Minbari Flyer and
+  Nial are built on the small-craft pipelines, so their manifests carry no sheen: their purple waves are painted into the albedo
+  and do not shift as the ship or camera turns. The Shadow and Vorlon fighters (T41, T42) need the same layer.
+- **What:** a small-craft style (fighter and civilian pipelines) can name a `Sheen`, written on its opaque surfaces as the capital
+  framework writes it, and the game draws it with `HullSheenMaterial` on those hulls too (livery, lamps, LOD and damage as today).
+  - The Minbari Flyer and Nial wear `hex_sheen(MINBARI)` or their own tuned set; their painted purple is reduced where the sheen
+    now shows it. Look sheets before and after for the maintainer (`references/screenshots/M10-T111 small-craft sheen/`).
+  - Hulls without a sheen render as today, byte for byte in their manifests.
+  - `docs/assets-capital.md`, "Sheen layer", and the fighter recipe (`docs/howto-faction-fighter.md`) say how a small craft
+    takes the layer.
+- **Done when:** the Flyer and Nial show the angle-dependent sheen in the real renderer; Python and GUT tests cover a small
+  craft's manifest carrying the sheen and the material reading it; frame time and draw calls unchanged within noise; the
+  maintainer approves the look. T41 and T42 build on it.
