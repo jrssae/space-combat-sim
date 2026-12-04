@@ -3099,6 +3099,15 @@ On top of it:
     front pane; the tip knob is gone; 11 712 to 11 756 triangles. `test_cockpit_views.py` drops the tender's exemption. The maintainer
     approved it on 2026-12-03. Shots: `references/screenshots/M10-T97 civilian rebuild/construction tender canopy/`.
 
+- **Follow-ups (maintainer, 2026-12-04, after T108's plume audit):**
+  - The Centauri shuttle's wing lights stay lit when the running lights are switched off; they must go off with them. They are
+    painted into the emissive map, which the running-lights switch never touches. Fix: the switch dims them, and every other
+    hull's painted lamps get the same check (windows and engine glow stay lit).
+  - Nozzles that start inside the hull (T108's ray cast): the Bokmai's retro rim (0.76 m) is fixed in its rebuild, the Panama's
+    right retro (0.49 m) here. Plumes still show past the hull meanwhile.
+  - Not to change: the Saturns have no roll jets, by design. The Minbari Flyer rolls by its directional and gravitic thrust,
+    with no roll jets.
+
 ### M10-T98 Ship choice in free flight
 
 - **Goal (maintainer, 2026-12-02, Q116):** the player picks which ship to fly in free flight. Only the Starfury
