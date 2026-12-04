@@ -87,7 +87,8 @@ var force_assist: bool = false:
 		if value:
 			set_assist(true)
 
-## Running lights (M3-T27, architecture §7.3): the three markers and the top lamp, on at spawn. The cabin glow stays on either way.
+## Running lights (M3-T27, architecture §7.3): the three markers, the top lamp and any lamps painted on the hull (M10-T97), on at
+## spawn. The cabin glow, windows and engine glow stay on either way.
 ## Visual only: radar and AI contact lists never read it.
 var running_lights: bool = true:
 	set = set_running_lights
@@ -710,6 +711,7 @@ func _apply_hull_visuals() -> void:
 	hull.mesh = _cockpit_hull if inside else _hull_mesh
 	hull.visible = not _far_dot
 	_apply_canopy_glass(inside)
+	RunningLights.apply_hull_lamps(hull, running_lights)  # the overrides were just cleared
 
 
 ## The hull's textured mesh as loaded (null before the assets are generated).
@@ -1250,7 +1252,7 @@ func _register_console() -> void:
 				"doc": "Angular rate in body axes (+x pitch up, +y yaw left, +z roll left)"},
 		&"assist_on": {"get": get_assist, "set": set_assist, "type": TYPE_BOOL, "doc": "Flight assist"},
 		&"running_lights": {"get": func() -> bool: return running_lights, "set": set_running_lights, "type": TYPE_BOOL,
-				"doc": "Port, starboard and top lights (the cabin glow stays on)"},
+				"doc": "Port, starboard and top lights and the hull's painted lamps (the cabin glow stays on)"},
 		&"trim": {"get": func() -> float: return _output.trim,
 				"doc": "0..1: how far the flight computer cut the trimmed pod side (POD TRIM)"},
 		&"pod_yaw": {"get": _pod_yaw_dps, "unit": "deg/s",

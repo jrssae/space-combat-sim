@@ -910,8 +910,10 @@ the distance where the real disc is one pixel wide (about 70 m at 1080p) the foo
 square of distance, `(real_px / floor_px)^2`, so the light delivered is what the real disc would deliver and there is no jump at the crossover
 (`RunningLightDimming` is the tested copy of that sum; there is no atmosphere to scatter a far light into a globe). It keeps its
 centre's depth, so hulls in front of it hide it, and it hides with a parked or destroyed ship. The markers are all there is: the top lamp's glow is
-the lens in the hull's emissive map, and it is on whether or not the markers are (M4-T31). `Ship.running_lights` holds the state; nothing per frame
-reads it, and radar and AI contact lists never do.
+the lens in the hull's emissive map, and it is on whether or not the markers are (M4-T31). Lamps painted on a hull to stand for running lights
+(M10-T97: the Centauri shuttle's wing rows) go out with the markers: their generator material is flagged `lamp`, the textured mesh puts them on a
+`lamps` surface of their own, and `RunningLights` swaps that surface for its unlit twin (`MeshAssets.lamps_dark`, one shared by every dark ship of
+that hull). `Ship.running_lights` holds the state; nothing per frame reads it, and radar and AI contact lists never do.
 
 The cabin glow stays on when a ship is dark. Outside it is the canopy glass's own dark red emission (`hull_glass.gdshader`, M4-T30b, Q36):
 `settings.cabin_glow_level` 0.3 at the manifest's strength, seen within `settings.cabin_glow_view_m` 150 m and fading over the last 30 m. Inside, the

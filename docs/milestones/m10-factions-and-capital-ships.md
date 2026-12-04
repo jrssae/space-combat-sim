@@ -3105,7 +3105,10 @@ On top of it:
 - **Follow-ups (maintainer, 2026-12-04, after T108's plume audit):**
   - The Centauri shuttle's wing lights stay lit when the running lights are switched off; they must go off with them. They are
     painted into the emissive map, which the running-lights switch never touches. Fix: the switch dims them, and every other
-    hull's painted lamps get the same check (windows and engine glow stay lit).
+    hull's painted lamps get the same check (windows and engine glow stay lit). **Fixed (2026-12-04):** painted lamps are their own
+    `lamps` surface (generator `Material.lamp`), darkened by `RunningLights` when the lights go off; the Centauri shuttle is
+    the only flyable hull with them (the Panama's corner lamps were already markers). Capital, station, buoy, gate, mine and
+    bot lamps do not switch yet (they have no running-lights state). Shots: `references/screenshots/M10-T97 civilian rebuild/lamps off/`.
   - Nozzles that start inside the hull (T108's ray cast): the Bokmai's retro rim (0.76 m) is fixed in its rebuild, the Panama's
     right retro (0.49 m) here. Plumes still show past the hull meanwhile.
   - The Asimov's docking bay (maintainer, 2026-12-04): the player can dock at the docking collars but not in the docking bay.

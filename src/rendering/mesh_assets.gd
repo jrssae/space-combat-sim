@@ -19,6 +19,8 @@ const MAX_MARKERS: int = 6
 const MAX_MARKS: int = 24
 
 const GLASS_SURFACE: String = "glass"
+## The surface the generator puts a hull's painted running lamps on (M10-T97), so they can go out with the running lights.
+const LAMP_SURFACE: String = "lamps"
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
 ## The maps a texture detail set replaces (`settings.texture_detail`, M5-T40); the glow is the same in every set.
 const DETAIL_KEYS: Array[String] = ["albedo", "normal", "orm"]
@@ -37,6 +39,8 @@ static var _band_tints: Dictionary = {}
 static var _sheen: Array[Material] = []
 ## The materials whose surface names a second texture set, with where their maps are, for `settings.texture_detail`.
 static var _detailed: Array[Dictionary] = []
+## Each lamp surface's material and its unlit twin (`lamps_dark`).
+static var _lamps_dark: Dictionary[Material, Material] = {}
 ## How sharp the sheen's highlight and reflection are.
 const SHEEN_ROUGHNESS: float = 0.35
 
@@ -198,19 +202,37 @@ static func load_textured(dir: String, entry: Dictionary, sheen: bool = true) ->
 		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
 	var surfaces: Array = entry.get("surfaces", [])
+	var livery: Dictionary = entry.get("livery", {})
 	for i: int in mesh.get_surface_count():
 		var current: Material = mesh.surface_get_material(i)
 		var name: String = String(current.resource_name) if current != null else ""
 		var surface: Dictionary = _surface_named(surfaces, name, i)
-		var livery: Dictionary = entry.get("livery", {})
-		if bool(surface.get("blend", false)) and not livery.is_empty():
-			mesh.surface_set_material(i, glass_material(dir, surface))
-		elif not livery.is_empty():
-			mesh.surface_set_material(i, _with_sheen(livery_material(dir, surface, livery), sheen))
-		else:
-			mesh.surface_set_material(i, _with_sheen(paint_material(dir, surface), sheen and not bool(surface.get("blend", false))))
+		var material: Material = _surface_material(dir, surface, livery, sheen)
+		mesh.surface_set_material(i, material)
+		if is_lamp_surface(material):
+			# The same surface with its glow at zero: what the lamps look like with the running lights off.
+			_lamps_dark[material] = _surface_material(dir, surface.merged({"emissive_strength": 0.0}, true), livery, sheen)
 	_cache[path] = mesh
 	return mesh
+
+
+## Whether a hull surface's material is its running lamps' (M10-T97), which go out with the ship's running lights.
+static func is_lamp_surface(material: Material) -> bool:
+	return material != null and String(material.resource_name).begins_with(LAMP_SURFACE)
+
+
+## The unlit twin of a lamp surface's material (`is_lamp_surface`), made with the hull; null for any other material.
+static func lamps_dark(material: Material) -> Material:
+	return _lamps_dark.get(material, null)
+
+
+# One textured surface's material: glass, a livery hull's paint or the plain paint.
+static func _surface_material(dir: String, surface: Dictionary, livery: Dictionary, sheen: bool) -> Material:
+	if bool(surface.get("blend", false)) and not livery.is_empty():
+		return glass_material(dir, surface)
+	if not livery.is_empty():
+		return _with_sheen(livery_material(dir, surface, livery), sheen)
+	return _with_sheen(paint_material(dir, surface), sheen and not bool(surface.get("blend", false)))
 
 
 # The manifest surface whose name the imported material carries, else the one at the primitive's index.

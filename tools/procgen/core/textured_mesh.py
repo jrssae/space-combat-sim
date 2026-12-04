@@ -39,6 +39,7 @@ COLOUR_KEYS = ("albedo", "emissive")  # the maps stored in sRGB
 DIGITS_KEY = "digits"
 OPAQUE_SURFACE = "hull"
 GLASS_SURFACE = "glass"
+LAMP_SURFACE = "lamps"  # the running lamps painted on the hull (M10-T97), present only on a hull that has some
 PHASE_STEPS = 97
 
 
@@ -126,11 +127,11 @@ def atlas_of(parts: Sequence[TexturedPart], atlas_px: int = DEFAULT_ATLAS_PX, te
 
 
 def _primitives(parts: Sequence[TexturedPart], packed: PackedParts, zones: bool = False, face_mask: np.ndarray | None = None,
-                offset: Sequence[float] = (0.0, 0.0, 0.0), suffix: str = "", skinned: bool = False) -> tuple[GlbPrimitive, GlbPrimitive]:
-    """The opaque and glass primitives: a glb vertex per (mesh vertex, UV), normals the parts' smooth vertex normals; with ``zones``
-    each vertex's livery zone in COLOR_0's red (zone / 255). ``face_mask`` keeps only some faces (a chunk's) and ``offset`` is
-    subtracted from the positions; ``suffix`` follows the surfaces' names (a tier of a big piece, M7-T24); ``skinned`` gives each
-    vertex its part's joint."""
+                offset: Sequence[float] = (0.0, 0.0, 0.0), suffix: str = "", skinned: bool = False) -> list[GlbPrimitive]:
+    """The opaque and glass primitives, then the lamps' when any kept face is a running lamp (M10-T97): a glb vertex per (mesh
+    vertex, UV), normals the parts' smooth vertex normals; with ``zones`` each vertex's livery zone in COLOR_0's red (zone / 255).
+    ``face_mask`` keeps only some faces (a chunk's) and ``offset`` is subtracted from the positions; ``suffix`` follows the surfaces'
+    names (a tier of a big piece, M7-T24); ``skinned`` gives each vertex its part's joint."""
     mesh = packed.mesh
     vertex_joint = np.zeros(mesh.vertex_count, dtype=np.int64)
     if skinned:
@@ -139,29 +140,33 @@ def _primitives(parts: Sequence[TexturedPart], packed: PackedParts, zones: bool 
     normals = mesh.vertex_normals()
     transmittance = np.array([m.transmittance for m in mesh.materials], dtype=float)[mesh.face_material]
     glass_face = transmittance > 0.0
+    lamp_face = np.array([m.lamp for m in mesh.materials], dtype=bool)[mesh.face_material] & ~glass_face
     keep = np.ones(mesh.face_count, dtype=bool) if face_mask is None else face_mask
+    # The lamps get a surface of their own so the game can put them out with the running lights; the opaque hull keeps the rest.
+    kinds = [(OPAQUE_SURFACE, ~glass_face & ~lamp_face, False), (GLASS_SURFACE, glass_face, True)]
+    if (lamp_face & keep).any():
+        kinds.append((LAMP_SURFACE, lamp_face, False))
     out = []
-    for glass in (False, True):
-        faces = np.flatnonzero((glass_face == glass) & keep)
+    for name, chosen, glass in kinds:
+        faces = np.flatnonzero(chosen & keep)
+        base = (0.0, 0.0, 0.0, 0.3) if glass else (1.0, 1.0, 1.0, 1.0)
         if len(faces) == 0:
-            out.append(GlbPrimitive(np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)), [], (GLASS_SURFACE if glass else OPAQUE_SURFACE) + suffix,
-                                    (0.0, 0.0, 0.0, 0.3) if glass else (1.0, 1.0, 1.0, 1.0), glass, joints=np.zeros(0) if skinned else None))
+            out.append(GlbPrimitive(np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)), [], name + suffix, base, glass,
+                                    joints=np.zeros(0) if skinned else None))
             continue
         corner_vertex = mesh.faces[faces].reshape(-1)
         corner_uv = np.round(packed.face_uv01[faces].reshape(-1, 2).astype(np.float32), 7)
         keys = np.concatenate([corner_vertex[:, None].astype(np.float64), corner_uv.astype(np.float64)], axis=1)
         unique, inverse = np.unique(keys, axis=0, return_inverse=True)
         source = unique[:, 0].astype(np.int64)
-        base = (0.0, 0.0, 0.0, 0.3) if glass else (1.0, 1.0, 1.0, 1.0)
         colors = None
         if zones:
             colors = np.zeros((len(source), 4))
             colors[:, 0] = packed.vertex_zone[source] / 255.0
             colors[:, 3] = 1.0
         out.append(GlbPrimitive(mesh.vertices[source] - np.asarray(offset, dtype=float), normals[source], unique[:, 1:3], inverse.reshape(-1),
-                                (GLASS_SURFACE if glass else OPAQUE_SURFACE) + suffix, base, glass, colors=colors,
-                                joints=vertex_joint[source] if skinned else None))
-    return out[0], out[1]
+                                name + suffix, base, glass, colors=colors, joints=vertex_joint[source] if skinned else None))
+    return out
 
 
 def shrink_map(image: np.ndarray, factor: int, key: str) -> np.ndarray:
@@ -206,7 +211,8 @@ def manifest_section(asset_id: str, parts: Sequence[TexturedPart], packed: Packe
     lo, hi = mesh.bounds()
     files = {key: f"{asset_id}_{key}.png" for key in MAP_KEYS}
     surfaces = []
-    for primitive, glass in zip(primitives, (False, True), strict=True):
+    for primitive in primitives:
+        glass = bool(primitive.blend)
         if len(primitive.indices) == 0:
             continue
         transmittance = max((m.transmittance for m in mesh.materials if (m.transmittance > 0.0) == glass), default=0.0)
@@ -289,11 +295,11 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         whole_inside = inside & ~glass_face
         if not whole_inside.any():
             whole_inside = None
-    opaque, glass = _primitives(parts, packed, zones=bool(paintable), suffix=surface_suffix, skinned=bool(joints),
-                                face_mask=None if whole_inside is None else ~whole_inside)
-    paths = [write_glb(out_dir / f"{asset_id}.glb", [opaque, glass], asset_id, joints)]
+    primitives = _primitives(parts, packed, zones=bool(paintable), suffix=surface_suffix, skinned=bool(joints),
+                             face_mask=None if whole_inside is None else ~whole_inside)
+    paths = [write_glb(out_dir / f"{asset_id}.glb", primitives, asset_id, joints)]
     if whole_inside is not None:
-        inner, _ = _primitives(parts, packed, zones=bool(paintable), face_mask=whole_inside, suffix=surface_suffix, skinned=bool(joints))
+        inner = _primitives(parts, packed, zones=bool(paintable), face_mask=whole_inside, suffix=surface_suffix, skinned=bool(joints))[0]
         paths.append(write_glb(out_dir / interior_mesh_name(asset_id), [inner], f"{asset_id}_interior", joints))
     names = [p.name for p in parts if p.mesh.face_count > 0]
     for cut in chunks:
@@ -312,7 +318,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         sidecar = Path(str(png) + ".import")
         sidecar.write_text(import_sidecar(key, key in high_quality_keys), encoding="utf-8", newline="\n")
         paths.append(sidecar)
-    section = manifest_section(asset_id, parts, packed, [opaque, glass], maps, atlas)
+    section = manifest_section(asset_id, parts, packed, primitives, maps, atlas)
     if "band" in maps:  # the crease band's field (M10-T68's v5.1): the hull shader cuts the band from it, so its opaque surface names it
         band = out_dir / f"{asset_id}_band.png"
         paths.append(write_png(band, np.repeat(maps["band"][..., None], 3, axis=-1) * np.array([1, 0, 0], dtype=np.uint8)))

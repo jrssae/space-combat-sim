@@ -64,8 +64,9 @@ def _style(name: str, hull: int, dark: int, gold: int) -> Style:
 
 
 def _lit(style: Style, colour: int) -> Style:
-    """The style with a ``running_light`` finish: a lamp glowing ``colour``, bright enough to read at a hundred metres."""
-    lamp = Material(f"{style.name}_running_light", capture_albedo(colour), emissive=lin(colour), emissive_strength=8.0)
+    """The style with a ``running_light`` finish: a lamp glowing ``colour``, bright enough to read at a hundred metres, that goes out
+    with the ship's running lights."""
+    lamp = Material(f"{style.name}_running_light", capture_albedo(colour), emissive=lin(colour), emissive_strength=8.0, lamp=True)
     return replace(style, materials={**style.materials, "running_light": lamp})
 
 
