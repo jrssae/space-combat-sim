@@ -83,6 +83,16 @@ class CutTests(unittest.TestCase):
         normals = np.cross(back.positions[:, 1] - back.positions[:, 0], back.positions[:, 2] - back.positions[:, 0])
         self.assertTrue(np.all(normals[:, 2] < 0.0), "the aft section's wall at its fore cut faces forward")
 
+    def test_no_skirt_reaches_into_an_open_volume(self) -> None:
+        """M10-T68: a bay's hall crossing a cut keeps the skirts out, or they stand across it in plain view."""
+        p, n, u, g = _corners(self.mesh)
+        a, _, _ = cut_corners(p, n, u, g, self.cuts)
+        every = skirts(a, [(-2.0, 1.0)], depth=0.5)
+        kept = skirts(a, [(-2.0, 1.0)], depth=0.5, open_volume=lambda q: q[:, 0] > 1.7)
+        self.assertLess(len(kept.positions), len(every.positions))
+        self.assertGreater(len(kept.positions), 0, "the walls clear of the hall stay")
+        self.assertTrue(np.all(kept.positions[:, :, 0] <= 1.7), "none reaches past x 1.7")
+
     def test_planes_must_ascend_and_names_be_one_more(self) -> None:
         with self.assertRaises(ValueError):
             cuts_from_planes(("a", "b"), (1.0, 0.0))

@@ -8,7 +8,8 @@ Each takes plain triangles or ``Mesh`` parts, so any capital, station or liner c
     a cut plane (Babylon 5's sections, M7-T19);
   * the skin: metres a texel per region of the atlas, and the detail tile's contrast falling as its features grow;
   * turrets only on the model's own guns: every mount on a seat the generator exported, none on a painted mark (M10-T68);
-  * moving parts keep all their geometry: nothing of the fixed hull inside a rotor's swept volume, nothing of the rotor outside.
+  * moving parts keep all their geometry: nothing of the fixed hull inside a rotor's swept volume, nothing of the rotor outside;
+  * a bay's hall as drawn: nothing standing in its open space, no see-through gap in its walls, its depth (M10-T68).
 """
 from __future__ import annotations
 
@@ -28,6 +29,8 @@ MARK_CLEAR_M = 2.0  # how far past a painted mark's edge a mount must stand
 MARK_DEPTH_M = 20.0  # a mount this near a mark's panel (a house's height and more) stands on it
 TEXT_WIDTH = 0.75  # a painted letter's width over its height; a ship's name is taken at NAME_CHARS letters
 NAME_CHARS = 16
+HALL_CLEAR_M = 0.5  # how far inside a hall's walls, deck, roof and back a drawn face counts as standing in its open space
+HALL_RAYS = 96  # directions cast from each point inside a hall when looking for a see-through gap
 ROTOR_TOLERANCE_M = 1.0  # how far a face may reach across a rotor's swept volume's boundary (an axle seated in its bearing)
 BLOCK_SIZES = (8, 16, 32, 64, 128)  # the block sizes, in pixels of a 1 024 px tile, the contrast is measured at (the Nova review's)
 
@@ -207,3 +210,79 @@ def rotor_strays(parts: Sequence[tuple[str, str, np.ndarray]], rotor_sections: S
             where = "outside" if section in rotor_sections else "inside"
             out.append(f"{name} ({section}): {stray} faces {where} the rotor's swept volume")
     return out
+
+
+def hall_box(bay: Mapping) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A built bay's hall (its hardpoint in ``hardpoints.json``) as a box: centre, axes (across, up, out of the mouth, as rows) and
+    half sizes, as ``capital_bays.hall_of`` lays it out."""
+    w, h = (float(v) for v in bay["mouth_m"])
+    depth = float(bay["depth_m"])
+    out, up = np.asarray(bay["forward"], dtype=float), np.asarray(bay["up"], dtype=float)
+    centre = np.asarray(bay["exit"], dtype=float) + up * (h / 6.0) - out * (0.5 * depth)
+    return centre, np.array([np.cross(up, out), up, out]), np.array([0.5 * w, 0.5 * h, 0.5 * depth])
+
+
+def hall_strays(tris: np.ndarray, bay: Mapping, clear_m: float = HALL_CLEAR_M) -> int:
+    """How many of the hull's faces drawn outside the interior layer (``tris``; the hall's own faces are on it) stand in a hall's
+    open space, short of its walls, deck, roof and back by ``clear_m`` and behind its mouth: a section's skirt across the hall
+    read as a striped frame there (M10-T68)."""
+    centre, axes, half = hall_box(bay)
+    local = (np.asarray(tris, dtype=float).reshape(-1, 3, 3).mean(1) - centre) @ axes.T
+    return int(np.all(np.abs(local) < half - clear_m, axis=1).sum())
+
+
+def _first_front_hit(tris: np.ndarray, origin: np.ndarray, dirs: np.ndarray) -> np.ndarray:
+    """The distance along each ray to the nearest face turned toward it (the game culls back faces); inf where none."""
+    v0, e1, e2 = tris[:, 0], tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
+    facing = np.cross(e1, e2)
+    s = origin - v0
+    q = np.cross(s, e1)
+    out = np.full(len(dirs), np.inf)
+    for k, d in enumerate(dirs):
+        p = np.cross(d, e2)
+        det = (e1 * p).sum(1)
+        ok = (np.abs(det) > 1e-12) & (facing @ d < 0.0)
+        inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+        u, v, t = (s * p).sum(1) * inv, (q @ d) * inv, (q * e2).sum(1) * inv
+        hit = ok & (u >= -1e-7) & (v >= -1e-7) & (u + v <= 1.0 + 1e-7) & (t > 1e-4)
+        if hit.any():
+            out[k] = float(t[hit].min())
+    return out
+
+
+def hall_leaks(tris: np.ndarray, bay: Mapping, step_m: float = 15.0, rays: int = HALL_RAYS,
+               origins: Sequence[Sequence[float]] = ()) -> list[tuple[list[float], list[float]]]:
+    """See-through gaps in a hall's walls: rays cast every way from points through the hall (and from ``origins``, more points
+    where a gap is likeliest, such as by a section's cut) that meet no face turned toward them and do not leave by the mouth, as
+    (point, direction). Empty for a hall closed but for its mouth."""
+    centre, axes, half = hall_box(bay)
+    tris = np.asarray(tris, dtype=float).reshape(-1, 3, 3)
+    dirs = np.random.default_rng(1).normal(size=(rays, 3))
+    dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+    reach = float(np.linalg.norm(half)) * 2.0 + 50.0
+    local = (tris.mean(1) - centre) @ axes.T
+    tris = tris[np.all(np.abs(local) < half + reach, axis=1)]
+    margin = min(5.0, 0.5 * half[2])
+    grid = [centre + axes.T @ np.array([x, y, z]) for z in np.arange(half[2] - margin, -half[2] + margin - 1e-9, -step_m)
+            for x in (-0.75 * half[0], 0.0, 0.75 * half[0]) for y in (-0.6 * half[1], 0.6 * half[1])]
+    leaks = []
+    for origin in [*grid, *(np.asarray(o, dtype=float) for o in origins)]:
+        here = (origin - centre) @ axes.T  # hall frame: the mouth is the face at +half on the out axis
+        for k in np.flatnonzero(~np.isfinite(_first_front_hit(tris, origin, dirs))):
+            d = axes @ dirs[k]
+            if d[2] > 0.0:
+                at = here + (half[2] - here[2]) / d[2] * d
+                if abs(at[0]) <= half[0] and abs(at[1]) <= half[1]:
+                    continue
+            leaks.append((origin.round(2).tolist(), dirs[k].round(3).tolist()))
+    return leaks
+
+
+def hall_depth(tris: np.ndarray, bay: Mapping) -> float:
+    """How deep the hall is as drawn: from its mouth to the nearest face met going in, the least over a 3 by 3 grid across it."""
+    centre, axes, half = hall_box(bay)
+    tris = np.asarray(tris, dtype=float).reshape(-1, 3, 3)
+    inward = -axes[2]
+    hits = [_first_front_hit(tris, centre + axes.T @ np.array([x * half[0], y * half[1], half[2] - 0.5]), inward[None])[0] + 0.5
+            for x in (-0.75, 0.0, 0.75) for y in (-0.6, 0.0, 0.6)]
+    return float(min(hits))

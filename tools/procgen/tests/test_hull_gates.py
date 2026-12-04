@@ -1,6 +1,6 @@
 """The generic hull gates (M10-T99; docs/howto-capital-ship.md, sections 5, 6, 8 and 10) on made-up meshes: one hull, balloon
 shading, flicker per level, a sliced hull's joins and cut planes, metres a texel, the detail tile's contrast by feature size, and
-the bench rule, turrets only on the model's own seats, and rotors that keep all their geometry."""
+the bench rule, turrets only on the model's own seats, rotors that keep all their geometry, and a bay's hall as drawn."""
 
 from __future__ import annotations
 
@@ -203,6 +203,38 @@ class RotorGateTests(unittest.TestCase):
         parts = [("spine", "hull", tris(0.0)), ("arm", "drum", tris(15.0)), ("lattice", "hull", tris(13.0)), ("stray", "drum", tris(30.0))]
         self.assertEqual(hg.rotor_strays(parts, ["drum"], depth),
                          ["lattice (hull): 12 faces inside the rotor's swept volume", "stray (drum): 12 faces outside the rotor's swept volume"])
+
+
+class HallGateTests(unittest.TestCase):
+    """A 4 by 2 m hall 10 m deep, its mouth at z 0 facing -z, its walls turned inward (M10-T68)."""
+
+    BAY = {"exit": [0.0, -1.0 / 3.0, 0.0], "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0], "mouth_m": [4.0, 2.0], "depth_m": 10.0}
+
+    def setUp(self) -> None:
+        box = box_mesh((-2.0, -1.0, 0.0), (2.0, 1.0, 10.0))
+        tris = box.vertices[box.faces]
+        out = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+        self.walls = tris[out[:, 2] > -1e-9][:, ::-1]  # no face over the mouth; the rest turned to face into the hall
+
+    def test_a_closed_hall_passes_and_measures_its_depth(self) -> None:
+        self.assertEqual(hg.hall_strays(np.zeros((0, 3, 3)), self.BAY), 0)
+        self.assertEqual(hg.hall_leaks(self.walls, self.BAY, step_m=3.0, rays=48), [])
+        self.assertAlmostEqual(hg.hall_depth(self.walls, self.BAY), 10.0, places=6)
+
+    def test_a_face_standing_in_the_hall_is_counted(self) -> None:
+        skirt = np.array([[[1.4, -0.4, 5.0], [1.4, 0.4, 5.0], [0.8, 0.0, 5.0]]])  # a skirt 0.6 m into the hall
+        self.assertEqual(hg.hall_strays(skirt, self.BAY), 1)
+        self.assertEqual(hg.hall_strays(skirt + [0.0, 0.0, 20.0], self.BAY), 0, "behind the back wall")
+
+    def test_a_missing_wall_face_lets_the_eye_through(self) -> None:
+        side = np.flatnonzero(np.all(np.abs(self.walls[:, :, 0] - 2.0) < 1e-9, axis=1))
+        leaks = hg.hall_leaks(np.delete(self.walls, side[:1], axis=0), self.BAY, step_m=3.0, rays=48)
+        self.assertGreater(len(leaks), 0)
+        self.assertTrue(all(d[0] > 0.0 for _, d in leaks), "out through the starboard wall")
+
+    def test_a_back_face_does_not_close_the_hall(self) -> None:
+        """The game culls back faces: a wall turned away from the hall is a hole seen from inside it."""
+        self.assertGreater(len(hg.hall_leaks(self.walls[:, ::-1], self.BAY, step_m=3.0, rays=48)), 0)
 
 
 if __name__ == "__main__":

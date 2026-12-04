@@ -336,6 +336,13 @@ def _hall_faces(halls: Sequence[bays.Hall], frame: np.ndarray) -> Callable[[np.n
     return lambda points, _normals: bays.inside_halls(halls, points + frame)
 
 
+def _hall_space(halls: Sequence[bays.Hall], frame: np.ndarray) -> Callable[[np.ndarray], np.ndarray] | None:
+    """Which points (a piece's own frame) lie in the open space of its bays' halls, where no section skirt may stand (M10-T68)."""
+    if not halls:
+        return None
+    return lambda points: bays.inside_halls(halls, points + frame)
+
+
 def build(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     """Generate the capital hull into ``ctx.out_dir``. Options: ``spacing`` (m, the surface samples'), ``atlas_px`` (every
     piece's atlas, for small test builds), ``detail_px`` (the shared tile), ``far_mesh`` (false: no far meshes)."""
@@ -390,9 +397,10 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         style = spec.style.style if p.band_shrink == 1 else dataclasses.replace(
             spec.style.style, extra={**spec.style.style.extra, "crease_band_map_shrink": p.band_shrink})
         cuts = cuts_from_planes(p.slices, [z - float(piece.frame[2]) for z in p.slice_z]) if p.slices else ()
+        own = [h for section, h in halls if by_name[section].piece == p.name]
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
-                                   low_shrink=LOW_SHRINK, interior=_hall_faces([h for section, h in halls if by_name[section].piece == p.name], piece.frame),
-                                   sections=cuts)
+                                   low_shrink=LOW_SHRINK, interior=_hall_faces(own, piece.frame), sections=cuts,
+                                   open_volume=_hall_space(own, piece.frame))
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
             if not surface["blend"]:

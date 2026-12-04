@@ -177,11 +177,41 @@ class OmegaBuildTests(unittest.TestCase):
             self.assertEqual(int(skirt.sum()), int(s["skirt_triangles"]), f"{s['name']}: only its skirts lie in a cut plane")
             hull = tris[~skirt]
             drawn.append((s["name"], Mesh(hull.reshape(-1, 3), np.arange(3 * len(hull)).reshape(-1, 3), np.zeros(len(hull), dtype=int), grey)))
+        for s in listed:  # the halls' faces, drawn on the interior layer, against the sections round them (M10-T68)
+            if s.get("interior_file"):
+                inner = self._drawn(s["interior_file"], s["origin"])
+                drawn.append((f"{s['name']}_in", Mesh(inner.reshape(-1, 3), np.arange(3 * len(inner)).reshape(-1, 3), np.zeros(len(inner), dtype=int), grey)))
         self.assertEqual(hull_gates.cut_plane_flicker(drawn, planes), [])
         self.assertEqual(hull_gates.flicker_scan({"sections": drawn})["sections"], [])
         for mark in self.hp["marks"]:
             gap = min(abs(float(mark["position"][2]) - z) for z in planes)
             self.assertGreater(gap, MARK_CLEAR_OF_CUTS_M, f"{mark['name']} is {gap:.1f} m from a cut")
+
+    def test_the_bay_hall_is_clear_closed_and_as_deep_as_the_agamemnons(self) -> None:
+        """The maintainer, 2026-12-03: seen from inside the bay, nothing of the hull stands in the hall (the sections' skirts hung
+        across it at the bow cut, a striped frame), no gap shows space through its walls, and the hall runs 220 m to its back
+        wall, the Agamemnon's (z 413); drawn in sections near and whole for the far proxy."""
+        bay = self.hp["bays"][0]
+        mesh = self.manifest["pieces"]["hull"]["mesh"]
+        listed = mesh["sections"]
+        planes = [z - float(self.offset[2]) for z in eo.HULL_SLICE_Z]
+        centre, _, half = hull_gates.hall_box(bay)
+        by_cuts = [[x, centre[1] + y, z + dz] for z in planes if abs(z - centre[2]) < half[2] for dz in (-1.0, 1.0)
+                   for x in (-25.0, 0.0, 25.0) for y in (-10.0, 10.0)]
+        self.assertTrue(by_cuts, "the bow cut crosses the hall")
+        sliced = (np.concatenate([self._drawn(s["file"], s["origin"]) for s in listed]),
+                  np.concatenate([self._drawn(s["interior_file"], s["origin"]) for s in listed if s.get("interior_file")]))
+        whole = (self._drawn(mesh["file"], [0.0, 0.0, 0.0]), self._drawn(mesh["interior_file"], [0.0, 0.0, 0.0]))
+        for name, (hull, inner) in (("sections", sliced), ("whole", whole)):
+            drawn = np.concatenate([hull, inner])
+            self.assertEqual(hull_gates.hall_strays(hull, bay), 0, f"{name}: hull faces standing in the hall")
+            self.assertEqual(hull_gates.hall_leaks(drawn, bay, origins=by_cuts), [], f"{name}: space seen through the hall's walls")
+            self.assertAlmostEqual(hull_gates.hall_depth(drawn, bay), eo.om.BAY_DEPTH, delta=0.5, msg=f"{name}: the hall's depth")
+
+    def _drawn(self, file: str, origin: list[float]) -> np.ndarray:
+        """A built glb's triangles in the body frame (a section's at its origin)."""
+        prims = read_glb(self.dir / file).primitives
+        return np.concatenate([q.positions[q.indices.reshape(-1, 3)] for q in prims]) + np.asarray(origin, dtype=float)
 
     def test_engines_and_lights(self) -> None:
         self.assertEqual(len(self.hp["engines"]), 4)

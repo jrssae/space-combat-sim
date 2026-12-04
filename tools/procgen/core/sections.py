@@ -13,7 +13,7 @@ a crack shows hull, not space.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -122,11 +122,13 @@ def cut_corners(positions: np.ndarray, normals: np.ndarray, uvs: np.ndarray, gla
     return out
 
 
-def skirts(corners: SectionCorners, planes: Sequence[tuple[float, float]], depth: float = SKIRT_M) -> SectionCorners:
+def skirts(corners: SectionCorners, planes: Sequence[tuple[float, float]], depth: float = SKIRT_M,
+           open_volume: Callable[[np.ndarray], np.ndarray] | None = None) -> SectionCorners:
     """Walls in each cut plane hanging ``depth`` into the hull from the section's border edges there (edges of one triangle each,
     on a surface crossing the plane), each corner with its border vertex's normal and UV. ``planes`` are (z, side): a wall faces
     out of its section (side +1 at the section's aft cut, -1 at its fore cut), so across a crack one of the two neighbours' walls
-    faces the eye."""
+    faces the eye. ``open_volume`` (points -> inside) is open space inside the hull, a bay's hall: no wall reaches into it, where
+    it would stand across the hall in plain view (M10-T68: a striped frame across the Omega's bay at its bow cut)."""
     out_p, out_n, out_u = [], [], []
     for c, side in planes:
         on = np.abs(corners.positions[:, :, 2] - c) < 1e-4
@@ -139,6 +141,8 @@ def skirts(corners: SectionCorners, planes: Sequence[tuple[float, float]], depth
             if np.linalg.norm(da) < 0.3 or np.linalg.norm(db) < 0.3 or np.linalg.norm(pb - pa) < 1e-6:
                 continue  # a face lying in the plane, or a border running into it: no wall to hang
             qa, qb = pa + depth * da / np.linalg.norm(da), pb + depth * db / np.linalg.norm(db)
+            if open_volume is not None and _reaches_into(open_volume, pa, pb, qa, qb):
+                continue  # the border is a hall's wall: the hall's own faces join across the cut, so there is no crack to hide
             # A hull face lying in the cut plane (the cargo bay's front) would z-fight a wall standing in it, the border's UVs
             # smeared down the wall (M8-T11): the wall stands just inside its section instead.
             pa, pb, qa, qb = (q + np.array([0.0, 0.0, -side * SKIRT_INSET_M]) for q in (pa, pb, qa, qb))
@@ -151,6 +155,15 @@ def skirts(corners: SectionCorners, planes: Sequence[tuple[float, float]], depth
     if not out_p:
         return SectionCorners(np.zeros((0, 3, 3)), np.zeros((0, 3, 3)), np.zeros((0, 3, 2)), np.zeros(0, dtype=bool))
     return SectionCorners(np.array(out_p), np.array(out_n), np.array(out_u), np.zeros(len(out_p), dtype=bool))
+
+
+def _reaches_into(open_volume: Callable[[np.ndarray], np.ndarray], pa: np.ndarray, pb: np.ndarray, qa: np.ndarray,
+                  qb: np.ndarray) -> bool:
+    """Whether a wall from border edge ``pa``-``pb`` down to ``qa``-``qb`` passes through the open volume anywhere."""
+    s, t = np.meshgrid(np.linspace(0.0, 1.0, 5), np.linspace(0.0, 1.0, 9), indexing="ij")
+    s, t = s.reshape(-1, 1), t.reshape(-1, 1)
+    points = (1.0 - s) * ((1.0 - t) * pa + t * qa) + s * ((1.0 - t) * pb + t * qb)
+    return bool(np.asarray(open_volume(points), dtype=bool).any())
 
 
 def _joined(a: SectionCorners, b: SectionCorners) -> SectionCorners:
@@ -174,14 +187,15 @@ def _primitive(corners: SectionCorners, kind: int, origin: np.ndarray, name: str
 
 def write_sections(out_dir: Path, asset_id: str, positions: np.ndarray, normals: np.ndarray, uvs: np.ndarray, glass: np.ndarray,
                    cuts: Sequence[SectionCut], names: tuple[str, str], bases: tuple[tuple[float, ...], tuple[float, ...]],
-                   interior: np.ndarray | None = None) -> tuple[list[Path], list[dict[str, Any]]]:
+                   interior: np.ndarray | None = None,
+                   open_volume: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[list[Path], list[dict[str, Any]]]:
     """Write each section's glb (its opaque and glass primitives, named as the whole piece's ``names``, so it draws with the
     piece's materials) and return the files and the manifest's ``sections`` entries: ``name``, ``file``, ``origin`` (in the piece's
     frame: on the axis, half way along the section's triangles), ``z0`` and ``z1`` (its slab, ``null`` at an open end),
     ``aabb_min`` and ``aabb_max`` (about its origin), ``triangles`` (the hull's) and ``skirt_triangles``. A section with no
     triangles is left out. The faces flagged in ``interior`` (inside a hall or a bay, where the sun cannot reach) go to a glb of
     their own, ``interior_file`` (``interior_triangles`` of the section's ``triangles``), in the same frame and on the same
-    material, so the game can draw them out of the sun's light."""
+    material, so the game can draw them out of the sun's light. ``open_volume`` keeps the skirts out of the halls (``skirts``)."""
     files: list[Path] = []
     entries: list[dict[str, Any]] = []
     kind = np.where(np.asarray(glass, dtype=bool), GLASS, OPAQUE).astype(np.int8)
@@ -193,7 +207,7 @@ def write_sections(out_dir: Path, asset_id: str, positions: np.ndarray, normals:
         pts = corners.positions.reshape(-1, 3)
         lo, hi = pts.min(axis=0), pts.max(axis=0)
         origin = np.array([0.0, 0.0, round(0.5 * float(lo[2] + hi[2]), 3)])
-        skirt = skirts(corners, [(z, side) for z, side in ((cut.z0, -1.0), (cut.z1, 1.0)) if np.isfinite(z)])
+        skirt = skirts(corners, [(z, side) for z, side in ((cut.z0, -1.0), (cut.z1, 1.0)) if np.isfinite(z)], open_volume=open_volume)
         drawn = _joined(corners, skirt)
         prims = [_primitive(drawn, k, origin, names[k], bases[k]) for k in (OPAQUE, GLASS)]
         file = section_mesh_name(asset_id, cut.name)

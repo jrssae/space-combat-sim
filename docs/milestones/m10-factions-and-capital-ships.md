@@ -1013,6 +1013,20 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
     drum. The far batteries' `PD_SHARE` is re-fitted from 0.95 to 0.79. Far rolls never meet a far drum (the rotor parks with
     its hull), so the test compares hull hits only (near 1 839, far 3 995, x2.17: far lines a near bolt would end on the drum
     reach the hull behind it) and names the gap; the fix is M10-T105's.
+- **The bay's flashing and holes (2026-12-03, the maintainer's play-test).** The bow cut (z 373) crosses the bay's hall (z 191
+  to 413), and each section hung its skirts (walls in the cut plane that hide a crack between sections) 6 m in from every
+  border edge there, through the hall's 2 m walls into the hall: 76 faces in a ring across it, their UVs smeared, read as a
+  striped, flashing frame with dark strips that looked like holes. The capital build now keeps skirts out of the halls
+  (`open_volume` through `write_hull`, `write_textured_mesh` and `write_sections`; the hall's own faces join across the cut).
+  It came with the four sections (b286cc6f); fa592d36, a582bc7a and 557926e5 drew the hull whole, with no skirts.
+  - See-through: none, before or after. Rays from inside the hall, back faces culled as the game draws, all meet a face or
+    leave by the mouth (84 points by 96 rays, and 60 points by 512 rays at the cut).
+  - Depth: 220 m to the back wall (z 411, its outer face 413), unchanged today and in every build checked. It has been 220 m
+    since 80d425aa (2026-11-29; 134 m before), fitted to the Agamemnon, whose own back wall stands at z 412.9. Kept.
+  - Gates (`hull_gates.hall_strays`, `hall_leaks`, `hall_depth`; the recipe's "A bay's hall as drawn"):
+    `test_the_bay_hall_is_clear_closed_and_as_deep_as_the_agamemnons` checks the sliced and whole builds, and the cut-plan
+    test's flicker scans now take the interior layer too.
+  - Shots, before and after, from inside the bay: `references/screenshots/M10-T68 Omega review/bay/`.
 
 ### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
 

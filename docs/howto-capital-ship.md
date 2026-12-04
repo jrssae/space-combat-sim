@@ -189,7 +189,8 @@ models get sliced.
   (`HULL_SLICES`, `HULL_SLICE_Z` in `tools/procgen/assets/ea_omega.py`, through `PieceSpec.slices` and `slice_z`).
 - **How:** copy Babylon 5's (`tools/procgen/assets/babylon5_station.py`: `DRUM_SECTIONS`, `FRAME_SECTIONS`, their planes and
   `section_cuts`; `tools/procgen/core/sections.py` cuts the packed piece exactly). Put the cut planes on the hull's own joints
-  (band edges, rings, gaps between modules), never through a detail or a bay. Each section gets its own LOD chain, a far
+  (band edges, rings, gaps between modules), never through a detail. A cut through a bay's hall (the Omega's bow cut) is drawn
+  right only because the capital build keeps the sections' skirts out of the halls (`open_volume`, M10-T68). Each section gets its own LOD chain, a far
   mesh and a triangle budget; finer texel tiers may go to the sections seen close (Babylon 5's `Tier`, `NEAR_TEXEL_M`).
   Neighbours' cut planes agree within `PieceSections.JOIN_TOLERANCE_M` (`src/rendering/piece_sections.gd`). Small repeated
   parts become near-only props (`tools/procgen/core/near_props.py`, shown within `near_m`). On a static station, collision
@@ -299,6 +300,12 @@ ran only at the end, and each found work that a geometry round had to redo.
   turning go on the sheet. Nothing to build for its cost: a rotor's body moves in Jolt only within the player's near radius
   (`CapitalRotor.moving`, `ai_think_near_m`); farther out its collision rests on the hull at the rest turn while the picture
   and the core's hit surface keep turning (M10-T68; about 0.3 ms of engine time a tick saved with 16 live Omegas).
+- **A bay's hall as drawn (required for a hull with bays):** on the built files, sliced and whole, `hull_gates.hall_strays`
+  (no hull face outside the interior layer stands in the hall), `hull_gates.hall_leaks` (rays from inside the hall, back faces
+  culled as the game draws, meet a face or leave by the mouth; more points by every cut crossing the hall) and
+  `hull_gates.hall_depth` (the spec's depth); the Omega's `test_the_bay_hall_is_clear_closed_and_as_deep_as_the_agamemnons`.
+  Frames from inside the bay, looking aft and out, go on the sheet. Why: the Omega's bow cut hung its sections' skirts across
+  the hall, a striped frame the maintainer saw as flashing and holes (M10-T68).
 - **The standard sheet:** six views in a wide frame, plus close-ups at 50 m, 300 m and 1.5 km on named parts beside the
   show stills (`scripts/hull_sheet.sh`, `scripts/model_sheet.sh`). Each close-up is framed on its part. Why: v5.1's 50 m
   shots showed a slab edge-on and a red recess, so the maintainer could not judge the skin.
