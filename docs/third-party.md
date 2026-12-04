@@ -55,6 +55,31 @@ in the same commit (`docs/howto-faction-fighter.md`, step 2).
 | `tools/procgen/parts/centauri_brezebel_data.json` (written by `tools/refview/centauri_brezebel_measure.py`; M10-T97) | `references/Centauri_Brezebel_Transport.stl` | The author of Thingiverse thing:4264727 | https://www.thingiverse.com/thing:4264727 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) | The Brezebel's 298 measured fitting shells, each a stack of slabs (section corners); built into `centauri_brezebel` | Measured and rebuilt procedurally; no mesh is copied. The 24 shells under 0.3 m and the lens hull (built from the generator's own ellipse law) are left out; the reference's lopsided pairs are moved to their mean and the build is mirrored; each shell is thinned or redrawn in fewer slabs to fit the small-craft budget; faces buried in the hull or a bigger part are kept for the cuts but not drawn |
 | `tools/procgen/parts/narn_transport_data.json` (written by `tools/refview/narn_transport_measure.py`; M10-T97) | `references/Narn_Transport.stl` | The author of Thingiverse thing:4238805 | https://www.thingiverse.com/thing:4238805 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) | The Narn transport's 12 measured shells (six centre shells, the starboard one of each pair), each a stack of sections (the corners of its outlines at the planes where its shape changes); built into `narn_transport` | Measured and rebuilt procedurally: centre shells moved onto the centre plane and made one mirrored half, pairs moved to their mean and mirrored from starboard, shells under 0.3 m left out; no triangle, texture or other part of the model is copied |
 
+## Reference models
+
+Ships built procedurally to match a third-party reference model (gitignored under `references/`, never committed): each build
+is compared with its model (`tools/refview`), and no mesh, texture or other part of a model is copied. A ship whose numbers
+were measured into a committed table is credited under "Reference-derived data" instead.
+
+| Ship | Reference file | Made by | Source | Licence |
+|---|---|---|---|---|
+| `starfury_aurora` | `references/EA_STARFURY_fighter.stl` | The author of Thingiverse thing:12730 | https://www.thingiverse.com/thing:12730 | Creative Commons Attribution-ShareAlike (CC BY-SA, as its Thingiverse page states) |
+| `ea_thunderbolt` | `references/EA_Thunderbolt_fighter.stl` | The author of Thingiverse thing:3727755 | https://www.thingiverse.com/thing:3727755 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `narn_frazi` | `references/Narn_Fighter 16.8m.stl` | The author of Thingiverse thing:4238801 | https://www.thingiverse.com/thing:4238801 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `minbari_nial` | `references/Minbari_Nial_22m.stl` | The author of Thingiverse thing:4354480 | https://www.thingiverse.com/thing:4354480 | Creative Commons Attribution (CC BY, as its Thingiverse page states) |
+| `raider_fighter` | `references/Raider_Fighter_16m.stl` | The author of Thingiverse thing:4134929 | https://www.thingiverse.com/thing:4134929 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `raider_strike_carrier` | `references/Rader_strike_carrier.stl` | The author of Thingiverse thing:4262544 | https://www.thingiverse.com/thing:4262544 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `ea_hyperion` | `references/EA Hyperion Class Heavy Cruiser.stl` | The author of Thingiverse thing:917326 | https://www.thingiverse.com/thing:917326 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `ea_nova` | `references/EA_Nova_Dreadnought_(with_guns).stl` | The author of Thingiverse thing:4439655 | https://www.thingiverse.com/thing:4439655 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `ea_asimov` | `references/EA Asimov liner 600m.stl` | The author of Thingiverse thing:4295670 | https://www.thingiverse.com/thing:4295670 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `jumpgate` | `references/EA_Jump_Gate.stl` | The author of Thingiverse thing:6499749 | https://www.thingiverse.com/thing:6499749 | Creative Commons Attribution-ShareAlike (CC BY-SA, as its Thingiverse page states) |
+| `cargo_pod_craft` | `references/EA_cargo_pod.stl` | The author of Thingiverse thing:4269354 | https://www.thingiverse.com/thing:4269354 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `saturn_3_freighter` | `references/EA_Saturn_3_Freighter.stl` | The author of Thingiverse thing:4312048 | https://www.thingiverse.com/thing:4312048 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `saturn_4_transport` (and the lead ship and engine every Saturn shares) | `references/EA_Saturn_4_transport.stl` | The author of Thingiverse thing:4312194 | https://www.thingiverse.com/thing:4312194 | Creative Commons Attribution (CC BY, as its Thingiverse page states) |
+| `saturn_8_transport` | `references/EA_Saturn_8_transport.stl` | The author of Thingiverse thing:4312226 | https://www.thingiverse.com/thing:4312226 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `saturn_8_tanker`, `saturn_4_tanker` | `references/EA_Saturn_Fuel_tanker.stl` | The author of Thingiverse thing:4312414 | https://www.thingiverse.com/thing:4312414 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `brakiri_bokmai` | `references/Brakiri_Bokmai_transport_80m.STL` | The author of Thingiverse thing:4289918 | https://www.thingiverse.com/thing:4289918 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+
 ## Removed (history)
 
 | Component | Removed | Why |
