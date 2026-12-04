@@ -83,11 +83,12 @@ SHUTTLE_BAY_Y, SHUTTLE_BAY_MOUTH, SHUTTLE_BAY_DEPTH, SHUTTLE_BAY_WALL = 82.0, (2
 STARFURIES_PER_BAY, SHUTTLES_PER_BAY = 1, 2
 # How each craft sits in the shuttle bay, for the docking and launch code (T17): which way in; how far behind the bay's craft
 # point its origin goes so its length sits mid-hall (both origins are well aft of mid-length); and the Kestrel's folded wings,
-# each turned up 90 degrees about its root joint (in its own frame), leaving it 22.9 m across, 19.4 m tall, clear of deck and roof.
+# each turned up 90 degrees about its root joint (in its own frame), leaving it 23.3 m across, 19.5 m tall, clear of deck and roof
+# (the Kestrel as rebuilt from its reference, M10-T97).
 SHUTTLE_POSES = {
     "ea_shuttle": {"entry": "tail_first", "inset_m": 4.5},
-    "ea_atmo_shuttle": {"entry": "tail_first", "inset_m": 5.62, "wings": "folded_up", "fold_deg": 90.0, "fold_joint_m": [10.766, -1.104],
-                        "folded_size_m": [22.9, 19.4, 29.0], "folded_y_m": [-5.46, 13.91]},
+    "ea_atmo_shuttle": {"entry": "tail_first", "inset_m": 4.53, "wings": "folded_up", "fold_deg": 90.0, "fold_joint_m": [10.77, -1.064],
+                        "folded_size_m": [23.3, 19.5, 29.0], "folded_y_m": [-5.53, 13.98]},
 }
 FURY, SHUTTLE = "starfury_ally", "ea_shuttle"
 

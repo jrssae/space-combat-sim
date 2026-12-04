@@ -272,7 +272,7 @@ class HyperionBuildTests(unittest.TestCase):
         self.assertEqual((shuttle["mouth_m"], shuttle["depth_m"], shuttle["berths"]), ([28.0, 24.0], 42.0, 1))
         self.assertGreaterEqual(shuttle["depth_m"], 38.0 + 4.0, "the crew shuttle backs in with 2 m clear fore and aft")
         poses = shuttle["poses"]
-        for craft, nose, length in (("ea_shuttle", 23.4955, 38.0), ("ea_atmo_shuttle", 20.1249, 29.0)):  # each origin's distance behind its nose
+        for craft, nose, length in (("ea_shuttle", 23.4955, 38.0), ("ea_atmo_shuttle", 19.0265, 29.0)):  # each origin's distance behind its nose
             ahead = nose - poses[craft]["inset_m"]  # its nose ahead of the hall's middle, where the bay's craft point is
             self.assertLessEqual(ahead, 0.5 * shuttle["depth_m"] - 2.0, f"{craft}'s nose 2 m inside the mouth")
             self.assertLessEqual(length - ahead, 0.5 * shuttle["depth_m"] - 2.0 + 0.01, f"{craft}'s tail 2 m off the back wall")

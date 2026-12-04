@@ -4,8 +4,8 @@ docs/design-references.md, "EA shuttle" and "EA atmospheric shuttle").
 Both are small craft by the class budgets (M10 Q38): one 2 048 px atlas, the low texture set a mip level down.
 
 Composition only: the pieces of ``parts/ea_shuttle.py`` (rebuilt from its reference's measured shells at 38 m, M10-T97) and
-``parts/ea_atmo_shuttle.py`` (modelled at 25.59 m long, 45.6 m across its swept wings, a lifting body, grown to the
-maintainer's 29 m, M10 Q65, T69), each in its look from
+``parts/ea_atmo_shuttle.py`` (the Kestrel, rebuilt from its reference's measured shells at the maintainer's 29 m, M10 Q65,
+T97), each in its look from
 ``styles/ea_shuttle.py``, through the shared civilian pipeline (``core/civilian.py``): one textured mesh with a full and
 a low texture set, the fallback mesh, the break-up chunks as cuts of the hull, ``hardpoints.json`` and the manifest,
 every output derived from the placed pieces so they agree by construction. Neither craft carries a turret.
@@ -165,11 +165,18 @@ def dress_shuttle(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], d
     return dressed, cv.scaled_markings({name: tuple(m) for name, m in marks.items()}, PAINT_K)
 
 
+# The Kestrel's approved paint (M10-T57) was laid out on the craft as first modelled, 25.59 m long: its numbers are kept and grown
+# with it, so the rebuilt Kestrel (M10-T97) wears the same seams, hatches and bands.
+ATMO_PAINT_K = ATMO_LENGTH_M / 25.59
+ATMO_PAINT_WING_X = (9.5, 13.2)  # the wing's root spar and its step
+ATMO_FRONT_PLATE_M = 0.5  # the windshield's front: its plates no smaller than this (paint units)
+
+
 def dress_atmo(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict[str, tuple[Marking, ...]]]:
     """The atmospheric shuttle's seams and paint: frames across the body, spars along the wings, the patchwork, then the
     look's bands across the body's back."""
     major: list[Feature] = [Cut(axis=2, at=z, level=1, width=1.4) for z in (2.0, 9.2, 14.6)]
-    major += [Cut(axis=0, at=x, level=1, lo=(-INF, -INF, 14.0)) for x in (ap.WING_STATIONS[1][0], 13.2)]
+    major += [Cut(axis=0, at=x, level=1, lo=(-INF, -INF, 14.0)) for x in ATMO_PAINT_WING_X]
     full: list[Feature] = [Cut(axis=2, at=z, level=2) for z in (4.0, 6.5, 11.8, 16.6, 19.5, 22.0)]
     full += [Cut(axis=0, at=x, level=2) for x in (2.2, 4.0, 6.2, 8.3, 15.4, 17.7, 20.2)]
     full += [
@@ -177,11 +184,19 @@ def dress_atmo(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict
         Hatch(centre=(0.0, -1.9, 12.5), right=sp.X_AXIS, up=sp.Z_AXIS, size=(3.0, 4.0), corner_m=0.12, sunk=0.6, tone=0.9, level=2, facing=(0.0, -1.0, 0.0), min_dot=0.6),
         Hatch(centre=(5.2, -1.4, 9.0), right=sp.X_AXIS, up=sp.Z_AXIS, size=(1.6, 2.6), corner_m=0.1, sunk=0.6, tone=0.88, level=2, facing=(0.0, -1.0, 0.0), min_dot=0.6),
     ]
-    layout = SeamLayout.of(major + full + plating(look, (2.4, 1.5), 613)).mirrored_too()
-    dressed = [cv.Piece(p.part.with_seams(layout), p.solid, p.side, p.fine) for p in pieces]
+    plates = plating(look, (2.4, 1.5), 613)
+    layout = SeamLayout.of(major + full + plates).mirrored_too().transformed(ATMO_PAINT_K * np.eye(3))
+    # The windshield's solid front leans 45 degrees, its facets either side of it: plates laid by each facet's facing would change
+    # their field from facet to facet, and plates a few texels across, seen square on, blur into dots. So the front wears one field
+    # laid on its slope, of the hull's plates left whole down to ATMO_FRONT_PLATE_M, without the scattered hatches.
+    front = ap.WINDSHIELD_Z / ATMO_PAINT_K
+    spine = [dataclasses.replace(f, lo=(-INF, -INF, front)) for f in plates]
+    spine.append(dataclasses.replace(plates[0], wrap="planar", right=sp.X_AXIS, up=ap.WINDSHIELD_UP, min_m=ATMO_FRONT_PLATE_M, hi=(INF, INF, front)))
+    spine_layout = SeamLayout.of(major + full + spine).mirrored_too().transformed(ATMO_PAINT_K * np.eye(3))
+    dressed = [cv.Piece(p.part.with_seams(spine_layout if p.part.name == "spine" else layout), p.solid, p.side, p.fine) for p in pieces]
 
     marks = {name: _bands(name, look) for name in ("body", "spine", "intake_r", "intake_l")}
-    return dressed, marks
+    return dressed, cv.scaled_markings(marks, ATMO_PAINT_K)
 
 
 # --- the crew shuttle's livery (M10-T97, Q125) -----------------------------------------------------------------------------
@@ -269,14 +284,15 @@ def shuttle_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.nd
 
 
 def atmo_ports(by_name: dict[str, Part]) -> list[Port]:
-    """Cosmetic RCS (authored frame; ``r_`` names are mirrored): on the nose and, for the side thrust, on the outer face of
-    each wing's root, with a port up and a port down beside it for the lift and the roll (Q97); none at the wing tips (M10 Q93)."""
+    """Cosmetic RCS (``r_`` names are mirrored): on the nose and, for the side thrust, on the outer face of each wing's root, with
+    a port up and a port down beside it for the lift and the roll (Q97); none at the wing tips (M10 Q93). Each on the skin as measured."""
+    z, down, rim = ap.NOSE_PORTS_Z, (0.0, -1.0, 0.0), ap.EDGE_Y
     return [
-        ("r_nose", (2.25, ap.EDGE_Y, 1.0), sp.X_AXIS),
+        ("r_nose", ap.on_skin((0.0, rim, z), sp.X_AXIS), sp.X_AXIS),
         ("r_root", ap.wing_root_port(), sp.X_AXIS, ROOT_PORT),
         *((f"r_root_{way}", ap.wing_root_lift_port(sign), (0.0, sign, 0.0), ROOT_PORT) for way, sign in (("up", 1.0), ("down", -1.0))),
-        ("nose_up", (0.0, ap.body_top(0.0, 1.0), 1.0), sp.Y_AXIS),
-        ("nose_down", (0.0, -0.65, 1.0), (0.0, -1.0, 0.0)),
+        ("nose_up", ap.on_skin((0.0, rim, z), sp.Y_AXIS), sp.Y_AXIS),
+        ("nose_down", ap.on_skin((0.0, rim, z), down), down),
     ]
 
 
@@ -292,7 +308,7 @@ def atmo_joints(by_name: dict[str, Part]) -> dict[str, np.ndarray]:
     wing = by_name["wing_r"].anchor("joint").position
     engines = np.array([0.0, ap.ENGINE_Y, ap.BODY_END_Z])
     return {"wing_r": wing, "wing_l": wing * FLIP, "tail": by_name["fin"].anchor("joint").position, "engines": engines,
-            "body": np.array([0.0, ap.EDGE_Y, 14.0])}
+            "body": np.array([0.0, ap.EDGE_Y, ap.BODY_JOINT_Z])}
 
 
 def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray]]:
@@ -302,10 +318,10 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
 SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
                 (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, (sp.RETRO[0], sp.AXIS_Y, sp.RETRO[1], sp.RETRO[2]),
                 shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn)  # fmt: skip
-ATMO = Craft(ATMO_ID, 0.25, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
+ATMO = Craft(ATMO_ID, 0.28, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
-              ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), 0.3,
-             (2.0, ap.EDGE_Y, 0.8, 0.3), atmo_ports, atmo_lights, atmo_joints, no_docks, scale=ATMO_LENGTH_M / ap.LENGTH_M)  # fmt: skip
+              ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), ap.ENGINE_SPLIT_M,
+             ap.RETRO, atmo_ports, atmo_lights, atmo_joints, no_docks, drawn=ap.drawn)  # fmt: skip
 
 
 # --- the crew shuttle against its reference (M10-T97) ------------------------------------------------------------------------
@@ -345,6 +361,39 @@ SHUTTLE_SECTION_PLANES: tuple[tuple[str, int, float, tuple[float, float, float, 
     ("cheek_engine_profile", 0, 6.3, _PROFILE, 0.05, ()),
     ("rails_profile", 0, 3.0, _PROFILE, 0.05, ()),
     ("spine_profile", 0, 0.02, _PROFILE, 0.05, ()),
+)
+
+
+# --- the Kestrel against its reference (M10-T97) -----------------------------------------------------------------------------
+ATMO_REFERENCE = "EA_Atmospheric_Shuttle.stl"  # under references/ (gitignored)
+ATMO_REFERENCE_MAPPING = ("-x", "+z", "+y")
+_A_WHOLE, _A_WING, _A_INTAKE, _A_CANOPY = (-13.0, 13.0, -2.8, 2.4), (15.0, 29.5, -1.2, 4.2), (4.0, 10.0, -0.5, 2.0), (-2.5, 2.5, 0.0, 2.2)
+_A_FIN, _A_TAIL, _A_POD = (-0.6, 0.6, 1.4, 4.1), (-9.0, 9.0, 3.5, 5.2), (19.5, 25.0, -2.8, 1.8)
+_A_UP_VANES, _A_DOWN_VANES = (-7.0, 7.0, 0.5, 4.6), (-7.0, 7.0, -5.1, -1.8)
+_A_PODS = (("l", -5.02), ("c", 0.0), ("r", 5.02))  # each engine's axis (x)
+# The cuts the Kestrel's shape is held to, as SHUTTLE_SECTION_PLANES (every plane read as it is).
+ATMO_SECTION_PLANES: tuple[tuple[str, int, float, tuple[float, float, float, float], float, tuple[str, ...]], ...] = (
+    ("bow_retros", 2, 0.6, (-4.0, 4.0, -1.5, 1.0), 0.01, ()),
+    *(("nose", 2, z, (-6.0, 6.0, -2.0, 1.5), 0.02, ()) for z in (1.2, 2.5)),
+    *(("canopy", 2, z, _A_CANOPY, 0.01, ()) for z in (2.3, 3.0, 4.5, 6.5, 12.0, 18.0)),
+    *(("body", 2, z, _A_WHOLE, 0.03, ()) for z in (4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 21.5)),
+    *(("intake_r", 2, z, _A_INTAKE, 0.01, ()) for z in (10.7, 11.0, 13.0, 16.0, 19.0)),
+    ("intake_l", 2, 13.0, (-10.0, -4.0, -0.5, 2.0), 0.01, ()),
+    ("intake_profile", 0, 6.9, (10.0, 20.5, -0.5, 2.0), 0.01, ()),
+    *(("spine_profile", 0, x, (1.5, 21.0, -2.8, 2.2), 0.02, ()) for x in (0.0, 1.2)),
+    ("plan", 1, -0.25, (-12.5, 12.5, -0.5, 22.5), 0.05, ()),
+    *(("wing", 0, x, _A_WING, 0.01, ()) for x in (11.5, -11.5, 14.0, 18.0, -18.0, 22.0, 25.0, -25.0)),
+    ("wing_plan", 1, 1.5, (8.0, 26.5, 15.0, 29.5), 0.03, ()),
+    *(("fin", 2, z, _A_FIN, 0.005, ()) for z in (17.0, 21.0, 23.5)),
+    ("fin_profile", 0, 0.0, (14.0, 25.5, 1.4, 5.0), 0.02, ()),
+    *(("tailplane", 2, z, _A_TAIL, 0.01, ()) for z in (23.0, 25.0, 27.0)),
+    ("tailplane", 0, 4.0, (20.0, 28.5, 3.5, 5.2), 0.01, ()),
+    *((f"pod_{side}", 2, z, (x - 2.2, x + 2.2, -2.8, 1.8), 0.01, ()) for side, x in _A_PODS for z in (20.6, 22.0, 23.5, 24.3)),
+    *((f"pod_{side}_profile", 0, x, _A_POD, 0.01, ()) for side, x in _A_PODS),
+    *(("upper_vanes", 2, z, _A_UP_VANES, 0.01, ()) for z in (23.0, 25.0, 27.0)),
+    *(("lower_vanes", 2, z, _A_DOWN_VANES, 0.01, ()) for z in (21.5, 23.0, 24.5)),
+    ("vane_struts_low", 2, 21.2, (-6.0, 6.0, -3.2, -1.4), 0.01, ()),
+    ("vane_struts_up", 2, 21.8, (-6.0, 6.0, 0.2, 2.2), 0.01, ()),
 )
 
 

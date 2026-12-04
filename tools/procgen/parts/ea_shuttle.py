@@ -20,7 +20,7 @@ The small helpers below (faceted lofts, plates, bars) are shared with ``parts/ea
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import cache
 from pathlib import Path
@@ -361,8 +361,9 @@ def material_of(style: Style, role: str) -> Material:
     return replace(glass, name=f"{glass.name}_slot", roughness=1.0)
 
 
-def soup(style: Style, batches: Sequence[tuple[np.ndarray, list[str], np.ndarray]]) -> Mesh:
-    """Shells' triangles, each with its roles and its unseen faces, as one flat-shaded mesh with its atlas charts."""
+def soup(style: Style, batches: Sequence[tuple[np.ndarray, list[str], np.ndarray]], chart_of: Callable = charted) -> Mesh:
+    """Shells' triangles, each with its roles and its unseen faces, as one flat-shaded mesh with its atlas charts (``chart_of``:
+    another craft's way of charting a shell)."""
     materials: list[Material] = []
     tris_all, index, charts, uvs = [], [], [], []
     base = 0
@@ -372,7 +373,7 @@ def soup(style: Style, batches: Sequence[tuple[np.ndarray, list[str], np.ndarray
         for role in dict.fromkeys(names):
             if material_of(style, role) not in materials:
                 materials.append(material_of(style, role))
-        chart, uv = charted(tris, unseen)
+        chart, uv = chart_of(tris, unseen)
         tris_all.append(tris)
         index.append(np.array([materials.index(material_of(style, role)) for role in names]))
         charts.append(chart + base)

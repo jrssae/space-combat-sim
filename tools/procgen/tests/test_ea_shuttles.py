@@ -38,7 +38,7 @@ PILOT_TERMS = {
     "yaw_left", "yaw_right", "roll_left", "roll_right",
 }  # fmt: skip
 TEXEL_MAX_M = 0.04  # a small craft at the default 2 048 px atlas
-TEXEL_REBUILT_M = 0.05  # the crew shuttle rebuilt from its reference's shells (M10-T97): three times the skin on the same atlas
+TEXEL_REBUILT_M = 0.05  # a shuttle rebuilt from its reference's shells (M10-T97): far more skin on the same atlas
 
 
 def sha256(path: Path) -> str:
@@ -141,7 +141,8 @@ class ShuttleChecks:
         self.assertAlmostEqual(budget["texture_mb_low"], low_set_mb(built), places=2)
 
     def test_the_default_atlas_lands_under_its_texel(self) -> None:
-        parts = [TexturedPart(p.part.mesh, phase_steps(p.name, False), (), p.name) for p in cv.with_twins(self.pieces)]
+        drawn = self.CRAFT.drawn or (lambda mesh: mesh)  # the atlas holds what is drawn (M10-T97, Q125)
+        parts = [TexturedPart(drawn(p.part.mesh), phase_steps(p.name, False), (), p.name) for p in cv.with_twins(self.pieces)]
         self.assertLess(cv.texel_of(parts, cv.HULL_ATLAS_PX), self.TEXEL_M)
 
     # --- size, frame, shape ----------------------------------------------------------------------------------------------
@@ -371,7 +372,8 @@ class EaAtmoShuttleTests(ShuttleChecks, unittest.TestCase):
     K = 29.0 / 25.59  # Q65's length over T01's
     LENGTH, SPAN, HEIGHT = 29.0, 45.56 * K, 8.56 * K  # Q65's length and the reference's box at it
     CHUNKS = ("body", "wing_l", "wing_r", "tail", "engines")
-    THRUST_Y = -0.47 * K  # the three nacelles' axes
+    THRUST_Y = -0.532  # the three nacelles' axes, as measured (M10-T97)
+    TEXEL_M = TEXEL_REBUILT_M  # rebuilt from its reference's shells too (M10-T97): its curved skin no longer shares texels
     BAND_SRGB = 0xA8322C  # the maintainer's choice (2026-11-20): fleet grey, one red band
 
     def test_the_wing_roots_lift_and_roll_it(self) -> None:

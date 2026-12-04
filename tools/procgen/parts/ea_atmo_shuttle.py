@@ -1,325 +1,573 @@
-"""Parts of the Earth Alliance atmospheric shuttle, 25.59 m long and 45.6 m across the wings (M10-T57;
-docs/design-references.md, "EA atmospheric shuttle").
+"""Parts of the Earth Alliance atmospheric shuttle, the Kestrel, 29 m long and 51.6 m across the wings (M10-T57, rebuilt in T97;
+docs/design-references.md, "EA atmospheric shuttle"; docs/assets-civilian.md, "Kestrel: the rebuild").
 
-Built in code from the written description and the measurements of the maintainer's reference model
-(``references/EA_Atmospheric_Shuttle.stl``, gitignored): a lens-shaped lifting body with a parabolic planform, a canopy
-spine along its back, an intake hump on each shoulder, swept wings with dihedral from the body's aft corners, three
-engine nacelles at the flat stern, each with a forked vane above and below it, and a T-tail on a thin fin.
+Every part is a shell measured off the reference's own (``tools/refview/ea_atmo_shuttle_measure.py`` writes
+``ea_atmo_shuttle_data.json``): the lens-shaped lifting body, the canopy hump along its back with the windshield at its front, an
+intake hump on each shoulder, a swept wing each side rising to its tip, the fin and the tailplane across its top, three engine
+nacelles with a hollow nozzle each, and on each engine a forked vane above and below it with the struts that carry them.
 
-Frame (authored, metres): x to starboard, y up, z aft from the nose tip (z = 0), x and y centred on the reference
-model's box. Right pieces are mirrored by the pipeline; the reference's vanes sit 0.15 m off their engines' axes, here
-they are centred.
+Each shell is a stack of slabs (``parts/slabs.py``), as the crew shuttle's are; the mesh is built from the thinned table (T94,
+``slabs.lean``), while the burial volumes, the hit volumes and the masses keep the whole of it.
+
+Frame (metres, the built size): x to starboard, y up, z aft from the nose tip (z = 0), x and y centred on the reference model's
+box. Right pieces are mirrored by the pipeline; a shell astride the centre plane is measured on its starboard half and mirrored
+here. The vanes and their struts stand on their engines' axes, mirrored, though the reference has them 0.12 to 0.19 m to starboard
+(the maintainer, 2026-12-03): the centre engine's set is one piece, each outer engine's rides on its nacelle.
 """
 
 from __future__ import annotations
 
-import math
-from collections.abc import Sequence
+import json
+from collections.abc import Callable, Sequence
+from functools import cache
+from pathlib import Path
 
 import numpy as np
 
 from ..core.civilian import CENTRE, RIGHT, Piece
-from ..core.geometry import Material, Mesh, lathe, loft, prism
+from ..core.geometry import Material, Mesh
 from ..styles import Style
-from . import Anchor, Collision
-from .ea_shuttle import Y_AXIS, Z_AXIS, box_of, faceted, loft_solid, piece
-from .solids import lathe_solid
+from . import Anchor, Collision, flat_fill, slabs
+from .ea_shuttle import CHART_LONG_M, CHART_SIDE_M2, CHART_THIN_M, HIDDEN, MIRROR, X_AXIS, Y_AXIS, Z_AXIS, box_of, drawn, material_of, piece, reach, recess, soup
+from .solids import Solid, union
 
-LENGTH_M = 25.59
-EDGE_Y = -0.22  # the height of the body's rim
-BODY_END_Z = 17.95  # the flat stern face
-# The lifting body: z, half width, crown (y on the centre line), keel (y on the centre line).
-BODY_STATIONS = (
-    (0.05, 0.35, -0.15, -0.28), (0.25, 1.06, -0.02, -0.42), (0.5, 1.56, 0.08, -0.51), (1.0, 2.25, 0.21, -0.65), (2.0, 3.26, 0.40, -0.84),
-    (3.0, 4.08, 0.56, -1.00), (4.0, 4.80, 0.70, -1.13), (6.0, 6.05, 0.94, -1.37), (8.0, 7.11, 1.14, -1.57), (10.0, 8.02, 1.31, -1.75),
-    (12.0, 8.80, 1.46, -1.89), (14.0, 9.44, 1.58, -2.02), (16.0, 9.94, 1.67, -2.11), (17.0, 10.12, 1.71, -2.14), (BODY_END_Z, 10.27, 1.74, -2.17),
-)  # fmt: skip
-BODY_RING_POINTS = 44
-RIM_HALF_M = 0.19  # the rim is blunt: this far above and below its height
-BODY_RUNS = ((2, 6), (6, 10), (10, 14))  # the runs of stations a hit volume spans
-BODY_SLAB = 0.35  # how far towards the body's middle its hit volumes reach, as a share
-
-# The canopy spine: z, half width, top.
-SPINE_STATIONS = ((1.78, 1.45, 0.68), (2.75, 1.72, 0.99), (4.64, 1.72, 1.14), (5.59, 1.71, 1.21), (6.54, 1.60, 1.26), (7.48, 1.46, 1.33),
-                  (8.43, 1.35, 1.36), (10.32, 1.34, 1.47), (12.22, 1.34, 1.53), (14.11, 1.34, 1.58), (BODY_END_Z, 1.34, 1.61))  # fmt: skip
-WINDSHIELD_SEGMENTS = 1  # the spine's first run is the windshield
-
-# The wing's sections out along the span: x, leading edge z, where the flat of the section starts and ends, trailing edge z,
-# the section's height, its half thickness and how far the trailing edge droops below it.
-WING_STATIONS = (
-    (8.60, 14.64, 14.81, 15.87, 17.86, -0.58, 0.21, 0.13),
-    (9.50, 14.64, 14.81, 15.87, 17.86, -0.34, 0.21, 0.13),
-    (12.60, 16.56, 16.59, 17.51, 19.23, 0.495, 0.195, 0.125),
-    (13.20, 16.98, 17.00, 17.89, 21.73, 0.65, 0.19, 0.12),
-    (17.70, 20.14, 20.16, 20.79, 23.54, 1.855, 0.145, 0.085),
-    (20.20, 21.92, 21.94, 22.43, 24.57, 2.535, 0.115, 0.075),
-    (22.75, 23.71, 23.72, 24.07, LENGTH_M, 3.22, 0.09, 0.06),
-)
-# The tailplane: x, then the section as (z, y) corners from the leading edge's foot round over the top.
-TAIL_ROOT = ((18.87, 3.50), (18.87, 3.59), (18.97, 3.67), (19.48, 3.68), (21.18, 3.62), (22.11, 3.50), (19.48, 3.42), (18.97, 3.42))
-TAIL_TIP = ((22.92, 4.21), (22.92, 4.24), (22.98, 4.27), (23.24, 4.28), (23.73, 4.25), (24.22, 4.21), (23.24, 4.18), (22.98, 4.18))
-TAIL_ROOT_X, TAIL_TIP_X = 0.73, 7.29
-# The fin's side view (z, y), cut into convex quads from its foot up.
-FIN_QUADS = (
-    ((12.75, 1.36), (15.25, 1.47), (17.19, 1.55), (15.68, 2.30)),
-    ((15.68, 2.30), (17.19, 1.55), (19.13, 1.55), (20.05, 2.30)),
-    ((15.68, 2.30), (20.05, 2.30), (21.36, 3.16), (19.05, 3.16)),
-    ((19.05, 3.16), (21.36, 3.16), (21.88, 3.50), (18.95, 3.50)),
-)
-FIN_OUTLINE = ((12.75, 1.36), (15.25, 1.47), (17.19, 1.55), (19.13, 1.55), (20.05, 2.30), (21.36, 3.16), (21.88, 3.50), (18.95, 3.50),
-               (19.05, 3.16), (15.68, 2.30))  # fmt: skip
-FIN_THICKNESS = 0.22
-
-ENGINE_X = 4.43  # the outer engines' axes; the third is on the centre line
-ENGINE_Y = -0.47
-ENGINE_PROFILE = ((17.30, 1.27), (17.69, 1.27), (18.40, 1.56), (21.33, 0.985), (21.67, 0.74))  # z, radius: the nacelle's outside
-ENGINE_THROAT = ((21.67, 0.60), (21.03, 0.57))  # the nozzle's inner wall, back to its floor
-ENGINE_EXIT_Z = 21.67
-ENGINE_EXIT_R = 0.60
-
-# The vanes: forked plates over and under each engine. Half widths (z, dx) of the planform, where the fork's slot starts and
-# its half width; the plate's height on its centre line (z, y) and its thickness there; and how far its edges bend towards the
-# engine's axis per metre off the centre line.
-UPPER_VANE = {"outline": ((18.30, 0.80), (19.50, 1.24), (21.00, 1.45), (21.70, 1.46), (25.38, 0.58)), "slot": (21.70, 0.27),
-              "line": ((18.29, 0.99), (24.70, 3.68), (25.08, 3.83), (25.38, 3.83)), "thick": (0.20, 0.11), "bend": -0.31, "side": 1.0}
-LOWER_VANE = {"outline": ((18.10, 0.50), (19.00, 1.05), (19.90, 1.21), (20.60, 1.16), (22.54, 0.48)), "slot": (20.60, 0.25),
-              "line": ((18.08, -2.00), (22.32, -4.28), (22.54, -4.28)), "thick": (0.17, 0.10), "bend": 0.40, "side": -1.0}
-UPPER_STRUT = ((18.60, 0.50), (19.95, 0.40), (19.32, 1.26), (18.77, 1.12))  # the plate between nacelle and vane, side view (z, y)
-LOWER_STRUT = ((18.30, -1.60), (19.60, -1.45), (19.11, -2.33), (18.47, -2.10))
-STRUT_THICKNESS = 0.24
-
-EYE = (0.0, 0.72, 2.6)  # the pilot's eye behind the windshield
+LENGTH_M = 29.0
+DATA = Path(__file__).with_name("ea_atmo_shuttle_data.json")
+HULL_MASS_KG = 115_704.5  # T69's mass at 29 m, shared out by each shell's measured skin
+EYE = (0.0, 0.85, 3.2)  # the pilot's eye under the canopy, behind the windshield
+LEAN_TOL_M = 0.003  # the thinned mesh strays this far from the table at most
+LEAN_TOLS = {"canopy": 0.01}  # the canopy is the one shell the reference draws in many small faces: the recipe's centimetre
+SEAM_SNAP_M = 0.002  # a corner this near the centre plane lies on it: no sliver a millimetre wide along the mirrored seam
+BURIED_M = 0.02
+HIDDEN_PUSH_M = 0.04  # a face this far out along its normal still inside another shell lies on it, turned into it
+UNSEEN_TEXELS = 0.1  # how much of its true size a face shut inside the craft takes in the atlas
+WINDSHIELD_Z = 2.95  # the canopy's front slope, forward of this, holds the windshield's three panes
+WINDSHIELD_FACING = -0.2  # a canopy face looking forward at least this much may be glass
+PANE_DEPTH_M = 0.02  # a windshield face this far inside its section's convex outline is a pane, sunk into the solid front
+WINDSHIELD_UP = (0.0, 0.5**0.5, 0.5**0.5)  # up the windshield's solid front, which leans 45 degrees
+WINDSHIELD_OUT = (0.0, 0.5**0.5, -(0.5**0.5))  # the way it faces
+WINDSHIELD_SQUARE = 0.5  # a face turned at least this much (cosine) the front's way is part of it
+ROOT_PORT_X = 12.47  # the side thruster, just outboard of the body's rim on the wing's root (M10 Q93)
+LIFT_PORT_X = ROOT_PORT_X + 0.9  # the lift thrusters beside it (M10 Q97)
+WING_JOINT_X = 10.77  # where a wing turns up when it folds (M10-T17): inside the body's rim
+RETRO = (2.27, -0.247, 0.908, 0.34)  # the braking ports on the nose's rim, each side: x, y, z (on the skin, ``retro``) and radius
+NOSE_PORTS_Z = 1.13  # the nose's side, up and down thrusters
+ENGINE_SPLIT_M = 0.34  # the centre engine is two pods this far either side of its axis
+BODY_JOINT_Z = 15.87  # where the body chunk breaks away
+# Hit volumes: the body as patches of its skin, a box each lying on it and reaching in towards the middle.
+BODY_RUNS_Z = (0.0, 2.5, 6.0, 10.5, 15.5, 21.8)
+BODY_SECTORS_DEG = (-90.0, -45.0, -12.0, 12.0, 45.0, 90.0)  # starboard, keel to crown, round the rim's line
+BODY_SLAB = 0.35  # how far towards the body's middle a patch's box reaches, as a share
+SPINE_RUNS_Z = (2.0, 4.0, 8.0, 13.0, 20.4)
+INTAKE_RUNS_Z = (10.4, 15.0, 20.1)
+FIN_RUNS_Z = (14.4, 18.5, 21.5, 24.9)
+WING_RUNS_X = (10.5, 13.3, 16.8, 20.3, 23.2, 25.9)
+VANE_PARTS = ("vane_", "strut_", "brace_")  # the vanes, their middle struts and their side struts
+TAIL_ROOT_X = 0.9  # the tailplane's middle box spans the fin's top; the rest are a pair of halves
 
 
-# --- the body -----------------------------------------------------------------------------------------------------------
-def body_ring(z: float, half_width: float, crown: float, keel: float, points: int = BODY_RING_POINTS) -> np.ndarray:
-    """The body's section at ``z``: a half ellipse over the rim and a deeper one under it, the rim itself a blunt band.
-    Counter-clockwise seen from astern, from the starboard rim's upper edge."""
-    rim = min(RIM_HALF_M, 0.4 * (crown - EDGE_Y), 0.4 * (EDGE_Y - keel))
-    half = points // 2
-    arcs = []
-    for semi, sign in ((crown - EDGE_Y, 1.0), (EDGE_Y - keel, -1.0)):
-        t0 = math.asin(rim / semi)
-        a = half_width / math.cos(t0)  # the ellipse is widened so the cut-off rim still reaches the half width
-        t = np.linspace(t0, math.pi - t0, half)
-        arcs.append(np.column_stack([sign * a * np.cos(t), EDGE_Y + sign * semi * np.sin(t), np.full(half, z)]))
-    return np.concatenate(arcs)
+# --- the measured shells ---------------------------------------------------------------------------------------------------------
+@cache
+def measured() -> dict:
+    """The measured shells (``tools/refview/ea_atmo_shuttle_measure.py``)."""
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
-def body_top(x: float, z: float) -> float:
-    """The body's upper surface over ``(x, z)``; its rim's height outside the planform."""
-    zs = [s[0] for s in BODY_STATIONS]
-    half_width = float(np.interp(z, zs, [s[1] for s in BODY_STATIONS]))
-    crown = float(np.interp(z, zs, [s[2] for s in BODY_STATIONS]))
-    if abs(x) >= half_width:
-        return EDGE_Y
-    return EDGE_Y + (crown - EDGE_Y) * math.sqrt(1.0 - (x / half_width) ** 2)
+@cache
+def shells() -> tuple[tuple[dict, slabs.Shell], ...]:
+    """Every measured shell with its table entry: ``side`` is ``c`` (astride the centre plane, its starboard half measured),
+    ``r`` (one of a mirrored pair, the port one built by the pipeline), ``p`` (one of a pair either side of the centre plane in one
+    piece: the centre engine's side struts) or ``a`` (no twin: built where it sits)."""
+    return tuple((entry, slabs.Shell.of(entry)) for entry in measured()["shells"])
 
 
-def _body_collision() -> list[Collision]:
-    """The lens as hit volumes: its skin cut into patches, three across each side of the crown and of the keel per run of
-    stations, each a box lying on its patch and reaching in towards the body's middle; a box behind the nose tip and one
-    inside the flat stern close them."""
-    out = [box_of(np.array([[-1.56, -0.51, 0.0], [1.56, 0.08, 0.5]]), "nose"),
-           box_of(np.array([[-6.6, -1.3, BODY_END_Z - 0.65], [6.6, 0.9, BODY_END_Z]]), "stern")]
-    half = BODY_RING_POINTS // 2
-    cuts = (0, 4, 8, half // 2)  # ring corners from the rim to the centre line; the port side mirrors them
-    for k, (a, b) in enumerate(BODY_RUNS):
-        rings = [body_ring(*station) for station in BODY_STATIONS[a : b + 1]]
-        core = np.array([0.0, EDGE_Y, 0.0])
-        for face, start in (("top", 0), ("keel", half)):
-            for c, (i, j) in enumerate(zip(cuts[:-1], cuts[1:], strict=True)):
-                # The starboard patch counts from the rim on the crown and towards it on the keel.
-                span = slice(start + i, start + j + 1) if face == "top" else slice(start + half - 1 - j, start + half - i)
-                patch = np.concatenate([ring[span] for ring in rings])
-                inner = patch + BODY_SLAB * (core - patch) * np.array([1.0, 1.0, 0.0])
-                along = rings[-1][span].mean(axis=0) - rings[0][span].mean(axis=0)
-                u = along / np.linalg.norm(along)
-                across = rings[-1][span][-1] - rings[-1][span][0]
-                normal = np.cross(u, across)
-                normal /= np.linalg.norm(normal)
-                basis = np.column_stack([u, normal, np.cross(u, normal)])
-                for tag, flip in (("r", 1.0), ("l", -1.0)):
-                    turn = np.diag([flip, 1.0, 1.0])
-                    mirrored = turn @ basis @ np.diag([1.0, 1.0, flip])  # mirrored, and still a rotation
-                    out.append(box_of(np.concatenate([patch, inner]) * np.array([flip, 1.0, 1.0]), f"{face}{k}{c}_{tag}", mirrored))
+def entry_named(name: str) -> tuple[dict, slabs.Shell]:
+    return next((entry, shell) for entry, shell in shells() if entry["name"] == name)
+
+
+def _box(entry: dict) -> tuple[np.ndarray, np.ndarray]:
+    return np.array(entry["box"][:3]), np.array(entry["box"][3:])
+
+
+def placing(entry: dict) -> tuple[str, str, str]:
+    """Where a shell goes: its piece, the piece's chunk and side."""
+    by_name = {"body": ("body", "body", CENTRE), "canopy": ("spine", "body", CENTRE), "intake": ("intake_r", "body", RIGHT),
+               "wing": ("wing_r", "wing_r", RIGHT), "fin": ("fin", "tail", CENTRE), "tailplane": ("tailplane", "tail", CENTRE),
+               "nacelle_c": ("engine_c", "engines", CENTRE)}  # fmt: skip
+    if entry["name"] in by_name:
+        return by_name[entry["name"]]
+    if entry["name"].startswith(VANE_PARTS) and entry["side"] in "cp":
+        return "vanes", "engines", CENTRE  # the centre engine's vanes and struts
+    return "engine_r", "engines", RIGHT  # the outer nacelle with its vanes and struts
+
+
+# --- the axes the hardpoints hang on -------------------------------------------------------------------------------------------
+def engine_axis(name: str = "nacelle") -> tuple[float, float]:
+    """An engine's axis (x, y): the middle of its nacelle's box."""
+    lo, hi = _box(entry_named(name)[0])
+    return float(0.5 * (lo[0] + hi[0])) if name == "nacelle" else 0.0, float(0.5 * (lo[1] + hi[1]))
+
+
+ENGINE_X, ENGINE_Y = engine_axis()
+BODY_END_Z = float(_box(entry_named("body")[0])[1][2])
+
+
+def nozzle() -> tuple[np.ndarray, np.ndarray]:
+    """The outer nozzle's hollow (its box): where the exhaust leaves."""
+    found = recess(entry_named("nacelle")[1])
+    assert found is not None, "the nacelle's nozzle is hollow"
+    return found
+
+
+def throat_r() -> float:
+    """The nozzle's narrowest radius: the plume's."""
+    shell = entry_named("nacelle")[1]
+    return min(0.5 * float(np.ptp(min(s.outlines, key=lambda o: np.ptp(o[:, 2]))[:, 2])) for s in shell.slabs if len(s.outlines) > 1)
+
+
+ENGINE_EXIT_R = throat_r()
+
+
+def rim_y(z: float) -> float:
+    """The height of the body's rim at ``z``: where its section is widest."""
+    entry, shell = entry_named("body")
+    for slab in shell.slabs:
+        if slab.t0 <= z <= slab.t1:
+            f = (z - slab.t0) / max(slab.t1 - slab.t0, 1e-9)
+            ring = max(((1.0 - f) * o[:, :2] + f * o[:, 2:] for o in slab.outlines), key=len)
+            return float(ring[int(np.argmax(ring[:, 0])), 1])
+    raise ValueError(f"z {z} is off the body")
+
+
+EDGE_Y = rim_y(1.0)
+
+
+# --- meshes --------------------------------------------------------------------------------------------------------------------
+def skin(entry: dict, shell: slabs.Shell, full: bool = False) -> np.ndarray:
+    """A shell's triangles: thinned (T94) unless ``full``; a shell astride the centre plane as its two mirrored halves, without
+    the wall between them."""
+    if full:
+        tris = slabs.triangles(shell)
+    else:
+        tris = slabs.flat_sides(slabs.triangles(slabs.lean(shell, LEAN_TOLS.get(entry["name"], LEAN_TOL_M))))
+        tris = flat_fill.redraw(tris, slabs.facet_charts(tris)[0])
+    if entry["side"] == "p":
+        return np.concatenate([tris, (tris * MIRROR)[:, ::-1]])
+    if entry["side"] != "c":
+        return tris
+    tris = tris.copy()
+    tris[..., 0] = np.where(np.abs(tris[..., 0]) < SEAM_SNAP_M, 0.0, tris[..., 0])
+    half = tris[(np.abs(tris[:, :, 0]).max(axis=1) > 1e-6) & (np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1) > 1e-9)]
+    return np.concatenate([half, (half * MIRROR)[:, ::-1]])
+
+
+def _normals(tris: np.ndarray) -> np.ndarray:
+    n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    return n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+
+
+def _nozzle_roles(shell: slabs.Shell, tris: np.ndarray) -> list[str]:
+    """A nacelle's roles: the nozzle's floor glows, its wall is the nozzle's metal, the rest dark."""
+    lo, hi = recess(shell)
+    lo, hi = lo - 0.03, hi + 0.03
+    mid = tris.mean(axis=1)
+    mid = np.abs(mid) * np.array([1.0, 0.0, 0.0]) + mid * np.array([0.0, 1.0, 1.0])  # a nacelle measured on its starboard half
+    inside = np.all((mid >= lo) & (mid <= hi), axis=1)
+    floor = (np.abs(_normals(tris)[:, 2]) > 0.9) & (np.abs(mid[:, 2] - (lo[2] + 0.03)) < 0.03)
+    return ["nozzle_throat" if f else "nozzle" if i else "hull_dark" for i, f in zip(inside, floor, strict=True)]
+
+
+def _boxed(tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Charts for a curved shell's small faces: one per direction they face (up, down, either side, fore, aft), each seen square
+    on from that direction, so a smooth run of faces stays one picture and no face lies over another in the atlas."""
+    n = _normals(tris)
+    axis = np.argmax(np.abs(n), axis=1)
+    group = 2 * axis + (n[np.arange(len(n)), axis] > 0.0)
+    plane = np.array([[2, 1], [0, 2], [0, 1]])[axis]  # the other two axes, for each face
+    uv = np.take_along_axis(tris, np.broadcast_to(plane[:, None, :], (len(tris), 3, 2)), axis=2)
+    return np.unique(group, return_inverse=True)[1].reshape(-1), uv
+
+
+def charted(tris: np.ndarray, unseen: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Atlas charts for one shell: a chart per large flat side, the small faces of a curved skin by the way they face; faces shut
+    inside the craft a sliver of the atlas."""
+    if unseen is not None and unseen.any():
+        chart, uv = charted(tris[~unseen])
+        inner, inner_uv = slabs.facet_charts(tris[unseen], pack=True)
+        charts, uvs = np.zeros(len(tris), dtype=int), np.zeros((len(tris), 3, 2))
+        charts[~unseen], uvs[~unseen] = chart, uv
+        charts[unseen], uvs[unseen] = inner + chart.max() + 1, UNSEEN_TEXELS * inner_uv
+        return charts, uvs
+    size = np.ptp(tris.reshape(-1, 3), axis=0)
+    if float(size.max()) < CHART_LONG_M or float(size.min()) < CHART_THIN_M:
+        return slabs.flat_chart(tris)
+    chart, uv = slabs.facet_charts(tris, pack=True)
+    area = 0.5 * np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1)
+    small = np.bincount(chart, weights=area)[chart] < CHART_SIDE_M2
+    if small.any():
+        boxed, uv[small] = _boxed(tris[small])
+        chart[small] = chart.max() + 1 + boxed
+    return np.unique(chart, return_inverse=True)[1].reshape(-1), uv
+
+
+def _front_chart(tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The windshield's solid front as one chart, seen square on to its slope: its facets lean either side of 45 degrees, and
+    charted by the way each faces they would alternate between two pictures and read as blotches."""
+    uv = np.stack([tris[:, :, 0], tris @ np.asarray(WINDSHIELD_UP)], axis=2)
+    return np.zeros(len(tris), dtype=int), uv
+
+
+def _charter(fronts: list[np.ndarray]) -> Callable:
+    """A piece's way of charting its batches: the windshield's front (``fronts``, by identity) as one chart, the rest ``charted``."""
+
+    def chart_of(tris: np.ndarray, unseen: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        return _front_chart(tris) if any(tris is f for f in fronts) else charted(tris, unseen)
+
+    return chart_of
+
+
+def _hull_2d(points: np.ndarray) -> np.ndarray:
+    """The convex outline round points in a plane, anticlockwise."""
+    pts = np.unique(np.round(points, 6), axis=0)
+    pts = pts[np.lexsort((pts[:, 1], pts[:, 0]))]
+
+    def chain(seq: np.ndarray) -> list[np.ndarray]:
+        out: list[np.ndarray] = []
+        for q in seq:
+            while len(out) >= 2 and np.cross(np.append(out[-1] - out[-2], 0.0), np.append(q - out[-2], 0.0))[2] <= 0.0:
+                out.pop()
+            out.append(q)
+        return out
+
+    lower, upper = chain(pts), chain(pts[::-1])
+    return np.array(lower[:-1] + upper[:-1])
+
+
+def _sunk(shell: slabs.Shell, points: np.ndarray) -> np.ndarray:
+    """Which points of the canopy (measured across z, on its starboard half) lie sunk into it: deeper than ``PANE_DEPTH_M``
+    inside the convex outline of the canopy's section where they stand. On the windshield that is the three panes, not the
+    face, the frames and the posts round them."""
+    out = np.zeros(len(points), dtype=bool)
+    for k, p in enumerate(points):
+        slab = next((sl for sl in shell.slabs if sl.t0 - 1e-9 <= p[2] <= sl.t1 + 1e-9), None)
+        if slab is None:
+            continue
+        f = (p[2] - slab.t0) / max(slab.t1 - slab.t0, 1e-9)
+        corners = np.concatenate([o[:, :2] * (1.0 - f) + o[:, 2:] * f for o in slab.outlines])
+        ring = _hull_2d(np.concatenate([corners, corners * MIRROR[:2]]))
+        edge = np.roll(ring, -1, axis=0) - ring
+        to_p = p[:2] - ring
+        inside = (edge[:, 0] * to_p[:, 1] - edge[:, 1] * to_p[:, 0]) / np.linalg.norm(edge, axis=1)
+        out[k] = float(inside.min()) > PANE_DEPTH_M
     return out
 
 
-def body_pieces(style: Style) -> list[Piece]:
-    """The lifting body, the canopy spine with its windshield, the intake humps and the fairing under the fin."""
-    hull, panel, dark, glass, inside = (style.material(r) for r in ("hull", "hull_panel", "hull_dark", "canopy_glass", "interior"))
-    rings = [np.array([[0.0, EDGE_Y, 0.0]])] + [body_ring(*s) for s in BODY_STATIONS]
-    body = loft(rings, hull, cap_end=True, cap_material=dark)
-    solid_rings = [body_ring(*s, points=16) for s in BODY_STATIONS[2:]]
-
-    def spine_ring(z: float, w: float, top: float) -> np.ndarray:
-        foot = top - 0.75
-        right = [(w, foot), (w, top - 0.45), (0.97 * w, top - 0.22), (0.90 * w, top - 0.07), (0.78 * w, top)]
-        return np.array([[x, y, z] for x, y in right] + [[-x, y, z] for x, y in right[::-1]])
-
-    spine_rings = [spine_ring(*s) for s in SPINE_STATIONS]
-    paints = [[*[hull] * 9, None] for _ in SPINE_STATIONS[1:]]  # the foot is buried in the body
-    for k in range(WINDSHIELD_SEGMENTS):
-        paints[k] = [hull, *[glass] * 7, hull, None]
-    spine = faceted(spine_rings, paints, cap_start=glass)
-
-    # The intake hump on the starboard shoulder: a flat-topped ridge standing proud at its mouth and sinking into the body aft.
-    def intake_ring(z: float, inner: float, outer: float) -> np.ndarray:
-        span = outer - inner
-        pts = [(outer, -0.15), (outer - 0.01 * span, 0.72), (outer - 0.15 * span, 1.02), (inner + 0.45 * span, 1.28), (inner + 0.16 * span, 1.41),
-               (inner + 0.02 * span, 1.17), (inner, 0.30)]
-        return np.array([[x, y, z] for x, y in pts])
-
-    intake_rings = [intake_ring(9.22, 3.99, 7.01), intake_ring(13.07, 4.24, 7.83), intake_ring(17.60, 4.36, 8.25)]
-    intake = faceted(intake_rings, [hull, hull, panel, panel, hull, hull, None], cap_start=inside)
-    fairing = faceted([np.array([[0.8, 1.45, BODY_END_Z - 0.4], [0.8, 1.74, BODY_END_Z - 0.4], [-0.8, 1.74, BODY_END_Z - 0.4], [-0.8, 1.45, BODY_END_Z - 0.4]]),
-                       np.array([[0.2, 1.50, 19.18], [0.2, 1.74, 19.18], [-0.2, 1.74, 19.18], [-0.2, 1.50, 19.18]])], hull, cap_end=hull)
-    return [
-        piece("body", "body", body, 52000.0, solid=loft_solid(2, solid_rings), collision=_body_collision(),
-              anchors={"nose": Anchor((0.0, EDGE_Y, 0.0), (0.0, 0.0, -1.0)), "belly": Anchor((0.0, -1.89, 12.0), (0.0, -1.0, 0.0))}),
-        piece("spine", "body", [spine, fairing], 2500.0, solid=loft_solid(2, spine_rings),
-              collision=[*[box_of(np.concatenate(spine_rings[a : b + 1]), f"run{k}") for k, (a, b) in enumerate(((0, 1), (1, 4), (4, 7), (7, 10)))],
-                         box_of(np.array([[-0.8, 1.45, BODY_END_Z - 0.4], [0.8, 1.74, 19.18]]), "fairing")],
-              anchors={"eye": Anchor(EYE, (0.0, 0.0, -1.0))}),
-        piece("intake_r", "body", intake, 1500.0, RIGHT, solid=loft_solid(2, intake_rings),
-              collision=[box_of(np.concatenate([ring[1:6] for ring in intake_rings[:2]]), "mouth"), box_of(np.concatenate([ring[1:6] for ring in intake_rings[1:]]), "aft")]),
-    ]
+def roles(entry: dict, shell: slabs.Shell, tris: np.ndarray) -> list[str]:
+    """Each triangle's surface role: the fleet grey, panels on the edges, the windshield, the intakes' mouths, the dark engines
+    and vanes with their glowing nozzles."""
+    name, n, mid = entry["name"], _normals(tris), tris.mean(axis=1)
+    if name == "body":
+        return ["hull_dark" if a and z > BODY_END_Z - 0.01 else "hull" for a, z in zip(n[:, 2] > 0.9, mid[:, 2], strict=True)]
+    if name == "canopy":
+        glass = (mid[:, 2] < WINDSHIELD_Z) & (n[:, 2] < WINDSHIELD_FACING)
+        glass[glass] = _sunk(shell, mid[glass])
+        return ["canopy_glass" if g else "hull" for g in glass]
+    if name == "intake":
+        return ["interior" if f < -0.7 else "hull" for f in n[:, 2]]
+    if name in ("wing", "tailplane"):
+        return ["hull" if abs(up) > 0.5 else "hull_panel" for up in n[:, 1]]
+    if name == "fin":
+        return ["hull_panel"] * len(tris)
+    if name.startswith("nacelle"):
+        return _nozzle_roles(shell, tris)
+    return ["hull_dark"] * len(tris)
 
 
-# --- wings and tail -------------------------------------------------------------------------------------------------------
-def wing_ring(x: float, lead: float, flat0: float, flat1: float, trail: float, y: float, half: float, droop: float) -> np.ndarray:
-    """A wing section at span ``x``: a blunt leading edge, flat upper and lower faces and a sharp, drooped trailing edge."""
-    nose = 0.25 * half
-    return np.array([[x, y - nose, lead], [x, y - half, flat0], [x, y - half, flat1], [x, y - droop, trail], [x, y + half, flat1],
-                     [x, y + half, flat0], [x, y + nose, lead]])
+# --- what buries what ----------------------------------------------------------------------------------------------------------
+def solid_of(entry: dict, shell: slabs.Shell) -> Solid:
+    """A shell's burial volume, from its whole table."""
+    lo, hi = shell.bounds()
+    if entry["side"] not in "cp":
+        return Solid(lambda p, margin: slabs.contains(shell, p, margin), (lo, hi))
+    return Solid(lambda p, margin: slabs.contains(shell, np.abs(p) * np.array([1.0, 0.0, 0.0]) + p * np.array([0.0, 1.0, 1.0]), margin),
+                 (lo * np.array([0.0, 1.0, 1.0]) - np.array([hi[0], 0.0, 0.0]), hi))  # fmt: skip
 
 
-ROOT_PORT_X = 11.0  # just outboard of the body's rim, on the wing's root
+def buries(entry: dict) -> bool:
+    """Whether a shell is big enough to hide what stands in it."""
+    size = _box(entry)[1] - _box(entry)[0]
+    return float(size.max()) >= 3.0 and float(np.sort(size)[1]) >= 1.0
+
+
+@cache
+def _hiding() -> tuple[tuple[dict, Solid], ...]:
+    return tuple((entry, solid_of(entry, shell)) for entry, shell in shells() if buries(entry))
+
+
+def shut_in(entry: dict, tris: np.ndarray, margin: float = BURIED_M, push: float = 0.0) -> np.ndarray:
+    """Which of a shell's triangles lie wholly inside another shell, ``margin`` deep: never seen, so they need no room in the
+    atlas. With ``push``, whether they would, moved that far out along their own normal: a face lying on another shell."""
+    points = np.concatenate([tris, tris.mean(axis=1, keepdims=True), 0.5 * (tris + np.roll(tris, -1, axis=1))], axis=1)
+    if push:
+        points = points + push * _normals(tris)[:, None, :]
+    flat = points.reshape(-1, 3)
+    starboard = np.abs(flat) * np.array([1.0, 0.0, 0.0]) + flat * np.array([0.0, 1.0, 1.0])
+    inside = np.zeros(len(flat), dtype=bool)
+    for other, solid in _hiding():
+        if other is not entry:
+            inside |= solid.contains(flat if other["side"] == "a" else starboard, margin)
+    return inside.reshape(len(tris), -1).all(axis=1)
+
+
+def hidden(entry: dict, tris: np.ndarray) -> np.ndarray:
+    """Faces the drawn mesh leaves out (Q125): buried deeper in another shell than the thinning may move its skin, or lying on
+    another shell turned into it. A wing keeps its root: folded, it turns out of the body."""
+    if entry["name"] == "wing":
+        return np.zeros(len(tris), dtype=bool)
+    return shut_in(entry, tris, max(LEAN_TOLS.values())) | shut_in(entry, tris, 0.0, HIDDEN_PUSH_M)
+
+
+@cache
+def whole() -> np.ndarray:
+    """Every shell's whole table as triangles, both sides of the craft: what the hardpoints are placed against."""
+    out = []
+    for entry, shell in shells():
+        tris = skin(entry, shell, full=True)
+        out.append(tris)
+        if entry["side"] == "r":
+            out.append((tris * MIRROR)[:, ::-1])
+    return np.concatenate(out)
+
+
+def on_skin(at: Sequence[float], way: Sequence[float]) -> np.ndarray:
+    """The outermost point of the craft on the line through ``at`` along ``way``."""
+    return np.asarray(at, dtype=float) + reach(whole(), at, way) * np.asarray(way, dtype=float)
+
+
+def wing_section(x: float) -> tuple[float, float, float, float]:
+    """The starboard wing's section at span ``x``: its leading and trailing edge (z), its lower and upper face (y) at the chord's
+    middle."""
+    entry, shell = entry_named("wing")
+    tris = slabs.triangles(shell)
+    d = tris[:, :, 0] - x
+    points = []
+    for tri, dist in zip(tris, d, strict=True):
+        for i in range(3):
+            j = (i + 1) % 3
+            if dist[i] * dist[j] < 0.0:
+                points.append(tri[i] + dist[i] / (dist[i] - dist[j]) * (tri[j] - tri[i]))
+    p = np.array(points)
+    lead, trail = float(p[:, 2].min()), float(p[:, 2].max())
+    mid = 0.5 * (lead + trail)
+    near = p[np.abs(p[:, 2] - mid) < 0.25 * (trail - lead)]
+    return lead, trail, float(near[:, 1].min()), float(near[:, 1].max())
+
+
+def _wing_face(x: float, sign: float) -> tuple[float, float, float]:
+    """The point on the wing's upper (``sign`` 1) or lower face at span ``x``, at the middle of its chord."""
+    lead, trail, _, _ = wing_section(x)
+    return tuple(float(v) for v in on_skin((x, -5.0 * sign, 0.5 * (lead + trail)), (0.0, sign, 0.0)))
 
 
 def wing_root_port() -> tuple[float, float, float]:
-    """Where the side thruster sits: on the outer (lower) face of the wing's root, at the middle of its flat (M10 Q93)."""
-    x, lead, flat0, flat1, trail, y, half, droop = (float(np.interp(ROOT_PORT_X, [s[0] for s in WING_STATIONS], [s[k] for s in WING_STATIONS]))
-                                                    for k in range(8))
-    return (x, y - half, 0.5 * (flat0 + flat1))
-
-
-LIFT_PORT_X = ROOT_PORT_X + 0.8  # beside the side thruster, a little further out
+    """The side thruster: on the outer (lower) face of the wing's root, at the middle of its chord (M10 Q93)."""
+    return _wing_face(ROOT_PORT_X, -1.0)
 
 
 def wing_root_lift_port(sign: float) -> tuple[float, float, float]:
-    """Where a lift thruster sits (M10 Q97): on the upper (``sign`` 1) or the lower face of the wing's root, at the middle of its flat."""
-    x, lead, flat0, flat1, trail, y, half, droop = (float(np.interp(LIFT_PORT_X, [s[0] for s in WING_STATIONS], [s[k] for s in WING_STATIONS]))
-                                                    for k in range(8))
-    return (x, y + sign * half, 0.5 * (flat0 + flat1))
+    """A lift thruster (M10 Q97): on the upper (``sign`` 1) or the lower face of the wing's root, beside the side thruster."""
+    return _wing_face(LIFT_PORT_X, sign)
 
 
-def swept_box(rings: Sequence[np.ndarray], name: str, swept: bool = True) -> Collision:
-    """A box round a run of a swept surface's sections, lying along the run so it follows the sweep and the dihedral;
-    not ``swept``, it follows the dihedral alone (a tip, where a swept box would reach past the surface's own box)."""
-    along = rings[-1].mean(axis=0) - rings[0].mean(axis=0)
-    if not swept:
-        along[2] = 0.0
-    u = along / np.linalg.norm(along)
-    n = np.cross(u, Z_AXIS)
-    n /= np.linalg.norm(n)
-    return box_of(np.concatenate(rings), name, np.column_stack([u, n, np.cross(u, n)]))
+def retro() -> tuple[float, float, float]:
+    """Where a braking port sits on the nose's rim, measured (starboard; mirrored): x, y, z. ``RETRO`` keeps it."""
+    x, y = RETRO[0], rim_y(1.0)
+    return (x, y, float(on_skin((x, y, 0.5 * LENGTH_M), (0.0, 0.0, -1.0))[2]))
 
 
-def wing_pieces(style: Style) -> list[Piece]:
-    """The starboard wing, in a box per run of sections for the hit volumes."""
-    hull, panel = style.material("hull"), style.material("hull_panel")
-    rings = [wing_ring(*s) for s in WING_STATIONS]
-    mesh = faceted(rings, [panel, hull, hull, hull, hull, panel, panel], cap_end=panel)
-    boxes = [swept_box(rings[a : b + 1], f"span{k}", swept=b < 6) for k, (a, b) in enumerate(((1, 2), (3, 4), (4, 5), (5, 6)))]
-    tip = WING_STATIONS[-1]
-    return [piece("wing_r", "wing_r", mesh, 4200.0, RIGHT, collision=boxes, fine=0.7,
-                  anchors={"tip": Anchor((tip[0], tip[5], 0.5 * (tip[1] + tip[4])), (1.0, 0.0, 0.0)),
-                           "joint": Anchor((WING_STATIONS[1][0], WING_STATIONS[1][5], 16.2))})]
+# --- hit volumes ---------------------------------------------------------------------------------------------------------------
+def turned(points: np.ndarray, name: str) -> Collision:
+    """The box round some points along their own principal axes: a slender swept run follows its sweep and its dihedral."""
+    p = np.asarray(points, dtype=float).reshape(-1, 3)
+    _, vectors = np.linalg.eigh(np.cov((p - p.mean(axis=0)).T))
+    basis = vectors[:, ::-1]
+    if np.linalg.det(basis) < 0.0:
+        basis[:, 2] = -basis[:, 2]
+    return box_of(p, name, basis)
 
 
-def tail_pieces(style: Style) -> list[Piece]:
-    """The fin on the centre line and the swept tailplane across its top."""
-    hull, panel = style.material("hull"), style.material("hull_panel")
-
-    def section(x: float, corners: Sequence[tuple[float, float]]) -> np.ndarray:
-        return np.array([[x, y, z] for z, y in corners])
-
-    plane_rings = [section(-TAIL_TIP_X, TAIL_TIP), section(-TAIL_ROOT_X, TAIL_ROOT), section(TAIL_ROOT_X, TAIL_ROOT), section(TAIL_TIP_X, TAIL_TIP)]
-    plane = faceted(plane_rings, hull, cap_start=panel, cap_end=panel)
-    # The fin is a flat plate in the centre plane: the prism's face (local x, y) is the side view (z, y), its thickness along x.
-    upright = np.array([[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]])
-    fin = prism([(np.array(q), panel) for q in FIN_QUADS], [(np.array(FIN_OUTLINE), hull)], FIN_THICKNESS).transformed(upright)
-    half = 0.5 * FIN_THICKNESS
-    fin_boxes = [box_of(np.array([[sx * half, y, z] for z, y in quad for sx in (1.0, -1.0)]), f"fin{k}") for k, quad in enumerate(FIN_QUADS)]
-    plane_boxes = [swept_box(plane_rings[k : k + 2], name) for k, name in enumerate(("half_l", "root", "half_r"))]
-    return [
-        piece("fin", "tail", fin, 900.0, collision=fin_boxes, fine=0.6, anchors={"joint": Anchor((0.0, 1.9, 17.0))}),
-        piece("tailplane", "tail", plane, 1300.0, collision=plane_boxes, fine=0.6,
-              anchors={"top": Anchor((0.0, 3.68, 19.6), Y_AXIS), "tip_r": Anchor((TAIL_TIP_X, 4.23, 23.5), (1.0, 0.0, 0.0))}),
-    ]
+def dihedral(points: np.ndarray, name: str) -> Collision:
+    """The box round a run of a wing, along its span as the dihedral tilts it and square to the chord, so a box at the tip stays
+    inside the craft's own."""
+    p = np.asarray(points, dtype=float).reshape(-1, 3)
+    _, vectors = np.linalg.eigh(np.cov((p[:, :2] - p[:, :2].mean(axis=0)).T))
+    span = vectors[:, -1] * np.sign(vectors[0, -1])
+    basis = np.array([[span[0], -span[1], 0.0], [span[1], span[0], 0.0], [0.0, 0.0, 1.0]])
+    return box_of(p, name, basis)
 
 
-# --- engines ----------------------------------------------------------------------------------------------------------------
-def vane_mesh(spec: dict, x: float, material: Material, edge: Material) -> Mesh:
-    """A forked vane: a thin plate whose planform is ``spec["outline"]`` with a slot cut into its aft end, lying along the
-    centre line ``spec["line"]`` and bent towards the engine's axis off it."""
-    outline = [(dx, z) for z, dx in spec["outline"]]
-    slot_z, slot_w = spec["slot"]
-    tip_z, tip_w = spec["outline"][-1]
-    fore = [(0.0, outline[0][1]), *outline[:-1], (0.0, slot_z)]  # the solid forward half, one side
-    prong = [(slot_w, slot_z), outline[-2], (tip_w, tip_z), (slot_w, tip_z)]
-    tiles = [np.array(t) * np.array([sx, 1.0]) for t in (fore, prong) for sx in (1.0, -1.0)]
-    right = [*outline, (slot_w, tip_z), (slot_w, slot_z)]
-    loop = np.array(right + [(-dx, z) for dx, z in right[::-1]])
-    flat = prism([(t, material) for t in tiles], [(loop, edge)], 1.0)
-    # The prism's face (local x, y) is the planform (dx, z) and its thickness (local z) becomes the plate's, up and down.
-    line_z, line_y = [p[0] for p in spec["line"]], [p[1] for p in spec["line"]]
-    v = flat.vertices
-    thick = np.interp(v[:, 1], [line_z[0], line_z[-1]], spec["thick"])
-    y = np.interp(v[:, 1], line_z, line_y) - spec["side"] * 0.5 * thick + spec["bend"] * np.abs(v[:, 0]) + v[:, 2] * thick
-    placed = Mesh(np.column_stack([x + v[:, 0], y, v[:, 1]]), flat.faces, flat.face_material, flat.materials)
-    return placed.flipped()  # swapping two axes turned every face inside out
+def mirrored(box: Collision, name: str) -> Collision:
+    """A box's mirror image across the centre plane, exactly."""
+    basis = MIRROR[:, None] * box.basis * np.array([-1.0, 1.0, 1.0])
+    return Collision("box", box.center * MIRROR, basis=basis, size=box.size, name=name)
 
 
-def strut_mesh(side_view: Sequence[tuple[float, float]], x: float, material: Material) -> Mesh:
-    upright = np.array([[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]])
-    quad = np.array(side_view)
-    return prism([(quad, material)], [(quad, material)], STRUT_THICKNESS).transformed(upright, (x, 0.0, 0.0))
+def centred(points: np.ndarray, name: str) -> Collision:
+    """A box astride the centre plane round some points and their mirror images, square to x."""
+    p = np.asarray(points, dtype=float).reshape(-1, 3)
+    p = np.concatenate([p, p * MIRROR])
+    _, vectors = np.linalg.eigh(np.cov((p[:, 1:] - p[:, 1:].mean(axis=0)).T))
+    across = vectors[:, ::-1]
+    basis = np.zeros((3, 3))
+    basis[0, 0] = 1.0
+    basis[1:, 1:] = across
+    if np.linalg.det(basis) < 0.0:
+        basis[:, 2] = -basis[:, 2]
+    return box_of(p, name, basis)
 
 
-def _vane_collision(spec: dict, x: float, name: str) -> Collision:
-    """One box along the vane's slope, as wide as its widest and as thick as its bent edges make it."""
-    (z0, y0), (z1, y1) = spec["line"][0], spec["line"][1]
-    widest = max(dx for _, dx in spec["outline"])
-    end_z = spec["outline"][-1][0]
-    end_y = float(np.interp(end_z, [p[0] for p in spec["line"]], [p[1] for p in spec["line"]]))
-    slope = np.array([0.0, y1 - y0, z1 - z0]) / math.hypot(y1 - y0, z1 - z0)
-    basis = np.column_stack([(1.0, 0.0, 0.0), np.cross(slope, (1.0, 0.0, 0.0)), slope])
-    edge = spec["bend"] * widest - spec["side"] * spec["thick"][0]
-    pts = np.array([[x + sx * widest, y + dy, z] for z, y in ((z0, y0), (end_z, end_y)) for sx in (1.0, -1.0) for dy in (0.0, edge)])
-    return box_of(pts, name, basis)
+def _runs(tris: np.ndarray, axis: int, cuts: Sequence[float]) -> list[np.ndarray]:
+    """A closed skin cut into runs across ``axis``, each closed where it was cut."""
+    return [run for lo, hi in zip(cuts[:-1], cuts[1:], strict=True) if len(run := slabs.cut(tris, axis, lo, hi)[0])]
 
 
-def engine_piece(style: Style, x: float, name: str, side: str) -> Piece:
-    """One engine: the nacelle with its nozzle, the forked vanes above and below it and the plates that carry them."""
-    dark, nozzle, throat = (style.material(r) for r in ("hull_dark", "nozzle", "nozzle_throat"))
-    outer, inner = list(ENGINE_PROFILE), list(ENGINE_THROAT)
-    profile = [(outer[0][0], 0.0), *outer, *inner, (inner[-1][0], 0.0)]
-    paints = [dark, dark, dark, nozzle, nozzle, nozzle, throat, throat]
-    nacelle = lathe(profile, 20, paints, creases=(1, 2, 3, 4, 5, 6, 7)).translated((x, ENGINE_Y, 0.0))
-    meshes = [nacelle, vane_mesh(UPPER_VANE, x, dark, nozzle), vane_mesh(LOWER_VANE, x, dark, nozzle),
-              strut_mesh(UPPER_STRUT, x, dark), strut_mesh(LOWER_STRUT, x, dark)]
-    solid = lathe_solid(outer).translated((x, ENGINE_Y, 0.0))
-    barrel = Collision("capsule", (x, ENGINE_Y, 19.6), radius=1.5, height=5.0, name="nacelle")
-    anchors = {"main": Anchor((x, ENGINE_Y, ENGINE_EXIT_Z), Z_AXIS), "centre": Anchor((x, ENGINE_Y, 19.6)),
-               "vane_top": Anchor((x, 3.83, 25.2), Y_AXIS), "vane_bottom": Anchor((x, -4.28, 22.4), (0.0, -1.0, 0.0))}
-    return piece(name, "engines", meshes, 3800.0, side, solid=solid, fine=0.6, anchors=anchors,
-                 collision=[barrel, _vane_collision(UPPER_VANE, x, "vane_up"), _vane_collision(LOWER_VANE, x, "vane_down")])
+def body_boxes(tris: np.ndarray) -> list[Collision]:
+    """The lens as hit volumes: its starboard skin cut into patches, round the rim's line from keel to crown per run of the body,
+    each a box lying on its patch and reaching in towards the middle, mirrored to port; a core box down the middle."""
+    out = []
+    lo, hi = tris.reshape(-1, 3).min(axis=0), tris.reshape(-1, 3).max(axis=0)
+    half_w, rim = float(hi[0]), EDGE_Y
+    for k, (z0, z1) in enumerate(zip(BODY_RUNS_Z[:-1], BODY_RUNS_Z[1:], strict=True)):
+        run, shut = slabs.cut(tris, 2, z0, z1)
+        run = run[~shut]
+        mid = run.mean(axis=1)
+        right = mid[:, 0] > 0.0
+        angle = np.degrees(np.arctan2((mid[:, 1] - rim) / max(hi[1] - rim, rim - lo[1]), mid[:, 0] / half_w))
+        for c, (a0, a1) in enumerate(zip(BODY_SECTORS_DEG[:-1], BODY_SECTORS_DEG[1:], strict=True)):
+            patch = run[right & (angle >= a0) & (angle < a1)].reshape(-1, 3)
+            if not len(patch):
+                continue
+            faces = run[right & (angle >= a0) & (angle < a1)]
+            core = np.column_stack([np.zeros(len(patch)), np.full(len(patch), rim), patch[:, 2]])
+            inner = patch + BODY_SLAB * (core - patch)
+            # Square to the run's length, so a box at the nose stays behind it, and lying on the patch.
+            out_way = np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0]).sum(axis=0) * np.array([1.0, 1.0, 0.0])
+            out_way /= np.linalg.norm(out_way)
+            basis = np.column_stack([np.cross(out_way, Z_AXIS), out_way, Z_AXIS])
+            box = box_of(np.concatenate([patch, inner]), f"skin{k}{c}_r", basis)
+            out += [box, mirrored(box, f"skin{k}{c}_l")]
+    out.append(box_of(np.array([[-0.4 * half_w, 0.6 * lo[1], lo[2] + 1.0], [0.4 * half_w, 0.6 * hi[1], hi[2]]]), "core"))
+    return out
 
 
-def assemble(style: Style) -> list[Piece]:
-    """Every piece of the shuttle in the authored frame (centre pieces and the starboard of each pair)."""
-    return [*body_pieces(style), *wing_pieces(style), *tail_pieces(style), engine_piece(style, 0.0, "engine_c", CENTRE),
-            engine_piece(style, ENGINE_X, "engine_r", RIGHT)]
+def piece_boxes(name: str, tris_by_entry: Sequence[tuple[dict, np.ndarray]]) -> list[Collision]:
+    """A piece's hit volumes from its shells' whole tables: runs along the long shells, one box round each small one."""
+    out: list[Collision] = []
+    for entry, tris in tris_by_entry:
+        kind = entry["name"]
+        if kind == "body":
+            out += body_boxes(tris)
+        elif kind == "canopy":
+            out += [centred(run, f"run{k}") for k, run in enumerate(_runs(tris, 2, SPINE_RUNS_Z))]
+        elif kind == "fin":
+            out += [centred(run, f"run{k}") for k, run in enumerate(_runs(tris, 2, FIN_RUNS_Z))]
+        elif kind == "tailplane":
+            out.append(centred(slabs.cut(tris, 0, -TAIL_ROOT_X, TAIL_ROOT_X)[0], "root"))
+            half = turned(slabs.cut(tris, 0, TAIL_ROOT_X, np.inf)[0], "half_r")
+            out += [half, mirrored(half, "half_l")]
+        elif kind == "intake":
+            out += [turned(run, f"run{k}") for k, run in enumerate(_runs(tris, 2, INTAKE_RUNS_Z))]
+        elif kind == "wing":
+            out += [dihedral(run, f"span{k}") for k, run in enumerate(_runs(tris, 0, WING_RUNS_X))]
+        elif kind.startswith("nacelle"):
+            lo, hi = tris.reshape(-1, 3).min(axis=0), tris.reshape(-1, 3).max(axis=0)
+            centre = 0.5 * (lo + hi)
+            out.append(Collision("capsule", (0.0 if kind == "nacelle_c" else centre[0], centre[1], centre[2]),
+                                 radius=float(0.5 * max(hi[0] - lo[0], hi[1] - lo[1])), height=float(hi[2] - lo[2]), name="nacelle"))  # fmt: skip
+        elif entry["side"] == "p":  # a side strut and its mirror image
+            box = turned(tris[: len(tris) // 2], f"brace{len(out)}_r")
+            out += [box, mirrored(box, box.name[:-2] + "_l")]
+        else:
+            tag = "up" if kind.startswith("vane_up") else "down" if kind.startswith("vane_down") else "strut"
+            out.append(turned(tris, f"{tag}{len(out)}"))
+    return out
+
+
+# --- the pieces ----------------------------------------------------------------------------------------------------------------
+def _area(tris: np.ndarray) -> float:
+    return float(0.5 * np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1).sum())
+
+
+@cache
+def masses() -> dict[str, float]:
+    """Each piece's mass (kg; a side piece's is one side's), shared out by measured skin."""
+    area: dict[str, float] = {}
+    for entry, shell in shells():
+        name = placing(entry)[0]
+        area[name] = area.get(name, 0.0) + slabs.skin_area(shell) * (2.0 if entry["side"] in "cp" else 1.0)
+    total = sum(a * (2.0 if name.endswith("_r") else 1.0) for name, a in area.items())
+    return {name: round(HULL_MASS_KG * a / total, 1) for name, a in area.items()}
+
+
+def anchors_of(name: str, members: Sequence[tuple[dict, np.ndarray]]) -> dict[str, Anchor]:
+    """The hardpoints a piece carries, read off its shells' whole tables."""
+    points = np.concatenate([tris.reshape(-1, 3) for _, tris in members])
+    if name == "spine":
+        return {"eye": Anchor(EYE, (0.0, 0.0, -1.0))}
+    if name == "wing_r":
+        tip = points[points[:, 0] > points[:, 0].max() - 0.05].mean(axis=0)
+        lead, trail, low, high = wing_section(WING_JOINT_X)
+        return {"tip": Anchor(tuple(tip), X_AXIS), "joint": Anchor((WING_JOINT_X, 0.5 * (low + high), 0.5 * (lead + trail)))}
+    if name == "tailplane":
+        middle = points[np.abs(points[:, 0]) < TAIL_ROOT_X]
+        top = middle[middle[:, 1] > middle[:, 1].max() - 0.01]
+        return {"top": Anchor((0.0, float(top[:, 1].max()), float(top[:, 2].mean())), Y_AXIS)}
+    if name == "fin":
+        lo, hi = points.min(axis=0), points.max(axis=0)
+        return {"joint": Anchor((0.0, float(lo[1]) + 0.3, float(0.5 * (lo[2] + hi[2]))))}
+    if name in ("engine_r", "engine_c"):
+        x = ENGINE_X if name == "engine_r" else 0.0
+        lo, hi = nozzle()
+        exit_z = float(hi[2])
+        return {"main": Anchor((x, ENGINE_Y, exit_z), Z_AXIS), "centre": Anchor((x, ENGINE_Y, exit_z - 2.2))}
+    return {}
+
+
+def assemble(style: Style, full: bool = False) -> list[Piece]:
+    """Every piece of the shuttle (centre pieces and the starboard of each pair); ``full``: built from the whole table, the
+    skin the thinned build is checked against."""
+    groups: dict[str, list[tuple[dict, slabs.Shell]]] = {}
+    for entry, shell in shells():
+        groups.setdefault(placing(entry)[0], []).append((entry, shell))
+    out = []
+    for name, members in groups.items():
+        _, chunk, side = placing(members[0][0])
+        batches, fronts = [], []
+        tables = [(entry, skin(entry, shell, full=True)) for entry, shell in members]
+        for entry, shell in members:
+            tris = skin(entry, shell, full)
+            kinds = roles(entry, shell, tris)
+            gone = np.zeros(len(tris), dtype=bool) if full else hidden(entry, tris)
+            kinds = [HIDDEN + kind if g else kind for kind, g in zip(kinds, gone, strict=True)]
+            unseen = shut_in(entry, tris) | gone  # a face never drawn needs no room in the atlas
+            # The panes get charts of their own: seen square on, they lie behind the frames round them and would share texels. The
+            # solid front round them is one chart (``_front_chart``).
+            pane = np.array([kind == "canopy_glass" for kind in kinds])
+            face = np.zeros(len(tris), dtype=bool)
+            if pane.any():
+                ahead = (tris.mean(axis=1)[:, 2] < WINDSHIELD_Z) & (_normals(tris) @ np.asarray(WINDSHIELD_OUT) > WINDSHIELD_SQUARE)
+                face = ahead & ~pane & ~unseen
+            for part in (pane, face, ~pane & ~face):
+                if part.any():
+                    batches.append((tris[part], [k for k, keep in zip(kinds, part, strict=True) if keep], unseen[part]))
+                    if part is face:
+                        fronts.append(batches[-1][0])
+        hiding = [solid_of(entry, shell) for entry, shell in members if buries(entry)]
+        solid = None if not hiding else hiding[0] if len(hiding) == 1 else union(*hiding)
+        out.append(piece(name, chunk, soup(style, batches, _charter(fronts)), masses()[name], side, solid=solid, collision=piece_boxes(name, tables),
+                         anchors=anchors_of(name, tables), fine=1.0 if name == "body" else 0.7))  # fmt: skip
+    return out
+
+
+__all__ = ["BODY_END_Z", "BODY_JOINT_Z", "EDGE_Y", "ENGINE_SPLIT_M", "NOSE_PORTS_Z", "RETRO", "ENGINE_EXIT_R", "ENGINE_X", "ENGINE_Y", "EYE", "LENGTH_M", "assemble", "drawn", "measured", "on_skin",
+           "retro", "shells", "wing_root_lift_port", "wing_root_port"]
