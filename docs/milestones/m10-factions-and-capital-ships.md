@@ -3641,7 +3641,8 @@ On top of it:
 
 - **Why:** the maintainer gave a list of ship names (2026-12-04) for Earth's unnamed civilian vessels; today they call in by
   class and number (`SATURN 1`, `PANAMA 2`).
-- **Which:** the Saturns (3, 4, 4 tanker, 8, 8 tanker), the Skylark, the Panama and the Kestrel. Not the cargo pods,
+- **Which:** the Saturns (3, 4, 4 tanker, 8, 8 tanker), the Skylark, the Panama and the Kestrel (maintainer, 2026-12-04: the
+  Kestrel, the Centauri shuttle and the Minbari Flyer are named; fighters keep wing callsigns; Earth military keeps `EAS`). Not the cargo pods,
   maintenance bots, construction tender or crew shuttles, and not the Asimov liners (already named, T53).
 - **Work:**
   - The maintainer's list goes into `data/ships/names.json` as one shared Earth civilian pool, in the order given, every
@@ -3659,8 +3660,8 @@ On top of it:
     vessel: the Narn transport today and Narn capitals when they come. Frazi fighters keep their wing callsigns. No Narn
     prefix. The list holds no Narn class name (G'Quan, Sho'Kar, Ka'Toc are not in it).
   - **Centauri (maintainer, 2026-12-04):** a fourth list, Centauri ships (88 names: Cartagia, Turhan, Refa ... Horace), names
-    every Centauri vessel but fighters and shuttles: the Brezebel today and Centauri capitals when they come. Sentri fighters
-    keep their wing callsigns and the Centauri shuttle keeps its callsign, as Earth's crew shuttles do. No prefix. The class
+    every Centauri vessel but fighters: the Brezebel and the Centauri shuttle today and Centauri capitals when they come.
+    Sentri fighters keep their wing callsigns. No prefix. The class
     names in the maintainer's list (Vorchan, Primus, Octurion, Balvarin, Dargan, Rutarian, Sentri, Altarian, Maximus, Covran)
     are dropped. Lyra is in both the Earth civilian and Centauri lists: only one ship in play carries it.
   - **Minbari (maintainer, 2026-12-04):** a fifth list, Minbari ships (100 names: Talenn, Velenn ... Tishann), names every
