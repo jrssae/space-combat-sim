@@ -544,6 +544,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T109 | G | Names for Earth's civilian ships (maintainer, 2026-12-04): every Saturn, Skylark, Panama and Kestrel calls in under a ship name drawn from the maintainer's list (`data/ships/names.json`), not `SATURN 1`; cargo pods, maintenance bots, the tender, crew shuttles and the named Asimov liners keep theirs; Earth military ships with no class list draw from a second list, Narn ships from a third, Centauri ships from a fourth, Minbari ships from a fifth, Drazi ships from a sixth, Brakiri ships from a seventh | T97, T101 | Opus | in progress |
 | T110 | G | A free camera under the autopilot (Q133): while the autopilot flies the player's ship (docking bay, cargo bay, jumpgate, docking with any ship) the right stick looks around, the default view tracks the destination, L3 or R3 resets it | T100, T101 | Opus | in progress |
 | T111 | A | The sheen layer on small craft (maintainer, 2026-12-04): T06's view-dependent sheen (iridescence, pattern, glow) worn by fighters and civilian craft, not only capital hulls; first the Minbari Flyer and Nial, later the Shadow and Vorlon fighters | T06 | Opus | not started |
+| T112 | E | Fleeing civilians stop short of a station (maintainer, 2026-12-04): a civilian's flee run to a station arrives at a speed it can stop from, and its way past a big hull goes round it, not through it (native flight core; M7-T55's flee) | T100 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
@@ -3867,3 +3868,19 @@ On top of it:
 - **Done when:** the Flyer and Nial show the angle-dependent sheen in the real renderer; Python and GUT tests cover a small
   craft's manifest carrying the sheen and the material reading it; frame time and draw calls unchanged within noise; the
   maintainer approves the look. T41 and T42 build on it.
+
+### M10-T112 Fleeing civilians stop short of a station
+
+- **Why (maintainer, 2026-12-04):** found while fixing the flee test for CI (`test_civilian_flee_station.gd`, c8ec1c12). A Skylark
+  fleeing to Babylon 5 (M7-T55's flee) arrives beside the station at about 150 m/s (it peaks near 190 m/s on the run in), then
+  turns for the gate on its route; its brakes (about 1.7 m/s2 on the reverse thrusters, about 4 m/s2 flipped) cannot stop it,
+  and it hits the drum at 40 to 80 m/s and dies. Route following has no way round a big hull. Two native tries (a stand-off
+  guard, a speed cap in the flee's "extend" phase) did not stop the ram and were reverted.
+- **What:** in the native core, a fleeing civilian's run toward a shelter is capped to a speed it can stop from with its own
+  brakes before the shelter's skin (its reverse authority, or flipped if it may flip), and the leg after the flee (back to its
+  route) steers round any hull larger than itself between it and its next point. Applies to every civilian hull and every
+  shelter (station, capital, the player's warship). Threads, determinism and the parity fixtures as architecture §17 asks;
+  new behaviour gets its own tests.
+- **Done when:** a native test and a GUT test start the Skylark (and a Saturn) at several offsets that rammed before
+  (c8ec1c12's notes: 150 m nearer and farther) and none touches the station; `test_civilian_flee_station.gd` checks again that
+  the run ends with no collision; the flee still reaches shelter; the parity fixtures stay green; the maintainer confirms in play.
