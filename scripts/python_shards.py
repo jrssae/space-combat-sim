@@ -61,7 +61,8 @@ WEIGHTS: dict[str, float] = {
     "test_cargo_pod_craft": 26,
     "test_drazi_sky_serpent": 25,
     "test_ea_work_ships": 23,
-    "test_centauri_brezebel": 22,
+    "test_centauri_brezebel": 100,  # M10-T97: rebuilt from its reference's shells (99 s locally, 2026-12-04)
+    "test_centauri_brezebel_recipe": 30,  # its reference checks skip on CI
     "test_raider_strike_carrier": 22,
     "test_station_sealed": 21,
     "test_parallel_build": 21,

@@ -33,33 +33,26 @@ from typing import Any
 
 import numpy as np
 
+from ..core import bleed
 from ..core import civilian as cv
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
 from ..core.sampling import SurfaceSamples, sample_mesh
-from ..parts import Part, mass_centroid, total_mass
+from ..parts import Anchor, Part, mass_centroid, total_mass
+from ..parts import brezebel
 from ..parts.centauri import (
     CENTRE,
     CENTRE_Y,
     RIGHT,
-    BaySpec,
     CentauriTurretSpec,
-    DorsalSpec,
-    FairingSpec,
-    FinSpec,
     LensSpec,
     Piece,
-    RailSpec,
     RetroSpec,
     TipNozzleSpec,
     arm,
     bow,
     centauri_turret,
-    dorsal_fitting,
-    engine_bay,
-    fairing,
-    tip_fin,
 )
 from ..parts.propulsion import pilot_tags
 from ..styles import Style
@@ -90,17 +83,40 @@ NAV_LAMP_HEIGHT_M = 6.0
 NAV_LAMP_RANGE_SHARE = 0.3
 NAV_CABIN_RANGE_SHARE = 0.05
 
+# The cuts the hull's shape is held to against the reference (M10-T97; ``tools/refview/sections.py``): (part, axis, value, window
+# (u0, u1, v0, v1), pixel m), through every part seen up close. The reference is scored as built, each mirrored pair at the mean of
+# its two (``tools/refview/centauri_brezebel_measure.py``, ``symmetrised``).
+_CY = CENTRE_Y
+SECTION_PLANES: tuple[tuple[str, int, float, tuple[float, float, float, float], float], ...] = (
+    *(("nose", 2, z, (-13.0, 13.0, -4.0, 4.0), 0.03) for z in (1.0, 3.0)),
+    *(("bow", 2, z, (-20.5, 20.5, -5.0, 5.0), 0.05) for z in (7.0, 12.0, 17.0)),
+    *(("dorsal", 2, z, (-5.5, 5.5, 0.0, 4.6), 0.02) for z in (2.5, 5.0, 8.0, 10.5)),
+    *(("dorsal_profile", 0, x, (0.5, 12.5, 0.0, 4.6), 0.02) for x in (0.0, 2.5, 4.2)),
+    ("rim_ports", 1, -0.45, (-20.5, 20.5, 0.0, 19.5), 0.03),
+    *(("bay", 2, z, (-11.0, 11.0, -4.0, 4.0), 0.03) for z in (19.5, 20.5, 22.0, 23.8, 25.0)),
+    *(("bay_profile", 0, x, (18.5, 31.5, -4.0, 4.0), 0.03) for x in (2.0, 4.0, 6.0, 8.3, 9.5)),
+    *(("bay_plan", 1, y, (-11.0, 11.0, 18.5, 31.5), 0.03) for y in (_CY, 1.2, 2.6, -2.8)),
+    *(("engine", 2, z, (-2.0, 2.0, -2.0, 2.0), 0.01) for z in (26.0, 27.5, 29.0, 30.8)),
+    *(("engine_profile", 0, x, (25.0, 31.5, -2.0, 2.0), 0.01) for x in (0.0, 0.8)),
+    *(("arm", 2, z, (9.5, 20.0, -5.0, 5.0), 0.03) for z in (30.0, 36.0, 44.0, 52.0, 58.5)),
+    *(("fairing", 2, z, (9.5, 19.5, -5.0, 5.0), 0.02) for z in (22.5, 26.0, 32.0, 38.0, 41.5)),
+    *(("fairing_profile", 0, x, (20.0, 44.0, -5.0, 5.0), 0.02) for x in (12.5, 14.6, 16.5)),
+    *(("fin", 2, z, (8.0, 14.0, -13.0, 13.0), 0.02) for z in (42.0, 44.0, 47.0, 50.0, 53.0, 56.0)),
+    *(("fin_plan", 1, y, (8.0, 14.0, 40.0, 58.0), 0.02) for y in (3.0, 6.0, 9.0, 11.0, 12.2, -3.0, -6.0, -9.0, -11.0)),
+    *(("fin_profile", 0, x, (40.0, 58.0, -13.0, 13.0), 0.02) for x in (10.0, 10.8, 11.5)),
+    ("rail", 0, 10.45, (18.0, 59.0, -2.5, 2.5), 0.02),
+    *(("rail_section", 2, z, (10.0, 11.2, -2.0, 2.0), 0.01) for z in (35.0, 48.0)),
+    *(("tip", 2, z, (9.5, 14.5, -3.0, 3.0), 0.02) for z in (59.0, 59.7)),
+    ("plan", 1, _CY, (-20.5, 20.5, -0.5, 60.5), 0.05),
+    *(("profile", 0, x, (-0.5, 60.5, -13.0, 13.0), 0.05) for x in (0.0, 12.0)),
+)
+
 
 @dataclass(frozen=True)
 class BrezebelSpec:
     lens: LensSpec = LensSpec()
     tip: TipNozzleSpec = TipNozzleSpec()
     retro: RetroSpec = RetroSpec()
-    rail: RailSpec = RailSpec()
-    fairing: FairingSpec = FairingSpec()
-    fin: FinSpec = FinSpec()
-    bay: BaySpec = BaySpec()
-    dorsal: DorsalSpec = DorsalSpec()
     turret: CentauriTurretSpec = CentauriTurretSpec()
 
 
@@ -113,12 +129,36 @@ def _grouped(pieces: list[Piece], group: str) -> list[Piece]:
 
 
 def assemble(spec: BrezebelSpec, style: Style) -> list[Piece]:
-    """Every centre and right piece of the ship in the authored frame, each in its chunk."""
-    front = [bow(spec.lens, style), *engine_bay(spec.bay, style), *dorsal_fitting(spec.dorsal, style)]
-    arm_r = [*arm(spec.lens, spec.tip, spec.retro, spec.rail, style), fairing(spec.fairing, style),
-             tip_fin(spec.fin, style, upper=True), tip_fin(spec.fin, style, upper=False)]  # fmt: skip
+    """Every centre and right piece of the ship in the authored frame, each in its chunk: the lens hull and the measured parts
+    (``parts/brezebel.py``)."""
+    measured = brezebel.fittings(style)
+    lens = [bow(spec.lens, style), *arm(spec.lens, spec.tip, spec.retro, style)]
+    lens = [Piece(replace(p.part, mesh=_shaded(p.part.mesh)), p.solid, p.side) for p in lens]
+    # The retro on the bow's drawn rim, which runs a little inside the ellipse it is drawn from.
+    retro, rim = lens[1].part.anchors["retro"], lens[0].part.mesh
+    at = brezebel.hit(rim.vertices[rim.faces], (retro.position[0], retro.position[1], -1.0), (0.0, 0.0, 1.0))
+    lens[1].part.anchors["retro"] = Anchor(at, retro.direction)
+    front = [lens[0], *(p for p in measured if p.part.group == "bow")]
+    arm_r = [*lens[1:], *(p for p in measured if p.part.group == "arm_r")]
     layouts.dress((p.part for p in front + arm_r), layouts.centauri())
     return _grouped(front, "bow") + _grouped(arm_r, "arm_r")
+
+
+def _shaded(mesh: Mesh) -> Mesh:
+    """The lens's hard edges shade flat, not rounded across, and so do the points a fan of faces meets at (the nozzle's
+    throat, the bow's crest)."""
+    mesh = bleed.split_hard_corners(mesh)
+    bad = bleed.smoothed_corners(mesh)
+    if not bad.any():
+        return mesh
+    faces, vertices, seen = mesh.faces.copy(), list(mesh.vertices), set()
+    for f, k in zip(*np.nonzero(bad[mesh.faces]), strict=True):
+        v = int(faces[f, k])
+        if v in seen:
+            vertices.append(mesh.vertices[v])
+            faces[f, k] = len(vertices) - 1
+        seen.add(v)
+    return replace(mesh, vertices=np.asarray(vertices), faces=faces)
 
 
 def _left(name: str) -> str:
@@ -126,8 +166,8 @@ def _left(name: str) -> str:
 
 
 def _mirror(p: Piece) -> Piece:
-    """A right piece's left twin."""
-    part = p.part.mirrored("x").renamed(_left(p.part.name), group="arm_l")
+    """A right piece's left twin: an arm's in the left arm's chunk, the bay's and the rim's in the bow's."""
+    part = p.part.mirrored("x").renamed(_left(p.part.name), group="arm_l" if p.part.group == "arm_r" else p.part.group)
     return Piece(part, None if p.solid is None else p.solid.mirrored("x"), RIGHT)
 
 
@@ -191,8 +231,8 @@ def centre(sampled: list[Sampled]) -> np.ndarray:
 
 
 def hull_parts(sampled: list[Sampled], offset: np.ndarray) -> list[cv.HullPart]:
-    """The sampled parts as the textured mesh takes them, in the body frame."""
-    return [cv.HullPart(s.part.name, s.part.group, s.part.mesh.translated(-offset), s.samples.positions - offset, s.paint_name,
+    """The sampled parts as the textured mesh takes them, in the body frame, without their hidden faces."""
+    return [cv.HullPart(s.part.name, s.part.group, brezebel.drawn(s.part.mesh).translated(-offset), s.samples.positions - offset, s.paint_name,
                         seams=s.part.seams.transformed(np.eye(3), -offset))
             for s in sampled]  # fmt: skip
 
@@ -203,12 +243,11 @@ def _r(v: Any) -> list[float]:
 
 
 def rcs_ports(spec: BrezebelSpec, by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray]]:
-    """Cosmetic RCS ports of the right side (authored frame): the six bay blocks' outer faces (up or down), and each
+    """Cosmetic RCS ports of the right side (authored frame): the six bay blocks' nozzle plates (up or down), and each
     fin's port by its hook's tip (outboard)."""
     ports = []
-    for name, centre_, size in spec.bay.rcs_blocks():
-        up = 1.0 if centre_[1] > CENTRE_Y else -1.0
-        ports.append((f"block_{name[4:]}", centre_ + np.array([0.0, up * 0.5 * size[1], 0.0]), np.array([0.0, up, 0.0])))
+    for k, (at, out) in enumerate(brezebel.rcs_nozzles()):
+        ports.append((f"block_{'up' if out[1] > 0.0 else 'down'}{k % 3}", at, out))
     for name in ("fin_top", "fin_bot"):
         port = by_name[f"{name}_r"].anchor("rcs")
         ports.append((name, port.position, port.direction))
