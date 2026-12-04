@@ -10,6 +10,9 @@ const RAIDER: StringName = &"raider_fighter"
 const STARBOARD := Vector3(450.0, -60.0, 0.0)
 const PORT := Vector3(-450.0, -60.0, 0.0)
 const TICKS: int = 240
+## Long enough for each turret that bears to fire twice after its first shot: the first leaves while the turret still slews
+## (the gate passes a miss as wide as the raider's contact radius), and a settled shot hits or misses on its spread's roll.
+const AIMED_TICKS: int = 480
 
 
 func _skipped() -> bool:
@@ -25,7 +28,7 @@ func test_a_held_trigger_makes_the_turrets_that_bear_fire_at_the_target() -> voi
 		return
 	var calm: Dictionary = await _hold(false, false)
 	assert_eq(int(calm["shots"]), 0, "no attacker and no trigger: the turrets hold fire")
-	var held: Dictionary = await _hold(false, true)
+	var held: Dictionary = await _hold(false, true, false, AIMED_TICKS)
 	assert_gt(int(held["on_port"]), 0, "a turret that bears on the port raider aims at it")
 	assert_gt(int(held["shots"]), 0, "and fires")
 	assert_gt(int(held["hits_port"]), 0, "its bolts land on the target")
@@ -56,10 +59,10 @@ func test_an_ai_ship_is_unchanged() -> void:
 	assert_eq(int(other["focus_mismatch"]), 0, "every turret aims at its own pick")
 
 
-# The Saturn and the two raiders, all still, for `TICKS` ticks: the starboard raider an attacker when `attacked`, the trigger
+# The Saturn and the two raiders, all still, for `ticks` ticks: the starboard raider an attacker when `attacked`, the trigger
 # held on the port raider when `trigger`; `elsewhere` sets a focus on a body with no turrets instead. Counts the mounts that
 # aimed at each raider, the shots, the hits on the port raider and the core's digest.
-func _hold(attacked: bool, trigger: bool, elsewhere: bool = false) -> Dictionary:
+func _hold(attacked: bool, trigger: bool, elsewhere: bool = false, ticks: int = TICKS) -> Dictionary:
 	await get_tree().process_frame
 	await get_tree().physics_frame
 	var scene: TurretScene = TurretScene.build(self, &"threaded", 1)
@@ -79,7 +82,7 @@ func _hold(attacked: bool, trigger: bool, elsewhere: bool = false) -> Dictionary
 	var on_port: Dictionary = {}
 	var on_starboard: Dictionary = {}
 	var mismatch: int = 0
-	for t: int in TICKS:
+	for t: int in ticks:
 		if attacked:
 			scene.sim.note_hit(body, starboard_id)
 		await get_tree().physics_frame
