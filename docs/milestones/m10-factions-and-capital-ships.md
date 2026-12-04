@@ -1022,7 +1022,11 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
   - See-through: none, before or after. Rays from inside the hall, back faces culled as the game draws, all meet a face or
     leave by the mouth (84 points by 96 rays, and 60 points by 512 rays at the cut).
   - Depth: 220 m to the back wall (z 411, its outer face 413), unchanged today and in every build checked. It has been 220 m
-    since 80d425aa (2026-11-29; 134 m before), fitted to the Agamemnon, whose own back wall stands at z 412.9. Kept.
+    since 80d425aa (2026-11-29; 134 m before), fitted to the Agamemnon, whose own back wall stands at z 412.9. The maintainer
+    keeps 220 m (2026-12-03).
+  - The bow cut stays through the bay (the maintainer, 2026-12-03): with the skirts kept out of the hall it draws clean. The
+    plan's "never through a bay" missed it because it mixed body and authored z; the recipe now says a cut plan states its
+    frame and checks its cuts against the halls in it.
   - Gates (`hull_gates.hall_strays`, `hall_leaks`, `hall_depth`; the recipe's "A bay's hall as drawn"):
     `test_the_bay_hall_is_clear_closed_and_as_deep_as_the_agamemnons` checks the sliced and whole builds, and the cut-plan
     test's flicker scans now take the interior layer too.

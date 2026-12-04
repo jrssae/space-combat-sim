@@ -204,6 +204,9 @@ models get sliced.
 - **Gates** (section 8; `hull_gates.section_joins`, `cut_plane_flicker`): per-section LOD switch distances checked; a bench shot
   with the player at one end showing the far sections drawn at low detail, with draw calls and triangles drawn reported;
   close-ups at the cut planes with no cracks; the flicker scan per section and across each cut plane.
+- **Pitfall: a cut plan in mixed frames.** The Omega's plan said "never through a bay", yet its bow cut (authored z 373)
+  crosses the hall (z 191 to 413): the plan mixed body and authored z. A cut plan states its coordinate frame, and its sheet
+  checks each cut against the interior volumes (`open_volume`, the halls) in that same frame (M10-T68).
 
 ## 6. Surface rules
 
