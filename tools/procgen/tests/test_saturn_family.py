@@ -26,8 +26,11 @@ from tools.procgen.assets import saturn_family as saturn
 from tools.procgen.parts import saturn as sp
 from tools.procgen.core import civilian as cv
 from tools.procgen.core import collision as col
+from tools.procgen.core import floating
 from tools.procgen.core import manifest as manifest_io
+from tools.procgen.core.budgets import LOW_SHRINK, low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
+from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
 from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
 from tools.procgen.tests.mesh_checks import (
@@ -100,14 +103,14 @@ DESIGN: dict[str, dict[str, Any]] = {
         "chunks": ("bow", "pod_top", "pod_l", "pod_r", "engine"),
     },
 }
-TRIANGLE_BUDGET = 70_000  # every hull (41 518 to 54 998 as built); the importer adds the levels of detail
+TRIANGLE_BUDGET = 60_000  # Q129: the cruiser class (Q38); the importer adds the levels of detail
 TURRET_TRIANGLE_BUDGET = 5_000
 # M7-T03 (D73): the compound collision against the drawn mesh, probed every metre. As built the widest gap is 0.75 m (the
 # command disc's rim, a 28 m lens held by 32 corners) and the farthest excess 4.75 m (a hull across a concave strut set).
 COLLISION_STEP_M, COLLISION_GAP_M, COLLISION_EXCESS_M = 1.0, 1.0, 5.0
 # The hit volumes are boxes around those hulls: nothing left out (0.15 m as built), corners up to 6.8 m off a slanted pod.
 HIT_VOLUME_GAP_M, HIT_VOLUME_EXCESS_M = 0.5, 7.5
-TEXEL_MAX_M = 0.2  # the biggest hull (the Saturn 8 transport, 19 cm as built) at the default 2 048 px atlas
+TEXEL_MAX_M = 0.1  # the biggest hull (the Saturn 8 transport) at the default 4 096 px atlas (Q129)
 
 _TMP = tempfile.TemporaryDirectory()
 _BUILDS: dict[tuple[str, str], Any] = {}
@@ -174,8 +177,8 @@ class SaturnVariantChecks:
         expected = {f"{aid}.obj", f"{aid}.mtl", saturn.HARDPOINTS_NAME, "manifest.json"}
         for stem in (aid, f"{aid}_turret"):
             expected |= {f"{stem}.glb"} | {f"{stem}_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
-        # The hull's low texture set (M5-T40); the turret has no layouts, so one set.
-        expected |= {f"{aid}_{k}_low.png{x}" for k in ("albedo", "normal", "orm") for x in ("", ".import")}
+        # The hull's low texture set (M5-T40), a mip level down with its own emissive (Q129); the turret has no layouts, so one set.
+        expected |= {f"{aid}_{k}_low.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         for entry in self.hp["chunks"]:
             expected |= {entry["mesh"], entry["obj"], entry["obj"].replace(".obj", ".mtl")}
         turret = self.manifest["turret"]
@@ -183,6 +186,23 @@ class SaturnVariantChecks:
         self.assertEqual(turret["obj"], f"{aid}_turret.obj")
         self.assertEqual({p.name for p in self.dir.iterdir()}, expected)
         self.assertEqual({p.name for p in self.out.files}, expected)
+
+    def test_the_low_texture_set_is_a_mip_level_down(self) -> None:
+        surface = self.manifest["mesh"]["surfaces"][0]
+        low = surface["detail"]["low"]
+        self.assertTrue(low)
+        for key, file in low.items():
+            high = read_png(self.dir / surface[key])
+            self.assertEqual(read_png(self.dir / file).shape[:2], (high.shape[0] // LOW_SHRINK, high.shape[1] // LOW_SHRINK), key)
+
+    def test_the_hull_is_inside_the_cruiser_budget(self) -> None:
+        budget = self.manifest["budget"]
+        self.assertEqual((budget["class"], budget["triangles"]), ("cruiser", self.manifest["mesh"]["triangles"]))
+        atlas = [saturn.ATLAS_PX]  # the default build's one atlas; the test build's is smaller
+        self.assertEqual(over_budget("cruiser", budget["triangles"], texture_mb(atlas), low_set_mb(atlas)), [])
+        built = [TEST_OPTIONS["atlas_px"]]
+        self.assertAlmostEqual(budget["texture_mb"], texture_mb(built), places=2, msg="the manifest records this build's")
+        self.assertAlmostEqual(budget["texture_mb_low"], low_set_mb(built), places=2)
 
     def test_the_hull_is_its_textured_mesh_inside_the_budget(self) -> None:
         assert_hull_mesh(self, self.dir, self.manifest, f"{self.ASSET_ID}.obj")
@@ -233,17 +253,11 @@ class SaturnVariantChecks:
         v = read_obj(self.dir / f"{self.ASSET_ID}.obj").vertices
         np.testing.assert_allclose(sorted_rows(np.round(v, 4)), sorted_rows(np.round(v * np.array([-1.0, 1.0, 1.0]), 4)), atol=2e-4)
 
-    def test_the_frames_lower_bars_meet_the_truss_drum_at_both_ends(self) -> None:
-        if saturn.VARIANTS[self.ASSET_ID].cargo == "stack":
-            self.skipTest("the Saturn 3 has its truss behind the drum frame, no aft frame")
-        pieces = {p.name: p for p in saturn.with_twins(saturn.assemble(saturn.VARIANTS[self.ASSET_ID], saturn.EA_CIVILIAN))}
-        v = pieces["drum_truss_neck"].part.mesh.vertices
-        (x, y, end) = sp.FWD_LOWER_BAR[1]
-        mid = 0.5 * sum(sp.DRUM_FRAME_Z)
-        for z, half in ((end, v[v[:, 2] < mid]), (sp.FRAME_MIRROR_Z - end, v[v[:, 2] > mid])):
-            self.assertGreater(len(half), 0, f"a truss drum neck on that side of the drum frame (z {z:.1f})")
-            self.assertTrue(float(half[:, 2].min()) <= z <= float(half[:, 2].max()), f"a neck reaches the bar's end at z {z:.1f}")
-            self.assertLessEqual(float(np.hypot(x - sp.TRUSS_DRUM[0], y - sp.TRUSS_DRUM[1])), sp.TRUSS_DRUM_NECK_R, z)
+    def test_the_hull_is_one_connected_piece(self) -> None:
+        # The measured lead ship's frames meet its drums and disc, and the engine its collar (recipe: one hull, within 5 cm).
+        pieces = saturn.with_twins(saturn.assemble(saturn.VARIANTS[self.ASSET_ID], saturn.EA_CIVILIAN))
+        tris = np.concatenate([p.part.mesh.vertices[p.part.mesh.faces] for p in pieces])
+        self.assertEqual(floating.loose_groups(tris, 0.05), [])
 
     def test_the_aft_frame_lands_in_the_first_domes_brackets(self) -> None:
         if saturn.VARIANTS[self.ASSET_ID].cargo == "stack":
@@ -251,7 +265,7 @@ class SaturnVariantChecks:
         pieces = {p.name: p for p in saturn.with_twins(saturn.assemble(saturn.VARIANTS[self.ASSET_ID], saturn.EA_CIVILIAN))}
         brackets = next(p for name, p in pieces.items() if name.endswith("front_dome_brackets") and name.startswith("s1_"))
         start = float(brackets.part.mesh.bounds()[0][2])
-        for name in ("frame_aft_centre", "frame_aft_upper_r"):
+        for name in ("frame_aft", "frame_aft_r"):
             self.assertGreater(float(pieces[name].part.mesh.bounds()[1][2]), start, f"{name} reaches the brackets at z {start:.2f}")
 
     def test_fallback_mesh_holds_the_visible_surface(self) -> None:
@@ -292,7 +306,8 @@ class SaturnVariantChecks:
     def test_length_follows_the_design(self) -> None:
         self.assertAlmostEqual(self.hp["length_m"], self.design["length"], delta=0.02)
 
-    def test_two_pods_main_at_the_bell_retro_at_the_disc_rim(self) -> None:
+    def test_two_pods_main_at_the_bell_retro_at_the_lower_drums_fronts(self) -> None:
+        # Q131: the lower drums' black front caps are the reverse thrusters.
         pods = {p["name"]: p for p in self.hp["pods"]}
         self.assertEqual(set(pods), {"l", "r"})
         self.assertEqual((pods["l"]["side"], pods["r"]["side"]), ("left", "right"))
@@ -300,11 +315,11 @@ class SaturnVariantChecks:
         for name, sx in (("l", -1.0), ("r", 1.0)):
             p = pods[name]
             np.testing.assert_allclose(self.authored(p["main"]["position"]), [sx * 0.95 * k, 0.0, length], atol=0.02)
-            np.testing.assert_allclose(self.authored(p["retro"]["position"]), [sx * 9.51, 0.0, 8.56], atol=POS_TOL)
+            np.testing.assert_allclose(self.authored(p["retro"]["position"]), [sx * 9.26, -10.55, 41.9], atol=POS_TOL)
             self.assertEqual(p["main"]["exhaust"], [0.0, 0.0, 1.0])
             self.assertEqual(p["retro"]["exhaust"], [0.0, 0.0, -1.0])
             self.assertAlmostEqual(p["main"]["radius"], round(2.2 * k, 5))
-            self.assertAlmostEqual(p["retro"]["radius"], 0.95)
+            self.assertAlmostEqual(p["retro"]["radius"], 1.4)
 
     def test_centre_of_mass_on_the_spine_axis(self) -> None:
         com = self.authored(self.hp["center_of_mass"])
@@ -345,7 +360,7 @@ class SaturnVariantChecks:
 
     def test_rcs_ports_carry_pilot_terms(self) -> None:
         rcs = self.hp["rcs"]
-        self.assertEqual(len(rcs), 11, "five drum ends (not the top drum's front, behind the plates), two disc flanks, four on the collar")
+        self.assertEqual(len(rcs), 9, "the three drums' aft ends (the lower fronts are the reverse thrusters), two disc flanks, four on the collar")
         self.assertEqual(len({r["name"] for r in rcs}), len(rcs))
         for port in rcs:
             self.assertTrue(set(port["tags"]) <= PILOT_TERMS, port)
@@ -353,7 +368,7 @@ class SaturnVariantChecks:
             self.assertAlmostEqual(float(np.linalg.norm(port["exhaust"])), 1.0, places=4)
             self.assertTrue(port["tags"], f"{port['name']} turns or moves the ship")
         k = self.design["engine"]
-        engine_z = self.design["length"] - k * (ENGINE_M - 3.0)
+        engine_z = self.design["length"] - k * (ENGINE_M - 1.06)  # the measured collar's middle
         collar = [self.authored(r["position"]) for r in rcs if abs(self.authored(r["position"])[2] - engine_z) < 0.01]
         self.assertEqual(len(collar), 4)
         for p in collar:
@@ -563,23 +578,23 @@ class SaturnFamilyTests(unittest.TestCase):
             return np.array(points) + off
 
         reference = lead_points("saturn_4_transport")
-        self.assertEqual(len(reference), 1 + 2 + 7 + 2)  # camera, retros, the lead ship's seven RCS ports, two flank turrets
+        self.assertEqual(len(reference), 1 + 2 + 5 + 2)  # camera, retros, the lead ship's five RCS ports, two flank turrets
         for asset_id in DESIGN:
             np.testing.assert_allclose(lead_points(asset_id), reference, atol=POS_TOL, err_msg=asset_id)
 
-    def test_the_default_atlas_lands_under_twenty_centimetres_a_texel(self) -> None:
+    def test_the_default_atlas_lands_under_ten_centimetres_a_texel(self) -> None:
         variant = saturn.VARIANTS["saturn_8_transport"]
         parts = [TexturedPart(p.part.mesh, phase_steps(p.name, False), (), p.name)
                  for p in saturn.with_twins(saturn.assemble(variant, saturn.EA_CIVILIAN))]  # fmt: skip
-        self.assertLess(cv.texel_of(parts, cv.HULL_ATLAS_PX), TEXEL_MAX_M)
+        self.assertLess(cv.texel_of(parts, saturn.ATLAS_PX), TEXEL_MAX_M)
 
     def test_a_tight_collision_budget_merges_neighbours_and_still_covers(self) -> None:
-        asset_id = "saturn_8_transport"  # the most parts: 106 shapes
+        asset_id = "saturn_8_transport"  # the most parts: 103 shapes
         piece = manifest_io.read_manifest(build_once(asset_id))["collision"]["pieces"][0]
         shapes = col.shapes_from_entry(piece)
         budget = col.Budget(max_shapes=48)
         merged = col.merge_to_budget(shapes, budget)
-        self.assertEqual((len(shapes), len(merged)), (106, 48))
+        self.assertEqual((len(shapes), len(merged)), (103, 48))
         col.check_budget("hull", merged, budget)
         fit = col.coverage(glb_triangles(build_once(asset_id) / f"{asset_id}.glb"), merged, COLLISION_STEP_M)
         fit.check(COLLISION_GAP_M, COLLISION_EXCESS_M)

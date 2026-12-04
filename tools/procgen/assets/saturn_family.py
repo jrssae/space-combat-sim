@@ -16,6 +16,7 @@ another piece left out), so it lies on the centre plane.
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import json
 import re
@@ -28,6 +29,7 @@ import numpy as np
 
 from ..core import civilian as cv
 from ..core import collision as col
+from ..core.budgets import LOW_SHRINK, low_set_mb, texture_mb
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh, mirror_matrix
 from ..core.manifest import build_manifest, write_manifest
@@ -35,6 +37,7 @@ from ..core.sampling import SurfaceSamples, sample_mesh
 from ..parts import Part, mass_centroid, total_mass
 from ..parts import layouts
 from ..parts import saturn as sp
+from ..parts import saturn_lead as sl
 from ..parts.propulsion import pilot_tags
 from ..parts.saturn import CENTRE, RIGHT, Piece, PodTrim
 from ..parts.turret import TurretSpec, write_turret
@@ -42,6 +45,8 @@ from ..styles import Style
 from ..styles.ea_civilian import EA_CIVILIAN
 
 GENERATOR_VERSION = 3  # 2: textured meshes (M5-T27); 3: the manifest's collision pieces (M7-T03)
+ATLAS_PX = 4096  # Q129: the Saturns build to the cruiser class's atlas
+SHIP_CLASS = "cruiser"  # Q129: the capital-ship recipe's cruiser row (Q38): its low texture set a mip level down
 COLLISION_PIECE = "hull"  # a Saturn is one rigid body
 HARDPOINTS_NAME = "hardpoints.json"
 JSON_DIGITS = 5
@@ -186,17 +191,15 @@ def _place(pieces: Sequence[Piece], group: str, offset: Sequence[float] = (0.0, 
 
 
 def lead_ship(v: Variant, style: Style) -> list[Piece]:
-    """Antenna, disc, forward truss and drum frame (the ``bow``); for the Saturn 3 also the truss through its stack."""
-    pieces = _place(sp.antenna(style), "bow") + _place(sp.command_disc(style), "bow") + _place(sp.drum_frame(style), "bow")
-    pieces += _place(sp.forward_frame(style), "bow")
+    """The lead ship measured off the reference (the ``bow``: antenna, disc, frames, drum frame; ``parts/saturn_lead.py``) and
+    its engine; for the Saturn 3 also the truss through its stack."""
+    pieces = _place(sl.lead_pieces(style, aft=v.cargo != "stack"), "bow")
     if v.cargo == "stack":
         # Q16: the Saturn 3 has the shared engine, so a truss runs on through its pod stack to it.
         aft = list(np.linspace(sp.DRUM_FRAME_Z[1] - 0.7, v.engine_front_z - 0.2, 7))
         pieces += _place(sp.truss(aft, style, "truss_aft"), "engine")
         pieces += _place([sp.truss_end_plate(style, v.engine_front_z - 0.2)], "engine")
-    else:
-        pieces += _place(sp.aft_frame(style), "bow")
-    pieces += _place(sp.engine_section(style, v.engine_scale), "engine", (0.0, 0.0, v.engine_front_z), drawn=layouts.saturn_engine(v.engine_scale))
+    pieces += _place(sl.engine_pieces(style, v.engine_scale), "engine", (0.0, 0.0, v.engine_front_z), drawn=layouts.saturn_engine(v.engine_scale))
     return pieces
 
 
@@ -402,13 +405,11 @@ def _r(v: Any) -> list[float]:
 
 
 def rcs_ports(v: Variant) -> list[tuple[str, np.ndarray, np.ndarray]]:
-    """Cosmetic RCS (authored frame): both ends of the two lower drums and the top drum's aft end (its front is behind the
-    crossed plates), the disc's flanks, four on the engine collar."""
-    z0, z1 = sp.DRUM_FRAME_Z
+    """Cosmetic RCS (authored frame): the three drums' aft ends (the lower drums' fronts are the reverse thrusters, Q131; the top
+    drum's is behind the crossed plates), the disc's flanks, four on the engine collar."""
+    z1 = sp.DRUM_FRAME_Z[1]
     ports = []
     for name, (x, y) in (("drum_top", sp.TOP_DRUM), ("drum_low_r", sp.LOWER_DRUM), ("drum_low_l", (-sp.LOWER_DRUM[0], sp.LOWER_DRUM[1]))):
-        if name != "drum_top":
-            ports.append((f"{name}_fwd", np.array([x, y, z0]), np.array([0.0, 0.0, -1.0])))
         ports.append((f"{name}_aft", np.array([x, y, z1]), np.array([0.0, 0.0, 1.0])))
     for name, sx in (("disc_r", 1.0), ("disc_l", -1.0)):
         ports.append((name, np.array([sx * sp.DISC_RADIUS, 0.0, 19.06]), np.array([sx, 0.0, 0.0])))
@@ -521,9 +522,10 @@ def build_variant(asset_id: str, ctx: BuildContext) -> AssetOutputs:
     """Generate one Saturn into ``ctx.out_dir``.
 
     Options: ``spacing`` (m; the surface samples' spacing, the variant's default), ``atlas_px`` (the hull's atlas, default
-    2 048), ``model_atlas_px`` (the turret's, default 1 024), ``occlusion`` (default off).
+    4 096, the cruiser class's: Q129), ``model_atlas_px`` (the turret's, default 1 024), ``occlusion`` (default off).
     """
     v = VARIANTS[asset_id]
+    ctx = dataclasses.replace(ctx, options={"atlas_px": ATLAS_PX, **ctx.options})
     spacing = float(ctx.option("spacing", v.spacing_m))
     if spacing <= 0.0:
         raise ValueError("spacing must be positive")
@@ -536,7 +538,8 @@ def build_variant(asset_id: str, ctx: BuildContext) -> AssetOutputs:
     everything = with_twins(pieces)
     sampled = sample_hull(pieces, ctx, spacing)
     offset = centre(sampled)
-    hull = cv.write_hull(out_dir, asset_id, cv.hull_parts(sampled, offset), v.chunks, style, ctx, comments)
+    hull = cv.write_hull(out_dir, asset_id, cv.hull_parts(sampled, offset), v.chunks, style, ctx, comments, low_shrink=LOW_SHRINK)
+    atlas = [int(hull.mesh_section["atlas_px"])]
     files: list[Path] = list(hull.files)
     joints = chunk_joints(v)
     chunk_entries = [{**c, "joint": _r(joints[c["name"]] - offset)} for c in hull.chunks]
@@ -559,6 +562,8 @@ def build_variant(asset_id: str, ctx: BuildContext) -> AssetOutputs:
         files={"obj": f"{asset_id}.obj", "mesh": hull.mesh_section["file"], "hardpoints": HARDPOINTS_NAME},
         extra={
             "mesh": hull.mesh_section,
+            "budget": {"class": SHIP_CLASS, "triangles": hull.mesh_section["triangles"], "texture_mb": round(texture_mb(atlas), 2),
+                       "texture_mb_low": round(low_set_mb(atlas), 2)},
             "collision": collision_section(everything, offset),
             "chunks": [c["name"] for c in chunk_entries],
             "surface_spacing_m": spacing,

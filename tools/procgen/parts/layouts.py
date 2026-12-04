@@ -115,15 +115,18 @@ def saturn(cylinder_radius: float, dome_depth: float, cylinder_length: float, po
 
 
 def saturn_engine(k: float) -> dict[str, SeamLayout]:
-    """The engine section at scale ``k``, from its collar's front: the collar's ribs and the core tank's girth seams."""
+    """The engine section at scale ``k``, from its collar's front: the measured collar's ribs (its first 2.2 m; M10-T97) and the
+    core tank's girth seams."""
+    collar_end = 2.2 * k
     collar = [
-        Cut(axis=2, at=3.25 * k, level=1, width=1.4),
-        *rings(2, [z * k for z in (1.1, 2.15, 4.35, 5.4)], level=2, depth=-0.8, flat_m=0.12 * k),
-        *spokes(2, (0.0, 0.0, 0.0), range(0, 360, 45), span=(0.5 * k, 6.0 * k), level=2),
-        Plates(level=3, wrap="barrel", axis=2, radius=4.8 * k, around=8, cell=(3.25 * k, 0.0), splits=1, tone=0.07, depth=0.0, dark=0.0, seed=43),
+        Cut(axis=2, at=1.1 * k, level=1, width=1.4, **_zbox(0.0, collar_end)),
+        *rings(2, [z * k for z in (0.55, 1.65)], level=2, depth=-0.8, flat_m=0.12 * k, **_zbox(0.0, collar_end)),
+        *spokes(2, (0.0, 0.0, 0.0), range(0, 360, 45), span=(0.5 * k, 4.6 * k), level=2),
+        Plates(level=3, wrap="barrel", axis=2, radius=4.8 * k, around=8, cell=(1.1 * k, 0.0), splits=1, tone=0.07, depth=0.0, dark=0.0,
+               seed=43, **_zbox(0.0, collar_end)),
     ]
     tank = [Cut(axis=2, at=8.2 * k, level=1), *rings(2, [5.0 * k, 11.4 * k], level=2)]
-    return {"engine_collar": SeamLayout.of(collar), "engine_core_tank": SeamLayout.of(tank)}
+    return {"engine_body": SeamLayout.of(collar), "engine_core_tank": SeamLayout.of(tank)}
 
 
 # --- Earth Alliance: the Skylark ---------------------------------------------------------------------------------------

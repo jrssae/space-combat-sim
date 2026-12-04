@@ -184,3 +184,10 @@ func test_the_saturn_4_and_8_share_one_engine_so_their_acceleration_follows_thei
 	var a3: float = 2.0 * saturn_3.pod_main_thrust / saturn_3.mass
 	assert_almost_eq(a3, accel[0], accel[0] * 0.05, "the Saturn 3's own slimmer engine (Q20) matches the Saturn 4 transport")
 	assert_ne(saturn_3.pod_main_thrust, 2.1e7, "and is its own")
+
+
+func test_every_saturn_reverses_at_forty_percent_of_its_forward_thrust() -> void:
+	# Q131 (the maintainer, 2026-12-03): the lower drums' black front caps are reverse thrusters, 40 % of the main engines.
+	for type: StringName in [&"saturn_3_freighter", &"saturn_4_transport", &"saturn_4_tanker", &"saturn_8_transport", &"saturn_8_tanker"]:
+		var spec: ShipSpec = ShipCatalog.spec_for(type)
+		assert_almost_eq(spec.pod_retro_thrust, 0.4 * spec.pod_main_thrust, 1.0, "%s: reverse is 40 %% of forward" % type)

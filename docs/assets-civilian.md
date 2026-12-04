@@ -112,15 +112,15 @@ plus `turrets[]`. Vectors are `[x, y, z]` in the centred body frame, rounded to 
 
 ### Saturn family
 
-The lead ship gives every variant the same retro nozzles, cockpit, RCS and two turrets:
+The lead ship gives every variant the same reverse thrusters, cockpit, RCS and two turrets:
 
 | Hardpoint | Position (authored frame) |
 |---|---|
-| Retros (`l`, `r`) | the disc's front rim, (±9.51, 0, 8.56), exhaust (0, 0, -1), radius 0.95 |
+| Retros (`l`, `r`) | the reverse thrusters: the two lower drums' black front caps (Q131, M10-T97), (±9.26, -10.55, 41.9), exhaust (0, 0, -1), radius 1.4 |
 | Mains (`l`, `r`) | the bell's exit split in two, (±0.95, 0, length), exhaust (0, 0, 1), radius 2.2; on the Saturn 3's slim engine (Q20, 0.583 scale) (±0.55, 0, length), radius 1.28 |
 | `cockpit_camera` | inside the disc's front rim, (0, +0.8, 8.0) |
 | `cabin` | the same point, `cabin_range_m` 0.05 L |
-| RCS | both ends of the two lower drums at (±9.27, -10.55, z), z 41.9 exhausting -z and 50.1 exhausting +z, and the top drum's aft end (0, +5.55, 50.1) (its front is behind the crossed plates; T12 fix round, 11 ports); the disc's flanks (±14.13, 0, 19.06) exhausting ±x; four on the engine collar 3 m behind its front, (±4.78, 0, z) and (0, ±4.78, z), exhausting outward |
+| RCS | the aft ends of the two lower drums, (±9.27, -10.55, 50.1), and of the top drum, (0, +5.55, 50.1), exhausting +z (the lower drums' fronts are the reverse thrusters, Q131; the top drum's is behind the crossed plates; 9 ports); the disc's flanks (±14.13, 0, 19.06) exhausting ±x; four on the engine collar 1.06 m behind its front (M10-T97), (±4.78, 0, z) and (0, ±4.78, z), exhausting outward |
 | Turrets | `flank_l` (-14.43, 0, 19.1), up (-1, 0, 0), and `flank_r` (14.43, 0, 19.1), up (1, 0, 0), on slim posts (0.8 m radius) sunk into the disc rim (Q32, which replaced Q19's `dorsal_fwd` on the hub) |
 
 Per variant:
@@ -354,20 +354,41 @@ image (the reference's pairs differ by a few centimetres); zero-thickness sheets
 0.12 m thick; the first dome's bracket ring and blocks are left to the cargo stage. `tools/procgen/parts/saturn_lead.py` builds the
 stacks into the pipeline's `Piece`s by the names `part_of` gives (antenna, disc, fins, corner wedges, neck, both frames, cross plates,
 side boxes, the three drums with their truss and posts; the engine body, core tank, side tanks, pipes, manifold and struts). The
-retro nozzles stay `parts/saturn.py`'s. The Saturn 3 drops the aft frame and side boxes (its truss runs on there) and scales the
+old build's retro nozzles on the disc rim (not on the STL) are gone: the lower drums are the reverse thrusters (below). The Saturn 3 drops the aft frame and side boxes (its truss runs on there) and scales the
 engine to 0.583 (Q20).
 
 **Paint, seams, charts.** The disc's rim carries the window band, its top the red ring and the hub, split on the starboard half and
 mirrored, so both halves match. The engine's seam layout (`layouts.saturn_engine`) moved to the measured collar (its first 2.2 m,
 piece `engine_body`). Flat shells share six box-projected charts per piece and paint; round shells are unwrapped (`round_charts`).
 
-**Numbers.** Triangles: S4 transport 33 672 (was 45 586), S8 transport 43 468 (55 382), S4 tanker 32 168 (44 082), S8 tanker 40 976
-(52 890), S3 29 262 (41 902). Texel on the 4 096 atlas: 4.6 to 8.7 cm (the S8 transport's the largest), so
+**Numbers.** Triangles: S4 transport 23 830 (was 45 586), S8 transport 33 626 (55 382), S4 tanker 22 326 (44 082), S8 tanker 31 134
+(52 890), S3 19 720 (41 902), after a reduction pass (lead ship 14 724 -> 7 468, Saturn 4/8 engine 8 516 -> 5 166) and the round dish
+(below, +1 820): shells thinned at
+5 cm (was 3), each flat side's faces of one paint merged (`merged`), edges under 1.5 cm closed (`welded`; not the antenna, whose spike
+is a needle by design); no section plane or silhouette lost. Faces hidden inside other parts stay: the section scorer fills through an
+open shell, so dropping them cost planes. **The dish** (the maintainer, 2026-12-04: the old one looked better): its measured
+half-loops (7 corners, a 12-gon seen face-on) are redrawn as half circles of their radii, 40 sides as the old lathe had
+(`round_loops`; the spike keeps its measured loops, whose tip a round loop would split into slivers), shaded smooth with a 35 degree
+crease (`smooth_normals`, through `Mesh.vertex_normal`), and painted as the old one: the bowl light `hull`, the lip, rim, back and
+spike `hull_dark` (the measured build had the bowl dark and the back light). The antenna is sampled at a quarter of the spacing, as
+the old spike was, so the thin spike's tip keeps its samples.
+Sheet: `look sheets/saturn_dish_fix.png`. Texel on the 4 096 atlas: 4.6 to 8.7 cm (the S8 transport's the largest), so
 `TEXEL_MAX_M` is 0.1. Texture memory 53.3 MB high, 13.3 MB low (the low maps 2 048 px; before this the low set was 4 096 px, 53 MB
 against the row's 16). Each hull keeps its ShipSpec mass: the disc and the engine body take what the replaced parts weighed. The
 centre of mass moves (0.81 m aft and 0.26 m down on the S4 transport, 1.23 m on the S8 tanker, 0.85 m on the S3), and every
 hardpoint moves with it in the body frame; in the authored frame only the four collar RCS moved, 0.33 m (`ENGINE_RCS_Z` 3.0 -> 1.06).
 One connected hull on all five; no flicker on the lead ship or the engine.
+
+**Reverse thrusters (Q131).** The two lower drums' black front caps are the reverse thrusters, on all five Saturns, player and AI:
+the pods' retro nozzles stand at their exits, (±9.26, -10.55, 41.9), plume radius 1.4 m inside the 1.6 m cap, exhaust forward
+(`parts/saturn.py`, `RETRO_EXIT`). Reverse thrust is 40 % of forward (`pod_retro_thrust` = 0.4 x `pod_main_thrust` in
+`assets/ships/saturn_*.tres`: 8.4 MN a side, the Saturn 3 6.09 MN; was a third), held by `test_ship_catalog.gd`. The lower drums'
+front RCS ports went (the caps are the thrusters now), so the lead ship has 5 RCS ports, 9 in all. The caps stand 10.55 m below the
+thrust line, so reversing pitches the ship: both together 1.77e8 N m on a Saturn 4 or 8 against its 6.9e8 of RCS pitch (26 %), 1.29e8
+against 3.28e8 on the Saturn 3 (39 %). With the assist on, the pitch thrusters (RCS, fed the pods' torque forward) hold the nose:
+0.000 deg after a 10 s reverse, the lower drums' aft ports and the collar's top port glowing at 26 % (39 % on the Saturn 3). With it
+off, the bumpers pitch the nose down: 25.6 deg in 10 s on the Saturn 4 transport, 63.9 on the Saturn 3
+(`tests/integration/test_saturn_reverse_pitch.gd`).
 
 **Scores** (lead and engine planes at 0.90; "shared" scores every hull's lead ship and engine against the S4 STL's, placed and
 scaled, Q16):

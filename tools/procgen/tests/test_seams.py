@@ -197,7 +197,7 @@ PINNED = {
         "junction_module": (0, 1, 1), "junction_spine": (0, 1, 1), "junction_low": (0, 1, 1), "pod_block_low": (0, 1, 1),
         "pod_block_top": (0, 1, 1), "drum_top": (0, 2, 1), "drum_low": (0, 2, 1), "drum_truss": (0, 2, 1),
     },
-    "saturn_engine": {"engine_collar": (1, 12, 1), "engine_core_tank": (1, 2, 0)},
+    "saturn_engine": {"engine_body": (1, 10, 1), "engine_core_tank": (1, 2, 0)},
     "skylark": {
         "capsule": (5, 49, 3), "tank_r": (4, 16, 1), "nacelle_r": (2, 20, 1), "body": (6, 20, 2), "dorsal_fin": (0, 2, 0),
         "collar": (0, 5, 0), "claw_out_r": (0, 0, 1), "claw_in_r": (0, 0, 1),

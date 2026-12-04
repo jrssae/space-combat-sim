@@ -14,79 +14,47 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 
 from ..core.geometry import (
     Material,
     Mesh,
-    assign_material_by_predicate,
     basis_from_z,
     box,
     inset_convex_polygon,
     lathe,
-    loft,
-    prism,
-    rotation_x,
-    rotation_y,
     sweep_rect,
 )
 from ..styles import Style
 from ..core.color import capture_albedo
 from . import Collision, Part
-from .propulsion import NozzleSpec, nozzle
 from .solids import Solid, box_solid, difference, lathe_solid, prism_solid, union
-from .narn import LoftSolid
-from .starfury import outward, section_loft
 from .wing import vent_grille
 
 CENTRE, RIGHT = "c", "r"
-_Z_TO_Y = rotation_x(-0.5 * math.pi)  # local +Z to +Y
-_SECTION_STEPS = 64  # round sections of the big drums
+_SECTION_STEPS = 64  # round sections of the big cylinders
 
-# --- the lead ship (design references, "Lead ship") -------------------------------------------------------------
+# --- the lead ship (built from its measured shells: parts/saturn_lead.py) ----------------------------------------
+# The points the hardpoints and the cargo are placed by, read off the same reference.
 DISC_CENTRE_Z = 19.1
 DISC_RADIUS = 14.13
-DISC_THICKNESS = 6.0  # at the centre
-DISC_RIM = 1.0  # the least thickness, at the rim (the reference's edge reads about 1.3 m 0.3 m in)
-DISC_CUT_Z = 29.6  # the aft quarter is cut square here
-NECK_END_Z = 32.6  # the neck's box ends here on the reference's sections
-HUB_RADIUS = 2.5
-HUB_TOP_Y = 3.8
-FIN_RADII = (2.5, 7.3)  # the reference's fins end before r 8 m (planned 8.7)
-RUST_RING_RADII = (2.5, 11.0)
-WINDOW_HALF_HEIGHT = 0.3
-# Aft of z 22 the disc's edge is straight, not round (the reference's top silhouette): half-widths at these z.
-DISC_CHAMFER = ((22.0, 13.75), (23.77, 12.0), (28.53, 10.2), (DISC_CUT_Z, 9.8))
-# A wedge in each cut corner (plan x, z), 2.8 m tall: its outer face runs from the disc's edge in to the neck.
-CORNER_WEDGE = ((5.97, 22.6), (12.63, 22.6), (6.6, 30.39), (5.97, 30.39))
-CORNER_WEDGE_HEIGHT = 2.8  # the cut corners read 2.8 m thick on the reference's sections (T12 fix)
-# The neck behind the cut, a box measured off the reference's sections: (z, half-width, half-height).
-NECK_SECTIONS = ((28.4, 5.73, 2.27), (31.75, 5.73, 1.46), (32.05, 5.33, 1.33), (NECK_END_Z, 4.3, 1.0))
-NECK_KEEL = ((1.3, 2.4, 1.7), (0.0, -2.5, 30.65))  # size, centre: the block under the neck's end
-NECK_BRACKET = ((2.7, 2.6, 0.8), (2.7, 2.1, 31.0))  # where the upper tube and beam leave the neck (right; mirrored)
-RETRO_EXIT = (9.51, 0.0, 8.56)
-RETRO_RADIUS = 0.95
+# The reverse thrusters are the two lower drums' black front caps (Q131): their exits, right side, and the plume inside the
+# 1.6 m cap.
+RETRO_EXIT = (9.26, -10.55, 41.9)
+RETRO_RADIUS = 1.4
 COCKPIT_EYE = (0.0, 0.8, 8.0)
-ANTENNA_Y = -4.4
-DISH_RADIUS = 3.6
-TRUSS_SIDE = 6.3
+TRUSS_SIDE = 6.3  # the Saturn 3's truss through its pod stack
 LONGERON_RADIUS = 0.3
 BRACE_RADIUS = 0.2
 DRUM_FRAME_Z = (41.9, 50.1)
 TOP_DRUM = (0.0, 5.55)
 LOWER_DRUM = (9.27, -10.55)
-TRUSS_DRUM = (0.0, -5.18)
-DRUM_RADIUS = 1.6
-TRUSS_DRUM_RADIUS = 2.0
-TRUSS_DRUM_NECK_R = 1.2
 ENGINE_LENGTH = 22.6
-COLLAR_RADIUS = 4.8
-COLLAR_LENGTH = 6.5
-ENGINE_RCS_Z = 3.0  # behind the collar's front
+COLLAR_RADIUS = 4.8  # the engine's hit capsule
+ENGINE_RCS_Z = 1.06  # the collar's middle, behind its front
 ENGINE_RCS_RADIUS = 4.78
-BELL = NozzleSpec(throat_r=1.55, exit_r=3.15, length=6.4, wall=0.15, segments=48, profile_steps=8)
 MAIN_RADIUS = 2.2  # each half of the split bell
 
 # --- cargo (z from the section's start) ---------------------------------------------------------------------------
@@ -161,11 +129,6 @@ def bar(path: Sequence[Sequence[float]], width_axis: Sequence[float], width: flo
     """A square-cut bar along a polyline (``width_axis`` must be perpendicular to the whole path)."""
     p = np.asarray(path, dtype=float)
     return sweep_rect(p, width_axis, [width] * len(p), [thickness] * len(p), material)
-
-
-def lathe_y(profile: Sequence[tuple[float, float]], segments: int, materials: Material | Sequence[Material], creases=()) -> Mesh:
-    """A lathe about +Y (``profile`` is ``(y, r)``)."""
-    return lathe(profile, segments, materials, creases=creases).transformed(_Z_TO_Y)
 
 
 def _cells(length: float, cell: float) -> list[float]:
@@ -275,143 +238,6 @@ def hex_module(
     return Mesh.concatenate([mesh, *ends]), prism_solid(outline, 0.0, length)
 
 
-# --- antenna ----------------------------------------------------------------------------------------------------------
-def antenna(style: Style) -> list[Piece]:
-    """A dish facing forward with a spike in front, held to the disc's underside by a steep strut and a wider shallow bar
-    that meet a mounting plate (the reference's sections)."""
-    hull, dark = style.material("hull"), style.material("hull_dark")
-    r = DISH_RADIUS
-    profile = [(5.0, 0.0), (4.85, 1.3), (4.4, 2.5), (3.8, r), (3.8, r + 0.15), (4.4, 2.9), (5.0, 1.8), (5.5, 0.0)]
-    dish = outward(lathe(profile, 40, [hull, hull, hull, dark, dark, dark, dark], creases={3, 4})).translated((0.0, ANTENNA_Y, 0.0))
-    spike = outward(lathe([(0.0, 0.0), (0.0, 0.1), (5.1, 0.36), (5.1, 0.0)], 16, dark, creases={1, 2})).translated((0.0, ANTENNA_Y, 0.0))
-    boom = Mesh.concatenate([
-        bar([(0.0, -4.3, 6.2), (0.0, -2.2, 8.9)], (1.0, 0.0, 0.0), 0.54, 0.6, hull),
-        bar([(0.0, -4.4, 6.0), (0.0, -3.45, 10.5)], (1.0, 0.0, 0.0), 1.6, 0.8, hull),
-        box((5.2, 1.15, 3.3), hull, center=(0.0, -2.4, 10.4)),
-    ])  # fmt: skip
-    box_size = (2.0 * r + 0.3, 2.0 * r + 0.3, 5.5)
-    hit = Collision("box", (0.0, ANTENNA_Y, 2.75), size=box_size)
-    return [
-        _piece("antenna_dish", dish, mass_kg=12_000.0, collision=[hit], fine=0.5),
-        _piece("antenna_spike", spike, fine=0.25),  # the nose: thin, and the ship's forward extreme on every level
-        _piece("antenna_boom", boom, fine=0.5),
-    ]
-
-
-# --- command disc -----------------------------------------------------------------------------------------------------
-def lens_thickness(r: np.ndarray | float) -> np.ndarray:
-    """The disc's full thickness at radius ``r`` from its centre: an elliptic section, 6.0 m in the middle, as the
-    reference's sections read (4.6 m at r 9, 3.7 m at r 11), kept ``DISC_RIM`` thick at the rim for its window band."""
-    q = np.clip(1.0 - (np.asarray(r, dtype=float) / DISC_RADIUS) ** 2, 0.0, 1.0)
-    return np.maximum(DISC_RIM, DISC_THICKNESS * np.sqrt(q))
-
-
-def disc_half_width(z: np.ndarray | float) -> np.ndarray:
-    """The disc's plan: a circle 28.3 m across, its aft quarter chamfered (``DISC_CHAMFER``)."""
-    z = np.asarray(z, dtype=float)
-    circle = np.sqrt(np.clip(DISC_RADIUS**2 - (z - DISC_CENTRE_Z) ** 2, 0.0, None))
-    zs, ws = zip(*DISC_CHAMFER, strict=True)
-    chamfer = np.where(z >= zs[0], np.interp(z, zs, ws), np.inf)
-    return np.minimum(circle, chamfer)
-
-
-def _lens_ring(theta: float, across: int) -> np.ndarray:
-    """One section of the lens at the angle ``theta`` round its plan circle from the nose (counter-clockwise from +Z)."""
-    z = DISC_CENTRE_Z - DISC_RADIUS * math.cos(theta)
-    w = float(disc_half_width(z))
-    d = z - DISC_CENTRE_Z
-    phi = np.linspace(0.0, math.pi, across + 1)
-    x_top = w * np.cos(phi)
-    y_top = 0.5 * lens_thickness(np.hypot(x_top, d))
-    h = WINDOW_HALF_HEIGHT
-    top = np.column_stack([x_top, y_top])
-    bottom = np.column_stack([x_top[::-1], -y_top[::-1]])
-    ring = np.concatenate([top, [(-w, h), (-w, -h)], bottom, [(w, -h), (w, h)]])
-    return np.column_stack([ring, np.full(len(ring), z)])
-
-
-def lens_solid() -> Solid:
-    """Inside the lens: within the plan circle ahead of the cut and within its thickness."""
-
-    def test(p: np.ndarray, margin: float) -> np.ndarray:
-        d = p[:, 2] - DISC_CENTRE_Z
-        r = np.hypot(p[:, 0], d)
-        inside_plan = np.abs(p[:, 0]) < disc_half_width(p[:, 2]) - margin
-        return inside_plan & (p[:, 2] < DISC_CUT_Z - margin) & (np.abs(p[:, 1]) < 0.5 * lens_thickness(r) - margin)
-
-    c, R = DISC_CENTRE_Z, DISC_RADIUS
-    return Solid(test, ((-R, -0.5 * DISC_THICKNESS, c - R), (R, 0.5 * DISC_THICKNESS, DISC_CUT_Z)))
-
-
-def command_disc(style: Style) -> list[Piece]:
-    """The control section: a lens 28.3 m across centred at z 19.1, its aft quarter chamfered and cut square at z 29.6
-    with a neck tapering to the frames, a white hub and 12 dark radial fins on each face, a rust-red ring on the top, rim
-    windows and a wedge in each cut corner; its two retro nozzles sit on the front rim."""
-    hull = style.material("hull")
-    theta_cut = math.acos((DISC_CENTRE_Z - DISC_CUT_Z) / DISC_RADIUS)
-    rings = 96
-    across = 64
-    thetas = np.linspace(0.0, theta_cut, rings + 1)
-    sections = [_lens_ring(float(t), across) for t in thetas]
-    lens = outward(loft(sections, hull, cap_start=False, cap_end=True))
-    # Paint: the rim's window band (two windows to every frame), the rust ring round the top hub.
-    per_ring = 2 * len(sections[0])
-    ring_index = np.arange(lens.face_count) // per_ring
-    cent, normal = lens.face_centroids(), lens.face_normals()
-    on_rim = (np.abs(cent[:, 1]) < WINDOW_HALF_HEIGHT + 1e-6) & (np.abs(normal[:, 1]) < 0.5) & (ring_index < rings)
-    lens = assign_material_by_predicate(lens, style.material("window"), on_rim & (ring_index % 3 != 0))
-    radial = np.hypot(cent[:, 0], cent[:, 2] - DISC_CENTRE_Z)
-    on_top = normal[:, 1] > 0.5
-    rust = on_top & (radial > RUST_RING_RADII[0]) & (radial < RUST_RING_RADII[1])
-    lens = assign_material_by_predicate(lens, style.material("disc_ring"), rust)
-    hit = Collision("box", (0.0, 0.0, 0.5 * (DISC_CENTRE_Z - DISC_RADIUS + NECK_END_Z)),
-                    size=(2.0 * DISC_RADIUS, 2.0 * HUB_TOP_Y, NECK_END_Z - DISC_CENTRE_Z + DISC_RADIUS))
-    pieces = [_piece("disc", lens, lens_solid(), mass_kg=1_400_000.0, collision=[hit])]
-
-    rings = [np.array([(-w, -h, z), (w, -h, z), (w, h, z), (-w, h, z)]) for z, w, h in NECK_SECTIONS]
-    neck = section_loft(rings, [hull] * 4, hull)
-    neck_loft = LoftSolid(2, tuple(z for z, _w, _h in NECK_SECTIONS), tuple(r[:, :2] for r in rings))
-    w0, h0 = NECK_SECTIONS[0][1], NECK_SECTIONS[0][2]
-    neck_solid = Solid(lambda q, m: neck_loft.contains(q, m), ((-w0, -h0, NECK_SECTIONS[0][0]), (w0, h0, NECK_END_Z)))
-    pieces.append(_piece("disc_neck", neck, neck_solid, mass_kg=60_000.0))
-    for name, (size, centre) in (("neck_keel", NECK_KEEL), ("neck_bracket", NECK_BRACKET)):
-        side = RIGHT if centre[0] > 0.0 else CENTRE
-        pieces.append(_piece(name if side == CENTRE else f"{name}_r", box(size, hull, center=centre), box_solid(size, centre),
-                             side=side, mass_kg=8_000.0))  # fmt: skip
-
-    # Hubs: the top one is white (its turret moved to the rim's flanks, Q32).
-    top_hub = lathe_y([(2.6, 0.0), (2.6, HUB_RADIUS), (HUB_TOP_Y - 0.2, HUB_RADIUS), (HUB_TOP_Y, HUB_RADIUS - 0.2), (HUB_TOP_Y, 0.0)],
-                      40, style.material("disc_hub"), creases={1, 2, 3})
-    bottom_hub = lathe_y([(-3.9, 0.0), (-3.9, HUB_RADIUS - 0.2), (-3.7, HUB_RADIUS), (-2.6, HUB_RADIUS), (-2.6, 0.0)], 40, hull, creases={1, 2, 3})
-    for name, mesh, (y0, y1) in (("disc_hub_top", top_hub, (2.6, HUB_TOP_Y)), ("disc_hub_bottom", bottom_hub, (-3.9, -2.6))):
-        solid = lathe_solid([(y0, HUB_RADIUS), (y1, HUB_RADIUS)]).transformed(_Z_TO_Y)
-        pieces.append(_piece(name, mesh.translated((0.0, 0.0, DISC_CENTRE_Z)), solid.translated((0.0, 0.0, DISC_CENTRE_Z)), mass_kg=15_000.0))
-
-    fin = style.material("disc_fin")
-    for name, sign in (("disc_fins_top", 1.0), ("disc_fins_bottom", -1.0)):
-        fins = []
-        for k in range(12):
-            a = math.radians(30.0 * k)
-            radial_dir = np.array([math.sin(a), 0.0, math.cos(a)])
-            # The reference's top fins stand taller near the hub; the bottom ones a little lower off the lens throughout.
-            lifts = (0.7, 0.45, 0.25) if sign > 0.0 else (0.2, 0.2, 0.2)
-            path = [radial_dir * rho + (0.0, sign * (0.5 * float(lens_thickness(rho)) + lift), DISC_CENTRE_Z)
-                    for rho, lift in zip((FIN_RADII[0] - 0.1, 0.5 * sum(FIN_RADII), FIN_RADII[1]), lifts, strict=True)]
-            fins.append(bar(path, (math.cos(a), 0.0, -math.sin(a)), 0.55, 1.6, fin))
-        pieces.append(_piece(name, Mesh.concatenate(fins), mass_kg=10_000.0))
-
-    # The wedge is a prism in the plan (x, -z), its thickness standing along y.
-    plan = np.array([(x, -z) for x, z in CORNER_WEDGE])
-    turn = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]])
-    wedge = prism([(plan, hull)], [(plan, hull)], CORNER_WEDGE_HEIGHT).transformed(turn)
-    wedge_solid = prism_solid(plan, -0.5 * CORNER_WEDGE_HEIGHT, 0.5 * CORNER_WEDGE_HEIGHT).transformed(turn)
-    pieces.append(_piece("corner_wedge", wedge, wedge_solid, side=RIGHT, mass_kg=40_000.0))
-    retro_spec = NozzleSpec(throat_r=0.5, exit_r=RETRO_RADIUS, length=1.4, wall=0.1, segments=24, profile_steps=4)
-    retro = nozzle(retro_spec, style).transformed(rotation_y(math.pi), (RETRO_EXIT[0], RETRO_EXIT[1], RETRO_EXIT[2] + retro_spec.length))
-    pieces.append(_piece("retro", retro.mesh, side=RIGHT, mass_kg=2_000.0))
-    return pieces
-
-
 # --- truss ------------------------------------------------------------------------------------------------------------
 def _longerons() -> tuple[np.ndarray, np.ndarray]:
     """The bottom and the right-top longeron's (x, y): a triangle 6.3 m across, apex down, centred on the spine axis."""
@@ -441,198 +267,6 @@ def truss(stations: Sequence[float], style: Style, name: str = "truss") -> list[
         _piece(f"{name}_side", Mesh.concatenate(side), side=RIGHT, mass_kg=30_000.0),
         _piece(f"{name}_top", Mesh.concatenate(top), mass_kg=15_000.0),
     ]
-
-
-# The forward frame, traced member by member off the reference's sections (x from the centre line, y from the spine axis):
-# an upper tube on each side rising to the top drum; an upper beam on each side that forks at z 37 into two bars falling
-# to the drum frame's middle; a centre beam that forks into two bars rising to the same place; a lower bar falling to
-# the truss drum. Beam sections are (width across x, height).
-FWD_TUBE = ((2.95, 2.9, 31.6), (2.95, 5.35, 40.6), 0.42)  # from, to, radius
-FWD_UPPER_BEAM = ((3.06, 2.1, 31.4), (3.06, 2.45, 37.0))  # the trunk; then the two branches
-FWD_UPPER_BRANCHES = (((2.09, 1.97, 38.0), (2.09, 0.81, 40.0), (2.09, 0.1, 42.2)), ((4.18, 1.97, 38.0), (4.18, 0.81, 40.0), (4.18, 0.1, 42.2)))
-FWD_CENTRE_BEAM = ((0.0, -2.1, 31.8), (0.0, -2.45, 37.0))
-FWD_CENTRE_BRANCH = ((0.98, -1.9, 38.0), (1.0, -0.65, 40.0), (1.0, 0.1, 42.2))
-FWD_LOWER_BAR = ((0.0, -3.05, 31.8), (0.0, -4.75, 41.4))
-BEAM_SECTION = (0.95, 1.15)
-LOWER_BAR_SECTION = (1.1, 1.2)
-# Beside the top drum, fore and aft of the drum frame: a box and an upright plate on each side, and a cross plate in front.
-SIDE_BOX = ((2.58, 1.98), (3.46, 5.16))  # (width, height), (x, y)
-SIDE_BOX_Z = ((39.0, 41.7), (50.5, 52.9))
-SIDE_PLATE = ((0.99, 5.37), (5.25, 2.28))
-SIDE_PLATE_Z = ((41.0, 41.7), (50.5, 51.2))
-CROSS_PLATE = ((10.34, 1.0, 0.4), (0.0, 5.25, 41.9))  # size, centre
-# Two thin plates crossed ahead of the top drum (upright on the centre line and level through its axis), z 39.8 to 42.
-DRUM_CROSS = (((0.12, 3.2, 2.2), (0.0, 5.55, 40.9)), ((3.8, 0.12, 2.2), (0.0, 5.54, 40.9)))
-
-
-def _beam(points: Sequence[Sequence[float]], section: tuple[float, float], material: Material) -> Mesh:
-    """A bar of rectangular section along a polyline in a vertical plane (its width across x)."""
-    w, h = section
-    meshes = []
-    for a, b in zip(points[:-1], points[1:], strict=True):
-        across = np.cross((0.0, 1.0, 0.0), np.subtract(b, a))
-        meshes.append(bar([a, b], across / np.linalg.norm(across), w, h, material))
-    return Mesh.concatenate(meshes)
-
-
-def _frame_members(style: Style, name: str, mirror_z: float | None = None) -> list[Piece]:
-    """The forward frame's members; with ``mirror_z`` the same members reflected to z' = mirror_z - z (the aft frame, which
-    the reference builds as the forward one's mirror image about the drum frame's middle), their neck ends carried on to
-    the first cylinder's dome brackets (``AFT_FRAME_END_Z``), where the reference's aft members land."""
-    hull = style.material("hull")
-
-    def mirrored(z: float) -> float:
-        return AFT_FRAME_END_Z if z < NECK_END_Z else mirror_z - z
-
-    def at(points: Sequence[Sequence[float]]) -> list[tuple[float, float, float]]:
-        out = [(float(x), float(y), float(z) if mirror_z is None else mirrored(float(z))) for x, y, z in points]
-        return out if mirror_z is None else out[::-1]
-
-    a, b, r = FWD_TUBE
-    upper = [tube(*at([a, b]), r, hull), _beam(at(FWD_UPPER_BEAM), BEAM_SECTION, hull)]
-    for branch in FWD_UPPER_BRANCHES:
-        upper.append(_beam(at([FWD_UPPER_BEAM[1], *branch]), BEAM_SECTION, hull))
-    upper.append(_beam(at([FWD_CENTRE_BEAM[1], *FWD_CENTRE_BRANCH]), BEAM_SECTION, hull))
-    centre = [_beam(at(FWD_CENTRE_BEAM), BEAM_SECTION, hull), _beam(at(FWD_LOWER_BAR), LOWER_BAR_SECTION, hull)]
-    pts = np.array(at([a, b, *FWD_UPPER_BEAM, *(q for br in FWD_UPPER_BRANCHES for q in br), *FWD_CENTRE_BEAM, *FWD_LOWER_BAR]))
-    lo, hi = pts.min(axis=0) - 0.6, pts.max(axis=0) + 0.6
-    lo[0] = -hi[0]
-    hit = Collision("box", 0.5 * (lo + hi), size=hi - lo)
-    return [
-        _piece(f"{name}_centre", Mesh.concatenate(centre), mass_kg=20_000.0, collision=[hit]),
-        _piece(f"{name}_upper", Mesh.concatenate(upper), side=RIGHT, mass_kg=25_000.0),
-    ]
-
-
-def forward_frame(style: Style) -> list[Piece]:
-    """From the neck's end to the drum frame, member by member, with the plates and boxes ahead of the top drum."""
-    hull = style.material("hull")
-    pieces = _frame_members(style, "frame_fwd")
-    size, centre_pt = CROSS_PLATE
-    plates = [box(size, hull, center=centre_pt)] + [box(sz, hull, center=c) for sz, c in DRUM_CROSS]
-    pieces.append(_piece("cross_plate", Mesh.concatenate(plates), box_solid(size, centre_pt), mass_kg=4_000.0))
-    pieces += side_boxes(style, 0, "fwd")
-    return pieces
-
-
-def side_boxes(style: Style, k: int, name: str) -> list[Piece]:
-    """The box and upright plate beside the top drum on the right, ahead of the drum frame (``k`` 0) or behind it (1)."""
-    hull = style.material("hull")
-    (bw, bh), (bx, by) = SIDE_BOX
-    (pw, ph), (px, py) = SIDE_PLATE
-    z0, z1 = SIDE_BOX_Z[k]
-    q0, q1 = SIDE_PLATE_Z[k]
-    meshes = [box((bw, bh, z1 - z0), hull, center=(bx, by, 0.5 * (z0 + z1))), box((pw, ph, q1 - q0), hull, center=(px, py, 0.5 * (q0 + q1)))]
-    solid = box_solid((bw, bh, z1 - z0), (bx, by, 0.5 * (z0 + z1)))
-    lo = np.array([bx - 0.5 * bw, py - 0.5 * ph, min(z0, q0)])
-    hi = np.array([px + 0.5 * pw, by + 0.5 * bh, max(z1, q1)])
-    hit = Collision("box", 0.5 * (lo + hi), size=hi - lo)
-    return [_piece(f"side_box_{name}", Mesh.concatenate(meshes), solid, side=RIGHT, mass_kg=6_000.0, collision=[hit])]
-
-
-AFT_FRAME_END_Z = 61.3  # inside the first dome's bracket ring (z 61.05 on): the aft members' landing
-FRAME_MIRROR_Z = 92.1  # the plane the reference reflects its frames in (branches, posts, lower bar): about the drum frame's middle
-
-
-def aft_frame(style: Style) -> list[Piece]:
-    """From the drum frame's back to the first cylinder's front dome: the forward frame's mirror image, with the boxes
-    behind the top drum."""
-    return _frame_members(style, "frame_aft", FRAME_MIRROR_Z) + side_boxes(style, 1, "aft")
-
-
-# --- drum frame -------------------------------------------------------------------------------------------------------
-def _drum(radius: float, length: float, style: Style) -> tuple[Mesh, Solid]:
-    """A drum along z from 0 to ``length`` whose end faces are RCS clusters."""
-    hull, rcs = style.material("hull"), style.material("rcs")
-    c = 0.2 * radius
-    profile = [(0.0, 0.0), (0.0, radius - c), (c, radius), (length - c, radius), (length, radius - c), (length, 0.0)]
-    mesh = lathe(profile, 32, [rcs, hull, hull, hull, rcs], creases={1, 2, 3, 4})
-    return mesh, lathe_solid([(0.0, radius - c), (c, radius), (length - c, radius), (length, radius - c)])
-
-
-DRUM_POSTS_Z = (43.9, 48.25)  # the frames round the drums, where the reference's sections have them (1.0 m thick)
-DRUM_POST_THICKNESS = 1.0
-DRUM_POST_WIDTH = 3.2  # the upright plate from the truss drum to the top drum
-SPOKE = ((1.0, -5.4), (8.6, -10.2), 1.4)  # from, to (x, y), width: the band from the truss drum to each lower drum
-
-
-def drum_frame(style: Style) -> list[Piece]:
-    """Three drums round the truss (one on top, two low and outboard) and a larger drum on the truss, held by frames."""
-    z0, z1 = DRUM_FRAME_Z
-    length = z1 - z0
-    hull = style.material("hull")
-    pieces = []
-    for name, (x, y), radius, side in (
-        ("drum_top", TOP_DRUM, DRUM_RADIUS, CENTRE),
-        ("drum_low", LOWER_DRUM, DRUM_RADIUS, RIGHT),
-        ("drum_truss", TRUSS_DRUM, TRUSS_DRUM_RADIUS, CENTRE),
-    ):
-        mesh, solid = _drum(radius, length, style)
-        pieces.append(_piece(name, mesh.translated((x, y, z0)), solid.translated((x, y, z0)), side=side, mass_kg=60_000.0))
-    posts, spokes = [], []
-    (sx0, sy0), (sx1, sy1), sw = SPOKE
-    t = DRUM_POST_THICKNESS
-    for z in DRUM_POSTS_Z:
-        posts.append(box((DRUM_POST_WIDTH, TOP_DRUM[1] - TRUSS_DRUM[1], t), hull, center=(0.0, 0.5 * (TOP_DRUM[1] + TRUSS_DRUM[1]), z)))
-        spokes.append(bar([(sx0, sy0, z), (sx1, sy1, z)], (0.0, 0.0, 1.0), t, sw, hull))
-    pieces.append(_piece("drum_posts", Mesh.concatenate(posts), mass_kg=12_000.0))
-    # The truss drum's narrower necks reach out to meet the lower bars, ahead of the drum and (mirrored) behind it.
-    necks = []
-    for a, b in ((41.1, z0 + 0.4), (z1 - 0.4, FRAME_MIRROR_Z - 41.1)):
-        necks.append(lathe([(a, 0.0), (a, TRUSS_DRUM_NECK_R), (b, TRUSS_DRUM_NECK_R), (b, 0.0)], 20, hull, creases={1, 2}))
-    pieces.append(_piece("drum_truss_neck", Mesh.concatenate(necks).translated((TRUSS_DRUM[0], TRUSS_DRUM[1], 0.0)), mass_kg=3_000.0))
-    pieces.append(_piece("drum_spokes", Mesh.concatenate(spokes), side=RIGHT, mass_kg=12_000.0))
-    lo_y = LOWER_DRUM[1] - DRUM_RADIUS
-    hi_y = TOP_DRUM[1] + DRUM_RADIUS
-    width = 2.0 * (LOWER_DRUM[0] + DRUM_RADIUS)
-    hit = Collision("box", (0.0, 0.5 * (lo_y + hi_y), 0.5 * (z0 + z1)), size=(width, hi_y - lo_y, length))
-    pieces[2].part.collision.append(hit)
-    return pieces
-
-
-# --- engine section ---------------------------------------------------------------------------------------------------
-def engine_section(style: Style, k: float = 1.0) -> list[Piece]:
-    """22.6 m from the collar's front (z = 0): a 9.6 m collar, four propellant tanks round a central one, U-shaped feed
-    pipes to the throat and a bell with a 6.3 m exit on the axis. ``k`` scales all of it (the Saturn 3's slim engine,
-    Q20); masses scale with the volume."""
-    if k <= 0.0:
-        raise ValueError("the engine's scale must be positive")
-    hull, dark = style.material("hull"), style.material("hull_dark")
-    R, L, length = k * COLLAR_RADIUS, k * COLLAR_LENGTH, k * ENGINE_LENGTH
-    m = k**3
-    collar_profile = [(0.0, 0.0), (0.0, R - 0.5 * k), (0.4 * k, R), (L - 0.4 * k, R), (L, R - 0.4 * k), (L, 0.0)]
-    collar = lathe(collar_profile, _SECTION_STEPS, [dark, hull, hull, hull, dark], creases={1, 2, 3, 4})
-    hit = Collision("capsule", (0.0, 0.0, 0.5 * length), radius=R, height=length)
-    pieces = [_piece("engine_collar", collar, lathe_solid(collar_profile[1:-1]), mass_kg=300_000.0 * m, collision=[hit])]
-
-    def capsule_tank(radius: float, z0: float, z1: float) -> tuple[Mesh, Solid]:
-        radius, z0, z1 = k * radius, k * z0, k * z1
-        steps = 5
-        front = [(z0 + radius * 0.6 * (1.0 - math.sin(a)), radius * math.cos(a)) for a in np.linspace(0.5 * math.pi, 0.0, steps)]
-        back = [(z1 - radius * 0.6 * (1.0 - math.sin(a)), radius * math.cos(a)) for a in np.linspace(0.0, 0.5 * math.pi, steps)]
-        profile = [(z0, 0.0)] + front[1:] + back[:-1] + [(z1, 0.0)]
-        return lathe(profile, 32, hull), lathe_solid(profile)
-
-    core, core_solid = capsule_tank(2.55, 1.7, 14.63)
-    pieces.append(_piece("engine_core_tank", core, core_solid, mass_kg=200_000.0 * m))
-    tank, tank_solid = capsule_tank(1.9, 6.2, 13.4)
-    for name, (x, y), side in (("engine_tank_side", (3.0, 0.0), RIGHT), ("engine_tank_top", (0.0, 3.0), CENTRE), ("engine_tank_bottom", (0.0, -3.0), CENTRE)):
-        at = (k * x, k * y, 0.0)
-        pieces.append(_piece(name, tank.translated(at), tank_solid.translated(at), side=side, mass_kg=60_000.0 * m))
-    # U-shaped pipes in each tank's radial plane: aft out of the tank, over and back into the throat.
-    for name, direction, side in (("engine_pipe_side", (1.0, 0.0), RIGHT), ("engine_pipe_top", (0.0, 1.0), CENTRE), ("engine_pipe_bottom", (0.0, -1.0), CENTRE)):
-        d = np.array([*direction, 0.0])
-        rho_z = [(3.1, 12.9), (3.1, 15.4), (2.85, 16.2), (2.3, 16.55), (1.65, 16.35)]
-        path = [k * (d * rho + (0.0, 0.0, z)) for rho, z in rho_z]
-        width_axis = (-direction[1], direction[0], 0.0)
-        pieces.append(_piece(name, bar(path, width_axis, 0.9 * k, 0.9 * k, dark), side=side, mass_kg=5_000.0 * m))
-    throat_profile = [(14.0 * k, 0.0), (14.0 * k, 2.2 * k), (16.25 * k, 2.2 * k), (16.25 * k, 0.0)]
-    throat = lathe(throat_profile, 40, dark, creases={1, 2})
-    pieces.append(_piece("engine_throat", throat, lathe_solid(throat_profile[1:-1]), mass_kg=40_000.0 * m))
-    bell_spec = replace(BELL, throat_r=k * BELL.throat_r, exit_r=k * BELL.exit_r, length=k * BELL.length, wall=k * BELL.wall)
-    bell = nozzle(bell_spec, style).translated((0.0, 0.0, length - bell_spec.length))
-    pieces.append(_piece("engine_bell", bell.mesh, mass_kg=80_000.0 * m))
-    return pieces
 
 
 def truss_end_plate(style: Style, z: float) -> Piece:

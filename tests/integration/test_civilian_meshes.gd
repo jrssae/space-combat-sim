@@ -103,7 +103,7 @@ func test_the_texture_detail_setting_picks_each_hulls_texture_set() -> void:
 			continue
 		var surface: Dictionary = surfaces[0]
 		var low: Dictionary = (surface.get("detail", {}) as Dictionary).get("low", {})
-		# A cruiser-class hull's low set is a mip level down (Q38; the Bokmai, M10-T97), so it carries its own glow map too.
+		# A cruiser-class hull's low set is a mip level down (Q38: the Saturns, Q129; the Bokmai, M10-T97), so it carries its own glow map too.
 		var budget: Dictionary = MeshAssets.read_manifest(asset_id).get("budget", {})
 		var smaller: bool = String(budget.get("class", "")) == "cruiser"
 		var keys: Array[String] = MeshAssets.MAP_KEYS if smaller else MeshAssets.DETAIL_KEYS
