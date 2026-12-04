@@ -152,9 +152,17 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
 **Rules:**
 - **One region at a time, self-scored before the next.** Why: a build scored only at review waits a full build, render and
   review cycle for every check.
-- **Stay in the class budget** (`tools/procgen/core/budgets.py`, `CLASS_BUDGETS`). LOD0 counts the drawn mesh only; break-up
-  chunks are excluded. Over budget, paint the finest detail first and keep big structure as geometry. Why: the maintainer's
+- **Stay in the class budget** (`tools/procgen/core/budgets.py`, `CLASS_BUDGETS`): a capital may draw **100 000** triangles
+  (the maintainer, 2026-12-04; this replaces the Omega's old 90 000 bar). LOD0 counts the drawn mesh only; break-up
+  chunks are excluded. **Ask the maintainer for more** when the hull needs it and say why: organic hulls (the Vorlons', the
+  Shadows') are likely, since their skins are curved everywhere. Why: the GPU test behind the budgets drew twice their
+  triangles in under 3 ms (`docs/assets-capital.md`, "Class budgets"); texture memory binds first. Over budget, paint the finest detail first and keep big structure as geometry. Why: the maintainer's
   rule (the drum's cross-bracing went first on the Omega).
+- **Spend triangles where curvature shows.** Dishes, domes, drums, cylinders, rims and round silhouette edges get enough
+  sides to read round at the closest view the hull is seen from (a 40-sided dish, smooth-shaded, not a 12-sided measured
+  one); flat panels, boxes and plates stay lean. A reduction pass takes triangles from flat and hidden faces first, never
+  from a curve the eye reads. Why: the section scores measure outline, not smoothness: the Saturns' 12-sided dish passed
+  every score and looked worse than the old round one (M10-T97, 2026-12-04).
 - **Shape only what a box cannot pass for.** A piece is shaped when its solid box fails the fill check (section 7); a piece
   whose box passes stays a box, or is trimmed to its panels, and is judged by eye (Q105). Why: shaping everything did not fit
   the budget.

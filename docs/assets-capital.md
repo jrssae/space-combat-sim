@@ -568,7 +568,8 @@ block 2.
 | Build | 326.6 s for the whole asset (far meshes and break-up chunks included: 145 272 triangles written) |
 | Mass (informational) | from the skin's area at 260 kg/m2; the `ShipSpec` keeps 1.05e9 kg |
 
-**Budget rules (the maintainer, M10-T68, for every hull).** The 90 000-triangle LOD0 bar counts the drawn mesh only (hull, drum,
+**Budget rules (the maintainer, M10-T68, for every hull).** The LOD0 bar, 90 000 triangles until 2026-12-04 and now the
+capital row's 100 000 (`omega_fixture.DRAWN_BUDGET` follows when the Omega is next rebuilt), counts the drawn mesh only (hull, drum,
 bay hall); the break-up chunks, drawn only when a ship breaks up, do not count (`omega_fixture.DRAWN_BUDGET`). If the drawn mesh
 would pass it, the drum's cross-bracing is the first thing to paint (normal-mapped) instead of model. Painting detail on instead
 of modelling it is always open for the finer detail (small greebles, panel-scale relief), never for the big structural features

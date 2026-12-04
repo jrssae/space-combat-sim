@@ -460,7 +460,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T65 | E | Subsystems targeted by kind: the nearest still-active part of a weapons, engines or bays kind, no single-part picks (Q60); and Q72's damage rules: only the part hit takes the damage (a subsystem the full, the hull half), plain hull hits are hull damage, a lost section's hits go to the hull, the reactor at 0 % explodes, the bridge at 0 % or the hull below 10 % makes a hulk with no power (lights, weapons, launches and docking off), Vorlon and Shadow ships explode instead; capitals and stations, Babylon 5 included | T18 | Opus | in progress |
 | T66 | A | Fidelity checks: slice sweeps, front-face depth maps, STL against STL and screenshot sheets (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
 | T67 | A | Nova bow face from T66 (the Omega's moves to T68): each generator kept separate (Q62), the open-frame bow, the octagonal launch bay in place of the red square, face slice gates >= 0.90 and a depth-diff limit, the Omega's hull-letter placement on the Nova (Q61, Q62) | T66 | Fable | in progress |
-| T68 | A | Omega rebuilt on the new 4-part kit (Q63). **First, a model review (maintainer 2026-11-25):** compare the Omega STLs we have (the 4-part kit `EA Omega head_x1.stl`, `middle_x1`, `rear_x1`, `outerrotate_x2`, and `EA Omega (lacking detail).stl`) with the Agamemnon model (an Omega-class destroyer; its author and source to be recorded) in `references/Agamemnon_B5_FBX/`: `Agamemnon.fbx` and `Textures/` (grey, purple and red base colours, hull-plate bump, scratch patterns, warning stripes; `Agamemnon_B5_FBX.zip` is the original download; never committed, never shipped, `DISCLAIMER.md`): its licence and terms, top, side and front silhouette IoU and L/W/H at the same length, per-part sections with `tools/refview` (bow, launch bay, drum, spine, engines), detail the STLs lack, what its textures show of the paint and markings; a short report with a recommendation (build from the kit as planned, use the model as a second reference, or build from the model); the build reference changes only with the maintainer's OK. Then: assemble the kit into one reference, sheet to the maintainer, re-measure (silhouettes, sections, T66 sweeps and bow depth map), open-frame bow and octagonal bay (Q62), the drum in the kit's pose | T66 | Fable | done |
+| T68 | A | Omega rebuilt on the new 4-part kit (Q63). **First, a model review (maintainer 2026-11-25):** compare the Omega STLs we have (the 4-part kit `EA Omega head_x1.stl`, `middle_x1`, `rear_x1`, `outerrotate_x2`, and `EA Omega (lacking detail).stl`) with the Agamemnon model (an Omega-class destroyer; its author and source to be recorded) in `references/Agamemnon_B5_FBX/`: `Agamemnon.fbx` and `Textures/` (grey, purple and red base colours, hull-plate bump, scratch patterns, warning stripes; `Agamemnon_B5_FBX.zip` is the original download; never committed, never shipped, `DISCLAIMER.md`): its licence and terms, top, side and front silhouette IoU and L/W/H at the same length, per-part sections with `tools/refview` (bow, launch bay, drum, spine, engines), detail the STLs lack, what its textures show of the paint and markings; a short report with a recommendation (build from the kit as planned, use the model as a second reference, or build from the model); the build reference changes only with the maintainer's OK. Then: assemble the kit into one reference, sheet to the maintainer, re-measure (silhouettes, sections, T66 sweeps and bow depth map), open-frame bow and octagonal bay (Q62), the drum in the kit's pose | T66 | Fable | in progress |
 | T69 | F | Re-size the small EA craft (Q65): `ea_construction_tender` to 8 m, `ea_atmo_shuttle` (Kestrel) to 29 m, `ea_shuttle` (crew shuttle) to 38 m; check each STL's proportions still hold (90 % rule at the new length), ShipSpecs (mass, thrust, hull points by size), hardpoints, collision, the docks and bays that hold them, the ship line-up spacing, docs/assets-capital.md and the catalogue page | T55, T57 | Sonnet | done |
 | T70 | E | Clearance: the resized EA craft through B5's main docking bay (crew shuttle, Kestrel, tender) | T69 | Sonnet | done |
 | T71 | F | Re-size the Panama (Q66): `ea_panama` scaled uniformly to 20 m tall (about 124 x 31 x 20 m, scale 0.69), as T69 did for the small craft: the 90 % rule at the new size, ShipSpec (mass, thrust, hull points), hardpoints, collision and chunks, its docks and routes (B5's bay, civilian traffic), the line-up, docs and the catalogue page | T69 | Opus | done |
@@ -505,7 +505,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T20 | F | not needed: dropped (M8-T27, not from the show) | - | - | not needed |
 | T21 | F | EA Omega-class destroyer | T19, T62 | Fable | done |
 | T22 | F | EA Hyperion-class heavy cruiser | T19, T62 | Fable | in progress |
-| T23 | F | EA Nova-class dreadnought | T19, T62 | Fable | done |
+| T23 | F | EA Nova-class dreadnought | T19, T62 | Fable | in progress |
 | T24 | F | EA Warlock-class destroyer | T19, T62 | Fable | not started |
 | T25 | F | Narn G'Quan-class heavy cruiser | T19, T62 | Fable | not started |
 | T26 | F | Centauri Vorchan-class warship | T19, T62 | Fable | not started |
@@ -1042,6 +1042,10 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
     `test_the_bay_hall_is_clear_closed_and_as_deep_as_the_agamemnons` checks the sliced and whole builds, and the cut-plan
     test's flicker scans now take the interior layer too.
   - Shots, before and after, from inside the bay: `references/screenshots/M10-T68 Omega review/bay/`.
+- **Reopened (2026-12-04, the maintainer): triangles where curvature shows.** The capital recipe now spends triangles where
+  curvature shows (dishes, domes, drums, rims, round silhouette edges) and keeps flat panels lean, with 100 000 drawn triangles
+  for a capital (`docs/howto-capital-ship.md`, section 5). This hull is reviewed against that rule: faceted round parts are
+  rounded, within its class row or a raise the maintainer approves. Shape scores must not drop.
 
 ### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
 
@@ -2240,6 +2244,10 @@ On top of it:
   section and test taken from the V5c goes (`parts/ea_hyperion.py`, `parts/ea_hyperion_fidelity.py`,
   `tests/test_ea_hyperion.py`, `tools/refview/fidelity.py`, `docs/assets-capital.md`). Design questions go to the
   maintainer before the build starts.
+- **Reopened (2026-12-04, the maintainer): triangles where curvature shows.** The capital recipe now spends triangles where
+  curvature shows (dishes, domes, drums, rims, round silhouette edges) and keeps flat panels lean, with 100 000 drawn triangles
+  for a capital (`docs/howto-capital-ship.md`, section 5). The Nova (T23) and the Hyperion (T22) are is reviewed against that rule: faceted round parts are
+  rounded, within its class row or a raise the maintainer approves. Shape scores must not drop.
 - **Faction fighters (T38 to T42):** the fighter pipeline (the generator as `raider_fighter`, not the capital framework),
   with T06's parts where organic; its `ShipSpec`, thruster layout, guns per T03, a pilot profile, break-up chunks. Done
   when a seeded fight against Starfuries also runs headless; its carriers launch it in T17.
