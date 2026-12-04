@@ -3800,6 +3800,23 @@ On top of it:
   cargo visit, the gate run (head-on, and with the nose 87 degrees off the gate) and the approach to a liner's collar, each on the
   default view. Open: the docking bay's approach and departure are filmed end to end by their shots and a skip jumps the visit
   ahead, so free look shows there only in tests (shots stopped); a setting to turn the shots off would open those stretches.
+- **Q135 (2026-12-04, awaiting the maintainer): shots only on the final run.** The docking bay's shots start as the ship takes the
+  lane (`DockingDirector._lane_shots`, from APPROACH to LANE; pushed off the lane they stop again), so the autopilot's jog to it is
+  the free look aimed at the mouth; the `approach` takes are gone from `data/station/docking_shots.json`. The departure (Q124, the
+  hull-by-hull docking-bay launch too) is filmed from the undock until the stern is out of the mouth (`undock`, `exit`), then,
+  once the take on screen has had its second (`ShotSequencer.take_held`), the free look aimed out along the lane until the
+  hand-over; the `away` takes are gone. The gate's run-in takes start once the run-in has the ship on its straight final run
+  (`GateAutopilot.on_final_run`: within 150 m of the axis, heading in, nose within 30 degrees, turning slower than 0.1 rad/s; the
+  run-in flies its nose on the burn, so a ship sliding back onto the axis holds its nose up to about 25 degrees off), cut from a
+  fresh prediction (`gate.shot_eta_s`); a run that never straightens gets them 3.5 s out. No gate take was dropped: none played
+  during the line-up before either (they began at the run-in), and all three approach takes frame a straight run. The cut from
+  the free look into the first shot is a pilot-camera cut (exempt from the new-angle rule); skips, the void rule and the
+  new-angle rule between shots hold. Tests: `test_shot_sequencer` (pools, `take_held`, stand-in lanes without the dropped stages),
+  `test_no_camera_in_void`, `test_docking` (no shot on the jog, the first a lane take; Start skips once the lane's shots play),
+  `test_launch_by_hull` (shots end at the mouth, free look to the hand-over), `test_autopilot_camera_legs` (the jog and the way
+  out unskipped; the gate's shots wait for the final run from 500 m off the axis), `test_jumpgate_in_play` (no shot in the
+  line-up, the first with the nose on the axis), `test_gate_jump_at_speed` (the mouth takes on the shots' own prediction),
+  `test_gate_jump_request` (`on_final_run`). Real-renderer drive in `references/screenshots/M10-T110 autopilot camera/q135/`.
 
 ### M10-T111 The sheen layer on small craft
 

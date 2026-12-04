@@ -96,6 +96,11 @@ func is_running() -> bool:
 	return _running
 
 
+## Whether the take on screen has had its second (a feature take its 2.5 s), so a cut away from it now never flashes it by.
+func take_held() -> bool:
+	return not _running or played.is_empty() or clock_s - _take_at >= _least_hold_s()
+
+
 ## The stage on screen.
 func stage() -> StringName:
 	return _stage
