@@ -83,9 +83,11 @@ Serpent (Q112), and the Omega's fighter count came up mid-build.
   `references/` is never committed. Why: hand-built shapes never reached the reference's detail.
 - **Licence first.** The tables and the hull built from them keep the reference's licence (Q118): the measure script writes
   a top-level `"_licence"` key into every table, and the table gets its row in `docs/third-party.md` ("Reference-derived
-  data") in the same commit. Fighter recipe, section 2 step 2, has the details.
-- **Confirm the maker and the licence variant with the maintainer.** Why: the Agamemnon was first credited to the wrong
-  author, and its Creative Commons variant is still open (Q118); an open variant stays marked open in `docs/third-party.md`.
+  data") in the same commit, and the model's link leaves README's "Reference Sources" list (maintainer, 2026-12-04). Fighter
+  recipe, section 2 step 2, has the details.
+- **Confirm the maker, the source link and the licence variant with the maintainer.** Why: the Agamemnon was first credited
+  to the wrong author and its licence stayed open for days (Q118: CC0), and the Omega kit was credited to the wrong
+  Thingiverse thing (4225115, really 4267322); an open item stays marked open in `docs/third-party.md`.
 - **The fidelity checks need `references/`.** A `--staged` scratch copy has none, so run them in the main tree too.
 
 ## 3. Look sheet before the build

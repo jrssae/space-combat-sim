@@ -5,6 +5,8 @@ I am still disappointed I never got to play the Bablyon 5 game created by Sierra
 The following projects were used for inspiration. All assets were generated from scratch but compared against screenshots from the show, STL models, and other fan art. This project wouldn't have been possible without these creators' work.  
 
 Reference Sources:  
+
+Where each model came from: every ship, station or liner built from a specific reference model is credited in [docs/third-party.md](docs/third-party.md) ("Reference-derived data"), with its author, link and licence, and its link is removed from the list below. The list keeps the general references and the models not yet matched to a ship.  
    
  https://babylon5.fandom.com/  
    
@@ -88,8 +90,6 @@ Reference Sources:
    
  https://www.thingiverse.com/thing:3784126  
    
- https://www.thingiverse.com/thing:4238760  
-   
  https://www.thingiverse.com/thing:4354480  
    
  https://www.thingiverse.com/thing:4134929  
@@ -109,7 +109,5 @@ Reference Sources:
  https://www.thingiverse.com/thing:4394171  
    
  https://www.thingiverse.com/thing:4394203  
-   
- https://www.thingiverse.com/thing:4225115  
    
  https://www.thingiverse.com/thing:6820713  

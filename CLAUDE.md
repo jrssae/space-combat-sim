@@ -79,7 +79,9 @@ been planned were taken for done.
 - Never use an agent on Max effort level. 
 - Do not commit `assets/generated/`, `.tools/`, `.godot/`, `references/` or `reports/` (already in `.gitignore`).
 - Do not edit `README.md`, `LICENSE`, `DISCLAIMER.md` (owned by the maintainer) or files under `addons/gut/` and `addons/lens_effects/`
-  (vendored upstream code; see `docs/third-party.md`).
+  (vendored upstream code; see `docs/third-party.md`). One exception (maintainer, 2026-12-04): when a ship's reference model gets
+  its own row in `docs/third-party.md` ("Reference-derived data"), remove that model's link from README's "Reference Sources"
+  list in the same commit; the list keeps only general references and models not yet matched to a ship.
 - Two languages, split by cost. Per-tick work that scales with entity count (flight, brains and perception,
   contacts, hit sweeps, weapons, the low-attention tier, anything run per ship, bolt or missile every tick) goes
   in the native core: Rust with gdext under `native/`, engine-free kernels inside the guard test

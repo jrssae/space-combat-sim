@@ -68,7 +68,7 @@ reversed Sky Serpent (Q112).
    silhouette: measure its shells into a table (`tools/refview/sky_serpent_measure.py` writes `tools/procgen/parts/sky_serpent_data.json`;
    `tools/procgen/parts/sky_serpent.py` lofts it). The table is not GPL: it keeps the STL's licence (Q118), so its measure script writes
    a top-level `"_licence"` key into it (`LICENCE` in the script; loaders read their keys by name and ignore it), and the table gets its
-   row in `docs/third-party.md` ("Reference-derived data": reference file, maker, source link, licence, what is taken) in the same commit. A thin flat shell is read along its chord
+   row in `docs/third-party.md` ("Reference-derived data": reference file, maker, source link, licence, what is taken) in the same commit, and the model's link leaves README's "Reference Sources" list (maintainer, 2026-12-04). A thin flat shell is read along its chord
    (axis `"xf"`), and `tools/refview/piece_fill.py` checks every shell of the STL, one by one, against the build (T97's Flyer). **Then thin it** (T94, `lean` in
    `tools/procgen/parts/sky_serpent.py`): build the mesh from the stations and ring points the rest cannot stand in for within
    about 1 cm (a station its neighbours predict, a ring point on a flat side), looser on small parts (fin, collars, keel), tighter
