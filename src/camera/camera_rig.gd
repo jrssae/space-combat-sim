@@ -14,6 +14,9 @@ extends Node3D
 ##   so a rebase mid-shot moves nothing on screen. The shot's clock runs on physics ticks; at its end, or on `stop_shot`, the
 ##   rig goes back to the mode it left. While a shot plays, `set_mode` only changes the mode it will go back to.
 ##
+## - Under an autopilot (M10-T110, Q133) `set_autopilot_look` keeps free look on with no button held (`AutopilotLook`): the view
+##   rests on the autopilot's destination until the pilot turns it. A shot or a change of view puts it back on the destination.
+##
 ## - Every cut is logged in `cuts` (`CutLog`, M10-T100) with the views either side, so a test or a capture can check that no cut
 ##   lands on nearly the same angle (`CutAngle`); `camera.cut_frames <dir>` saves the frames either side of each.
 ##
@@ -53,6 +56,8 @@ var mode: Mode:
 var _mode: Mode = Mode.CHASE
 ## Free look (`CameraLook`): the goal updated each physics tick, and the angles actually shown, eased toward it every frame.
 var _look: CameraLook = CameraLook.new()
+## Free look under an autopilot (M10-T110).
+var autopilot_look: AutopilotLook = AutopilotLook.new()
 var _shown_yaw: float = 0.0
 var _shown_pitch: float = 0.0
 var _target: Node3D = null
@@ -121,6 +126,8 @@ func _ready() -> void:
 				"doc": "The last camera cut: from, to, how far it turned and moved the view"},
 		&"cut_frames": {"get": func() -> String: return cut_frames, "set": func(value: Variant) -> void: cut_frames = str(value),
 				"type": TYPE_STRING, "doc": "Save the frames either side of each cut in this folder (\"\" for none), for review sheets"},
+		&"autopilot_look": {"get": func() -> String: return autopilot_look.state_name(),
+				"doc": "Free look under an autopilot (M10-T110): off, default (the view on the autopilot's destination) or free (where the pilot turned it)"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"camera",
 			"Switch to the cockpit or chase camera; with no argument, toggle",
@@ -200,9 +207,22 @@ func setup(target: Node3D, cockpit_anchor: Node3D, chase_offset_local: Vector3, 
 ## stick (absolute, x right, y up) or the mouse travel (pixels, x right, y up) and the ship does not; released, it eases back
 ## to centre. In the cockpit the pilot turns their head; in the chase view the camera pans around the ship.
 func set_look(dt: float, active: bool, stick: Vector2, mouse_px: Vector2) -> void:
+	autopilot_look.end()
 	if _look_held or _shot != null or _backdrop != null:
 		return
 	_look.step(dt, active, stick, mouse_px, float(Settings.get_value(&"mouse_look_deg_per_px")))
+
+
+## Free look while an autopilot flies the ship (M10-T110), called once per physics tick in place of `set_look`: the stick and the
+## mouse turn the view with no button held; untouched, or after `reset`, the view turns toward `destination` (a world point): in
+## the chase view the camera swings round the ship to look past it, in the cockpit the head turns, within the usual limits.
+func set_autopilot_look(dt: float, destination: Vector3, stick: Vector2, mouse_px: Vector2, reset: bool) -> void:
+	if _look_held or _shot != null or _backdrop != null or not _has_target():
+		return
+	var ship: Transform3D = _target.global_transform
+	var eye: Vector3 = cockpit_pivot.global_position if _mode == Mode.COCKPIT else ship.origin
+	var aim: Variant = AutopilotLook.aim_of(ship.basis.orthonormalized().inverse() * (destination - eye))
+	autopilot_look.step(_look, dt, aim, stick, mouse_px, float(Settings.get_value(&"mouse_look_deg_per_px")), reset)
 
 
 ## The look angles the view is easing toward, degrees (yaw right, pitch up).
@@ -238,6 +258,7 @@ func set_mode(new_mode: Mode) -> void:
 	_mode = new_mode
 	_look.reset()
 	_look.set_mode(_mode == Mode.COCKPIT)
+	autopilot_look.tracking = true  # a new view under an autopilot starts on its destination
 	_shown_yaw = 0.0
 	_shown_pitch = 0.0
 	_apply_mode()

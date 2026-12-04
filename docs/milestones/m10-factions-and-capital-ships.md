@@ -3741,3 +3741,22 @@ On top of it:
 - **Done when:** every listed autopilot leg gives free look with the default view on its destination and the reset on L3/R3 and
   middle mouse/X; GUT tests cover the mode switch, the default aim, the reset and the hand-back; a real-renderer drive in
   `references/screenshots/M10-T110 autopilot camera/`; the maintainer confirms.
+- **Done (2026-12-04, awaiting the maintainer):** one seam, `Main.autopilot_look_point()`: the world point each autopilot host
+  says its leg is bound for (`autopilot_look_point` on `JumpgateHost`, `DockingDirector`, `CargoBayHost`, `LaunchDirector`;
+  `ShipDock.look_point_for`), asked in the order `Main` flies them; non-null means an autopilot flies the ship. Legs: the gate jump
+  (the gate; ahead of the ship once it comes out of the arrival), the docking bay (the mouth on the approach and lane, the airlock
+  inside, out along the lane on the way out, Q124's departure too), docking at a ship (the collar or berth, the ship while mated,
+  out along the lane leaving), the cargo visit (the bay's entry, every stage) and a Cobra-bay launch (straight ahead: the burn has
+  no place to go). `InputAdapter.autopilot_look` sends the stick and the mouse to the camera with no button and turns a fresh
+  press of L3 or R3 (middle mouse or X) into `UiCommand.look_reset`, never `brake`; X's abort hold is untouched.
+  `AutopilotLook` (pure) eases the view onto the destination (4/s, the short way round, clamped to the mode's limits), lets the
+  stick or mouse take it and leave it, and the reset take it back; `CameraRig.set_autopilot_look` aims from the ship (chase) or the
+  head (cockpit), `set_look` on the hand-back ends it and eases to the nose; any mode change (a shot in or out, Y) starts on the
+  destination again, so the cut to the pilot's camera after a shot is today's (CutLog unchanged), then the view swings. Console:
+  `state camera` shows `camera.autopilot_look` (off, default, free). Tests: `test_autopilot_look` (unit), `test_input_adapter`
+  (no-button look, the L3/R3 reset on pad and keys, no brake, a held button no reset), `test_autopilot_camera_rig` (chase and
+  cockpit aim, put, reset, hand-back, view change, shot), `test_autopilot_camera_legs` (main scene: docking bay approach and
+  departure, cargo visit, gate run, ship collar). Real-renderer drive (`references/screenshots/M10-T110 autopilot camera/`): the
+  cargo visit, the gate run (head-on, and with the nose 87 degrees off the gate) and the approach to a liner's collar, each on the
+  default view. Open: the docking bay's approach and departure are filmed end to end by their shots and a skip jumps the visit
+  ahead, so free look shows there only in tests (shots stopped); a setting to turn the shots off would open those stretches.

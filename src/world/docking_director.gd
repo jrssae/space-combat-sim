@@ -551,6 +551,24 @@ func step_player(_delta: float) -> FlightCommand:
 			_capability, roll)
 
 
+## Where the camera looks while the autopilot flies the player (M10-T110, `AutopilotLook`), a world point: the bay's mouth on the
+## way in, the bay's depths inside, the way out ahead on the way out; null while it does not fly the ship.
+func autopilot_look_point() -> Variant:
+	var entry: Dictionary = _player_entry()
+	var s: Station = station()
+	if entry.is_empty() or s == null or plan == null:
+		return null
+	var xform: Transform3D = s.global_transform
+	match (entry["visit"] as DockVisit).state:
+		DockVisit.State.APPROACH, DockVisit.State.LANE:
+			return xform * plan.mouth
+		DockVisit.State.INSIDE:
+			return xform * plan.airlock
+		DockVisit.State.UNDOCK:
+			return xform * (plan.mouth - _axis() * AutopilotLook.AHEAD_M)
+	return null
+
+
 ## Every visit's state, one line.
 func describe() -> String:
 	var parts := PackedStringArray()

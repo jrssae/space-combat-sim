@@ -175,6 +175,21 @@ func visit_of(craft: Ship) -> DockVisit:
 	return entry["visit"] if not entry.is_empty() else null
 
 
+## Where the camera looks while the autopilot flies `craft` (M10-T110, `AutopilotLook`), a world point: its collar or berth on the
+## way in, the ship while mated, out along the lane on the way out; null when it is not visiting.
+func look_point_for(craft: Ship) -> Variant:
+	var entry: Dictionary = _entry_of(craft)
+	if entry.is_empty():
+		return null
+	var mated: Transform3D = ship.global_transform * (entry["mate"] as Transform3D)
+	match (entry["visit"] as DockVisit).state:
+		DockVisit.State.APPROACH, DockVisit.State.LANE:
+			return mated.origin
+		DockVisit.State.LAUNCHING:
+			return mated.origin + (ship.global_basis * ports.outs[int(entry["port"])]).normalized() * AutopilotLook.AHEAD_M
+	return ship.global_position
+
+
 ## The collar `craft` is bound for or mated on, -1 when it is not visiting.
 func port_of(craft: Ship) -> int:
 	var entry: Dictionary = _entry_of(craft)

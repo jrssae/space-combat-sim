@@ -464,6 +464,14 @@ func step_player(delta: float) -> FlightCommand:
 	return burn
 
 
+## Where the camera looks while the launch flies the player (M10-T110, `AutopilotLook`): straight out ahead of the ship, a world
+## point; null while it does not hold the ship.
+func autopilot_look_point() -> Variant:
+	if main == null or not is_instance_valid(main.ship) or (not locks_controls() and _burn_left_s <= 0.0):
+		return null
+	return AutopilotLook.ahead_of(main.ship)
+
+
 ## Ends the launch's camera at once, the launch itself going on (the thrusters cutting, M8-T30; M8-T32's abort): the shot on screen
 ## stops if it is one of this director's, and no more are played for this launch.
 func cut_shots() -> void:

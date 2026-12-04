@@ -443,6 +443,8 @@ X  auto-track (toggle): the nose follows the lead point of the selected target; 
 Y  camera 1st/3rd
 R3  brake (hold): all stop; faces the target if one is selected
 L3  free look (hold): the right stick turns the camera, not the ship; the view stays where it is left until L3 is released
+Under an autopilot (M10-T110): the right stick looks with nothing held, the view resting on the destination; L3 or R3 puts it
+  back there, and neither brakes nor aborts
 Back  reset                       Start  pause
 ```
 
@@ -452,7 +454,13 @@ direction is turning, fed forward so a crossing target is followed without the s
 and drift are untouched; with no target it takes the nearest hostile, and `Main` switches it off when none is left), R3 is the
 brake, L3 is free look (`CameraLook`: cockpit head turn up to 135° / 80°, chase orbit around the ship; the right stick turns the
 view at up to 180°/s and a centred stick holds it (M3-T15; it was an absolute direction), the mouse turns it by its travel; only
-releasing the button eases the view back to centre). The debug overlay is F3
+releasing the button eases the view back to centre). While an autopilot flies the ship (M10-T110, Q133: the docking bay's approach
+and departure, the cargo visit, the gate jump, docking at a ship, a Cobra-bay launch) the right stick and the mouse look with no
+button held (`InputAdapter.autopilot_look`, `AutopilotLook`): the resting view is the autopilot's destination
+(`Main.autopilot_look_point`, each host's `autopilot_look_point`), the chase camera orbiting the ship to look past it and the
+cockpit head turning toward it within 135° / 80°, following as both move; once the pilot turns it the view stays put; a press of
+L3 or R3 (middle mouse or X, `UiCommand.look_reset`) puts it back on the destination and neither brakes nor aborts. Shots play as
+before; a shot or a change of view starts the pilot's camera on the destination again, and the hand-back eases it to the nose. The debug overlay is F3
 only. The mouse flies (its speed, smoothed over a few ticks, is the pitch and yaw rate command; `settings.mouse_full_rate_px_s`),
 mouse 1 fires, mouse 2 is the tap-or-hold target button, the wheel steps through the targets, the middle button is free look.
 The mouse is captured while flying and freed by holding Alt, the console, the pause or a lost window focus
@@ -536,9 +544,9 @@ use for the standard layout; any pad SDL3 recognises, generic XInput clones incl
 | `toggle_running_lights` | D-pad `JOY_BUTTON_DPAD_LEFT` (13) | 5 | edge (M3-T27) | - | - |
 | `subsystem_next` | none: a long press (0.5 s, repeating) of `autotrack` (X) steps it, `HoldInteract.cycled` | 9 | edge (M10-T18: the targeted capital's next subsystem, the whole ship after the last) | - | - |
 | `comms_menu` | D-pad `JOY_BUTTON_DPAD_RIGHT` (14) | F | edge (opens the comms menu, M5-T07; while it is open the same press closes it, M5-T46) | - | - |
-| `brake` | R3 `JOY_BUTTON_RIGHT_STICK` (8) | X | hold | - | - |
+| `brake` | R3 `JOY_BUTTON_RIGHT_STICK` (8) | X | hold; under an autopilot a press puts the view back on its destination instead (M10-T110) | - | - |
 | `autotrack` | X `JOY_BUTTON_X` (2) | Tab, mouse 4 | edge (toggles auto-track; `InputAdapter.autotrack_on`); on a target that offers an interaction, tap (on release, under `target_hold_s`) or hold `interact_hold_s` (M7-T27, `HoldInteract`), the same on every binding; the HUD prompt names them all | - | - |
-| `camera_look` | L3 `JOY_BUTTON_LEFT_STICK` (7) | mouse 3 (middle) | hold | - | - |
+| `camera_look` | L3 `JOY_BUTTON_LEFT_STICK` (7) | mouse 3 (middle) | hold; under an autopilot free look needs no hold and a press puts the view back on its destination (M10-T110) | - | - |
 | `toggle_camera` | Y `JOY_BUTTON_Y` (3) | G | edge | - | - |
 | `reset_ship` | Back `JOY_BUTTON_BACK` (4) | Backspace | edge | - | - |
 | `pause` | Start `JOY_BUTTON_START` (6) | Esc | edge | - | - |

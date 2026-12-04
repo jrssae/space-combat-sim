@@ -228,6 +228,15 @@ func step_player(_delta: float) -> FlightCommand:
 			xform.basis.y, DockingPlan.FREIGHTER_CRUISE_MPS, _capability)
 
 
+## Where the camera looks while the autopilot flies the player (M10-T110, `AutopilotLook`): the cargo bay's mouth, a world point;
+## null with no visit.
+func autopilot_look_point() -> Variant:
+	var s: Station = station()
+	if visit == null or s == null:
+		return null
+	return s.global_transform * (s.hardpoints.cargo_bay["cargo_bay_entry"] as Vector3)
+
+
 ## The HUD's status line while a visit runs (its stage, the pods' progress and time left; above the abort's prompt); "" for none.
 func visit_line() -> String:
 	return status_text(visit) if visit != null else ""

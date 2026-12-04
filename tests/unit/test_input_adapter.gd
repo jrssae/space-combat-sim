@@ -458,6 +458,46 @@ func test_the_mouse_does_not_turn_the_ship_while_looking() -> void:
 	assert_eq(cmd.flight.rot, Vector3.ZERO)
 
 
+func test_under_an_autopilot_the_stick_and_mouse_look_with_no_button_held() -> void:
+	adapter.stick_deadzone = 0.0
+	adapter.autopilot_look = true  # M10-T110
+	source.hold(InputAdapter.YAW_RIGHT, 1.0)
+	source.push_mouse(Vector2(20.0, 0.0))
+	var cmd: PilotCommand = adapter.sample(source, DT)
+	assert_eq(cmd.flight.rot, Vector3.ZERO, "the ship is not steered")
+	assert_almost_eq(cmd.ui.look_stick.x, 1.0, 1e-6, "the stick looks right")
+	assert_eq(cmd.ui.look_mouse_px, Vector2(20.0, 0.0))
+	assert_false(cmd.ui.look_active, "L3 is not held")
+	assert_false(cmd.ui.look_reset)
+
+
+func test_under_an_autopilot_l3_and_r3_reset_the_view_and_r3_does_not_brake() -> void:
+	adapter.autopilot_look = true
+	for case: Array in [[InputAdapter.CAMERA_LOOK, false], [InputAdapter.BRAKE, false], [InputAdapter.CAMERA_LOOK, true],
+			[InputAdapter.BRAKE, true]]:
+		var action: StringName = case[0]
+		source.hold(action, 1.0, case[1])  # the pad's L3 / R3, or the middle mouse / X on the keyboard side
+		var cmd: PilotCommand = adapter.sample(source, DT)
+		assert_true(cmd.ui.look_reset, "%s resets the view" % action)
+		assert_false(cmd.flight.brake, "%s does not brake" % action)
+		assert_false(cmd.ui.interact, "nor abort")
+		assert_false(adapter.sample(source, DT).ui.look_reset, "once per press")
+		source.release_all()
+		adapter.sample(source, DT)
+
+
+func test_a_button_held_as_the_autopilot_takes_over_does_not_reset() -> void:
+	source.hold(InputAdapter.BRAKE)
+	assert_true(adapter.sample(source, DT).flight.brake, "flying by hand, R3 brakes")
+	adapter.autopilot_look = true
+	var cmd: PilotCommand = adapter.sample(source, DT)
+	assert_false(cmd.ui.look_reset, "held from before: no reset")
+	assert_false(cmd.flight.brake)
+	adapter.autopilot_look = false
+	assert_true(adapter.sample(source, DT).flight.brake, "handed back: R3 brakes again")
+	assert_false(adapter.last.ui.look_reset)
+
+
 func test_the_wheel_cycles_targets() -> void:
 	source.push_wheel(1)
 	var cmd: PilotCommand = adapter.sample(source, DT)

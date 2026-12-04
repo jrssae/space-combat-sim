@@ -350,6 +350,16 @@ func step_player(delta: float) -> FlightCommand:
 			up, jump_gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE), capability)
 
 
+## Where the camera looks while the jump flies the player (M10-T110, `AutopilotLook`), a world point: the gate on the way in, ahead
+## of the ship on the way out of the arrival; null with no jump.
+func autopilot_look_point() -> Variant:
+	if not jump.is_active() or jump_gate == null or not is_instance_valid(jump_gate):
+		return null
+	if jump.state == GateJump.State.ARRIVING or jump.state == GateJump.State.CLEARING:
+		return AutopilotLook.ahead_of(main.ship)
+	return jump_gate.global_position
+
+
 func _handle(events: PackedStringArray) -> void:
 	for ev: String in events:
 		match StringName(ev):

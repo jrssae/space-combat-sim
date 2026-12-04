@@ -422,6 +422,9 @@ func _physics_process(delta: float) -> void:
 	adapter.interaction_offered = opening or abortable != &"" or interactions.offer() != null
 	adapter.hold.hold_s = AutopilotAbort.hold_s() if abortable != &"" else interactions.hold_s()
 	adapter.taps_blocked = controls_locked()
+	# While an autopilot flies the ship the right stick and the mouse look around, and L3 or R3 put the view back (M10-T110).
+	var look_point: Variant = autopilot_look_point() if not get_tree().paused else null
+	adapter.autopilot_look = look_point != null
 	# A long press of X steps a capital's subsystems unless X already means an interaction, an abort or the opening's skip.
 	adapter.subsystems_offered = not adapter.interaction_offered and ship != null and not ship.targeting.subsystem_entries().is_empty()
 	var pc: PilotCommand = adapter.sample(input_source, delta)
@@ -462,7 +465,9 @@ func _physics_process(delta: float) -> void:
 		combatant.apply_commands(pc.flight, pc.combat)
 	if not get_tree().paused:
 		turret_focus.step(combatant, pc.combat.fire and player_alive, SimCore.for_tree(get_tree()))
-	if not get_tree().paused:
+	if look_point != null:
+		camera_rig.set_autopilot_look(delta, look_point, pc.ui.look_stick, pc.ui.look_mouse_px, pc.ui.look_reset)
+	elif not get_tree().paused:
 		camera_rig.set_look(delta, pc.ui.look_active, pc.ui.look_stick, pc.ui.look_mouse_px)
 	_handle_ui(pc.ui)
 	if pc.ui.comms_open:
@@ -755,6 +760,24 @@ func controls_locked() -> bool:
 	return (mission != null and mission.api != null and mission.api.controls_locked) or (gates != null and gates.locks_controls()) \
 			or (launches != null and launches.locks_controls()) or (docking != null and docking.locks_controls()) \
 			or (ship_docks != null and ship_docks.locks_controls()) or (cargo_bay != null and cargo_bay.locks_controls())
+
+
+## Where the camera looks while an autopilot flies the player's ship (M10-T110, Q133), a world point, or null when none does: the
+## one place that knows every autopilot leg, in the order `_physics_process` flies them.
+func autopilot_look_point() -> Variant:
+	if not player_alive or ship == null:
+		return null
+	var point: Variant = gates.autopilot_look_point() if gates != null else null
+	if point == null and docking != null:
+		point = docking.autopilot_look_point()
+	if point == null and ship_docks != null and ship_docks.player_visit() != null:
+		var dock: ShipDock = ship_docks.dock_of(ship)
+		point = dock.look_point_for(ship) if dock != null else null
+	if point == null and cargo_bay != null:
+		point = cargo_bay.autopilot_look_point()
+	if point == null and launches != null:
+		point = launches.autopilot_look_point()
+	return point
 
 
 # A cinematic hides the HUD and brings the letterbox in; the comms panel keeps its subtitles (D55).

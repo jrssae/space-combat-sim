@@ -12,7 +12,9 @@ extends RefCounted
 ## cycles every target. D-pad Up toggles flight assist. The mouse is pitch (Y) and yaw (X): its speed, smoothed over a few
 ## ticks, is the rate command. Holding
 ## `camera_look` (L3, the middle mouse button) sends the right stick and the mouse to the camera instead
-## (`UiCommand.look_*`); the ship ignores them.
+## (`UiCommand.look_*`); the ship ignores them. While an autopilot flies the ship (`autopilot_look`, set by `Main`; M10-T110)
+## they go to the camera with no button held, and a press of L3 or R3 (the middle mouse button or X) is `UiCommand.look_reset`,
+## not a brake.
 ##
 ## The keyboard (layout B) is all under the left hand because the right hand flies the mouse: this class sees only action
 ## names, so which key drives which action is project.godot's and the control profile's business. Two keys drive a pair
@@ -167,6 +169,8 @@ var interaction_offered: bool = false
 ## The selected target is a capital whose subsystems X may step through (set by `Main` each tick, M10-T18): a long press of X then
 ## picks the next subsystem, and a tap of X (auto-track) comes on its release instead of its press.
 var subsystems_offered: bool = false
+## An autopilot flies the ship (set by `Main` each tick, M10-T110): free look with no button, L3 and R3 reset the view.
+var autopilot_look: bool = false
 ## X's tap and hold (M7-T27).
 var hold: HoldInteract = HoldInteract.new()
 ## Taps of X do nothing (M8-T32: while an autopilot holds the controls, X is only its abort's hold, never auto-track).
@@ -175,6 +179,8 @@ var taps_blocked: bool = false
 var console_hold_s: float = 0.0
 
 var _prev_pressed: Dictionary = {}
+# L3 or R3 was down last tick, so only a fresh press resets the autopilot's view.
+var _look_reset_down: bool = false
 ## The mouse's turn command, -1..1 per axis (x yaw right, y pitch up), after smoothing.
 var _mouse_rate: Vector2 = Vector2.ZERO
 ## Per tap-or-hold button: how long it has been down in the current press (s), and whether the press is armed (from the
@@ -226,7 +232,11 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 	# Right stick: x yaw, y pitch, one radial deadzone over the pair, then split by direction (pitch, yaw or roll).
 	var aim: Vector2 = source.get_vector(YAW_LEFT, YAW_RIGHT, PITCH_DOWN, PITCH_UP, stick_deadzone)
 	var mouse_px: Vector2 = source.take_mouse_delta()
-	var looking: bool = source.is_pressed(CAMERA_LOOK)
+	var look_held: bool = source.is_pressed(CAMERA_LOOK)
+	var looking: bool = autopilot_look or look_held
+	var reset_down: bool = look_held or source.is_pressed(BRAKE)
+	var look_reset: bool = autopilot_look and reset_down and not _look_reset_down
+	_look_reset_down = reset_down
 	var mouse_turn: Vector2 = _step_mouse(mouse_px, dt, looking)
 	var stick: Vector3 = split_stick(aim)
 	if looking:
@@ -238,7 +248,7 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 	var key_roll: float = _held(source, ROLL_RIGHT) - _held(source, ROLL_LEFT) + bank.y
 	flight.rot = Vector3(clampf(pitch + mouse_pitch + bank.x, -1.0, 1.0), clampf(stick.y + mouse_turn.x, -1.0, 1.0),
 			clampf(stick.z + key_roll, -1.0, 1.0))
-	flight.brake = source.is_pressed(BRAKE)
+	flight.brake = source.is_pressed(BRAKE) and not autopilot_look  # R3 resets the autopilot's view instead
 
 	var edges: Dictionary = _sample_edges(source)
 	flight.toggle_assist = edges[TOGGLE_ASSIST]
@@ -282,7 +292,8 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 	cmd.ui.wing_hold = edges[WING_HOLD]
 	cmd.ui.toggle_running_lights = edges[TOGGLE_RUNNING_LIGHTS]
 	cmd.ui.comms_open = edges[COMMS_MENU]
-	cmd.ui.look_active = looking
+	cmd.ui.look_active = look_held
+	cmd.ui.look_reset = look_reset
 	if looking:
 		var look_y: float = -aim.y if not invert_y else aim.y
 		cmd.ui.look_stick = Vector2(aim.x, look_y)
@@ -302,6 +313,7 @@ func resync_edges(source: InputSource) -> void:
 		_prev_pressed[button] = source.is_pressed(button)
 		_disarm(button)
 	hold.resync(source.is_pressed(AUTOTRACK))
+	_look_reset_down = source.is_pressed(CAMERA_LOOK) or source.is_pressed(BRAKE)
 
 
 ## One tick while a menu has the pad (the pause menu): only the pause edge is read, so Start or Esc can close the menu. Every other
@@ -382,6 +394,7 @@ func end_radial(source: InputSource) -> void:
 ## Forget held state and any tap-or-hold press in progress (respawn, scene change).
 func reset() -> void:
 	_prev_pressed.clear()
+	_look_reset_down = false
 	_mouse_rate = Vector2.ZERO
 	autotrack_on = false
 	_fire_held_over = false
