@@ -535,6 +535,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T106 | G | Livery colours converted once (Q125 follow-up): every livery colour (wing primary and secondary, number, faction marker) reaches the hull shader as `srgb_to_linear(authored)`, converted once, not twice; the crew shuttle's home table loses its compensation and looks the same | T97 | Opus | done |
 | T107 | G | Livery choice and ship descriptions in the ship list (Q126): left/right cycles the highlighted craft's liveries in the free-flight ship list and the pause menu's Change ship list, with a bold, large instruction in the right panel; every craft gets a one or two sentence description (lore and in-game performance), each approved by the maintainer first | T98, T100, T106 | Opus | not started |
 | T108 | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | in progress |
+| T109 | G | Names for Earth's civilian ships (maintainer, 2026-12-04): every Saturn, Skylark, Panama and Kestrel calls in under a ship name drawn from the maintainer's list (`data/ships/names.json`), not `SATURN 1`; cargo pods, maintenance bots, the tender, crew shuttles and the named Asimov liners keep theirs | T97, T101 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91 | Fable | not started |
@@ -3635,3 +3636,20 @@ On top of it:
     maintainer;
   - a GUT test fails if a plume is smaller than its nozzle;
   - the touched tests pass in a `--staged` copy; the maintainer confirms.
+
+### M10-T109 Names for Earth's civilian ships
+
+- **Why:** the maintainer gave a list of ship names (2026-12-04) for Earth's unnamed civilian vessels; today they call in by
+  class and number (`SATURN 1`, `PANAMA 2`).
+- **Which:** the Saturns (3, 4, 4 tanker, 8, 8 tanker), the Skylark, the Panama and the Kestrel. Not the cargo pods,
+  maintenance bots, construction tender or crew shuttles, and not the Asimov liners (already named, T53).
+- **Work:**
+  - The maintainer's list goes into `data/ships/names.json` as one shared Earth civilian pool, in the order given, every
+  name kept as written (accents, apostrophes). It holds names that also name a hull (Kestrel, Nova, Centauri): they stay.
+  - Each spawn of those types takes a free name from the pool (`ShipNames`), picked by a seeded per-entity hash, never one in
+    use; the class shows beside it where the HUD shows a class (`Saturn 4 transport`). Station traffic, encounters, the
+    cargo-bay cycle and console spawns all use it (`EncounterDirector.civilian_callsign`, `StationTraffic`).
+  - Comms, the target box and the console's state read the name; console commands that take a ship name accept it.
+  - Update `info.md` and the catalogue docs where they show a civilian callsign.
+- **Done when:** every listed type flies under a name from the list, unique while in play; GUT tests cover the pool, the
+  uniqueness, the hash pick and the excluded types; the touched tests pass in a `--staged` copy; the maintainer confirms.
