@@ -251,7 +251,7 @@ func test_a_freighter_backs_in_and_the_cargo_pods_carry_its_first_block_into_the
 	var cargo := ship.get_node_or_null(NodePath(FreighterCargo.NODE_NAME)) as FreighterCargo
 	assert_not_null(cargo)
 	assert_eq(cargo.pod_count(), 3)
-	assert_eq(cargo.crew_pods.size(), CargoFerryJob.CREW, "a crew of cargo pods for it in the station's fleet")
+	assert_eq(cargo.crew_pods.size(), 3, "a convoy of cargo pods for it in the station's fleet, one a block (Q131)")
 	var moved_alone: Array[int] = [0]
 	var last: Array = [null, 0.0]
 	var carried: bool = await _until(func() -> bool:
@@ -266,9 +266,31 @@ func test_a_freighter_backs_in_and_the_cargo_pods_carry_its_first_block_into_the
 	assert_eq(main.traffic.alive_of(&"freighter"), 1, "the freighter never went in")
 	assert_eq(rams, 0, "and touched nothing")
 	var pods_before: int = station.cargo_pods.pods.size()
+	var crew: int = cargo.crew_pods.size()
 	_run("traffic clear")
-	assert_eq(station.cargo_pods.pods.size(), pods_before - CargoFerryJob.CREW, "its crew went with it")
+	assert_eq(station.cargo_pods.pods.size(), pods_before - crew, "its crew went with it")
 	assert_true(ship.hull.visible or ship.is_far_dot(), "back in its pool whole")
+
+
+func test_a_freighter_sent_to_shelter_mid_unload_keeps_the_blocks_moved() -> void:
+	if not await _start():
+		pending("the babylon5_station asset is not generated")
+		return
+	assert_true(_run("traffic freighter saturn_4_transport hold").ok)
+	var c: Combatant = main.traffic.last_ship()
+	var ship: Ship = c.ship
+	assert_true(await _until(func() -> bool: return main.traffic.pods_in >= 1, 400.0), "the first block is in the bay")
+	var cargo := ship.get_node_or_null(NodePath(FreighterCargo.NODE_NAME)) as FreighterCargo
+	assert_not_null(cargo)
+	assert_eq(main.traffic.set_shelter(true), 1)
+	assert_eq(main.traffic.state_of(c), &"shelter")
+	# As an aborted cargo visit (Q131): the block carried stays carried, the other goes back on (or stays) on its slot.
+	assert_eq(StationCall.blocks_on(ship).size(), 1, "one of two blocks still on")
+	assert_true(StationCall.is_loaded(ship), "loaded until every block is off")
+	assert_true(await _until(func() -> bool: return not is_instance_valid(cargo) or cargo.job.cargo_done(), 120.0), "settled")
+	assert_true(is_instance_valid(cargo) and not cargo.restored, "its look shows the one block left")
+	assert_false(ship.hull.visible)
+	main.traffic.set_shelter(false)
 
 
 func test_a_scrambled_wing_is_a_wing_with_orders_and_engages_a_raid_on_the_station() -> void:

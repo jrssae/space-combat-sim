@@ -3431,6 +3431,29 @@ On top of it:
   the fight and otherwise runs within 10 s of the pods, the visit ends as the last tank goes on, the crew gets home; a ship
   rolled a quarter turn is righted before the pods come and its tank lands on its own slot).
 - **Fix (2026-12-03, respawn):** `Main.respawn` reuses the ship node, so it now calls `StationCall.set_out` with the hull: state and look both go back to the hull as built (a cargo vessel loaded), and a cargo visit in progress is aborted (`cancel_player`). Test: `test_cargo_bay.gd`.
+- **Fix (2026-12-04, Q131 (1) to (3)):** **All clear.** The pods heeded the maintenance crew's alarm log, which places every
+  grid shot at its gun; the two heavy cannons and an interceptor battery stand 80 to 110 m from the cargo bay with 6 km of
+  reach, so a fight anywhere off the bow kept every pod in and the quiet never came. `CargoPodFleet` now keeps its own log: a
+  hit within 3 km of the bay (`HEED_M`), a hostile ship within 3 km, or the grid's latch going weapons free (every pod); after
+  the 60 s quiet the pods resume and the HUD reads `ALL CLEAR, PODS RESUMING` for 4 s (`CargoVisit.all_clear_s`). **Convoy.**
+  `CargoFerryJob` runs up to 8 cargo pods (`CargoPodFleet.CAPACITY`, the bay's; a job takes the pods free and grows as others
+  come home, so two freighters cannot oversubscribe them): blocks in the plan's order, a block in another's way first
+  (`CargoFerryPlan.conflicts`: on a Saturn 8 the aft pods come off before the fore ones on their side, loading the reverse),
+  launches and homings 3 s apart, blocks single file along the bay's line, the lane past the stern one way at a time; each
+  block's pods go home when it is done and out again for the next. The traffic's freighters share it. `CargoLoadTime` runs the
+  same convoy, unload / load: Saturn 3 195 / 106 s, Saturn 4 transport 175 / 99 s, tanker 170 / 96 s, Saturn 8 transport 347 /
+  278 s, tanker 341 / 272 s (were 440 / 382, 306 / 240, 299 / 235, 599 / 553, 592 / 545). **Partial loads.** The ship keeps the
+  blocks on it (`StationCall.record_blocks`, `blocks_on`, `blocks_to_move`; meta `cargo_blocks` beside `cargo_loaded`, only
+  while partial): an abort keeps the blocks moved, a block in a grip goes back where it came from (put on at once if the ship
+  leaves), the ship stays loaded until every block is off and empty until every block is on, the look shows the blocks one by
+  one, and the next visit moves only the blocks left, its time counting only them. `set_out`, a respawn, `set_loaded` and `cargo
+  load|unload` put every block on or off; a traffic freighter sent home by a shelter order keeps its blocks the same way. `cargo
+  status` shows blocks on/total. Tests: `test_cargo_convoy.gd` (new: every Saturn both ways keeps blocks and pods apart, more
+  than 2 pods out, under 0.7 of the old time and equal to `CargoLoadTime`; conflict order; partial jobs; both aborts; a ship
+  leaving; capacity growth), `test_ferry_pod.gd`, `test_cargo_pod_fleet.gd` (own log, capacity), `test_cargo_visit.gd` (all
+  clear), `test_cargo_bay.gd` (a Saturn 8 unloaded by a convoy at the traffic's time; an abort both ways keeps the blocks and
+  the next visit moves the rest; a raider 4.6 km off under the grid's fire holds nothing, one 1.2 km off holds the pods, and
+  once it is gone they resume, the HUD says all clear and the load completes).
 
 ### M10-T102 Existing fighters reviewed to the fighter recipe
 

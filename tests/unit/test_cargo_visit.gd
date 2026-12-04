@@ -2,7 +2,7 @@ extends GutTest
 ## The player's cargo visit as a state (M10-T101, Q127): its stages and work clock, where it counts as at the turning point and
 ## at the hold point, who backs straight in, and the back-in command (stern to the bay, turned before it moves, settling on the
 ## hold point, rolled upright). The clock is the pods' (M10-T101): it waits while a fight holds them up, never reads 0:00 before
-## they are done, and a visit they never finish is overdue in the end.
+## they are done, says when the fight that held them is over (Q131), and a visit they never finish is overdue in the end.
 
 const HOLD := Vector3(0.0, 339.0, -4700.0)
 const TOWARD := Vector3(0.0, 0.0, 1.0)  # into the bay
@@ -54,6 +54,24 @@ func test_the_clock_waits_while_a_fight_holds_the_pods_up_and_a_hung_visit_is_ov
 	assert_false(v.overdue(), "late, still waiting for the pods")
 	v.advance(1.0)
 	assert_true(v.overdue(), "%.0f s past its time: it ends without them" % CargoVisit.LATE_S)
+
+
+func test_when_the_fight_is_over_the_hud_says_the_pods_resume() -> void:
+	var v := CargoVisit.new(false, 300.0)
+	v.enter(CargoVisit.State.WORK)
+	v.advance(10.0)
+	assert_eq([v.all_clear_s, v.resumes], [0.0, 0], "never held: no all clear")
+	v.held = true
+	v.advance(30.0)
+	assert_string_contains(CargoBayHost.status_text(v), "HELD UP")
+	v.held = false
+	v.advance(0.1)
+	assert_eq(v.resumes, 1, "the pods resume")
+	assert_string_contains(CargoBayHost.status_text(v), "ALL CLEAR, PODS RESUMING", "and the HUD says so (Q131)")
+	v.advance(CargoVisit.ALL_CLEAR_S)
+	assert_eq(v.all_clear_s, 0.0)
+	assert_string_contains(CargoBayHost.status_text(v), "UNLOADING", "then the work's line again")
+	assert_almost_eq(v.seconds_left(), 300.0 - 10.0 - 0.1 - CargoVisit.ALL_CLEAR_S, 1e-6, "the clock ran on meanwhile")
 
 
 func test_an_abort_ends_it_with_its_reason() -> void:

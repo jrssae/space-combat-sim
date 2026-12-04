@@ -8,6 +8,10 @@ extends RefCounted
 ## Fighting near: away from the bay its pods let go and it waits where it is; nearer the bay they carry on inside (unloading) or
 ## back inside (loading), and the trip starts again after the quiet. A block being set on the hull (loading, on its last legs off
 ## it) is put on in a hurry rather than left floating beside its slot (M10-T101). Pure.
+##
+## **The convoy (M10-T101, Q131).** Several blocks move at once, so the job hands each one the room it has before it would close on
+## the block ahead (`room_m`): it neither starts nor moves past it. **An abort** sends a block its pods hold back where it came
+## from (`go_back`: into the bay, or onto its slot), carried by the pods holding it now.
 
 enum State { WAITING, MOVING, DROPPED, DONE }
 
@@ -37,6 +41,10 @@ var drops: int = 0
 var retreats: int = 0
 ## The furthest it has come along its work (least `s` loading, most unloading): ground it covers again is lost time.
 var best_s: float = 0.0
+## How far it may still go along its way before closing on the block ahead, m (the job's, every tick).
+var room_m: float = INF
+## Going back where it came from after an abort, and whether it has got there (`done` then means back, not delivered).
+var returning: bool = false
 
 var _clock_s: float = 0.0
 var _pending_alarm: bool = false
@@ -67,6 +75,101 @@ func done() -> bool:
 	return state == State.DONE
 
 
+## Whether it sits on the hull now (still, at the start of its way off it).
+func on_hull() -> bool:
+	return state != State.MOVING and s <= EPS_M
+
+
+## Whether it is at the bay's end of its way (behind the back wall).
+func in_bay() -> bool:
+	return s >= trip.carry.length_m - EPS_M
+
+
+## Whether it sits on the freighter now: on its slot and still (not yet lifted, set on, or put back there).
+func aboard() -> bool:
+	return s <= EPS_M and state != State.MOVING
+
+
+## Whether its pods have it, or it has left where it started.
+func started() -> bool:
+	return holding.has(1) or moved()
+
+
+## Its box's extent along the bay's line now (station z): the face toward the bay, the face away from it, and its centre.
+func front_z() -> float:
+	return _box(s).end.z
+
+
+func rear_z() -> float:
+	return _box(s).position.z
+
+
+func centre_z() -> float:
+	return pose().origin.z
+
+
+## How far it may go along its way, the way it goes now, before its face passes `limit_z` (toward the bay its front may not pass
+## it, toward the hull its back may not go below it): the job keeps blocks in single file with this (`room_m`).
+func room_to(limit_z: float) -> float:
+	if is_inf(limit_z):
+		return INF
+	var toward_bay: bool = dir > 0.0
+	if not _short_of(s, limit_z, toward_bay):
+		return 0.0
+	var end: float = trip.carry.length_m if toward_bay else 0.0
+	if _short_of(end, limit_z, toward_bay):
+		return INF
+	# Its faces move one way along its whole path, so the last place short of the limit is found by halving.
+	var near: float = s
+	var far: float = end
+	for i: int in 24:
+		var mid: float = (near + far) * 0.5
+		if _short_of(mid, limit_z, toward_bay):
+			near = mid
+		else:
+			far = mid
+	return absf(near - s)
+
+
+func _short_of(at: float, limit_z: float, toward_bay: bool) -> bool:
+	var box: AABB = _box(at)
+	return box.end.z <= limit_z if toward_bay else box.position.z >= limit_z
+
+
+func _box(at: float) -> AABB:
+	return trip.pose_at(at) * AABB(-trip.size * 0.5, trip.size)
+
+
+## Whether it was carried all the way (into the bay unloading, onto the hull loading), not sent back.
+func delivered() -> bool:
+	return done() and not returning
+
+
+## Whether it has left where it started: the pods have carried it (an abort sends such a block back).
+func moved() -> bool:
+	return state == State.MOVING or absf(s - (trip.carry.length_m if loading else 0.0)) > EPS_M
+
+
+## After an abort: back where it came from, by the pods holding it now (true), or nobody holds it (false: it is put back at once).
+func go_back() -> bool:
+	if done() or not holding.has(1):
+		return false
+	returning = true
+	dir = 1.0 if loading else -1.0
+	if state == State.DROPPED:
+		state = State.WAITING
+	return true
+
+
+## Puts it back where it came from at once (an abort with nobody holding it, or the freighter gone from under it).
+func put_back() -> void:
+	returning = true
+	s = trip.carry.length_m if loading else 0.0
+	speed_mps = 0.0
+	state = State.DONE
+	holding.fill(0)
+
+
 ## Whether a fight has set it back (let go, or going over ground it had already covered): the work's clock waits meanwhile.
 func held_up() -> bool:
 	if state == State.DROPPED:
@@ -74,15 +177,18 @@ func held_up() -> bool:
 	return s > best_s + EPS_M if loading else s < best_s - EPS_M
 
 
-## Loading, on its last legs off the hull (lowered onto its slot): a fight no longer stops it there.
+## On its last legs onto the hull (lowered onto its slot): a fight no longer stops it there.
 func setting_on() -> bool:
-	return loading and s <= trip.unberth_s + EPS_M
+	return dir < 0.0 and s <= trip.unberth_s + EPS_M
 
 
 ## Whether bot `k` is needed to hold the pod for its next move from here.
 func needs(k: int) -> bool:
 	if state == State.DONE:
 		return false
+	if returning:
+		# Those holding it take it back (letting go at their grab point on the way to the hull); no other comes.
+		return holding[k] != 0 and (dir > 0.0 or s > trip.grab_s[k] + EPS_M)
 	var from: float = trip.grab_s[k]
 	return s > from + EPS_M if dir < 0.0 else s >= from - EPS_M
 
@@ -113,10 +219,10 @@ func _step(dt: float, alarm: bool) -> void:
 	match state:
 		State.WAITING, State.DROPPED:
 			# Held still away from the bay when fighting starts: its bots let go there too.
-			if alarm and state == State.WAITING and s <= trip.commit_s and holding.has(1) and not setting_on():
+			if alarm and state == State.WAITING and s <= trip.commit_s and holding.has(1) and not setting_on() and not returning:
 				state = State.DROPPED
 				drops += 1
-			if (not alarm or (setting_on() and state == State.WAITING)) and berthed and _crew_ready():
+			if (not alarm or returning or (setting_on() and state == State.WAITING)) and berthed and _crew_ready() and room_m > EPS_M:
 				_held_s += dt
 				if _held_s >= GRAB_S:
 					state = State.MOVING
@@ -125,7 +231,7 @@ func _step(dt: float, alarm: bool) -> void:
 			else:
 				_held_s = 0.0
 		State.MOVING:
-			if alarm and dir * (-1.0 if loading else 1.0) > 0.0 and not setting_on():
+			if alarm and dir * (-1.0 if loading else 1.0) > 0.0 and not setting_on() and not returning:
 				if s <= trip.commit_s:
 					state = State.DROPPED
 					speed_mps = 0.0
@@ -152,19 +258,28 @@ func _move(dt: float, alarm: bool) -> void:
 	var end_mps: float = ENTER_MPS if stop >= trip.carry.length_m else 0.0
 	var limit: float = sqrt(maxf(end_mps * end_mps + 2.0 * ACCEL_MPS2 * remaining, 0.0))
 	var target: float = HURRY_MPS if alarm else CRUISE_MPS
+	# The block ahead: slow so as to stop short of it, and wait while it is that near.
+	var room: float = maxf(room_m, 0.0)
+	if room < remaining:
+		limit = minf(limit, sqrt(2.0 * ACCEL_MPS2 * room))
+		if room <= EPS_M:
+			speed_mps = 0.0
+			return
 	speed_mps = maxf(MIN_SPEED_MPS, move_toward(speed_mps, minf(target, limit), ACCEL_MPS2 * dt))
-	var moved: float = minf(speed_mps * dt, remaining)
+	var moved: float = minf(speed_mps * dt, minf(remaining, room))
 	s += moved * dir
 	best_s = minf(best_s, s) if loading else maxf(best_s, s)
 	# Within the stop's own band it has arrived (the next stop is looked for past half of it).
 	if remaining - moved > EPS_M:
+		if moved >= room - 1e-9 and room < remaining:
+			speed_mps = 0.0  # up to the block ahead: it waits there
 		return
 	s = stop
 	best_s = minf(best_s, s) if loading else maxf(best_s, s)
 	speed_mps = 0.0
-	if stop >= trip.carry.length_m and not loading:
+	if stop >= trip.carry.length_m and (not loading or returning):
 		state = State.DONE
-	elif stop <= 0.0 and loading:
+	elif stop <= 0.0 and (loading or returning):
 		state = State.DONE
 	elif stop >= trip.carry.length_m:
 		dir = -1.0  # went back in: it waits for the quiet with its bots
@@ -180,7 +295,7 @@ func _next_stop() -> float:
 		for corner: float in trip.stops:
 			if corner > s + EPS_M * 0.5:
 				stop = minf(stop, corner)
-		if not loading:
+		if not loading and not returning:
 			for k: int in holding.size():
 				if holding[k] == 0 and trip.grab_s[k] > s + EPS_M * 0.5:
 					stop = minf(stop, trip.grab_s[k])

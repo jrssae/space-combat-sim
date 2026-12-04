@@ -5,7 +5,9 @@ extends Node
 ## flies the ship round the station to the freighters' turning point and backs it in to the hold point, as the traffic's Saturns
 ## come in; there the station's cargo pods work it as they work an AI freighter of that hull (`FreighterCargo`, for as long as
 ## `CargoLoadTime` says), the cargo state flips (`StationCall.set_loaded`) and the ship is handed back at rest at the hold point.
-## The same hold of X aborts it at any stage (`AutopilotAbort`): the pods go home, nothing changes, the controls come back at once.
+## The same hold of X aborts it at any stage (`AutopilotAbort`): the controls come back at once, the blocks already moved stay and a
+## block in a pod's grip goes back where it came from (Q131: the cargo state flips only once every block is moved, and the next
+## visit moves the rest).
 ## Other hulls get no prompt. Main's child, a thin adapter: it fills in the bay's `cargo` interaction and flies the visit.
 ##
 ## Console: provider and command `cargo`.
@@ -66,6 +68,8 @@ static func status_text(v: CargoVisit) -> String:
 		CargoVisit.State.BACK_IN:
 			return "%s: AUTOPILOT ENGAGED, BACKING IN" % Station.CARGO_BAY_NAME
 		CargoVisit.State.WORK:
+			if v.all_clear_s > 0.0:
+				return "%s: ALL CLEAR, PODS RESUMING" % Station.CARGO_BAY_NAME
 			return "%s: %s %d%% (%s%s LEFT)" % [Station.CARGO_BAY_NAME, "LOADING" if v.loading else "UNLOADING",
 					floori(v.progress() * 100.0), "HELD UP, " if v.held else "", clock_text(v.seconds_left())]
 	return ""
@@ -112,11 +116,13 @@ func is_loaded() -> bool:
 	return main != null and StationCall.is_loaded(main.ship)
 
 
-## Seconds the pods' work takes for the player's hull: a load when empty, an unload when loaded.
+## Seconds the pods' work takes for the player's hull: a load when empty, an unload when loaded, of the blocks still to move.
 func hold_s() -> float:
 	if time_override_s > 0.0:
 		return time_override_s
-	return CargoLoadTime.of(main.player_type(), not is_loaded()) if main != null else 0.0
+	if main == null:
+		return 0.0
+	return CargoLoadTime.of(main.player_type(), not is_loaded(), StationCall.blocks_to_move(main.ship))
 
 
 ## Whether the cargo bay offers the player its hold now (the bay targeted, within reach, in a cargo vessel, no visit under way).
@@ -188,8 +194,12 @@ func abort(reason: String = "aborted by the pilot") -> String:
 	visit.abort(reason)
 	aborts += 1
 	last_abort = reason
-	if working:
-		_put_look()  # the pods go home and the ship looks as it came
+	if working and _cargo != null and is_instance_valid(_cargo) and not _cargo.restored:
+		# The blocks moved stay; one in a grip goes back while the pilot has the ship again.
+		StationCall.record_blocks(_ship, _cargo.abort())
+		_cargo = null
+	elif working:
+		_put_look()
 	_end()
 	_say("%s: CARGO VISIT ABORTED" % Station.CARGO_BAY_NAME)
 	return ""
@@ -320,10 +330,10 @@ func _start_work(s: Station) -> void:
 	var old: FreighterCargo = _look_of(_ship)
 	if old != null:
 		old.restore()
-	_cargo = FreighterCargo.attach(_ship, not visit.loading)
+	_cargo = FreighterCargo.attach_blocks(_ship, StationCall.blocks_on(_ship), visit.loading)
 	if _cargo == null:
 		return
-	var why: String = _cargo.start(s)
+	var why: String = _cargo.start(s, false, StationCall.blocks_to_move(_ship))
 	if not why.is_empty():
 		push_warning("CargoBayHost: the cargo pods stay home: %s" % why)
 		_cargo.restore()
@@ -348,7 +358,7 @@ func _put_look() -> void:
 		_cargo.restore()
 	_cargo = null
 	if is_instance_valid(_ship):
-		StationCall.set_loaded(_ship, StationCall.is_loaded(_ship))
+		StationCall.show(_ship)
 
 
 static func _look_of(ship: Ship) -> FreighterCargo:
@@ -406,7 +416,11 @@ func _register_console() -> void:
 		&"vessel": {"get": is_vessel, "doc": "The player's hull is a cargo vessel (the Saturns, the Bokmai)"},
 		&"call": {"get": func() -> String: return StationCall.kind_name(main.player_type()) if main != null else "none",
 				"doc": "How the player's hull calls at the station: docking_bay, cargo_bay or standoff"},
-		&"loaded": {"get": is_loaded, "doc": "The player's ship carries cargo"},
+		&"loaded": {"get": is_loaded, "doc": "The player's ship carries cargo (loaded until every block is off, empty until every block is on)"},
+		&"blocks_on": {"get": func() -> int: return StationCall.blocks_on(main.ship).size() if main != null else 0,
+				"doc": "Cargo blocks on the player's ship now"},
+		&"blocks_total": {"get": func() -> int: return StationCall.blocks_total(main.ship) if main != null else 0,
+				"doc": "Cargo blocks its hull carries when full"},
 		&"offered": {"get": offered, "doc": "A short hold of X starts a cargo visit now (the bay targeted, within reach)"},
 		&"hold_s": {"get": func() -> float: return hold_s() if is_vessel() else 0.0, "unit": "s",
 				"doc": "How long the pods' next load or unload takes (the traffic's own time for the hull)"},
@@ -469,7 +483,8 @@ func _cmd_cargo(args: Dictionary) -> ConsoleResult:
 		&"time":
 			time_override_s = value
 			return ConsoleResult.line("the pods' work takes %s" % ("%.1f s" % time_override_s if time_override_s > 0.0 else "the traffic's time"))
-	return ConsoleResult.line("%s: %s, cargo %s, %s; work %.1f s; visit %s; loads %d, unloads %d, aborts %d" % [main.player_type(),
-			StationCall.kind_name(main.player_type()), "loaded" if is_loaded() else "empty",
+	return ConsoleResult.line("%s: %s, cargo %s (blocks %d/%d on), %s; work %.1f s; visit %s; loads %d, unloads %d, aborts %d" % [
+			main.player_type(), StationCall.kind_name(main.player_type()), "loaded" if is_loaded() else "empty",
+			StationCall.blocks_on(main.ship).size(), StationCall.blocks_total(main.ship),
 			"offered" if offered() else "not offered", hold_s() if is_vessel() else 0.0,
 			visit.describe() if visit != null else "none", loads, unloads, aborts])

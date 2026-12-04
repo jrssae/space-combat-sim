@@ -946,7 +946,8 @@ func _take(type: StringName, route: Route, at: Vector3, basis: Basis, velocity: 
 		return null
 	var brain: PilotBrain = made["brain"]
 	BehaviourFollowPath.attach(brain as AiPilot, route)
-	var callsign: String = main.ships.next_name(EncounterDirector.civilian_callsign(type), 1)
+	var callsign: String = main.ships.name_for(type, hash([main.scenario_seed, "traffic name", _spawned]),
+			EncounterDirector.civilian_callsign(type))
 	var c: Combatant = main.ships.acquire(callsign, main.world.to_universe(at), basis, velocity, brain, type)
 	if c == null:
 		return null
@@ -1158,8 +1159,11 @@ func _stand_off(entry: Dictionary) -> void:
 	if s == null:
 		return
 	if entry["kind"] == &"freighter":
-		_drop_pods(entry)  # its hull shows its cargo again
-		StationCall.record_loaded((entry["combatant"] as Combatant).ship, true)
+		# As an aborted cargo visit (Q131): the blocks already moved stay, one in a grip goes back where it came from.
+		var cargo: Variant = entry.get("cargo")
+		if entry["cargo_state"] == &"working" and cargo is FreighterCargo and is_instance_valid(cargo) \
+				and not (cargo as FreighterCargo).restored:
+			StationCall.record_blocks((entry["combatant"] as Combatant).ship, (cargo as FreighterCargo).abort())
 		entry["cargo_state"] = &"gone"
 	var gate: Jumpgate = _gate()
 	var away: Vector3 = s.global_basis.z

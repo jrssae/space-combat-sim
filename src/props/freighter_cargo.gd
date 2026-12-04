@@ -6,6 +6,8 @@ extends Node3D
 ## ship while it sits on the hull and in the station's frame while the cargo pods carry it (`CargoFerryJob`). Unloading leaves the
 ## Saturn without its pods (`restore` when it goes back to its pool); loading puts the hull back once the last pod is on.
 ## The job is `finished` as its last block is on the hull or in the bay (M10-T101): the crew still out fly home on their own.
+## Only the blocks named are carried (the rest stay as they are: a partly loaded ship, Q131), and an `abort` keeps the blocks
+## already carried while a block in a pod's grip goes back where it came from (`returned` once all are back; nothing finishes).
 ##
 ## Ambient: the pods have no body, target or row, and the freighter's mass and hit volumes stay as they were. A few nodes for a
 ## few minutes, so this is GDScript (`CLAUDE.md`'s split). Runs after the cargo pods each tick, so a block and its pods move together.
@@ -13,9 +15,12 @@ extends Node3D
 const NODE_NAME: String = "FreighterCargo"
 ## After the cargo pods' fleet in the physics tick.
 const PRIORITY: int = 50
+## After an abort, a ship this far off the hold point has its blocks on their way back put on at once, m.
+const LEFT_HOLD_M: float = 10.0
 
 signal pod_done(pod_name: String)
 signal finished
+signal returned
 
 var ship: Ship = null
 var job: CargoFerryJob = null
@@ -24,6 +29,10 @@ var loading: bool = false
 var crew_pods: Array[CargoPodCraft] = []
 var fleet: CargoPodFleet = null
 var restored: bool = false
+## Aborted: the blocks in a grip go back, then the job is over without finishing.
+var aborted: bool = false
+## The cargo blocks on the ship as the job began (by name).
+var on_at_start := PackedStringArray()
 
 var _riding: Array[MeshInstance3D] = []
 # name -> {node, offset}
@@ -31,6 +40,8 @@ var _pods: Dictionary = {}
 var _frame: Node3D = null
 # The job's end is told once; an unload stays on the hull's node until the traffic lets the freighter go.
 var _told_finished: bool = false
+# The station whose frame the plan is in.
+var _station: Station = null
 
 
 ## Whether a break-up chunk is cargo the cargo pods carry.
@@ -61,13 +72,33 @@ static func chunk_boxes_of(asset_id: String, hardpoints: Hardpoints = null) -> A
 	return out
 
 
+## The names of `freighter`'s cargo blocks (its pods or tanks), from its hardpoints.
+static func cargo_names(freighter: Node) -> PackedStringArray:
+	var out := PackedStringArray()
+	var hardpoints: Hardpoints = (freighter as Ship).get_hardpoints() if freighter is Ship and is_instance_valid(freighter) else null
+	if hardpoints == null:
+		return out
+	for entry: Dictionary in hardpoints.chunks:
+		var chunk_name: String = String(entry.get("name", ""))
+		if is_cargo(chunk_name) and entry.has("mesh"):
+			out.append(chunk_name)
+	return out
+
+
 ## Takes `freighter`'s cargo off its hull for the cargo pods: its pods sit on it (`aboard`, to unload) or are in the bay (to load). Null
 ## for a hull without cargo chunks.
 static func attach(freighter: Ship, aboard: bool) -> FreighterCargo:
+	return attach_blocks(freighter, cargo_names(freighter) if aboard else PackedStringArray(), not aboard)
+
+
+## The same with the blocks named in `on` on the ship and the rest in the bay (M10-T101: a partly loaded ship); `p_loading` says
+## which way the pods will carry.
+static func attach_blocks(freighter: Ship, on: PackedStringArray, p_loading: bool) -> FreighterCargo:
 	var cargo := FreighterCargo.new()
 	cargo.name = NODE_NAME
 	cargo.ship = freighter
-	cargo.loading = not aboard
+	cargo.loading = p_loading
+	cargo.on_at_start = on.duplicate()
 	cargo.process_physics_priority = PRIORITY
 	for entry: Dictionary in chunk_boxes(freighter):
 		var instance := MeshInstance3D.new()
@@ -77,6 +108,7 @@ static func attach(freighter: Ship, aboard: bool) -> FreighterCargo:
 		instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 		cargo.add_child(instance)
 		if is_cargo(String(entry["name"])):
+			var aboard: bool = on.has(String(entry["name"]))
 			instance.visible = aboard
 			cargo._pods[String(entry["name"])] = {"node": instance, "offset": entry["offset"], "aboard": aboard, "told": false}
 		else:
@@ -92,19 +124,33 @@ static func attach(freighter: Ship, aboard: bool) -> FreighterCargo:
 ## Shows `ship`'s cargo state on its hull (M10-T101): loaded as built, empty without its cargo blocks, as a freighter that unloaded
 ## leaves the bay. Any cargo work on it ends.
 static func show_state(ship: Ship, loaded: bool) -> void:
+	show_blocks(ship, cargo_names(ship) if loaded else PackedStringArray())
+
+
+## The same block by block (Q131): the hull as built with every block on, else the blocks named in `on` and none of the others.
+static func show_blocks(ship: Ship, on: PackedStringArray) -> void:
 	for child: Node in ship.get_children():
 		if child is FreighterCargo and not (child as FreighterCargo).restored:
 			(child as FreighterCargo).restore()
-	if not loaded:
-		attach(ship, false)
+	var all: PackedStringArray = cargo_names(ship)
+	for block: String in all:
+		if not on.has(block):
+			attach_blocks(ship, on, true)
+			return
 
 
 ## Sends the station's cargo pods to carry the cargo, the Saturn where it is now (or, `early`, still on its way to the hold point:
-## the pods go out now and `berth` plans again from where it stops). "" or why not (no pods, no plan).
-func start(station: Station, early: bool = false) -> String:
+## the pods go out now and `berth` plans again from where it stops): the blocks named in `only`, or every block still to go. ""
+## or why not (no pods, no plan).
+func start(station: Station, early: bool = false, only: PackedStringArray = PackedStringArray()) -> String:
 	if station == null or station.cargo_pods == null:
 		return "the station has no cargo pods"
 	fleet = station.cargo_pods
+	_station = station
+	if only.is_empty():
+		for block: String in _pods.keys():
+			if bool(_pods[block]["aboard"]) != loading:
+				only.append(block)
 	_frame = fleet.frame_parent()
 	var boxes: Array[Dictionary] = chunk_boxes(ship)
 	var collision: Array[Dictionary] = Hardpoints.load_collision_only(
@@ -114,7 +160,7 @@ func start(station: Station, early: bool = false) -> String:
 			null if early else station.to_local(ship.global_position))
 	if not plan.valid:
 		return plan.error
-	job = CargoFerryJob.create(plan, loading)
+	job = CargoFerryJob.create(plan, loading, only, fleet.free_capacity())
 	_told_finished = false
 	if early:
 		for pod: FerryPod in job.pods:
@@ -122,6 +168,28 @@ func start(station: Station, early: bool = false) -> String:
 	for m: CargoPodMotion in job.crew:
 		crew_pods.append(fleet.add_pod(m))
 	return ""
+
+
+## Calls the work off (M10-T101, Q131): the blocks carried stay, a block in a grip goes back where it came from. The blocks on the
+## ship once all is settled, by name.
+func abort() -> PackedStringArray:
+	if job != null and not _told_finished:
+		aborted = true
+		job.abort()
+	return blocks_on()
+
+
+## The blocks on the ship by name: as the job began, with those carried so far moved (a block going back counts where it came from).
+func blocks_on() -> PackedStringArray:
+	var out: PackedStringArray = on_at_start.duplicate()
+	if job == null:
+		return out
+	for block: String in job.delivered_names():
+		if loading and not out.has(block):
+			out.append(block)
+		elif not loading and out.has(block):
+			out.remove_at(out.find(block))
+	return out
 
 
 ## The freighter is at its hold point: the job is planned again from exactly where it stopped, and the pods may move.
@@ -153,33 +221,59 @@ func busy() -> bool:
 
 ## Whether a fight holds the cargo pods' work up (the work's clock waits meanwhile).
 func held_up() -> bool:
-	return busy() and job.held_up()
+	return busy() and not aborted and job.held_up()
 
 
 func _physics_process(_delta: float) -> void:
 	if job == null or restored or _told_finished:
 		return
+	# The convoy grows as the station's pods come free.
+	while fleet != null and is_instance_valid(fleet) and job.crew.size() < job.crafts_wanted() and fleet.free_capacity() > 0:
+		crew_pods.append(fleet.add_pod(job.add_craft()))
+	if aborted and _left_hold():
+		job.ship_left()
 	for pod: FerryPod in job.pods:
 		_place(pod)
 	var all_done: bool = job.update() or job.cargo_done()
 	for pod: FerryPod in job.pods:
 		var entry: Dictionary = _pods[pod.trip.pod_name]
-		if pod.done() and not bool(entry["told"]):
+		if pod.delivered() and not bool(entry["told"]):
 			entry["told"] = true
 			pod_done.emit(pod.trip.pod_name)
 	if all_done and not _told_finished:
+		for pod: FerryPod in job.pods:
+			_place(pod)
 		_told_finished = true
 		_remove_crew(true)
-		finished.emit()
-		if loading:
-			restore()  # the last pod is on: the hull is whole again
+		if aborted:
+			returned.emit()
+		else:
+			finished.emit()
+		if _all_aboard():
+			restore()  # every block is on: the hull is whole again
+
+
+# After an abort: the ship has moved off the hold point the plan was made at (the pilot flies off, or a freighter leaves).
+func _left_hold() -> bool:
+	if _station == null or not is_instance_valid(_station) or not is_instance_valid(ship):
+		return true
+	return _station.to_local(ship.global_position).distance_to(job.plan.hold) > LEFT_HOLD_M
+
+
+func _all_aboard() -> bool:
+	if _pods.is_empty():
+		return false
+	for entry: Dictionary in _pods.values():
+		if not bool(entry["aboard"]):
+			return false
+	return true
 
 
 # A pod on the hull rides the ship; one being carried is in the station's frame where the trip puts it.
 func _place(pod: FerryPod) -> void:
 	var entry: Dictionary = _pods[pod.trip.pod_name]
 	var node: MeshInstance3D = entry["node"]
-	var aboard: bool = pod.done() if loading else (pod.state == FerryPod.State.WAITING and pod.s <= FerryPod.EPS_M)
+	var aboard: bool = pod.aboard()
 	entry["aboard"] = aboard
 	if aboard:
 		if node.get_parent() != self:

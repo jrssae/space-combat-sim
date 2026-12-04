@@ -120,7 +120,8 @@ func test_each_saturn_is_unloaded_by_the_cargo_pods_and_leaves() -> void:
 			continue
 		var ship: Ship = cargo.ship
 		assert_eq(cargo.pod_count(), int(PODS[hull]), hull)
-		assert_eq(fleet.pods.size(), baseline + CargoFerryJob.CREW, "%s: its crew is in the fleet" % hull)
+		assert_eq(cargo.job.crew.size(), mini(cargo.job.crafts_wanted(), CargoPodFleet.CAPACITY), "%s: a convoy of up to 8 (Q131)" % hull)
+		assert_eq(fleet.pods.size(), baseline + cargo.job.crew.size(), "%s: its convoy is in the fleet" % hull)
 		var done: bool = await _until(func() -> bool: return main.traffic.pods_in - before_in == int(PODS[hull]), 900.0, cargo)
 		assert_true(done, "%s: every pod carried into the bay (%d)" % [hull, main.traffic.pods_in - before_in])
 		assert_eq(moved_alone, 0, "%s: no pod moved by itself" % hull)

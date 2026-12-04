@@ -4,9 +4,13 @@ extends Node
 ## cargo between its hull and the cargo bay (`FreighterCargo`, `CargoFerryJob`), and the ambient cargo scene (`pods cargo`, a
 ## Saturn 3 with pods shuttling, T11). They launch from the cargo bay's back wall and land in it, and hang from the station's frame.
 ##
-## **Fighting near them** stops them as it stops the maintenance crew: they read the crew's own alarm log (`BotFleet.alert`, every
-## hit near the station, every grid shot, the grid going weapons free), so a pod out goes home and the blocks wait until the quiet
-## has held (T30's habit). A bare fleet keeps its own log. `pods hide` holds them all in.
+## **Fighting near them** stops them (T30's habit): a hit within reach, a hostile ship within reach, or the grid going weapons free
+## (every pod, for the quiet), so a pod out goes home and the blocks wait until the quiet has held, then carry on. They keep their
+## own log of it (M10-T101, Q131): the crew's log also places every grid shot at its gun, and the two heavy cannons and an
+## interceptor battery stand 80 to 110 m from the cargo bay with 6 km of reach, so a fight anywhere off the bow kept the pods in
+## and the all clear never came. `pods hide` holds them all in.
+##
+## **Capacity**: the bay has `CAPACITY` cargo pods; every craft out or in counts (the freighters' convoys and the cargo scene's).
 ##
 ## Console: provider and command `pods`.
 
@@ -14,11 +18,15 @@ const PROVIDER: StringName = &"pods"
 const ACTIONS: Array[StringName] = [&"info", &"hide", &"show", &"cargo"]
 ## How often the alarms are asked, s (as the crew's).
 const POLL_S: float = 0.25
+## Babylon 5's cargo pods (Q131: a convoy of up to 8 for one freighter).
+const CAPACITY: int = 8
+## Hits and hostile ships this far from the bay can be within an alarm's reach of a pod working a freighter, m.
+const HEED_M: float = 3000.0
 
 var pods: Array[CargoPodCraft] = []
 ## The cargo scene (a Saturn 3 and its shuttling pods), null in a bare fleet.
 var cargo: CargoPodScene = null
-## The log of fighting the pods heed (the crew's when there is one), in `origin`'s frame.
+## The log of fighting the pods heed, in `origin`'s frame (their own, M10-T101).
 var alert := BotAlert.new()
 ## The station (or any node whose frame the alert's points are in).
 var origin: Node3D = null
@@ -34,6 +42,8 @@ var _poll_s: float = 0.0
 var _alarmed := PackedByteArray()
 var _frame_parent: Node3D = null
 var _made: int = 0
+var _free_seen: int = 0
+var _hooked: bool = false
 
 
 ## The station's pods, on its frame, heeding its crew's alarms (if it has a crew).
@@ -47,18 +57,17 @@ func build(p_station: Station) -> void:
 	add_child(cargo)
 
 
-## Pods on `frame_parent` (in `p_origin`'s frame), heeding `crew`'s alarm log or, without one, their own. For tests and `build`.
+## Pods on `frame_parent` (in `p_origin`'s frame), on `crew`'s clock when there is one. For tests and `build`.
 func build_on(p_origin: Node3D, frame_parent: Node3D, crew: BotFleet = null) -> void:
 	name = "CargoPods"
 	origin = p_origin
 	_frame_parent = frame_parent
 	_crew = crew
-	if crew != null:
-		alert = crew.alert
 
 
 func _ready() -> void:
 	_register_console()
+	_hook_combat()
 
 
 func _exit_tree() -> void:
@@ -79,6 +88,11 @@ func _physics_process(delta: float) -> void:
 	# A finished job's crew is taken off once it is back inside the wall.
 	for craft: CargoPodCraft in home:
 		remove_pod(craft)
+
+
+## Cargo pods the bay could still send out (none below zero).
+func free_capacity() -> int:
+	return maxi(CAPACITY - pods.size(), 0)
 
 
 ## A shot or hit at `point` (World frame) now: the pods near it go home.
@@ -142,9 +156,53 @@ func hidden_count() -> int:
 
 
 func _refresh_alarms() -> void:
+	_watch_grid()
+	if not pods.is_empty():
+		_watch_station()
 	for i: int in pods.size():
 		var here: Vector3 = origin.to_local(pods[i].global_position) if pods[i].is_inside_tree() else Vector3.ZERO
 		_alarmed[i] = 1 if alert.is_alarmed(here, now_s()) else 0
+
+
+# Hits near the bay (the hit resolver's) are fighting the pods heed.
+func _hook_combat() -> void:
+	if _hooked or station == null or station.main == null:
+		return
+	var resolver := station.main.get_node_or_null(^"Combat/HitResolver") as HitResolver
+	if resolver != null:
+		resolver.hit_resolved.connect(_on_hit)
+		_hooked = true
+
+
+func _on_hit(info: HitInfo) -> void:
+	if station != null and station.cargo_bay != null and info.point.distance_to(station.cargo_bay.global_position) <= HEED_M:
+		note_combat_at(info.point)
+
+
+# The grid's latch going weapons free: every pod, for the quiet (watched with no pod out too, so an old latch alarms no later pod).
+func _watch_grid() -> void:
+	if station == null or not is_instance_valid(station) or station.grid == null:
+		return
+	var free: int = station.grid.free_sides().size()
+	if free > _free_seen:
+		note_combat_everywhere()
+	_free_seen = free
+
+
+# Hostile ships near the bay (each where it is): a threat near is a fight near.
+func _watch_station() -> void:
+	if station == null or not is_instance_valid(station):
+		return
+	_hook_combat()
+	if station.main == null or station.main.ships == null or station.cargo_bay == null:
+		return
+	var side: StringName = station.grid.faction if station.grid != null else Factions.EARTH_ALLIANCE
+	var bay: Vector3 = station.cargo_bay.global_position
+	for c: Combatant in station.main.ships.alive():
+		if not is_instance_valid(c.ship) or not c.ship.is_inside_tree() or not Factions.is_hostile(c.faction, side):
+			continue
+		if c.ship.global_position.distance_to(bay) <= HEED_M:
+			note_combat_at(c.ship.global_position)
 
 
 func _register_console() -> void:

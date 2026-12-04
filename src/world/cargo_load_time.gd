@@ -4,7 +4,8 @@ extends RefCounted
 ## source is the traffic's: the station's cargo pods' job for the hull (`CargoFerryPlan.for_freighter`, `CargoFerryJob`), run
 ## here off screen tick by tick, undisturbed, with the hull at the bay's hold point, until its last block is on the hull or in the
 ## bay (the crew's flight home after it is not the freighter's wait). A cargo vessel without cargo blocks of its own
-## (the Bokmai) takes the traffic's reference freighter's time. Pure; each answer is worked out once and kept.
+## (the Bokmai) takes the traffic's reference freighter's time. The job is the convoy's (Q131: up to 8 cargo pods at once), and a
+## partly loaded ship's time counts only the blocks it still has to move. Pure; each answer is worked out once and kept.
 
 ## The tick the pods are stepped at, s: within half a percent of the game's 60 Hz, at a sixth of the cost (a Saturn 8 is ~0.1 s).
 const STEP_S: float = 1.0 / 10.0
@@ -15,11 +16,14 @@ static var _cache: Dictionary = {}  # "type:loading" -> seconds
 static var _bay: Dictionary = {}
 
 
-## Seconds a hull of `type` takes to load (`loading`) or unload; 0 when the station or the hull's asset is missing.
-static func of(type: StringName, loading: bool) -> float:
-	var key: String = "%s:%s" % [type, loading]
+## Seconds a hull of `type` takes to load (`loading`) or unload the blocks named in `blocks` (all when empty); 0 when the station
+## or the hull's asset is missing.
+static func of(type: StringName, loading: bool, blocks: PackedStringArray = PackedStringArray()) -> float:
+	var sorted: PackedStringArray = blocks.duplicate()
+	sorted.sort()
+	var key: String = "%s:%s:%s" % [type, loading, ",".join(sorted)]
 	if not _cache.has(key):
-		var seconds: float = job_seconds(type, loading)
+		var seconds: float = job_seconds(type, loading, STEP_S, sorted)
 		if seconds <= 0.0 and type != DockingPlan.FREIGHTER_TYPE:
 			seconds = of(DockingPlan.FREIGHTER_TYPE, loading)
 		_cache[key] = seconds
@@ -34,7 +38,8 @@ static func reset() -> void:
 
 ## The pods' job for `type`'s own cargo blocks, run to its end at `step_s` a tick: seconds, or 0 when it has none or cannot be
 ## planned.
-static func job_seconds(type: StringName, loading: bool, step_s: float = STEP_S) -> float:
+static func job_seconds(type: StringName, loading: bool, step_s: float = STEP_S,
+		blocks: PackedStringArray = PackedStringArray()) -> float:
 	var spec: ShipSpec = ShipCatalog.spec_for(type) if ShipCatalog.has_type(type) else null
 	var bay: Dictionary = _cargo_bay()
 	if spec == null or bay.is_empty():
@@ -50,7 +55,9 @@ static func job_seconds(type: StringName, loading: bool, step_s: float = STEP_S)
 	var plan: CargoFerryPlan = CargoFerryPlan.for_freighter(bay, chunks, collision)
 	if not plan.valid or plan.trips.is_empty():
 		return 0.0
-	var job: CargoFerryJob = CargoFerryJob.create(plan, loading)
+	var job: CargoFerryJob = CargoFerryJob.create(plan, loading, blocks)
+	if job.pods.is_empty():
+		return 0.0
 	job.berth()
 	var t: float = 0.0
 	while t < LIMIT_S:

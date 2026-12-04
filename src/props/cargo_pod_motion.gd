@@ -56,6 +56,13 @@ var drops: int = 0
 var idle: bool = false
 ## Its job is over: it flies home and its fleet takes it off once it is inside (M10-T101).
 var retire: bool = false
+## The convoy's lane rules (M10-T101, Q131), set by its job every tick: having let go of its block it waits there before flying
+## home (a block is on its way out of the bay), and hidden it waits before flying out (a pod is on its way home, or a block that
+## goes ahead of its own is still out); its stagger counts from when it may go.
+var hold_home: bool = false
+var hold_launch: bool = false
+## Once let go, how long after its lane rule frees it it sets off home (the convoy's pods leave one by one), s.
+var home_stagger_s: float = 0.0
 ## Whether fighting near held it on its last tick.
 var alarmed: bool = false
 ## The arms' pose (`CargoPodRig.set_pose`): the reach 0..1 and the jaws, 1 open to 0 shut.
@@ -75,6 +82,8 @@ var _return_s: float = -1.0
 var _held_drops: int = 0
 # Time left standing still with the jaws opening after letting go.
 var _release_s: float = 0.0
+# Time since its lane rule let it set off home.
+var _home_quiet_s: float = 0.0
 
 
 func setup(p_out: BotRoute, p_back: BotRoute, p_up: Vector3, p_stagger_s: float) -> void:
@@ -95,6 +104,8 @@ func carry(p_pod: FerryPod, k: int, p_stagger_s: float = 0.0) -> void:
 	stagger_s = p_stagger_s
 	up = Vector3.UP
 	idle = pod == null
+	hold_home = false
+	hold_launch = false
 	_return_route = null
 	_return_s = -1.0
 	if pod != null:
@@ -104,6 +115,23 @@ func carry(p_pod: FerryPod, k: int, p_stagger_s: float = 0.0) -> void:
 	_timer_s = HIDDEN_S
 	if out_route != null:
 		_pose()
+
+
+## Whether it is on its way home, or about to be (let go, its lane rule not holding it): the job's lane rules read it.
+func homing() -> bool:
+	if phase == Phase.FLEE:
+		return true
+	return phase == Phase.BACK and (s > 0.0 or _hurry or not hold_home)
+
+
+## The job was aborted and its block needs it no more: on its way out it turns for home, hidden it stays in.
+func abandon() -> void:
+	match phase:
+		Phase.OUT, Phase.WAIT:
+			phase = Phase.FLEE
+			_return_route = null
+		Phase.HIDDEN:
+			carry(null, 0)
 
 
 ## The same block planned again: the craft keeps its phase and its place along the route out.
@@ -194,8 +222,11 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 		Phase.HIDDEN:
 			_timer_s += delta
 			_quiet_s = 0.0 if alarm else _quiet_s + delta
-			var go: bool = _timer_s >= HIDDEN_S and _quiet_s >= stagger_s and not alarm
-			if not go or pod.done():
+			var held_in: bool = hold_launch and not (pod.loading and pod.s >= pod.trip.carry.length_m - FerryPod.EPS_M)
+			if held_in:
+				_quiet_s = 0.0
+			var go: bool = _timer_s >= HIDDEN_S and _quiet_s >= stagger_s and not alarm and not held_in
+			if not go or pod.done() or pod.returning:
 				return
 			if pod.loading and pod.s >= pod.trip.carry.length_m - FerryPod.EPS_M and pod.needs(k):
 				_hold()  # it takes the pod behind the wall
@@ -205,7 +236,7 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 				s = 0.0
 				speed_mps = MIN_SPEED_MPS
 		Phase.OUT:
-			if alarm:
+			if alarm or pod.done():
 				phase = Phase.FLEE
 			else:
 				_advance(_route, delta, CRUISE_MPS, 0.0, 1.0)
@@ -213,14 +244,14 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 					phase = Phase.WAIT
 					speed_mps = 0.0
 		Phase.WAIT:
-			if alarm:
+			if alarm or pod.done():
 				phase = Phase.FLEE
 			elif pod.needs(k) and pod.state != FerryPod.State.MOVING and (pod.at_grab(k) or _route == _return_route):
 				_hold()
 		Phase.CARRY:
 			if pod.state == FerryPod.State.DROPPED and pod.drops > _held_drops:
 				_let_go_in_a_fight()
-			elif pod.done() and not pod.loading:
+			elif pod.done() and pod.in_bay():
 				pod.holding[k] = 0
 				trips += 1
 				_enter_hidden()
@@ -237,6 +268,10 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 				_release_s -= delta
 				return
 			_release_s = 0.0
+			if s <= 0.0 and not alarm and not _hurry:
+				_home_quiet_s = 0.0 if hold_home else _home_quiet_s + delta
+				if hold_home or _home_quiet_s < home_stagger_s:
+					return
 			_advance(_route, delta, HURRY_MPS if alarm or _hurry else CRUISE_MPS, ENTER_MPS, 1.0)
 			if s >= _route.length_m:
 				trips += 1 if not _hurry else 0
@@ -287,6 +322,7 @@ func _advance(route: BotRoute, delta: float, target: float, end_mps: float, way:
 func _enter_hidden() -> void:
 	phase = Phase.HIDDEN
 	_release_s = 0.0
+	_home_quiet_s = 0.0
 	extend = 0.0
 	jaw_open = 1.0
 	_timer_s = 0.0

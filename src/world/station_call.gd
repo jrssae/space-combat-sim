@@ -9,14 +9,17 @@ extends RefCounted
 ##   sends shuttles of its faction to the docking bay.
 ##
 ## A ship's cargo state (loaded or empty) lives on the ship itself, for missions to read and set, and its look always shows it: a
-## cargo vessel sets out loaded, as its hull is built, and one left empty shows its hull without its cargo blocks.
+## cargo vessel sets out loaded, as its hull is built, and one left empty shows its hull without its cargo blocks. Beside the flag
+## the ship keeps which blocks are on it (Q131): an aborted visit keeps the blocks already moved, so a ship stays loaded until every
+## block is off and empty until every block is on, and its look shows the blocks one by one.
 
 enum Kind { DOCKING_BAY, CARGO_BAY, STANDOFF }
 const KIND_NAMES: Array[String] = ["docking_bay", "cargo_bay", "standoff"]
 ## Cargo vessels the catalogue does not send to the cargo bay (the traffic's freighters are only the Saturns), Q124.
 const EXTRA_CARGO_TYPES: Array[StringName] = [&"brakiri_bokmai"]
-## The ship's meta key for its cargo state.
+## The ship's meta keys for its cargo state and for the blocks on it.
 const LOADED_META: StringName = &"cargo_loaded"
+const BLOCKS_META: StringName = &"cargo_blocks"
 
 
 ## Whether a hull of `type` loads and unloads at the cargo bay.
@@ -55,7 +58,60 @@ static func set_loaded(ship: Node, loaded: bool) -> void:
 		FreighterCargo.show_state(ship as Ship, loaded)
 
 
-## Sets `ship`'s cargo state alone, for a caller whose cargo pods draw the look themselves (the traffic's freighters).
+## Sets `ship`'s cargo state alone, every block on or off, for a caller whose cargo pods draw the look themselves (the traffic's
+## freighters).
 static func record_loaded(ship: Node, loaded: bool) -> void:
 	if ship != null and is_instance_valid(ship):
 		ship.set_meta(LOADED_META, loaded)
+		# Every block on or off: the flag says which (a ship's hardpoints may not be read yet when it sets out).
+		ship.remove_meta(BLOCKS_META)
+
+
+## The names of the cargo blocks on `ship` now: those a part load or unload left, else all or none as its state says.
+static func blocks_on(ship: Node) -> PackedStringArray:
+	if ship == null or not is_instance_valid(ship):
+		return PackedStringArray()
+	if ship.has_meta(BLOCKS_META):
+		return (ship.get_meta(BLOCKS_META) as PackedStringArray).duplicate()
+	return FreighterCargo.cargo_names(ship) if is_loaded(ship) else PackedStringArray()
+
+
+## How many cargo blocks `ship`'s hull carries when full.
+static func blocks_total(ship: Node) -> int:
+	return FreighterCargo.cargo_names(ship).size()
+
+
+## Records the blocks on `ship` after part of a load or unload (an abort, Q131): the state turns loaded only once every block is
+## on and empty only once none is; the look is the caller's.
+static func record_blocks(ship: Node, on: PackedStringArray) -> void:
+	if ship == null or not is_instance_valid(ship):
+		return
+	var all: PackedStringArray = FreighterCargo.cargo_names(ship)
+	var kept := PackedStringArray()
+	for block: String in all:
+		if on.has(block):
+			kept.append(block)
+	if all.is_empty():
+		return
+	if kept.size() == all.size() or kept.is_empty():
+		record_loaded(ship, not kept.is_empty())
+	else:
+		ship.set_meta(BLOCKS_META, kept)
+
+
+## The blocks a visit moves now: a loaded ship unloads what is still on it, an empty one loads what is still off.
+static func blocks_to_move(ship: Node) -> PackedStringArray:
+	var on: PackedStringArray = blocks_on(ship)
+	if is_loaded(ship):
+		return on
+	var off := PackedStringArray()
+	for block: String in FreighterCargo.cargo_names(ship):
+		if not on.has(block):
+			off.append(block)
+	return off
+
+
+## Puts `ship`'s look to its recorded blocks.
+static func show(ship: Node) -> void:
+	if ship is Ship and is_instance_valid(ship):
+		FreighterCargo.show_blocks(ship as Ship, blocks_on(ship))

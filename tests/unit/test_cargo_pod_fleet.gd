@@ -1,7 +1,7 @@
 extends GutTest
 ## The cargo pods in a `CargoPodFleet` (M7-T34; T30's ferry bots in a `BotFleet` before): they hang from the frame, heed the alarm,
 ## hide in the bay's wall when fighting starts and come back after the quiet. A bare fleet on plain nodes, its alarm its own; with a
-## crew it reads the crew's log. The Saturn is in the integration test.
+## crew it still keeps its own log (M10-T101). The Saturn is in the integration test.
 
 const DT: float = 1.0 / 60.0
 const BAY: Dictionary = {
@@ -85,17 +85,31 @@ func test_pods_hide_holds_them_in_and_clear_removes_them() -> void:
 	assert_eq(frame_parent.get_child_count(), 0, "the pods are gone from the frame")
 
 
-func test_with_a_crew_the_pods_heed_the_crews_alarm() -> void:
+func test_with_a_crew_the_pods_keep_their_own_log_of_fighting() -> void:
+	# M10-T101, Q131: the crew's log places every grid shot at its gun, and the heavy cannons beside the bay reach 6 km, so the pods
+	# heard a fight anywhere off the bow and never had their all clear. They keep their own log: hits and hostiles near, the latch.
 	var crew := BotFleet.new()
 	assert_true(crew.build_on(origin, origin, BotData.load_file(), BoxMesh.new()))
 	crew.set_physics_process(false)
 	origin.add_child(crew)
 	var pods := CargoPodFleet.new()
 	pods.build_on(origin, frame_parent, crew)
-	assert_same(pods.alert, crew.alert, "one log of fighting for the crew and the pods")
-	crew.note_hit_at(origin.to_global(plan.entry))
-	assert_true(pods.alert.is_alarmed(plan.entry, pods.now_s()), "a hit the crew hears stops the pods too")
+	assert_ne(pods.alert, crew.alert, "a log of their own")
+	crew.note_combat_at(origin.to_global(plan.entry))
+	assert_false(pods.alert.is_alarmed(plan.entry, pods.now_s()), "a gun firing beside the bay is not a fight near the pods")
+	pods.note_combat_at(origin.to_global(plan.entry))
+	assert_true(pods.alert.is_alarmed(plan.entry, pods.now_s()), "a hit near them is")
 	pods.free()
+
+
+func test_the_bay_has_eight_cargo_pods_and_counts_every_one_out_or_in() -> void:
+	assert_eq(CargoPodFleet.CAPACITY, 8)
+	assert_eq(fleet.free_capacity(), 3, "five shuttling: three left for a freighter")
+	for i: int in 4:
+		var m := CargoPodMotion.new()
+		m.setup(plan.routes_for(0)[0], plan.routes_for(0)[1], Vector3.UP, 0.0)
+		fleet.add_pod(m)
+	assert_eq(fleet.free_capacity(), 0, "never below none")
 
 
 func test_a_finished_jobs_crew_flies_home_and_is_taken_off_inside() -> void:

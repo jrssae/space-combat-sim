@@ -35,13 +35,13 @@ func after_each() -> void:
 	ContactScan.invalidate()
 
 
-func _start(ship: StringName) -> bool:
+func _start(ship: StringName, raiders: int = 0) -> bool:
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	source = FakeInputSource.new()
 	main.input_source = source
 	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
 	main.waves_auto_start = false
-	main.raider_pool_size = 0
+	main.raider_pool_size = raiders
 	main.player_ship = ship
 	add_child_autofree(main)
 	await _ticks(2)
@@ -212,7 +212,7 @@ func test_an_abort_on_the_autopilot_leg_changes_nothing() -> void:
 	assert_string_contains(main._build_hud_input().ack_line, "CARGO VISIT ABORTED")
 
 
-func test_an_abort_during_the_pods_work_sends_them_home_with_nothing_changed() -> void:
+func test_an_abort_early_in_the_pods_work_sends_them_home_with_nothing_changed() -> void:
 	if not await _start(&"saturn_8_transport"):
 		return
 	await _park()
@@ -222,13 +222,15 @@ func test_an_abort_during_the_pods_work_sends_them_home_with_nothing_changed() -
 	assert_true(await _until(func() -> bool: return _state() == "work", 600))
 	await _seconds(2.0)
 	assert_gt(main.far_props.station.cargo_pods.pods.size(), pods_before, "the pods are out")
-	assert_gt(main.cargo_bay.visit.seconds_left(), 500.0, "the traffic's own time")
+	assert_gt(main.cargo_bay.visit.seconds_left(), 300.0, "the traffic's own time")
 	await _hold_x(AutopilotAbort.hold_s() + 0.1)
 	assert_null(main.cargo_bay.visit, "aborted")
 	assert_false(main.controls_locked())
 	assert_true(main.cargo_bay.is_loaded(), "still loaded")
 	assert_eq([main.cargo_bay.unloads, main.cargo_bay.aborts], [0, 1])
-	assert_eq(main.far_props.station.cargo_pods.pods.size(), pods_before, "the pods are home")
+	assert_eq(StationCall.blocks_on(main.ship).size(), StationCall.blocks_total(main.ship), "no block had moved")
+	assert_true(await _until(func() -> bool: return main.far_props.station.cargo_pods.pods.size() == pods_before, roundi(120.0 / DT)),
+			"the pods fly home")
 	assert_true(_look_is(true), "the Saturn looks as it came")
 	# A new visit starts from the beginning.
 	await _start_hold()
@@ -367,6 +369,8 @@ func test_at_the_traffics_time_the_pods_set_the_clock_through_a_fight_and_the_vi
 	assert_not_null(cargo, "the pods come for the tanks")
 	var job: CargoFerryJob = cargo.job
 	var fleet: CargoPodFleet = main.far_props.station.cargo_pods
+	var pods_before: int = fleet.pods.size() - job.crew.size()
+	var most_out: int = 0
 	var work_s: float = visit.work_s
 	var tick_s: float = 1.0 / 60.0
 	var elapsed: float = 0.0
@@ -384,12 +388,15 @@ func test_at_the_traffics_time_the_pods_set_the_clock_through_a_fight_and_the_vi
 		if not last_on and (hud.contains("100%") or hud.contains("(0:00") or visit.progress() >= 1.0):
 			early += 1
 		held_hud = held_hud or hud.contains("HELD UP")
-		var pod: FerryPod = job.current()
+		most_out = maxi(most_out, fleet.pods.size() - pods_before)
+		var pod: FerryPod = job.pods[1]
 		# The second tank, on its way to the hull well short of it: fighting breaks out near the station.
-		if not fought and job.index == 1 and pod != null and pod.state == FerryPod.State.MOVING and pod.s < pod.trip.commit_s - 300.0:
+		if not fought and pod.state == FerryPod.State.MOVING and pod.s < pod.trip.commit_s - 300.0:
 			fought = true
 			fleet.note_combat_everywhere()
 	assert_true(fought, "a fight broke out during the second tank")
+	assert_gt(most_out, 2, "a convoy of pods, not one block's crew (%d)" % most_out)
+	assert_lte(most_out, CargoPodFleet.CAPACITY)
 	assert_null(host.visit, "the visit ended (%.0f s)" % elapsed)
 	assert_eq([host.loads, host.aborts], [1, 0], "loaded")
 	assert_true(last_on, "after the last tank went on")
@@ -429,3 +436,149 @@ func test_a_rolled_ship_is_righted_before_the_pods_come_so_the_tanks_go_on_their
 	var slot: Vector3 = main.ship.global_transform * (cargo._pods[trip.pod_name]["offset"] as Vector3)
 	assert_lt(s.to_global(trip.pose_at(0.0).origin).distance_to(slot), 3.0, "where the pods brought it")
 	assert_true(main.cargo_bay.abort().is_empty())
+
+
+# Starts a visit at the traffic's own time, the clock sped up, and waits for the pods' work.
+func _start_real_visit() -> void:
+	assert_true(_run("cargo park").ok)
+	assert_true(_run("cargo time 0").ok)
+	await _until(func() -> bool: return main.cargo_bay.offered(), 60)
+	_fast()
+	assert_true(_run("cargo start").ok)
+	assert_true(await _until(func() -> bool: return _state() == "work", roundi(120.0 / DT * SPEED_UP)), "the pods' work starts")
+
+
+func _pods_home(pods_before: int) -> bool:
+	return await _until(func() -> bool: return main.far_props.station.cargo_pods.pods.size() == pods_before, roundi(150.0 / DT))
+
+
+func test_a_saturn_8_is_unloaded_by_a_convoy_of_pods_at_the_traffics_time() -> void:
+	if not await _start(&"saturn_8_transport"):
+		return
+	var fleet: CargoPodFleet = main.far_props.station.cargo_pods
+	var pods_before: int = fleet.pods.size()
+	await _start_real_visit()
+	var host: CargoBayHost = main.cargo_bay
+	var work_s: float = host.visit.work_s
+	assert_almost_eq(work_s, CargoLoadTime.of(&"saturn_8_transport", false), 1e-3, "the one time source")
+	var elapsed: float = 0.0
+	var most_out: int = 0
+	while host.visit != null and elapsed < work_s + 120.0:
+		await get_tree().physics_frame
+		elapsed += DT
+		most_out = maxi(most_out, fleet.pods.size() - pods_before)
+	assert_null(host.visit, "done (%.0f s of %.0f)" % [elapsed, work_s])
+	assert_gt(most_out, 2, "several pods out at once (%d)" % most_out)
+	assert_lte(most_out, CargoPodFleet.CAPACITY, "never more than the bay has")
+	assert_almost_eq(elapsed, work_s, 10.0, "the pods ended it on the time the prompt said")
+	assert_eq(host.unloads, 1)
+	assert_false(host.is_loaded())
+	assert_eq(StationCall.blocks_on(main.ship).size(), 0, "every block off")
+	assert_true(_look_is(false))
+	assert_true(await _pods_home(pods_before), "and each pod went home")
+
+
+func test_an_abort_keeps_the_blocks_moved_and_the_next_visit_moves_the_rest_both_ways() -> void:
+	if not await _start(&"saturn_4_transport"):
+		return
+	var host: CargoBayHost = main.cargo_bay
+	var fleet: CargoPodFleet = main.far_props.station.cargo_pods
+	var pods_before: int = fleet.pods.size()
+	var total: int = StationCall.blocks_total(main.ship)
+	assert_eq(total, 2, "a Saturn 4 carries two long pods")
+	var full_unload: float = host.hold_s()
+	await _start_real_visit()
+	# Unloading: the first block goes in, the second is in its pods' grip, and the pilot aborts.
+	var job: CargoFerryJob = host._cargo.job
+	var second: FerryPod = job.pods[1]
+	assert_true(await _until(func() -> bool: return job.pods_done() == 1 and second.holding.has(1) and second.s > 50.0,
+			roundi(400.0 / DT)), "one block in, the other in a grip")
+	var cargo: FreighterCargo = host._cargo
+	assert_eq(host.abort(), "")
+	assert_eq(StationCall.blocks_on(main.ship), PackedStringArray([second.trip.pod_name]), "the block carried stays carried")
+	assert_true(host.is_loaded(), "loaded until every block is off")
+	assert_true(await _until(func() -> bool: return second.done(), roundi(200.0 / DT)), "the block in the grip goes back")
+	assert_true(second.aboard(), "on its own slot again")
+	assert_true(is_instance_valid(cargo) and not cargo.restored, "the look shows one block on")
+	assert_false(main.ship.hull.visible)
+	assert_true(await _pods_home(pods_before))
+	assert_true(_run("cargo status").text().contains("blocks 1/2 on"), "the console says how many")
+	var rest: PackedStringArray = StationCall.blocks_to_move(main.ship)
+	assert_eq(rest, PackedStringArray([second.trip.pod_name]))
+	assert_almost_eq(host.hold_s(), CargoLoadTime.of(&"saturn_4_transport", false, rest), 1e-3, "the time of the block left")
+	assert_lt(host.hold_s(), full_unload, "less than the whole set")
+	# The next visit unloads the block left and nothing else.
+	await _start_real_visit()
+	assert_false(host.visit.loading, "it carries on unloading")
+	assert_eq(host._cargo.job.pods.size(), 1, "only the block left")
+	assert_true(await _until(func() -> bool: return host.visit == null, roundi((host.visit.work_s + 30.0) / DT)), "done")
+	assert_false(host.is_loaded(), "empty now")
+	assert_eq(StationCall.blocks_on(main.ship).size(), 0)
+	assert_true(await _pods_home(pods_before))
+	# Loading: the first block goes on, then the pilot aborts; the ship stays empty until both are on.
+	await _start_real_visit()
+	assert_true(host.visit.loading)
+	job = host._cargo.job
+	assert_true(await _until(func() -> bool: return job.pods_done() == 1, roundi(400.0 / DT)), "one block on")
+	var first_on: String = job.delivered_names()[0]
+	host.abort()
+	assert_false(host.is_loaded(), "empty until every block is on")
+	assert_eq(StationCall.blocks_on(main.ship), PackedStringArray([first_on]))
+	assert_true(await _pods_home(pods_before))
+	assert_true(_look_is(false), "the hull shows one block, not the whole set")
+	await _start_real_visit()
+	assert_true(host.visit.loading, "it carries on loading")
+	assert_eq(host._cargo.job.pods.size(), 1, "only the block left")
+	assert_true(await _until(func() -> bool: return host.visit == null, roundi((host.visit.work_s + 30.0) / DT)), "done")
+	assert_true(host.is_loaded(), "loaded now")
+	assert_eq(StationCall.blocks_on(main.ship).size(), total)
+	assert_true(_look_is(true), "the hull as built")
+	assert_eq([host.loads, host.unloads, host.aborts], [1, 1, 2])
+
+
+func test_after_a_raid_near_the_bay_the_pods_resume_and_the_load_completes() -> void:
+	if not await _start(&"saturn_4_transport", 4):
+		return
+	assert_true(_run("cargo unload").ok)
+	# The grid went weapons free a while before the visit: its alarm is long over.
+	assert_true(_run("grid free raiders").ok)
+	_fast()
+	await _seconds(BotAlert.QUIET_S + 1.0)
+	await _start_real_visit()
+	var host: CargoBayHost = main.cargo_bay
+	var visit: CargoVisit = host.visit
+	var grid: StationGrid = main.far_props.station.grid
+	var raiders: Callable = func() -> int:
+		return main.ships.alive().filter(func(c: Combatant) -> bool: return Factions.is_hostile(c.faction, grid.faction)).size()
+	await _seconds(5.0)
+	assert_false(visit.held, "the pods at work")
+	# A raider far off the bow draws the heavy cannons beside the bay: a fight the pods need not heed (the old bug).
+	var shots: Array[int] = [0]
+	for m: TurretMount in grid.mounts:
+		m.shot_fired.connect(func(_at: Vector3) -> void: shots[0] += 1)
+	assert_true(_run("spawn raider idle 3500").ok)
+	var far_held: bool = false
+	for i: int in roundi(8.0 / DT):
+		await get_tree().physics_frame
+		far_held = far_held or visit.held
+	assert_gt(shots[0], 0, "the grid fires on it")
+	assert_false(far_held, "a fight over 4 km off does not hold the pods")
+	assert_true(_run("kill all").ok)
+	# A raider close to the bay holds them; it is shot down, and once the quiet has held the pods resume.
+	assert_true(_run("spawn raider idle 1200").ok)
+	assert_true(await _until(func() -> bool: return visit.held, roundi(20.0 / DT)), "a raider close by holds the pods")
+	assert_string_contains(host.visit_line(), "HELD UP", "the HUD says so")
+	await _seconds(10.0)
+	assert_true(_run("kill all").ok)
+	assert_eq(raiders.call(), 0, "the raid is over")
+	var all_clear: Array[bool] = [false]
+	assert_true(await _until(func() -> bool:
+		all_clear[0] = all_clear[0] or host.visit_line().contains("ALL CLEAR, PODS RESUMING")
+		return not visit.held, roundi((BotAlert.QUIET_S + 30.0) / DT)), "the pods resume once the quiet has held")
+	await _ticks(2)
+	all_clear[0] = all_clear[0] or host.visit_line().contains("ALL CLEAR, PODS RESUMING")
+	assert_true(all_clear[0], "and the HUD announces it")
+	assert_gte(visit.resumes, 1)
+	assert_true(await _until(func() -> bool: return host.visit == null, roundi((visit.work_s + 60.0) / DT)), "the load completes")
+	assert_eq([host.loads, host.aborts], [1, 0])
+	assert_true(host.is_loaded())
