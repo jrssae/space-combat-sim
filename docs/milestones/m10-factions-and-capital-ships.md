@@ -3079,6 +3079,14 @@ On top of it:
     `references/screenshots/M10-T97 civilian rebuild/kestrel/`.
   - `ea_shuttle` collision (2026-12-03, 13c0a448): the rebuild's stern core box ran past the hatch onto the Asimov's collar locks and
     its bow cheek slabs stood out of the hull; fixed with no visible change (lock rim 3.0 m, the Kestrel past it 3.48 m).
+  - `ea_panama` (2026-12-03, capital recipe, cruiser class): 70 % (baseline) to: silhouettes 0.999 / 0.999 / 0.997, L/W/H 1.000,
+    64 of 64 sections (8 read closed where the STL's shells are open), piece fill 90 of 96 (the zero-thickness crossed vanes
+    waived), 9 944 triangles, texel 4.5 cm (no world-detail tile, waived), one hull, no flicker or bleed. Measured into
+    `parts/ea_panama_data.json` (`tools/refview/ea_panama_measure.py`, `"_licence"`). Repainted to the show stills (Q130): an accent
+    stripe on the rounded starboard crest with rim hoops and a tube collar, its colour per ship by the Asimov's band tint (red the
+    default), dark tubes and tanks, darker belly, the middle-tier checker (Q131), orange-tan domes, red corner lamps. Bench gate N/A
+    (the bench takes capital hulls only). An independent review passed it after one fix round. `docs/assets-civilian.md`,
+    "Panama: the rebuild"; sheets `references/screenshots/M10-T97 civilian rebuild/ea_panama/`.
   - Cockpit views (2026-12-03, T100's captures): eyes moved, no hull or paint change. Brezebel into its middle window's pane (behind the row it
     saw the panes' glowing backs); Flyer into the glass cap (at (0, 1.4, 4.2) the petals filled the view); Sky Serpent ahead of the cone's
     inner wall; raider inside its dark canopy (under it, the canopy's underside hid the view). Guard: `test_cockpit_views.py`, every

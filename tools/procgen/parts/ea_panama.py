@@ -1,399 +1,495 @@
-"""Parts of the Earth Alliance Panama-class transport, 180 m (M10-T51; docs/design-references.md, "EA Panama-class
-transport").
+"""Parts of the Earth Alliance Panama-class transport, 121.6 m long and 20 m tall (M10-T51, rebuilt in T97; docs/design-references.md,
+"EA Panama-class transport"; docs/assets-civilian.md, "Panama: the rebuild").
 
-Built in code from the written description and the measurements of the maintainer's reference model (``references/EA
-Panama class.STL``, gitignored). The hull is **lopsided**: a wedge in section, tall on the port side (two tubes along
-its upper and lower edge) and thinning to a rounded edge to starboard, with the bow spine on the port side and a tube
-along the starboard edge of the fore body. Aft, a core between two engines carries flattened tanks above and below it,
-two drums by the port engine and a disc tank on the port side.
+Every part is a shell measured off the reference's own (``tools/refview/ea_panama_measure.py`` writes ``ea_panama_data.json``): the
+hold, a hollow sleeve with a wall set into each end; the fore body running forward out of it with the starboard tube's nose; the bow
+spine on the port side with its rods, beams and nose fins; the box on the fore body's roof; the lower port tube; the port band,
+panels and plate; the slabs and hatches on the roof and the keel aft; the core, the two engines with their rails, the domes, the
+drums and the disc tank at the stern; the aerials. The hull is lopsided: a wedge in section, tall to port with a tube along its
+upper and its lower edge, thinning to a rounded edge to starboard. Nothing is mirrored.
 
-Frame (authored, metres): x to starboard, y up, z aft from the bow spine's tip (z = 0), x and y centred on the reference
-model's box. Every piece is authored where it sits (``LONE``): nothing is mirrored.
+Each shell is a stack of slabs (``parts/slabs.py``), as the crew shuttle's are; the mesh is built from the thinned table (T94,
+``slabs.lean``), while the burial volumes, the hit volumes and the masses keep the whole of it. The hold and the long shells by it
+are cut where the hold's two chunks meet.
 
-The helpers at the top (outlines with round corners, skins with chosen hard edges, bars and ellipsoids) are shared with
-``parts/ea_construction_tender.py``.
+Frame (metres, the built size): x to starboard, y up, z aft from the bow spine's tip (z = 0), x and y centred on the reference
+model's box.
 """
 
 from __future__ import annotations
 
-import math
+import json
 from collections.abc import Sequence
-from itertools import pairwise
+from functools import cache
+from pathlib import Path
 
 import numpy as np
 
 from ..core.civilian import LONE, Piece
-from ..core.geometry import Material, Mesh, basis_from_z, lathe, loft, rotation_x, rotation_z
+from ..core.geometry import Mesh
 from ..styles import Style
-from . import Anchor, Collision
-from .ea_shuttle import _ring_normal, block, box_of, faceted, loft_solid, piece, rect_ring
-from .solids import box_solid
+from . import Anchor, Collision, flat_fill, slabs
+from .ea_shuttle import CHART_LONG_M, CHART_SIDE_M2, CHART_THIN_M, HIDDEN, box_of, drawn, fitting_boxes, piece, recess, reach, soup
+from .solids import Solid, union
 
-LENGTH_M = 180.0
-AXIS_Y = -0.175  # the height the hull's section is mirrored about: the engines' thrust line
-X_AXIS, Y_AXIS, Z_AXIS = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
+LENGTH_M = 121.6
+DATA = Path(__file__).with_name("ea_panama_data.json")
+HULL_MASS_KG = 828_400.8  # T71's mass at 121.6 m, shared out by each shell's measured skin
+LEAN_TOL_M = 0.01  # the thinned mesh strays this far from the table at most: the recipe's centimetre
+BURIED_M = 0.02
+HIDDEN_PUSH_M = 0.04  # a face this far out along its normal still inside another shell lies on it, turned into it
+UNSEEN_TEXELS = 0.1  # how much of its true size a face shut inside the hull takes in the atlas
+HOLD_CUT_Z = 66.2  # where the hold breaks into its fore and aft chunks
+BOW_END_Z = 37.5  # fittings forward of this ride with the bow
+STERN_Z = 104.5  # the stern's fittings stand aft of this (the hold's end is at 104.1)
+SPINE_X = -6.5  # the bow's fittings to port of this ride with the spine
+EDGE_X = 11.7  # the hold's rounded starboard edge lies to starboard of this: the accent band
+TUBE_X = -9.4  # the edge tubes along the port side lie to port of this
+TUBE_Y = 4.6  # and this far above or below the thrust line
+ROOF_UP = 0.45  # a face looking up (down) at least this much is the roof (the keel)
+EYE = (-10.08, 0.3, 1.6)  # the pilot's eye in the bow spine's nose, behind its open window
 
-# Stations along the hull.
-BOW_ROOT_Z = 8.0  # where the nose's taper ends
-FORE_Z = (21.6, 43.3)  # the fore body
-HOLD_Z = (43.3, 98.0, 153.9)  # the hold's start, the cut between its two chunks, its stern face
-STERN_WALL_Z = 149.5  # the wall the engines and the core come out of, set into the hold's open end
-ROOF_SLOPE = -0.215  # the roof falls this much a metre to starboard; the keel rises as much
-ROOF_AT_0 = 7.025  # the roof's height above the mirror line at x = 0
-SLOPE_DEG = math.degrees(math.atan(ROOF_SLOPE))
-
-# The hold's section.
-PORT_X = -20.85  # the port face
-TUBE_X, TUBE_OFF, TUBE_R = -17.5, 9.85, 3.3  # the tubes along the port face's upper and lower edge
-TUBE_END_DEG = 4.0  # where a tube's round meets the roof
-EDGE_X, EDGE_R = 17.5, 1.8  # the blunt starboard edge's two round corners: their centre's x and radius
-# The fore body's section.
-FORE_PORT_X, FORE_CORNER = -19.8, (-17.7, 2.1)  # port face; the round corners' centre (x) and radius
-FORE_ROOF_AT_0 = 3.945
-FORE_TUBE_X = 8.2  # the starboard tube's axis
-# The tube's upper half where it stands out of the fore body, from the roof round to its starboard face (x, height above the axis).
-FORE_TUBE = ((5.5, 3.25), (6.6, 3.62), (9.8, 3.62), (10.9, 3.0), (11.5, 1.9), (11.7, 0.6))
-# The stern.
-ENGINE_X = (-11.7, 11.5)
-CORE_HALF = 4.12  # the core's octagon, across flats
-CORE_END_Z = 169.0
-ENGINE_PROFILE = ((STERN_WALL_Z, 2.7), (157.6, 2.7), (159.3, 1.6), (163.0, 1.6), (164.8, 2.0), (169.4, 2.0), (LENGTH_M, 3.95))
-ENGINE_THROAT = (175.0, 1.55)
-RAIL_R = 4.2  # the four rails round each engine stand this far off its axis
-EYE = (-15.0, 0.0, 9.5)  # the pilot's eye in the bow spine
+# Hit volumes: the runs along the hull (z) and the strips across it (x) the hold and the fore body are boxed in.
+HOLD_RUNS_Z = {"hold_fore": (29.2, 47.7, HOLD_CUT_Z), "hold_aft": (HOLD_CUT_Z, 85.0, 104.2)}
+HOLD_STRIPS_X = (-14.0, -11.6, -9.3, -4.5, 0.5, 5.5, 10.0, 13.1)
+FORE_STRIPS_X = (-13.5, -8.0, -2.5, 2.7, 8.0)
+SPINE_RUNS_Z = (0.0, 5.4, 16.0, 28.7)
+NO_BOX = ("strip", "front_wall", "stern_wall")  # shut inside the sleeve, or a thin wall across it: the hold's boxes cover them
+NOSE_SOCKET_Z, NOSE_SEAT_M = 14.32, 0.2  # the fore body's front, where the tube's nose enters its socket; how much it grows there
+POST_M = 0.25  # a shell this thin both ways across it is a lamp post (T51's aerials): no hit volume, a red lamp at its tip
 
 
-# --- shared helpers ----------------------------------------------------------------------------------------------------------
-def arc(centre: Sequence[float], radius: float, deg0: float, deg1: float, steps: int) -> np.ndarray:
-    """Points of an arc in a plane from ``deg0`` to ``deg1`` (both included)."""
-    t = np.radians(np.linspace(deg0, deg1, steps + 1))
-    return np.stack([centre[0] + radius * np.cos(t), centre[1] + radius * np.sin(t)], axis=1)
+# --- the measured shells ---------------------------------------------------------------------------------------------------------
+@cache
+def measured() -> dict:
+    """The measured shells (``tools/refview/ea_panama_measure.py``)."""
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
-def at_z(outline: np.ndarray, z: float) -> np.ndarray:
-    """A plane outline (x, y) stood across the hull at ``z``."""
-    return np.column_stack([outline, np.full(len(outline), z)])
+@cache
+def shells() -> tuple[tuple[dict, slabs.Shell], ...]:
+    """Every measured shell with its table entry (side ``a``: each built where it sits)."""
+    return tuple((entry, slabs.Shell.of(entry)) for entry in map(_seated, measured()["shells"]))
 
 
-def skin(rings: Sequence[np.ndarray], runs: Sequence[tuple[int, int]], paints: Material | Sequence[Material | None],
-         cap_start: Material | None = None, cap_end: Material | None = None) -> Mesh:
-    """A solid skinned through closed rings of equal size whose edges are hard only where asked: each run ``(first, last)``
-    of ring corners is one smooth face (an arc) or, with two corners, a flat one, and runs meet in hard edges. ``last``
-    may pass the ring's end to close it. ``paints`` is one material or one per run (``None``: no faces). A cap is a fan
-    about the ring's middle, so the outline need not be convex, only open to its middle."""
-    rings = [np.asarray(ring, dtype=float).reshape(-1, 3) for ring in rings]
-    n = len(rings[0])
-    per_run = [paints] * len(runs) if isinstance(paints, Material) else list(paints)
-    turned = float(_ring_normal(rings[0]) @ (rings[-1].mean(axis=0) - rings[0].mean(axis=0))) < 0.0
-    table: list[Material] = []
-    verts: list[np.ndarray] = []
-    faces: list[list[int]] = []
-    mats: list[int] = []
-    count = 0
-
-    def index(material: Material) -> int:
-        if material not in table:
-            table.append(material)
-        return table.index(material)
-
-    for a, b in pairwise(rings):
-        for (first, last), material in zip(runs, per_run, strict=True):
-            if material is None:
-                continue
-            corners = [k % n for k in range(first, last + 1)]
-            m = len(corners)
-            verts += [a[corners], b[corners]]
-            for k in range(m - 1):
-                quad = [count + k, count + k + 1, count + m + k + 1, count + m + k]
-                quad = quad[::-1] if turned else quad
-                faces += [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]]
-                mats += [index(material)] * 2
-            count += 2 * m
-    for ring, material, forward in ((rings[0], cap_start, False), (rings[-1], cap_end, True)):
-        if material is None:
-            continue
-        verts += [ring, ring.mean(axis=0, keepdims=True)]
-        for k in range(n):
-            tri = [count + k, count + (k + 1) % n, count + n]
-            faces.append(tri if forward != turned else tri[::-1])
-            mats.append(index(material))
-        count += n + 1
-    mesh = Mesh(np.concatenate(verts), np.array(faces), np.array(mats), tuple(table))
-    return mesh.face_subset(mesh.face_areas() > 1e-9)
+def _seated(entry: dict) -> dict:
+    """The tube's nose seated in its socket: the reference leaves a 0.17 m gap round it inside the fore body, a loose part in the
+    game. Its part inside the socket is grown to the socket's wall; the part standing out ahead keeps its measured shape."""
+    if entry["name"] != "tube_nose":
+        return entry
+    *rest, (t0, t1, outlines) = entry["slabs"]
+    grown = []
+    for outline in outlines:
+        ring = np.asarray(outline, dtype=float)
+        centre = ring[:, :2].mean(axis=0)
+        way = ring[:, :2] - centre
+        way /= np.linalg.norm(way, axis=1, keepdims=True)
+        grown.append(np.concatenate([ring[:, :2] + NOSE_SEAT_M * way] * 2, axis=1).tolist())
+    return {**entry, "slabs": [*rest, [t0, NOSE_SOCKET_Z, outlines], [NOSE_SOCKET_Z, t1, grown]]}
 
 
-def bar(a: Sequence[float], b: Sequence[float], radius: float, material: Material, segments: int = 8) -> Mesh:
-    """A round bar between two points."""
-    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
-    length = float(np.linalg.norm(b - a))
-    tube = lathe([(0.0, 0.0), (0.0, radius), (length, radius), (length, 0.0)], segments, material, creases=(1, 2))
-    return tube.transformed(basis_from_z(b - a), a)
+def entry_named(name: str) -> tuple[dict, slabs.Shell]:
+    return next((entry, shell) for entry, shell in shells() if entry["name"] == name)
 
 
-def ellipsoid(centre: Sequence[float], radii: Sequence[float], material: Material, roll_deg: float = 0.0, segments: int = 20,
-              rings: int = 10) -> Mesh:
-    """An ellipsoid with the given half axes along x, y and z, then rolled about z."""
-    t = np.linspace(0.0, math.pi, rings + 1)
-    ball = lathe([(-math.cos(v), math.sin(v) if 0 < k < rings else 0.0) for k, v in enumerate(t)], segments, material)
-    return ball.transformed(rotation_z(math.radians(roll_deg)) @ np.diag(radii), centre)
+def _box(entry: dict) -> tuple[np.ndarray, np.ndarray]:
+    return np.array(entry["box"][:3]), np.array(entry["box"][3:])
 
 
-def drum_y(centre: Sequence[float], radius: float, height: float, material: Material, bevel: float = 0.3, segments: int = 20) -> Mesh:
-    """A short drum standing on the y axis, its rims bevelled."""
-    h = 0.5 * height
-    profile = [(-h, 0.0), (-h, radius - bevel), (-h + bevel, radius), (h - bevel, radius), (h, radius - bevel), (h, 0.0)]
-    return lathe(profile, segments, material, creases=(1, 2, 3, 4)).transformed(rotation_x(-0.5 * math.pi), centre)
+def _centre(entry: dict) -> np.ndarray:
+    lo, hi = _box(entry)
+    return 0.5 * (lo + hi)
 
 
-def slab_on_slope(centre: Sequence[float], width: float, thick: float, z0: float, z1: float, slope_deg: float, material: Material,
-                  chamfer: float = 0.4) -> tuple[Mesh, Collision]:
-    """A flat box lying on a face that slopes ``slope_deg`` about z, its long edges chamfered; ``centre`` is its middle in x
-    and y. Returns the mesh and its hit volume."""
-    w, t, c = 0.5 * width, 0.5 * thick, chamfer
-    section = np.array([[-w, -t + c], [-w + c, -t], [w - c, -t], [w, -t + c], [w, t - c], [w - c, t], [-w + c, t], [-w, t - c]])
-    turn = rotation_z(math.radians(slope_deg))
-    rings = [at_z(section, z) @ turn.T + np.array([centre[0], centre[1], 0.0]) for z in (z0, z1)]
-    hit = Collision("box", (centre[0], centre[1], 0.5 * (z0 + z1)), basis=turn, size=(width, thick, z1 - z0), name="slab")
-    return faceted(rings, material, cap_start=material, cap_end=material), hit
+SPLIT = ("hold", "port_band", "strip")  # shells cut where the hold's chunks meet
+BY_NAME = {
+    "spine": "bow_spine", "fore_body": "fore_body", "tube_nose": "fore_body", "tube_collar": "fore_body", "fore_box": "fore_box",
+    "lower_tube": "lower_tube", "front_wall": "hold_fore", "stern_wall": "hold_aft", "port_plate": "port_plate",
+    "roof_slab": "deck_aft", "keel_slab": "deck_aft", "roof_hatch": "deck_aft", "keel_hatch": "deck_aft", "core": "core",
+    "tank_up": "dome_up", "tank_down": "dome_down", "disc_tank": "disc_tank", "disc_arm": "disc_tank", "drum_up": "drums",
+    "drum_down": "drums", "drum_post": "drums",
+}  # fmt: skip
+CHUNK = {"bow_spine": "bow", "fore_body": "bow", "fore_box": "bow", "lower_tube": "hold_fore", "hold_fore": "hold_fore", "kit_fore": "hold_fore",
+         "hold_aft": "hold_aft", "kit_aft": "hold_aft", "port_plate": "hold_aft", "deck_aft": "hold_aft", "core": "stern", "engine_l": "stern",
+         "engine_r": "stern", "dome_up": "stern", "dome_down": "stern", "disc_tank": "stern", "drums": "stern", "aerials_fore": "hold_fore",
+         "aerials_aft": "hold_aft"}  # fmt: skip
 
 
-def lone(name: str, group: str, meshes: Mesh | Sequence[Mesh], mass_kg: float, **more) -> Piece:
-    """A piece authored where it sits, with no twin."""
-    return piece(name, group, meshes, mass_kg, LONE, **more)
+def placing(entry: dict) -> str:
+    """The piece a whole shell goes to (a shell cut at the hold's chunks goes to both, ``cut_pieces``)."""
+    name, c = entry["name"], _centre(entry)
+    if name in BY_NAME:
+        return BY_NAME[name]
+    if tuple(entry["box"]) in _post_boxes():
+        return "aerials_fore" if c[2] < HOLD_CUT_Z else "aerials_aft"
+    if name.startswith("tank_strut"):
+        return "dome_up" if c[1] > 0.0 else "dome_down"
+    if name in ("rail", "rail_end"):
+        return "engine_l" if c[0] < 0.0 else "engine_r"
+    if name.startswith("engine_"):
+        return name
+    if c[2] < BOW_END_Z:
+        if c[1] > 4.0 and c[0] < -8.0:
+            return "fore_box"  # the box's lamp and the crossed vanes beside it
+        return "bow_spine" if c[0] < SPINE_X else "fore_body"
+    if c[2] > STERN_Z:
+        return "core"
+    return "kit_fore" if c[2] < HOLD_CUT_Z else "kit_aft"
 
 
-# --- sections ----------------------------------------------------------------------------------------------------------------
-def roof_y(x: float, at_0: float = ROOF_AT_0) -> float:
-    """The roof's height at ``x`` (the keel is its mirror image about :data:`AXIS_Y`)."""
-    return AXIS_Y + at_0 + ROOF_SLOPE * x
+# --- the axes the hardpoints hang on -------------------------------------------------------------------------------------------
+def engine_axis(name: str) -> tuple[float, float]:
+    """An engine's axis (x, y): the middle of its bell's box."""
+    c = _centre(entry_named(name)[0])
+    return float(c[0]), float(c[1])
 
 
-def _mirrored_outline(upper: np.ndarray) -> np.ndarray:
-    """A closed outline from its upper half (running to starboard): the lower half is the upper's mirror about the axis."""
-    lower = upper[::-1] * np.array([1.0, -1.0]) + np.array([0.0, 2.0 * AXIS_Y])
-    return np.concatenate([upper, lower])
+AXIS_Y = engine_axis("engine_l")[1]  # the thrust line
+ENGINE_X = (engine_axis("engine_l")[0], engine_axis("engine_r")[0])
 
 
-ARC_STEPS = 8
-Runs = list[tuple[int, int]]
+def nozzle(name: str = "engine_l") -> tuple[np.ndarray, np.ndarray]:
+    """An engine bell's hollow (its box): where the exhaust leaves."""
+    found = recess(entry_named(name)[1])
+    assert found is not None, "the bell is hollow"
+    return found
 
 
-def _faces(port: int, round_: int, far: int) -> Runs:
-    """The faces of a mirrored outline that starts at the port face's middle: ``round_`` corners in the port round, ``far``
-    in the starboard one. In order: port face, upper round, roof, upper starboard round, starboard end, lower starboard
-    round, keel, lower round."""
-    half = port + round_ + far
-    n = 2 * half - 1
-    a, e = round_, far
-    return [(n - 1, n + 1), (1, a), (a, a + 1), (a + 1, a + e), (a + e, a + e + 1), (half, half + e - 1), (half + e - 1, half + e),
-            (half + e, half + e + a - 1)]
+def throat_r() -> float:
+    """The bell's floor radius: the plume's."""
+    shell = entry_named("engine_l")[1]
+    floor = next(s for s in shell.slabs if len(s.outlines) > 1)
+    inner = min(floor.outlines, key=lambda o: float(np.ptp(o[:, 0])))
+    return 0.5 * float(np.ptp(inner[:, 0]))
 
 
-def _round_under(x: float, radius: float, at_0: float) -> np.ndarray:
-    """A round corner that runs from straight up into the roof's slope, placed so it ends on the roof: centred at ``x``."""
-    turn = math.radians(90.0 + SLOPE_DEG)
-    touch = x + radius * math.cos(turn)
-    return np.array([x, roof_y(touch, at_0) - radius * math.sin(turn)])
+ENGINE_EXIT_R = throat_r()
+THROAT_Z = float(nozzle()[0][2])
+HOLD_Z = (float(_box(entry_named("hold")[0])[0][2]), float(_box(entry_named("hold")[0])[1][2]))
+FRONT_WALL_Z = float(_box(entry_named("front_wall")[0])[1][2])
+STERN_WALL_Z = float(_box(entry_named("stern_wall")[0])[0][2])
+PORT_X = float(_box(entry_named("hold")[0])[0][0])  # the hold's port face
+STARBOARD_X = float(_box(entry_named("hold")[0])[1][0])  # its rounded starboard edge
+TUBE_TOP = (-11.76, float(_box(entry_named("hold")[0])[1][1]))  # the upper edge tube's crown (x, y)
 
 
-def hold_outline() -> tuple[np.ndarray, Runs]:
-    """The hold's section and its faces (:func:`_faces`)."""
-    tube = arc((TUBE_X, AXIS_Y + TUBE_OFF), TUBE_R, 180.0, TUBE_END_DEG, ARC_STEPS)
-    tube[-1, 1] = roof_y(tube[-1, 0])
-    edge = arc(_round_under(EDGE_X, EDGE_R, ROOF_AT_0), EDGE_R, 90.0 + SLOPE_DEG, 0.0, ARC_STEPS // 2)
-    upper = np.concatenate([[[PORT_X, AXIS_Y]], tube, edge])
-    return _mirrored_outline(upper)[:-1], _faces(1, len(tube), len(edge))
+# --- meshes --------------------------------------------------------------------------------------------------------------------
+def skin(entry: dict, shell: slabs.Shell, full: bool = False) -> np.ndarray:
+    """A shell's triangles: thinned (T94) unless ``full``."""
+    if full:
+        return slabs.triangles(shell)
+    tris = slabs.flat_sides(slabs.triangles(slabs.lean(shell, LEAN_TOL_M)))
+    return flat_fill.redraw(tris, slabs.facet_charts(tris)[0])
 
 
-def fore_outline() -> tuple[np.ndarray, Runs]:
-    """The fore body's section and its faces (:func:`_faces`; its starboard round is the tube)."""
-    cx, r = FORE_CORNER
-    corner = arc(_round_under(cx, r, FORE_ROOF_AT_0), r, 180.0, 90.0 + SLOPE_DEG, ARC_STEPS // 2)
-    tube = np.array(FORE_TUBE) + np.array([0.0, AXIS_Y])
-    upper = np.concatenate([[[FORE_PORT_X, AXIS_Y]], corner, [[4.9, roof_y(4.9, FORE_ROOF_AT_0)]], tube])
-    return _mirrored_outline(upper)[:-1], _faces(1, len(corner), 1 + len(tube))
+def cut_pieces(tris: np.ndarray) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """A long shell cut where the hold's chunks meet: each side's triangles and which are the new faces across the cut."""
+    return {"fore": slabs.cut(tris, 2, -np.inf, HOLD_CUT_Z), "aft": slabs.cut(tris, 2, HOLD_CUT_Z, np.inf)}
 
 
-# --- the hull ----------------------------------------------------------------------------------------------------------------
-SLAB_M = 2.0  # how deep the roof's and the keel's hit volumes reach under the skin
+def _normals(tris: np.ndarray) -> np.ndarray:
+    n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    return n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
 
 
-def _wedge_boxes(z0: float, z1: float, port_x: float, top: float, steps: Sequence[tuple[float, float, float]], at_0: float) -> list[Collision]:
-    """Hit volumes of a wedge section between two stations: the tall port column, boxes stepping down to starboard
-    (``steps``: x from, x to, half height) for its inside, and a slab lying in the roof and one in the keel so the sloped
-    skin is covered without a box standing proud of it."""
-    out = [box_of(np.array([[port_x, AXIS_Y - top, z0], [steps[0][0], AXIS_Y + top, z1]]), "port")]
-    out += [box_of(np.array([[x0, AXIS_Y - h, z0], [x1, AXIS_Y + h, z1]]), f"step{k}") for k, (x0, x1, h) in enumerate(steps)]
-    xa, xb = steps[0][0], steps[-1][1]
-    for name, sign in (("roof", 1.0), ("keel", -1.0)):
-        turn = rotation_z(math.radians(sign * SLOPE_DEG))
-        a = np.array([xa, AXIS_Y + sign * (roof_y(xa, at_0) - AXIS_Y)])
-        b = np.array([xb, AXIS_Y + sign * (roof_y(xb, at_0) - AXIS_Y)])
-        mid = 0.5 * (a + b) - sign * 0.5 * SLAB_M * turn[:2, 1]
-        out.append(Collision("box", (mid[0], mid[1], 0.5 * (z0 + z1)), basis=turn, size=(float(np.linalg.norm(b - a)), SLAB_M, z1 - z0), name=name))
-    return out
+def _boxed(tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Charts for a curved shell's small faces: one per direction they face, each seen square on from that direction."""
+    n = _normals(tris)
+    axis = np.argmax(np.abs(n), axis=1)
+    group = 2 * axis + (n[np.arange(len(n)), axis] > 0.0)
+    plane = np.array([[2, 1], [0, 2], [0, 1]])[axis]
+    uv = np.take_along_axis(tris, np.broadcast_to(plane[:, None, :], (len(tris), 3, 2)), axis=2)
+    return np.unique(group, return_inverse=True)[1].reshape(-1), uv
 
 
-HOLD_STEPS = ((-14.2, -7.0, 8.4), (-7.0, 0.0, 6.9), (0.0, 7.0, 5.4), (7.0, 13.0, 4.0), (13.0, 19.3, 2.2))
-FORE_STEPS = ((-15.6, -9.0, 5.9), (-9.0, -2.0, 4.4), (-2.0, 4.7, 3.1), (4.7, 11.7, 3.6))
+def charted(tris: np.ndarray, unseen: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Atlas charts for one shell: a chart per large flat side, the small faces of a curved skin by the way they face; faces shut
+    inside the hull a sliver of the atlas."""
+    if unseen is not None and unseen.any():
+        chart, uv = charted(tris[~unseen]) if (~unseen).any() else (np.zeros(0, dtype=int), np.zeros((0, 3, 2)))
+        inner, inner_uv = slabs.facet_charts(tris[unseen], pack=True)
+        charts, uvs = np.zeros(len(tris), dtype=int), np.zeros((len(tris), 3, 2))
+        charts[~unseen], uvs[~unseen] = chart, uv
+        charts[unseen], uvs[unseen] = inner + (chart.max() + 1 if len(chart) else 0), UNSEEN_TEXELS * inner_uv
+        return charts, uvs
+    size = np.ptp(tris.reshape(-1, 3), axis=0)
+    if float(size.max()) < CHART_LONG_M or float(size.min()) < CHART_THIN_M:
+        return slabs.flat_chart(tris)
+    chart, uv = slabs.facet_charts(tris, pack=True)
+    area = 0.5 * np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1)
+    small = np.bincount(chart, weights=area)[chart] < CHART_SIDE_M2
+    if small.any():
+        boxed, uv[small] = _boxed(tris[small])
+        chart[small] = chart.max() + 1 + boxed
+    return np.unique(chart, return_inverse=True)[1].reshape(-1), uv
 
 
-def hold_pieces(style: Style) -> list[Piece]:
-    """The hold in its two chunks, the stern one open aft with the wall set into it; the raised band along the port face and
-    the plate over its after end; the slabs on the roof and the keel aft."""
-    hull, panel, patch, dark, inside = (style.material(r) for r in ("hull", "hull_panel", "hull_patch", "hull_dark", "interior"))
-    outline, runs = hold_outline()
-    paints = [hull, panel, patch, hull, hull, hull, patch, panel]  # the roof and the keel wear the lighter plating
-    inner = np.array([0.0, AXIS_Y]) + (outline - np.array([0.0, AXIS_Y])) * np.array([0.965, 0.94])  # the open end's rim
-    z0, cut, z1 = HOLD_Z
-    fore = skin([at_z(outline, z0), at_z(outline, cut)], runs, paints, cap_start=hull, cap_end=inside)
-    aft = [skin([at_z(outline, cut), at_z(outline, z1)], runs, paints, cap_start=inside),
-           skin([at_z(outline, z1), at_z(inner, z1)], runs, dark),  # the open end's rim
-           skin([at_z(inner, z1), at_z(inner, STERN_WALL_Z)], runs, dark, cap_end=dark).flipped()]
-    quad = np.array([[PORT_X, roof_y(PORT_X)], [EDGE_X, roof_y(EDGE_X)], [EDGE_X, 2 * AXIS_Y - roof_y(EDGE_X)], [PORT_X, 2 * AXIS_Y - roof_y(PORT_X)]])
-    top = TUBE_OFF + TUBE_R
-
-    plate_rings = [rect_ring(2, 131.2, (PORT_X - 0.1, AXIS_Y - 7.6), (PORT_X + 0.1, AXIS_Y + 7.6)),
-                   rect_ring(2, 133.6, (-22.4, AXIS_Y - 7.6), (PORT_X + 0.1, AXIS_Y + 7.6)),
-                   rect_ring(2, 154.2, (-22.4, AXIS_Y - 7.6), (PORT_X + 0.1, AXIS_Y + 7.6))]
-    pieces = [
-        lone("hold_fore", "hold_fore", fore, 900_000.0, solid=loft_solid(2, [at_z(quad, z0), at_z(quad, cut)]),
-             collision=_wedge_boxes(z0, cut, PORT_X, top, HOLD_STEPS, ROOF_AT_0)),
-        lone("hold_aft", "hold_aft", aft, 900_000.0, solid=loft_solid(2, [at_z(quad, cut), at_z(quad, STERN_WALL_Z)]),
-             collision=_wedge_boxes(cut, z1, PORT_X, top, HOLD_STEPS, ROOF_AT_0)),
-        lone("port_band_fore", "hold_fore", block((-21.4, AXIS_Y - 5.25, 47.5), (PORT_X + 0.05, AXIS_Y + 5.25, cut), dark), 20_000.0,
-             collision=[box_of(np.array([[-21.4, AXIS_Y - 5.25, 47.5], [PORT_X, AXIS_Y + 5.25, cut]]), "band")]),
-        lone("port_band_aft", "hold_aft", block((-21.4, AXIS_Y - 5.25, cut), (PORT_X + 0.05, AXIS_Y + 5.25, 131.0), dark), 14_000.0,
-             collision=[box_of(np.array([[-21.4, AXIS_Y - 5.25, cut], [PORT_X, AXIS_Y + 5.25, 131.0]]), "band")]),
-        lone("port_plate", "hold_aft", faceted(plate_rings, patch, cap_start=patch, cap_end=patch), 30_000.0,
-             collision=[box_of(np.array([[-22.4, AXIS_Y - 7.6, 131.2], [PORT_X, AXIS_Y + 7.6, 154.2]]), "plate")]),
-    ]
-    # The slabs: a broad one over the hold's after end and a small one by the starboard edge, on the roof and under the keel.
-    for name, sign in (("roof", 1.0), ("keel", -1.0)):
-        for tag, x, width, thick, proud, za, zb, mass in (("slab", -1.7, 18.8, 2.6, 1.55, 131.0, 154.9, 60_000.0),
-                                                         ("hatch", 12.45, 7.6, 2.6, 1.65, 142.7, 153.5, 15_000.0)):
-            y = AXIS_Y + sign * (roof_y(x) - AXIS_Y + proud - 0.5 * thick)
-            mesh, hit = slab_on_slope((x, y), width, thick, za, zb, sign * SLOPE_DEG, panel if tag == "slab" else patch)
-            pieces.append(lone(f"{name}_{tag}", "hold_aft", mesh, mass, collision=[hit]))
-    return pieces
-
-
-def fore_pieces(style: Style) -> list[Piece]:
-    """The fore body with its starboard tube's nose, and the box on its roof."""
-    hull, panel, patch, dark = (style.material(r) for r in ("hull", "hull_panel", "hull_patch", "hull_dark"))
-    outline, runs = fore_outline()
-    z0, z1 = FORE_Z
-    body = skin([at_z(outline, z0), at_z(outline, z1)], runs, [hull, hull, patch, panel, panel, panel, patch, hull], cap_start=hull, cap_end=hull)
-    tx, tr = FORE_TUBE_X, FORE_TUBE[1][1]
-    nose = lathe([(17.3, 0.0), (17.3, 2.0), (18.0, 2.55), (z0 + 0.1, 2.55)], 16, panel, creases=(1, 2)).translated((tx - 0.15, AXIS_Y, 0.0))
-    top = roof_y(FORE_PORT_X, FORE_ROOF_AT_0) - AXIS_Y
-    quad = np.array([[FORE_PORT_X, AXIS_Y + top - 0.6], [tx, AXIS_Y + tr], [tx, AXIS_Y - tr], [FORE_PORT_X, AXIS_Y - top + 0.6]])
-    return [
-        lone("fore_body", "bow", [body, nose], 250_000.0, solid=loft_solid(2, [at_z(quad, z0), at_z(quad, z1)]),
-             collision=[*_wedge_boxes(z0, z1, FORE_PORT_X, top - 0.4, FORE_STEPS, FORE_ROOF_AT_0),
-                        box_of(np.array([[tx - 2.7, AXIS_Y - 2.55, 17.3], [tx + 2.4, AXIS_Y + 2.55, z0]]), "tube_nose")]),
-        lone("fore_box", "bow", block((-15.6, 6.3, 40.0), (-12.6, 9.3, z1 + 0.2), dark), 4_000.0,
-             collision=[box_of(np.array([[-15.6, 6.3, 40.0], [-12.6, 9.3, z1]]), "box")]),
-    ]
-
-
-BOW_X = -14.95  # the bow spine's axis
-BOW_SECTION = np.array([[-2.65, 4.1], [-3.75, 2.2], [-3.95, -0.9], [-3.45, -3.6], [-2.45, -4.4], [2.45, -4.4], [3.45, -3.6], [3.95, -0.9],
-                        [3.75, 2.2], [2.65, 4.1]])  # about the spine's axis, counter-clockwise seen from astern
-# The nose's taper: z, the section's scale in x and y, its lift.
-BOW_STATIONS = ((0.0, 0.56, 0.34, -0.95), (1.0, 0.68, 0.48, -0.9), (4.0, 0.88, 0.70, -0.7), (6.5, 0.97, 0.90, -0.35), (BOW_ROOT_Z, 1.0, 1.0, 0.0),
-                (FORE_Z[0] + 0.2, 1.0, 1.0, 0.0))
-
-
-def bow_pieces(style: Style) -> list[Piece]:
-    """The bow spine on the port side: its tapered nose, the fairing at its root and the rods along it."""
-    hull, panel, dark = (style.material(r) for r in ("hull", "hull_panel", "hull_dark"))
-    rings = [np.column_stack([BOW_X + sx * BOW_SECTION[:, 0], lift + sy * BOW_SECTION[:, 1], np.full(len(BOW_SECTION), z)])
-             for z, sx, sy, lift in BOW_STATIONS]
-    spine = loft(rings, hull)
-    fairing = faceted([np.array([[-11.2, -3.0, 17.5], [-11.0, -3.0, 17.5], [-11.0, 3.0, 17.5], [-11.2, 3.0, 17.5]]),
-                       np.array([[-11.2, -3.0, FORE_Z[0]], [-8.8, -3.0, FORE_Z[0]], [-8.8, 3.0, FORE_Z[0]], [-11.2, 3.0, FORE_Z[0]]])],
-                      panel, cap_start=panel, cap_end=panel)
-    rods = [bar((x, y, 13.0), (x, y, FORE_Z[0] + 0.1), 0.33, dark) for x in (-16.6, -15.0) for y in (5.25, -5.6)]
-    rods += [bar((-10.65, y, 9.8), (-10.65, y, FORE_Z[0] + 0.1), 0.25, dark) for y in (4.0, -4.3)]
-    return [
-        lone("bow_spine", "bow", spine, 120_000.0, solid=box_solid((7.0, 7.6, FORE_Z[0] - BOW_ROOT_Z), (BOW_X, -0.15, 0.5 * (FORE_Z[0] + BOW_ROOT_Z))),
-             collision=[box_of(np.array([[BOW_X - 3.95, -4.4, BOW_ROOT_Z], [BOW_X + 3.95, 4.1, FORE_Z[0]]]), "spine"),
-                        box_of(np.array([[BOW_X - 3.3, -3.7, 3.0], [BOW_X + 3.3, 2.6, BOW_ROOT_Z]]), "nose"),
-                        box_of(np.array([[BOW_X - 2.4, -2.6, 0.0], [BOW_X + 2.4, 0.9, 3.0]]), "tip")],
-             anchors={"eye": Anchor(EYE, (0.0, 0.0, -1.0)), "tip": Anchor((BOW_X, -1.0, 0.0), (0.0, 0.0, -1.0))}),
-        lone("bow_fairing", "bow", fairing, 3_000.0, collision=[box_of(np.array([[-11.2, -3.0, 18.8], [-9.4, 3.0, FORE_Z[0]]]), "fairing")]),
-        lone("bow_rods", "bow", rods, 2_000.0, fine=0.5,
-             collision=[box_of(np.array([[-16.95, 4.9, 13.0], [-14.65, 5.6, FORE_Z[0]]]), "up"), box_of(np.array([[-16.95, -5.95, 13.0], [-14.65, -5.25, FORE_Z[0]]]), "down")]),
-    ]
-
-
-# --- the stern ---------------------------------------------------------------------------------------------------------------
-def engine_mesh(style: Style, x: float) -> list[Mesh]:
-    """One engine: a drum in the hold's open end, a waist, a long bell, and four rails round it held by a ring at the bell."""
-    nozzle, throat, dark = style.material("nozzle"), style.material("nozzle_throat"), style.material("hull_dark")
-    outer = [(ENGINE_PROFILE[0][0], 0.0), *ENGINE_PROFILE]
-    # The bell's inside is dark metal: only the throat's plate and a short collar round it are lit, so two bells this size do
-    # not flood the stern.
-    tz, tr = ENGINE_THROAT
-    lit_z = tz + 1.0
-    lit_r = tr + (ENGINE_PROFILE[-1][1] - tr) * (lit_z - tz) / (LENGTH_M - tz)
-    bell = lathe([*outer, (lit_z, lit_r), ENGINE_THROAT, (tz, 0.0)], 24, [dark, dark, dark, dark, dark, nozzle, nozzle, nozzle, throat, throat],
-                 creases=(1, 2, 3, 4, 5, 6, 7, 8, 9)).translated((x, AXIS_Y, 0.0))
-    fittings = []
-    for a in (0.0, 0.5 * math.pi, math.pi, 1.5 * math.pi):
-        rx, ry = x + RAIL_R * math.cos(a), AXIS_Y + RAIL_R * math.sin(a)
-        fittings.append(bar((rx, ry, STERN_WALL_Z), (rx, ry, 178.6), 0.28, dark))
-        fittings.append(block((rx - 0.45, ry - 0.45, 176.2), (rx + 0.45, ry + 0.45, 178.8), dark))
-    return [bell, *fittings]
-
-
-def stern_pieces(style: Style) -> list[Piece]:
-    """Aft of the hold: the core, the two engines, the flattened tanks above and below the core, the two drums by the port
-    engine and the disc tank on the port side."""
-    panel, dark, tank, patch = (style.material(r) for r in ("hull_panel", "hull_dark", "hazard", "hull_patch"))
-    k = CORE_HALF * math.tan(math.pi / 8.0)
-    octagon = np.array([[CORE_HALF, -k], [CORE_HALF, k], [k, CORE_HALF], [-k, CORE_HALF], [-CORE_HALF, k], [-CORE_HALF, -k], [-k, -CORE_HALF], [k, -CORE_HALF]])
-    octagon = octagon + np.array([0.0, AXIS_Y - 0.05])
-    core = faceted([at_z(octagon, STERN_WALL_Z), at_z(octagon, CORE_END_Z)], panel, cap_end=dark)
-    out = [lone("core", "stern", core, 80_000.0, solid=loft_solid(2, [at_z(octagon, STERN_WALL_Z), at_z(octagon, CORE_END_Z)]),
-                collision=[box_of(np.array([[-CORE_HALF, AXIS_Y - CORE_HALF, STERN_WALL_Z], [CORE_HALF, AXIS_Y + CORE_HALF, CORE_END_Z]]), "core")])]
-    for name, x in zip(("engine_l", "engine_r"), ENGINE_X, strict=True):
-        out.append(lone(name, "stern", engine_mesh(style, x), 60_000.0, fine=0.6,
-                        collision=[Collision("capsule", (x, AXIS_Y, 164.0), radius=3.4, height=30.0, name="engine"),
-                                   box_of(np.array([[x - 3.9, AXIS_Y - 3.9, 172.0], [x + 3.9, AXIS_Y + 3.9, LENGTH_M]]), "bell")],
-                        anchors={"main": Anchor((x, AXIS_Y, ENGINE_THROAT[0]), Z_AXIS), "centre": Anchor((x, AXIS_Y, 160.0)),
-                                 "side": Anchor((x + math.copysign(RAIL_R + 0.3, x), AXIS_Y, 170.0), (math.copysign(1.0, x), 0.0, 0.0))}))
-    for name, sign in (("tank_up", 1.0), ("tank_down", -1.0)):
-        centre = (-1.1, AXIS_Y + sign * 7.35, 162.3)
-        strut = block((-0.9, AXIS_Y + sign * 3.9 - 0.5, 156.0), (-0.3, AXIS_Y + sign * 3.9 + 0.5, 166.5), dark)
-        out.append(lone(name, "stern", [ellipsoid(centre, (6.6, 2.25, 6.7), tank, sign * SLOPE_DEG), strut], 25_000.0,
-                        collision=[Collision("box", centre, basis=rotation_z(math.radians(sign * SLOPE_DEG)), size=(11.0, 3.6, 11.0), name="tank")],
-                        anchors={"top": Anchor((centre[0], centre[1] + sign * 2.3, centre[2]), (0.0, sign, 0.0))}))
-        drum = (-12.7, AXIS_Y + sign * 7.5, 158.7)
-        post = block((-12.2, AXIS_Y + sign * 2.6, 157.2), (-11.2, AXIS_Y + sign * 5.7, 158.4), dark)
-        out.append(lone(f"drum_{name[5:]}", "stern", [drum_y(drum, 3.9, 3.8, patch), post], 12_000.0,
-                        collision=[box_of(np.array([[drum[0] - 2.8, drum[1] - 1.9, drum[2] - 2.8], [drum[0] + 2.8, drum[1] + 1.9, drum[2] + 2.8]]), "drum")]))
-    disc = (-19.25, AXIS_Y + 0.1, 162.3)
-    arm = block((-19.0, AXIS_Y - 0.25, 149.6), (-16.3, AXIS_Y + 0.25, 169.0), dark)
-    out.append(lone("tank_port", "stern", [ellipsoid(disc, (2.25, 6.7, 6.7), tank), arm], 20_000.0,
-                    collision=[box_of(np.array([[disc[0] - 1.6, disc[1] - 5.2, disc[2] - 5.2], [disc[0] + 1.6, disc[1] + 5.2, disc[2] + 5.2]]), "tank"),
-                               box_of(np.array([[-19.0, AXIS_Y - 0.25, 149.6], [-16.3, AXIS_Y + 0.25, 169.0]]), "arm")],
-                    anchors={"side": Anchor((disc[0] - 2.25, disc[1], disc[2]), (-1.0, 0.0, 0.0))}))
-    return out
-
-
-def whisker_pieces(style: Style) -> list[Piece]:
-    """The thin aerials standing off the hold at two stations: one from each tube and one from the starboard edge."""
-    dark = style.material("hull_dark")
+def hull_roles(tris: np.ndarray) -> list[str]:
+    """The hold's and the fore body's faces: the pale roof, the darker keel and sides, the dark edge tubes along the port side,
+    the starboard tube of the fore body dark too, the inside of the sleeve's open ends."""
+    n, mid = _normals(tris), tris.mean(axis=1)
     out = []
-    for group, z in (("hold_fore", 64.3), ("hold_aft", 148.5)):
-        rods = [bar((19.2, AXIS_Y, z), (22.43, AXIS_Y, z), 0.14, dark, 6)]
-        rods += [bar((-19.6, s * 12.5, z), (-21.7, s * 14.72, z), 0.14, dark, 6) for s in (1.0, -1.0)]
-        out.append(lone(f"aerials_{group[5:]}", group, rods, 150.0, fine=0.3))
+    for (nx, ny, nz), (x, y, z) in zip(n, mid, strict=True):
+        if x < TUBE_X and abs(y - AXIS_Y) > TUBE_Y:
+            out.append("hull_dark")  # an edge tube
+        elif x > 2.6 and z < HOLD_Z[0]:
+            out.append("hull_dark")  # the fore body's starboard tube
+        elif ny > ROOF_UP:
+            out.append("hull")
+        else:
+            out.append("hull_panel")
     return out
 
 
-def assemble(style: Style) -> list[Piece]:
-    """Every piece of the Panama in the authored frame."""
-    return [*bow_pieces(style), *fore_pieces(style), *hold_pieces(style), *stern_pieces(style), *whisker_pieces(style)]
+def roles(entry: dict, shell: slabs.Shell, tris: np.ndarray) -> list[str]:
+    """Each triangle's surface role (Q130): the pale roof over a darker grey-brown keel and sides, dark charcoal edge tubes, tanks
+    and machinery, orange-tan domes, the engines' dark bells with their glowing floors, the plates' lighter patches."""
+    name = entry["name"]
+    if name in ("hold", "fore_body"):
+        return hull_roles(tris)
+    if name.startswith("engine_"):
+        lo, hi = nozzle(name)
+        lo, hi = lo - 0.03, hi + 0.03
+        mid = tris.mean(axis=1)
+        inside = np.all((mid >= lo) & (mid <= hi), axis=1)
+        floor = (np.abs(_normals(tris)[:, 2]) > 0.9) & (np.abs(mid[:, 2] - THROAT_Z) < 0.05)
+        return ["nozzle_throat" if f else "nozzle" if i else "hull_dark" for i, f in zip(inside, floor, strict=True)]
+    if name in ("tank_up", "tank_down"):
+        return ["hazard"] * len(tris)
+    if name in ("port_panel", "port_plate", "roof_hatch", "keel_hatch"):
+        return ["hull_patch"] * len(tris)
+    if name in ("roof_slab", "keel_slab"):
+        return ["band_light"] * len(tris)
+    if name in ("spine", "fore_box", "core"):
+        return ["hull_panel"] * len(tris)
+    return ["hull_dark"] * len(tris)
+
+
+# --- what buries what ----------------------------------------------------------------------------------------------------------
+def solid_of(entry: dict, shell: slabs.Shell) -> Solid:
+    """A shell's burial volume, from its whole table. The hold's is its sleeve filled between its two walls: what stands in there
+    is shut in."""
+    lo, hi = shell.bounds()
+    if entry["name"] != "hold":
+        return Solid(lambda p, margin: slabs.contains(shell, p, margin), (lo, hi))
+    outer = slabs.Shell(shell.axis, tuple(slabs.Slab(s.t0, s.t1, (max(s.outlines, key=_ring_area),)) for s in shell.slabs), shell.frame)
+
+    def inside(p: np.ndarray, margin: float) -> np.ndarray:
+        p = np.asarray(p, dtype=float).reshape(-1, 3)
+        sealed = (p[:, 2] > FRONT_WALL_Z) & (p[:, 2] < STERN_WALL_Z)
+        return slabs.contains(shell, p, margin) | (sealed & slabs.contains(outer, p, margin))
+
+    return Solid(inside, (lo, hi))
+
+
+def _ring_area(o: np.ndarray) -> float:
+    p = o[:, :2]
+    return abs(float((p[:, 0] * np.roll(p[:, 1], -1) - p[:, 1] * np.roll(p[:, 0], -1)).sum()))
+
+
+def buries(entry: dict) -> bool:
+    """Whether a shell is big enough to hide what stands in it."""
+    size = _box(entry)[1] - _box(entry)[0]
+    return float(size.max()) >= 3.0 and float(np.sort(size)[1]) >= 1.0
+
+
+@cache
+def _hiding() -> tuple[tuple[dict, Solid], ...]:
+    return tuple((entry, solid_of(entry, shell)) for entry, shell in shells() if buries(entry))
+
+
+def shut_in(entry: dict, tris: np.ndarray, margin: float = BURIED_M, push: float = 0.0) -> np.ndarray:
+    """Which of a shell's triangles lie wholly inside another shell, ``margin`` deep: never seen. With ``push``, whether they would,
+    moved that far out along their own normal: a face lying on another shell."""
+    if not len(tris):
+        return np.zeros(0, dtype=bool)
+    points = np.concatenate([tris, tris.mean(axis=1, keepdims=True), 0.5 * (tris + np.roll(tris, -1, axis=1))], axis=1)
+    if push:
+        points = points + push * _normals(tris)[:, None, :]
+    flat = points.reshape(-1, 3)
+    inside = np.zeros(len(flat), dtype=bool)
+    for other, solid in _hiding():
+        if other is not entry:
+            inside |= solid.contains(flat, margin)
+    return inside.reshape(len(tris), -1).all(axis=1)
+
+
+def hidden(entry: dict, tris: np.ndarray) -> np.ndarray:
+    """Faces the drawn mesh leaves out (Q125): buried deeper in another shell than the thinning may move its skin, or lying on
+    another shell turned into it; the hold's own inner walls between its two end walls, shut in the sleeve."""
+    gone = shut_in(entry, tris, LEAN_TOL_M) | shut_in(entry, tris, 0.0, HIDDEN_PUSH_M)
+    if entry["name"] == "hold":
+        mid = tris.mean(axis=1)
+        sealed = (mid[:, 2] > FRONT_WALL_Z + 0.05) & (mid[:, 2] < STERN_WALL_Z - 0.05)
+        outer = slabs.Shell(2, tuple(slabs.Slab(s.t0, s.t1, (max(s.outlines, key=_ring_area),)) for s in entry_named("hold")[1].slabs))
+        gone |= sealed & slabs.contains(outer, mid, 0.05)
+    return gone
+
+
+@cache
+def whole() -> np.ndarray:
+    """Every shell's whole table as triangles: what the hardpoints are placed against."""
+    return np.concatenate([skin(entry, shell, full=True) for entry, shell in shells()])
+
+
+def on_skin(at: Sequence[float], way: Sequence[float]) -> np.ndarray:
+    """The point on the skin farthest from ``at`` along ``way``: where a port or a lamp sits."""
+    d = np.asarray(way, dtype=float)
+    return np.asarray(at, dtype=float) + reach(whole(), at, d) * d
+
+
+def _thickness(entry: dict, tris: np.ndarray) -> float:
+    """A shell's second-smallest extent in its own frame: under ``POST_M`` for a rod."""
+    frame = np.array(entry.get("frame", np.eye(3)))
+    return float(np.sort(np.ptp(tris.reshape(-1, 3) @ frame.T, axis=0))[1])
+
+
+@cache
+def _post_boxes() -> frozenset[tuple[float, ...]]:
+    """The lamp posts' boxes, as the table has them."""
+    return frozenset(tuple(e["box"]) for e, s in shells() if _thickness(e, skin(e, s, full=True)) < POST_M)
+
+
+@cache
+def post_tips() -> tuple[tuple[np.ndarray, np.ndarray], ...]:
+    """The lamp posts at the hold's corners (the show's red corner lamps, Q130): each tip and the way it points, out from the thrust
+    line, fore end first."""
+    out = []
+    for entry, shell in shells():
+        tris = skin(entry, shell, full=True)
+        if _thickness(entry, tris) >= POST_M:
+            continue
+        points = tris.reshape(-1, 3)
+        reach_out = np.linalg.norm(points[:, :2] - np.array([0.0, AXIS_Y]), axis=1)
+        tip = points[reach_out > reach_out.max() - 0.2].mean(axis=0)
+        root = points[reach_out < reach_out.min() + 0.2].mean(axis=0)
+        out.append((tip, (tip - root) / np.linalg.norm(tip - root)))
+    return tuple(sorted(out, key=lambda t: (round(float(t[0][2]), 1), float(t[0][0]), float(t[0][1]))))
+
+
+# --- hit volumes -----------------------------------------------------------------------------------------------------------------
+def strip_boxes(tris: np.ndarray, runs: Sequence[float], strips: Sequence[float], name: str) -> list[Collision]:
+    """A long shell boxed in runs along it and strips across it, each box round that part of the skin: a wedge section is stepped
+    down to starboard without a box standing far proud of the sloping roof."""
+    out = []
+    for k, (z0, z1) in enumerate(zip(runs[:-1], runs[1:], strict=True)):
+        run = slabs.cut(tris, 2, z0, z1)[0]
+        for j, (x0, x1) in enumerate(zip(strips[:-1], strips[1:], strict=True)):
+            part = slabs.cut(run, 0, x0, x1)[0] if len(run) else run
+            if len(part):
+                out.append(box_of(part.reshape(-1, 3), f"{name}{k}{j}"))
+    return out
+
+
+def piece_boxes(name: str, members: Sequence[tuple[dict, slabs.Shell, np.ndarray]]) -> list[Collision]:
+    """A piece's hit volumes from its shells' whole tables: the hold and the fore body in runs and strips, the spine in runs, an
+    engine a capsule round its bell and a box round its mouth, the lamp posts none, every other shell a box round it (neighbours
+    merged)."""
+    out: list[Collision] = []
+    rest = []
+    if name.startswith("aerials"):
+        return out  # thin enough to leave out: the hull still fits Babylon 5's bay level (Q122)
+    for entry, shell, tris in members:
+        kind = entry["name"]
+        if kind == "hold":
+            out += strip_boxes(tris, HOLD_RUNS_Z[name], HOLD_STRIPS_X, "hold")
+        elif kind == "fore_body":
+            out += strip_boxes(tris, (14.3, HOLD_Z[0]), FORE_STRIPS_X, "fore")
+        elif kind == "spine":
+            out += strip_boxes(tris, SPINE_RUNS_Z, (-13.0, -7.0), "spine")
+        elif kind.startswith("engine_"):
+            lo, hi = _box(entry)
+            centre, radius = 0.5 * (lo + hi), float(0.5 * max(hi[0] - lo[0], hi[1] - lo[1]))
+            out.append(Collision("capsule", tuple(centre), radius=radius, height=float(hi[2] - lo[2]), name="bell"))
+            mouth = tris.reshape(-1, 3)
+            mouth = mouth[mouth[:, 2] > hi[2] - radius]
+            cap = mouth.copy()
+            cap[:, 2] = hi[2] - radius
+            out.append(box_of(np.concatenate([mouth, cap]), "rim"))  # the capsule's round end falls short of the bell's wide mouth
+        elif kind == "port_band":
+            out.append(box_of(tris.reshape(-1, 3), "band"))
+        elif kind not in NO_BOX:
+            rest.append((entry, shell))
+    return out + fitting_boxes(rest, False)
+
+
+# --- the pieces ----------------------------------------------------------------------------------------------------------------
+def _area(tris: np.ndarray) -> float:
+    return float(0.5 * np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1).sum())
+
+
+@cache
+def members() -> dict[str, list[tuple[dict, slabs.Shell, np.ndarray, np.ndarray]]]:
+    """Each piece's shells: entry, shell, its whole table's triangles there and which of them are faces across a cut."""
+    out: dict[str, list] = {}
+    for entry, shell in shells():
+        tris = skin(entry, shell, full=True)
+        if entry["name"] in SPLIT:
+            for side, (part, new) in cut_pieces(tris).items():
+                if len(part):
+                    target = f"hold_{side}" if entry["name"] == "hold" else f"kit_{side}"
+                    out.setdefault(target, []).append((entry, shell, part, new))
+            continue
+        out.setdefault(placing(entry), []).append((entry, shell, tris, np.zeros(len(tris), dtype=bool)))
+    return out
+
+
+@cache
+def masses() -> dict[str, float]:
+    """Each piece's mass (kg), shared out by measured skin."""
+    area = {name: sum(_area(tris[~new]) for _, _, tris, new in group) for name, group in members().items()}
+    total = sum(area.values())
+    return {name: round(HULL_MASS_KG * a / total, 1) for name, a in area.items()}
+
+
+def anchors_of(name: str) -> dict[str, Anchor]:
+    """The hardpoints a piece carries."""
+    if name == "bow_spine":
+        return {"eye": Anchor(EYE, (0.0, 0.0, -1.0))}
+    if name in ("engine_l", "engine_r"):
+        x = ENGINE_X[0] if name == "engine_l" else ENGINE_X[1]
+        return {"main": Anchor((x, AXIS_Y, THROAT_Z), (0.0, 0.0, 1.0)), "centre": Anchor((x, AXIS_Y, THROAT_Z - 8.0))}
+    return {}
+
+
+def _thinned(entry: dict, shell: slabs.Shell, full: bool) -> tuple[np.ndarray, np.ndarray]:
+    """A whole shell's drawn triangles, or one side of a cut shell's, and which are faces across the cut."""
+    tris = skin(entry, shell, full)
+    return tris, np.zeros(len(tris), dtype=bool)
+
+
+def assemble(style: Style, full: bool = False) -> list[Piece]:
+    """Every piece of the Panama; ``full``: built from the whole table, the skin the thinned build is checked against."""
+    out = []
+    for name, group in members().items():
+        batches = []
+        for entry, shell, whole_tris, _ in group:
+            if entry["name"] in SPLIT:
+                side = "fore" if name.endswith("_fore") else "aft"
+                tris, new = cut_pieces(skin(entry, shell, full))[side]
+            else:
+                tris, new = _thinned(entry, shell, full)
+            if not len(tris):
+                continue
+            kinds = roles(entry, shell, tris)
+            gone = new.copy() if full else new | hidden(entry, tris)
+            kinds = [HIDDEN + kind if g else kind for kind, g in zip(kinds, gone, strict=True)]
+            unseen = gone | shut_in(entry, tris)
+            batches.append((tris, kinds, unseen))
+        hiding = [solid_of(entry, shell) for entry, shell, _, _ in group if buries(entry) and entry["name"] not in SPLIT]
+        if any(entry["name"] == "hold" for entry, *_ in group):
+            hiding.append(solid_of(*entry_named("hold")))
+        solid = None if not hiding else hiding[0] if len(hiding) == 1 else union(*hiding)
+        boxes = piece_boxes(name, [(entry, shell, tris) for entry, shell, tris, _ in group])
+        out.append(piece(name, CHUNK[name], soup(style, batches, charted), masses()[name], LONE, solid=solid, collision=boxes,
+                         anchors=anchors_of(name), fine=1.0))  # fmt: skip
+    return out
+
+
+def as_drawn(mesh: Mesh) -> Mesh:
+    """A piece's mesh as the game draws it: without its hidden faces."""
+    return drawn(mesh)
+
+
+__all__ = ["AXIS_Y", "ENGINE_EXIT_R", "ENGINE_X", "EYE", "FRONT_WALL_Z", "HOLD_CUT_Z", "HOLD_Z", "LENGTH_M", "PORT_X", "STARBOARD_X",
+           "STERN_WALL_Z", "THROAT_Z", "TUBE_TOP", "assemble", "drawn", "measured", "on_skin", "post_tips", "shells"]

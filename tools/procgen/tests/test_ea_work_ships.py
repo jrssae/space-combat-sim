@@ -1,8 +1,9 @@
 """``ea_panama`` and ``ea_construction_tender`` (M10-T51 and M10-T55): files, the mesh contract with both texture sets, class
 budgets, sizes and frames, outward faces, the lopsided and the mirrored pieces, chunk cuts, collision coverage, the
 hardpoint contract, the loadout (unarmed, Q53), the chosen looks and determinism.
-The expected numbers are typed in from docs/design-references.md ("EA Panama-class transport", "EA construction tender")
-and docs/assets-capital.md ("M10 lengths (T01)", "Class budgets"), not read from the generators.
+The expected numbers are typed in from docs/design-references.md ("EA Panama-class transport", "EA construction tender"),
+docs/assets-capital.md ("M10 lengths (T01)", "Class budgets") and, for the Panama rebuilt from its STL (M10-T97), its measured
+table, not read from the generators. The Panama's recipe checks are in ``test_ea_panama_recipe.py``.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.color import capture_albedo
 from tools.procgen.core.budgets import CLASS_BUDGETS, LOW_SHRINK, low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
+from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
 from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
 from tools.procgen.styles.ea_work_ships import PANAMA_LOOK, TENDER_LOOK
@@ -99,6 +101,8 @@ class WorkShipChecks:
     @classmethod
     def tearDownClass(cls) -> None:
         cls._tmp.cleanup()
+
+    THRUST_TOL_M = 5e-5
 
     def authored(self, v: list[float]) -> np.ndarray:
         """A hardpoint back in the design references' frame (the bow at z = 0, x and y from the box centre)."""
@@ -207,10 +211,10 @@ class WorkShipChecks:
             main = self.authored(pod["main"]["position"])
             self.assertEqual(pod["main"]["exhaust"], [0.0, 0.0, 1.0], pod["name"])
             self.assertEqual(pod["retro"]["exhaust"], [0.0, 0.0, -1.0], pod["name"])
-            self.assertAlmostEqual(main[1], self.THRUST_Y, places=4, msg=pod["name"])
+            self.assertAlmostEqual(main[1], self.THRUST_Y, delta=self.THRUST_TOL_M, msg=pod["name"])
             self.assertEqual(pod["side"], "left" if main[0] < 0.0 else "right", pod["name"])
         com = self.authored(self.hp["center_of_mass"])
-        self.assertAlmostEqual(com[1], self.THRUST_Y, places=4, msg="main thrust makes no pitch torque")
+        self.assertAlmostEqual(com[1], self.THRUST_Y, delta=self.THRUST_TOL_M, msg="main thrust makes no pitch torque")
         self.assertTrue(0.3 * self.LENGTH < com[2] < 0.8 * self.LENGTH, com)
 
     def test_cosmetic_rcs_ports_carry_pilot_terms(self) -> None:
@@ -235,12 +239,13 @@ class WorkShipChecks:
             inside |= inside_primitive(self.xyz, c, inflate=self.spacing)
         missed = self.xyz[~inside] + self.offset
         self.assertTrue(bool(inside.all()), f"every visible surface sample; {len(missed)} missed (authored frame): {np.round(missed[:10], 2).tolist()}")
-        lo, hi = self.xyz.min(axis=0), self.xyz.max(axis=0)
+        lo, hi = np.array(self.manifest["aabb_min"]), np.array(self.manifest["aabb_max"])  # the drawn hull's: samples miss thin rods' tips
         for c in self.hp["collision"]:
             basis = np.array([c["basis"][k] for k in ("x", "y", "z")]).T
             np.testing.assert_allclose(basis.T @ basis, np.eye(3), atol=1e-4, err_msg=c["name"])
             self.assertAlmostEqual(float(np.linalg.det(basis)), 1.0, places=3, msg=c["name"])
             if c["type"] == "box":
+                self.assertTrue(all(side > 0.0 for side in c["size"]), f"{c['name']}: a box has room inside")
                 corners = np.array([[a, b, d] for a in (-1, 1) for b in (-1, 1) for d in (-1, 1)]) * 0.5 * np.array(c["size"])
                 extent = corners @ basis.T + np.array(c["position"])
             else:
@@ -288,28 +293,72 @@ class WorkShipChecks:
 class EaPanamaTests(WorkShipChecks, unittest.TestCase):
     CRAFT = ws.PANAMA
     BUILD = staticmethod(ws.build_panama)
-    K = 20.0 / 29.607  # Q66's height over the modelled hull's (Q49's 180 m)
-    LENGTH, SPAN, HEIGHT = 180.0 * K, 44.86 * K, 20.0  # Q66's height and the reference's box at it
+    LENGTH, SPAN, HEIGHT = 121.6, 30.30, 19.88  # Q66's length and the reference's box at it (M10-T97: built from the STL's table)
     SHIP_CLASS, ATLAS_PX, TEXEL_MAX_M = "cruiser", 4096, 0.06
     CHUNKS = ("bow", "hold_fore", "hold_aft", "stern")
-    THRUST_Y = -0.175 * K  # the height the section is mirrored about
+    THRUST_Y = -0.119  # the engines' axes, as measured
+    THRUST_TOL_M = 1e-4  # the body's offset is written to 0.1 mm
     HULL_POINTS = 185  # Q74: T51's 600 by the volume left
-    PAINT_SRGB = 0x8A7F72  # the maintainer's choice (2026-11-21): brown-grey patchwork, pale roof, dark tanks
+    PAINT_SRGB = 0xCFC6B0  # Q130: the show's pale quilted roof
     NO_HIT_VOLUME = ("aerials",)
 
-    def test_the_look_is_the_patchwork_with_a_pale_roof(self) -> None:
+    def lit_points(self, steps: int = 10) -> np.ndarray:
+        """Points spread over every opaque triangle whose emissive texel glows (authored frame): the hull's faces are large, the
+        ports small, so the triangles' centres alone miss them."""
+        section = self.manifest["mesh"]
+        hull = read_glb(self.dir_a / section["file"]).primitives[0]
+        image = read_png(self.dir_a / section["surfaces"][0]["emissive"]).astype(float) / 255.0
+        corners = np.asarray(hull.indices, dtype=np.int64).reshape(-1, 3)
+        xyz, uv = hull.positions.astype(float)[corners], hull.uv.astype(float)[corners]
+        weights = [(i / steps, j / steps) for i in range(steps + 1) for j in range(steps + 1 - i)]
+        points = np.concatenate([xyz[:, 0] * (1 - a - b) + xyz[:, 1] * a + xyz[:, 2] * b for a, b in weights])
+        uvs = np.concatenate([uv[:, 0] * (1 - a - b) + uv[:, 1] * a + uv[:, 2] * b for a, b in weights])
+        size = image.shape[0]
+        texel = image[np.clip((uvs[:, 1] * size).astype(int), 0, size - 1), np.clip((uvs[:, 0] * size).astype(int), 0, size - 1)]
+        return points[texel[:, :3].max(axis=1) > 40.0 / 255.0] + self.offset
+
+    def test_the_look_is_the_shows_pale_roof_dark_tubes_and_tan_domes(self) -> None:
         self.assertIs(self.CRAFT.look, PANAMA_LOOK)
         self.assertEqual((PANAMA_LOOK.bands, PANAMA_LOOK.stripes), ((), None))
-        self.assertGreater(PANAMA_LOOK.plate_tone, 0.15, "plates wander strongly in tone")
-        paint = {role: PANAMA_LOOK.style.material(role).albedo for role in ("hull", "hull_patch", "hazard")}
-        self.assertGreater(sum(paint["hull_patch"]), sum(paint["hull"]), "the roof is paler than the sides")
-        self.assertLess(sum(paint["hazard"]), sum(paint["hull"]), "the tanks are dark")
+        paint = {role: np.array(PANAMA_LOOK.style.material(role).albedo) for role in ("hull", "hull_panel", "hull_dark", "hazard")}
+        self.assertGreater(paint["hull"].sum(), paint["hull_panel"].sum(), "the roof is paler than the belly and the sides")
+        self.assertLess(paint["hull_dark"].sum(), paint["hull_panel"].sum(), "the edge tubes and tanks are darkest")
+        r, g, b = paint["hazard"]
+        self.assertTrue(r > g > b, "the stern domes are orange-tan")
+
+    def test_the_pattern_is_a_mid_size_hull_s(self) -> None:
+        """The Panama's squares, plates, panels and lines come from the middle tier, a third of its first repaint's."""
+        from tools.procgen.styles import ea_work_ships as looks
+        from tools.procgen.styles import pattern_tiers as tiers
+
+        self.assertIs(looks.PANAMA_PATTERN, tiers.MID_HULL)
+        self.assertEqual(looks.CHECKER_M, tiers.MID_HULL.square_m)
+        style = PANAMA_LOOK.style
+        self.assertEqual((style.panel_size_m, style.panel_line_width_m), (tiers.MID_HULL.panel_m, tiers.MID_HULL.line_m))
+        mid, first_ = tiers.MID_HULL, tiers.FIRST_PANAMA
+        for got, first in ((mid.square_m[0], first_.square_m[0]), (mid.plate_scale, first_.plate_scale), (mid.line_m, first_.line_m)):
+            self.assertAlmostEqual(got, first / 3.0, places=3, msg="a third of the first repaint's (the maintainer's pick)")
+
+    def test_the_accent_is_repainted_per_ship_red_first(self) -> None:
+        tint = self.manifest["mesh"]["surfaces"][0]["band_tint"]
+        self.assertEqual((tint["liveries"][0], tint["names_type"]), ("red", "ea_panama"))
+        self.assertGreaterEqual(len(tint["colours"]), 3)
+        self.assertEqual(tint["base"], tint["colours"][0], "the atlas is painted in the default, the show's red")
+        red = tint["colours"][0]
+        self.assertGreater(red[0], 5.0 * red[1], "red")
+
+    def test_red_lamps_on_the_posts_at_the_holds_corners(self) -> None:
+        corners = np.array([self.authored(c) for c in self.hp["nav_lights"]["corners"]])
+        self.assertEqual(len(corners), 6, "three posts at each end of the hold")
+        self.assertEqual(int((corners[:, 0] < 0.0).sum()), 4, "two to port at each end, one to starboard")
+        self.assertTrue(np.all((corners[:, 2] > 43.0) & (corners[:, 2] < 101.0)), "near the hold's ends")
+        self.assertGreater(float(np.abs(corners[:, 1]).max()), 9.9, "the posts' tips stand out past the edge tubes")
 
     def test_only_the_bells_throats_are_lit_not_their_insides(self) -> None:
         glow = glowing_points(self.dir_a, self.manifest["mesh"]) + self.offset
-        stern = glow[glow[:, 2] > 150.0 * self.K]
+        stern = glow[glow[:, 2] > 101.0]
         self.assertGreater(len(stern), 0)
-        self.assertLess(float(stern[:, 2].max()), 176.5 * self.K, "the glow stays deep in each bell, a collar round its throat")
+        self.assertLess(float(stern[:, 2].max()), 119.2, "the glow stays deep in each bell, a collar round its throat")
 
     def test_every_piece_is_authored_where_it_sits(self) -> None:
         self.assertEqual({p.side for p in self.pieces}, {cv.LONE}, "a lopsided hull: nothing mirrored, nothing symmetrised")
@@ -318,12 +367,12 @@ class EaPanamaTests(WorkShipChecks, unittest.TestCase):
     def test_the_hull_is_lopsided_as_the_reference(self) -> None:
         by_name = {p.name: p.part.mesh.vertices for p in self.pieces}
         spine = by_name["bow_spine"]
-        self.assertLess(float(spine[:, 0].max()), -10.0 * self.K, "the bow spine stands on the port side")
+        self.assertLess(float(spine[:, 0].max()), -5.0, "the bow spine stands on the port side")
         self.assertAlmostEqual(float(spine[:, 2].min()), 0.0, places=6, msg="and leads the ship")
         hold = by_name["hold_fore"]
-        port, starboard = hold[hold[:, 0] < -17.0 * self.K], hold[hold[:, 0] > 17.0 * self.K]
-        self.assertGreater(float(np.ptp(port[:, 1])), 25.0 * self.K, "tall to port")
-        self.assertLess(float(np.ptp(starboard[:, 1])), 8.0 * self.K, "a thin edge to starboard")
+        port, starboard = hold[hold[:, 0] < -11.0], hold[hold[:, 0] > 11.0]
+        self.assertGreater(float(np.ptp(port[:, 1])), 16.0, "tall to port")
+        self.assertLess(float(np.ptp(starboard[:, 1])), 6.0, "a thin edge to starboard")
 
     def test_the_section_fits_babylon_5s_bay_core(self) -> None:
         hull = np.concatenate([p.part.mesh.vertices for p in self.pieces if not p.name.startswith("aerials")])
@@ -332,23 +381,25 @@ class EaPanamaTests(WorkShipChecks, unittest.TestCase):
 
     def test_two_engines_either_side_of_the_core(self) -> None:
         mains = {pod["name"]: self.authored(pod["main"]["position"]) for pod in self.hp["pods"]}
-        self.assertAlmostEqual(mains["l"][0], -11.7 * self.K, places=3)
-        self.assertAlmostEqual(mains["r"][0], 11.5 * self.K, places=3)
+        self.assertAlmostEqual(mains["l"][0], -7.84, places=2)
+        self.assertAlmostEqual(mains["r"][0], 7.68, places=2)
         com = self.authored(self.hp["center_of_mass"])
-        self.assertLess(abs(com[0] - 0.5 * (mains["l"][0] + mains["r"][0])), 0.2 * self.K, "between the engines: no yaw torque to speak of")
+        self.assertLess(abs(com[0] - 0.5 * (mains["l"][0] + mains["r"][0])), 0.2, "between the engines: no yaw torque to speak of")
 
     def test_the_port_face_and_the_bow_carry_lit_ports(self) -> None:
-        glow = glowing_points(self.dir_a, self.manifest["mesh"]) + self.offset
-        face = glow[(glow[:, 0] < -20.0 * self.K) & (glow[:, 2] > 55.0 * self.K) & (glow[:, 2] < 131.0 * self.K)]
+        glow = self.lit_points()
+        face = glow[(glow[:, 0] < -13.0) & (glow[:, 2] > 37.0) & (glow[:, 2] < 101.0)]
         self.assertGreater(len(face), 0, "rows of ports along the port face")
-        self.assertGreater(len(glow[glow[:, 2] < 21.0 * self.K]), 0, "and on the bow spine")
+        _, marks = ws.dress_panama([], PANAMA_LOOK)
+        spine = [m for m in marks["bow_spine"] if m.kind == "windows"]  # too small to glow in the test's atlas
+        self.assertEqual(len(spine), 2, "and a row each side of the bow spine")
 
     def test_the_cargo_lock_is_on_the_port_side_aft(self) -> None:
         (port,) = self.hp["docking_ports"]
         self.assertEqual((port["name"], port["out"]), ("port_lock", [-1.0, 0.0, 0.0]))
         at = self.authored(port["position"])
-        self.assertLess(at[0], -22.0 * self.K)
-        self.assertTrue(131.0 * self.K < at[2] < 154.5 * self.K)
+        self.assertLess(at[0], -14.0)
+        self.assertTrue(88.0 < at[2] < 104.0)
 
 
 class EaConstructionTenderTests(WorkShipChecks, unittest.TestCase):

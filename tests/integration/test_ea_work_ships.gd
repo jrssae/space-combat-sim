@@ -1,8 +1,9 @@
 extends TestSteps
 ## The Panama-class transport and the construction tender in the game (M10-T51, M10-T55): each imports as a textured mesh
 ## with a low texture set, flies through the one flight model with zero damping, and in play is a pooled, unarmed Earth
-## Alliance civilian that shows its running lights, takes hull damage and breaks into its chunks. Neither is drawn by random
-## traffic: a mission names them. Skips, saying why, without the generated assets.
+## Alliance civilian that shows its running lights, takes hull damage and breaks into its chunks; the Panama wears an accent
+## colour of its own and red corner lamps (M10-T97). Neither is drawn by random traffic: a mission names them. Skips, saying why,
+## without the generated assets.
 
 const TYPES: Array[StringName] = [&"ea_panama", &"ea_construction_tender"]
 ## The hull points of T03's loadouts (`data/capitals/loadouts.json`, Q53).
@@ -34,8 +35,12 @@ func test_each_imports_as_a_textured_mesh_with_a_low_texture_set() -> void:
 		assert_not_null(mesh, "%s imported (%s)" % [asset_id, GEN_ASSETS_HINT])
 		if mesh == null:
 			continue
-		var material := mesh.surface_get_material(0) as StandardMaterial3D
-		assert_true(material != null and material.albedo_texture != null and material.normal_texture != null, "%s draws with its maps" % asset_id)
+		var material: Material = mesh.surface_get_material(0)
+		var standard := material as StandardMaterial3D
+		var tinted := material as ShaderMaterial  # the Panama's accent is repainted per ship (M10-T97)
+		var with_maps: bool = (standard != null and standard.albedo_texture != null and standard.normal_texture != null) or (tinted != null
+				and tinted.get_shader_parameter(&"albedo_map") != null and tinted.get_shader_parameter(&"normal_map") != null)
+		assert_true(with_maps, "%s draws with its maps" % asset_id)
 		var lo: Array = section["aabb_min"]
 		var hi: Array = section["aabb_max"]
 		var aabb: AABB = mesh.get_aabb()
@@ -48,6 +53,25 @@ func test_each_imports_as_a_textured_mesh_with_a_low_texture_set() -> void:
 			assert_not_null(map, "%s: the low set's %s map is imported" % [asset_id, key])
 			if map != null:
 				assert_eq(map.get_width() * 2, int(section["atlas_px"]), "%s: the low %s map is a mip level down" % [asset_id, key])
+
+
+func test_the_panama_wears_an_accent_of_its_own_red_first() -> void:
+	if _skipped():
+		return
+	var tint: Dictionary = MeshAssets.band_tint_of(ShipCatalog.spec_for(&"ea_panama").asset_id)
+	var colours: Array = tint.get("colours", [])
+	assert_gt(colours.size(), 2, "several accent colours (Q130)")
+	if colours.size() < 3:
+		return
+	assert_gt(float(colours[0][0]), 3.0 * float(colours[0][1]), "the show's red is the first")
+	assert_eq(BandTintMaterial.livery_index(tint, ""), 0, "a ship with no name wears the default")
+	var worn: Dictionary = {}
+	for n: int in 20:
+		var name: String = "RAIDER %d" % (n + 1)
+		assert_eq(BandTintMaterial.livery_index(tint, name), BandTintMaterial.livery_index(tint, name), "the same ship, the same colour")
+		worn[BandTintMaterial.livery_index(tint, name)] = true
+	assert_gt(worn.size(), 2, "twenty traffic names wear several colours")
+	assert_true(MeshAssets.band_tint_of(ShipCatalog.spec_for(&"ea_construction_tender").asset_id).is_empty(), "the tender has none")
 
 
 func test_each_flies_newtonian_with_zero_damping_and_turns_by_torque_alone() -> void:
@@ -130,6 +154,13 @@ func test_in_play_each_is_an_earth_alliance_civilian_that_breaks_into_its_chunks
 		assert_eq(c.faction, Factions.EARTH_ALLIANCE, "%s flies for Earth" % type)
 		assert_not_null(c.ship.get_node_or_null(^"RunningLights"), "%s shows running lights" % type)
 		assert_eq(c.ship.get_hardpoints().turrets.size(), 0, "%s is unarmed (Q53)" % type)
+		if type == &"ea_panama":
+			var tint: Dictionary = MeshAssets.band_tint_of(c.ship.spec.asset_id)
+			var worn: float = float(c.ship.hull.get_instance_shader_parameter(HullSheenMaterial.VARIANT_PARAMETER))
+			assert_eq(worn, float(BandTintMaterial.variant(tint, c.display_name)), "the Panama wears its name's accent (M10-T97)")
+			var lights := c.ship.get_node(^"RunningLights") as RunningLights
+			assert_eq(lights.marker_count(), 3 + (c.ship.get_hardpoints().nav_lights["corners"] as Array).size(), "its red corner lamps")
+			assert_gt((c.ship.get_hardpoints().nav_lights["corners"] as Array).size(), 3, "a lamp at each corner (Q130)")
 		assert_false(ShipCatalog.civilian_types().has(type), "%s stays out of the random traffic's pool" % type)
 		var max_hp: float = c.damageable.hull.max_hp
 		assert_eq(max_hp, c.ship.spec.hull_max)

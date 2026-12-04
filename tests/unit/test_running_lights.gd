@@ -60,6 +60,24 @@ func test_no_hardpoints_no_markers() -> void:
 	assert_true(NavLights.markers({}).is_empty())
 
 
+func test_corner_lamps_are_optional_red_markers_after_the_three() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RAIDER_HARDPOINTS))
+	assert_true(Hardpoints.from_dict(data).nav_lights.get("corners", []).is_empty(), "a hull without corners has none")
+	(data["nav_lights"] as Dictionary)["corners"] = [[-5.0, 2.0, 10.0], [5.0, 2.0, -10.0]]
+	var lit: Hardpoints = Hardpoints.from_dict(data)
+	assert_true(lit.valid, lit.error)
+	var markers: Array[Dictionary] = NavLights.markers(lit.nav_lights)
+	assert_eq(markers.size(), 5, "three plus two corners (M10-T97)")
+	assert_eq(String(markers[3]["name"]), "Corner0")
+	assert_eq(markers[4]["position"], Vector3(5.0, 2.0, -10.0))
+	for marker: Dictionary in markers.slice(3):
+		assert_eq(marker["color"], NavLights.PORT_COLOR, "corner lamps are red")
+	(data["nav_lights"] as Dictionary)["corners"] = [[1.0, 2.0]]
+	var broken: Hardpoints = Hardpoints.from_dict(data)
+	assert_false(broken.valid)
+	assert_string_contains(broken.error, "corners")
+
+
 # --- the dark rule's data --------------------------------------------------------------------------------------------------
 
 

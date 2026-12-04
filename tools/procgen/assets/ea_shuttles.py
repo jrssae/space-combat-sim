@@ -94,6 +94,7 @@ class Craft:
     # The table the game paints each ship from, given the body's offset: its scheme, each piece's zone and the materials it paints.
     livery: Callable[[np.ndarray, Look], tuple[lv.Scheme, dict[str, int], tuple[str, ...]]] | None = None
     drawn: Callable[[Mesh], Mesh] | None = None  # a piece's mesh as drawn, its hidden faces left out (the crew shuttle's, Q125)
+    surface: Callable[[], dict[str, Any]] | None = None  # keys added to every opaque surface entry (the Panama's band liveries, Q130)
 
 
 # --- surfaces ------------------------------------------------------------------------------------------------------------------
@@ -482,6 +483,7 @@ def hardpoints(craft: Craft, pieces: list[cv.Piece], chunks: list[dict[str, Any]
             "top_lamp_range_m": round(NAV_LAMP_RANGE_SHARE * length, 2),
             "cabin": at(eye),
             "cabin_range_m": round(max(NAV_CABIN_RANGE_SHARE * length, 1.0), 2),
+            **({"corners": [at(p) for p in lights["corners"]]} if "corners" in lights else {}),
         },
         "turrets": [],
         "docking_ports": [{"name": name, "position": at(spot), "out": cv.r(out), "up": [0.0, 1.0, 0.0]}
@@ -515,6 +517,10 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
         parts = [dataclasses.replace(p, mesh=craft.drawn(p.mesh)) for p in parts]
     hull = cv.write_hull(out_dir, craft.asset_id, parts, craft.chunk_order, look.style, ctx, comments,
                          low_shrink=LOW_SHRINK, livery=craft.livery(offset, look) if craft.livery else None)
+    if craft.surface is not None:
+        for surface in hull.mesh_section["surfaces"]:
+            if not surface["blend"]:
+                surface.update(craft.surface())
     atlas = [int(hull.mesh_section["atlas_px"])]
     files: list[Path] = list(hull.files)
 

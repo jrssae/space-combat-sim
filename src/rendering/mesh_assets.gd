@@ -32,6 +32,7 @@ static var _cache: Dictionary = {}
 static var _glass: Array[ShaderMaterial] = []
 static var _glass_strength: Array[float] = []
 static var _livery_sections: Dictionary = {}
+static var _band_tints: Dictionary = {}
 ## The hulls' paint materials, for `settings.hull_sheen`: a clear coat so painted metal catches the light.
 static var _sheen: Array[Material] = []
 ## The materials whose surface names a second texture set, with where their maps are, for `settings.texture_detail`.
@@ -335,6 +336,20 @@ static func livery_section(asset_id: String, asset_root: String = ShipSpec.ASSET
 	if not _livery_sections.has(key):
 		_livery_sections[key] = (read_manifest(asset_id, asset_root).get("mesh", {}) as Dictionary).get("livery", {})
 	return _livery_sections[key]
+
+
+## The band liveries of an asset's textured mesh (M10-T97: the Panama's accent, Q130): its first band-tinted surface's
+## `band_tint`, empty for a hull whose bands are not repainted per ship; read once per asset.
+static func band_tint_of(asset_id: String, asset_root: String = ShipSpec.ASSET_ROOT) -> Dictionary:
+	var key: String = asset_root.path_join(asset_id)
+	if not _band_tints.has(key):
+		var tint: Dictionary = {}
+		for surface: Dictionary in (read_manifest(asset_id, asset_root).get("mesh", {}) as Dictionary).get("surfaces", []):
+			if BandTintMaterial.wants(surface):
+				tint = surface["band_tint"]
+				break
+		_band_tints[key] = tint
+	return _band_tints[key]
 
 
 ## The hull surface of a mesh that takes wing liveries: the four maps and the livery table (`hull_livery.gdshader`); each ship's

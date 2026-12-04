@@ -140,6 +140,7 @@ func acquire(display_name: String, at: UniversePos, basis: Basis = Basis.IDENTIT
 	StationCall.set_out(ship, type)  # its hull's cargo, as built (M10-T101); the traffic says otherwise after
 	combatant.display_name = display_name
 	combatant.targetable.display_name = display_name
+	ship.apply_band_livery()  # a renamed hull wears its new name's accent (M10-T97)
 	combatant.home = &""  # a home dock is per flight (M8-T06): the spawn, the wing or the launch gives it
 	combatant.home_assigned = false
 	combatant.targetable.broadcast_range_m = default_broadcast_range_m(type)  # a last user may have silenced it

@@ -281,7 +281,7 @@ within a pixel; the splat column is gone with the splats.
 | `skylark_transport` | whole ship (no shift) | 0.979 | 0.980 | 0.956 | 1.001 | 1.000 | 0.998 | 2026-11-07 |
 | `ea_shuttle` | whole craft at 38 m (no shift; rebuilt in M10-T97, T57's build scored 0.984 / 0.984 / 0.971) | 0.999 | 0.998 | 0.996 | 1.000 | 1.000 | 0.999 | 2026-12-03 |
 | `ea_atmo_shuttle` | whole craft at 29 m (best shift x +0.07 m, the model's vanes sit 0.15 m to starboard; unshifted 0.979, 0.974, 0.917; M10-T57, re-run at T69's size) | 0.973 | 0.974 | 0.932 | 1.000 | 0.999 | 0.988 | 2026-11-23 |
-| `ea_panama` | whole hull at 20 m tall, 121.6 m (no shift; M10-T51, re-run at T71's size) | 0.982 | 0.983 | 0.972 | 1.000 | 0.999 | 1.006 | 2026-11-24 |
+| `ea_panama` | whole hull at 121.6 m (no shift; rebuilt from the measured shells in M10-T97, T51's build at T71's size scored 0.982, 0.983, 0.972) | 0.999 | 0.999 | 0.997 | 1.000 | 1.000 | 1.000 | 2026-12-03 |
 | `ea_construction_tender` | whole craft at 8 m (no shift; M10-T55, re-run at T69's size) | 0.934 | 0.959 | 0.926 | 1.000 | 1.000 | 1.000 | 2026-11-23 |
 | `centauri_shuttle` | whole craft at 36 m (M10-T58 stage 1) | 0.957 | 0.959 | 0.925 | 1.000 | 1.000 | 0.997 | 2026-11-25 |
 | `minbari_flyer` | whole craft at 40 m (Q67; rebuilt from the measured shells in M10-T97, with Q97's holes; T58's build scored 0.941, 0.972, 0.912) | 0.991 | 0.997 | 0.980 | 1.000 | 0.996 | 1.000 | 2026-12-02 |
@@ -336,6 +336,69 @@ The length rule (Q16) is lead ship plus cargo: 49.3 m of lead ship ahead of the 
 the engine section's last 9.2 m behind the last section. The section's own stations, the Saturn 3's stack and every
 variant's z table are in the design references. Per-variant trim is variant data: the transports' pods get the red
 top stripe and the hazard band, the Saturn 3 pods rust-red tops, every tank the red and off-white bands.
+
+### Saturns: the rebuild, stage 1: the lead ship and the engine (M10-T97, Q129)
+
+The Saturns follow the capital-ship recipe (`docs/howto-capital-ship.md`) in the cruiser class (Q129: Q38's 60 000 triangles, one
+4 096 px atlas, the low texture set a mip level down). Q16 stands: one lead ship and one engine for every Saturn. The rebuild runs
+in four stages: the lead ship and the engine (this one), the transport section, the tanks and junctions, the Saturn 3's pods. The
+cargo is untouched here.
+
+**Measured, then built.** `tools/refview/saturn_measure.py` reads `references/EA_Saturn_4_transport.stl` (mapping `-x, +z, +y`,
+158.48 m) into `tools/procgen/parts/saturn_lead_data.json` with the crew shuttle's readers: numbers only, no triangle copied. The
+table keeps the STL's licence (CC BY-NC-SA 4.0, Q118; `"_licence"` key; `docs/third-party.md`, "Reference-derived data"; the
+Thingiverse link is pending, the maintainer supplies it). The reference's lead ship and engine stand off its centre line (0.24 m and
+0.15 m to port), so each is measured about its own mirror plane, found from its mirrored pairs. The lead ship is 82 shells (215
+slabs), the engine 10 (167 slabs, measured from the collar's front). A pair's starboard shell is moved half way to its twin's mirror
+image (the reference's pairs differ by a few centimetres); zero-thickness sheets (the crossed plates ahead of the top drum) are built
+0.12 m thick; the first dome's bracket ring and blocks are left to the cargo stage. `tools/procgen/parts/saturn_lead.py` builds the
+stacks into the pipeline's `Piece`s by the names `part_of` gives (antenna, disc, fins, corner wedges, neck, both frames, cross plates,
+side boxes, the three drums with their truss and posts; the engine body, core tank, side tanks, pipes, manifold and struts). The
+retro nozzles stay `parts/saturn.py`'s. The Saturn 3 drops the aft frame and side boxes (its truss runs on there) and scales the
+engine to 0.583 (Q20).
+
+**Paint, seams, charts.** The disc's rim carries the window band, its top the red ring and the hub, split on the starboard half and
+mirrored, so both halves match. The engine's seam layout (`layouts.saturn_engine`) moved to the measured collar (its first 2.2 m,
+piece `engine_body`). Flat shells share six box-projected charts per piece and paint; round shells are unwrapped (`round_charts`).
+
+**Numbers.** Triangles: S4 transport 33 672 (was 45 586), S8 transport 43 468 (55 382), S4 tanker 32 168 (44 082), S8 tanker 40 976
+(52 890), S3 29 262 (41 902). Texel on the 4 096 atlas: 4.6 to 8.7 cm (the S8 transport's the largest), so
+`TEXEL_MAX_M` is 0.1. Texture memory 53.3 MB high, 13.3 MB low (the low maps 2 048 px; before this the low set was 4 096 px, 53 MB
+against the row's 16). Each hull keeps its ShipSpec mass: the disc and the engine body take what the replaced parts weighed. The
+centre of mass moves (0.81 m aft and 0.26 m down on the S4 transport, 1.23 m on the S8 tanker, 0.85 m on the S3), and every
+hardpoint moves with it in the body frame; in the authored frame only the four collar RCS moved, 0.33 m (`ENGINE_RCS_Z` 3.0 -> 1.06).
+One connected hull on all five; no flicker on the lead ship or the engine.
+
+**Scores** (lead and engine planes at 0.90; "shared" scores every hull's lead ship and engine against the S4 STL's, placed and
+scaled, Q16):
+
+| Hull | Before | After, shared |
+|---|---|---|
+| S4 transport | 2 of 27 | 24 of 27 |
+| S8 transport | 2 of 27 | 24 of 27 |
+| S4 tanker | 3 of 27 | 25 of 27 |
+| S8 tanker | 3 of 27 | 25 of 27 |
+| S3 freighter | 0 of 23 | 21 of 23 |
+
+S4 transport silhouettes 0.958 / 0.966 / 0.930 -> 0.969 / 0.989 / 0.935, unloaded 0.952 / 0.954 / 0.850 -> 0.988 / 0.987 / 0.862.
+
+**Waivers.**
+- Forward frame x0, 0.814: the plane runs inside the 0.12 m crossed plates (x 0.3 reads 0.963).
+- Aft frame x0, 0.894: the old dome's brackets (the cargo stage).
+- S4 transport engine z+9, 0.779: the STL's cargo end frame in the cut (the transport stage).
+- S3 engine z+1.7: the pod stage.
+- The S8 and S3 against their own STLs: not comparable under Q16 (their lead ships and engines differ in scale, offset and layout).
+- The tankers against the fuel tanker STL: forward frame y5 0.839 and aft frame x0.3 0.827 (0.924 and 0.918 against the S4 STL).
+
+**For the cargo stage.** The aft frame's end block (z 61.2 to 63.1) pokes through the old dome brackets.
+
+**For a later stage, all five Saturns.** The world-detail tile (Q129; recipe section 3: look sheet and the maintainer's OK first).
+The flared collar's texture smears: `round_charts` takes the mean radius and v from z alone; it should use the real radius and the
+arc length along the profile. The Panama builder is defining a middle patterning tier for mid-size hulls (the Panama's checker read
+too large); the Saturns may move onto it.
+
+Sheets: `references/screenshots/M10-T97 civilian rebuild/saturn lead ship/` (close-ups STL / before / after, the failing planes,
+the GPU shots loaded and unloaded; the review's in `review/`).
 
 ## `skylark_transport` (T13)
 
@@ -676,6 +739,9 @@ by type. Callsigns `SHUTTLE` and `KESTREL` (TBP's class name for the atmospheric
 `tools/procgen/assets/ea_work_ships.py` (both builds), parts in `tools/procgen/parts/ea_panama.py` and
 `parts/ea_construction_tender.py`, looks in `tools/procgen/styles/ea_work_ships.py`, built through the shuttles'
 `build_craft` on the shared civilian pipeline (`core/civilian.py`). Both are unarmed (Q49, Q53).
+
+**The Panama was rebuilt from its reference's measured shells and repainted to the show in M10-T97** ("Panama: the rebuild",
+below): the Panama's rows in this section's tables describe T51's first build (its parts, paint, hardpoints and collision).
 
 **Lopsided hulls.** The pipeline gained a third side for a piece, `LONE`: built where it is authored, neither symmetrised
 (`CENTRE`) nor mirrored (`RIGHT`). Every piece of the Panama is `LONE`; on the tender the claws, the shoulder blocks and
@@ -1224,6 +1290,84 @@ Sheets: `references/screenshots/M10-T97 civilian rebuild/kestrel/` (`views.png`,
 
 ```
 .venv/bin/python3 -I tools/refview/ea_atmo_shuttle_measure.py
+```
+
+### Panama: the rebuild (M10-T97, Q123, Q130)
+
+T51's build (resized by T71) modelled the hull at 180 m as a wedge mirrored top to bottom: silhouettes 0.982 / 0.983 / 0.972, 7 of
+the 64 section planes below at 0.90 (2 of the baseline's 24 plain, 18 by outline), 11 of the reference's pieces filled (of 70 in the
+baseline's count), 3 862 triangles. T97 rebuilds it to the **capital recipe** (`docs/howto-capital-ship.md`): Q123 puts every big
+hull on it, and the Panama is a 122 m cruiser by its budget (Q38, "Which class" in `docs/assets-capital.md`), as the Saturns are
+(Q129). It stays on the civilian pipeline (`build_craft`): the recipe's steps for guns, turrets and capital damage do not apply.
+
+**Measured, then built.** `tools/refview/ea_panama_measure.py` reads `references/EA Panama class.STL` (mapping `-x, +z, +y`, 121.6
+m) into `tools/procgen/parts/ea_panama_data.json` with the crew shuttle's readers: numbers only, no triangle copied. The table keeps
+the STL's licence (CC BY-NC-SA 4.0, Q118; `docs/third-party.md`, the Thingiverse link pending). The reference is 96 shells of 0.3 m
+or more (331 slabs, 6 784 corners). The hull is lopsided, so every shell is measured where it sits (side `a`), nothing mirrored. The
+hold is a hollow sleeve with two end walls set into it and the fore body runs forward inside it; the walls and two sets of three
+crossed vanes are bare planes in the reference, each given 0.1 m of thickness (on the walls, inward; the fore set 0.06 m, as it passes
+through a 0.17 m brace whose sides a thicker vane would z-fight). The tube's nose stands 0.17 m clear of its socket in the fore body
+in the reference, a loose part in the game: its part inside the socket is grown 0.2 m to the socket's wall (`_seated`). One engine
+rail reads 0.938 against its own shell.
+
+**The mesh** (`parts/ea_panama.py`) builds every stack, thins it (T94: 1 cm) and redraws each flat side; faces shut inside another
+shell (the fore body inside the sleeve, the sleeve's inner walls between its end walls) are left out of the drawn mesh (Q125).
+9 944 triangles drawn of the cruiser's 60 000 (16 516 for the whole table). Texel 4.5 cm on the 4 096 px atlas (T51: 3.5 cm, with
+faces sharing texels), atlas fill 0.68. Mass (828 400.8 kg, T71's) is shared out by measured skin. The hit volumes: the hold and the
+fore body in runs and strips that step down to starboard, the spine in runs, a capsule round each bell and a box round its mouth,
+boxes round the rest; 90 against 49. The six lamp posts (T51's aerials, 17 cm thick) have none, as in T51, so the hull still fits
+Babylon 5's bay lying level (Q122). 19 pieces in T51's four chunks (`bow`, `hold_fore`, `hold_aft`, `stern`); the posts are
+`aerials_fore` and `aerials_aft`.
+
+**Paint (Q130, `styles/ea_work_ships.py`, `dress_panama`).** To the show's stills (`references/show/m10/ea_panama/`):
+- a pale quilted roof (#CFC6B0) in square plates, a larger, higher-contrast checker of cream, grey (#9C978E) and brown (#7E6A57)
+  squares over it, darker under the keel (#70675D, #4A423B);
+- the pattern's size (squares, plates, panel grid, lines) from the **middle tier** for 50-300 m hulls (`styles/pattern_tiers.py`,
+  `MID_HULL`, between a fighter's and a capital's): the first repaint's 3.4 x 2.6 m squares read too large, and the maintainer chose
+  a third of them (1.13 x 0.87 m squares, 0.87 m panels, 0.13 m lines) over a half and a quarter (2026-12-03, `pattern_sizes.png`);
+- a darker grey-brown belly and sides (#5E554D), dark charcoal-brown edge tubes and tanks (#2F2A27), orange-tan stern domes (#B9814A);
+- the **accent**: a 0.8 m stripe along the crest of the hold's rounded starboard edge, the hold's front and aft rims (the frame
+  round each end) and a ring round the tube's end where it enters the hold (the Vancori and 11719 stills), and pairs of rings round
+  the edge tubes (every 7.5 m), in the show's red (#B3241E) in the atlas. The game repaints it per ship as the Asimov's bands (Q86): the manifest's `band_tint` (red,
+  blue, green, teal, amber; `PANAMA_LIVERIES`) draws through `BandTintMaterial`, and `Ship.apply_band_livery` picks the colour from
+  the ship's name (`BandTintMaterial.variant`; no names list, so the name's hash, and no name the red). A renamed pooled hull
+  repaints (`ShipPool`);
+- **red corner lamps**: the six thin posts at the hold's corners (two on the port edge tubes and one on the starboard edge, at each
+  end) carry a red running light at their tips (`nav_lights.corners`, read by `Hardpoints` and drawn by `NavLights` after the three
+  markers);
+- the lit rows along the port face and on each side of the bow spine, the throats' warm glow, kept from T51.
+
+**Scores** (`tools/procgen/tests/test_ea_panama_recipe.py`; "before" is the T51/T71 build on the same planes):
+
+| Check | Before | After |
+|---|---|---|
+| Silhouettes top / side / front | 0.982 / 0.983 / 0.972 | 0.999 / 0.999 / 0.997 |
+| L / W / H against the reference | 1.000 / 0.999 / 1.006 | 1.000 / 1.000 / 1.000 |
+| Section planes at 0.90 (`PANAMA_SECTION_PLANES`, 56 plain, 8 closed) | 7 of 64 | 64 of 64; each the same against the unthinned table |
+| Baseline's 24 planes plain / closed | 2 / - | 20 / 24 |
+| Per-piece fill (96 shells of 0.3 m+): the best of plain, filled and outline | 11 | 90; the 6 others are the bare vanes (waiver) |
+| Triangles drawn | 3 862 | 9 944 |
+| Texel | 3.5 cm | 4.5 cm |
+| Hit volumes | 49 | 90 |
+| One hull / flicker / bleed (LOD0; no authored LOD1 or far mesh on a civilian craft) | - | none / none / none |
+
+Eight planes read the reference CLOSED (each shell's gaps filled): the two bells' mouths (the reference's bells are open shells,
+0.55 plain) and the long profile and plan cuts (its fore body and sleeve are open shells, 0.59 to 0.85 plain). Closed, all read
+0.995 or better.
+
+**Proposed waivers** (for the maintainer):
+- Piece fill 90 of 96: the six bare vanes have no thickness in the reference, so a cut along one reads nothing to fill.
+- One engine rail measured at 0.938 against its own shell.
+- No world-detail tile: at 4.5 cm a texel the atlas holds the plates and checker sharply, under the fighter recipe's 5 cm; the tile
+  is for hulls whose texel runs to decimetres.
+
+**Kept:** the ShipSpec, the loadout (185 points, unarmed), the catalogue entry (121.6 x 30.3 x 19.9 m), the four chunks, the cargo
+lock on the port plate (`port_lock`), the Babylon 5 bay fit, free flight, the eye in the bow spine's nose.
+
+Sheets: `references/screenshots/M10-T97 civilian rebuild/ea_panama/`.
+
+```
+.venv/bin/python3 -I tools/refview/ea_panama_measure.py
 ```
 
 ## Styles

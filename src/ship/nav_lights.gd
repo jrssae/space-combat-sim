@@ -12,12 +12,18 @@ const TOP_COLOR: Color = Color(2.8, 2.8, 2.6)
 const CABIN_LAMP_COLOR: Color = Color(0.42, 0.07, 0.045)
 
 
-## One entry per marker, port first: `name`, `position` (ship frame), `color`. Empty when the hull names no lights.
+## One entry per marker, port first, then any corner lamps: `name`, `position` (ship frame), `color`. Empty when the hull names
+## no lights.
 static func markers(nav: Dictionary) -> Array[Dictionary]:
 	if nav.is_empty():
 		return [] as Array[Dictionary]
-	return [
+	var out: Array[Dictionary] = [
 		{"name": "Port", "position": nav["port"], "color": PORT_COLOR},
 		{"name": "Starboard", "position": nav["starboard"], "color": STARBOARD_COLOR},
 		{"name": "Top", "position": nav["top"], "color": TOP_COLOR},
-	] as Array[Dictionary]
+	]
+	# A long hull's corners carry red lamps too (M10-T97: the Panama's, Q130), so its size reads in the dark.
+	var corners: Array = nav.get("corners", [])
+	for i: int in corners.size():
+		out.append({"name": "Corner%d" % i, "position": corners[i], "color": PORT_COLOR})
+	return out

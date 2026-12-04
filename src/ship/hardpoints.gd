@@ -214,6 +214,15 @@ func _parse_nav_lights(value: Variant) -> String:
 		if range_m <= 0.0:
 			return "hardpoints nav_lights.%s must be a number above 0" % key
 		out[key] = range_m
+	var corners: Variant = entry.get("corners", [])
+	if not (corners is Array):
+		return "hardpoints nav_lights.corners must be a list of [x, y, z]"
+	var points: Array[Vector3] = []
+	for point: Variant in corners as Array:
+		if not _is_vec3(point):
+			return "hardpoints nav_lights.corners must be a list of [x, y, z]"
+		points.append(_to_vec3(point))
+	out["corners"] = points
 	nav_lights = out
 	return ""
 

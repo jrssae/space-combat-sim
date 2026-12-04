@@ -944,6 +944,7 @@ func _load_visuals() -> void:
 	if livery == null and not section.is_empty():
 		livery = Livery.player(section) if console_owner else Livery.for_wing("", 0, section)
 	_apply_livery()
+	apply_band_livery()
 	_cockpit_hull = null
 	if cockpit_interior != null:
 		var with_interior: bool = spec.has_cockpit_interior
@@ -964,6 +965,16 @@ func set_livery(p_livery: Livery) -> void:
 	var section: Dictionary = MeshAssets.livery_section(spec.asset_id) if spec != null else {}
 	livery = p_livery if p_livery != null else (Livery.for_wing("", 0, section) if not section.is_empty() else null)
 	_apply_livery()
+
+
+## Paints the hull's accent in this ship's own colour (M10-T97, Q130: the Panama's band, picked from its name as the Asimov liners'
+## are, Q86). A hull whose bands are not repainted per ship is left alone.
+func apply_band_livery() -> void:
+	if hull == null or spec == null:
+		return
+	var tint: Dictionary = MeshAssets.band_tint_of(spec.asset_id)
+	if not tint.is_empty():
+		HullSheenMaterial.set_variant(hull, float(BandTintMaterial.variant(tint, display_name())))
 
 
 # The hull node carries the livery as instance values.

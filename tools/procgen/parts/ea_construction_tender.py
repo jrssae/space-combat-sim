@@ -21,8 +21,8 @@ from ..core.civilian import LONE, RIGHT, Piece
 from ..core.geometry import Material, Mesh, basis_from_z, lathe, prism, unit
 from ..styles import Style
 from . import Anchor, Collision
-from .ea_panama import at_z, bar, drum_y, ellipsoid
 from .ea_shuttle import block, box_of, face_slabs, faceted, loft_solid, piece
+from .round_shapes import at_z, bar, drum_y, ellipsoid
 
 LENGTH_M = 50.0
 X_AXIS, Y_AXIS, Z_AXIS = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
