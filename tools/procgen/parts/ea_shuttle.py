@@ -55,6 +55,7 @@ BOX_MIN_M = 0.6
 SKIN_SIDE_M2 = {"bow": 6.0, "cabin": 6.0, "stern": 2.0}  # a hull side this large gets a hit slab (the stern's skirt is all small sides)
 SKIN_DEPTH_M, SKIN_THIN_M = 0.8, 0.1  # how deep a hit slab reaches under the skin, and the least
 SKIN_PROUD_M = 0.3  # a hit slab may stand this far past the hull's own box
+SKIN_FILL, SKIN_SPLITS = 0.6, 1  # a side its slab fills less than this is cut in two, at most this many times over
 BOX_WASTE = 1.75  # two fittings' hit boxes become one while the box round both holds under this many times their volume
 PIPE_SIDES = 8  # a slender shell with at least this many sides is a pipe
 PIPE_SLENDER = 3.0
@@ -443,47 +444,90 @@ def skin_slabs(tris: np.ndarray, name: str, least_m2: float) -> list[Collision]:
     """The hull's larger flat sides as hit volumes: a slab lying under each, so its slanted chines are covered without a box
     standing proud of them. A side astride the centre plane is one slab, any other a pair."""
     chart, _ = slabs.facet_charts(tris)
-    area = 0.5 * np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1)
+    area = _areas(tris)
     out = []
     bounds = tris.reshape(-1, 3).min(axis=0), tris.reshape(-1, 3).max(axis=0)
     for c in np.flatnonzero(np.bincount(chart, weights=area) >= least_m2):
         faces = tris[chart == c]
         n = np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0]).sum(axis=0)
         n /= np.linalg.norm(n)
-        points = faces.reshape(-1, 3)
-        if abs(n[0]) < 1e-3:
-            points = np.concatenate([points, points * MIRROR])
-        elif float(points[:, 0].mean()) < 0.0:
+        centred = abs(n[0]) < 1e-3
+        if not centred and float(faces.reshape(-1, 3)[:, 0].mean()) < 0.0:
             continue  # the starboard side's twin, added below
-        # Square to one of the side's own edges or level with one of the ship's axes: the smallest box that stays inside the
-        # craft's own (a slab laid askew on the flared skirt would stand out past the stern).
-        edges = (np.roll(faces, -1, axis=1) - faces).reshape(-1, 3)
-        edges = edges[np.linalg.norm(edges, axis=1) > 0.2]
-        level = [np.cross(n, a) for a in np.eye(3) if np.linalg.norm(np.cross(n, a)) > 0.2]
-        best = None
-        for e1 in (*edges, *level):
-            e1 = e1 - (e1 @ n) * n
-            e1 /= np.linalg.norm(e1)
-            frame = np.column_stack([e1, np.cross(n, e1)])
-            flat = points @ frame
-            corners = np.array([[u, v] for u in (flat[:, 0].min(), flat[:, 0].max()) for v in (flat[:, 1].min(), flat[:, 1].max())]) @ frame.T
-            corners += (points[0] @ n) * n
-            proud = float(max((bounds[0] - corners.min(axis=0)).max(), (corners.max(axis=0) - bounds[1]).max(), 0.0))
-            cost = (proud > SKIN_PROUD_M, float(np.ptp(flat, axis=0).prod()))
-            if best is None or cost < (best[0][0], best[0][1] - 1e-9):
-                best = (cost, e1)
-        e1 = best[1]
-        basis = np.column_stack([e1, np.cross(n, e1), n])
-        # No deeper than the wall is thick there: the stern's skirt is a thin wall, and a slab through it would stand outside.
-        behind = [_wall(tris, face.mean(axis=0), -n) for face in faces]
-        depth = float(np.clip(min(behind), SKIN_THIN_M, SKIN_DEPTH_M))
-        sunk = np.concatenate([points, points - depth * n])
-        if abs(n[0]) < 1e-3:
-            out.append(box_of(sunk, f"{name}{len(out)}", basis))
-        else:
-            k = len(out)
-            out += [box_of(sunk, f"{name}r_{k}", basis), box_of(sunk * MIRROR, f"{name}l_{k}", basis * MIRROR[:, None] * np.array([-1.0, 1.0, 1.0]))]
+        for part in _slab_parts(faces, n, bounds, centred):
+            points = part.reshape(-1, 3)
+            if centred:
+                points = np.concatenate([points, points * MIRROR])
+            e1 = _slab_frame(part, n, bounds, centred)[0]
+            basis = np.column_stack([e1, np.cross(n, e1), n])
+            # No deeper than the wall is thick there: the stern's skirt is a thin wall, and a slab through it would stand outside.
+            behind = [_wall(tris, face.mean(axis=0), -n) for face in part]
+            depth = float(np.clip(min(behind), SKIN_THIN_M, SKIN_DEPTH_M))
+            sunk = np.concatenate([points, points - depth * n])
+            if centred:
+                out.append(box_of(sunk, f"{name}{len(out)}", basis))
+            else:
+                k = len(out)
+                out += [box_of(sunk, f"{name}r_{k}", basis), box_of(sunk * MIRROR, f"{name}l_{k}", basis * MIRROR[:, None] * np.array([-1.0, 1.0, 1.0]))]
     return out
+
+
+def _areas(tris: np.ndarray) -> np.ndarray:
+    return 0.5 * np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1)
+
+
+def _slab_frame(faces: np.ndarray, n: np.ndarray, bounds: tuple[np.ndarray, np.ndarray], centred: bool) -> tuple[np.ndarray, np.ndarray]:
+    """The way a side's slab lies (its first edge) and the side flattened into that frame."""
+    points = faces.reshape(-1, 3)
+    if centred:
+        points = np.concatenate([points, points * MIRROR])
+    # Square to one of the side's own edges or level with one of the ship's axes: the smallest box that stays inside the
+    # craft's own (a slab laid askew on the flared skirt would stand out past the stern).
+    edges = (np.roll(faces, -1, axis=1) - faces).reshape(-1, 3)
+    edges = edges[np.linalg.norm(edges, axis=1) > 0.2]
+    level = [np.cross(n, a) for a in np.eye(3) if np.linalg.norm(np.cross(n, a)) > 0.2]
+    best = None
+    for e1 in (*edges, *level):
+        e1 = e1 - (e1 @ n) * n
+        e1 /= np.linalg.norm(e1)
+        frame = np.column_stack([e1, np.cross(n, e1)])
+        flat = points @ frame
+        corners = np.array([[u, v] for u in (flat[:, 0].min(), flat[:, 0].max()) for v in (flat[:, 1].min(), flat[:, 1].max())]) @ frame.T
+        corners += (points[0] @ n) * n
+        proud = float(max((bounds[0] - corners.min(axis=0)).max(), (corners.max(axis=0) - bounds[1]).max(), 0.0))
+        cost = (proud > SKIN_PROUD_M, float(np.ptp(flat, axis=0).prod()))
+        if best is None or cost < (best[0][0], best[0][1] - 1e-9):
+            best = (cost, e1, flat)
+    return best[1], best[2]
+
+
+def _slab_parts(faces: np.ndarray, n: np.ndarray, bounds: tuple[np.ndarray, np.ndarray], centred: bool, depth: int = 0) -> list[np.ndarray]:
+    """A side cut into pieces a slab each fills well: a tapered side's one slab would stand out in the air past its slant."""
+    e1, flat = _slab_frame(faces, n, bounds, centred)
+    fill = float(_areas(faces).sum()) / float(np.ptp(flat, axis=0).prod())
+    if fill >= SKIN_FILL or depth >= SKIN_SPLITS:
+        return [faces]
+    way = np.cross(n, e1)
+    axis = e1 if np.ptp(flat[:, 0]) >= np.ptp(flat[:, 1]) else way
+    mid = 0.5 * float((faces.reshape(-1, 3) @ axis).min() + (faces.reshape(-1, 3) @ axis).max())
+    halves = [_clip(faces, axis * sign, mid * sign) for sign in (1.0, -1.0)]
+    return [p for h in halves if len(h) for p in _slab_parts(h, n, bounds, centred, depth + 1)]
+
+
+def _clip(tris: np.ndarray, normal: np.ndarray, at: float) -> np.ndarray:
+    """The part of a flat patch on the side of the plane ``normal . p >= at``."""
+    out = []
+    for tri in tris:
+        d = tri @ normal - at
+        ring = []
+        for i in range(3):
+            j = (i + 1) % 3
+            if d[i] >= 0.0:
+                ring.append(tri[i])
+            if d[i] * d[j] < 0.0:
+                ring.append(tri[i] + d[i] / (d[i] - d[j]) * (tri[j] - tri[i]))
+        out += [[ring[0], ring[k], ring[k + 1]] for k in range(1, len(ring) - 1)]
+    return np.array(out).reshape(-1, 3, 3)
 
 
 def _wall(tris: np.ndarray, at: np.ndarray, way: np.ndarray) -> float:
@@ -619,7 +663,9 @@ def hull_pieces(style: Style, full: bool = False) -> list[Piece]:
         if slots.any():
             mesh = replace(mesh, vertex_normal=slot_normals(tris, slots))
         # A box down the middle, inside the chines: it closes the hit volumes where a chunk breaks off.
-        core = box_of(np.array([[-0.4 * hi[0], 0.6 * lo[1], lo[2]], [0.4 * hi[0], 0.6 * hi[1], hi[2]]]), "core")
+        # It stops at the hatch: only the stern flaps, far off the axis, stand behind it.
+        top = min(float(hi[2]), float(shell_named("hatch_plate").bounds()[1][2]))
+        core = box_of(np.array([[-0.4 * hi[0], 0.6 * lo[1], lo[2]], [0.4 * hi[0], 0.6 * hi[1], top]]), "core")
         out.append(piece(f"hull_{chunk}", chunk, mesh, masses()[f"hull_{chunk}"], solid=inside,
                          collision=[*skin_slabs(table, "skin_", SKIN_SIDE_M2[chunk]), core]))  # fmt: skip
     return out
