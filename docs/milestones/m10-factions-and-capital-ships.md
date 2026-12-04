@@ -3375,6 +3375,7 @@ On top of it:
   at the traffic's time with a fight on the second tank: the HUD never reads done early, says `HELD UP`, the clock waits out
   the fight and otherwise runs within 10 s of the pods, the visit ends as the last tank goes on, the crew gets home; a ship
   rolled a quarter turn is righted before the pods come and its tank lands on its own slot).
+- **Fix (2026-12-03, respawn):** `Main.respawn` reuses the ship node, so it now calls `StationCall.set_out` with the hull: state and look both go back to the hull as built (a cargo vessel loaded), and a cargo visit in progress is aborted (`cancel_player`). Test: `test_cargo_bay.gd`.
 
 ### M10-T102 Existing fighters reviewed to the fighter recipe
 

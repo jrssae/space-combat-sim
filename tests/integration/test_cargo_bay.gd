@@ -306,6 +306,17 @@ func test_a_saturn_closing_on_the_bay_gets_the_approach_cue() -> void:
 	assert_string_contains(main.interactions.prompt_line(), "TO UNLOAD CARGO", "out of reach: how close to come")
 
 
+func test_a_respawn_resets_the_cargo_state_and_the_look_to_the_hull_as_built() -> void:
+	if not await _start(&"saturn_4_tanker"):
+		return
+	StationCall.set_loaded(main.ship, false)
+	assert_true(_look_is(false), "unloaded: no tanks")
+	main.respawn()
+	await _ticks(2)
+	assert_true(main.cargo_bay.is_loaded(), "a respawn reads loaded again")
+	assert_true(_look_is(true), "and shows the loaded look")
+
+
 func test_the_console_and_a_change_of_ship_keep_the_look_with_the_cargo_state() -> void:
 	if not await _start(&"saturn_4_tanker"):
 		return

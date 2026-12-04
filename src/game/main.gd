@@ -704,6 +704,7 @@ func respawn() -> void:
 	docking.cancel_player("respawn")
 	ship_docks.cancel_player("respawn")
 	cargo_bay.cancel_player("respawn")
+	StationCall.set_out(ship, _player_type)  # the look and the cargo state go back to the hull as built
 	if wings != null:
 		wings.regroup(wings.player_wing())  # the wing flies back to the respawned player (M8-T17)
 	_restart_lessons()
