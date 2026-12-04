@@ -44,6 +44,9 @@ const INTERACT_BAR_HEIGHT_PX: float = 10.0
 const ACK_BELOW_STATUS_PX: float = 56.0
 ## The skip prompt's text size (M7-T54): alone over a cinematic, it reads larger than an acknowledgement.
 const PROMPT_TEXT_PX: float = 24.0
+## An autopilot's abort prompt sits this far below the acknowledgement line's baseline (M10-T100): what the autopilot says there
+## (docking, the gate, a cargo visit) reads above the prompt, never under it.
+const ABORT_BELOW_ACK_PX: float = 34.0
 const STATUS_Y_PX: float = 36.0
 ## The objectives list (M5-T05), top right (at 1080 px; scaled): the caption's baseline below the FPS counter, and the line pitch.
 const OBJECTIVES_TOP_PX: float = 110.0
@@ -502,8 +505,9 @@ static func _interact(input: HudInput, f: HudFrame) -> void:
 
 
 ## A prompt and its hold's bar alone (M7-T54: the opening's skip, on its own layer over a cinematic's letterbox): placed as the HUD
-## places an interaction's, so both read the same.
-static func prompt_frame(viewport: Vector2, prompt: String, progress: float) -> HudFrame:
+## places an interaction's, so both read the same. `below_ack` (an autopilot's abort, M10-T100) puts it one line lower, so the HUD's
+## status and acknowledgement lines stay readable above it.
+static func prompt_frame(viewport: Vector2, prompt: String, progress: float, below_ack: bool = false) -> HudFrame:
 	var input := HudInput.new()
 	input.viewport_size = viewport
 	input.prompt_line = prompt
@@ -513,6 +517,8 @@ static func prompt_frame(viewport: Vector2, prompt: String, progress: float) -> 
 	f.size = viewport
 	f.scale = maxf(viewport.y / 1080.0, 0.25)
 	_wing(input, f)
+	if below_ack:
+		f.ack_pos.y += ABORT_BELOW_ACK_PX * f.scale
 	f.ack_text_size = PROMPT_TEXT_PX
 	f.items = []
 	if not prompt.is_empty():

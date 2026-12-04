@@ -3371,6 +3371,16 @@ On top of it:
   against the camera on screen, giving way only when no take of the stage keeps it; `CameraRig.cuts` (`CutLog`) logs every cut.
   Existing pools that lacked distinct takes gained some: docking `approach/lead_back`, `entry/lead_in` and `wait/wait_below`, the gate's
   `mouth/side_rim` (before), `mouth/rim_entry` (entry) and `arrival_open/side_glow`. Architecture §21, "No same angle after a cut".
+- **Fix (2026-12-04, play-test): the autopilot's line above the abort prompt.** Docking into Babylon 5's bay, `DOCKING, AUTOPILOT
+  ENGAGED` (the HUD's acknowledgement line) was drawn under `HOLD X / TAB / MOUSE 4: ABORT`: `AutopilotAbort`'s prompt is a
+  `SkipPrompt` on its own layer over the HUD, placed where the HUD places an interaction's prompt, the acknowledgement line's place.
+  One rule for every autopilot leg (docking bay in and out, a cargo visit, the jumpgate, docking with a ship), all of which abort
+  through `AutopilotAbort`: its prompt sits one line lower (`SkipPrompt.below_ack`, `HudLayout.prompt_frame(..., below_ack)`,
+  `ABORT_BELOW_ACK_PX` 34 px at 1080 below the acknowledgement line's baseline), so the status line (a cargo visit's stage) and the
+  acknowledgement line (docking's word, the gate's, the cargo bay's) both read above it; the opening's skip prompt keeps its place.
+  Test: `test_hud_text_overlap.gd` (at 1080p and 540p, both lines painted clear of and above the abort prompt, which is clear of the
+  hold's bar; the skip prompt unmoved); `test_cargo_bay.gd` checks the live prompt sits under the HUD's lines. Real renderer
+  (RX 6950 XT, forward_plus, 132 to 144 fps, 197 draw calls): `references/screenshots/M10-T100 docking HUD/`.
 
 ### M10-T101 Cargo vessels at Babylon 5's cargo bay
 

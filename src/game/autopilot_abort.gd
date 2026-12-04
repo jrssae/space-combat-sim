@@ -49,6 +49,7 @@ static func prompt_text(buttons: String, kind: StringName = &"") -> String:
 
 func _ready() -> void:
 	_prompt = SkipPrompt.new()
+	_prompt.below_ack = true  # under the autopilot's lines, never over them (M10-T100)
 	add_child(_prompt)
 	_register_console()
 
@@ -87,6 +88,11 @@ func take(ui: UiCommand, was_offered: StringName) -> bool:
 ## The prompt on screen now ("" for none), for tests and the console.
 func prompt_line() -> String:
 	return _prompt.text if _prompt != null else ""
+
+
+## Where the prompt was drawn last (tests: it stays clear of the HUD's lines).
+func prompt_frame() -> HudFrame:
+	return _prompt.frame if _prompt != null else null
 
 
 ## How far the abort's hold has run, 0..1 (its bar).

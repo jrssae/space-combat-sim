@@ -173,3 +173,31 @@ func test_an_unarmed_hull_shows_no_charge_bar() -> void:
 					captions += 1
 			assert_eq(captions, 1 if armed else 0, "%s, %s: the charge bar %s" % ["cockpit" if cockpit else "chase view",
 					"armed" if armed else "unarmed", "shows" if armed else "is hidden"])
+
+
+func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> void:
+	# M10-T100: docking's "AUTOPILOT ENGAGED" sat under the abort prompt. The status line (a cargo visit's stage) and the
+	# acknowledgement line (docking's word, the gate's) are drawn on the HUD, the abort prompt on its own layer over it.
+	for view: Vector2 in VIEWS:
+		var input: HudInput = _hud_input(view, false)
+		input.status_line = "CARGO BAY: AUTOPILOT ENGAGED, TO THE CARGO LANE"
+		input.ack_line = "BABYLON 5 DOCKING BAY: DOCKING, AUTOPILOT ENGAGED"
+		var hud: HudFrame = HudLayout.compute(input)
+		var lines: Array[Dictionary] = []
+		for box: Dictionary in await _painted(hud, hud):
+			if box["text"] == input.status_line or box["text"] == input.ack_line:
+				lines.append(box)
+		assert_eq(lines.size(), 2, "both of the autopilot's lines drawn at %s" % view)
+		var prompt: HudFrame = HudLayout.prompt_frame(view, AutopilotAbort.prompt_text("X / TAB / MOUSE 4"), 0.5, true)
+		var drawn: Array[Dictionary] = await _painted(prompt, prompt)
+		assert_eq(drawn.size(), 1, "the abort prompt drawn at %s" % view)
+		if lines.size() != 2 or drawn.size() != 1:
+			continue
+		var abort_rect: Rect2 = drawn[0]["rect"]
+		assert_false(abort_rect.intersects(hud.interact_rect), "clear of the hold's bar at %s" % view)
+		for line: Dictionary in lines:
+			var rect: Rect2 = line["rect"]
+			assert_false(rect.grow(1.5).intersects(abort_rect.grow(1.5)), "%s clear of the abort prompt at %s" % [line["text"], view])
+			assert_lt(rect.end.y, abort_rect.position.y, "%s above the abort prompt at %s" % [line["text"], view])
+		# The opening's skip keeps the interaction prompt's place: only an autopilot's abort moves down.
+		assert_eq(HudLayout.prompt_frame(view, "HOLD X: SKIP", 0.0).ack_pos, hud.ack_pos)
