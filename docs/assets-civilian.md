@@ -73,12 +73,16 @@ plating reads the same on every hull. As built (M5-T27, seed 42):
 | `saturn_3_freighter` | 96.8 m | 41 518 | 11.3 cm | 0.64 | 1 012 |
 | `skylark_transport` | 60 m | 23 121 | 4.4 cm | 0.68 | 1 012 (at two thirds; M10-T97's rebuild) |
 | `narn_transport` | 70 m | 5 692 | 7.1 cm | 0.66 | 388 |
+| `skylark_transport` | 60 m | 26 052 | 5.2 cm | 0.65 | 1 012 (at two thirds) |
+| `narn_transport` | 70 m | 3 534 | 7.4 cm | 0.70 | 388 (M10-T97's rebuild) |
 | `centauri_brezebel` | 60 m | 16 810 | 5.8 cm | 0.72 | 2 572 |
 | `brakiri_bokmai` (hull) | 80 m | 9 284 | 6.0 cm | 0.71 | 1 296 |
 | `brakiri_bokmai_pod` | 13.4 m | 3 284 | 5.6 cm | | |
 
 The tests hold each hull under a triangle budget (70 000 for a Saturn, 30 000 for the Skylark (the small-craft class, M10-T97), 25 000 for the Brezebel,
 20 000 for the Bokmai, 15 000 for the Narn, 5 000 for a turret or the pod) and its texel at the default atlas under a
+The tests hold each hull under a triangle budget (70 000 for a Saturn, 35 000 for the Skylark, 25 000 for the Brezebel,
+20 000 for the Bokmai, 30 000 for the Narn (the small-craft class, M10-T97), 5 000 for a turret or the pod) and its texel at the default atlas under a
 bound (20 cm for the Saturns, 8 cm for the Narn, 6 cm for the others). Four maps of 2 048 px, VRAM-compressed with
 mipmaps, are about 11 MB per hull type; T16 measures the real figure on the GPU.
 
@@ -148,6 +152,8 @@ The Saturns' thrust line is the spine axis, so their centre of mass is trimmed o
 |---|---|---|---|---|---|
 | Skylark | main: the bells' exits on the nacelles' axis, (±13.026, -0.259, 55.477), radius 1.49; retro: the intakes' mouths, (±13.026, -0.259, 35.641), radius 1.194 (M10-T97: measured off the reference's recesses; T13's ±13.03, -0.26) | the tips of the nacelles' two pods each, the four nose vanes' tips, the outer pylons' tips, the dorsal fin's crest and the keel aft (12) | in the bridge plate behind its glazing, (0, +3.6, 11.8) | the nacelles' outboard flanks, (±15.84, -0.26, 46.5) | `capsule` (nose, vanes, capsule, bridge, belly fins, spine and its vanes, collar, side tanks and their fittings), `body` (body, dorsal fin, centre engine, aft blocks), `nacelle_l`, `nacelle_r` (intake, pods, ribs, claws, pylons) |
 | Narn | main: a 0.9 m bell on each tower's aft face (z 43.9), its exit at (±15.0, +5.0, 44.72), radius 1.4; retro: the towers' fronts (the vanes' front face on the thrust line), (±15.0, +5.0, 35.7), radius 1.0 | the prong tips (forward and outboard), the fin tips (up and down), the box's aft corners | in the windscreen block behind the canopy, (0, +1.2, 11.3) | the crescent's widest points (±23.0, 0, 27.0) | `cockpit` (cockpit block, dorsal block, the crescent's centre), `wing_l`, `wing_r` (prong, crescent half, fin, tower), `box` |
+| Skylark | main: the bells' exits on the nacelles' axis, (±13.03, -0.26, 55.48), radius 1.62; retro: the intakes' faces, (±13.03, -0.26, 35.64), radius 1.3 (T13: the axis measured off the nacelles; ±13.45, -0.45 was their box with the pods) | the tips of the nacelles' two pods each, the four nose vanes' tips, the corner fins' tips, the dorsal fin's crest and the keel aft (12) | in the bridge plate behind its glazing, (0, +3.6, 11.8) | the nacelles' outboard flanks, (±15.84, -0.26, 46.5) | `capsule` (nose, vanes, capsule, bridge, belly fins, spine, collar, side tanks), `body` (body, corner fins, dorsal fin, centre engine), `nacelle_l`, `nacelle_r` (pods, ribs, claws, pylons) |
+| Narn | main: a 0.9 m bell on each tower's aft face (z 43.87), its exit at (±15.0, +5.0, 44.72), radius 1.4; retro: on the middle vane's front face on the thrust line, (±15.0, +5.0, 35.69), radius 1.0 (M10-T97: T14's sat 6 cm inside it) | the prong tips (forward and outboard), the fin tips (up and down), the box's aft corners (up, outboard, down); all on the skin | in the canopy hood under the cockpit's roof, (0, +0.7, 10.4) (M10-T97: at T14's y 1.2 the measured roof filled the top of the view) | the crescent's widest points (±23.0, 0, 27.0) | `cockpit` (cockpit block and hood, dorsal block and bar, the plates, the crescent's centre), `wing_l`, `wing_r` (prong, crescent half, fin, tower and vanes), `box` |
 | Brezebel | main: the arm tips, (±12.0, 0, 60.0), radius 1.2, in the middle of the arm's flat tip face (z 59.4, x 10.67 to 13.2; T15: at x 12.2 the bell would stand out of it); retro: on the fairings' axis where it leaves the bow's rim, (±14.6, 0, 5.7), radius 1.0, firing forward clear of the hull (T15 review: at the fairing's front, z 22.1, it sat 2.6 m inside the arm and the depth proxy hid its plume) | the twelve blocks on the engine bay's walls (their top or bottom faces, exhausting up or down), the four fins' outer faces near their tips (outboard) | inside the middle window's pane, 0.05 m behind the face, (0, 2.93, 2.02) (M10-T97: behind the row it saw the panes' glowing backs) | the bow's widest points (±19.6, 0, 17.0) | `bow` (bow, dorsal fitting, engine bay, main engine), `arm_l`, `arm_r` (arm, fairing, fins) |
 
 The Narn's thrust line is 5 m above its centre plane, the Brezebel's on it (y -0.105 in the box-centred frame). Centre engines (the Skylark's cone, the
@@ -275,7 +281,7 @@ within a pixel; the splat column is gone with the splats.
 | `saturn_8_tanker` | tank section 2 and engine (tanker model 146.2-255.1, asset 149.3-258.5) | 0.980 | 0.971 | 0.916 | 1.003 | 0.993 | 1.012 | 2026-11-07 |
 | `saturn_3_freighter` | lead ship (Saturn 4 model z 0-41.5, asset 0-41.5; Q32) | 0.962 | 0.905 | 0.941 | 1.000 | 1.021 | 0.990 | 2026-11-07 |
 | `saturn_3_freighter` | pod group (Saturn 3 model 41.5-91.1 scaled 1.244, 1.093, 1; asset 41.5-96.8): expected exemption (Q23) | 0.768 | 0.644 | 0.927 | 1.114 | 0.989 | 1.022 | 2026-11-07 |
-| `narn_transport` | whole ship (no shift) | 0.991 | 0.985 | 0.974 | 1.000 | 1.000 | 0.997 | 2026-11-07 |
+| `narn_transport` | whole ship (no shift; rebuilt in M10-T97, T14's build scored 0.991 / 0.985 / 0.974) | 0.997 | 0.997 | 0.991 | 1.000 | 1.000 | 1.000 | 2026-12-04 |
 | `brakiri_bokmai` | whole ship with its three pods (`--pods-from-hardpoints`, no shift) | 0.966 | 0.977 | 0.954 | 0.999 | 0.999 | 0.999 | 2026-11-07 |
 | `centauri_brezebel` | whole ship (best shift x -0.15 m, the model's fins sit 0.2 m to port; unshifted 0.972, 0.983, 0.945) | 0.965 | 0.983 | 0.970 | 1.000 | 1.000 | 0.999 | 2026-11-07 |
 | `skylark_transport` | whole ship (no shift; rebuilt in M10-T97, T13's build scored 0.979 / 0.980 / 0.956) | 0.992 | 0.992 | 0.986 | 1.000 | 1.000 | 0.999 | 2026-12-04 |
@@ -436,6 +442,8 @@ their own boxes).
 ## `narn_transport` and the `narn` style (T14)
 
 `tools/procgen/assets/narn_transport.py`, `tools/procgen/styles/narn.py`.
+
+Rebuilt from its reference in M10-T97 ("Narn transport: the rebuild", above "Styles"); this section is T14's build.
 
 As built (M5-T14); the parts are in `tools/procgen/parts/narn.py`. Numbers the design references leave open were measured
 off the STL's shells and sections. Authored frame: y from the crescent's centre plane, z from the prong tips.
@@ -1493,6 +1501,73 @@ no flicker, no bleed (`hull_gates`).
 **Waivers** (review of 2026-12-04): the symmetrised build (above); `tip` at z 59.7, 0.03 (past the arm's tip face the game's
 main nozzle stands in for the reference's cone, T15's design); 62 small pieces under 0.90, none under 0.75 (the rim ports' round
 mouths, the C-coils and coil springs, the drum's ribs, fin lamps and grille vanes); the texel ceiling.
+### Narn transport: the rebuild (M10-T97)
+
+T14's build modelled the Narn transport from the design references and the STL's measured stations in lofts, prisms and sweeps:
+silhouettes 0.991 / 0.985 / 0.974, 56 of the 94 section planes below at 0.90, 15 of the reference's 18 pieces filled (the canopy
+hood 0.64, the plates beside the bar 0.21), 5 692 triangles. T97 rebuilds it from `references/Narn_Transport.stl` on the **fighter
+recipe** (`docs/howto-faction-fighter.md`): at 70 m it is a small craft (Q38: 30 000 triangles, one 2 048 px atlas), like the
+Skylark and the Brezebel at 60 m, not a cruiser like the 80 m Bokmai; it has no decks or capital damage for the capital recipe.
+
+**Measured, then built.** `tools/refview/narn_transport_measure.py` reads the STL (mapping `+y, +z, +x`, 70 m) into
+`tools/procgen/parts/narn_transport_data.json` with the crew shuttle's readers: numbers only, no triangle copied. The table keeps
+the STL's licence (CC BY-NC-SA 4.0, Q118; `docs/third-party.md`, the link pending). The reference is 18 flat-sided shells, 12 measured
+(94 slabs, 1 266 corners): six centre shells (crescent, cockpit, canopy hood, dorsal block, bar, cargo box) from their starboard
+halves, and the starboard one of each pair (fin, plate, tower, three vanes).
+- **The reference is not mirrored to the centimetre**: the canopy hood and the bar sit 0.11 to 0.14 m to starboard, the box 0.08 m
+  to port, the two plates 0.21 m off each other's mirror image, and the crescent's two halves differ (the notch's corners by up to
+  2.3 m in where the vertices sit, the same outline). Each centre shell is moved onto the centre plane and each pair to its mean
+  (`symmetrised`), and the build is scored against the reference so moved (the Brezebel's precedent). Needs the maintainer's waiver.
+
+**The mesh** (`tools/procgen/parts/narn_transport.py`) builds every stack, thins it (T94: 1 cm; the fin 4 mm, where 1 cm cost a point
+on its thin profile; the bent vanes 6 cm, their cuts 0.96 or better) and redraws each flat side, and again region by painted
+region after the paint's edges are cut in. The crescent is cut at x 13.2 and z 15 into its centre (the
+cockpit chunk) and two halves with their prongs (the wing chunks). Faces shut inside another shell (the hood inside the cockpit's
+hump, the bar inside the dorsal block, the vanes' feet in the tower) stay in the part mesh for the cuts and are left out of the
+drawn mesh. The bells' fan points shade flat (`core/bleed.split_hard_corners`). Mass (944 t, T14's) is kept, shared by piece.
+
+**Paint kept, cut into the geometry.** T14's scheme is unchanged: the red band (z 18.5 to 22.5, x 14.4 to 20.0) on each half's top,
+the grey box with its green panel (z 41 to 61, y -6.5 to 2.5) and the 1.2 m yellow-black checkers (z 35.2 to 40 and 61.4 to 66.2,
+y -8.3 to -7.1), the dark vanes and grille slots, the glass on the hood. Each painted edge is now a cut in the faces rather than
+T14's painted facets, so the face-based paint tests see it; the hood's visible faces are all glass, so the cockpit's sunk floor
+round it (y -0.16) carries the `canopy_frame`.
+
+**Detail checklist** (pinned in `test_narn_transport_recipe.py`): the crescent with its notch, prongs and rim bevel; the cockpit
+block in the notch with the hood on its sunk top; the dorsal block, the bar aft of it and the two plates beside its end; on each flank
+the fin, the tower with its slotted crown and three bent vanes, the bell on its aft face; the box with its wedge front, the rear
+chamfer, the aft cut and the two grilles (five slots each) on its top. Every port sits on the skin and fires clear (T108's audit):
+the retros on the middle vane's front (±15.0, 5.0, 35.69, on the thinned vane; T14's were 6 cm inside it), the mains in the bells' mouths (exit z 44.72), the 14 RCS
+ports on the prong tips, fin tips and box's aft corners. The cockpit eye moves to (0, 0.7, 10.4), inside the hood under the
+cockpit's roof (at T14's y 1.2 the roof, 0.45 m above, filled the top of the view), 1.1 m behind the hood's glass front.
+
+**Kept:** the paint (above), the seam layout (`layouts.narn`), the ShipSpec (mass, inertia), the four chunks, the hardpoints'
+contract, the turret seats on the crowns, the catalogue entry (70.0 x 46.0 m; the height reads 18.1 for 18.0: the measured crowns and box floor sit 3 cm further out).
+
+**Scores** (`tools/procgen/tests/test_narn_transport_recipe.py`; "before" is T14's build on the same planes):
+
+| Check | Before | After |
+|---|---|---|
+| Silhouettes top / side / front (raw STL) | 0.991 / 0.985 / 0.974 | 0.997 / 0.997 / 0.991 |
+| L / W / H against the reference | 1.000 / 1.000 / 0.997 | 1.000 / 1.000 / 1.000 |
+| Section planes at 0.90 (`SECTION_PLANES`, 94; extra cuts at the fins' and vanes' thin profiles, the crown, the grilles) | 56 of 94 | 94 of 94 (lowest 0.94, the grilles); each within 0.05 of the unthinned table (the vanes 0.041 lower) |
+| Per-piece fill (18 shells of 0.3 m+) | 15 | 18 (lowest 0.97) |
+| Triangles drawn | 5 692 | 3 534 (the bells 24 sides, 3 steps; 9 774 before the reduction pass) |
+| Texel, atlas fill | 7.1 cm, 0.66 | 7.4 cm, 0.70 |
+| Hit volumes | | 88 (every visible sample inside, mirror symmetric) |
+| One hull / flicker / bleed (LOD0) | - | none / none / none |
+
+**Proposed waivers** (for the maintainer):
+- The symmetrised reference (above).
+- The texel, 7.4 cm against the recipe's 5 cm: about 8 800 m² of drawn skin (the crescent 3 300, the box 3 400) on one 2 048 px atlas;
+  the test's 8 cm ceiling stands.
+- The triangles stay an eighth of the budget: the reference has no more detail to spend them on (flat-sided shells, no greebles),
+  and the reduction pass (maintainer, 2026-12-04) took out what the thresholds did not need.
+
+Sheets: `references/screenshots/M10-T97 civilian rebuild/narn_transport/`.
+
+```
+.venv/bin/python3 -I tools/refview/narn_transport_measure.py
+```
 
 ## Styles
 

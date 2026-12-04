@@ -82,8 +82,6 @@ Where each model came from: every ship, station or liner built from a specific r
    
  https://www.thingiverse.com/thing:4333199  
    
- https://www.thingiverse.com/thing:4238805  
-   
  https://www.thingiverse.com/thing:3784126  
    
  https://www.thingiverse.com/thing:4354480  

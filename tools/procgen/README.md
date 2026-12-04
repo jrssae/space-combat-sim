@@ -78,6 +78,10 @@ parts/brakiri.py   the Brakiri Bokmai (M5-T22): bow blade lofted up through meas
                    the cargo pod model and the Brakiri turret
 styles/brakiri.py  the Brakiri palette (olive frame, pale pods with their own grid, yellow) and texture pack, BOLT_SRGB,
                    GLOW_SRGB
+parts/narn_transport.py the Narn transport (rebuilt in M10-T97): its 12 shells measured off the reference into
+                   parts/narn_transport_data.json (tools/refview/narn_transport_measure.py), built as slab stacks,
+                   thinned, painted by cuts at T14's edges, grouped into pieces with hit volumes and burial solids;
+                   parts/narn.py keeps the turret
 assets/__init__.py registry: ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]]
 assets/<id>.py     one module per asset, exposing build(ctx)
 tests/             unittest: core, parts, CLI, and every asset
