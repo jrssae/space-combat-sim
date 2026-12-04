@@ -42,10 +42,15 @@ func test_the_clock_waits_while_a_fight_holds_the_pods_up_and_a_hung_visit_is_ov
 	v.enter(CargoVisit.State.WORK)
 	v.advance(100.0)
 	v.held = true
+	v.raided = true
 	v.advance(90.0)
 	assert_almost_eq(v.seconds_left(), 200.0, 1e-6, "held up: the clock waits")
 	assert_string_contains(v.describe(), "held up")
 	assert_string_contains(CargoBayHost.status_text(v), "HELD UP, 3:20 LEFT")
+	v.raided = false
+	v.advance(CargoVisit.ALL_CLEAR_S + 1.0)
+	assert_almost_eq(v.seconds_left(), 200.0, 1e-6, "raiders gone, the pods regaining ground: still waiting")
+	assert_false(CargoBayHost.status_text(v).contains("HELD UP"), "but the HUD no longer says held up (Q134)")
 	v.held = false
 	v.advance(50.0)
 	assert_almost_eq(v.seconds_left(), 150.0, 1e-6, "and runs on after it")
@@ -56,22 +61,25 @@ func test_the_clock_waits_while_a_fight_holds_the_pods_up_and_a_hung_visit_is_ov
 	assert_true(v.overdue(), "%.0f s past its time: it ends without them" % CargoVisit.LATE_S)
 
 
-func test_when_the_fight_is_over_the_hud_says_the_pods_resume() -> void:
+func test_when_the_raid_is_over_the_hud_says_the_pods_resume() -> void:
 	var v := CargoVisit.new(false, 300.0)
 	v.enter(CargoVisit.State.WORK)
 	v.advance(10.0)
-	assert_eq([v.all_clear_s, v.resumes], [0.0, 0], "never held: no all clear")
 	v.held = true
+	v.advance(5.0)
+	v.held = false
+	assert_eq([v.all_clear_s, v.resumes], [0.0, 0], "never raided: no all clear")
+	v.raided = true
 	v.advance(30.0)
 	assert_string_contains(CargoBayHost.status_text(v), "HELD UP")
-	v.held = false
+	v.raided = false
 	v.advance(0.1)
 	assert_eq(v.resumes, 1, "the pods resume")
 	assert_string_contains(CargoBayHost.status_text(v), "ALL CLEAR, PODS RESUMING", "and the HUD says so (Q131)")
 	v.advance(CargoVisit.ALL_CLEAR_S)
 	assert_eq(v.all_clear_s, 0.0)
 	assert_string_contains(CargoBayHost.status_text(v), "UNLOADING", "then the work's line again")
-	assert_almost_eq(v.seconds_left(), 300.0 - 10.0 - 0.1 - CargoVisit.ALL_CLEAR_S, 1e-6, "the clock ran on meanwhile")
+	assert_almost_eq(v.seconds_left(), 300.0 - 10.0 - 30.0 - 0.1 - CargoVisit.ALL_CLEAR_S, 1e-6, "the clock ran on meanwhile")
 
 
 func test_an_abort_ends_it_with_its_reason() -> void:

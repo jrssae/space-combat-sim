@@ -3463,6 +3463,28 @@ On top of it:
   clear), `test_cargo_bay.gd` (a Saturn 8 unloaded by a convoy at the traffic's time; an abort both ways keeps the blocks and
   the next visit moves the rest; a raider 4.6 km off under the grid's fire holds nothing, one 1.2 km off holds the pods, and
   once it is gone they resume, the HUD says all clear and the load completes).
+- **Fix (2026-12-04, Q134):** **One wave.** A Saturn 8 has 4 blocks, two pods each: its 8 pods fit the bay's 8, but the fore
+  block on each side waited for the aft one to be done and its pods home (`CargoFerryPlan.conflicts`: the fore block's aft-end
+  pod holds in the 5 m gap between the two blocks), so the convoy went out twice. Now every block's crew goes out at once and
+  each pod makes one trip: a pod whose block has another in its way waits on its way out, past the lane and 15 m clear of that
+  block's whole way off the hull and its pods (`CargoFerryPlan.stage_s`, `STAGE_CLEAR_M`), and goes on once that block is past
+  (`clear_z`); loading, the fore block goes on first, its pods back off to the same places and the aft block waits short of
+  them. The tankers' fore pods flew down the aft tank's way, so where no such place exists the trip is planned again with its
+  pods' way in from the side kept 15 m off it. Unloading, no block leaves its slot while pods still fly out past it, and the pod
+  with the longer way out leaves first. `CargoLoadTime` (unload / load): Saturn 3 200 / 106 s, Saturn 4 transport 178 / 99 s,
+  tanker 172 / 96 s, Saturn 8 transport 239 / 138 s, tanker 234 / 122 s (were 195 / 106, 175 / 99, 170 / 96, 347 / 278, 341 /
+  272). **Raid hold.** The pods hold only while a hostile ship has the cargo bay, a pod or a freighter being worked (where its
+  blocks sit) within its own weapons' reach (`CargoRaidWatch.reach_of`: its gun's bolt flight or beam, its turrets' range; a
+  raider 1.4 km), and resume 10 s after the last one is out of reach or dead (`RESUME_S`); the grid going weapons free and hits
+  near hold nothing by themselves (`CargoPodFleet` drops its alarm log). The HUD reads `HELD UP` while raided
+  (`CargoVisit.raided`) and `ALL CLEAR, PODS RESUMING` when they go; the clock still waits while the pods regain lost ground.
+  AI freighters share the fleet and the rule. Tests: `test_cargo_convoy.gd` (every hull both ways: a crew for every block at
+  once, every pod out together, one block and one trip each, clearances kept, a Saturn 8 under 0.8 of the two-wave times; the
+  fore block waits until the aft one is past with its pods out meanwhile, loading the reverse), `test_cargo_raid_watch.gd`
+  (new: reach, threat, resume after 10 s), `test_cargo_pod_fleet.gd`, `test_cargo_visit.gd`, `test_ferry_pod.gd`,
+  `test_cargo_bay.gd` (the grid going weapons free and a raider 3.5 km off or 300 m beyond its reach hold nothing; one within
+  reach holds the pods, flown out of reach they resume 10 s later with the all clear, another shot down the same, and the load
+  completes).
 
 ### M10-T102 Existing fighters reviewed to the fighter recipe
 

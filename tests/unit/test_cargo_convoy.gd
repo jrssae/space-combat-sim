@@ -1,8 +1,9 @@
 extends GutTest
 ## The cargo pods' convoy (M10-T101, Q131): up to 8 cargo pods out at once, a crew a block, each going home as soon as its block is
 ## done; blocks in the plan's order, a block in another's way first, single file along the bay's line, the lane one way at a time.
-## Every Saturn both ways keeps its blocks and pods apart and finishes well inside the old one-block-at-a-time times. Partial
-## jobs carry only the blocks named; an abort keeps the blocks carried and sends a block in a grip back where it came from.
+## One wave (Q134): every Saturn both ways sends a crew for every block at once and each pod makes one trip (a Saturn 8's 8 pods
+## for its 4 blocks), keeps its blocks and pods apart and finishes well inside the old times. Partial jobs carry only the blocks
+## named; an abort keeps the blocks carried and sends a block in a grip back where it came from.
 
 const DT: float = 0.1
 const BAY: Dictionary = {
@@ -13,6 +14,8 @@ const HULLS: Array[String] = ["saturn_3_freighter", "saturn_4_transport", "satur
 ## The one-block-at-a-time crew's times before the convoy (unload, load), s.
 const OLD_S: Dictionary = {"saturn_3_freighter": [440.0, 382.0], "saturn_4_transport": [306.0, 240.0],
 		"saturn_4_tanker": [299.0, 235.0], "saturn_8_transport": [599.0, 553.0], "saturn_8_tanker": [592.0, 545.0]}
+## Q131's convoy, a Saturn 8 in two waves (unload, load), s.
+const TWO_WAVES_S: Dictionary = {"saturn_8_transport": [347.0, 278.0], "saturn_8_tanker": [341.0, 272.0]}
 ## Two pods' centres (a 6 m craft), and a pod from a block not its own, m.
 const CRAFT_GAP_M: float = 6.0
 const CRAFT_BLOCK_M: float = 2.0
@@ -21,6 +24,8 @@ var least_block: float = INF
 var least_craft: float = INF
 var least_craft_block: float = INF
 var most_out: int = 0
+## Each craft's blocks over the job (by instance id).
+var served: Dictionary = {}
 
 
 static func _plan(hull: String) -> CargoFerryPlan:
@@ -55,6 +60,10 @@ func _measure(job: CargoFerryJob) -> void:
 	var out: int = 0
 	for m: CargoPodMotion in job.crew:
 		out += 1 if m.is_visible() else 0
+		if not m.idle and m.pod != null:
+			var blocks: Array = served.get_or_add(m.get_instance_id(), [])
+			if not blocks.has(m.pod):
+				blocks.append(m.pod)
 	most_out = maxi(most_out, out)
 	for i: int in job.pods.size():
 		var p: FerryPod = job.pods[i]
@@ -81,6 +90,7 @@ func before_each() -> void:
 	least_craft = INF
 	least_craft_block = INF
 	most_out = 0
+	served = {}
 
 
 func test_every_saturn_both_ways_keeps_its_convoy_apart_and_is_much_quicker() -> void:
@@ -91,11 +101,20 @@ func test_every_saturn_both_ways_keeps_its_convoy_apart_and_is_much_quicker() ->
 			var job := CargoFerryJob.create(_plan(hull), loading)
 			job.berth()
 			assert_lte(job.crew.size(), CargoFerryJob.CONVOY_MAX, label)
+			var hands: int = 0
+			for p: FerryPod in job.pods:
+				hands += p.trip.bot_count()
+			assert_eq(job.crew.size(), hands, "%s: a crew for every block at once" % label)
 			var t: float = _run(job, 1200.0)
 			assert_true(job.cargo_done(), "%s: done (%.0f s)" % [label, t])
 			assert_eq(job.pods_done(), job.pods.size(), label)
 			assert_gt(most_out, 2, "%s: several pods out at once (%d)" % [label, most_out])
+			assert_eq(most_out, job.crew.size(), "%s: every pod out at once, one wave" % label)
+			for blocks: Array in served.values():
+				assert_eq(blocks.size(), 1, "%s: each pod one block, one trip" % label)
 			assert_lt(t, float(OLD_S[hull][1 if loading else 0]) * 0.7, "%s: %.0f s, well inside the old time" % [label, t])
+			if TWO_WAVES_S.has(hull):
+				assert_lt(t, float(TWO_WAVES_S[hull][1 if loading else 0]) * 0.8, "%s: %.0f s, well inside two waves" % [label, t])
 			assert_almost_eq(CargoLoadTime.job_seconds(StringName(hull), loading, DT), t, DT * 1.5,
 					"%s: the work's one time source runs the same convoy" % label)
 			assert_gt(least_block, 1.0, "%s: blocks never touch (%.1f m)" % [label, least_block])
@@ -103,31 +122,43 @@ func test_every_saturn_both_ways_keeps_its_convoy_apart_and_is_much_quicker() ->
 			assert_gte(least_craft_block, CRAFT_BLOCK_M, "%s: a pod keeps off the others' blocks (%.1f m)" % [label, least_craft_block])
 
 
-func test_a_block_in_anothers_way_goes_first_and_loading_the_reverse() -> void:
-	var plan: CargoFerryPlan = _plan("saturn_8_transport")
-	assert_true(plan.conflicts(0, 2), "the aft pods come off before the fore pods on their side")
-	assert_false(plan.conflicts(0, 1), "port and starboard go together")
-	var job := CargoFerryJob.create(plan, false)
-	job.berth()
-	var fore: FerryPod = job.pods[2]
-	var aft: FerryPod = job.pods[0]
-	var started_early: Array[bool] = [false]
-	_run(job, 1200.0, func() -> bool:
-		if fore.started() and not aft.done():
-			started_early[0] = true
-		return false)
-	assert_false(started_early[0], "unloading, the fore block waits for the aft one")
-	var load := CargoFerryJob.create(plan, true)
-	load.berth()
-	assert_eq(load.pods[0].trip.pod_name, "pods_1r", "loading, the fore pods first")
-	var aft_early: Array[bool] = [false]
-	var first_fore: FerryPod = load.pods[0]
-	var later_aft: FerryPod = load.pods[2]
-	_run(load, 1200.0, func() -> bool:
-		if later_aft.moved() and not first_fore.done():
-			aft_early[0] = true
-		return false)
-	assert_false(aft_early[0], "the aft block goes on only once the fore one is")
+func test_a_block_in_anothers_way_goes_first_its_pods_waiting_on_their_way_and_loading_the_reverse() -> void:
+	for hull: String in ["saturn_8_transport", "saturn_8_tanker"]:
+		var plan: CargoFerryPlan = _plan(hull)
+		assert_true(plan.conflicts(0, 2), "%s: the aft pods come off before the fore pods on their side" % hull)
+		assert_false(plan.conflicts(0, 1), "%s: port and starboard go together" % hull)
+		assert_true(plan.staged(0, 2) and plan.staged(1, 3), "%s: the fore pods' crews have somewhere to wait" % hull)
+		var job := CargoFerryJob.create(plan, false)
+		job.berth()
+		var fore: FerryPod = job.pods[2]
+		var aft: FerryPod = job.pods[0]
+		var clear: float = plan.clear_z(0, 2) + CargoFerryPlan.CREW_REACH_M
+		var seen: Dictionary = {"early": false, "out_together": false, "waited": false}
+		_run(job, 1200.0, func() -> bool:
+			if fore.moved() and not aft.done() and aft.rear_z() <= clear:
+				seen["early"] = true
+			for m: CargoPodMotion in job.crew:
+				if m.pod == fore and m.is_visible() and aft.aboard():
+					seen["out_together"] = true
+				seen["waited"] = seen["waited"] or (m.pod == fore and m.at_stage())
+			return false)
+		assert_false(seen["early"], "%s: unloading, the fore block waits until the aft one is past" % hull)
+		assert_true(seen["out_together"], "%s: the fore block's pods are out while the aft one is still on" % hull)
+		assert_true(seen["waited"], "%s: one of them waits on its way" % hull)
+		var load := CargoFerryJob.create(plan, true)
+		load.berth()
+		assert_eq(load.pods[0].trip.pod_name, "pods_1r" if hull == "saturn_8_transport" else "tanks_1r", "loading, the fore blocks first")
+		var first_fore: FerryPod = load.pods[0]
+		var later_aft: FerryPod = load.pods[2]
+		var near: float = plan.clear_z(1, 3) + CargoFerryPlan.CREW_REACH_M
+		var load_seen: Dictionary = {"early": false, "out_together": false}
+		_run(load, 1200.0, func() -> bool:
+			if later_aft.rear_z() < near - 0.5 and not first_fore.done():
+				load_seen["early"] = true
+			load_seen["out_together"] = load_seen["out_together"] or (later_aft.moved() and not first_fore.done())
+			return false)
+		assert_false(load_seen["early"], "%s: the aft block comes near only once the fore one is on" % hull)
+		assert_true(load_seen["out_together"], "%s: but it is out of the bay before then" % hull)
 
 
 func test_a_partly_done_job_carries_only_the_blocks_named() -> void:

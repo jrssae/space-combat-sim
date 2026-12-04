@@ -257,16 +257,19 @@ func test_at_small_time_steps_a_pod_still_stops_for_its_second_bot() -> void:
 
 func test_the_arms_reach_and_open_on_the_way_in_shut_on_the_grip_and_open_then_fold_after_letting_go() -> void:
 	var job: CargoFerryJob = _job("saturn_4_transport", false)
-	var m: CargoPodMotion = job.crew[0]
 	var pod: FerryPod = job.current()
+	var m: CargoPodMotion = null
+	for c: CargoPodMotion in job.crew:
+		if c.pod == pod and c.crew_index == 0:
+			m = c  # the pod at the block's end toward the bay, which comes straight in
 	_run(job, LIMIT_S, false, func() -> bool: return m.phase == CargoPodMotion.Phase.OUT)
 	assert_eq(m.extend, 0.0, "stowed out of the bay")
 	assert_eq(m.jaw_open, 1.0)
-	var route: BotRoute = pod.trip.out_routes[0]
+	var route: BotRoute = pod.trip.out_routes[m.crew_index]
 	_run(job, LIMIT_S, false, func() -> bool: return m.phase == CargoPodMotion.Phase.OUT and route.length_m - m.s < CargoPodMotion.REACH_FROM_M * 0.5)
 	assert_gt(m.extend, 0.0, "reaching over the last metres")
 	assert_eq(m.jaw_open, 1.0, "jaws open as it comes in")
-	assert_almost_eq(m.heading, pod.trip.bot_heading(0), Vector3.ONE * 0.05, "coming straight in, nose to the block")
+	assert_almost_eq(m.heading, pod.trip.bot_heading(m.crew_index), Vector3.ONE * 0.05, "coming straight in, nose to the block")
 	_run(job, LIMIT_S, false, func() -> bool: return m.phase == CargoPodMotion.Phase.CARRY)
 	assert_almost_eq(m.extend, 1.0, 1e-6, "arms out at the hold")
 	var closing: float = m.jaw_open
@@ -276,7 +279,7 @@ func test_the_arms_reach_and_open_on_the_way_in_shut_on_the_grip_and_open_then_f
 	assert_eq(m.jaw_open, 0.0, "shut before the block moves")
 	_run(job, 30.0)
 	assert_eq(m.jaw_open, 0.0, "held while carrying")
-	assert_almost_eq(m.heading, pod.trip.bot_heading(0), Vector3.ONE * 1e-6, "facing the block")
+	assert_almost_eq(m.heading, pod.trip.bot_heading(m.crew_index), Vector3.ONE * 1e-6, "facing the block")
 	# Unloading, both hold it into the wall; the first release is loading's, at the hull. (Lambdas capture by value: an array.)
 	var found: Array[CargoPodMotion] = [null]
 	job = _job("saturn_4_transport", true)

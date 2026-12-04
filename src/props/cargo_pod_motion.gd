@@ -63,6 +63,11 @@ var hold_home: bool = false
 var hold_launch: bool = false
 ## Once let go, how long after its lane rule frees it it sets off home (the convoy's pods leave one by one), s.
 var home_stagger_s: float = 0.0
+## One wave (Q134), set by its job every tick: while a block in its own block's way is worked, the place on its way out where it
+## waits (metres along it; flying out it stops there, having let go it backs off to it), -1 when it need not.
+var stage_s: float = -1.0
+## It waited at its stage on this way out: the rest of its way lies past the lane, near its own block.
+var waited: bool = false
 ## Whether fighting near held it on its last tick.
 var alarmed: bool = false
 ## The arms' pose (`CargoPodRig.set_pose`): the reach 0..1 and the jaws, 1 open to 0 shut.
@@ -84,6 +89,8 @@ var _held_drops: int = 0
 var _release_s: float = 0.0
 # Time since its lane rule let it set off home.
 var _home_quiet_s: float = 0.0
+# Having let go, it backed off to its stage and waits there.
+var _parked: bool = false
 
 
 func setup(p_out: BotRoute, p_back: BotRoute, p_up: Vector3, p_stagger_s: float) -> void:
@@ -106,6 +113,8 @@ func carry(p_pod: FerryPod, k: int, p_stagger_s: float = 0.0) -> void:
 	idle = pod == null
 	hold_home = false
 	hold_launch = false
+	stage_s = -1.0
+	waited = false
 	_return_route = null
 	_return_s = -1.0
 	if pod != null:
@@ -121,7 +130,14 @@ func carry(p_pod: FerryPod, k: int, p_stagger_s: float = 0.0) -> void:
 func homing() -> bool:
 	if phase == Phase.FLEE:
 		return true
-	return phase == Phase.BACK and (s > 0.0 or _hurry or not hold_home)
+	return phase == Phase.BACK and not _parked and (s > 0.0 or _hurry or not hold_home)
+
+
+## Whether it waits at its stage (`stage_s`): stopped there on its way out, or backed off to it having let go.
+func at_stage() -> bool:
+	if phase == Phase.BACK:
+		return _parked
+	return phase == Phase.OUT and stage_s >= 0.0 and _route == out_route and absf(s - stage_s) <= FerryPod.EPS_M
 
 
 ## The job was aborted and its block needs it no more: on its way out it turns for home, hidden it stays in.
@@ -239,7 +255,8 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 			if alarm or pod.done():
 				phase = Phase.FLEE
 			else:
-				_advance(_route, delta, CRUISE_MPS, 0.0, 1.0)
+				var stop: float = stage_s if stage_s >= 0.0 and _route == out_route and s <= stage_s + FerryPod.EPS_M else -1.0
+				_advance(_route, delta, CRUISE_MPS, 0.0, 1.0, stop)
 				if s >= _route.length_m:
 					phase = Phase.WAIT
 					speed_mps = 0.0
@@ -268,10 +285,20 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 				_release_s -= delta
 				return
 			_release_s = 0.0
-			if s <= 0.0 and not alarm and not _hurry:
+			# Out of the way of a block in its own block's way, at its stage on the way it came.
+			var stage: float = _route.length_m - stage_s if stage_s >= 0.0 and not _hurry and not alarm else -1.0
+			if stage > 0.0 and s < stage + FerryPod.EPS_M:
+				if s >= stage - FerryPod.EPS_M:
+					_parked = true
+					speed_mps = 0.0
+					return
+				_advance(_route, delta, CRUISE_MPS, 0.0, 1.0, stage)
+				return
+			if (s <= 0.0 or _parked) and not alarm and not _hurry:
 				_home_quiet_s = 0.0 if hold_home else _home_quiet_s + delta
 				if hold_home or _home_quiet_s < home_stagger_s:
 					return
+			_parked = false
 			_advance(_route, delta, HURRY_MPS if alarm or _hurry else CRUISE_MPS, ENTER_MPS, 1.0)
 			if s >= _route.length_m:
 				trips += 1 if not _hurry else 0
@@ -308,19 +335,25 @@ func _let_go_in_a_fight() -> void:
 	speed_mps = MIN_SPEED_MPS
 
 
-# Moves along the route `way` (+1 or -1) at about `target` m/s, slowing so it arrives at `end_mps` where the route ends.
-func _advance(route: BotRoute, delta: float, target: float, end_mps: float, way: float) -> void:
-	var remaining: float = route.length_m - s if way > 0.0 else s
+# Moves along the route `way` (+1 or -1) at about `target` m/s, slowing so it arrives at `end_mps` where the route ends (or
+# stops at `stop`, metres along it, when given going forward).
+func _advance(route: BotRoute, delta: float, target: float, end_mps: float, way: float, stop: float = -1.0) -> void:
+	var end: float = stop if stop >= 0.0 and way > 0.0 else route.length_m
+	var remaining: float = maxf(end - s, 0.0) if way > 0.0 else s
 	var limit: float = sqrt(maxf(end_mps * end_mps + 2.0 * ACCEL_MPS2 * remaining, 0.0))
 	speed_mps = maxf(MIN_SPEED_MPS, move_toward(speed_mps, minf(target, limit), ACCEL_MPS2 * delta))
 	var moved: float = minf(speed_mps * delta, remaining)
 	s += moved * way
 	if remaining - moved <= 0.0:
-		s = route.length_m if way > 0.0 else 0.0
+		s = end if way > 0.0 else 0.0
+		if end < route.length_m:
+			speed_mps = 0.0
 
 
 func _enter_hidden() -> void:
 	phase = Phase.HIDDEN
+	_parked = false
+	waited = false
 	_release_s = 0.0
 	_home_quiet_s = 0.0
 	extend = 0.0

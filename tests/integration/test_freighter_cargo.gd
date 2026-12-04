@@ -166,8 +166,10 @@ func test_fighting_makes_the_cargo_pods_let_go_and_after_the_quiet_they_come_bac
 	assert_true(await _until(func() -> bool: return pod.state == FerryPod.State.MOVING and pod.s > pod.trip.unberth_s + 100.0, 300.0, cargo),
 			"the first pod is on its way")
 	# Its cargo pods hold it with their hands on its end faces (the drawn rig's grip points).
-	for k: int in pod.trip.bot_count():
-		var craft: CargoPodCraft = cargo.crew_pods[k]
+	for craft: CargoPodCraft in cargo.crew_pods:
+		if craft.motion.pod != pod:
+			continue
+		var k: int = craft.motion.crew_index  # the longer way out leaves first (Q134), so the crew's order is not the hands'
 		var face: Vector3 = pod.pose().origin + pod.trip.offsets[k].normalized() * (pod.trip.size.z * 0.5 + CargoFerryPlan.GRIP_GAP_M)
 		var hands: Vector3 = (craft.grip_point("r") + craft.grip_point("l")) * 0.5
 		assert_almost_eq(hands, face, Vector3.ONE * 0.05, "cargo pod %d's hands on the block's face" % k)

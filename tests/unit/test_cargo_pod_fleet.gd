@@ -1,7 +1,7 @@
 extends GutTest
-## The cargo pods in a `CargoPodFleet` (M7-T34; T30's ferry bots in a `BotFleet` before): they hang from the frame, heed the alarm,
-## hide in the bay's wall when fighting starts and come back after the quiet. A bare fleet on plain nodes, its alarm its own; with a
-## crew it still keeps its own log (M10-T101). The Saturn is in the integration test.
+## The cargo pods in a `CargoPodFleet` (M7-T34; T30's ferry bots in a `BotFleet` before): they hang from the frame, hide in the
+## bay's wall while raiders hold them up and come back `CargoRaidWatch.RESUME_S` after (M10-T101, Q134). A bare fleet on plain
+## nodes. The Saturn and the raiders themselves are in the integration test.
 
 const DT: float = 1.0 / 60.0
 const BAY: Dictionary = {
@@ -57,15 +57,20 @@ func test_they_fly_the_route_in_the_stations_frame() -> void:
 		assert_almost_eq(origin.to_local(craft.global_position), craft.motion.position, Vector3.ONE * 1e-3, "a rebase changes nothing on the station")
 
 
-func test_fighting_near_the_bay_sends_every_pod_inside_and_after_the_quiet_they_go_again() -> void:
+func test_raiders_send_every_pod_inside_and_10_s_after_the_last_they_go_again() -> void:
 	_step(5.0)
-	for i: int in 12:
-		fleet.note_combat_at(origin.to_global(plan.entry))
-		_step(10.0)
+	for i: int in 24:
+		fleet.note_raider()
+		_step(5.0)
+	assert_true(fleet.raided())
 	assert_eq(fleet.hidden_count(), 5, "all inside the bay's wall (none visible)")
 	for craft: CargoPodCraft in fleet.pods:
 		assert_false(craft.visible)
-	_step(BotAlert.QUIET_S + CargoPodMotion.HIDDEN_S + 3.0 * 5.0 + 20.0)
+	_step(CargoRaidWatch.RESUME_S - 5.0 - 0.5)
+	assert_true(fleet.raided(), "still held just short of the wait")
+	_step(1.0)
+	assert_false(fleet.raided(), "resumed %.0f s after the last raider" % CargoRaidWatch.RESUME_S)
+	_step(CargoPodMotion.HIDDEN_S + 3.0 * 5.0 + 20.0)
 	assert_lt(fleet.hidden_count(), 5, "out again after the quiet")
 	var trips: int = 0
 	_step(400.0)
@@ -85,20 +90,21 @@ func test_pods_hide_holds_them_in_and_clear_removes_them() -> void:
 	assert_eq(frame_parent.get_child_count(), 0, "the pods are gone from the frame")
 
 
-func test_with_a_crew_the_pods_keep_their_own_log_of_fighting() -> void:
-	# M10-T101, Q131: the crew's log places every grid shot at its gun, and the heavy cannons beside the bay reach 6 km, so the pods
-	# heard a fight anywhere off the bow and never had their all clear. They keep their own log: hits and hostiles near, the latch.
+func test_with_a_crew_the_station_crews_alarms_hold_nothing() -> void:
+	# M10-T101, Q131 and Q134: the crew's log places every grid shot at its gun, and the heavy cannons beside the bay reach 6 km, so
+	# the pods heard a fight anywhere off the bow. Only raiders with the pods' work in reach hold them now.
 	var crew := BotFleet.new()
 	assert_true(crew.build_on(origin, origin, BotData.load_file(), BoxMesh.new()))
 	crew.set_physics_process(false)
 	origin.add_child(crew)
 	var pods := CargoPodFleet.new()
 	pods.build_on(origin, frame_parent, crew)
-	assert_ne(pods.alert, crew.alert, "a log of their own")
 	crew.note_combat_at(origin.to_global(plan.entry))
-	assert_false(pods.alert.is_alarmed(plan.entry, pods.now_s()), "a gun firing beside the bay is not a fight near the pods")
-	pods.note_combat_at(origin.to_global(plan.entry))
-	assert_true(pods.alert.is_alarmed(plan.entry, pods.now_s()), "a hit near them is")
+	crew.note_combat_everywhere()
+	pods._refresh_alarms()
+	assert_false(pods.raided(), "the station's guns firing beside the bay hold nothing")
+	pods.note_raider()
+	assert_true(pods.raided(), "a raider in reach does")
 	pods.free()
 
 

@@ -6,11 +6,16 @@ extends RefCounted
 ## **The convoy (M10-T101, Q131).** Up to `CONVOY_MAX` cargo pods go out together, staggered, each crew taking one block (a short
 ## block one pod, a long block or a tank two) and going home as soon as its block is done; a pod home again goes out for the next
 ## block while any remain. Blocks are worked in the plan's order (the one nearest the bay first, so a block in another's way goes
-## first; loading the reverse), a block waiting for any earlier one whose way or pods would meet it (`CargoFerryPlan.conflicts`).
-## They move in single file, `GAP_M` apart along the bay's line. The line past the stern is one lane, used one way at a time:
-## unloading, a block waits short of it while pods still fly out, and no pod flies out while a block it would meet is out;
-## loading, a pod that let go waits beside the freighter while a block is on its way out, and no block leaves the wall while a pod
-## flies home.
+## first; loading the reverse). They move in single file, `GAP_M` apart along the bay's line. The line past the stern is one lane,
+## used one way at a time: unloading, no block leaves its slot while pods still fly out and none enters the lane while they fly
+## along it; loading, a pod that let go waits beside the freighter while a block is on its way out, and no block leaves the wall
+## while a pod flies home.
+##
+## **One wave (Q134).** Every block's crew goes out at once, even for a block in another's way (`CargoFerryPlan.conflicts`: on a
+## Saturn 8 the aft pods' before the fore ones on their side): its pods wait on their way, clear of the other block's work
+## (`CargoFerryPlan.stage_s`), until that block is past (`clear_z`), then go on to it. Loading, the fore block goes on first, its
+## pods back off to the same places, and the aft block waits short of them until they have. A pair with nowhere to wait is
+## worked one after the other, as before.
 ##
 ## **An abort** (`abort`) keeps the blocks already carried; a block in a pod's grip goes back where it came from, the rest stay.
 
@@ -134,6 +139,7 @@ func update() -> bool:
 				m.carry(null, 0)
 			m.hold_home = false
 			m.hold_launch = false
+			m.stage_s = -1.0
 		_space_out()
 		return true
 	if not aborted:
@@ -198,6 +204,7 @@ func abort() -> void:
 			m.abandon()
 		m.hold_home = false
 		m.hold_launch = false
+		m.stage_s = -1.0
 
 
 ## The freighter left its hold point after an abort: a block on its way back onto it is put on at once.
@@ -207,7 +214,7 @@ func ship_left() -> void:
 			p.put_back()
 
 
-# Free pods take the next blocks, in order, while each one's way is clear of every earlier block still to be done.
+# Free pods take the next blocks, in order (a block whose pods have nowhere to wait waits for the one in its way).
 func _assign() -> void:
 	for i: int in pods.size():
 		var pod: FerryPod = pods[i]
@@ -218,8 +225,15 @@ func _assign() -> void:
 		var free: Array[CargoPodMotion] = _free_crafts()
 		if free.size() < pod.trip.bot_count():
 			return
+		# The pod with the longer way out leaves first: it passes where the other may wait.
+		var ks: Array[int] = []
 		for k: int in pod.trip.bot_count():
-			free[k].carry(pod, k, STAGGER_S * float(_queued_out()))
+			ks.append(k)
+		ks.sort_custom(func(x: int, y: int) -> bool:
+			return pod.trip.out_routes[x].length_m > pod.trip.out_routes[y].length_m + 0.5 or \
+					(absf(pod.trip.out_routes[x].length_m - pod.trip.out_routes[y].length_m) <= 0.5 and x < y))
+		for n: int in ks.size():
+			free[n].carry(pod, ks[n], STAGGER_S * float(_queued_out()))
 
 
 # Pods waiting in the wall to fly out, or only just gone: a pod sent now leaves after them.
@@ -240,7 +254,7 @@ func _space_out() -> void:
 		if m.phase == CargoPodMotion.Phase.BACK and m.s > 0.0 and m.s < SPACING_M:
 			rank += 1
 	for m: CargoPodMotion in crew:
-		if m.phase == CargoPodMotion.Phase.BACK and m.s <= 0.0:
+		if m.phase == CargoPodMotion.Phase.BACK and (m.s <= 0.0 or m.at_stage()):
 			m.home_stagger_s = STAGGER_S * float(rank)
 			rank += 1
 
@@ -252,10 +266,13 @@ func _crewed(pod: FerryPod) -> bool:
 	return false
 
 
-# A block waits for each earlier one whose way or pods would meet it, until that one is done and its pods are home.
+# A block waits for each earlier one whose way or pods would meet it with nowhere for its pods to wait, until that one is done
+# and its pods are home.
 func _waits_for_earlier(i: int) -> bool:
 	for a: int in i:
-		if not plan.conflicts(mini(trip_of[a], trip_of[i]), maxi(trip_of[a], trip_of[i])):
+		var first: int = mini(trip_of[a], trip_of[i])
+		var later: int = maxi(trip_of[a], trip_of[i])
+		if not plan.conflicts(first, later) or plan.staged(first, later):
 			continue
 		if not pods[a].done():
 			return true
@@ -273,8 +290,11 @@ func _free_crafts() -> Array[CargoPodMotion]:
 	return out
 
 
-# The convoy's single file and its one-way lane, for the next tick.
+# The convoy's single file, its one-way lane and one wave's waits, for the next tick.
 func _lane_rules() -> void:
+	for m: CargoPodMotion in crew:
+		m.stage_s = _stage_of(m)
+		m.waited = m.waited or m.at_stage()
 	# Loading, a block in its pods' hands (on its way out, or about to leave the wall); unloading, a block in the lane.
 	var block_out: bool = false
 	var in_lane: bool = false
@@ -287,15 +307,14 @@ func _lane_rules() -> void:
 			in_lane = true
 	var homing: bool = false
 	for m: CargoPodMotion in crew:
-		homing = homing or (not m.idle and m.pod != null and (m.phase == CargoPodMotion.Phase.FLEE
-				or (m.phase == CargoPodMotion.Phase.BACK and (m.s > 0.0 or m.hold_home == false))))
+		homing = homing or (not m.idle and m.pod != null and m.stage_s < 0.0 and not m.at_stage() and m.homing())
 	# Who may fly out: none past a block in the lane or a pod coming home.
 	var flying_out: bool = false
 	for m: CargoPodMotion in crew:
 		var waiting: bool = not m.idle and m.pod != null and not m.pod.done() and not m.pod.returning \
 				and not m.pod.started() and m.phase == CargoPodMotion.Phase.HIDDEN
 		m.hold_launch = not aborted and (homing or (in_lane and waiting))
-		if not m.idle and m.pod != null and (m.phase == CargoPodMotion.Phase.OUT
+		if not m.idle and m.pod != null and ((m.phase == CargoPodMotion.Phase.OUT and not m.at_stage() and not m.waited)
 				or (waiting and not loading and not m.hold_launch)):
 			flying_out = true
 	# Who may fly home: none while a block comes out or a pod flies out.
@@ -306,12 +325,15 @@ func _lane_rules() -> void:
 		pods[i].room_m = _room(i, flying_out, homing)
 
 
-# How far block `i` may go the way it goes now: short of the block ahead in single file, and the lane rules.
+# How far block `i` may go the way it goes now: short of the block ahead in single file, the lane rules and one wave's waits.
 func _room(i: int, flying_out: bool, homing: bool) -> float:
 	var p: FerryPod = pods[i]
 	if p.done():
 		return INF
 	if p.dir > 0.0:
+		# Unloading, it stays on its slot while pods fly out past it, and until each block in its way is past.
+		if not loading and not p.returning and p.aboard() and (flying_out or _behind_unloading(i)):
+			return 0.0
 		# Toward the bay: its front stays a gap behind the back of any block ahead (a block inside the wall is out of the way).
 		var limit: float = INF
 		for j: int in pods.size():
@@ -329,10 +351,67 @@ func _room(i: int, flying_out: bool, homing: bool) -> float:
 	var low: float = -INF
 	for j: int in pods.size():
 		var q: FerryPod = pods[j]
-		if j == i or q.done() or q.centre_z() <= lane_z or not _ahead(q, j, p, i, -1.0):
+		if j == i or q.done() or (q.centre_z() <= lane_z and not _waits_on(i, j)) or not _ahead(q, j, p, i, -1.0):
 			continue
 		low = maxf(low, q.front_z() + GAP_M)
+	# Loading, a block in a block's way comes no nearer than the pods of that one need until it is on and they have backed off.
+	if not p.returning:
+		for j: int in pods.size():
+			if _waits_on(i, j) and not _settled(j):
+				low = maxf(low, plan.clear_z(trip_of[i], trip_of[j]) + CargoFerryPlan.CREW_REACH_M)
 	return p.room_to(low)
+
+
+# Whether blocks `i` and `j` wait on each other in one wave: `j` is in `i`'s way, or `i` in `j`'s, and the later one's pods have
+# somewhere to wait. Loading, true when `i` is the block in the way (it goes on last).
+func _waits_on(i: int, j: int) -> bool:
+	var first: int = trip_of[i] if loading else trip_of[j]
+	var later: int = trip_of[j] if loading else trip_of[i]
+	return first < later and plan.conflicts(first, later) and plan.staged(first, later)
+
+
+# Unloading: whether a block in block `i`'s way is still too near for it (or its pods) to go on.
+func _behind_unloading(i: int) -> bool:
+	for j: int in pods.size():
+		if j != i and _waits_on(i, j) and not _past(j, i):
+			return true
+	return false
+
+
+# Unloading: whether block `a` (in block `b`'s way) and its pods are past `b` and its waiting pods.
+func _past(a: int, b: int) -> bool:
+	var q: FerryPod = pods[a]
+	return q.done() or q.rear_z() - CargoFerryPlan.CREW_REACH_M > plan.clear_z(trip_of[a], trip_of[b])
+
+
+# Loading: whether block `j` (going on before the block in its way) is on and its pods out of that block's way.
+func _settled(j: int) -> bool:
+	if not pods[j].done():
+		return false
+	for m: CargoPodMotion in crew:
+		if m.pod == pods[j] and not m.idle and m.stage_s >= 0.0 and not m.at_stage():
+			return false
+	return true
+
+
+# Where pod `m` waits now (`CargoPodMotion.stage_s`): on its way out, while a block in its block's way is worked.
+func _stage_of(m: CargoPodMotion) -> float:
+	if aborted or m.idle or m.pod == null or m.pod.returning:
+		return -1.0
+	var b: int = pods.find(m.pod)
+	if b < 0:
+		return -1.0
+	var at: float = INF
+	for a: int in pods.size():
+		# Block `a` is in the way of `m`'s block: loading it goes on after, unloading it comes off first.
+		var waits: bool = _waits_on(a, b) if loading else _waits_on(b, a)
+		if a == b or not waits:
+			continue
+		if (pods[a].done() if loading else _past(a, b)):
+			continue
+		var first: int = mini(trip_of[a], trip_of[b])
+		at = minf(at, plan.stage_s(first, maxi(trip_of[a], trip_of[b]), m.crew_index))
+	return at if at < m.pod.trip.out_routes[m.crew_index].length_m - FerryPod.EPS_M else -1.0
 
 
 # Whether block `q` (index `j`) is ahead of block `p` (index `i`) going `way` (+1 toward the bay); level blocks go in order.

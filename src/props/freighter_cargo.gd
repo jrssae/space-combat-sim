@@ -224,6 +224,11 @@ func held_up() -> bool:
 	return busy() and not aborted and job.held_up()
 
 
+## Whether raiders hold the station's cargo pods up now (Q134).
+func raided() -> bool:
+	return busy() and fleet != null and is_instance_valid(fleet) and fleet.raided()
+
+
 func _physics_process(_delta: float) -> void:
 	if job == null or restored or _told_finished:
 		return

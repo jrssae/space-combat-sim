@@ -6,8 +6,8 @@ extends RefCounted
 ## any stage with nothing changed. Pure: the stages, the work clock and the flight commands; `CargoBayHost` is the node side.
 ##
 ## The work clock is the pods' (M10-T101): it waits while a fight holds them up, never reads done before the last block is on the
-## hull or in the bay, and the visit ends then; a visit the pods never finish ends `LATE_S` past its time anyway. When the fight
-## that held them is over the HUD says so for `ALL_CLEAR_S` (Q131).
+## hull or in the bay, and the visit ends then; a visit the pods never finish ends `LATE_S` past its time anyway. The HUD says
+## when raiders hold the pods up, and for `ALL_CLEAR_S` once they resume (Q131, Q134: `CargoRaidWatch`).
 
 enum State { APPROACH, BACK_IN, WORK, DONE, ABORTED }
 const STATE_NAMES: Array[String] = ["approach", "back_in", "work", "done", "aborted"]
@@ -31,7 +31,7 @@ const FINE_M: float = 30.0
 const LAST_S: float = 1.0
 ## A visit whose pods are not done this long past its time ends anyway, s.
 const LATE_S: float = 300.0
-## How long the HUD says the pods resume after a fight held them, s.
+## How long the HUD says the pods resume after raiders held them, s.
 const ALL_CLEAR_S: float = 4.0
 
 var state: State = State.APPROACH
@@ -40,8 +40,10 @@ var loading: bool = true
 ## How long the pods' work takes (the traffic's own time, or `cargo time`), and how much of it has run, s.
 var work_s: float = 0.0
 var worked_s: float = 0.0
-## Whether a fight holds the pods' work up now (its clock waits).
+## Whether a fight holds the pods' work up now (its clock waits: raiders near, or pods regaining ground they lost to them).
 var held: bool = false
+## Whether raiders hold the pods up now (`CargoPodFleet.raided`): the HUD's HELD UP, and its all clear when it ends.
+var raided: bool = false
 ## Seconds in the current stage, and in the visit.
 var state_s: float = 0.0
 var total_s: float = 0.0
@@ -51,7 +53,7 @@ var end_reason: String = ""
 var all_clear_s: float = 0.0
 var resumes: int = 0
 
-var _was_held: bool = false
+var _was_raided: bool = false
 
 
 func _init(p_loading: bool = true, p_work_s: float = 0.0) -> void:
@@ -73,10 +75,10 @@ func advance(delta: float) -> void:
 	total_s += delta
 	all_clear_s = maxf(all_clear_s - delta, 0.0)
 	if state == State.WORK:
-		if _was_held and not held:
+		if _was_raided and not raided:
 			all_clear_s = ALL_CLEAR_S
 			resumes += 1
-		_was_held = held
+		_was_raided = raided
 	if state == State.WORK and not held:
 		worked_s = minf(worked_s + delta, work_s)
 

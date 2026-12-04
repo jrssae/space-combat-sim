@@ -71,7 +71,7 @@ static func status_text(v: CargoVisit) -> String:
 			if v.all_clear_s > 0.0:
 				return "%s: ALL CLEAR, PODS RESUMING" % Station.CARGO_BAY_NAME
 			return "%s: %s %d%% (%s%s LEFT)" % [Station.CARGO_BAY_NAME, "LOADING" if v.loading else "UNLOADING",
-					floori(v.progress() * 100.0), "HELD UP, " if v.held else "", clock_text(v.seconds_left())]
+					floori(v.progress() * 100.0), "HELD UP, " if v.raided else "", clock_text(v.seconds_left())]
 	return ""
 
 
@@ -310,6 +310,7 @@ func _step_visit(s: Station, delta: float) -> void:
 		abort("the ship is lost" if not main.player_alive else "the ship changed")
 		return
 	visit.held = _cargo != null and is_instance_valid(_cargo) and _cargo.held_up()
+	visit.raided = _cargo != null and is_instance_valid(_cargo) and _cargo.raided()
 	visit.advance(delta)
 	var local: Vector3 = _local(s, _ship.global_position)
 	var local_velocity: Vector3 = s.global_basis.inverse() * (_ship.linear_velocity - main.world.anchored_velocity())

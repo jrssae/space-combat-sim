@@ -222,7 +222,7 @@ func test_an_abort_early_in_the_pods_work_sends_them_home_with_nothing_changed()
 	assert_true(await _until(func() -> bool: return _state() == "work", 600))
 	await _seconds(2.0)
 	assert_gt(main.far_props.station.cargo_pods.pods.size(), pods_before, "the pods are out")
-	assert_gt(main.cargo_bay.visit.seconds_left(), 300.0, "the traffic's own time")
+	assert_gt(main.cargo_bay.visit.seconds_left(), 200.0, "the traffic's own time (Q134: one wave, about 4 min)")
 	await _hold_x(AutopilotAbort.hold_s() + 0.1)
 	assert_null(main.cargo_bay.visit, "aborted")
 	assert_false(main.controls_locked())
@@ -393,7 +393,7 @@ func test_at_the_traffics_time_the_pods_set_the_clock_through_a_fight_and_the_vi
 		# The second tank, on its way to the hull well short of it: fighting breaks out near the station.
 		if not fought and pod.state == FerryPod.State.MOVING and pod.s < pod.trip.commit_s - 300.0:
 			fought = true
-			fleet.note_combat_everywhere()
+			fleet.note_raider()
 	assert_true(fought, "a fight broke out during the second tank")
 	assert_gt(most_out, 2, "a convoy of pods, not one block's crew (%d)" % most_out)
 	assert_lte(most_out, CargoPodFleet.CAPACITY)
@@ -402,7 +402,7 @@ func test_at_the_traffics_time_the_pods_set_the_clock_through_a_fight_and_the_vi
 	assert_true(last_on, "after the last tank went on")
 	assert_eq(early, 0, "the HUD never read done before the last tank was on")
 	assert_true(held_hud, "and said the fight held the work up")
-	assert_gt(held_s, BotAlert.QUIET_S, "the clock waited out the fight")
+	assert_gt(held_s, CargoRaidWatch.RESUME_S, "the clock waited out the fight")
 	assert_almost_eq(elapsed - held_s, work_s, 10.0, "and otherwise ran with the pods")
 	assert_true(host.is_loaded())
 	assert_true(_look_is(true), "the hull shows its tanks")
@@ -536,49 +536,73 @@ func test_an_abort_keeps_the_blocks_moved_and_the_next_visit_moves_the_rest_both
 	assert_eq([host.loads, host.unloads, host.aborts], [1, 1, 2])
 
 
-func test_after_a_raid_near_the_bay_the_pods_resume_and_the_load_completes() -> void:
+func test_raiders_hold_the_pods_only_within_their_weapons_reach_and_10_s_after_they_resume() -> void:
+	# Q134: the pods hold only while a raider has the bay, a pod or the freighter within its own weapons' reach (a raider's plasma
+	# gun 1.4 km), and resume 10 s after the last one is out of reach or dead; the grid going weapons free holds nothing.
 	if not await _start(&"saturn_4_transport", 4):
 		return
 	assert_true(_run("cargo unload").ok)
-	# The grid went weapons free a while before the visit: its alarm is long over.
-	assert_true(_run("grid free raiders").ok)
 	_fast()
-	await _seconds(BotAlert.QUIET_S + 1.0)
 	await _start_real_visit()
 	var host: CargoBayHost = main.cargo_bay
 	var visit: CargoVisit = host.visit
+	var fleet: CargoPodFleet = main.far_props.station.cargo_pods
 	var grid: StationGrid = main.far_props.station.grid
-	var raiders: Callable = func() -> int:
-		return main.ships.alive().filter(func(c: Combatant) -> bool: return Factions.is_hostile(c.faction, grid.faction)).size()
+	var raiders: Callable = func() -> Array:
+		return main.ships.alive().filter(func(c: Combatant) -> bool: return Factions.is_hostile(c.faction, grid.faction))
 	await _seconds(5.0)
-	assert_false(visit.held, "the pods at work")
-	# A raider far off the bow draws the heavy cannons beside the bay: a fight the pods need not heed (the old bug).
+	assert_false(fleet.raided(), "the pods at work")
+	assert_true(_run("grid free raiders").ok)
+	await _seconds(2.0)
+	assert_false(fleet.raided(), "the grid going weapons free holds nothing by itself")
+	# A raider far off the bow draws the heavy cannons beside the bay, but has nothing of the pods' work in its reach.
 	var shots: Array[int] = [0]
 	for m: TurretMount in grid.mounts:
 		m.shot_fired.connect(func(_at: Vector3) -> void: shots[0] += 1)
 	assert_true(_run("spawn raider idle 3500").ok)
+	var reach: float = CargoRaidWatch.reach_of_ship(raiders.call()[0] as Combatant)
+	assert_almost_eq(reach, 1400.0, 1.0, "a raider's gun reaches 1.4 km")
 	var far_held: bool = false
 	for i: int in roundi(8.0 / DT):
 		await get_tree().physics_frame
-		far_held = far_held or visit.held
+		far_held = far_held or fleet.raided() or visit.held
 	assert_gt(shots[0], 0, "the grid fires on it")
-	assert_false(far_held, "a fight over 4 km off does not hold the pods")
+	assert_false(far_held, "a fight 3.5 km off does not hold the pods")
 	assert_true(_run("kill all").ok)
-	# A raider close to the bay holds them; it is shot down, and once the quiet has held the pods resume.
-	assert_true(_run("spawn raider idle 1200").ok)
-	assert_true(await _until(func() -> bool: return visit.held, roundi(20.0 / DT)), "a raider close by holds the pods")
+	# Just beyond its reach of the freighter: still nothing.
+	assert_true(_run("spawn raider idle %d" % roundi(reach + 300.0)).ok)
+	var near_held: bool = false
+	for i: int in roundi(4.0 / DT):
+		await get_tree().physics_frame
+		near_held = near_held or fleet.raided()
+	assert_false(near_held, "a raider 300 m beyond its reach holds nothing")
+	assert_true(_run("kill all").ok)
+	# Within its reach it holds them; flown out of reach, they resume 10 s later and the HUD says so.
+	assert_true(_run("spawn raider idle 1000").ok)
+	assert_true(await _until(func() -> bool: return fleet.raided(), roundi(5.0 / DT)), "a raider within reach holds the pods")
 	assert_string_contains(host.visit_line(), "HELD UP", "the HUD says so")
-	await _seconds(10.0)
-	assert_true(_run("kill all").ok)
-	assert_eq(raiders.call(), 0, "the raid is over")
+	var raider: Combatant = raiders.call()[0]
+	raider.ship.reset_to(Transform3D(raider.ship.global_basis, main.ship.global_position - main.ship.global_basis.z * 3500.0))
+	var left_s: float = fleet.now_s()
 	var all_clear: Array[bool] = [false]
 	assert_true(await _until(func() -> bool:
 		all_clear[0] = all_clear[0] or host.visit_line().contains("ALL CLEAR, PODS RESUMING")
-		return not visit.held, roundi((BotAlert.QUIET_S + 30.0) / DT)), "the pods resume once the quiet has held")
+		return not fleet.raided(), roundi(30.0 / DT)), "the pods resume")
+	assert_almost_eq(fleet.now_s() - left_s, CargoRaidWatch.RESUME_S, 0.75, "10 s after it left their reach")
 	await _ticks(2)
 	all_clear[0] = all_clear[0] or host.visit_line().contains("ALL CLEAR, PODS RESUMING")
 	assert_true(all_clear[0], "and the HUD announces it")
-	assert_gte(visit.resumes, 1)
-	assert_true(await _until(func() -> bool: return host.visit == null, roundi((visit.work_s + 60.0) / DT)), "the load completes")
+	assert_false(host.visit_line().contains("HELD UP"), "no longer held up")
+	assert_true(_run("kill all").ok)
+	# Another within reach is shot down: they resume 10 s after it dies.
+	assert_true(_run("spawn raider idle 1000").ok)
+	assert_true(await _until(func() -> bool: return fleet.raided(), roundi(5.0 / DT)), "held again")
+	assert_true(_run("kill all").ok)
+	assert_eq(raiders.call().size(), 0, "the raid is over")
+	var died_s: float = fleet.now_s()
+	assert_true(await _until(func() -> bool: return not fleet.raided(), roundi(30.0 / DT)), "the pods resume")
+	assert_almost_eq(fleet.now_s() - died_s, CargoRaidWatch.RESUME_S, 0.75, "10 s after it died")
+	assert_gte(visit.resumes, 2)
+	assert_true(await _until(func() -> bool: return host.visit == null, roundi((visit.work_s + 120.0) / DT)), "the load completes")
 	assert_eq([host.loads, host.aborts], [1, 0])
 	assert_true(host.is_loaded())

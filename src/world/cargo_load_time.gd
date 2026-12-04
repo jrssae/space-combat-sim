@@ -4,8 +4,8 @@ extends RefCounted
 ## source is the traffic's: the station's cargo pods' job for the hull (`CargoFerryPlan.for_freighter`, `CargoFerryJob`), run
 ## here off screen tick by tick, undisturbed, with the hull at the bay's hold point, until its last block is on the hull or in the
 ## bay (the crew's flight home after it is not the freighter's wait). A cargo vessel without cargo blocks of its own
-## (the Bokmai) takes the traffic's reference freighter's time. The job is the convoy's (Q131: up to 8 cargo pods at once), and a
-## partly loaded ship's time counts only the blocks it still has to move. Pure; each answer is worked out once and kept.
+## (the Bokmai) takes the traffic's reference freighter's time. The job is the convoy's (Q131, Q134: up to 8 cargo pods, one
+## wave), and a partly loaded ship's time counts only the blocks it still has to move. Pure; each answer is worked out once, kept.
 
 ## The tick the pods are stepped at, s: within half a percent of the game's 60 Hz, at a sixth of the cost (a Saturn 8 is ~0.1 s).
 const STEP_S: float = 1.0 / 10.0
