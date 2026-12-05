@@ -1605,3 +1605,23 @@ too quiet or right, against the engines (the bed the rest sits on).
       nobody is placed and nobody overshoots. Jump while civilians come and go: none flies in as you come out; they wait clear of the
       mouth and go after.
 
+## M9 acceptance checklist (the (H) criteria)
+
+### Linux distributions (M9-T15, AC12)
+
+Switch the gamepad on and unlock the screen. `scripts/distro_smoke.sh all` leaves the release in `reports/distro/release/`
+(rebuild with `scripts/build_release.sh` and rerun it after a change). From the repository's root, once per box (`arch`,
+`cachyos`, `mint`):
+
+```
+SCS_LOCK_LABEL=M9-T15 scripts/godot_lock.sh read --gpu -- distrobox enter scs-arch -- "$PWD/reports/distro/release/space-combat-sim.x86_64"
+```
+
+The game opens under Wayland. If you try X11, add `--display-driver x11 --disable-vsync` after the executable (a vsynced
+XWayland window runs at about 1 fps, on the host too). Each box has its own home, so its settings are apart from the host's.
+In each box: play the tutorial's opening with the gamepad, hear the sound, change a setting, quit, start again and check the
+setting was kept.
+
+- [ ] **(H) Arch** (`scs-arch`): gamepad, sound, setting kept.
+- [ ] **(H) CachyOS** (`scs-cachyos`): gamepad, sound, setting kept.
+- [ ] **(H) Linux Mint** (`scs-mint`): gamepad, sound, setting kept.

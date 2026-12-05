@@ -236,41 +236,43 @@ and the Wayland, X11 and PipeWire sockets.
 - **Checked:** `create` on an existing box does nothing; `remove` declines on `n`, removes container and home with `--yes`, and
   was proved on `scs-mint`, which was then recreated from the same digest (same results). `dev-box` was not touched.
 
-## The Linux release in the distroboxes (M9-T15, PRELIMINARY, BEFORE T04; 2026-12-04, commit `cb168a31`)
+## The Linux release in the distroboxes (M9-T15; verified 2026-12-05, commit `06e4d0df`, after T04)
 
-An early run, asked for by the maintainer ahead of T04: the release was built from `cb168a31`, whose native library still uses the
-C runtime's maths. The final T15 run happens after T04 and replaces this section. Built with `scripts/build_release.sh --no-gen`
-(smoke ok), staged by `scripts/distro_smoke.sh` in `reports/distro/release/` (a read-only copy; the boxes see the host's home at
-the same path, so a true read-only `--volume` waits for a box recreation the maintainer must approve), run with
-`scripts/distro_smoke.sh all` on the RX 6950 XT. Logs in `reports/distro/<box>/`, screenshots in
-`references/screenshots/M9-T15 distros/<box>/` (both gitignored).
+The release was built with `scripts/build_release.sh` (smoke ok) inside a `scripts/scratch_project.sh <name> --staged` copy of
+`06e4d0df`, so nothing uncommitted is in it; `libscs_native.so` is `1d4d5d1a...e02894`, the executable `a93a8667...2aca2`.
+`scripts/distro_smoke.sh all` stages it in `reports/distro/release/` (a read-only copy; the boxes see the host's home at the same
+path, so a true read-only `--volume` waits for a box recreation the maintainer must approve) and runs on the RX 6950 XT. Logs in
+`reports/distro/<box>/`, screenshots in `references/screenshots/M9-T15 distros/<box>/` (both gitignored). Image digests are
+given in full in the T14 section above.
 
-**glibc floor** (`objdump -T`, highest `GLIBC_` version imported): `space-combat-sim.x86_64` 2.28, `libscs_native.so` **2.43**, from
-one symbol, `atan2f@GLIBC_2.43` (every other import is 2.35 or older). The release's floor is therefore 2.43.
+**glibc floor** (`objdump -T`, highest `GLIBC_` version imported): `space-combat-sim.x86_64` 2.28, `libscs_native.so` **2.34**,
+so the release's floor is 2.34, below Mint's 2.39. The early run before T04 (`cb168a31`) had a floor of 2.43 from one symbol,
+`atan2f@GLIBC_2.43`, and Mint could not load the library; T04's `libm` removed the import, so no new build task is needed.
 
-| Box | Image digest | glibc | Mesa | Driver / GPU | Smoke | Wayland | X11 (XWayland) | fps (Wayland, X11) | Pad | Findings |
+| Box | Image digest | glibc | Mesa | Driver / GPU | Smoke | Wayland / X11 (XWayland) | fps, pad on (Wayland, X11) | fps, locked (Wayland, X11) | Pad | Findings |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `scs-arch` | `sha256:2c5ac1ad...77a7` | 2.44 | 26.3.1 | `forward_plus`, `vulkan`, RX 6950 XT (RADV) | ok | ok | ok | 144, 282 | 0 (pad off, see below) | `libgtk-3.so.0` missing for libdecor's GTK plugin (Wayland only, harmless, window drawn) |
-| `scs-cachyos` | `sha256:b5fce51e...165f` | 2.44 | 26.3.1 | same | ok | ok | ok | 145, 322 | 0 (pad off) | same libdecor message |
-| `scs-mint` | `sha256:304bbf7e...0369` | 2.39 | 25.2.8 | not run | **FAILED, skipped** | skipped | skipped | - | - | floor 2.43 is above 2.39: the library cannot load |
+| `scs-arch` | `sha256:2c5ac1ad...77a7` | 2.44 | 26.3.1 | `forward_plus`, `vulkan`, RX 6950 XT (RADV) | ok | ok / ok | 59, 541 | 145, 358 | seen, mapping known | `libgtk-3.so.0` plugin warning |
+| `scs-cachyos` | `sha256:b5fce51e...165f` | 2.44 | 26.3.1 | same | ok | ok / ok | 60, 469 | 145, 245 | seen, mapping known | same warning |
+| `scs-mint` | `sha256:304bbf7e...0369` | 2.39 | 25.2.8 | same (also lists `llvmpipe`; the game picks RADV) | ok | ok / ok | 59, 506 | 145, 113 | seen, mapping known | none |
 
-- **Mint failure, once:** `ERROR: Can't open dynamic library: bin/libscs_native.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version
-  'GLIBC_2.43' not found (required by .../libscs_native.so)`, then `Error loading extension: 'res://bin/scs_native.gdextension'` and
-  a GDScript parse error (`Could not find type "ScsDockRows"`). Per the Risks bullet this needs a new task that builds the release's
-  native library against the oldest box's glibc (inside the Mint box, or `cargo-zigbuild`). T04 replaces the C runtime's maths
-  and may drop the `atan2f` import by itself, so re-measure the floor after T04 before adding that task.
-- **Screenshots** (read by eye on 2026-12-04): the free-flight scene renders correctly in all four windowed runs (Starfury, Cobra
-  bays, planet, HUD, nebula); not black or garbled.
-- **X11 under XWayland is held to about 1 fps with vsync on**, in every box and on the host itself (`render.display = X11`, fps 1 to 4;
-  900 ticks did not finish in 170 s on the host); with `--disable-vsync` it runs at 282 to 322 fps. It is a compositor throttle
-  of a vsynced Vulkan XWayland window, not a distribution fault, so the script's X11 run passes `--disable-vsync` and says so.
-  A native X server (Mint's default Cinnamon session) is not this path. The first `state render` (10 ticks in) is a start-up
-  reading (1 to 29 fps); the second, at 310 ticks, is the steady one quoted above.
-- **Pad:** `state joypads` reports `joypads.count = 0` in the boxes and also on the host with the same release: the 2.4 GHz
-  transceiver's `event-joystick` node is present in `/dev/input/by-id`, but the wireless pad was off, and the game's own notice
-  says a wireless pad can take up to 40 s to appear. The pad in the boxes is therefore not yet tested; rerun with the pad switched
-  on (the script's `joypads.count` line).
-- **Audio:** with the default audio driver, the game's stream shows in the host's PipeWire as a sink input of
-  `space-combat-sim` (`pactl list sink-inputs` inside Arch and CachyOS: `Driver: PipeWire`, `media.name = "Sound"`). Hearing
-  it is AC12's (H).
-- **Headless smoke:** `release_smoke.sh` ok (tutorial, exit 0, no `ERROR:` line) in Arch and CachyOS, run from the staged copy.
+- **Two runs, both with T04's library.** "Pad on" is the overseer's run of 2026-12-05 01:13 (screen unlocked, the wireless
+  Nintendo Switch Pro Controller on): `joypads.count = 1` in all three boxes under both display drivers, guid
+  `0500d71f7e0500000920000000006803`. "Locked" is the final run at 10:12 on the release above: the session was locked, the
+  outputs asleep and the pad powered off, so `joypads.count = 0` in the boxes (the host sees no pad either). The pad was
+  therefore not re-seen on the final build.
+- **fps.** Wayland is vsync-bound, so it reads the live output's refresh (59 to 60 at 01:13, 145 with the session locked).
+  The X11 runs have vsync off and vary with the session's state; neither column is a benchmark. The first `state render`
+  (10 ticks in) is a start-up reading; the table quotes the second, at 310 ticks.
+- **Screenshots** of the final run, read by eye: all six show the same correct free-flight scene (Starfury, Babylon 5, planet,
+  HUD, nebula) with `RENDER FORWARD_PLUS` and `GPU AMD Radeon RX 6950 XT (RADV NAVI21)` on the HUD; not black or garbled.
+- **X11 under XWayland is held to about 1 fps with vsync on**, in every box and on the host itself (measured in the early run),
+  so the script's X11 run passes `--disable-vsync`. It is a compositor throttle of a vsynced Vulkan XWayland window, not a
+  distribution fault. The release defaults to Wayland (`display_server/driver.linuxbsd`). A native X server (Mint's default
+  Cinnamon session) was not tested.
+- **Warnings.** In the Arch-based boxes the Wayland run logs `Failed to load plugin: 'libgtk-3.so.0: cannot open shared object
+  file'` (libdecor's GTK plugin, absent from the boxes' minimal package set; harmless, the window is drawn). The XDG decoration
+  and `xdg-toplevel-icon` warnings come from the compositor, and the `SimCore: bodies in a tree with no world` warning shows on
+  the host too. No `ERROR:` line in any run.
+- **Audio** (final build, all three boxes): with the default audio driver the game's stream is an uncorked sink input of
+  `space-combat-sim` on the host's PipeWire (`pactl list sink-inputs`). Hearing it is AC12's (H).
+- **Headless smoke:** `release_smoke.sh` ok (tutorial, exit 0, no `ERROR:` line) in all three boxes.

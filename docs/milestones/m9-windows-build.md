@@ -501,17 +501,13 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **Results:** a table in `docs/research-notes.md` (box, image digest, glibc, Mesa, driver, fps from `state render`, smoke
   result, pad, findings), and the boxes in `docs/playtest.md`'s M9 checklist for AC12.
 - **Done when:** AC11; AC12 asked of the maintainer.
-- **As built (preliminary, before T04, 2026-12-04):** an early run on `cb168a31`, so the final run after T04 is still to do. The
-  script `scripts/distro_smoke.sh [arch|cachyos|mint|all] [--no-stage]` copies `build/release/` to `reports/distro/release/`
-  (read-only by permissions; the boxes see the host's home at the same path, so a true read-only `--volume` mount would need the
-  boxes recreated, which waits for the maintainer), then per box: glibc floor against the box's glibc, the headless smoke, a
-  windowed Wayland run and a windowed X11 run (steady `state render` at 310 ticks, `state joypads`, screenshot), each under the
-  host's Godot lock. Arch and CachyOS: smoke ok, Wayland and X11 ok on `forward_plus`, `vulkan`, RX 6950 XT (144 to 145 fps on
-  Wayland; X11 runs with `--disable-vsync` because XWayland holds a vsynced window to about 1 fps on the host too), screenshots
-  correct. **Mint fails the glibc floor:** `libscs_native.so` imports `atan2f@GLIBC_2.43`, Mint has 2.39, the library cannot load,
-  so Mint's game runs were skipped (the Risks bullet's new task is for the maintainer to decide, after T04 may drop the symbol).
-  Pad count was 0 everywhere, host included (the wireless pad was off), so the pad is untested; audio reaches PipeWire. Results
-  table and details in `docs/research-notes.md`. Not done: AC11 (Mint), AC12 (H).
+- **As built (final run 2026-12-05; AC12 (H) open):** the release of `06e4d0df`, built in a `--staged` copy, passes
+  `scripts/distro_smoke.sh all` in Arch, CachyOS and Mint: headless smoke ok, Wayland and X11 (XWayland, vsync off) on
+  `forward_plus`, `vulkan`, RX 6950 XT, screenshots correct, audio stream on the host's PipeWire. The floor is 2.34 (Mint has
+  2.39), so T04 cleared the early run's Mint failure. The release is copied read-only by permissions, not a `--volume` mount
+  (that needs the boxes recreated). The pad (Switch Pro Controller) was seen in all three on the 01:13 run with T04's library;
+  the final run had it powered off and the session locked, so it was not re-seen. Table in `docs/research-notes.md`; AC12 is
+  asked in `docs/playtest.md`'s M9 checklist.
 
 ### M9-T16 The Windows release under Proton on the Linux machine
 
