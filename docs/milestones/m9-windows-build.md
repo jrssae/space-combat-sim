@@ -21,6 +21,10 @@ boxes and T15 runs the release in each. Both run on that machine, not on CI.
 maintainer's Linux machine (D9.7, T16), an early check between a push and T10. It does not replace the Windows runner or the
 RTX 3060 PC.
 
+**GitHub Releases (2026-12-05, maintainer):** a pushed version tag builds a draft GitHub Release with the Linux tarball, a Linux
+AppImage, the Windows zip and their checksums (D9.8, T17, T18). It is for hosting on GitHub, not wide distribution: no `.deb`,
+no Flatpak, no store.
+
 Read `CLAUDE.md` first, then only the files a task names. Grep the big docs (`docs/architecture.md`, the M4 and M10 milestone
 files); never read them whole. No agent machine runs Windows: everything Windows-only is proven on GitHub's Windows runner
 (D9.3), so those tasks say so. Each task is one PR-sized unit and names a recommended agent model.
@@ -84,6 +88,12 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
   after a push. It does not prove bit-exact parity with Windows: Wine supplies its own C runtime maths, which the engine
   still calls (the native kernels do not since T04), nor Windows-only behaviour (Defender, file locks, the console wrapper).
   Those stay with T10 and T12.
+- **D9.8 Releases are hosted on GitHub only, as a tarball and an AppImage for Linux and the zip for Windows.** A tag
+  `v<version>` matching `application/config/version` runs a release workflow that builds and smokes all three and attaches them
+  with `SHA256SUMS` to a **draft** release the maintainer publishes by hand. The AppImage uses the static type-2 runtime (no
+  `libfuse2` needed on Mint 22 or Ubuntu 24.04), carries a `.desktop` file and a generated icon, and bundles nothing the system
+  must supply (glibc, Mesa, the Vulkan loader, the audio and display client libraries). Each file must stay under GitHub's 2 GB
+  per-asset limit.
 
 ## Scope
 
@@ -110,7 +120,8 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
 - Code signing, an installer, Windows on ARM, macOS.
 - Distribution kernels (CachyOS's kernels, Mint's HWE kernel), NVIDIA's proprietary driver and bare-metal installs: a distrobox
   shares the host's kernel and GPU (D9.6). Building from source on the other distributions (the setup, asset and test scripts):
-  only the release is checked. Distribution packages (AUR, Flatpak, `.deb`).
+  only the release is checked. Distribution packages (AUR, Flatpak, `.deb`, `.rpm`) and store listings: releases are a tarball
+  and an AppImage on GitHub only (D9.8). Signing the release files (beyond `SHA256SUMS`) and AppImage self-update.
 
 ## Design: parity after the switch
 
@@ -145,6 +156,8 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC11 | The Linux release in each box: `release_smoke.sh` exit 0 with no `ERROR:` line; a windowed run under Wayland and one under X11 (XWayland), each with `state render` showing `forward_plus` and `vulkan` on the RX 6950 XT and a screenshot; the release's glibc floor (the highest `GLIBC_` version its binaries need) at or below Mint's | A | |
 | AC12 | (H) In each box: the tutorial's opening with the gamepad, sound heard, a changed setting kept after a restart | H | |
 | AC13 | Under Proton on the Linux machine (D9.7): CI's `windows-release` zip passes the headless smoke (exit 0, no `ERROR:` line), opens a Vulkan window and a D3D12 window, each with `state render` naming its driver and a screenshot, `state joypads` sees the pad, and `user://` lands in the prefix's `%APPDATA%`; the Proton build and the run id in `docs/research-notes.md` | A | |
+| AC14 | Release workflow: a pushed tag `v<version>` (equal to `application/config/version`, or the run fails) builds the Linux tarball and the Windows zip, smokes both, and attaches them with `SHA256SUMS` to a draft GitHub Release; each file under 2 GB; a normal push does not run it | A | |
+| AC15 | The AppImage on that release: runs from a `chmod +x` download with no `libfuse2` installed, passes the release smoke (exit 0, no `ERROR:` line) and a windowed Wayland run with `state render` (`forward_plus`, `vulkan`) and the pad in each distrobox and on the host, and writes nothing beside itself | A | |
 
 ## Verified fine
 
@@ -242,6 +255,8 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | done |
 | T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | in progress |
 | T16 | The Windows release under Proton on the Linux machine: `scripts/proton_smoke.sh`, CI's zip, the headless smoke, a Vulkan and a D3D12 window, the pad; optionally the parity files in their Windows mode under the win64 editor (D9.7) | T09 (T05 for the optional part) | Sonnet | maintainer's Linux machine | AC13 | not started |
+| T17 | GitHub Releases from a tag: `release.yml`, the version check, the Linux tarball and the Windows zip built and smoked, `SHA256SUMS`, a draft release; "Making a release" in `docs/playtest.md` (D9.8) | T07, T09 | Sonnet | Linux and Windows runners | AC14 | not started |
+| T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7 | all | controller | Linux | AC4; the maintainer accepts | not started |
 
 ### M9-T01 Repo plumbing
@@ -510,3 +525,39 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **Docs:** a "Windows under Proton" section in `docs/research-notes.md` (Proton build, run id, results, what Proton cannot
   prove: D9.7); the script in `info.md` only if it adds console commands (it should not).
 - **Done when:** AC13; the results in `docs/research-notes.md`.
+
+### M9-T17 GitHub Releases from a tag
+
+- **Workflow** `.github/workflows/release.yml`, on `push: tags: ['v*']` only: the tag must equal `v` plus
+  `application/config/version` in `project.godot`, or the run fails before building. It reuses CI's steps (generated assets,
+  native build, Godot and templates, `build_release.sh`) rather than copying them where a reusable workflow or composite action
+  keeps one copy; `ci.yml`'s jobs and triggers do not change.
+- **Linux:** `build_release.sh` exports; the workflow packs `space-combat-sim-<version>-linux-x86_64.tar.gz` (the executable and
+  `libscs_native.so` in a folder of the same name) and runs `release_smoke.sh` on the unpacked copy. **Windows:** the zip
+  `build_release.sh` already makes (T07), smoked as in `ci.yml`. A packing helper in `scripts/` keeps the tarball's layout in one
+  place, so a local `build_release.sh` run can make the same tarball.
+- **Release:** `SHA256SUMS` over the files, then a **draft** release named for the tag with the files attached (`gh release
+  create --draft`, the workflow's `GITHUB_TOKEN` with `contents: write`); the maintainer reviews and publishes it. A file at or
+  over 2 GB fails the run with its size.
+- **Docs:** "Making a release" in `docs/playtest.md` (bump the version, tag, push the tag, check the draft, publish); the
+  workflow in `docs/research-notes.md` with the measured sizes. The first real release is the maintainer's call (after T10).
+- **Testing:** the version check and the packing helper get tests that run on Linux; the workflow itself is proven once with a
+  throwaway tag on the maintainer's go-ahead (its draft deleted after), since tags need a push.
+- **Done when:** AC14.
+
+### M9-T18 The Linux AppImage on the release
+
+- **Script** `scripts/build_appimage.sh <release dir> <out>`: an AppDir with the executable, `libscs_native.so`, an `AppRun`,
+  `space-combat-sim.desktop` and the icon; `appimagetool` (pinned by version and SHA-256 under `.tools/`, recorded in
+  `docs/third-party.md`) with the static type-2 runtime; output `space-combat-sim-<version>-x86_64.AppImage`. Bundles no system
+  library (D9.8).
+- **Icon:** generated by `tools/procgen` (a new small asset, 256 px PNG at least), never a franchise logo; the same icon can serve
+  the Windows `.exe` later.
+- **Read-only:** the AppImage mounts read-only, so check the game writes nothing beside its executable (logs, settings,
+  screenshots all under `user://`); a write that fails there is fixed in the game.
+- **Release:** `release.yml` (T17) builds the AppImage from the Linux export and attaches it beside the tarball, included in
+  `SHA256SUMS`.
+- **Smoke:** `scripts/distro_smoke.sh` gains an AppImage mode (or a sibling script) that runs it in `scs-arch`, `scs-cachyos` and
+  `scs-mint` (Mint without `libfuse2`) and on the host: the release smoke and one windowed Wayland run with `state render`,
+  `state joypads` and a screenshot under `references/screenshots/M9-T18 appimage/`.
+- **Done when:** AC15; the results in `docs/research-notes.md`.
