@@ -637,6 +637,15 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **Push** on the maintainer's go-ahead; both CI builds green.
 - **Done when:** the merge committed; the guard and `maths_golden` green; every parity file green in both modes; both CI builds
   green.
+- **Done (2026-12-05, in progress until pushed, CI green and the maintainer's OK):** merge `460d01a0` (9 conflicts: docs kept both
+  sides, `grid_kernels.rs` took `main`'s move of the battery code, `test_mine_kernel` deleted as on `main`, recordings `main`'s
+  until the re-record). `libm`: 35 calls on 29 lines in 11 M10 files; `maths_golden` 18 entries. 23 parity files: `damage_rules`
+  exact, `capital_helm` portable (`PortableBasis.from_axis_angle`), `beam_landing` and `blast_landing` Windows mode; all green in
+  both modes. Re-recorded `brain_tolerance`, `turret_kernel` (last bits) and `weapon_rows_battle` (966 → 967, not bit for bit run
+  to run). Standard suite, 4 shards: Python, Rust 443 and GUT green but one: `test_wing_gaps` seed 2 loses 1 of the wing where
+  the test wants 2, the same twice. With `main`'s native library (no `libm`) the merged code loses 4; with T20's ports reverted
+  it still loses 1, so M9-T04's ports tip it (left for the maintainer). Shards 2 and 3 hit the 40-minute shard limit under local
+  load; their remaining files passed in a second run.
 
 ### M9-T21 Retest everything on the merged base
 

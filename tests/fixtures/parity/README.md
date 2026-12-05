@@ -212,7 +212,8 @@ was. What moved (old → new):
   turret's logged aim error (`libm::atan2f`), by at most 2e-7 of itself; every pick, aim vector, shot, projectile made, hit,
   kill, mine and the end counts are the old log's (compared field by field against `main`'s native build).
 - `weapon_rows_battle` 966 → 967 hits (the other counts unchanged): not from this task. `origin/main` alone (its code, its
-  native build, assets from its generators) gives 967 too; its recording was one hit behind its own assets.
+  native build, assets from its generators) gives 967 too, and the battle is not bit for bit from run to run: a run under the
+  sharded suite's load gave 968 and 340 capitals' hits. Its gate (10 %) is what holds it.
 
 **M9-T20: M10's parity files** take M9-T05's classes. The 23 test files on `m9` now: M9-T05's 20 less `mine_kernel` (gone
 with its test in M10-T15), plus
