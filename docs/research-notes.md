@@ -290,3 +290,46 @@ so the release's floor is 2.34, below Mint's 2.39. The early run before T04 (`cb
 - **Audio** (final build, all three boxes): with the default audio driver the game's stream is an uncorked sink input of
   `space-combat-sim` on the host's PipeWire (`pactl list sink-inputs`). Hearing it is AC12's (H).
 - **Headless smoke:** `release_smoke.sh` ok (tutorial, exit 0, no `ERROR:` line) in all three boxes.
+
+## Windows under Proton (M9-T16, D9.7; verified 2026-12-05, umu-launcher 1.4.4, RADV Mesa 26.3.1, RX 6950 XT)
+
+`scripts/proton_smoke.sh [<run id>] [--keep-prefix]` runs CI's `windows-release` zip under `umu-run`. Result on run
+**47533277271** (commit `7ec8d1af`, zip `space-combat-sim-0.9.0-windows-x86_64.zip`, 295,591,704 bytes): every check ok.
+Logs in `reports/proton/<run id>/`, screenshots in `references/screenshots/M9-T16 proton/<run id>/` (both gitignored).
+
+| Check | Result |
+|---|---|
+| Headless tutorial smoke (`release_smoke.sh`) | ok: exit 0, no `ERROR:` line, `scs_native.dll` loaded |
+| Vulkan window | `forward_plus`, `vulkan`, RX 6950 XT (RADV NAVI21), 60 fps at 310 ticks, screenshot correct |
+| D3D12 window (`--rendering-driver d3d12`) | `forward_plus`, `d3d12`, same GPU, 60 fps, screenshot correct; the expected "vulkan is configured" warning |
+| Pad | seen in both windows: `XInput Controller`, guid `0300fa677e0500000920000000007801`, mapping known |
+| Audio | default driver, no `ERROR:` line and no fallback to the dummy driver (hearing it is not checked) |
+| `user://` | `drive_c/users/steamuser/AppData/Roaming/Godot/app_userdata/space-combat-sim` in the prefix (`settings.cfg`, `logs/godot.log`) |
+| Quit | no process of the prefix left after any game run (the script's detector sees `wineserver` and its helpers mid-run) |
+
+- **Proton pinned: `GE-Proton11-7-x86_64`** (vkd3d-proton 3.1, `af89350c`), a version-named directory under
+  `compatibilitytools.d`, run with `PROTONFIXES_DISABLE=1`, `UMU_RUNTIME_UPDATE=0` in the prefix `reports/proton/prefix/`. The
+  Proton 10 builds the plan preferred fail the D3D12 window (below).
+- **D3D12 crash on Proton 10:** `UMU-Proton-10.0-4` (vkd3d-proton `21a49c97`) and `GE-Proton10-34` (`bd3f5e3d`) abort about 3 s
+  in with `Assertion failed: !status && "vkCreateComputePipelines"`; under it is a segfault (`c0000005`) in the host's
+  `libvulkan_radeon.so`. It is not the project's content: the same release exe with an **empty project** (a camera and a box,
+  no autoloads, no GDExtension, none of our shaders) crashes the same way, also with no harness variables in a fresh prefix.
+  - Forward+ builds Godot's SDFGI compute pipelines at start-up whether a project uses global illumination or not
+    (`RendererSceneRenderRD::is_dynamic_gi_supported` returns true, `init` calls `gi.init`, tag `4.7.2-stable`); no project
+    setting skips it. With `threading/worker_pool/max_threads=1`, two runs both died right after compiling
+    `SdfgiIntegrateShaderRD`. The same empty project with `--rendering-method mobile` (no SDFGI) runs on D3D12.
+  - vkd3d-proton is the part that decides: Proton 10 with Proton 11's two `d3d12*.dll` files passes, Proton 11 with Proton 10's
+    crashes. `VKD3D_CONFIG=nodxr` and disabling `VK_EXT_descriptor_buffer` change nothing.
+  - Other Direct3D 12 games running on the same build do not contradict this: they ship their own shaders, not Godot's.
+  - Players are little affected: the game asks for Vulkan on Windows (the release runs on it under `GE-Proton11-7`, the empty
+    project under `UMU-Proton-10.0-4`; `GE-Proton10-34`'s Vulkan was not tried), and D3D12 passed on real Windows (M9-T07,
+    RTX 3060).
+- **Launching under Proton:** name the exe by its `Z:\` path. Given a Unix path, Proton starts it with `/unix` and the game's
+  output never reaches a redirect. The **console wrapper** (`space-combat-sim.console.exe`) prints under a `Z:` path but does not
+  return after the game has quit, so the script runs the game exe (which prints to a redirect itself under Wine) and only notes
+  the wrapper's behaviour; Windows CI smokes the wrapper.
+- **Harmless lines:** `WARNING: Failed to get SDR white level` (Wine), umu's `Executable not found: Z:\...` and GE-Proton's
+  `unable to use parent for game drive`. `vram_total_gb` is -1 and the HUD says `total unknown`, as on Windows.
+- **What this cannot prove** (D9.7): bit-exact parity with Windows (Wine supplies its own C runtime maths to the engine),
+  Defender, file locks, the console wrapper, NVIDIA. Those stay with M9-T10 and M9-T12.
+- **Not done:** the optional parity GUT files under the win64 editor.

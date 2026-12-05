@@ -255,7 +255,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T12 | (H) Play-test on the RTX 3060 PC: the tutorial with the gamepad and the keyboard (Q6) | T10, T11 | maintainer | RTX 3060 PC | AC9 | not started |
 | T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | done |
 | T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | in progress |
-| T16 | The Windows release under Proton on the Linux machine: `scripts/proton_smoke.sh`, CI's zip, the headless smoke, a Vulkan and a D3D12 window, the pad; optionally the parity files in their Windows mode under the win64 editor (D9.7) | T09 (T05 for the optional part) | Sonnet | maintainer's Linux machine | AC13 | not started |
+| T16 | The Windows release under Proton on the Linux machine: `scripts/proton_smoke.sh`, CI's zip, the headless smoke, a Vulkan and a D3D12 window, the pad; optionally the parity files in their Windows mode under the win64 editor (D9.7) | T09 (T05 for the optional part) | Sonnet | maintainer's Linux machine | AC13 | in progress |
 | T17 | GitHub Releases from a tag: `release.yml`, the version check, the Linux tarball and the Windows zip built and smoked, `SHA256SUMS`, a draft release; "Making a release" in `docs/playtest.md` (D9.8) | T07, T09 | Sonnet | Linux and Windows runners | AC14 | not started |
 | T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | not started |
 | T19 | Keep both platforms green after M9: the "Platforms" rules in `CLAUDE.md`, the cross-platform section in the architecture, the milestone template's Platforms criterion and close-out runs, and M10's "adopt M9" task | T10 | Opus | - | AC16 | not started |
@@ -543,6 +543,13 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **Docs:** a "Windows under Proton" section in `docs/research-notes.md` (Proton build, run id, results, what Proton cannot
   prove: D9.7); the script in `info.md` only if it adds console commands (it should not).
 - **Done when:** AC13; the results in `docs/research-notes.md`.
+- **Done (2026-12-05; awaiting the maintainer's OK):** `scripts/proton_smoke.sh` passes on run 47533277271: headless smoke,
+  Vulkan and D3D12 windows on the RX 6950 XT, pad seen, `user://` in the prefix's `%APPDATA%`, no process left.
+- Pinned `GE-Proton11-7-x86_64`: on both Proton 10 builds D3D12 start-up segfaults in RADV, for an empty Godot Forward+
+  project too (vkd3d-proton 3.0 with the engine's SDFGI pipelines; details in "Windows under Proton").
+- The runs use the game exe by its `Z:` path: under Wine the console wrapper does not return after the game quits (noted by
+  the script, not failed).
+- Optional win64-editor parity run not done.
 
 ### M9-T17 GitHub Releases from a tag
 
