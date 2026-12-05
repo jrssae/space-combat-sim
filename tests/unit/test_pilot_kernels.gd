@@ -3,9 +3,10 @@ extends GutTest
 ## per thinking ship over the core's rows. On seeded contacts (head-on, dead-centre ties, contacts inside the margin,
 ## matched velocities, rocks and mines, lanes grazed at their edge) the native kernels give the filtered velocity and lane
 ## verdict the GDScript `AvoidanceMath` and `FireLane` loops gave, bit for bit (recorded in
-## `tests/fixtures/parity/pilot_kernels.json` before M4-T42 removed the loops), and `AiContext.refresh`'s lists. The kernels live in
-## the engine-free module (`native/src/kernels.rs`, `pub mod pilot`), so T18 can run them on worker threads. Here the
-## kernels read rows loaded from arrays (`ScsPilotKernels.load`); `test_pilot_kernels_in_play` reads them from the core.
+## `tests/fixtures/parity/pilot_kernels.json` before M4-T42 removed the loops; native self-recordings since M9-T04's `libm`),
+## and `AiContext.refresh`'s lists. The kernels live in the engine-free module (`native/src/kernels.rs`, `pub mod pilot`), so
+## T18 can run them on worker threads. Here the kernels read rows loaded from arrays (`ScsPilotKernels.load`);
+## `test_pilot_kernels_in_play` reads them from the core.
 
 const PILOT_CLASS: StringName = &"ScsPilotKernels"
 const KERNEL_FILE: String = "res://native/src/kernels.rs"
@@ -197,8 +198,8 @@ func test_avoidance_matches_the_gdscript_filter_bit_for_bit_on_seeded_contacts()
 		answers.append([filtered, native.w > 0.5])
 		dodged += 1 if filtered != v_des else 0
 		urgent += 1 if native.w > 0.5 else 0
-	# The GDScript filter's answers are recorded (M4-T42 fix round 1, from the reference before it went).
-	var recorded: Variant = ParityFixture.stored(FIXTURE, "avoidance")
+	# The GDScript filter's answers were recorded (M4-T42 fix round 1); since M9-T04's libm the native answers are the reference.
+	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "avoidance", answers)
 	_compare_recorded(answers, recorded, differences)
 	assert_eq(differences.size(), 0, "the native filter is the GDScript filter bit for bit: %s" % differences.slice(0, 4))
 	assert_gt(dodged, CASES / 3, "the seeded cases dodge often (%d of %d)" % [dodged, CASES])
@@ -254,7 +255,7 @@ func test_dead_centre_ties_break_the_same_way_natively_for_every_seed() -> void:
 		var filtered := Vector3(native.x, native.y, native.z)
 		answers.append(filtered)
 		sides[filtered] = true
-	var recorded: Variant = ParityFixture.stored(FIXTURE, "ties")
+	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "ties", answers)
 	_compare_recorded(answers, recorded, differences)
 	assert_eq(differences.size(), 0, "every tie breaks the same way natively: %s" % differences.slice(0, 4))
 	assert_gt(sides.size(), 300, "the seeds spread the ties' sides (%d different)" % sides.size())
@@ -323,7 +324,7 @@ func test_the_fire_lane_matches_the_gdscript_verdict_on_seeded_lanes() -> void:
 		var native: bool = kernels.fire_lane(table.contact_rows, table.relations, own_pos, aim, range_m, target_id, friendly_fire)
 		answers.append(native)
 		closed += 0 if native else 1
-	var recorded: Variant = ParityFixture.stored(FIXTURE, "lanes")
+	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "lanes", answers)
 	_compare_recorded(answers, recorded, differences)
 	assert_eq(differences.size(), 0, "the native lane is the GDScript lane: %s" % differences.slice(0, 4))
 	assert_gt(closed, CASES / 4, "many lanes are closed (%d)" % closed)

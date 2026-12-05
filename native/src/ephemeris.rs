@@ -116,16 +116,16 @@ impl Elements {
         let a = self.semi_major_axis;
         let e = self.eccentricity;
         let mean = self.mean_anomaly_at_epoch + self.mean_motion() * (time_s - self.epoch_s);
-        let (sin_e, cos_e) = solve_kepler(mean, e).sin_cos();
+        let (sin_e, cos_e) = libm::sincos(solve_kepler(mean, e));
         // In the orbit's own plane, x towards periapsis.
         let minor = (1.0 - e * e).sqrt();
         let rate = (self.parent_gm * a).sqrt() / (a * (1.0 - e * cos_e));
         let (px, py) = (a * (cos_e - e), a * minor * sin_e);
         let (vx, vy) = (-rate * sin_e, rate * minor * cos_e);
         // Turn the plane into the reference axes: periapsis, tilt, then the crossing's longitude.
-        let (sw, cw) = self.periapsis_argument.sin_cos();
-        let (si, ci) = self.inclination.sin_cos();
-        let (so, co) = self.ascending_longitude.sin_cos();
+        let (sw, cw) = libm::sincos(self.periapsis_argument);
+        let (si, ci) = libm::sincos(self.inclination);
+        let (so, co) = libm::sincos(self.ascending_longitude);
         let p = [co * cw - so * sw * ci, so * cw + co * sw * ci, sw * si];
         let q = [-co * sw - so * cw * ci, -so * sw + co * cw * ci, cw * si];
         State {
@@ -143,7 +143,7 @@ pub fn solve_kepler(mean_anomaly: f64, eccentricity: f64) -> f64 {
     let m = wrapped.abs();
     let mut x = (m + eccentricity).min(PI);
     for _ in 0..KEPLER_STEPS {
-        x -= (x - eccentricity * x.sin() - m) / (1.0 - eccentricity * x.cos());
+        x -= (x - eccentricity * libm::sin(x) - m) / (1.0 - eccentricity * libm::cos(x));
     }
     if wrapped < 0.0 {
         -x

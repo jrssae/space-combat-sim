@@ -1661,7 +1661,7 @@ fn detour(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64) -> Option<Vector3
     let (basis, origin) = (&tick.rows.bases[j], tick.rows.positions[j]);
     let q = surface::into_body(basis, origin, from);
     let g = surface::into_body(basis, origin, goal);
-    let r = q[0].hypot(q[1]);
+    let r = libm::hypot(q[0], q[1]);
     let out = if r > 1e-3 { [q[0] / r, q[1] / r] } else { [1.0, 0.0] };
     let mut round = [-out[1], out[0]];
     let side = round[0] * g[0] + round[1] * g[1];
@@ -2326,7 +2326,7 @@ impl EvadeState {
             reaction_s: 0.0,
             awareness: 1.0,
             threat_since_s: f64::NEG_INFINITY,
-            cos_cone: deg_to_rad(Self::NOSE_CONE_DEG).cos(),
+            cos_cone: libm::cos(deg_to_rad(Self::NOSE_CONE_DEG)),
         };
         s.reset();
         s
@@ -2513,7 +2513,7 @@ impl EvadeState {
                 continue;
             }
             let d = f64::from(dot(tick.forward_of(row), div_s(off, d2.sqrt() as f32)));
-            if d >= deg_to_rad(Self::NOSE_CONE_DEG).cos() && d2 < aiming_d2 {
+            if d >= libm::cos(deg_to_rad(Self::NOSE_CONE_DEG)) && d2 < aiming_d2 {
                 aiming_d2 = d2;
                 aiming = row as i32;
             }
@@ -3001,8 +3001,8 @@ impl AttackState {
             let k = axis * 4;
             let w = &self.wander;
             *slot = (self.aim_error_rad
-                * (0.6 * (TAU * w[k] * t_s + w[k + 2]).sin()
-                    + 0.4 * (TAU * w[k + 1] * t_s + w[k + 3]).sin())) as f32;
+                * (0.6 * libm::sin(TAU * w[k] * t_s + w[k + 2])
+                    + 0.4 * libm::sin(TAU * w[k + 1] * t_s + w[k + 3]))) as f32;
         }
         (out[0], out[1])
     }
@@ -3057,8 +3057,8 @@ fn aim_offset(lead_dir: Vector3, aim: (f32, f32)) -> Vector3 {
     let right = normalized(cross(lead_dir, helper));
     let up = cross(right, lead_dir);
     normalized(add(
-        add(lead_dir, scale(right, f64::from(aim.0).tan() as f32)),
-        scale(up, f64::from(aim.1).tan() as f32),
+        add(lead_dir, scale(right, libm::tan(f64::from(aim.0)) as f32)),
+        scale(up, libm::tan(f64::from(aim.1)) as f32),
     ))
 }
 
@@ -3229,7 +3229,7 @@ impl AttackBrainState {
                     self.lead_error_deg = rad_to_deg(brain_maths::angle_to(&p.basis, lead_dir));
                     let cone_deg = minf(
                         t.fire_cone_deg,
-                        rad_to_deg((miss_m / gap_m).atan()),
+                        rad_to_deg(libm::atan(miss_m / gap_m)),
                     );
                     self.firing = gap_m < t.fire_range_m
                         && self.lead_error_deg < cone_deg
@@ -3400,7 +3400,7 @@ impl SlashState {
         let t = self.tactics;
         let cone_deg = minf(
             t.fire_cone_deg,
-            rad_to_deg((miss_m / gap_m).atan()),
+            rad_to_deg(libm::atan(miss_m / gap_m)),
         );
         self.in_gate = gap_m < t.fire_range_m && self.lead_error_deg < cone_deg;
         if self.in_gate {
@@ -3707,7 +3707,7 @@ impl FormationState {
             last_leader_id: 0,
             last_leader_velocity: Vector3::ZERO,
             last_s: f64::NEG_INFINITY,
-            cos_slow_down: deg_to_rad(180.0 - brain_maths::RETRO_CONE_DEG).cos(),
+            cos_slow_down: libm::cos(deg_to_rad(180.0 - brain_maths::RETRO_CONE_DEG)),
             max_lean_rad: deg_to_rad(Self::MAX_LEAN_DEG),
             fire_target_id: 0,
             firing: false,
@@ -3952,7 +3952,7 @@ impl FormationState {
     ) -> Option<(Vector3, bool)> {
         let p = &tick.p;
         let t = &gunner.tactics;
-        let cos_arc = deg_to_rad(Self::FIRE_ARC_DEG).cos();
+        let cos_arc = libm::cos(deg_to_rad(Self::FIRE_ARC_DEG));
         let mut best: Option<(usize, f64)> = None;
         for h in 0..tick.lists.hostiles.len() {
             let range_m = tick.lists.ranges[h];
@@ -3991,7 +3991,7 @@ impl FormationState {
             lead_dir = aim_offset(lead_dir, gunner.aim);
         }
         let lead_error_deg = rad_to_deg(brain_maths::angle_to(&p.basis, lead_dir));
-        let cone_deg = minf(t.fire_cone_deg, rad_to_deg((t.fire_miss_m / range_m).atan()));
+        let cone_deg = minf(t.fire_cone_deg, rad_to_deg(libm::atan(t.fire_miss_m / range_m)));
         self.fire_target_id = id;
         Some((lead_dir, lead_error_deg < cone_deg && lane_clear(tick, range_m, id)))
     }
@@ -4072,7 +4072,7 @@ impl FormationState {
         let flat_own = sub(rel_own, scale(axis, a_own as f32));
         let flat_slot = sub(rel_slot, scale(axis, a_slot as f32));
         let (f_own, f_slot) = (f64::from(length(flat_own)), f64::from(length(flat_slot)));
-        let mut angle = f64::from(dot(cross(flat_own, flat_slot), axis)).atan2(f64::from(dot(flat_own, flat_slot)));
+        let mut angle = libm::atan2(f64::from(dot(cross(flat_own, flat_slot), axis)), f64::from(dot(flat_own, flat_slot)));
         if angle < 0.0 {
             angle += TAU;
         }

@@ -2420,8 +2420,10 @@ src/ship/ship.gd                a ship is `batched` (every ship but the player's
   next GDScript tick), and `set_assist` and `reset_to` clear both.
 - **Parity is bit for bit.** The step repeats GDScript's arithmetic: 32-bit vectors, 64-bit scalars, a scalar rounded to 32
   bits before it scales a vector, Godot's `Vector3` operator order, its `clampf`, `minf`, `maxf` and `signf` comparisons, and
-  the same `exp` and `atan2` (both paths call the host's libm). `test_flight_step` runs 10 000 seeded commands and states per
-  ship type through both and finds no mismatch in any field; `test_flight_batch` flies a batched ship and its GDScript twin
+  `exp` and `atan2`. Since M9-T04 the native step takes them from the `libm` crate (pure Rust, the same bits on Linux and
+  Windows) while GDScript calls the host's libm, so the two may part by an ULP or so on the fields downstream of those calls.
+  `test_flight_step` runs 10 000 seeded commands and states per ship type through both: every field bit for bit except those,
+  which hold to a measured ULP tolerance written in the test; `test_flight_batch` flies a batched ship and its GDScript twin
   through one position (collisions off: Jolt rounds the torque of a force at a point against the body's world position, so
   twins at different positions can never match bit for bit) and finds the same velocity, spin, track and applied force.
 - **Entity-type-agnostic.** A slot is a spec (mass, thrusts, gains, limits, inertia, maxima) and a layout (any number of
@@ -2851,7 +2853,9 @@ src/ai/ai_pilot_driver.gd        the native path: a perception without contact l
   perception is not on the rows (no core, a pilot with a scripted or subclassed behaviour, a ship with no row this tick;
   `perf_native_brains` off did too until M4-T37 removed it).
 - **Bit for bit, with the seeds.** The maths repeats the GDScript op for op (32-bit vectors, 64-bit scalars, a scalar rounded
-  to 32 bits before it scales a vector, the engine's `atan2`, `sin`, `cos`, `tan`, `acos`, `exp` through the same libm).
+  to 32 bits before it scales a vector). The transcendentals (`atan2`, `sin`, `cos`, `tan`, `acos`, `exp`) are the `libm`
+  crate's since M9-T04, not the host's libm the GDScript brains call, so the live comparisons allow a measured ULP tolerance on
+  the fields downstream of them and stay exact elsewhere; the native kernels never reach the C runtime's maths (guard test).
   The seeded rolls are Godot's own: `hash([seed, "label"])` is the Array hash (murmur3 over `hash_one_uint64` of the int and
   djb2 of the String, `hash_fmix32` at the end), and `RandomNumberGenerator` is PCG32 with the engine's increment, `randf`
   from `ldexp` of a draw whose top and bottom bits are set (the bottom bit breaks the u32-to-f32 rounding ties upward). The

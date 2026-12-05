@@ -732,6 +732,60 @@ func test_the_kernels_hold_no_engine_type() -> void:
 		assert_true(FileAccess.get_file_as_string(user).contains("use crate::kernels::"), "%s reads the kernels" % user)
 
 
+## M9-T04 (Q1): the native maths take their transcendentals from the `libm` crate, never the C runtime, so the library gives the
+## same bits on Linux and Windows. The std float methods, `mul_add` and the engine's and glam's trig all reach the platform's libm.
+const C_MATHS_PATTERNS: Array[String] = [
+	"\\.(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|sin_cos|exp|exp2|exp_m1|ln|ln_1p|log|log2|log10|powf|powi|cbrt|hypot|mul_add)\\(",
+	"\\b(f32|f64)::(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|sin_cos|exp|exp2|exp_m1|ln|ln_1p|log|log2|log10|powf|powi|cbrt|hypot|mul_add)\\b",
+	"from_euler\\(|from_axis_angle\\(|\\.angle_to\\(|\\.signed_angle_to\\(|\\.slerp\\(|\\.rotated\\(|Quaternion|\\.get_euler\\(",
+]
+
+
+# Every native source file but the Rust tests (which may check against std), recursively.
+static func _native_sources(dir: String) -> PackedStringArray:
+	var found := PackedStringArray()
+	for file: String in DirAccess.get_files_at(dir):
+		if file.ends_with(".rs") and file != "tests.rs":
+			found.append(dir.path_join(file))
+	for sub: String in DirAccess.get_directories_at(dir):
+		found.append_array(_native_sources(dir.path_join(sub)))
+	return found
+
+
+# The lines of `source` (comments skipped) that call into the C runtime's maths.
+static func _c_maths_calls(source: String, patterns: Array[RegEx]) -> PackedStringArray:
+	var found := PackedStringArray()
+	var lines: PackedStringArray = source.split("\n")
+	for i: int in lines.size():
+		var code: String = lines[i].strip_edges()
+		if code.begins_with("//"):
+			continue
+		for pattern: RegEx in patterns:
+			if pattern.search(code) != null:
+				found.append("%d: %s" % [i + 1, code])
+	return found
+
+
+func test_the_native_maths_never_reach_the_c_runtime() -> void:
+	var patterns: Array[RegEx] = []
+	for text: String in C_MATHS_PATTERNS:
+		patterns.append(RegEx.create_from_string(text))
+	# The guard must catch what it guards against, or a broken pattern would pass everything.
+	for bad: String in ["let s = angle.sin();", "y.atan2(x)", "f64::cos(a)", "a.mul_add(b, c)", "Basis::from_euler(e)",
+			"v.rotated(axis, a)", "q: Quaternion", "x.hypot(y)", "x.ln()"]:
+		assert_eq(_c_maths_calls(bad, patterns).size(), 1, "the guard catches %s" % bad)
+	for good: String in ["let s = libm::sin(angle);", "v3::rotated(v, axis, a)", "rotated(v, axis, a)", "x.sqrt()", "// x.sin()"]:
+		assert_eq(_c_maths_calls(good, patterns).size(), 0, "the guard lets %s pass" % good)
+	var files: PackedStringArray = _native_sources("res://native/src")
+	assert_gt(files.size(), 40, "the guard sees the native sources")
+	var violations := PackedStringArray()
+	for path: String in files:
+		for hit: String in _c_maths_calls(FileAccess.get_file_as_string(path), patterns):
+			violations.append("%s:%s" % [path.trim_prefix("res://native/src/"), hit])
+	assert_eq(violations.size(), 0, "native maths through the C runtime (use libm::): %s" % violations)
+	assert_true(FileAccess.get_file_as_string("res://native/src/v3.rs").contains("libm::cosf("), "the kernels call libm")
+
+
 func test_sync_in_and_sync_out_are_the_only_places_the_core_touches_the_engine() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9

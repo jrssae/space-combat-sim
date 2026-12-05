@@ -11,10 +11,13 @@ const STARFURY_FIXTURE: String = "res://tests/fixtures/hardpoints_nominal.json"
 const RAIDER_FIXTURE: String = "res://tests/fixtures/hardpoints_raider_nominal.json"
 const SAMPLES: int = 10000
 const DT: float = 1.0 / 60.0
-## Fields whose native value may differ from GDScript's within this relative tolerance (none expected: every field is
-## compared bit for bit, and a field is only listed here, with the reason, once a run shows the maths cannot match).
-const TOLERATED: Dictionary = {}
-const REL_TOL: float = 1e-6
+## Fields whose native value may differ from GDScript's by at most this many ULP (`UlpCompare`); every other field is compared
+## bit for bit. Since M9-T04 the native step's `exp` and `atan2` are the `libm` crate's while `FlightAssist` calls the host's
+## libm, so the pod-yaw smoothing (`1 - exp(-dt / tau)`) may part by an ULP. The pod-yaw values live in [-1, 1] and cancel
+## toward zero, so they count in the ULP of 1 (`TOLERATED_SCALE`). Measured on Linux (glibc 2.43) on 2026-12-04, each sample
+## stepped from the same assist state: worst 1 ULP on both fields and both ships (in about 6 % of the samples), so 2.
+const TOLERATED: Dictionary = {"pod_yaw_cmd": 2, "assist_state": 2}
+const TOLERATED_SCALE: float = 1.0
 
 
 # A fresh native step, or null (asserting) when the library lacks the class.
@@ -110,23 +113,15 @@ static func _ship_forces(spec: ShipSpec, out: FlightOutput, b: Basis, v: Vector3
 	return {"force": applied, "torque": torque, "velocity": velocity}
 
 
-# Compares one native row with the reference; counts a mismatch per field in `misses` and the worst relative error in
+# Compares one native row with the reference; counts a mismatch per field in `misses` and the worst distance in ULP in
 # `worst`. Exact unless the field is in TOLERATED.
 static func _check(misses: Dictionary, worst: Dictionary, field: String, native: Variant, reference: Variant) -> void:
-	var same: bool = native == reference
-	var rel: float = 0.0
-	if not same:
-		if native is Vector3:
-			var n: Vector3 = native
-			var r: Vector3 = reference
-			rel = (n - r).length() / maxf(r.length(), 1e-30)
-		else:
-			rel = absf(float(native) - float(reference)) / maxf(absf(float(reference)), 1e-30)
-		if TOLERATED.has(field) and rel <= REL_TOL:
-			same = true
-	if not same:
+	if native == reference:
+		return
+	var ulps: int = UlpCompare.distance(native, reference, TOLERATED_SCALE if TOLERATED.has(field) else 0.0)
+	worst[field] = maxi(int(worst.get(field, 0)), ulps)
+	if not (TOLERATED.has(field) and ulps <= int(TOLERATED[field])):
 		misses[field] = int(misses.get(field, 0)) + 1
-		worst[field] = maxf(float(worst.get(field, 0.0)), rel)
 
 
 # The differential run for one ship type: returns the mismatch counts per field (empty when every sample matched).
@@ -169,6 +164,8 @@ func _differential(spec_path: String, fixture: String, seed: int) -> Dictionary:
 			dt = 0.0
 		elif rng.randf() < 0.1:
 			dt = 1.0 / 20.0
+		# Each sample steps from the same assist state, so an ULP apart in one step does not carry into the next.
+		step.set_assist_state(slot, model.assist.pod_yaw_smoothed)
 		# The reference, body frame in, exactly as the ship node does it.
 		var to_body: Basis = b.transposed()
 		var out: FlightOutput = model.compute(cmd, to_body * v, to_body * w, to_body * env, assist_on, dt, has_propellant)
@@ -212,9 +209,9 @@ func _differential(spec_path: String, fixture: String, seed: int) -> Dictionary:
 		_check(misses, worst, "propellant_empty", os[FlightBatch.OutScalar.PROPELLANT_EMPTY], 1.0 if out.propellant_empty else 0.0)
 		_check(misses, worst, "assist_state", step.assist_state(slot), model.assist.pod_yaw_smoothed)
 	assert_eq(stepped, SAMPLES, "every sample stepped")
-	for field: String in misses:
-		gut.p("%s: %s mismatches in %d of %d samples, worst relative error %s" % [spec.asset_id, field, misses[field], SAMPLES,
-				worst.get(field, 0.0)])
+	for field: String in worst:
+		gut.p("%s: %s differs in %d of %d samples beyond its tolerance, worst %d ULP" % [spec.asset_id, field,
+				int(misses.get(field, 0)), SAMPLES, worst[field]])
 	return misses
 
 

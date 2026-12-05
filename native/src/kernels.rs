@@ -1244,7 +1244,7 @@ pub mod flight {
         let tau = spec.pod_yaw_smoothing_s;
         let mut alpha = 1.0;
         if tau > 0.0 && dt > 0.0 {
-            alpha = 1.0 - (-dt / tau).exp();
+            alpha = 1.0 - libm::exp(-dt / tau);
         } else if dt <= 0.0 {
             alpha = 0.0;
         }
@@ -1320,7 +1320,7 @@ pub mod flight {
         let d = normalized(dir_b);
         let axis = Vector3::new(d.y, -d.x, 0.0);
         let sine = f64::from(length(axis));
-        let angle = sine.atan2(f64::from(-d.z));
+        let angle = libm::atan2(sine, f64::from(-d.z));
         if angle == 0.0 {
             return Vector3::ZERO;
         }

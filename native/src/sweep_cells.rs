@@ -331,7 +331,7 @@ fn level_for(reach: f64) -> Option<usize> {
 }
 
 fn cell_size(level: usize) -> f64 {
-    BASE_CELL_M * LEVEL_FACTOR.powi(level as i32)
+    BASE_CELL_M * libm::pow(LEVEL_FACTOR, level as f64)
 }
 
 fn finite(v: Vector3) -> bool {

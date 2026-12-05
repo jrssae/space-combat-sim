@@ -79,3 +79,21 @@ ticks early. Only the mine fields of those ticks moved (mines set off, the mines
 26-38, `rebase_at_90` 3-18, `relation_changed_at_120` 18-24); every turret's pick, aim and shot, every projectile made, every
 kill and the end counts are byte for byte the old recording's (compared against the log of the commit before M7-T64, which still
 gave the stored digests).
+
+
+**M9-T04 re-recorded** `brain_tolerance`, `pilot_kernels` and `turret_kernel`: the native kernels take their transcendentals from
+the `libm` crate (the same bits on Linux and Windows) instead of the host's libm, so a few results moved in their last bits.
+Run with the M7-T16 command's list plus `res://tests/unit/test_pilot_kernels.gd,res://tests/unit/test_turret_kernel.gd`; only
+these three files changed, every other recording (the 100-ship battles, `flight_parity_fight`, `weapon_rows_battle`,
+`core_state`, `sim_core`, `pilot_kernels_in_play`, `targeting_on_read`) still matches bit for bit. What moved (old → new):
+
+- `brain_tolerance` native, `furball_50_seed_2` and `spread_50_seed_2`: one ship's position at 10 s (by 8e-6 m and 1e-4 m);
+  hits (248, 324) and mix unchanged; the other four cases unchanged.
+- `pilot_kernels` `avoidance` 10 of 600 filtered velocities, `ties` 6 of 400, by at most 4 and 2 32-bit ULP; no urgency
+  verdict and no tie's side changed; `lanes` unchanged. **The moved `avoidance` and `ties` entries end their GDScript
+  provenance** (`AvoidanceMath`, recorded at M4-T42): they are native self-recordings from here on; `lanes` is still the
+  GDScript verdicts.
+- `turret_kernel` `seed_7` 594 of 600 ticks, `rebase_at_90` 239 of 240, `relation_changed_at_120` 125 of 240: only each
+  turret's logged aim error (`angle_to`, now `libm::atan2f`) moved, in its last digit; every pick, aim vector, shot,
+  projectile made, hit, kill and the end counts are byte for byte the old log's (compared field by field against the build
+  before M9-T04). Already a native recording since M7-T64.

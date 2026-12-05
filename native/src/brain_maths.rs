@@ -177,7 +177,7 @@ pub fn angle_to(basis: &Basis, direction: Vector3) -> f64 {
         return 0.0;
     }
     let d_b = xform_inv(basis, normalized(direction));
-    f64::from(length(Vector3::new(d_b.y, -d_b.x, 0.0))).atan2(f64::from(-d_b.z))
+    libm::atan2(f64::from(length(Vector3::new(d_b.y, -d_b.x, 0.0))), f64::from(-d_b.z))
 }
 
 /// `PilotSteering.face`: the pilot `rot` that turns the nose toward `direction`; no roll.
@@ -188,7 +188,7 @@ pub fn face(basis: &Basis, direction: Vector3, rate_max: Vector3, gain: f64) -> 
     let d_b = xform_inv(basis, normalized(direction));
     let mut axis = Vector3::new(d_b.y, -d_b.x, 0.0);
     let sin_angle = f64::from(length(axis));
-    let angle = sin_angle.atan2(f64::from(-d_b.z));
+    let angle = libm::atan2(sin_angle, f64::from(-d_b.z));
     if sin_angle < 1e-6 {
         if -d_b.z > 0.0 {
             return Vector3::ZERO;
@@ -234,7 +234,7 @@ pub fn align_roll(basis: &Basis, up: Vector3, rate_max: Vector3, gain: f64) -> f
     if f64::from(flat_sq) < 1e-12 {
         return 0.0;
     }
-    let angle = f64::from(u_b.x).atan2(f64::from(u_b.y));
+    let angle = libm::atan2(f64::from(u_b.x), f64::from(u_b.y));
     if angle.abs() < 1e-9 {
         return 0.0;
     }
@@ -276,7 +276,7 @@ pub fn seek(
     let angle_deg = if all_axes {
         0.0
     } else {
-        rad_to_deg(f64::from(length(Vector3::new(dv_b.x, dv_b.y, 0.0))).atan2(f64::from(-dv_b.z)))
+        rad_to_deg(libm::atan2(f64::from(length(Vector3::new(dv_b.x, dv_b.y, 0.0))), f64::from(-dv_b.z)))
     };
     if all_axes || angle_deg < MAINS_CONE_DEG {
         out.main = clampf(f64::from(-dv_b.z) / (cap.a_main * horizon_s), 0.0, 1.0);
@@ -298,7 +298,7 @@ pub fn lean_toward(base: Vector3, accel: Vector3, a_side: f64, max_lean_rad: f64
         return base;
     }
     let amplitude = (side_len * side_len + along * along).sqrt();
-    let mut lean = clampf(a_side / amplitude, 0.0, 1.0).acos() - along.abs().atan2(side_len);
+    let mut lean = libm::acos(clampf(a_side / amplitude, 0.0, 1.0)) - libm::atan2(along.abs(), side_len);
     lean = clampf(lean, 0.0, max_lean_rad);
     let toward = if along >= 0.0 {
         div_s(side, side_len as f32)
@@ -306,8 +306,8 @@ pub fn lean_toward(base: Vector3, accel: Vector3, a_side: f64, max_lean_rad: f64
         div_s(neg(side), side_len as f32)
     };
     normalized(add(
-        scale(base, lean.cos() as f32),
-        scale(toward, lean.sin() as f32),
+        scale(base, libm::cos(lean) as f32),
+        scale(toward, libm::sin(lean) as f32),
     ))
 }
 
@@ -899,7 +899,7 @@ impl Manoeuvre {
     fn step_pod_turn(&mut self, p: &Pose) -> FlightCmd {
         let nose = p.forward();
         self.yaw_deg = rad_to_deg(
-            f64::from(dot(nose, self.right0)).atan2(f64::from(dot(nose, self.forward0))),
+            libm::atan2(f64::from(dot(nose, self.right0)), f64::from(dot(nose, self.forward0))),
         );
         let mut cmd = FlightCmd::default();
         if self.yaw_deg > 30.0 {

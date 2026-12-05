@@ -219,7 +219,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T01 | Repo plumbing: the `.gdextension`'s Windows entries, `.gitignore`, one per-OS library-name helper, reserved Windows names refused as profile names | - | Sonnet | Linux | Linux green; no `libscs_native.so` literal outside the helper and its tests | done |
 | T02 | Godot editor and export templates on Windows: the win64 editor pinned by SHA-256, the Windows templates kept, self-contained mode for exports | - | Sonnet | Linux (Windows in T09) | Linux release byte-identical in layout; hashes in `docs/research-notes.md` | done |
 | T03 | The native DLL with MSVC: `+crt-static`, `build_native.sh` and `lib_tests.sh` on Windows, cargo tests | T01 | Sonnet | Linux (Windows in T09) | Linux build unchanged; the Windows path written per Q2 | done |
-| T04 | `libm` in the native kernels, on Linux: the dependency, the call sites, the guard, `maths_golden`, the ULP tolerances, the re-record, the benchmark (Q1) | - | Opus | Linux | Suite green twice; AC6 numbers; README section | not started |
+| T04 | `libm` in the native kernels, on Linux: the dependency, the call sites, the guard, `maths_golden`, the ULP tolerances, the re-record, the benchmark (Q1) | - | Opus | Linux | Suite green twice; AC6 numbers; README section | in progress |
 | T05 | Windows mode for the mixed parity tests: the 3 fixable files, the 12 Linux-exact ones, the Jolt finding (Q1, D9.5) | T04 | Opus | Linux (Windows in T10) | Linux bit-exact as before; the Windows mode runs on Linux by a test switch and passes | not started |
 | T06 | The scripts under Git Bash: no `flock`, Python's name and venv, CRLF, the settings path, the `fork` test, the smoke's kill | T01 | Sonnet | Linux (Windows in T09) | Linux output and exit codes unchanged | done |
 | T07 | Windows export preset and release zip: "Windows release" preset, `build_release.sh` Windows mode, the icon and version info, `release_smoke.sh` on Windows (Q3) | T02, T03, T06 | Sonnet | Linux (Windows in T09) | Linux preset unchanged; the Windows preset reviewed against Godot 4.7.2's options | done |
@@ -309,6 +309,15 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   switch (the M10 work on `m9` has moved the numbers since M4-T44's 7.42 ms and 9.22 ms, so those are quoted, not compared).
   The study's estimate is at most 0.15 ms a tick at 500.
 - **Done when:** the guard and `maths_golden` green; the suite green twice on Linux; AC6's numbers in the Done notes.
+- **Done (2026-12-05, in progress until the maintainer's OK):** `libm =0.2.16`; 80 `libm::` calls on 68 lines in 13 files (m9 has no
+  `capital_brain`; the spec's 97 counted M10 files), `powi` too. Guard and `maths_golden` (15 functions) green. ULP tolerances,
+  measured worst in brackets: flight step pod yaw 2 (1), flight batch 2 (0), brain face 4 (3), manoeuvres 4 (0), thinks 4 (0),
+  turret turn and angle 2 (1); the flight step and batch now step each sample from the same assist state instead of loosening.
+  Re-recorded `brain_tolerance`, `pilot_kernels`, `turret_kernel` only (README "M9-T04 re-recorded"). AC6, `battle` 3 seeds,
+  same commit without and with `libm`: 500 6.28 → 6.36 ms, 1 000 7.05 → 7.14 ms (+1.3 %; M4-T44: 7.42 and 9.22 ms). The
+  library imports no libm symbol; highest `GLIBC_2.34` (was 2.43 through `atan2f`): Mint's 2.39 loads it, and the Arch,
+  CachyOS and Mint smokes and windowed runs passed with it. Suite green twice (4 shards each; a serial first try hit the 2 h
+  background limit at GUT file 175, no failures): Python 1270, Rust 269, GUT 4853 with 0 failing (38 pending), smokes passed.
 
 ### M9-T05 Windows mode for the mixed parity tests
 

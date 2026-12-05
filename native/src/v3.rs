@@ -157,11 +157,11 @@ pub fn col_c(b: &Basis) -> Vector3 {
 pub fn rotated(v: Vector3, axis: Vector3, angle: f32) -> Vector3 {
     let (x, y, z) = (axis.x, axis.y, axis.z);
     let sq = Vector3::new(x * x, y * y, z * z);
-    let cosine = angle.cos();
+    let cosine = libm::cosf(angle);
     let r00 = sq.x + cosine * (1.0 - sq.x);
     let r11 = sq.y + cosine * (1.0 - sq.y);
     let r22 = sq.z + cosine * (1.0 - sq.z);
-    let sine = angle.sin();
+    let sine = libm::sinf(angle);
     let t = 1.0 - cosine;
     let (xyzt, zyxs) = (x * y * t, z * sine);
     let (r01, r10) = (xyzt - zyxs, xyzt + zyxs);
