@@ -8,7 +8,8 @@ and M10's changes are out of scope. M9 merges to `main` when accepted; `m10` pic
 **Re-based on `main` (2026-12-05, maintainer):** on 2026-12-04 M10's work in progress was merged into `main` (`d776625b`), so `m9`
 (still on `02aeec99`) lacked 459 of `main`'s commits, and the local runs since had also used M10's generated assets with M9's
 code. The maintainer paused M9: T20 merges `main` into `m9` and adopts M10's code (`libm`, parity classes), T21 retests every
-earlier result on that base, and no earlier pass counts until T21 repeats it. Tasks T01 to T09 are reopened for that retest. Planned from two read-only reviews of `af5492c9`: a Windows
+earlier result on that base, and no earlier pass counts until T21 repeats it. Tasks T01 to T09 and T14 are reopened for that
+retest; T17 is parked (its work in `stash@{0}`) until T21 restores it. Planned from two read-only reviews of `af5492c9`: a Windows
 portability review and a parity and `libm` study (the controller's scratchpad, not in the repo; their findings are cited below
 by file and line, checked against `af5492c9`). The maintainer answered their questions on 2026-11-25 and 2026-11-26 (Q1 to Q8).
 
@@ -257,10 +258,10 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T10 | Confirm on the Windows runner: `maths_golden`, the exact classes, the Windows mode, the full GUT run once | T04, T05, T09 | Opus | Windows runner | AC2, AC3, AC5; the open checks answered in `docs/research-notes.md` | not started |
 | T11 | Docs: `CLAUDE.md`, architecture, research notes, the playtest checklist, third-party, `info.md` | T10 | Sonnet | - | AC8 except the roadmap row | not started |
 | T12 | (H) Play-test on the RTX 3060 PC: the tutorial with the gamepad and the keyboard (Q6) | T10, T11 | maintainer | RTX 3060 PC | AC9 | not started |
-| T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | done |
+| T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | in progress |
 | T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | in progress |
 | T16 | The Windows release under Proton on the Linux machine: `scripts/proton_smoke.sh`, CI's zip, the headless smoke, a Vulkan and a D3D12 window, the pad; optionally the parity files in their Windows mode under the win64 editor (D9.7) | T09 (T05 for the optional part) | Sonnet | maintainer's Linux machine | AC13 | in progress |
-| T17 | GitHub Releases from a tag: `release.yml`, the version check, the Linux tarball and the Windows zip built and smoked, `SHA256SUMS`, a draft release; "Making a release" in `docs/playtest.md` (D9.8) | T07, T09 | Sonnet | Linux and Windows runners | AC14 | not started |
+| T17 | GitHub Releases from a tag: `release.yml`, the version check, the Linux tarball and the Windows zip built and smoked, `SHA256SUMS`, a draft release; "Making a release" in `docs/playtest.md` (D9.8) | T07, T09 | Sonnet | Linux and Windows runners | AC14 | in progress |
 | T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | not started |
 | T19 | Keep both platforms green after M9: the "Platforms" rules in `CLAUDE.md`, the cross-platform section in the architecture, the milestone template's Platforms criterion and close-out runs, and M10's "adopt M9" task | T10 | Opus | - | AC16 | not started |
 | T20 | Merge `main` into `m9` (M10's work in progress, 459 commits) and adopt it: the conflicts, M10's kernels on `libm`, M10's parity files classed with a Windows mode, one re-record, assets and native library rebuilt (maintainer, 2026-12-05) | - | Opus | Linux | Merge committed; the guard and `maths_golden` green; every parity file green in both modes; pushed and both CI builds green | not started |
@@ -641,7 +642,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 
 - **Rule (maintainer, 2026-12-05):** no result from before T20 counts. Each is repeated on `m9` after T20, with assets built from
   `m9`'s own generators, and recorded in a table here (task, check, before, after).
-- **Checks:** T01 to T03 and T06 to T09 through CI (Linux and Windows) and their local checks; T04's guard, `maths_golden` and AC6
+- **Checks:** T14's box checks (`distrobox_setup.sh status`, `vulkaninfo`, the pad, `pactl`); T01 to T03 and T06 to T09 through CI (Linux and Windows) and their local checks; T04's guard, `maths_golden` and AC6
   (`battle` 500 and 1 000, with and without `libm` on the same commit); T05's parity files in both modes; the standard suite twice
   (sharded); T15's `distro_smoke.sh all` with the pad on; T16's `proton_smoke.sh` on the merged base's CI zip; the release's glibc
   floor.
