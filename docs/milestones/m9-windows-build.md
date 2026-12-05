@@ -460,7 +460,14 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   `docs/research-notes.md`'s `0.9.0.0` is updated with it). After the merge, tag `main` as `v0.7.0` and push the tag on the
   maintainer's go-ahead; T17's workflow builds the draft release (tarball, AppImage, Windows zip, `SHA256SUMS`); check its files
   (sizes, checksums, the AppImage and tarball run once on the host) and the maintainer publishes it.
-- **Done when:** AC4; the maintainer accepts; the `v0.7.0` release is published.
+- **README (maintainer, 2026-12-05):** before the tag, `README.md` gains a short "Download and play" section for players, an
+  exception the maintainer granted for this step only (`README.md` is otherwise the maintainer's; the rest of it stays as it is): where the releases are; **Windows:** unzip,
+  run `space-combat-sim.exe`, the SmartScreen "More info, Run anyway" prompt (the build is unsigned); **Linux:** the AppImage
+  (`chmod +x`, run) or the tarball (unpack, run `space-combat-sim.x86_64`), glibc 2.34 or newer (Ubuntu 22.04, Mint 21, Debian 12
+  and later); a Vulkan GPU and driver on both; a gamepad or keyboard and mouse; where saves and settings live on each; how to
+  check `SHA256SUMS`. Brief, plain words for a typical player, no developer detail; the maintainer reviews the text before the
+  tag.
+- **Done when:** AC4; the maintainer accepts; the README section is in; the `v0.7.0` release is published.
 
 ### M9-T14 Distroboxes for Arch, CachyOS and Linux Mint
 
