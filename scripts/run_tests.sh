@@ -10,7 +10,8 @@
 #   run_tests.sh --full      standard plus the balance tests.
 # GUT_SHARD=k/n (CI, standard) runs only every n-th GUT script from the k-th, in path order, so n jobs share the GUT run; the
 # Rust tests and the console smoke runs then run in shard 1 only (and the Python tests too, unless PYTHON_TESTS=0: CI runs them
-# in a job of their own). Unset (the default) runs everything.
+# in a job of their own). Unset (the default) runs everything. GUT_SHARD_TIMEOUT (seconds, 2400 by default, CI's) is a shard's GUT
+# limit; a local sharded run on a busy machine raises it.
 # GUT_SLOW=1 (the default here, and CI) runs the slow GUT files too (M4-T36, Q58: the long seeded parity fights,
 # `tests/fixtures/slow_tests.gd`); GUT_SLOW=0 leaves them out. GUT_BALANCE=1 runs the balance tests (`tests/fixtures/balance_tests.gd`);
 # only --balance and --full set it. A focused GUT run without this script leaves both out.
@@ -180,7 +181,8 @@ echo "== GUT"
 # message, not a cancelled job.
 gut_timeout=10800
 if [[ -n "${GUT_SHARD:-}" ]]; then
-    gut_timeout=2400
+    gut_timeout="${GUT_SHARD_TIMEOUT:-2400}"
+    [[ "${gut_timeout}" =~ ^[0-9]+$ ]] || fail "GUT_SHARD_TIMEOUT must be whole seconds, got '${gut_timeout}'."
 elif [[ "${mode}" == "full" ]]; then
     # The balance fights add about half an hour or more on top (M5-T20).
     gut_timeout=14400
