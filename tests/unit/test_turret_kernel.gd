@@ -87,7 +87,8 @@ func test_a_seeded_battle_gives_the_recorded_picks_aims_fire_ticks_and_kills() -
 	var native: WeaponRowsScene = WeaponRowsScene.build(self, 7)
 	native.run(600)
 	assert_eq(native.director.weapons_path(), &"native", "the run is on the native rows")
-	_assert_recorded("seed_7", native.log)
+	native.dispose()
+	_assert_recorded("seed_7", native.log, _seeded_run.bind(7, 600, 0))
 	# The scene exercised every part: picks, shots, kills, beams, launches and mines.
 	var reference: WeaponRowsScene = native
 	var last: Dictionary = reference.log[reference.log.size() - 1]
@@ -108,12 +109,13 @@ func test_a_rebase_between_the_sync_and_the_step_changes_nothing() -> void:
 	native.rebase_at = 90
 	native.run(240)
 	assert_eq(native.director.weapons_path(), &"native")
-	_assert_recorded("rebase_at_90", native.log)
+	native.dispose()
+	_assert_recorded("rebase_at_90", native.log, _seeded_run.bind(11, 240, 90))
 
 
 func test_a_relation_changed_mid_run_is_followed_the_same_tick() -> void:
 	var native_log: Array = _relation_run()
-	_assert_recorded("relation_changed_at_120", native_log)
+	_assert_recorded("relation_changed_at_120", native_log, _relation_run)
 	# Within a retarget (six ticks) every gun has let go: the rows read the new table.
 	var after: Dictionary = native_log[130]
 	var held: int = 0
@@ -153,10 +155,29 @@ func _relation_run() -> Array:
 	return out
 
 
+# The scene of `seed_value` run `ticks` ticks (rebased at `rebase_at`, 0 for none) and taken out of the tree: its log.
+func _seeded_run(seed_value: int, ticks: int, rebase_at: int) -> Array:
+	var scene: WeaponRowsScene = WeaponRowsScene.build(self, seed_value)
+	scene.rebase_at = rebase_at
+	scene.run(ticks)
+	scene.dispose()
+	return scene.log
+
+
 # Fails at the first tick whose entry differs from the recorded log (the GDScript stand-ins'; re-recorded from the native
-# rows at M7-T64, when mine blasts began to chain).
-func _assert_recorded(case: String, log: Array) -> void:
+# rows at M7-T64, when mine blasts began to chain). In the Windows mode (M9-T05) the scene's moves use the engine's trig,
+# so the log is held to a second run of itself (`again` gives its log) instead.
+func _assert_recorded(case: String, log: Array, again: Callable) -> void:
 	var got: Array = WeaponRowsScene.digests(log)
+	if not ParityFixture.exact():
+		var second: Array = WeaponRowsScene.digests(again.call())
+		assert_eq(second.size(), got.size(), "%s, Windows mode: as many ticks in a second run" % case)
+		for t: int in mini(got.size(), second.size()):
+			if got[t] != second[t]:
+				fail_test("%s, Windows mode: tick %d differs in a second run: %s" % [case, t, var_to_str(log[t]).left(400)])
+				return
+		pass_test("%s, Windows mode: %d ticks equal a second run byte for byte" % [case, got.size()])
+		return
 	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, case, got)
 	assert_not_null(recorded, "%s: the log was recorded" % case)
 	if recorded == null:

@@ -13,7 +13,7 @@ extends GutTest
 ##   later (Q53, new reference outcomes accepted): the mix stays within 5 points and the hits within 20 %; the twins' distance
 ##   is printed, not gated.
 ## - `native_*`: the batch's lines on the delayed step (the threaded step's bit-for-bit reference), which the threaded fight
-##   must print exactly.
+##   must print exactly. In the Windows mode (M9-T05) the delayed fights are flown live instead.
 
 const SHIPS: int = 25
 const TWIN_AT_S: int = 10
@@ -92,8 +92,15 @@ func test_the_seeded_fight_matches_its_recordings() -> void:
 	var on_30: Dictionary = await _fight_async(_THREADED, FIGHT_MEASURE_S, "on_30s")
 	assert_eq(on_10.get("flight.path"), "native", "the batch flew the fight")
 	assert_eq(on_10.get("flight.stepped"), str(SHIPS), "every ship in the batch")
-	assert_eq(ParityFixture.encode(_kept(on_10)), recorded["native_10s"], "the threaded fight's 10 s are the recorded ones")
-	assert_eq(ParityFixture.encode(_kept(on_30)), recorded["native_30s"], "and its 30 s")
+	if ParityFixture.exact():
+		assert_eq(ParityFixture.encode(_kept(on_10)), recorded["native_10s"], "the threaded fight's 10 s are the recorded ones")
+		assert_eq(ParityFixture.encode(_kept(on_30)), recorded["native_30s"], "and its 30 s")
+	else:
+		# Windows mode (M9-T05): Jolt's bits are Linux's only on Linux, so the delayed step's fights are flown here.
+		var delayed_10: Dictionary = await _fight_async(_DELAYED, TWIN_MEASURE_S, "delayed_10s")
+		var delayed_30: Dictionary = await _fight_async(_DELAYED, FIGHT_MEASURE_S, "delayed_30s")
+		assert_eq(_kept(on_10), _kept(delayed_10), "Windows mode: the threaded fight's 10 s are the delayed step's")
+		assert_eq(_kept(on_30), _kept(delayed_30), "Windows mode: and its 30 s")
 	# Q16 against the GDScript fight.
 	var on_pos: Dictionary = _positions(on_10)
 	var off_pos: Dictionary = _positions(recorded["gdscript_10s"])

@@ -10,7 +10,8 @@ extends GutTest
 ## GDScript's by the orbit's tide alone. The tier is off, as when the GDScript battle was recorded: this file counts the
 ## hits the resolver lands, and a tier row's fire is rolled, not resolved (`test_tier_outcomes.gd` holds that). Its ships are placed
 ## (`arrive=placed`, M6-T22): since ships fly out of their jump points' funnels, an arriving battle starts seconds later and
-## elsewhere; this file guards the weapons, so it keeps the start it was recorded with.
+## elsewhere; this file guards the weapons, so it keeps the start it was recorded with. The Windows mode (M9-T05) needs nothing
+## of its own: counts within 10 % of the Linux recording hold on any platform.
 
 const NATIVE_CLASS: StringName = &"ScsWeaponRows"
 const ROOT: String = "user://test_weapon_rows_battle"

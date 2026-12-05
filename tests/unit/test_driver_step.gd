@@ -82,14 +82,20 @@ func _battle(threads: int, with_player: bool, ticks: int = TICKS) -> Dictionary:
 func test_the_hosted_step_flies_the_same_battle_with_near_and_far_ships() -> void:
 	var label: String = "a player among them"
 	var hosted: Dictionary = await _battle(1, true)
+	assert_gt(int(hosted["hosted_max"]), SeededBattle.SHIPS / 2, "%s: most drivers were hosted (%d)" % [label, int(hosted["hosted_max"])])
+	assert_lt(int(hosted["processing_min"]), SeededBattle.SHIPS / 10, "%s: hosted drivers do not tick (%d still processing at the fewest)" % [
+			label, int(hosted["processing_min"])])
+	if not ParityFixture.exact():
+		# Windows mode (M9-T05): Jolt's bits are Linux's only on Linux, so the battle is held to itself on six threads.
+		assert_gt(int(hosted["hits_total"]), 10, "%s: hits landed (%d)" % [label, int(hosted["hits_total"])])
+		assert_eq(SeededBattle.hosted_digest(await _battle(6, true), 1), SeededBattle.hosted_digest(hosted, 1),
+				"%s, Windows mode: six threads give the same thinks, held ticks, rows, commands, hits and pilots as one" % label)
+		return
 	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "battle_near_and_far", SeededBattle.hosted_digest(hosted, 1))
 	assert_not_null(recorded, "%s: the drivers' own step was recorded" % label)
 	if recorded == null:
 		return
 	assert_gt(int(recorded["hits_total"]), 10, "%s: hits landed (%d)" % [label, int(recorded["hits_total"])])
-	assert_gt(int(hosted["hosted_max"]), SeededBattle.SHIPS / 2, "%s: most drivers were hosted (%d)" % [label, int(hosted["hosted_max"])])
-	assert_lt(int(hosted["processing_min"]), SeededBattle.SHIPS / 10, "%s: hosted drivers do not tick (%d still processing at the fewest)" % [
-			label, int(hosted["processing_min"])])
 	assert_eq(ParityFixture.encode(SeededBattle.hosted_digest(hosted, 1)), recorded,
 			"%s: the same thinks, held ticks, rows, commands, hits and pilots as the drivers' own step (recorded); ship 0: %s" % [
 			label, hosted["first"]])

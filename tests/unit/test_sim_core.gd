@@ -53,7 +53,7 @@ func _body(at: Vector3, faction: StringName, label: String, radius: float = 12.0
 	body.freeze = true
 	world.add_child(body)
 	body.add_to_group(WorldFrame.SHIFTABLE_GROUP)
-	body.global_transform = Transform3D(Basis.from_euler(Vector3(at.x * 0.001, at.y * 0.002, at.z * 0.003)), at)
+	body.global_transform = Transform3D(PortableBasis.from_euler(Vector3(at.x * 0.001, at.y * 0.002, at.z * 0.003)), at)
 	body.linear_velocity = Vector3(at.z * 0.01, -at.x * 0.01, 3.0)
 	body.angular_velocity = Vector3(at.y * 0.0001, 0.01, -at.x * 0.0001)
 	var hull := Damageable.new()
@@ -349,6 +349,7 @@ func test_the_contact_scan_answers_from_the_core_as_from_its_own_load() -> void:
 func test_the_hit_sweep_pairs_from_the_core_as_from_its_own_load() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 808
+	PortableBasis.begin()  # M9-T05: the turned bodies with Linux's bits on every platform
 	var resolver := HitResolver.new()
 	resolver.name = "HitResolver"
 	add_child_autofree(resolver)
@@ -384,6 +385,7 @@ func test_the_hit_sweep_pairs_from_the_core_as_from_its_own_load() -> void:
 		if core_moved[0] != from_core[0]:
 			bolts_moved_pairs = true
 	assert_true(bolts_moved_pairs, "the moved bolts paired differently in some round, so the second sync was tested")
+	assert_eq(PortableBasis.finish("sim_core_hit_sweep"), 0, "the portable bases are the engine's (M9-T05)")
 
 
 func test_a_bolt_on_its_launch_tick_sweeps_only_its_muzzle() -> void:
@@ -413,6 +415,7 @@ func test_a_bolt_on_its_launch_tick_sweeps_only_its_muzzle() -> void:
 func test_a_hull_destroyed_between_the_resolvers_leaves_the_ram_rows() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2102
+	PortableBasis.begin()
 	var hits := HitResolver.new()
 	hits.name = "HitResolver"
 	add_child_autofree(hits)
@@ -440,6 +443,7 @@ func test_a_hull_destroyed_between_the_resolvers_leaves_the_ram_rows() -> void:
 	var own: Variant = ParityFixture.stored(FIXTURE, "ram_rows_after_a_kill")
 	assert_eq(ParityFixture.encode([from_core, core_count]), own,
 			"the destroyed hull is out of the core's hull rows and the pairs are the tree walk's (recorded)")
+	assert_eq(PortableBasis.finish("sim_core_ram_rows_after_a_kill"), 0, "the portable bases are the engine's (M9-T05)")
 
 
 func test_a_ship_parked_after_the_resync_and_back_the_next_tick_gets_a_new_handle() -> void:
@@ -484,6 +488,7 @@ func test_a_ship_back_from_the_pool_after_a_broadcast_scan_keeps_its_own_body() 
 func test_the_ram_broad_phase_pairs_from_the_core_as_from_its_own_load() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2101
+	PortableBasis.begin()
 	var rams := RamResolver.new()
 	rams.name = "RamResolver"
 	rams.world = world
@@ -510,6 +515,7 @@ func test_the_ram_broad_phase_pairs_from_the_core_as_from_its_own_load() -> void
 		assert_eq(ParityFixture.encode(from_core), own, "round %d: the hull pairs the resolver's own gather gave (recorded)" % round)
 		assert_true(from_core.size() > 1 or round == 0, "round %d: there were pairs to compare" % round)
 		assert_eq(rams.source(), &"core", "round %d: the resolver read the core" % round)
+	assert_eq(PortableBasis.finish("sim_core_ram_broad_phase"), 0, "the portable bases are the engine's (M9-T05)")
 
 
 ## Reuses a ship inside a tick as a carrier launch does (priority -5, after the core's first sync): parked, then taken
@@ -533,8 +539,23 @@ class Launcher extends Node:
 
 
 func test_the_flight_step_from_the_core_flies_as_the_recorded_server_read() -> void:
+	var lines: Array = await _flight_from_the_core()
+	if not ParityFixture.exact():
+		# Windows mode (M9-T05): the ships fly on Jolt, so the flight is held to a second run of itself.
+		assert_eq(lines.size(), 270, "every ship logged every tick")
+		assert_eq(ParityFixture.digest(await _flight_from_the_core()), ParityFixture.digest(lines),
+				"Windows mode: a second flight from the core flies the same, bit for bit")
+		return
+	var recorded: Variant = ParityFixture.stored(FIXTURE, "flight_step_from_the_server")
+	assert_not_null(recorded, "the server read's flight was recorded")
+	assert_eq(ParityFixture.encode({"ticks": lines.size(), "lines": ParityFixture.digest(lines)}), recorded,
+			"the batch flies the same from the core as from the physics server (recorded, M4-T37)")
+
+
+# Three ships flown 90 ticks from the core on seeded commands, one of them taken again mid-tick at tick 30: each ship's
+# pose, motion, force and flight output every tick.
+func _flight_from_the_core() -> Array:
 	var spec: ShipSpec = load(SPEC_PATH) as ShipSpec
-	var digests: Array[Array] = []
 	var ships: Array[Ship] = []
 	for i: int in 3:
 		var ship: Ship = Ship.create(spec, world)
@@ -570,7 +591,6 @@ func test_the_flight_step_from_the_core_flies_as_the_recorded_server_read() -> v
 			# Exact values, compared as such: a formatted float would hide a difference in the last bits.
 			lines.append([tick, ship.global_position, ship.linear_velocity, ship.angular_velocity, ship.applied_force(),
 					o.rcs_torque_b, o.group_levels[0], o.mass_flow_kg_s, o.face_error_rad])
-	digests.append(lines)
 	launcher.free()
 	for ship: Ship in ships:
 		ship.free()
@@ -581,10 +601,7 @@ func test_the_flight_step_from_the_core_flies_as_the_recorded_server_read() -> v
 	if core != null:
 		core.free()
 	await get_tree().physics_frame
-	var recorded: Variant = ParityFixture.stored(FIXTURE, "flight_step_from_the_server")
-	assert_not_null(recorded, "the server read's flight was recorded")
-	assert_eq(ParityFixture.encode({"ticks": digests[0].size(), "lines": ParityFixture.digest(digests[0])}), recorded,
-			"the batch flies the same from the core as from the physics server (recorded, M4-T37)")
+	return lines
 
 
 # --- the engine seam ---------------------------------------------------------------------------------------------------

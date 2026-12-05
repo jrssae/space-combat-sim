@@ -244,7 +244,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T02 | Godot editor and export templates on Windows: the win64 editor pinned by SHA-256, the Windows templates kept, self-contained mode for exports | - | Sonnet | Linux (Windows in T09) | Linux release byte-identical in layout; hashes in `docs/research-notes.md` | done |
 | T03 | The native DLL with MSVC: `+crt-static`, `build_native.sh` and `lib_tests.sh` on Windows, cargo tests | T01 | Sonnet | Linux (Windows in T09) | Linux build unchanged; the Windows path written per Q2 | done |
 | T04 | `libm` in the native kernels, on Linux: the dependency, the call sites, the guard, `maths_golden`, the ULP tolerances, the re-record, the benchmark (Q1) | - | Opus | Linux | Suite green twice; AC6 numbers; README section | done |
-| T05 | Windows mode for the mixed parity tests: the 3 fixable files, the 12 Linux-exact ones, the Jolt finding (Q1, D9.5) | T04 | Opus | Linux (Windows in T10) | Linux bit-exact as before; the Windows mode runs on Linux by a test switch and passes | not started |
+| T05 | Windows mode for the mixed parity tests: the 3 fixable files, the 12 Linux-exact ones, the Jolt finding (Q1, D9.5) | T04 | Opus | Linux (Windows in T10) | Linux bit-exact as before; the Windows mode runs on Linux by a test switch and passes | in progress |
 | T06 | The scripts under Git Bash: no `flock`, Python's name and venv, CRLF, the settings path, the `fork` test, the smoke's kill | T01 | Sonnet | Linux (Windows in T09) | Linux output and exit codes unchanged | done |
 | T07 | Windows export preset and release zip: "Windows release" preset, `build_release.sh` Windows mode, the icon and version info, `release_smoke.sh` on Windows (Q3) | T02, T03, T06 | Sonnet | Linux (Windows in T09) | Linux preset unchanged; the Windows preset reviewed against Godot 4.7.2's options | done |
 | T08 | Renderer driver reporting: `state render` names the driver, the log warns on the D3D12 fallback, the setting explicit (Q5) | - | Sonnet | Linux | Tests green; `info.md` current | done |
@@ -359,6 +359,14 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   `test_weapon_rows_battle` already has a 10 % tolerance and may need nothing. Slow files stay slow (`GUT_SLOW`).
 - **Docs:** the classes in `tests/fixtures/parity/README.md`; D9.5 in `docs/research-notes.md`.
 - **Done when:** Linux bit-exact as before; every file passes its Windows mode on Linux when forced.
+- **Done (2026-12-05, in progress until the maintainer's OK):** `ParityFixture.exact()` (Linux unless `SCS_PARITY_WINDOWS_MODE=1`;
+  recording refuses off it). `m9` has 20 `ParityFixture` test files (no `capital_helm_parity`, `beam_landing_parity`,
+  `damage_rules_parity`): exact everywhere 6 (`targeting_on_read` joins them: stepped by hand, no Jolt step), `libm` 1, turned
+  inputs made portable 2 (`ram_sweep_cull`, `body_registry`, plus `sim_core`'s crowds), Windows mode 8, mixed per case 3
+  (`sim_core`, `mine_kernel`, `pilot_kernels_in_play`); classes in the parity README. Stored inputs: glibc's `sinf`/`cosf` are an
+  ULP off the rounded 64-bit value for 1.3 % of angles, so `PortableBasis` stores those (2 228 angles, `engine_trig.json`, 83 KB);
+  no output re-recorded. Windows mode: battles again on 6 threads, other runs a second time, the Q16 fights threaded against
+  delayed live, all bit for bit; tolerances and counts kept. All 20 files pass in both modes (`GUT_SLOW=1`).
 
 ### M9-T06 The scripts under Git Bash
 

@@ -1,0 +1,41 @@
+extends GutTest
+## `PortableBasis.from_euler` (M9-T05): the parity tests' turned inputs with Linux's bits on every platform. Its stored
+## entries must be what glibc gives on Linux, and everywhere it must be the engine's turn to within rounding. That it equals
+## the engine's basis bit for bit on the tests' own inputs is held by those tests (`PortableBasis.finish`).
+
+
+func test_the_stored_entries_are_the_engines_trig_on_linux() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(ParityFixture.DIR + PortableBasis.FIXTURE + ".json"))
+	assert_true(data is Dictionary, "the entries are stored")
+	if not data is Dictionary:
+		return
+	if not ParityFixture.exact():
+		pass_test("the entries are glibc's: compared with the engine on Linux only")
+		return
+	var entries: int = 0
+	var differ: PackedStringArray = []
+	for case: Dictionary in (data as Dictionary).values():
+		for key: String in case:
+			var angle: float = key.hex_decode().to_float32_array()[0]
+			var engine: Basis = Basis.from_euler(Vector3(angle, 0.0, 0.0))
+			var sin_cos: String = case[key]
+			entries += 1
+			if engine.y.z != sin_cos.left(8).hex_decode().to_float32_array()[0] \
+					or engine.y.y != sin_cos.right(8).hex_decode().to_float32_array()[0]:
+				differ.append(key)
+	assert_gt(entries, 0, "some angles need an entry")
+	assert_eq(differ.size(), 0, "every entry is the engine's sine and cosine: %s" % [differ.slice(0, 4)])
+
+
+func test_it_is_the_engines_turn_everywhere() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 906
+	var worst: float = 0.0
+	for i: int in 2000:
+		var e := Vector3(rng.randf_range(-30.0, 30.0), rng.randf_range(-30.0, 30.0), rng.randf_range(-30.0, 30.0))
+		var b: Basis = PortableBasis.from_euler(e)
+		var engine: Basis = Basis.from_euler(e)
+		for k: int in 3:
+			worst = maxf(worst, (b[k] - engine[k]).length())
+		worst = maxf(worst, absf(b.determinant() - 1.0))
+	assert_lt(worst, 1.0e-5, "within rounding of the engine's turn, and a rotation (worst %.9f)" % worst)

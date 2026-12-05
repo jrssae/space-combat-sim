@@ -128,15 +128,26 @@ func test_a_seeded_belt_goes_off_and_is_laid_again_on_the_recorded_ticks() -> vo
 	var native: WeaponRowsScene = WeaponRowsScene.build(self, 23)
 	native.run(840)
 	assert_eq(native.director.weapons_path(), &"native")
+	native.dispose()
 	var got: Array = _belt_digests(native.log)
-	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "belt_seed_23", got)  # re-recorded at M7-T64
+	var recorded: Variant = null
+	var against: String = "the recording"
+	if ParityFixture.exact():
+		recorded = ParityFixture.rerecorded(FIXTURE, "belt_seed_23", got)  # re-recorded at M7-T64
+	else:
+		# Windows mode (M9-T05): the fighters' loops use the engine's trig, so the belt is held to a second run of itself.
+		var again: WeaponRowsScene = WeaponRowsScene.build(self, 23)
+		again.run(840)
+		again.dispose()
+		recorded = _belt_digests(again.log)
+		against = "a second run (Windows mode)"
 	assert_not_null(recorded, "the GDScript stand-ins' belt was recorded")
 	if recorded == null:
 		return
-	assert_eq(got.size(), (recorded as Array).size(), "as many ticks as the recording")
+	assert_eq(got.size(), (recorded as Array).size(), "as many ticks as %s" % against)
 	for t: int in mini(got.size(), (recorded as Array).size()):
 		if got[t] != recorded[t]:
-			fail_test("tick %d differs from the recording in the mines, the checks or the hits" % t)
+			fail_test("tick %d differs from %s in the mines, the checks or the hits" % [t, against])
 			return
 	var detonated: int = 0
 	var laid_again: int = 0

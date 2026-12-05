@@ -97,3 +97,26 @@ these three files changed, every other recording (the 100-ship battles, `flight_
   turret's logged aim error (`angle_to`, now `libm::atan2f`) moved, in its last digit; every pick, aim vector, shot,
   projectile made, hit, kill and the end counts are byte for byte the old log's (compared field by field against the build
   before M9-T04). Already a native recording since M7-T64.
+
+
+**M9-T05: the recordings on Windows.** The recordings are Linux's bits. A run that goes through Jolt (not cross-platform
+deterministic, D9.5), GDScript gameplay or the engine's trig (the host's libm) gives other last bits on Windows, so
+`ParityFixture.exact()` (Linux, unless `SCS_PARITY_WINDOWS_MODE=1` forces the Windows mode there) decides per case whether the
+recording is read bit for bit. The Windows mode never reads a Linux digest and never records. The 20 test files on `m9`:
+
+- **Exact everywhere** (no Jolt step, no engine trig; stepped by hand), read in both modes: `contact_field`, `sweep_cells`,
+  `bolt_sync`, `hit_broad_phase`, `hit_scale`, `targeting_on_read`; `mine_kernel`'s `edge_of_a_trigger`,
+  `pilot_kernels_in_play`'s `facades`.
+- **Pure native, exact with `libm`** (M9-T04), read in both modes: `pilot_kernels`.
+- **Turned inputs, made portable**, read in both modes: `ram_sweep_cull`, `body_registry`, `sim_core`'s hit-sweep and ram cases.
+  Their bases come from `PortableBasis.from_euler` (`tests/fixtures/portable_basis.gd`): the engine's products over a 64-bit
+  `sin` and `cos` rounded to 32 bits, except at the angles where glibc's `sinf` or `cosf` is an ULP off that (about 1 % of
+  them), whose values are stored in `engine_trig.json` (2 228 angles, one case per test). On Linux the engine's basis is used
+  and each portable one must equal it (`PortableBasis.finish`), so no output was re-recorded.
+- **Windows mode** (the recording on Linux; in the Windows mode the run is compared with itself in one process):
+  `bolt_rows`, `core_state` (the battle and the selection signals; the melee and its 2 959 Jolt contacts), `driver_step`,
+  `row_commands`: the battle again on six threads, bit for bit, plus the counts (hits, drivers hosted). `sim_core`'s
+  `flight_step_from_the_server`, `pilot_kernels_in_play`'s fight, `turret_kernel`'s three logs and `mine_kernel`'s belt: a
+  second run, bit for bit. `brain_tolerance` and `flight_parity_fight` (slow): the threaded fight against the delayed step
+  flown live, bit for bit; their tolerances against the GDScript references (hits within 20 %) hold in both modes.
+  `weapon_rows_battle` (slow) needs nothing: it holds counts within 10 % of the recording, the same in both modes.

@@ -207,6 +207,20 @@ read/write lock (shared for readers, exclusive for writers, a gate so a waiting 
 - **Size:** the pack is 1.37 GB (`space-combat-sim.pck`), the zip 282 MB with the game exe (109 MB), the console wrapper (113 KB)
   and `scs_native.dll` (7.8 MB). `tar.exe` (bsdtar) writes the zip; there is no `zip` in a stock Git Bash.
 
+## Parity recordings across platforms (M9-T05, D9.5; verified on Linux 2026-12-05, Windows in M9-T10)
+
+- **Jolt is not cross-platform deterministic** in Godot 4.7.2 (`modules/jolt_physics/SCsub` never defines
+  `JPH_CROSS_PLATFORM_DETERMINISTIC`), so a recording that passes through Jolt's step is Linux-only bit-exact. Same-machine
+  determinism holds: a second run in one process, one thread against six, and the threaded step against the delayed one all
+  gave the same bits on Linux for every Jolt case.
+- **The engine's trig is the host's libm.** `Basis.from_euler` takes 32-bit `sinf`/`cosf` from glibc, which are not correctly
+  rounded: 1.3 % of 200 000 seeded angles in [-30, 30] give a value one ULP from the 64-bit `sin` rounded to 32 bits. Windows'
+  runtime will differ elsewhere, so seeded turned inputs use `PortableBasis` with glibc's values stored where they differ
+  (`tests/fixtures/parity/README.md`, "M9-T05"). This assumes the 64-bit `sin`/`cos` of Windows' runtime round to the same
+  32-bit values as glibc's (both are within an ULP in 64 bits); T10 confirms.
+- **The switch:** `ParityFixture.exact()` is true on Linux only; `SCS_PARITY_WINDOWS_MODE=1` forces the Windows mode on Linux
+  to exercise it. Recording refuses in the Windows mode.
+
 ## Distroboxes for Arch, CachyOS and Linux Mint (M9-T14; verified 2026-12-04, distrobox 1.8.2.5, podman 6.2.0, Bazzite, RX 6950 XT)
 
 `scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]` makes the boxes below from digest-pinned images (the

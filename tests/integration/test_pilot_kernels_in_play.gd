@@ -312,8 +312,14 @@ func test_a_seeded_fight_flies_as_it_did_on_the_gdscript_avoidance_and_lane() ->
 	assert_gt(int(with_kernels["kernel_ticks"]), FIGHT_TICKS / 2, "the kernels answered in the run with the core")
 	assert_gt(int(with_kernels["avoiding"]), 0, "the fighters dodged each other")
 	assert_gt(int(with_kernels["fired"]), 0, "and fired (the lane was asked)")
-	assert_not_null(recorded, "the GDScript fight was recorded")
 	var a: PackedStringArray = with_kernels["lines"]
+	if not ParityFixture.exact():
+		# Windows mode (M9-T05): the fighters fly on Jolt, so the fight is held to a second run of itself.
+		var again: PackedStringArray = (await _fight())["lines"]
+		assert_eq(again.size(), a.size(), "Windows mode: a second fight logs as many lines")
+		assert_eq(ParityFixture.digest(again), ParityFixture.digest(a), "Windows mode: and flies the same, bit for bit")
+		return
+	assert_not_null(recorded, "the GDScript fight was recorded")
 	assert_eq(ParityFixture.encode({"lines": ParityFixture.digest(a), "count": a.size()}), recorded,
 			"every fighter flies as it did on the GDScript avoidance and fire lane (recorded)")
 

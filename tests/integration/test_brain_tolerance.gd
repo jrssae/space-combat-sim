@@ -11,7 +11,8 @@ extends GutTest
 ##   within 20 % (16 % measured at worst), and the twins drift apart by hundreds of metres by 10 s, so they are printed, not
 ##   gated.
 ## - `native`: the native fight on the delayed step (the threaded step's bit-for-bit reference), which the threaded fight
-##   must give exactly: the same hits, the same mix and every ship at the same place at 10 s.
+##   must give exactly: the same hits, the same mix and every ship at the same place at 10 s. In the Windows mode (M9-T05)
+##   the delayed fight is flown live instead, since Jolt's bits are Linux's only on Linux.
 
 const LAYOUTS: Array[StringName] = [BenchLayout.FURBALL, BenchLayout.SPREAD]
 const SHIPS: int = 50
@@ -68,7 +69,15 @@ func test_native_brains_stay_within_q16s_tolerance_on_every_seed() -> void:
 			assert_eq(int(native["native_thinks"]), int(native["thinks"]), "%s: every think of the native fight was native" % label)
 			assert_eq(int(native["fallbacks"]), 0, "%s: the host declined no think" % label)
 			var outcome: Dictionary = _outcome(native)
-			assert_eq(ParityFixture.encode(outcome), recorded["native"], "%s: the threaded fight is the recorded one, bit for bit" % label)
+			if ParityFixture.exact():
+				assert_eq(ParityFixture.encode(outcome), recorded["native"], "%s: the threaded fight is the recorded one, bit for bit" % label)
+			else:
+				# Windows mode (M9-T05): Jolt's bits are Linux's only on Linux, so the delayed step's fight is flown here.
+				Settings.set_value(&"sim_step", &"delayed")
+				var delayed: Dictionary = _outcome(await _fight(layout, seed_value, true))
+				Settings.set_value(&"sim_step", &"threaded")
+				assert_eq(ParityFixture.encode(outcome), ParityFixture.encode(delayed),
+						"%s, Windows mode: the threaded fight is the delayed one, bit for bit" % label)
 			var reference: Dictionary = recorded["gdscript"]
 			var hits_n: int = native["hits"]
 			var hits_g: int = int(reference["hits"])
