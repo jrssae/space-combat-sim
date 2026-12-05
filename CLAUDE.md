@@ -158,6 +158,11 @@ been planned were taken for done.
 - Briefs: name the exact sections and files an agent should read, tell it to grep rather than read whole docs, and ask for short
   reports.
 - Thread reuse: resume an existing agent's thread for fixes in its own area, since its context is already loaded, instead of starting a fresh agent.
+- Proven code first (maintainer, 2026-12-05): every task starts by searching for existing plugins, GDExtensions, crates,
+  libraries or tools that already do the job (GitHub, the Godot Asset Library, crates.io, PyPI), and prefers a proven,
+  maintained one over custom code, to cut the risk of AI slop. Briefs say so, and the task's notes record what was found and
+  why it was used or not (licence GPL-3.0-compatible, maintained, fits the rules above, e.g. per-tick work stays native).
+  A dependency taken goes into `docs/third-party.md` in the same commit.
 - Questions first: ask the maintainer design questions before dispatching where possible, so agents don't have to rework.
 - Two at a time: cap parallel agents at two. Exceptions are allowed when the maintainer says so.
 - Long-term maintenance will be done by an Opus model at high effort, so keep files sized and organised for that model.
