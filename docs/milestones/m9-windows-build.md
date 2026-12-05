@@ -257,7 +257,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T16 | The Windows release under Proton on the Linux machine: `scripts/proton_smoke.sh`, CI's zip, the headless smoke, a Vulkan and a D3D12 window, the pad; optionally the parity files in their Windows mode under the win64 editor (D9.7) | T09 (T05 for the optional part) | Sonnet | maintainer's Linux machine | AC13 | not started |
 | T17 | GitHub Releases from a tag: `release.yml`, the version check, the Linux tarball and the Windows zip built and smoked, `SHA256SUMS`, a draft release; "Making a release" in `docs/playtest.md` (D9.8) | T07, T09 | Sonnet | Linux and Windows runners | AC14 | not started |
 | T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | not started |
-| T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7 | all | controller | Linux | AC4; the maintainer accepts | not started |
+| T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
 ### M9-T01 Repo plumbing
 
@@ -455,7 +455,12 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **Steps:** the standard suite on Linux once (AC4) and the Linux release built and smoked, also in the three boxes
   (`distro_smoke.sh all`, AC11 on the merge candidate); the roadmap row as built; this file's
   status line and every row; acceptance asked of the maintainer; then, per Q7 (revised), `m9` merges to `main`.
-- **Done when:** AC4; the maintainer accepts.
+- **Release (maintainer, 2026-12-05), the last step of M9:** `application/config/version` in `project.godot` goes from `0.9.0`
+  to `0.7.0` on `m9` before the merge (the release's version; it also sets the Windows `.exe`'s `FileVersion`, so
+  `docs/research-notes.md`'s `0.9.0.0` is updated with it). After the merge, tag `main` as `v0.7.0` and push the tag on the
+  maintainer's go-ahead; T17's workflow builds the draft release (tarball, AppImage, Windows zip, `SHA256SUMS`); check its files
+  (sizes, checksums, the AppImage and tarball run once on the host) and the maintainer publishes it.
+- **Done when:** AC4; the maintainer accepts; the `v0.7.0` release is published.
 
 ### M9-T14 Distroboxes for Arch, CachyOS and Linux Mint
 
