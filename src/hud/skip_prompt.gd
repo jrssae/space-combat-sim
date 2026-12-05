@@ -12,6 +12,8 @@ const LABEL: String = "SKIP"
 var text: String = ""
 ## How far the hold has run, 0..1.
 var progress: float = 0.0
+## One line below the HUD's acknowledgement line (an autopilot's abort, M10-T100), so the autopilot's own lines read above it.
+var below_ack: bool = false
 ## The frame drawn last (tests read it).
 var frame: HudFrame = HudFrame.new()
 
@@ -38,7 +40,7 @@ func _process(_delta: float) -> void:
 	visible = not text.is_empty()
 	if not visible:
 		return
-	frame = HudLayout.prompt_frame(get_viewport().get_visible_rect().size, text, progress)
+	frame = HudLayout.prompt_frame(get_viewport().get_visible_rect().size, text, progress, below_ack)
 	_canvas.queue_redraw()
 
 

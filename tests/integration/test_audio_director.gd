@@ -97,7 +97,8 @@ func test_a_players_shot_makes_a_pulse_sound_and_a_raiders_shot_a_raider_sound()
 	cmd.fire = true
 	main.cannon.set_combat_command(cmd)
 	main.cannon.step(SimClock.now() + 2.0)
-	assert_eq(main.audio.times_played(&"pulse_fire"), before + 1)
+	assert_eq(main.cannon.gate.mode, PulseCannonGate.Mode.ALTERNATING, "the Starfury starts in alternating fire (Q79)")
+	assert_eq(main.audio.times_played(&"pulse_fire"), before + 1, "one cannon, one shot sound")
 	for voice: AudioStreamPlayer3D in _voices_playing(&"pulse_fire"):
 		assert_eq(voice.volume_db, SoundMix.level_db(&"pulse_fire"), "a shot plays at its gun's mix level")
 	assert_false(_voices_playing(&"pulse_fire").is_empty())
@@ -204,3 +205,63 @@ func test_the_console_surface() -> void:
 	assert_eq(Settings.get_value(&"sfx_volume"), 0.25)
 	assert_false(registry.execute("sfx nonsense")[0].ok)
 	assert_eq(registry.format_path("audio.sounds").count("pulse_fire"), 1)
+
+
+func test_a_ships_next_shot_fades_its_last_one_out() -> void:
+	var owner: int = 7
+	var first: AudioStreamPlayer3D = main.audio.play_shot(&"main_burst", Vector3(0.0, 0.0, -50.0), 0.0, 1.0, owner)  # 4 s: still ringing
+	var other: AudioStreamPlayer3D = main.audio.play_shot(&"main_burst", Vector3(0.0, 0.0, -60.0), 0.0, 1.0, owner + 1)
+	var second: AudioStreamPlayer3D = main.audio.play_shot(&"main_burst", Vector3(0.0, 0.0, -50.0), 0.0, 1.0, owner)
+	assert_ne(first, second, "the new shot takes its own voice")
+	assert_eq(main.audio.tails_fading(), 1, "only this ship's last shot fades")
+	var level: float = second.volume_db
+	main.audio._process(ShotTails.FADE_S * 0.5)
+	assert_lt(first.volume_db, level - 5.0, "the tail is falling")
+	assert_eq(second.volume_db, level, "the new shot plays at full level")
+	main.audio._process(ShotTails.FADE_S)
+	assert_false(first.playing, "the tail is gone within the fade")
+	assert_true(second.playing)
+	assert_true(other.playing, "another ship's shot rings on")
+	assert_eq(other.volume_db, level)
+
+
+func test_a_cannon_firing_again_fades_its_last_shot() -> void:
+	var cmd := CombatCommand.new()
+	cmd.fire = true
+	main.cannon.set_combat_command(cmd)
+	main.cannon.step(SimClock.now() + 1.0)
+	main.cannon.step(SimClock.now() + 2.0)
+	assert_eq(main.audio.tails_fading(), 1, "the player's second shot fades the first")
+
+
+func test_a_capital_gun_plays_its_size_of_the_shot_and_a_ship_is_one_voice() -> void:
+	var guns: CapitalGuns = CapitalGuns.of(main.world)
+	assert_not_null(guns, "main attaches the capitals' guns")
+	var heavy: int = main.audio.times_played(&"gun_heavy")
+	guns.shot_fired.emit(Vector3(0.0, 0.0, -80.0), "ea_plasma_heavy", 4242)
+	assert_eq(main.audio.times_played(&"gun_heavy"), heavy + 1)
+	var voices: Array[AudioStreamPlayer3D] = _voices_playing(&"gun_heavy")
+	assert_eq(voices.size(), 1)
+	assert_eq(voices[0].volume_db, SoundMix.level_db(&"gun_heavy") + GunSounds.volume_db(&"gun_heavy"))
+	assert_between(voices[0].pitch_scale, 0.96, 1.04, "a little off its pitch")
+	var railgun: int = main.audio.times_played(&"gun_railgun")
+	guns.shot_fired.emit(Vector3(0.0, 0.0, -80.0), "ea_railgun", 4242)
+	assert_eq(main.audio.times_played(&"gun_railgun"), railgun + 1, "the railgun's own shot")
+	assert_eq(main.audio.tails_fading(), 1, "the same ship's next shot fades its last")
+	var before: int = main.audio.shots_played
+	guns.shot_fired.emit(Vector3(0.0, 0.0, -80.0), "ea_particle_cannon", 4242)
+	assert_eq(main.audio.shots_played, before, "a particle cannon keeps its beam sound")
+
+
+func test_the_raiders_play_the_starfury_shot_three_semitones_up() -> void:
+	var cmd := CombatCommand.new()
+	cmd.fire = true
+	DebugConsole.registry.execute("spawn raider 400")
+	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
+	raider.cannon.set_combat_command(cmd)
+	raider.cannon.step(SimClock.now() + 3.0)
+	var voices: Array[AudioStreamPlayer3D] = _voices_playing(&"raider_fire")
+	assert_false(voices.is_empty())
+	var stream: AudioStreamWAV = voices[0].stream as AudioStreamWAV
+	var starfury: AudioStreamWAV = load(AudioDirector.SOUND_DIR.path_join("pulse_fire.wav")) as AudioStreamWAV
+	assert_almost_eq(stream.get_length(), starfury.get_length(), 0.001, "as long as the Starfury's (Q82)")

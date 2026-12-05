@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="ShipSpec" load_steps=3 format=3]
+
+[ext_resource type="Script" uid="uid://csixdcdy0fu46" path="res://src/ship/ship_spec.gd" id="1_ship_spec"]
+[ext_resource type="Resource" path="res://assets/weapons/sentri_gun.tres" id="2_weapon"]
+
+[resource]
+script = ExtResource("1_ship_spec")
+damage_layout = &"delta"
+asset_id = "centauri_sentri"
+mass = 96700.0
+inertia = Vector3(2474600, 9831400, 8636300)
+pod_main_thrust = 725300.0
+pod_retro_thrust = 398900.0
+rcs_force_max = Vector3(1450500, 1450500, 0)
+rcs_torque_max = Vector3(4458000, 17713000, 31185000)
+rate_max = Vector3(66, 66, 99)
+assist_gain_k = 6.0
+pod_yaw_gain = 0.5
+pod_yaw_deadzone = 0.1
+pod_yaw_smoothing_s = 0.15
+brake_gain_k = 2.0
+exhaust_velocity = 30000.0
+fuel_capacity_kg = 58000.0
+hull_max = 430.0
+ram_safe_dv_mps = 5.0
+ram_lethal_dv_mps = 18.0
+has_cockpit_interior = false
+engine_glow_color = Color(1.9, 1.15, 1.6, 1)
+weapon = ExtResource("2_weapon")
+tier_hit_scale = 2.3

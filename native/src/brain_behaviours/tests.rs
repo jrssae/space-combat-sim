@@ -145,6 +145,11 @@ impl Bench {
 
     // One think of `brain` (the row whose id is `RAIDER`) at `now_s`, hit last by `attacker` at `hit_s`, seeing `k` nearest.
     fn think(&mut self, brain: &mut Brain, now_s: f64, attacker: i64, hit_s: f64, k: i64) -> Output {
+        self.think_shot(brain, now_s, attacker, hit_s, f64::NEG_INFINITY, k)
+    }
+
+    // As `think`, with its last bolt hit at `bolt_hit_s`.
+    fn think_shot(&mut self, brain: &mut Brain, now_s: f64, attacker: i64, hit_s: f64, bolt_hit_s: f64, k: i64) -> Output {
         let own_row = self.rows.ids.iter().position(|&id| id == RAIDER).unwrap();
         let inputs = Inputs {
             relations: &RAIDER_SEES,
@@ -155,7 +160,7 @@ impl Bench {
             self_id: RAIDER,
             selected_id: 0,
             last_hit_s: hit_s,
-            last_bolt_hit_s: f64::NEG_INFINITY,
+            last_bolt_hit_s: bolt_hit_s,
             last_attacker_id: attacker,
             friendly_fire: false,
             origin: [0.0; 3],
@@ -602,6 +607,71 @@ fn an_attacked_civilian_keeps_running_while_its_attacker_swings_out_for_another_
     move_row(&mut bench, 2, at + Vector3::new(0.0, 0.0, -4000.0));
     civilian_think(&mut bench, &mut brain, 6.0);
     assert_ne!(brain.current_kind(), i32::from(KIND_RETREAT), "a fighter's retreat ends with the threat's range");
+}
+
+// An armed civilian (M10 Q97): the `civilian_armed` profile's flee range and odds, with the attack to turn to.
+fn armed_brain() -> Brain {
+    let mut brain = raider_brain(&[KIND_RETREAT, KIND_ATTACK, KIND_IDLE]);
+    brain.ship.radius = 20.0;
+    brain.retreat.retreat_within_m = 3000.0;
+    brain.retreat.fight_odds = 1.0;
+    brain
+}
+
+// The armed civilian's kind after thinks at 1 s, 5 s and 10 s with its pursuers held where they are.
+fn kinds_over_a_chase(bench: &mut Bench, brain: &mut Brain) -> [i32; 3] {
+    let mut out = [0; 3];
+    for (k, now_s) in [1.0, 5.0, 10.0].into_iter().enumerate() {
+        civilian_think(bench, brain, now_s);
+        out[k] = brain.current_kind();
+    }
+    out
+}
+
+#[test]
+fn an_armed_civilian_flees_first_and_turns_on_one_pursuer_it_cannot_shake() {
+    let (flee, fight) = (i32::from(KIND_RETREAT), i32::from(KIND_ATTACK));
+    let at = Vector3::new(0.0, 0.0, 30_000.0);
+    let near = at + Vector3::new(0.0, 0.0, -1000.0);
+    // One raider holding 1 km off: it runs, still runs four seconds on, and has turned on it by ten.
+    let mut bench = attacked_bench(at, near);
+    assert_eq!(kinds_over_a_chase(&mut bench, &mut armed_brain()), [flee, flee, fight]);
+    // The same raider loitering beyond half the flee range is not a pursuit: it keeps running.
+    let mut bench = attacked_bench(at, at + Vector3::new(0.0, 0.0, -2500.0));
+    assert_eq!(kinds_over_a_chase(&mut bench, &mut armed_brain()), [flee, flee, flee]);
+    // Two pursuers are more than its odds.
+    let ships = [(RAIDER, 0, at), (ATTACKER, 1, near), (ATTACKER + 1, 1, near + Vector3::new(200.0, 0.0, 0.0))];
+    let mut rows = rows_with(&ships, 500.0, 0.0);
+    rows.roles[1] = crate::rows::ROLE_CIVILIAN;
+    assert_eq!(kinds_over_a_chase(&mut Bench::new(rows), &mut armed_brain()), [flee, flee, flee]);
+    // A pursuer far bigger than itself is no fight.
+    let mut bench = attacked_bench(at, near);
+    bench.rows.radii[2] = 200.0;
+    assert_eq!(kinds_over_a_chase(&mut bench, &mut armed_brain()), [flee, flee, flee]);
+    // An unarmed civilian with the same attack to hand never turns.
+    let mut bench = attacked_bench(at, near);
+    let mut plain = armed_brain();
+    plain.retreat.fight_odds = 0.0;
+    assert_eq!(kinds_over_a_chase(&mut bench, &mut plain), [flee, flee, flee]);
+}
+
+#[test]
+fn an_armed_civilian_that_shook_its_pursuer_runs_first_again_the_next_time() {
+    let (flee, fight) = (i32::from(KIND_RETREAT), i32::from(KIND_ATTACK));
+    let at = Vector3::new(0.0, 0.0, 30_000.0);
+    let near = at + Vector3::new(0.0, 0.0, -1000.0);
+    let mut bench = attacked_bench(at, near);
+    let mut brain = armed_brain();
+    assert_eq!(kinds_over_a_chase(&mut bench, &mut brain), [flee, flee, fight]);
+    // The raider pulls out past the flee range: the stand is over.
+    move_row(&mut bench, 2, at + Vector3::new(0.0, 0.0, -4500.0));
+    civilian_think(&mut bench, &mut brain, 12.0);
+    assert_ne!(brain.current_kind(), fight, "nothing left inside its flee range to stand against");
+    move_row(&mut bench, 2, near);
+    civilian_think(&mut bench, &mut brain, 60.0);
+    assert_eq!(brain.current_kind(), flee, "a new chase starts with a run");
+    civilian_think(&mut bench, &mut brain, 69.0);
+    assert_eq!(brain.current_kind(), fight);
 }
 
 #[test]
@@ -1371,4 +1441,62 @@ fn a_long_rejoin_closes_fast_and_brakes_in_time() {
     assert!(!on, "back to formation's own closing: the rejoin ends");
     let (_, on) = catch_up_cap(1400.0, 600.0, true, beyond, fast, base, settle, brake);
     assert!(!on, "inside the settle point: the rejoin ends");
+}
+
+// --- hit reaction (Q80) ------------------------------------------------------------------------------------------------
+
+const DT: f64 = 1.0 / 60.0;
+
+fn shot_at_bench() -> Bench {
+    let own = Vector3::new(0.0, 0.0, OUT);
+    Bench::new(rows_with(&[(RAIDER, 1, own), (BANDIT, 0, own + Vector3::new(0.0, 0.0, -800.0))], 50.0, 0.0))
+}
+
+// Ticks from a hit to its answer: the reaction is checked against the end of the tick.
+fn reaction_ticks(brain: &Brain) -> i32 {
+    ((brain.temperament.reaction_s() - 1e-6) / DT).ceil() as i32
+}
+
+// Thinks tick by tick from `from` to `to` (ticks), hit by a bolt on every tick `hits` lists; returns the last bolt hit.
+fn under_fire(bench: &mut Bench, brain: &mut Brain, from: i32, to: i32, hits: &[i32], mut last: f64) -> f64 {
+    for k in from..to {
+        let now_s = f64::from(k) * DT;
+        if hits.contains(&k) {
+            last = now_s;
+        }
+        bench.think_shot(brain, now_s, BANDIT, last, last, 12);
+    }
+    last
+}
+
+#[test]
+fn a_burst_faster_than_the_reaction_is_answered_at_the_first_hit_plus_the_reaction() {
+    // Q80: alternating fire hits every 0.125 s, inside a regular pilot's 0.25 s; the latest hit kept resetting the clock.
+    let mut bench = shot_at_bench();
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_EVADE, KIND_IDLE]);
+    let reaction_ticks = reaction_ticks(&brain);
+    let burst: Vec<i32> = (0..20).map(|i| 30 + i * 7).collect();
+    let last = under_fire(&mut bench, &mut brain, 0, 30 + reaction_ticks - 1, &burst, NEVER);
+    assert_eq!(brain.reacted_hit_s, NEVER, "not yet answered a tick before the reaction time");
+    assert!(brain.unanswered_hit_s == 30.0 * DT, "the clock runs from the burst's first hit");
+    under_fire(&mut bench, &mut brain, 30 + reaction_ticks - 1, 30 + reaction_ticks, &burst, last);
+    assert_eq!(brain.current_kind(), i32::from(KIND_EVADE), "evading at the first hit plus the reaction, the burst still on");
+    assert!(brain.reacted_hit_s > 30.0 * DT, "every hit so far is answered");
+}
+
+#[test]
+fn an_answered_hit_does_not_fire_again_until_a_new_one_lands() {
+    let mut bench = shot_at_bench();
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_EVADE, KIND_IDLE]);
+    let reaction_ticks = reaction_ticks(&brain);
+    let last = under_fire(&mut bench, &mut brain, 0, 30 + reaction_ticks + 1, &[30, 37], NEVER);
+    let answered = brain.reacted_hit_s;
+    assert!(answered == 37.0 * DT, "both hits answered by the one reaction");
+    let lock = brain.evade.lock_until_jinks;
+    let last = under_fire(&mut bench, &mut brain, 30 + reaction_ticks + 1, 300, &[], last);
+    assert!(brain.reacted_hit_s == answered && brain.unanswered_hit_s == NEVER, "no new hit, no new reaction");
+    assert_eq!(brain.evade.lock_until_jinks, lock, "and the evasion's lock is not renewed");
+    under_fire(&mut bench, &mut brain, 300, 301 + reaction_ticks, &[300], last);
+    assert!(brain.reacted_hit_s == 300.0 * DT, "a new hit is answered after its own reaction time");
+    assert_eq!(brain.current_kind(), i32::from(KIND_EVADE));
 }

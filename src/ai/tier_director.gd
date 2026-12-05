@@ -19,7 +19,9 @@ extends Node
 ## fighter as a sphere, a capital as its hull box (fix round 1).
 ##
 ## A hulk (M12 groundwork): a tier row flagged a hulk drifts with no force and no brain and is never removed for being idle;
-## promotion brings it back as a hulk (`Ship.hulk`: no pilot, no thrust, no assist), not a live ship.
+## promotion brings it back as a hulk (`Ship.hulk`: no pilot, no thrust, no assist), not a live ship. A disabled capital
+## (M10-T10, D12.7) goes in as a hulk row, cold at once, and one disabled while in the tier becomes one (`mark_hulk`); promoted,
+## its own damage keeps it a hulk.
 ##
 ## Tier brains and fire (M4-T22): a tier fighter's hosted driver is handed to the tier (`AiPilotDriver.set_tiered`), so the
 ## AI step thinks for it at `tier_brain_hz` on the same contact grid as the near brains; its parked cannon's gate fires and
@@ -58,7 +60,7 @@ var _seed_given: int = -1
 var rams_landed: int = 0
 
 var _tiered_ships: Dictionary[int, Combatant] = {}
-var _tiered_capitals: Dictionary[int, CapitalStandin] = {}
+var _tiered_capitals: Dictionary[int, CapitalBody] = {}
 ## The world's origin when each body was parked, so a body restored with no row left lands in the frame of now.
 var _park_origins: Dictionary[int, UniversePos] = {}
 ## The world's `boost_sum` when each body was parked: the velocity rebases it sat out are settled when it comes back.
@@ -180,6 +182,7 @@ static func land_hits(targets: PackedInt64Array, shooters: PackedInt64Array, dam
 		var shooter: Damageable = _damageable_of(shooters[k])
 		if shooter != null:
 			faction = shooter.faction
+		Transponder.note_hit(shooters[k], target)  # a disguised tier shooter that hit its own side's friend is found out (M10-T02)
 		target.apply_hit(HitInfo.new(targets[k], shooters[k], faction, damage[k], points[k], Vector3.ZERO, 0.0, HitInfo.CAUSE_BOLT))
 		landed += 1
 	return landed
@@ -235,7 +238,7 @@ func demote_body(body_id: int) -> bool:
 	var c: Combatant = _ship_of(body_id)
 	if c != null:
 		return _demote_ship(sim, c)
-	var cap: CapitalStandin = _capital_of(body_id)
+	var cap: CapitalBody = _capital_of(body_id)
 	if cap != null:
 		return _demote_capital(sim, cap)
 	return false
@@ -289,7 +292,7 @@ func forget(c: Combatant) -> void:
 
 
 ## A capital leaves play while it is in the tier (destroyed, M4-T23): its row goes with it.
-func forget_capital(cap: CapitalStandin) -> void:
+func forget_capital(cap: CapitalBody) -> void:
 	if cap == null:
 		return
 	var body_id: int = cap.get_instance_id()
@@ -299,6 +302,15 @@ func forget_capital(cap: CapitalStandin) -> void:
 	_park_boosts.erase(body_id)
 	if _sim != null and is_instance_valid(_sim) and _sim.core != null:
 		_sim.core.tier_remove(body_id)  # dies, not a promotion (fix round 1)
+
+
+## Makes capital `cap`'s tier row a hulk (it was disabled while in the tier: it drifts from now) or a live row again (whole
+## again). False when it has no row.
+func mark_hulk(cap: CapitalBody, on: bool) -> bool:
+	var sim: SimCore = SimCore.for_tree(get_tree())
+	if cap == null or sim == null or sim.core == null or not _tiered_capitals.has(cap.get_instance_id()):
+		return false
+	return bool(sim.core.tier_set_hulk(cap.get_instance_id(), on))
 
 
 ## Fighters and capitals in the tier now.
@@ -373,7 +385,7 @@ func _demote_ship(sim: SimCore, c: Combatant) -> bool:
 	return true
 
 
-func _demote_capital(sim: SimCore, cap: CapitalStandin) -> bool:
+func _demote_capital(sim: SimCore, cap: CapitalBody) -> bool:
 	if not is_instance_valid(cap) or not cap.is_inside_tree() or not cap.can_process() or not cap.visible or cap.tier_exempt:
 		return false
 	var body_id: int = cap.get_instance_id()
@@ -384,7 +396,13 @@ func _demote_capital(sim: SimCore, cap: CapitalStandin) -> bool:
 	sim.core.tier_set_attrs(body_id, cap.targetable.get_instance_id(), cap.faction, cap.targetable.display_name,
 			cap.damageable.bounding_radius, cap.targetable.broadcast_range_m, cap.damageable.hull.fraction())
 	sim.core.tier_set_control(body_id, cap.cruise_velocity, PackedFloat64Array(), 0.0, false)
+	var ship := cap as CapitalShip
+	if ship != null and not ship.is_hulk():
+		sim.core.capital_tier_helm(body_id, ship.tier_type(sim.core))  # its helm and brain steer it live out there (M10-T16)
 	sim.core.tier_set_box(body_id, cap.half_extents())  # cleared of rocks by its hull, not its bounding sphere (fix round 1)
+	if cap.is_hulk():
+		sim.core.tier_set_hulk(body_id, true)
+		cap.settle_as_hulk()
 	var hulls: FarHulls = FarHulls.attach(world)
 	sim.core.tier_set_proxy(body_id, hulls.class_of(cap.drawn_mesh()) if hulls != null else -1, FarDots.DEFAULT_PAINT)
 	FarDots.attach(world)
@@ -414,7 +432,7 @@ func _restore(body_id: int, state: Dictionary) -> void:
 			if bool(state.get("hulk", false)):
 				_make_hulk(c)
 		return
-	var cap: CapitalStandin = _tiered_capitals.get(body_id)
+	var cap: CapitalBody = _tiered_capitals.get(body_id)
 	if cap != null:
 		_tiered_capitals.erase(body_id)
 		if is_instance_valid(cap):
@@ -622,7 +640,7 @@ func _prune(sim: SimCore) -> void:
 		return  # nothing left the tree since the last walk
 	_pruned_removals = sim.removals
 	for body_id: int in _tiered_capitals.keys():
-		var cap: CapitalStandin = _tiered_capitals[body_id]
+		var cap: CapitalBody = _tiered_capitals[body_id]
 		if not is_instance_valid(cap) or not cap.is_inside_tree():
 			_tiered_capitals.erase(body_id)
 			_park_origins.erase(body_id)
@@ -648,7 +666,10 @@ func _ship_of(body_id: int) -> Combatant:
 	return _ships_by_body.get(body_id)
 
 
-func _capital_of(body_id: int) -> CapitalStandin:
+func _capital_of(body_id: int) -> CapitalBody:
+	var ship: CapitalShip = CapitalShip.of_body(body_id)
+	if ship != null:
+		return ship
 	if standins == null or not is_instance_valid(standins):
 		return null
 	var capitals: Array[CapitalStandin] = standins.capitals()

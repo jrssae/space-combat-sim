@@ -59,6 +59,8 @@ class Pose:
 	extends RefCounted
 	var transform: Transform3D = Transform3D.IDENTITY
 	var fov: float = DEFAULT_FOV_DEG
+	## The point it aims at (World-local): what the shot frames, for the new-angle rule (`CutAngle`).
+	var look_at: Vector3 = Vector3.ZERO
 
 
 var id: StringName = &""
@@ -218,13 +220,19 @@ func pose_at(t: float, actor_pose: Callable, origin_to_local: Callable) -> Pose:
 	var eased: float = smoothstep(0.0, 1.0, u)
 	var pose := Pose.new()
 	var up: Vector3 = _up_of(a, actor_pose).lerp(_up_of(b, actor_pose), eased)
-	pose.transform = _looking(position, (l1 as Vector3).lerp(l2 as Vector3, eased), up if not up.is_zero_approx() else _up_of(a, actor_pose))
+	pose.look_at = (l1 as Vector3).lerp(l2 as Vector3, eased)
+	pose.transform = _looking(position, pose.look_at, up if not up.is_zero_approx() else _up_of(a, actor_pose))
 	var roll: float = lerpf(a.roll, b.roll, eased)
 	if roll != 0.0:
 		# The camera turns the other way about its view axis, so the picture turns clockwise.
 		pose.transform.basis = pose.transform.basis * Basis(Vector3.BACK, deg_to_rad(roll))
 	pose.fov = lerpf(a.fov, b.fov, eased)
 	return pose
+
+
+## Which of the shot's takes is on screen `t` seconds in (a looping shot's time wraps).
+func take_index(t: float) -> int:
+	return _take_at(fposmod(t, duration_s) if loop and duration_s > 0.0 else t)
 
 
 # The take holding `t`: the last whose first key is at or before it.

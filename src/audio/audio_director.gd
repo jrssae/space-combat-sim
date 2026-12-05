@@ -4,8 +4,9 @@ extends Node3D
 ## `VOICES` `AudioStreamPlayer3D`s (when all are busy the oldest voice is stolen), engine voices on the ships, and a few 2D
 ## players for warnings. Space is audible, as in the show (Q5): shots, hits and explosions play positionally, outside the ship.
 ##
-## Hooks (`connect_combat`, `watch_ship`): cannon fire (`pulse_fire` for the Starfury's side, `raider_fire` for the others),
-## a defensive turret's shot (`turret_fire`, M5-T21),
+## Hooks (`connect_combat`, `watch_ship`): cannon fire (`pulse_fire` for the Starfury's side, `raider_fire` for the others, our
+## own shot and its +3 semitones, M10-T87), a defensive turret's shot (`turret_fire`, M5-T21), a capital's or the grid's bolt
+## guns (`gun_light`, `gun_medium`, `gun_railgun`, `gun_heavy` by `GunSounds`), the interceptors' pulse (`interceptor_fire`),
 ## hits (`hit_hull`), destruction (`explosion`, a mine's too, M7-T64), the player's hull below 25 % (`warning_beep`, repeating)
 ## and a new selection (`target_blip`).
 ##
@@ -28,14 +29,16 @@ extends Node3D
 ## gains and apply the moment they change.
 ## The Dummy audio driver of a headless run plays silently, and nothing here errors without sound files.
 ##
-## Console: provider `audio` (`sounds`, `voices_active`, `volume`, `engine_voices`, `engine_sounding`, `engine_frame_work`,
+## Console: provider `audio` (`sounds`, `voices_active`, `tails_fading`, `volume`, `engine_voices`, `engine_sounding`, `engine_frame_work`,
 ## `engine_rank_work`) and
 ## `sfx <name>` (play at the player; a burst plays once).
 
 const SOUND_DIR: String = "res://assets/generated/sfx_combat"
 const UI_SOUND_DIR: String = "res://assets/generated/sfx_ui"
 const UI_SOUND_NAMES: Array[StringName] = [&"ui_move", &"ui_accept", &"ui_back", &"radio_open", &"radio_close"]
-const SOUND_NAMES: Array[StringName] = [&"pulse_fire", &"raider_fire", &"turret_fire", &"hit_hull", &"explosion", &"main_burst", &"rcs_burst", &"warning_beep", &"target_blip"]
+const SOUND_NAMES: Array[StringName] = [&"pulse_fire", &"raider_fire", &"turret_fire", &"gun_light", &"gun_medium",
+		&"gun_railgun", &"gun_heavy", &"interceptor_fire", &"hit_hull", &"explosion", &"main_burst", &"rcs_burst", &"warning_beep",
+		&"target_blip"]
 ## The engine bursts, looped for as long as their thrusters fire.
 const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst"]
 const BUS: StringName = AudioBuses.SFX  ## the bus the 3D voices and the engines play on
@@ -52,6 +55,8 @@ var player: Combatant = null
 var _streams: Dictionary = {}  # StringName -> AudioStreamWAV
 var _voices: Array[AudioStreamPlayer3D] = []
 var _voice_serial: Array[int] = []
+var _voice_level_db := PackedFloat32Array()  # each voice's level before a tail fade
+var _tails := ShotTails.new(VOICES)
 var _serial: int = 0
 var _ui_voices: Array[AudioStreamPlayer] = []
 var _warn_in_s: float = 0.0
@@ -87,6 +92,7 @@ func _ready() -> void:
 		add_child(voice)
 		_voices.append(voice)
 		_voice_serial.append(0)
+		_voice_level_db.append(0.0)
 	for i: int in UI_VOICES:
 		var ui := AudioStreamPlayer.new()
 		ui.name = "UiVoice%d" % i
@@ -104,6 +110,7 @@ func _ready() -> void:
 		&"engine_frame_work": {"get": func() -> int: return engine_frame_work,
 				"doc": "Engine voices and voiced ships touched in the last frame"},
 		&"shots_culled": {"get": func() -> int: return shots_culled, "doc": "Gun shots skipped as beyond earshot"},
+		&"tails_fading": {"get": tails_fading, "doc": "Voices fading out as a ship's cut-off shot (T87)"},
 		&"master_peak_db": {"get": bus_peak_db.bind(AudioBuses.MASTER),
 				"doc": "Master bus peak now, dBFS (the limiter holds it under %.1f)" % SoundMix.LIMITER_CEILING_DB},
 		&"sfx_peak_db": {"get": bus_peak_db.bind(AudioBuses.SFX), "doc": "SFX bus peak now, dBFS (above 0: the limiter is working)"},
@@ -130,6 +137,7 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_tails(delta)
 	_update_engines(delta)
 	_update_warning(delta)
 
@@ -172,8 +180,9 @@ func bus_peak_db(bus: StringName) -> float:
 
 
 ## Plays `sound_name` at the World-local `at`, at its `SoundMix` level plus `volume_db`. With every voice busy the oldest is
-## stolen. Returns the voice, or null when the sound is not loaded.
-func play(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> AudioStreamPlayer3D:
+## stolen. A gun's shot names its ship (`owner`, an instance id): that ship's previous shot then fades out (`ShotTails`).
+## Returns the voice, or null when the sound is not loaded.
+func play(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, owner: int = 0) -> AudioStreamPlayer3D:
 	if not _streams.has(sound_name):
 		return null
 	var index: int = _free_voice()
@@ -183,22 +192,40 @@ func play(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: fl
 	voice.stream = _streams[sound_name]
 	voice.global_position = at
 	voice.reset_physics_interpolation()  # no blend from its last sound or a rebase
-	voice.volume_db = SoundMix.level_db(sound_name) + volume_db
+	_voice_level_db[index] = SoundMix.level_db(sound_name) + volume_db
+	voice.volume_db = _voice_level_db[index]
 	voice.pitch_scale = pitch
 	voice.play()
+	_tails.claim(index, owner)
 	_played[sound_name] = times_played(sound_name) + 1
 	return voice
 
 
+## Voices fading out as a ship's cut-off shot (tests, console).
+func tails_fading() -> int:
+	return _tails.fading_count()
+
+
+# Lowers the cut-off shots' tails and stops those whose fade ended.
+func _update_tails(delta: float) -> void:
+	if _tails.fading_count() == 0:
+		return
+	for index: int in _tails.step(delta):
+		_voices[index].stop()
+	for index: int in VOICES:
+		if _tails.is_fading(index):
+			_voices[index].volume_db = _voice_level_db[index] + _tails.gain_db(index)
+
+
 ## Plays a gun's shot like `play`, unless it is beyond `ShotCull.SOUND_RANGE_M` of the listener: a shot that far cannot be heard,
 ## so it takes no voice (M5-T37, review L6). Returns the voice, or null when culled or not loaded.
-func play_shot(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> AudioStreamPlayer3D:
+func play_shot(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, owner: int = 0) -> AudioStreamPlayer3D:
 	var from: Variant = ShotCull.listener(self)
 	if from != null and not ShotCull.within(from as Vector3, at, ShotCull.SOUND_RANGE_M):
 		shots_culled += 1
 		return null
 	shots_played += 1
-	return play(sound_name, at, volume_db, pitch)
+	return play(sound_name, at, volume_db, pitch, owner)
 
 
 ## Plays `sound_name` in 2D (menu sounds, warnings, the target blip) on the bus `AudioBuses.bus_of_sound` gives it: `UI` for a
@@ -310,7 +337,6 @@ func _on_setting_changed(key: StringName, value: Variant) -> void:
 
 ## Wires the combat events: hits, explosions, the player's warnings and target blip.
 func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_player: Combatant) -> void:
-	player = p_player
 	if resolver != null:
 		resolver.hit_resolved.connect(func(info: HitInfo) -> void: play(&"hit_hull", info.point, 0.0, randf_range(0.92, 1.08)))
 	if destruction != null:
@@ -318,6 +344,12 @@ func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_p
 		destruction.buoy_destroyed.connect(func(buoy: NavBuoy, _info: HitInfo) -> void: play(&"explosion", buoy.global_position, -3.0, 1.15))
 		destruction.player_destroyed.connect(func(_info: HitInfo) -> void: play(&"explosion", destruction.last_blast_position))
 		destruction.mine_exploded.connect(func(at: Vector3) -> void: play(&"explosion", at, 0.0, 0.85))
+	follow_player(p_player)
+
+
+## Makes `p_player` the ship the warnings and the target blip are for (the first spawn, and a change of ship, M10-T98).
+func follow_player(p_player: Combatant) -> void:
+	player = p_player
 	if player != null:
 		player.ship.targeting.target_changed.connect(func(id: int) -> void:
 			if id != TargetingSystem.NO_TARGET:
@@ -331,8 +363,9 @@ func watch_ship(combatant: Combatant) -> void:
 	if combatant.cannon != null:
 		var shot: StringName = &"pulse_fire" if combatant.faction == Factions.EARTH_ALLIANCE else &"raider_fire"
 		# `shot_fired` sounds on both bolt paths; `projectile_fired` is silent for the AI cannons' rows (M4-T35).
+		var owner: int = combatant.get_instance_id()
 		combatant.cannon.shot_fired.connect(func(_index: int, at: Vector3) -> void:
-			play_shot(shot, at, 0.0, randf_range(0.96, 1.04)))
+			play_shot(shot, at, 0.0, GunSounds.jitter(), owner))
 	if combatant.ship.is_node_ready():
 		_watch_turrets(combatant)
 	else:
@@ -343,33 +376,59 @@ func watch_ship(combatant: Combatant) -> void:
 # A turret's shot sounds where it leaves the barrel (M5-T21).
 func _watch_turrets(combatant: Combatant) -> void:
 	for mount: TurretMount in combatant.turrets:
-		if not mount.shot_fired.is_connected(_on_turret_fired):
-			mount.shot_fired.connect(_on_turret_fired)
+		var sound: Callable = _on_turret_fired.bind(mount.get_instance_id())
+		if not mount.shot_fired.is_connected(sound):
+			mount.shot_fired.connect(sound)
 
 
-func _on_turret_fired(at: Vector3) -> void:
-	play_shot(&"turret_fire", at, 0.0, randf_range(0.97, 1.03))
+func _on_turret_fired(at: Vector3, mount_id: int) -> void:
+	play_shot(&"turret_fire", at, 0.0, GunSounds.jitter(), mount_id)
 
 
-## Gives the station's defense grid its sounds (M7-T07): the turret shot pitched and levelled per kind, at the muzzle for every
-## shot (a battery's pulse too, M7-T41) and at the meeting when a pulse takes a projectile.
+## Gives the station's defense grid its sounds (M7-T07): each kind's shot (`StationGrid.SOUND_NAME`, M10-T87) pitched and
+## levelled per kind, at the muzzle for every shot (a battery's pulse too, M7-T41) and at the meeting when a pulse takes a
+## projectile. Each mount is one voice: its next shot fades its last (`ShotTails`).
 func watch_grid(grid: StationGrid) -> void:
 	if grid == null:
 		return
 	for mount: TurretMount in grid.mounts:
 		var kind: StationGrid.Kind = mount.grid_kind as StationGrid.Kind
-		var sound: Callable = _on_grid_sound.bind(StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind])
+		var args: Array = [StationGrid.SOUND_NAME[kind], StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind],
+				mount.get_instance_id()]
+		var sound: Callable = _on_grid_sound.bindv(args)
 		if not mount.shot_fired.is_connected(sound):
 			mount.shot_fired.connect(sound)
-			mount.intercepted.connect(_on_grid_intercept.bind(StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind]))
+			mount.intercepted.connect(_on_grid_intercept.bindv(args))
 
 
-func _on_grid_sound(at: Vector3, volume_db: float, pitch: float) -> void:
-	play_shot(&"turret_fire", at, volume_db, pitch * randf_range(0.97, 1.03))
+## Gives the capitals' guns their sounds: each bolt gun's shot by its weapon (`GunSounds`, M10-T87; a ship is one voice, its
+## next shot fading its last), and the interceptor batteries the grid battery's pulse (M10-T13), at the muzzle for every pulse
+## and at the meeting when a pulse takes a shot.
+func watch_capital_guns(guns: CapitalGuns) -> void:
+	if guns == null:
+		return
+	if not guns.shot_fired.is_connected(_on_capital_shot):
+		guns.shot_fired.connect(_on_capital_shot)
+	var kind: StationGrid.Kind = StationGrid.Kind.INTERCEPTOR
+	var args: Array = [StationGrid.SOUND_NAME[kind], StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind], 0]
+	var sound: Callable = _on_grid_sound.bindv(args)
+	if not guns.pulse_fired.is_connected(sound):
+		guns.pulse_fired.connect(sound)
+		guns.pulse_met.connect(_on_grid_intercept.bindv(args))
 
 
-func _on_grid_intercept(at: Vector3, _color: Color, volume_db: float, pitch: float) -> void:
-	_on_grid_sound(at, volume_db, pitch)
+func _on_capital_shot(at: Vector3, weapon: String, ship_id: int) -> void:
+	var sound: StringName = GunSounds.of_weapon(weapon)
+	if sound != &"":
+		play_shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), ship_id)
+
+
+func _on_grid_sound(at: Vector3, sound: StringName, volume_db: float, pitch: float, owner: int) -> void:
+	play_shot(sound, at, volume_db, pitch * GunSounds.jitter(), owner)
+
+
+func _on_grid_intercept(at: Vector3, _color: Color, sound: StringName, volume_db: float, pitch: float, owner: int) -> void:
+	_on_grid_sound(at, sound, volume_db, pitch, owner)
 
 
 ## Engine voices granted now.

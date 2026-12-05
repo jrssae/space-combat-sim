@@ -11,7 +11,8 @@ extends Node
 ## **The pods** are `CargoPodMotion`s in the pod fleet, one `CargoFerryPlan` route pair each, staggered round the trip.
 
 const FREIGHTER_TYPE: StringName = &"saturn_3_freighter"
-const FREIGHTER_NAME: String = "SATURN 3"
+## The Saturn's callsign should the names list give it none (it takes a free name from Earth's civilian list, M10-T109).
+const FREIGHTER_NAME: String = "SATURN"
 const HARDPOINTS: String = "res://assets/generated/saturn_3_freighter/hardpoints.json"
 const DEFAULT_PODS: int = 5
 const MAX_PODS: int = 12
@@ -73,7 +74,7 @@ func load_scene(n: int) -> ConsoleResult:
 		motion.setup(routes[0], routes[1], Vector3.UP, 0.0)
 		warm(motion, cycle_s * float(lane) / float(n))
 		own_pods.append(fleet.add_pod(motion))
-	return ConsoleResult.line("%s backed in at the cargo bay's hold point, %d cargo pods (a trip takes %.0f s)" % [FREIGHTER_NAME, n, cycle_s])
+	return ConsoleResult.line("%s backed in at the cargo bay's hold point, %d cargo pods (a trip takes %.0f s)" % [freighter.display_name, n, cycle_s])
 
 
 ## Takes the Saturn out of the pool, at the hold point stern toward the bay, flown by `brain` (T10 brings its own). "" or why not.
@@ -83,7 +84,8 @@ func place_freighter(brain: PilotBrain) -> String:
 		return "no %s is free in the ship pool" % FREIGHTER_TYPE
 	var pose: Transform3D = station.global_transform * plan.freighter_transform()
 	var world: WorldFrame = main.world
-	freighter = main.ships.acquire(FREIGHTER_NAME, world.to_universe(pose.origin), pose.basis, world.rest_velocity(), brain, FREIGHTER_TYPE)
+	var freighter_name: String = main.ships.name_for(FREIGHTER_TYPE, hash([main.scenario_seed, "cargo scene name"]), FREIGHTER_NAME)
+	freighter = main.ships.acquire(freighter_name, world.to_universe(pose.origin), pose.basis, world.rest_velocity(), brain, FREIGHTER_TYPE)
 	if freighter == null:
 		return "the ship pool gave no %s" % FREIGHTER_TYPE
 	return ""
@@ -119,7 +121,8 @@ func view(down_the_lane: bool) -> ConsoleResult:
 	main.ship.reset_to(Transform3D(Basis.looking_at(forward, Vector3.UP), at))
 	main.ship.linear_velocity = main.world.rest_velocity()
 	main.ship.angular_velocity = Vector3.ZERO
-	return ConsoleResult.line("%s: %.0f m from the %s" % ["looking down the lane at the bay" if down_the_lane else "looking at its pods", at.distance_to(station.to_global(plan.hold)), FREIGHTER_NAME])
+	return ConsoleResult.line("%s: %.0f m from the %s" % ["looking down the lane at the bay" if down_the_lane else "looking at its pods", at.distance_to(station.to_global(plan.hold)),
+			freighter.display_name if freighter != null else "Saturn"])
 
 
 ## How long one pod's whole trip takes (out, the wait, back, hidden), seconds, at cruise on lane 0.

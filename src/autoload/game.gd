@@ -111,6 +111,8 @@ func finish_loading(packed: PackedScene) -> void:
 	main.set(&"scenario_path", GameFlow.scenario_path(flow.request["scenario_id"]))
 	main.set(&"scenario_seed", int(flow.request["seed"]))
 	main.set(&"encounters", bool(flow.request.get("encounters", false)))
+	main.set(&"player_ship", StringName(flow.request.get("ship", &"")))
+	main.set(&"start_by_hull", StringName(str(flow.request.get("kind", ""))) == &"free_flight")
 	main.set(&"mission_checkpoint", flow.request.get("checkpoint", {}))
 	flow.finish_loading()
 	_show.call_deferred(main)

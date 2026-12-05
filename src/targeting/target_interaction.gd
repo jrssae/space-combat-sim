@@ -19,6 +19,8 @@ var reach: Callable = Callable()
 var offered: Callable = Callable()
 ## Runs it: `func() -> String`, "" or why it could not. Unset = a placeholder.
 var action: Callable = Callable()
+## How long X is held to run it, s; 0 = the settings' hold (`interact_hold_s`), as every interaction uses today.
+var hold_s: float = 0.0
 
 
 func _init(p_kind: StringName = &"", p_label: String = "", p_action: Callable = Callable(), p_offered: Callable = Callable(),

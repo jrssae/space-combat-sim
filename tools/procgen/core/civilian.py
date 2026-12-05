@@ -16,26 +16,29 @@ and a 4 m turret read the same paint.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from ..parts import Part
+from ..parts import Anchor, Collision, Part
 from ..parts.solids import Solid
 from ..styles import Style
 from .chunks import ChunkCut, ChunkSource, chunk_offsets, write_chunks
 from .context import BuildContext
 from .geometry import Mesh
+from .livery import Scheme
 from .obj import write_obj
 from .sampling import SurfaceSamples, sample_mesh
 from .seams import EMPTY, MAJOR, SeamLayout
+from .sections import SectionCut
 from .textured_mesh import DEFAULT_TEXEL_M, TexturedPart, pack_parts, phase_steps, write_textured_mesh
 from .textures import Marking
 
 CENTRE, RIGHT = "c", "r"
+LONE = "a"  # a piece of a lopsided hull (M10-T51): built where it is authored, neither symmetrised nor mirrored
 JSON_DIGITS = 5
 HULL_ATLAS_PX = 2048  # every civilian hull: 4 to 16 cm a texel from the Bokmai to the Saturn 8s
 MODEL_ATLAS_PX = 1024  # a turret or a cargo pod
@@ -45,8 +48,8 @@ LINE_TEXELS = 2.0  # a panel seam is never thinner than this many texels, so it 
 @dataclass(frozen=True)
 class Piece:
     """One component: ``solid`` is the volume it buries (``None``: it hides nothing), ``side`` is :data:`CENTRE`
-    (symmetrised) or :data:`RIGHT` (mirrored to a left twin), ``fine`` scales its sampling spacing (thin parts are
-    sampled finer so their outline counts)."""
+    (symmetrised), :data:`RIGHT` (mirrored to a left twin) or :data:`LONE` (as authored, no twin), ``fine`` scales its
+    sampling spacing (thin parts are sampled finer so their outline counts)."""
 
     part: Part
     solid: Solid | None = None
@@ -82,6 +85,48 @@ def with_twins(pieces: Sequence[Piece]) -> list[Piece]:
     return out
 
 
+# --- a hull built at another size --------------------------------------------------------------------------------------
+def scaled_part(part: Part, k: float) -> Part:
+    """The part grown ``k`` times about the authored origin, so a hull modelled at one length can be built at another
+    (M10-T69); its seams and plating grow with it, its mass by volume."""
+    m = part.mesh
+    mesh = Mesh(m.vertices * k, m.faces.copy(), m.face_material.copy(), m.materials, m.face_chart.copy(), m.face_uv * k, m.vertex_normal)
+    anchors = {name: Anchor(a.position * k, a.direction) for name, a in part.anchors.items()}
+    collision = [Collision(c.kind, c.center * k, c.basis, None if c.size is None else c.size * k, None if c.radius is None else c.radius * k,
+                           None if c.height is None else c.height * k, c.name) for c in part.collision]  # fmt: skip
+    return Part(part.name, mesh, anchors, collision, part.mass_kg * k**3, part.group, part.seams.transformed(k * np.eye(3)))
+
+
+def scaled_solid(solid: Solid, k: float) -> Solid:
+    """The buried volume grown with its part."""
+    test = solid.test
+    lo, hi = solid.local_bounds
+    return Solid(lambda p, margin: test(p / k, margin / k), (lo * k, hi * k), solid.rotation, solid.origin * k)
+
+
+def scaled_pieces(pieces: Sequence[Piece], k: float) -> list[Piece]:
+    """Every piece grown ``k`` times; at 1 the pieces themselves."""
+    if k == 1.0:
+        return list(pieces)
+    return [Piece(scaled_part(p.part, k), None if p.solid is None else scaled_solid(p.solid, k), p.side, p.fine) for p in pieces]
+
+
+def scaled_markings(markings: dict[str, tuple[Marking, ...]], k: float) -> dict[str, tuple[Marking, ...]]:
+    """The paint grown with the hull: every point it is placed by and every size (the ``_m`` values)."""
+    if k == 1.0:
+        return markings
+
+    def grown(marking: Marking) -> Marking:
+        params = {}
+        for key, value in marking.params.items():
+            if key in ("centre", "exit") or key.endswith("_m"):
+                value = tuple(float(v) * k for v in value) if isinstance(value, tuple) else float(value) * k
+            params[key] = value
+        return dataclasses.replace(marking, params=params)
+
+    return {name: tuple(grown(m) for m in marks) for name, marks in markings.items()}
+
+
 @dataclass
 class Sampled:
     piece: Piece
@@ -104,13 +149,13 @@ def sample_pieces(
     suffix: tuple[str, ...] = (),
     buried_margin: float = 0.03,
 ) -> list[Sampled]:
-    """Every piece's visible surface: samples buried in another piece dropped, centre pieces symmetrised and right pieces
-    mirrored, in placement order."""
+    """Every piece's visible surface: samples buried in another piece dropped, centre pieces symmetrised, right pieces
+    mirrored and lone pieces left as authored, in placement order."""
     solids = [(p.name, p.solid, p.solid.bounds()) for p in with_twins(pieces) if p.solid is not None]
     out: list[Sampled] = []
     for p in pieces:
         step = spacing * p.fine
-        mesh = p.part.mesh if p.side == RIGHT else right_half_first(p.part.mesh)
+        mesh = right_half_first(p.part.mesh) if p.side == CENTRE else p.part.mesh
         s = sample_mesh(mesh, step, ctx.rng("surface", p.name, *suffix), systematic=True)
         if len(s):
             lo, hi = s.positions.min(axis=0), s.positions.max(axis=0)
@@ -124,12 +169,14 @@ def sample_pieces(
             out.append(Sampled(p, s.symmetrized("x"), step, p.name))
         else:
             out.append(Sampled(p, s, step, p.name))
-            out.append(Sampled(p.mirrored(), s.mirrored("x"), step, p.name))
+            if p.side == RIGHT:
+                out.append(Sampled(p.mirrored(), s.mirrored("x"), step, p.name))
     return out
 
 
 def centroid(sampled: Sequence[Sampled]) -> np.ndarray:
-    """The visible surface's centroid (x is zero by symmetry): the authored position of the body origin."""
+    """The visible surface's centroid, kept on the authored centre plane (x is zero by symmetry; a lopsided hull's origin
+    stays on its box's centre line): the authored position of the body origin."""
     total = sum(len(s.samples) for s in sampled)
     mean = sum(s.samples.positions.sum(axis=0) for s in sampled) / total
     return np.array([0.0, float(mean[1]), float(mean[2])])
@@ -176,7 +223,7 @@ def hull_parts(sampled: Sequence[Sampled], offset: np.ndarray, markings: dict[st
 def moved_marking(marking: Marking, by: Sequence[float]) -> Marking:
     """A marking moved with its part: every point it is placed by shifts, its directions stay."""
     params = dict(marking.params)
-    for key in ("centre", "exit"):
+    for key in ("centre", "exit", "origin"):
         if key in params:
             params[key] = tuple(float(a) + float(b) for a, b in zip(params[key], by, strict=True))
     return dataclasses.replace(marking, params=params)
@@ -184,12 +231,13 @@ def moved_marking(marking: Marking, by: Sequence[float]) -> Marking:
 
 def at_texel(style: Style, texel_m: float) -> Style:
     """The style's texture pack scaled to a hull texelled at ``texel_m``: its wear, noise, grooves and rivets are sized for a
-    fighter at a centimetre a texel, so a bigger texel scales them up; a seam stays at least ``LINE_TEXELS`` texels wide."""
+    fighter at a centimetre a texel, so a bigger texel scales them up; a seam stays at least ``LINE_TEXELS`` texels wide as the style
+    wears it (``seam_width``)."""
     k = max(1.0, float(texel_m) / DEFAULT_TEXEL_M)
     base = float(style.extra.get("wear_scale", 1.0))
     return dataclasses.replace(
         style,
-        panel_line_width_m=max(style.panel_line_width_m, LINE_TEXELS * texel_m),
+        panel_line_width_m=max(style.panel_line_width_m, LINE_TEXELS * texel_m / style.seam_width),
         groove_depth_m=style.groove_depth_m * k,
         hatch_depth_m=style.hatch_depth_m * k,
         edge_wear_width_m=style.edge_wear_width_m * k,
@@ -202,8 +250,9 @@ def at_texel(style: Style, texel_m: float) -> Style:
 DETAIL_LEVELS = {"low": MAJOR}
 
 
-def _textured(parts: Sequence[HullPart]) -> list[TexturedPart]:
-    return [TexturedPart(p.mesh, phase_steps(p.paint_name or p.name, False), p.markings, p.name, seams=p.seams)
+def _textured(parts: Sequence[HullPart], zones: dict[str, int] | None = None) -> list[TexturedPart]:
+    return [TexturedPart(p.mesh, phase_steps(p.paint_name or p.name, False), p.markings, p.name, seams=p.seams,
+                         zone=(zones or {}).get(p.paint_name or p.name, 0))
             for p in parts if p.mesh.face_count > 0]
 
 
@@ -223,10 +272,19 @@ def write_hull(
     style: Style,
     ctx: BuildContext,
     comments: Sequence[str] = (),
+    low_shrink: int = 1,
+    interior: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
+    sections: Sequence[SectionCut] = (),  # its render sections: an enormous hull drawn as slabs, each its own LOD chain (D72)
+    livery: tuple[Scheme, dict[str, int], tuple[str, ...]] | None = None,
+    open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
 ) -> HullFiles:
     """The hull as ``<id>.glb`` with its maps, the fallback ``<id>.obj`` and one chunk per group in ``chunk_order``
     (``<id>_chunk_<name>.obj`` and its cut of the textured mesh, placed by its visible surface's centroid). Options:
-    ``atlas_px`` (default 2 048) and ``occlusion`` (default off: the hulls are far bigger than the occlusion radius)."""
+    ``atlas_px`` (default 2 048) and ``occlusion`` (default off: the hulls are far bigger than the occlusion radius).
+    ``low_shrink`` writes the low texture set's maps that many times smaller (the capitals', M10's Q38). ``interior`` flags the
+    faces inside the hull's bays (body frame), drawn out of the sun's light (``write_textured_mesh``, M10-T72). ``livery`` (its table,
+    each piece's zone by name, the materials it may paint) lets the game paint each ship (M10-T97, Q125: the crew shuttle's home).
+    ``open_volume`` (points, body frame -> inside a bay's hall) keeps the render sections' skirts out of the halls."""
     out_dir = Path(out_dir)
     unknown = {p.group for p in parts} - set(chunk_order)
     if unknown:
@@ -243,7 +301,7 @@ def write_hull(
     chunk_files, chunk_entries = write_chunks(out_dir, asset_id, sources, tuple(comments), with_meshes=True)
     files += chunk_files
 
-    textured = _textured(parts)
+    textured = _textured(parts, livery[1] if livery else None)
     atlas_px = int(ctx.option("atlas_px", HULL_ATLAS_PX))
     texel = texel_of(textured, atlas_px)
     offsets = chunk_offsets(sources)
@@ -253,6 +311,8 @@ def write_hull(
     paths, section = write_textured_mesh(
         out_dir, asset_id, textured, at_texel(style, texel), atlas_px=atlas_px, texel_m=texel, seed=ctx.seed,
         occlusion=bool(ctx.option("occlusion", False)), normal_scale=1, chunks=cuts, grid=False, detail_levels=DETAIL_LEVELS,
+        detail_shrink={name: low_shrink for name in DETAIL_LEVELS}, interior=interior, sections=sections, whole_interior=True,
+        open_volume=open_volume, **({"livery_scheme": livery[0], "paintable": livery[2]} if livery else {}),
     )  # fmt: skip
     files += paths
     lo, hi = hull_mesh.bounds()
@@ -321,6 +381,7 @@ def turret_entry(stem: str, part: Part, barrel_m: float, section: dict[str, Any]
 __all__ = [
     "CENTRE",
     "JSON_DIGITS",
+    "LONE",
     "RIGHT",
     "HullFiles",
     "HullPart",

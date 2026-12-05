@@ -247,6 +247,7 @@ func _notification(what: int) -> void:
 func _ready() -> void:
 	if combatant != null and combatant.damageable != null:
 		combatant.damageable.hit_taken.connect(_on_hit_taken)
+		combatant.damageable.hits_landed.connect(_on_hits_landed)
 
 
 func _physics_process(delta: float) -> void:
@@ -643,8 +644,9 @@ func perceive() -> Perception:
 	_ensure_muzzle(ship)
 	p.muzzle_offset = ship.global_basis * _muzzle_local
 	var weapon: WeaponSpec = combatant.cannon.weapon
-	p.muzzle_speed_mps = weapon.muzzle_speed_mps
-	p.weapon_lifetime_s = weapon.lifetime_s
+	p.muzzle_speed_mps = weapon.aim_speed_mps()
+	p.weapon_lifetime_s = weapon.aim_lifetime_s()
+	p.weapon_reach_m = weapon.fire_reach_m()
 	if world != null:
 		p.frame_origin = world.origin  # a rebase assigns a new origin, so keep this tick's
 	var targeting: TargetingController = ship.targeting
@@ -653,7 +655,7 @@ func perceive() -> Perception:
 		var targetable := instance_from_id(targeting.selected_id()) as Targetable
 		if targetable != null and targetable.is_active():
 			p.target = targetable.to_target_info()
-			p.target_hostile = Factions.is_hostile(combatant.faction, targetable.faction)
+			p.target_hostile = Factions.is_hostile(combatant.faction, targetable.faction_seen_by(combatant.faction))
 	var timed: bool = ContactScan.timing
 	var scan_started_us: int = Time.get_ticks_usec() if timed else 0  # profiling readout only (M4-T01)
 	var scan: ContactScan = ContactScan.shared(get_tree())
@@ -700,8 +702,9 @@ func _perceive_lite(scan: ContactScan, host: Object) -> Perception:
 	_ensure_muzzle(ship)
 	p.muzzle_local = _muzzle_local
 	var weapon: WeaponSpec = combatant.cannon.weapon
-	p.muzzle_speed_mps = weapon.muzzle_speed_mps
-	p.weapon_lifetime_s = weapon.lifetime_s
+	p.muzzle_speed_mps = weapon.aim_speed_mps()
+	p.weapon_lifetime_s = weapon.aim_lifetime_s()
+	p.weapon_reach_m = weapon.fire_reach_m()
 	if world != null:
 		p.frame_origin = world.origin
 	p.brains = host
@@ -768,12 +771,22 @@ func _keep_lists() -> Array:
 
 
 func _on_hit_taken(info: HitInfo) -> void:
+	_note_hit(info.cause if info != null else &"", info.shooter_id if info != null else 0)
+
+
+# A tick's beam hits (M10-T75): remembered as their last hit would be, its shooter the attacker.
+func _on_hits_landed(summary: HitSummary) -> void:
+	_note_hit(summary.cause, summary.last_shooter)
+
+
+# A hit by `shooter_id` for `cause`: the driver wakes, and the attacker and the time are remembered.
+func _note_hit(cause: StringName, shooter_id: int) -> void:
 	_woken = true  # a hit is answered on the next tick, far or near
 	last_hit_s = SimClock.now()
-	if info != null and info.cause == HitInfo.CAUSE_BOLT:
+	if cause == HitInfo.CAUSE_BOLT:
 		last_bolt_hit_s = last_hit_s
-	if info != null and info.shooter_id != 0 and is_instance_id_valid(info.shooter_id):
-		var shooter := instance_from_id(info.shooter_id) as Node
+	if shooter_id != 0 and is_instance_id_valid(shooter_id):
+		var shooter := instance_from_id(shooter_id) as Node
 		var marker := shooter.get_node_or_null(^"Targetable") as Targetable if shooter != null else null
 		# A body that fires for another's marker (the station's drum, M7-T10) names it.
 		if marker == null and shooter != null and shooter.has_meta(Targetable.SPEAKS_FOR):

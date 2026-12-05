@@ -125,6 +125,9 @@ func step() -> void:
 		world.rebase(offset)
 		_rebased -= offset
 	_hits.clear()
+	BlastResolver.set_hit_log(true)  # forgets the last tick's blast hits
+	MineField.step_all(now_s, DT)  # the mines step on the core's rows with the weapons (M10-T15)
+	_take_blast_hits()
 	director.step(DT, now_s)
 	director.pull_native_state()
 	log.append(_entry())
@@ -187,7 +190,19 @@ func _lay_quarry() -> void:
 
 
 func _on_hit(info: HitInfo, fighter: int) -> void:
-	_hits.append([fighter, String(info.cause), info.damage, info.point, info.normal])
+	if info.cause != HitInfo.CAUSE_BLAST:  # a blast's hits come from the batch's log (`_take_blast_hits`)
+		_hits.append([fighter, String(info.cause), info.damage, info.point, info.normal])
+
+
+# The mines' blast hits on the fighters, in the order the batch landed them (M10-T76 lands blasts natively and tells a ship of
+# them once, as a summary, not a `hit_taken` each; its log has no normal).
+func _take_blast_hits() -> void:
+	for info: HitInfo in BlastResolver.hit_log():
+		for i: int in fighters.size():
+			if fighters[i].get_instance_id() == info.target_id:
+				_hits.append([i, String(HitInfo.CAUSE_BLAST), info.damage, info.point])
+				break
+	BlastResolver.set_hit_log(false)
 
 
 # Names a body by its place in the scene: "f<i>" a fighter, "c<i>" a capital, "" none, "?" anything else.
@@ -248,12 +263,12 @@ func _entry() -> Dictionary:
 	for k: int in _laid.size():
 		alive.append(1 if is_instance_valid(_laid[k]) and not _laid[k].is_spent() else 0)
 	var hits: Array = _hits.duplicate()  # in the order the blasts landed
-	var mines: MineStandin = director.mines()
+	var mines: MineField = director.mines()
 	var mine_alive := PackedByteArray()
 	for i: int in mines.count():
 		mine_alive.append(1 if mines.is_alive(i) else 0)
 	return {"tick": tick, "turrets": turrets, "made": made, "alive": alive, "hits": var_to_bytes(hits),
-			"mines": mine_alive, "checked": mines.checked_last_tick,
+			"mines": mine_alive,
 			"counts": [director.intercepts, director.missile_intercepts, director.beam_shots, director.missile_launches,
 					director.detonations]}
 

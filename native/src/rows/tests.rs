@@ -321,10 +321,152 @@ fn a_sheltered_row_is_out_of_the_brains_lists_and_the_tier_guns_pick() {
     assert_eq!(field.ship_rows, vec![0, 1, 3]);
     assert_eq!(field.broadcasters, vec![0, 1, 3]);
     let hostile = vec![true; 3];
-    let pick = crate::tier_fire::nearest_hostile_fighter(&rows, &hostile, rows.positions[2], 1.0e6, 0);
+    let pick = crate::tier_fire::nearest_hostile_fighter(&rows, &hostile, 0, rows.positions[2], 1.0e6, 0);
     assert!(pick.is_some_and(|r| r != 2), "the nearest live fighter, not the sheltered one on the spot: {pick:?}");
     rows.flags[2] = FLAG_RIGID | FLAG_HULL | FLAG_HULL_ACTIVE;
     field.build(&rows, &Bolts::default(), 500.0);
     assert_eq!(field.ship_rows, vec![0, 1, 2, 3], "out of the station, a contact again");
-    assert_eq!(crate::tier_fire::nearest_hostile_fighter(&rows, &hostile, rows.positions[2], 1.0e6, 0), Some(2));
+    assert_eq!(crate::tier_fire::nearest_hostile_fighter(&rows, &hostile, 0, rows.positions[2], 1.0e6, 0), Some(2));
+}
+
+// M10-T02: a renegade (faction 1) broadcasting the Earth Alliance (faction 0) transponder looks Earth Alliance to everyone
+// but its own side, until its flags drop the disguise.
+#[test]
+fn a_disguised_row_is_seen_as_its_transponder_except_by_its_own_side() {
+    use crate::kernels::pilot::{FRIENDLY, HOSTILE, context_lists};
+    let mut rows = rows_with(&[1, 2, 3]);
+    rows.faction_ix = vec![0, 1, 2];
+    rows.flags = vec![FLAG_RIGID; 3];
+    rows.rigid = vec![true; 3];
+    rows.flags[1] |= 1 << FLAG_DISGUISE_SHIFT; // broadcasts faction 0 (index plus one)
+    assert_eq!(rows.seen_ix(1, 0), 0, "the Earth Alliance sees an Earth Alliance ship");
+    assert_eq!(rows.seen_ix(1, 2), 0, "a third party sees it the same way");
+    assert_eq!(rows.seen_ix(1, 1), 1, "its own side sees it as it is");
+    assert_eq!(rows.seen_ix(2, 0), 2, "an undisguised row is itself to everyone");
+    // Earth Alliance: friends with 0, hostile to 1 and 2; renegades: hostile to 0, friends with 1.
+    let ea = [FRIENDLY, HOSTILE, HOSTILE];
+    let renegade = [HOSTILE, FRIENDLY, HOSTILE];
+    let contacts = [1, 2];
+    let mut out = crate::kernels::pilot::Lists::default();
+    context_lists(&rows, &ea, 0, &contacts, Vector3::ZERO, 0, 0, &mut out);
+    assert_eq!(out.hostiles, vec![1], "the Earth Alliance ship fights only the raider while the renegade hides");
+    context_lists(&rows, &renegade, 1, &[0, 2], Vector3::ZERO, 0, 0, &mut out);
+    assert_eq!(out.hostiles, vec![0, 1], "the renegade fights both as ever");
+    rows.flags[1] = FLAG_RIGID; // revealed
+    context_lists(&rows, &ea, 0, &contacts, Vector3::ZERO, 0, 0, &mut out);
+    assert_eq!(out.hostiles, vec![0, 1], "once it has fired the Earth Alliance ship sees it for what it is");
+}
+
+// M10-T02: the nearest-hostile pick of a contact query reads the broadcast faction too.
+#[test]
+fn the_nearest_hostile_pick_is_fooled_by_a_transponder() {
+    use crate::kernels::contact::{Grid, Query, View, Work, nearest};
+    let positions = [Vector3::ZERO, Vector3::new(10.0, 0.0, 0.0), Vector3::new(30.0, 0.0, 0.0)];
+    let faction = [0u32, 1, 2];
+    let mut flags = [0u32, 1 << FLAG_DISGUISE_SHIFT, 0];
+    let mut grid = Grid::default();
+    grid.cell_m = 100.0;
+    crate::kernels::contact::sorted_cells_into(&positions, 100.0, &mut grid.cells);
+    let hostile = [false, true, true]; // the Earth Alliance's view of the table
+    let pick = |observer: u32, flags: &[u32]| {
+        let view = View {
+            body_ids: &[1, 2, 3],
+            positions: &positions,
+            body_faction: &faction,
+            body_flags: flags,
+            observer,
+            is_ship: &[true; 3],
+            reach: &[],
+            is_static: &[false; 3],
+            is_mine: &[false; 3],
+            radii: &[1.0; 3],
+            bolt_positions: &[],
+            bolt_velocities: &[],
+            bolt_faction: &[],
+            bolt_shooters: &[],
+        };
+        let mut query = Query::default();
+        // k = 1 keeps only the nearest body besides the nearest hostile, so the hostile pick is what survives the cut.
+        nearest(&view, &mut Work { grid: &grid, query: &mut query }, Some(&hostile), 99, Vector3::new(-1.0, 0.0, 0.0), 1, 1000.0)
+    };
+    let fooled = pick(0, &flags);
+    assert!(fooled.contains(&2) && !fooled.contains(&1), "the disguised ship is no hostile: {fooled:?}");
+    flags[1] = 0;
+    let seen = pick(0, &flags);
+    assert!(seen.contains(&1) && !seen.contains(&2), "revealed, the renegade is the nearest hostile: {seen:?}");
+}
+
+// M10-T02: a far capital's guns pick by the faction its own side perceives, so an Earth Alliance one passes a disguised
+// renegade by until it is revealed, while a renegade still engages the Earth Alliance.
+#[test]
+fn a_far_guns_pick_is_fooled_by_a_transponder_until_the_reveal() {
+    let mut rows = rows_with(&[1, 2, 3, 4]);
+    rows.faction_ix = vec![0, 1, 2, 0]; // a capital (EA), a renegade, a raider, an EA fighter
+    for at in 0..4 {
+        rows.is_static[at] = false;
+        rows.reach[at] = 100.0;
+        rows.radii[at] = 5.0;
+        rows.flags[at] = FLAG_TIER | FLAG_HULL;
+    }
+    rows.positions[1] = Vector3::new(10.0, 0.0, 0.0);
+    rows.positions[2] = Vector3::new(50.0, 0.0, 0.0);
+    rows.positions[3] = Vector3::new(5.0, 0.0, 0.0);
+    rows.flags[1] |= 1 << FLAG_DISGUISE_SHIFT; // broadcasts faction 0
+    let ea = [false, true, true];
+    let renegade = [true, false, true];
+    let at = rows.positions[0];
+    let pick = |rows: &Rows, hostile: &[bool], observer: u32| {
+        crate::tier_fire::nearest_hostile_fighter(rows, hostile, observer, at, 1.0e6, 1001)
+    };
+    assert_eq!(pick(&rows, &ea, 0), Some(2), "the disguised renegade is no target for the Earth Alliance");
+    assert_eq!(pick(&rows, &renegade, 1), Some(3), "a renegade still engages the Earth Alliance fighter");
+    rows.flags[1] = FLAG_TIER | FLAG_HULL; // revealed
+    assert_eq!(pick(&rows, &ea, 0), Some(1), "revealed, it is the nearest hostile");
+}
+
+// M10-T14: a near capital stand-in's missile strike and its guns pick by the faction its own side perceives, as the far
+// guns do, so a disguised renegade is passed by until it is revealed.
+#[test]
+fn a_near_strike_and_gun_pick_are_fooled_by_a_transponder_until_the_reveal() {
+    let mut rows = rows_with(&[1, 2, 3, 4]);
+    rows.faction_ix = vec![0, 1, 2, 0]; // a capital (EA), a renegade, a raider, an EA fighter
+    for at in 0..4 {
+        rows.is_static[at] = false;
+        rows.radii[at] = 5.0;
+        rows.flags[at] = FLAG_RIGID | FLAG_HULL | FLAG_HULL_ACTIVE;
+    }
+    rows.positions[0] = Vector3::ZERO;
+    rows.positions[1] = Vector3::new(100.0, 0.0, 0.0);
+    rows.positions[2] = Vector3::new(500.0, 0.0, 0.0);
+    rows.positions[3] = Vector3::new(50.0, 0.0, 0.0);
+    rows.flags[1] |= 1 << FLAG_DISGUISE_SHIFT; // broadcasts faction 0
+    let ea = [false, true, true];
+    let hull_rows = [0_u32, 1, 2, 3];
+    let fighters = [1_u32, 2, 3];
+    let strike = |rows: &Rows| crate::weapon_kernels::strike_target(rows, &hull_rows, &ea, 0, Vector3::ZERO);
+    let gun = |rows: &Rows| crate::weapon_kernels::retarget(rows, &fighters, &ea, 0, rows.body_ids[0], Vector3::ZERO);
+    assert_eq!(strike(&rows), rows.body_ids[2], "the disguised renegade is no strike target for the Earth Alliance");
+    assert_eq!(gun(&rows), rows.body_ids[2], "nor a gun's");
+    rows.flags[1] = FLAG_RIGID | FLAG_HULL | FLAG_HULL_ACTIVE; // revealed
+    assert_eq!(strike(&rows), rows.body_ids[1], "revealed, it is the nearest hostile");
+    assert_eq!(gun(&rows), rows.body_ids[1]);
+}
+
+#[test]
+fn a_ships_rotating_section_is_part_of_it_and_nothing_else_is() {
+    // Row 0 the hull (body 1000), row 1 its drum (body 1001, named by the hull), row 2 a stranger's hull.
+    let mut rows = rows_with(&[0, 1, 2]);
+    rows.roles = vec![ROLE_SURFACE; 3];
+    let piece = |named_by: i64| {
+        let mut s = crate::surface::from_packed(&[0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 5.0, 5.0, 5.0], 0.0);
+        s.named_by = named_by;
+        Arc::new(s)
+    };
+    let map: HashMap<i64, Arc<Surface>> = [(1000, piece(0)), (1001, piece(1000)), (1002, piece(0))].into_iter().collect();
+    rows.surfaces = Some(Arc::new(map));
+    assert!(rows.is_part_of(0, 1000), "its hull");
+    assert!(rows.is_part_of(1, 1000), "its drum");
+    assert!(!rows.is_part_of(2, 1000), "another ship's hull");
+    assert!(!rows.is_part_of(0, 1001), "a drum's shots are not the hull's");
+    assert!(!rows.is_part_of(2, 0), "no shooter owns a piece named by nothing");
 }

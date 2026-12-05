@@ -10,15 +10,17 @@ fine mesh's own shape; occlusion is a disk-to-point estimate against surface sam
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import weakref
 import zlib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
+from . import hull_decals
 from .color import linear_to_srgb, srgb_to_linear
 from .geometry import Material, Mesh, unit
 from .raster import AtlasBuffers
@@ -97,6 +99,9 @@ def glyph_strokes(ch: str) -> tuple[tuple[tuple[float, float], ...], ...]:
 
 
 # --- markings ---------------------------------------------------------------------------------
+FLOOD_GREY = 0.35  # the plating's albedo (linear) a flood's pool shows at its full colour
+
+
 @dataclass(frozen=True)
 class Marking:
     """One thing painted onto a part in world space: a band round an axis, stencilled text or a flat decal on a facing
@@ -157,10 +162,30 @@ class Marking:
                                                         "strength": float(strength), "lit": float(lit)})
 
     @staticmethod
-    def paint(part: str, colour: Vec3, cover: Callable[[np.ndarray, np.ndarray], np.ndarray]) -> Marking:
+    def emblem(part: str, centre: Sequence[float], right: Sequence[float], up: Sequence[float], facing: Sequence[float], height_m: float,
+               colour: Vec3, trim: Vec3, depth_m: float = 2.0) -> Marking:
+        """The Earth Alliance emblem (``core/hull_decals.py``) ``height_m`` tall, its body ``colour`` and its border and bars ``trim``,
+        on the side facing ``facing`` within ``depth_m`` of the face through ``centre``."""
+        return Marking("emblem", part, tuple(colour), {"centre": tuple(centre), "right": tuple(unit(np.asarray(right, dtype=float))),
+                                                       "up": tuple(unit(np.asarray(up, dtype=float))),
+                                                       "facing": tuple(unit(np.asarray(facing, dtype=float))), "height_m": float(height_m),
+                                                       "trim": tuple(trim), "depth_m": float(depth_m),
+                                                       "reach_m": 0.5 * float(height_m) * hull_decals.DESIGN_W / hull_decals.DESIGN_H + depth_m})
+
+    @staticmethod
+    def flood(part: str, lamp: Sequence[float], direction: Sequence[float], outer_deg: float, inner_deg: float, range_m: float, colour: Vec3,
+              strength: float) -> Marking:
+        """A flood's pool of light (``core/hull_decals.flood_pool``) baked as glow: a lamp at ``lamp`` shining along ``direction``."""
+        return Marking("flood", part, tuple(colour), {"centre": tuple(lamp), "direction": tuple(unit(np.asarray(direction, dtype=float))),
+                                                      "outer_deg": float(outer_deg), "inner_deg": float(inner_deg), "range_m": float(range_m),
+                                                      "strength": float(strength), "reach_m": float(range_m)})
+
+    @staticmethod
+    def paint(part: str, colour: Vec3, cover: Callable[[np.ndarray, np.ndarray], np.ndarray], placed: bool = False) -> Marking:
         """A base coat of ``colour`` wherever ``cover(points, normals)`` (0..1 per point, in the part's frame) says, laid before the
-        seams and the wear so they show through it (M7-T04: the station's blue panel blocks, too irregular for bands and decals)."""
-        return Marking("paint", part, tuple(colour), {"cover": cover})
+        seams and the wear so they show through it (M7-T04: the station's blue panel blocks, too irregular for bands and decals).
+        ``placed`` keeps ``cover`` in the frame it was authored in when the part is moved (a capital's edge bands, M10-T67)."""
+        return Marking("paint", part, tuple(colour), {"cover": cover, **({"origin": (0.0, 0.0, 0.0)} if placed else {})})
 
     @staticmethod
     def soot(part: str, exit_point: Sequence[float], direction: Sequence[float], radius_m: float, length_m: float, strength: float = 1.0) -> Marking:
@@ -322,6 +347,90 @@ def _surface_height(style: Style, lattice: dict[str, np.ndarray]) -> np.ndarray:
 
 
 # --- noise ------------------------------------------------------------------------------------
+def _face_planes(mesh: Mesh) -> np.ndarray:
+    """Each triangle's plane, as an id: the triangles lying in one plane and facing alike (to a millimetre and a tenth of a degree)
+    share one, whichever atlas charts they were cut into."""
+    normals = mesh.face_normals()
+    offsets = np.einsum("ij,ij->i", normals, mesh.vertices[mesh.faces[:, 0]])
+    keys = np.column_stack([np.rint(normals * 600.0).astype(np.int64), np.rint(offsets * 1000.0).astype(np.int64)])
+    return np.unique(keys, axis=0, return_inverse=True)[1].reshape(-1)
+
+
+def _without_slivers(positions: np.ndarray, distance: np.ndarray, group: np.ndarray, fillable: np.ndarray, crease_m: float,
+                     fill_m: float, link_m: float, margin_m: float, rows: int = 1 << 16) -> np.ndarray:
+    """The distance to the band's edges with the grey the band leaves only a sliver of taken out (M10-T68, the maintainer
+    2026-12-01: small details take the darker colour): a patch of grey on one flat face (``group``) that reaches nowhere
+    ``fill_m`` past the band, a small fitting's face or a scrap between fittings, goes just under the band's width, ``margin_m``
+    inside it, so it reads dark whole and its edge stays smooth; every other texel keeps its distance, so the band keeps its line.
+    The patches are found in the hull's own space (texels ``link_m`` apart are neighbours), so a face cut between charts is one."""
+    grey = fillable & (distance >= crease_m)
+    kept = grey & (distance >= crease_m + fill_m)
+    loose = np.flatnonzero(grey & ~kept)
+    out = np.array(distance, copy=True)
+    if not len(loose):
+        return out
+    nodes = np.flatnonzero(grey)
+    cell = np.floor(positions / link_m).astype(np.int64) + (1 << 20)
+    span = np.int64(1 << 21)
+
+    def key(at: np.ndarray, off: np.ndarray) -> np.ndarray:
+        c = cell[at] + off
+        return ((group[at].astype(np.int64) * span + c[:, 0]) * span + c[:, 1]) * span + c[:, 2]
+
+    nodes = nodes[np.argsort(key(nodes, np.zeros(3, dtype=np.int64)), kind="stable")]
+    sorted_keys = key(nodes, np.zeros(3, dtype=np.int64))
+    # Every loose texel's grey neighbours on its own face.
+    pairs_from, pairs_to = [], []
+    offsets = np.array([(a, b, c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)], dtype=np.int64)
+    for start in range(0, len(loose), rows):
+        q = loose[start:start + rows]
+        for off in offsets:
+            k = key(q, off)
+            lo = np.searchsorted(sorted_keys, k, "left")
+            counts = np.searchsorted(sorted_keys, k, "right") - lo
+            if not counts.any():
+                continue
+            which = np.repeat(q, counts)
+            at = nodes[np.repeat(lo - np.cumsum(counts) + counts, counts) + np.arange(int(counts.sum()))]
+            near = (np.linalg.norm(positions[at] - positions[which], axis=1) <= link_m) & (at != which)
+            pairs_from.append(which[near])
+            pairs_to.append(at[near])
+    src = np.concatenate(pairs_from) if pairs_from else np.zeros(0, dtype=np.int64)
+    dst = np.concatenate(pairs_to) if pairs_to else np.zeros(0, dtype=np.int64)
+    # Grey joined to a patch that reaches far enough stays: spread from there, neighbour by neighbour.
+    for _ in range(4096):
+        reached = kept[dst] & ~kept[src]
+        if not reached.any():
+            break
+        kept[src[reached]] = True
+    gone = grey & ~kept
+    out[gone] = np.minimum(distance[gone], crease_m - margin_m)
+    return out
+
+
+def _half(field: np.ndarray, filled: np.ndarray, passes: int = 2) -> np.ndarray:
+    """A field at half the size: each texel the mean of the filled ones it covers, the empty ones round the charts taking their
+    neighbours' (the gutters)."""
+    h = field.shape[0] // 2
+    w = filled.astype(float).reshape(h, 2, h, 2).sum(axis=(1, 3))
+    total = (field * filled).reshape(h, 2, h, 2).sum(axis=(1, 3))
+    return _gutters(np.where(w > 0, total / np.maximum(w, 1e-9), 1.0), w > 0, passes)
+
+
+def _gutters(field: np.ndarray, filled: np.ndarray, passes: int = 4) -> np.ndarray:
+    """A field whose empty texels round the charts (the gutters) take their filled neighbours' values, so filtering at a chart's
+    edge reads the chart."""
+    out = np.where(filled, field, 1.0)
+    have = filled.copy()
+    for _ in range(passes):
+        for axis in (0, 1):
+            for step in (1, -1):
+                take = np.roll(have, step, axis) & ~have
+                out = np.where(take, np.roll(out, step, axis), out)
+                have = have | take
+    return out
+
+
 def value_noise(points: np.ndarray, scale_m: float, seed: int) -> np.ndarray:
     """Smooth seeded noise in [0, 1) over world ``points``: trilinear between hashed lattice corners ``scale_m`` apart."""
     p = np.asarray(points, dtype=float) / scale_m + 0.37 * (seed % 1000)
@@ -413,36 +522,55 @@ def _to8(values: np.ndarray) -> np.ndarray:
     return np.clip(np.rint(np.asarray(values) * 255.0), 0, 255).astype(np.uint8)
 
 
-def _texel_metric(filled: np.ndarray, pos: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Per texel: the world step along +u and +v (metres per texel), finite differences inside the filled region."""
+def _srgb8(values: np.ndarray, rows: int = 1 << 20) -> np.ndarray:
+    """Linear colours as sRGB bytes, a block of rows at a time: the same bytes, without whole-atlas float temporaries."""
+    values = np.asarray(values)
+    out = np.empty(values.shape, dtype=np.uint8)
+    for start in range(0, len(values), rows):
+        out[start : start + rows] = _to8(linear_to_srgb(values[start : start + rows]))
+    return out
 
-    def step(axis: int) -> np.ndarray:
-        forward = np.roll(pos, -1, axis=axis) - pos
-        backward = pos - np.roll(pos, 1, axis=axis)
-        has_forward = np.roll(filled, -1, axis=axis) & filled
-        has_backward = np.roll(filled, 1, axis=axis) & filled
+
+def _texel_metric(filled: np.ndarray, pos: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Per texel: the world step along +u and +v (metres per texel), finite differences inside the filled region. Built in strips
+    of rows (rows wrap round), so the temporaries stay small at 4 096 px."""
+    n = len(pos)
+    du, dv = np.empty_like(pos), np.empty_like(pos)
+    step_u, step_v = np.empty(filled.shape), np.empty(filled.shape)
+
+    def blend(here: np.ndarray, f: np.ndarray, p_fwd: np.ndarray, p_bwd: np.ndarray, f_fwd: np.ndarray, f_bwd: np.ndarray) -> np.ndarray:
+        forward, backward = p_fwd - here, here - p_bwd
+        has_forward, has_backward = f_fwd & f, f_bwd & f
         out = np.where(has_forward[..., None], forward, np.where(has_backward[..., None], backward, 0.0))
         both = has_forward & has_backward
-        out = np.where(both[..., None], 0.5 * (forward + backward), out)
-        return out
+        return np.where(both[..., None], 0.5 * (forward + backward), out)
 
-    du = step(1)  # along u: columns
-    dv = step(0)  # along v: rows
-    return du, dv, np.linalg.norm(du, axis=-1), np.linalg.norm(dv, axis=-1)
+    for r0 in range(0, n, 256):
+        rr = np.arange(r0, min(r0 + 256, n))
+        prev, nxt = (rr - 1) % n, (rr + 1) % n
+        here, f = pos[rr], filled[rr]
+        du[rr] = blend(here, f, np.roll(here, -1, axis=1), np.roll(here, 1, axis=1), np.roll(f, -1, axis=1), np.roll(f, 1, axis=1))
+        dv[rr] = blend(here, f, pos[nxt], pos[prev], filled[nxt], filled[prev])
+    step_u[:] = np.linalg.norm(du, axis=-1)
+    step_v[:] = np.linalg.norm(dv, axis=-1)
+    return du, dv, step_u, step_v
 
 
-def _gradient(height: np.ndarray, filled: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """d height / d texel along u (columns) and v (rows), one-sided at the region's border."""
+def _gradient_rows(height: np.ndarray, filled: np.ndarray, rr: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """d height / d texel along u (columns) and v (rows) for the rows ``rr``, one-sided at the region's border; rows wrap round."""
+    n = len(height)
+    prev, nxt = (rr - 1) % n, (rr + 1) % n
+    h, f = height[rr], filled[rr]
 
-    def along(axis: int) -> np.ndarray:
-        forward = np.roll(height, -1, axis=axis) - height
-        backward = height - np.roll(height, 1, axis=axis)
-        has_forward = np.roll(filled, -1, axis=axis) & filled
-        has_backward = np.roll(filled, 1, axis=axis) & filled
+    def blend(h_fwd: np.ndarray, h_bwd: np.ndarray, f_fwd: np.ndarray, f_bwd: np.ndarray) -> np.ndarray:
+        forward, backward = h_fwd - h, h - h_bwd
+        has_forward, has_backward = f_fwd & f, f_bwd & f
         out = np.where(has_forward, forward, np.where(has_backward, backward, 0.0))
         return np.where(has_forward & has_backward, 0.5 * (forward + backward), out)
 
-    return along(1), along(0)
+    du = blend(np.roll(h, -1, axis=1), np.roll(h, 1, axis=1), np.roll(f, -1, axis=1), np.roll(f, 1, axis=1))
+    dv = blend(height[nxt], height[prev], filled[nxt], filled[prev])
+    return du, dv
 
 
 def _occlusion(atlas: Atlas, seed: int) -> np.ndarray:
@@ -586,13 +714,13 @@ def _chart_normals(buffers: AtlasBuffers) -> np.ndarray:
 
 def _normal_map(atlas: Atlas, style: Style, platings: Sequence[Plating], scale: int = NORMAL_SCALE,
                 seam_height: np.ndarray | None = None) -> np.ndarray:
-    """The tangent-space normal map at ``scale`` times the atlas: the plating's relief (grooves, hatches, rivets) from a
+    """The tangent-space normal map, as 8-bit texels, at ``scale`` times the atlas: the plating's relief (grooves, hatches, rivets) from a
     height field sampled at the finer texels, over the fine mesh's shape for a coarse render mesh. ``seam_height`` is that height
     field already evaluated (at the atlas's own size, without the generic plating)."""
     b = atlas.buffers
     size = b.size
     big = size * scale
-    du, dv, step_u, step_v = _kept(_shared(b), ("texel_metric",), lambda: _texel_metric(b.filled, b.position))
+    du, dv, step_u, step_v = _texel_metric(b.filled, b.position)
     paneled_table = np.array([m.paneled for m in atlas.materials], dtype=bool)
     chart_normal = _kept(_shared(b), ("chart_normals",), lambda: _chart_normals(b))
     # Where each fine texel falls in the atlas: its nearest atlas texel, and a bilinear position inside one chart.
@@ -605,6 +733,7 @@ def _normal_map(atlas: Atlas, style: Style, platings: Sequence[Plating], scale: 
     # At the atlas's own size the fine grid is the atlas's: its arrays as they are, not gathered copies.
     grid = (lambda a: a) if scale == 1 else (lambda a: a[np.ix_(near, near)])
     filled_big = grid(b.filled)
+    grid_rows = (lambda a, rr: a[rr]) if scale == 1 else (lambda a, rr: a[np.ix_(near[rr], near)])
     strip = 256
     for r0 in range(0, big if seam_height is None else 0, strip):
         rr = np.arange(r0, min(r0 + strip, big))
@@ -642,16 +771,22 @@ def _normal_map(atlas: Atlas, style: Style, platings: Sequence[Plating], scale: 
             drawn = layout.evaluate(position[sel], normal[sel], *seam_size(atlas.texel_m))
             strip_h[sel] += np.where(paneled_table[material[sel]], drawn.height, 0.0)
         height[rr] = strip_h
-    hu, hv = _gradient(height, filled_big)
-    su = np.maximum(grid(step_u) / scale, 1e-6)
-    sv = np.maximum(grid(step_v) / scale, 1e-6)
-    relief = unit(np.stack([-hu / su, hv / sv, np.ones((big, big))], axis=-1))
     fine = _fine_normals(atlas, du, dv)
-    if fine is not None:
-        shape = grid(fine)
-        relief = unit(np.stack([relief[..., 0] + shape[..., 0], relief[..., 1] + shape[..., 1], relief[..., 2] * shape[..., 2]], axis=-1))
-    relief[~filled_big] = (0.0, 0.0, 1.0)
-    return relief
+    del du, dv
+    out = np.empty((big, big, 3), dtype=np.uint8)
+    # In strips of rows, so the float intermediates (the gradients, the stacked and normalised vectors) stay small at 8 192 px.
+    for r0 in range(0, big, strip):
+        rr = np.arange(r0, min(r0 + strip, big))
+        hu, hv = _gradient_rows(height, filled_big, rr)
+        su = np.maximum(grid_rows(step_u, rr) / scale, 1e-6)
+        sv = np.maximum(grid_rows(step_v, rr) / scale, 1e-6)
+        relief = unit(np.stack([-hu / su, hv / sv, np.ones(hu.shape)], axis=-1))
+        if fine is not None:
+            shape = grid_rows(fine, rr)
+            relief = unit(np.stack([relief[..., 0] + shape[..., 0], relief[..., 1] + shape[..., 1], relief[..., 2] * shape[..., 2]], axis=-1))
+        relief[~filled_big[rr]] = (0.0, 0.0, 1.0)
+        out[rr] = _to8(relief * 0.5 + 0.5)
+    return out
 
 
 def metal_finish(finish: dict[str, float], pos: np.ndarray, painted: np.ndarray, roughness: np.ndarray, metallic: np.ndarray,
@@ -674,11 +809,23 @@ def metal_finish(finish: dict[str, float], pos: np.ndarray, painted: np.ndarray,
     return roughness, metallic
 
 
+def worn_seams(style: Style, atlas: Atlas) -> tuple[Style, Atlas]:
+    """The style and the atlas with the seams as the style wears them (Q69): the grid's grooves, hatches and lines and the drawn
+    layouts' grooves at its shares of their full depth and width. A style at full shares (the hulls pinned until T74) bakes as before."""
+    depth, width = style.seam_depth, style.seam_width
+    if depth == 1.0 and width == 1.0:
+        return style, atlas
+    worn = dataclasses.replace(style, panel_line_width_m=style.panel_line_width_m * width, groove_depth_m=style.groove_depth_m * depth,
+                               hatch_depth_m=style.hatch_depth_m * depth, seam_depth=1.0, seam_width=1.0)
+    return worn, dataclasses.replace(atlas, part_seams=tuple(layout.softened(depth, width) for layout in atlas.part_seams))
+
+
 def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, paintable: Sequence[str] = (),
               normal_scale: int = NORMAL_SCALE) -> dict[str, np.ndarray]:
     """The four maps as 8-bit RGB arrays: ``albedo`` (sRGB), ``normal`` (tangent space, +Y up, ``normal_scale`` times the atlas),
     ``orm`` and ``emissive`` (sRGB). With ``paintable`` material names the albedo is RGBA, its alpha where a livery may paint (M4-T30b):
     those materials, less the chipped edges and the markings."""
+    style, atlas = worn_seams(style, atlas)
     b = atlas.buffers
     size = b.size
     filled = b.filled
@@ -704,7 +851,8 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         sel = (np.ones(n, dtype=bool) if not marking.part else part == names.index(marking.part)) & ~glass
         if sel.any():
             cover = _kept(memo, ("paint", id(marking)),
-                          lambda m=marking, sel=sel: np.clip(np.asarray(m.params["cover"](pos[sel], nrm[sel]), dtype=float), 0.0, 1.0))
+                          lambda m=marking, sel=sel: np.clip(np.asarray(m.params["cover"](pos[sel] - np.asarray(m.params.get("origin", (0.0, 0.0, 0.0))),
+                                                                                       nrm[sel]), dtype=float), 0.0, 1.0))
             albedo[sel] = albedo[sel] * (1.0 - cover)[:, None] + np.asarray(marking.colour, dtype=float) * cover[:, None]
 
     # The paint: each part's plating (panel lines and tint) with the part's own phase.
@@ -753,7 +901,8 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
     noise_fine = _kept(memo, ("noise", 0.11 * k, seed + 1), lambda: value_noise(pos, 0.11 * k, seed + 1))
     noise_coarse = _kept(memo, ("noise", style.grime_scale_m, seed + 2), lambda: value_noise(pos, style.grime_scale_m, seed + 2))
     edge = np.clip(1.0 - b.edge_distance[idx] / style.edge_wear_width_m, 0.0, 1.0)
-    chips = np.clip((edge * (0.35 + noise_fine) - (1.0 - style.edge_wear)) * 3.0, 0.0, 1.0) * ~glass
+    plain = np.array([m.smooth for m in table], dtype=bool)[mat]  # smooth finishes (gun barrels) stay clean
+    chips = np.clip((edge * (0.35 + noise_fine) - (1.0 - style.edge_wear)) * 3.0, 0.0, 1.0) * ~glass * ~plain
     # A weathering term a style sets to nothing is left out (the same maps: it would add or multiply by zero).
     if style.streaks:
         streak_seed = _hash01(lattice_cell[:, 0], lattice_cell[:, 1], lattice_cell[:, 2] + 17, seeds)
@@ -761,8 +910,10 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         across = _hash01(lattice_cell[:, 0], lattice_cell[:, 1], np.floor(noise_fine * 7.0).astype(np.int64), seeds + 3)
         fade = np.exp(-np.where(np.isfinite(lattice_aft), lattice_aft, 1e3) / (float(extra.get("streak_length_m", 0.2)) * k))
         streak = style.streaks * streak_on * fade * (across > 0.45) * paneled
+        del streak_seed, streak_on, across, fade
     else:
         streak = np.zeros(n)
+    del seeds, lattice_cell, lattice_aft  # per-texel arrays only the streaks read
     if float(extra.get("smudge", 0.0)):
         smudge_scale = float(extra.get("smudge_scale_m", 0.45)) * k
         smudge_noise = _kept(memo, ("smudge", smudge_scale, seed + 5),
@@ -775,7 +926,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         speckle = float(extra.get("speckle", 0.0)) * (2.0 * speckle_noise - 1.0) * paneled
     else:
         speckle = np.zeros(n)
-    grime = 1.0 + style.grime * (2.0 * noise_coarse - 1.0) + speckle
+    grime = np.where(plain, 1.0, 1.0 + style.grime * (2.0 * noise_coarse - 1.0) + speckle)
     albedo *= (grime * (1.0 - streak) * (1.0 - smudge))[:, None]
     if bare_metal > 0.0:
         bare = np.array([0.42, 0.42, 0.44])
@@ -790,9 +941,40 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         matte = paneled & (metallic < 0.3) & ~glass
         roughness = np.where(matte, float(paint_roughness), roughness)
     roughness = roughness + 0.25 * on_line + 0.1 * smudge + plate_rough
+    mottle = float(extra.get("mottle", 0.0))
+    if mottle > 0.0:
+        # Broad, soft tonal patches (M10-T68's v5): smooth at a metre a texel, where hard-edged plates would blur into blocks.
+        scale = float(extra.get("mottle_m", 12.0))
+        wander = value_noise(pos, scale, seed + 41) + 0.5 * value_noise(pos, scale / 3.0, seed + 43)
+        albedo *= (1.0 + mottle * (wander / 1.5 * 2.0 - 1.0) * paneled * ~glass)[:, None]
+    crease_m = float(extra.get("crease_band_m", 0.0))
+    band_field = None
+    if crease_m > 0.0:
+        to_edge = b.edge_distance if b.band_distance is None else b.band_distance
+        if extra.get("crease_band_in_shader"):
+            # The band's distance field, for the hull shader to cut sharp at any range (M10-T68's v5): 0 on the edge, 1 at twice the
+            # band's width or more, and away from the paint; a map of its own (``band``).
+            distance = to_edge[idx]
+            fill_m = float(extra.get("crease_band_fill_m", 0.0))
+            if fill_m > 0.0 and b.face is not None:
+                names = set(extra.get("crease_band_fill_materials", ()))
+                fillable = np.array([m.name in names for m in table], dtype=bool)[mat] & paneled & ~glass
+                plane = _face_planes(atlas.hull_mesh)[b.face[idx]]
+                group = np.unique(np.column_stack([part, plane]), axis=0, return_inverse=True)[1].reshape(-1)  # a part's flat face
+                distance = _without_slivers(pos, distance, group, fillable, crease_m, fill_m, 1.5 * atlas.texel_m, 0.4 * atlas.texel_m)
+            band_field = np.where(paneled & ~glass, np.clip(distance / (2.0 * crease_m), 0.0, 1.0), 1.0)
+        else:
+            # A darker, rougher band of even width along every crease and rim of the plating (M10-T68's skin), so the corners read
+            # from mid range; its edge is softened so it does not step.
+            soft_edge = float(extra.get("crease_band_soft_texels", 1.0)) * atlas.texel_m
+            band = np.clip((crease_m - to_edge[idx]) / soft_edge + 0.5, 0.0, 1.0) * paneled * ~glass
+            albedo *= (1.0 - (1.0 - float(extra.get("crease_band_shade", 0.6))) * band)[:, None]
+            roughness = roughness + float(extra.get("crease_band_rough", 0.1)) * band
 
-    # The markings, in world space, on their parts; what they cover is kept from the livery's paint.
+    # The markings, in world space, on their parts; what they cover is kept from the livery's paint, except a ``ground`` marking:
+    # a clean coat the livery paints over (the crew shuttle's band, M10-T97).
     marked = np.zeros(n)
+    ground = np.zeros(n)
     window_glow = np.zeros((n, 3))
     window_strength = np.zeros(n)
     for marking in atlas.markings:
@@ -800,6 +982,9 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
             continue
         sel = np.ones(n, dtype=bool) if not marking.part else part == names.index(marking.part)
         sel &= ~glass
+        if "reach_m" in marking.params:  # a local decal: only the texels in its box, so a big atlas is not copied whole
+            for axis in range(3):
+                sel &= np.abs(pos[:, axis] - marking.params["centre"][axis]) <= marking.params["reach_m"]
         if not sel.any():
             continue
         p = pos[sel]
@@ -829,6 +1014,23 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
             window_strength[rows] = np.where(glow > 0.0, q["strength"], window_strength[rows])
             colour = np.array([0.018, 0.02, 0.024])  # dark glass where a window is unlit, and round the glow where it is
             roughness[sel] = roughness[sel] * (1.0 - cover) + 0.15 * cover
+        elif marking.kind == "emblem":
+            facing = np.asarray(q["facing"])
+            d = p - np.asarray(q["centre"])
+            near = np.clip((nrm[sel] @ facing - 0.3) / 0.2, 0.0, 1.0) * (np.abs(d @ facing) < q["depth_m"])
+            uv = np.stack([d @ np.asarray(q["right"]), d @ np.asarray(q["up"])], axis=1)
+            body, trim = hull_decals.emblem(uv, q["height_m"], soft)
+            body, trim = body * near, trim * near
+            cover = body + trim
+            colour = (body[:, None] * colour + trim[:, None] * np.asarray(q["trim"])) / np.maximum(cover, 1e-6)[:, None]
+        elif marking.kind == "flood":
+            glow = hull_decals.flood_pool(p, nrm[sel], np.asarray(q["centre"]), np.asarray(q["direction"]), q["outer_deg"], q["inner_deg"],
+                                          q["range_m"])
+            rows = np.flatnonzero(sel)
+            # Lit paint, not a glow over it: the pool takes the colour of what it lands on, so an emblem in it keeps its blue.
+            lit = np.clip(albedo[sel] / FLOOD_GREY, 0.0, 1.0)
+            window_glow[rows] = np.maximum(window_glow[rows], glow[:, None] * colour * lit)
+            window_strength[rows] = np.where(glow > 0.0, np.maximum(q["strength"], window_strength[rows]), window_strength[rows])
         elif marking.kind == "soot":
             direction = np.asarray(q["direction"])
             d = p - np.asarray(q["exit"])
@@ -842,7 +1044,20 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         albedo[sel] = albedo[sel] * (1.0 - cover)[:, None] + colour * cover[:, None]
         if marking.kind != "soot":
             metallic[sel] *= 1.0 - 0.6 * cover
-            marked[np.flatnonzero(sel)] = np.maximum(marked[np.flatnonzero(sel)], cover)
+            kept = ground if q.get("ground") else marked
+            kept[np.flatnonzero(sel)] = np.maximum(kept[np.flatnonzero(sel)], cover)
+
+    def glow_map() -> np.ndarray:  # the same in every texture set
+        surface_strength = np.where(glass, surface_emissive_strength(table, True), surface_emissive_strength(table, False, atlas.markings))
+        scale = np.where(surface_strength > 0.0, strength / np.maximum(surface_strength, 1e-9), 0.0)
+        window_scale = np.where(surface_strength > 0.0, window_strength / np.maximum(surface_strength, 1e-9), 0.0)
+        glow = np.clip(np.maximum(emissive * scale[:, None], window_glow * window_scale[:, None]), 0.0, 1.0)
+        emissive_map8 = np.zeros((size, size, 3), dtype=np.uint8)  # an empty texel is 0 either way; only the filled ones are converted
+        emissive_map8[idx] = _srgb8(glow)
+        return emissive_map8
+
+    emissive_map8 = _kept(memo, ("emissive", seed), glow_map)  # made now so its per-texel inputs can go
+    del emissive, strength, window_glow, window_strength
 
     # Painted metal (M7-T16, the styles that ask for it): roughness per panel, dirt rough and dull.
     finish = extra.get("metal_finish")
@@ -850,56 +1065,63 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         dirt = np.clip(streak + smudge + np.clip(1.0 - 2.0 * noise_coarse, 0.0, 1.0) * float(finish.get("grime_dirt", 0.5))
                        + float(finish.get("chip_dirt", 0.0)) * chips + float(finish.get("seam_dirt", 0.0)) * on_line, 0.0, 1.0)
         # M7-T17: chipped edges and seams count as dirt too, and a style may keep the dirt off its bare metal (the paint only).
-        dirty = (paneled & ~glass) if finish.get("dirt_on_paint_only") else ~glass
+        dirty = ((paneled & ~glass) if finish.get("dirt_on_paint_only") else ~glass) & ~plain
         roughness, metallic = metal_finish(finish, pos, paneled & ~glass, roughness, metallic, dirt * dirty, seed, memo)
 
     # The normal map: the plating's relief at twice the atlas's resolution, Godot's +Y up (Q34).
-    normal_ts = _normal_map(atlas, style, platings, normal_scale, seam_height)
+    normal8 = _normal_map(atlas, style, platings, normal_scale, seam_height)
 
     # Occlusion, roughness and metal; emissive scaled per surface so one map serves both.
     occ = _occlusion(atlas, seed) if occlusion else np.ones((size, size))
-    orm = np.zeros((size, size, 3))
-    orm[..., 0] = np.where(filled, occ, 1.0)
+    # Each channel goes to bytes on its own, so no float copy of all three is held (the same bytes).
+    orm8 = np.empty((size, size, 3), dtype=np.uint8)
+    occ_channel = np.where(filled, occ, 1.0)
+    del occ
     planar = dict(style.extra).get("planar_detail")
     if planar and not occlusion:
         # Texels whose detail tile is laid flat in their own facet (M7-T24, the station hull shader): the slanted facets of the named
         # parts, marked in the occlusion channel, which a hull baked without occlusion does not use.
         wanted = np.isin(part, [names.index(p) for p in planar["parts"] if p in names])
         slanted = np.abs(nrm).max(axis=1) < float(planar["max_axis"])
-        orm[idx[0][wanted & slanted], idx[1][wanted & slanted], 0] = 0.0
+        occ_channel[idx[0][wanted & slanted], idx[1][wanted & slanted]] = 0.0
     orm_rough = np.full((size, size), 0.7)
     orm_rough[idx] = np.clip(roughness, 0.02, 1.0)
-    orm[..., 1] = orm_rough
+    orm8[..., 0] = _to8(occ_channel)
+    del occ_channel
+    orm8[..., 1] = _to8(orm_rough)
+    del orm_rough
     orm_metal = np.zeros((size, size))
     orm_metal[idx] = np.clip(metallic, 0.0, 1.0)
-    orm[..., 2] = orm_metal
-
-    def glow_map() -> np.ndarray:  # the same in every texture set
-        surface_strength = np.where(glass, surface_emissive_strength(table, True), surface_emissive_strength(table, False, atlas.markings))
-        scale = np.where(surface_strength > 0.0, strength / np.maximum(surface_strength, 1e-9), 0.0)
-        window_scale = np.where(surface_strength > 0.0, window_strength / np.maximum(surface_strength, 1e-9), 0.0)
-        glow = np.clip(np.maximum(emissive * scale[:, None], window_glow * window_scale[:, None]), 0.0, 1.0)
-        emissive_map = np.zeros((size, size, 3))
-        emissive_map[idx] = glow
-        return _to8(linear_to_srgb(emissive_map))
+    orm8[..., 2] = _to8(orm_metal)
+    del orm_metal
 
     mean = albedo[~glass].mean(axis=0) if (~glass).any() else albedo.mean(axis=0)
     # Converted texel by texel, so only the filled texels and the one colour round them (the same bytes as the whole map's).
     albedo8 = np.empty((size, size, 3), dtype=np.uint8)
-    albedo8[idx] = _to8(linear_to_srgb(np.clip(albedo, 0.0, 1.0)))
+    albedo8[idx] = _srgb8(np.clip(albedo, 0.0, 1.0))
     albedo8[~filled] = _to8(linear_to_srgb(np.clip(mean, 0.0, 1.0)[None, :]))[0]
     if paintable:
         may_paint = np.isin(np.array([m.name for m in table])[mat], list(paintable)) & ~glass
         paint = np.zeros((size, size))
-        paint[idx] = np.where(may_paint, np.clip(1.0 - chips - marked, 0.0, 1.0), 0.0)
+        paint[idx] = np.maximum(np.where(may_paint, np.clip(1.0 - chips - marked, 0.0, 1.0), 0.0), ground * ~glass)
         albedo8 = np.concatenate([albedo8, _to8(paint)[..., None]], axis=-1)
-    return {
+    out = {
         "albedo": albedo8,
-        "normal": _to8(normal_ts * 0.5 + 0.5),
-        "orm": _to8(orm),
-        "emissive": _kept(memo, ("emissive", seed), glow_map),
+        "normal": normal8,
+        "orm": orm8,
+        "emissive": emissive_map8,
         "mean_albedo": mean,
     }
+    if band_field is not None:
+        # The band's field, a map of its own at the atlas's size (at half, its 1.9 m texels left lumps on small faces; a piece
+        # with finer texels may take half, ``crease_band_map_shrink``), no band under a marking, as the baked band has none.
+        full = np.ones((size, size))
+        full[idx] = np.maximum(band_field, np.maximum(marked, ground))
+        shrink = int(style.extra.get("crease_band_map_shrink", 1))
+        if shrink not in (1, 2):
+            raise ValueError(f"crease_band_map_shrink is 1 or 2, not {shrink}")
+        out["band"] = _to8(_gutters(full, filled) if shrink == 1 else _half(full, filled))
+    return out
 
 
 def surface_emissive_strength(materials: Sequence[Material], glass: bool, markings: Sequence[Marking] = ()) -> float:
@@ -907,7 +1129,7 @@ def surface_emissive_strength(materials: Sequence[Material], glass: bool, markin
     holds each glow's share of it)."""
     strengths = [m.emissive_strength for m in materials if (m.transmittance > 0.0) == glass]
     if not glass:
-        strengths += [float(m.params["strength"]) for m in markings if m.kind == "windows"]
+        strengths += [float(m.params["strength"]) for m in markings if m.kind in ("windows", "flood")]
     return max(strengths) if strengths else 0.0
 
 

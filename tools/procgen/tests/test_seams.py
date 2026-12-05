@@ -197,7 +197,7 @@ PINNED = {
         "junction_module": (0, 1, 1), "junction_spine": (0, 1, 1), "junction_low": (0, 1, 1), "pod_block_low": (0, 1, 1),
         "pod_block_top": (0, 1, 1), "drum_top": (0, 2, 1), "drum_low": (0, 2, 1), "drum_truss": (0, 2, 1),
     },
-    "saturn_engine": {"engine_collar": (1, 12, 1), "engine_core_tank": (1, 2, 0)},
+    "saturn_engine": {"engine_body": (1, 10, 1), "engine_core_tank": (1, 2, 0)},
     "skylark": {
         "capsule": (5, 49, 3), "tank_r": (4, 16, 1), "nacelle_r": (2, 20, 1), "body": (6, 20, 2), "dorsal_fin": (0, 2, 0),
         "collar": (0, 5, 0), "claw_out_r": (0, 0, 1), "claw_in_r": (0, 0, 1),
@@ -215,6 +215,8 @@ PINNED = {
     "starfury": {"strut_ur": (5, 15, 2), "strut_lr": (5, 19, 1), "pod": (2, 17, 1), "fuselage": (2, 15, 1), "claw": (0, 15, 0)},
     "raider": {"wing_r": (4, 22, 2), "hump": (2, 7, 2), "nacelle_r": (2, 7, 1)},
 }
+# Parts drawn with another part's layout: the Bokmai's crown and keel are its bow's (M10-T97).
+SHARED_LAYOUTS = {"brakiri": {"crown", "keel"}}
 # Structure that stays plain (the maintainer, 2026-11-12). The Bokmai's arms and fork struts are its hull limbs, not structure: drawn.
 PLAIN_WORDS = ("truss", "brace", "antenna", "bell", "nozzle", "turret", "pad_", "frame_", "vane", "rail", "ribs", "grille", "spindle")
 
@@ -317,7 +319,7 @@ class CivilianLayoutTests(unittest.TestCase):
         centauri_parts = {p.part.name: p.part for p in centauri_brezebel.assemble(centauri_brezebel.DEFAULT_SPEC, CENTAURI)}
         for ship, parts in (("skylark", skylark_parts), ("brakiri", brakiri_parts), ("centauri", centauri_parts)):
             drawn = {name for name, part in parts.items() if part.seams}
-            self.assertEqual(drawn, set(PINNED[ship]), ship)
+            self.assertEqual(drawn, set(PINNED[ship]) | SHARED_LAYOUTS.get(ship, set()), ship)
             for name in parts:
                 if any(word in name for word in PLAIN_WORDS):
                     self.assertFalse(parts[name].seams, f"{ship} {name} stays plain")

@@ -60,14 +60,15 @@ static func size_for(damage: float) -> float:
 	return clampf(damage / GROW_FROM_DAMAGE, 1.0, MAX_SIZE_SCALE)
 
 
-## Makes the quad of every colour in `colors` and keeps `SPARE_AT_LOAD` finished flashes in the pool, so the first hit of a
+## Makes the quad of every colour in `colors` and keeps `SPARE_AT_LOAD` (or one per colour, if more) finished flashes in the pool, so the first hit of a
 ## session builds nothing (its first flash cost 17.5 ms, 9.4 of them building the quad). Returns the colours now kept.
 static func warm(colors: Array[Color]) -> int:
 	for color: Color in colors:
 		_quad_for(color)
 	var passes: FramePasses = FramePasses.current()
 	if passes != null:
-		var wanted: int = SPARE_AT_LOAD - passes.impact_pool_size()
+		# At least one spare per weapon colour, so the first hit of each colour finds one built as the factions add guns.
+		var wanted: int = maxi(SPARE_AT_LOAD, colors.size()) - passes.impact_pool_size()
 		for i: int in maxi(wanted, 0):
 			var flash := ImpactFlash.new()
 			if not colors.is_empty():

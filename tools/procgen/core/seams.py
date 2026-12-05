@@ -8,6 +8,10 @@ as crisp as the atlas allows on any hull size.
 
 Features have a ``level``: 1 the major structural breaks, 2 the references' full seam density with hatches and ribs, 3 the plating
 texture (plate to plate tone, grime at plate edges). A layout is baked up to a level.
+
+The baker draws each groove at its style's share of the full depth and width (``Style.seam_depth``, ``seam_width``: the Hyperion's
+by default, Q69; :meth:`SeamLayout.softened`), so a layout is drawn at full size. :class:`PatchPlates` is the default plating's
+patches of darker plates (``styles/capital.PanelMosaic``).
 """
 
 from __future__ import annotations
@@ -19,7 +23,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..styles import _hash01
+from ..styles import LEGACY_SEAMS, SEAM_DEPTH_SHARE, SEAM_LINE_DARKNESS, SEAM_WIDTH_SHARE, _hash01
 
 Vec3 = tuple[float, float, float]
 _INF = float("inf")
@@ -362,9 +366,85 @@ class Plates(Feature):
 
 
 @dataclass(frozen=True)
+class PatchPlates(Plates):
+    """Scattered plates painted darker than the hull, flush with it (Q69, the Hyperion's): the paint's own colour down to
+    ``darkest`` of its value, or one of a few ``tiers`` of shade."""
+
+    darkest: float = 0.5
+    tiers: tuple[tuple[float, float], ...] = ()  # (share of the patches, how much darker): a few shades instead of a spread
+
+    def _paint_all(self, p: np.ndarray, n: np.ndarray, line_m: float, depth_m: float, out: Relief, ok: np.ndarray) -> None:
+        key, u0, u1, v0, v1, u, v = self.cells(p, n)
+        chosen = ok & (self._hash(key, 503) < self.scatter) & (np.minimum(u1 - u0, v1 - v0) > 2.5 * self.inset_m)
+        inside = np.minimum(np.minimum(u - u0, u1 - u), np.minimum(v - v0, v1 - v)) > self.inset_m
+        out.tint *= 1.0 - self._shade(key) * (chosen & inside)
+
+    def _shade(self, key: np.ndarray) -> np.ndarray:
+        """How much darker each patch is: anywhere up to ``darkest``, or one of the ``tiers`` when there are any."""
+        r = self._hash(key, 401)
+        if not self.tiers:
+            return self.darkest * r
+        shade, edge = np.zeros_like(r), 0.0
+        for share, dark in self.tiers:
+            shade = np.where((r >= edge) & (r < edge + share), dark, shade)
+            edge += share
+        return shade
+
+    def _hash(self, key: np.ndarray, salt: int) -> np.ndarray:
+        return _keyed_hash(key, self.seed + salt)
+
+
+@dataclass(frozen=True)
+class Hexes(Feature):
+    """A hexagonal grid (M10 Q45: the Minbari's and the Interstellar Alliance's skins): seams on the edges of regular hexagons
+    ``cell_m`` across their flats, laid per point on the two axes its normal faces least (as ``Plates``' ``"sides"``), every cell
+    with its own tone and sheen. ``stretch`` scales the two axes (a tile that must wrap squeezes its cells a little)."""
+
+    cell_m: float = 4.0
+    tone: float = 0.05
+    sheen: float = 0.05
+    long_axis: int = 2
+    seed: int = 0
+    stretch: tuple[float, float] = (1.0, 1.0)
+
+    def cells(self, u: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Each point's hexagon (a key) and its distance to the hexagon's nearest edge, m; ``u`` and ``v`` in metres."""
+        a, b = u / (self.cell_m * self.stretch[0]), v / (self.cell_m * self.stretch[1])
+        row = math.sqrt(3.0)  # two rows of centres, the second set half a cell across and half a period up
+        best_d = np.full(a.shape, _INF)
+        best_key = np.zeros(a.shape, dtype=np.int64)
+        edge = np.zeros(a.shape)
+        for lattice, (su, sv) in enumerate(((0.0, 0.0), (0.5, 0.5 * row))):
+            iu, iv = np.round(a - su), np.round((b - sv) / row)
+            du, dv = a - su - iu, b - sv - iv * row
+            d = du * du + dv * dv
+            nearer = d < best_d
+            best_d = np.where(nearer, d, best_d)
+            best_key = np.where(nearer, ((iu.astype(np.int64) * 2 + lattice) * 73856093) ^ (iv.astype(np.int64) * 19349663), best_key)
+            reach = np.maximum(np.abs(du), np.maximum(np.abs(0.5 * du + 0.5 * row * dv), np.abs(0.5 * du - 0.5 * row * dv)))
+            edge = np.where(nearer, 0.5 - reach, edge)
+        return best_key, np.maximum(edge, 0.0) * self.cell_m * min(self.stretch)
+
+    def _paint_all(self, p: np.ndarray, n: np.ndarray, line_m: float, depth_m: float, out: Relief, ok: np.ndarray) -> None:
+        drop = np.argmax(np.abs(n), axis=1)
+        pair = np.array([[1, 2], [0, 2], [0, 1]])[drop]
+        swap = pair[:, 1] == self.long_axis
+        index = np.arange(len(p))
+        u = p[index, np.where(swap, pair[:, 1], pair[:, 0])]
+        v = p[index, np.where(swap, pair[:, 0], pair[:, 1])]
+        key, edge = self.cells(u, v)
+        key = key * 4 + drop
+        s = _smooth(1.0 - edge / (0.5 * line_m * self.width)) * ok
+        out.height -= depth_m * self.depth * s
+        out.line[:] = np.maximum(out.line, self.dark * s)
+        out.tint *= 1.0 + self.tone * (2.0 * _keyed_hash(key, self.seed + 401) - 1.0) * ok
+        out.rough += self.sheen * (2.0 * _keyed_hash(key, self.seed + 607) - 1.0) * ok
+
+
+@dataclass(frozen=True)
 class SeamLayout:
     """A part's features, in groups that each keep the frame they were drawn in (``matrix`` columns are that frame's axes in the
-    part's current frame, ``origin`` its origin), so the layout follows the part through moves, turns and mirrors."""
+    part's current frame, ``origin`` its origin), so the layout follows the part through moves, turns, mirrors and uniform scales."""
 
     groups: tuple[tuple[np.ndarray, np.ndarray, tuple[Feature, ...]], ...] = ()
 
@@ -395,16 +475,27 @@ class SeamLayout:
     def features(self) -> list[Feature]:
         return [f for _, _, fs in self.groups for f in fs]
 
+    def softened(self, depth: float, width: float) -> SeamLayout:
+        """The layout as a style wears it (Q69): every groove ``depth`` of its depth and ``width`` of its width; ribs and plates
+        drawn in paint alone keep theirs."""
+        if depth == 1.0 and width == 1.0:
+            return self
+        return SeamLayout(tuple((m, o, tuple(softened(f, depth, width) for f in fs)) for m, o, fs in self.groups))
+
     def evaluate(self, positions: np.ndarray, normals: np.ndarray, line_m: float, depth_m: float) -> Relief:
         """The layout's relief, lines and plate tones at surface points given in the part's current frame."""
         out = Relief.flat(len(positions))
         for matrix, origin, features in self.groups:
             if not features:
                 continue
-            p = (np.asarray(positions, dtype=float) - origin) @ matrix  # the matrix is orthogonal: its transpose undoes it
+            p = (np.asarray(positions, dtype=float) - origin) @ matrix  # the matrix is orthogonal (times a scale): its transpose undoes the turn
             n = np.asarray(normals, dtype=float) @ matrix
+            line = line_m
+            k = float(np.cbrt(abs(np.linalg.det(matrix))))
+            if abs(k - 1.0) > 1e-9:  # a hull built at another size (M10-T69): its layout grows with it, the lines keep their width
+                p, n, line = p / (k * k), n / k, line_m / k
             for f in features:
-                f.paint(p, n, line_m, depth_m, out)
+                f.paint(p, n, line, depth_m, out)
         return out
 
 
@@ -430,5 +521,10 @@ def retuned(feature: Feature, **kw: object) -> Feature:
     return dataclasses.replace(feature, **kw)
 
 
-__all__ = ["Cut", "EMPTY", "Feature", "Hatch", "FULL", "Hoop", "MAJOR", "PLATING", "Path", "Plates", "Relief", "SeamLayout", "Spoke", "every", "retuned", "rings",
-           "spokes"]
+def softened(feature: Feature, depth: float, width: float) -> Feature:
+    """A groove made ``depth`` as deep and ``width`` as wide; anything else as it was."""
+    return dataclasses.replace(feature, depth=feature.depth * depth, width=feature.width * width) if feature.depth > 0.0 else feature
+
+
+__all__ = ["Cut", "EMPTY", "Feature", "Hatch", "Hexes", "FULL", "Hoop", "LEGACY_SEAMS", "MAJOR", "PLATING", "Path", "PatchPlates", "Plates", "Relief",
+           "SEAM_DEPTH_SHARE", "SEAM_LINE_DARKNESS", "SEAM_WIDTH_SHARE", "SeamLayout", "Spoke", "every", "retuned", "rings", "softened", "spokes"]

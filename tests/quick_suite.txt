@@ -20,7 +20,8 @@ res://tests/unit/test_pilot_kernels.gd
 res://tests/unit/test_brain_parity.gd
 res://tests/unit/test_sweep_cells.gd
 res://tests/unit/test_missile_kernel.gd
-res://tests/unit/test_mine_kernel.gd
+res://tests/unit/test_mine_kinds.gd
+res://tests/unit/test_mine_field_plan.gd
 res://tests/unit/test_core_state.gd
 res://tests/unit/test_tier.gd
 res://tests/unit/test_parity_fixture.gd
@@ -62,6 +63,9 @@ res://tests/integration/test_friendly_fire.gd
 res://tests/integration/test_ram_scale.gd
 # Ships, pools, destruction
 res://tests/unit/test_ship_catalog.gd
+res://tests/unit/test_ship_catalog_data.gd
+res://tests/unit/test_ship_catalog_recorded.gd
+res://tests/unit/test_ship_catalog_doc.gd
 res://tests/integration/test_ship_scene.gd
 res://tests/integration/test_ship_pool.gd
 res://tests/integration/test_multi_ship.gd
@@ -120,6 +124,9 @@ res://tests/unit/test_dock_keep_out.gd
 res://tests/unit/test_dock_autopilot.gd
 res://tests/unit/test_dock_repair.gd
 res://tests/unit/test_dock_visit.gd
+res://tests/unit/test_ship_dock_ports.gd
+res://tests/unit/test_ship_dock_rules.gd
+res://tests/unit/test_liner_schedule.gd
 res://tests/unit/test_wing_away.gd
 res://tests/unit/test_flight_rules.gd
 # Jumpgate and jump vortex (M6-T14, T19)
@@ -165,6 +172,8 @@ res://tests/integration/test_front_end.gd
 res://tests/unit/test_hangar_camera.gd
 res://tests/integration/test_hangar_backdrop.gd
 res://tests/integration/test_pause_menu.gd
+res://tests/unit/test_free_flight_ships.gd
+res://tests/integration/test_ship_choice.gd
 res://tests/integration/test_main_scene.gd
 # Audio
 res://tests/unit/test_audio_buses.gd

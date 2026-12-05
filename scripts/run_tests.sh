@@ -219,13 +219,14 @@ settings_before="$(settings_fingerprint)"
 console_run "${log}" 0 --console-strict \
     --console-exec="controls save smoke_test; bind fire key:K; controls show fire; controls use default; controls show fire; controls use m1_classic; controls show yaw_left; controls show roll_left; controls use default; controls show main_left; controls show roll_left; controls delete smoke_test; quit 0" \
     || smoke_status=1
-expect_line "${log}" "[console] fire: pad:button:0 key:Space mouse:1 key:K (deadzone 0.50)" || smoke_status=1
-expect_line "${log}" "[console] fire: pad:button:0 key:Space mouse:1 (deadzone 0.50)" || smoke_status=1
-# Layout B (M3-T01): m1_classic swaps only the pad (stick yaws, D-pad rolls); the keys are the default's.
+expect_line "${log}" "[console] fire: pad:button:0 mouse:1 key:K (deadzone 0.50)" || smoke_status=1
+expect_line "${log}" "[console] fire: pad:button:0 mouse:1 (deadzone 0.50)" || smoke_status=1
+# Layout B (M3-T01): m1_classic swaps the pad (stick yaws, D-pad rolls) and keeps the old keys; the default's left-hand
+# keyboard (M10-T104) fires on Mouse 1 only, drives both mains on W and leaves roll_left with no key.
 expect_line "${log}" "[console] yaw_left: pad:axis:2- (deadzone 0.15)" || smoke_status=1
 expect_line "${log}" "[console] roll_left: pad:button:13 key:CapsLock (deadzone 0.50)" || smoke_status=1
-expect_line "${log}" "[console] main_left: pad:axis:4+ key:Q key:W (deadzone 0.05)" || smoke_status=1
-expect_line "${log}" "[console] roll_left: key:CapsLock (deadzone 0.15)" || smoke_status=1
+expect_line "${log}" "[console] main_left: pad:axis:4+ key:W (deadzone 0.05)" || smoke_status=1
+expect_line "${log}" "[console] roll_left: (unbound) (deadzone 0.15)" || smoke_status=1
 expect_line "${log}" "[console] deleted control profile 'smoke_test'" || smoke_status=1
 reject_text "${log}" "[console] error:" || smoke_status=1
 if [[ "$(settings_fingerprint)" != "${settings_before}" ]]; then
@@ -361,8 +362,8 @@ main_run "${log}" 180 0 "factions" -- --console-strict \
     || smoke_status=1
 expect_line "${log}" "[console] earth_alliance vs raiders: hostile" || smoke_status=1
 expect_line "${log}" "[console] earth_alliance vs raiders: hostile -> neutral (this session)" || smoke_status=1
-expect_line "${log}" "[console] factions.relations = [earth_alliance raiders neutral, narn raiders hostile, centauri raiders hostile, brakiri raiders hostile]" || smoke_status=1
-expect_line "${log}" "[console] factions.relations = [earth_alliance raiders hostile, narn raiders hostile, centauri raiders hostile, brakiri raiders hostile]" || smoke_status=1
+expect_text "${log}" "[console] factions.relations = [earth_alliance raiders neutral, renegades raiders hostile, narn raiders hostile," || smoke_status=1
+expect_text "${log}" "[console] factions.relations = [earth_alliance raiders hostile, renegades raiders hostile, narn raiders hostile," || smoke_status=1
 expect_line "${log}" "[console] factions.friendly_fire = false" || smoke_status=1
 expect_line "${log}" "[console] factions.friendly_fire = true" || smoke_status=1
 reject_text "${log}" "[console] error:" || smoke_status=1

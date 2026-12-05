@@ -64,7 +64,8 @@ func _checks() -> ControlCheckBook:
 	assert_eq(book.add({"defaults": {"repeat_s": 2.0}, "checks": [
 		{"id": "assist_off", "label": "ASSIST OFF", "actions": ["toggle_flight_assist"], "kind": "state",
 			"when": [{"field": "assist", "op": "equals", "value": false}], "hint_line": "say_assist"},
-		{"id": "roll", "label": "ROLL", "actions": ["roll_left", "roll_right"], "kind": "rotation", "turn": "roll", "min_deg": 90,
+		{"id": "roll", "label": "ROLL", "actions": ["roll_left", "roll_right", "roll_left_climb", "roll_right_climb"],
+			"events": ["roll_left", "roll_right"], "kind": "rotation", "turn": "roll", "min_deg": 90,
 			"hint_line": "say_roll", "demo": "roll"},
 		{"id": "lights", "label": "LIGHTS", "actions": ["toggle_running_lights"], "kind": "state",
 			"when": [{"field": "lights", "op": "changed"}], "hint_line": "not_in_the_dialog"},

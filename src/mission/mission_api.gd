@@ -51,6 +51,8 @@ extends RefCounted
 ##     m.note(key, value) / m.noted(key [, default])   the script's own facts; kept by a checkpoint restart
 ##     m.checkpoint(step, label)       from now on a lost mission's debrief offers a restart from `step`
 ##     m.debrief_line(text) / m.award_rank(rank)       a line on the debrief; the rank the mission earns (`Career`)
+##     m.needs_station = false         the station may fall: by default losing Babylon 5 ends the mission as lost
+##                                     ("station destroyed", M10-T65, Q72: no flag makes it indestructible)
 ##
 ## Lines (D53): `dialog_book` holds the mission's dialog file and `dialog` is the queue the comms panel shows; a line is recorded
 ## in the `MissionWorld` as finished when it ends, shown out or cut (an interrupt, a skip, the mission's end). Without a book
@@ -110,6 +112,8 @@ var waypoint_name: String = ""
 var waypoint_serial: int = 0
 ## `lock_controls` asked for the player's controls to be held: `Main` zeroes their commands while it is set.
 var controls_locked: bool = false
+## Losing the station fails the mission (M10-T65, Q72); a script whose story lets it fall sets this false.
+var needs_station: bool = true
 ## The scenario's camera shots by id (`load_cinematics`).
 var cinematics: Dictionary = {}  # StringName -> CinematicShot
 ## The mission's dialog file (the runner loads it), or null: `say` then resolves at once.
@@ -123,6 +127,8 @@ var closing_lines: Dictionary = {}  # String -> StringName
 var placeholders: Dictionary = {}  # String -> String
 ## The ships whose hull the HUD shows as a bar (`show_hull`), in the order the script named them.
 var hull_bars: PackedStringArray = PackedStringArray()
+## Whether each faction's capitals take the player's orders, as the script set it (M10-T77, Q100; `CapitalOrderRule`).
+var capital_orders: Dictionary = {}  # StringName -> bool
 ## The step the opening ends at (`MissionScript.opening_until`), or &"" for none.
 var opening_until: StringName = &""
 ## The control checks a script may run, or null (the runner loads them), and the runner of the open ones.
@@ -379,6 +385,27 @@ func send(ship_name: String, target_name: String) -> bool:
 	if stage != null and not stage.send(ship_name, target_name):
 		return false
 	journal.append("send %s -> %s" % [ship_name, target_name])
+	return true
+
+
+## Sends the AI craft `craft_name` to dock at the ship `ship_name` (M10-T53: a liner's docking collars; "" the nearest ship
+## that has them), at collar `port_name` ("" its nearest free one). The ship must hold station. False when it cannot.
+func dock_at(craft_name: String, ship_name: String = "", port_name: String = "") -> bool:
+	if has_ended():
+		return false
+	if stage != null and not stage.dock_at(craft_name, ship_name, port_name):
+		return false
+	journal.append("dock %s at %s" % [craft_name, ship_name if not ship_name.is_empty() else "the nearest ship"])
+	return true
+
+
+## Sends the craft `craft_name`, mated on a ship's collar, on its way again (M10-T53). False when it is not docked.
+func undock(craft_name: String) -> bool:
+	if has_ended():
+		return false
+	if stage != null and not stage.undock(craft_name):
+		return false
+	journal.append("undock %s" % craft_name)
 	return true
 
 
@@ -683,12 +710,36 @@ func raid_station(count: int, scramble: bool = true) -> void:
 		push_error("Mission: raid_station: %s" % why)
 
 
+## Lays a minefield (M10-T15, Q20): `entry` is a `MineFieldPlan` entry (`faction`, `kind`, `pattern` and its numbers, `seed`) plus
+## `anchor` ("origin", the scenario's, or "player", where the player is now) and `at` ([x, y, z] metres from the anchor, default
+## 0). Its mines never hurt `faction`'s side and its friends. Returns whether it was laid.
+func lay_minefield(entry: Dictionary) -> bool:
+	if has_ended():
+		return false
+	journal.append("lay_minefield %s" % entry.get("id", entry.get("pattern", "")))
+	if stage == null:
+		return true  # a pure script run: the field is only noted
+	var why: String = stage.lay_minefield(entry)
+	if not why.is_empty():
+		push_error("Mission: lay_minefield: %s" % why)
+	return why.is_empty()
+
+
 ## Puts `ship_name`'s name and hull on the HUD as a bar while the mission runs (the ship being escorted).
 func show_hull(ship_name: String) -> void:
 	if has_ended() or ship_name.strip_edges().is_empty() or hull_bars.has(ship_name):
 		return
 	hull_bars.append(ship_name)
 	journal.append("show_hull %s" % ship_name)
+
+
+## Whether `faction`'s capitals take the player's orders from the comms menu (M10-T77, Q100), over the scenario's word and its
+## relation to the player. Renegades never do and the Earth Alliance always does, whatever is set here.
+func set_capital_orders(faction: StringName, takes: bool) -> void:
+	if has_ended():
+		return
+	capital_orders[faction] = takes
+	journal.append("set_capital_orders %s %s" % [faction, "on" if takes else "off"])
 
 
 ## Holds or frees the player's controls: while held, `Main` zeroes their flight and combat commands and the ship flies on.
@@ -856,6 +907,13 @@ func skip_opening() -> String:
 ## The player's ship was destroyed: the mission is lost (D51).
 func player_destroyed() -> void:
 	end(false, "player destroyed")
+
+
+## The station was destroyed (M10-T65, Q72: Babylon 5 is always destructible): a mission that needs it (`needs_station`, the
+## default) is lost.
+func station_destroyed() -> void:
+	if needs_station:
+		end(false, "station destroyed")
 
 
 ## Drops the waiting step and the links back to the game (the runner leaves the tree).

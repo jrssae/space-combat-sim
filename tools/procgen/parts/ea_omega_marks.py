@@ -1,0 +1,116 @@
+"""The Omega's paint and lamps (M10-T68), placed as the show's stills (``references/show/m10/ea_omega/``) and the Agamemnon model's
+layout (Chris Kuhn's, a style reference only: nothing copied or sampled) place them:
+
+* **name**: the ship's own name in black block print on a mid grey board ringed in black (baked into the panel's maps), on each
+  shield's vertical panel where the Agamemnon model has its board (the stills' AGAMEMNON, ZEUS and TALOS);
+* **emblem**: the Earth Alliance emblem (``core/hull_decals.py``) on each vertical panel under the name, where the Agamemnon has it;
+* **floods**: a lamp on a short bracket under each, shining up the panel, their pools baked into the panel's maps;
+* **beacons**: red lamps beside the dorsal mast's tip, the keel mast's tip and the probe's tip;
+* **warning stickers**: black and yellow stripes on the spine's core beside the fore collar and the housing;
+* **bow lamp**: a red lamp on the deck block's face beside the bay.
+
+The letter on the lower panel stays in ``parts/ea_omega.py``. Frame and numbers as ``parts/ea_omega.py``'s.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+import numpy as np
+
+from ..core import collision as col
+
+from ..core import hull_decals
+from ..core.textures import Marking
+from ..styles import Style
+from . import capital as cp
+from . import capital_fittings as fittings
+from . import capital_solids as cs
+from .ea_hyperion import Flood
+from .ea_nova_marks import BEACON_RED, FLOOD_LAMP, FLOOD_RGB, NAME_INK, _linear
+from .ea_omega import PANEL
+
+RIGHT = (1.0, 0.0, 0.0)
+NAME_BOARD = ((0.62, 0.63, 0.64), (0.03, 0.03, 0.03))  # a light grey board ringed in black (Q109: lighter than the first 0.36; the print stays black)
+PLATE_X = 66.0  # the shield's vertical panel's outer face
+NAME_HEIGHT_M, NAME_AT = 8.4, (33.6, 287.4)  # its letters' height and its centre's y and z: the Agamemnon's board (14.3 by 97 m)
+NAME_STRETCH = 1.5  # the print widened to the Agamemnon's (its AGAMEMNON fills a 97 m board)
+EMBLEM_WIDTH_M, EMBLEM_AT = 57.4, (-24.6, 297.3)  # its width and its centre's y and z: the Agamemnon's emblem (57 by 20.5 m)
+EMBLEM_HEIGHT_M = EMBLEM_WIDTH_M * hull_decals.DESIGN_H / hull_decals.DESIGN_W
+# The beacons (name, at, section): beside each tip, facing out, so they add nothing to the hull's size.
+BEACONS = (("light_mast_top", (0.0, 177.7, 236.65), (0.0, 1.0, 0.0), "bridge"), ("light_mast_keel", (0.0, -304.7, 228.75), (0.0, -1.0, 0.0), "bow"),
+           ("light_probe", (-25.96, -136.1, 1.0), (1.0, 0.0, 0.0), "bow"))  # on the masts' tips and the barrel's side at its tip (M10-T68)
+# The warning stickers (each a strip four times as long as it is high): the core's flank x, the sticker's centre z, its section.
+STICKERS = (("sticker_fore", 63.0, 492.0, "spine_fore"), ("sticker_aft", 63.0, 1226.0, "spine_aft"))  # on the raised flank plates
+STICKER_SIZE_M, STICKER_Y = (16.0, 4.0), 12.0  # under the red fittings, clear of the flank's panels
+BOW_LAMP_AT = (44.0, 31.0, 204.1)  # its foot just into the deck block's face (at z 204) beside and above the bay (the stills' red lamp)
+
+
+def bow_lamp() -> cp.Module:
+    """The red lamp on the bow's face beside the bay (the stills' bright red point right of the mouth), half sunk in the deck block's
+    face so the block's collision covers it."""
+    return fittings.lamp("light_bow", "beacon", BEACON_RED, 80.0, 1.6).mounted(BOW_LAMP_AT, (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)).in_section("bridge").on_side(cp.LONE)
+
+
+def _flood(name: str, target_y: float, z: float, below: float, outer: float, inner: float, range_m: float) -> Flood:
+    """A lamp ``below`` m under ``target_y`` on a short bracket off the vertical panel, shining up the panel."""
+    y = target_y - below
+    return Flood(name, (PLATE_X + 3.0, y, z), (PLATE_X, target_y, z), outer, inner, range_m, FLOOD_RGB, 0.9, parts=("shield_mid",),
+                 bracket=((PLATE_X - 0.5, y - 1.4, z - 1.4), (PLATE_X + 3.2, y + 0.1, z + 1.4)), section="bow")  # up into the lamp's foot
+
+
+FLOODS = (_flood("flood_name", NAME_AT[0] + 5.0, NAME_AT[1], 16.0, 60.0, 22.0, 45.0),
+          _flood("flood_emblem", EMBLEM_AT[0] + 6.0, EMBLEM_AT[1], 20.0, 55.0, 20.0, 45.0))
+
+
+def name_mark() -> cp.Hardpoint:
+    """The ship's name on the starboard vertical panel, reading toward the bow (its port twin, toward the stern)."""
+    y, z = NAME_AT
+    return fittings.hull_mark("mark_name_r", (PLATE_X + 0.05, y, z), RIGHT, (0.0, 1.0, 0.0), NAME_HEIGHT_M, colour=NAME_INK, text="name",
+                              stretch=NAME_STRETCH, placard=NAME_BOARD)
+
+
+def emblem_mark() -> cp.Hardpoint:
+    """The emblem on the starboard vertical panel, lit by the flood under it (its light in the emblem's own frame: right, up, out)."""
+    y, z = EMBLEM_AT
+    at = np.array([PLATE_X + 0.05, y, z])
+    flood = FLOODS[1]
+    frame = np.stack([np.cross((0.0, 1.0, 0.0), RIGHT), (0.0, 1.0, 0.0), RIGHT])
+    glow = {"lamp": [round(float(v), 4) for v in frame @ (np.asarray(flood.lamp) - at)],
+            "direction": [round(float(v), 5) for v in frame @ flood.direction()], "outer_deg": flood.outer_deg, "inner_deg": flood.inner_deg,
+            "range_m": flood.range_m, "colour": [round(c, 5) for c in _linear(flood.colour)], "strength": flood.strength}
+    return fittings.hull_image("mark_emblem_r", tuple(at), RIGHT, (0.0, 1.0, 0.0), hull_decals.EMBLEM, EMBLEM_WIDTH_M, EMBLEM_HEIGHT_M, glow)
+
+
+def stickers(name: str, x: float, z: float) -> tuple[cp.Hardpoint, ...]:
+    """A block's warning stickers: one on each flank above the axis (the block is one part on the axis, so both sides are its own;
+    one a flank keeps the close-up draws down)."""
+    w, h = STICKER_SIZE_M
+    return tuple(fittings.hull_image(f"mark_{name}_{side}", (sx * (x + 0.05), STICKER_Y, z), (sx, 0.0, 0.0), (0.0, 1.0, 0.0), hull_decals.HAZARD, w, h)
+                 for side, sx in (("r", 1.0), ("l", -1.0)))
+
+
+def lamps(s: Style) -> list[cp.Module]:
+    """The floods' lamps each on its bracket, one part with one hull (starboard; their port twins follow), and the red beacons at
+    the tips."""
+    lamp = fittings.lamp
+    out = []
+    for f in FLOODS:
+        light = lamp(f"{f.name}_r", "flood", FLOOD_LAMP, f.range_m, 1.6, 6.0).mounted(f.lamp, tuple(f.direction()))
+        bracket = cs.box(f"{f.name}_bracket_r", *f.bracket, s, PANEL, skin=cp.SKIN_FITTING)
+        both = cs.compound(f"{f.name}_r", [light, bracket])
+        both = dataclasses.replace(both, shapes=(col.hull(both.name, both.part.mesh.vertices),))
+        out.append(both.in_section(f.section).on_side(cp.RIGHT))
+    out += [lamp(name, "beacon", BEACON_RED, 150.0, 1.0).mounted(at, normal).in_section(section).on_side(cp.LONE) for name, at, normal, section in BEACONS]
+    return out
+
+
+def flood_pools() -> list[tuple[str, Marking]]:
+    """Each flood's pool of light baked into its vertical panel, both sides."""
+    return [(f"{part}_{tag}", Marking.flood("", (sx * f.lamp[0], f.lamp[1], f.lamp[2]), tuple(f.direction(sx)), f.outer_deg, f.inner_deg, f.range_m,
+                                            _linear(f.colour), f.strength))
+            for f in FLOODS for part in f.parts for tag, sx in (("r", 1.0), ("l", -1.0))]
+
+
+__all__ = ["BEACONS", "EMBLEM_AT", "EMBLEM_WIDTH_M", "FLOODS", "NAME_AT", "NAME_BOARD", "STICKERS",
+           "bow_lamp", "emblem_mark", "flood_pools", "lamps", "name_mark", "stickers"]

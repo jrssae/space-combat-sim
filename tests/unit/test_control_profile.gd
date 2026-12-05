@@ -142,14 +142,18 @@ func test_the_project_map_is_a_valid_profile() -> void:
 	var profile: ControlProfile = ControlProfile.from_input_map("default")
 	assert_eq(profile.validate(), PackedStringArray(), "project.godot follows the profile rules")
 	assert_eq(profile.bindings.size(), InputAdapter.ACTIONS.size())
-	assert_eq(profile.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "key:Space", "mouse:1"]))
-	assert_eq(profile.descriptors_for(&"main_right"), PackedStringArray(["pad:axis:5+", "key:E", "key:W"]))
-	assert_eq(profile.descriptors_for(&"roll_left"), PackedStringArray(["key:CapsLock"]), "the stick's diagonals roll")
+	assert_eq(profile.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "mouse:1"]), "Space ascends (M10-T104)")
+	assert_eq(profile.descriptors_for(&"main_right"), PackedStringArray(["pad:axis:5+", "key:W"]))
+	assert_eq(profile.descriptors_for(&"roll_left"), PackedStringArray(), "the stick's diagonals and the banked keys roll")
+	assert_eq(profile.descriptors_for(&"roll_left_climb"), PackedStringArray(["key:Q"]))
+	assert_eq(profile.descriptors_for(&"roll_right_dive"), PackedStringArray(["key:C"]))
+	assert_eq(profile.descriptors_for(&"strafe_up"), PackedStringArray(["pad:axis:1-", "key:Space"]))
+	assert_eq(profile.descriptors_for(&"strafe_down"), PackedStringArray(["pad:axis:1+", "key:Ctrl"]), "Ctrl parses as a plain key")
 	assert_eq(profile.descriptors_for(&"yaw_left"), PackedStringArray(["pad:axis:2-"]))
-	assert_eq(profile.descriptors_for(&"target_next"), PackedStringArray(["key:B", "mouse:2"]))
+	assert_eq(profile.descriptors_for(&"target_next"), PackedStringArray(["key:T", "mouse:2"]))
 	assert_eq(profile.descriptors_for(&"target_cycle"), PackedStringArray(["pad:button:1"]), "pad B")
-	assert_eq(profile.descriptors_for(&"toggle_flight_assist"), PackedStringArray(["pad:button:11", "key:T"]))
-	assert_eq(profile.descriptors_for(&"autotrack"), PackedStringArray(["pad:button:2", "key:Shift", "mouse:8"]))
+	assert_eq(profile.descriptors_for(&"toggle_flight_assist"), PackedStringArray(["pad:button:11", "key:R"]))
+	assert_eq(profile.descriptors_for(&"autotrack"), PackedStringArray(["pad:button:2", "key:Tab", "mouse:8"]))
 	assert_eq(profile.descriptors_for(&"weapon_next"), PackedStringArray(["pad:button:12", "key:V", "mouse:9"]))
 	assert_eq(profile.descriptors_for(&"target_prev"), PackedStringArray(), "the wheel covers it: no event")
 	assert_almost_eq(float(profile.deadzones[&"main_right"]), 0.05, 1e-6)
@@ -193,7 +197,7 @@ func test_text_round_trip_keeps_a_description_and_user_edits() -> void:
 	assert_true(loaded["ok"], str(loaded["errors"]))
 	var reread: ControlProfile = loaded["profile"]
 	assert_eq(reread.description, "my \"quoted\" layout")
-	assert_eq(reread.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "key:Space", "mouse:1", "key:K"]))
+	assert_eq(reread.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "mouse:1", "key:K"]))
 
 
 func test_text_is_one_list_per_action_and_one_number_per_action() -> void:
@@ -201,7 +205,7 @@ func test_text_is_one_list_per_action_and_one_number_per_action() -> void:
 	assert_string_contains(text, "[profile]")
 	assert_string_contains(text, "format=1")
 	assert_string_contains(text, "[bindings]")
-	assert_string_contains(text, "fire=[\"pad:button:0\", \"key:Space\", \"mouse:1\"]")
+	assert_string_contains(text, "fire=[\"pad:button:0\", \"mouse:1\"]")
 	assert_string_contains(text, "debug_toggle_overlay=[\"key:F3\"]")
 	assert_string_contains(text, "[deadzones]")
 	assert_string_contains(text, "main_right=0.05")
@@ -366,13 +370,13 @@ func test_bind_adds_a_binding_to_a_copy() -> void:
 	assert_true(result["changed"])
 	assert_eq(result["descriptor"], "key:K")
 	var edited: ControlProfile = result["profile"]
-	assert_eq(edited.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "key:Space", "mouse:1", "key:K"]))
-	assert_eq(_default.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "key:Space", "mouse:1"]),
+	assert_eq(edited.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "mouse:1", "key:K"]))
+	assert_eq(_default.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "mouse:1"]),
 			"the original is untouched")
 
 
 func test_bind_of_an_existing_binding_changes_nothing() -> void:
-	var result: Dictionary = _default.with_bound(&"fire", "KEY:space")
+	var result: Dictionary = _default.with_bound(&"fire", "MOUSE:1")
 	assert_true(result["ok"])
 	assert_false(result["changed"])
 	assert_true((result["profile"] as ControlProfile).same_bindings(_default))
@@ -393,13 +397,13 @@ func test_bind_rejects_bad_input_with_a_reason() -> void:
 func test_unbind_removes_one_binding() -> void:
 	var result: Dictionary = _default.with_unbound(&"fire", "mouse:1")
 	assert_true(result["ok"], str(result["errors"]))
-	assert_eq((result["profile"] as ControlProfile).descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "key:Space"]))
+	assert_eq((result["profile"] as ControlProfile).descriptors_for(&"fire"), PackedStringArray(["pad:button:0"]))
 
 
 func test_unbind_of_something_not_bound_lists_what_is() -> void:
 	var result: Dictionary = _default.with_unbound(&"fire", "key:K")
 	assert_false(result["ok"])
-	assert_string_contains(result["errors"][0], "fire has no key:K binding (it has: pad:button:0 key:Space mouse:1)")
+	assert_string_contains(result["errors"][0], "fire has no key:K binding (it has: pad:button:0 mouse:1)")
 
 
 func test_unbind_cannot_remove_the_last_pad_binding() -> void:
@@ -411,12 +415,12 @@ func test_unbind_cannot_remove_the_last_pad_binding() -> void:
 	var swapped: Dictionary = (added["profile"] as ControlProfile).with_unbound(&"fire", "pad:button:0")
 	assert_true(swapped["ok"], str(swapped["errors"]))
 	assert_eq((swapped["profile"] as ControlProfile).descriptors_for(&"fire"),
-			PackedStringArray(["key:Space", "mouse:1", "pad:button:7"]))
+			PackedStringArray(["mouse:1", "pad:button:7"]))
 
 
 func test_describe_action() -> void:
-	assert_eq(_default.describe_action(&"fire"), "fire: pad:button:0 key:Space mouse:1 (deadzone 0.50)")
-	assert_eq(_default.describe_action(&"main_left"), "main_left: pad:axis:4+ key:Q key:W (deadzone 0.05)")
+	assert_eq(_default.describe_action(&"fire"), "fire: pad:button:0 mouse:1 (deadzone 0.50)")
+	assert_eq(_default.describe_action(&"main_left"), "main_left: pad:axis:4+ key:W (deadzone 0.05)")
 	assert_eq(_default.describe_action(&"target_prev"), "target_prev: (unbound) (deadzone 0.50)", "no event: the wheel steps back")
 
 
@@ -447,16 +451,21 @@ func test_m1_classic_keeps_the_m1_pad_layout() -> void:
 	for action: StringName in InputAdapter.ACTIONS:
 		if own.has(action):
 			continue
-		assert_eq(classic.descriptors_for(action), _default.descriptors_for(action), "%s is unchanged" % action)
-		assert_almost_eq(float(classic.deadzones[action]), float(_default.deadzones[action]), 1e-6, "%s deadzone" % action)
+		assert_eq(_pad(classic, action), _pad(_default, action), "%s: the same pad binding" % action)
+		if not _pad(classic, action).is_empty():
+			assert_almost_eq(float(classic.deadzones[action]), float(_default.deadzones[action]), 1e-6, "%s deadzone" % action)
 	assert_eq(classic.descriptors_for(&"roll_left"), PackedStringArray(["pad:button:13", "key:CapsLock"]), "D-pad rolls")
 	assert_eq(classic.descriptors_for(&"roll_right"), PackedStringArray(["pad:button:14", "key:G"]))
 	assert_eq(classic.descriptors_for(&"target_next"), PackedStringArray(["pad:button:11", "key:B", "mouse:2"]))
 	assert_eq(classic.descriptors_for(&"toggle_flight_assist"), PackedStringArray(["pad:button:1", "key:T"]))
 	assert_eq(classic.descriptors_for(&"target_cycle"), PackedStringArray(), "no pad B target cycling")
-	# Layout B belongs to the keyboard and the mouse, not to the pad: every non-pad binding is the default's.
-	for action: StringName in InputAdapter.ACTIONS:
-		assert_eq(_non_pad(classic, action), _non_pad(_default, action), "%s: same keyboard and mouse bindings" % action)
+	# Its keyboard is layout B as it was before the left-hand remap (M10-T104): a named profile keeps its keys.
+	assert_eq(classic.descriptors_for(&"main_left"), PackedStringArray(["pad:axis:4+", "key:Q", "key:W"]))
+	assert_eq(classic.descriptors_for(&"strafe_left"), PackedStringArray(["pad:axis:0-", "key:Z"]))
+	assert_eq(classic.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "key:Space", "mouse:1"]))
+	assert_eq(classic.descriptors_for(&"autotrack"), PackedStringArray(["pad:button:2", "key:Shift", "mouse:8"]))
+	for action: StringName in [&"roll_left_climb", &"roll_right_climb", &"roll_left_dive", &"roll_right_dive"]:
+		assert_eq(classic.descriptors_for(action), PackedStringArray(), "%s: no banked-roll key" % action)
 	# The deadzones travel with the bindings: a stick-bound action wants the stick's, a button-bound one 0.5.
 	assert_almost_eq(float(classic.deadzones[&"yaw_left"]), 0.15, 1e-6)
 	assert_almost_eq(float(classic.deadzones[&"roll_left"]), 0.5, 1e-6)
@@ -465,11 +474,11 @@ func test_m1_classic_keeps_the_m1_pad_layout() -> void:
 # --- Helpers --------------------------------------------------------------------------------------------------
 
 
-# The descriptors of an action that are not pad inputs (keys and mouse buttons), in order.
-func _non_pad(profile: ControlProfile, action: StringName) -> PackedStringArray:
+# The pad descriptors of an action, in order.
+func _pad(profile: ControlProfile, action: StringName) -> PackedStringArray:
 	var out := PackedStringArray()
 	for descriptor: String in profile.descriptors_for(action):
-		if not descriptor.begins_with("pad:"):
+		if descriptor.begins_with("pad:"):
 			out.append(descriptor)
 	return out
 
@@ -545,7 +554,7 @@ func test_a_profile_saved_with_the_old_default_pad_layout_gets_the_new_one_and_k
 			if descriptor.begins_with("pad:"):
 				wanted.append(descriptor)
 		assert_eq(pads, wanted, "%s: the new default pad bindings" % action)
-	assert_eq(mine.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "key:Space", "mouse:1", "key:H"]),
+	assert_eq(mine.descriptors_for(&"fire"), PackedStringArray(["pad:button:0", "mouse:1", "key:H"]),
 			"its own key kept")
 	assert_almost_eq(float(mine.deadzones[&"yaw_left"]), 0.15, 1e-6, "a stick action takes the stick's deadzone")
 
@@ -556,7 +565,9 @@ func test_a_profile_with_its_own_pad_bindings_is_left_alone() -> void:
 	assert_false(parsed["pad_migrated"])
 	var mine: ControlProfile = parsed["profile"]
 	assert_eq(mine.descriptors_for(&"yaw_left"), PackedStringArray(["pad:button:13"]), "its D-pad yaw stays")
-	assert_eq(mine.descriptors_for(&"target_cycle"), PackedStringArray(["pad:button:1"]), "the new action is filled")
+	# Its B is flight assist, so the filled target button does not take B as a second job (M10-T104: no control does two things).
+	assert_true(mine.descriptors_for(&"toggle_flight_assist").has("pad:button:1"), "its B stays assist")
+	assert_eq(mine.descriptors_for(&"target_cycle"), PackedStringArray(), "the new action is filled, without B")
 	assert_true(PackedStringArray(parsed["filled"]).has("target_cycle"))
 
 

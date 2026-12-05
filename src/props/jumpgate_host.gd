@@ -92,19 +92,29 @@ var _view_gate: Jumpgate = null
 ## The player's wingmen at the jump: through with the player, or clear of the vortex (M8-T17).
 var wing_jump: GateWingJump = GateWingJump.new()
 var _hold_cut: bool = false  # the hold's first take was cut at the ring flash itself
+var _run_shots_due: bool = false  # the run-in waits for its final run before its shots start (Q135)
 var _watched: Combatant = null  # the wingman the hold's take watches
 var _watched_pose: Variant = null
 var _glowing: Array[Node3D] = []  # the wingmen whose mains glow for the hold's take
 var _watched_last: Combatant = null  # and the last of them, for a take framing them all
 var _watched_last_pose: Variant = null
 var _view_point: JumpVortex = null
-## When the run-in expects the ship at the mouth, s after its start (M8-T18; the camera takes are cut from it); -1 before the first.
+## When the run-in expects the ship at the mouth, s after its start (M8-T18); -1 before the first.
 var run_in_eta_s: float = -1.0
+## When the run-in's shots, started on its final run (Q135), expected the ship at the mouth, s after; the takes are cut from it.
+var shot_eta_s: float = -1.0
 ## The jump's camera takes: short, picked from the pools per jump, cut on the predicted arrival (M8-T29).
 var shots: GateShotDirector = GateShotDirector.new()
 
 
 func _ready() -> void:
+	# A cut never lands on nearly the angle on screen (maintainer, 2026-12-03): the takes are placed against the view.
+	shots.actor_pose = _actor_pose
+	shots.origin_to_local = _origin_to_local
+	shots.camera_now = func() -> Variant:
+		var rig: CameraRig = main.camera_rig if main != null else null
+		# The free autopilot camera counts too (Q136); the pilot's camera in free flight is exempt.
+		return rig.view_before_cut(main.autopilot_look_point() != null) if rig != null else null
 	if main != null and main.world != null:
 		VortexTransits.attach(main.world)  # its `transit` provider in every flight scene
 	if main != null and main.effects != null:
@@ -292,6 +302,21 @@ func abort() -> String:
 	return ""
 
 
+## Whether A may skip the way in now (Q136): while the jump lines up and runs in, until the ship is in the vortex's funnel.
+func skip_offered() -> bool:
+	return abort_offered()
+
+
+## A's skip of the way in (Q136), with no shot on screen or over a run-in shot (Q137): straight through the gate, the black, then
+## the arrival out of the same gate as after the ring (hyperspace left out until it exists). Followers already in the funnel come
+## along; the rest stay and rejoin after.
+func skip() -> void:
+	if not skip_offered():
+		return
+	jump_gate.cancel_departure(main.ship)
+	_handle(jump.skip_through())
+
+
 ## Ends a jump under way (the console, a respawn); the ship is put back in sight at the arrival if it was away.
 func cancel_jump(why: String = "cancelled") -> void:
 	_handle(jump.cancel(why))
@@ -314,6 +339,7 @@ func step_player(delta: float) -> FlightCommand:
 	_went_through = false
 	_placed = false
 	_handle(events)
+	_start_run_shots()
 	if jump.is_active():
 		wing_jump.step()
 	_set_key_light(jump.is_active() and main.camera_rig.is_playing_shot())
@@ -344,6 +370,16 @@ func step_player(delta: float) -> FlightCommand:
 			up, jump_gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE), capability)
 
 
+## Where the camera looks while the jump flies the player (M10-T110, `AutopilotLook`), a world point: the gate on the way in, ahead
+## of the ship on the way out of the arrival; null with no jump.
+func autopilot_look_point() -> Variant:
+	if not jump.is_active() or jump_gate == null or not is_instance_valid(jump_gate):
+		return null
+	if jump.state == GateJump.State.ARRIVING or jump.state == GateJump.State.CLEARING:
+		return AutopilotLook.ahead_of(main.ship)
+	return jump_gate.global_position
+
+
 func _handle(events: PackedStringArray) -> void:
 	for ev: String in events:
 		match StringName(ev):
@@ -357,8 +393,10 @@ func _handle(events: PackedStringArray) -> void:
 				jump_gate.send_departure(main.ship, _on_player_through, GateJump.SWALLOW_S)
 				run_in_eta_s = _predicted_arrival_s()
 				wing_jump.on_run_in(run_in_eta_s)  # followers paced to trail the player through the mouth
-				shots.begin(_shot_context(run_in_eta_s), _play)
+				shot_eta_s = -1.0
+				_run_shots_due = true  # the pilot's free look until the ship is on its final run (Q135)
 			GateJump.EV_THROUGH:
+				_run_shots_due = false
 				if not _hold_cut:
 					shots.on_through(_play)  # a close shot cuts away to the gate before the ring's flash
 				_park_away()
@@ -380,6 +418,23 @@ func _handle(events: PackedStringArray) -> void:
 				pass  # the arrival shot is already framing the way out
 			GateJump.EV_DONE, GateJump.EV_ABORT:
 				_finish()
+
+
+# The run-in's shots start once the ship is on its straight final run (Q135), from the pilot's free look; a run that never
+# straightens still gets its mouth takes.
+func _start_run_shots() -> void:
+	if not _run_shots_due or jump.state != GateJump.State.RUN_IN:
+		return
+	var ship: Ship = main.ship
+	var to_gate: Basis = jump_gate.global_basis.inverse()
+	var velocity: Vector3 = to_gate * (ship.linear_velocity - main.world.anchored_velocity())
+	var eta: float = _predicted_arrival_s()
+	if not GateAutopilot.on_final_run(jump_gate.local_of(ship.global_position), velocity, to_gate * -ship.global_basis.z,
+			ship.angular_velocity.length(), jump_gate.departure_point, jump_gate.departure_forward) and eta > shots.pool.cut_lead_s:
+		return
+	_run_shots_due = false
+	shot_eta_s = eta
+	shots.begin(_shot_context(eta), _play)
 
 
 # The jump waits outside on the gate (M8-T17) while following wingmen are on their way through, never cutting a take before
@@ -455,6 +510,7 @@ func _finish() -> void:
 	main.camera_rig.snap_chase()
 	main.adapter.resync_edges(main.input_source)
 	_placed = false
+	_run_shots_due = false
 	jump_gate = null
 
 
@@ -751,10 +807,12 @@ func _register_console() -> void:
 				"doc": "The approach cue on the gate: ON COURSE, BRAKE, OVERSHOOT or ADJUST COURSE (M8-T18)"},
 		&"shots": {"get": func() -> String: return " ".join(shots.sequence()) if not shots.played.is_empty() else "none",
 				"doc": "The last jump's camera takes in order, slot/id, each under 3 s (M8-T29, data/jump/gate_shots.json)"},
-		&"shot_cut_s": {"get": func() -> float: return shots.pool.cut_s(run_in_eta_s) if run_in_eta_s > 0.0 else -1.0, "unit": "s",
-				"doc": "When the last run-in's approach takes gave way to its mouth takes, after the run-in's start (-1: none yet)"},
+		&"shot_cut_s": {"get": func() -> float: return shots.pool.cut_s(shot_eta_s) if shot_eta_s > 0.0 else -1.0, "unit": "s",
+				"doc": "When the last run-in's approach takes gave way to its mouth takes, after its shots started (-1: none yet)"},
 		&"run_in_eta_s": {"get": func() -> float: return run_in_eta_s, "unit": "s",
-				"doc": "When the last run-in expected the ship at the mouth, after its start; the camera takes are cut from it (-1: none yet)"},
+				"doc": "When the last run-in expected the ship at the mouth, after its start (-1: none yet)"},
+		&"shot_eta_s": {"get": func() -> float: return shot_eta_s, "unit": "s",
+				"doc": "When the run-in's shots, started on its final run (Q135), expected the ship at the mouth (-1: none yet)"},
 		&"vortex": {"get": func() -> String: return gate().vortex.phase_name() if gate() != null else "none",
 				"doc": "The vortex: closed, activate (the arms' lamps), flash, grow, open, closing or end_flash (its closing flash)"},
 		&"vortex_kills": {"get": func() -> String: return "%d formed, %d closed" % [gate().vortex.form_kills, gate().vortex.close_kills] \

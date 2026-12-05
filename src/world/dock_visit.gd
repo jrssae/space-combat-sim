@@ -2,10 +2,11 @@ class_name DockVisit
 extends RefCounted
 ## One ship's visit to the main docking bay (M8-T06, D82), as a state: on its way to the lane, on the lane, through the inner
 ## doors, under repair, waiting for a Cobra bay, launching, away again. Pure: `DockingDirector` moves it on from what it sees
-## of the ship, the doors and the launch.
+## of the ship, the doors and the launch. A hull that is not a Starfury or a Thunderbolt leaves by the docking bay instead of a Cobra
+## bay (`UNDOCK`, M10-T100, Q122).
 
-enum State { APPROACH, LANE, INSIDE, REPAIR, RELAUNCH, LAUNCHING, DONE, CANCELLED }
-const STATE_NAMES: Array[String] = ["approach", "lane", "inside", "repair", "relaunch", "launching", "done", "cancelled"]
+enum State { APPROACH, LANE, INSIDE, REPAIR, RELAUNCH, LAUNCHING, DONE, CANCELLED, UNDOCK }
+const STATE_NAMES: Array[String] = ["approach", "lane", "inside", "repair", "relaunch", "launching", "done", "cancelled", "undock"]
 
 ## Why the visit began: the player's hold, the wing order, a wingman's own call below the hull threshold, the console, or
 ## Control's recall (M8-T34: the ship stays inside).
@@ -14,6 +15,8 @@ const WHY_ORDER: StringName = &"order"
 const WHY_HULL: StringName = &"hull"
 const WHY_CONSOLE: StringName = &"console"
 const WHY_RECALL: StringName = &"recall"
+## Free flight's start in a hull that launches from the docking bay (M10-T100): the ship begins inside, with nothing to repair.
+const WHY_START: StringName = &"start"
 
 var ship_name: String = ""
 var is_player: bool = false

@@ -1042,3 +1042,613 @@ a 296 Hz inharmonic clank) and `explosion` (1.8 s, centroid 131 Hz) get no refer
     measured in the reference.
 - **Hits and explosions.** No reference will be measured: the maintainer chose to invent them (2026-10-25), in keeping
   with the gun and engine sounds above (bright, metallic, short), while `explosion` keeps a low body for weight.
+
+## M10 hulls (M10-T01)
+
+One section per M10 hull, fighter and small craft, written from the maintainer's STLs (rendered with `tools/refview`
+into `reports/refs/<id>/`) and the verified show images in `references/show/m10/<folder>/` (Q35). Lengths, sources and
+the gate check are in `docs/assets-capital.md`, "M10 lengths (T01)" (approved, Q49). Frame as everywhere: x to
+starboard, y up, z aft from the bow, metres; stations are percent of the length from the bow. Weapons and launches are
+what the sources list (the Babylon Project wiki, TBP; Mongoose's Ships of the Galaxy, SotG; the Official Guide, OG);
+T03 sets the game's loadouts. Positions of the reactor, bridge, hangars and engines are read off the model and the show,
+for T08's sections and subsystems. Nothing here is a trace: the generators build their own geometry from these words.
+
+Every `refview` call below is `.venv/bin/python3 -I tools/refview/refview.py references/<file> --name <id> --length <L>
+<mapping>`.
+
+### EA Omega-class destroyer (`ea_omega`, T21)
+
+- **Reference.** `EA Omega Destroyer.stl`, mapping `--right=+y --up=+z --aft=+x`, 1 714.3 m. Box 474 m wide (the drum),
+  545 m tall (the drum, turned in the file; see below). Show: `ea_omega/` (four stills).
+- **Bow section** (0 to 21 %). A long sensor spike from the bow (0 to 6 %), then the **command section**: a slab-sided block
+  (10 to 16 %) about 70 m wide, 240 m tall, its fore face bevelled, with a short dorsal mast and a long ventral one; a
+  narrower neck behind it (16 to 21 %, about 60 m square) with small turret blisters on its flanks.
+- **Forward spine** (21 to 32 %): a square-section spine about 90 m across with two rings of turret pods.
+- **Rotating section** (32 to 52 %). The defining part: a **drum** about 330 m long round the spine, between two collars
+  (32 % and 52 %, about 60 m thick and a little wider than the spine). The drum is four box-section arms in a cross,
+  each about 240 m wide, their outer faces 237 m from the axis, plated in long slats with a row of square windows at the
+  rim; the arms are joined by an inner hub. **The file models it turned about 40 degrees** about the length (the front view
+  shows the cross on a slant); the build sets it square (arms at 0, 90, 180, 270) and turns it as an `AnimatableBody3D`
+  in the game (T21 note).
+- **Aft spine** (52 to 71 %): like the forward spine, with two more rings of turret pods.
+- **Engine section** (71 to 100 %). A tapered housing (71 to 82 %) widening to about 170 m, its flanks in angled plates,
+  then four engine pods in a square (82 to 97 %, about 45 m each, the bells to 97 %), a dorsal fin pair, and long
+  stabiliser spikes to the stern (100 %).
+- **Weapons and bays (TBP).** 4 heavy plasma pulse cannons, 6 laser batteries (2 fore, 4 aft), 12 pulse cannons, missiles,
+  mines, interceptors; the turret pods on the spines and the command neck carry them. **Two full squadrons of
+  Starfuries** (24). **One launch bay** (the maintainer, 2026-11-21): forward-facing, in the command section's fore face just
+  above the two big oval retro thrusters (the reference's octagonal hall); the drum's rims have none.
+- **Subsystems.** Bridge: the command section's fore face. Reactor: the engine section's forward housing (71 to 82 %).
+  Hangars: the drum. Engines: the four pods. Jump engine: aft spine (own points).
+- **Colours (show).** Light and mid grey plating in big panels with darker recessed bands, black window rows, small
+  EA markings and red-orange running lights; engines glow blue-white. Same palette as the station's EA grey.
+
+### EA Hyperion-class heavy cruiser (`ea_hyperion`, T22)
+
+- **Reference.** `EA Hyperion Class Heavy Cruiser.stl`, mapping `--right=+x --up=+z --aft=-y`, 1 025.39 m. Box 249 m wide,
+  267 m tall. Show: `ea_hyperion/` (four stills; the name painted on the hull).
+- **Forward hull** (0 to 45 %). A long wedge, widest (about 140 m) at 30 to 40 %, tapering to a blunt bow 60 m wide; its
+  top is flat, its keel slopes up to the bow. At the bow, a cluster of **four gun barrels** about 60 m long (the heavy
+  plasma cannons) projects forward. Dome turrets (about 25 m) sit on the roof at 27 % and 37 %, on the flanks at 27 %
+  and 37 %, and under the keel.
+- **Command tower** (33 to 45 %). A tall fin rises from the forward hull's roof to y +120 with a dome turret on top; a
+  matching ventral fin drops to y -120 with two turret domes. These are the "big guns mounted forward" and the bridge.
+- **Truss** (45 to 66 %). The hull narrows into an **open lattice spine** (two triangulated girders about 60 m wide, 50 m
+  deep) carrying a dorsal service pipe; a box module (66 to 72 %, about 60 m square) with a dome turret sits on it.
+- **Aft spine** (72 to 85 %): a narrower solid spine to the engine block.
+- **Engine block** (85 to 94 %). A wide flat block (about 240 m across, 50 m tall) with fuel tanks at its four corners
+  and a dome turret on top; **three engine bells** (90 to 100 %), each about 45 m across, in a row.
+- **Weapons and bays (TBP, WPL).** 2 heavy and 2 medium plasma pulse cannons, 2 phased particle cannons, 4 pulse discharge
+  cannons (the domes), 2 torpedo tubes. **Launches 6 Starfuries and 2 shuttles** (Q49): a launch bay in the forward
+  hull's flank at 40 to 45 % (the show's still 03 shows a lit bay door low on the flank).
+- **Subsystems.** Bridge: the command tower. Reactor: the box module on the truss. Hangar: forward hull flank. Engines:
+  the block.
+- **Colours (show).** Light grey hull with **broad royal-blue bands** round the hull and the tower, white panels,
+  "HYPERION" in dark letters on the flank, the EA roundel; engines glow blue.
+
+### EA Nova-class dreadnought (`ea_nova`, T23)
+
+- **Reference.** `EA_Nova_Dreadnought_(with_guns).stl` (thing:6820713, M10-T67; the older `EA Nova class destroyer.STL` is the
+  same hull without the guns), mapping `--right=-x --up=+z --aft=+y`, 1 502.1 m (0.2854 m a unit). Box 383 m wide (the wing
+  guns' masts; 256 m over the pods), 446 m tall (with its masts). Show: `ea_nova/` (three stills).
+- **Guns** (the reference with guns). Eighteen twin cannon pods, one shape: a faceted housing round two long barrels (17.8 m
+  across, 70 m from the housing's nose back) with a ring near the muzzle, a narrow tail with a fin, and a mast through the
+  housing. One stands off each flank beside the command block (muzzles at 12 %, a short mast), one on each flank wing's tip and
+  one on each flank of the hangar block (masts 86 m out to the side), and four on each ring lug's outriggers, above and below
+  either side (masts 86 m up and down); the fore and middle lugs' face the bow, the aft lug's the stern.
+- **Bow** (0 to 25 %). Long sensor spikes forward (0 to 12 %), then the **command block** (14 to 24 %): a tall block about
+  140 m wide and 270 m tall, its upper half straight-sided, its lower half a wedge tapering to a keel at y -130, two
+  thin masts above to y +220 and one below to -220.
+- **Gun spine** (25 to 75 %). A long box spine about 120 m wide and 90 m tall in three bays split by two raised collars
+  (at 37 % and 55 %, each a block about 60 m long), with four outrigger lugs per bay. The 18 twin cannons (TBP) are the
+  reference's pods (**Guns**): four on each ring lug's outriggers, one each side beside the command block, on the wing's tip and
+  on the hangar block's flank.
+- **Engine section** (75 to 100 %). A tapered housing (75 to 82 %) widening to about 190 m with angled flank plates, then
+  **four engine pods** in a square (82 to 97 %), the same layout as the Omega's.
+- **Weapons and bays.** TBP: 18 twin cannons; no fighter bays are confirmed (the table's "Starfury" stays as the EA's
+  default, for T03). SotG lists 2 light shuttles. **One launch bay** (the maintainer, 2026-11-21): forward-facing, in the
+  command block's front just above the two big oval retro thrusters (the reference's octagonal hall through the bridge tube).
+- **Subsystems.** Bridge: the command block. Reactor: the engine housing. Engines: the four pods.
+- **Colours (show).** Darker than the Omega: grey-brown and ochre plating, many lit windows, "B" and hull numbers in
+  white, engines glowing red-orange in still 02.
+
+### EA Warlock-class destroyer (`ea_warlock`, T24)
+
+- **Reference.** `EA-Warlock_destroyer.stl` (483 000 triangles, detailed), mapping `--right=+x --up=+z --aft=-y`,
+  1 992.4 m. Box 575 m wide (the side pods), 349 m tall. Show: `ea_warlock/` (three stills, dark).
+- **Bow** (0 to 15 %). Two long **particle beam cannons** (TBP) project forward, one high at y +35 (0 to 13 %) and one low
+  at y -75 (4 to 21 %), from a sensor boom between them.
+- **Main hull** (15 to 70 %). A long armoured hull about 200 m wide and 150 m tall, faceted, its roof sloping down to the
+  bow; turret mounts in rows on the roof and keel. **Two gravitic side pods** at 47 to 55 %, on short pylons, each about
+  70 m wide and 100 m long with four nozzles fore and aft. Small swept fins at 20 % and 65 % on both flanks.
+- **Launch bay.** TBP: on the bow, between the sensor boom and the beam cannons (a lit opening under the bow at 15 %).
+- **Neck** (70 to 82 %): a narrow lattice-and-box spine about 80 m wide.
+- **Engine section** (82 to 100 %). A block about 150 m wide and 200 m tall with angled plates, **four engines** (two
+  above, two below), a ventral fin, stern spikes.
+- **Weapons (TBP).** Two particle beam cannons, 12 large missile silos, plasma cannons, railguns; Starfuries and
+  Thunderbolts (the Thunderbolt after M11).
+- **Subsystems.** Bridge: the forward roof (a raised block at 25 %). Reactor: amidships under the side pods. Engines:
+  the stern block and the two gravitic pods.
+- **Colours (show).** Very dark navy-grey plating, almost black, with orange-amber running lights and engine glow;
+  "WARLOCK" lettering in still 03.
+
+### Narn G'Quan-class heavy cruiser (`narn_gquan`, T25)
+
+- **Reference.** `Narn Gquon battlecruiser.stl`, mapping `--right=-x --up=+z --aft=+y`, 1 500 m (Q49; no published
+  length). Box 943 m wide (the outrigger pods), 206 m tall. Show: `narn_gquan/` (three stills).
+- **Shape.** Shaped like the Narn fighter it echoes (its designer's intent, TBP): a long, flat **arrowhead** with a
+  needle bow. The main hull is a lozenge in plan, widest (about 530 m) at 40 % and tapering to the bow point at 0 % and
+  to a waist at 60 %; it is thin (about 50 m at the edges, 100 m on the centreline). Its top and bottom are faceted
+  plates meeting at a sharp rim.
+- **Wings.** Two long swept **wing blades** cross the hull at 45 to 70 %, from the centreline out to **pods** at
+  x ±450 (z 60 to 70 %), each pod a slim nacelle about 130 m long with gun barrels pointing forward; a second pair of
+  narrower aft blades sweeps from the pods back to the stern's flanks (85 to 100 %).
+- **Exposed machinery.** Between the hull's two halves aft of 55 % the inner works are open: a central spine with ribbed
+  tanks and pipes (55 to 85 %), and at the stern **four engines** (88 to 100 %, about 40 m each) in a diamond, with
+  ribbed housings. The front half of the spine (15 to 40 %) is a raised plated keel with the command blister at 38 %.
+- **Weapons and bays (TBP).** 2 heavy laser cannons and 2 twin particle cannons (the pod barrels and the bow), 2 energy
+  mine launchers; a **hangar bay** (In the Beginning) in the open spine's flank; Frazi fighters (B5W 6, Traveller 12).
+- **Subsystems.** Bridge: the command blister at 38 %. Reactor: the ribbed tanks amidships (60 to 75 %). Hangar: the
+  open spine. Engines: the stern four.
+- **Colours (show).** Dark oxblood red and black in the Narn **zigzag band pattern**, light grey edges on the rim and the
+  wing blades, green panels near the spine; engines glow orange-red.
+
+### Centauri Vorchan-class warship (`centauri_vorchan`, T26)
+
+- **Reference.** `Centauri Vorchan Cruiser.stl` (350 000 triangles), mapping `--right=+y --up=+z --aft=+x`, 360 m.
+  Box 465 m wide, 300 m tall: two **crossed crescents** make it wider and taller than long (ITF: 360 x 475 x 305).
+  Show: `centauri_vorchan/` (three stills).
+- **Beak** (0 to 25 %). A curved, ribbed **beak** like a bird's head, about 30 m tall and 40 m wide, hooked down at its
+  tip (y -25), plated on its upper face with a windowed panel; a narrow neck behind it (25 to 40 %).
+- **Body** (40 to 100 %). A long tapering spine about 80 m wide at 45 % narrowing to a point at the stern, with
+  machinery bays along its top, two dorsal tanks (70 to 80 %) and a long plasma accelerator trough down the centreline.
+- **Crescents.** A **horizontal crescent** wing (x ±230) and a **vertical crescent** fin (y ±150), both about 30 m deep
+  and 4 m thick, their roots along the body from 45 % to 100 % and their horns swept forward to 47 %; small gun posts
+  stand along the horizontal crescent's leading edge (six a side).
+- **Weapons (TBP).** 2 twin plasma accelerators (the centreline trough), missiles, guided mines; at least 4 tractor beam
+  emitters under the hull behind the beak. No fighters.
+- **Subsystems.** Bridge: the beak. Reactor: the dorsal tanks. Engines: the stern point (gravimetric, a faint glow).
+- **Colours (show).** Deep purple-maroon hull with black and dark red, ornate gold-bronze trim on the beak; red glow at
+  the gun.
+
+### Centauri Primus-class battlecruiser (`centauri_primus`, T27)
+
+- **Reference.** `Centauri_Primus_1586m.stl`, mapping `--right=-x --up=+z --aft=+y`; the mass-driver variant
+  `Centauri_Primus_w_mass_driver.stl`, `--right=+y --up=+z --aft=+x` (Q41). 1 586 m. Box 888 m wide, 284 m tall in both.
+  Show: `centauri_primus/` (eight stills; the two long forward barrels fire orange from their tips).
+- **The bow is the twin barrels' end.** The two long tubes are the forward heavy pulse cannons (they fire in the show,
+  and the mass driver's muzzle points the same way); the single long spike is the stern.
+- **Guns** (0 to 30 %). **Two long barrels** at x ±110, y 0, from the bow back into the hull at 30 %, about 12 m thick,
+  with ribbed sleeves near their roots.
+- **Main hull** (25 to 60 %). A flat, wide body about 330 m across and 60 m tall: a raised dome over the centre (40 %),
+  flat engine-room plating either side, rows of turret mounts. The hull's planform steps out at 55 %.
+- **Wings** (45 to 60 %). Swept wings out to x ±445 with a long stiffening rod along each leading edge and a smaller rod
+  inboard; the wing tips are blunt.
+- **Fins** (60 to 70 %). Two **crescent fins**, one up (to y +140) and one down (to y -140), their horns curving aft.
+- **Stern** (60 to 100 %). The body tapers into a **long spike** to the stern (100 %), about 25 m at its root. Engines:
+  the show's blue glows at the hull's aft face either side of the spike (62 %).
+- **Mass driver (Q41).** A ventral fitting on the variant only: a housing and a long barrel under the forward hull from
+  16 % to 46 % (z 258 to 734 m), 253 m wide across its mounts, down to y -115; inside the plain hull's box. The two STLs
+  are otherwise one mesh (they match to 2 m), so one generator takes `mass_driver: bool`.
+- **Weapons (TBP, OG).** 4 heavy X-ray laser cannons, 4 twin particle cannons, 4 twin light particle cannons; the mass
+  driver as a retrofit. **No fighter bays** (OG; Q49).
+- **Subsystems.** Bridge: the dome (40 %). Reactor: under the dome. Engines: the aft face (62 %). Jump engine: amidships.
+- **Colours (show).** Dark purple-black hull with maroon and ochre, light grey-pink on the wings and fins, red lights
+  along the hull, blue engine glow, orange muzzle flashes.
+
+### Minbari Sharlin-class warcruiser (`minbari_sharlin`, T28)
+
+- **Reference.** `Minbari_Sharlin_cruiser.stl` (168 000 triangles), mapping `--right=+y --up=+z --aft=+x`, 1 600 m. Box
+  557 m wide, **1 952 m tall** (the fins). Show: `minbari_sharlin/01.jpg`. Skin: hexagonal grid (Q45), semi-organic
+  (Q47).
+- **Main hull** (10 to 65 %). A deep, rounded hull of **ribbed lobes**: seen from ahead a fan of five lobes, each a long
+  smooth roll about 100 m across, spreading from the keel (y -250) to the shoulders (y +200); between and under them a
+  row of **ribs** (about 20, like a whale's baleen) runs the length at y -150 to -300. The hull is widest (about 400 m)
+  at 30 %.
+- **Bow** (0 to 15 %). Gun stalks and sensor rods project forward from the hull's face (to 0 %).
+- **Dorsal fin.** A tall swept blade from the hull's top at 25 to 55 % up and back to its tip at y +970, z 1 200; a long
+  row of slots runs up its leading edge.
+- **Ventral fins.** Two blades from the keel at 35 to 60 %, splayed outward (x ±270 at their tips) and swept down and
+  back to y -970, z 1 200; gun pods on short stalks on their leading edges.
+- **Stern** (60 to 100 %). Two engine nacelles on the flanks (55 to 75 %), and a long tapering **tail cone** on the axis
+  (y -100) to the stern point at 100 %, with a broad flat plate in the horizontal plane round it (65 to 80 %).
+- **Weapons and bays (TBP).** 12 fusion lasers, 6 neutron cannons, an EM pulse cannon (the bow and the fin stalks),
+  tractor beams; Minbari stealth (Q13). **15 Nial fighters**: the bays are among the keel ribs.
+- **Subsystems.** Bridge: the hull's upper face at 20 %. Reactor: the hull's core (35 %). Hangars: the keel ribs.
+  Engines: the flank nacelles and the tail (gravimetric).
+- **Colours (show).** Iridescent pale blue to blue-white, glowing where lit, with darker blue in the hollows; the
+  hexagonal grid (Q45) over it.
+
+### Drazi Sunhawk (`drazi_sunhawk`, T29)
+
+- **Reference.** `Drazi_Sunhawk_crusier_350m.stl`, mapping `--right=+y --up=+z --aft=+x`, **197 m** (Q49; the file's
+  350 m is wrong). Box 142 m wide, 45 m tall. Show: `drazi_sunhawk/` (two stills).
+- **Fuselage.** A slim body on the axis: a pointed nose with sensor prongs (0 to 10 %), a cigar hull about 22 m across
+  (10 to 55 %) with a dorsal canopy blister (28 to 45 %), a waist with ribbed radiators (55 to 65 %), a neck, and aft the
+  **fusion bulb** (70 to 100 %): an ellipsoid about 28 m across and 55 m long with a ridge along its top.
+- **Wings and pods.** Two swept wings from the waist (55 to 72 %), each carrying an **inner pod** (x ±32, 28 to 58 %, a
+  tube 9 m across) and an **outer gun pod** (x ±50, 38 to 63 %) with a long barrel forward to 14 %; a small swept tip fin
+  beyond each outer pod (to x ±70). Seen from ahead the wings droop: the pods sit at y -18 below the fuselage.
+- **Weapons (TBP).** 1 particle beam cannon (the nose), 4 medium plasma cannons (the pods), 2 missile launchers. No hangar;
+  one Sky Serpent can ride a dorsal cradle (TBP). No jump engine (gates).
+- **Subsystems.** Bridge: the canopy blister. Reactor: the fusion bulb. Engines: the bulb's aft end and the pods' sterns.
+- **Colours (show).** Gunmetal grey hull, red rings on the pods, and the bulb glowing **red-orange in a cellular
+  pattern** (still 01).
+
+### Drazi Firehawk (`drazi_firehawk`, T59)
+
+- **Reference.** `Drazi_Firehawk_350m.stl`, `--right=+y --up=+z --aft=+x`, **197 m** (Q49). Box 142 m x 45 m: the same
+  hull as the Sunhawk to 1 %. Show: `drazi_firehawk/01.jpg` (a Ships of the Galaxy render: grey with red bands).
+- **Identity.** Mongoose's Drazi "Firehawk Advanced Cruiser" (SotG): built partly on the Sunhawk's chassis, it mounts the
+  Stormfalcon's solar cannon with its **contained fusion bulb**. No fighters (Q49).
+- **Differences from the Sunhawk.** The aft bulb (75 to 100 %) is a **windowed fusion bulb**: two rows of rectangular
+  ports along its flanks and a plated top, without the Sunhawk's ridge; the rest of the hull matches. One generator with
+  T29 (`variant: sunhawk | firehawk`) is the natural build.
+- **Weapons (SotG).** The solar cannon (forward through the nose), 2 twin-linked heavy particle cannons (the pods).
+- **Colours.** As the Sunhawk, with red bands (the SotG render: grey with red stripes and red-tipped barrels).
+
+### Drazi Stormfalcon (`drazi_stormfalcon`, T30)
+
+- **Reference.** `Drazi_Stormfalcon_cruiser_820m.stl` (358 000 triangles), `--right=+y --up=+z --aft=+x`, 820 m. Box
+  706 m wide, 200 m tall. Show: `drazi_stormfalcon/01.jpg` (a game render, bow down).
+- **Fore hull** (0 to 55 %). A large **ellipsoid**, about 200 m across and 90 m tall, pointed at the bow, its aft third
+  finely ribbed; a sensor spine with a fin on its top (15 to 35 %).
+- **Waist and wings** (50 to 75 %). A narrow waist with a ventral gun pod on a pylon (y -90); two broad swept **wings**
+  (x out to ±350), each with a **gun pod** at x ±270 (42 to 62 %) and a second pod inboard at x ±130 (17 to 37 %), their
+  barrels forward.
+- **Aft bulb** (78 to 100 %). The solar cannon's **contained fusion bulb**: an ellipsoid about 110 m across with windowed
+  panels, at the stern.
+- **Weapons and bays (SotG).** 2 solar cannons, heavy particle cannons, interceptors; **launches 1 Sky Serpent** with 12
+  Star Snake light fighters (no reference) and 2 shuttles. Jump engine (own points).
+- **Subsystems.** Bridge: the dorsal spine (25 %). Reactor: the aft bulb. Hangar: the fore hull's ventral face.
+  Engines: the waist and the bulb's flanks.
+- **Colours (render).** Grey hull with **red bands** round the pods and the waist, a green-and-yellow canopy on the bulb.
+
+### Brakiri Avioki cruiser (`brakiri_avioki`, T31)
+
+- **Reference.** `Brakiri_Avioki_cruiser.stl`, mapping `--right=+y --up=+z --aft=+x`, 1 024 m. Box 711 m wide, **1 338 m
+  tall** (the blade). Show: `brakiri_avioki/` (four images, two from the show).
+- **Loop hull** (0 to 70 %). The bow is a **closed loop**: two rounded booms about 80 m thick, one at y +240 and one at
+  y +120 to +200, joined at the bow (0 to 20 %) into a blunt rounded nose about 130 m wide and 200 m tall, and meeting
+  aft at the main body (70 %). The opening between them runs from 25 % to 65 %.
+- **Main body** (65 to 100 %). A thick fuselage where the loop meets the **blade**: one long wing running straight up and
+  down through the body, from y +670 to y -670, about 200 m deep at its root and 120 m at its tips, its trailing edge
+  stepped. A tail cone (85 to 100 %) on the axis at y +120 holds the engine.
+- **Outriggers.** From the main body two curved **struts** sweep forward and out to **pods** at x ±330 (40 to 85 %), each
+  with a gun barrel forward to 37 %; a second pair of thin struts runs from the pods back to the blade. Seen from ahead
+  the struts make a three-legged star with the blade.
+- **Weapons and bays (TBP, SotG).** Graviton beams and graviton pulsars (the pods and the nose); **no fighters**, 2 assault
+  shuttles (Q49). Jump engine (own points).
+- **Subsystems.** Bridge: the nose of the loop. Reactor: the main body. Engines: the tail cone. Shuttle bay: the main
+  body's keel.
+- **Colours (show).** Olive green hull with rows of small white lit windows, **yellow bands** across the blade near its
+  tips and on the tail, a round Brakiri emblem on the blade's top.
+
+### Vree Xill (`vree_xill`, T32)
+
+- **Reference.** `Vree_Xill_cruiser.stl`, `--right=+y --up=+z --aft=+x` (a saucer: the bow is chosen, not seen), 350 m
+  across, 97 m tall. Show: `vree_xill/` (three images).
+- **Saucer.** A flat disc 350 m across: a thin outer rim about 25 m wide with a ring of square ports and running lights,
+  a broad sloped upper face (radius 160 to 55) rising to a **stepped central dome** (radius 55, to y +48) with a small
+  hub on top; the underside is a shallower cone to a ventral hub (y -48).
+- **Upper face.** About 48 radial **glowing panels** between ribs, from the rim to the dome.
+- **Weapons (OG, TBP).** 15 phased-array antimatter cannons in a cluster on the ventral surface, fired in a strafing run;
+  graviton beams in B5W. Jump engine (OG). No fighters (no Vree fighter reference).
+- **Subsystems.** Bridge: the top hub. Reactor: under the dome. Guns: the ventral hub. Engines: the rim (gravitic).
+- **Colours (show).** Silver-grey metal with **glowing blue radial panels**, an orange-lit rim band, white ports.
+
+### ISA White Star (`isa_whitestar`, T33)
+
+- **Reference.** `ISA Whitestar.stl`, mapping `--right=+y --up=+z --aft=+x`, 475.6 m. Box 222 m wide, 78 m tall. Show:
+  `isa_whitestar/` (eight images). Skin: hexagonal grid (Q45), semi-organic (Q47).
+- **The bow is the single point**, the stern the fork (T. Earls' chart: the 52 m "snub-nose" variant has a short blunt
+  bow at the same end).
+- **Fore hull** (0 to 40 %). A long blade: a pointed bow widening to about 60 m at 20 %, pinching to 30 m at 30 %, with
+  two gun recesses on its upper face (20 to 28 %).
+- **Mid hull** (35 to 70 %). The fuselage swells into a rounded body about 70 m across with a dorsal canopy (40 to 50 %);
+  from it two **curved wings** sweep out and back to the **pods** at x ±100 (38 to 70 %), each pod a slim nacelle with
+  twin gun blocks forward and a long barrel aft. Seen from ahead the wings are an arc from the pods up to the body.
+- **Stern** (60 to 100 %). The hull splits into the **fork**: two long tapered prongs (x ±25, to 100 %), and between them
+  a flat **diamond tail fin** in the vertical plane (65 to 100 %, about 70 m tall).
+- **Weapons and bays (TBP).** A quantum discharge beam cannon (the bow), 2 neutron cannons, 2 twin fusion cannons (the
+  pods' gun blocks); TBP lists **4 Nial fighters** (launched: Q50). Opens its own jump points (canon).
+- **Subsystems.** Bridge: the canopy (45 %). Reactor: the mid hull's core. Engines: the fork and the pods' sterns
+  (gravimetric, pale glows).
+- **Colours (show).** **Violet-purple iridescent** plating in organic patches with white highlights, dark blue-black
+  between them, a **yellow-green light strip** along the hull's flank; white engine glows; a green beam.
+
+### ISA Victory-class destroyer (`isa_victory`, T34)
+
+- **Reference.** `ISA Destroyer.stl`, mapping `--right=+y --up=+z --aft=+x`, **2 012 m** (Q49). Box 1 324 m wide,
+  1 107 m tall. Show: `isa_victory/` (eight images, one a three-view). Skin: hexagonal grid (Q45).
+- **Forward hull** (0 to 25 %). A long cigar pod about 80 m across on the axis (y -200), its bow rounded, a row of
+  windows along it.
+- **Neck** (25 to 52 %). A long narrow spine about 25 m across, with a ventral blade under its aft half (31 to 60 %).
+- **Main hull** (52 to 100 %). A long body about 120 m across tapering at both ends, with the main gun housings on its
+  flanks (60 to 75 %), a ventral weapons block (66 to 100 %, about 150 m tall) and engine clusters at the stern.
+- **Wings** (66 to 80 %). **Three swept wings** in a Y seen from ahead: one up to y +560 and two down-and-out at 30
+  degrees below horizontal to x ±620, y -560. Each wing tip carries a **pod** (about 200 m long, 70 m across) with fins.
+- **Weapons and bays (TBP).** Fusion beam cannons (the main hull's flank housings, fired as a giant green beam in the
+  show), an enhanced weapons array, defence grid, interceptors; TBP lists **Starfuries, Thunderbolts and Kestrel
+  shuttles** (launched: Q50; Thunderbolts once M11 makes them flyable). Opens its own jump points.
+- **Subsystems.** Bridge: the forward hull. Reactor: the main hull's core (75 %). Hangar: the ventral block. Engines:
+  the stern and the wing pods.
+- **Colours (show).** **Dark charcoal to black** hull with light grey edges and panel lines, blue-white running lights
+  on the wing pods, a green beam.
+
+### Shadow battlecrab (`shadow_battlecrab`, T35)
+
+- **Reference.** `Shadow_Battlecrab.stl` (only 14 900 triangles), mapping `--right=+x --up=+z --aft=-y`, **1 500 m span**
+  (Q49): the run of the body is 641 m (`refview --length 640.6`), the height 310 m. Show: `shadow_battlecrab/` (eight
+  images). Organic and seamless (Q46).
+- **Body.** A compact, knotted central body about 220 m across (z 380 to 600), a lumpy fused mass of tubes with a
+  smooth black skin.
+- **Crossbar.** Its two longest limbs run out sideways from the body's aft end in a gentle arc to x ±700 (z 450 to 620),
+  about 25 m thick, straight in the show's side view (`Pasted image.png`) and level with the body's top.
+- **Legs.** About ten long, thin, curved **spines** splay forward from the body (to z 0 at x ±480) and arch downward,
+  their tips 130 to 180 m below the body: from ahead they hang like a crab's legs round the space under the body.
+- **Weapons and craft.** The slicer beam (TBP: a high-energy beam) fires from the body's **underside front, between the
+  legs** (`Pasted image (2).png`); a jump-point destabiliser; Shadow fighters (6 in B5W, 36 in SotG). No jump points:
+  it shimmers into hyperspace (Q44, `Transitioning to hyperspace.png`).
+- **Subsystems.** One organic being as its core (TBP): the "reactor" and "bridge" are the body; engines: none visible.
+- **Colours (show).** **Black** with a faint shifting purple-blue sheen and a fine scaly pattern; the purple-pink beam.
+
+### Vorlon destroyer (`vorlon_destroyer`, T36)
+
+- **Reference.** The body `Vorlon_Destroyer (missing pedals) - 131m.stl`, mapping `--right=+x --up=+z --aft=-y`,
+  **131 m** (Q49; 0.18 m per file unit). Box 19.5 m across the body. The petals:
+  `Vorlon_Destroyer-Closed_petal_position.stl` and `Vorlon_Destroyer-Open_petal_position.stl`, one petal each, at the
+  body's scale (0.18 m per unit). Show: **the folder `vorlon_heavy_cruiser/`** (named before Q49): 03, 04 (petals
+  open) and Pasted image (2) and (3); TBP gives the Vorlon transport, this shape, 131 m. Organic and seamless, a faint
+  glow (Q46).
+- **Head** (0 to 36 %). A smooth bulb, radius 9.8 m, rounded at the bow with a small ring of spikes on its nose.
+- **Body** (36 to 70 %). Three long **lobes** round the axis (about 6 m across each, at x ±7 and on top), with small fins
+  at 45 %; a narrower core between them.
+- **Tail** (70 to 100 %). The lobes taper into **tendrils**: three long curling tentacles to the stern and a pair of
+  short side ones from a collar at 70 %.
+- **Petals (measured).** Each is a curved shell 56 m long. **Closed**, it curls to a chord of 17.8 m and a depth of 6.9 m:
+  a shell of radius about 9.2 m, which matches the head's 9.8 m, so the closed petals wrap the head from the bow back
+  to about 43 % with their roots (a short hinge stub at the narrow end) aft. **Open**, the petal flattens to 32 m wide
+  and 46 m long and stands about 50 degrees out from the axis, its tip forward: four open petals make a flower about
+  90 m across round the bow (still 04 shows four). Four closed petals at a 130-degree chord overlap at their edges (three
+  would close exactly; still 04 shows four). The petals fit the body: the hinge ring sits where the head meets the
+  lobes, about 43 %, and both states fit a gate easily.
+- **Weapons and craft.** The Vorlon energy beam (T04) from between the petals; no source lists fighters. Opens its own
+  jump points.
+- **Subsystems.** Organic: the "bridge" in the head, the "reactor" in the body's core (50 %), propulsion in the tendrils.
+- **Colours (show).** **Yellow-green mottled with black**, like a leopard's skin; blue glows in the joints; the petals
+  **deep blue mottled with black**.
+
+### Vorlon heavy cruiser (`vorlon_heavy_cruiser`, T60)
+
+- **Reference.** `Vorlon Dreadnought - 1528m.stl` (the file's name is wrong, Q49), mapping `--right=-x --up=+z
+  --aft=+y`, **1 528 m**. Box 461 m wide, 302 m tall: it passes the gate's mouth (ellipse 0.08). Show: **the folder
+  `vorlon_dreadnought/`** (three images) and `vorlon_heavy_cruiser/Pasted image.png` (its body, close). Built on T36's
+  parts (Q46 skin and glow).
+- **Claws** (0 to 55 %). The bow is **four long curved claws** (TBP: the tentacles at the face of Vorlon capital ships
+  channel the main beam): two wide ones curving out to x ±230 and in again to tips at x ±120 (z 0), and two narrower ones
+  above and below (to y ±130), each claw about 30 m thick, tapering to its tip, toothed along its inner edge.
+- **Inner tendrils** (15 to 50 %). Between the claws, a cluster of short tendrils round the beam's focus on the axis.
+- **Body** (50 to 100 %). A long rounded body about 200 m across, with a **collar band** at 60 to 68 % (a smooth ring
+  with red markings in the show's top view), then a swelling **head** (70 to 100 %) about 260 m across, lobed, rounded at
+  the stern, with four rounded **side pods** (from ahead: a round body with four oval patches).
+- **Weapons and craft.** The Vorlon beam from the claws (T04); Vorlon fighters (B5W: 6, and 2 shuttles). Opens its own
+  jump points.
+- **Subsystems.** The beam focus between the claws; the "reactor" in the head; propulsion organic.
+- **Colours (show).** Two finishes in the images: **copper-brown** (01) and **yellow-green mottled** (the top view and 02);
+  T60's option sheet shows both. The collar band grey with red marks.
+
+### Drakh carrier (`drakh_carrier`, T37)
+
+- **Reference.** `Drakh carrier.STL` (a low-poly model, 2 448 triangles), mapping `--right=+x --up=+z --aft=-y`, **3 316 m**
+  (Q49). Box 1 021 m wide, 505 m tall. Show: `drakh_carrier/` (four images; the cruiser shares the shape, TBP).
+  Semi-organic with seams and panels (Q47).
+- **Prongs** (0 to 35 %). The bow is **two long prongs**, one each side (x ±450 at the tips), curving in to join the
+  hull at 35 %; their tips turn inward like pincers.
+- **Fore hull** (10 to 30 %). On the axis between the prongs, a narrow forward hull with a pair of small pods on stalks
+  (x ±200, 13 to 17 %).
+- **Main hull** (30 to 85 %). A long flat hull about 400 m wide and 150 m tall, faceted, with **five long slots** in its
+  roof (50 to 60 %: the hangar openings), a raised dorsal ridge (60 to 75 %) with small domed turrets and sensor masts.
+- **Stern** (85 to 100 %). Two swept **tail fins** curving out and back to x ±400, and a **ventral fin** dropping to
+  y -250 (75 to 85 %).
+- **Weapons and craft (TBP, MD).** Yellow pulse bolts and a blue beam (the cruiser in "War Zone"); fighters and shuttles
+  from **ventral external docking stations** (TBP: the White Stars strafed them) and the hangars: MD lists 10 heavy or
+  40 light raiders and 40 shuttles. **No jump engine** (canon): it uses gates.
+- **Subsystems.** Bridge: the dorsal ridge (65 %). Reactor: the main hull's core (55 %). Hangars: the roof slots and the
+  ventral docking stations. Engines: the stern.
+- **Colours (show).** **Brass and bronze** with a dark brown hexagonal scale pattern, darker in shadow, a few teal-green
+  glowing panels (the dorsal fin in the renders).
+
+### Narn Frazi heavy fighter (`narn_frazi`, T38)
+
+- **Reference.** `Narn_Fighter.stl`, mapping `--right=-x --up=+z --aft=+y`, 17.53 m. Box 8.8 m wide, 3.7 m tall. Show:
+  `narn_frazi/` (two stills).
+- **Shape.** A flat **arrowhead**: a broad delta body, widest (8.8 m) at its trailing corners (75 %), with a slab-sided
+  centre fuselage holding the cockpit; two long **gun barrels** forward from the fuselage's flanks (the bow end), and two
+  swept **vertical fins** on the wing roots canted outward (from ahead a shallow V). Twin engines in the fuselage's stern.
+- **Weapons.** Twin forward guns (T03). Carried by the G'Quan.
+- **Colours (show).** Pale grey to white plating with **orange-red chevrons**, dark red trim; a green-grey variant (02).
+
+### Centauri Sentri medium fighter (`centauri_sentri`, T38)
+
+- **Reference.** `Centari_Sentri_Fighter.stl`, mapping `--right=+y --up=+z --aft=+x`, 22.25 m. Box **36 m wide** (the
+  crescent), 9.5 m tall. Show: `centauri_sentri/` (two stills).
+- **Shape.** A slim **pod fuselage** (about 3 m across, 22 m long) set in front of a thin **crescent wing** whose horns
+  sweep forward to the bow line and whose arc trails to the stern; seen from ahead the crescent droops into an arc. Two
+  small gun pods on the crescent near its root; a dorsal canopy fairing.
+- **Weapons and carrier.** Twin guns. **No carrier in M10** (the Primus has no bays, Q49): placed by scenarios.
+- **Colours (show).** Dark purple-maroon plating with plain faces, top and belly (no gold stripes across them, Q113); the
+  crescent's concave leading edge is an open lattice, gold-bronze frames round regular dark bays.
+
+### Minbari Nial heavy fighter (`minbari_nial`, T39)
+
+- **Reference.** `Minbari Liara fighter.stl` (the file's "Liara" is no known craft; this is the Nial, Q49), mapping
+  `--right=-x --up=+z --aft=+y` (the bow at the petalled bulb, Q113; T39 had `+x +z -y`, fork first), 22.23 m. Box 7.7 m x 7.9 m.
+  Show: `minbari_nial/01.jpg`. Skin: hexagonal grid (Q45).
+- **Shape.** A long, slim hull: a rounded, **petalled bulb at the bow** (where the pilot sits), the body tapering aft into a
+  **forked stern** (two thin blades above and below, two prongs at the sides). Three **fins** at 120 degrees (one up, two down
+  and out), each ending in a small pod; four rails run along the body to the bulb; two long thin needles run forward from the
+  lower pods past the bulb, two spikes reach down and aft under the body.
+- **Weapons.** Fusion cannons in the bow ends of the three rails 120 degrees apart round the bulb (the cockpit window; the lower
+  rail has none; the maintainer, Q113); Minbari stealth (Q13). Carried by the Sharlin (15) and, in TBP, the White Star.
+- **Colours (show).** Iridescent violet to blue-green, glowing at the edges, under the hexagonal grid.
+
+### Drazi Sky Serpent heavy fighter (`drazi_sky_serpent`, T39)
+
+- **Reference.** `Drazi_Sky_serpant_fighter_19m.stl` (19.12 m, Q106), mapping `--right=-x --up=+z --aft=+y`
+  (the bow at the pointed cone, Q112), 19.12 m. Box 13.1 m wide, 4.7 m tall. Show: the maintainer's stills in
+  `references/ship references/drazi_sky_serpent/` (sources in its `SOURCES.md`).
+- **Shape.** A long fuselage (about 4 m across) from a **pointed cone at the bow** (the cockpit, spikes reaching forward) to a
+  round **tail bulb**, a ribbed dorsal spine between them; two gull wings carrying **gun pods** (x ±4.5, y +1.8) as long as half
+  the fuselage, each pod pointed at the front (its gun) and blunt at the tail (twin drive nozzles); a third pod under the tail bulb.
+- **Weapons and carrier.** Pod guns. Launched by the Stormfalcon (1); can ride the Sunhawk's dorsal cradle.
+- **Colours (show, Q111).** A lilac-grey hull (mauve under warm or blast light, grey under neutral light, near black in shadow;
+  built light, T96), the cone and the pods' points
+  rust-red, the pods' tips lit pale pink-white, lit orange ports on the tail bulb. No rings: those are the Drazi capitals' (the
+  Sun-Hawk's banded hull).
+
+### Brakiri Falkosi light interceptor (`brakiri_falkosi`, T40)
+
+- **Reference.** `Brakiri_Falkosi_fighter.STL`, mapping `--right=-x --up=+z --aft=+y`, 15 m (SotG estimate). Box 12.1 m
+  wide, 8.7 m tall. Show: `brakiri_falkosi/01.jpg` (an RPG render).
+- **Shape.** A rounded **cockpit pod** at the bow, a long twin-boom fuselage (two tubes side by side, 15 to 70 %), and at
+  the stern three **wings** in a Y (two up-and-out, one down), the upper pair broad and swept; the fusion engines in the
+  wing roots (SotG: "Flamer", for the engine wakes).
+- **Weapons and carrier.** A light gravitic bolt. **No carrier in M10** (the Avioki has none, Q49): placed by scenarios.
+- **Colours (render).** Olive green with grey panels, as the Avioki.
+
+### Drakh fighter (`drakh_fighter`, T40)
+
+- **Reference.** `Drakh_Fighter.stl`, mapping `--right=-x --up=+z --aft=+y`, 17.8 m (MD's light raider). Box 9.1 m x 8.6 m.
+  Show: `drakh_fighter/` (two stills). Semi-organic with seams (Q47).
+- **Shape.** A pointed **nose pod** (0 to 25 %), a slim body, and from 45 % aft **five long curved blades** at 72 degrees
+  round the axis, swept back and out like a star seen from ahead, their tips past the stern.
+- **Weapons and carrier.** Forward guns; launched by the Drakh carrier.
+- **Colours (show).** **Tiger-striped yellow-gold and black**, teal-green glowing panels and edges.
+
+### Shadow fighter (`shadow_fighter`, T41)
+
+- **Reference.** `Shadow_advanced_fighter.stl`, mapping `--right=+y --up=+z --aft=+x`, 15.3 m. Box 10.9 m wide, 6.3 m
+  tall. Show: `shadow_fighter/` (two stills). Organic and seamless (Q46).
+- **Shape.** A rounded, blunt **head** at the bow; a body that splays aft into long curved **spines** (two long ones
+  outward and back to the stern corners, shorter ones above and below), like a black dart with claws trailing.
+- **Weapons and carrier.** A small slicer-type beam (T04); launched by the battlecrab. Shimmers (Q44).
+- **Colours (show).** Black with a fine scaled texture and a faint purple sheen.
+
+### Shadow scout (`shadow_scout`, T41)
+
+- **Reference.** `Shadow_Scout_fighter_201m.stl`, mapping `--right=+y --up=+z --aft=+x`, 201 m. Box 168 m wide, 120 m
+  tall. Show: `shadow_scout/` (three stills). A small capital ship: the capital framework with the battlecrab's organic
+  parts (Q49). Organic and seamless (Q46).
+- **Shape.** A long armoured **body** (about 80 m across) with a pointed snout forward; along its back a double row of
+  **curved legs** (about eight a side) that arch up and forward over the body like a centipede's, and longer spines
+  trailing below and aft.
+- **Weapons.** A beam (T04); TBP: a scout, jamming. Shimmers (Q44).
+- **Colours (show).** Black, scaled, faint purple sheen.
+
+### Vorlon light fighter (`vorlon_fighter`, T42)
+
+- **Reference.** `Vorlon_Light_Fighter (pedals open).stl`, mapping `--right=+x --up=+z --aft=-y`, 21.92 m. Box 15.9 m x
+  15.9 m with its **four petals open**. Show: `vorlon_fighter/` (two stills). Organic, faint glow (Q46).
+- **Shape.** A small version of the Vorlon destroyer: a bulbous **head** with four **petals** (opened at 45 degrees, each
+  a leaf about 8 m long), a ribbed body of lobes, and trailing **tendrils** to the stern.
+- **Weapons and carrier.** A small Vorlon beam; TBP: Vorlon fighters seem to jump on their own (T04). Launched by the
+  Vorlon heavy cruiser.
+- **Colours (show).** Yellow-green mottled with black, as the Vorlon ships.
+
+### EA Thunderbolt (`ea_thunderbolt`, T50)
+
+- **Reference.** `EA_Thunderbolt_fighter.stl` is turned 42 degrees about file z; `--turn z=42` squares it up (M10-T50:
+  `refview` and `compare` turn the file before the mapping), then mapping `--right=-x --up=+z --aft=+y`, 16.24 m. Box
+  12.0 m wide, 6.3 m tall. Show: `ea_thunderbolt/` (three stills).
+- **Shape.** A long two-seat **fuselage** (0 to 55 %) with the cockpit canopy and nose guns; a centre body (45 to 80 %)
+  with a dorsal fin; **four engine pods** on X-wings (x ±5.2, y ±2.5) from 55 % to 100 %, each with a nozzle cluster at
+  the stern and a swept fin; seen from ahead the pods make an X, as the Starfury's.
+- **Weapons.** Nose guns and pod-mounted cannons (TBP); M11 flies it.
+- **Colours (show).** White and pale grey with black panel lines, EA markings, orange engine glow.
+
+### EA Panama-class transport (`ea_panama`, T51)
+
+- **Reference.** `EA Panama class.STL` (6 100 triangles), mapping `--right=-x --up=+z --aft=+y`, **20 m tall, 121.6 m long**
+  (Q66, T71; Q49's first estimate was 180 m). Box 30 m wide, 20 m tall (45 x 29.6 at 180 m). Show: `ea_panama/` (seven images; TBP's "White Star"
+  type commercial transport). Civilian pipeline (Q49).
+- **Shape.** A long **cargo box** (10 to 88 %, about 40 m wide and 25 m tall) with flat sides and a stepped roof; a narrow
+  **bow spine** with a sensor spike forward of it (0 to 10 %); four cylindrical **tanks** along the box's lower corners
+  (two long ones from 20 to 60 %, two short ones aft); at the stern a crew sphere on the axis and **two engines** (88 to
+  100 %).
+- **Subsystems.** Bridge: the bow spine's root. Engines: the stern pair. Cargo: the box (hatches in its roof).
+- **Colours (show).** Grey and dark grey plating, a lighter roof, small red and white lights; no markings legible.
+- **As measured (M10-T51).** The hull is **lopsided**, not a box: its section is a wedge, 26 m tall on the port side (a
+  round tube along its upper and its lower edge) and thinning to a blunt 4 m edge to starboard, mirrored top to bottom.
+  The bow spine stands on the port side (x -15); the fore body (12 to 24 %) is the same wedge at a smaller size with a
+  tube along its starboard edge. Aft: an octagonal core between two engines (x -11.7 and 11.5) with a flattened tank above
+  and below it, two drums by the port engine and a disc tank on the port side. `tools/procgen/parts/ea_panama.py`.
+- **As built (M10-T51).** The maintainer chose the brown-grey patchwork with a pale roof and dark tanks; unarmed (Q53);
+  `docs/assets-civilian.md`, "`ea_panama` and `ea_construction_tender`".
+
+### EA Explorer class (`ea_explorer`, T52)
+
+- **Reference.** `EA Explorer class.stl`, mapping `--right=-x --up=+z --aft=+y`, 6 103 m. Box 846 m wide, 2 526 m tall with
+  its **antenna mast** (975 m without). Show: `ea_explorer/` (two images). **The bow is the end with the dome and the
+  launch bay** (the maintainer, Q50); T52 checks which end of the STL carries them (still 01 has the spheres at one end and a ring at the other).
+- **Shape.** A long **spine** about 200 m across: at one end a cluster of **spherical tanks** and a big sphere (0 to 10 %),
+  then a long open **lattice truss** (10 to 32 %), a **rotating section** (32 to 45 %: a drum of ribbed rings, about
+  330 m across), modules along a second truss (45 to 75 %), a pair of tall **radiator vanes** standing up and down (75 to
+  80 %) and the long vertical **antenna mast** through the spine at 75 %, and the engine block (90 to 100 %).
+- **Weapons and bays (TBP).** Four turreted pulse cannons, four twin particle beam arrays, two squadrons of Starfuries;
+  huge jump engines (it builds jumpgates). Opens its own points.
+- **Colours (show).** White and pale grey with **yellow-and-black hazard stripes** on big panels, orange accents.
+
+### EA Asimov liner and mining transport (`ea_asimov`, T53; `ea_mining_transport`, T56)
+
+- **Reference.** `EA Asimov liner.stl`, mapping `--right=-x --up=+z --aft=+y`, **600 m**: the sphere is 347 m across
+  (3.47 m per file unit). `EA_Mining_Transport.stl` and `EA_Mining_Transport_doors_open.stl` are the **same hull** (one
+  generator, two variants, Q49), same mapping. Show: `ea_asimov/` (two stills); the still in `ea_mining_transport/`
+  shows a different ship.
+- **Liner.** A big **sphere** (radius 174 m, 18 to 72 %) with a rotating band round its equator; forward of it, on a short
+  neck, a small **command hub** (0 to 13 %) with a docking ring; aft, an engine frame with **four engines** (80 to 100 %)
+  and a dorsal pair of exhaust stacks.
+- **Mining variant and its doors (Q43, measured).** The mining STL is 9.4 file units (32 m at the liner's scale) longer
+  than the liner. **Closed**: 632 m at the liner's scale. **Open**: the sphere parts across its middle and its two halves
+  separate by **24.2 units (84 m)**, the hold between them crossed by posts; 716 m long. Both STLs are one mesh moved
+  (735 760 triangles each), so the doors are two rigid halves on a slide: one moving part, two states for the 90 %
+  compare. Settled (Q50): the mining transport keeps the liner's sphere and scale, **632 m closed** and 716 m open.
+- **Subsystems.** Bridge: the command hub. Reactor: the engine frame's forward end. Engines: the four. Passenger decks
+  or the hold: the sphere.
+- **Colours (show).** White sphere with **green bands** and rows of windows, grey hub and engines.
+
+### EA construction tender (`ea_construction_tender`, T55)
+
+- **Reference.** `EA_construction_tender.stl` (182 000 triangles), mapping `--right=-x --up=+z --aft=+y`, **50 m** (Q49,
+  an estimate; built at **8 m**, Q65, T69: box 11.2 x 3.8 m). Box 70 m wide (the truss), 24 m tall. Show: `ea_construction_tender/WORKPOD2.webp` (work pods at a
+  construction frame). Civilian pipeline (Q49).
+- **Shape.** A boxy **work body** (20 to 75 %, about 15 m across) with a cockpit block forward; four **claw arms** forward
+  (0 to 25 %), two above and two below, each with a two-fingered grab; a **truss crossbar** across the body at 62 to 75 %
+  out to x ±35 with a **thruster pod** at each end; a drum engine aft (75 to 100 %) and two landing legs under the body.
+- **Colours.** EA work-craft yellow-ochre and grey (the work pods in the still), black hazard stripes on the claws.
+- **As measured (M10-T55).** The body is a hexagonal prism with a glazed pyramid nose and a tube along each of its four
+  corners. The two **grab arms** are on the centre line, above and below the nose. The four **claws** hang from ball joints
+  at the shoulders, each **three sickle blades** round its own axis, and the port pair is splayed wider than the starboard
+  pair. The boom is a box lattice with two tanks inside each half; the landing gear has **four feet** and stands 0.95 m to
+  port of the centre line. `tools/procgen/parts/ea_construction_tender.py`.
+- **As built (M10-T55).** The maintainer chose yellow ochre all over with yellow claws striped black; `docs/assets-civilian.md`.
+
+### EA shuttle (`ea_shuttle`, T57)
+
+- **Reference.** `EA Shuttle.stl`, mapping `--right=-x --up=+z --aft=+y`, 18.64 m (built at **38 m**, Q65, T69: box 18.8 x 10.7 m). Box 9.2 m wide, 5.3 m tall. Show:
+  `ea_shuttle/` (three stills). Civilian pipeline; M24 makes it a player ship.
+- **Shape.** A blunt box hull: a sloped, faceted **nose** (0 to 25 %) with the cockpit windows, a long cabin body (25 to
+  85 %) with a row of six side windows each side and angled chines, four small engine bells and RCS blocks aft.
+- **Colours (show).** Light grey and white panels, a **red-orange stripe** and a blue cockpit band, EA markings.
+- **As built (M10-T57).** The maintainer chose a worn darker grey with a green nose band and the number 03 (one of the
+  show's three bands); `docs/assets-civilian.md`, "`ea_shuttle` and `ea_atmo_shuttle`".
+
+### EA atmospheric shuttle (`ea_atmo_shuttle`, T57)
+
+- **Reference.** `EA_Atmospheric_Shuttle.stl`, mapping `--right=-x --up=+z --aft=+y`, 25.59 m (built at **29 m**, Q65, T69: 51.6 m across, 9.6 m tall). Box **45.6 m wide**, 8.6 m
+  tall. Show: `ea_atmo_shuttle/` (two stills).
+- **Shape.** A lifting body: a rounded **nose** and a broad flat fuselage (0 to 75 %), long **swept wings** from 40 % out
+  to the tips (x ±23) at 90 %, three engines and two canted tail fins at the stern.
+- **Colours (show).** Grey and olive with orange-red markings; orange engine glow.
+- **As built (M10-T57).** The maintainer chose the fleet's cool grey with one red band; the tail is a T-tail on a thin
+  fin and each engine carries a forked vane above and below it (`docs/assets-civilian.md`).
+
+### Centauri shuttle (`centauri_shuttle`, T58)
+
+- **Reference.** `Centauri_Shuttle.stl`, mapping `--right=+y --up=+z --aft=+x`, 36 m. Box 52 m wide, 13.5 m tall. Show:
+  `centauri_shuttle/` (three images).
+- **Shape.** A long pointed **nose** and slim fuselage, a broad **delta wing** from 35 % to the stern swept to tips at x
+  ±26, its trailing edge notched; a tall swept **tail fin**; the wing tips droop (from ahead an arc). Engine louvres along
+  the wing roots.
+- **Colours (show).** Purple-maroon with gold detailing and red lights, as the Centauri warships.
+- **As measured (T58).** The STL has no separate tail fin: the tall swept shape in its side view is the upswept wing tip
+  (to y +6.75). One large nozzle (radius 2 m) either side of the keel, a keel pod under the stern, a blister either side of the
+  spine and five louvres either side ahead of the stern. Skin: Q83 (solid purple with darker patches, no panel mosaic).
+
+### Minbari Flyer (`minbari_flyer`, T58)
+
+- **Reference.** `Minbari_Flyer_diplomat_transport_40m.stl`, mapping `--right=+y --up=+z --aft=+x`, **40 m** (Q67; T01 had
+  29.19 m). Box 18.5 m wide, 8.2 m tall. Show: `minbari_flyer/` (two stills, docked). Skin: hexagonal grid (Q45).
+- **Shape.** A smooth, tapered **fuselage** (0 to 75 %) with a forked nose and blade-like strakes along its flanks; at 70
+  to 85 % a **crossbar wing** with an engine **pod** at each tip (x ±6.5), and a pointed tail cone aft (to 100 %).
+- **Colours (show).** Iridescent blue-violet with pale highlights.

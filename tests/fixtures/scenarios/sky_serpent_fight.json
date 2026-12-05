@@ -1,0 +1,18 @@
+{"scenario_id": "sky_serpent_fight", "description": "M10-T39: four Drazi Sky Serpents against four allied Starfuries, 4 km apart, both engaging at will.", "system_id": "local",
+ "anchor": {"place": "babylon5", "at": [5500, -1200, -6000]}, "epoch": 7482671,
+ "player": {"position": [3000, 0, 0], "forward": [-1, 0, 0]},
+ "relations": [{"a": "drazi", "b": "earth_alliance", "relation": "hostile"}],
+ "pools": {"drazi_sky_serpent": 4, "starfury_ally": 4},
+ "wings": [
+   {"name": "ALPHA", "faction": "earth_alliance", "leader": "ALPHA 2", "order": "engage", "formation": "finger_four",
+    "members": [
+      {"type": "starfury_ally", "name": "ALPHA 2", "anchor": "origin", "offset": [0, 0, 2000], "behaviour": {"type": "ai", "profile": "ally_starfury"}},
+      {"type": "starfury_ally", "name": "ALPHA 3", "anchor": "origin", "offset": [-60, 0, 2040], "behaviour": {"type": "ai", "profile": "ally_starfury"}},
+      {"type": "starfury_ally", "name": "ALPHA 4", "anchor": "origin", "offset": [60, 0, 2040], "behaviour": {"type": "ai", "profile": "ally_starfury"}},
+      {"type": "starfury_ally", "name": "ALPHA 5", "anchor": "origin", "offset": [120, 0, 2080], "behaviour": {"type": "ai", "profile": "ally_starfury"}}]},
+   {"name": "STRAKATH", "faction": "drazi", "leader": "STRAKATH 1", "order": "engage", "formation": "finger_four",
+    "members": [
+      {"type": "drazi_sky_serpent", "name": "STRAKATH 1", "anchor": "origin", "offset": [0, 50, -2000], "forward": [0, 0, 1], "behaviour": {"type": "ai", "profile": "drazi_fighter"}},
+      {"type": "drazi_sky_serpent", "name": "STRAKATH 2", "anchor": "origin", "offset": [-60, 50, -2040], "forward": [0, 0, 1], "behaviour": {"type": "ai", "profile": "drazi_fighter"}},
+      {"type": "drazi_sky_serpent", "name": "STRAKATH 3", "anchor": "origin", "offset": [60, 50, -2040], "forward": [0, 0, 1], "behaviour": {"type": "ai", "profile": "drazi_fighter"}},
+      {"type": "drazi_sky_serpent", "name": "STRAKATH 4", "anchor": "origin", "offset": [120, 50, -2080], "forward": [0, 0, 1], "behaviour": {"type": "ai", "profile": "drazi_fighter"}}]}]}

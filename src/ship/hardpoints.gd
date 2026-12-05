@@ -50,7 +50,8 @@ var screens: Dictionary = {}
 ## hemisphere and 10 degrees below the base) and `barrel_m` (float: pivot to barrel tip). Empty when the file has none.
 var turrets: Array[Dictionary] = []
 ## Cargo pod mounts (optional; M5-T16, D59: the Brakiri Bokmai's removable pods), ship frame, in file order: `name` (String),
-## `position` (Vector3: where the pod model's origin sits), `up` and `forward` (unit Vector3s: its frame). Empty when none.
+## `position` (Vector3: where the pod model's origin sits), `up` and `forward` (unit Vector3s: its frame), `slide` (Vector3: the way
+## it comes off its spindle, zero for none) and `slide_m` (float: how far until it is clear of it). Empty when none.
 var cargo_pods: Array[Dictionary] = []
 
 
@@ -214,6 +215,15 @@ func _parse_nav_lights(value: Variant) -> String:
 		if range_m <= 0.0:
 			return "hardpoints nav_lights.%s must be a number above 0" % key
 		out[key] = range_m
+	var corners: Variant = entry.get("corners", [])
+	if not (corners is Array):
+		return "hardpoints nav_lights.corners must be a list of [x, y, z]"
+	var points: Array[Vector3] = []
+	for point: Variant in corners as Array:
+		if not _is_vec3(point):
+			return "hardpoints nav_lights.corners must be a list of [x, y, z]"
+		points.append(_to_vec3(point))
+	out["corners"] = points
 	nav_lights = out
 	return ""
 
@@ -312,6 +322,9 @@ func _parse_cargo_pod(value: Variant) -> String:
 		"up": up,
 		"forward": forward,
 		"transform": Transform3D(Basis(up.cross(-forward), up, -forward), _to_vec3(entry["position"])),
+		# The way the pod comes off its spindle and how far before it is clear of it (M10-T97, Q131: first in, last out).
+		"slide": _vec3_or(entry.get("slide"), Vector3.ZERO),
+		"slide_m": float(entry.get("slide_m", 0.0)),
 	})
 	return ""
 

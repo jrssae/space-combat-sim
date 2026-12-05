@@ -83,7 +83,7 @@ func markers_shown() -> bool:
 	return _markers[0].visible
 
 
-## Brings the markers to the ship's state.
+## Brings the markers, and the lamps painted on the hull, to the ship's state.
 func apply() -> void:
 	if _ship == null:
 		return
@@ -92,6 +92,18 @@ func apply() -> void:
 		marker.visible = lit
 	if instanced and multimesh != null:
 		multimesh.visible_instance_count = -1 if lit else 0
+	apply_hull_lamps(_ship.hull, lit)
+
+
+## Puts a hull's painted lamps (its lamp surfaces, M10-T97) out or back on; windows and engine glow are other surfaces and stay lit.
+## Every dark ship shares one twin material per lamp surface, so the hulls still batch.
+static func apply_hull_lamps(hull: MeshInstance3D, lit: bool) -> void:
+	if hull == null or hull.mesh == null:
+		return
+	for i: int in hull.mesh.get_surface_count():
+		var material: Material = hull.mesh.surface_get_material(i)
+		if MeshAssets.is_lamp_surface(material):
+			hull.set_surface_override_material(i, null if lit else MeshAssets.lamps_dark(material))
 
 
 func _enter_tree() -> void:

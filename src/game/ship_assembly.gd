@@ -65,6 +65,9 @@ static func build(spec: ShipSpec, world: WorldFrame, projectiles_parent: Node3D,
 	var thrusters := ThrusterVisuals.new()
 	thrusters.name = "ThrusterVisuals"
 	thrusters.glow_color = spec.engine_glow_color
+	thrusters.main_plumes = not CapitalPropulsion.is_gravitic(spec)
+	thrusters.main_length_m *= spec.main_plume_scale
+	thrusters.main_radius_m *= spec.main_plume_scale
 	thrusters.own_ship = combatant.is_player
 	thrusters.instanced = ship.lean
 	if ship.lean:
@@ -98,6 +101,10 @@ static func build(spec: ShipSpec, world: WorldFrame, projectiles_parent: Node3D,
 	targetable.role = Targetable.Role.CIVILIAN if combatant.civilian else Targetable.Role.SHIP
 	ship.add_child(targetable)
 	combatant.targetable = targetable
+	# A faction that broadcasts another's transponder (the renegades) is found out by its first hostile shot (M10-T02).
+	targetable.disguise_as(Factions.table().transponder(combatant.faction))
+	if not Factions.table().transponder(combatant.faction).is_empty():
+		cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: Transponder.note_shot(targetable))
 
 	ship.ready.connect(_wire.bind(combatant, projectiles_parent, console_owner), CONNECT_ONE_SHOT)
 	return combatant
@@ -127,7 +134,8 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 		return
 	var muzzles: Array[Node3D] = ship.get_muzzles()
 	if muzzles.is_empty():
-		if combatant.turrets.is_empty():  # a turreted hull without guns (a civilian) fights with its turrets only
+		# A turreted hull without guns (a civilian) fights with its turrets only; the player may fly an unarmed one (M10-T100).
+		if combatant.turrets.is_empty() and not console_owner:
 			push_warning("ShipAssembly: %s has no muzzles; its cannon cannot fire" % ship.spec.asset_id)
 		return
 	combatant.cannon.setup(ship, muzzles, projectiles_parent, ship.spec.weapon, console_owner, combatant.faction)

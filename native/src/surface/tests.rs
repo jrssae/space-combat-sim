@@ -278,6 +278,7 @@ fn the_fire_lane_is_blocked_by_a_friendly_big_hulls_volumes_only() {
     assert!(fire_lane(
         &rows,
         &relations,
+        0,
         &[0],
         Vector3::new(0.0, 0.0, -300.0),
         Vector3::BACK,
@@ -289,6 +290,7 @@ fn the_fire_lane_is_blocked_by_a_friendly_big_hulls_volumes_only() {
     assert!(!fire_lane(
         &rows,
         &relations,
+        0,
         &[0],
         Vector3::new(-300.0, 0.0, 0.0),
         Vector3::RIGHT,
@@ -300,6 +302,7 @@ fn the_fire_lane_is_blocked_by_a_friendly_big_hulls_volumes_only() {
     assert!(fire_lane(
         &rows,
         &relations,
+        0,
         &[0],
         Vector3::new(-300.0, 57.0, 0.0),
         Vector3::RIGHT,
@@ -476,7 +479,7 @@ fn among_the_cobra_arms_a_ship_is_pushed_out_past_their_tips_never_in_toward_the
     use crate::kernels::pilot::avoid;
     use crate::v3::dot;
     let rows = row_with(waist(), Vector3::ZERO, Basis::IDENTITY);
-    let radial = Vector3::new(0.7071, 0.7071, 0.0);
+    let radial = Vector3::new(std::f32::consts::FRAC_1_SQRT_2, std::f32::consts::FRAC_1_SQRT_2, 0.0);
     // Between two arms at every depth of their ring (nearer its floor than its tips too), and in the 6.5 m between the core
     // and the arms' floor where no ship fits: wanting in, at rest or along the axis, the way given is out.
     for r in [193.0_f32, 200.0, 215.0, 235.0] {
@@ -615,4 +618,21 @@ fn a_wish_at_a_face_it_could_not_stop_short_of_is_turned_off_it_early() {
     // The same wish from 2 km out has room: it stands.
     let far = fighter(Vector3::new(-2535.0, 700.0, 365.0), Vector3::new(0.0, 0.0, 120.0));
     assert_eq!(avoid(&rows, &far, &[0], &[], 0, Vector3::new(150.0, 0.0, 0.0)).v_des, Vector3::new(150.0, 0.0, 0.0));
+}
+
+// A capital's sections overlap a little at their cuts (M10-T05); its hit lands on the section the bolt meets first (M10-T08).
+#[test]
+fn a_bolt_across_two_sections_meeting_at_a_cut_names_the_one_it_meets_first() {
+    let mut p = Vec::new();
+    p.extend(packed_box([0.0, 0.0, -51.0], [20.0, 20.0, 52.0])); // the bow, z -103 to 1
+    p.extend(packed_box([0.0, 0.0, 51.0], [20.0, 20.0, 52.0])); // the stern, z -1 to 103
+    let s = from_packed(&p, 0.0);
+    let (_, k) = sweep(&s, [0.0, 0.0, 300.0], [0.0, 0.0, -300.0], 0.5).unwrap();
+    assert_eq!(k, 1, "from astern, the stern first though it is listed second");
+    let (_, k) = sweep(&s, [0.0, 0.0, -300.0], [0.0, 0.0, 300.0], 0.5).unwrap();
+    assert_eq!(k, 0, "from ahead, the bow");
+    let (_, k) = sweep(&s, [100.0, 0.0, 0.5], [-100.0, 0.0, 0.5], 0.0).unwrap();
+    assert_eq!(k, 0, "square on the cut, where both start at once: the earlier listed");
+    let (_, k) = sweep(&s, [100.0, 0.0, 30.0], [-100.0, 0.0, 30.0], 0.0).unwrap();
+    assert_eq!(k, 1, "across the stern alone");
 }

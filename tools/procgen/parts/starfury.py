@@ -42,18 +42,52 @@ def closed_loft(rings: Sequence[np.ndarray], material: Material, cap: Material |
     return outward(loft([np.asarray(r, dtype=float) for r in rings], material, cap_material=cap))
 
 
+def _ear_cap(ring: np.ndarray) -> list[tuple[int, int, int]]:
+    """A flat, concave section's cap as triangles that never overlap: a fan from its centroid folds over the concave part and flickers.
+    An ear that would touch another corner, even on its edge, waits: the slots' floors and the deck's underside lie in one line."""
+    centre = ring.mean(axis=0)
+    normal = np.sum(np.cross(ring - centre, np.roll(ring, -1, axis=0) - centre), axis=0)
+    e1 = unit(ring[0] - centre)
+    flat = np.column_stack([(ring - centre) @ e1, (ring - centre) @ unit(np.cross(normal, e1))])
+
+    def turn(a: int, b: int, c: int) -> float:
+        return float((flat[b, 0] - flat[a, 0]) * (flat[c, 1] - flat[a, 1]) - (flat[b, 1] - flat[a, 1]) * (flat[c, 0] - flat[a, 0]))
+
+    eps = 1e-9 * float(np.ptp(flat, axis=0).max()) ** 2
+    idx, out = list(range(len(ring))), []
+    while len(idx) > 3:
+        for k in range(len(idx)):
+            a, b, c = idx[k - 1], idx[k], idx[(k + 1) % len(idx)]
+            if abs(turn(a, b, c)) <= eps:
+                idx.pop(k)  # a straight corner
+                break
+            if turn(a, b, c) > 0.0 and not any(
+                turn(a, b, p) >= -eps and turn(b, c, p) >= -eps and turn(c, a, p) >= -eps for p in idx if p not in (a, b, c)
+            ):
+                out.append((a, b, c))
+                idx.pop(k)
+                break
+        else:
+            raise ValueError("cap section is not a simple polygon")
+    if abs(turn(*idx)) > eps:
+        out.append((idx[0], idx[1], idx[2]))
+    return out
+
+
 def section_loft(
     rings: Sequence[np.ndarray],
     edge_materials: Sequence[Material],
     cap: Material,
     creases: Sequence[int] | None = None,
     strip_caps: bool = False,
+    ear_caps: bool = False,
 ) -> Mesh:
     """A closed loft through ``rings`` (each ``(n, 3)``, the same ``n``) where edge ``j`` of the
     section (point ``j`` to ``j + 1``) has material ``edge_materials[j]`` and the surface breaks
     into a hard edge along every point index in ``creases`` (all of them when ``None``: flat
     facets). Caps are centroid fans (star-shaped sections) or, with ``strip_caps``, strips
-    across a thickened polyline (``2m`` points, one side out and the other back). Faces wind
+    across a thickened polyline (``2m`` points, one side out and the other back), or with ``ear_caps``
+    clipped ears, for a flat section a centroid fan would fold over itself (M10-T79). Faces wind
     outwards."""
     rings = [np.asarray(r, dtype=float) for r in rings]
     n = len(rings[0])
@@ -91,6 +125,9 @@ def section_loft(
             tris = []
             for i in range(half - 1):
                 tris += [(i, i + 1, n - 2 - i), (i, n - 2 - i, n - 1 - i)]
+        elif ear_caps:
+            pts = ring.copy()
+            tris = _ear_cap(ring)
         else:
             pts = np.concatenate([ring, ring.mean(axis=0, keepdims=True)])
             tris = [(n, j, (j + 1) % n) for j in range(n)]
@@ -463,6 +500,19 @@ def _interp_station(stations: Sequence[PlateStation], x: float) -> PlateStation:
     )
 
 
+BEAM_OVERLAP_M = 0.02  # how far a plate runs on into the beam, so the join shows no crack
+BEAM_TUCK_M = 0.01  # how far inside the beam's faces that run-on lies (M10-T79)
+
+
+def _into_beam(stations: Sequence[PlateStation], xm: float) -> list[PlateStation]:
+    """A plate's last sections where it meets the beam at ``xm``: flush with the beam there, then tucked inside it. Run on at full size,
+    the plate's faces share the beam's planes and flicker."""
+    at = _interp_station(stations, xm)
+    end = _interp_station(stations, xm + BEAM_OVERLAP_M)
+    tuck = PlateStation(end.x, end.y, end.thickness - 2.0 * BEAM_TUCK_M, end.z_le + BEAM_TUCK_M, end.z_te - BEAM_TUCK_M)
+    return [at, tuck]
+
+
 def _beam_ring(d: PlateStation, b: PlateStation, depth: float) -> np.ndarray:
     """The merged section at ``d.x``: the deck's top face, the trailing slot, the brace's
     underside, the leading slot (``(n, 3)``, see ``_beam_materials`` for the edges)."""
@@ -482,8 +532,8 @@ def fury_strut(spec: FuryStrutSpec, style: Style) -> Part:
     primitive along the beam (brace root to tip)."""
     hull, dark, panel = style.material("hull"), style.material("hull_dark"), style.material("hull_panel")
     xm = spec.merge_x
-    inboard = [s for s in spec.deck if s.x < xm] + [_interp_station(spec.deck, xm + 0.02)]
-    brace_in = [s for s in spec.brace if s.x < xm] + [_interp_station(spec.brace, xm + 0.02)]
+    inboard = [s for s in spec.deck if s.x < xm] + _into_beam(spec.deck, xm)
+    brace_in = [s for s in spec.brace if s.x < xm] + _into_beam(spec.brace, xm)
     deck = _plate(inboard, hull, dark)
     brace = _plate(brace_in, hull, dark)
     xs = [xm] + [s.x for s in spec.deck if s.x > xm]
@@ -493,7 +543,7 @@ def fury_strut(spec: FuryStrutSpec, style: Style) -> Part:
     edges = [hull] * (p - 1) + [hull, panel, dark, panel, hull] + [hull] * (p - 1) + [hull, panel, dark, panel, hull]
     creases = [0, 1, p - 2, p - 1, p, p + 1, p + 2, p + 3, p + 4, p + 5, p + 6, 2 * p + 2, 2 * p + 3]
     creases += [2 * p + 4, 2 * p + 5, 2 * p + 6, 2 * p + 7]
-    beam = section_loft(rings, edges, dark, creases=creases)
+    beam = section_loft(rings, edges, dark, creases=creases, ear_caps=True)
     # Hazard bands: faces on top of the deck and the beam, in a band's x span, just behind the leading edge.
     top_meshes = []
     for mesh in (deck, beam):

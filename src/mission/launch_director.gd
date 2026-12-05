@@ -210,6 +210,8 @@ func launch_squadron(wing: String = "", door: int = 0, flights: int = 0) -> Stri
 	var s: Station = station()
 	if s == null:
 		return "no station in this scenario (anchor it on babylon5)"
+	if not s.has_power():
+		return "%s has no power" % Station.DISPLAY_NAME  # a hulk or a wreck launches nothing (M10-T65)
 	var own: Wing = main.wings.player_wing() if main.wings != null else null
 	if own != null and (own.leader != main.combatant):
 		own = null
@@ -244,6 +246,8 @@ func launch_from_bay(bay_name: String, with_wingmen: bool = true) -> String:
 	var s: Station = station()
 	if s == null:
 		return "no station in this scenario (anchor it on babylon5)"
+	if not s.has_power():
+		return "%s has no power" % Station.DISPLAY_NAME  # a hulk or a wreck launches nothing (M10-T65)
 	var bay: Dictionary = s.hardpoints.bay(bay_name)
 	if bay.is_empty():
 		return "no launch bay '%s'" % bay_name
@@ -282,6 +286,8 @@ func launch_wing(wing: String, count: int = WING_SIZE, extra: Array[Combatant] =
 	var s: Station = station()
 	if s == null:
 		return "no station in this scenario"
+	if not s.has_power():
+		return "%s has no power" % Station.DISPLAY_NAME  # a hulk or a wreck launches nothing (M10-T65)
 	if not WINGS.has(wing.to_lower()):
 		return "no wing '%s' (%s)" % [wing, ", ".join(WINGS)]
 	for launch: Dictionary in launches:
@@ -456,6 +462,14 @@ func step_player(delta: float) -> FlightCommand:
 	burn.main_left = profile.burn_throttle
 	burn.main_right = profile.burn_throttle
 	return burn
+
+
+## Where the camera looks while the launch flies the player (M10-T110, `AutopilotLook`): straight out ahead of the ship, a world
+## point; null while it does not hold the ship.
+func autopilot_look_point() -> Variant:
+	if main == null or not is_instance_valid(main.ship) or (not locks_controls() and _burn_left_s <= 0.0):
+		return null
+	return AutopilotLook.ahead_of(main.ship)
 
 
 ## Ends the launch's camera at once, the launch itself going on (the thrusters cutting, M8-T30; M8-T32's abort): the shot on screen
@@ -668,6 +682,8 @@ func _start(wing: String, door: int, ships: Array[Combatant], player_id: String,
 	var s: Station = station()
 	if s == null:
 		return "no station in this scenario (anchor it on babylon5)"
+	if not s.has_power():
+		return "%s has no power" % Station.DISPLAY_NAME  # a hulk or a wreck launches nothing (M10-T65)
 	if profile == null:
 		return "no launch profile (%s)" % LaunchProfile.DEFAULT_PATH
 	for launch: Dictionary in launches:
@@ -742,14 +758,17 @@ func _direct_camera(launch: Dictionary) -> void:
 	var play: int = sequencer.next(seq.time_s, due, shots, released_count(seq), wave_left(seq))
 	if play >= 0:
 		var subject: String = follow_id(launch, String(shots[play].get("follows", "lead")))
-		_play(shots[play]["shot"], subject, shots[play].get("until", &""))
-		_light_fill(shots[play], subject)
-		if review_variant != &"" and shots[play]["variant"] == review_variant:
+		var take: Dictionary = shots[play]
+		if review_variant == &"" or take["variant"] != review_variant:
+			take = _on_a_new_angle(launch, take, subject)
+			sequencer.log[sequencer.log.size() - 1]["variant"] = take["variant"]
+		_play(take["shot"], subject, take.get("until", &""))
+		_light_fill(take, subject)
+		if review_variant != &"" and take["variant"] == review_variant:
 			review_variant = &""
 			_review_holding = true
 			_shots_cut = true  # held to its end for the review sheet
-	if play >= 0:
-		(launch["used"] as Dictionary)[shots[play]["variant"]] = seq.time_s
+		(launch["used"] as Dictionary)[take["variant"]] = seq.time_s
 	elif _shot_ending(launch):
 		_fill(launch)
 
@@ -779,10 +798,27 @@ func _until_reached(launch: Dictionary) -> bool:
 # ago; a hold shot only while its fighter holds. Seeded like the cut.
 func _fill(launch: Dictionary) -> void:
 	var seq: LaunchSequence = launch["seq"]
-	var pool: LaunchProfile = launch.get("pool")
-	var used: Dictionary = launch["used"]
-	if pool == null:
+	if launch.get("pool") == null:
 		return
+	# A cut never lands on nearly the angle on screen (maintainer, 2026-12-03): any choice that keeps it before any that does not.
+	var chosen: Dictionary = _fill_choice(launch, true)
+	if chosen.is_empty():
+		chosen = _fill_choice(launch, false)
+	if chosen.is_empty():
+		return
+	var used: Dictionary = launch["used"]
+	var variant: Dictionary = chosen["variant"]
+	used[variant["id"]] = seq.time_s
+	_play(variant["shot"], chosen["subject"], variant.get("until", &""))
+	_light_fill(variant, chosen["subject"])
+	sequencer.note(seq.time_s, variant["id"], released_count(seq))
+
+
+# The filler `_fill` plays (`{variant, subject}`, {} none), only from takes on a new angle when `fresh_only`.
+func _fill_choice(launch: Dictionary, fresh_only: bool) -> Dictionary:
+	var seq: LaunchSequence = launch["seq"]
+	var pool: LaunchProfile = launch["pool"]
+	var used: Dictionary = launch["used"]
 	var best: Array[Dictionary] = []  # the latest eligible phase's unused variants
 	var oldest: Dictionary = {}
 	var oldest_at: float = INF
@@ -794,6 +830,8 @@ func _fill(launch: Dictionary) -> void:
 		if now < 0 or at > now or (phase["step"] == &"hold" and now != at):
 			continue
 		for variant: Dictionary in phase["variants"]:
+			if fresh_only and not _lands_new(variant["shot"], subject):
+				continue
 			var entry: Dictionary = {"variant": variant, "subject": subject}
 			if not used.has(variant["id"]):
 				if best.is_empty() or best[0]["phase"] == p:
@@ -802,16 +840,43 @@ func _fill(launch: Dictionary) -> void:
 			elif float(used[variant["id"]]) < oldest_at:
 				oldest_at = float(used[variant["id"]])
 				oldest = entry
-	var chosen: Dictionary = oldest
-	if not best.is_empty():
-		chosen = best[mini(int(LaunchCut.unit(int(launch.get("cut_seed", 0)), "fill", used.size()) * best.size()), best.size() - 1)]
-	if chosen.is_empty():
-		return
-	var variant: Dictionary = chosen["variant"]
-	used[variant["id"]] = seq.time_s
-	_play(variant["shot"], chosen["subject"], variant.get("until", &""))
-	_light_fill(variant, chosen["subject"])
-	sequencer.note(seq.time_s, variant["id"], released_count(seq))
+	if best.is_empty():
+		return oldest
+	return best[mini(int(LaunchCut.unit(int(launch.get("cut_seed", 0)), "fill", used.size()) * best.size()), best.size() - 1)]
+
+
+# The cut's shot `take`, or when it would land on nearly the angle on screen (maintainer, 2026-12-03) another variant of its phase
+# that does not, one not yet played in this launch first; `take` when none does.
+func _on_a_new_angle(launch: Dictionary, take: Dictionary, subject: String) -> Dictionary:
+	var pool: LaunchProfile = launch.get("pool")
+	if pool == null or _lands_new(take["shot"], subject):
+		return take
+	var used: Dictionary = launch["used"]
+	var spare: Array[Dictionary] = []
+	for phase: Dictionary in pool.phases:
+		if phase["phase"] != take["phase"]:
+			continue
+		for v: Dictionary in phase["variants"]:
+			if v["id"] != take["variant"] and bool(v["row"]) == bool(take["row"]) and _lands_new(v["shot"], subject):
+				spare.insert(spare.size() if used.has(v["id"]) else 0, v)
+	if spare.is_empty():
+		return take
+	var v: Dictionary = spare[0]
+	return take.merged({"variant": v["id"], "shot": v["shot"], "fill": v["fill"], "subject": v["subject"],
+			"until": v.get("until", &"")}, true)
+
+
+# Whether `shot` would open on a clearly new angle on the shot on screen (`CutAngle`); a cut from the pilot's camera is exempt.
+func _lands_new(shot: CinematicShot, subject: String) -> bool:
+	if main == null or main.camera_rig == null or not main.camera_rig.is_playing_shot():
+		return true
+	var pose: CinematicShot.Pose = shot.pose_at(0.0, _actor_pose_of.bind(subject), _origin_to_local)
+	if pose == null:
+		return true
+	var fighter: Variant = _actor_pose_of("fighter", subject)
+	var filmed: Vector3 = CutAngle.subject_of(pose.transform, pose.look_at, pose.fov,
+			(fighter as Transform3D).origin if fighter is Transform3D else null)
+	return CutAngle.is_new(main.camera_rig.active_camera().global_transform, pose.transform, filmed)
 
 
 func _play(shot: CinematicShot, subject: String, until: StringName = &"") -> void:

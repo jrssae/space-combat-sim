@@ -30,6 +30,9 @@ var stops := PackedFloat64Array()
 var offsets: Array[Vector3] = []
 var grab_s := PackedFloat64Array()
 var out_routes: Array[BotRoute] = []
+## A block on a spindle (the Bokmai's, M10-T97): where along its route each cargo pod waits beside the lane while the block before
+## it is carried off, metres; empty for any other block.
+var wait_s := PackedFloat64Array()
 ## The bay's back wall (station z) and how far a bot sinks into it to be hidden.
 var wall_z: float = 0.0
 var sink_m: float = 5.0

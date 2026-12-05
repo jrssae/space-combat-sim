@@ -27,6 +27,8 @@ const ACTION_LABELS: Dictionary = {
 	&"pitch_down": "Pitch", &"pitch_up": "Pitch", &"yaw_left": "Yaw", &"yaw_right": "Yaw",
 	&"strafe_left": "Strafe", &"strafe_right": "Strafe", &"strafe_down": "Strafe", &"strafe_up": "Strafe",
 	&"roll_left": "Roll", &"roll_right": "Roll",
+	&"roll_left_climb": "Roll left and climb", &"roll_right_climb": "Roll right and climb",
+	&"roll_left_dive": "Roll left and dive", &"roll_right_dive": "Roll right and dive",
 	&"target_next": "Target / target menu", &"target_prev": "Previous target", &"target_ahead": "Target ahead",
 	&"target_cycle": "Target / target menu", &"weapon_next": "Next weapon", &"fire": "Fire",
 	&"toggle_flight_assist": "Flight assist", &"brake": "Brake", &"toggle_camera": "Camera", &"reset_ship": "Reset ship",
@@ -35,7 +37,7 @@ const ACTION_LABELS: Dictionary = {
 	&"wing_attack": "Wing: attack", &"wing_form": "Wing: form on me", &"wing_engage": "Wing: engage", &"wing_cover": "Wing: cover me",
 	&"wing_dock": "Wing: dock for repair",
 	&"wing_form_hold": "Wing: form up, hold fire", &"wing_hold": "Wing: hold position, hold fire",
-	&"toggle_running_lights": "Running lights", &"comms_menu": "Comms menu",
+	&"toggle_running_lights": "Running lights", &"comms_menu": "Comms menu", &"subsystem_next": "Next subsystem",
 }
 
 var _actions: Dictionary = {}  # widget -> Array[StringName], in the order of InputAdapter.ACTIONS
@@ -84,9 +86,10 @@ static func label_of_action(action: StringName) -> String:
 	return String(action).replace("_", " ").capitalize()
 
 
-## The short name of a pad part as printed on the pad ("A", "LT", "D-pad up").
-static func tag_of(widget: StringName) -> String:
-	return _TAGS.get(widget, String(widget))
+## The short name of a pad part as printed on the pad ("A", "LT", "D-pad up"): the active layout's wording (M10-T63), the Xbox
+## 360's when `layout` is left out and none is active.
+static func tag_of(widget: StringName, layout: StringName = PadLayout.active) -> String:
+	return PadLayout.tag(layout, widget, _TAGS.get(widget, String(widget)))
 
 
 ## The pad parts that have something bound, in diagram order.

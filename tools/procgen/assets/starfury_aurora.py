@@ -44,7 +44,7 @@ from typing import Any
 
 import numpy as np
 
-from ..core.chunks import ChunkCut, ChunkSource, chunk_offsets, write_chunks
+from ..core.chunks import ChunkCut, ChunkSource, write_chunks
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
@@ -128,6 +128,30 @@ CHUNK_ORDER = ("cabin",) + tuple(f"arm_{pod}" for pod, _ in POD_SIDES)
 ARM_PARTS = ("pod", "strut", "claw")
 JOINT_FLANK_X = 1.0  # |x| where a strut leaves the fuselage: the arm's joint (M3-T28)
 JOINT_SLAB_M = 0.1  # half thickness of the strut slice the joint is averaged over
+
+# The ship's physics, pinned (M10-T68, maintainer 2026-11-29): the body frame's origin (the offset subtracted from the authored
+# positions), the centre of mass's z, the inertia, and each break-up chunk's centre and joint, as measured off the hull before
+# M10-T79 (the values every recorded battle was flown on). The mesh is no longer measured for them, so a cosmetic edit (T79's
+# cockpit faces and struts moved the samples' centroid 0.6 mm) never moves the collision shapes, hardpoints, muzzles or mass.
+# `test_starfury_aurora` keeps them within millimetres of the hull's own measure; change them only with the ship's physics,
+# and re-record the battles' fixtures then.
+PINNED_OFFSET = (0.0, -0.09556897141823485, -0.5214634907453102)
+PINNED_COM_Z = -0.23521167112836344
+PINNED_INERTIA = (286990.7655121238, 943427.760313847, 961133.3714586722)
+PINNED_CHUNK_OFFSETS = {
+    "cabin": (2.499369777097279e-15, -0.4050795146712997, -2.148622349648229),
+    "arm_ur": (3.9791543617969265, 1.9158335350743763, 0.404511071862347),
+    "arm_lr": (4.022558525813827, -1.809286882862259, 0.4131911809664041),
+    "arm_ul": (-3.9791543617969265, 1.9158335350743763, 0.404511071862347),
+    "arm_ll": (-4.022558525813827, -1.809286882862259, 0.4131911809664041),
+}
+PINNED_JOINTS = {
+    "arm_ur": [0.975, 0.66557, -1.36604],
+    "arm_lr": [1.0, -1.10443, -1.25354],
+    "arm_ul": [-0.975, 0.66557, -1.36604],
+    "arm_ll": [-1.0, -1.10443, -1.25354],
+    "cabin": [0.0, -0.21943, -1.30979],
+}
 
 
 # --- the parametric description --------------------------------------------------------------
@@ -481,12 +505,20 @@ def centre(placed: list[Placed]) -> tuple[list[Placed], np.ndarray]:
     the placements and the offset (Godot frame) that was subtracted from the authored positions
     (``manifest.centroid_offset``). The fuselage hangs low between the arms (chin guns, keel), so
     the centroid sits a little below the arms' centre: the cross is symmetric about its own
-    centre line, ``thrust_axis_y``, not about y = 0."""
+    centre line, ``thrust_axis_y``, not about y = 0. Other fighters centre with it; the Starfury
+    itself is built in ``body_centre``'s pinned frame (M10-T68)."""
     sampled = [p.samples for p in placed if p.samples is not None]
     total = sum(len(s) for s in sampled)
     y_mean = sum(float(s.positions[:, 1].sum()) for s in sampled) / total
     z_mean = sum(float(s.positions[:, 2].sum()) for s in sampled) / total
     offset = np.array([0.0, y_mean, z_mean])
+    return [p.translated(-offset) for p in placed], offset
+
+
+def body_centre(placed: list[Placed]) -> tuple[list[Placed], np.ndarray]:
+    """The Starfury's body frame: ``centre``'s, with the origin pinned at the centroid measured before M10-T79
+    (``PINNED_OFFSET``), so an edit to the mesh never moves the ship's physics."""
+    offset = np.array(PINNED_OFFSET)
     return [p.translated(-offset) for p in placed], offset
 
 
@@ -497,6 +529,20 @@ def chunk_of(part_name: str) -> str:
     if kind in ARM_PARTS and pod in POD_NAMES.values():
         return f"arm_{pod}"
     return "cabin"
+
+
+def measured_inertia(placed: list[Placed]) -> tuple[float, np.ndarray]:
+    """The hull's centre of mass z and inertia as the parts' areas give them, which ``PINNED_COM_Z`` and ``PINNED_INERTIA``
+    stand for: the test keeps them close."""
+    hull_parts = [p.part for p in placed if p.hull]
+    by_name = {p.part.name: p.part for p in placed}
+    axis_y = float(np.mean([by_name[f"pod_{n}"].anchor("center").position[1] for n, _ in POD_SIDES]))
+    com = np.array([0.0, axis_y, mass_centroid(hull_parts)[2]])
+    inertia = np.zeros(3)
+    for part in hull_parts:
+        d = part.area_centroid() - com
+        inertia += part.mass_kg * np.array([d[1] ** 2 + d[2] ** 2, d[0] ** 2 + d[2] ** 2, d[0] ** 2 + d[1] ** 2])
+    return float(com[2]), inertia
 
 
 def chunk_joints(placed: list[Placed]) -> dict[str, list[float]]:
@@ -551,7 +597,7 @@ def _textured(placed: list[Placed], style: Style) -> list[TexturedPart]:
 
 def textured_parts(spec: StarfurySpec, ctx: BuildContext, style: Style = STYLE) -> list[TexturedPart]:
     """The textured mesh's parts of ``spec``, centred as the build centres them (for tests and tools)."""
-    placed, _ = centre(build_parts(spec, style, ctx, DEFAULT_SPACING_M, COCKPIT_SPACING_FACTOR * DEFAULT_SPACING_M))
+    placed, _ = body_centre(build_parts(spec, style, ctx, DEFAULT_SPACING_M, COCKPIT_SPACING_FACTOR * DEFAULT_SPACING_M))
     return _textured(placed, style)
 
 
@@ -670,17 +716,11 @@ def hardpoints(
     hull_mesh = Mesh.concatenate(p.mesh for p in hull_parts)
     lo, hi = hull_mesh.bounds()
 
-    com = mass_centroid(hull_parts)
-    # Trimmed onto the thrust axis by design (ballast), see docs: the pods' centre line.
+    # Trimmed onto the thrust axis by design (ballast), see docs: the pods' centre line. Its z and the inertia are pinned.
     axis_y = float(np.mean([by_name[f"pod_{n}"].anchor("center").position[1] for n, _ in POD_SIDES]))
-    com = np.array([0.0, axis_y, com[2]])
+    com = np.array([0.0, axis_y, PINNED_COM_Z])
     mass = total_mass(hull_parts)
-    inertia = np.zeros(3)
-    for part in hull_parts:
-        d = part.area_centroid() - com
-        inertia += part.mass_kg * np.array(
-            [d[1] ** 2 + d[2] ** 2, d[0] ** 2 + d[2] ** 2, d[0] ** 2 + d[1] ** 2]
-        )
+    inertia = np.array(PINNED_INERTIA)
 
     pods = []
     rcs = []
@@ -720,7 +760,7 @@ def hardpoints(
         for n in ("left", "right")
     ]
     eye = by_name["fuselage"].anchor("eye")
-    joints = chunk_joints(placed)
+    joints = PINNED_JOINTS
     collision = []
     for part in hull_parts:
         for shape in part.collision:
@@ -783,7 +823,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     out_dir = ctx.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    placed, offset = centre(build_parts(spec, style, ctx, spacing, cockpit_spacing))
+    placed, offset = body_centre(build_parts(spec, style, ctx, spacing, cockpit_spacing))
     chunk_sources = build_chunks(placed)
     comments = (f"{ASSET_ID} generator v{GENERATOR_VERSION} seed {ctx.seed}",)
 
@@ -792,7 +832,8 @@ def build(ctx: BuildContext) -> AssetOutputs:
     files: list[Path] = write_obj(out_dir / OBJ_NAME, hull_mesh, ASSET_ID, comments)
     interior = next(p.part.mesh for p in placed if p.part.name == "cockpit_interior")
     files += write_obj(out_dir / COCKPIT_NAME, interior, "cockpit_interior", comments)
-    chunk_files, chunk_entries = write_chunks(out_dir, ASSET_ID, chunk_sources, comments, with_meshes=True)
+    chunk_files, chunk_entries = write_chunks(out_dir, ASSET_ID, chunk_sources, comments, with_meshes=True,
+                                              centroids=PINNED_CHUNK_OFFSETS)
     files += chunk_files
 
     # The textured mesh (M4-T30a): the same parts with a UV atlas and the four maps, the contract M5 builds against. With
@@ -803,7 +844,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     cuts = [
         ChunkCut(name, tuple(p.part.name for p in textured_source if p.hull and chunk_of(p.part.name) == name),
                  tuple(float(v) for v in centroid))
-        for name, centroid in chunk_offsets(chunk_sources).items()
+        for name, centroid in PINNED_CHUNK_OFFSETS.items()
     ]
     textured_paths, mesh_entry = write_textured_mesh(
         out_dir,

@@ -61,15 +61,11 @@ const STATION_RAID_REACH_M: float = 25000.0
 ## A station raid comes out this much farther from the station's centre than a raid from its target, clear of its hull.
 const STATION_STANDOFF_M: float = 5000.0
 const PATROL_CALLSIGNS: Array[String] = ["BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT"]
-const CIVILIAN_CALLSIGNS: Dictionary[StringName, String] = {
-	&"saturn_3_freighter": "SATURN", &"saturn_4_transport": "SATURN", &"saturn_4_tanker": "SATURN",
-	&"saturn_8_transport": "SATURN", &"saturn_8_tanker": "SATURN", &"skylark_transport": "SKYLARK",
-	&"narn_transport": "NARN", &"centauri_brezebel": "BREZEBEL", &"brakiri_bokmai": "BOKMAI",
-}
+## A civilian whose catalogue entry gives no `callsign` calls in under this.
+const CIVILIAN_CALLSIGN: String = "CIVILIAN"
 const RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider"}
 const STATION_RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider", "orders": "attack", "objective": Station.DISPLAY_NAME}
 const ALLY_AI: Dictionary = {"type": "ai", "profile": "ally_starfury", "orders": "engage"}
-const CIVILIAN_AI: Dictionary = {"type": "ai", "profile": "civilian"}
 
 signal event_started(event: EncounterEvent)
 signal ship_released(combatant: Combatant)
@@ -204,6 +200,7 @@ func enable() -> String:
 	if plan == null:
 		plan = EncounterPlan.new(seed_value, float(Settings.get_value(&"encounter_interval_s")), weights)
 		plan.gate_shares = gate_shares
+		plan.civilian_types = traffic_types()
 		plan.station_raid_share = station_raid_share
 		next_due_s = elapsed_s + plan.gap_of(next_index)
 	sync_switches()
@@ -437,8 +434,13 @@ func _free_of(type: StringName, taken: Dictionary) -> int:
 	return int(taken[type]) if taken.has(type) else main.ships.free_count(type)
 
 
+## The civilian hulls this scenario's traffic draws from: the catalogue's pool and the `traffic_only` hulls the pools file lists.
+func traffic_types() -> Array[StringName]:
+	return ShipCatalog.traffic_types(pools)
+
+
 func _free_civilian(wanted: StringName, taken: Dictionary) -> StringName:
-	var types: Array[StringName] = ShipCatalog.CIVILIAN_TYPES
+	var types: Array[StringName] = traffic_types()
 	var start: int = maxi(types.find(wanted), 0)
 	for step: int in types.size():
 		var type: StringName = types[(start + step) % types.size()]
@@ -526,8 +528,8 @@ func _anchor_of(e: EncounterEvent, target: Combatant) -> UniversePos:
 func _place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, anchor_velocity: Vector3,
 		target_name: String, depart_by: Jumpgate = null) -> void:
 	var ships: ShipPool = main.ships
-	var ship_name: String = _name_for(e, type)
-	var behaviour: Dictionary = _behaviour_for(e, target_name)
+	var ship_name: String = _name_for(e, k, type)
+	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
 	var at: UniversePos = anchor.plus_local(e.positions[k])
 	var made: Dictionary = BrainFactory.from_behaviour(behaviour, at, hash([seed_value, e.index, k]))
 	if not bool(made["ok"]):
@@ -562,8 +564,8 @@ func _place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, an
 # One ship of an event that comes out of the gate: taken from its pool once the blue vortex is open, beside the others of its
 # event, flying out along the gate's axis; a raider goes for its target, a patrol or traffic flies on along the axis.
 func _arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: String, gate: Jumpgate) -> void:
-	var ship_name: String = _name_for(e, type)
-	var behaviour: Dictionary = _behaviour_for(e, target_name)
+	var ship_name: String = _name_for(e, k, type)
+	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
 	var offset := Vector3((float(k) - float(e.count() - 1) * 0.5) * GATE_SPREAD_M, 0.0, 0.0)
 	var made: Dictionary = BrainFactory.from_behaviour(behaviour, main.world.to_universe(gate.global_position),
 			hash([seed_value, e.index, k]))
@@ -604,16 +606,22 @@ func _gate_for(_e: EncounterEvent) -> Jumpgate:
 	return gate
 
 
-func _name_for(e: EncounterEvent, type: StringName) -> String:
+func _name_for(e: EncounterEvent, k: int, type: StringName) -> String:
 	match e.kind:
 		&"raid":
 			return main.ships.next_name()
 		&"patrol":
 			return main.ships.next_name(PATROL_CALLSIGNS[e.index % PATROL_CALLSIGNS.size()], 1)
-	return main.ships.next_name(CIVILIAN_CALLSIGNS.get(type, "CIVILIAN"), 1)
+	return main.ships.name_for(type, hash([seed_value, "encounter name", e.index, k]), civilian_callsign(type))
 
 
-func _behaviour_for(e: EncounterEvent, target_name: String) -> Dictionary:
+## The callsign a civilian of `type` with no name list calls in under: its catalogue `callsign` (M10-T61).
+static func civilian_callsign(type: StringName) -> String:
+	var callsign: String = ShipCatalog.entry_text(type, "callsign")
+	return callsign if not callsign.is_empty() else CIVILIAN_CALLSIGN
+
+
+func _behaviour_for(e: EncounterEvent, type: StringName, target_name: String) -> Dictionary:
 	match e.kind:
 		&"raid":
 			if target_name == Station.DISPLAY_NAME:
@@ -623,7 +631,7 @@ func _behaviour_for(e: EncounterEvent, target_name: String) -> Dictionary:
 			return behaviour
 		&"patrol":
 			return ALLY_AI.duplicate()
-	return CIVILIAN_AI.duplicate()
+	return ShipCatalog.civilian_behaviour(type)
 
 
 # A departing ship went through the gate: back to its pool, if it still flies for the encounters.

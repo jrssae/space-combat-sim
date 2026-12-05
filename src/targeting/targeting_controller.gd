@@ -41,6 +41,11 @@ var keeps_candidates: bool = true
 ## broadcasts. Once identified it stays so while it is selected, so a target that opens the range does not lose its name.
 ## Kept for a controller that keeps its candidates (the player's).
 var selection_identified: bool = false
+## The selected capital's subsystem kind (`CapitalSubsystems` key, M10-T18, Q17; by kind since M10-T65, Q60): "" for the whole
+## ship. Cleared whenever the selection changes.
+var subsystem_key: String = ""
+## The part of that kind aimed at now: the nearest one still standing (Q60); "" when none is.
+var subsystem_part: String = ""
 
 var _body: RigidBody3D = null
 # The list was not built since the last refresh (M4-T34, built on read): the next reader builds it.
@@ -79,9 +84,17 @@ func _register_console() -> void:
 		&"selected": {"get": _console_selected, "set": _console_set_selected, "type": TYPE_STRING,
 				"choices": _console_choices, "doc": "Selected target by display name, or none"},
 		&"range_m": {"get": _console_range, "unit": "m", "doc": "Range to the selected target"},
+		&"faction": {"get": _console_faction, "doc": "The selected target's transponder: the faction id it shows, or none"},
+		&"true_faction": {"get": _console_true_faction, "doc": "The selected target's real faction id (a disguised renegade shows another), or none"},
+		&"revealed": {"get": _console_revealed, "type": TYPE_BOOL,
+				"doc": "The selected target's faction broadcasts another's transponder and this ship has already given itself away (M10-T02)"},
 		&"closing_mps": {"get": _console_closing, "unit": "m/s",
 				"doc": "Closing speed of the selected target (positive = closing)"},
 		&"candidates": {"get": _console_candidates, "doc": "Targets in sensor range, nearest first"},
+		&"subsystem": {"get": _console_subsystem, "set": _console_set_subsystem, "type": TYPE_STRING,
+				"doc": "The selected capital's aimed subsystem kind (whole when the whole ship); set a kind, next or whole (Q60)"},
+		&"subsystems": {"get": _console_subsystems,
+				"doc": "The selected capital's subsystem kinds: kind, parts standing, the part aimed at and its state"},
 	}), self)
 
 
@@ -156,6 +169,8 @@ func refresh() -> void:
 ## nose, `target_nearest` toggles between the nearest and the 2nd nearest enemy (M5-T25). All act on candidates gathered
 ## now, so it does not matter whether the caller runs before this node.
 func apply(cmd: CombatCommand) -> void:
+	if cmd != null and cmd.subsystem_next and _has_body():
+		cycle_subsystem()
 	if cmd == null or not (cmd.target_next or cmd.target_prev or cmd.target_ahead or cmd.target_nearest) or not _has_body():
 		return
 	var before: int = system.selected_id()
@@ -181,7 +196,67 @@ func selected_readout() -> TargetReadout:
 	var info: TargetInfo = _live_info(system.selected_id())
 	if info == null:
 		return null
-	return TargetingSystem.compute_readout(info, _ship_position(), _body.linear_velocity, _ship_forward())
+	var readout: TargetReadout = TargetingSystem.compute_readout(info, _ship_position(), _body.linear_velocity, _ship_forward())
+	_note_subsystem(readout)
+	return readout
+
+
+## The selected target as a capital whose subsystems the pilot may pick: identified, and with its damage model; else null.
+func selected_capital() -> CapitalShip:
+	if not system.has_selection() or not selection_identified:
+		return null
+	var marker := instance_from_id(system.selected_id()) as Targetable if is_instance_id_valid(system.selected_id()) else null
+	var cap := marker.get_parent() as CapitalShip if marker != null else null
+	return cap if cap != null and cap.damage != null else null
+
+
+## The subsystem kinds of the selected capital, each aimed at its standing part nearest the player; empty when it is not one (or
+## not identified).
+func subsystem_entries() -> Array[Dictionary]:
+	var cap: CapitalShip = selected_capital()
+	if cap == null or not _has_body():
+		return []
+	return CapitalSubsystems.list(cap.damage, cap.global_transform.affine_inverse() * _ship_position())
+
+
+## Aims at subsystem kind `key` of the selected capital ("" the whole ship). Returns whether the selection holds it.
+func select_subsystem(key: String) -> bool:
+	subsystem_part = ""
+	if key.is_empty():
+		subsystem_key = ""
+		return true
+	if CapitalSubsystems.find(subsystem_entries(), key).is_empty():
+		return false
+	subsystem_key = key
+	return true
+
+
+## The next subsystem kind of the selected capital (the whole ship between the last and the first); `step` -1 goes back.
+func cycle_subsystem(step: int = 1) -> void:
+	var entries: Array[Dictionary] = subsystem_entries()
+	if not entries.is_empty():
+		subsystem_key = CapitalSubsystems.cycled(entries, subsystem_key, step)
+		subsystem_part = ""
+
+
+# Names the picked kind on `readout` and where the guns lead: the part aimed at, on the capital now. A kind with nothing left
+# standing still shows (destroyed) but gives the aim back to the whole ship (Q60). Nothing for an unidentified target, whose
+# parts the pilot cannot tell apart.
+func _note_subsystem(readout: TargetReadout) -> void:
+	if subsystem_key.is_empty():
+		return
+	var cap: CapitalShip = selected_capital()
+	if cap == null:
+		return
+	var entry: Dictionary = CapitalSubsystems.find(subsystem_entries(), subsystem_key)
+	if entry.is_empty():
+		subsystem_key = ""
+		subsystem_part = ""
+		return
+	subsystem_part = entry["part"]
+	readout.subsystem = entry
+	if bool(entry["works"]):
+		readout.aim_offset = cap.global_transform * (entry["point"] as Vector3) - cap.global_position
 
 
 ## Line of sight from the ship to the selected target, World frame, m; zero when nothing is selected. Read live from
@@ -425,7 +500,7 @@ func _nearest_hostile() -> TargetInfo:
 		var targetable := node as Targetable
 		if targetable == null or _body.is_ancestor_of(targetable) or not targetable.is_active():
 			continue
-		var faction: StringName = targetable.faction
+		var faction: StringName = targetable.faction_seen_by(system.own_faction)
 		if not hostile.has(faction):
 			hostile[faction] = Factions.is_hostile(system.own_faction, faction)
 		if not hostile[faction]:
@@ -473,6 +548,8 @@ func _note_identified() -> void:
 
 func _emit_if_changed(before: int) -> void:
 	if system.selected_id() != before:
+		subsystem_key = ""
+		subsystem_part = ""
 		selection_identified = false
 		_note_identified()
 		if _body != null:
@@ -528,9 +605,53 @@ func _console_range() -> Variant:
 	return readout.range_m if readout != null else null
 
 
+func _console_faction() -> Variant:
+	var readout: TargetReadout = selected_readout()
+	return String(readout.faction) if readout != null else "none"
+
+
+func _console_selected_targetable() -> Targetable:
+	var id: int = selected_id()
+	return instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
+
+
+func _console_true_faction() -> Variant:
+	var targetable: Targetable = _console_selected_targetable()
+	return String(targetable.faction) if targetable != null else "none"
+
+
+func _console_revealed() -> Variant:
+	var targetable: Targetable = _console_selected_targetable()
+	return targetable != null and not Factions.table().transponder(targetable.faction).is_empty() and not targetable.is_disguised()
+
+
 func _console_closing() -> Variant:
 	var readout: TargetReadout = selected_readout()
 	return readout.closing_mps if readout != null else null
+
+
+func _console_subsystem() -> String:
+	return subsystem_key if not subsystem_key.is_empty() else "whole"
+
+
+func _console_set_subsystem(value: Variant) -> String:
+	var wanted: String = String(value).strip_edges()
+	if wanted == "next":
+		cycle_subsystem()
+		return "" if selected_capital() != null else "the target is not an identified capital"
+	if wanted == "whole" or wanted == "none":
+		select_subsystem("")
+		return ""
+	return "" if select_subsystem(wanted) else "no subsystem '%s' on the selected capital (targeting.subsystems lists them)" % wanted
+
+
+func _console_subsystems() -> PackedStringArray:
+	var out := PackedStringArray()
+	for entry: Dictionary in subsystem_entries():
+		var part: String = str(entry["part"])
+		out.append("%s %d/%d %s %s" % [entry["key"], int(entry["live"]), int(entry["total"]), part if not part.is_empty() else "none",
+				CapitalSubsystems.state_text(entry)])
+	return out
 
 
 func _console_candidates() -> PackedStringArray:

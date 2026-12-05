@@ -81,6 +81,46 @@ func is_feature(slot: StringName, id: String) -> bool:
 	return bool(_entry(slot, id).get("feature", false))
 
 
+## Whether the take may open its stage (Q137: a take looking along the default autopilot view's line, `"opens": false`, plays
+## only after another take of its stage).
+func opens(slot: StringName, id: String) -> bool:
+	return bool(_entry(slot, id).get("opens", true))
+
+
+## Whether two takes may never follow each other (Q137: near-copies of one angle; either lists the other in its `apart`).
+func apart(slot: StringName, a: String, b: String) -> bool:
+	var of_a: Variant = _entry(slot, a).get("apart", [])
+	var of_b: Variant = _entry(slot, b).get("apart", [])
+	return (of_a is Array and (of_a as Array).has(b)) or (of_b is Array and (of_b as Array).has(a))
+
+
+## The takes of `slot` that may open it.
+func openers(slot: StringName) -> PackedStringArray:
+	var out := PackedStringArray()
+	for id: String in ids(slot):
+		if opens(slot, id):
+			out.append(id)
+	return out
+
+
+## The run-in's opening take (Q137), so jumps open on every legal opener in turn and none twice within a few jumps: from `legal`
+## (the openers that may open now), one still in this round's `bag` and not among the `recent` openings, else one not recent, else
+## any. Seeded per jump by `rng`.
+static func pick_opener(rng: RandomNumberGenerator, legal: PackedStringArray, bag: PackedStringArray,
+		recent: PackedStringArray) -> String:
+	for rule: int in 3:
+		var choices := PackedStringArray()
+		for id: String in legal:
+			if rule < 2 and recent.has(id):
+				continue
+			if rule < 1 and not bag.has(id):
+				continue
+			choices.append(id)
+		if not choices.is_empty():
+			return choices[rng.randi_range(0, choices.size() - 1)]
+	return ""
+
+
 ## The longest the take is held: its own `max_s` when it has one (an insert, M8-T17), never past its kind's limit.
 func max_s(slot: StringName, id: String) -> float:
 	var limit: float = FEATURE_MAX_S if is_feature(slot, id) else TAKE_MAX_S
@@ -106,17 +146,25 @@ static func take_length(start_s: float, end_s: float, longest_s: float) -> float
 
 
 ## The next take for `slot`: one `usable(slot, id) -> bool` passes and the sequence has not `used` yet, never `previous` (the take
-## just before) and never `avoid` (the last jump's opening take) while another is left. `slice` (`BEFORE`, `ENTRY`, `AFTER` or "")
-## says where the take goes: an entry slice wants an entry take, and a take tagged for the entry or for before it waits elsewhere
+## just before) and never `avoid` (the last jump's opening take) while another is left; never a take kept from opening first, never
+## one `apart` from `previous`. `slice` (`BEFORE`, `ENTRY`, `AFTER` or "") says where the take goes: an entry slice wants an entry take, and a take tagged for the entry or for before it waits elsewhere
 ## while others are left. "" when the stage has none.
 func next(rng: RandomNumberGenerator, slot: StringName, used: PackedStringArray, previous: String, avoid: String,
 		usable: Callable, slice: String = "") -> String:
-	var clear := PackedStringArray()
+	# Never broken (Q137): a take kept from opening does not open, near-copies never follow each other.
+	var allowed := PackedStringArray()
 	for id: String in ids(slot):
+		if (used.is_empty() and not opens(slot, id)) or (not previous.is_empty() and apart(slot, id, previous)):
+			continue
+		allowed.append(id)
+	if allowed.is_empty():
+		allowed = ids(slot)
+	var clear := PackedStringArray()
+	for id: String in allowed:
 		if bool(usable.call(slot, id)):
 			clear.append(id)
 	if clear.is_empty():
-		clear = ids(slot)
+		clear = allowed
 	for rule: int in 4:  # the strictest choice first, then one rule fewer each time
 		var choices := PackedStringArray()
 		for id: String in clear:

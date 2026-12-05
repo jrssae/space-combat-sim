@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WeaponSpec" load_steps=3 format=3]
+
+[ext_resource type="Script" uid="uid://bsfm2yga6u8tr" path="res://src/weapons/weapon_spec.gd" id="1_weapon_spec"]
+[ext_resource type="Material" path="res://assets/materials/fighter_bolt_nial.tres" id="2_bolt"]
+
+[resource]
+script = ExtResource("1_weapon_spec")
+muzzle_speed_mps = 1000.0
+shot_interval_s = 0.1
+damage = 14.0
+lifetime_s = 4.0
+hit_radius_m = 0.25
+bolt_material = ExtResource("2_bolt")
+bolt_length_m = 1.5
+bolt_radius_m = 0.05
+bolt_color = Color(0.8, 3.0, 0.45, 1)
+convergence_range_m = 800.0
+capacitor_capacity = 200.0
+capacitor_cost_per_shot = 14.0
+capacitor_recharge_per_s = 46.667
+weapon_id = &"nial_fusion"
+role = &"fighter"
+beam_kind = 1
+beam_on_s = 0.1
+beam_range_m = 1500.0
+beam_width_m = 0.12

@@ -537,3 +537,13 @@ fn a_raised_gun_aims_from_the_trunnion_it_fires_from() {
         assert!(old > 5.0 * r, "{elevation} degrees up: aimed from the base it passes {old:.2} m off");
     }
 }
+
+#[test]
+fn a_mount_bears_only_inside_its_arc_and_range() {
+    let f = level_frame();
+    let min_el = (-10_f64).to_radians();
+    assert!(bears(&f, min_el, 1500.0, Vector3::new(0.0, 50.0, -800.0)), "ahead and above, in range");
+    assert!(!bears(&f, min_el, 1500.0, Vector3::new(0.0, 50.0, -1600.0)), "past the gun's range");
+    assert!(!bears(&f, min_el, 1500.0, Vector3::new(0.0, -400.0, -400.0)), "under the base, out of the arc");
+    assert!(!bears(&f, min_el, 1500.0, f.pivot), "not at its own pivot");
+}

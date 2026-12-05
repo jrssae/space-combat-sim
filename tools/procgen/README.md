@@ -69,15 +69,19 @@ styles/ea_civilian.py the Earth Alliance civilian palette and texture pack; ea_c
                    roles per hull
 parts/centauri.py  the Centauri Brezebel (M5-T15): the elliptic lens hull (bow, arms), engine bay, dorsal fitting,
                    fairings, hooked tip fins and the Centauri turret, each with its burial solid
-parts/skylark.py   the Skylark transport (M5-T13): capsule with nose vanes, bridge and belly fins, spine vane rings,
-                   collar, side tanks, the faceted body with corner fins, dorsal fin, centre engine and the turret's
-                   seat on its ridge, nacelles with pods, ribbed rings, forked claws and their pylons; burial solids and sides
+parts/skylark.py   the Skylark transport (M5-T13; rebuilt in M10-T97): its 174 shells measured off the reference into
+                   parts/skylark_data.json (tools/refview/skylark_measure.py), built as slab stacks, thinned and
+                   charted, grouped into the seam layout's pieces, with hit volumes, burial solids and sides
 styles/centauri.py the Centauri palette (violet, gold, lavender trim) and texture pack (polished paint)
 parts/brakiri.py   the Brakiri Bokmai (M5-T22): bow blade lofted up through measured sections, flank insets, windows,
                    spine, keel web, swept arms and fork struts, posts, engine lofts with cups and domes, fins, spindle;
                    the cargo pod model and the Brakiri turret
 styles/brakiri.py  the Brakiri palette (olive frame, pale pods with their own grid, yellow) and texture pack, BOLT_SRGB,
                    GLOW_SRGB
+parts/narn_transport.py the Narn transport (rebuilt in M10-T97): its 12 shells measured off the reference into
+                   parts/narn_transport_data.json (tools/refview/narn_transport_measure.py), built as slab stacks,
+                   thinned, painted by cuts at T14's edges, grouped into pieces with hit volumes and burial solids;
+                   parts/narn.py keeps the turret
 assets/__init__.py registry: ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]]
 assets/<id>.py     one module per asset, exposing build(ctx)
 tests/             unittest: core, parts, CLI, and every asset
@@ -221,6 +225,23 @@ commands and scores are in docs/assets-civilian.md.
 
 The bench's capital stand-ins: one textured box per class, window rows on the flanks, each a textured mesh with its bounds
 (`core/pieces.py`; manifest `classes`).
+
+## `capital_test_cruiser` and the capital framework
+
+The capital framework's test hull (M10-T05): a 300 m cruiser with one of every part of the capital library
+(`parts/capital*.py`) in a neutral grey (`styles/capital.py`), written by `core/capital.py`: a hull piece and a rotating
+piece with an atlas each, the shared detail tile, damage sections with their chunks and collision, and the capital hardpoints.
+A capital generator is a list of modules, a list of sections and a `CapitalSpec`; docs/assets-capital.md ("Capital
+framework") has the contract. About 35 s at full size.
+
+## `organic_test_hull` and the organic part library
+
+The organic part library's test hull (M10-T06): a 300 m cruiser-class body grown from fields (`core/sdf.py`: lobes, pods and
+limb roots melted together, meshed by `core/isosurface.py`, thinned by `core/decimate.py`), cut into damage sections by
+`core/organic.sectioned`, with limbs swept along paths (`core/sweep.py`, `parts/organic.py`) and petals
+(`parts/organic_petal.py`), wearing a sheen layer (`core/sheen.py`, `styles/organic.py`). Options: `look` (`vorlon`, `shadow`,
+`minbari`, `white_star`, `victory`), `variant` (the look's second colouring on every ship), `cell_m`, `body_triangles`.
+docs/assets-capital.md ("Organic hulls and the sheen layer") has the contract. About 90 s and 7 GB at full size (built alone).
 
 ## `babylon5_station`
 

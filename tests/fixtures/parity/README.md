@@ -81,6 +81,83 @@ kill and the end counts are byte for byte the old recording's (compared against 
 gave the stored digests).
 
 
+**M10-T14's follow-up re-recorded the native entries of every fight with Starfuries in it** (Q76: the Starfury fires both cannons
+together, a pair every 0.25 s from a capacitor of 200 at +50/s, twice M5's bolts; a bolt still does 10). Run as M7-T16's command
+above. What moved (old → new): `weapon_rows_battle` 704, 321, 132, 146, 25, 36 → 1 156, 340, 133, 145, 24, 36; the 100-ship
+battle of `bolt_rows`, `core_state`, `driver_step` and `row_commands` 67 → 119 hits, 1 → 4 kills (thinks 8 239 → 8 242 far rate,
+12 034 → 12 037; the digests new); `flight_parity_fight` 43 → 95 hits over 10 s and 144 → 247 over 30 s, mix attack 20 evade 5 →
+attack 16 evade 9; `brain_tolerance` native hits furball 268, 248, 285 → 485, 537, 457, spread 330, 324, 293 → 568, 561, 515.
+The GDScript entries cannot be flown again with two cannons, so both Q16 files print their hits against them, no longer gate
+them; `brain_tolerance` still gates the mix (within 5 points on every seed) and both gate the native step bit for bit.
+
+**Q79 re-recorded the same native entries**: the Starfury starts in alternating fire (one bolt every 0.125 s, the same bolt rate
+as Q76's linked pairs). Run as M7-T16's command above. What moved (old → new): `weapon_rows_battle` 1 156, 340, 133, 145, 24, 36 →
+1 315, 355, 147, 144, 25, 56; the 100-ship battle 119 → 89 hits, 4 → 3 kills (thinks 8 242 → 8 250 far rate, 12 037 → 12 042);
+`flight_parity_fight` 95 → 98 hits over 10 s and 247 → 371 over 30 s, mix attack 16 evade 9 → attack 18 evade 7;
+`brain_tolerance` native hits furball 485, 537, 457 → 680, 710, 644, spread 568, 561, 515 → 618, 888, 513. Its mix gate against
+the GDScript fight fails on spread seed 1 (evade 5.5 points against the 5 allowed); left for the maintainer, not widened.
+
+**Q80 re-recorded the same native entries**: a bolt hit's reaction counts from the first hit the pilot has not yet answered,
+not the latest (under alternating fire a hit every 0.125 s kept resetting a 0.25 s reaction, so raiders evaded only once a burst
+stopped). Run as M7-T16's command above. What moved (old → new): `weapon_rows_battle` 1 315, 355, 147, 144, 25, 56 → 966, 339,
+127, 138, 24, 36; the 100-ship battle 89 → 93 hits (thinks 8 250 → 8 251 far rate; the player's battle 89 → 88 hits);
+`flight_parity_fight` 98 → 54 hits over 10 s and 371 → 201 over 30 s, mix attack 18 evade 7 → attack 15 evade 10;
+`brain_tolerance` native hits furball 680, 710, 644 → 368, 446, 394, spread 618, 888, 513 → 460, 427, 378. Its mix gate against
+the GDScript fight passes again: worst furball 3.6, 2.2, 0.4 points, spread 1.4, 0.6, 0.3.
+
+**M10-T15 re-recorded `turret_kernel.json`** (the seeded scene's 90 mines are `MineField`s now: they blast with the table's falloff, cause `blast`,
+instead of a flat 200, and the log no longer carries `checked`; `weapon_rows_battle.json` and its counts are unchanged). Recorded from the
+native path with `SCS_RECORD_FIXTURES=1 GUT_SLOW=1 ... -gtest=res://tests/unit/test_turret_kernel.gd`. `mine_kernel.json` is gone with
+its test: the mine kernels' own cargo tests and `test_mine_field` replace it.
+
+**M10-T76 recorded `blast_landing.json` from the GDScript landing** (`BlastResolver._land`, before the native batch), in the real
+main scene (free flight, Babylon 5 in play): a fighter group with low hulls blowing in turn, an Omega with its sections nearly
+spent taking torpedoes and energy-mine blasts and its death blast, Babylon 5's sections and grid, and an Omega dying beside a
+100-mine line with raiders at its far end. Recorded with
+`SCS_RECORD_FIXTURES=1 ... -gselect=test_blast_landing_parity.gd -gunit_test_name=test_blasts_and`; the file's 1-thread and
+`delayed` cases read the same entry. Recorded again from the same GDScript landing (HEAD 1c57fc10's code in a staged copy) when
+the native batch's commit added four probe blasts over the fighter group to time the landing a hull at a time (133 → 137
+blasts, 80 → 140 hits, 126 events); the native batch matches it bit for bit.
+
+**M10-T68 re-recorded `beam_landing.json` and `blast_landing.json` from the native batches** (HEAD's native library built from
+its sources in a staged copy, `--build-native`), when the Omega was rebuilt to the Agamemnon reference: its new hull and
+sections change where the beams and blasts land. Recorded with `SCS_RECORD_FIXTURES=1 GUT_SLOW=1 ...` and
+`-gunit_test_name=test_beam_hits` and `test_blasts_and`, then every case run again against the new entries. What moved
+(old → new): beams 1 171 → 1 171 hits, 19 → 11 damage events; blasts 143 → 142, 140 → 138 hits, 125 → 131 events, the
+same with 1 and 6 threads, delayed and a slow frame.
+
+**M10-T68 re-recorded `beam_landing.json` again** when a capital's brain began aiming at the box round a section's largest
+collision volume instead of the section's own box (the maintainer's fix for the Omega's fuel section, two tanks with a gap
+between): the Omega's beams land elsewhere on the target. Recorded on freshly generated assets (with the Starfury's pinned
+centre of mass), native library built from the staged sources. What moved: 1 171 → 1 171 hits, 11 → 18 damage events.
+`blast_landing.json` is unchanged and passes on the same assets.
+
+**M10-T68 re-recorded `beam_landing.json` and `blast_landing.json` for the Omega's skin pass (Q109)**: the board behind the name
+letter and the plate behind the emblem are left off, and the z-fighting pass moves flush fittings a few centimetres, so beams and
+blasts meet the hull a little differently. Recorded on freshly generated assets, every case run again against the new entries.
+What moved: beams 1 171 → 1 171 hits, 18 → 19 damage events; blasts 142 blasts, 138 hits and 131 events as before, their tick by
+tick record changed.
+
+**M10-T68 re-recorded both again for the bleed-through pass (Q109's v4)**: three pieces buried in other parts are left out, so a
+few beam and blast points meet the hull a little differently; the counts are as before (beams 1 171 hits, 19 events; blasts 142,
+138 hits, 131 events), the tick by tick records changed. Recorded on freshly generated assets, every case run again.
+
+**M10-T68 re-recorded both again for the final flicker pass (2026-12-03)**: the drum rim's strips sat exactly 2 cm from the
+plates under them and fought once imported in single precision, so the Omega's z-fighting pass now keeps 5 mm more
+(`ea_omega.FLICKER_MARGIN_M`) and a few rim faces moved 3 cm. The counts are as before (beams 1 171 hits, 19 events; blasts 142,
+138 hits, 131 events); the end states changed. Recorded on freshly generated assets, every case run again.
+
+**M10-T68 re-recorded both again for the turrets on the model's own seats (2026-12-03)**: the twelve gun houses lost the
+generated turret drawn inside each measured house, so their collision is now the measured house, gun block and platform. Beams
+land as before (1 171 hits) with 17 damage events instead of 19; blasts as before (142 blasts, 138 hits, 131 events); the tick by
+tick records and end states changed. Recorded on freshly generated assets, every case run again.
+
+**M10-T68 re-recorded both again for the drum's lattice (2026-12-03)**: the collar fittings inside the drum's span moved from the
+fixed `magazine` to the arms' `hangar_r` and `hangar_l`, so hits on the drum's fore-face lattice land on the hangars. Counts as
+before (beams 1 171 hits, 17 events; blasts 142, 138 hits, 131 events); the tick by tick records and end states changed.
+Recorded on freshly generated assets, every case run again.
+
+
 **M9-T04 re-recorded** `brain_tolerance`, `pilot_kernels` and `turret_kernel`: the native kernels take their transcendentals from
 the `libm` crate (the same bits on Linux and Windows) instead of the host's libm, so a few results moved in their last bits.
 Run with the M7-T16 command's list plus `res://tests/unit/test_pilot_kernels.gd,res://tests/unit/test_turret_kernel.gd`; only

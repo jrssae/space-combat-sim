@@ -98,7 +98,7 @@ func test_the_probe_fills_every_field_a_check_can_read() -> void:
 	var sample: ControlCheckSample = ControlCheckProbe.sample(main)
 	for field: StringName in ControlCheckSample.FIELDS:
 		assert_true(sample.state.has(field), "%s" % field)
-	assert_eq(sample.state[ControlCheckSample.FIRE_MODE], "alternating")
+	assert_eq(sample.state[ControlCheckSample.FIRE_MODE], "alternating", "the Starfury starts in alternating fire, so the tutorial's linked check is not passed for free (Q79)")
 	assert_eq(sample.state[ControlCheckSample.CAMERA], String(CameraRig.mode_name(main.camera_rig.mode)))
 	main.player_alive = false
 	assert_true(ControlCheckProbe.sample(main).state.is_empty(), "nothing passes on a wreck")
@@ -108,7 +108,7 @@ func test_the_probe_fills_every_field_a_check_can_read() -> void:
 func test_the_hint_follows_a_rebind() -> void:
 	assert_true(_console("checks start assist_off").ok)
 	await _ticks(2)
-	assert_eq(main.mission.hint.buttons, "D-PAD UP / T")
+	assert_eq(main.mission.hint.buttons, "D-PAD UP / R")
 	var edited: ControlProfile = ControlProfile.from_input_map("edit")
 	edited.bindings[InputAdapter.TOGGLE_ASSIST] = ["pad:button:11", "key:F9"]
 	assert_eq(edited.apply_to_input_map(), PackedStringArray())
@@ -123,7 +123,7 @@ func test_the_console_lists_starts_and_passes_checks() -> void:
 	var listed: ConsoleResult = _console("checks list")
 	assert_true(listed.ok)
 	assert_eq(listed.lines.size(), main.mission.api.check_book.ids().size())
-	assert_string_contains(listed.lines[0], "autotrack_off  TAP X / SHIFT / MOUSE 4: SWITCH AUTO-TRACK OFF")
+	assert_string_contains(listed.lines[0], "autotrack_off  TAP X / TAB / MOUSE 4: SWITCH AUTO-TRACK OFF")
 	assert_string_contains(listed.lines[4], "main_pods  LT + RT / W: FIRE BOTH MAIN PODS", "the turns are taught before thrust")
 	assert_string_contains(_console("checks").lines[0], "no check open")
 	assert_false(_console("checks pass").ok, "nothing open")
@@ -132,7 +132,7 @@ func test_the_console_lists_starts_and_passes_checks() -> void:
 	assert_true(_console("checks start roll").ok)
 	assert_false(_console("checks start brake").ok, "one at a time")
 	assert_eq(_console("get checks.current").lines[0], "checks.current = roll")
-	assert_string_contains(_console("checks status").lines[0], "roll: R STICK DIAGONAL / CAPSLOCK or G: ROLL")
+	assert_string_contains(_console("checks status").lines[0], "roll: R STICK DIAGONAL / Q or E or Z or C: ROLL")
 	assert_false(_console("checks pass brake").ok, "another check is open")
 	assert_true(_console("checks pass roll").ok)
 	assert_eq(_console("get checks.active").lines[0], "checks.active = false")

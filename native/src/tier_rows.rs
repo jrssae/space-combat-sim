@@ -57,10 +57,15 @@ impl ScsSimCore {
             ids.push(t.marker_ids[i]);
             positions.push(t.positions[i]);
             velocities.push(t.velocities[i]);
+            // A disguised ship answers with the faction it broadcasts (M10-T02).
+            let shown = self
+                .disguised
+                .get(&t.body_ids[i])
+                .map_or(t.faction_ix[i], |&f| f);
             factions.push(
                 &self
                     .factions
-                    .get(t.faction_ix[i] as usize)
+                    .get(shown as usize)
                     .cloned()
                     .unwrap_or_default(),
             );
@@ -97,8 +102,8 @@ impl ScsSimCore {
         } else {
             DEFAULT_PERIOD
         };
-        // The core's own sync count, so the beat falls the same way in every run of a seeded fight.
-        let clock = self.syncs();
+        // The sim clock's ticks (the sync count without one), so the beat falls the same way in every run of a seeded fight.
+        let clock = self.clock_tick();
         // Gravity from the tick's one sample (D66), for every row at once.
         let pull_started = Instant::now();
         let pulled = frame_rows::residuals(
@@ -110,6 +115,7 @@ impl ScsSimCore {
         self.tier_pulled = if pulled { self.tier_pull.len() as i64 } else { 0 };
         self.tier_pull_us = if pulled { pull_started.elapsed().as_micros() as i64 } else { 0 };
         let rest = self.frame_rest();
+        self.capital_tier_helms();
         self.tier_beats += tier::step(
             &mut self.tier,
             &self.tier_types,
@@ -240,6 +246,8 @@ impl ScsSimCore {
         };
         if self.turrets.civilians.contains(&body_id) {
             self.tier.roles[at] = crate::rows::ROLE_CIVILIAN;  // a civilian stays one in the tier (M5-T16)
+        } else if kind == KIND_CAPITAL && self.surfaces.contains_key(&body_id) {
+            self.tier.roles[at] = crate::rows::ROLE_SURFACE; // its hull stays its surface, so far hits name a section (M10-T85)
         }
         self.tier_name_ids.push(0);
         handle
@@ -315,6 +323,17 @@ impl ScsSimCore {
             self.tier.alpha[i] = Vector3::ZERO;
             self.tier.speed_limit[i] = 0.0;
         }
+        true
+    }
+
+    /// Adds `dv` to body `body_id`'s tier row velocity (M10-T09: a blast's push on a hull flying in the tier). False when it
+    /// is not in the tier.
+    #[func]
+    fn tier_add_velocity(&mut self, body_id: i64, dv: Vector3) -> bool {
+        let Some(i) = self.tier.index_of(body_id) else {
+            return false;
+        };
+        self.tier.velocities[i] += dv;
         true
     }
 

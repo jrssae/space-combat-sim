@@ -7,7 +7,7 @@ use godot::prelude::*;
 
 use crate::bolt_kernels;
 use crate::frame_rows;
-use crate::sim_core::{KIND_BOLT, ScsSimCore, kind_of};
+use crate::sim_core::{KIND_BEAM, KIND_BOLT, ScsSimCore, kind_of};
 
 impl ScsSimCore {
     /// Adds a bolt the core owns and returns its id (negative, never an instance id). `launched` is the core's tick, so
@@ -31,6 +31,28 @@ impl ScsSimCore {
         self.bolts.insert_owned(
             id, position, velocity, faction_ix, shooter, kind, radius, damage, color, look,
             expires_at, self.tick,
+        );
+        id
+    }
+
+    /// Adds a lance the core owns (M10-T58, a fighter's beam pulse) and returns its id: the hit resolver lands it on the
+    /// first hull between `from` and `to` this tick and retires it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_owned_lance(
+        &mut self,
+        from: Vector3,
+        to: Vector3,
+        faction_ix: u32,
+        shooter: i64,
+        radius: f64,
+        damage: f64,
+        color: [f32; 4],
+        expires_at: f64,
+    ) -> i64 {
+        self.next_bolt_id -= 1;
+        let id = self.next_bolt_id;
+        self.bolts.insert_owned_lance(
+            id, from, to, faction_ix, shooter, KIND_BEAM, radius, damage, color, expires_at, self.tick,
         );
         id
     }
@@ -88,6 +110,25 @@ impl ScsSimCore {
             }
         }
         false
+    }
+
+    /// Owned bolt `id` takes `hits` interceptor pulses to shoot down (Q81's toughness; a capital gun's shots take theirs at fire
+    /// time); false when there is none.
+    #[func]
+    fn set_bolt_hits(&mut self, id: i64, hits: i64) -> bool {
+        let b = &mut self.bolts;
+        let Some(i) = (0..b.owned).find(|&i| b.ids[i] == id) else {
+            return false;
+        };
+        b.set_hits_left(i, hits.clamp(1, 255) as u8);
+        true
+    }
+
+    /// The interceptor pulses owned bolt `id` still takes, 0 when there is none or it is spent.
+    #[func]
+    fn bolt_hits(&self, id: i64) -> i64 {
+        let b = &self.bolts;
+        (0..b.owned).find(|&i| b.ids[i] == id && !b.spent[i]).map_or(0, |i| i64::from(b.hits_left_of(i)))
     }
 
     /// `spend_bolt` by the bolt's row in the table (the hit resolver's index).

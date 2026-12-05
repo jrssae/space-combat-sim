@@ -4,7 +4,7 @@ extends Node
 ##
 ## - a **pooled ship**, raider or ally alike: its pose and velocity are read, then it is released to the `ShipPool` in the same
 ##   tick (hidden, not processing, `Targetable` and `Damageable` inactive, so nothing targets or hits it afterwards); an
-##   `Explosion` (radius = its bounding radius) appears under `effects` at its position, drifting with its velocity, and
+##   explosion (radius = its bounding radius, from the `ExplosionPool`) appears at its position, drifting with its velocity, and
 ##   `DebrisPool.burst` breaks it into its asset's chunks (the raider's wings and hump; generic shards for an asset without
 ##   any). A **Starfury** (an ally or the player) dies where it was hit (M3-T28): the killing hit's point picks the cabin or arm
 ##   that leaves first, the explosion starts at that chunk's joint and `DebrisPool.stage_wreck` frees the rest one by one over
@@ -21,13 +21,18 @@ extends Node
 ## the full effects while it is 8 px or more in radius, a reduced explosion (no light, the gas shell only, no debris) down to
 ## 2 px, and below that a point flash in the world's `FarFlashes`, with no node and no particle. A death in the low-attention tier is drawn where its row
 ## flew. A **capital** stand-in's death (`watch_capital`) is drawn the same way; the capital then leaves play (and the tier)
-## and `capital_destroyed` is emitted. A **mine** that goes off (`watch_mines`, M7-T64) is drawn the same way, its fireball as big
+## and `capital_destroyed` is emitted. A **mine** that goes off (`watch_mines`, M7-T64, M10-T15) is drawn the same way, its fireball as big
 ## as its blast; at most `MINE_BLASTS_MAX` of its explosions are alive at once and the rest are far flashes, so a battle's
-## chains stay cheap. Every death's killing hit carries its blast's energy, radius and point (`set_blast`),
-## the data M12's blast damage and hulks start from.
+## chains stay cheap. Every death's killing hit carries its blast's energy, radius and point (`set_blast`).
+##
+## **Death blasts** (M10-T09, D12.6): every death is a falloff blast (`BlastResolver`) sized by the hull's class and what it
+## carries (`BlastTable`): a pooled hull's by its role and cargo, from where its explosion starts; a capital's by the section
+## that blew (its reactor's without one), from that section's centre. It hurts and pushes whatever is near, friend or foe, and
+## a hull it kills blows in turn in the same tick. The far flash reads the same blast's energy.
 ##
 ## Console: `kill [target|all|allies|player]` destroys now, bypassing god mode: the selected pooled ship or capital, every
-## raider, every ally, or the player.
+## raider, every ally, or the player. `blast [source] [ahead_m]` sets off a test blast ahead of the player (its fireball as
+## big as its radius); provider `blasts` (`BlastResolver.stats`).
 
 ## A pooled ship was destroyed (it is already back in the pool): a raider or an allied Starfury.
 signal ship_destroyed(combatant: Combatant, info: HitInfo)
@@ -40,23 +45,24 @@ signal player_destroyed(info: HitInfo)
 ## `RESPAWN_DELAY_S` of sim time passed since the player died.
 signal respawn_due
 ## A capital stand-in was destroyed (it has left play) (M4-T23).
-signal capital_destroyed(capital: CapitalStandin, info: HitInfo)
+signal capital_destroyed(capital: CapitalBody, info: HitInfo)
+## A station was destroyed (M10-T65, Q72): its blast is drawn and set off; the wreck stays. A mission that needs it fails.
+signal station_destroyed(station: Station)
 ## A mine's explosion was drawn as an explosion at `at` (M7-T64): once a tick, so a chain sounds as one blast.
 signal mine_exploded(at: Vector3)
 
 const RESPAWN_DELAY_S: float = 3.0
-## A death's blast (M4-T22): energy per kilogram of the dead hull, J/kg, and its reach in bounding radii (the explosion's
-## light reaches four). Placeholders until M12 sizes a blast by the ship's class and what it carries.
-const BLAST_J_PER_KG: float = 1.0e5
-const BLAST_RADIUS_FACTOR: float = 4.0
 ## DamageZones' X-fighter zones -> the Starfury chunk each one is.
 const ZONE_CHUNKS: Dictionary[int, StringName] = {
 	DamageZones.CABIN: &"cabin", DamageZones.UPPER_LEFT: &"arm_ul", DamageZones.UPPER_RIGHT: &"arm_ur",
 	DamageZones.LOWER_LEFT: &"arm_ll", DamageZones.LOWER_RIGHT: &"arm_lr",
 }
 const KILL_CHOICES: Array[StringName] = [&"target", &"all", &"allies", &"player"]
-## Mine explosions alive at once (M7-T64); past it a mine's blast is a far flash.
+## Mine explosions alive at once (M7-T64); past it a mine's blast is a far flash. Mine explosions carry `MINE_TAG` in the pool.
 const MINE_BLASTS_MAX: int = 12
+const MINE_TAG: int = 1
+## A station's fireball against its blast's reach (M10-T65; to judge in play).
+const STATION_FIREBALL_SHARE: float = 0.25
 
 var world: WorldFrame = null
 var pool: ShipPool = null
@@ -73,9 +79,8 @@ var last_blast_position: Vector3 = Vector3.ZERO
 var mine_blasts := PackedInt32Array([0, 0, 0])
 
 var _watched: Array[Combatant] = []
-var _watched_capitals: Array[CapitalStandin] = []
+var _watched_capitals: Array[CapitalBody] = []
 var _respawn_at_s: float = INF
-var _mine_explosions: Array[Explosion] = []
 var _mine_sound_frame: int = -1
 
 static var _current: DestructionDirector = null
@@ -85,6 +90,25 @@ func _ready() -> void:
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"kill",
 			"Destroy the selected target, every raider, every allied ship or the player now (bypasses god mode)",
 			[ConsoleArg.enum_optional(&"who", KILL_CHOICES, &"target")]), _cmd_kill, self)
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"blast",
+			"Set off a test blast (a row of the blasts' table) ahead of the player: it hurts and pushes what it reaches",
+			[ConsoleArg.enum_optional(&"source", BlastTable.names(), &"fighter_death"),
+			ConsoleArg.float_optional(&"ahead_m", 60.0, 0.0, 20000.0)]), _cmd_blast, self)
+	DebugConsole.registry.register_provider(&"blasts", ConsoleVars.new({
+		&"blasts": {"get": func() -> int: return BlastResolver.blasts, "doc": "Blasts landed (deaths, sections, missiles, tests)"},
+		&"hulls_hurt": {"get": func() -> int: return BlastResolver.hulls_hurt, "doc": "Hulls the blasts hurt"},
+		&"pushed": {"get": func() -> int: return BlastResolver.pushed, "doc": "Hulls the blasts pushed"},
+		&"last": {"get": func() -> String: return "%s at %s: %d reached, %d hurt" % [BlastResolver.last_source,
+				BlastResolver.last_centre, BlastResolver.last_reached, BlastResolver.last_hurt], "doc": "The last blast"},
+		&"last_us": {"get": func() -> int: return BlastResolver.last_us,
+				"doc": "The last landing's cost (a blast and the chain it starts), us"},
+		&"max_us": {"get": func() -> int: return BlastResolver.max_us, "doc": "The costliest landing's, us"},
+		&"mean_us": {"get": func() -> float: return float(BlastResolver.stats()["mean_us"]), "doc": "A blast's mean cost, us"},
+		&"reach_mean_us": {"get": func() -> float: return float(BlastResolver.stats()["reach_mean_us"]),
+				"doc": "Of that, the native core's walk over the hulls, us"},
+		&"native_mean_us": {"get": func() -> float: return float(BlastResolver.stats()["native_mean_us"]),
+				"doc": "Of that, the native batch's whole share, us (M10-T76)"},
+	}), self)
 
 
 func _enter_tree() -> void:
@@ -118,6 +142,8 @@ func setup(p_world: WorldFrame, p_pool: ShipPool, p_debris: DebrisPool, p_effect
 	for combatant: Combatant in pool.all_ships():
 		watch(combatant)
 	watch(player)
+	if world != null:
+		CapitalWrecks.attach(world).director = self  # its console is there before the first break-up
 
 
 ## Reacts to this ship's `destroyed` from now on. Watching a ship twice is harmless.
@@ -136,18 +162,24 @@ func watch_buoy(buoy: NavBuoy) -> void:
 
 
 ## Reacts to this capital's `destroyed` from now on (M4-T23): its blast at its level of detail, then it leaves play.
-func watch_capital(cap: CapitalStandin) -> void:
+func watch_capital(cap: CapitalBody) -> void:
 	if cap == null or cap.damageable == null or _watched_capitals.has(cap):
 		return
 	_watched_capitals.append(cap)
 	cap.damageable.destroyed.connect(_on_capital_destroyed.bind(cap))
 
 
-## Draws every mine of `belt` that goes off from now on (M7-T64). Watching a belt twice is harmless.
-func watch_mines(belt: MineStandin) -> void:
-	if belt == null or belt.detonated.is_connected(_on_mine_detonated):
+## Reacts to this station's death from now on (M10-T65): its blast drawn at its level of detail and set off. Twice is harmless.
+func watch_station(station: Station) -> void:
+	if station != null and not station.station_destroyed.is_connected(_on_station_destroyed):
+		station.station_destroyed.connect(_on_station_destroyed.bind(station))
+
+
+## Draws every mine of `field` that goes off from now on (M7-T64, M10-T15). Watching a field twice is harmless.
+func watch_mines(field: MineField) -> void:
+	if field == null or field.detonated.is_connected(_on_mine_detonated):
 		return
-	belt.detonated.connect(_on_mine_detonated.bind(belt))
+	field.detonated.connect(_on_mine_detonated)
 
 
 ## True while a respawn of the player is pending.
@@ -184,32 +216,43 @@ func _on_destroyed(info: HitInfo, combatant: Combatant) -> void:
 		_respawn_at_s = SimClock.now() + RESPAWN_DELAY_S
 	else:
 		pool.release(combatant)
+	var blast: BlastSpec = BlastTable.hull_death(ship.spec.asset_id if ship.spec != null else "")
 	var level: ExplosionLod.Level = _level_at(radius, xform.origin)
 	if level == ExplosionLod.Level.FULL:
 		_spawn_effects(ship, xform, velocity, spin, radius, hardpoints, staged, first)
 	else:
 		last_blast_position = xform.origin
-		_spawn_far(level, xform.origin, velocity, radius, blast_energy_j(ship.mass))
-	set_blast(info, ship.mass, radius, last_blast_position)
+		_spawn_far(level, xform.origin, velocity, radius, blast.energy_j())
+	set_blast(info, blast, last_blast_position)
 	if combatant == player:
 		player_destroyed.emit(info)
 	else:
 		ship_destroyed.emit(combatant, info)
 		if pool.type_of(combatant) == ShipPool.DEFAULT_TYPE:
 			raider_destroyed.emit(combatant, info)
+	BlastResolver.set_off(blast, last_blast_position, combatant.damageable.faction)
 
 
-func _on_capital_destroyed(info: HitInfo, cap: CapitalStandin) -> void:
+func _on_capital_destroyed(info: HitInfo, cap: CapitalBody) -> void:
 	var xform: Transform3D = cap.global_transform
 	var velocity: Vector3 = cap.linear_velocity
-	if cap.is_tier_parked():
+	var spin: Vector3 = cap.angular_velocity
+	var tiered: bool = cap.is_tier_parked()
+	if tiered:
 		var pose: Array = TierDirector.row_pose(cap)
 		if not pose.is_empty():
 			xform = pose[0]
 			velocity = pose[1]
+			spin = pose[2]
 		var tier: TierDirector = TierDirector.current()
 		if tier != null:
 			tier.forget_capital(cap)
+	var breakup: CapitalBreakup = CapitalBreakup.from_ship(cap as CapitalShip, xform, velocity, spin, info)
+	if breakup != null:
+		cap.leave_play()
+		_break_up(breakup, not tiered, info, cap)
+		return
+	var blast: Array = capital_blast(cap, xform)
 	cap.leave_play()
 	var radius: float = cap.damageable.bounding_radius
 	last_blast_position = xform.origin
@@ -217,29 +260,79 @@ func _on_capital_destroyed(info: HitInfo, cap: CapitalStandin) -> void:
 	if level == ExplosionLod.Level.FULL:
 		_add_explosion(radius, velocity, xform.origin, false)
 	else:
-		_spawn_far(level, xform.origin, velocity, radius, blast_energy_j(cap.mass))
-	set_blast(info, cap.mass, radius, xform.origin)
+		_spawn_far(level, xform.origin, velocity, radius, (blast[0] as BlastSpec).energy_j())
+	set_blast(info, blast[0], blast[1])
 	capital_destroyed.emit(cap, info)
+	BlastResolver.set_off(blast[0], blast[1], cap.faction)
 
 
-func _on_mine_detonated(index: int, belt: MineStandin) -> void:
-	draw_mine_blast(belt.position_of(index))
+# A capital's staged break-up (M10-T11, D12.8): its first section lets go and blows now, the rest follow in `CapitalWrecks`.
+func _break_up(breakup: CapitalBreakup, with_bodies: bool, info: HitInfo, cap: CapitalBody) -> void:
+	var wrecks: CapitalWrecks = CapitalWrecks.attach(world) if world != null and is_instance_valid(world) else null
+	if wrecks == null:
+		return
+	wrecks.director = self
+	# The kill is announced before its blast lands, as every death's is, so its blast's own kills follow it.
+	var spec: BlastSpec = breakup.blast_of(breakup.plan.order[0])
+	last_blast_position = breakup.blast_point(breakup.plan.order[0])
+	set_blast(info, spec, last_blast_position)
+	capital_destroyed.emit(cap, info)
+	wrecks.start(breakup, with_bodies)
 
 
-## A mine's blast at `at` (World frame): drawn at its level of detail like a death, capped so a battle's chains stay cheap.
-## Returns the level it was drawn at.
-func draw_mine_blast(at: Vector3) -> ExplosionLod.Level:
-	var radius: float = MineStandin.BLAST_RADIUS_M / Explosion.FIREBALL_FINAL_SCALE
+## Draws an explosion of `radius` at `at` (World frame) drifting at `velocity` at its level of detail: from the pool near, a
+## reduced one farther, past that a far flash of `energy_j` when `far_flash` (a break-up's blasts, M10-T11), else nothing (its
+## fires). Returns whether anything was drawn.
+func draw_explosion(radius: float, at: Vector3, velocity: Vector3, energy_j: float, far_flash: bool = true) -> bool:
+	if radius <= 0.0:
+		return false
+	var level: ExplosionLod.Level = _level_at(radius, at)
+	if level == ExplosionLod.Level.FAR and not far_flash:
+		return false
+	if level == ExplosionLod.Level.FULL:
+		_add_explosion(radius, velocity, at, false)
+	else:
+		_spawn_far(level, at, velocity, radius, energy_j)
+	return true
+
+
+func _on_station_destroyed(_section: String, station: Station) -> void:
+	if not is_instance_valid(station):
+		return
+	var blast: Array = station.death_blast()
+	var spec: BlastSpec = blast[0]
+	var at: Vector3 = blast[1]
+	var velocity: Vector3 = world.rest_velocity() if world != null and is_instance_valid(world) else Vector3.ZERO
+	var radius: float = STATION_FIREBALL_SHARE * spec.radius_m if spec != null else 500.0  # the reactor's fireball, not the whole blast
+	last_blast_position = at
+	var level: ExplosionLod.Level = _level_at(radius, at)
+	if level == ExplosionLod.Level.FULL:
+		_add_explosion(radius, velocity, at, false)
+	else:
+		_spawn_far(level, at, velocity, radius, spec.energy_j() if spec != null else 0.0)
+	station_destroyed.emit(station)
+	if spec != null:
+		BlastResolver.set_off(spec, at, Factions.EARTH_ALLIANCE)
+
+
+func _on_mine_detonated(_slot: int, kind_index: int, at: Vector3) -> void:
+	draw_mine_blast(at, kind_index)
+
+
+## A mine's blast at `at` (World frame), of mine kind `kind_index` (`MineKinds`): drawn at its level of detail like a death,
+## capped so a battle's chains stay cheap. Returns the level it was drawn at.
+func draw_mine_blast(at: Vector3, kind_index: int = MineKinds.PROX) -> ExplosionLod.Level:
+	var blast: BlastSpec = MineKinds.blast(kind_index)
+	var radius: float = (blast.radius_m if blast != null else 100.0) / ExplosionPool.FIREBALL_FINAL_SCALE
 	var velocity: Vector3 = world.rest_velocity() if world != null and is_instance_valid(world) else Vector3.ZERO
 	var level: ExplosionLod.Level = _level_at(radius, at)
-	if level != ExplosionLod.Level.FAR and _mine_explosions_alive() >= MINE_BLASTS_MAX:
+	var pool: ExplosionPool = ExplosionPool.of(effects)
+	if level != ExplosionLod.Level.FAR and pool != null and pool.live_count(MINE_TAG) >= MINE_BLASTS_MAX:
 		level = ExplosionLod.Level.FAR
 	if level == ExplosionLod.Level.FAR:
-		_spawn_far(level, at, velocity, radius, MineStandin.BLAST_ENERGY_J)
+		_spawn_far(level, at, velocity, radius, blast.energy_j() if blast != null else 0.0)
 	else:
-		var explosion: Explosion = _add_explosion(radius, velocity, at, level == ExplosionLod.Level.REDUCED)
-		if explosion != null:
-			_mine_explosions.append(explosion)
+		_add_explosion(radius, velocity, at, level == ExplosionLod.Level.REDUCED, MINE_TAG)
 		var frame: int = Engine.get_physics_frames()
 		if level == ExplosionLod.Level.FULL and frame != _mine_sound_frame:
 			_mine_sound_frame = frame
@@ -248,14 +341,17 @@ func draw_mine_blast(at: Vector3) -> ExplosionLod.Level:
 	return level
 
 
-# Mine explosions still showing; drops the finished ones.
-func _mine_explosions_alive() -> int:
-	var still: Array[Explosion] = []
-	for explosion: Explosion in _mine_explosions:
-		if is_instance_valid(explosion) and not explosion.is_queued_for_deletion():
-			still.append(explosion)
-	_mine_explosions = still
-	return still.size()
+## A blast that is not a death (a missile's or torpedo's warhead, M10-T11) drawn at `at` (World frame) at its level of detail,
+## its fireball as big as its reach. Returns the level it was drawn at.
+func draw_blast(spec: BlastSpec, at: Vector3) -> ExplosionLod.Level:
+	var radius: float = (spec.radius_m if spec != null else 10.0) / ExplosionPool.FIREBALL_FINAL_SCALE
+	var velocity: Vector3 = world.rest_velocity() if world != null and is_instance_valid(world) else Vector3.ZERO
+	var level: ExplosionLod.Level = _level_at(radius, at)
+	if level == ExplosionLod.Level.FULL:
+		_add_explosion(radius, velocity, at, false)
+	else:
+		_spawn_far(level, at, velocity, radius, spec.energy_j() if spec != null else 0.0)
+	return level
 
 
 # How a death of a hull of `radius` at `at` is drawn: from its fireball's size on the current picture (the full effect with no
@@ -277,15 +373,19 @@ func _spawn_far(level: ExplosionLod.Level, at: Vector3, velocity: Vector3, radiu
 		flashes.add(at, velocity, radius, energy_j)
 
 
-func _add_explosion(radius: float, velocity: Vector3, at: Vector3, reduced: bool) -> Explosion:
+## The world's explosions (`World/Effects/ExplosionPool`, made on first use), or null with no effects node.
+func explosions() -> ExplosionPool:
 	if effects == null or not is_instance_valid(effects):
 		return null
-	var explosion: Explosion = Explosion.create(radius, velocity, reduced)
-	explosion.fx = fx
-	explosion.position = at
-	effects.add_child(explosion)
-	explosion.reset_physics_interpolation()
-	return explosion
+	var pool: ExplosionPool = ExplosionPool.attach(effects)
+	pool.fx = fx
+	return pool
+
+
+# An explosion of `radius` at `at` (World-local) drifting at `velocity`, from the pool. Returns its slot, -1 with no pool.
+func _add_explosion(radius: float, velocity: Vector3, at: Vector3, reduced: bool, tag: int = 0) -> int:
+	var pool: ExplosionPool = explosions()
+	return pool.spawn(radius, velocity, at, reduced, tag) if pool != null else -1
 
 
 func _on_buoy_destroyed(info: HitInfo, buoy: NavBuoy) -> void:
@@ -300,12 +400,7 @@ func _on_buoy_destroyed(info: HitInfo, buoy: NavBuoy) -> void:
 
 
 func _spawn_buoy_effects(xform: Transform3D, radius: float, velocity: Vector3, spin: Vector3, buoy_id: int) -> void:
-	if effects != null and is_instance_valid(effects):
-		var explosion: Explosion = Explosion.create(radius, velocity)
-		explosion.fx = fx
-		explosion.position = xform.origin
-		effects.add_child(explosion)
-		explosion.reset_physics_interpolation()
+	_add_explosion(radius, velocity, xform.origin, false)
 	if debris != null and is_instance_valid(debris):
 		debris.burst(&"nav_buoy", [] as Array[Dictionary], xform, velocity, spin, hash([buoy_id, Engine.get_physics_frames()]))
 
@@ -328,18 +423,34 @@ func _spawn_effects(ship: Ship, xform: Transform3D, velocity: Vector3, spin: Vec
 			debris.burst(StringName(ship.spec.asset_id), pods.debris_entries(), xform, velocity, spin, seed_value + 1, null, false)
 
 
-## A death's blast energy from the hull's mass, J.
-static func blast_energy_j(mass_kg: float) -> float:
-	return maxf(mass_kg, 0.0) * BLAST_J_PER_KG
-
-
-## Writes a death's blast onto its killing hit (M4-T22): energy from the hull's mass, reach from its size, at `at`.
-static func set_blast(info: HitInfo, mass_kg: float, bounding_radius_m: float, at: Vector3) -> void:
-	if info == null:
+## Writes a death's blast onto its killing hit (M4-T22, M10-T09): `blast`'s energy and radius, at `at`.
+static func set_blast(info: HitInfo, blast: BlastSpec, at: Vector3) -> void:
+	if info == null or blast == null:
 		return
-	info.blast_energy_j = blast_energy_j(mass_kg)
-	info.blast_radius_m = maxf(bounding_radius_m, 0.5) * BLAST_RADIUS_FACTOR
+	info.blast_energy_j = blast.energy_j()
+	info.blast_radius_m = blast.radius_m
 	info.blast_point = at
+
+
+## A capital's death blast and its centre (World frame), `[BlastSpec, Vector3]`, with the hull at `xform`: the blast of the
+## section that blew, from that section's centre; without one (a console kill, a stand-in), its first reactor's, else from
+## the hull's centre.
+static func capital_blast(cap: CapitalBody, xform: Transform3D) -> Array:
+	var ship := cap as CapitalShip
+	if ship == null:
+		var cls: StringName = (cap as CapitalStandin).ship_class if cap is CapitalStandin else &""
+		return [BlastTable.capital_death(&"", cls, cap.faction, BlastTable.DEFAULT_KIND), xform.origin]
+	var section: CapitalSection = null
+	if ship.damage != null:
+		section = ship.damage.sections.get(ship.damage.blown)
+		if section == null:
+			for s: CapitalSection in ship.damage.sections.values():
+				if s.kind == CapitalSection.REACTOR:
+					section = s
+					break
+	var kind: String = section.kind if section != null else BlastTable.DEFAULT_KIND
+	var centre: Vector3 = xform * section.box.get_center() if section != null else xform.origin
+	return [BlastTable.capital_death(ship.type_id, ship.capital_class, cap.faction, kind), centre]
 
 
 ## The index in `chunks` of the part the killing hit landed on (`info.point` is World-local, put into the ship's frame by
@@ -356,6 +467,22 @@ static func first_chunk(chunks: Array[Dictionary], info: HitInfo, xform: Transfo
 
 
 # --- console -----------------------------------------------------------------------------------------------------
+
+
+func _cmd_blast(args: Dictionary) -> ConsoleResult:
+	var ship: Ship = player.ship if player != null else null
+	if ship == null or not ship.visible:
+		return ConsoleResult.failure("blast: no player ship")
+	var spec: BlastSpec = BlastTable.spec(StringName(args[&"source"]))
+	if spec == null:
+		return ConsoleResult.failure("blast: no row %s in the table" % args[&"source"])
+	var at: Vector3 = ship.global_position - ship.global_basis.z * float(args[&"ahead_m"])
+	var velocity: Vector3 = world.rest_velocity() if world != null and is_instance_valid(world) else Vector3.ZERO
+	_add_explosion(spec.radius_m / ExplosionPool.FIREBALL_FINAL_SCALE, velocity, at, false)
+	BlastResolver.set_off(spec, at, Factions.NEUTRAL)
+	return ConsoleResult.line("%s %.0f m ahead: d0 %.0f, radius %.0f m; %d reached, %d hurt (%d us)" % [spec.source,
+			float(args[&"ahead_m"]), spec.d0, spec.radius_m, BlastResolver.last_reached, BlastResolver.last_hurt,
+			BlastResolver.last_us])
 
 
 # A selected target that is not a pooled ship (a capital, M4-T23): destroyed through its owner's hull.

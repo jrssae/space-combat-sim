@@ -13,7 +13,7 @@ import math
 from collections.abc import Iterable
 from typing import Any
 
-from ..core.seams import EMPTY, Cut, Feature, Hatch, Hoop, Path, Plates, SeamLayout, every, rings, spokes
+from ..core.seams import EMPTY, Cut, Feature, Hatch, Hexes, Hoop, Path, Plates, SeamLayout, every, rings, spokes
 from . import Part
 
 INF = float("inf")
@@ -115,15 +115,18 @@ def saturn(cylinder_radius: float, dome_depth: float, cylinder_length: float, po
 
 
 def saturn_engine(k: float) -> dict[str, SeamLayout]:
-    """The engine section at scale ``k``, from its collar's front: the collar's ribs and the core tank's girth seams."""
+    """The engine section at scale ``k``, from its collar's front: the measured collar's ribs (its first 2.2 m; M10-T97) and the
+    core tank's girth seams."""
+    collar_end = 2.2 * k
     collar = [
-        Cut(axis=2, at=3.25 * k, level=1, width=1.4),
-        *rings(2, [z * k for z in (1.1, 2.15, 4.35, 5.4)], level=2, depth=-0.8, flat_m=0.12 * k),
-        *spokes(2, (0.0, 0.0, 0.0), range(0, 360, 45), span=(0.5 * k, 6.0 * k), level=2),
-        Plates(level=3, wrap="barrel", axis=2, radius=4.8 * k, around=8, cell=(3.25 * k, 0.0), splits=1, tone=0.07, depth=0.0, dark=0.0, seed=43),
+        Cut(axis=2, at=1.1 * k, level=1, width=1.4, **_zbox(0.0, collar_end)),
+        *rings(2, [z * k for z in (0.55, 1.65)], level=2, depth=-0.8, flat_m=0.12 * k, **_zbox(0.0, collar_end)),
+        *spokes(2, (0.0, 0.0, 0.0), range(0, 360, 45), span=(0.5 * k, 4.6 * k), level=2),
+        Plates(level=3, wrap="barrel", axis=2, radius=4.8 * k, around=8, cell=(1.1 * k, 0.0), splits=1, tone=0.07, depth=0.0, dark=0.0,
+               seed=43, **_zbox(0.0, collar_end)),
     ]
     tank = [Cut(axis=2, at=8.2 * k, level=1), *rings(2, [5.0 * k, 11.4 * k], level=2)]
-    return {"engine_collar": SeamLayout.of(collar), "engine_core_tank": SeamLayout.of(tank)}
+    return {"engine_body": SeamLayout.of(collar), "engine_core_tank": SeamLayout.of(tank)}
 
 
 # --- Earth Alliance: the Skylark ---------------------------------------------------------------------------------------
@@ -266,6 +269,87 @@ def narn() -> dict[str, SeamLayout]:
         "crescent_r": SeamLayout.of(half), "crescent_centre": SeamLayout.of(centre), "box": SeamLayout.of(box),
         "cockpit": SeamLayout.of(small), "tower_r": SeamLayout.of(small), "fin_r": SeamLayout.of(small), "dorsal": SeamLayout.of(small),
     }
+
+
+def frazi(outline: tuple[tuple[float, float], ...], tone: float = 0.07) -> dict[str, SeamLayout]:
+    """The Frazi fighter's parts in its authored frame (the starboard side where a part has two; docs/assets-capital.md, "Frazi"):
+    the Narn construction the transport copied from it, at a fighter's scale. A trim line inside the wing's outline (``(z, x)``
+    along its outer edge), frames across the body square to the axes, panels outlined inside panels, and over all of it small
+    rectangles in slightly varied shades of the paint, with a few narrow bars standing proud. ``tone`` is how far the shades
+    wander."""
+
+    def outline_panel(x: float, z: float, size: tuple[float, float], level: int = 1) -> list[Feature]:
+        return [Hatch(centre=(x, 0.0, z), right=X, up=Z, size=size, corner_m=0.0, sunk=0.0, tone=1.0, facing=side, level=level)
+                for side in (UP, DOWN)]
+
+    def rectangles(seed: int, cell: tuple[float, float] = (1.2, 0.8)) -> list[Feature]:
+        return [
+            *_plating(3, tone, wrap="sides", long_axis=2, cell=cell, splits=2, min_m=0.22, keep=0.25, sheen=0.08, grime=0.06, grime_m=0.06,
+                      depth=0.3, dark=0.3, width=0.7, seed=seed),
+            _hatches((1.0, 0.28), 0.07, seed + 1, wrap="sides", long_axis=2),
+        ]
+
+    def trim(inset: float, level: int, width: float = 1.0) -> list[Feature]:
+        points = tuple((x - inset, 0.0, z) for z, x in outline)
+        return [Path(points=points, facing=side, level=level, width=width) for side in (UP, DOWN)]
+
+    wing: list[Feature] = [
+        *trim(0.45, 1, 1.3), Cut(axis=2, at=5.3, level=1, width=1.3), Cut(axis=2, at=8.9, level=1, width=1.3),
+        *outline_panel(2.75, 7.1, (0.9, 2.2)), *outline_panel(2.85, 11.0, (0.6, 1.4)),
+        *trim(0.8, 2), Cut(axis=2, at=3.0, level=2), Cut(axis=2, at=7.1, level=2), Cut(axis=2, at=11.0, level=2),
+        Cut(axis=0, at=2.3, level=2, **_zbox(5.3, 9.9)), *outline_panel(2.75, 7.1, (0.45, 1.3), 2),
+        *rectangles(171),
+    ]
+    body: list[Feature] = [
+        Cut(axis=2, at=8.9, level=1, width=1.3), Cut(axis=0, at=0.9, level=1), Cut(axis=0, at=-0.9, level=1),
+        *outline_panel(0.0, 7.6, (1.2, 2.2)), *rings(2, [6.4, 7.6], level=2), *outline_panel(0.0, 7.6, (0.6, 1.3), 2),
+        *rectangles(173),
+    ]
+    small = rectangles(177, (0.8, 0.5))
+    return {"wing_r": SeamLayout.of(wing), "body": SeamLayout.of(body), "cockpit": SeamLayout.of(small), "housing_r": SeamLayout.of(small),
+            "engine_r": SeamLayout.of(small), "spine": SeamLayout.of(small), "fin_r": SeamLayout.of(small), "tank_r": SeamLayout.of(small)}
+
+
+def sentri(centre_z: float, rib_angles_deg: Iterable[float], tone: float = 0.06) -> dict[str, SeamLayout]:
+    """The Sentri fighter's parts in its authored frame (the starboard side where a part has two; docs/assets-capital.md,
+    "Sentri"): the Centauri fighters' plating in strips across the crescent, broken by ribs standing proud that fan out from the
+    crescent's centre (``(0, centre_z)`` in x and z) at ``rib_angles_deg`` (from aft towards starboard), unpainted on the faces and
+    the gold posts of the leading edge's lattice (Q113); the pod in long plates fore and aft."""
+    ribs = [*spokes(1, (0.0, 0.0, centre_z), rib_angles_deg, level=1, depth=-0.6, width=1.6, flat_m=0.05)]
+    strips = [*_plating(2, tone, wrap="sides", long_axis=0, cell=(2.4, 1.6), splits=2, min_m=0.5, keep=0.35, sheen=0.12, grime=0.03,
+                        grime_m=0.1, seed=181)]
+    crescent = SeamLayout.of([*ribs, *strips])
+    deck = SeamLayout.of([*ribs, *strips, Cut(axis=2, at=17.0, level=1, facing=DOWN)])
+    pod = [Cut(axis=2, at=12.6, level=1, width=1.3), *rings(2, [15.5, 18.5], level=2),
+           *_plating(2, tone, wrap="sides", long_axis=2, cell=(2.0, 1.0), splits=2, min_m=0.4, keep=0.3, sheen=0.12, seed=183)]
+    small = [*_plating(2, tone, wrap="sides", long_axis=2, cell=(1.0, 0.6), splits=1, min_m=0.3, keep=0.4, sheen=0.1, seed=187)]
+    return {"deck": deck, "wing_r": crescent, "horn_r": crescent, "pod": SeamLayout.of(pod), "fairing_r": SeamLayout.of(small),
+            "tray": SeamLayout.of(small), "wall_r": SeamLayout.of(small)}
+
+
+# --- Minbari: the hexagonal grid (Q45) ------------------------------------------------------------------------------------
+def hex_skin(cell_m: float, tone: float, seed: int, sheen: float = 0.04, dark: float = 0.6) -> SeamLayout:
+    """The Minbari's and the Interstellar Alliance's skin (Q45), as the Flyer wears it: regular hexagons ``cell_m`` across, each a
+    shade of its own in both texture sets, their seams faint and drawn only in the full one."""
+    return SeamLayout.of([Hexes(level=1, cell_m=cell_m, tone=tone, sheen=sheen, depth=0.0, dark=0.0, seed=seed),
+                          Hexes(level=2, cell_m=cell_m, tone=0.0, sheen=0.0, dark=dark, seed=seed)])
+
+
+def nial(parts: Iterable[str], cell_m: float, tone: float) -> dict[str, SeamLayout]:
+    """The Nial fighter's parts (docs/assets-fighters.md, "Nial"): the hexagonal grid on every hull part, one seed for the
+    whole hull so the cells run on across the joins."""
+    skin = hex_skin(cell_m, tone, 911)
+    return {name: skin for name in parts}
+
+
+# --- Drazi --------------------------------------------------------------------------------------------------------------
+def sky_serpent(parts: Iterable[str], tone: float = 0.045) -> dict[str, SeamLayout]:
+    """The Sky Serpent fighter's parts (docs/assets-fighters.md, "Sky Serpent"): long plates fore and aft on the fuselage and the
+    pods, as the stills' panelling runs, smaller ones on the wings, fins and pylon."""
+    long = SeamLayout.of([*_plating(2, tone, wrap="sides", long_axis=2, cell=(2.2, 0.9), splits=2, min_m=0.4, keep=0.3, sheen=0.1,
+                                    grime=0.04, grime_m=0.1, seed=191)])
+    small = SeamLayout.of([*_plating(2, tone, wrap="sides", long_axis=2, cell=(1.2, 0.7), splits=1, min_m=0.3, keep=0.4, sheen=0.1, seed=193)])
+    return {name: (long if name == "body" or name.startswith("pod") else small) for name in parts}
 
 
 # --- Centauri -----------------------------------------------------------------------------------------------------------
@@ -431,6 +515,60 @@ def starfury() -> dict[str, SeamLayout]:
             "pod": SeamLayout.of(pod), "fuselage": SeamLayout.of(fuselage), "claw": SeamLayout.of(claw)}
 
 
+# --- Earthforce: the Thunderbolt (M10-T50) --------------------------------------------------------------------------------
+def thunderbolt(tone: float = 0.06) -> dict[str, SeamLayout]:
+    """The Thunderbolt's parts (docs/assets-starfury.md, "Thunderbolt"): fuselage, canopy, chin, deck, wings and trunk in the
+    authored frame (the nose at z = 0, the starboard side where a part has two), pod and tail in the pod's frame. Long plates
+    along the fuselage, framed panels on the wings, two hatches on each pod's top and flank as the reference has them.
+    ``tone`` is how far the paint's value wanders from plate to plate."""
+
+    def plates(seed: int, cell: tuple[float, float], **kw: object) -> Plates:
+        return Plates(level=3, cell=cell, splits=2, min_m=0.22, keep=0.3, tone=tone, sheen=0.08, grime=0.09, grime_m=0.035, depth=0.5,
+                      dark=0.45, width=0.8, seed=seed, **kw)
+
+    fuselage: list[Feature] = [
+        *rings(2, [1.9, 5.1, 7.0], level=1, width=1.3),
+        *rings(2, [1.2, 2.8, 3.7, 4.4, 6.0, 8.0, 9.4], level=2), Cut(axis=1, at=-0.75, level=2),
+        *[Hatch(centre=(0.0, -0.45, z), right=Z, up=Y, size=(0.6, 0.3), corner_m=0.04, facing=side, min_dot=0.5, level=2)
+          for side in (OUT, IN) for z in (4.6, 6.4)],
+        plates(151, (1.1, 0.6), wrap="sides", long_axis=2),
+    ]
+    canopy: list[Feature] = [
+        Cut(axis=2, at=1.2, level=1, width=1.3), Cut(axis=2, at=6.3, level=2),
+        Hatch(centre=(0.0, 0.0, 5.8), right=X, up=Z, size=(0.36, 0.75), corner_m=0.04, sunk=0.8, tone=0.8, facing=UP, level=2),
+    ]
+    chin: list[Feature] = [
+        *rings(2, [2.3], level=1, width=1.3), *rings(2, [1.6, 3.0, 3.6], level=2), Cut(axis=1, at=-1.0, level=2),
+        plates(153, (0.9, 0.45), wrap="sides", long_axis=2),
+    ]
+    edge = ((1.0, 0.0, 6.75), (1.4, 0.0, 7.55), (1.8, 0.0, 8.4), (2.6, 0.0, 9.93), (3.25, 0.0, 10.9), (3.85, 0.0, 10.92), (4.4, 0.0, 9.5))
+    wing: list[Feature] = [
+        Cut(axis=0, at=1.8, level=1, width=1.3), Cut(axis=0, at=3.25, level=1, width=1.3), Cut(axis=2, at=8.5, level=1, width=1.3),
+        *[Path(points=edge, facing=side, level=1, width=1.2) for side in (UP, DOWN)],
+        Cut(axis=0, at=0.5, level=2), Cut(axis=0, at=2.5, level=2), Cut(axis=0, at=4.1, level=2), Cut(axis=2, at=10.2, level=2),
+        Cut(axis=2, at=11.4, level=2),
+        *[Hatch(centre=(x, 0.0, z), right=X, up=Z, size=size, corner_m=0.04, sunk=0.8, tone=0.8, facing=UP, level=2)
+          for x, z, size in ((0.9, 8.0, (0.22, 0.3)), (1.0, 9.9, (0.5, 0.7)), (2.3, 10.9, (0.45, 0.6)), (4.2, 11.3, (0.3, 0.6)))],
+        *[Hatch(centre=(x, 0.0, z), right=X, up=Z, size=size, corner_m=0.04, facing=DOWN, level=2)
+          for x, z, size in ((1.0, 9.6, (0.5, 0.9)), (2.6, 11.1, (0.4, 0.6)))],
+        plates(157, (1.0, 0.8), wrap="planar", right=X, up=Z),
+    ]
+    trunk: list[Feature] = [*rings(2, [9.6, 11.41], level=2), plates(159, (0.8, 0.5), wrap="sides", long_axis=2)]
+    # The pod, its faces flat: the collar and the engine's shaft are geometry, the courses and the hatches drawn.
+    pod: list[Feature] = [
+        *rings(2, [9.0, 10.6], level=1, width=1.3), *rings(2, [7.6, 9.9, 11.55], level=2),
+        *[Hatch(centre=(0.0, 0.0, z), right=X, up=Z, size=(0.36, 0.36), corner_m=0.03, sunk=1.0, tone=0.7, facing=UP, min_dot=0.6, level=2)
+          for z in (11.15, 11.85)],
+        *[Hatch(centre=(0.0, 0.2, z), right=Z, up=Y, size=(0.34, 0.3), corner_m=0.03, sunk=1.0, tone=0.7, facing=side, min_dot=0.7, level=2)
+          for z in (11.2, 11.95) for side in (OUT,)],
+        Hatch(centre=(0.0, 0.0, 7.75), right=X, up=Z, size=(0.4, 0.5), corner_m=0.04, sunk=0.8, tone=0.75, facing=UP, min_dot=0.6, level=2),
+        plates(161, (0.9, 0.45), wrap="sides", long_axis=2),
+    ]
+    tail: list[Feature] = [*rings(2, every(13.3, 16.0, 0.3), level=2, depth=-0.6, flat_m=0.012, lo=(-INF, -INF, 13.0))]
+    return {"fuselage": SeamLayout.of(fuselage), "canopy": SeamLayout.of(canopy), "chin": SeamLayout.of(chin), "deck": SeamLayout.of(wing),
+            "wing": SeamLayout.of(wing), "trunk": SeamLayout.of(trunk), "pod": SeamLayout.of(pod), "tail": SeamLayout.of(tail)}
+
+
 # --- Raiders: the Delta-V fighter (M7-T15) ------------------------------------------------------------------------------
 RAIDER_EDGE_M = 0.55  # the edge band's width inside the leading edge
 RAIDER_TE_M = 0.3  # and inside the trailing edge
@@ -550,5 +688,5 @@ def raider_carrier(u: float, surface: Any) -> dict[str, SeamLayout]:
             "bar_top_r": SeamLayout.of(plain), "bar_bottom_r": SeamLayout.of(plain), "box_plate_r": SeamLayout.of(plain)}
 
 
-__all__ = ["brakiri", "brakiri_pod", "centauri", "dress", "narn", "raider", "raider_carrier", "saturn", "saturn_engine", "skylark",
-           "starfury"]
+__all__ = ["brakiri", "brakiri_pod", "centauri", "dress", "hex_skin", "narn", "nial", "raider", "raider_carrier", "saturn", "saturn_engine",
+           "skylark", "sky_serpent", "starfury"]

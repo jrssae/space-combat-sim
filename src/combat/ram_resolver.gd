@@ -15,10 +15,10 @@ extends Node
 ## - **Swept** (two rigid bodies whose relative motion in one tick is more than half the smaller `core_radius`, where Jolt's
 ##   discrete step could miss the hit or push one through the other, or whose layers do not pair in Jolt at all (none today,
 ##   M4-T14); or a prop without a physics body, a nav buoy, at any
-##   speed): shape by shape, `ConvexSweep` sweeps each of one body's hit volumes, relative to the other body over the coming
-##   step, against each of the other's. Two ships ram when a point of either is at least `RamMath.RAM_DEPTH_M` (0.3 m) deep
-##   inside the other: a pass 0.3 m clear is never a ram, and shallower clips are Jolt's. A prop rams at any touch, since
-##   nothing else would notice it. Each side's Δv is the momentum split of a perfectly inelastic hit, `|v_rel| × m_other /
+##   speed): shape by shape, each of one body's hit volumes is swept, relative to the other body over the coming step, against
+##   each of the other's (`ConvexSweep`'s test, run in the native core since M10-T68, `ScsRamSweep`). Two ships ram when a
+##   point of either is at least `RamMath.RAM_DEPTH_M` (0.3 m) deep inside the other: a pass 0.3 m clear is never a ram,
+##   and shallower clips are Jolt's. A prop rams at any touch, since nothing else would notice it. Each side's Δv is the momentum split of a perfectly inelastic hit, `|v_rel| × m_other /
 ##   (m_self + m_other)`, through the same curve: at 600 m/s closing two Starfuries change by 300 m/s each and both are
 ##   destroyed. The sweep runs at tunnelling speed even while Jolt reports a contact (that is when Jolt cannot be trusted);
 ##   the tracker keeps it to one ram per pair per collision.
@@ -60,9 +60,18 @@ const KIND_PROP: String = "prop"
 ## windows and one ram per pair per collision between ticks (M5-T33).
 const PHASE_CLASS: StringName = &"ScsRamPhase"
 const TRACKER_CLASS: StringName = &"ScsRamTracker"
+## The native swept test (M10-T68): keeps each hull's volumes and a tree over them, and sweeps one pair per call.
+const SWEEP_CLASS: StringName = &"ScsRamSweep"
+## `ScsRamSweep.sweep`'s answers.
+const SWEEP_HIT: int = 1
+const SWEEP_NEEDS_FIRST: int = 2
+const SWEEP_NEEDS_SECOND: int = 3
+## Numbers per volume in the flat form the native test takes (`ram_sweep::VOLUME_LEN`).
+const VOLUME_LEN: int = 31
 ## Room round every hull's swept box in the broad phase, metres (the kernel's own margin, `kernels::ram`).
 const MARGIN_M: float = 1.0
-## Room round the swept test's early rejects (M4-T34), far above the rounding of a placed volume's bounds.
+## Room round the swept test's early rejects (M4-T34), far above the rounding of a placed volume's bounds
+## (`ram_sweep::SWEEP_CULL_PAD_M`).
 const SWEEP_CULL_PAD_M: float = 0.05
 
 ## Rams resolved this session (one per hull reached), the last one, and the last tick's cost in microseconds.
@@ -77,11 +86,15 @@ var gather_us: int = 0
 ## `settings.ram_damage` as of the last tick.
 var enabled: bool = true
 ## Volumes the swept test has placed in another hull's frame so far (a work count, M4-T34).
-var volumes_placed: int = 0
+var volumes_placed: int:
+	get:
+		return sweeper.placed()
 ## Throws the sparks of a ram (`Main` sets it); none without it.
 var fx: FxPool = null
 ## Contacts, windows and one ram per pair per collision, between ticks (`TRACKER_CLASS`).
 var tracker: Object = NativeLib.instantiate(TRACKER_CLASS)
+## Every swept hull's volumes and the shape-by-shape test over them (`SWEEP_CLASS`).
+var sweeper: Object = NativeLib.instantiate(SWEEP_CLASS)
 ## The World whose rebases the contact points follow (see the class notes).
 var world: WorldFrame = null:
 	set = set_world
@@ -109,6 +122,9 @@ var _rocks: HitBroadPhase = HitBroadPhase.new()
 var _solid: StaticRows.Solid = null
 var _solid_moves: int = -1
 var _rock_hulls: Dictionary = {}
+# The radius each rock's hull was built for (row id -> metres): the hull's own radius is the shape's 32-bit one, which never
+# equals the row's, so comparing with it built the hull again at every meeting (M10-T68).
+var _rock_radii: Dictionary = {}
 var _contact_native: bool = false  # the contacts read in one native call over the rows (M4-T35)
 
 
@@ -154,6 +170,7 @@ func _notification(what: int) -> void:
 		for hull: Variant in _rock_hulls.values():
 			(hull as Damageable).free()
 		_rock_hulls.clear()
+		_rock_radii.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -195,6 +212,7 @@ func resolve(delta: float) -> void:
 			_resolve_swept(sim, delta)
 			_resolve_rocks(sim, delta)
 		tracker.end_tick()
+		sweeper.end_tick()
 	else:
 		tracker.reset()  # a contact that began while off is never rammed when it is switched back on
 	_shift_since_step = Vector3.ZERO  # Jolt steps after this tick's scripts: its next contacts are in the frame of now
@@ -293,6 +311,9 @@ func _hull_from(body_id: int, hull_id: int, rigid: bool, position: Vector3, velo
 
 # What body `body_id`'s own forces do to its velocity this tick (`Ship.applied_force`), so thrust is never a ram.
 func _accel(body_id: int) -> Vector3:
+	var capital := instance_from_id(body_id) as CapitalShip
+	if capital != null:
+		return capital.applied_force() / maxf(capital.mass, 1.0)  # its engines, flown by `CapitalFlight` (M10-T07)
 	var ship := instance_from_id(body_id) as Ship
 	if ship == null or ship.mass <= 0.0:
 		return Vector3.ZERO
@@ -475,7 +496,7 @@ func _rock(solid: StaticRows.Solid, s: int) -> Dictionary:
 	var id: int = solid.ids[s]
 	var radius: float = solid.radii[s]
 	var hull: Damageable = _rock_hulls.get(id)
-	if hull == null or hull.bounding_radius != radius or hull.faction != solid.factions[s]:
+	if hull == null or _rock_radii.get(id) != radius or hull.faction != solid.factions[s]:
 		if hull != null:
 			hull.free()
 		hull = Damageable.new()
@@ -488,6 +509,7 @@ func _rock(solid: StaticRows.Solid, s: int) -> Dictionary:
 		hull.invulnerable = true
 		hull.ram_mass_kg = StaticRows.SOLID_MASS_KG
 		_rock_hulls[id] = hull
+		_rock_radii[id] = radius
 	var at: Vector3 = solid.positions[s]
 	var rest: Vector3 = world.rest_velocity() if world != null else Vector3.ZERO
 	return {
@@ -505,55 +527,47 @@ func _rock(solid: StaticRows.Solid, s: int) -> Dictionary:
 
 
 # Shape by shape, whether some point of one body comes at least `RamMath.RAM_DEPTH_M` deep inside the other over this tick,
-# either way round (`deep`), or touches it at all (not `deep`: a prop). `ConvexSweep` is exact for boxes and capsules at any
-# speed. Worked in `second`'s frame at the tick's start, `first` moving relative to it in a straight line. Each step is
-# cheaper than the next and filters for it: the bodies' bounding spheres, a volume's swept box against the other body's box
-# and then against each of its volumes' boxes, the whole volumes, then the shrunk ones. The first pair of volumes that rams
-# decides. {point}: World-local, between those two volumes when their bounding spheres met (best effort, for the damage
-# zones); empty for no ram.
+# either way round (`deep`), or touches it at all (not `deep`: a prop). The native test (`SWEEP_CLASS`) works in `second`'s
+# frame at the tick's start, `first` moving relative to it in a straight line, and the first pair of volumes that rams
+# decides. It keeps each hull's volumes and asks for them again when they change. {point}: World-local, between those two
+# volumes (best effort, for the damage zones); empty for no ram.
 func _sweep_pair(first: Dictionary, second: Dictionary, deep: bool) -> Dictionary:
-	var to_second: Basis = second["to_body"]
-	var second_start: Vector3 = second["start"]
-	var second_move: Vector3 = (second["end"] as Vector3) - second_start
-	var start: Vector3 = to_second * ((first["start"] as Vector3) - second_start)
-	var move: Vector3 = to_second * ((first["end"] as Vector3) - (first["start"] as Vector3) - second_move)
 	var mine: Damageable = first["damageable"]
 	var theirs: Damageable = second["damageable"]
-	if SweepMath.segment_sphere(start, start + move, Vector3.ZERO, mine.bounding_radius + theirs.bounding_radius) < 0.0:
-		return {}  # the bodies never come near each other this tick
-	if not _sphere_reaches(start, mine.bounding_radius, move, theirs.ram_bounds):
-		return {}  # no volume of this body can reach the other's box (M4-T34)
-	var pose := Transform3D(to_second * (first["basis"] as Basis), start)
-	for i: int in mine.ram_volumes.size():
-		var volume: ConvexSweep.Convex = mine.ram_volumes[i]
-		if not _sphere_reaches(pose * volume.centre, volume.reach, move, theirs.ram_bounds):
-			continue  # this volume cannot either
-		volumes_placed += 1
-		var a: ConvexSweep.Convex = volume.placed(pose)
-		var swept: AABB = a.swept_bounds(move)
-		if not swept.intersects(theirs.ram_bounds):
-			continue
-		var a_core: ConvexSweep.Convex = null
-		for j: int in theirs.ram_volumes.size():
-			var b: ConvexSweep.Convex = theirs.ram_volumes[j]
-			if not swept.intersects(b.bounds) or not ConvexSweep.overlaps(a, move, b):
-				continue
-			if deep:
-				if a_core == null:
-					a_core = mine.ram_cores[i].placed(pose)
-				if not (ConvexSweep.overlaps(a, move, theirs.ram_cores[j]) or ConvexSweep.overlaps(a_core, move, b)):
-					continue  # they touch, but not that deep: Jolt's
-			var t: float = maxf(ConvexSweep.spheres_meet(a, move, b), 0.0)
-			return {"point": second_start + second_move * t + (second["basis"] as Basis) * ((a.centre + move * t + b.centre) * 0.5)}
+	for _attempt: int in 3:  # at most one push per hull
+		var answer: int = sweeper.sweep(mine.get_instance_id(), mine.ram_version, first["basis"], first["start"], first["end"],
+				theirs.get_instance_id(), theirs.ram_version, second["basis"], second["start"], second["end"], deep)
+		if answer == SWEEP_HIT:
+			return {"point": sweeper.point()}
+		if answer == SWEEP_NEEDS_FIRST:
+			_push_volumes(mine)
+		elif answer == SWEEP_NEEDS_SECOND:
+			_push_volumes(theirs)
+		else:
+			return {}
 	return {}
 
 
-# Whether a sphere of `radius` round `centre`, swept by `move`, can reach `box` (M4-T34). Padded, so it never says no where a
-# volume inside the sphere would reach the box: it only spares the swept test work whose answer is no ram.
-static func _sphere_reaches(centre: Vector3, radius: float, move: Vector3, box: AABB) -> bool:
-	var r: float = radius + SWEEP_CULL_PAD_M
-	var held := AABB(centre - Vector3(r, r, r), Vector3(r, r, r) * 2.0)
-	return held.merge(AABB(held.position + move, held.size)).intersects(box)
+# Hands `hull`'s volumes as they are now to the native test.
+func _push_volumes(hull: Damageable) -> void:
+	sweeper.push(hull.get_instance_id(), hull.ram_version, hull.bounding_radius, hull.ram_bounds, _flat_volumes(hull.ram_volumes),
+			_flat_volumes(hull.ram_cores))
+
+
+# `volumes` in the flat form the native test reads (`VOLUME_LEN` numbers each, `Convex.from_flat` in `ram_sweep.rs`).
+static func _flat_volumes(volumes: Array[ConvexSweep.Convex]) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	out.resize(volumes.size() * VOLUME_LEN)
+	var k: int = 0
+	for v: ConvexSweep.Convex in volumes:
+		var numbers: Array = [1.0 if v.is_box else 0.0, 1.0 if v.empty else 0.0, v.centre.x, v.centre.y, v.centre.z,
+				v.axes.x.x, v.axes.y.x, v.axes.z.x, v.axes.x.y, v.axes.y.y, v.axes.z.y, v.axes.x.z, v.axes.y.z, v.axes.z.z,
+				v.half.x, v.half.y, v.half.z, v.p0.x, v.p0.y, v.p0.z, v.p1.x, v.p1.y, v.p1.z, v.radius, v.reach,
+				v.bounds.position.x, v.bounds.position.y, v.bounds.position.z, v.bounds.size.x, v.bounds.size.y, v.bounds.size.z]
+		for n: float in numbers:
+			out[k] = n
+			k += 1
+	return out
 
 
 # Both sides of a swept hit, each by its own share of the momentum split.

@@ -32,6 +32,8 @@ var muzzle_offset: Vector3 = Vector3.ZERO
 ## The weapon's muzzle speed (m/s, relative to the shooter) and a bolt's lifetime (s).
 var muzzle_speed_mps: float = 400.0
 var weapon_lifetime_s: float = 4.0
+## m, the farthest the weapon is worth firing from: a lance's reach (M10-T58), no limit for bolts (the tactics' range holds).
+var weapon_reach_m: float = INF
 ## The universe position of the World origin this tick.
 var frame_origin: UniversePos = _default_origin
 ## The ship's selected target as of this tick (position and velocity are current), or null (also for a brain that does

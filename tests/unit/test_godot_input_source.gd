@@ -59,10 +59,10 @@ func test_trigger_rest_minus_one_is_detected() -> void:
 
 
 func test_pods_by_position() -> void:
-	# Layout B: Q / E are the left / right main, A / D the left / right retro, W and S the pair.
+	# M10-T104: W and S drive the pairs; the single-pod keys went, so Q, E, A and D drive no pod.
 	var cases: Array[Array] = [
-		[KEY_Q, 1.0, 0.0, false, false], [KEY_E, 0.0, 1.0, false, false], [KEY_W, 1.0, 1.0, false, false],
-		[KEY_A, 0.0, 0.0, true, false], [KEY_D, 0.0, 0.0, false, true], [KEY_S, 0.0, 0.0, true, true],
+		[KEY_Q, 0.0, 0.0, false, false], [KEY_E, 0.0, 0.0, false, false], [KEY_W, 1.0, 1.0, false, false],
+		[KEY_A, 0.0, 0.0, false, false], [KEY_D, 0.0, 0.0, false, false], [KEY_S, 0.0, 0.0, true, true],
 	]
 	for c: Array in cases:
 		var key: Key = c[0]
@@ -75,40 +75,40 @@ func test_pods_by_position() -> void:
 		_key(key, false)
 
 
-func test_caps_lock_rolls_left_while_it_is_down() -> void:
-	# Layout B rolls left on Caps Lock. The platform layer must deliver a press and a release for it (not a toggle);
-	# this pins that the input source then reads it as held and released. The real keyboard on X11 and Wayland is the
-	# maintainer's check (M3 AC14).
-	var roll := func() -> Vector2:
-		return source.get_vector(&"roll_left", &"roll_right", &"pitch_down", &"pitch_up", 0.15)
+func test_the_banked_roll_keys_are_read_while_they_are_down() -> void:
+	# M10-T104: Q/E and Z/C are held keys, read as pressed while down and released when let go.
+	var cases: Dictionary = {KEY_Q: &"roll_left_climb", KEY_E: &"roll_right_climb", KEY_Z: &"roll_left_dive",
+			KEY_C: &"roll_right_dive"}
+	for key: Key in cases:
+		_key(key, true)
+		assert_true(source.is_pressed(cases[key]), "%s down" % OS.get_keycode_string(key))
+		_key(key, false)
+		assert_false(source.is_pressed(cases[key]), "%s up" % OS.get_keycode_string(key))
 	_key(KEY_CAPSLOCK, true)
-	assert_true(source.is_pressed(&"roll_left"), "down")
-	assert_almost_eq((roll.call() as Vector2).x, -1.0, 1e-5, "rolls left")
-	_key(KEY_CAPSLOCK, false)
-	assert_false(source.is_pressed(&"roll_left"), "up")
-	assert_eq(roll.call(), Vector2.ZERO, "and stops")
 	_key(KEY_G, true)
-	assert_almost_eq((roll.call() as Vector2).x, 1.0, 1e-5, "G rolls right")
+	assert_false(source.is_pressed(&"roll_left") or source.is_pressed(&"roll_right"), "Caps Lock and G roll no more")
+	_key(KEY_CAPSLOCK, false)
+	_key(KEY_G, false)
 
 
-func test_b_is_tap_for_the_nearest_enemy_and_hold_for_the_target_menu() -> void:
+func test_t_is_tap_for_the_nearest_enemy_and_hold_for_the_target_menu() -> void:
 	var adapter := InputAdapter.new()
 	var dt: float = 1.0 / 60.0
-	_key(KEY_B, true)
+	_key(KEY_T, true)
 	assert_false(adapter.sample(source, dt).combat.target_nearest, "a tap acts on release")
-	_key(KEY_B, false)
+	_key(KEY_T, false)
 	var tap: PilotCommand = adapter.sample(source, dt)
 	assert_true(tap.combat.target_nearest, "tap: the nearest enemy")
 	assert_false(tap.ui.target_menu_open)
 
-	_key(KEY_B, true)
+	_key(KEY_T, true)
 	var next_ticks: int = 0
 	var ahead_ticks: int = 0
 	for i: int in 40:  # 0.67 s, well past the 0.35 s hold threshold
 		var held: PilotCommand = adapter.sample(source, dt)
 		next_ticks += 1 if held.combat.target_nearest else 0
 		ahead_ticks += 1 if held.ui.target_menu_open else 0
-	_key(KEY_B, false)
+	_key(KEY_T, false)
 	var released: PilotCommand = adapter.sample(source, dt)
 	next_ticks += 1 if released.combat.target_nearest else 0
 	ahead_ticks += 1 if released.ui.target_menu_open else 0
@@ -117,8 +117,8 @@ func test_b_is_tap_for_the_nearest_enemy_and_hold_for_the_target_menu() -> void:
 
 
 func test_keyboard_masked_pad_passes_through() -> void:
-	_key(KEY_E, true)
-	assert_eq(source.get_trigger(&"main_right"), 1.0, "E = right mains")
+	_key(KEY_W, true)
+	assert_eq(source.get_trigger(&"main_right"), 1.0, "W = both mains")
 	assert_true(source.is_pressed(&"main_right"))
 	_axis(JOY_AXIS_TRIGGER_LEFT, 0.525)
 	source.keyboard_mouse_enabled = false
@@ -170,9 +170,9 @@ func test_the_numbered_keys_pick_a_radial_menus_entries_and_the_dpad_does_nothin
 		assert_false(ui.comms_open, "D-pad %d closes nothing (D-pad Right is the pad's comms button)" % button)
 		assert_eq(ui.radial_point, Vector2.ZERO, "and points nowhere")
 		_button(button, false)
-	_key(KEY_CTRL, true)
-	assert_true(adapter.sample_radial(source, 1.0 / 60.0).comms_open, "Ctrl still closes the comms menu")
-	_key(KEY_CTRL, false)
+	_key(KEY_F, true)
+	assert_true(adapter.sample_radial(source, 1.0 / 60.0).comms_open, "F still closes the comms menu")
+	_key(KEY_F, false)
 	var keys: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
 	for i: int in keys.size():
 		_key(keys[i], true)
@@ -183,14 +183,14 @@ func test_the_numbered_keys_pick_a_radial_menus_entries_and_the_dpad_does_nothin
 
 
 func test_the_stick_vector_ignores_keys() -> void:
-	_key(KEY_Z, true)  # strafe left, by key
+	_key(KEY_A, true)  # strafe left, by key
 	var by_key: Vector2 = source.get_vector(&"strafe_left", &"strafe_right", &"strafe_down", &"strafe_up", 0.15)
 	assert_lt(by_key.x, -0.5, "get_vector reads the key")
 	assert_eq(source.get_stick_vector(&"strafe_left", &"strafe_right", &"strafe_down", &"strafe_up", 0.15), Vector2.ZERO,
 			"get_stick_vector does not")
 	_axis(JOY_AXIS_LEFT_X, 1.0)
 	assert_gt(source.get_stick_vector(&"strafe_left", &"strafe_right", &"strafe_down", &"strafe_up", 0.15).x, 0.5, "the stick is read")
-	_key(KEY_Z, false)
+	_key(KEY_A, false)
 
 
 func test_pad_info() -> void:
@@ -233,7 +233,7 @@ func _release_everything() -> void:
 		_axis(axis as JoyAxis, 0.0)
 	for button: int in 15:
 		_button(button as JoyButton, false)
-	for key: Key in [KEY_E, KEY_W, KEY_Q, KEY_S, KEY_A, KEY_D, KEY_B, KEY_G, KEY_CAPSLOCK, KEY_Z, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5,
+	for key: Key in [KEY_E, KEY_W, KEY_Q, KEY_S, KEY_A, KEY_D, KEY_B, KEY_G, KEY_CAPSLOCK, KEY_Z, KEY_C, KEY_T, KEY_F, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5,
 			KEY_6, KEY_7, KEY_8, KEY_9, KEY_CTRL]:
 		_key(key, false)
 	Input.flush_buffered_events()

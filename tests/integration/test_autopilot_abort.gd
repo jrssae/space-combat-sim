@@ -59,7 +59,7 @@ func _normal() -> void:
 	Engine.time_scale = _scale_backup
 
 
-# Holds X for `seconds` (as the pad, or as Shift when `keyboard`), then lets go for a tick.
+# Holds X for `seconds` (as the pad, or as Tab when `keyboard`), then lets go for a tick.
 func _hold_x(seconds: float, keyboard: bool = false) -> void:
 	source.hold(InputAdapter.AUTOTRACK, 1.0, keyboard)
 	await _ticks(roundi(seconds / DT))
@@ -83,7 +83,7 @@ func test_the_gate_jump_aborts_on_a_full_hold_only_and_not_from_the_funnel() -> 
 	assert_eq(main.gates.start_jump(gate), "")
 	await _ticks(30)
 	assert_eq(main.autopilot_abort.offered(), AutopilotAbort.GATE, "lining up: the abort is offered")
-	assert_eq(main.autopilot_abort.prompt_line(), "HOLD X / SHIFT / MOUSE 4: ABORT", "the prompt names the live bindings")
+	assert_eq(main.autopilot_abort.prompt_line(), "HOLD X / TAB / MOUSE 4: ABORT", "the prompt names the live bindings")
 	source.hold(InputAdapter.AUTOTRACK)
 	await _ticks(2)
 	source.release(InputAdapter.AUTOTRACK)
@@ -132,8 +132,8 @@ func test_docking_aborts_from_the_approach_by_keyboard_and_not_past_the_inner_do
 	await _ticks(20)
 	assert_eq(main.autopilot_abort.offered(), AutopilotAbort.DOCK, "approaching: the abort is offered")
 	var velocity: Vector3 = main.ship.linear_velocity
-	await _hold_x(1.1, true)  # Shift: the keyboard's X
-	assert_null(main.docking.player_visit(), "a 1 s hold of Shift aborted the docking")
+	await _hold_x(1.1, true)  # Tab: the keyboard's X (M10-T104)
+	assert_null(main.docking.player_visit(), "a 1 s hold of Tab aborted the docking")
 	assert_eq(main.docking.last_visit.state, DockVisit.State.CANCELLED, "the visit ended where it was")
 	assert_false(main.controls_locked(), "the controls are back")
 	assert_false(main.camera_rig.is_playing_shot(), "the docking's shots stopped")

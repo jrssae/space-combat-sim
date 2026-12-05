@@ -7,7 +7,7 @@ bumping versions. "Container" means the Claude cloud Linux container used for im
 
 | Item | Verified value | How |
 |---|---|---|
-| Latest stable Godot | **4.7.2-stable** (4.7 stable 2026-06-19; 4.7.2 is a maintenance release) | GitHub release asset exists and runs; `4.7.3-stable` and `4.8-stable` assets return 404 |
+| Latest stable Godot | **4.7.2-stable** (4.7 stable 2026-06-19; 4.7.2 is a maintenance release). **4.8-rc1** exists (2026-11-28); 4.8-stable does not yet | GitHub release asset exists and runs; `4.7.3-stable` and `4.8-stable` assets return 404 (rechecked 2026-11-28); `4.8-rc1` is at `github.com/godotengine/godot-builds/releases` and was evaluated in M10-T83 (`docs/research/godot-4-8-evaluation.md`) |
 | Linux editor binary | `https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip` (77,860,424 bytes) | Downloaded in the container in 3.4 s |
 | SHA-256 of that zip | `cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4` | `sha256sum` after download |
 | `--version` output | `4.7.2.stable.official.ed1daf0bf` | Ran `--headless --version` in the container (no GPU, no X) |
@@ -72,6 +72,11 @@ GDGS behaviours that shape our pipeline (read from the v3.3.0 source):
 - VRAM in use: `/sys/class/drm/card1/device/mem_info_vram_used` (bytes); total in `mem_info_vram_total`.
 - Headless runs (`--headless`) still have no GDGS backend and a 64 x 64 px viewport; tests that need screen sizes set the
   root window size themselves.
+- **A locked screen stops the window drawing** (M10-T100, 2026-12-03). While the GNOME session is locked
+  (`loginctl show-session <id> -p LockedHint` says yes) the compositor sends the game window no frame events: on Wayland Godot's
+  backend stops drawing for stretches while the game runs on at full rate (`Engine.get_frames_drawn()` stands still, so
+  `screenshot` saves the same stale frame again and again, during cinematics and in plain flight alike), and on X11 (XWayland)
+  every frame waits out vsync and the game crawls at 1 fps. Check the lock before reading a frozen or slow window as a bug.
 
 ## Sharing one machine between agents (2026-11-13, M7)
 

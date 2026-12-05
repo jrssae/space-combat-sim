@@ -25,34 +25,57 @@ ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = ROOT / "tools" / "procgen" / "tests"
 PACKAGE = "tools.procgen.tests"
 
-# Rough seconds per module on a CI runner, from the run log of 2026-11-13 and a local timing of each module on its own.
-# Only the heavy modules need an entry; the balance is a heuristic, coverage never depends on it. A module with no
-# entry counts as DEFAULT_WEIGHT, so a new heavy test file lands somewhere sensible even before someone adds it here.
+# Rough seconds per module on a CI runner, measured from the run log of 2026-11-30 (run 46350899150; the Omega's tests grew to
+# 15 minutes and ran shard 4 past its limit). Only the heavy modules need an entry; the balance is a heuristic, coverage never
+# depends on it. A module with no entry counts as DEFAULT_WEIGHT, so a new heavy test file lands somewhere sensible even before
+# someone adds it here.
 WEIGHTS: dict[str, float] = {
-    "test_saturn_family": 460,
-    "test_starfury_aurora": 440,
-    "test_raider_fighter": 360,
-    "test_textured_hulls": 350,
-    "test_textured_mesh": 250,
-    "test_babylon5_station": 200,
-    "test_jumpgate": 100,
-    "test_render_pieces": 100,
-    "test_asteroids": 90,
-    "test_planet": 53,
-    "test_textures": 40,
-    "test_skylark_transport": 35,
-    "test_sky_default": 31,
-    "test_centauri_brezebel": 24,
-    "test_brakiri_bokmai": 21,
+    "test_ea_omega_build": 315,  # M10-T68: the Omega in three files, local times (one file took 10.3 min, 2026-12-03)
+    "test_ea_omega_looks": 200,
+    "test_ea_omega_modules": 150,  # 155 s with the Agamemnon section tests, which CI skips
+    "test_saturn_family": 440,
+    "test_cockpit": 375,
+    "test_babylon5_station": 290,
+    "test_ea_asimov": 280,
+    "test_station_sections": 280,
+    "test_color": 260,
+    "test_textured_hulls": 235,
+    "test_textured_mesh": 205,
+    "test_minbari_nial": 200,
+    "test_starfury_aurora": 190,
+    "test_ea_craft_bay_clearance": 180,
+    "test_raider_fighter": 170,
+    "test_coplanar_overlaps": 155,
+    "test_station_hardpoints": 140,
+    "test_ea_hyperion": 110,
+    "test_b5_interior": 100,
+    "test_organic_test_hull": 92,
+    "test_ea_nova": 50,
+    "test_capital_loadouts": 45,
+    "test_jumpgate": 43,
+    "test_skylark_transport": 140,  # M10-T97: measured off the reference, built twice (137 s locally, 2026-12-04)
+    "test_skylark_recipe": 40,  # its reference checks skip on CI
+    "test_narn_transport": 28,
+    "test_cli": 28,
+    "test_planet": 27,
+    "test_cargo_pod_craft": 26,
+    "test_drazi_sky_serpent": 25,
+    "test_ea_work_ships": 23,
+    "test_centauri_brezebel": 100,  # M10-T97: rebuilt from its reference's shells (99 s locally, 2026-12-04)
+    "test_centauri_brezebel_recipe": 30,  # its reference checks skip on CI
+    "test_raider_strike_carrier": 22,
+    "test_station_sealed": 21,
     "test_parallel_build": 21,
-    "test_narn_transport": 19,
-    "test_nav_buoy": 17,
+    "test_capital_test_cruiser": 19,
+    "test_glyphs": 18,
+    "test_brakiri_bokmai": 18,
+    "test_centauri_minbari_craft": 17,
 }
 DEFAULT_WEIGHT = 10.0
 
-# Four shards: the whole suite took about 24 minutes on one runner (the 30-minute job limit), so each shard stays
-# far under its timeout with room for the station and raider tests.
-SHARDS = 4
+# Six shards: the suite grew to about 95 minutes of tests (the Omega's alone about 15), and shard 4 of five hit the 25-minute
+# job limit (2026-11-30), so each shard now carries about 16 minutes.
+SHARDS = 6
 
 
 def discover() -> list[str]:

@@ -77,10 +77,11 @@ func test_start_opens_the_menu_and_pauses_the_world() -> void:
 	assert_eq(_focused_text(), "Resume", "the pad's A resumes without pointing first")
 
 
-func test_the_pause_list_has_the_five_entries() -> void:
+func test_the_pause_list_has_the_five_entries_and_change_ship_in_free_flight() -> void:
 	await _open()
 	var page: ChoiceListScreen = _menu().frame().current_page() as ChoiceListScreen
-	assert_eq(page.option_ids(), [&"resume", &"restart", &"settings", &"quit", &"quit_game"] as Array[StringName])
+	assert_eq(page.option_ids(), [&"resume", &"restart", &"change_ship", &"settings", &"quit", &"quit_game"] as Array[StringName],
+			"free flight offers a change of ship (M10-T98)")
 	assert_eq(page.button_of(&"quit").text, "Quit to menu")
 	assert_eq(page.button_of(&"quit_game").text, "Quit to desktop")
 
@@ -212,7 +213,7 @@ func test_a_refused_restart_is_shown() -> void:
 
 func test_quit_to_menu_returns_to_the_front_end() -> void:
 	await _open()
-	for i: int in 3:
+	for i: int in 4:  # past free flight's Change ship (M10-T98)
 		await _pad(&"ui_down")
 	assert_eq(_focused_text(), "Quit to menu")
 	await _pad(&"ui_accept")
@@ -221,8 +222,8 @@ func test_quit_to_menu_returns_to_the_front_end() -> void:
 
 func test_settings_and_controls_open_in_the_frame_and_start_steps_back() -> void:
 	await _open()
-	await _pad(&"ui_down")
-	await _pad(&"ui_down")
+	for i: int in 3:  # Settings, past free flight's Change ship (M10-T98)
+		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
 	assert_eq(_menu().frame().current_page().title, "Settings")
 	assert_eq(_menu().frame().depth(), 2)
@@ -245,8 +246,8 @@ func test_settings_and_controls_open_in_the_frame_and_start_steps_back() -> void
 
 func test_the_settings_entry_opens_the_five_groups() -> void:
 	await _open()
-	await _pad(&"ui_down")
-	await _pad(&"ui_down")
+	for i: int in 3:  # Settings, past free flight's Change ship (M10-T98)
+		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
 	var page: ChoiceListScreen = _menu().frame().current_page() as ChoiceListScreen
 	assert_true(page is SettingsGroupsScreen)
@@ -258,8 +259,8 @@ func test_the_settings_entry_opens_the_five_groups() -> void:
 
 func test_the_escape_key_is_the_pause_action_and_does_not_count_twice() -> void:
 	await _open()
-	await _pad(&"ui_down")
-	await _pad(&"ui_down")
+	for i: int in 3:  # Settings, past free flight's Change ship (M10-T98)
+		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
 	assert_eq(_menu().frame().depth(), 2)
 	for pressed: bool in [true, false]:

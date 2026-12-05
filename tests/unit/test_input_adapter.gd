@@ -124,16 +124,46 @@ func test_the_right_stick_drives_one_axis_at_a_time_inside_its_radial_deadzone()
 
 func test_the_roll_keys_add_to_the_sticks_roll() -> void:
 	adapter.stick_deadzone = 0.0
-	source.hold(InputAdapter.ROLL_LEFT)  # Caps Lock
+	source.hold(InputAdapter.ROLL_LEFT)  # unbound by default since M10-T104; a profile may bind it
 	assert_eq(adapter.sample(source, DT).flight.rot, Vector3(0.0, 0.0, -1.0), "full roll from the first tick")
 	source.release_all()
-	source.hold(InputAdapter.ROLL_RIGHT)  # G
+	source.hold(InputAdapter.ROLL_RIGHT)
 	source.hold(InputAdapter.YAW_RIGHT, 0.5)
 	source.hold(InputAdapter.PITCH_UP, 0.5)  # up-right diagonal: roll right too
 	assert_eq(adapter.sample(source, DT).flight.rot.z, 1.0, "clamped at full")
 	source.release(InputAdapter.ROLL_RIGHT)
 	source.hold(InputAdapter.ROLL_LEFT)
 	assert_almost_eq(adapter.sample(source, DT).flight.rot.z, pow(sqrt(0.5), 1.5) - 1.0, 1e-6, "the key against the stick")
+
+
+func test_the_banked_roll_keys_roll_and_pitch_together() -> void:
+	# M10-T104 (Q125): Q/E roll left/right while climbing, Z/C while diving; full roll, BANK_PITCH of pitch.
+	var cases: Dictionary = {
+		InputAdapter.ROLL_LEFT_CLIMB: Vector3(InputAdapter.BANK_PITCH, 0.0, -1.0),
+		InputAdapter.ROLL_RIGHT_CLIMB: Vector3(InputAdapter.BANK_PITCH, 0.0, 1.0),
+		InputAdapter.ROLL_LEFT_DIVE: Vector3(-InputAdapter.BANK_PITCH, 0.0, -1.0),
+		InputAdapter.ROLL_RIGHT_DIVE: Vector3(-InputAdapter.BANK_PITCH, 0.0, 1.0),
+	}
+	for action: StringName in cases:
+		source.release_all()
+		source.hold(action)
+		assert_eq(adapter.sample(source, DT).flight.rot, cases[action], String(action))
+	assert_gt(InputAdapter.BANK_PITCH, 0.0)
+	assert_lt(InputAdapter.BANK_PITCH, 1.0, "less pitch than roll: a bank, not a loop")
+
+
+func test_the_banked_roll_keys_combine_and_clamp() -> void:
+	source.hold(InputAdapter.ROLL_LEFT_CLIMB)
+	source.hold(InputAdapter.ROLL_RIGHT_CLIMB)
+	assert_eq(adapter.sample(source, DT).flight.rot, Vector3(InputAdapter.BANK_PITCH, 0.0, 0.0), "Q and E: the rolls cancel, one climb")
+	source.release_all()
+	source.hold(InputAdapter.ROLL_LEFT_CLIMB)
+	source.hold(InputAdapter.ROLL_LEFT_DIVE)
+	assert_eq(adapter.sample(source, DT).flight.rot, Vector3(0.0, 0.0, -1.0), "Q and Z: the pitches cancel, roll clamped at full")
+	source.release_all()
+	adapter.invert_y = true
+	source.hold(InputAdapter.ROLL_RIGHT_CLIMB)
+	assert_eq(adapter.sample(source, DT).flight.rot.x, InputAdapter.BANK_PITCH, "invert_y leaves the keys alone: E climbs")
 
 
 func test_invert_y_flips_only_the_sticks_pitch() -> void:
@@ -198,6 +228,7 @@ func test_every_edge_maps_to_its_field() -> void:
 		InputAdapter.WING_DOCK: func(c: PilotCommand) -> bool: return c.ui.wing_dock,
 		InputAdapter.WING_FORM_HOLD: func(c: PilotCommand) -> bool: return c.ui.wing_form_hold,
 		InputAdapter.WING_HOLD: func(c: PilotCommand) -> bool: return c.ui.wing_hold,
+		InputAdapter.SUBSYSTEM_NEXT: func(c: PilotCommand) -> bool: return c.combat.subsystem_next,
 	}
 	assert_eq(fields.size(), InputAdapter.EDGE_ACTIONS.size(), "every edge action is covered")
 	for action: StringName in fields.keys():
@@ -425,6 +456,46 @@ func test_the_mouse_does_not_turn_the_ship_while_looking() -> void:
 		source.push_mouse(Vector2(50.0, 50.0))
 		cmd = adapter.sample(source, DT)
 	assert_eq(cmd.flight.rot, Vector3.ZERO)
+
+
+func test_under_an_autopilot_the_stick_and_mouse_look_with_no_button_held() -> void:
+	adapter.stick_deadzone = 0.0
+	adapter.autopilot_look = true  # M10-T110
+	source.hold(InputAdapter.YAW_RIGHT, 1.0)
+	source.push_mouse(Vector2(20.0, 0.0))
+	var cmd: PilotCommand = adapter.sample(source, DT)
+	assert_eq(cmd.flight.rot, Vector3.ZERO, "the ship is not steered")
+	assert_almost_eq(cmd.ui.look_stick.x, 1.0, 1e-6, "the stick looks right")
+	assert_eq(cmd.ui.look_mouse_px, Vector2(20.0, 0.0))
+	assert_false(cmd.ui.look_active, "L3 is not held")
+	assert_false(cmd.ui.look_reset)
+
+
+func test_under_an_autopilot_l3_and_r3_reset_the_view_and_r3_does_not_brake() -> void:
+	adapter.autopilot_look = true
+	for case: Array in [[InputAdapter.CAMERA_LOOK, false], [InputAdapter.BRAKE, false], [InputAdapter.CAMERA_LOOK, true],
+			[InputAdapter.BRAKE, true]]:
+		var action: StringName = case[0]
+		source.hold(action, 1.0, case[1])  # the pad's L3 / R3, or the middle mouse / X on the keyboard side
+		var cmd: PilotCommand = adapter.sample(source, DT)
+		assert_true(cmd.ui.look_reset, "%s resets the view" % action)
+		assert_false(cmd.flight.brake, "%s does not brake" % action)
+		assert_false(cmd.ui.interact, "nor abort")
+		assert_false(adapter.sample(source, DT).ui.look_reset, "once per press")
+		source.release_all()
+		adapter.sample(source, DT)
+
+
+func test_a_button_held_as_the_autopilot_takes_over_does_not_reset() -> void:
+	source.hold(InputAdapter.BRAKE)
+	assert_true(adapter.sample(source, DT).flight.brake, "flying by hand, R3 brakes")
+	adapter.autopilot_look = true
+	var cmd: PilotCommand = adapter.sample(source, DT)
+	assert_false(cmd.ui.look_reset, "held from before: no reset")
+	assert_false(cmd.flight.brake)
+	adapter.autopilot_look = false
+	assert_true(adapter.sample(source, DT).flight.brake, "handed back: R3 brakes again")
+	assert_false(adapter.last.ui.look_reset)
 
 
 func test_the_wheel_cycles_targets() -> void:
@@ -753,3 +824,46 @@ func test_a_held_strafe_key_is_not_held_over_by_a_menu() -> void:
 	adapter.sample_radial(source, DT)
 	adapter.end_radial(source)
 	assert_almost_eq(adapter.sample(source, DT).flight.strafe.x, 1.0, 1e-6, "the Z/C key still strafes when the menu closes")
+
+
+# --- X's long press steps a capital's subsystems (M10-T18) --------------------------------------------------------------------
+
+
+func _x_for(ticks: int) -> Dictionary:
+	var steps: int = 0
+	source.hold(InputAdapter.AUTOTRACK)
+	for i: int in ticks:
+		steps += int(adapter.sample(source, DT).combat.subsystem_next)
+	source.release(InputAdapter.AUTOTRACK)
+	steps += int(adapter.sample(source, DT).combat.subsystem_next)
+	return {"steps": steps}
+
+
+func test_a_long_press_of_x_steps_subsystems_and_does_not_toggle_auto_track() -> void:
+	adapter.subsystems_offered = true
+	assert_eq(_x_for(31)["steps"], 1)
+	assert_false(adapter.autotrack_on, "a long hold is not a tap")
+	assert_eq(_x_for(91)["steps"], 3, "keeping it down repeats every half second")
+	_x_for(5)
+	assert_true(adapter.autotrack_on, "a tap still toggles auto-track, on the release")
+
+
+func test_a_long_press_of_x_steps_nothing_without_a_capital_target() -> void:
+	adapter.subsystems_offered = false
+	assert_eq(_x_for(91)["steps"], 0)
+
+
+func test_a_long_press_of_x_aborts_instead_while_an_autopilot_runs() -> void:
+	adapter.subsystems_offered = false  # Main clears it whenever an interaction or abort is on offer
+	adapter.interaction_offered = true
+	adapter.hold.hold_s = 1.0
+	adapter.taps_blocked = true
+	var fired: int = 0
+	var steps: int = 0
+	source.hold(InputAdapter.AUTOTRACK)
+	for i: int in 65:
+		var cmd: PilotCommand = adapter.sample(source, DT)
+		fired += int(cmd.ui.interact)
+		steps += int(cmd.combat.subsystem_next)
+	assert_eq(fired, 1, "the abort's hold, unchanged")
+	assert_eq(steps, 0)

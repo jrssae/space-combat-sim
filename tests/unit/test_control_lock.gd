@@ -1,7 +1,7 @@
 extends GutTest
 ## `ControlLock` (architecture §18 D55, M5-T08, AC8): while a cinematic plays or a mission holds the controls, the player's flight
-## and combat commands are zeroed; during a shot A (a fresh press of fire) or Start asks to skip it, and the A that skipped
-## does not fire once the controls come back.
+## and combat commands are zeroed; during a shot A (a fresh press of fire) or Start asks to skip it, on an autopilot leg with no
+## shot A alone (Q136), and the A that skipped does not fire once the controls come back.
 
 var lock: ControlLock
 
@@ -114,6 +114,38 @@ func test_one_held_a_skips_one_shot_even_when_the_next_starts_at_once() -> void:
 		assert_false(lock.apply(_busy(true), false, true), "shot b started in the same tick: the held A does not skip it")
 	assert_false(lock.apply(_busy(false), false, true), "released")
 	assert_true(lock.apply(_busy(true), false, true), "pressed again: b is skipped")
+
+
+# Q136: on an autopilot leg with no shot on screen a fresh A skips the leg, Start still opens the pause menu, and neither A nor
+# anything else flies or fires while the autopilot holds the controls.
+func test_a_fresh_a_skips_a_leg_without_a_shot_and_start_still_pauses() -> void:
+	var pc: PilotCommand = _busy(false, true)
+	assert_false(lock.apply(pc, true, false, true), "Start does not skip the leg")
+	assert_true(pc.ui.pause, "it opens the pause menu")
+	assert_true(pc.ui.toggle_camera, "and the camera still switches")
+	_assert_zeroed(pc)
+	pc = _busy(true)
+	assert_true(lock.apply(pc, true, false, true), "a fresh A skips the leg")
+	assert_false(pc.combat.fire, "and does not fire")
+	_assert_zeroed(pc)
+	for _i: int in 3:
+		var held: PilotCommand = _busy(true)
+		assert_false(lock.apply(held, false, false), "the same press, the controls back")
+		assert_false(held.combat.fire, "the A that skipped does not fire")
+	lock.apply(_busy(false), false, false)
+	var fresh: PilotCommand = _busy(true)
+	lock.apply(fresh, false, false)
+	assert_true(fresh.combat.fire, "a new press fires")
+
+
+func test_an_a_held_since_before_the_leg_does_not_skip_it_until_pressed_again() -> void:
+	assert_false(lock.apply(_busy(true), false, false), "firing before the autopilot took the ship")
+	for _i: int in 5:
+		assert_false(lock.apply(_busy(true), true, false, true), "still the same press")
+	assert_false(lock.apply(_busy(false), true, false, true), "released")
+	assert_true(lock.apply(_busy(true), true, false, true), "pressed again")
+	assert_false(lock.apply(_busy(false), true, false, false), "a leg with no skip: nothing")
+	assert_false(lock.apply(_busy(true), true, false, false), "A does nothing there")
 
 
 func test_start_skips_one_shot_per_press() -> void:

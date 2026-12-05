@@ -297,7 +297,7 @@ func test_bind_and_unbind_errors_leave_the_map_alone() -> void:
 		"bind fire pad:button:15": "outside the standard layout",
 		"bind fire pad:axis:5-": "trigger",
 		"bind fire joystick:1": "unknown binding",
-		"unbind fire key:K": "fire has no key:K binding (it has: pad:button:0 key:Space mouse:1)",
+		"unbind fire key:K": "fire has no key:K binding (it has: pad:button:0 mouse:1)",
 		"unbind fire pad:button:0": "needs a pad binding",
 		"unbind pitch_up pad:axis:3+": "needs a pad binding",
 	}
@@ -316,8 +316,8 @@ func test_bind_and_unbind_errors_leave_the_map_alone() -> void:
 func test_bind_is_session_only_until_controls_save() -> void:
 	var result: ConsoleResult = _run("bind fire key:k")
 	assert_true(result.ok, result.text())
-	assert_string_contains(result.text(), "fire: pad:button:0 key:Space mouse:1 key:K (deadzone 0.50)")
-	assert_false(result.text().contains("is also bound"), "K is free in layout B: no note")
+	assert_string_contains(result.text(), "fire: pad:button:0 mouse:1 key:K (deadzone 0.50)")
+	assert_false(result.text().contains("is also bound"), "K is free in the default: no note")
 	assert_string_contains(result.text(), "session only")
 	assert_true(registry.read("controls.unsaved")["value"])
 	_key(KEY_K, true)
@@ -328,7 +328,7 @@ func test_bind_is_session_only_until_controls_save() -> void:
 
 	var discarded: ConsoleResult = _run("controls use default")
 	assert_string_contains(discarded.text(), "discarded unsaved bind/unbind changes")
-	assert_eq(_descriptors(&"fire"), PackedStringArray(["pad:button:0", "key:Space", "mouse:1"]))
+	assert_eq(_descriptors(&"fire"), PackedStringArray(["pad:button:0", "mouse:1"]))
 	assert_false(registry.read("controls.unsaved")["value"])
 
 	_run("bind fire key:K")
@@ -375,16 +375,16 @@ func test_unbind_then_bind_moves_a_pad_button() -> void:
 
 
 func test_binding_a_key_another_action_uses_says_so() -> void:
-	var result: ConsoleResult = _run("bind fire key:b")
+	var result: ConsoleResult = _run("bind fire key:t")
 	assert_true(result.ok, result.text())
-	assert_string_contains(result.text(), "note: key:B is also bound to target_next")
+	assert_string_contains(result.text(), "note: key:T is also bound to target_next")
 	assert_true(_run("controls use default").ok, "discard the session bind")
 
 
 func test_binding_something_twice_says_so() -> void:
-	var result: ConsoleResult = _run("bind fire KEY:space")
+	var result: ConsoleResult = _run("bind fire MOUSE:1")
 	assert_true(result.ok)
-	assert_string_contains(result.text(), "key:Space was already bound to fire")
+	assert_string_contains(result.text(), "mouse:1 was already bound to fire")
 	assert_eq(resyncs, 0, "nothing changed")
 	assert_false(node.is_unsaved())
 
@@ -397,7 +397,7 @@ func test_a_bind_undone_is_not_unsaved() -> void:
 
 
 func test_show() -> void:
-	assert_eq(_run("controls show fire").text(), "fire: pad:button:0 key:Space mouse:1 (deadzone 0.50)")
+	assert_eq(_run("controls show fire").text(), "fire: pad:button:0 mouse:1 (deadzone 0.50)")
 	var all: ConsoleResult = _run("controls show")
 	assert_eq(all.lines.size(), InputAdapter.ACTIONS.size() + 1)
 	assert_eq(all.lines[0], "control profile: default")
@@ -430,7 +430,7 @@ func test_setting_the_setting_applies_the_profile() -> void:
 	assert_eq(resyncs, 1)
 	assert_true(_run("default settings.control_profile").ok)
 	assert_eq(node.active_name, "default")
-	assert_eq(_descriptors(&"roll_left"), PackedStringArray(["key:CapsLock"]))
+	assert_eq(_descriptors(&"roll_left"), PackedStringArray(), "the default rolls on Q/E and Z/C (M10-T104)")
 	settings.set_value(&"control_profile", "m1_classic")
 	settings.revert()  # nothing was saved: back to the default selection
 	assert_eq(node.active_name, "default", "revert re-applies the saved selection")
@@ -461,7 +461,7 @@ func test_the_built_in_default_snapshot_is_taken_before_the_selection_applies() 
 	assert_eq(node.active_name, "m1_classic")
 	assert_true(node.store.default_profile().same_bindings(default_profile), "default is still the project map")
 	assert_true(_run("controls use default").ok)
-	assert_eq(_descriptors(&"roll_left"), PackedStringArray(["key:CapsLock"]))
+	assert_eq(_descriptors(&"roll_left"), PackedStringArray(), "the default rolls on Q/E and Z/C (M10-T104)")
 
 
 func test_a_missing_profile_falls_back_to_the_default_controls() -> void:

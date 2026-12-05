@@ -1,6 +1,6 @@
-"""``skylark_transport`` (M5-T13, AC12, D61, Q19; textured meshes from M5-T27): files, the mesh contract, frames, symmetry,
-chunk cuts, collision coverage, the hardpoint contract with its single dorsal turret, the turret model, colours, the
-texture pack and determinism.
+"""``skylark_transport`` (M5-T13, AC12, D61, Q19; textured meshes from M5-T27; measured off the reference in M10-T97): files,
+the mesh contract, frames, symmetry, chunk cuts, collision coverage, the hardpoint contract with its single dorsal turret,
+the turret model, colours, the texture pack and determinism.
 
 The expected numbers are typed in from docs/assets-civilian.md and docs/design-references.md ("Skylark transport"), not
 read from the generator. The visible surface (the samples that place the body origin) stands in for the hull's skin where
@@ -43,11 +43,14 @@ PILOT_TERMS = {
 }  # fmt: skip
 SYM_TOL = 1e-5
 CHUNKS = ("capsule", "body", "nacelle_l", "nacelle_r")
-TRIANGLE_BUDGET = 35_000  # 26 052 as built; the importer adds the levels of detail
+TRIANGLE_BUDGET = 30_000  # the small-craft class's (docs/assets-capital.md, "Class budgets"); 23 121 as built
 TURRET_TRIANGLE_BUDGET = 5_000
-TEXEL_MAX_M = 0.06  # the hull at the default 2 048 px atlas
-NACELLE_AXIS = (13.03, -0.26)  # x, y of the nacelles' axis (authored frame, y from the box centre)
-DORSAL_TURRET = (0.0, 2.766, 37.5)  # Q19: the only turret, on the body's ridge ahead of the dorsal fin, as low as the hull under its rim
+TEXEL_MAX_M = 0.05  # the hull at the default 2 048 px atlas
+NACELLE_AXIS = (13.026, -0.259)  # x, y of the nacelles' axis (authored frame, y from the box centre)
+DORSAL_TURRET = (0.0, 2.7245, 37.5)  # Q19: the only turret, on the body's ridge ahead of the dorsal fin, as low as the hull under its rim
+# Built where they sit on the reference, a few centimetres off its mirror image: the capsule (its bridge slot will not halve) and
+# the nose and spine fittings placed once each side.
+ASYMMETRIC = ("capsule", "nose_a", "bridge_a", "spine_vanes_a")
 
 
 def sha256(path: Path) -> str:
@@ -94,6 +97,7 @@ class SkylarkTransportTests(unittest.TestCase):
         cls.length = cls.hp["length_m"]
         sampled = sky.sample_hull(sp.assemble(sky.STYLE), BuildContext(cls.dir_a, seed=42), cls.spacing)
         cls.xyz = np.concatenate([s.samples.positions for s in sampled]) - cls.offset  # the visible surface, body frame
+        cls.xyz_mirrored = np.concatenate([s.samples.positions for s in sampled if s.paint_name not in ASYMMETRIC]) - cls.offset
         cls.paint_at, cls.rgb, cls.area, metal = painted_faces(cls.dir_a, cls.manifest["mesh"])
         cls.painted = metal < 0.3
 
@@ -131,8 +135,8 @@ class SkylarkTransportTests(unittest.TestCase):
         for key in ("lods", "counts", "sampling", "paint_mesh", "chunk_lod"):
             self.assertNotIn(key, self.manifest)
 
-    def test_the_default_atlas_lands_under_six_centimetres_a_texel(self) -> None:
-        parts = [TexturedPart(p.part.mesh, phase_steps(p.name, False), (), p.name) for p in sky.with_twins(sp.assemble(sky.STYLE))]
+    def test_the_default_atlas_lands_under_five_centimetres_a_texel(self) -> None:
+        parts = [TexturedPart(sp.drawn(p.part.mesh), phase_steps(p.name, False), (), p.name) for p in cv.with_twins(sp.assemble(sky.STYLE))]
         self.assertLess(cv.texel_of(parts, cv.HULL_ATLAS_PX), TEXEL_MAX_M)
 
     def test_dimensions_match_the_design(self) -> None:
@@ -146,7 +150,10 @@ class SkylarkTransportTests(unittest.TestCase):
 
     # --- frames, symmetry ------------------------------------------------------------------------------------------------
     def test_the_body_origin_is_the_visible_surfaces_centroid(self) -> None:
-        np.testing.assert_allclose(self.xyz.mean(axis=0), [0.0, 0.0, 0.0], atol=1e-3)
+        # x to 5 mm: the lone pieces (ASYMMETRIC) sit a few centimetres off the centre plane, the origin on it.
+        mean = self.xyz.mean(axis=0)
+        self.assertAlmostEqual(float(mean[0]), 0.0, delta=5e-3)
+        np.testing.assert_allclose(mean[1:], [0.0, 0.0], atol=1e-3)
         np.testing.assert_allclose(self.obj.vertices.min(axis=0), self.manifest["aabb_min"], atol=2e-4)
         np.testing.assert_allclose(self.obj.vertices.max(axis=0), self.manifest["aabb_max"], atol=2e-4)
         self.assertAlmostEqual(self.manifest["centroid_offset"][0], 0.0, places=9)
@@ -160,8 +167,9 @@ class SkylarkTransportTests(unittest.TestCase):
         self.assertAlmostEqual(float(0.5 * (lo[0] + hi[0])), 0.0, delta=1e-6)
 
     def test_the_mesh_and_the_surface_are_mirror_symmetric_in_x(self) -> None:
-        assert_mirror_symmetric(self, self.obj.vertices, "hull")
-        assert_mirror_symmetric(self, self.xyz, "visible surface", decimals=4)
+        keep = [sp.drawn(p.part.mesh).vertices for p in cv.with_twins(sp.assemble(sky.STYLE)) if p.name not in ASYMMETRIC]
+        assert_mirror_symmetric(self, np.concatenate(keep), "hull")
+        assert_mirror_symmetric(self, self.xyz_mirrored, "visible surface", decimals=4)
 
     def test_the_capsule_is_forward_and_the_claws_aft(self) -> None:
         authored = self.xyz + self.offset
@@ -182,7 +190,7 @@ class SkylarkTransportTests(unittest.TestCase):
         keep = self.painted
         rgb, authored, area = self.rgb[keep], self.paint_at[keep] + self.offset, self.area[keep]
         x, y, z = authored[:, 0], authored[:, 1], authored[:, 2]
-        top = (np.abs(x) > 4.0) & (np.abs(x) < 9.0) & (z > 40.0) & (z < 48.0) & (y > -0.5)
+        top = (np.abs(x) > 4.5) & (np.abs(x) < 9.0) & (z > 40.0) & (z < 48.0) & (y > -0.5)  # outboard of the ridge's olive flanks
         sand = np.average(rgb[top], axis=0, weights=area[top])
         self.assertGreater(sand[0], sand[2] + 0.05, "khaki: warm, not neutral grey")
         self.assertGreater(float(sand.mean()), 0.22, "a light plating (darker than the capture, which shows lit paint)")
@@ -230,7 +238,7 @@ class SkylarkTransportTests(unittest.TestCase):
         offsets = {name: self.authored(c["offset"]) for name, c in chunks.items()}
         self.assertGreater(offsets["nacelle_r"][0], 10.0)
         np.testing.assert_allclose(chunks["nacelle_l"]["offset"], mirrored(chunks["nacelle_r"]["offset"]), atol=1e-4)
-        self.assertAlmostEqual(float(offsets["capsule"][0]), 0.0, places=4)
+        self.assertAlmostEqual(float(offsets["capsule"][0]), 0.0, delta=0.02, msg="its lone pieces a few centimetres off the centre plane")
         self.assertAlmostEqual(float(offsets["body"][0]), 0.0, places=4)
         self.assertLess(float(offsets["capsule"][2]), 25.0, "the capsule chunk is forward")
         self.assertGreater(float(offsets["body"][2]), 38.0, "the body chunk is aft")
@@ -283,8 +291,11 @@ class SkylarkTransportTests(unittest.TestCase):
             d = self.xyz - np.array(p["main"]["position"])
             near_axis = np.hypot(d[:, 0], d[:, 1]) < p["main"]["radius"] + 0.1
             self.assertAlmostEqual(float(self.xyz[near_axis, 2].max()), p["main"]["position"][2], delta=0.2)
-            nearest = float(np.linalg.norm(self.xyz - np.array(p["retro"]["position"]), axis=1).min())
-            self.assertLess(nearest, 0.6, "the retro sits on the intake")
+            # The retro fills the intake's mouth: its ring of hull is round it, just outside the plume.
+            retro = np.array(p["retro"]["position"])
+            mouth = self.xyz[np.abs(self.xyz[:, 2] - retro[2]) < 0.3]
+            ring = float(np.hypot(*(mouth[:, :2] - retro[:2]).T).min())
+            self.assertAlmostEqual(ring, p["retro"]["radius"], delta=0.3)
 
     def test_cosmetic_rcs_ports_carry_pilot_terms_and_sit_on_the_hull(self) -> None:
         rcs = self.hp["rcs"]
@@ -410,20 +421,25 @@ class SkylarkTransportTests(unittest.TestCase):
     def test_collision_is_mirror_symmetric(self) -> None:
         shapes = {c["name"]: c for c in self.hp["collision"]}
         for name, c in shapes.items():
-            if name.endswith("_r") or "_r_" in name:
-                twin = shapes[name.replace("_r", "_l", 1)]
-                np.testing.assert_allclose(twin["position"], mirrored(c["position"]), atol=1e-4, err_msg=name)
-            elif not (name.endswith("_l") or "_l_" in name):
+            if name.startswith(ASYMMETRIC[1:]):
+                continue
+            part = name.split("_")
+            side = next((k for k, w in enumerate(part) if w in ("r", "l")), None)
+            if side is None:
                 self.assertAlmostEqual(c["position"][0], 0.0, places=4, msg=name)
+            elif part[side] == "r":
+                twin = shapes["_".join(part[:side] + ["l"] + part[side + 1 :])]
+                np.testing.assert_allclose(twin["position"], mirrored(c["position"]), atol=1e-4, err_msg=name)
 
     # --- meshes ----------------------------------------------------------------------------------------------------------
     def test_the_fallback_mesh_and_chunk_meshes_hold_every_piece(self) -> None:
-        parts = [p.part for p in sky.with_twins(sp.assemble(sky.STYLE))]
+        parts = [p.part for p in cv.with_twins(sp.assemble(sky.STYLE))]
         self.assertNotIn("pedestal", {p.name for p in parts}, "the turret sits on the ridge itself")
-        self.assertTrue(all(p.mesh.face_count > 0 for p in parts))
-        self.assertEqual(len(self.obj.faces), sum(p.mesh.face_count for p in parts), "the hull OBJ is every piece")
+        drawn = {id(p): sp.drawn(p.mesh).face_count for p in parts}
+        self.assertTrue(all(n > 0 for n in drawn.values()))
+        self.assertEqual(len(self.obj.faces), sum(drawn.values()), "the hull OBJ is every piece as drawn")
         for entry in self.hp["chunks"]:
-            expected = sum(p.mesh.face_count for p in parts if p.group == entry["name"])
+            expected = sum(drawn[id(p)] for p in parts if p.group == entry["name"])
             self.assertEqual(len(read_obj(self.dir_a / entry["obj"]).faces), expected, entry["name"])
 
     def test_fallback_obj_is_valid_and_holds_the_visible_surface(self) -> None:

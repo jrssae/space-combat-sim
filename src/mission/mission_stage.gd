@@ -257,7 +257,7 @@ func spawn(entry: Dictionary) -> Combatant:
 	var ship_name: String = String(entry["name"])
 	if ship_name.is_empty():
 		ship_name = ships.next_name(ShipPool.ALLY_NAME_PREFIX, ShipPool.ALLY_FIRST_NUMBER) if type == ShipPool.ALLY_TYPE \
-				else ships.next_name()
+				else ships.name_for(type, hash([seed_value, "mission name", entry["offset"]]))
 	var made: Dictionary = BrainFactory.from_behaviour(entry["behaviour"], anchor, hash([ship_name, seed_value]))
 	if not bool(made["ok"]):
 		push_error("Mission: spawn %s: %s" % [ship_name, made["error"]])
@@ -322,7 +322,7 @@ func spawn_through_gate(entry: Dictionary) -> String:
 	var ship_name: String = String(entry["name"])
 	if ship_name.is_empty():
 		ship_name = ships.next_name(ShipPool.ALLY_NAME_PREFIX, ShipPool.ALLY_FIRST_NUMBER) if type == ShipPool.ALLY_TYPE \
-				else ships.next_name()
+				else ships.name_for(type, hash([seed_value, "mission name", entry["offset"]]))
 	var made: Dictionary = BrainFactory.from_behaviour(entry["behaviour"], world.to_universe(gate.global_position),
 			hash([ship_name, seed_value]))
 	if not bool(made["ok"]):
@@ -417,6 +417,29 @@ func raid_station(count: int, scramble: bool) -> String:
 	if traffic == null:
 		return "no station traffic in this scene"
 	return traffic.raid(count, scramble)
+
+
+## Lays a minefield from a mission's entry (M10-T15): its `anchor` ("origin" or "player") and `at` metres from it, the rest the
+## `MineFieldPlan` entry; "" or why not.
+func lay_minefield(entry: Dictionary) -> String:
+	if world == null:
+		return "no world in this scene"
+	var plan_entry: Dictionary = entry.duplicate()
+	plan_entry["centre"] = [0, 0, 0]
+	var problem: String = MineFieldPlan.problem(plan_entry)
+	if not problem.is_empty():
+		return problem
+	var where: Variant = plan_entry.get("at", [0, 0, 0])
+	if not (where is Array) or (where as Array).size() != 3:
+		return "at must be [x, y, z]"
+	var anchor := UniversePos.new(0.0, 0.0, 0.0, system_id)
+	if str(entry.get("anchor", "origin")) == "player" and player != null and player.ship != null:
+		anchor = world.to_universe(player.ship.global_position)
+	var at: UniversePos = anchor.plus_local(Vector3(float(where[0]), float(where[1]), float(where[2])))
+	var made: MineFieldPlan = MineFieldPlan.place(plan_entry)
+	var field: MineField = MineField.spawn_in(world, at, true)
+	field.build(made.rows)
+	return ""
 
 
 ## The player is still on its rack or rail.
@@ -572,6 +595,24 @@ func _selected_id() -> int:
 	var targeting: TargetingController = player.ship.targeting if player != null and player.ship != null \
 			and is_instance_valid(player.ship) else null
 	return targeting.selected_id() if targeting != null else 0
+
+
+## Sends an AI craft to a ship's docking collar (M10-T53, `ShipDocks.dock_ship`). False, with an error, when it cannot go.
+func dock_at(craft_name: String, ship_name: String, port_name: String) -> bool:
+	var why: String = _main.ship_docks.dock_ship(craft_name, ship_name, port_name) if _main != null and _main.ship_docks != null \
+			else "no docks in this scene"
+	if not why.is_empty():
+		push_error("Mission: dock_at %s: %s" % [craft_name, why])
+	return why.is_empty()
+
+
+## Sends a craft mated on a ship's collar on its way (M10-T53). False, with an error, when it is not docked.
+func undock(craft_name: String) -> bool:
+	var why: String = _main.ship_docks.undock_ship(craft_name) if _main != null and _main.ship_docks != null \
+			else "no docks in this scene"
+	if not why.is_empty():
+		push_error("Mission: undock %s: %s" % [craft_name, why])
+	return why.is_empty()
 
 
 ## Control's docking offer is the mission's to say: the HUD line stays off (M8-T06).

@@ -14,6 +14,13 @@ extends Node3D
 ##   so a rebase mid-shot moves nothing on screen. The shot's clock runs on physics ticks; at its end, or on `stop_shot`, the
 ##   rig goes back to the mode it left. While a shot plays, `set_mode` only changes the mode it will go back to.
 ##
+## - Under an autopilot (M10-T110, Q133) `set_autopilot_look` keeps free look on with no button held (`AutopilotLook`): the view
+##   rests on the autopilot's destination until the pilot turns it. A shot or a change of view puts it back on the destination.
+##   The first shot after it must still cut to a new angle on it (Q136, `view_before_cut`).
+##
+## - Every cut is logged in `cuts` (`CutLog`, M10-T100) with the views either side, so a test or a capture can check that no cut
+##   lands on nearly the same angle (`CutAngle`); `camera.cut_frames <dir>` saves the frames either side of each.
+##
 ## - The pause backdrop (M5-T42) plays `PauseOrbitPath` on the same cinematic camera while the pause menu is open. The rig runs
 ##   with process mode always for as long as it plays, since the tree is paused; the phase advances on the frame's `delta`.
 ##   It blends in from the view in use, and stopping it cuts back to the mode it left, with the chase camera snapped to the ship.
@@ -50,6 +57,8 @@ var mode: Mode:
 var _mode: Mode = Mode.CHASE
 ## Free look (`CameraLook`): the goal updated each physics tick, and the angles actually shown, eased toward it every frame.
 var _look: CameraLook = CameraLook.new()
+## Free look under an autopilot (M10-T110).
+var autopilot_look: AutopilotLook = AutopilotLook.new()
 var _shown_yaw: float = 0.0
 var _shown_pitch: float = 0.0
 var _target: Node3D = null
@@ -72,6 +81,18 @@ var _backdrop_phase: float = 0.0
 var _backdrop_age_s: float = 0.0
 var _backdrop_from: Transform3D = Transform3D.IDENTITY
 var _backdrop_process_mode: ProcessMode = Node.PROCESS_MODE_INHERIT
+
+## Every cut, with the views either side (M10-T100).
+var cuts: CutLog = CutLog.new()
+## A folder the frames either side of each cut are saved in, for review sheets; "" saves none.
+var cut_frames: String = ""
+# A shot stopped this frame: `{id, before, after, frame}`, logged as a cut to the pilot's camera unless another shot follows at once.
+var _leaving: Dictionary = {}
+# The take of the shot on screen, to log the cuts inside a shot of several takes.
+var _shot_take: int = 0
+# The point the shot on screen aims at, the subject a cut to it is measured against.
+var _shot_look: Vector3 = Vector3.ZERO
+var _frames_saved: int = 0
 
 @onready var cockpit_pivot: Node3D = $CockpitPivot
 @onready var cockpit_camera: Camera3D = $CockpitPivot/CockpitCamera
@@ -100,6 +121,14 @@ func _ready() -> void:
 				"doc": "Where the pause menu's camera move is in its loop, 0 to 1"},
 		&"shot_time_s": {"get": func() -> float: return _shot_time_s if _shot != null else 0.0, "unit": "s",
 				"doc": "Sim time into the shot playing"},
+		&"cut_log": {"get": func() -> bool: return cuts.printing, "set": func(value: Variant) -> void: cuts.printing = bool(value),
+				"type": TYPE_BOOL, "doc": "Print every camera cut with how far it turns and moves the view (M10-T100)"},
+		&"last_cut": {"get": func() -> String: return String(cuts.entries.back()["text"]) if not cuts.entries.is_empty() else "none",
+				"doc": "The last camera cut: from, to, how far it turned and moved the view"},
+		&"cut_frames": {"get": func() -> String: return cut_frames, "set": func(value: Variant) -> void: cut_frames = str(value),
+				"type": TYPE_STRING, "doc": "Save the frames either side of each cut in this folder (\"\" for none), for review sheets"},
+		&"autopilot_look": {"get": func() -> String: return autopilot_look.state_name(),
+				"doc": "Free look under an autopilot (M10-T110): off, default (the view on the autopilot's destination) or free (where the pilot turned it)"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"camera",
 			"Switch to the cockpit or chase camera; with no argument, toggle",
@@ -135,6 +164,8 @@ func _process(delta: float) -> void:
 		advance_backdrop(delta)
 	if _shot != null:
 		update_cinematic(Engine.get_physics_interpolation_fraction())
+	elif not _leaving.is_empty() and int(_leaving["frame"]) != Engine.get_process_frames():
+		_flush_leaving()
 
 
 ## Called by Main (M1-T15) with the ship's CockpitAnchor, hardpoints chase_anchor and set_cockpit_interior_visible
@@ -177,9 +208,22 @@ func setup(target: Node3D, cockpit_anchor: Node3D, chase_offset_local: Vector3, 
 ## stick (absolute, x right, y up) or the mouse travel (pixels, x right, y up) and the ship does not; released, it eases back
 ## to centre. In the cockpit the pilot turns their head; in the chase view the camera pans around the ship.
 func set_look(dt: float, active: bool, stick: Vector2, mouse_px: Vector2) -> void:
+	autopilot_look.end()
 	if _look_held or _shot != null or _backdrop != null:
 		return
 	_look.step(dt, active, stick, mouse_px, float(Settings.get_value(&"mouse_look_deg_per_px")))
+
+
+## Free look while an autopilot flies the ship (M10-T110), called once per physics tick in place of `set_look`: the stick and the
+## mouse turn the view with no button held; untouched, or after `reset`, the view turns toward `destination` (a world point): in
+## the chase view the camera swings round the ship to look past it, in the cockpit the head turns, within the usual limits.
+func set_autopilot_look(dt: float, destination: Vector3, stick: Vector2, mouse_px: Vector2, reset: bool) -> void:
+	if _look_held or _shot != null or _backdrop != null or not _has_target():
+		return
+	var ship: Transform3D = _target.global_transform
+	var eye: Vector3 = cockpit_pivot.global_position if _mode == Mode.COCKPIT else ship.origin
+	var aim: Variant = AutopilotLook.aim_of(ship.basis.orthonormalized().inverse() * (destination - eye))
+	autopilot_look.step(_look, dt, aim, stick, mouse_px, float(Settings.get_value(&"mouse_look_deg_per_px")), reset)
 
 
 ## The look angles the view is easing toward, degrees (yaw right, pitch up).
@@ -215,6 +259,7 @@ func set_mode(new_mode: Mode) -> void:
 	_mode = new_mode
 	_look.reset()
 	_look.set_mode(_mode == Mode.COCKPIT)
+	autopilot_look.tracking = true  # a new view under an autopilot starts on its destination
 	_shown_yaw = 0.0
 	_shown_pitch = 0.0
 	_apply_mode()
@@ -294,6 +339,15 @@ func advance_backdrop(delta: float) -> void:
 ## Plays `shot` on the cinematic camera from its start, replacing any shot playing. `actor_pose(name)` and `origin_to_local(offset)`
 ## place its points every frame (`CinematicShot.pose_at`).
 func play_shot(shot: CinematicShot, actor_pose: Callable, origin_to_local: Callable) -> void:
+	var from_id: String = CutLog.PILOT
+	var before: Transform3D = active_camera().global_transform
+	if not _leaving.is_empty() and int(_leaving["frame"]) == Engine.get_process_frames():
+		from_id = _leaving["id"]  # stopped and replaced in one frame: the pilot's camera was never seen
+		before = _leaving["before"]
+		_leaving = {}
+	elif _shot != null:
+		from_id = String(_shot.id)
+	_flush_leaving()
 	stop_backdrop()
 	if _shot == null:
 		_return_mode = _mode
@@ -302,9 +356,12 @@ func play_shot(shot: CinematicShot, actor_pose: Callable, origin_to_local: Calla
 	_shot_origin_to_local = origin_to_local
 	_shot_time_s = 0.0
 	_shot_prev_time_s = 0.0
+	_shot_take = shot.take_index(0.0)
 	update_cinematic(1.0)
 	cinematic_camera.reset_physics_interpolation()
 	set_mode(Mode.CINEMATIC)
+	_log_cut(from_id, before, String(shot.id), cinematic_camera.global_transform, _filmed(cinematic_camera.global_transform,
+			_shot_look, cinematic_camera.fov))
 
 
 ## Ends the shot playing now and goes back to the mode it left. Nothing happens with no shot.
@@ -312,12 +369,16 @@ func stop_shot() -> void:
 	if _shot == null:
 		return
 	var ended: StringName = _shot.id
+	var before: Transform3D = cinematic_camera.global_transform
 	_shot = null
 	_shot_actor_pose = Callable()
 	_shot_origin_to_local = Callable()
 	set_mode(_return_mode)
 	if _mode == Mode.CHASE:
 		snap_chase()
+	_flush_leaving()
+	_leaving = {"id": String(ended), "before": before, "after": active_camera().global_transform,
+			"frame": Engine.get_process_frames()}
 	shot_finished.emit(ended)
 
 
@@ -328,6 +389,15 @@ func playing_shot() -> CinematicShot:
 
 func is_playing_shot() -> bool:
 	return _shot != null
+
+
+## The view a cut into a shot must clearly differ from (the no-same-angle rule, `CutAngle`): the shot on screen, or the pilot's
+## camera while an autopilot flies the ship (`under_autopilot`; Q136: wherever the pilot has turned it). Null for the pilot's
+## camera in free flight, which is exempt.
+func view_before_cut(under_autopilot: bool) -> Variant:
+	if _shot != null or under_autopilot:
+		return active_camera().global_transform
+	return null
 
 
 ## Sim seconds into the shot playing.
@@ -345,6 +415,12 @@ func update_cinematic(fraction: float) -> void:
 	var pose: CinematicShot.Pose = _shot.pose_at(t, _shot_actor_pose, _shot_origin_to_local)
 	if pose == null:
 		return
+	var take: int = _shot.take_index(t)
+	if take != _shot_take:  # a cut inside the shot, from one of its takes to the next
+		_log_cut("%s#%d" % [_shot.id, _shot_take], cinematic_camera.global_transform, "%s#%d" % [_shot.id, take], pose.transform,
+				_filmed(pose.transform, pose.look_at, pose.fov))
+		_shot_take = take
+	_shot_look = pose.look_at
 	cinematic_camera.global_transform = pose.transform
 	cinematic_camera.fov = pose.fov
 
@@ -381,6 +457,42 @@ static func mode_name(m: Mode) -> StringName:
 ## chosen by name: it comes with a shot.
 static func mode_from_name(mode_text: StringName) -> Mode:
 	return Mode.COCKPIT if mode_text == &"cockpit" else Mode.CHASE
+
+
+# Logs a shot stopped earlier as a cut back to the pilot's camera.
+func _flush_leaving() -> void:
+	if _leaving.is_empty():
+		return
+	var gone: Dictionary = _leaving
+	_leaving = {}
+	if _has_target():
+		_log_cut(gone["id"], gone["before"], CutLog.PILOT, gone["after"], _target.global_position)
+
+
+# What a view of the shot films (`CutAngle.subject_of`): the ship when it is in sight and in the picture.
+func _filmed(view: Transform3D, look_at: Vector3, fov_deg: float) -> Vector3:
+	var ship: Variant = _target.global_position if _has_target() and _target.is_visible_in_tree() else null
+	return CutAngle.subject_of(view, look_at, fov_deg, ship)
+
+
+# `subject`: what the new view films.
+func _log_cut(from_id: String, before: Transform3D, to_id: String, after: Transform3D, subject: Vector3) -> void:
+	cuts.record(from_id, before, to_id, after, subject)
+	if not cut_frames.is_empty() and is_inside_tree():
+		_save_cut_frames(cuts.entries.back())
+
+
+# The frame before the cut (the last one drawn) and the first one after it, numbered in order, for review sheets.
+func _save_cut_frames(cut: Dictionary) -> void:
+	_frames_saved += 1
+	var stem: String = "%s/cut%03d_%s__%s" % [cut_frames, _frames_saved, String(cut["from"]).validate_filename(),
+			String(cut["to"]).validate_filename()]
+	DirAccess.make_dir_recursive_absolute(cut_frames)
+	get_viewport().get_texture().get_image().save_png(stem + "_a.png")
+	await RenderingServer.frame_post_draw
+	if is_inside_tree():
+		get_viewport().get_texture().get_image().save_png(stem + "_b.png")
+		print("CUT FRAMES %s %s" % [stem, cut["text"]])
 
 
 func _has_target() -> bool:

@@ -27,12 +27,8 @@ func _raider(distance_m: float) -> Combatant:
 	return alive[alive.size() - 1]
 
 
-func _explosions() -> Array[Explosion]:
-	var out: Array[Explosion] = []
-	for child: Node in main.effects.get_children():
-		if child is Explosion and not child.is_queued_for_deletion():
-			out.append(child as Explosion)
-	return out
+func _explosions() -> Array[ExplosionView]:
+	return ExplosionView.live(main.effects)
 
 
 func _flash_count() -> int:
@@ -66,7 +62,7 @@ func test_a_near_death_is_the_full_explosion_as_before() -> void:
 	await _ticks(1)
 	var debris_before: int = main.debris.active_chunk_count()
 	raider.damageable.kill()
-	var made: Array[Explosion] = _explosions()
+	var made: Array[ExplosionView] = _explosions()
 	assert_eq(made.size(), 1, "one explosion")
 	assert_false(made[0].reduced, "the full effect")
 	assert_eq(_flash_count(), 0, "no far flash")
@@ -81,7 +77,7 @@ func test_a_death_between_is_a_reduced_explosion_with_no_light_and_no_debris() -
 	assert_eq(_level(r, raider.ship.global_position), ExplosionLod.Level.REDUCED, "(the raider sits in the reduced band)")
 	var debris_before: int = main.debris.active_chunk_count()
 	raider.damageable.kill()
-	var made: Array[Explosion] = _explosions()
+	var made: Array[ExplosionView] = _explosions()
 	assert_eq(made.size(), 1)
 	assert_true(made[0].reduced, "the reduced effect")
 	assert_false(made[0].lit(), "no light")
@@ -106,8 +102,9 @@ func test_a_far_death_is_a_point_flash_that_costs_no_node_and_no_particle() -> v
 	assert_eq(main.fx.busy_count(), busy_before, "no particles")
 	assert_eq(main.debris.active_chunk_count(), debris_before, "no debris")
 	assert_eq(_flash_count(), 1, "one far flash")
-	assert_almost_eq(info.blast_energy_j, raider.ship.mass * DestructionDirector.BLAST_J_PER_KG, 1.0, "the blast's energy stays on the event")
-	assert_gt(info.blast_radius_m, 0.0, "and its radius")
+	var death: BlastSpec = BlastTable.hull_death(raider.ship.spec.asset_id)
+	assert_almost_eq(info.blast_energy_j, death.energy_j(), 1.0, "the blast's energy stays on the event (M10-T09: the raider's row)")
+	assert_eq(info.blast_radius_m, death.radius_m, "and its radius")
 	await _ticks(60)
 	assert_eq(_flash_count(), 0, "the flash is over within a second")
 
@@ -135,11 +132,12 @@ func test_a_far_capitals_death_flashes_leaves_play_and_keeps_its_blast_on_the_ev
 	await _ticks(4)
 	assert_true(cap.is_tier_parked(), "(14 km: a tier row)")
 	var events: Array[HitInfo] = []
-	main.director.capital_destroyed.connect(func(_c: CapitalStandin, info: HitInfo) -> void: events.append(info))
+	main.director.capital_destroyed.connect(func(_c: CapitalBody, info: HitInfo) -> void: events.append(info))
 	assert_true(cap.damageable.kill())
 	assert_eq(events.size(), 1, "the death is an event")
-	assert_almost_eq(events[0].blast_energy_j, cap.mass * DestructionDirector.BLAST_J_PER_KG, 1.0, "its blast energy on it")
-	assert_almost_eq(events[0].blast_radius_m, cap.damageable.bounding_radius * DestructionDirector.BLAST_RADIUS_FACTOR, 0.01)
+	var death: BlastSpec = BlastTable.spec(&"capital_reactor")
+	assert_almost_eq(events[0].blast_energy_j, death.energy_j(), 1.0, "its blast energy on it (M10-T09: a carrier's reactor)")
+	assert_eq(events[0].blast_radius_m, death.radius_m)
 	assert_false(cap.visible or cap.can_process(), "the capital left play")
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	assert_false(sim.core.tier_has(cap.get_instance_id()), "and the tier")

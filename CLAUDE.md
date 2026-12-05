@@ -14,22 +14,27 @@ official or ripped franchise assets (models, textures, audio, footage, logos). A
 
 - `docs/architecture.md`: the design contract (stack, decisions, layout, flight model, input, rendering, assets,
   tests, conventions). Read it before writing code.
-- `docs/milestones/`: one file per milestone; the latest is the current one, with its acceptance criteria and the **ordered task list**.
-- `docs/roadmap.md`: what comes after, so you do not paint us into a corner.
+- `docs/milestones/`: one file per planned milestone, with its acceptance criteria and the **ordered task list**.
+- `docs/roadmap.md`: every milestone in two tables whose **Status** column says which one is current, and what comes after,
+  so you do not paint us into a corner.
 - `docs/playtest.md`: how the maintainer runs the game and the human (H) acceptance checklist.
 - `docs/design-references.md`: written descriptions of the reference designs (Starfury, station, raiders, bots).
   Reference images are not in the repo; if you need more detail, **ask the maintainer for references**.
 - `docs/research-notes.md`: verified versions, URLs, container quirks (what is reachable, what is not).
 - `docs/third-party.md`: every dependency and its licence; update it in the same PR as the dependency.
+- `docs/howto-faction-fighter.md`: the recipe for a new faction fighter (files, steps, numbers, pitfalls, balance harnesses); read it before building one.
+- `docs/howto-capital-ship.md`: the recipe for a capital ship, station or big liner (setup interview, look sheet, measured spec, fidelity harness, gates, review, free flight, pitfalls); read it before building or rebuilding one.
 
 ## Start here
 
 1. `scripts/setup_godot.sh` (installs Godot 4.7.2 into `.tools/godot/`, verified by SHA-256).
 2. `scripts/gen_assets.sh` (runs `python3 -m tools.procgen build all` into `assets/generated/`; needs `numpy`).
 3. `scripts/run_tests.sh` (Python tests, `godot --headless --import`, GUT headless; must exit 0).
-4. Open the latest milestone entry in `docs/milestones/`, find the first task in its task table whose Status is not
-   `done` (or `not needed`) and whose "Done when" is not met, and do that one task as one PR-sized change. If none of the scripts exist yet, you are on **M1-T01**. Once a milestone is accepted
-   (its status line says so), the next milestone's file is the latest one.
+4. Find the current milestone in `docs/roadmap.md`'s milestone tables: the row whose Status is `in progress`. Open its file in
+   `docs/milestones/`, find the first task in its task table whose Status is not `done` (or `not needed`) and whose "Done
+   when" is not met, and do that one task as one PR-sized change. If no row is `in progress`, or more than one is, ask the
+   maintainer which milestone to work on; never pick one by its file's name or date. If none of the scripts exist yet, you
+   are on **M1-T01**.
 
 Until T01 lands, download/clone details are in `docs/research-notes.md` ("Container findings"): GitHub release
 assets and `git clone` work through the proxy; `archive/refs/tags/*.zip`, `api.github.com` and the Godot docs
@@ -40,6 +45,14 @@ site do not.
 Milestones were renumbered on 2026-11-18 (`docs/roadmap.md`, "After the tutorial", has the mapping): docs and code written
 before then use the old numbers, so an old "M12" means today's M10 (factions and capital ships), an old "M9" today's M26.
 M8.5 (Opus maintainability, `m8.5-opus-maintainability.md`) was added on 2026-11-19 between M8 and M9 without renumbering.
+M13.5 (fit and finish, `m13.5-fit-and-finish.md`) was added on 2026-11-27 between M13 and M14 the same way.
+
+Each milestone's row in `docs/roadmap.md`'s two milestone tables has a **Status**: `accepted` (the maintainer accepted it;
+with the date when known), `in progress` (its first task started), `planned` (its file is written, no task started), `not
+started` (a roadmap row only) or `not needed`. Update the row in the same commit that changes it: writing a milestone's file
+makes it `planned`, its first task's commit makes it `in progress`, the maintainer's acceptance makes it `accepted`. The
+milestone file's own status line says the same. A file can be written long before its milestone runs, so the roadmap's Status,
+not the files in `docs/milestones/`, says which milestone is current.
 
 Every milestone file in `docs/milestones/` has an ordered task table (`## Task breakdown (ordered)`) with a **Status**
 column: `done` (merged into the milestone branch, its "Done" notes written), `in progress`, `not started`, or `not
@@ -66,7 +79,9 @@ been planned were taken for done.
 - Never use an agent on Max effort level. 
 - Do not commit `assets/generated/`, `.tools/`, `.godot/`, `references/` or `reports/` (already in `.gitignore`).
 - Do not edit `README.md`, `LICENSE`, `DISCLAIMER.md` (owned by the maintainer) or files under `addons/gut/` and `addons/lens_effects/`
-  (vendored upstream code; see `docs/third-party.md`).
+  (vendored upstream code; see `docs/third-party.md`). One exception (maintainer, 2026-12-04): when a ship's reference model gets
+  its own row in `docs/third-party.md` ("Reference-derived data"), remove that model's link from README's "Reference Sources"
+  list in the same commit; the list keeps only general references and models not yet matched to a ship.
 - Two languages, split by cost. Per-tick work that scales with entity count (flight, brains and perception,
   contacts, hit sweeps, weapons, the low-attention tier, anything run per ship, bolt or missile every tick) goes
   in the native core: Rust with gdext under `native/`, engine-free kernels inside the guard test
@@ -122,6 +137,8 @@ been planned were taken for done.
   `--build-native` rebuilds the library from the staged sources when they touch `native/`), then rebuild the assets whose generators
   you touched there (`cd reports/scratch/<name> && python3 -m tools.procgen build <id> --out assets/generated`), `--import` and test
   with `--path reports/scratch/<name>` (Python tests from inside it). Report the counts from that copy, and `--clean` it after.
+- Scratch copies are 7-10 GB each (maintainer, 2026-12-03: `reports/` reached 269 GB): `--clean` a copy as soon as you no longer
+  need it, and delete any copy under `reports/scratch/` untouched for more than 48 hours (check no process uses it first).
 - Screenshots: every screenshot or captured frame an agent takes, for any request, goes under `references/screenshots/`
   (gitignored) in a subfolder named for the request, e.g. `references/screenshots/T13 Saturn 4 current replacement/`.
   Never `/tmp` or `reports/`, and never commit them. In a worktree, use the main checkout's `references/` so the
@@ -132,6 +149,9 @@ been planned were taken for done.
 - Comments in the code must explain the goal of the method, not the functionality of the code. complex logic must explain what it's purpose is, not what it is actually doing. Comments must be human readable and short; do not over explain. 
 - Each task mentioned to the user must use a short, one sentence explanation in parenthesis such as this example: "After that I'll start T19 (Splat LOD chain and LodSwitcher) properly." This is so the user can more easily understand what the task is.
 - Keep a list of all console commands in an info.md document
+- Cinematic shots (maintainer, 2026-12-03): a cut never lands on the same or nearly the same camera angle as the shot before
+  it, even from a different take; consecutive shots differ clearly in camera position and direction (`docs/architecture.md`,
+  "No same angle after a cut").
 - The main thread is primarily an overseer and organizer. Agents are spun up for task work, with the model and effort appropriate
   for the work being done.
 - Briefs: name the exact sections and files an agent should read, tell it to grep rather than read whole docs, and ask for short
