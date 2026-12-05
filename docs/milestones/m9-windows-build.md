@@ -265,7 +265,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | not started |
 | T19 | Keep both platforms green after M9: the "Platforms" rules in `CLAUDE.md`, the cross-platform section in the architecture, the milestone template's Platforms criterion and close-out runs, and M10's "adopt M9" task | T10 | Opus | - | AC16 | not started |
 | T20 | Merge `main` into `m9` (M10's work in progress, 459 commits) and adopt it: the conflicts, M10's kernels on `libm`, M10's parity files classed with a Windows mode, one re-record, assets and native library rebuilt (maintainer, 2026-12-05) | - | Opus | Linux | Merge committed; the guard and `maths_golden` green; every parity file green in both modes; pushed and both CI builds green | in progress |
-| T21 | Retest everything on the merged base: each earlier task's "Done when" (T01 to T09, T15, T16), the standard suite twice, AC6, the release and its glibc floor, the distroboxes, Proton, the parked T17 work restored | T20 | Opus | Linux and Windows runners | Every earlier result repeated on `m9` after T20, recorded in a table in the T21 section | not started |
+| T21 | Retest everything on the merged base: each earlier task's "Done when" (T01 to T09, T15, T16), the standard suite twice, AC6, the release and its glibc floor, the distroboxes, Proton, the parked T17 work restored | T20 | Opus | Linux and Windows runners | Every earlier result repeated on `m9` after T20, recorded in a table in the T21 section | in progress |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
 ### M9-T01 Repo plumbing
@@ -658,3 +658,11 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **The parked T17 work:** saved as `stash@{0}` ("M9-T17 WIP ...") and in `reports/tmp/m9-t17-wip/`; restored after T20, its
   `ci.yml` edits merged with `main`'s (`PROCGEN_MEM_MB`), then T17 continues.
 - **Done when:** every row of the retest table passes, or its failure has a task.
+
+**Retest table** (filled as checks run; "before" is the pre-T20 result, "after" the merged base's):
+
+| Task | Check | Before (pre-T20) | After (merged base) |
+|---|---|---|---|
+| T04 | guard, `maths_golden` | green (15 functions) | green (18 entries, T20) |
+| T05 | parity files in both modes | 20 files green | 23 files green, 154/154 each mode (T20) |
+| T04 | standard suite, run 1 | green twice | one failure: `test_wing_gaps` seed 2 (T20 run, under investigation) |
