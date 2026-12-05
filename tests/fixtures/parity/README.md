@@ -197,3 +197,30 @@ recording is read bit for bit. The Windows mode never reads a Linux digest and n
   second run, bit for bit. `brain_tolerance` and `flight_parity_fight` (slow): the threaded fight against the delayed step
   flown live, bit for bit; their tolerances against the GDScript references (hits within 20 %) hold in both modes.
   `weapon_rows_battle` (slow) needs nothing: it holds counts within 10 % of the recording, the same in both modes.
+
+
+**M9-T20 re-recorded** `brain_tolerance`, `turret_kernel` and `weapon_rows_battle`, after merging `main` (M10's work in
+progress, `d776625b`) into `m9` and moving M10's native code onto `libm` (35 calls on 29 lines in 11 files). Run with M9-T04's
+list. Both sides had re-recorded `brain_tolerance` and `turret_kernel`, so the merge took `main`'s as placeholders; `main`'s
+native build still gives them bit for bit on the merged tree, and every other recording (the 100-ship battles,
+`flight_parity_fight`, `pilot_kernels`, M10's `beam_landing`, `blast_landing`, `capital_helm`, `damage_rules`) matches as it
+was. What moved (old → new):
+
+- `brain_tolerance` native, `furball_50_seed_2` and `spread_50_seed_2`: one ship's position at 10 s (by 4e-5 m and 5e-4 m),
+  as at M9-T04; hits (446, 427) and mix unchanged; the other four cases unchanged.
+- `turret_kernel` `seed_7` 594 of 600 ticks, `rebase_at_90` 239 of 240, `relation_changed_at_120` 125 of 240: only each
+  turret's logged aim error (`libm::atan2f`), by at most 2e-7 of itself; every pick, aim vector, shot, projectile made, hit,
+  kill, mine and the end counts are the old log's (compared field by field against `main`'s native build).
+- `weapon_rows_battle` 966 → 967 hits (the other counts unchanged): not from this task. `origin/main` alone (its code, its
+  native build, assets from its generators) gives 967 too; its recording was one hit behind its own assets.
+
+**M9-T20: M10's parity files** take M9-T05's classes. The 23 test files on `m9` now: M9-T05's 20 less `mine_kernel` (gone
+with its test in M10-T15), plus
+
+- **Exact everywhere:** `damage_rules` (synthetic hulls and ops on the damage store: no Jolt, no engine trig).
+- **Turned inputs, made portable:** `capital_helm` (still the GDScript helm's recording, within 1e-5). Its poses come from
+  `PortableBasis.from_axis_angle` (the engine's `Basis(axis, angle)` in its own 32-bit steps) and its flips from
+  `PortableBasis.from_euler`; 6 angles needed an entry (`engine_trig.json`'s `capital_helm_singles`). No output moved.
+- **Windows mode:** `beam_landing` (the seeded battle, Jolt and GDScript: one thread against six, bit for bit) and
+  `blast_landing` (the main scene: each case, one thread, the `delayed` step and the slow frame, against a six-thread run in
+  the same process, and the six-thread case against a second one).

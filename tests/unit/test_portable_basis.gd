@@ -39,3 +39,21 @@ func test_it_is_the_engines_turn_everywhere() -> void:
 			worst = maxf(worst, (b[k] - engine[k]).length())
 		worst = maxf(worst, absf(b.determinant() - 1.0))
 	assert_lt(worst, 1.0e-5, "within rounding of the engine's turn, and a rotation (worst %.9f)" % worst)
+
+
+func test_its_axis_turn_is_the_engines_turn_everywhere() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2020
+	var worst: float = 0.0
+	for i: int in 2000:
+		var axis := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
+		if axis.length_squared() < 1e-6:
+			continue
+		axis = axis.normalized()
+		var angle: float = rng.randf_range(-30.0, 30.0)
+		var b: Basis = PortableBasis.from_axis_angle(axis, angle)
+		var engine := Basis(axis, angle)
+		for k: int in 3:
+			worst = maxf(worst, (b[k] - engine[k]).length())
+		worst = maxf(worst, absf(b.determinant() - 1.0))
+	assert_lt(worst, 1.0e-5, "within rounding of the engine's axis turn, and a rotation (worst %.9f)" % worst)

@@ -243,8 +243,8 @@ impl Battery {
 /// Where a muzzle is in the World: the mount turned to `azimuth` round its up and lifted to `elevation`, as `TurretMount` turns
 /// its Yaw and Pitch nodes, `trunnion` in the yaw frame and `muzzle` in the pitch frame (Godot axes: -z down the barrel).
 pub fn muzzle_point(f: &tk::Frame, azimuth: f64, elevation: f64, trunnion: Vector3, muzzle: Vector3) -> Vector3 {
-    let (se, ce) = elevation.sin_cos();
-    let (sa, ca) = azimuth.sin_cos();
+    let (se, ce) = libm::sincos(elevation);
+    let (sa, ca) = libm::sincos(azimuth);
     let (mx, my, mz) = (f64::from(muzzle.x), f64::from(muzzle.y), f64::from(muzzle.z));
     let (px, py, pz) = (mx, my * ce - mz * se, my * se + mz * ce);
     let (lx, ly, lz) = (f64::from(trunnion.x) + px, f64::from(trunnion.y) + py, f64::from(trunnion.z) + pz);
@@ -280,21 +280,21 @@ pub fn lay_on(f: &tk::Frame, b: &Barrel, point: Vector3) -> (f64, f64) {
     let rel = sub(point, f.pivot);
     let (along, across) = (f64::from(dot(rel, f.forward)), f64::from(dot(rel, f.side)));
     let beside = f64::from(b.trunnion.x) + f64::from(b.muzzle.x);
-    let flat = along.hypot(across);
+    let flat = libm::hypot(along, across);
     let azimuth = if flat > beside.abs() {
-        let turned = across.atan2(along) + (beside / flat).asin();
+        let turned = libm::atan2(across, along) + libm::asin(beside / flat);
         turned - std::f64::consts::TAU * (turned / std::f64::consts::TAU).round()
     } else {
         b.azimuth
     };
-    let (sa, ca) = azimuth.sin_cos();
+    let (sa, ca) = libm::sincos(azimuth);
     // The point as the trunnion sees it in the plane the barrels lift in.
     let ahead = along * ca + across * sa + f64::from(b.trunnion.z);
     let above = f64::from(dot(rel, f.up)) - f64::from(b.trunnion.y);
     let over = f64::from(b.muzzle.y);
-    let reach = ahead.hypot(above);
-    let less = if reach > over.abs() { (over / reach).asin() } else { 0.0 };
-    (azimuth, (above.atan2(ahead) - less).clamp(b.min_elevation, std::f64::consts::FRAC_PI_2))
+    let reach = libm::hypot(ahead, above);
+    let less = if reach > over.abs() { libm::asin(over / reach) } else { 0.0 };
+    (azimuth, (libm::atan2(above, ahead) - less).clamp(b.min_elevation, std::f64::consts::FRAC_PI_2))
 }
 
 /// A battery's shot at a projectile: the pulse leaves the tip of the barrel as it is drawn and, wherever the mount can turn

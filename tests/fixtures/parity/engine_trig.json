@@ -32,6 +32,15 @@
     "fc72b640": "a6a50cbf 1de7553f",
     "fcc71640": "ff0f353f e6f934bf"
   },
+  "capital_helm_sequences": {},
+  "capital_helm_singles": {
+    "0c4166bf": "e37048bf 163f1f3f",
+    "4c8512bf": "b1a60abf b033573f",
+    "4e98ac3f": "eeb1793f fcdc613e",
+    "a2241ac0": "7b4f2bbf bc3b3ebf",
+    "b01e533f": "67fd3b3f fac42d3f",
+    "c070563e": "63e0543e 39687a3f"
+  },
   "ram_sweep_cull": {
     "0001eebd": "f377edbd f4457e3f",
     "000c75bf": "a14d51bf 9c67133f",

@@ -737,7 +737,7 @@ pub fn bears(f: &Frame, min_elevation: f64, range_m: f64, target_at: Vector3) ->
         return false;
     }
     let toward = normalized(sub(target_at, f.pivot));
-    f64::from(dot(toward, f.up)).clamp(-1.0, 1.0).asin() >= min_elevation
+    libm::asin(f64::from(dot(toward, f.up)).clamp(-1.0, 1.0)) >= min_elevation
 }
 
 /// A shot's direction: the axis thrown off by up to `spread_rad`, evenly over the cone's disc, from a hash of the mount's

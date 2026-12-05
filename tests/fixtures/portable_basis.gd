@@ -1,11 +1,12 @@
 class_name PortableBasis
 extends RefCounted
-## Test fixture (M9-T05): `Basis.from_euler` with Linux's bits on every platform, for the parity tests whose seeded inputs
-## are turned bases (`test_ram_sweep_cull`, `test_body_registry`, `test_sim_core`'s crowds). The engine takes the 32-bit sine
-## and cosine from the host's libm, whose last bits differ between glibc and Windows' runtime. Here they are the 64-bit `sin`
-## and `cos` rounded to 32 bits (alike on any libm accurate to an ULP), except for the angles where glibc's 32-bit value is
-## an ULP off that: those are stored (`tests/fixtures/parity/engine_trig.json`, one case per test file). The rest is the
-## engine's own `Basis` products in its order (`Basis::set_euler`, YXZ), which need no libm.
+## Test fixture (M9-T05): `Basis.from_euler` (and `Basis(axis, angle)`, M9-T20) with Linux's bits on every platform, for the
+## parity tests whose seeded inputs are turned bases (`test_ram_sweep_cull`, `test_body_registry`, `test_sim_core`'s crowds,
+## `test_capital_helm_parity`). The engine takes the 32-bit sine and cosine from the host's libm, whose last bits differ
+## between glibc and Windows' runtime. Here they are the 64-bit `sin` and `cos` rounded to 32 bits (alike on any libm accurate
+## to an ULP), except for the angles where glibc's 32-bit value is an ULP off that: those are stored
+## (`tests/fixtures/parity/engine_trig.json`, one case per test file). The rest is the engine's own `Basis` products in its
+## order (`Basis::set_euler`, YXZ; `Basis::set_axis_angle`), which need no libm.
 ##
 ## On Linux the engine's basis is returned, so the recordings see exactly what they were taken with, and each portable basis
 ## is compared with it (`mismatches`); a test calls `begin` first and `finish` last. In the Windows mode the portable basis is
@@ -57,6 +58,35 @@ static func from_euler(euler: Vector3) -> Basis:
 	return engine
 
 
+## `Basis(axis, angle)` (axis normalized), Linux's bits everywhere (M9-T20, `test_capital_helm_parity`). The engine's
+## `Basis::set_axis_angle` in its own 32-bit steps: each product and sum is rounded to 32 bits, which a 64-bit step followed by
+## that rounding gives exactly.
+static func from_axis_angle(axis: Vector3, angle: float) -> Basis:
+	var turn: Vector2 = _sin_cos(_f32(angle))
+	var sine: float = turn.x
+	var cosine: float = turn.y
+	var sq := Vector3(_f32(axis.x * axis.x), _f32(axis.y * axis.y), _f32(axis.z * axis.z))
+	var t: float = _f32(1.0 - cosine)
+	var diagonal := Vector3(_f32(sq.x + _f32(cosine * _f32(1.0 - sq.x))), _f32(sq.y + _f32(cosine * _f32(1.0 - sq.y))),
+			_f32(sq.z + _f32(cosine * _f32(1.0 - sq.z))))
+	var xy: float = _f32(_f32(axis.x * axis.y) * t)
+	var xz: float = _f32(_f32(axis.x * axis.z) * t)
+	var yz: float = _f32(_f32(axis.y * axis.z) * t)
+	var zs: float = _f32(axis.z * sine)
+	var ys: float = _f32(axis.y * sine)
+	var xs: float = _f32(axis.x * sine)
+	# Columns of the engine's rows: [0][1] = xy - zs, [1][0] = xy + zs, [0][2] = xz + ys, [2][0] = xz - ys, [1][2] = yz - xs,
+	# [2][1] = yz + xs.
+	var portable := Basis(Vector3(diagonal.x, xy + zs, xz - ys), Vector3(xy - zs, diagonal.y, yz + xs),
+			Vector3(xz + ys, yz - xs, diagonal.z))
+	if not ParityFixture.exact():
+		return portable
+	var engine := Basis(axis, angle)
+	if portable != engine:
+		mismatches += 1
+	return engine
+
+
 # The 32-bit sine and cosine of a 32-bit angle as glibc gives them (a `Vector2` holds them at that width).
 static func _sin_cos(angle: float) -> Vector2:
 	var key: String = _hex(angle)
@@ -83,6 +113,11 @@ static func _entries() -> Dictionary:
 					_table.merge(case as Dictionary)
 		_loaded = true
 	return _table
+
+
+# `value` rounded to 32 bits, as the engine's `real_t` holds it.
+static func _f32(value: float) -> float:
+	return PackedFloat32Array([value])[0]
 
 
 static func _hex(value: float) -> String:

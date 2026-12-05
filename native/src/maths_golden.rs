@@ -118,7 +118,41 @@ fn pow_levels(x: f64) -> f64 {
     libm::pow(4.0, (x.abs() * 4.0).floor())
 }
 
-// Every function the kernels call, with its seed, input range and the hash recorded on Linux.
+// M9-T20: a capital's target score raises threat and value to its doctrine's weights (real exponents).
+fn pow_real(seed: u64) -> u64 {
+    let mut h = Fnv::new();
+    let bases = inputs(seed, 0.01, 1e4);
+    let weights = inputs(seed ^ 0x5555, 0.0, 3.0);
+    for (x, y) in bases.iter().zip(weights.iter()) {
+        h.value(libm::pow(*x, *y));
+    }
+    h.0
+}
+
+// M9-T20: the far fire's point-defence share is 0.79 raised to a toughness, and its Gaussian takes the log of a unit roll.
+fn far_fire_values() -> u64 {
+    let mut h = Fnv::new();
+    for k in 1..=16 {
+        h.value(libm::pow(0.79, f64::from(k)));
+    }
+    let mut rng = SplitMix(17);
+    for _ in 0..SAMPLES {
+        h.value(libm::log(rng.range(1e-12, 1.0)));
+    }
+    h.value(libm::log(1e-12));
+    h.0
+}
+
+// M9-T20: data gives cones and arcs in degrees (beam arcs, mine cones, brain mounts), so the half and whole degrees are pinned.
+fn degree_cosines() -> u64 {
+    let mut h = Fnv::new();
+    for k in 0..=360 {
+        h.value(libm::cos((f64::from(k) * 0.5).to_radians()));
+    }
+    h.0
+}
+
+// Every function the kernels call, with its seed, input range and the hash recorded on Linux (the last three: M9-T20).
 fn table() -> Vec<(&'static str, u64, u64)> {
     vec![
         ("sin", unary(1, -10.0, 10.0, libm::sin), 0x3691_b2e7_0d9e_d84d),
@@ -136,6 +170,9 @@ fn table() -> Vec<(&'static str, u64, u64)> {
         ("sinf", unary_f32(13, -10.0, 10.0, libm::sinf), 0x012b_13a7_c4af_c0dc),
         ("cosf", unary_f32(14, -10.0, 10.0, libm::cosf), 0xbe6a_60a8_07c6_ceaf),
         ("atan2f", binary_f32(15, -100.0, 100.0, libm::atan2f), 0xe27f_5f9e_39c4_4063),
+        ("pow_real", pow_real(16), 0xbc62_b0f7_e8ad_97dd),
+        ("far_fire", far_fire_values(), 0x35ba_b872_8e49_f592),
+        ("degree_cosines", degree_cosines(), 0x7098_5335_4f7a_67b3),
     ]
 }
 

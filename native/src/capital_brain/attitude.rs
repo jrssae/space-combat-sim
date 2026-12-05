@@ -140,7 +140,7 @@ pub fn heading_for(basis: &Basis, local: Vector3, to_target: Vector3) -> (Vector
         // Exactly the wrong way: half a turn about the ship's own up.
         return (rotated(nose, top, std::f32::consts::PI), top);
     }
-    let (axis, angle) = (scale(axis, 1.0 / sin), sin.atan2(cos));
+    let (axis, angle) = (scale(axis, 1.0 / sin), libm::atan2f(sin, cos));
     (rotated(nose, axis, angle), rotated(top, axis, angle))
 }
 
