@@ -46,6 +46,7 @@ Milestones were renumbered on 2026-11-18 (`docs/roadmap.md`, "After the tutorial
 before then use the old numbers, so an old "M12" means today's M10 (factions and capital ships), an old "M9" today's M26.
 M8.5 (Opus maintainability, `m8.5-opus-maintainability.md`) was added on 2026-11-19 between M8 and M9 without renumbering.
 M13.5 (fit and finish, `m13.5-fit-and-finish.md`) was added on 2026-11-27 between M13 and M14 the same way.
+M10.5 (performance and detail presets, `m10.5-performance.md`) was added on 2026-12-05 between M10 and M11 the same way.
 
 Each milestone's row in `docs/roadmap.md`'s two milestone tables has a **Status**: `accepted` (the maintainer accepted it;
 with the date when known), `in progress` (its first task started), `planned` (its file is written, no task started), `not
