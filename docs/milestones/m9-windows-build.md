@@ -158,6 +158,7 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC13 | Under Proton on the Linux machine (D9.7): CI's `windows-release` zip passes the headless smoke (exit 0, no `ERROR:` line), opens a Vulkan window and a D3D12 window, each with `state render` naming its driver and a screenshot, `state joypads` sees the pad, and `user://` lands in the prefix's `%APPDATA%`; the Proton build and the run id in `docs/research-notes.md` | A | |
 | AC14 | Release workflow: a pushed tag `v<version>` (equal to `application/config/version`, or the run fails) builds the Linux tarball and the Windows zip, smokes both, and attaches them with `SHA256SUMS` to a draft GitHub Release; each file under 2 GB; a normal push does not run it | A | |
 | AC15 | The AppImage on that release: runs from a `chmod +x` download with no `libfuse2` installed, passes the release smoke (exit 0, no `ERROR:` line) and a windowed Wayland run with `state render` (`forward_plus`, `vulkan`) and the pad in each distrobox and on the host, and writes nothing beside itself | A | |
+| AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
 
 ## Verified fine
 
@@ -257,6 +258,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T16 | The Windows release under Proton on the Linux machine: `scripts/proton_smoke.sh`, CI's zip, the headless smoke, a Vulkan and a D3D12 window, the pad; optionally the parity files in their Windows mode under the win64 editor (D9.7) | T09 (T05 for the optional part) | Sonnet | maintainer's Linux machine | AC13 | not started |
 | T17 | GitHub Releases from a tag: `release.yml`, the version check, the Linux tarball and the Windows zip built and smoked, `SHA256SUMS`, a draft release; "Making a release" in `docs/playtest.md` (D9.8) | T07, T09 | Sonnet | Linux and Windows runners | AC14 | not started |
 | T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | not started |
+| T19 | Keep both platforms green after M9: the "Platforms" rules in `CLAUDE.md`, the cross-platform section in the architecture, the milestone template's Platforms criterion and close-out runs, and M10's "adopt M9" task | T10 | Opus | - | AC16 | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
 ### M9-T01 Repo plumbing
@@ -577,3 +579,26 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   `scs-mint` (Mint without `libfuse2`) and on the host: the release smoke and one windowed Wayland run with `state render`,
   `state joypads` and a screenshot under `references/screenshots/M9-T18 appimage/`.
 - **Done when:** AC15; the results in `docs/research-notes.md`.
+
+### M9-T19 Keep both platforms green after M9
+
+- **Why (maintainer, 2026-12-05):** later milestones must not break Windows or the other Linux distributions; M10 starts right
+  after M9. Written after T10, so the rules carry what the Windows runner taught.
+- **`CLAUDE.md`, a short "Platforms" section** (rules, not a manual; each points to the architecture section): both CI builds
+  (Linux and Windows) green on every push; native maths only through `libm::` (the guard test); a new parity file gets its class
+  (`tests/fixtures/parity/README.md`) and is recorded on Linux only; game code reaches files through `user://` and the per-OS
+  helpers (library name, Python, settings path), never a Unix path; scripts CI runs on Windows work under Git Bash; a new native
+  dependency builds with MSVC and the static C runtime; the release's glibc floor stays at or below the limit
+  `check_glibc_floor.sh` enforces (T17); a Windows-only failure is fixed, never skipped on Windows.
+- **`docs/architecture.md`, a cross-platform section:** the parity classes and the Windows mode (T05), `libm` and the guard
+  (T04), the library naming and the `.gdextension` entries (T01), the Git Bash rules (T06), the release layouts (T07, T17, T18),
+  the distroboxes and Proton (T14 to T16), what each check proves and what it does not.
+- **Milestone template:** `CLAUDE.md`'s "Milestone documents" gains the rule that every new milestone file has a "Platforms"
+  acceptance criterion (Linux and Windows CI green; the Windows full run green once on the merge candidate) and that its
+  close-out runs the full Windows run (`workflow_dispatch`), `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` before
+  the merge to `main`.
+- **M10's "adopt M9" task:** written for `m10`'s milestone file (applied when `m10` next takes `main`, or by T13 if `m10`'s file
+  is reachable then): port M10's kernels to `libm::` (the guard lists them), re-record M10's moved fixtures once with a README
+  section, give M10's parity files their classes and Windows mode, and get both CI builds green before any other M10 work.
+  If `main`'s M10 work is merged into `m9` first, that work happens in M9 instead and this bullet records it as done.
+- **Done when:** AC16.
