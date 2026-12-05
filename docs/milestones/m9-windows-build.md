@@ -4,7 +4,11 @@
 
 **Status:** **in progress** (2026-11-27). Branch `m9` was first cut from `m10` at `af5492c9`; on 2026-11-27 the maintainer
 rebased it onto `main` (`02aeec99`, M8 accepted) and dropped M10's work (Q7, revised): M9's purpose is a Windows build of `main`,
-and M10's changes are out of scope. M9 merges to `main` when accepted; `m10` picks up M9 from `main` afterwards. Planned from two read-only reviews of `af5492c9`: a Windows
+and M10's changes are out of scope. M9 merges to `main` when accepted; `m10` picks up M9 from `main` afterwards.
+**Re-based on `main` (2026-12-05, maintainer):** on 2026-12-04 M10's work in progress was merged into `main` (`d776625b`), so `m9`
+(still on `02aeec99`) lacked 459 of `main`'s commits, and the local runs since had also used M10's generated assets with M9's
+code. The maintainer paused M9: T20 merges `main` into `m9` and adopts M10's code (`libm`, parity classes), T21 retests every
+earlier result on that base, and no earlier pass counts until T21 repeats it. Tasks T01 to T09 are reopened for that retest. Planned from two read-only reviews of `af5492c9`: a Windows
 portability review and a parity and `libm` study (the controller's scratchpad, not in the repo; their findings are cited below
 by file and line, checked against `af5492c9`). The maintainer answered their questions on 2026-11-25 and 2026-11-26 (Q1 to Q8).
 
@@ -241,15 +245,15 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 
 | Task | Title | Depends on | Model | Verified on | Done when | Status |
 |---|---|---|---|---|---|---|
-| T01 | Repo plumbing: the `.gdextension`'s Windows entries, `.gitignore`, one per-OS library-name helper, reserved Windows names refused as profile names | - | Sonnet | Linux | Linux green; no `libscs_native.so` literal outside the helper and its tests | done |
-| T02 | Godot editor and export templates on Windows: the win64 editor pinned by SHA-256, the Windows templates kept, self-contained mode for exports | - | Sonnet | Linux (Windows in T09) | Linux release byte-identical in layout; hashes in `docs/research-notes.md` | done |
-| T03 | The native DLL with MSVC: `+crt-static`, `build_native.sh` and `lib_tests.sh` on Windows, cargo tests | T01 | Sonnet | Linux (Windows in T09) | Linux build unchanged; the Windows path written per Q2 | done |
-| T04 | `libm` in the native kernels, on Linux: the dependency, the call sites, the guard, `maths_golden`, the ULP tolerances, the re-record, the benchmark (Q1) | - | Opus | Linux | Suite green twice; AC6 numbers; README section | done |
-| T05 | Windows mode for the mixed parity tests: the 3 fixable files, the 12 Linux-exact ones, the Jolt finding (Q1, D9.5) | T04 | Opus | Linux (Windows in T10) | Linux bit-exact as before; the Windows mode runs on Linux by a test switch and passes | done |
-| T06 | The scripts under Git Bash: no `flock`, Python's name and venv, CRLF, the settings path, the `fork` test, the smoke's kill | T01 | Sonnet | Linux (Windows in T09) | Linux output and exit codes unchanged | done |
-| T07 | Windows export preset and release zip: "Windows release" preset, `build_release.sh` Windows mode, the icon and version info, `release_smoke.sh` on Windows (Q3) | T02, T03, T06 | Sonnet | Linux (Windows in T09) | Linux preset unchanged; the Windows preset reviewed against Godot 4.7.2's options | done |
-| T08 | Renderer driver reporting: `state render` names the driver, the log warns on the D3D12 fallback, the setting explicit (Q5) | - | Sonnet | Linux | Tests green; `info.md` current | done |
-| T09 | Windows CI job: `shell: bash`, assets as an artifact, the MSVC build, the per-push subset and the full-run triggers, the zip as an artifact (Q4, D9.1) | T01 to T03, T06, T07 | Opus | Windows runner | AC1 green on a pushed `m9`; Linux jobs untouched | done |
+| T01 | Repo plumbing: the `.gdextension`'s Windows entries, `.gitignore`, one per-OS library-name helper, reserved Windows names refused as profile names | - | Sonnet | Linux | Linux green; no `libscs_native.so` literal outside the helper and its tests | in progress |
+| T02 | Godot editor and export templates on Windows: the win64 editor pinned by SHA-256, the Windows templates kept, self-contained mode for exports | - | Sonnet | Linux (Windows in T09) | Linux release byte-identical in layout; hashes in `docs/research-notes.md` | in progress |
+| T03 | The native DLL with MSVC: `+crt-static`, `build_native.sh` and `lib_tests.sh` on Windows, cargo tests | T01 | Sonnet | Linux (Windows in T09) | Linux build unchanged; the Windows path written per Q2 | in progress |
+| T04 | `libm` in the native kernels, on Linux: the dependency, the call sites, the guard, `maths_golden`, the ULP tolerances, the re-record, the benchmark (Q1) | - | Opus | Linux | Suite green twice; AC6 numbers; README section | in progress |
+| T05 | Windows mode for the mixed parity tests: the 3 fixable files, the 12 Linux-exact ones, the Jolt finding (Q1, D9.5) | T04 | Opus | Linux (Windows in T10) | Linux bit-exact as before; the Windows mode runs on Linux by a test switch and passes | in progress |
+| T06 | The scripts under Git Bash: no `flock`, Python's name and venv, CRLF, the settings path, the `fork` test, the smoke's kill | T01 | Sonnet | Linux (Windows in T09) | Linux output and exit codes unchanged | in progress |
+| T07 | Windows export preset and release zip: "Windows release" preset, `build_release.sh` Windows mode, the icon and version info, `release_smoke.sh` on Windows (Q3) | T02, T03, T06 | Sonnet | Linux (Windows in T09) | Linux preset unchanged; the Windows preset reviewed against Godot 4.7.2's options | in progress |
+| T08 | Renderer driver reporting: `state render` names the driver, the log warns on the D3D12 fallback, the setting explicit (Q5) | - | Sonnet | Linux | Tests green; `info.md` current | in progress |
+| T09 | Windows CI job: `shell: bash`, assets as an artifact, the MSVC build, the per-push subset and the full-run triggers, the zip as an artifact (Q4, D9.1) | T01 to T03, T06, T07 | Opus | Windows runner | AC1 green on a pushed `m9`; Linux jobs untouched | in progress |
 | T10 | Confirm on the Windows runner: `maths_golden`, the exact classes, the Windows mode, the full GUT run once | T04, T05, T09 | Opus | Windows runner | AC2, AC3, AC5; the open checks answered in `docs/research-notes.md` | not started |
 | T11 | Docs: `CLAUDE.md`, architecture, research notes, the playtest checklist, third-party, `info.md` | T10 | Sonnet | - | AC8 except the roadmap row | not started |
 | T12 | (H) Play-test on the RTX 3060 PC: the tutorial with the gamepad and the keyboard (Q6) | T10, T11 | maintainer | RTX 3060 PC | AC9 | not started |
@@ -259,6 +263,8 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T17 | GitHub Releases from a tag: `release.yml`, the version check, the Linux tarball and the Windows zip built and smoked, `SHA256SUMS`, a draft release; "Making a release" in `docs/playtest.md` (D9.8) | T07, T09 | Sonnet | Linux and Windows runners | AC14 | not started |
 | T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | not started |
 | T19 | Keep both platforms green after M9: the "Platforms" rules in `CLAUDE.md`, the cross-platform section in the architecture, the milestone template's Platforms criterion and close-out runs, and M10's "adopt M9" task | T10 | Opus | - | AC16 | not started |
+| T20 | Merge `main` into `m9` (M10's work in progress, 459 commits) and adopt it: the conflicts, M10's kernels on `libm`, M10's parity files classed with a Windows mode, one re-record, assets and native library rebuilt (maintainer, 2026-12-05) | - | Opus | Linux | Merge committed; the guard and `maths_golden` green; every parity file green in both modes; pushed and both CI builds green | not started |
+| T21 | Retest everything on the merged base: each earlier task's "Done when" (T01 to T09, T15, T16), the standard suite twice, AC6, the release and its glibc floor, the distroboxes, Proton, the parked T17 work restored | T20 | Opus | Linux and Windows runners | Every earlier result repeated on `m9` after T20, recorded in a table in the T21 section | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
 ### M9-T01 Repo plumbing
@@ -609,3 +615,36 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   section, give M10's parity files their classes and Windows mode, and get both CI builds green before any other M10 work.
   If `main`'s M10 work is merged into `m9` first, that work happens in M9 instead and this bullet records it as done.
 - **Done when:** AC16.
+
+### M9-T20 Merge `main` into `m9` and adopt M10's code
+
+- **Why (maintainer, 2026-12-05):** `main` took M10's work in progress on 2026-12-04 (`d776625b`), after `m9` was cut from
+  `02aeec99`. M9 must prove the code `main` ships, so `m9` takes `main` now, before T10.
+- **Merge:** `git merge origin/main` on `m9`, a merge commit (never a rebase or a rewrite). `git merge-tree` found 9 files in
+  conflict: `docs/architecture.md`, `docs/playtest.md`, `docs/roadmap.md`, `native/src/grid_kernels.rs`,
+  `tests/fixtures/parity/README.md`, `brain_tolerance.json`, `turret_kernel.json`, `tests/unit/test_mine_kernel.gd`,
+  `tools/procgen/assets/__init__.py`. Code conflicts keep both sides' intent; recordings in conflict are not hand-merged but
+  re-recorded below.
+- **`libm`:** every std transcendental in M10's native code (capital, beam, blast, mine, damage and the rest; 76 native files
+  changed since `02aeec99`) becomes a fully qualified `libm::` call until T04's guard passes; `maths_golden` covers any new function
+  or constant.
+- **Parity:** M10's parity files (`capital_helm`, `beam_landing`, `blast_landing`, `damage_rules`, and the ones both sides
+  changed) get T05's classes and Windows mode, with `PortableBasis` for engine-trig inputs; then one re-record of the moved
+  fixtures with a README section "M9-T20 re-recorded" (old and new counts, why each moved).
+- **Rebuild:** the native library, `scripts/gen_assets.sh` (the generators now match `main`'s), the import; focused tests on the
+  touched files in both modes.
+- **Push** on the maintainer's go-ahead; both CI builds green.
+- **Done when:** the merge committed; the guard and `maths_golden` green; every parity file green in both modes; both CI builds
+  green.
+
+### M9-T21 Retest everything on the merged base
+
+- **Rule (maintainer, 2026-12-05):** no result from before T20 counts. Each is repeated on `m9` after T20, with assets built from
+  `m9`'s own generators, and recorded in a table here (task, check, before, after).
+- **Checks:** T01 to T03 and T06 to T09 through CI (Linux and Windows) and their local checks; T04's guard, `maths_golden` and AC6
+  (`battle` 500 and 1 000, with and without `libm` on the same commit); T05's parity files in both modes; the standard suite twice
+  (sharded); T15's `distro_smoke.sh all` with the pad on; T16's `proton_smoke.sh` on the merged base's CI zip; the release's glibc
+  floor.
+- **The parked T17 work:** saved as `stash@{0}` ("M9-T17 WIP ...") and in `reports/tmp/m9-t17-wip/`; restored after T20, its
+  `ci.yml` edits merged with `main`'s (`PROCGEN_MEM_MB`), then T17 continues.
+- **Done when:** every row of the retest table passes, or its failure has a task.
