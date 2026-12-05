@@ -228,7 +228,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T10 | Confirm on the Windows runner: `maths_golden`, the exact classes, the Windows mode, the full GUT run once | T04, T05, T09 | Opus | Windows runner | AC2, AC3, AC5; the open checks answered in `docs/research-notes.md` | not started |
 | T11 | Docs: `CLAUDE.md`, architecture, research notes, the playtest checklist, third-party, `info.md` | T10 | Sonnet | - | AC8 except the roadmap row | not started |
 | T12 | (H) Play-test on the RTX 3060 PC: the tutorial with the gamepad and the keyboard (Q6) | T10, T11 | maintainer | RTX 3060 PC | AC9 | not started |
-| T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | not started |
+| T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | in progress |
 | T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7 | all | controller | Linux | AC4; the maintainer accepts | not started |
 
@@ -437,6 +437,14 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **Checks:** in each box `vulkaninfo --summary` names the RX 6950 XT on RADV; the pad shows under `/dev/input`; `pactl info`
   reaches the host's audio server.
 - **Done when:** AC10; the checks recorded in `docs/research-notes.md`.
+- **As built (awaiting the maintainer's OK to mark done):** images are `archlinux`, `cachyos/cachyos-v3` (the CPU has avx2, bmi2,
+  fma and movbe) and `linuxmintd/mint22.3-amd64` (the Hub's `mint23` and `mint27` tags are pre-release), each pinned by its
+  manifest-list digest in the script. glibc is 2.44 on Arch and CachyOS, 2.39 on Mint; Mesa is 26.3.1, 26.3.1 and 25.2.8. In all
+  three `vulkaninfo --summary` names the RX 6950 XT on RADV, the Microsoft pad's `event-joystick` is under `/dev/input/by-id`,
+  and `pactl info` reaches the host's PipeWire. `create` also enters each new box once so its packages install and any failure
+  shows at once; `remove` deletes the container and its home (distrobox's `--rm-home` leaves the directory). Mint's image is the
+  Ubuntu 24.04 base, not the Cinnamon desktop, and its `vulkaninfo` also lists `llvmpipe`. Details in
+  `docs/research-notes.md`.
 
 ### M9-T15 The Linux release on Arch, CachyOS and Linux Mint
 

@@ -206,3 +206,32 @@ read/write lock (shared for readers, exclusive for writers, a gate so a waiting 
   at `0`; the three values 0, 1 and 2 of `export_d3d12` produced the same files here.
 - **Size:** the pack is 1.37 GB (`space-combat-sim.pck`), the zip 282 MB with the game exe (109 MB), the console wrapper (113 KB)
   and `scs_native.dll` (7.8 MB). `tar.exe` (bsdtar) writes the zip; there is no `zip` in a stock Git Bash.
+
+## Distroboxes for Arch, CachyOS and Linux Mint (M9-T14; verified 2026-12-04, distrobox 1.8.2.5, podman 6.2.0, Bazzite, RX 6950 XT)
+
+`scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]` makes the boxes below from digest-pinned images (the
+digest is the manifest-list digest `podman images --digests` shows). Each box has its own home under
+`~/.local/share/scs-distrobox/<box>` and the packages of its list in the script, installed on first entry (`--additional-packages`;
+`create` enters each box once so a failure shows there). A box shares the host's kernel, `amdgpu`, `/dev/dri`, `/dev/input`
+and the Wayland, X11 and PipeWire sockets.
+
+| Box | Image and digest | glibc | Mesa | `vulkaninfo --summary` |
+|---|---|---|---|---|
+| `scs-arch` | `docker.io/library/archlinux@sha256:2c5ac1ad1892a11f26b77c0de62d15556ab4b11e97c166db9706f13e35ab77a7` (pulled 2026-12-04) | 2.44 | 26.3.1 (`mesa 1:26.3.1-3`) | RX 6950 XT (RADV NAVI21), radv, Vulkan 1.4.363 |
+| `scs-cachyos` | `docker.io/cachyos/cachyos-v3@sha256:b5fce51e717e49c17cf45bbe615bd740239921e891ab6fa9661cbfcac0d8165f` | 2.44 | 26.3.1 (`mesa 3:26.3.1-5`) | RX 6950 XT (RADV NAVI21), radv |
+| `scs-mint` | `docker.io/linuxmintd/mint22.3-amd64@sha256:304bbf7ec2a61252962c5210467d231a141661490e8962f52fd4df7688370369` | 2.39 (Ubuntu 24.04) | 25.2.8 (`25.2.8-0ubuntu0.24.04.5`) | RX 6950 XT (RADV NAVI21), radv, plus an `llvmpipe` device |
+
+- **Images:** the host CPU has avx2, bmi2, fma and movbe, so CachyOS is the `-v3` image (`cachyos/cachyos-v3`; repositories
+  `cachyos`, `cachyos-v4` and `distrobox` also exist on the Hub, unused). Mint is 22.3 "Zena": the Hub also lists `mint23-amd64`
+  ("23 Alfa") and `mint27-amd64`, both pre-release tags, so 22.3 is the current Mint. Mint's image is the base layer, not the
+  Cinnamon desktop: `/etc/os-release` and `lsb-release` say Ubuntu 24.04.5, and `ldd --version` says "Ubuntu GLIBC 2.39".
+- **Pad:** `/dev/input/by-id/usb-Microsoft_Microsoft(R)_2.4GHz_Transceiver_v9.0-if02-event-joystick` is visible in all three.
+- **Audio:** `pactl info` in each reports `PulseAudio (on PipeWire 1.6.11)` over `/run/user/1000/pulse/native`, the host's server.
+- **Display:** in the boxes `WAYLAND_DISPLAY=wayland-0` and `DISPLAY=:0` (XWayland) are set, so both the Wayland run and the
+  XWayland run Mint needs (D9.6) are reachable from them.
+- **Quirks:** Mint lists `llvmpipe` as a second Vulkan device because Mesa's software ICD is in its `mesa-vulkan-drivers`; a game
+  run must pick the RADV one (T15). Arch and CachyOS list only RADV. `distrobox rm --rm-home` leaves the home directory behind,
+  so `remove` deletes it itself. `create` takes about 20 s per box once the image is local; the Mint image is 2.1 GB, CachyOS
+  1.2 GB, Arch 0.4 GB.
+- **Checked:** `create` on an existing box does nothing; `remove` declines on `n`, removes container and home with `--yes`, and
+  was proved on `scs-mint`, which was then recreated from the same digest (same results). `dev-box` was not touched.
