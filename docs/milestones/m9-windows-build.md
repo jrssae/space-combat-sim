@@ -229,7 +229,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T11 | Docs: `CLAUDE.md`, architecture, research notes, the playtest checklist, third-party, `info.md` | T10 | Sonnet | - | AC8 except the roadmap row | not started |
 | T12 | (H) Play-test on the RTX 3060 PC: the tutorial with the gamepad and the keyboard (Q6) | T10, T11 | maintainer | RTX 3060 PC | AC9 | not started |
 | T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | in progress |
-| T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | not started |
+| T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | in progress |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7 | all | controller | Linux | AC4; the maintainer accepts | not started |
 
 ### M9-T01 Repo plumbing
@@ -460,3 +460,14 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **Results:** a table in `docs/research-notes.md` (box, image digest, glibc, Mesa, driver, fps from `state render`, smoke
   result, pad, findings), and the boxes in `docs/playtest.md`'s M9 checklist for AC12.
 - **Done when:** AC11; AC12 asked of the maintainer.
+- **As built (preliminary, before T04, 2026-12-04):** an early run on `cb168a31`, so the final run after T04 is still to do. The
+  script `scripts/distro_smoke.sh [arch|cachyos|mint|all] [--no-stage]` copies `build/release/` to `reports/distro/release/`
+  (read-only by permissions; the boxes see the host's home at the same path, so a true read-only `--volume` mount would need the
+  boxes recreated, which waits for the maintainer), then per box: glibc floor against the box's glibc, the headless smoke, a
+  windowed Wayland run and a windowed X11 run (steady `state render` at 310 ticks, `state joypads`, screenshot), each under the
+  host's Godot lock. Arch and CachyOS: smoke ok, Wayland and X11 ok on `forward_plus`, `vulkan`, RX 6950 XT (144 to 145 fps on
+  Wayland; X11 runs with `--disable-vsync` because XWayland holds a vsynced window to about 1 fps on the host too), screenshots
+  correct. **Mint fails the glibc floor:** `libscs_native.so` imports `atan2f@GLIBC_2.43`, Mint has 2.39, the library cannot load,
+  so Mint's game runs were skipped (the Risks bullet's new task is for the maintainer to decide, after T04 may drop the symbol).
+  Pad count was 0 everywhere, host included (the wireless pad was off), so the pad is untested; audio reaches PipeWire. Results
+  table and details in `docs/research-notes.md`. Not done: AC11 (Mint), AC12 (H).
