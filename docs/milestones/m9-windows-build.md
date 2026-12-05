@@ -17,6 +17,10 @@ stands for CI). The Linux-side tasks (T04, T05, T13, T14, T15) wait for the Linu
 distroboxes on the maintainer's Linux machine (Bazzite 45, glibc 2.44, the RX 6950 XT reference machine; D9.6). T14 creates the
 boxes and T15 runs the release in each. Both run on that machine, not on CI.
 
+**Windows under Proton (2026-12-05, maintainer):** the Windows release zip from CI also runs under Proton (`umu-run`) on the
+maintainer's Linux machine (D9.7, T16), an early check between a push and T10. It does not replace the Windows runner or the
+RTX 3060 PC.
+
 Read `CLAUDE.md` first, then only the files a task names. Grep the big docs (`docs/architecture.md`, the M4 and M10 milestone
 files); never read them whole. No agent machine runs Windows: everything Windows-only is proven on GitHub's Windows runner
 (D9.3), so those tasks say so. Each task is one PR-sized unit and names a recommended agent model.
@@ -74,6 +78,12 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
   `/dev/dri`, `/dev/input` and the Wayland, X11 and PipeWire sockets, so it tests the distribution's user space (glibc, Mesa's
   Vulkan driver, SDL's dependencies, the audio client libraries), not its kernel. Each box holds only what a default desktop
   install of that distribution has, so a missing dependency shows.
+- **D9.7 The Windows release also runs under Proton on the Linux machine.** `umu-run` with one pinned Proton build runs
+  CI's `windows-release` zip in a prefix of its own: the headless smoke, a Vulkan window, a D3D12 window (vkd3d-proton) and
+  the pad. It proves the zip, the DLL's load, both renderers' start, `%APPDATA%` and the pad through Wine's input, minutes
+  after a push. It does not prove bit-exact parity with Windows: Wine supplies its own C runtime maths, which the engine
+  still calls (the native kernels do not since T04), nor Windows-only behaviour (Defender, file locks, the console wrapper).
+  Those stay with T10 and T12.
 
 ## Scope
 
@@ -134,6 +144,7 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC10 | Distroboxes: `scripts/distrobox_setup.sh` creates `scs-arch`, `scs-cachyos` and `scs-mint` from digest-pinned images, does nothing for a box that exists, and removes them again; the digests, glibc and Mesa versions in `docs/research-notes.md` | A | |
 | AC11 | The Linux release in each box: `release_smoke.sh` exit 0 with no `ERROR:` line; a windowed run under Wayland and one under X11 (XWayland), each with `state render` showing `forward_plus` and `vulkan` on the RX 6950 XT and a screenshot; the release's glibc floor (the highest `GLIBC_` version its binaries need) at or below Mint's | A | |
 | AC12 | (H) In each box: the tutorial's opening with the gamepad, sound heard, a changed setting kept after a restart | H | |
+| AC13 | Under Proton on the Linux machine (D9.7): CI's `windows-release` zip passes the headless smoke (exit 0, no `ERROR:` line), opens a Vulkan window and a D3D12 window, each with `state render` naming its driver and a screenshot, `state joypads` sees the pad, and `user://` lands in the prefix's `%APPDATA%`; the Proton build and the run id in `docs/research-notes.md` | A | |
 
 ## Verified fine
 
@@ -230,6 +241,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T12 | (H) Play-test on the RTX 3060 PC: the tutorial with the gamepad and the keyboard (Q6) | T10, T11 | maintainer | RTX 3060 PC | AC9 | not started |
 | T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | done |
 | T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | in progress |
+| T16 | The Windows release under Proton on the Linux machine: `scripts/proton_smoke.sh`, CI's zip, the headless smoke, a Vulkan and a D3D12 window, the pad; optionally the parity files in their Windows mode under the win64 editor (D9.7) | T09 (T05 for the optional part) | Sonnet | maintainer's Linux machine | AC13 | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7 | all | controller | Linux | AC4; the maintainer accepts | not started |
 
 ### M9-T01 Repo plumbing
@@ -480,3 +492,21 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   so Mint's game runs were skipped (the Risks bullet's new task is for the maintainer to decide, after T04 may drop the symbol).
   Pad count was 0 everywhere, host included (the wireless pad was off), so the pad is untested; audio reaches PipeWire. Results
   table and details in `docs/research-notes.md`. Not done: AC11 (Mint), AC12 (H).
+
+### M9-T16 The Windows release under Proton on the Linux machine
+
+- **Script** `scripts/proton_smoke.sh [<run id>] [--keep-prefix]`, Linux only: downloads the `windows-release` artifact of a CI
+  run (default: the latest green run on `m9`) with `gh run download` into `reports/proton/<run id>/`, unzips it, and runs it with
+  `umu-run` under one Proton build pinned in the script (`PROTONPATH`), in its own prefix `reports/proton/prefix/` (`WINEPREFIX`),
+  so the maintainer's Steam prefixes are never touched. Refuses with a message when `umu-run` or `gh` is missing.
+- **Runs:** the console `.exe` headless with the tutorial smoke's checks (`release_smoke.sh`'s, reused, not copied); a windowed run
+  with `--rendering-driver vulkan` and one with `--rendering-driver d3d12`, each with `--console-exec="wait 10; state render; state
+  joypads; screenshot ...; quit"`; output under `reports/proton/<run id>/`, screenshots under
+  `references/screenshots/M9-T16 proton/`. Each run takes the host's Godot lock (`read --gpu` for the windows).
+- **Checks:** `state render` names `vulkan` and `d3d12` on the RX 6950 XT; the pad is seen; `user://` (settings, logs) is under
+  the prefix's `users/steamuser/AppData/Roaming/`; the quit leaves no `wine` process behind (the `Threads::drop` risk).
+- **Optional, after T05:** the win64 editor (T02's pinned build) under the same Proton runs the parity GUT files in their Windows
+  mode against a copy of the project with the Windows DLL from the zip. Its results are a hint for T10, never a gate.
+- **Docs:** a "Windows under Proton" section in `docs/research-notes.md` (Proton build, run id, results, what Proton cannot
+  prove: D9.7); the script in `info.md` only if it adds console commands (it should not).
+- **Done when:** AC13; the results in `docs/research-notes.md`.
