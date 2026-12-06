@@ -30,6 +30,7 @@ official or ripped franchise assets (models, textures, audio, footage, logos). A
 1. `scripts/setup_godot.sh` (installs Godot 4.7.2 into `.tools/godot/`, verified by SHA-256).
 2. `scripts/gen_assets.sh` (runs `python3 -m tools.procgen build all` into `assets/generated/`; needs `numpy`).
 3. `scripts/run_tests.sh` (Python tests, `godot --headless --import`, GUT headless; must exit 0).
+   On macOS first `brew install bash coreutils flock` (stock bash is 3.2; `scripts/lib_platform.sh` moves every script to Homebrew's bash and GNU tools; `flock` is optional, without it the Godot lock is skipped), plus rustup and a `.venv` with `numpy`; the asset builder reads macOS's free memory itself, no `PROCGEN_*` needed.
 4. Find the current milestone in `docs/roadmap.md`'s milestone tables: the row whose Status is `in progress`. Open its file in
    `docs/milestones/`, find the first task in its task table whose Status is not `done` (or `not needed`) and whose "Done
    when" is not met, and do that one task as one PR-sized change. If no row is `in progress`, or more than one is, ask the

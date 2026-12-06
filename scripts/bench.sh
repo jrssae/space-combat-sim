@@ -14,6 +14,7 @@
 #              BENCH_EXTRA (more bench options, e.g. "probe=paired"), GODOT_BIN.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${ROOT}/scripts/lib_platform.sh"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 cd "${ROOT}"
 
@@ -51,7 +52,7 @@ DIRTY="$(git status --porcelain 2> /dev/null | grep -v '^??' | head -c1 || true)
 
 {
     echo "== bench.sh ${LABEL} $(date -Iseconds), commit ${COMMIT}, layouts ${LAYOUTS[*]}, N ${NS[*]}, seeds ${SEEDS[*]}, ${WARMUP} s + ${SECONDS_MEASURED} s, cpus ${CPUS:-all}, scenario ${SCENARIO} ${EXTRA}"
-    echo "   load $(cut -d' ' -f1-3 /proc/loadavg); other Godot processes:"
+    echo "   load $(scs_load_average); other Godot processes:"
     pgrep -a godot | cut -c1-160 || echo "   none"
 } | tee -a "${LOG}"
 

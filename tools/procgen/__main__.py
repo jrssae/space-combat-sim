@@ -13,6 +13,8 @@ import argparse
 import multiprocessing
 import os
 import json
+import re
+import subprocess
 import sys
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
@@ -128,16 +130,34 @@ def _pool_context() -> BaseContext | None:
     return None
 
 
+def available_mb_from_vm_stat(text: str) -> int:
+    """macOS's reclaimable memory from `vm_stat` output: free, inactive, speculative and purgeable pages, which the system
+    gives back without swapping. Active and wired pages are left out, so the budget stays safe on a 16 GB machine."""
+    page = re.search(r"page size of (\d+) bytes", text)
+    if page is None:
+        raise ValueError("no page size in vm_stat output")
+    pages = 0
+    for name in ("free", "inactive", "speculative", "purgeable"):
+        counted = re.search(rf"^Pages {name}:\s+(\d+)", text, re.MULTILINE)
+        if counted is None:
+            raise ValueError(f"no '{name}' line in vm_stat output")
+        pages += int(counted.group(1))
+    return pages * int(page.group(1)) // (1 << 20)
+
+
 def memory_budget_mb() -> int:
     """The memory the pooled builds may share: PROCGEN_MEM_MB, else 80% of what the machine has free now (M10-T21: CI's 16 GB
-    runner died running two 6 GB bakes side by side)."""
+    runner died running two 6 GB bakes side by side; M9-T25: macOS has no /proc/meminfo, it reads vm_stat)."""
     if os.environ.get("PROCGEN_MEM_MB"):
         return int(os.environ["PROCGEN_MEM_MB"])
     try:
+        if sys.platform == "darwin":
+            vm_stat = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=10, check=True).stdout
+            return available_mb_from_vm_stat(vm_stat) * 8 // 10
         with open("/proc/meminfo", encoding="ascii") as meminfo:
             fields = dict(line.split(":", 1) for line in meminfo)
         return int(fields["MemAvailable"].split()[0]) * 8 // 10240
-    except (OSError, KeyError, ValueError):
+    except (OSError, KeyError, ValueError, subprocess.SubprocessError):
         return 1 << 30  # no way to know: the job count is the only limit
 
 
