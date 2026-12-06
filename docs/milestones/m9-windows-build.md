@@ -669,6 +669,8 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T21 | local sharded suite fits its limit | 40-minute shard limit (CI's) | `GUT_SHARD_TIMEOUT` override (`96012b04`), 0 refused; CI keeps 2400 s |
 | T21 | `test_rebase_in_play` rebase budget (asserts off CI only) | passed (500 µs) | medians at the edge on HEAD and `origin/main` alike (interleaved 502/488/496 against 500/493/501 µs), not `libm`; budget raised to 550 µs (maintainer) |
 | T21 | `scripts/distro_smoke.sh` | passed | passes, follow-up for T18/T19: line 22 hard-codes `libscs_native.so`; the AppImage work keeps both platforms green |
+| T04 | AC6, `battle` 500 and 1 000, with and without `libm` (2 alternated sweeps of 3 seeds; without = `origin/main`'s library, whose `native/` differs only by the `libm` calls) | 500 6.28 → 6.36 ms, 1 000 7.05 → 7.14 ms (+1.3 %) | 500 5.47 → 5.56 ms (+1.6 %), 1 000 6.75 → 6.88 ms (+1.9 %), medians of the run medians; worst p99 9.01 and 10.13 ms with `libm` (one run without it 12.08 ms, noise); M4: 8.0 / 12.0 ms, 7.42 / 9.22 ms after M4-T44 |
+| T14, T15 | `distro_smoke.sh all`, the release rebuilt on the merged base, pad on | passed, pad rows waiting | all three `RESULT: ok`; glibc Arch 2.44, CachyOS 2.44, Mint 2.39 against the floor 2.34; Wayland 60 fps, X11 523 / 570 / 505 fps; `joypads.count = 1` (Switch Pro Controller, mapping known) under Wayland and X11 in every box |
 
 **`test_wing_gaps` seed survey (council round 1):** the wing's losses within 240 s (the fight stops at 4), at HEAD and with HEAD's
 code on `main`'s native library (no `libm`). 36 against 39 losses; 7 of 10 seeds alike, seeds 4 and 7 one apart each way, only
