@@ -8332,17 +8332,18 @@ The release workflow and `SHA256SUMS` are in §21.6. The Linux binaries' glibc f
 
 The rules behind `CLAUDE.md`'s "Platforms" section:
 
-- **CI:** the Linux jobs and the `windows` job pass on every push. `tests/windows_quick_exclude.txt` stays empty: a test that fails
-  only on Windows is fixed (or gets a task that fixes it before the milestone merges), never skipped there and never loosened on
-  Linux.
-- **Native maths** only through fully qualified `libm::` calls (§23.2); the guard lists every file under `native/src/`, so a new
+- **CI:** every supported platform's job passes on every push (today the Linux jobs and `windows`). Linux is the reference: its
+  recordings are the truth, and `tests/windows_quick_exclude.txt` stays empty. A test that fails on one OS only is fixed (or gets
+  a task that fixes it before the milestone merges), never skipped there and never loosened on Linux.
+- **Native maths** only through fully qualified `libm::` calls on every OS (§23.2); the guard lists every file under `native/src/`, so a new
   kernel is covered without touching the test. A new function or constant the kernels pass joins `maths_golden`.
-- **Parity files:** a new one gets its class in `tests/fixtures/parity/README.md` and a Windows mode when Jolt or engine trig is in
-  its run (`PortableBasis` for turned inputs); recordings are made on Linux only, and `ParityFixture` refuses elsewhere.
+- **Parity files:** a new one gets its class in `tests/fixtures/parity/README.md` and a non-Linux mode (today's Windows mode) when Jolt or
+  engine trig is in its run (`PortableBasis` for turned inputs); recordings are made on Linux only, and `ParityFixture` refuses
+  elsewhere.
 - **Per-OS differences** stay behind the helpers of §23.4; a new one gets a helper, not an inline `uname` or `OS.get_name()` check.
-- **New native dependencies** build with MSVC and the static C runtime, and enter `docs/third-party.md` in the same commit.
+- **New native dependencies** build on every platform's toolchain (Windows: MSVC and the static C runtime), and enter `docs/third-party.md` in the same commit.
 - **The glibc floor** stays at or below `check_glibc_floor.sh`'s limit; a dependency or toolchain that raises it is a decision for
   the maintainer, not a limit change.
-- **Milestone close-out** (`CLAUDE.md`, "Milestone documents"): before a milestone merges to `main`, the `windows-full` run
-  (`workflow_dispatch`) on the merge candidate, `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` on that candidate's
+- **Milestone close-out** (`CLAUDE.md`, "Milestone documents"): before a milestone merges to `main`, each platform's full run
+  (Windows: `windows-full` by `workflow_dispatch`) on the merge candidate, `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` on that candidate's
   CI zip, all green.

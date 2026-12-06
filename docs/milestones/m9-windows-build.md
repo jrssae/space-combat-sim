@@ -644,7 +644,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   If `main`'s M10 work is merged into `m9` first, that work happens in M9 instead and this bullet records it as done.
 - **Done when:** AC16.
 - **Done (2026-12-06, in progress until the maintainer's OK):** `CLAUDE.md` has a "Platforms" section (seven rules, each pointing to
-  `docs/architecture.md` §23) and, in "Milestone documents", the rule for every new milestone file: a Platforms criterion and the
+  `docs/architecture.md` §23, worded for every supported OS since macOS joined M9 in a separate session) and, in "Milestone documents", the rule for every new milestone file: a Platforms criterion and the
   close-out runs (the Windows full run by `workflow_dispatch`, `distro_smoke.sh all`, `proton_smoke.sh`) before the merge to `main`.
   §23 became the cross-platform section: renamed "Platforms", new §23.4 (per-OS code, the library's names and `.gdextension`
   entries, MSVC and the static C runtime, `user://`, Git Bash), §23.5 (release layouts and the glibc floor), §23.6 (the rules), and
