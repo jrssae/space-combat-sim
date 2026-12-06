@@ -1,0 +1,30 @@
+diff --git a/SConstruct b/SConstruct
+index d8d9301..5f379cb 100644
+--- a/SConstruct
++++ b/SConstruct
+@@ -208,6 +208,7 @@ opts.Add(
+     )
+ )
+ opts.Add(("profiler_path", "Path to the Profiler framework.", ""))
++opts.Add(("profiler_tracy_shared_lib", "Directory of a shared libTracyClient.so to link instead of building the client in.", ""))
+ opts.Add(
+     BoolVariable(
+         "profiler_sample_callstack",
+diff --git a/core/profiling/SCsub b/core/profiling/SCsub
+index f908444..61cb6bb 100644
+--- a/core/profiling/SCsub
++++ b/core/profiling/SCsub
+@@ -76,7 +76,12 @@ if env["profiler"]:
+         if env["profiler_record_on_demand"]:
+             env_tracy.Append(CPPDEFINES=["TRACY_ON_DEMAND"])
+         env_tracy.disable_warnings()
+-        env_tracy.add_source_files(env.core_sources, str((profiler_path / "TracyClient.cpp").absolute()))
++        if env["profiler_tracy_shared_lib"]:
++            # One shared Tracy client for the engine and GDExtensions, so they share one timeline.
++            env.Append(LIBPATH=[env["profiler_tracy_shared_lib"]], LIBS=["TracyClient"])
++            env.Append(LINKFLAGS=["-Wl,-rpath,\\$$ORIGIN"])
++        else:
++            env_tracy.add_source_files(env.core_sources, str((profiler_path / "TracyClient.cpp").absolute()))
+     elif env["profiler"] == "perfetto":
+         if env["profiler_path"]:
+             profiler_path = find_perfetto_path(pathlib.Path(env["profiler_path"]))

@@ -1,0 +1,8 @@
+diff --git a/native/Cargo.toml b/native/Cargo.toml
+--- a/native/Cargo.toml
++++ b/native/Cargo.toml
+@@ -21,2 +21,4 @@
+ # One unit: a slower build of this small crate, for the best-optimised library.
+ codegen-units = 1
++# Whole-program LTO with gdext and rayon (M10.5-T06): the tick within noise, the library 8 % smaller, about 1.5 min more build.
++lto = "fat"

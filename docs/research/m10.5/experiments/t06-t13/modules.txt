@@ -1,0 +1,1 @@
+modules_enabled_by_default=no module_gdscript_enabled=yes module_jolt_physics_enabled=yes module_godot_physics_2d_enabled=yes module_text_server_adv_enabled=yes module_freetype_enabled=yes module_msdfgen_enabled=yes module_glslang_enabled=yes module_regex_enabled=yes module_svg_enabled=yes module_webp_enabled=yes module_bcdec_enabled=yes

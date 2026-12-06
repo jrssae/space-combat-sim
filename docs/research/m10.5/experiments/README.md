@@ -12,5 +12,9 @@ are patches next to each report (`../tNN-*.patch`).
 - `t19/`: Godot 4.8-rc2 with texture streaming: the sidecar converters (`stream_sidecars.py`, `keep_stream_sidecars.py`), the
   frame probe `t19_probe.gd`, the runs (`build.sh`, `timing.sh`, `hbench.sh`, `gut.sh`, `gutlist.sh`, `summ.py`), the LOD check
   (`lods.gd`, `test_t19_lods.gd`) and `jolt-probe/` (the game-free Jolt 5.5 vs 5.6 probe). Report and patch: `../t19-godot48.*`.
+- `t06-t13/`: optimised builds and Tracy: the exact scons lines and module list (`scons-lines.sh`, `modules.txt`, `build.sh`),
+  Godot's one-shared-Tracy-client patch (`godot-4.7.2-tracy-shared-client.patch`, against Godot's source, not this repo), the
+  native variants and PGO (`native_builds.sh`, `native2.sh`, `pgo.sh`), the timing runs (`run.sh`, `matrix.sh`, `matrix_cap.sh`,
+  `parse.py`) and the capture (`tracy_capture.sh`, `tracy_export.sh`). Report and patches: `../t06-t13-*`.
 - T20's prototype is entirely in `../t20-plumes.patch`. T04, T11, T12 and T17 were reports only.
 
