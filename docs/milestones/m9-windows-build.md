@@ -667,3 +667,12 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T04 | standard suite (T20's run) | green twice | one failure: `test_wing_gaps` seed 2, 1 loss where 2 are wanted |
 | T21 | `test_wing_gaps` seed 2 | passed (4 lost) | chaos from M9-T04's `libm` `sinf`/`cosf` in `v3::rotated` (bisected to `v3.rs`, no semantic change); seed 8 replaced it (`70b410fc`): 4 lost by 91 s with and without `libm`; file 6/6 |
 | T21 | local sharded suite fits its limit | 40-minute shard limit (CI's) | `GUT_SHARD_TIMEOUT` override (`96012b04`), 0 refused; CI keeps 2400 s |
+
+**`test_wing_gaps` seed survey (council round 1):** the wing's losses within 240 s (the fight stops at 4), at HEAD and with HEAD's
+code on `main`'s native library (no `libm`). 36 against 39 losses; 8 of 10 seeds alike, seeds 4 and 7 one apart each way, only
+seed 2 drops (the swap above). No trend toward fewer losses with `libm`.
+
+| Seed | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| HEAD (`libm`) | 4 | 1 | 4 | 3 | 4 | 4 | 4 | 4 | 4 | 4 |
+| no `libm` | 4 | 4 | 4 | 4 | 4 | 4 | 3 | 4 | 4 | 4 |
