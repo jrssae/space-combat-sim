@@ -387,3 +387,42 @@ Logs in `reports/proton/<run id>/`, screenshots in `references/screenshots/M9-T1
   2 GB per-file limit, which `release_checksums.sh` enforces.
 - **Not yet proven on GitHub:** the manual run is offered only once `release.yml` is on the default branch, and a tag needs a
   push, so the first end-to-end run (a throwaway tag, its draft deleted after) waits for the maintainer's go-ahead.
+
+## The Linux AppImage on the release (M9-T18, D9.8, AC15; measured 2026-12-05 on the merged base, HEAD `1f9eee48`)
+
+- **Tooling, pinned and checked by SHA-256** (`scripts/setup_appimagetool.sh`, into `.tools/appimage/`; `docs/third-party.md`):
+  appimagetool `1.9.1` (`ed4ce84f...`, 15 MB; the release's own digest agrees) and the type-2 runtime `20251108` (`2fca8b44...`,
+  944 632 bytes, static-pie). The tool is unpacked once (`--appimage-extract`), so it needs no FUSE and no `mksquashfs`; it needs
+  the `file` command. `scripts/build_appimage.sh` passes `--runtime-file` so the pinned runtime, not the one inside the tool, is
+  embedded, `--comp zstd` (the default) and `--no-appstream`. A clean `ubuntu:22.04` container (curl, `file`, no `squashfs-tools`)
+  built the same 453 093 880-byte file as the host.
+- **Contents:** `AppRun`, `space-combat-sim.desktop` (`desktop-file-validate` clean), the icon (the existing `app_icon` asset's 256 px
+  `icon.png` from T07, shared with the Windows `.exe`: a second icon was not needed), `usr/bin/space-combat-sim.x86_64` and
+  `usr/bin/libscs_native.so` side by side. No system library is bundled (a test lists the files). 453 093 880 bytes against the
+  tarball's 487 268 546; built in 12 s.
+- **Needs `fusermount3`, not `libfuse2`:** the runtime mounts through its own static libfuse3 and calls the host's `fusermount3`
+  (or `fusermount`). The Mint box has no `libfuse.so.2` and mounts fine. The bare Arch and CachyOS boxes had no `fusermount` at all
+  (the AppImage printed "You might still be able to extract the contents..." and exited 127): `fuse3` was added to their package
+  lists in `distrobox_setup.sh` and installed in the two boxes, as a default Arch desktop carries it. In the bare box
+  `APPIMAGE_EXTRACT_AND_RUN=1` passed the release smoke; it leaves a 2.7 GB `appimage_extracted_<hash>` under `$TMPDIR`.
+- **Smoke** (`scripts/distro_smoke.sh <box> --appimage`, the staged file read-only; the release smoke is exit 0 and no `ERROR:`
+  line; the windowed runs print `state render` at 10 and at 310 ticks, the second is the steady fps):
+
+| Where | glibc | Mesa | Release smoke | Wayland window | X11 window (vsync off) |
+|---|---|---|---|---|---|
+| host (Bazzite) | 2.44 | 26.3.1 | ok | `forward_plus`, `vulkan`, 60 fps | 520 fps |
+| `scs-arch` (with `fuse3`) | 2.44 | 26.3.1 | ok | `forward_plus`, `vulkan`, 60 fps | 522 fps |
+| `scs-cachyos` (with `fuse3`) | 2.44 | 26.3.1 | ok | `forward_plus`, `vulkan`, 60 fps | 543 fps |
+| `scs-mint` (no `libfuse2`) | 2.39 | 25.2.8 | ok | `forward_plus`, `vulkan`, 60 fps | 512 fps |
+
+  The release's glibc floor is 2.34 (the executable 2.28, `libscs_native.so` 2.34). Screenshots:
+  `references/screenshots/M9-T18 appimage/<box>/`. `joypads.count` was 0 everywhere because the wireless pad was off (as it is on the
+  host: the check is the pad on, which the maintainer switches on first).
+- **Lock leak found:** a box first started by `distrobox enter` inside `godot_lock.sh` keeps the lock's file descriptor while it runs
+  (conmon holds it), so every writer queues behind it until the box stops. `distro_smoke.sh` now starts each box before taking any
+  lock; a stuck writer queue with a `conmon` holder in `godot_lock.sh status` means `podman stop scs-<box>`.
+- **Read-only:** the AppImage mounts as read-only squashfs and the staged copy and its folder are `a-w`; every run ended with no
+  `ERROR:` line, no file beside the AppImage and nothing new under `build/linux/`. The game's files (settings, logs) go to `user://`.
+- **Workflow:** `release.yml`'s Linux job packs the AppImage from the export after the tarball, smokes a copy of it from the runner's
+  temp folder, and uploads it in `release-linux` beside the tarball, so `SHA256SUMS` covers it. Like the rest of `release.yml`, it
+  is not proven on GitHub until the manual run or the throwaway tag.
