@@ -537,8 +537,8 @@ Godot picked **`vulkan`** (`render.display = Windows`, `render.gpu` the RX 6950 
 
 - **1 s stalls under Proton, cold runs:** in the first batch, three of the four cold runs (tutorial off and on, free flight off) had
   20-23 frames of about 1020 ms, every 384 frames from frame 3, 0 pipelines in each, fps 19-38 for the run. Five later cold runs
-  (one with the cache directories watched, which grew steadily and stalled nowhere) had none. The other agents were busy on the
-  machine (load average about 2); the cause is not known. Numbers kept for T31 (load stalls).
+  (one with the cache directories watched, which grew steadily and stalled nowhere) had none. Later runs showed the cause: the XWayland
+  throttle (1 fps spells), see "Load stalls (M9-T31), Linux and Proton" at the end of this section.
 - **Stray frames just over 50 ms on cold caches:** with the warm-up on, a cold run sometimes has one frame of 51-63 ms, always
   with 0 pipelines compiled in it and mostly the frame right after the first (Mint 2 of 4 runs, Arch 1 of 4, Proton 1 of 5; host 0 of 11,
   CachyOS 0 of 1). Every warm run is at most 44 ms. What the frame is was not looked into.
@@ -548,6 +548,48 @@ Godot picked **`vulkan`** (`render.display = Windows`, `render.gpu` the RX 6950 
   pipelines compiled in it). **Frames, cold cache: met on the host; not on every run on Arch, Mint and Proton**, the strays above.
   The loading screen is 0.13-0.38 s longer on a warm cache and 3.3-5.0 s on a cold one (the cold run without the warm-up pays 1.5-2.7 s
   for its first frame instead).
+- **Maintainer's ruling, 2026-12-06:** the stray cold-cache frames of 51-63 ms (0 pipelines in them) are not a fail; AC18's Vulkan
+  half is met on the warm-cache runs, and the cold numbers stay recorded as measured.
+
+**Load stalls (M9-T31), Linux and Proton** (measured 2026-12-06 with the same builds, `c67cf3c2`; no fixes). Each run starts from the
+front end through `user://autoexec.cfg` (`wait 60; play <scenario>; wait 300; quit`), 1920x1080, warm-up on unless noted, with a
+throwaway user and cache dir. A **first launch** has every cache empty (Godot's `shader_cache` and `vulkan`, Mesa's) and the
+executable's pages dropped from the page cache (`posix_fadvise`); a **later launch** reuses what the first wrote. On the Wayland host
+every frame the window presents is counted (`WAYLAND_DEBUG=1`, the main surface's `commit` calls, stamped as they arrive on a pty):
+"frozen" is a gap between presented frames over 100 ms. Times are seconds from the process start.
+
+| Run (host, Wayland) | Window first shown | Main menu ready | Frozen at start | `play` to first flying frame | Frozen then |
+|---|---|---|---|---|---|
+| Release, tutorial, first launch | 0.67 | 4.68 | 3.44 s (from 1.25) | 7.4 s | 7.35 s (5.57 to 12.92) |
+| Release, tutorial, later launch (2 runs) | 0.40-0.45 | 2.26-2.32 | 1.70 s (from 0.56-0.61) | 1.7 s | 1.66-1.67 s |
+| Release, tutorial, warm-up off, first / later | 0.53 / 0.52 | 4.24 / 2.39 | 3.16 s / 1.68 s | 4.8 s / 1.5 s | 4.72 s / 1.49 s |
+| Release, free flight bay launch, first launch | 0.46 | 4.29 | 3.21 s | 9.4 s | 9.33 s |
+| Release, free flight bay launch, later launch | 0.46 | 2.30 | 1.67 s | 4.8 s | 4.76 s |
+| Editor (`--path`), tutorial, first launch | 0.71 | 5.73 | 4.48 s | 7.9 s | 7.92 s |
+| Editor, tutorial, later launch (2 runs) | 0.49-0.63 | 3.54-3.89 | 2.87-3.08 s | 1.8 s | 1.76-1.79 s |
+| Editor, tutorial, warm-up off, later | 0.52 | 3.61 | 2.90 s | 1.6 s | 1.60 s |
+| Editor, free flight, first / later launch | 0.64 / 0.53 | 5.69 / 3.63 | 4.43 s / 2.92 s | 9.5 s / 4.9 s | 9.46 s / 4.90 s |
+
+- **The window does freeze, twice, and on every platform the same code runs.** After the first presented frame (0.4-0.7 s, before the
+  front end exists) nothing is presented until the main menu is ready, and after `play` nothing is presented until the flying scene
+  and the warm-up are done: 0 frames in those gaps, so the loading screen does not animate. First launch, release: 3.4 s then 7.4 s.
+  Later launches: 1.7 s then 1.7 s (tutorial) or 4.8 s (free flight bay launch). The editor adds about 1.2 s to the start.
+- **What the mission gap holds** (release, tutorial): the scene build is about 1.3-2.5 s (`play` to the `[mission]` line); the warm-up
+  is 0.31 s warm and 4.7 s on a first launch (cold shader and Mesa caches); with the warm-up off the first launch's gap is 4.7 s
+  instead of 7.4 s, a later one 1.5 s instead of 1.7 s. Free flight's build alone is about 4.6 s, its warm-up 0.13 s warm.
+- **Not responding:** no `xdg_wm_base.ping` came from the compositor during any run (KDE, Wayland), so there was no prompt or greying to
+  see, and Godot's Wayland thread would have answered anyway. A frozen 7.4 s window under X11 (XWayland, or Proton) is the case where
+  a desktop's ping timeout (often 5 s) could fire; not observed here.
+- **Proton** (the zip of CI run 47639489695, GE-Proton11-7, XWayland; Wine does not speak Wayland, so no per-frame trace: the game's own
+  lines give the times, and the freeze is inferred from the same main-thread code): the Vulkan device line comes at 3.2-3.9 s (Wine's
+  start, 0.5 s on Linux). Tutorial, warm-up on: main menu 8.4-9.0 s on a first launch (3 runs) and 6.8-7.2 s on a later one (2 runs);
+  `play` to the warm-up's end 8.1-8.4 s first, 2.4 s later. Warm-up off: 3.3 s first, 1.9 s later. Free flight bay launch: 11.5 s first,
+  6.7 s later (menu 8.6 s and 6.6 s).
+- **Proton 1 fps spells (answers the 1 s stalls above):** 3 of the 15 later Proton runs ran at 1 fps for 7 to 100 s (Godot's `Project FPS`
+  lines read 1; `wait 300` took 90 s), in the menu or in play, with 0 pipelines compiled, on a first launch and on a later one. That is the
+  XWayland throttle `distro_smoke.sh` already records (a vsynced or not Vulkan window held to about 1 frame a second when the compositor
+  stops sending frame callbacks), not the game: the same builds on Wayland never did it. The first batch's 1020 ms stalls (every 384
+  frames) are the same thing. A Proton run that read 1 fps was thrown out of the numbers above.
 
 ## Adaptive resolution on Metal (M9-T23; verified 2026-12-06, Godot 4.7.2, M1 MacBook Pro 2020, macOS)
 
