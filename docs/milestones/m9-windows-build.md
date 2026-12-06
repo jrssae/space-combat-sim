@@ -290,7 +290,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T21 | Retest everything on the merged base: each earlier task's "Done when" (T01 to T09, T15, T16), the standard suite twice, AC6, the release and its glibc floor, the distroboxes, Proton, the parked T17 work restored | T20 | Opus | Linux and Windows runners | Every earlier result repeated on `m9` after T20, recorded in a table in the T21 section | in progress |
 | T22 | Shader warm-up behind the loading screen: every material a scenario can show compiled under its light rig before play starts, on every platform and renderer (Q10) | - | Opus | M1 (Metal) and Linux | AC18 | in progress |
 | T23 | Adaptive resolution: the 3D render scale follows the frame time between 0.5 and 1.0 with FSR 1, a setting, on by default (Q10, Q11) | T22 | Opus | M1 (Metal) and Linux | AC19 | in progress |
-| T24 | macOS plumbing: the `.gdextension`'s macOS entries, `libscs_native.dylib` in the library-name helpers, `.gitignore`, `setup_godot.sh`'s macOS branch with the universal editor pinned by SHA-256 (D9.9) | - | Sonnet | M1 and Linux | Linux unchanged; the native library loads on the M1 | not started |
+| T24 | macOS plumbing: the `.gdextension`'s macOS entries, `libscs_native.dylib` in the library-name helpers, `.gitignore`, `setup_godot.sh`'s macOS branch with the universal editor pinned by SHA-256 (D9.9) | - | Sonnet | M1 and Linux | Linux unchanged; the native library loads on the M1 | done |
 | T25 | The scripts on macOS: the asset builder's memory budget and job count, bash 3.2 or Homebrew bash, `flock`, `scratch_project.sh`, `run_tests.sh --quick`, the parity files in their non-Linux mode (D9.9) | T24 | Sonnet | M1 and Linux | AC17; Linux output and exit codes unchanged | not started |
 | T26 | Tests that build expected values with the C runtime's maths: `tier_fire`'s `GUN_GATE_RAD.tan()` and any like it move to `libm` (found on macOS, a Windows risk) | - | Sonnet | M1 and Linux | `cargo test` green on both | done |
 | T27 | macOS docs and play-test: architecture's platform line, `CLAUDE.md`, the research notes (the M1 numbers), `docs/playtest.md`, `info.md`, the roadmap; the (H) play-test on the M1 | T22 to T26 | Sonnet, maintainer | M1 | AC20; AC8's docs name macOS | not started |
@@ -806,6 +806,10 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
   2026-12-05) as `.tools/godot/Godot.app`, `.tools/godot/godot` a link to `Godot.app/Contents/MacOS/Godot`, the quarantine flag
   cleared; `shasum -a 256` where `sha256sum` is missing.
 - **Done when:** Linux unchanged; on the M1 the library builds and loads and `godot --headless --version` prints 4.7.2.
+- **Done:** the entries, `is_macos` (the one Darwin test, in `lib_platform.sh`), `native_lib_name`, `library_file()` and its test, and
+  `/bin/*.dylib` in `.gitignore`. `setup_godot.sh` has the macOS branch (tested fresh and idempotent on the M1; `LINK_TARGET` keeps the
+  Linux link unchanged). On the M1: `build_native.sh` builds the `.dylib`, `test_native_required.gd` 3/3, tutorial smoke `native_loaded =
+  true`, no `ERROR:`. Left Linux-only on purpose: `build_appimage.sh`, `distro_smoke.sh`, `pack_linux_release.sh`, `release.yml`, `test_release_scripts.py`.
 
 ### M9-T25 The scripts on macOS
 

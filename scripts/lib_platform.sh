@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Per-OS helpers shared by the scripts (sourced, never run; M9-T06): is this Git Bash on Windows, and which Python to use.
+# Per-OS helpers shared by the scripts (sourced, never run; M9-T06): is this macOS or Git Bash on Windows, and which Python to use.
 # The one `uname -s` test lives here, so a script never repeats it.
+
+# is_macos: true on macOS (Darwin).
+is_macos() {
+    [[ "$(uname -s)" == Darwin ]]
+}
 
 # is_windows: true under Git Bash / MSYS2 / Cygwin.
 is_windows() {

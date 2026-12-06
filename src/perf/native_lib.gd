@@ -26,8 +26,10 @@ static func missing(classes: Array[StringName] = []) -> PackedStringArray:
 	return out
 
 
-## The native library's file name in bin/ on this OS (cargo names a Windows DLL without the `lib` prefix).
+## The native library's file name in bin/ on this OS (cargo names a Windows DLL without the `lib` prefix; macOS uses `.dylib`).
 static func library_file() -> String:
+	if OS.get_name() == "macOS":
+		return "libscs_native.dylib"
 	return "scs_native.dll" if OS.get_name() == "Windows" else "libscs_native.so"
 
 
