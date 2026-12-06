@@ -426,3 +426,36 @@ Logs in `reports/proton/<run id>/`, screenshots in `references/screenshots/M9-T1
 - **Workflow:** `release.yml`'s Linux job packs the AppImage from the export after the tarball, smokes a copy of it from the runner's
   temp folder, and uploads it in `release-linux` beside the tarball, so `SHA256SUMS` covers it. Like the rest of `release.yml`, it
   is not proven on GitHub until the manual run or the throwaway tag.
+
+## Shader pipelines and the warm-up on Metal (M9-T22; verified 2026-12-06, Godot 4.7.2, M1 MacBook Pro 2020, macOS)
+
+Measured with the `pipelines` command and provider (`src/rendering/pipeline_watch.gd`): Godot's `PIPELINE_COMPILATIONS_*`
+monitors and wall-clock frame times from the end of the scenario's build. 1920x1080, vsync off, started from the front end through
+`user://autoexec.cfg` (a `--console-exec` run boots Main directly first, which pollutes the counts). "Worst" is the worst frame
+after the first in space.
+
+| Run (Godot shader cache warm) | Pipelines after load | First frame | Worst after | Loading screen added |
+|---|---|---|---|---|
+| Tutorial, warm-up off | 117 (surface 82, specialisation 31, canvas 4) | 50-58 ms | 47-48 ms | - |
+| Tutorial, warm-up on | 0 | 30-32 ms | 22-26 ms | 338-347 ms (325 items, 231 pipelines) |
+| Free flight `narn_frazi` bay launch, off | 91 (surface 62, specialisation 25, canvas 4) | 14-30 ms | 31-36 ms | - |
+| Free flight `narn_frazi` bay launch, on | 0 | 24-25 ms | 16-17 ms | 170-173 ms (183 items, 177 pipelines) |
+
+On a cold cache (`user://shader_cache` moved away), the tutorial with the warm-up off shows a 1212 ms first frame, then 393 ms and
+122 ms. With it on: 213 ms first frame, worst after it 30 ms, and the loading screen 1.7-1.8 s longer. Free flight cold: 807 ms
+then 344 ms off; with it on, 14-25 ms first frame, worst 21-43 ms, and 1.4 s added. Main's own build (`_ready`) also takes 0.5-1.1 s
+of CPU behind the frozen loading screen. That build, not the shaders, was most of the spike's 725 ms frame.
+
+- **`rendering/shader_compiler/shader_cache/*`** works on Metal: it fills `user://shader_cache/`, and clearing it makes the first
+  run far worse (above). It caches the compiled shader code, not the pipelines.
+- **Pipeline cache:** Metal has none in 4.7 (`user://vulkan/` stays empty). That is why the freeze came back every run.
+- **Ubershaders** are always on in 4.7 Forward+, with no setting. Surface pipelines still compile synchronously the first time
+  a surface is drawn, and the specialisations land a frame or two later.
+- **Shader baker** is export-only, and for a metallib it needs Xcode's toolchain. It does not help development runs.
+- **MoltenVK** (`--rendering-driver vulkan`) is no fix. Its first run took a 15 s first frame. Later runs, using its own pipeline
+  cache, were still worse than Metal (first frame 276-287 ms, worst 77-92 ms).
+- **Warm-up pitfalls:** a `BaseMaterial3D` changed during the build updates its shader at the end of the frame, after a warm-up
+  draw would have used the old one, so calling `get_rid()` forces the update first. Empty multimeshes and idle particles draw
+  nothing and need one-instance stand-ins. A mirrored transform or a `transparency` above 0 is its own pipeline. Canvas pipelines
+  need each RS 2D primitive kind. `_process` delta is clamped by the physics step limit, so time frames by the wall clock.
+- **Open:** the same numbers on the reference machine (Vulkan, RX 6950 XT), at M9-T22's maintainer check.

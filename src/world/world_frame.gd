@@ -283,6 +283,13 @@ func _physics_process(_delta: float) -> void:
 		_auto_boost()
 
 
+## The shader warm-up (M9-T22) finds the world's batches built, the far dots and the beams, which are otherwise made when first
+## needed.
+func prepare_warmup() -> void:
+	FarDots.attach(self)
+	BeamDraw.attach(self)
+
+
 ## The World `node` lives in (itself or an ancestor), or null outside one.
 static func of(node: Node) -> WorldFrame:
 	var at: Node = node

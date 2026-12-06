@@ -180,7 +180,7 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC14 | Release workflow: a pushed tag `v<version>` (equal to `application/config/version`, or the run fails) builds the Linux tarball and the Windows zip, smokes both, and attaches them with `SHA256SUMS` to a draft GitHub Release; each file under 2 GB; a normal push does not run it | A | |
 | AC15 | The AppImage on that release: runs from a `chmod +x` download with no `libfuse2` installed, passes the release smoke (exit 0, no `ERROR:` line) and a windowed Wayland run with `state render` (`forward_plus`, `vulkan`) and the pad in each distrobox and on the host, and writes nothing beside itself | A | |
 | AC17 | macOS development (D9.9): on the M1 MacBook Pro, from a fresh clone, `setup_godot.sh`, `gen_assets.sh`, `build_native.sh`, the import and `run_tests.sh --quick` run unmodified and green; the tutorial and a free-flight docking-bay launch start with Forward+ on Metal and no `ERROR:` line; Linux outputs unchanged | A | |
-| AC18 | Shader warm-up (T22): after the loading screen, the tutorial launch and a free-flight docking-bay launch compile at most a handful of pipelines (Godot's `PIPELINE_COMPILATIONS_*` monitors), and no frame after the first in space takes over 50 ms, on the M1 (Metal) and on the reference machine (Vulkan); the loading screen's added time recorded | A | |
+| AC18 | Shader warm-up (T22): after the loading screen, the tutorial launch and a free-flight docking-bay launch compile at most a handful of pipelines (Godot's `PIPELINE_COMPILATIONS_*` monitors), and no frame after the first in space takes over 50 ms, on the M1 (Metal) and on the reference machine (Vulkan); the loading screen's added time recorded | A || M1 met 2026-12-06 (117/91 to 0 pipelines, worst 26/17 ms, +0.35/0.17 s load); Vulkan pending |
 | AC19 | Adaptive resolution (T23): with it on, the free-flight docking-bay launch at 1080p on the M1 keeps at least 95 % of frames inside the display's frame time and the render scale returns to native where there is headroom; off, nothing changes; the reference machine stays at native scale through the tutorial | A | |
 | AC20 | (H) On the M1 MacBook Pro: the tutorial and a free-flight launch in a non-Starfury hull with the gamepad, no visible freeze or judder at the first shots, settings kept after a restart | H | |
 | AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
@@ -764,6 +764,14 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
 - **Check Godot's own options first** (`rendering/shader_compiler/shader_cache/*`, the pipeline cache, ubershaders in 4.7) and
   record what each does on Metal and Vulkan in `docs/research-notes.md`.
 - **Done when:** AC18; GUT tests for the pure parts (what the warm-up gathers); the loading screen's added time recorded.
+- **Done (M1 half, 2026-12-06):** Main runs `ShaderWarmup` once its build is done, while the loading screen is still on screen
+  (setting `shader_warmup`, on by default). Every distinct mesh and material set in the viewport (`WarmupGather`) is drawn by the
+  renderer under the scenario's sky and light rig, plain, faded and mirrored, with an omni light on and then off, plus the HUD's 2D
+  shapes (`WarmupCanvas`). Each light state is drawn until the frames compile nothing. Lazy builders expose `prepare_warmup()`.
+  Measured with the `pipelines` command and provider. On the M1 with a warm shader cache, pipelines after load went from 117 to 0
+  (tutorial) and from 91 to 0 (Frazi bay launch). The worst frame after the first went from 48 to 26 ms and from 36 to 17 ms.
+  The loading screen takes 0.35 s and 0.17 s longer (1.4-1.8 s on a cold cache). Numbers and Godot's options are in
+  `docs/research-notes.md`. **Open:** AC18 on the reference machine (Vulkan), the maintainer's check.
 
 ### M9-T23 Adaptive resolution
 

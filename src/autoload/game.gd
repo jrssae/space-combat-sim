@@ -114,6 +114,8 @@ func finish_loading(packed: PackedScene) -> void:
 	main.set(&"player_ship", StringName(flow.request.get("ship", &"")))
 	main.set(&"start_by_hull", StringName(str(flow.request.get("kind", ""))) == &"free_flight")
 	main.set(&"mission_checkpoint", flow.request.get("checkpoint", {}))
+	# Its shaders compile behind this screen (M9-T22).
+	main.set(&"warm_up", settings == null or bool(settings.get_value(&"shader_warmup")))
 	flow.finish_loading()
 	_show.call_deferred(main)
 
@@ -221,8 +223,9 @@ func _register_console() -> void:
 	registry.register_command(ConsoleCommand.new(&"menu", "Back to the front end", [] as Array[ConsoleArg]),
 			_cmd_menu, self)
 	registry.register_command(ConsoleCommand.new(&"play",
-			"Play a scenario through the loading screen, as the menu does; the same seed plays the same run",
-			[ConsoleArg.enum_required(&"scenario_id", scenario_ids), ConsoleArg.int_optional(&"seed", 0, 0, SEED_MAX)]),
+			"Play a scenario through the loading screen, as the menu does; the same seed plays the same run; free flight takes the hull to fly (play free_flight 0 narn_frazi)",
+			[ConsoleArg.enum_required(&"scenario_id", scenario_ids), ConsoleArg.int_optional(&"seed", 0, 0, SEED_MAX),
+			ConsoleArg.enum_optional(&"ship", func() -> Array[StringName]: return FreeFlightShips.types())]),
 			_cmd_play, self)
 	registry.register_command(ConsoleCommand.new(&"retry",
 			"From the debrief, play the same mission again (same scenario and seed) through the loading screen; retry checkpoint restarts a lost mission from its checkpoint (the tutorial: the raid's start)",
@@ -295,8 +298,9 @@ func _cmd_menu(_args: Dictionary) -> String:
 
 func _cmd_play(args: Dictionary) -> ConsoleResult:
 	var scenario_id := StringName(args[&"scenario_id"])
+	var ship: StringName = StringName(args[&"ship"]) if args[&"ship"] != null else &""
 	var problem: String = play(GameFlow.make_request(GameFlow.kind_for(scenario_id), scenario_id, false,
-			int(args[&"seed"])))
+			int(args[&"seed"]), ship))
 	if not problem.is_empty():
 		return ConsoleResult.failure(problem)
 	return ConsoleResult.line("loading %s" % GameFlow.describe_request(flow.request))
