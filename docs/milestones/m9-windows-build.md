@@ -30,6 +30,14 @@ RTX 3060 PC.
 AppImage, the Windows zip and their checksums (D9.8, T17, T18). It is for hosting on GitHub, not wide distribution: no `.deb`,
 no Flatpak, no store.
 
+**macOS for development and play (2026-12-06, maintainer, Q9, Q10):** a local-only spike on the maintainer's 2020 MacBook Pro
+(M1, 16 GB) proved the game runs on Apple Silicon: Godot 4.7.2's universal build, Forward+ on Metal, the native library built for
+`aarch64-apple-darwin`, `maths_golden` green, the tutorial with no `ERROR:` line, `battle` 500 at a median tick of 5.7 ms (p99 8.8).
+Two costs showed: the first cinematic shot of every run freezes 250 to 770 ms while about 110 shader pipelines compile, and the
+docking-bay launch shots are GPU pixel-bound (16 to 23 ms a frame at 1080p, 5 to 7 at 960x540; `upscaler fsr1` brings them to 11).
+M9 now makes macOS a supported platform for development and play (D9.9; T24 to T27) and adds two fixes that help every platform:
+a shader warm-up behind the loading screen (T22) and adaptive resolution (T23). macOS CI, a macOS release and signing stay out.
+
 Read `CLAUDE.md` first, then only the files a task names. Grep the big docs (`docs/architecture.md`, the M4 and M10 milestone
 files); never read them whole. No agent machine runs Windows: everything Windows-only is proven on GitHub's Windows runner
 (D9.3), so those tasks say so. Each task is one PR-sized unit and names a recommended agent model.
@@ -62,6 +70,8 @@ the native maths moves to the pure-Rust `libm` crate, and the tests that also de
 | Q6 | The (H) play-test machine | | Maintainer: **another PC with an NVIDIA RTX 3060** (not the RX 6950 XT reference machine); results are labelled with that machine; the (H) checks are the tutorial with the gamepad and with the keyboard |
 | Q7 | Base branch | `m9` from `main` once M10 merges | Maintainer: **`m9` from `m10`** (`af5492c9`). **Revised 2026-11-27: `m9` rebased onto `main` (`02aeec99`), M10's work dropped; see the status line** |
 | Q8 | Where the plan is committed | | Maintainer: on `m9`, not pushed |
+| Q9 | macOS after the M1 spike (2026-12-06): only platform-neutral perf fixes, macOS for development and play, or a full macOS platform (CI, release)? | macOS for development and play | Maintainer: **macOS development support in M9**: the plumbing, the scripts and the docs; no macOS CI job, release or signing (D9.9) |
+| Q10 | The general fix for the M1's launch costs: shader warm-up, adaptive resolution, or both? | both, warm-up first | Maintainer: **both, the warm-up first** (T22, then T23) |
 
 ## Decisions
 
@@ -99,6 +109,11 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
   `libfuse2` needed on Mint 22 or Ubuntu 24.04), carries a `.desktop` file and a generated icon, and bundles nothing the system
   must supply (glibc, Mesa, the Vulkan loader, the audio and display client libraries). Each file must stay under GitHub's 2 GB
   per-asset limit.
+- **D9.9 macOS is a development and play platform, not a release platform (Q9).** Apple Silicon (`aarch64-apple-darwin`) with
+  Godot 4.7.2's universal editor pinned by SHA-256, Forward+ on Metal, `libscs_native.dylib` built locally with rustup. The setup,
+  asset, native and quick test scripts work on a stock macOS with Homebrew; the parity files that are Linux-only bit-exact run in
+  their non-Linux mode (T05's Windows mode) there. No macOS CI job, export, release or signing; Linux stays the reference
+  platform and its outputs do not change (D9.4).
 
 ## Scope
 
@@ -122,7 +137,8 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
   they degrade cleanly ("total unknown"); documented, not ported.
 - A Windows `performance_cores()` (`native/src/threads.rs:352`): on Windows it falls back to logical cores; results do not
   change (1 against 6 threads), only the default thread count. Documented, not ported.
-- Code signing, an installer, Windows on ARM. (macOS was listed here until it joined M9 on 2026-12-06; it is in progress.)
+- Code signing, an installer, Windows on ARM; macOS CI, export, release and signing (macOS was listed here until it joined M9 on
+  2026-12-06, as a development and play platform, D9.9).
 - Distribution kernels (CachyOS's kernels, Mint's HWE kernel), NVIDIA's proprietary driver and bare-metal installs: a distrobox
   shares the host's kernel and GPU (D9.6). Building from source on the other distributions (the setup, asset and test scripts):
   only the release is checked. Distribution packages (AUR, Flatpak, `.deb`, `.rpm`) and store listings: releases are a tarball
@@ -163,6 +179,10 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC13 | Under Proton on the Linux machine (D9.7): CI's `windows-release` zip passes the headless smoke (exit 0, no `ERROR:` line), opens a Vulkan window and a D3D12 window, each with `state render` naming its driver and a screenshot, `state joypads` sees the pad, and `user://` lands in the prefix's `%APPDATA%`; the Proton build and the run id in `docs/research-notes.md` | A | |
 | AC14 | Release workflow: a pushed tag `v<version>` (equal to `application/config/version`, or the run fails) builds the Linux tarball and the Windows zip, smokes both, and attaches them with `SHA256SUMS` to a draft GitHub Release; each file under 2 GB; a normal push does not run it | A | |
 | AC15 | The AppImage on that release: runs from a `chmod +x` download with no `libfuse2` installed, passes the release smoke (exit 0, no `ERROR:` line) and a windowed Wayland run with `state render` (`forward_plus`, `vulkan`) and the pad in each distrobox and on the host, and writes nothing beside itself | A | |
+| AC17 | macOS development (D9.9): on the M1 MacBook Pro, from a fresh clone, `setup_godot.sh`, `gen_assets.sh`, `build_native.sh`, the import and `run_tests.sh --quick` run unmodified and green; the tutorial and a free-flight docking-bay launch start with Forward+ on Metal and no `ERROR:` line; Linux outputs unchanged | A | |
+| AC18 | Shader warm-up (T22): after the loading screen, the tutorial launch and a free-flight docking-bay launch compile at most a handful of pipelines (Godot's `PIPELINE_COMPILATIONS_*` monitors), and no frame after the first in space takes over 50 ms, on the M1 (Metal) and on the reference machine (Vulkan); the loading screen's added time recorded | A | |
+| AC19 | Adaptive resolution (T23): with it on, the free-flight docking-bay launch at 1080p on the M1 keeps at least 95 % of frames inside the display's frame time and the render scale returns to native where there is headroom; off, nothing changes; the reference machine stays at native scale through the tutorial | A | |
+| AC20 | (H) On the M1 MacBook Pro: the tutorial and a free-flight launch in a non-Starfury hull with the gamepad, no visible freeze or judder at the first shots, settings kept after a restart | H | |
 | AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
 
 ## Verified fine
@@ -267,6 +287,12 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T19 | Keep both platforms green after M9: the "Platforms" rules in `CLAUDE.md`, the cross-platform section in the architecture, the milestone template's Platforms criterion and close-out runs, and M10's "adopt M9" task | T10 | Opus | - | AC16 | in progress |
 | T20 | Merge `main` into `m9` (M10's work in progress, 459 commits) and adopt it: the conflicts, M10's kernels on `libm`, M10's parity files classed with a Windows mode, one re-record, assets and native library rebuilt (maintainer, 2026-12-05) | - | Opus | Linux | Merge committed; the guard and `maths_golden` green; every parity file green in both modes; pushed and both CI builds green | in progress |
 | T21 | Retest everything on the merged base: each earlier task's "Done when" (T01 to T09, T15, T16), the standard suite twice, AC6, the release and its glibc floor, the distroboxes, Proton, the parked T17 work restored | T20 | Opus | Linux and Windows runners | Every earlier result repeated on `m9` after T20, recorded in a table in the T21 section | in progress |
+| T22 | Shader warm-up behind the loading screen: every material a scenario can show compiled under its light rig before play starts, on every platform and renderer (Q10) | - | Opus | M1 (Metal) and Linux | AC18 | in progress |
+| T23 | Adaptive resolution: the 3D render scale follows the frame time within the upscaler's bounds, a setting, off by default on the reference machine (Q10) | T22 | Opus | M1 (Metal) and Linux | AC19 | not started |
+| T24 | macOS plumbing: the `.gdextension`'s macOS entries, `libscs_native.dylib` in the library-name helpers, `.gitignore`, `setup_godot.sh`'s macOS branch with the universal editor pinned by SHA-256 (D9.9) | - | Sonnet | M1 and Linux | Linux unchanged; the native library loads on the M1 | not started |
+| T25 | The scripts on macOS: the asset builder's memory budget and job count, bash 3.2 or Homebrew bash, `flock`, `scratch_project.sh`, `run_tests.sh --quick`, the parity files in their non-Linux mode (D9.9) | T24 | Sonnet | M1 and Linux | AC17; Linux output and exit codes unchanged | not started |
+| T26 | Tests that build expected values with the C runtime's maths: `tier_fire`'s `GUN_GATE_RAD.tan()` and any like it move to `libm` (found on macOS, a Windows risk) | - | Sonnet | M1 and Linux | `cargo test` green on both | not started |
+| T27 | macOS docs and play-test: architecture's platform line, `CLAUDE.md`, the research notes (the M1 numbers), `docs/playtest.md`, `info.md`, the roadmap; the (H) play-test on the M1 | T22 to T26 | Sonnet, maintainer | M1 | AC20; AC8's docs name macOS | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
 ### M9-T01 Repo plumbing
@@ -721,3 +747,66 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
 |---|---|---|---|---|---|---|---|---|---|---|
 | HEAD (`libm`) | 4 | 1 | 4 | 3 | 4 | 4 | 4 | 4 | 4 | 4 |
 | no `libm` | 4 | 4 | 4 | 4 | 4 | 4 | 3 | 4 | 4 | 4 |
+
+### M9-T22 Shader warm-up behind the loading screen
+
+- **Why (M1 spike, 2026-12-06):** the first cinematic shot of every run freezes 250 to 770 ms on Metal (tutorial bay shot: 112
+  surface and 28 specialisation pipelines compiled in one frame; free-flight docking-bay launch: 110 and 28). The freeze comes back
+  every run, so Metal keeps no usable pipeline cache between runs; Vulkan's cache hides most of it on Linux after the first run, but
+  a first run, a driver update or a cleared cache shows it there too.
+- **Goal:** the pipelines the scenario will need are compiled while the loading screen is up, not when a ship first comes into
+  view: every material of the scenario's ships (their LOD levels, liveries, damage states), its pools (encounters, traffic, wings,
+  the player's ship choice), the station and props, the effects (plumes, bolts, explosions, beams, shields) and the sky, drawn once
+  under the scenario's own light rig (key star with its shadows, the omni slots) so the Forward+ specialisations match play.
+- **Measure first:** a probe of `Performance.PIPELINE_COMPILATIONS_*` and per-frame times from the first frame in space (the spike's
+  probe, rebuilt as a real tool or test); the before numbers on the M1 and on the reference machine, then the after numbers and the
+  loading screen's added time.
+- **Check Godot's own options first** (`rendering/shader_compiler/shader_cache/*`, the pipeline cache, ubershaders in 4.7) and
+  record what each does on Metal and Vulkan in `docs/research-notes.md`.
+- **Done when:** AC18; GUT tests for the pure parts (what the warm-up gathers); the loading screen's added time recorded.
+
+### M9-T23 Adaptive resolution
+
+- **Why:** the docking-bay launch shots are GPU pixel-bound on the M1 (16 to 23 ms a frame at 1080p, about 40 % of frames over a
+  60 Hz frame); a fixed `upscaler fsr1` fixes them (median 10.9 ms, none over) but costs sharpness everywhere else.
+- **Goal:** the 3D view's render scale drops when frames miss the display's frame time and rises again with headroom, inside the
+  upscaler's bounds, with hysteresis so it never pumps; the HUD stays at the window's size. A setting (`SettingsSchema`), with its
+  state in `state render`.
+- **Open before dispatch:** Metal reports no GPU time (`viewport_get_measured_render_time_gpu` is 0 on the M1), so the signal is
+  the frame time; the default per machine; the upscaler it drives (FSR 1 or bilinear); its floor. Asked of the maintainer first.
+- **Done when:** AC19; unit tests for the controller (`RefCounted`, fed frame times).
+
+### M9-T24 macOS plumbing
+
+- **`bin/scs_native.gdextension`:** `macos.debug` and `macos.release` = `res://bin/libscs_native.dylib`.
+- **Library name:** `scripts/native_lib_name.sh` (and an `is_macos` in `scripts/lib_platform.sh`), `src/perf/native_lib.gd`'s
+  `library_file()`, `tests/unit/test_native_required.gd`; `.gitignore` gains `/bin/*.dylib`.
+- **`scripts/setup_godot.sh`:** a macOS branch installing `Godot_v4.7.2-stable_macos.universal.zip` (SHA-256
+  `c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e`, its SHA-512 matched the release's `SHA512-SUMS.txt` on
+  2026-12-05) as `.tools/godot/Godot.app`, `.tools/godot/godot` a link to `Godot.app/Contents/MacOS/Godot`, the quarantine flag
+  cleared; `shasum -a 256` where `sha256sum` is missing.
+- **Done when:** Linux unchanged; on the M1 the library builds and loads and `godot --headless --version` prints 4.7.2.
+
+### M9-T25 The scripts on macOS
+
+- **Asset builder:** `tools/procgen/__main__.py`'s `memory_budget_mb` reads only `/proc/meminfo` and falls back to no limit (two
+  station-sized bakes could exhaust 16 GB); `gen_assets.sh`'s `nproc`. The spike needed `PROCGEN_JOBS=4 PROCGEN_MEM_MB=9500`
+  (35 min, peak 7.2 GB).
+- **Shell:** macOS ships bash 3.2: `bench_quick.sh`'s `mapfile` fails; decide bash 3.2-safe scripts or Homebrew bash, and say so in
+  `CLAUDE.md`'s Start here. `godot_lock.sh` without `flock`, `scratch_project.sh`, `run_tests.sh --quick`.
+- **Parity:** `ParityFixture`'s mode switch takes the non-Linux mode on macOS, as on Windows.
+- **Done when:** AC17; Linux output and exit codes unchanged.
+
+### M9-T26 Tests that use the C runtime's maths
+
+- `native/src/tier_fire/tests.rs:16` computes its expected value with `GUN_GATE_RAD.tan()` (the C runtime) while the kernel uses
+  `libm`: 1 ULP apart on macOS (`left: 4589305875297800839`, `right: ...840`), so `cargo test` fails there; Windows' UCRT may
+  differ the same way. Grep every test for std transcendentals building an expected value and move them to `libm`.
+- **Done when:** `cargo test` green on Linux and the M1.
+
+### M9-T27 macOS docs and play-test
+
+- `docs/architecture.md`'s platform line and cross-platform section, `CLAUDE.md`, `docs/research-notes.md` (the spike's numbers:
+  asset build, import, `battle` 100 and 500, the launch frame times before and after T22 and T23), `docs/playtest.md` (an M1 block in
+  the M9 checklist), `info.md`, the roadmap's "Not planned" line.
+- **(H):** AC20 on the M1.
