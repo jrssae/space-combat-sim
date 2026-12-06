@@ -38,7 +38,6 @@ PACKAGES_arch=(
     pipewire           # the PipeWire client library
     vulkan-tools       # vulkaninfo, to prove the GPU is reachable
     binutils           # objdump, to read what the release binary needs
-    fuse3              # fusermount3, which mounts an AppImage (M9-T18); Mint's desktop carries it, a bare Arch does not
 )
 # CachyOS is Arch-based and ships the same names.
 PACKAGES_cachyos=("${PACKAGES_arch[@]}")

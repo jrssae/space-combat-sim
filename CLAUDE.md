@@ -54,6 +54,11 @@ makes it `planned`, its first task's commit makes it `in progress`, the maintain
 milestone file's own status line says the same. A file can be written long before its milestone runs, so the roadmap's Status,
 not the files in `docs/milestones/`, says which milestone is current.
 
+Every new milestone file (from M10 on) has a **Platforms** acceptance criterion (Linux and Windows CI green on every push; the
+Windows full run green once on the merge candidate) and a close-out step that, before the merge to `main`, runs the Windows full
+run (`workflow_dispatch` of `ci.yml`), `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` on the merge candidate
+(`docs/architecture.md` §23.6).
+
 Every milestone file in `docs/milestones/` has an ordered task table (`## Task breakdown (ordered)`) with a **Status**
 column: `done` (merged into the milestone branch, its "Done" notes written), `in progress`, `not started`, or `not
 needed` (a conditional task whose trigger never arose). A new milestone file starts with every task `not started`.
@@ -165,6 +170,22 @@ been planned were taken for done.
 - Long-term goal: an Opus model can generate new missions by reusing the existing models (adding new ones occasionally), the
   mission framework and the rest, without needing to understand the whole codebase.
 
+## Platforms
+
+Linux and Windows both stay green after M9 (rules in `docs/architecture.md` §23.6; the contract is §23):
+
+- Both CI builds (Linux and `windows`) pass on every push. A test that fails only on Windows is fixed, never skipped there
+  (`tests/windows_quick_exclude.txt` stays empty) and never loosened on Linux.
+- Native maths only through fully qualified `libm::` calls; the guard `test_the_native_maths_never_reach_the_c_runtime` refuses
+  the rest (§23.2).
+- A new parity file gets its class in `tests/fixtures/parity/README.md` (a Windows mode when Jolt or engine trig is in its run);
+  recordings are made on Linux only (§23.2).
+- Game code reaches files through `user://` and `res://` only, and OS differences (library name, Python, settings path) through
+  the helpers in §23.4, never a Unix path or an inline OS check.
+- Scripts CI runs on Windows work under Git Bash (§23.4).
+- A new native dependency builds with MSVC and the static C runtime (§23.4).
+- The Linux release's glibc floor stays at or below `scripts/check_glibc_floor.sh`'s limit in `release.yml` (§23.5).
+
 ## Commands
 
 ```
@@ -195,6 +216,6 @@ rustup with the MSVC toolchain (VS Build Tools), and `curl`; `scripts/setup_godo
 prints to a pipe, so `GODOT` finds it) and `scripts/setup_export_templates.sh` the Windows export templates. Use `.tools/godot/godot.exe` where the block above says
 `.tools/godot/godot`. `godot_lock.sh` runs unlocked (no `flock`); `scripts/build_native.sh` builds `bin/scs_native.dll` and refuses
 while a Godot has the DLL loaded. The Windows CI job (`windows`: `run_tests.sh --quick` and the release zip) runs on every push; the
-whole GUT suite with `GUT_SLOW=1` (`windows-full`) runs on `workflow_dispatch`, and nightly once the workflow is on `main`. No agent machine runs Windows, so a task's
+whole GUT suite with `GUT_SLOW=1` (`windows-full`) runs on `workflow_dispatch` and nightly from `main`. No agent machine runs Windows, so a task's
 Windows half is proven on those runs (`docs/milestones/m9-windows-build.md`, D9.3). Assets are built once, on Linux, and handed to
 the Windows job as an artifact (D9.1); building them on Windows is for local use only.

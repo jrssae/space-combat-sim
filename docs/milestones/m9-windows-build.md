@@ -200,9 +200,10 @@ Only a Windows machine settles these; T10 (confirm on the runner) or T12 (the pl
 - **gdext 0.5.5 on MSVC** and the DLL's load in the editor and the export; a 5 s hang at quit from `Threads::drop`
   (`native/src/threads.rs:130-158`) would show in the smoke.
 - **Nightly runs use `main`'s workflow and code:** GitHub schedules run on the default branch, so until M9 merges the full run on
-  `m9` is the manual trigger.
+  `m9` is the manual trigger. (Live on `main` since the work-in-progress merge `835d223c`, 2026-12-06.)
 - **M10 after M9:** new kernels on `m10` written with std trig will fail T04's guard once `m10` takes M9 from `main`, and fixtures
-  re-recorded on `m10` collide with T04's re-record; `m10` resolves both when it merges `main` after M9.
+  re-recorded on `m10` collide with T04's re-record; `m10` resolves both when it merges `main` after M9. (Resolved in M9: T20
+  took `main`'s M10 work and adopted it; T19.)
 - **The glibc floor on Mint:** `libscs_native.so` built on Bazzite (glibc 2.44) may need symbols newer than Mint's glibc (2.39 on
   Mint 22, Ubuntu 24.04); the game then refuses the library at start. Godot's own templates are built against an old glibc. If
   T15 finds the floor too high, a new task builds the release's native library against the oldest box's glibc (inside the Mint
@@ -262,8 +263,8 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | in progress |
 | T16 | The Windows release under Proton on the Linux machine: `scripts/proton_smoke.sh`, CI's zip, the headless smoke, a Vulkan and a D3D12 window, the pad; optionally the parity files in their Windows mode under the win64 editor (D9.7) | T09 (T05 for the optional part) | Sonnet | maintainer's Linux machine | AC13 | in progress |
 | T17 | GitHub Releases from a tag: `release.yml`, the version check, the Linux tarball and the Windows zip built and smoked, `SHA256SUMS`, a draft release; "Making a release" in `docs/playtest.md` (D9.8) | T07, T09 | Sonnet | Linux and Windows runners | AC14 | in progress |
-| T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | in progress |
-| T19 | Keep both platforms green after M9: the "Platforms" rules in `CLAUDE.md`, the cross-platform section in the architecture, the milestone template's Platforms criterion and close-out runs, and M10's "adopt M9" task | T10 | Opus | - | AC16 | not started |
+| T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | not started |
+| T19 | Keep both platforms green after M9: the "Platforms" rules in `CLAUDE.md`, the cross-platform section in the architecture, the milestone template's Platforms criterion and close-out runs, and M10's "adopt M9" task | T10 | Opus | - | AC16 | in progress |
 | T20 | Merge `main` into `m9` (M10's work in progress, 459 commits) and adopt it: the conflicts, M10's kernels on `libm`, M10's parity files classed with a Windows mode, one re-record, assets and native library rebuilt (maintainer, 2026-12-05) | - | Opus | Linux | Merge committed; the guard and `maths_golden` green; every parity file green in both modes; pushed and both CI builds green | in progress |
 | T21 | Retest everything on the merged base: each earlier task's "Done when" (T01 to T09, T15, T16), the standard suite twice, AC6, the release and its glibc floor, the distroboxes, Proton, the parked T17 work restored | T20 | Opus | Linux and Windows runners | Every earlier result repeated on `m9` after T20, recorded in a table in the T21 section | in progress |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
@@ -612,13 +613,6 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   `scs-mint` (Mint without `libfuse2`) and on the host: the release smoke and one windowed Wayland run with `state render`,
   `state joypads` and a screenshot under `references/screenshots/M9-T18 appimage/`.
 - **Done when:** AC15; the results in `docs/research-notes.md`.
-- **Progress (2026-12-05, in progress until the pad run and the maintainer's OK):** `setup_appimagetool.sh` (appimagetool 1.9.1 and
-  the 20251108 runtime pinned by SHA-256, `docs/third-party.md`), `build_appimage.sh` (453 MB, no system library, checked by a test),
-  the icon is T07's `app_icon` (no new asset needed), `release.yml` packs and smokes it beside the tarball, `distro_smoke.sh
-  <box|host> --appimage`. Smoked ok on the host, Arch, CachyOS and Mint (no `libfuse2`): release smoke, Wayland 60 fps and X11, all
-  `forward_plus` on `vulkan`. Finding: it needs `fusermount3`; the bare Arch and CachyOS boxes lacked it, so `fuse3` joined their
-  package lists (and `APPIMAGE_EXTRACT_AND_RUN=1` is the fallback). Waits on: the pad run (`joypads.count` was 0, the pad being
-  off), and the tag run (T17's, the maintainer's go-ahead).
 
 ### M9-T19 Keep both platforms green after M9
 
@@ -649,6 +643,19 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   `02aeec99`. M9 must prove the code `main` ships, so `m9` takes `main` now, before T10.
 - **Merge:** `git merge origin/main` on `m9`, a merge commit (never a rebase or a rewrite). `git merge-tree` found 9 files in
   conflict: `docs/architecture.md`, `docs/playtest.md`, `docs/roadmap.md`, `native/src/grid_kernels.rs`,
+- **Done (2026-12-06, in progress until the maintainer's OK):** `CLAUDE.md` has a "Platforms" section (seven rules, each pointing to
+  `docs/architecture.md` §23) and, in "Milestone documents", the rule for every new milestone file: a Platforms criterion and the
+  close-out runs (the Windows full run by `workflow_dispatch`, `distro_smoke.sh all`, `proton_smoke.sh`) before the merge to `main`.
+  §23 became the cross-platform section: renamed "Platforms", new §23.4 (per-OS code, the library's names and `.gdextension`
+  entries, MSVC and the static C runtime, `user://`, Git Bash), §23.5 (release layouts and the glibc floor), §23.6 (the rules), and
+  three rows in "what each check proves" (the guard, the forced Windows mode, the glibc check). Stale items from T11:
+  `tests/windows_quick_exclude.txt` is empty (`test_pilot_kernels` and `test_core_state` pass on Windows, full run 47600699810),
+  its header and `ci.yml`'s comments no longer say T04 and T05 are pending, and the nightly `windows-full` wording in `CLAUDE.md`,
+  §23's D9.3 and `ci.yml` says it runs from `main` (live since `835d223c`). **M10's "adopt M9" task is done in M9** (T20): `main`'s
+  M10 work is in `m9` (`d776625b`), its kernels call `libm::` and pass the guard, `maths_golden` has 18 entries, its moved
+  fixtures were re-recorded once ("M9-T20 re-recorded"), and its four parity files have classes and both modes. `origin/m10` is
+  ahead of `m9` only by M10.5 planning docs (no `native/` or test change), so `m10`'s own file needs no adopt task: when `m10`
+  takes `main` after M9, CLAUDE.md's Platforms rules cover any new kernel or parity file.
   `tests/fixtures/parity/README.md`, `brain_tolerance.json`, `turret_kernel.json`, `tests/unit/test_mine_kernel.gd`,
   `tools/procgen/assets/__init__.py`. Code conflicts keep both sides' intent; recordings in conflict are not hand-merged but
   re-recorded below.

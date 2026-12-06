@@ -20,7 +20,7 @@ on:
       - "!**/*.md"
       - "info.md"
   # The Windows full GUT run (job windows-full, M9 Q4) runs on these two only. GitHub runs a schedule on the default branch with
-  # its workflow, so until M9 merges to main the full run on m9 is the manual trigger.
+  # its workflow, so the nightly run tests main; a milestone branch gets its full run from the manual trigger.
   workflow_dispatch:
   schedule:
     - cron: "23 2 * * *"
@@ -258,9 +258,9 @@ jobs:
           name: generated-assets
           path: assets/generated
 
-      # The two parity files that fail on Windows until libm (M9-T04) and their Windows mode (M9-T05) are left out
-      # (tests/windows_quick_exclude.txt); the full run below still runs them. The Rust tests here pick up maths_golden once
-      # T04 adds it. A first import took about 8 minutes on a desktop, so the limits are wider than Linux's 600 s.
+      # tests/windows_quick_exclude.txt is empty since M9-T04 and T05; a Windows-only failure is fixed, not listed there
+      # (docs/architecture.md 23.6). The Rust tests here include maths_golden. A first import took about 8 minutes on a
+      # desktop, so the limits are wider than Linux's 600 s.
       - name: Quick tier
         run: scripts/run_tests.sh --quick
         env:
@@ -288,8 +288,7 @@ jobs:
           if-no-files-found: ignore
 
   # The whole GUT suite on Windows with the slow files (Q4), sharded like the Linux test job (scripts/gut_shards.py), on the
-  # manual trigger and the nightly schedule only. Nothing is left out: until M9-T04 and T05 land, some parity files are expected
-  # to fail here (which of the slow ones is not known yet).
+  # manual trigger and the nightly schedule only. Nothing is left out (green since M9-T10, run 47600699810).
   windows-full:
     name: windows full run (GUT shard ${{ matrix.shard }} of ${{ strategy.job-total }})
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'

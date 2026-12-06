@@ -5,7 +5,7 @@ name: Release
 # docs/playtest.md). A normal push never runs it. The manual run's dry run builds and smokes the same packages and keeps them
 # as workflow artifacts only; GitHub offers the manual run once this file is on the default branch.
 # Every package job uploads its files as an artifact named release-<system>; the last job collects whatever carries that name,
-# so a new package only has to land in one of those folders (the Linux job's build/linux/ holds the tarball and the AppImage).
+# so a new package (T18's AppImage) only has to land in one of those folders.
 on:
   push:
     tags: ["v*"]
@@ -112,20 +112,7 @@ jobs:
           ls -la "${dest}/${name}"
           scripts/release_smoke.sh "${dest}/${name}/space-combat-sim.x86_64"
 
-      # The AppImage is packed from the same export (M9-T18, D9.8) and smoked as a player would run it: straight from the file,
-      # through FUSE, with no libfuse2 and nothing unpacked first.
-      - name: Pack the AppImage
-        run: scripts/build_appimage.sh
-
-      - name: Smoke the AppImage
-        run: |
-          shopt -s nullglob
-          images=(build/linux/space-combat-sim-*-x86_64.AppImage)
-          (( ${#images[@]} == 1 )) || { echo "Expected one AppImage, found ${#images[@]}" >&2; exit 1; }
-          dest="${RUNNER_TEMP}/appimage"
-          mkdir -p "${dest}"
-          cp "${images[0]}" "${dest}/"
-          scripts/release_smoke.sh "${dest}/$(basename "${images[0]}")"
+      # Further Linux packages (T18's AppImage) are built here from build/release/, written to build/linux/ and smoked.
 
       - name: Upload the Linux packages
         uses: actions/upload-artifact@v4
