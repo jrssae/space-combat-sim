@@ -16,6 +16,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "${ROOT}"
+source "${ROOT}/scripts/lib_release.sh"
 SRC="${ROOT}/build/release"
 STAGE="${ROOT}/reports/distro/release"
 BIN_NAME="space-combat-sim.x86_64"
@@ -44,9 +45,6 @@ stage_release() {
     chmod -R a-w "${STAGE}"
     echo "distro_smoke.sh: staged ${SRC#"${ROOT}"/} in ${STAGE#"${ROOT}"/}, read-only"
 }
-
-# The highest GLIBC_ version a binary imports, as "2.43".
-glibc_floor() { objdump -T "$1" | grep -o 'GLIBC_[0-9.]*' | sed 's/^GLIBC_//' | sort -uV | tail -1; }
 
 # Runs a command inside a box under the Godot lock; the arguments reach it unsplit.
 in_box() {

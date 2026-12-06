@@ -338,3 +338,16 @@ Logs in `reports/proton/<run id>/`, screenshots in `references/screenshots/M9-T1
 - **What this cannot prove** (D9.7): bit-exact parity with Windows (Wine supplies its own C runtime maths to the engine),
   Defender, file locks, the console wrapper, NVIDIA. Those stay with M9-T10 and M9-T12.
 - **Not done:** the optional parity GUT files under the win64 editor.
+
+## GitHub Releases from a tag (M9-T17, D9.8; measured 2026-12-05 on the merged base, `ced5a9af`)
+
+- **Workflow:** `.github/workflows/release.yml`, run by a pushed `v*` tag or by hand (a dry run by default). `ci.yml` and it
+  share four composite actions under `.github/actions/` (Godot and templates, the native library, the assets artifact, the
+  Windows zip), so neither copies the other's steps. The tag must be `v` plus `config/version` (`scripts/check_release_tag.sh`).
+- **Linux on `ubuntu-22.04`:** the oldest runner sets the glibc floor (`check_glibc_floor.sh` limit 2.35). The local build needs
+  2.28 (executable) and 2.34 (`libscs_native.so`). GitHub retires that runner in April 2027.
+- **Sizes:** the tarball `space-combat-sim-0.9.0-linux-x86_64.tar.gz` is 487 268 546 bytes (465 MB; the executable unpacks to
+  2.8 GB with the pack embedded), made locally in 39 s. The Windows zip from CI is 465 660 643 bytes. Both are well under GitHub's
+  2 GB per-file limit, which `release_checksums.sh` enforces.
+- **Not yet proven on GitHub:** the manual run is offered only once `release.yml` is on the default branch, and a tag needs a
+  push, so the first end-to-end run (a throwaway tag, its draft deleted after) waits for the maintainer's go-ahead.

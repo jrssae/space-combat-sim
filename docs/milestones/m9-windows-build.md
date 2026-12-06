@@ -576,6 +576,11 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **Testing:** the version check and the packing helper get tests that run on Linux; the workflow itself is proven once with a
   throwaway tag on the maintainer's go-ahead (its draft deleted after), since tags need a push.
 - **Done when:** AC14.
+- **Progress (2026-12-05, in progress until the throwaway tag and the maintainer's OK):** the parked work restored onto the
+  merged base (no conflicts; `release.yml` gained `ci.yml`'s `PROCGEN_MEM_MB` and 90-minute assets limit). Four composite
+  actions shared by both workflows; `check_release_tag.sh`, `check_glibc_floor.sh`, `pack_linux_release.sh`,
+  `release_checksums.sh` with `lib_release.sh`, 17 tests. Local tarball 465 MB, its unpacked copy smoked; "Making a release"
+  in `docs/playtest.md`, sizes in `docs/research-notes.md`. Waits on: the tag run (maintainer's go-ahead).
 
 ### M9-T18 The Linux AppImage on the release
 

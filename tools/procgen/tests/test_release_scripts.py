@@ -1,0 +1,186 @@
+"""The release scripts behind .github/workflows/release.yml (M9-T17): the tag check, the Linux tarball's layout, the checksums
+with GitHub's size limit and the glibc floor. They are Linux scripts, so the tests run on Linux only."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+EXE = "space-combat-sim.x86_64"
+LIB = "libscs_native.so"
+
+
+def run(script: str, *args: object) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["bash", str(ROOT / "scripts" / script), *map(str, args)], capture_output=True, text=True, check=False
+    )
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "the release scripts run on Linux")
+class ReleaseScriptTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def project(self, version: str | None, newline: str = "\n") -> Path:
+        lines = ["[application]", "", 'config/name="space-combat-sim"']
+        if version is not None:
+            lines.append(f'config/version="{version}"')
+        path = self.tmp / "project.godot"
+        path.write_bytes((newline.join(lines) + newline).encode())
+        return path
+
+
+class TagCheckTests(ReleaseScriptTest):
+    def test_the_matching_tag_passes_and_prints_the_version(self) -> None:
+        result = run("check_release_tag.sh", "v1.2.3", self.project("1.2.3"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "1.2.3")
+
+    def test_another_version_fails_and_names_both(self) -> None:
+        result = run("check_release_tag.sh", "v0.7.0", self.project("0.9.0"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("v0.7.0", result.stderr)
+        self.assertIn("v0.9.0", result.stderr)
+
+    def test_a_tag_that_only_resembles_the_version_fails(self) -> None:
+        for tag in ("0.9.0", "v0.9.0-rc1", "v0.9", "vv0.9.0"):
+            self.assertEqual(run("check_release_tag.sh", tag, self.project("0.9.0")).returncode, 1, tag)
+
+    def test_a_project_without_a_version_fails(self) -> None:
+        result = run("check_release_tag.sh", "v1.0.0", self.project(None))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("config/version", result.stderr)
+
+    def test_windows_line_ends_do_not_matter(self) -> None:
+        self.assertEqual(run("check_release_tag.sh", "v1.2.3", self.project("1.2.3", "\r\n")).returncode, 0)
+
+    def test_the_projects_own_version_is_read(self) -> None:
+        text = (ROOT / "project.godot").read_text(encoding="utf-8")
+        version = text.split('config/version="', 1)[1].split('"', 1)[0]
+        self.assertEqual(run("check_release_tag.sh", f"v{version}").returncode, 0)
+
+
+class TarballTests(ReleaseScriptTest):
+    NAME = "space-combat-sim-1.2.3-linux-x86_64"
+
+    def export(self, *names: str) -> Path:
+        folder = self.tmp / "export"
+        folder.mkdir(exist_ok=True)
+        for name in names:
+            (folder / name).write_bytes(name.encode())
+        return folder
+
+    def pack(self, export: Path) -> subprocess.CompletedProcess:
+        return run("pack_linux_release.sh", export, self.tmp / "out", self.project("1.2.3"))
+
+    def test_the_tarball_holds_one_folder_with_the_game_and_its_library(self) -> None:
+        result = self.pack(self.export(EXE, LIB, "leftover.log"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with tarfile.open(self.tmp / "out" / f"{self.NAME}.tar.gz") as tar:
+            members = {m.name: m for m in tar.getmembers()}
+        self.assertEqual(sorted(members), [self.NAME, f"{self.NAME}/{LIB}", f"{self.NAME}/{EXE}"])
+        self.assertTrue(members[f"{self.NAME}/{EXE}"].mode & 0o111, "the game stays executable")
+        self.assertEqual({(m.uid, m.gid) for m in members.values()}, {(0, 0)})
+
+    def test_a_second_run_replaces_the_tarball_and_leaves_nothing_else(self) -> None:
+        export = self.export(EXE, LIB)
+        self.pack(export)
+        self.assertEqual(self.pack(export).returncode, 0)
+        self.assertEqual(os.listdir(self.tmp / "out"), [f"{self.NAME}.tar.gz"])
+
+    def test_a_missing_library_fails_without_a_tarball(self) -> None:
+        result = self.pack(self.export(EXE))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(LIB, result.stderr)
+        self.assertFalse((self.tmp / "out" / f"{self.NAME}.tar.gz").exists())
+
+
+class ChecksumTests(ReleaseScriptTest):
+    def folder(self) -> Path:
+        folder = self.tmp / "dist"
+        folder.mkdir()
+        (folder / "game.tar.gz").write_bytes(b"linux")
+        (folder / "game.zip").write_bytes(b"windows")
+        return folder
+
+    def test_every_file_is_listed_by_name_and_verifies(self) -> None:
+        folder = self.folder()
+        for _ in range(2):  # a rerun must not sum the previous list
+            result = run("release_checksums.sh", folder)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        sums = (folder / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+        self.assertEqual([line.split("  ")[1] for line in sums], ["game.tar.gz", "game.zip"])
+        subprocess.run(["sha256sum", "--check", "--quiet", "SHA256SUMS"], cwd=folder, check=True)
+
+    def test_a_file_of_two_gigabytes_fails_with_its_size(self) -> None:
+        folder = self.folder()
+        with open(folder / "huge.bin", "wb") as huge:
+            huge.truncate(2_000_000_000)  # sparse: no disk space used
+        result = run("release_checksums.sh", folder)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("huge.bin", result.stderr)
+        self.assertIn("2000000000", result.stderr)
+        self.assertFalse((folder / "SHA256SUMS").exists())
+
+    def test_an_empty_folder_fails(self) -> None:
+        (self.tmp / "empty").mkdir()
+        self.assertEqual(run("release_checksums.sh", self.tmp / "empty").returncode, 1)
+
+
+@unittest.skipUnless(shutil.which("objdump"), "needs binutils")
+class GlibcFloorTests(ReleaseScriptTest):
+    def test_a_binary_within_the_limit_passes_and_one_above_it_fails(self) -> None:
+        binary = shutil.which("ls")
+        passed = run("check_glibc_floor.sh", "99.0", binary)
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+        failed = run("check_glibc_floor.sh", "2.0", binary)
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("GLIBC_", failed.stderr)
+
+    def test_a_file_that_imports_nothing_from_glibc_fails(self) -> None:
+        # A broken or wrong file must not read as "floor fine".
+        other = self.tmp / "not_a_binary"
+        other.write_text("text", encoding="utf-8")
+        self.assertEqual(run("check_glibc_floor.sh", "99.0", other).returncode, 1)
+
+
+class WorkflowTests(unittest.TestCase):
+    """Text checks only: CI's Python has no YAML reader."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+
+    def test_only_a_version_tag_or_a_manual_run_starts_it(self) -> None:
+        triggers = self.text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertIn('tags: ["v*"]', triggers)
+        self.assertIn("workflow_dispatch:", triggers)
+        for other in ("branches", "pull_request", "schedule"):
+            self.assertNotIn(other, triggers)
+
+    def test_it_runs_the_release_scripts_and_only_drafts(self) -> None:
+        for script in ("check_release_tag.sh", "pack_linux_release.sh", "check_glibc_floor.sh", "release_checksums.sh"):
+            self.assertIn(f"scripts/{script}", self.text)
+        self.assertIn("gh release create", self.text)
+        self.assertIn("--draft", self.text)
+
+    def test_every_local_action_it_uses_exists(self) -> None:
+        for name in ("ci.yml", "release.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            for line in text.splitlines():
+                if "uses: ./" in line:
+                    action = line.split("uses: ./", 1)[1].strip()
+                    self.assertTrue((ROOT / action / "action.yml").is_file(), f"{name}: {action}")
+
+
+if __name__ == "__main__":
+    unittest.main()

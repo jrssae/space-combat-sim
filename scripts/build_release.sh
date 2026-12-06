@@ -12,6 +12,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 source "${ROOT}/scripts/native_lib_name.sh"
+source "${ROOT}/scripts/lib_release.sh"
 LIBNAME="$(native_lib_name)"
 GODOT="$(godot_default_bin)"
 VERSION="4.7.2.stable"
@@ -77,8 +78,7 @@ done
 echo "build_release.sh: exported in $((SECONDS - start)) s: $(du -sh "${OUT}" | cut -f1) in ${OUT#"${ROOT}"/}"
 
 if is_windows; then
-    app_version="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' "${ROOT}/project.godot")"
-    [[ -n "${app_version}" ]] || { echo "build_release.sh: project.godot has no application/config/version" >&2; exit 1; }
+    app_version="$(project_version "${ROOT}/project.godot")"
     zip="${OUT}/space-combat-sim-${app_version}-windows-x86_64.zip"
     zip_files "${zip}" "${OUT}" "${REQUIRED[@]}"
     echo "build_release.sh: ${zip#"${ROOT}"/}: $(du -h "${zip}" | cut -f1)"
