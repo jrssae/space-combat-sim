@@ -28,7 +28,9 @@ static func begin() -> void:
 	_learned.clear()
 
 
-## Writes the entries this test met as case `case` when recording; the mismatches since `begin` (0 off Linux).
+## Writes the entries this test met as case `case` when recording; otherwise the mismatches since `begin` plus the angles
+## that needed an entry the table lacks (M9-T21: on Linux those still pass, but Windows would turn them with other bits).
+## 0 off Linux.
 static func finish(case: String) -> int:
 	if ParityFixture.recording():
 		var keys: Array = _learned.keys()
@@ -38,7 +40,8 @@ static func finish(case: String) -> int:
 			entries[key] = _learned[key]
 		ParityFixture.record(FIXTURE, case, entries)
 		_loaded = false
-	return mismatches
+		return mismatches
+	return mismatches + _learned.size()
 
 
 ## `Basis.from_euler(euler)` (YXZ, the default order), Linux's bits everywhere (see the header).
