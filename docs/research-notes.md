@@ -416,8 +416,12 @@ Logs in `reports/proton/<run id>/`, screenshots in `references/screenshots/M9-T1
 | `scs-mint` (no `libfuse2`) | 2.39 | 25.2.8 | ok | `forward_plus`, `vulkan`, 60 fps | 512 fps |
 
   The release's glibc floor is 2.34 (the executable 2.28, `libscs_native.so` 2.34). Screenshots:
-  `references/screenshots/M9-T18 appimage/<box>/`. `joypads.count` was 0 everywhere because the wireless pad was off (as it is on the
-  host: the check is the pad on, which the maintainer switches on first).
+  `references/screenshots/M9-T18 appimage/<box>/`. The first run had `joypads.count` 0 everywhere (the wireless pad was off).
+- **Pad run (2026-12-06, pad on, `distro_smoke.sh all --appimage --no-stage` then `host`, HEAD `8f055ea8`):** every box and the host
+  ran ok (release smoke, Wayland and X11) with `Joypads: 1 at start`, `joypads.count = 1`, `Nintendo Switch Pro Controller`, guid
+  `0500d71f7e0500000920000000006803`, mapping known. Steady fps at 310 ticks (Wayland / X11 vsync off): Arch 60 / 541, CachyOS
+  58 / 36, Mint 60 / 250, host 145 / 18. The low X11 and CachyOS numbers are not a distribution fault: other agents were using the
+  GPU during the runs and XWayland throttles a window (the same host window gave 520 fps on the earlier, quiet run).
 - **Lock leak found:** a box first started by `distrobox enter` inside `godot_lock.sh` keeps the lock's file descriptor while it runs
   (conmon holds it), so every writer queues behind it until the box stops. `distro_smoke.sh` now starts each box before taking any
   lock; a stuck writer queue with a `conmon` holder in `godot_lock.sh status` means `podman stop scs-<box>`.

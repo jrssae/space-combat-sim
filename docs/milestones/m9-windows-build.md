@@ -648,8 +648,9 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   the icon is T07's `app_icon` (no new asset needed), `release.yml` packs and smokes it beside the tarball, `distro_smoke.sh
   <box|host> --appimage`. Smoked ok on the host, Arch, CachyOS and Mint (no `libfuse2`): release smoke, Wayland 60 fps and X11, all
   `forward_plus` on `vulkan`. Finding: it needs `fusermount3`; the bare Arch and CachyOS boxes lacked it, so `fuse3` joined their
-  package lists (and `APPIMAGE_EXTRACT_AND_RUN=1` is the fallback). Waits on: the pad run (`joypads.count` was 0, the pad being
-  off), and the tag run (T17's, the maintainer's go-ahead).
+  package lists (and `APPIMAGE_EXTRACT_AND_RUN=1` is the fallback). Pad run (2026-12-06, pad on): `joypads.count` 1, `Nintendo Switch Pro Controller`, on the host, Arch,
+  CachyOS and Mint, Wayland and X11, release smoke ok (`docs/research-notes.md`). Waits on: the tag run (T17's, the maintainer's
+  go-ahead) and the maintainer's OK.
 
 ### M9-T19 Keep both platforms green after M9
 
