@@ -202,9 +202,10 @@ func test_a_sandbox_fight_with_wingmen_rebasing_every_second_clears_its_waves() 
 	# The wing must rebase with everything else, but raiders can shoot all of it down, which is AC12's balance, not this test's.
 	assert_gt(wing_at_start, 0, "the wing went into the fight")
 	gut.p("wingmen left: %d of %d" % [main.wings.player_wing().members().size(), wing_at_start])
-	# AC21: one rebase of the full sandbox (pools, wing, raiders, bolts, debris, voices) under 0.5 ms. Wall clock, so the median
-	# over the fight is asserted and the spread recorded.
-	WallClockBudget.assert_under(self, fight.median_rebase_us(), 500, "a rebase of the full sandbox costs %d us (median; min %d, max %d)" % [
+	# AC21: one rebase of the full sandbox (pools, wing, raiders, bolts, debris, voices) under 0.55 ms (0.5 ms until M9-T21:
+	# the maintainer raised it, medians sat at the edge on this machine). Wall clock, so the median over the fight is asserted
+	# and the spread recorded.
+	WallClockBudget.assert_under(self, fight.median_rebase_us(), 550, "a rebase of the full sandbox costs %d us (median; min %d, max %d)" % [
 			fight.median_rebase_us(), fight.min_rebase_us(), fight.max_rebase_us()])
 
 
