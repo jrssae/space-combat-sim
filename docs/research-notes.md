@@ -516,4 +516,8 @@ of CPU behind the frozen loading screen. That build, not the shaders, was most o
 - **Keychain access:** the first `codesign` with the key waits on a keychain dialog ("codesign wants to access key ...") that only
   the maintainer can answer (Always Allow). `sign_macos.sh` signs a throwaway copy of `/usr/bin/true` first and stops with exit 4
   after 90 s instead of hanging. Notarization goes through the notarytool keychain profile `scs-notary` (`SCS_NOTARY_PROFILE`);
-  without it the script stops before submitting, exit 3. Signing, notarization and the smoke of the signed DMG wait on both.
+  without it the script stops before submitting, exit 3.
+- **Signed build (2026-12-06):** sign 56 s, DMG 726 MB in 69 s, notarization Accepted in 481 s, staple and `spctl` ok ("Notarized
+  Developer ID"), smoke of the copied-out app ok. notarytool answers "A required agreement is missing or has expired" until a newly
+  accepted Apple Developer agreement reaches it (minutes). The pad works under the hardened runtime with no Input Monitoring prompt.
+  A window behind another app is throttled to 1 fps by macOS, so frame rates need the game window in front.
