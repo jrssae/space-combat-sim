@@ -192,6 +192,7 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC22 | macOS on CI and the release (T29): every push builds the dylib on a GitHub Apple Silicon runner, exports an unsigned `.app` from the Linux-built assets and smokes it; a script on the M1 adds the signed DMG to a tag's draft release and its line to `SHA256SUMS` | A | |
 | AC23 | Display name (T30, Q14): the window title, the macOS menu bar and Finder name, the Windows file properties and taskbar, and the Linux launcher show "B5 Space Combat Sim"; the release files are `B5-Space-Combat-Sim-<version>-...` (tarball, AppImage, zip, DMG) with the executables named to match; settings and logs still under `.../app_userdata/space-combat-sim/`; every platform's release smoke green | A | macOS met 2026-12-06 (DMG, app name, title, user://); Linux and Windows open |
 | AC24 | Load stalls (T31): from the installed signed app on the M1, the main menu shows and a mission starts without a spinning beach ball (the main thread answers the window server at least every 2 s while loading); the times to the menu and to flight are recorded before and after, first launch and later launches | A | |
+| AC25 | Shorter test times (T32, from M10.5-T04's review): `scripts/run_tests.sh --jobs N` runs the GUT shards and the Python tests in parallel on one machine; the CI shard weights match a current green run; the review's removals and merges the maintainer approves are applied, each keeping the coverage the review names; the standard suite's wall time before and after recorded | A | |
 | AC20 | (H) On the M1 MacBook Pro: the tutorial and a free-flight launch in a non-Starfury hull with the gamepad, no visible freeze or judder at the first shots, settings kept after a restart | H | |
 | AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
 
@@ -307,6 +308,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T29 | macOS on CI and the release: a per-push job on GitHub's Apple Silicon runner (dylib, unsigned export, smoke), the M1 script that adds the signed DMG and its checksum to a tag's draft release; README's download line (Q13) | T28, T30, T17 | Opus | M1 and the macOS runner | AC22 | not started |
 | T30 | The display name "B5 Space Combat Sim" on every OS and the release files renamed to match; the settings folder unchanged (Q14) | T28 | Sonnet | M1 and Linux (Windows on CI) | AC23 | done |
 | T31 | Load stalls: the beach ball at app start and at mission start on the M1, measured, found and fixed on every platform | T28 | Opus | M1 and Linux | AC24 | not started |
+| T32 | Shorter test times: M10.5-T04's test-suite review (`docs/research/m10.5/test-review.md`) applied on m9: S1 (`run_tests.sh --jobs N`) and S2 (re-weighted CI shards) first, then the removals and merges the maintainer approves | - | Opus | Linux (CI) | AC25 | in progress |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.5.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.5.0` published | not started |
 
 ### M9-T01 Repo plumbing
@@ -982,3 +984,17 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
   with the loading screen animating, or split the work across frames. The ETC2 copies the game never reads come out of the macOS
   pack if they are the cause.
 - **Done when:** AC24; Linux unchanged or faster (the same timings there); tests green.
+
+### M9-T32 Shorter test times (M10.5-T04 review, pulled into M9)
+
+- **Why (maintainer, 2026-12-06):** the standard suite takes over 2 h on the maintainer's machine and about 3 h of CI runner time for
+  GUT alone. M10.5-T04 reviewed every test (`docs/research/m10.5/test-review.md`, copied from `m10.5` at `aac1ea50`; reviewed at
+  `59836bc6`, which is `d776625b` plus one planning commit, so its file list matches m9's apart from M9's own tests). The maintainer
+  pulled it into M9 as an improvement.
+- **First, no coverage change:** S1, `scripts/run_tests.sh --jobs N` (the GUT shards as parallel processes, the Python tests as one
+  more, readers overlapping under the lock scripts); S2, `scripts/gut_shards.py` and `scripts/python_shards.py` weights from a
+  current green run.
+- **Then, one at a time, only those the maintainer approves:** R1 to R13 and S3 to S6 from the review's tables. PLAUSIBLE entries are
+  read on both sides before acting. Every kept guard stays (parity recordings, the damping guard, the kernel guard, 1-vs-6 and
+  threaded-vs-delayed).
+- **Done when:** AC25; CI green on every platform.
