@@ -226,6 +226,39 @@ read/write lock (shared for readers, exclusive for writers, a gate so a waiting 
 - **The switch:** `ParityFixture.exact()` is true on Linux only; `SCS_PARITY_WINDOWS_MODE=1` forces the Windows mode on Linux
   to exercise it. Recording refuses in the Windows mode.
 
+## The Windows runner's answers (M9-T10; verified 2026-12-06, `windows-2025`, commits `ced5a9af` and `1f9eee48`)
+
+Evidence: the Windows full run 47600699810 (`ced5a9af`, manual trigger, `GUT_SLOW=1`) and the push runs 47599169247 and
+47602795761 (quick tier and release zip). Nothing differed from Linux where the plan expected bit-exact results.
+
+- **Parity:** `maths_golden` passes in the DLL's cargo tests (443 of 443), so `libm` gives Linux's bits under MSVC. The
+  exact-everywhere class (`contact_field`, `sweep_cells`, `damage_rules_parity`, `bolt_sync`, `hit_broad_phase`, `hit_scale`),
+  `pilot_kernels` and the portable-input class (`capital_helm_parity`, `ram_sweep_cull`, `body_registry`) all matched Linux's
+  recordings bit for bit. The Windows-mode files passed (`bolt_rows`, `core_state`, `driver_step`, `row_commands`, `sim_core`,
+  `turret_kernel`, `beam_landing_parity`, `blast_landing_parity`, `brain_tolerance`, `flight_parity_fight`,
+  `pilot_kernels_in_play`, `targeting_on_read`, `weapon_rows_battle`), as did the six live comparisons (`test_flight_step`,
+  `test_flight_batch`, `test_brain_parity`, `test_brain_think_parity`, `test_turret_kernel`) and the C-runtime guard.
+- **Engine arithmetic** (`hit_scale`, `bolt_sync`, `body_registry`): equal. Godot's `/fp:strict` build gives Linux's bits, and
+  `body_registry`'s Jolt round trip on stored inputs too.
+- **`PortableBasis`'s assumption** holds: with glibc's stored values, `capital_helm_parity` and `ram_sweep_cull` are bit-exact,
+  so the Windows runtime's 64-bit `sin`/`cos` round to the same 32-bit values wherever the table has no entry.
+- **`JSON.stringify` text:** the same. The digests (SHA-256 of the stored text) in `damage_rules_parity`, `contact_field` and the
+  rest matched Linux's.
+- **CRLF:** harmless. T06's `\r` stripping covers it: every console smoke's `expect_line` and `test_flight_parity_fight.gd:47`'s
+  parse passed.
+- **`.exe`:** moot. T02 installs `godot.exe`, and every Godot call on the runner went through it.
+- **`timeout` and the console wrapper:** not exercised. The game always quit by itself, so `release_smoke.sh`'s timeout never
+  fired. Whether killing the wrapper leaves the game running stays open for M9-T12 (Proton: the wrapper does not return,
+  M9-T16).
+- **gdext 0.5.5 on MSVC:** builds (`scs_native.dll`, 98 s cold, statically linked C runtime) and loads in the editor (the whole
+  GUT suite) and in the export (the zip smoke). The quit: no hang. The zip smoke, unpacking included, took 24 s.
+- **GUT duration** (AC2): 5 710 tests, 5 670 passing, 43 pending or risky, 0 failing, in 7 shards of 28 to 42 minutes each
+  (249 runner-minutes; Linux's GUT shards take 28 to 35). The whole run took 56 minutes, under the job's 120-minute limit.
+- **Release zip** (AC3): `space-combat-sim.exe`, `space-combat-sim.console.exe`, `space-combat-sim.pck` and `scs_native.dll`.
+  Unzipped with Windows' `tar.exe`, it ran the tutorial's opening, exit 0, no `ERROR:` line. The runner has Visual Studio, so
+  this run alone cannot show that no VC++ redistributable is needed; the statically linked C runtime (M9-T03) is what ensures
+  it. The icon and version info were checked in M9-T07.
+
 ## Distroboxes for Arch, CachyOS and Linux Mint (M9-T14; verified 2026-12-04, distrobox 1.8.2.5, podman 6.2.0, Bazzite, RX 6950 XT)
 
 `scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]` makes the boxes below from digest-pinned images (the
