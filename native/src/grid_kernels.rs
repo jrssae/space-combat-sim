@@ -251,7 +251,7 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
             continue;
         }
         let toward = normalized(sub(rows.positions[j], pivot));
-        let elevation = f64::from(dot(toward, up)).clamp(-1.0, 1.0).asin();
+        let elevation = libm::asin(f64::from(dot(toward, up)).clamp(-1.0, 1.0));
         let mut score = if near { covered.unwrap_or(d_sq) } else { d_sq };
         if elevation < m.min_elevation {
             score += ARC_PENALTY * reach_sq;

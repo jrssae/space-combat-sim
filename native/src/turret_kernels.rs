@@ -561,7 +561,7 @@ pub fn pick<F: Fn(i64) -> i64>(
             continue;
         }
         let toward = normalized(sub(rows.positions[a], pivot));
-        let elevation = f64::from(dot(toward, up)).clamp(-1.0, 1.0).asin();
+        let elevation = libm::asin(f64::from(dot(toward, up)).clamp(-1.0, 1.0));
         // Out of the arc only when nothing in it is remembered: a turret cannot shoot through its own hull.
         let score = if elevation >= m.min_elevation {
             d_sq
@@ -623,13 +623,13 @@ pub fn angles_of(f: &Frame, direction: Vector3) -> (f64, f64) {
     let along = f64::from(dot(direction, f.forward));
     let across = f64::from(dot(direction, f.side));
     let lift = f64::from(dot(direction, f.up)).clamp(-1.0, 1.0);
-    (across.atan2(along), lift.asin())
+    (libm::atan2(across, along), libm::asin(lift))
 }
 
 /// The barrel's direction at an azimuth and elevation.
 pub fn direction_of(f: &Frame, azimuth: f64, elevation: f64) -> Vector3 {
-    let (sa, ca) = azimuth.sin_cos();
-    let (se, ce) = elevation.sin_cos();
+    let (sa, ca) = libm::sincos(azimuth);
+    let (se, ce) = libm::sincos(elevation);
     let flat = add(scale(f.forward, ca as f32), scale(f.side, sa as f32));
     normalized(add(scale(flat, ce as f32), scale(f.up, se as f32)))
 }
@@ -704,7 +704,7 @@ pub fn aim(
         azimuth: az,
         elevation: el,
         axis,
-        error_rad: cos_error.acos(),
+        error_rad: libm::acos(cos_error),
         in_arc: want_el >= min_elevation,
         lead_ok: lead.ok,
         range_m: f64::from(dist_sq(target_at, f.pivot)).sqrt(),
@@ -726,7 +726,7 @@ pub fn gate(a: &Aim, gun: &Gun, target_radius: f64, ready_at: f64, now_s: f64) -
     if a.error_rad >= FRAC_PI_2 {
         return false;
     }
-    a.lead_range_m * a.error_rad.sin() <= a.lead_range_m * gun.spread_rad.tan() + target_radius
+    a.lead_range_m * libm::sin(a.error_rad) <= a.lead_range_m * libm::tan(gun.spread_rad) + target_radius
 }
 
 /// Whether a mount can bear on a point (M10-T100's trigger focus): above its base's arc and within its gun's range. The own
@@ -737,7 +737,7 @@ pub fn bears(f: &Frame, min_elevation: f64, range_m: f64, target_at: Vector3) ->
         return false;
     }
     let toward = normalized(sub(target_at, f.pivot));
-    f64::from(dot(toward, f.up)).clamp(-1.0, 1.0).asin() >= min_elevation
+    libm::asin(f64::from(dot(toward, f.up)).clamp(-1.0, 1.0)) >= min_elevation
 }
 
 /// A shot's direction: the axis thrown off by up to `spread_rad`, evenly over the cone's disc, from a hash of the mount's
@@ -757,8 +757,8 @@ pub fn spread(axis: Vector3, spread_rad: f64, id: i64, tick: i64) -> Vector3 {
     };
     let p = normalized(cross(axis, helper));
     let q = cross(axis, p);
-    let side = add(scale(p, turn.cos() as f32), scale(q, turn.sin() as f32));
-    normalized(add(scale(axis, off.cos() as f32), scale(side, off.sin() as f32)))
+    let side = add(scale(p, libm::cos(turn) as f32), scale(q, libm::sin(turn) as f32));
+    normalized(add(scale(axis, libm::cos(off) as f32), scale(side, libm::sin(off) as f32)))
 }
 
 /// Where a shot leaves (the barrel's tip) and how fast (the ship's velocity plus the muzzle speed along `direction`).

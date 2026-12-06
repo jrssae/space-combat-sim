@@ -91,7 +91,7 @@ impl Beam {
             owner,
             local_at,
             local_fwd: fwd,
-            arc_cos: arc_half_rad.clamp(0.0, std::f64::consts::PI).cos(),
+            arc_cos: libm::cos(arc_half_rad.clamp(0.0, std::f64::consts::PI)),
             spec,
             works: true,
             rate: 1.0,
@@ -525,15 +525,15 @@ fn on_target<F: Fn(i64) -> Option<usize>>(
     };
     let rel = sub(world.rows.positions[j], from);
     let d = f64::from(length(rel)).max(1e-6);
-    let gate = GATE_MIN_RAD.max((0.5 * world.rows.radii[j] * SPHERE_FACTOR / d).atan());
+    let gate = GATE_MIN_RAD.max(libm::atan(0.5 * world.rows.radii[j] * SPHERE_FACTOR / d));
     let want = normalized(xform_inv(basis, rel));
-    f64::from(dot(b.aim, want)).clamp(-1.0, 1.0).acos() <= gate
+    libm::acos(f64::from(dot(b.aim, want)).clamp(-1.0, 1.0)) <= gate
 }
 
 /// Unit `from` turned toward unit `to` by at most `max_rad`.
 pub fn turned(from: Vector3, to: Vector3, max_rad: f64) -> Vector3 {
     let c = f64::from(dot(from, to)).clamp(-1.0, 1.0);
-    let angle = c.acos();
+    let angle = libm::acos(c);
     if angle <= max_rad.max(0.0) || angle < 1e-9 {
         return to;
     }
@@ -546,7 +546,7 @@ pub fn turned(from: Vector3, to: Vector3, max_rad: f64) -> Vector3 {
         }
     }
     let axis = normalized(axis);
-    let (s, k) = (max_rad.sin() as f32, max_rad.cos() as f32);
+    let (s, k) = (libm::sin(max_rad) as f32, libm::cos(max_rad) as f32);
     // Rodrigues' turn of `from` about an axis across it.
     normalized(add(scale(from, k), scale(cross(axis, from), s)))
 }

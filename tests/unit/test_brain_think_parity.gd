@@ -13,10 +13,23 @@ const TICKS: int = 240
 const DT: float = 1.0 / 60.0
 const NEAREST_K: int = 12
 const STATIC_K: int = 4
+## How many ULP (`UlpCompare`) a think's numbers may sit from the twin's: since M9-T04 the native brains' transcendentals are
+## the `libm` crate's, GDScript's the host's libm. Vectors count in 32 bits, the levels and scores in 64; flags, targets and
+## the behaviour in control stay exact. Measured on Linux (glibc 2.43) on 2026-12-04: worst 0 ULP (the
+## brains call `test_brain_parity`'s face helpers, which part by 3, so the same 4).
+const THINK_ULPS: int = 4
+
+
+## The worst ULP of any agreeing think in the file's run, reported at the end.
+var _worst_ulps: int = 0
 
 
 func before_each() -> void:
 	Factions.use_table(BenchLayout.faction_table(BenchLayout.BATTLE))
+
+
+func after_all() -> void:
+	gut.p("thinks that agree: worst %d ULP from the GDScript twins" % _worst_ulps)
 
 
 func after_each() -> void:
@@ -249,9 +262,8 @@ static func _perceive(t: Twin, rows: Rows, scan: ContactScan, broadcasts: Contac
 	return p
 
 
-## The GDScript think with the driver's avoidance, as `[flight fields..., fire, wanted, avoiding, urgent, has_desired, all_axes,
-## desired, current id, raw scores, weighted scores]` strings of bytes.
-static func _think_gdscript(t: Twin, p: Perception) -> PackedStringArray:
+## The GDScript think with the driver's avoidance, as `_digest`'s labelled fields.
+static func _think_gdscript(t: Twin, p: Perception) -> Array:
 	t.pilot.has_desired_velocity = false
 	var pc: PilotCommand = t.pilot.think(p, DT)
 	var avoiding: bool = false
@@ -279,16 +291,40 @@ static func _scores(pilot: AiPilot, weighted: bool) -> PackedFloat64Array:
 	return out
 
 
+# A think as `[label, value]` fields: the flight command, fire, the wanted target, the dodge, the wish, the behaviour in
+# control and the scores.
 static func _digest(flight: FlightCommand, fire: bool, wanted: int, avoiding: bool, urgent: bool, has_desired: bool,
-		all_axes: bool, desired: Vector3, current: String, raw: PackedFloat64Array, weighted: PackedFloat64Array) -> PackedStringArray:
-	return PackedStringArray(["levels %s %s %s %s" % [_bytes(flight.main_left), _bytes(flight.main_right), _bytes(flight.retro_left),
-			_bytes(flight.retro_right)], "strafe %s" % _bytes(flight.strafe), "rot %s" % _bytes(flight.rot), "brake %s" % flight.brake,
-			"fire %s" % fire, "wanted %d" % wanted, "avoiding %s %s" % [avoiding, urgent], "desired %s %s %s" % [has_desired, all_axes,
-			_bytes(desired) if has_desired else ""], "current %s" % current, "raw %s" % _bytes(raw), "weighted %s" % _bytes(weighted)])
+		all_axes: bool, desired: Vector3, current: String, raw: PackedFloat64Array, weighted: PackedFloat64Array) -> Array:
+	return [["levels", PackedFloat64Array([flight.main_left, flight.main_right, flight.retro_left, flight.retro_right])],
+			["strafe", flight.strafe], ["rot", flight.rot], ["brake", flight.brake], ["fire", fire], ["wanted", wanted],
+			["avoiding", [avoiding, urgent]], ["desired", [has_desired, all_axes, desired if has_desired else Vector3.ZERO]],
+			["current", current], ["raw", raw], ["weighted", weighted]]
+
+
+# Whether one field of two thinks agrees: within THINK_ULPS for numbers, exact for the rest.
+static func _field_same(a: Array, b: Array) -> bool:
+	return a[0] == b[0] and UlpCompare.distance(a[1], b[1]) <= THINK_ULPS
+
+
+static func _same_think(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for k: int in a.size():
+		if not _field_same(a[k], b[k]):
+			return false
+	return true
+
+
+# The worst ULP between the numbers of two thinks that agree on everything else.
+static func _think_ulps(a: Array, b: Array) -> int:
+	var worst: int = 0
+	for k: int in mini(a.size(), b.size()):
+		worst = maxi(worst, UlpCompare.distance(a[k][1], b[k][1]))
+	return worst
 
 
 ## The native think as the same digest (`AiPilot.NATIVE_*` give the output's layout).
-static func _think_native(brains: Object, t: Twin, rows: Rows, relations: PackedByteArray) -> PackedStringArray:
+static func _think_native(brains: Object, t: Twin, rows: Rows, relations: PackedByteArray) -> Array:
 	var out: PackedFloat64Array = brains.think(t.slot, relations, t.now_s, DT, rows.hulls[t.row], t.selected_id,
 			t.last_hit_s, t.last_bolt_hit_s, t.last_attacker_id, t.friendly_fire, t.origin.x, t.origin.y, t.origin.z)
 	assert(not out.is_empty(), "the native think answered")
@@ -360,10 +396,12 @@ func _run(brains: Object, rows: Rows, twins: Array[Twin], rng: RandomNumberGener
 			if tick % 37 == 0:
 				t.selected_id = rows.ids[rng.randi_range(0, rows.ids.size() - 1)] if rng.randf() < 0.5 else 0
 			var p: Perception = _perceive(t, rows, scan, broadcasts)
-			var a: PackedStringArray = _think_gdscript(t, p)
-			var b: PackedStringArray = _think_native(brains, t, rows, _relations(rows.factions[t.row]))
+			var a: Array = _think_gdscript(t, p)
+			var b: Array = _think_native(brains, t, rows, _relations(rows.factions[t.row]))
 			_note(seen, t, i)
-			if a != b:
+			if _same_think(a, b):
+				_worst_ulps = maxi(_worst_ulps, _think_ulps(a, b))
+			else:
 				var lists: Array = brains.last_lists()
 				var wish: Vector3 = t.pilot.desired_velocity if t.pilot.has_desired_velocity else p.velocity
 				var filtered: Dictionary = AvoidanceMath.filter_seen(p, t.radius, wish, t.pilot.avoid_exempt_id, t.tie_hash)
@@ -407,11 +445,11 @@ static func _note(seen: Dictionary, t: Twin, i: int) -> void:
 
 
 ## The fields of `a` that differ from `b`, for the message.
-static func _differing(a: PackedStringArray, b: PackedStringArray) -> String:
+static func _differing(a: Array, b: Array) -> String:
 	var out := PackedStringArray()
 	for k: int in a.size():
-		if a[k] != b[k]:
-			out.append(a[k])
+		if k >= b.size() or not _field_same(a[k], b[k]):
+			out.append("%s %s" % [a[k][0], _bytes(a[k][1])])
 	return " ; ".join(out)
 
 
@@ -741,12 +779,12 @@ func test_a_patrol_route_with_demos_flies_the_same() -> void:
 			var t: Twin = twins[i]
 			t.now_s += DT
 			var p: Perception = _perceive(t, rows, scan, broadcasts)
-			var a: PackedStringArray = _think_gdscript(t, p)
-			var b: PackedStringArray = _think_native(brains, t, rows, _relations(rows.factions[t.row]))
-			for k: int in a.size():
-				if a[k] != b[k]:
-					differences.append("route: twin %d tick %d: %s | %s" % [i, tick, b[k], a[k]])
-					break
+			var a: Array = _think_gdscript(t, p)
+			var b: Array = _think_native(brains, t, rows, _relations(rows.factions[t.row]))
+			if _same_think(a, b):
+				_worst_ulps = maxi(_worst_ulps, _think_ulps(a, b))
+			else:
+				differences.append("route: twin %d tick %d: %s | %s" % [i, tick, _differing(b, a), _differing(a, b)])
 			# Fly toward the wish: the route's waypoints come within reach, so arrivals, demos and holds happen.
 			if t.pilot.has_desired_velocity:
 				rows.velocities[t.row] = rows.velocities[t.row].lerp(t.pilot.desired_velocity, 0.2)

@@ -36,7 +36,8 @@ const DRIVER_STEP_FIXTURE: String = "driver_step"
 func test_commands_from_rows_fly_the_same_battle_as_today() -> void:
 	# The drivers handing each ship its command (T18's path), recorded before M4-T37 removed it.
 	var rows: Dictionary = await _battle(1, true)
-	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "battle_with_commands_from_the_drivers", _digest_of(rows))
+	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "battle_with_commands_from_the_drivers", _digest_of(rows)) \
+			if ParityFixture.exact() else null
 	assert_eq((rows["rows"] as PackedInt64Array).size(), TICKS, "a digest every tick on the rows path")
 	assert_gt(int(rows["native_thinks"]), TICKS * 20, "the native brains thought (%d thinks)" % int(rows["native_thinks"]))
 	assert_eq(int(rows["fallbacks"]), 0, "nothing declined on the rows path")
@@ -47,6 +48,15 @@ func test_commands_from_rows_fly_the_same_battle_as_today() -> void:
 			int(rows["native_thinks"])])
 	gut.p("battle %d seed %d, %d ticks: %d native thinks, %d events on the rows path, %d ships on row commands at most" % [
 			SeededBattle.SHIPS, SeededBattle.SEED, TICKS, int(rows["native_thinks"]), int(rows["events"]), int(rows["live_max"])])
+	if not ParityFixture.exact():
+		# Windows mode (M9-T05): Jolt's bits are Linux's only on Linux, so the battle is held to itself on six threads.
+		var six: Dictionary = await _battle(6, true)
+		assert_gt(int(rows["hosted"]["hits_total"]), 10, "hits landed (%d)" % int(rows["hosted"]["hits_total"]))
+		assert_eq(_digest_of(six), _digest_of(rows), "Windows mode: six threads fly the same commands, rows and pilots as one")
+		assert_eq(SeededBattle.hosted_digest(six["hosted"], 1), SeededBattle.hosted_digest(rows["hosted"], 1),
+				"Windows mode: and the same far-rate thinks, held ticks and hits")
+		assert_gt(int(rows["hosted_max"]), SeededBattle.SHIPS / 2, "far rate: most drivers were hosted (%d)" % int(rows["hosted_max"]))
+		return
 	assert_eq(ParityFixture.encode(_digest_of(rows)), recorded,
 			"every ship flies the drivers' command, trigger and selection every tick, the same rows and the same pilots (recorded)")
 	# The same battle is the driver step's far-rate case (no player, every ship far): the hosted step against the drivers'

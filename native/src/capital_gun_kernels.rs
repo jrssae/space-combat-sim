@@ -740,7 +740,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
 // Whether a World offset `rel` (length `d`) from the pivot lies inside the cone the mount picks in.
 fn in_cone(m: &Mount, basis: &Basis, rel: Vector3, d: f64) -> bool {
     let along = f64::from(dot(xform_inv(basis, rel), m.axis)) / d;
-    along.clamp(-1.0, 1.0).asin() >= m.pick_min_elevation
+    libm::asin(along.clamp(-1.0, 1.0)) >= m.pick_min_elevation
 }
 
 // Where row `j` stands in mount `m`'s preference, 0 best: a live hull of its own class (anti-fighter guns fighters,

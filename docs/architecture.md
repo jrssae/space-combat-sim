@@ -2522,8 +2522,10 @@ src/ship/ship.gd                a ship is `batched` (every ship but the player's
   next GDScript tick), and `set_assist` and `reset_to` clear both.
 - **Parity is bit for bit.** The step repeats GDScript's arithmetic: 32-bit vectors, 64-bit scalars, a scalar rounded to 32
   bits before it scales a vector, Godot's `Vector3` operator order, its `clampf`, `minf`, `maxf` and `signf` comparisons, and
-  the same `exp` and `atan2` (both paths call the host's libm). `test_flight_step` runs 10 000 seeded commands and states per
-  ship type through both and finds no mismatch in any field; `test_flight_batch` flies a batched ship and its GDScript twin
+  `exp` and `atan2`. Since M9-T04 the native step takes them from the `libm` crate (pure Rust, the same bits on Linux and
+  Windows) while GDScript calls the host's libm, so the two may part by an ULP or so on the fields downstream of those calls.
+  `test_flight_step` runs 10 000 seeded commands and states per ship type through both: every field bit for bit except those,
+  which hold to a measured ULP tolerance written in the test; `test_flight_batch` flies a batched ship and its GDScript twin
   through one position (collisions off: Jolt rounds the torque of a force at a point against the body's world position, so
   twins at different positions can never match bit for bit) and finds the same velocity, spin, track and applied force.
 - **Entity-type-agnostic.** A slot is a spec (mass, thrusts, gains, limits, inertia, maxima) and a layout (any number of
@@ -2953,7 +2955,9 @@ src/ai/ai_pilot_driver.gd        the native path: a perception without contact l
   perception is not on the rows (no core, a pilot with a scripted or subclassed behaviour, a ship with no row this tick;
   `perf_native_brains` off did too until M4-T37 removed it).
 - **Bit for bit, with the seeds.** The maths repeats the GDScript op for op (32-bit vectors, 64-bit scalars, a scalar rounded
-  to 32 bits before it scales a vector, the engine's `atan2`, `sin`, `cos`, `tan`, `acos`, `exp` through the same libm).
+  to 32 bits before it scales a vector). The transcendentals (`atan2`, `sin`, `cos`, `tan`, `acos`, `exp`) are the `libm`
+  crate's since M9-T04, not the host's libm the GDScript brains call, so the live comparisons allow a measured ULP tolerance on
+  the fields downstream of them and stay exact elsewhere; the native kernels never reach the C runtime's maths (guard test).
   The seeded rolls are Godot's own: `hash([seed, "label"])` is the Array hash (murmur3 over `hash_one_uint64` of the int and
   djb2 of the String, `hash_fmix32` at the end), and `RandomNumberGenerator` is PCG32 with the engine's increment, `randf`
   from `ldexp` of a draw whose top and bottom bits are set (the bottom bit breaks the u32-to-f32 rounding ties upward). The
@@ -3029,7 +3033,9 @@ src/perf/brain_batch.gd          BrainBatch: an internal child of SimCore at -9 
   `/sys/devices/cpu_core/cpus` and the CPU topology, at most the CPUs the process may use, so 6 on the i5-13600KF; 1: the
   main thread alone, no pool). `SimCore` hands it to the core when it is made and whenever the setting changes, and the
   next pass uses it. The count is not a placement: unpinned, the scheduler may run workers on efficiency cores. The
-  benches pin the process to cores 0 to 11 and the pool's threads inherit that.
+  benches pin the process to cores 0 to 11 and the pool's threads inherit that. On Windows there is no sysfs, so
+  `performance_cores()` falls back to the logical cores the process may use (SMT threads counted: about twice Linux's physical
+  count on the same chip); the results stay identical, but a run uses more threads and the bench numbers differ between platforms.
 - **When a pass stays on the main thread.** Below its threshold, where waking the workers costs more than they save:
   the brains run in parallel from 48 thinks a tick, the flight step from 1 024 ships (Cycle log, M4-T18: at `typical`, 19
   to 28 thinks, the threads took 0.1 ms off the think and added about 0.5 ms to the 1 % slowest ticks; at `battle` 100, 34
@@ -7242,6 +7248,11 @@ src/mission/control_hint_text.gd      ControlHintText: the live pad and keyboard
 - `scripts/release_smoke.sh` runs the binary headless with `--console-strict`, plays the tutorial's opening (`SMOKE_SCENARIO` for another scenario) for 600 ticks and quits: exit 0,
   no `ERROR:` lines. It is not part of `run_tests.sh` (it needs the build). The bench writes to `user://reports` in an export
   (T14, `BenchPaths`).
+- **Windows (M9-T07, Q3):** under Git Bash the same script exports the `Windows release` preset into `build/windows/`: `space-combat-sim.exe`,
+  `space-combat-sim.console.exe` (the wrapper the smoke runs, since the game exe prints nothing to a pipe), `space-combat-sim.pck` (the pack
+  is not embedded) and `scs_native.dll`, then zips those four, flat, as `space-combat-sim-<version>-windows-x86_64.zip` (version from
+  `application/config/version`). Godot edits the exe's icon and version info itself (no `rcedit`; `docs/research-notes.md`); the icon
+  is the generated `app_icon` asset. `build_release.sh --no-gen` skips the asset build when `assets/generated/` is current.
 
 ## 22. Factions and capital ships (M10)
 

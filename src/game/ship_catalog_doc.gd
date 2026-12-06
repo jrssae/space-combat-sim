@@ -85,7 +85,13 @@ static func _size(manifest: Dictionary) -> String:
 		return "?"
 	var lo: Array = manifest["aabb_min"]
 	var hi: Array = manifest["aabb_max"]
-	return "%.1f x %.1f x %.1f" % [float(hi[2]) - float(lo[2]), float(hi[0]) - float(lo[0]), float(hi[1]) - float(lo[1])]
+	return "%.1f x %.1f x %.1f" % [_tenths(float(hi[2]) - float(lo[2])), _tenths(float(hi[0]) - float(lo[0])),
+			_tenths(float(hi[1]) - float(lo[1]))]
+
+
+# The same page on every platform (M9-T21): printf breaks a tie like 22.25 to even on Linux but away from zero on Windows.
+static func _tenths(x: float) -> float:
+	return roundf(x * 10.0) / 10.0
 
 
 static func _weapons(spec: ShipSpec) -> String:

@@ -1618,6 +1618,50 @@ too quiet or right, against the engines (the bed the rest sits on).
       nobody is placed and nobody overshoots. Jump while civilians come and go: none flies in as you come out; they wait clear of the
       mouth and go after.
 
+## Making a release (M9-T17)
+
+A pushed tag `v<version>` runs `.github/workflows/release.yml`: it builds and smokes the Linux tarball and the Windows zip and
+attaches them with `SHA256SUMS` to a **draft** release on GitHub. Nothing is public until you publish the draft.
+
+1. **Bump the version:** set `config/version="X.Y.Z"` in `project.godot` (it names the files and the Windows `.exe`) and commit.
+2. **Push** the commit (on `main`) and wait for CI to pass.
+3. **Dry run (optional, no tag needed):** on GitHub, Actions, "Release", "Run workflow" with "Dry run" ticked, or
+   `gh workflow run release.yml --ref main`. The packages and `SHA256SUMS` are the run's artifacts; no release is made. GitHub
+   offers this only once `release.yml` is on `main`.
+4. **Tag and push the tag:** `git tag vX.Y.Z` then `git push origin vX.Y.Z`. A tag that is not `v` plus the version fails
+   the run before anything is built.
+5. **Wait for the workflow** (`gh run watch`, or the Actions tab).
+6. **Review the draft** under Releases: the tarball, the zip and `SHA256SUMS` are attached; download them, run
+   `sha256sum --check SHA256SUMS`, start each game once, and edit the notes.
+7. **Publish** the release.
+
+If a run fails for a passing reason, delete the draft if one was made and use "Re-run failed jobs". If the code needs a fix,
+delete the draft and the tag (`git push origin --delete vX.Y.Z`, `git tag --delete vX.Y.Z`), fix, and tag again.
+
+The same Linux tarball can be made locally (`build/linux/`): `scripts/build_release.sh`, then `scripts/pack_linux_release.sh`.
+A local export packs everything in `assets/generated/`, including assets another branch left there, so build release files
+from a clean checkout; the workflow always does.
+
+## M9 acceptance checklist (the (H) criteria)
+
+### Linux distributions (M9-T15, AC12)
+
+Switch the gamepad on and unlock the screen. `scripts/distro_smoke.sh all` leaves the release in `reports/distro/release/`
+(rebuild with `scripts/build_release.sh` and rerun it after a change). From the repository's root, once per box (`arch`,
+`cachyos`, `mint`):
+
+```
+SCS_LOCK_LABEL=M9-T15 scripts/godot_lock.sh read --gpu -- distrobox enter scs-arch -- "$PWD/reports/distro/release/space-combat-sim.x86_64"
+```
+
+The game opens under Wayland. If you try X11, add `--display-driver x11 --disable-vsync` after the executable (a vsynced
+XWayland window runs at about 1 fps, on the host too). Each box has its own home, so its settings are apart from the host's.
+In each box: play the tutorial's opening with the gamepad, hear the sound, change a setting, quit, start again and check the
+setting was kept.
+
+- [ ] **(H) Arch** (`scs-arch`): gamepad, sound, setting kept.
+- [ ] **(H) CachyOS** (`scs-cachyos`): gamepad, sound, setting kept.
+- [ ] **(H) Linux Mint** (`scs-mint`): gamepad, sound, setting kept.
 
 ## Play-testing capital subsystems on the HUD (M10-T18)
 

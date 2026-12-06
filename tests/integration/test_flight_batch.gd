@@ -6,6 +6,12 @@ extends GutTest
 
 const SPEC_PATH: String = "res://assets/ships/starfury_aurora.tres"
 const GEN_ASSETS_HINT: String = "run scripts/gen_assets.sh, then scripts/run_tests.sh (it imports first)"
+## How many ULP (`UlpCompare`) the twins' pod-yaw commands may part by each tick: since M9-T04 the native step's `exp` is the
+## `libm` crate's, the GDScript model's the host's libm. The twin starts each tick from the batched ship's assist state, so a
+## difference never carries. Measured on Linux (glibc 2.43) on 2026-12-04: worst 0 ULP (`test_flight_step`'s 10 000
+## samples part by 1 on this field, so 2 as there). The forces, velocities and track are
+## 32-bit and stay bit for bit.
+const POD_YAW_ULPS: int = 2
 
 var world: WorldFrame
 var spec: ShipSpec
@@ -127,14 +133,18 @@ func test_a_batched_ship_and_its_gdscript_twin_fly_the_same() -> void:
 	rng.seed = 7
 	var braked: int = 0
 	var tracked: int = 0
+	var worst_pod_yaw: int = 0
 	for i: int in _ticks(3.0):
 		var cmd: FlightCommand = _random_cmd(rng)
 		braked += 1 if cmd.brake else 0
 		tracked += 1 if cmd.autotrack and not cmd.brake else 0
 		batched.set_flight_command(cmd)
 		twin.set_flight_command(_copy(cmd))
+		twin.set_assist_state(batched.assist_state())
 		target.get_parent().position += target.velocity / float(Engine.physics_ticks_per_second)
 		await _step(1)
+		worst_pod_yaw = maxi(worst_pod_yaw, UlpCompare.distance64(batched.get_flight_output().pod_yaw_cmd,
+				twin.get_flight_output().pod_yaw_cmd))
 		if i == 0:
 			assert_eq(batched.flight_path(), &"native")
 			assert_eq(twin.flight_path(), &"gdscript")
@@ -148,7 +158,8 @@ func test_a_batched_ship_and_its_gdscript_twin_fly_the_same() -> void:
 	assert_eq(batched.position, twin.position, "the same track")
 	assert_eq(batched.applied_force(), twin.applied_force(), "the same applied force in the last tick")
 	assert_eq(batched.get_flight_output().main_levels, twin.get_flight_output().main_levels, "the same levels for the glow")
-	assert_eq(batched.get_flight_output().pod_yaw_cmd, twin.get_flight_output().pod_yaw_cmd, "the same pod-yaw command")
+	gut.p("pod-yaw command: worst %d ULP between the twins" % worst_pod_yaw)
+	assert_lte(worst_pod_yaw, POD_YAW_ULPS, "the same pod-yaw command every tick, within POD_YAW_ULPS")
 
 
 func test_damping_guard_a_batched_ship_coasts_and_spins_on() -> void:

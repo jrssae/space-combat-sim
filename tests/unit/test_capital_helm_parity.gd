@@ -3,6 +3,7 @@ extends GutTest
 ## core (`capital_helm.rs`). Before the GDScript helm went, this file recorded what it commanded for seeded poses on four hulls
 ## (retros, none, a gravitic drive, the Omega's numbers) and for flips flown step by step (`tests/fixtures/parity/
 ## capital_helm.json`, recorded at d3e09c70); the native helm (`ScsSimCore.capital_helm_probe`) must give the same commands.
+## The poses are turned with `PortableBasis` (M9-T20), so the same inputs reach the helm on every platform.
 
 const FILE: String = "capital_helm"
 const SEED: int = 16
@@ -64,7 +65,7 @@ func _random_basis(rng: RandomNumberGenerator) -> Basis:
 	var axis := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
 	if axis.length_squared() < 1e-6:
 		axis = Vector3.UP
-	return Basis(axis.normalized(), rng.randf_range(-PI, PI))
+	return PortableBasis.from_axis_angle(axis.normalized(), rng.randf_range(-PI, PI))
 
 
 func _random_vector(rng: RandomNumberGenerator, size: float) -> Vector3:
@@ -100,14 +101,14 @@ func _sequences() -> Array:
 		var basis := Basis.IDENTITY
 		var current := Vector3(0.0, 0.0, -20.0)
 		var flipping: bool = false
-		var heading: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, 0.6)
+		var heading: Vector3 = PortableBasis.from_axis_angle(Vector3.UP, 0.6) * Vector3.FORWARD
 		for step: int in SEQUENCE_STEPS:
 			var got: Array = _command(helm, heading, Vector3.ZERO, flipping, basis, current)
 			out.append(got)
 			flipping = float(got[9]) > 0.5
 			# The toy: the turn at its asked rate scaled up so a flip shows within the steps, the thrust as accelerations.
 			var rot := Vector3(float(got[6]), float(got[7]), 0.0) * cap.rate_max_rad * 40.0 * DT
-			basis = (basis * Basis.from_euler(Vector3(rot.x, -rot.y, 0.0))).orthonormalized()
+			basis = (basis * PortableBasis.from_euler(Vector3(rot.x, -rot.y, 0.0))).orthonormalized()
 			var thrust_b := Vector3(float(got[4]) * cap.a_rcs.x, float(got[5]) * cap.a_rcs.y,
 					-float(got[0]) * cap.a_main + float(got[2]) * cap.a_retro)
 			current += basis * thrust_b * 20.0 * DT
@@ -139,12 +140,16 @@ func _match_recording(label: String, got: Array, expected: Variant) -> void:
 
 
 func test_the_native_helm_matches_the_recorded_gdscript_helm_command_for_command() -> void:
+	PortableBasis.begin()
 	var got: Array = _singles()
+	assert_eq(PortableBasis.finish("capital_helm_singles"), 0, "the portable poses are the engine's (M9-T20)")
 	var expected: Variant = await ParityFixture.expected(FILE, "singles", func() -> Array: return _singles())
 	_match_recording("singles", got, expected)
 
 
 func test_flips_flown_step_by_step_match_the_recorded_gdscript_helm() -> void:
+	PortableBasis.begin()
 	var got: Array = _sequences()
+	assert_eq(PortableBasis.finish("capital_helm_sequences"), 0, "the portable turns are the engine's (M9-T20)")
 	var expected: Variant = await ParityFixture.expected(FILE, "sequences", func() -> Array: return _sequences())
 	_match_recording("sequences", got, expected)

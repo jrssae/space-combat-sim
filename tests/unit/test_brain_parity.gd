@@ -14,6 +14,14 @@ const MANOEUVRE_STEPS: int = 300
 const STEP_IN: int = 23
 ## Per step back: the four levels, strafe, rot, brake, done, timed out, has a desired velocity, the desired velocity.
 const STEP_OUT: int = 16
+## The fields of a packed step that hold a 32-bit vector's component (strafe, rot, the desired velocity).
+const STEP_F32_FIELDS: Array[int] = [4, 5, 6, 7, 8, 13, 14, 15]
+## How many ULP (`UlpCompare`) the native results downstream of a transcendental may sit from GDScript's: since M9-T04 the
+## native `atan2`, `sin`, `cos` and `acos` are the `libm` crate's, GDScript's the host's libm. Measured on Linux (glibc 2.43)
+## on 2026-12-04: the face helpers worst 3 ULP (50 of 400 cases differ), the manoeuvres 0 (they call the same helpers, so
+## the same 4). Vectors count in 32 bits, the levels in 64. Everything else is compared bit for bit.
+const FACE_ULPS: int = 4
+const MANOEUVRE_ULPS: int = 4
 
 
 func _brains() -> Object:
@@ -147,6 +155,7 @@ func test_pilot_steering_gives_the_same_bits() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1703
 	var differences: PackedStringArray = []
+	var worst_face: int = 0
 	for i: int in CASES:
 		var basis: Basis = _basis(rng)
 		var cap: ShipCapability = _capability(rng)
@@ -166,8 +175,10 @@ func test_pilot_steering_gives_the_same_bits() -> void:
 				PilotSteering.face_tracking(basis, direction, omega, cap.rate_max_rad, gain),
 				PilotSteering.align_roll(basis, direction, cap.rate_max_rad, gain)]
 		var got: Array = brains.steering_face(basis, direction, omega, cap.rate_max_rad, gain)
-		if _bytes(got) != _bytes(expected):
-			differences.append("face case %d: %s against %s" % [i, got, expected])
+		var face_ulps: int = UlpCompare.distance(got, expected)
+		worst_face = maxi(worst_face, face_ulps)
+		if face_ulps > FACE_ULPS:
+			differences.append("face case %d: %s against %s (%d ULP)" % [i, got, expected, face_ulps])
 		var velocity: Vector3 = _v3(rng, 200.0)
 		var v_des: Vector3 = velocity + _v3(rng, [0.5, 30.0, 300.0][i % 3])
 		if i % 7 == 0:
@@ -191,6 +202,7 @@ func test_pilot_steering_gives_the_same_bits() -> void:
 		var got_lean: Vector3 = brains.steering_lean(base, accel, a_side, lean_max)
 		if _bytes(got_lean) != _bytes(lean):
 			differences.append("lean case %d: %s against %s" % [i, got_lean, lean])
+	gut.p("face helpers: worst %d ULP from GDScript" % worst_face)
 	assert_eq(differences.size(), 0, "face, face_tracking, align_roll, angle_to, seek and lean_toward match: %s" % differences.slice(0, 4))
 
 
@@ -318,6 +330,18 @@ static func _pack_steps(steps: Array[Perception], dt: float) -> PackedFloat64Arr
 	return out
 
 
+# The worst ULP between two packed manoeuvre runs: the strafe, rot and desired velocity came from 32-bit vectors, so they
+# count in 32 bits; the levels and flags in 64.
+static func _steps_ulps(got: PackedFloat64Array, expected: PackedFloat64Array) -> int:
+	if got.size() != expected.size():
+		return UlpCompare.FAR
+	var worst: int = 0
+	for i: int in got.size():
+		var narrow: bool = STEP_F32_FIELDS.has(i % STEP_OUT)
+		worst = maxi(worst, UlpCompare.distance32(got[i], expected[i]) if narrow else UlpCompare.distance64(got[i], expected[i]))
+	return worst
+
+
 static func _pack_command(cmd: FlightCommand, m: Manoeuvre) -> PackedFloat64Array:
 	return PackedFloat64Array([cmd.main_left, cmd.main_right, cmd.retro_left, cmd.retro_right, cmd.strafe.x, cmd.strafe.y,
 			cmd.rot.x, cmd.rot.y, cmd.rot.z, 1.0 if cmd.brake else 0.0, 1.0 if m.done else 0.0, 1.0 if m.timed_out else 0.0,
@@ -329,6 +353,7 @@ func test_the_five_manoeuvres_fly_the_same_bits() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1706
 	var differences: PackedStringArray = []
+	var worst_manoeuvre: int = 0
 	for round: int in 6:
 		for kind: int in Manoeuvres.NAMES.size():
 			var cap: ShipCapability = _capability(rng)
@@ -341,7 +366,9 @@ func test_the_five_manoeuvres_fly_the_same_bits() -> void:
 				expected.append_array(_pack_command(cmd, reference))
 			var got: Array = brains.manoeuvre_run(kind, _cap_array(cap), _pack_steps(steps, dt))
 			var got_steps: PackedFloat64Array = got[0]
-			if _bytes(got_steps) != _bytes(expected):
+			var steps_ulps: int = _steps_ulps(got_steps, expected)
+			worst_manoeuvre = maxi(worst_manoeuvre, steps_ulps)
+			if steps_ulps > MANOEUVRE_ULPS:
 				var first: int = -1
 				for i: int in mini(got_steps.size(), expected.size()):
 					if got_steps[i] != expected[i]:
@@ -357,4 +384,5 @@ func test_the_five_manoeuvres_fly_the_same_bits() -> void:
 							got_result.get(key), result[key]])
 			if got_result.size() != result.size():
 				differences.append("%s round %d: result keys %s against %s" % [Manoeuvres.NAMES[kind], round, got_result.keys(), result.keys()])
+	gut.p("manoeuvres: worst %d ULP from GDScript" % worst_manoeuvre)
 	assert_eq(differences.size(), 0, "every manoeuvre flies the same on seeded walks: %s" % differences.slice(0, 5))

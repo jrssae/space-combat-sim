@@ -10,10 +10,14 @@
 #   run_tests.sh --full      standard plus the balance tests.
 # GUT_SHARD=k/n (CI, standard) runs only every n-th GUT script from the k-th, in path order, so n jobs share the GUT run; the
 # Rust tests and the console smoke runs then run in shard 1 only (and the Python tests too, unless PYTHON_TESTS=0: CI runs them
-# in a job of their own). Unset (the default) runs everything.
+# in a job of their own). Unset (the default) runs everything. GUT_SHARD_TIMEOUT (seconds, 2400 by default, CI's) is a shard's GUT
+# limit; a local sharded run on a busy machine raises it.
 # GUT_SLOW=1 (the default here, and CI) runs the slow GUT files too (M4-T36, Q58: the long seeded parity fights,
 # `tests/fixtures/slow_tests.gd`); GUT_SLOW=0 leaves them out. GUT_BALANCE=1 runs the balance tests (`tests/fixtures/balance_tests.gd`);
 # only --balance and --full set it. A focused GUT run without this script leaves both out.
+# GUT_EXCLUDE=<list file> (--quick only) leaves the GUT files that list names out of the quick tier. GUT_QUICK_TIMEOUT and
+# GODOT_IMPORT_TIMEOUT (seconds, 600 each by default) are the limits of the quick GUT run and of the import (the Windows runner
+# is slower).
 set -euo pipefail
 
 usage() {
@@ -75,8 +79,26 @@ if [[ "${mode}" == "quick" ]]; then
     for f in "${quick_files[@]}"; do
         [[ -f "${f#res://}" ]] || fail "tests/quick_suite.txt lists ${f}, which does not exist."
     done
+    # GUT_EXCLUDE=<list file> leaves the files it lists out of this tier (unset by default; the Windows CI job sets it to
+    # tests/windows_quick_exclude.txt, M9-T09).
+    if [[ -n "${GUT_EXCLUDE:-}" ]]; then
+        [[ -f "${GUT_EXCLUDE}" ]] || fail "GUT_EXCLUDE names ${GUT_EXCLUDE}, which does not exist."
+        mapfile -t excluded < <(test_paths "${GUT_EXCLUDE}")
+        for x in "${excluded[@]}"; do
+            [[ -f "${x#res://}" ]] || fail "${GUT_EXCLUDE} lists ${x}, which does not exist."
+        done
+        kept=()
+        for f in "${quick_files[@]}"; do
+            if [[ " ${excluded[*]} " == *" ${f} "* ]]; then
+                echo "run_tests.sh: ${f} left out (${GUT_EXCLUDE})."
+            else
+                kept+=("${f}")
+            fi
+        done
+        quick_files=("${kept[@]}")
+    fi
     gut_status=0
-    GUT_SLOW=0 GUT_BALANCE=0 run_gut "${REPORTS}/quick_gut.log" reports/gut_quick.xml 600 \
+    GUT_SLOW=0 GUT_BALANCE=0 run_gut "${REPORTS}/quick_gut.log" reports/gut_quick.xml "${GUT_QUICK_TIMEOUT:-600}" \
         "-gtest=$(IFS=,; echo "${quick_files[*]}")" || gut_status=$?
     (( gut_status == 0 )) || fail "GUT failed with exit code ${gut_status} (see reports/quick_gut.log)."
 
@@ -128,6 +150,7 @@ if [[ -n "${GUT_SHARD:-}" ]]; then
     (( shard >= 1 && shard <= shards )) || fail "GUT_SHARD ${GUT_SHARD}: k must be 1..n."
     # Weighted by measured time, every test file in exactly one shard (scripts/gut_shards.py); `n` is the shard count.
     picked_list="$("$(python_bin)" scripts/gut_shards.py files "${shard}" "${shards}")" || fail "scripts/gut_shards.py failed for GUT_SHARD ${GUT_SHARD}."
+    picked_list="${picked_list//$'\r'/}"  # Python on Windows ends its lines with CRLF
     [[ -n "${picked_list}" ]] || fail "GUT_SHARD ${GUT_SHARD} picks no script."
     IFS=, read -r -a picked <<< "${picked_list}"
     gut_select=("-gtest=${picked_list}")
@@ -158,7 +181,8 @@ echo "== GUT"
 # message, not a cancelled job.
 gut_timeout=10800
 if [[ -n "${GUT_SHARD:-}" ]]; then
-    gut_timeout=2400
+    gut_timeout="${GUT_SHARD_TIMEOUT:-2400}"
+    [[ "${gut_timeout}" =~ ^[1-9][0-9]*$ ]] || fail "GUT_SHARD_TIMEOUT must be whole seconds above 0, got '${gut_timeout}'."
 elif [[ "${mode}" == "full" ]]; then
     # The balance fights add about half an hour or more on top (M5-T20).
     gut_timeout=14400

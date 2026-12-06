@@ -26,6 +26,10 @@ mod v3;
 mod weapon_kernels;
 mod weapon_rows;
 
+// M9-T04: the kernels' maths give the bits recorded on Linux, on every platform.
+#[cfg(test)]
+mod maths_golden;
+
 struct ScsNative;
 
 #[gdextension]

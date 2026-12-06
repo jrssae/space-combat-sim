@@ -167,3 +167,220 @@ read/write lock (shared for readers, exclusive for writers, a gate so a waiting 
   `scripts/*`, `addons/gut/*`, `references/*`, `native/*`; `embed_pck`) to `build/release/` and runs `scripts/release_smoke.sh`.
 - Godot copies `libscs_native.so` beside the binary (the `.gdextension` is packed); ship both files together.
 - A release binary rejects `--path`; `--headless -- --console-exec=...` works. A headless export's `state render` shows `gpu = none`.
+
+## Godot editor and export templates on Windows (M9-T02; verified 2026-11-27)
+
+- Editor: `Godot_v4.7.2-stable_win64.exe.zip` (86,013,866 bytes) from the 4.7.2-stable GitHub release. Upstream publishes only
+  SHA-512 (`SHA512-SUMS.txt` in the release assets): `83decd58fdf67b9d657958a1ae6bf1929c20785315a81effe245874cdc57acb709bf868e00778a96984338c1b29dafdb453c6847747694621c6ecf5da2259993`.
+  The download matched it, and its SHA-256, which `scripts/setup_godot.sh` pins, is
+  `731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953`. The zip holds `Godot_v4.7.2-stable_win64.exe` (the editor)
+  and `Godot_v4.7.2-stable_win64_console.exe` (a 198 KB wrapper). `--version` prints `4.7.2.stable.official.ed1daf0bf`.
+- The console wrapper only runs as `<name>_console.exe` beside `<name>.exe` (renamed to `godot.exe` alone it exits with "Invalid
+  wrapper executable name"). The script therefore installs `.tools/godot/godot.exe` (the editor; it prints to a pipe and passes
+  the script's exit code through, so `GODOT` points at it) and `.tools/godot/godot_console.exe` (the wrapper, for a plain console).
+- Templates come from the same `.tpz` and SHA-512 as Linux (that hash is the `export_templates.tpz` line of `SHA512-SUMS.txt`).
+  The Windows files are `templates/windows_release_x86_64.exe` (109 MB), `windows_debug_x86_64.exe` (103 MB) and the matching
+  `windows_release_x86_64_console.exe` and `windows_debug_x86_64_console.exe` (189 KB wrappers); `setup_export_templates.sh` keeps
+  those four under `.tools/godot/templates/`.
+- Both OSes export in self-contained mode: `build_release.sh` creates `.tools/godot/._sc_` and copies the templates to
+  `.tools/godot/editor_data/export_templates/4.7.2.stable/` (with `version.txt`). Checked on Windows: an export from a scratch
+  project found the release template there. `XDG_DATA_HOME` is ignored by Godot on Windows.
+- Git Bash on a stock Git for Windows has no `unzip`; `unzip_member` (`scripts/lib_platform.sh`) falls back to Windows' bsdtar
+  (`System32\tar.exe`), which reads zips (the GNU `tar` first on PATH does not).
+
+## Windows export: PE resources and the D3D12 fallback (M9-T07; verified 2026-11-27, Godot 4.7.2, RTX 3060)
+
+- **No `rcedit` needed.** Godot 4.7.2 edits the exe's PE resources itself (`application/modify_resources=true`; the editor binary
+  has no `rcedit` setting any more). A scratch export and the real one both show, through PowerShell's `(Get-Item exe).VersionInfo`,
+  `FileVersion` and `ProductVersion` `0.9.0.0` (from `application/config/version`, left empty in the preset's own fields),
+  `ProductName`, `FileDescription` and `LegalCopyright` from the preset, on the game exe and on the console wrapper alike (the
+  template itself says `4.7.2` and "Godot Engine"). The icon resources were read back out of the exe with a small PE resource
+  walker: the 16, 32, 48, 64, 128 and 256 px entries are byte-identical to those in our `icon.ico`; Godot drops the 24 px entry.
+  `ExtractAssociatedIcon` returns the icon as Windows reads it.
+- **The console wrapper needs `debug/export_console_wrapper=2`** ("Debug and Release"). The value 1 ("Debug Only", Godot's default)
+  writes no `space-combat-sim.console.exe` in a release export.
+- **Icon:** the preset points at `res://assets/generated/app_icon/icon.ico`, built by `tools/procgen/assets/app_icon.py` (so
+  `scripts/gen_assets.sh` must run before an export; `build_release.sh` stops with a message when the file is missing). The
+  preset excludes that folder from the pack.
+- **The D3D12 fallback needs nothing extra in the zip.** The template links Mesa's NIR to DXIL translation statically and loads the
+  system `d3d12.dll` and `dxgi.dll`; the Agility SDK files (`D3D12Core.dll`, `d3d12SDKLayers.dll`, `WinPixEventRuntime.dll`) are
+  optional and only copied by the export plugin when the project's Windows driver is `d3d12`. Proof: the unzipped release (the
+  four files only: exe, console exe, pck, `scs_native.dll`) run with `--rendering-driver d3d12` printed `D3D12 12_0 - Forward+ -
+  Using Device #0: NVIDIA GeForce RTX 3060`, `render.driver = d3d12`, 60 fps, and drew the tutorial's opening; the default run
+  printed `Vulkan 1.4.341 - Forward+`, `render.driver = vulkan`. `application/export_d3d12` and `application/export_angle` stay
+  at `0`; the three values 0, 1 and 2 of `export_d3d12` produced the same files here.
+- **Size:** the pack is 1.37 GB (`space-combat-sim.pck`), the zip 282 MB with the game exe (109 MB), the console wrapper (113 KB)
+  and `scs_native.dll` (7.8 MB). `tar.exe` (bsdtar) writes the zip; there is no `zip` in a stock Git Bash.
+
+## Parity recordings across platforms (M9-T05, D9.5; verified on Linux 2026-12-05, Windows in M9-T10)
+
+- **Jolt is not cross-platform deterministic** in Godot 4.7.2 (`modules/jolt_physics/SCsub` never defines
+  `JPH_CROSS_PLATFORM_DETERMINISTIC`), so a recording that passes through Jolt's step is Linux-only bit-exact. Same-machine
+  determinism holds: a second run in one process, one thread against six, and the threaded step against the delayed one all
+  gave the same bits on Linux for every Jolt case.
+- **The engine's trig is the host's libm.** `Basis.from_euler` takes 32-bit `sinf`/`cosf` from glibc, which are not correctly
+  rounded: 1.3 % of 200 000 seeded angles in [-30, 30] give a value one ULP from the 64-bit `sin` rounded to 32 bits. Windows'
+  runtime will differ elsewhere, so seeded turned inputs use `PortableBasis` with glibc's values stored where they differ
+  (`tests/fixtures/parity/README.md`, "M9-T05"). This assumes the 64-bit `sin`/`cos` of Windows' runtime round to the same
+  32-bit values as glibc's (both are within an ULP in 64 bits); T10 confirms.
+- **The switch:** `ParityFixture.exact()` is true on Linux only; `SCS_PARITY_WINDOWS_MODE=1` forces the Windows mode on Linux
+  to exercise it. Recording refuses in the Windows mode.
+
+## The Windows runner's answers (M9-T10; verified 2026-12-06, `windows-2025`, commits `ced5a9af` and `1f9eee48`)
+
+Evidence: the Windows full run 47600699810 (`ced5a9af`, manual trigger, `GUT_SLOW=1`) and the push runs 47599169247 and
+47602795761 (quick tier and release zip). Nothing differed from Linux where the plan expected bit-exact results.
+
+- **Parity:** `maths_golden` passes in the DLL's cargo tests (443 of 443), so `libm` gives Linux's bits under MSVC. The
+  exact-everywhere class (`contact_field`, `sweep_cells`, `damage_rules_parity`, `bolt_sync`, `hit_broad_phase`, `hit_scale`),
+  `pilot_kernels` and the portable-input class (`capital_helm_parity`, `ram_sweep_cull`, `body_registry`) all matched Linux's
+  recordings bit for bit. The Windows-mode files passed (`bolt_rows`, `core_state`, `driver_step`, `row_commands`, `sim_core`,
+  `turret_kernel`, `beam_landing_parity`, `blast_landing_parity`, `brain_tolerance`, `flight_parity_fight`,
+  `pilot_kernels_in_play`, `targeting_on_read`, `weapon_rows_battle`), as did the six live comparisons (`test_flight_step`,
+  `test_flight_batch`, `test_brain_parity`, `test_brain_think_parity`, `test_turret_kernel`) and the C-runtime guard.
+- **Engine arithmetic** (`hit_scale`, `bolt_sync`, `body_registry`): equal. Godot's `/fp:strict` build gives Linux's bits, and
+  `body_registry`'s Jolt round trip on stored inputs too.
+- **`PortableBasis`'s assumption** holds: with glibc's stored values, `capital_helm_parity` and `ram_sweep_cull` are bit-exact,
+  so the Windows runtime's 64-bit `sin`/`cos` round to the same 32-bit values wherever the table has no entry.
+- **`JSON.stringify` text:** the same. The digests (SHA-256 of the stored text) in `damage_rules_parity`, `contact_field` and the
+  rest matched Linux's.
+- **CRLF:** harmless. T06's `\r` stripping covers it: every console smoke's `expect_line` and `test_flight_parity_fight.gd:47`'s
+  parse passed.
+- **`.exe`:** moot. T02 installs `godot.exe`, and every Godot call on the runner went through it.
+- **`timeout` and the console wrapper:** not exercised. The game always quit by itself, so `release_smoke.sh`'s timeout never
+  fired. Whether killing the wrapper leaves the game running stays open for M9-T12 (Proton: the wrapper does not return,
+  M9-T16).
+- **gdext 0.5.5 on MSVC:** builds (`scs_native.dll`, 98 s cold, statically linked C runtime) and loads in the editor (the whole
+  GUT suite) and in the export (the zip smoke). The quit: no hang. The zip smoke, unpacking included, took 24 s.
+- **GUT duration** (AC2): 5 710 tests, 5 670 passing, 43 pending or risky, 0 failing, in 7 shards of 28 to 42 minutes each
+  (249 runner-minutes; Linux's GUT shards take 28 to 35). The whole run took 56 minutes, under the job's 120-minute limit.
+- **Release zip** (AC3): `space-combat-sim.exe`, `space-combat-sim.console.exe`, `space-combat-sim.pck` and `scs_native.dll`.
+  Unzipped with Windows' `tar.exe`, it ran the tutorial's opening, exit 0, no `ERROR:` line. The runner has Visual Studio, so
+  this run alone cannot show that no VC++ redistributable is needed; the statically linked C runtime (M9-T03) is what ensures
+  it. The icon and version info were checked in M9-T07.
+
+## Distroboxes for Arch, CachyOS and Linux Mint (M9-T14; verified 2026-12-04, distrobox 1.8.2.5, podman 6.2.0, Bazzite, RX 6950 XT)
+
+`scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]` makes the boxes below from digest-pinned images (the
+digest is the manifest-list digest `podman images --digests` shows). Each box has its own home under
+`~/.local/share/scs-distrobox/<box>` and the packages of its list in the script, installed on first entry (`--additional-packages`;
+`create` enters each box once so a failure shows there). A box shares the host's kernel, `amdgpu`, `/dev/dri`, `/dev/input`
+and the Wayland, X11 and PipeWire sockets.
+
+| Box | Image and digest | glibc | Mesa | `vulkaninfo --summary` |
+|---|---|---|---|---|
+| `scs-arch` | `docker.io/library/archlinux@sha256:2c5ac1ad1892a11f26b77c0de62d15556ab4b11e97c166db9706f13e35ab77a7` (pulled 2026-12-04) | 2.44 | 26.3.1 (`mesa 1:26.3.1-3`) | RX 6950 XT (RADV NAVI21), radv, Vulkan 1.4.363 |
+| `scs-cachyos` | `docker.io/cachyos/cachyos-v3@sha256:b5fce51e717e49c17cf45bbe615bd740239921e891ab6fa9661cbfcac0d8165f` | 2.44 | 26.3.1 (`mesa 3:26.3.1-5`) | RX 6950 XT (RADV NAVI21), radv |
+| `scs-mint` | `docker.io/linuxmintd/mint22.3-amd64@sha256:304bbf7ec2a61252962c5210467d231a141661490e8962f52fd4df7688370369` | 2.39 (Ubuntu 24.04) | 25.2.8 (`25.2.8-0ubuntu0.24.04.5`) | RX 6950 XT (RADV NAVI21), radv, plus an `llvmpipe` device |
+
+- **Images:** the host CPU has avx2, bmi2, fma and movbe, so CachyOS is the `-v3` image (`cachyos/cachyos-v3`; repositories
+  `cachyos`, `cachyos-v4` and `distrobox` also exist on the Hub, unused). Mint is 22.3 "Zena": the Hub also lists `mint23-amd64`
+  ("23 Alfa") and `mint27-amd64`, both pre-release tags, so 22.3 is the current Mint. Mint's image is the base layer, not the
+  Cinnamon desktop: `/etc/os-release` and `lsb-release` say Ubuntu 24.04.5, and `ldd --version` says "Ubuntu GLIBC 2.39".
+- **Pad:** `/dev/input/by-id/usb-Microsoft_Microsoft(R)_2.4GHz_Transceiver_v9.0-if02-event-joystick` is visible in all three.
+- **Audio:** `pactl info` in each reports `PulseAudio (on PipeWire 1.6.11)` over `/run/user/1000/pulse/native`, the host's server.
+- **Display:** in the boxes `WAYLAND_DISPLAY=wayland-0` and `DISPLAY=:0` (XWayland) are set, so both the Wayland run and the
+  XWayland run Mint needs (D9.6) are reachable from them.
+- **Quirks:** Mint lists `llvmpipe` as a second Vulkan device because Mesa's software ICD is in its `mesa-vulkan-drivers`; a game
+  run must pick the RADV one (T15). Arch and CachyOS list only RADV. `distrobox rm --rm-home` leaves the home directory behind,
+  so `remove` deletes it itself. `create` takes about 20 s per box once the image is local; the Mint image is 2.1 GB, CachyOS
+  1.2 GB, Arch 0.4 GB.
+- **Checked:** `create` on an existing box does nothing; `remove` declines on `n`, removes container and home with `--yes`, and
+  was proved on `scs-mint`, which was then recreated from the same digest (same results). `dev-box` was not touched.
+
+## The Linux release in the distroboxes (M9-T15; verified 2026-12-05, commit `06e4d0df`, after T04)
+
+The release was built with `scripts/build_release.sh` (smoke ok) inside a `scripts/scratch_project.sh <name> --staged` copy of
+`06e4d0df`, so nothing uncommitted is in it; `libscs_native.so` is `1d4d5d1a...e02894`, the executable `a93a8667...2aca2`.
+`scripts/distro_smoke.sh all` stages it in `reports/distro/release/` (a read-only copy; the boxes see the host's home at the same
+path, so a true read-only `--volume` waits for a box recreation the maintainer must approve) and runs on the RX 6950 XT. Logs in
+`reports/distro/<box>/`, screenshots in `references/screenshots/M9-T15 distros/<box>/` (both gitignored). Image digests are
+given in full in the T14 section above.
+
+**glibc floor** (`objdump -T`, highest `GLIBC_` version imported): `space-combat-sim.x86_64` 2.28, `libscs_native.so` **2.34**,
+so the release's floor is 2.34, below Mint's 2.39. The early run before T04 (`cb168a31`) had a floor of 2.43 from one symbol,
+`atan2f@GLIBC_2.43`, and Mint could not load the library; T04's `libm` removed the import, so no new build task is needed.
+
+| Box | Image digest | glibc | Mesa | Driver / GPU | Smoke | Wayland / X11 (XWayland) | fps, pad on (Wayland, X11) | fps, locked (Wayland, X11) | Pad | Findings |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `scs-arch` | `sha256:2c5ac1ad...77a7` | 2.44 | 26.3.1 | `forward_plus`, `vulkan`, RX 6950 XT (RADV) | ok | ok / ok | 59, 541 | 145, 358 | seen, mapping known | `libgtk-3.so.0` plugin warning |
+| `scs-cachyos` | `sha256:b5fce51e...165f` | 2.44 | 26.3.1 | same | ok | ok / ok | 60, 469 | 145, 245 | seen, mapping known | same warning |
+| `scs-mint` | `sha256:304bbf7e...0369` | 2.39 | 25.2.8 | same (also lists `llvmpipe`; the game picks RADV) | ok | ok / ok | 59, 506 | 145, 113 | seen, mapping known | none |
+
+- **Two runs, both with T04's library.** "Pad on" is the overseer's run of 2026-12-05 01:13 (screen unlocked, the wireless
+  Nintendo Switch Pro Controller on): `joypads.count = 1` in all three boxes under both display drivers, guid
+  `0500d71f7e0500000920000000006803`. "Locked" is the final run at 10:12 on the release above: the session was locked, the
+  outputs asleep and the pad powered off, so `joypads.count = 0` in the boxes (the host sees no pad either). The pad was
+  therefore not re-seen on the final build.
+- **fps.** Wayland is vsync-bound, so it reads the live output's refresh (59 to 60 at 01:13, 145 with the session locked).
+  The X11 runs have vsync off and vary with the session's state; neither column is a benchmark. The first `state render`
+  (10 ticks in) is a start-up reading; the table quotes the second, at 310 ticks.
+- **Screenshots** of the final run, read by eye: all six show the same correct free-flight scene (Starfury, Babylon 5, planet,
+  HUD, nebula) with `RENDER FORWARD_PLUS` and `GPU AMD Radeon RX 6950 XT (RADV NAVI21)` on the HUD; not black or garbled.
+- **X11 under XWayland is held to about 1 fps with vsync on**, in every box and on the host itself (measured in the early run),
+  so the script's X11 run passes `--disable-vsync`. It is a compositor throttle of a vsynced Vulkan XWayland window, not a
+  distribution fault. The release defaults to Wayland (`display_server/driver.linuxbsd`). A native X server (Mint's default
+  Cinnamon session) was not tested.
+- **Warnings.** In the Arch-based boxes the Wayland run logs `Failed to load plugin: 'libgtk-3.so.0: cannot open shared object
+  file'` (libdecor's GTK plugin, absent from the boxes' minimal package set; harmless, the window is drawn). The XDG decoration
+  and `xdg-toplevel-icon` warnings come from the compositor, and the `SimCore: bodies in a tree with no world` warning shows on
+  the host too. No `ERROR:` line in any run.
+- **Audio** (final build, all three boxes): with the default audio driver the game's stream is an uncorked sink input of
+  `space-combat-sim` on the host's PipeWire (`pactl list sink-inputs`). Hearing it is AC12's (H).
+- **Headless smoke:** `release_smoke.sh` ok (tutorial, exit 0, no `ERROR:` line) in all three boxes.
+
+## Windows under Proton (M9-T16, D9.7; verified 2026-12-05, umu-launcher 1.4.4, RADV Mesa 26.3.1, RX 6950 XT)
+
+`scripts/proton_smoke.sh [<run id>] [--keep-prefix]` runs CI's `windows-release` zip under `umu-run`. Result on run
+**47533277271** (commit `7ec8d1af`, zip `space-combat-sim-0.9.0-windows-x86_64.zip`, 295,591,704 bytes): every check ok.
+Logs in `reports/proton/<run id>/`, screenshots in `references/screenshots/M9-T16 proton/<run id>/` (both gitignored).
+
+| Check | Result |
+|---|---|
+| Headless tutorial smoke (`release_smoke.sh`) | ok: exit 0, no `ERROR:` line, `scs_native.dll` loaded |
+| Vulkan window | `forward_plus`, `vulkan`, RX 6950 XT (RADV NAVI21), 60 fps at 310 ticks, screenshot correct |
+| D3D12 window (`--rendering-driver d3d12`) | `forward_plus`, `d3d12`, same GPU, 60 fps, screenshot correct; the expected "vulkan is configured" warning |
+| Pad | seen in both windows: `XInput Controller`, guid `0300fa677e0500000920000000007801`, mapping known |
+| Audio | default driver, no `ERROR:` line and no fallback to the dummy driver (hearing it is not checked) |
+| `user://` | `drive_c/users/steamuser/AppData/Roaming/Godot/app_userdata/space-combat-sim` in the prefix (`settings.cfg`, `logs/godot.log`) |
+| Quit | no process of the prefix left after any game run (the script's detector sees `wineserver` and its helpers mid-run) |
+
+- **Proton pinned: `GE-Proton11-7-x86_64`** (vkd3d-proton 3.1, `af89350c`), a version-named directory under
+  `compatibilitytools.d`, run with `PROTONFIXES_DISABLE=1`, `UMU_RUNTIME_UPDATE=0` in the prefix `reports/proton/prefix/`. The
+  Proton 10 builds the plan preferred fail the D3D12 window (below).
+- **D3D12 crash on Proton 10:** `UMU-Proton-10.0-4` (vkd3d-proton `21a49c97`) and `GE-Proton10-34` (`bd3f5e3d`) abort about 3 s
+  in with `Assertion failed: !status && "vkCreateComputePipelines"`; under it is a segfault (`c0000005`) in the host's
+  `libvulkan_radeon.so`. It is not the project's content: the same release exe with an **empty project** (a camera and a box,
+  no autoloads, no GDExtension, none of our shaders) crashes the same way, also with no harness variables in a fresh prefix.
+  - Forward+ builds Godot's SDFGI compute pipelines at start-up whether a project uses global illumination or not
+    (`RendererSceneRenderRD::is_dynamic_gi_supported` returns true, `init` calls `gi.init`, tag `4.7.2-stable`); no project
+    setting skips it. With `threading/worker_pool/max_threads=1`, two runs both died right after compiling
+    `SdfgiIntegrateShaderRD`. The same empty project with `--rendering-method mobile` (no SDFGI) runs on D3D12.
+  - vkd3d-proton is the part that decides: Proton 10 with Proton 11's two `d3d12*.dll` files passes, Proton 11 with Proton 10's
+    crashes. `VKD3D_CONFIG=nodxr` and disabling `VK_EXT_descriptor_buffer` change nothing.
+  - Other Direct3D 12 games running on the same build do not contradict this: they ship their own shaders, not Godot's.
+  - Players are little affected: the game asks for Vulkan on Windows (the release runs on it under `GE-Proton11-7`, the empty
+    project under `UMU-Proton-10.0-4`; `GE-Proton10-34`'s Vulkan was not tried), and D3D12 passed on real Windows (M9-T07,
+    RTX 3060).
+- **Launching under Proton:** name the exe by its `Z:\` path. Given a Unix path, Proton starts it with `/unix` and the game's
+  output never reaches a redirect. The **console wrapper** (`space-combat-sim.console.exe`) prints under a `Z:` path but does not
+  return after the game has quit, so the script runs the game exe (which prints to a redirect itself under Wine) and only notes
+  the wrapper's behaviour; Windows CI smokes the wrapper.
+- **Harmless lines:** `WARNING: Failed to get SDR white level` (Wine), umu's `Executable not found: Z:\...` and GE-Proton's
+  `unable to use parent for game drive`. `vram_total_gb` is -1 and the HUD says `total unknown`, as on Windows.
+- **What this cannot prove** (D9.7): bit-exact parity with Windows (Wine supplies its own C runtime maths to the engine),
+  Defender, file locks, the console wrapper, NVIDIA. Those stay with M9-T10 and M9-T12.
+- **Not done:** the optional parity GUT files under the win64 editor.
+
+## GitHub Releases from a tag (M9-T17, D9.8; measured 2026-12-05 on the merged base, `ced5a9af`)
+
+- **Workflow:** `.github/workflows/release.yml`, run by a pushed `v*` tag or by hand (a dry run by default). `ci.yml` and it
+  share four composite actions under `.github/actions/` (Godot and templates, the native library, the assets artifact, the
+  Windows zip), so neither copies the other's steps. The tag must be `v` plus `config/version` (`scripts/check_release_tag.sh`).
+- **Linux on `ubuntu-22.04`:** the oldest runner sets the glibc floor (`check_glibc_floor.sh` limit 2.35). The local build needs
+  2.28 (executable) and 2.34 (`libscs_native.so`). GitHub retires that runner in April 2027.
+- **Sizes:** the tarball `space-combat-sim-0.9.0-linux-x86_64.tar.gz` is 487 268 546 bytes (465 MB; the executable unpacks to
+  2.8 GB with the pack embedded), made locally in 39 s. The Windows zip from CI is 465 660 643 bytes. Both are well under GitHub's
+  2 GB per-file limit, which `release_checksums.sh` enforces.
+- **Not yet proven on GitHub:** the manual run is offered only once `release.yml` is on the default branch, and a tag needs a
+  push, so the first end-to-end run (a throwaway tag, its draft deleted after) waits for the maintainer's go-ahead.

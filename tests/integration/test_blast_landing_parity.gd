@@ -35,6 +35,7 @@ var _station: Station = null
 var _field: MineField = null
 var _settings_backup: Dictionary = {}
 var _stall_at: int = -1  # the tick a frame is held up 40 ms at, or -1
+static var _live_reference: Dictionary = {}  # Windows mode: the six-thread run every case is held to
 
 
 # The Omegas' hangars stay empty (M10-T17's switch, when the hangar has it): only the hulls placed here.
@@ -85,15 +86,23 @@ func _check(threads: int, step: StringName, may_record: bool) -> void:
 	gut.p("%d threads, %s: blast hits %d, events %d, blasts %d" % [threads, step, int(got["hits"]), int(got["events"]),
 			int(got["blasts"])])
 	assert_gt(int(got["hits"]), 40, "the blasts land (%d hits)" % int(got["hits"]))
-	var expected: Variant = await ParityFixture.expected(FILE, "scene", func() -> Dictionary: return got) if may_record \
-			else ParityFixture.stored(FILE, "scene")
+	var expected: Variant = null
+	var against: String = "recorded"
+	if ParityFixture.exact():
+		expected = await ParityFixture.expected(FILE, "scene", func() -> Dictionary: return got) if may_record \
+				else ParityFixture.stored(FILE, "scene")
+	else:
+		# Windows mode (M9-T20): the scene runs through Jolt and GDScript, whose bits are Linux's only on Linux, so every case
+		# is held to a six-thread run of its own process; the six-thread case to a second one.
+		expected = ParityFixture.encode(await _windows_reference(threads == 6 and step == &"threaded" and _stall_at < 0))
+		against = "in the six-thread run (Windows mode)"
 	assert_not_null(expected, "the landing is recorded (%s.json)" % FILE)
 	if expected == null:
 		return
 	var mine: Dictionary = ParityFixture.encode(got)
 	var theirs: Dictionary = expected
-	assert_eq(mine["hits"], theirs.get("hits"), "as many blast hits as recorded")
-	assert_eq(mine["blasts"], theirs.get("blasts"), "as many blasts as recorded")
+	assert_eq(mine["hits"], theirs.get("hits"), "as many blast hits as %s" % against)
+	assert_eq(mine["blasts"], theirs.get("blasts"), "as many blasts as %s" % against)
 	var first_bad: int = -1
 	var chunks: Array = mine["chunks"]
 	var recorded: Array = theirs.get("chunks", [])
@@ -101,11 +110,25 @@ func _check(threads: int, step: StringName, may_record: bool) -> void:
 		if c >= recorded.size() or chunks[c] != recorded[c]:
 			first_bad = c * CHUNK_TICKS
 			break
-	assert_eq(first_bad, -1, "hits and velocities tick by tick as recorded (first chunk off starts at tick %d)" % first_bad)
-	assert_eq(mine["events"], theirs.get("events"), "as many events as recorded")
-	assert_eq(mine["event_log"], theirs.get("event_log"), "the events as recorded")
-	assert_eq(mine["counts"], theirs.get("counts"), "the blasts' readouts (hulls hurt, pushed) as recorded")
-	assert_eq(mine["end"], theirs.get("end"), "every hull's end state as recorded")
+	assert_eq(first_bad, -1, "hits and velocities tick by tick as %s (first chunk off starts at tick %d)" % [against, first_bad])
+	assert_eq(mine["events"], theirs.get("events"), "as many events as %s" % against)
+	assert_eq(mine["event_log"], theirs.get("event_log"), "the events as %s" % against)
+	assert_eq(mine["counts"], theirs.get("counts"), "the blasts' readouts (hulls hurt, pushed) as %s" % against)
+	assert_eq(mine["end"], theirs.get("end"), "every hull's end state as %s" % against)
+
+
+# Windows mode's reference: the six-thread threaded run with no slow frame, kept once flown, or flown `again`.
+func _windows_reference(again: bool) -> Dictionary:
+	if again or _live_reference.is_empty():
+		var case: Array = [Settings.get_value(&"perf_threads"), Settings.get_value(&"sim_step"), _stall_at]
+		Settings.set_value(&"perf_threads", 6)
+		Settings.set_value(&"sim_step", &"threaded")
+		_stall_at = -1
+		_live_reference = await _run()
+		Settings.set_value(&"perf_threads", case[0])
+		Settings.set_value(&"sim_step", case[1])
+		_stall_at = case[2]
+	return _live_reference
 
 
 # The scene and its seeded blasts; returns the digests compared.
@@ -250,6 +273,9 @@ func _run() -> Dictionary:
 	BlastResolver.set_hit_log(false)
 	main.queue_free()
 	await _ticks(2)
+	# Back at idle (M9-T20): a scene added in the middle of a physics step starts a tick out of phase, so a second run in
+	# the same test would not be the same scene.
+	await get_tree().process_frame
 	return out
 
 

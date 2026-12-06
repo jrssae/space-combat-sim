@@ -1,0 +1,694 @@
+# Milestone 9: Windows build and Linux distributions
+
+> "A second platform." (`docs/roadmap.md`)
+
+**Status:** **in progress** (2026-11-27). Branch `m9` was first cut from `m10` at `af5492c9`; on 2026-11-27 the maintainer
+rebased it onto `main` (`02aeec99`, M8 accepted) and dropped M10's work (Q7, revised): M9's purpose is a Windows build of `main`,
+and M10's changes are out of scope. M9 merges to `main` when accepted; `m10` picks up M9 from `main` afterwards.
+**Re-based on `main` (2026-12-05, maintainer):** on 2026-12-04 M10's work in progress was merged into `main` (`d776625b`), so `m9`
+(still on `02aeec99`) lacked 459 of `main`'s commits, and the local runs since had also used M10's generated assets with M9's
+code. The maintainer paused M9: T20 merges `main` into `m9` and adopts M10's code (`libm`, parity classes), T21 retests every
+earlier result on that base, and no earlier pass counts until T21 repeats it. Tasks T01 to T09 and T14 are reopened for that
+retest; T17 is parked (its work in `stash@{0}`) until T21 restores it. Planned from two read-only reviews of `af5492c9`: a Windows
+portability review and a parity and `libm` study (the controller's scratchpad, not in the repo; their findings are cited below
+by file and line, checked against `af5492c9`). The maintainer answered their questions on 2026-11-25 and 2026-11-26 (Q1 to Q8).
+
+**Windows session (2026-11-27, maintainer):** work continues on the RTX 3060 PC (Windows 11, Ryzen 9 5900X), which overrides
+D9.3 for this session: agents build and verify the Windows side locally, with CI as the later confirmation (T09, T10). Rust
+(MSVC), the VS Build Tools, Godot 4.7.2 and `gh` may be installed there; assets are generated on that PC for local use only (D9.1
+stands for CI). The Linux-side tasks (T04, T05, T13, T14, T15) wait for the Linux machine. Agents commit on `m9` and ask before every push.
+
+**Linux distributions (2026-12-03, maintainer):** M9 also checks the Linux release on Arch, CachyOS and Linux Mint, in
+distroboxes on the maintainer's Linux machine (Bazzite 45, glibc 2.44, the RX 6950 XT reference machine; D9.6). T14 creates the
+boxes and T15 runs the release in each. Both run on that machine, not on CI.
+
+**Windows under Proton (2026-12-05, maintainer):** the Windows release zip from CI also runs under Proton (`umu-run`) on the
+maintainer's Linux machine (D9.7, T16), an early check between a push and T10. It does not replace the Windows runner or the
+RTX 3060 PC.
+
+**GitHub Releases (2026-12-05, maintainer):** a pushed version tag builds a draft GitHub Release with the Linux tarball, a Linux
+AppImage, the Windows zip and their checksums (D9.8, T17, T18). It is for hosting on GitHub, not wide distribution: no `.deb`,
+no Flatpak, no store.
+
+Read `CLAUDE.md` first, then only the files a task names. Grep the big docs (`docs/architecture.md`, the M4 and M10 milestone
+files); never read them whole. No agent machine runs Windows: everything Windows-only is proven on GitHub's Windows runner
+(D9.3), so those tasks say so. Each task is one PR-sized unit and names a recommended agent model.
+
+## Goal
+
+The game runs on Windows x86_64 as it does on Linux: the native library built for Windows, the tutorial playable from a
+release zip with the gamepad and the keyboard, Forward+ on Vulkan, `user://` under `%APPDATA%`. CI proves it on every push.
+Linux stays the main platform and does not change: its CI, its release and its recordings stay green, and every later
+milestone keeps both builds green.
+
+The Linux release also runs on the distributions players are likely to use: Arch, CachyOS and Linux Mint, besides the
+Fedora-based machine it is built on. The likely break is the C library: the native library is built on Bazzite against glibc
+2.44, Mint's glibc is older, and a library that needs newer symbols than the system has will not load.
+
+The hard part is parity. The fixtures in `tests/fixtures/parity/` are bit for bit and many are SHA-256 digests of whole
+seeded battles (`ParityFixture.digest`). Rust's `f64::sin` and its kin call the platform C runtime (glibc on Linux, the
+UCRT under MSVC), which differ in the last bit, and the engine's own trig and Jolt do the same on their side. Q1 settles it:
+the native maths moves to the pure-Rust `libm` crate, and the tests that also depend on engine maths get a Windows mode.
+
+## Planning questions (asked 2026-11-25, answered 2026-11-25 and 2026-11-26)
+
+| Q | Question | Proposed answer (the reviews' recommendation) | Answer |
+|---|---|---|---|
+| Q1 | Parity on Windows: gate the bit-exact tests to Linux, switch the kernels to `libm`, or keep a second recording? | `libm` for the native half, a Windows mode for the rest | Maintainer: **the native kernels' transcendentals move to `libm` `=0.2.16` (MIT)**, bit-identical on Linux and Windows; the moved fixtures are re-recorded once on Linux. The six live comparisons of native against GDScript (`test_flight_step`, `test_flight_batch`, `test_brain_parity` (two tests), `test_brain_think_parity`, `test_turret_kernel`'s aim check) get a tight ULP tolerance instead. The 12 fixture files that depend on Jolt or engine maths stay bit-exact on Linux and get a Windows mode (1 against 6 threads and threaded against delayed in one run, run to run, the existing tolerances); the 3 fixable ones (`capital_helm`, `ram_sweep_cull`, `body_registry`) get trig-free or stored inputs; a `maths_golden` cargo test checks the DLL's maths on Windows without Godot. The finding that Godot 4.7.2's Jolt is not built with `JPH_CROSS_PLATFORM_DETERMINISTIC` is recorded |
+| Q2 | Rust toolchain for Windows | MSVC on the Windows runner, or MinGW cross-compiled on Linux | Maintainer: **MSVC** (`x86_64-pc-windows-msvc`) on the GitHub Windows runner, static C runtime (`+crt-static`) so players need no VC++ redistributable. No MinGW |
+| Q3 | Packaging | Embedded pack as on Linux, or `.exe` + `.pck` + DLL | Maintainer: **a zip folder** with the game `.exe`, the console wrapper `.exe`, the `.pck` and `scs_native.dll` (pack not embedded); an icon and version info; no code signing |
+| Q4 | How much runs on Windows CI per push | All six GUT shards with `GUT_SLOW=1`, or a subset with the full run less often | Maintainer: **every push** runs Python, Rust, the import, the fast GUT files, the Windows export and a smoke run; **the full GUT run** (`GUT_SLOW=1`) runs on the milestone branch on manual trigger (`workflow_dispatch`) or nightly. Linux CI unchanged |
+| Q5 | Renderer policy | Pin Vulkan, or allow Godot's D3D12 fallback | Maintainer: **Forward+ on Vulkan by default**; the D3D12 fallback stays allowed but is never silent: `state render` and the log name the driver in use |
+| Q6 | The (H) play-test machine | | Maintainer: **another PC with an NVIDIA RTX 3060** (not the RX 6950 XT reference machine); results are labelled with that machine; the (H) checks are the tutorial with the gamepad and with the keyboard |
+| Q7 | Base branch | `m9` from `main` once M10 merges | Maintainer: **`m9` from `m10`** (`af5492c9`). **Revised 2026-11-27: `m9` rebased onto `main` (`02aeec99`), M10's work dropped; see the status line** |
+| Q8 | Where the plan is committed | | Maintainer: on `m9`, not pushed |
+
+## Decisions
+
+Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
+
+- **D9.1 Assets are built once, on Linux.** The `assets` job builds `assets/generated/` as today and hands it to the Windows
+  job as a CI artifact; the generator never runs on Windows. The asset cache key's `${{ runner.os }}`
+  (`.github/workflows/ci.yml:75,109,187`) becomes the literal `Linux`, so no other OS ever looks up or fills its own asset
+  cache (the key string on Linux is unchanged, so its cache keeps hitting).
+- **D9.2 The Windows runner builds the Windows release.** It builds `scs_native.dll` with MSVC and exports with the Windows
+  editor and the Windows templates; there is no cross-export from Linux.
+- **D9.3 Windows is verified on CI.** No agent machine runs Windows, so a task's Windows half is proven on the runner; CI only
+  runs after a push, which the maintainer does or authorises (`CLAUDE.md`: agents do not push).
+- **D9.4 Linux does not change.** The Linux jobs, the "Linux release" preset (embedded pack) and `scripts/build_release.sh`'s
+  Linux output stay as they are; per-OS code exists only where a path or a name differs, each behind one helper.
+- **D9.5 Jolt is not cross-platform deterministic.** Godot 4.7.2's `modules/jolt_physics/SCsub` defines `JPH_ENABLE_ASSERTS`,
+  `JPH_DEBUG_RENDERER` and `JPH_DOUBLE_PRECISION`, never `JPH_CROSS_PLATFORM_DETERMINISTIC`; the repo already claims only
+  same-machine determinism (`docs/milestones/m4-performance-and-scale.md:1264`, architecture §17.9). A recording that passes
+  through Jolt is therefore Linux-only bit-exact.
+- **D9.6 Other Linux distributions are checked in distroboxes.** Arch, CachyOS and Linux Mint run as distrobox containers
+  (podman) on the maintainer's Linux machine, created by one script from images pinned by digest, each with its own home
+  directory so its `user://` and dotfiles stay apart from the host's. A box shares the host's kernel, its `amdgpu` driver,
+  `/dev/dri`, `/dev/input` and the Wayland, X11 and PipeWire sockets, so it tests the distribution's user space (glibc, Mesa's
+  Vulkan driver, SDL's dependencies, the audio client libraries), not its kernel. Each box holds only what a default desktop
+  install of that distribution has, so a missing dependency shows.
+- **D9.7 The Windows release also runs under Proton on the Linux machine.** `umu-run` with one pinned Proton build runs
+  CI's `windows-release` zip in a prefix of its own: the headless smoke, a Vulkan window, a D3D12 window (vkd3d-proton) and
+  the pad. It proves the zip, the DLL's load, both renderers' start, `%APPDATA%` and the pad through Wine's input, minutes
+  after a push. It does not prove bit-exact parity with Windows: Wine supplies its own C runtime maths, which the engine
+  still calls (the native kernels do not since T04), nor Windows-only behaviour (Defender, file locks, the console wrapper).
+  Those stay with T10 and T12.
+- **D9.8 Releases are hosted on GitHub only, as a tarball and an AppImage for Linux and the zip for Windows.** A tag
+  `v<version>` matching `application/config/version` runs a release workflow that builds and smokes all three and attaches them
+  with `SHA256SUMS` to a **draft** release the maintainer publishes by hand. The AppImage uses the static type-2 runtime (no
+  `libfuse2` needed on Mint 22 or Ubuntu 24.04), carries a `.desktop` file and a generated icon, and bundles nothing the system
+  must supply (glibc, Mesa, the Vulkan loader, the audio and display client libraries). Each file must stay under GitHub's 2 GB
+  per-asset limit.
+
+## Scope
+
+- **Plumbing:** the `.gdextension`'s Windows entries, one per-OS library-name helper, `.gitignore`, reserved Windows file
+  names refused as profile names.
+- **Tools:** the Windows editor and templates pinned by hash; the DLL built with MSVC and a static CRT.
+- **Parity:** `libm` in the kernels with a guard, `maths_golden`, the re-record on Linux; the Windows mode for the mixed tests.
+- **Scripts:** the test and build scripts under Git Bash on the runner.
+- **Release:** the "Windows release" preset and the zip folder; the renderer driver named in `state render` and the log.
+- **CI:** a Windows job per Q4; the confirmation run.
+- **Linux distributions:** the distroboxes (T14) and the Linux release run in each, with its glibc floor measured (T15).
+- **Docs, the (H) play-test, the close-out.**
+
+## Out of scope
+
+- Generating assets on Windows (D9.1): the generator's CRLF writers (`core/panorama.py:158`, `core/manifest.py:328`,
+  `assets/asteroids.py:314`) and its `/proc/meminfo` budget stay as they are.
+- Linux-only tools: the bench, capture, sheet and VRAM scripts (`bench.sh`, `bench_quick.sh`, `capture*.sh`, `*_sheet.sh`,
+  `scratch_project.sh`, ...). T11 marks them Linux only.
+- Card-wide VRAM and the load average on Windows (`src/rendering/vram_reading.gd:10`, `src/perf/bench_report.gd:362,367,406`):
+  they degrade cleanly ("total unknown"); documented, not ported.
+- A Windows `performance_cores()` (`native/src/threads.rs:352`): on Windows it falls back to logical cores; results do not
+  change (1 against 6 threads), only the default thread count. Documented, not ported.
+- Code signing, an installer, Windows on ARM, macOS.
+- Distribution kernels (CachyOS's kernels, Mint's HWE kernel), NVIDIA's proprietary driver and bare-metal installs: a distrobox
+  shares the host's kernel and GPU (D9.6). Building from source on the other distributions (the setup, asset and test scripts):
+  only the release is checked. Distribution packages (AUR, Flatpak, `.deb`, `.rpm`) and store listings: releases are a tarball
+  and an AppImage on GitHub only (D9.8). Signing the release files (beyond `SHA256SUMS`) and AppImage self-update.
+
+## Design: parity after the switch
+
+The 22 fixture files under `tests/fixtures/parity/` (the portability review counts 23 `ParityFixture` users; T04 recounts)
+fall into four classes:
+
+| Class | Files | Linux | Windows |
+|---|---|---|---|
+| Exact everywhere already (no transcendental on the path) | `contact_field`, `sweep_cells`, `damage_rules_parity`, `bolt_sync`, `hit_broad_phase`, `hit_scale` | bit-exact, unchanged | bit-exact (`hit_scale`, `bolt_sync` rest on engine arithmetic under `/fp:strict`: T10 confirms) |
+| Pure native, exact with `libm` | `pilot_kernels` | re-recorded (T04) | bit-exact |
+| Native path exact, inputs built with engine trig | `capital_helm_parity`, `ram_sweep_cull`, `body_registry` | stored or trig-free inputs (T05) | bit-exact (`body_registry` makes a Jolt round trip: T10 confirms) |
+| Jolt, GDScript gameplay or engine trig in the run | `bolt_rows`, `core_state`, `driver_step`, `row_commands`, `sim_core`, `turret_kernel`, `beam_landing_parity`, `brain_tolerance`, `flight_parity_fight`, `pilot_kernels_in_play`, `targeting_on_read`, `weapon_rows_battle` | bit-exact against the recording | Windows mode (T05): no recording read; 1 against 6 threads and threaded against delayed live in one run, two runs equal, the existing tolerances (hits within 10 to 20 %, behaviour mix within 5 points) and the structural counts |
+
+Digests stay comparable across platforms once the bits are: `JSON.stringify(..., full_precision)` formats with Godot's own
+`grisu2::to_chars`, and native digests are FNV-1a over `to_bits`. One switch decides the mode (`ParityFixture`, by
+`OS.get_name()`); on Linux it can never take the Windows mode (a test holds that).
+
+## Acceptance criteria
+
+| # | Criterion | Kind | Done |
+|---|---|---|---|
+| AC1 | Windows CI per push: Python, Rust (with `maths_golden`), import, the fast GUT files, the Windows export and its smoke, all green on `m9` | A | |
+| AC2 | Windows full run: the whole GUT suite with `GUT_SLOW=1` green once on the runner (manual trigger), its duration recorded | A | |
+| AC3 | Release zip: the Windows export as a zip folder (game `.exe`, console `.exe`, `.pck`, `scs_native.dll`, icon and version info, no VC++ redistributable needed) runs the tutorial's opening headless on the runner, exit 0, no `ERROR:` line | A | |
+| AC4 | Linux unchanged: the Linux CI jobs green, the Linux release built and smoked as at M8, its preset unchanged | A | |
+| AC5 | Parity per Q1: the native maths never reach the C runtime (a guard test); `maths_golden` equal on Linux and Windows; the cross-platform classes bit-exact on both; the Linux-only class bit-exact on Linux and green in its Windows mode; the six live comparisons within their ULP tolerance | A | |
+| AC6 | Cost of `libm`: `battle` 500 and 1 000 on the reference machine within 2 % (or the run-to-run noise) of the same commit without it; M4's line (median at most 8.0 ms, p99 at most 12.0 ms at 500; 7.42 ms and 9.22 ms after M4-T44) quoted beside the numbers | A | |
+| AC7 | Renderer: `state render` names the driver (`vulkan` or `d3d12`) and the log warns when the fallback is in use (tests); Vulkan in use on the RTX 3060 PC | A | |
+| AC8 | Docs: `CLAUDE.md`, `docs/architecture.md`, `docs/research-notes.md`, `docs/playtest.md` "M9 acceptance checklist", `docs/third-party.md`, `info.md` and the roadmap row as built | A | |
+| AC9 | (H) On the RTX 3060 PC from the release zip: the tutorial start to finish with the gamepad and again with the keyboard; Vulkan in use; settings persist in `%APPDATA%`; no error in the log; fps noted | H | |
+| AC10 | Distroboxes: `scripts/distrobox_setup.sh` creates `scs-arch`, `scs-cachyos` and `scs-mint` from digest-pinned images, does nothing for a box that exists, and removes them again; the digests, glibc and Mesa versions in `docs/research-notes.md` | A | |
+| AC11 | The Linux release in each box: `release_smoke.sh` exit 0 with no `ERROR:` line; a windowed run under Wayland and one under X11 (XWayland), each with `state render` showing `forward_plus` and `vulkan` on the RX 6950 XT and a screenshot; the release's glibc floor (the highest `GLIBC_` version its binaries need) at or below Mint's | A | |
+| AC12 | (H) In each box: the tutorial's opening with the gamepad, sound heard, a changed setting kept after a restart | H | |
+| AC13 | Under Proton on the Linux machine (D9.7): CI's `windows-release` zip passes the headless smoke (exit 0, no `ERROR:` line), opens a Vulkan window and a D3D12 window, each with `state render` naming its driver and a screenshot, `state joypads` sees the pad, and `user://` lands in the prefix's `%APPDATA%`; the Proton build and the run id in `docs/research-notes.md` | A | |
+| AC14 | Release workflow: a pushed tag `v<version>` (equal to `application/config/version`, or the run fails) builds the Linux tarball and the Windows zip, smokes both, and attaches them with `SHA256SUMS` to a draft GitHub Release; each file under 2 GB; a normal push does not run it | A | |
+| AC15 | The AppImage on that release: runs from a `chmod +x` download with no `libfuse2` installed, passes the release smoke (exit 0, no `ERROR:` line) and a windowed Wayland run with `state render` (`forward_plus`, `vulkan`) and the pad in each distrobox and on the host, and writes nothing beside itself | A | |
+| AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
+
+## Verified fine
+
+The planning review found nothing to port here (details and evidence in `docs/research/m9-windows-review.md` §6; the parity
+study behind Q1 is `docs/research/m9-parity-libm.md`):
+
+- No per-OS branches in `src/`; `res://` and `user://` paths use `path_join` or `/`, and timestamps in file names strip `:`.
+- No `res://` path whose case differs from the file on disk, no names differing only by case, no names illegal on Windows, no
+  symlinks; the longest path is 59 characters.
+- No CRLF files, and `.gitattributes` forces LF; the console tokenizer, the joypad mappings, JSON loading and `run_tests.sh`'s
+  shard paths already tolerate `\r`.
+- The native core has no `cfg(unix)`, `libc`, `std::os`, SIMD, `asm` or `build.rs`; threads are rayon and `std::thread`; the
+  sysfs and `/proc` reads fall back quietly (the VRAM overlay shows "total unknown").
+- 1 vs 6 threads and threaded vs delayed hold nothing platform-specific (no float reductions across threads; default-hasher maps
+  are lookups only).
+- Keyboard bindings use physical keys; `display_server/driver.linuxbsd` only affects Linux; `addons/scs_export` and the GLSL
+  compute shaders are platform-neutral.
+- Wall-clock limits in tests are reported on CI, not asserted, so a slower Windows runner does not fail them.
+
+## Risks and open checks
+
+Only a Windows machine settles these; T10 (confirm on the runner) or T12 (the play-test) records each answer.
+
+- **CRLF in Godot's redirected output** on Windows, which every `expect_line` (`grep -qxF`) and the parse in
+  `test_flight_parity_fight.gd:47` depend on (T06 strips `\r` either way).
+- **A PE file without `.exe` under Git Bash** (`.tools/godot/godot`); T02 installs `godot.exe` so it does not matter.
+- **`timeout` and the console wrapper:** killing the wrapper may leave the game running (`release_smoke.sh:14`).
+- **The pad under SDL3 on Windows:** name, GUID vendor bytes, trigger rest values, the guide button (`PadLayout.detect`).
+- **Vulkan or D3D12 on the RTX 3060**, and whether the D3D12 fallback needs files in the zip (the Agility SDK) to work at all.
+- **GUT duration on the runner** (about 75 runner-minutes on Linux in six shards; Windows is usually slower: Defender, NTFS,
+  process start) and the import of several GB of assets.
+- **Engine arithmetic equality** for `hit_scale`, `bolt_sync` and `body_registry` (Godot builds with `/fp:strict` and
+  `-ffp-contract=off`, `platform/windows/detect.py:408,739`, so they should match; unproven).
+- **gdext 0.5.5 on MSVC** and the DLL's load in the editor and the export; a 5 s hang at quit from `Threads::drop`
+  (`native/src/threads.rs:130-158`) would show in the smoke.
+- **Nightly runs use `main`'s workflow and code:** GitHub schedules run on the default branch, so until M9 merges the full run on
+  `m9` is the manual trigger.
+- **M10 after M9:** new kernels on `m10` written with std trig will fail T04's guard once `m10` takes M9 from `main`, and fixtures
+  re-recorded on `m10` collide with T04's re-record; `m10` resolves both when it merges `main` after M9.
+- **The glibc floor on Mint:** `libscs_native.so` built on Bazzite (glibc 2.44) may need symbols newer than Mint's glibc (2.39 on
+  Mint 22, Ubuntu 24.04); the game then refuses the library at start. Godot's own templates are built against an old glibc. If
+  T15 finds the floor too high, a new task builds the release's native library against the oldest box's glibc (inside the Mint
+  box, or with `cargo-zigbuild`); the dev build stays on the host.
+- **The images:** CachyOS publishes `x86-64` and `x86-64-v3` images, and Mint's come from the `linuxmintd` account on Docker Hub;
+  T14 confirms each works under distrobox 1.8 and records the choice.
+- **X11 on Mint:** Mint's default Cinnamon session is X11 and the host runs Wayland, so the X11 run goes through XWayland, close
+  to a native X server but not the same. `project.godot` asks for the Wayland driver, so the X11 run is the fallback path.
+- **The plan's counts were taken on `af5492c9` (M10):** T04's call-site list and the Design table name M10-only files
+  (`capital_helm_parity`, `beam_landing_parity`, the capital, beam and mine kernels). T04 and T05 recount them on `main` first.
+
+## Play-test results
+
+None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
+
+## Working rules for M9
+
+- **Order.** The table's order is the priority. T01 to T08 are built and verified on Linux (Linux green, the Windows paths
+  written and read through); what only Windows can prove is T10's to confirm, and a Windows failure found there is fixed in T10
+  (or a new task added to the table), not by reopening an earlier row. T09 may start once T03 lands, so a first build-only run
+  gives early feedback.
+- **Windows needs a push (D9.3).** A task that needs the runner says so and stops for the maintainer to push `m9` or authorise a
+  push. Doc-only commits skip CI (`ci.yml:9-14`).
+- **Linux does not change (D9.4).** Every Linux script keeps its output and exit codes; a per-OS branch is one helper, tested on
+  Linux.
+- **Native changes** keep the parity recordings green on Linux; T04's re-record is the only one, with its README section. No
+  GDScript fallback, no switch back to the C runtime's maths.
+- **Merges (Q7, revised).** `m9` is based on `main`; no `m10` merges. M9 merges to `main` once accepted.
+- **Distroboxes (T14, T15)** run on the maintainer's Linux machine only. Godot in a box is locked from the host:
+  `SCS_LOCK_LABEL=M9-T15 scripts/godot_lock.sh read --gpu distrobox enter scs-arch -- ...`. Screenshots go to
+  `references/screenshots/M9-T15 distros/`, logs to `reports/distro/`. A box is never removed or recreated without asking.
+- **Models.** Sonnet for mechanical script and doc work; Opus for the `libm` and parity work (T04, T05), the CI job and the
+  Windows diagnosis. High effort, never max.
+- **One working copy** on branch `m9` in its worktree (`/media/bonnet/Code/space-combat-sim-m9`), no task branches; locks as
+  `CLAUDE.md` and `scripts/godot_lock.sh` say, with `SCS_LOCK_LABEL=<task id>`.
+- **Tests.** Each task runs the files it touched and its new tests; the standard suite runs on Linux once, in T13, and the full
+  Windows run once, in T10.
+- **Done notes** stay under ten lines; what a task learned about Windows goes into `docs/research-notes.md`.
+
+## Task breakdown (ordered)
+
+| Task | Title | Depends on | Model | Verified on | Done when | Status |
+|---|---|---|---|---|---|---|
+| T01 | Repo plumbing: the `.gdextension`'s Windows entries, `.gitignore`, one per-OS library-name helper, reserved Windows names refused as profile names | - | Sonnet | Linux | Linux green; no `libscs_native.so` literal outside the helper and its tests | in progress |
+| T02 | Godot editor and export templates on Windows: the win64 editor pinned by SHA-256, the Windows templates kept, self-contained mode for exports | - | Sonnet | Linux (Windows in T09) | Linux release byte-identical in layout; hashes in `docs/research-notes.md` | in progress |
+| T03 | The native DLL with MSVC: `+crt-static`, `build_native.sh` and `lib_tests.sh` on Windows, cargo tests | T01 | Sonnet | Linux (Windows in T09) | Linux build unchanged; the Windows path written per Q2 | in progress |
+| T04 | `libm` in the native kernels, on Linux: the dependency, the call sites, the guard, `maths_golden`, the ULP tolerances, the re-record, the benchmark (Q1) | - | Opus | Linux | Suite green twice; AC6 numbers; README section | in progress |
+| T05 | Windows mode for the mixed parity tests: the 3 fixable files, the 12 Linux-exact ones, the Jolt finding (Q1, D9.5) | T04 | Opus | Linux (Windows in T10) | Linux bit-exact as before; the Windows mode runs on Linux by a test switch and passes | in progress |
+| T06 | The scripts under Git Bash: no `flock`, Python's name and venv, CRLF, the settings path, the `fork` test, the smoke's kill | T01 | Sonnet | Linux (Windows in T09) | Linux output and exit codes unchanged | in progress |
+| T07 | Windows export preset and release zip: "Windows release" preset, `build_release.sh` Windows mode, the icon and version info, `release_smoke.sh` on Windows (Q3) | T02, T03, T06 | Sonnet | Linux (Windows in T09) | Linux preset unchanged; the Windows preset reviewed against Godot 4.7.2's options | in progress |
+| T08 | Renderer driver reporting: `state render` names the driver, the log warns on the D3D12 fallback, the setting explicit (Q5) | - | Sonnet | Linux | Tests green; `info.md` current | in progress |
+| T09 | Windows CI job: `shell: bash`, assets as an artifact, the MSVC build, the per-push subset and the full-run triggers, the zip as an artifact (Q4, D9.1) | T01 to T03, T06, T07 | Opus | Windows runner | AC1 green on a pushed `m9`; Linux jobs untouched | in progress |
+| T10 | Confirm on the Windows runner: `maths_golden`, the exact classes, the Windows mode, the full GUT run once | T04, T05, T09 | Opus | Windows runner | AC2, AC3, AC5; the open checks answered in `docs/research-notes.md` | in progress |
+| T11 | Docs: `CLAUDE.md`, architecture, research notes, the playtest checklist, third-party, `info.md` | T10 | Sonnet | - | AC8 except the roadmap row | not started |
+| T12 | (H) Play-test on the RTX 3060 PC: the tutorial with the gamepad and the keyboard (Q6) | T10, T11 | maintainer | RTX 3060 PC | AC9 | not started |
+| T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | in progress |
+| T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | in progress |
+| T16 | The Windows release under Proton on the Linux machine: `scripts/proton_smoke.sh`, CI's zip, the headless smoke, a Vulkan and a D3D12 window, the pad; optionally the parity files in their Windows mode under the win64 editor (D9.7) | T09 (T05 for the optional part) | Sonnet | maintainer's Linux machine | AC13 | in progress |
+| T17 | GitHub Releases from a tag: `release.yml`, the version check, the Linux tarball and the Windows zip built and smoked, `SHA256SUMS`, a draft release; "Making a release" in `docs/playtest.md` (D9.8) | T07, T09 | Sonnet | Linux and Windows runners | AC14 | in progress |
+| T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | not started |
+| T19 | Keep both platforms green after M9: the "Platforms" rules in `CLAUDE.md`, the cross-platform section in the architecture, the milestone template's Platforms criterion and close-out runs, and M10's "adopt M9" task | T10 | Opus | - | AC16 | not started |
+| T20 | Merge `main` into `m9` (M10's work in progress, 459 commits) and adopt it: the conflicts, M10's kernels on `libm`, M10's parity files classed with a Windows mode, one re-record, assets and native library rebuilt (maintainer, 2026-12-05) | - | Opus | Linux | Merge committed; the guard and `maths_golden` green; every parity file green in both modes; pushed and both CI builds green | in progress |
+| T21 | Retest everything on the merged base: each earlier task's "Done when" (T01 to T09, T15, T16), the standard suite twice, AC6, the release and its glibc floor, the distroboxes, Proton, the parked T17 work restored | T20 | Opus | Linux and Windows runners | Every earlier result repeated on `m9` after T20, recorded in a table in the T21 section | in progress |
+| T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
+
+### M9-T01 Repo plumbing
+
+- **`bin/scs_native.gdextension:9-10`** lists only `linux.*.x86_64`: add `windows.debug.x86_64` and `windows.release.x86_64` =
+  `res://bin/scs_native.dll` (cargo names the DLL without a `lib` prefix). Without them no `Scs*` class registers on Windows and
+  `NativeLib.refusal` stops the game.
+- **`.gitignore:19`** ignores `/bin/*.so` only: add `/bin/*.dll` and `/bin/*.pdb`.
+- **One library-name helper** for the scripts (for example `native_lib_name` in `scripts/lib_tests.sh`, `scs_native.dll` under
+  `uname -s` `MINGW*`/`MSYS*`, else `libscs_native.so`), used by `scripts/build_native.sh:12,41`, `scripts/lib_tests.sh:46`,
+  `scripts/build_release.sh:38` and `scripts/scratch_project.sh:63,76,89`. In GDScript the refusal (`src/perf/native_lib.gd:34`)
+  names the file per `OS.get_name()`; `tests/unit/test_native_required.gd:22` asserts on that name.
+- **Reserved names:** `ControlProfile.is_valid_name` (`src/input/control_profile.gd:78`) refuses `con`, `nul`, `aux`, `prn`,
+  `com1` to `com9` and `lpt1` to `lpt9` on every OS (`controls save con` would write a device on Windows); a unit test.
+- **Done when:** Linux green; no `libscs_native.so` literal left outside the helper, the refusal and their tests.
+
+### M9-T02 Godot editor and templates on Windows
+
+- **`scripts/setup_godot.sh:7,9,14,26,40`** pins only `Godot_v4.7.2-stable_linux.x86_64.zip`. On Windows it fetches
+  `Godot_v4.7.2-stable_win64.exe.zip`, checks its SHA-256 (taken once and written into the script and
+  `docs/research-notes.md`), and copies `Godot_v4.7.2-stable_win64_console.exe` to `.tools/godot/godot.exe` (no symlink, so Git
+  Bash never runs a PE file without `.exe`). `GODOT` in `scripts/lib_tests.sh:5` and `build_release.sh` defaults per OS.
+- **`scripts/setup_export_templates.sh:33`** keeps only the Linux templates: on Windows `KEEP` holds
+  `windows_release_x86_64.exe`, `windows_debug_x86_64.exe` and their `_console.exe` wrappers. The same `.tpz` and its SHA-512
+  cover them; no new archive hash.
+- **`scripts/build_release.sh:24-27`** finds templates through `XDG_DATA_HOME`, which Godot ignores on Windows, and links them
+  with `ln -sf`. Both OSes move to Godot's self-contained mode (`._sc_` beside the editor, templates under
+  `editor_data/export_templates/4.7.2.stable/`, copied, not linked); the Linux export's output must not change.
+- **Done when:** the Linux release builds and smokes as before; the Windows editor hash and template names in
+  `docs/research-notes.md`. The Windows half runs in T09.
+
+### M9-T03 The native DLL with MSVC
+
+- **`native/.cargo/config.toml`** (new): `[target.x86_64-pc-windows-msvc] rustflags = ["-C", "target-feature=+crt-static"]`, so
+  the DLL does not need `vcruntime140.dll`. Target-specific, so the Linux build's flags do not change. `rust-toolchain.toml` needs
+  no `targets` entry (the runner builds natively).
+- **`scripts/build_native.sh:41-46`:** cargo writes `release/scs_native.dll`; the `cp` then `mv -f` swap fails on Windows while
+  any Godot has the DLL loaded (Windows locks mapped DLLs). On Windows the script checks for that and fails with a message naming
+  the running Godot, instead of a half-written swap.
+- **`scripts/lib_tests.sh`** runs `cargo test --release --lib` (`:82`) on Windows as on Linux; the Rust tests use no file system or
+  Unix API (the review checked).
+- **Done when:** the Linux build and its Rust tests unchanged; the Windows path written; T09's first run builds the DLL and
+  `dumpbin /dependents` (or an equivalent) shows no VC++ runtime DLL.
+
+### M9-T04 `libm` in the native kernels (Linux)
+
+- **Dependency:** `libm = "=0.2.16"` in `native/Cargo.toml`, default features (no `unstable-intrinsics`, no
+  `force-soft-floats`); `docs/third-party.md` row `| libm | 0.2.16 | MIT | Linked: the native kernels' transcendental maths, the
+  same bits on every platform |`.
+- **Call sites:** 97 calls on 82 production lines in 21 files (`v3.rs:184,188`, `kernels.rs:1259,1335`, `brain_maths.rs`,
+  `brain_behaviours.rs`, the turret, intercept, grid, capital, beam, mine, tier, surface, ephemeris and radar kernels) become
+  fully qualified `libm::` calls with no `use` line, so the engine-free guard's allow-lists do not change. Mind the six f32 sites
+  (`libm::cosf`, `sinf`, `atan2f`: `v3.rs:184,188`, `weapon_kernels.rs:400,441,445`, `capital_brain/attitude.rs:143`) and
+  `y.atan2(x)` becoming `libm::atan2(y, x)`. This also removes the build host's libm from LLVM's constant folding
+  (`radar_kernel.rs:67-68`, `brain_behaviours.rs:2379,2566,3805,4050`).
+- **Guard:** `test_the_native_maths_never_reach_the_c_runtime` beside `test_the_kernels_hold_no_engine_type` in
+  `tests/unit/test_sim_core.gd`: every `res://native/src/**/*.rs` except `tests.rs` and `*/tests.rs`, comment lines skipped,
+  refuses the std transcendental methods and their `f32::`/`f64::` path forms, `.mul_add(`, and the trig builtins of gdext and
+  glam (`from_euler(`, `from_axis_angle(`, `.angle_to(`, `.signed_angle_to(`, `.slerp(`, `.rotated(`, `Quaternion`,
+  `.get_euler(`). The free `v3::rotated(` passes. glam's `libm` feature is not needed while the guard holds.
+- **`maths_golden`:** a cargo test with about 1 000 seeded inputs per function used, plus the constants the kernels pass,
+  FNV-hashing the result bits against hashes recorded on Linux.
+- **The six live comparisons** (`tests/unit/test_flight_step.gd`, its `TOLERATED`/`REL_TOL` hooks at `:15-17`;
+  `tests/integration/test_flight_batch.gd:146-147`; `tests/unit/test_brain_parity.gd:145,327`;
+  `tests/unit/test_brain_think_parity.gd`; `tests/unit/test_turret_kernel.gd:64-69`) get a tolerance in ULP on the fields
+  downstream of a transcendental, measured and written in the test; everything else stays exact. A comparison that integrates
+  over many ticks is compared per step from the same state rather than loosened, and the Done notes say so.
+- **Re-record:** run the suite once and list the parity failures; add `ParityFixture.rerecorded` hooks where a moved entry is read
+  with `stored` only (`test_pilot_kernels` 3, `test_pilot_kernels_in_play` 2, `test_sim_core`'s `flight_step_from_the_server`,
+  `test_core_state` 2, `test_targeting_on_read` if it moves); re-record with `tests/fixtures/parity/README.md`'s command, its
+  list extended; run the suite twice; a README section "M9-T04 re-recorded" with old and new counts, and the entries whose
+  GDScript provenance ends (`pilot_kernels`, `capital_helm`, `beam_landing`, `pilot_kernels_in_play`, `core_state`'s old paths,
+  `sim_core.flight_step_from_the_server`): native self-recordings from here on.
+- **Docs:** architecture §17.9 (`docs/architecture.md:2464`) and the brains section say both paths call "the host's libm";
+  restate them.
+- **Benchmark (AC6):** `scripts/bench.sh` for `battle` 500 and 1 000 on the reference machine, on this commit with and without the
+  switch (the M10 work on `m9` has moved the numbers since M4-T44's 7.42 ms and 9.22 ms, so those are quoted, not compared).
+  The study's estimate is at most 0.15 ms a tick at 500.
+- **Done when:** the guard and `maths_golden` green; the suite green twice on Linux; AC6's numbers in the Done notes.
+- **Done (2026-12-05, in progress until the maintainer's OK):** `libm =0.2.16`; 80 `libm::` calls on 68 lines in 13 files (m9 has no
+  `capital_brain`; the spec's 97 counted M10 files), `powi` too. Guard and `maths_golden` (15 functions) green. ULP tolerances,
+  measured worst in brackets: flight step pod yaw 2 (1), flight batch 2 (0), brain face 4 (3), manoeuvres 4 (0), thinks 4 (0),
+  turret turn and angle 2 (1); the flight step and batch now step each sample from the same assist state instead of loosening.
+  Re-recorded `brain_tolerance`, `pilot_kernels`, `turret_kernel` only (README "M9-T04 re-recorded"). AC6, `battle` 3 seeds,
+  same commit without and with `libm`: 500 6.28 → 6.36 ms, 1 000 7.05 → 7.14 ms (+1.3 %; M4-T44: 7.42 and 9.22 ms). The
+  library imports no libm symbol; highest `GLIBC_2.34` (was 2.43 through `atan2f`): Mint's 2.39 loads it, and the Arch,
+  CachyOS and Mint smokes and windowed runs passed with it. Suite green twice (4 shards each; a serial first try hit the 2 h
+  background limit at GUT file 175, no failures): Python 1270, Rust 269, GUT 4853 with 0 failing (38 pending), smokes passed.
+
+### M9-T05 Windows mode for the mixed parity tests
+
+- **The switch:** `ParityFixture` answers whether this platform reads the recordings bit for bit (`OS.get_name() == "Linux"`); an
+  environment variable forces the Windows mode so it is exercised on Linux; a test holds that Linux without it is exact.
+- **The 3 fixable files:** `test_capital_helm_parity` (`Basis(axis.normalized(), angle)` at `:67`, `Basis.from_euler` at `:110`),
+  `test_ram_sweep_cull` (`Basis.from_euler` at `:17,85,87`) and `test_body_registry` (`Basis.from_euler` at `:34`). Stored
+  inputs (the Linux-built bases written into the fixture) keep the recorded outputs and their provenance; trig-free inputs (rng
+  quaternions, `Basis(Quaternion)`) where the recording is native anyway. Whichever is chosen, no output re-record beyond T04's.
+- **The 12 Linux-exact files** (Design table): in the Windows mode each compares what it can live in one run (1 against 6
+  threads, threaded against delayed, two equal runs) and keeps its existing tolerances and counts, never the Linux digest.
+  `test_weapon_rows_battle` already has a 10 % tolerance and may need nothing. Slow files stay slow (`GUT_SLOW`).
+- **Docs:** the classes in `tests/fixtures/parity/README.md`; D9.5 in `docs/research-notes.md`.
+- **Done when:** Linux bit-exact as before; every file passes its Windows mode on Linux when forced.
+- **Done (2026-12-05, in progress until the maintainer's OK):** `ParityFixture.exact()` (Linux unless `SCS_PARITY_WINDOWS_MODE=1`;
+  recording refuses off it). `m9` has 20 `ParityFixture` test files (no `capital_helm_parity`, `beam_landing_parity`,
+  `damage_rules_parity`): exact everywhere 6 (`targeting_on_read` joins them: stepped by hand, no Jolt step), `libm` 1, turned
+  inputs made portable 2 (`ram_sweep_cull`, `body_registry`, plus `sim_core`'s crowds), Windows mode 8, mixed per case 3
+  (`sim_core`, `mine_kernel`, `pilot_kernels_in_play`); classes in the parity README. Stored inputs: glibc's `sinf`/`cosf` are an
+  ULP off the rounded 64-bit value for 1.3 % of angles, so `PortableBasis` stores those (2 228 angles, `engine_trig.json`, 83 KB);
+  no output re-recorded. Windows mode: battles again on 6 threads, other runs a second time, the Q16 fights threaded against
+  delayed live, all bit for bit; tolerances and counts kept. All 20 files pass in both modes (`GUT_SLOW=1`).
+
+### M9-T06 The scripts under Git Bash
+
+- **Locks:** `scripts/godot_lock.sh` needs `flock`, `/proc` and `lslocks` (`:15,115,160`); the Windows CI job sets
+  `SCS_NO_LOCK=1`, and the wrapper falls back to no lock when `flock` is missing.
+- **Python:** `scripts/lib_tests.sh:34-38` and `scripts/gen_assets.sh` look for `.venv/bin/python` then `python3`; one helper
+  tries `.venv/Scripts/python.exe`, `.venv/bin/python`, `python3`, `python`.
+- **CRLF:** strip `\r` in `run_logged`, `console_run` and `main_run`'s logs (so `expect_line`, `lib_tests.sh:119`, keeps its
+  exact match), in every `mapfile` and `$(...)` over Python output in `scripts/run_tests.sh` and the CI shard steps (only
+  `test_paths`, `:53`, strips it today), and in `tests/integration/test_flight_parity_fight.gd:47` (`strip_edges` before the
+  regex).
+- **Settings path:** `SETTINGS_CFG` (`lib_tests.sh:89`) is built from `XDG_DATA_HOME`; on Windows use
+  `${APPDATA}/Godot/app_userdata/space-combat-sim/settings.cfg`, or the smoke "`set` must not write settings.cfg" passes
+  vacuously.
+- **`fork`:** `tools/procgen/tests/test_parallel_build.py:65` skips its class unless `"fork"` is in
+  `multiprocessing.get_all_start_methods()`.
+- **Smoke:** `scripts/release_smoke.sh:14` kills the game process (`taskkill //F //IM space-combat-sim.exe`) after a timeout on
+  Windows, since `timeout` stops only the console wrapper.
+- **`performance_cores()`:** the logical-core fallback documented in `docs/architecture.md` §17 (no code).
+- **Done when:** Linux output and exit codes unchanged; the Windows paths run in T09.
+
+### M9-T07 Windows export preset and release zip
+
+- **Preset** `preset.1` "Windows release" in `export_presets.cfg`, `platform="Windows Desktop"`: the Linux preset's include and
+  exclude filters (with `reports/*`) plus `build/*`; `export_path="build/windows/space-combat-sim.exe"`; x86_64; `s3tc_bptc`;
+  `embed_pck=false`; `debug/export_console_wrapper=1` (gives `space-combat-sim.console.exe`); `codesign/enable=false`;
+  `application/modify_resources=true` with the icon and version info (product name, description, version from a new
+  `application/config/version`, GPL-3.0 copyright). **Check:** whether Godot 4.7.2 edits the PE resources itself or still needs
+  `rcedit` set in the editor settings; write the answer in `docs/research-notes.md`.
+- **Icon:** the repo has none. An original icon generated by code (a `tools/procgen` item writing a multi-size `.ico` and a
+  `.png`), no franchise logo; the maintainer sees it before it ships.
+- **`scripts/build_release.sh`, Windows mode:** templates via T02's self-contained mode, `--export-release "Windows release"`,
+  checks the four files, writes `build/windows/space-combat-sim-<version>-windows-x86_64.zip`; the Linux mode unchanged.
+- **Smoke:** `scripts/release_smoke.sh build/windows/space-combat-sim.console.exe`: the tutorial's opening, exit 0, no `ERROR:`.
+- **Check:** what the D3D12 fallback (Q5) needs in the zip, if anything; ship it only if the fallback cannot work without it.
+- **Done when:** the Linux preset and release unchanged; the Windows preset complete; the zip and smoke run in T09.
+
+### M9-T08 Renderer driver reporting
+
+- **`src/rendering/render_status.gd:25-28`** reports only the rendering method: add `render.driver`
+  (`RenderingServer.get_current_rendering_driver_name()`) to the whitelisted provider, with its doc string.
+- **The log:** at start, one line naming the method and the driver, and a warning when the driver is not the one configured
+  (Vulkan configured, D3D12 in use). A pure function decides the warning, unit-tested.
+- **`project.godot`:** `rendering/rendering_device/driver.windows="vulkan"` and `rendering/rendering_device/fallback_to_d3d12=true`
+  written explicitly.
+- **Done when:** tests green on Linux (`render.driver = vulkan`); `info.md` current if `state render`'s listing changes.
+
+### M9-T09 Windows CI job
+
+- **Job** `windows` in `.github/workflows/ci.yml`, `runs-on: windows-2025` (pinned), `defaults: run: shell: bash`,
+  `SCS_NO_LOCK=1`, the MSVC toolchain, caches for the Godot editor, the templates and cargo keyed on `runner.os`.
+- **Assets (D9.1):** the `assets` job uploads `assets/generated/` as an artifact (from its cache on a hit) and the Windows job
+  downloads it; the asset cache key's `runner.os` becomes `Linux`. If the artifact's transfer costs too much, a fixed key with
+  `enableCrossOsArchive: true` on both sides is the fallback.
+- **Per push (Q4):** `tests/quick_python.txt`'s Python tests (the whole-asset builds need the Linux job's 12 GB budget and are
+  not run on Windows), `cargo test` with `maths_golden`, the import, `run_tests.sh --quick`'s GUT files, the Windows export and
+  its smoke; the zip uploaded as an artifact.
+- **Full run (Q4):** on `workflow_dispatch` and a nightly `schedule`, the GUT suite with `GUT_SLOW=1`, sharded like Linux.
+- **Linux jobs** unchanged but for the key literal and the artifact upload.
+- **Needs a push (D9.3).** **Done when:** AC1 on a pushed `m9`; one full run started.
+
+### M9-T10 Confirm on the Windows runner
+
+- `maths_golden` equal to Linux; the exact classes (Design) bit-exact; the 12 green in their Windows mode; the six live comparisons
+  within tolerance; the full GUT run green once (AC2) with its duration; the zip's smoke (AC3).
+- Answer each open check above that the runner can (CRLF, `.exe`, `timeout`, gdext on MSVC, the quit, `hit_scale`, `bolt_sync`,
+  `body_registry`, `JSON.stringify`'s text against Linux's) in `docs/research-notes.md`; what differed, and why.
+- A Windows failure is fixed here (or as a new task in the table), never by loosening a Linux check.
+- **Needs a push (D9.3).** **Done when:** AC2, AC3, AC5.
+- **Done (2026-12-06, in progress until the maintainer's OK):** evidence: the full run 47600699810 (`ced5a9af`) and the push runs
+  47599169247 and 47602795761. AC2: 5 710 GUT tests, 0 failing, 7 shards of 28 to 42 min (249 runner-minutes). AC3: the zip
+  smoke passed (exit 0, no `ERROR:`). AC5: `maths_golden` and 443 Rust tests green; the 10 exact files bit-exact against Linux's
+  recordings, the 13 Windows-mode files and the six live comparisons green, the guard green. Every open check the runner can
+  settle is answered in `docs/research-notes.md` ("The Windows runner's answers"); nothing differed. The wrapper's kill path is
+  left for T12.
+
+### M9-T11 Docs
+
+- **`CLAUDE.md`:** the platform line ("Linux x86_64 + Vulkan ... Windows ... not planned"), the Windows commands, the GPU-check
+  and `/tmp/x.png` examples marked Linux.
+- **`docs/architecture.md`:** D13 (`:44`, "Linux x86_64 + Vulkan is the only target"), §17.5 (the library name), §21.6 (the
+  release build), the baseline-x86-64 maths line, D9.1 to D9.5.
+- **`docs/research-notes.md`:** the Windows editor hash, the template names, the runner's answers (T10), D9.5.
+- **`docs/playtest.md`:** "M9 acceptance checklist" with a Windows section (the zip, `%APPDATA%`, `platform:Windows` lines in
+  `user://gamecontrollerdb.txt`, `user://` screenshot paths, the driver in `state render`) and a Linux distributions section (AC12:
+  entering each box, the release path inside it); the Linux-only tools marked.
+- **`CLAUDE.md`'s commands:** `scripts/distrobox_setup.sh` and `scripts/distro_smoke.sh`.
+- **`docs/third-party.md`:** `libm` (T04), the Windows templates (`:45` says Linux only). **`info.md`:** `state render`.
+- **Done when:** AC8 but the roadmap row (T13).
+
+### M9-T12 (H) Play-test on the RTX 3060 PC
+
+- **The maintainer**, from the release zip of a green run: the tutorial start to finish with the gamepad, then with the keyboard;
+  `state render` shows `forward_plus` and `vulkan`; a changed setting survives a restart (`%APPDATA%\Godot\app_userdata\
+  space-combat-sim\settings.cfg`); no `ERROR:` in the log; fps noted. Results labelled "RTX 3060 PC" in "Play-test results".
+- **Done when:** AC9.
+
+### M9-T13 Close-out
+
+- **Steps:** the standard suite on Linux once (AC4) and the Linux release built and smoked, also in the three boxes
+  (`distro_smoke.sh all`, AC11 on the merge candidate); the roadmap row as built; this file's
+  status line and every row; acceptance asked of the maintainer; then, per Q7 (revised), `m9` merges to `main`.
+- **Release (maintainer, 2026-12-05), the last step of M9:** `application/config/version` in `project.godot` goes from `0.9.0`
+  to `0.7.0` on `m9` before the merge (the release's version; it also sets the Windows `.exe`'s `FileVersion`, so
+  `docs/research-notes.md`'s `0.9.0.0` is updated with it). After the merge, tag `main` as `v0.7.0` and push the tag on the
+  maintainer's go-ahead; T17's workflow builds the draft release (tarball, AppImage, Windows zip, `SHA256SUMS`); check its files
+  (sizes, checksums, the AppImage and tarball run once on the host) and the maintainer publishes it.
+- **README (maintainer, 2026-12-05):** before the tag, `README.md` gains a short "Download and play" section for players, an
+  exception the maintainer granted for this step only (`README.md` is otherwise the maintainer's; the rest of it stays as it is): where the releases are; **Windows:** unzip,
+  run `space-combat-sim.exe`, the SmartScreen "More info, Run anyway" prompt (the build is unsigned); **Linux:** the AppImage
+  (`chmod +x`, run) or the tarball (unpack, run `space-combat-sim.x86_64`), glibc 2.34 or newer (Ubuntu 22.04, Mint 21, Debian 12
+  and later); a Vulkan GPU and driver on both; a gamepad or keyboard and mouse; where saves and settings live on each; how to
+  check `SHA256SUMS`. Brief, plain words for a typical player, no developer detail; the maintainer reviews the text before the
+  tag.
+- **Done when:** AC4; the maintainer accepts; the README section is in; the `v0.7.0` release is published.
+
+### M9-T14 Distroboxes for Arch, CachyOS and Linux Mint
+
+- **Script** `scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]`: makes `scs-arch`, `scs-cachyos` and
+  `scs-mint` with `distrobox create --image <image>@sha256:<digest> --home ~/.local/share/scs-distrobox/<box> --yes`. `create`
+  leaves an existing box alone; `remove` asks unless given `--yes`. Linux only; it refuses with a message when `distrobox` or
+  `podman` is missing.
+- **Images:** `docker.io/library/archlinux`; CachyOS's own image on Docker Hub (`cachyos/cachyos`, or its `-v3` variant if the
+  host CPU supports x86-64-v3, as most CachyOS installs do); the current Linux Mint from `docker.io/linuxmintd` (22.x on Ubuntu
+  24.04, or newer if released). Digests taken once and written into the script and `docs/research-notes.md`, with each image's
+  glibc and Mesa versions.
+- **Packages:** only what the distribution's default desktop install carries for a game: Mesa's Vulkan driver for AMD and the
+  Vulkan loader, the X11 and Wayland client libraries, the PipeWire or PulseAudio client; plus `vulkan-tools` and `binutils`
+  (for `objdump`) as test tools. One list per box in the script, each package with a short reason.
+- **Checks:** in each box `vulkaninfo --summary` names the RX 6950 XT on RADV; the pad shows under `/dev/input`; `pactl info`
+  reaches the host's audio server.
+- **Done when:** AC10; the checks recorded in `docs/research-notes.md`.
+- **As built (done; the maintainer OK'd it 2026-12-05):** images are `archlinux`, `cachyos/cachyos-v3` (the CPU has avx2, bmi2,
+  fma and movbe) and `linuxmintd/mint22.3-amd64` (the Hub's `mint23` and `mint27` tags are pre-release), each pinned by its
+  manifest-list digest in the script. glibc is 2.44 on Arch and CachyOS, 2.39 on Mint; Mesa is 26.3.1, 26.3.1 and 25.2.8. In all
+  three `vulkaninfo --summary` names the RX 6950 XT on RADV, the Microsoft pad's `event-joystick` is under `/dev/input/by-id`,
+  and `pactl info` reaches the host's PipeWire. `create` also enters each new box once so its packages install and any failure
+  shows at once; `remove` deletes the container and its home (distrobox's `--rm-home` leaves the directory). Mint's image is the
+  Ubuntu 24.04 base, not the Cinnamon desktop, and its `vulkaninfo` also lists `llvmpipe`. Details in
+  `docs/research-notes.md`.
+
+### M9-T15 The Linux release on Arch, CachyOS and Linux Mint
+
+- **Build:** the Linux release from `scripts/build_release.sh` on the host, from a commit with T04's library. The boxes read
+  it from a read-only `--volume` mount, never from the shared checkout's `bin/`.
+- **Script** `scripts/distro_smoke.sh [arch|cachyos|mint|all]`, run on the host: per box, `release_smoke.sh` inside it; a
+  windowed run with `--display-driver wayland` and one with `--display-driver x11`, each with `--console-exec="wait 10; state
+  render; state joypads; screenshot ...; quit"`; output kept under `reports/distro/<box>/`. One Godot lock per run, taken on
+  the host.
+- **glibc floor:** `objdump -T` over the release's binaries (the game executable and `libscs_native.so`) for the highest
+  `GLIBC_` symbol version, against each box's `ldd --version`. Above Mint's, the run stops there and a new task joins the table
+  (Risks).
+- **Results:** a table in `docs/research-notes.md` (box, image digest, glibc, Mesa, driver, fps from `state render`, smoke
+  result, pad, findings), and the boxes in `docs/playtest.md`'s M9 checklist for AC12.
+- **Done when:** AC11; AC12 asked of the maintainer.
+- **As built (final run 2026-12-05; AC12 (H) open):** the release of `06e4d0df`, built in a `--staged` copy, passes
+  `scripts/distro_smoke.sh all` in Arch, CachyOS and Mint: headless smoke ok, Wayland and X11 (XWayland, vsync off) on
+  `forward_plus`, `vulkan`, RX 6950 XT, screenshots correct, audio stream on the host's PipeWire. The floor is 2.34 (Mint has
+  2.39), so T04 cleared the early run's Mint failure. The release is copied read-only by permissions, not a `--volume` mount
+  (that needs the boxes recreated). The pad (Switch Pro Controller) was seen in all three on the 01:13 run with T04's library;
+  the final run had it powered off and the session locked, so it was not re-seen. Table in `docs/research-notes.md`; AC12 is
+  asked in `docs/playtest.md`'s M9 checklist.
+
+### M9-T16 The Windows release under Proton on the Linux machine
+
+- **Script** `scripts/proton_smoke.sh [<run id>] [--keep-prefix]`, Linux only: downloads the `windows-release` artifact of a CI
+  run (default: the latest green run on `m9`) with `gh run download` into `reports/proton/<run id>/`, unzips it, and runs it with
+  `umu-run` under one Proton build pinned in the script (`PROTONPATH`), in its own prefix `reports/proton/prefix/` (`WINEPREFIX`),
+  so the maintainer's Steam prefixes are never touched. Refuses with a message when `umu-run` or `gh` is missing.
+- **Runs:** the console `.exe` headless with the tutorial smoke's checks (`release_smoke.sh`'s, reused, not copied); a windowed run
+  with `--rendering-driver vulkan` and one with `--rendering-driver d3d12`, each with `--console-exec="wait 10; state render; state
+  joypads; screenshot ...; quit"`; output under `reports/proton/<run id>/`, screenshots under
+  `references/screenshots/M9-T16 proton/`. Each run takes the host's Godot lock (`read --gpu` for the windows).
+- **Checks:** `state render` names `vulkan` and `d3d12` on the RX 6950 XT; the pad is seen; `user://` (settings, logs) is under
+  the prefix's `users/steamuser/AppData/Roaming/`; the quit leaves no `wine` process behind (the `Threads::drop` risk).
+- **Optional, after T05:** the win64 editor (T02's pinned build) under the same Proton runs the parity GUT files in their Windows
+  mode against a copy of the project with the Windows DLL from the zip. Its results are a hint for T10, never a gate.
+- **Docs:** a "Windows under Proton" section in `docs/research-notes.md` (Proton build, run id, results, what Proton cannot
+  prove: D9.7); the script in `info.md` only if it adds console commands (it should not).
+- **Done when:** AC13; the results in `docs/research-notes.md`.
+- **Done (2026-12-05; awaiting the maintainer's OK):** `scripts/proton_smoke.sh` passes on run 47533277271: headless smoke,
+  Vulkan and D3D12 windows on the RX 6950 XT, pad seen, `user://` in the prefix's `%APPDATA%`, no process left.
+- Pinned `GE-Proton11-7-x86_64`: on both Proton 10 builds D3D12 start-up segfaults in RADV, for an empty Godot Forward+
+  project too (vkd3d-proton 3.0 with the engine's SDFGI pipelines; details in "Windows under Proton").
+- The runs use the game exe by its `Z:` path: under Wine the console wrapper does not return after the game quits (noted by
+  the script, not failed).
+- Optional win64-editor parity run not done.
+
+### M9-T17 GitHub Releases from a tag
+
+- **Workflow** `.github/workflows/release.yml`, on `push: tags: ['v*']` only: the tag must equal `v` plus
+  `application/config/version` in `project.godot`, or the run fails before building. It reuses CI's steps (generated assets,
+  native build, Godot and templates, `build_release.sh`) rather than copying them where a reusable workflow or composite action
+  keeps one copy; `ci.yml`'s jobs and triggers do not change.
+- **Linux:** `build_release.sh` exports; the workflow packs `space-combat-sim-<version>-linux-x86_64.tar.gz` (the executable and
+  `libscs_native.so` in a folder of the same name) and runs `release_smoke.sh` on the unpacked copy. **Windows:** the zip
+  `build_release.sh` already makes (T07), smoked as in `ci.yml`. A packing helper in `scripts/` keeps the tarball's layout in one
+  place, so a local `build_release.sh` run can make the same tarball.
+- **Release:** `SHA256SUMS` over the files, then a **draft** release named for the tag with the files attached (`gh release
+  create --draft`, the workflow's `GITHUB_TOKEN` with `contents: write`); the maintainer reviews and publishes it. A file at or
+  over 2 GB fails the run with its size.
+- **Docs:** "Making a release" in `docs/playtest.md` (bump the version, tag, push the tag, check the draft, publish); the
+  workflow in `docs/research-notes.md` with the measured sizes. The first real release is the maintainer's call (after T10).
+- **Testing:** the version check and the packing helper get tests that run on Linux; the workflow itself is proven once with a
+  throwaway tag on the maintainer's go-ahead (its draft deleted after), since tags need a push.
+- **Done when:** AC14.
+- **Progress (2026-12-05, in progress until the throwaway tag and the maintainer's OK):** the parked work restored onto the
+  merged base (no conflicts; `release.yml` gained `ci.yml`'s `PROCGEN_MEM_MB` and 90-minute assets limit). Four composite
+  actions shared by both workflows; `check_release_tag.sh`, `check_glibc_floor.sh`, `pack_linux_release.sh`,
+  `release_checksums.sh` with `lib_release.sh`, 17 tests. Local tarball 465 MB, its unpacked copy smoked; "Making a release"
+  in `docs/playtest.md`, sizes in `docs/research-notes.md`. Waits on: the tag run (maintainer's go-ahead).
+
+### M9-T18 The Linux AppImage on the release
+
+- **Script** `scripts/build_appimage.sh <release dir> <out>`: an AppDir with the executable, `libscs_native.so`, an `AppRun`,
+  `space-combat-sim.desktop` and the icon; `appimagetool` (pinned by version and SHA-256 under `.tools/`, recorded in
+  `docs/third-party.md`) with the static type-2 runtime; output `space-combat-sim-<version>-x86_64.AppImage`. Bundles no system
+  library (D9.8).
+- **Icon:** generated by `tools/procgen` (a new small asset, 256 px PNG at least), never a franchise logo; the same icon can serve
+  the Windows `.exe` later.
+- **Read-only:** the AppImage mounts read-only, so check the game writes nothing beside its executable (logs, settings,
+  screenshots all under `user://`); a write that fails there is fixed in the game.
+- **Release:** `release.yml` (T17) builds the AppImage from the Linux export and attaches it beside the tarball, included in
+  `SHA256SUMS`.
+- **Smoke:** `scripts/distro_smoke.sh` gains an AppImage mode (or a sibling script) that runs it in `scs-arch`, `scs-cachyos` and
+  `scs-mint` (Mint without `libfuse2`) and on the host: the release smoke and one windowed Wayland run with `state render`,
+  `state joypads` and a screenshot under `references/screenshots/M9-T18 appimage/`.
+- **Done when:** AC15; the results in `docs/research-notes.md`.
+
+### M9-T19 Keep both platforms green after M9
+
+- **Why (maintainer, 2026-12-05):** later milestones must not break Windows or the other Linux distributions; M10 starts right
+  after M9. Written after T10, so the rules carry what the Windows runner taught.
+- **`CLAUDE.md`, a short "Platforms" section** (rules, not a manual; each points to the architecture section): both CI builds
+  (Linux and Windows) green on every push; native maths only through `libm::` (the guard test); a new parity file gets its class
+  (`tests/fixtures/parity/README.md`) and is recorded on Linux only; game code reaches files through `user://` and the per-OS
+  helpers (library name, Python, settings path), never a Unix path; scripts CI runs on Windows work under Git Bash; a new native
+  dependency builds with MSVC and the static C runtime; the release's glibc floor stays at or below the limit
+  `check_glibc_floor.sh` enforces (T17); a Windows-only failure is fixed, never skipped on Windows.
+- **`docs/architecture.md`, a cross-platform section:** the parity classes and the Windows mode (T05), `libm` and the guard
+  (T04), the library naming and the `.gdextension` entries (T01), the Git Bash rules (T06), the release layouts (T07, T17, T18),
+  the distroboxes and Proton (T14 to T16), what each check proves and what it does not.
+- **Milestone template:** `CLAUDE.md`'s "Milestone documents" gains the rule that every new milestone file has a "Platforms"
+  acceptance criterion (Linux and Windows CI green; the Windows full run green once on the merge candidate) and that its
+  close-out runs the full Windows run (`workflow_dispatch`), `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` before
+  the merge to `main`.
+- **M10's "adopt M9" task:** written for `m10`'s milestone file (applied when `m10` next takes `main`, or by T13 if `m10`'s file
+  is reachable then): port M10's kernels to `libm::` (the guard lists them), re-record M10's moved fixtures once with a README
+  section, give M10's parity files their classes and Windows mode, and get both CI builds green before any other M10 work.
+  If `main`'s M10 work is merged into `m9` first, that work happens in M9 instead and this bullet records it as done.
+- **Done when:** AC16.
+
+### M9-T20 Merge `main` into `m9` and adopt M10's code
+
+- **Why (maintainer, 2026-12-05):** `main` took M10's work in progress on 2026-12-04 (`d776625b`), after `m9` was cut from
+  `02aeec99`. M9 must prove the code `main` ships, so `m9` takes `main` now, before T10.
+- **Merge:** `git merge origin/main` on `m9`, a merge commit (never a rebase or a rewrite). `git merge-tree` found 9 files in
+  conflict: `docs/architecture.md`, `docs/playtest.md`, `docs/roadmap.md`, `native/src/grid_kernels.rs`,
+  `tests/fixtures/parity/README.md`, `brain_tolerance.json`, `turret_kernel.json`, `tests/unit/test_mine_kernel.gd`,
+  `tools/procgen/assets/__init__.py`. Code conflicts keep both sides' intent; recordings in conflict are not hand-merged but
+  re-recorded below.
+- **`libm`:** every std transcendental in M10's native code (capital, beam, blast, mine, damage and the rest; 76 native files
+  changed since `02aeec99`) becomes a fully qualified `libm::` call until T04's guard passes; `maths_golden` covers any new function
+  or constant.
+- **Parity:** M10's parity files (`capital_helm`, `beam_landing`, `blast_landing`, `damage_rules`, and the ones both sides
+  changed) get T05's classes and Windows mode, with `PortableBasis` for engine-trig inputs; then one re-record of the moved
+  fixtures with a README section "M9-T20 re-recorded" (old and new counts, why each moved).
+- **Rebuild:** the native library, `scripts/gen_assets.sh` (the generators now match `main`'s), the import; focused tests on the
+  touched files in both modes.
+- **Push** on the maintainer's go-ahead; both CI builds green.
+- **Done when:** the merge committed; the guard and `maths_golden` green; every parity file green in both modes; both CI builds
+  green.
+- **Done (2026-12-05, in progress until pushed, CI green and the maintainer's OK):** merge `460d01a0` (9 conflicts: docs kept both
+  sides, `grid_kernels.rs` took `main`'s move of the battery code, `test_mine_kernel` deleted as on `main`, recordings `main`'s
+  until the re-record). `libm`: 35 calls on 29 lines in 11 M10 files; `maths_golden` 18 entries. `pd_share`'s `powi` became
+  `libm::pow` (`capital_far_fire.rs:442`), a last-bit change, pinned for exponents 1 to 16 in `maths_golden`'s `far_fire`. 23 parity
+  files: `damage_rules` exact, `capital_helm` portable (`PortableBasis.from_axis_angle`), `beam_landing` and `blast_landing` Windows
+  mode; all green in both modes. Re-recorded `brain_tolerance`, `turret_kernel` (last bits) and `weapon_rows_battle` (966 → 967, not
+  bit for bit run to run). Standard suite (4 shards; shards over the 40-minute limit finished in a second run): green but
+  `test_wing_gaps` seed 2 (1 loss where 2 are wanted, from M9-T04's `libm` in `v3::rotated`; seed 8 replaced it in T21).
+
+### M9-T21 Retest everything on the merged base
+
+- **Rule (maintainer, 2026-12-05):** no result from before T20 counts. Each is repeated on `m9` after T20, with assets built from
+  `m9`'s own generators, and recorded in a table here (task, check, before, after).
+- **Checks:** T14's box checks (`distrobox_setup.sh status`, `vulkaninfo`, the pad, `pactl`); T01 to T03 and T06 to T09 through CI (Linux and Windows) and their local checks; T04's guard, `maths_golden` and AC6
+  (`battle` 500 and 1 000, with and without `libm` on the same commit); T05's parity files in both modes; the standard suite twice
+  (sharded); T15's `distro_smoke.sh all` with the pad on; T16's `proton_smoke.sh` on the merged base's CI zip; the release's glibc
+  floor.
+- **The parked T17 work:** saved as `stash@{0}` ("M9-T17 WIP ...") and in `reports/tmp/m9-t17-wip/`; restored after T20, its
+  `ci.yml` edits merged with `main`'s (`PROCGEN_MEM_MB`), then T17 continues.
+- **Done when:** every row of the retest table passes, or its failure has a task.
+
+**Retest table** (filled as checks run; "before" is the pre-T20 result, "after" the merged base's):
+
+| Task | Check | Before (pre-T20) | After (merged base) |
+|---|---|---|---|
+| T04 | guard, `maths_golden` | green (15 functions) | green (18 entries, T20) |
+| T05 | parity files in both modes | 20 files green | 23 files green, 154/154 each mode (T20) |
+| T04 | standard suite (T20's run) | green twice | one failure: `test_wing_gaps` seed 2, 1 loss where 2 are wanted |
+| T21 | `test_wing_gaps` seed 2 | passed (4 lost) | chaos from M9-T04's `libm` `sinf`/`cosf` in `v3::rotated` (bisected to `v3.rs`, no semantic change); seed 8 replaced it (`70b410fc`): 4 lost by 91 s with and without `libm`; file 6/6 |
+| T21 | local sharded suite fits its limit | 40-minute shard limit (CI's) | `GUT_SHARD_TIMEOUT` override (`96012b04`), 0 refused; CI keeps 2400 s |
+| T21 | `test_rebase_in_play` rebase budget (asserts off CI only) | passed (500 µs) | medians at the edge on HEAD and `origin/main` alike (interleaved 502/488/496 against 500/493/501 µs), not `libm`; budget raised to 550 µs (maintainer) |
+| T21 | `scripts/distro_smoke.sh` | passed | passes, follow-up for T18/T19: line 22 hard-codes `libscs_native.so`; the AppImage work keeps both platforms green |
+| T04 | AC6, `battle` 500 and 1 000, with and without `libm` (2 alternated sweeps of 3 seeds; without = `origin/main`'s library, whose `native/` differs only by the `libm` calls) | 500 6.28 → 6.36 ms, 1 000 7.05 → 7.14 ms (+1.3 %) | 500 5.47 → 5.56 ms (+1.6 %), 1 000 6.75 → 6.88 ms (+1.9 %), medians of the run medians; worst p99 9.01 and 10.13 ms with `libm` (one run without it 12.08 ms, noise); M4: 8.0 / 12.0 ms, 7.42 / 9.22 ms after M4-T44 |
+| T14, T15 | `distro_smoke.sh all`, the release rebuilt on the merged base, pad on | passed, pad rows waiting | all three `RESULT: ok`; glibc Arch 2.44, CachyOS 2.44, Mint 2.39 against the floor 2.34; Wayland 60 fps, X11 523 / 570 / 505 fps; `joypads.count = 1` (Switch Pro Controller, mapping known) under Wayland and X11 in every box |
+| T16 | `proton_smoke.sh` on CI run 47599169247's zip (`ced5a9af`), GE-Proton11-7, pad on | passed | `RESULT: ok`: headless smoke ok; Vulkan and D3D12 windows 60 fps, `joypads.count = 1` (XInput Controller) in both; `user://` in the prefix's `AppData/Roaming`; no Wine process left after any run; the console wrapper printed and was killed after 60 s (a note, as before) |
+
+**`test_wing_gaps` seed survey (council round 1):** the wing's losses within 240 s (the fight stops at 4), at HEAD and with HEAD's
+code on `main`'s native library (no `libm`). 36 against 39 losses; 7 of 10 seeds alike, seeds 4 and 7 one apart each way, only
+seed 2 falls below the two the test wants (the swap above). No trend toward fewer losses with `libm`.
+
+| Seed | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| HEAD (`libm`) | 4 | 1 | 4 | 3 | 4 | 4 | 4 | 4 | 4 | 4 |
+| no `libm` | 4 | 4 | 4 | 4 | 4 | 4 | 3 | 4 | 4 | 4 |

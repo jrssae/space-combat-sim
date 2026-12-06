@@ -1,0 +1,229 @@
+name: Release
+
+# Builds the downloadable packages from a version tag, smokes each one as a player would get it, and attaches them with
+# SHA256SUMS to a draft GitHub Release that the maintainer reviews and publishes (M9-T17, D9.8, AC14; "Making a release" in
+# docs/playtest.md). A normal push never runs it. The manual run's dry run builds and smokes the same packages and keeps them
+# as workflow artifacts only; GitHub offers the manual run once this file is on the default branch.
+# Every package job uploads its files as an artifact named release-<system>; the last job collects whatever carries that name,
+# so a new package (T18's AppImage) only has to land in one of those folders.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: build and smoke the packages, keep them as artifacts, create no release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# The memory the asset builds may share on a 16 GB runner, as in ci.yml (M10-T21).
+env:
+  PROCGEN_MEM_MB: "12000"
+
+# A release run is never cancelled halfway by a second one on the same ref.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Before anything is built: a tag that disagrees with application/config/version stops the run here.
+  check:
+    name: version check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Check the tag against application/config/version
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == tag ]]; then
+            scripts/check_release_tag.sh "${GITHUB_REF_NAME}"
+          elif [[ "${DRY_RUN}" != true ]]; then
+            echo "A release needs a version tag: run this on a tag, or keep the dry run on." >&2
+            exit 1
+          fi
+
+  # The assets are only ever built on Linux; both packages take the same ones.
+  assets:
+    name: generated assets
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 90  # as ci.yml's: the heaviest bakes (the station, the capitals) build alone at 6-7 GB each
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Restore, and hand over as an artifact
+        uses: ./.github/actions/assets-artifact
+
+  # Built on the oldest Ubuntu runner, because the build machine's glibc sets the oldest distribution the game can load on
+  # (M9-T15). GitHub retires ubuntu-22.04 in April 2027: the replacement must keep the glibc floor check green.
+  linux:
+    name: Linux packages
+    needs: assets
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Godot and the export templates
+        uses: ./.github/actions/setup-godot
+        with:
+          templates: "true"
+
+      # A cache of its own: cargo's build programs from a newer Ubuntu do not run here.
+      - name: Native library
+        uses: ./.github/actions/native-library
+        with:
+          cache-suffix: -ubuntu-22.04
+
+      - name: Download generated assets
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-assets
+          path: assets/generated
+
+      - name: Export the release
+        run: time scripts/build_release.sh --no-gen --no-smoke
+
+      - name: Check the glibc floor
+        run: scripts/check_glibc_floor.sh 2.35 build/release/space-combat-sim.x86_64 build/release/libscs_native.so
+
+      - name: Pack the tarball
+        run: scripts/pack_linux_release.sh
+
+      # What a player unpacks, away from the checkout.
+      - name: Smoke the tarball
+        run: |
+          shopt -s nullglob
+          tarballs=(build/linux/space-combat-sim-*-linux-x86_64.tar.gz)
+          (( ${#tarballs[@]} == 1 )) || { echo "Expected one tarball, found ${#tarballs[@]}" >&2; exit 1; }
+          dest="${RUNNER_TEMP}/release"
+          mkdir -p "${dest}"
+          tar -xzf "${tarballs[0]}" -C "${dest}"
+          name="$(basename "${tarballs[0]}" .tar.gz)"
+          ls -la "${dest}/${name}"
+          scripts/release_smoke.sh "${dest}/${name}/space-combat-sim.x86_64"
+
+      # Further Linux packages (T18's AppImage) are built here from build/release/, written to build/linux/ and smoked.
+
+      - name: Upload the Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: build/linux/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-release-linux
+          path: reports/
+          if-no-files-found: ignore
+
+  windows:
+    name: Windows zip
+    needs: assets
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      SCS_NO_LOCK: "1"
+    steps:
+      - name: Allow long paths in git
+        run: git config --global core.longpaths true
+
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: python -m pip install numpy
+
+      - name: Set up Godot and the export templates
+        uses: ./.github/actions/setup-godot
+        with:
+          templates: "true"
+
+      - name: Native library
+        uses: ./.github/actions/native-library
+
+      - name: Download generated assets
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-assets
+          path: assets/generated
+
+      - name: Release zip and its smoke
+        uses: ./.github/actions/windows-release
+
+      - name: Upload the Windows zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: build/windows/space-combat-sim-*-windows-x86_64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-release-windows
+          path: reports/
+          if-no-files-found: ignore
+
+  # The size limit and the checksums run on a dry run too; only a tag ends in a release, and only ever a draft.
+  release:
+    name: checksums and draft release
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Collect the packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Check sizes and write SHA256SUMS
+        run: scripts/release_checksums.sh dist
+
+      - name: Upload the checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: checksums
+          path: dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Create the draft release
+        if: github.ref_type == 'tag' && (github.event_name == 'push' || !inputs.dry_run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --draft --verify-tag \
+            --title "${GITHUB_REF_NAME}" --generate-notes

@@ -31,7 +31,7 @@ func _body(at: Vector3, faction: StringName, label: String, radius: float = 12.0
 	var body := RigidBody3D.new()
 	body.freeze = true
 	root.add_child(body)
-	body.global_transform = Transform3D(Basis.from_euler(Vector3(at.x * 0.001, at.y * 0.002, at.z * 0.003)), at)
+	body.global_transform = Transform3D(PortableBasis.from_euler(Vector3(at.x * 0.001, at.y * 0.002, at.z * 0.003)), at)
 	body.linear_velocity = Vector3(at.z * 0.01, -at.x * 0.01, 3.0)
 	var hull := Damageable.new()
 	hull.faction = faction
@@ -162,6 +162,7 @@ func test_the_core_scan_equals_the_recorded_tree_gather_bit_for_bit() -> void:
 	assert_not_null(sim, "a core under the world")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026_11_09
+	PortableBasis.begin()  # M9-T05: the turned bodies with Linux's bits on every platform
 	for n: int in [1, 7, 60, 300]:
 		for child: Node in root.get_children():
 			if not child is SimCore:
@@ -174,6 +175,7 @@ func test_the_core_scan_equals_the_recorded_tree_gather_bit_for_bit() -> void:
 		var scan: ContactScan = ContactScan.from_core(get_tree())
 		assert_not_null(scan, "%d bodies: the core gives a scan" % n)
 		assert_eq(ParityFixture.encode(_rows(scan)), recorded, "%d bodies: the core's rows are the tree gather's (recorded)" % n)
+	assert_eq(PortableBasis.finish("body_registry"), 0, "the portable bases are the engine's (M9-T05)")
 
 
 # A scan's rows without the instance ids: each compared field's digest and the row count.

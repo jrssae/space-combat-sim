@@ -637,14 +637,14 @@ fn steer_guided(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
 // `from` turned toward `to` by at most `max_rad` (unit vectors; `to` when `from` has no direction).
 fn turn_toward(from: Vector3, to: Vector3, max_rad: f64) -> Vector3 {
     let c = f64::from(dot(from, to)).clamp(-1.0, 1.0);
-    if length(from) < 0.5 || c.acos() <= max_rad {
+    if length(from) < 0.5 || libm::acos(c) <= max_rad {
         return to;
     }
     // The in-plane blend that is `max_rad` off `from`; straight back (c = -1) turns about any axis, so it takes the plane's x.
-    let angle = c.acos();
+    let angle = libm::acos(c);
     let k = (max_rad / angle).clamp(0.0, 1.0);
-    let sin_a = angle.sin().max(1e-9);
-    let (a, b) = (((1.0 - k) * angle).sin() / sin_a, (k * angle).sin() / sin_a);
+    let sin_a = libm::sin(angle).max(1e-9);
+    let (a, b) = (libm::sin((1.0 - k) * angle) / sin_a, libm::sin(k * angle) / sin_a);
     normalized(add(scale(from, a as f32), scale(to, b as f32)))
 }
 

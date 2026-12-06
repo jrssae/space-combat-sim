@@ -40,6 +40,14 @@ func test_beam_hits_and_their_outcomes_match_the_recorded_gdscript_landing() -> 
 	var got: Dictionary = await _battle()
 	assert_gt(int(got["hits"]), 300, "the beams land (%d hits)" % int(got["hits"]))
 	gut.p("beam hits %d, events %d" % [int(got["hits"]), int(got["events"])])
+	assert_eq(int(got["deferred"]), 0, "every hit landed in the native batch")
+	if not ParityFixture.exact():
+		# Windows mode (M9-T20): the battle flies through Jolt and GDScript, whose bits are Linux's only on Linux, so it is
+		# held to itself on one thread.
+		Settings.set_value(&"perf_threads", 1)
+		var one: Dictionary = await _battle()
+		assert_eq(ParityFixture.encode(one), ParityFixture.encode(got), "Windows mode: one thread lands the same beams as six")
+		return
 	var expected: Variant = await ParityFixture.expected(FILE, "battle", func() -> Dictionary: return got)
 	assert_not_null(expected, "the landing is recorded (%s.json)" % FILE)
 	if expected == null:
@@ -58,7 +66,6 @@ func test_beam_hits_and_their_outcomes_match_the_recorded_gdscript_landing() -> 
 	assert_eq(mine["events"], theirs.get("events"), "as many damage events as recorded")
 	assert_eq(mine["event_log"], theirs.get("event_log"), "the damage events as recorded")
 	assert_eq(mine["end"], theirs.get("end"), "every hull's end state as recorded")
-	assert_eq(int(got["deferred"]), 0, "every hit landed in the native batch")
 
 
 # The seeded battle with an Earth Alliance and a raider Omega either side of its first fight, their sections nearly spent.

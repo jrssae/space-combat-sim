@@ -473,10 +473,16 @@ func _battle(threads: int, ticks: int = TICKS) -> Dictionary:
 
 func test_the_seeded_battle_hits_the_same_with_bolts_as_rows() -> void:
 	var rows: Dictionary = await _battle(1)
-	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "battle_with_bolt_nodes", _digest_of(rows))
 	assert_true(rows["bolt_rows"], "the rows path owns its bolts")
 	assert_eq(int(rows["nodes_max"]), 0, "the rows path spawned no bolt node")
 	assert_gt(int(rows["owned_max"]), 50, "and owned the bolts (%d at most)" % int(rows["owned_max"]))
+	if not ParityFixture.exact():
+		# Windows mode (M9-T05): Jolt's bits are Linux's only on Linux, so the battle is held to itself on six threads.
+		var six: Dictionary = await _battle(6)
+		assert_gt(int(rows["hits_total"]), 10, "hits landed (%d)" % int(rows["hits_total"]))
+		assert_eq(_digest_of(six), _digest_of(rows), "Windows mode: six threads fly the same battle as one, bit for bit")
+		return
+	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "battle_with_bolt_nodes", _digest_of(rows))
 	assert_not_null(recorded, "the bolt nodes' battle was recorded")
 	if recorded == null:
 		return

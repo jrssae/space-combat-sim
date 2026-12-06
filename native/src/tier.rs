@@ -446,7 +446,7 @@ pub fn rotate_basis(basis: &Basis, w: Vector3, dt: f64) -> Basis {
         return *basis;
     }
     let (x, y, z) = (wx / rate, wy / rate, wz / rate);
-    let (c, s) = (angle.cos(), angle.sin());
+    let (c, s) = (libm::cos(angle), libm::sin(angle));
     let t = 1.0 - c;
     // The rotation about the axis, in the same row form as `Basis(axis, angle)`.
     let r = [

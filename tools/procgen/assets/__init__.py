@@ -9,8 +9,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..core.context import AssetOutputs, BuildContext
-from . import asteroids, b5_interior, babylon5_station, brakiri_bokmai, capital_hulls, capital_test_cruiser, cargo_pod_craft
-from . import centauri_brezebel, centauri_sentri, centauri_shuttle, drazi_sky_serpent
+from . import app_icon, asteroids, b5_interior, babylon5_station, brakiri_bokmai, capital_hulls, capital_test_cruiser
+from . import cargo_pod_craft, centauri_brezebel, centauri_sentri, centauri_shuttle, drazi_sky_serpent
 from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
 from . import grid_heavy_cannon
 from . import grid_interceptor_battery, jumpgate, planet, saturn_family, skylark_transport
@@ -19,6 +19,7 @@ from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
 from . import starfury_aurora
 
 ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
+    "app_icon": app_icon.build,
     "asteroids": asteroids.build,
     "b5_interior": b5_interior.build,
     "babylon5_station": babylon5_station.build,

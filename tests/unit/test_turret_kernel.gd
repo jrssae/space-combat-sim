@@ -26,6 +26,11 @@ func after_each() -> void:
 
 
 const FIXTURE: String = "turret_kernel"
+## How many 32-bit ULP (`UlpCompare`) the native turn and angle may sit from the engine's: since M9-T04 the native `atan2f`,
+## `cosf` and `sinf` are the `libm` crate's, the engine's `Vector3.angle_to` and `rotated` the host's libm. Measured on Linux
+## (glibc 2.43) on 2026-12-04: the angle worst 1 ULP, the turn 1 (its unit vector counted in the ULP
+## of 1), so 2. The lead solution has no transcendental and stays exact.
+const AIM_ULPS: int = 2
 
 
 # A unit vector from the seeded generator, now and then exactly on an axis.
@@ -40,6 +45,8 @@ func test_the_aim_maths_match_the_gdscript_bit_for_bit() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20
 	var mismatches: Array[String] = []
+	var worst_turn: int = 0
+	var worst_angle: int = 0
 	for i: int in 4000:
 		var at := Vector3(rng.randf_range(-9e3, 9e3), rng.randf_range(-9e3, 9e3), rng.randf_range(-9e3, 9e3))
 		var target := at + _unit(rng) * rng.randf_range(0.0, 6000.0)
@@ -63,18 +70,25 @@ func test_the_aim_maths_match_the_gdscript_bit_for_bit() -> void:
 		var max_angle: float = rng.randf_range(0.0, 0.2) if i % 9 != 0 else TurretStandin.TURN_RATE_RAD_S / 60.0
 		var turned: Vector3 = TurretStandin.turned_toward(from, wanted, max_angle)
 		var turned_native: Vector3 = rows.turned_toward(from, wanted, max_angle)
-		if var_to_bytes(turned) != var_to_bytes(turned_native):
-			mismatches.append("turn %d: %s against %s" % [i, turned, turned_native])
-		if from.angle_to(wanted) != rows.angle_to(from, wanted):
-			mismatches.append("angle %d" % i)
-	assert_eq(mismatches.size(), 0, "the native aim maths equal the GDScript's bit for bit: %s" % [mismatches.slice(0, 5)])
+		var turn_ulps: int = UlpCompare.distance(turned, turned_native, 1.0)  # a unit vector: its components count in the ULP of 1
+		worst_turn = maxi(worst_turn, turn_ulps)
+		if turn_ulps > AIM_ULPS:
+			mismatches.append("turn %d: %s against %s (%d ULP)" % [i, turned, turned_native, turn_ulps])
+		var angle_ulps: int = UlpCompare.distance32(from.angle_to(wanted), rows.angle_to(from, wanted))
+		worst_angle = maxi(worst_angle, angle_ulps)
+		if angle_ulps > AIM_ULPS:
+			mismatches.append("angle %d (%d ULP)" % [i, angle_ulps])
+	gut.p("the turn worst %d ULP, the angle %d ULP from the engine's" % [worst_turn, worst_angle])
+	assert_eq(mismatches.size(), 0, "the native aim maths equal the GDScript's (the turn and angle within AIM_ULPS): %s" % [
+			mismatches.slice(0, 5)])
 
 
 func test_a_seeded_battle_gives_the_recorded_picks_aims_fire_ticks_and_kills() -> void:
 	var native: WeaponRowsScene = WeaponRowsScene.build(self, 7)
 	native.run(600)
 	assert_eq(native.director.weapons_path(), &"native", "the run is on the native rows")
-	_assert_recorded("seed_7", native.log)
+	native.dispose()
+	_assert_recorded("seed_7", native.log, _seeded_run.bind(7, 600, 0))
 	# The scene exercised every part: picks, shots, kills, beams, launches and mines.
 	var reference: WeaponRowsScene = native
 	var last: Dictionary = reference.log[reference.log.size() - 1]
@@ -95,12 +109,13 @@ func test_a_rebase_between_the_sync_and_the_step_changes_nothing() -> void:
 	native.rebase_at = 90
 	native.run(240)
 	assert_eq(native.director.weapons_path(), &"native")
-	_assert_recorded("rebase_at_90", native.log)
+	native.dispose()
+	_assert_recorded("rebase_at_90", native.log, _seeded_run.bind(11, 240, 90))
 
 
 func test_a_relation_changed_mid_run_is_followed_the_same_tick() -> void:
 	var native_log: Array = _relation_run()
-	_assert_recorded("relation_changed_at_120", native_log)
+	_assert_recorded("relation_changed_at_120", native_log, _relation_run)
 	# Within a retarget (six ticks) every gun has let go: the rows read the new table.
 	var after: Dictionary = native_log[130]
 	var held: int = 0
@@ -140,10 +155,29 @@ func _relation_run() -> Array:
 	return out
 
 
+# The scene of `seed_value` run `ticks` ticks (rebased at `rebase_at`, 0 for none) and taken out of the tree: its log.
+func _seeded_run(seed_value: int, ticks: int, rebase_at: int) -> Array:
+	var scene: WeaponRowsScene = WeaponRowsScene.build(self, seed_value)
+	scene.rebase_at = rebase_at
+	scene.run(ticks)
+	scene.dispose()
+	return scene.log
+
+
 # Fails at the first tick whose entry differs from the recorded log (the GDScript stand-ins'; re-recorded from the native
-# rows at M7-T64, when mine blasts began to chain).
-func _assert_recorded(case: String, log: Array) -> void:
+# rows at M7-T64, when mine blasts began to chain). In the Windows mode (M9-T05) the scene's moves use the engine's trig,
+# so the log is held to a second run of itself (`again` gives its log) instead.
+func _assert_recorded(case: String, log: Array, again: Callable) -> void:
 	var got: Array = WeaponRowsScene.digests(log)
+	if not ParityFixture.exact():
+		var second: Array = WeaponRowsScene.digests(again.call())
+		assert_eq(second.size(), got.size(), "%s, Windows mode: as many ticks in a second run" % case)
+		for t: int in mini(got.size(), second.size()):
+			if got[t] != second[t]:
+				fail_test("%s, Windows mode: tick %d differs in a second run: %s" % [case, t, var_to_str(log[t]).left(400)])
+				return
+		pass_test("%s, Windows mode: %d ticks equal a second run byte for byte" % [case, got.size()])
+		return
 	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, case, got)
 	assert_not_null(recorded, "%s: the log was recorded" % case)
 	if recorded == null:

@@ -1,0 +1,58 @@
+# The pinned Godot editor and, on request, the export templates, both cached (shared by ci.yml and release.yml, M9-T17).
+name: Set up Godot
+description: Installs the pinned Godot editor and, with templates, the export templates.
+
+inputs:
+  templates:
+    description: "'true' also installs the export templates"
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # The pinned version lives in scripts/setup_godot.sh only; the cache keys follow it.
+    - name: Read pinned Godot version
+      id: godot
+      shell: bash
+      run: |
+        version="$(sed -n 's/^GODOT_VERSION="\(.*\)"$/\1/p' scripts/setup_godot.sh)"
+        if [[ -z "${version}" ]]; then
+          echo "Could not read GODOT_VERSION from scripts/setup_godot.sh" >&2
+          exit 1
+        fi
+        echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+    - name: Cache Godot
+      if: runner.os != 'Windows'
+      uses: actions/cache@v4
+      with:
+        path: .tools/godot
+        key: godot-${{ runner.os }}-${{ steps.godot.outputs.version }}
+
+    # Windows keeps only the two executables: build_release.sh later writes a self-contained editor_data/ (with a second copy
+    # of the templates) into .tools/godot, which is not worth caching.
+    - name: Cache Godot (Windows)
+      if: runner.os == 'Windows'
+      uses: actions/cache@v4
+      with:
+        path: |
+          .tools/godot/godot.exe
+          .tools/godot/godot_console.exe
+        key: godot-${{ runner.os }}-${{ steps.godot.outputs.version }}
+
+    - name: Install Godot
+      shell: bash
+      run: scripts/setup_godot.sh
+
+    # This OS's templates from the 1.28 GB archive (scripts/setup_export_templates.sh).
+    - name: Cache export templates
+      if: inputs.templates == 'true'
+      uses: actions/cache@v4
+      with:
+        path: .tools/godot/templates
+        key: godot-templates-${{ runner.os }}-${{ steps.godot.outputs.version }}
+
+    - name: Install export templates
+      if: inputs.templates == 'true'
+      shell: bash
+      run: scripts/setup_export_templates.sh

@@ -135,11 +135,15 @@ func test_a_ship_reports_jolt_contacts_with_contact_monitor_off() -> void:
 
 
 func test_the_native_selection_check_clears_as_the_controllers_did() -> void:
-	var recorded: Variant = ParityFixture.stored(FIXTURE, "selection_check_signals")
 	var native: Array = await _selection_signals()
+	assert_gte(native.size(), 4, "selections and clears happened")
+	if not ParityFixture.exact():
+		# Windows mode (M9-T05): the ships fly on Jolt, so the run is held to a second run of itself.
+		assert_eq(await _selection_signals(), native, "Windows mode: a second run gives the same signals on the same ticks")
+		return
+	var recorded: Variant = ParityFixture.stored(FIXTURE, "selection_check_signals")
 	assert_eq(ParityFixture.encode(native), recorded,
 			"the same target_changed signals on the same ticks as the controllers' own check (recorded): %s" % [native])
-	assert_gte(native.size(), 4, "selections and clears happened")
 
 
 # A selection in reach, one that leaves reach and one parked, on the native check: each target_changed signal as
@@ -261,8 +265,8 @@ func test_the_batch_switches_its_ships_own_tick_off_and_back() -> void:
 ## The seeded battle's fighters (`SeededBattle`, a ram resolver beside the hit resolver) flown `TICKS` ticks on one thread:
 ## per tick the rows' digest (positions, velocities, bases, spins, flags, hulls, selections), the commands' digest and a
 ## digest of the hits. The 1-vs-6 comparison of this battle is `test_core_threads`'.
-func _battle() -> Dictionary:
-	Settings.set_value(&"perf_threads", 1)
+func _battle(threads: int = 1) -> Dictionary:
+	Settings.set_value(&"perf_threads", threads)
 	var fight: Dictionary = await SeededBattle.start(self, {SeededBattle.OPT_RAMS: true})
 	var sim: SimCore = fight["sim"]
 	var rams: RamResolver = fight["rams"]
@@ -298,6 +302,12 @@ const OLD_PATHS_CASE: String = "battle_on_the_old_paths"
 
 func test_the_battle_flies_as_the_old_paths_did() -> void:
 	var candidate: Dictionary = await _battle()
+	if not ParityFixture.exact():
+		# Windows mode (M9-T05): Jolt's bits are Linux's only on Linux, so the battle is held to itself on six threads.
+		assert_gt(int(candidate["hits_total"]), 10, "hits landed (%d)" % int(candidate["hits_total"]))
+		assert_eq(_digest_of(await _battle(6)), _digest_of(candidate),
+				"Windows mode: six threads fly the same rows, commands and hits as one, bit for bit")
+		return
 	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, OLD_PATHS_CASE, _digest_of(candidate))
 	assert_not_null(recorded, "the old paths' battle was recorded")
 	if recorded == null:
@@ -363,10 +373,18 @@ func test_the_melee_rams_the_same_with_the_contacts_read_natively() -> void:
 	# M6-T18 folded `test_fighter_melee` (its contact count) and `test_ram_contact_columns` (the same recording, and the
 	# hulls gathered from the core) into this test.
 	Settings.set_value(&"ram_damage", true)
-	var recorded: Variant = ParityFixture.stored(FIXTURE, "melee_rams")
 	var native: Array = await _melee()
 	assert_eq(native[2], &"native", "the contacts are read in one native call")
 	assert_eq(native[3], &"core", "over the hulls the core gathered")
+	if not ParityFixture.exact():
+		# Windows mode (M9-T05): the melee is Jolt's and its start turns by the engine's trig, so it is held to a second run.
+		var again: Array = await _melee()
+		assert_gt(int(native[4]), 0, "Jolt reported contacts between the fighters")
+		assert_eq(again[4], native[4], "Windows mode: a second melee gives as many contact points")
+		assert_gt((native[1] as Array).size(), 5, "the melee rams")
+		assert_eq(_melee_summary(again), _melee_summary(native), "Windows mode: and the same rams, poses, spins and hulls")
+		return
+	var recorded: Variant = ParityFixture.stored(FIXTURE, "melee_rams")
 	assert_eq(native[4], MELEE_CONTACTS, "Jolt's contact points between the fighters, summed over the melee")
 	assert_not_null(recorded, "the GDScript read's melee was recorded")
 	if recorded == null:
