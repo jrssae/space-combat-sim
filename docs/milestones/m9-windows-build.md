@@ -72,6 +72,7 @@ the native maths moves to the pure-Rust `libm` crate, and the tests that also de
 | Q8 | Where the plan is committed | | Maintainer: on `m9`, not pushed |
 | Q9 | macOS after the M1 spike (2026-12-06): only platform-neutral perf fixes, macOS for development and play, or a full macOS platform (CI, release)? | macOS for development and play | Maintainer: **macOS development support in M9**: the plumbing, the scripts and the docs; no macOS CI job, release or signing (D9.9) |
 | Q10 | The general fix for the M1's launch costs: shader warm-up, adaptive resolution, or both? | both, warm-up first | Maintainer: **both, the warm-up first** (T22, then T23) |
+| Q11 | Adaptive resolution (T23): default, upscaler, floor; Windows checks of the warm-up? | on for weak GPUs only; FSR 1, floor 0.5; yes | Maintainer (2026-12-06): **on by default everywhere** (a strong GPU stays at native for lack of need); **FSR 1, render scale between 0.5 and 1.0**; the warm-up checked on Windows in T10 and T12 |
 
 ## Decisions
 
@@ -180,8 +181,8 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC14 | Release workflow: a pushed tag `v<version>` (equal to `application/config/version`, or the run fails) builds the Linux tarball and the Windows zip, smokes both, and attaches them with `SHA256SUMS` to a draft GitHub Release; each file under 2 GB; a normal push does not run it | A | |
 | AC15 | The AppImage on that release: runs from a `chmod +x` download with no `libfuse2` installed, passes the release smoke (exit 0, no `ERROR:` line) and a windowed Wayland run with `state render` (`forward_plus`, `vulkan`) and the pad in each distrobox and on the host, and writes nothing beside itself | A | |
 | AC17 | macOS development (D9.9): on the M1 MacBook Pro, from a fresh clone, `setup_godot.sh`, `gen_assets.sh`, `build_native.sh`, the import and `run_tests.sh --quick` run unmodified and green; the tutorial and a free-flight docking-bay launch start with Forward+ on Metal and no `ERROR:` line; Linux outputs unchanged | A | |
-| AC18 | Shader warm-up (T22): after the loading screen, the tutorial launch and a free-flight docking-bay launch compile at most a handful of pipelines (Godot's `PIPELINE_COMPILATIONS_*` monitors), and no frame after the first in space takes over 50 ms, on the M1 (Metal) and on the reference machine (Vulkan); the loading screen's added time recorded | A || M1 met 2026-12-06 (117/91 to 0 pipelines, worst 26/17 ms, +0.35/0.17 s load); Vulkan pending |
-| AC19 | Adaptive resolution (T23): with it on, the free-flight docking-bay launch at 1080p on the M1 keeps at least 95 % of frames inside the display's frame time and the render scale returns to native where there is headroom; off, nothing changes; the reference machine stays at native scale through the tutorial | A | |
+| AC18 | Shader warm-up (T22): after the loading screen, the tutorial launch and a free-flight docking-bay launch compile at most a handful of pipelines (Godot's `PIPELINE_COMPILATIONS_*` monitors), and no frame after the first in space takes over 50 ms, on the M1 (Metal), on the reference machine (Vulkan) and on Windows (T10's runner, T12's RTX 3060 PC); the loading screen's added time recorded | A | M1 met 2026-12-06 (117/91 to 0 pipelines, worst 26/17 ms, +0.35/0.17 s load); Vulkan pending |
+| AC19 | Adaptive resolution (T23, on by default, Q11): with it on, the free-flight docking-bay launch at 1080p on the M1 keeps at least 95 % of frames inside the display's frame time and the render scale returns to native where there is headroom; off, nothing changes; the reference machine stays at native scale through the tutorial | A | |
 | AC20 | (H) On the M1 MacBook Pro: the tutorial and a free-flight launch in a non-Starfury hull with the gamepad, no visible freeze or judder at the first shots, settings kept after a restart | H | |
 | AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
 
@@ -288,7 +289,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T20 | Merge `main` into `m9` (M10's work in progress, 459 commits) and adopt it: the conflicts, M10's kernels on `libm`, M10's parity files classed with a Windows mode, one re-record, assets and native library rebuilt (maintainer, 2026-12-05) | - | Opus | Linux | Merge committed; the guard and `maths_golden` green; every parity file green in both modes; pushed and both CI builds green | in progress |
 | T21 | Retest everything on the merged base: each earlier task's "Done when" (T01 to T09, T15, T16), the standard suite twice, AC6, the release and its glibc floor, the distroboxes, Proton, the parked T17 work restored | T20 | Opus | Linux and Windows runners | Every earlier result repeated on `m9` after T20, recorded in a table in the T21 section | in progress |
 | T22 | Shader warm-up behind the loading screen: every material a scenario can show compiled under its light rig before play starts, on every platform and renderer (Q10) | - | Opus | M1 (Metal) and Linux | AC18 | in progress |
-| T23 | Adaptive resolution: the 3D render scale follows the frame time within the upscaler's bounds, a setting, off by default on the reference machine (Q10) | T22 | Opus | M1 (Metal) and Linux | AC19 | not started |
+| T23 | Adaptive resolution: the 3D render scale follows the frame time between 0.5 and 1.0 with FSR 1, a setting, on by default (Q10, Q11) | T22 | Opus | M1 (Metal) and Linux | AC19 | in progress |
 | T24 | macOS plumbing: the `.gdextension`'s macOS entries, `libscs_native.dylib` in the library-name helpers, `.gitignore`, `setup_godot.sh`'s macOS branch with the universal editor pinned by SHA-256 (D9.9) | - | Sonnet | M1 and Linux | Linux unchanged; the native library loads on the M1 | not started |
 | T25 | The scripts on macOS: the asset builder's memory budget and job count, bash 3.2 or Homebrew bash, `flock`, `scratch_project.sh`, `run_tests.sh --quick`, the parity files in their non-Linux mode (D9.9) | T24 | Sonnet | M1 and Linux | AC17; Linux output and exit codes unchanged | not started |
 | T26 | Tests that build expected values with the C runtime's maths: `tier_fire`'s `GUN_GATE_RAD.tan()` and any like it move to `libm` (found on macOS, a Windows risk) | - | Sonnet | M1 and Linux | `cargo test` green on both | not started |
@@ -468,6 +469,8 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 
 - `maths_golden` equal to Linux; the exact classes (Design) bit-exact; the 12 green in their Windows mode; the six live comparisons
   within tolerance; the full GUT run green once (AC2) with its duration; the zip's smoke (AC3).
+- The shader warm-up (T22, AC18): the `pipelines` provider after the zip's tutorial start on the runner (compiles after load, the
+  loading screen's added time; the runner has no GPU worth timing, so frame times are T12's).
 - Answer each open check above that the runner can (CRLF, `.exe`, `timeout`, gdext on MSVC, the quit, `hit_scale`, `bolt_sync`,
   `body_registry`, `JSON.stringify`'s text against Linux's) in `docs/research-notes.md`; what differed, and why.
 - A Windows failure is fixed here (or as a new task in the table), never by loosening a Linux check.
@@ -505,7 +508,8 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 
 - **The maintainer**, from the release zip of a green run: the tutorial start to finish with the gamepad, then with the keyboard;
   `state render` shows `forward_plus` and `vulkan`; a changed setting survives a restart (`%APPDATA%\Godot\app_userdata\
-  space-combat-sim\settings.cfg`); no `ERROR:` in the log; fps noted. Results labelled "RTX 3060 PC" in "Play-test results".
+  space-combat-sim\settings.cfg`); no `ERROR:` in the log; fps noted. The shader warm-up (T22, AC18): on a first run after a driver
+  or game update, no freeze at the launch's first shots; `state pipelines` after load; the loading time noted. Results labelled "RTX 3060 PC" in "Play-test results".
 - **Done when:** AC9.
 
 ### M9-T13 Close-out
@@ -780,8 +784,8 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
 - **Goal:** the 3D view's render scale drops when frames miss the display's frame time and rises again with headroom, inside the
   upscaler's bounds, with hysteresis so it never pumps; the HUD stays at the window's size. A setting (`SettingsSchema`), with its
   state in `state render`.
-- **Open before dispatch:** Metal reports no GPU time (`viewport_get_measured_render_time_gpu` is 0 on the M1), so the signal is
-  the frame time; the default per machine; the upscaler it drives (FSR 1 or bilinear); its floor. Asked of the maintainer first.
+- **Answered (Q11):** on by default on every machine; FSR 1; render scale between 0.5 and 1.0 of the window height. Metal reports
+  no GPU time (`viewport_get_measured_render_time_gpu` is 0 on the M1), so the signal is the frame time.
 - **Done when:** AC19; unit tests for the controller (`RefCounted`, fed frame times).
 
 ### M9-T24 macOS plumbing
