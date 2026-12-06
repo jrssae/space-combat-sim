@@ -28,7 +28,7 @@ You need a GPU and driver that support Vulkan, and either a gamepad (any generic
    GNU tools on their own; `flock` is optional and only locks the scripts against each other.
 2. Clone the repository as in "Build from source" below, then, in its folder, `python3 -m venv .venv && .venv/bin/pip install numpy`
    (Python 3.11 or newer; the scripts use that `.venv`).
-3. Run the rest of the "Build from source" steps. The first `scripts/gen_assets.sh` takes about 35 minutes on an M1 and up to 7 GB of
+3. Run the rest of the "Build from source" steps. The first `scripts/gen_assets.sh` takes about 40 minutes on an M1 and up to 6 GB of
    memory; it sizes its jobs to the memory that is free. `scripts/build_release.sh` builds the Linux and Windows releases only.
 4. The game uses Godot's Metal renderer. Checked on an M1 MacBook Pro (16 GB): about 60 fps at 1920x1080; the render scale drops
    by itself in the heaviest shots.
