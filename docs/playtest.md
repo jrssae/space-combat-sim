@@ -1621,8 +1621,8 @@ too quiet or right, against the engines (the bed the rest sits on).
 
 ## Making a release (M9-T17)
 
-A pushed tag `v<version>` runs `.github/workflows/release.yml`: it builds and smokes the Linux tarball and the Windows zip and
-attaches them with `SHA256SUMS` to a **draft** release on GitHub. Nothing is public until you publish the draft.
+A pushed tag `v<version>` runs `.github/workflows/release.yml`: it builds and smokes the Linux tarball, the Linux AppImage and the
+Windows zip and attaches them with `SHA256SUMS` to a **draft** release on GitHub. Nothing is public until you publish the draft.
 
 1. **Bump the version:** set `config/version="X.Y.Z"` in `project.godot` (it names the files and the Windows `.exe`) and commit.
 2. **Push** the commit (on `main`) and wait for CI to pass.
@@ -1632,7 +1632,7 @@ attaches them with `SHA256SUMS` to a **draft** release on GitHub. Nothing is pub
 4. **Tag and push the tag:** `git tag vX.Y.Z` then `git push origin vX.Y.Z`. A tag that is not `v` plus the version fails
    the run before anything is built.
 5. **Wait for the workflow** (`gh run watch`, or the Actions tab).
-6. **Review the draft** under Releases: the tarball, the zip and `SHA256SUMS` are attached; download them, run
+6. **Review the draft** under Releases: the tarball, the AppImage, the zip and `SHA256SUMS` are attached; download them, run
    `sha256sum --check SHA256SUMS`, start each game once, and edit the notes.
 7. **Publish** the release.
 
@@ -1642,6 +1642,13 @@ delete the draft and the tag (`git push origin --delete vX.Y.Z`, `git tag --dele
 The same Linux tarball can be made locally (`build/linux/`): `scripts/build_release.sh`, then `scripts/pack_linux_release.sh`.
 A local export packs everything in `assets/generated/`, including assets another branch left there, so build release files
 from a clean checkout; the workflow always does.
+
+The AppImage (M9-T18) is made from the same export: `scripts/build_appimage.sh` after `build_release.sh` writes
+`build/linux/space-combat-sim-<version>-x86_64.AppImage`. It needs no `libfuse2`, but mounting it needs `fusermount3` (the
+`fuse3` package: Mint, Ubuntu and Fedora carry it, a bare Arch does not). Without it, run it with
+`APPIMAGE_EXTRACT_AND_RUN=1 ./space-combat-sim-<version>-x86_64.AppImage`, which unpacks a 2.7 GB copy under `$TMPDIR` (or
+`/tmp`) once and reuses it; delete that `appimage_extracted_*` folder afterwards. `scripts/distro_smoke.sh <box|host> --appimage`
+runs it in the distroboxes and on the host (results in `docs/research-notes.md`).
 
 ## M9 acceptance checklist (the (H) criteria)
 

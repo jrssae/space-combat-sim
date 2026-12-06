@@ -263,7 +263,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | in progress |
 | T16 | The Windows release under Proton on the Linux machine: `scripts/proton_smoke.sh`, CI's zip, the headless smoke, a Vulkan and a D3D12 window, the pad; optionally the parity files in their Windows mode under the win64 editor (D9.7) | T09 (T05 for the optional part) | Sonnet | maintainer's Linux machine | AC13 | in progress |
 | T17 | GitHub Releases from a tag: `release.yml`, the version check, the Linux tarball and the Windows zip built and smoked, `SHA256SUMS`, a draft release; "Making a release" in `docs/playtest.md` (D9.8) | T07, T09 | Sonnet | Linux and Windows runners | AC14 | in progress |
-| T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | not started |
+| T18 | The Linux AppImage on the release: `scripts/build_appimage.sh` (AppDir, static type-2 runtime, `.desktop`, generated icon), added to `release.yml`, smoked in the three distroboxes and on the host (D9.8) | T17, T14 | Sonnet | maintainer's Linux machine | AC15 | in progress |
 | T19 | Keep both platforms green after M9: the "Platforms" rules in `CLAUDE.md`, the cross-platform section in the architecture, the milestone template's Platforms criterion and close-out runs, and M10's "adopt M9" task | T10 | Opus | - | AC16 | in progress |
 | T20 | Merge `main` into `m9` (M10's work in progress, 459 commits) and adopt it: the conflicts, M10's kernels on `libm`, M10's parity files classed with a Windows mode, one re-record, assets and native library rebuilt (maintainer, 2026-12-05) | - | Opus | Linux | Merge committed; the guard and `maths_golden` green; every parity file green in both modes; pushed and both CI builds green | in progress |
 | T21 | Retest everything on the merged base: each earlier task's "Done when" (T01 to T09, T15, T16), the standard suite twice, AC6, the release and its glibc floor, the distroboxes, Proton, the parked T17 work restored | T20 | Opus | Linux and Windows runners | Every earlier result repeated on `m9` after T20, recorded in a table in the T21 section | in progress |
@@ -613,6 +613,13 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   `scs-mint` (Mint without `libfuse2`) and on the host: the release smoke and one windowed Wayland run with `state render`,
   `state joypads` and a screenshot under `references/screenshots/M9-T18 appimage/`.
 - **Done when:** AC15; the results in `docs/research-notes.md`.
+- **Progress (2026-12-05, in progress until the pad run and the maintainer's OK):** `setup_appimagetool.sh` (appimagetool 1.9.1 and
+  the 20251108 runtime pinned by SHA-256, `docs/third-party.md`), `build_appimage.sh` (453 MB, no system library, checked by a test),
+  the icon is T07's `app_icon` (no new asset needed), `release.yml` packs and smokes it beside the tarball, `distro_smoke.sh
+  <box|host> --appimage`. Smoked ok on the host, Arch, CachyOS and Mint (no `libfuse2`): release smoke, Wayland 60 fps and X11, all
+  `forward_plus` on `vulkan`. Finding: it needs `fusermount3`; the bare Arch and CachyOS boxes lacked it, so `fuse3` joined their
+  package lists (and `APPIMAGE_EXTRACT_AND_RUN=1` is the fallback). Waits on: the pad run (`joypads.count` was 0, the pad being
+  off), and the tag run (T17's, the maintainer's go-ahead).
 
 ### M9-T19 Keep both platforms green after M9
 
@@ -636,13 +643,6 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   section, give M10's parity files their classes and Windows mode, and get both CI builds green before any other M10 work.
   If `main`'s M10 work is merged into `m9` first, that work happens in M9 instead and this bullet records it as done.
 - **Done when:** AC16.
-
-### M9-T20 Merge `main` into `m9` and adopt M10's code
-
-- **Why (maintainer, 2026-12-05):** `main` took M10's work in progress on 2026-12-04 (`d776625b`), after `m9` was cut from
-  `02aeec99`. M9 must prove the code `main` ships, so `m9` takes `main` now, before T10.
-- **Merge:** `git merge origin/main` on `m9`, a merge commit (never a rebase or a rewrite). `git merge-tree` found 9 files in
-  conflict: `docs/architecture.md`, `docs/playtest.md`, `docs/roadmap.md`, `native/src/grid_kernels.rs`,
 - **Done (2026-12-06, in progress until the maintainer's OK):** `CLAUDE.md` has a "Platforms" section (seven rules, each pointing to
   `docs/architecture.md` §23) and, in "Milestone documents", the rule for every new milestone file: a Platforms criterion and the
   close-out runs (the Windows full run by `workflow_dispatch`, `distro_smoke.sh all`, `proton_smoke.sh`) before the merge to `main`.
@@ -656,6 +656,13 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   fixtures were re-recorded once ("M9-T20 re-recorded"), and its four parity files have classes and both modes. `origin/m10` is
   ahead of `m9` only by M10.5 planning docs (no `native/` or test change), so `m10`'s own file needs no adopt task: when `m10`
   takes `main` after M9, CLAUDE.md's Platforms rules cover any new kernel or parity file.
+
+### M9-T20 Merge `main` into `m9` and adopt M10's code
+
+- **Why (maintainer, 2026-12-05):** `main` took M10's work in progress on 2026-12-04 (`d776625b`), after `m9` was cut from
+  `02aeec99`. M9 must prove the code `main` ships, so `m9` takes `main` now, before T10.
+- **Merge:** `git merge origin/main` on `m9`, a merge commit (never a rebase or a rewrite). `git merge-tree` found 9 files in
+  conflict: `docs/architecture.md`, `docs/playtest.md`, `docs/roadmap.md`, `native/src/grid_kernels.rs`,
   `tests/fixtures/parity/README.md`, `brain_tolerance.json`, `turret_kernel.json`, `tests/unit/test_mine_kernel.gd`,
   `tools/procgen/assets/__init__.py`. Code conflicts keep both sides' intent; recordings in conflict are not hand-merged but
   re-recorded below.

@@ -1,5 +1,5 @@
-"""The release scripts behind .github/workflows/release.yml (M9-T17): the tag check, the Linux tarball's layout, the checksums
-with GitHub's size limit and the glibc floor. They are Linux scripts, so the tests run on Linux only."""
+"""The release scripts behind .github/workflows/release.yml (M9-T17, T18): the tag check, the Linux tarball's layout, the
+AppImage, the checksums with GitHub's size limit and the glibc floor. They are Linux scripts, so the tests run on Linux only."""
 
 from __future__ import annotations
 
@@ -153,6 +153,63 @@ class GlibcFloorTests(ReleaseScriptTest):
         self.assertEqual(run("check_glibc_floor.sh", "99.0", other).returncode, 1)
 
 
+class AppImageTests(ReleaseScriptTest):
+    """build_appimage.sh (M9-T18): the packing itself needs the pinned appimagetool under .tools/appimage/ (setup_appimagetool.sh
+    downloads it), so those tests skip where it is not installed; the failure paths and the pins need nothing."""
+
+    TOOLS = sorted((ROOT / ".tools" / "appimage").glob("appimagetool-*/squashfs-root/AppRun"))
+    ICON = ROOT / "assets" / "generated" / "app_icon" / "icon.png"
+
+    def build(self, export: Path) -> subprocess.CompletedProcess:
+        return run("build_appimage.sh", export, self.tmp / "out", self.project("1.2.3"))
+
+    def export(self, *names: str) -> Path:
+        folder = self.tmp / "export"
+        folder.mkdir(exist_ok=True)
+        for name in names:
+            (folder / name).write_bytes(name.encode())
+        return folder
+
+    def test_a_missing_executable_fails_without_an_appimage(self) -> None:
+        result = self.build(self.export(LIB))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(EXE, result.stderr)
+        self.assertFalse(list((self.tmp / "out").glob("*.AppImage")) if (self.tmp / "out").exists() else [])
+
+    def test_the_pinned_versions_and_hashes_are_recorded_in_third_party(self) -> None:
+        script = (ROOT / "scripts" / "setup_appimagetool.sh").read_text(encoding="utf-8")
+        docs = (ROOT / "docs" / "third-party.md").read_text(encoding="utf-8")
+        for name in ("TOOL_VERSION", "TOOL_SHA256", "RUNTIME_VERSION", "RUNTIME_SHA256"):
+            value = script.split(f'{name}="', 1)[1].split('"', 1)[0]
+            self.assertIn(value, docs, f"{name} {value} is pinned in the script but not in docs/third-party.md")
+
+    @unittest.skipUnless(TOOLS and ICON.is_file() and shutil.which("file"), "needs the installed appimagetool and the icon")
+    def test_the_appimage_holds_the_game_its_library_and_no_other_library(self) -> None:
+        result = self.build(self.export(EXE, LIB))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        image = self.tmp / "out" / "space-combat-sim-1.2.3-x86_64.AppImage"
+        self.assertTrue(os.access(image, os.X_OK))
+        self.assertEqual(os.listdir(self.tmp / "out"), [image.name])
+        # --appimage-extract needs no FUSE, so the check runs anywhere.
+        subprocess.run([image, "--appimage-extract"], cwd=self.tmp, check=True, capture_output=True)
+        root = self.tmp / "squashfs-root"
+        files = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file() or p.is_symlink())
+        self.assertEqual(
+            files,
+            [
+                ".DirIcon",
+                "AppRun",
+                "space-combat-sim.desktop",
+                "space-combat-sim.png",
+                f"usr/bin/{LIB}",
+                f"usr/bin/{EXE}",
+                "usr/share/icons/hicolor/256x256/apps/space-combat-sim.png",
+            ],
+        )
+        self.assertIn("Exec=" + EXE, (root / "space-combat-sim.desktop").read_text(encoding="utf-8"))
+        self.assertIn("X-AppImage-Version=1.2.3", (root / "space-combat-sim.desktop").read_text(encoding="utf-8"))
+
+
 class WorkflowTests(unittest.TestCase):
     """Text checks only: CI's Python has no YAML reader."""
 
@@ -168,7 +225,13 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotIn(other, triggers)
 
     def test_it_runs_the_release_scripts_and_only_drafts(self) -> None:
-        for script in ("check_release_tag.sh", "pack_linux_release.sh", "check_glibc_floor.sh", "release_checksums.sh"):
+        for script in (
+            "check_release_tag.sh",
+            "pack_linux_release.sh",
+            "build_appimage.sh",
+            "check_glibc_floor.sh",
+            "release_checksums.sh",
+        ):
             self.assertIn(f"scripts/{script}", self.text)
         self.assertIn("gh release create", self.text)
         self.assertIn("--draft", self.text)
