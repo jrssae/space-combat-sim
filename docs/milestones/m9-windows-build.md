@@ -293,7 +293,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T24 | macOS plumbing: the `.gdextension`'s macOS entries, `libscs_native.dylib` in the library-name helpers, `.gitignore`, `setup_godot.sh`'s macOS branch with the universal editor pinned by SHA-256 (D9.9) | - | Sonnet | M1 and Linux | Linux unchanged; the native library loads on the M1 | done |
 | T25 | The scripts on macOS: the asset builder's memory budget and job count, bash 3.2 or Homebrew bash, `flock`, `scratch_project.sh`, `run_tests.sh --quick`, the parity files in their non-Linux mode (D9.9) | T24 | Sonnet | M1 and Linux | AC17; Linux output and exit codes unchanged | not started |
 | T26 | Tests that build expected values with the C runtime's maths: `tier_fire`'s `GUN_GATE_RAD.tan()` and any like it move to `libm` (found on macOS, a Windows risk) | - | Sonnet | M1 and Linux | `cargo test` green on both | done |
-| T27 | macOS docs and play-test: architecture's platform line, `CLAUDE.md`, the research notes (the M1 numbers), `docs/playtest.md`, `info.md`, the roadmap; the (H) play-test on the M1 | T22 to T26 | Sonnet, maintainer | M1 | AC20; AC8's docs name macOS | not started |
+| T27 | macOS docs and play-test: architecture's platform line, `CLAUDE.md`, the research notes (the M1 numbers), `docs/playtest.md`, `info.md`, the roadmap; the (H) play-test on the M1 | T22 to T26 | Sonnet, maintainer | M1 | AC20; AC8's docs name macOS | in progress |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
 ### M9-T01 Repo plumbing

@@ -23,7 +23,16 @@ You need a GPU and driver that support Vulkan, and either a gamepad (any generic
 4. The game uses Vulkan and falls back to Direct3D 12 if Vulkan fails. No Visual C++ runtime or other install is needed.
 5. Settings and logs are in `%APPDATA%\Godot\app_userdata\space-combat-sim\`.
 
-**macOS** is in progress.
+**macOS (Apple Silicon)** has no download: build it from source (below), then play with `.tools/godot/godot --path .`.
+1. Install [Homebrew](https://brew.sh), then `brew install bash coreutils rustup flock`. The scripts switch to Homebrew's bash and
+   GNU tools on their own; `flock` is optional and only locks the scripts against each other.
+2. Clone the repository as in "Build from source" below, then, in its folder, `python3 -m venv .venv && .venv/bin/pip install numpy`
+   (Python 3.11 or newer; the scripts use that `.venv`).
+3. Run the rest of the "Build from source" steps. The first `scripts/gen_assets.sh` takes about 35 minutes on an M1 and up to 7 GB of
+   memory; it sizes its jobs to the memory that is free. `scripts/build_release.sh` builds the Linux and Windows releases only.
+4. The game uses Godot's Metal renderer. Checked on an M1 MacBook Pro (16 GB): about 60 fps at 1920x1080; the render scale drops
+   by itself in the heaviest shots.
+5. Settings and logs are in `~/Library/Application Support/Godot/app_userdata/space-combat-sim/`.
 
 ## Build from source
 
