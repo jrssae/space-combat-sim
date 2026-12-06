@@ -164,7 +164,7 @@ events plus those settings, applied before the first frame. The tutorial checks 
   phase from the per-entity hash so ships do not pulse together. Not a GLB: glTF holds meshes and keyframed animation, not
   shaders, so a baked cloud would loop and could not follow the throttle. The instanced plumes' one draw call per ship stays;
   fill rate measured on the GPU in a fleet fight (a cheaper far setting if needed); the look is the maintainer's (H).
-- **Not planned** (deferred indefinitely): macOS (Apple Silicon), Xbox and other consoles. Release builds are Linux x86_64,
+- **Not planned** (deferred indefinitely): Xbox and other consoles. macOS (Apple Silicon) is in progress in M9 (2026-12-06). Release builds are Linux x86_64,
   and Windows x86_64 from M9 (the maintainer, 2026-11-18; it was not planned before); from M9 the Linux release is also checked
   on Arch, CachyOS and Linux Mint (the maintainer, 2026-12-03).
 

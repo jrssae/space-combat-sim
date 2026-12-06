@@ -122,7 +122,7 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
   they degrade cleanly ("total unknown"); documented, not ported.
 - A Windows `performance_cores()` (`native/src/threads.rs:352`): on Windows it falls back to logical cores; results do not
   change (1 against 6 threads), only the default thread count. Documented, not ported.
-- Code signing, an installer, Windows on ARM, macOS.
+- Code signing, an installer, Windows on ARM. (macOS was listed here until it joined M9 on 2026-12-06; it is in progress.)
 - Distribution kernels (CachyOS's kernels, Mint's HWE kernel), NVIDIA's proprietary driver and bare-metal installs: a distrobox
   shares the host's kernel and GPU (D9.6). Building from source on the other distributions (the setup, asset and test scripts):
   only the release is checked. Distribution packages (AUR, Flatpak, `.deb`, `.rpm`) and store listings: releases are a tarball
