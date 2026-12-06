@@ -261,6 +261,10 @@ const ENTRIES: Dictionary = {
 	&"fsr_sharpness": {"type": TYPE_FLOAT, "default": 0.2, "min": 0.0, "max": 2.0,
 		"category": &"graphics", "label": "FSR sharpness", "step": 0.1,
 		"doc": "FSR's sharpening, for fsr1 and fsr2 (M4-T40): Godot's scale, 0 the sharpest, 2 the softest; live"},
+	# M9-T23
+	&"adaptive_resolution": {"type": TYPE_BOOL, "default": true,
+		"category": &"graphics", "label": "Adaptive resolution",
+		"doc": "The 3D view's render scale drops, down to half the window's height, when frames miss the display's frame time (at most 60 Hz's), and comes back with headroom (M9-T23, Q11): FSR 1.0 under native, the player's upscaler under a bilinear or fsr1 preset, held under fsr2. A fast GPU stays at its preset; the HUD stays at the window's size; live"},
 }
 
 ## Keys that were renamed: old name -> current name. `Settings.revert` reads a saved file's old key when the current

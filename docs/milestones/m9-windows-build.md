@@ -182,7 +182,7 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC15 | The AppImage on that release: runs from a `chmod +x` download with no `libfuse2` installed, passes the release smoke (exit 0, no `ERROR:` line) and a windowed Wayland run with `state render` (`forward_plus`, `vulkan`) and the pad in each distrobox and on the host, and writes nothing beside itself | A | |
 | AC17 | macOS development (D9.9): on the M1 MacBook Pro, from a fresh clone, `setup_godot.sh`, `gen_assets.sh`, `build_native.sh`, the import and `run_tests.sh --quick` run unmodified and green; the tutorial and a free-flight docking-bay launch start with Forward+ on Metal and no `ERROR:` line; Linux outputs unchanged | A | |
 | AC18 | Shader warm-up (T22): after the loading screen, the tutorial launch and a free-flight docking-bay launch compile at most a handful of pipelines (Godot's `PIPELINE_COMPILATIONS_*` monitors), and no frame after the first in space takes over 50 ms, on the M1 (Metal), on the reference machine (Vulkan) and on Windows (T10's runner, T12's RTX 3060 PC); the loading screen's added time recorded | A | M1 met 2026-12-06 (117/91 to 0 pipelines, worst 26/17 ms, +0.35/0.17 s load); Vulkan pending |
-| AC19 | Adaptive resolution (T23, on by default, Q11): with it on, the free-flight docking-bay launch at 1080p on the M1 keeps at least 95 % of frames inside the display's frame time and the render scale returns to native where there is headroom; off, nothing changes; the reference machine stays at native scale through the tutorial | A | |
+| AC19 | Adaptive resolution (T23, on by default, Q11): with it on, the free-flight docking-bay launch at 1080p on the M1 keeps at least 95 % of frames inside the display's frame time and the render scale returns to native where there is headroom; off, nothing changes; the reference machine stays at native scale through the tutorial | A || M1 met 2026-12-06 (bay launch 97.5 % inside vs 60.4 % off, back to 1.0 by 20 s; off unchanged); reference machine pending |
 | AC20 | (H) On the M1 MacBook Pro: the tutorial and a free-flight launch in a non-Starfury hull with the gamepad, no visible freeze or judder at the first shots, settings kept after a restart | H | |
 | AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
 
@@ -787,6 +787,14 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
 - **Answered (Q11):** on by default on every machine; FSR 1; render scale between 0.5 and 1.0 of the window height. Metal reports
   no GPU time (`viewport_get_measured_render_time_gpu` is 0 on the M1), so the signal is the frame time.
 - **Done when:** AC19; unit tests for the controller (`RefCounted`, fed frame times).
+- **Done (M1 half, 2026-12-06):** setting `adaptive_resolution`, on by default. `Upscaler` feeds wall-clock frame times to
+  `AdaptiveScale` (pure) and applies its scale through `Upscaling.adaptive_plan`. The target is the display's frame time, at
+  most 60 Hz's. The scale runs from 1.0 to 0.5 in about 10 % steps. It drops on 3 misses in 20 frames, rises on headroom or a
+  probe after 3 s, and a failed probe backs off, so it never pumps. Under `native` it upscales with FSR 1.0; under a bilinear or
+  fsr1 preset, the preset is the ceiling; it is held under fsr2. On the M1 at 1080p with default settings, frames inside 60 Hz
+  rose from 60.4 to 97.5 % over the first 10 s of the Frazi bay launch, and from 72.6 to 97.4 % in the tutorial. The scale is
+  back at 1.0 by 20-30 s. Vsync does not hold frames on Metal here (`docs/research-notes.md`). **Open:** the reference machine
+  stays at native through the tutorial (maintainer).
 
 ### M9-T24 macOS plumbing
 

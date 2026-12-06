@@ -458,8 +458,10 @@ func test_render_provider_and_entries_leave_with_the_status() -> void:
 	var provider: ConsoleStateProvider = registry.get_provider(&"render")
 	assert_not_null(provider, "RenderStatus registers provider 'render'")
 	var expected_keys: Array[StringName] = [&"renderer", &"driver", &"fps", &"frame_ms", &"draw_calls", &"triangles", &"vram_mb", &"vram_used_gb",
-			&"vram_total_gb", &"vram_pct", &"far_dots", &"gpu", &"gpu_ms", &"display", &"window"]
+			&"vram_total_gb", &"vram_pct", &"far_dots", &"gpu", &"gpu_ms", &"display", &"window", &"render_scale", &"adaptive",
+			&"target_ms", &"inside_pct", &"scale_changes"]
 	assert_eq(provider.keys(), expected_keys, "the §6.4 keys")
+	assert_eq(registry.read("render.adaptive")["value"], "none", "no upscaler in this tree (M9-T23)")
 	for key: StringName in expected_keys:
 		assert_false(provider.is_writable(key), "%s is read-only" % key)
 		assert_true(registry.read("render." + String(key))["ok"], String(key))

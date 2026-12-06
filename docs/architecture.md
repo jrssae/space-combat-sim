@@ -1095,6 +1095,21 @@ example `upscale fsr2 quality`) or a saved settings file. Until T40's fix round 
 (`ConsoleRegistry.execute_all`), and its log prints the upscaler and anti-aliasing in use. A held scale (`1080p` or a number, the tools' default) is a bilinear stretch, as
 before T40.
 
+**Adaptive resolution (M9-T23, Q11).** With `settings.adaptive_resolution` (on by default everywhere), `Upscaler` feeds each frame's
+wall-clock time to `AdaptiveScale` (pure) and applies its scale through `Upscaling.adaptive_plan`, the same path as the presets.
+
+- **What it aims for.** The target is the display's frame time, capped at 60 Hz's: above 60 Hz, sharpness wins.
+- **How it moves.** Three misses in 20 frames drop the scale to a step the mean frame time says fits, between 1.0 and 0.5 of
+  the window's height. Frame cost is taken to go with the square of the scale.
+- **How it rises.** A run of fast frames raises it one step. After 3 s without a miss, it probes one step up. A probe that
+  misses goes back, and that step's next probe waits twice as long (up to 32 s), so it never pumps.
+- **What it ignores.** The first 30 frames, stalls over 250 ms and the 4 frames after a change are not judged.
+- **The player's upscaler.** Under `native` it upscales with FSR 1.0. Under a `bilinear` or `fsr1` preset it keeps that upscaler,
+  and the preset is the ceiling. It is held under `fsr2`, whose temporal history goes with the render size, and when the preset
+  is at 0.5 or below.
+- **Console.** `state render` shows `render_scale`, `adaptive`, `target_ms`, `inside_pct` (frames inside the target since the
+  scene started) and `scale_changes`.
+
 ## 8. Camera
 
 - **Cockpit**: `Camera3D` glued to `CockpitAnchor` (hardpoint) via `RemoteTransform3D`; FOV 75°. The pilot looks out of a built cabin (M3-T29, `docs/design-references.md`, the second

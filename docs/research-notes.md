@@ -432,7 +432,8 @@ Logs in `reports/proton/<run id>/`, screenshots in `references/screenshots/M9-T1
 Measured with the `pipelines` command and provider (`src/rendering/pipeline_watch.gd`): Godot's `PIPELINE_COMPILATIONS_*`
 monitors and wall-clock frame times from the end of the scenario's build. 1920x1080, vsync off, started from the front end through
 `user://autoexec.cfg` (a `--console-exec` run boots Main directly first, which pollutes the counts). "Worst" is the worst frame
-after the first in space.
+after the first in space. These runs used the M1's saved settings, `upscaler fsr1` at `quality`
+(0.67), `fxaa` and `texture_detail low`, not the defaults.
 
 | Run (Godot shader cache warm) | Pipelines after load | First frame | Worst after | Loading screen added |
 |---|---|---|---|---|
@@ -459,3 +460,22 @@ of CPU behind the frozen loading screen. That build, not the shaders, was most o
   nothing and need one-instance stand-ins. A mirrored transform or a `transparency` above 0 is its own pipeline. Canvas pipelines
   need each RS 2D primitive kind. `_process` delta is clamped by the physics step limit, so time frames by the wall clock.
 - **Open:** the same numbers on the reference machine (Vulkan, RX 6950 XT), at M9-T22's maintainer check.
+
+## Adaptive resolution on Metal (M9-T23; verified 2026-12-06, Godot 4.7.2, M1 MacBook Pro 2020, macOS)
+
+- **Vsync does not hold frames on Metal here.** With vsync on (`window_get_vsync_mode` 1) and the built-in display at 60 Hz
+  (`screen_get_refresh_rate` 60), an empty window ran at 66-75 fps and the game at up to 141 fps. Frame times are not quantised to
+  the interval, so `AdaptiveScale` sees headroom directly. Its probe-up path is for drivers that do hold frames (Vulkan FIFO).
+- **GPU time:** `viewport_get_measured_render_time_gpu` is 0 on Metal, so the signal is the wall-clock frame time.
+- **Numbers.** 1920x1080 with the default graphics settings (`upscaler native`, `smaa`, `texture_detail high`), vsync on, started
+  from the front end through `user://autoexec.cfg`. "Inside" means frames within 1.1 x 16.67 ms since the scene started; the
+  first 30 frames and stalls are left out.
+
+| Run | Inside at 5 s | at 10 s | at 20 s | Scale |
+|---|---|---|---|---|
+| Free flight `narn_frazi` bay launch, off | 79.7 % | 60.4 % | 75.8 % | 1.0 throughout |
+| Free flight bay launch, on (2 runs) | 96.4-97.3 % | 97.5-97.7 % | 98.6-98.7 % | 0.9, then 0.8 at 10 s, 1.0 by 20 s; 4 changes |
+| Tutorial, off | - | 72.6 % | 85.3 % (at 30 s) | 1.0 |
+| Tutorial, on | - | 97.4 % | 99.0 % (at 30 s) | 0.8 at 10 s, 1.0 by 30 s; 5 changes |
+
+- **Open:** the reference machine (Vulkan, RX 6950 XT) should stay at 1.0 through the tutorial. That is the maintainer's check.

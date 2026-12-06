@@ -58,6 +58,24 @@ static func plan(upscaler: StringName, preset: StringName, custom_scale: float) 
 	return {"upscaler": applied, "preset": chosen, "mode": mode(applied), "scale": preset_scale(chosen, custom_scale)}
 
 
+## Whether adaptive resolution (M9-T23) may move the scale under `p_plan`: not under FSR 2.2, whose temporal history is tied to
+## the render size (the player's fixed choice), and not when the preset is already at or below its floor.
+static func adaptive_allowed(p_plan: Dictionary) -> bool:
+	return not temporal(p_plan["upscaler"]) and float(p_plan["scale"]) > AdaptiveScale.MIN_SCALE
+
+
+## `p_plan` with adaptive resolution's `scale` (at most the plan's own): below native it upscales with FSR 1.0 (Q11), below a
+## bilinear or FSR 1.0 preset with the player's upscaler.
+static func adaptive_plan(p_plan: Dictionary, scale: float) -> Dictionary:
+	if scale >= float(p_plan["scale"]) - 0.0001:
+		return p_plan
+	var out: Dictionary = p_plan.duplicate()
+	out["scale"] = scale
+	if p_plan["upscaler"] == NATIVE:
+		out["mode"] = mode(FSR1)
+	return out
+
+
 ## Sets `viewport`'s 3D scaling to `p_plan` (from `plan`) with FSR's sharpness (Godot's scale: 0 is the sharpest, 2 the softest).
 static func apply(viewport: Viewport, p_plan: Dictionary, sharpness: float) -> void:
 	viewport.scaling_3d_mode = p_plan["mode"]

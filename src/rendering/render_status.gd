@@ -7,7 +7,8 @@ extends Node
 ## there is no display: import, CI, GUT), `fps`, `frame_ms`, `draw_calls`, `triangles`, `vram_mb` (the game's own), `vram_used_gb`,
 ## `vram_total_gb` and `vram_pct` (the whole card, from the driver; -1 when it gives none: M8-T20), `driver` (`vulkan` or `d3d12`,
 ## M9-T08), `far_dots` (ships drawn as
-## dots, M4-T11), `gpu`, `gpu_ms`, `display` and `window` (M4-T41).
+## dots, M4-T11), `gpu`, `gpu_ms`, `display` and `window` (M4-T41); `render_scale`, `adaptive`, `target_ms`, `inside_pct` and
+## `scale_changes` (adaptive resolution, M9-T23).
 
 const RENDERER_HEADLESS: StringName = &"headless"
 ## The card's memory is sampled this far apart at most, about twice a second (D86): a file read is not per-frame work.
@@ -84,6 +85,16 @@ func _ready() -> void:
 		&"display": {"get": display_server, "doc": "Display server: wayland, x11 or headless (M4-T41)"},
 		&"window": {"get": func() -> String: return "%dx%d" % [window_size().x, window_size().y],
 				"doc": "Window size in pixels, 0x0 when headless (M4-T41)"},
+		&"render_scale": {"get": func() -> float: return snappedf(get_viewport().scaling_3d_scale, 0.001),
+				"doc": "The 3D view's render scale, a share of the window's height (M4-T40, M9-T23)"},
+		&"adaptive": {"get": func() -> String: return _upscaler().adaptive_state() if _upscaler() != null else "none",
+				"doc": "Adaptive resolution (M9-T23): on, off, or why it is held (fsr2, preset, headless)"},
+		&"target_ms": {"get": func() -> float: return snappedf(_upscaler().adaptive.target_ms, 0.01) if _upscaler() != null else 0.0,
+				"unit": "ms", "doc": "The frame time adaptive resolution holds: the display's, at most 60 Hz's (M9-T23)"},
+		&"inside_pct": {"get": func() -> float: return snappedf(_upscaler().adaptive.inside_pct(), 0.1) if _upscaler() != null else 0.0,
+				"unit": "%", "doc": "Frames inside target_ms since the scene started, the first frames and stalls left out, on or off (M9-T23)"},
+		&"scale_changes": {"get": func() -> int: return _upscaler().adaptive.changes if _upscaler() != null else 0,
+				"doc": "Times adaptive resolution changed the scale since the scene started (M9-T23)"},
 	}), self)
 
 
@@ -100,6 +111,10 @@ func vram(now_ms: int = Time.get_ticks_msec()) -> VramReading:
 		_vram_at_ms = now_ms
 		vram_reads += 1
 	return _vram
+
+
+func _upscaler() -> Upscaler:
+	return get_tree().get_first_node_in_group(Upscaler.GROUP) as Upscaler if is_inside_tree() else null
 
 
 static func _frame_ms() -> float:
