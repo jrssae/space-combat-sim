@@ -467,7 +467,87 @@ of CPU behind the frozen loading screen. That build, not the shaders, was most o
   draw would have used the old one, so calling `get_rid()` forces the update first. Empty multimeshes and idle particles draw
   nothing and need one-instance stand-ins. A mirrored transform or a `transparency` above 0 is its own pipeline. Canvas pipelines
   need each RS 2D primitive kind. `_process` delta is clamped by the physics step limit, so time frames by the wall clock.
-- **Open:** the same numbers on the reference machine (Vulkan, RX 6950 XT), at M9-T22's maintainer check.
+- **Open:** the same numbers on the reference machine (Vulkan, RX 6950 XT): measured, "Shader pipelines and the warm-up on Vulkan" below.
+
+## Shader pipelines and the warm-up on Vulkan (M9-T22, AC18; measured 2026-12-06, HEAD `c67cf3c2`, Godot 4.7.2, RX 6950 XT on RADV, Wayland)
+
+Same method as the Metal section above (the `pipelines` and `warmup` providers, started from the front end through
+`user://autoexec.cfg`, 1920x1080, "worst" = the worst frame after the first in space, 900 ticks of play), with the machine's own
+data left alone: every run had a throwaway user dir and cache dir (`XDG_DATA_HOME`, `XDG_CACHE_HOME`, `MESA_SHADER_CACHE_DIR` on
+Linux; the prefix's `%APPDATA%` and a cache dir of its own under Proton), default settings, `--audio-driver Dummy`, `read --gpu`
+locks and a quiet GPU (no lock holder, `gpu_busy_percent` at most 6 for four readings 2 s apart) before each run. Per case the first
+run starts with every cache empty (**cold**: Godot's `shader_cache/` and `vulkan/` pipeline cache, Mesa's cache), the next ones
+reuse what it wrote (**warm**). The warm-up is switched with `set settings.shader_warmup false|true`. "Added" is the warm-up's own
+`warmup.ms`. After a tutorial start with the warm-up on the caches hold about 17 MB (`shader_cache`), 3.0 MB (`vulkan`) and
+6 MB (Mesa's). Free flight is `play free_flight 0 narn_frazi` (the bay launch).
+
+- **Vsync:** on Wayland the host cannot turn it off (`The requested V-Sync mode Disabled is not available`), so those runs are held to
+  60 fps and the frame times are wall-clock frames as they are (a hitch still shows in full). Under Proton vsync off works (475-760 fps).
+- **Adaptive resolution (T23)** is on by default and ran its course in every run: the render scale at the end was 0.50-1.00 on the
+  Wayland host (the window is 2400x1350 there, the compositor scales by 1.25) and 1.00 under Proton. It does not change a pipeline
+  count, but it is T23's "should stay at 1.0" check: it did not, on this host with vsync held (about 0.5-0.9 in most runs).
+
+**Host, editor build (`.tools/godot/godot --path .`), tutorial and free-flight bay launch:**
+
+| Run | Pipelines after load | First frame | Worst after | Loading screen added |
+|---|---|---|---|---|
+| Tutorial, off, warm (2 runs) | 117 (surface 82, specialisation 31, canvas 4) | 195 ms | 55 ms (frame 1, +9 pipelines) | - |
+| Tutorial, on, warm (2 runs) | 0 | 63-64 ms | 34-39 ms | 311-312 ms (334 items, 229 pipelines) |
+| Free flight, off, warm (2 runs) | 91 (62, 25, 4) | 12 ms | 50-51 ms (frame 1, +10) | - |
+| Free flight, on, warm (2 runs) | 0 | 7 ms | 26-35 ms | 140 ms (189 items, 177 pipelines) |
+| Tutorial, off, cold | 117 | 2443 ms | 119 ms (frame 1, +9), 87 ms (+7) | - |
+| Tutorial, on, cold | 0 | 132 ms | 36 ms | 4547 ms |
+| Free flight, off, cold | 91 | 1698 ms | 135 ms (frame 1, +10) | - |
+| Free flight, on, cold | 0 | 14 ms | 41 ms | 3571 ms |
+
+**Host, release build (`build_release.sh` at the same HEAD; one warm run each, cold with repeats):**
+
+| Run | Pipelines after load | First frame | Worst after | Loading screen added |
+|---|---|---|---|---|
+| Tutorial, off, warm | 115 (80, 31, 4) | 193 ms | 55 ms (+9) | - |
+| Tutorial, on, warm | 0 | 61 ms | 43 ms | 304 ms |
+| Free flight, off, warm | 91 (62, 25, 4) | 12 ms | 49.8 ms (+10) | - |
+| Free flight, on, warm | 0 | 7 ms | 34 ms | 134 ms |
+| Tutorial, off, cold | 115 | 2319 ms | 128 ms (+9), 96 ms (+7) | - |
+| Tutorial, on, cold (5 runs) | 0 | 126-171 ms | 24-43 ms | 4.36-4.54 s |
+| Free flight, off, cold | 91 | 1541 ms | 178 ms (+10) | - |
+| Free flight, on, cold (4 runs) | 0 | 5-8 ms | 35-40 ms | 3.34-3.61 s |
+
+**Distroboxes, release build, tutorial, Wayland (`--display-driver wayland`):**
+
+| Box | Off, warm: after load, worst | On, warm: first, worst, added | Off, cold: first, worst | On, cold: first, worst, added |
+|---|---|---|---|---|
+| Arch | 115, 54 ms (+9) | 61 ms, 40 ms, 306 ms | 2330 ms, 127 ms | 4 runs: 144-160 ms; 31, 33, 33 and **51 ms** (frame 45, +0 pipelines); 4.50-4.54 s |
+| CachyOS | 115, 55 ms (+9) | 61 ms, 44 ms, 313 ms | 2354 ms, 129 ms | 1 run: 95 ms; 28 ms; 4.58 s |
+| Mint | 115, 54 ms (+9) | 62 ms, 22 ms, 311 ms | 2506 ms, 134 ms | 4 runs: 105-166 ms; 36, 48, **52** and **55 ms** (the 52 and 55 at frame 1, +0 pipelines); 3.47-3.85 s |
+
+**Windows zip under Proton (CI run 47639489695, `c67cf3c2`; GE-Proton11-7, throwaway prefix, `scripts/proton_smoke.sh`'s launcher).**
+Godot picked **`vulkan`** (`render.display = Windows`, `render.gpu` the RX 6950 XT; no D3D12 fallback was needed).
+
+| Run | Pipelines after load | First frame | Worst after | Loading screen added |
+|---|---|---|---|---|
+| Tutorial, off, warm | 115 (80, 31, 4) | 270 ms | 82 ms (+9) | - |
+| Tutorial, on, warm | 0 | 84 ms | 14.5 ms | 383 ms |
+| Free flight, off, warm | 91 (62, 25, 4) | 15 ms | 71 ms (+10) | - |
+| Free flight, on, warm | 0 | 7 ms | 14.4 ms | 163 ms |
+| Tutorial, off, cold (3 runs) | 115 | 2.39-2.70 s | 152 and 174 ms (+9); one run 1023 ms (see below) | - |
+| Tutorial, on, cold (3 runs, +1 watched) | 0 | 124-200 ms | 15, 16 and **63 ms** (frame 1, +0); one run 1021 ms (see below) | 4.6-5.0 s |
+| Free flight, off, cold | 91 | 1674 ms | 1021 ms (see below) | - |
+| Free flight, on, cold | 0 | 12 ms | 13.9 ms | 3.41 s |
+
+- **1 s stalls under Proton, cold runs:** in the first batch, three of the four cold runs (tutorial off and on, free flight off) had
+  20-23 frames of about 1020 ms, every 384 frames from frame 3, 0 pipelines in each, fps 19-38 for the run. Five later cold runs
+  (one with the cache directories watched, which grew steadily and stalled nowhere) had none. The other agents were busy on the
+  machine (load average about 2); the cause is not known. Numbers kept for T31 (load stalls).
+- **Stray frames just over 50 ms on cold caches:** with the warm-up on, a cold run sometimes has one frame of 51-63 ms, always
+  with 0 pipelines compiled in it and mostly the frame right after the first (Mint 2 of 4 runs, Arch 1 of 4, Proton 1 of 5; host 0 of 11,
+  CachyOS 0 of 1). Every warm run is at most 44 ms. What the frame is was not looked into.
+- **Result against AC18** (at most a handful of pipelines, no frame after the first over 50 ms): **pipelines: met everywhere**
+  (117/115/91 to 0, in both scenarios, warm and cold, on the host, in the three boxes and under Proton). **Frames, warm cache: met
+  everywhere** (host 26-43 ms, boxes 22-44 ms, Proton 14-15 ms; with the warm-up off the frame after the first is 50-82 ms with 9-10
+  pipelines compiled in it). **Frames, cold cache: met on the host; not on every run on Arch, Mint and Proton**, the strays above.
+  The loading screen is 0.13-0.38 s longer on a warm cache and 3.3-5.0 s on a cold one (the cold run without the warm-up pays 1.5-2.7 s
+  for its first frame instead).
 
 ## Adaptive resolution on Metal (M9-T23; verified 2026-12-06, Godot 4.7.2, M1 MacBook Pro 2020, macOS)
 
