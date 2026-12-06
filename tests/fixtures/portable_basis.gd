@@ -41,7 +41,16 @@ static func finish(case: String) -> int:
 		ParityFixture.record(FIXTURE, case, entries)
 		_loaded = false
 		return mismatches
-	return mismatches + _learned.size()
+	var count: int = mismatches + missing()
+	# A later test that forgets `begin` must not inherit this one's count.
+	mismatches = 0
+	_learned.clear()
+	return count
+
+
+## The angles met since `begin` that needed an entry the table lacks (M9-T21; Linux only, outside a recording).
+static func missing() -> int:
+	return _learned.size()
 
 
 ## `Basis.from_euler(euler)` (YXZ, the default order), Linux's bits everywhere (see the header).

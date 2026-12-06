@@ -57,3 +57,21 @@ func test_its_axis_turn_is_the_engines_turn_everywhere() -> void:
 			worst = maxf(worst, (b[k] - engine[k]).length())
 		worst = maxf(worst, absf(b.determinant() - 1.0))
 	assert_lt(worst, 1.0e-5, "within rounding of the engine's axis turn, and a rotation (worst %.9f)" % worst)
+
+
+func test_an_angle_missing_from_the_table_is_counted() -> void:
+	if not ParityFixture.exact() or ParityFixture.recording():
+		pass_test("the table is read bit for bit on Linux outside a recording only")
+		return
+	# The 2 000-angle sweep's inputs are not the parity tests' angles, so some need an entry the table lacks.
+	PortableBasis.begin()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 906
+	var tried: int = 0
+	while PortableBasis.missing() == 0 and tried < 2000:
+		PortableBasis.from_euler(Vector3(rng.randf_range(-30.0, 30.0), 0.0, 0.0))
+		tried += 1
+	assert_gt(PortableBasis.missing(), 0, "an angle glibc rounds off the 64-bit value, not in the table, is met (%d tried)" % tried)
+	# Outside a recording `finish` writes nothing; it must report the missing entry and forget it.
+	assert_gt(PortableBasis.finish("unused"), 0, "finish counts the missing entry")
+	assert_eq(PortableBasis.missing(), 0, "and starts the next test clean")
