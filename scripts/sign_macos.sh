@@ -2,7 +2,7 @@
 # Turns the exported macOS app into the download a Mac accepts without a warning (M9-T28, Q13): signs the native library and the
 # app with the maintainer's Developer ID under the hardened runtime, packs them in a DMG with an Applications link, signs the
 # DMG, notarizes it with Apple, staples the ticket and checks the result the way Gatekeeper will. Runs on the maintainer's Mac only.
-# Usage: sign_macos.sh <space-combat-sim.app> <output .dmg>
+# Usage: sign_macos.sh <app bundle> <output .dmg>
 # Environment:
 #   SCS_SIGN_IDENTITY   the SHA-1 hash of the signing identity (default: the newest valid "Developer ID Application" one;
 #                       several share one name, so the hash is the only unambiguous choice)
@@ -80,7 +80,7 @@ scs_clone_tree "${APP}" "${stage}/dmg/$(basename "${APP}")"
 ln -s /Applications "${stage}/dmg/Applications"
 rm -f "${DMG}"
 start="${SECONDS}"
-hdiutil create -quiet -volname "Space Combat Sim ${version}" -srcfolder "${stage}/dmg" -fs HFS+ -format ULFO "${DMG}"
+hdiutil create -quiet -volname "B5 Space Combat Sim" -srcfolder "${stage}/dmg" -fs HFS+ -format ULFO "${DMG}"
 sign "${DMG}"
 codesign --verify --strict --verbose=2 "${DMG}"
 echo "sign_macos.sh: ${DMG#"${ROOT}"/}: $(du -h "${DMG}" | cut -f1) in $((SECONDS - start)) s"

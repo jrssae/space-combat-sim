@@ -587,6 +587,11 @@ Godot picked **`vulkan`** (`render.display = Windows`, `render.gpu` the RX 6950 
   47 s); a windowed run showed `forward_plus`, `metal`, `Apple M1 (Apple7)`, 120 fps at 960x540, and wrote its screenshot and data
   under `~/Library/Application Support/Godot/app_userdata/space-combat-sim/`. No pad was connected (`joypads.count = 0`), so
   whether SDL needs the Input Monitoring permission under the hardened runtime is still open.
+- **Names after T30 (Q14):** Godot names the bundle's executable, its `.pck` and `CFBundleName`/`CFBundleDisplayName` after
+  `application/config/name`, not after the `.app` file name, and the preset has no name option; `build_release.sh` therefore sets the two
+  plist keys to "B5 Space Combat Sim" with `plutil` before signing, and the executable and pack inside keep `space-combat-sim`. The
+  other platforms' file names changed with their export paths (`B5-Space-Combat-Sim.x86_64`, `.exe`, `.console.exe`, `.pck`);
+  the older notes above keep the names they were measured under.
 - **Entitlements: none.** Godot's GDScript needs no JIT. Library validation stays on: the dylib and the app carry the same
   team's signature. Signed ad hoc under the hardened runtime, the app cannot load the dylib ("mapping process and mapped file
   (non-platform) have different Team IDs"), which is library validation working, not an entitlement to add.

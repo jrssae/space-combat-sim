@@ -190,7 +190,7 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC19 | Adaptive resolution (T23, on by default, Q11): with it on, the free-flight docking-bay launch at 1080p on the M1 keeps at least 95 % of frames inside the display's frame time and the render scale returns to native where there is headroom; off, nothing changes; the reference machine stays at native scale through the tutorial | A || M1 met 2026-12-06 (bay launch 97.5 % inside vs 60.4 % off, back to 1.0 by 20 s; off unchanged); reference machine pending |
 | AC21 | macOS DMG (T28): `scripts/build_release.sh` on the M1 writes an arm64 `.app` (the dylib in `Contents/Frameworks`) in a DMG, signed with the Developer ID under the hardened runtime, notarized (`notarytool` status Accepted) and stapled; `spctl --assess` and `stapler validate` pass; the app copied from the DMG passes the release smoke (exit 0, no `ERROR:` line) and a windowed Metal run; `user://` under `~/Library/Application Support`; the DMG under 2 GB | A | Met 2026-12-06: signed with the Developer ID (hardened runtime, no entitlements), notarytool Accepted in 481 s, stapled; `stapler validate` and `spctl` (DMG and the app inside: "Notarized Developer ID") pass; the release smoke of the app copied out of the DMG ok; windowed Metal runs from the DMG and from `/Applications` (`forward_plus`, `metal`); the pad works (maintainer, no Input Monitoring prompt); `user://` under `~/Library/Application Support`; DMG 726 MB |
 | AC22 | macOS on CI and the release (T29): every push builds the dylib on a GitHub Apple Silicon runner, exports an unsigned `.app` from the Linux-built assets and smokes it; a script on the M1 adds the signed DMG to a tag's draft release and its line to `SHA256SUMS` | A | |
-| AC23 | Display name (T30, Q14): the window title, the macOS menu bar and Finder name, the Windows file properties and taskbar, and the Linux launcher show "B5 Space Combat Sim"; the release files are `B5-Space-Combat-Sim-<version>-...` (tarball, AppImage, zip, DMG) with the executables named to match; settings and logs still under `.../app_userdata/space-combat-sim/`; every platform's release smoke green | A | |
+| AC23 | Display name (T30, Q14): the window title, the macOS menu bar and Finder name, the Windows file properties and taskbar, and the Linux launcher show "B5 Space Combat Sim"; the release files are `B5-Space-Combat-Sim-<version>-...` (tarball, AppImage, zip, DMG) with the executables named to match; settings and logs still under `.../app_userdata/space-combat-sim/`; every platform's release smoke green | A | macOS met 2026-12-06 (DMG, app name, title, user://); Linux and Windows open |
 | AC24 | Load stalls (T31): from the installed signed app on the M1, the main menu shows and a mission starts without a spinning beach ball (the main thread answers the window server at least every 2 s while loading); the times to the menu and to flight are recorded before and after, first launch and later launches | A | |
 | AC20 | (H) On the M1 MacBook Pro: the tutorial and a free-flight launch in a non-Starfury hull with the gamepad, no visible freeze or judder at the first shots, settings kept after a restart | H | |
 | AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
@@ -305,7 +305,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T27 | macOS docs and play-test: architecture's platform line, `CLAUDE.md`, the research notes (the M1 numbers), `docs/playtest.md`, `info.md`, the roadmap; the (H) play-test on the M1 | T22 to T26 | Sonnet, maintainer | M1 | AC20; AC8's docs name macOS | in progress |
 | T28 | macOS release DMG on the M1: the "macOS release" preset (arm64), the dylib in the bundle, the hardened runtime and entitlements, `build_release.sh`'s macOS mode, `scripts/sign_macos.sh` (sign, DMG, notarize, staple, verify), the smoke from the DMG (Q13, D9.9) | T24, T25 | Opus | M1 | AC21 | done |
 | T29 | macOS on CI and the release: a per-push job on GitHub's Apple Silicon runner (dylib, unsigned export, smoke), the M1 script that adds the signed DMG and its checksum to a tag's draft release; README's download line (Q13) | T28, T30, T17 | Opus | M1 and the macOS runner | AC22 | not started |
-| T30 | The display name "B5 Space Combat Sim" on every OS and the release files renamed to match; the settings folder unchanged (Q14) | T28 | Sonnet | M1 and Linux (Windows on CI) | AC23 | in progress |
+| T30 | The display name "B5 Space Combat Sim" on every OS and the release files renamed to match; the settings folder unchanged (Q14) | T28 | Sonnet | M1 and Linux (Windows on CI) | AC23 | in progress (Linux and macOS done; Windows on CI) |
 | T31 | Load stalls: the beach ball at app start and at mission start on the M1, measured, found and fixed on every platform | T28 | Opus | M1 and Linux | AC24 | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
@@ -938,13 +938,16 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
   Tests: `test_app_identity.gd` (title, project name pinned), `DisplayNameTests` and the renamed tarball and AppImage checks in
   `test_release_scripts.py`. Checked in a staged scratch copy: a real `build_release.sh --no-gen` and its smoke, the tarball and the
   AppImage (`Name=B5 Space Combat Sim`), and the exported binary's window titled "B5 Space Combat Sim" (`wmctrl`, X11).
-- **Left for gobook (macOS, not touched here):** the `macOS release` preset (`export_path` `build/macos/B5 Space Combat Sim.app`, the
-  bundle name and display name; the bundle id stays); `scripts/sign_macos.sh` (usage line, the DMG volume name "B5 Space Combat Sim
-  <version>" or as Q14 says); `build_release.sh`'s macOS branch and header comment (`BIN`, `REQUIRED`, the DMG name
-  `B5-Space-Combat-Sim-<version>-macos-arm64.dmg`, the app copied out of the DMG, the smoke path under `Contents/MacOS/`, spaces
-  quoted); `MacPresetTests` and `SignMacTests` in `test_release_scripts.py`; the macOS lines of `docs/research-notes.md`'s M9-T28
-  section and `docs/architecture.md`; README's macOS section when it gets a download; the DMG rebuilt, signed and notarized under
-  the new names.
+- **Done (macOS half, 2026-12-06, M1):** the `macOS release` preset exports `build/macos/B5 Space Combat Sim.app`. Godot names the
+  bundle executable, the `.pck` and `CFBundleName`/`CFBundleDisplayName` after the project name whatever the `.app` is called, and the
+  preset has no name option, so `build_release.sh` sets the two plist keys with `plutil` before signing; the executable and pack inside
+  keep `space-combat-sim`. `sign_macos.sh` names the DMG volume "B5 Space Combat Sim"; `MacPresetTests` follows. Staged copy: Python 424
+  ok, Rust 443, `--quick` GUT 2319 of 2319. `build_release.sh --no-gen`: `B5-Space-Combat-Sim-0.9.0-macos-arm64.dmg` (726 MB) holding
+  `B5 Space Combat Sim.app`, signed, notarized (Accepted), stapled, `spctl` accepted (DMG and app), release smoke ok; a windowed run
+  from the mounted DMG shows owner and title "B5 Space Combat Sim"; the log stays under `app_userdata/space-combat-sim/`. (The Mac
+  session first wrote its own title helper in parallel; it was dropped for `AppIdentity` when the two were joined.)
+- **Still to do:** Windows on CI: the zip holds `B5-Space-Combat-Sim.exe`, `.console.exe`, `.pck`, `scs_native.dll`, the file
+  properties show the new product name, `proton_smoke.sh` on that zip. Then this row becomes `done`.
 
 ### M9-T31 Load stalls at app start and mission start
 

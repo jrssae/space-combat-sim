@@ -286,7 +286,7 @@ class MacPresetTests(unittest.TestCase):
         self.assertEqual(mac["binary_format/architecture"], "arm64")
         self.assertEqual(mac["codesign/codesign"], "0")
         self.assertEqual(mac["notarization/notarization"], "0")
-        self.assertEqual(mac["export_path"], "build/macos/space-combat-sim.app")
+        self.assertEqual(mac["export_path"], "build/macos/B5 Space Combat Sim.app")
         self.assertEqual(mac["application/icon"], "res://assets/generated/app_icon/icon.png")
 
     def test_it_shares_the_windows_filters_and_copyright(self) -> None:
