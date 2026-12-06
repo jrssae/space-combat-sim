@@ -5,7 +5,8 @@ gamepad and a keyboard. This page covers setup, the controls, and the checklist 
 
 ## Setup (once)
 
-Requirements: Linux x86_64, a Vulkan GPU driver, `git`, `curl`, `unzip`, `python3` with `numpy`.
+Requirements: Linux x86_64, a Vulkan GPU driver, `git`, `curl`, `unzip`, `python3` with `numpy`. (Windows: play the release zip,
+"M9 acceptance checklist" below; a Windows checkout runs the same scripts under Git Bash, `CLAUDE.md`, "Commands".)
 
 ```
 git clone https://github.com/jrssae/space-combat-sim.git
@@ -137,7 +138,7 @@ radar, speed and bars are on the console's screens) and `set settings.cockpit_li
 
 GPU memory (M8-T20): the debug overlay (F3, or `overlay on`) has a line like `VRAM  4.08 / 15.98 GB (26 %)   GAME 0.81 GB`: what the
 whole card holds (every program, the desktop too) out of its size, as the driver reports it, then the game's own share. It
-updates about twice a second. Where the driver gives no total (not an AMD card on Linux) it reads `VRAM  GAME 0.81 GB   total
+updates about twice a second. Where the driver gives no total (not an AMD card on Linux, and every card on Windows) it reads `VRAM  GAME 0.81 GB   total
 unknown`. The same numbers: `state render` (`vram_used_gb`, `vram_total_gb`, `vram_pct`; -1 when unknown).
 
 Changed after the first play test: yaw and roll swapped (the right stick used to yaw and the D-pad to roll), and
@@ -1497,7 +1498,7 @@ raider strike carrier (M8-T08; the Battle Wagon is gone, M8-T27). Shortcuts are 
 
 ### The release build (M8-T15)
 
-`scripts/build_release.sh` builds `build/release/space-combat-sim.x86_64` (about 15 minutes, nearly all of it the assets);
+On Linux, `scripts/build_release.sh` builds `build/release/space-combat-sim.x86_64` (about 15 minutes, nearly all of it the assets; under Git Bash on Windows it builds `build/windows/` and its zip instead);
 `scripts/release_smoke.sh` runs it headless for 600 ticks (the tutorial's opening; `SMOKE_SCENARIO` plays another scenario).
 
 - [ ] **(H) The release build:** run `build/release/space-combat-sim.x86_64` from a file manager or a shell outside the
@@ -1644,9 +1645,44 @@ from a clean checkout; the workflow always does.
 
 ## M9 acceptance checklist (the (H) criteria)
 
+The Windows build (AC9) and the Linux release on other distributions (AC12). Everything else in M9 is proven by CI and by the
+scripts (`docs/milestones/m9-windows-build.md`). **Linux only:** `scripts/distrobox_setup.sh`, `scripts/distro_smoke.sh`,
+`scripts/proton_smoke.sh`, `scripts/godot_lock.sh`, the benches and capture and sheet scripts (`bench*.sh`, `capture*.sh`,
+`*_sheet.sh`, `measure_*`, `flicker_probe.sh`: they read `/proc`, `/sys` or `/tmp`, or need `xvfb`) and the whole-card VRAM numbers
+do not run on Windows.
+
+### Windows (M9-T12, AC9)
+
+On the RTX 3060 PC, from the release zip of a green CI run (`windows (quick tier, release zip)`, artifact `windows-release`, or
+`scripts/build_release.sh` under Git Bash, which writes the same zip into `build/windows/`).
+
+1. Unzip it anywhere (four files: `space-combat-sim.exe`, `space-combat-sim.console.exe`, `space-combat-sim.pck`,
+   `scs_native.dll`; no VC++ runtime or other install needed) and start `space-combat-sim.exe`. Windows may warn about an unknown
+   publisher (the build is unsigned): More info, Run anyway.
+2. Switch the gamepad on first. Play the tutorial from its start to the end with the gamepad, then again with the keyboard and
+   mouse. A pad that Godot has no button mapping for needs an SDL mapping line in `user://gamecontrollerdb.txt`
+   (`%APPDATA%\Godot\app_userdata\space-combat-sim\gamecontrollerdb.txt`); a line copied from a Linux machine ends
+   `platform:Linux` and does nothing here, so it must end `platform:Windows`.
+3. Open the console (the ` key): `state render` shows `renderer = forward_plus` and `driver = vulkan` (`d3d12` means the fallback
+   ran, and the log says so); note the fps. The whole-card VRAM fields read -1 on Windows. `screenshot` with no path saves under
+   `user://screenshots/`, which is `%APPDATA%\Godot\app_userdata\space-combat-sim\screenshots\`; give a `user://` path, never
+   `/tmp/...`, which Windows reads as `\tmp` on the current drive.
+4. Change a setting (Settings, any row), `save`, quit, start again: it is kept in
+   `%APPDATA%\Godot\app_userdata\space-combat-sim\settings.cfg`.
+5. The log (`%APPDATA%\Godot\app_userdata\space-combat-sim\logs\`, or run `space-combat-sim.console.exe` in a terminal) has no
+   `ERROR:` line.
+
+- [ ] **(H) Tutorial with the gamepad**, start to finish, on the RTX 3060 PC.
+- [ ] **(H) Tutorial with the keyboard and mouse**, start to finish.
+- [ ] **(H) Vulkan in use** (`state render`), fps noted: ______ fps.
+- [ ] **(H) A changed setting survives a restart** (`settings.cfg` under `%APPDATA%`).
+- [ ] **(H) No `ERROR:` in the log.**
+
+Record the results in the milestone file's "Play-test results", labelled "RTX 3060 PC".
+
 ### Linux distributions (M9-T15, AC12)
 
-Switch the gamepad on and unlock the screen. `scripts/distro_smoke.sh all` leaves the release in `reports/distro/release/`
+Linux only, on the maintainer's machine (the boxes are distroboxes made by `scripts/distrobox_setup.sh create`; `status` lists them). Switch the gamepad on and unlock the screen. `scripts/distro_smoke.sh all` leaves the release in `reports/distro/release/`
 (rebuild with `scripts/build_release.sh` and rerun it after a change). From the repository's root, once per box (`arch`,
 `cachyos`, `mint`):
 

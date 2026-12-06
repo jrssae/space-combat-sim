@@ -9,7 +9,7 @@ describe what M1 builds and §15 what M2 adds; §14 is the long-term design that
 
 | Layer | Choice | Version | Licence |
 |---|---|---|---|
-| Target platform | **Linux x86_64 + Vulkan**; **Windows x86_64 from M9** (the maintainer, 2026-11-18). macOS and consoles are not planned (deferred indefinitely). Milestone numbers in this file before 2026-11-18 are the old ones (`docs/roadmap.md` has the mapping) | - | - |
+| Target platform | **Linux x86_64 + Vulkan** and **Windows x86_64 + Vulkan** (M9; D3D12 is the Windows fallback, D9.4 and §23). macOS and consoles are not planned (deferred indefinitely). Milestone numbers in this file before 2026-11-18 are the old ones (`docs/roadmap.md` has the mapping) | - | - |
 | Engine | Godot (official single-precision build, no .NET) | **4.7.2-stable** | MIT |
 | Renderer | Forward+ (Vulkan) | - | - |
 | Controller | Generic XInput-class gamepad through Godot/SDL3's standard `JOY_*` layout; no Xbox-only features | - | - |
@@ -41,7 +41,7 @@ M2 decisions (D20-D29) are in §15.1.
 | D10 | GUT over gdUnit4 | Simpler headless CLI (`-gexit`, exit code 1 on failure), no xvfb caveats, GDScript-first, tracks Godot 4.7. |
 | D11 | 1 unit = 1 metre, SI everywhere, Godot axes (+X right, +Y up, **-Z forward**) | Avoids conversion bugs; Godot's `Basis.z` is backward, so forward is `-basis.z`. |
 | D12 | Vendor addons into `addons/` (GUT and the lens flare, `docs/third-party.md`) | Offline-reproducible builds; standard Godot practice; licences travel with the code. |
-| D13 | Linux x86_64 + Vulkan is the only target; Forward+ on the maintainer's GPU is the acceptance renderer | The maintainer builds this for their own Linux gaming desktop. No per-OS code is written, so Godot keeps other doors open, but nothing else is tested or promised. |
+| D13 | Linux x86_64 and Windows x86_64 (M9), both on Vulkan, are the targets; Forward+ on the maintainer's GPU is the acceptance renderer | The maintainer builds this for their own Linux gaming desktop; M9 adds a Windows build, proven on CI and on the RTX 3060 PC (§23). Per-OS code exists only where a path or a name differs, each behind one helper (D9.4); macOS and consoles are not tested or promised. |
 | D14 | Pod thrust = 8 discrete nozzle forces (4 main, 4 retro) at hardpoint positions; RCS = ideal per-axis force/torque actuator with limits | The asymmetry that matters is in the big pod nozzles; modelling every RCS jet adds allocation maths with no gameplay gain. |
 | D15 | M1 has targeting and weapon modes but nothing shootable: `TargetingSystem` over inert **nav buoys**; `weapon_next` cycles pulse-cannon fire modes | Smallest behaviour that makes every bound button do something verifiable; spinning buoys exercise several independently moving bodies before enemies need them. |
 | D16 | Stay on the official single-precision engine. Large worlds use a floating-origin, free-falling `WorldFrame` plus 64-bit universe coordinates in script | No official double builds exist; the GPU works in float32 anyway; Jolt's 500 m/s cap needs a moving frame regardless (§14.1). |
@@ -2286,8 +2286,8 @@ scripts/bench_quick.sh      the quick check: ramps furball and spread until 30 F
 native/                         Rust crate scs_native (cdylib), skipped by Godot's scan (.gdignore); one native class per file
 native/Cargo.toml, Cargo.lock   gdext pinned "=0.5.5" with feature api-4-7; every crate locked
 native/rust-toolchain.toml      the one Rust version (1.99.1); rustup installs it on first use
-bin/scs_native.gdextension      committed; points Godot at bin/libscs_native.so (built, ignored by git)
-scripts/build_native.sh         cargo build --release --locked into .tools/native-target, then copies the library to bin/
+bin/scs_native.gdextension      committed; points Godot at bin/libscs_native.so (Linux) or bin/scs_native.dll (Windows); built, ignored by git
+scripts/build_native.sh         cargo build --release --locked into .tools/native-target, then copies the library to bin/ (its name per OS: scripts/native_lib_name.sh)
 src/perf/native_lib.gd          NativeLib: the only way GDScript reaches a native class
 src/perf/native_probe.gd        NativeProbe: facade over the trivial ScsNativeProbe, the pattern for later ports
 src/perf/native_boundary_bench.gd   what a call into the library costs (console `native bench`)
@@ -2304,7 +2304,11 @@ native/src/contact_field.rs     ScsContactField: the contact scan's queries (T05
   `cargo` it says the game needs the library and exits 1 (until M4-T37 it exited 0 and the game fell back to GDScript).
   `run_tests.sh` runs it before the import and stops when the build fails or leaves no library, and CI builds once per job
   with cargo's files cached on `Cargo.lock` and the toolchain file. The library is built for baseline x86-64, never
-  `target-cpu=native`, so the maths is the same on every machine.
+  `target-cpu=native`, so the same CPU features are used on every machine; the same bits on every OS need more than that, since
+  the platforms' C runtimes round differently: the kernels' transcendentals come from the `libm` crate and never reach the C
+  runtime (M9-T04; guard `test_the_native_maths_never_reach_the_c_runtime`, `maths_golden`), and the Windows DLL links the C
+  runtime statically (`native/.cargo/config.toml`, M9-T03), so it needs no VC++ redistributable. On Windows the build needs
+  rustup's MSVC toolchain and fails with a message while a Godot has the DLL loaded (Windows locks it).
 - **Crossing the boundary** (Cycle log, cycle 4, debug editor build): a native call with one int costs 0.12 us, 0.22 us through
   a facade, against 0.08 us for a GDScript call; one with a packed array in and one out about 0.35 us plus a few ns per element.
   Packed arrays share their data (copy on write). So the seam is one call per ship per query with packed arrays in and indices
@@ -7239,7 +7243,7 @@ src/mission/control_hint_text.gd      ControlHintText: the live pad and keyboard
   shows the label, the live buttons (a rebind changes them) and a progress bar. Console `checks [status|list|pass|start|stop]`.
 - `target_ahead` has no default binding and `target_prev` only the mouse wheel, so the tutorial does not teach them (D79 beat 8).
 
-### 21.6 The Linux release build (T15, AC10)
+### 21.6 The release builds (T15, AC10; M9-T07, T17)
 
 - `scripts/build_release.sh` fetches the pinned export templates by SHA-512 (`setup_export_templates.sh`), builds the native
   library and the assets, imports and exports `Linux release` from the committed `export_presets.cfg` (reports, tests, docs,
@@ -7253,6 +7257,13 @@ src/mission/control_hint_text.gd      ControlHintText: the live pad and keyboard
   is not embedded) and `scs_native.dll`, then zips those four, flat, as `space-combat-sim-<version>-windows-x86_64.zip` (version from
   `application/config/version`). Godot edits the exe's icon and version info itself (no `rcedit`; `docs/research-notes.md`); the icon
   is the generated `app_icon` asset. `build_release.sh --no-gen` skips the asset build when `assets/generated/` is current.
+- **Releases from a tag (M9-T17, D9.8):** `scripts/pack_linux_release.sh` packs the Linux export as
+  `space-combat-sim-<version>-linux-x86_64.tar.gz` (the executable and `libscs_native.so` side by side in one folder).
+  A pushed tag `v<version>` runs `.github/workflows/release.yml`: `scripts/check_release_tag.sh` insists the tag is `v` plus
+  `application/config/version`, both packages are built and smoked, `scripts/check_glibc_floor.sh` holds the Linux binaries to
+  glibc 2.35 (the build runner's), `scripts/release_checksums.sh` refuses a file of 2 GB or more and writes `SHA256SUMS`, and a
+  **draft** release collects the files for the maintainer to publish (`docs/playtest.md`, "Making a release"). A normal push
+  never runs it.
 
 ## 22. Factions and capital ships (M10)
 
@@ -8238,3 +8249,46 @@ data/capitals/orders.json          the captain's lines and the sitrep's reach
 - **The captain** speaks on the comms panel (the mission's when one runs) as a speaker made for the ship: its name as the
   callsign, its faction's colour.
 - **Console.** `capcmd <attack|launch|recall|escort|hold|jump|sitrep|allow>`; provider `capital_orders` (`info.md`).
+
+## 23. Windows and other Linux distributions (M9)
+
+M9 as it is built (`docs/milestones/m9-windows-build.md`, the checks in `docs/research-notes.md`). The decisions keep their
+milestone numbers D9.1 to D9.8, since D9 is already taken above; D13 carries the target change.
+
+### 23.1 Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D9.1 | **Assets are built once, on Linux.** The `assets` job builds `assets/generated/` and hands it to the Windows job as a CI artifact; the generator never runs on Windows in CI. The asset cache key names `Linux` literally, so no other OS fills its own | One build, the same bytes on both platforms; the Linux cache keeps hitting |
+| D9.2 | **The Windows runner builds the Windows release:** `scs_native.dll` with MSVC, the export with the Windows editor and templates. No cross-export from Linux | The DLL and the export tool chain are Windows binaries |
+| D9.3 | **Windows is verified on CI.** No agent machine runs Windows, so a task's Windows half is proven on the runner after a push, which the maintainer does or authorises | The `windows` job per push (the quick tier, the release zip and its smoke) and `windows-full` (the whole GUT suite with `GUT_SLOW=1`; `workflow_dispatch`, and nightly once the workflow is on `main`) |
+| D9.4 | **Linux does not change.** The Linux jobs, the "Linux release" preset (embedded pack) and `build_release.sh`'s Linux output are as before; per-OS code exists only where a path or a name differs, each behind one helper | The helpers: `native_lib_name` (`scripts/native_lib_name.sh`) and `NativeLib.library_file`, `is_windows` and `find_python` (`scripts/lib_platform.sh`), `ParityFixture.exact` (below). The renderer driver is Vulkan on both; Windows sets `rendering/rendering_device/driver.windows="vulkan"` with `fallback_to_d3d12=true`, `state render` names the `driver`, and the log warns when the fallback is in use (M9-T08) |
+| D9.5 | **Jolt is not cross-platform deterministic.** Godot 4.7.2's `modules/jolt_physics/SCsub` never defines `JPH_CROSS_PLATFORM_DETERMINISTIC`, so a recording that passes through Jolt is bit-exact on Linux only; same-machine determinism (§17.9) is all the repo claims | Windows mode below |
+| D9.6 | **Other Linux distributions are checked in distroboxes** (Arch, CachyOS, Linux Mint) on the maintainer's Linux machine: `scripts/distrobox_setup.sh`, images pinned by digest, each box with its own home so its `user://` stays apart. A box shares the host's kernel, `amdgpu`, `/dev/dri`, `/dev/input` and the Wayland, X11 and PipeWire sockets | It tests a distribution's user space (glibc, Mesa's Vulkan driver, SDL's dependencies, the audio client libraries), not its kernel; each box holds only a default desktop's packages, so a missing dependency shows |
+| D9.7 | **The Windows release also runs under Proton** (`scripts/proton_smoke.sh`, `umu-run`, one pinned build, its own prefix) on the Linux machine: the headless smoke, a Vulkan window, a D3D12 window, the pad | It proves the zip, the DLL's load, both renderers' start, `%APPDATA%` and the pad minutes after a push. It does not prove bit-exact parity (Wine has its own C runtime maths) nor Windows-only behaviour (Defender, file locks, the console wrapper) |
+| D9.8 | **Releases are hosted on GitHub only:** a tag `v<version>` builds the Linux tarball and the Windows zip (an AppImage joins in M9-T18) and attaches them with `SHA256SUMS` to a **draft** release the maintainer publishes (§21.6). No `.deb`, no Flatpak, no store | Hosting, not wide distribution |
+
+### 23.2 Parity across platforms (T04, T05, D9.5)
+
+- **The native maths are the `libm` crate's** (`libm = "=0.2.16"`): the same bits on Linux and Windows, never the C runtime's. The
+  guard `test_the_native_maths_never_reach_the_c_runtime` refuses the std transcendentals, `mul_add` and the trig builtins of
+  gdext and glam in `native/src/**/*.rs` (tests excepted); `maths_golden` (a cargo test) hashes about 1 000 seeded results per
+  function against Linux's recording. GDScript still calls the host's libm, so the six live native-against-GDScript comparisons
+  hold to a measured ULP tolerance (§17.9) and stay exact elsewhere.
+- **Recordings** (`tests/fixtures/parity/`) are made on Linux only. `ParityFixture.exact()` is true on Linux unless the variable
+  `SCS_PARITY_WINDOWS_MODE=1` is set, which forces the Windows mode there, so the Windows mode is exercised on both platforms and recording refuses in it.
+  Each parity file has a class: exact everywhere (stepped by hand, no Jolt), on
+  `libm`, turned inputs made portable (`PortableBasis`, which stores the 1.3 % of angles where glibc's `sinf`/`cosf` is an ULP off
+  the rounded 64-bit value), or Linux-exact with a Windows mode that compares what one run can show (one thread against six,
+  threaded against delayed, two equal runs) with its existing tolerances. The classes are in `tests/fixtures/parity/README.md`.
+- **Windows runner results** (M9-T10): `maths_golden` and the exact classes bit-exact against Linux's recordings, the Windows-mode
+  files and the six live comparisons green, the whole GUT suite green (`docs/research-notes.md`, "The Windows runner's answers").
+
+### 23.3 What each check proves
+
+| Check | Proves | Does not prove |
+|---|---|---|
+| CI `windows` (per push) and `windows-full` | The DLL builds with MSVC and loads, the quick tier and the whole suite pass, the zip runs the tutorial's opening headless | How it looks or feels; the GPU; the gamepad |
+| `scripts/proton_smoke.sh` | The zip starts under Wine on both renderers, `%APPDATA%`, the pad through Wine's input | Bit-exact parity; Defender; file locks; the console wrapper |
+| `scripts/distro_smoke.sh` (boxes) | The Linux release runs on each distribution's glibc, Mesa and audio libraries; the release's glibc floor | Another kernel or another GPU driver |
+| (H) RTX 3060 PC, playtest checklist | Feel, the pad, sound, settings kept in `%APPDATA%`, fps | - |

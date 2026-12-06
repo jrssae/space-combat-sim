@@ -256,7 +256,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T08 | Renderer driver reporting: `state render` names the driver, the log warns on the D3D12 fallback, the setting explicit (Q5) | - | Sonnet | Linux | Tests green; `info.md` current | in progress |
 | T09 | Windows CI job: `shell: bash`, assets as an artifact, the MSVC build, the per-push subset and the full-run triggers, the zip as an artifact (Q4, D9.1) | T01 to T03, T06, T07 | Opus | Windows runner | AC1 green on a pushed `m9`; Linux jobs untouched | in progress |
 | T10 | Confirm on the Windows runner: `maths_golden`, the exact classes, the Windows mode, the full GUT run once | T04, T05, T09 | Opus | Windows runner | AC2, AC3, AC5; the open checks answered in `docs/research-notes.md` | done |
-| T11 | Docs: `CLAUDE.md`, architecture, research notes, the playtest checklist, third-party, `info.md` | T10 | Sonnet | - | AC8 except the roadmap row | not started |
+| T11 | Docs: `CLAUDE.md`, architecture, research notes, the playtest checklist, third-party, `info.md` | T10 | Sonnet | - | AC8 except the roadmap row | in progress |
 | T12 | (H) Play-test on the RTX 3060 PC: the tutorial with the gamepad and the keyboard (Q6) | T10, T11 | maintainer | RTX 3060 PC | AC9 | not started |
 | T14 | Distroboxes for Arch, CachyOS and Linux Mint on the maintainer's Linux machine: `scripts/distrobox_setup.sh` (create, status, remove), digest-pinned images, own homes, default desktop packages only (D9.6) | - | Sonnet | maintainer's Linux machine | AC10 | in progress |
 | T15 | The Linux release on Arch, CachyOS and Mint: `scripts/distro_smoke.sh`, the headless smoke and the windowed runs per box, the glibc floor, the results in the research notes | T04, T14 | Sonnet | maintainer's Linux machine | AC11; AC12 asked of the maintainer | in progress |
@@ -465,6 +465,14 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 - **`CLAUDE.md`'s commands:** `scripts/distrobox_setup.sh` and `scripts/distro_smoke.sh`.
 - **`docs/third-party.md`:** `libm` (T04), the Windows templates (`:45` says Linux only). **`info.md`:** `state render`.
 - **Done when:** AC8 but the roadmap row (T13).
+- **Done (2026-12-06, in progress until the maintainer's OK):** `CLAUDE.md`: the platform line, the GPU bullet and the lock bullet
+  marked Linux, the build, distrobox, distro-smoke and Proton commands, and a paragraph for Windows under Git Bash. `docs/architecture.md`:
+  the §1 row, D13, §17.5 (the library's names per OS, the baseline-x86-64 line with `libm` and the static C runtime), §21.6 (the
+  release builds, with the tag workflow) and a new §23 (D9.1 to D9.8, the parity classes, what each check proves). `docs/research-notes.md`:
+  the Windows editor row, the template link line (self-contained mode, T02), D9.5's pointer and T10's confirmation; the runner's
+  answers (T10) are not repeated. `docs/playtest.md`: a Windows section and the Linux-only list in "M9 acceptance checklist",
+  the distributions section marked Linux only. `docs/third-party.md`: the Windows editor and templates, the DLL's name, the MSVC
+  build tools. `info.md` already carried `state render`'s `driver` (T08). Left for T19: the "Platforms" rules in `CLAUDE.md`.
 
 ### M9-T12 (H) Play-test on the RTX 3060 PC
 

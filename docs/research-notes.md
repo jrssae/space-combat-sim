@@ -10,6 +10,7 @@ bumping versions. "Container" means the Claude cloud Linux container used for im
 | Latest stable Godot | **4.7.2-stable** (4.7 stable 2026-06-19; 4.7.2 is a maintenance release). **4.8-rc1** exists (2026-11-28); 4.8-stable does not yet | GitHub release asset exists and runs; `4.7.3-stable` and `4.8-stable` assets return 404 (rechecked 2026-11-28); `4.8-rc1` is at `github.com/godotengine/godot-builds/releases` and was evaluated in M10-T83 (`docs/research/godot-4-8-evaluation.md`) |
 | Linux editor binary | `https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip` (77,860,424 bytes) | Downloaded in the container in 3.4 s |
 | SHA-256 of that zip | `cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4` | `sha256sum` after download |
+| Windows editor binary | `Godot_v4.7.2-stable_win64.exe.zip` (86,013,866 bytes), SHA-256 `731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953` (pinned in `scripts/setup_godot.sh`) | M9-T02; the section "Godot editor and export templates on Windows" below has the SHA-512, the wrapper and the template file names |
 | `--version` output | `4.7.2.stable.official.ed1daf0bf` | Ran `--headless --version` in the container (no GPU, no X) |
 | Default renderer | `forward_plus` | `ProjectSettings.get_setting("rendering/renderer/rendering_method")` headless |
 | 3D physics default | Jolt is the default for **new** projects since 4.6; a hand-written `project.godot` reports `physics/3d/physics_engine = "DEFAULT"`, so **set `"Jolt Physics"` explicitly** | 4.6 release coverage; headless probe |
@@ -66,7 +67,7 @@ GDGS behaviours that shape our pipeline (read from the v3.3.0 source):
 
 - Bazzite (Fedora Atomic), Wayland, AMD Radeon RX 6950 XT on RADV (Mesa); Vulkan 1.4. `/dev/dri/renderD128` is open to the
   session, so Claude Code running there reaches the GPU directly, no extra permissions needed.
-- Verified: `.tools/godot/godot --path . --resolution 960x540 -- --console-exec="wait 180; state render; screenshot /tmp/x.png;
+- Verified (Linux; a Windows path would be `user://` or a relative one, since `/tmp/x.png` is `\tmp\x.png` on the current drive): `.tools/godot/godot --path . --resolution 960x540 -- --console-exec="wait 180; state render; screenshot /tmp/x.png;
   quit"` draws on the GPU (`Vulkan 1.4.354 - Forward+ - Using Device #0: AMD Radeon RX 6950 XT (RADV NAVI21)`), GDGS picks its
   **Compute** backend, 59 fps in the sandbox at 960x540. The window opens on the desktop for the length of the run.
 - VRAM in use: `/sys/class/drm/card1/device/mem_info_vram_used` (bytes); total in `mem_info_vram_total`.
@@ -160,9 +161,11 @@ read/write lock (shared for readers, exclusive for writers, a gate so a waiting 
 
 - Templates: `Godot_v4.7.2-stable_export_templates.tpz` (1.28 GB, from the 4.7.2-stable GitHub release), SHA-512
   `ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079`
-  (checked by `scripts/setup_export_templates.sh`, which keeps only `linux_release.x86_64` and `linux_debug.x86_64`).
-- `scripts/build_release.sh` runs Godot with `XDG_DATA_HOME=.tools/xdg`, where the templates are linked as
-  `godot/export_templates/4.7.2.stable/`, so nothing under `~/.local` is touched. It builds the native library, the assets, imports,
+  (checked by `scripts/setup_export_templates.sh`, which keeps only `linux_release.x86_64` and `linux_debug.x86_64` on Linux, and the
+  four Windows files under Git Bash: "Godot editor and export templates on Windows" below).
+- `scripts/build_release.sh` puts the templates where Godot's self-contained mode looks (`.tools/godot/._sc_` beside the editor,
+  copies under `.tools/godot/editor_data/export_templates/4.7.2.stable/`; M9-T02; it was an `XDG_DATA_HOME` link before), so nothing
+  under `~/.local` or `%APPDATA%` is touched, and on Linux `XDG_DATA_HOME=.tools/xdg` keeps the game's own data. It builds the native library, the assets, imports,
   exports the committed `export_presets.cfg` preset "Linux release" (excludes `reports/*`, `tests/*`, `docs/*`, `tools/*`,
   `scripts/*`, `addons/gut/*`, `references/*`, `native/*`; `embed_pck`) to `build/release/` and runs `scripts/release_smoke.sh`.
 - Godot copies `libscs_native.so` beside the binary (the `.gdextension` is packed); ship both files together.
@@ -214,7 +217,7 @@ read/write lock (shared for readers, exclusive for writers, a gate so a waiting 
 
 ## Parity recordings across platforms (M9-T05, D9.5; verified on Linux 2026-12-05, Windows in M9-T10)
 
-- **Jolt is not cross-platform deterministic** in Godot 4.7.2 (`modules/jolt_physics/SCsub` never defines
+- **Jolt is not cross-platform deterministic** (decision D9.5, `docs/architecture.md` §23) in Godot 4.7.2 (`modules/jolt_physics/SCsub` never defines
   `JPH_CROSS_PLATFORM_DETERMINISTIC`), so a recording that passes through Jolt's step is Linux-only bit-exact. Same-machine
   determinism holds: a second run in one process, one thread against six, and the threaded step against the delayed one all
   gave the same bits on Linux for every Jolt case.
@@ -222,7 +225,7 @@ read/write lock (shared for readers, exclusive for writers, a gate so a waiting 
   rounded: 1.3 % of 200 000 seeded angles in [-30, 30] give a value one ULP from the 64-bit `sin` rounded to 32 bits. Windows'
   runtime will differ elsewhere, so seeded turned inputs use `PortableBasis` with glibc's values stored where they differ
   (`tests/fixtures/parity/README.md`, "M9-T05"). This assumes the 64-bit `sin`/`cos` of Windows' runtime round to the same
-  32-bit values as glibc's (both are within an ULP in 64 bits); T10 confirms.
+  32-bit values as glibc's (both are within an ULP in 64 bits); T10 confirmed it ("The Windows runner's answers" below).
 - **The switch:** `ParityFixture.exact()` is true on Linux only; `SCS_PARITY_WINDOWS_MODE=1` forces the Windows mode on Linux
   to exercise it. Recording refuses in the Windows mode.
 
