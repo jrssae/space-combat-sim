@@ -116,7 +116,7 @@ run while it compiles (procedural macros, code generation, build scripts).
 | glam | 0.32.1 | MIT OR Apache-2.0 | Linked: vector maths inside gdext |
 | libc | 0.2.191 | MIT OR Apache-2.0 | Linked: C types for the FFI |
 | Rust toolchain and standard library | 1.99.1 (`native/rust-toolchain.toml`) | MIT OR Apache-2.0 | Compiler (the user's own rustup); std is linked into the library |
-| Microsoft Visual C++ build tools (Windows only) | the runner's or the developer's own install | Microsoft's terms for the build tools | Build: compiler and linker for the Windows DLL (`x86_64-pc-windows-msvc`); the C runtime is linked statically (`+crt-static`, `native/.cargo/config.toml`), so the DLL needs no redistributable. Not vendored or shipped by us |
+| Microsoft Visual C++ build tools (Windows only) | the runner's or the developer's own install | Microsoft's terms for the build tools | Build: compiler and linker for the Windows DLL (`x86_64-pc-windows-msvc`); the C runtime is linked statically (`+crt-static`, `native/.cargo/config.toml`), so players need no redistributable |
 | proc-macro2, quote | 1.0.107, 1.0.47 | MIT OR Apache-2.0 | Build: procedural macro support |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | Build: identifier tables for proc-macro2 |
 | venial | 0.6.1 | MIT | Build: parses Rust items for gdext's macros |
