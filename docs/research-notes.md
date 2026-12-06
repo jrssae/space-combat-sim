@@ -647,7 +647,8 @@ every frame the window presents is counted (`WAYLAND_DEBUG=1`, the main surface'
   sets `rendering/textures/vram_compression/import_etc2_astc.macos=true`: only an editor on macOS imports them; Linux and Windows
   import and export as before. The first import after the change took 8 min 27 s on the M1 and `.godot/imported` grew from
   2.4 GB to 4.7 GB. The export then packs both formats whatever the preset's `texture_format/*` say (520 `.s3tc.ctex` and 520
-  `.etc2.ctex`); the game picks the S3TC/BPTC files first, which the M1 reads, so the ETC2 copies are unused weight.
+  `.etc2.ctex`); the game picks the S3TC/BPTC files first, which the M1 reads, so the ETC2 copies are unused weight. Since T31 the
+  export plugin leaves them out ("Load stalls on the M1").
 - **Bundle:** `Contents/MacOS/space-combat-sim` (arm64, 83 MB), `Contents/Frameworks/libscs_native.dylib` (7 MB; Godot moves a
   macOS `.gdextension` library there and the export finds it: `perf.native_loaded = true`), `Contents/Resources/space-combat-sim.pck`
   (4.9 GB), the icon converted by Godot from the generated 256 px `app_icon/icon.png`. The app is 4.7 GB; the export takes 20 s
@@ -684,3 +685,38 @@ on every OS. Current file names: `B5-Space-Combat-Sim-<version>-linux-x86_64.tar
 inside them `B5-Space-Combat-Sim.x86_64`, `B5-Space-Combat-Sim.exe`, `.console.exe` and `.pck`. Godot names the `.pck` and the console
 wrapper after the export path, so the preset's `export_path` is the one place the executable's name lives. The measurements above
 this section keep the names the files had when they were taken (`space-combat-sim.*`).
+
+## Load stalls on the M1 (M9-T31; verified 2026-12-06, Godot 4.7.2 release template, M1 MacBook Pro 2020, macOS 27)
+
+- **Measuring:** the `LoadWatch` autoload writes `[load] start ...` (process start to the menu, or to space for a scripted start)
+  and `[load] play ...` (Play to the first frame in flight) to the log, each with the longest gap between frames, and the `load`
+  provider holds them (`beach_balls`: gaps of 2 s or more). `--front-end` keeps a console script at the menu, so
+  `open -n -a <app> --args -- --front-end --console-exec="wait 120; play free_flight 0 narn_frazi; wait 300; state load; quit"`
+  times both. `open` brings the window to the front; stdout through `open --stdout` is block-buffered, so time from the game's lines.
+- **Warm Metal cache (every launch after the first):** no beach ball. Release, 4.9 GB pack: menu 1.85 s (longest stall 1.78 s,
+  the engine's start before the first frame), Play 0.81 s (Main's build 0.54 s, warm-up 0.18 s). Without the ETC2 copies: menu
+  1.76 s (1.71 s), Play 0.68 s (0.66 s). Editor (`.tools/godot/godot --path .`): menu 3.2 to 3.5 s, all of it before the first
+  frame (the debug editor binary loading the project), Play 0.78 to 1.19 s.
+- **Cold Metal cache (the first time the app draws something on a Mac):** Apple keeps compiled shaders per app in
+  `$(getconf DARWIN_USER_CACHE_DIR)<bundle id>/com.apple.metal/` (the editor binary, unbundled, uses `.../C/com.apple.metal/`).
+  Godot's release template writes nothing to `user://shader_cache` and its `user://vulkan` pipeline cache stays empty on Metal,
+  so Apple's cache is the only one. Cold: engine start to the first scene 10 s, the front end's build 7 to 8 s and its first frame
+  10 to 26 s (menu after 28 to 45 s, stalls 18 to 26 s); Play 75 to 81 s, all of it one stall (Main's build 26 to 39 s, the warm-up's
+  single frame 36 to 53 s). The maintainer's first play of `civilian_escort` in the installed app: warm-up 52.9 s, 181 pipelines.
+  `sample` puts the time in `newRenderPipelineStateWithDescriptor` (AGX's backend compile) on Godot's worker threads while the
+  main thread waits; `newLibraryWithSource` is negligible. With Apple's `32024/libraries` cache kept and only `functions` cleared,
+  the first frame took 2.3 s and the warm-up 1.2 s. Deleting the cache folder while `MTLCompilerService` runs can leave later
+  runs cold too (entries written to unlinked files). A rebuilt app, or one copied to a new path, kept the cache (T31's rebuilt
+  `build/macos` app started warm).
+- **What does not help (tried):** the shader baker (`shader_baker/enabled`) needs the Metal Toolchain (`xcodebuild
+  -downloadComponent MetalToolchain`, 839 MB, installed on the M1 2026-12-06), a windowed export (a headless export bakes nothing)
+  and a macOS 14 floor (MSL 3.1; at 11.0 `SceneForwardClusteredShaderRD` falls back to run time); baked, the cold run was as slow
+  (first frame 89 s, menu 29 s, Play 81 s): it skips the MSL front end, not AGX's backend. The separate render thread
+  (`rendering/driver/threads/thread_model=2`): `free_rid` errors and a SIGSEGV on a worker thread; dropped. Hidden instances, or
+  instances behind the camera, still compile in the frame that first renders their scenario, and that frame waits for them; with
+  no camera nothing compiles. Godot 4.7.2 has no way to compile pipelines while frames keep coming, so a cold first frame is one stall.
+- **First launch of a new app (or one moved to a new path):** the process waits at `_dyld_start` with no CPU while macOS reads the
+  bundle: 32.5 s with the 4.9 GB pack, 13.9 s with 2.6 GB, 0.9 s with a 1 MB pack. No window yet, so no beach ball, but the wait.
+- **ETC2/ASTC out of the macOS pack:** the export plugin `scs_macos_textures` (`addons/scs_export/`) writes each texture with only
+  its S3TC/BPTC file and an `.import` naming that alone: pack 4.90 GB to 2.59 GB, export 15 s, textures as before (menu and flight
+  screenshots under `references/screenshots/M9-T31 load stalls/`).

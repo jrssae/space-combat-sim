@@ -90,6 +90,7 @@ var pipeline_watch: PipelineWatch = null
 ## Whether the build ends with the shader warm-up (M9-T22): set by `Game` for a run behind the loading screen.
 var warm_up: bool = false
 var shader_warmup: ShaderWarmup = null
+var _built: bool = false
 var bench: BenchRunner = null
 ## The render comparison's station scene (M4-T27), closed until `station near|far`.
 var station_scene: StationScene = null
@@ -421,6 +422,12 @@ func _finish_build() -> void:
 	if warm_up:
 		shader_warmup.run(self)
 	pipeline_watch.restart(&"warm_up" if shader_warmup.result == "done" else &"load")
+	_built = true
+
+
+## Main is built and warmed up: the next frame is the first in flight (`LoadWatch`, M9-T31).
+func loading_done() -> bool:
+	return _built
 
 
 func _physics_process(delta: float) -> void:
