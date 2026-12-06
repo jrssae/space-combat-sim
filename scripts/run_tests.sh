@@ -182,7 +182,7 @@ echo "== GUT"
 gut_timeout=10800
 if [[ -n "${GUT_SHARD:-}" ]]; then
     gut_timeout="${GUT_SHARD_TIMEOUT:-2400}"
-    [[ "${gut_timeout}" =~ ^[0-9]+$ ]] || fail "GUT_SHARD_TIMEOUT must be whole seconds, got '${gut_timeout}'."
+    [[ "${gut_timeout}" =~ ^[1-9][0-9]*$ ]] || fail "GUT_SHARD_TIMEOUT must be whole seconds above 0, got '${gut_timeout}'."
 elif [[ "${mode}" == "full" ]]; then
     # The balance fights add about half an hour or more on top (M5-T20).
     gut_timeout=14400
