@@ -667,6 +667,8 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T04 | standard suite (T20's run) | green twice | one failure: `test_wing_gaps` seed 2, 1 loss where 2 are wanted |
 | T21 | `test_wing_gaps` seed 2 | passed (4 lost) | chaos from M9-T04's `libm` `sinf`/`cosf` in `v3::rotated` (bisected to `v3.rs`, no semantic change); seed 8 replaced it (`70b410fc`): 4 lost by 91 s with and without `libm`; file 6/6 |
 | T21 | local sharded suite fits its limit | 40-minute shard limit (CI's) | `GUT_SHARD_TIMEOUT` override (`96012b04`), 0 refused; CI keeps 2400 s |
+| T21 | `test_rebase_in_play` 500 µs budget (asserts off CI only) | passed | flaky locally, follow-up: medians at the edge on HEAD and `origin/main` alike (interleaved 502/488/496 against 500/493/501 µs), not `libm`; budget unchanged, the maintainer's call |
+| T21 | `scripts/distro_smoke.sh` | passed | passes, follow-up for T18/T19: line 22 hard-codes `libscs_native.so`; the AppImage work keeps both platforms green |
 
 **`test_wing_gaps` seed survey (council round 1):** the wing's losses within 240 s (the fight stops at 4), at HEAD and with HEAD's
 code on `main`'s native library (no `libm`). 36 against 39 losses; 7 of 10 seeds alike, seeds 4 and 7 one apart each way, only
