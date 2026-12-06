@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packs the Linux export into space-combat-sim-<version>-x86_64.AppImage (M9-T18, D9.8): an AppDir holding the executable, its
+# Packs the Linux export into B5-Space-Combat-Sim-<version>-x86_64.AppImage (M9-T18, D9.8): an AppDir holding the executable, its
 # native library, an AppRun, a .desktop file and the generated icon, wrapped with appimagetool on the static type-2 runtime, so
 # the file runs from a chmod +x download with no libfuse2 installed. It bundles no system library: glibc, Mesa, the Vulkan loader
 # and the audio and display client libraries come from the machine it runs on. Linux only.
@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT}/scripts/lib_release.sh"
 src="${1:-${ROOT}/build/release}"
 out="${2:-${ROOT}/build/linux}"
-EXE="space-combat-sim.x86_64"
+EXE="B5-Space-Combat-Sim.x86_64"
 LIB="libscs_native.so"
 ICON="${ROOT}/assets/generated/app_icon/icon.png"
 for f in "${src}/${EXE}" "${src}/${LIB}"; do
@@ -17,7 +17,7 @@ for f in "${src}/${EXE}" "${src}/${LIB}"; do
 done
 [[ -s "${ICON}" ]] || { echo "build_appimage.sh: ${ICON} is missing; run: python3 -m tools.procgen build app_icon" >&2; exit 1; }
 version="$(project_version "${3:-${ROOT}/project.godot}")"
-final="${out}/space-combat-sim-${version}-x86_64.AppImage"
+final="${out}/B5-Space-Combat-Sim-${version}-x86_64.AppImage"
 
 "${ROOT}/scripts/setup_appimagetool.sh" > /dev/null
 tool="$(echo "${ROOT}"/.tools/appimage/appimagetool-*/squashfs-root/AppRun)"
@@ -41,16 +41,16 @@ ln -s space-combat-sim.png "${dir}/.DirIcon"
 cat > "${dir}/AppRun" <<'RUN'
 #!/bin/sh
 here="$(dirname "$(readlink -f "$0")")"
-exec "${here}/usr/bin/space-combat-sim.x86_64" "$@"
+exec "${here}/usr/bin/B5-Space-Combat-Sim.x86_64" "$@"
 RUN
 chmod 755 "${dir}/AppRun"
 
 cat > "${dir}/space-combat-sim.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Space Combat Sim
+Name=B5 Space Combat Sim
 Comment=A Newtonian 6DOF space-fighter sim
-Exec=space-combat-sim.x86_64
+Exec=B5-Space-Combat-Sim.x86_64
 Icon=space-combat-sim
 Categories=Game;Simulation;
 Terminal=false

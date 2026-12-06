@@ -189,7 +189,7 @@ func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 	push_error(why)
 	if DisplayServer.get_name() != "headless":
-		OS.alert(why, "Space Combat Sim")
+		OS.alert(why, AppIdentity.DISPLAY_NAME)
 	get_tree().quit(1)
 
 

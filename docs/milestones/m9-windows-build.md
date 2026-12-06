@@ -305,7 +305,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T27 | macOS docs and play-test: architecture's platform line, `CLAUDE.md`, the research notes (the M1 numbers), `docs/playtest.md`, `info.md`, the roadmap; the (H) play-test on the M1 | T22 to T26 | Sonnet, maintainer | M1 | AC20; AC8's docs name macOS | in progress |
 | T28 | macOS release DMG on the M1: the "macOS release" preset (arm64), the dylib in the bundle, the hardened runtime and entitlements, `build_release.sh`'s macOS mode, `scripts/sign_macos.sh` (sign, DMG, notarize, staple, verify), the smoke from the DMG (Q13, D9.9) | T24, T25 | Opus | M1 | AC21 | done |
 | T29 | macOS on CI and the release: a per-push job on GitHub's Apple Silicon runner (dylib, unsigned export, smoke), the M1 script that adds the signed DMG and its checksum to a tag's draft release; README's download line (Q13) | T28, T30, T17 | Opus | M1 and the macOS runner | AC22 | not started |
-| T30 | The display name "B5 Space Combat Sim" on every OS and the release files renamed to match; the settings folder unchanged (Q14) | T28 | Sonnet | M1 and Linux (Windows on CI) | AC23 | not started |
+| T30 | The display name "B5 Space Combat Sim" on every OS and the release files renamed to match; the settings folder unchanged (Q14) | T28 | Sonnet | M1 and Linux (Windows on CI) | AC23 | in progress |
 | T31 | Load stalls: the beach ball at app start and at mission start on the M1, measured, found and fixed on every platform | T28 | Opus | M1 and Linux | AC24 | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
@@ -927,6 +927,24 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
   names change with them (the maintainer's Q14 answer covers that edit; nothing else in README).
 - **Done when:** AC23; Linux standard suite green; the macOS DMG rebuilt, signed and notarized under the new names; the Windows
   zip from CI's run.
+- **Done (Linux, Windows and shared half, 2026-12-06):** `AppIdentity` (`src/game/app_identity.gd`, `DISPLAY_NAME`) sets the root
+  window's title in `Game.boot`, once, on every OS; `Main`'s native-library refusal alert uses it. The `Linux release` and
+  `Windows release` presets export to `B5-Space-Combat-Sim.x86_64` and `.exe` (Godot names the `.pck` and `.console.exe` after the
+  export path); the Windows product name and file description say "B5 Space Combat Sim"; the AppImage's `.desktop` `Name` does too.
+  `build_release.sh`, `pack_linux_release.sh`, `build_appimage.sh`, `release_smoke.sh`, `distro_smoke.sh`, `proton_smoke.sh`, `ci.yml`,
+  `release.yml` and the `windows-release` action follow; `docs/architecture.md` §23, `docs/playtest.md`, `CLAUDE.md` and README's
+  Linux and Windows download names too, and `docs/research-notes.md` has a new section (its dated measurements keep the old names).
+  Kept as they were: `application/config/name` (`user://`), the `.desktop` id and icon name `space-combat-sim`, the bundle id.
+  Tests: `test_app_identity.gd` (title, project name pinned), `DisplayNameTests` and the renamed tarball and AppImage checks in
+  `test_release_scripts.py`. Checked in a staged scratch copy: a real `build_release.sh --no-gen` and its smoke, the tarball and the
+  AppImage (`Name=B5 Space Combat Sim`), and the exported binary's window titled "B5 Space Combat Sim" (`wmctrl`, X11).
+- **Left for gobook (macOS, not touched here):** the `macOS release` preset (`export_path` `build/macos/B5 Space Combat Sim.app`, the
+  bundle name and display name; the bundle id stays); `scripts/sign_macos.sh` (usage line, the DMG volume name "B5 Space Combat Sim
+  <version>" or as Q14 says); `build_release.sh`'s macOS branch and header comment (`BIN`, `REQUIRED`, the DMG name
+  `B5-Space-Combat-Sim-<version>-macos-arm64.dmg`, the app copied out of the DMG, the smoke path under `Contents/MacOS/`, spaces
+  quoted); `MacPresetTests` and `SignMacTests` in `test_release_scripts.py`; the macOS lines of `docs/research-notes.md`'s M9-T28
+  section and `docs/architecture.md`; README's macOS section when it gets a download; the DMG rebuilt, signed and notarized under
+  the new names.
 
 ### M9-T31 Load stalls at app start and mission start
 

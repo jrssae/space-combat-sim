@@ -1,7 +1,7 @@
 # The Windows release zip (Q3) and its smoke (shared by ci.yml and release.yml, M9-T17). Needs the templates, the native
 # library, the assets in assets/generated/ and a Python with numpy.
 name: Windows release zip
-description: Builds build/windows/space-combat-sim-<version>-windows-x86_64.zip and smokes what a player unzips.
+description: Builds build/windows/B5-Space-Combat-Sim-<version>-windows-x86_64.zip and smokes what a player unzips.
 
 runs:
   using: composite
@@ -22,11 +22,11 @@ runs:
       shell: bash
       run: |
         shopt -s nullglob
-        zips=(build/windows/space-combat-sim-*-windows-x86_64.zip)
+        zips=(build/windows/B5-Space-Combat-Sim-*-windows-x86_64.zip)
         (( ${#zips[@]} == 1 )) || { echo "Expected one release zip, found ${#zips[@]}" >&2; exit 1; }
         dest="$(cygpath -u "${RUNNER_TEMP}")/release"
         rm -rf "${dest}"
         mkdir -p "${dest}"
         "$(cygpath -u "${SYSTEMROOT}")/System32/tar.exe" -xf "$(cygpath -m "${zips[0]}")" -C "$(cygpath -m "${dest}")"
         ls -la "${dest}"
-        scripts/release_smoke.sh "${dest}/space-combat-sim.console.exe"
+        scripts/release_smoke.sh "${dest}/B5-Space-Combat-Sim.console.exe"

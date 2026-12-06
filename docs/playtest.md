@@ -1498,10 +1498,10 @@ raider strike carrier (M8-T08; the Battle Wagon is gone, M8-T27). Shortcuts are 
 
 ### The release build (M8-T15)
 
-On Linux, `scripts/build_release.sh` builds `build/release/space-combat-sim.x86_64` (about 15 minutes, nearly all of it the assets; under Git Bash on Windows it builds `build/windows/` and its zip instead);
+On Linux, `scripts/build_release.sh` builds `build/release/B5-Space-Combat-Sim.x86_64` (about 15 minutes, nearly all of it the assets; under Git Bash on Windows it builds `build/windows/` and its zip instead);
 `scripts/release_smoke.sh` runs it headless for 600 ticks (the tutorial's opening; `SMOKE_SCENARIO` plays another scenario).
 
-- [ ] **(H) The release build:** run `build/release/space-combat-sim.x86_64` from a file manager or a shell outside the
+- [ ] **(H) The release build:** run `build/release/B5-Space-Combat-Sim.x86_64` from a file manager or a shell outside the
       repository: the start screen over the hangar, the tutorial's opening plays, the settings save, and Quit closes it cleanly.
 
 ### Approved 2026-11-19
@@ -1644,9 +1644,9 @@ A local export packs everything in `assets/generated/`, including assets another
 from a clean checkout; the workflow always does.
 
 The AppImage (M9-T18) is made from the same export: `scripts/build_appimage.sh` after `build_release.sh` writes
-`build/linux/space-combat-sim-<version>-x86_64.AppImage`. It needs no `libfuse2`, but mounting it needs `fusermount3` (the
+`build/linux/B5-Space-Combat-Sim-<version>-x86_64.AppImage`. It needs no `libfuse2`, but mounting it needs `fusermount3` (the
 `fuse3` package: Mint, Ubuntu and Fedora carry it, a bare Arch does not). Without it, run it with
-`APPIMAGE_EXTRACT_AND_RUN=1 ./space-combat-sim-<version>-x86_64.AppImage`, which unpacks a 2.7 GB copy under `$TMPDIR` (or
+`APPIMAGE_EXTRACT_AND_RUN=1 ./B5-Space-Combat-Sim-<version>-x86_64.AppImage`, which unpacks a 2.7 GB copy under `$TMPDIR` (or
 `/tmp`) once and reuses it; delete that `appimage_extracted_*` folder afterwards. `scripts/distro_smoke.sh <box|host> --appimage`
 runs it in the distroboxes and on the host (results in `docs/research-notes.md`).
 
@@ -1663,8 +1663,8 @@ do not run on Windows.
 On the RTX 3060 PC, from the release zip of a green CI run (`windows (quick tier, release zip)`, artifact `windows-release`, or
 `scripts/build_release.sh` under Git Bash, which writes the same zip into `build/windows/`).
 
-1. Unzip it anywhere (four files: `space-combat-sim.exe`, `space-combat-sim.console.exe`, `space-combat-sim.pck`,
-   `scs_native.dll`; no VC++ runtime or other install needed) and start `space-combat-sim.exe`. Windows may warn about an unknown
+1. Unzip it anywhere (four files: `B5-Space-Combat-Sim.exe`, `B5-Space-Combat-Sim.console.exe`, `B5-Space-Combat-Sim.pck`,
+   `scs_native.dll`; no VC++ runtime or other install needed) and start `B5-Space-Combat-Sim.exe`. Windows may warn about an unknown
    publisher (the build is unsigned): More info, Run anyway.
 2. Switch the gamepad on first. Play the tutorial from its start to the end with the gamepad, then again with the keyboard and
    mouse. A pad that Godot has no button mapping for needs an SDL mapping line in `user://gamecontrollerdb.txt`
@@ -1676,7 +1676,7 @@ On the RTX 3060 PC, from the release zip of a green CI run (`windows (quick tier
    `/tmp/...`, which Windows reads as `\tmp` on the current drive.
 4. Change a setting (Settings, any row), `save`, quit, start again: it is kept in
    `%APPDATA%\Godot\app_userdata\space-combat-sim\settings.cfg`.
-5. The log (`%APPDATA%\Godot\app_userdata\space-combat-sim\logs\`, or run `space-combat-sim.console.exe` in a terminal) has no
+5. The log (`%APPDATA%\Godot\app_userdata\space-combat-sim\logs\`, or run `B5-Space-Combat-Sim.console.exe` in a terminal) has no
    `ERROR:` line.
 
 - [ ] **(H) Tutorial with the gamepad**, start to finish, on the RTX 3060 PC.
@@ -1694,7 +1694,7 @@ Linux only, on the maintainer's machine (the boxes are distroboxes made by `scri
 `cachyos`, `mint`):
 
 ```
-SCS_LOCK_LABEL=M9-T15 scripts/godot_lock.sh read --gpu -- distrobox enter scs-arch -- "$PWD/reports/distro/release/space-combat-sim.x86_64"
+SCS_LOCK_LABEL=M9-T15 scripts/godot_lock.sh read --gpu -- distrobox enter scs-arch -- "$PWD/reports/distro/release/B5-Space-Combat-Sim.x86_64"
 ```
 
 The game opens under Wayland. If you try X11, add `--display-driver x11 --disable-vsync` after the executable (a vsynced

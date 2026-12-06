@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-EXE = "space-combat-sim.x86_64"
+EXE = "B5-Space-Combat-Sim.x86_64"
 LIB = "libscs_native.so"
 
 
@@ -71,7 +71,7 @@ class TagCheckTests(ReleaseScriptTest):
 
 
 class TarballTests(ReleaseScriptTest):
-    NAME = "space-combat-sim-1.2.3-linux-x86_64"
+    NAME = "B5-Space-Combat-Sim-1.2.3-linux-x86_64"
 
     def export(self, *names: str) -> Path:
         folder = self.tmp / "export"
@@ -88,7 +88,7 @@ class TarballTests(ReleaseScriptTest):
         self.assertEqual(result.returncode, 0, result.stderr)
         with tarfile.open(self.tmp / "out" / f"{self.NAME}.tar.gz") as tar:
             members = {m.name: m for m in tar.getmembers()}
-        self.assertEqual(sorted(members), [self.NAME, f"{self.NAME}/{LIB}", f"{self.NAME}/{EXE}"])
+        self.assertEqual(sorted(members), sorted([self.NAME, f"{self.NAME}/{LIB}", f"{self.NAME}/{EXE}"]))
         self.assertTrue(members[f"{self.NAME}/{EXE}"].mode & 0o111, "the game stays executable")
         self.assertEqual({(m.uid, m.gid) for m in members.values()}, {(0, 0)})
 
@@ -188,7 +188,7 @@ class AppImageTests(ReleaseScriptTest):
     def test_the_appimage_holds_the_game_its_library_and_no_other_library(self) -> None:
         result = self.build(self.export(EXE, LIB))
         self.assertEqual(result.returncode, 0, result.stderr)
-        image = self.tmp / "out" / "space-combat-sim-1.2.3-x86_64.AppImage"
+        image = self.tmp / "out" / "B5-Space-Combat-Sim-1.2.3-x86_64.AppImage"
         self.assertTrue(os.access(image, os.X_OK))
         self.assertEqual(os.listdir(self.tmp / "out"), [image.name])
         # --appimage-extract needs no FUSE, so the check runs anywhere.
@@ -197,7 +197,7 @@ class AppImageTests(ReleaseScriptTest):
         files = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file() or p.is_symlink())
         self.assertEqual(
             files,
-            [
+            sorted([
                 ".DirIcon",
                 "AppRun",
                 "space-combat-sim.desktop",
@@ -205,9 +205,11 @@ class AppImageTests(ReleaseScriptTest):
                 f"usr/bin/{LIB}",
                 f"usr/bin/{EXE}",
                 "usr/share/icons/hicolor/256x256/apps/space-combat-sim.png",
-            ],
+            ]),
         )
-        self.assertIn("Exec=" + EXE, (root / "space-combat-sim.desktop").read_text(encoding="utf-8"))
+        desktop = (root / "space-combat-sim.desktop").read_text(encoding="utf-8")
+        self.assertIn("Exec=" + EXE, desktop)
+        self.assertIn("\nName=B5 Space Combat Sim\n", desktop)
         self.assertIn("X-AppImage-Version=1.2.3", (root / "space-combat-sim.desktop").read_text(encoding="utf-8"))
 
 
@@ -260,6 +262,21 @@ def preset(name: str) -> dict[str, str]:
         if values.get("name") == name:
             return values
     raise AssertionError(f"no preset {name}")
+
+
+class DisplayNameTests(unittest.TestCase):
+    """Q14 (M9-T30): the files and the Windows properties carry the display name; the settings folder keeps the project name."""
+
+    def test_the_project_name_stays_so_user_data_does_not_move(self) -> None:
+        text = (ROOT / "project.godot").read_text(encoding="utf-8")
+        self.assertIn('config/name="space-combat-sim"', text.splitlines())
+
+    def test_the_exports_are_named_for_the_display_name(self) -> None:
+        self.assertEqual(preset("Linux release")["export_path"], "build/release/B5-Space-Combat-Sim.x86_64")
+        windows = preset("Windows release")
+        self.assertEqual(windows["export_path"], "build/windows/B5-Space-Combat-Sim.exe")
+        self.assertEqual(windows["application/product_name"], "B5 Space Combat Sim")
+        self.assertTrue(windows["application/file_description"].startswith("B5 Space Combat Sim"))
 
 
 class MacPresetTests(unittest.TestCase):

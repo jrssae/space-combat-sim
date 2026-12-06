@@ -22,7 +22,7 @@ cd "${ROOT}"
 source "${ROOT}/scripts/lib_release.sh"
 SRC="${ROOT}/build/release"
 STAGE="${ROOT}/reports/distro/release"
-BIN_NAME="space-combat-sim.x86_64"
+BIN_NAME="B5-Space-Combat-Sim.x86_64"
 LIB_NAME="libscs_native.so"
 SHOT_ROOT="${ROOT}/references/screenshots/M9-T15 distros"
 ALL_BOXES=(arch cachyos mint)
@@ -55,7 +55,7 @@ stage_release() {
 
 # Copies the release's AppImage to its own staging directory, read-only, and sets RUN_BIN to it.
 stage_appimage() {
-    local found=("${ROOT}"/build/linux/space-combat-sim-*-x86_64.AppImage)
+    local found=("${ROOT}"/build/linux/B5-Space-Combat-Sim-*-x86_64.AppImage)
     [[ -x "${found[0]}" ]] || die "no AppImage in build/linux/; run scripts/build_appimage.sh first"
     (( ${#found[@]} == 1 )) || die "more than one AppImage in build/linux/"
     RUN_BIN="${APPIMAGE_STAGE}/$(basename "${found[0]}")"

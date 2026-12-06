@@ -11,15 +11,15 @@ Each release lists a `SHA256SUMS` file; check a download with `sha256sum -c SHA2
 You need a GPU and driver that support Vulkan, and either a gamepad (any generic XInput-style pad) or a keyboard and mouse.
 
 **Linux (x86_64)**, glibc 2.34 or newer (Ubuntu 22.04, Linux Mint 21, Debian 12 and later). Checked on Arch, CachyOS and Linux Mint.
-- AppImage: download `space-combat-sim-<version>-x86_64.AppImage`, run `chmod +x` on it, then run it. It needs no FUSE library.
-- Tarball: download `space-combat-sim-<version>-linux-x86_64.tar.gz`, unpack it (`tar xzf`), and run `space-combat-sim.x86_64` from the folder it makes. Keep `libscs_native.so` beside it.
+- AppImage: download `B5-Space-Combat-Sim-<version>-x86_64.AppImage`, run `chmod +x` on it, then run it. It needs no FUSE library.
+- Tarball: download `B5-Space-Combat-Sim-<version>-linux-x86_64.tar.gz`, unpack it (`tar xzf`), and run `B5-Space-Combat-Sim.x86_64` from the folder it makes. Keep `libscs_native.so` beside it.
 - You need Mesa or your GPU vendor's Vulkan driver and a sound server (PipeWire or PulseAudio). Wayland and X11 both work.
 - Settings and logs are in `~/.local/share/godot/app_userdata/space-combat-sim/`.
 
 **Windows (x86_64)**
-1. Download `space-combat-sim-<version>-windows-x86_64.zip` and unzip it into a folder of its own (the zip has no folder inside).
-2. Run `space-combat-sim.exe`. The build is unsigned, so Windows SmartScreen may warn: choose "More info", then "Run anyway".
-3. `space-combat-sim.console.exe` runs the same game with a console window that prints its log.
+1. Download `B5-Space-Combat-Sim-<version>-windows-x86_64.zip` and unzip it into a folder of its own (the zip has no folder inside).
+2. Run `B5-Space-Combat-Sim.exe`. The build is unsigned, so Windows SmartScreen may warn: choose "More info", then "Run anyway".
+3. `B5-Space-Combat-Sim.console.exe` runs the same game with a console window that prints its log.
 4. The game uses Vulkan and falls back to Direct3D 12 if Vulkan fails. No Visual C++ runtime or other install is needed.
 5. Settings and logs are in `%APPDATA%\Godot\app_userdata\space-combat-sim\`.
 

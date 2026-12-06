@@ -601,3 +601,12 @@ Godot picked **`vulkan`** (`render.display = Windows`, `render.gpu` the RX 6950 
   Developer ID"), smoke of the copied-out app ok. notarytool answers "A required agreement is missing or has expired" until a newly
   accepted Apple Developer agreement reaches it (minutes). The pad works under the hardened runtime with no Input Monitoring prompt.
   A window behind another app is throttled to 1 fps by macOS, so frame rates need the game window in front.
+
+## The display name and the release file names (M9-T30, Q14; 2026-12-06)
+
+The name players see is **"B5 Space Combat Sim"** (window title through `AppIdentity`, Windows product name and file description,
+Linux `.desktop` `Name`). `application/config/name` stays `space-combat-sim`, so `user://` is still `.../app_userdata/space-combat-sim/`
+on every OS. Current file names: `B5-Space-Combat-Sim-<version>-linux-x86_64.tar.gz`, `-x86_64.AppImage`, `-windows-x86_64.zip`;
+inside them `B5-Space-Combat-Sim.x86_64`, `B5-Space-Combat-Sim.exe`, `.console.exe` and `.pck`. Godot names the `.pck` and the console
+wrapper after the export path, so the preset's `export_path` is the one place the executable's name lives. The measurements above
+this section keep the names the files had when they were taken (`space-combat-sim.*`).

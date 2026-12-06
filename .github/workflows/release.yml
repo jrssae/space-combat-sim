@@ -94,7 +94,7 @@ jobs:
         run: time scripts/build_release.sh --no-gen --no-smoke
 
       - name: Check the glibc floor
-        run: scripts/check_glibc_floor.sh 2.35 build/release/space-combat-sim.x86_64 build/release/libscs_native.so
+        run: scripts/check_glibc_floor.sh 2.35 build/release/B5-Space-Combat-Sim.x86_64 build/release/libscs_native.so
 
       - name: Pack the tarball
         run: scripts/pack_linux_release.sh
@@ -103,14 +103,14 @@ jobs:
       - name: Smoke the tarball
         run: |
           shopt -s nullglob
-          tarballs=(build/linux/space-combat-sim-*-linux-x86_64.tar.gz)
+          tarballs=(build/linux/B5-Space-Combat-Sim-*-linux-x86_64.tar.gz)
           (( ${#tarballs[@]} == 1 )) || { echo "Expected one tarball, found ${#tarballs[@]}" >&2; exit 1; }
           dest="${RUNNER_TEMP}/release"
           mkdir -p "${dest}"
           tar -xzf "${tarballs[0]}" -C "${dest}"
           name="$(basename "${tarballs[0]}" .tar.gz)"
           ls -la "${dest}/${name}"
-          scripts/release_smoke.sh "${dest}/${name}/space-combat-sim.x86_64"
+          scripts/release_smoke.sh "${dest}/${name}/B5-Space-Combat-Sim.x86_64"
 
       # The AppImage is packed from the same export (M9-T18, D9.8) and smoked as a player would run it: straight from the file,
       # through FUSE, with no libfuse2 and nothing unpacked first.
@@ -120,7 +120,7 @@ jobs:
       - name: Smoke the AppImage
         run: |
           shopt -s nullglob
-          images=(build/linux/space-combat-sim-*-x86_64.AppImage)
+          images=(build/linux/B5-Space-Combat-Sim-*-x86_64.AppImage)
           (( ${#images[@]} == 1 )) || { echo "Expected one AppImage, found ${#images[@]}" >&2; exit 1; }
           dest="${RUNNER_TEMP}/appimage"
           mkdir -p "${dest}"
@@ -190,7 +190,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-windows
-          path: build/windows/space-combat-sim-*-windows-x86_64.zip
+          path: build/windows/B5-Space-Combat-Sim-*-windows-x86_64.zip
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

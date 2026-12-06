@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the release export into build/ and smoke-tests it: Linux x86_64 into build/release/ (M8-T15, Q9), or under Git Bash on
-# Windows the zip folder of Q3 (M9-T07): build/windows/ holds space-combat-sim.exe, space-combat-sim.console.exe, the .pck and
-# scs_native.dll, and space-combat-sim-<version>-windows-x86_64.zip (the version is application/config/version). On macOS
+# Windows the zip folder of Q3 (M9-T07): build/windows/ holds B5-Space-Combat-Sim.exe, B5-Space-Combat-Sim.console.exe, the .pck and
+# scs_native.dll, and B5-Space-Combat-Sim-<version>-windows-x86_64.zip (the version is application/config/version). On macOS
 # (M9-T28, Q13) build/macos/ holds the arm64 space-combat-sim.app (the library in Contents/Frameworks) and, from
 # scripts/sign_macos.sh, the signed, notarized and stapled space-combat-sim-<version>-macos-arm64.dmg; the smoke runs the app
 # copied out of that DMG. Exit 3 on macOS: the DMG is built and signed but not notarized (no notarytool profile yet); exit 4:
@@ -23,9 +23,9 @@ VERSION="4.7.2.stable"
 if is_windows; then
     PRESET="Windows release"
     OUT="${ROOT}/build/windows"
-    BIN="${OUT}/space-combat-sim.exe"
-    SMOKE_BIN="${OUT}/space-combat-sim.console.exe"
-    REQUIRED=(space-combat-sim.exe space-combat-sim.console.exe space-combat-sim.pck "${LIBNAME}")
+    BIN="${OUT}/B5-Space-Combat-Sim.exe"
+    SMOKE_BIN="${OUT}/B5-Space-Combat-Sim.console.exe"
+    REQUIRED=(B5-Space-Combat-Sim.exe B5-Space-Combat-Sim.console.exe B5-Space-Combat-Sim.pck "${LIBNAME}")
 elif is_macos; then
     PRESET="macOS release"
     OUT="${ROOT}/build/macos"
@@ -35,9 +35,9 @@ elif is_macos; then
 else
     PRESET="Linux release"
     OUT="${ROOT}/build/release"
-    BIN="${OUT}/space-combat-sim.x86_64"
+    BIN="${OUT}/B5-Space-Combat-Sim.x86_64"
     SMOKE_BIN="${BIN}"
-    REQUIRED=(space-combat-sim.x86_64 "${LIBNAME}")
+    REQUIRED=(B5-Space-Combat-Sim.x86_64 "${LIBNAME}")
 fi
 SMOKE=1
 GEN=1
@@ -90,7 +90,7 @@ echo "build_release.sh: exported in $((SECONDS - start)) s: $(du -sh "${OUT}" | 
 
 if is_windows; then
     app_version="$(project_version "${ROOT}/project.godot")"
-    zip="${OUT}/space-combat-sim-${app_version}-windows-x86_64.zip"
+    zip="${OUT}/B5-Space-Combat-Sim-${app_version}-windows-x86_64.zip"
     zip_files "${zip}" "${OUT}" "${REQUIRED[@]}"
     echo "build_release.sh: ${zip#"${ROOT}"/}: $(du -h "${zip}" | cut -f1)"
 fi

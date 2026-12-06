@@ -49,6 +49,7 @@ func _exit_tree() -> void:
 
 ## Boot's one decision: the front end for a normal launch, straight to Main for every scripted run.
 func boot(engine_args: PackedStringArray, user_args: PackedStringArray, headless: bool) -> void:
+	AppIdentity.apply(get_window())
 	var skip: bool = settings != null and bool(settings.get_value(&"skip_front_end"))
 	var route: Dictionary = GameFlow.boot_route(engine_args, user_args, headless, skip)
 	if not route["straight"]:
