@@ -74,6 +74,7 @@ the native maths moves to the pure-Rust `libm` crate, and the tests that also de
 | Q10 | The general fix for the M1's launch costs: shader warm-up, adaptive resolution, or both? | both, warm-up first | Maintainer: **both, the warm-up first** (T22, then T23) |
 | Q11 | Adaptive resolution (T23): default, upscaler, floor; Windows checks of the warm-up? | on for weak GPUs only; FSR 1, floor 0.5; yes | Maintainer (2026-12-06): **on by default everywhere** (a strong GPU stays at native for lack of need); **FSR 1, render scale between 0.5 and 1.0**; the warm-up checked on Windows in T10 and T12 |
 | Q12 | The scripts on macOS (T25): stock macOS has bash 3.2 and BSD tools, the scripts use bash 4+ and GNU options. Bash 3.2-safe scripts, or Homebrew `bash` and `coreutils`? | require Homebrew `bash` and `coreutils` | Maintainer (2026-12-06): **require Homebrew `bash` and `coreutils` on macOS**; the scripts pick bash 5 and the GNU tools through `lib_platform.sh` helpers; Linux scripts unchanged |
+| Q13 | A macOS download (2026-12-06): which Macs, signed or not, where it is signed, what file? | Apple Silicon; notarized DMG; signed on this Mac first | Maintainer: **Apple Silicon only** (no Intel); **signed with the maintainer's Developer ID and notarized** (the name on the signature accepted); **signed and notarized on the M1 first, by a script**, reusing the App Store Connect API key from another of the maintainer's projects (its `.p8` stays outside this repo); CI builds and smokes an unsigned app, signing on CI decided later; **a DMG, notarized and stapled** |
 
 ## Decisions
 
@@ -111,11 +112,13 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
   `libfuse2` needed on Mint 22 or Ubuntu 24.04), carries a `.desktop` file and a generated icon, and bundles nothing the system
   must supply (glibc, Mesa, the Vulkan loader, the audio and display client libraries). Each file must stay under GitHub's 2 GB
   per-asset limit.
-- **D9.9 macOS is a development and play platform, not a release platform (Q9).** Apple Silicon (`aarch64-apple-darwin`) with
-  Godot 4.7.2's universal editor pinned by SHA-256, Forward+ on Metal, `libscs_native.dylib` built locally with rustup. The setup,
-  asset, native and quick test scripts work on a stock macOS with Homebrew; the parity files that are Linux-only bit-exact run in
-  their non-Linux mode (T05's Windows mode) there. No macOS CI job, export, release or signing; Linux stays the reference
-  platform and its outputs do not change (D9.4).
+- **D9.9 macOS is a development and play platform (Q9), and from Q13 a release platform for Apple Silicon.** Apple Silicon
+  (`aarch64-apple-darwin`) only, with Godot 4.7.2's universal editor pinned by SHA-256, Forward+ on Metal, `libscs_native.dylib`
+  built with rustup. The setup, asset, native and quick test scripts work on macOS with Homebrew; the parity files that are
+  Linux-only bit-exact run in their non-Linux mode (T05's Windows mode) there. The release is a DMG holding the `.app` (arm64,
+  the dylib in `Contents/Frameworks`), signed with the maintainer's Developer ID under the hardened runtime, notarized and stapled
+  on the M1 by a script (T28); CI builds and smokes an unsigned app per push and the signed DMG is added to the draft release
+  from the M1 (T29). No Intel Macs, no Mac App Store. Linux stays the reference platform and its outputs do not change (D9.4).
 
 ## Scope
 
@@ -139,8 +142,8 @@ Labelled D9.x until T11 (docs) carries them into `docs/architecture.md`.
   they degrade cleanly ("total unknown"); documented, not ported.
 - A Windows `performance_cores()` (`native/src/threads.rs:352`): on Windows it falls back to logical cores; results do not
   change (1 against 6 threads), only the default thread count. Documented, not ported.
-- Code signing, an installer, Windows on ARM; macOS CI, export, release and signing (macOS was listed here until it joined M9 on
-  2026-12-06, as a development and play platform, D9.9).
+- Code signing of the Linux and Windows builds, an installer, Windows on ARM; Intel Macs, the Mac App Store and signing on CI (macOS
+  was listed here until it joined M9 on 2026-12-06, D9.9, Q13).
 - Distribution kernels (CachyOS's kernels, Mint's HWE kernel), NVIDIA's proprietary driver and bare-metal installs: a distrobox
   shares the host's kernel and GPU (D9.6). Building from source on the other distributions (the setup, asset and test scripts):
   only the release is checked. Distribution packages (AUR, Flatpak, `.deb`, `.rpm`) and store listings: releases are a tarball
@@ -184,6 +187,8 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC17 | macOS development (D9.9): on the M1 MacBook Pro, from a fresh clone, `setup_godot.sh`, `gen_assets.sh`, `build_native.sh`, the import and `run_tests.sh --quick` run unmodified and green; the tutorial and a free-flight docking-bay launch start with Forward+ on Metal and no `ERROR:` line; Linux outputs unchanged | A |  T25 met 2026-12-06: `run_tests.sh --quick` on the M1 (bash 5, GNU tools, no `PROCGEN_*`): Rust 443, Python 419 (33 skipped), GUT 2319/2319 in 177 scripts, both console smokes, exit 0 in 255 s; a staged scratch copy built native, imported and ran GUT; the fresh-clone run and the launch checks are pending (T26 and T27) |
 | AC18 | Shader warm-up (T22): after the loading screen, the tutorial launch and a free-flight docking-bay launch compile at most a handful of pipelines (Godot's `PIPELINE_COMPILATIONS_*` monitors), and no frame after the first in space takes over 50 ms, on the M1 (Metal), on the reference machine (Vulkan) and on Windows (T10's runner, T12's RTX 3060 PC); the loading screen's added time recorded | A | M1 met 2026-12-06 (117/91 to 0 pipelines, worst 26/17 ms, +0.35/0.17 s load); Vulkan pending |
 | AC19 | Adaptive resolution (T23, on by default, Q11): with it on, the free-flight docking-bay launch at 1080p on the M1 keeps at least 95 % of frames inside the display's frame time and the render scale returns to native where there is headroom; off, nothing changes; the reference machine stays at native scale through the tutorial | A || M1 met 2026-12-06 (bay launch 97.5 % inside vs 60.4 % off, back to 1.0 by 20 s; off unchanged); reference machine pending |
+| AC21 | macOS DMG (T28): `scripts/build_release.sh` on the M1 writes an arm64 `.app` (the dylib in `Contents/Frameworks`) in a DMG, signed with the Developer ID under the hardened runtime, notarized (`notarytool` status Accepted) and stapled; `spctl --assess` and `stapler validate` pass; the app copied from the DMG passes the release smoke (exit 0, no `ERROR:` line) and a windowed Metal run; `user://` under `~/Library/Application Support`; the DMG under 2 GB | A | |
+| AC22 | macOS on CI and the release (T29): every push builds the dylib on a GitHub Apple Silicon runner, exports an unsigned `.app` from the Linux-built assets and smokes it; a script on the M1 adds the signed DMG to a tag's draft release and its line to `SHA256SUMS` | A | |
 | AC20 | (H) On the M1 MacBook Pro: the tutorial and a free-flight launch in a non-Starfury hull with the gamepad, no visible freeze or judder at the first shots, settings kept after a restart | H | |
 | AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
 
@@ -295,6 +300,8 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T25 | The scripts on macOS: the asset builder's memory budget and job count, bash 3.2 or Homebrew bash, `flock`, `scratch_project.sh`, `run_tests.sh --quick`, the parity files in their non-Linux mode (D9.9) | T24 | Sonnet | M1 and Linux | AC17; Linux output and exit codes unchanged | done |
 | T26 | Tests that build expected values with the C runtime's maths: `tier_fire`'s `GUN_GATE_RAD.tan()` and any like it move to `libm` (found on macOS, a Windows risk) | - | Sonnet | M1 and Linux | `cargo test` green on both | done |
 | T27 | macOS docs and play-test: architecture's platform line, `CLAUDE.md`, the research notes (the M1 numbers), `docs/playtest.md`, `info.md`, the roadmap; the (H) play-test on the M1 | T22 to T26 | Sonnet, maintainer | M1 | AC20; AC8's docs name macOS | in progress |
+| T28 | macOS release DMG on the M1: the "macOS release" preset (arm64), the dylib in the bundle, the hardened runtime and entitlements, `build_release.sh`'s macOS mode, `scripts/sign_macos.sh` (sign, DMG, notarize, staple, verify), the smoke from the DMG (Q13, D9.9) | T24, T25 | Opus | M1 | AC21 | not started |
+| T29 | macOS on CI and the release: a per-push job on GitHub's Apple Silicon runner (dylib, unsigned export, smoke), the M1 script that adds the signed DMG and its checksum to a tag's draft release; README's download line (Q13) | T28, T17 | Opus | M1 and the macOS runner | AC22 | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
 ### M9-T01 Repo plumbing
@@ -849,3 +856,32 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
   asset build, import, `battle` 100 and 500, the launch frame times before and after T22 and T23), `docs/playtest.md` (an M1 block in
   the M9 checklist), `info.md`, the roadmap's "Not planned" line.
 - **(H):** AC20 on the M1.
+
+### M9-T28 macOS release DMG on the M1
+
+- **Export:** a "macOS release" preset (`architecture` arm64, pack embedded or beside the binary inside the bundle, the icon from
+  the generated `app_icon`), Godot's macOS template from the pinned `.tpz` (check it holds `macos.zip`); `libscs_native.dylib` in
+  `Contents/Frameworks` and the `.gdextension`'s macOS entries resolving there. `scripts/build_release.sh` gains a macOS mode
+  (Linux and Windows output unchanged).
+- **Signing (Q13):** `scripts/sign_macos.sh`: the newest valid "Developer ID Application" identity (or `SCS_SIGN_IDENTITY`),
+  `codesign --options runtime --timestamp` on the dylib, then the app, with the fewest entitlements that run (no JIT; library
+  validation kept: the dylib is signed by the same team); `hdiutil` DMG with an Applications link; `notarytool submit --wait`
+  through a keychain profile (`SCS_NOTARY_PROFILE`, made once from the reused API key; the key never enters the repo); `stapler
+  staple`; `spctl --assess --type open --context context:primary-signature` and `stapler validate`. No credential in a log or a file
+  in the repo.
+- **Smoke:** mount the DMG, copy the app out, the release smoke headless and a windowed Metal run (`state render`, the pad, a
+  screenshot under `references/screenshots/M9-T28 macOS DMG/`). The pad: whether SDL needs the Input Monitoring permission under
+  the hardened runtime.
+- **Record** in `docs/research-notes.md`: sizes, times (export, notarization), the identity's expiry (all three on this Mac end
+  2027-02-01: a stapled DMG keeps working after; new builds need the renewed certificate).
+- **Done when:** AC21.
+
+### M9-T29 macOS on CI and the release
+
+- **CI:** a job on GitHub's Apple Silicon runner (`macos-14` or newer, pinned): the Linux-built assets as the artifact (D9.1), the
+  dylib with the pinned toolchain, the unsigned export, the release smoke; the quick GUT files only if cheap. Linux and Windows
+  jobs untouched.
+- **Release:** `release.yml` leaves macOS out (no credentials on CI); `scripts/release_macos.sh` on the M1 builds T28's DMG for a
+  tag, checks the tag equals `config/version`, uploads it to the tag's draft release (`gh release upload`) and adds its line to
+  `SHA256SUMS`. README's macOS download line.
+- **Done when:** AC22.
