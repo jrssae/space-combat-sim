@@ -1,0 +1,18 @@
+# M10.5 experiment code
+
+Scratch-only code the M10.5 experiments ran (milestone rule "keep the experiment code"). Not part of the game: probes are
+autoloads or `-s` scripts dropped into a scratch copy (`scripts/scratch_project.sh`), and the shell scripts hold the exact runs.
+Paths inside them point at the scratch copies and session folders they ran in; adjust before reuse. Changes to tracked files
+are patches next to each report (`../tNN-*.patch`).
+
+- `t01-t03/`: T01 baseline and large fleets (`t01_run.sh`, `tier_bench.sh`, `win_bench.sh`), T02 4.8-rc2 trial (`t02_vram.sh`,
+  `streamify.py`, `gut_set.sh`), T03 Godotite 0.9.0 (`t03_run.sh`, `t03_pop.sh`; `godotite/`: the near-range hook
+  `t105_godotite.gd`, the hull densifier `t105_dense.gd`, the settings probe `t105_tweaks.gd`, the streaming probe
+  `t105_stream.gd`); `thumbs/`: the screenshot diff helper. Report: `../experiments.md`.
+- `t19/`: Godot 4.8-rc2 with texture streaming: the sidecar converters (`stream_sidecars.py`, `keep_stream_sidecars.py`), the
+  frame probe `t19_probe.gd`, the runs (`build.sh`, `timing.sh`, `hbench.sh`, `gut.sh`, `gutlist.sh`, `summ.py`), the LOD check
+  (`lods.gd`, `test_t19_lods.gd`) and `jolt-probe/` (the game-free Jolt 5.5 vs 5.6 probe). Report and patch: `../t19-godot48.*`.
+- T20's prototype is entirely in `../t20-plumes.patch`. T04, T11, T12 and T17 were reports only.
+
+The T01-T03 hook that showed Godotite only near the camera was edited inside its scratch copy, which is gone; the report
+describes it, and `t105_godotite.gd` holds its logic.
