@@ -798,6 +798,7 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
   3.3-5.0 s cold. **Not clean on a cold cache:** one stray frame of 51-63 ms with 0 pipelines in it on Mint (2 of 4 runs), Arch (1 of 4)
   and Proton (1 of 5), none on the host; and the first Proton batch had 1 s stalls in 3 of 4 cold runs that five later runs did not repeat.
   Not fixed here. T12's RTX 3060 PC remains the real Windows check.
+
 ### M9-T23 Adaptive resolution
 
 - **Why:** the docking-bay launch shots are GPU pixel-bound on the M1 (16 to 23 ms a frame at 1080p, about 40 % of frames over a
