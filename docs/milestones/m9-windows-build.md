@@ -997,4 +997,7 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
 - **Then, one at a time, only those the maintainer approves:** R1 to R13 and S3 to S6 from the review's tables. PLAUSIBLE entries are
   read on both sides before acting. Every kept guard stays (parity recordings, the damping guard, the kernel guard, 1-vs-6 and
   threaded-vs-delayed).
+- **Approved (maintainer, 2026-12-06):** R4, R5, R6, R7, R8, R10 (scenario merges and trims, each read on both sides first), R11, R12,
+  R13 and S3 (Python), S5 (faster sim for the long flights) and S6 (the least-changed slow scenario files move from the gate to
+  `--full`). R1, R2, R3 and R9 wait for the maintainer.
 - **Done when:** AC25; CI green on every platform.
