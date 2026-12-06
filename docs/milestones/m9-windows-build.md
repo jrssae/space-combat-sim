@@ -292,7 +292,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T23 | Adaptive resolution: the 3D render scale follows the frame time between 0.5 and 1.0 with FSR 1, a setting, on by default (Q10, Q11) | T22 | Opus | M1 (Metal) and Linux | AC19 | in progress |
 | T24 | macOS plumbing: the `.gdextension`'s macOS entries, `libscs_native.dylib` in the library-name helpers, `.gitignore`, `setup_godot.sh`'s macOS branch with the universal editor pinned by SHA-256 (D9.9) | - | Sonnet | M1 and Linux | Linux unchanged; the native library loads on the M1 | not started |
 | T25 | The scripts on macOS: the asset builder's memory budget and job count, bash 3.2 or Homebrew bash, `flock`, `scratch_project.sh`, `run_tests.sh --quick`, the parity files in their non-Linux mode (D9.9) | T24 | Sonnet | M1 and Linux | AC17; Linux output and exit codes unchanged | not started |
-| T26 | Tests that build expected values with the C runtime's maths: `tier_fire`'s `GUN_GATE_RAD.tan()` and any like it move to `libm` (found on macOS, a Windows risk) | - | Sonnet | M1 and Linux | `cargo test` green on both | not started |
+| T26 | Tests that build expected values with the C runtime's maths: `tier_fire`'s `GUN_GATE_RAD.tan()` and any like it move to `libm` (found on macOS, a Windows risk) | - | Sonnet | M1 and Linux | `cargo test` green on both | done |
 | T27 | macOS docs and play-test: architecture's platform line, `CLAUDE.md`, the research notes (the M1 numbers), `docs/playtest.md`, `info.md`, the roadmap; the (H) play-test on the M1 | T22 to T26 | Sonnet, maintainer | M1 | AC20; AC8's docs name macOS | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
@@ -823,6 +823,11 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
   `libm`: 1 ULP apart on macOS (`left: 4589305875297800839`, `right: ...840`), so `cargo test` fails there; Windows' UCRT may
   differ the same way. Grep every test for std transcendentals building an expected value and move them to `libm`.
 - **Done when:** `cargo test` green on Linux and the M1.
+- **Done:** `tier_fire/tests.rs` builds its gun gate with `libm::tan`, the kernel's own. A sweep of every Rust test (the `tests.rs`
+  files and the inline test modules) found no other bit-exact use of std transcendentals: the rest build loose inputs or compare with
+  a tolerance, so they stay. The guard test (`test_the_kernels_hold_no_engine_type`, `test_sim_core.gd`) scans kernel files only and
+  is not extended, as tests use std maths for inputs on purpose. `cargo test --release --locked` on the M1: 443 passed, 0 failed
+  (was 442 and 1 failed). Linux and Windows are checked by CI's `cargo test` after the push.
 
 ### M9-T27 macOS docs and play-test
 
