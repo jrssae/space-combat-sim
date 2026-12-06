@@ -422,6 +422,10 @@ Logs in `reports/proton/<run id>/`, screenshots in `references/screenshots/M9-T1
   `0500d71f7e0500000920000000006803`, mapping known. Steady fps at 310 ticks (Wayland / X11 vsync off): Arch 60 / 541, CachyOS
   58 / 36, Mint 60 / 250, host 145 / 18. The low X11 and CachyOS numbers are not a distribution fault: other agents were using the
   GPU during the runs and XWayland throttles a window (the same host window gave 520 fps on the earlier, quiet run).
+- **Quiet-GPU rerun (2026-12-06, pad on):** `godot_lock.sh status` showed no holder and `gpu_busy_percent` read 5 4 5 0 0 1 1 1 0 0
+  over 30 s before the run (4 after it). Every run ok with `joypads.count` 1; steady fps at 310 ticks, Wayland / X11 vsync off:
+  host 60 / 473, Arch 60 / 539, CachyOS 60 / 562, Mint 60 / 528. So the low numbers above were load from other agents, not the
+  AppImage or a distribution.
 - **Lock leak found:** a box first started by `distrobox enter` inside `godot_lock.sh` keeps the lock's file descriptor while it runs
   (conmon holds it), so every writer queues behind it until the box stops. `distro_smoke.sh` now starts each box before taking any
   lock; a stuck writer queue with a `conmon` holder in `godot_lock.sh status` means `podman stop scs-<box>`.
