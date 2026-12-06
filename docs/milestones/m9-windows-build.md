@@ -75,6 +75,7 @@ the native maths moves to the pure-Rust `libm` crate, and the tests that also de
 | Q11 | Adaptive resolution (T23): default, upscaler, floor; Windows checks of the warm-up? | on for weak GPUs only; FSR 1, floor 0.5; yes | Maintainer (2026-12-06): **on by default everywhere** (a strong GPU stays at native for lack of need); **FSR 1, render scale between 0.5 and 1.0**; the warm-up checked on Windows in T10 and T12 |
 | Q12 | The scripts on macOS (T25): stock macOS has bash 3.2 and BSD tools, the scripts use bash 4+ and GNU options. Bash 3.2-safe scripts, or Homebrew `bash` and `coreutils`? | require Homebrew `bash` and `coreutils` | Maintainer (2026-12-06): **require Homebrew `bash` and `coreutils` on macOS**; the scripts pick bash 5 and the GNU tools through `lib_platform.sh` helpers; Linux scripts unchanged |
 | Q13 | A macOS download (2026-12-06): which Macs, signed or not, where it is signed, what file? | Apple Silicon; notarized DMG; signed on this Mac first | Maintainer: **Apple Silicon only** (no Intel); **signed with the maintainer's Developer ID and notarized** (the name on the signature accepted); **signed and notarized on the M1 first, by a script**, reusing the App Store Connect API key from another of the maintainer's projects (its `.p8` stays outside this repo); CI builds and smokes an unsigned app, signing on CI decided later; **a DMG, notarized and stapled** |
+| Q14 | The game's name on screen and on the downloads (2026-12-06)? | Display name changes; settings folder stays; file names change | Maintainer: the name shown everywhere is **"B5 Space Combat Sim"** on every OS (window title, macOS app and menu name, Windows product name, Linux `.desktop` name); the **settings and log folder stays** `.../app_userdata/space-combat-sim/` (no settings lost); **the download files are renamed** to match (`B5-Space-Combat-Sim-<version>-<platform>`, the executables and the macOS bundle with them) |
 
 ## Decisions
 
@@ -189,6 +190,8 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC19 | Adaptive resolution (T23, on by default, Q11): with it on, the free-flight docking-bay launch at 1080p on the M1 keeps at least 95 % of frames inside the display's frame time and the render scale returns to native where there is headroom; off, nothing changes; the reference machine stays at native scale through the tutorial | A || M1 met 2026-12-06 (bay launch 97.5 % inside vs 60.4 % off, back to 1.0 by 20 s; off unchanged); reference machine pending |
 | AC21 | macOS DMG (T28): `scripts/build_release.sh` on the M1 writes an arm64 `.app` (the dylib in `Contents/Frameworks`) in a DMG, signed with the Developer ID under the hardened runtime, notarized (`notarytool` status Accepted) and stapled; `spctl --assess` and `stapler validate` pass; the app copied from the DMG passes the release smoke (exit 0, no `ERROR:` line) and a windowed Metal run; `user://` under `~/Library/Application Support`; the DMG under 2 GB | A | Met 2026-12-06: signed with the Developer ID (hardened runtime, no entitlements), notarytool Accepted in 481 s, stapled; `stapler validate` and `spctl` (DMG and the app inside: "Notarized Developer ID") pass; the release smoke of the app copied out of the DMG ok; windowed Metal runs from the DMG and from `/Applications` (`forward_plus`, `metal`); the pad works (maintainer, no Input Monitoring prompt); `user://` under `~/Library/Application Support`; DMG 726 MB |
 | AC22 | macOS on CI and the release (T29): every push builds the dylib on a GitHub Apple Silicon runner, exports an unsigned `.app` from the Linux-built assets and smokes it; a script on the M1 adds the signed DMG to a tag's draft release and its line to `SHA256SUMS` | A | |
+| AC23 | Display name (T30, Q14): the window title, the macOS menu bar and Finder name, the Windows file properties and taskbar, and the Linux launcher show "B5 Space Combat Sim"; the release files are `B5-Space-Combat-Sim-<version>-...` (tarball, AppImage, zip, DMG) with the executables named to match; settings and logs still under `.../app_userdata/space-combat-sim/`; every platform's release smoke green | A | |
+| AC24 | Load stalls (T31): from the installed signed app on the M1, the main menu shows and a mission starts without a spinning beach ball (the main thread answers the window server at least every 2 s while loading); the times to the menu and to flight are recorded before and after, first launch and later launches | A | |
 | AC20 | (H) On the M1 MacBook Pro: the tutorial and a free-flight launch in a non-Starfury hull with the gamepad, no visible freeze or judder at the first shots, settings kept after a restart | H | |
 | AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
 
@@ -301,7 +304,9 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T26 | Tests that build expected values with the C runtime's maths: `tier_fire`'s `GUN_GATE_RAD.tan()` and any like it move to `libm` (found on macOS, a Windows risk) | - | Sonnet | M1 and Linux | `cargo test` green on both | done |
 | T27 | macOS docs and play-test: architecture's platform line, `CLAUDE.md`, the research notes (the M1 numbers), `docs/playtest.md`, `info.md`, the roadmap; the (H) play-test on the M1 | T22 to T26 | Sonnet, maintainer | M1 | AC20; AC8's docs name macOS | in progress |
 | T28 | macOS release DMG on the M1: the "macOS release" preset (arm64), the dylib in the bundle, the hardened runtime and entitlements, `build_release.sh`'s macOS mode, `scripts/sign_macos.sh` (sign, DMG, notarize, staple, verify), the smoke from the DMG (Q13, D9.9) | T24, T25 | Opus | M1 | AC21 | done |
-| T29 | macOS on CI and the release: a per-push job on GitHub's Apple Silicon runner (dylib, unsigned export, smoke), the M1 script that adds the signed DMG and its checksum to a tag's draft release; README's download line (Q13) | T28, T17 | Opus | M1 and the macOS runner | AC22 | not started |
+| T29 | macOS on CI and the release: a per-push job on GitHub's Apple Silicon runner (dylib, unsigned export, smoke), the M1 script that adds the signed DMG and its checksum to a tag's draft release; README's download line (Q13) | T28, T30, T17 | Opus | M1 and the macOS runner | AC22 | not started |
+| T30 | The display name "B5 Space Combat Sim" on every OS and the release files renamed to match; the settings folder unchanged (Q14) | T28 | Sonnet | M1 and Linux (Windows on CI) | AC23 | not started |
+| T31 | Load stalls: the beach ball at app start and at mission start on the M1, measured, found and fixed on every platform | T28 | Opus | M1 and Linux | AC24 | not started |
 | T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
 
 ### M9-T01 Repo plumbing
@@ -899,3 +904,34 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
   tag, checks the tag equals `config/version`, uploads it to the tag's draft release (`gh release upload`) and adds its line to
   `SHA256SUMS`. README's macOS download line.
 - **Done when:** AC22.
+
+### M9-T30 The display name and the release file names (Q14)
+
+- **On screen:** "B5 Space Combat Sim" as the window title on every OS, the macOS bundle's name and display name (menu bar, Finder,
+  Dock), the Windows executable's product name and file description, the Linux `.desktop` `Name`. `application/config/name` stays
+  `space-combat-sim`, so `user://` stays `.../app_userdata/space-combat-sim/` on every OS; the title is set where the game starts,
+  through one helper, not in each scene. The macOS bundle id stays `io.github.jrssae.space-combat-sim`.
+- **Files:** release files `B5-Space-Combat-Sim-<version>-linux-x86_64.tar.gz`, `-x86_64.AppImage`, `-windows-x86_64.zip`,
+  `-macos-arm64.dmg`; inside them `B5-Space-Combat-Sim.x86_64`, `B5-Space-Combat-Sim.exe` and `.console.exe`, and
+  `B5 Space Combat Sim.app` (the DMG's volume name the same). Every script, workflow and test that names them follows
+  (`build_release.sh`, `sign_macos.sh`, `release_smoke.sh`, `build_appimage.sh`, `distro_smoke.sh`, `proton_smoke.sh`,
+  `release.yml`, `ci.yml`), and the docs that name them (`CLAUDE.md`, `docs/playtest.md`, research notes). README's download file
+  names change with them (the maintainer's Q14 answer covers that edit; nothing else in README).
+- **Done when:** AC23; Linux standard suite green; the macOS DMG rebuilt, signed and notarized under the new names; the Windows
+  zip from CI's run.
+
+### M9-T31 Load stalls at app start and mission start
+
+- **Found (2026-12-06):** the signed app installed in `/Applications` shows a spinning beach ball for a long time at start and again
+  when a mission launches; after that it plays well. A 6 s sample at start had the main thread busy in Godot's own code (the release
+  template is stripped), not in file reads or a system call. A window behind another app runs at 1 fps on macOS, so timing runs
+  keep the game window in front (`open -a`).
+- **Measure first:** time to the main menu and to the first flying frame, first launch after install and later launches, for the
+  installed app, the app in `build/macos/` and the editor (`--path .`); what runs on the main thread in each gap (Godot's
+  `--verbose`, the loading screen's own timings, a debug-template export with symbols if needed). Candidates: resources loaded on
+  the main thread without yielding, the T22 warm-up, Metal shader compilation (Godot's shader cache under `user://`), the 4.6 GB
+  pack with both texture formats (T28), Gatekeeper's first-launch check of the bundle.
+- **Fix:** whatever the measurement shows, for every platform (the same loading code runs on Linux and Windows): load on a thread
+  with the loading screen animating, or split the work across frames. The ETC2 copies the game never reads come out of the macOS
+  pack if they are the cause.
+- **Done when:** AC24; Linux unchanged or faster (the same timings there); tests green.
