@@ -393,3 +393,4 @@ jolt_physics_3d/limits/max_linear_velocity=10000.0
 
 rendering_device/driver.windows="vulkan"
 rendering_device/fallback_to_d3d12=true
+textures/vram_compression/import_etc2_astc.macos=true

@@ -207,7 +207,8 @@ GUT_SLOW=1 .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gd
 .tools/godot/godot --headless --path . -- --console-strict --console-exec="wait 30; state ship; quit"  # drive a live build
 scripts/bench_quick.sh                                          # quick performance check, ramps the ship count (< 10 min)
 scripts/bench.sh <label>                                        # the full M4 benchmark sweep (max N per layout; 30 min or more)
-scripts/build_release.sh                                        # the release export and its smoke (Linux: build/release/; Windows: build/windows/ and its zip)
+scripts/build_release.sh                                        # the release export and its smoke (Linux: build/release/; Windows: build/windows/ and its zip; macOS: build/macos/, the app
+                                                                #   and its DMG, signed and notarized by scripts/sign_macos.sh; exit 3 not notarized, 4 signing key not allowed)
 scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]   # Linux only: the distrobox containers for other distributions (D9.6)
 scripts/distro_smoke.sh [arch|cachyos|mint|all|host]            # Linux only: the Linux release in those boxes, Wayland and X11, glibc floor (M9-T15)
 scripts/proton_smoke.sh [<CI run id>]                           # Linux only: CI's Windows zip under Proton (D9.7, M9-T16)

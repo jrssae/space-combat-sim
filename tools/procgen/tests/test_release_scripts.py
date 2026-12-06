@@ -1,5 +1,6 @@
 """The release scripts behind .github/workflows/release.yml (M9-T17, T18): the tag check, the Linux tarball's layout, the
-AppImage, the checksums with GitHub's size limit and the glibc floor. They are Linux scripts, so the tests run on Linux only."""
+AppImage, the checksums with GitHub's size limit and the glibc floor. They are Linux scripts, so the tests run on Linux only.
+The macOS release (M9-T28): its preset and signing script's refusals; signing itself needs the maintainer's keychain."""
 
 from __future__ import annotations
 
@@ -243,6 +244,61 @@ class WorkflowTests(unittest.TestCase):
                 if "uses: ./" in line:
                     action = line.split("uses: ./", 1)[1].strip()
                     self.assertTrue((ROOT / action / "action.yml").is_file(), f"{name}: {action}")
+
+
+def preset(name: str) -> dict[str, str]:
+    """One export preset's keys and options from export_presets.cfg, as raw strings."""
+    sections: dict[str, dict[str, str]] = {}
+    current: dict[str, str] = {}
+    for line in (ROOT / "export_presets.cfg").read_text(encoding="utf-8").splitlines():
+        if line.startswith("["):
+            current = sections.setdefault(line.strip("[]").removesuffix(".options"), {})
+        elif "=" in line:
+            key, value = line.split("=", 1)
+            current[key] = value.strip('"')
+    for values in sections.values():
+        if values.get("name") == name:
+            return values
+    raise AssertionError(f"no preset {name}")
+
+
+class MacPresetTests(unittest.TestCase):
+    def test_the_mac_preset_is_arm64_and_leaves_signing_to_the_script(self) -> None:
+        mac = preset("macOS release")
+        self.assertEqual(mac["platform"], "macOS")
+        self.assertEqual(mac["binary_format/architecture"], "arm64")
+        self.assertEqual(mac["codesign/codesign"], "0")
+        self.assertEqual(mac["notarization/notarization"], "0")
+        self.assertEqual(mac["export_path"], "build/macos/space-combat-sim.app")
+        self.assertEqual(mac["application/icon"], "res://assets/generated/app_icon/icon.png")
+
+    def test_it_shares_the_windows_filters_and_copyright(self) -> None:
+        mac, windows = preset("macOS release"), preset("Windows release")
+        for key in ("export_filter", "include_filter", "exclude_filter", "application/copyright", "script_export_mode"):
+            self.assertEqual(mac[key], windows[key], key)
+
+    def test_only_macos_imports_etc2_astc(self) -> None:
+        text = (ROOT / "project.godot").read_text(encoding="utf-8")
+        lines = [line for line in text.splitlines() if "import_etc2_astc" in line]
+        self.assertEqual(lines, ["textures/vram_compression/import_etc2_astc.macos=true"])
+
+
+@unittest.skipUnless(sys.platform == "darwin", "the signing script runs on macOS")
+class SignMacTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def test_it_needs_an_app_and_a_dmg_path(self) -> None:
+        self.assertEqual(run("sign_macos.sh").returncode, 2)
+        self.assertEqual(run("sign_macos.sh", self.tmp).returncode, 2)
+
+    def test_a_folder_that_is_no_app_bundle_fails_before_signing(self) -> None:
+        result = run("sign_macos.sh", self.tmp, self.tmp / "x.dmg")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not an app bundle", result.stderr)
+        self.assertFalse((self.tmp / "x.dmg").exists())
 
 
 if __name__ == "__main__":

@@ -487,3 +487,33 @@ of CPU behind the frozen loading screen. That build, not the shaders, was most o
 | Tutorial, on | - | 97.4 % | 99.0 % (at 30 s) | 0.8 at 10 s, 1.0 by 30 s; 5 changes |
 
 - **Open:** the reference machine (Vulkan, RX 6950 XT) should stay at 1.0 through the tutorial. That is the maintainer's check.
+
+## The macOS release DMG (M9-T28, Q13; verified 2026-12-06, Godot 4.7.2, M1 MacBook Pro 2020, macOS 27, Xcode)
+
+- **Template:** the pinned `.tpz` holds `templates/macos.zip` (124 MB), a `macos_template.app` with universal binaries only
+  (`godot_macos_release.universal` 170 MB, `_debug` 186 MB). An `arm64` preset asks for `godot_macos_release.arm64` and fails
+  without it, so `setup_export_templates.sh` adds the arm64 slices (`lipo -thin arm64`, 83 MB and 89 MB) to the verified zip.
+  The slice keeps Godot's own signature until `sign_macos.sh` replaces it.
+- **ETC2/ASTC:** Godot refuses an `arm64` or `universal` macOS export unless the project imports ETC2/ASTC, so `project.godot`
+  sets `rendering/textures/vram_compression/import_etc2_astc.macos=true`: only an editor on macOS imports them; Linux and Windows
+  import and export as before. The first import after the change took 8 min 27 s on the M1 and `.godot/imported` grew from
+  2.4 GB to 4.7 GB. The export then packs both formats whatever the preset's `texture_format/*` say (520 `.s3tc.ctex` and 520
+  `.etc2.ctex`); the game picks the S3TC/BPTC files first, which the M1 reads, so the ETC2 copies are unused weight.
+- **Bundle:** `Contents/MacOS/space-combat-sim` (arm64, 83 MB), `Contents/Frameworks/libscs_native.dylib` (7 MB; Godot moves a
+  macOS `.gdextension` library there and the export finds it: `perf.native_loaded = true`), `Contents/Resources/space-combat-sim.pck`
+  (4.9 GB), the icon converted by Godot from the generated 256 px `app_icon/icon.png`. The app is 4.7 GB; the export takes 20 s
+  after the import. A DMG of it (`hdiutil` ULFO, HFS+, with the Applications link) is 745 MB, made in 36 s.
+- **Unsigned export (2026-12-06):** `release_smoke.sh` on `Contents/MacOS/space-combat-sim` passed (tutorial, exit 0, no `ERROR:`,
+  47 s); a windowed run showed `forward_plus`, `metal`, `Apple M1 (Apple7)`, 120 fps at 960x540, and wrote its screenshot and data
+  under `~/Library/Application Support/Godot/app_userdata/space-combat-sim/`. No pad was connected (`joypads.count = 0`), so
+  whether SDL needs the Input Monitoring permission under the hardened runtime is still open.
+- **Entitlements: none.** Godot's GDScript needs no JIT. Library validation stays on: the dylib and the app carry the same
+  team's signature. Signed ad hoc under the hardened runtime, the app cannot load the dylib ("mapping process and mapped file
+  (non-platform) have different Team IDs"), which is library validation working, not an entitlement to add.
+- **Identity:** three "Developer ID Application" identities share one name on this Mac (issued 2026-07-13, 07-19 and 09-02), so
+  `sign_macos.sh` signs by SHA-1 hash, picking the newest certificate start date at run time (today the 2026-09-02 one), or
+  `SCS_SIGN_IDENTITY`. All three expire 2027-02-01: a stapled DMG keeps opening after that; a new build needs a renewed certificate.
+- **Keychain access:** the first `codesign` with the key waits on a keychain dialog ("codesign wants to access key ...") that only
+  the maintainer can answer (Always Allow). `sign_macos.sh` signs a throwaway copy of `/usr/bin/true` first and stops with exit 4
+  after 90 s instead of hanging. Notarization goes through the notarytool keychain profile `scs-notary` (`SCS_NOTARY_PROFILE`);
+  without it the script stops before submitting, exit 3. Signing, notarization and the smoke of the signed DMG wait on both.
