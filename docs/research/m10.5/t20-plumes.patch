@@ -1,0 +1,856 @@
+--- a/src/ship/thruster_visuals.gd
++++ b/src/ship/thruster_visuals.gd
+@@ -156,6 +156,12 @@
+ var _last_force: Vector3 = Vector3.ZERO
+ var _last_torque: Vector3 = Vector3.ZERO
+ var _last_had_output: bool = false
++# T20 prototype: this ship's set in the native plume pass (-1: none), the ship that reads its inputs, the lit plumes.
++var _native_handle: int = -1
++var _ship_source: Ship = null
++var _lit: PackedInt32Array = PackedInt32Array()
++static var _native_pass: Object = null
++static var native_on: bool = OS.get_environment("SCS_T20_NATIVE") == "1"
+ 
+ 
+ ## The main nozzles glow at least this much whatever the thrust (M8-T29: the player's ship lit as it comes back out of a gate,
+@@ -172,11 +178,16 @@
+ 
+ ## One frame of the plumes: the `FramePasses` plumes pass calls it for every ship in play.
+ func frame_update(delta: float) -> void:
++	var tv: int = Time.get_ticks_usec()
+ 	if instanced and not is_visible_in_tree():
+ 		_go_dark()
++		T20Prof.add("hidden", Time.get_ticks_usec() - tv)
+ 		return
++	T20Prof.add("vis", Time.get_ticks_usec() - tv)
+ 	advance(delta)
++	var tr: int = Time.get_ticks_usec()
+ 	_enter_rig()
++	T20Prof.add("rig", Time.get_ticks_usec() - tr)
+ 
+ 
+ func _notification(what: int) -> void:
+@@ -338,16 +349,27 @@
+ func advance(delta: float) -> void:
+ 	if _layout == null:
+ 		return
++	var t0: int = Time.get_ticks_usec()
+ 	var output: FlightOutput = null
+ 	if _output_source.is_valid():
+ 		output = _output_source.call() as FlightOutput
++	var t1: int = Time.get_ticks_usec()
++	T20Prof.add("output", t1 - t0)
+ 	if _settled and _same_output(output):
++		T20Prof.settled_skips += 1
++		T20Prof.add("same", Time.get_ticks_usec() - t1)
+ 		return  # every plume holds its target: nothing moves
++	T20Prof.work_calls += 1
++	T20Prof.plumes += _levels.size()
++	var t2: int = Time.get_ticks_usec()
++	T20Prof.add("same", t2 - t1)
+ 	var targets: PackedFloat64Array = ThrusterGlowLevels.targets(_layout, output)
+ 	if main_glow_floor > 0.0:
+ 		for i: int in _layout.nozzle_count():
+ 			if ThrusterLayout.is_main_group(_layout.nozzle_groups[i]):
+ 				targets[i] = maxf(targets[i], main_glow_floor)
++	var t3: int = Time.get_ticks_usec()
++	T20Prof.add("targets", t3 - t2)
+ 	var settled: bool = true
+ 	for i: int in _levels.size():
+ 		_levels[i] = ThrusterGlowLevels.smooth(_levels[i], targets[i], delta, smoothing_s)
+@@ -355,14 +377,24 @@
+ 	if settled:
+ 		_levels = targets  # there: the smoothing would only creep the last ten-thousandth
+ 	settled = _swing(output, delta) and settled
++	var t4: int = Time.get_ticks_usec()
++	T20Prof.add("smooth", t4 - t3)
+ 	for i: int in _levels.size():
+ 		_apply(i)
++	var t5: int = Time.get_ticks_usec()
++	T20Prof.add("apply", t5 - t4)
++	for i: int in _levels.size():
+ 		if _lights[i] != null:
+ 			_lights[i].energy = EmitterCurves.nozzle_energy(_levels[i], _light_scales[i])
++	var t6: int = Time.get_ticks_usec()
++	T20Prof.add("lights", t6 - t5)
+ 	_upload()
++	var t7: int = Time.get_ticks_usec()
++	T20Prof.add("upload", t7 - t6)
+ 	_settled = settled
+ 	if settled:
+ 		_note_output(output)
++	T20Prof.add("note", Time.get_ticks_usec() - t7)
+ 
+ 
+ ## Where the vectored plume at `index` points now, in this node's frame; its fixed exhaust for any other plume.
+@@ -404,6 +436,8 @@
+ ## Puts every plume and nozzle light out at once: a ship back in play (a new pilot, a respawn) starts cold.
+ func reset() -> void:
+ 	_settled = false
++	if _native_handle >= 0:
++		native_pass().reset_set(_native_handle)
+ 	for i: int in _levels.size():
+ 		_levels[i] = 0.0
+ 		_apply(i)
+@@ -614,6 +648,84 @@
+ 	for i: int in _levels.size():
+ 		_apply(i)
+ 	_upload()
++	if native_on:
++		_register_native()
++
++
++## T20 prototype: the shared native pass, made on first use.
++static func native_pass() -> Object:
++	if _native_pass == null:
++		_native_pass = ClassDB.instantiate(&"ScsPlumePass")
++	return _native_pass
++
++
++## T20 prototype: this ship's handle in the native pass, -1 when it has none.
++func native_handle() -> int:
++	return _native_handle
++
++
++# Hands this ship's plumes to the native pass: which levels each reads, its size and pose.
++func _register_native() -> void:
++	var n: int = _levels.size()
++	var masks := PackedInt32Array()
++	var mains := PackedByteArray()
++	var lengths := PackedFloat32Array()
++	var radii := PackedFloat32Array()
++	var bases := PackedFloat32Array()
++	masks.resize(n)
++	mains.resize(n)
++	var pods: int = _layout.nozzle_count()
++	for i: int in n:
++		if i < pods:
++			masks[i] = 1 << _layout.nozzle_groups[i]
++			mains[i] = 1 if ThrusterLayout.is_main_group(_layout.nozzle_groups[i]) else 0
++		else:
++			var port: Dictionary = _layout.rcs_nozzles[i - pods]
++			var mask: int = 0
++			for tag: String in (port["tags"] as PackedStringArray):
++				var bit: int = ["sway_right", "sway_left", "heave_up", "heave_down", "pitch_up", "pitch_down", "yaw_left",
++						"yaw_right", "roll_left", "roll_right"].find(tag)
++				if bit >= 0:
++					mask |= 1 << (4 + bit)
++			var retro_pod: int = port["retro_pod"]
++			if retro_pod >= 0 and retro_pod < _layout.pod_is_right.size():
++				mask |= 1 << (2 if _layout.pod_is_right[retro_pod] != 0 else 3)
++			masks[i] = mask
++		lengths.append(_lengths[i])
++		radii.append(_radii[i])
++		var t: Transform3D = _bases[i]
++		bases.append_array(PackedFloat32Array([t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z,
++				t.basis.z.x, t.basis.z.y, t.basis.z.z, t.origin.x, t.origin.y, t.origin.z]))
++		if _lights[i] != null:
++			_lit.append(i)
++	var limits := PackedFloat32Array()
++	var exhausts := PackedFloat32Array()
++	for k: int in _swing_plumes.size():
++		for v: float in _swing_limits[k]:
++			limits.append(v)
++		exhausts.append_array(PackedFloat32Array([_swing_exhausts[k].x, _swing_exhausts[k].y, _swing_exhausts[k].z]))
++	_native_handle = native_pass().add_set(masks, mains, _drawn, lengths, radii, bases, _swing_plumes, limits, exhausts,
++			MIN_RADIUS_FRACTION, hide_below, smoothing_s, multimesh.get_rid(), _lit)
++
++
++## T20 prototype: writes this ship's inputs for the native pass; false when it has none to give (not a ship).
++func write_native_inputs(into: PackedFloat32Array, at: int) -> bool:
++	if _ship_source == null:
++		var parent: Node = get_parent()
++		_ship_source = parent as Ship
++		if _ship_source == null:
++			return false
++	_ship_source.plume_inputs(into, at, main_glow_floor)
++	_enter_rig()
++	return true
++
++
++## T20 prototype: the native pass moved this ship's plumes; its lights follow (`levels` holds the lit plumes' from `at`).
++func native_changed(levels: PackedFloat32Array, at: int) -> void:
++	_settled = false  # the kept levels are stale; `glow_level` callers ask the pass
++	for j: int in _lit.size():
++		var i: int = _lit[j]
++		_lights[i].energy = EmitterCurves.nozzle_energy(levels[at + j], _light_scales[i])
+ 
+ 
+ func _upload() -> void:
+@@ -708,6 +820,10 @@
+ 
+ func _clear() -> void:
+ 	_leave_rig()
++	if _native_handle >= 0:
++		native_pass().remove_set(_native_handle)
++		_native_handle = -1
++	_lit.clear()
+ 	_settled = false
+ 	for node: Node3D in _plumes:
+ 		if is_instance_valid(node):
+--- a/src/rendering/frame_passes.gd
++++ b/src/rendering/frame_passes.gd
+@@ -71,6 +71,9 @@
+ 	DebugConsole.registry.register_provider(&"frame", ConsoleVars.new({
+ 		&"plumes_us": {"get": func() -> int: return _cost_us[&"plumes"], "unit": "us", "doc": "Thruster plumes pass, last frame"},
+ 		&"plumes": {"get": func() -> int: return _plumes.size(), "doc": "Ships' plume sets in the pass (in play and shown)"},
++		&"plumes_avg_us": {"get": func() -> float: return T20Prof.avg_pass(), "doc": "T20: mean plumes pass over the window"},
++		&"plumes_prof": {"get": func() -> String: return T20Prof.report(), "doc": "T20: plume phase breakdown"},
++		&"plumes_prof_reset": {"get": func() -> int: T20Prof.reset(); return 0, "doc": "T20: reset"},
+ 		&"flashes_us": {"get": func() -> int: return _cost_us[&"flashes"], "unit": "us", "doc": "Muzzle flashes pass, last frame"},
+ 		&"flashes": {"get": func() -> int: return _flashes.size(), "doc": "Muzzle flashes showing"},
+ 		&"impacts_us": {"get": func() -> int: return _cost_us[&"impacts"], "unit": "us", "doc": "Hit flashes pass, last frame"},
+@@ -97,9 +100,12 @@
+ 
+ func _process(delta: float) -> void:
+ 	var started: int = Time.get_ticks_usec()  # profiling readouts only, never gameplay time
+-	for visuals: ThrusterVisuals in _plumes:
+-		if visuals.can_process():
+-			visuals.frame_update(delta)
++	if ThrusterVisuals.native_on:
++		_native_plumes(delta)
++	else:
++		for visuals: ThrusterVisuals in _plumes:
++			if visuals.can_process():
++				visuals.frame_update(delta)
+ 	var plumes_done: int = Time.get_ticks_usec()
+ 	advance_flashes(delta)
+ 	var flashes_done: int = Time.get_ticks_usec()
+@@ -113,6 +119,7 @@
+ 	var bolts_done: int = Time.get_ticks_usec()
+ 	update_turrets()
+ 	_cost_us[&"plumes"] = plumes_done - started
++	T20Prof.frame(plumes_done - started, _plumes.size())
+ 	_cost_us[&"flashes"] = flashes_done - plumes_done
+ 	_cost_us[&"impacts"] = impacts_done - flashes_done
+ 	_cost_us[&"lod"] = lod_done - impacts_done
+@@ -121,6 +128,53 @@
+ 	_cost_us[&"turrets"] = Time.get_ticks_usec() - bolts_done
+ 
+ 
++var _plume_handles := PackedInt32Array()
++var _plume_inputs := PackedFloat32Array()
++var _plume_sets: Array[ThrusterVisuals] = []
++
++
++# T20 prototype: every shown ship's plumes in one native call; GDScript only gathers 12 numbers a ship and moves the lights
++# of the ships whose plumes changed.
++func _native_plumes(delta: float) -> void:
++	var tg: int = Time.get_ticks_usec()
++	var t_in: int = 0
++	var n: int = 0
++	_plume_handles.resize(_plumes.size())
++	_plume_inputs.resize(_plumes.size() * 12)
++	_plume_sets.resize(_plumes.size())
++	for visuals: ThrusterVisuals in _plumes:
++		if not visuals.can_process():
++			continue
++		var h: int = visuals.native_handle()
++		if h < 0:
++			visuals.frame_update(delta)  # the player's own node plumes
++			continue
++		if not visuals.is_visible_in_tree():
++			visuals.frame_update(delta)  # goes dark
++			continue
++		var ti: int = Time.get_ticks_usec()
++		var wrote: bool = visuals.write_native_inputs(_plume_inputs, n * 12)
++		t_in += Time.get_ticks_usec() - ti
++		if not wrote:
++			visuals.frame_update(delta)
++			continue
++		_plume_handles[n] = h
++		_plume_sets[n] = visuals
++		n += 1
++	var t0: int = Time.get_ticks_usec()
++	T20Prof.add("gather", t0 - tg)
++	T20Prof.add("gather_inputs", t_in)
++	var changed: PackedFloat32Array = ThrusterVisuals.native_pass().step(_plume_handles.slice(0, n), _plume_inputs, delta)
++	var t1: int = Time.get_ticks_usec()
++	T20Prof.add("native_step", t1 - t0)
++	var at: int = 0
++	while at < changed.size():
++		_plume_sets[int(changed[at])].native_changed(changed, at + 2)
++		T20Prof.work_calls += 1
++		at += 2 + int(changed[at + 1])
++	T20Prof.add("native_lights", Time.get_ticks_usec() - t1)
++
++
+ ## The far-dot decision for every registered ship: the camera and the view's scale read once (M4-T11's rule per ship, by size on
+ ## screen since M7-T26). Public for the tests.
+ func update_lod() -> void:
+--- a/src/ship/ship.gd
++++ b/src/ship/ship.gd
+@@ -657,6 +657,50 @@
+ 	return _output
+ 
+ 
++## T20 prototype: the plume pass's 12 inputs at `at` of `into` (the four group levels, RCS force and torque levels, the glow
++## floor, has-output), read straight from the batch's arrays when this ship flew in it, so no `FlightOutput` is filled.
++func plume_inputs(into: PackedFloat32Array, at: int, glow_floor: float) -> void:
++	into[at + 10] = glow_floor
++	if not clamped and _in_batch_row():
++		var row: int = _batch.row_of(batch_slot)
++		var s: int = row * FlightBatch.OUT_SCALARS
++		var v: int = row * FlightBatch.OUT_VECTORS
++		var os: PackedFloat64Array = _batch.out_scalars
++		into[at] = os[s]
++		into[at + 1] = os[s + 1]
++		into[at + 2] = os[s + 2]
++		into[at + 3] = os[s + 3]
++		var f: Vector3 = _batch.out_vectors[v + FlightBatch.Out.RCS_FORCE_LEVEL]
++		var t: Vector3 = _batch.out_vectors[v + FlightBatch.Out.RCS_TORQUE_LEVEL]
++		into[at + 4] = f.x
++		into[at + 5] = f.y
++		into[at + 6] = f.z
++		into[at + 7] = t.x
++		into[at + 8] = t.y
++		into[at + 9] = t.z
++		into[at + 11] = 1.0
++		return
++	var out: FlightOutput = get_flight_output()
++	if out == null:
++		for k: int in 10:
++			into[at + k] = 0.0
++		into[at + 11] = 0.0
++		return
++	for g: int in 4:
++		into[at + g] = 0.0
++	for pod: int in out.main_levels.size():
++		var right: bool = _layout.pod_is_right[pod] != 0
++		into[at + (0 if right else 1)] = out.main_levels[pod]
++		into[at + (2 if right else 3)] = out.retro_levels[pod]
++	into[at + 4] = out.rcs_force_level.x
++	into[at + 5] = out.rcs_force_level.y
++	into[at + 6] = out.rcs_force_level.z
++	into[at + 7] = out.rcs_torque_level.x
++	into[at + 8] = out.rcs_torque_level.y
++	into[at + 9] = out.rcs_torque_level.z
++	into[at + 11] = 1.0
++
++
+ ## The pod nozzles the flight model drives (also the cosmetic RCS nozzles, for glow).
+ func get_layout() -> ThrusterLayout:
+ 	return _layout
+--- a/native/src/lib.rs
++++ b/native/src/lib.rs
+@@ -117,3 +117,6 @@
+ // M10-T68: the ram resolver's swept test shape by shape, an engine-free kernel with a tree per hull, and its shell.
+ mod ram_sweep;
+ mod ram_sweep_rows;
++
++mod plume_kernel;
++mod plume_pass;
+--- /dev/null
++++ b/native/src/plume_kernel.rs
+@@ -0,0 +1,282 @@
++// The thruster plumes' frame work (M10.5-T20 prototype): each ship's plume levels smoothed toward what its flight output
++// asks, and its multimesh buffer written, for every ship in one call. Engine-free: plain numbers in, plain numbers out,
++// no statics. The shell (`plume_pass.rs`) uploads the buffers; GDScript keeps the nodes and the nozzle lights.
++
++/// Floats per instance in a buffer: a 3x4 transform and a colour.
++pub const STRIDE: usize = 16;
++/// Inputs per ship per frame: the four nozzle groups' levels (R_MAIN, L_MAIN, R_RETRO, L_RETRO), the RCS force level
++/// (x, y, z), the RCS torque level (x, y, z), the main glow floor and whether there is an output at all (1 or 0).
++pub const INPUTS: usize = 12;
++const IN_FORCE: usize = 4;
++const IN_TORQUE: usize = 7;
++const IN_FLOOR: usize = 10;
++const IN_HAS_OUTPUT: usize = 11;
++/// Channel bits a plume reads its level from, the strongest wins: the four groups, then the RCS axes' signed halves.
++pub const CH_GROUPS: u32 = 0;
++pub const CH_SWAY_RIGHT: u32 = 4;
++pub const CH_SWAY_LEFT: u32 = 5;
++pub const CH_HEAVE_UP: u32 = 6;
++pub const CH_HEAVE_DOWN: u32 = 7;
++pub const CH_PITCH_UP: u32 = 8;
++pub const CH_PITCH_DOWN: u32 = 9;
++pub const CH_YAW_LEFT: u32 = 10;
++pub const CH_YAW_RIGHT: u32 = 11;
++pub const CH_ROLL_LEFT: u32 = 12;
++pub const CH_ROLL_RIGHT: u32 = 13;
++const CHANNELS: usize = 14;
++/// A plume this close to its target counts as there.
++const SETTLE_LEVEL: f64 = 1e-4;
++const SETTLE_SWING_RAD: f32 = 1e-3;
++const SWING_HOLD_LEVEL: f32 = 0.02;
++
++/// What a ship's plumes are, fixed at setup.
++#[derive(Default, Clone)]
++pub struct PlumeSet {
++    pub masks: Vec<u32>,
++    pub is_main: Vec<bool>,
++    pub drawn: Vec<bool>,
++    pub lengths: Vec<f32>,
++    pub radii: Vec<f32>,
++    /// Each plume's pose at the nozzle: basis columns x, y, z then origin, 12 floats.
++    pub bases: Vec<[f32; 12]>,
++    pub min_radius_fraction: f32,
++    pub hide_below: f64,
++    pub smoothing_s: f64,
++    /// Vectored plumes: index, limits (up, down, left, right), neutral exhaust, angles now.
++    pub swing_index: Vec<usize>,
++    pub swing_limits: Vec<[f32; 4]>,
++    pub swing_exhaust: Vec<[f32; 3]>,
++    pub swings: Vec<[f32; 2]>,
++    // State.
++    pub levels: Vec<f64>,
++    pub buffer: Vec<f32>,
++    pub settled: bool,
++    pub last_inputs: [f32; INPUTS],
++}
++
++impl PlumeSet {
++    /// Every plume cold and the buffer written: a new set, or a ship back in play.
++    pub fn reset(&mut self) {
++        self.levels.iter_mut().for_each(|l| *l = 0.0);
++        self.settled = false;
++        self.buffer.resize(self.levels.len() * STRIDE, 0.0);
++        for i in 0..self.levels.len() {
++            write_instance(self, i);
++        }
++    }
++}
++
++/// One frame of one set; true when its buffer changed (the shell uploads it and GDScript moves its lights).
++pub fn advance(set: &mut PlumeSet, inputs: &[f32; INPUTS], delta: f64) -> bool {
++    if set.settled && *inputs == set.last_inputs {
++        return false; // every plume holds its target
++    }
++    let channels = channels(inputs);
++    let floor = f64::from(inputs[IN_FLOOR]);
++    let step = if set.smoothing_s <= 0.0 { 1.0 } else { 1.0 - (-delta.max(0.0) / set.smoothing_s).exp() };
++    let mut settled = true;
++    let n = set.levels.len();
++    let mut targets = [0.0f64; 64];
++    let mut heap: Vec<f64> = Vec::new();
++    let targets: &mut [f64] = if n <= 64 {
++        &mut targets[..n]
++    } else {
++        heap.resize(n, 0.0);
++        &mut heap
++    };
++    for i in 0..n {
++        let mut target = 0.0f64;
++        let mask = set.masks[i];
++        if mask != 0 {
++            for (c, value) in channels.iter().enumerate() {
++                if mask & (1 << c) != 0 {
++                    target = target.max(*value);
++                }
++            }
++        }
++        if set.is_main[i] && floor > 0.0 {
++            target = target.max(floor);
++        }
++        targets[i] = target;
++        let level = set.levels[i] + (target - set.levels[i]) * step;
++        set.levels[i] = level;
++        settled = settled && (level - target).abs() <= SETTLE_LEVEL;
++    }
++    if settled {
++        set.levels.copy_from_slice(targets);
++    }
++    settled = swing(set, inputs, step) && settled;
++    for i in 0..n {
++        write_instance(set, i);
++    }
++    set.settled = settled;
++    if settled {
++        set.last_inputs = *inputs;
++    }
++    true
++}
++
++// The level each channel asks: the groups as given, the RCS axes split into their signed halves, all clamped to 0..1.
++fn channels(inputs: &[f32; INPUTS]) -> [f64; CHANNELS] {
++    let mut out = [0.0f64; CHANNELS];
++    if inputs[IN_HAS_OUTPUT] == 0.0 {
++        return out;
++    }
++    let c = |v: f32| f64::from(v).clamp(0.0, 1.0);
++    for g in 0..4 {
++        out[g] = c(inputs[g]);
++    }
++    let f = &inputs[IN_FORCE..IN_FORCE + 3];
++    let t = &inputs[IN_TORQUE..IN_TORQUE + 3];
++    out[CH_SWAY_RIGHT as usize] = c(f[0]);
++    out[CH_SWAY_LEFT as usize] = c(-f[0]);
++    out[CH_HEAVE_UP as usize] = c(f[1]);
++    out[CH_HEAVE_DOWN as usize] = c(-f[1]);
++    out[CH_PITCH_UP as usize] = c(t[0]);
++    out[CH_PITCH_DOWN as usize] = c(-t[0]);
++    out[CH_YAW_LEFT as usize] = c(t[1]);
++    out[CH_YAW_RIGHT as usize] = c(-t[1]);
++    out[CH_ROLL_LEFT as usize] = c(t[2]);
++    out[CH_ROLL_RIGHT as usize] = c(-t[2]);
++    out
++}
++
++// Turns every vectored plume toward the side thrust asked now; true once each is there.
++fn swing(set: &mut PlumeSet, inputs: &[f32; INPUTS], step: f64) -> bool {
++    let mut there = true;
++    let has = inputs[IN_HAS_OUTPUT] != 0.0;
++    let (fx, fy) = if has { (inputs[IN_FORCE], inputs[IN_FORCE + 1]) } else { (0.0, 0.0) };
++    if fx.abs().max(fy.abs()) < SWING_HOLD_LEVEL {
++        return true;
++    }
++    let step = step as f32;
++    for k in 0..set.swing_index.len() {
++        let lim = set.swing_limits[k];
++        let sway = fx.clamp(-1.0, 1.0);
++        let heave = fy.clamp(-1.0, 1.0);
++        let target = [-sway * if sway > 0.0 { lim[2] } else { lim[3] }, -heave * if heave > 0.0 { lim[1] } else { lim[0] }];
++        let now = set.swings[k];
++        let mut next = [now[0] + (target[0] - now[0]) * step, now[1] + (target[1] - now[1]) * step];
++        let d = ((next[0] - target[0]).powi(2) + (next[1] - target[1]).powi(2)).sqrt();
++        if d <= SETTLE_SWING_RAD {
++            next = target;
++        } else {
++            there = false;
++        }
++        set.swings[k] = next;
++        let dir = swing_direction(set.swing_exhaust[k], next);
++        let b = plume_basis(dir);
++        let i = set.swing_index[k];
++        set.bases[i][..9].copy_from_slice(&b);
++    }
++    there
++}
++
++// A forward exhaust turned `angles[1]` about +X, then `-angles[0]` about +Y.
++fn swing_direction(e: [f32; 3], angles: [f32; 2]) -> [f32; 3] {
++    let (s, c) = angles[1].sin_cos();
++    let x1 = [e[0], e[1] * c - e[2] * s, e[1] * s + e[2] * c];
++    let (s, c) = (-angles[0]).sin_cos();
++    [x1[0] * c + x1[2] * s, x1[1], -x1[0] * s + x1[2] * c]
++}
++
++/// Basis columns x, y, z whose +Y is `exhaust` (zero falls back to +Z), as `ThrusterVisuals.plume_basis`.
++pub fn plume_basis(exhaust: [f32; 3]) -> [f32; 9] {
++    let len_sq = exhaust[0] * exhaust[0] + exhaust[1] * exhaust[1] + exhaust[2] * exhaust[2];
++    let y = if len_sq > 1e-12 {
++        let l = len_sq.sqrt();
++        [exhaust[0] / l, exhaust[1] / l, exhaust[2] / l]
++    } else {
++        [0.0, 0.0, 1.0]
++    };
++    let helper = if y[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 0.0, -1.0] };
++    let x = normalize(cross(helper, y));
++    let z = cross(x, y);
++    [x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]]
++}
++
++fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
++    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
++}
++
++fn normalize(a: [f32; 3]) -> [f32; 3] {
++    let l = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
++    if l > 0.0 { [a[0] / l, a[1] / l, a[2] / l] } else { a }
++}
++
++// One plume's instance: its pose scaled by its level (radius, length, radius) and its level as the colour's alpha.
++fn write_instance(set: &mut PlumeSet, i: usize) {
++    let level = set.levels[i];
++    let shown = level.max(set.hide_below) as f32;
++    let radius = set.radii[i] * (set.min_radius_fraction + (1.0 - set.min_radius_fraction) * shown);
++    let length = set.lengths[i] * shown;
++    let p = &set.bases[i];
++    let b = i * STRIDE;
++    let o = &mut set.buffer[b..b + STRIDE];
++    // Row-major 3x4: row r holds column x, y, z's r component (scaled), then the origin's.
++    for r in 0..3 {
++        o[r * 4] = p[r] * radius;
++        o[r * 4 + 1] = p[3 + r] * length;
++        o[r * 4 + 2] = p[6 + r] * radius;
++        o[r * 4 + 3] = p[9 + r];
++    }
++    o[12] = 1.0;
++    o[13] = 1.0;
++    o[14] = 1.0;
++    o[15] = if level >= set.hide_below && set.drawn[i] { level as f32 } else { 0.0 };
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn one_main() -> PlumeSet {
++        let mut set = PlumeSet {
++            masks: vec![1 << CH_GROUPS],
++            is_main: vec![true],
++            drawn: vec![true],
++            lengths: vec![2.6],
++            radii: vec![0.4],
++            bases: vec![[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]],
++            min_radius_fraction: 0.6,
++            hide_below: 0.01,
++            smoothing_s: 0.08,
++            levels: vec![0.0],
++            ..Default::default()
++        };
++        set.reset();
++        set
++    }
++
++    #[test]
++    fn a_held_command_settles_and_then_costs_nothing() {
++        let mut set = one_main();
++        let mut inputs = [0.0f32; INPUTS];
++        inputs[0] = 1.0;
++        inputs[IN_HAS_OUTPUT] = 1.0;
++        let mut frames = 0;
++        while advance(&mut set, &inputs, 1.0 / 60.0) {
++            frames += 1;
++            assert!(frames < 200);
++        }
++        assert_eq!(set.levels[0], 1.0);
++        assert_eq!(set.buffer[15], 1.0);
++        assert!((set.buffer[5] - 2.6).abs() < 1e-6);
++    }
++
++    #[test]
++    fn no_output_fades_every_plume() {
++        let mut set = one_main();
++        set.levels[0] = 1.0;
++        let inputs = [0.0f32; INPUTS];
++        advance(&mut set, &inputs, 1.0);
++        assert!(set.levels[0] < 0.01);
++        assert_eq!(set.buffer[15], 0.0);
++    }
++
++    #[test]
++    fn plume_basis_matches_its_axis() {
++        let b = plume_basis([0.0, 0.0, 2.0]);
++        assert_eq!(&b[3..6], &[0.0, 0.0, 1.0]);
++    }
++}
+--- /dev/null
++++ b/native/src/plume_pass.rs
+@@ -0,0 +1,179 @@
++// The shell around the plume kernel (M10.5-T20 prototype): `FramePasses` hands every shown ship's flight levels here once a
++// frame; the kernel moves the plumes and the shell uploads each changed buffer to its ship's multimesh.
++#![allow(clippy::redundant_field_names)]
++use godot::classes::RenderingServer;
++use godot::prelude::*;
++
++use crate::plume_kernel::{self, INPUTS, PlumeSet, STRIDE};
++
++/// Every instanced ship's plumes, by handle.
++#[derive(GodotClass)]
++#[class(base=RefCounted, init)]
++pub struct ScsPlumePass {
++    sets: Vec<Option<(PlumeSet, Rid)>>,
++    lit: Vec<Vec<usize>>,
++    // One reused upload array: no allocation per ship per frame.
++    staging: PackedFloat32Array,
++    free: Vec<usize>,
++    base: Base<RefCounted>,
++}
++
++#[godot_api]
++impl ScsPlumePass {
++    /// Registers a ship's plumes, all cold, drawn into `multimesh`; returns its handle. Per plume: the channel mask it reads
++    /// its level from, whether it is a main nozzle (the glow floor) and drawn at all, its full length and radius and its
++    /// pose at the nozzle (basis columns x, y, z, origin: 12 floats). Vectored plumes: index, limits (4), neutral exhaust (3).
++    #[func]
++    #[allow(clippy::too_many_arguments)]
++    fn add_set(
++        &mut self,
++        masks: PackedInt32Array,
++        is_main: PackedByteArray,
++        drawn: PackedByteArray,
++        lengths: PackedFloat32Array,
++        radii: PackedFloat32Array,
++        bases: PackedFloat32Array,
++        swing_index: PackedInt32Array,
++        swing_limits: PackedFloat32Array,
++        swing_exhaust: PackedFloat32Array,
++        min_radius_fraction: f64,
++        hide_below: f64,
++        smoothing_s: f64,
++        multimesh: Rid,
++        lit: PackedInt32Array,
++    ) -> i64 {
++        let n = masks.len();
++        if is_main.len() != n || drawn.len() != n || lengths.len() != n || radii.len() != n || bases.len() != n * 12 {
++            godot_error!("ScsPlumePass.add_set: columns do not line up; nothing registered");
++            return -1;
++        }
++        let b = bases.as_slice();
++        let k = swing_index.len();
++        let mut set = PlumeSet {
++            masks: masks.as_slice().iter().map(|&m| m as u32).collect(),
++            is_main: is_main.as_slice().iter().map(|&v| v != 0).collect(),
++            drawn: drawn.as_slice().iter().map(|&v| v != 0).collect(),
++            lengths: lengths.to_vec(),
++            radii: radii.to_vec(),
++            bases: (0..n).map(|i| b[i * 12..i * 12 + 12].try_into().unwrap()).collect(),
++            min_radius_fraction: min_radius_fraction as f32,
++            hide_below,
++            smoothing_s,
++            swing_index: swing_index.as_slice().iter().map(|&i| i as usize).collect(),
++            swing_limits: (0..k).map(|j| swing_limits.as_slice()[j * 4..j * 4 + 4].try_into().unwrap()).collect(),
++            swing_exhaust: (0..k).map(|j| swing_exhaust.as_slice()[j * 3..j * 3 + 3].try_into().unwrap()).collect(),
++            swings: vec![[0.0, 0.0]; k],
++            levels: vec![0.0; n],
++            ..Default::default()
++        };
++        set.reset();
++        upload(&set, multimesh);
++        let slot = (set, multimesh);
++        let lit: Vec<usize> = lit.as_slice().iter().map(|&i| i as usize).filter(|&i| i < n).collect();
++        if let Some(h) = self.free.pop() {
++            self.sets[h] = Some(slot);
++            self.lit[h] = lit;
++            h as i64
++        } else {
++            self.sets.push(Some(slot));
++            self.lit.push(lit);
++            (self.sets.len() - 1) as i64
++        }
++    }
++
++    /// Forgets a set (its ship rebuilt or freed).
++    #[func]
++    fn remove_set(&mut self, handle: i64) {
++        if let Some(entry) = self.sets.get_mut(handle as usize) {
++            if entry.take().is_some() {
++                self.free.push(handle as usize);
++            }
++        }
++    }
++
++    /// Puts every plume of a set out at once (a ship back in play).
++    #[func]
++    fn reset_set(&mut self, handle: i64) {
++        if let Some(Some((set, rid))) = self.sets.get_mut(handle as usize) {
++            set.reset();
++            upload(set, *rid);
++        }
++    }
++
++    /// One frame of the sets `handles`, `INPUTS` floats each in `inputs`; uploads every changed buffer and returns, for each
++    /// changed set, its position in `handles` and its lit plumes' levels: `[k, n, level x n, ...]` (their lights follow).
++    #[func]
++    fn step(&mut self, handles: PackedInt32Array, inputs: PackedFloat32Array, delta: f64) -> PackedFloat32Array {
++        let hs = handles.as_slice();
++        let ins = inputs.as_slice();
++        let mut changed: Vec<f32> = Vec::new();
++        if ins.len() < hs.len() * INPUTS {
++            godot_error!("ScsPlumePass.step: {} handles but {} inputs", hs.len(), ins.len());
++            return PackedFloat32Array::new();
++        }
++        for (k, &h) in hs.iter().enumerate() {
++            if let Some(Some((set, rid))) = self.sets.get_mut(h as usize) {
++                let row: &[f32; INPUTS] = ins[k * INPUTS..k * INPUTS + INPUTS].try_into().unwrap();
++                if plume_kernel::advance(set, row, delta) {
++                    upload_into(set, *rid, &mut self.staging);
++                    let lit = &self.lit[h as usize];
++                    changed.push(k as f32);
++                    changed.push(lit.len() as f32);
++                    changed.extend(lit.iter().map(|&i| set.levels[i] as f32));
++                }
++            }
++        }
++        PackedFloat32Array::from(changed.as_slice())
++    }
++
++    /// A set's smoothed levels (its lights and the tests read them).
++    #[func]
++    fn levels(&self, handle: i64) -> PackedFloat64Array {
++        match self.sets.get(handle as usize) {
++            Some(Some((set, _))) => PackedFloat64Array::from(set.levels.as_slice()),
++            _ => PackedFloat64Array::new(),
++        }
++    }
++
++    /// A set's last buffer, `STRIDE` floats per plume.
++    #[func]
++    fn buffer(&self, handle: i64) -> PackedFloat32Array {
++        match self.sets.get(handle as usize) {
++            Some(Some((set, _))) => PackedFloat32Array::from(set.buffer.as_slice()),
++            _ => PackedFloat32Array::new(),
++        }
++    }
++
++    /// Whether a set's plumes all hold their targets.
++    #[func]
++    fn is_settled(&self, handle: i64) -> bool {
++        matches!(self.sets.get(handle as usize), Some(Some((set, _))) if set.settled)
++    }
++
++    #[func]
++    fn stride(&self) -> i64 {
++        STRIDE as i64
++    }
++}
++
++// As `upload`, through the pass's reused array.
++fn upload_into(set: &PlumeSet, rid: Rid, staging: &mut PackedFloat32Array) {
++    if !rid.is_valid() || set.buffer.is_empty() {
++        return;
++    }
++    staging.resize(set.buffer.len());
++    staging.as_mut_slice().copy_from_slice(&set.buffer);
++    let mut rs = RenderingServer::singleton();
++    rs.multimesh_set_physics_interpolated(rid, false);
++    rs.multimesh_set_buffer(rid, &*staging);
++}
++
++// Godot's own multimesh interpolation stays off for these: the node turns it back on whenever it enters the tree.
++fn upload(set: &PlumeSet, rid: Rid) {
++    if !rid.is_valid() || set.buffer.is_empty() {
++        return;
++    }
++    let mut rs = RenderingServer::singleton();
++    rs.multimesh_set_physics_interpolated(rid, false);
++    rs.multimesh_set_buffer(rid, &PackedFloat32Array::from(set.buffer.as_slice()));
++}
+--- /dev/null
++++ b/src/rendering/t20_prof.gd
+@@ -0,0 +1,44 @@
++class_name T20Prof
++extends RefCounted
++## T20 scratch-only profiler: accumulates plume pass phases.
++
++static var frames: int = 0
++static var pass_us: int = 0
++static var sets: int = 0
++static var plumes: int = 0
++static var settled_skips: int = 0
++static var work_calls: int = 0
++static var phase: Dictionary = {}
++
++
++static func add(key: String, us: int) -> void:
++	phase[key] = int(phase.get(key, 0)) + us
++
++
++static func frame(us: int, n: int) -> void:
++	frames += 1
++	pass_us += us
++	sets += n
++
++
++static func avg_pass() -> float:
++	return float(pass_us) / maxf(frames, 1)
++
++
++static func reset() -> void:
++	frames = 0
++	pass_us = 0
++	sets = 0
++	plumes = 0
++	settled_skips = 0
++	work_calls = 0
++	phase = {}
++
++
++static func report() -> String:
++	var f: float = maxf(frames, 1)
++	var parts: PackedStringArray = []
++	parts.append("frames=%d pass_avg_us=%.0f sets_avg=%.1f work_calls/f=%.1f skips/f=%.1f plumes/f=%.0f" % [frames, pass_us / f, sets / f, work_calls / f, settled_skips / f, plumes / f])
++	for k: String in phase:
++		parts.append("%s=%.0f" % [k, phase[k] / f])
++	return " | ".join(parts)
