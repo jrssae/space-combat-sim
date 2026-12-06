@@ -639,13 +639,12 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   green.
 - **Done (2026-12-05, in progress until pushed, CI green and the maintainer's OK):** merge `460d01a0` (9 conflicts: docs kept both
   sides, `grid_kernels.rs` took `main`'s move of the battery code, `test_mine_kernel` deleted as on `main`, recordings `main`'s
-  until the re-record). `libm`: 35 calls on 29 lines in 11 M10 files; `maths_golden` 18 entries. 23 parity files: `damage_rules`
-  exact, `capital_helm` portable (`PortableBasis.from_axis_angle`), `beam_landing` and `blast_landing` Windows mode; all green in
-  both modes. Re-recorded `brain_tolerance`, `turret_kernel` (last bits) and `weapon_rows_battle` (966 → 967, not bit for bit run
-  to run). Standard suite, 4 shards: Python, Rust 443 and GUT green but one: `test_wing_gaps` seed 2 loses 1 of the wing where
-  the test wants 2, the same twice. With `main`'s native library (no `libm`) the merged code loses 4; with T20's ports reverted
-  it still loses 1, so M9-T04's ports tip it (left for the maintainer). Shards 2 and 3 hit the 40-minute shard limit under local
-  load; their remaining files passed in a second run.
+  until the re-record). `libm`: 35 calls on 29 lines in 11 M10 files; `maths_golden` 18 entries. `pd_share`'s `powi` became
+  `libm::pow` (`capital_far_fire.rs:442`), a last-bit change, pinned for exponents 1 to 16 in `maths_golden`'s `far_fire`. 23 parity
+  files: `damage_rules` exact, `capital_helm` portable (`PortableBasis.from_axis_angle`), `beam_landing` and `blast_landing` Windows
+  mode; all green in both modes. Re-recorded `brain_tolerance`, `turret_kernel` (last bits) and `weapon_rows_battle` (966 → 967, not
+  bit for bit run to run). Standard suite (4 shards; shards over the 40-minute limit finished in a second run): green but
+  `test_wing_gaps` seed 2 (1 loss where 2 are wanted, from M9-T04's `libm` in `v3::rotated`; seed 8 replaced it in T21).
 
 ### M9-T21 Retest everything on the merged base
 
@@ -665,4 +664,6 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 |---|---|---|---|
 | T04 | guard, `maths_golden` | green (15 functions) | green (18 entries, T20) |
 | T05 | parity files in both modes | 20 files green | 23 files green, 154/154 each mode (T20) |
-| T04 | standard suite, run 1 | green twice | one failure: `test_wing_gaps` seed 2 (T20 run, under investigation) |
+| T04 | standard suite (T20's run) | green twice | one failure: `test_wing_gaps` seed 2, 1 loss where 2 are wanted |
+| T21 | `test_wing_gaps` seed 2 | passed (4 lost) | chaos from M9-T04's `libm` `sinf`/`cosf` in `v3::rotated` (bisected to `v3.rs`, no semantic change); seed 8 replaced it (`70b410fc`): 4 lost by 91 s with and without `libm`; file 6/6 |
+| T21 | local sharded suite fits its limit | 40-minute shard limit (CI's) | `GUT_SHARD_TIMEOUT` override (`96012b04`), 0 refused; CI keeps 2400 s |
