@@ -818,6 +818,14 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
   rose from 60.4 to 97.5 % over the first 10 s of the Frazi bay launch, and from 72.6 to 97.4 % in the tutorial. The scale is
   back at 1.0 by 20-30 s. Vsync does not hold frames on Metal here (`docs/research-notes.md`). **Open:** the reference machine
   stays at native through the tutorial (maintainer).
+- **Linux/Wayland (2026-12-06):** on the reference machine (2400x1350, vsync held at 60 Hz) the scale fell to 0.5 in the
+  tutorial and the bay launch. No frame was lost (mean 16.68 ms over 36 s), but the vsync-held wall clock jitters: 5-17 % of
+  frames read 18-21 ms, each followed by a short one, so "3 misses in 20" kept firing, at 0.5 as at 1.0, and a probe never got
+  its 180 clean frames. The GPU took 1.4-2.7 ms at native. Fix: `AdaptiveScale` takes the viewport's GPU time from `Upscaler`
+  and judges by it where the driver reports one (Vulkan, D3D12; a miss is over the interval, no jitter allowance); Metal keeps the
+  frame time and the M1 tests. Now both runs stay at 1.0 with no change; with the target forced to 1.5 ms the bay launch still
+  drops to 0.5 and comes back to 1.0. `state render.adaptive_signal` says which signal judges (`gpu`, `frame`). Numbers in
+  `docs/research-notes.md`, "Adaptive resolution on Vulkan under Wayland".
 
 ### M9-T24 macOS plumbing
 

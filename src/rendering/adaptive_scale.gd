@@ -2,12 +2,14 @@ class_name AdaptiveScale
 extends RefCounted
 ## The 3D view's render scale that keeps frames inside the display's frame time (M9-T23, Q11): it drops when frames keep
 ## missing and rises again with headroom, between `MIN_SCALE` and the ceiling the player's upscaler allows. Pure: fed frame times
-## (wall clock, ms), it says when the scale changed; `Upscaler` applies it.
+## (wall clock, ms) and the GPU's time when the driver reports one, it says when the scale changed; `Upscaler` applies it.
 ##
-## Frame time is the only signal (Metal reports no GPU time). With vsync on, frames are held at the display's interval and show no
-## headroom, so after a quiet spell it probes one step up; a probe that misses steps back and waits twice as long before the next
-## (per step, up to `PROBE_MAX_FRAMES`), so a scene at the edge never pumps. With vsync off, a frame fast enough for the next step
-## up lets it rise without a probe.
+## The scale only changes the GPU's work, so the GPU's own time judges it where the driver reports one (Vulkan, D3D12): a
+## vsync-held wall clock jitters a few ms either side of the interval with no frame lost (Wayland), and a CPU-bound frame is not
+## helped by fewer pixels. Where it reports none (Metal) the frame time judges. With vsync holding frames there is no headroom to
+## see, so after a quiet spell it probes one step up; a probe that misses steps back and waits twice as long before the next
+## (per step, up to `PROBE_MAX_FRAMES`), so a scene at the edge never pumps. A frame fast enough for the next step up lets it
+## rise without a probe.
 
 ## The lowest scale, a share of the window's height (Q11).
 const MIN_SCALE: float = 0.5
@@ -17,6 +19,8 @@ const STEPS: Array[float] = [1.0, 0.9, 0.8, 0.72, 0.65, 0.58, 0.5]
 const MIN_TARGET_HZ: float = 60.0
 ## A frame over the target by more than this missed it (timer jitter around the display's interval).
 const MISS_FACTOR: float = 1.1
+## The GPU's time over the target times this missed it: it carries no display jitter to allow for.
+const GPU_MISS_FACTOR: float = 1.0
 ## Frames ignored after a start or a stall (a load, the warm-up, a window drag): they say nothing about the scene.
 const SETTLE_FRAMES: int = 30
 ## A frame this long is a stall, not the scene's cost.
@@ -47,6 +51,8 @@ var scale: float = 1.0
 var frames: int = 0
 var inside: int = 0
 var changes: int = 0
+## True once the driver has reported a GPU time: from then on that time judges the scale.
+var gpu_timed: bool = false
 
 var _levels: Array[float] = [1.0]
 var _level: int = 0
@@ -88,8 +94,10 @@ func inside_pct() -> float:
 	return 100.0 * float(inside) / float(frames) if frames > 0 else 100.0
 
 
-## Takes one frame's time. Returns true when the scale changed.
-func sample(frame_ms: float) -> bool:
+## Takes one frame's wall-clock time and the GPU's time for it (0: not reported). Returns true when the scale changed.
+func sample(frame_ms: float, gpu_ms: float = 0.0) -> bool:
+	if gpu_ms > 0.0:
+		gpu_timed = true
 	if frame_ms >= STALL_MS:
 		_settle = SETTLE_FRAMES
 		_recent.clear()
@@ -97,10 +105,11 @@ func sample(frame_ms: float) -> bool:
 	if _settle > 0:
 		_settle -= 1
 		return false
-	var missed: bool = frame_ms > target_ms * MISS_FACTOR
 	frames += 1
-	if not missed:
+	if frame_ms <= target_ms * MISS_FACTOR:
 		inside += 1
+	var cost: float = gpu_ms if gpu_timed else frame_ms
+	var missed: bool = cost > _miss_ms()
 	if not enabled:
 		return false
 	if _change_settle > 0:
@@ -111,7 +120,7 @@ func sample(frame_ms: float) -> bool:
 		if _since_probe > PROBE_WATCH_FRAMES:
 			_probe_wait.erase(_level)
 			_since_probe = -1
-	_recent.append(frame_ms)
+	_recent.append(cost)
 	if _recent.size() > WINDOW:
 		_recent.pop_front()
 	if missed:
@@ -124,7 +133,7 @@ func sample(frame_ms: float) -> bool:
 	if _level == 0:
 		return false
 	var next: float = _levels[_level - 1]
-	var predicted: float = frame_ms * (next / scale) * (next / scale)
+	var predicted: float = cost * (next / scale) * (next / scale)
 	_headroom_run = _headroom_run + 1 if predicted <= target_ms * HEADROOM else 0
 	if _headroom_run >= RISE_FRAMES:
 		return _rise(false)
@@ -133,15 +142,20 @@ func sample(frame_ms: float) -> bool:
 	return false
 
 
+# The cost over which a frame missed the target.
+func _miss_ms() -> float:
+	return target_ms * (GPU_MISS_FACTOR if gpu_timed else MISS_FACTOR)
+
+
 func _misses() -> int:
 	var count: int = 0
 	for ms: float in _recent:
-		if ms > target_ms * MISS_FACTOR:
+		if ms > _miss_ms():
 			count += 1
 	return count
 
 
-# Down to the step the window's mean frame time says fits (pixels go with the square of the scale), at least one step.
+# Down to the step the window's mean cost says fits (pixels go with the square of the scale), at least one step.
 func _drop() -> bool:
 	if _level >= _levels.size() - 1:
 		return false

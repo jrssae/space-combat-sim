@@ -486,6 +486,7 @@ reuse what it wrote (**warm**). The warm-up is switched with `set settings.shade
 - **Adaptive resolution (T23)** is on by default and ran its course in every run: the render scale at the end was 0.50-1.00 on the
   Wayland host (the window is 2400x1350 there, the compositor scales by 1.25) and 1.00 under Proton. It does not change a pipeline
   count, but it is T23's "should stay at 1.0" check: it did not, on this host with vsync held (about 0.5-0.9 in most runs).
+  Fixed in T23 (the GPU's time judges it): "Adaptive resolution on Vulkan under Wayland".
 
 **Host, editor build (`.tools/godot/godot --path .`), tutorial and free-flight bay launch:**
 
@@ -609,6 +610,32 @@ every frame the window presents is counted (`WAYLAND_DEBUG=1`, the main surface'
 | Tutorial, on | - | 97.4 % | 99.0 % (at 30 s) | 0.8 at 10 s, 1.0 by 30 s; 5 changes |
 
 - **Open:** the reference machine (Vulkan, RX 6950 XT) should stay at 1.0 through the tutorial. That is the maintainer's check.
+
+## Adaptive resolution on Vulkan under Wayland (M9-T23; verified 2026-12-06, Godot 4.7.2, RX 6950 XT, RADV, Wayland)
+
+- **Setup:** the editor build, windowed, default settings, `--audio-driver Dummy`, a throwaway user and cache dir, `read --gpu`
+  locks, a quiet GPU. `window_get_vsync_mode` 1, `screen_get_refresh_rate` 60, window 2400x1350 (the compositor scales by 1.25).
+  A temporary per-frame trace in `Upscaler` logged the wall-clock frame, `viewport_get_measured_render_time_gpu` and the scale.
+- **Vsync holds, the wall clock jitters.** Over 36 s the mean frame was 16.68-16.69 ms and only 4 frames reached 25 ms, so no
+  vblank was lost; yet the time between `_process` calls lands either side of the interval: 5 % (bay launch) to 17 % (tutorial)
+  of frames read 18-21 ms (over 1.1 x 16.67), each followed by one of about 15 ms (the pair sums to about 34 ms).
+- **The GPU has room to spare:** 1.4-2.7 ms at native, 0.6 ms at 0.5. Fewer pixels changed nothing: the jitter was the same at 0.5.
+- **Why it dropped:** judged by the frame time, "3 misses in 20" fired in 216 (bay launch) and 1579 (tutorial) of the 20-frame
+  windows; the scale stepped down to 0.5 (6 changes) and the probe back up needs 180 frames with no miss, which the jitter
+  almost never allows. Judged by the GPU's time, no window had a miss.
+- **Fix:** the GPU's time judges where the driver reports one (any reading above 0, latched); a miss is a GPU time over the
+  interval. Metal reports none, so the frame time still judges there.
+
+| Run (about 40-60 s) | Before: scale at the end, changes | After: scale, changes | `inside_pct` (wall clock) |
+|---|---|---|---|
+| Free flight `narn_frazi` bay launch | 0.50, 6 | 1.00, 0 | 94.9 % before, 94.5 % after |
+| Tutorial | 0.50, 6 | 1.00, 0 | 85.8 % before, 85.1 % after |
+
+- **Still drops when GPU-bound:** with the target forced to 1.5 ms (a temporary build), the bay launch (GPU 1.75 ms at native)
+  went to 0.5 in 1.2 s (5 changes) and, as the GPU's time fell outside the bay, back to 1.0 over the next 21 s (11 changes).
+- **`inside_pct` under Wayland vsync** counts the jitter, not lost frames: 85-95 % with none lost. It stays the wall-clock
+  share (the M1 numbers above use it).
+- One run of five ran at 142-145 fps (vsync not holding; the scale stayed at 1.0); a re-run held 60 fps. Not investigated.
 
 ## The macOS release DMG (M9-T28, Q13; verified 2026-12-06, Godot 4.7.2, M1 MacBook Pro 2020, macOS 27, Xcode)
 

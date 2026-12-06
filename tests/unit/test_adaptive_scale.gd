@@ -1,9 +1,14 @@
 extends GutTest
 ## M9-T23: the adaptive render scale. Sustained misses drop it, headroom or a quiet spell raises it, one spike or a load does
-## nothing, a scene at the edge does not pump, and it stays between the floor and the player's ceiling. Pure: the frame times
-## are made up, and `_scene` stands for a GPU whose frame cost goes with the pixels (the square of the scale).
+## nothing, a scene at the edge does not pump, and it stays between the floor and the player's ceiling. Where the driver reports
+## the GPU's time (Vulkan, D3D12) that time judges, so a vsync-held wall clock's jitter or a CPU-bound frame never drops it
+## (Linux/Wayland). Pure: the frame times are made up, and `_scene` stands for a GPU whose frame cost goes with the pixels (the
+## square of the scale).
 
 const TARGET_MS: float = 1000.0 / 60.0
+## Wall-clock frames under vsync on Wayland (measured on the reference machine, 2026-12-06): no vblank lost, but the timer lands
+## a few ms either side of the interval, so 2 frames in 10 read as over the miss line.
+const VSYNC_JITTER: Array[float] = [16.7, 16.2, 19.3, 14.0, 16.9, 17.1, 16.3, 18.9, 14.4, 16.6]
 
 
 func _controller(ceiling: float = 1.0) -> AdaptiveScale:
@@ -111,3 +116,57 @@ func test_off_it_holds_the_ceiling_and_still_counts() -> void:
 	assert_eq(adaptive.scale, 1.0)
 	assert_eq(adaptive.frames, 40, "the settling frames left out")
 	assert_almost_eq(adaptive.inside_pct(), 75.0, 0.01)
+
+
+# The same scene judged by the GPU's time: `gpu_native_ms` at scale 1, the wall clock held by vsync with its jitter, or
+# `frame_ms` when the CPU sets the pace.
+func _gpu_scene(adaptive: AdaptiveScale, gpu_native_ms: float, count: int, frame_ms: float = 0.0) -> void:
+	for i: int in count:
+		var gpu_ms: float = gpu_native_ms * adaptive.scale * adaptive.scale
+		var wall: float = frame_ms if frame_ms > 0.0 else maxf(VSYNC_JITTER[i % VSYNC_JITTER.size()], gpu_ms)
+		adaptive.sample(wall, gpu_ms)
+
+
+func test_vsync_jitter_with_a_gpu_to_spare_stays_native() -> void:
+	var over: int = 0
+	for ms: float in VSYNC_JITTER:
+		if ms > TARGET_MS * AdaptiveScale.MISS_FACTOR:
+			over += 1
+	assert_gte(over * 2, AdaptiveScale.DROP_MISSES, "the jitter alone reads as misses by the wall clock")
+	var adaptive: AdaptiveScale = _controller()
+	_gpu_scene(adaptive, 2.7, 3600)  # the tutorial at 2400x1350: about 2 ms of GPU a frame
+	assert_true(adaptive.gpu_timed)
+	assert_eq(adaptive.scale, 1.0)
+	assert_eq(adaptive.changes, 0)
+
+
+func test_a_cpu_bound_frame_does_not_drop_it() -> void:
+	var adaptive: AdaptiveScale = _controller()
+	_gpu_scene(adaptive, 4.0, 1200, 25.0)  # fewer pixels would not help
+	assert_eq(adaptive.scale, 1.0)
+	assert_lt(adaptive.inside_pct(), 1.0, "the frames still count as missed")
+
+
+func test_a_gpu_bound_scene_drops_it_and_headroom_brings_it_back() -> void:
+	var adaptive: AdaptiveScale = _controller()
+	_gpu_scene(adaptive, 23.0, 300)
+	assert_lt(adaptive.scale, 1.0)
+	assert_lte(23.0 * adaptive.scale * adaptive.scale, TARGET_MS * AdaptiveScale.GPU_MISS_FACTOR, "the GPU fits again")
+	assert_lte(adaptive.changes, 2, "in one or two steps, not one at a time")
+	_gpu_scene(adaptive, 6.0, 600)  # the heavy shot is over; vsync still holds the wall clock
+	assert_eq(adaptive.scale, 1.0, "the GPU's headroom shows through vsync, no probe needed")
+
+
+func test_a_gpu_scene_at_the_edge_does_not_pump() -> void:
+	var adaptive: AdaptiveScale = _controller()
+	_gpu_scene(adaptive, 18.0, 7200)  # 14.6 ms at 0.9: probes up miss
+	assert_lte(adaptive.changes, 14, "a few probes, each wait twice the last")
+	assert_almost_eq(adaptive.scale, 0.9, 0.001)
+
+
+func test_once_the_gpu_is_timed_a_missing_reading_is_not_a_frame_time() -> void:
+	var adaptive: AdaptiveScale = _controller()
+	adaptive.sample(16.7, 2.0)
+	_feed(adaptive, 30.0, 200)  # no reading this frame (gpu 0): the wall clock's 30 ms is not the GPU's
+	assert_true(adaptive.gpu_timed)
+	assert_eq(adaptive.scale, 1.0)

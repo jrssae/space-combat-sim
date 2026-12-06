@@ -6,9 +6,9 @@ extends Node
 ## and Godot turns TAA off under it anyway) and keeps the motion vectors on. A preset is a share of the window's height, so a
 ## resize keeps it.
 ##
-## With `settings.adaptive_resolution` (M9-T23) it feeds each frame's wall-clock time to an `AdaptiveScale` and renders at its
-## scale when that is below the preset's (FSR 1.0 under native), so frames stay inside the display's frame time. Nothing is drawn
-## headless, so there it stays off.
+## With `settings.adaptive_resolution` (M9-T23) it feeds each frame's wall-clock time and the viewport's GPU time (where the
+## driver measures it) to an `AdaptiveScale` and renders at its scale when that is below the preset's (FSR 1.0 under native),
+## so frames stay inside the display's frame time. Nothing is drawn headless, so there it stays off.
 ##
 ## Console (§6.4): `upscale [upscaler] [preset|scale]` and provider `upscale`; the adaptive state is in `state render`.
 
@@ -34,6 +34,8 @@ func _ready() -> void:
 	# The tree may pause (a menu) while frames are still drawn.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_drawn = RenderStatus.renderer() != RenderStatus.RENDERER_HEADLESS
+	if _drawn:
+		RenderingServer.viewport_set_measure_render_time(viewport.get_viewport_rid(), true)
 	apply()
 	Settings.changed.connect(_on_setting_changed)
 	DebugConsole.registry.register_provider(&"upscale", ConsoleVars.new({
@@ -97,7 +99,8 @@ func adaptive_state() -> String:
 # Frames are timed by the wall clock: `delta` is capped by the physics step limit, so a slow frame would read short.
 func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_usec()  # profiling readout only, never gameplay time
-	if _last_frame_us > 0 and _drawn and adaptive.sample((now - _last_frame_us) / 1000.0):
+	if _last_frame_us > 0 and _drawn and adaptive.sample((now - _last_frame_us) / 1000.0,
+			RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())):
 		Upscaling.apply(get_viewport(), Upscaling.adaptive_plan(_plan, adaptive.scale), float(Settings.get_value(&"fsr_sharpness")))
 	_last_frame_us = now
 
