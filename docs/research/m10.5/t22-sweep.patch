@@ -1,0 +1,255 @@
+diff --git a/native/src/hit_sweep.rs b/native/src/hit_sweep.rs
+index a04e48fd..1029ca63 100644
+--- a/native/src/hit_sweep.rs
++++ b/native/src/hit_sweep.rs
+@@ -26,6 +26,9 @@ pub struct ScsHitSweep {
+     bolt_reach: Vec<f64>,
+     cell_grid: CellGrid,
+     cell_kept: CellGrid,
++    // The threaded sweep's items and scratches (M10.5-T22 experiment).
++    sweep_items: Vec<sweep_cells::SweepItem>,
++    sweep_workers: Vec<std::sync::Mutex<Vec<u32>>>,
+ }
+ 
+ #[godot_api]
+@@ -99,7 +102,18 @@ impl ScsHitSweep {
+         let bolt_reach = std::mem::take(&mut self.bolt_reach);
+         let hull_mids = std::mem::take(&mut self.hull_mids);
+         let hull_reach = std::mem::take(&mut self.hull_reach);
+-        let out = self.placed_sweep(&bolt_mids, &bolt_reach, &hull_mids, &hull_reach);
++        self.cell_grid.place(&hull_mids, &hull_reach);
++        let out = sweep_cells::sweep_threaded(
++            &self.cell_grid,
++            &bolt_mids,
++            &bolt_reach,
++            &hull_mids,
++            &hull_reach,
++            &core.bind().threads,
++            &mut self.sweep_items,
++            &mut self.sweep_workers,
++            &mut self.visited,
++        );
+         self.bolt_mids = bolt_mids;
+         self.bolt_reach = bolt_reach;
+         self.hull_mids = hull_mids;
+@@ -116,7 +130,21 @@ impl ScsHitSweep {
+             &mut self.bolt_mids,
+             &mut self.bolt_reach,
+         );
+-        self.kept_sweep()
++        if self.kept_mids.is_empty() || self.bolt_mids.is_empty() {
++            return PackedInt64Array::new();
++        }
++        let out = sweep_cells::sweep_threaded(
++            &self.cell_kept,
++            &self.bolt_mids,
++            &self.bolt_reach,
++            &self.kept_mids,
++            &self.kept_reach,
++            &core.bind().threads,
++            &mut self.sweep_items,
++            &mut self.sweep_workers,
++            &mut self.visited,
++        );
++        PackedInt64Array::from(out.as_slice())
+     }
+ 
+     /// `kept_pairs` with the core's rigid hull rows as the moving spheres (M4-T15, the ram resolver's rocks): keys as
+diff --git a/native/src/sim_core.rs b/native/src/sim_core.rs
+index 2a420670..2f854390 100644
+--- a/native/src/sim_core.rs
++++ b/native/src/sim_core.rs
+@@ -222,7 +222,7 @@ pub struct ScsSimCore {
+     // warned about once (M4-T17).
+     column_read_failures: i64,
+     // The worker threads the kernels' per-ship passes run on (M4-T18).
+-    threads: Threads,
++    pub(crate) threads: Threads,
+     // The native pilots' last commands by body, written by the brains' batch and flown by the flight step (M4-T33).
+     pub row_commands: crate::row_commands::CommandMap,
+     // The core owns its bolts (M4-T35): the owned rows stay across the sync points and the kernels step them; the ids it
+@@ -824,6 +824,22 @@ impl ScsSimCore {
+             .set_min_items(Pass::Flight, items.max(0) as usize);
+     }
+ 
++    /// The hit sweep's threshold, in items of 8 bolts (M10.5-T22 experiment).
++    #[func]
++    fn sweep_parallel_min(&self) -> i64 {
++        self.threads.min_items(Pass::Sweep) as i64
++    }
++
++    #[func]
++    fn set_sweep_parallel_min(&mut self, items: i64) {
++        self.threads.set_min_items(Pass::Sweep, items.max(0) as usize);
++    }
++
++    #[func]
++    fn sweep_parallel_passes(&self) -> i64 {
++        self.threads.parallel_passes_of(Pass::Sweep)
++    }
++
+     /// A 64-bit digest of every row's state and every bolt (positions, velocities, bases, spins, flags, hulls, the
+     /// selections as rows), with no instance id in it, so two runs of one seeded fight compare tick by tick (M4-T18).
+     #[func]
+diff --git a/native/src/sweep_cells.rs b/native/src/sweep_cells.rs
+index a01bb0f5..bd20f3c0 100644
+--- a/native/src/sweep_cells.rs
++++ b/native/src/sweep_cells.rs
+@@ -6,7 +6,9 @@ use std::hash::{BuildHasherDefault, Hasher};
+ 
+ use godot::builtin::Vector3;
+ 
++use crate::threads::{ensure_workers, Pass, Threads};
+ use crate::v3::dist_sq;
++use std::sync::Mutex;
+ 
+ // The levels, as `HitBroadPhase` defines them.
+ const BASE_CELL_M: f64 = 64.0;
+@@ -344,3 +346,69 @@ fn within_grid(x: f64, y: f64, z: f64) -> bool {
+ 
+ #[cfg(test)]
+ mod tests;
++
++/// Bolts per item of the threaded sweep (M10.5-T22 experiment).
++pub const SWEEP_ITEM_BOLTS: usize = 8;
++
++/// One run of bolts and the pairs it found, so the threaded sweep can join them back in bolt order.
++#[derive(Default)]
++pub struct SweepItem {
++    start: usize,
++    end: usize,
++    out: Vec<i64>,
++    visited: i64,
++}
++
++/// `sweep` across the core's threads: the same pairs in the same order with any thread count (M10.5-T22 experiment).
++#[allow(clippy::too_many_arguments)]
++pub fn sweep_threaded(
++    grid: &CellGrid,
++    bolts: &[Vector3],
++    bolt_reach: &[f64],
++    hulls: &[Vector3],
++    hull_reach: &[f64],
++    threads: &Threads,
++    items: &mut Vec<SweepItem>,
++    workers: &mut Vec<Mutex<Vec<u32>>>,
++    visited: &mut i64,
++) -> Vec<i64> {
++    let n = bolts.len().div_ceil(SWEEP_ITEM_BOLTS);
++    if threads.count() <= 1 || n < threads.min_items(Pass::Sweep) {
++        let mut candidates = workers.pop().map_or_else(Vec::new, |w| w.into_inner().unwrap_or_default());
++        let out = sweep(grid, bolts, bolt_reach, hulls, hull_reach, &mut candidates, visited);
++        workers.push(Mutex::new(candidates));
++        return out;
++    }
++    ensure_workers(workers, threads);
++    items.resize_with(n, SweepItem::default);
++    for (k, item) in items.iter_mut().enumerate() {
++        item.start = k * SWEEP_ITEM_BOLTS;
++        item.end = ((k + 1) * SWEEP_ITEM_BOLTS).min(bolts.len());
++    }
++    let hull_count = hulls.len() as i64;
++    threads.run(Pass::Sweep, &mut items[..], workers, |item, candidates| {
++        item.out.clear();
++        item.visited = 0;
++        for i in item.start..item.end {
++            let at = bolts[i];
++            let unlisted = grid.look(at, bolt_reach[i].abs(), candidates);
++            item.visited += (candidates.len() + unlisted) as i64;
++            let first = item.out.len();
++            for &j in candidates.iter() {
++                let j = j as usize;
++                let reach = bolt_reach[i] + hull_reach[j];
++                if f64::from(dist_sq(at, hulls[j])) > reach * reach {
++                    continue;
++                }
++                item.out.push(i as i64 * hull_count + j as i64);
++            }
++            item.out[first..].sort_unstable();
++        }
++    });
++    let mut out = Vec::with_capacity(items.iter().map(|it| it.out.len()).sum());
++    for item in items.iter() {
++        out.extend_from_slice(&item.out);
++        *visited += item.visited;
++    }
++    out
++}
+diff --git a/native/src/threads.rs b/native/src/threads.rs
+index 63f96572..dc27cb9a 100644
+--- a/native/src/threads.rs
++++ b/native/src/threads.rs
+@@ -16,12 +16,14 @@ pub const MAX_THREADS: usize = 64;
+ pub enum Pass {
+     Brains = 0,
+     Flight = 1,
++    // The hit sweep's bolts, in items of SWEEP_ITEM_BOLTS bolts (M10.5-T22 experiment).
++    Sweep = 2,
+ }
+ /// The thresholds by pass: below them waking the workers costs more than they save, in the mean or in the slow ticks
+ /// (the numbers that chose them are in the milestone's Cycle log, M4-T18). The brains cost the 1 % slowest ticks at 19 to
+ /// 36 thinks and gain at 89 to 146; 48 sits above the measured losses with a margin, the gap between is not measured. The
+ /// flight kernel is too short to gain at any measured count.
+-pub const DEFAULT_MIN_ITEMS: [usize; 2] = [48, 1024];
++pub const DEFAULT_MIN_ITEMS: [usize; 3] = [48, 1024, 32];
+ // Chunks per thread in a parallel pass: enough for the idle workers to steal from the busy ones.
+ const CHUNKS_PER_THREAD: usize = 4;
+ // How long a shut-down pool's workers get to exit before the core stops waiting for them.
+@@ -31,8 +33,8 @@ const JOIN_TIMEOUT: Duration = Duration::from_secs(5);
+ pub struct Threads {
+     count: usize,
+     pool: Option<Arc<rayon::ThreadPool>>,
+-    min_items: [usize; 2],
+-    parallel_passes: Arc<[AtomicI64; 2]>,
++    min_items: [usize; 3],
++    parallel_passes: Arc<[AtomicI64; 3]>,
+     // Workers spawned and not yet exited, across every pool this core made (a pool's workers are joined before the next).
+     live: Arc<AtomicI64>,
+ }
+@@ -43,7 +45,7 @@ impl Default for Threads {
+             count: 1,
+             pool: None,
+             min_items: DEFAULT_MIN_ITEMS,
+-            parallel_passes: Arc::new([AtomicI64::new(0), AtomicI64::new(0)]),
++            parallel_passes: Arc::new([AtomicI64::new(0), AtomicI64::new(0), AtomicI64::new(0)]),
+             live: Arc::new(AtomicI64::new(0)),
+         }
+     }
+@@ -55,8 +57,8 @@ impl Default for Threads {
+ pub struct Runner {
+     count: usize,
+     pool: Option<Arc<rayon::ThreadPool>>,
+-    min_items: [usize; 2],
+-    parallel_passes: Arc<[AtomicI64; 2]>,
++    min_items: [usize; 3],
++    parallel_passes: Arc<[AtomicI64; 3]>,
+ }
+ 
+ impl Default for Runner {
+diff --git a/src/perf/sim_core.gd b/src/perf/sim_core.gd
+index dea0ebba..57a77f3e 100644
+--- a/src/perf/sim_core.gd
++++ b/src/perf/sim_core.gd
+@@ -878,6 +878,10 @@ func _register_console() -> void:
+ 		&"flight_parallel_min": {"get": func() -> int: return int(core.flight_parallel_min()) if core != null else 0,
+ 				"set": func(value: Variant) -> void: if core != null: core.set_flight_parallel_min(int(value)),
+ 				"type": TYPE_INT, "doc": "The fewest ships the flight step's pass runs in parallel with"},
++		&"sweep_parallel_min": {"get": func() -> int: return int(core.sweep_parallel_min()) if core != null else 0,
++				"set": func(value: Variant) -> void: if core != null: core.set_sweep_parallel_min(int(value)),
++				"type": TYPE_INT, "doc": "The fewest 8-bolt items the hit sweep runs in parallel with (M10.5-T22 experiment)"},
++		&"sweep_parallel_passes": {"get": func() -> int: return int(core.sweep_parallel_passes()) if core != null else 0, "doc": "Hit sweeps that ran in parallel (M10.5-T22 experiment)"},
+ 		&"batch_us": {"get": func() -> int: return _batch().call_us if _batch() != null else 0, "unit": "us", "doc": "The last tick's one native call for every native think (BrainBatch); wall clock"},
+ 		&"live_workers": {"get": func() -> int: return int(core.live_workers()) if core != null else 0, "doc": "Worker threads running now (0 with one thread: a pool is joined before the next starts)"},
+ 		&"batch_ships": {"get": func() -> int: return _batch().ships if _batch() != null else 0, "doc": "Ships the last tick's brain batch carried"},
+diff --git a/tests/fixtures/seeded_battle.gd b/tests/fixtures/seeded_battle.gd
+index c4a7c506..79062829 100644
+--- a/tests/fixtures/seeded_battle.gd
++++ b/tests/fixtures/seeded_battle.gd
+@@ -95,6 +95,7 @@ static func start(host: Node, options: Dictionary = {}) -> Dictionary:
+ 	if options.get(OPT_PARALLEL, true):
+ 		sim.core.set_parallel_min(2)
+ 		sim.core.set_flight_parallel_min(2)
++		sim.core.set_sweep_parallel_min(2)
+ 	return {"space": made, "world": world, "bolts": bolts, "resolver": resolver, "rams": rams, "ships": ships, "player": player,
+ 			"sim": sim, "index_of": index_of, "targetable_index": targetable_index}
+ 

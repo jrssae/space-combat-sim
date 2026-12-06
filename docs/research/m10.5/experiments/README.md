@@ -16,5 +16,7 @@ are patches next to each report (`../tNN-*.patch`).
   Godot's one-shared-Tracy-client patch (`godot-4.7.2-tracy-shared-client.patch`, against Godot's source, not this repo), the
   native variants and PGO (`native_builds.sh`, `native2.sh`, `pgo.sh`), the timing runs (`run.sh`, `matrix.sh`, `matrix_cap.sh`,
   `parse.py`) and the capture (`tracy_capture.sh`, `tracy_export.sh`). Report and patches: `../t06-t13-*`.
+- `t22/`: the idle cores: the switch runs (`run.sh`, `batch_headless.sh`, `batch_windowed.sh`, `parse.py`), T19's probe with
+  wall-clock frames (`t22_probe.gd`) and the after capture (`tracy_capture.sh`, `zones.py`). Report and patches: `../t22-*`.
 - T20's prototype is entirely in `../t20-plumes.patch`. T04, T11, T12 and T17 were reports only.
 

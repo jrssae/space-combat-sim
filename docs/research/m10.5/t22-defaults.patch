@@ -1,0 +1,27 @@
+--- a/native/src/threads.rs
++++ b/native/src/threads.rs
+@@ -20,8 +20,8 @@
+ /// The thresholds by pass: below them waking the workers costs more than they save, in the mean or in the slow ticks
+ /// (the numbers that chose them are in the milestone's Cycle log, M4-T18). The brains cost the 1 % slowest ticks at 19 to
+ /// 36 thinks and gain at 89 to 146; 48 sits above the measured losses with a margin, the gap between is not measured. The
+-/// flight kernel is too short to gain at any measured count.
+-pub const DEFAULT_MIN_ITEMS: [usize; 2] = [48, 1024];
++/// flight kernel gained nothing in M4-T18; at 128 it gained 0.7 ms a tick at 500 ships on oscar (M10.5-T22).
++pub const DEFAULT_MIN_ITEMS: [usize; 2] = [48, 128];
+ // Chunks per thread in a parallel pass: enough for the idle workers to steal from the busy ones.
+ const CHUNKS_PER_THREAD: usize = 4;
+ // How long a shut-down pool's workers get to exit before the core stops waiting for them.
+--- a/src/autoload/settings_schema.gd
++++ b/src/autoload/settings_schema.gd
+@@ -239,9 +239,9 @@
+ 	&"sim_step": {"type": TYPE_ENUM, "default": &"threaded", "choices": [&"delayed", &"threaded"],
+ 		"category": &"game", "label": "Simulation step", "menu": false,
+ 		"doc": "Where the AI step (the native brains' batch: perception, thinks, avoidance, the hosted drivers' think rate, the commands into the rows) runs (M4-T24, Q53): threaded = on a worker thread from -9, its results handed over one tick later, so the frame and the player's input never wait on it; delayed = the same one-tick handover on the main thread (the threaded step's reference, bit for bit); live. M4-T37 removed the single-thread inline step (Q67)"},
+-	&"perf_step_threads": {"type": TYPE_INT, "default": 1, "min": 0, "max": 64,
++	&"perf_step_threads": {"type": TYPE_INT, "default": 4, "min": 0, "max": 64,
+ 		"category": &"game", "label": "AI step threads", "menu": false, "step": 1,
+-		"doc": "Threads the AI step's job runs its brains' pass on (M4-T24): 1 = the step's worker thread alone (the default: the job never queues the main thread's passes behind its chunks), n = a pool of its own with n threads, 0 = the core's pool (perf_threads), shared with the main thread's passes; live"},
++		"doc": "Threads the AI step's job runs its brains' pass on (M4-T24): 1 = the step's worker thread alone, n = a pool of its own with n threads (4, the default since M10.5-T22: the brains finish sooner and the main thread's own passes ran about 15 % faster at 500 ships on oscar), 0 = the core's pool (perf_threads), shared with the main thread's passes; live"},
+ 	&"physics_max_steps_per_frame": {"type": TYPE_INT, "default": 3, "min": 1, "max": 8,
+ 		"category": &"game", "label": "Catch-up ticks", "menu": false, "step": 1,
+ 		"doc": "Physics ticks one frame may run to catch up (Engine.max_physics_steps_per_frame; Godot's default is 8): past the cap a slow tick lowers the simulation rate instead of the frame rate (M4-T24, refactor finding 15); live"},
