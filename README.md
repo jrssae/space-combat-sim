@@ -6,7 +6,7 @@ Instructions:
 
 ## Download and play
 
-Builds are on the [GitHub Releases page](https://github.com/jrssae/space-combat-sim/releases). The first release is v0.7.0.
+Builds are on the [GitHub Releases page](https://github.com/jrssae/space-combat-sim/releases). The first release is v0.5.0.
 Each release lists a `SHA256SUMS` file; check a download with `sha256sum -c SHA256SUMS` (Linux) or `Get-FileHash <file>` (Windows PowerShell).
 You need a GPU and driver that support Vulkan, and either a gamepad (any generic XInput-style pad) or a keyboard and mouse.
 

@@ -307,7 +307,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T29 | macOS on CI and the release: a per-push job on GitHub's Apple Silicon runner (dylib, unsigned export, smoke), the M1 script that adds the signed DMG and its checksum to a tag's draft release; README's download line (Q13) | T28, T30, T17 | Opus | M1 and the macOS runner | AC22 | not started |
 | T30 | The display name "B5 Space Combat Sim" on every OS and the release files renamed to match; the settings folder unchanged (Q14) | T28 | Sonnet | M1 and Linux (Windows on CI) | AC23 | in progress (Linux and macOS done; Windows on CI) |
 | T31 | Load stalls: the beach ball at app start and at mission start on the M1, measured, found and fixed on every platform | T28 | Opus | M1 and Linux | AC24 | not started |
-| T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.7.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.7.0` published | not started |
+| T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.5.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.5.0` published | not started |
 
 ### M9-T01 Repo plumbing
 
@@ -531,8 +531,8 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   (`distro_smoke.sh all`, AC11 on the merge candidate); the roadmap row as built; this file's
   status line and every row; acceptance asked of the maintainer; then, per Q7 (revised), `m9` merges to `main`.
 - **Release (maintainer, 2026-12-05), the last step of M9:** `application/config/version` in `project.godot` goes from `0.9.0`
-  to `0.7.0` on `m9` before the merge (the release's version; it also sets the Windows `.exe`'s `FileVersion`, so
-  `docs/research-notes.md`'s `0.9.0.0` is updated with it). After the merge, tag `main` as `v0.7.0` and push the tag on the
+  to `0.5.0` on `m9` before the merge (the release's version; it also sets the Windows `.exe`'s `FileVersion`, so
+  `docs/research-notes.md`'s `0.9.0.0` is updated with it). After the merge, tag `main` as `v0.5.0` and push the tag on the
   maintainer's go-ahead; T17's workflow builds the draft release (tarball, AppImage, Windows zip, `SHA256SUMS`); check its files
   (sizes, checksums, the AppImage and tarball run once on the host) and the maintainer publishes it.
 - **README (maintainer, 2026-12-05):** before the tag, `README.md` gains a short "Download and play" section for players, an
@@ -542,7 +542,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
   and later); a Vulkan GPU and driver on both; a gamepad or keyboard and mouse; where saves and settings live on each; how to
   check `SHA256SUMS`. Brief, plain words for a typical player, no developer detail; the maintainer reviews the text before the
   tag.
-- **Done when:** AC4; the maintainer accepts; the README section is in; the `v0.7.0` release is published.
+- **Done when:** AC4; the maintainer accepts; the README section is in; the `v0.5.0` release is published.
 
 ### M9-T14 Distroboxes for Arch, CachyOS and Linux Mint
 
