@@ -3,7 +3,7 @@
 # any failure. Logs and the GUT JUnit XML land in reports/ (gitignored; CI uploads it).
 #   run_tests.sh --quick     a few minutes, every area touched, for iteration between changes. NOT a merge gate: it leaves
 #                            out the slow and balance files, the whole-asset Python builds, the Jolt behaviour fights and
-#                            ten of the twelve console smokes (the list is tests/quick_suite.txt).
+#                            all but two of the console smokes (the list is tests/quick_suite.txt).
 #   run_tests.sh --standard  (the default, and the merge gate) the Python tests, the native build and its Rust tests, the import,
 #                            the compile check, every GUT file with the slow ones and without the balance tests, and the smokes.
 #   run_tests.sh --balance   only the balance tests (tests/balance_suite.txt), the long fights judging how the game plays.
@@ -358,45 +358,8 @@ reject_text "${log}" "[console] > quit 0" || smoke_status=1
 echo "== Console smoke run: the real main scene"
 smoke_main_scene "${REPORTS}/console_main.log" || smoke_status=1
 
-echo "== Console smoke run: a rebase 900 km out comes straight back on the real main scene"
-# M3-T14 / AC21 (maintainer Q13): `rebase -900000 0 0` puts everything 900 km from the local origin; the automatic rebase
-# (5 km in main.tscn) brings the player back in the same tick, so the origin lands on the player, still at the launch point.
-log="${REPORTS}/console_rebase.log"
-main_run "${log}" 180 0 "rebase" -- --console-strict \
-    --console-exec="wait 30; rebase -900000 0 0; wait 1; state world; get ship.position; quit" \
-    || smoke_status=1
-expect_line "${log}" "[console] world.origin = [-900000.00, 0.00, 0.00] m" || smoke_status=1
-expect_line "${log}" "[console] world.origin = [0.00, 0.00, 0.00] m" || smoke_status=1
-expect_line "${log}" "[console] world.auto_rebase_distance_m = 5000.00 m" || smoke_status=1
-expect_line "${log}" "[console] world.rebases = 2" || smoke_status=1
-expect_text "${log}" "[console] world.rebase_us = " || smoke_status=1
-expect_line "${log}" "[console] ship.position = (0.00, 0.00, 0.00) m" || smoke_status=1
-reject_text "${log}" "[console] error:" || smoke_status=1
-reject_text "${log}" "ERROR:" || smoke_status=1
-
-echo "== Console smoke run: god mode and damage on the real main scene"
-# M2-T03 / AC8: with god on the player's hull does not change; with god off it does.
-log="${REPORTS}/console_damage.log"
-main_run "${log}" 180 0 "damage" -- --console-strict \
-    --console-exec="wait 30; god on; damage 50 player; get hull.hp; god off; damage 50 player; get hull.hp; quit" \
-    || smoke_status=1
-expect_line "${log}" "[console] hull.hp = 300.00" || smoke_status=1
-expect_line "${log}" "[console] hull.hp = 250.00" || smoke_status=1
-reject_text "${log}" "[console] error:" || smoke_status=1
-
-echo "== Console smoke run: a raider is shot down and the player dies and respawns on the real main scene"
-# M2-T06 / AC7: kill a selected raider (explosion, debris set, pool), then the player (respawn after 3 s of sim time).
-log="${REPORTS}/console_destruction.log"
-main_run "${log}" 180 0 "destruction" -- --console-strict \
-    --console-exec='wait 30; spawn raider 60 0 0; wait 5; set targeting.selected "RAIDER 1"; kill target; wait 5; get raiders.alive; get debris.free_sets; kill player; wait 3; get hull.destroyed; wait 200; get hull.destroyed; quit' \
-    || smoke_status=1
-expect_line "${log}" "[console] raiders.alive = 0" || smoke_status=1
-expect_line "${log}" "[console] debris.free_sets = 3" || smoke_status=1  # two raider sets and two Starfury sets, one flying
-expect_line "${log}" "[console] hull.destroyed = true" || smoke_status=1
-expect_line "${log}" "[console] hull.destroyed = false" || smoke_status=1
-reject_text "${log}" "[console] error:" || smoke_status=1
-reject_text "${log}" "ERROR:" || smoke_status=1
-
+# The rebase, damage and destruction smokes went in M9-T32 (R10): test_rebase_in_play, test_damage and test_destruction run the
+# same commands.
 echo "== Console smoke run: a raider is shot down (the combat smoke of M2-T10)"
 log="${REPORTS}/console_combat.log"
 main_run "${log}" 180 0 "combat" -- --console-strict \
