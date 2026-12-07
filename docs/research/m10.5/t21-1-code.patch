@@ -1,0 +1,227 @@
+diff --git a/bin/scs_native.gdextension b/bin/scs_native.gdextension
+index 69e1e585..a280c876 100644
+--- a/bin/scs_native.gdextension
++++ b/bin/scs_native.gdextension
+@@ -2,7 +2,7 @@
+ ; (M4-T37): when it is missing, Godot logs that it cannot open it and the game refuses to start (NativeLib.refusal).
+ [configuration]
+ entry_symbol = "gdext_rust_init"
+-compatibility_minimum = 4.7
++compatibility_minimum = 4.8
+ reloadable = false
+ 
+ [libraries]
+diff --git a/native/.cargo/config.toml b/native/.cargo/config.toml
+new file mode 100644
+index 00000000..c7ab6213
+--- /dev/null
++++ b/native/.cargo/config.toml
+@@ -0,0 +1,5 @@
++# gdext's "api-custom" makes the Godot bindings from the engine binary itself (until a gdext release has "api-4-8"), so every
++# cargo build and test needs GODOT4_BIN. It points at the pinned editor that scripts/setup_godot.sh installs; a GODOT4_BIN
++# already set in the environment wins.
++[env]
++GODOT4_BIN = { value = "../.tools/godot/godot", relative = true }
+diff --git a/native/Cargo.lock b/native/Cargo.lock
+index 5aa9c26f..070b0240 100644
+--- a/native/Cargo.lock
++++ b/native/Cargo.lock
+@@ -2,6 +2,15 @@
+ # It is not intended for manual editing.
+ version = 4
+ 
++[[package]]
++name = "aho-corasick"
++version = "1.1.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
++dependencies = [
++ "memchr",
++]
++
+ [[package]]
+ name = "crossbeam-deque"
+ version = "0.8.8"
+@@ -62,6 +71,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7ce6fed360f27cc44ee188246880bb842cdb96bf13aec1d0ec31cccfa50b1cf6"
+ dependencies = [
+  "gdextension-api",
++ "regex",
++ "which",
+ ]
+ 
+ [[package]]
+@@ -131,6 +142,12 @@ version = "0.2.191"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+ 
++[[package]]
++name = "memchr"
++version = "2.8.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
++
+ [[package]]
+ name = "nanoserde"
+ version = "0.2.1"
+@@ -184,6 +201,35 @@ dependencies = [
+  "crossbeam-utils",
+ ]
+ 
++[[package]]
++name = "regex"
++version = "1.13.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9807af0e638c12e753aa1b4e601791bf2a8f71274023c8bbeec12fc149950857"
++dependencies = [
++ "aho-corasick",
++ "memchr",
++ "regex-automata",
++ "regex-syntax",
++]
++
++[[package]]
++name = "regex-automata"
++version = "0.4.19"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158"
++dependencies = [
++ "aho-corasick",
++ "memchr",
++ "regex-syntax",
++]
++
++[[package]]
++name = "regex-syntax"
++version = "0.8.12"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
++
+ [[package]]
+ name = "scs_native"
+ version = "0.1.0"
+@@ -207,3 +253,12 @@ dependencies = [
+  "proc-macro2",
+  "quote",
+ ]
++
++[[package]]
++name = "which"
++version = "8.0.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "02dcfab1bfc27ac683a5d3575510a6790986484b7ff56ccfc0aece0ec490f7db"
++dependencies = [
++ "libc",
++]
+diff --git a/native/Cargo.toml b/native/Cargo.toml
+index 64fc8ee4..87bf3594 100644
+--- a/native/Cargo.toml
++++ b/native/Cargo.toml
+@@ -12,7 +12,7 @@ crate-type = ["cdylib"]
+ 
+ [dependencies]
+ # Pinned exactly: gdext is 0.x and its minor releases break the API, so upgrades are deliberate.
+-godot = { version = "=0.5.5", features = ["api-4-7"] }
++godot = { version = "=0.5.5", features = ["api-custom"] }
+ # Worker threads inside the native core (M4-T18): the per-ship passes run across the performance cores.
+ rayon = "=1.12.0"
+ 
+diff --git a/project.godot b/project.godot
+index 89a83069..432f6e79 100644
+--- a/project.godot
++++ b/project.godot
+@@ -13,7 +13,7 @@ config_version=5
+ config/name="space-combat-sim"
+ config/description="Exploring a 3d space combat simulator using Newtonian physics"
+ run/main_scene="res://src/frontend/boot.tscn"
+-config/features=PackedStringArray("4.7", "Forward Plus")
++config/features=PackedStringArray("4.8", "Forward Plus")
+ 
+ [autoload]
+ 
+@@ -387,3 +387,7 @@ ui_cancel={
+ 3d/default_angular_damp=0.0
+ common/physics_interpolation=true
+ jolt_physics_3d/limits/max_linear_velocity=10000.0
++
++[rendering]
++
++textures/streaming/enabled=true
+diff --git a/src/capital/capital_damage.gd b/src/capital/capital_damage.gd
+index 3129b1f5..fb9547cd 100644
+--- a/src/capital/capital_damage.gd
++++ b/src/capital/capital_damage.gd
+@@ -121,7 +121,7 @@ static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max
+ 
+ 
+ func _notification(what: int) -> void:
+-	if what == NOTIFICATION_PREDELETE and ledger >= 0 and DamageStore.store != null:
++	if what == NOTIFICATION_PREDELETE and ledger >= 0 and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
+ 		DamageStore.store.capital_free(ledger)
+ 		DamageStore.forget(DamageStore.ON_CAPITAL, ledger)
+ 		for s: CapitalSection in _section_list:
+diff --git a/src/combat/damageable.gd b/src/combat/damageable.gd
+index 937520d2..b0622c77 100644
+--- a/src/combat/damageable.gd
++++ b/src/combat/damageable.gd
+@@ -120,7 +120,7 @@ func _exit_tree() -> void:
+ 
+ 
+ func _notification(what: int) -> void:
+-	if what == NOTIFICATION_PREDELETE and DamageStore.store != null:
++	if what == NOTIFICATION_PREDELETE and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
+ 		DamageStore.store.target_free(get_instance_id())
+ 
+ 
+diff --git a/src/combat/hull_health.gd b/src/combat/hull_health.gd
+index b30b27e8..dacc566e 100644
+--- a/src/combat/hull_health.gd
++++ b/src/combat/hull_health.gd
+@@ -38,7 +38,7 @@ func _init(p_max_hp: float = 100.0) -> void:
+ 
+ 
+ func _notification(what: int) -> void:
+-	if what == NOTIFICATION_PREDELETE and id >= 0 and DamageStore.store != null:
++	if what == NOTIFICATION_PREDELETE and id >= 0 and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
+ 		DamageStore.store.hull_free(id)
+ 		DamageStore.forget(DamageStore.ON_HULL, id)
+ 
+diff --git a/src/world/grid_mount_health.gd b/src/world/grid_mount_health.gd
+index b860d4f5..7395d698 100644
+--- a/src/world/grid_mount_health.gd
++++ b/src/world/grid_mount_health.gd
+@@ -112,7 +112,7 @@ func take(index: int, value: float) -> void:
+ 
+ 
+ func _notification(what: int) -> void:
+-	if what == NOTIFICATION_PREDELETE and ledger >= 0 and DamageStore.store != null:
++	if what == NOTIFICATION_PREDELETE and ledger >= 0 and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
+ 		DamageStore.store.mounts_free(ledger)
+ 
+ 
+diff --git a/src/world/station_damage.gd b/src/world/station_damage.gd
+index 3a728535..dbf81fd1 100644
+--- a/src/world/station_damage.gd
++++ b/src/world/station_damage.gd
+@@ -81,7 +81,7 @@ static func make(p_sections: StationSections, p_mounts: GridMountHealth, section
+ 
+ 
+ func _notification(what: int) -> void:
+-	if what == NOTIFICATION_PREDELETE and ledger >= 0 and DamageStore.store != null:
++	if what == NOTIFICATION_PREDELETE and ledger >= 0 and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
+ 		DamageStore.store.station_free(ledger)
+ 		DamageStore.forget(DamageStore.ON_STATION, ledger)
+ 
+diff --git a/src/world/station_sections.gd b/src/world/station_sections.gd
+index 435837b2..e925c876 100644
+--- a/src/world/station_sections.gd
++++ b/src/world/station_sections.gd
+@@ -153,7 +153,7 @@ func replay(out: PackedFloat64Array) -> float:
+ 
+ 
+ func _notification(what: int) -> void:
+-	if what == NOTIFICATION_PREDELETE and ledger >= 0 and DamageStore.store != null:
++	if what == NOTIFICATION_PREDELETE and ledger >= 0 and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
+ 		DamageStore.store.sections_free(ledger)
+ 
+ 

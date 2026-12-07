@@ -1,0 +1,108 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 43fd879d..9dac9219 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -166,7 +166,8 @@ jobs:
+         run: scripts/setup_godot.sh
+ 
+       # The native library (native/, Rust with gdext; architecture section 17.5). Cargo's downloads and build files are
+-      # cached on Cargo.lock and the pinned Rust version, so only a change to either rebuilds gdext from scratch.
++      # cached on Cargo.lock, the pinned Rust version and the Godot version (gdext's api-custom makes its bindings from the
++      # installed engine, native/.cargo/config.toml), so only a change to one of them rebuilds gdext from scratch.
+       # rustup on the runner installs the version native/rust-toolchain.toml pins. run_tests.sh finds it up to date.
+       - name: Cache native build
+         uses: actions/cache@v4
+@@ -175,7 +176,7 @@ jobs:
+             ~/.cargo/registry
+             ~/.cargo/git
+             .tools/native-target
+-          key: native-${{ runner.os }}-${{ hashFiles('native/Cargo.lock', 'native/rust-toolchain.toml') }}
++          key: native-${{ runner.os }}-godot-${{ steps.godot.outputs.version }}-${{ hashFiles('native/Cargo.lock', 'native/rust-toolchain.toml') }}
+ 
+       - name: Build native library
+         run: time scripts/build_native.sh
+diff --git a/scripts/build_release.sh b/scripts/build_release.sh
+index 63340ece..e7506ce6 100755
+--- a/scripts/build_release.sh
++++ b/scripts/build_release.sh
+@@ -8,7 +8,9 @@ set -euo pipefail
+ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ cd "${ROOT}"
+ GODOT="${ROOT}/.tools/godot/godot"
+-VERSION="4.7.2.stable"
++# The templates folder is named for the version as Godot reports it ("4.8-rc2" -> "4.8.rc2"), pinned in setup_export_templates.sh.
++VERSION="$(sed -n 's/^GODOT_VERSION="\(.*\)"$/\1/p' "${ROOT}/scripts/setup_export_templates.sh")"
++VERSION="${VERSION/-/.}"
+ OUT="${ROOT}/build/release"
+ BIN="${OUT}/space-combat-sim.x86_64"
+ export SCS_LOCK_LABEL="${SCS_LOCK_LABEL:-M8-T15}"
+diff --git a/scripts/setup_export_templates.sh b/scripts/setup_export_templates.sh
+index 9eeb8e47..f7505e53 100755
+--- a/scripts/setup_export_templates.sh
++++ b/scripts/setup_export_templates.sh
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env bash
+ # Opt-in: installs Godot's Linux x86_64 export templates into .tools/godot/templates/ so the game can be measured as a
+-# release build (editor builds are slower at GDScript). Not part of setup_godot.sh or CI. Idempotent; the 1.28 GB archive is
++# release build (editor builds are slower at GDScript). Not part of setup_godot.sh or CI. Idempotent; the 1.35 GB archive is
+ # downloaded to a temporary folder, verified by SHA-512, and deleted again. Only the two Linux x86_64 templates are kept.
+ #
+ # Repeat a release run (M4-T03r). A template cannot open a project folder (it rejects --path), so measure an export:
+@@ -26,10 +26,10 @@
+ #   The runtime GLSL ships by itself since M4-T44 (kept .glsl files and addons/scs_export), so include_filter needs no *.glsl.
+ set -euo pipefail
+ 
+-GODOT_VERSION="4.7.2-stable"
++GODOT_VERSION="4.8-rc2"
+ TPZ="Godot_v${GODOT_VERSION}_export_templates.tpz"
+-TPZ_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${TPZ}"
+-TPZ_SHA512="ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079"
++TPZ_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/${TPZ}"
++TPZ_SHA512="2e371b880b91f8806beda708d865b25bc2e1c941abb83be2f4fda4bc4150b9e0509bcbac3aac1918d0a6504439b275a6c940e5506d6e7e6c54849ed49a973b88"
+ KEEP=(linux_release.x86_64 linux_debug.x86_64)
+ 
+ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+@@ -49,11 +49,11 @@ if have_all; then
+ fi
+ 
+ mkdir -p "${DEST}"
+-# The archive is 1.28 GB, too big for a tmpfs /tmp, so it is staged beside the templates.
++# The archive is 1.35 GB, too big for a tmpfs /tmp, so it is staged beside the templates.
+ TMP="$(mktemp -d "${ROOT}/.tools/templates-dl.XXXXXX")"
+ trap 'rm -rf "${TMP}"' EXIT
+ 
+-echo "Downloading ${TPZ_URL} (1.28 GB)"
++echo "Downloading ${TPZ_URL} (1.35 GB)"
+ curl -fsSL --retry 4 --retry-delay 2 -o "${TMP}/${TPZ}" "${TPZ_URL}"
+ echo "${TPZ_SHA512}  ${TMP}/${TPZ}" | sha512sum -c -
+ for t in "${KEEP[@]}"; do
+diff --git a/scripts/setup_godot.sh b/scripts/setup_godot.sh
+index 4bc961a0..baa239ee 100755
+--- a/scripts/setup_godot.sh
++++ b/scripts/setup_godot.sh
+@@ -3,10 +3,12 @@
+ # Idempotent. If GODOT_BIN is set and executable, nothing is downloaded.
+ set -euo pipefail
+ 
+-GODOT_VERSION="4.7.2-stable"
++# godot-builds is Godot's official build repository: it holds the stable releases and the betas and release candidates alike.
++# SHA-256 of the zip, which matches the SHA-512 in that release's SHA512-SUMS.txt.
++GODOT_VERSION="4.8-rc2"
+ GODOT_ZIP="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+-GODOT_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${GODOT_ZIP}"
+-GODOT_SHA256="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
++GODOT_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/${GODOT_ZIP}"
++GODOT_SHA256="5789eb2899e6b3a2e12a84ce4c7b7d176e5bdff079c2f20df028cb32c6ed4cbd"
+ 
+ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ DEST="${ROOT}/.tools/godot"
+@@ -22,7 +24,8 @@ if [[ -n "${GODOT_BIN:-}" ]]; then
+     exit 1
+ fi
+ 
+-if [[ -x "${BIN}" ]] && "${BIN}" --headless --version 2>/dev/null | grep -q "^4\.7\.2\.stable"; then
++# The binary reports "4.8.rc2.official.<hash>" for the tag "4.8-rc2".
++if [[ -x "${BIN}" ]] && "${BIN}" --headless --version 2>/dev/null | grep -qF "${GODOT_VERSION/-/.}."; then
+     ln -sfn "$(basename "${BIN}")" "${LINK}"
+     echo "Godot ${GODOT_VERSION} already installed at ${LINK}"
+     exit 0

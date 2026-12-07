@@ -1,0 +1,395 @@
+diff --git a/tests/integration/test_menu_compact.gd b/tests/integration/test_menu_compact.gd
+index 1b1664f0..082482c1 100644
+--- a/tests/integration/test_menu_compact.gd
++++ b/tests/integration/test_menu_compact.gd
+@@ -23,6 +23,7 @@ func _front_end() -> FrontEnd:
+ 	add_child_autofree(front)
+ 	front.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+ 	front.size = Vector2(1920.0, 1080.0)  # the headless window is tiny; the layout is judged at the game's size
++	front.position = Vector2.ZERO  # 4.8 grows a centre-growing control both ways when sized
+ 	await wait_process_frames(3)
+ 	return front
+ 
+@@ -116,6 +117,7 @@ func _pause_frame(window: Vector2) -> MenuFrame:
+ 	add_child_autofree(frame)
+ 	frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+ 	frame.size = window
++	frame.position = Vector2.ZERO  # 4.8 grows a centre-growing control both ways when sized
+ 	var page := ChoiceListScreen.new()
+ 	page.setup("PAUSED", PauseMenu.ENTRIES)
+ 	page.compact = true
+@@ -171,6 +173,7 @@ func _described_frame(window: Vector2, descriptions: Array[String]) -> MenuFrame
+ 	add_child_autofree(frame)
+ 	frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+ 	frame.size = window
++	frame.position = Vector2.ZERO  # 4.8 grows a centre-growing control both ways when sized
+ 	var entries: Array[Dictionary] = []
+ 	for i: int in descriptions.size():
+ 		entries.append({"id": StringName("e%d" % i), "text": "Entry %d" % i,
+diff --git a/tests/unit/test_mesh_assets.gd b/tests/unit/test_mesh_assets.gd
+index 0e9f65ce..fb843537 100644
+--- a/tests/unit/test_mesh_assets.gd
++++ b/tests/unit/test_mesh_assets.gd
+@@ -81,8 +81,8 @@ func test_the_maps_import_compressed_with_mipmaps_the_normal_flagged() -> void:
+ 		assert_true(image.has_mipmaps(), "%s has mipmaps" % key)
+ 		var sidecar := ConfigFile.new()
+ 		assert_eq(sidecar.load(path + ".import"), OK, "the generator writes the import preset beside the map")
+-		assert_eq(int(sidecar.get_value("params", "compress/mode", -1)), 2, "%s: VRAM compressed" % key)
+-		assert_true(bool(sidecar.get_value("params", "mipmaps/generate", false)), key)
++		# Streamed maps (Godot 4.8) are always VRAM compressed with mipmaps; the image checks above hold that.
++		assert_eq(String(sidecar.get_value("remap", "importer", "")), "streamed_texture_2d", "%s: streamed" % key)
+ 		assert_eq(int(sidecar.get_value("params", "compress/normal_map", -1)), int(expected_normal[key]), key)
+ 		assert_eq(int(sidecar.get_value("params", "compress/channel_pack", -1)), int(expected_pack[key]), "%s: colour or data" % key)
+ 
+diff --git a/tests/unit/test_seamless_lods.gd b/tests/unit/test_seamless_lods.gd
+new file mode 100644
+index 00000000..c1a9f017
+--- /dev/null
++++ b/tests/unit/test_seamless_lods.gd
+@@ -0,0 +1,60 @@
++extends GutTest
++## A hull's levels of detail made by shape alone (M10.5-T21, `tools/import/seamless_lods.gd`): a mesh whose every triangle is
++## its own atlas chart still thins out, and the levels keep the mesh's own texture coordinates and materials.
++
++const SEAMLESS: GDScript = preload("res://tools/import/seamless_lods.gd")
++
++
++# A sphere drawn as separate triangles, each with texture coordinates of its own: every edge a texture seam.
++func _charted_sphere() -> ArrayMesh:
++	var sphere := SphereMesh.new()
++	sphere.radial_segments = 48
++	sphere.rings = 24
++	var source: Array = sphere.get_mesh_arrays()
++	var vertices: PackedVector3Array = source[Mesh.ARRAY_VERTEX]
++	var normals: PackedVector3Array = source[Mesh.ARRAY_NORMAL]
++	var indices: PackedInt32Array = source[Mesh.ARRAY_INDEX]
++	var out_v := PackedVector3Array()
++	var out_n := PackedVector3Array()
++	var out_uv := PackedVector2Array()
++	for t: int in indices.size() / 3:
++		var corner_uv: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0)]
++		for k: int in 3:
++			out_v.append(vertices[indices[3 * t + k]])
++			out_n.append(normals[indices[3 * t + k]])
++			out_uv.append((corner_uv[k] + Vector2(t % 64, t / 64)) / 64.0)
++	var arrays: Array = []
++	arrays.resize(Mesh.ARRAY_MAX)
++	arrays[Mesh.ARRAY_VERTEX] = out_v
++	arrays[Mesh.ARRAY_NORMAL] = out_n
++	arrays[Mesh.ARRAY_TEX_UV] = out_uv
++	var index := PackedInt32Array()
++	for i: int in out_v.size():
++		index.append(i)
++	arrays[Mesh.ARRAY_INDEX] = index
++	var mesh := ArrayMesh.new()
++	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
++	mesh.surface_set_material(0, StandardMaterial3D.new())
++	mesh.surface_set_name(0, "hull")
++	return mesh
++
++
++func test_a_mesh_of_separate_charts_still_thins_out() -> void:
++	var mesh: ArrayMesh = _charted_sphere()
++	var triangles: int = mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3
++	var lods: Dictionary = SEAMLESS.call("seamless_lods", mesh.surface_get_arrays(0))
++	assert_gt(lods.size(), 1, "levels besides the full mesh")
++	var coarsest: int = triangles
++	for indices: PackedInt32Array in lods.values():
++		coarsest = mini(coarsest, indices.size() / 3)
++	assert_lt(coarsest, triangles / 4, "the coarsest level keeps under a quarter of %d triangles" % triangles)
++
++
++func test_the_mesh_keeps_its_mapping_material_and_name() -> void:
++	var mesh: ArrayMesh = _charted_sphere()
++	var out: ArrayMesh = SEAMLESS.call("with_seamless_lods", mesh)
++	assert_eq(out.get_surface_count(), 1)
++	assert_eq(out.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV], mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV], "its own UVs")
++	assert_eq(out.surface_get_material(0), mesh.surface_get_material(0))
++	assert_eq(out.surface_get_name(0), "hull")
++	assert_gt((out.get("_surfaces")[0] as Dictionary).get("lods", []).size(), 2, "the levels are stored on the surface")
+diff --git a/tests/unit/test_seamless_lods.gd.uid b/tests/unit/test_seamless_lods.gd.uid
+new file mode 100644
+index 00000000..3adb2133
+--- /dev/null
++++ b/tests/unit/test_seamless_lods.gd.uid
+@@ -0,0 +1 @@
++uid://b4xytblnga3rv
+diff --git a/tools/import/seamless_lods.gd b/tools/import/seamless_lods.gd
+new file mode 100644
+index 00000000..178168a4
+--- /dev/null
++++ b/tools/import/seamless_lods.gd
+@@ -0,0 +1,45 @@
++@tool
++extends EditorScenePostImport
++## A hull's levels of detail judged by its shape alone (M10.5-T21, Godot 4.8). Godot's simplifier (meshoptimizer 1.3) will not
++## move a vertex on a texture seam, so a hull cut into many small atlas charts (the crew shuttle) stops thinning early. The
++## levels are made from a copy without texture coordinates; they index the same vertices, so the hull keeps its own mapping.
++## A generator names this script in a hull glb's `.import` (`import_script/path`); it runs in the editor's import only.
++
++## The normal merge angle Godot's importer uses by default, degrees.
++const NORMAL_MERGE_DEG: float = 20.0
++
++
++func _post_import(scene: Node) -> Object:
++	for node: Node in scene.find_children("*", "MeshInstance3D", true, false):
++		var instance := node as MeshInstance3D
++		if instance.mesh is ArrayMesh:
++			instance.mesh = with_seamless_lods(instance.mesh as ArrayMesh)
++	return scene
++
++
++## `mesh` again, every surface with levels made by shape alone; materials, names, compression and shadow mesh kept.
++static func with_seamless_lods(mesh: ArrayMesh) -> ArrayMesh:
++	var out := ArrayMesh.new()
++	out.resource_name = mesh.resource_name
++	for s: int in mesh.get_surface_count():
++		var arrays: Array = mesh.surface_get_arrays(s)
++		var flags: int = mesh.surface_get_format(s) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
++		out.add_surface_from_arrays(mesh.surface_get_primitive_type(s), arrays, [], seamless_lods(arrays), flags)
++		out.surface_set_material(s, mesh.surface_get_material(s))
++		out.surface_set_name(s, mesh.surface_get_name(s))
++	out.shadow_mesh = mesh.shadow_mesh
++	return out
++
++
++## Godot's own levels for one surface's arrays, made without its texture seams: {screen error distance: indices}.
++static func seamless_lods(arrays: Array) -> Dictionary:
++	var shape: Array = arrays.duplicate()
++	shape[Mesh.ARRAY_TEX_UV] = null
++	shape[Mesh.ARRAY_TANGENT] = null
++	var importer := ImporterMesh.new()
++	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, shape)
++	importer.generate_lods(NORMAL_MERGE_DEG, 0.0, [])
++	var lods: Dictionary = {}
++	for level: int in importer.get_surface_lod_count(0):
++		lods[importer.get_surface_lod_size(0, level)] = importer.get_surface_lod_indices(0, level)
++	return lods
+diff --git a/tools/import/seamless_lods.gd.uid b/tools/import/seamless_lods.gd.uid
+new file mode 100644
+index 00000000..764d893b
+--- /dev/null
++++ b/tools/import/seamless_lods.gd.uid
+@@ -0,0 +1 @@
++uid://7fhlrslokoah
+diff --git a/tools/procgen/assets/ea_shuttles.py b/tools/procgen/assets/ea_shuttles.py
+index ae088d1c..342ad09a 100644
+--- a/tools/procgen/assets/ea_shuttles.py
++++ b/tools/procgen/assets/ea_shuttles.py
+@@ -35,6 +35,7 @@ from ..core.geometry import Mesh
+ from ..core.manifest import build_manifest, write_manifest
+ from ..core.seams import Cut, Feature, Hatch, Plates, SeamLayout
+ from ..core.textures import Marking
++from ..core.textured_mesh import seamless_lods_sidecar
+ from ..parts import Part, mass_centroid, total_mass
+ from ..parts import ea_atmo_shuttle as ap
+ from ..parts import ea_shuttle as sp
+@@ -95,6 +96,9 @@ class Craft:
+     livery: Callable[[np.ndarray, Look], tuple[lv.Scheme, dict[str, int], tuple[str, ...]]] | None = None
+     drawn: Callable[[Mesh], Mesh] | None = None  # a piece's mesh as drawn, its hidden faces left out (the crew shuttle's, Q125)
+     surface: Callable[[], dict[str, Any]] | None = None  # keys added to every opaque surface entry (the Panama's band liveries, Q130)
++    # The hull's levels of detail made by shape alone (``seamless_lods_sidecar``): the crew shuttle's many small charts stop
++    # Godot 4.8's own chain at 9 874 triangles, over the 8 000 a ship a few pixels across may cost (M10.5-T21).
++    seamless_lods: bool = False
+ 
+ 
+ # --- surfaces ------------------------------------------------------------------------------------------------------------------
+@@ -318,7 +322,8 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
+ 
+ SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
+                 (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, (sp.RETRO[0], sp.AXIS_Y, sp.RETRO[1], sp.RETRO[2]),
+-                shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn)  # fmt: skip
++                shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn,
++                seamless_lods=True)  # fmt: skip
+ ATMO = Craft(ATMO_ID, 0.28, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
+              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
+               ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), ap.ENGINE_SPLIT_M,
+@@ -523,6 +528,10 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
+                 surface.update(craft.surface())
+     atlas = [int(hull.mesh_section["atlas_px"])]
+     files: list[Path] = list(hull.files)
++    if craft.seamless_lods:
++        sidecar = out_dir / (hull.mesh_section["file"] + ".import")
++        sidecar.write_text(seamless_lods_sidecar(), encoding="utf-8", newline="\n")
++        files.append(sidecar)
+ 
+     hp = hardpoints(craft, pieces, hull.chunks, offset)
+     hp_path = out_dir / HARDPOINTS_NAME
+diff --git a/tools/procgen/core/image.py b/tools/procgen/core/image.py
+index 660b8eda..3b483d83 100644
+--- a/tools/procgen/core/image.py
++++ b/tools/procgen/core/image.py
+@@ -120,4 +120,14 @@ def read_png(source: Path | bytes) -> np.ndarray:
+     return out.reshape(height, width) if channels == 1 else out.reshape(height, width, channels)
+ 
+ 
+-__all__ = ["png_bytes", "read_png", "write_png"]
++def streamed_sidecar(high_quality: bool, normal_map: int, channel_pack: int) -> str:
++    """The streamed importer's ``.import`` with every option it has (``streaming/*`` 0: the project's streaming settings)."""
++    return (
++        "[remap]\n\nimporter=\"streamed_texture_2d\"\ntype=\"StreamedTexture2D\"\n\n[params]\n\n"
++        f"compress/high_quality={'true' if high_quality else 'false'}\ncompress/hdr_compression=1\n"
++        f"compress/normal_map={normal_map}\ncompress/channel_pack={channel_pack}\n"
++        "roughness/mode=0\nroughness/src_normal=\"\"\nstreaming/min_lod_override=0\nstreaming/max_lod_override=0\n"
++    )
++
++
++__all__ = ["png_bytes", "read_png", "streamed_sidecar", "write_png"]
+diff --git a/tools/procgen/core/panorama.py b/tools/procgen/core/panorama.py
+index 7c292287..136ac8d9 100644
+--- a/tools/procgen/core/panorama.py
++++ b/tools/procgen/core/panorama.py
+@@ -14,7 +14,7 @@ from pathlib import Path
+ import numpy as np
+ 
+ from .color import linear_to_srgb
+-from .image import write_png
++from .image import streamed_sidecar, write_png
+ 
+ # Blobs facing the viewer at less than this cosine are skipped: their tangent-plane projection breaks down.
+ _MIN_FACING = 0.05
+@@ -138,17 +138,10 @@ def quantize8(levels: np.ndarray, rng: np.random.Generator | None = None) -> np.
+ 
+ 
+ def import_sidecar() -> str:
+-    """Godot's ``.import`` for a panorama: VRAM compressed (BPTC, so the dark gradients do not band) with mipmaps. The alpha is the
+-    nebula's opacity, so the importer must not bleed colour into transparent texels (``fix_alpha_border`` off)."""
+-    return (
+-        "[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n\n[params]\n\n"
+-        "compress/mode=2\ncompress/high_quality=true\ncompress/lossy_quality=0.7\ncompress/uastc_level=0\n"
+-        "compress/rdo_quality_loss=0.0\ncompress/hdr_compression=1\ncompress/normal_map=2\ncompress/channel_pack=0\n"
+-        "mipmaps/generate=true\nmipmaps/limit=-1\nroughness/mode=0\nroughness/src_normal=\"\"\n"
+-        "process/channel_remap/red=0\nprocess/channel_remap/green=1\nprocess/channel_remap/blue=2\nprocess/channel_remap/alpha=3\n"
+-        "process/fix_alpha_border=false\nprocess/premult_alpha=false\nprocess/normal_map_invert_y=false\nprocess/hdr_as_srgb=false\n"
+-        "process/hdr_clamp_exposure=false\nprocess/size_limit=0\ndetect_3d/compress_to=0\n"
+-    )
++    """Godot's ``.import`` for a panorama: a streamed texture (Godot 4.8), high-quality compression (BPTC, so the dark gradients
++    do not band) with mipmaps. The alpha is the nebula's opacity; the streamed importer never bleeds colour into transparent
++    texels, so it needs no ``fix_alpha_border``."""
++    return streamed_sidecar(high_quality=True, normal_map=2, channel_pack=0)
+ 
+ 
+ def write_panorama(path: Path, image: np.ndarray) -> list[Path]:
+diff --git a/tools/procgen/core/textured_mesh.py b/tools/procgen/core/textured_mesh.py
+index 41833b7d..4a4ec491 100644
+--- a/tools/procgen/core/textured_mesh.py
++++ b/tools/procgen/core/textured_mesh.py
+@@ -21,7 +21,7 @@ from ..styles import Style
+ from .geometry import Material, Mesh
+ from .glb import GlbJoint, GlbPrimitive, write_glb
+ from .color import linear_to_srgb, srgb_to_linear
+-from .image import write_png
++from .image import streamed_sidecar, write_png
+ from .chunks import ChunkCut, chunk_mesh_name
+ from .sections import SectionCut, write_sections
+ from .livery import STARFURY, Scheme, digit_atlas, digit_import_sidecar, livery_section
+@@ -189,20 +189,22 @@ def shrink_map(image: np.ndarray, factor: int, key: str) -> np.ndarray:
+ 
+ 
+ def import_sidecar(kind: str, high_quality: bool = False) -> str:
+-    """Godot's ``.import`` for one map: VRAM compressed with mipmaps; the normal map flagged, the linear maps packed as data.
++    """Godot's ``.import`` for one map: a streamed texture (Godot 4.8), so the card holds only the mip levels the view needs. The
++    streamed importer always VRAM compresses with mipmaps; the normal map is flagged, the linear maps packed as data.
+     ``high_quality`` asks for the better (twice the size) compression, without the colour noise of the usual one."""
+     normal_map = {"albedo": 2, "emissive": 2, "normal": 1, "orm": 2, "band": 2}[kind]
+     channel_pack = {"albedo": 0, "emissive": 0, "normal": 1, "orm": 1, "band": 1}[kind]  # the band's one channel: BC4, 8 bits
+-    return (
+-        "[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n\n[params]\n\n"
+-        f"compress/mode=2\ncompress/high_quality={'true' if high_quality else 'false'}\n"
+-        "compress/lossy_quality=0.7\ncompress/uastc_level=0\ncompress/rdo_quality_loss=0.0\n"
+-        f"compress/hdr_compression=1\ncompress/normal_map={normal_map}\ncompress/channel_pack={channel_pack}\n"
+-        "mipmaps/generate=true\nmipmaps/limit=-1\nroughness/mode=0\nroughness/src_normal=\"\"\n"
+-        "process/channel_remap/red=0\nprocess/channel_remap/green=1\nprocess/channel_remap/blue=2\nprocess/channel_remap/alpha=3\n"
+-        "process/fix_alpha_border=true\nprocess/premult_alpha=false\nprocess/normal_map_invert_y=false\nprocess/hdr_as_srgb=false\n"
+-        "process/hdr_clamp_exposure=false\nprocess/size_limit=0\ndetect_3d/compress_to=0\n"
+-    )
++    return streamed_sidecar(high_quality, normal_map, channel_pack)
++
++
++# Godot's post-import script that makes a hull's levels of detail by shape alone (``tools/import/seamless_lods.gd``).
++SEAMLESS_LODS_SCRIPT = "res://tools/import/seamless_lods.gd"
++
++
++def seamless_lods_sidecar() -> str:
++    """Godot's ``.import`` for a hull glb cut into many small atlas charts: Godot 4.8's simplifier will not move a vertex on a
++    texture seam, so its levels of detail stop early unless they are made by shape alone (M10.5-T21)."""
++    return f"[remap]\n\nimporter=\"scene\"\n\n[params]\n\nimport_script/path=\"{SEAMLESS_LODS_SCRIPT}\"\n"
+ 
+ 
+ def manifest_section(asset_id: str, parts: Sequence[TexturedPart], packed: PackedParts, primitives: Sequence[GlbPrimitive],
+@@ -369,4 +371,4 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
+ 
+ 
+ __all__ = ["DEFAULT_ATLAS_PX", "DEFAULT_TEXEL_M", "ChunkCut", "PackedParts", "SectionCut", "TexturedPart", "atlas_of", "band_edges", "import_sidecar", "interior_mesh_name",
+-           "pack_parts", "write_textured_mesh"]
++           "pack_parts", "seamless_lods_sidecar", "write_textured_mesh"]
+diff --git a/tools/procgen/tests/test_ea_shuttles.py b/tools/procgen/tests/test_ea_shuttles.py
+index 551f3d3a..453536e7 100644
+--- a/tools/procgen/tests/test_ea_shuttles.py
++++ b/tools/procgen/tests/test_ea_shuttles.py
+@@ -117,6 +117,13 @@ class ShuttleChecks:
+         for p in self.out_a.files:
+             self.assertTrue(p.is_file(), p)
+ 
++    def test_only_the_crew_shuttle_has_its_levels_of_detail_made_by_shape(self) -> None:
++        # M10.5-T21: Godot 4.8 stops the crew shuttle's own chain at 9 874 triangles (its many small charts).
++        sidecar = self.dir_a / f"{self.asset_id}.glb.import"
++        self.assertEqual(sidecar.is_file(), self.CRAFT.seamless_lods)
++        if self.CRAFT.seamless_lods:
++            self.assertIn('import_script/path="res://tools/import/seamless_lods.gd"', sidecar.read_text())
++
+     def test_the_hull_is_its_textured_mesh_inside_the_budget(self) -> None:
+         # The crew shuttle alone is painted by its home (M10-T97, Q125); the rest of the hull's contract is every civilian's.
+         mesh = {k: v for k, v in self.manifest["mesh"].items() if not (self.CRAFT.livery and k == "livery")}
+diff --git a/tools/procgen/tests/test_panorama.py b/tools/procgen/tests/test_panorama.py
+index 942d17fc..61b97f70 100644
+--- a/tools/procgen/tests/test_panorama.py
++++ b/tools/procgen/tests/test_panorama.py
+@@ -122,12 +122,11 @@ class ResizeAndWriteTests(unittest.TestCase):
+             self.assertEqual([p.name for p in paths], ["sky.png", "sky.png.import"])
+             np.testing.assert_array_equal(read_png(paths[0]), image)
+             sidecar = paths[1].read_text()
+-        self.assertIn('importer="texture"', sidecar)
+-        self.assertIn("compress/mode=2", sidecar)
+-        self.assertIn("mipmaps/generate=true", sidecar)
++        # Godot 4.8's streamed importer: always VRAM compressed with mipmaps, and it never bleeds colour into the alpha
++        # (the nebula's opacity).
++        self.assertIn('importer="streamed_texture_2d"', sidecar)
+         self.assertIn("compress/high_quality=true", sidecar)
+-        # The alpha is the nebula's opacity: the importer must not bleed colour into it.
+-        self.assertIn("process/fix_alpha_border=false", sidecar)
++        self.assertNotIn("fix_alpha_border=true", sidecar)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tools/procgen/tests/test_planet.py b/tools/procgen/tests/test_planet.py
+index 2b9f9b64..7c889a34 100644
+--- a/tools/procgen/tests/test_planet.py
++++ b/tools/procgen/tests/test_planet.py
+@@ -60,7 +60,8 @@ class EpsilonIIIBuildTests(unittest.TestCase):
+         self.assertEqual(self.maps["clouds"].shape, (ch, cw))
+         sidecar = (self.out_dir / "epsilon_iii_normal.png.import").read_text()
+         self.assertIn("compress/normal_map=1", sidecar)
+-        self.assertIn("mipmaps/generate=true", (self.out_dir / "epsilon_iii_albedo.png.import").read_text())
++        # Godot 4.8's streamed importer: always VRAM compressed with mipmaps.
++        self.assertIn('importer="streamed_texture_2d"', (self.out_dir / "epsilon_iii_albedo.png.import").read_text())
+ 
+     def test_the_manifest(self) -> None:
+         m = self.manifest
+diff --git a/tools/procgen/tests/test_textured_mesh.py b/tools/procgen/tests/test_textured_mesh.py
+index 9c01b706..c40f73a7 100644
+--- a/tools/procgen/tests/test_textured_mesh.py
++++ b/tools/procgen/tests/test_textured_mesh.py
+@@ -78,9 +78,9 @@ class WriterTests(unittest.TestCase):
+                 px = 512 if key == "normal" else 256  # M4-T30b: the normal map at twice the atlas
+                 self.assertEqual(image.shape, (px, px, 3), key)
+                 sidecar = (out / f"thing_{key}.png.import").read_text()
+-                self.assertIn('importer="texture"', sidecar)
+-                self.assertIn("compress/mode=2", sidecar)
+-                self.assertIn("mipmaps/generate=true", sidecar)
++                # Godot 4.8's streamed importer: always VRAM compressed with mipmaps.
++                self.assertIn('importer="streamed_texture_2d"', sidecar)
++                self.assertIn('type="StreamedTexture2D"', sidecar)
+             self.assertIn("compress/normal_map=1", (out / "thing_normal.png.import").read_text())
+             self.assertIn("compress/normal_map=2", (out / "thing_albedo.png.import").read_text())
+             self.assertIn("compress/channel_pack=1", (out / "thing_orm.png.import").read_text())

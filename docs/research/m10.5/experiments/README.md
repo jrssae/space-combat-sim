@@ -18,5 +18,9 @@ are patches next to each report (`../tNN-*.patch`).
   `parse.py`) and the capture (`tracy_capture.sh`, `tracy_export.sh`). Report and patches: `../t06-t13-*`.
 - `t22/`: the idle cores: the switch runs (`run.sh`, `batch_headless.sh`, `batch_windowed.sh`, `parse.py`), T19's probe with
   wall-clock frames (`t22_probe.gd`) and the after capture (`tracy_capture.sh`, `zones.py`). Report and patches: `../t22-*`.
+- `t21/`: the 4.8 move kit: `make_patches.sh` (splits the kit's worktree into the five ordered patches and checks each file is in
+  one), `apply_kit.sh` (applies them to a `--staged` copy and streams the older assets' sidecars with T19's converter), the
+  test runs (`gut.sh`, `pytests.sh`), and the Shuttle's LOD probes (`borders.py`, `glb_variant.py`, `glb_split_probe.py`,
+  `probe_lods.gd`, run in a tiny project holding one glb). Report and patches: `../t21-*`.
 - T20's prototype is entirely in `../t20-plumes.patch`. T04, T11, T12 and T17 were reports only.
 
