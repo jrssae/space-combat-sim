@@ -195,7 +195,7 @@ read/write lock (shared for readers, exclusive for writers, a gate so a waiting 
 
 - **No `rcedit` needed.** Godot 4.7.2 edits the exe's PE resources itself (`application/modify_resources=true`; the editor binary
   has no `rcedit` setting any more). A scratch export and the real one both show, through PowerShell's `(Get-Item exe).VersionInfo`,
-  `FileVersion` and `ProductVersion` `0.9.0.0` (from `application/config/version`, left empty in the preset's own fields),
+  `FileVersion` and `ProductVersion` `0.9.0.0` then, `0.5.0.0` from v0.5.0 on (from `application/config/version`, left empty in the preset's own fields),
   `ProductName`, `FileDescription` and `LegalCopyright` from the preset, on the game exe and on the console wrapper alike (the
   template itself says `4.7.2` and "Godot Engine"). The icon resources were read back out of the exe with a small PE resource
   walker: the 16, 32, 48, 64, 128 and 256 px entries are byte-identical to those in our `icon.ico`; Godot drops the 24 px entry.

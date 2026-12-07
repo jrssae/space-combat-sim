@@ -309,7 +309,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T30 | The display name "B5 Space Combat Sim" on every OS and the release files renamed to match; the settings folder unchanged (Q14) | T28 | Sonnet | M1 and Linux (Windows on CI) | AC23 | done |
 | T31 | Load stalls: the beach ball at app start and at mission start on the M1, measured, found and fixed on every platform | T28 | Opus | M1 and Linux | AC24 | done |
 | T32 | Shorter test times: M10.5-T04's test-suite review (`docs/research/m10.5/test-review.md`) applied on m9: S1 (`run_tests.sh --jobs N`) and S2 (re-weighted CI shards) first, then the removals and merges the maintainer approves | - | Opus | Linux (CI) | AC25 | in progress |
-| T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.5.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.5.0` published | not started |
+| T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.5.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.5.0` published | in progress (version 0.5.0 set; the rest after the other tasks) |
 
 ### M9-T01 Repo plumbing
 
