@@ -192,7 +192,7 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC22 | macOS on CI and the release (T29): every push builds the dylib on a GitHub Apple Silicon runner, exports an unsigned `.app` from the Linux-built assets and smokes it; a script on the M1 adds the signed DMG to a tag's draft release and its line to `SHA256SUMS` | A | |
 | AC23 | Display name (T30, Q14): the window title, the macOS menu bar and Finder name, the Windows file properties and taskbar, and the Linux launcher show "B5 Space Combat Sim"; the release files are `B5-Space-Combat-Sim-<version>-...` (tarball, AppImage, zip, DMG) with the executables named to match; settings and logs still under `.../app_userdata/space-combat-sim/`; every platform's release smoke green | A | macOS met 2026-12-06 (DMG, app name, title, user://); Linux and Windows open |
 | AC24 | Load stalls (T31): from the installed signed app on the M1, the main menu shows and a mission starts without a spinning beach ball (the main thread answers the window server at least every 2 s while loading); the times to the menu and to flight are recorded before and after, first launch and later launches | A | |
-| AC25 | Shorter test times (T32, from M10.5-T04's review): `scripts/run_tests.sh --jobs N` runs the GUT shards and the Python tests in parallel on one machine; the CI shard weights match a current green run; the review's removals and merges the maintainer approves are applied, each keeping the coverage the review names; the standard suite's wall time before and after recorded | A | S1/S2: serial over 2 h (maintainer); `--jobs 3` 70 min (4,197 s) on the maintainer's machine; CI's slowest GUT shard 1,846 to 1,422 s predicted (8 shards), Python 2,155 to 1,124 s |
+| AC25 | Shorter test times (T32, from M10.5-T04's review): `scripts/run_tests.sh --jobs N` runs the GUT shards and the Python tests in parallel on one machine; the CI shard weights match a current green run; the review's removals and merges the maintainer approves are applied, each keeping the coverage the review names; the standard suite's wall time before and after recorded | A | S1/S2: serial over 2 h (maintainer); `--jobs 3` 70 min (4,197 s) on the maintainer's machine; CI's slowest GUT shard 1,846 to 1,422 s predicted (8 shards), Python 2,155 to 1,124 s. After R11 to R13 and S3: `--jobs 3` 68 min (4,079 s), exit 0 |
 | AC20 | (H) On the M1 MacBook Pro: the tutorial and a free-flight launch in a non-Starfury hull with the gamepad, no visible freeze or judder at the first shots, settings kept after a restart | H | |
 | AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
 
@@ -1017,4 +1017,29 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
   2,314 s, smokes 230 s, the wall-clock files 242 s. One process peaked at 5.0 GB (a Python build), the GUT ones at 1.7 to 2.6 GB;
   13 GB stayed free, so N=3 with other agents on the machine. The one failure there, `test_refview_compare`'s `python3 -I` run,
   came from the scratch copy having no `.venv`: the shard rerun with the venv passed (1,311 s, quiet machine), as it did in the run from the checkout.
+- **Python items (as built):** times are local, one module per process, four lanes at once, before and after. R11: the full
+  3 x 3 x 3 offset grid and its corners gave the same least gaps on all four collars (lock 1.90 m, hull 29.40 and 29.46 m, each
+  minimum on a corner), so the test sweeps the left collars on the centred pose and the 8 corners. The sweep itself takes about
+  4 s locally, so the review's 380 s was the class's build, not this test: `test_ea_asimov` went from 800 to 749 s, mostly noise.
+  Its real cost is `test_both_shuttles_fly_their_lanes_through_the_mouth_into_their_berths`, 514 s on CI, which the review does not
+  name. R12: the seed-7 build is gone from 8 files, 811 to 600 s. `test_jumpgate` keeps its check, which also asserts the mesh and
+  hardpoints byte for byte apart from the seed, more than the two kept files assert, and costs one small build. R13: 386 to 324 s.
+  S3 (`tools/procgen/tests/build_cache.py`): the 6 Starfury and station modules in one process went from 1,235 to 859 s, and
+  `test_starfury_aurora` alone from 253 to 166 s. No test writes into a shared build, and the same-seed determinism checks still
+  make their second build themselves. `python_shards.py` weights scaled by each module's ratio.
+- **`--jobs 3` after the Python items (HEAD `5bc3f50f`, staged scratch copy, venv linked):** exit 0 in 4,079 s. Each process's
+  predicted time (the planner's CI seconds, N=3) against its actual time (local s) and the ratio:
+
+  | Process | f80d31c8 predicted | f80d31c8 actual | ratio | HEAD predicted | HEAD actual | ratio |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | gut_1 | 3,402 | 3,525 | 1.04 | 3,402 | 3,427 | 1.01 |
+  | gut_2 | 3,712 | 3,865 | 1.04 | 3,712 | 3,746 | 1.01 |
+  | gut_3 | 3,712 | 3,732 | 1.01 | 3,712 | 3,653 | 0.98 |
+  | gut_clock | 243 | 242 | 1.00 | 243 | 242 | 1.00 |
+  | python_1 | 2,217 | 1,923 | 0.87 | 2,056 | 1,957 | 0.95 |
+  | python_2 | 2,216 | 2,243 | 1.01 | 2,056 | 1,912 | 0.93 |
+  | python_3 | 2,215 | 2,314 | 1.04 | 2,057 | 2,114 | 1.03 |
+
+  Overall, local over CI: 1.01 (f80d31c8) and 0.99 (HEAD). With three of each kind at once, a process on this machine runs at
+  about a CI runner's speed, so the CI weights predict `--jobs 3` within 5 % per GUT shard and 13 % per Python shard.
 - **Done when:** AC25; CI green on every platform.
