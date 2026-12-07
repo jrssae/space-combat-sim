@@ -40,21 +40,21 @@ WEIGHTS: dict[str, float] = {
     "test_ea_hyperion": 265,
     "test_starfury_aurora": 258,
     "test_ea_omega_looks": 256,
-    "test_ea_shuttles": 237,
+    "test_ea_shuttles": 187,  # M9-T32 R12: no seed-7 build (local 104 to 82 s)
     "test_textured_hulls": 235,
     "test_organic_test_hull": 220,
     "test_ea_nova": 219,
-    "test_skylark_transport": 208,
-    "test_centauri_brezebel": 180,
-    "test_brakiri_bokmai": 161,
+    "test_skylark_transport": 163,  # M9-T32 R12 (140 to 110 s)
+    "test_centauri_brezebel": 141,  # M9-T32 R12 (170 to 133 s)
+    "test_brakiri_bokmai": 148,  # M9-T32 R12 (114 to 105 s)
     "test_textured_mesh": 157,
     "test_station_hardpoints": 130,
-    "test_raider_fighter": 126,
+    "test_raider_fighter": 79,  # M9-T32 R12 (195 to 122 s)
     "test_b5_interior": 118,
     "test_seams": 83,
     "test_centauri_brezebel_recipe": 68,
     "test_centauri_minbari_craft": 67,
-    "test_ea_work_ships": 60,
+    "test_ea_work_ships": 29,  # M9-T32 R12 (62 to 30 s)
     "test_capital_test_cruiser": 45,
     "test_skylark_recipe": 44,
     "test_asteroids": 41,
@@ -67,7 +67,7 @@ WEIGHTS: dict[str, float] = {
     "test_glyphs": 19,
     "test_drazi_sky_serpent": 18,
     "test_brakiri_bokmai_recipe": 17,
-    "test_narn_transport": 17,
+    "test_narn_transport": 12,  # M9-T32 R12 (18 to 13 s)
     "test_sky_default": 16,
     "test_raider_strike_carrier": 15,
     "test_ea_thunderbolt": 13,

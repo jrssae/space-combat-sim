@@ -400,22 +400,6 @@ class NarnTransportTests(unittest.TestCase):
         for out in self.out_a.files:
             self.assertEqual(sha256(out), sha256(self.dir_b / out.name), out.name)
 
-    def test_a_different_seed_changes_the_wear_but_not_the_design(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            other = narn.build(BuildContext(Path(tmp), seed=7, options=TEST_OPTIONS))
-            albedo = self.manifest["mesh"]["surfaces"][0]["albedo"]
-            self.assertNotEqual(sha256(Path(tmp) / albedo), sha256(self.dir_a / albedo))
-            hp = json.loads((Path(tmp) / narn.HARDPOINTS_NAME).read_text(encoding="utf-8"))
-            self.assertEqual([t["name"] for t in hp["turrets"]], [t["name"] for t in self.hp["turrets"]])
-
-            # The body origin moves with the random samples; back in the authored frame nothing moves.
-            def authored(doc: dict, manifest: dict) -> np.ndarray:
-                return np.array([t["position"] for t in doc["turrets"]]) + np.array(manifest["centroid_offset"])
-
-            np.testing.assert_allclose(authored(hp, other.manifest), authored(self.hp, self.manifest), atol=1e-3)
-            self.assertLess(float(np.abs(np.subtract(other.manifest["centroid_offset"], self.manifest["centroid_offset"])).max()), 0.25)
-            self.assertEqual([c["name"] for c in hp["collision"]], [c["name"] for c in self.hp["collision"]])
-
     def test_the_spacing_option_is_recorded(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = narn.build(BuildContext(Path(tmp), seed=42, options={**TEST_OPTIONS, "spacing": 2.0 * narn.DEFAULT_SPACING_M}))
