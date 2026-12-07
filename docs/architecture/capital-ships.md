@@ -36,7 +36,7 @@ scripts/class_budget_probe.sh            the GPU test behind the budgets (a flee
   craft's start pose and way out), `engines` (thrust direction and share), `rotors` and `lights`, each naming its section, so a
   section lost takes what it holds (D12.5).
 - **Budgets by class** (fighter, small craft, cruiser, capital, dreadnought): triangles and both texture sets' memory, in
-  `docs/assets-capital.md` ("Class budgets"), which the Python tests read. On the RX 6950 XT a fleet of 96 hulls at their ceilings
+  `docs/assets-capital/shared.md` ("Class budgets"), which the Python tests read. On the RX 6950 XT a fleet of 96 hulls at their ceilings
   drew in 0.6 to 0.8 ms of GPU time at 1920x1080 (1.9 ms with no level of detail, 4.5 million triangles) and held 1.1 GB of
   textures at high: texture memory binds, not triangles.
 - The contract in full, the test hull and the GPU test's numbers are in `docs/assets-capital.md` ("Capital framework", "Class
