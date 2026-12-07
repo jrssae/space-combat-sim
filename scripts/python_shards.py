@@ -38,7 +38,7 @@ WEIGHTS: dict[str, float] = {
     "test_station_sections": 282,
     "test_babylon5_station": 279,
     "test_ea_hyperion": 265,
-    "test_starfury_aurora": 258,
+    "test_starfury_aurora": 169,  # M9-T32 S3: one default build for both classes (253 to 166 s)
     "test_ea_omega_looks": 256,
     "test_ea_shuttles": 187,  # M9-T32 R12: no seed-7 build (local 104 to 82 s)
     "test_textured_hulls": 235,

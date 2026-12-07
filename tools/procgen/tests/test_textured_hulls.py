@@ -24,6 +24,7 @@ from tools.procgen.core.textured_mesh import TexturedPart, atlas_of, write_textu
 from tools.procgen.core.textures import Marking, bake_maps
 from tools.procgen.styles import Style
 from tools.procgen.styles.earthforce import EARTHFORCE
+from tools.procgen.tests.build_cache import shared_build
 
 GREY = EARTHFORCE.material("hull")
 WINDOW = (1.0, 0.85, 0.6)
@@ -231,8 +232,8 @@ class PieceTexturedTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls._tmp = tempfile.TemporaryDirectory()
         root = Path(cls._tmp.name)
-        cls.station_dir, cls.capital_dir = root / "station", root / "capitals"
-        babylon5_station.build_at(BuildContext(cls.station_dir, seed=42), 1024, 1024, 64)  # M7-T04's station, baked small
+        cls.capital_dir = root / "capitals"
+        cls.station_dir = shared_build("babylon5_station", babylon5_station.build_at, args=(1024, 1024, 64)).out_dir  # M7-T04's station, baked small
         capital_hulls.build(BuildContext(cls.capital_dir, seed=42))
         cls.station = manifest_io.read_manifest(cls.station_dir)
         cls.capitals = manifest_io.read_manifest(cls.capital_dir)

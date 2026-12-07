@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
@@ -21,6 +20,7 @@ from tools.procgen.core.textured_mesh import TexturedPart, phase_of, phase_steps
 from tools.procgen.core.uv_atlas import uv_area
 from tools.procgen.styles.earthforce import EARTHFORCE
 from tools.procgen.styles.raider import RAIDER
+from tools.procgen.tests.build_cache import shared_build
 
 GREY = EARTHFORCE.material("hull")
 GLASS = EARTHFORCE.material("canopy_glass")
@@ -173,16 +173,9 @@ class WriterTests(unittest.TestCase):
 class StarfuryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.out = Path(cls._tmp.name)
-        started = time.perf_counter()
-        starfury.build(BuildContext(cls.out, seed=42, options={}))
-        cls.seconds = time.perf_counter() - started
+        shared = shared_build("starfury_aurora", starfury.build)
+        cls.out, cls.seconds = shared.out_dir, shared.seconds
         cls.manifest = manifest_io.read_manifest(cls.out)
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
 
     def test_the_textured_mesh_is_the_objs_triangles_and_box(self) -> None:
         section = self.manifest["mesh"]
