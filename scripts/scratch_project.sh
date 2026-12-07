@@ -71,6 +71,8 @@ if (( staged == 1 )); then
     touch "${dir}/${MARK}" "${dir}/reports/.gdignore"
     # .tools holds the Godot binary (gitignored); share it. Cargo gets its own target below, never the shared one.
     [[ ! -d "${ROOT}/.tools" ]] || ln -s "${ROOT}/.tools" "${dir}/.tools"
+    # The project's .venv (gitignored) too, so the copy's Python tests run with the checkout's NumPy, as find_python picks it there.
+    [[ ! -d "${ROOT}/.venv" ]] || ln -s "${ROOT}/.venv" "${dir}/.venv"
     "${ROOT}/scripts/godot_lock.sh" read -- bash -c '
         set -e
         if [[ -d "$1/.godot" ]]; then scs_clone_tree "$1/.godot" "$3/.godot"; fi
@@ -109,7 +111,7 @@ fi
 mkdir -p "${dir}/assets" "${dir}/reports"
 touch "${dir}/${MARK}" "${dir}/reports/.gdignore"
 
-# Everything at the top level is shared except the cache, the generated assets and reports; dot entries stay behind.
+# Everything at the top level is shared except the cache, the generated assets and reports; dot entries stay behind, but for .venv.
 shopt -s dotglob nullglob
 for entry in "${ROOT}"/*; do
     name="$(basename "${entry}")"
@@ -123,6 +125,7 @@ for entry in "${ROOT}"/assets/*; do
     [[ "${name}" == "generated" ]] || ln -s "${entry}" "${dir}/assets/${name}"
 done
 shopt -u dotglob nullglob
+[[ ! -d "${ROOT}/.venv" ]] || ln -s "${ROOT}/.venv" "${dir}/.venv"
 
 # The copies read .godot/ and assets/generated/, so they wait out a running import or asset build (a shared Godot lock).
 "${ROOT}/scripts/godot_lock.sh" read -- bash -c '
