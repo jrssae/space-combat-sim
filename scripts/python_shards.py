@@ -32,7 +32,7 @@ PACKAGE = "tools.procgen.tests"
 # measured mean of the small modules, 2.2 s, rounded up). Modules whose reference checks skip on CI run longer locally.
 WEIGHTS: dict[str, float] = {
     "test_ea_asimov": 1052,  # M9-T32 R11: scaled by its local time after the cut (800 to 749 s)
-    "test_saturn_family": 545,
+    "test_saturn_family": 457,  # M9-T32 R13: two variants built twice, not five (386 to 324 s)
     "test_ea_omega_modules": 356,
     "test_ea_omega_build": 328,
     "test_station_sections": 282,
