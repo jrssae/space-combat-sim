@@ -198,6 +198,7 @@ scripts/run_tests.sh                    # --standard, the default: the merge gat
 scripts/run_tests.sh --quick            # about 3.5 min, every area touched, for iteration; not a gate
 scripts/run_tests.sh --balance          # only the balance tests (long fights; tests/balance_suite.txt)
 scripts/run_tests.sh --full             # standard plus the balance tests
+scripts/run_tests.sh --jobs N           # standard (or --full) with N GUT and N Python shards at once; logs in reports/jobs/ (default serial)
 # pieces, if you need them individually:
 python3 -m unittest discover -s tools/procgen/tests -t . -v
 python3 -m tools.procgen list

@@ -1284,7 +1284,10 @@ Rules: every pure class gets unit tests in the same PR; every scene gets at leas
 anything that depends on a GPU is marked `(H)` in acceptance criteria and is never faked in CI.
 
 CI (M3-T12) runs GUT in three jobs (two until M4, when shard 1 reached the 45-minute job limit; the limit is now 60): `GUT_SHARD=k/n` makes `scripts/run_tests.sh` run every n-th GUT script from the k-th, in path
-order, and shard 1 also runs the Python tests and the console smoke runs; locally, unset, it runs everything. Wall-clock budgets (AI
+order, and shard 1 also runs the Python tests and the console smoke runs; locally, unset, it runs everything. `scripts/gut_shards.py`
+has weighted the split by measured time since M7-T43, eight shards since M9-T32. Locally, `run_tests.sh --jobs N` (M9-T32) runs N GUT
+shards (the same planner) and N Python shards (`scripts/python_shards.py`) at once beside the smokes, each GUT process with a `user://`
+of its own; without it the run stays serial. Wall-clock budgets (AI
 think time, resolver ticks, rebase cost) are asserted on the maintainer's machine and only recorded on CI (`CI=true`), through
 `WallClockBudget` (`tests/fixtures/wall_clock_budget.gd`): a shared runner's clock says nothing about the game.
 Tests never see the player's saved settings (M7-T47): under GUT (`gut_cmdln.gd` on the command line) or with `SCS_TEST_SETTINGS=1`

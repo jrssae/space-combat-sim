@@ -192,7 +192,7 @@ Digests stay comparable across platforms once the bits are: `JSON.stringify(...,
 | AC22 | macOS on CI and the release (T29): every push builds the dylib on a GitHub Apple Silicon runner, exports an unsigned `.app` from the Linux-built assets and smokes it; a script on the M1 adds the signed DMG to a tag's draft release and its line to `SHA256SUMS` | A | |
 | AC23 | Display name (T30, Q14): the window title, the macOS menu bar and Finder name, the Windows file properties and taskbar, and the Linux launcher show "B5 Space Combat Sim"; the release files are `B5-Space-Combat-Sim-<version>-...` (tarball, AppImage, zip, DMG) with the executables named to match; settings and logs still under `.../app_userdata/space-combat-sim/`; every platform's release smoke green | A | macOS met 2026-12-06 (DMG, app name, title, user://); Linux and Windows open |
 | AC24 | Load stalls (T31): from the installed signed app on the M1, the main menu shows and a mission starts without a spinning beach ball (the main thread answers the window server at least every 2 s while loading); the times to the menu and to flight are recorded before and after, first launch and later launches | A | |
-| AC25 | Shorter test times (T32, from M10.5-T04's review): `scripts/run_tests.sh --jobs N` runs the GUT shards and the Python tests in parallel on one machine; the CI shard weights match a current green run; the review's removals and merges the maintainer approves are applied, each keeping the coverage the review names; the standard suite's wall time before and after recorded | A | |
+| AC25 | Shorter test times (T32, from M10.5-T04's review): `scripts/run_tests.sh --jobs N` runs the GUT shards and the Python tests in parallel on one machine; the CI shard weights match a current green run; the review's removals and merges the maintainer approves are applied, each keeping the coverage the review names; the standard suite's wall time before and after recorded | A | S1/S2: serial over 2 h (maintainer); `--jobs 3` 70 min (4,197 s) on the maintainer's machine; CI's slowest GUT shard 1,846 to 1,422 s predicted (8 shards), Python 2,155 to 1,124 s |
 | AC20 | (H) On the M1 MacBook Pro: the tutorial and a free-flight launch in a non-Starfury hull with the gamepad, no visible freeze or judder at the first shots, settings kept after a restart | H | |
 | AC16 | Both platforms stay green after M9: `CLAUDE.md` has a short "Platforms" section of rules every agent follows; `docs/architecture.md` a cross-platform section they point to; every new milestone file has a "Platforms" acceptance criterion and a close-out step that runs the full Windows run, `distro_smoke.sh all` and `proton_smoke.sh` before its merge to `main`; M10's "adopt M9" task is written | A | |
 
@@ -1000,4 +1000,21 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
 - **Approved (maintainer, 2026-12-06):** R4, R5, R6, R7, R8, R10 (scenario merges and trims, each read on both sides first), R11, R12,
   R13 and S3 (Python), S5 (faster sim for the long flights) and S6 (the least-changed slow scenario files move from the gate to
   `--full`). R1, R2, R3 and R9 wait for the maintainer.
+- **Decisions (maintainer, 2026-12-06):** `--jobs` is opt-in, the default stays serial (N=1, today's run). S6's file list is proposed
+  by the agent and approved by the maintainer before any file moves. Order: S1 and S2, then the Python items (R11 to R13, S3), then
+  the scenario items (R4 to R8, R10, S5), then S6.
+- **S1/S2 (as built):** `scripts/run_tests.sh --jobs N` (standard and full): after the shared native build, Rust tests, import and compile
+  check, N GUT shards (`gut_shards.py files k N --no-wall-clock`, each Godot with a `user://` of its own), N Python shards
+  (`python_shards.py modules k N`) and the console smokes run at once, each logging to `reports/jobs/<name>.log`; then the nine
+  files that assert the wall clock (`WallClockBudget` users and `test_bench.gd`, `gut_shards.py wall-clock`) run alone: in a first
+  run beside the shards, `test_rebase_in_play` (557 us against 550) and `test_bench` (a chain count) failed, both pass alone. A
+  per-process pass/fail and wall time ends the run; a failure names the process and its log. S2: weights from CI run
+  `47686498745` (`8ff815b6`), GUT 184 min and Python 110 min of runner time (`test_cargo_bay` 380 s added, `test_civilian_escort`
+  777, `test_ea_asimov` 1,124). GUT shards 7 to 8: seven came out at 1,626 s each, past the planner test's 60 % of the 2,400 s
+  timeout. Slowest shard, old split against new: GUT 1,846 s (shard 2, measured 1,843) to 1,422 s predicted; Python 2,155 s
+  (shard 5, measured 2,128) to 1,124 s (`test_ea_asimov` alone). Measured on the maintainer's machine: serial, over 2 h
+  (maintainer); `--jobs 3`, 4,197 s (70 min) on a `--staged` scratch copy: GUT 3,525 / 3,865 / 3,732 s, Python 1,923 / 2,243 /
+  2,314 s, smokes 230 s, the wall-clock files 242 s. One process peaked at 5.0 GB (a Python build), the GUT ones at 1.7 to 2.6 GB;
+  13 GB stayed free, so N=3 with other agents on the machine. The one failure there, `test_refview_compare`'s `python3 -I` run,
+  came from the scratch copy having no `.venv`: the shard rerun with the venv passed (1,311 s, quiet machine), as it did in the run from the checkout.
 - **Done when:** AC25; CI green on every platform.
