@@ -565,6 +565,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T46 | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Sonnet | not started |
 | T47 | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not started |
 | T90 | G | Balance testing and adjustment (maintainer 2026-11-29): every balance fight and the pending balance tests run on the finished hulls, measured, then tuned with the maintainer | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T47 | Opus | not started |
+| T113 | - | Shorter test times, moved from M9-T32 (maintainer, 2026-12-07): the rest of M10.5-T04's test-suite review, the scenario merges and trims R4 to R8, S5 (a faster sim for the long flights), S6 (the least-changed slow files from the gate to `--full`), and R1 to R3 and R9 if the maintainer approves them | M9's merge into `m10` | Opus | not started |
 | T48 | - | Integration, full suite, docs and acceptance | all | controller | not started |
 
 "Before a hull starts" (working rules) adds T05, T07 and T61 to the hull rows.
@@ -3924,3 +3925,18 @@ On top of it:
 - **Done when:** a native test and a GUT test start the Skylark (and a Saturn) at several offsets that rammed before
   (c8ec1c12's notes: 150 m nearer and farther) and none touches the station; `test_civilian_flee_station.gd` checks again that
   the run ends with no collision; the flee still reaches shelter; the parity fixtures stay green; the maintainer confirms in play.
+
+### M10-T113 Shorter test times (moved from M9-T32)
+
+- **Why (maintainer, 2026-12-07):** M9-T32 applied part of M10.5-T04's test-suite review (`docs/research/m10.5/test-review.md`,
+  on `m9` and `m10.5`) and was moved here before M9's close-out. Built on `m9`, and reaching `m10` with M9's merge: S1
+  (`run_tests.sh --jobs N`), S2 (re-weighted CI shards), S3 (shared Python builds), R10 to R13. Read `docs/milestones/m9/T32.md`
+  for those notes and the measured times.
+- **What:** the items the maintainer approved on 2026-12-06 and not yet built: R4 to R8 (scenario merges and trims, each read on
+  both sides first), S5 (a faster sim for the long flights) and S6 (the least-changed slow scenario files move from the gate to
+  `--full`; the agent proposes the file list and the maintainer approves it before any file moves). R1, R2, R3 and R9 only if the
+  maintainer approves them. Every kept guard stays (parity recordings, the damping guard, the kernel guard, 1-vs-6 and
+  threaded-vs-delayed); PLAUSIBLE entries are read on both sides before acting.
+- **Starts after** M9 has merged into `main` and `main` into `m10`, so the review's file and the built parts are on `m10`.
+- **Done when:** each item applied keeps the coverage the review names; the standard suite's wall time before and after recorded;
+  CI green on every platform.
