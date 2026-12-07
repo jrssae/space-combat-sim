@@ -1042,4 +1042,7 @@ seed 2 falls below the two the test wants (the swap above). No trend toward fewe
 
   Overall, local over CI: 1.01 (f80d31c8) and 0.99 (HEAD). With three of each kind at once, a process on this machine runs at
   about a CI runner's speed, so the CI weights predict `--jobs 3` within 5 % per GUT shard and 13 % per Python shard.
+- **R10 (as built, 2026-12-07):** `scripts/run_tests.sh` no longer runs the `rebase`, `damage` or `destruction` console smokes;
+  their GUT tests (`test_rebase_in_play`, `test_damage`, `test_destruction`) remain. The review estimated 25 s of CI time saved.
+  The 4,079 s `--jobs 3` run above predates this change and does not measure that saving.
 - **Done when:** AC25; CI green on every platform.
