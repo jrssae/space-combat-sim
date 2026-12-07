@@ -31,7 +31,7 @@ PACKAGE = "tools.procgen.tests"
 # need an entry; the balance is a heuristic, coverage never depends on it. A module with no entry counts as DEFAULT_WEIGHT (the
 # measured mean of the small modules, 2.2 s, rounded up). Modules whose reference checks skip on CI run longer locally.
 WEIGHTS: dict[str, float] = {
-    "test_ea_asimov": 1124,
+    "test_ea_asimov": 1052,  # M9-T32 R11: scaled by its local time after the cut (800 to 749 s)
     "test_saturn_family": 545,
     "test_ea_omega_modules": 356,
     "test_ea_omega_build": 328,
