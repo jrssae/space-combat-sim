@@ -3,7 +3,7 @@
 > "A second platform." (`docs/roadmap.md`)
 
 **Status:** **accepted 2026-12-08 by the maintainer** and merged into `main` (started 2026-11-27); every task is `done`, and
-T13 cut the `v0.5.0` release from `main` (T13 has the close-out's runs). Branch `m9` was first cut from `m10` at `af5492c9`; on 2026-11-27 the maintainer
+T13 published the `v0.5.0` release from `main` (T13 has the close-out's runs). Branch `m9` was first cut from `m10` at `af5492c9`; on 2026-11-27 the maintainer
 rebased it onto `main` (`02aeec99`, M8 accepted) and dropped M10's work (Q7, revised): M9's purpose is a Windows build of `main`,
 and M10's changes are out of scope. M9 merges to `main` when accepted; `m10` picks up M9 from `main` afterwards.
 **Re-based on `main` (2026-12-05, maintainer):** on 2026-12-04 M10's work in progress was merged into `main` (`d776625b`), so `m9`
@@ -310,7 +310,7 @@ None yet. Results from the RTX 3060 PC are labelled with that machine (Q6).
 | T30 | The display name "B5 Space Combat Sim" on every OS and the release files renamed to match; the settings folder unchanged (Q14) | T28 | Sonnet | M1 and Linux (Windows on CI) | AC23 | done |
 | T31 | Load stalls: the beach ball at app start and at mission start on the M1, measured, found and fixed on every platform | T28 | Opus | M1 and Linux | AC24 | done |
 | T32 | Shorter test times, a partial improvement (maintainer, 2026-12-07): from M10.5-T04's test-suite review (`docs/research/m10.5/test-review.md`), S1 (`run_tests.sh --jobs N`), S2 (re-weighted CI shards), S3 (shared Python builds) and R10 to R13 built here; the rest (R4 to R8, S5, S6, and R1 to R3 and R9 if approved) saved for M10 as M10-T113 | - | Opus | Linux (CI) | AC25 | done |
-| T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.5.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.5.0` published | done (the `v0.5.0` draft from the tag; the maintainer publishes it) |
+| T13 | Close-out: the standard suite on Linux, the roadmap row, status lines, acceptance asked, the merge per Q7, then release `v0.5.0` from `main` | all | controller | Linux | AC4; the maintainer accepts; `v0.5.0` published | done (`v0.5.0` published 2026-12-08) |
 
 ### M9-T01 Repo plumbing
 
