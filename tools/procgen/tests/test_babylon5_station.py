@@ -23,6 +23,7 @@ from tools.procgen.core.sampling import sample_mesh
 from tools.procgen.parts import station as st
 from tools.procgen.parts import station_detail as sd
 from tools.procgen.parts import station_layouts as sl
+from tools.procgen.tests.build_cache import shared_build
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 STL = REPO_ROOT / "references" / "EA Babylon 5 Station.stl"
@@ -347,9 +348,8 @@ class StationBuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls._tmp = tempfile.TemporaryDirectory()
-        root = Path(cls._tmp.name)
-        cls.dir_a, cls.dir_b = root / "a", root / "b"
-        station.build_at(BuildContext(cls.dir_a, seed=42), *SMALL)
+        cls.dir_a = shared_build("babylon5_station", station.build_at, args=SMALL).out_dir
+        cls.dir_b = Path(cls._tmp.name) / "b"
         station.build_at(BuildContext(cls.dir_b, seed=42), *SMALL)
         cls.manifest = manifest_io.read_manifest(cls.dir_a)
 

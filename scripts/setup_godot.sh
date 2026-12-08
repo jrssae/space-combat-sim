@@ -17,12 +17,20 @@ if is_windows; then
     GODOT_CONSOLE_EXE="Godot_v${GODOT_VERSION}_win64_console.exe"
     LINK="${DEST}/godot.exe"
     BIN="${LINK}"
+elif is_macos; then
+    # The universal editor is a .app bundle; godot is a link to the binary inside it.
+    GODOT_ZIP="Godot_v${GODOT_VERSION}_macos.universal.zip"
+    GODOT_SHA256="c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e"
+    LINK="${DEST}/godot"
+    BIN="${DEST}/Godot.app/Contents/MacOS/Godot"
+    LINK_TARGET="Godot.app/Contents/MacOS/Godot"
 else
     GODOT_ZIP="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
     GODOT_SHA256="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
     LINK="${DEST}/godot"
     BIN="${DEST}/Godot_v${GODOT_VERSION}_linux.x86_64"
 fi
+LINK_TARGET="${LINK_TARGET:-$(basename "${BIN}")}"
 GODOT_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${GODOT_ZIP}"
 
 if [[ -n "${GODOT_BIN:-}" ]]; then
@@ -35,7 +43,7 @@ if [[ -n "${GODOT_BIN:-}" ]]; then
 fi
 
 if [[ -x "${BIN}" ]] && "${BIN}" --headless --version 2>/dev/null | grep -q "^4\.7\.2\.stable"; then
-    [[ "${BIN}" == "${LINK}" ]] || ln -sfn "$(basename "${BIN}")" "${LINK}"
+    [[ "${BIN}" == "${LINK}" ]] || ln -sfn "${LINK_TARGET}" "${LINK}"
     echo "Godot ${GODOT_VERSION} already installed at ${LINK}"
     exit 0
 fi
@@ -46,16 +54,25 @@ trap 'rm -rf "${TMP}"' EXIT
 
 echo "Downloading ${GODOT_URL}"
 curl -fsSL --retry 4 --retry-delay 2 -o "${TMP}/${GODOT_ZIP}" "${GODOT_URL}"
-echo "${GODOT_SHA256}  ${TMP}/${GODOT_ZIP}" | sha256sum -c -
+if command -v sha256sum > /dev/null 2>&1; then
+    echo "${GODOT_SHA256}  ${TMP}/${GODOT_ZIP}" | sha256sum -c -
+else
+    echo "${GODOT_SHA256}  ${TMP}/${GODOT_ZIP}" | shasum -a 256 -c -
+fi
 if is_windows; then
     unzip_member "${TMP}/${GODOT_ZIP}" "${TMP}" "${GODOT_EXE}"
     unzip_member "${TMP}/${GODOT_ZIP}" "${TMP}" "${GODOT_CONSOLE_EXE}"
     cp -f "${TMP}/${GODOT_EXE}" "${LINK}"
     cp -f "${TMP}/${GODOT_CONSOLE_EXE}" "${DEST}/godot_console.exe"
+elif is_macos; then
+    rm -rf "${DEST}/Godot.app"
+    unzip -q -o "${TMP}/${GODOT_ZIP}" -d "${DEST}"
+    xattr -dr com.apple.quarantine "${DEST}/Godot.app" 2> /dev/null || true
+    ln -sfn "${LINK_TARGET}" "${LINK}"
 else
     unzip -q -o "${TMP}/${GODOT_ZIP}" -d "${DEST}"
     chmod +x "${BIN}"
-    ln -sfn "$(basename "${BIN}")" "${LINK}"
+    ln -sfn "${LINK_TARGET}" "${LINK}"
 fi
 "${LINK}" --headless --version
 echo "Installed Godot ${GODOT_VERSION} at ${LINK}"

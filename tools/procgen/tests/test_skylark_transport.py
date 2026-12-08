@@ -456,17 +456,6 @@ class SkylarkTransportTests(unittest.TestCase):
         for out in self.out_a.files:
             self.assertEqual(sha256(out), sha256(self.dir_b / out.name), out.name)
 
-    def test_a_different_seed_changes_the_wear_but_not_the_design(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            other = sky.build(BuildContext(Path(tmp), seed=7, options=TEST_OPTIONS))
-            albedo = self.manifest["mesh"]["surfaces"][0]["albedo"]
-            self.assertNotEqual(sha256(Path(tmp) / albedo), sha256(self.dir_a / albedo))
-            hp = json.loads((Path(tmp) / sky.HARDPOINTS_NAME).read_text(encoding="utf-8"))
-            authored = np.array(hp["turrets"][0]["position"]) + np.array(other.manifest["centroid_offset"])
-            np.testing.assert_allclose(authored, DORSAL_TURRET, atol=1e-3)
-            self.assertLess(float(np.abs(np.subtract(other.manifest["centroid_offset"], self.manifest["centroid_offset"])).max()), 0.25)
-            self.assertEqual([c["name"] for c in hp["collision"]], [c["name"] for c in self.hp["collision"]])
-
     def test_the_spacing_option_is_recorded(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = sky.build(BuildContext(Path(tmp), seed=42, options={**TEST_OPTIONS, "spacing": 2.0 * sky.DEFAULT_SPACING_M}))

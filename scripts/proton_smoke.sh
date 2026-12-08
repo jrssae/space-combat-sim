@@ -59,7 +59,7 @@ fetch_release() {
     mkdir -p "${outdir}/release"
     unzip -q "${ZIP}" -d "${outdir}/release"
     local exe
-    for exe in space-combat-sim.exe space-combat-sim.console.exe scs_native.dll; do
+    for exe in B5-Space-Combat-Sim.exe B5-Space-Combat-Sim.console.exe scs_native.dll; do
         [[ -f "${outdir}/release/${exe}" ]] || die "the zip has no ${exe}"
     done
 }
@@ -179,7 +179,7 @@ check_user_dir() {
 # and a Proton or Godot change that cures it should show here.
 wrapper_note() {
     local outdir="$1" log="${1}/console_wrapper.log" code=0
-    write_launcher "${outdir}/proton_console.sh" "${outdir}/release/space-combat-sim.console.exe"
+    write_launcher "${outdir}/proton_console.sh" "${outdir}/release/B5-Space-Combat-Sim.console.exe"
     "${ROOT}/scripts/godot_lock.sh" read -- timeout 60 "${outdir}/proton_console.sh" --headless -- --console-strict \
         "--console-exec=wait 10; quit" > "${log}" 2>&1 || code=$?
     local printed="no output"
@@ -210,7 +210,7 @@ main() {
     (( keep )) || rm -rf "${PREFIX}"
     mkdir -p "${PREFIX}"
     fetch_release "${run}" "${outdir}"
-    write_launcher "${outdir}/proton_launcher.sh" "${outdir}/release/space-combat-sim.exe"
+    write_launcher "${outdir}/proton_launcher.sh" "${outdir}/release/B5-Space-Combat-Sim.exe"
     trap kill_prefix EXIT
     {
         echo "== Windows release under ${PROTON_NAME}, CI run ${run} ($(date -Is)) =="

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # An isolated Godot project for one agent, so it can import, rebuild or swap assets (for a before/after comparison) without
 # touching the shared tree or waiting for the Godot write lock. Code, tests and data are symlinks to the repo (edit them as usual);
-# .godot/ (the import cache) and assets/generated/ are private copies, made with reflinks so they cost almost nothing on btrfs.
+# .godot/ (the import cache) and assets/generated/ are private copies, made with reflinks (btrfs) or APFS clones (macOS) so they cost almost nothing.
 #
 # --staged is for checking a commit before making it: the sources are real files from the git index (HEAD plus staged changes),
 # so other agents' uncommitted work in the shared checkout cannot make a test pass here that fails in CI.
@@ -19,6 +19,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MARK=".scratch_project"
 source "${ROOT}/scripts/native_lib_name.sh"
 LIBNAME="$(native_lib_name)"
+export -f scs_clone_tree is_macos  # the `bash -c` copy steps below use them
 
 usage() {
     echo "usage: scripts/scratch_project.sh <name|dir> [--staged [--build-native]] [--assets-from <dir>] | --clean <name|dir>" >&2
@@ -70,18 +71,20 @@ if (( staged == 1 )); then
     touch "${dir}/${MARK}" "${dir}/reports/.gdignore"
     # .tools holds the Godot binary (gitignored); share it. Cargo gets its own target below, never the shared one.
     [[ ! -d "${ROOT}/.tools" ]] || ln -s "${ROOT}/.tools" "${dir}/.tools"
+    # The project's .venv (gitignored) too, so the copy's Python tests run with the checkout's NumPy, as find_python picks it there.
+    [[ ! -d "${ROOT}/.venv" ]] || ln -s "${ROOT}/.venv" "${dir}/.venv"
     "${ROOT}/scripts/godot_lock.sh" read -- bash -c '
         set -e
-        if [[ -d "$1/.godot" ]]; then cp -a --reflink=auto "$1/.godot" "$3/.godot"; fi
+        if [[ -d "$1/.godot" ]]; then scs_clone_tree "$1/.godot" "$3/.godot"; fi
         rm -rf "$3/assets/generated"
-        cp -a --reflink=auto "$2" "$3/assets/generated"
-        if [[ "$4" == 0 ]]; then cp -a --reflink=auto "$1/bin/$5" "$3/bin/$5"; fi
+        scs_clone_tree "$2" "$3/assets/generated"
+        if [[ "$4" == 0 ]]; then scs_clone_tree "$1/bin/$5" "$3/bin/$5"; fi
     ' _ "${ROOT}" "${assets_from}" "${dir}" "${build_native}" "${LIBNAME}"
 
     native_staged="$(git -C "${ROOT}" diff --cached --name-only HEAD -- native bin/scs_native.gdextension | head -5)"
     if (( build_native == 1 )); then
         echo "scratch_project.sh: building the native library from the staged sources (own cargo target)..."
-        if [[ -d "${ROOT}/.tools/native-target" ]]; then cp -a --reflink=auto "${ROOT}/.tools/native-target" "${dir}/.native-target"; fi
+        if [[ -d "${ROOT}/.tools/native-target" ]]; then scs_clone_tree "${ROOT}/.tools/native-target" "${dir}/.native-target"; fi
         # build_native.sh resolves its root from its own location, which is the staged copy here.
         CARGO_TARGET_DIR="${dir}/.native-target" "${dir}/scripts/build_native.sh"
     elif [[ -n "${native_staged}" ]]; then
@@ -108,7 +111,7 @@ fi
 mkdir -p "${dir}/assets" "${dir}/reports"
 touch "${dir}/${MARK}" "${dir}/reports/.gdignore"
 
-# Everything at the top level is shared except the cache, the generated assets and reports; dot entries stay behind.
+# Everything at the top level is shared except the cache, the generated assets and reports; dot entries stay behind, but for .venv.
 shopt -s dotglob nullglob
 for entry in "${ROOT}"/*; do
     name="$(basename "${entry}")"
@@ -122,12 +125,13 @@ for entry in "${ROOT}"/assets/*; do
     [[ "${name}" == "generated" ]] || ln -s "${entry}" "${dir}/assets/${name}"
 done
 shopt -u dotglob nullglob
+[[ ! -d "${ROOT}/.venv" ]] || ln -s "${ROOT}/.venv" "${dir}/.venv"
 
 # The copies read .godot/ and assets/generated/, so they wait out a running import or asset build (a shared Godot lock).
 "${ROOT}/scripts/godot_lock.sh" read -- bash -c '
     set -e
-    if [[ -d "$1/.godot" ]]; then cp -a --reflink=auto "$1/.godot" "$3/.godot"; fi
-    cp -a --reflink=auto "$2" "$3/assets/generated"
+    if [[ -d "$1/.godot" ]]; then scs_clone_tree "$1/.godot" "$3/.godot"; fi
+    scs_clone_tree "$2" "$3/assets/generated"
 ' _ "${ROOT}" "${assets_from}" "${dir}"
 
 echo "scratch_project.sh: ${dir}"

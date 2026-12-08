@@ -92,7 +92,10 @@ were measured into a committed table is credited under "Reference-derived data" 
 | Component | Version | Licence | Role |
 |---|---|---|---|
 | Godot Engine | 4.7.2-stable | MIT | Engine (installed locally by `scripts/setup_godot.sh`, never committed) |
-| Godot export templates (Linux x86_64 release and debug only) | 4.7.2-stable | MIT | Release-build measurements only (installed locally by the opt-in `scripts/setup_export_templates.sh`, SHA-512 checked, never committed or shipped) |
+| Godot export templates (Linux x86_64 release and debug; on Windows the x86_64 release and debug `.exe` and their `_console.exe` wrappers, M9-T02) | 4.7.2-stable | MIT | Release builds: an export is the template plus the project's pack (installed locally by `scripts/setup_export_templates.sh`, one `.tpz` and one SHA-512 for both OSes, never committed) |
+| Godot editor for Windows (`Godot_v4.7.2-stable_win64.exe`, its console wrapper) | 4.7.2-stable | MIT | Engine on Windows (installed locally by `scripts/setup_godot.sh`, SHA-256 checked, never committed or shipped) |
+| appimagetool (M9-T18) | 1.9.1 (`appimagetool-x86_64.AppImage`, SHA-256 `ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0`) | MIT | Build tool: packs the Linux AppImage (`scripts/build_appimage.sh`); downloaded and checked by `scripts/setup_appimagetool.sh` into `.tools/appimage/`, never committed or shipped. https://github.com/AppImage/appimagetool |
+| AppImage type-2 runtime (M9-T18) | 20251108 (`runtime-x86_64`, SHA-256 `2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d`) | MIT (with the static squashfuse and libfuse3 it links under their own licences: LGPL-2.1 and BSD-2-Clause) | The few hundred KB at the head of the AppImage that mounts it through FUSE with no `libfuse2` needed (D9.8); a downloaded file, embedded into each AppImage by `appimagetool --runtime-file`. https://github.com/AppImage/type2-runtime |
 | Jolt Physics | bundled in Godot 4.7 | MIT | 3D physics backend |
 | SDL3 | bundled in Godot 4.7 | Zlib | Gamepad input backend |
 | Python | 3.11+ | PSF-2.0 | Asset generators in `tools/` |
@@ -102,7 +105,7 @@ were measured into a committed table is credited under "Reference-derived data" 
 ## Built from source, not vendored (`native/`, M4-T05)
 
 Cargo downloads these crates from crates.io at the exact versions in `native/Cargo.lock` and builds them into
-`bin/libscs_native.so` (`scripts/build_native.sh`; never committed). "Linked" crates end up in the library; "build" crates only
+`bin/libscs_native.so`, or `bin/scs_native.dll` on Windows (`scripts/build_native.sh`; never committed). "Linked" crates end up in the library; "build" crates only
 run while it compiles (procedural macros, code generation, build scripts).
 
 | Component | Version | Licence | Role |
@@ -113,6 +116,7 @@ run while it compiles (procedural macros, code generation, build scripts).
 | glam | 0.32.1 | MIT OR Apache-2.0 | Linked: vector maths inside gdext |
 | libc | 0.2.191 | MIT OR Apache-2.0 | Linked: C types for the FFI |
 | Rust toolchain and standard library | 1.99.1 (`native/rust-toolchain.toml`) | MIT OR Apache-2.0 | Compiler (the user's own rustup); std is linked into the library |
+| Microsoft Visual C++ build tools (Windows only) | the runner's or the developer's own install | Microsoft's terms for the build tools | Build: compiler and linker for the Windows DLL (`x86_64-pc-windows-msvc`); the C runtime is linked statically (`+crt-static`, `native/.cargo/config.toml`), so players need no redistributable |
 | proc-macro2, quote | 1.0.107, 1.0.47 | MIT OR Apache-2.0 | Build: procedural macro support |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | Build: identifier tables for proc-macro2 |
 | venial | 0.6.1 | MIT | Build: parses Rust items for gdext's macros |

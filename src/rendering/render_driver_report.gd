@@ -16,6 +16,8 @@ static func setting_key(os_name: String) -> String:
 			return "rendering/rendering_device/driver.windows"
 		"Linux", "FreeBSD", "NetBSD", "OpenBSD", "BSD":
 			return "rendering/rendering_device/driver.linuxbsd"
+		"macOS":
+			return "rendering/rendering_device/driver.macos"
 	return ""
 
 

@@ -1,0 +1,130 @@
+# Sentri (`centauri_sentri`, M10-T38)
+
+The Centauri Sentri medium fighter (Q102: on par with the Starfury, nimbler). `tools/procgen/assets/centauri_sentri.py` places
+parts from `parts/sentri.py` (and the Frazi's `fitted_box`, `hex_loft`, `chamfered_box`, `retro_port`) in the Sentri's paint on
+the Centauri texture pack (`styles/centauri_sentri.py`), the surface drawn by `layouts.sentri()`. Outputs: `centauri_sentri.glb`,
+its four maps and their `_low` set, the OBJ, five chunks, `hardpoints.json`, `manifest.json`. Game side:
+`assets/ships/centauri_sentri.tres`, `assets/weapons/sentri_gun.tres`, `assets/ai/centauri_fighter.tres`, the catalogue entry
+`centauri_sentri` (faction `centauri`, role fighter, finalized, pooled, look sheet `pool`), parked in `ship_showcase`'s row 5
+behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenarios place it.
+
+- **Reference.** `references/Centari_Sentri_Fighter.stl` at 22.25 m, mapping `--right=+y --up=+z --aft=+x`, the bow at the
+  horns' tips. The authored frame is the reference's ship frame: the horns' tips at z = 0, +z aft, x and y on its box centre;
+  `manifest.centroid_offset` is (0, 0.47, 13.46).
+- **Shape.** A crescent 36.04 m across, 22.25 m long, 9.45 m tall: a slab bent into an arc across the span (2.1 m thick and
+  3.3 m up at the root, thinning to 0.1 m and drooping to -4.7 m at the horns), flat fore and aft, cut to the crescent's
+  outline, built as sections across the span (`SpanStation`: leading and trailing edge, belly and top, measured off the STL every
+  0.5 to 1 m). Each section's edges are thinned as the reference's are: a 0.15 m lip under a face sloping up to the top 0.6 to
+  1.1 m behind the leading edge, the belly sloping up to a 0.08 m trailing edge over its last 0.6 to 1.2 m; inboard of x = 4 the
+  root ends square in the rear bay. On the root the pod fuselage (a six-sided loft 4 m across, its canopy the roof of the nose,
+  tapering to a point at the stern), a strut under its nose; a gun barrel each side at x = 7.1 (its muzzle 4 m ahead of the
+  leading edge, a flash suppressor's bulb, the breech in the wing) under an oval fairing on the crescent's top; four engine bells
+  in the rear bay (x = 1.05 and 2.96), a retro port ahead of each in the leading edge's face; under the root a belly tray on two
+  slanted walls, the gap between them and the crescent open from ahead, as on the reference; each barrel's muzzle bored (below). 5 018 triangles.
+- **Fidelity (the 90 % rule).** Top 0.987, side 0.965, front 0.962; length 1.000, width 1.000, height 0.999 of the model's
+  (`.venv/bin/python3 -I tools/refview/compare.py references/Centari_Sentri_Fighter.stl centauri_sentri --length 22.25 --right=+y
+  --up=+z --aft=+x`; overlays in `references/screenshots/M10-T38 Sentri/compare/`). The thin crescent's front view needed the
+  sections' top and belly at their extremes over the chord, not their medians, and the belly tray's walls as wedges. Fighters
+  need no per-part sections.
+- **Hardpoints.** `muzzles` `left` and `right` at the barrels' tips along -Z, 14.2 m apart (they take turns). **Each barrel is
+  bored** (2026-11-30): the slim tip's face is chamfered (0.03 m) round a round bore 0.11 m across (about 40 % of the tip's
+  0.28 m) and 0.30 m deep, a dark barrel (`bore`) whose floor glows faintly (`gun_glow`, the throats' pink-white at 0.8); the
+  muzzle sits at the bore's mouth, where it was. A `weapons` mount
+  `guns` (kind `gun`, weapon `sentri_gun`, both muzzles), checked against `loadouts.json` by `core/loadout.problems`; four
+  `pods` `lo`, `li`, `ri`, `ro`, each a bell's exit for the main and a retro port in the leading edge's face; twelve cosmetic
+  `rcs` ports (up, down and outboard at the nose, up and down near each horn's tip, outboard at the rear bay's corners) whose
+  pilot tags cover every turn; `nav_lights` red and green just past the horns' tips, white on the pod's back, a lamp over it, the
+  cabin glow at the eye; `cockpit_camera` under the canopy; the centre of mass trimmed onto the bells' line.
+- **Collision.** 32 primitives named by part: the deck's root and its two outer strips, three boxes along each inner wing and
+  five along each horn, the pod's nose, middle and tail, the fairings, the tray, the walls, the strut, the engine bells, the
+  barrels as capsules. The crescent's boxes are tilted to its droop across the span but square fore and aft: turned to the
+  sweep as well, a box stands far taller than the slab from ahead (the first build's covered 175 m2 seen from ahead against the
+  hull's 71 m2; these cover 79). They hold every surface sample within 0.15 m and leave the crescent's hollow ahead of the root,
+  the space ahead of the horns and behind the trailing edge free.
+- **Chunks.** `hull` (the deck, the pod, the engines, the tray), `wing_l`, `wing_r` (an inner wing with its gun and fairing),
+  `horn_l`, `horn_r`, each with its textured mesh cut from the hull's and its `joint` at the section where it leaves its
+  neighbour (x = +-4.5 and +-11), the hull on the centre of mass. The `ShipSpec`'s `damage_layout` is `delta`.
+- **Look** (Q102; judging it is (H)). Dark purple-maroon plating (#4E2242) on the Centauri pack's glossy, clean finish (the
+  subtle seams after Q69, plates sized for a 22 m hull, in strips across the crescent); twelve ribs a side fanning out across the
+  crescent from the centre of its leading edge's arc, top and belly, standing proud in the plating but unpainted (Q113, 2026-11-30:
+  the gold stripes across the faces went, neither the show nor the fan renders have them); the leading edge's face a row of dark
+  bays framed in gold-bronze (#A67C3A), the ribs its posts, the reference's box frames; dark glass, dark metal bells with the Centauri
+  drives' pink-white throats, soot behind the bells and round the retro ports. No livery.
+- **Budget (Q38, a fighter).** 5 018 triangles of 40 000. One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The
+  low set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar, `forward_plus`, the
+  look scene with and without the ship): 30 MB with the high set on the Radeon R9 200 (Tahiti, RADV); 29 MB high and 7 MB low on
+  llvmpipe.
+- **Mass and inertia from the hull** (as the Frazi's). The hull's area (1 164 m2) at the Starfury's areal density gives
+  96.7 t (96.6 t before the gun bores' walls), twice the Starfury's 48 t: the crescent is 36 m across and up to 2 m thick. The
+  inertia is that mass spread evenly over the visible skin: (2 474 600, 9 831 400, 8 636 300) kg m2; the thrusts and torques were
+  rescaled with the bores so every flight figure stays the same share of the Starfury's. The `ShipSpec` carries both; thrust and torques are set from them,
+  so it flies to its accelerations, not its weight.
+- **Flight next to the Starfury's and the Frazi's** (Q102: near the Starfury's acceleration and turn rates, nimbler, retros 50 to
+  60 % of main):
+
+  | | Sentri | Starfury | Frazi |
+  |---|---|---|---|
+  | mass | 96.7 t | 48 t | 25.8 t |
+  | main thrust | 4 x 725.3 kN: 30 m/s2 (100 %) | 4 x 360 kN: 30 m/s2 | 2 x 348.3 kN: 27.0 m/s2 (90 %) |
+  | retro thrust | 4 x 398.9 kN: 16.5 m/s2 (55 % of main) | 30 m/s2 (100 %) | 14.9 m/s2 (55 % of main) |
+  | lateral RCS | 1 450.5 kN: 15 m/s2 | 720 kN: 15 m/s2 | 348.3 kN: 13.5 m/s2 |
+  | turn-in (pitch, yaw, roll) | 1.80, 1.80, 3.61 rad/s2 (115 %) | 1.57, 1.57, 3.14 rad/s2 | 1.33, 1.33, 2.67 rad/s2 (85 %) |
+  | top rates | 66, 66, 99 deg/s (110 %) | 60, 60, 90 deg/s | 54, 54, 81 deg/s |
+  | fuel | 58 t (ten minutes of mains) | 28.8 t | 13.9 t |
+  | hull | 430 (Q102; T03's 240) | 300 | 320 |
+  | gun | 8 a bolt, two barrels taking turns every 0.125 s (64/s for a burst), 32/s sustained | 10 every 0.125 s (80/s), about 36/s sustained | 12 every 0.15 s (80/s), 40/s sustained |
+
+- **The gun.** `sentri_gun` keeps T03's numbers (8 every 0.25 s a barrel): its row now says `barrels: 2` and names its `.tres`.
+  The two barrels take turns, a bolt every 0.125 s, and the capacitor (200, 8 a bolt, 32 a second) holds the sustained rate to
+  8 per 0.25 s. Orange-red bolts (`fighter_bolt_sentri.tres`, maintainer 2026-11-30), 1 000 m/s, converging at 1 000 m: the barrels are 14.2 m
+  apart, so at the Frazi's 600 m the bolts crossed early in the pilots' 500 to 1 800 m gun runs (1 000 m lands 19 % more hits
+  than 600 m in the fit's fights; 1 400 m about the same as 1 000).
+- **Pilot.** `centauri_fighter`: the allied Starfury pilot's skill (0.7), aim, aggression (0.5) and retreat line (25 %), a little
+  readier to evade (1.0 against 0.9), on the Starfury's tactics.
+- **The hull** (Q102, 2026-11-29). At T03's 240 the Starfuries won every fight: the crescent is a big target (in six-a-side
+  fights the Starfuries land 775 hits on Sentris where they landed 578 on Frazis) and a Sentri died to 24 Starfury bolts where a
+  Starfury takes 38 of its; tightening the crescent's collision (175 to 79 m2 seen from ahead) and the guns' convergence (600 to
+  1 000 m) did not change that. The maintainer raised the hull for parity, the gun and the mass kept; the value is tuned on the
+  fit seeds 101 to 106 (six Sentris against six allied Starfuries 1.8 km apart, both on their own pilots, 60 s at 20 km from the
+  player in `TierWorld`, full fidelity):
+
+  | hull | Sentris win | Sentri hits | Starfury hits | hull loss (Sentri, Starfury) |
+  |---|---|---|---|---|
+  | 240 | 0 of 6 | 455 | 775 | 0.90, 0.34 |
+  | 330 | 1 of 6 | 530 | 843 | 0.71, 0.39 |
+  | 380 | 2 of 6 | 608 | 872 | 0.64, 0.45 |
+  | **430** | **3 of 6** | 608 | 811 | 0.52, 0.45 |
+  | 480 | 4 of 6 | 661 | 843 | 0.49, 0.49 |
+
+  430 splits the fit's fights evenly, as the Frazi's 320 does.
+- **The fight.** `tests/integration/test_centauri_sentri_fight.gd` (a slow file): four Sentris against four allied Starfuries,
+  4 km apart, both engaging at will, seven sim minutes headless with the low-attention tier off (as the Frazi's, for the tier's
+  tick-counted rates). At 430: seed 1, two Sentris lost (244 and 250 s), the Sentris 1 550 hull lost to the Starfuries' 440;
+  seed 2, the Starfuries win (all four Sentris lost by 229 s, two Starfuries with them); seed 3, a Starfury lost at 117 s and the
+  Sentris ahead at the end (550 lost against 764). Close, as Starfury against Starfury is.
+- **The tier's term** (`tier_hit_scale` 2.3, the Starfury's own, refitted at the 430 hull as the Frazi's at `Engine.time_scale`
+  1, on the same fit fights; full fidelity: the Sentris win 3 of 6 with 43 % of the hits). Tier, by the Sentri's term:
+
+  | term | Sentris win | Sentri hits | Starfury hits | hull loss (Sentri, Starfury) |
+  |---|---|---|---|---|
+  | 1.3 | 1 of 6 | 264 | 353 | 0.23, 0.20 |
+  | 1.8 | 1 of 6 | 286 | 369 | 0.24, 0.21 |
+  | 2.3 | 3 of 6 | 352 | 324 | 0.21, 0.26 |
+  | 2.8 | 4 of 6 | 351 | 361 | 0.23, 0.26 |
+
+  2.3 is the only term that keeps full fidelity's win share (1.8 and below lose two seeds, 2.8 tips one); the Sentris' hit share
+  there (52 %) runs above full fidelity's 43 %. As in the Frazi's fit, both sides land about half their full-fidelity hits in
+  this small fight, a tier matter, not the Sentri's. (At the 240 hull the term fitted 1.8.)
+- **Tests.** `tools/procgen/tests/test_centauri_sentri.py` (18: files, the low set's sizes, budget, the look's paint and gold lattice with no gold on the faces,
+  dimensions, the 90 % compare where the model is present, the crescent's droop, frames, exact x symmetry, chunks and joints,
+  engines, guns and the loadout, RCS terms, eye and lights, mass and inertia, collision coverage and what it leaves free,
+  determinism by SHA-256); `tests/unit/test_centauri_sentri.gd` (catalogue, combat numbers against T03, the bolts' colour, the
+  tier term, flight against the Starfury, mass and inertia against the hardpoints, the thruster layout and chunks); the pilot in
+  `tests/unit/test_ai_profile.gd`; the fight.
+- **Sheets.** `references/screenshots/M10-T38 Sentri/look_sheet.png` (three quarters at 25, 50 and 150 m lit, 50 m from behind
+  the ship, top, front, side, below, the low set at 25 m). The desktop was not drawing when it was taken (a window there ran at
+  one frame a second and every shot repeated the first), so the shots are llvmpipe in a nested X server: geometry and paint, not
+  the GPU's shading. Judging the look is (H), on the GPU.
+- **Known limits.** The reference's leading edge is an open box frame (bays you can see into) and its rear bay is open round
+  the engines; both are built solid, the bays painted. The gun mounts' arcs, the bay's frames and the small fittings in the
+  leading edge are left out. The caps where the deck, the inner wings and the horns meet still take atlas space.

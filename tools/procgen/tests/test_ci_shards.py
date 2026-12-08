@@ -64,6 +64,26 @@ class PythonShardTests(unittest.TestCase):
     def test_the_check_passes_on_the_real_folder(self) -> None:
         self.assertEqual(self.shards.main(["check"]), 0)
 
+    def test_modules_with_a_shard_count_covers_every_module_once(self) -> None:
+        # run_tests.sh --jobs N asks for its own N, not the CI's SHARDS.
+        for count in (1, 3, self.shards.SHARDS + 2):
+            printed: list[str] = []
+            for shard in range(1, count + 1):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(self.shards.main(["modules", str(shard), str(count)]), 0)
+                printed += out.getvalue().split()
+            self.assertEqual(sorted(m.removeprefix(self.shards.PACKAGE + ".") for m in printed), self.modules)
+        self.assertEqual(self.shards.main(["modules", "4", "3"]), 2)
+        self.assertEqual(self.shards.main(["check", "0"]), 2)
+
+    def test_modules_without_a_count_is_the_ci_split(self) -> None:
+        buckets = self.shards.assign(self.modules, self.shards.SHARDS)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.shards.main(["modules", "2"]), 0)
+        self.assertEqual(out.getvalue().split(), [f"{self.shards.PACKAGE}.{m}" for m in buckets[1]])
+
     def test_the_workflow_runs_the_shards(self) -> None:
         text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("scripts/python_shards.py modules", text)
@@ -167,6 +187,30 @@ class GutShardTests(unittest.TestCase):
         self.assertIn("strategy.job-total", text)
         script = (ROOT / "scripts" / "run_tests.sh").read_text(encoding="utf-8")
         self.assertIn("scripts/gut_shards.py files", script)
+
+    def test_run_tests_jobs_splits_both_suites_with_the_planners(self) -> None:
+        # --jobs N (M9-T32) must reuse these splits, so a file it runs is a file CI runs.
+        script = (ROOT / "scripts" / "run_tests.sh").read_text(encoding="utf-8")
+        self.assertIn('scripts/gut_shards.py files "${k}" "${job_count}" --no-wall-clock', script)
+        self.assertIn("scripts/gut_shards.py wall-clock", script)
+        self.assertIn('scripts/python_shards.py modules "${k}" "${job_count}"', script)
+
+    def test_the_wall_clock_files_and_the_parallel_shards_cover_every_file_once(self) -> None:
+        quiet = self.shards.wall_clock(self.files)
+        self.assertIn("res://tests/integration/test_rebase_in_play.gd", quiet)
+        self.assertIn("res://tests/integration/test_bench.gd", quiet)
+        for count in (2, 3):
+            printed: list[str] = []
+            for shard in range(1, count + 1):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(self.shards.main(["files", str(shard), str(count), "--no-wall-clock"]), 0)
+                printed += [f for f in out.getvalue().strip().split(",") if f]
+            self.assertEqual(sorted(printed + quiet), self.files)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.shards.main(["wall-clock"]), 0)
+        self.assertEqual(out.getvalue().strip().split(","), quiet)
 
 
 if __name__ == "__main__":

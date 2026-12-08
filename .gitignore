@@ -15,8 +15,9 @@ mono_crash.*.json
 # --- Project-specific ---
 # Local engine binary installed by scripts/setup_godot.sh; also cargo's build files for native/ (.tools/native-target)
 .tools/
-# The native library scripts/build_native.sh builds (.so on Linux, .dll and its .pdb on Windows), and cargo's build files if it runs in native/ without the script
+# The native library scripts/build_native.sh builds (.so on Linux, .dylib on macOS, .dll and its .pdb on Windows), and cargo's build files if it runs in native/ without the script
 /bin/*.so
+/bin/*.dylib
 /bin/*.dll
 /bin/*.pdb
 /native/target/

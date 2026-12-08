@@ -234,6 +234,15 @@ func test_play_offers_every_scenario_file() -> void:
 	assert_string_contains(registry.help(&"play")[0], "free_flight")
 
 
+func test_play_takes_the_hull_free_flight_flies() -> void:
+	var refused: ConsoleResult = _run("play free_flight 4 no_such_hull")
+	assert_false(refused.ok, "only a hull the ship list offers")
+	var result: ConsoleResult = _run("play free_flight 4 narn_frazi")
+	assert_true(result.ok, result.text())
+	assert_eq(registry.read("game.request")["value"], "free_flight (free_flight), encounters off, seed 4, ship narn_frazi")
+	await wait_until(func() -> bool: return _in_space_with(STAND_IN_MAIN), 10.0)
+
+
 func test_removing_game_removes_its_console_entries() -> void:
 	assert_true(registry.has_command(&"menu"))
 	assert_true(registry.has_command(&"play"))

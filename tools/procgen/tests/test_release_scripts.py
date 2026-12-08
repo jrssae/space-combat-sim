@@ -1,5 +1,6 @@
-"""The release scripts behind .github/workflows/release.yml (M9-T17): the tag check, the Linux tarball's layout, the checksums
-with GitHub's size limit and the glibc floor. They are Linux scripts, so the tests run on Linux only."""
+"""The release scripts behind .github/workflows/release.yml (M9-T17, T18): the tag check, the Linux tarball's layout, the
+AppImage, the checksums with GitHub's size limit and the glibc floor. They are Linux scripts, so the tests run on Linux only.
+The macOS release (M9-T28): its preset and signing script's refusals; signing itself needs the maintainer's keychain."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-EXE = "space-combat-sim.x86_64"
+EXE = "B5-Space-Combat-Sim.x86_64"
 LIB = "libscs_native.so"
 
 
@@ -70,7 +71,7 @@ class TagCheckTests(ReleaseScriptTest):
 
 
 class TarballTests(ReleaseScriptTest):
-    NAME = "space-combat-sim-1.2.3-linux-x86_64"
+    NAME = "B5-Space-Combat-Sim-1.2.3-linux-x86_64"
 
     def export(self, *names: str) -> Path:
         folder = self.tmp / "export"
@@ -87,7 +88,7 @@ class TarballTests(ReleaseScriptTest):
         self.assertEqual(result.returncode, 0, result.stderr)
         with tarfile.open(self.tmp / "out" / f"{self.NAME}.tar.gz") as tar:
             members = {m.name: m for m in tar.getmembers()}
-        self.assertEqual(sorted(members), [self.NAME, f"{self.NAME}/{LIB}", f"{self.NAME}/{EXE}"])
+        self.assertEqual(sorted(members), sorted([self.NAME, f"{self.NAME}/{LIB}", f"{self.NAME}/{EXE}"]))
         self.assertTrue(members[f"{self.NAME}/{EXE}"].mode & 0o111, "the game stays executable")
         self.assertEqual({(m.uid, m.gid) for m in members.values()}, {(0, 0)})
 
@@ -153,6 +154,65 @@ class GlibcFloorTests(ReleaseScriptTest):
         self.assertEqual(run("check_glibc_floor.sh", "99.0", other).returncode, 1)
 
 
+class AppImageTests(ReleaseScriptTest):
+    """build_appimage.sh (M9-T18): the packing itself needs the pinned appimagetool under .tools/appimage/ (setup_appimagetool.sh
+    downloads it), so those tests skip where it is not installed; the failure paths and the pins need nothing."""
+
+    TOOLS = sorted((ROOT / ".tools" / "appimage").glob("appimagetool-*/squashfs-root/AppRun"))
+    ICON = ROOT / "assets" / "generated" / "app_icon" / "icon.png"
+
+    def build(self, export: Path) -> subprocess.CompletedProcess:
+        return run("build_appimage.sh", export, self.tmp / "out", self.project("1.2.3"))
+
+    def export(self, *names: str) -> Path:
+        folder = self.tmp / "export"
+        folder.mkdir(exist_ok=True)
+        for name in names:
+            (folder / name).write_bytes(name.encode())
+        return folder
+
+    def test_a_missing_executable_fails_without_an_appimage(self) -> None:
+        result = self.build(self.export(LIB))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(EXE, result.stderr)
+        self.assertFalse(list((self.tmp / "out").glob("*.AppImage")) if (self.tmp / "out").exists() else [])
+
+    def test_the_pinned_versions_and_hashes_are_recorded_in_third_party(self) -> None:
+        script = (ROOT / "scripts" / "setup_appimagetool.sh").read_text(encoding="utf-8")
+        docs = (ROOT / "docs" / "third-party.md").read_text(encoding="utf-8")
+        for name in ("TOOL_VERSION", "TOOL_SHA256", "RUNTIME_VERSION", "RUNTIME_SHA256"):
+            value = script.split(f'{name}="', 1)[1].split('"', 1)[0]
+            self.assertIn(value, docs, f"{name} {value} is pinned in the script but not in docs/third-party.md")
+
+    @unittest.skipUnless(TOOLS and ICON.is_file() and shutil.which("file"), "needs the installed appimagetool and the icon")
+    def test_the_appimage_holds_the_game_its_library_and_no_other_library(self) -> None:
+        result = self.build(self.export(EXE, LIB))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        image = self.tmp / "out" / "B5-Space-Combat-Sim-1.2.3-x86_64.AppImage"
+        self.assertTrue(os.access(image, os.X_OK))
+        self.assertEqual(os.listdir(self.tmp / "out"), [image.name])
+        # --appimage-extract needs no FUSE, so the check runs anywhere.
+        subprocess.run([image, "--appimage-extract"], cwd=self.tmp, check=True, capture_output=True)
+        root = self.tmp / "squashfs-root"
+        files = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file() or p.is_symlink())
+        self.assertEqual(
+            files,
+            sorted([
+                ".DirIcon",
+                "AppRun",
+                "space-combat-sim.desktop",
+                "space-combat-sim.png",
+                f"usr/bin/{LIB}",
+                f"usr/bin/{EXE}",
+                "usr/share/icons/hicolor/256x256/apps/space-combat-sim.png",
+            ]),
+        )
+        desktop = (root / "space-combat-sim.desktop").read_text(encoding="utf-8")
+        self.assertIn("Exec=" + EXE, desktop)
+        self.assertIn("\nName=B5 Space Combat Sim\n", desktop)
+        self.assertIn("X-AppImage-Version=1.2.3", (root / "space-combat-sim.desktop").read_text(encoding="utf-8"))
+
+
 class WorkflowTests(unittest.TestCase):
     """Text checks only: CI's Python has no YAML reader."""
 
@@ -168,7 +228,13 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotIn(other, triggers)
 
     def test_it_runs_the_release_scripts_and_only_drafts(self) -> None:
-        for script in ("check_release_tag.sh", "pack_linux_release.sh", "check_glibc_floor.sh", "release_checksums.sh"):
+        for script in (
+            "check_release_tag.sh",
+            "pack_linux_release.sh",
+            "build_appimage.sh",
+            "check_glibc_floor.sh",
+            "release_checksums.sh",
+        ):
             self.assertIn(f"scripts/{script}", self.text)
         self.assertIn("gh release create", self.text)
         self.assertIn("--draft", self.text)
@@ -180,6 +246,76 @@ class WorkflowTests(unittest.TestCase):
                 if "uses: ./" in line:
                     action = line.split("uses: ./", 1)[1].strip()
                     self.assertTrue((ROOT / action / "action.yml").is_file(), f"{name}: {action}")
+
+
+def preset(name: str) -> dict[str, str]:
+    """One export preset's keys and options from export_presets.cfg, as raw strings."""
+    sections: dict[str, dict[str, str]] = {}
+    current: dict[str, str] = {}
+    for line in (ROOT / "export_presets.cfg").read_text(encoding="utf-8").splitlines():
+        if line.startswith("["):
+            current = sections.setdefault(line.strip("[]").removesuffix(".options"), {})
+        elif "=" in line:
+            key, value = line.split("=", 1)
+            current[key] = value.strip('"')
+    for values in sections.values():
+        if values.get("name") == name:
+            return values
+    raise AssertionError(f"no preset {name}")
+
+
+class DisplayNameTests(unittest.TestCase):
+    """Q14 (M9-T30): the files and the Windows properties carry the display name; the settings folder keeps the project name."""
+
+    def test_the_project_name_stays_so_user_data_does_not_move(self) -> None:
+        text = (ROOT / "project.godot").read_text(encoding="utf-8")
+        self.assertIn('config/name="space-combat-sim"', text.splitlines())
+
+    def test_the_exports_are_named_for_the_display_name(self) -> None:
+        self.assertEqual(preset("Linux release")["export_path"], "build/release/B5-Space-Combat-Sim.x86_64")
+        windows = preset("Windows release")
+        self.assertEqual(windows["export_path"], "build/windows/B5-Space-Combat-Sim.exe")
+        self.assertEqual(windows["application/product_name"], "B5 Space Combat Sim")
+        self.assertTrue(windows["application/file_description"].startswith("B5 Space Combat Sim"))
+
+
+class MacPresetTests(unittest.TestCase):
+    def test_the_mac_preset_is_arm64_and_leaves_signing_to_the_script(self) -> None:
+        mac = preset("macOS release")
+        self.assertEqual(mac["platform"], "macOS")
+        self.assertEqual(mac["binary_format/architecture"], "arm64")
+        self.assertEqual(mac["codesign/codesign"], "0")
+        self.assertEqual(mac["notarization/notarization"], "0")
+        self.assertEqual(mac["export_path"], "build/macos/B5 Space Combat Sim.app")
+        self.assertEqual(mac["application/icon"], "res://assets/generated/app_icon/icon.png")
+
+    def test_it_shares_the_windows_filters_and_copyright(self) -> None:
+        mac, windows = preset("macOS release"), preset("Windows release")
+        for key in ("export_filter", "include_filter", "exclude_filter", "application/copyright", "script_export_mode"):
+            self.assertEqual(mac[key], windows[key], key)
+
+    def test_only_macos_imports_etc2_astc(self) -> None:
+        text = (ROOT / "project.godot").read_text(encoding="utf-8")
+        lines = [line for line in text.splitlines() if "import_etc2_astc" in line]
+        self.assertEqual(lines, ["textures/vram_compression/import_etc2_astc.macos=true"])
+
+
+@unittest.skipUnless(sys.platform == "darwin", "the signing script runs on macOS")
+class SignMacTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def test_it_needs_an_app_and_a_dmg_path(self) -> None:
+        self.assertEqual(run("sign_macos.sh").returncode, 2)
+        self.assertEqual(run("sign_macos.sh", self.tmp).returncode, 2)
+
+    def test_a_folder_that_is_no_app_bundle_fails_before_signing(self) -> None:
+        result = run("sign_macos.sh", self.tmp, self.tmp / "x.dmg")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not an app bundle", result.stderr)
+        self.assertFalse((self.tmp / "x.dmg").exists())
 
 
 if __name__ == "__main__":

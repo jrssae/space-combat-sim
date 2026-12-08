@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
-# Per-OS helpers shared by the scripts (sourced, never run; M9-T06): is this Git Bash on Windows, and which Python to use.
-# The one `uname -s` test lives here, so a script never repeats it.
+# Per-OS helpers shared by the scripts (sourced, never run; M9-T06): is this macOS or Git Bash on Windows, and which Python to use.
+# The one `uname -s` test lives here, so a script never repeats it. This file must stay bash 3.2 syntax: on macOS it is the first
+# thing a script runs, before it has moved to Homebrew's bash (scs_macos_env, last in this file).
+
+# is_macos: true on macOS (Darwin).
+is_macos() {
+    [[ "$(uname -s)" == Darwin ]]
+}
 
 # is_windows: true under Git Bash / MSYS2 / Cygwin.
 is_windows() {
@@ -62,4 +68,66 @@ godot_default_bin() {
     local root
     root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     if is_windows; then echo "${root}/.tools/godot/godot.exe"; else echo "${root}/.tools/godot/godot"; fi
+}
+
+# brew_prefix <formula>: where Homebrew keeps the formula's files, or nothing when it is not installed. Looks in the two usual
+# prefixes before asking `brew`, which takes a tenth of a second per call.
+brew_prefix() {
+    local dir
+    for dir in "/opt/homebrew/opt/$1" "/usr/local/opt/$1"; do
+        if [[ -d "${dir}" ]]; then echo "${dir}"; return 0; fi
+    done
+    if command -v brew > /dev/null 2>&1; then brew --prefix "$1" 2> /dev/null && return 0; fi
+    return 1
+}
+
+# scs_macos_env <script> <its arguments>...: stock macOS has bash 3.2 and BSD tools, but the scripts use bash 4+ and GNU options
+# (M9-T25, Q12). Moves a script to Homebrew's bash (re-executing it once), and puts Homebrew's GNU coreutils (cp, date, timeout,
+# stat, sha256sum, nproc, ...) first on PATH, so every script line reads the same as on Linux. Asks for `brew install bash
+# coreutils` when either is missing. No-op off macOS. Runs when this file is sourced, with the script's own $0 and arguments.
+scs_macos_env() {
+    is_macos || return 0
+    local script="$1" prefix coreutils bash_dir
+    shift
+    [[ -f "${script}" ]] || return 0  # sourced from `bash -c` or a terminal: there is no script to move or to refuse
+    prefix="$(brew_prefix bash || true)"
+    bash_dir="${prefix}/bin"
+    coreutils="$(brew_prefix coreutils || true)/libexec/gnubin"
+    if [[ -z "${prefix}" || ! -d "${coreutils}" || ! -x "${bash_dir}/bash" ]]; then
+        echo "${script}: on macOS the scripts need Homebrew's bash and GNU coreutils (macOS ships bash 3.2 and BSD tools). Run: brew install bash coreutils" >&2
+        exit 1
+    fi
+    if [[ -z "${SCS_MACOS_ENV:-}" ]]; then
+        export SCS_MACOS_ENV=1
+        # Homebrew's own bin goes last: it only has to supply what macOS lacks (the `flock` formula), never override a tool.
+        export PATH="${coreutils}:${bash_dir}:${PATH}:${prefix%/opt/bash}/bin"
+    fi
+    if [[ "${BASH_VERSINFO[0]}" -lt 4 ]]; then
+        exec "${bash_dir}/bash" "${script}" "$@"
+    fi
+}
+scs_macos_env "$0" "$@"
+
+# scs_clone_tree <src> <dst>: copies a directory tree keeping links and times. Linux: GNU cp with a reflink where the filesystem
+# has one; macOS: BSD cp -c, a clonefile copy on APFS that costs no space or time (the GNU cp here cannot clone).
+scs_clone_tree() {
+    if is_macos; then /bin/cp -cRp "$1" "$2"; else cp -a --reflink=auto "$1" "$2"; fi
+}
+
+# scs_load_average: the three load averages as "a b c" (Linux /proc/loadavg, else sysctl).
+scs_load_average() {
+    if [[ -r /proc/loadavg ]]; then
+        cut -d' ' -f1-3 /proc/loadavg
+    else
+        sysctl -n vm.loadavg 2> /dev/null | tr -d '{}' | awk '{print $1, $2, $3}'
+    fi
+}
+
+# scs_process_command <pid>: the command line of a process, empty when it does not exist (Linux /proc, else ps).
+scs_process_command() {
+    if [[ -r "/proc/$1/cmdline" ]]; then
+        tr '\0' ' ' < "/proc/$1/cmdline" 2> /dev/null
+    else
+        ps -p "$1" -o command= 2> /dev/null
+    fi
 }

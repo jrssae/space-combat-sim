@@ -3,11 +3,17 @@
 # any failure. Logs and the GUT JUnit XML land in reports/ (gitignored; CI uploads it).
 #   run_tests.sh --quick     a few minutes, every area touched, for iteration between changes. NOT a merge gate: it leaves
 #                            out the slow and balance files, the whole-asset Python builds, the Jolt behaviour fights and
-#                            ten of the twelve console smokes (the list is tests/quick_suite.txt).
+#                            all but two of the console smokes (the list is tests/quick_suite.txt).
 #   run_tests.sh --standard  (the default, and the merge gate) the Python tests, the native build and its Rust tests, the import,
 #                            the compile check, every GUT file with the slow ones and without the balance tests, and the smokes.
 #   run_tests.sh --balance   only the balance tests (tests/balance_suite.txt), the long fights judging how the game plays.
 #   run_tests.sh --full      standard plus the balance tests.
+#   --jobs N (standard and full; M9-T32) splits the GUT files over N processes (`GUT_SHARD=k/N`'s split) and the Python tests
+#                            over N more, all at once beside the console smokes, after the shared build, import and compile
+#                            check, then the GUT files that assert the wall clock alone (gut_shards.py wall-clock). Each process
+#                            logs to reports/jobs/<name>.log only; the run ends with a pass/fail and wall time per process.
+#                            Without it (N=1) the run is serial, as before. Needs N times the RAM of one headless Godot plus N
+#                            Python processes.
 # GUT_SHARD=k/n (CI, standard) runs only every n-th GUT script from the k-th, in path order, so n jobs share the GUT run; the
 # Rust tests and the console smoke runs then run in shard 1 only (and the Python tests too, unless PYTHON_TESTS=0: CI runs them
 # in a job of their own). Unset (the default) runs everything. GUT_SHARD_TIMEOUT (seconds, 2400 by default, CI's) is a shard's GUT
@@ -21,19 +27,32 @@
 set -euo pipefail
 
 usage() {
-    echo "usage: scripts/run_tests.sh [--quick | --standard | --balance | --full]   (default: --standard)" >&2
+    echo "usage: scripts/run_tests.sh [--quick | --standard | --balance | --full] [--jobs N]   (default: --standard, serial)" >&2
     exit 2
 }
 
-mode="standard"
-(( $# <= 1 )) || usage
-case "${1:---standard}" in
-    --quick) mode="quick" ;;
-    --standard) mode="standard" ;;
-    --balance) mode="balance" ;;
-    --full) mode="full" ;;
-    *) usage ;;
-esac
+mode=""
+job_count=1
+while (( $# > 0 )); do
+    case "$1" in
+        --quick | --standard | --balance | --full)
+            [[ -z "${mode}" ]] || usage
+            mode="${1#--}"
+            ;;
+        --jobs)
+            (( $# >= 2 )) && [[ "$2" =~ ^[1-9][0-9]*$ ]] || usage
+            job_count="$2"
+            shift
+            ;;
+        *) usage ;;
+    esac
+    shift
+done
+mode="${mode:-standard}"
+if (( job_count > 1 )) && [[ "${mode}" != "standard" && "${mode}" != "full" ]]; then
+    echo "run_tests.sh: --jobs is for --standard and --full only." >&2
+    usage
+fi
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib_tests.sh"
 cd "${ROOT}"
@@ -55,6 +74,92 @@ run_gut() {
 # test_paths <list file>: the res:// paths of a tests/*_suite.txt, comments and blank lines skipped, one per line.
 test_paths() {
     grep -vE '^\s*(#|$)' "$1" | tr -d '\r'
+}
+
+# start_job <name> <command...>: one process of --jobs in the background, its output only in reports/jobs/<name>.log; its exit
+# code and wall time go to reports/jobs/<name>.status for the summary.
+job_names=()
+start_job() {
+    local name="$1"
+    shift
+    (
+        job_started=${SECONDS}
+        job_status=0
+        "$@" > "${REPORTS}/jobs/${name}.log" 2>&1 || job_status=$?
+        strip_cr_file "${REPORTS}/jobs/${name}.log"
+        echo "${job_status} $(( SECONDS - job_started ))" > "${REPORTS}/jobs/${name}.status"
+    ) &
+    job_names+=("${name}")
+    echo "run_tests.sh: started ${name} (reports/jobs/${name}.log)."
+}
+
+# with_user_dir <dir> <command...>: gives a parallel GUT process a user:// of its own, so no two share the settings, the control
+# profiles or the career, and the smokes' check that only `save` writes settings.cfg sees only its own runs.
+with_user_dir() {
+    local dir="$1"
+    shift
+    mkdir -p "${dir}"
+    if is_windows; then
+        APPDATA="$(cygpath -w "${dir}")" "$@"
+    else
+        XDG_DATA_HOME="${dir}" "$@"
+    fi
+}
+
+# run_parallel: --jobs N after the shared build, import and compile check. N GUT shards, N Python shards and the console smokes
+# run at once, then the GUT files that assert the wall clock alone; returns 1 if any of them failed, naming it and its log.
+run_parallel() {
+    local py k picked name status secs
+    local failed=()
+    py="$(python_bin)"
+    mkdir -p "${REPORTS}/jobs"
+    touch "${REPORTS}/.gdignore"
+    echo "== Parallel jobs (--jobs ${job_count})"
+    for (( k = 1; k <= job_count; k++ )); do
+        picked="$("${py}" scripts/gut_shards.py files "${k}" "${job_count}" --no-wall-clock)" || fail "scripts/gut_shards.py failed for shard ${k} of ${job_count}."
+        picked="${picked//$'\r'/}"
+        [[ -n "${picked}" ]] || continue
+        start_job "gut_${k}" with_user_dir "${REPORTS}/jobs/user_gut_${k}" "${GODOT_READ[@]}" timeout "${gut_timeout}" "${GODOT}" \
+            --headless --path . -s addons/gut/gut_cmdln.gd "-gtest=${picked}" -gexit -gjunit_xml_file="reports/jobs/gut_${k}.xml"
+    done
+    if [[ "${PYTHON_TESTS:-1}" != "0" && -d tools/procgen/tests ]]; then
+        for (( k = 1; k <= job_count; k++ )); do
+            picked="$("${py}" scripts/python_shards.py modules "${k}" "${job_count}")" || fail "scripts/python_shards.py failed for shard ${k} of ${job_count}."
+            mapfile -t py_modules < <(tr -d '\r' <<< "${picked}")
+            [[ -n "${py_modules[*]}" ]] || continue
+            start_job "python_${k}" "${py}" -m unittest -v "${py_modules[@]}"
+        done
+    fi
+    start_job smokes run_smokes
+    wait
+    # The files that assert the machine's wall clock run alone, once the rest is done.
+    picked="$("${py}" scripts/gut_shards.py wall-clock)" || fail "scripts/gut_shards.py wall-clock failed."
+    picked="${picked//$'\r'/}"
+    if [[ -n "${picked}" ]]; then
+        start_job gut_clock with_user_dir "${REPORTS}/jobs/user_gut_clock" "${GODOT_READ[@]}" timeout "${gut_timeout}" "${GODOT}" \
+            --headless --path . -s addons/gut/gut_cmdln.gd "-gtest=${picked}" -gexit -gjunit_xml_file="reports/jobs/gut_clock.xml"
+        wait
+    fi
+
+    echo "== Parallel jobs: results (wall time per process)"
+    for name in "${job_names[@]}"; do
+        status="none"
+        secs="?"
+        if [[ -f "${REPORTS}/jobs/${name}.status" ]]; then
+            read -r status secs < "${REPORTS}/jobs/${name}.status"
+        fi
+        if [[ "${status}" == "0" ]]; then
+            printf '  %-10s passed %6s s\n' "${name}" "${secs}"
+        else
+            printf '  %-10s FAILED %6s s  exit %s, see reports/jobs/%s.log\n' "${name}" "${secs}" "${status}" "${name}"
+            failed+=("${name}")
+        fi
+    done
+    if (( ${#failed[@]} > 0 )); then
+        echo "run_tests.sh --${mode} --jobs ${job_count}: failed: ${failed[*]} (logs in reports/jobs/<name>.log), after $(( SECONDS - started )) s." >&2
+        return 1
+    fi
+    echo "run_tests.sh --${mode} --jobs ${job_count}: passed in $(( SECONDS - started )) s."
 }
 
 if [[ "${mode}" == "quick" ]]; then
@@ -139,10 +244,14 @@ started=${SECONDS}
 # reports/ must only describe this run (the quick tier's logs are its own).
 find "${REPORTS}" -maxdepth 1 -name '*.log' ! -name 'quick_*' ! -name 'balance_*' -delete
 rm -f "${REPORTS}/gut.xml"
+rm -rf "${REPORTS}/jobs"
 
 
 gut_select=(-gdir=res://tests -ginclude_subdirs)
 run_extras=1
+if (( job_count > 1 )) && [[ -n "${GUT_SHARD:-}" ]]; then
+    fail "--jobs splits the GUT files itself; leave GUT_SHARD unset."
+fi
 if [[ -n "${GUT_SHARD:-}" ]]; then
     [[ "${GUT_SHARD}" =~ ^([0-9]+)/([0-9]+)$ ]] || fail "GUT_SHARD must be k/n, got '${GUT_SHARD}'."
     shard="${BASH_REMATCH[1]}"
@@ -159,8 +268,8 @@ if [[ -n "${GUT_SHARD:-}" ]]; then
 fi
 
 if (( run_extras )); then
-    # CI runs the Python tests in a job of their own and sets PYTHON_TESTS=0 on the GUT shards.
-    if [[ "${PYTHON_TESTS:-1}" != "0" && -d tools/procgen/tests ]]; then
+    # CI runs the Python tests in a job of their own and sets PYTHON_TESTS=0 on the GUT shards; --jobs runs them beside GUT.
+    if (( job_count == 1 )) && [[ "${PYTHON_TESTS:-1}" != "0" && -d tools/procgen/tests ]]; then
         echo "== Python tests"
         "$(python_bin)" -m unittest discover -s tools/procgen/tests -t . -v
     fi
@@ -175,7 +284,6 @@ godot_import "${REPORTS}/import.log"
 
 compile_check "${REPORTS}/check_scripts.log"
 
-echo "== GUT"
 # The whole run takes about two hours on the maintainer's machine (M8-T17: 115 minutes of GUT), a CI shard about 20 minutes (six
 # shards). A shard's timeout (40 minutes) fires before CI's 60-minute job limit, so a hang ends with GUT's log and this script's
 # message, not a cancelled job.
@@ -188,20 +296,25 @@ elif [[ "${mode}" == "full" ]]; then
     gut_timeout=14400
 fi
 gut_status=0
-run_logged "${REPORTS}/gut.log" "${GODOT_READ[@]}" timeout "${gut_timeout}" "${GODOT}" --headless --path . -s addons/gut/gut_cmdln.gd \
-    "${gut_select[@]}" -gexit -gjunit_xml_file=reports/gut.xml \
-    || gut_status=$?
-if (( gut_status != 0 )); then
-    echo "run_tests.sh: GUT failed with exit code ${gut_status} (see reports/gut.log)." >&2
-fi
-if (( ! run_extras )); then
-    echo "run_tests.sh: the console smoke runs are in GUT shard 1."
-    exit "${gut_status}"
+if (( job_count == 1 )); then
+    echo "== GUT"
+    run_logged "${REPORTS}/gut.log" "${GODOT_READ[@]}" timeout "${gut_timeout}" "${GODOT}" --headless --path . -s addons/gut/gut_cmdln.gd \
+        "${gut_select[@]}" -gexit -gjunit_xml_file=reports/gut.xml \
+        || gut_status=$?
+    if (( gut_status != 0 )); then
+        echo "run_tests.sh: GUT failed with exit code ${gut_status} (see reports/gut.log)." >&2
+    fi
+    if (( ! run_extras )); then
+        echo "run_tests.sh: the console smoke runs are in GUT shard 1."
+        exit "${gut_status}"
+    fi
 fi
 
 # Debug console smoke runs (architecture §6.4, AC21): a live headless build driven by --console-exec must print the
 # expected [console] lines and exit with the requested code. console_host.tscn is an empty scene, so only the
 # console's own providers (settings, debug, time) exist. `set` must not touch user://settings.cfg (only `save` does).
+# Returns 1 when any smoke failed.
+run_smokes() {
 smoke_status=0
 
 echo "== Console smoke run: strict script that succeeds"
@@ -245,45 +358,8 @@ reject_text "${log}" "[console] > quit 0" || smoke_status=1
 echo "== Console smoke run: the real main scene"
 smoke_main_scene "${REPORTS}/console_main.log" || smoke_status=1
 
-echo "== Console smoke run: a rebase 900 km out comes straight back on the real main scene"
-# M3-T14 / AC21 (maintainer Q13): `rebase -900000 0 0` puts everything 900 km from the local origin; the automatic rebase
-# (5 km in main.tscn) brings the player back in the same tick, so the origin lands on the player, still at the launch point.
-log="${REPORTS}/console_rebase.log"
-main_run "${log}" 180 0 "rebase" -- --console-strict \
-    --console-exec="wait 30; rebase -900000 0 0; wait 1; state world; get ship.position; quit" \
-    || smoke_status=1
-expect_line "${log}" "[console] world.origin = [-900000.00, 0.00, 0.00] m" || smoke_status=1
-expect_line "${log}" "[console] world.origin = [0.00, 0.00, 0.00] m" || smoke_status=1
-expect_line "${log}" "[console] world.auto_rebase_distance_m = 5000.00 m" || smoke_status=1
-expect_line "${log}" "[console] world.rebases = 2" || smoke_status=1
-expect_text "${log}" "[console] world.rebase_us = " || smoke_status=1
-expect_line "${log}" "[console] ship.position = (0.00, 0.00, 0.00) m" || smoke_status=1
-reject_text "${log}" "[console] error:" || smoke_status=1
-reject_text "${log}" "ERROR:" || smoke_status=1
-
-echo "== Console smoke run: god mode and damage on the real main scene"
-# M2-T03 / AC8: with god on the player's hull does not change; with god off it does.
-log="${REPORTS}/console_damage.log"
-main_run "${log}" 180 0 "damage" -- --console-strict \
-    --console-exec="wait 30; god on; damage 50 player; get hull.hp; god off; damage 50 player; get hull.hp; quit" \
-    || smoke_status=1
-expect_line "${log}" "[console] hull.hp = 300.00" || smoke_status=1
-expect_line "${log}" "[console] hull.hp = 250.00" || smoke_status=1
-reject_text "${log}" "[console] error:" || smoke_status=1
-
-echo "== Console smoke run: a raider is shot down and the player dies and respawns on the real main scene"
-# M2-T06 / AC7: kill a selected raider (explosion, debris set, pool), then the player (respawn after 3 s of sim time).
-log="${REPORTS}/console_destruction.log"
-main_run "${log}" 180 0 "destruction" -- --console-strict \
-    --console-exec='wait 30; spawn raider 60 0 0; wait 5; set targeting.selected "RAIDER 1"; kill target; wait 5; get raiders.alive; get debris.free_sets; kill player; wait 3; get hull.destroyed; wait 200; get hull.destroyed; quit' \
-    || smoke_status=1
-expect_line "${log}" "[console] raiders.alive = 0" || smoke_status=1
-expect_line "${log}" "[console] debris.free_sets = 3" || smoke_status=1  # two raider sets and two Starfury sets, one flying
-expect_line "${log}" "[console] hull.destroyed = true" || smoke_status=1
-expect_line "${log}" "[console] hull.destroyed = false" || smoke_status=1
-reject_text "${log}" "[console] error:" || smoke_status=1
-reject_text "${log}" "ERROR:" || smoke_status=1
-
+# The rebase, damage and destruction smokes went in M9-T32 (R10): test_rebase_in_play, test_damage and test_destruction run the
+# same commands.
 echo "== Console smoke run: a raider is shot down (the combat smoke of M2-T10)"
 log="${REPORTS}/console_combat.log"
 main_run "${log}" 180 0 "combat" -- --console-strict \
@@ -592,6 +668,16 @@ reject_text "${log}" "leaked" || smoke_status=1
 if (( smoke_status != 0 )); then
     echo "run_tests.sh: console smoke runs failed (see reports/console_*.log)."  >&2
 fi
+return "${smoke_status}"
+}
+
+if (( job_count > 1 )); then
+    run_parallel
+    exit $?
+fi
+
+smoke_status=0
+run_smokes || smoke_status=$?
 if (( gut_status != 0 )); then
     exit "${gut_status}"
 fi

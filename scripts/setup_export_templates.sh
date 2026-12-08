@@ -2,7 +2,8 @@
 # Opt-in: installs Godot's Linux x86_64 export templates into .tools/godot/templates/ so the game can be measured as a
 # release build (editor builds are slower at GDScript). Not part of setup_godot.sh or CI. Idempotent; the 1.28 GB archive is
 # downloaded to a temporary folder, verified by SHA-512, and deleted again. Only the two Linux x86_64 templates are kept (on Windows,
-# the two windows_*_x86_64.exe templates and their _console.exe wrappers).
+# the two windows_*_x86_64.exe templates and their _console.exe wrappers; on macOS, macos.zip, the universal .app template, with
+# its arm64 slices added, M9-T28).
 #
 # Repeat a release run (M4-T03r). A template cannot open a project folder (it rejects --path), so measure an export:
 #   1. Snapshot the commit so working-tree edits never reach the numbers: git archive <commit> | tar -x -C <snap>, copy
@@ -35,6 +36,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT}/scripts/lib_platform.sh"
 if is_windows; then
     KEEP=(windows_release_x86_64.exe windows_debug_x86_64.exe windows_release_x86_64_console.exe windows_debug_x86_64_console.exe)
+elif is_macos; then
+    KEEP=(macos.zip)
 else
     KEEP=(linux_release.x86_64 linux_debug.x86_64)
 fi
@@ -45,7 +48,22 @@ have_all() {
     for t in "${KEEP[@]}"; do
         [[ -x "${DEST}/${t}" ]] || return 1
     done
+    if is_macos; then unzip -l "${DEST}/macos.zip" | grep -q "godot_macos_release.arm64$" || return 1; fi
     grep -qx "${GODOT_VERSION}" "${DEST}/version.txt" 2> /dev/null
+}
+
+# add_macos_arm64 <macos.zip>: Godot's macOS template is universal only, but an arm64 preset asks for godot_macos_<target>.arm64
+# (M9-T28, Q13: Apple Silicon only), so the arm64 slices of the verified universal binaries are added beside them.
+add_macos_arm64() {
+    local zip="$1" work t dir="macos_template.app/Contents/MacOS"
+    work="$(mktemp -d "${ROOT}/.tools/templates-arm64.XXXXXX")"
+    for t in release debug; do
+        unzip -q -o "${zip}" "${dir}/godot_macos_${t}.universal" -d "${work}"
+        lipo -thin arm64 "${work}/${dir}/godot_macos_${t}.universal" -output "${work}/${dir}/godot_macos_${t}.arm64"
+        rm -f "${work}/${dir}/godot_macos_${t}.universal"
+    done
+    (cd "${work}" && zip -q "${zip}" "${dir}/godot_macos_release.arm64" "${dir}/godot_macos_debug.arm64")
+    rm -rf "${work}"
 }
 
 if have_all; then
@@ -65,6 +83,7 @@ for t in "${KEEP[@]}"; do
     unzip_member "${TMP}/${TPZ}" "${DEST}" "templates/${t}"
     chmod +x "${DEST}/${t}"
 done
+is_macos && add_macos_arm64 "${DEST}/macos.zip"
 echo "${GODOT_VERSION}" > "${DEST}/version.txt"
-"${DEST}/${KEEP[0]}" --version || true
+is_macos || "${DEST}/${KEEP[0]}" --version || true
 echo "Installed export templates ${GODOT_VERSION} at ${DEST}"

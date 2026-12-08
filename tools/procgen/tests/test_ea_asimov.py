@@ -315,11 +315,13 @@ class AsimovBuildTests(unittest.TestCase):
     def test_a_crew_shuttle_backs_onto_each_collar_clear_of_the_hull(self) -> None:
         if not SHUTTLE.exists():
             self.skipTest("ea_shuttle is not built")
-        for port in self.hp["docking_ports"]:
+        # The right collars mirror the left ones (the twin check above), and the gap is least on the offset grid's corners (the
+        # full 3 x 3 x 3 grid and its corners gave the same least gaps on every collar, M9-T32).
+        for port in (p for p in self.hp["docking_ports"] if p["name"].endswith("_l")):
             own, rest = self._lane_gaps(port)
             self.assertGreaterEqual(own, 1.0, f"{port['name']}: the lock's rim to the shuttle's stern flaps, centred")
             self.assertGreaterEqual(rest, 8.0, f"{port['name']}: the lane to the rest of the hull, centred")
-            worst = [self._lane_gaps(port, dx, dy, roll) for dx in (-0.75, 0.0, 0.75) for dy in (-0.75, 0.0, 0.75) for roll in (-2.0, 0.0, 2.0)]
+            worst = [self._lane_gaps(port, dx, dy, roll) for dx, dy, roll in OFF_LANE]
             self.assertGreaterEqual(min(w[0] for w in worst), 0.25, f"{port['name']}: the lock, off by 0.75 m and 2 degrees of roll")
             self.assertGreaterEqual(min(w[1] for w in worst), 7.0, f"{port['name']}: the hull, off by 0.75 m and 2 degrees of roll")
 

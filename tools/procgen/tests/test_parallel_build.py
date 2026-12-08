@@ -161,3 +161,36 @@ class GenAssetsJobsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+VM_STAT_SAMPLE = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                    11246.
+Pages active:                                 340190.
+Pages inactive:                               340384.
+Pages speculative:                              4580.
+Pages throttled:                                   0.
+Pages wired down:                             140742.
+Pages purgeable:                                3603.
+"Translation faults":                      907950306.
+"""
+
+
+class MacMemoryBudgetTests(unittest.TestCase):
+    """M9-T25: macOS has no /proc/meminfo, so the budget comes from `vm_stat`."""
+
+    def test_available_memory_counts_the_reclaimable_pages_only(self) -> None:
+        pages = 11246 + 340384 + 4580 + 3603  # free, inactive, speculative, purgeable (not active, not wired)
+        self.assertEqual(cli.available_mb_from_vm_stat(VM_STAT_SAMPLE), pages * 16384 // (1 << 20))
+
+    def test_output_without_the_counters_is_refused(self) -> None:
+        with self.assertRaises(ValueError):
+            cli.available_mb_from_vm_stat("not vm_stat output")
+        with self.assertRaises(ValueError):
+            cli.available_mb_from_vm_stat("Mach Virtual Memory Statistics: (page size of 4096 bytes)\nPages free: 10.\n")
+
+    def test_the_budget_on_macOS_is_eighty_percent_of_that(self) -> None:
+        done = subprocess.CompletedProcess(["vm_stat"], 0, stdout=VM_STAT_SAMPLE)
+        with (mock.patch.object(cli.sys, "platform", "darwin"), mock.patch.object(cli.subprocess, "run", return_value=done),
+              mock.patch.dict(os.environ, {}, clear=False)):
+            os.environ.pop("PROCGEN_MEM_MB", None)
+            self.assertEqual(cli.memory_budget_mb(), cli.available_mb_from_vm_stat(VM_STAT_SAMPLE) * 8 // 10)

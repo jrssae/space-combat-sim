@@ -85,6 +85,12 @@ var instructor_path: BehaviourFollowPath = null
 var pause_menu: PauseMenu = null
 ## The tick's stage timers (`perf`) and the many-ships benchmark (`bench`), M4-T01.
 var perf_probe: PerfProbe = null
+## Pipelines compiled in play and the worst frame since (M9-T22).
+var pipeline_watch: PipelineWatch = null
+## Whether the build ends with the shader warm-up (M9-T22): set by `Game` for a run behind the loading screen.
+var warm_up: bool = false
+var shader_warmup: ShaderWarmup = null
+var _built: bool = false
 var bench: BenchRunner = null
 ## The render comparison's station scene (M4-T27), closed until `station near|far`.
 var station_scene: StationScene = null
@@ -184,7 +190,7 @@ func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 	push_error(why)
 	if DisplayServer.get_name() != "headless":
-		OS.alert(why, "Space Combat Sim")
+		OS.alert(why, AppIdentity.DISPLAY_NAME)
 	get_tree().quit(1)
 
 
@@ -209,6 +215,9 @@ func _ready() -> void:
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	pipeline_watch = PipelineWatch.new()
+	pipeline_watch.name = "PipelineWatch"
+	add_child(pipeline_watch)
 	_setup_input()
 	var scenario: Dictionary = ScenarioLoader.load(resolved_scenario_path())
 	ScenarioLoader.resolve_random_civilian(scenario, scenario_seed)
@@ -396,10 +405,29 @@ func _ready() -> void:
 	_register_console()
 	if start_by_hull:
 		start_with_hull_launch()
+	shader_warmup = ShaderWarmup.new()
+	shader_warmup.name = "ShaderWarmup"
+	add_child(shader_warmup)
+	# Last, after what the children deferred, with everything the run can show built: the pipelines compile while the loading
+	# screen is still the frame on screen.
+	_finish_build.call_deferred()
 
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+
+
+# The shader warm-up when asked for (M9-T22); the pipelines and frames of play are counted from here.
+func _finish_build() -> void:
+	if warm_up:
+		shader_warmup.run(self)
+	pipeline_watch.restart(&"warm_up" if shader_warmup.result == "done" else &"load")
+	_built = true
+
+
+## Main is built and warmed up: the next frame is the first in flight (`LoadWatch`, M9-T31).
+func loading_done() -> bool:
+	return _built
 
 
 func _physics_process(delta: float) -> void:

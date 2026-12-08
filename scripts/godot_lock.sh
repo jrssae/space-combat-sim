@@ -12,13 +12,14 @@
 #   --bench  also take the bench lock (timing runs), after the GPU lock
 #   --timeout  give up waiting after this many seconds (exit 75); the holders are named every 30 s while waiting
 #   status   who holds and who waits right now, and the last 20 lines of the log
-# The command's exit code passes through. SCS_NO_LOCK=1 skips locking (CI); so does a missing flock (Git Bash).
+# The command's exit code passes through. SCS_NO_LOCK=1 skips locking (CI); so does a missing flock (Git Bash, macOS without Homebrew's flock).
 # Hold a lock per command, never around a long script.
 # SCS_LOCK_LABEL=<task id> names the run in the waiting messages, in status and in reports/locks.log (one line per finished run).
 # Environment: SCS_GODOT_LOCK, SCS_GPU_LOCK, SCS_BENCH_LOCK, SCS_LOCK_LOG override the paths.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+source "${ROOT}/scripts/lib_platform.sh"  # on macOS: Homebrew's bash and GNU tools; flock is Homebrew's `flock` formula
 GODOT_LOCK="${SCS_GODOT_LOCK:-/tmp/scs-godot.lock}"
 GATE_LOCK="${GODOT_LOCK}.gate"
 GPU_LOCK="${SCS_GPU_LOCK:-/tmp/gpu.lock}"
@@ -36,7 +37,7 @@ usage() {
 # Records of dead wrappers (killed without cleanup) are removed whenever the records are listed.
 record_alive() {
     local pid="$1"
-    [[ -r "/proc/${pid}/cmdline" ]] && tr '\0' ' ' < "/proc/${pid}/cmdline" 2> /dev/null | grep -q "godot_lock.sh"
+    scs_process_command "${pid}" | grep -q "godot_lock.sh"
 }
 
 # list_records: prints "pid|state|label|mode|since|cmd" per live record, dropping the stale ones.
@@ -77,7 +78,7 @@ print_holders() {
         while read -r lpid; do
             [[ "${pids}" == *" ${lpid} "* ]] && continue
             pids+="${lpid} "
-            line="$(tr '\0' ' ' < "/proc/${lpid}/cmdline" 2> /dev/null | cut -c1-200)"
+            line="$(scs_process_command "${lpid}" | cut -c1-200)"
             [[ "${line}" == "flock "* ]] && continue  # a wrapper's own waiting flock, already listed through its record
             echo "    other holder of ${p}: pid ${lpid}: ${line:-?}"
             shown=1
@@ -113,7 +114,7 @@ while (( $# > 0 )); do
 done
 (( $# >= 1 )) || usage
 
-# No flock (Git Bash on Windows has none): run unlocked, as with SCS_NO_LOCK=1.
+# No flock (Git Bash on Windows has none; macOS has it only after `brew install flock`): run unlocked, as with SCS_NO_LOCK=1.
 if [[ "${SCS_NO_LOCK:-0}" == "1" ]] || ! command -v flock > /dev/null 2>&1; then
     exec "$@"
 fi

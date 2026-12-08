@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Builds the release export into build/ and smoke-tests it: Linux x86_64 into build/release/ (M8-T15, Q9), or under Git Bash on
-# Windows the zip folder of Q3 (M9-T07): build/windows/ holds space-combat-sim.exe, space-combat-sim.console.exe, the .pck and
-# scs_native.dll, and space-combat-sim-<version>-windows-x86_64.zip (the version is application/config/version).
+# Windows the zip folder of Q3 (M9-T07): build/windows/ holds B5-Space-Combat-Sim.exe, B5-Space-Combat-Sim.console.exe, the .pck and
+# scs_native.dll, and B5-Space-Combat-Sim-<version>-windows-x86_64.zip (the version is application/config/version). On macOS
+# (M9-T28, Q13) build/macos/ holds the arm64 "B5 Space Combat Sim.app" (its executable keeps the project name; the library in Contents/Frameworks) and, from
+# scripts/sign_macos.sh, the signed, notarized and stapled B5-Space-Combat-Sim-<version>-macos-arm64.dmg; the smoke runs the app
+# copied out of that DMG. Exit 3 on macOS: the DMG is built and signed but not notarized (no notarytool profile yet); exit 4:
+# nothing is signed, the keychain has not let codesign use the key (sign_macos.sh says what to do).
 # Steps: pinned export templates (SHA-512, setup_export_templates.sh), native library (release), generated assets, import, export,
 # then a headless run of the exported binary that plays the tutorial's opening and quits.
 # Usage: build_release.sh [--no-smoke] [--no-gen]   (--no-gen reuses the assets already in assets/generated/, which take most of the time)
@@ -19,15 +23,21 @@ VERSION="4.7.2.stable"
 if is_windows; then
     PRESET="Windows release"
     OUT="${ROOT}/build/windows"
-    BIN="${OUT}/space-combat-sim.exe"
-    SMOKE_BIN="${OUT}/space-combat-sim.console.exe"
-    REQUIRED=(space-combat-sim.exe space-combat-sim.console.exe space-combat-sim.pck "${LIBNAME}")
+    BIN="${OUT}/B5-Space-Combat-Sim.exe"
+    SMOKE_BIN="${OUT}/B5-Space-Combat-Sim.console.exe"
+    REQUIRED=(B5-Space-Combat-Sim.exe B5-Space-Combat-Sim.console.exe B5-Space-Combat-Sim.pck "${LIBNAME}")
+elif is_macos; then
+    PRESET="macOS release"
+    OUT="${ROOT}/build/macos"
+    BIN="${OUT}/B5 Space Combat Sim.app"
+    SMOKE_BIN=""
+    REQUIRED=("B5 Space Combat Sim.app/Contents/MacOS/space-combat-sim" "B5 Space Combat Sim.app/Contents/Frameworks/${LIBNAME}")
 else
     PRESET="Linux release"
     OUT="${ROOT}/build/release"
-    BIN="${OUT}/space-combat-sim.x86_64"
+    BIN="${OUT}/B5-Space-Combat-Sim.x86_64"
     SMOKE_BIN="${BIN}"
-    REQUIRED=(space-combat-sim.x86_64 "${LIBNAME}")
+    REQUIRED=(B5-Space-Combat-Sim.x86_64 "${LIBNAME}")
 fi
 SMOKE=1
 GEN=1
@@ -38,6 +48,7 @@ for arg in "$@"; do
         *) echo "usage: build_release.sh [--no-smoke] [--no-gen]" >&2; exit 2 ;;
     esac
 done
+if is_macos; then export SCS_LOCK_LABEL="${SCS_LOCK_LABEL:-M9-T28}"; fi
 export SCS_LOCK_LABEL="${SCS_LOCK_LABEL:-M8-T15}"
 export TMPDIR="${TMPDIR:-${ROOT}/reports/tmp}"
 mkdir -p "${TMPDIR}"
@@ -79,9 +90,35 @@ echo "build_release.sh: exported in $((SECONDS - start)) s: $(du -sh "${OUT}" | 
 
 if is_windows; then
     app_version="$(project_version "${ROOT}/project.godot")"
-    zip="${OUT}/space-combat-sim-${app_version}-windows-x86_64.zip"
+    zip="${OUT}/B5-Space-Combat-Sim-${app_version}-windows-x86_64.zip"
     zip_files "${zip}" "${OUT}" "${REQUIRED[@]}"
     echo "build_release.sh: ${zip#"${ROOT}"/}: $(du -h "${zip}" | cut -f1)"
+fi
+
+if is_macos; then
+    app_version="$(project_version "${ROOT}/project.godot")"
+    dmg="${OUT}/B5-Space-Combat-Sim-${app_version}-macos-arm64.dmg"
+    # Godot names the bundle's name keys and its executable after application/config/name, which stays for user://; the
+    # shown name (menu bar, Finder, Dock) is set here, before signing seals the plist.
+    for key in CFBundleName CFBundleDisplayName; do
+        plutil -replace "${key}" -string "B5 Space Combat Sim" "${BIN}/Contents/Info.plist"
+    done
+    sign_code=0
+    "${ROOT}/scripts/sign_macos.sh" "${BIN}" "${dmg}" || sign_code=$?
+    (( sign_code == 0 || sign_code == 3 )) || exit "${sign_code}"
+    (( SMOKE )) || exit "${sign_code}"
+    # The smoke plays what a player downloads: the app copied out of the read-only DMG.
+    smoke_dir="$(mktemp -d "${TMPDIR}/macos_smoke.XXXXXX")"
+    mnt="${smoke_dir}/mnt"
+    mkdir -p "${mnt}"
+    hdiutil attach -readonly -nobrowse -quiet -mountpoint "${mnt}" "${dmg}"
+    cp -R "${mnt}/B5 Space Combat Sim.app" "${smoke_dir}/"
+    unmount_dmg "${mnt}"
+    smoke_code=0
+    lock read "${ROOT}/scripts/release_smoke.sh" "${smoke_dir}/B5 Space Combat Sim.app/Contents/MacOS/space-combat-sim" || smoke_code=$?
+    rm -rf "${smoke_dir}"
+    (( smoke_code == 0 )) || exit "${smoke_code}"
+    exit "${sign_code}"
 fi
 
 (( SMOKE )) || exit 0

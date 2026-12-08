@@ -20,6 +20,7 @@ from tools.procgen.parts import cockpit
 from tools.procgen.core import livery
 from tools.procgen.core.textures import metal_finish
 from tools.procgen.styles.earthforce import EARTHFORCE, EARTHFORCE_FIGHTER, FIGHTER_FINISH
+from tools.procgen.tests.build_cache import shared_build
 from tools.procgen.tests.test_cockpit import first_hit, sphere
 
 PILOT_TERMS = {
@@ -89,8 +90,9 @@ class StarfuryAuroraTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls._tmp = tempfile.TemporaryDirectory()
         root = Path(cls._tmp.name)
-        cls.dir_a, cls.dir_b = root / "a", root / "b"
-        cls.out_a = ship.build(BuildContext(cls.dir_a, seed=42))
+        shared = shared_build("starfury_aurora", ship.build)
+        cls.dir_a, cls.dir_b = shared.out_dir, root / "b"
+        cls.out_a = shared.result
         cls.out_b = ship.build(BuildContext(cls.dir_b, seed=42))
         cls.manifest = manifest_io.read_manifest(cls.dir_a)
         spacing = ship.DEFAULT_SPACING_M
@@ -896,16 +898,10 @@ class StarfuryNavLightTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        out = Path(cls._tmp.name) / "a"
-        ship.build(BuildContext(out, seed=42))
+        out = shared_build("starfury_aurora", ship.build).out_dir
         cls.hp = json.loads((out / ship.HARDPOINTS_NAME).read_text(encoding="utf-8"))
         cls.nav = cls.hp["nav_lights"]
         cls.pods = {pod["name"]: pod for pod in cls.hp["pods"]}
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
 
     def test_port_is_the_ships_left_and_starboard_its_right(self) -> None:
         # -X is the ship's left (DamageZones: +X right, +Y up, -Z forward). Pod sides are the generator's own labels.

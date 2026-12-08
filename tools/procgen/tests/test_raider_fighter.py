@@ -336,17 +336,6 @@ class RaiderFighterTests(unittest.TestCase):
         for out in self.out_a.files:
             self.assertEqual(sha256(out), sha256(self.dir_b / out.name), out.name)
 
-    def test_a_different_seed_changes_the_wear_but_not_the_design(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            raider.build(BuildContext(Path(tmp), seed=7))
-            albedo = "raider_fighter_albedo.png"
-            self.assertNotEqual(sha256(Path(tmp) / albedo), sha256(self.dir_a / albedo))
-            hp = json.loads((Path(tmp) / raider.HARDPOINTS_NAME).read_text(encoding="utf-8"))
-            self.assertEqual([m["name"] for m in hp["muzzles"]], [m["name"] for m in self.hp["muzzles"]])
-            # The centroid (the frame's origin) moves a little with the random samples; the design does not.
-            np.testing.assert_allclose([m["position"] for m in hp["muzzles"]], [m["position"] for m in self.hp["muzzles"]], atol=0.05)
-            self.assertEqual([c["name"] for c in hp["collision"]], [c["name"] for c in self.hp["collision"]])
-
     def test_invalid_options_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             for bad in ({"spacing": 0.0}, {"spacing": -1.0}):

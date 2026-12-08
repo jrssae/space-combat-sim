@@ -15,6 +15,8 @@ const _ARG_HEADLESS: String = "--headless"
 const _ARG_EXEC: String = "--console-exec"
 const _ARG_FILE: String = "--console-file"
 const _ARG_SCENARIO: String = "--scenario="
+## A console script that starts at the menu instead of in space, to time and drive the front end (M9-T31).
+const _ARG_FRONT_END: String = "--front-end"
 
 var state: State = State.FRONT_END
 ## What the player (or the console) asked to play last: see `make_request`. Empty before anything was asked for.
@@ -177,15 +179,16 @@ static func describe_result(value: Dictionary) -> String:
 
 ## Decides, once at start, whether this run shows the front end or goes straight to Main. Every scripted run
 ## (headless, a console script, `--scenario=<id>`) and `skip_front_end` go straight, so tools and tests start as
-## before. Returns {"straight": bool, "reason": String (the first that applies), "scenario": String ("" if none)}.
+## before; `--front-end` keeps a console script at the menu. Returns {"straight": bool, "reason": String (the first that applies), "scenario": String ("" if none)}.
 static func boot_route(engine_args: PackedStringArray, user_args: PackedStringArray, headless: bool,
 		skip_front_end: bool) -> Dictionary:
 	var reasons: PackedStringArray = []
 	if headless or engine_args.has(_ARG_HEADLESS):
 		reasons.append("headless")
-	if _has_flag_with_value(user_args, _ARG_EXEC):
+	var at_menu: bool = user_args.has(_ARG_FRONT_END)
+	if _has_flag_with_value(user_args, _ARG_EXEC) and not at_menu:
 		reasons.append("console-exec")
-	if _has_flag_with_value(user_args, _ARG_FILE):
+	if _has_flag_with_value(user_args, _ARG_FILE) and not at_menu:
 		reasons.append("console-file")
 	var scenario: String = ""
 	var scenario_given: bool = false

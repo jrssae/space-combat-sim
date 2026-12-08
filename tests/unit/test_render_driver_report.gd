@@ -26,6 +26,7 @@ func test_nothing_drawn_or_nothing_configured_gives_no_warning() -> void:
 func test_the_setting_key_follows_the_os() -> void:
 	assert_eq(RenderDriverReport.setting_key("Windows"), "rendering/rendering_device/driver.windows")
 	assert_eq(RenderDriverReport.setting_key("Linux"), "rendering/rendering_device/driver.linuxbsd")
+	assert_eq(RenderDriverReport.setting_key("macOS"), "rendering/rendering_device/driver.macos")
 	assert_eq(RenderDriverReport.setting_key("Web"), "")
 
 
@@ -37,4 +38,4 @@ func test_the_project_asks_for_vulkan_with_the_d3d12_fallback_on_windows() -> vo
 func test_the_render_provider_reports_the_driver() -> void:
 	# GUT runs headless, so nothing is drawn.
 	assert_eq(String(RenderStatus.driver()), "headless")
-	assert_ne(RenderStatus.configured_driver(), "", "Linux and Windows configure one")
+	assert_ne(RenderStatus.configured_driver(), "", "Linux, Windows and macOS configure one")
