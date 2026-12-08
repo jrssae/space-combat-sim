@@ -211,6 +211,8 @@ scripts/bench_quick.sh                                          # quick performa
 scripts/bench.sh <label>                                        # the full M4 benchmark sweep (max N per layout; 30 min or more)
 scripts/build_release.sh                                        # the release export and its smoke (Linux: build/release/; Windows: build/windows/ and its zip; macOS: build/macos/, the app
                                                                 #   and its DMG, signed and notarized by scripts/sign_macos.sh; exit 3 not notarized, 4 signing key not allowed)
+scripts/build_release.sh --no-gen --unsigned                    # macOS CI's build: the app ad-hoc signed in build/macos-unsigned/, no DMG, smoked
+scripts/release_macos.sh vX.Y.Z [--reuse]                       # M1 only: the signed DMG and its SHA256SUMS line onto the tag's draft release
 scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]   # Linux only: the distrobox containers for other distributions (D9.6)
 scripts/distro_smoke.sh [arch|cachyos|mint|all|host]            # Linux only: the Linux release in those boxes, Wayland and X11, glibc floor (M9-T15)
 scripts/proton_smoke.sh [<CI run id>]                           # Linux only: CI's Windows zip under Proton (D9.7, M9-T16)

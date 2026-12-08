@@ -1632,9 +1632,14 @@ Windows zip and attaches them with `SHA256SUMS` to a **draft** release on GitHub
 4. **Tag and push the tag:** `git tag vX.Y.Z` then `git push origin vX.Y.Z`. A tag that is not `v` plus the version fails
    the run before anything is built.
 5. **Wait for the workflow** (`gh run watch`, or the Actions tab).
-6. **Review the draft** under Releases: the tarball, the AppImage, the zip and `SHA256SUMS` are attached; download them, run
-   `sha256sum --check SHA256SUMS`, start each game once, and edit the notes.
-7. **Publish** the release.
+6. **Add the macOS DMG** on the M1 (M9-T29; CI cannot sign): check out the tag, then `scripts/release_macos.sh vX.Y.Z` builds,
+   signs, notarizes and smokes the DMG (about an hour; answer the keychain prompt), checks it with Gatekeeper, uploads it to
+   the draft and adds its line to `SHA256SUMS`. With `--reuse` it uploads the DMG already in `build/macos/` (one you built
+   from the tag's code) after the same checks. Run it after the workflow: a re-run of `release.yml` rewrites `SHA256SUMS`
+   without the DMG's line, so run this again after one.
+7. **Review the draft** under Releases: the tarball, the AppImage, the zip, the DMG and `SHA256SUMS` are attached; download them,
+   run `sha256sum --check SHA256SUMS`, start each game once, and edit the notes.
+8. **Publish** the release.
 
 If a run fails for a passing reason, delete the draft if one was made and use "Re-run failed jobs". If the code needs a fix,
 delete the draft and the tag (`git push origin --delete vX.Y.Z`, `git tag --delete vX.Y.Z`), fix, and tag again.
