@@ -191,6 +191,17 @@ class DecimateTests(unittest.TestCase):
         np.testing.assert_array_equal(same[0], self.vertices)
         np.testing.assert_array_equal(same[1], self.faces)
 
+    def test_last_bit_differences_between_machines_do_not_change_the_result(self) -> None:
+        # Flat box sides give many edges of equal cost; ARM and x86 round their sums differently in the last bit (M9: a far
+        # mesh's mast came out shorter on the M1 than on Linux), and that must not decide which of them collapse.
+        block = sdf.box((12.0, 4.0, 30.0))
+        vertices, faces = isosurface.extract(block, block.lo, block.hi, 0.5)
+        pick = np.random.default_rng(7).integers(0, 3, vertices.shape)  # a last-bit step down, none or up per coordinate
+        nudged = np.where(pick == 0, np.nextafter(vertices, -np.inf), np.where(pick == 2, np.nextafter(vertices, np.inf), vertices))
+        plain, moved = decimate.decimate(vertices, faces, len(faces) // 6), decimate.decimate(nudged, faces, len(faces) // 6)
+        np.testing.assert_array_equal(plain[1], moved[1])
+        np.testing.assert_allclose(plain[0], moved[0], atol=1e-9)
+
     def test_an_open_rim_keeps_its_shape(self) -> None:
         keep = self.vertices[self.faces].mean(axis=1)[:, 1] > 0.0  # the upper half: a rim along y = 0
         used, faces = np.unique(self.faces[keep], return_inverse=True)
