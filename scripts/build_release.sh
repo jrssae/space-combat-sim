@@ -113,7 +113,7 @@ if is_macos; then
     mkdir -p "${mnt}"
     hdiutil attach -readonly -nobrowse -quiet -mountpoint "${mnt}" "${dmg}"
     cp -R "${mnt}/B5 Space Combat Sim.app" "${smoke_dir}/"
-    hdiutil detach -quiet "${mnt}"
+    unmount_dmg "${mnt}"
     smoke_code=0
     lock read "${ROOT}/scripts/release_smoke.sh" "${smoke_dir}/B5 Space Combat Sim.app/Contents/MacOS/space-combat-sim" || smoke_code=$?
     rm -rf "${smoke_dir}"

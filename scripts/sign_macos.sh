@@ -115,6 +115,6 @@ mkdir -p "${mnt}"
 hdiutil attach -readonly -nobrowse -quiet -mountpoint "${mnt}" "${DMG}"
 spctl_code=0
 spctl -a -vv "${mnt}/$(basename "${APP}")" || spctl_code=$?
-hdiutil detach -quiet "${mnt}"
+unmount_dmg "${mnt}"
 (( spctl_code == 0 )) || exit 1
 echo "sign_macos.sh: ok: signed, notarized, stapled and accepted by Gatekeeper"
