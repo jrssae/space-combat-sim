@@ -8,7 +8,9 @@
 # nothing is signed, the keychain has not let codesign use the key (sign_macos.sh says what to do).
 # Steps: pinned export templates (SHA-512, setup_export_templates.sh), native library (release), generated assets, import, export,
 # then a headless run of the exported binary that plays the tutorial's opening and quits.
-# Usage: build_release.sh [--no-smoke] [--no-gen]   (--no-gen reuses the assets already in assets/generated/, which take most of the time)
+# Usage: build_release.sh [--no-smoke] [--no-gen] [--unsigned]   (--no-gen reuses the assets already in assets/generated/, which take
+# most of the time; --unsigned, macOS only, is CI's build (M9-T29): the app ad-hoc signed in build/macos-unsigned/, no DMG, the smoke
+# on the exported app)
 # Godot runs in self-contained mode (a ._sc_ file beside the editor): its templates are copied under .tools/godot/editor_data/,
 # so nothing under the user's profile is touched. Linux also keeps its game data in .tools/xdg, as before.
 set -euo pipefail
@@ -41,13 +43,21 @@ else
 fi
 SMOKE=1
 GEN=1
+UNSIGNED=0
 for arg in "$@"; do
     case "${arg}" in
         --no-smoke) SMOKE=0 ;;
         --no-gen) GEN=0 ;;
-        *) echo "usage: build_release.sh [--no-smoke] [--no-gen]" >&2; exit 2 ;;
+        --unsigned) UNSIGNED=1 ;;
+        *) echo "usage: build_release.sh [--no-smoke] [--no-gen] [--unsigned]" >&2; exit 2 ;;
     esac
 done
+if (( UNSIGNED )); then
+    is_macos || { echo "build_release.sh: --unsigned is for macOS only" >&2; exit 2; }
+    # Its own folder, so a test of CI's build never deletes the signed DMG in build/macos/.
+    OUT="${ROOT}/build/macos-unsigned"
+    BIN="${OUT}/B5 Space Combat Sim.app"
+fi
 if is_macos; then export SCS_LOCK_LABEL="${SCS_LOCK_LABEL:-M9-T28}"; fi
 export SCS_LOCK_LABEL="${SCS_LOCK_LABEL:-M8-T15}"
 export TMPDIR="${TMPDIR:-${ROOT}/reports/tmp}"
@@ -103,6 +113,14 @@ if is_macos; then
     for key in CFBundleName CFBundleDisplayName; do
         plutil -replace "${key}" -string "B5 Space Combat Sim" "${BIN}/Contents/Info.plist"
     done
+    if (( UNSIGNED )); then
+        # CI has no Developer ID: an ad-hoc signature is enough for Apple Silicon to run the app it built.
+        codesign --force --sign - "${BIN}/Contents/Frameworks/${LIBNAME}"
+        codesign --force --sign - "${BIN}"
+        codesign --verify --strict --deep "${BIN}"
+        (( SMOKE )) || exit 0
+        exec "${ROOT}/scripts/release_smoke.sh" "${BIN}/Contents/MacOS/space-combat-sim"
+    fi
     sign_code=0
     "${ROOT}/scripts/sign_macos.sh" "${BIN}" "${dmg}" || sign_code=$?
     (( sign_code == 0 || sign_code == 3 )) || exit "${sign_code}"

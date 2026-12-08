@@ -192,7 +192,7 @@ jobs:
   # of its own, so the Linux jobs above still start the moment the assets job has filled the cache; on a hit (the usual case)
   # it restores the entry the assets job looked up.
   assets-artifact:
-    name: generated assets for Windows
+    name: generated assets for Windows and macOS
     needs: assets
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -284,6 +284,59 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: reports-windows
+          path: reports/
+          if-no-files-found: ignore
+
+  # macOS on every push (M9-T29, AC22): the native dylib built on Apple Silicon with the pinned toolchain, the unsigned app
+  # exported from the Linux-built assets (D9.1) and its release smoke. The signed DMG is built and added to a release on the
+  # maintainer's M1 (scripts/release_macos.sh); CI holds no signing credentials. No GPU on the runner: the smoke is headless.
+  macos:
+    name: macos (unsigned app, smoke)
+    needs: assets-artifact
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      SCS_NO_LOCK: "1"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # The scripts need bash 4+ and GNU tools (scripts/lib_platform.sh); macOS ships bash 3.2 and BSD ones.
+      - name: Install bash and coreutils
+        run: brew install bash coreutils
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: python -m pip install numpy
+
+      - name: Set up Godot and the export templates
+        uses: ./.github/actions/setup-godot
+        with:
+          templates: "true"
+
+      - name: Native library
+        uses: ./.github/actions/native-library
+
+      - name: Download generated assets
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-assets
+          path: assets/generated
+
+      - name: Unsigned app and its smoke
+        run: time scripts/build_release.sh --no-gen --unsigned
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-macos
           path: reports/
           if-no-files-found: ignore
 
