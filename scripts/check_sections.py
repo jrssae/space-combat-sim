@@ -46,7 +46,7 @@ def _page_headings(page: Path, follow_links: bool) -> set[str]:
             mark = marker.group(1)
             if not fence:
                 fence = mark
-            elif mark[0] == fence[0] and len(mark) >= len(fence):
+            elif mark[0] == fence[0] and len(mark) >= len(fence) and not line[marker.end():].strip():
                 fence = ""
         elif not fence and (m := PAGE_HEADING.match(line)):
             found.add(m.group(1))

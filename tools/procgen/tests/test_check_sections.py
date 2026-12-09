@@ -30,7 +30,8 @@ def _tree(root: Path, source: str, *, suffix: str = ".gd", raw: bytes | None = N
     (pages / "hub").mkdir(parents=True)
     (root / "src").mkdir()
     (root / "docs" / "architecture.md").write_text(INDEX, encoding="utf-8")
-    (pages / "flight.md").write_text("# Flight\n\n## §5.2 From command\n\n````\n```\n# 9.9 a code comment\n```\n````\n", encoding="utf-8")
+    (pages / "flight.md").write_text("# Flight\n\n## §5.2 From command\n\n````\n```\n# 9.9 a code comment\n```\n````\n\n"
+        "```\n````python\n# 9.9 still code\n```\n", encoding="utf-8")
     (pages / "combat.md").write_text("# Combat\n\n### 15.14b As built\n\n## 17.14 Elsewhere\n\n## 8.1 Lost\n", encoding="utf-8")
     (pages / "hub.md").write_text("# Hub\n\n- [overview](hub/overview.md)\n- [combat](combat.md)\n", encoding="utf-8")
     (pages / "hub" / "overview.md").write_text("## §17.13 Native core\n", encoding="utf-8")
