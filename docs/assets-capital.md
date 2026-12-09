@@ -1,6 +1,6 @@
 # Capital ship assets
 
-This is a navigation index. The original source is retained as assets-capital-old.md for comparison.
+This is a navigation index.
 
 ## Shared guidance
 

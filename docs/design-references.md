@@ -1,6 +1,6 @@
 # Design references
 
-This is a navigation index. The original source is retained as design-references-old.md for comparison.
+This is a navigation index.
 
 ## Pages
 

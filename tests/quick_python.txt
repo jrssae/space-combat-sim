@@ -26,3 +26,4 @@ tools.procgen.tests.test_livery
 tools.procgen.tests.test_planet_helpers
 tools.procgen.tests.test_jumpgate_helpers
 tools.procgen.tests.test_silhouette
+tools.procgen.tests.test_check_sections

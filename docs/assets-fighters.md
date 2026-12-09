@@ -1,6 +1,6 @@
 # Faction fighters
 
-This is a navigation index. The original source is retained as assets-fighters-old.md for comparison.
+This is a navigation index.
 
 ## Shared guidance
 
