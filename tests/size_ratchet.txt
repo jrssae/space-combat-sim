@@ -35,7 +35,7 @@ src/combat/hit_resolver.gd 710 lines
 src/combat/ram_resolver.gd 633 lines
 src/encounters/encounter_director.gd 691 lines
 src/game/main.gd 1426 lines
-src/game/scenario_loader.gd 1034 lines
+src/game/scenario_loader.gd 982 lines
 src/game/wing_director.gd 966 lines
 src/hud/hud_layout.gd 671 lines
 src/hud/hud_painter.gd 700 lines

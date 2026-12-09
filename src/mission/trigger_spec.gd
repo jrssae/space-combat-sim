@@ -2,20 +2,22 @@ class_name TriggerSpec
 extends RefCounted
 ## Builds `Trigger`s (architecture §18 D52): from JSON, so a scenario's objectives can name them, and through short builders a
 ## mission script calls (`await m.until(TriggerSpec.destroyed(["RAIDER 1"]))`). Pure. Errors are returned, never pushed.
-##
-## JSON, one object per trigger (points are universe `[x, y, z]` in the scenario's system):
-##     {"kind": "proximity", "actor": "player", "to": "NAV ALPHA" | [x, y, z], "radius_m": 300}
-##     {"kind": "area", "actor": "player", "centre": [x, y, z], "radius_m": 500}
-##     {"kind": "timer", "seconds": 30}
-##     {"kind": "destroyed", "names": ["RAIDER 1", "RAIDER 2"], "all": true}      (or "name": "NAV ALPHA")
-##     {"kind": "dialog_finished", "line": "intro_1"}
-##     {"kind": "input_performed", "action": "roll_right"}                         (a `PlayerActions.NAMES` word)
-##     {"kind": "arrived", "actor": "ALPHA 2", "at": [x, y, z], "radius_m": 150}   (no "at": the end of its route)
-##     {"kind": "targeted", "actor": "JUMPGATE"}                                   (the player's selected target)
-##     {"kind": "fact", "fact": "gate_jumps", "at_least": 1}                       (a `MissionFacts.NAMES` number; "below": true)
+## Each kind's keys: `docs/missions/scenario-schema.md`.
 
 const KINDS: Array[StringName] = [&"proximity", &"area", &"timer", &"destroyed", &"dialog_finished", &"input_performed",
 		&"arrived", &"fact", &"targeted"]
+## The keys each kind reads besides `kind` (`destroyed` takes `names` or one `name`).
+const KIND_KEYS: Dictionary[StringName, Array] = {
+	&"proximity": [&"actor", &"to", &"radius_m"],
+	&"area": [&"actor", &"centre", &"radius_m"],
+	&"timer": [&"seconds"],
+	&"destroyed": [&"names", &"name", &"all"],
+	&"dialog_finished": [&"line"],
+	&"input_performed": [&"action"],
+	&"arrived": [&"actor", &"at", &"radius_m"],
+	&"targeted": [&"actor"],
+	&"fact": [&"fact", &"at_least", &"below"],
+}
 
 
 ## `{"ok": bool, "trigger": Trigger or null, "error": String}` for one JSON trigger.

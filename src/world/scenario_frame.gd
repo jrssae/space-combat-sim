@@ -4,21 +4,18 @@ extends RefCounted
 ## Pure: `parse` checks the file's blocks, `resolve` turns them into what the World anchors on, with the star system's
 ## ephemeris for every position (GDScript computes no orbit).
 ##
-## A scenario's coordinates are measured from its World's anchor (D64), in axes that do not turn. The anchor is one of:
-## - `{"place": "babylon5", "at": [x, y, z]}`: on a place's rail. `at` is where the place stands in the scenario's
-##   coordinates (default [0, 0, 0]), so a layout keeps its numbers and the station stands beside it. `standin` (default
-##   true) puts the station's stand-in there.
-## - `{"body": "epsilon_iii", "altitude_m": h, "phase_deg": 0, "inclination_deg": 0}`: a circular orbit that high above the
-##   body, at that phase at the epoch.
-## - `{"orbit": {"body": "epsilon_iii", "a_m": ..., "e", "i_deg", "node_deg", "peri_deg", "m0_deg", "epoch_s"}}`: any orbit,
-##   the star system's own orbit keys; `epoch_s` defaults to the scenario's epoch.
-## With no `anchor` the World rides the station's rail with the scenario's origin on it and no stand-in (the old scenes and
-## the tests' own scenarios).
-##
+## A scenario's coordinates are measured from its World's anchor (D64), in axes that do not turn. The anchor's forms and
+## keys: `docs/missions/scenario-schema.md`. With no `anchor` the World rides the station's rail with the scenario's origin on it
+## and no stand-in (the old scenes and the tests' own scenarios).
+
 ## `epoch` is the system time at the scenario's start, in seconds from the data's epoch (the planet's phase, day or night
 ## under the station), or "seeded": drawn from the run's seed among the times that start lit, with the planet ahead of the
 ## player's start for a place's rail. Absent, it is 0. The sim clock still starts at 0; the World adds the epoch.
 
+## The keys of the `anchor` block (one of place, body or orbit), its `orbit` and its circular `body` form.
+const ANCHOR_KEYS: Array[StringName] = [&"place", &"at", &"standin", &"body", &"altitude_m", &"phase_deg", &"inclination_deg",
+		&"orbit"]
+const ORBIT_KEYS: Array[StringName] = [&"body", &"a_m", &"e", &"i_deg", &"node_deg", &"peri_deg", &"m0_deg", &"epoch_s"]
 const KIND_PLACE: StringName = &"place"
 const KIND_BODY: StringName = &"body"
 const KIND_ORBIT: StringName = &"orbit"

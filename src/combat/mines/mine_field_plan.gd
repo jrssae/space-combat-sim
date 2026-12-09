@@ -4,20 +4,14 @@ extends RefCounted
 ## `scenario.minefields[]` and in `MissionApi.lay_minefield`). Pure and seeded: the same entry gives the same field, in any
 ## order of play.
 ##
-## An entry (offsets are metres from the field's anchor; `faction` is the side that laid it, the one its mines never hurt):
-## ```
-## {"id": "gate_screen", "faction": "narn", "kind": "mine_prox", "pattern": "box",
-##  "centre": [0, 0, -4000], "size": [2000, 600, 2000], "count": 120, "seed": 7, "min_gap_m": 80}
-## ```
-## `pattern` is one of:
-## - `box` (`size` full extents) or `sphere` (`radius_m`): mines at random in the volume.
-## - `shell` (`radius_m`, `thickness_m`): on a sphere's skin, as a screen round a station or a capital.
-## - `ring` (`radius_m`, `width_m`, `thickness_m`, `axis`): in a flat ring, as round a jump point or a planet.
-## - `line` (`from`, `to`): evenly spaced along it, a chain across a lane (`count` of them).
-## - `points`: `points` lists every mine's offset; `count` is ignored.
+## An entry's keys, per pattern: `docs/missions/scenario-schema.md`. Offsets are metres from the field's anchor; `faction` is the
+## side that laid it, the one its mines never hurt.
 ## `kind` defaults to `mine_prox`. `min_gap_m` keeps random mines apart (a mine that finds no room in 40 draws is dropped and
 ## counted in `shortfall`).
 
+## The keys an entry accepts (which apply depends on its `pattern`).
+const ENTRY_KEYS: Array[StringName] = [&"id", &"faction", &"kind", &"pattern", &"centre", &"count", &"seed", &"min_gap_m", &"size",
+		&"radius_m", &"thickness_m", &"width_m", &"axis", &"from", &"to", &"points"]
 const PATTERNS: Array[String] = ["box", "sphere", "shell", "ring", "line", "points"]
 const DEFAULT_KIND: StringName = &"mine_prox"
 const MAX_MINES: int = 5000

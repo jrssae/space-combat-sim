@@ -1,86 +1,34 @@
 class_name ScenarioLoader
 extends RefCounted
-## Reads a scenario file (`data/scenarios/*.json`) into a validated spawn list (architecture §3, §14.6, §14.9).
-## Pure: parses and checks, never touches the scene tree; the caller spawns every entry through `World.spawn()`.
-##
-## Positions are universe coordinates and come back as `UniversePos`, never squeezed through a float32 `Vector3`.
-## Velocities and directions are small local vectors.
-##
-## Result (also on failure, so callers can read it without checking every key):
-##     {"ok": bool, "error": String,               # error is "" when ok, else "<source>: <what is wrong>"
-##      "scenario_id": StringName, "system_id": StringName,
-##      "player": {"position": UniversePos, "forward": Vector3, "basis": Basis,
-##                 "velocity": Vector3,             # the start velocity (M5-T10), zero unless given
-##                 "home": StringName,              # (M8-T06) `player.home`: the dock it belongs to ("babylon5"), &"" for none
-##                 "type": StringName,              # (M10-T53) `player.type`: the hull the player flies (a test scene's crew
-##                                                  #       shuttle); the Starfury unless given
-##                 "launch_bay": String},           # (M7-T08) `player.launch_bay` or `player.launch` {wing, door}: the start on
-##                                                  #       that Cobra bay's rack ("cobra_bay_alpha_3"); "" in flight
-##      "station": Dictionary,                      # (M7-T12) the station's traffic at the start: {"cargo_ferry": int} (the Saturn 3 backed
-##                                                  #       in at the cargo bay and that many cargo pods, 0 for none), and (M7-T13)
-##                                                  #       "reserve_traffic": bool (build the raids' and wings' ships at load); {} for none
-##      "props": Array[Dictionary],                 # each {"type": StringName, "name": String,
-##                                                  #       "position": UniversePos, "velocity": Vector3}; a `display_model`
-##                                                  #       (M10-T97) also "asset" (String, one of `DisplayModel.ASSETS`)
-##      "jumpgates": Array[Dictionary],             # (M6-T14) `jumpgates[]`, each {"type": &"jumpgate", "name", "position"
-##                                                  #       (UniversePos, or null: placed from the system data), "place",
-##                                                  #       "from" (StringName ids in `data/star_systems.json`), "station"
-##                                                  #       (UniversePos of the `from` place's stand-in), "bearing" and
-##                                                  #       "facing" (unit Vector3s)}; `_jumpgate` says how they are read
-##      "pools": Dictionary,                        # ship type (StringName) -> how many to build (int); may be empty.
-##                                                  # `Main` builds `raider_fighter` and `starfury_ally` (M3-T08) from it
-##      "waves": Array[Dictionary],                 # each {"name", "delay_s", "spawns": Array[{type, name, anchor, offset,
-##                                                  #       velocity, at_s, behaviour}]} (M2-T09); may be empty; and
-##                                                  #       "skill", "aggression": Vector2 ranges (M3-T13; (-1, -1) none)
-##      "loop": Dictionary,                         # {"from_wave": int (0 = none), "add_per_loop": int, "skill_step": float}
-##      "routes": Array[Route],                     # `routes[]` (M3-T09): {name, cruise_mps (60), pace ("player" | "none"),
-##                                                  #       loop (false), waypoints: [{position, demo, hold_s}]}; may be empty
-##      "spawns": Array[Dictionary],                # ships placed at load (M3-T09): a wave spawn's fields plus
-##                                                  #       "invulnerable" (bool, false) and "route" (a route's name, "" none);
-##                                                  #       the members of `wings[]` come last, in their order
-##      "capitals": Array[Dictionary],              # (M10-T64) `capitals[]`, capital ships parked at load, held still: each {type,
-##                                                  #       name ("" = its class's names), offset (from the origin), forward,
-##                                                  #       standin (bool, false: build the class's `CapitalStandin`, as the raiders' strike carrier is),
-##                                                  #       hangar (bool, true: M10-T17, its hangar carries its loadout's craft; false empties it),
-##                                                  #       helm (StringName, M10-T16: `hold` keeps it where it stands, its guns free; `free` starts
-##                                                  #       it under its `capital` brain, which fights it)}
-##      "wings": Array[Dictionary],                 # `wings[]` (M3-T10): {name, faction (StringName, &"" for any), leader
-##                                                  #       ("player", a spawn's name, or "" for its first ship), formation
-##                                                  #       (Formation.Shape), order (AiContext.Order), home (StringName, M8-T06: the
-##                                                  #       dock its ships belong to; a spawn's own `home` goes before it, and
-##                                                  #       `home_set` says the spawn gave one), flight (bool, M8-T19: the wing
-##                                                  #       flies as flights of three; led by the player, only the player's own
-##                                                  #       flight of two wingmen takes its orders), press (bool,
-##                                                  #       M10-T16: its runs on a capital never abort)}; may be empty
-##      "mission": Dictionary,                      # (M5-T05, D51) {} for none, else {title, briefing, script (a res://
-##                                                  #       MissionScript path, loaded by the runner), dialog (a dialog file
-##                                                  #       path), objectives: the raw `objectives[]`, already checked by
-##                                                  #       `ObjectiveBook.declare`, closing_lines: {reason, "success" or
-##                                                  #       "failure" -> line id (StringName)} (M5-T10), order: its place in
-##                                                  #       the New game list, lowest first (M8 D79)}; strings may be ""
-##      "cinematics": Dictionary,                   # (M5-T05, D55) shot id -> shot, passed through for T08; may be empty
-##      "belts": Array[Dictionary],                 # `asteroid_belts[]` (M5-T29, D63): each {centre: UniversePos, size: Vector3,
-##                                                  #       count, radius_m: Vector2 (min, max bounding radius), seed, min_gap_m,
-##                                                  #       lane_m (a clear lane along its Z axis, M8-T26; 0: none)},
-##                                                  #       the input `BeltLayout.place` takes; may be empty
-##      "minefields": Array[Dictionary],            # `minefields[]` (M10-T15, Q20): each {anchor: UniversePos (its `centre`), entry:
-##                                                  #       the `MineFieldPlan` entry with its centre at the anchor}; may be empty
-##      "civilian_names": Dictionary,               # (M5-T30) civilian hull -> PackedStringArray of names; may be empty
-##      "placeholders": Dictionary,                 # (M5-T30) filled by `resolve_random_civilian`: "{civilian}" -> name
-##      "relations": Array[Dictionary],             # (M10-T02) per-scenario faction relation overrides, `{a, b, relation}` with
-##                                                  #       `Factions.Relation` values; `Factions.apply_overrides` lays them over the file
-##      "capital_orders": Dictionary,               # (M10-T77, Q100) faction -> whether its capitals take the player's orders
-##                                                  #       (`CapitalOrderRule`; absent: by the faction's relation to the player)
-##      "hud": Dictionary,                          # (M8-T08) HUD options: {"capital_markers": bool} turns the far capitals' markers
-##                                                  #       on or off for this scenario (absent: `data/hud/capital_markers.json`)
-##      "frame": Dictionary}                        # (M6-T09) the `anchor` and `epoch` blocks: where the World anchors and
-##                                                  #       the system time at the start (`ScenarioFrame.parse`); every
-##                                                  #       position above is measured from that anchor
-## Every spawn (wave or load) carries "wing" (a wing's name, "" for none; it needs an "ai" behaviour), "cargo_pods" (M5-T16: how
-## many cargo pods a hull with pod mounts flies with, 0-3; -1, the default, mounts them all) and "forward" (M5-T16: the spawn's
-## own heading, a Vector3; zero, the default, takes the player's). A wing named by a spawn
-## but not declared in `wings[]` is a group led by its first ship, engaging at will, in a finger-four.
-## Errors are returned, not pushed: the caller decides how loud a broken scenario is.
+## Reads a scenario file (`data/scenarios/*.json`) into a validated spawn list; pure, never touches the scene tree.
+## The caller spawns every entry through `World.spawn()`; positions stay `UniversePos`, never squeezed through a float32.
+## Every block's keys, types and defaults, and the result's shape: `docs/missions/scenario-schema.md`.
+## Errors are returned (`{"ok": false, "error": "<source>: <what is wrong>"}`), not pushed: the caller decides how loud.
+
+## The keys each block accepts, one list per block (`ScenarioSchemaDoc` renders them; unknown keys are not refused yet).
+const ROOT_KEYS: Array[StringName] = [&"scenario_id", &"description", &"system_id", &"player", &"props", &"jumpgates", &"pools",
+		&"loop", &"routes", &"spawns", &"wings", &"mission", &"cinematics", &"waves", &"asteroid_belts", &"minefields",
+		&"civilian_names", &"anchor", &"epoch", &"station", &"hud", &"capitals", &"relations", &"capital_orders"]
+const PLAYER_KEYS: Array[StringName] = [&"position", &"forward", &"velocity", &"home", &"type", &"launch_bay", &"launch"]
+const LAUNCH_KEYS: Array[StringName] = [&"wing", &"door"]
+const PROP_KEYS: Array[StringName] = [&"type", &"name", &"position", &"velocity", &"asset"]
+const JUMPGATE_KEYS: Array[StringName] = [&"name", &"position", &"place", &"from", &"station", &"bearing", &"facing"]
+const LOOP_KEYS: Array[StringName] = [&"from_wave", &"add_per_loop", &"skill_step"]
+const ROUTE_KEYS: Array[StringName] = [&"name", &"cruise_mps", &"pace", &"loop", &"waypoints"]
+const WAYPOINT_KEYS: Array[StringName] = [&"position", &"demo", &"hold_s"]
+const SPAWN_KEYS: Array[StringName] = [&"type", &"name", &"anchor", &"offset", &"velocity", &"at_s", &"behaviour", &"wing",
+		&"cargo_pods", &"forward", &"home"]
+## What a `spawns[]` entry adds to a wave spawn's keys.
+const LOAD_SPAWN_KEYS: Array[StringName] = [&"invulnerable", &"route"]
+const WAVE_KEYS: Array[StringName] = [&"name", &"delay_s", &"spawns", &"skill", &"aggression"]
+const WING_KEYS: Array[StringName] = [&"name", &"faction", &"leader", &"formation", &"order", &"home", &"flight", &"press",
+		&"members"]
+const CAPITAL_KEYS: Array[StringName] = [&"type", &"name", &"offset", &"forward", &"standin", &"hangar", &"helm"]
+const BELT_KEYS: Array[StringName] = [&"centre", &"size", &"count", &"radius_m", &"min_gap_m", &"seed", &"lane_m"]
+const STATION_KEYS: Array[StringName] = [&"cargo_ferry", &"reserve_traffic"]
+const HUD_KEYS: Array[StringName] = [&"capital_markers"]
+const MISSION_KEYS: Array[StringName] = [&"title", &"briefing", &"script", &"dialog", &"objectives", &"closing_lines", &"order"]
+const RELATION_KEYS: Array[StringName] = [&"a", &"b", &"relation"]
 
 ## A scenario capital's helm (M10-T16, `capitals[].helm`): held where it stands (its guns still free), or its brain's.
 const HELM_HOLD: StringName = &"hold"

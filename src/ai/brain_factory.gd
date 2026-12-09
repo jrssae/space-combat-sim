@@ -2,29 +2,21 @@ class_name BrainFactory
 extends RefCounted
 ## Scenario `behaviour` dictionary -> `PilotBrain` (architecture §15.8). Pure; waypoints in the dictionary are metres
 ## relative to an `anchor` universe position (the spawn point), so a scenario stays valid wherever it is placed.
+## The keys and words: `docs/missions/scenario-schema.md`.
 ##
-##     {"type": "idle", "hold": false}
-##     {"type": "patrol", "waypoints": [[x, y, z], ...], "cruise_mps": 80}
-##     {"type": "attack"}
-##     {"type": "aggro", "waypoints": [...], "cruise_mps": 80, "aggro_range_m": 1500}
-##     {"type": "ai", "profile": "ally_starfury" | "raider" | "instructor", "orders": "engage" | "attack" | "form" | "cover",
-##      "skill": "rookie" | "regular" | "veteran" | "ace" | 0-1, "aggression": "passive" | ... | "reckless" | 0-1,
-##      "objective": "NAV ALPHA", "guard": {"post": [x, y, z]} | {"ship": "ALPHA 2", "offset": [x, y, z]}, + "radius_m": 1500}
-##
-## `ai` (M3-T06) is an `AiPilot` with the named `AiProfile` (required), orders (`AiContext.ORDER_WORDS`, default `engage`),
-## skill and aggression (M3-T13, default the profile's) and an optional objective (M3-T17), seeded from the seed. `guard`
-## (M3-T10) gives it a post: a point relative to the anchor, or a ship by name and a body-frame slot (x right, y up, +z
-## behind), with `radius_m` (default 1500). `patrol` (M3-T10) is `{"waypoints": [[x, y, z], ...], "cruise_mps": 80}`
-## relative to the anchor, looped, and yields to any attack the orders allow.
-##
-## Any behaviour may carry `"running_lights": "on" | "off"` (M3-T27, Q27): whether the ship starts lit, or dark until it attacks. By
-## default a ship on patrol hides (`patrol`, `aggro`, and `ai` with a `patrol` route); every other starts lit. Pure data, so a scenario
-## can change one with no code.
+## An `ai` behaviour is an `AiPilot` with the named `AiProfile`, seeded from the seed; `guard` gives it a post (a point, or a
+## ship by name and a body-frame slot: x right, y up, +z behind); `patrol` loops a route and yields to any attack the orders allow.
+## Any behaviour may carry `running_lights`: by default a ship on patrol hides (`patrol`, `aggro`, `ai` with a `patrol`
+## route) and every other starts lit.
 ##
 ## Returns `{"ok": bool, "error": String, "brain": PilotBrain}`; the error names the offending key
 ## (`behaviour.waypoints[1]: ...`) so a scenario loader can report it with its own prefix.
-
 const BEHAVIOURS: Array[StringName] = [&"idle", &"patrol", &"attack", &"aggro", &"ai"]
+## The keys a behaviour accepts (which apply depends on its `type`), its `patrol` block and its `guard` block.
+const BEHAVIOUR_KEYS: Array[StringName] = [&"type", &"hold", &"waypoints", &"cruise_mps", &"aggro_range_m", &"profile", &"orders",
+		&"skill", &"aggression", &"objective", &"guard", &"patrol", &"running_lights"]
+const PATROL_KEYS: Array[StringName] = [&"waypoints", &"cruise_mps"]
+const GUARD_KEYS: Array[StringName] = [&"post", &"ship", &"offset", &"radius_m"]
 const DEFAULT_TACTICS_PATH: String = "res://assets/ai/raider_tactics.tres"
 const DEFAULT_CRUISE_MPS: float = 80.0
 const DEFAULT_AGGRO_RANGE_M: float = 1500.0

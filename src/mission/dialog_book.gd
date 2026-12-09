@@ -15,8 +15,8 @@ const WORDS_PER_SECOND: float = 2.5
 const MIN_HOLD_S: float = 2.0
 
 const _ID_PATTERN: String = "^[a-z0-9_]+$"
-const _SPEAKER_KEYS: Array[String] = ["id", "name", "callsign", "faction"]
-const _LINE_KEYS: Array[String] = ["id", "speaker", "text", "voice", "hold_s"]
+const SPEAKER_KEYS: Array[String] = ["id", "name", "callsign", "faction"]
+const LINE_KEYS: Array[String] = ["id", "speaker", "text", "voice", "hold_s"]
 
 
 ## Who talks: the name for the log, the callsign the comms panel shows, and the faction that colours it.
@@ -92,8 +92,8 @@ func add_speakers(data: Variant, source: String) -> String:
 		if not (entry is Dictionary):
 			return "%s must be an object" % where
 		var d: Dictionary = entry
-		var problem: String = _unknown_key(d, _SPEAKER_KEYS, where)
-		for key: String in _SPEAKER_KEYS:
+		var problem: String = _unknown_key(d, SPEAKER_KEYS, where)
+		for key: String in SPEAKER_KEYS:
 			if problem.is_empty():
 				problem = _text_problem(d, key, where)
 		if not problem.is_empty():
@@ -126,7 +126,7 @@ func add_lines(data: Variant, source: String) -> String:
 		if not (entry is Dictionary):
 			return "%s must be an object" % where
 		var d: Dictionary = entry
-		var problem: String = _unknown_key(d, _LINE_KEYS, where)
+		var problem: String = _unknown_key(d, LINE_KEYS, where)
 		for key: String in ["id", "speaker", "text", "voice"]:
 			if problem.is_empty():
 				problem = _text_problem(d, key, where)
