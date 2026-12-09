@@ -6,7 +6,7 @@
 # renderers and %APPDATA% minutes after a push; it proves nothing about bit-exact parity with real Windows (Wine's C runtime
 # is not Microsoft's).
 # Usage: proton_smoke.sh [<run id>] [--keep-prefix]
-#   <run id>       a CI run with a windows-release artifact (default: the latest green CI run on m9)
+#   <run id>       a CI run with a windows-release artifact (default: the latest green CI run on the current branch, else main)
 #   --keep-prefix  reuses the prefix of an earlier run and leaves it in place afterwards (default: fresh, then removed)
 # The Wine prefix is reports/proton/prefix/, never one of Steam's. Output: reports/proton/<run id>/ (zip, release/, logs,
 # summary.txt); screenshots: references/screenshots/M9-T16 proton/<run id>/. A switched-off pad is noted, not failed.
@@ -38,8 +38,14 @@ require_tools() {
     [[ -x "${PROTON_DIR}/proton" ]] || die "no ${PROTON_NAME} at ${PROTON_DIR}; install it (e.g. with ProtonUp-Qt)"
 }
 
+# The zip to test: the checked-out branch's newest green build (a milestone's merge candidate), or main's when it has none.
 latest_green_run() {
-    gh run list --branch m9 --workflow CI --status success --limit 1 --json databaseId -q '.[0].databaseId'
+    local branch run
+    branch="$(git -C "${ROOT}" branch --show-current)"
+    for b in ${branch:+"${branch}"} main; do
+        run="$(gh run list --branch "${b}" --workflow CI --status success --limit 1 --json databaseId -q '.[0].databaseId')"
+        [[ -n "${run}" ]] && { echo "${run}"; return; }
+    done
 }
 
 # Downloads and unpacks the run's zip, once; a second call for the same run reuses it.
@@ -203,7 +209,7 @@ main() {
     done
     require_tools
     [[ -n "${run}" ]] || run="$(latest_green_run)"
-    [[ -n "${run}" ]] || die "no green CI run on m9"
+    [[ -n "${run}" ]] || die "no green CI run on this branch or main"
     local outdir="${WORK}/${run}" shotdir="${SHOT_ROOT}/${run}" result=0
     mkdir -p "${outdir}" "${shotdir}"
     [[ -z "$(prefix_processes)" ]] || die "processes of ${PREFIX} are already running"
