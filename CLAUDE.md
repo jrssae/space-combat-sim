@@ -46,11 +46,13 @@ site do not.
 
 Milestones were renumbered on 2026-11-18 (`docs/roadmap.md`, "After the tutorial", has the mapping): docs and code written
 before then use the old numbers, so an old "M12" means today's M10 (factions and capital ships), an old "M9" today's M26.
-M8.5 (Opus maintainability, `m8.5-opus-maintainability.md`) was added on 2026-11-19 between M8 and M9 without renumbering.
+M8.5 (Opus maintainability, `m9.5-opus-maintainability.md`) was added on 2026-11-19 between M8 and M9 without renumbering;
+it was renamed and reordered to M9.5 on 2026-12-08.
 M13.5 (fit and finish, `m13.5-fit-and-finish.md`) was added on 2026-11-27 between M13 and M14 the same way.
 
 Each milestone's row in `docs/roadmap.md`'s two milestone tables has a **Status**: `accepted` (the maintainer accepted it;
-with the date when known), `in progress` (its first task started), `planned` (its file is written, no task started), `not
+with the date when known), `in progress` (its first task started), `paused` (work stopped by the maintainer while another
+milestone runs; resumes where it left off), `planned` (its file is written, no task started), `not
 started` (a roadmap row only) or `not needed`. Update the row in the same commit that changes it: writing a milestone's file
 makes it `planned`, its first task's commit makes it `in progress`, the maintainer's acceptance makes it `accepted`. The
 milestone file's own status line says the same. A file can be written long before its milestone runs, so the roadmap's Status,

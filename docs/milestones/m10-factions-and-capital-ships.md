@@ -2,7 +2,7 @@
 
 > "The setting's fleets." (`docs/roadmap.md`)
 
-**Status:** **in progress; started 2026-11-20 while M8 finishes its close-out (Q48)**, before M8.5 (Opus maintainability)
+**Status:** **paused** (2026-12-09, while M9.5 runs; M9.5's Q10; resumes where it left off when M9.5 merges); **started 2026-11-20 while M8 finishes its close-out (Q48)**, before M9.5 (Opus maintainability)
 and M9 (Windows build). Work runs on branch `m10` in a worktree beside the main checkout (which stays on `m8` until M8 is
 accepted); `m8` is merged into `m10` as it moves. T19 (the raider strike carrier) is done. Every task checks M7 and M8 as
 built before relying on them.
@@ -59,11 +59,11 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q24 | Sound | Generated: each beam kind, interceptor fire, a capital's engines close by, the break-up, a reactor's blast, and the ancients' voices (the Shadows' scream, the Vorlon ships' tones) |
 | Q25 to Q30 | The raider strike carrier, built first (T19) | No weapons; opens its own jump points; has hull points (docked fighters die with it; sections come with T08 to T11). Its fighters arrive docked or out of its point beside it, by data per raid, and latch back onto free cradles when the raid is over, when badly damaged or before a jump; it waits with a time limit, then leaves them. It hangs back, turns away from attackers and jumps out when its hull is low or the raid ends. Length: none is published; pinned at **112 m** (the clamp pins' tips are 15.24 % of the length apart, 17 m for a Delta-V); surface option A, show green |
 | Q32 | Which ship models (2026-11-19) | Every remaining ship model (T50 to T60). Big hulls use the capital framework (T05), small civilians M5's civilian pipeline. M11 keeps the Thunderbolt's `ShipSpec`, cockpit and unlock |
-| Q33 | The ship catalogue as data (2026-11-19) | A new task, T61, before T05 and the hull tasks, so registering a hull is one entry and one `.tres` (M8.5's Q4) |
-| Q34 | When M10 starts (2026-11-20) | Right after M8 is accepted, before M8.5 and M9, which come after M10 |
+| Q33 | The ship catalogue as data (2026-11-19) | A new task, T61, before T05 and the hull tasks, so registering a hull is one entry and one `.tres` (M9.5's Q4) |
+| Q34 | When M10 starts (2026-11-20) | Right after M8 is accepted, before M9.5 (then M8.5) and M9, which were planned to come after M10 |
 | Q35 | Show images (2026-11-20) | Verified by the maintainer on 2026-11-20, who supplied the missing ones: `references/show/m10/<hull id>/` (gitignored; the Primus is `centauri_primus`) with `SOURCES.md` and `index.html`; T01 uses them |
 | Q36 | Section measure for open STLs (2026-11-20) | A new small task, T62, before any hull work: the section measure cannot be trusted on STLs that are not watertight |
-| Q37 | What M8.5 left for M10 (2026-11-20) | The catalogue pages `ai-profiles.md` and `factions.md`, `adding-a-hull.md`, the native splits and splitting grown GDScript files are done in M8.5, after M10, not in M10 |
+| Q37 | What M9.5 left for M10 (2026-11-20) | The catalogue pages `ai-profiles.md` and `factions.md`, `adding-a-hull.md`, the native splits and splitting grown GDScript files are done in M9.5, after M10, not in M10 (2026-12-09: moved into M9.5, which runs now with M10 paused; `adding-a-hull.md` not needed, the howtos cover it) |
 | Q38 | Budgets (2026-11-20) | T05 proposes a triangle and texture (VRAM) budget per class (fighter, small craft, cruiser, capital, dreadnought) from a GPU test with several hulls in view; the maintainer approves it; every hull task stays within it |
 | Q39 | Parallel agents (2026-11-20) | At most two at a time unless the maintainer says otherwise |
 | Q40 | A generic STL-to-model builder (2026-11-20) | Studied and declined: it passes silhouettes only at 2 to 6 times the triangle budget and fails sections on multi-part and organic hulls. Hulls stay hand-written generators |
@@ -250,7 +250,7 @@ console commands and providers (§6.4), `SettingsSchema` entries and `info.md` k
 Out:
 - Stations and the raider control ship ("Not in M10" above).
 - The player at a capital's helm (T49) and the Thunderbolt's `ShipSpec`, cockpit and unlock: M11.
-- M8.5's follow-ups (Q37).
+- M9.5's follow-ups (Q37).
 - Commanding fleets (orders to ships other than the player's).
 - Docking, recovering fighters into a bay, boarding and salvage of hulks (M32 or later).
 - Story missions with the fleets (M32); voiced lines (M33).
