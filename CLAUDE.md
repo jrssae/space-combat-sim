@@ -13,8 +13,10 @@ official or ripped franchise assets (models, textures, audio, footage, logos). A
 
 ## Where things are
 
-- `docs/architecture.md`: the design contract (stack, decisions, layout, flight model, input, rendering, assets,
-  tests, conventions). Read it before writing code.
+- `docs/README.md`: the reading map. Per job (write a mission, add a fighter or capital, fix flight, touch native, add a setting,
+  fix a platform) the files to read, in order, with token sizes. Start there.
+- `docs/architecture.md`: the design contract's index (stack, decisions, layout, flight model, input, rendering, assets,
+  tests, conventions). Find the page for your topic in the index; grep, never read whole.
 - `docs/milestones/`: one file per planned milestone, with its acceptance criteria and the **ordered task list**.
 - `docs/roadmap.md`: every milestone in two tables whose **Status** column says which one is current, and what comes after,
   so you do not paint us into a corner.
@@ -35,12 +37,7 @@ official or ripped franchise assets (models, textures, audio, footage, logos). A
 4. Find the current milestone in `docs/roadmap.md`'s milestone tables: the row whose Status is `in progress`. Open its file in
    `docs/milestones/`, find the first task in its task table whose Status is not `done` (or `not needed`) and whose "Done
    when" is not met, and do that one task as one PR-sized change. If no row is `in progress`, or more than one is, ask the
-   maintainer which milestone to work on; never pick one by its file's name or date. If none of the scripts exist yet, you
-   are on **M1-T01**.
-
-Until T01 lands, download/clone details are in `docs/research-notes.md` ("Container findings"): GitHub release
-assets and `git clone` work through the proxy; `archive/refs/tags/*.zip`, `api.github.com` and the Godot docs
-site do not.
+   maintainer which milestone to work on; never pick one by its file's name or date.
 
 ## Milestone documents
 
@@ -75,7 +72,7 @@ The table must always match reality:
 - Set `done` only when the work is merged into the milestone branch, its post-merge tests pass and it is pushed. A row
   never says `done` while a review finding or fix round is still open; it stays `in progress` until then.
 - A task that is dropped or replaced becomes `not needed` with the reason (for example "superseded by T38"), never deleted.
-- The current table lives on the milestone branch (`m4` for M4). `main` and other milestone branches carry older copies
+- The current table lives on the milestone branch (for example `m4` for M4). `main` and other milestone branches carry older copies
   until the milestone merges, so read and edit the one on the milestone branch.
 
 Why: before the column existed, status was only implied by "Done" bullets, as-built notes and commit subjects, so
@@ -157,7 +154,7 @@ been planned were taken for done.
 - Commit subjects start with the task id, e.g. `M1-T08: flight model and assist`. Do not push or open PRs unless
   asked; the maintainer handles git remotes.
 - Confirm each milestone is complete by asking the user, but once confirmed, merge to main.
-- Comments in the code must explain the goal of the method, not the functionality of the code. complex logic must explain what it's purpose is, not what it is actually doing. Comments must be human readable and short; do not over explain. 
+- Comments in the code must explain the goal of the method, not the functionality of the code. complex logic must explain what it's purpose is, not what it is actually doing. Comments must be human readable and short; do not over explain. New comments carry no task ids, dates or "the maintainer".
 - Each task mentioned to the user must use a short, one sentence explanation in parenthesis such as this example: "After that I'll start T19 (Splat LOD chain and LodSwitcher) properly." This is so the user can more easily understand what the task is.
 - Keep a list of all console commands in an info.md document
 - Cinematic shots (maintainer, 2026-12-03): a cut never lands on the same or nearly the same camera angle as the shot before
@@ -207,7 +204,7 @@ python3 -m tools.procgen list
 .tools/godot/godot --headless --path . --import
 .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
 GUT_SLOW=1 .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit  # with the slow files (run_tests.sh and CI set it)
-.tools/godot/godot --path . --quit-after 180 --headless        # smoke-run the main scene (after M1-T15)
+.tools/godot/godot --path . --quit-after 180 --headless        # smoke-run the main scene
 .tools/godot/godot --headless --path . -- --console-strict --console-exec="wait 30; state ship; quit"  # drive a live build
 scripts/bench_quick.sh                                          # quick performance check, ramps the ship count (< 10 min)
 scripts/bench.sh <label>                                        # the full M4 benchmark sweep (max N per layout; 30 min or more)

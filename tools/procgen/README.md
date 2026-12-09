@@ -28,63 +28,30 @@ python3 -m unittest discover -s tools/procgen/tests -t . -v
 ## Layout
 
 ```
-core/context.py    BuildContext (out_dir, seed, options, rng) and AssetOutputs (what build() returns)
-core/color.py      blackbody star colours, sRGB transfer
-core/manifest.py   manifest.json builder/validator/writer, the mesh section's validation
-core/geometry.py   Mesh + Material, primitives (box, tapered box, lathe, loft, superellipse, ellipsoid cap), with UVs
-core/sampling.py   mesh -> surface samples (area-weighted, stratified, R2 low-discrepancy): centring, chunks, bakes
-core/obj.py        OBJ/MTL writer and a small reader for tests
-core/glb.py        binary glTF writer (and a reader for tests): positions, normals, one UV set, a material a primitive
-core/uv_atlas.py   charts (the primitives' own UVs or the unwrapper's regions) and the shelf packer (M4-T30a)
-core/raster.py     atlas buffers: world position, normal, part, material, chart and sharp-edge distance per texel
-core/textures.py   the texture maps: paint, markings (bands, a stroke font, decals, soot, windows), wear, grooves, occlusion, emissive
-core/image.py      8-bit PNG writer and reader with zlib alone
-core/textured_mesh.py  write_textured_mesh: the textured glb, its four maps with .import sidecars, the manifest's mesh section
-core/livery.py     the Starfury's wing liveries: zones, patterns, number fields, the digit atlas (M4-T30b)
-core/chunks.py     break-up chunks: the parts grouped per chunk, placed at their samples' centroid, one OBJ each
-core/pieces.py     big stand-in pieces (the station, the capital hulls): a textured mesh and its bounds each
-core/panorama.py   equirectangular sky panoramas: soft blobs composited onto the sphere (M4-T30c)
-core/rotations.py  quaternions and rotation matrices for the sky's nebula
-parts/             reusable parametric parts: hull (fuselage, canopy, cockpit interior/tub,
-                   upright cylinder hull with painted bands, faceted wedge fuselage with a framed
-                   cockpit window and its first-person frame mesh), propulsion (nozzle, RCS cone,
-                   engine pod, ring-faced pod, claw vane cluster with RCS blocks, pilot_tags),
-                   structure (strut, trussed strut with ladder webs and painted bands, block,
-                   panel, mast), weapons (gun barrel, twin gun mount), wing (delta wing,
-                   vent grille); hull also has the raider's hump and canopy panel, propulsion
-                   its nacelle drum.
-                   Spec dataclass + Style in, Part out (mesh, named anchors, collision primitives,
-                   mass)
-styles/            design languages: Style (material roles, panel, wear and marking parameters); earthforce.py, raider.py
-core/civilian.py   the civilian ships' shared pipeline (M5-T22, textured from M5-T27): Piece, mirroring with twins, the
-                   visible surface (sampling with burial) for the body origin and the chunks, write_hull (the textured
-                   hull, its OBJ and chunk cuts), write_model (a turret or a cargo pod), at_texel (a style's texture pack
-                   scaled to the hull's texel)
-parts/saturn.py    the Saturn family (M5-T12): lead ship, frames, drum frame, engine section, banded cylinders and
-                   tanks, transport pods with recessed ribbed ends and rails, arms, junctions, turret pads; each
-                   piece carries a burial volume and a side (centre line or right, mirrored)
-parts/turret.py    defensive turret model (base, dome, twin barrels) at any size, and write_turret (its textured mesh)
-parts/solids.py    burial volumes (box, lathe, prism, capsule, union, difference) that drop hidden surface samples
-styles/ea_civilian.py the Earth Alliance civilian palette and texture pack; ea_civilian(overrides, engine_glow) repaints
-                   roles per hull
-parts/centauri.py  the Centauri Brezebel (M5-T15): the elliptic lens hull (bow, arms), engine bay, dorsal fitting,
-                   fairings, hooked tip fins and the Centauri turret, each with its burial solid
-parts/skylark.py   the Skylark transport (M5-T13; rebuilt in M10-T97): its 174 shells measured off the reference into
-                   parts/skylark_data.json (tools/refview/skylark_measure.py), built as slab stacks, thinned and
-                   charted, grouped into the seam layout's pieces, with hit volumes, burial solids and sides
-styles/centauri.py the Centauri palette (violet, gold, lavender trim) and texture pack (polished paint)
-parts/brakiri.py   the Brakiri Bokmai (M5-T22): bow blade lofted up through measured sections, flank insets, windows,
-                   spine, keel web, swept arms and fork struts, posts, engine lofts with cups and domes, fins, spindle;
-                   the cargo pod model and the Brakiri turret
-styles/brakiri.py  the Brakiri palette (olive frame, pale pods with their own grid, yellow) and texture pack, BOLT_SRGB,
-                   GLOW_SRGB
-parts/narn_transport.py the Narn transport (rebuilt in M10-T97): its 12 shells measured off the reference into
-                   parts/narn_transport_data.json (tools/refview/narn_transport_measure.py), built as slab stacks,
-                   thinned, painted by cuts at T14's edges, grouped into pieces with hit volumes and burial solids;
-                   parts/narn.py keeps the turret
-assets/__init__.py registry: ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]]
-assets/<id>.py     one module per asset, exposing build(ctx)
-tests/             unittest: core, parts, CLI, and every asset
+__main__.py, build.py   the CLI (`list`, `build`) and the build driver (worker processes, exit codes)
+assets/__init__.py      registry: ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]]
+assets/<id>.py          one module per asset id, exposing build(ctx): ships (starfury_aurora, raider_fighter, faction
+                        fighters through faction_fighter.py, the civilian hulls, capital_hulls.py, ea_*.py, narn_frazi.py,
+                        minbari_*.py), the station and jumpgate, props (nav_buoy, space_mines, asteroids, planet,
+                        sky_default), app_icon and the sfx_*.py audio
+core/                   shared machinery, no ship knowledge:
+                          context, manifest, color, rotations     build context, manifest.json builder, colour maths
+                          geometry, sdf, isosurface, sweep      meshes, primitives, signed-distance and loft helpers
+                          sampling, raster, uv_atlas, textures,   surface samples, atlas, the texture maps and their detail
+                            detail_layer, hull_decals, seams
+                          textured_mesh, glb, obj, image, chunks, writers (glb, obj, png), the textured mesh, break-up chunks,
+                            pieces, far_mesh, decimate            big stand-in pieces, far meshes
+                          civilian, capital, floating, loadout    the civilian and capital pipelines, loadouts
+                          audio, loudness, sound_match            the sfx synthesis
+                          panorama, livery, budgets, ...          sky panoramas, the Starfury liveries, triangle budgets
+parts/                  reusable parametric parts and per-hull builders (Spec dataclass + Style in, Part out: mesh, named
+                        anchors, collision primitives, mass): hull, propulsion, structure, weapons, wing, cockpit, turret,
+                        solids (burial volumes), slabs; one module per hull (starfury, raider, saturn*, skylark, narn*, centauri*,
+                        brakiri, thunderbolt, ea_*, minbari_flyer, station*, capital*); `<hull>_data.json` holds measured
+                        shells; `*_fidelity.py` the fidelity harnesses
+styles/                 design languages: Style (material roles, panel, wear and marking parameters) per faction or hull
+                        (earthforce, raider, ea_*, narn*, centauri*, brakiri, drazi, minbari_*, organic, capital, ...)
+tests/                  unittest: core, parts, CLI, and every asset
 ```
 
 ## Conventions every generator follows
