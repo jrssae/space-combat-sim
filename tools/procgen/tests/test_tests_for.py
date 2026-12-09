@@ -169,6 +169,27 @@ class WrapperTest(unittest.TestCase):
         self.assertNotIn("SimCore", own)
         self.assertIn("ScsSimCore", _MOD.rust_classes("blast_rows")[1])
 
+    def test_own_tests_add_to_the_wrappers_tests(self) -> None:
+        found = TestsForTest.lines_of("native/src/sim_core.rs")
+        self.assertIn("tests/unit/test_core_threads.gd (indirect)", found)
+        self.assertIn("tests/unit/test_sim_core.gd", found)
+
+    def test_a_module_is_matched_by_its_file_not_a_name_prefix(self) -> None:
+        found = TestsForTest.lines_of("native/src/civilian.rs")
+        self.assertFalse([line for line in found if "civilian_colours" in line or "civilian_meshes" in line])
+
+    def test_a_secondary_impl_module_adds_the_tests_named_for_its_stem(self) -> None:
+        self.assertIn("tests/integration/test_blast_threads.gd", TestsForTest.lines_of("native/src/blast_rows.rs"))
+
+    def test_comments_do_not_name_a_module(self) -> None:
+        self.assertEqual(_MOD.gd_code('var a := 1  # ScsSimCore\nvar s := "# keep"  # gone\n'), 'var a := 1  \nvar s := "# keep"  \n')
+
+    def test_the_parity_set_is_the_tests_that_read_the_recordings(self) -> None:
+        always = _MOD.rust_always(_MOD.Index() if _INDEX is None else _INDEX)
+        self.assertIn("tests/unit/test_sim_core.gd", always)
+        self.assertIn("tests/unit/test_parity_fixture.gd", always)
+        self.assertNotIn("tests/unit/test_keyboard_parity.gd", always)
+
     def test_a_module_with_only_always_tests_warns(self) -> None:
         run = tests_for("native/src/maths_golden.rs")
         self.assertIn("no tests found for native/src/maths_golden.rs", run.stderr)

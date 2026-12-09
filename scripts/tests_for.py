@@ -14,9 +14,10 @@ Usage:
 Mapping:
     GDScript   tests naming the file's class_name (or autoload name), loading its res:// path, or called test_<stem>*.gd; else the tests of the files
                that use it, level by level, until some are found
-    Rust       tests naming the module's file or one of its #[class(...)] Godot classes (full struct name), plus the parity and
-               kernel-guard tests; with no more specific test, the nearest tests of the GDScript wrappers naming the class (or the
-               class a `#[godot_api(secondary)]` impl extends), else of the modules that use it; `cargo test` covers the in-file tests
+    Rust       tests naming the module's file or one of its #[class(...)] Godot classes in code (comments ignored), plus the tests
+               of the GDScript wrapper named for those classes, the tests named for the stem of a `#[godot_api(secondary)]` module
+               (blast_rows -> test_blast*), the kernel guard and the tests that read the parity recordings; else the tests of the
+               modules that use it; `cargo test` covers the in-file tests
     Python     unittest modules that import the module (or are called test_<stem>.py); else the same walk up its importers
     a test     maps to itself
 Unknown files are noted on stderr and contribute nothing; a known file with no test gets a warning naming the run to try.
@@ -45,9 +46,17 @@ SKIP_ANYWHERE = {".git", ".godot", ".venv", "target", "__pycache__", ".claude"}
 SKIP_TOP = {".tools", "reports", "assets", "build"}  # top level only: tools/procgen/assets is source
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 RES_GD = re.compile(r"res://[^\"'\s)]+\.gd")
+# A string literal or a comment; a comment is dropped and a string kept so `#` inside a string survives.
+GD_STRING_OR_COMMENT = re.compile(r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|#[^\n]*")
+RS_COMMENT = re.compile(r"//[^\n]*")
 AUTOLOAD = re.compile(r'^(\w+)="\*?res://([^"]+\.gd)"', re.M)
 
 Found = tuple[set[str], set[str]]  # (tests found by name, tests found by walking up the users)
+
+
+def gd_code(text: str) -> str:
+    """GDScript text without comments, so a name in prose is not a reference."""
+    return GD_STRING_OR_COMMENT.sub(lambda m: m.group(0) if m.group(0)[0] in "\"'" else "", text)
 
 
 def rel(path: Path) -> str:
@@ -108,7 +117,6 @@ class Index:
         self.gd_tests = {k for k in self.gd if k.startswith(GD_TEST_ROOT + "/") and Path(k).name.startswith("test_")}
         self.gd_class = {k: m.group(1) for k, t in self.gd.items() if (m := re.search(r"^class_name\s+(\w+)", t, re.M))}
         # An autoload is reached by its project.godot name, so that name counts like a class_name.
-        names = dict(self.gd_class)
         project = ROOT / "project.godot"
         section = read(project).split("[autoload]", 1)[-1].split("\n[", 1)[0] if project.is_file() else ""
         self.gd_autoload = {path: name for name, path in AUTOLOAD.findall(section) if path in self.gd}
@@ -117,6 +125,8 @@ class Index:
             self.gd_names[k].add(name)
         classes = {n for ns in self.gd_names.values() for n in ns}
         self.gd_idents = {k: set(IDENT.findall(t)) for k, t in self.gd.items()}
+        self.gd_test_code = {k: gd_code(self.gd[k]) for k in self.gd_tests}
+        self.gd_test_idents = {k: set(IDENT.findall(t)) for k, t in self.gd_test_code.items()}
         self.users_of_class: dict[str, set[str]] = defaultdict(set)
         self.users_of_path: dict[str, set[str]] = defaultdict(set)
         for k, text in self.gd.items():
@@ -128,7 +138,7 @@ class Index:
         for p in walk(RUST_ROOT, ".rs"):
             name = rust_module(p)
             if name != "lib":
-                self.rust_text[name] = self.rust_text.get(name, "") + read(p)
+                self.rust_text[name] = self.rust_text.get(name, "") + RS_COMMENT.sub("", read(p))
         self.py_text: dict[str, str] = {}
         self.py_tree: dict[str, ast.Module | None] = {}
         for d in PY_DIRS:
@@ -201,18 +211,23 @@ def rust_classes(module: str) -> tuple[list[str], list[str]]:
 
 
 def rust_own_tests(module: str, idx: Index) -> Found:
-    """Tests that name the Rust module or its Godot classes (direct), and the nearest tests of the GDScript wrappers naming them."""
+    """Tests that name the Rust module or its Godot classes in code (direct), plus the tests of the GDScript wrappers naming them."""
     own, extended = rust_classes(module)
     # The bare module name is too common an identifier (rows, constants), so a test names a module by its file instead.
     file_ref = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(module) + r"\.rs\b|native/src/" + re.escape(module) + r"\b")
-    direct = {k for k in idx.gd_tests if idx.gd_idents[k] & set(own) or file_ref.search(idx.gd[k])}
-    direct |= {k for k in idx.gd_tests if Path(k).name.startswith("test_" + module)}
-    # A GDScript wrapper that names the full Rust class is the class's user, so its tests cover the Rust file too.
-    if direct - rust_always(idx):
-        return direct, set()  # tests naming the module are closer than its wrappers' tests
+    direct = {k for k in idx.gd_tests if idx.gd_test_idents[k] & set(own) or file_ref.search(idx.gd_test_code[k])}
+    direct |= {k for k in idx.gd_tests if Path(k).name == f"test_{module}.gd"}
+    if extended:
+        # A module that only extends a shared class is tested by the tests named for its stem (blast_rows -> test_blast*).
+        stem = re.sub(r"_(rows|kernels)$", "", module)
+        direct |= {k for k in idx.gd_tests if Path(k).name.startswith("test_" + stem)}
     wrappers = {k for k, idents in idx.gd_idents.items() if k not in idx.gd_tests and idents & {*own, *extended}}
+    # Of the files naming a class, the one named for it is its wrapper (ScsSimCore -> sim_core.gd); the rest only use it.
+    flat = {re.sub(r"^scs", "", c.lower()) for c in (*own, *extended)}
+    named = {k for k in wrappers if Path(k).stem.replace("_", "") in flat}
+    wrappers = named or wrappers
     wrapped = set().union(*(tests_for_gd(w, idx)[0] for w in wrappers)) if wrappers else set()
-    if wrappers and not (wrapped - direct):
+    if wrappers and not wrapped:
         wrapped = walk_up(wrappers, idx.gd_users, idx.gd_tests)
     return direct, wrapped - direct
 
@@ -224,8 +239,9 @@ def rust_users(module: str, idx: Index) -> set[str]:
 
 
 def rust_always(idx: Index) -> set[str]:
-    """The tests every native change runs: the kernel guard and the parity recordings."""
-    return set(RUST_ALWAYS) | {k for k in idx.gd_tests if "parity" in Path(k).name}
+    """The tests every native change runs: the kernel guard and the tests that read the parity recordings."""
+    readers = {k for k in idx.gd_tests if "ParityFixture" in idx.gd_test_idents[k] or "fixtures/parity" in idx.gd_test_code[k]}
+    return set(RUST_ALWAYS) | readers
 
 
 def tests_for_rust(path: Path, idx: Index) -> Found:

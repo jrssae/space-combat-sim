@@ -48,7 +48,7 @@ STATUS_ACCEPTED = re.compile(r"^\*\*Status:\*\*\s*\**\s*accepted", re.I)
 MILESTONE_KEY = re.compile(r"m\d+(?:\.\d+)?")
 LIST_ITEM = re.compile(r"\s*(?:[-*]|\d+\.)\s")
 PATHLIKE = re.compile(r"^\S*(?:/|\.[A-Za-z0-9]+$)\S*$")
-SIZE_IN_NOTE = re.compile(r"^\s*~?(\d+(?:\.\d+)?)k\b")
+SIZE_IN_NOTE = re.compile(r"^\s*(?:~|about\s+)?(\d+(?:\.\d+)?)k\b")
 VENDORED_PREFIXES = ("addons/gut/", "addons/lens_effects/")
 
 
@@ -205,7 +205,9 @@ def mission_reading_list(root: Path) -> list[tuple[str, bool]]:
         elif LIST_ITEM.match(line):
             items.append(line)
             open_item = True
-        elif open_item and line.strip() and line[0] in " \t":
+        elif not line.strip():
+            continue  # an indented block after a blank line still belongs to the item
+        elif open_item and line[0] in " \t":
             items[-1] += " " + line.strip()
         else:
             open_item = False
@@ -219,11 +221,25 @@ def noted_paths(text: str) -> list[tuple[str, bool, str]]:
         if PATHLIKE.match(m.group(1)):
             note = re.match(r"\s*\(([^)]*)\)", text[m.end():])
             note_text = note.group(1) if note else ""
-            found.append((m.group(1), bool(re.search(r"\bplanned\b", note_text, re.I)), note_text))
+            found.append((m.group(1), bool(re.match(r"\s*planned\b", note_text, re.I)), note_text))
     return found
 
 
-def path_tokens(root: Path, entry: str, files: list[str]) -> int | None:
+def dir_files(root: Path, rel: str) -> list[str]:
+    """Every tracked file under a directory, whatever its suffix (git's list, else a filtered walk)."""
+    if (root / ".git").exists():
+        try:
+            out = subprocess.run(["git", "ls-files", "-z", "--", rel], cwd=root, capture_output=True, check=True)
+            names = [n for n in out.stdout.decode("utf-8").split("\0") if n and (root / n).is_file()]
+            if names:
+                return names
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    return [p.relative_to(root).as_posix() for p in (root / rel).rglob("*")
+            if p.is_file() and not SKIP_PARTS.intersection(p.relative_to(root).parts)]
+
+
+def path_tokens(root: Path, entry: str) -> int | None:
     """Tokens of a file, or of every tracked file in a directory; None when the path does not exist."""
     rel = entry.rstrip("/")
     path = root / rel
@@ -231,20 +247,15 @@ def path_tokens(root: Path, entry: str, files: list[str]) -> int | None:
         return path.stat().st_size // 4
     if not path.is_dir():
         return None
-    members = [f for f in files if f.startswith(rel + "/")]
-    if not members:
-        members = [p.relative_to(root).as_posix() for p in path.rglob("*")
-                   if p.is_file() and not SKIP_PARTS.intersection(p.relative_to(root).parts)]
-    return sum((root / f).stat().st_size // 4 for f in members)
+    return sum((root / f).stat().st_size // 4 for f in dir_files(root, rel))
 
 
 def reading_tokens(root: Path) -> tuple[int, list[str]]:
     """Total tokens (bytes / 4) of the existing listed paths, and the listed paths that exist."""
-    files = tracked_files(root) if root.exists() else []
     total = 0
     found: list[str] = []
     for entry, _planned in mission_reading_list(root):
-        tokens = path_tokens(root, entry, files)
+        tokens = path_tokens(root, entry)
         if tokens is not None:
             total += tokens
             found.append(entry)
@@ -270,14 +281,13 @@ def readme_size_problems(root: Path) -> list[str]:
     readme = root / "docs" / "README.md"
     if not readme.is_file():
         return []
-    files = tracked_files(root)
     problems: list[str] = []
     for path, planned, note in noted_paths(readme.read_text(encoding="utf-8")):
         size = SIZE_IN_NOTE.search(note)
         if size and (path.rstrip("/") + "/").startswith(VENDORED_PREFIXES):
             problems.append(f"docs/README.md: `{path}` is vendored upstream code and gets no size row; drop the row")
             continue
-        real = path_tokens(root, path, files)
+        real = path_tokens(root, path)
         if real is None:
             continue
         if planned:

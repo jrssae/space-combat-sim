@@ -58,8 +58,9 @@ under another name. CI runs the Python tests in a job of their own (`PYTHON_TEST
 line, sorted and deduplicated; `--staged` reads `git diff --cached --name-only`, `--base <rev>` the files changed since a revision.
 `--gut` prints the GUT `-gtest=res://...` argument and `--python` the unittest module names. The mapping: a GDScript file maps to
 the tests that name its `class_name`, load its `res://` path or are called `test_<stem>*.gd`; a Rust file under `native/src/` to the
-tests that name its module or its `#[class(...)]` Godot classes, the tests of the GDScript wrappers that name those classes, plus
-`test_sim_core.gd` (the kernel guard) and every `*parity*` test; a Python file under `tools/` or `scripts/` to the unittest modules
+tests that name its file or its `#[class(...)]` Godot classes in code (comments are ignored), the tests of the GDScript wrapper
+named for those classes, for a `#[godot_api(secondary)]` module the tests named for its stem (`blast_rows.rs` -> `test_blast*.gd`),
+plus `test_sim_core.gd` (the kernel guard) and every test that reads the parity recordings (`fixtures/parity`); a Python file under `tools/` or `scripts/` to the unittest modules
 that import it (or are called `test_<stem>.py`); a test file to itself. A file no test names is followed up the users graph (GDScript
 by class name and `res://` path, Python by absolute, relative and literal `importlib` imports, a Rust kernel by the native modules
 that name it) one level at a time until tests turn up; those lines end in `(indirect)` in the default output. Any changed `.rs` file

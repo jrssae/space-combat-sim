@@ -189,6 +189,19 @@ class ReadingBudgetTest(unittest.TestCase):
         _write(self.root, "tpl/sub/three.md", "x" * 8)
         self.assertEqual(len(sr.check_reading_budget(self.root)), 1)
 
+    def test_a_directory_counts_files_of_every_suffix(self) -> None:
+        _write(self.root, "tpl/a.gd", "x" * 40)
+        _write(self.root, "tpl/data.json", "x" * 200_000)
+        self.assertGreaterEqual(sr.path_tokens(self.root, "tpl/"), 50_000)
+
+    def test_planned_is_the_first_word_of_the_parenthetical(self) -> None:
+        _write(self.root, "docs/README.md", "## Write a mission\n\n- `a.md` (the planned list)\n- `b.md` (planned, ~6k)\n")
+        self.assertEqual(sr.mission_reading_list(self.root), [("a.md", False), ("b.md", True)])
+
+    def test_an_indented_block_after_a_blank_line_joins_the_item_and_an_unindented_line_ends_it(self) -> None:
+        _write(self.root, "docs/README.md", "## Write a mission\n\n- `a.md`\n\n  `b.md` (planned)\n\nStray `c.md`\n  `d.md`\n")
+        self.assertEqual(sr.mission_reading_list(self.root), [("a.md", False), ("b.md", True)])
+
 
 class ReadmeSizeTest(unittest.TestCase):
     def test_a_listed_size_far_from_the_real_one_fails_and_a_near_one_passes(self) -> None:
@@ -200,6 +213,16 @@ class ReadmeSizeTest(unittest.TestCase):
             self.assertEqual(sr.readme_size_problems(root), [])
             _write(root, "docs/README.md", "- `docs/a.md` (8k)\n- `docs/small.md` (2k)\n")
             self.assertEqual(len(sr.readme_size_problems(root)), 2)
+
+    def test_about_and_tilde_sizes_are_checked_like_plain_ones(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root, "docs/a.md", "x" * 20_000)
+            for note in ("(about 5k)", "(~5k)"):
+                _write(root, "docs/README.md", f"- `docs/a.md` {note}\n")
+                self.assertEqual(sr.readme_size_problems(root), [])
+            _write(root, "docs/README.md", "- `docs/a.md` (about 9k)\n")
+            self.assertEqual(len(sr.readme_size_problems(root)), 1)
 
     def test_a_directory_entry_is_checked_against_its_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
