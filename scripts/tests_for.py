@@ -12,10 +12,11 @@ Usage:
     --python   print the unittest module names instead (Python tests only)
 
 Mapping:
-    GDScript   tests naming the file's class_name, loading its res:// path, or called test_<stem>*.gd; else the tests of the files
+    GDScript   tests naming the file's class_name (or autoload name), loading its res:// path, or called test_<stem>*.gd; else the tests of the files
                that use it, level by level, until some are found
-    Rust       tests naming the module or one of its #[class(...)] Godot classes, plus the parity and kernel-guard tests, plus the
-               tests of the GDScript wrappers that name those classes; `cargo test` covers the in-file and tests.rs tests
+    Rust       tests naming the module's file or one of its #[class(...)] Godot classes (full struct name), plus the parity and
+               kernel-guard tests; with no more specific test, the nearest tests of the GDScript wrappers naming the class (or the
+               class a `#[godot_api(secondary)]` impl extends), else of the modules that use it; `cargo test` covers the in-file tests
     Python     unittest modules that import the module (or are called test_<stem>.py); else the same walk up its importers
     a test     maps to itself
 Unknown files are noted on stderr and contribute nothing; a known file with no test gets a warning naming the run to try.
@@ -44,6 +45,7 @@ SKIP_ANYWHERE = {".git", ".godot", ".venv", "target", "__pycache__", ".claude"}
 SKIP_TOP = {".tools", "reports", "assets", "build"}  # top level only: tools/procgen/assets is source
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 RES_GD = re.compile(r"res://[^\"'\s)]+\.gd")
+AUTOLOAD = re.compile(r'^(\w+)="\*?res://([^"]+\.gd)"', re.M)
 
 Found = tuple[set[str], set[str]]  # (tests found by name, tests found by walking up the users)
 
@@ -105,7 +107,15 @@ class Index:
         self.gd = {rel(p): read(p) for d in GD_DIRS for p in walk(d, ".gd")}
         self.gd_tests = {k for k in self.gd if k.startswith(GD_TEST_ROOT + "/") and Path(k).name.startswith("test_")}
         self.gd_class = {k: m.group(1) for k, t in self.gd.items() if (m := re.search(r"^class_name\s+(\w+)", t, re.M))}
-        classes = set(self.gd_class.values())
+        # An autoload is reached by its project.godot name, so that name counts like a class_name.
+        names = dict(self.gd_class)
+        project = ROOT / "project.godot"
+        section = read(project).split("[autoload]", 1)[-1].split("\n[", 1)[0] if project.is_file() else ""
+        self.gd_autoload = {path: name for name, path in AUTOLOAD.findall(section) if path in self.gd}
+        self.gd_names: dict[str, set[str]] = defaultdict(set)
+        for k, name in [*self.gd_class.items(), *self.gd_autoload.items()]:
+            self.gd_names[k].add(name)
+        classes = {n for ns in self.gd_names.values() for n in ns}
         self.gd_idents = {k: set(IDENT.findall(t)) for k, t in self.gd.items()}
         self.users_of_class: dict[str, set[str]] = defaultdict(set)
         self.users_of_path: dict[str, set[str]] = defaultdict(set)
@@ -142,16 +152,16 @@ class Index:
     def gd_users(self, path: str) -> set[str]:
         """The GDScript files that name the file's class_name or load its res:// path."""
         users = set(self.users_of_path.get(path, ()))
-        if path in self.gd_class:
-            users |= self.users_of_class.get(self.gd_class[path], set())
+        for name in self.gd_names.get(path, ()):
+            users |= self.users_of_class.get(name, set())
         users.discard(path)
         return users
 
 
-def walk_up(start: str, users, tests: set[str]) -> set[str]:
+def walk_up(start: str | set[str], users, tests: set[str]) -> set[str]:
     """The tests among the nearest users of a file: widen one level of users at a time and stop at the first level with tests."""
-    seen = {start}
-    frontier = {start}
+    seen = {start} if isinstance(start, str) else set(start)
+    frontier = set(seen)
     while frontier:
         level = set().union(*(users(f) for f in frontier)) - seen
         if level & tests:
@@ -175,31 +185,35 @@ def rust_module(path: Path) -> str:
     return Path(path.relative_to(ROOT / RUST_ROOT).parts[0]).stem
 
 
-def rust_classes(module: str) -> list[str]:
-    """Godot class names the module declares with #[class(...)] (the struct that follows the attribute)."""
-    names: list[str] = []
+def rust_classes(module: str) -> tuple[list[str], list[str]]:
+    """(Godot classes the module declares with #[class(...)], classes it only extends with #[godot_api(secondary)] impl).
+
+    Full struct names only: a prefix-stripped form (ScsSimCore -> SimCore) collides with GDScript classes.
+    """
+    own: list[str] = []
+    extended: list[str] = []
     for f in [ROOT / RUST_ROOT / (module + ".rs")] + walk(RUST_ROOT + "/" + module, ".rs"):
-        if not f.is_file():
-            continue
-        for m in re.finditer(r"#\[class\([^\]]*\)\]\s*(?:#\[[^\]]*\]\s*)*pub\s+struct\s+([A-Za-z0-9_]+)", read(f)):
-            names.append(m.group(1))
-            # The Godot-side name is usually the struct name without its Rust prefix (ScsHitSweep -> HitSweep).
-            if m.group(1).startswith("Scs"):
-                names.append(m.group(1)[3:])
-    return names
+        if f.is_file():
+            text = read(f)
+            own += re.findall(r"#\[class\([^\]]*\)\]\s*(?:#\[[^\]]*\]\s*)*pub\s+struct\s+([A-Za-z0-9_]+)", text)
+            extended += re.findall(r"#\[godot_api\(secondary\)\]\s*impl\s+([A-Za-z0-9_]+)", text)
+    return own, extended
 
 
 def rust_own_tests(module: str, idx: Index) -> Found:
-    """Tests that name the Rust module or its Godot classes (direct), and tests of the GDScript wrappers of those classes."""
-    classes = set(rust_classes(module))
-    words = {module, *classes}
-    direct = {k for k in idx.gd_tests if idx.gd_idents[k] & words}
+    """Tests that name the Rust module or its Godot classes (direct), and the nearest tests of the GDScript wrappers naming them."""
+    own, extended = rust_classes(module)
+    # The bare module name is too common an identifier (rows, constants), so a test names a module by its file instead.
+    file_ref = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(module) + r"\.rs\b|native/src/" + re.escape(module) + r"\b")
+    direct = {k for k in idx.gd_tests if idx.gd_idents[k] & set(own) or file_ref.search(idx.gd[k])}
     direct |= {k for k in idx.gd_tests if Path(k).name.startswith("test_" + module)}
-    # A GDScript wrapper that names the Rust class is the class's user, so its tests cover the Rust file too.
-    wrapped: set[str] = set()
-    for wrapper, idents in idx.gd_idents.items():
-        if wrapper not in idx.gd_tests and idents & classes:
-            wrapped |= set().union(*tests_for_gd(wrapper, idx))
+    # A GDScript wrapper that names the full Rust class is the class's user, so its tests cover the Rust file too.
+    if direct - rust_always(idx):
+        return direct, set()  # tests naming the module are closer than its wrappers' tests
+    wrappers = {k for k, idents in idx.gd_idents.items() if k not in idx.gd_tests and idents & {*own, *extended}}
+    wrapped = set().union(*(tests_for_gd(w, idx)[0] for w in wrappers)) if wrappers else set()
+    if wrappers and not (wrapped - direct):
+        wrapped = walk_up(wrappers, idx.gd_users, idx.gd_tests)
     return direct, wrapped - direct
 
 
@@ -209,9 +223,14 @@ def rust_users(module: str, idx: Index) -> set[str]:
     return {m for m, text in idx.rust_text.items() if m != module and pat.search(text)}
 
 
+def rust_always(idx: Index) -> set[str]:
+    """The tests every native change runs: the kernel guard and the parity recordings."""
+    return set(RUST_ALWAYS) | {k for k in idx.gd_tests if "parity" in Path(k).name}
+
+
 def tests_for_rust(path: Path, idx: Index) -> Found:
     module = rust_module(path)
-    always = set(RUST_ALWAYS) | {k for k in idx.gd_tests if "parity" in Path(k).name}
+    always = rust_always(idx)
     direct, wrapped = rust_own_tests(module, idx)
     if not ((direct | wrapped) - always):
         # A kernel is tested through the module that uses it: widen one level of users at a time.
@@ -290,7 +309,7 @@ def main(argv: list[str]) -> int:
         if not known:
             print(f"tests_for.py: note: no mapping for {name}", file=sys.stderr)
             continue
-        if not (d | i) or (name.endswith(".rs") and not ((d | i) - set(RUST_ALWAYS))):
+        if not (d | i) or (name.endswith(".rs") and not ((d | i) - rust_always(idx))):
             print(f"tests_for.py: warning: no tests found for {name}; run the area of its folder "
                   f"(scripts/run_tests.sh --area <name>) or scripts/run_tests.sh --quick", file=sys.stderr)
         cargo = cargo or name.endswith(".rs")

@@ -75,7 +75,7 @@ scripts/run_tests.sh --area <name>           # the GUT files under one heading o
 
 `run_tests.sh --area <name>` resolves the name first (an unknown or ambiguous one exits 2, before anything needs Godot), then builds the native library, imports and runs that area's files with `GUT_SLOW=0 GUT_BALANCE=0`. A name
 is a heading in lowercase with dashes (`flight`, `targeting-and-hud`, `world-and-rebase`), and a unique prefix is enough; `python`
-runs the quick Python list. `python` needs no Godot. An unknown or ambiguous name lists the areas. A new test goes under the fitting heading
+runs the quick Python list. `python` needs no Godot. `--list` prints the area's files and runs nothing (exit 0). Each run's logs carry its PID. An unknown or ambiguous name lists the areas. A new test goes under the fitting heading
 of `tests/quick_suite.txt` (a new area is a new heading line directly above its first test). `tools.procgen.tests.test_tests_for`
 checks both.
 

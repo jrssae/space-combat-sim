@@ -15,7 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts" / "tests_for.py"
 BASH = shutil.which("bash")  # the full path: on Windows a bare "bash" can resolve to System32's WSL stub
-NESTED = "SCS_TESTS_FOR_NESTED"  # set for the child of the python-area test, which runs this module again
 
 
 def load_script():
@@ -42,12 +41,11 @@ def tests_for(*args: str) -> subprocess.CompletedProcess:
 
 
 class TestsForTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        if os.environ.get(NESTED):
-            raise unittest.SkipTest("the python area's own run of this module repeats nothing")
-
     def lines(self, *args: str) -> list[str]:
+        return tests_for(*args).stdout.splitlines()
+
+    @staticmethod
+    def lines_of(*args: str) -> list[str]:
         return tests_for(*args).stdout.splitlines()
 
     def test_a_test_file_maps_to_itself(self) -> None:
@@ -119,10 +117,10 @@ class TestsForTest(unittest.TestCase):
 
 @unittest.skipUnless(BASH and shutil.which("awk"), "bash and awk needed")
 class AreaTest(unittest.TestCase):
-    def run_area(self, name: str, **env: str) -> subprocess.CompletedProcess:
-        # GODOT_BIN points nowhere: the area must resolve, and a python area must run, without Godot.
-        full_env = {**os.environ, "GODOT_BIN": "/nonexistent/godot", **env}
-        return subprocess.run([BASH, "scripts/run_tests.sh", "--area", name], cwd=ROOT, capture_output=True, text=True, env=full_env)
+    def run_area(self, *args: str) -> subprocess.CompletedProcess:
+        # GODOT_BIN points nowhere: an area must resolve, and --list must answer, without Godot.
+        env = {**os.environ, "GODOT_BIN": "/nonexistent/godot"}
+        return subprocess.run([BASH, "scripts/run_tests.sh", "--area", *args], cwd=ROOT, capture_output=True, text=True, env=env)
 
     def test_a_bad_area_lists_the_areas_and_fails_before_it_needs_godot(self) -> None:
         run = self.run_area("no-such-area")
@@ -136,12 +134,44 @@ class AreaTest(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn("Godot not found", run.stderr)
 
-    def test_the_python_area_runs_without_godot(self) -> None:
-        if os.environ.get(NESTED):
-            self.skipTest("this is the python area's own run of this module")
-        run = self.run_area("python", **{NESTED: "1"})
-        self.assertNotIn("Godot not found", run.stdout + run.stderr)
-        self.assertIn("Python tests", run.stdout)
+    def test_list_prints_the_files_of_an_area_and_runs_nothing(self) -> None:
+        run = self.run_area("flight", "--list")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("test_flight_model.gd", run.stdout)
+        self.assertNotIn("Godot not found", run.stderr)
+
+    def test_the_python_area_lists_its_modules_without_running_them(self) -> None:
+        run = self.run_area("python", "--list")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("test_tests_for", run.stdout)
+        self.assertNotIn("Python tests", run.stdout)
+
+    def test_list_with_a_bad_area_still_fails(self) -> None:
+        self.assertEqual(self.run_area("no-such-area", "--list").returncode, 2)
+
+
+class WrapperTest(unittest.TestCase):
+    """The full #[class] name alone ties a GDScript file to a Rust class; the autoload name ties tests to its file."""
+
+    def test_the_gdscript_simcore_does_not_pull_in_every_simcore_user(self) -> None:
+        for name in ("native/src/sim_core.rs", "native/src/bolt_kernels.rs"):
+            found = [line for line in TestsForTest.lines_of(name) if not line.startswith("run:")]
+            self.assertLess(len(found), 100, name)
+
+    def test_an_autoload_name_counts_as_a_direct_test_of_its_file(self) -> None:
+        found = TestsForTest.lines_of("src/autoload/joypads.gd")
+        self.assertIn("tests/integration/test_pad_press_highlight.gd", found)  # names Joypads, not called test_joypads
+        self.assertFalse([line for line in found if "indirect" in line])
+
+    def test_rust_classes_keep_only_the_full_struct_name(self) -> None:
+        own, extended = _MOD.rust_classes("sim_core")
+        self.assertIn("ScsSimCore", own)
+        self.assertNotIn("SimCore", own)
+        self.assertIn("ScsSimCore", _MOD.rust_classes("blast_rows")[1])
+
+    def test_a_module_with_only_always_tests_warns(self) -> None:
+        run = tests_for("native/src/maths_golden.rs")
+        self.assertIn("no tests found for native/src/maths_golden.rs", run.stderr)
 
 
 if __name__ == "__main__":

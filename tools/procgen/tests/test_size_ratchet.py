@@ -168,6 +168,19 @@ class ReadingBudgetTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("c/gone.md", problems[0])
 
+    def test_planned_applies_only_to_the_path_it_follows(self) -> None:
+        _write(self.root, "docs/README.md", "## Write a mission\n\n- `docs/typo.md`, `later.md` (planned)\n")
+        problems = sr.check_reading_budget(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("docs/typo.md", problems[0])
+
+    def test_an_indented_continuation_line_belongs_to_the_item_above(self) -> None:
+        _write(self.root, "docs/README.md",
+               "## Write a mission\n\n- `a.md` (planned, ~1k),\n  `b.md` (planned, ~1k), `c.md`\n\nStray `d.md`\n")
+        problems = sr.check_reading_budget(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("c.md", problems[0])
+
     def test_a_directory_entry_sums_its_files(self) -> None:
         _write(self.root, "tpl/one.md", "x" * 60_000)
         _write(self.root, "tpl/sub/two.md", "x" * 60_000)
@@ -186,6 +199,31 @@ class ReadmeSizeTest(unittest.TestCase):
             _write(root, "docs/README.md", "- `docs/a.md` (5.8k)\n- `docs/small.md` (0.5k)\n- `docs/none.md` (9k)\n")
             self.assertEqual(sr.readme_size_problems(root), [])
             _write(root, "docs/README.md", "- `docs/a.md` (8k)\n- `docs/small.md` (2k)\n")
+            self.assertEqual(len(sr.readme_size_problems(root)), 2)
+
+    def test_a_directory_entry_is_checked_against_its_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root, "tpl/one.md", "x" * 20_000)
+            _write(root, "docs/README.md", "- `tpl/` (5k)\n")
+            self.assertEqual(sr.readme_size_problems(root), [])
+            _write(root, "docs/README.md", "- `tpl/` (1k)\n")
+            self.assertEqual(len(sr.readme_size_problems(root)), 1)
+
+    def test_a_planned_path_that_exists_is_an_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root, "docs/a.md", "x" * 400)
+            _write(root, "docs/README.md", "- `docs/a.md` (planned, ~3k)\n- `docs/gone.md` (planned, ~3k)\n")
+            problems = sr.readme_size_problems(root)
+            self.assertEqual(len(problems), 1)
+            self.assertIn("drop 'planned'", problems[0])
+
+    def test_a_row_for_a_vendored_path_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root, "addons/gut/x.gd", "x" * 400)
+            _write(root, "docs/README.md", "- `addons/gut/` (0.1k)\n- `addons/lens_effects/` (1k)\n")
             self.assertEqual(len(sr.readme_size_problems(root)), 2)
 
 

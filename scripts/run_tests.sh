@@ -4,8 +4,9 @@
 #   run_tests.sh --quick     a few minutes, every area touched, for iteration between changes. NOT a merge gate: it leaves
 #                            out the slow and balance files, the whole-asset Python builds, the Jolt behaviour fights and
 #                            all but two of the console smokes (the list is tests/quick_suite.txt).
-#   run_tests.sh --area <name>  the GUT files under one heading of tests/quick_suite.txt (or "python": the quick Python list),
-#                            after the native build and the import; a name that matches no single area lists them.
+#   run_tests.sh --area <name> [--list]  the GUT files under one heading of tests/quick_suite.txt (or "python": the quick Python list),
+#                            after the native build and the import; a name that matches no single area lists them; --list prints
+#                            the files instead and runs nothing.
 #   run_tests.sh --standard  (the default, and the merge gate) the Python tests, the native build and its Rust tests, the import,
 #                            the compile check, every GUT file with the slow ones and without the balance tests, and the smokes.
 #   run_tests.sh --balance   only the balance tests (tests/balance_suite.txt), the long fights judging how the game plays.
@@ -29,12 +30,13 @@
 set -euo pipefail
 
 usage() {
-    echo "usage: scripts/run_tests.sh [--quick | --standard | --balance | --full] [--jobs N] | --area <name>   (default: --standard, serial)" >&2
+    echo "usage: scripts/run_tests.sh [--quick | --standard | --balance | --full] [--jobs N] | --area <name> [--list]   (default: --standard, serial)" >&2
     exit 2
 }
 
 mode=""
 area=""
+list_only=0
 job_count=1
 while (( $# > 0 )); do
     case "$1" in
@@ -49,6 +51,7 @@ while (( $# > 0 )); do
             area="$2"
             shift
             ;;
+        --list) list_only=1 ;;
         --jobs)
             (( $# >= 2 )) && [[ "$2" =~ ^[1-9][0-9]*$ ]] || usage
             job_count="$2"
@@ -59,6 +62,10 @@ while (( $# > 0 )); do
     shift
 done
 mode="${mode:-standard}"
+if (( list_only )) && [[ "${mode}" != "area" ]]; then
+    echo "run_tests.sh: --list goes with --area only." >&2
+    usage
+fi
 if (( job_count > 1 )) && [[ "${mode}" != "standard" && "${mode}" != "full" ]]; then
     echo "run_tests.sh: --jobs is for --standard and --full only." >&2
     usage
@@ -176,13 +183,19 @@ run_parallel() {
 if [[ "${mode}" == "area" ]]; then
     started=${SECONDS}
     area_slug="$(resolve_area "${area}")" || exit 2
+    if (( list_only )); then
+        # The files the area would run, one per line; nothing runs.
+        if [[ "${area_slug}" == "python" ]]; then test_paths tests/quick_python.txt; else area_paths tests/quick_suite.txt "${area_slug}"; fi
+        exit 0
+    fi
     [[ "${area_slug}" == "python" ]] || require_godot
-    rm -f "${REPORTS}"/area_*.log "${REPORTS}/gut_area.xml"
+    # Logs carry the PID so parallel runs never overwrite or delete each other's.
+    area_run="${area_slug}_$$"
     if [[ "${area_slug}" == "python" ]]; then
         echo "== Python tests (area python)"
         mapfile -t py_modules < <(test_paths tests/quick_python.txt)
-        run_logged "${REPORTS}/area_python.log" "$(python_bin)" -m unittest "${py_modules[@]}" \
-            || fail "The Python tests failed (see reports/area_python.log)."
+        run_logged "${REPORTS}/area_${area_run}.log" "$(python_bin)" -m unittest "${py_modules[@]}" \
+            || fail "The Python tests failed (see reports/area_${area_run}.log)."
         echo "run_tests.sh --area ${area_slug}: passed in $(( SECONDS - started )) s."
         exit 0
     fi
@@ -191,12 +204,12 @@ if [[ "${mode}" == "area" ]]; then
         [[ -f "${f#res://}" ]] || fail "tests/quick_suite.txt lists ${f}, which does not exist."
     done
     build_native_or_fail
-    godot_import "${REPORTS}/area_import.log"
+    godot_import "${REPORTS}/area_${area_run}_import.log"
     echo "== GUT (area ${area_slug}: ${#area_files[@]} files)"
     gut_status=0
-    GUT_SLOW=0 GUT_BALANCE=0 run_gut "${REPORTS}/area_gut.log" reports/gut_area.xml "${GUT_QUICK_TIMEOUT:-600}" \
+    GUT_SLOW=0 GUT_BALANCE=0 run_gut "${REPORTS}/area_${area_run}_gut.log" "reports/gut_area_$$.xml" "${GUT_QUICK_TIMEOUT:-600}" \
         "-gtest=$(IFS=,; echo "${area_files[*]}")" || gut_status=$?
-    (( gut_status == 0 )) || fail "GUT failed with exit code ${gut_status} (see reports/area_gut.log)."
+    (( gut_status == 0 )) || fail "GUT failed with exit code ${gut_status} (see reports/area_${area_run}_gut.log)."
     echo "run_tests.sh --area ${area_slug}: passed in $(( SECONDS - started )) s."
     exit 0
 fi

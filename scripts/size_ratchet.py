@@ -13,7 +13,7 @@ file and its task folder (`docs/milestones/mN/`) share the status. Every other m
 milestone cannot grow past the limit unseen.
 
 The reading budget: the paths listed under "## Write a mission" in docs/README.md (a directory counts every tracked file in it) must
-total at most 30k tokens. A listed path that does not exist must say "planned" on its line, else it is a typo and an error.
+total at most 30k tokens. A listed path that does not exist must say "planned" in its own parenthetical, else it is a typo and an error.
 docs/README.md's listed sizes must also match the real files.
 
 It reads tracked and staged files only (`git ls-files`, like scripts/check_sections.py): an untracked file is checked once it is
@@ -48,7 +48,8 @@ STATUS_ACCEPTED = re.compile(r"^\*\*Status:\*\*\s*\**\s*accepted", re.I)
 MILESTONE_KEY = re.compile(r"m\d+(?:\.\d+)?")
 LIST_ITEM = re.compile(r"\s*(?:[-*]|\d+\.)\s")
 PATHLIKE = re.compile(r"^\S*(?:/|\.[A-Za-z0-9]+$)\S*$")
-SIZE_NOTE = re.compile(r"`([^`]+)`\s*\(\s*~?(\d+(?:\.\d+)?)k\b")
+SIZE_IN_NOTE = re.compile(r"^\s*~?(\d+(?:\.\d+)?)k\b")
+VENDORED_PREFIXES = ("addons/gut/", "addons/lens_effects/")
 
 
 def tracked_files(root: Path) -> list[str]:
@@ -185,19 +186,56 @@ def check_ratchet(root: Path) -> list[str]:
     return problems
 
 
-def mission_reading_list(root: Path) -> list[tuple[str, str]]:
-    """(backticked path, its whole line) for every path in the list items under '## Write a mission' in docs/README.md."""
+def mission_reading_list(root: Path) -> list[tuple[str, bool]]:
+    """(path, planned) for every backticked path in the list items under '## Write a mission' in docs/README.md.
+
+    An indented continuation line belongs to the item above it. A path is planned only when the parenthetical that directly
+    follows it says so.
+    """
     readme = root / "docs" / "README.md"
     if not readme.is_file():
         return []
-    entries: list[tuple[str, str]] = []
-    inside = False
+    items: list[str] = []
+    inside = open_item = False
     for line in readme.read_text(encoding="utf-8").splitlines():
         if line.startswith("## "):
-            inside = line.strip() == "## Write a mission"
-        elif inside and LIST_ITEM.match(line):
-            entries.extend((m, line) for m in re.findall(r"`([^`]+)`", line) if PATHLIKE.match(m))
-    return entries
+            inside, open_item = line.strip() == "## Write a mission", False
+        elif not inside:
+            continue
+        elif LIST_ITEM.match(line):
+            items.append(line)
+            open_item = True
+        elif open_item and line.strip() and line[0] in " \t":
+            items[-1] += " " + line.strip()
+        else:
+            open_item = False
+    return [(path, planned) for item in items for path, planned, _ in noted_paths(item)]
+
+
+def noted_paths(text: str) -> list[tuple[str, bool, str]]:
+    """(path, planned, parenthetical) for each backticked path in the text; the parenthetical is the one right after the path."""
+    found = []
+    for m in re.finditer(r"`([^`]+)`", text):
+        if PATHLIKE.match(m.group(1)):
+            note = re.match(r"\s*\(([^)]*)\)", text[m.end():])
+            note_text = note.group(1) if note else ""
+            found.append((m.group(1), bool(re.search(r"\bplanned\b", note_text, re.I)), note_text))
+    return found
+
+
+def path_tokens(root: Path, entry: str, files: list[str]) -> int | None:
+    """Tokens of a file, or of every tracked file in a directory; None when the path does not exist."""
+    rel = entry.rstrip("/")
+    path = root / rel
+    if path.is_file():
+        return path.stat().st_size // 4
+    if not path.is_dir():
+        return None
+    members = [f for f in files if f.startswith(rel + "/")]
+    if not members:
+        members = [p.relative_to(root).as_posix() for p in path.rglob("*")
+                   if p.is_file() and not SKIP_PARTS.intersection(p.relative_to(root).parts)]
+    return sum((root / f).stat().st_size // 4 for f in members)
 
 
 def reading_tokens(root: Path) -> tuple[int, list[str]]:
@@ -205,28 +243,20 @@ def reading_tokens(root: Path) -> tuple[int, list[str]]:
     files = tracked_files(root) if root.exists() else []
     total = 0
     found: list[str] = []
-    for entry, _line in mission_reading_list(root):
-        rel = entry.rstrip("/")
-        path = root / rel
-        if path.is_file():
-            total += path.stat().st_size // 4
-            found.append(entry)
-        elif path.is_dir():
-            members = [f for f in files if f.startswith(rel + "/")]
-            if not members:
-                members = [p.relative_to(root).as_posix() for p in path.rglob("*")
-                           if p.is_file() and not SKIP_PARTS.intersection(p.relative_to(root).parts)]
-            total += sum((root / f).stat().st_size // 4 for f in members)
+    for entry, _planned in mission_reading_list(root):
+        tokens = path_tokens(root, entry, files)
+        if tokens is not None:
+            total += tokens
             found.append(entry)
     return total, found
 
 
 def check_reading_budget(root: Path) -> list[str]:
     problems: list[str] = []
-    for entry, line in mission_reading_list(root):
-        if not (root / entry.rstrip("/")).exists() and not re.search(r"\bplanned\b", re.sub(r"`[^`]*`", "", line), re.I):
+    for entry, planned in mission_reading_list(root):
+        if not (root / entry.rstrip("/")).exists() and not planned:
             problems.append(f"docs/README.md: `{entry}` in the 'Write a mission' list does not exist and is not marked planned; "
-                            f"fix the path or mark the line 'planned'")
+                            f"fix the path or mark it '(planned)'")
     total, _ = reading_tokens(root)
     if total > READING_BUDGET:
         problems.append(f"docs/README.md: the 'Write a mission' reading list is {total} tokens, over the budget of {READING_BUDGET}; "
@@ -235,18 +265,25 @@ def check_reading_budget(root: Path) -> list[str]:
 
 
 def readme_size_problems(root: Path) -> list[str]:
-    """Listed sizes ('`path` (5.6k)') of existing files in docs/README.md that are off by more than max(25%, 0.5k)."""
+    """Problems in the sizes docs/README.md lists ('`path` (5.6k)'): off by more than max(25%, 0.5k), a planned path that now
+    exists, or a size given for a vendored path (not ours, not budgeted). Directories count their tracked files."""
     readme = root / "docs" / "README.md"
     if not readme.is_file():
         return []
+    files = tracked_files(root)
     problems: list[str] = []
-    for path, listed in SIZE_NOTE.findall(readme.read_text(encoding="utf-8")):
-        file = root / path
-        if not file.is_file():
+    for path, planned, note in noted_paths(readme.read_text(encoding="utf-8")):
+        size = SIZE_IN_NOTE.search(note)
+        if size and (path.rstrip("/") + "/").startswith(VENDORED_PREFIXES):
+            problems.append(f"docs/README.md: `{path}` is vendored upstream code and gets no size row; drop the row")
             continue
-        real = file.stat().st_size // 4
-        if abs(float(listed) * 1000 - real) > max(0.25 * real, 500):
-            problems.append(f"docs/README.md: `{path}` is listed at {listed}k but is {real / 1000:.1f}k; update the listed size")
+        real = path_tokens(root, path, files)
+        if real is None:
+            continue
+        if planned:
+            problems.append(f"docs/README.md: `{path}` is marked planned but exists; drop 'planned' and give its size ({real / 1000:.1f}k)")
+        elif size and abs(float(size.group(1)) * 1000 - real) > max(0.25 * real, 500):
+            problems.append(f"docs/README.md: `{path}` is listed at {size.group(1)}k but is {real / 1000:.1f}k; update the listed size")
     return problems
 
 
