@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCAN_DIRS = ("src", "native/src", "tools", "scripts", "tests")
 SCAN_SUFFIXES = {".gd", ".rs", ".py", ".sh", ".md", ".txt", ".tscn", ".tres", ".cfg", ".json", ".yml", ".yaml", ".toml"}
-SKIP_PARTS = {"__pycache__", ".godot", "target", ".venv", "fixtures"}
+SKIP_PARTS = {"__pycache__", ".godot", "target", ".venv"}
 
 HEADING = re.compile(r"^#{1,6}\s+(\d+(?:\.\d+)*[a-z]?)(?:[.\s]|$)")
 REF = re.compile("§(\\d+(?:\\.\\d+)*[a-z]?)")
