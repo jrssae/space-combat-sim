@@ -73,3 +73,13 @@ is a heading in lowercase with dashes (`flight`, `targeting-and-hud`, `world-and
 runs the quick Python list. An unknown or ambiguous name exits 2 and lists the areas. A new test goes under the fitting heading
 of `tests/quick_suite.txt` (a new area is a new heading line directly above its first test). `tools.procgen.tests.test_tests_for`
 checks both.
+
+**Size ratchet and reading budget (M9.5-T16).** `scripts/size_ratchet.py` (test: `tools.procgen.tests.test_size_ratchet`, quick tier)
+holds the Q5 hard limits: GDScript in `src/` and `tests/` 600 lines, Rust under `native/src/` 1 000, Python under `tools/` and `scripts/`
+800, docs 10k tokens (bytes / 4; M9.5's milestone files 15k). Files already over are rows in `tests/size_ratchet.txt`
+(`<path> <size> <lines|tokens> # reason`). A listed file may not grow past its row, an unlisted file may not cross its limit, and a row
+whose file is gone or back under its limit is stale and fails. Exempt by path: `info.md`, `docs/architecture/decisions.md`,
+`docs/catalogue/` (generated), `docs/history/`, and every milestone file except M9.5's and M10's. Raise a row only with a one-line
+reason, when a planned M9.5 task must grow the file before its split; remove a row in the commit that brings the file under its limit.
+The same test sums the existing paths under "Write a mission" in `docs/README.md` (a directory counts its files, a missing path 0)
+and fails above 30k tokens. `python3 scripts/size_ratchet.py --baseline` prints today's over-limit files.
