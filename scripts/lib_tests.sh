@@ -227,7 +227,7 @@ reject_text "${log}" "ERROR:" || smoke_status=1
     return "${smoke_status}"
 }
 
-# --area support (M9.5-T19). An area is a heading comment of tests/quick_suite.txt that is directly followed by a test line; its
+# --area support. An area is a heading comment of tests/quick_suite.txt that is directly followed by a test line; its
 # slug is the heading lowercased, without a trailing "(...)", with runs of other characters turned into "-".
 area_slugs() {
     awk '

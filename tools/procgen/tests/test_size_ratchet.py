@@ -27,6 +27,9 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(sr.check_ratchet(ROOT), [])
         self.assertEqual(sr.check_reading_budget(ROOT), [])
 
+    def test_the_readme_sizes_match_the_files(self) -> None:
+        self.assertEqual(sr.readme_size_problems(ROOT), [])
+
 
 class RatchetTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -67,15 +70,64 @@ class RatchetTest(unittest.TestCase):
 
     def test_exempt_paths_pass(self) -> None:
         big = "x" * 100_000
-        for rel in ("docs/architecture/decisions.md", "docs/catalogue/ships.md", "docs/history/old.md",
-                    "docs/milestones/m5-old.md", "docs/milestones/m5/T01.md", "info.md"):
+        for rel in ("docs/architecture/decisions.md", "docs/catalogue/ships.md", "docs/history/old.md", "info.md",
+                    "addons/gut/big.gd"):
             _write(self.root, rel, big)
+        _write(self.root, "docs/milestones/m5-old.md", "# M5\n\n**Status:** **Accepted 2026-11-17**.\n" + big)
+        _write(self.root, "docs/milestones/m5/T01.md", big)
         self.assertEqual(sr.check_ratchet(self.root), [])
 
-    def test_ratcheted_milestones_are_measured(self) -> None:
-        _write(self.root, "docs/milestones/m9.5-plan.md", "x" * 70_000)
-        _write(self.root, "docs/milestones/m10-factions-and-capital-ships.md", "x" * 50_000)
-        self.assertEqual(len(sr.check_ratchet(self.root)), 2)
+    def test_a_milestone_that_is_not_accepted_is_measured_with_its_task_folder(self) -> None:
+        big = "x" * 70_000
+        _write(self.root, "docs/milestones/m9.5-plan.md", "**Status:** **in progress**\n" + big)
+        _write(self.root, "docs/milestones/m9.5/T01.md", big)
+        _write(self.root, "docs/milestones/m10-big.md", "**Status:** **paused**\n" + big)
+        _write(self.root, "docs/milestones/m10/T01.md", big)
+        _write(self.root, "docs/milestones/m11-big.md", big)  # no Status line: not accepted
+        _write(self.root, "docs/milestones/m4-old.md", "**Status:** accepted and merged\n" + big)
+        _write(self.root, "docs/milestones/m4/T01.md", big)
+        flagged = {p.split(":")[0] for p in sr.check_ratchet(self.root)}
+        self.assertEqual(flagged, {"docs/milestones/m9.5-plan.md", "docs/milestones/m9.5/T01.md", "docs/milestones/m10-big.md",
+                                   "docs/milestones/m10/T01.md", "docs/milestones/m11-big.md"})
+
+    def test_gdscript_is_measured_everywhere_but_the_vendored_addons(self) -> None:
+        for rel in ("scripts/a.gd", "data/missions/b.gd", "tools/balance/c.gd", "addons/scs_export/d.gd"):
+            _write(self.root, rel, _lines(601))
+        _write(self.root, "addons/lens_effects/e.gd", _lines(601))
+        flagged = {p.split(":")[0] for p in sr.check_ratchet(self.root)}
+        self.assertEqual(flagged, {"scripts/a.gd", "data/missions/b.gd", "tools/balance/c.gd", "addons/scs_export/d.gd"})
+
+    def test_claude_md_has_a_six_thousand_token_limit(self) -> None:
+        _write(self.root, "CLAUDE.md", "x" * 24_100)
+        self.assertEqual(len(sr.check_ratchet(self.root)), 1)
+        _write(self.root, "CLAUDE.md", "x" * 23_900)
+        self.assertEqual(sr.check_ratchet(self.root), [])
+
+    def test_a_row_in_the_wrong_unit_fails(self) -> None:
+        _write(self.root, "src/a.gd", _lines(700))
+        _write(self.root, "docs/a.md", "x" * 48_000)
+        _write(self.root, sr.RATCHET_FILE, "src/a.gd 700 tokens\ndocs/a.md 12000 lines\n")
+        problems = sr.check_ratchet(self.root)
+        self.assertEqual(len([p for p in problems if "unit" in p]), 2)
+
+    def test_a_duplicate_row_fails(self) -> None:
+        _write(self.root, "src/a.gd", _lines(700))
+        _write(self.root, sr.RATCHET_FILE, "src/a.gd 700 lines\nsrc/a.gd 700 lines\n")
+        problems = sr.check_ratchet(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("duplicate", problems[0])
+
+    def test_a_row_above_the_file_must_be_lowered(self) -> None:
+        _write(self.root, "src/a.gd", _lines(650))
+        _write(self.root, sr.RATCHET_FILE, "src/a.gd 700 lines\n")
+        problems = sr.check_ratchet(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("lower the row to 650", problems[0])
+        self.assertIn("ratchet rule", problems[0])
+
+    def test_a_garbled_row_fails(self) -> None:
+        _write(self.root, sr.RATCHET_FILE, "src/a.gd lots lines\n")
+        self.assertEqual(len(sr.check_ratchet(self.root)), 1)
 
 
 class ReadingBudgetTest(unittest.TestCase):
@@ -84,8 +136,8 @@ class ReadingBudgetTest(unittest.TestCase):
         self.root = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
 
-    def _readme(self, *items: str) -> None:
-        body = "\n".join(f"- `{i}` (note)" for i in items)
+    def _readme(self, *items: str, marker: str = "-") -> None:
+        body = "\n".join(f"{marker} `{i}` (note)" for i in items)
         _write(self.root, "docs/README.md", f"# Map\n\n## Other\n\n- `ignored.md`\n\n## Write a mission\n\nIntro.\n\n{body}\n\n## Next\n\n- `later.md`\n")
 
     def test_a_list_over_30k_fails(self) -> None:
@@ -93,11 +145,28 @@ class ReadingBudgetTest(unittest.TestCase):
         self._readme("a.md")
         self.assertEqual(len(sr.check_reading_budget(self.root)), 1)
 
-    def test_a_list_under_30k_passes_and_missing_counts_zero(self) -> None:
+    def test_a_list_under_30k_passes_and_a_planned_missing_path_counts_zero(self) -> None:
         _write(self.root, "a.md", "x" * 40_000)
-        self._readme("a.md", "planned/missing.md")
+        _write(self.root, "docs/README.md", "## Write a mission\n\n- `a.md` (4k)\n- `later/missing.md` (planned, ~3k)\n")
         self.assertEqual(sr.reading_tokens(self.root)[0], 10_000)
         self.assertEqual(sr.check_reading_budget(self.root), [])
+
+    def test_a_missing_path_not_marked_planned_is_a_typo(self) -> None:
+        _write(self.root, "a.md", "x" * 40)
+        self._readme("a.md", "docs/typo.md")
+        problems = sr.check_reading_budget(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("docs/typo.md", problems[0])
+
+    def test_star_and_numbered_items_and_every_path_in_an_item_count(self) -> None:
+        _write(self.root, "a.md", "x" * 40_000)
+        _write(self.root, "b.md", "x" * 40_000)
+        _write(self.root, "docs/README.md",
+               "## Write a mission\n\n* `a.md` (10k)\n1. `b.md` (10k), `c/gone.md`\n")
+        self.assertEqual(sr.reading_tokens(self.root)[0], 20_000)
+        problems = sr.check_reading_budget(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("c/gone.md", problems[0])
 
     def test_a_directory_entry_sums_its_files(self) -> None:
         _write(self.root, "tpl/one.md", "x" * 60_000)
@@ -106,6 +175,18 @@ class ReadingBudgetTest(unittest.TestCase):
         self.assertEqual(sr.reading_tokens(self.root)[0], 30_000)
         _write(self.root, "tpl/sub/three.md", "x" * 8)
         self.assertEqual(len(sr.check_reading_budget(self.root)), 1)
+
+
+class ReadmeSizeTest(unittest.TestCase):
+    def test_a_listed_size_far_from_the_real_one_fails_and_a_near_one_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root, "docs/a.md", "x" * 20_000)  # 5k tokens
+            _write(root, "docs/small.md", "x" * 400)  # 0.1k tokens
+            _write(root, "docs/README.md", "- `docs/a.md` (5.8k)\n- `docs/small.md` (0.5k)\n- `docs/none.md` (9k)\n")
+            self.assertEqual(sr.readme_size_problems(root), [])
+            _write(root, "docs/README.md", "- `docs/a.md` (8k)\n- `docs/small.md` (2k)\n")
+            self.assertEqual(len(sr.readme_size_problems(root)), 2)
 
 
 if __name__ == "__main__":

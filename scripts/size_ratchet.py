@@ -2,14 +2,22 @@
 """Keep files from growing past their size limits, and the "write a mission" reading list under its token budget.
 
 The ratchet: `tests/size_ratchet.txt` lists every file already over its hard limit, one row `<path> <size> <unit>` with an optional
-`# reason`. A listed file may not grow past its row; an unlisted file may not cross its hard limit; a row whose file is gone or is
-now within its limit is stale and must be removed by the task that fixed it. Limits (Q5): GDScript in src/ and tests/ 600 lines,
-Rust under native/src/ 1000 lines, Python under tools/ and scripts/ 800 lines, docs under docs/ 10k tokens (bytes / 4; a milestone
-file of M9.5 gets 15k). Exempt by path: info.md, docs/architecture/decisions.md, generated pages (docs/catalogue/), docs/history/,
-and every milestone file except M9.5's and M10's (accepted ones are history; M10's is listed shrink-only).
+`# reason`. The unit is the file kind's: lines for code, tokens (bytes / 4) for docs. Rows only tighten: a listed file may not grow
+past its row, a row above the file's current size must be lowered to it, an unlisted file may not cross its hard limit, and a row whose
+file is gone or within its limit is stale. Duplicate rows and a wrong unit are errors. Limits: GDScript 600 lines (every tracked .gd
+except the vendored addons/gut and addons/lens_effects), Rust under native/src/ 1000 lines, Python under tools/ and scripts/ 800
+lines, docs under docs/ 10k tokens (a milestone file or task page of M9.5 gets 15k), CLAUDE.md 6k tokens.
+Exempt by path: info.md, docs/architecture/decisions.md, generated pages (docs/catalogue/), docs/history/, and the files of an
+accepted milestone. A milestone is accepted when the `**Status:**` line of its own file (`docs/milestones/mN-*.md`) says so; that
+file and its task folder (`docs/milestones/mN/`) share the status. Every other milestone file is measured, so a new or running
+milestone cannot grow past the limit unseen.
 
-The reading budget: the existing paths listed under "## Write a mission" in docs/README.md (a directory counts every tracked file in
-it, a missing path counts 0) must total at most 30k tokens.
+The reading budget: the paths listed under "## Write a mission" in docs/README.md (a directory counts every tracked file in it) must
+total at most 30k tokens. A listed path that does not exist must say "planned" on its line, else it is a typo and an error.
+docs/README.md's listed sizes must also match the real files.
+
+It reads tracked and staged files only (`git ls-files`, like scripts/check_sections.py): an untracked file is checked once it is
+staged, and in CI.
 
 Python 3.11, stdlib only; pathlib throughout so it runs under Git Bash and macOS. Exit 1 lists each problem.
 """
@@ -22,26 +30,33 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RATCHET_FILE = "tests/size_ratchet.txt"
+RULE = "see the ratchet rule in docs/milestones/m9.5/T16.md"
 READING_BUDGET = 30_000
 SKIP_PARTS = {"__pycache__", ".godot", ".venv", "target", "reports", ".tools", "node_modules", ".git"}
-SKIP_PREFIXES = ("assets/generated/", "native/target/", "reports/")
+# Vendored upstream code is not ours to split.
+SKIP_PREFIXES = ("assets/generated/", "native/target/", "reports/", "addons/gut/", "addons/lens_effects/")
 SCAN_DIRS = ("src", "tests", "native/src", "tools", "scripts", "docs", "CLAUDE.md")
+GD_SPEC = "*.gd"
 
 EXEMPT_DOCS = {"docs/architecture/decisions.md"}
 EXEMPT_DOC_PREFIXES = ("docs/catalogue/", "docs/history/")
-# Milestone files that stay on the ratchet: M9.5's and M10's; the rest are accepted history.
-RATCHETED_MILESTONES = ("docs/milestones/m9.5", "docs/milestones/m10-factions-and-capital-ships.md")
 DOC_LIMIT_TOKENS = 10_000
 M95_LIMIT_TOKENS = 15_000
+CLAUDE_MD_LIMIT_TOKENS = 6_000
 ROW = re.compile(r"^(\S+)\s+(\d+)\s+(lines|tokens)\s*(?:#.*)?$")
+STATUS_ACCEPTED = re.compile(r"^\*\*Status:\*\*\s*\**\s*accepted", re.I)
+MILESTONE_KEY = re.compile(r"m\d+(?:\.\d+)?")
+LIST_ITEM = re.compile(r"\s*(?:[-*]|\d+\.)\s")
+PATHLIKE = re.compile(r"^\S*(?:/|\.[A-Za-z0-9]+$)\S*$")
+SIZE_NOTE = re.compile(r"`([^`]+)`\s*\(\s*~?(\d+(?:\.\d+)?)k\b")
 
 
 def tracked_files(root: Path) -> list[str]:
-    """Posix paths of the files to scan: the tracked ones in a git checkout, else a filtered walk of the tree."""
+    """Posix paths of the files to scan: the tracked and staged ones in a git checkout, else a filtered walk of the tree."""
     names: list[str] | None = None
     if (root / ".git").exists():
         try:
-            out = subprocess.run(["git", "ls-files", "-z", "--", *SCAN_DIRS], cwd=root, capture_output=True, check=True)
+            out = subprocess.run(["git", "ls-files", "-z", "--", *SCAN_DIRS, GD_SPEC], cwd=root, capture_output=True, check=True)
             names = [n for n in out.stdout.decode("utf-8").split("\0") if n]
         except (OSError, subprocess.CalledProcessError):
             names = None
@@ -54,24 +69,49 @@ def tracked_files(root: Path) -> list[str]:
             elif base.is_dir():
                 names.extend(p.relative_to(root).as_posix() for p in base.rglob("*")
                              if p.is_file() and not SKIP_PARTS.intersection(p.relative_to(root).parts))
-    return sorted(n for n in names if (root / n).is_file() and not n.startswith(SKIP_PREFIXES))
+        names.extend(p.relative_to(root).as_posix() for p in root.rglob(GD_SPEC)
+                     if p.is_file() and not SKIP_PARTS.intersection(p.relative_to(root).parts))
+    return sorted({n for n in names if (root / n).is_file() and not n.startswith(SKIP_PREFIXES)})
 
 
-def limit_for(rel: str) -> tuple[int, str] | None:
+def milestone_key(rel: str) -> str | None:
+    """The milestone a docs/milestones/ path belongs to ('m9.5' for m9.5-plan.md and for m9.5/T01.md)."""
+    parts = rel.split("/")
+    match = MILESTONE_KEY.match(parts[2]) if len(parts) > 2 else None
+    return match.group(0) if match else None
+
+
+def accepted_milestones(root: Path) -> frozenset[str]:
+    """Milestones whose own file's Status line says accepted; their file and task folder are history."""
+    keys: set[str] = set()
+    for path in (root / "docs" / "milestones").glob("m*-*.md"):
+        key = milestone_key(path.relative_to(root).as_posix())
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("**Status:**"):
+                if key and STATUS_ACCEPTED.match(line):
+                    keys.add(key)
+                break
+    return frozenset(keys)
+
+
+def limit_for(rel: str, accepted: frozenset[str] = frozenset()) -> tuple[int, str] | None:
     """(hard limit, unit) for a path, or None when it is not measured or is exempt."""
-    if rel.endswith(".gd") and rel.startswith(("src/", "tests/")):
+    if rel.endswith(".gd"):
         return 600, "lines"
     if rel.endswith(".rs") and rel.startswith("native/src/"):
         return 1000, "lines"
     if rel.endswith(".py") and rel.startswith(("tools/", "scripts/")):
         return 800, "lines"
+    if rel == "CLAUDE.md":
+        return CLAUDE_MD_LIMIT_TOKENS, "tokens"
     if rel.endswith(".md") and rel.startswith("docs/"):
         if rel in EXEMPT_DOCS or rel.startswith(EXEMPT_DOC_PREFIXES):
             return None
         if rel.startswith("docs/milestones/"):
-            if not rel.startswith(RATCHETED_MILESTONES):
+            key = milestone_key(rel)
+            if key in accepted:
                 return None
-            return (M95_LIMIT_TOKENS if "m9.5" in rel else DOC_LIMIT_TOKENS), "tokens"
+            return (M95_LIMIT_TOKENS if key == "m9.5" else DOC_LIMIT_TOKENS), "tokens"
         return DOC_LIMIT_TOKENS, "tokens"
     return None
 
@@ -83,25 +123,32 @@ def measure(path: Path, unit: str) -> int:
     return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
 
 
-def read_rows(root: Path) -> dict[str, tuple[int, str]]:
+def read_rows(root: Path) -> tuple[dict[str, tuple[int, str]], list[str]]:
+    """The rows of the ratchet file, and the problems in the file itself (duplicates, lines that are not rows)."""
     rows: dict[str, tuple[int, str]] = {}
+    problems: list[str] = []
     path = root / RATCHET_FILE
     if not path.is_file():
-        return rows
-    for line in path.read_text(encoding="utf-8").splitlines():
+        return rows, problems
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
         match = ROW.match(line.strip())
-        if match:
+        if not match:
+            problems.append(f"{RATCHET_FILE}:{number}: not a row '<path> <size> <lines|tokens> [# reason]': {line.strip()}")
+        elif match.group(1) in rows:
+            problems.append(f"{RATCHET_FILE}:{number}: duplicate row for {match.group(1)}; keep one")
+        else:
             rows[match.group(1)] = (int(match.group(2)), match.group(3))
-    return rows
+    return rows, problems
 
 
 def measured_over_limit(root: Path) -> dict[str, tuple[int, str]]:
     """Every scanned file over its hard limit, with its current size."""
+    accepted = accepted_milestones(root)
     over: dict[str, tuple[int, str]] = {}
     for rel in tracked_files(root):
-        limit = limit_for(rel)
+        limit = limit_for(rel, accepted)
         if limit:
             size = measure(root / rel, limit[1])
             if size > limit[0]:
@@ -110,42 +157,47 @@ def measured_over_limit(root: Path) -> dict[str, tuple[int, str]]:
 
 
 def check_ratchet(root: Path) -> list[str]:
-    rows = read_rows(root)
-    problems: list[str] = []
-    advice = ("raise the row only with a one-line reason when a planned M9.5 task must grow the file before its split; "
-              "otherwise split or trim the file")
+    rows, problems = read_rows(root)
+    accepted = accepted_milestones(root)
+    advice = ("raise the row only with a one-line reason when a planned task must grow the file before its split; "
+              f"otherwise split or trim the file ({RULE})")
     for rel, (size, unit) in sorted(measured_over_limit(root).items()):
-        limit = limit_for(rel)[0]
+        limit = limit_for(rel, accepted)[0]
         if rel not in rows:
             problems.append(f"{rel}: {size} {unit}, over the hard limit of {limit} and not listed in {RATCHET_FILE}; {advice}")
-        elif size > rows[rel][0]:
+        elif rows[rel][1] == unit and size > rows[rel][0]:
             problems.append(f"{rel}: {size} {unit}, grown past its row of {rows[rel][0]} (limit {limit}); {advice}")
     for rel, (row_size, unit) in sorted(rows.items()):
-        limit = limit_for(rel)
+        limit = limit_for(rel, accepted)
         path = root / rel
         if limit is None or not path.is_file():
-            problems.append(f"{rel}: stale row, the file is gone or no longer measured; remove its row from {RATCHET_FILE}")
-        elif measure(path, unit) <= limit[0]:
-            problems.append(f"{rel}: stale row, now {measure(path, unit)} {unit}, within the limit of {limit[0]}; "
-                            f"remove its row from {RATCHET_FILE}")
+            problems.append(f"{rel}: stale row, the file is gone or no longer measured; remove its row from {RATCHET_FILE} ({RULE})")
+        elif unit != limit[1]:
+            problems.append(f"{rel}: its row counts {unit} but this kind of file is measured in {limit[1]}; fix the row's unit")
+        else:
+            size = measure(path, unit)
+            if size <= limit[0]:
+                problems.append(f"{rel}: stale row, now {size} {unit}, within the limit of {limit[0]}; "
+                                f"remove its row from {RATCHET_FILE} ({RULE})")
+            elif row_size > size:
+                problems.append(f"{rel}: stale row, now {size} {unit}, below its row of {row_size}; "
+                                f"lower the row to {size} in {RATCHET_FILE} ({RULE})")
     return problems
 
 
-def mission_reading_list(root: Path) -> list[str]:
-    """The backticked paths of the list items under '## Write a mission' in docs/README.md."""
+def mission_reading_list(root: Path) -> list[tuple[str, str]]:
+    """(backticked path, its whole line) for every path in the list items under '## Write a mission' in docs/README.md."""
     readme = root / "docs" / "README.md"
     if not readme.is_file():
         return []
-    paths: list[str] = []
+    entries: list[tuple[str, str]] = []
     inside = False
     for line in readme.read_text(encoding="utf-8").splitlines():
         if line.startswith("## "):
             inside = line.strip() == "## Write a mission"
-        elif inside and re.match(r"\s*[-*]\s", line):
-            match = re.search(r"`([^`]+)`", line)
-            if match:
-                paths.append(match.group(1))
-    return paths
+        elif inside and LIST_ITEM.match(line):
+            entries.extend((m, line) for m in re.findall(r"`([^`]+)`", line) if PATHLIKE.match(m))
+    return entries
 
 
 def reading_tokens(root: Path) -> tuple[int, list[str]]:
@@ -153,7 +205,7 @@ def reading_tokens(root: Path) -> tuple[int, list[str]]:
     files = tracked_files(root) if root.exists() else []
     total = 0
     found: list[str] = []
-    for entry in mission_reading_list(root):
+    for entry, _line in mission_reading_list(root):
         rel = entry.rstrip("/")
         path = root / rel
         if path.is_file():
@@ -170,15 +222,36 @@ def reading_tokens(root: Path) -> tuple[int, list[str]]:
 
 
 def check_reading_budget(root: Path) -> list[str]:
+    problems: list[str] = []
+    for entry, line in mission_reading_list(root):
+        if not (root / entry.rstrip("/")).exists() and not re.search(r"\bplanned\b", re.sub(r"`[^`]*`", "", line), re.I):
+            problems.append(f"docs/README.md: `{entry}` in the 'Write a mission' list does not exist and is not marked planned; "
+                            f"fix the path or mark the line 'planned'")
     total, _ = reading_tokens(root)
     if total > READING_BUDGET:
-        return [f"docs/README.md: the 'Write a mission' reading list is {total} tokens, over the budget of {READING_BUDGET}; "
-                f"shorten a listed page or drop an entry"]
-    return []
+        problems.append(f"docs/README.md: the 'Write a mission' reading list is {total} tokens, over the budget of {READING_BUDGET}; "
+                        f"shorten a listed page or drop an entry")
+    return problems
+
+
+def readme_size_problems(root: Path) -> list[str]:
+    """Listed sizes ('`path` (5.6k)') of existing files in docs/README.md that are off by more than max(25%, 0.5k)."""
+    readme = root / "docs" / "README.md"
+    if not readme.is_file():
+        return []
+    problems: list[str] = []
+    for path, listed in SIZE_NOTE.findall(readme.read_text(encoding="utf-8")):
+        file = root / path
+        if not file.is_file():
+            continue
+        real = file.stat().st_size // 4
+        if abs(float(listed) * 1000 - real) > max(0.25 * real, 500):
+            problems.append(f"docs/README.md: `{path}` is listed at {listed}k but is {real / 1000:.1f}k; update the listed size")
+    return problems
 
 
 def main(root: Path = ROOT) -> int:
-    problems = check_ratchet(root) + check_reading_budget(root)
+    problems = check_ratchet(root) + check_reading_budget(root) + readme_size_problems(root)
     if "--baseline" in sys.argv:
         for rel, (size, unit) in sorted(measured_over_limit(root).items()):
             print(f"{rel} {size} {unit}")

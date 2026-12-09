@@ -5,7 +5,7 @@
 #                            out the slow and balance files, the whole-asset Python builds, the Jolt behaviour fights and
 #                            all but two of the console smokes (the list is tests/quick_suite.txt).
 #   run_tests.sh --area <name>  the GUT files under one heading of tests/quick_suite.txt (or "python": the quick Python list),
-#                            after the native build and the import; a name that matches no single area lists them (M9.5-T19).
+#                            after the native build and the import; a name that matches no single area lists them.
 #   run_tests.sh --standard  (the default, and the merge gate) the Python tests, the native build and its Rust tests, the import,
 #                            the compile check, every GUT file with the slow ones and without the balance tests, and the smokes.
 #   run_tests.sh --balance   only the balance tests (tests/balance_suite.txt), the long fights judging how the game plays.
@@ -67,7 +67,8 @@ fi
 source "$(dirname "${BASH_SOURCE[0]}")/lib_tests.sh"
 cd "${ROOT}"
 mkdir -p "${REPORTS}"
-require_godot
+# --area resolves its name first and needs Godot only for GUT areas (the python area runs on a machine without it).
+[[ "${mode}" == "area" ]] || require_godot
 # Every Godot process this script starts (GUT, the smokes) uses the settings' defaults, never the player's saved file (M7-T47).
 export SCS_TEST_SETTINGS=1
 
@@ -175,6 +176,7 @@ run_parallel() {
 if [[ "${mode}" == "area" ]]; then
     started=${SECONDS}
     area_slug="$(resolve_area "${area}")" || exit 2
+    [[ "${area_slug}" == "python" ]] || require_godot
     rm -f "${REPORTS}"/area_*.log "${REPORTS}/gut_area.xml"
     if [[ "${area_slug}" == "python" ]]; then
         echo "== Python tests (area python)"

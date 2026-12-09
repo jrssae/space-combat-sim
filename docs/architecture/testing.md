@@ -58,28 +58,38 @@ under another name. CI runs the Python tests in a job of their own (`PYTHON_TEST
 line, sorted and deduplicated; `--staged` reads `git diff --cached --name-only`, `--base <rev>` the files changed since a revision.
 `--gut` prints the GUT `-gtest=res://...` argument and `--python` the unittest module names. The mapping: a GDScript file maps to
 the tests that name its `class_name`, load its `res://` path or are called `test_<stem>*.gd`; a Rust file under `native/src/` to the
-tests that name its module or its `#[class(...)]` Godot classes, plus `test_sim_core.gd` (the kernel guard) and every `*parity*`
-test; a Python file under `tools/` to the unittest modules in `tools/procgen/tests/` that import it; a test file to itself. A
-widely used class (`ScenarioLoader`) maps to many tests; that is the honest list, run what fits the change. Other files print a
-note on stderr. Python 3.11 standard library only, so it runs under Git Bash and on macOS.
+tests that name its module or its `#[class(...)]` Godot classes, the tests of the GDScript wrappers that name those classes, plus
+`test_sim_core.gd` (the kernel guard) and every `*parity*` test; a Python file under `tools/` or `scripts/` to the unittest modules
+that import it (or are called `test_<stem>.py`); a test file to itself. A file no test names is followed up the users graph (GDScript
+by class name and `res://` path, Python by absolute, relative and literal `importlib` imports, a Rust kernel by the native modules
+that name it) one level at a time until tests turn up; those lines end in `(indirect)` in the default output. Any changed `.rs` file
+ends the output with `run: cd native && cargo test --release --lib`, the only runner of the in-file and `tests.rs` tests (stderr
+with `--gut` and `--python`, which keep stdout clean). A recognised file with no test warns on stderr and names the area or quick
+run to try. A widely used class (`ScenarioLoader`) maps to many tests; that is the honest list, run what fits the change. Other
+files print a note on stderr. Python 3.11 standard library only, so it runs under Git Bash and on macOS.
 
 ```
 scripts/tests_for.py --staged --gut          # then: .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd <the -gtest= line> -gexit
 scripts/run_tests.sh --area <name>           # the GUT files under one heading of tests/quick_suite.txt
 ```
 
-`run_tests.sh --area <name>` builds the native library, imports, then runs that area's files with `GUT_SLOW=0 GUT_BALANCE=0`. A name
+`run_tests.sh --area <name>` resolves the name first (an unknown or ambiguous one exits 2, before anything needs Godot), then builds the native library, imports and runs that area's files with `GUT_SLOW=0 GUT_BALANCE=0`. A name
 is a heading in lowercase with dashes (`flight`, `targeting-and-hud`, `world-and-rebase`), and a unique prefix is enough; `python`
-runs the quick Python list. An unknown or ambiguous name exits 2 and lists the areas. A new test goes under the fitting heading
+runs the quick Python list. `python` needs no Godot. An unknown or ambiguous name lists the areas. A new test goes under the fitting heading
 of `tests/quick_suite.txt` (a new area is a new heading line directly above its first test). `tools.procgen.tests.test_tests_for`
 checks both.
 
 **Size ratchet and reading budget (M9.5-T16).** `scripts/size_ratchet.py` (test: `tools.procgen.tests.test_size_ratchet`, quick tier)
-holds the Q5 hard limits: GDScript in `src/` and `tests/` 600 lines, Rust under `native/src/` 1 000, Python under `tools/` and `scripts/`
-800, docs 10k tokens (bytes / 4; M9.5's milestone files 15k). Files already over are rows in `tests/size_ratchet.txt`
-(`<path> <size> <lines|tokens> # reason`). A listed file may not grow past its row, an unlisted file may not cross its limit, and a row
-whose file is gone or back under its limit is stale and fails. Exempt by path: `info.md`, `docs/architecture/decisions.md`,
-`docs/catalogue/` (generated), `docs/history/`, and every milestone file except M9.5's and M10's. Raise a row only with a one-line
+holds the Q5 hard limits: every tracked GDScript file except the vendored addons 600 lines, Rust under `native/src/` 1 000, Python
+under `tools/` and `scripts/` 800, docs 10k tokens (bytes / 4; M9.5's milestone files 15k), `CLAUDE.md` 6k tokens. Files already over
+are rows in `tests/size_ratchet.txt` (`<path> <size> <lines|tokens> # reason`; the unit is the file kind's). Rows only tighten: a
+listed file may not grow past its row, a row above the file's size is lowered to it, an unlisted file may not cross its limit, and a
+row whose file is gone or back under its limit is stale; duplicate rows and a wrong unit fail. Exempt by path: `info.md`,
+`docs/architecture/decisions.md`, `docs/catalogue/` (generated), `docs/history/`, and the files (`mN-*.md` and its `mN/` task folder)
+of a milestone whose own `**Status:**` line says accepted; every other milestone is measured. Raise a row only with a one-line
 reason, when a planned M9.5 task must grow the file before its split; remove a row in the commit that brings the file under its limit.
-The same test sums the existing paths under "Write a mission" in `docs/README.md` (a directory counts its files, a missing path 0)
-and fails above 30k tokens. `python3 scripts/size_ratchet.py --baseline` prints today's over-limit files.
+The script reads tracked and staged files only (an untracked file is checked once staged, and in CI), like `check_sections.py`.
+The same test sums the paths under "Write a mission" in `docs/README.md` (`-`, `*` or numbered items, every backticked path; a
+directory counts its files) and fails above 30k tokens; a path that does not exist must say "planned" on its line, else it is a typo.
+Each existing file's size listed in `docs/README.md` must be within max(25%, 0.5k) of the real one. `python3 scripts/size_ratchet.py
+--baseline` prints today's over-limit files.
