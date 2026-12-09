@@ -4,6 +4,11 @@ Pick your job, read its files in order. Sizes are tokens (bytes / 4). Pages mark
 until they exist, use the architecture index. Any other topic: `docs/architecture.md` is the index, grep it. Docs are
 grepped, never read whole.
 
+## Find your way in the code
+
+1. `docs/architecture/overview.md` (5.3k): the modules, the autoloads, the scene tree, the tick order, `Main`'s members,
+   where data lives
+
 ## Write a mission
 
 Budget: 30k tokens counting existing files. A mission also reads its own milestone file (about 1k). A new verb or trigger

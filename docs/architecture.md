@@ -5,6 +5,7 @@ Read only the topic page that covers the code or design you are changing.
 
 ## Topic pages
 
+- [Overview: the code as it is now](architecture/overview.md)
 - [Foundations](architecture/foundations.md)
 - [Flight model](architecture/flight.md)
 - [Input and debug console](architecture/input.md)

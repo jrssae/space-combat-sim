@@ -50,6 +50,8 @@ M2 decisions (D20-D29) are in §15.1.
 
 ## 3. Project layout
 
+Stale: this is the M1 layout, kept as a record. The code as it is now: [overview.md](overview.md).
+
 ```
 project.godot                 Forward+, Jolt, zero default damping, physics interpolation on, InputMap actions
 addons/gut/                   vendored GUT v9.7.1 (MIT)
@@ -135,6 +137,8 @@ so it works in every scene (the future front end included) and is not part of `m
 
 ### Main scene tree (`src/game/main.tscn`)
 
+Stale: the M1 tree. Today's tree and tick order: [overview.md](overview.md).
+
 ```
 Main (Node3D)                              main.gd
 ├── SpaceEnvironment (space_environment.tscn)   outside World: camera-relative, never rebased
@@ -163,6 +167,8 @@ Main (Node3D)                              main.gd
 
 
 ## 4. Module boundaries
+
+The diagram is M1's; the rules below still hold. Today's modules and `Main`'s members: [overview.md](overview.md).
 
 ```
 InputSource ─> InputAdapter ─PilotCommand─┬─flight─> Ship ─> FlightModel(+FlightAssist) [pure]
