@@ -178,6 +178,7 @@ res://tests/integration/test_pause_menu.gd
 res://tests/unit/test_free_flight_ships.gd
 res://tests/integration/test_ship_choice.gd
 res://tests/integration/test_main_scene.gd
+res://tests/integration/test_game_services.gd
 # Audio
 res://tests/unit/test_audio_buses.gd
 res://tests/unit/test_engine_voices.gd

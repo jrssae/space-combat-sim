@@ -116,8 +116,9 @@ Main (Node3D, main.gd)              process_mode ALWAYS (set in _ready), so Star
 └── DebugOverlay (CanvasLayer 50)
 ```
 
-`Main._ready` (`src/game/main.gd`, about 200 lines) loads the scenario (`ScenarioLoader.load`), builds the player and pools, then
-adds `PipelineWatch`, then its hosts and directors as its own children in this order: `StarSystemHost`, `JumpgateHost`, `InteractionHost`,
+`Main._ready` (`src/game/main.gd`) runs named set-up phases (`_bind_scene_nodes` to `_finish_ready`) that fill the `GameServices`
+(`src/game/game_services.gd`) Main made with itself: they load the scenario (`ScenarioLoader.load`), build the player and pools, then
+add `PipelineWatch`, then its hosts and directors as its own children in this order: `StarSystemHost`, `JumpgateHost`, `InteractionHost`,
 `CargoBayHost`, `FarPropHost`, `LaunchDirector`, `StationTraffic`, `AutopilotAbort`, `DockingDirector`, `ShipDocks`,
 `StationCommands`, `CapitalOrders`, `TourDirector`, the `MissionRunner` (when the scenario has a mission), `FlightReference`,
 `Letterbox`, `ShipSwapHost`, `PauseMenu`, the `EncounterDirector` (when the scenario has a pool file), `CommsMenuDirector`, `TargetMenuDirector`, `NavGoto`, `ShaderWarmup`.
@@ -154,7 +155,7 @@ and `Main` before `World`'s children. Jolt steps after the last node.
 | -9 | `SimCore/BrainBatch` | joins last tick's AI job, applies its commands, launches this tick's | `src/perf/brain_batch.gd:28` |
 | -5 | `CapitalBrains`, `StandinDirector`, `FlightReference` | capital thinks; stand-ins; the player's reference frame | `src/capital/capital_brains.gd:20`, `src/perf/standins/standin_director.gd:26`, `src/world/flight_reference.gd:15` |
 | -1 | `FlightBatch`, `CapitalFlight` | every AI ship's flight step in one native call | `src/ship/flight_batch.gd:28`, `src/capital/capital_flight.gd:18` |
-| 0 | `SimClock`, `DebugConsole`, `Main`, `World`, ships | clock; console waits; player input to `combatant.apply_commands`; rebase and boost; each ship | `src/game/main.gd:433` (`Main._physics_process`) |
+| 0 | `SimClock`, `DebugConsole`, `Main`, `World`, ships | clock; console waits; player input to `combatant.apply_commands`; rebase and boost; each ship | `src/game/main.gd:611` (`Main._physics_process`) |
 | 1 | `SimCore/SimCoreStep` | cannon gates and owned bolts | `src/perf/sim_core.gd:56` |
 | 50 | `FreighterCargo` | a Saturn's cargo pods | `src/props/freighter_cargo.gd:19` |
 | 100 | `TargetingController`, `SimCore/SimCoreTargeting` | target selection | `src/targeting/targeting_controller.gd:33` |
@@ -216,8 +217,8 @@ another object (`transit_console.gd` via `host.main`, `cargo_pod_scene.gd` via `
 
 What T20 must keep in mind, from the code:
 
-- The player is reassigned at run time: `Main.adopt_player` (`src/game/main.gd`) sets `combatant`, `ship`, `thrusters`,
-  `cannon`; `ShipSwapHost` points the rest of the scene at the new ship. Some nodes keep their own copy, for example
+- The player is reassigned at run time: `GameServices.adopt_player` (`Main.adopt_player` forwards to it) sets `combatant`, `ship`,
+  `thrusters`, `cannon`; `ShipSwapHost` points the rest of the scene at the new ship. Some nodes keep their own copy, for example
   `StandinDirector.player` (set in `Main._setup_perf`).
 - Statics hold "the current one": `SimCore._current`, `BrainBatch._current`, `TierDirector._current`,
   `DestructionDirector._current`, `RamResolver._current`, `ShiftableRegistry._current`, `FramePasses._instance`.

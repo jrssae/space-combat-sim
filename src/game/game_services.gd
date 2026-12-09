@@ -1,0 +1,196 @@
+class_name GameServices
+extends RefCounted
+## What the flight scene's parts share: the player, the scene's nodes, its hosts and directors, and the run's settings. One per
+## Main, made with it, so a new battle (a menu return, a restart) starts with fresh services. Main fills it in its set-up phases
+## and owns every member that changes at run time (the player's ship after a change of ship), so a part reads the current
+## value here instead of keeping its own copy.
+##
+## A part gets the services in a `services` field that Main sets before adding it, or as the first argument of its `create`.
+## Main keeps forwarding properties of the same names while the parts move over.
+
+## The player's hull reached zero (the ship is hidden and disabled; input is ignored until the respawn).
+signal player_died
+## The player is back at the scenario start with a full hull.
+signal player_respawned
+
+# --- the run's settings, set before the scene enters the tree ---------------------------------------------------------
+
+## Raiders built (parked) at load: -1 = the scenario's `pools`; 0 or more overrides it.
+var raider_pool_size: int = -1
+## Allied Starfuries built (parked) at load, same rule as `raider_pool_size`.
+var ally_pool_size: int = -1
+## Mixed into the brain seed of every ship the scenario places: the same seed flies the same fight.
+var scenario_seed: int = 0
+## A lost mission's checkpoint to restart from (`{step, label, notes}`); empty for a run from the start.
+var mission_checkpoint: Dictionary = {}
+
+# --- the player ------------------------------------------------------------------------------------------------------
+
+var combatant: Combatant = null
+var ship: Ship = null
+var thrusters: ThrusterVisuals = null
+var cannon: PulseCannon = null
+## The hull the player flies now: the scenario's `player.type`, the request's ship, or the last change of ship.
+var player_hull: StringName = ShipCatalog.PLAYER_TYPE
+## The dock the scenario says the player belongs to (`player.home`).
+var player_home: StringName = &""
+## False from the player's death until the respawn; input is ignored meanwhile.
+var player_alive: bool = true
+## The pilot's input, and what turns it into commands once per physics tick.
+var input_source: InputSource = null
+var adapter: InputAdapter = InputAdapter.new()
+## Debug: both main pods held at this level (0..1), or both retro pods at minus it (console `throttle`).
+var debug_throttle: float = 0.0
+
+# --- the scene's nodes (main.tscn) -----------------------------------------------------------------------------------
+
+## The flight scene's root, as a plain node: where hosts and directors made at run time are added.
+var scene_root: Node3D = null
+var world: WorldFrame = null
+var space_environment: SpaceEnvironment = null
+var camera_rig: CameraRig = null
+var targets: Node3D = null
+var projectiles: Node3D = null
+var ships: ShipPool = null
+var effects: Node3D = null
+var debris: DebrisPool = null
+var audio: AudioDirector = null
+var hud: Hud = null
+var hits: HitResolver = null
+var director: DestructionDirector = null
+var waves: WaveDirector = null
+var wings: WingDirector = null
+
+# --- what the scenario placed ----------------------------------------------------------------------------------------
+
+var buoys: Array[NavBuoy] = []
+var scenario_routes: Array[Route] = []
+
+# --- hosts and directors made at set-up --------------------------------------------------------------------------------
+
+var star_system: StarSystemHost = null
+var gates: JumpgateHost = null
+var interactions: InteractionHost = null
+var cargo_bay: CargoBayHost = null
+var far_props: FarPropHost = null
+var launches: LaunchDirector = null
+var traffic: StationTraffic = null
+var autopilot_abort: AutopilotAbort = null
+var docking: DockingDirector = null
+var ship_docks: ShipDocks = null
+var station_commands: StationCommands = null
+var capital_orders: CapitalOrders = null
+var tours: TourDirector = null
+## The running mission, or null: free flight and the sandbox have none.
+var mission: MissionRunner = null
+var flight_reference: FlightReference = null
+var letterbox: Letterbox = null
+var ship_swap: ShipSwapHost = null
+var pause_menu: PauseMenu = null
+var bench: BenchRunner = null
+## Free-flight encounters: null in a scenario without an encounter pools file.
+var encounter_director: EncounterDirector = null
+var comms: CommsMenuDirector = null
+var target_menu: TargetMenuDirector = null
+
+
+## The hull the player flies now.
+func player_type() -> StringName:
+	return player_hull
+
+
+## The running mission holds the player's controls, or a gate jump does, or the player is on a Cobra bay's rack, or it is
+## docking: the ship flies on without them.
+func controls_locked() -> bool:
+	return (mission != null and mission.api != null and mission.api.controls_locked) or (gates != null and gates.locks_controls()) \
+			or (launches != null and launches.locks_controls()) or (docking != null and docking.locks_controls()) \
+			or (ship_docks != null and ship_docks.locks_controls()) or (cargo_bay != null and cargo_bay.locks_controls())
+
+
+## Where the camera looks while an autopilot flies the player's ship, a world point, or null when none does: the one place
+## that knows every autopilot leg, in the order Main flies them.
+func autopilot_look_point() -> Variant:
+	if not player_alive or ship == null:
+		return null
+	var point: Variant = gates.autopilot_look_point() if gates != null else null
+	if point == null and docking != null:
+		point = docking.autopilot_look_point()
+	if point == null and ship_docks != null and ship_docks.player_visit() != null:
+		var dock: ShipDock = ship_docks.dock_of(ship)
+		point = dock.look_point_for(ship) if dock != null else null
+	if point == null and cargo_bay != null:
+		point = cargo_bay.autopilot_look_point()
+	if point == null and launches != null:
+		point = launches.autopilot_look_point()
+	return point
+
+
+## The player's ship of `type`, built but not yet in the world (the first spawn, and a change of ship).
+func build_player(type: StringName) -> Combatant:
+	var built: Combatant = ShipAssembly.build(ShipCatalog.spec_for(type), world, projectiles, {
+		ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE,
+		ShipAssembly.OPT_DISPLAY_NAME: "PLAYER",
+		ShipAssembly.OPT_CONSOLE_OWNER: true,
+	})
+	# Heard like an allied Starfury: the player is part of the wing the allies broadcast for.
+	built.targetable.broadcast_range_m = ShipPool.ALLY_BROADCAST_RANGE_M
+	built.home = player_home
+	built.home_assigned = player_home != &""
+	StationCall.set_out(built.ship, type)  # a Saturn sets out loaded, as its hull shows
+	return built
+
+
+## Makes `next` the player's ship here; `ShipSwapHost` points the rest of the scene at it.
+func adopt_player(next: Combatant, type: StringName) -> void:
+	combatant = next
+	ship = next.ship
+	thrusters = next.thrusters
+	cannon = next.cannon
+	player_hull = type
+
+
+## Free flight's start for the hull flying: a Starfury or a Thunderbolt launches from a Cobra bay, any other hull that fits
+## the main docking bay launches out of it, and a bigger one starts off the docking sphere. "" or why not.
+func start_with_hull_launch() -> String:
+	var why: String = ""
+	match DockingBayFit.launch_of(player_hull):
+		DockingBayFit.Launch.COBRA_BAY:
+			why = launches.launch_player(docking.relaunch_wing, docking.relaunch_door, false)
+		DockingBayFit.Launch.DOCKING_BAY:
+			why = docking.launch_player_from_bay()
+		_:
+			why = docking.place_player_outside()
+	if not why.is_empty():
+		push_warning("Main: free flight starts where the scenario does: %s" % why)
+	return why
+
+
+## Grows the pool of `type` to at least `count` ships, heard, broken up and watched like the scenario's own: a ship built
+## here dies and leaves play like any other. Returns how many were built.
+func ensure_pool(type: StringName, count: int) -> int:
+	var missing: int = count - ships.pool_size(type)
+	if missing <= 0:
+		return 0
+	var known: int = ships.pool_size()
+	var built: int = ships.prepare(type, missing)
+	debris.prepare(type)
+	for pooled: Combatant in ships.all_ships().slice(known):
+		audio.watch_ship(pooled)
+		director.watch(pooled)
+	return built
+
+
+## Grows the pool of `type` until `count` of it are free. Returns how many were built (0 when enough are free).
+func ensure_free(type: StringName, count: int) -> int:
+	var short: int = count - ships.free_count(type)
+	if short <= 0:
+		return 0
+	return ensure_pool(type, ships.pool_size(type) + short)
+
+
+## The scenario's route called `route_name`, or null (a mission sends a ship on to another of its routes).
+func scenario_route(route_name: String) -> Route:
+	for route: Route in scenario_routes:
+		if route.name == route_name:
+			return route
+	return null

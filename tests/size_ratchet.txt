@@ -34,7 +34,7 @@ src/capital/carrier_dock.gd 633 lines
 src/combat/hit_resolver.gd 710 lines
 src/combat/ram_resolver.gd 633 lines
 src/encounters/encounter_director.gd 691 lines
-src/game/main.gd 1426 lines
+src/game/main.gd 1542 lines # forwarding properties and set-up phases for GameServices, until T42's split
 src/game/scenario_loader.gd 1039 lines # unknown-key checks at every level, until its split
 src/game/wing_director.gd 966 lines
 src/hud/hud_layout.gd 671 lines
