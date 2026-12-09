@@ -49,6 +49,9 @@ static func parse(anchor_raw: Variant, epoch_raw: Variant, source: String) -> Va
 	if not (anchor_raw is Dictionary):
 		return "%s: anchor must be an object with a place, a body or an orbit" % source
 	var block: Dictionary = anchor_raw
+	var stray: String = KeyCheck.problem(block, ANCHOR_KEYS, "%s: anchor" % source)
+	if not stray.is_empty():
+		return stray
 	var forms: int = int(block.has("place")) + int(block.has("body")) + int(block.has("orbit"))
 	if forms != 1:
 		return "%s: anchor needs exactly one of place, body or orbit" % source
@@ -247,10 +250,11 @@ static func _parse_orbit(block: Dictionary, spec: Dictionary, source: String) ->
 	var body: Variant = orbit.get("body")
 	if not (body is String) or (body as String).strip_edges().is_empty():
 		return "%s: anchor.orbit.body must be a star-system body id" % source
+	var stray: String = KeyCheck.problem(orbit, ORBIT_KEYS, "%s: anchor.orbit" % source)
+	if not stray.is_empty():
+		return stray
 	orbit.erase("body")
 	for key: Variant in orbit:
-		if not ["a_m", "e", "i_deg", "node_deg", "peri_deg", "m0_deg", "epoch_s"].has(str(key)):
-			return "%s: anchor.orbit.%s is not an orbit key" % [source, key]
 		if not _is_number(orbit[key]):
 			return "%s: anchor.orbit.%s must be a number" % [source, key]
 	if not orbit.has("a_m"):

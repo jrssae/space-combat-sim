@@ -47,6 +47,9 @@ func declare(entries: Variant, system: StringName = &"local") -> String:
 		if not (raw is Dictionary):
 			return "%s must be an object" % where
 		var d: Dictionary = raw
+		var stray: String = KeyCheck.problem(d, OBJECTIVE_KEYS, where)
+		if not stray.is_empty():
+			return stray
 		var id: Variant = d.get("id")
 		if not (id is String) or (id as String).strip_edges().is_empty():
 			return "%s.id must be a non-empty string" % where

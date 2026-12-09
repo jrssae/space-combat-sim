@@ -27,6 +27,9 @@ var shortfall: int = 0
 
 ## The empty string when `entry` is a field this class can lay, else what is wrong with it.
 static func problem(entry: Dictionary) -> String:
+	var stray: String = KeyCheck.problem(entry, ENTRY_KEYS, "minefield entry")
+	if not stray.is_empty():
+		return stray
 	var pattern: String = str(entry.get("pattern", "box"))
 	if not PATTERNS.has(pattern):
 		return "pattern must be one of %s" % [PATTERNS]

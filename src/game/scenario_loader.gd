@@ -5,7 +5,7 @@ extends RefCounted
 ## Every block's keys, types and defaults, and the result's shape: `docs/missions/scenario-schema.md`.
 ## Errors are returned (`{"ok": false, "error": "<source>: <what is wrong>"}`), not pushed: the caller decides how loud.
 
-## The keys each block accepts, one list per block (`ScenarioSchemaDoc` renders them; unknown keys are not refused yet).
+## The keys each block accepts, one list per block (`ScenarioSchemaDoc` renders them; any other key is an error, `KeyCheck`).
 const ROOT_KEYS: Array[StringName] = [&"scenario_id", &"description", &"system_id", &"player", &"props", &"jumpgates", &"pools",
 		&"loop", &"routes", &"spawns", &"wings", &"mission", &"cinematics", &"waves", &"asteroid_belts", &"minefields",
 		&"civilian_names", &"anchor", &"epoch", &"station", &"hud", &"capitals", &"relations", &"capital_orders"]
@@ -73,6 +73,9 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	if not (data is Dictionary):
 		return _failure("%s: the root must be an object" % source)
 	var root: Dictionary = data
+	var stray: String = KeyCheck.problem(root, ROOT_KEYS, source)
+	if not stray.is_empty():
+		return _failure(stray)
 	var scenario_id: Variant = root.get("scenario_id")
 	if not (scenario_id is String) or (scenario_id as String).is_empty():
 		return _failure("%s: scenario_id must be a non-empty string" % source)
@@ -85,6 +88,9 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	if not (player is Dictionary):
 		return _failure("%s: player must be an object" % source)
 	var player_dict: Dictionary = player
+	stray = KeyCheck.problem(player_dict, PLAYER_KEYS, "%s: player" % source)
+	if not stray.is_empty():
+		return _failure(stray)
 	if not (player_dict.get("home", "") is String):
 		return _failure("%s: player.home must be a dock's id (\"babylon5\") or \"none\"" % source)
 	var player_type: Variant = player_dict.get("type", String(ShipCatalog.PLAYER_TYPE))
@@ -118,6 +124,9 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 		if not (raw is Dictionary):
 			return _failure("%s must be an object" % where)
 		var entry: Dictionary = raw
+		stray = KeyCheck.problem(entry, PROP_KEYS, where)
+		if not stray.is_empty():
+			return _failure(stray)
 		var prop_type: Variant = entry.get("type")
 		if not (prop_type is String) or not PROP_TYPES.has(StringName(prop_type as String)):
 			return _failure("%s: type must be one of %s, got %s" % [where, PROP_TYPES, JSON.stringify(prop_type)])
@@ -152,6 +161,9 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 		var raw: Variant = (gates_raw as Array)[i]
 		if not (raw is Dictionary):
 			return _failure("%s must be an object" % where)
+		stray = KeyCheck.problem(raw as Dictionary, JUMPGATE_KEYS, where)
+		if not stray.is_empty():
+			return _failure(stray)
 		var gate_name: Variant = (raw as Dictionary).get("name")
 		if not (gate_name is String) or (gate_name as String).strip_edges().is_empty():
 			return _failure("%s: name must be a non-empty string" % where)
@@ -189,6 +201,10 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	var cinematics: Variant = root.get("cinematics", {})
 	if not (cinematics is Dictionary):
 		return _failure("%s: cinematics must be an object (shot id -> shot)" % source)
+	for shot_id: Variant in cinematics as Dictionary:
+		stray = CinematicShot.key_problem(shot_id, (cinematics as Dictionary)[shot_id])
+		if not stray.is_empty():
+			return _failure("%s: %s" % [source, stray])
 	var waves: Variant = _waves(root.get("waves", []), pools as Dictionary, system, source, at_load)
 	if waves is String:
 		return _failure(waves as String)
@@ -224,6 +240,14 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	if capitals is String:
 		return _failure(capitals as String)
 
+	var relations_raw: Variant = root.get("relations", [])
+	if relations_raw is Array:
+		for i: int in (relations_raw as Array).size():
+			var rel: Variant = (relations_raw as Array)[i]
+			if rel is Dictionary:
+				stray = KeyCheck.problem(rel, RELATION_KEYS, "%s: relations[%d]" % [source, i])
+				if not stray.is_empty():
+					return _failure(stray)
 	var relations: Variant = Factions.table().overrides_from(root.get("relations", []), "%s: relations" % source)
 	if relations is String:
 		return _failure(relations as String)
@@ -341,9 +365,10 @@ static func _civilian_names(raw: Variant, source: String) -> Variant:
 static func _hud(raw: Variant, source: String) -> Variant:
 	if not raw is Dictionary:
 		return "%s: hud must be an object" % source
+	var stray: String = KeyCheck.problem(raw as Dictionary, HUD_KEYS, "%s: hud" % source)
+	if not stray.is_empty():
+		return stray
 	for key: String in (raw as Dictionary).keys():
-		if key != "capital_markers":
-			return "%s: hud.%s is not a known key (capital_markers)" % [source, key]
 		if typeof((raw as Dictionary)[key]) != TYPE_BOOL:
 			return "%s: hud.capital_markers must be true or false" % source
 	return (raw as Dictionary).duplicate()
@@ -352,6 +377,9 @@ static func _hud(raw: Variant, source: String) -> Variant:
 static func _station(raw: Variant, source: String) -> Variant:
 	if not raw is Dictionary:
 		return "%s: station must be an object" % source
+	var stray: String = KeyCheck.problem(raw as Dictionary, STATION_KEYS, "%s: station" % source)
+	if not stray.is_empty():
+		return stray
 	var out: Dictionary = {}
 	for key: String in (raw as Dictionary).keys():
 		var value: Variant = (raw as Dictionary)[key]
@@ -360,8 +388,6 @@ static func _station(raw: Variant, source: String) -> Variant:
 				return "%s: station.reserve_traffic must be true or false" % source
 			out[key] = value
 			continue
-		if key != "cargo_ferry":
-			return "%s: station.%s is not a known key (cargo_ferry, reserve_traffic)" % [source, key]
 		if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT or float(value) != floorf(float(value)) or int(value) < 0 \
 				or int(value) > CargoPodScene.MAX_PODS:
 			return "%s: station.cargo_ferry must be a whole number from 0 to %d" % [source, CargoPodScene.MAX_PODS]
@@ -380,6 +406,9 @@ static func _belts(raw: Variant, system: StringName, source: String) -> Variant:
 		if not (entry is Dictionary):
 			return "%s must be an object" % where
 		var belt: Dictionary = entry
+		var stray: String = KeyCheck.problem(belt, BELT_KEYS, where)
+		if not stray.is_empty():
+			return stray
 		var centre: Variant = _universe_pos(belt.get("centre"), system)
 		if centre == null:
 			return "%s: centre must be [x, y, z] (numbers)" % where
@@ -443,6 +472,9 @@ static func _mission(raw: Variant, system: StringName, source: String) -> Varian
 	var block: Dictionary = raw
 	if block.is_empty():
 		return {}
+	var stray: String = KeyCheck.problem(block, MISSION_KEYS, "%s: mission" % source)
+	if not stray.is_empty():
+		return stray
 	var out: Dictionary = {}
 	for key: String in ["title", "briefing", "script", "dialog"]:
 		var value: Variant = block.get(key, "")
@@ -498,6 +530,9 @@ static func _wings(raw: Variant, spawns: Array[Dictionary], system: StringName, 
 		if not (entry is Dictionary):
 			return "%s must be an object" % where
 		var wing: Dictionary = entry
+		var stray: String = KeyCheck.problem(wing, WING_KEYS, where)
+		if not stray.is_empty():
+			return stray
 		var wing_name: Variant = wing.get("name")
 		if not (wing_name is String) or (wing_name as String).strip_edges().is_empty():
 			return "%s.name must be a non-empty string" % where
@@ -624,6 +659,9 @@ static func _loop(raw: Variant, source: String) -> Variant:
 	if not (raw is Dictionary):
 		return "%s: loop must be an object" % source
 	var loop: Dictionary = raw
+	var stray: String = KeyCheck.problem(loop, LOOP_KEYS, "%s: loop" % source)
+	if not stray.is_empty():
+		return stray
 	var from_wave: Variant = loop.get("from_wave", 0)
 	if typeof(from_wave) != TYPE_FLOAT and typeof(from_wave) != TYPE_INT or float(from_wave) != floorf(float(from_wave)) or int(from_wave) < 0:
 		return "%s: loop.from_wave must be a whole number, 0 or more (1 = the first wave)" % source
@@ -663,6 +701,9 @@ static func _routes(raw: Variant, system: StringName, source: String) -> Variant
 		if not (entry is Dictionary):
 			return "%s must be an object" % where
 		var data: Dictionary = entry
+		var stray: String = KeyCheck.problem(data, ROUTE_KEYS, where)
+		if not stray.is_empty():
+			return stray
 		var route_name: Variant = data.get("name")
 		if not (route_name is String) or (route_name as String).strip_edges().is_empty():
 			return "%s.name must be a non-empty string" % where
@@ -691,6 +732,9 @@ static func _routes(raw: Variant, system: StringName, source: String) -> Variant
 			var point: Variant = (points as Array)[i]
 			if not (point is Dictionary):
 				return "%s must be an object" % at
+			stray = KeyCheck.problem(point as Dictionary, WAYPOINT_KEYS, at)
+			if not stray.is_empty():
+				return stray
 			var position: Variant = _universe_pos((point as Dictionary).get("position"), system)
 			if position == null:
 				return "%s.position must be [x, y, z] (numbers)" % at
@@ -716,7 +760,7 @@ static func _load_spawns(raw: Variant, routes: Array[Route], pools: Dictionary, 
 		route_names.append(route.name)
 	for i: int in (raw as Array).size():
 		var where: String = "%s: spawns[%d]" % [source, i]
-		var spawn: Variant = _spawn((raw as Array)[i], where, system)
+		var spawn: Variant = _spawn((raw as Array)[i], where, system, LOAD_SPAWN_KEYS)
 		if spawn is String:
 			return spawn
 		var entry: Dictionary = (raw as Array)[i]
@@ -769,6 +813,9 @@ static func _waves(raw: Variant, pools: Dictionary, system: StringName, source: 
 		var wave_name: Variant = (wave as Dictionary).get("name")
 		if not (wave_name is String) or (wave_name as String).strip_edges().is_empty():
 			return "%s: name must be a non-empty string" % where
+		var stray: String = KeyCheck.problem(wave as Dictionary, WAVE_KEYS, where)
+		if not stray.is_empty():
+			return stray
 		var delay: Variant = (wave as Dictionary).get("delay_s", 5.0)
 		if typeof(delay) != TYPE_FLOAT and typeof(delay) != TYPE_INT or float(delay) < 0.0:
 			return "%s: delay_s must be a number, 0 or more" % where
@@ -809,6 +856,9 @@ static func _capitals(raw: Variant, source: String) -> Variant:
 		if not ((raw as Array)[i] is Dictionary):
 			return "%s must be an object" % where
 		var entry: Dictionary = (raw as Array)[i]
+		var stray: String = KeyCheck.problem(entry, CAPITAL_KEYS, where)
+		if not stray.is_empty():
+			return stray
 		var type: Variant = entry.get("type")
 		if not (type is String) or ShipCatalog.entry_text(StringName(type as String), "role") != "capital":
 			return "%s: type must be a capital in the catalogue, got %s" % [where, JSON.stringify(type)]
@@ -826,10 +876,13 @@ static func _capitals(raw: Variant, source: String) -> Variant:
 
 
 ## One spawn, or an error string. The behaviour is checked by building it once (its own errors are returned with the path).
-static func _spawn(raw: Variant, where: String, system: StringName) -> Variant:
+static func _spawn(raw: Variant, where: String, system: StringName, extra_keys: Array[StringName] = []) -> Variant:
 	if not (raw is Dictionary):
 		return "%s must be an object" % where
 	var entry: Dictionary = raw
+	var stray: String = KeyCheck.problem(entry, SPAWN_KEYS + extra_keys, where)
+	if not stray.is_empty():
+		return stray
 	var type: Variant = entry.get("type")
 	if not (type is String) or not _is_ship_type(StringName(type as String)):
 		return "%s: type must be one of %s or %s, got %s" % [where, ShipCatalog.types(), RANDOM_CIVILIAN, JSON.stringify(type)]
@@ -955,6 +1008,10 @@ static func _launch_bay(player: Dictionary, source: String) -> Variant:
 		return named
 	if parts == null:
 		return ""
+	if parts is Dictionary:
+		var stray: String = KeyCheck.problem(parts, LAUNCH_KEYS, "%s: player.launch" % source)
+		if not stray.is_empty():
+			return _failure(stray)
 	if not (parts is Dictionary) or not ((parts as Dictionary).get("wing") is String) or not _is_door((parts as Dictionary).get("door")):
 		return _failure("%s: player.launch must be {\"wing\": \"alpha\", \"door\": 1 to 6}" % source)
 	return "%s%s_%d" % [LAUNCH_BAY_PREFIX, ((parts as Dictionary)["wing"] as String).to_lower(), int((parts as Dictionary)["door"])]

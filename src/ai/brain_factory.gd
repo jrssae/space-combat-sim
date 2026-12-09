@@ -44,6 +44,9 @@ static func _build(data: Variant, anchor: UniversePos, seed_value: int, tactics:
 	if not (data is Dictionary):
 		return _fail("behaviour must be an object")
 	var spec: Dictionary = data
+	var stray: String = KeyCheck.problem(spec, BEHAVIOUR_KEYS, "behaviour")
+	if not stray.is_empty():
+		return _fail(stray)
 	var type: StringName = StringName(str(spec.get("type", "")))
 	if not BEHAVIOURS.has(type):
 		return _fail("behaviour.type must be one of %s, got '%s'" % [", ".join(BEHAVIOURS), str(spec.get("type", ""))])
@@ -110,6 +113,9 @@ static func _ai(spec: Dictionary, seed_value: int, anchor: UniversePos) -> Dicti
 static func _ai_patrol(raw: Variant, anchor: UniversePos) -> Variant:
 	if not (raw is Dictionary):
 		return "behaviour.patrol must be an object: {\"waypoints\": [[x, y, z], ...], \"cruise_mps\": 80}"
+	var stray: String = KeyCheck.problem(raw as Dictionary, PATROL_KEYS, "behaviour.patrol")
+	if not stray.is_empty():
+		return stray
 	var list: Variant = (raw as Dictionary).get("waypoints")
 	if not (list is Array) or (list as Array).size() < 2:
 		return "behaviour.patrol.waypoints must be an array of at least two [x, y, z]"
@@ -135,6 +141,9 @@ static func _guard(pilot: AiPilot, raw: Variant, anchor: UniversePos) -> String:
 	if not (raw is Dictionary):
 		return "behaviour.guard must be an object: {\"post\": [x, y, z]} or {\"ship\": name, \"offset\": [x, y, z]}"
 	var guard: Dictionary = raw
+	var stray: String = KeyCheck.problem(guard, GUARD_KEYS, "behaviour.guard")
+	if not stray.is_empty():
+		return stray
 	var radius: Variant = guard.get("radius_m", BehaviourGuard.DEFAULT_RADIUS_M)
 	if not _is_number(radius) or float(radius) <= 0.0:
 		return "behaviour.guard.radius_m must be a number above 0"

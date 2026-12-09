@@ -26,6 +26,10 @@ static func from_dict(data: Variant, system: StringName = &"local") -> Dictionar
 		return _fail("a trigger must be an object, got %s" % JSON.stringify(data))
 	var d: Dictionary = data
 	var kind := StringName(str(d.get("kind", "")))
+	if KIND_KEYS.has(kind):
+		var stray: String = KeyCheck.problem(d, [&"kind"] + KIND_KEYS[kind], "trigger %s" % kind)
+		if not stray.is_empty():
+			return _fail(stray)
 	match kind:
 		&"proximity":
 			var actor: Variant = _name(d, "actor")

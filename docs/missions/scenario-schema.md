@@ -2,7 +2,7 @@
 
 Every key a scenario file (`data/scenarios/*.json`) may hold, by block, and every word it may name. Ship ids are not listed
 here: see [../catalogue/ships.md](../catalogue/ships.md). Positions are `[x, y, z]` metres in the scenario's own axes
-(`UniversePos`); unknown keys are not refused yet. `Type` below: num, int, bool, str, vec3 (`[x, y, z]`), list, obj.
+(`UniversePos`); a key a block does not list fails the load (`KeyCheck`: file, block path, allowed keys). `Type` below: num, int, bool, str, vec3 (`[x, y, z]`), list, obj.
 
 Where each block is read: `ScenarioLoader` (`src/game/scenario_loader.gd`, the root, player, props, jumpgates, pools, loop,
 routes, spawns, wings, waves, capitals, belts, station, hud, mission, relations); `BrainFactory` (`behaviour`);

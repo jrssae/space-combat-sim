@@ -772,7 +772,7 @@ func test_station_traffic_at_the_start() -> void:
 	var data: Dictionary = {"scenario_id": "t", "player": {"position": [0, 0, 0]}, "station": {"cargo_ferry": 20}}
 	_assert_fails(data, "station.cargo_ferry must be a whole number from 0 to 12")
 	data["station"] = {"patrols": 2}
-	_assert_fails(data, "station.patrols is not a known key")
+	_assert_fails(data, "station: unknown key 'patrols'")
 	data["station"] = []
 	_assert_fails(data, "station must be an object")
 	data["station"] = {"cargo_ferry": 0}
@@ -792,7 +792,7 @@ func test_hud_options() -> void:
 	data["hud"] = {"capital_markers": 1}
 	_assert_fails(data, "hud.capital_markers must be true or false")
 	data["hud"] = {"brackets": true}
-	_assert_fails(data, "hud.brackets is not a known key")
+	_assert_fails(data, "hud: unknown key 'brackets'")
 	data["hud"] = []
 	_assert_fails(data, "hud must be an object")
 	for file_name: String in DirAccess.get_files_at("res://data/scenarios"):

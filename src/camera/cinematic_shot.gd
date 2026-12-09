@@ -70,6 +70,47 @@ var loop: bool = false
 var feature: bool = false
 
 
+## "" when every level of a shot's data (shot, takes, keys, points, up) holds only keys it reads, else the first stray one; the
+## values themselves are checked by `from_dict` when the shot is built.
+static func key_problem(shot_id: Variant, data: Variant) -> String:
+	var where: String = "cinematics.%s" % shot_id
+	if not (data is Dictionary):
+		return ""
+	var stray: String = KeyCheck.problem(data as Dictionary, SHOT_KEYS, where)
+	var takes: Variant = (data as Dictionary).get("takes")
+	var lists: Array = [[where, (data as Dictionary).get("keys")]]
+	if takes is Array:
+		lists.clear()
+		for k: int in (takes as Array).size():
+			var take: Variant = (takes as Array)[k]
+			var take_where: String = "%s.takes[%d]" % [where, k]
+			if take is Dictionary:
+				stray = stray if not stray.is_empty() else KeyCheck.problem(take as Dictionary, TAKE_KEYS, take_where)
+				lists.append([take_where, (take as Dictionary).get("keys")])
+	for list: Array in lists:
+		stray = stray if not stray.is_empty() else _frame_key_problem(list[1], list[0] as String)
+	return stray
+
+
+static func _frame_key_problem(keys: Variant, where: String) -> String:
+	if not (keys is Array):
+		return ""
+	for i: int in (keys as Array).size():
+		var frame: Variant = (keys as Array)[i]
+		if not (frame is Dictionary):
+			continue
+		var at: String = "%s.keys[%d]" % [where, i]
+		var stray: String = KeyCheck.problem(frame as Dictionary, FRAME_KEYS, at)
+		for field: String in ["position", "look_at"]:
+			if stray.is_empty() and (frame as Dictionary).get(field) is Dictionary:
+				stray = KeyCheck.problem((frame as Dictionary)[field], POINT_KEYS, "%s.%s" % [at, field])
+		if stray.is_empty() and (frame as Dictionary).get("up") is Dictionary:
+			stray = KeyCheck.problem((frame as Dictionary)["up"], UP_KEYS, "%s.up" % at)
+		if not stray.is_empty():
+			return stray
+	return ""
+
+
 ## Reads a shot from its scenario dictionary: `{ok: true, shot}` or `{ok: false, error}`.
 static func from_dict(shot_id: StringName, data: Variant) -> Dictionary:
 	var where: String = "cinematics.%s" % shot_id
