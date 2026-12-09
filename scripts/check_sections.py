@@ -2,10 +2,11 @@
 """Check that every architecture `§N` reference in the code points at a section that still exists.
 
 `docs/architecture.md` is an index: its "Heading lookup" has one `### N ...` heading per section, each followed by a
-"Read [...](architecture/<page>.md)" link. A reference resolves when the index names the number and the linked page (or a page
-that hub page links to) still carries a heading with that number. Every `§` followed by a digit counts, and both ends of a
-range (`§5.2-5.4`) are checked. Files are the tracked ones under src/, native/src/, tools/, scripts/ and tests/ (all files
-when the tree is not a git checkout). Exit 1 lists each problem as file:line.
+"Read [...](architecture/<page>.md)" link. A reference resolves when the index names the number and the linked page (or, for a
+hub page, a page in its own folder) still carries a heading with that number outside code blocks. Every `§` followed by a digit
+counts, and both ends of a range (`§5.2-5.4`, `§5.2-4`) are checked. Files are the tracked ones under src/, native/src/,
+tools/, scripts/, tests/ and assets/ (every file when the tree is not a git checkout); their working-tree text is read. Exit 1
+lists each problem as file:line, and also when no reference was found at all.
 
 Python 3.11, stdlib only; pathlib throughout so it runs under Git Bash and macOS.
 """
@@ -17,28 +18,37 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCAN_DIRS = ("src", "native/src", "tools", "scripts", "tests")
+SCAN_DIRS = ("src", "native/src", "tools", "scripts", "tests", "assets")
 SCAN_SUFFIXES = {".gd", ".rs", ".py", ".sh", ".md", ".txt", ".tscn", ".tres", ".cfg", ".json", ".yml", ".yaml", ".toml",
                  ".gdshader", ".gdshaderinc", ".glsl"}
-SKIP_PARTS = {"__pycache__", ".godot", ".venv"}
+SKIP_PARTS = {"__pycache__", ".godot", ".venv", "generated"}
 
 INDEX_HEADING = re.compile(r"^#{1,6}\s+(\d+(?:\.\d+)*[a-z]?)(?:[.\s]|$)")
 PAGE_HEADING = re.compile(r"^#{1,6}\s+§?(\d+(?:\.\d+)*[a-z]?)(?:[.\s]|$)")
 READ_LINK = re.compile(r"^Read \[[^\]]*\]\(([^)]+\.md)\)")
 MD_LINK = re.compile(r"\]\(([^)#]+\.md)\)")
 NUMBER = r"\d+(?:\.\d+)*[a-z]?"
-REF = re.compile(rf"§\s?({NUMBER})(?:\s?[-–]\s?§?({NUMBER}))?")
+REF = re.compile(rf"§\s?({NUMBER})(?:[-–]§?({NUMBER})|\s[-–]\s§({NUMBER}))?")
 
 
 def _page_headings(page: Path, follow_links: bool) -> set[str]:
-    """Section numbers a page's headings carry; a hub page lends its linked pages' headings too."""
+    """Section numbers a page's headings carry; a hub page lends the headings of the pages in its own folder."""
     if not page.is_file():
         return set()
     text = page.read_text(encoding="utf-8")
-    found = {m.group(1) for line in text.splitlines() if (m := PAGE_HEADING.match(line))}
+    found: set[str] = set()
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            in_fence = not in_fence
+        elif not in_fence and (m := PAGE_HEADING.match(line)):
+            found.add(m.group(1))
     if follow_links:
+        own_folder = page.with_suffix("")
         for link in MD_LINK.findall(text):
-            found |= _page_headings((page.parent / link).resolve(), follow_links=False)
+            target = (page.parent / link).resolve()
+            if target.parent == own_folder:
+                found |= _page_headings(target, follow_links=False)
     return found
 
 
@@ -50,9 +60,9 @@ def known_sections(root: Path) -> set[str]:
     found: set[str] = set()
     pending: str | None = None
     for line in lines:
-        heading = INDEX_HEADING.match(line)
-        if heading:
-            pending = heading.group(1)
+        if line.startswith("#"):
+            heading = INDEX_HEADING.match(line)
+            pending = heading.group(1) if heading else None
             continue
         link = READ_LINK.match(line)
         if link and pending is not None:
@@ -71,7 +81,11 @@ def unresolved_in_text(text: str, sections: set[str]) -> tuple[list[tuple[int, s
     checked = 0
     for number, line in enumerate(text.splitlines(), 1):
         for match in REF.finditer(line):
-            for ref in filter(None, match.groups()):
+            first, short_end, spaced_end = match.groups()
+            end = short_end or spaced_end
+            if end and "." not in end and "." in first:
+                end = first.rsplit(".", 1)[0] + "." + end
+            for ref in filter(None, (first, end)):
                 checked += 1
                 if ref not in sections:
                     bad.append((number, "§" + ref))
@@ -119,6 +133,9 @@ def main() -> int:
     if problems:
         print(f"{len(problems)} unresolved section reference(s):")
         print("\n".join(problems))
+        return 1
+    if checked == 0:
+        print("no section references found: the file listing is empty or wrong")
         return 1
     print(f"{checked} section references resolve through docs/architecture.md")
     return 0
