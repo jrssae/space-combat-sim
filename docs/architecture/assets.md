@@ -109,8 +109,7 @@ a fighter keeps its boxes and capsules in `hardpoints.json` instead.
 ### §9.5 Running
 
 `scripts/gen_assets.sh` runs `python3 -m tools.procgen build all --jobs N` (N the cores, at most four, or `PROCGEN_JOBS`);
-`PROCGEN_MEM_MB` caps the memory the builds share. `scripts/run_tests.sh` runs `python3 -m unittest discover -s
-tools/procgen/tests -t .` and refuses when `assets/generated/` is older than `tools/procgen`. CI caches `assets/generated/`
-under a hash of `tools/procgen/**` and builds on Linux only when that cache misses; the Windows jobs get the assets as an
+`PROCGEN_MEM_MB` caps the memory the builds share. `scripts/run_tests.sh` runs the generator's unittests (`python3 -m unittest`) and, in `--quick`, warns when `assets/generated/` is older than `tools/procgen`. CI caches `assets/generated/`
+under a hash of `tools/procgen/**` and builds on Linux only when that cache misses; the Windows and macOS jobs get the assets as an
 artifact (M9 D9.1). Assets are never committed. A human opening the project in the editor runs `scripts/gen_assets.sh` once
 (Python 3.11+ and NumPy are the only requirements).

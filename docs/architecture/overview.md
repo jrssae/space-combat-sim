@@ -120,7 +120,7 @@ Main (Node3D, main.gd)              process_mode ALWAYS (set in _ready), so Star
 adds `PipelineWatch`, then its hosts and directors as its own children in this order: `StarSystemHost`, `JumpgateHost`, `InteractionHost`,
 `CargoBayHost`, `FarPropHost`, `LaunchDirector`, `StationTraffic`, `AutopilotAbort`, `DockingDirector`, `ShipDocks`,
 `StationCommands`, `CapitalOrders`, `TourDirector`, the `MissionRunner` (when the scenario has a mission), `FlightReference`,
-`Letterbox`, `ShipSwapHost`, `PauseMenu`, `CommsMenuDirector`, `TargetMenuDirector`, `NavGoto`, `ShaderWarmup`.
+`Letterbox`, `ShipSwapHost`, `PauseMenu`, the `EncounterDirector` (when the scenario has a pool file), `CommsMenuDirector`, `TargetMenuDirector`, `NavGoto`, `ShaderWarmup`.
 `Main._setup_perf` adds the stand-ins and attaches the tier and capital nodes under `World`. Each child gets `main` or what it
 needs in its `setup`.
 

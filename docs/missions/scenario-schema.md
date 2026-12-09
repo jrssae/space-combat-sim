@@ -135,6 +135,14 @@ A wave spawn's keys (also a wing member's, a wave's `spawns[]`), plus the two lo
 | `invulnerable` | bool | false | load-only |
 | `route` | str | none | load-only: a route it follows; needs an `ai` behaviour |
 
+The `m.spawn(entry)` entry of a mission script is a spawn plus these keys:
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `arrival` | str | `none` | `none`, `jump` or `gate` (the jumpgate's blue vortex; the ship is null until it is through) |
+| `via` | str | its own point | `gate` or `carrier` (out of a jump-capable carrier's jump point) |
+| `carrier` | obj | none | `class`, `then` and the carrier tactics options below; `name` makes it an actor a `destroyed` trigger can name |
+
 ### `behaviour`
 
 Which keys apply depends on `type`. Relative points are metres from the spawn's anchor.

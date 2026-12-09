@@ -163,6 +163,7 @@ res://tests/unit/test_dialog_queue.gd
 res://tests/unit/test_dialog_ids.gd
 res://tests/integration/test_mission_runner.gd
 res://tests/unit/test_scenario_schema_doc.gd
+res://tests/unit/test_mission_api_doc.gd
 # Waves and encounters
 res://tests/unit/test_wave_plan.gd
 res://tests/unit/test_encounter_plan.gd

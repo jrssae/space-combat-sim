@@ -42,7 +42,7 @@ src/hud/hud_painter.gd 700 lines
 src/input/control_profile.gd 607 lines
 src/mission/launch_director.gd 1139 lines
 src/mission/launch_sequence.gd 634 lines
-src/mission/mission_api.gd 1088 lines
+src/mission/mission_api.gd 1048 lines
 src/mission/mission_stage.gd 757 lines
 src/perf/bench_layout.gd 611 lines
 src/perf/bench_runner.gd 918 lines

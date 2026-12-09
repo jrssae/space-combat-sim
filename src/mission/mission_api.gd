@@ -4,55 +4,9 @@ extends RefCounted
 ## result rules and the per-tick evaluation. Pure apart from the optional `MissionStage`, which carries world changes into the
 ## game; without one (tests) they land in the `MissionWorld` snapshot only.
 ##
-## Script surface (`m` in `step_<name>(m)`):
-##     await m.say(line_id [, interrupt]) a comms line (D53): shown by the comms panel; resolves when it has finished showing
-##     await m.wait(seconds)           sim time, from physics ticks only
-##     await m.until(trigger)          a `Trigger` (TriggerSpec builders) or its JSON dictionary
-##     await m.until_objective(id)     until the objective is done or failed
-##     await m.player_did(action)      an `input_performed` trigger (`PlayerActions.NAMES`), for M8's tutorial
-##     await m.cinematic(shot_id)      a camera shot from the scenario's `cinematics` (D55): until it ends or the player skips it
-##     await m.check(check_id)         one control check (M8 D80): the instructor's hint, repeated and then demonstrated while the
-##                                     player misses it; it never fails
-##     await m.run_checks([ids])       several, one after the other
-##     m.spawn(spawn)                  a ship from a pool, by the scenario's spawn rules; `arrival: "jump"` with `via: "carrier"`
-##                                     brings it out of a carrier's jump point (M6-T23: only a jump-capable ship opens its own),
-##                                     `arrival: "gate"` (or `via: "gate"`) out of the jumpgate's blue vortex (M6-T14; null now, in
-##                                     play by its name once through)
-##     m.depart(ship)                  an AI ship flies out through the jumpgate's orange vortex and leaves play (M6-T14)
-##     m.send(ship, target)            the ship's pilot objective (D39)
-##     m.fly_route(ship, route)        on along another of the scenario's routes (M8-T26)
-##     m.hold_route_end(ship)          it goes back to its route's end whenever it is taken away after flying it (M8-T08)
-##     m.transient(names)              ships that only matter while the step plays: a skipped step releases them (M5-T30)
-##     m.objective_add(id [, text, primary]) / m.objective_complete(id) / m.objective_fail(id)
-##     m.waypoint(name or null)        the HUD's waypoint marker on an actor
-##     m.show_hull(name)               the HUD shows that ship's name and hull as a bar while the mission runs (M7-T54)
-##     m.lock_controls(on)             the player's flight and combat commands held at zero; the ship flies on (D55)
-##     await m.launch_from(wing, door) the player launches from a Cobra bay (M7-T08, D76: "alpha" and 1 to 6), its wingmen from the
-##                                     arm's other doors in the wave order; resolves at the player's hand-off
-##     m.end(success [, reason])
-##     m.time_s(), m.alive(name), m.objective_state(id)
-##     m.filled(text)                  `text` with the scenario's placeholders filled in ("{civilian}" -> the drawn ship's name)
-## Station missions (M8 D79):
-##     await m.launch_squadron(wing, door, flights)   the squadron-launch cinematic, then the player's own launch (M8-T03)
-##     await m.tour(stop [, captions]) one stop of the station tour on the cinematic camera (M7-T12); `captions` false
-##                                     leaves its caption out when the mission talks over it
-##     m.put(ship, at, facing)         a ship at a place (Vector3 from the origin), at rest: a cut between scenes
-##     m.dismiss(names)                ships taken out of play with no explosion (recalled drones)
-##     m.player_target()               the name of the player's selected target ("" none); wait on one with
-##                                     `TriggerSpec.targeted(actor)`
-##     m.traffic(on)                   the station's run of civilians between the gate and the bays
-##     m.scramble(wing, count)         more Starfuries of the station's wing launch from its Cobra arm
-##     m.fly(ship, points, cruise_mps [, paced]) / m.demo(ship, name)   an AI ship's route; a `Manoeuvres` move flown where it is
-##     m.pilot(ship, profile)          another pilot for an AI ship (`AiProfile.PATHS`); "" gives its own back
-##     m.join_flight(ship) / m.leave_flight(ship)     an AI ship into, and out of, the player's flight
-##     m.gather(names, at)             in a skipped step, puts those ships at `at` (where flying the step would have left them)
-##     m.fact(name)                    a number the game counts (`MissionFacts.NAMES`); wait on one with `TriggerSpec.fact`
-##     m.when(trigger, action)         runs `action` once, whenever `trigger` first holds, while the steps go on
-##     m.note(key, value) / m.noted(key [, default])   the script's own facts; kept by a checkpoint restart
-##     m.checkpoint(step, label)       from now on a lost mission's debrief offers a restart from `step`
-##     m.debrief_line(text) / m.award_rank(rank)       a line on the debrief; the rank the mission earns (`Career`)
-##     m.needs_station = false         the station may fall: by default losing Babylon 5 ends the mission as lost
-##                                     ("station destroyed", M10-T65, Q72: no flag makes it indestructible)
+## Script surface (`m` in `step_<name>(m)`): `docs/missions/api.md`, generated from the doc comments below by
+## `scripts/gen_mission_api.sh` (`MissionApiDoc` says which methods are verbs). `m.needs_station = false` lets the station fall:
+## by default losing Babylon 5 ends the mission as lost.
 ##
 ## Lines (D53): `dialog_book` holds the mission's dialog file and `dialog` is the queue the comms panel shows; a line is recorded
 ## in the `MissionWorld` as finished when it ends, shown out or cut (an interrupt, a skip, the mission's end). Without a book
@@ -317,8 +271,8 @@ func run_checks(ids: Array) -> void:
 # --- world changes -----------------------------------------------------------------------------------------------------
 
 
-## Takes a ship from its pool: a scenario spawn (`type`, `name`, `anchor`, `offset`, `velocity`, `behaviour`, `wing`) plus
-## `arrival` ("none", "jump" or "gate"), `via` ("gate" or "carrier", M6-T23), `carrier` ({"class", "then"}, and for the raiders' strike carrier, M12-T19, `"arrival"`: "docked" on its cradles or "beside" it, `"standoff_m"`, `"retreat_hull"`, `"wait_s"`, `"raid_s"`, `"fighter_return_hull"`, `"recall_left"`, `"flee_mps"` and, M8-T08, `"name"`: what the carrier is called, which makes it an actor a `destroyed` trigger can name; `CarrierTactics.DEFAULTS`) and `invulnerable`. Returns the ship, or null (with an error when the pool is spent); a
+## Takes a ship from its pool: a scenario spawn plus `arrival`, `via`, `carrier` and `invulnerable`
+## (keys: `docs/missions/scenario-schema.md`). Returns the ship, or null (with an error when the pool is spent); a
 ## gate arrival returns null with no error, as the ship comes through once the vortex has opened.
 func spawn(entry: Dictionary) -> Combatant:
 	if has_ended():
@@ -437,10 +391,12 @@ func objective_add(id: StringName, text: String = "", primary: bool = true) -> b
 	return true
 
 
+## Completes objective `id`.
 func objective_complete(id: StringName) -> bool:
 	return _finish_objective(id, true)
 
 
+## Fails objective `id`.
 func objective_fail(id: StringName) -> bool:
 	return _finish_objective(id, false)
 
@@ -659,6 +615,7 @@ func note(key: StringName, value: Variant) -> void:
 	journal.append("note %s %s" % [key, value])
 
 
+## Reads back a fact `note` kept, or `fallback` when there is none.
 func noted(key: StringName, fallback: Variant = null) -> Variant:
 	return notes.get(key, fallback)
 
@@ -801,16 +758,19 @@ func time_s() -> float:
 	return world.time_s
 
 
+## Whether the actor `actor` is still in play.
 func alive(actor: String) -> bool:
 	if stage != null:
 		stage.refresh(world, PackedStringArray([actor]))
 	return world.is_alive(actor)
 
 
+## The state of objective `id`: its `ObjectiveBook` word.
 func objective_state(id: StringName) -> StringName:
 	return book.state_of(id)
 
 
+## `text` with the scenario's placeholders filled in ("{civilian}" becomes the drawn ship's name).
 func filled(text: String) -> String:
 	return String(ScenarioLoader.fill_placeholders(text, placeholders))
 

@@ -1,0 +1,101 @@
+# Mission script API
+
+What a mission script calls on `m` in `step_<name>(m)` (`data/missions/*.gd`), and the trigger kinds `m.until` and `m.when`
+accept. The lists below are generated from the doc comments of `src/mission/mission_api.gd` and from `TriggerSpec`: do not edit
+between the markers; run `scripts/gen_mission_api.sh` after changing either, and `test_mission_api_doc.gd` fails while the page
+is stale. A method is a verb when `MissionApiDoc.GROUPS` names it; the runner's own methods (`begin`, `tick`, `skip`, `goto`...)
+are listed in `MissionApiDoc.RUNNER_ONLY` and left out, and the test refuses a public method in neither list. `await` marks a
+verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without losing the mission. Scenario keys:
+`scenario-schema.md`.
+
+<!-- generated:api -->
+
+### Waits
+
+- `await m.say(line_id: StringName, interrupt: bool = false)`: Shows the comms line `line_id` and waits until it has finished showing.
+- `await m.wait(seconds: float)`: Waits `seconds` of sim time.
+- `await m.until(condition: Variant)`: Waits until `condition` holds: a `Trigger`, or its JSON dictionary (`TriggerSpec`).
+- `await m.until_objective(id: StringName)`: Waits until objective `id` is done or failed.
+- `await m.player_did(action: StringName)`: Waits until the player performs `action` (a `PlayerActions.NAMES` word).
+- `await m.cinematic(shot_id: StringName)`: Plays the scenario's shot `shot_id` and waits until it ends or the player skips it.
+- `await m.check(check_id: StringName)`: Runs control check `check_id` and waits until the player has passed it.
+- `await m.run_checks(ids: Array)`: Runs the control checks `ids` in order and waits until the last has passed.
+
+### World
+
+- `m.spawn(entry: Dictionary) -> Combatant`: Takes a ship from its pool: a scenario spawn plus `arrival`, `via`, `carrier` and `invulnerable` (keys: `docs/missions/scenario-schema.md`).
+- `m.depart(ship_name: String) -> bool`: Sends the AI ship `ship_name` out through the scene's jumpgate: the orange vortex opens as it nears and it leaves play once through.
+- `m.send(ship_name: String, target_name: String) -> bool`: Sends `ship_name`'s pilot at `target_name`.
+- `m.transient(names: PackedStringArray)`: Ships that only matter while this step plays: in a skipped step they leave play at once, as a forced `destroyed` would release them, so a skip leaves no wave behind.
+- `m.fly_route(ship_name: String, route_name: String) -> bool`: Sends the AI ship `ship_name` on along the scenario's route `route_name`.
+- `m.hold_route_end(ship_name: String) -> bool`: From now on the AI ship `ship_name` goes back to the end of its route whenever it has flown it and something has taken it away since.
+- `m.put(ship_name: String, at: Vector3, facing: Vector3 = Vector3.FORWARD)`: Puts the ship `ship_name` at `at` (metres from the scenario's origin), nose along `facing`, at rest: a cut between scenes, made as a cinematic ends or with the controls held.
+- `m.dismiss(names: Array)`: Takes the ships `names` out of play with no explosion and no kill credit (drones recalled when a drill is over).
+- `m.fly(ship_name: String, points: Array, cruise_mps: float, paced: bool = false)`: Sends the AI ship `ship_name` along `points` (Vector3, metres from the scenario's origin) at `cruise_mps`; `paced`, it waits for the player as an instructor does.
+- `m.demo(ship_name: String, demo_name: StringName)`: The AI ship `ship_name` flies the demo `demo_name` (`Manoeuvres.NAMES`) where it is.
+- `m.pilot(ship_name: String, profile: String = "")`: Gives the AI ship `ship_name` a pilot of `profile` (`AiProfile.PATHS`); "" gives it back the pilot it had.
+- `m.join_flight(ship_name: String)`: Puts the AI ship `ship_name` in the player's flight, where it takes the player's wing orders.
+- `m.leave_flight(ship_name: String)`: Takes the AI ship `ship_name` out of the player's flight: its slot is free and it flies for itself again.
+- `m.gather(names: Array, at: UniversePos, spacing_m: float = 150.0)`: Where a step that was flown leaves these ships together (the player and its flight at the jumpgate): in a skipped step they are put at `at`, `spacing_m` apart, their velocity kept.
+- `m.gate_point(ahead_m: float) -> UniversePos`: The place `ahead_m` in front of the scene's jumpgate, where its arrivals come out; null with no gate (or no stage).
+- `m.dock_at(craft_name: String, ship_name: String = "", port_name: String = "") -> bool`: Sends the AI craft `craft_name` to dock at the ship `ship_name`, at collar `port_name` ("" its nearest free one).
+- `m.undock(craft_name: String) -> bool`: Sends the craft `craft_name`, mated on a ship's collar, on its way again.
+- `m.lay_minefield(entry: Dictionary) -> bool`: Lays a minefield: `entry` is a `MineFieldPlan` entry (`faction`, `kind`, `pattern` and its numbers, `seed`) plus `anchor` ("origin", the scenario's, or "player", where the player is now) and `at` ([x, y, z] metres from the anchor, default 0).
+
+### Objectives and HUD
+
+- `m.objective_add(id: StringName, text: String = "", primary: bool = true) -> bool`: Shows objective `id`: a declared one, or a new one when `text` is given.
+- `m.objective_complete(id: StringName) -> bool`: Completes objective `id`.
+- `m.objective_fail(id: StringName) -> bool`: Fails objective `id`.
+- `m.waypoint(target: Variant)`: Marks an actor with the HUD's waypoint (its name), or clears it (null or "").
+- `m.show_hull(ship_name: String)`: Puts `ship_name`'s name and hull on the HUD as a bar while the mission runs (the ship being escorted).
+- `m.lock_controls(on: bool)`: Holds or frees the player's controls: while held, `Main` zeroes their flight and combat commands and the ship flies on.
+- `m.end(success: bool, reason: String = "")`: Ends the mission now.
+
+### Station
+
+- `await m.launch_from(wing: String, door: int)`: Launches the player from wing `wing`'s Cobra bay door `door` and waits for the hand-off: its door opens, it drops from its rack with the launch camera's shots and is let go with the drum's surface velocity; its wingmen take the arm's other racks.
+- `await m.launch_squadron(wing: String = "", door: int = 0, flights: int = 0)`: Plays the squadron-launch cinematic and waits for the player's hand-off: the squadron's flights launch from wing `wing`'s arm (empty: the player's wing, else alpha), flip and form up filmed from outside, then the player launches alone from door `door` (0: the data's).
+- `await m.tour(stop: String = "", captions: bool = true)`: Plays the station tour's stop `stop` on the cinematic camera and waits until it ends or the player skips it.
+- `m.traffic(on: bool)`: Starts or stops the station's run of civilians between the jumpgate and the bays.
+- `m.scramble(wing: String, count: int = 12) -> bool`: Launches `count` more Starfuries of the station's wing `wing` (the places not flown, at most).
+- `m.raid_station(count: int, scramble: bool = true)`: Sends `count` raiders at the station: they come out of the scene's jumpgate when it has one and go for the grid's mounts and whoever fires at them; `scramble` launches the station's wings named in `data/station/traffic.json` against them.
+- `m.own_dock_offer()`: Control's docking offer is this mission's to say (`TriggerSpec.fact(&"dock_offers")`): the HUD's own line stays off.
+
+### Capitals
+
+- `m.set_capital_orders(faction: StringName, takes: bool)`: Whether `faction`'s capitals take the player's orders from the comms menu, over the scenario's word and its relation to the player.
+
+### Queries
+
+- `m.time_s() -> float`: Sim seconds since the mission began.
+- `m.alive(actor: String) -> bool`: Whether the actor `actor` is still in play.
+- `m.objective_state(id: StringName) -> StringName`: The state of objective `id`: its `ObjectiveBook` word.
+- `m.filled(text: String) -> String`: `text` with the scenario's placeholders filled in ("{civilian}" becomes the drawn ship's name).
+- `m.fact(fact_name: StringName) -> float`: A number the game counts about the run (`MissionFacts.NAMES`), as of the last tick.
+- `m.player_target() -> String`: The name of the player's selected target ("" for none, or without a stage).
+- `m.noted(key: StringName, fallback: Variant = null) -> Variant`: Reads back a fact `note` kept, or `fallback` when there is none.
+
+### Bookkeeping
+
+- `m.when(condition: Variant, action: Callable)`: Runs `action` once, at the first tick `condition` holds (a `Trigger` or its dictionary), while the steps go on: for what may happen at any time (a docking offer, the first shot of a raid).
+- `m.note(key: StringName, value: Variant)`: Keeps one of the script's own facts (a course time, a rating): `noted` reads it back, and a checkpoint restart keeps it.
+- `m.checkpoint(step: StringName, label: String)`: From now on, a lost mission's debrief offers a restart from step `step` (`label` names it: "the raid's start"): the same seed, every step before it skipped, the notes as they are now.
+- `m.debrief_line(text: String)`: Adds a line to the debrief's panel.
+- `m.award_rank(p_rank: StringName)`: The rank this mission earns (`Career.RANKS`); the game saves it when the mission ends in success.
+
+### Trigger kinds
+
+Built from JSON (`kind` plus the keys) or by `TriggerSpec.<kind>(...)`; key details in `scenario-schema.md`.
+
+- `proximity`: actor, to, radius_m
+- `area`: actor, centre, radius_m
+- `timer`: seconds
+- `destroyed`: names, name, all
+- `dialog_finished`: line
+- `input_performed`: action
+- `arrived`: actor, at, radius_m
+- `fact`: fact, at_least, below
+- `targeted`: actor
+
+<!-- /generated:api -->
