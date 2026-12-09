@@ -53,3 +53,23 @@ statement). A test file that needs them extends `TestSteps`; a file with a diffe
 under another name. CI runs the Python tests in a job of their own (`PYTHON_TESTS=0` on the GUT shards) and both restore
 `assets/generated` from a cache keyed on `hashFiles('tools/procgen/**')`. The smoke blocks of `run_tests.sh` go through
 `main_run` (`scripts/lib_tests.sh`), and the lock files and their order are in `scripts/godot_lock.sh`.
+
+**Tests for a change (M9.5-T19).** `scripts/tests_for.py <files>` prints the test files that cover the given source files, one per
+line, sorted and deduplicated; `--staged` reads `git diff --cached --name-only`, `--base <rev>` the files changed since a revision.
+`--gut` prints the GUT `-gtest=res://...` argument and `--python` the unittest module names. The mapping: a GDScript file maps to
+the tests that name its `class_name`, load its `res://` path or are called `test_<stem>*.gd`; a Rust file under `native/src/` to the
+tests that name its module or its `#[class(...)]` Godot classes, plus `test_sim_core.gd` (the kernel guard) and every `*parity*`
+test; a Python file under `tools/` to the unittest modules in `tools/procgen/tests/` that import it; a test file to itself. A
+widely used class (`ScenarioLoader`) maps to many tests; that is the honest list, run what fits the change. Other files print a
+note on stderr. Python 3.11 standard library only, so it runs under Git Bash and on macOS.
+
+```
+scripts/tests_for.py --staged --gut          # then: .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd <the -gtest= line> -gexit
+scripts/run_tests.sh --area <name>           # the GUT files under one heading of tests/quick_suite.txt
+```
+
+`run_tests.sh --area <name>` builds the native library, imports, then runs that area's files with `GUT_SLOW=0 GUT_BALANCE=0`. A name
+is a heading in lowercase with dashes (`flight`, `targeting-and-hud`, `world-and-rebase`), and a unique prefix is enough; `python`
+runs the quick Python list. An unknown or ambiguous name exits 2 and lists the areas. A new test goes under the fitting heading
+of `tests/quick_suite.txt` (a new area is a new heading line directly above its first test). `tools.procgen.tests.test_tests_for`
+checks both.
