@@ -21,14 +21,16 @@ ROOT = Path(__file__).resolve().parent.parent
 SCAN_DIRS = ("src", "native/src", "tools", "scripts", "tests", "assets")
 SCAN_SUFFIXES = {".gd", ".rs", ".py", ".sh", ".md", ".txt", ".tscn", ".tres", ".cfg", ".json", ".yml", ".yaml", ".toml",
                  ".gdshader", ".gdshaderinc", ".glsl"}
-SKIP_PARTS = {"__pycache__", ".godot", ".venv", "generated"}
+SKIP_PARTS = {"__pycache__", ".godot", ".venv"}
+SKIP_PREFIXES = ("assets/generated/",)
 
 INDEX_HEADING = re.compile(r"^#{1,6}\s+(\d+(?:\.\d+)*[a-z]?)(?:[.\s]|$)")
 PAGE_HEADING = re.compile(r"^#{1,6}\s+§?(\d+(?:\.\d+)*[a-z]?)(?:[.\s]|$)")
 READ_LINK = re.compile(r"^Read \[[^\]]*\]\(([^)]+\.md)\)")
 MD_LINK = re.compile(r"\]\(([^)#]+\.md)\)")
 NUMBER = r"\d+(?:\.\d+)*[a-z]?"
-REF = re.compile(rf"§\s?({NUMBER})(?:[-–]§?({NUMBER})|\s[-–]\s§({NUMBER}))?")
+REF = re.compile(rf"§\s?({NUMBER})(?:[-–]§?({NUMBER})|\s[-–]\s(?:§({NUMBER})|(\d+\.\d+[a-z]?)))?")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 
 
 def _page_headings(page: Path, follow_links: bool) -> set[str]:
@@ -37,11 +39,16 @@ def _page_headings(page: Path, follow_links: bool) -> set[str]:
         return set()
     text = page.read_text(encoding="utf-8")
     found: set[str] = set()
-    in_fence = False
+    fence = ""
     for line in text.splitlines():
-        if line.lstrip().startswith(("```", "~~~")):
-            in_fence = not in_fence
-        elif not in_fence and (m := PAGE_HEADING.match(line)):
+        marker = FENCE.match(line)
+        if marker:
+            mark = marker.group(1)
+            if not fence:
+                fence = mark
+            elif mark[0] == fence[0] and len(mark) >= len(fence):
+                fence = ""
+        elif not fence and (m := PAGE_HEADING.match(line)):
             found.add(m.group(1))
     if follow_links:
         own_folder = page.with_suffix("")
@@ -81,8 +88,8 @@ def unresolved_in_text(text: str, sections: set[str]) -> tuple[list[tuple[int, s
     checked = 0
     for number, line in enumerate(text.splitlines(), 1):
         for match in REF.finditer(line):
-            first, short_end, spaced_end = match.groups()
-            end = short_end or spaced_end
+            first, short_end, spaced_end, dotted_end = match.groups()
+            end = short_end or spaced_end or dotted_end
             if end and "." not in end and "." in first:
                 end = first.rsplit(".", 1)[0] + "." + end
             for ref in filter(None, (first, end)):
@@ -106,7 +113,9 @@ def scan_files(root: Path):
     if paths is None:
         paths = [p for name in SCAN_DIRS if (root / name).is_dir() for p in sorted((root / name).rglob("*"))]
     for path in paths:
-        if path.is_file() and path.suffix in SCAN_SUFFIXES and not SKIP_PARTS.intersection(path.relative_to(root).parts):
+        rel = path.relative_to(root)
+        if (path.is_file() and path.suffix in SCAN_SUFFIXES and not SKIP_PARTS.intersection(rel.parts)
+                and not rel.as_posix().startswith(SKIP_PREFIXES)):
             yield path
 
 
@@ -128,8 +137,8 @@ def check_tree(root: Path) -> tuple[list[str], int]:
     return problems, checked
 
 
-def main() -> int:
-    problems, checked = check_tree(ROOT)
+def main(root: Path = ROOT) -> int:
+    problems, checked = check_tree(root)
     if problems:
         print(f"{len(problems)} unresolved section reference(s):")
         print("\n".join(problems))
