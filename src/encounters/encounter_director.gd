@@ -299,7 +299,7 @@ func start(e: EncounterEvent) -> bool:
 			return false
 		_started(e)
 		return true
-	var types: Array[StringName] = _available_types(e)
+	var types: Array[StringName] = _placer.available_types(e, pools)
 	if types.is_empty():
 		return false
 	var station: Station = _raid_station(e)
@@ -392,39 +392,9 @@ func path_of(combatant: Combatant) -> BehaviourFollowPath:
 # --- placing ----------------------------------------------------------------------------------------------------
 
 
-# Each ship's type with the pools as they are: raids and patrols need their own type free; a traffic hull whose pool is
-# spent gives way to the next civilian hull with one free. Empty when the event must wait.
-func _available_types(e: EncounterEvent) -> Array[StringName]:
-	var free: Dictionary = {}
-	var out: Array[StringName] = []
-	for k: int in e.count():
-		var type: StringName = e.types[k]
-		if e.kind == &"traffic":
-			type = _free_civilian(type, free)
-		if type == &"" or _free_of(type, free) <= 0:
-			return [] as Array[StringName]
-		free[type] = _free_of(type, free) - 1
-		out.append(type)
-	return out
-
-
-func _free_of(type: StringName, taken: Dictionary) -> int:
-	return int(taken[type]) if taken.has(type) else services.ships.free_count(type)
-
-
 ## The civilian hulls this scenario's traffic draws from: the catalogue's pool and the `traffic_only` hulls the pools file lists.
 func traffic_types() -> Array[StringName]:
 	return ShipCatalog.traffic_types(pools)
-
-
-func _free_civilian(wanted: StringName, taken: Dictionary) -> StringName:
-	var types: Array[StringName] = traffic_types()
-	var start: int = maxi(types.find(wanted), 0)
-	for step: int in types.size():
-		var type: StringName = types[(start + step) % types.size()]
-		if _free_of(type, taken) > 0:
-			return type
-	return &""
 
 
 # The station's traffic, when the scene has the station and its lanes: traffic events fly its run (M7-T56).

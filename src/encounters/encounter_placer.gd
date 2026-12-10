@@ -1,7 +1,7 @@
 class_name EncounterPlacer
 extends RefCounted
-## Puts one ship of an encounter event into the world: its name, brain and route, then either straight into place (behind its
-## raid's carrier when it jumps in) or out of the gate's vortex once that is open. The director owns the ships in play; this
+## Puts one ship of an encounter event into the world: which hull it takes from the pools, its name, brain and route, then either
+## straight into place (behind its raid's carrier when it jumps in) or out of the gate's vortex once that is open. The director owns the ships in play; this
 ## reports each one through `on_placed` and the gate's waiting ships through `on_transit` (+1 queued, -1 arrived).
 
 ## Encounter civilians call out their position this far (a transponder), so a raid sent at one from 6-12 km finds it.
@@ -33,6 +33,22 @@ var _services: GameServices = null
 
 func _init(p_services: GameServices) -> void:
 	_services = p_services
+
+
+## Each ship's type with the pools as they are: raids and patrols need their own type free; a traffic hull whose pool is
+## spent gives way to the next civilian hull with one free (from `pooled`'s traffic types). Empty when the event must wait.
+func available_types(e: EncounterEvent, pooled: Dictionary) -> Array[StringName]:
+	var free: Dictionary = {}
+	var out: Array[StringName] = []
+	for k: int in e.count():
+		var type: StringName = e.types[k]
+		if e.kind == &"traffic":
+			type = _free_civilian(type, free, pooled)
+		if type == &"" or _free_of(type, free) <= 0:
+			return [] as Array[StringName]
+		free[type] = _free_of(type, free) - 1
+		out.append(type)
+	return out
 
 
 func place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, anchor_velocity: Vector3,
@@ -132,6 +148,20 @@ func _behaviour_for(e: EncounterEvent, type: StringName, target_name: String) ->
 		&"patrol":
 			return ALLY_AI.duplicate()
 	return ShipCatalog.civilian_behaviour(type)
+
+
+func _free_of(type: StringName, taken: Dictionary) -> int:
+	return int(taken[type]) if taken.has(type) else _services.ships.free_count(type)
+
+
+func _free_civilian(wanted: StringName, taken: Dictionary, pooled: Dictionary) -> StringName:
+	var types: Array[StringName] = ShipCatalog.traffic_types(pooled)
+	var start: int = maxi(types.find(wanted), 0)
+	for step: int in types.size():
+		var type: StringName = types[(start + step) % types.size()]
+		if _free_of(type, taken) > 0:
+			return type
+	return &""
 
 
 # A straight route that ends where it ends: a patrol stands aside to fight what it meets, traffic keeps going.
