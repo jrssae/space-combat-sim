@@ -32,7 +32,7 @@ adds `docs/architecture/missions.md` (41.7k today, grep it; M9.5-T11 cuts it to 
 
 1. `docs/howto-capital-ship.md` (9.9k)
 2. `docs/catalogue/ships.md` (2.1k)
-3. `docs/architecture/capital-ships.md` (26k today, split by M9.5-T30; grep, read the page it names)
+3. `docs/architecture/capital-ships.md` (0.2k hub; pages in `capital-ships/`: framework, hulls and damage 8.9k, weapons 8.9k, brain, carriers and orders 8.7k; grep, read the page it names)
 4. `tools/procgen/README.md` (grep)
 
 ## Fix flight

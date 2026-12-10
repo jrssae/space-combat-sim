@@ -630,59 +630,59 @@ Read [20. The Babylon 5 station (M7)](architecture/station.md) — section 20.
 
 ### 20.1 The station in the game (D74, T06)
 
-Read [20.1 The station in the game (D74, T06)](architecture/station.md) — section 20.1.
+Read [20.1 The station in the game (D74, T06)](architecture/station/station-and-launches.md) — section 20.1.
 
 ### 20.2 Cobra-bay launches (D76, T08)
 
-Read [20.2 Cobra-bay launches (D76, T08)](architecture/station.md) — section 20.2.
+Read [20.2 Cobra-bay launches (D76, T08)](architecture/station/station-and-launches.md) — section 20.2.
 
 ### 20.3 The defense grid (D75, T07)
 
-Read [20.3 The defense grid (D75, T07)](architecture/station.md) — section 20.3.
+Read [20.3 The defense grid (D75, T07)](architecture/station/defense-and-navigation.md) — section 20.3.
 
 ### 20.4 AI and traffic at the station (D74, D78, T10)
 
-Read [20.4 AI and traffic at the station (D74, D78, T10)](architecture/station.md) — section 20.4.
+Read [20.4 AI and traffic at the station (D74, D78, T10)](architecture/station/traffic.md) — section 20.4.
 
 ### 20.5 Navigation targets and the hold-X interaction (T27)
 
-Read [20.5 Navigation targets and the hold-X interaction (T27)](architecture/station.md) — section 20.5.
+Read [20.5 Navigation targets and the hold-X interaction (T27)](architecture/station/defense-and-navigation.md) — section 20.5.
 
 ### 20.6 The station's surfaces: texel tiers, the hull material and the two texture sets (T24)
 
-Read [20.6 The station's surfaces: texel tiers, the hull material and the two texture sets (T24)](architecture/station.md) — section 20.6.
+Read [20.6 The station's surfaces: texel tiers, the hull material and the two texture sets (T24)](architecture/station/station-and-launches.md) — section 20.6.
 
 ### 20.7 The generator and its collision (D72, D73; T03 to T05, T19, T21, T22, T25, T32, T43)
 
-Read [20.7 The generator and its collision (D72, D73; T03 to T05, T19, T21, T22, T25, T32, T43)](architecture/station.md) — section 20.7.
+Read [20.7 The generator and its collision (D72, D73; T03 to T05, T19, T21, T22, T25, T32, T43)](architecture/station/station-and-launches.md) — section 20.7.
 
 ### 20.8 The hangar behind the menu (D77, Q7; T09, T20)
 
-Read [20.8 The hangar behind the menu (D77, Q7; T09, T20)](architecture/station.md) — section 20.8.
+Read [20.8 The hangar behind the menu (D77, Q7; T09, T20)](architecture/station/station-and-launches.md) — section 20.8.
 
 ### 20.9 Maintenance bots and cargo pods (Q11, D78; T11, T33 to T36)
 
-Read [20.9 Maintenance bots and cargo pods (Q11, D78; T11, T33 to T36)](architecture/station.md) — section 20.9.
+Read [20.9 Maintenance bots and cargo pods (Q11, D78; T11, T33 to T36)](architecture/station/bots-tour-and-gaps.md) — section 20.9.
 
 ### 20.10 The exterior tour and the station scenarios (T12, T57)
 
-Read [20.10 The exterior tour and the station scenarios (T12, T57)](architecture/station.md) — section 20.10.
+Read [20.10 The exterior tour and the station scenarios (T12, T57)](architecture/station/bots-tour-and-gaps.md) — section 20.10.
 
 ### 20.11 Moving the player near the station (T63, T67; the frame's part is §19.3)
 
-Read [20.11 Moving the player near the station (T63, T67; the frame's part is §19.3)](architecture/station.md) — section 20.11.
+Read [20.11 Moving the player near the station (T63, T67; the frame's part is §19.3)](architecture/station/bots-tour-and-gaps.md) — section 20.11.
 
 ### 20.12 What M7 changed in earlier systems
 
-Read [20.12 What M7 changed in earlier systems](architecture/station.md) — section 20.12.
+Read [20.12 What M7 changed in earlier systems](architecture/station/bots-tour-and-gaps.md) — section 20.12.
 
 ### 20.13 Measurements and tests (AC10; T13)
 
-Read [20.13 Measurements and tests (AC10; T13)](architecture/station.md) — section 20.13.
+Read [20.13 Measurements and tests (AC10; T13)](architecture/station/bots-tour-and-gaps.md) — section 20.13.
 
 ### 20.14 Known gaps (carried to later milestones)
 
-Read [20.14 Known gaps (carried to later milestones)](architecture/station.md) — section 20.14.
+Read [20.14 Known gaps (carried to later milestones)](architecture/station/bots-tour-and-gaps.md) — section 20.14.
 
 ### 21. The tutorial vertical slice (M8)
 
@@ -718,67 +718,67 @@ Read [22. Factions and capital ships (M10)](architecture/capital-ships.md) — s
 
 ### 22.1 The capital asset framework (D12.1; T05)
 
-Read [22.1 The capital asset framework (D12.1; T05)](architecture/capital-ships.md) — section 22.1.
+Read [22.1 The capital asset framework (D12.1; T05)](architecture/capital-ships/framework-hulls-damage.md) — section 22.1.
 
 ### 22.2 Capital ships in the game (D12.4; T07)
 
-Read [22.2 Capital ships in the game (D12.4; T07)](architecture/capital-ships.md) — section 22.2.
+Read [22.2 Capital ships in the game (D12.4; T07)](architecture/capital-ships/framework-hulls-damage.md) — section 22.2.
 
 ### 22.3 Organic hulls and the sheen layer (D12.2; T06)
 
-Read [22.3 Organic hulls and the sheen layer (D12.2; T06)](architecture/capital-ships.md) — section 22.3.
+Read [22.3 Organic hulls and the sheen layer (D12.2; T06)](architecture/capital-ships/framework-hulls-damage.md) — section 22.3.
 
 ### 22.4 The blast model (D12.6; T09)
 
-Read [22.4 The blast model (D12.6; T09)](architecture/capital-ships.md) — section 22.4.
+Read [22.4 The blast model (D12.6; T09)](architecture/capital-ships/framework-hulls-damage.md) — section 22.4.
 
 ### 22.5 Disabled hulks (D12.7; T10)
 
-Read [22.5 Disabled hulks (D12.7; T10)](architecture/capital-ships.md) — section 22.5.
+Read [22.5 Disabled hulks (D12.7; T10)](architecture/capital-ships/framework-hulls-damage.md) — section 22.5.
 
 ### 22.6 Beams (D12.9; T12)
 
-Read [22.6 Beams (D12.9; T12)](architecture/capital-ships.md) — section 22.6.
+Read [22.6 Beams (D12.9; T12)](architecture/capital-ships/weapons.md) — section 22.6.
 
 ### 22.7 Capital guns and missiles (D12.9; T14)
 
-Read [22.7 Capital guns and missiles (D12.9; T14)](architecture/capital-ships.md) — section 22.7.
+Read [22.7 Capital guns and missiles (D12.9; T14)](architecture/capital-ships/weapons.md) — section 22.7.
 
 ### 22.8 Interceptors (D12.9; T13, Q81)
 
-Read [22.8 Interceptors (D12.9; T13, Q81)](architecture/capital-ships.md) — section 22.8.
+Read [22.8 Interceptors (D12.9; T13, Q81)](architecture/capital-ships/weapons.md) — section 22.8.
 
 ### 22.9 Mines and minefields (D12.9; T15, Q20)
 
-Read [22.9 Mines and minefields (D12.9; T15, Q20)](architecture/capital-ships.md) — section 22.9.
+Read [22.9 Mines and minefields (D12.9; T15, Q20)](architecture/capital-ships/weapons.md) — section 22.9.
 
 ### 22.10 The capital brain and helm (D12.10; T16, Q70)
 
-Read [22.10 The capital brain and helm (D12.10; T16, Q70)](architecture/capital-ships.md) — section 22.10.
+Read [22.10 The capital brain and helm (D12.10; T16, Q70)](architecture/capital-ships/brain-carriers-orders.md) — section 22.10.
 
 ### 22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)
 
-Read [22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)](architecture/capital-ships.md) — section 22.11.
+Read [22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)](architecture/capital-ships/brain-carriers-orders.md) — section 22.11.
 
 ### 22.12 Docking at a ship (T53, Q84)
 
-Read [22.12 Docking at a ship (T53, Q84)](architecture/capital-ships.md) — section 22.12.
+Read [22.12 Docking at a ship (T53, Q84)](architecture/capital-ships/brain-carriers-orders.md) — section 22.12.
 
 ### 22.13 Staged break-up (D12.8; T11)
 
-Read [22.13 Staged break-up (D12.8; T11)](architecture/capital-ships.md) — section 22.13.
+Read [22.13 Staged break-up (D12.8; T11)](architecture/capital-ships/framework-hulls-damage.md) — section 22.13.
 
 ### 22.14 Far capitals fire (T85, Q55, Q72, Q78)
 
-Read [22.14 Far capitals fire (T85, Q55, Q72, Q78)](architecture/capital-ships.md) — section 22.14.
+Read [22.14 Far capitals fire (T85, Q55, Q72, Q78)](architecture/capital-ships/weapons.md) — section 22.14.
 
 ### 22.15 Far meshes for capitals (T89)
 
-Read [22.15 Far meshes for capitals (T89)](architecture/capital-ships.md) — section 22.15.
+Read [22.15 Far meshes for capitals (T89)](architecture/capital-ships/brain-carriers-orders.md) — section 22.15.
 
 ### 22.16 Orders for an allied capital (T77, Q74, Q100, Q101)
 
-Read [22.16 Orders for an allied capital (T77, Q74, Q100, Q101)](architecture/capital-ships.md) — section 22.16.
+Read [22.16 Orders for an allied capital (T77, Q74, Q100, Q101)](architecture/capital-ships/brain-carriers-orders.md) — section 22.16.
 
 ### 23. Platforms: Windows and other Linux distributions (M9)
 

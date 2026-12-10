@@ -1,10 +1,8 @@
 # Size ratchet (scripts/size_ratchet.py, tools.procgen.tests.test_size_ratchet): files over their hard limit.
 # Row: <path> <size> <lines|tokens> [# reason]. A listed file may not grow past its row; a row above the file's size is lowered to it;
 # a task that shrinks a file under its limit removes the row; a task that must grow one before its split raises the row with a reason.
-docs/architecture/capital-ships.md 26380 tokens
 docs/architecture/combat.md 10140 tokens
 docs/architecture/missions.md 41675 tokens
-docs/architecture/station.md 24447 tokens
 docs/architecture/world.md 24661 tokens
 docs/assets-capital/shared.md 17071 tokens
 docs/assets-station/exterior.md 14520 tokens
