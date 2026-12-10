@@ -1,12 +1,17 @@
 class_name MissionApiDoc
 extends RefCounted
-## `docs/missions/api.md`: the verbs a mission script calls on `m` and the trigger kinds, written from `MissionApi`'s doc
-## comments and `TriggerSpec`. `scripts/gen_mission_api.sh` writes it; `test_mission_api_doc.gd` fails while it is stale or a
+## `docs/missions/api.md`: the verbs a mission script calls on `m`, the trigger kinds and builders and the `MissionKit` helpers,
+## written from the doc comments of `MissionApi`, `TriggerSpec` and `MissionKit`. `scripts/gen_mission_api.sh` writes it; `test_mission_api_doc.gd` fails while it is stale or a
 ## public method is in neither `GROUPS` nor `RUNNER_ONLY`.
 
 const OUT_PATH: String = "res://docs/missions/api.md"
 ## The file whose public methods are the script's surface (a facade later keeps the same comments).
 const SOURCE_PATH: String = "res://src/mission/mission_api.gd"
+## The trigger builders' and the shared helpers' sources: every public function is listed, with its whole signature.
+const BUILDER_PATH: String = "res://src/mission/trigger_spec.gd"
+const KIT_PATH: String = "res://src/mission/mission_kit.gd"
+## TriggerSpec's public functions that read JSON rather than build a trigger.
+const NOT_BUILDERS: Array[String] = ["from_dict", "validate"]
 
 ## The verb groups, in page order: title and the verbs under it. The one place that says what a script may call.
 const GROUPS: Array[Dictionary] = [
@@ -31,10 +36,11 @@ const BEGIN: String = "<!-- generated:api -->"
 const END: String = "<!-- /generated:api -->"
 
 
-## `{name: {"sig": text, "doc": first sentence, "await": bool}}` for every public method of the source, from its text.
-static func methods() -> Dictionary:
+## `{name: {"sig": text, "doc": first sentence, "await": bool}}` for every public method of the source at `path`, from its
+## text, in source order.
+static func methods(path: String = SOURCE_PATH) -> Dictionary:
 	var out: Dictionary = {}
-	var lines: PackedStringArray = FileAccess.get_file_as_string(SOURCE_PATH).split("\n")
+	var lines: PackedStringArray = _joined_signatures(FileAccess.get_file_as_string(path).split("\n"))
 	var head: RegEx = RegEx.create_from_string("^(static )?func ([a-z][a-z0-9_]*)\\((.*)\\)( -> (.+))?:$")
 	var current: String = ""
 	var doc: PackedStringArray = PackedStringArray()
@@ -87,9 +93,39 @@ static func render() -> String:
 				line += ": " + str(entry["doc"])
 			out += line + "\n"
 	out += "\n### Trigger kinds\n\n"
-	out += "Built from JSON (`kind` plus the keys) or by `TriggerSpec.<kind>(...)`; key details in `scenario-schema.md`.\n\n"
+	out += "Built from JSON (`kind` plus the keys) or by a builder below; key details in `scenario-schema.md`.\n\n"
 	for kind: StringName in TriggerSpec.KINDS:
 		out += "- `%s`: %s\n" % [kind, ", ".join(PackedStringArray(TriggerSpec.KIND_KEYS[kind]))]
+	out += "\n### Trigger builders\n\n"
+	out += "`proximity` and `near_point` return a `TriggerProximity`: set its `place_at` (a `UniversePos`) to choose where a skip\n"
+	out += "puts the actor (a mark on the way, not the goal itself).\n\n"
+	out += _listed("TriggerSpec", methods(BUILDER_PATH), NOT_BUILDERS)
+	out += "\n### MissionKit\n\n"
+	out += _listed("MissionKit", methods(KIT_PATH), [])
+	return out
+
+
+# One line per public function of `all` not in `skip`: `prefix.signature` and its doc sentence.
+static func _listed(prefix: String, all: Dictionary, skip: Array[String]) -> String:
+	var out: String = ""
+	for name: String in all:
+		if not skip.has(name):
+			var entry: Dictionary = all[name]
+			out += "- `%s.%s`%s\n" % [prefix, entry["sig"], "" if str(entry["doc"]).is_empty() else ": " + str(entry["doc"])]
+	return out
+
+
+# `lines` with each function signature that wraps over several lines joined into one.
+static func _joined_signatures(lines: PackedStringArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	var i: int = 0
+	while i < lines.size():
+		var line: String = lines[i]
+		while (line.begins_with("func ") or line.begins_with("static func ")) and not line.ends_with(":") and i + 1 < lines.size():
+			i += 1
+			line += " " + lines[i].strip_edges()
+		out.append(line)
+		i += 1
 	return out
 
 

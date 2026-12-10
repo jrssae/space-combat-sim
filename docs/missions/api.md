@@ -26,9 +26,9 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 - `m.spawn(entry: Dictionary) -> Combatant`: Takes a ship from its pool: a scenario spawn plus `arrival`, `via`, `carrier` and `invulnerable` (keys: `docs/missions/scenario-schema.md`).
 - `m.depart(ship_name: String) -> bool`: Sends the AI ship `ship_name` out through the scene's jumpgate: the orange vortex opens as it nears and it leaves play once through.
 - `m.send(ship_name: String, target_name: String) -> bool`: Sends `ship_name`'s pilot at `target_name`.
-- `m.transient(names: PackedStringArray)`: Ships that only matter while this step plays: in a skipped step they leave play at once, as a forced `destroyed` would release them, so a skip leaves no wave behind.
+- `m.transient(names: PackedStringArray)`: Ships that matter only while this step plays (a wave): a skip releases them at once, so it leaves no wave behind.
 - `m.fly_route(ship_name: String, route_name: String) -> bool`: Sends the AI ship `ship_name` on along the scenario's route `route_name`.
-- `m.hold_route_end(ship_name: String) -> bool`: From now on the AI ship `ship_name` goes back to the end of its route whenever it has flown it and something has taken it away since.
+- `m.hold_route_end(ship_name: String) -> bool`: From now on the AI ship `ship_name` returns to its route's end whenever something takes it away after it has flown it.
 - `m.put(ship_name: String, at: Vector3, facing: Vector3 = Vector3.FORWARD)`: Puts the ship `ship_name` at `at` (metres from the scenario's origin), nose along `facing`, at rest: a cut between scenes, made as a cinematic ends or with the controls held.
 - `m.dismiss(names: Array)`: Takes the ships `names` out of play with no explosion and no kill credit (drones recalled when a drill is over).
 - `m.fly(ship_name: String, points: Array, cruise_mps: float, paced: bool = false)`: Sends the AI ship `ship_name` along `points` (Vector3, metres from the scenario's origin) at `cruise_mps`; `paced`, it waits for the player as an instructor does.
@@ -86,7 +86,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 
 ### Trigger kinds
 
-Built from JSON (`kind` plus the keys) or by `TriggerSpec.<kind>(...)`; key details in `scenario-schema.md`.
+Built from JSON (`kind` plus the keys) or by a builder below; key details in `scenario-schema.md`.
 
 - `proximity`: actor, to, radius_m
 - `area`: actor, centre, radius_m
@@ -97,5 +97,29 @@ Built from JSON (`kind` plus the keys) or by `TriggerSpec.<kind>(...)`; key deta
 - `arrived`: actor, at, radius_m
 - `fact`: fact, at_least, below
 - `targeted`: actor
+
+### Trigger builders
+
+`proximity` and `near_point` return a `TriggerProximity`: set its `place_at` (a `UniversePos`) to choose where a skip
+puts the actor (a mark on the way, not the goal itself).
+
+- `TriggerSpec.proximity(actor: String, other: String, radius_m: float) -> TriggerProximity`: `actor` within `radius_m` of the actor `other`.
+- `TriggerSpec.near_point(actor: String, point: UniversePos, radius_m: float) -> TriggerProximity`: `actor` within `radius_m` of a universe point.
+- `TriggerSpec.area(actor: String, centre: UniversePos, radius_m: float) -> TriggerArea`: `actor` inside the sphere of `radius_m` around `centre`; forced, it is placed at the centre.
+- `TriggerSpec.timer(seconds: float) -> TriggerTimer`: `seconds` of sim time have passed since the trigger began.
+- `TriggerSpec.destroyed(names: Variant, all: bool = true) -> TriggerDestroyed`: Every one of `names` out of play (`all`), or any one of them.
+- `TriggerSpec.dialog_finished(line_id: StringName) -> TriggerDialogFinished`: The comms line `line_id` has finished showing.
+- `TriggerSpec.input_performed(action: StringName) -> TriggerInputPerformed`: The player has performed `action` (a `PlayerActions.NAMES` word).
+- `TriggerSpec.arrived(actor: String, point: UniversePos = null, radius_m: float = Route.ARRIVAL_M) -> TriggerArrived`: An AI actor at a point (within `radius_m`), or with no point at the end of the route it leads.
+- `TriggerSpec.fact(fact_name: StringName, at_least: float = 1.0, below: bool = false) -> TriggerFact`: A number the game keeps about the run has reached `at_least` (with `below`: has fallen under it).
+- `TriggerSpec.targeted(actor: String) -> TriggerTargeted`: The player has `actor` selected as the target.
+
+### MissionKit
+
+- `MissionKit.at(m: MissionApi, point: Vector3) -> UniversePos`: The point `point` (metres from the scenario's origin) as a place in the mission's star system, for a trigger or `m.gather`.
+- `MissionKit.names(prefix: String, first: int, count: int) -> PackedStringArray`: `count` names numbered on from `first`: `names("RAIDER", 7, 3)` is RAIDER 7, RAIDER 8, RAIDER 9.
+- `MissionKit.line_up(centre: Vector3, side: Vector3, spacing_m: float, count: int) -> PackedVector3Array`: `count` points `spacing_m` apart along `side`, centred on `centre`: where a wave's ships appear side by side.
+- `MissionKit.carried(template: Dictionary, carrier_name: String) -> Dictionary`: A copy of the spawn entry `template` that rides in docked on a carrier named `carrier_name`: the carrier jumps in, launches it, and as a named actor can be asked for destroyed.
+- `MissionKit.spawn_wave(m: MissionApi, template: Dictionary, wave_names: PackedStringArray, centre: Vector3, side: Vector3, spacing_m: float, target: String = "")`: Spawns one ship of `template` per name in `wave_names`, lined up across `side` at `centre` (`line_up`), and sends each at `target` when one is given.
 
 <!-- /generated:api -->

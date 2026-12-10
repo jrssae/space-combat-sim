@@ -294,8 +294,11 @@ func spawn(entry: Dictionary) -> Combatant:
 	spawn_entry["via"] = StringName(via as String)
 	if spawn_entry["via"] == MissionStage.VIA_GATE:
 		spawn_entry["arrival"] = &"gate"
-	var carrier: Variant = entry.get("carrier", {})
-	spawn_entry["carrier"] = carrier if carrier is Dictionary else {}
+	var carrier_why: String = CarrierTactics.problem(entry.get("carrier", {}), "spawn.carrier")
+	if not carrier_why.is_empty():
+		push_error("Mission: %s" % carrier_why)
+		return null
+	spawn_entry["carrier"] = entry.get("carrier", {})
 	var invulnerable: Variant = entry.get("invulnerable", false)
 	spawn_entry["invulnerable"] = invulnerable is bool and invulnerable as bool
 	var placed: Combatant = null
@@ -363,8 +366,7 @@ func undock(craft_name: String) -> bool:
 	return true
 
 
-## Ships that only matter while this step plays (a wave, M5-T30): in a skipped step they leave play at once, as a forced
-## `destroyed` would release them, so a skip leaves no wave behind (D62). Played, it does nothing.
+## Ships that matter only while this step plays (a wave): a skip releases them at once, so it leaves no wave behind.
 func transient(names: PackedStringArray) -> void:
 	if has_ended() or not _seq.skipping:
 		return
@@ -411,8 +413,7 @@ func fly_route(ship_name: String, route_name: String) -> bool:
 	return true
 
 
-## From now on the AI ship `ship_name` goes back to the end of its route whenever it has flown it and something has taken
-## it away since (M8-T08, `MissionStage.hold_route_end`).
+## From now on the AI ship `ship_name` returns to its route's end whenever something takes it away after it has flown it.
 func hold_route_end(ship_name: String) -> bool:
 	if has_ended():
 		return false
@@ -869,8 +870,7 @@ func player_destroyed() -> void:
 	end(false, "player destroyed")
 
 
-## The station was destroyed (M10-T65, Q72: Babylon 5 is always destructible): a mission that needs it (`needs_station`, the
-## default) is lost.
+## The station was destroyed: a mission that needs it (`needs_station`, the default) is lost.
 func station_destroyed() -> void:
 	if needs_station:
 		end(false, "station destroyed")

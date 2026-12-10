@@ -35,7 +35,9 @@
   "dialog": "res://tests/fixtures/missions/broken/lines.json",
   "closing_lines": {
    "success": "control_done",
-   "player destroyed": "no_such_closing"
+   "player destroyed": "no_such_closing",
+   "player destroyd": "control_done",
+   "objective failed: hold": "control_done"
   },
   "objectives": [
    {

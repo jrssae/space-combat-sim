@@ -118,6 +118,59 @@
      ]
     }
    ]
+  },
+  "carrier": {
+   "takes": [
+    {
+     "keys": [
+      {
+       "t": 0,
+       "position": {
+        "actor": "player",
+        "offset": [
+         30,
+         10,
+         -60
+        ]
+       },
+       "look_at": {
+        "actor": "RAIDER STRIKE CARRIER"
+       }
+      },
+      {
+       "t": 2,
+       "position": {
+        "actor": "player",
+        "offset": [
+         30,
+         10,
+         -60
+        ]
+       },
+       "look_at": {
+        "actor": "RAIDER STRIKE CARRIER"
+       }
+      }
+     ]
+    }
+   ]
   }
- }
+ },
+ "capitals": [
+  {
+   "type": "raider_strike_carrier",
+   "name": "RAIDER STRIKE CARRIER",
+   "offset": [
+    7000,
+    -1200,
+    -2960
+   ],
+   "forward": [
+    0,
+    0,
+    -1
+   ],
+   "standin": true
+  }
+ ]
 }

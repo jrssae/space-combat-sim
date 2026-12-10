@@ -38,6 +38,20 @@ func test_every_verb_and_trigger_kind_is_on_the_page() -> void:
 		assert_string_contains(page, "- `%s`: " % kind, "trigger kind %s is not on the page" % kind)
 
 
+func test_every_trigger_builder_and_kit_helper_is_on_the_page_with_its_whole_signature() -> void:
+	var page: String = _page()
+	assert_string_contains(page, "`TriggerSpec.near_point(actor: String, point: UniversePos, radius_m: float) -> TriggerProximity`")
+	assert_string_contains(page, "`MissionKit.spawn_wave(m: MissionApi, template: Dictionary, wave_names: PackedStringArray, ")
+	assert_string_contains(page, "`place_at`")
+	for pair: Array in [["TriggerSpec", MissionApiDoc.BUILDER_PATH], ["MissionKit", MissionApiDoc.KIT_PATH]]:
+		var all: Dictionary = MissionApiDoc.methods(pair[1])
+		assert_gt(all.size(), 3, "%s's functions are read" % pair[0])
+		for name: String in all:
+			if not MissionApiDoc.NOT_BUILDERS.has(name):
+				assert_string_contains(page, "- `%s.%s`: " % [pair[0], (all[name] as Dictionary)["sig"]], "%s.%s has its line" % [
+						pair[0], name])
+
+
 func test_every_verb_has_a_doc_sentence() -> void:
 	var all: Dictionary = MissionApiDoc.methods()
 	for name: String in MissionApiDoc.verbs():

@@ -21,6 +21,7 @@ static func blocks() -> Array[Dictionary]:
 		_block("routes", ScenarioLoader.ROUTE_KEYS),
 		_block("routes.waypoints", ScenarioLoader.WAYPOINT_KEYS),
 		_block("spawns", ScenarioLoader.SPAWN_KEYS + ScenarioLoader.LOAD_SPAWN_KEYS + ScenarioLoader.MISSION_SPAWN_KEYS),
+		_block("spawns.carrier", ScenarioLoader.CARRIER_KEYS),
 		_block("behaviour", BrainFactory.BEHAVIOUR_KEYS),
 		_block("behaviour.patrol", BrainFactory.PATROL_KEYS),
 		_block("behaviour.guard", BrainFactory.GUARD_KEYS),
@@ -76,6 +77,9 @@ static func word_lists() -> Array[Dictionary]:
 	for kind: StringName in TriggerSpec.KINDS:
 		kinds.append("`%s` (%s)" % [kind, ", ".join(PackedStringArray(TriggerSpec.KIND_KEYS[kind]))])
 	lists.append({"label": "Trigger kinds (`kind`, with the keys each reads)", "words": kinds, "raw": true})
+	lists.append(_words("Carrier classes (`carrier.class`)", CapitalStandin.CLASSES.keys()))
+	lists.append(_words("Carrier ends (`carrier.then`)", CarrierJumps.THENS))
+	lists.append(_words("Carrier arrivals (`carrier.arrival`)", [CarrierTactics.ARRIVAL_DOCKED, CarrierTactics.ARRIVAL_BESIDE]))
 	var carrier: PackedStringArray = PackedStringArray()
 	for key: String in CarrierTactics.DEFAULTS:
 		carrier.append("`%s` (%s)" % [key, str(CarrierTactics.DEFAULTS[key])])

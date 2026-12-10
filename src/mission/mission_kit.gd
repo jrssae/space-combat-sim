@@ -39,7 +39,7 @@ static func carried(template: Dictionary, carrier_name: String) -> Dictionary:
 	return out
 
 
-## Spawns one ship of `template` per name in `names`, lined up across `side` at `centre` (`line_up`), and sends each at
+## Spawns one ship of `template` per name in `wave_names`, lined up across `side` at `centre` (`line_up`), and sends each at
 ## `target` when one is given. `template` is a spawn entry without `name` and `offset`; it is copied for each ship.
 static func spawn_wave(m: MissionApi, template: Dictionary, wave_names: PackedStringArray, centre: Vector3, side: Vector3,
 		spacing_m: float, target: String = "") -> void:

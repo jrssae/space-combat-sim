@@ -16,7 +16,7 @@ adds `docs/architecture/missions.md` (41.7k today, grep it; M9.5-T11 cuts it to 
 
 - `CLAUDE.md` (5.6k)
 - `docs/missions/authoring.md` (4.6k)
-- `docs/missions/api.md` (2.4k)
+- `docs/missions/api.md` (3.1k)
 - `docs/missions/scenario-schema.md` (4.9k)
 - `docs/catalogue/ships.md` (2.1k)
 - `tests/fixtures/missions/templates/escort/` (2.0k: script, scenario, dialog, test)

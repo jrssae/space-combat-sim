@@ -1,6 +1,6 @@
 class_name CinematicShot
 extends RefCounted
-## One camera shot of a mission (architecture §18 D55, M5-T08), read from the scenario's `cinematics: {<shot_id>: {...}}`.
+## One camera shot of a mission (architecture §18), read from the scenario's `cinematics: {<shot_id>: {...}}`.
 ## A shot is one run of keys or several takes cut one after another; its keys, points and limits: `docs/missions/scenario-schema.md`.
 ## `MAX_TAKE_S` is the rule every take keeps (`test_cinematic_shot_lengths`); a `feature` shot may run to `MAX_FEATURE_S`.
 ##

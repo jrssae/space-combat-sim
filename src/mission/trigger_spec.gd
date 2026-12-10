@@ -135,10 +135,12 @@ static func near_point(actor: String, point: UniversePos, radius_m: float) -> Tr
 	return TriggerProximity.new(actor, "", point, radius_m)
 
 
+## `actor` inside the sphere of `radius_m` around `centre`; forced, it is placed at the centre.
 static func area(actor: String, centre: UniversePos, radius_m: float) -> TriggerArea:
 	return TriggerArea.new(actor, centre, radius_m)
 
 
+## `seconds` of sim time have passed since the trigger began.
 static func timer(seconds: float) -> TriggerTimer:
 	return TriggerTimer.new(seconds)
 
@@ -148,10 +150,12 @@ static func destroyed(names: Variant, all: bool = true) -> TriggerDestroyed:
 	return TriggerDestroyed.new(PackedStringArray(names), all)
 
 
+## The comms line `line_id` has finished showing.
 static func dialog_finished(line_id: StringName) -> TriggerDialogFinished:
 	return TriggerDialogFinished.new(line_id)
 
 
+## The player has performed `action` (a `PlayerActions.NAMES` word).
 static func input_performed(action: StringName) -> TriggerInputPerformed:
 	return TriggerInputPerformed.new(action)
 

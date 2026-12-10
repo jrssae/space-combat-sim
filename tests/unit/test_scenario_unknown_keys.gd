@@ -121,6 +121,21 @@ func test_a_stray_key_in_a_mission_spawn_is_refused() -> void:
 	assert_string_contains(str(ScenarioLoader.parse_spawn(entry, "spawn", &"local")), "spawn: unknown key 'zzz' (allowed: ")
 
 
+func test_a_misspelled_carrier_key_or_word_in_a_mission_spawn_is_refused() -> void:
+	var api := MissionApi.new()
+	var entry: Dictionary = {"type": "raider_fighter", "name": "R", "anchor": "origin", "via": "carrier",
+			"carrier": {"arrival": "docked", "name": "X", "class": "strike_carrier", "then": "stay", "standoff_m": 3000.0}}
+	api.spawn(entry)
+	assert_eq(api.journal, PackedStringArray(["spawn R raider_fighter"]), "every key and word the carrier's readers know passes")
+	entry["carrier"] = {"arival": "docked", "nam": "X"}
+	api.spawn(entry)
+	assert_push_error("spawn.carrier: unknown key 'arival' (allowed: class, name, then, arrival, ")
+	for bad: Dictionary in [{"arrival": "dockd"}, {"then": "leave"}, {"class": "cruser"}]:
+		assert_string_contains(CarrierTactics.problem(bad, "spawn.carrier"), "spawn.carrier.%s must be one of " % bad.keys()[0])
+	assert_eq(CarrierTactics.problem([], "spawn.carrier"), "spawn.carrier must be an object")
+	assert_eq(api.journal.size(), 1, "the refused spawn placed nothing")
+
+
 func _json_files(dir: String, out: Array[String]) -> void:
 	for file_name: String in DirAccess.get_files_at(dir):
 		if file_name.ends_with(".json") and not BROKEN_ON_PURPOSE.has(file_name):

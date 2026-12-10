@@ -8,9 +8,7 @@ Where each block is read: `ScenarioLoader` (`src/game/scenario_loader.gd`, the r
 routes, spawns, wings, waves, capitals, belts, station, hud, mission, relations); `BrainFactory` (`behaviour`);
 `ScenarioFrame` (`anchor`, `epoch`); `MineFieldPlan` (`minefields`); `ObjectiveBook` and `TriggerSpec`
 (`mission.objectives`); `CinematicShot` (`cinematics`); `DialogBook` (the dialog files); `CapitalOrderRule`
-(`capital_orders`); `FactionTable.overrides_from` (`relations`). The loader returns `{ok, error, scenario_id, system_id,
-player, props, jumpgates, pools, waves, loop, routes, spawns, wings, capitals, mission, cinematics, belts, minefields,
-station, hud, civilian_names, relations, capital_orders, frame}`; `ok` false carries `error` as `<source>: <what is wrong>`.
+(`capital_orders`); `FactionTable.overrides_from` (`relations`).
 
 The word lists below the tables are generated from the code (`scripts/gen_scenario_schema.sh` rewrites them;
 `test_scenario_schema_doc.gd` fails while they or a key table are stale).
@@ -141,7 +139,17 @@ The `m.spawn(entry)` entry of a mission script is a spawn plus these keys (and `
 |---|---|---|---|
 | `arrival` | str | `none` | `none`, `jump` or `gate` (the jumpgate's blue vortex; the ship is null until it is through) |
 | `via` | str | its own point | `gate` or `carrier` (out of a jump-capable carrier's jump point) |
-| `carrier` | obj | none | `class`, `then` and the carrier tactics options below; `name` makes it an actor a `destroyed` trigger can name |
+| `carrier` | obj | none | the carrier that brings it with `via: carrier`, block below |
+
+### `spawns.carrier`
+
+`m.spawn`'s `carrier` block: these keys and the tactics options below; `CarrierTactics.problem` refuses any other key or word.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `class` | str | the faction's | a carrier class (below) |
+| `name` | str | none | an actor a `destroyed` trigger can name |
+| `then` | str | `depart` | once its fighters are out: `depart` or `stay` |
 
 ### `behaviour`
 
@@ -427,5 +435,8 @@ Exactly one of `actor` or `origin`.
 - Player actions (`input_performed` trigger): `main_left`, `main_right`, `retro_left`, `retro_right`, `pitch_up`, `pitch_down`, `yaw_left`, `yaw_right`, `roll_left`, `roll_right`, `strafe_left`, `strafe_right`, `strafe_up`, `strafe_down`, `brake`, `fire`, `toggle_flight_assist`, `autotrack`, `weapon_next`, `target_next`, `target_prev`, `target_ahead`, `toggle_camera`, `camera_look`, `reset_ship`, `pause`, `wing_attack`, `wing_form`, `wing_engage`, `wing_cover`, `toggle_running_lights`, `comms_menu`, `wing_dock`, `wing_form_hold`, `wing_hold`, `subsystem_next`
 - Dialog speakers (`speaker`, `data/dialog/speakers.json`): `control`, `instructor`, `alpha_2`, `alpha_3`, `alpha_4`, `raider_lead`, `civilian`
 - Trigger kinds (`kind`, with the keys each reads): `proximity` (actor, to, radius_m), `area` (actor, centre, radius_m), `timer` (seconds), `destroyed` (names, name, all), `dialog_finished` (line), `input_performed` (action), `arrived` (actor, at, radius_m), `fact` (fact, at_least, below), `targeted` (actor)
+- Carrier classes (`carrier.class`): `cruiser`, `destroyer`, `carrier`, `strike_carrier`
+- Carrier ends (`carrier.then`): `depart`, `stay`
+- Carrier arrivals (`carrier.arrival`): `docked`, `beside`
 - Carrier tactics options (`carrier`, with defaults): `arrival` (beside), `standoff_m` (2500.0), `recall_left` (3), `fighter_return_hull` (0.2), `retreat_hull` (0.5), `wait_s` (90.0), `raid_s` (0.0), `flee_mps` (60.0), `grid_margin_m` (2000.0), `wing_keepout_m` (4000.0), `wing_size` (2), `wing_span_m` (1500.0), `watch_m` (15000.0), `weave_mps` (12.0), `weave_period_s` (90.0), `attack_memory_s` (15.0), `danger_weight` (4.0)
 <!-- /generated:words -->

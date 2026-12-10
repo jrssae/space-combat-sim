@@ -6,7 +6,8 @@
 # Usage: scripts/gen_mission_api.sh            Environment: GODOT_BIN.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
+source "${ROOT}/scripts/lib_platform.sh"
+GODOT="${GODOT_BIN:-$(godot_default_bin)}"
 cd "${ROOT}"
 source "${ROOT}/scripts/lib_locks.sh"
 SCS_LOCK_LABEL="${SCS_LOCK_LABEL:-gen_mission_api}" "${GODOT_LOCK_SH}" read -- \

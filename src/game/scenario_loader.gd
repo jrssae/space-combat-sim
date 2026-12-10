@@ -22,6 +22,7 @@ const SPAWN_KEYS: Array[StringName] = [&"type", &"name", &"anchor", &"offset", &
 const LOAD_SPAWN_KEYS: Array[StringName] = [&"invulnerable", &"route"]
 ## What a mission script's `m.spawn(entry)` adds to a wave spawn's keys.
 const MISSION_SPAWN_KEYS: Array[StringName] = [&"arrival", &"via", &"carrier", &"invulnerable"]
+const CARRIER_KEYS: Array[StringName] = [&"class", &"name", &"then"]  # a spawn's `carrier` block, with CarrierTactics.DEFAULTS
 const WAVE_KEYS: Array[StringName] = [&"name", &"delay_s", &"spawns", &"skill", &"aggression"]
 const WING_KEYS: Array[StringName] = [&"name", &"faction", &"leader", &"formation", &"order", &"home", &"flight", &"press",
 		&"members"]
@@ -502,8 +503,7 @@ static func _mission(raw: Variant, system: StringName, source: String) -> Varian
 	return out
 
 
-## A mission's closing lines (M5-T10): the line to say as it ends, by the result's reason or by "success" / "failure"; or an
-## error string. The dialog file is checked by `tests/unit/test_dialog_ids.gd`, not here.
+## A mission's closing lines: the line to say as it ends, by the result's reason or by "success" / "failure"; or an error string.
 static func _closing_lines(raw: Variant, source: String) -> Variant:
 	if not (raw is Dictionary):
 		return "%s: mission.closing_lines must be an object (reason, success or failure -> line id)" % source

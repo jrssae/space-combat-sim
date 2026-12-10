@@ -71,7 +71,7 @@ must reach the debrief in success with no error and no pool run dry. Your own te
   "script": "res://data/missions/picket_duty.gd",
   "dialog": "res://data/dialog/picket_duty.json",
   "order": 50,
-  "closing_lines": {"player destroyed": "alpha_2_leader_down", "objective failed: hold": "control_hold_lost"},
+  "closing_lines": {"player destroyed": "alpha_2_leader_down"},
   "objectives": [
     {"id": "raiders", "text": "Destroy the raiders", "primary": true},
     {"id": "home", "text": "Bring ALPHA 2 home", "primary": false,
@@ -82,7 +82,8 @@ must reach the debrief in success with no error and no pool run dry. Your own te
 
 The result rules (`ObjectiveBook`) read primaries only: every primary done is a success (reason `every primary objective
 done`), any primary failed is a failure (`objective failed: <id>`), and the player's death fails it (`player destroyed`).
-`closing_lines` maps such a reason to the line said as the mission ends. An objective is hidden until `active: true` or
+`closing_lines` maps such a reason to the line said as the mission ends (the lint refuses a reason the mission cannot end
+with). An objective is hidden until `active: true` or
 `m.objective_add(id)`; its `success` and `fail` triggers (`fail` checked first) run on their own once shown, or the script
 calls `m.objective_complete` / `m.objective_fail`.
 
@@ -129,8 +130,9 @@ func step_done(m: MissionApi) -> void:
 	m.objective_complete(&"raiders")  # the last primary: this ends the mission in success
 ```
 
-This scenario needs `"pools": {"raider_fighter": 3, "starfury_ally": 1}` (the carrier is not pooled), a `nav_buoy` prop named `NAV ALPHA`, a wing
-with `ALPHA 2`, and the four dialog lines. Things to copy from the shipped missions:
+This scenario needs `"pools": {"raider_fighter": 3, "starfury_ally": 1}` (the carrier is not pooled), a `nav_buoy` prop named
+`NAV ALPHA`, a wing with `ALPHA 2`, and four dialog lines (`control_brief`, `control_raid`, `control_success`,
+`alpha_2_leader_down`). Things to copy from the shipped missions:
 
 - `civilian_escort.gd`: waves of raiders riding in on a carrier (a `carrier` `name` is an actor an objective can ask for
   destroyed), a civilian drawn by the seed (`m.filled(ScenarioLoader.CIVILIAN_PLACEHOLDER)`), `m.transient` so a
@@ -143,8 +145,8 @@ with `ALPHA 2`, and the four dialog lines. Things to copy from the shipped missi
 
 - **A parked capital:** a `capitals[]` entry in the scenario (`type` a capital id from the catalogue, `name`, `offset`,
   `forward`, `helm` `hold` or `free`, `hangar`). It needs no pool. It is not a mission actor: the stage knows the player, the
-  buoys, the jumpgates, pooled ships and carriers only, so a `destroyed` or `proximity` trigger or `m.alive` naming it never
-  sees it. Ask for its loss with the fact `capitals_destroyed` (`{"kind": "fact", "fact": "capitals_destroyed",
+  buoys, the jumpgates, pooled ships and carriers only, so a `destroyed` or `proximity` trigger, `m.alive` or a shot framing
+  it never sees it. Ask for its loss with the fact `capitals_destroyed` (`{"kind": "fact", "fact": "capitals_destroyed",
   "at_least": 1}`) and for an approach with a point, not its name.
 - **A capital that arrives:** `m.spawn` with `"via": "carrier"` and a `carrier` block (the carrier tactics options are listed
   in scenario-schema.md's words). Give the carrier a `name` and it is an actor.
@@ -201,16 +203,18 @@ Each rule names the code or test that holds it.
 
 ## The check
 
-`scripts/mission_check.sh <id>` (several ids, or `all`; a template's id checks the template) is the gate: the lint, then
-the dry run and the skip run of `test_every_mission.gd` and your `tests/integration/test_<id>.gd`, each under the read lock,
-ending in one `PASS` or `FAIL` line (logs in `reports/mission_check/`). `--fast` leaves out your test: about 15 s for both shipped missions, whose own tests
-take some 5 and 7 minutes. The runs wait until the lint passes. The lint (`MissionLint`, `src/mission/mission_lint.gd`)
-prints each problem as `<file>:<line>: <check>: <what is wrong>`: `loads` (the scenario loads; `scenario_id` is the file's
-name), `steps` (the script compiles, a method per step), `dialog` (every `m.say`, `dialog_finished` and closing line is in the
-dialog file; speakers known), `words` (the script's ship types, behaviour types, AI profiles, orders, formations, facts and
-actions), `cinematics` (take lengths, actors in play at the start, every shot played exists), `actors` (an objective's actor
-is a spawn, prop, jumpgate, wing callsign or a string of the script) and `anchor` (its place is in `data/star_systems.json`).
-It reads the script as text, so an id built at run time (`"course_%s" % rating`) is left to the dry run.
+`scripts/mission_check.sh <id>` (several ids, or `all`; a template's id checks the template) is the gate: the lint, then the dry
+run and the skip run of `test_every_mission.gd` and your `tests/integration/test_<id>.gd`, each under the read lock, ending in
+one `PASS` or `FAIL` line (logs in `reports/mission_check/`). `--fast` leaves out your test: about 15 s for both shipped
+missions, whose own tests take some 5 and 7 minutes. The runs wait until the lint passes. The lint (`MissionLint`,
+`src/mission/mission_lint.gd`) prints each problem as `<file>:<line>: <check>: <what is wrong>`: `loads` (the scenario loads;
+`scenario_id` is the file's name; a template's id is no shipped mission's), `steps` (the script compiles, a method per step),
+`dialog` (every `m.say`, `dialog_finished` and closing line is in the dialog file; speakers known; every closing reason is one
+the mission can end with), `words` (the script's ship types, behaviour types, AI profiles, orders, formations, facts and
+actions), `cinematics` (take lengths, actors in play at the start, every shot played exists), `actors` (an objective's actor is
+a spawn, prop, jumpgate, wing callsign, or a name the script spawns: a `"name"` literal or constant, a format string, a
+`MissionKit.names` run) and `anchor` (its place is in `data/star_systems.json`). It reads the script as text, so an id built at
+run time (`"course_%s" % rating`) is left to the dry run.
 
 ## Testing
 

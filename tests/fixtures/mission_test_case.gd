@@ -134,10 +134,11 @@ func debrief() -> DebriefScreen:
 # --- without the game --------------------------------------------------------------------------------------------------------
 
 
-## The scenario file of mission `id`: a template's, else the game's.
+## The scenario file of mission `id`: the game's, else a template's (as `scripts/mission_check.sh` picks; the lint refuses a
+## template sharing a shipped id).
 static func scenario_path(id: StringName) -> String:
-	var template: String = TEMPLATE_DIR.path_join(String(id)).path_join("%s.json" % id)
-	return template if FileAccess.file_exists(template) else GameFlow.scenario_path(id)
+	var shipped: String = GameFlow.scenario_path(id)
+	return shipped if FileAccess.file_exists(shipped) else TEMPLATE_DIR.path_join(String(id)).path_join("%s.json" % id)
 
 
 ## The templates' mission ids, sorted.

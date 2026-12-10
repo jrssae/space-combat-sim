@@ -15,7 +15,20 @@ const _LITERAL: String = "&?\"((?:[^\"\\\\]|\\\\.)*)\""
 const _SAY: String = "\\b(?:say|dialog_finished)\\(\\s*" + _LITERAL
 const _ELSE: String = "^\\s*if\\b.*\\belse\\s+&?\"([^\"]+)\""
 const _CINEMATIC: String = "\\bcinematic\\(\\s*" + _LITERAL
-const _TYPE: String = "(\"behaviour\"\\s*:\\s*\\{\\s*)?\"type\"\\s*:\\s*\"([^\"]+)\""
+const _TYPE: String = "\"type\"\\s*:\\s*\"([^\"]+)\""
+## The text before a dictionary's `{` when it is a behaviour block: `"behaviour": {` or `spawn["behaviour"] = {`.
+const _BEHAVIOUR_OPEN: String = "\"behaviour\"\\s*(?:\\]\\s*=|:)\\s*$"
+## A name as a script writes it: a string literal, or a constant the script declares.
+const _NAME_VALUE: String = "&?\"(?:[^\"\\\\]|\\\\.)*\"|[A-Za-z_][A-Za-z0-9_]*"
+## Where a script names a ship it brings into play: a `"name"` key (a spawn entry, a `carrier` block), `["name"] = ...`,
+## and the carrier `MissionKit.carried` names.
+const _NAME_SITE: String = "(?:\"name\"\\s*:|\\[\\s*\"name\"\\s*\\]\\s*=|\\bMissionKit\\.carried\\([^,()]+,)\\s*(" + _NAME_VALUE + ")"
+## `MissionKit.names(prefix, first, count)`; the numbers are read only when they are literals.
+const _NAMES_CALL: String = "\\bMissionKit\\.names\\(\\s*(" + _NAME_VALUE + ")\\s*,\\s*(?:(-?\\d+)\\s*,\\s*(\\d+)\\s*\\))?"
+const _STRING_CONST: String = "^\\s*const\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(?::\\s*\\w+\\s*)?:?=\\s*(&?\"(?:[^\"\\\\]|\\\\.)*\")\\s*(?:#.*)?$"
+## The reasons a mission ends with (`MissionApi.end`'s callers), and the outcomes a closing line falls back on; a script's own
+## `m.end(success, reason)` and "objective failed: <a primary objective>" add to them.
+const REASONS: Array[String] = ["success", "failure", "player destroyed", "station destroyed", "every primary objective done"]
 
 var problems: PackedStringArray = PackedStringArray()
 var _path: String = ""
@@ -74,6 +87,10 @@ func _check_loads() -> bool:
 	if id != _path.get_file().get_basename():
 		_add(_path, _line_in(_text, "\"%s\"" % id), &"loads", "scenario_id '%s' is not the file's name '%s'" % [
 				id, _path.get_file().get_basename()])
+	var shipped: String = GameFlow.scenario_path(StringName(_path.get_file().get_basename()))
+	if _path != shipped and FileAccess.file_exists(shipped):
+		_add(_path, _line_in(_text, "\"scenario_id\""), &"loads", "the id is also %s, which mission_check and the tests fly instead; rename one" % [
+				shipped.trim_prefix("res://")])
 	return true
 
 
@@ -117,7 +134,11 @@ func _check_dialog() -> void:
 		if trigger.get("kind") == "dialog_finished" and trigger.get("line") is String:
 			said.append({"id": trigger["line"], "file": _path, "line": _line_in(_text, "\"%s\"" % trigger["line"])})
 	var closing: Dictionary = _block.get("closing_lines", {})
+	var reasons: PackedStringArray = _end_reasons()
 	for reason: Variant in closing:
+		if not reasons.has(str(reason)):
+			_add(_path, _line_in(_text, "\"%s\"" % reason), &"dialog", "closing_lines key \"%s\" is not a reason this mission ends with (%s)" % [
+					reason, ", ".join(reasons)])
 		var id: String = str(closing[reason])
 		said.append({"id": id, "file": _path, "line": _line_in(_text, "\"%s\"" % id), "closing": str(reason)})
 	if dialog_path.is_empty():
@@ -142,16 +163,24 @@ func _check_dialog() -> void:
 
 # Every ship type, behaviour type, AI profile, order, formation, fact and player action the script names is a known word.
 func _check_words() -> void:
-	var type_pattern: RegEx = RegEx.create_from_string(_TYPE)
+	var code_lines := PackedStringArray()
+	for line: String in _script_lines:
+		code_lines.append(_code(line))
+	var code_text: String = "\n".join(code_lines)
+	var behaviour_open: RegEx = RegEx.create_from_string(_BEHAVIOUR_OPEN)
+	for found: RegExMatch in RegEx.create_from_string(_TYPE).search_all(code_text):
+		var word: String = found.get_string(1)
+		var line: int = code_text.substr(0, found.get_start()).count("\n") + 1
+		var open: int = _open_brace(code_text, found.get_start())
+		if open >= 0 and behaviour_open.search(code_text.substr(maxi(open - 40, 0), mini(open, 40))) != null:
+			_word(line, word, BrainFactory.BEHAVIOURS, "behaviour type")
+		elif BrainFactory.BEHAVIOURS.has(StringName(word)) and not ShipCatalog.has_type(StringName(word)):
+			continue  # a behaviour block kept in its own constant: the text cannot say it is one, and its type is a known word
+		elif StringName(word) != ScenarioLoader.RANDOM_CIVILIAN and not ShipCatalog.has_type(StringName(word)):
+			_add(_script_path, line, &"words", "unknown ship type '%s' (the ids: docs/catalogue/ships.md)" % word)
 	var rules: Array[Dictionary] = _word_rules()
-	for i: int in _script_lines.size():
-		var code: String = _code(_script_lines[i])
-		for found: RegExMatch in type_pattern.search_all(code):
-			var word: String = found.get_string(2)
-			if not found.get_string(1).is_empty():
-				_word(i + 1, word, BrainFactory.BEHAVIOURS, "behaviour type")
-			elif StringName(word) != ScenarioLoader.RANDOM_CIVILIAN and not ShipCatalog.has_type(StringName(word)):
-				_add(_script_path, i + 1, &"words", "unknown ship type '%s' (the ids: docs/catalogue/ships.md)" % word)
+	for i: int in code_lines.size():
+		var code: String = code_lines[i]
 		for rule: Dictionary in rules:
 			for found: RegExMatch in (rule["regex"] as RegEx).search_all(code):
 				_word(i + 1, found.get_string(1), rule["words"], rule["what"])
@@ -177,8 +206,10 @@ func _check_cinematics() -> void:
 						shot_id, k, length, CinematicShot.MIN_TAKE_S, CinematicShot.MAX_TAKE_S, CinematicShot.MAX_FEATURE_S])
 		for actor: String in shot.actors():
 			if not present.has(actor):
-				_add(_path, _line_in(_text, "\"%s\"" % actor, at), &"cinematics",
-						"shot '%s' frames '%s', which is not in play at the start (%s)" % [shot_id, actor, ", ".join(present)])
+				var why: String = "a parked capital, which the mission stage does not track (frame a point near it)" \
+						if _capital_names().has(actor) else "not in play at the start (%s)" % ", ".join(present)
+				_add(_path, _line_in(_text, "\"%s\"" % actor, at), &"cinematics", "shot '%s' frames '%s', which is %s" % [
+						shot_id, actor, why])
 	var pattern: RegEx = RegEx.create_from_string(_CINEMATIC)
 	for i: int in _script_lines.size():
 		for found: RegExMatch in pattern.search_all(_code(_script_lines[i])):
@@ -192,7 +223,7 @@ func _check_actors() -> void:
 	for wave: Dictionary in _scenario.get("waves", []):
 		for spawn: Dictionary in wave.get("spawns", []):
 			names.append(String(spawn.get("name", "")))
-	var patterns: Array[RegEx] = _script_name_patterns(names)
+	var patterns: Array[RegEx] = _script_names(names)
 	for wing: Dictionary in _scenario.get("wings", []):
 		patterns.append(RegEx.create_from_string("^%s \\d+$" % _escaped(String(wing["name"]))))
 	var system := StringName(str(_scenario.get("system_id", "local")))
@@ -207,7 +238,7 @@ func _check_actors() -> void:
 		for actor: String in actors:
 			if actor != "player" and not names.has(actor) and not _matches_any(actor, patterns):
 				_add(_path, _line_in(_text, "\"%s\"" % actor), &"actors",
-						"objective '%s' names '%s', which no spawn, prop, jumpgate, wing or script string produces" % [
+						"objective '%s' names '%s', which no spawn, prop, jumpgate, wing or script spawn produces" % [
 						objective.get("id", ""), actor])
 
 
@@ -274,19 +305,88 @@ func _start_actors() -> PackedStringArray:
 	return out
 
 
-# Every string literal of the script as a name, added to `names`; a format string (`"RAIDER %d"`) comes back as a pattern.
-func _script_name_patterns(names: PackedStringArray) -> Array[RegEx]:
+# The names of the scenario's parked capitals.
+func _capital_names() -> PackedStringArray:
+	var out := PackedStringArray()
+	for entry: Dictionary in _scenario.get("capitals", []):
+		out.append(String(entry.get("name", "")))
+	return out
+
+
+# The names the script gives the ships it spawns, added to `names`. A name read only in part comes back as a pattern: a format
+# string (`"RAIDER %d"`), or a `MissionKit.names` run with computed numbers (the prefix is checked, the numbers are left to the
+# dry run). A name built any other way is not read, and an objective naming it is reported rather than passed unseen.
+func _script_names(names: PackedStringArray) -> Array[RegEx]:
 	var patterns: Array[RegEx] = []
-	var literal: RegEx = RegEx.create_from_string(_LITERAL)
+	var constants: Dictionary = {}
 	for line: String in _script_lines:
-		for found: RegExMatch in literal.search_all(_code(line)):
-			var text: String = found.get_string(1)
-			if text.contains("%d") or text.contains("%s"):
-				var source: String = _escaped(text).replace("%d", "\\d+").replace("%s", ".+")
-				patterns.append(RegEx.create_from_string("^%s$" % source))
-			elif not names.has(text):
-				names.append(text)
+		var found: RegExMatch = RegEx.create_from_string(_STRING_CONST).search(line)
+		if found != null:
+			constants[found.get_string(1)] = _literal_text(found.get_string(2))
+	var site: RegEx = RegEx.create_from_string(_NAME_SITE)
+	var run: RegEx = RegEx.create_from_string(_NAMES_CALL)
+	for line: String in _script_lines:
+		var code: String = _code(line)
+		for found: RegExMatch in site.search_all(code):
+			_add_name(_value_of(found.get_string(1), constants), names, patterns)
+		for found: RegExMatch in run.search_all(code):
+			var prefix: String = _value_of(found.get_string(1), constants)
+			if prefix.is_empty():
+				continue
+			if found.get_string(3).is_empty():
+				patterns.append(RegEx.create_from_string("^%s \\d+$" % _escaped(prefix)))
+			else:
+				for name: String in MissionKit.names(prefix, int(found.get_string(2)), int(found.get_string(3))):
+					_add_name(name, names, patterns)
 	return patterns
+
+
+static func _add_name(text: String, names: PackedStringArray, patterns: Array[RegEx]) -> void:
+	if text.contains("%d") or text.contains("%s"):
+		var source: String = _escaped(text).replace("%d", "\\d+").replace("%s", ".+")
+		patterns.append(RegEx.create_from_string("^%s$" % source))
+	elif not text.is_empty() and not names.has(text):
+		names.append(text)
+
+
+# A literal's text, or a declared constant's; "" for anything else.
+static func _value_of(token: String, constants: Dictionary) -> String:
+	return _literal_text(token) if token.ends_with("\"") else String(constants.get(token, ""))
+
+
+static func _literal_text(token: String) -> String:
+	return token.trim_prefix("&").substr(1, token.trim_prefix("&").length() - 2).c_unescape()
+
+
+# Where the dictionary holding offset `at` opens (its `{`), or -1 when `at` is in none.
+static func _open_brace(text: String, at: int) -> int:
+	var depth: int = 0
+	for i: int in range(at - 1, -1, -1):
+		var c: String = text[i]
+		if c == "}":
+			depth += 1
+		elif c == "{":
+			if depth == 0:
+				return i
+			depth -= 1
+	return -1
+
+
+# Every reason this mission can end with: `REASONS`, a failed primary objective (the block's, or one the script adds) and the
+# script's own `m.end` reasons.
+func _end_reasons() -> PackedStringArray:
+	var out := PackedStringArray(REASONS)
+	for objective: Dictionary in _block.get("objectives", []):
+		if objective.get("primary", true) == true:
+			out.append(DebriefModel.OBJECTIVE_FAILED_PREFIX + str(objective.get("id", "")))
+	var added: RegEx = RegEx.create_from_string("\\bobjective_add\\(\\s*" + _LITERAL)
+	var ended: RegEx = RegEx.create_from_string("\\bend\\(\\s*(?:true|false)\\s*,\\s*" + _LITERAL)
+	for line: String in _script_lines:
+		for found: RegExMatch in added.search_all(_code(line)):
+			out.append(DebriefModel.OBJECTIVE_FAILED_PREFIX + found.get_string(1))
+		for found: RegExMatch in ended.search_all(_code(line)):
+			out.append(found.get_string(1))
+	return out
 
 
 static func _word_rules() -> Array[Dictionary]:

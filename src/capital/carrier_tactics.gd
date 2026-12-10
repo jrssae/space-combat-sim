@@ -80,6 +80,23 @@ static func options(given: Dictionary, doctrine: Dictionary = {}) -> Dictionary:
 	return out
 
 
+## "" when `given`, a mission spawn's `carrier` block, holds only keys and words its readers know (`ScenarioLoader.CARRIER_KEYS`,
+## the options above), else why not: a misspelled key or word would otherwise fall back to a default unseen.
+static func problem(given: Variant, where: String) -> String:
+	if not (given is Dictionary):
+		return "%s must be an object" % where
+	var block: Dictionary = given
+	var stray: String = KeyCheck.problem(block, ScenarioLoader.CARRIER_KEYS + DEFAULTS.keys(), where)
+	if not stray.is_empty():
+		return stray
+	var words: Dictionary = {"class": CapitalStandin.CLASSES.keys(), "then": CarrierJumps.THENS,
+			"arrival": [ARRIVAL_DOCKED, ARRIVAL_BESIDE]}
+	for key: String in words:
+		if block.has(key) and not PackedStringArray(words[key]).has(str(block[key])):
+			return "%s.%s must be one of %s, got %s" % [where, key, ", ".join(PackedStringArray(words[key])), JSON.stringify(block[key])]
+	return ""
+
+
 ## The velocity the carrier holds against the frame's rest: none while the nearest enemy (`threat`, the vector to it) is
 ## outside the stand-off, away from it at up to `speed_mps` once it is inside.
 static func cruise(threat: Vector3, has_threat: bool, standoff_m: float, speed_mps: float) -> Vector3:
