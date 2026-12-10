@@ -64,7 +64,7 @@ const GATE_SLOTS: int = 300
 ## A carrier's launch leaves its bay this much faster than the carrier, along its nose, m/s.
 const LAUNCH_MPS: float = 80.0
 
-var main: Main = null
+var services: GameServices = null
 var probe: PerfProbe = null
 ## The battle's stand-ins (M4-T07); Main makes it.
 var standins: StandinDirector = null
@@ -216,7 +216,7 @@ func _cmd_bench(args: Dictionary) -> ConsoleResult:
 func start(layout: StringName, n: int, options: Dictionary) -> ConsoleResult:
 	if running:
 		return ConsoleResult.failure("bench: one is running already")
-	if main == null or probe == null or main.ship == null:
+	if services == null or probe == null or services.ship == null:
 		return ConsoleResult.failure("bench: needs the main scene")
 	if not BenchLayout.is_layout(layout):
 		return ConsoleResult.failure("bench: unknown layout '%s'" % layout)
@@ -238,7 +238,7 @@ func start(layout: StringName, n: int, options: Dictionary) -> ConsoleResult:
 	_started_us = Time.get_ticks_usec()
 	running = true
 	var result := ConsoleResult.line("bench %s %d: %d ships in play after %.1f s of load; warm-up %.1f s, measuring %.1f s -> %s" % [
-			layout, n, main.ships.in_use_count(), _load_ms * 1e-3, float(_warmup_ticks) / tps, float(_options["seconds"]),
+			layout, n, services.ships.in_use_count(), _load_ms * 1e-3, float(_warmup_ticks) / tps, float(_options["seconds"]),
 			_report_dir()])
 	if arrivals != null:
 		result.lines.append("bench %s %d arrivals: %d jump points in %d waves (%d open at most), the last at %.1f s" % [layout, n,
@@ -253,20 +253,20 @@ func start(layout: StringName, n: int, options: Dictionary) -> ConsoleResult:
 
 
 func _set_up_scene() -> void:
-	main.world.return_home()  # the layout is laid out round the player on the home rail (M7-T71)
+	services.world.return_home()  # the layout is laid out round the player on the home rail (M7-T71)
 	_restore = {
 		"table": Factions.table(),
-		"threshold": main.world.auto_rebase_distance_m,
-		"boost_speed": main.world.auto_boost_speed_mps,
+		"threshold": services.world.auto_rebase_distance_m,
+		"boost_speed": services.world.auto_boost_speed_mps,
 		"god": DebugConsole.flags.invulnerable,
 		"probe": probe.enabled,
 		"sleep": OS.low_processor_usage_mode_sleep_usec,
 		"relation": Factions.relation(Factions.EARTH_ALLIANCE, Factions.RAIDERS),
 	}
-	main.waves.stop()
+	services.waves.stop()
 	DebugConsole.flags.invulnerable = true
-	for c: Combatant in main.ships.alive():
-		main.ships.release(c)
+	for c: Combatant in services.ships.alive():
+		services.ships.release(c)
 	if standins != null and is_instance_valid(standins):
 		standins.clear()  # a past run's capitals, rocks and mines go with its ships (M7-T50)
 	for cap: CapitalShip in _real_capitals:
@@ -282,19 +282,19 @@ func _set_up_scene() -> void:
 		if StringName(e["kind"]) == BenchLayout.KIND_FIGHTER:
 			wanted[e["type"]] = int(wanted[e["type"]]) + 1
 	for type: StringName in wanted:
-		main.ensure_pool(type, int(wanted[type]))
+		services.ensure_pool(type, int(wanted[type]))
 	# The layout's frame: the player at its origin, nose along -Z, cruising so the world rebases as in play.
-	var ship: Ship = main.ship
-	main.debug_throttle = 0.0
+	var ship: Ship = services.ship
+	services.debug_throttle = 0.0
 	ship.reset_to(Transform3D(Basis.IDENTITY, ship.global_position))
 	ship.linear_velocity = Vector3(0.0, 0.0, -CRUISE_MPS)
-	main.world.auto_rebase_distance_m = float(_options["rebase_m"])
+	services.world.auto_rebase_distance_m = float(_options["rebase_m"])
 	if not BenchLayout.fights(_layout):
 		Factions.table().set_relation(Factions.EARTH_ALLIANCE, Factions.RAIDERS, Factions.Relation.NEUTRAL)
 	var session_table: FactionTable = BenchLayout.faction_table(_layout)
 	if session_table != null:
 		Factions.use_table(session_table)
-	var anchor: UniversePos = main.world.to_universe(ship.global_position)
+	var anchor: UniversePos = services.world.to_universe(ship.global_position)
 	_plan = plan
 	_anchor = anchor
 	_names = _ship_names(plan)
@@ -330,8 +330,8 @@ func _set_up_scene() -> void:
 		OS.low_processor_usage_mode_sleep_usec = 0
 		probe.time_sync = true
 	if float(_options.get("boost", 0.0)) > 0.0:
-		main.world.auto_boost_speed_mps = 0.0
-		main.world.boost(Vector3(float(_options["boost"]), 0.0, 0.0))
+		services.world.auto_boost_speed_mps = 0.0
+		services.world.boost(Vector3(float(_options["boost"]), 0.0, 0.0))
 	probe.recording = false
 	probe.clear_series()
 	probe.stages_enabled = true
@@ -396,10 +396,10 @@ func _place_fighter(i: int, rest: Vector3, xform: Variant = null, velocity: Vari
 		push_warning("bench: %s: %s" % [_names[i], made["error"]])
 		return null
 	var at: UniversePos = _anchor.plus_local(e["offset"]) if xform == null \
-			else main.world.to_universe((xform as Transform3D).origin)
+			else services.world.to_universe((xform as Transform3D).origin)
 	var basis: Basis = e["basis"] if xform == null else (xform as Transform3D).basis
 	var v: Vector3 = (e["velocity"] as Vector3) + rest if velocity == null else velocity as Vector3
-	var placed: Combatant = main.ships.acquire(_names[i], at, basis, v, made["brain"] as PilotBrain, type)
+	var placed: Combatant = services.ships.acquire(_names[i], at, basis, v, made["brain"] as PilotBrain, type)
 	if placed == null:
 		return null
 	placed.damageable.invulnerable = true
@@ -409,7 +409,7 @@ func _place_fighter(i: int, rest: Vector3, xform: Variant = null, velocity: Vari
 	_radii[i] = placed.ship.bounding_radius()
 	_bodies[i] = placed.ship
 	if not String(e["wing"]).is_empty():
-		main.wings.join(String(e["wing"]), placed)
+		services.wings.join(String(e["wing"]), placed)
 	return placed
 
 
@@ -423,7 +423,7 @@ func _place_capital(i: int, rest: Vector3) -> void:
 		if ship == null:
 			push_error("bench: %s is not generated" % hull_type)
 			return
-		main.world.spawn(ship, _anchor.plus_local(e["offset"]), e["basis"])
+		services.world.spawn(ship, _anchor.plus_local(e["offset"]), e["basis"])
 		ship.set_course(-(e["basis"] as Basis).z, velocity)
 		_real_capitals.append(ship)
 		_radii[i] = REAL_CAPITAL_RADIUS_M
@@ -443,8 +443,8 @@ func _ensure_jumps() -> void:
 	if jumps == null or not is_instance_valid(jumps):
 		jumps = JumpPointPool.new()
 		jumps.name = "BenchJumpPoints"
-		main.effects.add_child(jumps)
-	jumps.world = main.world
+		services.effects.add_child(jumps)
+	jumps.world = services.world
 	jumps.prepare(JumpPointPool.MAX_POINTS)
 
 
@@ -453,11 +453,11 @@ func _ensure_jumps() -> void:
 # the battle runs, queued for `_bring_riders`), and the rest come through the gate once its vortex is open. Each ship comes out of
 # its black ring and flies out (M6-T22). Returns how many capitals came in.
 func _open_due(now_s: float) -> int:
-	var rest: Vector3 = main.world.rest_velocity()
+	var rest: Vector3 = services.world.rest_velocity()
 	var due: int = _next_point
 	while due < arrivals.points.size() and float(arrivals.points[due]["at_s"]) <= now_s:
 		due += 1
-	var transits: VortexTransits = VortexTransits.attach(main.world)
+	var transits: VortexTransits = VortexTransits.attach(services.world)
 	var capitals: int = 0
 	for p: int in range(_next_point, due):
 		var unit: Dictionary = arrivals.points[p]
@@ -502,8 +502,8 @@ func _bring_riders(budget: int) -> void:
 	var take: int = mini(budget, _rider_queue.size())
 	if take == 0:
 		return
-	var rest: Vector3 = main.world.rest_velocity()
-	var transits: VortexTransits = VortexTransits.attach(main.world)
+	var rest: Vector3 = services.world.rest_velocity()
+	var transits: VortexTransits = VortexTransits.attach(services.world)
 	for k: int in take:
 		_ride_out(_rider_queue[k].x, _rider_queue[k].y, rest, transits)
 	_rider_queue = _rider_queue.slice(take)
@@ -547,7 +547,7 @@ func _through_gate(i: int, rest: Vector3) -> void:
 		if not running or g != gate:
 			return
 		var placed: Combatant = _place_fighter(i, Vector3.ZERO, g.arrival_transform(offset),
-				g.arrival_velocity() + main.world.rest_velocity())
+				g.arrival_velocity() + services.world.rest_velocity())
 		if placed != null:
 			g.bring_through(placed.ship))
 
@@ -560,7 +560,7 @@ func _ensure_gate() -> void:
 	var below: Vector3 = (centres[0] if not centres.is_empty() else Vector3.ZERO) + Vector3.DOWN * GATE_BELOW_M
 	gate = Jumpgate.create("BENCH GATE")
 	gate.arrivals_per_tick = GATE_ARRIVALS_PER_TICK
-	main.world.spawn(gate, _anchor.plus_local(below), Basis.looking_at(Vector3.UP, Vector3.BACK), main.targets)
+	services.world.spawn(gate, _anchor.plus_local(below), Basis.looking_at(Vector3.UP, Vector3.BACK), services.targets)
 
 
 func _free_gate() -> void:
@@ -573,7 +573,7 @@ func _free_gate() -> void:
 # The battle's gravity (M6-T07): the frame falls on the circular orbit `orbit` names, placed so that the battle's centre
 # `centre` is on it, and the frame's anchor before is kept to put back.
 func _fly_in_orbit(orbit: Dictionary, centre: UniversePos) -> void:
-	var world: WorldFrame = main.world
+	var world: WorldFrame = services.world
 	var system: StarSystem = world.star_system if world.star_system != null else StarSystem.load_system(StarSystemHost.DEFAULT_SYSTEM)
 	var info: Dictionary = system.info(orbit["body"]) if system.is_valid() else {}
 	if info.is_empty():
@@ -589,21 +589,21 @@ func _fly_in_orbit(orbit: Dictionary, centre: UniversePos) -> void:
 # Puts back the frame's anchor the battle's orbit replaced.
 func _restore_frame() -> void:
 	var was: Dictionary = _restore.get("frame", {})
-	if was.is_empty() or main == null or not is_instance_valid(main.world):
+	if was.is_empty() or services == null or not is_instance_valid(services.world):
 		return
 	match String(was["kind"]):
 		"rail":
-			main.world.anchor_on_rail(was["system"], was["name"])
+			services.world.anchor_on_rail(was["system"], was["name"])
 		"orbit":
-			main.world.anchor_in_orbit(was["system"], was["name"], was["state"])
+			services.world.anchor_in_orbit(was["system"], was["name"], was["state"])
 		_:
-			main.world.clear_anchor()
+			services.world.clear_anchor()
 
 
 # A carrier's launch: one fighter of its side goes back to the pool and comes out again at the carrier's bay, so N holds.
 func _launch_from(carrier: CapitalStandin) -> bool:
 	var side: Array[Combatant] = []
-	for c: Combatant in main.ships.alive():
+	for c: Combatant in services.ships.alive():
 		if c.faction == carrier.faction:
 			side.append(c)
 	if side.is_empty():
@@ -611,17 +611,17 @@ func _launch_from(carrier: CapitalStandin) -> bool:
 	var turn: int = int(_launch_turn.get(carrier, 0))
 	_launch_turn[carrier] = turn + 1
 	var leaving: Combatant = side[turn % side.size()]
-	var type: StringName = main.ships.type_of(leaving)
+	var type: StringName = services.ships.type_of(leaving)
 	var ship_name: String = leaving.display_name
 	var side_index: int = maxi(0, BenchLayout.sides(_layout).find(carrier.faction))
-	main.ships.release(leaving)
-	var at: UniversePos = main.world.to_universe(carrier.bay_position())
+	services.ships.release(leaving)
+	var at: UniversePos = services.world.to_universe(carrier.bay_position())
 	var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": BenchLayout.SIDE_PROFILES[side_index]}, at,
 			hash([ship_name, standins.launches, int(_options["seed"])]))
 	if not bool(made["ok"]):
 		return false
 	var nose: Vector3 = -carrier.global_basis.z
-	var placed: Combatant = main.ships.acquire(ship_name, at, carrier.global_basis, carrier.linear_velocity + nose * LAUNCH_MPS,
+	var placed: Combatant = services.ships.acquire(ship_name, at, carrier.global_basis, carrier.linear_velocity + nose * LAUNCH_MPS,
 			made["brain"] as PilotBrain, type)
 	if placed == null:
 		return false
@@ -779,21 +779,21 @@ func _put_back() -> void:
 	OS.low_processor_usage_mode_sleep_usec = int(_restore["sleep"])
 	BenchLayout.capital_share = -1.0
 	DebugConsole.flags.invulnerable = bool(_restore["god"])
-	if main != null and is_instance_valid(main.world):
-		main.world.auto_rebase_distance_m = float(_restore["threshold"])
-		main.world.auto_boost_speed_mps = float(_restore["boost_speed"])
+	if services != null and is_instance_valid(services.world):
+		services.world.auto_rebase_distance_m = float(_restore["threshold"])
+		services.world.auto_boost_speed_mps = float(_restore["boost_speed"])
 		if float(_options.get("boost", 0.0)) > 0.0:
-			main.world.boost_to_anchor()
+			services.world.boost_to_anchor()
 	if jumps != null and is_instance_valid(jumps):
 		jumps.stop_all()  # before their capitals go: a point losing its opener would collapse on whatever is in it
 	if standins != null and is_instance_valid(standins):
 		standins.keep_after_run(game_factions(_layout))  # the battle flies on, as its ships do (M7-T50)
 	_free_gate()
 	_restore_frame()
-	if main != null and is_instance_valid(main.ships):
-		for c: Combatant in main.ships.all_ships():
+	if services != null and is_instance_valid(services.ships):
+		for c: Combatant in services.ships.all_ships():
 			c.damageable.invulnerable = false  # the bench's invulnerability only held the count steady for the window (M7-T59)
-			var own: StringName = ShipCatalog.faction_for(main.ships.type_of(c))
+			var own: StringName = ShipCatalog.faction_for(services.ships.type_of(c))
 			if c.faction != own:
 				set_faction(c, own)
 	Factions.use_table(_restore["table"] as FactionTable)

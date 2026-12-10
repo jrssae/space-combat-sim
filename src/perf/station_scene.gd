@@ -35,7 +35,7 @@ const SIDES: Array[Dictionary] = [
 	{"type": ShipPool.DEFAULT_TYPE, "profile": "raider", "faction": Factions.RAIDERS},
 ]
 
-var main: Main = null
+var services: GameServices = null
 var station: StationStandin = null
 var planet: MeshInstance3D = null
 var fighters: Array[Combatant] = []
@@ -70,10 +70,10 @@ func open(view: StringName) -> bool:
 func close() -> void:
 	for c: Combatant in fighters:
 		if is_instance_valid(c) and c.ship.is_inside_tree():
-			main.ships.release(c)
+			services.ships.release(c)
 	fighters.clear()
-	if main.bench.standins != null:
-		main.bench.standins.clear()
+	if services.bench.standins != null:
+		services.bench.standins.clear()
 	for node: Node3D in [station, planet]:
 		if node != null and is_instance_valid(node):
 			node.get_parent().remove_child(node)
@@ -85,19 +85,19 @@ func close() -> void:
 
 ## Puts the player's ship at the view's place, at rest, nose on the view's target.
 func place_player(view: StringName) -> void:
-	if not is_open() or not main.player_alive or not VIEWS.has(view):
+	if not is_open() or not services.player_alive or not VIEWS.has(view):
 		return
-	main.world.return_home()  # the scene's place is measured on the home rail (M7-T71)
+	services.world.return_home()  # the scene's place is measured on the home rail (M7-T71)
 	var spec: Dictionary = VIEWS[view]
-	var at: Vector3 = main.world.universe_to_local(centre.plus_local(spec["at"]))
-	var target: Vector3 = main.world.universe_to_local(centre.plus_local(spec["look"]))
-	main.ship.reset_to(Transform3D(Basis.looking_at((target - at).normalized(), Vector3.UP), at))
-	main.ship.linear_velocity = Vector3.ZERO
-	main.ship.angular_velocity = Vector3.ZERO
+	var at: Vector3 = services.world.universe_to_local(centre.plus_local(spec["at"]))
+	var target: Vector3 = services.world.universe_to_local(centre.plus_local(spec["look"]))
+	services.ship.reset_to(Transform3D(Basis.looking_at((target - at).normalized(), Vector3.UP), at))
+	services.ship.linear_velocity = Vector3.ZERO
+	services.ship.angular_velocity = Vector3.ZERO
 
 
 func _build() -> bool:
-	var anchor: UniversePos = main.world.to_universe(main.ship.global_position - main.ship.global_basis.z * 3000.0)
+	var anchor: UniversePos = services.world.to_universe(services.ship.global_position - services.ship.global_basis.z * 3000.0)
 	station = StationStandin.new()
 	station.name = "Station"
 	if not station.build():
@@ -105,10 +105,10 @@ func _build() -> bool:
 		station = null
 		return false
 	centre = anchor
-	main.world.spawn(station, centre, Basis.IDENTITY, main.world)
+	services.world.spawn(station, centre, Basis.IDENTITY, services.world)
 	planet = _make_planet()
-	main.world.spawn(planet, centre.plus_local(PLANET_OFFSET), Basis.IDENTITY, main.world)
-	var standins: StandinDirector = main.bench.standins
+	services.world.spawn(planet, centre.plus_local(PLANET_OFFSET), Basis.IDENTITY, services.world)
+	var standins: StandinDirector = services.bench.standins
 	standins.clear()
 	var faction_of: Array[StringName] = [Factions.EARTH_ALLIANCE, Factions.RAIDERS]
 	var index: int = 0
@@ -129,7 +129,7 @@ func _spawn_fighters() -> void:
 	rng.seed = 27
 	for side: int in SIDES.size():
 		var row: Dictionary = SIDES[side]
-		main.ensure_pool(row["type"], FIGHTERS_PER_SIDE + main.ships.alive(row["type"]).size())
+		services.ensure_pool(row["type"], FIGHTERS_PER_SIDE + services.ships.alive(row["type"]).size())
 		var side_centre: Vector3 = FIGHT_CENTRE + Vector3(0.0, 0.0, -350.0 if side == 0 else 350.0)
 		for i: int in FIGHTERS_PER_SIDE:
 			var offset: Vector3 = side_centre + Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * FIGHT_BALL_M
@@ -140,7 +140,7 @@ func _spawn_fighters() -> void:
 			var facing: Vector3 = (FIGHT_CENTRE - offset).normalized()
 			var prefix: String = ShipPool.ALLY_NAME_PREFIX if row["type"] == ShipPool.ALLY_TYPE else ShipPool.NAME_PREFIX
 			var first: int = ShipPool.ALLY_FIRST_NUMBER if row["type"] == ShipPool.ALLY_TYPE else 1
-			var placed: Combatant = main.ships.acquire(main.ships.next_name(prefix, first), at, Basis.looking_at(facing, Vector3.UP),
+			var placed: Combatant = services.ships.acquire(services.ships.next_name(prefix, first), at, Basis.looking_at(facing, Vector3.UP),
 					Vector3.ZERO, made["brain"] as PilotBrain, row["type"])
 			if placed == null:
 				continue
@@ -173,7 +173,7 @@ func _make_planet() -> MeshInstance3D:
 func _apply_look() -> void:
 	if not is_open():
 		return
-	for cap: CapitalStandin in main.bench.standins.capitals():
+	for cap: CapitalStandin in services.bench.standins.capitals():
 		if is_instance_valid(cap):
 			cap.set_look(CapitalStandin.LOOK_MESH)
 
@@ -186,4 +186,4 @@ func _cmd_station(args: Dictionary) -> ConsoleResult:
 	if not open(view):
 		return ConsoleResult.failure("the babylon5_station asset is not generated (run scripts/gen_assets.sh, then import)")
 	return ConsoleResult.line("station scene: %s view, %d fighters, %d capitals" % [view, fighters.size(),
-			main.bench.standins.capitals().size()])
+			services.bench.standins.capitals().size()])

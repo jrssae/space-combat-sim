@@ -566,10 +566,10 @@ func _build_pause_menu(scenario: Dictionary) -> void:
 # The comms and target menus and the nav autopilot.
 func _build_radial_menus() -> void:
 	comms = CommsMenuDirector.new()
-	comms.main = self
+	comms.services = services
 	add_child(comms)
 	target_menu = TargetMenuDirector.new()
-	target_menu.main = self
+	target_menu.services = services
 	add_child(target_menu)
 	hud.final_input = target_menu.fill_hud_input
 	var nav_goto := NavGoto.new()
@@ -863,18 +863,19 @@ func _setup_perf() -> void:
 	bench = BenchRunner.new()
 	bench.name = "BenchRunner"
 	bench.process_mode = Node.PROCESS_MODE_PAUSABLE
-	bench.main = self
+	bench.services = services
 	bench.probe = perf_probe
 	bench.standins = standins
 	add_child(bench)
 	# M4-T30a: the look sheets' scene.
 	var look_scene := LookScene.new()
 	look_scene.name = "LookScene"
+	look_scene.services = services
 	add_child(look_scene)
 	station_scene = StationScene.new()
 	station_scene.name = "StationScene"
 	station_scene.process_mode = Node.PROCESS_MODE_PAUSABLE
-	station_scene.main = self
+	station_scene.services = services
 	add_child(station_scene)
 
 
@@ -885,7 +886,7 @@ func _setup_encounters(scenario: Dictionary) -> void:
 		path = EncounterDirector.pools_file(StringName(scenario.get("scenario_id", &"")))
 	if path.is_empty():
 		return
-	encounter_director = EncounterDirector.create(self, path)
+	encounter_director = EncounterDirector.create(services, path)
 	if encounter_director != null and encounters:
 		print("[encounters] ", encounter_director.enable())
 

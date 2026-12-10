@@ -70,7 +70,7 @@ const ALLY_AI: Dictionary = {"type": "ai", "profile": "ally_starfury", "orders":
 signal event_started(event: EncounterEvent)
 signal ship_released(combatant: Combatant)
 
-var main: Main = null
+var services: GameServices = null
 ## Ships to build a type when encounters turn on, and the kinds' weights (the pools file).
 var pools: Dictionary[StringName, int] = {}
 var weights: Dictionary = EncounterPlan.DEFAULT_WEIGHTS
@@ -124,17 +124,17 @@ static func pools_file(scenario_id: StringName) -> String:
 	return path if FileAccess.file_exists(path) else ""
 
 
-## A director for `main` from the pools file at `path`, under `main`, off. Null (with a warning) when the file is broken.
-static func create(p_main: Main, path: String) -> EncounterDirector:
+## A director for the scene the services belong to from the pools file at `path`, under its root, off. Null (with a warning) when the file is broken.
+static func create(p_services: GameServices, path: String) -> EncounterDirector:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not (parsed is Dictionary):
 		push_warning("EncounterDirector: %s is not a JSON object; no encounters" % path)
 		return null
 	var director := EncounterDirector.new()
 	director.name = NODE_NAME
-	director.main = p_main
+	director.services = p_services
 	director.pools_path = path
-	director.seed_value = p_main.scenario_seed
+	director.seed_value = p_services.scenario_seed
 	var raw_pools: Variant = (parsed as Dictionary).get("pools", {})
 	if raw_pools is Dictionary:
 		for type: Variant in raw_pools:
@@ -162,17 +162,17 @@ static func create(p_main: Main, path: String) -> EncounterDirector:
 	if raw_carrier is Dictionary:
 		director.carrier_options = raw_carrier
 	director.process_mode = Node.PROCESS_MODE_PAUSABLE
-	p_main.add_child(director)
+	p_services.scene_root.add_child(director)
 	return director
 
 
 func _ready() -> void:
 	jumps = JumpPointPool.new()
 	jumps.name = "EncounterJumpPoints"
-	jumps.world = main.world
-	main.effects.add_child(jumps)
+	jumps.world = services.world
+	services.effects.add_child(jumps)
 	jumps.prepare(JUMP_POINTS)
-	main.director.ship_destroyed.connect(_on_ship_destroyed)
+	services.director.ship_destroyed.connect(_on_ship_destroyed)
 	EncounterConsole.register(self)
 
 
@@ -187,14 +187,14 @@ func enable() -> String:
 		var t0: int = Time.get_ticks_msec()
 		for type: StringName in pools:
 			# The station's raids and wings draw on the same pools: the file's ships come on top of what they reserve.
-			var reserved: int = main.traffic.reserved_count(type) if main.traffic != null and station_run else 0
-			built += main.ensure_pool(type, pools[type] + reserved)
-			main.debris.prepare(type)
+			var reserved: int = services.traffic.reserved_count(type) if services.traffic != null and station_run else 0
+			built += services.ensure_pool(type, pools[type] + reserved)
+			services.debris.prepare(type)
 		# Ships built after load still break up and go back to their pools when destroyed (watching twice is harmless).
-		for pooled: Combatant in main.ships.all_ships():
-			main.director.watch(pooled)
-		CarrierJumps.attach(main.world).prepare(CARRIERS)  # raids behind a carrier (M6-T23; a gate raid with the gate out of reach too)
-		CarrierJumps.attach(main.world).prepare(CARRIERS, CapitalStandin.STRIKE_CARRIER)  # the raiders' own (M12-T19)
+		for pooled: Combatant in services.ships.all_ships():
+			services.director.watch(pooled)
+		CarrierJumps.attach(services.world).prepare(CARRIERS)  # raids behind a carrier (M6-T23; a gate raid with the gate out of reach too)
+		CarrierJumps.attach(services.world).prepare(CARRIERS, CapitalStandin.STRIKE_CARRIER)  # the raiders' own (M12-T19)
 		build_ms = Time.get_ticks_msec() - t0
 		pools_built = true
 	if plan == null:
@@ -332,19 +332,19 @@ func start(e: EncounterEvent) -> bool:
 	var anchor: UniversePos = _anchor_of(e, target)
 	var anchor_velocity: Vector3 = _reference_rest()  # planned velocities are against the player's reference (M6-T08, T09)
 	if e.anchor == EncounterEvent.ANCHOR_TARGET:
-		anchor_velocity = target.ship.linear_velocity if target != null else main.ship.linear_velocity
-	var target_name: String = target.display_name if target != null else main.combatant.display_name
+		anchor_velocity = target.ship.linear_velocity if target != null else services.ship.linear_velocity
+	var target_name: String = target.display_name if target != null else services.combatant.display_name
 	if station != null:
-		anchor = main.world.to_universe(station.global_position)
-		anchor_velocity = main.world.rest_velocity()
+		anchor = services.world.to_universe(station.global_position)
+		anchor_velocity = services.world.rest_velocity()
 		target_name = Station.DISPLAY_NAME
 		var push: Vector3 = e.positions[0].normalized() * STATION_STANDOFF_M
 		for k: int in e.count():
 			e.positions[k] += push
 	var gate: Jumpgate = _gate_for(e)
 	var via: StringName = plan.gate_use(e.index, e.kind) if gate != null else &""
-	if e.jumps and raid_via == VIA_GATE and gate == null and main.gates != null:
-		gate = main.gates.gate()  # every raid through the gate, wherever the player is
+	if e.jumps and raid_via == VIA_GATE and gate == null and services.gates != null:
+		gate = services.gates.gate()  # every raid through the gate, wherever the player is
 	if e.jumps and raid_via == VIA_GATE and gate != null:
 		via = EncounterPlan.GATE_ARRIVE
 	if via != &"":
@@ -355,7 +355,7 @@ func start(e: EncounterEvent) -> bool:
 		else:
 			_place(e, k, types[k], anchor, anchor_velocity, target_name, gate if via == EncounterPlan.GATE_DEPART else null)
 	if station != null:
-		main.traffic.scramble_for_raid()
+		services.traffic.scramble_for_raid()
 	_started(e)
 	return true
 
@@ -372,7 +372,7 @@ func _started(e: EncounterEvent) -> void:
 func check_releases() -> void:
 	checks += 1
 	check_work = 0
-	var player_at: Vector3 = main.ship.global_position
+	var player_at: Vector3 = services.ship.global_position
 	var released: bool = false
 	for i: int in range(_own.size() - 1, -1, -1):
 		check_work += 1
@@ -387,7 +387,7 @@ func check_releases() -> void:
 			_release_at(i)
 			released = true
 	if released:
-		main.audio.reallocate_engines()
+		services.audio.reallocate_engines()
 
 
 ## Returns every encounter ship to its pool now (the console's `clear`). Returns how many.
@@ -399,7 +399,7 @@ func release_all() -> int:
 		else:
 			_own.remove_at(i)
 	if n > 0:
-		main.audio.reallocate_engines()
+		services.audio.reallocate_engines()
 	return n
 
 
@@ -431,7 +431,7 @@ func _available_types(e: EncounterEvent) -> Array[StringName]:
 
 
 func _free_of(type: StringName, taken: Dictionary) -> int:
-	return int(taken[type]) if taken.has(type) else main.ships.free_count(type)
+	return int(taken[type]) if taken.has(type) else services.ships.free_count(type)
 
 
 ## The civilian hulls this scenario's traffic draws from: the catalogue's pool and the `traffic_only` hulls the pools file lists.
@@ -457,7 +457,7 @@ func _free_civilian(wanted: StringName, taken: Dictionary) -> StringName:
 # the station's run (bounded by their pools). Maintainer, 2026-11-21: the schedule stalled behind them.
 func _in_play() -> int:
 	var n: int = in_transit
-	var player_at: Vector3 = main.ship.global_position if main != null and main.ship != null else Vector3.ZERO
+	var player_at: Vector3 = services.ship.global_position if services != null and services.ship != null else Vector3.ZERO
 	for entry: Dictionary in _own:
 		var c: Combatant = entry["combatant"]
 		if not is_instance_valid(c.ship):
@@ -472,16 +472,16 @@ func _in_play() -> int:
 
 
 func _lane() -> StationTraffic:
-	var traffic: StationTraffic = main.traffic
+	var traffic: StationTraffic = services.traffic
 	return traffic if station_run and traffic != null and traffic.lanes_ready() else null
 
 
 # The station a raid drawn for it goes for: only with the station's traffic there (its wings answer) and the player near.
 func _raid_station(e: EncounterEvent) -> Station:
-	if e.kind != &"raid" or not e.at_station or main.traffic == null:
+	if e.kind != &"raid" or not e.at_station or services.traffic == null:
 		return null
-	var s: Station = main.traffic.station()
-	if s == null or s.global_position.distance_to(main.ship.global_position) > STATION_RAID_REACH_M:
+	var s: Station = services.traffic.station()
+	if s == null or s.global_position.distance_to(services.ship.global_position) > STATION_RAID_REACH_M:
 		return null
 	return s
 
@@ -492,7 +492,7 @@ func _raid_station(e: EncounterEvent) -> Station:
 func _raid_target(e: EncounterEvent) -> Combatant:
 	if not e.at_civilian:
 		return null
-	var player_at: Vector3 = main.ship.global_position
+	var player_at: Vector3 = services.ship.global_position
 	var near: Array[Combatant] = []
 	for entry: Dictionary in _own:
 		var c: Combatant = entry["combatant"]
@@ -514,20 +514,20 @@ func _raid_target(e: EncounterEvent) -> Combatant:
 # What "at rest" is where the player is (M6-T09): the player's reference's velocity (a station, a gate, or the circular orbit
 # under a planet), else the World's anchor's.
 func _reference_rest() -> Vector3:
-	var reference: FlightReference = main.flight_reference
+	var reference: FlightReference = services.flight_reference
 	if reference != null and is_instance_valid(reference) and reference.frame.is_set():
 		return reference.frame.rest_velocity
-	return main.world.rest_velocity()
+	return services.world.rest_velocity()
 
 
 func _anchor_of(e: EncounterEvent, target: Combatant) -> UniversePos:
-	var at: Vector3 = _local_position(target) if target != null else main.ship.global_position
-	return main.world.to_universe(at)
+	var at: Vector3 = _local_position(target) if target != null else services.ship.global_position
+	return services.world.to_universe(at)
 
 
 func _place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, anchor_velocity: Vector3,
 		target_name: String, depart_by: Jumpgate = null) -> void:
-	var ships: ShipPool = main.ships
+	var ships: ShipPool = services.ships
 	var ship_name: String = _name_for(e, k, type)
 	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
 	var at: UniversePos = anchor.plus_local(e.positions[k])
@@ -538,7 +538,7 @@ func _place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, an
 	var brain: PilotBrain = made["brain"]
 	var path: BehaviourFollowPath = null
 	if not e.routes[k].is_empty() and brain is AiPilot:
-		var route: Route = depart_by.departure_route(main.world, e.cruise_mps) if depart_by != null else _route(e, k, anchor)
+		var route: Route = depart_by.departure_route(services.world, e.cruise_mps) if depart_by != null else _route(e, k, anchor)
 		path = BehaviourFollowPath.attach(brain as AiPilot, route)
 	var velocity: Vector3 = e.velocities[k] + anchor_velocity
 	var basis: Basis = ScenarioLoader.basis_facing(velocity if velocity.length() > 1.0 else -e.positions[k])
@@ -547,7 +547,7 @@ func _place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, an
 		return
 	if e.jumps and jumps != null:
 		# Raiders cannot open a point: they come in behind their raid's carrier (M6-T23).
-		var carriers: CarrierJumps = CarrierJumps.attach(main.world)
+		var carriers: CarrierJumps = CarrierJumps.attach(services.world)
 		var run: CarrierRun = carriers.run_for(jumps, at, -basis.z, placed.faction, carrier_options) if carriers != null else null
 		if run != null:
 			carriers.bring_through(run, placed.ship, placed.ship.linear_velocity)
@@ -567,7 +567,7 @@ func _arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: S
 	var ship_name: String = _name_for(e, k, type)
 	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
 	var offset := Vector3((float(k) - float(e.count() - 1) * 0.5) * GATE_SPREAD_M, 0.0, 0.0)
-	var made: Dictionary = BrainFactory.from_behaviour(behaviour, main.world.to_universe(gate.global_position),
+	var made: Dictionary = BrainFactory.from_behaviour(behaviour, services.world.to_universe(gate.global_position),
 			hash([seed_value, e.index, k]))
 	if not bool(made["ok"]):
 		push_error("EncounterDirector: %s: %s" % [ship_name, made["error"]])
@@ -584,10 +584,10 @@ func _arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: S
 			route.pace = Route.PACE_NONE
 			route.yield_to_attack = e.kind == &"patrol"
 			route.cruise_mps = e.cruise_mps
-			route.add(main.world.to_universe(xform.origin + gate.arrival_velocity().normalized() * GATE_OUT_M))
+			route.add(services.world.to_universe(xform.origin + gate.arrival_velocity().normalized() * GATE_OUT_M))
 			path = BehaviourFollowPath.attach(brain as AiPilot, route)
-		var placed: Combatant = main.ships.acquire(ship_name, main.world.to_universe(xform.origin), xform.basis,
-				gate.arrival_velocity() + main.world.rest_velocity(), brain, type)
+		var placed: Combatant = services.ships.acquire(ship_name, services.world.to_universe(xform.origin), xform.basis,
+				gate.arrival_velocity() + services.world.rest_velocity(), brain, type)
 		if placed == null:
 			return
 		gate.bring_through(placed.ship)
@@ -598,10 +598,10 @@ func _arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: S
 
 # The scene's gate when this event may use it: a gate table, a gate, and the player within reach of it.
 func _gate_for(_e: EncounterEvent) -> Jumpgate:
-	if gate_shares.is_empty() or main.gates == null:
+	if gate_shares.is_empty() or services.gates == null:
 		return null
-	var gate: Jumpgate = main.gates.gate()
-	if gate == null or gate.global_position.distance_to(main.ship.global_position) > GATE_REACH_M:
+	var gate: Jumpgate = services.gates.gate()
+	if gate == null or gate.global_position.distance_to(services.ship.global_position) > GATE_REACH_M:
 		return null
 	return gate
 
@@ -609,10 +609,10 @@ func _gate_for(_e: EncounterEvent) -> Jumpgate:
 func _name_for(e: EncounterEvent, k: int, type: StringName) -> String:
 	match e.kind:
 		&"raid":
-			return main.ships.next_name()
+			return services.ships.next_name()
 		&"patrol":
-			return main.ships.next_name(PATROL_CALLSIGNS[e.index % PATROL_CALLSIGNS.size()], 1)
-	return main.ships.name_for(type, hash([seed_value, "encounter name", e.index, k]), civilian_callsign(type))
+			return services.ships.next_name(PATROL_CALLSIGNS[e.index % PATROL_CALLSIGNS.size()], 1)
+	return services.ships.name_for(type, hash([seed_value, "encounter name", e.index, k]), civilian_callsign(type))
 
 
 ## The callsign a civilian of `type` with no name list calls in under: its catalogue `callsign` (M10-T61).
@@ -639,7 +639,7 @@ func _release_ship(c: Combatant, brain: PilotBrain) -> void:
 	for i: int in _own.size():
 		if _own[i]["combatant"] == c and _own[i]["brain"] == brain and _still_ours(_own[i]):
 			_release_at(i)
-			main.audio.reallocate_engines()
+			services.audio.reallocate_engines()
 			return
 
 
@@ -669,9 +669,9 @@ func _still_ours(entry: Dictionary) -> bool:
 func _release_at(i: int) -> void:
 	var c: Combatant = _own[i]["combatant"]
 	_own.remove_at(i)
-	if ShipCatalog.is_civilian(main.ships.type_of(c)):
+	if ShipCatalog.is_civilian(services.ships.type_of(c)):
 		c.targetable.broadcast_range_m = 0.0
-	main.ships.release(c)
+	services.ships.release(c)
 	ships_released += 1
 	ship_released.emit(c)
 
@@ -679,7 +679,7 @@ func _release_at(i: int) -> void:
 func _on_ship_destroyed(combatant: Combatant, _info: HitInfo) -> void:
 	for i: int in _own.size():
 		if _own[i]["combatant"] == combatant:
-			if ShipCatalog.is_civilian(main.ships.type_of(combatant)):
+			if ShipCatalog.is_civilian(services.ships.type_of(combatant)):
 				combatant.targetable.broadcast_range_m = 0.0
 			_own.remove_at(i)
 			return
