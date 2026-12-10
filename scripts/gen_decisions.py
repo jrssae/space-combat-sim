@@ -48,7 +48,8 @@ def plain(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("**", "").replace("\\|", "/")).strip(" |")
 
 
-SUPERSEDE = re.compile(r"(?:superseded|withdrawn|replaced by Q)\b[^.;)|]{0,50}", re.I)
+# The note up to the Q it points at (never cut mid-word), or the bare word when it names none.
+SUPERSEDE = re.compile(r"(?:superseded|withdrawn|replaced(?= by))\b(?:[^.;:)|]{0,40}?\bQ\d+[\w.-]*)?", re.I)
 
 
 def cut(text: str, limit: int) -> str:
