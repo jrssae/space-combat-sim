@@ -21,6 +21,7 @@ Read only the topic page that covers the code or design you are changing.
 - [Babylon 5 station](architecture/station.md)
 - [Factions and capital ships](architecture/capital-ships.md)
 - [Platforms](architecture/platforms.md)
+- [Decisions index: every D id and each milestone's Q answers, one line each](architecture/decisions.md)
 
 ## Heading lookup
 

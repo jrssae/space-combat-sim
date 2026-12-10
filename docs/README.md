@@ -8,6 +8,8 @@ grepped, never read whole.
 
 1. `docs/architecture/overview.md` (4.9k): the modules, the autoloads, the scene tree, the tick order, how hosts reach the game,
    where data lives
+2. Look up a decision id a comment cites (`D62`, `D9.5`, `D12.4`): `grep D62 docs/architecture/decisions.md` (one line, with the
+   page that defines it); a milestone's Q answers are under `docs/architecture/decisions/`.
 
 ## Write a mission
 
