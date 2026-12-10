@@ -7,8 +7,27 @@ ship ids live in the generated references, so this page links to them instead of
 - [scenario-schema.md](scenario-schema.md): every key a scenario file may hold, and every word it may name.
 - [../catalogue/ships.md](../catalogue/ships.md): the ship ids, their factions, roles and sizes.
 
-Planned, not there yet: escort and defend-a-point templates under `tests/fixtures/missions/templates/` and
-`src/mission/mission_kit.gd` (M9.5-T08); a `write-mission` skill (M9.5-T09).
+Start from a template (below) and `MissionKit` (`src/mission/mission_kit.gd`). Planned, not there yet: a `write-mission` skill
+(M9.5-T09).
+
+## Start from a template
+
+Two missions under `tests/fixtures/missions/templates/`, each the four files of a mission in one folder, played by the suite
+and never listed under New game:
+
+- `escort/`: Alpha 1 and a wingman see a freighter along its route; a raider wave rides in on a carrier as it passes each of
+  two marks; it ends when the freighter has arrived.
+- `defend_point/`: Alpha 1 takes station at a buoy and keeps a parked tanker alive through two waves, a breather between.
+
+Copy the folder's files to their places: `<id>.json` to `data/scenarios/<id>.json`, `<id>.gd` to `data/missions/<id>.gd`,
+`<id>_dialog.json` to `data/dialog/<id>.json` and `test_<id>.gd` to `tests/integration/test_<id>.gd`. Rename the id in each
+(`scenario_id`, the block's `script` and `dialog` paths, the test's `ID`) and set `title`, `briefing` and `order`. Then change
+what each script's comments marked "Change" point at; the scenario's names, places and pools must agree with them.
+
+`MissionKit` holds what scripts share, static and through `m`: `at(m, point)` (a point from the origin as a place for a
+trigger or `m.gather`), `names("RAIDER", 5, 6)` (RAIDER 5 to RAIDER 10), `line_up(centre, side, spacing_m, count)`,
+`carried(template, carrier_name)` (the spawn entry riding docked on a named carrier) and `spawn_wave(m, template, names,
+centre, side, spacing_m, target)` (each name spawned on the line and sent at `target`). Both shipped missions use it.
 
 ## The files
 
@@ -31,7 +50,7 @@ must reach the debrief in success with no error and no pool run dry. Your own te
 
 ## The loop
 
-1. **Scenario.** Copy the shape of `data/scenarios/civilian_escort.json`. Place the player, the buoys (`props`, type
+1. **Scenario.** Start from a template (above). Place the player, the buoys (`props`, type
    `nav_buoy`), the wing, and size `pools` for every ship the script will ever spawn. Write the `mission` block: `title`,
    `briefing`, `script`, `dialog`, `objectives`, `closing_lines`, `order`. `ScenarioLoader` (`src/game/scenario_loader.gd`)
    refuses a key a block does not list, with the file, the block path and the allowed keys.
@@ -80,8 +99,7 @@ extends MissionScript
 ## Picket duty: Alpha 1 and ALPHA 2 hold NAV ALPHA against one raid.
 
 const RAIDER: Dictionary = {"type": "raider_fighter", "anchor": "origin", "behaviour": {"type": "ai", "profile": "raider"},
-		"arrival": "jump", "via": "carrier", "carrier": {"arrival": "docked", "name": "RAIDER CARRIER"}}
-const NAMES: Array[String] = ["RAIDER 1", "RAIDER 2", "RAIDER 3"]
+		"arrival": "jump", "via": "carrier"}
 const POST: Vector3 = Vector3(0.0, 0.0, -2000.0)
 
 
@@ -94,27 +112,21 @@ func step_brief(m: MissionApi) -> void:
 	m.objective_add(&"raiders")
 	m.objective_add(&"home")
 	m.waypoint("NAV ALPHA")
-	await m.until(TriggerSpec.near_point("player", _at(m, POST), 1000.0))
+	await m.until(TriggerSpec.near_point("player", MissionKit.at(m, POST), 1000.0))
 
 
 func step_raid(m: MissionApi) -> void:
-	for i: int in NAMES.size():
-		var spawn: Dictionary = RAIDER.duplicate(true)
-		spawn["name"] = NAMES[i]
-		spawn["offset"] = [-6000.0 + 150.0 * i, 500.0, -4000.0]
-		m.spawn(spawn)
-		m.send(NAMES[i], "player")  # they ride in docked, so they are in play at once
+	var names: PackedStringArray = MissionKit.names("RAIDER", 1, 3)
+	# docked on the carrier, they are in play at once, so they can be sent
+	MissionKit.spawn_wave(m, MissionKit.carried(RAIDER, "RAIDER CARRIER"), names, Vector3(-6000.0, 500.0, -4000.0),
+			Vector3.RIGHT, 150.0, "player")
 	m.say(&"control_raid")  # not awaited: it plays while they come in
-	await m.until(TriggerSpec.destroyed(NAMES))
+	await m.until(TriggerSpec.destroyed(names))
 
 
 func step_done(m: MissionApi) -> void:
 	await m.say(&"control_success")
 	m.objective_complete(&"raiders")  # the last primary: this ends the mission in success
-
-
-func _at(m: MissionApi, point: Vector3) -> UniversePos:
-	return UniversePos.new(point.x, point.y, point.z, m.world.system_id)
 ```
 
 This scenario needs `"pools": {"raider_fighter": 3, "starfury_ally": 1}` (the carrier is not pooled), a `nav_buoy` prop named `NAV ALPHA`, a wing
@@ -189,9 +201,9 @@ Each rule names the code or test that holds it.
 
 ## The check
 
-`scripts/mission_check.sh <id>` (several ids, or `all`) is the gate: the lint, then the dry run and the skip run of
-`test_every_mission.gd` and your `tests/integration/test_<id>.gd`, each under the read lock, ending in one `PASS` or `FAIL`
-line (logs in `reports/mission_check/`). `--fast` leaves out your test: about 15 s for both shipped missions, whose own tests
+`scripts/mission_check.sh <id>` (several ids, or `all`; a template's id checks the template) is the gate: the lint, then
+the dry run and the skip run of `test_every_mission.gd` and your `tests/integration/test_<id>.gd`, each under the read lock,
+ending in one `PASS` or `FAIL` line (logs in `reports/mission_check/`). `--fast` leaves out your test: about 15 s for both shipped missions, whose own tests
 take some 5 and 7 minutes. The runs wait until the lint passes. The lint (`MissionLint`, `src/mission/mission_lint.gd`)
 prints each problem as `<file>:<line>: <check>: <what is wrong>`: `loads` (the scenario loads; `scenario_id` is the file's
 name), `steps` (the script compiles, a method per step), `dialog` (every `m.say`, `dialog_finished` and closing line is in the

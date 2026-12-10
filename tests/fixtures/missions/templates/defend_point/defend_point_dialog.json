@@ -1,0 +1,16 @@
+{
+	"lines": [
+		{"id": "control_brief", "speaker": "control", "voice": "defend_point_control_brief",
+			"text": "Alpha leader, Control. Raiders are after the tanker DEPOT at NAV ALPHA. Take station there."},
+		{"id": "control_wave_one", "speaker": "control", "voice": "defend_point_control_wave_one",
+			"text": "Jump point opening off NAV ALPHA. A raider carrier, four fighters, going for DEPOT."},
+		{"id": "control_wave_two", "speaker": "control", "voice": "defend_point_control_wave_two",
+			"text": "Second carrier, the other side of the buoy. Six more. Hold on, Alpha."},
+		{"id": "control_success", "speaker": "control", "voice": "defend_point_control_success",
+			"text": "Scope is clean and DEPOT is in one piece. Well flown, Alpha leader."},
+		{"id": "control_depot_lost", "speaker": "control", "voice": "defend_point_control_depot_lost",
+			"text": "We've lost DEPOT. Alpha leader, come home."},
+		{"id": "control_player_down", "speaker": "control", "voice": "defend_point_control_player_down",
+			"text": "Alpha leader is down. DEPOT, Control: cut your lines and run."}
+	]
+}

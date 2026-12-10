@@ -203,3 +203,4 @@ res://tests/unit/test_slow_tests.gd
 res://tests/unit/test_balance_tests.gd
 res://tests/unit/test_quick_suite.gd
 res://tests/unit/test_mission_lint.gd
+res://tests/unit/test_mission_kit.gd

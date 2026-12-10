@@ -1,0 +1,27 @@
+{
+	"scenario_id": "defend_point",
+	"system_id": "gamma_leporis",
+	"anchor": {"place": "leporis_relay", "at": [5500, -1200, -6000]},
+	"epoch": 540148,
+	"player": {"position": [0, 200, 5000], "forward": [0, 0, -1], "velocity": [0, 0, -60]},
+	"props": [
+		{"type": "nav_buoy", "name": "NAV ALPHA", "position": [0, 0, 0]}
+	],
+	"pools": {"raider_fighter": 10, "saturn_4_tanker": 1},
+	"spawns": [
+		{"type": "saturn_4_tanker", "name": "DEPOT", "anchor": "origin", "offset": [0, 0, -400], "forward": [1, 0, 0],
+			"behaviour": {"type": "idle", "hold": true}}
+	],
+	"mission": {
+		"title": "Defend-a-point template",
+		"briefing": "The tanker DEPOT keeps station at NAV ALPHA. Raiders are coming for her. Take station at the buoy and hold it until they are beaten.",
+		"script": "res://tests/fixtures/missions/templates/defend_point/defend_point.gd",
+		"dialog": "res://tests/fixtures/missions/templates/defend_point/defend_point_dialog.json",
+		"order": 100,
+		"closing_lines": {"objective failed: defend": "control_depot_lost", "player destroyed": "control_player_down"},
+		"objectives": [
+			{"id": "defend", "text": "Keep DEPOT safe at NAV ALPHA", "primary": true, "subject": "NAV ALPHA",
+				"fail": {"kind": "destroyed", "name": "DEPOT"}}
+		]
+	}
+}

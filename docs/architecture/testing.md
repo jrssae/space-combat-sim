@@ -57,8 +57,10 @@ under another name.
 `wait_for(what, reached)`, `goto(step)`, `skip_to_end()`, `journal_has(prefix)`, `assert_ended(success, reason)`, `debrief()` and
 `dry_run(id)` (the script alone on a `MissionWorld`, every step skipped). `test_every_mission.gd` (quick tier) checks every mission
 `MissionCatalog` lists both ways: the dry run ends in success with no error, and the skip run in the real Main reaches the debrief in
-success with no pool run dry; a new mission is covered there without a line of its own. `test_civilian_escort.gd` and the tutorial's
-files (through `TutorialSteps`) use it; other scene tests keep their own copies until next touched.
+success with no pool run dry; a new mission is covered there without a line of its own. The mission templates
+(`tests/fixtures/missions/templates/<id>/`, `MissionTestCase.TEMPLATE_DIR`) are checked there too, and their own
+`test_<id>.gd` beside them runs in the standard tier. `test_civilian_escort.gd` and the tutorial's files (through
+`TutorialSteps`) use it; other scene tests keep their own copies until next touched.
 
 CI runs the Python tests in a job of their own (`PYTHON_TESTS=0` on the GUT shards) and both restore
 `assets/generated` from a cache keyed on `hashFiles('tools/procgen/**')`. The smoke blocks of `run_tests.sh` go through

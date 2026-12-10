@@ -1,0 +1,18 @@
+{
+	"lines": [
+		{"id": "control_brief", "speaker": "control", "voice": "escort_control_brief",
+			"text": "Alpha leader, Control. The freighter CALLIOPE is bound for NAV BETA. Stay with her all the way."},
+		{"id": "alpha_2_copy", "speaker": "alpha_2", "voice": "escort_alpha_2_copy",
+			"text": "Copy, Control. Alpha 2 on your wing, leader."},
+		{"id": "control_wave_one", "speaker": "control", "voice": "escort_control_wave_one",
+			"text": "Jump point opening near CALLIOPE. A raider carrier, four fighters."},
+		{"id": "control_wave_two", "speaker": "control", "voice": "escort_control_wave_two",
+			"text": "Second carrier, ahead of her. Six more fighters, Alpha."},
+		{"id": "control_success", "speaker": "control", "voice": "escort_control_success",
+			"text": "CALLIOPE is at NAV BETA and the scope is clean. Well flown, Alpha."},
+		{"id": "control_freighter_lost", "speaker": "control", "voice": "escort_control_freighter_lost",
+			"text": "We've lost CALLIOPE. Alpha wing, come home."},
+		{"id": "alpha_2_leader_down", "speaker": "alpha_2", "voice": "escort_alpha_2_leader_down",
+			"text": "Leader's down! Control, Alpha leader is down!"}
+	]
+}

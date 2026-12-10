@@ -1,7 +1,8 @@
 extends MissionTestCase
-## Every mission `MissionCatalog` lists, played two ways so a new mission is checked without a test of its own: a dry run of its
-## script alone (every step skipped) ends in success with no error, and a skip run in the real Main (`mission goto` its last
-## step, then `mission skip`) ends in success at the debrief with no pool run dry (a spawn past a pool is an error).
+## Every mission `MissionCatalog` lists and every template (`MissionTestCase.TEMPLATE_DIR`), played two ways so a new mission
+## is checked without a test of its own: a dry run of its script alone (every step skipped) ends in success with no error, and
+## a skip run in the real Main (`mission goto` its last step, then `mission skip`) ends in success at the debrief with no pool
+## run dry (a spawn past a pool is an error).
 
 ## A seed no mission test uses, so these runs see a draw the others do not.
 const SEED: int = 4242
@@ -15,7 +16,7 @@ const ONLY_ENV: String = "SCS_MISSIONS"
 
 
 static func _mission_ids() -> Array:
-	return MissionCatalog.entries().map(func(entry: Dictionary) -> StringName: return entry["id"])
+	return MissionCatalog.entries().map(func(entry: Dictionary) -> StringName: return entry["id"]) + template_ids()
 
 
 # The missions the dry and skip runs check: every listed one, or those `ONLY_ENV` names.
@@ -29,6 +30,7 @@ static func _checked_ids() -> Array:
 func test_there_are_missions_to_check() -> void:
 	var ids: Array = _mission_ids()
 	assert_true(ids.has(&"tutorial") and ids.has(&"civilian_escort"), str(ids))
+	assert_true(ids.has(&"escort") and ids.has(&"defend_point"), "the templates: %s" % str(ids))
 
 
 func test_a_dry_run_skips_every_step_to_success(id: StringName = use_parameters(_checked_ids())) -> void:
