@@ -9,7 +9,7 @@ extends Node3D
 ## point and then drawn in onto the pad. The paths are the native kernel's (`ScsDockRows`, `native/src/dock_kernels.rs`); this
 ## node only moves the ships it is told to.
 ##
-## The pads (which ship sits where, and the multimesh) are `CarrierPads`; how a craft is steered home is `CarrierHoming`. This
+## The pads (which ship sits where, and the multimesh) and how a craft is steered home to one are `CarrierPads`. This
 ## node keeps the holds, the launch queue, the kernel's rows and the events.
 ##
 ## While a ship is launched or drawn in it does not collide with the carrier (it passes within centimetres of its pad).
@@ -310,7 +310,7 @@ func _step_rows(delta: float) -> void:
 		velocities.append(ship.linear_velocity)
 		brakes.append((_held[key]["capability"] as ShipCapability).a_main)
 	var out: Array = _rows.step(delta, body.global_position, body.global_basis.orthonormalized(), body.linear_velocity,
-			body.angular_velocity, CarrierHoming.shell_m(body), positions, velocities, brakes)
+			body.angular_velocity, CarrierPads.shell_m(body), positions, velocities, brakes)
 	if out.size() < 6:
 		return
 	var events: PackedInt32Array = out[0]
@@ -322,7 +322,7 @@ func _step_rows(delta: float) -> void:
 		var ship: Ship = entry["ship"]
 		var basis := Basis(out[3][i], out[4][i], out[5][i])
 		if bool(entry["flying"]):
-			CarrierHoming.steer(ship, entry["capability"], CarrierHoming.frame_velocity(ship, body, vel[i]), -basis.z)
+			CarrierPads.steer(ship, entry["capability"], CarrierPads.frame_velocity(ship, body, vel[i]), -basis.z)
 			if events[i] == EVENT_AT_APPROACH:
 				_approach_event(key, entry, body)
 			continue
@@ -341,7 +341,7 @@ func _step_bodies(delta: float) -> void:
 			return
 	var body: RigidBody3D = carrier()
 	if _shell_m < 0.0:
-		_shell_m = CarrierHoming.shell_m(body)  # a search of the hull's children: once
+		_shell_m = CarrierPads.shell_m(body)  # a search of the hull's children: once
 	var out: Array = _rows.step_bodies(delta, body.get_rid(), _shell_m)
 	if out.size() < 4:
 		return
@@ -352,7 +352,7 @@ func _step_bodies(delta: float) -> void:
 		var entry: Dictionary = _held.get(keys[i], {})
 		var ship: Ship = entry.get("ship") as Ship
 		if is_instance_valid(ship):
-			CarrierHoming.steer(ship, entry["capability"], CarrierHoming.frame_velocity(ship, body, vel[i]), noses[i])
+			CarrierPads.steer(ship, entry["capability"], CarrierPads.frame_velocity(ship, body, vel[i]), noses[i])
 	var pairs: PackedInt64Array = out[0]
 	for k: int in range(0, pairs.size(), 2):
 		var key: int = pairs[k]

@@ -30,7 +30,7 @@ extends CapitalBody
 ##   low-attention tier it is a capital row (`CapitalBody`); it opens and holds its own jump point at its anchor when its type
 ##   can (`open_own_point`). Destroyed, the `DestructionDirector` draws its blast and it leaves play (`leave_play`).
 ##
-## The build is `CapitalAssembly`, the core's surface `CapitalSurfaces` (`surfaces`), the drive refit `CapitalDrive` (`drive`).
+## The build is `CapitalAssembly`, the core's surface `CapitalSurfaces`, the drive refit `CapitalPropulsion` (`drive`).
 ## Console: provider and command `capital` (`CapitalConsole`).
 
 ## A hit or a ram landed: the section it landed on ("" when none was found) and the hit.
@@ -84,9 +84,9 @@ var damage: CapitalDamage = null
 ## How it winds down once disabled (M10-T10).
 var hulk_stages: HulkStages = null
 
-## Its sections as the native core's surface, and its drive as refitted (`CapitalSurfaces`, `CapitalDrive`).
+## Its sections as the native core's surface, and its drive as refitted (`CapitalSurfaces`, `CapitalPropulsion`).
 var surfaces: CapitalSurfaces = CapitalSurfaces.new()
-var drive: CapitalDrive = CapitalDrive.new()
+var drive: CapitalPropulsion = CapitalPropulsion.new()
 
 static var _by_body: Dictionary[int, CapitalShip] = {}
 

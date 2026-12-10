@@ -42,14 +42,14 @@ func build_bays(berths: CarrierCradles) -> void:
 			_lift_bay[_bays[bay]["lift"]] = bay
 
 
-# Sends a craft of `type` out of cradle `index`: the hangar takes it from the pool.
+# Sends a craft of `type` out of cradle `index`: the hangar takes it from the pool. A subclass must override it.
 func _send(_type: StringName, _index: int) -> void:
-	pass
+	push_error("HangarBays._send: a subclass (CapitalHangar) must override it to send a craft out")
 
 
-# Back to work, deciding at once: the hangar wakes its tick.
+# Back to work, deciding at once: the hangar wakes its tick. A subclass must override it.
 func _wake() -> void:
-	pass
+	push_error("HangarBays._wake: a subclass (CapitalHangar) must override it to wake its tick")
 
 
 ## The roll-up door of `bay` (null when it has none).

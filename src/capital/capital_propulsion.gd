@@ -1,7 +1,9 @@
 class_name CapitalPropulsion
 extends RefCounted
 ## How a capital hull's drive meets the flight step (M10-T07, Q51). The flight step knows four nozzle groups and the RCS; a
-## capital's hardpoints give only its main `engines[]`. Pure: dictionaries and specs in, a layout and a spec out.
+## capital's hardpoints give only its main `engines[]`. The statics are pure: dictionaries and specs in, a layout and a spec out.
+## An instance is one ship's drive as it is refitted when an engine is lost or the reactor's power changes (`refit`): it keeps the
+## as-built layout and the power the drive last had; everything else arrives per call.
 ##
 ## - **Reaction** (EA, Drazi and other reaction drives): the mains, and stand-in retros at the mains' places pointing the other
 ##   way at the spec's `pod_retro_thrust` a nozzle. A hull with no room for retros has `pod_retro_thrust` 0: it flips and burns
@@ -11,6 +13,11 @@ extends RefCounted
 
 const REACTION: StringName = &"reaction"
 const GRAVITIC: StringName = &"gravitic"
+
+## Every engine's nozzles, as built.
+var full_layout: ThrusterLayout = null
+## The power the drive last had; kept while a disabled hull winds down.
+var drive_power: float = 1.0
 
 
 ## The engines as the flight step's nozzles, about the hardpoints' centre of mass: each engine a main, with a stand-in retro
@@ -92,3 +99,32 @@ static func flight_spec(spec: ShipSpec, mains: int) -> ShipSpec:
 ## How many main nozzles `layout` has.
 static func main_count(layout: ThrusterLayout) -> int:
 	return layout.nozzles_in_group(ThrusterLayout.Group.R_MAIN).size() + layout.nozzles_in_group(ThrusterLayout.Group.L_MAIN).size()
+
+
+## The layout and flight spec for the engines `damage` leaves live: `{layout, flight_spec}`.
+func refit(hardpoints: Dictionary, damage: CapitalDamage, hulk_stages: HulkStages, spec: ShipSpec) -> Dictionary:
+	var live: Dictionary = live_layout(hardpoints, damage.live_engines())
+	var fitted: ThrusterLayout = live["layout"] if (live["layout"] as ThrusterLayout).valid else full_layout
+	var base: ShipSpec = flight_spec(spec, main_count(full_layout))
+	var power: float = _power_for_drive(damage, hulk_stages)
+	var per_nozzle: float = power * float(live["nozzle_scale"])
+	var scaled: ShipSpec = base.duplicate() as ShipSpec
+	scaled.pod_main_thrust = base.pod_main_thrust * per_nozzle
+	scaled.pod_retro_thrust = base.pod_retro_thrust * per_nozzle
+	# A gravitic drive's sideways push is its engines'; a reaction hull's thrusters only need power.
+	var side: float = power * (damage.engine_share() if is_gravitic(spec) else 1.0)
+	scaled.rcs_force_max = base.rcs_force_max * side
+	scaled.rcs_torque_max = base.rcs_torque_max * power
+	return {"layout": fitted, "flight_spec": scaled}
+
+
+# The power the drive flies with: the reactors' while it fights; while a disabled hull winds down, what it had before the loss
+# (its thrust then falls by the stage's share of the command); none once cold or destroyed.
+func _power_for_drive(damage: CapitalDamage, hulk_stages: HulkStages) -> float:
+	if damage.is_destroyed:
+		return 0.0
+	var power: float = damage.power()
+	if not damage.is_disabled and power > 0.0:
+		drive_power = power
+		return power
+	return 0.0 if hulk_stages.is_cold() else drive_power
