@@ -18,6 +18,7 @@ res://tests/unit/test_native_completeness.gd
 res://tests/unit/test_native_required.gd
 res://tests/unit/test_flight_step.gd
 res://tests/unit/test_contact_field.gd
+res://tests/unit/test_contact_field_statics.gd
 res://tests/unit/test_hit_broad_phase.gd
 res://tests/unit/test_pilot_kernels.gd
 res://tests/unit/test_brain_parity.gd
