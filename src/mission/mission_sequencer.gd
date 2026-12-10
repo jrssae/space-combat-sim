@@ -33,6 +33,18 @@ var _api: MissionApi = null
 var _goto: int = -1
 
 
+## "" when `script` can run, else why not: it is missing, a step lacks its method, or it has no steps.
+static func script_problem(script: MissionScript) -> String:
+	if script == null:
+		return "no mission script"
+	var problem: String = script.check_steps()
+	if not problem.is_empty():
+		return problem
+	if script.steps().is_empty():
+		return "the mission script has no steps"
+	return ""
+
+
 ## Starts the first step (it runs until its first wait). The script's steps must have their methods (`check_steps`).
 func start(script: MissionScript, api: MissionApi) -> void:
 	_script = script
@@ -52,6 +64,22 @@ func is_finished() -> bool:
 ## The current step's name (&"" before the first and after the last).
 func step_name() -> StringName:
 	return steps[index] if index >= 0 and index < steps.size() else &""
+
+
+## Whether a step from `from` up to (not including) `to` runs, with no skip under way.
+func runs_between(from: StringName, to: StringName) -> bool:
+	if skipping:
+		return false
+	var first: int = steps.find(from)
+	return index >= first and index < steps.find(to)
+
+
+## Whether the step running comes before `step`, with no skip under way.
+func runs_before(step: StringName) -> bool:
+	if skipping:
+		return false
+	var until: int = steps.find(step)
+	return until > index
 
 
 ## One physics tick: waiting steps look again.

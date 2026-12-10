@@ -2,50 +2,24 @@ class_name MissionApi
 extends RefCounted
 ## Everything a mission script sees (architecture §18 D51), and the mission's bookkeeping behind it: the objectives, the
 ## result rules and the per-tick evaluation. Pure apart from the optional `MissionStage`, which carries world changes into the
-## game; without one (tests) they land in the `MissionWorld` snapshot only.
+## game; without one (tests) they land in the `MissionWorld` snapshot only. A facade: the waits and the comms live in
+## `MissionWaits` (lines, cinematics, control checks, and how a skip treats each), the other world changes in
+## `MissionStageVerbs`, the objective verbs in `MissionObjectives`, the triggers beside the objectives' in `MissionTriggers`.
 ##
 ## Script surface (`m` in `step_<name>(m)`): `docs/missions/api.md`, generated from the doc comments below by
 ## `scripts/gen_mission_api.sh` (`MissionApiDoc` says which methods are verbs). `m.needs_station = false` lets the station fall:
-## by default losing Babylon 5 ends the mission as lost.
-##
-## Lines (D53): `dialog_book` holds the mission's dialog file and `dialog` is the queue the comms panel shows; a line is recorded
-## in the `MissionWorld` as finished when it ends, shown out or cut (an interrupt, a skip, the mission's end). Without a book
-## (a mission with no dialog file) `say` is logged and finished at once; a line the book lacks is an error and also finishes.
-## Ending cuts what is showing; a closing line for the result (`closing_lines`, T10) is then said and runs out its hold while the
-## runner holds the debrief for it, so a mission lost at a stroke (the buoy, the player) still gets its last word.
-##
-## Cinematics (D55): the stage plays a shot on the camera rig, which hides the HUD and zeroes the player's commands; `cinematic`
-## resolves when the shot ends, when the player skips it (A or Start), and at once in a skipped step. Without a stage a shot lasts
-## its length of sim time. A mission that ends during a shot cuts it.
-##
-## Control checks (M8 D80): `check_book` holds the checks (`data/checks/controls.json`) and `checks` runs them on the sample the
-## runner measures each tick (`check_sample`; tests set it). A hint is said as its dialog line when the book has it, without
-## holding the check up; a demo is announced on `demo_requested` for whoever flies the instructor. In a skipped step every check
-## passes at once. A check none of whose actions is bound is left out with a note, so it cannot hold the mission up.
-##
-## Skipping (D51): in a skipped step every wait returns at once; `until` first makes its trigger true (`Trigger.make_true`),
-## `until_objective` completes the objective through its forced success trigger, and the objectives are evaluated right after,
-## so the world ends where the step would have left it. World changes still run. Nothing runs once the mission has ended: a
-## step that waits after `end` never resumes. Scripts wait with `until`, never poll: a skipped step that keeps waiting
-## (`SKIP_SPIN_LIMIT` returns in one skip) is reported and then waits a tick at a time instead of spinning.
-##
-## Runner side: `begin`, `tick` (once per physics tick, after the world moved), `skip`, `goto`, `is_skipping`,
-## `opening_skippable`, `skip_opening`, `player_destroyed`, `release`.
-##
-## The opening (M7-T54): a script that names where its opening ends (`MissionScript.opening_until`) lets the player hold X
-## through it while the controls are held; the hold skips every step before that one, as `goto` does.
+## by default losing Babylon 5 ends the mission as lost. Runner side: `begin`, `tick` (once per physics tick, after the world
+## moved), `skip`, `goto`, `is_skipping`, `opening_skippable`, `skip_opening`, `player_destroyed`, `release`. The opening
+## (M7-T54): a script that names where its opening ends (`MissionScript.opening_until`) lets the player hold X through it while
+## the controls are held; the hold skips every step before that one, as `goto` does.
 
 ## The mission is over: `result` holds how.
 signal ended(result: Dictionary)
 ## The player missed check `check_id` twice: the instructor should fly `demo` (a `Manoeuvres` name).
 signal demo_requested(check_id: StringName, demo: StringName)
 
-## Slack when comparing summed tick times with a wait's end (120 ticks of 1/60 s must reach 2 s).
-const TIME_EPS_S: float = 1e-6
 ## Waits that may return at once in one skip before the step counts as polling (a script that waits in a loop).
-const SKIP_SPIN_LIMIT: int = 1000
-## Ticks a skipped squadron launch may take to hand the player over.
-const SKIP_LAUNCH_TICKS: int = 240
+const SKIP_SPIN_LIMIT: int = MissionWaits.SKIP_SPIN_LIMIT
 
 var world: MissionWorld = null
 var book: ObjectiveBook = null
@@ -54,7 +28,7 @@ var stage: MissionStage = null
 var scenario_id: StringName = &""
 var title: String = ""
 ## Every world change the script made, in order (`spawn RAIDER 1 raider_fighter`, `objective raiders done`...). The console
-## prints it; tests compare a skipped run's with a played one's.
+## prints it; tests compare a skipped run's with a played one's. The helpers append to this array: never reassign it.
 var journal: PackedStringArray = PackedStringArray()
 ## `{success, reason, scenario_id, title, objectives, time_s}` once ended; empty before.
 var result: Dictionary = {}
@@ -102,11 +76,12 @@ var rank: StringName = &""
 var skip_block: Dictionary = {}
 
 var _seq: MissionSequencer = MissionSequencer.new()
-# `when`: {trigger, action}, each dropped once it has run.
-var _reactions: Array[Dictionary] = []
-# The shot `cinematic` is waiting on, or null.
-var _shot: CinematicShot = null
-var _live: Array[Trigger] = []
+var _triggers: MissionTriggers = MissionTriggers.new()
+# `when`: {trigger, action}, each dropped once it has run (the helper's own list).
+var _reactions: Array[Dictionary] = _triggers.reactions
+var _waits: MissionWaits = null
+var _verbs: MissionStageVerbs = null
+var _goals: MissionObjectives = null
 var _started: bool = false
 
 
@@ -115,126 +90,42 @@ func _init(p_world: MissionWorld = null, p_book: ObjectiveBook = null, p_stage: 
 	book = p_book if p_book != null else ObjectiveBook.new()
 	stage = p_stage
 	world.stage = stage
+	_waits = MissionWaits.new(_seq, world, book, journal, dialog, checks, cinematics, _triggers, demo_requested, has_ended, settle)
+	_verbs = MissionStageVerbs.new(world, journal, has_ended)
+	_goals = MissionObjectives.new(book, world, journal, has_ended)
 
 
 # --- awaits ------------------------------------------------------------------------------------------------------------
 
 
-## Shows the comms line `line_id` (D53) and waits until it has finished showing. With `interrupt` it cuts the line showing and
-## takes its place. In a skipped step, or when the book lacks the line, it is logged and not shown.
+## Shows the comms line `line_id` and waits until it has finished showing.
 func say(line_id: StringName, interrupt: bool = false) -> void:
-	if has_ended():
-		return
-	journal.append("say %s" % line_id)
-	if _seq.skipping and not _seq.stopped and _spinning():
-		await _seq.wake
-	var line: DialogBook.Line = dialog_book.line(line_id) if dialog_book != null else null
-	if dialog_book != null and line == null:
-		push_error("Mission: say: no line '%s' in the dialog (%d lines)" % [line_id, dialog_book.line_count()])
-	if line == null or _seq.skipping:
-		print("[mission] %ssay %s" % ["(skipped) " if _seq.skipping else "", line_id])
-		world.finish_line(line_id)
-		return
-	var ticket: int = dialog.say(line, interrupt)
-	_record_finished_lines()
-	while not _seq.stopped and not _seq.skipping and dialog.is_pending(ticket):
-		await _seq.wake
-	if dialog.cancel(ticket):  # skipped or ended while showing: the line is cut, not shown out
-		_record_finished_lines()
-	while _seq.stopped:
-		await _seq.wake  # ended meanwhile: this step goes no further
+	await _waits.say(line_id, interrupt, dialog_book)
 
 
 ## Waits `seconds` of sim time.
 func wait(seconds: float) -> void:
-	var until_s: float = world.time_s + seconds
-	if _seq.skipping and not _seq.stopped and _spinning():
-		await _seq.wake
-	while not _seq.stopped and not _seq.skipping and world.time_s < until_s - TIME_EPS_S:
-		await _seq.wake
-	while _seq.stopped:
-		await _seq.wake  # ended meanwhile: this step goes no further
+	await _waits.wait(seconds)
 
 
-## Waits until `condition` holds: a `Trigger`, or its JSON dictionary (`TriggerSpec`). In a skipped step it is made true.
+## Waits until `condition` holds: a `Trigger`, or its JSON dictionary (`TriggerSpec`).
 func until(condition: Variant) -> void:
-	var trigger: Trigger = _trigger_of(condition)
-	if trigger == null:
-		return
-	trigger.arm(world)
-	_live.append(trigger)
-	if stage != null:
-		stage.refresh(world, trigger.actors())
-	while not _seq.stopped and not trigger.check(world):
-		if _seq.skipping:
-			if _spinning():
-				await _seq.wake
-				continue
-			trigger.make_true(world)
-			print("[mission] skip: forced %s" % trigger.describe())
-			settle()
-			break
-		await _seq.wake
-	_live.erase(trigger)
-	while _seq.stopped:
-		await _seq.wake
+	await _waits.until(condition)
 
 
-## Waits until objective `id` is done or failed. In a skipped step its success trigger is made true and it completes.
+## Waits until objective `id` is done or failed.
 func until_objective(id: StringName) -> void:
-	if not book.has(id):
-		push_error("Mission: until_objective: no objective '%s'" % id)
-		return
-	if book.state_of(id) == ObjectiveBook.HIDDEN:
-		push_warning("Mission: until_objective: '%s' is hidden; it waits until it is shown (objective_add) and finished" % id)
-	while not _seq.stopped and _open(id):
-		if _seq.skipping:
-			if _spinning():
-				await _seq.wake
-				continue
-			book.force_success(id, world)
-			journal.append("objective %s %s" % [id, book.state_of(id)])
-			print("[mission] skip: forced objective %s" % id)
-			settle()
-			break
-		await _seq.wake
-	while _seq.stopped:
-		await _seq.wake
+	await _waits.until_objective(id)
 
 
 ## Waits until the player performs `action` (a `PlayerActions.NAMES` word).
 func player_did(action: StringName) -> void:
-	if not PlayerActions.NAMES.has(action):
-		push_error("Mission: player_did: unknown action '%s'" % action)
-		return
-	await until(TriggerSpec.input_performed(action))
+	await _waits.player_did(action)
 
 
-## Plays the scenario's shot `shot_id` and waits until it ends or the player skips it. In a skipped step it is logged, not shown.
+## Plays the scenario's shot `shot_id` and waits until it ends or the player skips it.
 func cinematic(shot_id: StringName) -> void:
-	if has_ended():
-		return
-	journal.append("cinematic %s" % shot_id)
-	var shot: CinematicShot = cinematics.get(shot_id)
-	if shot == null:
-		push_error("Mission: cinematic: no shot '%s' in the scenario's cinematics" % shot_id)
-		return
-	if _seq.skipping and not _seq.stopped and _spinning():
-		await _seq.wake
-	if _seq.skipping:
-		print("[mission] (skipped) cinematic %s" % shot_id)
-		return
-	if stage == null:
-		await wait(shot.duration_s)
-		return
-	_shot = shot
-	stage.play_cinematic(shot)
-	while not _seq.stopped and not _seq.skipping and stage.cinematic_playing(shot):
-		await _seq.wake
-	stage.stop_cinematic(shot)  # a skip cuts it
-	_shot = null
-	while _seq.stopped:
-		await _seq.wake
+	await _waits.cinematic(shot_id)
 
 
 ## Runs control check `check_id` and waits until the player has passed it.
@@ -242,154 +133,53 @@ func check(check_id: StringName) -> void:
 	await run_checks([check_id])
 
 
-## Runs the control checks `ids` in order and waits until the last has passed. In a skipped step they pass at once.
+## Runs the control checks `ids` in order and waits until the last has passed.
 func run_checks(ids: Array) -> void:
-	if has_ended():
-		return
-	var list: Array[ControlCheck] = []
-	for raw: Variant in ids:
-		var made: ControlCheck = check_book.make(StringName(str(raw))) if check_book != null else null
-		if made == null:
-			push_error("Mission: run_checks: no control check '%s'" % raw)
-		elif not ControlHintText.is_bound(made):
-			journal.append("check %s left out: not bound" % made.id)
-			print("[mission] check %s left out: none of its actions is bound" % made.id)
-		else:
-			list.append(made)
-	if _seq.skipping and not _seq.stopped and _spinning():
-		await _seq.wake
-	checks.start(list)
-	while not _seq.stopped and not _seq.skipping and checks.is_active():
-		await _seq.wake
-	if not _seq.stopped and checks.is_active():  # skipped: the step ends where the player would have left it
-		checks.pass_all()
-		_serve_checks()
-	while _seq.stopped:
-		await _seq.wake
+	await _waits.run_checks(ids, check_book, dialog_book)
 
 
 # --- world changes -----------------------------------------------------------------------------------------------------
 
 
 ## Takes a ship from its pool: a scenario spawn plus `arrival`, `via`, `carrier` and `invulnerable`
-## (keys: `docs/missions/scenario-schema.md`). Returns the ship, or null (with an error when the pool is spent); a
-## gate arrival returns null with no error, as the ship comes through once the vortex has opened.
+## (keys: `docs/missions/scenario-schema.md`).
 func spawn(entry: Dictionary) -> Combatant:
-	if has_ended():
-		return null
-	var parsed: Variant = ScenarioLoader.parse_spawn(entry, "spawn", world.system_id)
-	if parsed is String:
-		push_error("Mission: %s" % parsed)
-		return null
-	var spawn_entry: Dictionary = parsed
-	var arrival: Variant = entry.get("arrival", "none")
-	if not (arrival is String) or not MissionStage.ARRIVALS.has(StringName(arrival as String)):
-		push_error("Mission: spawn.arrival must be one of %s, got %s" % [MissionStage.ARRIVALS, JSON.stringify(arrival)])
-		return null
-	spawn_entry["arrival"] = StringName(arrival as String)
-	var via: Variant = entry.get("via", "")
-	if not (via is String) or not MissionStage.VIAS.has(StringName(via as String)):
-		push_error("Mission: spawn.via must be \"gate\" or \"carrier\", got %s" % JSON.stringify(via))
-		return null
-	spawn_entry["via"] = StringName(via as String)
-	if spawn_entry["via"] == MissionStage.VIA_GATE:
-		spawn_entry["arrival"] = &"gate"
-	var carrier_why: String = CarrierTactics.problem(entry.get("carrier", {}), "spawn.carrier")
-	if not carrier_why.is_empty():
-		push_error("Mission: %s" % carrier_why)
-		return null
-	spawn_entry["carrier"] = entry.get("carrier", {})
-	var invulnerable: Variant = entry.get("invulnerable", false)
-	spawn_entry["invulnerable"] = invulnerable is bool and invulnerable as bool
-	var placed: Combatant = null
-	var ship_name: String = String(spawn_entry["name"])
-	if stage != null and spawn_entry["arrival"] == &"gate":
-		ship_name = stage.spawn_through_gate(spawn_entry)
-		if ship_name.is_empty():
-			return null  # the stage said why
-		journal.append("spawn %s %s through the gate" % [ship_name, spawn_entry["type"]])
-		return null  # in play once the vortex has opened; known by its name from then on
-	if stage != null:
-		placed = stage.spawn(spawn_entry)
-		if placed == null:
-			return null  # the stage said why
-		ship_name = placed.display_name
-		stage.refresh(world, PackedStringArray([ship_name]))  # seen in play from now, even if lost before the next tick
-	else:
-		if ship_name.is_empty():
-			push_error("Mission: spawn needs a name without a stage")
-			return null
-		world.set_actor(ship_name, _anchor(spawn_entry).plus_local(spawn_entry["offset"]))
-	journal.append("spawn %s %s" % [ship_name, spawn_entry["type"]])
-	return placed
+	return _verbs.spawn(entry)
 
 
-## Sends the AI ship `ship_name` out through the scene's jumpgate (M6-T14): the orange vortex opens as it nears and it leaves play
-## once through. False when it cannot go.
+## Sends the AI ship `ship_name` out through the scene's jumpgate: the orange vortex opens as it nears and it leaves play
+## once through.
 func depart(ship_name: String) -> bool:
-	if has_ended():
-		return false
-	if stage != null and not stage.depart(ship_name):
-		return false
-	journal.append("depart %s through the gate" % ship_name)
-	return true
+	return _verbs.depart(ship_name)
 
 
-## Sends `ship_name`'s pilot at `target_name` (D39's objective: it flies there from any broadcast range and attacks).
+## Sends `ship_name`'s pilot at `target_name`.
 func send(ship_name: String, target_name: String) -> bool:
-	if has_ended():
-		return false
-	if stage != null and not stage.send(ship_name, target_name):
-		return false
-	journal.append("send %s -> %s" % [ship_name, target_name])
-	return true
+	return _verbs.send(ship_name, target_name)
 
 
-## Sends the AI craft `craft_name` to dock at the ship `ship_name` (M10-T53: a liner's docking collars; "" the nearest ship
-## that has them), at collar `port_name` ("" its nearest free one). The ship must hold station. False when it cannot.
+## Sends the AI craft `craft_name` to dock at the ship `ship_name`, at collar `port_name` ("" its nearest free one).
 func dock_at(craft_name: String, ship_name: String = "", port_name: String = "") -> bool:
-	if has_ended():
-		return false
-	if stage != null and not stage.dock_at(craft_name, ship_name, port_name):
-		return false
-	journal.append("dock %s at %s" % [craft_name, ship_name if not ship_name.is_empty() else "the nearest ship"])
-	return true
+	return _verbs.dock_at(craft_name, ship_name, port_name)
 
 
-## Sends the craft `craft_name`, mated on a ship's collar, on its way again (M10-T53). False when it is not docked.
+## Sends the craft `craft_name`, mated on a ship's collar, on its way again.
 func undock(craft_name: String) -> bool:
-	if has_ended():
-		return false
-	if stage != null and not stage.undock(craft_name):
-		return false
-	journal.append("undock %s" % craft_name)
-	return true
+	return _verbs.undock(craft_name)
 
 
 ## Ships that matter only while this step plays (a wave): a skip releases them at once, so it leaves no wave behind.
 func transient(names: PackedStringArray) -> void:
-	if has_ended() or not _seq.skipping:
-		return
-	var gone: TriggerDestroyed = TriggerSpec.destroyed(names)
-	if stage != null:
-		stage.refresh(world, names)
-	gone.make_true(world)
-	journal.append("transient %s" % ", ".join(names))
-	settle()
+	if _verbs.transient(names, _seq.skipping):
+		settle()
 
 
 ## Shows objective `id`: a declared one, or a new one when `text` is given.
 func objective_add(id: StringName, text: String = "", primary: bool = true) -> bool:
-	if has_ended():
+	if not _goals.add(id, text, primary):
 		return false
-	if not book.has(id) and (text.is_empty() or not book.add(id, text, primary)):
-		push_error("Mission: objective_add: no objective '%s' declared (give a text to add one)" % id)
-		return false
-	if not book.activate(id, world):
-		push_error("Mission: objective_add: %s" % book.error)
-		return false
-	journal.append("objective_add %s" % id)
-	_refresh_objective(id)
+	if stage != null:
+		stage.refresh(world, watched())  # the snapshot learns about its actors as soon as it shows, not a tick later
 	return true
 
 
@@ -403,24 +193,14 @@ func objective_fail(id: StringName) -> bool:
 	return _finish_objective(id, false)
 
 
-## Sends the AI ship `ship_name` on along the scenario's route `route_name` (M8-T26, `MissionStage.fly_route`).
+## Sends the AI ship `ship_name` on along the scenario's route `route_name`.
 func fly_route(ship_name: String, route_name: String) -> bool:
-	if has_ended():
-		return false
-	if stage != null and not stage.fly_route(ship_name, route_name):
-		return false
-	journal.append("fly_route %s %s" % [ship_name, route_name])
-	return true
+	return _verbs.fly_route(ship_name, route_name)
 
 
 ## From now on the AI ship `ship_name` returns to its route's end whenever something takes it away after it has flown it.
 func hold_route_end(ship_name: String) -> bool:
-	if has_ended():
-		return false
-	if stage != null and not stage.hold_route_end(ship_name):
-		return false
-	journal.append("hold_route_end %s" % ship_name)
-	return true
+	return _verbs.hold_route_end(ship_name)
 
 
 ## Marks an actor with the HUD's waypoint (its name), or clears it (null or "").
@@ -432,94 +212,33 @@ func waypoint(target: Variant) -> void:
 	journal.append("waypoint %s" % (waypoint_name if not waypoint_name.is_empty() else "none"))
 
 
-## Launches the player from wing `wing`'s Cobra bay door `door` (M7-T08, D76) and waits for the hand-off: its door opens, it drops
-## from its rack with the launch camera's shots and is let go with the drum's surface velocity; its wingmen take the arm's other
-## racks. In a skipped step the player's part jumps to the hand-off (the wingmen go on with theirs) and it returns at once.
+## Launches the player from wing `wing`'s Cobra bay door `door` and waits for the hand-off: its door opens, it drops from its
+## rack with the launch camera's shots and is let go with the drum's surface velocity; its wingmen take the arm's other racks.
 func launch_from(wing: String, door: int) -> void:
-	if has_ended():
-		return
-	journal.append("launch_from %s %d" % [wing, door])
-	if stage == null:
-		return
-	var why: String = stage.launch_from(wing, door)
-	if not why.is_empty():
-		push_error("Mission: launch_from: %s" % why)
-		return
-	if _seq.skipping:
-		stage.skip_launch()
-		return
-	while not _seq.stopped and not _seq.skipping and stage.launching():
-		await _seq.wake
-	if _seq.skipping:
-		stage.skip_launch()
-	while _seq.stopped:
-		await _seq.wake
+	await _waits.launch_from(wing, door)
 
 
-## Plays the squadron-launch cinematic (M8-T03, D81) and waits for the player's hand-off: the squadron's flights launch from
-## wing `wing`'s arm (empty: the player's wing, else alpha), flip and form up filmed from outside, then the player launches alone
-## from door `door` (0: the data's). In a skipped step it lands in the end state at once and returns.
+## Plays the squadron-launch cinematic and waits for the player's hand-off: the squadron's flights launch from wing `wing`'s
+## arm (empty: the player's wing, else alpha), flip and form up filmed from outside, then the player launches alone from door
+## `door` (0: the data's).
 func launch_squadron(wing: String = "", door: int = 0, flights: int = 0) -> void:
-	if has_ended():
-		return
-	journal.append("launch_squadron %s %d" % [wing, door])
-	if stage == null:
-		return
-	var why: String = stage.launch_squadron(wing, door, flights)
-	if not why.is_empty():
-		push_error("Mission: launch_squadron: %s" % why)
-		return
-	while not _seq.stopped and not _seq.skipping and stage.launching():
-		await _seq.wake
-	await _skip_launch()
-	while _seq.stopped:
-		await _seq.wake
+	await _waits.launch_squadron(wing, door, flights)
 
 
-# A skipped squadron launch is over before its step goes on: a later step may place the player, and a launch still holding the
-# ship would take it back to the station (M8-T05: a restart from the raid's checkpoint). It takes the launch's few ticks.
-func _skip_launch() -> void:
-	var ticks: int = 0
-	while _seq.skipping and not _seq.stopped and stage != null and stage.launching() and ticks < SKIP_LAUNCH_TICKS:
-		stage.skip_launch()
-		ticks += 1
-		await _seq.wake
-
-
-## Plays the station tour's stop `stop` on the cinematic camera (M7-T12; "" for the whole tour) and waits until it ends or the
-## player skips it. In a skipped step it is logged, not shown.
+## Plays the station tour's stop `stop` on the cinematic camera and waits until it ends or the player skips it.
 func tour(stop: String = "", captions: bool = true) -> void:
-	if has_ended():
-		return
-	journal.append("tour %s" % stop)
-	if stage == null or _seq.skipping:
-		return
-	var why: String = stage.tour(stop, captions)
-	if not why.is_empty():
-		push_error("Mission: tour: %s" % why)
-		return
-	while not _seq.stopped and not _seq.skipping and stage.touring():
-		await _seq.wake
-	stage.stop_tour()
-	while _seq.stopped:
-		await _seq.wake
+	await _waits.tour(stop, captions)
 
 
 ## Puts the ship `ship_name` at `at` (metres from the scenario's origin), nose along `facing`, at rest: a cut between scenes,
-## made as a cinematic ends or with the controls held. Played or skipped, the ship ends there.
+## made as a cinematic ends or with the controls held.
 func put(ship_name: String, at: Vector3, facing: Vector3 = Vector3.FORWARD) -> void:
-	journal.append("put %s at %s" % [ship_name, at])
-	_report("put", stage.put(ship_name, UniversePos.new(at.x, at.y, at.z, world.system_id), facing) if stage != null else "")
+	_verbs.put(ship_name, at, facing)
 
 
-## Takes the ships `names` out of play with no explosion and no kill credit (drones recalled when a drill is over). Do it
-## where the player is not looking: they vanish.
+## Takes the ships `names` out of play with no explosion and no kill credit (drones recalled when a drill is over).
 func dismiss(names: Array) -> void:
-	journal.append("dismiss %s" % ", ".join(PackedStringArray(names)))
-	if stage != null:
-		stage.refresh(world, PackedStringArray(names))
-	for ship_name: Variant in names:
-		world.release(String(ship_name))
+	_verbs.dismiss(names)
 
 
 ## The name of the player's selected target ("" for none, or without a stage).
@@ -527,49 +246,40 @@ func player_target() -> String:
 	return stage.player_target() if stage != null else ""
 
 
-## Starts or stops the station's run of civilians between the jumpgate and the bays (M7-T56).
+## Starts or stops the station's run of civilians between the jumpgate and the bays.
 func traffic(on: bool) -> void:
-	journal.append("traffic %s" % ("on" if on else "off"))
-	_report("traffic", stage.traffic(on) if stage != null else "")
+	_verbs.traffic(on)
 
 
-## Launches `count` more Starfuries of the station's wing `wing` (the places not flown, at most). False when the arm cannot
-## launch now (another launch of the wing is still running): the caller may ask again later.
+## Launches `count` more Starfuries of the station's wing `wing` (the places not flown, at most).
 func scramble(wing: String, count: int = 12) -> bool:
-	var why: String = stage.scramble(wing, count) if stage != null else ""
-	journal.append("scramble %s %d%s" % [wing, count, "" if why.is_empty() else " refused: %s" % why])
-	return why.is_empty()
+	return _verbs.scramble(wing, count)
 
 
 ## Sends the AI ship `ship_name` along `points` (Vector3, metres from the scenario's origin) at `cruise_mps`; `paced`, it waits
 ## for the player as an instructor does.
 func fly(ship_name: String, points: Array, cruise_mps: float, paced: bool = false) -> void:
-	journal.append("fly %s %d points" % [ship_name, points.size()])
-	_report("fly", stage.fly(ship_name, points, cruise_mps, paced) if stage != null else "")
+	_verbs.fly(ship_name, points, cruise_mps, paced)
 
 
 ## The AI ship `ship_name` flies the demo `demo_name` (`Manoeuvres.NAMES`) where it is.
 func demo(ship_name: String, demo_name: StringName) -> void:
-	journal.append("demo %s %s" % [ship_name, demo_name])
-	_report("demo", stage.fly(ship_name, [], Route.DEFAULT_CRUISE_MPS, false, demo_name) if stage != null else "")
+	_verbs.demo(ship_name, demo_name)
 
 
-## Gives the AI ship `ship_name` a pilot of `profile` (`AiProfile.PATHS`); "" gives it back the pilot it had (M8-T33).
+## Gives the AI ship `ship_name` a pilot of `profile` (`AiProfile.PATHS`); "" gives it back the pilot it had.
 func pilot(ship_name: String, profile: String = "") -> void:
-	journal.append("pilot %s %s" % [ship_name, profile if not profile.is_empty() else "own"])
-	_report("pilot", stage.pilot(ship_name, profile) if stage != null else "")
+	_verbs.pilot(ship_name, profile)
 
 
-## Puts the AI ship `ship_name` in the player's flight, where it takes the player's wing orders (M8-T33).
+## Puts the AI ship `ship_name` in the player's flight, where it takes the player's wing orders.
 func join_flight(ship_name: String) -> void:
-	journal.append("join_flight %s" % ship_name)
-	_report("join_flight", stage.join_flight(ship_name, true) if stage != null else "")
+	_verbs.join_flight(ship_name)
 
 
 ## Takes the AI ship `ship_name` out of the player's flight: its slot is free and it flies for itself again.
 func leave_flight(ship_name: String) -> void:
-	journal.append("leave_flight %s" % ship_name)
-	_report("leave_flight", stage.join_flight(ship_name, false) if stage != null else "")
+	_verbs.leave_flight(ship_name)
 
 
 ## Control's docking offer (M8-T06) is this mission's to say (`TriggerSpec.fact(&"dock_offers")`): the HUD's own line stays off.
@@ -584,15 +294,9 @@ func gate_point(ahead_m: float) -> UniversePos:
 
 
 ## Where a step that was flown leaves these ships together (the player and its flight at the jumpgate): in a skipped step
-## they are put at `at`, `spacing_m` apart, their velocity kept. Played, it does nothing: they flew there.
+## they are put at `at`, `spacing_m` apart, their velocity kept.
 func gather(names: Array, at: UniversePos, spacing_m: float = 150.0) -> void:
-	if at == null or not _seq.skipping or has_ended():
-		return
-	journal.append("gather %d at %s" % [names.size(), at])
-	if stage != null:
-		stage.refresh(world, PackedStringArray(names))  # only a ship the snapshot knows alive is moved
-	for i: int in names.size():
-		world.place(String(names[i]), at.plus_local(Vector3(spacing_m * i, 0.0, 0.0)))
+	_verbs.gather(names, at, spacing_m, _seq.skipping)
 
 
 ## A number the game counts about the run (`MissionFacts.NAMES`), as of the last tick.
@@ -603,11 +307,7 @@ func fact(fact_name: StringName) -> float:
 ## Runs `action` once, at the first tick `condition` holds (a `Trigger` or its dictionary), while the steps go on: for what may
 ## happen at any time (a docking offer, the first shot of a raid). It does not hold a step up and a skip does not force it.
 func when(condition: Variant, action: Callable) -> void:
-	var trigger: Trigger = _trigger_of(condition)
-	if trigger == null or has_ended():
-		return
-	trigger.arm(world)
-	_reactions.append({"trigger": trigger, "action": action})
+	_triggers.when(condition, action, world, has_ended)
 
 
 ## Keeps one of the script's own facts (a course time, a rating): `noted` reads it back, and a checkpoint restart keeps it.
@@ -641,10 +341,7 @@ func award_rank(p_rank: StringName) -> void:
 
 ## Whether the pause menu may offer the script's skip now: one of the block's steps is running.
 func skip_offered() -> bool:
-	if skip_block.is_empty() or not is_running() or _seq.skipping:
-		return false
-	var from: int = _seq.steps.find(skip_block["from"])
-	return _seq.index >= from and _seq.index < _seq.steps.find(skip_block["to"])
+	return not skip_block.is_empty() and is_running() and _seq.runs_between(skip_block["from"], skip_block["to"])
 
 
 ## Takes the pause menu's skip: straight to the step after the block. Returns "" or why not.
@@ -655,32 +352,16 @@ func take_skip() -> String:
 	return goto(skip_block["to"])
 
 
-## Sends `count` raiders at the station (M7-T10): they come out of the scene's jumpgate when it has one and go for the grid's
-## mounts and whoever fires at them; `scramble` launches the station's wings named in `data/station/traffic.json` against them.
+## Sends `count` raiders at the station: they come out of the scene's jumpgate when it has one and go for the grid's mounts
+## and whoever fires at them; `scramble` launches the station's wings named in `data/station/traffic.json` against them.
 func raid_station(count: int, scramble: bool = true) -> void:
-	if has_ended():
-		return
-	journal.append("raid_station %d" % count)
-	if stage == null:
-		return
-	var why: String = stage.raid_station(count, scramble)
-	if not why.is_empty():
-		push_error("Mission: raid_station: %s" % why)
+	_verbs.raid_station(count, scramble)
 
 
-## Lays a minefield (M10-T15, Q20): `entry` is a `MineFieldPlan` entry (`faction`, `kind`, `pattern` and its numbers, `seed`) plus
-## `anchor` ("origin", the scenario's, or "player", where the player is now) and `at` ([x, y, z] metres from the anchor, default
-## 0). Its mines never hurt `faction`'s side and its friends. Returns whether it was laid.
+## Lays a minefield: `entry` is a `MineFieldPlan` entry (`faction`, `kind`, `pattern` and its numbers, `seed`) plus `anchor`
+## ("origin", the scenario's, or "player", where the player is now) and `at` ([x, y, z] metres from the anchor, default 0).
 func lay_minefield(entry: Dictionary) -> bool:
-	if has_ended():
-		return false
-	journal.append("lay_minefield %s" % entry.get("id", entry.get("pattern", "")))
-	if stage == null:
-		return true  # a pure script run: the field is only noted
-	var why: String = stage.lay_minefield(entry)
-	if not why.is_empty():
-		push_error("Mission: lay_minefield: %s" % why)
-	return why.is_empty()
+	return _verbs.lay_minefield(entry)
 
 
 ## Puts `ship_name`'s name and hull on the HUD as a bar while the mission runs (the ship being escorted).
@@ -715,40 +396,24 @@ func end(success: bool, reason: String = "") -> void:
 	result = {"success": success, "reason": reason, "scenario_id": scenario_id, "title": title,
 			"objectives": book.snapshot(), "time_s": world.time_s, "debrief_lines": debrief_lines.duplicate(),
 			"checkpoint": checkpoint_data.duplicate(true), "rank": rank if success else &"", "notes": notes.duplicate(true)}
-	_reactions.clear()
+	_triggers.clear()
 	_seq.stop()
-	_live.clear()
 	checks.stop()
-	dialog.clear()  # nothing keeps talking over the debrief but the closing line
-	if _shot != null and stage != null:
-		stage.stop_cinematic(_shot)  # the result shows on the HUD, not under a shot
-	_shot = null
-	_record_finished_lines()
+	_waits.cut_comms()
 	journal.append("end %s%s" % ["success" if success else "failure", ": " + reason if not reason.is_empty() else ""])
 	print("[mission] ended: %s" % GameFlow.describe_result(result))
-	_say_closing_line()
+	_waits.say_closing_line(closing_lines, result, dialog_book)
 	ended.emit(result)
 
 
-## The closing line for `result` in `lines`: its reason's, else its outcome's ("success" or "failure"), else none. Pure.
+## The closing line for `result` in `lines`: its reason's, else its outcome's ("success" or "failure"), else none.
 static func closing_line_for(lines: Dictionary, result: Dictionary) -> StringName:
-	var reason: String = str(result.get("reason", ""))
-	if lines.has(reason):
-		return StringName(lines[reason])
-	var outcome: String = "success" if bool(result.get("success", false)) else "failure"
-	return StringName(lines.get(outcome, &""))
+	return MissionWaits.closing_line_for(lines, result)
 
 
 ## Reads the scenario's `cinematics` (shot id -> shot). Returns "" or why a shot is not one.
 func load_cinematics(raw: Dictionary) -> String:
-	cinematics.clear()
-	for shot_id: Variant in raw:
-		var made: Dictionary = CinematicShot.from_dict(StringName(str(shot_id)), raw[shot_id])
-		if not bool(made["ok"]):
-			cinematics.clear()
-			return String(made["error"])
-		cinematics[StringName(str(shot_id))] = made["shot"]
-	return ""
+	return _waits.load_cinematics(raw)
 
 
 # --- reads -------------------------------------------------------------------------------------------------------------
@@ -781,13 +446,9 @@ func filled(text: String) -> String:
 
 ## Starts the script's first step. Returns "" or why it cannot run.
 func begin(script: MissionScript) -> String:
-	if script == null:
-		return "no mission script"
-	var problem: String = script.check_steps()
+	var problem: String = MissionSequencer.script_problem(script)
 	if not problem.is_empty():
 		return problem
-	if script.steps().is_empty():
-		return "the mission script has no steps"
 	_started = true
 	opening_until = script.opening_until()
 	skip_block = script.skip_block()
@@ -799,23 +460,19 @@ func begin(script: MissionScript) -> String:
 ## waiting step looks at its trigger.
 func tick(delta: float, actions: Dictionary) -> void:
 	if _started and has_ended():
-		dialog.tick(delta)  # the closing line runs out
-		_record_finished_lines()
+		_waits.tick_lines(delta)  # the closing line runs out
 		return
 	if not _started:
 		return
 	world.work = 0
 	world.time_s += delta
 	world.set_actions(actions)
-	dialog.tick(delta)
-	_record_finished_lines()
+	_waits.tick_lines(delta)
 	settle()
-	if not has_ended() and checks.is_active():
-		checks.tick(delta, check_sample)
-		_serve_checks()
+	_waits.tick_checks(delta, check_sample, dialog_book)
 	if not has_ended():
 		_seq.tick()
-	_react()
+	_triggers.react(world, has_ended)
 	tick_work = world.work
 
 
@@ -823,9 +480,7 @@ func tick(delta: float, actions: Dictionary) -> void:
 func settle() -> void:
 	if stage != null:
 		stage.refresh(world, watched())
-	for id: StringName in book.evaluate(world):
-		journal.append("objective %s %s" % [id, book.state_of(id)])
-		print("[mission] objective %s %s" % [id, book.state_of(id)])
+	_goals.evaluate()
 	_check_result()
 
 
@@ -850,10 +505,7 @@ func goto(step: StringName) -> String:
 
 ## The player may skip the opening now: it runs, with the controls held, before the step it ends at, and no skip is under way.
 func opening_skippable() -> bool:
-	if opening_until == &"" or not controls_locked or not is_running() or _seq.skipping:
-		return false
-	var until: int = _seq.steps.find(opening_until)
-	return until > _seq.index
+	return opening_until != &"" and controls_locked and is_running() and _seq.runs_before(opening_until)
 
 
 ## Skips the rest of the opening (the player's hold of X). Returns "" or why not.
@@ -879,9 +531,8 @@ func station_destroyed() -> void:
 ## Drops the waiting step and the links back to the game (the runner leaves the tree).
 func release() -> void:
 	_seq.release()
-	_live.clear()
 	# A script's own listeners and `when` actions hold this API (a lambda that captures `m`): let go, or it is never freed.
-	_reactions.clear()
+	_triggers.clear()
 	for connection: Dictionary in demo_requested.get_connections():
 		demo_requested.disconnect(connection["callable"] as Callable)
 	world.stage = null
@@ -910,132 +561,22 @@ func steps() -> Array[StringName]:
 
 ## Triggers evaluated each tick: the one the step awaits and those of the active objectives.
 func live_trigger_count() -> int:
-	return _live.size() + book.live_triggers().size()
+	return _triggers.live.size() + book.live_triggers().size()
 
 
 ## The actor names the live triggers read (lower case, once each), plus the waypoint's.
 func watched() -> PackedStringArray:
-	var seen: Dictionary = {}
-	var out := PackedStringArray()
-	var triggers: Array[Trigger] = book.live_triggers()
-	triggers.append_array(_live)
-	for reaction: Dictionary in _reactions:
-		triggers.append(reaction["trigger"])
-	for trigger: Trigger in triggers:
-		for actor: String in trigger.actors():
-			var k: String = MissionWorld.key(actor)
-			if not seen.has(k):
-				seen[k] = true
-				out.append(k)
-	if not waypoint_name.is_empty() and not seen.has(MissionWorld.key(waypoint_name)):
-		out.append(MissionWorld.key(waypoint_name))
-	return out
+	return _triggers.watched(book.live_triggers(), waypoint_name)
 
 
 # --- internals ---------------------------------------------------------------------------------------------------------
 
 
-# The mission's last word: its closing line for the result, if it has one.
-func _say_closing_line() -> void:
-	var line_id: StringName = closing_line_for(closing_lines, result)
-	if line_id == &"":
-		return
-	var line: DialogBook.Line = dialog_book.line(line_id) if dialog_book != null else null
-	if line == null:
-		push_error("Mission: closing line '%s' is not in the dialog" % line_id)
-		return
-	journal.append("say %s" % line_id)
-	dialog.say(line)
-
-
-# Carries out what the open checks asked for: the hint's line, the demo, the journal.
-func _serve_checks() -> void:
-	for request: Dictionary in checks.take_requests():
-		var check_id: StringName = request["check"]
-		match request["kind"] as StringName:
-			ControlCheckRunner.HINT:
-				journal.append("check %s hint" % check_id)
-				var line: DialogBook.Line = dialog_book.line(request["line"]) if dialog_book != null else null
-				if line != null:
-					dialog.say(line)
-			ControlCheckRunner.DEMO:
-				journal.append("check %s demo %s" % [check_id, request["demo"]])
-				demo_requested.emit(check_id, request["demo"])
-			ControlCheckRunner.PASSED:
-				journal.append("check %s passed" % check_id)
-				print("[mission] check %s passed" % check_id)
-
-
-# The lines that ended since the last look are finished in the world, so `dialog_finished` triggers see them this tick.
-func _record_finished_lines() -> void:
-	for line_id: StringName in dialog.take_finished():
-		world.finish_line(line_id)
-
-
-func _trigger_of(condition: Variant) -> Trigger:
-	if condition is Trigger:
-		return condition as Trigger
-	var made: Dictionary = TriggerSpec.from_dict(condition, world.system_id)
-	if not bool(made["ok"]):
-		push_error("Mission: until: %s" % made["error"])
-		return null
-	return made["trigger"] as Trigger
-
-
-# A skipped step that keeps waiting is polling: it is reported once and from then on waits a tick at a time.
-func _spinning() -> bool:
-	_seq.skip_returns += 1
-	if _seq.skip_returns == SKIP_SPIN_LIMIT + 1:
-		push_error("Mission: step %s waited %d times in one skip: it polls; wait with until instead" % [step_name(),
-				SKIP_SPIN_LIMIT])
-	return _seq.skip_returns > SKIP_SPIN_LIMIT
-
-
-func _open(id: StringName) -> bool:
-	var state: StringName = book.state_of(id)
-	return state == ObjectiveBook.HIDDEN or state == ObjectiveBook.ACTIVE
-
-
 func _finish_objective(id: StringName, done: bool) -> bool:
-	if has_ended():
+	if not _goals.finish(id, done):
 		return false
-	if not (book.complete(id) if done else book.fail(id)):
-		push_error("Mission: objective_%s: %s" % ["complete" if done else "fail", book.error])
-		return false
-	journal.append("objective_%s %s" % ["complete" if done else "fail", id])
 	_check_result()
 	return true
-
-
-# The snapshot learns about an objective's actors as soon as it shows, not a tick later.
-func _refresh_objective(_id: StringName) -> void:
-	if stage != null:
-		stage.refresh(world, watched())
-
-
-func _anchor(entry: Dictionary) -> UniversePos:
-	var origin := UniversePos.new(0.0, 0.0, 0.0, world.system_id)
-	if StringName(entry["anchor"]) != &"player":
-		return origin
-	var player: UniversePos = world.position_of("player")
-	return player if player != null else origin
-
-
-# Runs the `when` actions whose trigger holds now, each once.
-func _react() -> void:
-	var i: int = 0
-	while i < _reactions.size() and not has_ended():
-		var reaction: Dictionary = _reactions[i]
-		if (reaction["trigger"] as Trigger).check(world):
-			_reactions.remove_at(i)
-			(reaction["action"] as Callable).call()
-		else:
-			i += 1
-
-
-func _report(what: String, why: String) -> void:
-	if not why.is_empty():
-		push_error("Mission: %s: %s" % [what, why])
 
 
 func _check_result() -> void:
