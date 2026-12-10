@@ -4,7 +4,6 @@
 docs/architecture/capital-ships.md 26380 tokens
 docs/architecture/combat.md 10140 tokens
 docs/architecture/missions.md 41675 tokens
-docs/architecture/performance.md 36655 tokens
 docs/architecture/station.md 24447 tokens
 docs/architecture/world.md 24661 tokens
 docs/assets-capital/shared.md 17071 tokens

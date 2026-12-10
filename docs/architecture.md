@@ -158,7 +158,7 @@ Read [10. Scale, units, world frame](architecture/world.md) — section 10.
 
 ### 11. Performance targets (M1)
 
-Read [11. Performance targets (M1)](architecture/performance.md) — section 11.
+Read [11. Performance targets (M1)](architecture/performance/harness.md) — section 11.
 
 ### 12. Testing strategy
 
@@ -310,55 +310,55 @@ Read [16.6 As built (M3 deviations from §16.1-§16.5)](architecture/ai.md) — 
 
 ### 17. Performance and scale (M4)
 
-Read [17. Performance and scale (M4)](architecture/performance.md) — section 17.
+Read [17. Performance and scale (M4)](architecture/performance/harness.md) — section 17.
 
 ### 17.1 Benchmark harness (T01)
 
-Read [17.1 Benchmark harness (T01)](architecture/performance.md) — section 17.1.
+Read [17.1 Benchmark harness (T01)](architecture/performance/harness.md) — section 17.1.
 
 ### 17.2 Cycle 1: only the player's targeting keeps a list (T02)
 
-Read [17.2 Cycle 1: only the player's targeting keeps a list (T02)](architecture/performance.md) — section 17.2.
+Read [17.2 Cycle 1: only the player's targeting keeps a list (T02)](architecture/performance/harness.md) — section 17.2.
 
 ### 17.3 Cycle 2: the ram resolver's broad phase (T03)
 
-Read [17.3 Cycle 2: the ram resolver's broad phase (T03)](architecture/performance.md) — section 17.3.
+Read [17.3 Cycle 2: the ram resolver's broad phase (T03)](architecture/performance/harness.md) — section 17.3.
 
 ### 17.4 Cycle 3: the AI think rate and nearest-k contacts (T04)
 
-Read [17.4 Cycle 3: the AI think rate and nearest-k contacts (T04)](architecture/performance.md) — section 17.4.
+Read [17.4 Cycle 3: the AI think rate and nearest-k contacts (T04)](architecture/performance/harness.md) — section 17.4.
 
 ### 17.5 The native library (cycle 4, T05)
 
-Read [17.5 The native library (cycle 4, T05)](architecture/performance.md) — section 17.5.
+Read [17.5 The native library (cycle 4, T05)](architecture/performance/harness.md) — section 17.5.
 
 ### 17.6 The battle and typical layouts and the stand-ins (T07)
 
-Read [17.6 The battle and typical layouts and the stand-ins (T07)](architecture/performance.md) — section 17.6.
+Read [17.6 The battle and typical layouts and the stand-ins (T07)](architecture/performance/harness.md) — section 17.6.
 
 ### 17.7 The hit broad phase and projectile kinds (T08)
 
-Read [17.7 The hit broad phase and projectile kinds (T08)](architecture/performance.md) — section 17.7.
+Read [17.7 The hit broad phase and projectile kinds (T08)](architecture/performance/native-flight.md) — section 17.7.
 
 ### 17.8 The body registry and entity kinds (M4-T09)
 
-Read [17.8 The body registry and entity kinds (M4-T09)](architecture/performance.md) — section 17.8.
+Read [17.8 The body registry and entity kinds (M4-T09)](architecture/performance/native-flight.md) — section 17.8.
 
 ### 17.9 The native flight step (T10, N4)
 
-Read [17.9 The native flight step (T10, N4)](architecture/performance.md) — section 17.9.
+Read [17.9 The native flight step (T10, N4)](architecture/performance/native-flight.md) — section 17.9.
 
 ### 17.10 Far-ship dots and the node diet for AI ships (T11)
 
-Read [17.10 Far-ship dots and the node diet for AI ships (T11)](architecture/performance.md) — section 17.10.
+Read [17.10 Far-ship dots and the node diet for AI ships (T11)](architecture/performance/native-flight.md) — section 17.10.
 
 ### 17.11 Missile, beam, interceptor and mine stand-ins (T12)
 
-Read [17.11 Missile, beam, interceptor and mine stand-ins (T12)](architecture/performance.md) — section 17.11.
+Read [17.11 Missile, beam, interceptor and mine stand-ins (T12)](architecture/performance/native-flight.md) — section 17.11.
 
 ### 17.12 Jolt collision layers and far-ship interpolation (T14)
 
-Read [17.12 Jolt collision layers and far-ship interpolation (T14)](architecture/performance.md) — section 17.12.
+Read [17.12 Jolt collision layers and far-ship interpolation (T14)](architecture/performance/native-flight.md) — section 17.12.
 
 ### 17.13 The native core (T15)
 
@@ -366,47 +366,47 @@ Read [17.13 The native core (T15)](architecture/native-core.md) — section 17.1
 
 ### 17.14 The low-attention tier (T21)
 
-Read [17.14 The low-attention tier (T21)](architecture/performance.md) — section 17.14.
+Read [17.14 The low-attention tier (T21)](architecture/performance/low-attention-tier.md) — section 17.14.
 
 ### 17.16 Rocks and mines as static rows (T29)
 
-Read [17.16 Rocks and mines as static rows (T29)](architecture/performance.md) — section 17.16.
+Read [17.16 Rocks and mines as static rows (T29)](architecture/performance/rocks-and-splats.md) — section 17.16.
 
 ### 17.17 Splats against meshes: the render comparison (T27)
 
-Read [17.17 Splats against meshes: the render comparison (T27)](architecture/performance.md) — section 17.17.
+Read [17.17 Splats against meshes: the render comparison (T27)](architecture/performance/rocks-and-splats.md) — section 17.17.
 
 ### 17.18 The textured mesh pipeline (T30a)
 
-Read [17.18 The textured mesh pipeline (T30a)](architecture/performance.md) — section 17.18.
+Read [17.18 The textured mesh pipeline (T30a)](architecture/performance/textured-meshes.md) — section 17.18.
 
 ### T30b: the Starfury refined and wing liveries (Q34 to Q37)
 
-Read [T30b: the Starfury refined and wing liveries (Q34 to Q37)](architecture/performance.md) — section T30b:.
+Read [T30b: the Starfury refined and wing liveries (Q34 to Q37)](architecture/performance/textured-meshes.md) — section T30b:.
 
 ### T30d: every other hull textured, the mesh path the default
 
-Read [T30d: every other hull textured, the mesh path the default](architecture/performance.md) — section T30d:.
+Read [T30d: every other hull textured, the mesh path the default](architecture/performance/textured-meshes.md) — section T30d:.
 
 ### 17.19 The sky without splats (T30c)
 
-Read [17.19 The sky without splats (T30c)](architecture/performance.md) — section 17.19.
+Read [17.19 The sky without splats (T30c)](architecture/performance/sky-and-upscaling.md) — section 17.19.
 
 ### 17.20 Removing Gaussian splats (T31)
 
-Read [17.20 Removing Gaussian splats (T31)](architecture/performance.md) — section 17.20.
+Read [17.20 Removing Gaussian splats (T31)](architecture/performance/sky-and-upscaling.md) — section 17.20.
 
 ### 17.21 The frame's per-ship work in one pass per subsystem (T36)
 
-Read [17.21 The frame's per-ship work in one pass per subsystem (T36)](architecture/performance.md) — section 17.21.
+Read [17.21 The frame's per-ship work in one pass per subsystem (T36)](architecture/performance/sky-and-upscaling.md) — section 17.21.
 
 ### 17.22 Anti-aliasing and motion vectors (T38)
 
-Read [17.22 Anti-aliasing and motion vectors (T38)](architecture/performance.md) — section 17.22.
+Read [17.22 Anti-aliasing and motion vectors (T38)](architecture/performance/sky-and-upscaling.md) — section 17.22.
 
 ### 17.23 Upscaling (T40)
 
-Read [17.23 Upscaling (T40)](architecture/performance.md) — section 17.23.
+Read [17.23 Upscaling (T40)](architecture/performance/sky-and-upscaling.md) — section 17.23.
 
 ### 18. Mission framework and front end (M5)
 
