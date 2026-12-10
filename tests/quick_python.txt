@@ -30,3 +30,4 @@ tools.procgen.tests.test_check_sections
 tools.procgen.tests.test_tests_for
 tools.procgen.tests.test_size_ratchet
 tools.procgen.tests.test_main_reach_ins
+tools.procgen.tests.test_write_mission_skill

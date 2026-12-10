@@ -7,8 +7,8 @@ ship ids live in the generated references, so this page links to them instead of
 - [scenario-schema.md](scenario-schema.md): every key a scenario file may hold, and every word it may name.
 - [../catalogue/ships.md](../catalogue/ships.md): the ship ids, their factions, roles and sizes.
 
-Start from a template (below) and `MissionKit` (`src/mission/mission_kit.gd`). Planned, not there yet: a `write-mission` skill
-(M9.5-T09).
+Start from a template (below) and `MissionKit` (`src/mission/mission_kit.gd`). The `write-mission` skill
+(`.claude/skills/write-mission/SKILL.md`) orders this reading and the steps.
 
 ## Start from a template
 
