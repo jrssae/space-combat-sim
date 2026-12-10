@@ -823,7 +823,7 @@ func _on_in_bay(craft: Ship, index: int) -> void:
 
 # A craft home: off its cradle and back to its pool, one more aboard.
 func _on_docked(craft: Ship) -> void:
-	var index: int = _on_cradle.find(craft)
+	var index: int = _pads.index_of(craft)
 	if index >= 0:
 		take_from(index)
 	var entry: Dictionary = _out.get(craft.get_instance_id(), {})
