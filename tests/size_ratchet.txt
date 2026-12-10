@@ -24,6 +24,5 @@ tests/unit/test_launch_sequence.gd 625 lines
 tests/unit/test_scenario_loader.gd 830 lines
 tools/procgen/assets/starfury_aurora.py 898 lines
 tools/procgen/parts/ea_hyperion.py 806 lines
-tools/procgen/parts/hull.py 964 lines
 tools/procgen/tests/test_starfury_aurora.py 982 lines
 tools/refview/omega_measure.py 1566 lines
