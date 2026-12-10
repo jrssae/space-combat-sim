@@ -276,9 +276,10 @@ func _check_actors() -> void:
 			if actor == "player" or names.has(actor) or _matches_any(actor, patterns):
 				continue
 			var at: int = _line_in(_text, "\"%s\"" % actor)
-			if _reader.unread.is_empty():
-				_add(_path, at, &"actors", "objective '%s' names '%s', which no spawn, prop, jumpgate, wing or script spawn produces" % [
-						objective.get("id", ""), actor])
+			var near: String = _near_miss(actor, names)
+			if not near.is_empty() or _reader.unread.is_empty():
+				_add(_path, at, &"actors", "objective '%s' names '%s', which no spawn, prop, jumpgate, wing or script spawn produces%s" % [
+						objective.get("id", ""), actor, "" if near.is_empty() else "; did you mean '%s'?" % near])
 			else:
 				notes.append("%s:%d: actors: note: objective '%s' names '%s', which no name the lint reads produces; %s:%d spawns a name built in a way it cannot read, so the dry run checks this one" % [
 						_path.trim_prefix("res://"), at, objective.get("id", ""), actor, _script_path.trim_prefix("res://"), _reader.unread[0]])

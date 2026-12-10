@@ -1,5 +1,5 @@
 {
- "scenario_id": "names",
+ "scenario_id": "names_typo",
  "description": "Not broken: the spawn names the lint reads, and one it leaves to the dry run (tests/unit/test_mission_lint.gd).",
  "system_id": "local",
  "player": {
