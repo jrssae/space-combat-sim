@@ -59,6 +59,13 @@ func wire() -> void:
 		return rig.view_before_cut(services.autopilot_look_point() != null) if rig != null else null
 
 
+## Cuts every tie to the scene when the host leaves the tree: the takes hold Callables bound to this camera, so without it the
+## camera and the old battle's services would keep each other alive.
+func release() -> void:
+	services = null
+	shots = GateShotDirector.new()
+
+
 func _ship_capability() -> ShipCapability:
 	return _capability.call()
 

@@ -86,6 +86,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+	camera.release()
 	JumpVortex.forced_level = -1  # a capture's forced detail ends with its scene
 
 
