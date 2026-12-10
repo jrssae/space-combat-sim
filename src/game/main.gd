@@ -454,7 +454,7 @@ func _build_world_hosts(scenario: Dictionary) -> void:
 	add_child(gates)
 	interactions = InteractionHost.new()
 	interactions.name = InteractionHost.NODE_NAME
-	interactions.main = self
+	interactions.services = services
 	add_child(interactions)
 	cargo_bay = CargoBayHost.new()
 	cargo_bay.name = CargoBayHost.NODE_NAME
@@ -479,14 +479,14 @@ func _build_world_hosts(scenario: Dictionary) -> void:
 # The station's launches, traffic, docking and orders, the scenario's launch from a bay, and the tours.
 func _build_station_hosts(scenario: Dictionary) -> void:
 	launches = LaunchDirector.new()
-	launches.main = self
+	launches.services = services
 	add_child(launches)
 	traffic = StationTraffic.new()
 	traffic.services = services
 	add_child(traffic)
 	autopilot_abort = AutopilotAbort.new()
 	autopilot_abort.name = AutopilotAbort.NODE_NAME
-	autopilot_abort.main = self
+	autopilot_abort.services = services
 	add_child(autopilot_abort)
 	docking = DockingDirector.new()
 	docking.services = services
@@ -511,7 +511,7 @@ func _build_station_hosts(scenario: Dictionary) -> void:
 		if not why.is_empty():
 			push_warning("Main: the scenario starts in %s: %s" % [launch_bay, why])
 	tours = TourDirector.new()
-	tours.main = self
+	tours.services = services
 	add_child(tours)
 	_start_station_traffic(scenario.get("station", {}) as Dictionary)
 
@@ -519,7 +519,7 @@ func _build_station_hosts(scenario: Dictionary) -> void:
 # The mission, the camera on the player, the flight reference, the letterbox and the star's light.
 func _build_flight_view(scenario: Dictionary) -> void:
 	if not (scenario.get("mission", {}) as Dictionary).is_empty():
-		mission = MissionRunner.create(self, scenario)
+		mission = MissionRunner.create(services, scenario)
 	camera_rig.setup(ship, ship.cockpit_anchor, ship.get_chase_offset(), ship.set_cockpit_interior_visible)
 	# The World keeps its origin within `auto_rebase_distance_m` (5 km, main.tscn) of the player (M3-T14, §14.1).
 	world.focus = ship

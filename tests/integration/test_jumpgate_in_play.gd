@@ -297,7 +297,7 @@ func test_an_ai_ship_arrives_through_the_gate_and_leaves_through_it() -> void:
 	await _start(0, 2)
 	await _put_player_in_front(6000.0)
 	var stage := MissionStage.new()
-	stage.setup(main, null)
+	stage.setup(main.services, null)
 	var parsed: Variant = ScenarioLoader.parse_spawn({"type": "starfury_ally", "name": "VISITOR", "anchor": "origin",
 			"behaviour": {"type": "ai", "profile": "ally_starfury", "orders": "engage"}}, "spawn", &"local")
 	assert_true(parsed is Dictionary, str(parsed))

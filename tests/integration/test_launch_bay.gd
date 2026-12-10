@@ -550,7 +550,7 @@ func test_mission_api_launch_from_starts_the_players_launch() -> void:
 	DebugConsole.registry.execute("launch skip")
 	await _ticks(2)
 	var stage := MissionStage.new()
-	stage.setup(main, null)
+	stage.setup(main.services, null)
 	var api := MissionApi.new(null, null, stage)
 	api.launch_from("zeta", 2)  # a script awaits it; here it runs to its first wait
 	assert_eq(api.journal[-1], "launch_from zeta 2", "journaled as a world change")

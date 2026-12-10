@@ -84,7 +84,7 @@ func begin(p_launch: Dictionary, s: Station) -> void:
 	var ids: Array = ships.keys()
 	for i: int in ids.size():
 		slots[ids[i]] = Transform3D(anchor.basis, anchor * _slot_offset(ships[ids[i]], i))
-	_player_stowed = director.main.combatant
+	_player_stowed = director.services.combatant
 
 
 ## Whether the cinematic still has the player (stowed, or in its launch until the hand-off).
@@ -111,7 +111,7 @@ func advance(delta: float) -> void:
 func place(s: Station) -> void:
 	if stage == Stage.DONE:
 		return
-	if not director.main.player_alive:
+	if not director.services.player_alive:
 		finish()
 		return
 	if _player_stowed != null:
@@ -215,7 +215,7 @@ func _start_player(skipped: bool) -> void:
 # A ship's place in the formation, in the anchor's frame: the AI flights as their pilots keep them (each flight's lead on the
 # squadron's lead, M8-T19), the player's own wingmen on the player's place, which is the next flight's.
 func _slot_offset(c: Combatant, index: int) -> Vector3:
-	var wd: WingDirector = director.main.wings
+	var wd: WingDirector = director.services.wings
 	var fallback := Vector3((float(index % 4) - 1.5) * 90.0, 0.0, floorf(float(index) / 4.0) * 90.0)
 	if wd == null:
 		return fallback

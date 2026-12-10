@@ -36,7 +36,7 @@ const CARRIERS: int = 3
 ## explosion, short enough not to feel stuck. Sim time, so a pause holds it and leaving the scene drops it.
 const DEBRIEF_DELAY_S: float = 3.0
 
-var main: Main = null
+var services: GameServices = null
 var api: MissionApi = null
 var stage: MissionStage = null
 var jumps: JumpPointPool = null
@@ -58,12 +58,12 @@ var _scenario: Dictionary = {}
 var _debrief_in_s: float = INF
 
 
-## A runner for `scenario` (a `ScenarioLoader` result with a `mission` block), added under `p_main`.
-static func create(p_main: Main, scenario: Dictionary) -> MissionRunner:
+## A runner for `scenario` (a `ScenarioLoader` result with a `mission` block), added under the services' scene root.
+static func create(p_services: GameServices, scenario: Dictionary) -> MissionRunner:
 	var runner := MissionRunner.new()
-	runner.main = p_main
+	runner.services = p_services
 	runner._scenario = scenario
-	p_main.add_child(runner)
+	p_services.scene_root.add_child(runner)
 	return runner
 
 
@@ -78,13 +78,13 @@ func _ready() -> void:
 	var system: StringName = _scenario.get("system_id", &"local")
 	jumps = JumpPointPool.new()
 	jumps.name = "JumpPoints"
-	jumps.world = main.world
-	main.effects.add_child(jumps)
+	jumps.world = services.world
+	services.effects.add_child(jumps)
 	jumps.prepare(JUMP_POINTS)
-	CarrierJumps.attach(main.world).prepare(CARRIERS)  # raids behind a carrier (M6-T23), built at load (D22)
-	CarrierJumps.attach(main.world).prepare(CARRIERS, CapitalStandin.STRIKE_CARRIER)  # the raiders' own (M12-T19)
+	CarrierJumps.attach(services.world).prepare(CARRIERS)  # raids behind a carrier (M6-T23), built at load (D22)
+	CarrierJumps.attach(services.world).prepare(CARRIERS, CapitalStandin.STRIKE_CARRIER)  # the raiders' own (M12-T19)
 	stage = MissionStage.new()
-	stage.setup(main, jumps)
+	stage.setup(services, jumps)
 	var world := MissionWorld.new()
 	world.system_id = system
 	var book := ObjectiveBook.new()
@@ -102,8 +102,8 @@ func _ready() -> void:
 		error = shots_problem
 	comms = CommsPanel.new()
 	add_child(comms)
-	comms.bind(api.dialog, api.dialog_book, main.audio)
-	comms.device_source = func() -> InputSource.Device: return main.input_source.device if main.input_source != null \
+	comms.bind(api.dialog, api.dialog_book, services.audio)
+	comms.device_source = func() -> InputSource.Device: return services.input_source.device if services.input_source != null \
 			else InputSource.Device.PAD
 	skip_prompt = SkipPrompt.new()
 	add_child(skip_prompt)
@@ -111,12 +111,12 @@ func _ready() -> void:
 	hint = ControlHint.new()
 	add_child(hint)
 	api.ended.connect(_on_ended)
-	main.director.player_destroyed.connect(_on_player_destroyed)
-	main.director.station_destroyed.connect(_on_station_destroyed)
+	services.director.player_destroyed.connect(_on_player_destroyed)
+	services.director.station_destroyed.connect(_on_station_destroyed)
 	recorder = DebriefRecorder.new()
-	recorder.main = main
+	recorder.services = services
 	add_child(recorder)
-	main.hud.extra_input = fill_hud_input
+	services.hud.extra_input = fill_hud_input
 	MissionConsole.register(DebugConsole.registry, self)
 	ControlCheckConsole.register(DebugConsole.registry, self)
 	# The first step starts once Main is ready (deferred), before the first tick and before any console startup script.
@@ -125,8 +125,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
-	if main != null and is_instance_valid(main.hud) and main.hud.extra_input == Callable(self, &"fill_hud_input"):
-		main.hud.extra_input = Callable()
+	if services != null and is_instance_valid(services.hud) and services.hud.extra_input == Callable(self, &"fill_hud_input"):
+		services.hud.extra_input = Callable()
 	if api != null:
 		api.release()
 	if stage != null:
@@ -135,8 +135,8 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	if api != null:
-		api.check_sample = ControlCheckProbe.sample(main) if api.checks.is_active() else null
-		api.tick(delta, PlayerActions.from_command(main.adapter.last))
+		api.check_sample = ControlCheckProbe.sample(services) if api.checks.is_active() else null
+		api.tick(delta, PlayerActions.from_command(services.adapter.last))
 	_show_skip_prompt()
 	_show_hint()
 	if _debrief_in_s < INF:
@@ -204,7 +204,7 @@ func _show_hint() -> void:
 	if hint.buttons.is_empty() and open != null:
 		hint.buttons = ControlHintText.UNBOUND
 	hint.progress = open.progress if open != null else 0.0
-	hint.suppressed = main.camera_rig.is_playing_shot()
+	hint.suppressed = services.camera_rig.is_playing_shot()
 
 
 ## The HUD's line for a result: `MISSION COMPLETE`, or `MISSION FAILED - PLAYER DESTROYED`.
@@ -241,7 +241,7 @@ func _begin(script_path: String) -> void:
 
 # A restart from a lost run's checkpoint (M8 D79): the notes it held, then every step before it skipped on this fresh world.
 func _resume_checkpoint() -> void:
-	var checkpoint: Dictionary = main.mission_checkpoint
+	var checkpoint: Dictionary = services.mission_checkpoint
 	var step := StringName(str(checkpoint.get("step", "")))
 	if step == &"" or not error.is_empty():
 		return
@@ -307,7 +307,7 @@ func _load_script(path: String) -> MissionScript:
 
 
 func _on_player_destroyed(_info: HitInfo) -> void:
-	main.director.cancel_respawn()  # no respawn in a mission (D51)
+	services.director.cancel_respawn()  # no respawn in a mission (D51)
 	if api != null:
 		api.player_destroyed()
 

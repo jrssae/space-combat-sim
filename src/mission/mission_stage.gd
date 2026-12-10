@@ -47,7 +47,7 @@ var seed_value: int = 0
 
 ## The run's counted numbers (`MissionApi.fact`, M8 D79).
 var facts: MissionFacts = null
-var _main: Main = null
+var _services: GameServices = null
 var _actors: Dictionary = {}  # MissionWorld.key -> Combatant, NavBuoy or a raid's named carrier (CapitalStandin)
 var _carrier_fates: Dictionary = {}  # a carrier's key -> true once it left play whole, false once destroyed
 var _own_pilots: Dictionary = {}  # an actor's key -> the pilot it flew before `pilot` gave it another
@@ -55,25 +55,25 @@ var _routes: Callable = Callable()  # a scenario route by its name (`Main.scenar
 var _holds_end: Dictionary = {}  # an actor's key -> {cruise_mps: its own route's, back: its route back or null} (`hold_route_end`)
 
 
-## Wires the stage to `main`'s nodes and learns the actors already in play.
-func setup(main: Main, p_jumps: JumpPointPool) -> void:
-	world = main.world
-	ships = main.ships
-	wings = main.wings
-	player = main.combatant
+## Wires the stage to the services' nodes and learns the actors already in play.
+func setup(services: GameServices, p_jumps: JumpPointPool) -> void:
+	world = services.world
+	ships = services.ships
+	wings = services.wings
+	player = services.combatant
 	jumps = p_jumps
-	gates = main.gates
-	_routes = main.scenario_route
-	camera_rig = main.camera_rig
-	launches = main.launches
-	system_id = main.world.origin.system_id
-	seed_value = main.scenario_seed
-	_main = main
+	gates = services.gates
+	_routes = services.scenario_route
+	camera_rig = services.camera_rig
+	launches = services.launches
+	system_id = services.world.origin.system_id
+	seed_value = services.scenario_seed
+	_services = services
 	facts = MissionFacts.new()
-	facts.setup(main)
+	facts.setup(services)
 	if player != null:
 		_actors["player"] = player
-	for buoy: NavBuoy in main.buoys:
+	for buoy: NavBuoy in services.buoys:
 		_actors[MissionWorld.key(buoy.display_name)] = buoy
 	if gates != null:
 		for gate: Jumpgate in gates.gates:
@@ -93,7 +93,7 @@ func teardown() -> void:
 	_holds_end.clear()
 	_own_pilots.clear()
 	camera_rig = null
-	_main = null
+	_services = null
 
 
 ## Knows `combatant` by the name it flies under now, and keeps it out of the low-attention tier: a parked tier body would read
@@ -413,7 +413,7 @@ func launch_from(wing: String, door: int) -> String:
 
 ## Sends `count` raiders at the station, its wings scrambled when `scramble` (M7-T10); "" or why not.
 func raid_station(count: int, scramble: bool) -> String:
-	var traffic: StationTraffic = launches.main.traffic if launches != null and is_instance_valid(launches) and launches.main != null else null
+	var traffic: StationTraffic = launches.services.traffic if launches != null and is_instance_valid(launches) and launches.services != null else null
 	if traffic == null:
 		return "no station traffic in this scene"
 	return traffic.raid(count, scramble)
@@ -457,35 +457,35 @@ func launch_squadron(wing: String = "", door: int = 0, flights: int = 0) -> Stri
 
 ## Plays the station tour's stop `stop` ("" for the whole tour, M7-T12), with or without its caption; "" or why not.
 func tour(stop: String, captions: bool = true) -> String:
-	if _main == null or _main.tours == null:
+	if _services == null or _services.tours == null:
 		return "no tour in this scene"
-	_main.tours.captions = captions
-	return _main.tours.start(stop)
+	_services.tours.captions = captions
+	return _services.tours.start(stop)
 
 
 func touring() -> bool:
-	return _main != null and _main.tours != null and _main.tours.playing
+	return _services != null and _services.tours != null and _services.tours.playing
 
 
 func stop_tour() -> void:
 	if touring():
-		_main.tours.stop()
+		_services.tours.stop()
 
 
 ## Keeps the station's run of civilians going between the gate and the bays, or lets it run out (M7-T56); "" or why not.
 func traffic(on: bool) -> String:
-	if _main == null or _main.traffic == null or not _main.traffic.lanes_ready():
+	if _services == null or _services.traffic == null or not _services.traffic.lanes_ready():
 		return "no station traffic in this scene"
-	_main.traffic.auto_forced = true
-	_main.traffic.auto = on
+	_services.traffic.auto_forced = true
+	_services.traffic.auto = on
 	return ""
 
 
 ## Launches `count` more Starfuries of the station's wing `wing` from its Cobra arm (the places not flown, at most); "" or why not.
 func scramble(wing: String, count: int) -> String:
-	if _main == null or _main.traffic == null:
+	if _services == null or _services.traffic == null:
 		return "no station traffic in this scene"
-	return _main.traffic.scramble(wing, count)
+	return _services.traffic.scramble(wing, count)
 
 
 ## Sends the AI ship `ship_name` along `points` (metres from the scenario's origin) at `cruise_mps`, waiting for the player when
@@ -599,7 +599,7 @@ func _selected_id() -> int:
 
 ## Sends an AI craft to a ship's docking collar (M10-T53, `ShipDocks.dock_ship`). False, with an error, when it cannot go.
 func dock_at(craft_name: String, ship_name: String, port_name: String) -> bool:
-	var why: String = _main.ship_docks.dock_ship(craft_name, ship_name, port_name) if _main != null and _main.ship_docks != null \
+	var why: String = _services.ship_docks.dock_ship(craft_name, ship_name, port_name) if _services != null and _services.ship_docks != null \
 			else "no docks in this scene"
 	if not why.is_empty():
 		push_error("Mission: dock_at %s: %s" % [craft_name, why])
@@ -608,7 +608,7 @@ func dock_at(craft_name: String, ship_name: String, port_name: String) -> bool:
 
 ## Sends a craft mated on a ship's collar on its way (M10-T53). False, with an error, when it is not docked.
 func undock(craft_name: String) -> bool:
-	var why: String = _main.ship_docks.undock_ship(craft_name) if _main != null and _main.ship_docks != null \
+	var why: String = _services.ship_docks.undock_ship(craft_name) if _services != null and _services.ship_docks != null \
 			else "no docks in this scene"
 	if not why.is_empty():
 		push_error("Mission: undock %s: %s" % [craft_name, why])
@@ -617,8 +617,8 @@ func undock(craft_name: String) -> bool:
 
 ## Control's docking offer is the mission's to say: the HUD line stays off (M8-T06).
 func own_dock_offer() -> void:
-	if _main != null and _main.docking != null:
-		_main.docking.offer_line = false
+	if _services != null and _services.docking != null:
+		_services.docking.offer_line = false
 
 
 ## Jumps the player's launch to the hand-off (a skipped step).

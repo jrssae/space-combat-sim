@@ -123,8 +123,7 @@ add `PipelineWatch`, then its hosts and directors as its own children in this or
 `StationCommands`, `CapitalOrders`, `TourDirector`, the `MissionRunner` (when the scenario has a mission), `FlightReference`,
 `Letterbox`, `ShipSwapHost`, `PauseMenu`, then (from `_setup_perf`) `PerfProbe`, `BenchRunner`, `LookScene`, `StationScene`, the `EncounterDirector` (when the scenario has a pool file), `CommsMenuDirector`, `TargetMenuDirector`, `NavGoto`, `ShaderWarmup`.
 `Main._setup_perf` also adds the stand-ins and attaches the tier and capital nodes under `World`. A host declares
-`var services: GameServices`; Main sets it before `add_child`, and factories take `services` first (except `MissionRunner.create`, which still
-takes Main until it is migrated). Never add a `Main` field
+`var services: GameServices`; Main sets it before `add_child`, and factories take `services` first (`MissionRunner.create(services, scenario)`). Never add a `Main` field
 or a `get_parent() as Main` cast: put what the host needs on `GameServices` (`src/game/game_services.gd`).
 
 The seams from `CLAUDE.md`:

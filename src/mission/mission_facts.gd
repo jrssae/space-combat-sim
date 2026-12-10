@@ -13,42 +13,42 @@ const NAMES: Array[StringName] = [&"gate_jumps", &"hostile_hits", &"starfuries_l
 ## The facts read from the scene each tick instead of counted.
 const READ: Array[StringName] = [&"player_hull", &"capitals_in_play", &"auto_track", &"cockpit_view", &"gate_offer"]
 
-var main: Main = null
+var services: GameServices = null
 var counts: Dictionary = {}  # StringName -> int
 var _jumps_before: int = 0
 
 
-func setup(p_main: Main) -> void:
-	main = p_main
+func setup(p_services: GameServices) -> void:
+	services = p_services
 	for fact: StringName in NAMES:
 		if not READ.has(fact):
 			counts[fact] = 0
-	_jumps_before = main.gates.jump.completed if main.gates != null else 0
-	(main.get_node(^"Combat/HitResolver") as HitResolver).hit_resolved.connect(_on_hit)
-	main.director.ship_destroyed.connect(_on_ship_destroyed)
-	main.director.buoy_destroyed.connect(func(_buoy: NavBuoy, _info: HitInfo) -> void: counts[&"buoys_lost"] += 1)
-	main.director.capital_destroyed.connect(func(_capital: CapitalBody, _info: HitInfo) -> void: counts[&"capitals_destroyed"] += 1)
-	if main.docking != null:
-		main.docking.dock_offered.connect(func() -> void: counts[&"dock_offers"] += 1)
-		main.docking.player_relaunched.connect(func() -> void: counts[&"repairs"] += 1)
-	if main.tours != null:
-		main.tours.point_started.connect(func(_point: String, _caption: String) -> void: counts[&"tour_stops"] += 1)
+	_jumps_before = services.gates.jump.completed if services.gates != null else 0
+	services.hits.hit_resolved.connect(_on_hit)
+	services.director.ship_destroyed.connect(_on_ship_destroyed)
+	services.director.buoy_destroyed.connect(func(_buoy: NavBuoy, _info: HitInfo) -> void: counts[&"buoys_lost"] += 1)
+	services.director.capital_destroyed.connect(func(_capital: CapitalBody, _info: HitInfo) -> void: counts[&"capitals_destroyed"] += 1)
+	if services.docking != null:
+		services.docking.dock_offered.connect(func() -> void: counts[&"dock_offers"] += 1)
+		services.docking.player_relaunched.connect(func() -> void: counts[&"repairs"] += 1)
+	if services.tours != null:
+		services.tours.point_started.connect(func(_point: String, _caption: String) -> void: counts[&"tour_stops"] += 1)
 
 
 ## Writes this tick's numbers into `snapshot`.
 func refresh(snapshot: MissionWorld) -> void:
-	if main == null or not is_instance_valid(main):
+	if services == null or not is_instance_valid(services):
 		return
-	if main.gates != null:
-		counts[&"gate_jumps"] = main.gates.jump.completed - _jumps_before
+	if services.gates != null:
+		counts[&"gate_jumps"] = services.gates.jump.completed - _jumps_before
 	for fact: StringName in counts:
 		snapshot.set_fact(fact, float(counts[fact]))
-	var hull: float = main.combatant.damageable.hull.fraction() if main.player_alive and main.combatant != null else 0.0
+	var hull: float = services.combatant.damageable.hull.fraction() if services.player_alive and services.combatant != null else 0.0
 	snapshot.set_fact(&"player_hull", hull)
-	var flying: bool = main.player_alive and main.ship != null
-	snapshot.set_fact(&"auto_track", 1.0 if flying and main.ship.get_flight_output().tracking else 0.0)
-	snapshot.set_fact(&"cockpit_view", 1.0 if main.camera_rig != null and main.camera_rig.mode == CameraRig.Mode.COCKPIT else 0.0)
-	snapshot.set_fact(&"gate_offer", 1.0 if flying and main.gates != null and main.gates.can_request_jump() else 0.0)
+	var flying: bool = services.player_alive and services.ship != null
+	snapshot.set_fact(&"auto_track", 1.0 if flying and services.ship.get_flight_output().tracking else 0.0)
+	snapshot.set_fact(&"cockpit_view", 1.0 if services.camera_rig != null and services.camera_rig.mode == CameraRig.Mode.COCKPIT else 0.0)
+	snapshot.set_fact(&"gate_offer", 1.0 if flying and services.gates != null and services.gates.can_request_jump() else 0.0)
 
 
 func _on_hit(info: HitInfo) -> void:
@@ -57,9 +57,9 @@ func _on_hit(info: HitInfo) -> void:
 
 
 func _on_ship_destroyed(combatant: Combatant, _info: HitInfo) -> void:
-	if combatant == main.combatant:
+	if combatant == services.combatant:
 		return
 	if combatant.civilian:
 		counts[&"civilians_lost"] += 1
-	elif main.ships.type_of(combatant) == ShipPool.ALLY_TYPE:
+	elif services.ships.type_of(combatant) == ShipPool.ALLY_TYPE:
 		counts[&"starfuries_lost"] += 1

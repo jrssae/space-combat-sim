@@ -46,7 +46,7 @@ const WING_SIZE: int = 12
 const WING_PROFILE: String = "ally_starfury"
 const EXTERIOR_PATH: String = "res://data/launch/exterior_launch.json"
 
-var main: Main = null
+var services: GameServices = null
 var profile: LaunchProfile = null
 ## The launches running: each `{seq: LaunchSequence, ships: Dictionary (id -> Combatant), player: String, wing: String}`.
 var launches: Array[Dictionary] = []
@@ -109,8 +109,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	if main != null:
-		main.player_respawned.connect(_on_player_respawned)
+	if services != null:
+		services.player_respawned.connect(_on_player_respawned)
 	var made: Dictionary = LaunchProfile.load_file()
 	if bool(made["ok"]):
 		profile = made["profile"]
@@ -142,7 +142,7 @@ func _process(_delta: float) -> void:
 	_light_subject()
 	if fill == null:
 		return
-	if main == null or main.camera_rig == null or main.camera_rig.playing_shot() != _fill_shot:
+	if services == null or services.camera_rig == null or services.camera_rig.playing_shot() != _fill_shot:
 		_drop_fill()
 		return
 	var pose: Variant = _actor_pose_of(String(_fill_spec["actor"]), _fill_id)
@@ -152,28 +152,28 @@ func _process(_delta: float) -> void:
 
 ## The station launches come from, or null.
 func station() -> Station:
-	if main == null or main.far_props == null:
+	if services == null or services.far_props == null:
 		return null
-	var s: Station = main.far_props.station
+	var s: Station = services.far_props.station
 	return s if s != null and is_instance_valid(s) and s.hardpoints != null else null
 
 
 ## Puts the player on wing `wing`'s rack over door `door` with its wingmen on the arm's other racks, and starts the launch;
 ## `exterior` films it from outside the station (`exterior_cut`). Returns "" or why it cannot.
 func launch_player(wing: String, door: int, with_wingmen: bool = true, exterior: bool = false) -> String:
-	if main == null or not main.player_alive:
+	if services == null or not services.player_alive:
 		return "no player to launch"
 	if player_launch().size() > 0:
 		return "the player is already launching"
-	var ships: Array[Combatant] = [main.combatant]
+	var ships: Array[Combatant] = [services.combatant]
 	if with_wingmen:
-		var own: Wing = main.wings.player_wing() if main.wings != null else null
-		if own != null and own.leader == main.combatant:
+		var own: Wing = services.wings.player_wing() if services.wings != null else null
+		if own != null and own.leader == services.combatant:
 			for member: Combatant in own.members():
 				if _can_carry(member) and ships.size() < 12:
 					ships.append(member)
-	var seed_value: int = cut_seed if cut_seed >= 0 else hash([main.scenario_seed, wing.to_lower(), door, launch_count])
-	var why: String = _start(wing, door, ships, main.combatant.display_name, seed_value)
+	var seed_value: int = cut_seed if cut_seed >= 0 else hash([services.scenario_seed, wing.to_lower(), door, launch_count])
+	var why: String = _start(wing, door, ships, services.combatant.display_name, seed_value)
 	if why.is_empty():
 		launch_count += 1
 		var outside: bool = exterior and exterior_cut != null
@@ -201,7 +201,7 @@ func _film(launch: Dictionary, bag: LaunchCut, seed_value: int, size: int) -> vo
 func launch_squadron(wing: String = "", door: int = 0, flights: int = 0) -> String:
 	if not bool(squadron_settings.get("ok", false)):
 		return "no squadron launch data (%s)" % SquadronLaunch.DEFAULT_PATH
-	if main == null or not main.player_alive:
+	if services == null or not services.player_alive:
 		return "no player to launch"
 	if squadron != null and squadron.running():
 		return "the squadron launch is running"
@@ -212,8 +212,8 @@ func launch_squadron(wing: String = "", door: int = 0, flights: int = 0) -> Stri
 		return "no station in this scenario (anchor it on babylon5)"
 	if not s.has_power():
 		return "%s has no power" % Station.DISPLAY_NAME  # a hulk or a wreck launches nothing (M10-T65)
-	var own: Wing = main.wings.player_wing() if main.wings != null else null
-	if own != null and (own.leader != main.combatant):
+	var own: Wing = services.wings.player_wing() if services.wings != null else null
+	if own != null and (own.leader != services.combatant):
 		own = null
 	if wing.is_empty():
 		wing = own.name.to_lower() if own != null and WINGS.has(own.name.to_lower()) else "alpha"
@@ -227,16 +227,16 @@ func launch_squadron(wing: String = "", door: int = 0, flights: int = 0) -> Stri
 	var count: int = mini(3 * (flights - 1), WING_SIZE - extra.size())
 	if count <= 0 and extra.is_empty():
 		return "a squadron of one flight with no wingmen: launch the player alone (launch <wing> <door>)"
-	main.world.return_home()  # the player's launch is the last of it: the station's rail first (M7-T71)
+	services.world.return_home()  # the player's launch is the last of it: the station's rail first (M7-T71)
 	var why: String = launch_wing(wing, count, extra, true) if count > 0 \
-			else _start(wing, 1, extra, "", hash([main.scenario_seed, wing, "squadron"]))
+			else _start(wing, 1, extra, "", hash([services.scenario_seed, wing, "squadron"]))
 	if not why.is_empty():
 		return why
 	var launch: Dictionary = launches[-1]
 	launch["squadron"] = true
 	squadron = SquadronLaunch.new(self, wing, door, squadron_settings)
 	squadron.begin(launch, s)
-	var seed_value: int = cut_seed if cut_seed >= 0 else hash([main.scenario_seed, wing, "squadron", launch_count])
+	var seed_value: int = cut_seed if cut_seed >= 0 else hash([services.scenario_seed, wing, "squadron", launch_count])
 	_film(launch, squadron_cut, seed_value, (launch["ships"] as Dictionary).size())
 	return ""
 
@@ -270,7 +270,7 @@ func is_launching(wing: String) -> bool:
 ## How many of wing `wing`'s launched Starfuries still fly for it: in play, not shot down and not handed to someone else.
 func wing_strength(wing: String) -> int:
 	var n: int = 0
-	var in_play: Array[Combatant] = main.ships.alive(ShipPool.ALLY_TYPE)
+	var in_play: Array[Combatant] = services.ships.alive(ShipPool.ALLY_TYPE)
 	for entry: Dictionary in _wing_ships.get(wing.to_lower(), []):
 		var c: Combatant = entry["combatant"]
 		if is_instance_valid(c) and is_instance_valid(c.ship) and c.display_name == entry["name"] and in_play.has(c) \
@@ -293,7 +293,7 @@ func launch_wing(wing: String, count: int = WING_SIZE, extra: Array[Combatant] =
 	for launch: Dictionary in launches:
 		if launch["wing"] == wing.to_lower():
 			return "wing %s is launching already" % wing
-	var pool: ShipPool = main.ships
+	var pool: ShipPool = services.ships
 	count = clampi(count, 1, WING_SIZE)
 	var prefix: String = wing.to_upper()
 	var led: Wing = _player_led_wing(prefix)
@@ -302,12 +302,12 @@ func launch_wing(wing: String, count: int = WING_SIZE, extra: Array[Combatant] =
 	var size_before: int = led.size if led != null else 0
 	var slots := PackedInt32Array()
 	if led != null:
-		main.wings.refresh(led)  # a wingman down a moment ago frees its slot
+		services.wings.refresh(led)  # a wingman down a moment ago frees its slot
 		if not own_flight:
 			led.resize(maxi(led.size, WING_SIZE - 1))  # the player flies number 1, the rest of the wing the other eleven
 		slots = led.fill_order()  # the arms stay even if fewer launch
 	if led == null or own_flight:
-		count = mini(count, WING_SIZE - (main.wings.flight_strength(prefix) if main.wings != null else 0))
+		count = mini(count, WING_SIZE - (services.wings.flight_strength(prefix) if services.wings != null else 0))
 	else:
 		count = mini(count, slots.size())
 	count = mini(count, WING_SIZE - extra.size())
@@ -315,55 +315,55 @@ func launch_wing(wing: String, count: int = WING_SIZE, extra: Array[Combatant] =
 		return "wing %s is full: every %s is flown" % [prefix, "slot of the player's wing" if led != null and not own_flight
 				else "place of its flights"]
 	# A station scenario built these at load (`StationTraffic.reserve_pools`); a console launch elsewhere may hitch.
-	main.ensure_free(ShipPool.ALLY_TYPE, count)
+	services.ensure_free(ShipPool.ALLY_TYPE, count)
 	var ships: Array[Combatant] = []
 	var flights: Array[Wing] = []  # the flight each ship of `ships` took, null for one in the player's wing
-	var at: UniversePos = main.world.to_universe(s.global_position)
+	var at: UniversePos = services.world.to_universe(s.global_position)
 	for i: int in count:
 		var to_led: bool = led != null and i < slots.size()
 		var place: Dictionary = {}  # empty without a wing director: the ship flies alone
-		if not to_led and main.wings != null:
-			place = main.wings.next_flight_place(prefix, 2 if own_flight else 1, s.home_id)  # the station's own: it docks here (M8-T06)
+		if not to_led and services.wings != null:
+			place = services.wings.next_flight_place(prefix, 2 if own_flight else 1, s.home_id)  # the station's own: it docks here (M8-T06)
 		var callsign: String = pool.next_name(prefix, 1)
 		if to_led:
-			callsign = main.wings.callsign_for(led, slots[i])
+			callsign = services.wings.callsign_for(led, slots[i])
 		elif not place.is_empty():
-			callsign = main.wings.place_callsign(place)
+			callsign = services.wings.place_callsign(place)
 		var behaviour: Dictionary = {"type": "ai", "profile": WING_PROFILE}
 		if to_led:
 			behaviour["orders"] = String(AiContext.order_word(led.order))
-		var made: Dictionary = BrainFactory.from_behaviour(behaviour, at, hash([callsign, main.scenario_seed]))
-		var ally: Combatant = pool.acquire(callsign, at, Basis.IDENTITY, main.world.anchored_velocity(),
+		var made: Dictionary = BrainFactory.from_behaviour(behaviour, at, hash([callsign, services.scenario_seed]))
+		var ally: Combatant = pool.acquire(callsign, at, Basis.IDENTITY, services.world.anchored_velocity(),
 				made["brain"] as PilotBrain if bool(made["ok"]) else null, ShipPool.ALLY_TYPE)
 		if ally == null:
 			break
-		if to_led and main.wings.add_member(led, ally, slots[i]) != slots[i]:
+		if to_led and services.wings.add_member(led, ally, slots[i]) != slots[i]:
 			pool.release(ally)  # a ship the player's wing refuses would fly on deaf to its orders
 			break
-		if not place.is_empty() and main.wings.take_place(place, ally) == null:
+		if not place.is_empty() and services.wings.take_place(place, ally) == null:
 			pool.release(ally)
 			break
 		ships.append(ally)
 		flights.append(place.get("wing") as Wing)
-	if main.wings != null:
-		main.wings.drop_empty_flights(prefix)  # a flight made for a ship the pool could not give
+	if services.wings != null:
+		services.wings.drop_empty_flights(prefix)  # a flight made for a ship the pool could not give
 	var going: Array[Combatant] = extra.duplicate()
 	going.append_array(ships)
 	var why: String = "no allied Starfury free" if ships.is_empty() else \
-			_start(wing, 1, going, "", hash([main.scenario_seed, wing.to_lower(), "wing", SimClock.now()]))
+			_start(wing, 1, going, "", hash([services.scenario_seed, wing.to_lower(), "wing", SimClock.now()]))
 	if not why.is_empty():
 		for i: int in ships.size():
 			if flights[i] != null:
-				main.wings.leave(flights[i], ships[i])
+				services.wings.leave(flights[i], ships[i])
 			elif led != null:
-				main.wings.remove_member(led, ships[i])
+				services.wings.remove_member(led, ships[i])
 			pool.release(ships[i])
 		if led != null and not own_flight:
 			led.resize(size_before)  # the player's wing as it was, so a replenish does not fill slots it never had
-		if main.wings != null:
-			main.wings.drop_empty_flights(prefix)  # a retry starts from nothing, not from flights of parked hulls
+		if services.wings != null:
+			services.wings.drop_empty_flights(prefix)  # a retry starts from nothing, not from flights of parked hulls
 		return why
-	var in_play: Array[Combatant] = main.ships.alive(ShipPool.ALLY_TYPE)
+	var in_play: Array[Combatant] = services.ships.alive(ShipPool.ALLY_TYPE)
 	var sent: Array = _wing_ships.get(wing.to_lower(), []).filter(func(e: Dictionary) -> bool:
 		return is_instance_valid(e["combatant"]) and in_play.has(e["combatant"]) and not ships.has(e["combatant"]))  # a hull sent again is one entry
 	for ally: Combatant in ships:
@@ -374,7 +374,7 @@ func launch_wing(wing: String, count: int = WING_SIZE, extra: Array[Combatant] =
 
 # The wing called `wing_name` when the player leads it, or null: its launched ships fly as the player's wingmen.
 func _player_led_wing(wing_name: String) -> Wing:
-	var wing: Wing = main.wings.wing_named(wing_name) if main.wings != null else null
+	var wing: Wing = services.wings.wing_named(wing_name) if services.wings != null else null
 	return wing if wing != null and wing.leader != null and wing.leader.is_player else null
 
 
@@ -388,7 +388,7 @@ func launch_ships(wing: String, door: int, ships: Array[Combatant]) -> String:
 	for c: Combatant in ships:
 		if not _can_carry(c):
 			return "%s cannot be carried" % (c.display_name if c != null else "a ship")
-	return _start(wing, door, ships, "", hash([main.scenario_seed, wing.to_lower(), "relaunch", SimClock.now()]))
+	return _start(wing, door, ships, "", hash([services.scenario_seed, wing.to_lower(), "relaunch", SimClock.now()]))
 
 
 ## Launches every wing the station has (`launch wing all`). Returns `{lines, launched}`: one line per wing (how many launched,
@@ -449,7 +449,7 @@ func skip() -> void:
 ## The player's flight command for this tick while its engines burn after the hand-off (`Main` flies it as the gate jump's
 ## autopilot), else null.
 func step_player(delta: float) -> FlightCommand:
-	if _burn_left_s <= 0.0 or profile == null or main == null or not main.player_alive:
+	if _burn_left_s <= 0.0 or profile == null or services == null or not services.player_alive:
 		_burn_left_s = 0.0
 		return null
 	_burn_left_s -= delta
@@ -467,9 +467,9 @@ func step_player(delta: float) -> FlightCommand:
 ## Where the camera looks while the launch flies the player (M10-T110, `AutopilotLook`): straight out ahead of the ship, a world
 ## point; null while it does not hold the ship.
 func autopilot_look_point() -> Variant:
-	if main == null or not is_instance_valid(main.ship) or (not locks_controls() and _burn_left_s <= 0.0):
+	if services == null or not is_instance_valid(services.ship) or (not locks_controls() and _burn_left_s <= 0.0):
 		return null
-	return AutopilotLook.ahead_of(main.ship)
+	return AutopilotLook.ahead_of(services.ship)
 
 
 ## Ends the launch's camera at once, the launch itself going on (the thrusters cutting, M8-T30; M8-T32's abort): the shot on screen
@@ -478,8 +478,8 @@ func cut_shots() -> void:
 	_shots_cut = true
 	_review_holding = false
 	_drop_fill()
-	if main != null and main.camera_rig != null and _playing != null and main.camera_rig.playing_shot() == _playing:
-		main.camera_rig.stop_shot()
+	if services != null and services.camera_rig != null and _playing != null and services.camera_rig.playing_shot() == _playing:
+		services.camera_rig.stop_shot()
 	_playing = null
 
 
@@ -673,7 +673,7 @@ func _free(ship: Ship) -> void:
 # The station frame's state in the World: the station's place and its velocity against the World added.
 func _world_state(state: Dictionary, s: Station) -> Dictionary:
 	var xform: Transform3D = s.global_transform
-	var rest: Vector3 = main.world.anchored_velocity() if main != null else Vector3.ZERO  # the station's, wherever the frame is
+	var rest: Vector3 = services.world.anchored_velocity() if services != null else Vector3.ZERO  # the station's, wherever the frame is
 	return {"transform": xform * (state["transform"] as Transform3D), "velocity": xform.basis * (state["velocity"] as Vector3) + rest,
 			"angular": xform.basis * (state["angular"] as Vector3)}
 
@@ -690,7 +690,7 @@ func _start(wing: String, door: int, ships: Array[Combatant], player_id: String,
 		if launch["wing"] == wing.to_lower():
 			return "wing %s is launching already" % wing
 	if not player_id.is_empty():
-		main.world.return_home()  # the player's launch: the station's rail first (M7-T71)
+		services.world.return_home()  # the player's launch: the station's rail first (M7-T71)
 	var ids := PackedStringArray()
 	var by_id: Dictionary = {}
 	for c: Combatant in ships:
@@ -712,7 +712,7 @@ func _start(wing: String, door: int, ships: Array[Combatant], player_id: String,
 	for c: Combatant in ships:
 		if not c.home_assigned:
 			c.home = s.home_id
-		var own: Wing = main.wings.player_wing() if c.is_player and main.wings != null else null
+		var own: Wing = services.wings.player_wing() if c.is_player and services.wings != null else null
 		if own != null and own.leader == c and own.home == &"":
 			own.home = c.home
 	for id: String in ids:
@@ -726,7 +726,7 @@ func _can_carry(c: Combatant) -> bool:
 
 func _alive(c: Combatant) -> bool:
 	return c != null and is_instance_valid(c) and c.ship != null and is_instance_valid(c.ship) and c.damageable != null \
-			and c.damageable.is_active() and (not c.is_player or main.player_alive)
+			and c.damageable.is_active() and (not c.is_player or services.player_alive)
 
 
 # --- the launch camera -------------------------------------------------------------------------------------------------
@@ -742,12 +742,12 @@ func _direct_camera(launch: Dictionary) -> void:
 		if not step.is_empty() and not _step_starts.has("%s|%s" % [id, step]):
 			_step_starts["%s|%s" % [id, step]] = seq.time_s - seq.step_time(id)
 	if _review_holding:
-		if main != null and main.camera_rig != null and main.camera_rig.playing_shot() == _playing:
+		if services != null and services.camera_rig != null and services.camera_rig.playing_shot() == _playing:
 			if not _until_reached(launch):
 				return  # a review shot plays to its end, whatever launch comes next
-			main.camera_rig.stop_shot()  # its own end: the ship has left the hall
+			services.camera_rig.stop_shot()  # its own end: the ship has left the hall
 		_review_holding = false
-	if _shots_cut or main == null or main.camera_rig == null or sequencer == null:
+	if _shots_cut or services == null or services.camera_rig == null or sequencer == null:
 		return
 	var due := PackedInt32Array()
 	for i: int in shots.size():
@@ -776,7 +776,7 @@ func _direct_camera(launch: Dictionary) -> void:
 # The director's shot ends this tick (its last key, or its `until`), or nothing is on screen: the next shot must go on now, so the
 # cockpit never shows between.
 func _shot_ending(launch: Dictionary) -> bool:
-	var rig: CameraRig = main.camera_rig
+	var rig: CameraRig = services.camera_rig
 	if not rig.is_playing_shot():
 		return true
 	if rig.playing_shot() != _playing:
@@ -786,7 +786,7 @@ func _shot_ending(launch: Dictionary) -> bool:
 
 # The shot on screen has had its least hold and its fighter has reached the variant's `until` step.
 func _until_reached(launch: Dictionary) -> bool:
-	if _playing_until == &"" or main.camera_rig.shot_time_s() < profile.min_shot_s - LaunchSequence.EPS_S:
+	if _playing_until == &"" or services.camera_rig.shot_time_s() < profile.min_shot_s - LaunchSequence.EPS_S:
 		return false
 	var seq: LaunchSequence = launch["seq"]
 	var step: int = LaunchProfile.STEPS.find(seq.step_of(_playing_subject))
@@ -868,7 +868,7 @@ func _on_a_new_angle(launch: Dictionary, take: Dictionary, subject: String) -> D
 
 # Whether `shot` would open on a clearly new angle on the shot on screen (`CutAngle`); a cut from the pilot's camera is exempt.
 func _lands_new(shot: CinematicShot, subject: String) -> bool:
-	if main == null or main.camera_rig == null or not main.camera_rig.is_playing_shot():
+	if services == null or services.camera_rig == null or not services.camera_rig.is_playing_shot():
 		return true
 	var pose: CinematicShot.Pose = shot.pose_at(0.0, _actor_pose_of.bind(subject), _origin_to_local)
 	if pose == null:
@@ -876,7 +876,7 @@ func _lands_new(shot: CinematicShot, subject: String) -> bool:
 	var fighter: Variant = _actor_pose_of("fighter", subject)
 	var filmed: Vector3 = CutAngle.subject_of(pose.transform, pose.look_at, pose.fov,
 			(fighter as Transform3D).origin if fighter is Transform3D else null)
-	return CutAngle.is_new(main.camera_rig.active_camera().global_transform, pose.transform, filmed)
+	return CutAngle.is_new(services.camera_rig.active_camera().global_transform, pose.transform, filmed)
 
 
 func _play(shot: CinematicShot, subject: String, until: StringName = &"") -> void:
@@ -885,7 +885,7 @@ func _play(shot: CinematicShot, subject: String, until: StringName = &"") -> voi
 	_playing_subject = subject
 	var door: Variant = _door_in_station(subject, 1.0)
 	_fixed_bay = door if door != null else Transform3D.IDENTITY  # `bay_fixed`: the door where it was as the shot began
-	main.camera_rig.play_shot(shot, _actor_pose_of.bind(subject), _origin_to_local)
+	services.camera_rig.play_shot(shot, _actor_pose_of.bind(subject), _origin_to_local)
 
 
 ## The fighter a camera phase follows in `launch` (`LaunchProfile.FOLLOWS`), or "" when the launch has none.
@@ -965,7 +965,7 @@ func _actor_pose_of(actor: String, id: String) -> Variant:
 		id = player
 	if actor == "fighter" or actor == "player":
 		if id == player or id.is_empty() or actor == "player":
-			return main.ship.get_global_transform_interpolated() if main != null and main.player_alive else null
+			return services.ship.get_global_transform_interpolated() if services != null and services.player_alive else null
 		var c: Combatant = (_launch_shot["ships"] as Dictionary).get(id)
 		return c.ship.get_global_transform_interpolated() if _alive(c) else null
 	if actor == "bay":
@@ -997,13 +997,13 @@ func _door_in_station(id: String, fraction: float) -> Variant:
 # The followed fighter carries the key light while one of this director's shots is on screen, and loses it after.
 func _light_subject() -> void:
 	var ship: Ship = null
-	if main != null and main.camera_rig != null and _playing != null and main.camera_rig.playing_shot() == _playing:
+	if services != null and services.camera_rig != null and _playing != null and services.camera_rig.playing_shot() == _playing:
 		ship = _subject_ship(_playing_subject)
 	if ship == null:
 		_key_light.detach()
 		return
-	var to_sun: Vector3 = main.space_environment.key_star.global_basis.z \
-			if main.space_environment != null and main.space_environment.key_star != null else Vector3.ZERO
+	var to_sun: Vector3 = services.space_environment.key_star.global_basis.z \
+			if services.space_environment != null and services.space_environment.key_star != null else Vector3.ZERO
 	_key_light.attach(ship, to_sun)
 
 
@@ -1011,13 +1011,13 @@ func _light_subject() -> void:
 func _subject_ship(id: String) -> Ship:
 	var player: String = String(_launch_shot.get("player", "")) if not _launch_shot.is_empty() else ""
 	if id.is_empty() or id == player:
-		return main.ship if main.player_alive else null
+		return services.ship if services.player_alive else null
 	var c: Combatant = (_launch_shot.get("ships", {}) as Dictionary).get(id)
 	return c.ship if _alive(c) else null
 
 
 func _origin_to_local(offset: PackedFloat64Array) -> Vector3:
-	return main.world.universe_to_local(UniversePos.new(offset[0], offset[1], offset[2], main.world.origin.system_id))
+	return services.world.universe_to_local(UniversePos.new(offset[0], offset[1], offset[2], services.world.origin.system_id))
 
 
 # --- console -------------------------------------------------------------------------------------------------------------
@@ -1054,7 +1054,7 @@ func _held_text() -> String:
 func _handoff_text() -> String:
 	if last_handoff.is_empty():
 		return "none"
-	var rest: Vector3 = main.world.rest_velocity() if main != null else Vector3.ZERO
+	var rest: Vector3 = services.world.rest_velocity() if services != null else Vector3.ZERO
 	return "%s from %s at %.1f m/s against the station%s" % [last_handoff["id"], last_handoff["bay"],
 			((last_handoff["velocity"] as Vector3) - rest).length(), " (skipped)" if bool(last_handoff["skipped"]) else ""]
 
