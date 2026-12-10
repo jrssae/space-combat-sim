@@ -40,100 +40,91 @@ from . import capital_bays as bays
 from . import capital_fittings as fittings
 from . import capital_solids as cs
 from .capital_hull import HullRoles
-
-LENGTH_M = 1025.39
-BOW_Z, FORE_END_Z = 50.0, 411.5  # the forward hull's face and its square aft end
-FORE_BANDS = ((95.0, 137.0), (336.0, 367.0))  # the bow band and the aft band, at the reference's grooves
-NOSE_RING = (50.3, 58.0)  # the blue ring round the nose, just behind its grey face (the stills)
-# The face's centre is set back inside a lip round its edge, as the V5c's is (its recess 3.26 m deep). Its lip is 7 to 11.5 m wide;
-# ours is narrower so the array's outer rods, out to 32.1 m from the axis, still root inside the recess (the maintainer's call).
-NOSE_RECESS_M, NOSE_LIP_M = 3.25, 3.0
-NOSE_FLOOR_Z = BOW_Z + NOSE_RECESS_M
-ROOF_Y = 17.2
-DECK_W, DECK_H = 29.0, 46.2  # the raised deck's half width and its top
-DECK_Z = (104.0, 188.0, 352.0)  # its slope's foot and top, and its end inside the tower
-TOWER_Z = (346.0, 468.0)  # the tower's front at the hull and its flat aft face
-TOWER_TOP, TOWER_BOTTOM = 105.0, -127.0
-TOWER_BANDS = ((50.0, 78.0), (-98.0, -75.0))
-TOWER_DRUM_Y, TOWER_DRUM_Z = 142.0, 438.0  # the top of the drum the tower's turret stands on, and its axis
-FIN_BOTTOM = -161.0  # the big pod's foot
-NECK_END_Z = 492.0
-MODULE_Z = (669.0, 725.5)
-MODULE_W, MODULE_Y = 66.0, (-19.8, 52.5)
-BLOCK_Z = (907.3, 964.5)
-BLOCK_W, BLOCK_Y = 127.2, (-82.0, 60.5)
-ENGINE_Y = -12.9
-NOZZLE_XS = (-76.2, 0.0, 76.2)  # the port bell is the starboard one's twin
-NOZZLE_R = 38.0
-SPONSON_Z = (346.0, 416.5)
-SPONSON_X = 89.5
-SPONSON_Y = (-25.0, -69.2)
-GIRDER_W, GIRDER_Y = 13.0, (21.5, 39.5)  # the spine's girder: half width, foot and top
-BOX_W, BOX_Y = 19.8, (4.5, 21.5)  # the spine's lower box
-BUMP_Z, BUMP_TOP = (510.0, 532.0, 645.0, 668.0), 51.2  # the hangar bump: its slopes' feet and tops
-# Q58: three single-Starfury bays in each flank of the bump, one Starfury each, opening outward. Their doors sit in the V5c's
-# three proud frames (28.5 x 18.5 m, standing out to x = 16.5), sized for the maintainer's 17.9 x 8.1 m Starfury with 2 m clear;
-# the halls are 15.5 m deep, their backs either side of a 1 m wall on the axis (M10-T22, option c).
-FURY_BAY_ZS = (555.25, 590.25, 625.75)
-FURY_BAY_Y, FURY_BAY_MOUTH, FURY_BAY_DEPTH, FURY_BAY_WALL = 35.0, (21.9, 12.1), 15.5, 0.5  # the in-game Starfury is 15.4 m across, 7.5 m tall, 9.8 m long
-FURY_FRAME, FURY_FRAME_X = (28.5, 18.5), 16.5  # each frame's size (along z, up) and its face, where the door is
-# Q58: the shuttle bay in the tower's aft face, launching aft over the Starfury bays. One shuttle at a time in its 42 m hall
-# (M10-T22): the 38 m crew shuttle backs in tail first so it launches nose first; the Kestrel docks with its wings folded up.
-SHUTTLE_BAY_Y, SHUTTLE_BAY_MOUTH, SHUTTLE_BAY_DEPTH, SHUTTLE_BAY_WALL = 82.0, (28.0, 24.0), 42.0, 2.0
-STARFURIES_PER_BAY, SHUTTLES_PER_BAY = 1, 2
-# How each craft sits in the shuttle bay, for the docking and launch code (T17): which way in; how far behind the bay's craft
-# point its origin goes so its length sits mid-hall (both origins are well aft of mid-length); and the Kestrel's folded wings,
-# each turned up 90 degrees about its root joint (in its own frame), leaving it 23.3 m across, 19.5 m tall, clear of deck and roof
-# (the Kestrel as rebuilt from its reference, M10-T97).
-SHUTTLE_POSES = {
-    "ea_shuttle": {"entry": "tail_first", "inset_m": 4.5},
-    "ea_atmo_shuttle": {"entry": "tail_first", "inset_m": 4.53, "wings": "folded_up", "fold_deg": 90.0, "fold_joint_m": [10.77, -1.064],
-                        "folded_size_m": [23.3, 19.5, 29.0], "folded_y_m": [-5.53, 13.98]},
-}
-FURY, SHUTTLE = "starfury_ally", "ea_shuttle"
-
-HULL = HullRoles(side="hull", deck="hull_panel", keel="hull")  # the show's ship is light all over, its keel too
-DARK = HullRoles(side="hull_dark", deck="hull_dark", keel="hull_dark")
-PANEL = HullRoles(side="hull_panel", deck="hull_panel", keel="hull_panel")
-BAND = HullRoles(side="stripe", deck="stripe", keel="stripe", cap="stripe")
-
-
-def _put(section: str, m: cp.Module, side: str = cp.CENTRE) -> cp.Module:
-    return m.in_section(section).on_side(side)
-
-
-def _lerp(z: float, table: list[tuple[float, float]]) -> float:
-    return float(np.interp(z, [a for a, _ in table], [b for _, b in table]))
-
-
-def _ring(outline: list[tuple[float, float]], z: float) -> list[tuple[float, float, float]]:
-    return [(x, y, z) for x, y in outline]
-
-
-def _rounded(w: float, top: float, bottom: float, r: float, r_low: float | None = None, n: int = 3) -> list[tuple[float, float]]:
-    """A rectangle ``w`` either side of the axis from ``bottom`` to ``top`` with its corners rounded (``r`` above, ``r_low`` below)."""
-    rl = r if r_low is None else r_low
-    out = []
-    for cx, cy, rad, a0 in ((w - r, top - r, r, 0.0), (-w + r, top - r, r, 90.0), (-w + rl, bottom + rl, rl, 180.0), (w - rl, bottom + rl, rl, 270.0)):
-        out += [(cx + rad * np.cos(np.radians(a)), cy + rad * np.sin(np.radians(a))) for a in np.linspace(a0, a0 + 90.0, n + 1)]
-    return out
-
-
-def _clip(outline: list[tuple[float, float]], keep) -> list[tuple[float, float]]:  # noqa: ANN001 - a linear function of a point
-    """The part of a convex outline where ``keep(p)`` is not negative."""
-    out: list[tuple[float, float]] = []
-    for a, b in zip(outline, outline[1:] + outline[:1], strict=True):
-        fa, fb = keep(a), keep(b)
-        if fa >= 0.0:
-            out.append(a)
-        if (fa >= 0.0) != (fb >= 0.0):
-            t = fa / (fa - fb)
-            out.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
-    return out
-
-
-def _painted(z0: float, z1: float, bands: tuple[tuple[float, float], ...]) -> bool:
-    return any(lo <= z0 and z1 <= hi for lo, hi in bands)
+# The measured table and the parts aft of the tower live in their own modules; every name is importable from here as before.
+from .ea_hyperion_aft import (
+    BIG_TANKS,
+    CHORD_H,
+    CHORD_W,
+    FRAME_Z,
+    SMALL_TANKS,
+    _member,
+    _spine,
+    aft_spine,
+    engines,
+    hangar,
+    lattice,
+    lower_chord_aft,
+    lower_chord_fore,
+    module,
+    tanks,
+    truss,
+)
+from .ea_hyperion_dims import (
+    BAND,
+    BLOCK_W,
+    BLOCK_Y,
+    BLOCK_Z,
+    BOW_Z,
+    BOX_W,
+    BOX_Y,
+    BUMP_TOP,
+    BUMP_Z,
+    DARK,
+    DECK_H,
+    DECK_W,
+    DECK_Z,
+    ENGINE_Y,
+    FIN_BOTTOM,
+    FORE_BANDS,
+    FORE_END_Z,
+    FURY,
+    FURY_BAY_DEPTH,
+    FURY_BAY_MOUTH,
+    FURY_BAY_WALL,
+    FURY_BAY_Y,
+    FURY_BAY_ZS,
+    FURY_FRAME,
+    FURY_FRAME_X,
+    GIRDER_W,
+    GIRDER_Y,
+    HULL,
+    LENGTH_M,
+    MODULE_W,
+    MODULE_Y,
+    MODULE_Z,
+    NECK_END_Z,
+    NOSE_FLOOR_Z,
+    NOSE_LIP_M,
+    NOSE_RECESS_M,
+    NOSE_RING,
+    NOZZLE_R,
+    NOZZLE_XS,
+    PANEL,
+    ROOF_Y,
+    SHUTTLE,
+    SHUTTLES_PER_BAY,
+    SHUTTLE_BAY_DEPTH,
+    SHUTTLE_BAY_MOUTH,
+    SHUTTLE_BAY_WALL,
+    SHUTTLE_BAY_Y,
+    SHUTTLE_POSES,
+    SPONSON_X,
+    SPONSON_Y,
+    SPONSON_Z,
+    STARFURIES_PER_BAY,
+    TOWER_BANDS,
+    TOWER_BOTTOM,
+    TOWER_DRUM_Y,
+    TOWER_DRUM_Z,
+    TOWER_TOP,
+    TOWER_Z,
+    _clip,
+    _lerp,
+    _painted,
+    _put,
+    _ring,
+    _rounded,
+)
 
 
 # --- the forward hull ----------------------------------------------------------------------------------------------------
@@ -448,196 +439,6 @@ def tower(s: Style) -> list[cp.Module]:
         profile = [(0.0, 0.0), (0.0, r), (length - cap, r), (length - 0.3 * cap, 0.7 * r), (length, 0.0)]
         out.append(cs.round_body(f"tower_pod_{k + 1}", (0.0, TOWER_BOTTOM + 1.0, z), (0.0, foot, z), profile, s, hull, sides=20, creases={1, 2}))
     return [_put("bridge", m) for m in out] + [_put("bridge", m, cp.RIGHT) for m in sides]
-
-
-# --- the truss, the hangar bump, the reactor module and the aft spine -------------------------------------------------------
-def _member(name: str, a: tuple[float, float], b: tuple[float, float], half_x: float, half_z: float, s: Style) -> cp.Module:
-    """A diagonal of a side web from (z, y) ``a`` to ``b``: ``half_x`` thick either side of the axis, ``2 * half_z`` along z."""
-    return cs.convex(name, [(x, y, z + dz) for z, y in (a, b) for x in (-half_x, half_x) for dz in (-half_z, half_z)], s, DARK)
-
-
-def lower_chord_fore(z: float) -> float:
-    """The forward truss's lower chord: its underside at ``z``, rising aft from the tower's foot."""
-    return _lerp(z, [(470.0, -79.6), (MODULE_Z[0], -13.2)])
-
-
-def lower_chord_aft(z: float) -> float:
-    """The aft spine's lower chord: its underside at ``z``, falling to the engine block."""
-    return _lerp(z, [(MODULE_Z[1], -15.0), (BLOCK_Z[0], -75.0)])
-
-
-CHORD_W, CHORD_H = 6.5, 17.5
-
-
-def _spine(prefix: str, z0: float, z1: float, s: Style, top: float = GIRDER_Y[1]) -> list[cp.Module]:
-    """The girder and the lower box from ``z0`` to ``z1``."""
-    shoulder = [(-BOX_W, BOX_Y[1] - 2.0), (BOX_W, BOX_Y[1] - 2.0), (GIRDER_W, 26.5), (-GIRDER_W, 26.5)]  # the box's top edges lean in to the girder
-    return [cs.box(f"{prefix}_girder", (-GIRDER_W, GIRDER_Y[0], z0), (GIRDER_W, top, z1), s, HULL),
-            cs.box(f"{prefix}_box", (-BOX_W, BOX_Y[0], z0), (BOX_W, BOX_Y[1], z1), s, PANEL),
-            cs.prism(f"{prefix}_shoulder", shoulder, z0, z1, s, PANEL)]
-
-
-def truss(s: Style) -> list[cp.Module]:
-    """The neck behind the tower, the girder and lower box, the lower chord rising aft, the web's diagonals and the frame of
-    struts ahead of the module."""
-    z0, z1 = NECK_END_Z, MODULE_Z[0]
-    neck = [(x, y, z) for x in (-18.0, 18.0) for z, ys in ((TOWER_Z[1] - 2.0, (66.0, -94.0)), (488.0, (51.5, -78.5)), (z0, (GIRDER_Y[1], -75.0))) for y in ys]
-    out = [cs.convex("neck", neck, s, HULL), *(_spine("truss", z0 - 1.0, z1 + 1.0, s)[1:])]
-    out.append(cs.box("girder_foot", (-GIRDER_W, GIRDER_Y[0], z0 - 1.0), (GIRDER_W, FURY_BAY_Y - FURY_BAY_MOUTH[1] / 2 - FURY_BAY_WALL, z1 + 1.0), s, HULL))
-    chord = [(x, y, z) for z in (TOWER_Z[1] + 2.0, z1 + 1.0) for x in (-CHORD_W, CHORD_W) for y in (lower_chord_fore(z), lower_chord_fore(z) + CHORD_H)]
-    out.append(cs.convex("chord_fore", chord, s, DARK))
-    for k, (a, b) in enumerate(((502.5, 531.0), (556.0, 541.0), (580.0, 595.0), (622.5, 611.0))):
-        out.append(_member(f"web_fore_{k + 1}", (a, BOX_Y[0] + 1.0), (b, lower_chord_fore(b) + CHORD_H), 4.5, 5.0, s))
-    return [_put("truss", m) for m in out] + [_put("truss", m, cp.RIGHT) for m in lattice(s)] + hangar(s)
-
-
-def hangar(s: Style) -> list[cp.Module]:
-    """The hangar bump on the girder (Q58): solid between and round the Starfury bays, a cap over them, the wall between
-    their backs, and the three starboard bays, each opening outward through its proud frame and holding one Starfury (the port
-    ones are their twins)."""
-    f0, f1, a1, a0 = BUMP_Z
-    half = FURY_BAY_MOUTH[0] / 2 + FURY_BAY_WALL
-    lo = FURY_BAY_Y - FURY_BAY_MOUTH[1] / 2 - FURY_BAY_WALL
-    hi = FURY_BAY_Y + FURY_BAY_MOUTH[1] / 2 + FURY_BAY_WALL
-    first, last = FURY_BAY_ZS[0] - half, FURY_BAY_ZS[-1] + half
-    w = GIRDER_W
-
-    def slab(name: str, za: float, zb: float, top_a: float, top_b: float, bottom: float = lo) -> cp.Module:
-        return cs.convex(name, [(x, y, z) for z, t in ((za, top_a), (zb, top_b)) for x in (-w, w) for y in (bottom, t)], s, HULL)
-    out = [slab("bump_fore", NECK_END_Z - 1.0, f0, GIRDER_Y[1], GIRDER_Y[1]), slab("bump_rise", f0, f1, GIRDER_Y[1], BUMP_TOP),
-           slab("bump_front", f1, first, BUMP_TOP, BUMP_TOP), slab("bump_back", last, a1, BUMP_TOP, BUMP_TOP),
-           slab("bump_fall", a1, a0, BUMP_TOP, GIRDER_Y[1]), slab("bump_aft", a0, MODULE_Z[0] + 1.0, GIRDER_Y[1], GIRDER_Y[1]),
-           slab("bump_cap", first, last, BUMP_TOP, BUMP_TOP, hi)]
-    for k, (za, zb) in enumerate(zip(FURY_BAY_ZS, FURY_BAY_ZS[1:], strict=False)):
-        out.append(slab(f"bump_web_{k + 1}", za + half, zb - half, BUMP_TOP, BUMP_TOP))
-    back = FURY_FRAME_X - FURY_BAY_DEPTH - FURY_BAY_WALL
-    out.append(cs.box("bump_core", (-back, lo, first), (back, hi, last), s, HULL))
-    out = [_put("truss", m) for m in out]
-    outward = np.array([[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]])  # a bay's way out (-z) turned to +x, its width along z
-    fz, fy = FURY_FRAME[0] / 2, FURY_FRAME[1] / 2
-    for k, z in enumerate(FURY_BAY_ZS):
-        bay = bays.launch_bay(f"bay_fury_{k + 1}_r", FURY_BAY_MOUTH, FURY_BAY_DEPTH, s, FURY_BAY_WALL, lit=True, rim=False, door=True, metal=True)
-        out.append(_put("hangar_r", bay.transformed(outward, (FURY_FRAME_X, FURY_BAY_Y, z)).with_params(cp.BAY, craft=FURY, capacity=STARFURIES_PER_BAY), cp.RIGHT))
-        # The proud frame round the bay's housing, from the bump's flank out to the door's face.
-        y0, y1 = FURY_BAY_Y - fy, FURY_BAY_Y + fy
-        for name, a, b in (("fore", (y0, z - fz), (y1, z - half)), ("aft", (y0, z + half), (y1, z + fz)),
-                           ("top", (hi, z - half), (y1, z + half)), ("foot", (y0, z - half), (lo, z + half))):
-            out.append(_put("hangar_r", cs.box(f"bay_frame_{k + 1}_{name}_r", (w, a[0], a[1]), (FURY_FRAME_X, b[0], b[1]), s, HULL), cp.RIGHT))
-    return out
-
-
-def lattice(s: Style) -> list[cp.Module]:
-    """The starboard half of the frame of struts in the lower box's plane ahead of the module: two struts out from the box and
-    a rail and cross member at the frame's edge."""
-    y0, y1 = 6.5, 15.5
-
-    def strut(name: str, a: tuple[float, float], b: tuple[float, float], half: float = 1.5) -> cp.Module:
-        (za, xa), (zb, xb) = a, b
-        d = np.array([xb - xa, zb - za]) / np.hypot(xb - xa, zb - za)
-        nx, nz = -d[1] * half, d[0] * half
-        return cs.convex(name, [(x + sx * nx, y, z + sx * nz) for z, x in (a, b) for sx in (-1.0, 1.0) for y in (y0, y1)], s, DARK)
-    z1 = MODULE_Z[0] + 1.0
-    # Under the frame's front a drop leads down to a lower rail running aft to the module.
-    drop = cs.convex("lattice_drop_r", [(x, y, z) for x in (37.0, 46.0) for z, y in ((625.5, y0), (633.0, y0), (640.0, -7.0), (640.0, -13.0), (633.5, -13.0))], s, DARK)
-    return [strut("strut_long_r", (560.0, BOX_W - 1.0), (625.0, 39.0), 5.0), strut("strut_short_r", (600.0, BOX_W - 1.0), (626.0, 30.0), 1.6),
-            cs.box("lattice_rail_r", (49.5, y0, 625.0), (59.5, y1, z1), s, DARK), cs.box("lattice_front_r", (BOX_W - 1.0, y0, 625.0), (61.0, y1, 634.0), s, DARK),
-            drop, cs.box("lattice_rail_low_r", (37.0, -13.0, 639.0), (46.0, -7.0, z1), s, DARK)]
-
-
-def module(s: Style) -> list[cp.Module]:
-    """The reactor module on the spine: a box with rounded edges, chamfered aft, and louvred panels on its flanks."""
-    z0, z1 = MODULE_Z
-    lo, hi = MODULE_Y
-    rings = _ring(_rounded(MODULE_W, hi, lo, 6.0), z0) + _ring(_rounded(MODULE_W, hi, lo, 6.0), z1 - 3.5) + _ring(_rounded(MODULE_W - 3.5, hi - 2.5, lo + 2.5, 5.0), z1)
-    box = cs.convex("module", rings, s, HULL)
-    louvre = cs.box("module_louvre_r", (MODULE_W - 0.5, 2.0, z0 + 8.0), (MODULE_W + 0.8, 30.0, z1 - 8.0), s, DARK, skin=cp.SKIN_FITTING)
-    return [_put("reactor", box), _put("reactor", louvre, cp.RIGHT)]
-
-
-def aft_spine(s: Style) -> list[cp.Module]:
-    """The aft spine: the girder and lower box, the lower chord falling to the engine block and the web's diagonals."""
-    z0, z1 = MODULE_Z[1] - 1.0, BLOCK_Z[0] + 1.0
-    out = _spine("spine", z0, z1, s)
-    out.append(cs.convex("chord_aft", [(x, y, z) for z in (z0, z1) for x in (-CHORD_W, CHORD_W) for y in (lower_chord_aft(z), lower_chord_aft(z) + CHORD_H)], s, DARK))
-    for k, (a, b) in enumerate(((776.0, 786.0), (817.5, 803.0), (834.0, 850.0), (894.5, 865.0))):
-        out.append(_member(f"web_aft_{k + 1}", (a, BOX_Y[0] + 1.0), (b, lower_chord_aft(b) + CHORD_H), 4.5, 5.0, s))
-    # The struts out from the lower box to the tanks' frame, and its cross member.
-    y0, y1 = 6.0, 18.0
-    strut = cs.convex("spine_strut_r", [(x, y, z) for x, z in ((BOX_W - 1.0, 767.0), (BOX_W - 1.0, 794.0), (45.0, 824.0), (45.0, 851.0)) for y in (y0, y1)], s, DARK)
-    return [_put("spine_aft", m) for m in out] + [_put("spine_aft", strut, cp.RIGHT)]
-
-
-# --- the tanks and the engines -------------------------------------------------------------------------------------------
-BIG_TANKS = (("top", 70.5, 37.75, 13.75), ("low", 70.5, -60.25, 13.75))  # x, y, radius; painted blue (the stills)
-FRAME_Z = (842.5, 854.5)
-SMALL_TANKS = tuple((f"{k + 1}{tag}", x, y) for k, x in enumerate((33.3, 63.2, 93.1)) for tag, y in (("a", 0.5), ("b", -23.5)))
-
-
-def tanks(s: Style) -> list[cp.Module]:
-    """The starboard fuel tanks: two big blue capsules and six small ones ahead of the block, the plates the big ones lie in,
-    the frame post ahead of them and the outrigger rail."""
-    z1 = BLOCK_Z[0] + 1.0
-    out = []
-    z0 = 828.0  # a long pointed nose, as the reference's
-    for tag, x, y, r in BIG_TANKS:
-        nose = [(dz, r * k) for dz, k in ((0.0, 0.25), (2.0, 0.38), (8.0, 0.45), (10.0, 0.67), (12.0, 0.8), (14.0, 0.89), (16.0, 0.96), (19.0, 1.0))]
-        out.append(cs.round_body(f"tank_{tag}_r", (x, y, z0), (x, y, z1), [(0.0, 0.0), *nose, (z1 - z0, r), (z1 - z0, 0.0)], s, s.material("stripe"),
-                                 sides=16, creases={len(nose)}))
-    z0 = 854.0  # the small tanks: a slim neck ahead of the full barrel
-    for tag, x, y in SMALL_TANKS:
-        profile = [(0.0, 0.0), (0.0, 4.0), (1.5, 6.0), (17.0, 6.0), (19.0, 9.4), (z1 - z0, 9.4), (z1 - z0, 0.0)]
-        out.append(cs.round_body(f"tank_{tag}_r", (x, y, z0), (x, y, z1), profile, s, s.material("hull_panel"), sides=16, creases={1, 2, 3, 4, 5}))
-        if tag.endswith("a"):  # each pair joined by a web along its necks
-            out.append(cs.box(f"tank_web_{tag[:-1]}_r", (x - 3.0, SMALL_TANKS[1][2], z0 + 1.0), (x + 3.0, y, z0 + 12.0), s, DARK))
-    # Each plate thickens toward the tanks' middle at its front, where it meets the frame.
-    for tag, (inner, outer, foot) in (("top", (39.0, 48.0, 28.5)), ("low", (-61.5, -71.0, -52.0))):
-        lip = [(x, y, z) for x in (39.5, 101.5) for z, y in ((FRAME_Z[1], outer), (FRAME_Z[1], foot), (868.0, inner), (868.0, outer))]
-        out.append(cs.convex(f"tank_plate_lip_{tag}_r", lip, s, DARK))
-        out.append(cs.box(f"tank_plate_{tag}_r", (39.5, min(inner, outer), 867.5), (101.5, max(inner, outer), z1), s, DARK))
-    out.append(cs.box("tank_post_r", (75.0, -61.0, 817.5), (82.5, 39.5, 826.5), s, DARK))
-    # The frame across the tanks' noses: two posts and a bar out from the spine's lower box.
-    for k, (xa, xb) in enumerate(((39.5, 57.0), (84.0, 101.5))):
-        out.append(cs.box(f"tank_frame_post_{k + 1}_r", (xa, -57.5, FRAME_Z[0]), (xb, 38.5, FRAME_Z[1]), s, DARK))
-    out.append(cs.box("tank_frame_bar_r", (BOX_W - 1.0, 6.5, 848.0), (112.0, 19.5, 858.5), s, DARK))
-    brace = [(x, y, z) for z, xs, ys in ((FRAME_Z[1], (98.0, 114.0), (0.5, 18.5)), (866.0, (106.5, 122.0), (6.0, 18.5))) for x in xs for y in ys]
-    out.append(cs.convex("tank_outrigger_brace_r", brace, s, DARK))
-    out.append(cs.box("tank_outrigger_r", (112.0, 6.0, 865.0), (122.0, 18.5, z1), s, DARK))
-    return [_put("fuel_r", m, cp.RIGHT) for m in out]
-
-
-def engines(s: Style) -> list[cp.Module]:
-    """The engine block (solid to 953.5 m, an open frame of side walls and plates aft of it round the bells' throats), the
-    three bells, each with its engine hardpoint and a pipe over and under it, and the rails over and under the bells."""
-    z0, z1 = BLOCK_Z
-    lo, hi = BLOCK_Y
-    face = 953.5
-    rings = _ring(_rounded(BLOCK_W, hi, lo, 10.0), z0) + _ring(_rounded(BLOCK_W, hi, lo, 10.0), face)
-    out = [_put("engines", cs.convex("engine_block", rings, s, HULL)),
-           _put("engines", cs.box("engine_frame_top", (-118.8, 52.0, face - 1.0), (118.8, 58.5, z1), s, HULL)),
-           _put("engines", cs.box("engine_frame_low", (-118.2, -80.0, face - 1.0), (118.2, -73.5, z1), s, HULL))]
-    wall = [(105.5, hi - 6.0), (BLOCK_W - 10.0, hi), (BLOCK_W, hi - 10.0), (BLOCK_W, lo + 10.0), (BLOCK_W - 10.0, lo), (105.5, lo + 6.0)]
-    out.append(_put("engines", cs.prism("engine_frame_side_r", wall, face - 1.0, z1, s, HULL), cp.RIGHT))
-    for tag, (y0, y1) in (("top", (27.5, 44.0)), ("low", (-69.0, -53.5))):
-        ym, r = 0.5 * (y0 + y1), 0.5 * (y1 - y0)
-        pts = [(sx * (82.0 - r + r * np.cos(a)), ym + r * np.sin(a), z) for sx in (-1.0, 1.0) for a in np.linspace(-0.5 * np.pi, 0.5 * np.pi, 5)
-               for z in (z1 - 2.0, 987.0)]
-        out.append(_put("engines", cs.convex(f"engine_rail_{tag}", pts, s, PANEL)))
-    dark, metal, glow = s.material("hull_dark"), s.material("nozzle"), s.material("nozzle_throat")
-    at = lambda z: z - (face - 1.0)  # noqa: E731 - the profile is written at the ship's z
-    profile = [(0.0, 0.0), (0.0, 20.5), (at(975.0), 27.8), (at(990.0), 31.5), (at(1005.0), 35.0), (at(LENGTH_M), NOZZLE_R),
-               (at(LENGTH_M), 25.3), (at(1013.0), 22.5), (at(1013.0), 0.0)]  # a shallow bore: a deeper one costs more collision than the budget
-    mats = [dark, metal, metal, metal, metal, glow, glow, glow]
-    for name, part, x, side, pipes in (("engine_centre", "engine_bell", NOZZLE_XS[1], cp.CENTRE, ((16.0, 6.0), (-38.0, 6.0))),
-                                       ("engine_r", "engine_bell_r", NOZZLE_XS[2], cp.RIGHT, ((33.5, 7.5), (-59.0, 7.5)))):
-        bell = cs.round_body(part, (x, ENGINE_Y, face - 1.0), (x, ENGINE_Y, LENGTH_M), profile, s, mats, sides=24,
-                             creases={1, 2, 3, 4, 5, 6, 7}, skin=cp.SKIN_FITTING, hollow_from=6)
-        point = cp.Hardpoint(name, cp.ENGINE, (x, ENGINE_Y, LENGTH_M), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"share": 1.0 / 3.0, "radius_m": 24.0})
-        out.append(_put("engines", dataclasses.replace(bell, hardpoints=(point,)), side))
-        for k, (y, r) in enumerate(pipes):
-            pipe = cs.round_body(f"engine_pipe_{k + 1}" + ("_r" if side == cp.RIGHT else "_c"), (x, y, face - 1.0), (x, y, 970.0), [(0.0, 0.0), (0.0, r), (17.0, r), (17.0, 0.0)], s, dark,
-                                 sides=12, creases={1, 2}, skin=cp.SKIN_FITTING)
-            out.append(_put("engines", pipe, side))
-    return out
 
 
 # --- marks -----------------------------------------------------------------------------------------------------------------
