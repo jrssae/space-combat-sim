@@ -3,6 +3,7 @@
 # Flight
 res://tests/unit/test_project_settings.gd
 res://tests/unit/test_flight_model.gd
+res://tests/unit/test_flight_model_extras.gd
 res://tests/unit/test_flight_assist.gd
 res://tests/unit/test_flight_model_propellant.gd
 res://tests/unit/test_speed_governor.gd
