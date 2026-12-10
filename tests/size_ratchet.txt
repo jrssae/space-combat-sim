@@ -15,7 +15,6 @@ docs/research-notes.md 18610 tokens
 docs/research/scaling-to-500-ships.md 14236 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12525 tokens
-native/src/turret_rows.rs 1138 lines
 scripts/station_sheet_node.gd 606 lines
 src/ai/ai_pilot.gd 1014 lines
 src/ai/ai_pilot_driver.gd 934 lines

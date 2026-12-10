@@ -844,7 +844,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	for path: String in [INTERCEPT_KERNEL_FILE, CAPITAL_INTERCEPT_FILE]:
 		assert_false(FileAccess.get_file_as_string(path).contains("static mut"), "no shared state in %s" % path.get_file())
 	# One battery model for both (Q81): the grid's shell and the capitals' kernel fire through the same function.
-	assert_true(FileAccess.get_file_as_string("res://native/src/turret_rows.rs").contains("ik::fire_battery("),
+	assert_true(FileAccess.get_file_as_string("res://native/src/turret_rows/interceptors.rs").contains("ik::fire_battery("),
 			"the grid's batteries fire through the shared kernel")
 	assert_true(FileAccess.get_file_as_string(CAPITAL_INTERCEPT_FILE).contains("ik::fire_battery("),
 			"the capitals' batteries fire through the shared kernel")
