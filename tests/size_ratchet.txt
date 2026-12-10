@@ -14,7 +14,6 @@ tests/integration/test_bench.gd 724 lines
 tests/integration/test_cargo_bay.gd 764 lines
 tests/integration/test_docking.gd 912 lines
 tests/integration/test_encounters.gd 655 lines
-tests/integration/test_launch_bay.gd 726 lines
 tests/integration/test_standins.gd 637 lines
 tests/integration/test_strike_carrier.gd 620 lines
 tests/integration/test_weapons.gd 755 lines
