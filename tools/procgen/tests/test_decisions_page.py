@@ -37,6 +37,21 @@ class DecisionsPageTests(unittest.TestCase):
                     cited |= set(re.findall(r"\bD\d{1,3}(?:\.\d+)?[a-z]?\b", path.read_text(encoding="utf8", errors="ignore")))
         self.assertEqual(cited - defined - known, set())
 
+    def test_a_four_column_table_gives_the_question_and_the_final_answer(self) -> None:
+        header = gen_decisions.question_columns(["Q", "Question", "Proposed answer (default)", "Answer"])
+        self.assertEqual(header, (1, 3))
+        self.assertEqual(gen_decisions.question_columns(["Q", "Task", "Question", "Answer"]), (2, 3))
+        self.assertEqual(gen_decisions.question_columns(["Q", "Subject", "Decision"]), (1, 2))
+
+    def test_a_cut_keeps_the_supersede_note(self) -> None:
+        text = "A long first sentence that fills most of the room we have. " * 3 + "Superseded in part by Q12: the splits."
+        out = gen_decisions.cut(text, 100)
+        self.assertIn("Superseded in part by Q12", out)
+
+    def test_generated_pages_show_questions_not_proposals(self) -> None:
+        text = (ROOT / "docs" / "architecture" / "decisions" / "q-m6.md").read_text(encoding="utf8")
+        self.assertIn("**Q2** Where is Babylon 5?", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,7 @@ D_ROW = re.compile(r"^\| (D\d+[a-z]?(?:\.\d+)?) \| (.*)$")
 D_BULLET = re.compile(r"^- \*\*(D\d+(?:\.\d+)?) (.*)$")
 D_HEAD = re.compile(r"^#{2,4} (D\d+(?:\.\d+)?) (.*)$")
 Q_ROW = re.compile(r"^\| (Q\d+[a-z]?) \| (.*)$")
+Q_HEAD = re.compile(r"^\| Q \| (.*)$")
 MILESTONE_FILE = re.compile(r"^m(\d+(?:\.\d+)?)-")
 HEADING = re.compile(r"^(#{1,6}) (.*)$")
 
@@ -47,11 +48,22 @@ def plain(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("**", "").replace("\\|", "/")).strip(" |")
 
 
+SUPERSEDE = re.compile(r"(?:superseded|withdrawn|replaced by Q)\b[^.;)|]{0,50}", re.I)
+
+
 def cut(text: str, limit: int) -> str:
-    """Shorten at a sentence end past a third of the limit, else at a word."""
+    """Shorten at a sentence end past a third of the limit, else at a word; a supersede note always survives."""
     text = plain(text)
     if len(text) <= limit:
         return text
+    short = cut_plain(text, limit)
+    note = SUPERSEDE.search(text)
+    if note and note.group(0).strip() not in short:
+        short = f"{short.removesuffix(' ...')} ({note.group(0).strip()})"
+    return short
+
+
+def cut_plain(text: str, limit: int) -> str:
     head = text[:limit]
     ends = [m.end() for m in re.finditer(r"[.;:)] ", head) if m.end() > limit // 3
             and head[: m.end()].count("(") <= head[: m.end()].count(")")]
@@ -125,6 +137,14 @@ def render_decisions(found: dict[str, tuple[str, str]], qfiles: list[tuple[str, 
     return "\n".join(out) + "\n"
 
 
+def question_columns(header: list[str]) -> tuple[int, int]:
+    """Columns of the question and of its final answer, by header name; a proposed answer is never the one."""
+    low = [h.lower() for h in header]
+    q = next((i for i, h in enumerate(low) if h.startswith(("question", "subject"))), 1)
+    a = next((i for i, h in enumerate(low) if h.startswith(("answer", "decision"))), len(header) - 1)
+    return q, a
+
+
 def collect_questions() -> list[tuple[str, str, list[str], str]]:
     result = []
     for path in sorted((DOCS / "milestones").glob("m*.md"), key=lambda p: float(MILESTONE_FILE.match(p.name).group(1))
@@ -133,13 +153,15 @@ def collect_questions() -> list[tuple[str, str, list[str], str]]:
         if not mm:
             continue
         lines = []
+        cols = (1, -1)
         for line in path.read_text(encoding="utf8").splitlines():
-            if m := Q_ROW.match(line):
+            if m := Q_HEAD.match(line):
+                cols = question_columns([plain(c) for c in ("Q | " + m.group(1)).split(" | ")])
+            elif m := Q_ROW.match(line):
                 cells = [plain(c) for c in (m.group(1) + " | " + m.group(2)).split(" | ")]
-                if len(cells) >= 4:
-                    cells = [cells[0]] + cells[2:4]
                 if len(cells) >= 3:
-                    lines.append(f"- **{cells[0]}** {cut(cells[1], 70)}: {cut(cells[2], 120)}")
+                    q, a = (cells[i] if -len(cells) <= i < len(cells) else cells[-1] for i in cols)
+                    lines.append(f"- **{cells[0]}** {cut(q, 70)}: {cut(a, 120)}")
         if lines:
             result.append((f"M{mm.group(1)}", path.name, lines, path.name))
     return result
