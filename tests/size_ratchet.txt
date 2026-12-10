@@ -39,7 +39,6 @@ src/props/jumpgate_host.gd 1088 lines
 src/ship/ship.gd 1321 lines
 src/ship/thruster_visuals.gd 732 lines
 src/targeting/targeting_controller.gd 663 lines
-src/world/docking_director.gd 1734 lines
 src/world/liner_traffic.gd 684 lines
 src/world/station_traffic.gd 1583 lines
 src/world/world_frame.gd 1067 lines
