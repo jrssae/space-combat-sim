@@ -24,7 +24,12 @@ static func rows(table: FactionTable, data: ShipCatalogData) -> Array[Dictionary
 			fighters.append("`%s`" % f)
 		var others: PackedStringArray = []
 		for type_id: StringName in data.ids():
-			if data.faction(type_id) == id and not table.fighters(id).has(type_id):
+			if data.faction(type_id) != id or table.fighters(id).has(type_id):
+				continue
+			# Fighter-class types outside the faction's own list still belong in the fighters column.
+			if data.role(type_id) == &"fighter":
+				fighters.append("`%s`" % type_id)
+			else:
 				others.append("`%s`" % type_id)
 		var mines: PackedStringArray = []
 		for mine: String in [table.mine(id), table.battle_mine(id)]:

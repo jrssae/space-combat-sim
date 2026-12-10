@@ -31,3 +31,22 @@ func test_a_changed_value_changes_the_page() -> void:
 	assert_string_contains(page, "| `p` | scenarios only | idle 1 | - | 90 |")
 	rows[0]["cruise"] = "95"
 	assert_ne(AiProfileDoc.render(rows), page)
+
+
+func test_a_fighter_outside_the_factions_list_is_not_filed_as_a_capital() -> void:
+	var table: FactionTable = FactionDoc.table()
+	var data: ShipCatalogData = ShipCatalog.data()
+	var checked: int = 0
+	for row: Dictionary in FactionDoc.rows(table, data):
+		var fighters: String = str(row["fighters"])
+		var capitals: String = str(row["capitals"])
+		for type_id: StringName in data.ids():
+			if data.faction(type_id) != StringName(row["id"]):
+				continue
+			var tag: String = "`%s`" % type_id
+			if data.role(type_id) == &"fighter":
+				assert_true(fighters.contains(tag), "%s is a fighter, so it belongs in the fighters column" % type_id)
+				assert_false(capitals.contains(tag), "%s is a fighter, not a capital" % type_id)
+				if not table.fighters(StringName(row["id"])).has(type_id):
+					checked += 1
+	assert_gt(checked, 0, "the catalogue has a fighter that is not in its faction's fighters list")
