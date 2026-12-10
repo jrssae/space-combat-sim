@@ -16,8 +16,8 @@ Do not read the whole codebase. The guide is the contract; this skill only order
 5. `docs/catalogue/ships.md`
 6. `tests/fixtures/missions/templates/escort/` (script, scenario, dialog, test)
 
-`docs/README.md` ("Write a mission") holds the budget and the same list. Grep `docs/architecture/missions.md` only when you
-add a verb or a trigger. Read the mission's own milestone file for its beats and lines.
+`docs/README.md` ("Write a mission") holds the budget and the same list. Read "Adding a verb or trigger" in
+`docs/architecture/missions.md` only when you add a verb or a trigger. Read the mission's own milestone file for its beats and lines.
 
 ## Steps
 

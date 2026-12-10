@@ -277,7 +277,7 @@ Open the console with the ` key (full list: `info.md`).
 
 ## When the API is not enough
 
-A new verb or trigger kind is framework work: see `docs/architecture/missions.md` (grep it, do not read it whole), add the
+A new verb or trigger kind is framework work: read "Adding a verb or trigger" in `docs/architecture/missions.md`; add the
 verb to the facade `src/mission/mission_api.gd` with a doc comment (its body goes in the helper of its kind: `MissionWaits`,
 `MissionStageVerbs`, `MissionObjectives` or `MissionTriggers`) and to `MissionApiDoc.GROUPS`, then run
 `scripts/gen_mission_api.sh`; a new scenario key goes into the key list of its block's reader (`ScenarioLoader`,

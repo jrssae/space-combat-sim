@@ -12,7 +12,7 @@ grepped, never read whole.
 ## Write a mission
 
 Budget: 30k tokens counting existing files. A mission also reads its own milestone file (about 1k). A new verb or trigger
-adds `docs/architecture/missions.md` (4.8k, the mission framework and "Adding a verb or trigger") and the files it edits.
+adds `docs/architecture/missions.md` (5.5k, the mission framework and "Adding a verb or trigger") and the files it edits.
 
 - `CLAUDE.md` (5.6k)
 - `docs/missions/authoring.md` (4.6k)
