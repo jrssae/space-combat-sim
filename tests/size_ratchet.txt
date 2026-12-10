@@ -16,8 +16,6 @@ docs/research/scaling-to-500-ships.md 14236 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12525 tokens
 native/src/brain.rs 2022 lines
-native/src/brain_behaviours.rs 5021 lines
-native/src/brain_behaviours/tests.rs 1502 lines
 native/src/kernels.rs 2293 lines
 native/src/sim_core.rs 2391 lines
 native/src/turret_kernels.rs 1053 lines
@@ -80,7 +78,7 @@ tests/unit/test_hud_layout.gd 826 lines
 tests/unit/test_input_adapter.gd 869 lines
 tests/unit/test_launch_sequence.gd 625 lines
 tests/unit/test_scenario_loader.gd 830 lines
-tests/unit/test_sim_core.gd 1141 lines
+tests/unit/test_sim_core.gd 1150 lines # the brain guard lists the behaviours' new modules, until its split
 tools/procgen/assets/starfury_aurora.py 898 lines
 tools/procgen/core/geometry.py 826 lines
 tools/procgen/core/textures.py 1168 lines

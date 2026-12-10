@@ -5,7 +5,7 @@ extends GutTest
 ## out of the gate stands aside until the arrival is through, then departs.
 
 ## Formation's far closure over the profile's cruise, and the share of its stronger engines a long rejoin brakes on
-## (`FormationState::FAR_EXTRA_MPS`, `CATCH_UP_BRAKE_SHARE`, native/src/brain_behaviours.rs).
+## (`FormationState::FAR_EXTRA_MPS`, `CATCH_UP_BRAKE_SHARE`, native/src/brain_behaviours/formation.rs).
 const FAR_EXTRA_MPS: float = 100.0
 const CATCH_UP_BRAKE_SHARE: float = 0.75
 const SPEED_UP: float = 8.0
