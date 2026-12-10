@@ -458,7 +458,7 @@ func _build_world_hosts(scenario: Dictionary) -> void:
 	add_child(interactions)
 	cargo_bay = CargoBayHost.new()
 	cargo_bay.name = CargoBayHost.NODE_NAME
-	cargo_bay.main = self
+	cargo_bay.services = services
 	add_child(cargo_bay)
 	far_props = FarPropHost.new()
 	far_props.name = FarPropHost.NODE_NAME
@@ -492,7 +492,7 @@ func _build_station_hosts(scenario: Dictionary) -> void:
 	docking.services = services
 	add_child(docking)
 	ship_docks = ShipDocks.new()
-	ship_docks.main = self
+	ship_docks.services = services
 	add_child(ship_docks)
 	station_commands = StationCommands.new()
 	station_commands.services = services
@@ -551,7 +551,7 @@ func _build_pause_menu(scenario: Dictionary) -> void:
 	pause_menu.skip_taken = func() -> String: return mission.take_skip() if mission != null else "no mission"
 	ship_swap = ShipSwapHost.new()
 	ship_swap.name = ShipSwapHost.NODE_NAME
-	ship_swap.main = self
+	ship_swap.services = services
 	ship_swap.offered = ShipSwapHost.offered_in(StringName(scenario.get("scenario_id", &"")), mission != null)
 	add_child(ship_swap)
 	pause_menu.ship_source = ship_swap.offered_type
