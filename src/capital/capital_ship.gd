@@ -30,6 +30,7 @@ extends CapitalBody
 ##   low-attention tier it is a capital row (`CapitalBody`); it opens and holds its own jump point at its anchor when its type
 ##   can (`open_own_point`). Destroyed, the `DestructionDirector` draws its blast and it leaves play (`leave_play`).
 ##
+## The build is `CapitalAssembly`, the core's surface `CapitalSurfaces` (`surfaces`), the drive refit `CapitalDrive` (`drive`).
 ## Console: provider and command `capital` (`CapitalConsole`).
 
 ## A hit or a ram landed: the section it landed on ("" when none was found) and the hit.
@@ -83,6 +84,10 @@ var damage: CapitalDamage = null
 ## How it winds down once disabled (M10-T10).
 var hulk_stages: HulkStages = null
 
+## Its sections as the native core's surface, and its drive as refitted (`CapitalSurfaces`, `CapitalDrive`).
+var surfaces: CapitalSurfaces = CapitalSurfaces.new()
+var drive: CapitalDrive = CapitalDrive.new()
+
 static var _by_body: Dictionary[int, CapitalShip] = {}
 
 var _dir: String = ""
@@ -90,13 +95,7 @@ var _manifest: Dictionary = {}
 var _hardpoints: Dictionary = {}
 var _half: Vector3 = Vector3.ZERO
 var _hull_shapes: int = 0
-var _packed_volumes := PackedFloat64Array()  # the hull's sections as the core's surface takes them
-var _packed_hulls := PackedFloat64Array()
-var _core: Object = null
 var _world_signals: WorldFrame = null
-var _volume_sections: Dictionary[String, PackedStringArray] = {}  # per body: each surface volume's section, as the core holds them
-var _full_layout: ThrusterLayout = null  # every engine's nozzles, as built
-var _drive_power: float = 1.0  # the power the drive last had; kept while a disabled hull winds down
 var _lights: CapitalHulkLights = null  # its own glow, dimming, while disabled
 var _orders: Array = []  # [heading, velocity] given before its helm joined the core
 var _tier_type: int = -1  # its thrusters as the tier flies them, for `_tier_type_core` and `_tier_type_spec`
@@ -185,11 +184,7 @@ func _exit_tree() -> void:
 		if layers != null:
 			layers.leave(self)
 	_world_signals = null
-	if _core != null and is_instance_valid(_core):
-		_core.clear_surface(get_instance_id())
-		for rotor: CapitalRotor in rotors:
-			_core.clear_surface(rotor.get_instance_id())
-	_core = null
+	surfaces.clear(get_instance_id(), rotors)
 
 
 func _process(_delta: float) -> void:
@@ -218,7 +213,7 @@ func set_faction(p_faction: StringName) -> void:
 	super.set_faction(p_faction)
 	for rotor: CapitalRotor in rotors:
 		rotor.hull.faction = p_faction
-	_show_marks_for_faction()
+	CapitalAssembly.show_marks_for_faction(_marks, faction)
 	if targetable != null:
 		targetable.disguise_as(Factions.table().transponder(p_faction))
 
@@ -230,20 +225,20 @@ func set_course(heading: Vector3, velocity: Vector3) -> void:
 		return
 	cruise_velocity = velocity
 	_orders = [heading, velocity]
-	if _core != null and is_instance_valid(_core):
-		_core.capital_set_course(get_instance_id(), heading, velocity)
+	if surfaces.core != null and is_instance_valid(surfaces.core):
+		surfaces.core.capital_set_course(get_instance_id(), heading, velocity)
 
 
 ## Its brain steers the helm again (after `set_course`'s orders).
 func release_helm() -> void:
 	_orders = []
-	if _core != null and is_instance_valid(_core):
-		_core.capital_release(get_instance_id())
+	if surfaces.core != null and is_instance_valid(surfaces.core):
+		surfaces.core.capital_release(get_instance_id())
 
 
 ## Its helm as the core holds it: `{heading, velocity, flipping}` (empty before it joined).
 func helm_state() -> Dictionary:
-	var raw: Array = _core.capital_helm_state(get_instance_id()) if _core != null and is_instance_valid(_core) else []
+	var raw: Array = surfaces.core.capital_helm_state(get_instance_id()) if surfaces.core != null and is_instance_valid(surfaces.core) else []
 	if raw.size() < 3:
 		return {}
 	return {"heading": raw[0], "velocity": raw[1], "flipping": raw[2]}
@@ -345,11 +340,7 @@ func unpark_from_tier(xform: Transform3D, velocity: Vector3, spin: Vector3) -> v
 ## Out of play for good once destroyed: its sections leave the core too, so no bolt or ram meets the wreck before T11's break-up.
 func leave_play() -> void:
 	super.leave_play()
-	if _core != null and is_instance_valid(_core):
-		_core.clear_surface(get_instance_id())
-		for rotor: CapitalRotor in rotors:
-			_core.clear_surface(rotor.get_instance_id())
-	_core = null
+	surfaces.clear(get_instance_id(), rotors)
 
 
 ## Opens its own jump point at its anchor from `pool` (`direction` arrival or departure) and holds it; null when it cannot
@@ -398,7 +389,7 @@ func bay_works(bay: String) -> bool:
 ## points removed.
 func route_hit(info: HitInfo) -> float:
 	if not info.has_meta(SECTION_META):
-		_name_hit(info)
+		surfaces.name_hit(info, self, rotors, sections)
 	var removed: float = damage.hit(str(info.get_meta(SECTION_META)), info.get_meta(REST_POINT_META) as Vector3, info.damage)
 	var hull: HullHealth = damageable.hull
 	return hull.apply(hull.hp if damage.is_destroyed else removed)
@@ -411,40 +402,14 @@ func hull_shape_count() -> int:
 
 ## Whether the native core holds its sections as surfaces.
 func surfaces_held() -> bool:
-	return _core != null and is_instance_valid(_core) and int(_core.surface_volume_count(get_instance_id())) > 0
+	return surfaces.core != null and is_instance_valid(surfaces.core) and int(surfaces.core.surface_volume_count(get_instance_id())) > 0
 
 
 func _build(loaded: ShipSpec, display_name: String) -> bool:
-	_manifest = MeshAssets.read_manifest(loaded.asset_id)
-	sections = CapitalSections.from_manifest(_manifest)
-	var text: String = FileAccess.get_file_as_string(loaded.hardpoints_path())
-	var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
-	_hardpoints = parsed if parsed is Dictionary else {}
-	layout = CapitalPropulsion.layout(_hardpoints)
-	_full_layout = layout
-	var pieces: Dictionary = _manifest.get("pieces", {}) if _manifest.get("pieces") is Dictionary else {}
-	if not sections.valid or not layout.valid or not pieces.has(CapitalSections.HULL):
-		push_warning("CapitalShip: %s is not generated or is broken (%s %s); run scripts/gen_assets.sh, then import" % [
-				loaded.asset_id, sections.error, layout.error])
+	if not CapitalAssembly.build(self, loaded, display_name):
 		return false
-	spec = loaded
-	_dir = ShipSpec.ASSET_ROOT.path_join(loaded.asset_id)
-	flight_spec = CapitalPropulsion.flight_spec(spec, CapitalPropulsion.main_count(layout))
-	mass = spec.mass
-	inertia = spec.inertia
-	max_contacts_reported = CONTACTS_REPORTED
-	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = layout.center_of_mass
-	var dims: Dictionary = _manifest.get("dimensions_m", {})
-	_half = 0.5 * Vector3(float(dims.get("span", 0.0)), float(dims.get("height", 0.0)), float(dims.get("length", 0.0)))
-	jump_drive.recharge_s = CapitalData.jump_recharge_s(capital_class)
-	_read_jump_anchor()
-	skin_variant = HullSheenMaterial.variant_of_mesh((pieces[CapitalSections.HULL] as Dictionary).get("mesh", {}), display_name)
-	_build_hull(pieces[CapitalSections.HULL], display_name)
-	for piece_name: String in sections.bodies():
-		_volume_sections[piece_name] = sections.volume_sections(piece_name)
-		if piece_name != CapitalSections.HULL and pieces.has(piece_name):
-			_build_rotor(piece_name, pieces[piece_name])
+	damageable.hit_taken.connect(_on_hit)
+	damageable.hits_landed.connect(_on_hits_landed)
 	damage = CapitalDamage.build(sections, _hardpoints, spec.hull_max)
 	damage.section_changed.connect(section_changed.emit)
 	damage.mount_lost.connect(mount_lost.emit)
@@ -455,59 +420,8 @@ func _build(loaded: ShipSpec, display_name: String) -> bool:
 	damageable.hit_router = route_hit
 	damageable.restored.connect(_on_restored)
 	for raw: Variant in _hardpoints.get("chunks", []):
-		chunk_mesh(str((raw as Dictionary).get("name", "")))  # loaded once a type at spawn, not in the frame it dies (M10-T11)
+		chunk_mesh(str((raw as Dictionary).get("name", "")))  # loaded once a type at spawn, not in the frame it dies
 	return true
-
-
-func _build_hull(entry: Dictionary, display_name: String) -> void:
-	var shapes: Array[Dictionary] = sections.shapes_of(CapitalSections.HULL)
-	for shape: Dictionary in shapes:
-		var node := CollisionShape3D.new()
-		node.name = str(shape["name"]).to_pascal_case().validate_node_name()
-		node.shape = shape["shape"]
-		node.transform = shape["transform"]
-		add_child(node, true)
-	_hull_shapes = shapes.size()
-	hull_piece = RenderPiece.new()
-	hull_piece.name = "Hull"
-	hull_piece.section_shadows = false  # a sliced hull draws as its whole one does, casting no shadow
-	hull_piece.build(_dir, entry)
-	hull_piece.set_skin_variant(skin_variant)
-	add_child(hull_piece)
-	_add_marks(display_name)
-	_add_doors()
-	hull_piece.hide_when_far()  # its marks and doors go with the full mesh past the swap (M10-T89)
-	_add_bay_interiors()
-	hangar = CapitalHangar.make(self)
-	if hangar != null:
-		add_child(hangar)
-	targetable = Targetable.new()
-	targetable.name = "Targetable"
-	targetable.display_name = display_name
-	targetable.faction = faction
-	targetable.kind = Targetable.Kind.CAPITAL
-	if civilian:
-		targetable.role = Targetable.Role.CIVILIAN
-	targetable.broadcast_range_m = CapitalData.broadcast_range_m(capital_class)
-	add_child(targetable)
-	targetable.disguise_as(Factions.table().transponder(faction))  # capitals broadcast it too (Q55)
-	damageable = Damageable.new()
-	damageable.name = "Damageable"
-	damageable.ram_safe_dv_mps = spec.ram_safe_dv_mps
-	damageable.ram_lethal_dv_mps = spec.ram_lethal_dv_mps
-	add_child(damageable)
-	var volumes: Array[HitShape] = sections.volumes_of(CapitalSections.HULL)
-	var entries: Array[Dictionary] = []
-	for v: HitShape in volumes:
-		entries.append(Station.volume_entry(v))
-	damageable.setup(entries, spec.hull_max, faction)
-	damageable.hit_taken.connect(_on_hit)
-	damageable.hits_landed.connect(_on_hits_landed)
-	dock = ShipDock.make(self)
-	if dock != null:
-		add_child(dock)
-	_packed_volumes = Station.pack_volumes(volumes)
-	_packed_hulls = Station.pack_hulls(shapes, volumes)
 
 
 ## Opens (true) or shuts a bay's door; false when the hull has no door for that bay or no power to move it (the hangar calls
@@ -529,83 +443,14 @@ func bay_door_open(bay: String) -> bool:
 	return door != null and door.is_open()
 
 
-## The roll-up doors the hull carries, all shut.
-func _add_doors() -> void:
-	for door: Dictionary in BayDoors.doors_of(_hardpoints):
-		var node: BayDoorNode = BayDoorNode.create(door, BayDoors.light_of(_hardpoints, BayDoors.bay_of(str(door.get("name", "")))))
-		bay_doors[node.bay] = node
-		hull_piece.add_child(node)
-
-
-## The bays' halls, out of the sun's light (Q68): a ship flying into one goes into the interior light, and an open bay's lamp
-## lights it. The halls' own faces are on the interior layer already (`RenderPiece`).
-func _add_bay_interiors() -> void:
-	bay_zones = InteriorZones.for_bays(_hardpoints)
-	if bay_zones != null:
-		add_child(bay_zones)
-	bay_lamps = CapitalBayLamps.make(self, _hardpoints)
-	if bay_lamps != null:
-		add_child(bay_lamps)
-
-
-## The painted lettering the hull carries (an Omega's name letter on each shield), chosen by the name it spawns under. A type with
-## no name list has no name of its own to letter.
-func _add_marks(display_name: String) -> void:
-	if ShipNames.names_for(type_id).is_empty() or not _hardpoints.get("mark_atlas") is Dictionary:
-		return
-	for node: HullMarkNode in HullMarkNode.build_all(HullMarks.marks_of(_hardpoints), _hardpoints["mark_atlas"], _dir, display_name):
-		var holder: Node3D = hull_piece
-		var section: MeshInstance3D = null
-		if hull_piece.sections != null:
-			section = hull_piece.section_node(hull_piece.sections.section_at(node.position.z))
-		if section != null:
-			holder = section
-			node.position -= holder.position
-		holder.add_child(node)
-		_marks.append(node)
-	_show_marks_for_faction()
-
-
-## Shows the marks painted for this ship's faction only (the renegades' red X) and hides the rest.
-func _show_marks_for_faction() -> void:
-	if hull_piece == null:
-		return
-	for mark: HullMarkNode in _marks:
-		mark.visible = HullMarks.shown_for({"only_faction": String(mark.only_faction)}, faction)
-
-
-func _build_rotor(piece_name: String, entry: Dictionary) -> void:
-	var rotor := CapitalRotor.make(self, piece_name, entry, sections.shapes_of(piece_name), sections.volumes_of(piece_name))
-	rotor.visual_pivot = Node3D.new()
-	rotor.visual_pivot.name = "%sPivot" % piece_name.to_pascal_case()
-	rotor.visual_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # turned each frame, not each tick
-	rotor.visual_pivot.position = rotor.pivot
-	add_child(rotor.visual_pivot)
-	var picture := RenderPiece.new()
-	picture.name = piece_name.to_pascal_case()
-	picture.build(_dir, entry)
-	picture.set_skin_variant(skin_variant)
-	rotor.visual_pivot.add_child(picture)
-	add_child(rotor)
-	rotors.append(rotor)
-
-
-func _read_jump_anchor() -> void:
-	var anchor: Variant = _hardpoints.get("jump_point")
-	if anchor is Dictionary and (anchor as Dictionary).get("position") is Array and ((anchor as Dictionary)["position"] as Array).size() == 3:
-		var at: Array = (anchor as Dictionary)["position"]
-		jump_anchor = {"position": Vector3(float(at[0]), float(at[1]), float(at[2])),
-				"mouth_radius_m": float((anchor as Dictionary).get("mouth_radius_m", 0.0))}
-
-
 # Its helm and brain join the core's capital table: the helm holds what it was told (its velocity at least).
 func _join_brain() -> void:
 	CapitalBrains.attach(_world_signals).join(self)
-	if _core == null or not is_instance_valid(_core):
+	if surfaces.core == null or not is_instance_valid(surfaces.core):
 		return
-	_core.capital_set_helm_velocity(get_instance_id(), cruise_velocity)
+	surfaces.core.capital_set_helm_velocity(get_instance_id(), cruise_velocity)
 	if not _orders.is_empty():
-		_core.capital_set_course(get_instance_id(), _orders[0], _orders[1])
+		surfaces.core.capital_set_course(get_instance_id(), _orders[0], _orders[1])
 
 
 # The sections' hit volumes to the native core, as the body's surface and each rotor's (named by this hull).
@@ -613,46 +458,13 @@ func _register_surfaces() -> void:
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	if sim == null or sim.core == null:
 		return
-	_core = sim.core
-	_core.set_surface(get_instance_id(), _packed_volumes, _packed_hulls, 0.0)
-	_core.set_surface_owner(get_instance_id(), 0, false)
-	_check_volume_count(CapitalSections.HULL, get_instance_id())
-	for rotor: CapitalRotor in rotors:
-		# No spin in the core: a ram on the rotor takes the rotor's own motion (the hull's) instead of its skin's turn alone.
-		_core.set_surface(rotor.get_instance_id(), rotor.packed_volumes, rotor.packed_hulls, 0.0)
-		_core.set_surface_owner(rotor.get_instance_id(), get_instance_id(), false)
-		_check_volume_count(rotor.piece_name, rotor.get_instance_id())
-	_set_landing()
-
-
-# How the beams' batch lands on the hull and each rotor (M10-T75): by this ship's sections, each piece's surface volumes named
-# by their sections' slots, a rotor's hits at its pivot (a rotor passes its summaries on to the hull's, as every signal).
-func _set_landing() -> void:
-	damageable.set_landing(Damageable.LANDING_CAPITAL, damage.ledger, 0, _volume_slots(CapitalSections.HULL))
-	for rotor: CapitalRotor in rotors:
-		if rotor.hull != null:
-			rotor.hull.set_landing(Damageable.LANDING_CAPITAL, damage.ledger, 0, _volume_slots(rotor.piece_name), rotor.pivot)
-
-
-func _volume_slots(piece: String) -> PackedInt32Array:
-	var out := PackedInt32Array()
-	for section: String in _volume_sections.get(piece, PackedStringArray()):
-		out.append(damage.section_slot(section))
-	return out
-
-
-# The core drops a volume that is not finite, which would shift the sweep's volume numbers: that body's hits are then named by
-# their point instead.
-func _check_volume_count(piece: String, body_id: int) -> void:
-	if int(_core.surface_volume_count(body_id)) != _volume_sections.get(piece, PackedStringArray()).size():
-		push_warning("CapitalShip %s: the core holds a different count of %s volumes; hits there are named by point" % [name, piece])
-		_volume_sections[piece] = PackedStringArray()
+	surfaces.register(sim.core, get_instance_id(), name, rotors, damageable, damage)
 
 
 # A hit or ram on the hull or a rotor (which says which) is named by the section it landed in.
 func _on_hit(info: HitInfo) -> void:
 	if not info.has_meta(SECTION_META):
-		_name_hit(info)
+		surfaces.name_hit(info, self, rotors, sections)
 	last_section = str(info.get_meta(SECTION_META))
 	section_hits[last_section] = int(section_hits.get(last_section, 0)) + 1
 	section_hit.emit(last_section, info)
@@ -665,58 +477,18 @@ func _on_hits_landed(summary: HitSummary) -> void:
 		section_hits[last_section] = int(section_hits.get(last_section, 0)) + 1
 
 
-# Names the section a hit landed on, by the surface volume the core's sweep entered when it gives one (a bolt), else by the
-# point (a ram, the console), and where it landed with the rotating pieces at rest, where the mounts are listed.
-func _name_hit(info: HitInfo) -> void:
-	var piece: String = str(info.get_meta(PIECE_META, CapitalSections.HULL))
-	var node: Node3D = self
-	var rest_offset := Vector3.ZERO
-	for rotor: CapitalRotor in rotors:
-		if rotor.piece_name == piece:
-			node = rotor
-			rest_offset = rotor.pivot
-	var local: Vector3 = node.global_transform.affine_inverse() * info.point if node.is_inside_tree() else info.point
-	var by_volume: PackedStringArray = _volume_sections.get(piece, PackedStringArray())
-	var section: String = by_volume[info.volume] if info.volume >= 0 and info.volume < by_volume.size() else sections.section_at(piece, local)
-	info.set_meta(SECTION_META, section)
-	info.set_meta(REST_POINT_META, local + rest_offset)
-
-
 # An engine lost or the reactor's power changed: the flight step flies the live engines' nozzles, each at the thrust it had as
 # built, scaled by the power left (every engine's nozzles at no thrust with none left), the helm keeping its course.
 func _refit_drive() -> void:
-	var live: Dictionary = CapitalPropulsion.live_layout(_hardpoints, damage.live_engines())
-	var refit: ThrusterLayout = live["layout"] if (live["layout"] as ThrusterLayout).valid else _full_layout
-	var base: ShipSpec = CapitalPropulsion.flight_spec(spec, CapitalPropulsion.main_count(_full_layout))
-	var power: float = _power_for_drive()
-	var per_nozzle: float = power * float(live["nozzle_scale"])
-	var scaled: ShipSpec = base.duplicate() as ShipSpec
-	scaled.pod_main_thrust = base.pod_main_thrust * per_nozzle
-	scaled.pod_retro_thrust = base.pod_retro_thrust * per_nozzle
-	# A gravitic drive's sideways push is its engines'; a reaction hull's thrusters only need power.
-	var side: float = power * (damage.engine_share() if CapitalPropulsion.is_gravitic(spec) else 1.0)
-	scaled.rcs_force_max = base.rcs_force_max * side
-	scaled.rcs_torque_max = base.rcs_torque_max * power
-	layout = refit
-	flight_spec = scaled
+	var refit: Dictionary = drive.refit(_hardpoints, damage, hulk_stages, spec)
+	layout = refit["layout"]
+	flight_spec = refit["flight_spec"]
 	var brains: CapitalBrains = CapitalBrains.of(_world_signals) if _world_signals != null else null
 	if brains != null and brains.ships().has(self):
 		brains.join(self)  # the helm's numbers again, its course, memory and orders kept
 	var flight: CapitalFlight = CapitalFlight.of(_world_signals) if _world_signals != null else null
 	if flight != null and flight.ships().has(self):
 		flight.join(self)
-
-
-# The power the drive flies with: the reactors' while it fights; while a disabled hull winds down, what it had before the loss
-# (its thrust then falls by the stage's share of the command); none once cold or destroyed.
-func _power_for_drive() -> float:
-	if damage.is_destroyed:
-		return 0.0
-	var power: float = damage.power()
-	if not damage.is_disabled and power > 0.0:
-		_drive_power = power
-		return power
-	return 0.0 if hulk_stages.is_cold() else _drive_power
 
 
 # Disabled: the wind-down starts, its lights get their own materials to dim; a hull already in the tier is a hulk row at once.
@@ -751,7 +523,7 @@ func _on_restored() -> void:
 	damage.restore()
 	SimCore.set_disabled(get_instance_id(), false)
 	hulk_stages.reset()
-	_drive_power = 1.0
+	drive.drive_power = 1.0
 	if _lights != null:
 		_lights.release()
 		_lights = null
