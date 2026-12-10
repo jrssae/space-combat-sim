@@ -166,7 +166,7 @@ func _retarget() -> void:
 			continue
 		ContactScan.note_selection(c.ship)
 		if not c.ship.targeting.select_id(player_id) and c.driver != null:
-			c.driver._retarget_in_s = 0.0  # its nearest-hostile pick runs at its next think, as after a respawn
+			c.driver.retarget_now()  # its nearest-hostile pick runs at its next think, as after a respawn
 	_hunters.clear()
 	if _player_target != 0 and _player_target != TargetingSystem.NO_TARGET:
 		services.ship.targeting.select_id(_player_target)

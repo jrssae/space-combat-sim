@@ -75,16 +75,7 @@ func add_behaviour(b: AiBehaviour) -> void:
 	var formation := _behaviour_of(&"formation") as BehaviourFormation
 	if formation != null:
 		formation.gunner = _behaviour_of(&"attack") as BehaviourAttack  # a ship in its slot shoots with its attack's gate (M8-T19)
-	_native_ok = -1
-	_kind_index.resize(TIE_ORDER.size())
-	for k: int in TIE_ORDER.size():
-		_kind_index[k] = _index_of(TIE_ORDER[k])
-	if _slot >= 0 and is_instance_valid(_native):
-		var kind: int = PilotWire.native_kind_of(b)
-		if kind >= 0:
-			_native.add_behaviour(_slot, kind)
-		else:
-			_native_ok = 0
+	_behaviour_added(b)
 
 
 ## Changes skill and aggression live and retunes every behaviour.
@@ -99,9 +90,7 @@ func set_temperament(t: AiTemperament) -> void:
 	for i: int in behaviours.size():
 		behaviours[i].retune(profile, t)
 		_weights[i] = profile.weight(behaviours[i].id)
-	_temperaments_since_reset.append(Vector2(t.skill, t.aggression))
-	if _slot >= 0 and is_instance_valid(_native):
-		_native.set_temperament(_slot, t.skill, t.aggression)
+	_temperament_set(t)
 
 
 ## This tick's weighted score of a behaviour (0 for an id it does not have).
@@ -269,11 +258,7 @@ func reset() -> void:
 	for b: AiBehaviour in behaviours:
 		b.reset()
 	native_last = false
-	_was_reset = true
-	_temperaments_since_reset.clear()
-	_ram_pushed = false
-	if _slot >= 0 and is_instance_valid(_native):
-		_native.reset(_slot)
+	_note_reset()
 
 
 func _switch(index: int) -> void:

@@ -4,7 +4,9 @@ extends PilotBrain
 ## the game reads, the slot in the native host, and the whole boundary to it (`try_think_native`, `prepare_native`,
 ## `apply_native`, the pending answers, `sync_rows`). `AiPilot` (the class everyone names) extends it and keeps the selection,
 ## the temperament and the hit reaction. A field or method belongs here when a native think writes or reads it; nothing here
-## calls an `AiPilot` method. What the slot is given (the encoders, the context last pushed) is `PilotWire`.
+## calls an `AiPilot` method. What the slot is given (the encoders, the context last pushed) is `PilotWire`. The subclass tells
+## the slot what changed through `_behaviour_added`, `_temperament_set` and `_note_reset`: any code that changes `behaviours`
+## must call `_behaviour_added`, so the native capability and the tie lookup follow.
 ##
 ## Native brains: with the perception on the rows (`Perception.brains`, the driver's native path) `try_think_native` runs the
 ## whole think in the native host (`ScsBrains`): the contacts picked from the core's rows, the context, the scoring, the
@@ -159,6 +161,37 @@ func native_capable() -> bool:
 			if PilotWire.native_kind_of(b) < 0 or not PilotWire.built_as_default(b, seed_value, profile):
 				_native_ok = 0
 	return _native_ok == 1
+
+
+# A behaviour joined the list: the capability is checked again, the tie lookup rebuilt, and a live slot takes it (or the
+# pilot stops going native when it cannot).
+func _behaviour_added(b: AiBehaviour) -> void:
+	_native_ok = -1
+	_kind_index.resize(TIE_ORDER.size())
+	for k: int in TIE_ORDER.size():
+		_kind_index[k] = _index_of(TIE_ORDER[k])
+	if _slot >= 0 and is_instance_valid(_native):
+		var kind: int = PilotWire.native_kind_of(b)
+		if kind >= 0:
+			_native.add_behaviour(_slot, kind)
+		else:
+			_native_ok = 0
+
+
+# A new temperament: a slot made later replays it, a live one takes it now.
+func _temperament_set(t: AiTemperament) -> void:
+	_temperaments_since_reset.append(Vector2(t.skill, t.aggression))
+	if _slot >= 0 and is_instance_valid(_native):
+		_native.set_temperament(_slot, t.skill, t.aggression)
+
+
+# The pilot was reset: a slot made later replays the reset, a live one is reset now.
+func _note_reset() -> void:
+	_was_reset = true
+	_temperaments_since_reset.clear()
+	_ram_pushed = false
+	if _slot >= 0 and is_instance_valid(_native):
+		_native.reset(_slot)
 
 
 ## Whether this pilot has a brain in the native host (a declined think then holds rather than runs the GDScript objects).

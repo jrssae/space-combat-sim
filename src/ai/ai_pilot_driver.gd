@@ -110,7 +110,8 @@ var in_passage: bool = false:
 		else:
 			_woken = true
 
-# What the ship sees and selects; the nearest-hostile clock lives there (`_retarget_in_s` reads and sets it).
+# What the ship sees and selects; the nearest-hostile clock lives there (`_retarget_in_s` reads and sets it, for the tests;
+# callers use `retarget_now`).
 var _senses: DriverSenses = DriverSenses.new()
 var _retarget_in_s: float:
 	get:
@@ -326,6 +327,11 @@ func _try_host() -> bool:
 		host.set_driver_live(slot, false)
 	set_physics_process(false)
 	return true
+
+
+## The ship picks the nearest hostile again at its next think (after the player respawns or changes hulls).
+func retarget_now() -> void:
+	_retarget_in_s = 0.0
 
 
 ## Takes the step back from the host (M4-T35): the think rate's state as the host left it; this node ticks itself again.
