@@ -46,8 +46,6 @@ const VOICES: int = 16
 const UI_VOICES: int = 4
 const WARNING_HULL: float = 0.25
 const WARNING_INTERVAL_S: float = 1.5
-## How often the ships heard are re-ranked, s.
-const ENGINE_REALLOCATE_S: float = 0.25
 
 ## The ship whose position the console's `sfx` and the distance checks refer to (the player's).
 var player: Combatant = null
@@ -62,24 +60,20 @@ var _ui_voices: Array[AudioStreamPlayer] = []
 var _warn_in_s: float = 0.0
 var _played: Dictionary = {}  # StringName -> times played (tests and the console)
 var _loops: Dictionary = {}  # StringName -> a looping copy of the stream
-## Engine-voice work of the last frame: voices stepped and applied, and their ships checked and read (tests, console).
+## Engine-voice work of the last frame (tests, console): voices stepped and applied, and their ships checked and read.
 var engine_frame_work: int = 0
 ## Shots that took a voice and shots skipped as out of earshot (work-count readouts, tests).
 var shots_played: int = 0
 var shots_culled: int = 0
-var _engine := EngineVoices.new()
-var _engine_ships: Array[Combatant] = []  # by EngineVoices ship id
-var _engine_ids: Dictionary = {}  # Ship instance id -> EngineVoices ship id
-var _engine_nodes: Array[AudioStreamPlayer3D] = []  # by voice id
-var _engine_node_at_retro := PackedByteArray()  # where each pod node sits now
-var _engine_rerank_in_s: float = 0.0
-var _engine_rank_work: int = 0
+var _engines := EngineAudio.new()
 
 
 func _ready() -> void:
 	_ensure_buses()
 	apply_all_volumes()
-	_engine.cap = int(Settings.get_value(&"engine_voice_cap"))
+	_engines.set_cap(int(Settings.get_value(&"engine_voice_cap")))
+	_engines.sim_of = _sim
+	_engines.listener_at = _listener_position
 	Settings.changed.connect(_on_setting_changed)
 	_load_sounds()
 	for i: int in VOICES:
@@ -130,15 +124,13 @@ func _exit_tree() -> void:
 	for ui: AudioStreamPlayer in _ui_voices:
 		ui.stop()
 		ui.stream = null
-	for node: AudioStreamPlayer3D in _engine_nodes:
-		if is_instance_valid(node):
-			node.stop()
-			node.stream = null
+	_engines.stop_all()
 
 
 func _process(delta: float) -> void:
 	_update_tails(delta)
-	_update_engines(delta)
+	_engines.update(delta, player)
+	engine_frame_work = _engines.frame_work
 	_update_warning(delta)
 
 
@@ -328,8 +320,7 @@ func _on_setting_changed(key: StringName, value: Variant) -> void:
 	if bus != &"":
 		apply_bus_volume(bus, float(value))
 	elif key == &"engine_voice_cap":
-		_engine.cap = int(value)
-		_engine_rerank_in_s = 0.0
+		_engines.set_cap(int(value))
 
 
 # --- hooks -------------------------------------------------------------------------------------------------------------
@@ -433,122 +424,50 @@ func _on_grid_intercept(at: Vector3, _color: Color, sound: StringName, volume_db
 
 ## Engine voices granted now.
 func engine_voices_granted() -> int:
-	return _engine.active.size()
+	return _engines.granted()
 
 
 ## Engine voices playing now.
 func engine_voices_sounding() -> int:
-	var n: int = 0
-	for v: int in _engine.active:
-		n += 1 if _engine_nodes[v].playing else 0
-	return n
+	return _engines.sounding()
 
 
 ## Engine voices granted to `ship` now (tests).
 func engine_voices_of(ship: Ship) -> int:
-	var id: int = int(_engine_ids.get(ship.get_instance_id(), -1))
-	var n: int = 0
-	for v: int in _engine.active:
-		n += 1 if _engine.voice_ship[v] == id else 0
-	return n
+	return _engines.voices_of(ship)
 
 
 ## Ships with engine voices.
 func engine_ship_count() -> int:
-	return _engine.ship_count()
+	return _engines.ship_count()
 
 
 ## Work of the last re-rank: the player and each ship the core listed that the walk looked at (not the ships in play).
 func engine_allocate_work() -> int:
-	return _engine_rank_work
+	return _engines.allocate_work()
 
 
 ## Takes `combatant`'s engine voices away for good: playing ones stop and are freed, and the ship is never heard again. For a
 ## ship that leaves for good (traffic despawned, not parked: a parked ship leaves the rows and falls silent by itself).
 func unwatch_ship(combatant: Combatant) -> void:
-	var id: int = _engine_id_of(combatant)
-	if id < 0:
-		return
-	var voices: PackedInt32Array = _engine.voices_of(id)
-	_engine.remove_ship(id)
-	for v: int in voices:
-		var node: AudioStreamPlayer3D = _engine_nodes[v]
-		if is_instance_valid(node):
-			node.stop()
-			node.queue_free()
-		_engine_nodes[v] = null
-	for key: int in _engine_ids.keys():
-		if _engine_ids[key] == id:
-			_engine_ids.erase(key)
-	_engine_ships[id] = null
+	_engines.remove_ship(combatant)
 
 
 ## Re-ranks which ships are heard: the player's first, then the nearest in range, as the native core lists them. Runs every
-## `ENGINE_REALLOCATE_S` by itself.
+## `EngineAudio.REALLOCATE_S` by itself.
 func reallocate_engines() -> void:
-	_engine_rerank_in_s = ENGINE_REALLOCATE_S
-	var player_id: int = _engine_id_of(player)
-	_engine.begin_allocation(player_id >= 0 and _in_play(_engine_ships[player_id]))
-	var work: int = 1 if player_id >= 0 else 0
-	var sim: SimCore = SimCore.for_tree(get_tree()) if is_inside_tree() else null
-	if sim != null and _engine.budget_left() > 0:
-		var near: Array = sim.ships_near(_listener_position(), EngineVoices.AUDIBLE_RANGE_M)
-		for body_id: int in near[0] as PackedInt64Array:
-			work += 1
-			var id: int = int(_engine_ids.get(body_id, -1))
-			# The rows are the tick's, so a ship that was parked or freed since is still listed: its node says.
-			if id >= 0 and id != player_id and _in_play(_engine_ships[id]):
-				_engine.offer(id)
-				if _engine.budget_left() <= 0:
-					break
-	_engine.finish_allocation()
-	_engine_rank_work = work
-	for v: int in _engine.revoked:
-		var node: AudioStreamPlayer3D = _engine_nodes[v]
-		if is_instance_valid(node) and node.playing:
-			node.stop()
+	_engines.reallocate(player)
 
 
 # --- engines and warnings --------------------------------------------------------------------------------------------
 
 
-# Builds a ship's voice nodes at its nozzles, from the voices `EngineVoices` made for its layout.
+# Gives a ship its voice nodes once its layout exists.
 func _add_engine_voices(combatant: Combatant) -> void:
 	if not combatant.ship.is_node_ready():
 		combatant.ship.ready.connect(_add_engine_voices.bind(combatant), CONNECT_ONE_SHOT)  # its layout comes with its build
 		return
-	var layout: ThrusterLayout = combatant.ship.get_layout()
-	if not _loops.has(&"main_burst") or layout == null or not layout.valid or _engine_ids.has(combatant.ship.get_instance_id()):
-		return
-	var id: int = _engine.add_ship(layout, combatant == player)
-	_engine_ships.append(combatant)
-	_engine_ids[combatant.ship.get_instance_id()] = id
-	var pods: int = 0
-	var clusters: int = 0
-	for v: int in _engine.voices_of(id):
-		var is_pod: bool = _engine.voice_kind[v] == EngineVoices.Kind.POD
-		var node := AudioStreamPlayer3D.new()
-		node.name = ("EnginePod%d" % pods) if is_pod else ("EngineRcs%d" % clusters)
-		pods += 1 if is_pod else 0
-		clusters += 0 if is_pod else 1
-		node.stream = _loops.get(&"main_burst" if is_pod else &"rcs_burst")
-		node.bus = BUS
-		node.unit_size = SoundMix.UNIT_SIZE_M[&"pod" if is_pod else &"rcs"]
-		node.max_distance = EngineVoices.AUDIBLE_RANGE_M
-		node.position = _engine.voice_position[v]
-		combatant.ship.add_child(node)
-		_engine_nodes.append(node)
-		_engine_node_at_retro.append(0)
-	_engine_rerank_in_s = 0.0
-
-
-# A ship's id in `EngineVoices`, or -1 when it has none (never watched, or unwatched).
-func _engine_id_of(combatant: Combatant) -> int:
-	if combatant == null:
-		return -1
-	if is_instance_valid(combatant.ship):
-		return int(_engine_ids.get(combatant.ship.get_instance_id(), -1))
-	return _engine_ships.find(combatant)
+	_engines.add_voices(combatant, combatant == player, _loops, BUS)
 
 
 func _listener_position() -> Vector3:
@@ -558,50 +477,8 @@ func _listener_position() -> Vector3:
 	return player.ship.global_position if player != null and is_instance_valid(player.ship) else Vector3.ZERO
 
 
-static func _in_play(combatant: Combatant) -> bool:
-	return combatant != null and is_instance_valid(combatant.ship) and combatant.ship.is_visible_in_tree() and combatant.ship.can_process()
-
-
-# Moves the granted engine voices on by a frame: linear in voices, whatever the number of ships.
-func _update_engines(delta: float) -> void:
-	var work: int = 0
-	var all_in_play: bool = true
-	for id: int in _engine.voiced_ships:
-		work += 1
-		all_in_play = all_in_play and _in_play(_engine_ships[id])
-	_engine_rerank_in_s -= delta
-	if _engine_rerank_in_s <= 0.0 or not all_in_play:
-		reallocate_engines()  # a ship that left play is dropped at once
-	for id: int in _engine.voiced_ships:
-		work += 1
-		_engine.set_output(id, _engine_ships[id].ship.get_flight_output())
-	_engine.step(delta)
-	work += _engine.step_work
-	for v: int in _engine.active:
-		work += 1
-		_apply_engine_voice(v)
-	engine_frame_work = work
-
-
-# Gives a voice's node its gain (and a jet its brightness, a pod its nozzle), starting or stopping it on the way.
-func _apply_engine_voice(v: int) -> void:
-	var node: AudioStreamPlayer3D = _engine_nodes[v]
-	var gain: float = _engine.gain[v]
-	if gain <= 0.0:
-		if node.playing:
-			node.stop()
-		return
-	if _engine.voice_kind[v] == EngineVoices.Kind.POD:
-		node.volume_db = SoundMix.level_db(&"main_burst") + linear_to_db(gain)
-		if _engine.at_retro[v] != _engine_node_at_retro[v]:
-			_engine_node_at_retro[v] = _engine.at_retro[v]
-			node.position = _engine.voice_retro_position[v] if _engine.at_retro[v] == 1 else _engine.voice_position[v]
-			node.reset_physics_interpolation()
-	else:
-		node.volume_db = SoundMix.level_db(&"rcs_burst") + linear_to_db(gain)
-		node.pitch_scale = EngineVoices.rcs_pitch(_engine.rcs_level[_engine.voice_ship[v]])
-	if not node.playing and node.stream != null:
-		node.play(EngineVoices.start_offset(v, node.stream.get_length()))
+func _sim() -> SimCore:
+	return SimCore.for_tree(get_tree()) if is_inside_tree() else null
 
 
 func _update_warning(delta: float) -> void:
