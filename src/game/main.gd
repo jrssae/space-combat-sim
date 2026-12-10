@@ -482,7 +482,7 @@ func _build_station_hosts(scenario: Dictionary) -> void:
 	launches.main = self
 	add_child(launches)
 	traffic = StationTraffic.new()
-	traffic.main = self
+	traffic.services = services
 	add_child(traffic)
 	autopilot_abort = AutopilotAbort.new()
 	autopilot_abort.name = AutopilotAbort.NODE_NAME
@@ -574,7 +574,7 @@ func _build_radial_menus() -> void:
 	hud.final_input = target_menu.fill_hud_input
 	var nav_goto := NavGoto.new()
 	nav_goto.name = "NavGoto"
-	nav_goto.main = self
+	nav_goto.services = services
 	add_child(nav_goto)
 
 

@@ -157,20 +157,20 @@ func start(stay_s: float = -1.0, near: bool = false, name_index: int = -1) -> St
 ## Puts the player beside and above the last liner started, the docking sphere beyond it: its shuttles leave its bow and
 ## come home in view. "" or why not.
 func view() -> String:
-	var main: Main = traffic.main
+	var services: GameServices = traffic.services
 	if visits.is_empty() or visits[visits.size() - 1].ship == null:
 		return "no liner at the station to look at"
-	if not main.player_alive:
+	if not services.player_alive:
 		return "no player to move"
-	main.world.return_home()  # the station's rail first (M7-T71)
+	services.world.return_home()  # the station's rail first (M7-T71)
 	var visit: LinerVisit = visits[visits.size() - 1]
 	var station: Station = traffic.station()
 	var up: Vector3 = station.global_basis.y
 	var spot: Vector3 = visit.ship.global_position
 	var at: Vector3 = spot - (station.global_transform * traffic.plan.mouth - spot).normalized() * VIEW_BACK_M + up * VIEW_UP_M
-	main.ship.reset_to(Transform3D(Basis.looking_at((spot - up * VIEW_UNDER_M - at).normalized(), up), at))
-	main.ship.linear_velocity = main.world.rest_velocity()
-	main.ship.angular_velocity = Vector3.ZERO
+	services.ship.reset_to(Transform3D(Basis.looking_at((spot - up * VIEW_UNDER_M - at).normalized(), up), at))
+	services.ship.linear_velocity = services.world.rest_velocity()
+	services.ship.angular_velocity = Vector3.ZERO
 	return ""
 
 
@@ -240,8 +240,8 @@ func take_home(entry: Dictionary) -> bool:
 	route.pace = Route.PACE_NONE
 	route.lane = true
 	route.cruise_mps = StationTraffic.TRANSIT_CRUISE_MPS
-	route.add_lane(traffic.main.world.to_universe(c.ship.global_position))
-	route.add_lane(traffic.main.world.to_universe(_home_point(visit)), 1.0e9)
+	route.add_lane(traffic.services.world.to_universe(c.ship.global_position))
+	route.add_lane(traffic.services.world.to_universe(_home_point(visit)), 1.0e9)
 	BehaviourFollowPath.attach(s["brain"] as AiPilot, route)
 	return true
 
@@ -283,7 +283,7 @@ func _visiting() -> bool:
 
 # Builds the visit's liner at `at` (World) with `velocity` against the station, its hangar driven from here.
 func _place(visit: LinerVisit, at: Transform3D, velocity: Vector3) -> void:
-	var world: WorldFrame = traffic.main.world
+	var world: WorldFrame = traffic.services.world
 	var liner: CapitalShip = CapitalShip.create(TYPE, ShipCatalog.data().faction(TYPE), visit.name, world.rest_velocity() + velocity)
 	if liner == null:
 		_remove(visit)
@@ -376,7 +376,7 @@ func _way_out_clear(visit: LinerVisit) -> bool:
 # Flies the liner's helm at `target` (World): at cruise, or with `stop` slowing to rest there. Returns how far it is.
 func _fly_to(visit: LinerVisit, target: Vector3, stop: bool) -> float:
 	var liner: CapitalShip = visit.ship
-	var rest: Vector3 = traffic.main.world.rest_velocity()
+	var rest: Vector3 = traffic.services.world.rest_velocity()
 	var to: Vector3 = target - liner.global_position
 	var dist: float = to.length()
 	var along: Vector3 = to / dist if dist > 1.0 else Vector3.ZERO
@@ -388,7 +388,7 @@ func _fly_to(visit: LinerVisit, target: Vector3, stop: bool) -> float:
 
 
 func _speed(visit: LinerVisit) -> float:
-	return (visit.ship.linear_velocity - traffic.main.world.rest_velocity()).length()
+	return (visit.ship.linear_velocity - traffic.services.world.rest_velocity()).length()
 
 
 # Its stay is over and its shuttles are home: back to the gate, and the next visit is timed from now.
@@ -447,7 +447,7 @@ func _remove(visit: LinerVisit) -> void:
 			var c: Combatant = out["combatant"]
 			if c != null and is_instance_valid(c.ship):
 				c.targetable.broadcast_range_m = 0.0
-				traffic.main.ships.release(c)
+				traffic.services.ships.release(c)
 	var gate: Jumpgate = _gate()
 	if gate != null:
 		gate.cancel_departure(liner)
@@ -498,7 +498,7 @@ func _step_shuttle(visit: LinerVisit, s: Dictionary, dt: float) -> void:
 		LinerVisit.ABOARD:
 			# No trip starts once the stay is over, while Control shelters the civilians or the station takes nobody.
 			if float(s["wait_s"]) <= 0.0 and visit.held_s < visit.stay_s and not traffic.sheltering and traffic.lanes_ready():
-				traffic.main.ensure_free(s["type"], 1)
+				traffic.services.ensure_free(s["type"], 1)
 				if visit.ship.hangar.launch(s["type"], 1) > 0:
 					s["leg"] = LinerVisit.LAUNCHING
 					s["wait_s"] = LAUNCH_LIMIT_S
@@ -536,7 +536,7 @@ func _on_launched(craft: Ship, visit: LinerVisit) -> void:
 
 
 func _send_to_station(visit: LinerVisit, s: Dictionary, c: Combatant) -> void:
-	var world: WorldFrame = traffic.main.world
+	var world: WorldFrame = traffic.services.world
 	var made: Dictionary = BrainFactory.from_behaviour(CIVILIAN_AI, world.to_universe(c.ship.global_position),
 			hash([_seed(), "liner shuttle", visit.name, s["type"], s["trip"]]))
 	if not bool(made.get("ok", false)) or c.driver == null:
@@ -599,7 +599,7 @@ func _keep_inside(s: Dictionary) -> void:
 	var inward: Vector3 = (traffic.plan.airlock - traffic.plan.mouth).normalized()
 	c.ship.global_transform = Transform3D(station.global_basis.orthonormalized(),
 			station.global_transform * (traffic.plan.airlock + inward * INSIDE_DEEP_M))
-	c.ship.linear_velocity = traffic.main.world.anchored_velocity()
+	c.ship.linear_velocity = traffic.services.world.anchored_velocity()
 	c.ship.angular_velocity = Vector3.ZERO
 	c.ship.inside_station = true
 
@@ -631,11 +631,11 @@ func _shuttle_of(entry: Dictionary) -> Dictionary:
 
 
 func _gate() -> Jumpgate:
-	return traffic.main.gates.gate() if traffic.main != null and traffic.main.gates != null else null
+	return traffic.services.gates.gate() if traffic.services != null and traffic.services.gates != null else null
 
 
 func _seed() -> int:
-	return traffic.main.scenario_seed if traffic.main != null else 0
+	return traffic.services.scenario_seed if traffic.services != null else 0
 
 
 func _unit(what: String, index: int) -> float:

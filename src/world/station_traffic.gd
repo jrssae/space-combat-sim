@@ -105,7 +105,7 @@ signal freighter_unloading(ship_name: String)
 signal freighter_loading(ship_name: String)
 signal freighter_left(ship_name: String)
 
-var main: Main = null
+var services: GameServices = null
 var plan: DockingPlan = null
 ## Whether the run keeps itself going (set when encounters are on; the console's `traffic auto on|off` overrides).
 var auto: bool = false
@@ -161,9 +161,9 @@ func _exit_tree() -> void:
 
 
 func station() -> Station:
-	if main == null or main.far_props == null:
+	if services == null or services.far_props == null:
 		return null
-	var s: Station = main.far_props.station
+	var s: Station = services.far_props.station
 	return s if s != null and is_instance_valid(s) and s.hardpoints != null else null
 
 
@@ -271,7 +271,7 @@ func undock(type: StringName = &"", extra: Dictionary = {}) -> String:
 	if hull == &"":
 		return "%s does not fit the docking tunnel (%s do)" % [type, ", ".join(DockingPlan.tunnel_types())]
 	var at: Transform3D = _void_start()
-	var c: Combatant = _take(hull, _void_wait(), at.origin, at.basis, main.world.rest_velocity(), &"undock", &"airlock", extra)
+	var c: Combatant = _take(hull, _void_wait(), at.origin, at.basis, services.world.rest_velocity(), &"undock", &"airlock", extra)
 	if c == null:
 		return "no %s is free in the ship pool" % hull
 	c.ship.angular_velocity = station().global_basis * plan.spin  # it comes out turning with the drum
@@ -295,7 +295,7 @@ func adopt_docking(c: Combatant, brain: PilotBrain, extra: Dictionary = {}) -> D
 func send_out(entry: Dictionary) -> void:
 	var c: Combatant = entry["combatant"]
 	c.ship.reset_to(_void_start())
-	c.ship.linear_velocity = main.world.rest_velocity()
+	c.ship.linear_velocity = services.world.rest_velocity()
 	c.ship.angular_velocity = station().global_basis * plan.spin
 	BehaviourFollowPath.attach(entry["brain"] as AiPilot, _void_wait())
 	entry["kind"] = &"undock"
@@ -335,7 +335,7 @@ func _void_start() -> Transform3D:
 # It waits there, turning with the drum, until the doors open.
 func _void_wait() -> Route:
 	var wait: Array[Dictionary] = [{"at": plan.airlock, "hold_s": UNDOCK_WAIT_S, "face": Vector3.ZERO, "spin": plan.spin}]
-	return DockingPlan.route_of(wait, station().global_transform, main.world, DockingPlan.DOCK_CRUISE_MPS, "UNDOCKING")
+	return DockingPlan.route_of(wait, station().global_transform, services.world, DockingPlan.DOCK_CRUISE_MPS, "UNDOCKING")
 
 
 ## A Saturn of `type` (any of `DockingPlan.freighter_types()`; "" picks one) flies the cargo bay's cycle, unloading or `loading`.
@@ -354,7 +354,7 @@ func freighter(type: StringName = &"", loading: bool = false, start: StringName 
 		var xform: Transform3D = station().global_transform
 		var lane: Array[Dictionary] = [plan.freighter[plan.freighter_hold_index], plan.freighter[plan.freighter.size() - 1]]
 		var at: Vector3 = xform * (lane[0]["at"] as Vector3)
-		var velocity: Vector3 = main.world.rest_velocity()
+		var velocity: Vector3 = services.world.rest_velocity()
 		if start == &"show":
 			at += xform.basis * plan.away * SHOW_BACK_M
 			velocity += xform.basis * -plan.away * SHOW_BACK_MPS
@@ -378,17 +378,17 @@ func view_docking_bay() -> String:
 	var why: String = _ready_plan()
 	if not why.is_empty():
 		return why
-	if not main.player_alive:
+	if not services.player_alive:
 		return "no player to move"
-	main.world.return_home()  # the station's rail first (M7-T71)
+	services.world.return_home()  # the station's rail first (M7-T71)
 	var axis: Vector3 = _lane_axis()
 	var side: Vector3 = axis.cross(Vector3.UP).normalized()
 	var at: Vector3 = s.to_global(plan.mouth - axis * DOCK_VIEW_OUT_M + side * DOCK_VIEW_SIDE_M + Vector3.UP * DOCK_VIEW_UP_M)
 	var look: Vector3 = s.to_global(plan.mouth - axis * DOCK_VIEW_LOOK_M)
 	var facing: Basis = Basis.looking_at((look - at).normalized(), s.global_basis.y)
-	main.ship.reset_to(Transform3D(facing.rotated(facing.x, -deg_to_rad(DOCK_VIEW_BELOW_DEG)), at))
-	main.ship.linear_velocity = main.world.rest_velocity()
-	main.ship.angular_velocity = Vector3.ZERO
+	services.ship.reset_to(Transform3D(facing.rotated(facing.x, -deg_to_rad(DOCK_VIEW_BELOW_DEG)), at))
+	services.ship.linear_velocity = services.world.rest_velocity()
+	services.ship.angular_velocity = Vector3.ZERO
 	return ""
 
 
@@ -396,16 +396,16 @@ func view_docking_bay() -> String:
 ## past on their way out and back. "" or why not.
 func view_cargo_bay() -> String:
 	var s: Station = station()
-	if s == null or not main.player_alive:
+	if s == null or not services.player_alive:
 		return "no player to move"
-	main.world.return_home()  # the station's rail first (M7-T71)
+	services.world.return_home()  # the station's rail first (M7-T71)
 	var hold: Vector3 = s.hardpoints.cargo_bay["cargo_bay_hold"]
 	var toward: Vector3 = -plan.away
 	var at: Vector3 = s.to_global(hold + toward * VIEW_TOWARD_M + Vector3(VIEW_SIDE_M, VIEW_UP_M, 0.0))
 	var look: Vector3 = s.to_global(hold + toward * VIEW_LOOK_M)
-	main.ship.reset_to(Transform3D(Basis.looking_at((look - at).normalized(), s.global_basis.y), at))
-	main.ship.linear_velocity = main.world.rest_velocity()
-	main.ship.angular_velocity = Vector3.ZERO
+	services.ship.reset_to(Transform3D(Basis.looking_at((look - at).normalized(), s.global_basis.y), at))
+	services.ship.linear_velocity = services.world.rest_velocity()
+	services.ship.angular_velocity = Vector3.ZERO
 	return ""
 
 
@@ -421,10 +421,10 @@ func raid(count: int = DEFAULT_RAID, scramble_defenders: bool = true) -> String:
 	var gate: Jumpgate = _gate()
 	var placed: int = 0
 	for k: int in count:
-		var made: Dictionary = BrainFactory.from_behaviour(behaviour, main.world.to_universe(s.global_position),
-				hash([main.scenario_seed, "station raid", raids, k]))
+		var made: Dictionary = BrainFactory.from_behaviour(behaviour, services.world.to_universe(s.global_position),
+				hash([services.scenario_seed, "station raid", raids, k]))
 		# Ships asked of the gate are taken from the pool later, when its vortex is open.
-		if not bool(made["ok"]) or main.ships.free_count(ShipPool.DEFAULT_TYPE) <= (placed if gate != null else 0):
+		if not bool(made["ok"]) or services.ships.free_count(ShipPool.DEFAULT_TYPE) <= (placed if gate != null else 0):
 			break
 		var brain: PilotBrain = made["brain"]
 		var offset := Vector3((float(k) - float(count - 1) * 0.5) * RAID_SPREAD_M, 0.0, 0.0)
@@ -432,16 +432,16 @@ func raid(count: int = DEFAULT_RAID, scramble_defenders: bool = true) -> String:
 		if gate != null:
 			gate.request_arrival(func() -> void:
 				var xform: Transform3D = gate.arrival_transform(offset)
-				var c: Combatant = main.ships.acquire(main.ships.next_name(), main.world.to_universe(xform.origin), xform.basis,
-						gate.arrival_velocity() + main.world.rest_velocity(), brain, ShipPool.DEFAULT_TYPE)
+				var c: Combatant = services.ships.acquire(services.ships.next_name(), services.world.to_universe(xform.origin), xform.basis,
+						gate.arrival_velocity() + services.world.rest_velocity(), brain, ShipPool.DEFAULT_TYPE)
 				if c != null:
 					gate.bring_through(c.ship)
 					_own.append({"combatant": c, "brain": brain, "kind": &"raid", "state": &"raid", "cargo": null}))
 		else:
 			var at: Vector3 = s.global_transform * (RAID_FROM + offset)
 			var toward: Vector3 = (s.global_position - at).normalized()
-			var c: Combatant = main.ships.acquire(main.ships.next_name(), main.world.to_universe(at),
-					Basis.looking_at(toward, Vector3.UP), main.world.rest_velocity() + toward * RAID_SPEED_MPS, brain, ShipPool.DEFAULT_TYPE)
+			var c: Combatant = services.ships.acquire(services.ships.next_name(), services.world.to_universe(at),
+					Basis.looking_at(toward, Vector3.UP), services.world.rest_velocity() + toward * RAID_SPEED_MPS, brain, ShipPool.DEFAULT_TYPE)
 			if c != null:
 				_own.append({"combatant": c, "brain": brain, "kind": &"raid", "state": &"raid", "cargo": null})
 	if placed == 0:
@@ -460,9 +460,9 @@ func reserve_pools() -> void:
 		return
 	var t0: int = Time.get_ticks_usec()
 	# A pool size asked for outright (the benchmark's layouts, tests of a dry pool) is the whole answer.
-	if main.raider_pool_size < 0:
+	if services.raider_pool_size < 0:
 		_ensure_free(ShipPool.DEFAULT_TYPE, MAX_RAID)
-	if main.ally_pool_size < 0:
+	if services.ally_pool_size < 0:
 		_ensure_free(ShipPool.ALLY_TYPE, LaunchDirector.WING_SIZE * maxi(scramble_wings.size(), 1))
 	reserved_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 
@@ -472,9 +472,9 @@ func reserve_pools() -> void:
 func reserved_count(type: StringName) -> int:
 	if station() == null:
 		return 0
-	if type == ShipPool.DEFAULT_TYPE and main.raider_pool_size < 0:
+	if type == ShipPool.DEFAULT_TYPE and services.raider_pool_size < 0:
 		return MAX_RAID
-	if type == ShipPool.ALLY_TYPE and main.ally_pool_size < 0:
+	if type == ShipPool.ALLY_TYPE and services.ally_pool_size < 0:
 		return LaunchDirector.WING_SIZE * maxi(scramble_wings.size(), 1)
 	return 0
 
@@ -555,9 +555,9 @@ func lane_event(e: EncounterEvent, seed_value: int) -> bool:
 ## half strong) takes the raid at will and nothing launches; the next wing in the data's order goes only when the ones before it
 ## are gone or weaker than half. When every wing has flown and is spent, the first is refilled to full. Returns "" or why not.
 func scramble_for_raid() -> String:
-	if main.launches == null or scramble_wings.is_empty():
+	if services.launches == null or scramble_wings.is_empty():
 		return ""
-	var launches: LaunchDirector = main.launches
+	var launches: LaunchDirector = services.launches
 	var floor_strength: int = ceili(float(LaunchDirector.WING_SIZE) * WING_FIT_SHARE)
 	for wing: String in scramble_wings:
 		if launches.is_launching(wing) or launches.wing_strength(wing) >= floor_strength:
@@ -571,16 +571,16 @@ func scramble_for_raid() -> String:
 
 ## The station's wing `wing` launches from its Cobra arm (T08's sequence: two waves of six). Returns "" or why not.
 func scramble(wing: String, count: int = LaunchDirector.WING_SIZE) -> String:
-	if main.launches == null:
+	if services.launches == null:
 		return "no launch director"
-	return main.launches.launch_wing(wing, count)
+	return services.launches.launch_wing(wing, count)
 
 
 # A wing already out engages the raid at will (a wing the player leads keeps its own order).
 func _engage_at_will(wing_name: String) -> void:
-	if main.wings == null:
+	if services.wings == null:
 		return
-	for flight: Wing in main.wings.flights_of(wing_name):  # the station's wings fly as flights of three (M8-T19)
+	for flight: Wing in services.wings.flights_of(wing_name):  # the station's wings fly as flights of three (M8-T19)
 		if not (flight.leader != null and flight.leader.is_player):
 			flight.order = AiContext.Order.ENGAGE_AT_WILL
 
@@ -598,7 +598,7 @@ func clear() -> int:
 
 
 func _physics_process(delta: float) -> void:
-	var director: EncounterDirector = main.encounter_director if main != null else null
+	var director: EncounterDirector = services.encounter_director if services != null else null
 	if not auto_forced:
 		auto = director != null and director.on and director.station_run and director.kind_on(&"traffic") and station() != null
 	if auto:
@@ -648,11 +648,11 @@ func _tunnel_type(type: StringName) -> StringName:
 
 # The hulls the run sends to the docking bay: the catalogue's, and the visitors this scenario's encounters pool (M10 Q99).
 func _tunnel_types() -> Array[StringName]:
-	return DockingPlan.tunnel_types(main.encounter_director.pools if main.encounter_director != null else {})
+	return DockingPlan.tunnel_types(services.encounter_director.pools if services.encounter_director != null else {})
 
 
 func _gate() -> Jumpgate:
-	return main.gates.gate() if main.gates != null else null
+	return services.gates.gate() if services.gates != null else null
 
 
 # A ship of `type` on its way to `lane`: out of the gate and across to the lane's first point, or with no gate (or `near`)
@@ -661,7 +661,7 @@ func _arrive(type: StringName, kind: StringName, lane: Array[Dictionary], near: 
 	var s: Station = station()
 	var xform: Transform3D = s.global_transform
 	_ensure_free(type, 1)
-	if main.ships.free_count(type) < 1:
+	if services.ships.free_count(type) < 1:
 		return "no %s is free in the ship pool" % type
 	var first: Vector3 = xform * (lane[0]["at"] as Vector3)
 	var gate: Jumpgate = null if near else _gate()
@@ -675,7 +675,7 @@ func _arrive(type: StringName, kind: StringName, lane: Array[Dictionary], near: 
 			_pending_flow -= 1 if flow else 0
 			_pending_gate -= 1
 			var at: Transform3D = gate.arrival_transform()
-			var c: Combatant = _take(type, transit, at.origin, at.basis, gate.arrival_velocity() + main.world.rest_velocity(),
+			var c: Combatant = _take(type, transit, at.origin, at.basis, gate.arrival_velocity() + services.world.rest_velocity(),
 					kind, &"transit", extra)
 			if c != null:
 				gate.bring_through(c.ship))
@@ -685,7 +685,7 @@ func _arrive(type: StringName, kind: StringName, lane: Array[Dictionary], near: 
 	var heading: Vector3 = xform.basis * inward
 	var route: Route = _lane_route(kind, lane)
 	var c: Combatant = _take(type, route, start, Basis.looking_at(heading, xform.basis.y),
-			main.world.rest_velocity() + heading * route.cruise_mps, kind, &"lane", extra)
+			services.world.rest_velocity() + heading * route.cruise_mps, kind, &"lane", extra)
 	return "" if c != null else "no %s is free in the ship pool" % type
 
 
@@ -702,19 +702,19 @@ func _transit_route(lane: Array[Dictionary], from_gate: bool) -> Route:
 	transit.cruise_mps = TRANSIT_CRUISE_MPS
 	var gate: Jumpgate = _gate()
 	if from_gate and gate != null:
-		transit.add_lane(main.world.to_universe(_gate_side(gate, 1.0)))
-	transit.add_lane(main.world.to_universe(xform * ((lane[0]["at"] as Vector3) - inward * out_m)), ENTRY_HOLD_S)
+		transit.add_lane(services.world.to_universe(_gate_side(gate, 1.0)))
+	transit.add_lane(services.world.to_universe(xform * ((lane[0]["at"] as Vector3) - inward * out_m)), ENTRY_HOLD_S)
 	return transit
 
 
 # The way out through the gate, turning in from the departures' side.
 func _departure_route(gate: Jumpgate) -> Route:
-	var through: Route = gate.departure_route(main.world, TRANSIT_CRUISE_MPS)
+	var through: Route = gate.departure_route(services.world, TRANSIT_CRUISE_MPS)
 	var route := Route.new()
 	route.name = through.name
 	route.pace = Route.PACE_NONE
 	route.cruise_mps = TRANSIT_CRUISE_MPS
-	route.add(main.world.to_universe(_gate_side(gate, -1.0)))
+	route.add(services.world.to_universe(_gate_side(gate, -1.0)))
 	for i: int in through.count():
 		route.add(through.waypoint(i).position)
 	return route
@@ -760,13 +760,13 @@ func _seed_run() -> void:
 		if k % 2 == 0:
 			_join_inbound(_arrival_hull(k), along, {"flow": true, "loading": _unit("load", k) < 0.5})
 		else:
-			_join_outbound(_free_hull(_traffic_types(), hash([main.scenario_seed, "traffic out", k])), along, {"flow": true})
+			_join_outbound(_free_hull(_traffic_types(), hash([services.scenario_seed, "traffic out", k])), along, {"flow": true})
 	_last_flow_s = elapsed_s
 
 
 # The hulls the run's departures draw from: the encounters' own list when they are on, so both fly the same traffic.
 func _traffic_types() -> Array[StringName]:
-	return main.encounter_director.traffic_types() if main.encounter_director != null else ShipCatalog.civilian_types()
+	return services.encounter_director.traffic_types() if services.encounter_director != null else ShipCatalog.civilian_types()
 
 
 # A point of the run from `lane`'s first point to the gate, `along` 0 at the station's end and 1 at the gate's, its ends kept clear,
@@ -788,7 +788,7 @@ func _run_length(lane: Array[Dictionary]) -> float:
 func _join_along(draw: int) -> float:
 	var length: float = maxf(_run_length(plan.dock_in), 1.0)
 	var d: float = lerpf(JOIN_RUN_M.x, JOIN_RUN_M.y, float(draw) / 4294967296.0)
-	while d < length - RUN_END_M and _run_point(plan.dock_in, d / length, 1.0).distance_to(main.ship.global_position) < JOIN_CLEAR_OF_PLAYER_M:
+	while d < length - RUN_END_M and _run_point(plan.dock_in, d / length, 1.0).distance_to(services.ship.global_position) < JOIN_CLEAR_OF_PLAYER_M:
 		d += JOIN_STEP_M
 	return clampf(d / length, 0.0, 1.0)
 
@@ -799,9 +799,9 @@ func _join_inbound(type: StringName, along: float, extra: Dictionary) -> Combata
 	var lane: Array[Dictionary] = plan.freighter if freighter_hull else plan.dock_in
 	var transit: Route = _transit_route(lane, false)
 	var at: Vector3 = _run_point(lane, along, 1.0)
-	var heading: Vector3 = (main.world.universe_to_local(transit.waypoint(0).position) - at).normalized()
+	var heading: Vector3 = (services.world.universe_to_local(transit.waypoint(0).position) - at).normalized()
 	return _take(type, transit, at, Basis.looking_at(heading, Vector3.UP),
-			main.world.rest_velocity() + heading * TRANSIT_CRUISE_MPS, &"freighter" if freighter_hull else &"dock", &"transit", extra)
+			services.world.rest_velocity() + heading * TRANSIT_CRUISE_MPS, &"freighter" if freighter_hull else &"dock", &"transit", extra)
 
 
 # A ship of `type` already on the run at `along`, on its way out through the gate.
@@ -809,9 +809,9 @@ func _join_outbound(type: StringName, along: float, extra: Dictionary) -> Combat
 	var gate: Jumpgate = _gate()
 	var route: Route = _departure_route(gate)
 	var at: Vector3 = _run_point(plan.dock_in, along, -1.0)
-	var heading: Vector3 = (main.world.universe_to_local(route.waypoint(0).position) - at).normalized()
+	var heading: Vector3 = (services.world.universe_to_local(route.waypoint(0).position) - at).normalized()
 	var c: Combatant = _take(type, route, at, Basis.looking_at(heading, Vector3.UP),
-			main.world.rest_velocity() + heading * TRANSIT_CRUISE_MPS, &"undock", &"leave", extra)
+			services.world.rest_velocity() + heading * TRANSIT_CRUISE_MPS, &"undock", &"leave", extra)
 	if c != null:
 		_watch_departure(_own[_own.size() - 1], gate)
 	return c
@@ -820,8 +820,8 @@ func _join_outbound(type: StringName, along: float, extra: Dictionary) -> Combat
 # The run's next arrival: a Saturn for the cargo bay by its share while none is there or on its way, else a hull for the tunnel.
 func _arrival_hull(index: int) -> StringName:
 	if alive_of(&"freighter") == 0 and _pending_flow == 0 and _unit("freighter", index) < FREIGHTER_SHARE:
-		return _free_hull(DockingPlan.freighter_types(), hash([main.scenario_seed, "traffic freighter", index]))
-	return _free_hull(_tunnel_types(), hash([main.scenario_seed, "traffic hull", index]))
+		return _free_hull(DockingPlan.freighter_types(), hash([services.scenario_seed, "traffic freighter", index]))
+	return _free_hull(_tunnel_types(), hash([services.scenario_seed, "traffic hull", index]))
 
 
 # The first of `types` from `start` on with a ship free in its pool (so a start never builds one mid-flight); `start`'s own when none is.
@@ -829,7 +829,7 @@ func _free_hull(types: Array[StringName], start: int) -> StringName:
 	var first: int = absi(start) % types.size()
 	for step: int in types.size():
 		var type: StringName = types[(first + step) % types.size()]
-		if main.ships.free_count(type) > 0:
+		if services.ships.free_count(type) > 0:
 			return type
 	return types[first]
 
@@ -857,12 +857,12 @@ func _bay_busy() -> bool:
 
 # The player's cargo visit has the cargo bay (M10-T101), or its ship still lies on the cargo lane (Q138).
 func _player_at_cargo_bay() -> bool:
-	return main != null and main.cargo_bay != null and main.cargo_bay.holds_bay()
+	return services != null and services.cargo_bay != null and services.cargo_bay.holds_bay()
 
 
 # A fighter is cleared to dock (`DockingDirector.claims_bay`).
 func _fighters_claim() -> bool:
-	return main != null and main.docking != null and main.docking.claims_bay()
+	return services != null and services.docking != null and services.docking.claims_bay()
 
 
 # How far along the docking lane a ship is, m from the mouth (negative outside), and the lane's direction, station frame.
@@ -877,9 +877,9 @@ func _along(entry: Dictionary) -> float:
 
 # A docking civilian too far in to stand aside: on the lane's last stretch (`commit_out_m`), or through the doors.
 func _committed(entry: Dictionary) -> bool:
-	if bool(entry.get("through", false)) or main == null or main.docking == null:
+	if bool(entry.get("through", false)) or services == null or services.docking == null:
 		return true
-	return _along(entry) >= -main.docking.commit_out_m
+	return _along(entry) >= -services.docking.commit_out_m
 
 
 # Fighters first (maintainer, 2026-11-19): a docking civilian not yet on the lane's last stretch leaves the lane for a point
@@ -896,7 +896,7 @@ func _yield(entry: Dictionary) -> void:
 	# Each at its own distance from the lane, so two that stand aside together never want the same place.
 	var slot: int = _free_yield_slot(entry)
 	entry["yield_slot"] = slot
-	var at: Vector3 = plan.mouth + axis * along + side * (main.docking.yield_off_m + YIELD_SPACING_M * float(slot))
+	var at: Vector3 = plan.mouth + axis * along + side * (services.docking.yield_off_m + YIELD_SPACING_M * float(slot))
 	_let_doors_go(entry)
 	BehaviourFollowPath.attach(entry["brain"] as AiPilot, _leg_route("YIELDING", c.ship.global_position, s.global_transform * at,
 			1.0e9, DockingPlan.DOCK_CRUISE_MPS))
@@ -938,8 +938,8 @@ func _leg_route(route_name: String, from: Vector3, to: Vector3, hold_s: float, c
 	route.pace = Route.PACE_NONE
 	route.lane = true
 	route.cruise_mps = cruise_mps
-	route.add_lane(main.world.to_universe(from))
-	route.add_lane(main.world.to_universe(to), hold_s)
+	route.add_lane(services.world.to_universe(from))
+	route.add_lane(services.world.to_universe(to), hold_s)
 	return route
 
 
@@ -953,32 +953,32 @@ func _queue_slot() -> int:
 
 # 0..1 from the session seed, what is drawn and its index.
 func _unit(what: String, index: int) -> float:
-	return float(hash([main.scenario_seed, "traffic " + what, index])) / 4294967296.0
+	return float(hash([services.scenario_seed, "traffic " + what, index])) / 4294967296.0
 
 
 # Grows `type`'s pool until `count` of it are free (a hitch when it builds: `reserve_pools` does it at load).
 func _ensure_free(type: StringName, count: int) -> void:
-	main.ensure_free(type, count)
+	services.ensure_free(type, count)
 
 
 func _lane_route(kind: StringName, lane: Array[Dictionary]) -> Route:
 	var cruise: float = DockingPlan.FREIGHTER_CRUISE_MPS if kind == &"freighter" else DockingPlan.DOCK_CRUISE_MPS
-	return DockingPlan.route_of(lane, station().global_transform, main.world, cruise, String(kind).to_upper())
+	return DockingPlan.route_of(lane, station().global_transform, services.world, cruise, String(kind).to_upper())
 
 
 # Takes a ship of `type` out of the pool at `at` (World) flying `route`; null when the pool has none.
 func _take(type: StringName, route: Route, at: Vector3, basis: Basis, velocity: Vector3, kind: StringName, state: StringName,
 		extra: Dictionary = {}) -> Combatant:
 	_ensure_free(type, 1)
-	var made: Dictionary = BrainFactory.from_behaviour(ShipCatalog.civilian_behaviour(type), main.world.to_universe(at), hash([main.scenario_seed, "traffic", _spawned]))
+	var made: Dictionary = BrainFactory.from_behaviour(ShipCatalog.civilian_behaviour(type), services.world.to_universe(at), hash([services.scenario_seed, "traffic", _spawned]))
 	if not bool(made["ok"]):
 		push_error("StationTraffic: %s" % made["error"])
 		return null
 	var brain: PilotBrain = made["brain"]
 	BehaviourFollowPath.attach(brain as AiPilot, route)
-	var callsign: String = main.ships.name_for(type, hash([main.scenario_seed, "traffic name", _spawned]),
+	var callsign: String = services.ships.name_for(type, hash([services.scenario_seed, "traffic name", _spawned]),
 			EncounterDirector.civilian_callsign(type))
-	var c: Combatant = main.ships.acquire(callsign, main.world.to_universe(at), basis, velocity, brain, type)
+	var c: Combatant = services.ships.acquire(callsign, services.world.to_universe(at), basis, velocity, brain, type)
 	if c == null:
 		return null
 	_spawned += 1
@@ -1016,11 +1016,11 @@ func _start_auto() -> void:
 	var why: String = ""
 	match kind:
 		&"dock":
-			why = dock(_free_hull(_tunnel_types(), hash([main.scenario_seed, "traffic hull", index])), false, flow)
+			why = dock(_free_hull(_tunnel_types(), hash([services.scenario_seed, "traffic hull", index])), false, flow)
 		&"undock":
-			why = undock(_free_hull(_tunnel_types(), hash([main.scenario_seed, "traffic hull", index])), flow)
+			why = undock(_free_hull(_tunnel_types(), hash([services.scenario_seed, "traffic hull", index])), flow)
 		&"freighter":
-			var hull: StringName = _free_hull(DockingPlan.freighter_types(), hash([main.scenario_seed, "traffic freighter", index]))
+			var hull: StringName = _free_hull(DockingPlan.freighter_types(), hash([services.scenario_seed, "traffic freighter", index]))
 			why = freighter(hull, _unit("load", index) < 0.5, &"", flow)
 	last_event = "%s (auto)%s" % [kind, "" if why.is_empty() else ": " + why]
 
@@ -1077,7 +1077,7 @@ func _step(i: int) -> void:
 			var lock: StationAirlock = _airlock()
 			if lock == null or lock.doors.is_open():
 				BehaviourFollowPath.attach(entry["brain"] as AiPilot, DockingPlan.route_of(plan.dock_out, station().global_transform,
-						main.world, DockingPlan.DOCK_CRUISE_MPS, "UNDOCKING"))
+						services.world, DockingPlan.DOCK_CRUISE_MPS, "UNDOCKING"))
 				entry["state"] = &"lane"
 		&"yield":  # beside the lane until the fighters are in, then round to an entry point and in again
 			if not _fighters_claim():
@@ -1231,7 +1231,7 @@ func _stand_off(entry: Dictionary) -> void:
 	route.name = "SHELTER"
 	route.pace = Route.PACE_NONE
 	route.cruise_mps = TRANSIT_CRUISE_MPS
-	route.add(main.world.to_universe(at), &"", 1.0e9)
+	route.add(services.world.to_universe(at), &"", 1.0e9)
 	BehaviourFollowPath.attach(entry["brain"] as AiPilot, route)
 	entry["state"] = &"shelter"
 
@@ -1253,7 +1253,7 @@ func _leave(entry: Dictionary, away: Vector3 = Vector3.ZERO) -> void:
 	route.pace = Route.PACE_NONE
 	route.cruise_mps = TRANSIT_CRUISE_MPS
 	var heading: Vector3 = away if away != Vector3.ZERO else -c.ship.global_basis.z
-	route.add(main.world.to_universe(c.ship.global_position + heading * LEAVE_OUT_M))
+	route.add(services.world.to_universe(c.ship.global_position + heading * LEAVE_OUT_M))
 	BehaviourFollowPath.attach(brain as AiPilot, route)
 
 
@@ -1287,7 +1287,7 @@ func _dock_step(i: int, entry: Dictionary, path: BehaviourFollowPath, done: bool
 		# Past the approach's far point: the rest of the lane slower, to stop in the void.
 		entry["inner"] = true
 		BehaviourFollowPath.attach(entry["brain"] as AiPilot, DockingPlan.route_of(plan.dock_in.slice(DockingPlan.DOCK_INNER_FROM + 1),
-				station().global_transform, main.world, DockingPlan.DOCK_INNER_MPS, "DOCKING"))
+				station().global_transform, services.world, DockingPlan.DOCK_INNER_MPS, "DOCKING"))
 	var lock: StationAirlock = _airlock()
 	if lock == null:
 		if done:
@@ -1403,8 +1403,8 @@ func _release(i: int) -> void:
 		gate.cancel_departure(c.ship)
 	c.ship.tier_exempt = false
 	c.targetable.broadcast_range_m = 0.0
-	main.ships.release(c)
-	main.audio.reallocate_engines()
+	services.ships.release(c)
+	services.audio.reallocate_engines()
 
 
 static func _drop_pods(entry: Dictionary) -> void:
@@ -1509,7 +1509,7 @@ func _cmd_traffic(args: Dictionary) -> ConsoleResult:
 			var loading: bool = words.has("load")
 			why = freighter(type, loading, start)
 			var c: Combatant = last_ship()
-			var hull: String = String(main.ships.type_of(c)) if c != null and why.is_empty() and main.ships.type_of(c) != &"" else "a Saturn"
+			var hull: String = String(services.ships.type_of(c)) if c != null and why.is_empty() and services.ships.type_of(c) != &"" else "a Saturn"
 			return _answer(why, "%s is on its way to the cargo bay to %s" % [hull, "load" if loading else "unload"])
 		&"liner":
 			var words: PackedStringArray = arg.split(" ", false)
@@ -1563,7 +1563,7 @@ func _cargo_text() -> String:
 			carried = ", %d of %d pods" % [(cargo as FreighterCargo).pods_done(), (cargo as FreighterCargo).pod_count()]
 		var doing: String = "giving way" if entry["state"] == &"give_way" \
 				else String(entry["cargo_state"]) if entry["cargo_state"] != &"" else "on its way"
-		parts.append("%s %s %s (%s%s)" % [c.display_name, main.ships.type_of(c), "loading" if bool(entry["loading"]) else "unloading",
+		parts.append("%s %s %s (%s%s)" % [c.display_name, services.ships.type_of(c), "loading" if bool(entry["loading"]) else "unloading",
 				doing, carried])
 	return "; ".join(parts) if not parts.is_empty() else "none"
 

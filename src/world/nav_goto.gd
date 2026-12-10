@@ -20,7 +20,7 @@ const ORBIT_CLEAR_MIN_M: float = 300000.0
 const ORBIT_CLEAR_FRACTION: float = 0.1
 const COMMAND: StringName = &"goto"
 
-var main: Main = null
+var services: GameServices = null
 
 var _after_launch: String = ""  # the place a goto during a launch waits to take the player to
 
@@ -53,15 +53,15 @@ static func match_names(names: PackedStringArray, typed: String) -> PackedString
 ## The nav points in play: dictionaries `name`, `kind` and, by kind, the node or body id behind them.
 func places() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var station: Station = main.far_props.station if main.far_props != null else null
+	var station: Station = services.far_props.station if services.far_props != null else null
 	if station != null and station.is_inside_tree():
 		out.append({"name": Station.DISPLAY_NAME, "kind": KIND_STATION, "node": station})
 		for bay: NavPoint in [station.docking_bay, station.cargo_bay]:
 			if bay != null and bay.targetable != null:
 				out.append({"name": bay.targetable.display_name, "kind": KIND_BAY, "node": bay})
-	for gate: Jumpgate in main.gates.gates:
+	for gate: Jumpgate in services.gates.gates:
 		out.append({"name": gate.display_name, "kind": KIND_GATE, "node": gate})
-	for buoy: NavBuoy in main.buoys:
+	for buoy: NavBuoy in services.buoys:
 		if is_instance_valid(buoy) and buoy.is_inside_tree():
 			out.append({"name": buoy.display_name, "kind": KIND_NAV, "node": buoy})
 	var system: StarSystem = _system()
@@ -79,7 +79,7 @@ func _names() -> PackedStringArray:
 
 
 func _system() -> StarSystem:
-	var host: StarSystemHost = main.star_system
+	var host: StarSystemHost = services.star_system
 	return host.system if host != null and host.system != null and host.system.is_valid() else null
 
 
@@ -96,17 +96,17 @@ func _cmd_goto(args: Dictionary) -> ConsoleResult:
 		return ConsoleResult.failure("goto: no nav point '%s'; they are: %s" % [typed, ", ".join(names)])
 	if matches.size() > 1:
 		return ConsoleResult.failure("goto: '%s' could be %s" % [typed, ", ".join(matches)])
-	if main.mission != null:
+	if services.mission != null:
 		return ConsoleResult.failure("goto: not in a mission")
-	if not main.player_alive:
+	if not services.player_alive:
 		return ConsoleResult.failure("goto: no player to move")
 	# A launch in progress still carries the player: end it first and go once the player is away (the last goto asked wins).
-	if main.launches != null and main.launches.locks_controls():
-		main.launches.skip()
+	if services.launches != null and services.launches.locks_controls():
+		services.launches.skip()
 		_after_launch = matches[0]
-		if not main.launches.player_released.is_connected(_place_after_launch):
-			main.launches.player_released.connect(_place_after_launch)
-			main.player_died.connect(_forget)
+		if not services.launches.player_released.is_connected(_place_after_launch):
+			services.launches.player_released.connect(_place_after_launch)
+			services.player_died.connect(_forget)
 		return ConsoleResult.line("launch skipped; to %s once the player is away" % matches[0])
 	var refused: String = go(matches[0])
 	return ConsoleResult.failure("goto: " + refused) if not refused.is_empty() else ConsoleResult.line("at %s" % matches[0])
@@ -115,7 +115,7 @@ func _cmd_goto(args: Dictionary) -> ConsoleResult:
 func _place_after_launch() -> void:
 	var place_name: String = _after_launch
 	_forget()
-	if main.player_alive and not place_name.is_empty():
+	if services.player_alive and not place_name.is_empty():
 		var refused: String = go(place_name)
 		if not refused.is_empty():
 			push_warning("goto %s: %s" % [place_name, refused])
@@ -124,10 +124,10 @@ func _place_after_launch() -> void:
 # A goto waiting on a launch is dropped once done, or when the player dies first.
 func _forget() -> void:
 	_after_launch = ""
-	if main.launches.player_released.is_connected(_place_after_launch):
-		main.launches.player_released.disconnect(_place_after_launch)
-	if main.player_died.is_connected(_forget):
-		main.player_died.disconnect(_forget)
+	if services.launches.player_released.is_connected(_place_after_launch):
+		services.launches.player_released.disconnect(_place_after_launch)
+	if services.player_died.is_connected(_forget):
+		services.player_died.disconnect(_forget)
 
 
 ## Puts the player (and its wing) at place `place_name`. Returns "" or why it was refused.
@@ -138,7 +138,7 @@ func go(place_name: String) -> String:
 			place = entry
 	if place.is_empty():
 		return "no nav point %s" % place_name
-	var world: WorldFrame = main.world
+	var world: WorldFrame = services.world
 	var system: StarSystem = _system()
 	if place["kind"] == KIND_BODY:
 		var id: StringName = place["body"]
@@ -152,7 +152,7 @@ func go(place_name: String) -> String:
 		var state: PackedFloat64Array = world.body_state(id)
 		if state.size() >= 3:
 			centre = Vector3(state[0], state[1], state[2])
-		_put(main.ship.global_position, centre, Vector3.ZERO)
+		_put(services.ship.global_position, centre, Vector3.ZERO)
 		return ""
 	# A place on the station's rail: the frame goes back onto it first when the console has moved it, then the nodes stand
 	# where the universe puts them.
@@ -173,7 +173,7 @@ func _stand_off(place: Dictionary) -> Array:
 			var bow: Dictionary = station.hardpoints.tour("bow")
 			var at: Vector3 = station.to_world(bow["position"], String(bow["body"]))
 			var outward: Vector3 = (at - station.global_position).normalized()
-			return [at + outward * STATION_OFF_BOW_M, station.global_position, main.world.anchored_velocity()]
+			return [at + outward * STATION_OFF_BOW_M, station.global_position, services.world.anchored_velocity()]
 		KIND_BAY:
 			var station: Station = node.get_parent() as Station
 			var is_dock: bool = node == station.docking_bay
@@ -184,9 +184,9 @@ func _stand_off(place: Dictionary) -> Array:
 			var local_mouth: Vector3 = station.to_local(mouth)
 			var far: Vector3 = path[0] + (station.drum_origin if is_dock else Vector3.ZERO)
 			var outward: Vector3 = (station.global_transform.basis * (far - local_mouth)).normalized()
-			return [mouth + outward * BAY_OFF_MOUTH_M, mouth, main.world.anchored_velocity()]
+			return [mouth + outward * BAY_OFF_MOUTH_M, mouth, services.world.anchored_velocity()]
 		KIND_GATE:
-			return [node.global_transform * Vector3(0.0, 0.0, -GATE_OFF_M), node.global_position, main.world.anchored_velocity()]
+			return [node.global_transform * Vector3(0.0, 0.0, -GATE_OFF_M), node.global_position, services.world.anchored_velocity()]
 	var buoy: NavBuoy = node as NavBuoy
 	return [buoy.global_position + buoy.global_basis.z * NAV_OFF_M, buoy.global_position, buoy.targetable.get_target_velocity()]
 
@@ -196,13 +196,13 @@ func _put(at: Vector3, look: Vector3, velocity: Vector3) -> void:
 	var forward: Vector3 = (look - at).normalized()
 	var up: Vector3 = Vector3.UP if absf(forward.dot(Vector3.UP)) < 0.98 else Vector3.BACK
 	var basis: Basis = Basis.looking_at(forward, up)
-	main.ship.reset_to(Transform3D(basis, at))
-	main.ship.linear_velocity = velocity
-	var wing: Wing = main.wings.player_wing() if main.wings != null else null
+	services.ship.reset_to(Transform3D(basis, at))
+	services.ship.linear_velocity = velocity
+	var wing: Wing = services.wings.player_wing() if services.wings != null else null
 	if wing != null:
 		for member: Combatant in wing.members():
 			if member.is_player or member.ship == null or not is_instance_valid(member.ship):
 				continue
 			member.ship.reset_to(Transform3D(basis, at + basis * wing.slot_offset(wing.slot_of(member))))
 			member.ship.linear_velocity = velocity
-	main.camera_rig.snap_chase()
+	services.camera_rig.snap_chase()
