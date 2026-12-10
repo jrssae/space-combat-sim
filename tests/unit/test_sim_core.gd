@@ -1072,7 +1072,7 @@ func test_the_step_job_holds_no_engine_type() -> void:
 	# thread takes only Send jobs.
 	assert_true(threads.contains("pub struct StepThread<J: Send + 'static, D: Send + 'static>"), "the thread takes Send jobs only")
 	# The host hands the job nothing but plain data: it launches through the job's `run`, with no engine handle inside.
-	var host: String = FileAccess.get_file_as_string("res://native/src/brain.rs")
+	var host: String = FileAccess.get_file_as_string("res://native/src/brain/job.rs")
 	assert_true(host.contains("StepThread::start(STEP_THREAD, brain_step::run)"), "the host's thread runs the job's run")
 
 
