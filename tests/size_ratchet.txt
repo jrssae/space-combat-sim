@@ -17,7 +17,6 @@ docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12525 tokens
 native/src/brain.rs 2022 lines
 native/src/kernels.rs 2293 lines
-native/src/sim_core.rs 2391 lines
 native/src/turret_kernels.rs 1053 lines
 native/src/turret_rows.rs 1138 lines
 scripts/station_sheet_node.gd 606 lines
