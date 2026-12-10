@@ -246,7 +246,7 @@ both need no new trigger kind.
   sentence, every kind, builder and `MissionKit` helper is on the page, the generated section is in sync, the page is under 4k
   tokens.
 - `tests/unit/test_scenario_schema_doc.gd`: every key each loader accepts has a row, the word lists are in sync, the page is
-  under 5k tokens.
+  under 5 500 tokens.
 - `tests/unit/test_scenario_unknown_keys.gd`: every kind in `KINDS` refuses a stray key (so each needs its `KIND_KEYS` row).
 - `tests/unit/test_mission_lint.gd`: every reason `MissionApi` ends with is in `MissionLint.REASONS`; each check's fixture.
 
