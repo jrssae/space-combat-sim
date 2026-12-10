@@ -20,6 +20,8 @@ const SPAWN_KEYS: Array[StringName] = [&"type", &"name", &"anchor", &"offset", &
 		&"cargo_pods", &"forward", &"home"]
 ## What a `spawns[]` entry adds to a wave spawn's keys.
 const LOAD_SPAWN_KEYS: Array[StringName] = [&"invulnerable", &"route"]
+## What a mission script's `m.spawn(entry)` adds to a wave spawn's keys.
+const MISSION_SPAWN_KEYS: Array[StringName] = [&"arrival", &"via", &"carrier", &"invulnerable"]
 const WAVE_KEYS: Array[StringName] = [&"name", &"delay_s", &"spawns", &"skill", &"aggression"]
 const WING_KEYS: Array[StringName] = [&"name", &"faction", &"leader", &"formation", &"order", &"home", &"flight", &"press",
 		&"members"]
@@ -450,6 +452,9 @@ static func _minefields(raw: Variant, system: StringName, source: String) -> Var
 		if not (entry is Dictionary):
 			return "%s must be an object" % where
 		var field: Dictionary = (entry as Dictionary).duplicate()
+		var stray: String = KeyCheck.problem(field, MineFieldPlan.ENTRY_KEYS, where)
+		if not stray.is_empty():
+			return stray
 		var centre: Variant = _universe_pos(field.get("centre"), system)
 		if centre == null:
 			return "%s: centre must be [x, y, z] (numbers)" % where
@@ -513,7 +518,7 @@ static func _closing_lines(raw: Variant, source: String) -> Variant:
 
 ## One spawn by the scenario's rules (a mission's `m.spawn`, M5-T05), or an error string naming `where`.
 static func parse_spawn(raw: Variant, where: String, system: StringName) -> Variant:
-	return _spawn(raw, where, system)
+	return _spawn(raw, where, system, MISSION_SPAWN_KEYS)
 
 
 ## `wings[]` (M3-T10): each wing's declaration, its members appended to `spawns`, or an error string. `leader` is "player",

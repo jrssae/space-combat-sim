@@ -311,6 +311,8 @@ func test_scenario_data_and_a_mission_lay_minefields() -> void:
 			"anchor": "player", "at": [0, 0, -2000]}), "")
 	assert_eq(MineField.fields.size(), before + 1, "a mission's field is in play")
 	assert_ne(stage.lay_minefield({"faction": "raiders", "pattern": "cone"}), "", "a field with a problem is refused")
+	assert_string_contains(stage.lay_minefield({"faction": "raiders", "count": 1, "size": [1, 1, 1], "zzz": 1}),
+			"unknown key 'zzz' (allowed: ", "a stray key is refused")
 	stage.teardown()
 
 

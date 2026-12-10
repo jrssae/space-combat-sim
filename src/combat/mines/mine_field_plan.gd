@@ -12,6 +12,8 @@ extends RefCounted
 ## The keys an entry accepts (which apply depends on its `pattern`).
 const ENTRY_KEYS: Array[StringName] = [&"id", &"faction", &"kind", &"pattern", &"centre", &"count", &"seed", &"min_gap_m", &"size",
 		&"radius_m", &"thickness_m", &"width_m", &"axis", &"from", &"to", &"points"]
+## What `MissionApi.lay_minefield` adds: where the field lies (from the origin, or the player with `anchor: "player"`).
+const MISSION_KEYS: Array[StringName] = [&"at", &"anchor"]
 const PATTERNS: Array[String] = ["box", "sphere", "shell", "ring", "line", "points"]
 const DEFAULT_KIND: StringName = &"mine_prox"
 const MAX_MINES: int = 5000
@@ -27,7 +29,7 @@ var shortfall: int = 0
 
 ## The empty string when `entry` is a field this class can lay, else what is wrong with it.
 static func problem(entry: Dictionary) -> String:
-	var stray: String = KeyCheck.problem(entry, ENTRY_KEYS, "minefield entry")
+	var stray: String = KeyCheck.problem(entry, ENTRY_KEYS + MISSION_KEYS, "minefield entry")
 	if not stray.is_empty():
 		return stray
 	var pattern: String = str(entry.get("pattern", "box"))

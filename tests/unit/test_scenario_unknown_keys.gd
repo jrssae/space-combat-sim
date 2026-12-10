@@ -74,7 +74,7 @@ func test_a_stray_key_fails_at_every_level() -> void:
 		[["waves", 0, "spawns", 0], "waves[0].spawns[0]", "at_s"],
 		[["capitals", 0], "case: capitals[0]", "helm"],
 		[["asteroid_belts", 0], "case: asteroid_belts[0]", "lane_m"],
-		[["minefields", 0], "case: minefields[0]: minefield entry", "pattern"],
+		[["minefields", 0], "case: minefields[0]", "pattern"],
 		[["relations", 0], "case: relations[0]", "relation"],
 		[["station"], "case: station", "cargo_ferry"],
 		[["hud"], "case: hud", "capital_markers"],
@@ -114,9 +114,11 @@ func test_every_trigger_kind_refuses_a_stray_key() -> void:
 		assert_string_contains(str(made["error"]), "allowed: kind", String(kind))
 
 
-func test_a_stray_key_in_a_mission_minefield_is_refused() -> void:
-	var entry: Dictionary = {"faction": "raiders", "count": 2, "size": [10, 10, 10], "zzz": 1}
-	assert_string_contains(MineFieldPlan.problem(entry), "unknown key 'zzz'")
+func test_a_stray_key_in_a_mission_spawn_is_refused() -> void:
+	var entry: Dictionary = {"type": "raider_fighter", "arrival": "jump", "via": "gate", "carrier": {}, "invulnerable": true}
+	assert_false(ScenarioLoader.parse_spawn(entry, "spawn", &"local") is String, "the mission's own keys pass")
+	entry["zzz"] = 1
+	assert_string_contains(str(ScenarioLoader.parse_spawn(entry, "spawn", &"local")), "spawn: unknown key 'zzz' (allowed: ")
 
 
 func _json_files(dir: String, out: Array[String]) -> void:

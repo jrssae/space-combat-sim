@@ -135,7 +135,7 @@ A wave spawn's keys (also a wing member's, a wave's `spawns[]`), plus the two lo
 | `invulnerable` | bool | false | load-only |
 | `route` | str | none | load-only: a route it follows; needs an `ai` behaviour |
 
-The `m.spawn(entry)` entry of a mission script is a spawn plus these keys:
+The `m.spawn(entry)` entry of a mission script is a spawn plus these keys (and `invulnerable`):
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -252,6 +252,8 @@ One `MineFieldPlan` entry; `faction` is the side whose mines these are. Which si
 | `thickness_m` | num | 0 | `shell`, `ring` |
 | `width_m` | num | 0 | `ring` |
 | `axis` | vec3 | `[0, 1, 0]` | `ring` |
+| `at` | vec3 | zero | `m.lay_minefield` only: where the field lies |
+| `anchor` | str | `origin` | `m.lay_minefield` only: `origin` or `player`, what `at` is from |
 | `from` | vec3 | pattern | `line` start |
 | `to` | vec3 | pattern | `line` end |
 | `points` | list | pattern | `points`: every mine's offset |
