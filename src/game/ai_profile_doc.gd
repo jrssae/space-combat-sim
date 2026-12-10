@@ -23,10 +23,12 @@ static func rows(data: ShipCatalogData) -> Array[Dictionary]:
 			if data.text(type_id, "ai_profile") == String(id):
 				users.append("`%s`" % type_id)
 		var weights: PackedStringArray = []
-		var keys: Array = p.weights.keys()
-		keys.sort()
-		for key: StringName in keys:
-			weights.append("%s %s" % [key, _num(p.weights[key])])
+		var names: PackedStringArray = []
+		for key: StringName in p.weights:
+			names.append(String(key))
+		names.sort()
+		for key: String in names:
+			weights.append("%s %s" % [key, _num(p.weights[StringName(key)])])
 		var retreat: String = "hull < %s" % _num(p.retreat_below)
 		if p.retreat_within_m > 0.0:
 			retreat += " or hostile < %s m" % _num(p.retreat_within_m)
