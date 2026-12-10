@@ -35,7 +35,6 @@ src/perf/sim_core.gd 940 lines
 src/ship/ship.gd 1321 lines
 src/ship/thruster_visuals.gd 732 lines
 src/targeting/targeting_controller.gd 663 lines
-src/world/liner_traffic.gd 684 lines
 src/world/world_frame.gd 1067 lines
 tests/integration/test_bench.gd 724 lines
 tests/integration/test_cargo_bay.gd 764 lines
