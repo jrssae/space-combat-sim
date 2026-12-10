@@ -1,0 +1,248 @@
+# Architecture: the front end, menus, debrief and sound
+
+Part of [the mission framework](../missions.md): boot and scene changes (§18.3), M5's console and settings (§18.4), the front end
+and pause menu (§18.6, §18.27, §18.28, §18.34), the debrief (§18.7), the settings and controls menus (§18.31) and the sound pass
+(§18.32).
+
+### §18.3 Boot, scene changes and the console's startup scripts
+
+- `Boot._ready` runs while the root is still readying its children, so `Game` changes the scene with a deferred call. On the
+  straight route that call adds Main in the first message flush, before the first process frame ends; `DebugConsole` waits a
+  process frame and then a physics frame (§6.4), so its startup scripts still run after `Main._ready` and after the calls
+  Main deferred from it. A script's first statement finds Main's providers without a `wait` (smoke run in
+  `scripts/run_tests.sh`).
+- `Game` replaces the current scene itself (remove, `queue_free`, add, `current_scene`), rather than through
+  `change_scene_to_*`, which adds the new scene only at the end of the frame, after the console has started waiting. Tests
+  point `Game.scene_parent` at a node of their own and `Game.main_scene_path` at a light stand-in.
+- Loading: `Game.play(request)` checks the request and that `data/scenarios/<id>.json` exists, moves to `LOADING` and shows
+  the loading screen. After two drawn frames the screen compiles `main.tscn`'s own scripts on the main thread (holding
+  them), then requests the scene on a worker thread, polls it, and hands the `PackedScene` to `Game.finish_loading`, which
+  builds Main and moves to `IN_SPACE`. A failed load goes back to the front end with an error. Why the scripts first: in
+  Godot 4.7.2, when Main's scripts compile on the worker thread, the preloads they resolve there leave 8 to 10 engine
+  objects behind ("ObjectDB instances leaked at exit"); compiled on the main thread first, nothing leaks. The smoke run
+  that starts at the front end rejects the warning.
+- Shader warm-up (M9-T22): after Main's build, while the loading screen is still the frame on screen, `ShaderWarmup` draws every
+  distinct mesh and material set in the viewport (`WarmupGather`) and the HUD's 2D shape kinds (`WarmupCanvas`). It draws them with
+  `RenderingServer.force_draw` under the scenario's light rig until the frames compile nothing, so play's first frames compile no
+  pipelines. A node that builds what it draws lazily gets a `prepare_warmup()` method. The setting `shader_warmup` turns it off
+  for measuring, and the `pipelines` command measures it.
+- The `scenario` command reloads Main without telling `Game`, so `game.request` keeps naming the scenario that was started
+  (from the menu, `play` or boot).
+- `play` does not change `Settings.scenario`: the `scenario` command with no argument still names the scenario the setting holds, not the one `play` started.
+- `scenario x; menu` on one console line races the engine's deferred reload of Main: put a `wait` between them.
+- `user://autoexec.cfg` runs at the first scene the console sees: the front end on a normal launch, Main on a scripted run.
+
+### §18.4 Console and settings (additions to §6.4)
+
+| Provider | Owner (task) | Keys |
+|---|---|---|
+| `game` | Game (T01) | `state` (`front_end`, `loading`, `in_space`, `debrief`), `request` (`<scenario> (<kind>), encounters on\|off, seed <n>`, or `none`), `last_result` (`success`, `failure: <reason>`, or `none`) |
+| `mission` | MissionRunner (T05), only while a mission runs | `id`, `title`, `state` (`running`, `success`, `failure`, `error`), `result`, `step` (`<name> (n/N)`), `steps`, `time_s`, `objectives`, `live_triggers`, `tick_work`, `skipping`, `waypoint`, `controls_locked`, `jump_points`, `opening_skip`, `hull_bars` (M7-T54) |
+| `debrief` | Game (T09) | `result` (`success`, `failure`), `reason`, `time` (`m:ss`), `kills`, `assists`, `wing_losses`, `shots_fired`, `shots_hit`, `accuracy` (`45%` or `no shots fired`), `objectives` (`id state, ...`); every key `none` until a mission ends |
+| `camera` | CameraRig (M1; T08 adds) | `mode` now also reads `cinematic` while a shot plays (setting it then picks the view after the shot), `shot` (the shot's id or `none`), `shot_time_s` |
+| `encounters` | EncounterDirector (T17), free flight only | `on`, `pools_built`, `seed`, `interval_s`, `max_ships`, `alive`, `raiders`, `patrol`, `traffic`, `next_index`, `next_in_s`, `waiting`, `started`, `released`, `last_event`, `check_work`, `build_ms` |
+| `pause_menu` | PauseMenu (T02) | `open`, `page` (the title of the page on top: `PAUSED`, `Settings`, a group's name, `Controls`), `depth` (pages open, 1 is the pause list) |
+| `dialog` | CommsPanel (T06), only while a mission runs | whether a line shows, its id, callsign and text, lines queued, time left, lines shown |
+| `belts` | Main (T29) | `count`, `rocks`, `spheres`, `draw_groups` |
+| `target_menu` | TargetMenuDirector (T25) | open, the ring and its entries, the highlight, the target and waypoint as the HUD names them, the last pick, `focus` (T44) |
+| `comms_menu` | CommsMenuDirector (T46) | open, the page, the highlight, the ring's entries, orders picked, the last order, why it last closed |
+| `audio` | AudioDirector (M2; M5 adds) | `engine_voices`, `engine_sounding`, `engine_frame_work`, `engine_rank_work` (T19, T28), `shots_culled` (T37) |
+| `target_preview` | TargetPreview (T43) | `visible`, `entity`, `kind` (`none`, `ship`, `beacon`, `objective`, `unknown`), `hull` (the asset drawn, `+n pods`), `edges`, `building`, `rendering`, `lines`, `flag`, `cache`, `last_build_ms`, `last_build_slice_ms`, `last_build_frames`, `shows`, `frame_ms` |
+
+Commands: `retry` (T09: in the debrief, play the same mission again, same scenario and seed, through the loading screen; refused anywhere else); `menu` (back to the front end); `play <scenario_id> [seed] [ship]` (any `data/scenarios/*.json`, through the loading screen
+as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` (bool, false). Command line: `--scenario=<id>`
+(goes straight to Main with that scenario for the session). T05: `mission [status|skip|goto <step>|objectives|journal]`, registered only while a mission runs (elsewhere `mission` is an unknown command); a bad action, `goto` without a step or with an unknown or past one, and a step given to anything but `goto` are refused. T43: `targetmenu highlight <entry>` points at an entry of the open ring without picking it. T25 and T46: `targetmenu` and `commsmenu` (`open|pick <entry>|highlight <entry>|back|close`); T42: `pausemenu [on|off]`; T17: `encounters` (§18.12).
+
+`info.md` at the repository root is the full list of commands and providers, held to the game by
+`tests/integration/test_console_command_list.gd`; the keys above are the ones a script is likely to read. M5's settings:
+`skip_front_end`, `encounters`, `encounter_interval_s`, `encounter_max_ships` (§18.12), `master_volume`, `sfx_volume`,
+`ui_volume`, `comms_volume`, `engine_voice_cap` (§18.31, §18.32), `target_hold_s`, `target_menu_blur` (§18.19, §18.21),
+`pause_backdrop`, `pause_backdrop_loop_s` (§18.27), `hull_sheen`, `ambient_level` (§18.14) and `texture_detail` (§18.30).
+
+### §18.6 Front end and pause menu as built (T02)
+
+- **Input.** Menus are UI and use Godot's `ui_*` actions; gameplay still never reads them. Godot 4.7's defaults put the D-pad and the
+  left stick on `ui_up/down/left/right` but only keys on `ui_accept` and `ui_cancel`, so `project.godot` adds pad A and B to those two.
+  `ControlProfile` covers `InputAdapter.ACTIONS` only, so applying a profile leaves every `ui_*` action alone (test).
+- **Held directions repeat (M10-T98).** `MenuRepeat` (pure) times the auto-repeat of a held `ui_up/down/left/right` (first move on
+  the press, 0.35 s delay, 0.1 s steps, 0.05 s after 1.5 s); `MenuFrame` feeds it from the events it sees (key, d-pad, left stick
+  alike), swallows OS echoes and stick jitter, and injects the repeats from `_process`, so every page in the frame gets them.
+- **Esc and Start.** In flight Esc is both `ui_cancel` and the `pause` action, so one press would go back twice. The pause menu's pages
+  ignore the key (`MenuScreen.cancel_ignores_keys`); `Main` hands the pause edge (Start, Esc) to `PauseMenu.on_pause_action`, which
+  opens the menu, goes back a page, or at the list resumes. B on the pad is `ui_cancel`: the page asks the frame to go back, and at
+  the list that closes the menu. In the front end Esc and B both go back.
+- **Sounds.** `AudioDirector` loads `sfx_ui` (`ui_move` on a focus move, `ui_accept` on a press, `ui_back` on going back) and plays it
+  with `play_ui`; its UI voices always process, so the sounds play behind the paused World. The front end carries an `AudioDirector`
+  of its own. They play on the UI bus at `ui_volume` (T03, §18.31).
+- **Objectives.** `Main` sets `pause_menu.objectives_source` to its `objectives()` (`ObjectiveBook.snapshot()`, empty outside a mission), so the right panel lists the running mission's objectives with a mark per state and `(optional)` on the secondary ones.
+- **Behind the menu.** While the menu is open `Main._physics_process` calls `InputAdapter.sample_menu` instead of `sample`: only the pause edge is read, every other button is re-seeded from what is held and the mouse and wheel are drained, so Back, Y, D-pad left and X (and T03's D-pad sliders) move the menu and do nothing in the game, and nothing fires when the menu closes. Closing drops the menu's pages (no hidden button keeps the focus), and a page with no focus takes it back on the next D-pad or A press.
+- **Resume.** `Main` re-seeds the adapter's edges when the menu closes (`InputAdapter.resync_edges`), so the button that closed it (B is also the target button) does not also tap a target when it is released.
+- **Missions.** `MissionCatalog.entries(dir, read)` lists the scenario files whose loader result has a non-empty `mission` block (its
+  `title`, else the id made readable, and `briefing`). Civilian escort is the one shipped mission; with none the page says "No missions yet".
+- **Free flight.** `encounters` lives in `Game`'s request (true when any of free flight's three switches is on, M8-T28; `play` and boot keep it
+  off); T17 (§18.12) added the setting and a fresh session seed for each menu start. Restart is `Game.restart()`: the request that started the run, else the scenario setting.
+- **Ship choice (M10-T98, Q116, Q122).** The Free flight page's first row, `Ship: <name>`, opens the ship list
+  (`ShipListScreen`): every ship in `FreeFlightShips.SHIPS` (a new ship is one line there) under its faction's name, the factions
+  in the line-up's order, civilians before military (`ShipListModel`, pure); up/down walk it, LB/RB and PageUp/PageDown jump a
+  page, Home/End go to the ends, A chooses, B keeps the old ship. A choice is kept in `free_flight_ship` (a saved id not in the
+  list flies the Starfury). The right panel (`ShipWireView.panel_content`) is the ship's name, its turning `ShipWireView` (the
+  target menu's `WirePreview`, so the same turn; an `ObjectivesPanel` line with a `view`) and the page's text: the chosen ship on
+  the Free flight page, the highlighted one in the list. The request carries
+  the hull (`make_request(..., ship)`, `Main.player_ship` over the scenario's `player.type`); respawns reset that hull. In free
+  flight only (`ShipSwapHost.offered_in`), the pause menu adds Change ship after Restart: the same `ShipListScreen`, opened on the
+  ship flying. Choosing a ship there (`ShipSwapHost.swap_to`, console `changeship`) keeps the setting and the request's ship (so Restart
+  flies it), takes the old hull out of the tree and frees it, builds the new one through `Main.build_player` at the same pose,
+  velocity and spin with a full hull, and turns the camera, HUD screens, World focus, flight reference, wing lead, destruction
+  and wave directors, sounds and the AI think rate to it; AI ships that had the old hull targeted select the new one on the next
+  running tick. Refused while dead or while an autopilot or launch holds the controls. Provider `ship_choice`.
+- **Loading.** Leaving the loading screen mid-load collects the threaded request; a failed load is collected too. `Game` refuses a scene
+  it cannot build instead of failing on a null.
+- **Sky.** The front end's camera has the rig's far plane (50 km): the sky sphere is 20 km across and a default far plane clips the stars.
+- **Pad diagram.** The legend lists each side's rows top to bottom by where the button sits, pushed apart where several are close
+  (`PadDiagram.stack_rows`); the face buttons carry their letter and need no leader line. The controls page lights the buttons of the
+  action in focus through `MenuFrame.highlight_actions`.
+
+### §18.7 The debrief as built (T09)
+
+- **The beat.** The mission ends, the HUD shows `MISSION COMPLETE` or `MISSION FAILED - <REASON>`, and `Game` is in `DEBRIEF` at once
+  (`game.state`, `game.last_result`); the debrief screen follows `MissionRunner.DEBRIEF_DELAY_S` (3 s) later. The beat is sim time counted
+  in the runner's `_physics_process`: a pause holds it, and quitting to the menu or restarting from the pause menu drops it with
+  Main, so a late debrief never lands on top of another screen. Why not at once: a win would cut the last explosion and a death
+  would cut the break-up of the ship before the player has seen either; why not longer: the player has nothing left to do in space.
+  A scripted run (`--console-exec`, headless) gets the same beat and the same swap: a console script that carries on with
+  Main's providers after the mission ends has to read them within the beat (3 s, 180 physics frames); `debrief.*` and
+  `game.last_result` stay readable afterwards.
+- **The counters.** `DebriefRecorder` (a node under the runner) counts the player's own bolts only: a shot is the player's cannon's
+  `projectile_fired`; a hit is a `HitResolver.hit_resolved` with cause `bolt` whose `shooter_id` is the player's ship (rams, console
+  damage and other ships' bolts do not count). A wing loss is a `DestructionDirector.ship_destroyed` of a ship in the player's wing
+  slots (or of an AI leader of it), counted at the hit, before the wings drop the ship at their next tick. Kills and assists are the
+  session's `KillCredit`, which M3 feeds from raiders (the pool's default type) only: a civilian or an ally destroyed earns none,
+  and a ship released by `mission skip` earns none.
+- **The page.** Retry is first and focused, Front end second; B does nothing, so the debrief is never skipped by accident. A is fire
+  in flight, so presses in the first `DebriefScreen.INPUT_GUARD_S` (0.7 s) are ignored: a tap meant for the fight does not pick Retry. A
+  refused retry says why under the options. The right panel (`DebriefPage.info`, so it stays when the focus is lost) lists the mission,
+  the verdict (green or red) and why (a failed primary is named by its text, not its id), every objective with its mark and, for an
+  optional one, `(optional)`; an objective still open at the end reads `not finished`, one that was never shown `not reached`; then the
+  time (`m:ss`, sim time), kills and assists, wing losses, shots fired and hit with the accuracy. The panel sets its lines small
+  (`compact: true` in the content, `ObjectivesPanel`), because a debrief is the longest thing the right panel shows.
+- **Retry.** `Game.retry` is `GameFlow.retry` (the request, seed and encounters unchanged, state `LOADING`) and the loading screen,
+  so Main is built again exactly as the first time; `last_result` stays readable. The console's `retry` does the same.
+- **No debrief without a mission.** `Game.end_mission` moves to `DEBRIEF` only when the request is a mission; free flight, the sandbox
+  and a Main the flow did not start (a test's) only keep the result; a Main the `scenario` command reloaded is judged by `game.request`, which
+  that command leaves as it was. `show_debrief` refuses outside `DEBRIEF` or with an empty result, and a `DebriefScreen` opened with nothing to show
+  reports it and goes back to the front end.
+- **Objectives that only guard.** An optional objective with only a `fail` trigger (`protect` in the test mission) stays active when the
+  mission ends well, so the debrief says `not finished`; a mission that wants it to read done completes it before `m.end`.
+
+### §18.27 The pause backdrop as built (T42)
+
+```
+PauseOrbitPath.create(chase_distance, hull_radius)   radius = max(1.3 x chase distance, 2 x hull radius)
+  position_at(phase)   (r sin a, 0.36 r sin 2a, r cos a), a = 2 pi phase: a circle that rises and dips twice, ship-local
+  look_at_at(phase)    a point 0.12 r ahead of the ship, pushed 0.22 r to the camera's left (the ship frames right)
+CameraRig.start_backdrop(loop_s, hull_radius)   cinematic camera, process mode always, blend 1 s from the view in use
+CameraRig.stop_backdrop()                       back to the mode left, chase snapped; chosen_mode() = the mode that comes back
+Main                pause_menu.opened -> start (if settings.pause_backdrop), resumed -> stop; the HUD hides while it runs
+```
+
+The path is pure and ship-local; every frame the rig puts the camera on the ship's interpolated pose times it, so it needs no
+state that a rebase could move (the world is paused anyway). The phase advances on the frame's `delta`. The radial menus do not
+start it. A shot playing, no ship or the setting off leave the still frame.
+
+### §18.28 The start screen and the settings groups as built (T45)
+
+```
+FrontEnd root list   New game | Load game (disabled, tooltip) | Free flight | Settings | Quit; show_pad = show_right = false
+NewGameSelect        missions of MissionCatalog, then SCENES (combat_sandbox, dogfight, instructor_route, ship_showcase);
+                     scene text = "description" in data/scenarios/<id>.json; chosen -> mission or sandbox request
+MenuScreen           show_pad, show_right (the frame hides those panels); push_requested(page) (the frame pushes it)
+MenuFrame            _apply_layout(): panels per top page; right panel hidden -> Detail label under the list (detail_text())
+SettingsSchema.GROUPS  gameplay (game, flight) | controls | camera_hud (camera, hud) | video (graphics) | audio
+MenuScreens          settings() -> SettingsGroupsScreen; settings_screen(group) -> SettingsScreen; controls() -> ControlsScreen
+PauseMenu            Resume | Restart | Settings | Quit to menu; Settings pushes the same SettingsGroupsScreen
+```
+
+Both hosts push one `SettingsGroupsScreen`; choosing a group emits `push_requested` with its page, so the pause menu and the
+front end share the five groups with no code of their own. Controls opens `ControlsScreen`, whose list ends with "Sensitivity
+and deadzones..." pushing the `controls` category's `SettingsScreen`. A test fails when a menu entry falls in no group.
+
+### §18.31 The settings and controls menus and the audio buses as built (T03, T04)
+
+```
+SettingsSchema        every entry has a category; `menu: false` hides debug and tuning switches (test: no entry without one)
+SettingsMenuModel     pure: a toggle, slider or option list per entry, unsaved rows marked `*`
+SettingsScreen        Apply, Revert, Defaults, Back -> Settings.save, revert, reset; the entry's description on the right
+ControlsModel         pure: the profile list (built-in and saved) and each action's bindings (InputAdapter.ACTIONS only)
+BindingCapture        pure: the next pad button, stick direction, key or mouse button is the binding; B, Esc or 6 s cancels
+ControlsScreen        profile picker, add | replace | unbind, save as; every refusal from ControlProfiles shown with its reason
+default_bus_layout    Master -> SFX, UI, Comms; AudioBuses applies master_volume, sfx_volume, ui_volume, comms_volume live
+```
+
+- **One page per group.** T45 (§18.28) opens a `SettingsScreen` per group instead of one long page; the model and the
+  screen are unchanged.
+- **A press binds and does nothing else.** While the controls page waits, the press is swallowed; after a bind B has a
+  0.35 s grace, so the pause action from the same press does not close the page. `MenuScreen.back_step` lets B step back
+  inside the page before it leaves it.
+- **`ui_*` stay.** Only `InputAdapter.ACTIONS` are listed and applied, so no change the page makes can unbind the menus.
+- **Buses.** Menu sounds play on UI, the radio squelches on Comms, everything in the world on SFX.
+
+### §18.32 The sound pass as built (T18, T19, T28, D60)
+
+```
+tools/procgen/assets/sfx_combat.py   pulse_fire, raider_fire, turret_fire, hit_hull, explosion, main_burst, rcs_burst
+tools/procgen/core/audio.py          fm, hold_and_cut, hold_and_release, shaped_periodic_noise
+src/audio/engine_voices.gd           EngineVoices, pure: which pod and jet cluster sounds, the cap, the envelopes
+native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radius): rigid ships near a point, nearest first
+```
+
+- **Guns and impacts (T18).** A click, then an FM cluster held flat and cut (`pulse_fire` 105 ms, `raider_fire` 150 ms,
+  lower and buzzier); `hit_hull` is FM whose brightness dies faster than its level. All are designed at the written
+  reference's frequencies and played at a quarter of them (`GUN_PITCH`, M3's register). The Python tests pin length, the
+  flat hold, constant pitch, the energy band and the inharmonic partials.
+- **Engines (T19).** The old loops are gone. `main_burst` and `rcs_burst` are seamless noise loops with nothing to speak of
+  below 300 Hz. Every ship has a voice per pod at the nozzle that fires harder; the player's ship also has one per RCS
+  cluster (jets grouped by their side of the centre of mass). `engine_voice_cap` (24) grants the player's voices first,
+  then whole ships nearest first within 1.5 km; the frame touches only granted voices.
+- **The re-rank (T28).** Four times a second the director asks the core for the ships near the listener and offers them
+  until the cap is spent, so its work follows the ships in earshot, not the ships in play. The rows are the tick's, so a
+  candidate's node is checked before it is offered. Without a core only the player's voices sound.
+- **Our own gun (M10-T87, Q82; approved by the maintainer's A/B).** `tools/procgen/assets/sfx_gun.py` makes the Starfury's
+  shot as noise shaped by level maps (`audio.spectral_noise`: 14 bands under 2 kHz, the top 2.5-11 kHz finer), a sparkle of
+  short sine grains and a faint ping, fitted with `tools/procgen/core/sound_match.py` (log-mel similarity, the top in the
+  middle, loudness envelope correlation, audible length) against the local reference clip. `sfx_combat` builds it as
+  `pulse_fire` and its family by `sfx_gun.WEAPONS`: `raider_fire` +3 semitones, `turret_fire`, `gun_light`, `gun_medium`,
+  `gun_railgun`, `gun_heavy` pitched down and lengthened; `interceptor_fire` is the old light turret pulse, kept for the
+  batteries. `GunSounds` maps a weapon to its shot (particle cannons, beams, missiles: none); `CapitalGuns.shot_fired` and the
+  grid's `StationGrid.SOUND_NAME` feed it. In play a ship's (a turret's, a grid mount's) next shot fades its last tail out in
+  40 ms (`ShotTails`; `AudioDirector.play_shot(..., owner)`), so each holds at most two voices; every shot is ±4 % off pitch.
+- **Culling (T37)** is §18.26.
+- **One loudness reference and the mix (M8-T12).** Every generated sound is written at -20 LUFS (BS.1770 K-weighting, 50 ms
+  blocks every 12.5 ms, gated at -70 LUFS and 10 LU under; a loop read circularly), never above -1 dBFS:
+  `tools/procgen/core/loudness.py`, `write_sound_set` for all three sets. `SoundMix` (`src/audio/sound_mix.gd`) is the one table
+  of levels against it and of the unit sizes; `AudioDirector.play`, `play_ui`/`play_comms`, the engines and the jump vortex add
+  its level, and a caller's `volume_db` is only a variation (the grid's kinds, a buoy's smaller blast). Master ends in an
+  `AudioEffectHardLimiter` at -0.5 dBFS; `state audio` reads `master_peak_db` and `sfx_peak_db`.
+- **The engines' steady level (M8-T12).** A voice's envelope only places the sound; a ship's loudness is its group level, one for
+  its pods (following its strongest pod's demand, 30 ms attack, 80 ms release) and one for its jets (strongest cluster, 40 ms
+  attack, the jets' own release), and each voice plays the group level times its share of the group's power
+  (`EngineVoices.gain`). Pods starting, stopping, overlapping or trading load at one throttle move the sound about the ship, not
+  its level. Same cost as before: one unit per granted voice, plus one per voiced ship.
+
+### §18.34 Compact menus and the pause menu's Quit as built (M7-T31)
+
+```
+MenuScreen.compact    the frame sizes every box to what the page shows: the start screen, New game, Free flight, the pause list
+                      and ConfirmScreen are compact; Settings, Controls and the debrief keep the filled layout
+MenuFrame             _apply_compact_layout / _apply_filled_layout; COMPACT_WIDTH (options box), COMPACT_RIGHT_WIDTH;
+                      _sync_visibility(): a compact page shows no empty right panel, detail line or message
+PadDiagram.set_min_width  the compact pause list's pad box is docked to the lower left corner (the margins' distance), the diagram
+                      at its drawn size, shrinking in a small window so it never meets the options box; the objectives box sits
+                      top aligned right of the left column and narrows down to 160 px
+ConfirmScreen         "Quit to desktop?" with No (first, focused) and Yes; B and No step back, Yes emits `confirmed`
+PauseMenu             Resume | Restart | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: get_tree().quit())
+```
+
+A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes
+all the width from the 24 px gap to the right margin), top aligned beside the options box, as tall as its text; a longer text stops at the window's height and scrolls (`ObjectivesPanel.set_fit_content(fit,
+max_height)`). `MenuFrame.detail_text()` still returns the page's own text for tests and the console. The options list is as tall as its buttons (its scroll container stops scrolling) unless the window cannot hold it. The UI is
+not scaled with the window (no stretch mode), so at 4K a compact menu is small at the top left, as every menu already was.

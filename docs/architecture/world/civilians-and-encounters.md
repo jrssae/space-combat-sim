@@ -1,0 +1,211 @@
+# Architecture: civilians, encounters and asteroids
+
+Part of [World and long-term architecture](../world.md): civilian ships in the game (§18.11, §18.14), free-flight encounters
+(§18.12), generated asteroids and belts (§18.13) and rock rams (§18.16).
+
+### §18.11 Civilian ships in the game as built (T16, D58, D59, Q24, Q25, Q30, Q31)
+
+```
+data/factions.json               + narn, centauri, brakiri (hostile to raiders, neutral to everyone else; Q24)
+assets/ships/<civilian>.tres     a ShipSpec per hull: mass and inertia from its hardpoints, heavy and slow, no cannon
+src/game/ship_catalog.gd         the nine types, each its people's faction; civilian_types, is_civilian (the role), read from data/ships/catalogue.json (M10-T61)
+src/ship/cargo_pods.gd           CargoPods: the Bokmai's 0-3 pods (mass, inertia, Jolt shapes, hit volumes, far dot, debris)
+native/src/rows.rs               the role column (ROLE_COMBAT, ROLE_CIVILIAN), fed from SimCore.set_civilian, kept in the tier
+native/src/civilian.rs           the civilian flight: kin, shelter, group, alarm; engine-free, tests in civilian/tests.rs
+native/src/brain_behaviours.rs   the retreat runs the civilian flight for a civilian row; Field marks the fleeing civilians
+data/scenarios/ship_showcase.json   the ship line-up beside Babylon 5 (M10-T64): every finalized hull parked and held still, a row per faction (alphabetical, civilians then military, T92)
+tests/fixtures/civilian_row.json     the old civilian showcase (civilians parked, they flee a raider) kept for test_civilian_ships.gd
+tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_balance.gd (GUT_SLOW)
+```
+
+- **Role, not faction (Q24).** A civilian hull flies for its people (`earth_alliance` for the Saturns and the Skylark,
+  `narn`, `centauri`, `brakiri`); `civilian` is a role. `ShipPool.prepare` builds a catalog civilian with
+  `ShipAssembly`'s `civilian` option, which calls `SimCore.set_civilian` (T21's turret set). The core reads the role with a
+  body's other attributes (on activation and on touch; `set_civilian` touches the body), into `Rows.roles`; a tier row
+  takes it at `tier_add`. Rows built without the column (tests) are combat rows (`Rows.role`). No per-tick gather.
+- **The flight (`civilian.rs`, in the AI job).** The retreat keeps M3's rule for every other ship and for a civilian with
+  nobody to run to (bit for bit). A civilian that sees a hostile in range runs to the nearest ship of its own faction among
+  its contacts, of any kind: to a warship's far side from the nearest threat (a standoff of three radii of the larger hull,
+  at least 150 m, slowing over 10 s and matching the warship there), or to a freighter (swinging off the threat's side; once
+  together, on away); with its people's other fleeing civilians it closes up (a pull toward their centre beyond a group's
+  gap, half the run's speed at most). Panic (Q25): before its pass the job marks, from every brain's last think, which
+  civilian rows are fleeing (retreat or evade) and which are alarmed (fleeing a threat they see, or dodging fire); a
+  civilian with an alarmed kin within 5 km scores retreat at the threat level and runs with it for 20 s after the last
+  alarm it heard. The alarm is one hop (only a civilian that sees a threat raises it), so two panicked ships never keep
+  each other running. Every query walks the ship's own contacts; the marks are one pass over the brains a tick, sequential
+  inside the job, so one thread and six, `threaded` and `delayed`, give the same bits (`test_civilian_flight`).
+- **Fleeing that reads (M7-T55, m5-054: "I didn't see the civilians flee at all").** Four things held a civilian where it
+  was. (1) The retreat faced the velocity it wanted and burned only within the main engine's 12 degree cone, so a freighter
+  already moving (on its lane, at 100 m/s) turned its nose to the new heading and never lit its main engine: its thrusters
+  alone changed its velocity by a few m/s in half a minute. A civilian now turns its nose onto the change of velocity and
+  uses every thruster while it turns (`RetreatState::burn`). (2) It ran only while a hostile was within 3 km, so a raider
+  swinging out for its next pass sent it back onto its route; it now keeps running `PANIC_HOLD_S` after a hostile was last
+  within 3 km or a hostile bolt last hit it, while a hostile is in sight. (3) A hit forced a fighter's jink (the evade, its
+  weight 1 in the `civilian` profile), which held a 0.3 g hull in place while it was shot; the profile's evade is now 0, so a
+  hit makes it run, and its idle brakes (`idle_hold`) so a route-less civilian stops after a flight instead of drifting.
+  (4) Babylon 5 was no shelter (its rows are big hulls, not ships). A station of the civilian's own people, or a neutral
+  port, within `STATION_SIGHT_M` (20 km) of its skin is now a shelter beside its warships and freighters, nearest by skin
+  (Babylon 5 is a neutral port, the maintainer's decision of 2026-11-16: it shelters every civilian, Earth Alliance, Narn,
+  Centauri or Brakiri, its own people's ships and stations staying shelters too; `Station` marks both its surfaces with
+  `ScsSimCore.set_surface_owner`, which sets `Surface.port` and `Surface.named_by`, the drum going by the station's name in
+  the `ai` readout's `goal`): the civilian
+  runs (round the hull, `detour`) to a point `STATION_STANDOFF_M` (1.5 km) off the skin on the far side from the threat,
+  matching the station, slowing no faster than its retro can stop it (every shelter now); on an alarm it runs there from
+  the alarmed ship. A station comes before a fellow civilian, and no shelter or kin that lies beyond the threat (farther
+  than it, the straight way there closing on it to within `PASS_CLEAR_M`, 800 m) is run to, so a freighter never runs past
+  its attacker. Within `STATION_COVER_M` (1 km) of that skin it is under the guns and keeps its course against raiders
+  (a docking lane is no place to turn), a friend's close fire still frightening it. Turrets are unchanged: they fire in
+  self-defense while it runs. The showcase's hulls fly the `civilian` pilot (they had none), and an encounter raid drawn for
+  a civilian also finds the station run's traffic between the gate and the station. A lone Saturn now runs tail-on from
+  raiders it cannot outrun, so its turrets see less of them (the hull hides a chase from astern, Q33): two raiders won
+  0, 0, 1, 1, 1 of 10 (Saturn 3, 4 transport, 4 tanker, 8 transport, 8 tanker; 2, 1, 3, 1, 1 before), three none; the
+  Saturn 4 transport's hull 450 → 540 brings it back to 1 of 10 (three: none); the Saturn 3 stays at 0 (1000 hull still 0:
+  with two turrets and the chase astern, hull alone does not do it). The maintainer accepted that band (2026-11-16): a
+  lone fleeing Saturn rarely beats two raiders (0 to 2 of 10) and never three; it survives by reaching shelter. Tests:
+  `brain_behaviours/tests.rs`, `civilian/tests.rs`, `test_civilian_flight`, `test_civilian_flee_station`,
+  `test_civilian_ships`, `test_turret_balance`.
+- **Fire from a ship that is not an enemy (M7-T29).** A bolt cannot land on a friendly or neutral hull (D31), so a civilian
+  hears no hit from the player. Its think therefore also takes any side's bolt but its own that passes within its radius
+  plus `CLOSE_FIRE_M` (15 m) in the incoming-fire horizon (`contact::close_fire_from`): the shooter, when among the contacts,
+  not hostile and not a big hull (the station's grid fire is aimed past its traffic; M7-T40), is kept `PANIC_HOLD_S` as a threat (`RetreatState.scare`) and fled from by the rules above, never run to
+  (`civilian::View.shun`); the civilian counts as alarmed. If the shooter had the civilian selected, the job reports the
+  pair (`PickJob.provoked`) and the main thread notes it at the join (`Memory.note_provoked`): that civilian's own turrets
+  may then pick the shooter though it is a friend, and `HitResolver` lets that civilian's bolts land on that shooter alone
+  (`ScsSimCore.provoked_pair`, asked only while `provoked_count` is above 0). Stray fire is fled from with the turrets
+  silent. Civilian rows only, so every other row's maths and every recording is unchanged.
+- **A big hull for what it is.** Against a civilian target the attack brain and the slashing pass measure their ranges to
+  its skin (centre distance less its radius) and widen the miss gate by half the radius; the attack's pick ranks a civilian
+  by its skin distance. Avoidance gives a civilian contact the rocks' horizon (time for a sideways burn to clear its reach).
+  A turret defends a civilian (by role or by its memory's flag) within 2 km of skin. The tier demotes and promotes a
+  civilian by its surface distance. Every other row's maths is unchanged, so the brains' parity tests hold.
+- **Specs (Q30).** Turning is torque only (no pod torque about pitch or roll, `test_civilian_ships`); zero damping. The
+  Saturn 4 and 8 variants share the Saturn 4 transport's engine and thrusters, their mass and inertia their own, so they
+  accelerate 0.304, 0.204, 0.168 and 0.106 g; the Saturn 3 keeps its own engine (0.31 g). `rate_max` is three seconds of
+  each hull's angular acceleration (the same rule sized the smaller hulls' torque from a rate of about 950 / length deg/s).
+  No hull has a cannon; each has its turrets (T21). `damage_layout` is none, so a civilian bursts into its chunks.
+- **The Bokmai's pods (D59).** `CargoPods` builds every mount's pod mesh and Jolt shapes once with the ship (pooled with it)
+  and `set_count` mounts the first n: the ship's mass and inertia (point masses about the hull's centre of mass), the shapes
+  enabled, the `Damageable`'s hit volumes rebuilt (`set_volumes`, the hull kept), the core touched for the new radius. A
+  pool hand-out mounts all three; a spawn's `cargo_pods` (0-3) sets it. The far dot hides them with the hull; the pod mesh
+  switches LOD with it. A destroyed Bokmai sheds its mounted pods as one-shot debris chunks beside its hull's chunk set.
+  The flight model's assist reads the spec's mass, so a laden Bokmai answers a little slower than the assist expects.
+- **Turrets and balance (Q31, Q32, Q33).** Every Saturn's command disc carries two flank turrets (`flank_l`, `flank_r` on
+  posts at the rim's widest point, up ±x outboard, 200 degrees) instead of Q19's hub turret; the cargo sections keep their
+  dorsal one, so a Saturn 3 has 2 and the others 3. The own hull blocks their fire (§18.10): a Saturn 4 transport's blind
+  spot lies near its axis astern and a little below (its wide flanks see past the narrow cargo hull elsewhere). Each
+  Saturn alone beat two raiders in 1 to 3 of 10 seeds and three raiders in none until M7-T55; since then it flees tail-on
+  and rarely beats two (0 to 2 of 10, the band the maintainer accepted) and never three (`test_turret_balance`, behind
+  `GUT_BALANCE`): the light turret 6 damage every 2.4 s with 0.4 degree spread, hulls per variant (Saturn 3 640, Saturn 4
+  transport 540, Saturn 4 tanker 440, Saturn 8 transport 715, Saturn 8 tanker 380); the counts are in M5's T16 Done block,
+  and M7-T16's (the raider rebuilt to its model) retune in M7's. **M7-T16 retune** (Q31's order: the turret first, then the
+  hulls; never the raiders' specs or AI): with the raider's new hull the same fights came out within noise of before (turret
+  hits 32 % of shots against 31 %, the same loss times and raider hull left), but three variants fell to 0 wins against two
+  raiders and the Saturn 8 transport won one of ten against three. The spread at 0.4 degrees (0.5 before) brings the Saturn 3
+  to 2 wins and the Saturn 4 tanker to 3; the Saturn 8 tanker needs 380 (330: 0 wins); the Saturn 8 transport sits in a
+  narrow window, 715 (1150 before): its one win against two raiders (seed 8) ends with about 700 points taken, and its
+  three-raider seed 3 kills them all after about 725 taken, so 700 and below wins none against two and 725 and above wins one
+  against three. The turrets finish a 15 % raider in every seed of `test_turret_defense`.
+
+### §18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)
+
+```
+src/encounters/encounter_plan.gd       RefCounted, pure: the schedule and each event's draws, hashed from (seed, index, salt)
+src/encounters/encounter_event.gd      RefCounted, pure: one event's kind, ships, offsets, velocities, routes, pods
+src/encounters/encounter_director.gd   node under Main (pausable): pools, starts, the cap, releases
+src/encounters/encounter_console.gd    command and provider `encounters`
+data/encounters/free_flight.json       the pools built when encounters turn on, and the kinds' weights
+tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/fixtures/encounters/small.json
+```
+
+- **Plan.** Event `i` is due `interval * (1 + 0.5 * (2u - 1))` of encounter time (sim seconds with encounters on) after event
+  `i - 1` started (event 0: after encounters turn on), so gaps run from half to one and a half intervals (60-180 s at the default
+  120) whatever held an event back (M7-T56: an absolute slot let one held event bunch the next ones up behind it). Its kind (weights raid 0.4, patrol 0.25, traffic 0.35
+  from the pools file), sizes, directions (within 30 degrees of the horizontal plane), ranges and hulls are each `hash([seed, i,
+  salt])`: an event never depends on what was drawn before it. Raids: 2-6 raiders around one jump point 6-12 km from their target,
+  flying at it at 120 m/s plus the target's velocity; half of them go for an encounter civilian within 20 km of the player when
+  there is one (picked by the event's draw), else for the player. Patrols (2, 4 or 6 Starfuries, 220 m/s, passing 0.5-5 km out)
+  and traffic (1-3 hulls of any of the nine, 120 m/s, passing 2-10 km out, a Bokmai with 0-3 pods) start 26-30 km out at
+  cruise on straight, parallel routes that end as far out on the other side.
+- **Director.** A Main whose scenario has `data/encounters/<scenario_id>.json` (free flight) gets one, off. `Main.encounters` (set
+  by `Game.finish_loading` from the request) turns it on at load, behind the loading screen; anything else stays off until
+  `encounters on`, which builds the pools then (a hitch, a debug path; D58 had it refuse). Pools are grown with
+  `Main.ensure_pool`, their debris sets prepared and every pooled ship watched by the `DestructionDirector` (ships built after
+  load were not). Ships come from the existing paths: `ShipPool.acquire`, `BrainFactory` (`raider` with the target as
+  objective; `ally_starfury` engaging; `civilian`), a `Route` (`pace` none, no loop; a patrol's yields to attacks) through
+  `BehaviourFollowPath`, raiders through the director's own `JumpPointPool` (4 points, built with the director; M6-T19 replaced `JumpArrivalPool`). Encounter
+  civilians broadcast 15 km (a transponder) so a raid sent from 6-12 km finds them; the range is cleared when they leave.
+- **Cap.** `encounter_max_ships` (24, live) counts the director's ships in play near the player and those waiting for the gate.
+  A ship in the low-attention tier (a cheap native row), a raider docked aboard its carrier, or one flown off beyond 20 km
+  (`FLOWN_OFF_M`, going home before its release at 40 km) holds no slot, and civilians that joined the station's run do not count (they are bounded by their
+  pools, 27 in free flight; maintainer, 2026-11-21: the schedule stalled behind them). A due event that would pass the cap starts
+  with the ships that still fit when that is at least `EncounterPlan.MIN_PARTIAL` (3); otherwise, or when its pool is spent
+  (raids and patrols need their own type free), it gives way to the same index drawn as another kind, gentlest first
+  (`EncounterPlan.substitutes`: traffic, then patrol, then raid), and waits only when none fits; one bigger than the whole cap is
+  trimmed to it once nothing else is in play. Worst case in free flight: 24 flying encounter ships, 27 run civilians, 3
+  carriers, the station's 12 raiders and 48 wing fighters, and the player's wing, about 117 ships (the M4 benchmark holds 300). A traffic hull whose pool is spent gives way to the next civilian hull with a free ship.
+- **The station's run (M7-T56, m5-056).** A pools file with `station_run` (free flight) sends traffic events along the run
+  between the jumpgate and Babylon 5 (`StationTraffic.lane_event`: an arriving convoy, 800 m apart, joining the run 22-40 km
+  from the station and moved toward the gate until it is past the player's radar; a Saturn to the cargo bay when it is free,
+  every other hull in one that fits the docking tunnel), keeps `StationTraffic`'s own run going while encounters are on, and
+  builds its pools on top of what the station keeps for its raids and wings (`StationTraffic.reserved_count`; the shipped file:
+  12 raiders and 12 Starfuries beside the station's 12 of each, five of each tunnel hull, two of every other civilian hull, 75
+  ships). `station_raid_share` (0.3 shipped) draws that share of raids for the station (`EncounterEvent.at_station`), honoured
+  while the player is within 25 km of it: the raiders come out 11-17 km from its centre with it as their objective and its
+  wings are scrambled (`scramble_for_raid`).
+- **Releases.** Once a second, over its own ships only (`check_work` = their number, whatever else is in play): a ship 40 km
+  from the player (its tier row's position when tiered) or at its route's end goes back to its pool, then the engine voices are
+  re-ranked once. A destroyed ship leaves the count at once (`ship_destroyed`). Encounter ships are pooled, never freed, so
+  `AudioDirector.unwatch_ship` is not needed; a parked ship drops out of the core's rows by itself (T28).
+- **Console.** `encounters [status|on|off|next|force|clear] [raid|patrol|traffic]`: `force` draws from indices from 1 000 000 up,
+  so the schedule is untouched; `next` takes the next scheduled event now (another kind standing in, or waiting when none
+  fits) and times the one after from it.
+- **Settings.** `encounters_civilian`, `encounters_allied`, `encounters_enemy` (bools, true; M8-T28: neutral ships and the station's
+  run, allied patrols, raids; the Free flight page keeps the player's toggles there, any combination works, all off is an empty sky;
+  an old saved `encounters` loads into all three via `SettingsSchema.SPLIT`), `encounter_interval_s` (120, read when encounters first turn on), `encounter_max_ships` (24). The front end gives each
+  free flight it starts a fresh seed (`FrontEnd.session_seed`); Restart keeps it.
+
+### §18.13 Generated asteroids and belts as built (T29, D63, Q38)
+
+- **The rocks.** `tools/procgen/assets/asteroids.py` writes 16 shapes from twelve kinds (`KINDS`): potato, fragment, peanut,
+  shard, boulder, slab, cratered, rubble, half, banana, spindle and pitted; every kind once, then four again with other draws.
+  A shape is an icosphere whose radius along each direction comes from its kind (an ellipsoid, or fused lobes through a soft
+  maximum for the peanut and the rubble pile), roughened by five octaves of value noise, pressed with craters, clipped by
+  fracture planes (fragments, shards, boulders, slabs, the half rock), then bent or tapered along its long axis. It is
+  authored at about 4 m (`AUTHOR_RADIUS_M`, so the fine mesh's detail lies inside the normal map's 0.12 m transfer reach) and
+  written as M4's textured mesh: a 5 120-triangle render mesh whose normal map carries an 81 920-triangle fine mesh, painted
+  through a `rock` style with no plating, rivets, streaks or bare metal: a grey, brown or cold-grey family per shape, soft
+  grime, darker regolith in crater floors, fresher rock on fracture faces. Godot's importer builds the mesh levels.
+  `shapes.json` (and the manifest) lists each shape's kind, mesh section, bounding radius and collision spheres: one for a
+  round rock, two or three spaced along a long one (its principal axis), each the mean distance of its stretch of surface.
+- **The layout.** `BeltLayout.place(belt, shape_count)` (pure) scatters a belt's rocks through its box: sizes drawn as
+  `min * (max / min) ^ (u ^ 3)` so small rocks outnumber large ones, placed largest first by rejection against a hash grid so
+  no two are closer than `min_gap_m` plus their radii and every rock lies inside the box; seeded (`RandomNumberGenerator`),
+  so a scenario's belt is the same every run. A count that cannot fit places what fits and reports the `shortfall`, which `Main` warns about.
+- **In the game.** A scenario's `asteroid_belts[]` (`{centre, size, count, radius_m: [min, max], seed, min_gap_m}`, the
+  radius a rock's bounding radius) comes out of `ScenarioLoader` as `belts`; `Main._spawn_belts` spawns an `AsteroidBelt` per
+  belt from `UniversePos` and connects the world's `rebased`. The belt draws one `MultiMeshInstance3D` per shape (2 km cells
+  were tried and measured: more draw calls, no fewer triangles), and makes each collision sphere a static body by RID registered in `StaticRows` (kind `STATIC`, neutral), as M4's
+  `AsteroidField` does, so the scan, the hit sweep, rams and avoidance see the rocks with no node per rock and nothing walked
+  per tick; it releases bodies and rows when it leaves the tree. Provider `belts` (count, rocks, spheres, draw_groups).
+  Since M7-T48 the bench's rock slab is built by the same code (`build_rocks`, a shape and turn per rock from its own hash,
+  `seeded_look`); M4's `AsteroidField` is gone.
+
+### §18.14 Civilian colours and hull sheen as built (T39)
+
+- **Colours.** The civilian schemes were read off lit screen captures, so `capture_albedo` (`tools/procgen/core/color.py`)
+  turns a scheme colour into paint: a measured grey ramp (key star 1.5 at 45 degrees, ambient 0.3, filmic) inverted so a lit
+  face shows the capture's colour, then halved (`PAINT_DARKEN`, the maintainer's pick), hue kept. Emission is not touched. The
+  Brakiri pods are painted #C8CCB4 directly. Re-measure with a probe if the key light, the ambient default or the tonemap change.
+- **Ambient.** `settings.ambient_level` defaults to 0.1 (was 0.3): darker shadow sides, as in the show.
+- **Sheen.** `settings.hull_sheen` (0.25, live): `MeshAssets` gives every hull's paint a clear coat (roughness 0.35;
+  `StandardMaterial3D.clearcoat`, the livery shader's `sheen`), and `SpaceEnvironment` turns on the sky's reflection
+  (radiance 128) while it is above 0. Glass and rocks take none; 0 is the old flat paint.
+- **Plating.** The civilians paint no generic staggered grid (seams, tint patchwork, hatches, rivets); T40 draws their
+  surfaces per part (§18.30). The fighters keep the grid.
+
+### §18.16 Rock rams by the speed into the rock (T41)
+
+A rock is a sphere nothing moves, so the swept ram rule charged a ship its whole speed. `RamResolver.head_on` now keeps only the
+part of the ship's velocity along the rock's outward normal at the contact point (`RamMath.closing_speed`): head-on hits are as
+before, a glancing scrape costs its slow closing speed, and Jolt still deflects the ship. Ship-to-ship rams keep the momentum split
+of their full relative speed.

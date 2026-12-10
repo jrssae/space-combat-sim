@@ -17,7 +17,7 @@ Read only the topic page that covers the code or design you are changing.
 - [Coding conventions](architecture/conventions.md)
 - [Combat](architecture/combat.md)
 - [AI and wingmen](architecture/ai.md)
-- [Missions and tutorial](architecture/missions.md)
+- [Mission framework](architecture/missions.md)
 - [Babylon 5 station](architecture/station.md)
 - [Factions and capital ships](architecture/capital-ships.md)
 - [Platforms](architecture/platforms.md)
@@ -410,23 +410,23 @@ Read [17.23 Upscaling (T40)](architecture/performance/sky-and-upscaling.md) — 
 
 ### 18. Mission framework and front end (M5)
 
-Read [18. Mission framework and front end (M5)](architecture/missions.md) — section 18.
+Read [18. Mission framework and front end (M5)](architecture/missions/m5-decisions.md) — section 18.
 
 ### 18.1 Decisions
 
-Read [18.1 Decisions](architecture/missions.md) — section 18.1.
+Read [18.1 Decisions](architecture/missions/m5-decisions.md) — section 18.1.
 
 ### 18.2 Layout additions
 
-Read [18.2 Layout additions](architecture/missions.md) — section 18.2.
+Read [18.2 Layout additions](architecture/missions/m5-decisions.md) — section 18.2.
 
 ### 18.3 Boot, scene changes and the console's startup scripts
 
-Read [18.3 Boot, scene changes and the console's startup scripts](architecture/missions.md) — section 18.3.
+Read [18.3 Boot, scene changes and the console's startup scripts](architecture/missions/front-end.md) — section 18.3.
 
 ### 18.4 Console and settings (additions to §6.4)
 
-Read [18.4 Console and settings (additions to §6.4)](architecture/missions.md) — section 18.4.
+Read [18.4 Console and settings (additions to §6.4)](architecture/missions/front-end.md) — section 18.4.
 
 ### 18.5 Missions as built (T05)
 
@@ -434,11 +434,11 @@ Read [18.5 Missions as built (T05)](architecture/missions.md) — section 18.5.
 
 ### 18.6 Front end and pause menu as built (T02)
 
-Read [18.6 Front end and pause menu as built (T02)](architecture/missions.md) — section 18.6.
+Read [18.6 Front end and pause menu as built (T02)](architecture/missions/front-end.md) — section 18.6.
 
 ### 18.7 The debrief as built (T09)
 
-Read [18.7 The debrief as built (T09)](architecture/missions.md) — section 18.7.
+Read [18.7 The debrief as built (T09)](architecture/missions/front-end.md) — section 18.7.
 
 ### 18.8 Cinematics and locked controls as built (T08)
 
@@ -446,27 +446,27 @@ Read [18.8 Cinematics and locked controls as built (T08)](architecture/missions.
 
 ### 18.9 Buoy defense as built (T10)
 
-Read [18.9 Buoy defense as built (T10)](architecture/missions.md) — section 18.9.
+Read [18.9 Buoy defense as built (T10)](architecture/missions/m5-decisions.md) — section 18.9.
 
 ### 18.10 Defensive turrets as built (T21, D61)
 
-Read [18.10 Defensive turrets as built (T21, D61)](architecture/missions.md) — section 18.10.
+Read [18.10 Defensive turrets as built (T21, D61)](architecture/combat/turrets-and-target-menu.md) — section 18.10.
 
 ### 18.11 Civilian ships in the game as built (T16, D58, D59, Q24, Q25, Q30, Q31)
 
-Read [18.11 Civilian ships in the game as built (T16, D58, D59, Q24, Q25, Q30, Q31)](architecture/missions.md) — section 18.11.
+Read [18.11 Civilian ships in the game as built (T16, D58, D59, Q24, Q25, Q30, Q31)](architecture/world/civilians-and-encounters.md) — section 18.11.
 
 ### 18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)
 
-Read [18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)](architecture/missions.md) — section 18.12.
+Read [18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)](architecture/world/civilians-and-encounters.md) — section 18.12.
 
 ### 18.13 Generated asteroids and belts as built (T29, D63, Q38)
 
-Read [18.13 Generated asteroids and belts as built (T29, D63, Q38)](architecture/missions.md) — section 18.13.
+Read [18.13 Generated asteroids and belts as built (T29, D63, Q38)](architecture/world/civilians-and-encounters.md) — section 18.13.
 
 ### 18.14 Civilian colours and hull sheen as built (T39)
 
-Read [18.14 Civilian colours and hull sheen as built (T39)](architecture/missions.md) — section 18.14.
+Read [18.14 Civilian colours and hull sheen as built (T39)](architecture/world/civilians-and-encounters.md) — section 18.14.
 
 ### 18.15 Civilian escort as built (T30, D62, Q36 to Q42)
 
@@ -474,79 +474,79 @@ Read [18.15 Civilian escort as built (T30, D62, Q36 to Q42)](architecture/missio
 
 ### 18.16 Rock rams by the speed into the rock (T41)
 
-Read [18.16 Rock rams by the speed into the rock (T41)](architecture/missions.md) — section 18.16.
+Read [18.16 Rock rams by the speed into the rock (T41)](architecture/world/civilians-and-encounters.md) — section 18.16.
 
 ### 18.17 Row flight: the flight batch without a gather for native pilots (T31, L1)
 
-Read [18.17 Row flight: the flight batch without a gather for native pilots (T31, L1)](architecture/missions.md) — section 18.17.
+Read [18.17 Row flight: the flight batch without a gather for native pilots (T31, L1)](architecture/performance/m5-performance-block.md) — section 18.17.
 
 ### 18.18 The hit resolver walks candidate bolts only (T32, L2)
 
-Read [18.18 The hit resolver walks candidate bolts only (T32, L2)](architecture/missions.md) — section 18.18.
+Read [18.18 The hit resolver walks candidate bolts only (T32, L2)](architecture/performance/m5-performance-block.md) — section 18.18.
 
 ### 18.19 The target menu and the radial framework as built (T25, Q26, Q44)
 
-Read [18.19 The target menu and the radial framework as built (T25, Q26, Q44)](architecture/missions.md) — section 18.19.
+Read [18.19 The target menu and the radial framework as built (T25, Q26, Q44)](architecture/combat/turrets-and-target-menu.md) — section 18.19.
 
 ### 18.20 The target preview as built (T43, Q44)
 
-Read [18.20 The target preview as built (T43, Q44)](architecture/missions.md) — section 18.20.
+Read [18.20 The target preview as built (T43, Q44)](architecture/combat/turrets-and-target-menu.md) — section 18.20.
 
 ### 18.21 The focus pull as built (T44)
 
-Read [18.21 The focus pull as built (T44)](architecture/missions.md) — section 18.21.
+Read [18.21 The focus pull as built (T44)](architecture/combat/turrets-and-target-menu.md) — section 18.21.
 
 ### 18.22 The comms menu on the radial framework as built (T46, D54)
 
-Read [18.22 The comms menu on the radial framework as built (T46, D54)](architecture/missions.md) — section 18.22.
+Read [18.22 The comms menu on the radial framework as built (T46, D54)](architecture/combat/turrets-and-target-menu.md) — section 18.22.
 
 ### 18.23 The ram tracker in native (T33, L3)
 
-Read [18.23 The ram tracker in native (T33, L3)](architecture/missions.md) — section 18.23.
+Read [18.23 The ram tracker in native (T33, L3)](architecture/performance/m5-performance-block.md) — section 18.23.
 
 ### 18.24 The core's sync without per-row allocations (T35, L8 and L9)
 
-Read [18.24 The core's sync without per-row allocations (T35, L8 and L9)](architecture/missions.md) — section 18.24.
+Read [18.24 The core's sync without per-row allocations (T35, L8 and L9)](architecture/performance/m5-performance-block.md) — section 18.24.
 
 ### 18.25 The radar's dot buffers filled natively (T34, L5)
 
-Read [18.25 The radar's dot buffers filled natively (T34, L5)](architecture/missions.md) — section 18.25.
+Read [18.25 The radar's dot buffers filled natively (T34, L5)](architecture/performance/m5-performance-block.md) — section 18.25.
 
 ### 18.26 Flashes and shot sounds culled by range, the flash ring (T37, L6 and L7)
 
-Read [18.26 Flashes and shot sounds culled by range, the flash ring (T37, L6 and L7)](architecture/missions.md) — section 18.26.
+Read [18.26 Flashes and shot sounds culled by range, the flash ring (T37, L6 and L7)](architecture/performance/m5-performance-block.md) — section 18.26.
 
 ### 18.27 The pause backdrop as built (T42)
 
-Read [18.27 The pause backdrop as built (T42)](architecture/missions.md) — section 18.27.
+Read [18.27 The pause backdrop as built (T42)](architecture/missions/front-end.md) — section 18.27.
 
 ### 18.28 The start screen and the settings groups as built (T45)
 
-Read [18.28 The start screen and the settings groups as built (T45)](architecture/missions.md) — section 18.28.
+Read [18.28 The start screen and the settings groups as built (T45)](architecture/missions/front-end.md) — section 18.28.
 
 ### 18.29 The smaller performance items and the constants table (T36, L12 and L13)
 
-Read [18.29 The smaller performance items and the constants table (T36, L12 and L13)](architecture/missions.md) — section 18.29.
+Read [18.29 The smaller performance items and the constants table (T36, L12 and L13)](architecture/performance/m5-performance-block.md) — section 18.29.
 
 ### 18.30 Civilian surfaces drawn per part, and the texture detail setting (T40)
 
-Read [18.30 Civilian surfaces drawn per part, and the texture detail setting (T40)](architecture/missions.md) — section 18.30.
+Read [18.30 Civilian surfaces drawn per part, and the texture detail setting (T40)](architecture/performance/textured-meshes.md) — section 18.30.
 
 ### 18.31 The settings and controls menus and the audio buses as built (T03, T04)
 
-Read [18.31 The settings and controls menus and the audio buses as built (T03, T04)](architecture/missions.md) — section 18.31.
+Read [18.31 The settings and controls menus and the audio buses as built (T03, T04)](architecture/missions/front-end.md) — section 18.31.
 
 ### 18.32 The sound pass as built (T18, T19, T28, D60)
 
-Read [18.32 The sound pass as built (T18, T19, T28, D60)](architecture/missions.md) — section 18.32.
+Read [18.32 The sound pass as built (T18, T19, T28, D60)](architecture/missions/front-end.md) — section 18.32.
 
 ### 18.34 Compact menus and the pause menu's Quit as built (M7-T31)
 
-Read [18.34 Compact menus and the pause menu's Quit as built (M7-T31)](architecture/missions.md) — section 18.34.
+Read [18.34 Compact menus and the pause menu's Quit as built (M7-T31)](architecture/missions/front-end.md) — section 18.34.
 
 ### 18.33 Tests and CI as built (T38, L14)
 
-Read [18.33 Tests and CI as built (T38, L14)](architecture/missions.md) — section 18.33.
+Read [18.33 Tests and CI as built (T38, L14)](architecture/testing.md) — section 18.33.
 
 ### 19. Epsilon space at true scale (M6)
 
@@ -686,15 +686,15 @@ Read [20.14 Known gaps (carried to later milestones)](architecture/station/bots-
 
 ### 21. The tutorial vertical slice (M8)
 
-Read [21. The tutorial vertical slice (M8)](architecture/missions.md) — section 21.
+Read [21. The tutorial vertical slice (M8)](architecture/missions/m8-tutorial-slice.md) — section 21.
 
 ### 21.1 Docking for repair and relaunch (D82, T06)
 
-Read [21.1 Docking for repair and relaunch (D82, T06)](architecture/missions.md) — section 21.1.
+Read [21.1 Docking for repair and relaunch (D82, T06)](architecture/station/docking.md) — section 21.1.
 
 ### 21.2 Flights of three and the hold-fire orders (D85, T19)
 
-Read [21.2 Flights of three and the hold-fire orders (D85, T19)](architecture/missions.md) — section 21.2.
+Read [21.2 Flights of three and the hold-fire orders (D85, T19)](architecture/ai.md) — section 21.2.
 
 ### 21.3 The tutorial mission and the seams it added (D79, T05)
 
@@ -702,7 +702,7 @@ Read [21.3 The tutorial mission and the seams it added (D79, T05)](architecture/
 
 ### 21.4 Measurements (AC11; T16)
 
-Read [21.4 Measurements (AC11; T16)](architecture/missions.md) — section 21.4.
+Read [21.4 Measurements (AC11; T16)](architecture/missions/m8-tutorial-slice.md) — section 21.4.
 
 ### 21.5 Control checks (D80, T04)
 
@@ -710,7 +710,7 @@ Read [21.5 Control checks (D80, T04)](architecture/missions.md) — section 21.5
 
 ### 21.6 The release builds (T15, AC10; M9-T07, T17)
 
-Read [21.6 The release builds (T15, AC10; M9-T07, T17)](architecture/missions.md) — section 21.6.
+Read [21.6 The release builds (T15, AC10; M9-T07, T17)](architecture/platforms.md) — section 21.6.
 
 ### 22. Factions and capital ships (M10)
 

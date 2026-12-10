@@ -106,3 +106,11 @@ The same test sums the paths under "Write a mission" in `docs/README.md` (`-`, `
 directory counts its files) and fails above 30k tokens; a path that does not exist must say "planned" on its line, else it is a typo.
 Each existing file's size listed in `docs/README.md` must be within max(25%, 0.5k) of the real one. `python3 scripts/size_ratchet.py
 --baseline` prints today's over-limit files.
+
+### §18.33 Tests and CI as built (T38, L14)
+
+`TestSteps` (`tests/fixtures/test_steps.gd`, §12) holds the steps the scene tests share. `scripts/run_tests.sh` has four tiers:
+`--quick` (iteration, not a gate), `--standard` (the gate and CI: the slow files, no balance tests), `--balance` and `--full`.
+Each starts with the import, since the compile check and GUT know a new `class_name` only after it (T20). The smoke runs go
+through `main_run` in `scripts/lib_tests.sh`; the lock files and their order are in `scripts/godot_lock.sh`. CI runs the Python tests in a job of
+their own and the GUT files in three shards, with `assets/generated` cached on a hash of `tools/procgen`.

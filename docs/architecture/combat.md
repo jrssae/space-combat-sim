@@ -396,3 +396,4 @@ reaches its waypoints, attack hits a drone), a three-wave run, the console smoke
 
 - This page: §15 to §15.14.
 - [As built, seams and later additions](combat/as-built-and-later.md): §15.14b to §15.16.
+- [Turrets, the target menu and the radial menus](combat/turrets-and-target-menu.md): §18.10, §18.19 to §18.22.

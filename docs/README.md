@@ -12,7 +12,7 @@ grepped, never read whole.
 ## Write a mission
 
 Budget: 30k tokens counting existing files. A mission also reads its own milestone file (about 1k). A new verb or trigger
-adds `docs/architecture/missions.md` (41.7k today, grep it; M9.5-T11 cuts it to 8k) and the files it edits.
+adds `docs/architecture/missions.md` (4.8k, the mission framework and "Adding a verb or trigger") and the files it edits.
 
 - `CLAUDE.md` (5.6k)
 - `docs/missions/authoring.md` (4.6k)
@@ -45,18 +45,18 @@ adds `docs/architecture/missions.md` (41.7k today, grep it; M9.5-T11 cuts it to 
 
 1. `docs/architecture/native-core.md` (0.2k, the page list)
 2. `docs/architecture/native-core/overview.md` (2.5k), then the one page for your kernel
-3. `docs/architecture/testing.md` (2.7k): parity recordings in `tests/fixtures/`
+3. `docs/architecture/testing.md` (3.2k): parity recordings in `tests/fixtures/`
 
 ## Add a setting
 
 1. `docs/architecture/conventions.md` (0.5k): a `SettingsSchema` entry, a console command
 2. `docs/architecture/input.md` (grep "Settings")
-3. `docs/architecture/testing.md` (2.7k)
+3. `docs/architecture/testing.md` (3.2k)
 
 ## Fix a platform
 
-1. `docs/architecture/platforms.md` (2.9k)
-2. `docs/architecture/testing.md` (2.7k)
+1. `docs/architecture/platforms.md` (3.5k)
+2. `docs/architecture/testing.md` (3.2k)
 3. `docs/research-notes.md` (grep the OS or tool)
 
 ## Code size

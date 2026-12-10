@@ -1,6 +1,6 @@
 # Architecture: Performance, the textured mesh pipeline
 
-Part of [Performance](../performance.md): the textured mesh pipeline and the hull liveries (§17.18, T30b, T30d).
+Part of [Performance](../performance.md): the textured mesh pipeline and the hull liveries (§17.18, T30b, T30d), and civilian surfaces drawn per part (§18.30).
 
 ### §17.18 The textured mesh pipeline (T30a)
 
@@ -193,3 +193,39 @@ src/rendering/look_scene.gd           the sheet parks the props too: the buoy, a
   a capital and the station drawn textured with no splat node shown, the far dot's colour), `test_render_path` (the capital and station
   looks), `test_debris_pool` (a chunk on the mesh path).
 
+### §18.30 Civilian surfaces drawn per part, and the texture detail setting (T40)
+
+```
+tools/procgen/core/seams.py     Feature (Cut, Spoke, Hoop, Path, Hatch, Plates), SeamLayout, Relief
+tools/procgen/parts/layouts.py  saturn(), saturn_engine(k), skylark(), narn(), centauri(), brakiri(), brakiri_pod()
+Part.seams -> HullPart.seams -> TexturedPart.seams -> Atlas.part_seams -> bake_maps (albedo, normal, ORM)
+manifest mesh.surfaces[].detail.low = { albedo, normal, orm }      settings.texture_detail low | high
+```
+
+- **Features, not a grid.** A part carries a `SeamLayout`: features in the part's own frame, each a distance on the surface
+  (a plane's cut, a seam along or round a barrel, a circle, a polyline, a hatch with optional louvres, plating). The layout
+  keeps the frame it was drawn in and is transformed with the part, so placed, turned and mirrored copies need no second
+  description. The baker asks it per texel for relief (into the normal map), seam cover (darker paint, rougher), and each
+  plate's tone and roughness shift. A seam is 2.2 texels wide (`SEAM_TEXELS`), so it is as thin as each hull's atlas allows.
+- **The finish (M10 Q69, T73).** A layout is drawn at full size; the bake wears it at the style's shares
+  (`Style.seam_depth`, `seam_width`, `textures.worn_seams`): every groove that share as deep and as wide, ribs and paint-only
+  plating as drawn, and the generic grid's grooves, hatches and lines alike. A new style takes the Hyperion's finish by default
+  (`styles.SEAM_DEPTH_SHARE` 0.22, `SEAM_WIDTH_SHARE` 0.6, line darkness `SEAM_LINE_DARKNESS` 0.89); the hulls built before Q69
+  pin full shares (`styles.LEGACY_SEAMS`, and `LEGACY_LINE_DARKNESS` 0.55 where a style relied on the old default) until T74.
+- **Plating.** `Plates` cuts fields into rectangles by rounds of uneven splits (never under `min_m`), hashed from the seed:
+  mixed sizes, no rows, no stagger. A plate's tone is a share of the paint's own value, so base colours stay T39's. Plating
+  mirrors across the part's centre plane. `scatter` draws only a share of the plates, standing proud (hatches).
+- **Levels.** A feature is major (1), full (2: the references' seam density, hatches, ribs, louvres) or plating (3). A civilian
+  hull is baked twice from the same atlas: the full set (`<id>_albedo.png` ...) with every level, and the low set
+  (`<id>_albedo_low.png`, `_normal_low`, `_orm_low`) with the major features alone. The emissive map and the mesh are shared.
+  A model without layouts (the turrets) has one set.
+- **The setting.** `settings.texture_detail` ("Texture detail" since M7-T24, `high` by default, in the Video group) picks the set
+  for every ship, and for the station's hull (M7-T24, §20.6). The loading is general: `MeshAssets.map_file` reads a surface's `detail` entry, a hull written with one
+  set ignores the setting, and the paint, livery and glass materials all take their maps through it. Only the civilians
+  have both sets so far; the Starfury, the raider and later hulls join when their generator passes `detail_levels`.
+  Materials with a second set are remembered and take the other set's maps when the setting changes, so it is live and
+  every copy still shares one material. Only the set in use is loaded.
+- **The generic grid.** `Atlas.grid` (on by default: fighters, props, rocks) replaces the styles' `panel_grid` switch; the
+  civilian writers pass it off and compute no `plating_for`.
+- **Cost.** No triangles and no change to video memory (one set is bound); three more PNGs a hull on disk and a second bake
+  (a Saturn builds in about 60 s instead of 40 s).

@@ -100,3 +100,25 @@ The rules behind `CLAUDE.md`'s "Platforms" section:
 - **Milestone close-out** (`CLAUDE.md`, "Milestone documents"): before a milestone merges to `main`, each platform's full run
   (Windows: `windows-full` by `workflow_dispatch`) on the merge candidate, `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` on that candidate's
   CI zip, all green.
+
+### §21.6 The release builds (T15, AC10; M9-T07, T17)
+
+- `scripts/build_release.sh` fetches the pinned export templates by SHA-512 (`setup_export_templates.sh`), builds the native
+  library and the assets, imports and exports `Linux release` from the committed `export_presets.cfg` (reports, tests, docs,
+  tools, scripts, GUT, references and `native/` left out) into `build/release/` (gitignored): one binary with the pack embedded
+  plus `libscs_native.so`. Nearly all of its 15 minutes is the asset build.
+- `scripts/release_smoke.sh` runs the binary headless with `--console-strict`, plays the tutorial's opening (`SMOKE_SCENARIO` for another scenario) for 600 ticks and quits: exit 0,
+  no `ERROR:` lines. It is not part of `run_tests.sh` (it needs the build). The bench writes to `user://reports` in an export
+  (T14, `BenchPaths`).
+- **Windows (M9-T07, Q3):** under Git Bash the same script exports the `Windows release` preset into `build/windows/`: `B5-Space-Combat-Sim.exe`,
+  `B5-Space-Combat-Sim.console.exe` (the wrapper the smoke runs, since the game exe prints nothing to a pipe), `B5-Space-Combat-Sim.pck` (the pack
+  is not embedded) and `scs_native.dll`, then zips those four, flat, as `B5-Space-Combat-Sim-<version>-windows-x86_64.zip` (version from
+  `application/config/version`). Godot edits the exe's icon and version info itself (no `rcedit`; `docs/research-notes.md`); the icon
+  is the generated `app_icon` asset. `build_release.sh --no-gen` skips the asset build when `assets/generated/` is current.
+- **Releases from a tag (M9-T17, D9.8):** `scripts/pack_linux_release.sh` packs the Linux export as
+  `B5-Space-Combat-Sim-<version>-linux-x86_64.tar.gz` (the executable and `libscs_native.so` side by side in one folder).
+  A pushed tag `v<version>` runs `.github/workflows/release.yml`: `scripts/check_release_tag.sh` insists the tag is `v` plus
+  `application/config/version`, both packages are built and smoked, `scripts/check_glibc_floor.sh` holds the Linux binaries to
+  glibc 2.35 (the build runner's), `scripts/release_checksums.sh` refuses a file of 2 GB or more and writes `SHA256SUMS`, and a
+  **draft** release collects the files for the maintainer to publish (`docs/playtest.md`, "Making a release"). A normal push
+  never runs it.
