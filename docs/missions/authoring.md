@@ -7,9 +7,8 @@ ship ids live in the generated references, so this page links to them instead of
 - [scenario-schema.md](scenario-schema.md): every key a scenario file may hold, and every word it may name.
 - [../catalogue/ships.md](../catalogue/ships.md): the ship ids, their factions, roles and sizes.
 
-Planned, not there yet: `scripts/mission_check.sh <id>`, one gate for lint, dry run, skip run and the test (M9.5-T07);
-escort and defend-a-point templates under `tests/fixtures/missions/templates/` and `src/mission/mission_kit.gd` (M9.5-T08); a
-`write-mission` skill (M9.5-T09).
+Planned, not there yet: escort and defend-a-point templates under `tests/fixtures/missions/templates/` and
+`src/mission/mission_kit.gd` (M9.5-T08); a `write-mission` skill (M9.5-T09).
 
 ## The files
 
@@ -42,7 +41,7 @@ must reach the debrief in success with no error and no pool run dry. Your own te
    mission ended (below).
 4. **Test.** `extends MissionTestCase` (`tests/fixtures/mission_test_case.gd`); fly it, `goto` the steps that matter, read
    the journal, `skip_to_end`, `assert_ended`.
-5. **Check.** Run your test and `test_every_mission.gd` (commands below), then play it (`play <id>` in the console).
+5. **Check.** `scripts/mission_check.sh <id>` (below) must end in `PASS`; then play it (`play <id>` in the console).
 
 ## The mission block
 
@@ -188,6 +187,19 @@ Each rule names the code or test that holds it.
 - **`until_objective` on a hidden objective** warns and waits until it is shown and finished: `objective_add` it first.
 - **Babylon 5 falling fails the mission** (`station destroyed`) unless the script sets `m.needs_station = false`.
 
+## The check
+
+`scripts/mission_check.sh <id>` (several ids, or `all`) is the gate: the lint, then the dry run and the skip run of
+`test_every_mission.gd` and your `tests/integration/test_<id>.gd`, each under the read lock, ending in one `PASS` or `FAIL`
+line (logs in `reports/mission_check/`). `--fast` leaves out your test: about 15 s for both shipped missions, whose own tests
+take some 5 and 7 minutes. The runs wait until the lint passes. The lint (`MissionLint`, `src/mission/mission_lint.gd`)
+prints each problem as `<file>:<line>: <check>: <what is wrong>`: `loads` (the scenario loads; `scenario_id` is the file's
+name), `steps` (the script compiles, a method per step), `dialog` (every `m.say`, `dialog_finished` and closing line is in the
+dialog file; speakers known), `words` (the script's ship types, behaviour types, AI profiles, orders, formations, facts and
+actions), `cinematics` (take lengths, actors in play at the start, every shot played exists), `actors` (an objective's actor
+is a spawn, prop, jumpgate, wing callsign or a string of the script) and `anchor` (its place is in `data/star_systems.json`).
+It reads the script as text, so an id built at run time (`"course_%s" % rating`) is left to the dry run.
+
 ## Testing
 
 `MissionTestCase` drives the real game (`fly(id, seed)`), steps (`goto(step)`, `skip_to_end()`), the console (`run(line)`),
@@ -240,7 +252,7 @@ Open the console with the ` key (full list: `info.md`).
 - [ ] No control named in prose; `{action:<name>}` only.
 - [ ] Every step waits through `m` only; no polling loop.
 - [ ] Triggers on places, not buoys; no success trigger or `until` on wing names.
-- [ ] The last step ends the mission; the dry run and the skip run in `test_every_mission.gd` pass.
+- [ ] The last step ends the mission; `scripts/mission_check.sh <id>` ends in `PASS`.
 - [ ] `tests/integration/test_<id>.gd` passes; the `.uid` files are committed.
 
 ## When the API is not enough

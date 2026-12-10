@@ -10,8 +10,20 @@ const DRY_RUN_MS: int = 2000
 const SKIP_RUN_MS: int = 60000
 
 
+## Set by `scripts/mission_check.sh <id>` so the runs below check that mission alone (comma-separated ids).
+const ONLY_ENV: String = "SCS_MISSIONS"
+
+
 static func _mission_ids() -> Array:
 	return MissionCatalog.entries().map(func(entry: Dictionary) -> StringName: return entry["id"])
+
+
+# The missions the dry and skip runs check: every listed one, or those `ONLY_ENV` names.
+static func _checked_ids() -> Array:
+	var only: PackedStringArray = OS.get_environment(ONLY_ENV).split(",", false)
+	if only.is_empty():
+		return _mission_ids()
+	return _mission_ids().filter(func(id: StringName) -> bool: return only.has(String(id)))
 
 
 func test_there_are_missions_to_check() -> void:
@@ -19,7 +31,7 @@ func test_there_are_missions_to_check() -> void:
 	assert_true(ids.has(&"tutorial") and ids.has(&"civilian_escort"), str(ids))
 
 
-func test_a_dry_run_skips_every_step_to_success(id: StringName = use_parameters(_mission_ids())) -> void:
+func test_a_dry_run_skips_every_step_to_success(id: StringName = use_parameters(_checked_ids())) -> void:
 	var started: int = Time.get_ticks_msec()
 	var m: MissionApi = dry_run(id, SEED)
 	var took: int = Time.get_ticks_msec() - started
@@ -30,7 +42,7 @@ func test_a_dry_run_skips_every_step_to_success(id: StringName = use_parameters(
 	gut.p("dry run %s: %d ms" % [id, took])
 
 
-func test_a_skip_run_reaches_the_debrief_in_success(id: StringName = use_parameters(_mission_ids())) -> void:
+func test_a_skip_run_reaches_the_debrief_in_success(id: StringName = use_parameters(_checked_ids())) -> void:
 	var started: int = Time.get_ticks_msec()
 	await fly(id, SEED)
 	await skip_to_end()

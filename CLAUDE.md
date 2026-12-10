@@ -206,6 +206,7 @@ python3 -m tools.procgen list
 GUT_SLOW=1 .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit  # with the slow files (run_tests.sh and CI set it)
 .tools/godot/godot --path . --quit-after 180 --headless        # smoke-run the main scene
 .tools/godot/godot --headless --path . -- --console-strict --console-exec="wait 30; state ship; quit"  # drive a live build
+scripts/mission_check.sh [--fast] <id>|all                      # a mission's gate: lint (file:line), dry run, skip run, its test
 scripts/bench_quick.sh                                          # quick performance check, ramps the ship count (< 10 min)
 scripts/bench.sh <label>                                        # the full M4 benchmark sweep (max N per layout; 30 min or more)
 scripts/build_release.sh                                        # the release export and its smoke (Linux: build/release/; Windows: build/windows/ and its zip; macOS: build/macos/, the app

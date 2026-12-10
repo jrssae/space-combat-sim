@@ -4,7 +4,7 @@ extends GutTest
 
 const SCENARIO_DIRS: Array[String] = ["res://data/scenarios", "res://tests/fixtures"]
 ## Fixtures that are broken on purpose, for tests of their own.
-const BROKEN_ON_PURPOSE: Array[String] = ["test_comms_broken.json"]
+const BROKEN_ON_PURPOSE: Array[String] = ["test_comms_broken.json", "loads.json"]
 
 
 ## A scenario that uses every block and nested level the loader reads.
