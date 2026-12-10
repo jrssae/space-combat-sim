@@ -60,6 +60,11 @@ platform's full run green once on the merge candidate) and a close-out step that
 (Windows: `workflow_dispatch` of `ci.yml`), `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` on the merge candidate
 (`docs/architecture.md` §23.6).
 
+File format (from M9.5 on): the milestone file holds the header, questions, acceptance criteria (with Platforms), working rules,
+the task table and the order, and stays under about 15k tokens. Each task's detail lives in `docs/milestones/<m>/T<nn>.md`, at
+most 30 lines; as-built notes go to the area's architecture page in the same commit. M10's file only shrinks until M10 closes.
+A mission milestone starts from `docs/milestones/templates/mission-milestone.md`.
+
 Every milestone file in `docs/milestones/` has an ordered task table (`## Task breakdown (ordered)`) with a **Status**
 column: `done` (merged into the milestone branch, its "Done" notes written), `in progress`, `not started`, or `not
 needed` (a conditional task whose trigger never arose). A new milestone file starts with every task `not started`.
