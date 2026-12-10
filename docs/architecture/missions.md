@@ -31,7 +31,8 @@ Everything below is in `src/mission/` unless named otherwise.
 | File | Class | What it is for |
 |---|---|---|
 | `mission_runner.gd` | `MissionRunner` (Node) | The mission's node under Main: loads the script, dialog, shots and checks, builds the API over a world, a book and a stage, ticks it, hands the result to `Game` and opens the debrief after `DEBRIEF_DELAY_S` (3 s of sim time). |
-| `mission_api.gd` | `MissionApi` | The facade: every verb a script calls on `m`, the runner-side calls, the result rules. Its doc comments are the source of `api.md`. |
+| `mission_api.gd` | `MissionApi` | The facade: every verb a script calls on `m`, and nothing else. Its doc comments are the source of `api.md`. |
+| `mission_api_core.gd` | `MissionApiCore` | The facade's base class: the state, the result rules and the runner-side calls (`begin`, `tick`, `skip`, `release`...). |
 | `mission_waits.gd` | `MissionWaits` | The verbs that take time (`say`, `wait`, `until`, `cinematic`, `run_checks`, the launches, the tour) and how a skip treats each. |
 | `mission_stage_verbs.gd` | `MissionStageVerbs` | The world changes that do not wait (`spawn`, `send`, `depart`, `dock_at`, `transient`...). |
 | `mission_objectives.gd` | `MissionObjectives` | The objective verbs and the journal of state changes. |
@@ -207,8 +208,8 @@ both need no new trigger kind.
 2. **The game side**, if any, is a `MissionStage` method (or one of its helpers'), found by actor name through the stage's map.
 3. **The facade.** Add a forwarder to `mission_api.gd` with a `##` doc comment directly above the `func` line.
    `MissionApiDoc.methods()` reads that comment's first sentence (ids in parentheses dropped) and marks the verb `await` when
-   the body contains `await `. The facade is 596 lines against the 600-line GDScript limit of `scripts/size_ratchet.py`, so a
-   new verb first needs room (a group of forwarders moved out, or a split).
+   the body contains `await `. The facade holds only verbs (about 320 lines); state and runner-only methods go in its base
+   class `MissionApiCore`. `scripts/size_ratchet.py` holds each GDScript file to 600 lines, so about 40 more verbs fit.
 4. **The doc.** Add the name to a group in `MissionApiDoc.GROUPS` (`src/game/mission_api_doc.gd`), or to `RUNNER_ONLY` if
    scripts must not call it, and run `scripts/gen_mission_api.sh`.
 5. **The lint**, if the verb takes a literal the lint can check: a dialog line id (extend `_SAY` in `mission_lint.gd`), a shot id
@@ -226,8 +227,8 @@ both need no new trigger kind.
 3. **`TriggerSpec`** (`src/mission/trigger_spec.gd`): the name in `KINDS`, its keys in `KIND_KEYS`, a `match` branch in
    `from_dict` that checks each key and returns `_fail(...)` with the reason, and a static builder with a `##` doc comment.
 4. **The docs.** `scripts/gen_mission_api.sh` lists the kind and the builder in `api.md`; `scripts/gen_scenario_schema.sh`
-   lists the kind with its keys in `scenario-schema.md`. That page is at 4 996 tokens against its test's 5 000
-   (`test_the_page_stays_under_the_reading_budget`), so a new kind needs room there first.
+   lists the kind with its keys in `scenario-schema.md`. That page's test caps it at 5 500 tokens
+   (`test_the_page_stays_under_the_reading_budget`, now about 5 000): room for about ten more kinds or keys.
 5. **The lint**, if a key takes a word from a list: a rule in `_word_rules` for both the builder call and the JSON key, as
    `fact` and `input_performed` have.
 

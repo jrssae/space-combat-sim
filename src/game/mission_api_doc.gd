@@ -5,8 +5,9 @@ extends RefCounted
 ## public method is in neither `GROUPS` nor `RUNNER_ONLY`.
 
 const OUT_PATH: String = "res://docs/missions/api.md"
-## The file whose public methods are the script's surface (a facade later keeps the same comments).
+## The facade whose public methods are the script's surface, and the base class behind it that holds the runner side.
 const SOURCE_PATH: String = "res://src/mission/mission_api.gd"
+const CORE_PATH: String = "res://src/mission/mission_api_core.gd"
 ## The trigger builders' and the shared helpers' sources: every public function is listed, with its whole signature.
 const BUILDER_PATH: String = "res://src/mission/trigger_spec.gd"
 const KIT_PATH: String = "res://src/mission/mission_kit.gd"
@@ -65,9 +66,9 @@ static func methods(path: String = SOURCE_PATH) -> Dictionary:
 	return out
 
 
-## The names of the source's public methods.
+## The names of the public methods of the facade and its base class.
 static func public_names() -> PackedStringArray:
-	return PackedStringArray(methods().keys())
+	return PackedStringArray(methods().keys() + methods(CORE_PATH).keys())
 
 
 ## The verb names of every group, in page order.

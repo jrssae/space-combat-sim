@@ -24,9 +24,10 @@ func test_every_listed_name_is_a_method_of_the_source() -> void:
 
 func test_the_reader_sees_every_public_func_line() -> void:
 	var count: int = 0
-	for line: String in FileAccess.get_file_as_string(MissionApiDoc.SOURCE_PATH).split("\n"):
-		if line.begins_with("func ") and not line.begins_with("func _") or line.begins_with("static func ") and not line.begins_with("static func _"):
-			count += 1
+	for path: String in [MissionApiDoc.SOURCE_PATH, MissionApiDoc.CORE_PATH]:
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			if line.begins_with("func ") and not line.begins_with("func _") or line.begins_with("static func ") and not line.begins_with("static func _"):
+				count += 1
 	assert_eq(MissionApiDoc.public_names().size(), count, "a public func signature spans lines or is missed")
 
 

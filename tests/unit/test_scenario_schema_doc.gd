@@ -40,7 +40,8 @@ func test_ship_ids_are_linked_not_listed() -> void:
 
 
 func test_the_page_stays_under_the_reading_budget() -> void:
-	assert_lt(_page().to_utf8_buffer().size() / 4, 5000, "the schema page is under 5k tokens")
+	# Room for about ten more blocks or kinds while the write-a-mission reading list stays under 25k tokens.
+	assert_lt(_page().to_utf8_buffer().size() / 4, 5500, "the schema page is under 5.5k tokens")
 
 
 func test_splice_replaces_only_between_the_markers() -> void:

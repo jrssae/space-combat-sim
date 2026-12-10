@@ -81,8 +81,9 @@ func test_only_a_primary_objectives_failure_or_a_scripts_own_reason_is_a_closing
 
 
 func test_every_reason_the_api_ends_with_is_a_known_reason() -> void:
-	var ended: RegEx = RegEx.create_from_string("\\bend\\((?:true|false), \"([^\"%]+)\"")
-	var found: Array[RegExMatch] = ended.search_all(FileAccess.get_file_as_string("res://src/mission/mission_api.gd"))
+	var ended: RegEx = RegEx.create_from_string("(?:\\bend|_end_mission)\\((?:true|false), \"([^\"%]+)\"")
+	var found: Array[RegExMatch] = ended.search_all(FileAccess.get_file_as_string("res://src/mission/mission_api.gd")
+			+ FileAccess.get_file_as_string("res://src/mission/mission_api_core.gd"))
 	assert_gt(found.size(), 2, "the API's reasons are read")
 	for hit: RegExMatch in found:
 		assert_has(MissionLint.REASONS, hit.get_string(1), "MissionLint.REASONS lacks a reason MissionApi ends with")
