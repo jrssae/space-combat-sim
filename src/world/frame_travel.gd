@@ -29,7 +29,7 @@ static func orbit_focus(world: WorldFrame, system: StarSystem, body: StringName,
 ## Puts the focus (with none, the local origin) at rest `altitude_m` over `body`, `around_deg` round it from the sub-solar
 ## point as `orbit_focus` counts it, the frame riding the body's own rail, so it falls straight in under the body's whole pull;
 ## every other object keeps its universe position and velocity. Returns "" or why it was refused: no such body, a start at or
-## inside its atmosphere (the fall may go on into it), or a place outside the body's zone, where under D66 its pull does not
+## inside its atmosphere (the fall may go on into it), or a place outside the body's zone, where its pull does not
 ## reach or another body's wins.
 static func drop_toward(world: WorldFrame, system: StarSystem, body: StringName, altitude_m: float, around_deg: float = 0.0) -> String:
 	var refused: String = _altitude_refusal(system, body, altitude_m)

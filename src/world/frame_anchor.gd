@@ -1,6 +1,6 @@
 class_name FrameAnchor
 extends RefCounted
-## What the `WorldFrame` falls with (D64): with a star system set, the World falls with an anchor (a place on a rail, such as
+## What the `WorldFrame` falls with: with a star system set, the World falls with an anchor (a place on a rail, such as
 ## the station, or a free-falling test particle on an orbit), and `origin` is measured from that anchor, so every `UniversePos`
 ## is relative to it. The core holds the anchor in 64-bit. The tick's gravity sample is taken first in the tick
 ## (`WorldFrame.SAMPLE_PRIORITY`), so every mover reads the same one, and the anchor steps last (`FRAME_STEP_PRIORITY`, after

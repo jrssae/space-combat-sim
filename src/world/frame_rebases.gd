@@ -15,7 +15,7 @@ extends RefCounted
 ## silent voices are skipped: they are re-placed and reset when they come back; so are the nodes that are not interpolated (a
 ## far dot's ship). A rebase outside a tick (the console between frames) resets at once.
 ##
-## The velocity rebase (D64, Q8): float32 speeds stay small because the frame takes the focus's velocity when it passes
+## The velocity rebase: float32 speeds stay small because the frame takes the focus's velocity when it passes
 ## `auto_boost_speed_mps`. A boost by `dv` adds `dv` to `origin_velocity` and takes it off every local velocity: the core's
 ## rows, tier rows and bolts, every body, every shiftable node with `frame_boost(dv)`, and the holders that listen to
 ## `boosted`. No position changes, so nothing is reset and nothing is seen. A boost is asked for at any time (`boost`, the
@@ -29,7 +29,7 @@ extends RefCounted
 ## `world_anchored`), or placed from other nodes every frame (a camera, the far dots), which needs neither. A local speed is a
 ## speed against the anchor only while the frame rides: readers take `rest_velocity()` off.
 
-## The frame boosts back onto its anchor when the focus is under this part of the threshold against the anchor (Q8).
+## The frame boosts back onto its anchor when the focus is under this part of the threshold against the anchor.
 const RETURN_PART: float = 0.5
 
 ## The nodes the last rebase moved: the end-of-tick reset walks this list, not the group again. Never reassigned: the World
@@ -93,7 +93,7 @@ func boost_to_anchor(riding: bool) -> void:
 	return_asked = not riding
 
 
-## The rule of Q8: onto the focus (its local velocity `local`) above `threshold` against the frame, back onto the anchor
+## The rebase rule: onto the focus (its local velocity `local`) above `threshold` against the frame, back onto the anchor
 ## under half of it against the anchor (`rest`, the anchor's velocity in the local frame).
 func auto_boost(local: Vector3, rest: Vector3, riding: bool, threshold: float) -> void:
 	if not riding and (local - rest).length() < threshold * RETURN_PART:
