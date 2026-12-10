@@ -10,7 +10,6 @@ docs/research/scaling-to-500-ships.md 14236 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12525 tokens
 scripts/station_sheet_node.gd 606 lines
-src/hud/hud_layout.gd 671 lines
 src/targeting/targeting_controller.gd 663 lines
 tests/integration/test_bench.gd 724 lines
 tests/integration/test_cargo_bay.gd 764 lines
