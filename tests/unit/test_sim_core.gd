@@ -882,17 +882,6 @@ const C_MATHS_PATTERNS: Array[String] = [
 ]
 
 
-# Every native source file but the Rust tests (which may check against std), recursively.
-static func _native_sources(dir: String) -> PackedStringArray:
-	var found := PackedStringArray()
-	for file: String in DirAccess.get_files_at(dir):
-		if file.ends_with(".rs") and file != "tests.rs":
-			found.append(dir.path_join(file))
-	for sub: String in DirAccess.get_directories_at(dir):
-		found.append_array(_native_sources(dir.path_join(sub)))
-	return found
-
-
 # The lines of `source` (comments skipped) that call into the C runtime's maths.
 static func _c_maths_calls(source: String, patterns: Array[RegEx]) -> PackedStringArray:
 	var found := PackedStringArray()
@@ -917,7 +906,7 @@ func test_the_native_maths_never_reach_the_c_runtime() -> void:
 		assert_eq(_c_maths_calls(bad, patterns).size(), 1, "the guard catches %s" % bad)
 	for good: String in ["let s = libm::sin(angle);", "v3::rotated(v, axis, a)", "rotated(v, axis, a)", "x.sqrt()", "// x.sin()"]:
 		assert_eq(_c_maths_calls(good, patterns).size(), 0, "the guard lets %s pass" % good)
-	var files: PackedStringArray = _native_sources("res://native/src")
+	var files: PackedStringArray = NativeSources.code_files("res://native/src")
 	assert_gt(files.size(), 40, "the guard sees the native sources")
 	var violations := PackedStringArray()
 	for path: String in files:

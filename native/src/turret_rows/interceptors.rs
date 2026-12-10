@@ -165,7 +165,7 @@ impl ScsSimCore {
     }
 
     // The grid's pulses that met a shot along the bolts' last move: the pulse spent, the shot one hit fewer (spent at
-    // none left, Q81), reported with the battery that fired the pulse, where they met, the shot's colour (its flash and spark)
+    // none left), reported with the battery that fired the pulse, where they met, the shot's colour (its flash and spark)
     // and whether it went down. Only the grid's own pulses: a capital's meet in its own step (`capital_gun_rows`).
     fn meet_pulses(&mut self, out: &mut Interceptions) {
         let mut hits = std::mem::take(&mut self.turrets.pulse_hits);

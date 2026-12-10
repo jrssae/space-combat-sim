@@ -1,10 +1,12 @@
-"""scripts/main_reach_ins.py is a gate over src/ (no file but main.gd and game.gd reaches Main), and counts code only."""
+"""scripts/main_reach_ins.py is a gate over src/ and data/ (no file but main.gd and game.gd reaches Main), and counts code only."""
 
 from __future__ import annotations
 
 import importlib.util
 import io
+import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -51,6 +53,22 @@ class MainReachInsTest(unittest.TestCase):
     def test_an_untyped_alias_is_not_counted(self) -> None:
         line = _MOD.strip_code("var host = get_parent()\nhost.ship.fire()\n")[1]
         self.assertEqual(len(_MOD.REACH.findall(line)) + len(_MOD.TYPE_NAME.findall(line)), 0)
+
+    def test_scene_root_members_other_than_node_api_are_counted(self) -> None:
+        for bad in ["services.scene_root.world.spawn()", "scene_root.ship.fire()", "var w = scene_root.hud"]:
+            self.assertEqual(_MOD.scene_root_reaches(bad), 1, bad)
+        for good in ["services.scene_root.add_child(node)", "scene_root.get_tree().paused = true", "scene_root.get_viewport()",
+                     "scene_root.remove_child(n)", "spawn(scene_root)"]:
+            self.assertEqual(_MOD.scene_root_reaches(good), 0, good)
+
+    def test_mission_scripts_under_data_are_scanned(self) -> None:
+        self.assertTrue(any(p.parts[-3:-1] == ("data", "missions") for p in _MOD.files_of([])), "data/missions is in the default scan")
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "data" / "missions").mkdir(parents=True)
+            (Path(tmp) / "src").mkdir()
+            (Path(tmp) / "data" / "missions" / "m.gd").write_text("func f():\n\tmain.ship.fire()\n", encoding="utf-8")
+            with mock.patch.object(_MOD, "ROOT", Path(tmp)), redirect_stdout(io.StringIO()):
+                self.assertEqual(_MOD.main([]), 1)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ pub(super) struct RetreatState {
     // Until when a civilian keeps running from hostiles in sight after one last came near or hit it, so an
     // attacker swinging out for its next pass never turns it back onto its route.
     threat_until_s: f64,
-    // An armed civilian (M10 Q97): how many pursuers it will take on (0: it only runs), since when a hostile has been
+    // An armed civilian: how many pursuers it will take on (0: it only runs), since when a hostile has been
     // inside its flee range, and whether it has turned on them.
     pub(super) fight_odds: f64,
     chased_since_s: f64,
@@ -42,7 +42,7 @@ pub(super) struct RetreatState {
 impl RetreatState {
     const EXTRA_MPS: f64 = 50.0;
     const SCORE_MIN: f64 = 0.85;
-    /// How long an armed civilian runs before it turns on pursuers it has not shaken (M10 Q97): it flees first.
+    /// How long an armed civilian runs before it turns on pursuers it has not shaken: it flees first.
     const FLEE_FIRST_S: f64 = 8.0;
     /// The share of its flee range a pursuer is still within when the run has not shaken it.
     const PURSUED_SHARE: f64 = 0.5;
@@ -98,7 +98,7 @@ impl RetreatState {
         self.standing = false;
     }
 
-    // Whether an armed civilian turns on its pursuers this think (M10 Q97). It flees first: only after `FLEE_FIRST_S` with
+    // Whether an armed civilian turns on its pursuers this think. It flees first: only after `FLEE_FIRST_S` with
     // an armed hostile inside its flee range, and that hostile still close or hitting it, is it pursued. The fight is
     // winnable against no more of them than its odds, none far bigger than itself, with its hull mostly whole.
     fn stands(&mut self, tick: &Tick) -> bool {
@@ -151,7 +151,7 @@ impl RetreatState {
             return 0.0;
         }
         let civilian = tick.own_civilian();
-        // A civilian runs on its people's alarm too (Q25), with no threat of its own in sight, and from whoever's fire
+        // A civilian runs on its people's alarm too, with no threat of its own in sight, and from whoever's fire
         // came close, hostile or not; and keeps running while its attackers are in sight.
         let panicked = civilian && (self.panicked(tick) | self.attacked(tick));
         let stands = civilian && self.stands(tick);
@@ -275,7 +275,7 @@ impl RetreatState {
             away = p.forward;
         }
         let dir = normalized(away);
-        // A civilian runs to its people (Q24, Q25); every other ship, and a civilian with nobody to run to, straight away.
+        // A civilian runs to its people; every other ship, and a civilian with nobody to run to, straight away.
         let brake = ship.capability.a_retro;
         let flight = if !tick.own_civilian() {
             None

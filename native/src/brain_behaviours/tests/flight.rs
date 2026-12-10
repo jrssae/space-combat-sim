@@ -349,7 +349,7 @@ fn a_long_rejoin_closes_fast_and_brakes_in_time() {
     assert!(!on, "inside the settle point: the rejoin ends");
 }
 
-// --- hit reaction (Q80) ------------------------------------------------------------------------------------------------
+// --- hit reaction ------------------------------------------------------------------------------------------------
 
 const DT: f64 = 1.0 / 60.0;
 
@@ -377,7 +377,7 @@ fn under_fire(bench: &mut Bench, brain: &mut Brain, from: i32, to: i32, hits: &[
 
 #[test]
 fn a_burst_faster_than_the_reaction_is_answered_at_the_first_hit_plus_the_reaction() {
-    // Q80: alternating fire hits every 0.125 s, inside a regular pilot's 0.25 s; the latest hit kept resetting the clock.
+    // Alternating fire hits every 0.125 s, inside a regular pilot's 0.25 s; the latest hit kept resetting the clock.
     let mut bench = shot_at_bench();
     let mut brain = raider_brain(&[KIND_ATTACK, KIND_EVADE, KIND_IDLE]);
     let reaction_ticks = reaction_ticks(&brain);

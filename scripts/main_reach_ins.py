@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""List the `src/` files that still reach `Main` instead of the `GameServices` they are handed.
+"""List the `src/` and `data/` files that still reach `Main` instead of the `GameServices` they are handed.
 
-Goal: keep the services migration closed. This is a gate: it exits 1 when any `src/` file reaches `Main`, and the quick tier
+Goal: keep the services migration closed. This is a gate: it exits 1 when any `src/` or `data/` file (mission and scenario scripts live in `data/`) reaches `Main`, and the quick tier
 runs it (`tools/procgen/tests/test_main_reach_ins.py`), so a new reach-in fails CI.
 
 Usage:
-    python3 scripts/main_reach_ins.py                  every GDScript file under src/; exit 1 on any reach-in
+    python3 scripts/main_reach_ins.py                  every GDScript file under src/ and data/; exit 1 on any reach-in
     python3 scripts/main_reach_ins.py PATH...          only these files or folders
     python3 scripts/main_reach_ins.py --report ...     print the counts and always exit 0
 
-Counted, with comments and strings stripped: the `Main` type named anywhere (`var main: Main`, `get_parent() as Main`), a
+Counted, with comments and strings stripped: a member of `scene_root` (Main typed as Node3D) other than the plain Node API
+in `SCENE_ROOT_API` (`services.scene_root.world`), the `Main` type named anywhere (`var main: Main`, `get_parent() as Main`), a
 variable called `main`, `_main` or `p_main` reached into (`main.ship`), and another object's `main` read (`host.main`).
 `src/game/main.gd` and `src/autoload/game.gd` (which builds Main and sets its exports) are exempt; a local that is not a Main
 is allow-listed by its file and line text. The guard is name-based: it does not see an untyped alias
@@ -26,6 +27,9 @@ ROOT = Path(__file__).resolve().parent.parent
 EXEMPT = {"src/game/main.gd", "src/autoload/game.gd"}
 # (file, code line with comments and strings stripped): a local named `main` that is not a Main.
 ALLOWED = {("src/ship/thruster_layout.gd", "if main.is_empty():")}
+# The Node calls src/ makes on `scene_root` today; any other member would be a Main field or method.
+SCENE_ROOT_API = {"add_child", "remove_child", "get_tree", "get_window", "get_viewport"}
+SCENE_ROOT_MEMBER = re.compile(r"\bscene_root\.([A-Za-z_]\w*)")
 TYPE_NAME = re.compile(r"\bMain\b")
 REACH = re.compile(r"(?<![\w.])(?:main|_main|p_main)\.(?=[A-Za-z_])")
 THROUGH = re.compile(r"\.(?:main|_main)\b(?!\s*\()")
@@ -67,6 +71,11 @@ def strip_code(text: str) -> list[str]:
     return "".join(out).split("\n")
 
 
+def scene_root_reaches(line: str) -> int:
+    """How many `scene_root.<member>` accesses on the line are not plain Node API."""
+    return sum(1 for member in SCENE_ROOT_MEMBER.findall(line) if member not in SCENE_ROOT_API)
+
+
 def count_file(path: Path) -> tuple[int, int]:
     """(Main type names, reach-ins) in one file."""
     rel = path.relative_to(ROOT).as_posix()
@@ -77,14 +86,14 @@ def count_file(path: Path) -> tuple[int, int]:
         if (rel, line.strip()) in ALLOWED:
             continue
         names += len(TYPE_NAME.findall(line))
-        reaches += len(REACH.findall(line)) + len(THROUGH.findall(line))
+        reaches += len(REACH.findall(line)) + len(THROUGH.findall(line)) + scene_root_reaches(line)
     return names, reaches
 
 
 def files_of(args: list[str]) -> list[Path]:
-    """The GDScript files named, or under the folders named; all of src/ by default."""
+    """The GDScript files named, or under the folders named; all of src/ and data/ by default."""
     found: list[Path] = []
-    for arg in args or ["src"]:
+    for arg in args or ["src", "data"]:
         path = (ROOT / arg).resolve() if not Path(arg).is_absolute() else Path(arg)
         found.extend(sorted(path.rglob("*.gd")) if path.is_dir() else [path])
     return found

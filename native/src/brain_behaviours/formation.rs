@@ -758,7 +758,7 @@ impl FormationState {
 }
 
 // `Formation.slot_point`: the World point of a body-frame offset from a leader.
-pub(super) fn slot_point(position: Vector3, forward: Vector3, up: Vector3, body_offset: Vector3) -> Vector3 {
+fn slot_point(position: Vector3, forward: Vector3, up: Vector3, body_offset: Vector3) -> Vector3 {
     let right = cross(forward, up);
     sub(
         add(

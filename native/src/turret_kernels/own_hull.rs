@@ -1,4 +1,4 @@
-//! A ship's own hull in its turrets' line of fire (Q33): the hit volumes each turreted ship registers and the test
+//! A ship's own hull in its turrets' line of fire: the hit volumes each turreted ship registers and the test
 //! whether a line from a mount crosses one of them, so a turret never fires through the ship it sits on.
 use std::collections::HashMap;
 
@@ -8,7 +8,7 @@ use crate::v3::{add, col_a, col_b, col_c, scale};
 
 use super::{Frame, LINE_LIFT_M};
 
-/// One of a ship's own hit volumes (Q33), in its body frame: a box (`half` its half extents) or a capsule along its local y
+/// One of a ship's own hit volumes, in its body frame: a box (`half` its half extents) or a capsule along its local y
 /// (`half` = [half segment, radius, 0]), placed by `basis` and `origin`; `reach` bounds it from `origin`.
 #[derive(Clone, Copy, Debug)]
 pub struct Volume {

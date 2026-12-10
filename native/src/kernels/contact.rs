@@ -226,7 +226,7 @@ fn rank_nearest(
 
 /// `ContactScan.statics_for`: the rocks and mines whose surface is within `range` of `at`, not `own_body_id`; with
 /// `k` or fewer, all of them, otherwise the `k` nearest by surface distance (equal ones to the earlier row); in scan
-/// order. A mine counts only when `friendly` holds its faction (Q27); with no row, none do.
+/// order. A mine counts only when `friendly` holds its faction; with no row, none do.
 pub fn statics(
     view: &View,
     work: &mut Work<'_>,

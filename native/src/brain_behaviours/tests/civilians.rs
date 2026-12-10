@@ -205,7 +205,7 @@ fn an_attacked_civilian_keeps_running_while_its_attacker_swings_out_for_another_
     assert_ne!(brain.current_kind(), i32::from(KIND_RETREAT), "a fighter's retreat ends with the threat's range");
 }
 
-// An armed civilian (M10 Q97): the `civilian_armed` profile's flee range and odds, with the attack to turn to.
+// An armed civilian: the `civilian_armed` profile's flee range and odds, with the attack to turn to.
 fn armed_brain() -> Brain {
     let mut brain = raider_brain(&[KIND_RETREAT, KIND_ATTACK, KIND_IDLE]);
     brain.ship.radius = 20.0;

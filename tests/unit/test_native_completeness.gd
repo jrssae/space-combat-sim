@@ -2,7 +2,7 @@ extends GutTest
 ## Every native source file is either held to the kernels' engine-free rules by a guard or declared an engine shell here,
 ## with the reason it holds engine types. A new `.rs` file that is neither fails, so a kernel cannot be added outside the
 ## guard by forgetting to list it. The guard's own file lists are read from `test_sim_core`, so they live in one place.
-## Rust test modules (`tests.rs` and anything under a `tests/` folder) are exempt: they may check against std.
+## Rust test modules (`tests.rs`, and a `tests/` folder its parent declares with `#[cfg(test)]`; see `NativeSources`) are exempt: they may check against std.
 
 const SimCoreTest = preload("res://tests/unit/test_sim_core.gd")
 const NATIVE_DIR: String = "res://native/src"
@@ -66,11 +66,7 @@ const SHELLS: Dictionary[String, String] = {
 
 # Every native source file but the Rust tests.
 static func _walked() -> PackedStringArray:
-	var found := PackedStringArray()
-	for path: String in SimCoreTest._native_sources(NATIVE_DIR):
-		if not path.contains("/tests/"):
-			found.append(path)
-	return found
+	return NativeSources.code_files(NATIVE_DIR)
 
 
 # Every file a kernel guard holds to the engine-free rules.
@@ -113,3 +109,10 @@ func test_the_kernels_guarded_elsewhere_are_checked_there() -> void:
 		var source: String = FileAccess.get_file_as_string(GUARDED_ELSEWHERE[path])
 		assert_true(source.contains(path), "%s names %s" % [GUARDED_ELSEWHERE[path].get_file(), path])
 		assert_true(source.contains("_engine_free_violations"), "%s runs the engine-free check" % GUARDED_ELSEWHERE[path].get_file())
+
+
+func test_only_declared_test_modules_are_exempt() -> void:
+	assert_true(NativeSources.is_test_only("res://native/src/kernels/tests.rs"), "tests.rs is a test module")
+	assert_true(NativeSources.is_test_only("res://native/src/brain_behaviours/tests/wing.rs"), "a tests/ folder its parent declares under cfg(test)")
+	assert_false(NativeSources.is_test_only("res://native/src/brain_behaviours.rs"), "the behaviours' code is code")
+	assert_false(NativeSources.is_test_only("res://native/src/brain_behaviours/retreat.rs"), "a sibling of tests/ is code")
