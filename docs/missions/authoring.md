@@ -194,7 +194,7 @@ Each rule names the code or test that holds it.
   input map (`project.godot`'s `[input]` section).
 - **A fighter cannot jump alone.** `"arrival": "jump"` opens the ship's own jump point only for a jump-capable hull (the
   catalogue's "jump capable" column); any other needs `"via": "gate"` (a scenario with a jumpgate) or `"via": "carrier"`,
-  else the spawn is an error and the ship stays where it was placed (`MissionStage._jump_in`).
+  else the spawn is an error and the ship stays where it was placed (`MissionArrivals._jump_in`).
 - **Send a ship once it is in play.** `m.send` refuses a ship not yet in play with an error: a `gate` arrival is out of play
   until it is through. A fighter riding docked on its carrier (`"carrier": {"arrival": "docked"}`) is in play at once.
 - **Nothing after the end.** After `end` a step that waits never resumes and world changes are ignored.
