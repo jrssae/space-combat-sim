@@ -43,7 +43,7 @@ use self::ram::RamState;
 use self::retreat::RetreatState;
 use self::tick::Tick;
 
-/// The behaviour kinds in `AiPilot.TIE_ORDER`.
+/// The behaviour kinds in `PilotWire.TIE_ORDER`.
 pub const KINDS: usize = 9;
 pub const KIND_RAM: u8 = 0;
 pub const KIND_RETREAT: u8 = 1;
