@@ -50,7 +50,17 @@ fight, `test_m3_sandbox`'s three waves, `test_turret_balance`); *full* is standa
 **Shared test steps (M5-T38).** `tests/fixtures/test_steps.gd` (`TestSteps`, extends `GutTest`) holds the helpers scene tests used to
 copy: `_ticks(n)` (n physics frames), `_exec(line)` (one console line) and `_console(line)` (the same, asserting a single
 statement). A test file that needs them extends `TestSteps`; a file with a different `_ticks` (seconds in, ticks out) keeps its own
-under another name. CI runs the Python tests in a job of their own (`PYTHON_TESTS=0` on the GUT shards) and both restore
+under another name.
+
+**Mission tests (M9.5-T06).** A mission's test file extends `MissionTestCase` (`tests/fixtures/mission_test_case.gd`, on
+`TestSteps`): it puts the game's flow and career aside per test and gives `fly(id, seed)`, `api()`, `run(line)`,
+`wait_for(what, reached)`, `goto(step)`, `skip_to_end()`, `journal_has(prefix)`, `assert_ended(success, reason)`, `debrief()` and
+`dry_run(id)` (the script alone on a `MissionWorld`, every step skipped). `test_every_mission.gd` (quick tier) checks every mission
+`MissionCatalog` lists both ways: the dry run ends in success with no error, and the skip run in the real Main reaches the debrief in
+success with no pool run dry; a new mission is covered there without a line of its own. `test_civilian_escort.gd` and the tutorial's
+files (through `TutorialSteps`) use it; other scene tests keep their own copies until next touched.
+
+CI runs the Python tests in a job of their own (`PYTHON_TESTS=0` on the GUT shards) and both restore
 `assets/generated` from a cache keyed on `hashFiles('tools/procgen/**')`. The smoke blocks of `run_tests.sh` go through
 `main_run` (`scripts/lib_tests.sh`), and the lock files and their order are in `scripts/godot_lock.sh`.
 

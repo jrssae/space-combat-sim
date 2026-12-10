@@ -61,7 +61,7 @@ src/world/station_traffic.gd 1583 lines
 src/world/world_frame.gd 1067 lines
 tests/integration/test_bench.gd 724 lines
 tests/integration/test_cargo_bay.gd 764 lines
-tests/integration/test_civilian_escort.gd 1003 lines
+tests/integration/test_civilian_escort.gd 945 lines
 tests/integration/test_control_profiles.gd 652 lines
 tests/integration/test_controls_screen.gd 672 lines
 tests/integration/test_docking.gd 912 lines

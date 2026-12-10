@@ -165,6 +165,7 @@ res://tests/integration/test_mission_runner.gd
 res://tests/unit/test_scenario_schema_doc.gd
 res://tests/unit/test_scenario_unknown_keys.gd
 res://tests/unit/test_mission_api_doc.gd
+res://tests/integration/test_every_mission.gd
 # Waves and encounters
 res://tests/unit/test_wave_plan.gd
 res://tests/unit/test_encounter_plan.gd
