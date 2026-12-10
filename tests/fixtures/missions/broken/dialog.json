@@ -37,7 +37,11 @@
    "success": "control_done",
    "player destroyed": "no_such_closing",
    "player destroyd": "control_done",
-   "objective failed: hold": "control_done"
+   "objective failed: hold": "control_done",
+   "freighter lost": "control_done",
+   "objective failed: home": "control_done",
+   "objective failed: scouted": "control_done",
+   "objective failed: hold_on": "control_done"
   },
   "objectives": [
    {
@@ -50,6 +54,11 @@
      "to": "NAV ALPHA",
      "radius_m": 400
     }
+   },
+   {
+    "id": "home",
+    "text": "Bring ALPHA 2 home",
+    "primary": false
    }
   ]
  }

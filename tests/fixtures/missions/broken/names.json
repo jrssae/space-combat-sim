@@ -1,0 +1,56 @@
+{
+ "scenario_id": "names",
+ "description": "Not broken: the spawn names the lint reads, and one it leaves to the dry run (tests/unit/test_mission_lint.gd).",
+ "system_id": "local",
+ "player": {
+  "position": [
+   0,
+   0,
+   0
+  ],
+  "forward": [
+   0,
+   0,
+   -1
+  ]
+ },
+ "props": [
+  {
+   "type": "nav_buoy",
+   "name": "NAV ALPHA",
+   "position": [
+    0,
+    0,
+    -2000
+   ]
+  }
+ ],
+ "pools": {
+  "raider_fighter": 4
+ },
+ "mission": {
+  "title": "Lint: spawn names",
+  "briefing": "A mission whose spawn names the lint reads in each form.",
+  "script": "res://tests/fixtures/missions/broken/names.gd",
+  "dialog": "res://tests/fixtures/missions/broken/lines.json",
+  "closing_lines": {
+   "success": "control_done"
+  },
+  "objectives": [
+   {
+    "id": "raiders",
+    "text": "Destroy the raiders",
+    "primary": true,
+    "success": {
+     "kind": "destroyed",
+     "names": [
+      "ESCORT",
+      "LOOP A",
+      "LOOP B",
+      "BUILT"
+     ]
+    }
+   }
+  ]
+ }
+}

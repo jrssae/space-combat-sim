@@ -2,7 +2,8 @@
 # One gate for a mission: the lint (MissionLint: each problem as file:line), then the dry run and the skip run
 # (tests/integration/test_every_mission.gd) and the mission's own test (tests/integration/test_<id>.gd), each Godot run under
 # the read lock. Ends with one PASS or FAIL line; the logs are in reports/mission_check/. A template
-# (tests/fixtures/missions/templates/<id>/) is checked the same way, its test beside its scenario.
+# (tests/fixtures/missions/templates/<id>/) is checked the same way, its test beside its scenario. A lint note (what the lint
+# leaves to the dry run) is printed but does not fail the gate.
 #
 # Usage: scripts/mission_check.sh [--fast] <id>...    the missions data/scenarios/<id>.json, or templates
 #        scripts/mission_check.sh [--fast] all        every scenario with a mission script, and every template
@@ -34,24 +35,40 @@ if [[ $# -lt 1 ]]; then
     echo "usage: scripts/mission_check.sh [--fast] <id>... | all" >&2
     exit 2
 fi
+# ids, with each one's scenario and own test: `all` takes the templates by their own paths, so a template is linted (and its
+# id clash with a shipped mission refused) even when a shipped mission has its id.
 ids=()
+scenarios=()
+own_tests=()
 if [[ "$1" == all ]]; then
     for scenario in data/scenarios/*.json; do
-        if grep -q '"script"' "${scenario}"; then ids+=("$(basename "${scenario}" .json)"); fi
+        if grep -q '"script"' "${scenario}"; then
+            id="$(basename "${scenario}" .json)"
+            ids+=("${id}")
+            scenarios+=("${scenario}")
+            own_tests+=("tests/integration/test_${id}.gd")
+        fi
     done
     for template in "${TEMPLATES}"/*/; do
-        ids+=("$(basename "${template}")")
+        id="$(basename "${template}")"
+        ids+=("${id}")
+        scenarios+=("${TEMPLATES}/${id}/${id}.json")
+        own_tests+=("${TEMPLATES}/${id}/test_${id}.gd")
     done
 else
-    ids=("$@")
+    for id in "$@"; do
+        ids+=("${id}")
+        scenarios+=("$(scenario_of "${id}")")
+        own_tests+=("$(test_of "${id}")")
+    done
 fi
 lint_args=()
-for id in "${ids[@]}"; do
-    if [[ ! -f "$(scenario_of "${id}")" ]]; then
-        echo "mission_check: no data/scenarios/${id}.json or ${TEMPLATES}/${id}/${id}.json" >&2
+for k in "${!ids[@]}"; do
+    if [[ ! -f "${scenarios[k]}" ]]; then
+        echo "mission_check: no data/scenarios/${ids[k]}.json or ${TEMPLATES}/${ids[k]}/${ids[k]}.json" >&2
         exit 2
     fi
-    lint_args+=("res://$(scenario_of "${id}")")
+    lint_args+=("res://${scenarios[k]}")
 done
 LOGS="${ROOT}/reports/mission_check"
 mkdir -p "${LOGS}"
@@ -73,13 +90,13 @@ if [[ ${lint_ok} -eq 0 ]] && ! grep -q '^mission_lint: ' "${LOGS}/lint.log"; the
 fi
 
 tests="res://tests/integration/test_every_mission.gd"
-for id in "${ids[@]}"; do
+for k in "${!ids[@]}"; do
     if [[ ${fast} -eq 1 ]]; then
         continue
-    elif [[ -f "$(test_of "${id}")" ]]; then
-        tests+=",res://$(test_of "${id}")"
+    elif [[ -f "${own_tests[k]}" ]]; then
+        tests+=",res://${own_tests[k]}"
     else
-        echo "mission_check: ${id} has no $(test_of "${id}")"
+        echo "mission_check: ${ids[k]} has no ${own_tests[k]}"
         failed=1
     fi
 done

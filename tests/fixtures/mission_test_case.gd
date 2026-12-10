@@ -17,7 +17,7 @@ extends TestSteps
 
 ## The mission templates, each `<id>/<id>.json` beside its script, dialog and test: the suite plays them, New game never
 ## lists them.
-const TEMPLATE_DIR: String = "res://tests/fixtures/missions/templates/"
+const TEMPLATE_DIR: String = MissionLint.TEMPLATE_DIR
 ## Where the career goes while a test runs, so a mission won in a test never touches the player's own.
 const CAREER_PATH: String = "user://test_mission_career.json"
 ## The beat before the debrief, shortened so a test does not wait three seconds (a closing line still holds it).
@@ -31,6 +31,7 @@ var holder: Node
 var source: FakeInputSource
 var _saved: Dictionary = {}
 var _last_api: MissionApi = null
+var _flown: String = ""
 
 
 func before_each() -> void:
@@ -67,7 +68,8 @@ func fly(id: StringName, seed_value: int, input: InputSource = null, checkpoint:
 	Game.flow.enter_directly(GameFlow.make_request(&"mission", id, false, seed_value))
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = input if input != null else source
-	main.scenario_path = scenario_path(id)
+	_flown = flown_path(id)
+	main.scenario_path = _flown
 	main.scenario_seed = seed_value
 	main.mission_checkpoint = checkpoint
 	_last_api = null
@@ -105,7 +107,7 @@ func goto(step: StringName, max_ticks: int = STEP_TICKS) -> void:
 
 ## Skips the whole mission, its last step too, and waits for the debrief screen.
 func skip_to_end() -> void:
-	await goto(last_step(api().scenario_id))
+	await goto(_script_of(ScenarioLoader.load(_flown)).steps().back())
 	assert_true(run("mission skip").ok, "mission skip")
 	await wait_for("the debrief screen", func() -> bool: return debrief() != null, DEBRIEF_TICKS)
 
@@ -134,11 +136,19 @@ func debrief() -> DebriefScreen:
 # --- without the game --------------------------------------------------------------------------------------------------------
 
 
-## The scenario file of mission `id`: the game's, else a template's (as `scripts/mission_check.sh` picks; the lint refuses a
-## template sharing a shipped id).
+## The scenario file of mission `id`: the game's, else a template's (as `scripts/mission_check.sh <id>` picks; the lint refuses
+## a template sharing a shipped id).
 static func scenario_path(id: StringName) -> String:
 	var shipped: String = GameFlow.scenario_path(id)
 	return shipped if FileAccess.file_exists(shipped) else TEMPLATE_DIR.path_join(String(id)).path_join("%s.json" % id)
+
+
+## The scenario this test flies for mission `id`: a template's own test (in the template's folder) flies its template by path,
+## so a shipped mission under the same id is never tested in its place; any other test flies `scenario_path(id)`.
+func flown_path(id: StringName) -> String:
+	var template: String = TEMPLATE_DIR.path_join(String(id)).path_join("%s.json" % id)
+	var own: String = (get_script() as Script).resource_path
+	return template if own.get_base_dir() == template.get_base_dir() else scenario_path(id)
 
 
 ## The templates' mission ids, sorted.
@@ -150,11 +160,6 @@ static func template_ids() -> Array[StringName]:
 		if FileAccess.file_exists(TEMPLATE_DIR.path_join(dir).path_join("%s.json" % dir)):
 			out.append(StringName(dir))
 	return out
-
-
-## The last step of mission `id`'s script.
-static func last_step(id: StringName) -> StringName:
-	return _script_of(ScenarioLoader.load(scenario_path(id))).steps().back()
 
 
 ## Plays mission `id`'s script on a `MissionWorld` snapshot alone, as the runner sets it up but with no stage: every step is

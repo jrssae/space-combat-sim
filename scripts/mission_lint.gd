@@ -1,6 +1,6 @@
 extends SceneTree
 ## Runs `MissionLint` over the missions given after `--` (an id of `data/scenarios/`, or a scenario's `res://` path) and prints
-## every problem, one per line; exits 1 when there is any.
+## every problem, one per line, then its notes (what it leaves to the dry run); exits 1 when there is any problem.
 ## Run through `scripts/mission_check.sh`. The lint is loaded here, not named, so the game's scripts it reaches compile after
 ## the autoloads they use exist.
 
@@ -16,11 +16,14 @@ func _initialize() -> void:
 	var lint: GDScript = load(LINT_PATH) as GDScript
 	var failed: int = 0
 	for id: String in ids:
-		var problems: PackedStringArray = lint.call(&"check_file", id) if id.begins_with("res://") \
-				else lint.call(&"check_mission", StringName(id))
-		for problem: String in problems:
-			print(problem)
+		var run: RefCounted = lint.call(&"of", id)
+		var problems: PackedStringArray = run.get(&"problems")
+		var notes: PackedStringArray = run.get(&"notes")
+		for line: String in problems + notes:
+			print(line)
 		var verdict: String = "ok" if problems.is_empty() else "%d problem(s)" % problems.size()
+		if not notes.is_empty():
+			verdict += ", %d note(s) left to the dry run" % notes.size()
 		print("mission_lint: %s: %s" % [id.get_file().get_basename(), verdict])
 		if not problems.is_empty():
 			failed += 1

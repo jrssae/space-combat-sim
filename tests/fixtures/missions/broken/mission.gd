@@ -17,6 +17,8 @@ func step_go(m: MissionApi) -> void:
 func step_fight(m: MissionApi) -> void:
 	m.objective_add(&"raiders")
 	m.note(&"GHOST", true)  # a string that names no ship: the actors check must not take it for one
+	var memo: Dictionary = {"name": "GHOST", "seen": true}  # nor a "name" in a dictionary no spawn takes
+	m.note(&"memo", memo)
 	var names: PackedStringArray = MissionKit.names("RAIDER", 1, 2)
 	for i: int in names.size():
 		var spawn: Dictionary = RAIDER.duplicate(true)

@@ -212,9 +212,12 @@ missions, whose own tests take some 5 and 7 minutes. The runs wait until the lin
 `dialog` (every `m.say`, `dialog_finished` and closing line is in the dialog file; speakers known; every closing reason is one
 the mission can end with), `words` (the script's ship types, behaviour types, AI profiles, orders, formations, facts and
 actions), `cinematics` (take lengths, actors in play at the start, every shot played exists), `actors` (an objective's actor is
-a spawn, prop, jumpgate, wing callsign, or a name the script spawns: a `"name"` literal or constant, a format string, a
-`MissionKit.names` run) and `anchor` (its place is in `data/star_systems.json`). It reads the script as text, so an id built at
-run time (`"course_%s" % rating`) is left to the dry run.
+a spawn, prop, jumpgate, wing callsign, or a name the script spawns) and `anchor` (its place is in `data/star_systems.json`).
+It reads the script as text, so an id built at run time (`"course_%s" % rating`) is left to the dry run. A spawn name counts
+only in an entry given to `m.spawn`, `MissionKit.carried` or `spawn_wave`, or in a `carrier` block, and only as a literal, a
+constant, a local `var`, a loop over literals, a format string or a `MissionKit.names` run; a `"name"` in any other dictionary
+names no ship. A spawn name built another way (a function's result, a parameter) turns an unmatched objective name into a
+`note` left to the dry run, not a problem.
 
 ## Testing
 

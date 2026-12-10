@@ -10,6 +10,8 @@ const GUARD: Dictionary = {"type": "raider_fighter", "behaviour": {
 		"type": "al"}}
 ## A behaviour block kept apart: its known type is not taken for a ship type.
 const IDLE: Dictionary = {"type": "idle"}
+## A behaviour block kept apart and used as one: its type is read as a behaviour's.
+const AI: Dictionary = {"type": "aii"}
 
 
 func steps() -> Array[StringName]:
@@ -18,6 +20,7 @@ func steps() -> Array[StringName]:
 
 func step_go(m: MissionApi) -> void:
 	m.spawn(RAIDER)
+	m.spawn({"type": "idle", "anchor": "origin", "behaviour": AI})
 	var spawn: Dictionary = RAIDER.duplicate(true)
 	spawn["behaviour"] = {"type": "aj"}
 	await m.until(TriggerSpec.fact(&"gate_jump", 1.0))
