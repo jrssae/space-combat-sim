@@ -662,9 +662,11 @@ const ROWS_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basi
 ## The defensive turrets' kernels (M5-T21): the mounts, the attacker memory, the pick (run in the AI job) and the aim, gate
 ## and shot, held to the kernels' rules; they import the row tables, the vector maths and the brains' intercept maths.
 const TURRET_KERNEL_FILE: String = "res://native/src/turret_kernels.rs"
+const TURRET_KERNEL_FILES: Array[String] = [TURRET_KERNEL_FILE, "res://native/src/turret_kernels/own_hull.rs"]
 const TURRET_KERNEL_USERS: Array[String] = ["res://native/src/turret_rows.rs", "res://native/src/brain_step.rs"]
 const TURRET_KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basis, Vector3};", "use crate::rows::",
-		"use crate::v3::", "use crate::brain_maths::", "use crate::grid_kernels::", "use crate::kernels::contact::"]
+		"use crate::v3::", "use crate::brain_maths::", "use crate::grid_kernels::", "use crate::kernels::contact::", "use super::",
+		"use self::"]
 ## The station grid's kinds (M7-T07): the guns' pick, the latch and the interceptors, held to the kernels' rules.
 const GRID_KERNEL_FILE: String = "res://native/src/grid_kernels.rs"
 const GRID_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::intercept_kernels::",
@@ -795,7 +797,8 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	for brain_file: String in BRAIN_FILES:
 		violations.append_array(_engine_free_violations(brain_file, KERNEL_FORBIDDEN, BRAIN_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(THREADS_FILE, KERNEL_FORBIDDEN, THREADS_USE_ALLOWED))
-	violations.append_array(_engine_free_violations(TURRET_KERNEL_FILE, KERNEL_FORBIDDEN, TURRET_KERNEL_USE_ALLOWED))
+	for turret_file: String in TURRET_KERNEL_FILES:
+		violations.append_array(_engine_free_violations(turret_file, KERNEL_FORBIDDEN, TURRET_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(GRID_KERNEL_FILE, KERNEL_FORBIDDEN, GRID_KERNEL_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string("res://native/src/turret_rows.rs").contains("use crate::grid_kernels::"),
 			"the turrets' shell reads the grid's kernels")
@@ -856,8 +859,10 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	for part: String in ["pub fn pick<", "pub fn pick_all<", "pub fn aim(", "pub fn gate(", "pub fn spread(", "pub struct Memory",
 			"pub struct Mounts"]:
 		assert_true(turret_source.contains(part), "the turret kernels hold %s" % part)
-	assert_false(turret_source.contains("static mut") or turret_source.contains("thread_local") or turret_source.contains("Cell<"),
-			"no shared mutable state in the turret kernels (the pick runs on the step's thread)")
+	for turret_file: String in TURRET_KERNEL_FILES:
+		var turret_text: String = FileAccess.get_file_as_string(turret_file)
+		assert_false(turret_text.contains("static mut") or turret_text.contains("thread_local") or turret_text.contains("Cell<"),
+				"no shared mutable state in %s (the pick runs on the step's thread)" % turret_file.get_file())
 	for user: String in TURRET_KERNEL_USERS:
 		assert_true(FileAccess.get_file_as_string(user).contains("use crate::turret_kernels::"), "%s reads the turret kernels" % user)
 	var source: String = FileAccess.get_file_as_string(KERNEL_FILE)

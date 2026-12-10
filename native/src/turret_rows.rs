@@ -13,7 +13,7 @@ use crate::intercept_kernels::{self as ik, Battery, Incoming, PulseBook, PulseHi
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 use crate::v3::{add, scale};
 use crate::turret_kernels::{
-    self as tk, Gun, Hulls, Memory, Mounts, PickJob, REL_NEUTRAL,
+    self as tk, Gun, Memory, Mounts, PickJob, REL_NEUTRAL, own_hull::Hulls,
 };
 
 /// How many numbers `add_turret`'s gun takes: muzzle speed (m/s), shot interval (s), lifetime (s), damage, hit radius
@@ -137,7 +137,7 @@ impl ScsSimCore {
         }
         let from = add(f.pivot, scale(f.up, m.line_lift(s) as f32));
         let own_hull = self.turrets.hulls.of(m.body[s]);
-        !tk::line_blocked(&self.rows.bases[own], self.rows.positions[own], from, target_at, own_hull)
+        !tk::own_hull::line_blocked(&self.rows.bases[own], self.rows.positions[own], from, target_at, own_hull)
     }
 }
 
@@ -682,7 +682,7 @@ impl ScsSimCore {
                 gk::line_blocked(&self.rows, &surface_rows, from, a.lead_point)
             } else {
                 let own_hull = self.turrets.hulls.of(body);
-                tk::line_blocked(&self.rows.bases[own], self.rows.positions[own], from, a.lead_point, own_hull)
+                tk::own_hull::line_blocked(&self.rows.bases[own], self.rows.positions[own], from, a.lead_point, own_hull)
             };
             if blocked {
                 self.turrets.blocked_total += 1;

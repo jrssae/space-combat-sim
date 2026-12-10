@@ -15,7 +15,6 @@ docs/research-notes.md 18610 tokens
 docs/research/scaling-to-500-ships.md 14236 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12525 tokens
-native/src/turret_kernels.rs 1053 lines
 native/src/turret_rows.rs 1138 lines
 scripts/station_sheet_node.gd 606 lines
 src/ai/ai_pilot.gd 1014 lines
@@ -70,7 +69,7 @@ tests/unit/test_hud_layout.gd 826 lines
 tests/unit/test_input_adapter.gd 869 lines
 tests/unit/test_launch_sequence.gd 625 lines
 tests/unit/test_scenario_loader.gd 830 lines
-tests/unit/test_sim_core.gd 1155 lines # the kernels' and turrets' modules join the engine-free guard, until its split
+tests/unit/test_sim_core.gd 1160 lines # the kernels' and turrets' modules join the engine-free guard, until its split
 tools/procgen/assets/starfury_aurora.py 898 lines
 tools/procgen/core/geometry.py 826 lines
 tools/procgen/core/textures.py 1168 lines
