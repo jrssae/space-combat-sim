@@ -39,8 +39,9 @@ GD_DIRS = ("src", "tests", "scripts", "data", "tools", "addons/scs_export")
 PY_TEST_DIRS = ("tools/procgen/tests",)
 PY_DIRS = ("tools", "scripts")
 RUST_ROOT = "native/src"
-# Every native change must keep these green: the engine-free kernel guard and the parity recordings.
-RUST_ALWAYS = ("tests/unit/test_sim_core.gd",)
+# Every native change must keep these green: the engine-free kernel guard, the list of every native file in it or among
+# the shells, and the parity recordings.
+RUST_ALWAYS = ("tests/unit/test_sim_core.gd", "tests/unit/test_native_completeness.gd")
 CARGO_LINE = "cd native && cargo test --release --lib"
 SKIP_ANYWHERE = {".git", ".godot", ".venv", "target", "__pycache__", ".claude"}
 SKIP_TOP = {".tools", "reports", "assets", "build"}  # top level only: tools/procgen/assets is source
