@@ -228,7 +228,7 @@ def _fitted_lattice(pid: int, tris: np.ndarray, axis: int) -> dict | None:
     it (8 corners), a box only where that fails (the spines' flank plates: ribs with slanted edges on a rail)."""
     from tools.procgen.core import collision as col  # noqa: PLC0415
     from tools.procgen.parts import ea_omega_loft as loft  # noqa: PLC0415
-    from tools.refview.omega_score import _clip  # noqa: PLC0415
+    from tools.refview.hull_score import _clip  # noqa: PLC0415
 
     grid = _lattice(pid, tris, axis)
     if grid is None:
