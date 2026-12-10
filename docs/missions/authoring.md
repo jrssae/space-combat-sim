@@ -251,6 +251,8 @@ SCS_LOCK_LABEL=<task> scripts/godot_lock.sh read -- .tools/godot/godot --headles
 
 Then the same with `-gtest=res://tests/integration/test_every_mission.gd`, and `tests/unit/test_text_names_no_control.gd`.
 
+Seeded win-rate runs for a milestone's balance criterion live in `tests/fixtures/balance_tests.gd`; `tests/balance_suite.txt` lists the files (`scripts/run_tests.sh --balance`).
+
 ## Console commands a mission needs
 
 Open the console with the ` key (full list: `info.md`).

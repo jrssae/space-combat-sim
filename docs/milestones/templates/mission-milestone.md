@@ -9,7 +9,7 @@ Task detail goes in `docs/milestones/m<NN>/T<nn>.md` (at most 30 lines each). Th
 
 # M<NN>: <Mission name>
 
-Status: planned. Branch: `m<nn>`. Roadmap row: `docs/roadmap.md`.
+Status: planned. Branch: `m<nn>`. Roadmap row: `docs/roadmap.md`; writing this file sets that row to `planned` in the same commit.
 
 ## Goal
 
@@ -45,7 +45,7 @@ Write "none" when there are none.*
 |---|---|---|
 | AC1 | The mission plays start to end along every beat; its objectives, dialog and closing lines match the beat sheet | H |
 | AC2 | `scripts/mission_check.sh <id>` passes (lint, dry run, skip run, the mission's own test) | A |
-| AC3 | Seeded balance runs: <N> seeds, the player's side wins <range> of them in the balance harness; no seed ends in a stuck state | A |
+| AC3 | Seeded balance runs: <N> seeds, the player's side wins <range> of them in the balance harness (`tests/fixtures/balance_tests.gd`, listed in `tests/balance_suite.txt`); no seed ends in a stuck state | A |
 | AC4 | New mechanics each have their own tests, and the generated docs (`api.md`, `scenario-schema.md`, catalogue pages) are regenerated with their sync tests green | A |
 | AC5 | The guide has what this mission had to find out: every pitfall or missing fact met while writing it is now in `docs/missions/authoring.md` (or the page it belongs to) | A |
 | AC6 | Platforms: every supported platform's CI green on every push; each platform's full run green once on the merge candidate | A |
