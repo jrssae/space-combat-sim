@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """List the `src/` files that still reach `Main` instead of the `GameServices` they are handed.
 
-Goal: the services migration checks each batch with one command, and its close makes the check a gate. Report mode: it prints
-per-file counts and always exits 0.
+Goal: keep the services migration closed. This is a gate: it exits 1 when any `src/` file reaches `Main`, and the quick tier
+runs it (`tools/procgen/tests/test_main_reach_ins.py`), so a new reach-in fails CI.
 
 Usage:
-    python3 scripts/main_reach_ins.py                  every GDScript file under src/
-    python3 scripts/main_reach_ins.py PATH...          only these files or folders (a migrated batch prints 0 reach-ins)
+    python3 scripts/main_reach_ins.py                  every GDScript file under src/; exit 1 on any reach-in
+    python3 scripts/main_reach_ins.py PATH...          only these files or folders
+    python3 scripts/main_reach_ins.py --report ...     print the counts and always exit 0
 
 Counted, with comments and strings stripped: the `Main` type named anywhere (`var main: Main`, `get_parent() as Main`), a
 variable called `main`, `_main` or `p_main` reached into (`main.ship`), and another object's `main` read (`host.main`).
@@ -90,6 +91,8 @@ def files_of(args: list[str]) -> list[Path]:
 
 
 def main(argv: list[str]) -> int:
+    report_only = "--report" in argv
+    argv = [a for a in argv if a != "--report"]
     rows: list[tuple[int, int, str]] = []
     for path in files_of(argv):
         names, reaches = count_file(path)
@@ -100,8 +103,8 @@ def main(argv: list[str]) -> int:
         print(f"{reaches:5d} reach-ins {names:3d} Main  {rel}")
     total_reaches = sum(r[1] for r in rows)
     total_names = sum(r[0] for r in rows)
-    print(f"{len(rows)} files, {total_reaches} reach-ins, {total_names} Main type names (report only)")
-    return 0
+    print(f"{len(rows)} files, {total_reaches} reach-ins, {total_names} Main type names")
+    return 0 if report_only or not rows else 1
 
 
 if __name__ == "__main__":

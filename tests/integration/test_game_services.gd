@@ -150,7 +150,7 @@ func test_main_forwards_its_members_to_the_services() -> void:
 	assert_eq(main.scenario_seed, 77, "and a write to the services reads through Main")
 	assert_eq(main.player_type(), services.player_type())
 	assert_eq(main.controls_locked(), services.controls_locked())
-	assert_same(main.scenario_route("none"), null)
+	assert_same(main.services.scenario_route("none"), null)
 
 
 func test_the_services_signals_reach_mains() -> void:

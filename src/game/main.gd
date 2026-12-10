@@ -19,7 +19,8 @@ signal player_died
 ## The player is back at the scenario start with a full hull (after `DestructionDirector.RESPAWN_DELAY_S`, or `respawn`).
 signal player_respawned
 
-## What the scene's parts share; Main's members of the same names below forward to it. A new Main makes new services.
+## What the scene's parts share. Main's members of the same names below forward to it for tests; game code uses `GameServices`.
+## A new Main makes new services.
 var services: GameServices = GameServices.new()
 
 ## Raiders built (parked) at load for the waves and the console's `spawn`. -1 = the scenario's `pools`; 0 or more overrides
@@ -582,7 +583,7 @@ func _build_radial_menus() -> void:
 func _finish_ready() -> void:
 	_register_console()
 	if start_by_hull:
-		start_with_hull_launch()
+		services.start_with_hull_launch()
 	shader_warmup = ShaderWarmup.new()
 	shader_warmup.name = "ShaderWarmup"
 	add_child(shader_warmup)
@@ -929,7 +930,7 @@ func respawn() -> void:
 	if was_dead:
 		services.player_respawned.emit()
 	if start_by_hull:
-		start_with_hull_launch()
+		services.start_with_hull_launch()
 
 
 # Gun sounds and engine hums for every ship, and the combat events (hits, explosions, warnings).
@@ -1208,10 +1209,6 @@ func _ai_leads_player_wing() -> bool:
 	return false
 
 
-## Forwards to `GameServices.scenario_route`.
-func scenario_route(route_name: String) -> Route:
-	return services.scenario_route(route_name)
-
 
 func _on_player_destroyed(_info: HitInfo) -> void:
 	player_alive = false
@@ -1251,25 +1248,13 @@ func _apply_input_settings() -> void:
 
 
 func _spawn_ship() -> void:
-	var built: Combatant = build_player(services.player_hull)
+	var built: Combatant = services.build_player(services.player_hull)
 	world.spawn(built.ship, _spawn_position, _spawn_basis)
 	built.ship.linear_velocity = _start_velocity + world.rest_velocity()  # the scenario's velocity is against the place
-	adopt_player(built, services.player_hull)
+	services.adopt_player(built, services.player_hull)
 
 
-## Forwards to `GameServices.build_player`.
-func build_player(type: StringName) -> Combatant:
-	return services.build_player(type)
 
-
-## Forwards to `GameServices.adopt_player`.
-func adopt_player(next: Combatant, type: StringName) -> void:
-	services.adopt_player(next, type)
-
-
-## Forwards to `GameServices.start_with_hull_launch`.
-func start_with_hull_launch() -> String:
-	return services.start_with_hull_launch()
 
 
 ## Forwards to `GameServices.player_type`.

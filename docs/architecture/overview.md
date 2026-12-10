@@ -195,12 +195,15 @@ and per-event logic are typed GDScript. `CLAUDE.md` ("Rules of the road", the tw
 ## How the hosts reach the game
 
 Hosts and directors take a `GameServices` (`src/game/game_services.gd`), not `Main`: the player, the world nodes, the pools
-and the other hosts are its fields. `python3 scripts/main_reach_ins.py` lists the files that still reach `Main` (being
-migrated; its guard is name-based). `Game` sets seven properties on `Main` by name.
+and the other hosts are its fields. The migration is finished: no `src/` file but `main.gd` and `game.gd` names or reaches `Main`.
+`python3 scripts/main_reach_ins.py` is the gate (exit 1 on any reach-in; `--report` only prints), run by the quick tier's
+`test_main_reach_ins`; its check is name-based, so an untyped alias (`var host = get_parent()`) is the review's to catch.
+`Main`'s forwarding properties and methods exist for tests only; game code reads `GameServices`. `Game` builds `Main` and sets
+seven request properties on it by name (below); they are `Main`'s own request fields, so they stay there.
 
 What to keep in mind, from the code:
 
-- The player is reassigned at run time: `GameServices.adopt_player` (`Main.adopt_player` forwards to it) sets `combatant`, `ship`,
+- The player is reassigned at run time: `GameServices.adopt_player` sets `combatant`, `ship`,
   `thrusters`, `cannon`; `ShipSwapHost` points the rest of the scene at the new ship. Some nodes keep their own copy, for example
   `StandinDirector.player` (set in `Main._setup_perf`).
 - Statics hold "the current one": `SimCore._current`, `BrainBatch._current`, `TierDirector._current`,
