@@ -96,6 +96,7 @@ res://tests/integration/test_target_preview.gd
 res://tests/integration/test_hud.gd
 # AI and wings
 res://tests/unit/test_ai_pilot_selection.gd
+res://tests/unit/test_ai_pilot_reaction.gd
 res://tests/unit/test_attack_brain_states.gd
 res://tests/unit/test_avoidance_math.gd
 res://tests/unit/test_fire_lane.gd
