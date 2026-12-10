@@ -41,6 +41,11 @@ var input_source: InputSource = null
 var adapter: InputAdapter = InputAdapter.new()
 ## Debug: both main pods held at this level (0..1), or both retro pods at minus it (console `throttle`).
 var debug_throttle: float = 0.0
+## Debug: the stick held at pitch, yaw, roll (x, y, z) and the strafe at sway, heave, each -1..1, in place of the pilot's
+## (console `stick`); and the guns held firing (console `fire`).
+var debug_rot: Vector3 = Vector3.ZERO
+var debug_strafe: Vector2 = Vector2.ZERO
+var debug_fire: bool = false
 
 # --- the scene's nodes (main.tscn) -----------------------------------------------------------------------------------
 
@@ -65,6 +70,19 @@ var wings: WingDirector = null
 
 var buoys: Array[NavBuoy] = []
 var scenario_routes: Array[Route] = []
+
+# --- the scenario's start ----------------------------------------------------------------------------------------------
+
+## Where and how the player starts, and respawns; the velocity is the first spawn's only (a respawn starts at rest).
+var spawn_position: UniversePos = UniversePos.new()
+var spawn_basis: Basis = Basis.IDENTITY
+var start_velocity: Vector3 = Vector3.ZERO
+## The star system the scenario flies in.
+var system_id: StringName = &"local"
+## Where and when the scenario is in its star system: `ScenarioFrame.resolve`'s result, empty without a system.
+var frame: Dictionary = {}
+## The far capital markers' rules, on as the scenario's `hud.capital_markers` says, else as the data file.
+var capital_rules: CapitalMarkerRules = null
 
 # --- hosts and directors made at set-up --------------------------------------------------------------------------------
 
