@@ -197,7 +197,7 @@ impl ScsSimCore {
 
     /// Engine calls of the last closed tick: `[sync, fallbacks]`: the sync points' reads, which grow with the bodies and
     /// bolts, and the flight step's reads of the physics server for ships without a row. The kernels make none: they live
-    /// in `kernels.rs`, which holds no engine type (`test_sim_core` reads the file).
+    /// in `kernels/`, which holds no engine type (`test_sim_core` reads its files).
     #[func]
     pub fn engine_calls(&self) -> PackedInt64Array {
         PackedInt64Array::from(&self.last_calls[..])

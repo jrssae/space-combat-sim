@@ -607,11 +607,14 @@ func _flight_from_the_core() -> Array:
 # --- the engine seam ---------------------------------------------------------------------------------------------------
 
 
-## The kernels (`native/src/kernels.rs`) and the row tables they read (`native/src/rows.rs`) must hold no way to the
+## The kernels (`native/src/kernels.rs` and its modules) and the row tables they read (`native/src/rows.rs`) must hold no way to the
 ## engine: no engine object handle, class, Variant, property read, singleton, instance id, no path into another module of
 ## the crate and no `godot::` path but the maths and string value types named below. Checked line by line on the source;
 ## comments are skipped, block comments are refused outright so nothing hides in one.
 const KERNEL_FILE: String = "res://native/src/kernels.rs"
+const KERNEL_CHILD_FILES: Array[String] = ["res://native/src/kernels/contact.rs", "res://native/src/kernels/sweep.rs",
+		"res://native/src/kernels/ram.rs", "res://native/src/kernels/flight.rs", "res://native/src/kernels/pilot.rs",
+		"res://native/src/kernels/statics.rs", "res://native/src/kernels/rock_stream.rs"]
 const ROWS_FILE: String = "res://native/src/rows.rs"
 const KERNEL_USERS: Array[String] = ["res://native/src/contact_field.rs", "res://native/src/hit_sweep.rs",
 		"res://native/src/ram_phase.rs", "res://native/src/flight_step.rs", "res://native/src/pilot_kernels.rs",
@@ -783,6 +786,8 @@ static func _engine_free_violations(path: String, forbidden: Array[String], use_
 
 func test_the_kernels_hold_no_engine_type() -> void:
 	var violations: PackedStringArray = _engine_free_violations(KERNEL_FILE, KERNEL_FORBIDDEN, KERNEL_USE_ALLOWED)
+	for kernel_file: String in KERNEL_CHILD_FILES:
+		violations.append_array(_engine_free_violations(kernel_file, KERNEL_FORBIDDEN, KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(ROWS_FILE, ROWS_FORBIDDEN, ROWS_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(BOLT_KERNEL_FILE, KERNEL_FORBIDDEN, BOLT_KERNEL_USE_ALLOWED))
 	for user: String in BOLT_KERNEL_USERS:
