@@ -12,7 +12,6 @@ docs/roadmap.md 12525 tokens
 scripts/station_sheet_node.gd 606 lines
 src/hud/hud_layout.gd 671 lines
 src/hud/hud_painter.gd 700 lines
-src/perf/bench_layout.gd 611 lines
 src/perf/bench_runner.gd 918 lines
 src/perf/sim_core.gd 940 lines
 src/targeting/targeting_controller.gd 663 lines
