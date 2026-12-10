@@ -221,6 +221,7 @@ func test_a_restart_frees_the_camera_helpers_and_their_shot_sequencers() -> void
 		"the plumes' nozzle lights": weakref(first.thrusters._nozzle_lights),
 		"the tier's parking": weakref((first.world.get_node(NodePath(TierDirector.NODE_NAME)) as TierDirector)._parking),
 		"the hit sweep's rocks": weakref(first.services.hits._statics), "the ram sweep's rocks": weakref(first.rams._statics),
+		"the bench's ships": weakref(first.bench._ships),
 	}
 	docking = null
 	first = null
