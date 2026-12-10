@@ -1,8 +1,9 @@
 class_name EncounterPlacer
 extends RefCounted
-## Puts one ship of an encounter event into the world: which hull it takes from the pools, its name, brain and route, then either
-## straight into place (behind its raid's carrier when it jumps in) or out of the gate's vortex once that is open. The director owns the ships in play; this
-## reports each one through `on_placed` and the gate's waiting ships through `on_transit` (+1 queued, -1 arrived).
+## Puts one ship of an encounter event into the world: which hull it takes from the pools, its name, brain and route, then
+## either straight into place (behind its raid's carrier when it jumps in) or out of the gate's vortex once that is open.
+## The director owns the ships in play; this reports each one through `on_placed` and the gate's waiting ships through
+## `on_transit` (+1 queued, -1 arrived).
 
 ## Encounter civilians call out their position this far (a transponder), so a raid sent at one from 6-12 km finds it.
 const TRANSPONDER_M: float = ShipPool.CIVILIAN_BROADCAST_RANGE_M
