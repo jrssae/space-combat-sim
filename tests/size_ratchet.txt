@@ -11,4 +11,3 @@ docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12525 tokens
 scripts/station_sheet_node.gd 606 lines
 tools/procgen/tests/test_starfury_aurora.py 982 lines
-tools/refview/omega_measure.py 1566 lines
