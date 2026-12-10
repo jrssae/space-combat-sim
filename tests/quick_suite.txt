@@ -12,6 +12,8 @@ res://tests/unit/test_hardpoints.gd
 res://tests/integration/test_flight_batch.gd
 # Native core, parity, guards, threads
 res://tests/unit/test_sim_core.gd
+res://tests/unit/test_sim_core_rows.gd
+res://tests/unit/test_sim_core_parity.gd
 res://tests/unit/test_native_completeness.gd
 res://tests/unit/test_native_required.gd
 res://tests/unit/test_flight_step.gd
