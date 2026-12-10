@@ -82,7 +82,7 @@ func toggle_station() -> bool:
 	if not made.build():
 		made.free()
 		return false
-	made.main = main
+	made.services = main.services
 	dress_station(made)
 	var at: UniversePos = station_place if station_place != null else UniversePos.new(0.0, 0.0, 0.0, main.world.origin.system_id)
 	main.world.spawn(made, at, Basis.IDENTITY, main.world)

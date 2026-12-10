@@ -489,16 +489,16 @@ func _build_station_hosts(scenario: Dictionary) -> void:
 	autopilot_abort.main = self
 	add_child(autopilot_abort)
 	docking = DockingDirector.new()
-	docking.main = self
+	docking.services = services
 	add_child(docking)
 	ship_docks = ShipDocks.new()
 	ship_docks.main = self
 	add_child(ship_docks)
 	station_commands = StationCommands.new()
-	station_commands.main = self
+	station_commands.services = services
 	add_child(station_commands)
 	capital_orders = CapitalOrders.new()
-	capital_orders.main = self
+	capital_orders.services = services
 	capital_orders.rule.per_faction.assign(scenario.get("capital_orders", {}))
 	add_child(capital_orders)
 	if bool((scenario.get("station", {}) as Dictionary).get("reserve_traffic", false)):

@@ -106,7 +106,7 @@ var length_m: float = 0.0
 ## The drum's turn as last set, radians.
 var drum_angle: float = 0.0
 ## The scene that knows the player (FarPropHost sets it), for `station goto`; null in a bare test.
-var main: Main = null
+var services: GameServices = null
 ## Shapes and hit volumes per piece, for the console and tests.
 var frame_shapes: int = 0
 var drum_shapes: int = 0
@@ -707,15 +707,15 @@ func _goto(point_name: String) -> ConsoleResult:
 		for entry: Dictionary in hardpoints.tour_points:
 			names.append(String(entry["name"]))
 		return ConsoleResult.failure("station goto <%s>" % "|".join(names))
-	if main == null or not main.player_alive:
+	if services == null or not services.player_alive:
 		return ConsoleResult.failure("station goto: no player to move")
 	# A launch in progress still carries the player with the drum: end it first, then place the player once it lets go.
-	if main.launches != null and main.launches.locks_controls():
-		main.launches.skip()
+	if services.launches != null and services.launches.locks_controls():
+		services.launches.skip()
 		_goto_after_launch = point_name  # the last goto asked wins
-		if not main.launches.player_released.is_connected(_place_after_launch):
-			main.launches.player_released.connect(_place_after_launch)
-			main.player_died.connect(_forget_goto)
+		if not services.launches.player_released.is_connected(_place_after_launch):
+			services.launches.player_released.connect(_place_after_launch)
+			services.player_died.connect(_forget_goto)
 		return ConsoleResult.line("launch skipped; at tour point %s once the player is away" % point_name)
 	_place_at_tour_point(point_name)
 	return ConsoleResult.line("at tour point %s" % point_name)
@@ -731,27 +731,27 @@ func _place_after_launch() -> void:
 # A goto waiting on a launch is dropped once it is done, or when the player dies first, so no later launch carries it out.
 func _forget_goto() -> void:
 	_goto_after_launch = ""
-	if main.launches.player_released.is_connected(_place_after_launch):
-		main.launches.player_released.disconnect(_place_after_launch)
-	if main.player_died.is_connected(_forget_goto):
-		main.player_died.disconnect(_forget_goto)
+	if services.launches.player_released.is_connected(_place_after_launch):
+		services.launches.player_released.disconnect(_place_after_launch)
+	if services.player_died.is_connected(_forget_goto):
+		services.player_died.disconnect(_forget_goto)
 
 
 # Rests the player at the tour point against what is near it: on the drum, the drum's own motion there.
 func _place_at_tour_point(point_name: String) -> void:
 	var point: Dictionary = hardpoints.tour(point_name)
-	if point.is_empty() or main == null or not main.player_alive:
+	if point.is_empty() or services == null or not services.player_alive:
 		return
-	main.world.return_home()  # the frame back on the station's rail first (M7-T71)
+	services.world.return_home()  # the frame back on the station's rail first (M7-T71)
 	var body: String = String(point["body"])
 	var at: Vector3 = to_world(point["position"], body)
 	var look: Vector3 = to_world(point["look_at"], body)
 	var up: Vector3 = Vector3.UP if absf((look - at).normalized().dot(Vector3.UP)) < 0.98 else Vector3.BACK
-	main.ship.reset_to(Transform3D(Basis.looking_at((look - at).normalized(), up), at))
+	services.ship.reset_to(Transform3D(Basis.looking_at((look - at).normalized(), up), at))
 	var world: WorldFrame = WorldFrame.of(self)
 	var rest: Vector3 = world.rest_velocity() if world != null else Vector3.ZERO
 	if body == StationHardpoints.DRUM and spinning:
 		var radius: Vector3 = Vector3.BACK.cross(StationHardpoints.to_station(point["position"], body, drum_origin, drum_angle) - drum_origin)
 		rest += global_transform.basis * (radius * spin.rate_rad_s)
-	main.ship.linear_velocity = rest
-	main.ship.angular_velocity = Vector3.ZERO
+	services.ship.linear_velocity = rest
+	services.ship.angular_velocity = Vector3.ZERO

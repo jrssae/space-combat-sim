@@ -41,7 +41,7 @@ func loaded() -> bool:
 
 ## `pods cargo [n|off|view|bayview]` (and `bots cargo`, the same).
 func command(arg: String) -> ConsoleResult:
-	if station == null or station.main == null:
+	if station == null or station.services == null:
 		return ConsoleResult.failure("pods cargo: no station in play")
 	match arg:
 		"off":
@@ -79,7 +79,7 @@ func load_scene(n: int) -> ConsoleResult:
 
 ## Takes the Saturn out of the pool, at the hold point stern toward the bay, flown by `brain` (T10 brings its own). "" or why not.
 func place_freighter(brain: PilotBrain) -> String:
-	var main: Main = station.main
+	var main: GameServices = station.services
 	if main.ensure_pool(FREIGHTER_TYPE, 1) < 0 or main.ships.free_count(FREIGHTER_TYPE) < 1:
 		return "no %s is free in the ship pool" % FREIGHTER_TYPE
 	var pose: Transform3D = station.global_transform * plan.freighter_transform()
@@ -96,15 +96,15 @@ func unload() -> void:
 	for craft: CargoPodCraft in own_pods:
 		fleet.remove_pod(craft)
 	own_pods.clear()
-	if freighter != null and station != null and station.main != null:
-		station.main.ships.release(freighter)
+	if freighter != null and station != null and station.services != null:
+		station.services.ships.release(freighter)
 	freighter = null
 
 
 ## Puts the player toward the bay from the Saturn, to one side and above, looking at its blocks' end (the pods fly past in front of
 ## it), or with `down_the_lane` from just behind the Saturn looking along the lane at the bay.
 func view(down_the_lane: bool) -> ConsoleResult:
-	var main: Main = station.main
+	var main: GameServices = station.services
 	if not main.player_alive:
 		return ConsoleResult.failure("pods cargo view: no player to move")
 	if plan == null or not plan.valid:

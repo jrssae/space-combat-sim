@@ -62,7 +62,7 @@ const ROLL_AT_GATE_M: float = 15.0
 const SHOT_CLEAR_M: float = 12.0
 const SHOT_MAX_BLOCKED: float = 0.2
 
-var main: Main = null
+var services: GameServices = null
 var plan: DockingPlan = null
 var keep_out: DockKeepOut = null
 var repair: DockRepair = DockRepair.new()
@@ -156,9 +156,9 @@ func _ready() -> void:
 	shots.origin_to_local = _origin_to_local
 	shots.barred = _take_in_void
 	shots.camera_now = func() -> Variant:
-		var rig: CameraRig = main.camera_rig if main != null else null
+		var rig: CameraRig = services.camera_rig if services != null else null
 		# The free autopilot camera counts too (Q136); the pilot's camera in free flight is exempt.
-		return rig.view_before_cut(main.autopilot_look_point() != null) if rig != null else null
+		return rig.view_before_cut(services.autopilot_look_point() != null) if rig != null else null
 
 
 func _exit_tree() -> void:
@@ -166,9 +166,9 @@ func _exit_tree() -> void:
 
 
 func station() -> Station:
-	if main == null or main.far_props == null:
+	if services == null or services.far_props == null:
 		return null
-	var s: Station = main.far_props.station
+	var s: Station = services.far_props.station
 	return s if s != null and is_instance_valid(s) and s.hardpoints != null else null
 
 
@@ -196,7 +196,7 @@ func visits() -> Array[DockVisit]:
 	return out
 
 
-## The docking holds the player's controls (`Main.controls_locked`).
+## The docking holds the player's controls (`GameServices.controls_locked`).
 func locks_controls() -> bool:
 	return not _player_entry().is_empty()
 
@@ -236,19 +236,19 @@ func notice_text() -> String:
 
 ## Why the player cannot dock now, or "".
 func player_refusal() -> String:
-	if main == null or not main.player_alive:
+	if services == null or not services.player_alive:
 		return "the player's ship is lost"
 	if not _player_entry().is_empty():
 		return "docking is under way (%s)" % player_visit().state_name()
-	if main.launches != null and main.launches.locks_controls():
+	if services.launches != null and services.launches.locks_controls():
 		return "the player is launching"
-	if main.gates != null and main.gates.jump.is_active():
+	if services.gates != null and services.gates.jump.is_active():
 		return "a jump is under way"
 	var plan_problem: String = _ready_plan()
 	if not plan_problem.is_empty():
 		return plan_problem
-	var too_big: String = DockingBayFit.refusal(main.player_type())  # Q122: whatever fits may dock, a bigger hull may not
-	return too_big if not too_big.is_empty() else dock_refusal(main.combatant)
+	var too_big: String = DockingBayFit.refusal(services.player_type())  # Q122: whatever fits may dock, a bigger hull may not
+	return too_big if not too_big.is_empty() else dock_refusal(services.combatant)
 
 
 ## The dock `c` belongs to (M8-T06): the nav point that offers `dock` under the id `c.home` names, wherever it is; null with
@@ -283,7 +283,7 @@ func dock_refusal(c: Combatant) -> String:
 ## Whether the wing's DOCK order can be given (M8-T06; maintainer, 2026-11-18): a wingman of the player's wing has its home dock
 ## in range. Otherwise the comms menu leaves the entry out and the key does nothing.
 func order_available() -> bool:
-	var wing: Wing = main.wings.player_wing() if main != null and main.wings != null else null
+	var wing: Wing = services.wings.player_wing() if services != null and services.wings != null else null
 	if wing == null or not _ready_plan().is_empty():
 		return false
 	for member: Combatant in wing.members():
@@ -297,9 +297,9 @@ func start_player(why: StringName = DockVisit.WHY_HOLD) -> String:
 	var refused: String = player_refusal()
 	if not refused.is_empty():
 		return refused
-	var ship: Ship = main.ship
-	var visit := DockVisit.new(main.combatant.display_name, true, why)
-	var entry: Dictionary = _new_entry(visit, main.combatant)
+	var ship: Ship = services.ship
+	var visit := DockVisit.new(services.combatant.display_name, true, why)
+	var entry: Dictionary = _new_entry(visit, services.combatant)
 	entry["assist"] = ship.assist_on
 	ship.assist_on = true
 	_capability = ShipCapability.from_spec(ship.spec, ship.get_layout())
@@ -314,20 +314,20 @@ func start_player(why: StringName = DockVisit.WHY_HOLD) -> String:
 ## Free flight's start in a hull that launches from the docking bay (M10-T100, Q122): the ship begins inside, in the void, and
 ## flies out of the bay as one that docked would. Returns "" or why not.
 func launch_player_from_bay() -> String:
-	if main == null or not main.player_alive:
+	if services == null or not services.player_alive:
 		return "no player to launch"
 	if not _player_entry().is_empty():
 		return "docking is under way (%s)" % player_visit().state_name()
-	if main.launches != null and main.launches.locks_controls():
+	if services.launches != null and services.launches.locks_controls():
 		return "the player is launching"
 	var problem: String = _ready_plan()
 	if not problem.is_empty():
 		return problem
-	if DockingBayFit.launch_of(main.player_type()) != DockingBayFit.Launch.DOCKING_BAY:
-		return "the %s does not launch from the docking bay (%s)" % [main.player_type(), DockingBayFit.launch_name(main.player_type())]
-	var ship: Ship = main.ship
-	var visit := DockVisit.new(main.combatant.display_name, true, DockVisit.WHY_START)
-	var entry: Dictionary = _new_entry(visit, main.combatant)
+	if DockingBayFit.launch_of(services.player_type()) != DockingBayFit.Launch.DOCKING_BAY:
+		return "the %s does not launch from the docking bay (%s)" % [services.player_type(), DockingBayFit.launch_name(services.player_type())]
+	var ship: Ship = services.ship
+	var visit := DockVisit.new(services.combatant.display_name, true, DockVisit.WHY_START)
+	var entry: Dictionary = _new_entry(visit, services.combatant)
 	entry["assist"] = ship.assist_on
 	ship.assist_on = true
 	_capability = ShipCapability.from_spec(ship.spec, ship.get_layout())
@@ -346,17 +346,17 @@ func launch_player_from_bay() -> String:
 ## Free flight's start in a hull too big for the docking bay (M10-T100, Q122): off the docking sphere, beside the lane and above
 ## it, nose on the mouth, at rest (`DockingBayLaunch.outside_pose`). Returns "" or why not.
 func place_player_outside() -> String:
-	if main == null or not main.player_alive:
+	if services == null or not services.player_alive:
 		return "no player to place"
 	var problem: String = _ready_plan()
 	if not problem.is_empty():
 		return problem
 	var s: Station = station()
 	var pose: Transform3D = s.global_transform * outside_pose()
-	main.ship.reset_to(main.world.global_transform.affine_inverse() * pose)
-	main.ship.linear_velocity = main.world.anchored_velocity()
-	main.ship.reset_physics_interpolation()
-	main.camera_rig.snap_chase()
+	services.ship.reset_to(services.world.global_transform.affine_inverse() * pose)
+	services.ship.linear_velocity = services.world.anchored_velocity()
+	services.ship.reset_physics_interpolation()
+	services.camera_rig.snap_chase()
 	return ""
 
 
@@ -387,7 +387,7 @@ func start_wingman(member: Combatant, why: StringName = DockVisit.WHY_ORDER) -> 
 	# A flight's lead hands the flight to its first wingman and docks as one of its wingmen, so the flight flies on.
 	var led: Wing = _wing_led_by(member)
 	if led != null and not led.members().is_empty():
-		main.wings.hand_lead(led)
+		services.wings.hand_lead(led)
 	var visit := DockVisit.new(member.display_name, false, why)
 	var entry: Dictionary = _new_entry(visit, member)
 	entry["brain"] = member.driver.brain
@@ -411,7 +411,7 @@ func start_wingman(member: Combatant, why: StringName = DockVisit.WHY_ORDER) -> 
 
 ## The wing order (key 6, the comms menu's DOCK): every damaged wingman of the player's wing docks. Returns `{ok, line}`.
 func order_wing() -> Dictionary:
-	var wing: Wing = main.wings.player_wing() if main != null and main.wings != null else null
+	var wing: Wing = services.wings.player_wing() if services != null and services.wings != null else null
 	if wing == null or wing.members().is_empty():
 		return _answer(false, "%s: NO WINGMEN" % (wing.name if wing != null else Wing.DEFAULT_NAME))
 	var speaker: String = wing.speaker()
@@ -433,10 +433,10 @@ func order_wing() -> Dictionary:
 ## Control's recall (M8-T34): every fighter whose home is this station, AI wings and the player's wingmen alike, flies home and
 ## docks, and stays inside (back to its pool) so the wings launch whole again. Returns how many were sent or turned for home.
 func recall_all() -> int:
-	if main == null or main.wings == null or not _ready_plan().is_empty():
+	if services == null or services.wings == null or not _ready_plan().is_empty():
 		return 0
 	var n: int = 0
-	for wing: Wing in main.wings.wings.duplicate():
+	for wing: Wing in services.wings.wings.duplicate():
 		var ships: Array[Combatant] = wing.members()
 		if wing.leader != null and not wing.leader.is_player:
 			ships.append(wing.leader)
@@ -532,9 +532,9 @@ func step_player(_delta: float) -> FlightCommand:
 		return _fly_out(entry, s)
 	if visit.state != DockVisit.State.APPROACH and visit.state != DockVisit.State.LANE and visit.state != DockVisit.State.INSIDE:
 		return FlightCommand.new()
-	var ship: Ship = main.ship
+	var ship: Ship = services.ship
 	var xform: Transform3D = s.global_transform
-	var velocity: Vector3 = ship.linear_velocity - main.world.anchored_velocity()
+	var velocity: Vector3 = ship.linear_velocity - services.world.anchored_velocity()
 	var local: Vector3 = xform.affine_inverse() * ship.global_position
 	if visit.state == DockVisit.State.APPROACH:
 		var target: Vector3 = keep_out.next_target(local)
@@ -630,16 +630,16 @@ func _wire(s: Station) -> void:
 	if interaction != null:
 		interaction.action = func() -> String: return start_player(DockVisit.WHY_HOLD)
 		# A hull too big for the bay is never offered the dock: an expected case, not an error, so no refusal on the HUD (Q124).
-		interaction.offered = func() -> bool: return _player_entry().is_empty() and home_dock(main.combatant) == s.docking_bay \
-				and DockingBayFit.fits(main.player_type())
+		interaction.offered = func() -> bool: return _player_entry().is_empty() and home_dock(services.combatant) == s.docking_bay \
+				and DockingBayFit.fits(services.player_type())
 
 
 func _step_player_visit(entry: Dictionary, s: Station, delta: float) -> void:
 	var visit: DockVisit = entry["visit"]
-	if not main.player_alive:
+	if not services.player_alive:
 		_end(entry, "the player's ship is lost")
 		return
-	var ship: Ship = main.ship
+	var ship: Ship = services.ship
 	var local: Vector3 = s.global_transform.affine_inverse() * ship.global_position
 	match visit.state:
 		DockVisit.State.APPROACH:
@@ -675,7 +675,7 @@ func _step_player_visit(entry: Dictionary, s: Station, delta: float) -> void:
 		DockVisit.State.LAUNCHING:
 			if shots.is_running():
 				shots.stop()  # the launch's own shots take the camera
-			if main.launches == null or main.launches.player_launch().is_empty():
+			if services.launches == null or services.launches.player_launch().is_empty():
 				_finish(entry)
 		DockVisit.State.UNDOCK:
 			_step_undock(entry, s, local)
@@ -690,7 +690,7 @@ func _watch_roll(entry: Dictionary, s: Station, along: float, delta: float) -> v
 	if bool(entry.get("rolled", false)) or along < -ROLL_GATE_M - 80.0:
 		return
 	shots.to_stage(&"roll", _play_shot)
-	var ship: Ship = main.ship
+	var ship: Ship = services.ship
 	var turning: bool = DockAutopilot.rolls_with(ship.angular_velocity, ship.global_basis, _spin_world(s), _player_ups(s))
 	entry["roll_s"] = float(entry.get("roll_s", 0.0)) + delta if turning else 0.0
 	if along >= -ROLL_GATE_M - ROLL_AT_GATE_M:
@@ -715,7 +715,7 @@ func _square_ups(s: Station) -> Array[Vector3]:
 # The square ups the player's hull may lie at: only the drum's top or bottom for a hull that fits the mouth only level (Q122).
 func _player_ups(s: Station) -> Array[Vector3]:
 	var ups: Array[Vector3] = _square_ups(s)
-	return [ups[0], ups[2]] as Array[Vector3] if DockingBayFit.level_only(main.player_type()) else ups
+	return [ups[0], ups[2]] as Array[Vector3] if DockingBayFit.level_only(services.player_type()) else ups
 
 
 # A fighter on the lane: sheltered once in the void, the inner doors asked ahead of it and let go behind it, docked when they
@@ -778,7 +778,7 @@ func _stow(entry: Dictionary) -> void:
 	_drop(entry)
 	stowed_count += 1
 	if is_instance_valid(c):
-		main.ships.release(c)
+		services.ships.release(c)
 
 
 # Hidden, touching nothing, unavailable to everyone outside: the state of a ship inside the station.
@@ -817,7 +817,7 @@ func _hold(ship: Ship, s: Station) -> void:
 	if s == null or plan == null:
 		return
 	ship.global_transform = Transform3D(s.global_basis.orthonormalized(), s.global_transform * plan.airlock)
-	ship.linear_velocity = main.world.anchored_velocity()
+	ship.linear_velocity = services.world.anchored_velocity()
 	ship.angular_velocity = Vector3.ZERO
 
 
@@ -859,7 +859,7 @@ func _restore(c: Combatant) -> void:
 # Hands the ship to a Cobra bay's launch: the arm the data names, or the next one that is not launching. False when none
 # takes it now.
 func _relaunch(entry: Dictionary) -> bool:
-	var launches: LaunchDirector = main.launches
+	var launches: LaunchDirector = services.launches
 	if launches == null or launches.station() == null:
 		return false
 	var c: Combatant = entry["combatant"]
@@ -899,7 +899,7 @@ func _put_outside(entry: Dictionary, s: Station) -> void:
 
 # The player's hull leaves by the docking bay rather than a Cobra bay: it is no Starfury or Thunderbolt and it fits.
 func _leaves_by_bay(entry: Dictionary) -> bool:
-	return (entry["visit"] as DockVisit).is_player and DockingBayFit.launch_of(main.player_type()) == DockingBayFit.Launch.DOCKING_BAY
+	return (entry["visit"] as DockVisit).is_player and DockingBayFit.launch_of(services.player_type()) == DockingBayFit.Launch.DOCKING_BAY
 
 
 # The player waits inside to fly out of the bay: the traffic starts nothing in it meanwhile.
@@ -923,7 +923,7 @@ func _undock_player(entry: Dictionary) -> bool:
 				entry["reach"], up)
 	_bring_back(entry)
 	c.ship.global_transform = at
-	c.ship.linear_velocity = main.world.anchored_velocity()
+	c.ship.linear_velocity = services.world.anchored_velocity()
 	c.ship.angular_velocity = _spin_world(s)
 	c.ship.inside_station = true
 	c.ship.reset_physics_interpolation()
@@ -937,7 +937,7 @@ func _undock_player(entry: Dictionary) -> bool:
 # The autopilot out of the bay: held still until the doors stand open, then out along the lane (they shut behind it), turning
 # with the drum while any of the hull is in the mouth.
 func _fly_out(entry: Dictionary, s: Station) -> FlightCommand:
-	var ship: Ship = main.ship
+	var ship: Ship = services.ship
 	var xform: Transform3D = s.global_transform
 	var axis: Vector3 = _axis()
 	var along: float = (xform.affine_inverse() * ship.global_position - plan.mouth).dot(axis)
@@ -947,7 +947,7 @@ func _fly_out(entry: Dictionary, s: Station) -> FlightCommand:
 	var roll: float = 0.0
 	if DockingBayLaunch.in_mouth(along, reach.y):
 		roll = DockAutopilot.roll_with(ship.global_basis, _spin_world(s), _player_ups(s), _capability.rate_max_rad)
-	var velocity: Vector3 = ship.linear_velocity - main.world.anchored_velocity()
+	var velocity: Vector3 = ship.linear_velocity - services.world.anchored_velocity()
 	return DockAutopilot.lane(ship.global_position, velocity, ship.global_basis, xform * plan.mouth, -(xform.basis * axis), speed,
 			_capability, roll)
 
@@ -1012,7 +1012,7 @@ func _undock_done(entry: Dictionary, jump: bool) -> void:
 		var out: Vector3 = -(xform.basis * _axis()).normalized()
 		var up: Vector3 = s.drum_body.global_basis.y if s.drum_body != null else s.global_basis.y
 		c.ship.global_transform = Transform3D(Basis.looking_at(out, up), xform * (plan.mouth - _axis() * DockingBayLaunch.RELEASE_OUT_M))
-		c.ship.linear_velocity = main.world.anchored_velocity() + out * lane_mps
+		c.ship.linear_velocity = services.world.anchored_velocity() + out * lane_mps
 		c.ship.angular_velocity = Vector3.ZERO
 		c.ship.reset_physics_interpolation()
 		c.ship.inside_station = false
@@ -1050,7 +1050,7 @@ func _let_out(entry: Dictionary, s: Station) -> void:
 	var far: Vector3 = plan.dock_in[0]["at"]
 	var out: Vector3 = -_axis()
 	c.ship.global_transform = Transform3D(Basis.looking_at(s.global_basis * out, s.global_basis.y), s.global_transform * far)
-	c.ship.linear_velocity = main.world.anchored_velocity()
+	c.ship.linear_velocity = services.world.anchored_velocity()
 	c.ship.angular_velocity = Vector3.ZERO
 	c.ship.reset_physics_interpolation()
 
@@ -1097,7 +1097,7 @@ func _end(entry: Dictionary, reason: String) -> void:
 	var c: Combatant = entry["combatant"]
 	if is_instance_valid(c) and is_instance_valid(c.ship):
 		_bring_back(entry)
-		if not visit.is_player or main.player_alive:
+		if not visit.is_player or services.player_alive:
 			c.ship.inside_station = false
 	_drop(entry)
 
@@ -1111,11 +1111,11 @@ func _drop(entry: Dictionary) -> void:
 	if visit.is_player:
 		if entry.get("fold") != null and is_instance_valid(entry["fold"]):
 			(entry["fold"] as WingFoldNode).set_folded(false)
-		if main.player_alive and is_instance_valid(main.ship):
-			main.ship.assist_on = bool(entry.get("assist", true))
+		if services.player_alive and is_instance_valid(services.ship):
+			services.ship.assist_on = bool(entry.get("assist", true))
 		stop_shots()
 		_key_light.detach()
-		main.adapter.resync_edges(main.input_source)
+		services.adapter.resync_edges(services.input_source)
 		_call_wing_back()
 		return
 	if not is_instance_valid(c) or not is_instance_valid(c.ship):
@@ -1163,20 +1163,20 @@ func _step_wingman(entry: Dictionary, s: Station, delta: float) -> void:
 				wait.pace = Route.PACE_NONE
 				wait.lane = true
 				wait.cruise_mps = wingman_cruise_mps
-				wait.add_lane(main.world.to_universe(s.global_transform * _entry_point(int(entry["queue"]))), 1.0)
+				wait.add_lane(services.world.to_universe(s.global_transform * _entry_point(int(entry["queue"]))), 1.0)
 				BehaviourFollowPath.attach(entry["docker"] as AiPilot, wait)
 				entry["stage"] = &"entry"
 		&"entry":
 			if done and not _bay_taken(entry) and not _player_goes_first():
 				BehaviourFollowPath.attach(entry["docker"] as AiPilot, DockingPlan.route_of(plan.dock_in, s.global_transform,
-						main.world, DockingPlan.DOCK_CRUISE_MPS, "DOCKING"))
+						services.world, DockingPlan.DOCK_CRUISE_MPS, "DOCKING"))
 				entry["stage"] = &"lane"
 				visit.enter(DockVisit.State.LANE)
 		&"lane":
 			if not bool(entry.get("inner", false)) and path != null and path.index > DockingPlan.DOCK_INNER_FROM:
 				entry["inner"] = true
 				BehaviourFollowPath.attach(entry["docker"] as AiPilot, DockingPlan.route_of(
-						plan.dock_in.slice(DockingPlan.DOCK_INNER_FROM + 1), s.global_transform, main.world,
+						plan.dock_in.slice(DockingPlan.DOCK_INNER_FROM + 1), s.global_transform, services.world,
 						DockingPlan.DOCK_INNER_MPS, "DOCKING"))
 			_fly_in(entry, s, local)
 			if s.airlock == null and done and visit.state == DockVisit.State.LANE:
@@ -1188,8 +1188,8 @@ func _step_wingman(entry: Dictionary, s: Station, delta: float) -> void:
 
 # The player's wing when the player leads it, or null.
 func _own_wing() -> Wing:
-	var wing: Wing = main.wings.player_wing() if main != null and main.wings != null else null
-	return wing if wing != null and wing.leader == main.combatant else null
+	var wing: Wing = services.wings.player_wing() if services != null and services.wings != null else null
+	return wing if wing != null and wing.leader == services.combatant else null
 
 
 # The autopilot has the player's ship: its wingmen break off. They stop following it toward the bay and fly on their last
@@ -1199,7 +1199,7 @@ func _break_wing_off() -> void:
 	if wing == null:
 		return
 	wing.leader_away = true
-	main.wings.refresh(wing)
+	services.wings.refresh(wing)
 	_keep_wing_clear(station())
 
 
@@ -1221,7 +1221,7 @@ func _keep_wing_clear(s: Station) -> void:
 		route.pace = Route.PACE_NONE
 		route.cruise_mps = stand_cruise_mps
 		route.yield_to_attack = not wing.holds_fire()
-		route.add(main.world.to_universe(s.global_transform * _stand_off_point(s, member, wing.slot_of(member))), &"", 1.0e9)
+		route.add(services.world.to_universe(s.global_transform * _stand_off_point(s, member, wing.slot_of(member))), &"", 1.0e9)
 		BehaviourFollowPath.attach(pilot, route)
 		_stand_offs[key] = route
 
@@ -1251,16 +1251,16 @@ func _call_wing_back() -> void:
 			pilot.context.route = null
 	_stand_offs.clear()
 	if wing != null:
-		main.wings.refresh(wing)
+		services.wings.refresh(wing)
 
 
 # A wingman of the player's wing below the hull threshold docks by itself and says so.
 func _watch_wing() -> void:
-	if not wingman_auto or main.wings == null or plan == null and not _ready_plan().is_empty():
+	if not wingman_auto or services.wings == null or plan == null and not _ready_plan().is_empty():
 		return
 	# The player's wingmen and every AI flight alike (maintainer, 2026-11-18): whoever has its home dock in range.
-	var own: Wing = main.wings.player_wing()
-	for wing: Wing in main.wings.wings.duplicate():
+	var own: Wing = services.wings.player_wing()
+	for wing: Wing in services.wings.wings.duplicate():
 		var ships: Array[Combatant] = wing.members()
 		if wing.leader != null and not wing.leader.is_player:
 			ships.append(wing.leader)
@@ -1276,14 +1276,14 @@ func _watch_wing() -> void:
 
 # Control offers the bay once to a player whose hull has fallen below the offer's threshold (D79 beat 13).
 func _watch_offer() -> void:
-	if main == null or not main.player_alive or main.combatant == null or not _ready_plan().is_empty():
+	if services == null or not services.player_alive or services.combatant == null or not _ready_plan().is_empty():
 		return  # no bay to offer (a station with no power takes nobody in)
-	var hull: float = main.combatant.damageable.hull.fraction()
+	var hull: float = services.combatant.damageable.hull.fraction()
 	if hull >= offer_hull_below:
 		_offer_armed = true
 		return
-	if not _offer_armed or not _player_entry().is_empty() or not dock_refusal(main.combatant).is_empty() \
-			or not DockingBayFit.fits(main.player_type()):
+	if not _offer_armed or not _player_entry().is_empty() or not dock_refusal(services.combatant).is_empty() \
+			or not DockingBayFit.fits(services.player_type()):
 		return
 	_offer_armed = false
 	dock_offered.emit()
@@ -1348,7 +1348,7 @@ func _in_corridor(ship: Ship, s: Station, local: Vector3) -> bool:
 	var along: float = (local - plan.mouth).dot(axis)
 	if along > -30.0 or along < -(join_out_m + 300.0) or DockAutopilot.off_axis_m(local, plan.mouth, axis) > corridor_m:
 		return false
-	var velocity: Vector3 = s.global_basis.inverse() * (ship.linear_velocity - main.world.anchored_velocity())
+	var velocity: Vector3 = s.global_basis.inverse() * (ship.linear_velocity - services.world.anchored_velocity())
 	var across: Vector3 = velocity - axis * velocity.dot(axis)
 	return velocity.length() <= join_max_mps and across.length() <= 0.3 * join_max_mps
 
@@ -1364,7 +1364,7 @@ func _player_goes_first() -> bool:
 
 # Whether someone else has the tunnel: a civilian too far in to be asked aside or one coming out, or another fighter.
 func _bay_taken(entry: Dictionary) -> bool:
-	if main.traffic != null and main.traffic.bay_busy():
+	if services.traffic != null and services.traffic.bay_busy():
 		return true
 	for other: Dictionary in _entries:
 		if is_same(other, entry):
@@ -1381,9 +1381,9 @@ func _let_doors_go(entry: Dictionary, s: Station) -> void:
 
 
 func _wing_of(c: Combatant) -> Wing:
-	if main.wings == null:
+	if services.wings == null:
 		return null
-	for wing: Wing in main.wings.wings:
+	for wing: Wing in services.wings.wings:
 		if wing.slot_of(c) > 0:
 			return wing
 	return null
@@ -1391,9 +1391,9 @@ func _wing_of(c: Combatant) -> Wing:
 
 # The wing `c` leads, or null.
 func _wing_led_by(c: Combatant) -> Wing:
-	if main.wings == null:
+	if services.wings == null:
 		return null
-	for wing: Wing in main.wings.wings:
+	for wing: Wing in services.wings.wings:
 		if wing.leader == c:
 			return wing
 	return null
@@ -1426,14 +1426,14 @@ func _transit_route(entry: Dictionary) -> Route:
 	route.name = "TO THE DOCKING BAY"
 	route.pace = Route.PACE_NONE
 	route.cruise_mps = wingman_cruise_mps
-	route.add(main.world.to_universe(station().global_transform * _entry_point(int(entry["queue"]))))
+	route.add(services.world.to_universe(station().global_transform * _entry_point(int(entry["queue"]))))
 	return route
 
 
 # The first leg of a wingman that leaves a formation at speed: on along its course and out to the side away from its leader,
 # at the speed it has. Null for a slow ship, which turns for the bay where it is.
 func _peel_route(member: Combatant) -> Route:
-	var velocity: Vector3 = member.ship.linear_velocity - main.world.anchored_velocity()
+	var velocity: Vector3 = member.ship.linear_velocity - services.world.anchored_velocity()
 	var speed: float = velocity.length()
 	if speed <= peel_above_mps:
 		return null
@@ -1450,7 +1450,7 @@ func _peel_route(member: Combatant) -> Route:
 	route.name = "LEAVING THE FORMATION"
 	route.pace = Route.PACE_NONE
 	route.cruise_mps = maxf(speed, wingman_cruise_mps)
-	route.add(main.world.to_universe(member.ship.global_position + along * speed * peel_ahead_s + out * peel_out_m))
+	route.add(services.world.to_universe(member.ship.global_position + along * speed * peel_ahead_s + out * peel_out_m))
 	return route
 
 
@@ -1471,44 +1471,44 @@ func _answer(ok: bool, line: String) -> Dictionary:
 ## Ends the player's docking shots now, the ones still to come included: the one call an abort makes (M8-T32).
 func stop_shots() -> void:
 	shots.stop(func() -> void:
-		if _my_shot != null and main.camera_rig.playing_shot() == _my_shot:
-			main.camera_rig.stop_shot()
-			main.camera_rig.snap_chase()
+		if _my_shot != null and services.camera_rig.playing_shot() == _my_shot:
+			services.camera_rig.stop_shot()
+			services.camera_rig.snap_chase()
 		_my_shot = null)
 
 
 func _play_shot(shot: CinematicShot) -> void:
-	if main == null or main.camera_rig == null:
+	if services == null or services.camera_rig == null:
 		return
 	_my_shot = shot
-	main.camera_rig.play_shot(shot, _actor_pose, _origin_to_local)
+	services.camera_rig.play_shot(shot, _actor_pose, _origin_to_local)
 
 
 # The shared key light on the player's ship while its docking shots play and it is in sight (M8-T29's `CinematicKeyLight`).
 func _light_player() -> void:
-	var lit: bool = shots.is_running() and main.ship != null and main.ship.visible and main.camera_rig.is_playing_shot()
+	var lit: bool = shots.is_running() and services.ship != null and services.ship.visible and services.camera_rig.is_playing_shot()
 	if not lit:
 		_key_light.detach()
 		return
-	var to_sun: Vector3 = main.space_environment.key_star.global_basis.z if main.space_environment != null else Vector3.ZERO
-	_key_light.attach(main.ship, to_sun)
+	var to_sun: Vector3 = services.space_environment.key_star.global_basis.z if services.space_environment != null else Vector3.ZERO
+	_key_light.attach(services.ship, to_sun)
 
 
 # Whether a docking take keeps its camera off the station's hull and in sight of the ship over its length, the ship flying on
 # as it flies now.
 func _take_clear(stage: StringName, id: String) -> bool:
 	var made: Dictionary = CinematicShot.from_dict(&"check", {"keys": shots.pool.keys(stage, id)})
-	if not bool(made["ok"]) or main == null or main.ship == null:
+	if not bool(made["ok"]) or services == null or services.ship == null:
 		return false
 	var shot: CinematicShot = made["shot"]
-	var ship: Ship = main.ship
+	var ship: Ship = services.ship
 	# A take framed on the bay waits until the Fury is near enough to be in it (`near_m`).
 	var bay: Variant = _actor_pose("bay")
 	var near: float = shots.pool.number(stage, id, "near_m", INF)
 	if bay != null and ship.global_position.distance_to((bay as Transform3D).origin) > near:
 		return false
-	var space: PhysicsDirectSpaceState3D = main.world.get_world_3d().direct_space_state
-	var velocity: Vector3 = ship.linear_velocity - main.world.anchored_velocity()
+	var space: PhysicsDirectSpaceState3D = services.world.get_world_3d().direct_space_state
+	var velocity: Vector3 = ship.linear_velocity - services.world.anchored_velocity()
 	var blocked: int = 0
 	var looked: int = 0
 	var t: float = 0.0
@@ -1533,11 +1533,11 @@ func _take_clear(stage: StringName, id: String) -> bool:
 # allowed (maintainer, 2026-12-03).
 func _take_in_void(stage: StringName, id: String) -> bool:
 	var made: Dictionary = CinematicShot.from_dict(&"check", {"keys": shots.pool.keys(stage, id)})
-	if not bool(made["ok"]) or main == null or main.ship == null or station() == null:
+	if not bool(made["ok"]) or services == null or services.ship == null or station() == null:
 		return false
-	var ship: Ship = main.ship
+	var ship: Ship = services.ship
 	return BayVoid.take_enters(made["shot"], shots.pool.max_s(stage, id), ship.global_transform,
-			ship.linear_velocity - main.world.anchored_velocity(), _actor_pose, _in_void, _origin_to_local)
+			ship.linear_velocity - services.world.anchored_velocity(), _actor_pose, _in_void, _origin_to_local)
 
 
 # Whether a World point lies in the station's inner void.
@@ -1561,10 +1561,10 @@ static func _solid_near(space: PhysicsDirectSpaceState3D, at: Vector3, ship: Shi
 # (the mouth turning with the drum, M8-T31).
 func _actor_pose(actor: String) -> Variant:
 	if actor == "player":
-		if main.ship == null:
+		if services.ship == null:
 			return null
-		if main.ship.visible or _player_pose == null:
-			_player_pose = main.ship.get_global_transform_interpolated()
+		if services.ship.visible or _player_pose == null:
+			_player_pose = services.ship.get_global_transform_interpolated()
 		return _player_pose
 	var s: Station = station()
 	if actor == "bay" and s != null and plan != null:
@@ -1576,7 +1576,7 @@ func _actor_pose(actor: String) -> Variant:
 
 
 func _origin_to_local(offset: PackedFloat64Array) -> Vector3:
-	return main.world.universe_to_local(UniversePos.new(offset[0], offset[1], offset[2], main.world.origin.system_id))
+	return services.world.universe_to_local(UniversePos.new(offset[0], offset[1], offset[2], services.world.origin.system_id))
 
 
 # --- data --------------------------------------------------------------------------------------------------------------
@@ -1661,13 +1661,13 @@ func _register_console() -> void:
 		&"homes": {"get": _homes_text, "doc": "The player's and each wingman's home dock, and why it cannot dock now if it cannot"},
 		&"hull_threshold": {"get": func() -> float: return wingman_hull_below,
 				"doc": "A wingman below this hull share docks by itself (data/station/docking.json)"},
-		&"bay": {"get": func() -> String: return "taken" if holds_bay() or (main != null and main.traffic != null \
-				and main.traffic.bay_busy()) else "free", "doc": "Whether a ship has the tunnel (a fighter or the station's traffic)"},
+		&"bay": {"get": func() -> String: return "taken" if holds_bay() or (services != null and services.traffic != null \
+				and services.traffic.bay_busy()) else "free", "doc": "Whether a ship has the tunnel (a fighter or the station's traffic)"},
 		&"last": {"get": func() -> String: return last_visit.describe() + (": " + last_visit.cancel_reason \
 				if not last_visit.cancel_reason.is_empty() else "") if last_visit != null else "none",
 				"doc": "The latest visit that ended, and why if it was called off"},
 		&"notice": {"get": func() -> String: return last_notice, "doc": "The latest docking line on the HUD"},
-		&"launch_by_hull": {"get": func() -> String: return DockingBayFit.launch_name(main.player_type()) if main != null else "none",
+		&"launch_by_hull": {"get": func() -> String: return DockingBayFit.launch_name(services.player_type()) if services != null else "none",
 				"doc": "How the player's hull launches (M10-T100, Q122): cobra_bay, docking_bay, or outside (too big for the bay)"},
 	}), self)
 	var rest := ConsoleArg.string_optional(&"name", "")
@@ -1695,11 +1695,11 @@ func _cmd_dock(args: Dictionary) -> ConsoleResult:
 			var stopped: String = cancel(who, "cancelled from the console")
 			return ConsoleResult.failure("dock: %s" % stopped) if not stopped.is_empty() else ConsoleResult.line("docking cancelled")
 		&"launch":
-			var placed: String = main.start_with_hull_launch()
+			var placed: String = services.start_with_hull_launch()
 			return ConsoleResult.failure("dock launch: %s" % placed) if not placed.is_empty() \
-					else ConsoleResult.line("launching by hull: %s" % DockingBayFit.launch_name(main.player_type()))
+					else ConsoleResult.line("launching by hull: %s" % DockingBayFit.launch_name(services.player_type()))
 		&"fit":
-			var type := StringName(who) if not who.is_empty() else main.player_type()
+			var type := StringName(who) if not who.is_empty() else services.player_type()
 			if not ShipCatalog.has_type(type):
 				return ConsoleResult.failure("dock fit: no ship type '%s'" % type)
 			return ConsoleResult.line("%s: %s, launches %s" % [type, "fits the docking bay" if DockingBayFit.fits(type)
@@ -1714,8 +1714,8 @@ func _cmd_dock(args: Dictionary) -> ConsoleResult:
 
 func _homes_text() -> String:
 	var parts := PackedStringArray()
-	var ships: Array[Combatant] = [main.combatant] if main != null and main.combatant != null else ([] as Array[Combatant])
-	var wing: Wing = main.wings.player_wing() if main != null and main.wings != null else null
+	var ships: Array[Combatant] = [services.combatant] if services != null and services.combatant != null else ([] as Array[Combatant])
+	var wing: Wing = services.wings.player_wing() if services != null and services.wings != null else null
 	if wing != null:
 		ships.append_array(wing.members())
 	for c: Combatant in ships:
@@ -1725,9 +1725,9 @@ func _homes_text() -> String:
 
 
 func _wingman_named(ship_name: String) -> Combatant:
-	if main == null or main.wings == null:
+	if services == null or services.wings == null:
 		return null
-	for wing: Wing in main.wings.wings:
+	for wing: Wing in services.wings.wings:
 		for member: Combatant in wing.members():
 			if member.display_name.to_lower() == ship_name.to_lower():
 				return member

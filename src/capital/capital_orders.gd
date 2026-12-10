@@ -78,18 +78,18 @@ func _physics_process(delta: float) -> void:
 
 ## Whether `cap` shows the player its orders (Q100), judged by the faction the player sees: a disguised renegade passes (Q101).
 func takes_orders(cap: CapitalShip) -> bool:
-	if cap == null or cap.civilian or main == null or main.combatant == null:
+	if cap == null or cap.civilian or services == null or services.combatant == null:
 		return false  # a civilian liner has no captain to command (Q122)
-	return rule.takes_orders(main.combatant.faction, cap.targetable.faction_seen_by(main.combatant.faction), _mission_word())
+	return rule.takes_orders(services.combatant.faction, cap.targetable.faction_seen_by(services.combatant.faction), _mission_word())
 
 
 ## Whether `cap` carries the player's orders out, by its true faction: a disguised renegade only says it will (Q101).
 func complies(cap: CapitalShip) -> bool:
-	return cap != null and main.combatant != null and rule.takes_orders(main.combatant.faction, cap.faction, _mission_word())
+	return cap != null and services.combatant != null and rule.takes_orders(services.combatant.faction, cap.faction, _mission_word())
 
 
 func _mission_word() -> Dictionary:
-	return main.mission.api.capital_orders if main.mission != null and main.mission.api != null else {}
+	return services.mission.api.capital_orders if services.mission != null and services.mission.api != null else {}
 
 
 ## The capital whose marker is `target_id` when it is in play under a brain and takes the player's orders; else null.
@@ -100,15 +100,15 @@ func capital_of(target_id: int) -> CapitalShip:
 	var cap := marker.get_parent() as CapitalShip if marker != null else null
 	if cap == null or not cap.is_inside_tree() or cap.is_queued_for_deletion():
 		return null
-	var brains: CapitalBrains = CapitalBrains.of(main.world)
+	var brains: CapitalBrains = CapitalBrains.of(services.world)
 	return cap if brains != null and brains.ships().has(cap) and takes_orders(cap) else null
 
 
 ## The selected target when it is a capital that takes the player's orders, else null.
 func capital() -> CapitalShip:
-	if main == null or main.ship == null or not main.ship.targeting.system.has_selection():
+	if services == null or services.ship == null or not services.ship.targeting.system.has_selection():
 		return null
-	return capital_of(main.ship.targeting.selected_id())
+	return capital_of(services.ship.targeting.selected_id())
 
 
 ## Whether the comms menu shows a capital's orders now.
@@ -139,7 +139,7 @@ func target_label() -> String:
 	var t: Dictionary = _player_target()
 	if t.is_empty():
 		return "nearest hostile"
-	var kind: String = str(CapitalSubsystems.GROUP_LABELS.get(main.ship.targeting.subsystem_key, "")) if int(t["part"]) > 0 else ""
+	var kind: String = str(CapitalSubsystems.GROUP_LABELS.get(services.ship.targeting.subsystem_key, "")) if int(t["part"]) > 0 else ""
 	return (t["marker"] as Targetable).display_name + (" " + kind if not kind.is_empty() else "")
 
 
@@ -173,13 +173,13 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 				ok = _recall(cap, said)
 			&"escort":
 				_clear_orders(cap)
-				cap.set_meta(&"capital_charge", main.ship.get_instance_id())
+				cap.set_meta(&"capital_charge", services.ship.get_instance_id())
 				_escorting.append(cap)
-				CapitalBrains.of(main.world).refresh(cap)
+				CapitalBrains.of(services.world).refresh(cap)
 				said.append(_text("escort"))
 			&"hold":
 				_clear_orders(cap)
-				cap.set_course(Vector3.ZERO, main.world.rest_velocity())
+				cap.set_course(Vector3.ZERO, services.world.rest_velocity())
 				said.append(_text("hold"))
 			&"jump":
 				ok = _jump(cap, said)
@@ -314,8 +314,8 @@ func _sitrep(cap: CapitalShip, said: PackedStringArray) -> void:
 func threats_near(cap: CapitalShip) -> Vector2i:
 	var reach: float = threat_scan_km * 1000.0
 	var near := Vector2i.ZERO
-	if main.ships != null:
-		for c: Combatant in main.ships.alive():
+	if services.ships != null:
+		for c: Combatant in services.ships.alive():
 			if is_instance_valid(c.ship) and Factions.is_hostile(cap.faction, c.targetable.faction_seen_by(cap.faction)) \
 					and c.ship.global_position.distance_to(cap.global_position) <= reach:
 				near.x += 1
@@ -346,31 +346,31 @@ func _follow_target() -> void:
 
 # The player's selected target when it is a hostile ship as the player sees it: `{marker, body, part}`, else {}.
 func _player_target() -> Dictionary:
-	if main == null or main.ship == null or main.combatant == null or not main.ship.targeting.system.has_selection():
+	if services == null or services.ship == null or services.combatant == null or not services.ship.targeting.system.has_selection():
 		return {}
-	var id: int = main.ship.targeting.selected_id()
+	var id: int = services.ship.targeting.selected_id()
 	var marker := instance_from_id(id) as Targetable if is_instance_id_valid(id) else null
 	var body := marker.get_parent() as RigidBody3D if marker != null and marker.is_inside_tree() else null
 	if body == null or not (body is Ship or body is CapitalShip):
 		return {}
-	var player: StringName = main.combatant.faction
+	var player: StringName = services.combatant.faction
 	if not Factions.is_hostile(player, marker.faction_seen_by(player)):
 		return {}
-	var part: int = int(PARTS.get(main.ship.targeting.subsystem_key, 0)) if body is CapitalShip else 0
+	var part: int = int(PARTS.get(services.ship.targeting.subsystem_key, 0)) if body is CapitalShip else 0
 	return {"marker": marker, "body": body.get_instance_id(), "part": part}
 
 
 # An escort screens the player's ship: after a respawn the new one.
 func _follow_escorts() -> void:
-	if _escorting.is_empty() or main.ship == null or not main.player_alive:
+	if _escorting.is_empty() or services.ship == null or not services.player_alive:
 		return
-	var body: int = main.ship.get_instance_id()
+	var body: int = services.ship.get_instance_id()
 	for cap: CapitalShip in _escorting.duplicate():
 		if not is_instance_valid(cap):
 			_escorting.erase(cap)
 		elif int(cap.get_meta(&"capital_charge", 0)) != body:
 			cap.set_meta(&"capital_charge", body)
-			CapitalBrains.of(main.world).refresh(cap)
+			CapitalBrains.of(services.world).refresh(cap)
 
 
 func _wing_index(cap: CapitalShip, wing: String) -> int:
@@ -389,7 +389,7 @@ func _clear_orders(cap: CapitalShip) -> void:
 	_escorting.erase(cap)
 	if cap.has_meta(&"capital_charge"):
 		cap.remove_meta(&"capital_charge")
-		CapitalBrains.of(main.world).refresh(cap)
+		CapitalBrains.of(services.world).refresh(cap)
 	_set_orders(cap, 0, 0, false, false)
 	cap.release_helm()
 
