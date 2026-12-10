@@ -1,8 +1,9 @@
 class_name RamMath
 extends RefCounted
-## Ram damage maths (architecture §16 D32, M3-T04), statics. A ram hurts a hull by the velocity change it gives that
-## hull's own body, not by the closing speed: a head-on between equal masses at 30 m/s closing changes each ship's velocity
-## by about 15 m/s, a 2 t buoy hit at 40 m/s changes a 48 t Starfury's by 1.6 m/s and its own by 38.4 m/s.
+## Ram damage maths (architecture §16 D32, M3-T04) and the rams to apply, as statics with no state of their own. A ram hurts a
+## hull by the velocity change it gives that hull's own body, not by the closing speed: a head-on between equal masses at 30 m/s
+## closing changes each ship's velocity by about 15 m/s, a 2 t buoy hit at 40 m/s changes a 48 t Starfury's by 1.6 m/s and its
+## own by 38.4 m/s.
 ##
 ##     damage = hull_max × clamp((Δv - safe) / (lethal - safe), 0, 1)²
 ##
@@ -12,8 +13,9 @@ extends RefCounted
 ## physics body. Between two ships the swept test counts only an overlap of at least `RAM_DEPTH_M`. Against a rock only the
 ## speed into its surface counts (`closing_speed`, M5-T41): a glancing scrape costs far less than a head-on hit.
 ##
-## It also builds the rams to apply (`ram_pending`, `labelled`), each a `[Damageable, HitInfo, label]`, for the `RamResolver`
-## and the low-attention tier, and cuts a ship's motion to its part into a rock (`head_on`).
+## The maths above and `head_on` (a ship's motion cut to its part into a rock) are pure. `ram_pending` and `labelled` are not:
+## they build the rams to apply for the `RamResolver` and the low-attention tier, each a `[Damageable, HitInfo, label]`, reading
+## the hulls' `Damageable` and naming both ships through `HitResolver.name_of`.
 
 ## One tick of relative motion beyond this share of the smaller core radius is a tunnelling speed (§16 D32).
 const TUNNEL_FRACTION: float = 0.5
