@@ -1,0 +1,44 @@
+# Architecture: Combat, as built and later
+
+Part of [Combat](../combat.md): the M2 as-built deviations, the seams M2 left and the post-M2 additions (§15.14b to §15.16).
+
+### §15.14b As built (M2 deviations from §15.1-§15.13)
+
+Details per task are in the as-built notes of `docs/milestones/m2-combat-sandbox.md`. The ones that change the design above:
+
+- `ShipAssembly` wires hardpoint-dependent components on the ship's `ready` signal; console ownership is opt-in
+  (`Ship.console_owner`, `register_console` flags).
+- Guns can converge: `WeaponSpec.convergence_range_m` (0 = parallel). The raider's plasma converges at 700 m; the AI's fire gate is also
+  capped by a miss distance (`RaiderTactics.fire_miss_m`).
+- Kills count every raider destroyed (the console's `kill` has no shooter). The wave carries on across the player's death.
+- The sandbox is the default scenario; free flight has no pool, waves or activity. `Main.scenario_path`, `waves_auto_start` and
+  `raider_pool_size` are test overrides.
+- `ShipPool` keeps the `spawn` command; `AudioDirector` is `World/Audio` (a `Node3D`); the debris pool and the explosion are built in
+  code (no `.tscn` for the chunk); the `scenario` command reloads the scene and the console queue survives it.
+- `HudLayout` is pure and agrees with `Camera3D.unproject_position`; the radar sphere is tilted (`RadarModel.TILT_RAD`).
+- Sound: manifest `kind` `audio`; engine hum is a child of each ship.
+
+### §15.15 Seams M2 leaves for later
+
+| Seam | Task | Avoids later |
+|---|---|---|
+| `PilotBrain` / `Perception` / `PilotSteering` / `AiPilotDriver`; brains write only commands | T07 | M3 rewriting how AI ships are driven |
+| `InterceptMath` shared by HUD and AI | T01 | Two lead solutions that disagree |
+| `Factions` as the one relation query | T01 | Hunting faction string compares when M3/M12 add factions |
+| `Combatant` + `ShipAssembly` build player and AI ships the same way | T02 | Special-casing allies, wingmen, the Thunderbolt |
+| Hardpoints `chunks[]` via `core/chunks.py` | T04 | Per-asset debris code for every later ship |
+| Pools filled at scenario load | T05 | Spawn hitches when missions spawn ships (M5) |
+| `ControlProfile` | T11 | HOTAS / keyboard+mouse / menu remapping starting from scratch |
+
+
+### §15.16 Post-M2 additions
+
+- **Destructible nav buoys.** `NavBuoy` carries a `Damageable` built from its `hardpoints.json` collision list (`Hardpoints.load_collision_only`, a
+  prop has no pods or muzzles) with 60 hull points, neutral to every faction but `hit_by_anyone` (`Damageable.can_be_hit_by`: a bolt of its own
+  faction still passes). `DestructionDirector.watch_buoy` blows it up (explosion, generic shards, explosion sound) and `NavBuoy.set_destroyed`
+  hides and disables it without freeing it (D22); `Main.respawn` restores every buoy.
+- **Newtonian invariant.** Every ship, the player's and the AI's, goes through the one `FlightModel`, which only produces nozzle forces and torques.
+  Turning (sticks, assist, auto-track, brake-facing) is torque only, so the velocity changes only when pod or RCS nozzles fire (the brake is nozzles
+  firing). The only writes to `linear_velocity` in `src/` are pool spawn / release, `reset_to` (respawn) and the 9 999 m/s ceiling clamp.
+  Tests: `test_flight_model::test_turning_alone_never_produces_a_net_force`, `test_speed_and_autotrack` (a 180 degree auto-track turn at 250 m/s
+  leaves the velocity unchanged to 0.01 m/s).

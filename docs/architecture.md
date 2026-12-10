@@ -154,7 +154,7 @@ Read [9.5 Running](architecture/assets.md) — section 9.5.
 
 ### 10. Scale, units, world frame
 
-Read [10. Scale, units, world frame](architecture/world.md) — section 10.
+Read [10. Scale, units, world frame](architecture/world/long-term.md) — section 10.
 
 ### 11. Performance targets (M1)
 
@@ -170,43 +170,43 @@ Read [13. Coding conventions](architecture/conventions.md) — section 13.
 
 ### 14. Long-term architecture
 
-Read [14. Long-term architecture](architecture/world.md) — section 14.
+Read [14. Long-term architecture](architecture/world/long-term.md) — section 14.
 
 ### 14.1 Coordinates and frames at solar-system scale
 
-Read [14.1 Coordinates and frames at solar-system scale](architecture/world.md) — section 14.1.
+Read [14.1 Coordinates and frames at solar-system scale](architecture/world/long-term.md) — section 14.1.
 
 ### 14.2 Gravity
 
-Read [14.2 Gravity](architecture/world.md) — section 14.2.
+Read [14.2 Gravity](architecture/world/long-term.md) — section 14.2.
 
 ### 14.3 Time acceleration
 
-Read [14.3 Time acceleration](architecture/world.md) — section 14.3.
+Read [14.3 Time acceleration](architecture/world/long-term.md) — section 14.3.
 
 ### 14.4 Far-field rendering and LOD ("model blurring")
 
-Read [14.4 Far-field rendering and LOD ("model blurring")](architecture/world.md) — section 14.4.
+Read [14.4 Far-field rendering and LOD ("model blurring")](architecture/world/long-term.md) — section 14.4.
 
 ### 14.5 Hyperspace
 
-Read [14.5 Hyperspace](architecture/world.md) — section 14.5.
+Read [14.5 Hyperspace](architecture/world/long-term.md) — section 14.5.
 
 ### 14.6 Scenes and the mission framework
 
-Read [14.6 Scenes and the mission framework](architecture/world.md) — section 14.6.
+Read [14.6 Scenes and the mission framework](architecture/world/long-term.md) — section 14.6.
 
 ### 14.7 AI, allies, towing, capital ships
 
-Read [14.7 AI, allies, towing, capital ships](architecture/world.md) — section 14.7.
+Read [14.7 AI, allies, towing, capital ships](architecture/world/long-term.md) — section 14.7.
 
 ### 14.8 Procedural asset framework
 
-Read [14.8 Procedural asset framework](architecture/world.md) — section 14.8.
+Read [14.8 Procedural asset framework](architecture/world/long-term.md) — section 14.8.
 
 ### 14.9 Seams already in M1 (and what is deliberately not)
 
-Read [14.9 Seams already in M1 (and what is deliberately not)](architecture/world.md) — section 14.9.
+Read [14.9 Seams already in M1 (and what is deliberately not)](architecture/world/long-term.md) — section 14.9.
 
 ### 15. Combat sandbox (M2)
 
@@ -270,15 +270,15 @@ Read [15.14 Testing additions](architecture/combat.md) — section 15.14.
 
 ### 15.14b As built (M2 deviations from §15.1-§15.13)
 
-Read [15.14b As built (M2 deviations from §15.1-§15.13)](architecture/combat.md) — section 15.14b.
+Read [15.14b As built (M2 deviations from §15.1-§15.13)](architecture/combat/as-built-and-later.md) — section 15.14b.
 
 ### 15.15 Seams M2 leaves for later
 
-Read [15.15 Seams M2 leaves for later](architecture/combat.md) — section 15.15.
+Read [15.15 Seams M2 leaves for later](architecture/combat/as-built-and-later.md) — section 15.15.
 
 ### 15.16 Post-M2 additions
 
-Read [15.16 Post-M2 additions](architecture/combat.md) — section 15.16.
+Read [15.16 Post-M2 additions](architecture/combat/as-built-and-later.md) — section 15.16.
 
 ### 16. AI pilots and wingmen (M3)
 
@@ -550,79 +550,79 @@ Read [18.33 Tests and CI as built (T38, L14)](architecture/missions.md) — sect
 
 ### 19. Epsilon space at true scale (M6)
 
-Read [19. Epsilon space at true scale (M6)](architecture/world.md) — section 19.
+Read [19. Epsilon space at true scale (M6)](architecture/world/true-scale-space.md) — section 19.
 
 ### 19.1 Decisions
 
-Read [19.1 Decisions](architecture/world.md) — section 19.1.
+Read [19.1 Decisions](architecture/world/true-scale-space.md) — section 19.1.
 
 ### 19.2 Layout additions
 
-Read [19.2 Layout additions](architecture/world.md) — section 19.2.
+Read [19.2 Layout additions](architecture/world/true-scale-space.md) — section 19.2.
 
 ### 19.3 The moving frame (D64, T04, T05)
 
-Read [19.3 The moving frame (D64, T04, T05)](architecture/world.md) — section 19.3.
+Read [19.3 The moving frame (D64, T04, T05)](architecture/world/true-scale-space.md) — section 19.3.
 
 ### 19.4 The ephemeris and gravity (D65, D66, T02, T03, T07)
 
-Read [19.4 The ephemeris and gravity (D65, D66, T02, T03, T07)](architecture/world.md) — section 19.4.
+Read [19.4 The ephemeris and gravity (D65, D66, T02, T03, T07)](architecture/world/true-scale-space.md) — section 19.4.
 
 ### 19.5 Flying under gravity (D67, T08)
 
-Read [19.5 Flying under gravity (D67, T08)](architecture/world.md) — section 19.5.
+Read [19.5 Flying under gravity (D67, T08)](architecture/world/true-scale-space.md) — section 19.5.
 
 ### 19.6 Scenarios at true scale (T09)
 
-Read [19.6 Scenarios at true scale (T09)](architecture/world.md) — section 19.6.
+Read [19.6 Scenarios at true scale (T09)](architecture/world/true-scale-space.md) — section 19.6.
 
 ### 19.7 The rebase's cost (L4, AC2; T06, T21)
 
-Read [19.7 The rebase's cost (L4, AC2; T06, T21)](architecture/world.md) — section 19.7.
+Read [19.7 The rebase's cost (L4, AC2; T06, T21)](architecture/world/true-scale-space.md) — section 19.7.
 
 ### 19.8 Scaled space, the planet and the sun (D68, T10 to T12; the planet's maps are §9.4)
 
-Read [19.8 Scaled space, the planet and the sun (D68, T10 to T12; the planet's maps are §9.4)](architecture/world.md) — section 19.8.
+Read [19.8 Scaled space, the planet and the sun (D68, T10 to T12; the planet's maps are §9.4)](architecture/world/true-scale-space.md) — section 19.8.
 
 ### 19.9 Far representations (D70, T15; changes §14.4)
 
-Read [19.9 Far representations (D70, T15; changes §14.4)](architecture/world.md) — section 19.9.
+Read [19.9 Far representations (D70, T15; changes §14.4)](architecture/world/true-scale-space.md) — section 19.9.
 
 ### 19.10 The jumpgate and the vortex (D69, Q12, T13, T14, T19)
 
-Read [19.10 The jumpgate and the vortex (D69, Q12, T13, T14, T19)](architecture/world.md) — section 19.10.
+Read [19.10 The jumpgate and the vortex (D69, Q12, T13, T14, T19)](architecture/world/jumpgate-and-vortex.md) — section 19.10.
 
 ### 19.11 Seams for M9 and M11 (D71)
 
-Read [19.11 Seams for M9 and M11 (D71)](architecture/world.md) — section 19.11.
+Read [19.11 Seams for M9 and M11 (D71)](architecture/world/true-scale-space.md) — section 19.11.
 
 ### 19.12 Console and settings
 
-Read [19.12 Console and settings](architecture/world.md) — section 19.12.
+Read [19.12 Console and settings](architecture/world/true-scale-space.md) — section 19.12.
 
 ### 19.13 Tests and measurements
 
-Read [19.13 Tests and measurements](architecture/world.md) — section 19.13.
+Read [19.13 Tests and measurements](architecture/world/true-scale-space.md) — section 19.13.
 
 ### 19.14 Vortex detail by distance and mass arrivals (M6-T20)
 
-Read [19.14 Vortex detail by distance and mass arrivals (M6-T20)](architecture/world.md) — section 19.14.
+Read [19.14 Vortex detail by distance and mass arrivals (M6-T20)](architecture/world/jumpgate-and-vortex.md) — section 19.14.
 
 ### 19.15 Ships fly the vortex funnel (M6-T22)
 
-Read [19.15 Ships fly the vortex funnel (M6-T22)](architecture/world.md) — section 19.15.
+Read [19.15 Ships fly the vortex funnel (M6-T22)](architecture/world/jumpgate-and-vortex.md) — section 19.15.
 
 ### 19.16 Who may open a jump point (M6-T23)
 
-Read [19.16 Who may open a jump point (M6-T23)](architecture/world.md) — section 19.16.
+Read [19.16 Who may open a jump point (M6-T23)](architecture/world/jumpgate-and-vortex.md) — section 19.16.
 
 ### 19.17 Known gaps (carried to later milestones)
 
-Read [19.17 Known gaps (carried to later milestones)](architecture/world.md) — section 19.17.
+Read [19.17 Known gaps (carried to later milestones)](architecture/world/true-scale-space.md) — section 19.17.
 
 ### 19.18 The raider strike carrier, early delivery (M12-T19, now M10-T19; merged into M8 by M8-T07)
 
-Read [19.18 The raider strike carrier, early delivery (M12-T19, now M10-T19; merged into M8 by M8-T07)](architecture/world.md) — section 19.18.
+Read [19.18 The raider strike carrier, early delivery (M12-T19, now M10-T19; merged into M8 by M8-T07)](architecture/world/long-term.md) — section 19.18.
 
 ### 20. The Babylon 5 station (M7)
 
