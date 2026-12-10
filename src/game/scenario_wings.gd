@@ -94,7 +94,7 @@ static func wings(raw: Variant, spawns: Array[Dictionary], system: StringName, s
 	return out
 
 
-## The wing-hull rule (Q120): only Starfuries and Thunderbolts fly in a Starfury wing, so every wing the spawns and waves fill
+## The wing-hull rule: only Starfuries and Thunderbolts fly in a Starfury wing, so every wing the spawns and waves fill
 ## holds wing hulls only or none, and a wing the player leads holds wing hulls with the player in one. "" or an error.
 static func wing_hulls(wing_list: Array[Dictionary], spawns: Array[Dictionary], waves: Array[Dictionary],
 		player_type: StringName, source: String) -> String:

@@ -13,7 +13,7 @@ const RINGS: int = 40
 ## The coarse funnel a point a few pixels across draws (`VortexLod.coarse_mesh`).
 const COARSE_SEGMENTS: int = 24
 const COARSE_RINGS: int = 10
-## The funnel's overall brightness by direction (data): the blue arrival as bright as the maintainer's GIF.
+## The funnel's overall brightness by direction (data): the blue arrival as bright as the reference GIF.
 static var BRIGHTNESS: Dictionary = {&"arrival": VortexLook.brightness("arrival", 0.8),
 		&"departure": VortexLook.brightness("departure", 1.2)}
 ## An arrival's sound (the generated `jump_in`); silent without it.

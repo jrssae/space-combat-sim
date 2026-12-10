@@ -195,7 +195,7 @@ func handle_ui(ui: UiCommand) -> void:
 		services.pause_menu.on_pause_action()
 	if ui.toggle_camera:
 		services.camera_rig.toggle()
-	if ui.reset and services.mission == null:  # no respawn in a mission (D51)
+	if ui.reset and services.mission == null:  # no respawn in a mission
 		_respawn.call()
 	if ui.toggle_overlay:
 		Settings.set_value(&"show_overlay", not bool(Settings.get_value(&"show_overlay")))

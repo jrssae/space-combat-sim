@@ -204,6 +204,27 @@ func test_a_restart_builds_new_services_and_leaves_no_static_on_the_old_battle()
 	_assert_fresh(before, old_world_id, second)
 
 
+# The scene's helpers that wire Callables into objects they own (sequencers, shot directors): a cycle through them would keep
+# the old battle's services alive past a restart.
+func test_a_restart_frees_the_camera_helpers_and_their_shot_sequencers() -> void:
+	var first: Main = await _game_main()
+	var docking: DockingDirector = first.docking
+	assert_true(docking.is_node_ready() and docking.passage != null, "the docking director is in the scene and wired")
+	var held: Dictionary = {
+		"the services": weakref(first.services),
+		"the docking camera": weakref(docking.camera), "its shot sequencer": weakref(docking.camera.shots),
+		"the docking lane": weakref(docking.lane), "the docking passage": weakref(docking.passage),
+		"the player's docking leg": weakref(docking.player_leg), "the docking wingmen": weakref(docking.wingmen),
+		"the gate's camera": weakref(first.gates.camera), "its shot director": weakref(first.gates.camera.shots),
+		"the launch camera": weakref(first.launches.camera), "the launch wings": weakref(first.launches.wings),
+	}
+	docking = null
+	first = null
+	await _game_main()
+	for what: String in held:
+		assert_null((held[what] as WeakRef).get_ref(), "nothing keeps %s of the old battle" % what)
+
+
 func test_a_menu_return_builds_new_services_and_leaves_no_static_on_the_old_battle() -> void:
 	var first: Main = await _game_main()
 	var old_services: WeakRef = weakref(first.services)

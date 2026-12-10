@@ -108,7 +108,7 @@ func stand_off(run: CarrierRun, cap: CapitalStandin, now: float) -> void:
 	flee_step(run, cap, now)
 
 
-# One decision of a fleeing carrier (D83), every `DECIDE_S`: once it is not cornered it calls its fighters home, and those
+# One decision of a fleeing carrier, every `DECIDE_S`: once it is not cornered it calls its fighters home, and those
 # not aboard `wait_s` later are left behind; with its drive recharged it waits for them, weaving, then jumps; until then it
 # runs for the nearest gate by the least dangerous way, or with no gate from the enemy.
 func flee_step(run: CarrierRun, cap: CapitalStandin, now: float) -> void:
@@ -298,7 +298,7 @@ func _keep_outs(run: CarrierRun, cap: CapitalStandin) -> Array:
 	return [centres, radii]
 
 
-# Every fighter still in the fight is called home (D83); one with no free cradle is left behind at once.
+# Every fighter still in the fight is called home; one with no free cradle is left behind at once.
 func _recall_all(run: CarrierRun, cap: CapitalStandin, now: float) -> void:
 	run.recalled_at_s = now
 	for ship: Ship in _fighting(run):

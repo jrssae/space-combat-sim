@@ -20,7 +20,7 @@ var _parked: Array[CapitalStandin] = []
 var _pool_names: Dictionary = {}  # each carrier's own name, given back when a raid's name for it ends
 
 
-## Builds carriers of `cls` (hidden, out of play) until there are `count` of them. Call at load: nothing is made in play (D22).
+## Builds carriers of `cls` (hidden, out of play) until there are `count` of them. Call at load: nothing is made in play.
 func prepare(count: int, cls: StringName = DEFAULT_CLASS) -> void:
 	if world == null:
 		return

@@ -80,7 +80,7 @@ func depart(ship_name: String) -> bool:
 	return true
 
 
-## Sends `ship_name`'s pilot at `target_name` (D39's objective: it flies there from any broadcast range and attacks).
+## Sends `ship_name`'s pilot at `target_name` (an objective: it flies there from any broadcast range and attacks).
 func send(ship_name: String, target_name: String) -> bool:
 	if _ended.call():
 		return false

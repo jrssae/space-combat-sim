@@ -9,28 +9,30 @@ extends RefCounted
 ## A ship sent out through the gate flies its run-in at this speed (the player's autopilot's run-in is 250 m/s).
 const DEPART_CRUISE_MPS: float = 200.0
 
-var world: WorldFrame = null
-var ships: ShipPool = null
-var wings: WingDirector = null
-var player: Combatant = null
-var jumps: JumpPointPool = null
-var gates: JumpgateHost = null
-var seed_value: int = 0
-var system_id: StringName = &"local"
+# The scene's parts, read through the stage's shared holder so they never go stale.
+var world: WorldFrame:
+	get: return _parts.world
+var ships: ShipPool:
+	get: return _parts.ships
+var wings: WingDirector:
+	get: return _parts.wings
+var player: Combatant:
+	get: return _parts.player
+var jumps: JumpPointPool:
+	get: return _parts.jumps
+var gates: JumpgateHost:
+	get: return _parts.gates
+var seed_value: int:
+	get: return _parts.seed_value
+var system_id: StringName:
+	get: return _parts.system_id
+var _parts: MissionStageParts = null
 var _register: Callable  # the stage learns a ship it placed
 var _register_carrier: Callable  # the stage learns a raid's named carrier
 
 
-func _init(p_world: WorldFrame, p_ships: ShipPool, p_wings: WingDirector, p_jumps: JumpPointPool, p_gates: JumpgateHost,
-		p_player: Combatant, p_seed: int, p_system: StringName, register: Callable, register_carrier: Callable) -> void:
-	world = p_world
-	ships = p_ships
-	wings = p_wings
-	jumps = p_jumps
-	gates = p_gates
-	player = p_player
-	seed_value = p_seed
-	system_id = p_system
+func _init(parts: MissionStageParts, register: Callable, register_carrier: Callable) -> void:
+	_parts = parts
 	_register = register
 	_register_carrier = register_carrier
 

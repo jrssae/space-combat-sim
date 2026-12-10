@@ -97,7 +97,7 @@ func _process(_delta: float) -> void:
 	_fade.color = Color(_flash_colour.r * flash, _flash_colour.g * flash, _flash_colour.b * flash, maxf(flash, black))
 
 
-## Spawns a scenario's `jumpgate` prop (`ScenarioLoader._jumpgate`): at its position, else on its rail where the ephemeris has
+## Spawns a scenario's `jumpgate` prop (`ScenarioPlaces._jumpgate`): at its position, else on its rail where the ephemeris has
 ## it at the scenario's start (M6-T09; `frame` is `ScenarioFrame.resolve`'s result), its front toward its station unless the
 ## entry gives `facing`. Only with no frame does it stand `bearing` from its station at the data's distance. Returns the gate,
 ## or null when its rail is beyond its broadcast range from the scenario's origin (a scenario on another orbit).

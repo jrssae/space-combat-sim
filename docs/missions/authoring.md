@@ -52,7 +52,8 @@ must reach the debrief in success with no error and no pool run dry. Your own te
 
 1. **Scenario.** Start from a template (above). Place the player, the buoys (`props`, type
    `nav_buoy`), the wing, and size `pools` for every ship the script will ever spawn. Write the `mission` block: `title`,
-   `briefing`, `script`, `dialog`, `objectives`, `closing_lines`, `order`. `ScenarioLoader` (`src/game/scenario_loader.gd`)
+   `briefing`, `script`, `dialog`, `objectives`, `closing_lines`, `order`. The loader (`ScenarioLoader` in
+   `src/game/scenario_loader.gd` and its block readers `ScenarioPlaces`, `ScenarioShips`, `ScenarioWings` beside it)
    refuses a key a block does not list, with the file, the block path and the allowed keys.
 2. **Dialog.** One line per `m.say`, ids unique; a closing line for each result reason you name in `closing_lines`. A new
    speaker goes into `data/dialog/speakers.json` (`id`, `name`, `callsign`, `faction`).
@@ -277,5 +278,8 @@ Open the console with the ` key (full list: `info.md`).
 ## When the API is not enough
 
 A new verb or trigger kind is framework work: see `docs/architecture/missions.md` (grep it, do not read it whole), add the
-verb to `src/mission/mission_api.gd` with a doc comment and to `MissionApiDoc.GROUPS`, then run
-`scripts/gen_mission_api.sh`; a new scenario key goes into `ScenarioLoader`'s key lists and `scripts/gen_scenario_schema.sh`.
+verb to the facade `src/mission/mission_api.gd` with a doc comment (its body goes in the helper of its kind: `MissionWaits`,
+`MissionStageVerbs`, `MissionObjectives` or `MissionTriggers`) and to `MissionApiDoc.GROUPS`, then run
+`scripts/gen_mission_api.sh`; a new scenario key goes into the key list of its block's reader (`ScenarioLoader`,
+`ScenarioPlaces`, `ScenarioShips` or `ScenarioWings`; `docs/missions/scenario-schema.md` says which) and
+`scripts/gen_scenario_schema.sh`.

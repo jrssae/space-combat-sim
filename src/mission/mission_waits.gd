@@ -3,22 +3,22 @@ extends RefCounted
 ## The waiting verbs of `MissionApi` (lines, cinematics, control checks, launches, the tour) and the comms they drive. It
 ## shares the API's journal, dialog queue, check runner and shots, and reads the stage through the world (`MissionWorld.stage`).
 ##
-## Lines (D53): `dialog` is the queue the comms panel shows; a line is recorded in the `MissionWorld` as finished when it ends,
+## Lines: `dialog` is the queue the comms panel shows; a line is recorded in the `MissionWorld` as finished when it ends,
 ## shown out or cut (an interrupt, a skip, the mission's end). Without a book (a mission with no dialog file) `say` is logged and
 ## finished at once; a line the book lacks is an error and also finishes. Ending cuts what is showing; a closing line for the
 ## result is then said and runs out its hold while the runner holds the debrief for it, so a mission lost at a stroke (the buoy,
 ## the player) still gets its last word.
 ##
-## Cinematics (D55): the stage plays a shot on the camera rig, which hides the HUD and zeroes the player's commands; `cinematic`
+## Cinematics: the stage plays a shot on the camera rig, which hides the HUD and zeroes the player's commands; `cinematic`
 ## resolves when the shot ends, when the player skips it (A or Start), and at once in a skipped step. Without a stage a shot lasts
 ## its length of sim time. A mission that ends during a shot cuts it.
 ##
-## Control checks (D80): the checks run on the sample the runner measures each tick. A hint is said as its dialog line when the
+## Control checks: the checks run on the sample the runner measures each tick. A hint is said as its dialog line when the
 ## book has it, without holding the check up; a demo is announced on `demo_requested` for whoever flies the instructor. In a
 ## skipped step every check passes at once. A check none of whose actions is bound is left out with a note, so it cannot hold
 ## the mission up.
 ##
-## Skipping (D51): in a skipped step every wait returns at once; `until` first makes its trigger true (`Trigger.make_true`),
+## Skipping: in a skipped step every wait returns at once; `until` first makes its trigger true (`Trigger.make_true`),
 ## `until_objective` completes the objective through its forced success trigger, and the objectives are evaluated right after,
 ## so the world ends where the step would have left it. Nothing runs once the mission has ended: a step that waits after `end`
 ## never resumes. A skipped step that keeps waiting (`SKIP_SPIN_LIMIT` returns in one skip) is reported and then waits a tick

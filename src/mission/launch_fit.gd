@@ -3,12 +3,12 @@ extends RefCounted
 ## How a Cobra-bay launch fits the station: a fighter's room in the arm's doors and hall, and whether a drop stays clear of
 ## the spine. Pure and static; `LaunchSequence` asks it each tick.
 ##
-## Hold under the spine (maintainer): the stationary frame passes over each arm once a turn. A drop starts only when the arm stays
+## Hold under the spine: the stationary frame passes over each arm once a turn. A drop starts only when the arm stays
 ## out of every blocked sector (`StationHardpoints.launch_blocked`) from the drop's start to its release; until then the fighter holds
 ## on its rack while the rest of the wave goes on in order; held fighters that come clear together go at least `stagger_min_s` apart.
 ## The hold also covers the fighter's way out: let go with the drum's surface velocity it flies straight on while the drum turns under
 ## it, so its first `FLIGHT_CHECK_S` seconds are checked against the same sectors (where its path from the axis is, out to the frame's
-## reach) and a drop waits until that whole path is clear (maintainer: a release at a sector's edge skimmed the spine).
+## reach) and a drop waits until that whole path is clear (a release at a sector's edge would skim the spine).
 
 ## How finely a drop's sweep of arm angles is checked against the blocked sectors, degrees.
 const CLEAR_STEP_DEG: float = 0.5

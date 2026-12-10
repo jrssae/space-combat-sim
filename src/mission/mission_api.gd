@@ -20,16 +20,21 @@ signal demo_requested(check_id: StringName, demo: StringName)
 
 ## Waits that may return at once in one skip before the step counts as polling (a script that waits in a loop).
 const SKIP_SPIN_LIMIT: int = MissionWaits.SKIP_SPIN_LIMIT
+const SHARED: String = "MissionApi.%s is shared with its helpers: change it in place, never reassign it"
 
 var world: MissionWorld = null
 var book: ObjectiveBook = null
-## The game side, or null.
-var stage: MissionStage = null
+## The game side, or null. The snapshot holds it, so the helpers see every change.
+var stage: MissionStage:
+	get: return world.stage
+	set(value): world.stage = value
 var scenario_id: StringName = &""
 var title: String = ""
 ## Every world change the script made, in order (`spawn RAIDER 1 raider_fighter`, `objective raiders done`...). The console
-## prints it; tests compare a skipped run's with a played one's. The helpers append to this array: never reassign it.
-var journal: PackedStringArray = PackedStringArray()
+## prints it; tests compare a skipped run's with a played one's. The helpers append to this array, so it cannot be reassigned.
+var journal: PackedStringArray:
+	get: return _journal
+	set(_value): push_error(SHARED % "journal")
 ## `{success, reason, scenario_id, title, objectives, time_s}` once ended; empty before.
 var result: Dictionary = {}
 ## Units of work (`MissionWorld.work`) in the last tick: snapshot refresh, objective triggers and the awaited trigger.
@@ -42,8 +47,10 @@ var waypoint_serial: int = 0
 var controls_locked: bool = false
 ## Losing the station fails the mission (M10-T65, Q72); a script whose story lets it fall sets this false.
 var needs_station: bool = true
-## The scenario's camera shots by id (`load_cinematics`).
-var cinematics: Dictionary = {}  # StringName -> CinematicShot
+## The scenario's camera shots by id (`load_cinematics`), shared with the waits, so it cannot be reassigned.
+var cinematics: Dictionary:  # StringName -> CinematicShot
+	get: return _cinematics
+	set(_value): push_error(SHARED % "cinematics")
 ## The mission's dialog file (the runner loads it), or null: `say` then resolves at once.
 var dialog_book: DialogBook = null
 ## The comms lines in play: the comms panel reads and draws it, `tick` moves it on sim time.
@@ -75,6 +82,8 @@ var rank: StringName = &""
 ## `{from, to, label}` when the script offers a skip of some of its steps from the pause menu (`MissionScript.skip_block`).
 var skip_block: Dictionary = {}
 
+var _journal: PackedStringArray = PackedStringArray()
+var _cinematics: Dictionary = {}
 var _seq: MissionSequencer = MissionSequencer.new()
 var _triggers: MissionTriggers = MissionTriggers.new()
 # `when`: {trigger, action}, each dropped once it has run (the helper's own list).
@@ -89,7 +98,6 @@ func _init(p_world: MissionWorld = null, p_book: ObjectiveBook = null, p_stage: 
 	world = p_world if p_world != null else MissionWorld.new()
 	book = p_book if p_book != null else ObjectiveBook.new()
 	stage = p_stage
-	world.stage = stage
 	_waits = MissionWaits.new(_seq, world, book, journal, dialog, checks, cinematics, _triggers, demo_requested, has_ended, settle)
 	_verbs = MissionStageVerbs.new(world, journal, has_ended)
 	_goals = MissionObjectives.new(book, world, journal, has_ended)
@@ -535,7 +543,6 @@ func release() -> void:
 	_triggers.clear()
 	for connection: Dictionary in demo_requested.get_connections():
 		demo_requested.disconnect(connection["callable"] as Callable)
-	world.stage = null
 	stage = null
 
 

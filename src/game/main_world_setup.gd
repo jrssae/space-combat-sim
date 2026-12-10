@@ -54,7 +54,7 @@ func build_player_and_wing() -> void:
 	_spawn_ship()
 	var wings: WingDirector = _services.wings
 	var ships: ShipPool = _services.ships
-	# The player leads wing ALPHA (architecture §16 D36); members join later. Only in a Starfury or a Thunderbolt: any other
+	# The player leads wing ALPHA (architecture §16); members join later. Only in a Starfury or a Thunderbolt: any other
 	# hull flies alone, with no wingmen.
 	wings.setup(_services.world, ships)
 	wings.player_flies_alone = not ShipCatalog.is_wing_hull(_services.player_hull)

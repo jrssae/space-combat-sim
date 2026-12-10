@@ -55,9 +55,9 @@ var wings: LaunchWings = null
 var _carried := LaunchCarry.new()
 ## When the player's launch cuts and the fill light of the shot playing (the camera's).
 var sequencer: LaunchShotSequencer:
-	get: return camera.sequencer
+	get: return camera.sequencer if camera != null else null
 var fill: LightEmitter:
-	get: return camera.fill
+	get: return camera.fill if camera != null else null
 var _skip_asked: bool = false
 var _burn_left_s: float = 0.0  # the player's engines after the hand-off
 ## The shuffle bags of this scenario run's cuts, and how many player launches it has had.
@@ -81,7 +81,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	camera = LaunchCamera.new(services, station, func() -> LightRig: return LightRig.of(self))
+	camera = LaunchCamera.new(services, station, func() -> LightRig: return LightRig.of(self),
+			func() -> SquadronLaunch: return squadron)
 	wings = LaunchWings.new(services)
 	if services != null:
 		services.player_respawned.connect(_on_player_respawned)
@@ -183,7 +184,6 @@ func launch_squadron(wing: String = "", door: int = 0, flights: int = 0) -> Stri
 	var launch: Dictionary = launches[-1]
 	launch["squadron"] = true
 	squadron = SquadronLaunch.new(self, wing, door, squadron_settings)
-	camera.squadron = squadron
 	squadron.begin(launch, s)
 	var seed_value: int = cut_seed if cut_seed >= 0 else hash([services.scenario_seed, wing, "squadron", launch_count])
 	_film(launch, squadron_cut, seed_value, (launch["ships"] as Dictionary).size())

@@ -11,21 +11,22 @@ const RETURN_MIN_MPS: float = 15.0
 ## Taken so much further off that its way back asks for this many times its planned speed, it is sent again.
 const REPLAN_FACTOR: float = 1.5
 
-var world: WorldFrame = null
-var player: Combatant = null
-var system_id: StringName = &"local"
-var seed_value: int = 0
-var _routes: Callable = Callable()  # a scenario route by its name (`Main.scenario_route`)
+# The scene's parts, read through the stage's shared holder so they never go stale.
+var world: WorldFrame:
+	get: return _parts.world
+var player: Combatant:
+	get: return _parts.player
+var system_id: StringName:
+	get: return _parts.system_id
+var seed_value: int:
+	get: return _parts.seed_value
+var _parts: MissionStageParts = null
 var _own_pilots: Dictionary = {}  # an actor's key -> the pilot it flew before `pilot` gave it another
 var _holds_end: Dictionary = {}  # an actor's key -> {cruise_mps: its own route's, back: its route back or null} (`hold_route_end`)
 
 
-func _init(p_world: WorldFrame, routes: Callable, p_player: Combatant, p_system: StringName, p_seed: int) -> void:
-	world = p_world
-	_routes = routes
-	player = p_player
-	system_id = p_system
-	seed_value = p_seed
+func _init(parts: MissionStageParts) -> void:
+	_parts = parts
 
 
 ## Forgets every held route's end and every swapped pilot (the stage's teardown).
@@ -62,7 +63,7 @@ func hold_route_end(ship_name: String, k: String, combatant: Combatant, in_play:
 ## when there is no such ship or route.
 func fly_route(ship_name: String, k: String, combatant: Combatant, in_play: bool, route_name: String) -> bool:
 	var pilot := combatant.driver.brain as AiPilot if combatant != null and in_play and combatant.driver != null else null
-	var route := _routes.call(route_name) as Route if _routes.is_valid() else null
+	var route := _parts.routes.call(route_name) as Route if _parts.routes.is_valid() else null
 	if pilot == null or route == null or route.count() == 0:
 		push_error("Mission: fly_route: no AI ship '%s' in play or no route '%s' in the scenario" % [ship_name, route_name])
 		return false

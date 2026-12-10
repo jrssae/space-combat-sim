@@ -4,9 +4,10 @@ Every key a scenario file (`data/scenarios/*.json`) may hold, by block, and ever
 here: see [../catalogue/ships.md](../catalogue/ships.md). Positions are `[x, y, z]` metres in the scenario's own axes
 (`UniversePos`); a key a block does not list fails the load (`KeyCheck`: file, block path, allowed keys). `Type` below: num, int, bool, str, vec3 (`[x, y, z]`), list, obj.
 
-Where each block is read: `ScenarioLoader` (`src/game/scenario_loader.gd`, the root, player, props, jumpgates, pools, loop,
-routes, spawns, wings, waves, capitals, belts, station, hud, mission, relations); `BrainFactory` (`behaviour`);
-`ScenarioFrame` (`anchor`, `epoch`); `MineFieldPlan` (`minefields`); `ObjectiveBook` and `TriggerSpec`
+Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station, hud, mission, relations);
+`ScenarioPlaces` (props, jumpgates, routes, belts, minefields); `ScenarioShips` (pools, loop, spawns, waves);
+`ScenarioWings` (wings, capitals); `BrainFactory` (`behaviour`); `ScenarioFrame` (`anchor`, `epoch`); `MineFieldPlan`
+(a minefield's entry); `ObjectiveBook` and `TriggerSpec`
 (`mission.objectives`); `CinematicShot` (`cinematics`); `DialogBook` (the dialog files); `CapitalOrderRule`
 (`capital_orders`); `FactionTable.overrides_from` (`relations`).
 

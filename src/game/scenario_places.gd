@@ -141,7 +141,7 @@ static func routes(raw: Variant, system: StringName, source: String) -> Variant:
 	return out
 
 
-## `asteroid_belts[]` (D63): each belt's box, rock count and sizes; or an error string.
+## `asteroid_belts[]`: each belt's box, rock count and sizes; or an error string.
 static func belts(raw: Variant, system: StringName, source: String) -> Variant:
 	if not (raw is Array):
 		return "%s: asteroid_belts must be an array" % source
@@ -184,7 +184,7 @@ static func belts(raw: Variant, system: StringName, source: String) -> Variant:
 	return out
 
 
-## `minefields[]` (Q20): each field's anchor (`centre`) and its `MineFieldPlan` entry (`faction`, `kind`, `pattern` and the
+## `minefields[]`: each field's anchor (`centre`) and its `MineFieldPlan` entry (`faction`, `kind`, `pattern` and the
 ## pattern's numbers, `seed`, `min_gap_m`); or an error string. The mines lie round the anchor by the entry's own numbers.
 static func minefields(raw: Variant, system: StringName, source: String) -> Variant:
 	if not (raw is Array):

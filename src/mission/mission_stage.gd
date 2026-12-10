@@ -22,28 +22,51 @@ const VIA_CARRIER: StringName = &"carrier"
 const VIAS: Array[StringName] = [VIA_OWN, VIA_GATE, VIA_CARRIER]
 ## A ship that holds its route's end is sent back once it is further than this from it, m (`MissionPilots`).
 const HOLD_END_M: float = MissionPilots.HOLD_END_M
-var world: WorldFrame = null
-var ships: ShipPool = null
-var wings: WingDirector = null
-var player: Combatant = null
-var jumps: JumpPointPool = null
-## The scene's jumpgates (M6-T14); null in a stage without a `Main`.
-var gates: JumpgateHost = null
+# The parts below forward to `_parts`, which the helpers share.
+var world: WorldFrame:
+	get: return _parts.world
+	set(value): _parts.world = value
+var ships: ShipPool:
+	get: return _parts.ships
+	set(value): _parts.ships = value
+var wings: WingDirector:
+	get: return _parts.wings
+	set(value): _parts.wings = value
+var player: Combatant:
+	get: return _parts.player
+	set(value): _parts.player = value
+var jumps: JumpPointPool:
+	get: return _parts.jumps
+	set(value): _parts.jumps = value
+## The scene's jumpgates; null in a stage without a `Main`.
+var gates: JumpgateHost:
+	get: return _parts.gates
+	set(value): _parts.gates = value
 ## Plays the mission's cinematics (D55).
 var camera_rig: CameraRig = null
 ## Cobra-bay launches (M7-T08); null in a stage without a `Main`.
 var launches: LaunchDirector = null
-var system_id: StringName = &"local"
+var system_id: StringName:
+	get: return _parts.system_id
+	set(value): _parts.system_id = value
 ## Mixed into spawned pilots' brain seeds (the scenario's seed: the same seed flies the same mission).
-var seed_value: int = 0
+var seed_value: int:
+	get: return _parts.seed_value
+	set(value): _parts.seed_value = value
 
 ## The run's counted numbers (`MissionApi.fact`, M8 D79).
 var facts: MissionFacts = null
 var _services: GameServices = null
 var _actors: Dictionary = {}  # MissionWorld.key -> Combatant, NavBuoy or a raid's named carrier (CapitalStandin)
 var _carrier_fates: Dictionary = {}  # a carrier's key -> true once it left play whole, false once destroyed
+var _parts: MissionStageParts = MissionStageParts.new()
 var _arrivals: MissionArrivals = null
 var _pilots: MissionPilots = null
+
+
+func _init() -> void:
+	_arrivals = MissionArrivals.new(_parts, register, _register_carrier)
+	_pilots = MissionPilots.new(_parts)
 
 
 ## Wires the stage to the services' nodes and learns the actors already in play.
@@ -58,6 +81,7 @@ func setup(services: GameServices, p_jumps: JumpPointPool) -> void:
 	launches = services.launches
 	system_id = services.world.origin.system_id
 	seed_value = services.scenario_seed
+	_parts.routes = services.scenario_route
 	_services = services
 	facts = MissionFacts.new()
 	facts.setup(services)
@@ -72,8 +96,6 @@ func setup(services: GameServices, p_jumps: JumpPointPool) -> void:
 		register(combatant)
 	if not ships.acquired.is_connected(register):
 		ships.acquired.connect(register)
-	_arrivals = MissionArrivals.new(world, ships, wings, jumps, gates, player, seed_value, system_id, register, _register_carrier)
-	_pilots = MissionPilots.new(world, services.scenario_route, player, system_id, seed_value)
 
 
 ## Drops the links into the scene (the runner leaves the tree).

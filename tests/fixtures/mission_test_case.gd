@@ -18,8 +18,9 @@ extends TestSteps
 ## The mission templates, each `<id>/<id>.json` beside its script, dialog and test: the suite plays them, New game never
 ## lists them.
 const TEMPLATE_DIR: String = MissionLint.TEMPLATE_DIR
-## Where the career goes while a test runs, so a mission won in a test never touches the player's own.
-const CAREER_PATH: String = "user://test_mission_career.json"
+## Where the career goes while a test runs, so a mission won in a test never touches the player's own. One file per process:
+## every Godot run of the project shares `user://`, and two runs at once must not delete each other's.
+static var career_file: String = "user://test_mission_career_%d.json" % OS.get_process_id()
 ## The beat before the debrief, shortened so a test does not wait three seconds (a closing line still holds it).
 const BEAT_S: float = 0.25
 ## How long a step may take to come up after `goto`, and the debrief after `skip_to_end`, in ticks.
@@ -41,8 +42,8 @@ func before_each() -> void:
 			"career_path": Game.career_path}
 	Game.flow = GameFlow.new()
 	Game.career = Career.new()
-	Game.career_path = CAREER_PATH
-	DirAccess.remove_absolute(CAREER_PATH)
+	Game.career_path = career_file
+	DirAccess.remove_absolute(career_file)
 	holder = Node.new()
 	add_child_autofree(holder)
 	Game.scene_parent = holder
@@ -56,7 +57,7 @@ func after_each() -> void:
 	Game.main_scene_path = _saved["main_path"]
 	Game.career = _saved["career"]
 	Game.career_path = _saved["career_path"]
-	DirAccess.remove_absolute(CAREER_PATH)
+	DirAccess.remove_absolute(career_file)
 
 
 # --- flying it -------------------------------------------------------------------------------------------------------------

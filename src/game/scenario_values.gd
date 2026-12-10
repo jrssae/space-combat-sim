@@ -3,7 +3,7 @@ extends RefCounted
 ## The value readers every scenario block shares (`ScenarioLoader` and its block readers): positions, vectors, numbers, ship
 ## types, dock ids. Pure; a reader returns null (or false) when the value is not one, and the block says why.
 
-## A spawn and pool type that stands for one civilian hull drawn from the run's seed (D62).
+## A spawn and pool type that stands for one civilian hull drawn from the run's seed.
 const RANDOM_CIVILIAN: StringName = &"random_civilian"
 
 

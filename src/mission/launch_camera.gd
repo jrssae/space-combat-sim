@@ -8,8 +8,9 @@ extends RefCounted
 ## enough in its step. Between the cut's phases another shot of the pool fills in, so the cockpit never shows between shots.
 
 var services: GameServices = null
-## The squadron-launch cinematic running (its formation anchor is an actor), or null.
-var squadron: SquadronLaunch = null
+## The squadron-launch cinematic running (its formation anchor is an actor), or null: the director's, read through.
+var squadron: SquadronLaunch:
+	get: return _squadron.call() if _squadron.is_valid() else null
 ## The player's latest launch: its shots, its skip.
 var filmed: Dictionary = {}
 ## When the player's launch cuts: the least hold, and a row shot held over several ejections (`LaunchShotSequencer`).
@@ -24,6 +25,7 @@ var review_holding: bool = false
 
 var _station: Callable  # the station launches come from, or null
 var _light_rig: Callable  # the scene's light rig, or null
+var _squadron: Callable  # the director's squadron launch, or null
 var _step_starts: Dictionary = {}  # each step the player's fighter has been in -> when it began (launch time)
 var _fill_shot: CinematicShot = null
 var _fill_spec: Dictionary = {}
@@ -40,10 +42,11 @@ var _playing_subject: String = ""
 var _key_light: CinematicKeyLight = CinematicKeyLight.new()
 
 
-func _init(p_services: GameServices, station: Callable, light_rig: Callable) -> void:
+func _init(p_services: GameServices, station: Callable, light_rig: Callable, squadron_now: Callable) -> void:
 	services = p_services
 	_station = station
 	_light_rig = light_rig
+	_squadron = squadron_now
 
 
 ## Gives a launch about to be filmed its camera cut from `bag` and resets the cutting.

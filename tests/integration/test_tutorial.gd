@@ -104,7 +104,7 @@ func test_console_commands_take_it_from_the_menu_to_the_debrief_on_a_fresh_seed(
 	assert_eq(Game.career.course, TutorialRules.PAR)
 	assert_eq(model.options().size(), 2, "a mission won offers no checkpoint")
 	assert_eq(Game.career.rank, Career.SQUADRON_PILOT)
-	assert_eq(CareerStore.load_file(CAREER_PATH).rank, Career.SQUADRON_PILOT, "the rank is on disk: it survives a restart")
+	assert_eq(CareerStore.load_file(career_file).rank, Career.SQUADRON_PILOT, "the rank is on disk: it survives a restart")
 	assert_string_contains(run("career").text(), "Squadron pilot")
 
 
@@ -363,7 +363,7 @@ func test_an_exemplary_course_and_a_clean_raid_make_a_squadron_leader_at_once() 
 	assert_string_contains(notes, "Raider carrier: escaped")
 	assert_eq(Game.career.rank, Career.SQUADRON_LEADER)
 	assert_eq(Game.career.course, TutorialRules.EXEMPLARY)
-	assert_eq(CareerStore.load_file(CAREER_PATH).rank, Career.SQUADRON_LEADER)
+	assert_eq(CareerStore.load_file(career_file).rank, Career.SQUADRON_LEADER)
 
 
 # --- a fought raid -----------------------------------------------------------------------------------------------------------
