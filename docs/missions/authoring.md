@@ -1,0 +1,250 @@
+# Writing a mission
+
+How to add a mission without knowing the rest of the codebase. A mission is three data files and one test. Keys, verbs and
+ship ids live in the generated references, so this page links to them instead of copying them:
+
+- [api.md](api.md): every verb a script calls on `m`, and the trigger kinds.
+- [scenario-schema.md](scenario-schema.md): every key a scenario file may hold, and every word it may name.
+- [../catalogue/ships.md](../catalogue/ships.md): the ship ids, their factions, roles and sizes.
+
+Planned, not there yet: `scripts/mission_check.sh <id>`, one gate for lint, dry run, skip run and the test (M9.5-T07);
+escort and defend-a-point templates under `tests/fixtures/missions/templates/` and `src/mission/mission_kit.gd` (M9.5-T08); a
+`write-mission` skill (M9.5-T09).
+
+## The files
+
+| File | What it holds |
+|---|---|
+| `data/scenarios/<id>.json` | The world at load (player, props, pools, wings, capitals, minefields, routes, shots) and the `mission` block. |
+| `data/missions/<id>.gd` | The script: `extends MissionScript`, the steps in order, one `step_<name>(m: MissionApi)` each. |
+| `data/dialog/<id>.json` | Every line said, `{lines: [{id, speaker, text, voice}]}`; speakers come from `data/dialog/speakers.json`. |
+| `tests/integration/test_<id>.gd` | The mission's own test, `extends MissionTestCase`. |
+
+`MissionCatalog` (`src/frontend/mission_catalog.gd`) lists every file in `data/scenarios/` that loads and has a non-empty
+`mission` block, under New game, by the block's `order` (lowest first, default 100; the tutorial is 0). The mission's id is the
+file's basename; keep `scenario_id` the same. Nothing else registers a mission: no list to edit, no scene. The block names the
+other two files by `res://` path (`script`, `dialog`). Godot writes `data/missions/<id>.gd.uid` and `test_<id>.gd.uid` at
+`--import`; commit them with the scripts.
+
+`tests/integration/test_every_mission.gd` already runs every listed mission twice: a dry run of the script alone, every step
+skipped, must end in success with no error; a skip run in the real game (`mission goto` the last step, then `mission skip`)
+must reach the debrief in success with no error and no pool run dry. Your own test adds what is particular to your mission.
+
+## The loop
+
+1. **Scenario.** Copy the shape of `data/scenarios/civilian_escort.json`. Place the player, the buoys (`props`, type
+   `nav_buoy`), the wing, and size `pools` for every ship the script will ever spawn. Write the `mission` block: `title`,
+   `briefing`, `script`, `dialog`, `objectives`, `closing_lines`, `order`. `ScenarioLoader` (`src/game/scenario_loader.gd`)
+   refuses a key a block does not list, with the file, the block path and the allowed keys.
+2. **Dialog.** One line per `m.say`, ids unique; a closing line for each result reason you name in `closing_lines`. A new
+   speaker goes into `data/dialog/speakers.json` (`id`, `name`, `callsign`, `faction`).
+3. **Script.** List the steps in `steps()`; write each as a coroutine that waits only through `m`. The last step must leave the
+   mission ended (below).
+4. **Test.** `extends MissionTestCase` (`tests/fixtures/mission_test_case.gd`); fly it, `goto` the steps that matter, read
+   the journal, `skip_to_end`, `assert_ended`.
+5. **Check.** Run your test and `test_every_mission.gd` (commands below), then play it (`play <id>` in the console).
+
+## The mission block
+
+```json
+"mission": {
+  "title": "Picket duty",
+  "briefing": "Hold NAV ALPHA until the convoy is through.",
+  "script": "res://data/missions/picket_duty.gd",
+  "dialog": "res://data/dialog/picket_duty.json",
+  "order": 50,
+  "closing_lines": {"player destroyed": "alpha_2_leader_down", "objective failed: hold": "control_hold_lost"},
+  "objectives": [
+    {"id": "raiders", "text": "Destroy the raiders", "primary": true},
+    {"id": "home", "text": "Bring ALPHA 2 home", "primary": false,
+      "fail": {"kind": "destroyed", "names": ["ALPHA 2"], "all": false}}
+  ]
+}
+```
+
+The result rules (`ObjectiveBook`) read primaries only: every primary done is a success (reason `every primary objective
+done`), any primary failed is a failure (`objective failed: <id>`), and the player's death fails it (`player destroyed`).
+`closing_lines` maps such a reason to the line said as the mission ends. An objective is hidden until `active: true` or
+`m.objective_add(id)`; its `success` and `fail` triggers (`fail` checked first) run on their own once shown, or the script
+calls `m.objective_complete` / `m.objective_fail`.
+
+## The script
+
+A step is `step_<name>(m: MissionApi) -> void`, awaited to its end before the next starts. `MissionScript`
+(`src/mission/mission_script.gd`) also offers `opening_until()` (the first step after a held-controls opening; holding X skips
+to it) and `skip_block()` (steps the pause menu may skip together). `check_steps()` refuses a step with no method.
+
+A worked example, cut down from `data/missions/civilian_escort.gd`:
+
+```gdscript
+extends MissionScript
+## Picket duty: Alpha 1 and ALPHA 2 hold NAV ALPHA against one raid.
+
+const RAIDER: Dictionary = {"type": "raider_fighter", "anchor": "origin", "behaviour": {"type": "ai", "profile": "raider"},
+		"arrival": "jump", "via": "carrier", "carrier": {"arrival": "docked", "name": "RAIDER CARRIER"}}
+const NAMES: Array[String] = ["RAIDER 1", "RAIDER 2", "RAIDER 3"]
+const POST: Vector3 = Vector3(0.0, 0.0, -2000.0)
+
+
+func steps() -> Array[StringName]:
+	return [&"brief", &"raid", &"done"]
+
+
+func step_brief(m: MissionApi) -> void:
+	await m.say(&"control_brief")
+	m.objective_add(&"raiders")
+	m.objective_add(&"home")
+	m.waypoint("NAV ALPHA")
+	await m.until(TriggerSpec.near_point("player", _at(m, POST), 1000.0))
+
+
+func step_raid(m: MissionApi) -> void:
+	for i: int in NAMES.size():
+		var spawn: Dictionary = RAIDER.duplicate(true)
+		spawn["name"] = NAMES[i]
+		spawn["offset"] = [-6000.0 + 150.0 * i, 500.0, -4000.0]
+		m.spawn(spawn)
+		m.send(NAMES[i], "player")  # they ride in docked, so they are in play at once
+	m.say(&"control_raid")  # not awaited: it plays while they come in
+	await m.until(TriggerSpec.destroyed(NAMES))
+
+
+func step_done(m: MissionApi) -> void:
+	await m.say(&"control_success")
+	m.objective_complete(&"raiders")  # the last primary: this ends the mission in success
+
+
+func _at(m: MissionApi, point: Vector3) -> UniversePos:
+	return UniversePos.new(point.x, point.y, point.z, m.world.system_id)
+```
+
+This scenario needs `"pools": {"raider_fighter": 3, "starfury_ally": 1}` (the carrier is not pooled), a `nav_buoy` prop named `NAV ALPHA`, a wing
+with `ALPHA 2`, and the four dialog lines. Things to copy from the shipped missions:
+
+- `civilian_escort.gd`: waves of raiders riding in on a carrier (a `carrier` `name` is an actor an objective can ask for
+  destroyed), a civilian drawn by the seed (`m.filled(ScenarioLoader.CIVILIAN_PLACEHOLDER)`), `m.transient` so a
+  skipped wave leaves nothing behind, `m.show_hull`, `m.hold_route_end`, an opening cinematic with the controls held.
+- `tutorial.gd`: the station launch (`m.launch_from`, `m.launch_squadron`), control checks (`m.run_checks`), routes flown
+  with an instructor (`m.fly_route`), `m.note` / `m.noted`, `m.checkpoint` for a restart, `m.award_rank`, and its grading
+  data in `data/missions/tutorial_rules.json`.
+
+## Capitals and minefields
+
+- **A parked capital:** a `capitals[]` entry in the scenario (`type` a capital id from the catalogue, `name`, `offset`,
+  `forward`, `helm` `hold` or `free`, `hangar`). It needs no pool. It is not a mission actor: the stage knows the player, the
+  buoys, the jumpgates, pooled ships and carriers only, so a `destroyed` or `proximity` trigger or `m.alive` naming it never
+  sees it. Ask for its loss with the fact `capitals_destroyed` (`{"kind": "fact", "fact": "capitals_destroyed",
+  "at_least": 1}`) and for an approach with a point, not its name.
+- **A capital that arrives:** `m.spawn` with `"via": "carrier"` and a `carrier` block (the carrier tactics options are listed
+  in scenario-schema.md's words). Give the carrier a `name` and it is an actor.
+- **A minefield at load:** a `minefields[]` entry (`faction`, `kind`, `pattern` and its size keys, `centre`, `count`,
+  `seed`). **During the mission:** `m.lay_minefield(entry)`, the same entry plus `anchor` (`origin` or `player`) and `at`.
+- Whose orders a faction's capitals take: `capital_orders` in the scenario, or `m.set_capital_orders(faction, takes)`.
+
+## Pitfalls
+
+Each rule names the code or test that holds it.
+
+- **Wait, never poll.** A step waits only through `m` (`until`, `wait`, `say`, `player_did`, `until_objective`, `cinematic`,
+  `check`), never on its own timers or signals: that is how `mission skip` fast-forwards a step and `mission goto` reaches a
+  later one. In a skipped step every wait returns at once, so `while m.alive("X"): await m.wait(1.0)` spins; after
+  `MissionApi.SKIP_SPIN_LIMIT` (1 000) such returns the step is reported with `push_error` and waits a tick at a time
+  (`test_mission_sequencer.gd`: `test_a_polling_step_under_skip_is_reported_and_does_not_spin`).
+- **A skip forces what it waits for.** A skipped `until` makes its trigger true: a proximity, area or `arrived` puts the
+  actor at the goal, a `destroyed` takes the named ships out of play. World changes (`spawn`, `send`, objectives) still run.
+  So a skipped run must leave the world as a flown one would: `m.transient` for ships that only matter in one step,
+  `m.gather` for where a flown step leaves a group (`test_triggers.gd`: the `test_forced_*` tests).
+- **The script ending does not end the mission.** Only `m.end`, the result rules or the player's death do. The last step
+  completes the last primary or calls `m.end(true, ...)`; otherwise the mission runs on with no step (`test_every_mission.gd`:
+  the dry run must end in success).
+- **Not yet arrived is not destroyed.** `destroyed` counts a name only once it was seen in play and is gone, so an objective
+  or an `until` may be live before its ships spawn. A name the game never had stays "not arrived", and forcing it releases
+  nothing (`MissionWorld`; `test_triggers.gd`: `test_a_name_never_seen_in_play_is_not_destroyed`,
+  `test_forcing_a_never_seen_name_releases_nothing_and_latches`). A typo in a name waits for ever.
+- **Replacements reuse wing names.** `WingDirector.replenish` flies a replacement under the lost wingman's callsign when the
+  next wave starts, so a `destroyed` on wing names is safe only as an objective's `fail` with `all` false (Civilian escort's
+  `home`): it fails at the loss, before any replacement, and failure is final. A success trigger or an `until` on wing names
+  can be met, or undone, by a replacement. Civilian escort runs no `waves` (which replenish) and pools exactly its two
+  wingmen (`test_wing_replenish.gd`: `test_a_downed_wingman_is_replaced_by_its_callsign_when_the_next_wave_starts`).
+- **Pools cover the worst case.** `m.spawn` takes a ship from the scenario's `pools`; a spawn past its pool is an error and
+  the ship never comes. Count every ship any path through the script can spawn, at once or over time (Civilian escort:
+  6 + 8 + 10 raiders, pool 24). Ships placed at load (`spawns`, `wings`) come out of the same pools
+  (`test_mission_runner.gd`: `test_a_spawn_past_its_pool_is_an_error`; `test_every_mission.gd`'s skip run).
+- **A place, not a buoy.** A buoy can be shot away in a fight beside it, and a trigger on its name then never holds. Test the
+  ship against the buoy's point (`TriggerSpec.near_point(ship, point, radius)`, or `"to": [x, y, z]` in JSON), not
+  `proximity` to the buoy (`civilian_escort.gd`'s `_near_beta`; `test_civilian_escort.gd`:
+  `test_the_waves_and_the_arrival_do_not_need_nav_beta_in_one_piece`).
+- **Never write a control's name.** A line, briefing, objective text or script string that means a control writes
+  `{action:<name>}` (`Tap {action:autotrack}.`), or `{action:a,b}` when the pad and the keyboard use different actions;
+  `ControlText` shows the binding in use now. `tests/unit/test_text_names_no_control.gd` reads `data/dialog/`,
+  `data/missions/` and `data/scenarios/` and fails on a control named in prose or a placeholder that names no action of the
+  input map (`project.godot`'s `[input]` section).
+- **A fighter cannot jump alone.** `"arrival": "jump"` opens the ship's own jump point only for a jump-capable hull (the
+  catalogue's "jump capable" column); any other needs `"via": "gate"` (a scenario with a jumpgate) or `"via": "carrier"`,
+  else the spawn is an error and the ship stays where it was placed (`MissionStage._jump_in`).
+- **Send a ship once it is in play.** `m.send` refuses a ship not yet in play with an error: a `gate` arrival is out of play
+  until it is through. A fighter riding docked on its carrier (`"carrier": {"arrival": "docked"}`) is in play at once.
+- **Nothing after the end.** After `end` a step that waits never resumes and world changes are ignored.
+- **`until_objective` on a hidden objective** warns and waits until it is shown and finished: `objective_add` it first.
+- **Babylon 5 falling fails the mission** (`station destroyed`) unless the script sets `m.needs_station = false`.
+
+## Testing
+
+`MissionTestCase` drives the real game (`fly(id, seed)`), steps (`goto(step)`, `skip_to_end()`), the console (`run(line)`),
+and reads the result (`journal_has(prefix)`, `assert_ended(success, reason)`, `debrief()`); `dry_run(id, seed)` plays the
+script alone in milliseconds. The journal lists every world change in order (`spawn RAIDER 1 raider_fighter`,
+`objective raiders done`, `end success: ...`):
+
+```gdscript
+extends MissionTestCase
+
+
+func test_the_raid_comes_and_it_ends_in_success() -> void:
+	await fly(&"picket_duty", 1)
+	await goto(&"raid")
+	assert_true(journal_has("spawn RAIDER 1"))
+	await skip_to_end()
+	assert_ended(true)
+```
+
+Run one file, under the read lock (`CLAUDE.md`, "Locks"), against HEAD plus your staged changes (`CLAUDE.md`, "Verify
+against the committed code"):
+
+```
+SCS_LOCK_LABEL=<task> scripts/godot_lock.sh read -- .tools/godot/godot --headless --path . \
+  -s addons/gut/gut_cmdln.gd -gtest=res://tests/integration/test_<id>.gd -gexit
+```
+
+Then the same with `-gtest=res://tests/integration/test_every_mission.gd`, and `tests/unit/test_text_names_no_control.gd`.
+
+## Console commands a mission needs
+
+Open the console with the ` key (full list: `info.md`).
+
+| Command | Does |
+|---|---|
+| `play <id> [seed]` | Plays the mission through the loading screen; the same seed plays the same run. |
+| `mission status` | Id, title, state, step n/N, time, result. |
+| `mission goto <step>` | Skips every step before `<step>`. |
+| `mission skip` | Fast-forwards the current step, making what it waits for true. |
+| `mission objectives` / `mission journal` | Every objective's state; the tail of the journal. |
+| `state mission`, `state dialog`, `state debrief` | The mission, the comms panel, the last debrief as key = value. |
+| `god on`, `kill all`, `kill target` | Invulnerable player; destroy every raider or the target. |
+| `retry [start\|checkpoint]` | From the debrief, the same mission and seed again. |
+
+## Checklist
+
+- [ ] `data/scenarios/<id>.json` loads (`play <id>` or the dry run); `scenario_id` is `<id>`; `order` set.
+- [ ] Every ship the script spawns is in `pools`, counted for the worst case.
+- [ ] Every `m.say` id and every `closing_lines` value is in `data/dialog/<id>.json`, with a known speaker.
+- [ ] No control named in prose; `{action:<name>}` only.
+- [ ] Every step waits through `m` only; no polling loop.
+- [ ] Triggers on places, not buoys; no success trigger or `until` on wing names.
+- [ ] The last step ends the mission; the dry run and the skip run in `test_every_mission.gd` pass.
+- [ ] `tests/integration/test_<id>.gd` passes; the `.uid` files are committed.
+
+## When the API is not enough
+
+A new verb or trigger kind is framework work: see `docs/architecture/missions.md` (grep it, do not read it whole), add the
+verb to `src/mission/mission_api.gd` with a doc comment and to `MissionApiDoc.GROUPS`, then run
+`scripts/gen_mission_api.sh`; a new scenario key goes into `ScenarioLoader`'s key lists and `scripts/gen_scenario_schema.sh`.
