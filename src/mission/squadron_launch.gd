@@ -55,6 +55,25 @@ static func load_settings(path: String = DEFAULT_PATH) -> Dictionary:
 	return out
 
 
+## Why a squadron launch cannot start now, or "": its `settings` loaded, the player alive, no squadron launch (`current`) or
+## player launch going, and a station `s` with power.
+static func problem(settings: Dictionary, services: GameServices, current: SquadronLaunch, player_launching: bool,
+		s: Station) -> String:
+	if not bool(settings.get("ok", false)):
+		return "no squadron launch data (%s)" % DEFAULT_PATH
+	if services == null or not services.player_alive:
+		return "no player to launch"
+	if current != null and current.running():
+		return "the squadron launch is running"
+	if player_launching:
+		return "the player is already launching"
+	if s == null:
+		return "no station in this scenario (anchor it on babylon5)"
+	if not s.has_power():
+		return "%s has no power" % Station.DISPLAY_NAME  # a hulk or a wreck launches nothing
+	return ""
+
+
 func _init(p_director: LaunchDirector, p_wing: String, p_door: int, p_settings: Dictionary) -> void:
 	director = p_director
 	wing = p_wing.to_lower()
