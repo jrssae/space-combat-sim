@@ -5,9 +5,9 @@ extends ShipBody
 ## `FlightOutput`: each pod nozzle's force at that nozzle (so pod torque is real `r × F` physics), the RCS force and
 ## torque at the centre of mass, and `mass * World.environment_accel(position)` (the frame's residual, M6-T04).
 ##
-## The class everyone names. It keeps the per-tick code, the speed reference it reads, the build, the far dot and the running
-## lights; the flight body's state and its cold methods are in `ShipBody`, the hull's looks in `ShipLooks`, the console in
-## `ShipConsole`.
+## The class everyone names. It keeps the per-tick code, the speed reference it reads, the build, the far dot's switch and the
+## running lights; the flight body's state and its cold methods are in `ShipBody`, the hull's looks (with what a far dot hides
+## and the cockpit screens) in `ShipLooks`, the console in `ShipConsole`.
 ##
 ## It never reads `Input`: Main (or later an AI pilot) calls `set_flight_command` / `set_combat_command` every tick
 ## before this node's `_physics_process` (a parent processes before its children). Held values persist until the
@@ -55,7 +55,6 @@ var running_lights: bool = true:
 var livery: Livery = null
 var _track_prev_dir: Vector3 = Vector3.ZERO
 var _track_rate_w: Vector3 = Vector3.ZERO
-static var _warned_no_screens: bool = false
 var _interior_visible: bool = false
 # Whether the ship is drawn as a far dot.
 var _far_dot: bool = false
@@ -383,32 +382,9 @@ func set_far_dot(on: bool) -> void:
 	if on == _far_dot:
 		return
 	_far_dot = on
-	_apply_far_interpolation()
+	ShipLooks.apply_far_interpolation(self, on)
 	_apply_hull_visuals()
-	for path: NodePath in [^"ThrusterVisuals", ^"Thrusters", ^"RunningLights", ^"Guns", ^"CargoPods"]:
-		var node := get_node_or_null(path) as Node3D
-		if node != null:
-			node.visible = not on
-	for child: Node in get_children():
-		if child is TurretMount:
-			(child as TurretMount).visible = not on  # a far dot draws no turret (M5-T21)
-	var dots: FarDots = FarDots.attach(world) if on else FarDots.of(world)
-	if dots != null:
-		if on:
-			dots.add(self)
-		else:
-			dots.remove(self)
-
-
-# A far dot's ship is not interpolated: nothing of it is drawn but a dot, so a rebase has no history to reset on its nodes
-# (M4-T14). Back near, it blends again from where it is.
-func _apply_far_interpolation() -> void:
-	var mode: Node.PhysicsInterpolationMode = Node.PHYSICS_INTERPOLATION_MODE_OFF if _far_dot \
-			else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
-	if physics_interpolation_mode == mode:
-		return
-	physics_interpolation_mode = mode
-	reset_physics_interpolation()
+	ShipLooks.show_far_dot(self, world, on)
 
 
 ## Whether the ship is drawn as a far dot now.
@@ -459,32 +435,17 @@ func _build() -> void:
 		if cockpit_anchor != null:
 			cockpit_anchor.transform = _hardpoints.cockpit_camera
 		_looks.place_cabin_emitter(cockpit_anchor)
-		_build_collision()
+		_hit_volumes.build(self, _hardpoints, lean)
 		_build_muzzles()
 	livery = _looks.load_visuals(spec, hull, cockpit_interior, livery, console_owner, display_name())
 	_apply_hull_visuals()
 	_build_running_lights()
-	_build_cockpit_screens()
+	if console_owner:
+		cockpit_screens = _looks.build_cockpit_screens(self, cockpit_screens, _hardpoints, cockpit_interior, spec.asset_id,
+				_interior_visible)
 	_output = _idle_output()
 	_output_tick = -1
 	_join_batch()
-
-
-# On the ship the player flies, when its hardpoints have a console: a rebuild only places what exists.
-func _build_cockpit_screens() -> void:
-	if not console_owner or cockpit_interior == null or cockpit_interior.mesh == null:
-		return
-	if _hardpoints.screens.is_empty():
-		if _hardpoints.valid and not _warned_no_screens:
-			_warned_no_screens = true  # stale generated assets would otherwise just look like the old 2D HUD
-			push_warning("Ship: %s lists no screens (run scripts/gen_assets.sh)" % spec.asset_id)
-		return
-	if cockpit_screens == null:
-		cockpit_screens = CockpitScreens.new()
-		cockpit_screens.name = "CockpitScreens"
-		add_child(cockpit_screens)
-	cockpit_screens.setup(_hardpoints.screens, cockpit_interior)
-	cockpit_screens.set_shown(_interior_visible)
 
 
 # One node with three markers per ship, built once: a rebuild only places them again.

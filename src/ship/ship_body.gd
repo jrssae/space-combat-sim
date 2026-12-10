@@ -3,7 +3,8 @@ extends RigidBody3D
 ## The flight body under every `Ship` (architecture §3, §4, §5): the state the flight paths read each tick and the cold methods
 ## that change it. `Ship` (the class everyone names) extends it and keeps the per-tick code (`_physics_process`, `batch_gather`,
 ## the command's preparation), the build, the looks and the console. A field or method belongs here when the flight batch, the
-## rows or the hit volumes read or change it; nothing here calls a `Ship` method.
+## rows or the hit volumes read or change it (the volumes' shapes are built by `ShipHitVolumes`); nothing here calls a `Ship`
+## method.
 ##
 ## Reaction mass: every tick the flow the model reports is drawn from a `FuelTank` (sized by `ShipSpec.fuel_capacity_kg`,
 ## never drawn down while `settings.fuel_unlimited` is on), and when the tank is empty the model is told to cut all thrust.
@@ -74,9 +75,8 @@ var _flight_fresh: bool = false
 var _combat: CombatCommand = CombatCommand.new()
 var _combat_fresh: bool = false
 var _muzzles: Array[Node3D] = []
-var _collision_nodes: Array[CollisionShape3D] = []
-# A lean ship's collision shapes: one shape owner of the body per hit volume.
-var _shape_owners: PackedInt32Array = PackedInt32Array()
+# The hit volumes' shapes in Jolt.
+var _hit_volumes: ShipHitVolumes = ShipHitVolumes.new()
 var _applied_force: Vector3 = Vector3.ZERO
 ## The ship's slot in its flight batch's native step (-1 for none); the batch sets it.
 var batch_slot: int = -1
@@ -466,15 +466,7 @@ func get_chase_offset() -> Vector3:
 ## Moves the hit volumes whose names begin with `prefix` by `turn` (the hull's frame) from where they were built: a shuttle's
 ## wings fold up for a bay, and what it collides with folds with them.
 func turn_collision(prefix: String, turn: Transform3D) -> void:
-	for i: int in _hardpoints.collision.size():
-		var entry: Dictionary = _hardpoints.collision[i]
-		if not str(entry["name"]).begins_with(prefix):
-			continue
-		var placed: Transform3D = turn * (entry["transform"] as Transform3D)
-		if lean and i < _shape_owners.size():
-			shape_owner_set_transform(_shape_owners[i], placed)
-		elif not lean and i < _collision_nodes.size():
-			_collision_nodes[i].transform = placed
+	_hit_volumes.turn(self, _hardpoints, lean, prefix, turn)
 
 
 # §5.4: no gravity, no damping on the body *and* REPLACE so the project defaults are not combined in, never asleep
@@ -519,34 +511,11 @@ func _strip_for_lean() -> void:
 
 # Freed at once rather than queued: a rebuild must not leave the old shapes in the body for the rest of the frame.
 func _clear_built() -> void:
-	for node: Node in _collision_nodes:
-		remove_child(node)
-		node.free()
-	_collision_nodes.clear()
-	for owner_id: int in _shape_owners:
-		remove_shape_owner(owner_id)
-	_shape_owners.clear()
+	_hit_volumes.clear(self)
 	for marker: Node3D in _muzzles:
 		marker.get_parent().remove_child(marker)
 		marker.free()
 	_muzzles.clear()
-
-
-# A node per hit volume, or on a lean ship a shape owner of the body each: the same shapes and contacts without the nodes.
-func _build_collision() -> void:
-	for entry: Dictionary in _hardpoints.collision:
-		if lean:
-			var owner_id: int = create_shape_owner(self)
-			shape_owner_add_shape(owner_id, entry["shape"])
-			shape_owner_set_transform(owner_id, entry["transform"])
-			_shape_owners.append(owner_id)
-			continue
-		var node := CollisionShape3D.new()
-		node.name = ("Collision_" + str(entry["name"])).to_pascal_case().validate_node_name()
-		node.shape = entry["shape"]
-		node.transform = entry["transform"]
-		add_child(node)
-		_collision_nodes.append(node)
 
 
 func _build_muzzles() -> void:

@@ -1,7 +1,8 @@
 class_name ShipLooks
 extends RefCounted
-## How a ship's hull is drawn: its textured mesh (`MeshAssets`, architecture §7, §9) and livery, the cockpit's meshes and the
-## canopy seen from inside, and the cabin lamp. The `Ship` owns one and hands it the nodes and flags each call needs.
+## How a ship's hull is drawn: its textured mesh (`MeshAssets`, architecture §7, §9) and livery, the cockpit's meshes, screens
+## and the canopy seen from inside, the cabin lamp, and what a far dot hides. The `Ship` owns one and hands it the nodes and flags
+## each call needs.
 ##
 ## The hull node draws the asset's one shared textured mesh, so every copy instances; while the cockpit interior is shown it
 ## draws the hull's OBJ (the view the cockpit was built around) with the canopy cleared. Meshes load guarded, so the scene
@@ -10,6 +11,7 @@ extends RefCounted
 const COCKPIT_MESH_FILE: String = "cockpit_interior.obj"
 
 static var _clear_material: StandardMaterial3D = null
+static var _warned_no_screens: bool = false
 
 ## The hull's textured mesh as loaded (null before it is generated).
 var hull_mesh: Mesh = null
@@ -98,6 +100,55 @@ func apply_cabin_emitter(ship: Node3D, shown: bool) -> void:
 		rig.add_emitter(cabin_emitter)
 	else:
 		rig.remove_emitter(cabin_emitter)
+
+
+## The console's screens on the ship the player flies, when its hardpoints have a console: made once, a rebuild only places
+## them. Returns the screens the ship holds now (`screens`, or the new ones; null without an interior).
+func build_cockpit_screens(ship: Node3D, screens: CockpitScreens, hardpoints: Hardpoints, interior: MeshInstance3D,
+		asset_id: String, interior_visible: bool) -> CockpitScreens:
+	if interior == null or interior.mesh == null:
+		return screens
+	if hardpoints.screens.is_empty():
+		if hardpoints.valid and not _warned_no_screens:
+			_warned_no_screens = true  # stale generated assets would otherwise just look like the old 2D HUD
+			push_warning("Ship: %s lists no screens (run scripts/gen_assets.sh)" % asset_id)
+		return screens
+	if screens == null:
+		screens = CockpitScreens.new()
+		screens.name = "CockpitScreens"
+		ship.add_child(screens)
+	screens.setup(hardpoints.screens, interior)
+	screens.set_shown(interior_visible)
+	return screens
+
+
+## What a far dot hides (its plumes, markers, guns, cargo pods and turrets) and the world's `FarDots` that draws it instead;
+## `on` false shows them again.
+static func show_far_dot(ship: Ship, world: WorldFrame, on: bool) -> void:
+	for path: NodePath in [^"ThrusterVisuals", ^"Thrusters", ^"RunningLights", ^"Guns", ^"CargoPods"]:
+		var node := ship.get_node_or_null(path) as Node3D
+		if node != null:
+			node.visible = not on
+	for child: Node in ship.get_children():
+		if child is TurretMount:
+			(child as TurretMount).visible = not on
+	var dots: FarDots = FarDots.attach(world) if on else FarDots.of(world)
+	if dots != null:
+		if on:
+			dots.add(ship)
+		else:
+			dots.remove(ship)
+
+
+## A far dot's ship is not interpolated: nothing of it is drawn but a dot, so a rebase has no history to reset on its nodes.
+## Back near, it blends again from where it is.
+static func apply_far_interpolation(ship: Node3D, far_dot: bool) -> void:
+	var mode: Node.PhysicsInterpolationMode = Node.PHYSICS_INTERPOLATION_MODE_OFF if far_dot \
+			else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	if ship.physics_interpolation_mode == mode:
+		return
+	ship.physics_interpolation_mode = mode
+	ship.reset_physics_interpolation()
 
 
 ## The cabin lamp leaves the light competition with the ship.
