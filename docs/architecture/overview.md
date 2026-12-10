@@ -35,7 +35,7 @@ One folder per area; a class is one file with the same name in snake case.
 | `src/ui/` | Fonts and fixed-width readouts | `GameFonts`, `ReadoutText` |
 | `src/debug/` | Session-only cheats | `DebugFlags` |
 
-The largest files are `docking_director.gd` (1 734 lines), `station_traffic.gd` (1 583), `main.gd` (1 426) and `ship.gd` (1 321);
+The largest files are `docking_director.gd` (1 734 lines), `station_traffic.gd` (1 583), `main.gd` (about 1.5k lines) and `ship.gd` (1 321);
 `tests/size_ratchet.txt` lists every file over its limit.
 
 ### `native/src/` (Rust, gdext)
@@ -121,9 +121,10 @@ Main (Node3D, main.gd)              process_mode ALWAYS (set in _ready), so Star
 add `PipelineWatch`, then its hosts and directors as its own children in this order: `StarSystemHost`, `JumpgateHost`, `InteractionHost`,
 `CargoBayHost`, `FarPropHost`, `LaunchDirector`, `StationTraffic`, `AutopilotAbort`, `DockingDirector`, `ShipDocks`,
 `StationCommands`, `CapitalOrders`, `TourDirector`, the `MissionRunner` (when the scenario has a mission), `FlightReference`,
-`Letterbox`, `ShipSwapHost`, `PauseMenu`, the `EncounterDirector` (when the scenario has a pool file), `CommsMenuDirector`, `TargetMenuDirector`, `NavGoto`, `ShaderWarmup`.
-`Main._setup_perf` adds the stand-ins and attaches the tier and capital nodes under `World`. Each child gets `main` or what it
-needs in its `setup`.
+`Letterbox`, `ShipSwapHost`, `PauseMenu`, then (from `_setup_perf`) `PerfProbe`, `BenchRunner`, `LookScene`, `StationScene`, the `EncounterDirector` (when the scenario has a pool file), `CommsMenuDirector`, `TargetMenuDirector`, `NavGoto`, `ShaderWarmup`.
+`Main._setup_perf` also adds the stand-ins and attaches the tier and capital nodes under `World`. A host declares
+`var services: GameServices`; Main sets it before `add_child`, and factories take `services` first. Never add a `Main` field
+or a `get_parent() as Main` cast: put what the host needs on `GameServices` (`src/game/game_services.gd`).
 
 The seams from `CLAUDE.md`:
 
@@ -191,31 +192,13 @@ Per-tick work that scales with the number of ships, bolts or missiles is Rust in
 and per-event logic are typed GDScript. `CLAUDE.md` ("Rules of the road", the two-languages and threads rules) is the rule;
 `docs/architecture/native-core/` says where each kernel sits.
 
-## `Main`'s public members (T20's input)
+## How the hosts reach the game
 
-Counted with `git grep -ohE '\b(main|_main|p_main)\.[a-z_]+' -- 'src/*.gd'` (the regex also catches `host.main.`), minus four
-false hits (`main.tscn` in strings, a local `main` in `thruster_layout.gd`): **1 091 reach-ins, in 35 files, to 55 members of
-`Main` and 4 `Node` methods.** The most: `jumpgate_host.gd` 126, `docking_director.gd` 124, `station_traffic.gd` 92,
-`launch_director.gd` 78, `cargo_bay_host.gd` 66, `encounter_director.gd` 53, `bench_runner.gd` 45.
+Hosts and directors take a `GameServices` (`src/game/game_services.gd`), not `Main`: the player, the world nodes, the pools
+and the other hosts are its fields. `python3 scripts/main_reach_ins.py` lists the files that still reach `Main` (being
+migrated; its guard is name-based). `Game` sets seven properties on `Main` by name.
 
-| Group | Total | Members (count) |
-|---|---|---|
-| Player | 361 | `ship` 205, `player_alive` 54, `combatant` 40, `player_type()` 22, `adapter` 11, `input_source` 8, `controls_locked()` 6, `player_died` (signal) 6, `cannon` 2, `autopilot_look_point()` 2, `player_respawned` (signal) 1, `build_player()` 1, `adopt_player()` 1, `start_with_hull_launch()` 1, `debug_throttle` 1 |
-| World and scene nodes | 374 | `world` 203, `ships` 67, `camera_rig` 65, `space_environment` 12, `audio` 11, `hud` 5, `effects` 5, `targets` 2, `debris` 2, `buoys` 2 |
-| Combat directors (`main.tscn`) | 80 | `wings` 65, `director` 11, `waves` 4 |
-| Hosts and directors (`_ready`) | 227 | `traffic` 32, `launches` 31, `docking` 28, `gates` 26, `mission` 14, `far_props` 14, `ship_docks` 10, `bench` 10, `tours` 8, `pause_menu` 8, `flight_reference` 8, `encounter_director` 7, `capital_orders` 6, `station_commands` 5, `cargo_bay` 5, `letterbox` 5, `interactions` 4, `target_menu` 3, `comms` 2, `star_system` 1 |
-| Run settings and pools | 37 | `scenario_seed` 21, `ensure_free()` 6, `ensure_pool()` 4, `raider_pool_size` 2, `ally_pool_size` 2, `mission_checkpoint` 1, `scenario_route()` 1 |
-| `Node` API | 12 | `set` 7 (`game.gd`, by name), `add_child` 2, `get_node` 2, `get_node_or_null` 1 |
-
-Top ten: `ship` 205, `world` 203, `ships` 67, `wings` 65, `camera_rig` 65, `player_alive` 54, `combatant` 40, `traffic` 32,
-`launches` 31, `docking` 28.
-
-How they reach `Main`: 23 classes hold a `var main: Main` field, most set in `Main._ready` (`gates.main = self`); `mission_stage.gd`
-keeps `_main`; `MissionRunner.create`, `EncounterDirector.create` and `GateWingJump.begin` take `p_main`; three reach it through
-another object (`transit_console.gd` via `host.main`, `cargo_pod_scene.gd` via `station.main`, `liner_traffic.gd` via
-`traffic.main`); `look_scene.gd` casts `get_parent() as Main`; `game.gd` sets seven properties by name.
-
-What T20 must keep in mind, from the code:
+What to keep in mind, from the code:
 
 - The player is reassigned at run time: `GameServices.adopt_player` (`Main.adopt_player` forwards to it) sets `combatant`, `ship`,
   `thrusters`, `cannon`; `ShipSwapHost` points the rest of the scene at the new ship. Some nodes keep their own copy, for example

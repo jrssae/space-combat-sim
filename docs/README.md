@@ -6,7 +6,7 @@ grepped, never read whole.
 
 ## Find your way in the code
 
-1. `docs/architecture/overview.md` (5.3k): the modules, the autoloads, the scene tree, the tick order, `Main`'s members,
+1. `docs/architecture/overview.md` (4.9k): the modules, the autoloads, the scene tree, the tick order, how hosts reach the game,
    where data lives
 
 ## Write a mission

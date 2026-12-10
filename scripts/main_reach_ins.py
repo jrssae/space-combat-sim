@@ -11,7 +11,8 @@ Usage:
 Counted, with comments and strings stripped: the `Main` type named anywhere (`var main: Main`, `get_parent() as Main`), a
 variable called `main`, `_main` or `p_main` reached into (`main.ship`), and another object's `main` read (`host.main`).
 `src/game/main.gd` and `src/autoload/game.gd` (which builds Main and sets its exports) are exempt; a local that is not a Main
-is allow-listed by its file and line text.
+is allow-listed by its file and line text. The guard is name-based: it does not see an untyped alias
+(`var host = get_parent(); host.ship`), so that is the gate's limit.
 """
 
 from __future__ import annotations

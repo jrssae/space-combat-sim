@@ -38,6 +38,10 @@ class MainReachInsTest(unittest.TestCase):
         self.assertEqual(len(_MOD.THROUGH.findall(lines[1])), 1)
         self.assertEqual(_MOD.count_file(ROOT / "src" / "ship" / "thruster_layout.gd"), (0, 0))
 
+    def test_an_untyped_alias_is_not_counted(self) -> None:
+        line = _MOD.strip_code("var host = get_parent()\nhost.ship.fire()\n")[1]
+        self.assertEqual(len(_MOD.REACH.findall(line)) + len(_MOD.TYPE_NAME.findall(line)), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
