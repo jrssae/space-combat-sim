@@ -40,32 +40,22 @@ const CHECK_S: float = 1.0
 ## A raid goes for a civilian at most this far from the player.
 const CIVILIAN_REACH_M: float = 20000.0
 ## Encounter civilians call out their position this far (a transponder), so a raid sent at one from 6-12 km finds it.
-const TRANSPONDER_M: float = ShipPool.CIVILIAN_BROADCAST_RANGE_M
+const TRANSPONDER_M: float = EncounterPlacer.TRANSPONDER_M
 ## Room for a carrier's arrival and departure points for a few raids at once.
 const JUMP_POINTS: int = 8
 ## Carriers built with the pools: enough for the raids that can overlap under the ship cap.
 const CARRIERS: int = 3
 ## How a raid not sent through the gate by the share comes in (the pools file's `via.raid`).
-const VIA_CARRIER: StringName = &"carrier"
-const VIA_GATE: StringName = &"gate"
+const VIA_CARRIER: StringName = EncounterPools.VIA_CARRIER
+const VIA_GATE: StringName = EncounterPools.VIA_GATE
 ## Forced events' indices start here, far past any session's schedule.
 const FORCED_INDEX: int = 1000000
 ## Events use the gate only while the player is this close to it, so its traffic is seen (and not released at once at 40 km).
 const GATE_REACH_M: float = 25000.0
-## Ships of one gate arrival come out this far apart, side by side.
-const GATE_SPREAD_M: float = 150.0
-## Patrols and traffic out of the gate fly this far along its axis before their route ends.
-const GATE_OUT_M: float = 15000.0
 ## A raid goes for the station only while the player is this close to it, so the fight is seen.
 const STATION_RAID_REACH_M: float = 25000.0
 ## A station raid comes out this much farther from the station's centre than a raid from its target, clear of its hull.
 const STATION_STANDOFF_M: float = 5000.0
-const PATROL_CALLSIGNS: Array[String] = ["BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT"]
-## A civilian whose catalogue entry gives no `callsign` calls in under this.
-const CIVILIAN_CALLSIGN: String = "CIVILIAN"
-const RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider"}
-const STATION_RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider", "orders": "attack", "objective": Station.DISPLAY_NAME}
-const ALLY_AI: Dictionary = {"type": "ai", "profile": "ally_starfury", "orders": "engage"}
 
 signal event_started(event: EncounterEvent)
 signal ship_released(combatant: Combatant)
@@ -113,6 +103,7 @@ var station_run: bool = false
 var raid_via: StringName = VIA_CARRIER
 var carrier_options: Dictionary = {}
 
+var _placer: EncounterPlacer = null
 var _check_in_s: float = 0.0
 # One entry a ship in play: {combatant, brain, path (BehaviourFollowPath or null), index, kind}.
 var _own: Array[Dictionary] = []
@@ -126,41 +117,21 @@ static func pools_file(scenario_id: StringName) -> String:
 
 ## A director for the scene the services belong to from the pools file at `path`, under its root, off. Null (with a warning) when the file is broken.
 static func create(p_services: GameServices, path: String) -> EncounterDirector:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not (parsed is Dictionary):
-		push_warning("EncounterDirector: %s is not a JSON object; no encounters" % path)
+	var parsed: Dictionary = EncounterPools.parse(path)
+	if parsed.is_empty():
 		return null
 	var director := EncounterDirector.new()
 	director.name = NODE_NAME
 	director.services = p_services
 	director.pools_path = path
 	director.seed_value = p_services.scenario_seed
-	var raw_pools: Variant = (parsed as Dictionary).get("pools", {})
-	if raw_pools is Dictionary:
-		for type: Variant in raw_pools:
-			if ShipCatalog.has_type(StringName(str(type))):
-				director.pools[StringName(str(type))] = maxi(int(raw_pools[type]), 0)
-			else:
-				push_warning("EncounterDirector: %s: unknown ship type '%s'" % [path, type])
-	var raw_weights: Variant = (parsed as Dictionary).get("weights", {})
-	if raw_weights is Dictionary and not (raw_weights as Dictionary).is_empty():
-		var w: Dictionary = {}
-		for kind: StringName in EncounterPlan.KINDS:
-			w[kind] = float((raw_weights as Dictionary).get(String(kind), 0.0))
-		director.weights = w
-	director.gate_shares = EncounterPlan.parse_gate_shares((parsed as Dictionary).get("gate"))
-	director.station_raid_share = clampf(float((parsed as Dictionary).get("station_raid_share", 0.0)), 0.0, 1.0)
-	director.station_run = bool((parsed as Dictionary).get("station_run", false))
-	var raw_via: Variant = (parsed as Dictionary).get("via", {})
-	if raw_via is Dictionary:
-		var raid: StringName = StringName(str((raw_via as Dictionary).get("raid", VIA_CARRIER)))
-		if raid == VIA_CARRIER or raid == VIA_GATE:
-			director.raid_via = raid
-		else:
-			push_warning("EncounterDirector: %s: via.raid must be carrier or gate, not '%s'" % [path, raid])
-	var raw_carrier: Variant = (parsed as Dictionary).get("carrier", {})
-	if raw_carrier is Dictionary:
-		director.carrier_options = raw_carrier
+	director.pools = parsed["pools"]
+	director.weights = parsed["weights"]
+	director.gate_shares = parsed["gate_shares"]
+	director.station_raid_share = parsed["station_raid_share"]
+	director.station_run = parsed["station_run"]
+	director.raid_via = parsed["raid_via"]
+	director.carrier_options = parsed["carrier"]
 	director.process_mode = Node.PROCESS_MODE_PAUSABLE
 	p_services.scene_root.add_child(director)
 	return director
@@ -172,6 +143,10 @@ func _ready() -> void:
 	jumps.world = services.world
 	services.effects.add_child(jumps)
 	jumps.prepare(JUMP_POINTS)
+	_placer = EncounterPlacer.new(services)
+	_placer.on_placed = _on_placed
+	_placer.on_transit = _on_transit
+	_placer.release_ship = _release_ship
 	services.director.ship_destroyed.connect(_on_ship_destroyed)
 	EncounterConsole.register(self)
 
@@ -349,11 +324,14 @@ func start(e: EncounterEvent) -> bool:
 		via = EncounterPlan.GATE_ARRIVE
 	if via != &"":
 		gate_events += 1
+	_placer.seed_value = seed_value
+	_placer.jumps = jumps
+	_placer.carrier_options = carrier_options
 	for k: int in e.count():
 		if via == EncounterPlan.GATE_ARRIVE:
-			_arrive_at_gate(e, k, types[k], target_name, gate)
+			_placer.arrive_at_gate(e, k, types[k], target_name, gate)
 		else:
-			_place(e, k, types[k], anchor, anchor_velocity, target_name, gate if via == EncounterPlan.GATE_DEPART else null)
+			_placer.place(e, k, types[k], anchor, anchor_velocity, target_name, gate if via == EncounterPlan.GATE_DEPART else null)
 	if station != null:
 		services.traffic.scramble_for_raid()
 	_started(e)
@@ -525,77 +503,6 @@ func _anchor_of(e: EncounterEvent, target: Combatant) -> UniversePos:
 	return services.world.to_universe(at)
 
 
-func _place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, anchor_velocity: Vector3,
-		target_name: String, depart_by: Jumpgate = null) -> void:
-	var ships: ShipPool = services.ships
-	var ship_name: String = _name_for(e, k, type)
-	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
-	var at: UniversePos = anchor.plus_local(e.positions[k])
-	var made: Dictionary = BrainFactory.from_behaviour(behaviour, at, hash([seed_value, e.index, k]))
-	if not bool(made["ok"]):
-		push_error("EncounterDirector: %s: %s" % [ship_name, made["error"]])
-		return
-	var brain: PilotBrain = made["brain"]
-	var path: BehaviourFollowPath = null
-	if not e.routes[k].is_empty() and brain is AiPilot:
-		var route: Route = depart_by.departure_route(services.world, e.cruise_mps) if depart_by != null else _route(e, k, anchor)
-		path = BehaviourFollowPath.attach(brain as AiPilot, route)
-	var velocity: Vector3 = e.velocities[k] + anchor_velocity
-	var basis: Basis = ScenarioLoader.basis_facing(velocity if velocity.length() > 1.0 else -e.positions[k])
-	var placed: Combatant = ships.acquire(ship_name, at, basis, velocity, brain, type)
-	if placed == null:
-		return
-	if e.jumps and jumps != null:
-		# Raiders cannot open a point: they come in behind their raid's carrier (M6-T23).
-		var carriers: CarrierJumps = CarrierJumps.attach(services.world)
-		var run: CarrierRun = carriers.run_for(jumps, at, -basis.z, placed.faction, carrier_options) if carriers != null else null
-		if run != null:
-			carriers.bring_through(run, placed.ship, placed.ship.linear_velocity)
-	if placed.cargo_pods != null and e.cargo_pods[k] >= 0:
-		placed.cargo_pods.set_count(e.cargo_pods[k])
-	if ShipCatalog.is_civilian(type):
-		placed.targetable.broadcast_range_m = TRANSPONDER_M
-	_own.append({"combatant": placed, "brain": brain, "path": path, "index": e.index, "kind": e.kind})
-	if depart_by != null and path != null:
-		placed.ship.tier_exempt = true  # the gate watches its node fly in
-		depart_by.send_departure(placed.ship, func(_ship: Node3D) -> void: _release_ship(placed, brain))
-
-
-# One ship of an event that comes out of the gate: taken from its pool once the blue vortex is open, beside the others of its
-# event, flying out along the gate's axis; a raider goes for its target, a patrol or traffic flies on along the axis.
-func _arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: String, gate: Jumpgate) -> void:
-	var ship_name: String = _name_for(e, k, type)
-	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
-	var offset := Vector3((float(k) - float(e.count() - 1) * 0.5) * GATE_SPREAD_M, 0.0, 0.0)
-	var made: Dictionary = BrainFactory.from_behaviour(behaviour, services.world.to_universe(gate.global_position),
-			hash([seed_value, e.index, k]))
-	if not bool(made["ok"]):
-		push_error("EncounterDirector: %s: %s" % [ship_name, made["error"]])
-		return
-	in_transit += 1
-	gate.request_arrival(func() -> void:
-		in_transit -= 1
-		var brain: PilotBrain = made["brain"]
-		var xform: Transform3D = gate.arrival_transform(offset)
-		var path: BehaviourFollowPath = null
-		if e.kind != &"raid" and brain is AiPilot:
-			var route := Route.new()
-			route.name = "ENCOUNTER %d" % e.index
-			route.pace = Route.PACE_NONE
-			route.yield_to_attack = e.kind == &"patrol"
-			route.cruise_mps = e.cruise_mps
-			route.add(services.world.to_universe(xform.origin + gate.arrival_velocity().normalized() * GATE_OUT_M))
-			path = BehaviourFollowPath.attach(brain as AiPilot, route)
-		var placed: Combatant = services.ships.acquire(ship_name, services.world.to_universe(xform.origin), xform.basis,
-				gate.arrival_velocity() + services.world.rest_velocity(), brain, type)
-		if placed == null:
-			return
-		gate.bring_through(placed.ship)
-		if ShipCatalog.is_civilian(type):
-			placed.targetable.broadcast_range_m = TRANSPONDER_M
-		_own.append({"combatant": placed, "brain": brain, "path": path, "index": e.index, "kind": e.kind}))
-
-
 # The scene's gate when this event may use it: a gate table, a gate, and the player within reach of it.
 func _gate_for(_e: EncounterEvent) -> Jumpgate:
 	if gate_shares.is_empty() or services.gates == null:
@@ -606,32 +513,17 @@ func _gate_for(_e: EncounterEvent) -> Jumpgate:
 	return gate
 
 
-func _name_for(e: EncounterEvent, k: int, type: StringName) -> String:
-	match e.kind:
-		&"raid":
-			return services.ships.next_name()
-		&"patrol":
-			return services.ships.next_name(PATROL_CALLSIGNS[e.index % PATROL_CALLSIGNS.size()], 1)
-	return services.ships.name_for(type, hash([seed_value, "encounter name", e.index, k]), civilian_callsign(type))
-
-
-## The callsign a civilian of `type` with no name list calls in under: its catalogue `callsign` (M10-T61).
+## The callsign a civilian of `type` with no name list calls in under: its catalogue `callsign`.
 static func civilian_callsign(type: StringName) -> String:
-	var callsign: String = ShipCatalog.entry_text(type, "callsign")
-	return callsign if not callsign.is_empty() else CIVILIAN_CALLSIGN
+	return EncounterPlacer.civilian_callsign(type)
 
 
-func _behaviour_for(e: EncounterEvent, type: StringName, target_name: String) -> Dictionary:
-	match e.kind:
-		&"raid":
-			if target_name == Station.DISPLAY_NAME:
-				return STATION_RAIDER_AI.duplicate()
-			var behaviour: Dictionary = RAIDER_AI.duplicate()
-			behaviour["objective"] = target_name
-			return behaviour
-		&"patrol":
-			return ALLY_AI.duplicate()
-	return ShipCatalog.civilian_behaviour(type)
+func _on_placed(entry: Dictionary) -> void:
+	_own.append(entry)
+
+
+func _on_transit(change: int) -> void:
+	in_transit += change
 
 
 # A departing ship went through the gate: back to its pool, if it still flies for the encounters.
@@ -641,19 +533,6 @@ func _release_ship(c: Combatant, brain: PilotBrain) -> void:
 			_release_at(i)
 			services.audio.reallocate_engines()
 			return
-
-
-# A straight route that ends where it ends: a patrol stands aside to fight what it meets, traffic keeps going.
-func _route(e: EncounterEvent, k: int, anchor: UniversePos) -> Route:
-	var route := Route.new()
-	route.name = "ENCOUNTER %d" % e.index
-	route.pace = Route.PACE_NONE
-	route.loop = false
-	route.yield_to_attack = e.kind == &"patrol"
-	route.cruise_mps = e.cruise_mps
-	for point: Vector3 in e.routes[k]:
-		route.add(anchor.plus_local(point))
-	return route
 
 
 # --- releasing --------------------------------------------------------------------------------------------------
