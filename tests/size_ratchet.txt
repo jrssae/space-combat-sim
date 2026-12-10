@@ -14,7 +14,6 @@ src/ai/ai_pilot.gd 1014 lines
 src/ai/ai_pilot_driver.gd 934 lines
 src/ai/tier_director.gd 738 lines
 src/audio/audio_director.gd 629 lines
-src/capital/capital_hangar.gd 856 lines
 src/capital/capital_ship.gd 775 lines
 src/combat/hit_resolver.gd 710 lines
 src/combat/ram_resolver.gd 633 lines

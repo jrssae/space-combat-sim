@@ -1,5 +1,5 @@
 class_name CapitalHangar
-extends CarrierDock
+extends HangarBays
 ## A capital carrier's hangar (M10-T17, D12.10, Q53, Q58, Q71, Q73): its craft in its bays, launched through the ship pool as
 ## its faction's, and recovered as the raider carrier recovers its own (Q25 to Q30). A child of the `CapitalShip`; the dock it
 ## extends flies the craft out of and into the bays on the native rows (`ScsDockRows`), and this node decides.
@@ -22,6 +22,8 @@ extends CarrierDock
 ## - A hulk or a ship with no power launches nothing and takes nobody in (Q72, Q78), nor does a lost bay.
 ## - **Visitors** (M10-T53): a craft that is not the hangar's (`ShipDock` flies it: the player, a mission's shuttle) may take
 ##   a berth its own craft leave free (`free_for_visitor`, `set_visitor`); the hangar keeps the berth and works the door.
+## This node decides (stock, wings, recall, the brain's API) and sends craft; `HangarBays` is the bay table, doors, lifts and the
+## pump; `HangarCraft` makes the craft ready from the pool.
 ## Console: command `hangar`, provider `hangars` (`HangarConsole`).
 
 ## The hangar finished a wing's queue: `wing` is its number (0 first), `size` the craft it sent.
@@ -32,25 +34,13 @@ signal recovered(ship: Ship, type: StringName)
 const NODE_NAME: StringName = &"Hangar"
 ## How often the hangar decides about wings and recovery, s.
 const DECIDE_S: float = 0.5
-## A door shuts this long after its bay was last used, s.
-const DOOR_IDLE_S: float = 3.0
-## Craft drawn onto a lift wait this long for others before it takes them down, s.
-const LIFT_GATHER_S: float = 2.0
-## A lift sinks for its next trip this long after its last trip reached the floor: its craft have run clear of it by then, s.
-const LIFT_CLEAR_S: float = 1.5
 ## How often the bays' doors, queues and lifts are looked at, s (the lifts' own motion is stepped every tick).
 const PUMP_S: float = 0.1
 
 ## Whether a carrier comes into play with its loadout's craft aboard (M10-T17, the maintainer: full by default). A test or a
 ## balance fight with a lone capital turns it off for its run (and back on after) to keep that capital's hangar empty.
 static var stocked_on_spawn: bool = true
-## A bay launches nothing while a craft coming home is this near its approach point, m.
-const RETURN_CLEAR_M: float = 400.0
 
-var ship: CapitalShip = null
-var options: Dictionary = {}
-## Craft aboard by type.
-var stock: Dictionary = {}
 ## Whether it launches and recovers on its own (the console and tests turn it off to drive it by hand; a jump still recalls).
 var auto: bool = true
 ## After the player's recall (M10-T77, Q101) it launches nothing of its own until a new threat (`HangarRules.new_threat`).
@@ -69,31 +59,25 @@ var recalling: bool = false
 ## Waiting to jump, and for how long.
 var jumping: bool = false
 var waited_s: float = 0.0
-## Readouts: wings sent, craft sent, craft recovered, craft left behind at a jump, launches refused (no power, no pool ship).
+## Readouts: wings sent, craft sent, craft recovered, craft left behind at a jump, launches refused (`refused`, in `HangarBays`).
 var wings_sent: int = 0
 var sent: int = 0
 var recoveries: int = 0
 var left_behind: int = 0
-var refused: int = 0
 ## Its own cost so far: ticks and their time, us (the dock's rows and this node's decisions; a readout).
 var ticks: int = 0
 var tick_us: float = 0.0
 
-var _bays: Dictionary = {}  # bay name -> {queue, since_s, idle_s, lift, aboard, gather_s, cradles}
 var _out: Dictionary = {}  # ship instance id -> {ship, combatant, type}
 var _decide_s: float = 0.0
 var _launching: bool = false
 var _fought: bool = false  # a hostile came within reach since everyone was last home
-var _clock_s: float = 0.0  # the hangar's own time while awake, for its lifts' cycle
 var _pump_s: float = 0.0
-var _moving: Array[BayElevator] = []  # the lifts on the move, stepped every tick
-var _lift_bay: Dictionary = {}  # lift -> its bay
 var _pool_ready: bool = false
 var _prepared: Dictionary = {}  # craft type -> ships this hangar has built into the pool
 var _held_floor: Vector2i = Vector2i.ZERO  # the fewest hostile fighters and warships within reach since the recall
 var _wings_gone: Array[int] = []  # the wings (0 first) out in this fight
 var _callsign_wing: int = 0  # the wing whose callsign the craft launching now take
-var _visitors: Dictionary = {}  # cradle -> whether the visiting craft kept there is passing the mouth now
 
 
 ## A hangar for `p_ship` from its bays and its hull's options; null when no bay takes craft. Call before it enters the tree.
@@ -110,15 +94,7 @@ static func make(p_ship: CapitalShip) -> CapitalHangar:
 	made.launch_gap_s = float(opts["launch_gap_s"])
 	made.capture_gate = made._may_enter
 	made.native_bodies = true
-	for i: int in berths.count():
-		var bay: String = berths.bays[i]
-		if not made._bays.has(bay):
-			made._bays[bay] = {"queue": [], "since_s": INF, "idle_s": 0.0, "lift": null, "aboard": [], "gather_s": 0.0,
-					"cradles": [], "lifted_at": -INF}
-		(made._bays[bay]["cradles"] as Array).append(i)
-		if berths.lift_m[i] > 0.0 and made._bays[bay]["lift"] == null:
-			made._bays[bay]["lift"] = BayElevator.new()
-			made._lift_bay[made._bays[bay]["lift"]] = bay
+	made.build_bays(berths)
 	if stocked_on_spawn:
 		made.stock_from_loadout()
 	return made
@@ -212,51 +188,16 @@ func free_for_visitor(index: int) -> bool:
 	return own < berths
 
 
-## A visiting craft takes cradle `index` (`here`) or gives it up; while it is `passing` the mouth the bay's door stays open.
-func set_visitor(index: int, here: bool, passing: bool = false) -> void:
-	if here:
-		_visitors[index] = passing
-	else:
-		_visitors.erase(index)
-	cradles.set_state(index, CarrierCradles.State.BUSY if here else CarrierCradles.State.FREE)
-	_wake()
-
-
-## Whether one of the hangar's own craft is flying through `bay`'s mouth, out or in (a visitor waits its turn).
-func mouth_in_use(bay: String) -> bool:
-	for entry: Dictionary in _held.values():
-		if cradles.bays[int(entry["cradle"])] == bay and not bool(entry["flying"]):
-			return true
-	return false
-
-
 ## Fighters aboard (the stock's fighter types), craft out, and craft waiting in a bay's queue.
 func fighters_aboard() -> int:
 	var n: int = 0
 	for type: Variant in stock:
-		n += int(stock[type]) if _is_fighter(type) else 0
+		n += int(stock[type]) if HangarCraft.is_fighter(type) else 0
 	return n
 
 
 func out_count() -> int:
 	return _out.size()
-
-
-func queued_count() -> int:
-	var n: int = 0
-	for bay: Dictionary in _bays.values():
-		n += (bay["queue"] as Array).size()
-	return n
-
-
-## Whether it is launching now: a craft waits in a bay's queue or is on its way out.
-func is_launching() -> bool:
-	if queued_count() > 0:
-		return true
-	for key: int in _held.keys():
-		if not bool(_held[key]["returning"]):
-			return true
-	return false
 
 
 ## The brain's count of hostiles within reach changed (`CapitalBrains`).
@@ -362,21 +303,6 @@ func ready_to_jump() -> bool:
 	return true
 
 
-## The roll-up door of `bay` (null when it has none).
-func door_of(bay: String) -> BayDoorNode:
-	return ship.bay_doors.get(bay) as BayDoorNode
-
-
-## The lift of `bay` (null when it has none).
-func lift_of(bay: String) -> BayElevator:
-	return _bays[bay]["lift"] as BayElevator if _bays.has(bay) else null
-
-
-## The bays it launches from, in hardpoint order.
-func bay_names() -> PackedStringArray:
-	return PackedStringArray(_bays.keys())
-
-
 ## The craft out, each `{ship, combatant, type}`.
 func craft_out() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -427,25 +353,6 @@ func _all_home() -> void:
 	_fought = threat_fighters + threat_warships > 0
 
 
-# Whether every bay is at rest: nothing queued, its door shut, its lift up.
-func _all_idle() -> bool:
-	for bay: String in _bays:
-		var door: BayDoorNode = door_of(bay)
-		var lift: BayElevator = _bays[bay]["lift"]
-		if not (_bays[bay]["queue"] as Array).is_empty() or (door != null and door.amount > 0.0) or (lift != null and not lift.is_free()) \
-				or _visitor_passing(bay):
-			return false
-	return true
-
-
-# Whether a visiting craft is flying through `bay`'s mouth.
-func _visitor_passing(bay: String) -> bool:
-	for index: int in _visitors:
-		if bool(_visitors[index]) and cradles.bays[index] == bay:
-			return true
-	return false
-
-
 # The wings and the recovery, a couple of times a second.
 func _decide(dt: float) -> void:
 	drop_gone_rows()
@@ -479,91 +386,6 @@ func _decide(dt: float) -> void:
 		launch_wing()
 
 
-# One bay a tick: its door, its lift and its next launch.
-func _pump(bay: String, delta: float) -> void:
-	var state: Dictionary = _bays[bay]
-	var queue: Array = state["queue"]
-	var door: BayDoorNode = door_of(bay)
-	var lift: BayElevator = state["lift"]
-	if queue.is_empty() and int(held_in_bay.get(bay, 0)) == 0 and (door == null or door.amount <= 0.0) \
-			and (lift == null or lift.is_free()) and not _visitor_passing(bay):
-		return  # at rest
-	if not queue.is_empty() and (not has_power() or not ship.bay_works(bay)):
-		refused += queue.size()
-		_clear_queue(bay)  # a dark ship or a lost bay launches nothing (Q72)
-	if door != null:
-		if not queue.is_empty() or _bay_busy(bay) or _visitor_passing(bay):
-			state["idle_s"] = 0.0
-			ship.set_bay_door(bay, true)
-		else:
-			state["idle_s"] = float(state["idle_s"]) + delta
-			if door.is_open() and float(state["idle_s"]) >= DOOR_IDLE_S:
-				ship.set_bay_door(bay, false)
-	var door_ready: bool = door == null or door.amount >= 1.0
-	if lift != null:
-		_pump_lift(bay, state, lift, delta, door_ready)
-		return
-	state["since_s"] = float(state["since_s"]) + delta
-	if queue.is_empty() or not door_ready or float(state["since_s"]) < launch_gap_s or _returning_near(bay) or _visitor_passing(bay):
-		return
-	var type: StringName = queue[0]
-	for i: int in state["cradles"]:
-		if cradles.states[i] == CarrierCradles.State.FREE and cradles.takes(i, type):
-			queue.pop_front()
-			state["since_s"] = 0.0
-			_send(type, i)
-			return
-
-
-# One tick of a moving lift: down on the deck it takes its trip aboard and rises with it the same tick, so the lift and the
-# craft's rows move together.
-func _advance_lift(lift: BayElevator, delta: float) -> void:
-	var ended: int = lift.advance(delta)
-	if ended == BayElevator.State.DOWN:
-		var state: Dictionary = _bays[_lift_bay[lift]]
-		var queue: Array = state["queue"]
-		for i: int in state["cradles"]:
-			if not queue.is_empty() and cradles.takes(i, queue[0]):
-				_send(queue.pop_front(), i)
-		lift.rise()
-	elif lift.is_free():
-		_moving.erase(lift)
-
-
-# Starts a lift moving (`move` is its fetch or lower): it is stepped every tick until it is back at the floor.
-func _start_lift(lift: BayElevator, move: Callable) -> void:
-	if bool(move.call()) and not _moving.has(lift):
-		_moving.append(lift)
-
-
-# A lift bay at rest: it sinks empty for a trip, and takes craft drawn in down in a group.
-func _pump_lift(bay: String, state: Dictionary, lift: BayElevator, delta: float, door_ready: bool) -> void:
-	var queue: Array = state["queue"]
-	var aboard: Array = state["aboard"]
-	if not lift.is_free():
-		return
-	if not aboard.is_empty():
-		state["gather_s"] = float(state["gather_s"]) + delta
-		if not _capturing_into(bay) and (aboard.size() >= (state["cradles"] as Array).size()
-				or float(state["gather_s"]) >= LIFT_GATHER_S):
-			for craft: Ship in aboard:
-				begin_lower(craft)
-			aboard.clear()
-			_start_lift(lift, lift.lower)
-		return
-	if not queue.is_empty() and door_ready and _clock_s - float(state["lifted_at"]) >= LIFT_CLEAR_S and _lanes_free(state) \
-			and not _returning_near(bay):
-		_start_lift(lift, lift.fetch)
-
-
-# Whether every lane of a bay is free: nothing launching from it or drawn into it holds one.
-func _lanes_free(state: Dictionary) -> bool:
-	for i: int in state["cradles"]:
-		if cradles.states[i] != CarrierCradles.State.FREE:
-			return false
-	return true
-
-
 # Takes a craft of `type` from the pool and sends it out of cradle `index`; it goes back to stock when none can come.
 func _send(type: StringName, index: int) -> void:
 	var combatant: Combatant = _acquire(type, index)
@@ -585,43 +407,8 @@ func _send(type: StringName, index: int) -> void:
 
 
 func _acquire(type: StringName, index: int) -> Combatant:
-	var pool: ShipPool = ShipPool.for_tree(get_tree())
-	var world: WorldFrame = WorldFrame.of(ship)
-	if pool == null or world == null or pool.free_count(type) <= 0:
-		return null
-	var body: RigidBody3D = carrier()
-	var at: UniversePos = world.to_universe(body.global_transform * cradles.positions[index])
-	var callsign: String = ShipCatalog.entry_text(type, "callsign").capitalize() if not _is_fighter(type) else \
-			HangarRules.callsign(ship.faction, _callsign_wing)
-	var label: String = pool.next_name(callsign if not callsign.is_empty() else "Craft") if _is_fighter(type) \
-			else pool.name_for(type, hash([String(ship.name), "hangar name", sent]), callsign if not callsign.is_empty() else "Craft")
-	var made: Dictionary = BrainFactory.from_behaviour(_behaviour(type), at, hash([label, String(ship.name), sent]))
-	if not bool(made.get("ok", false)):
-		return null
-	var combatant: Combatant = pool.acquire(label, at, body.global_basis * cradles.bases[index], body.linear_velocity,
-			made["brain"] as PilotBrain, type)
-	if combatant != null and combatant.faction != ship.faction:
-		_give_faction(combatant, ship.faction)
-	# A crew shuttle wears its ship's colours, its number kept by its cradle across trips (Q125).
-	HomeLivery.paint(combatant, String(ship.type_id), "%s %s" % [String(ship.name), type], index)
-	return combatant
-
-
-# A launched craft's pilot: its catalogue profile, a civilian shuttle holding where it is let go.
-static func _behaviour(type: StringName) -> Dictionary:
-	var profile: String = ShipCatalog.entry_text(type, "ai_profile")
-	if profile.is_empty() or profile == "civilian":
-		return {"type": "idle", "hold": false}
-	return {"type": "ai", "profile": profile}
-
-
-# A pooled ship flies for the carrier's side: its hull, marker, guns, targeting and pilot all read it (as the bench's sides).
-static func _give_faction(c: Combatant, faction: StringName) -> void:
-	c.faction = faction
-	c.targetable.faction = faction
-	c.damageable.faction = faction
-	c.cannon.faction = faction
-	c.ship.targeting.system.own_faction = faction
+	return HangarCraft.acquire(ShipPool.for_tree(get_tree()), WorldFrame.of(ship), ship, carrier(), cradles, index, type, sent,
+			_callsign_wing)
 
 
 # Queues one craft of `type` in the bay that takes it with the shortest queue and still works; out of stock with it.
@@ -667,66 +454,6 @@ func _recall_one(entry: Dictionary) -> bool:
 	return best >= 0 and recall_to(craft, best)
 
 
-# Whether a returning craft at its bay's approach point may come in now: the bay works and is free, its door is open, its
-# wings are folded, and a lift bay's lift is at the floor and not about to go down.
-func _may_enter(craft: Ship, index: int) -> bool:
-	var bay: String = cradles.bays[index]
-	if not has_power() or not ship.bay_works(bay) or cradles.states[index] != CarrierCradles.State.FREE or _visitor_passing(bay):
-		return false
-	var door: BayDoorNode = door_of(bay)
-	if door != null:
-		_bays[bay]["idle_s"] = 0.0
-		ship.set_bay_door(bay, true)
-	var fold: WingFoldNode = WingFoldNode.attach(craft)
-	if fold != null:
-		fold.set_folded(true)
-	var lift: BayElevator = _bays[bay]["lift"]
-	var lift_ok: bool = lift == null or lift.is_free()
-	return (door == null or door.amount >= 1.0) and (fold == null or fold.is_folded()) and lift_ok
-
-
-# Whether a craft of the bay is launching, coming in, or close enough on its way back that the door should be open.
-func _bay_busy(bay: String) -> bool:
-	if int(held_in_bay.get(bay, 0)) == 0:
-		return false
-	var lead_m: float = float(options["door_lead_m"])
-	for entry: Dictionary in _held.values():
-		var i: int = int(entry["cradle"])
-		if cradles.bays[i] != bay:
-			continue
-		if not bool(entry["flying"]):
-			return true
-		var craft: Ship = entry["ship"]
-		var mouth: Vector3 = carrier().global_transform * cradles.approach_point(i)
-		if is_instance_valid(craft) and craft.global_position.distance_to(mouth) < lead_m:
-			return true
-	return false
-
-
-# Whether a craft coming home to `bay` is near its mouth: its launches wait, so nothing leaves into a craft waiting to come in.
-func _returning_near(bay: String) -> bool:
-	if int(held_in_bay.get(bay, 0)) == 0:
-		return false
-	for entry: Dictionary in _held.values():
-		var i: int = int(entry["cradle"])
-		if cradles.bays[i] != bay or not bool(entry["returning"]):
-			continue
-		var craft: Ship = entry["ship"]
-		if not bool(entry["flying"]) or (is_instance_valid(craft) and craft.global_position.distance_to(
-				carrier().global_transform * cradles.approach_point(i)) < RETURN_CLEAR_M):
-			return true
-	return false
-
-
-# Whether a craft is being drawn into `bay` now.
-func _capturing_into(bay: String) -> bool:
-	for key: int in _held.keys():
-		var entry: Dictionary = _held[key]
-		if cradles.bays[int(entry["cradle"])] == bay and _rows.phase_of(key) == PHASE_CAPTURE:
-			return true
-	return false
-
-
 # Craft out that were destroyed or left play some other way are no longer the hangar's.
 func _drop_gone() -> void:
 	for key: int in _out.keys():
@@ -744,27 +471,11 @@ func _forget(key: int) -> void:
 		combatant.damageable.destroyed.disconnect(entry["lost"])
 
 
-func _clear_queues() -> void:
-	for bay: String in _bays:
-		_clear_queue(bay)
-
-
-# Puts a bay's queued craft back in the stock.
-func _clear_queue(bay: String) -> void:
-	for type: StringName in _bays[bay]["queue"]:
-		stock[type] = int(stock.get(type, 0)) + 1
-	(_bays[bay]["queue"] as Array).clear()
-
-
 func _next_fighter_type() -> StringName:
 	for type: Variant in stock:
-		if _is_fighter(type) and int(stock[type]) > 0:
+		if HangarCraft.is_fighter(type) and int(stock[type]) > 0:
 			return type
 	return &""
-
-
-static func _is_fighter(type: StringName) -> bool:
-	return ShipCatalog.entry_text(type, "role") == "fighter"
 
 
 # Tells the brain whether it is launching, when that changes: it holds its course meanwhile.
@@ -778,47 +489,11 @@ func _push_launching() -> void:
 		sim.core.capital_set_launching(ship.get_instance_id(), now)
 
 
-func _add_lift_nodes() -> void:
-	for raw: Variant in ship.hardpoints().get("bays", []):
-		var bay: Dictionary = raw
-		var lift: BayElevator = lift_of(str(bay.get("name", "")))
-		if lift == null:
-			continue
-		var forward: Vector3 = BayBerths._vec(bay.get("forward"), Vector3.FORWARD).normalized()
-		var up: Vector3 = BayBerths._vec(bay.get("up"), Vector3.UP).normalized()
-		var abreast: int = int(options.get("elevator_abreast", 3))
-		var rows: int = maxi((_bays[str(bay["name"])]["cradles"] as Array).size() / maxi(abreast, 1), 1)
-		var width: float = minf(BayBerths.LANE_SPACING_M * float(abreast), float((bay.get("mouth_m", [60.0]) as Array)[0]) - 2.0)
-		var length: float = float(options.get("elevator_row_gap_m", 14.0)) * float(rows) + 2.0
-		var basis := Basis(forward.cross(up).normalized(), up, -forward)
-		add_child(BayElevatorNode.create(lift, BayBerths._vec(bay.get("elevator"), Vector3.ZERO), basis, Vector2(width, length),
-				float(bay.get("elevator_travel_m", 30.0))))
-
-
-func _on_launched(craft: Ship) -> void:
-	var fold: WingFoldNode = WingFoldNode.of(craft)
-	if fold != null:
-		fold.set_folded(false)  # clear of the bay: the wings spread
-
-
-# A trip reached the floor: its lanes are free for the next one, which sinks once these have run clear.
-func _on_lifted(craft: Ship, index: int) -> void:
-	free_lane(craft)
-	_bays[cradles.bays[index]]["lifted_at"] = _clock_s
-
-
 # The pool gets the stock's worth of ships once the carrier is in play (not for a hangar emptied straight after spawning).
 func _prepare_when_placed() -> void:
 	if not _pool_ready and not stock.is_empty() and is_inside_tree():
 		_pool_ready = true
 		prepare_pool()
-
-
-func _on_in_bay(craft: Ship, index: int) -> void:
-	var state: Dictionary = _bays[cradles.bays[index]]
-	if (state["aboard"] as Array).is_empty():
-		state["gather_s"] = 0.0
-	(state["aboard"] as Array).append(craft)
 
 
 # A craft home: off its cradle and back to its pool, one more aboard.
