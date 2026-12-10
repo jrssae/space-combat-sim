@@ -18,7 +18,6 @@ tests/integration/test_encounters.gd 655 lines
 tests/integration/test_launch_bay.gd 726 lines
 tests/integration/test_standins.gd 637 lines
 tests/integration/test_strike_carrier.gd 620 lines
-tests/integration/test_tier_handover.gd 603 lines
 tests/integration/test_weapons.gd 755 lines
 tests/unit/test_hud_layout.gd 826 lines
 tests/unit/test_launch_sequence.gd 625 lines
