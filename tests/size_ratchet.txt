@@ -23,7 +23,6 @@ tests/integration/test_strike_carrier.gd 620 lines
 tests/integration/test_tier_handover.gd 603 lines
 tests/integration/test_weapons.gd 755 lines
 tests/unit/test_ai_pilot_selection.gd 726 lines
-tests/unit/test_bolt_rows.gd 642 lines
 tests/unit/test_contact_field.gd 675 lines
 tests/unit/test_flight_model.gd 751 lines
 tests/unit/test_hud_layout.gd 826 lines

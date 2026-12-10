@@ -215,7 +215,6 @@ WEIGHTS: dict[str, float] = {
     "integration/test_station_ai.gd": 7,
     "integration/test_respawn_in_play.gd": 6,
     "integration/test_rock_bodies.gd": 6,
-    "unit/test_bolt_rows.gd": 6,
     "unit/test_bot_crew.gd": 6,
     "unit/test_row_commands.gd": 6,
     "integration/test_ally_pool.gd": 5,
@@ -223,6 +222,8 @@ WEIGHTS: dict[str, float] = {
     "integration/test_wing_hull_rule.gd": 5,
     "integration/test_wing_replenish.gd": 5,
     "unit/test_bench_layout.gd": 5,
+    "unit/test_bolt_rows.gd": 3,
+    "unit/test_bolt_cannon_rows.gd": 3,
 }
 DEFAULT_WEIGHT = 0.5
 
