@@ -14,7 +14,8 @@ Do not read the whole codebase. The guide is the contract; this skill only order
 3. `docs/missions/api.md`
 4. `docs/missions/scenario-schema.md`
 5. `docs/catalogue/ships.md`
-6. `tests/fixtures/missions/templates/escort/` (script, scenario, dialog, test)
+6. `docs/catalogue/ai-profiles.md` and `docs/catalogue/factions.md` (profile and faction ids)
+7. `tests/fixtures/missions/templates/escort/` (script, scenario, dialog, test)
 
 `docs/README.md` ("Write a mission") holds the budget and the same list. Read "Adding a verb or trigger" in
 `docs/architecture/missions.md` only when you add a verb or a trigger. Read the mission's own milestone file for its beats and lines.

@@ -21,12 +21,14 @@ adds `docs/architecture/missions.md` (5.5k, the mission framework and "Adding a 
 - `docs/missions/api.md` (3.1k)
 - `docs/missions/scenario-schema.md` (4.9k)
 - `docs/catalogue/ships.md` (2.1k)
+- `docs/catalogue/ai-profiles.md` (0.8k)
+- `docs/catalogue/factions.md` (0.7k)
 - `tests/fixtures/missions/templates/escort/` (2.0k: script, scenario, dialog, test)
 
 ## Add a fighter
 
 1. `docs/howto-faction-fighter.md` (5.1k)
-2. `docs/catalogue/ships.md` (2.1k), `docs/catalogue/factions.md` (planned, ~2k)
+2. `docs/catalogue/ships.md` (2.1k), `docs/catalogue/factions.md` (0.7k)
 3. `tools/procgen/README.md` (5k, grep the asset you copy)
 4. `docs/assets-fighters.md` (0.3k, an index): the fighter notes are one page per ship under `docs/assets-fighters/`; open only the page of the ship you copy
 

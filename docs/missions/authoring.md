@@ -6,6 +6,8 @@ ship ids live in the generated references, so this page links to them instead of
 - [api.md](api.md): every verb a script calls on `m`, and the trigger kinds.
 - [scenario-schema.md](scenario-schema.md): every key a scenario file may hold, and every word it may name.
 - [../catalogue/ships.md](../catalogue/ships.md): the ship ids, their factions, roles and sizes.
+- [../catalogue/ai-profiles.md](../catalogue/ai-profiles.md) and [../catalogue/factions.md](../catalogue/factions.md): the pilot
+  profile ids with their key numbers, and the faction ids with their ships and who is hostile to whom.
 
 Start from a template (below) and `MissionKit` (`src/mission/mission_kit.gd`). The `write-mission` skill
 (`.claude/skills/write-mission/SKILL.md`) orders this reading and the steps.

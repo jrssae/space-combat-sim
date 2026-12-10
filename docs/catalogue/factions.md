@@ -1,0 +1,25 @@
+# Factions
+
+Generated from `data/factions.json` (`FactionTable`) and the ship catalogue by `FactionDoc`. Do not edit by hand: run
+`scripts/gen_catalogue_docs.sh`. `tests/unit/test_catalogue_docs.gd` fails while this page is stale.
+
+A pair not listed is `neutral`; a faction is friendly to itself. A scenario may override a pair in `relations[]`. Weapons is
+the count of weapon ids the faction's hardpoints may name (the ids are in the file). Ships are the catalogue types
+whose `faction` is the row's (`docs/catalogue/ships.md` has their roles and sizes).
+
+| id | name | style | fighters | capitals and other ships | weapons | mines | hostile to | friendly to |
+|---|---|---|---|---|---|---|---|---|
+| `earth_alliance` | Earth Alliance | earthforce | `starfury_aurora`, `ea_thunderbolt` | `starfury_ally`, `saturn_3_freighter`, `saturn_4_transport`, `saturn_4_tanker`, `saturn_8_transport`, `saturn_8_tanker`, `skylark_transport`, `capital_test_cruiser`, `ea_omega`, `ea_nova`, `ea_hyperion`, `ea_asimov`, `ea_shuttle`, `ea_atmo_shuttle`, `ea_panama`, `ea_construction_tender` | 19 | `ea_mine` | renegades, raiders, shadows, drakh | - |
+| `renegades` | Earthforce Renegades | earthforce | `starfury_aurora`, `ea_thunderbolt` | `starfury_renegade` | 19 | `ea_mine` | earth_alliance, raiders, shadows, drakh | - |
+| `raiders` | Raiders | raider | `raider_fighter` | `raider_strike_carrier` | 1 | - | earth_alliance, renegades, narn, centauri, minbari, drazi, brakiri, vree, isa, shadows, vorlons, drakh | - |
+| `narn` | Narn Regime | narn | `narn_frazi` | `narn_transport` | 4 | `narn_mine`, `narn_energy_mine` | raiders, shadows, drakh | - |
+| `centauri` | Centauri Republic | centauri | `centauri_sentri` | `centauri_brezebel`, `centauri_shuttle` | 6 | `centauri_mine`, `centauri_guided_mine` | raiders, shadows, drakh | - |
+| `minbari` | Minbari Federation | minbari | `minbari_nial` | `minbari_flyer` | 5 | - | raiders, shadows, drakh | - |
+| `drazi` | Drazi Freehold | drazi | `drazi_sky_serpent` | - | 7 | `drazi_mine` | raiders, shadows, drakh | - |
+| `brakiri` | Brakiri Syndicracy | brakiri | `brakiri_falkosi` | `brakiri_bokmai` | 4 | `brakiri_mine` | raiders, shadows, drakh | - |
+| `vree` | Vree | vree | - | - | 1 | - | raiders, shadows, drakh | - |
+| `isa` | Interstellar Alliance | isa | - | - | 7 | - | raiders, shadows, drakh | - |
+| `shadows` | Shadows | shadow | `shadow_fighter` | - | 3 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | drakh |
+| `vorlons` | Vorlons | vorlon | `vorlon_fighter` | - | 3 | - | raiders, shadows, drakh | - |
+| `drakh` | Drakh | drakh | `drakh_fighter` | - | 4 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | shadows |
+| `neutral` | Neutral | - | - | - | 0 | - | - | - |
