@@ -217,6 +217,7 @@ func test_a_restart_frees_the_camera_helpers_and_their_shot_sequencers() -> void
 		"the player's docking leg": weakref(docking.player_leg), "the docking wingmen": weakref(docking.wingmen),
 		"the gate's camera": weakref(first.gates.camera), "its shot director": weakref(first.gates.camera.shots),
 		"the launch camera": weakref(first.launches.camera), "the launch wings": weakref(first.launches.wings),
+		"the ship's looks": weakref(first.ship._looks),
 	}
 	docking = null
 	first = null
