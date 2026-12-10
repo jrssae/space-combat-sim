@@ -35,7 +35,9 @@ TESTS_DIR = ROOT / "tests"
 # mean of the small files, 0.46 s, rounded up), so a new heavy file lands somewhere sensible even before someone adds it here.
 # Refresh it by re-running that parse over a new run's shard logs (`gh run view <id> --log --job <id>`).
 WEIGHTS: dict[str, float] = {
-    "integration/test_civilian_escort.gd": 777,
+    "integration/test_civilian_escort_crossing.gd": 600,
+    "integration/test_civilian_escort_waves.gd": 120,
+    "integration/test_civilian_escort.gd": 57,
     "integration/test_cargo_bay.gd": 380,
     "integration/test_tier_outcomes.gd": 348,
     "integration/test_liner_visit.gd": 306,
