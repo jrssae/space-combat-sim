@@ -284,6 +284,35 @@ func _check_actors() -> void:
 						_path.trim_prefix("res://"), at, objective.get("id", ""), actor, _script_path.trim_prefix("res://"), _reader.unread[0]])
 
 
+# A typo of a name the lint reads must stay an error even when another spawn is unreadable: only a name unlike every read
+# one can plausibly come from the unreadable spawn. Numbers at the end are ignored, so "RAIDRE 3" finds "RAIDER 1".
+static func _near_miss(actor: String, names: PackedStringArray) -> String:
+	var wanted: String = _without_number(actor).to_lower()
+	for name: String in names:
+		var known: String = _without_number(name).to_lower()
+		if actor.to_lower() == name.to_lower() or wanted != known and wanted.length() >= 4 and _edit_distance(wanted, known) <= 2:
+			return name
+	return ""
+
+
+static func _without_number(text: String) -> String:
+	return RegEx.create_from_string("\\s+\\d+$").sub(text, "")
+
+
+static func _edit_distance(a: String, b: String) -> int:
+	var row: Array[int] = []
+	for j: int in b.length() + 1:
+		row.append(j)
+	for i: int in a.length():
+		var diagonal: int = row[0]
+		row[0] = i + 1
+		for j: int in b.length():
+			var held: int = row[j + 1]
+			row[j + 1] = mini(mini(row[j + 1] + 1, row[j] + 1), diagonal + (0 if a[i] == b[j] else 1))
+			diagonal = held
+	return row[b.length()]
+
+
 # A declared anchor rides a place, or circles a body, that `data/star_systems.json` has in the scenario's system.
 func _check_anchor() -> void:
 	var spec: Dictionary = _scenario.get("frame", {})

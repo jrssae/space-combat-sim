@@ -165,6 +165,14 @@ func test_a_spawn_name_the_lint_cannot_read_leaves_its_objective_to_the_dry_run_
 	assert_eq(reader.unread, PackedInt32Array([2]), "a parameter is not read")
 
 
+func test_a_typo_of_a_read_name_stays_an_error_beside_an_unreadable_spawn() -> void:
+	var lint: MissionLint = MissionLint.of(BROKEN + "names_typo.json")
+	_expect(lint.problems, "%s: actors: objective 'raiders' names 'ESCROT', which no spawn, prop, jumpgate, wing or script spawn produces; did you mean 'ESCORT'?" % [
+			_at("names_typo.json", "ESCROT")])
+	assert_eq(lint.problems.size(), 1, "\n".join(lint.problems))
+	assert_eq(lint.notes.size(), 0, "\n".join(lint.notes))
+
+
 func test_an_anchor_on_a_place_the_system_lacks_is_caught() -> void:
 	_expect(_lint("anchor"), "%s: anchor: place 'nowhere' is not a place of local in res://data/star_systems.json" % [
 			_at("anchor.json", "nowhere")])
