@@ -19,33 +19,21 @@ extends Node3D
 ## Nothing processes while it is closed; a pool can draw its points itself (`driven`).
 
 enum Direction { ARRIVAL, DEPARTURE }
-const DIRECTION_NAMES: Array[StringName] = [&"arrival", &"departure"]
+const DIRECTION_NAMES: Array[StringName] = VortexParts.DIRECTION_NAMES
 
 const SCENE_PATH: String = "res://src/props/jump_vortex.tscn"
-const FUNNEL_SHADER: Shader = preload("res://src/props/jump_vortex.gdshader")
+const FUNNEL_SHADER: Shader = VortexParts.FUNNEL_SHADER
 ## Its second pass, over a gate's hull alone (M8-T17): solid walls there, so the arms never show through the vortex.
-const OVER_GATE_SHADER: Shader = preload("res://src/props/jump_vortex_over_gate.gdshader")
-const GLOW_SHADER: Shader = preload("res://src/props/jump_glow.gdshader")
 ## Colours (linear) when the opener gives none, from `data/jump/vortex_look.json` (the gate generator's values).
 static var DEFAULT_COLOURS: Dictionary = {
 	&"arrival": VortexLook.funnel_colours("arrival", [Color(0.06, 0.38, 0.85), Color(0.36, 0.75, 1.0)]),
 	&"departure": VortexLook.funnel_colours("departure", [Color(0.95, 0.42, 0.06), Color(1.0, 0.82, 0.38)]),
 }
 static var DEFAULT_FLASH: Color = VortexLook.colour(VortexLook.data().get("flash_colour"), Color(1.0, 0.62, 0.86))
-const SEGMENTS: int = 96
-const RINGS: int = 40
-## The coarse funnel a point a few pixels across draws (`VortexLod.coarse_mesh`).
-const COARSE_SEGMENTS: int = 24
-const COARSE_RINGS: int = 10
 ## A flash's lens flare by the mouth's radius on screen, px: none under the first, whole from the second.
 static var FLARE_FROM_PX: float = VortexLook.number("flare", "from_px", 40.0)
 static var FLARE_FULL_PX: float = VortexLook.number("flare", "full_px", 160.0)
 static var LIGHT_PEAK_ENERGY: float = float(VortexLook.data().get("light_peak_energy", 12.0))
-## The funnel's overall brightness by direction (data): the blue arrival as bright as the maintainer's GIF (M7-T23).
-static var BRIGHTNESS: Dictionary = {&"arrival": VortexLook.brightness("arrival", 0.8),
-		&"departure": VortexLook.brightness("departure", 1.2)}
-## An arrival's sound (the generated `jump_in`); silent without it.
-const SOUND_PATH: String = "res://assets/generated/sfx_world/jump_in.wav"
 
 ## The mouth's semi-axes and the depth.
 var fit: VortexFit = VortexFit.new()
@@ -143,14 +131,6 @@ var _lod_a: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)
 var _lod_b: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)
 var _throat: float = 0.24
 
-static var _funnel_mesh: ArrayMesh = null
-static var _coarse_mesh: ArrayMesh = null
-static var _quad: QuadMesh = null
-static var _material_cache: Dictionary = {}  # colours and direction -> the funnel's material
-static var _flash_cache: Dictionary = {}  # flash colour -> the flash's material
-static var _stream: AudioStreamWAV = null
-static var _stream_checked: bool = false
-
 
 ## A vortex built and ready to add to the tree: `vortex_data` as a gate's `vortex` hardpoints entry (colours, flash; empty for the
 ## defaults), `standalone` when it is not a gate's child (it then follows rebases itself).
@@ -171,10 +151,10 @@ func setup(vortex_data: Dictionary = {}, with_sound: bool = true) -> void:
 		for key: StringName in DEFAULT_COLOURS:
 			var entry: Variant = (colours as Dictionary).get(String(key))
 			if entry is Dictionary:
-				_colours[key] = [_colour((entry as Dictionary).get("colour"), DEFAULT_COLOURS[key][0]),
-						_colour((entry as Dictionary).get("highlight"), DEFAULT_COLOURS[key][1])]
+				_colours[key] = [VortexParts.colour((entry as Dictionary).get("colour"), DEFAULT_COLOURS[key][0]),
+						VortexParts.colour((entry as Dictionary).get("highlight"), DEFAULT_COLOURS[key][1])]
 	var kind: String = "point" if own_point else "gate"
-	flash_colour = _colour(vortex_data.get("flash"), DEFAULT_FLASH)
+	flash_colour = VortexParts.colour(vortex_data.get("flash"), DEFAULT_FLASH)
 	centre_colour = VortexLook.colour(VortexLook.section(kind).get("flash_colour"), flash_colour)
 	flash_spread = VortexLook.number(kind, "flash_spread", flash_spread)
 	flash_bloom = VortexLook.number(kind, "flash_bloom", flash_bloom)
@@ -188,17 +168,17 @@ func setup(vortex_data: Dictionary = {}, with_sound: bool = true) -> void:
 	eye_share = VortexLook.number(kind, "eye_share", eye_share)
 	shallow = VortexLook.number(kind, "shallow", shallow)
 	_throat = VortexLook.number("look", "throat_radius", _throat)
-	_materials = [funnel_material(_colours, Direction.ARRIVAL), funnel_material(_colours, Direction.DEPARTURE)]
+	_materials = [VortexParts.funnel_material(_colours, Direction.ARRIVAL), VortexParts.funnel_material(_colours, Direction.DEPARTURE)]
 	funnel = MeshInstance3D.new()
 	funnel.name = "Funnel"
-	funnel.mesh = funnel_mesh()
+	funnel.mesh = VortexParts.funnel_mesh()
 	funnel.material_override = _materials[Direction.ARRIVAL]
 	funnel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(funnel)
 	flash_quad = MeshInstance3D.new()
 	flash_quad.name = "Flash"
-	flash_quad.mesh = _flash_mesh()
-	flash_quad.material_override = flash_material(centre_colour, flash_rays, flash_spread, flash_bloom, flash_bloom_from, flash_halo, flash_ring)
+	flash_quad.mesh = VortexParts.flash_mesh()
+	flash_quad.material_override = VortexParts.flash_material(centre_colour, flash_rays, flash_spread, flash_bloom, flash_bloom_from, flash_halo, flash_ring)
 	flash_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flash_quad.custom_aabb = AABB(Vector3(-1.0, -1.0, -1.0), Vector3(2.0, 2.0, 2.0))
 	add_child(flash_quad)
@@ -211,7 +191,7 @@ func setup(vortex_data: Dictionary = {}, with_sound: bool = true) -> void:
 		sound.unit_size = SoundMix.UNIT_SIZE_M[&"jump_in"]
 		sound.max_distance = 15000.0
 		sound.volume_db = SoundMix.level_db(&"jump_in")
-		sound.stream = _jump_sound()
+		sound.stream = VortexParts.jump_sound()
 		add_child(sound)
 	_hide_all()
 
@@ -236,60 +216,6 @@ func _exit_tree() -> void:
 	_leave_rig()
 
 
-## The funnel's shared material for `colours` (as `DEFAULT_COLOURS`) going `p_direction`: made once, then every vortex of those
-## colours draws with it.
-static func funnel_material(colours: Dictionary, p_direction: Direction) -> ShaderMaterial:
-	var way: StringName = DIRECTION_NAMES[p_direction]
-	var pair: Array = colours[way]
-	var key: String = "%s %s %s" % [way, pair[0], pair[1]]
-	var cached: ShaderMaterial = _material_cache.get(key)
-	if cached != null:
-		return cached
-	var material := _funnel_pass(FUNNEL_SHADER, pair, way, p_direction)
-	material.next_pass = _funnel_pass(OVER_GATE_SHADER, pair, way, p_direction)
-	_material_cache[key] = material
-	return material
-
-
-# One pass of the funnel's material, its look set from the colours and the look data.
-static func _funnel_pass(shader: Shader, pair: Array, way: StringName, p_direction: Direction) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = shader
-	material.set_shader_parameter(&"colour", pair[0])
-	material.set_shader_parameter(&"highlight", pair[1])
-	material.set_shader_parameter(&"flow", VortexSwirl.radial(p_direction))
-	material.set_shader_parameter(&"turn", VortexSwirl.turn_in_mesh(p_direction))
-	material.set_shader_parameter(&"brightness", BRIGHTNESS[way])
-	var look: Dictionary = VortexLook.section("look")
-	for name: String in look:
-		if look[name] is float:
-			material.set_shader_parameter(StringName(name), float(look[name]))
-	return material
-
-
-## The centre flash's shared material for `colour`.
-static func flash_material(colour: Color, rays: float = 0.0, spread: float = 1.0, bloom: float = 0.0,
-		bloom_from: float = 0.55, halo: float = 0.25, ring: float = 0.0) -> ShaderMaterial:
-	var key: String = "%s %s %s %s %s %s %s" % [colour, rays, spread, bloom, bloom_from, halo, ring]
-	var cached: ShaderMaterial = _flash_cache.get(key)
-	if cached != null:
-		return cached
-	var material := ShaderMaterial.new()
-	material.shader = GLOW_SHADER
-	material.set_shader_parameter(&"tint", Vector3(colour.r, colour.g, colour.b) * 3.0)
-	material.set_shader_parameter(&"rays", rays)
-	material.set_shader_parameter(&"halo", halo)
-	material.set_shader_parameter(&"ring", ring)
-	material.set_shader_parameter(&"spread", spread)
-	material.set_shader_parameter(&"bloom", bloom)
-	material.set_shader_parameter(&"bloom_from", bloom_from)
-	material.set_shader_parameter(&"lift", 0.0)
-	_flash_cache[key] = material
-	return material
-
-
-## Places the vortex at `xform` (its parent's frame: the origin the mouth's centre, -Z the way ships come out), sizes it by
-## `p_fit` and opens it. A vortex already running refuses (false); a pool picks another.
 func open_at(xform: Transform3D, p_fit: VortexFit, p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S,
 		lead_s: float = 0.0) -> bool:
 	if _active:
@@ -574,7 +500,7 @@ func _set_detail() -> void:
 	var coarse: bool = VortexLod.coarse_mesh(radius_px, _coarse) and forced_level < 0
 	if coarse != _coarse:
 		_coarse = coarse
-		funnel.mesh = coarse_funnel_mesh() if coarse else funnel_mesh()
+		funnel.mesh = VortexParts.coarse_funnel_mesh() if coarse else VortexParts.funnel_mesh()
 
 
 ## Whether the funnel draws its coarse mesh now.
@@ -582,54 +508,19 @@ func is_coarse() -> bool:
 	return _coarse
 
 
-## A unit funnel grid shared by every vortex: UV.x round it, UV.y from the rim (0) to the centre (1), closed at the centre. The
-## shader shapes it (and unfolds it); the vertices here only give it the right bounds. Its triangles run from the base out to the
-## rim, so the translucent walls are drawn over the base and hide its dark circle from an oblique view.
+## The funnel's shared material for `colours` (as `DEFAULT_COLOURS`) going `p_direction`.
+static func funnel_material(colours: Dictionary, p_direction: Direction) -> ShaderMaterial:
+	return VortexParts.funnel_material(colours, p_direction)
+
+
+## A unit funnel grid shared by every vortex.
 static func funnel_mesh() -> ArrayMesh:
-	if _funnel_mesh == null:
-		_funnel_mesh = _grid(SEGMENTS, RINGS)
-	return _funnel_mesh
+	return VortexParts.funnel_mesh()
 
 
 ## The same funnel with fewer vertices, for a point a few pixels across.
 static func coarse_funnel_mesh() -> ArrayMesh:
-	if _coarse_mesh == null:
-		_coarse_mesh = _grid(COARSE_SEGMENTS, COARSE_RINGS)
-	return _coarse_mesh
-
-
-static func _flash_mesh() -> QuadMesh:
-	if _quad == null:
-		_quad = QuadMesh.new()
-		_quad.size = Vector2(2.0, 2.0)
-	return _quad
-
-
-# The funnel's unit grid with `segments` round it and `rings` from the rim to the centre.
-static func _grid(segments: int, rings: int) -> ArrayMesh:
-	var vertices := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var indices := PackedInt32Array()
-	for ring: int in rings + 1:
-		var v: float = float(ring) / float(rings)
-		var r: float = 1.0 - v
-		for seg: int in segments + 1:
-			var u: float = float(seg) / float(segments)
-			vertices.append(Vector3(cos(u * TAU) * r, sin(u * TAU) * r, v))
-			uvs.append(Vector2(u, v))
-	var row: int = segments + 1
-	for ring: int in range(rings - 1, -1, -1):
-		for seg: int in segments:
-			var a: int = ring * row + seg
-			indices.append_array([a, a + row, a + 1, a + 1, a + row, a + row + 1])
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	return VortexParts.coarse_funnel_mesh()
 
 
 func _hide_all() -> void:
@@ -657,21 +548,3 @@ func _leave_rig() -> void:
 func _sync_processing() -> void:
 	set_physics_process(_active)
 	set_process(_active and not driven)
-
-
-static func _colour(raw: Variant, fallback: Color) -> Color:
-	if raw is Array and (raw as Array).size() >= 3:
-		var a: Array = raw
-		return Color(float(a[0]), float(a[1]), float(a[2]))
-	return fallback
-
-
-# The generated sound, loaded once for every vortex; without it (assets not built) arrivals are silent.
-static func _jump_sound() -> AudioStreamWAV:
-	if not _stream_checked:
-		_stream_checked = true
-		if ResourceLoader.exists(SOUND_PATH):
-			_stream = load(SOUND_PATH) as AudioStreamWAV
-		else:
-			push_warning("JumpVortex: %s is missing or not imported (run scripts/gen_assets.sh, then import); arrivals are silent" % SOUND_PATH)
-	return _stream

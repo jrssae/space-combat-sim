@@ -33,7 +33,6 @@ src/perf/bench_layout.gd 611 lines
 src/perf/bench_runner.gd 918 lines
 src/perf/sim_core.gd 940 lines
 src/props/cargo_ferry_plan.gd 622 lines
-src/props/jump_vortex.gd 677 lines
 src/ship/ship.gd 1321 lines
 src/ship/thruster_visuals.gd 732 lines
 src/targeting/targeting_controller.gd 663 lines

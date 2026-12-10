@@ -469,7 +469,7 @@ func _build_activation(data: Dictionary, visuals: Node3D) -> void:
 			if e is Dictionary:
 				var p: Vector3 = _vec((e as Dictionary).get("position"), Vector3.ZERO)
 				points.append(p)
-				colours.append(JumpVortex._colour((e as Dictionary).get("colour"), Color(1.0, 0.66, 0.26)))
+				colours.append(VortexParts.colour((e as Dictionary).get("colour"), Color(1.0, 0.66, 0.26)))
 				along.append(p.z)
 	_glow_ranks = GateActivation.station_ranks(along)
 	_stations = 0
