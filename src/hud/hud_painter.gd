@@ -12,8 +12,6 @@ extends RefCounted
 
 const LINE_COLOR: Color = HudLayout.LINE_COLOR
 const TEXT_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.8)
-## Sides of the radar's batched dots (M4-T36): round at their few pixels.
-const DOT_SEGMENTS: int = 16
 ## Every text size is drawn this much larger than the layout names it (M8-T21: the game's font is thin at the old sizes).
 const TEXT_SCALE: float = 1.2
 ## The speed's baseline above the angles, the first REF or ALT line below them and the step between those lines, layout px.
@@ -27,9 +25,6 @@ const CAP_HEIGHT: float = 0.72
 
 ## What the last radar paint cost, us (a readout): the dot buffers and the draws.
 static var radar_paint_us: int = 0
-static var _dot_mesh: ArrayMesh = null
-# Hollow rim dots' rings, by their thickness over their radius (M4-T23).
-static var _ring_meshes: Dictionary = {}
 
 ## What the last `paint` was asked to draw (tests and the console read it).
 var painted: Array[StringName] = []
@@ -39,21 +34,22 @@ var text_boxes: Array[Dictionary] = []
 
 var _canvas: CanvasItem = null
 var _font: Font = null
-# The radar's contacts as one draw each (M4-T36): the dots and, on a labelled radar, their dark backings.
-var _dots := RadarDotBatch.new()
-var _backings := RadarDotBatch.new()
-# The hollow rim dots (broadcasts beyond the sensors) as one draw too (M4-T23: the tier's far allies are hundreds of them).
-var _rims := RadarDotBatch.new()
+var _radar: HudRadarPainter = null
+# The radar's dot batch (the GPU test reads it).
+var _dots: RadarDotBatch:
+	get:
+		return _radar.dots
 
 
 func _init(canvas: CanvasItem) -> void:
 	_canvas = canvas
 	_font = GameFonts.body()
+	_radar = HudRadarPainter.new(canvas, _text)
 
 
-## How many times the radar's dot multimeshes rebuilt after Godot moved their buffers (M7-T45; tests read it).
+## How many times the radar's dot multimeshes rebuilt after Godot moved their buffers (tests read it).
 func radar_dot_rebuilds() -> int:
-	return _dots.rebuilds + _rims.rebuilds + _backings.rebuilds
+	return _radar.rebuilds()
 
 
 ## The HUD's font, for what is drawn beside the instruments (the comms panel's subtitles).
@@ -98,10 +94,10 @@ func paint(f: HudFrame, surface: HudSurface) -> void:
 		_text(f.running_lights_text, surface.running_lights_pos, 14.0 * s, HudLayout.AMBER if f.running_lights_dark else LINE_COLOR)
 	if items.has(HudSurface.RADAR):
 		var before_us: int = Time.get_ticks_usec()
-		_draw_radar(f, surface, s, w)
+		_radar.paint_radar(f, surface, s, w)
 		radar_paint_us = Time.get_ticks_usec() - before_us
 	if items.has(HudSurface.DRIFT):
-		_draw_drift_sphere(f, surface, s, w)
+		_radar.paint_drift(f, surface, s, w)
 	if items.has(HudSurface.OWN_SILHOUETTE):
 		_draw_silhouette(f.own_layout, f.own_zones, surface.own_silhouette_rect, "YOU", w)
 	if items.has(HudSurface.TARGET_SILHOUETTE):
@@ -183,7 +179,7 @@ func _line(surface: HudSurface, text: String, at: Vector2, size: float) -> void:
 		return
 	var fitted: float = SCREEN_LINE_PX * surface.scale
 	var y: float = at.y
-	for line: String in _wrap(text, _font, float(text_px(fitted)), surface.lines_width):
+	for line: String in HudReadouts.wrap_words(text, _font, float(text_px(fitted)), surface.lines_width):
 		_text(line, Vector2(at.x, y), fitted, LINE_COLOR)
 		y += _font.get_height(text_px(fitted))
 
@@ -330,11 +326,11 @@ func _draw_target_panel(f: HudFrame, surface: HudSurface, s: float, w: float) ->
 			surface.target_text_width)
 	if f.cue_present:
 		# A place with an interaction (M8-T18): the range, then the cue's closing speed and state, and its bar where a hull would be.
-		_fitted("%s  %s" % [_range_text(f.target_range_m), f.cue_text], at + Vector2(0.0, 26.0 * s), 16.0 * s, f.cue_color,
+		_fitted("%s  %s" % [HudReadouts.range_text(f.target_range_m), f.cue_text], at + Vector2(0.0, 26.0 * s), 16.0 * s, f.cue_color,
 				surface.target_text_width)
 		_cue_bar(surface.target_bar_rect, f, w)
 		return
-	_fitted("%s  %+.0f m/s" % [_range_text(f.target_range_m), f.target_closing_mps], at + Vector2(0.0, 26.0 * s), 16.0 * s, LINE_COLOR,
+	_fitted("%s  %+.0f m/s" % [HudReadouts.range_text(f.target_range_m), f.target_closing_mps], at + Vector2(0.0, 26.0 * s), 16.0 * s, LINE_COLOR,
 			surface.target_text_width)
 	if f.target_hull >= 0.0:
 		_bar(surface.target_bar_rect, f.target_hull, f.target_color, w)
@@ -353,14 +349,14 @@ func _cue_bar(rect: Rect2, f: HudFrame, w: float) -> void:
 
 
 static func _target_line(f: HudFrame) -> String:
-	return "%s  %s  %+.0f m/s" % [f.target_name, _range_text(f.target_range_m), f.target_closing_mps]
+	return "%s  %s  %+.0f m/s" % [f.target_name, HudReadouts.range_text(f.target_range_m), f.target_closing_mps]
 
 
 # The route's next waypoint (M3-T09): a plain diamond with `NAV n` and the range, or an edge arrow. T11 draws the final look.
 func _draw_waypoint(f: HudFrame, s: float, w: float) -> void:
 	if not f.waypoint_present:
 		return
-	var label: String = "%s  %s" % [f.waypoint_label, _range_text(f.waypoint_range_m)]
+	var label: String = "%s  %s" % [f.waypoint_label, HudReadouts.range_text(f.waypoint_range_m)]
 	if f.waypoint_on_screen:
 		var c: Vector2 = f.waypoint_pos
 		var r: float = 12.0 * s
@@ -382,7 +378,7 @@ func _draw_capital_marks(f: HudFrame, s: float, w: float) -> void:
 	for mark: Dictionary in f.capital_marks:
 		var c: Vector2 = mark["pos"]
 		var color: Color = mark["color"]
-		var range_text: String = _range_text(float(mark["range_m"]))
+		var range_text: String = HudReadouts.range_text(float(mark["range_m"]))
 		if bool(mark["on_screen"]):
 			var half := Vector2(16.0, 7.0) * s
 			_capital_glyph(c, half, color, w)
@@ -406,61 +402,24 @@ func _capital_glyph(c: Vector2, half: Vector2, color: Color, w: float) -> void:
 			c + Vector2(half.x, 0.0), c + Vector2(inset, half.y), c + Vector2(-inset, half.y), c + Vector2(-half.x, 0.0)]), color, w)
 
 
-## "H +12.5  V -3.0" (degrees off the nose, horizontal then vertical), or dashes when the ship is not moving.
+## "H +12.5  V -3.0" (degrees off the nose), or dashes when the ship is not moving.
 static func angles_text(f: HudFrame) -> String:
-	if not f.velocity_angles_valid:
-		return "H ---    V ---"
-	return "H %+.1f°   V %+.1f°" % [f.velocity_h_deg, f.velocity_v_deg]
+	return HudReadouts.angles_text(f)
 
 
-## "REF BABYLON 5  3.20 km  +450 m/s": what the speed is read against (its name explains a jump in the speed when it
-## changes), the distance to it and the speed at which it is closing (+) or opening (-).
+## "REF BABYLON 5  3.20 km  +450 m/s": what the speed is read against.
 static func reference_text(f: HudFrame) -> String:
-	var named: String = "REF %s  " % f.reference_name if not f.reference_name.is_empty() else "REF "
-	return "%s%s  %+.0f m/s" % [named, _range_text(f.reference_range_m), f.reference_closing_mps]
+	return HudReadouts.reference_text(f)
 
 
-## "ALT 412 km": the height above the body the ship is near (M6-T08), "" when none is near.
+## "ALT 412 km": the height above the body the ship is near, "" when none is near.
 static func altitude_text(f: HudFrame) -> String:
-	if not f.altitude_valid:
-		return ""
-	return "ALT %s" % _range_text(f.altitude_m)
+	return HudReadouts.altitude_text(f)
 
 
-## The REF and ALT readout as lines no wider than `max_width` (0: unlimited): the REF text on one line when it fits, else
-## split into its name and its distance and speed, with a long name wrapped by words; then the ALT line.
+## The REF and ALT readout as lines no wider than `max_width` (0: unlimited).
 static func readout_lines(f: HudFrame, font: Font, size: float, max_width: float) -> PackedStringArray:
-	var lines := PackedStringArray()
-	if f.reference_valid:
-		var whole: String = reference_text(f)
-		if max_width <= 0.0 or GameFonts.line_width(font, whole, int(size)) <= max_width:
-			lines.append(whole)
-		else:
-			if not f.reference_name.is_empty():
-				lines.append_array(_wrap("REF %s" % f.reference_name, font, size, max_width))
-			lines.append("%s%s  %+.0f m/s" % ["" if not f.reference_name.is_empty() else "REF ", _range_text(f.reference_range_m), f.reference_closing_mps])
-	if f.altitude_valid:
-		lines.append(altitude_text(f))
-	return lines
-
-
-static func _wrap(text: String, font: Font, size: float, max_width: float) -> PackedStringArray:
-	var lines := PackedStringArray()
-	var current: String = ""
-	for word: String in text.split(" ", false):
-		var tried: String = word if current.is_empty() else current + " " + word
-		if not current.is_empty() and GameFonts.line_width(font, tried, int(size)) > max_width:
-			lines.append(current)
-			current = word
-		else:
-			current = tried
-	if not current.is_empty():
-		lines.append(current)
-	return lines
-
-
-static func _range_text(range_m: float) -> String:
-	return "%.2f km" % (range_m / 1000.0) if range_m >= 1000.0 else "%.0f m" % range_m
+	return HudReadouts.readout_lines(f, font, size, max_width)
 
 
 # --- targeting grid ---------------------------------------------------------------------------------------------
@@ -516,51 +475,6 @@ func _draw_speed(f: HudFrame, surface: HudSurface, s: float) -> void:
 		y += READOUT_LINE_PX
 
 
-# --- drift sphere -------------------------------------------------------------------------------------------------
-
-
-# A small sphere in the ship's frame (nose up the screen, as the radar's) with your ship at the centre and an arrow along the
-# direction you are travelling: along the nose when you fly straight, off to the side when you drift, pointing at you (a short
-# stalk to the equator tells above from below) when you back up. Always drawn; a dot at the centre while you are at rest.
-func _draw_drift_sphere(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
-	var c: Vector2 = surface.drift_centre
-	var r: float = surface.drift_radius_px
-	if r <= 0.0:
-		return
-	var dim := Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.55)
-	_canvas.draw_circle(c, r, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.06))
-	_canvas.draw_arc(c, r, 0.0, TAU, 40, dim, w)
-	_ring(c, r, dim, w * 0.9, 0)
-	_ring(c, r, dim, w * 0.9, 1)
-	_canvas.draw_polyline(PackedVector2Array([c + Vector2(0.0, -6.0 * s), c + Vector2(4.0 * s, 5.0 * s), c + Vector2(-4.0 * s, 5.0 * s), c + Vector2(0.0, -6.0 * s)]), LINE_COLOR, w * 0.75)
-	_text("DRIFT", c + Vector2(-r, -r - 4.0 * s), 12.0 * s, LINE_COLOR)
-	if f.drift_dir == Vector3.ZERO:
-		return
-	var tip_point: Vector3 = f.drift_dir * 0.92
-	var tip: Vector2 = RadarModel.to_screen(tip_point, c, r)
-	var foot: Vector2 = RadarModel.to_screen(Vector3(tip_point.x, tip_point.y, 0.0), c, r)
-	_canvas.draw_line(foot, tip, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.45), w * 0.5)
-	# The shaft shades from a dim blue-green tail at your ship to a bright amber tip, so the head end is obvious at a glance.
-	var tail_color := Color(0.25, 0.55, 0.7, 0.5)
-	var tip_color := Color(1.0, 0.85, 0.3, 1.0)
-	var segments: int = 8
-	for i: int in segments:
-		var t0: float = float(i) / float(segments)
-		var t1: float = float(i + 1) / float(segments)
-		_canvas.draw_line(c.lerp(tip, t0), c.lerp(tip, t1), tail_color.lerp(tip_color, (t0 + t1) * 0.5), w * (1.2 + 1.6 * t1))
-	var along: Vector2 = (tip - c).normalized() if tip.distance_to(c) > 0.5 else Vector2.UP
-	var side := Vector2(-along.y, along.x)
-	var head: float = 10.0 * s
-	_canvas.draw_colored_polygon(PackedVector2Array([tip, tip - along * head + side * head * 0.45, tip - along * head - side * head * 0.45]), tip_color)
-	# And in words under the sphere: ahead, astern or across.
-	var ahead: float = f.drift_dir.y
-	var caption: String = "FWD" if ahead > 0.35 else ("AFT" if ahead < -0.35 else "SIDE")
-	var caption_color: Color = tip_color if ahead > 0.35 else (Color(1.0, 0.5, 0.35) if ahead < -0.35 else LINE_COLOR)
-	_text(caption, c + Vector2(0.0, r + 16.0 * s), 12.0 * s, caption_color, HORIZONTAL_ALIGNMENT_CENTER)
-	# Where you have come from: a small open circle on the far side.
-	var back: Vector2 = RadarModel.to_screen(-tip_point * 0.8, c, r)
-	_canvas.draw_arc(back, 3.0 * s, 0.0, TAU, 12, dim, w * 0.75)
-
 
 # --- damage silhouettes -----------------------------------------------------------------------------------------
 
@@ -592,109 +506,3 @@ func _draw_silhouette(layout: DamageZones.Layout, zones: PackedFloat32Array, rec
 		_canvas.draw_polyline(closed, color, w * 0.75)
 	if not caption.is_empty():
 		_text(caption, rect.position + Vector2(0.0, -4.0), 13.0 * (rect.size.y / 112.0), LINE_COLOR)
-
-
-# --- radar sphere -----------------------------------------------------------------------------------------------
-
-
-func _draw_radar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
-	var c: Vector2 = surface.radar_centre
-	var r: float = surface.radar_radius_px
-	if r <= 0.0:
-		return
-	var k: float = r / HudLayout.RADAR_RADIUS_UNITS  # the same radar on every surface, only larger
-	var dim := Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.7 if surface.radar_labels else 0.35)
-	# The sphere: its outline, the equatorial ring and the forward-up meridian, all in the ship's frame.
-	_canvas.draw_arc(c, r, 0.0, TAU, 48, dim, w * 0.75)
-	_ring(c, r, dim, w * 0.75, 0)
-	_ring(c, r, dim, w * 0.75, 1)
-	if surface.radar_labels:
-		# Named, with the ring where the scale turns logarithmic.
-		_ring(c, r, dim, w * 0.6, 0, RadarModel.LINEAR_RADIUS)
-		_text("%d km" % int(RadarModel.MAX_RANGE_M / 1000.0), c + Vector2(r * 0.72, -r * 0.72), 14.0 * s, LINE_COLOR)
-		_text("%d km" % int(RadarModel.LINEAR_RANGE_M / 1000.0), RadarModel.to_screen(Vector3(RadarModel.LINEAR_RADIUS, 0.0, 0.0), c, r) + Vector2(4.0, -3.0) * s, 14.0 * s, LINE_COLOR)
-	# The contacts in a few batched draws (M4-T36): every stalk in one call, every plain dot in one multimesh, every hollow rim
-	# dot in another (M4-T23), then the selection.
-	var plot: RadarPlot = f.radar_plot
-	var to_screen: Transform2D = RadarPlot.screen_transform(c, r)
-	var dots: RadarDotBuffers = RadarModel.dot_buffers(plot, c, r, 5.5 * k, 3.0 * k, TEXT_SHADOW, surface.radar_labels,
-			PackedInt32Array([_dots.instances(), _rims.instances(), _backings.instances()]))
-	if surface.radar_labels:  # dark backings under everything, so contacts read over the octagon's grid and never hide each other
-		_backings.submit(_canvas, dots.backing, dots.backing_count, _dot_unit_mesh())
-	# Own ship at the centre, nose up.
-	_canvas.draw_polyline(PackedVector2Array([c + Vector2(0.0, -6.0 * k), c + Vector2(4.0 * k, 5.0 * k), c + Vector2(-4.0 * k, 5.0 * k), c + Vector2(0.0, -6.0 * k)]), LINE_COLOR, w * 0.75)
-	if plot.size() == 0:
-		return
-	_canvas.draw_multiline_colors(to_screen * plot.stalk_units, plot.stalk_colors, w * 0.5)
-	_dots.submit(_canvas, dots.plain, dots.plain_count, _dot_unit_mesh())
-	# A broadcast beyond the sensors is hollow, on the rim (M3-T17): every one but the selection in one ring multimesh.
-	_rims.submit(_canvas, dots.rim, dots.rim_count, _ring_unit_mesh((w * 0.6) / (3.0 * k)))
-	var i: int = plot.selected_index
-	if i >= 0:
-		var at_selected: Vector2 = to_screen * plot.point_units[i]
-		if plot.rims[i] == 1:
-			_canvas.draw_arc(at_selected, 4.5 * k, 0.0, TAU, 12, plot.colors[i], w * 0.6)
-		else:
-			_canvas.draw_circle(at_selected, 4.5 * k, plot.colors[i])
-		_canvas.draw_arc(at_selected, 8.0 * k, 0.0, TAU, 20, plot.colors[i], w * 0.75)
-	# The waypoint's contact (M5-T25): a diamond in the HUD's own colour, as its marker in the view.
-	var wp: int = f.waypoint_radar_index
-	if wp >= 0 and wp < plot.point_units.size():
-		var at_waypoint: Vector2 = to_screen * plot.point_units[wp]
-		var d: float = 9.0 * k
-		_canvas.draw_polyline(PackedVector2Array([at_waypoint + Vector2(0.0, -d), at_waypoint + Vector2(d, 0.0), at_waypoint + Vector2(0.0, d),
-				at_waypoint + Vector2(-d, 0.0), at_waypoint + Vector2(0.0, -d)]), LINE_COLOR, w * 0.75)
-
-
-# A filled unit circle, the radar's dot.
-static func _dot_unit_mesh() -> ArrayMesh:
-	if _dot_mesh != null:
-		return _dot_mesh
-	var vertices := PackedVector2Array([Vector2.ZERO])
-	var indices := PackedInt32Array()
-	for i: int in DOT_SEGMENTS:
-		var a: float = TAU * float(i) / float(DOT_SEGMENTS)
-		vertices.append(Vector2(cos(a), sin(a)))
-		indices.append_array(PackedInt32Array([0, 1 + i, 1 + (i + 1) % DOT_SEGMENTS]))
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_INDEX] = indices
-	_dot_mesh = ArrayMesh.new()
-	_dot_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return _dot_mesh
-
-
-# A unit ring of `thickness` (over its radius), centred on the radius: a hollow rim dot (M4-T23). Kept per thickness.
-static func _ring_unit_mesh(thickness: float) -> ArrayMesh:
-	var key: int = roundi(thickness * 1000.0)
-	if _ring_meshes.has(key):
-		return _ring_meshes[key]
-	var inner: float = maxf(1.0 - thickness * 0.5, 0.0)
-	var outer: float = 1.0 + thickness * 0.5
-	var vertices := PackedVector2Array()
-	var indices := PackedInt32Array()
-	for i: int in DOT_SEGMENTS:
-		var a: float = TAU * float(i) / float(DOT_SEGMENTS)
-		vertices.append(Vector2(cos(a), sin(a)) * inner)
-		vertices.append(Vector2(cos(a), sin(a)) * outer)
-		var j: int = (i + 1) % DOT_SEGMENTS
-		indices.append_array(PackedInt32Array([2 * i, 2 * i + 1, 2 * j + 1, 2 * i, 2 * j + 1, 2 * j]))
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_ring_meshes[key] = mesh
-	return mesh
-
-
-# A ring of the radar sphere at `reach` of its radius: 0 = the equatorial plane (X/Y), 1 = the vertical plane through the nose (Y/Z).
-func _ring(c: Vector2, r: float, color: Color, w: float, kind: int, reach: float = 1.0) -> void:
-	var points := PackedVector2Array()
-	for i: int in range(49):
-		var a: float = TAU * float(i) / 48.0
-		var p: Vector3 = Vector3(cos(a), sin(a), 0.0) if kind == 0 else Vector3(0.0, cos(a), sin(a))
-		points.append(RadarModel.to_screen(p * reach, c, r))
-	_canvas.draw_polyline(points, color, w)
