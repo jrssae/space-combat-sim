@@ -158,6 +158,7 @@ res://tests/integration/test_vortex_transits.gd
 res://tests/integration/test_jump_holds.gd
 # Missions, dialog, scenarios
 res://tests/unit/test_scenario_loader.gd
+res://tests/unit/test_scenario_loader_missions.gd
 res://tests/unit/test_scenario_frame.gd
 res://tests/integration/test_scenario_anchor.gd
 res://tests/integration/test_true_scale_start.gd

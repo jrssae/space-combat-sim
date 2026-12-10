@@ -18,6 +18,5 @@ tests/integration/test_standins.gd 637 lines
 tests/integration/test_strike_carrier.gd 620 lines
 tests/integration/test_weapons.gd 755 lines
 tests/unit/test_hud_layout.gd 826 lines
-tests/unit/test_scenario_loader.gd 830 lines
 tools/procgen/tests/test_starfury_aurora.py 982 lines
 tools/refview/omega_measure.py 1566 lines
