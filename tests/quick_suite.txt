@@ -31,6 +31,8 @@ res://tests/unit/test_tier.gd
 res://tests/unit/test_parity_fixture.gd
 # Input and controls
 res://tests/unit/test_input_adapter.gd
+res://tests/unit/test_input_adapter_buttons.gd
+res://tests/unit/test_input_adapter_menus.gd
 res://tests/unit/test_input_map.gd
 res://tests/unit/test_control_profile.gd
 res://tests/unit/test_godot_input_source.gd

@@ -25,7 +25,6 @@ tests/integration/test_weapons.gd 755 lines
 tests/unit/test_ai_pilot_selection.gd 726 lines
 tests/unit/test_flight_model.gd 751 lines
 tests/unit/test_hud_layout.gd 826 lines
-tests/unit/test_input_adapter.gd 869 lines
 tests/unit/test_launch_sequence.gd 625 lines
 tests/unit/test_scenario_loader.gd 830 lines
 tools/procgen/assets/starfury_aurora.py 898 lines
