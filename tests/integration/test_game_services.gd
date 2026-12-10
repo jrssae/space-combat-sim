@@ -219,6 +219,7 @@ func test_a_restart_frees_the_camera_helpers_and_their_shot_sequencers() -> void
 		"the launch camera": weakref(first.launches.camera), "the launch wings": weakref(first.launches.wings),
 		"the ship's looks": weakref(first.ship._looks),
 		"the plumes' nozzle lights": weakref(first.thrusters._nozzle_lights),
+		"the tier's parking": weakref((first.world.get_node(NodePath(TierDirector.NODE_NAME)) as TierDirector)._parking),
 	}
 	docking = null
 	first = null

@@ -10,7 +10,6 @@ docs/research/scaling-to-500-ships.md 14236 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12525 tokens
 scripts/station_sheet_node.gd 606 lines
-src/ai/tier_director.gd 738 lines
 src/audio/audio_director.gd 629 lines
 src/combat/hit_resolver.gd 710 lines
 src/combat/ram_resolver.gd 633 lines
