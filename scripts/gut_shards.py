@@ -72,7 +72,9 @@ WEIGHTS: dict[str, float] = {
     "integration/test_minbari_nial_fight.gd": 99,
     "integration/test_vortex_keep_out.gd": 99,
     "integration/test_ship_dock.gd": 97,
-    "integration/test_bench.gd": 96,
+    "integration/test_bench.gd": 30,
+    "integration/test_bench_battle.gd": 45,
+    "integration/test_bench_arrivals.gd": 21,
     "integration/test_gravity_orbit.gd": 93,
     "integration/test_station_tour.gd": 93,
     "integration/test_docking_traffic.gd": 92,
@@ -250,7 +252,7 @@ SHARDS = 8
 # processes they fail on a loaded machine (M9-T32: a rebase at 557 us against 550). run_tests.sh --jobs runs them alone after the
 # parallel shards; CI's shards keep them, each runner being a machine of its own.
 WALL_CLOCK_MARKER = "WallClockBudget."
-WALL_CLOCK_FILES = ("integration/test_bench.gd",)
+WALL_CLOCK_FILES = ("integration/test_bench.gd", "integration/test_bench_battle.gd", "integration/test_bench_arrivals.gd")
 
 
 def res_path(path: Path) -> str:

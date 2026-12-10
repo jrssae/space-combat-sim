@@ -199,6 +199,8 @@ class GutShardTests(unittest.TestCase):
         quiet = self.shards.wall_clock(self.files)
         self.assertIn("res://tests/integration/test_rebase_in_play.gd", quiet)
         self.assertIn("res://tests/integration/test_bench.gd", quiet)
+        self.assertIn("res://tests/integration/test_bench_battle.gd", quiet)
+        self.assertIn("res://tests/integration/test_bench_arrivals.gd", quiet)
         for count in (2, 3):
             printed: list[str] = []
             for shard in range(1, count + 1):
