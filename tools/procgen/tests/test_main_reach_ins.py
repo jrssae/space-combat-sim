@@ -67,7 +67,7 @@ class MainReachInsTest(unittest.TestCase):
             (Path(tmp) / "data" / "missions").mkdir(parents=True)
             (Path(tmp) / "src").mkdir()
             (Path(tmp) / "data" / "missions" / "m.gd").write_text("func f():\n\tmain.ship.fire()\n", encoding="utf-8")
-            with mock.patch.object(_MOD, "ROOT", Path(tmp)), redirect_stdout(io.StringIO()):
+            with mock.patch.object(_MOD, "ROOT", Path(tmp).resolve()), redirect_stdout(io.StringIO()):
                 self.assertEqual(_MOD.main([]), 1)
 
 

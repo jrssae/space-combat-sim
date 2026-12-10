@@ -76,9 +76,14 @@ def scene_root_reaches(line: str) -> int:
     return sum(1 for member in SCENE_ROOT_MEMBER.findall(line) if member not in SCENE_ROOT_API)
 
 
+def rel_path(path: Path) -> str:
+    """The repo-relative path; both sides resolved, since Windows may spell one temp folder two ways."""
+    return path.resolve().relative_to(ROOT.resolve()).as_posix()
+
+
 def count_file(path: Path) -> tuple[int, int]:
     """(Main type names, reach-ins) in one file."""
-    rel = path.relative_to(ROOT).as_posix()
+    rel = rel_path(path)
     if rel in EXEMPT:
         return 0, 0
     names = reaches = 0
@@ -106,7 +111,7 @@ def main(argv: list[str]) -> int:
     for path in files_of(argv):
         names, reaches = count_file(path)
         if names or reaches:
-            rows.append((names, reaches, path.relative_to(ROOT).as_posix()))
+            rows.append((names, reaches, rel_path(path)))
     rows.sort(key=lambda r: (-(r[0] + r[1]), r[2]))
     for names, reaches, rel in rows:
         print(f"{reaches:5d} reach-ins {names:3d} Main  {rel}")
