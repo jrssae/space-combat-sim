@@ -79,13 +79,13 @@ func load_scene(n: int) -> ConsoleResult:
 
 ## Takes the Saturn out of the pool, at the hold point stern toward the bay, flown by `brain` (T10 brings its own). "" or why not.
 func place_freighter(brain: PilotBrain) -> String:
-	var main: GameServices = station.services
-	if main.ensure_pool(FREIGHTER_TYPE, 1) < 0 or main.ships.free_count(FREIGHTER_TYPE) < 1:
+	var services: GameServices = station.services
+	if services.ensure_pool(FREIGHTER_TYPE, 1) < 0 or services.ships.free_count(FREIGHTER_TYPE) < 1:
 		return "no %s is free in the ship pool" % FREIGHTER_TYPE
 	var pose: Transform3D = station.global_transform * plan.freighter_transform()
-	var world: WorldFrame = main.world
-	var freighter_name: String = main.ships.name_for(FREIGHTER_TYPE, hash([main.scenario_seed, "cargo scene name"]), FREIGHTER_NAME)
-	freighter = main.ships.acquire(freighter_name, world.to_universe(pose.origin), pose.basis, world.rest_velocity(), brain, FREIGHTER_TYPE)
+	var world: WorldFrame = services.world
+	var freighter_name: String = services.ships.name_for(FREIGHTER_TYPE, hash([services.scenario_seed, "cargo scene name"]), FREIGHTER_NAME)
+	freighter = services.ships.acquire(freighter_name, world.to_universe(pose.origin), pose.basis, world.rest_velocity(), brain, FREIGHTER_TYPE)
 	if freighter == null:
 		return "the ship pool gave no %s" % FREIGHTER_TYPE
 	return ""
@@ -104,23 +104,23 @@ func unload() -> void:
 ## Puts the player toward the bay from the Saturn, to one side and above, looking at its blocks' end (the pods fly past in front of
 ## it), or with `down_the_lane` from just behind the Saturn looking along the lane at the bay.
 func view(down_the_lane: bool) -> ConsoleResult:
-	var main: GameServices = station.services
-	if not main.player_alive:
+	var services: GameServices = station.services
+	if not services.player_alive:
 		return ConsoleResult.failure("pods cargo view: no player to move")
 	if plan == null or not plan.valid:
 		plan = CargoFerryPlan.build(station.hardpoints.cargo_bay, Hardpoints.load_collision_only(HARDPOINTS))
 		if not plan.valid:
 			return ConsoleResult.failure("pods cargo view: %s" % plan.error)
-	main.world.return_home()  # the station's rail first (M7-T71)
+	services.world.return_home()  # the station's rail first (M7-T71)
 	var at: Vector3 = station.to_global(plan.hold + plan.axis * VIEW_BACK_M + Vector3(VIEW_SIDE_M, VIEW_UP_M, 0.0))
 	var look: Vector3 = station.to_global(plan.hold + plan.axis * VIEW_LOOK_M)
 	if down_the_lane:
 		at = station.to_global(plan.hold + plan.axis * BAYVIEW_BACK_M + Vector3(BAYVIEW_SIDE_M, BAYVIEW_UP_M, 0.0))
 		look = station.to_global(plan.entry)
 	var forward: Vector3 = (look - at).normalized()
-	main.ship.reset_to(Transform3D(Basis.looking_at(forward, Vector3.UP), at))
-	main.ship.linear_velocity = main.world.rest_velocity()
-	main.ship.angular_velocity = Vector3.ZERO
+	services.ship.reset_to(Transform3D(Basis.looking_at(forward, Vector3.UP), at))
+	services.ship.linear_velocity = services.world.rest_velocity()
+	services.ship.angular_velocity = Vector3.ZERO
 	return ConsoleResult.line("%s: %.0f m from the %s" % ["looking down the lane at the bay" if down_the_lane else "looking at its pods", at.distance_to(station.to_global(plan.hold)),
 			freighter.display_name if freighter != null else "Saturn"])
 

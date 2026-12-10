@@ -450,7 +450,7 @@ func _build_world_hosts(scenario: Dictionary) -> void:
 	_anchor_world(scenario)
 	gates = JumpgateHost.new()
 	gates.name = JumpgateHost.NODE_NAME
-	gates.main = self
+	gates.services = services
 	add_child(gates)
 	interactions = InteractionHost.new()
 	interactions.name = InteractionHost.NODE_NAME
@@ -462,7 +462,7 @@ func _build_world_hosts(scenario: Dictionary) -> void:
 	add_child(cargo_bay)
 	far_props = FarPropHost.new()
 	far_props.name = FarPropHost.NODE_NAME
-	far_props.main = self
+	far_props.services = services
 	add_child(far_props)
 	if bool(frame.get("standin", false)):
 		far_props.place_station(ScenarioFrame.place_in_scene(frame, star_system.system, ScenarioFrame.DEFAULT_PLACE,

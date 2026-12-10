@@ -44,8 +44,8 @@ func register(registry: ConsoleRegistry) -> void:
 
 
 func _cmd(args: Dictionary) -> ConsoleResult:
-	var main: Main = host.main
-	var transits: VortexTransits = VortexTransits.attach(main.world)
+	var services: GameServices = host.services
+	var transits: VortexTransits = VortexTransits.attach(services.world)
 	var action: StringName = StringName(args[&"action"])
 	if action == &"status":
 		return ConsoleResult.line("%d ships in a funnel, %d arrived, %d departed" % [transits.count(), transits.arrivals_done,
@@ -63,7 +63,7 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 	if action == &"arrive" and where == &"gate":
 		gate.request_arrival(func() -> void:
 			var xform: Transform3D = gate.arrival_transform()
-			var body: RigidBody3D = _make(capital, xform, gate.arrival_velocity() + main.world.rest_velocity())
+			var body: RigidBody3D = _make(capital, xform, gate.arrival_velocity() + services.world.rest_velocity())
 			if body != null:
 				gate.bring_through(body, true)
 				_followed = body
@@ -71,17 +71,17 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 					_play(_arrival_shot(capital)))
 		return ConsoleResult.line("a %s comes out of the gate once its vortex is open" % ("capital" if capital else "fighter"))
 	if action == &"arrive":
-		var nose: Vector3 = -main.ship.global_basis.z
-		var at: Vector3 = main.ship.global_position + nose * POINT_AHEAD_M
-		var out_dir: Vector3 = (main.ship.global_basis.x - nose).normalized()  # across the player's view, a little toward it
-		var body: RigidBody3D = _make(capital, Transform3D(Basis.looking_at(out_dir, main.ship.global_basis.y), at),
-				out_dir * 40.0 + main.world.rest_velocity())
+		var nose: Vector3 = -services.ship.global_basis.z
+		var at: Vector3 = services.ship.global_position + nose * POINT_AHEAD_M
+		var out_dir: Vector3 = (services.ship.global_basis.x - nose).normalized()  # across the player's view, a little toward it
+		var body: RigidBody3D = _make(capital, Transform3D(Basis.looking_at(out_dir, services.ship.global_basis.y), at),
+				out_dir * 40.0 + services.world.rest_velocity())
 		if body == null:
 			return ConsoleResult.failure("no free ship to bring in")
 		var radius: float = _cross_radius(body)
 		# A capital opens and holds its own point; a fighter's is a debug point nothing holds (M6-T23).
 		var opener: Node3D = body if JumpCapability.can_open(body) else null
-		var point: JumpVortex = host.console_points.open_for(main.world.to_universe(at), out_dir, radius,
+		var point: JumpVortex = host.console_points.open_for(services.world.to_universe(at), out_dir, radius,
 				JumpVortex.Direction.ARRIVAL, true, opener)
 		if point == null or not transits.begin_arrival(body, point, at, body.linear_velocity, true):
 			return ConsoleResult.failure("no point to bring it through")
@@ -93,7 +93,7 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 	var into: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
 	var start: Vector3 = gate.global_transform * Vector3(0.0, 0.0, -DEPART_FROM_M)
 	var body: RigidBody3D = _make(capital, Transform3D(Basis.looking_at(into, gate.global_basis.y), start),
-			into * Jumpgate.ARRIVAL_SPEED_MPS + main.world.rest_velocity())
+			into * Jumpgate.ARRIVAL_SPEED_MPS + services.world.rest_velocity())
 	if body == null:
 		return ConsoleResult.failure("no free ship to send")
 	gate.send_departure(body, _leave)
@@ -106,22 +106,22 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 # The raiders' carrier opens a point 2.5 km ahead of the player, across its view, and pilotless raiders come with it: two out of
 # its point beside it, or six docked on its cradles.
 func _carrier(follow: bool, docked: bool) -> ConsoleResult:
-	var main: Main = host.main
+	var services: GameServices = host.services
 	var count: int = DOCKED_FIGHTERS if docked else BESIDE_FIGHTERS
-	main.ensure_free(ShipPool.DEFAULT_TYPE, count)  # free flight with encounters off builds no raiders
-	if main.ships.free_count(ShipPool.DEFAULT_TYPE) < count:
+	services.ensure_free(ShipPool.DEFAULT_TYPE, count)  # free flight with encounters off builds no raiders
+	if services.ships.free_count(ShipPool.DEFAULT_TYPE) < count:
 		return ConsoleResult.failure("no %d free raiders to bring in" % count)
-	var nose: Vector3 = -main.ship.global_basis.z
-	var at: Vector3 = main.ship.global_position + nose * POINT_AHEAD_M
-	var out_dir: Vector3 = (main.ship.global_basis.x - nose).normalized()
-	var carriers: CarrierJumps = CarrierJumps.attach(main.world)
+	var nose: Vector3 = -services.ship.global_basis.z
+	var at: Vector3 = services.ship.global_position + nose * POINT_AHEAD_M
+	var out_dir: Vector3 = (services.ship.global_basis.x - nose).normalized()
+	var carriers: CarrierJumps = CarrierJumps.attach(services.world)
 	carriers.ensure_free(CarrierJumps.class_for(Factions.RAIDERS))  # a console hitch, not play
-	var run: CarrierRun = carriers.run_for(host.console_points, main.world.to_universe(at), out_dir, Factions.RAIDERS,
+	var run: CarrierRun = carriers.run_for(host.console_points, services.world.to_universe(at), out_dir, Factions.RAIDERS,
 			{"arrival": String(CarrierTactics.ARRIVAL_DOCKED if docked else CarrierTactics.ARRIVAL_BESIDE)})
 	if run == null:
 		return ConsoleResult.failure("no carrier could open a point")
 	for k: int in count:
-		var body: RigidBody3D = _make(false, Transform3D(Basis.looking_at(out_dir, main.ship.global_basis.y), at),
+		var body: RigidBody3D = _make(false, Transform3D(Basis.looking_at(out_dir, services.ship.global_basis.y), at),
 				run.exit_velocity)
 		if body != null:
 			carriers.bring_through(run, body, run.exit_velocity)
@@ -135,18 +135,18 @@ func _carrier(follow: bool, docked: bool) -> ConsoleResult:
 
 # A fighter from the raider pool with no pilot (it coasts), or a cruiser stand-in holding its velocity, at `xform`.
 func _make(capital: bool, xform: Transform3D, velocity: Vector3) -> RigidBody3D:
-	var main: Main = host.main
+	var services: GameServices = host.services
 	_made += 1
-	var at: UniversePos = main.world.to_universe(xform.origin)
+	var at: UniversePos = services.world.to_universe(xform.origin)
 	if capital:
-		if main.bench == null or main.bench.standins == null:
+		if services.bench == null or services.bench.standins == null:
 			return null
-		return main.bench.standins.add_capital(CAPITAL_CLASS, Factions.EARTH_ALLIANCE, "TRANSIT %d" % _made, at, xform.basis,
+		return services.bench.standins.add_capital(CAPITAL_CLASS, Factions.EARTH_ALLIANCE, "TRANSIT %d" % _made, at, xform.basis,
 				velocity)
-	main.ensure_free(ShipPool.DEFAULT_TYPE, 1)
-	if main.ships.free_count(ShipPool.DEFAULT_TYPE) == 0:
+	services.ensure_free(ShipPool.DEFAULT_TYPE, 1)
+	if services.ships.free_count(ShipPool.DEFAULT_TYPE) == 0:
 		return null
-	var placed: Combatant = main.ships.acquire(main.ships.next_name(), at, xform.basis, velocity, null)
+	var placed: Combatant = services.ships.acquire(services.ships.next_name(), at, xform.basis, velocity, null)
 	return placed.ship if placed != null else null
 
 
@@ -154,13 +154,13 @@ func _make(capital: bool, xform: Transform3D, velocity: Vector3) -> RigidBody3D:
 func _play(shot: CinematicShot) -> void:
 	if shot == null:
 		return
-	var main: Main = host.main
-	main.camera_rig.play_shot(shot, _pose, _to_local)
-	main.letterbox.shown = false
+	var services: GameServices = host.services
+	services.camera_rig.play_shot(shot, _pose, _to_local)
+	services.letterbox.shown = false
 
 
 func _to_local(offset: PackedFloat64Array) -> Vector3:
-	var world: WorldFrame = host.main.world
+	var world: WorldFrame = host.services.world
 	return world.universe_to_local(UniversePos.new(offset[0], offset[1], offset[2], world.origin.system_id))
 
 
@@ -203,14 +203,14 @@ func _shot(id: StringName, keys: Array) -> CinematicShot:
 
 # Out of play once through: a pooled fighter back to its pool, a capital stand-in parked.
 func _leave(body: Node3D) -> void:
-	var main: Main = host.main
+	var services: GameServices = host.services
 	var cap := body as CapitalStandin
 	if cap != null:
 		cap.leave_play()
 		return
-	for c: Combatant in main.ships.alive():
+	for c: Combatant in services.ships.alive():
 		if c.ship == body:
-			main.ships.release(c)
+			services.ships.release(c)
 			return
 
 
