@@ -1,6 +1,6 @@
 class_name RamMath
 extends RefCounted
-## Ram damage maths (architecture §16 D32, M3-T04), pure statics. A ram hurts a hull by the velocity change it gives that
+## Ram damage maths (architecture §16 D32, M3-T04), statics. A ram hurts a hull by the velocity change it gives that
 ## hull's own body, not by the closing speed: a head-on between equal masses at 30 m/s closing changes each ship's velocity
 ## by about 15 m/s, a 2 t buoy hit at 40 m/s changes a 48 t Starfury's by 1.6 m/s and its own by 38.4 m/s.
 ##
@@ -11,6 +11,9 @@ extends RefCounted
 ## tunnelling speeds (`is_tunnelling`), where Jolt cannot be trusted to see it, and whenever the other body is a prop without a
 ## physics body. Between two ships the swept test counts only an overlap of at least `RAM_DEPTH_M`. Against a rock only the
 ## speed into its surface counts (`closing_speed`, M5-T41): a glancing scrape costs far less than a head-on hit.
+##
+## It also builds the rams to apply (`ram_pending`, `labelled`), each a `[Damageable, HitInfo, label]`, for the `RamResolver`
+## and the low-attention tier, and cuts a ship's motion to its part into a rock (`head_on`).
 
 ## One tick of relative motion beyond this share of the smaller core radius is a tunnelling speed (§16 D32).
 const TUNNEL_FRACTION: float = 0.5
@@ -73,3 +76,48 @@ static func core_radius(shapes: Array[HitShape]) -> float:
 			inner = minf(shape.half_extents.x, minf(shape.half_extents.y, shape.half_extents.z))
 		best = maxf(best, inner)
 	return best
+
+
+## A ram between two hulls (`id`, `damageable`, `velocity`, `mass` each) at `point`, by the swept rule: each takes the hull
+## share its own velocity change gives when the two move on together. The rams to apply, labelled with `kind`.
+static func ram_pending(first: Dictionary, second: Dictionary, point: Vector3, kind: String) -> Array[Array]:
+	var relative: Vector3 = (first["velocity"] as Vector3) - (second["velocity"] as Vector3)
+	var speed: float = relative.length()
+	var normal: Vector3 = relative / speed if speed > 1e-6 else Vector3.ZERO  # first's side faces where second came from
+	var pending: Array[Array] = []
+	for side: Array in [[first, second, normal], [second, first, -normal]]:
+		var hull: Dictionary = side[0]
+		var other: Dictionary = side[1]
+		var damageable: Damageable = hull["damageable"]
+		var dv: float = split_dv(speed, hull["mass"], other["mass"])
+		var hit_damage: float = damage(dv, damageable.ram_safe_dv_mps, damageable.ram_lethal_dv_mps, damageable.hull.max_hp)
+		if hit_damage > 0.0:
+			var info := HitInfo.new(hull["id"], other["id"], (other["damageable"] as Damageable).faction, hit_damage, point, side[2],
+					speed, HitInfo.CAUSE_RAM)
+			pending.append(labelled(damageable, info, kind, dv))
+	return pending
+
+
+## A ram to apply, labelled now: applying one can send a raider back to the pool, and a parked raider has lost its name.
+static func labelled(damageable: Damageable, info: HitInfo, kind: String, dv: float) -> Array:
+	return [damageable, info, "%s -> %s: %s, dv %.1f m/s" % [HitResolver.name_of(info.shooter_id),
+			HitResolver.name_of(info.target_id), kind, dv]]
+
+
+## `ship` as it meets the sphere `rock` at `point`: its velocity cut to the part driving into the rock's surface, so the ram
+## rule charges a glancing scrape by its closing speed, not the ship's whole speed. The rock moves only with the World's
+## anchor (its `velocity`), so the closing speed is read against that.
+static func head_on(ship: Dictionary, rock: Dictionary, point: Vector3) -> Dictionary:
+	var outward: Vector3 = point - (rock["start"] as Vector3)
+	if outward.length_squared() < 1e-6:
+		outward = (ship["start"] as Vector3) - (rock["start"] as Vector3)
+	if outward.length_squared() < 1e-6:
+		return ship
+	outward = outward.normalized()
+	var out: Dictionary = ship.duplicate()
+	var rock_v: Vector3 = rock.get("velocity", Vector3.ZERO)
+	if rock_v == Vector3.ZERO:
+		out["velocity"] = -outward * closing_speed(ship["velocity"], outward)
+	else:
+		out["velocity"] = rock_v - outward * closing_speed((ship["velocity"] as Vector3) - rock_v, outward)
+	return out
