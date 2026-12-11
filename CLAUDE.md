@@ -12,7 +12,8 @@ does not move.
 ## Where things are
 
 - `docs/README.md`: the reading map, per job. Start there. Docs are grepped, never read whole.
-- `docs/agent-workflow.md`: the recipes (locks, scratch copies, GPU runs, screenshots, STL fidelity, other OSes, commands).
+- `docs/agent-workflow.md`: the recipes (locks, scratch copies, commits in a shared checkout, milestone files, GPU runs,
+  screenshots, STL fidelity, cinematic shots, dependencies, other OSes, commands).
 - `docs/roadmap.md`: every milestone and its Status. `docs/milestones/`: one file per milestone with its task table, and
   each task's detail in `docs/milestones/<m>/T<nn>.md`.
 - `docs/architecture.md`: the index of the design contract. `docs/history/` is an archive, never the current rule.
@@ -20,8 +21,9 @@ does not move.
 
 ## Find your task
 
-1. The milestone is the current git branch's (`m<N>` is M<N>). If the branch names none, it is the roadmap row whose Status
-   is `in progress`; if none or several are, ask the maintainer. Never pick one by a file's name or date.
+1. A branch named exactly `m<N>` (or `m<N>.<n>`) names milestone M<N>; if its roadmap Status is not `in progress`, ask.
+   Any other branch (`main`, `m<N>-t<nn>`, `m<N>-<name>`, `t3/...`, `worktree-...`) names none: take the roadmap's one
+   `in progress` row; if none or several, ask the maintainer. Never pick one by a file's name or date.
 2. A given task id must belong to that milestone, or ask. Without one, take the first row of its task table that is not
    `done` or `not needed` and whose "Done when" is not met. Do one task as one PR-sized change.
 3. Set up and test as `docs/agent-workflow.md` "Commands" says.
@@ -33,8 +35,8 @@ does not move.
 - Task Status lives in the milestone file's task table: `not started`, `in progress` (first commit, or a planning commit
   when an agent is dispatched), `done`, `not needed` (with the reason, such as "superseded by T38"). Rows are never deleted;
   a new task enters the table in the commit that plans it.
-- `done` means merged into the milestone branch, post-merge tests green, pushed, no review finding or fix round open, and
-  the maintainer's OK. Update the row in the same commit as the work.
+- A row flips to `done` only once all hold: merged into the milestone branch, post-merge tests green, pushed, Done notes
+  written, no review finding or fix round open, and the maintainer's OK. Never in the implementation commit itself.
 - Trust the code and the git log over the column (a planning commit is not the work) and fix the column if they disagree.
   The current table is the one on the milestone branch.
 - File format and the new-milestone checklist: `docs/agent-workflow.md` "Milestone files".
@@ -47,27 +49,31 @@ does not move.
   edit them. One exception: when a ship's reference model gets its own row in `docs/third-party.md` ("Reference-derived
   data"), remove its link from README's "Reference Sources" in the same commit.
 - Two languages, split by cost. Per-tick work that scales with entity count (flight, brains, contacts, hit sweeps, weapons,
-  anything run per ship, bolt or missile every tick) goes in the Rust core under `native/`. Everything else is statically
-  typed GDScript (`docs/architecture/conventions.md`).
+  perception, the low-attention tier, anything run per ship, bolt or missile every tick) goes in the Rust core under
+  `native/`, its kernels engine-free (`test_the_kernels_hold_no_engine_type`). Everything else is statically typed GDScript
+  (`docs/architecture/conventions.md`).
 - The native library is required: no GDScript fallback, no setting back to an old path. A native change keeps its parity
   test against `tests/fixtures/` green; new native behavior gets its own tests.
-- Threads: AI decisions run in the core's worker job one tick behind, on a frozen snapshot; commands apply at the join on the
-  main thread. Engine writes in the same tick and the player's input stay on the main thread. No engine call off the main
-  thread, no GDScript threads or `WorkerThreadPool` for gameplay. Randomness is a seeded per-entity hash, never a shared RNG:
-  results match with 1 and 6 threads and between `sim_step` threaded and `delayed`.
+- Threads (architecture §17.13): AI decisions run in the core's worker job one tick behind, on a frozen snapshot; commands
+  apply at the join on the main thread, checked against the pilot's stamp. Engine writes in the same tick and the player's
+  input stay on the main thread. No engine call off the main thread, no GDScript threads or `WorkerThreadPool` for gameplay.
+  Randomness is a seeded per-entity hash, never a shared RNG: results match with 1 and 6 threads and between `sim_step`
+  threaded and `delayed`.
 - Gameplay never reads `Input`; ships consume `FlightCommand` and `CombatCommand`. World objects live under `World`, spawned
   from `UniversePos`; gameplay time comes from `delta` or `SimClock`, never the wall clock.
-- Motion stays Newtonian: zero damping, forces re-applied every physics tick. Gravity only near a planet, moon or star;
+- Motion stays Newtonian: zero damping on project and body (`DAMP_MODE_REPLACE`), forces re-applied every physics tick;
+  the damping guard tests stay. Gravity only near a planet, moon or star;
   nothing smaller than a moon pulls.
 - New subsystems register console commands and a state provider with `DebugConsole`, listed in `info.md`. New settings are
   `SettingsSchema` entries. The ` key belongs to the console.
 - Locks: wrap every Godot or asset-building command in `scripts/godot_lock.sh` with `SCS_LOCK_LABEL=<task id>`; never
-  rebuild a shared asset for a baseline (`docs/agent-workflow.md` "Locks").
+  rebuild a shared asset for a baseline (`docs/agent-workflow.md` "Locks", "Scratch copies").
 - Verify against the committed code: several agents share the checkout. Before each commit, run your touched tests in
-  `scripts/scratch_project.sh <name> --staged`, report counts from there, then `--clean` it (`docs/agent-workflow.md`
-  "Scratch copies").
+  `scripts/scratch_project.sh <name> --staged` (`--build-native` when `native/` changes; rebuild the assets you touched
+  there), report counts from there, then `--clean` it (`docs/agent-workflow.md` "Scratch copies").
 - Git: stage only your own hunks; never amend, rebase or rewrite history, fix with a new commit. Commit subjects start with
-  the task id (`M<N>-T<nn>: <summary>`). Do not push or open PRs unless asked.
+  the task id (`M<N>-T<nn>: <summary>`). Do not push or open PRs unless asked (`docs/agent-workflow.md` "Commits in a
+  shared checkout").
 - Comments explain the goal of a method or the purpose of complex logic, short and human readable. New comments carry no
   task ids, dates or "the maintainer". US spelling in docs, comments and messages.
 - When you mention a task to the user, add a one-sentence description in parentheses: "After that I'll start T19 (the LOD

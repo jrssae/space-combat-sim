@@ -176,7 +176,7 @@ scripts/proton_smoke.sh [<CI run id>]                           # Linux only: CI
 scripts/check_links.py                                          # no doc link or named path dangles
 scripts/check_sections.py                                       # every cited architecture § names a section
 scripts/size_ratchet.py                                         # no file past its size limit; the mission reading budget
-scripts/task_ids.py [T05 ...]                                   # task ids with their titles (a bare id: the roadmap's `in progress` milestone)
+scripts/task_ids.py [T05 ...]                                   # task ids with titles; a bare id reads CLAUDE.md's current milestone, else exits 2
 ```
 
 The console commands are listed in `info.md` (`tests/integration/test_console_command_list.gd` keeps it in sync).

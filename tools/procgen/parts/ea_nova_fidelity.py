@@ -1,4 +1,4 @@
-"""The Nova's per-part section check (M10-T23; CLAUDE.md, "STL fidelity"): the planes each part seen up close is cut at,
+"""The Nova's per-part section check (M10-T23; docs/agent-workflow.md, "STL fidelity"): the planes each part seen up close is cut at,
 against the reference model, with ``tools/refview/sections.py`` (the measure for open shells, M10-T62).
 
 Frame: the generator's (x to starboard, y up from the spine's axis, z aft from the boom's tip); the reference is moved onto

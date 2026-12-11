@@ -1,7 +1,7 @@
 """``ea_nova`` (M10-T23, Q53): the Nova-class dreadnought on the capital framework, in the Omega's parts and look. Files and
 piece, size, the sections, the hardpoints against the loadout (30 mounts, one forward bay of 24 Starfuries), the gun pods, the lone sensor boom, the
 name letter and the renegades' marks, collision coverage, the class budget, and each part's sections against the reference STL
-(CLAUDE.md, "STL fidelity").
+(docs/agent-workflow.md, "STL fidelity").
 
 The expected numbers are typed in from docs/assets-capital.md, data/capitals/loadouts.json and the generator's docstring.
 """

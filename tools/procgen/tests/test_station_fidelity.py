@@ -1,4 +1,4 @@
-"""Per-part section check (M7-T21, CLAUDE.md "STL fidelity"): the section compare in ``tools/refview/sections.py`` on small solids,
+"""Per-part section check (M7-T21, docs/agent-workflow.md, "STL fidelity"): the section compare in ``tools/refview/sections.py`` on small solids,
 and the station's parts against the reference STL at the planes ``parts/station_fidelity.py`` lists, each IoU >= 0.90 unless
 exempt with an accepted reason."""
 

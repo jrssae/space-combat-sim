@@ -7,7 +7,7 @@ grepped, never read whole.
 ## Work as an agent
 
 `docs/agent-workflow.md` (3.3k, grep the section): locks, scratch copies and staged checks, commits in a shared checkout,
-milestone files, GPU runs, screenshots, STL fidelity, Windows and macOS, the command list.
+milestone files, GPU runs, screenshots, STL fidelity, cinematic shots, dependencies, Windows and macOS, the command list.
 
 ## Find your way in the code
 

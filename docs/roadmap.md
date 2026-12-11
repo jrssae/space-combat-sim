@@ -26,8 +26,8 @@ will change. Long-term design: `docs/architecture.md` §14.
 
 Milestones were renumbered on 2026-11-18 (the maintainer moved the capital ships ahead of time warp, jumpgates and hyperspace, added a Windows build after the tutorial, more player-driven ships and one milestone per mission, including four at the Centauri and Narn stations). Older docs and code use the old numbers: **old M9 is M26** (time warp), **M10 is M27** (jumpgates), **M11 is M28** (hyperspace), **M12 is M10** (factions and capital ships; its plan is `m10-factions-and-capital-ships.md`, its branch `m10`), **M13 is M11** (the Thunderbolt, now in player-driven ships), **M14 is M32** (mission types), **M15 is M33** (voiced dialog) and the stations milestone the M12 plan called M16 is **M31**.
 
-Inserted later without renumbering: **M9.5** (planned as M8.5), **M13.5** and **M9.6**; their rows give the dates.
-`T<nn>.md` task pages date from M9.5; M10's single file only shrinks until M10 closes.
+Inserted later without renumbering: **M9.5** (added 2026-11-19 as M8.5), **M13.5** (added 2026-11-27) and **M9.6**
+(added 2026-12-11). `T<nn>.md` task pages date from M9.5; M10's single file only shrinks until M10 closes.
 
 | Milestone | Status | Goal | Contents | Builds on |
 |---|---|---|---|---|

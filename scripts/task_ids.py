@@ -4,8 +4,9 @@
 Usage: scripts/task_ids.py [--milestone FILE] [T05 M9.5-T06 ...]   (no ids: every task in the table)
        scripts/task_ids.py --check    comments naming a task id its milestone's table lacks (exit 1, `file:line id`)
 The description is the task's title from the milestone's ordered task table, cut at its first colon or parenthesis.
-A milestone-qualified id (`M9.5-T48`, `M13.5-T02`) reads that milestone's file; a bare one the current milestone's (the one
-row of docs/roadmap.md whose Status is `in progress`).
+A milestone-qualified id (`M9.5-T48`, `M13.5-T02`) reads that milestone's file; a bare one the current milestone's: the one
+the git branch names when it is exactly `m<N>` (and that milestone is `in progress` on the roadmap), else the one row of
+docs/roadmap.md whose Status is `in progress`. When neither settles it, the script says so and exits 2: ask the maintainer.
 """
 import argparse
 import ast
@@ -14,6 +15,7 @@ import glob
 import io
 import os
 import re
+import subprocess
 import sys
 import tokenize
 
@@ -24,6 +26,7 @@ MILESTONE_FILE = re.compile(r"m(\d+(?:\.\d+)?)-")
 TASK_ID = re.compile(r"\bM(\d+(?:\.\d+)?)-T(\d+)\b")
 CHECKED_DIRS = ("src", "native", "tools", "scripts", "tests")
 CHECKED_SUFFIXES = (".gd", ".rs", ".py", ".sh")
+MILESTONE_BRANCH = re.compile(r"m(\d+(?:\.\d+)?)")
 ROADMAP_ROW = re.compile(r"\|\s*\**M(\d+(?:\.\d+)?)\b[^|]*\|\s*([^|]*)\|")
 # Ids that are right but have no row in their milestone's table: "<file>: <id>" -> why.
 ALLOWED: dict = {}
@@ -59,15 +62,37 @@ def milestones_in_progress(root: str = ROOT) -> list:
     return running
 
 
-def current_milestone(root: str = ROOT) -> str:
-    """The file of the roadmap's one milestone in progress; with none or several, the highest-numbered file."""
+def git_branch(root: str = ROOT):
+    """The checkout's branch name, or None outside a git checkout or on a detached HEAD."""
+    if not os.path.exists(os.path.join(root, ".git")):
+        return None
+    try:
+        out = subprocess.run(["git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    name = out.stdout.strip()
+    return None if name in ("", "HEAD") else name
+
+
+def current_milestone(root: str = ROOT, branch=None):
+    """The current milestone's file by CLAUDE.md's rule, or None (with the reason on stderr) when the maintainer must say."""
     files = milestone_files(root)
     running = milestones_in_progress(root)
+    if branch is None:
+        branch = git_branch(root)
+    named = MILESTONE_BRANCH.fullmatch(branch or "")
+    if named:
+        number = named.group(1)
+        if number in running:
+            return files[number]
+        print(f"task_ids: branch {branch} names M{number}, which is not `in progress` on the roadmap; ask the maintainer",
+              file=sys.stderr)
+        return None
     if len(running) == 1:
         return files[running[0]]
-    print(f"task_ids: the roadmap has {len(running)} milestones in progress, not one; using the highest-numbered file",
+    print(f"task_ids: the roadmap has {len(running)} milestones in progress, not one; ask the maintainer or pass --milestone",
           file=sys.stderr)
-    return files[max(files, key=milestone_key)]
+    return None
 
 
 def short_title(title: str) -> str:
@@ -332,8 +357,13 @@ def main(argv=None, root: str = ROOT) -> int:
         for line in bad:
             print(line)
         return 1 if bad else 0
-    default = a.milestone or current_milestone(root)
     files = milestone_files(root)
+    qualified = [TASK_ID.fullmatch(t.upper()) for t in a.ids]
+    default = a.milestone
+    if default is None and (not a.ids or not all(m and m.group(1) in files for m in qualified)):
+        default = current_milestone(root)
+        if default is None:
+            return 2
     cache = {}
     for tid in a.ids or sorted(tasks(default), key=lambda t: int(t[1:])):
         m = TASK_ID.fullmatch(tid.upper())

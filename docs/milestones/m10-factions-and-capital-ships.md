@@ -42,7 +42,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q7 | Raider control ship | Dropped (no reference); it returns only if references are added |
 | Q8 | Earthforce renegades | A `renegades` faction on the same EA hulls and Starfuries with their own marking, hostile to Earth Alliance, set per scenario |
 | Q9 | Capital weapons | Most capital ships carry beams; some, mostly Earth Alliance, also carry interceptors. T03 gives every hull its own on that rule |
-| Q10 | Fidelity to the reference | The 90 % rule (`CLAUDE.md`, "STL fidelity"; `tools/refview/compare.py`) for every hull with an STL: three silhouettes and the dimensions, plus per-part sections for large hulls (Q36). The Vorlon heavy cruiser's petals: its two petal STLs (2026-11-19; the Vorlon destroyer's since Q49) |
+| Q10 | Fidelity to the reference | The 90% rule (`docs/agent-workflow.md` "STL fidelity"; `tools/refview/compare.py`) for each hull with an STL: three silhouettes and the sizes, and per-part sections for large hulls (Q36). The Vorlon heavy cruiser's petals: its two STLs (2026-11-19; the Vorlon destroyer's since Q49) |
 | Q11 | Colours and textures | From show images of each ship (Q35), or of its faction's other ships where it has none; one style per faction; low and high texture sets for every hull and fighter (M5-T40's setting) |
 | Q12 | Faction relations | Every faction hostile to the raiders; renegades hostile to Earth Alliance; Shadows and Drakh hostile to everyone but each other; Vorlons hostile to Shadows and Drakh; the rest neutral. Scenarios override it |
 | Q13 | Minbari stealth | Yes, but milder than the Shadows' jamming (for example only a shorter lock range); T04 sets both rules |

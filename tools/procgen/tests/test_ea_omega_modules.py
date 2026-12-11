@@ -1,6 +1,6 @@
 """``ea_omega`` (M10-T68): the Omega's modules at rest and turned, built once: the lone sensor boom, the bay's launch path and hall, nothing
-floating, the drum's pose, the open-frame bow, the skin rework, and the 90 % rule against the Agamemnon model (CLAUDE.md, "STL
-fidelity"; Q103): three silhouettes and the sizes, each part's sections, and the open-frame bow's face sweeps and depth map. Split
+floating, the drum's pose, the open-frame bow, the skin rework, and the 90 % rule against the Agamemnon model (docs/agent-workflow.md,
+"STL fidelity"; Q103): three silhouettes and the sizes, each part's sections, and the open-frame bow's face sweeps and depth map. Split
 from ``test_ea_omega_build`` to stay under about 5 minutes a file.
 """
 
