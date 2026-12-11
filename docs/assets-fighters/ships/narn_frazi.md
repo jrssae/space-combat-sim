@@ -77,8 +77,10 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
 - **Pilot.** `narn_fighter`: the allied Starfury pilot's skill (0.7) and aim, a little more aggressive (0.6), retreats below
   20 % hull, on the Starfury's tactics.
 - **The fight.** `tests/integration/test_narn_frazi_fight.gd` (a slow file): four Frazis against four allied Starfuries, 4 km
-  apart, both engaging at will, seven sim minutes headless with the low-attention tier off. Seed 1: the Frazis 4-1 (kills at
-  276, 293, 393 s); seed 2: 4-2 (263, 329 s); seed 3: the Starfuries 4-2 (142, 212 s). Starfuries against renegade Starfuries
+  apart, both engaging at will, seven sim minutes headless with the low-attention tier off. On Godot 4.8 (Jolt 5.6, changed
+  in M9.6): seed 1 loses no ship (hull lost 660 and 690); seed 2: the Frazis 3-1 (kills at 146, 290, 323, 408 s); seed 3:
+  the Frazis 4-2 (292, 393 s). Before, on 4.7: the Frazis 4-1 and 4-2, the Starfuries 4-2. About one seed in three loses no
+  ship in seven minutes on either engine, so the test asks for two ships lost over the three seeds. Starfuries against renegade Starfuries
   in the same fixture went 0-4, 4-2 and 3-3 over the same seeds (in fifteen minutes), so on par holds. Fights left alone settle into long tail chases neither side closes (an AI
   matter, not the Frazi's). The test keeps the tier off because of its 6x speed-up, not the Frazi: the tier's think and beat
   rates are counted in physics ticks, so at `Engine.time_scale` 6 a tier pilot thinks every 2 s of sim time and never fires

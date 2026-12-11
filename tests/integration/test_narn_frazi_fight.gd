@@ -99,7 +99,7 @@ func test_the_wings_are_placed_hostile_and_flown_by_their_pilots() -> void:
 	await _close(main)
 
 
-func test_both_sides_land_hits_and_lose_ships_for_every_seed() -> void:
+func test_both_sides_land_hits_every_seed_and_lose_ships_over_the_seeds() -> void:
 	if _skipped():
 		return
 	var lines := PackedStringArray()
@@ -128,6 +128,7 @@ func test_both_sides_land_hits_and_lose_ships_for_every_seed() -> void:
 		lost.append("seed %d: %d" % [seed_value, seed_lost])
 		await _close(main)
 	gut.p("frazi fight: " + "; ".join(lines))
-	# Lethal over the seeds, not each one: about one seed in three loses nobody in seven minutes, on 4.7.2 as on 4.8.
+	# Lethal over the seeds, not each one: about one seed in three loses nobody in seven minutes (3 of 10 seeds on Godot
+	# 4.7.2 and 3 of 10 on 4.8). Seeds 1 to 3 all lost ships on 4.7.2; on 4.8 seed 1 loses none.
 	assert_gte(lost_total, MIN_LOST,
 			"ships are lost within %.0f s over the seeds (%s)" % [LIMIT_S, ", ".join(lost)])
