@@ -54,7 +54,7 @@ data/scenarios/{instructor_route,dogfight}.json   (dogfight: wings ALPHA, RED, B
 data/star_systems.json, src/environment/star_catalog.gd, star_color.gd   a system's star and its colour, by `system_id` (T25, Q30)
 src/ai/ai_console.gd, src/combat/faction_console.gd   the console sides of the AI drivers and the factions (T06, T02)
 src/combat/kill_credit.gd                the player's kills and assists (T16)
-src/combat/ram_tracker.gd, convex_sweep.gd   ram bookkeeping; exact swept hull test at tunnelling speed (T04)
+native/src/ram_contacts.rs, src/combat/convex_sweep.gd   ram bookkeeping (ScsRamTracker); exact swept hull test at tunnelling speed (T04)
 src/combat/breakup_plan.gd, staged_wreck.gd  pure: which part leaves when; the wreck that holds the rest until then (T28)
 src/rendering/post_effects.gd, lens_flare_*.gd, motion_blur_*.gd   the compositor effects (T25)
 src/ship/running_lights.gd, nav_lights.gd    the markers, from generated `nav_lights` hardpoints (T27)

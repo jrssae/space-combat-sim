@@ -1,4 +1,4 @@
-# Play-testing (M1 First Flight, then each milestone's section and the M4 return checklist)
+# Play-testing (setup, controls and the checklists of milestones not yet accepted)
 
 Everything an agent can check runs in CI. What's left needs a person: a Linux desktop with a Vulkan GPU, a
 gamepad and a keyboard. This page covers setup, the controls and the checklists of milestones not yet accepted. The checklists of accepted

@@ -6,7 +6,7 @@ grepped, never read whole.
 
 ## Find your way in the code
 
-1. `docs/architecture/overview.md` (4.9k): the modules, the autoloads, the scene tree, the tick order, how hosts reach the game,
+1. `docs/architecture/overview.md` (5.1k): the modules, the autoloads, the scene tree, the tick order, how hosts reach the game,
    where data lives
 2. Look up a decision id a comment cites (`D62`, `D9.5`, `D12.4`): `grep D62 docs/architecture/decisions.md` (one line, with the
    page that defines it); a milestone's Q answers are under `docs/architecture/decisions/`.
@@ -14,14 +14,14 @@ grepped, never read whole.
 ## Write a mission
 
 Budget: 30k tokens counting existing files. A mission also reads its own milestone file (about 1k). A new verb or trigger
-adds `docs/architecture/missions.md` (5.5k, the mission framework and "Adding a verb or trigger") and the files it edits.
+adds `docs/architecture/missions.md` (5.6k, the mission framework and "Adding a verb or trigger") and the files it edits.
 
-- `CLAUDE.md` (5.6k)
-- `docs/missions/authoring.md` (4.6k)
+- `CLAUDE.md` (5.7k)
+- `docs/missions/authoring.md` (5.0k)
 - `docs/missions/api.md` (3.1k)
-- `docs/missions/scenario-schema.md` (4.9k)
+- `docs/missions/scenario-schema.md` (5.0k)
 - `docs/catalogue/ships.md` (2.1k)
-- `docs/catalogue/ai-profiles.md` (0.8k)
+- `docs/catalogue/ai-profiles.md` (0.7k)
 - `docs/catalogue/factions.md` (0.7k)
 - `tests/fixtures/missions/templates/escort/` (2.0k: script, scenario, dialog, test)
 
@@ -42,7 +42,7 @@ adds `docs/architecture/missions.md` (5.5k, the mission framework and "Adding a 
 ## Fix flight
 
 1. `docs/architecture/flight.md` (4.7k)
-2. `docs/architecture/input.md` (9k; grep the command or assist you touch)
+2. `docs/architecture/input.md` (9.1k; grep the command or assist you touch)
 3. `docs/architecture/conventions.md` (0.5k)
 
 ## Touch native

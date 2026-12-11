@@ -224,7 +224,7 @@ src/perf/bench_layout.gd            + battle and typical: fights on an 8 km latt
 src/perf/standins/standin_director.gd   Node3D (World/Standins): holds and steps the stand-ins, counts the battle
 src/perf/standins/capital_standin.gd    RigidBody3D: a box hull with Targetable (kind capital) and Damageable, cruising
 src/perf/standins/turret_standin.gd     Node3D under a capital: a gun or an interceptor, stepped by the director
-src/perf/standins/asteroid_field.gd     Node3D: one MultiMeshInstance3D, static sphere bodies by RID, a marker per rock
+src/world/asteroid_belt.gd              AsteroidBelt.build_rocks: the bench's rocks as a belt's generated rocks (since M7-T48)
 scripts/fullscreen_check.sh         a layout fullscreen, the 3D at 1080p, under the GPU lock, with the Q20 verdict
 ```
 

@@ -4,9 +4,9 @@
 ```
 native/src/bolt_sync.rs          ScsBoltSync: the core's two bolt reads a tick, the same rows as the core's own read, cheaper
 native/src/sweep_cells.rs        the hit broad phase's grid with its cells in hash maps; engine-free, under T15's guard
-native/src/hit_sweep.rs          ScsHitSweep.set_cells: the hashed grid or the sorted one (kernels/sweep.rs), the same pairs and work
+native/src/hit_sweep.rs          ScsHitSweep: the broad phase on the hashed grid (CellGrid, sweep_cells.rs), the same pairs and work
 src/perf/sim_core.gd             the core's sync with no bolts, then the reader (bolt_path); its engine calls counted with the core's
-src/combat/ram_tracker.gd        RamTracker.contacts_columns: the contact phase from columns
+native/src/ram_contacts.rs       ScsRamTracker.feed: the contact phase from columns (native since M5-T33)
 src/combat/ram_resolver.gd       the contact phase in columns; the swept test's early rejects
 src/targeting/targetable.gd      the owner's hull looked up once while in the tree
 src/targeting/targeting_controller.gd, target_scan.gd  the player's candidate list built when read

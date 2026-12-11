@@ -73,7 +73,7 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   may not dock: the bay's dock interaction and Control's repair offer are not offered to it, so nothing shows on the HUD (Q124:
   an expected case, not an error); `dock player` still answers why (`player_refusal`). A long hull stops deep enough for the
   doors to shut behind it (`stop_depth`). **Free flight** from the front end (`Main.start_by_hull`) starts, and respawns, with
-  the hull's launch (`Main.start_with_hull_launch`): a Cobra bay (the `relaunch` arm, no wingmen), the docking bay, or off the
+  the hull's launch (`GameServices.start_with_hull_launch`): a Cobra bay (the `relaunch` arm, no wingmen), the docking bay, or off the
   docking sphere for an oversize hull (`docking.json` `outside_start`: 1.5 km off the mouth, 1.2 km aside, 300 m toward the
   spine, nose on the mouth, clear of the lanes and waiting points). The pause menu's change of ship stays in place.
 - **Camera and skip.** T06's three fixed shots (`dock_approach`, `dock_entry`, `dock_wait`) were replaced by T31's takes (the

@@ -35,7 +35,7 @@ src/combat/hit_rocks.gd, hit_console.gd, ram_rocks.gd   the rocks' and mines' gr
 src/combat/impact_flash.gd        short additive flash, one pooled node on the hit ship at the hit point (sparks: FxPool; §17.21)
 src/combat/explosion_pool.gd       every explosion, pooled (M10-T11, L10): fixed slots, two multimeshes (fireball and flash shaders), a light emitter a slot; sparks from the FxPool
 src/combat/explosion_fireball.gdshader
-src/combat/debris_chunk.tscn|.gd  one chunk: its textured mesh (the OBJ for an entry without one)
+src/combat/debris_chunk.gd        one chunk: its textured mesh (the OBJ for an entry without one)
 src/combat/debris_pool.gd         Node: pooled chunk sets, one-shot chunks and generic shards; drift, spin, shrink-out
 src/combat/destruction_director.gd  Node: Damageable.destroyed -> explosion, debris, park the raider / respawn the player
 src/weapons/weapon_spec.gd        Resource: muzzle speed, shot interval, damage, lifetime, hit radius, bolt look
@@ -52,7 +52,7 @@ src/game/ship_catalog.gd          RefCounted: scenario ship type -> ShipSpec pat
 src/game/ship_pool.gd             Node: pooled Combatants (D22); acquire at a UniversePos, release
 src/game/wave_plan.gd             RefCounted, pure: wave state machine
 src/game/wave_director.gd         Node: runs the WavePlan, spawns from the pool, counts kills; console `wave`, `spawn`
-src/hud/hud.tscn|.gd              CanvasLayer 40 (below the overlay's 50): draws a HudFrame
+src/hud/hud.gd                    CanvasLayer 40 (below the overlay's 50): draws a HudFrame
 src/hud/hud_layout.gd, hud_frame.gd   RefCounted, pure: projection and every HUD element's screen state; `hud_status_layout.gd`, `hud_screens_layout.gd` take the roster and the console screens
 src/hud/hud_surface.gd            RefCounted: one surface the HUD draws on and where each instrument goes on it; HudFrame extends it (M3-T29)
 src/hud/hud_painter.gd            RefCounted: the one set of drawing code, for the 2D layer and each console screen (M3-T29); `hud_radar_painter.gd` the radar, `hud_readouts.gd` the readout texts

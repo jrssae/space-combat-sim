@@ -329,7 +329,7 @@ velocity rebase is `World.auto_boost_speed_mps`, an export of `main.tscn`, not a
   waves [1] cleared in 900 s with no wingman left). Every console smoke passed; CI is green for that commit.
 - **GPU check and acceptance.** GPU numbers so far are in the tasks' notes (T10 to T12, T15, T19, T20, T22; §19.14 has T20's: a
   hundred points cost 0.1 to 0.3 ms of GPU time). The agents' runs were headless gamescope with a 60 fps cap, so the frame rate in a
-  visible window on the maintainer's desktop is an (H) item, with the rest of the checklist in `docs/playtest.md`.
+  visible window on the maintainer's desktop is an (H) item, with the rest of the checklist in `docs/history/playtest-accepted.md` (M6).
 
 ### §19.17 Known gaps (carried to later milestones)
 

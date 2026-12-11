@@ -49,6 +49,40 @@ class CheckLinksTest(unittest.TestCase):
         _write(self.root, "docs/history/h.md", "`src/missing.gd`\n[x](gone.md)\n")
         self.assertEqual(self.problems(), ["docs/history/h.md:2: broken link gone.md"])
 
+    def test_docs_paths_and_skills_are_checked(self) -> None:
+        _write(self.root, "docs/a.md", "`docs/other.md` `docs/research/moved.md`\n")
+        _write(self.root, ".claude/skills/x/SKILL.md", "`src/real.gd`\n`docs/gone.md`\n")
+        self.assertEqual(self.problems(), [
+            ".claude/skills/x/SKILL.md:2: path does not exist: docs/gone.md",
+            "docs/a.md:1: path does not exist: docs/research/moved.md"])
+
+    def test_only_accepted_milestones_skip_the_path_check(self) -> None:
+        _write(self.root, "docs/roadmap.md", "| Milestone | Status |\n|---|---|\n| **M1 First** | accepted |\n"
+                                             "| M9.5 Upkeep | **in progress** |\n| M13.5 Fit | planned |\n")
+        for rel in ("docs/milestones/m1-first.md", "docs/milestones/m9.5/notes/T01.md", "docs/milestones/m9.5/T02.md",
+                    "docs/milestones/m13.5-fit.md"):
+            _write(self.root, rel, "`src/missing.gd`\n")
+        self.assertEqual(self.problems(), [
+            "docs/milestones/m13.5-fit.md:1: path does not exist: src/missing.gd",
+            "docs/milestones/m9.5/T02.md:1: path does not exist: src/missing.gd"])
+
+    def test_fenced_blocks_are_checked_but_placeholders_and_removed_entries_are_not(self) -> None:
+        _write(self.root, "docs/a.md", "```\nsrc/real.gd      fine\nsrc/gone.gd      stale\n"
+                                       "scripts/<x>.sh 3 --out src/<id>.gd assets/generated/y res://tests/z.gd\n"
+                                       "removed  src/old.gd, the old one\n         src/older.gd\n```\n")
+        self.assertEqual(self.problems(), ["docs/a.md:3: path does not exist: src/gone.gd"])
+
+    def test_spans_with_arguments_or_suffixes_check_their_path(self) -> None:
+        _write(self.root, "docs/a.md", "`scripts/gone.sh --quick`\n`python3 scripts/gone6.py`\n`src/gone.gd::method`\n"
+                                       "`src/real.gd::method` `python3 src/real.gd --x` a new `src/planned.gd`\n")
+        self.assertEqual(self.problems(), [
+            "docs/a.md:1: path does not exist: scripts/gone.sh",
+            "docs/a.md:2: path does not exist: scripts/gone6.py",
+            "docs/a.md:3: path does not exist: src/gone.gd"])
+
+    def test_the_repository_docs_pass(self) -> None:
+        self.assertEqual(check_links.check(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

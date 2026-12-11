@@ -155,7 +155,7 @@ events plus those settings, applied before the first frame. The tutorial checks 
 - **Later** (nice to have): VR cockpit (Godot's Mobile and Forward+ renderers support multiview) and HOTAS (both not a priority,
   the maintainer, 2026-11-27), mod support, multiplayer. Keyboard + mouse flight was built in M5 (layout B); its cleanup is M13.5-T08.
 - **Later, a feel feature** (M4-T32, Q51; planned as M13.5-T04, 2026-11-27): wing-level AI, where the wing picks targets and tactics a few times a second and its
-  members steer, avoid and aim every tick (T32's option B, `docs/history/research/wing-level-ai.md`). It saves almost nothing in performance;
+  members steer, avoid and aim every tick (T32's option B, `docs/research/wing-level-ai.md`). It saves almost nothing in performance;
   it is built only if the maintainer judges that it makes the dogfights feel better (H), starting from "the wing picks targets" on
   `WingDirector`.
 - **Later, a look feature** (maintainer, 2026-11-25; planned as M13.5-T03, 2026-11-27): engine plumes with a moving, cloud-like turbulence. A plume shader on

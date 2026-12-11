@@ -329,6 +329,10 @@ if (( run_extras )); then
         echo "== Python tests"
         "$(python_bin)" -m unittest discover -s tools/procgen/tests -t . -v
     fi
+    echo "== Doc links"
+    "$(python_bin)" scripts/check_links.py || fail "A doc link or named path is broken (scripts/check_links.py)."
+    echo "== Task ids in comments"
+    "$(python_bin)" scripts/task_ids.py --check || fail "A comment names a task id its milestone lacks (scripts/task_ids.py --check)."
     rust_tests "${REPORTS}/cargo.log"
 fi
 
