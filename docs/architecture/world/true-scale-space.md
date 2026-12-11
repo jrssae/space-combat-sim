@@ -5,7 +5,7 @@ Part of [World and long-term architecture](../world.md): the M6 intro and decisi
 ## 19. Epsilon space at true scale (M6)
 
 What M6 adds to §1-§18 (tasks in `docs/milestones/m6-epsilon-space-at-true-scale.md`; evidence for the frame in
-`docs/research/m6-moving-frame.md`). The game now sits in the real Epsilon Eridani system at true scale: the local space is a
+`docs/history/research/m6-moving-frame.md`). The game now sits in the real Epsilon Eridani system at true scale: the local space is a
 moving, free-falling frame, bodies move on Kepler rails, one gravity rule acts on every mover, the planet and the sun are drawn in
 a scaled-space layer, and the first jumpgate has its vortex. Decision numbers D64 to D71 are M6's. The kernels are engine-free
 Rust under `native/src/` (`test_the_kernels_hold_no_engine_type` and its two M6 siblings); the rest is statically typed
