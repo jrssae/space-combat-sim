@@ -2,18 +2,20 @@
 """Print milestone task ids with a short description, so status messages never carry a bare id.
 
 Usage: scripts/task_ids.py [--milestone FILE] [T05 M9.5-T06 ...]   (no ids: every task in the table)
-       scripts/task_ids.py --check    comments naming a task id its milestone's table lacks (exit 1, `file:line id`;
-                                      exit 2 unless exactly one roadmap milestone is in progress)
+       scripts/task_ids.py --check    comments naming a task id its milestone's table lacks (exit 1, `file:line id`)
 The description is the task's title from the milestone's ordered task table, cut at its first colon or parenthesis.
 A milestone-qualified id (`M9.5-T48`, `M13.5-T02`) reads that milestone's file; a bare one the current milestone's (the one
 row of docs/roadmap.md whose Status is `in progress`).
 """
 import argparse
+import ast
 import bisect
 import glob
+import io
 import os
 import re
 import sys
+import tokenize
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -52,7 +54,7 @@ def milestones_in_progress(root: str = ROOT) -> list:
         with open(roadmap, encoding="utf-8") as f:
             for line in f:
                 m = ROADMAP_ROW.match(line)
-                if m and "in progress" in m.group(2) and m.group(1) in files:
+                if m and m.group(2).strip().strip("*").strip().lower() == "in progress" and m.group(1) in files:
                     running.append(m.group(1))
     return running
 
@@ -85,27 +87,6 @@ def tasks(path: str) -> dict:
     return rows
 
 
-def comment_start(line: str, path: str) -> int:
-    """Where a shell line's comment starts, so a marker inside a quoted word is not taken for one; -1 without a comment."""
-    shell = path.endswith(".sh")
-    marker, quotes = "#", "\"'"
-    quote = None
-    i = 0
-    while i < len(line):
-        c = line[i]
-        if quote:
-            if c == "\\" and not (shell and quote == "'"):
-                i += 1
-            elif c == quote:
-                quote = None
-        elif c in quotes:
-            quote = c
-        elif line.startswith(marker, i) and not (shell and i > 0 and not line[i - 1].isspace()):
-            return i
-        i += 1
-    return -1
-
-
 def rel_path(path: str, root: str) -> str:
     return os.path.relpath(path, root).replace(os.sep, "/")
 
@@ -115,10 +96,8 @@ def _line_end(text: str, i: int) -> int:
     return len(text) if j < 0 else j
 
 
-def hash_comment_regions(text: str, docstrings: bool) -> list:
-    """The (start, end) spans of a GDScript or Python file's comments, its strings followed across lines.
-
-    With docstrings, a triple-quoted string counts as a comment, since Python documents code in them."""
+def hash_comment_regions(text: str) -> list:
+    """The (start, end) spans of a GDScript file's comments, its strings followed across lines."""
     out, i, n = [], 0, len(text)
     while i < n:
         c = text[i]
@@ -129,10 +108,7 @@ def hash_comment_regions(text: str, docstrings: bool) -> list:
             j = i + 3
             while j < n and not text.startswith(c * 3, j):
                 j += 2 if text[j] == "\\" else 1
-            end = min(j + 3, n)
-            if docstrings:
-                out.append((i, end))
-            i = end
+            i = min(j + 3, n)
         elif c in "\"'":
             j = i + 1
             while j < n and text[j] not in (c, "\n"):
@@ -141,6 +117,106 @@ def hash_comment_regions(text: str, docstrings: bool) -> list:
         else:
             i += 1
     return out
+
+
+HEREDOC = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([A-Za-z_]\w*))")
+
+
+def shell_comment_regions(text: str) -> list:
+    """The (start, end) spans of a shell script's comments, past quotes and substitutions that run across lines and
+    here-document bodies."""
+    out, i, n = [], 0, len(text)
+    stack = ["code"]  # code, "(" for a subshell or $( ), '"' for a double-quoted string, "{" for ${ }, "`"
+    pending = []  # here-documents opened on this line: (delimiter, tabs stripped)
+    while i < n:
+        c, top = text[i], stack[-1]
+        code = top in ("code", "(", "`")
+        if c == "\\":
+            i += 2
+            continue
+        if c == "\n" and pending and code:
+            i += 1
+            for delim, strip_tabs in pending:
+                while i < n:
+                    end = _line_end(text, i)
+                    body = text[i:end]
+                    i = end + 1
+                    if (body.lstrip("\t") if strip_tabs else body) == delim:
+                        break
+            pending = []
+            continue
+        if text.startswith("$(", i) or text.startswith("${", i):
+            stack.append(text[i + 1])
+            i += 2
+            continue
+        if top == '"':
+            if c == '"':
+                stack.pop()
+            elif c == "`":
+                stack.append(c)
+        elif top == "{" and c == "}":
+            stack.pop()
+        elif c == "'" and not (i > 0 and text[i - 1] == "$"):
+            if top != '"':
+                j = text.find("'", i + 1)
+                i = n if j < 0 else j
+        elif c == "'":
+            # A $'...' string, where a backslash escapes its quote.
+            j = i + 1
+            while j < n and text[j] != "'":
+                j += 2 if text[j] == "\\" else 1
+            i = j
+        elif c == '"':
+            stack.append(c)
+        elif top == "{":
+            pass
+        elif c == "`":
+            if top == "`":
+                stack.pop()
+            else:
+                stack.append(c)
+        elif c == "(":
+            stack.append(c)
+        elif c == ")" and top == "(":
+            stack.pop()
+        elif c == "#" and (i == 0 or text[i - 1].isspace() or text[i - 1] == ";"):
+            out.append((i, _line_end(text, i)))
+            i = out[-1][1]
+            continue
+        elif text.startswith("<<<", i):
+            i += 2
+        elif text.startswith("<<", i):
+            m = HEREDOC.match(text, i)
+            if m:
+                pending.append((m.group(2) or m.group(3) or m.group(4), m.group(1) == "-"))
+                i = m.end()
+                continue
+            i += 1
+        i += 1
+    return out
+
+
+def python_comments(text: str) -> list:
+    """(line, text) pieces of a Python file's comments and docstrings; other strings are data, so they are left out."""
+    lines = text.split("\n")
+    try:
+        tree = ast.parse(text)
+        comments = [(t.start[0], t.string) for t in tokenize.generate_tokens(io.StringIO(text).readline)
+                    if t.type == tokenize.COMMENT]
+    except (SyntaxError, tokenize.TokenError, ValueError):
+        return [(text.count("\n", 0, a) + 1, text[a:b]) for a, b in hash_comment_regions(text)]
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) or not node.body:
+            continue
+        doc = node.body[0]
+        if not (isinstance(doc, ast.Expr) and isinstance(doc.value, ast.Constant) and isinstance(doc.value.value, str)):
+            continue
+        for row in range(doc.lineno, doc.end_lineno + 1):
+            raw = lines[row - 1].encode("utf-8")
+            a = doc.col_offset if row == doc.lineno else 0
+            b = doc.end_col_offset if row == doc.end_lineno else len(raw)
+            comments.append((row, raw[a:b].decode("utf-8", errors="replace")))
+    return comments
 
 
 RUST_RAW = re.compile(r'b?r(#*)"')
@@ -191,23 +267,26 @@ def rust_comment_regions(text: str) -> list:
 
 def comment_text(path: str, lines: list):
     """Yield (line number, comment text) for the comments of one source file."""
-    if path.endswith(".sh"):
-        for n, line in enumerate(lines, 1):
-            pos = comment_start(line, path)
-            if pos >= 0:
-                yield n, line[pos:]
-        return
     text = "\n".join(lines)
-    regions = rust_comment_regions(text) if path.endswith(".rs") else hash_comment_regions(text, path.endswith(".py"))
-    starts = [0]
-    for line in lines:
-        starts.append(starts[-1] + len(line) + 1)
     found: dict = {}
-    for start, end in regions:
-        n = bisect.bisect_right(starts, start)
-        while n <= len(lines) and starts[n - 1] < end:
-            found.setdefault(n, []).append(text[max(start, starts[n - 1]):min(end, starts[n] - 1)])
-            n += 1
+    if path.endswith(".py"):
+        for n, piece in python_comments(text):
+            found.setdefault(n, []).append(piece)
+    else:
+        if path.endswith(".rs"):
+            regions = rust_comment_regions(text)
+        elif path.endswith(".sh"):
+            regions = shell_comment_regions(text)
+        else:
+            regions = hash_comment_regions(text)
+        starts = [0]
+        for line in lines:
+            starts.append(starts[-1] + len(line) + 1)
+        for start, end in regions:
+            n = bisect.bisect_right(starts, start)
+            while n <= len(lines) and starts[n - 1] < end:
+                found.setdefault(n, []).append(text[max(start, starts[n - 1]):min(end, starts[n] - 1)])
+                n += 1
     for n in sorted(found):
         yield n, "\n".join(found[n])
 
@@ -246,11 +325,6 @@ def main(argv=None, root: str = ROOT) -> int:
     ap.add_argument("ids", nargs="*")
     a = ap.parse_args(argv)
     if a.check:
-        running = milestones_in_progress(root)
-        if len(running) != 1:
-            print(f"task_ids: docs/roadmap.md has {len(running)} milestones in progress ({', '.join(running) or 'none'}), "
-                  "not one; fix its Status column", file=sys.stderr)
-            return 2
         bad = check(root)
         for line in bad:
             print(line)

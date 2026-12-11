@@ -104,17 +104,45 @@ class TaskIdsTest(unittest.TestCase):
                 "native/src/b.rs:1 M9.5-T83", "native/src/b.rs:2 M9.5-T84", "native/src/b.rs:3 M9.5-T85",
                 "native/src/b.rs:4 M9.5-T86", "native/src/b.rs:7 M9.5-T87", "native/src/b.rs:8 M9.5-T88"])
 
-    def test_check_refuses_without_exactly_one_milestone_in_progress(self):
-        for rows in ("| M9.5 Upkeep | planned |\n", "| M9.5 Upkeep | in progress |\n| M13.5 Fit | in progress |\n"):
+    def test_check_does_not_need_one_milestone_in_progress(self):
+        for rows in ("| M9.5 Upkeep | accepted |\n| M10 Capitals | **paused** |\n",
+                     "| M9.5 Upkeep | in progress |\n| M13.5 Fit | in progress |\n"):
             with tempfile.TemporaryDirectory() as root:
                 for name in ("m9.5-x.md", "m13.5-z.md"):
                     write(root, f"docs/milestones/{name}", TABLE)
                 write(root, "docs/roadmap.md", rows)
-                err = io.StringIO()
-                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-                    code = task_ids.main(["--check"], root)
-                self.assertEqual(code, 2)
-                self.assertIn("milestones in progress", err.getvalue())
+                write(root, "src/a.gd", "# M9.5-T01\n")
+                self.assertEqual(task_ids.main(["--check"], root), 0)
+
+    def test_only_a_status_of_exactly_in_progress_counts(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("m9.5-x.md", "m10-y.md", "m13.5-z.md"):
+                write(root, f"docs/milestones/{name}", TABLE)
+            write(root, "docs/roadmap.md", "| M9.5 Upkeep | ** In Progress ** |\n| M10 Capitals | planned (not in progress) |\n"
+                                           "| M13.5 Fit | in progress since May |\n")
+            self.assertEqual(task_ids.milestones_in_progress(root), ["9.5"])
+
+    def test_shell_quotes_and_here_documents_across_lines_are_not_comments(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "docs/milestones/m9.5-x.md", TABLE)
+            write(root, "scripts/c.sh",
+                  'echo "one\n# M9.5-T77\n" # M9.5-T90\n'
+                  "x='a\n# M9.5-T77'\n"
+                  'y="$(cmd "${a}" \'{print}\' <<< "${b}")" # M9.5-T91\n'
+                  "cat <<'EOF'\n# M9.5-T77\nEOF\n"
+                  "cat <<-EOF # M9.5-T92\n\t# M9.5-T77\n\tEOF\n"
+                  "cat << EOF\n# M9.5-T77\nEOF\n# M9.5-T93\n")
+            self.assertEqual(sorted(task_ids.check(root)), [
+                "scripts/c.sh:10 M9.5-T92", "scripts/c.sh:16 M9.5-T93", "scripts/c.sh:3 M9.5-T90",
+                "scripts/c.sh:6 M9.5-T91"])
+
+    def test_python_strings_that_are_not_docstrings_are_not_comments(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "docs/milestones/m9.5-x.md", TABLE)
+            write(root, "tools/b.py", '"""Module M9.5-T94"""\nX = """\nM9.5-T77\n"""\n\n\nclass A:\n    """Class\n    M9.5-T95"""\n\n'
+                                      '    def f(self):\n        \'\'\'Function M9.5-T96\'\'\'\n        return """M9.5-T77"""  # M9.5-T97\n')
+            self.assertEqual(sorted(task_ids.check(root)), [
+                "tools/b.py:1 M9.5-T94", "tools/b.py:12 M9.5-T96", "tools/b.py:13 M9.5-T97", "tools/b.py:9 M9.5-T95"])
 
     def test_check_passes_with_one_milestone_in_progress(self):
         with tempfile.TemporaryDirectory() as root:
