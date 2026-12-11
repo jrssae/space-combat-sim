@@ -156,7 +156,7 @@ class WrapperTest(unittest.TestCase):
     def test_the_gdscript_simcore_does_not_pull_in_every_simcore_user(self) -> None:
         for name in ("native/src/sim_core.rs", "native/src/bolt_kernels.rs"):
             found = [line for line in TestsForTest.lines_of(name) if not line.startswith("run:")]
-            self.assertLess(len(found), 100, name)
+            self.assertLess(len(found), 120, name)  # every SimCore user's tests would be several hundred
 
     def test_an_autoload_name_counts_as_a_direct_test_of_its_file(self) -> None:
         found = TestsForTest.lines_of("src/autoload/joypads.gd")
@@ -193,6 +193,24 @@ class WrapperTest(unittest.TestCase):
     def test_a_module_with_only_always_tests_warns(self) -> None:
         run = tests_for("native/src/maths_golden.rs")
         self.assertIn("no tests found for native/src/maths_golden.rs", run.stderr)
+
+
+class InheritanceTest(unittest.TestCase):
+    """Setup moved into a base class or a helper module still ties a test to the files it covers."""
+
+    def test_the_parent_is_found_by_class_name_or_path(self) -> None:
+        by_class = {"BrainThinkCase": "tests/fixtures/brain_think_case.gd"}
+        self.assertEqual(_MOD.gd_parent("extends BrainThinkCase\n", by_class), "tests/fixtures/brain_think_case.gd")
+        self.assertEqual(_MOD.gd_parent('extends "res://src/autoload/game.gd"\n', by_class), "src/autoload/game.gd")
+        self.assertEqual(_MOD.gd_parent("extends GutTest\n", by_class), "")
+
+    def test_a_test_counts_what_its_base_class_names(self) -> None:
+        self.assertIn("tests/unit/test_brain_think_parity.gd", TestsForTest.lines_of("src/ai/behaviour_evade.gd"))
+        self.assertIn("tests/integration/test_tier_handover.gd", TestsForTest.lines_of("src/game/ship_pool.gd"))
+        self.assertIn("tests/integration/test_docking.gd", TestsForTest.lines_of("src/world/dock_autopilot.gd"))
+
+    def test_a_base_class_reading_the_recordings_puts_its_tests_in_the_native_set(self) -> None:
+        self.assertIn("tests/unit/test_contact_field.gd", TestsForTest.lines_of("native/src/tier.rs"))
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ Usage:
 
 Mapping:
     GDScript   tests naming the file's class_name (or autoload name), loading its res:// path, or called test_<stem>*.gd; else the tests of the files
-               that use it, level by level, until some are found
+               that use it, level by level, until some are found; a test counts what the scripts it extends name or load as its own
     Rust       tests naming the module's file or one of its #[class(...)] Godot classes in code (comments ignored), plus the tests
                of the GDScript wrapper named for those classes, the tests named for the stem of a `#[godot_api(secondary)]` module
                (blast_rows -> test_blast*), the kernel guard and the tests that read the parity recordings; else the tests of the
@@ -50,6 +50,7 @@ RES_GD = re.compile(r"res://[^\"'\s)]+\.gd")
 # A string literal or a comment; a comment is dropped and a string kept so `#` inside a string survives.
 GD_STRING_OR_COMMENT = re.compile(r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|#[^\n]*")
 RS_COMMENT = re.compile(r"//[^\n]*")
+EXTENDS = re.compile(r'^extends\s+(?:"res://([^"]+\.gd)"|(\w+))', re.M)
 AUTOLOAD = re.compile(r'^(\w+)="\*?res://([^"]+\.gd)"', re.M)
 
 Found = tuple[set[str], set[str]]  # (tests found by name, tests found by walking up the users)
@@ -58,6 +59,14 @@ Found = tuple[set[str], set[str]]  # (tests found by name, tests found by walkin
 def gd_code(text: str) -> str:
     """GDScript text without comments, so a name in prose is not a reference."""
     return GD_STRING_OR_COMMENT.sub(lambda m: m.group(0) if m.group(0)[0] in "\"'" else "", text)
+
+
+def gd_parent(text: str, by_class: dict[str, str]) -> str:
+    """The repo path of the script a GDScript file extends, by class_name or res:// path; "" for an engine class."""
+    m = EXTENDS.search(text)
+    if not m:
+        return ""
+    return m.group(1) or by_class.get(m.group(2), "")
 
 
 def rel(path: Path) -> str:
@@ -125,15 +134,19 @@ class Index:
         for k, name in [*self.gd_class.items(), *self.gd_autoload.items()]:
             self.gd_names[k].add(name)
         classes = {n for ns in self.gd_names.values() for n in ns}
-        self.gd_idents = {k: set(IDENT.findall(t)) for k, t in self.gd.items()}
-        self.gd_test_code = {k: gd_code(self.gd[k]) for k in self.gd_tests}
+        by_class = {name: k for k, name in self.gd_class.items()}
+        self.gd_parent = {k: parent for k, t in self.gd.items() if (parent := gd_parent(t, by_class)) in self.gd and parent != k}
+        # A test uses what its base classes use: shared setup moved into a tests/fixtures case still covers the same files.
+        self.gd_test_text = {k: "\n".join(self.gd[f] for f in self.gd_chain(k)) for k in self.gd_tests}
+        self.gd_idents = {k: set(IDENT.findall(self.gd_test_text.get(k, t))) for k, t in self.gd.items()}
+        self.gd_test_code = {k: gd_code(self.gd_test_text[k]) for k in self.gd_tests}
         self.gd_test_idents = {k: set(IDENT.findall(t)) for k, t in self.gd_test_code.items()}
         self.users_of_class: dict[str, set[str]] = defaultdict(set)
         self.users_of_path: dict[str, set[str]] = defaultdict(set)
         for k, text in self.gd.items():
             for name in self.gd_idents[k] & classes:
                 self.users_of_class[name].add(k)
-            for res in RES_GD.findall(text):
+            for res in RES_GD.findall(self.gd_test_text.get(k, text)):
                 self.users_of_path[res[len("res://"):]].add(k)
         self.rust_text: dict[str, str] = {}
         for p in walk(RUST_ROOT, ".rs"):
@@ -159,6 +172,13 @@ class Index:
             for name in imports_of(tree, py_module_name(ROOT / k), Path(k).name == "__init__.py"):
                 if name in modules and modules[name] != k:
                     self.py_users[modules[name]].add(k)
+
+    def gd_chain(self, path: str) -> list[str]:
+        """The file and every script it extends, nearest first."""
+        chain = [path]
+        while (parent := self.gd_parent.get(chain[-1])) and parent not in chain:
+            chain.append(parent)
+        return chain
 
     def gd_users(self, path: str) -> set[str]:
         """The GDScript files that name the file's class_name or load its res:// path."""
