@@ -461,6 +461,7 @@ class NativeBuildStampTests(unittest.TestCase):
         self.assertIn("go.microsoft.com", setup.stderr)
         self.assertFalse((self.root / ".tools" / "xwin").exists())
 
+
 class BuildCommitTests(unittest.TestCase):
     """The local Windows zip records the commit it was built from and whether the working tree was dirty
     (build_release.sh --windows); proton_smoke.sh --local refuses anything but HEAD's clean build unless --any-commit.
@@ -474,6 +475,7 @@ class BuildCommitTests(unittest.TestCase):
         for name in ("lib_release.sh", "proton_smoke.sh"):
             shutil.copy2(ROOT / "scripts" / name, self.repo / "scripts" / name)
         (self.repo / "file.txt").write_text("one\n")
+        (self.repo / ".gitignore").write_text("game.zip*\ntmp/\n")
         self.git("init", "-q")
         self.git("add", ".")
         self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "one")
@@ -483,8 +485,9 @@ class BuildCommitTests(unittest.TestCase):
     def git(self, *args: str) -> str:
         return subprocess.run(["git", "-C", str(self.repo), *args], capture_output=True, text=True, check=True).stdout.strip()
 
-    def lib(self, call: str) -> str:
-        script = f'source scripts/lib_release.sh; {call} . game.zip.commit'
+    def lib(self, call: str, before: str = "") -> str:
+        """Runs a lib_release.sh call on the zip's commit file; `before` runs first, inside the same shell."""
+        script = f'source scripts/lib_release.sh; {before} {call} . game.zip.commit'
         return subprocess.run(["bash", "-c", script], cwd=self.repo, capture_output=True, text=True, check=True).stdout
 
     def smoke(self, *args: str) -> subprocess.CompletedProcess:
@@ -510,6 +513,28 @@ class BuildCommitTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("dirty working tree", result.stderr)
         self.assertIn("--any-commit", result.stderr)
+
+    def test_an_untracked_file_makes_the_build_dirty(self) -> None:
+        (self.repo / "new.txt").write_text("new\n")
+        self.lib("build_commit_write")
+        self.assertIn("dirty working tree", self.lib("build_commit_problem"))
+
+    def test_a_tree_dirty_at_the_start_or_head_moved_during_the_build_is_dirty(self) -> None:
+        dirty_then = '(echo two > file.txt; s="$(build_tree_state .)"; git checkout -q -- file.txt; build_commit_write . game.zip.commit "$s")'
+        self.lib("true", dirty_then + ";")
+        self.assertEqual((self.repo / "game.zip.commit").read_text().split()[1], "dirty")
+        self.lib("build_commit_write", 's="$(build_tree_state .)"; build_commit_write . game.zip.commit "$s";')
+        self.assertEqual(self.lib("build_commit_problem"), "")
+        self.lib("true", 's="0000000000000000000000000000000000000000 clean"; build_commit_write . game.zip.commit "$s";')
+        self.assertEqual((self.repo / "game.zip.commit").read_text().split()[1], "dirty")
+
+    def test_a_one_line_commit_file_predates_the_check(self) -> None:
+        (self.repo / "game.zip.commit").write_text(self.git("rev-parse", "HEAD") + "\r\n")
+        self.assertIn("predates the commit check", self.lib("build_commit_problem"))
+
+    def test_windows_line_ends_are_read(self) -> None:
+        (self.repo / "game.zip.commit").write_text(self.git("rev-parse", "HEAD") + "\r\nclean\r\n")
+        self.assertEqual(self.lib("build_commit_problem"), "")
 
     def test_a_build_of_another_commit_is_refused(self) -> None:
         self.lib("build_commit_write")

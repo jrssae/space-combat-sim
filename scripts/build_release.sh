@@ -10,7 +10,7 @@
 # then a headless run of the exported binary that plays the tutorial's opening and quits.
 # Usage: build_release.sh [--no-smoke] [--no-gen] [--unsigned] [--windows]   (--no-gen reuses the assets already in assets/generated/,
 # which take most of the time; --unsigned, macOS only, is CI's build: the app ad-hoc signed in build/macos-unsigned/, no DMG,
-# the smoke on the exported app; --windows, Linux only: the Windows zip built here into build/windows-local/, the DLL
+# the smoke on the exported app; --windows, Linux only (with --any-commit, a build from a dirty tree is allowed): the Windows zip built here into build/windows-local/, the DLL
 # cross-built by build_native.sh --target windows, the export from the Linux editor, and the smoke is proton_smoke.sh --local)
 # Godot runs in self-contained mode (a ._sc_ file beside the editor): its templates are copied under .tools/godot/editor_data/,
 # so nothing under the user's profile is touched. Linux also keeps its game data in .tools/xdg, as before.
@@ -31,15 +31,21 @@ SMOKE=1
 GEN=1
 UNSIGNED=0
 CROSS=0
+ANY_COMMIT=0
 for arg in "$@"; do
     case "${arg}" in
         --no-smoke) SMOKE=0 ;;
         --no-gen) GEN=0 ;;
         --unsigned) UNSIGNED=1 ;;
         --windows) CROSS=1 ;;
-        *) echo "usage: build_release.sh [--no-smoke] [--no-gen] [--unsigned] [--windows]" >&2; exit 2 ;;
+        --any-commit) ANY_COMMIT=1 ;;
+        *) echo "usage: build_release.sh [--no-smoke] [--no-gen] [--unsigned] [--windows [--any-commit]]" >&2; exit 2 ;;
     esac
 done
+if (( ANY_COMMIT && ! CROSS )); then
+    echo "build_release.sh: --any-commit goes with --windows" >&2
+    exit 2
+fi
 if (( CROSS )) && { is_windows || is_macos; }; then
     echo "build_release.sh: --windows is the Windows zip built on Linux; on Windows run it without --windows" >&2
     exit 2
@@ -82,6 +88,16 @@ export TMPDIR="${TMPDIR:-${ROOT}/reports/tmp}"
 mkdir -p "${TMPDIR}"
 [[ -x "${ROOT}/.venv/bin/python3" ]] && export PATH="${ROOT}/.venv/bin:${PATH}"
 lock() { local mode="$1"; shift; "${ROOT}/scripts/godot_lock.sh" "${mode}" -- "$@"; }
+
+# The local Windows zip must be HEAD's clean tree: sampled now, before anything is built, and again once the zip is written.
+TREE_BEFORE=""
+if (( CROSS )); then
+    TREE_BEFORE="$(build_tree_state "${ROOT}")"
+    if [[ "${TREE_BEFORE}" != *" clean" ]] && (( ! ANY_COMMIT )); then
+        echo "build_release.sh: the working tree differs from HEAD (changed or untracked files; git status shows them), and the export packs it. Build from a clean checkout of the commit to push, or pass --any-commit." >&2
+        exit 1
+    fi
+fi
 
 [[ -x "${GODOT}" ]] || "${ROOT}/scripts/setup_godot.sh"
 if (( CROSS )); then "${ROOT}/scripts/setup_export_templates.sh" --windows; else "${ROOT}/scripts/setup_export_templates.sh"; fi
@@ -126,8 +142,9 @@ if is_windows || (( CROSS )); then
     # The local zip's smoke is the Proton run, which takes its own locks. It checks the zip was built from HEAD's clean tree, by
     # the commit written beside the zip (the export packs the working tree, so build from a clean checkout of the commit to push).
     if (( CROSS )); then
-        build_commit_write "${ROOT}" "${zip}.commit"
+        build_commit_write "${ROOT}" "${zip}.commit" "${TREE_BEFORE}"
         (( SMOKE )) || exit 0
+        if (( ANY_COMMIT )); then exec "${ROOT}/scripts/proton_smoke.sh" --local "${zip}" --any-commit; fi
         exec "${ROOT}/scripts/proton_smoke.sh" --local "${zip}"
     fi
 fi

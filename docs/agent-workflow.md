@@ -88,8 +88,10 @@ The controller pushes only after this gate passes on the commit to push (Q9 of M
    ok; `build_release.sh --windows --no-gen` runs both, without `--mute`). The DLL is cross-built by cargo-xwin with the static
    C runtime; once per machine, `scripts/setup_xwin.sh --accept-license` (Microsoft's CRT/SDK terms, in `docs/third-party.md`;
    it warns when Clang is missing, which only a dependency that compiles C would need). Build the zip from the commit to push:
-   the export packs the working tree. The zip's commit is written beside it, and `proton_smoke.sh --local` refuses a zip not
-   built from HEAD (`--any-commit` overrides).
+   the export packs the working tree. The rule is a clean tree: no file changed from HEAD and no untracked file git does not
+   ignore (`git status` empty). `build_release.sh --windows` refuses a dirty tree up front, samples it again at the end and
+   writes the commit and its state beside the zip; `proton_smoke.sh --local` refuses a zip that is not HEAD's clean build, and
+   `proton_smoke.sh --local <zip> --check-commit` only checks that. `--any-commit` (both scripts) overrides, for a trial run.
 3. Push. macOS is GitHub's `macos` job only: gobook cannot fetch unpushed commits. When that job fails or never gets a runner,
    the controller gives the maintainer the commands to run on gobook (`scripts/run_tests.sh --quick`,
    `scripts/build_release.sh --no-gen --unsigned`).
