@@ -1,10 +1,10 @@
 extends Node
 ## Photographs the Babylon 5 station for the maintainer's look sheet (M7-T04): the game's main scene with the station at its
 ## place, the drum held still so the Cobra arms stay where the shots expect them, the key star turned to light the hull from over
-## the camera's shoulder; one shot per view (`VIEWS`: 50 m off a Cobra bay and off the docking aperture, 200 m off a band, 1 km,
-## then 10 and 100 km by `far view`). Each shot saves its frame and prints the `render` provider's numbers. Before the game loads,
-## the station's two pieces are loaded alone to read what their maps take on the GPU (the card's VRAM before and after, and the
-## textures' own bytes).
+## the camera's shoulder; one shot per view (`StationSheetViews.VIEWS`: 50 m off a Cobra bay and off the docking aperture, 200 m off
+## a band, 1 km, then 10 and 100 km by `far view`). Each shot saves its frame and prints the `render` provider's numbers. Before the
+## game loads, the station's two pieces are loaded alone to read what their maps take on the GPU (the card's VRAM before and after,
+## and the textures' own bytes).
 ##
 ## Arguments after `--`: out=<dir> settle=<frames>. Run by scripts/station_sheet.sh on the real renderer.
 

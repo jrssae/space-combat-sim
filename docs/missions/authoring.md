@@ -229,12 +229,14 @@ names no ship. A spawn name built another way (a function's result, a parameter)
 `MissionTestCase` helpers, one each: `fly(id, seed)` starts the mission in the real Main (`main`); `goto(step)` and
 `skip_to_end()` move it; `run(line)` is a console line; `api()` the running `MissionApi` (`api().has_ended()`, `api().step_name()`,
 `api().objective_state(id)`); `wait_for(what, func() -> bool, max_ticks)` waits for a state; `journal_has(prefix)`,
-`assert_ended(success, reason)`, `debrief()` read the result; `main.scenario_ships` are the scenario's placed ships (not
-capitals, see above); `dry_run(id, seed)` plays the script alone in milliseconds. The journal lists world changes in order
+`assert_ended(success, reason)`, `debrief()` read the result; `main.scenario_ships` are the scenario's load-time `spawns` (not
+capitals, see above, and not ships from `m.spawn`: check those with `api().alive(name)`, or `run("kill all")`);
+`dry_run(id, seed)` plays the script alone in milliseconds. The journal lists world changes in order
 (`spawn RAIDER 1 raider_fighter`, `end success: ...`). Objectives write `objective_add <id>` when the script shows one (an
 `active: true` objective writes nothing), `objective_complete <id>` / `objective_fail <id>` when the script calls the verb,
-and `objective <id> done` / `objective <id> failed` when its own trigger fires. Assert a script-completed objective with
-`objective_state` or `journal_has("objective_complete <id>")`:
+and `objective <id> done` / `objective <id> failed` when its own trigger fires or a skip forces it (so after `skip_to_end`
+expect the `objective <id> done` form). Assert a script-completed objective with `objective_state` or
+`journal_has("objective_complete <id>")`; `journal_has` matches a prefix, so `<id>` also matches `<id>_2`:
 
 ```gdscript
 extends MissionTestCase
