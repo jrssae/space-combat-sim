@@ -5,12 +5,12 @@ Checked over docs/**/*.md, CLAUDE.md, info.md and .claude/skills/**/SKILL.md:
 - every relative markdown link points at a file or directory (not into the ignored references/ or reports/), and its `#anchor` at a heading (GitHub's slug rule);
 - every path that starts with src/, native/, tools/, scripts/, tests/, data/, assets/ or docs/ exists, wherever it is named: in a link,
   in backticks (also inside a command such as `python3 scripts/x.py --quick` or a pointer such as `src/a.gd::method`) and in fenced
-  code blocks; `res://<path>` is checked as `<path>`. Skipped: assets/generated/, references/, reports/, .tools/, globs,
-  placeholders (<id>, T<nn>, $VAR, {a,b}) and a path the text retires: followed by "(removed)", "(gone)", "(deleted)", "was
-  removed", "is gone" or "replaced by", or right after "removed" or "deleted" (also a list: "removed `a`, `b` and `c`"); in
-  "X replaced by Y" only X. A negation ("never removed") retires nothing. In the task and plan files of a milestone not yet
-  accepted, a path right after the word "new" names a file still to be made and is skipped too. A Python path under assets/ or
-  tests/ may be short for one under tools/procgen/, as the generator pages write them; `a|b.ext` checks its first alternative.
+  code blocks; `res://<path>` and `./<path>` are checked as `<path>`. Skipped: assets/generated/, references/, reports/, .tools/,
+  globs, placeholders (<id>, T<nn>, $VAR, {a,b}) and a path the text retires: one followed at once by a parenthetical that starts
+  with "removed", "gone", "deleted" or "replaced by", as in `src/x.gd` (removed in M4) or `src/x.gd` (replaced by `src/y.gd`),
+  where the replacement is checked. In the task and plan files of a milestone not yet accepted, the paths listed right after
+  the word "new" (new `a`, `b` and `c`) name files still to be made and are skipped too. A Python path under assets/ or tests/ may be short
+  for one under tools/procgen/, as the generator pages write them; `a|b.ext` checks its first alternative.
 docs/history/, the milestones' notes/ folders (work logs that name the old paths they moved) and the files of accepted
 milestones (the Status column of docs/roadmap.md) are historical records, so they get the link check but not the path check.
 
@@ -28,20 +28,14 @@ PATH_ROOTS = ("src/", "native/", "tools/", "scripts/", "tests/", "data/", "asset
 SKIP_PATHS = ("assets/generated/", "references/", "reports/", ".tools/")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 TICKED = re.compile(r"`([^`\n]+)`")
-# A rooted path inside a longer span, also behind res://; not one that follows another scheme or path (user://x, a/src/b).
-ROOTED = re.compile(r"(?<![\w./:-])(?:res://)?((?:" + "|".join(re.escape(r) for r in PATH_ROOTS) + r")[^\s`'\"(),;\[\]]*)")
+# A rooted path inside a longer span, also behind res:// or ./; not one that follows another scheme or path (user://x, a/src/b).
+ROOTED = re.compile(r"(?<![\w./:-])(?:res://|\./)?((?:" + "|".join(re.escape(r) for r in PATH_ROOTS) + r")[^\s`'\"(),;\[\]]*)")
 MILESTONE_ROW = re.compile(r"\|\s*\**M(\d+(?:\.\d+)?)\b[^|]*\|\s*([^|]*)\|")
 MILESTONE_DOC = re.compile(r"docs/milestones/m(\d+(?:\.\d+)?)[-/]")
-# A retirement tied to the path it follows: "`x` (removed)", "`x` and `y` were removed", "`x` replaced by `y`".
-_ITEM = r"[`'\"]?[^\s`'\",;()]+[`'\"]?"
-RETIRED_AFTER = re.compile(r"^[`'\"]?(?:\s*(?:,|\band\b)\s*" + _ITEM + r")*(?:\s+[\w-]+){0,3}?\s*"
-                           r"(?:\(\s*(?:removed|gone|deleted|replaced by)\b"
-                           r"|(?:was|were|is|are|has been|have been|got)\s+(?:removed|gone|deleted|replaced by)\b"
-                           r"|replaced by\b)", re.IGNORECASE)
-# A retirement tied to the path (or list of paths) right after it: "removed `x`", "deleted: `a`, `b` and `c`".
-RETIRED_BEFORE = re.compile(r"(?<![\w/.-])(?:removed|deleted)\s*:?\s*(?:" + _ITEM + r"\s*(?:,|\band\b)\s*)*[`'\"]?\s*$",
-                            re.IGNORECASE)
-NEGATION = re.compile(r"\b(?:not|never)\b|n't\b", re.IGNORECASE)
+# The one way a doc retires a path: a parenthetical right after it, "`x` (removed)", "`x` (replaced by `y`)".
+RETIRED = re.compile(r"\s*\(\s*(?:removed|gone|deleted|replaced by)\b", re.IGNORECASE)
+# "new" and the ticked paths listed after it: "new `a`", "new `a`, `b` and `c`".
+NEW_LIST = re.compile(r"\bnew\s+(?:`[^`]+`\s*(?:,\s*(?:and\s+|or\s+)?|and\s+|or\s+))*$")
 SHORT_FOR = {"assets/": "tools/procgen/", "tests/": "tools/procgen/"}
 
 
@@ -97,15 +91,6 @@ def headings(path: Path, slug, cache: dict[Path, set[str]]) -> set[str]:
     return cache[path]
 
 
-def retired(before: str, after: str) -> bool:
-    """Whether the words around one named path say that path itself is gone, so it is history rather than a pointer."""
-    m = RETIRED_AFTER.match(after)
-    if m and not NEGATION.search(m.group(0)):
-        return True
-    m = RETIRED_BEFORE.search(before)
-    return bool(m) and not re.search(r"(?:\b(?:not|never)|n't)\s*$", before[:m.start()], re.IGNORECASE)
-
-
 def clean_path(token: str) -> str:
     """The path part of a rooted token, without a :line or ::member suffix or end punctuation."""
     token = token.partition("#")[0].partition(":")[0]
@@ -116,19 +101,21 @@ def clean_path(token: str) -> str:
 
 
 def named_paths(line: str, fenced: bool, new_skips: bool) -> list[str]:
-    """The rooted paths a line names that are still pointers: not retired by the words around them."""
-    found = []  # (path, text before it, text after it)
+    """The rooted paths a line names that are still pointers: not retired by a parenthetical right after them."""
+    found = []  # (path, text after it)
     if fenced:
-        found = [(clean_path(m.group(1)), line[:m.start()], line[m.end():]) for m in ROOTED.finditer(line)]
+        found = [(clean_path(m.group(1)), line[m.end():]) for m in ROOTED.finditer(line)]
     else:
         for span in TICKED.finditer(line):
-            before, after = line[:span.start()], line[span.end():]
-            if new_skips and re.search(r"\bnew\s*$", before):
+            if new_skips and NEW_LIST.search(line[:span.start()]):
                 continue
-            found += [(clean_path(t), before, after) for t in ROOTED.findall(span.group(1))]
-        found += [(m.group(1).partition("#")[0], line[:m.start()], line[m.end():]) for m in LINK.finditer(line)
-                  if not m.group(1).startswith(("http", "#", ".", "/"))]
-    return [p for p, before, after in found if p and not retired(before, after)]
+            found += [(clean_path(t), line[span.end():]) for t in ROOTED.findall(span.group(1))]
+        for m in LINK.finditer(line):
+            target = m.group(1).partition("#")[0]
+            target = target[len("res://"):] if target.startswith("res://") else target
+            if not target.startswith(("http", ".", "/")):
+                found.append((target, line[m.end():]))
+    return [p for p, after in found if p and not RETIRED.match(after)]
 
 
 def exists(root: Path, text: str) -> bool:

@@ -9,7 +9,8 @@ native/src/rows.rs               Rows, Bolts and the row flags: the plain row ta
 native/src/kernels.rs            the kernels' module list; one file each in native/src/kernels/ (contact, sweep, ram, flight, pilot, statics,
                                  rock_stream): every query and step over the rows, no way to the engine
 native/src/ram_phase.rs          ScsRamPhase: the ram resolver's broad phase on the core's rows (RamBroadPhase, in tests/fixtures/, the reference)
-native/src/body_registry.rs (removed) ScsBodyRegistry: the core without its facade, for the scan's registry path (removed by M4-T42)
+native/src/body_registry.rs (removed by M4-T42)
+                                 ScsBodyRegistry: the core without its facade, for the scan's registry path
 src/perf/sim_core.gd             SimCore: the facade; a node under World at priority -11 (sync_in) with an internal child at
                                  2 000 000 (sync_out); the `core` console provider is `sim_core_console.gd`
 src/ai/contact_scan.gd, src/combat/hit_broad_phase.gd, src/combat/hit_resolver.gd, src/combat/ram_resolver.gd,

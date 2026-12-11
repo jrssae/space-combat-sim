@@ -69,7 +69,7 @@ class CheckLinksTest(unittest.TestCase):
     def test_fenced_blocks_are_checked_but_placeholders_and_removed_entries_are_not(self) -> None:
         _write(self.root, "docs/a.md", "```\nsrc/real.gd      fine\nsrc/gone.gd      stale\n"
                                        "scripts/<x>.sh 3 --out src/<id>.gd assets/generated/y user://tests/z.gd\n"
-                                       "removed  src/old.gd, the old one\n         src/older.gd\n```\n")
+                                       "src/old.gd (removed) the old one\n         src/older.gd\n```\n")
         self.assertEqual(self.problems(), ["docs/a.md:3: path does not exist: src/gone.gd",
                                            "docs/a.md:6: path does not exist: src/older.gd"])
 
@@ -79,21 +79,28 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual(self.problems(), ["docs/a.md:1: path does not exist: src/missing.gd",
                                            "docs/a.md:3: path does not exist: native/src/gone.rs"])
 
-    def test_a_retirement_tied_to_its_path_exempts_only_that_path(self) -> None:
+    def test_only_a_parenthetical_right_after_a_path_retires_it(self) -> None:
         _write(self.root, "docs/a.md", "`src/a.gd` (removed) beside `src/b.gd`\n"
-                                       "`src/c.gd` and its test were removed\n"
-                                       "it removed `src/d.gd`, `src/e.gd` and `src/f.gd`\n"
-                                       "`src/g.gd` replaced by `src/h.gd`\n"
-                                       "`src/i.gd` was replaced by `src/real.gd`; `src/j.gd` is gone\n"
+                                       "`src/c.gd`  ( Removed in M4) and [d](res://src/d.gd) (gone)\n"
+                                       "`src/e.gd` (deleted, see below) `src/f.gd` (replaced by `src/g.gd`)\n"
                                        "```\nsrc/k.gd (removed) the old one\n```\n")
         self.assertEqual(self.problems(), ["docs/a.md:1: path does not exist: src/b.gd",
-                                           "docs/a.md:4: path does not exist: src/h.gd"])
+                                           "docs/a.md:3: path does not exist: src/g.gd"])
 
-    def test_a_negated_retirement_exempts_nothing(self) -> None:
-        _write(self.root, "docs/a.md", "`src/a.gd` was never removed\nnever removed `src/b.gd`\n`src/c.gd` (not removed)\n"
-                                       "`src/d.gd` is not replaced by anything\n")
-        self.assertEqual(self.problems(), [f"docs/a.md:{n}: path does not exist: src/{c}.gd" for n, c in
-                                           ((1, "a"), (2, "b"), (3, "c"), (4, "d"))])
+    def test_loose_retirement_prose_retires_nothing(self) -> None:
+        lines = ["`src/a.gd` and its test were removed", "it removed `src/b.gd`, `src/c.gd` and `src/d.gd`",
+                 "`src/e.gd` replaced by `src/real.gd`", "`src/f.gd` was replaced by `src/real.gd`", "`src/g.gd` is gone",
+                 "`src/h.gd` (kept, later removed)", "`src/i.gd` was never removed", "removed: `src/j.gd`",
+                 "`src/k.gd`, `src/l.gd` (removed)"]
+        _write(self.root, "docs/a.md", "\n".join(lines) + "\n")
+        expected = [(1, "a"), (2, "b"), (2, "c"), (2, "d"), (3, "e"), (4, "f"), (5, "g"), (6, "h"), (7, "i"), (8, "j"), (9, "k")]
+        self.assertEqual(self.problems(), [f"docs/a.md:{n}: path does not exist: src/{c}.gd" for n, c in expected])
+
+    def test_res_and_dot_paths_in_links_and_spans_are_checked(self) -> None:
+        _write(self.root, "docs/a.md", "[x](res://src/missing.gd) [y](res://src/real.gd) `./scripts/gone.sh --x`\n"
+                                       "`../scripts/up.sh` `a/./scripts/mid.sh`\n")
+        self.assertEqual(self.problems(), ["docs/a.md:1: path does not exist: scripts/gone.sh",
+                                           "docs/a.md:1: path does not exist: src/missing.gd"])
 
     def test_res_paths_are_checked_as_repository_paths(self) -> None:
         _write(self.root, "docs/a.md", "`res://src/real.gd` `res://src/gone.gd` `-gtest=res://tests/gone.gd`\n"
@@ -109,6 +116,12 @@ class CheckLinksTest(unittest.TestCase):
             _write(self.root, rel, "a new `src/planned.gd`\n")
         self.assertEqual(self.problems(), ["docs/a.md:1: path does not exist: src/planned.gd",
                                            "docs/milestones/templates/t.md:1: path does not exist: src/planned.gd"])
+
+    def test_new_skips_every_path_in_its_list(self) -> None:
+        _write(self.root, "docs/roadmap.md", "| M9.5 Upkeep | in progress |\n")
+        _write(self.root, "docs/milestones/m9.5/T02.md", "new `src/a.gd` and `src/b.gd`\nnew `src/c.gd`, `src/d.gd`, and `src/e.gd`\n"
+                                                         "new `src/f.gd` beside `src/g.gd`\n")
+        self.assertEqual(self.problems(), ["docs/milestones/m9.5/T02.md:3: path does not exist: src/g.gd"])
 
     def test_only_python_paths_are_short_for_the_generator_tree(self) -> None:
         _write(self.root, "tools/procgen/tests/test_x.py", "")

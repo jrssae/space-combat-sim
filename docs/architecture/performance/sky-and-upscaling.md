@@ -72,7 +72,7 @@ History (M4-T31, Q29, Q30): the last splat code went. Every hull, chunk, buoy, c
 removed  addons/gdgs_scs/ (the fork, its LICENSE and PATCHES.md; the plugin line and the [gdgs] section of project.godot)
 removed  src/rendering/{splat_budget_math,splat_lighting_loader,splat_pose_sync,paint_mesh_lights,paint_meshes}.gd
 removed  src/ship/{splat_lod,hull_depth_proxy}.gd, assets/shaders/{hull_depth_proxy,paint_mesh,paint_mesh_glass}.gdshader*
-removed  assets/environment/environment_fallback.tres, scripts/sync_gdgs_fork.sh, the F4 action debug_toggle_fallback_mesh
+removed  assets/environment/environment_fallback.tres (removed), scripts/sync_gdgs_fork.sh (removed), the F4 action debug_toggle_fallback_mesh
 removed  tools/procgen/core/{ply,lighting,frames,paint_mesh}.py; the splat halves of sampling.py, chunks.py and pieces.py
 renamed  splat_status.gd -> render_status.gd (RenderStatus); splat_light_rig.gd -> light_rig.gd (LightRig)
 added    tools/procgen/core/rotations.py (the sky's quaternions); MeshAssets.read_manifest
