@@ -303,8 +303,8 @@ const FIGHT_TICKS: int = 480
 
 
 func test_a_seeded_fight_flies_as_it_did_on_the_gdscript_avoidance_and_lane() -> void:
-	# The fight on the GDScript avoidance and fire lane (the kernels off) is recorded (M4-T37; the switch and the GDScript
-	# went in M4-T42).
+	# The fight is held to the native recording (first taken on the GDScript avoidance and fire lane, M4-T37; those went in
+	# M4-T42, and the Godot 4.8 re-record made it a native snapshot).
 	var recorded: Variant = ParityFixture.stored(FIXTURE, "fight_without_kernels")
 	var with_kernels: Dictionary = await _fight()
 	gut.p("fight: %d kernel ticks, %d dodging ship-ticks, %d firing ship-ticks" % [with_kernels["kernel_ticks"],
@@ -319,9 +319,9 @@ func test_a_seeded_fight_flies_as_it_did_on_the_gdscript_avoidance_and_lane() ->
 		assert_eq(again.size(), a.size(), "Windows mode: a second fight logs as many lines")
 		assert_eq(ParityFixture.digest(again), ParityFixture.digest(a), "Windows mode: and flies the same, bit for bit")
 		return
-	assert_not_null(recorded, "the GDScript fight was recorded")
+	assert_not_null(recorded, "the fight was recorded")
 	assert_eq(ParityFixture.encode({"lines": ParityFixture.digest(a), "count": a.size()}), recorded,
-			"every fighter flies as it did on the GDScript avoidance and fire lane (recorded)")
+			"every fighter flies as in the native recording")
 
 
 # Eight AI fighters of two sides in four head-on duels, in a space of their own, for `FIGHT_TICKS` ticks, with the core on.

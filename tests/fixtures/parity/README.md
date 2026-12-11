@@ -49,9 +49,8 @@ SCS_RECORD_FIXTURES=1 GUT_SLOW=1 .tools/godot/godot --headless --path . -s addon
     -gtest=res://tests/integration/test_brain_tolerance.gd,res://tests/integration/test_flight_parity_fight.gd,res://tests/integration/test_weapon_rows_battle.gd,res://tests/unit/test_bolt_rows.gd,res://tests/unit/test_core_state.gd,res://tests/unit/test_driver_step.gd,res://tests/unit/test_row_commands.gd
 ```
 
-The GDScript entries (`gdscript`, `gdscript_*`) stay as recorded at `0586e3e` on the old raider: `brain_tolerance` then held
-Q16's hits and mix against them (retired on Godot 4.8, see the last section); `flight_parity_fight` prints its mix against them
-(12 points on the new hull) and gates the hits.
+The GDScript entries (`gdscript`, `gdscript_*`) stayed as recorded at `0586e3e` on the old raider: `brain_tolerance` held
+Q16's hits and mix against them and `flight_parity_fight` its hits and mix (both retired on Godot 4.8, see the last sections).
 What moved (old → new): `weapon_rows_battle` 933, 420, 174, 151, 25, 1 → 779, 380, 144, 145, 25, 1; the 100-ship battle of
 `bolt_rows`, `core_state`, `driver_step` and `row_commands` 62 → 67 hits (thinks 12 033 → 12 034 near and far, 8 238 → 8 239 far
 rate; the row, command, hit and pilot digests new); `brain_tolerance` native hits furball 264, 315, 256 → 268, 248, 285, spread
@@ -198,8 +197,8 @@ recording is read bit for bit. The Windows mode never reads a Linux digest and n
   `row_commands`: the battle again on six threads, bit for bit, plus the counts (hits, drivers hosted). `sim_core`'s
   `flight_step_from_the_server`, `pilot_kernels_in_play`'s fight, `turret_kernel`'s three logs and `mine_kernel`'s belt: a
   second run, bit for bit. `brain_tolerance` and `flight_parity_fight` (slow): the threaded fight against the delayed step
-  flown live, bit for bit; `flight_parity_fight`'s tolerance against its GDScript reference (hits within 20 %) holds in both
-  modes.
+  flown live, bit for bit; `flight_parity_fight`'s threaded fight against the delayed step flown live, bit for bit (its GDScript
+  tolerance gate was retired on Godot 4.8, below).
   `weapon_rows_battle` (slow) needs nothing: it holds counts within 10 % of the recording, the same in both modes.
 
 
@@ -251,5 +250,13 @@ native fight against. That path is gone, so the entries could never be taken aga
 past the gate would have had no refresh path. The six `gdscript` entries and the mix gate are removed; the `native` entries
 (re-recorded on 4.8 above) are byte for byte as they were, and the threaded fight still matches them bit for bit. The three
 GDScript references with no recorder (`flight_step_from_the_server`, `fight_without_kernels`, `melee_rams`) are native
-self-snapshots since the 4.8 re-record: they now hold what the native path gave on 4.8. `flight_parity_fight` keeps its
-`gdscript_*` entries (its hits gate and printed mix).
+self-snapshots since the 4.8 re-record: they now hold what the native path gave on 4.8.
+
+**Godot 4.8: `flight_parity_fight`'s GDScript half retired too** (the maintainer's rule, 2026-12-11: GDScript entries with no GDScript
+left that runs are removed). The `gdscript_10s` and `gdscript_30s` entries and what compared the native fight against them (the
+twin distance, the hits and the behaviour mix, all printed, and the check that the reference landed hits) are removed;
+`native_10s` and `native_30s` are byte for byte as they were, and the threaded fight still matches them bit for bit. Every
+recording that stays and was first taken from a GDScript path (`contact_field`, `sweep_cells`, `hit_broad_phase`, `hit_scale`,
+`damage_rules`, `capital_helm`, `pilot_kernels` `lanes`, `pilot_kernels_in_play` `facades`, the `selection_check_signals` of
+`core_state`) is held as the native code's regression snapshot: the native path reproduces it bit for bit, there is no GDScript
+side left to compare, and none of it is re-recorded from GDScript.

@@ -386,7 +386,7 @@ func test_the_melee_rams_the_same_with_the_contacts_read_natively() -> void:
 		return
 	var recorded: Variant = ParityFixture.stored(FIXTURE, "melee_rams")
 	assert_eq(native[4], MELEE_CONTACTS, "Jolt's contact points between the fighters, summed over the melee")
-	assert_not_null(recorded, "the GDScript read's melee was recorded")
+	assert_not_null(recorded, "the melee was recorded")
 	if recorded == null:
 		return
 	assert_gt((recorded["rams"] as Array).size(), 5, "the melee rams")
