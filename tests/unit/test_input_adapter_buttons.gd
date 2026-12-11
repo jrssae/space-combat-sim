@@ -13,7 +13,7 @@ func before_each() -> void:
 	source = FakeInputSource.new()
 
 
-# --- The target button (M5-T25): tap = the nearest enemy (on release), hold = the target menu (once, at the threshold) --
+# --- The target button: tap = the nearest enemy (on release), hold = the target menu (once, at the threshold) -----------
 
 
 ## Holds the tap-or-hold button for `ticks` samples of `dt`, then releases it for one more. Returns the ticks its tap
@@ -146,7 +146,7 @@ func test_last_command_is_kept() -> void:
 	assert_almost_eq(float(cmd.flight.to_dict()["main_right"]), 0.4, 1e-9)
 
 
-# --- Auto-track, camera look, mouse, wheel (post-M2 controls) -----------------------------------------------------
+# --- Auto-track, camera look, mouse, wheel ------------------------------------------------------------------------
 
 
 func test_autotrack_is_a_toggle_and_brake_is_separate() -> void:
@@ -234,7 +234,7 @@ func test_the_mouse_does_not_turn_the_ship_while_looking() -> void:
 
 func test_under_an_autopilot_the_stick_and_mouse_look_with_no_button_held() -> void:
 	adapter.stick_deadzone = 0.0
-	adapter.autopilot_look = true  # M10-T110
+	adapter.autopilot_look = true  # the autopilot's free look
 	source.hold(InputAdapter.YAW_RIGHT, 1.0)
 	source.push_mouse(Vector2(20.0, 0.0))
 	var cmd: PilotCommand = adapter.sample(source, DT)
@@ -285,7 +285,7 @@ func test_the_wheel_cycles_targets() -> void:
 	assert_false(cmd.combat.target_prev, "one notch, one step")
 
 
-# --- pad B: tap the nearest enemy, hold the target menu (M5-T25) ------------------------------------------------------
+# --- pad B: tap the nearest enemy, hold the target menu ---------------------------------------------------------------
 
 
 func _press_cycle_for(ticks: int) -> Dictionary:

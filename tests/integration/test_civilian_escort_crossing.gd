@@ -27,8 +27,8 @@ func test_a_saturn_8_crosses_the_belt_without_hitting_a_rock() -> void:
 	assert_eq(civilian.damageable.hull.hp, hull, "no rock hit on the way")
 
 
-# A fair escort's run (Q40, M7-T54; M8-T08's waves of six, eight and ten): each wave is fought down to the three its
-# carrier calls home (D83), `FIGHT_S_PER_RAIDER` a raider after it first closes on the civilian; those three fly home and
+# A fair escort's run (waves of six, eight and ten): each wave is fought down to the three its
+# carrier calls home, `FIGHT_S_PER_RAIDER` a raider after it first closes on the civilian; those three fly home and
 # dock, which ends the wave. The rest is the mission's own flight and triggers. It prints the timeline.
 const FIGHT_S_PER_RAIDER: float = 10.0
 const CONTACT_M: float = 2000.0
@@ -96,7 +96,7 @@ func test_a_fought_run_ends_each_wave_at_three_left_before_the_next_comes() -> v
 	for w: int in [1, 2]:
 		assert_gt(spawned[w] - cleared[w - 1], [MissionScriptClass.WAVE_TWO_BREATHER_S, MissionScriptClass.BREATHER_S][w - 1] - 0.1,
 				"wave %d comes a breather after wave %d is down" % [w + 1, w])
-	# The timeline the maintainer asked for (2026-11-21): the civilian is not at NAV BETA until the third wave has come and
+	# The timeline the mission wants: the civilian is not at NAV BETA until the third wave has come and
 	# been fought, and gets there about when that wave is beaten.
 	for w: int in 3:
 		assert_gt(arrived_s, spawned[w], "it reaches NAV BETA after wave %d has jumped in" % (w + 1))
@@ -106,7 +106,7 @@ func test_a_fought_run_ends_each_wave_at_three_left_before_the_next_comes() -> v
 	assert_between(end_s, 780.0, 1260.0, "13 to 21 minutes on the 60 km route with waves of six, eight and ten")
 
 
-# --- the wing flies it with an AI in the player's place (M8-T08): a balance judgement --------------------------------------
+# --- the wing flies it with an AI in the player's place: a balance judgement -----------------------------------------------
 
 ## Sim seconds a tick at this speed (the physics rate rises with the time scale), and when a run is given up.
 const AI_SPEED_UP: float = 4.0

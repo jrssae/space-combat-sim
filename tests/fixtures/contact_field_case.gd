@@ -13,7 +13,7 @@ const FACTIONS: Array[StringName] = [Factions.RAIDERS, Factions.EARTH_ALLIANCE, 
 
 const FIXTURE: String = "contact_field"
 
-# This test's GDScript answers in order (M4-T37): recorded when recording, read from the recording otherwise.
+# This test's GDScript answers in order: recorded when recording, read from the recording otherwise.
 var _recorded: Array = []
 var _next: int = 0
 var _case: String = ""
@@ -200,7 +200,7 @@ static func _add_statics(rng: RandomNumberGenerator, scan: ContactScan, count: i
 
 
 # The nearest `k` statics by surface distance (ties to the earlier row), in scan order: the reference `statics_for` meets.
-# A mine counts only for its own side (its faction, or one friendly to it; Q27); rocks count for everyone.
+# A mine counts only for its own side (its faction, or one friendly to it); rocks count for everyone.
 static func _expected_statics(scan: ContactScan, own_id: int, at: Vector3, k: int, range_m: float,
 		own_faction: StringName) -> Array[int]:
 	var found: Array = []

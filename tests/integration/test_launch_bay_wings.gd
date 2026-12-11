@@ -106,7 +106,7 @@ func test_launch_wing_all_launches_every_wing() -> void:
 		var expected: int = 8 if launch["wing"] == "alpha" else LaunchDirector.WING_SIZE
 		assert_eq((launch["ships"] as Dictionary).size(), expected, "%s: Alpha fills the player's eight free slots" % launch["wing"])
 	for wing_name: String in ["BETA", "DELTA", "ZETA"]:
-		# A station's own wing flies as four flights of three (M8-T19), each under its own AI lead.
+		# A station's own wing flies as four flights of three, each under its own AI lead.
 		var flights: Array[Wing] = main.wings.flights_of(wing_name)
 		assert_eq(flights.size(), 4, "%s: four flights" % wing_name)
 		for flight: Wing in flights:
@@ -184,7 +184,7 @@ func _worst_slot_error(wing: Wing) -> float:
 
 
 func test_a_launched_alpha_wing_forms_up_with_its_arms_even() -> void:
-	# M7-T74: the grown wing formed up all on one side of the V; now five a side and ALPHA 12 on the centreline.
+	# The grown wing once formed up all on one side of the V; now five a side and ALPHA 12 on the centreline.
 	if not SlowTests.enabled():
 		pass_test("slow: some 70 s of flight (GUT_SLOW=1 runs it)")
 		return
@@ -265,7 +265,7 @@ func test_each_launch_draws_a_cut_and_a_pinned_seed_repeats_it() -> void:
 	assert_eq(DebugConsole.registry.execute("get launch.launches")[0].lines[0], "launch.launches = 5")
 
 
-# The new-angle rule over several seeded launches (maintainer, 2026-12-03): every cut from one launch shot to the next, the
+# The new-angle rule over several seeded launches: every cut from one launch shot to the next, the
 # camera's poses logged by the rig at each, lands on a clearly new angle (`CutAngle`).
 func test_seeded_launches_never_cut_to_nearly_the_same_angle() -> void:
 	await _start()
@@ -333,7 +333,7 @@ func test_thrusters_stay_cold_in_the_clamp_and_fire_at_the_ejection() -> void:
 
 
 func test_control_returns_as_the_launch_thrusters_cut() -> void:
-	# M8-T30 (maintainer): the chase shot no longer runs on past the burn; the pilot has the ship the tick its thrusters cut.
+	# The chase shot no longer runs on past the burn; the pilot has the ship the tick its thrusters cut.
 	await _start()
 	assert_true(await _until(func() -> bool: return not main.launches.last_handoff.is_empty(), 900), "the player is let go")
 	var burn_ticks: int = roundi(main.launches.profile.burn_s / DT)
@@ -353,7 +353,7 @@ func test_control_returns_as_the_launch_thrusters_cut() -> void:
 func test_a_skip_still_lands_in_the_same_state_with_the_quicker_hand_off() -> void:
 	await _start()
 	await _ticks(30)
-	main.launches.cut_shots()  # one call stops the launch's camera; the launch goes on (M8-T32's abort)
+	main.launches.cut_shots()  # one call stops the launch's camera; the launch goes on
 	await _ticks(1)
 	assert_false(main.camera_rig.is_playing_shot(), "the camera is the pilot's")
 	assert_true(main.launches.locks_controls(), "the launch itself goes on, controls held on the rack")
@@ -362,7 +362,7 @@ func test_a_skip_still_lands_in_the_same_state_with_the_quicker_hand_off() -> vo
 
 
 func test_the_launch_cuts_quick_shots_without_a_repeat_or_a_gap() -> void:
-	# M8-T30 (maintainer): no camera angle lasts 3 s or more; the launch keeps its length by cutting between pool shots, none twice,
+	# No camera angle lasts 3 s or more; the launch keeps its length by cutting between pool shots, none twice,
 	# and the cockpit never shows between them until the thrusters cut.
 	await _start()
 	var on_screen: Array[Dictionary] = []  # each shot as it went on: {shot, ticks}

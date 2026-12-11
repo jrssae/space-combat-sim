@@ -47,7 +47,7 @@ func test_the_contact_scan_answers_from_the_core_as_from_its_own_load() -> void:
 func test_the_hit_sweep_pairs_from_the_core_as_from_its_own_load() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 808
-	PortableBasis.begin()  # M9-T05: the turned bodies with Linux's bits on every platform
+	PortableBasis.begin()  # the turned bodies with Linux's bits on every platform
 	var resolver := HitResolver.new()
 	resolver.name = "HitResolver"
 	add_child_autofree(resolver)
@@ -64,8 +64,8 @@ func test_the_hit_sweep_pairs_from_the_core_as_from_its_own_load() -> void:
 		var core: SimCore = _core()
 		core.sync_now()
 		var delta: float = 1.0 / 60.0
-		# The resolver's own load (hulls and bolts gathered from the tree, paired by the broad phase) is recorded (M4-T37;
-		# the walk itself went in M4-T42).
+		# The resolver's own load (hulls and bolts gathered from the tree, paired by the broad phase) is recorded
+		# (the tree walk itself is gone).
 		var own: Variant = ParityFixture.stored(FIXTURE, "hit_sweep_round_%d" % round)
 		# From the core: the same pairs and the same work.
 		var from_core: Array = resolver.broad_phase_pairs(delta)
@@ -101,7 +101,7 @@ func test_a_bolt_on_its_launch_tick_sweeps_only_its_muzzle() -> void:
 	var from_core: Array = resolver.broad_phase_pairs(delta)
 	assert_eq((from_core[0] as PackedInt64Array).size(), 0, "a launch-tick bolt sweeps the muzzle alone and misses the ship")
 	# The next tick the bolt has flown one step (its own `_physics_process`): the core sees the segment the tree walk saw
-	# (recorded, M4-T37).
+	# (recorded).
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var own_next: Variant = ParityFixture.stored(FIXTURE, "launch_tick_after")
@@ -166,7 +166,7 @@ class Launcher extends Node:
 func test_the_flight_step_from_the_core_flies_as_the_recorded_server_read() -> void:
 	var lines: Array = await _flight_from_the_core()
 	if not ParityFixture.exact():
-		# Windows mode (M9-T05): the ships fly on Jolt, so the flight is held to a second run of itself.
+		# Windows mode: the ships fly on Jolt, so the flight is held to a second run of itself.
 		assert_eq(lines.size(), 270, "every ship logged every tick")
 		assert_eq(ParityFixture.digest(await _flight_from_the_core()), ParityFixture.digest(lines),
 				"Windows mode: a second flight from the core flies the same, bit for bit")

@@ -60,7 +60,7 @@ func _open_controls() -> void:
 	screen.persist = false
 	frame.push_screen(screen)
 	await wait_process_frames(2)
-	await _pad(&"ui_down")  # the first row is the controller layout (M10-T63); most tests start on the profile below it
+	await _pad(&"ui_down")  # the first row is the controller layout; most tests start on the profile below it
 
 
 func _dispatch(event: InputEvent) -> void:

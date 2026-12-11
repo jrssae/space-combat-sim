@@ -9,9 +9,9 @@ const TICKS: int = 240
 const DT: float = 1.0 / 60.0
 const NEAREST_K: int = 12
 const STATIC_K: int = 4
-## How many ULP (`UlpCompare`) a think's numbers may sit from the twin's: since M9-T04 the native brains' transcendentals are
+## How many ULP (`UlpCompare`) a think's numbers may sit from the twin's: the native brains' transcendentals are
 ## the `libm` crate's, GDScript's the host's libm. Vectors count in 32 bits, the levels and scores in 64; flags, targets and
-## the behaviour in control stay exact. Measured on Linux (glibc 2.43) on 2026-12-04: worst 0 ULP (the
+## the behaviour in control stay exact. Measured on Linux (glibc 2.43): worst 0 ULP (the
 ## brains call `test_brain_parity`'s face helpers, which part by 3, so the same 4).
 const THINK_ULPS: int = 4
 
@@ -418,8 +418,8 @@ func _run(brains: Object, rows: Rows, twins: Array[Twin], rng: RandomNumberGener
 	return differences
 
 
-## Notes in `seen` what twin `i`'s GDScript think just did of M8-T19's rules ("fired 0", "aimed 0", "held 2", "strayed 4"),
-## so a test can tell that the branch it means to compare was flown.
+## Notes in `seen` what twin `i`'s GDScript think just did of the flights-of-three rules ("fired 0", "aimed 0", "held 2",
+## "strayed 4"), so a test can tell that the branch it means to compare was flown.
 static func _note(seen: Dictionary, t: Twin, i: int) -> void:
 	var formation := t.pilot.current as BehaviourFormation
 	if formation != null:

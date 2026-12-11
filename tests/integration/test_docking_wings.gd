@@ -42,7 +42,7 @@ func test_wingmen_dock_on_the_order_and_below_the_hull_threshold_and_rejoin() ->
 	assert_eq(_roster("ALPHA 2")[0], "docking", "the roster says so while it flies in")
 	assert_string_ends_with(_roster("ALPHA 2")[1], "DOCKING", "on the HUD too")
 	assert_ne(_roster("ALPHA 3")[0], "docking", "the others read as they did")
-	# ALPHA 3 falls below the threshold (a quarter of its hull: maintainer, 2026-11-18): it goes by itself and says so.
+	# ALPHA 3 falls below the threshold (a quarter of its hull): it goes by itself and says so.
 	assert_almost_eq(main.docking.wingman_hull_below, 0.25, 1e-6, "the threshold is the data's")
 	_damage(three, 0.3)
 	await _ticks(2)
@@ -126,7 +126,7 @@ func _press_dock_key() -> void:
 
 
 func test_a_fighter_docks_only_at_its_own_home_dock() -> void:
-	# Maintainer, 2026-11-18: each fighter has a home (the scenario's `home`, or the station whose bays launched it).
+	# Each fighter has a home (the scenario's `home`, or the station whose bays launched it).
 	if not await _start():
 		pending("the babylon5_station asset is not generated")
 		return
@@ -239,7 +239,7 @@ func test_ships_launched_from_the_cobra_bays_belong_to_the_station() -> void:
 
 
 func test_an_ai_flight_docks_by_itself_and_keeps_the_docked_ships_place() -> void:
-	# Maintainer, 2026-11-18: Babylon 5's own flights of three dock below 25 % like the player's wingmen.
+	# Babylon 5's own flights of three dock below 25 % like the player's wingmen.
 	assert_true(await _start("res://data/scenarios/station_launch.json"))
 	if station == null:
 		pending("the babylon5_station asset is not generated")
@@ -291,7 +291,7 @@ func _count_rams(c: Combatant, into: Array[int]) -> void:
 
 
 func test_a_second_dock_with_civilians_at_the_bay_goes_through_and_they_dock_after() -> void:
-	# The play-test's failure (2026-11-19): after one dock and launch, the player docks again while a transport is on the lane.
+	# A play-test's failure: after one dock and launch, the player docks again while a transport is on the lane.
 	# Before the fix the fighter waited on the lane's line for the transport, which could not get past it and was lost.
 	if not await _start():
 		pending("the babylon5_station asset is not generated")

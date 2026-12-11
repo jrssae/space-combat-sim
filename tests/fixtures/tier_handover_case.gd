@@ -7,7 +7,7 @@ const POOL: int = 14
 const DT: float = 1.0 / 60.0
 const SETTINGS: Array[StringName] = [&"sim_step",
 		&"tier_radius_m", &"tier_hz", &"ai_think_rate", &"perf_threads"]
-const SCHEDULES: Array[StringName] = [&"threaded"]  # M4-T37: the inline step and Q54's both-schedules rule are gone
+const SCHEDULES: Array[StringName] = [&"threaded"]  # the inline step is gone, so only the threaded schedule is left
 const RADIUS_M: float = 10000.0
 
 var world: WorldFrame
@@ -130,7 +130,7 @@ static func _parked(ship: Ship) -> bool:
 	return ship.is_tier_parked() and not ship.visible and not ship.can_process()
 
 
-# Switches T24's step schedule and proves the live step took it (the batch's cached mode and the core's readout).
+# Switches the tier's step schedule and proves the live step took it (the batch's cached mode and the core's readout).
 func _use_schedule(schedule: StringName) -> void:
 	Settings.set_value(&"sim_step", schedule)
 	assert_eq(BrainBatch.step_mode(), BrainBatch.step_mode_of(schedule), "the batch steps on %s" % schedule)

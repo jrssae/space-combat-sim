@@ -16,7 +16,7 @@ func _assert_fails(data: Variant, fragment: String) -> void:
 	assert_eq((result["props"] as Array).size(), 0, "a failed load spawns nothing")
 
 
-# --- wings (M3-T10) ------------------------------------------------------------------------------------------------
+# --- wings ---------------------------------------------------------------------------------------------------------
 
 
 func _ai_member(ship_name: String, type: String = "raider_fighter") -> Dictionary:
@@ -89,7 +89,7 @@ func test_a_wave_spawn_names_its_wing() -> void:
 	assert_eq(result["wings"], [] as Array[Dictionary], "an undeclared group needs no declaration")
 
 
-# The wing-hull rule (M10 Q120): only Starfuries and Thunderbolts fly in a Starfury wing.
+# The wing-hull rule: only Starfuries and Thunderbolts fly in a Starfury wing.
 func test_a_wing_that_mixes_wing_hulls_with_others_is_refused() -> void:
 	var pools: Dictionary = {"raider_fighter": 6, "starfury_ally": 4, "ea_shuttle": 2, "ea_thunderbolt": 2}
 	var shuttle: Dictionary = _ai_member("SHUTTLE 1", "ea_shuttle")
@@ -124,7 +124,7 @@ func test_every_committed_scenario_keeps_the_wing_hull_rule() -> void:
 			assert_true(file["ok"], "%s: %s" % [file_name, file.get("error", "")])
 
 
-# --- the mission block (M5-T05, D51) -------------------------------------------------------------------------------------
+# --- the mission block ---------------------------------------------------------------------------------------------------
 
 
 func test_a_scenario_without_a_mission_block_has_an_empty_one() -> void:
@@ -183,7 +183,7 @@ func test_the_test_mission_fixture_loads() -> void:
 	assert_eq((result["mission"]["objectives"] as Array).size(), 4)
 
 
-# --- the start velocity and closing lines (M5-T10) ---------------------------------------------------------------------
+# --- the start velocity and closing lines ------------------------------------------------------------------------------
 
 
 func test_the_player_may_start_moving() -> void:
@@ -239,7 +239,7 @@ func test_the_civilian_escort_file_validates() -> void:
 
 
 func test_the_escorts_fields_of_rock_leave_the_route_clear() -> void:
-	# M8-T26: the belt across the middle and three pockets on the way, each with a lane along the route (`lane_m`), so the
+	# The belt across the middle and three pockets on the way, each with a lane along the route (`lane_m`), so the
 	# straight line is clear whatever the seed. A Saturn 8 is about 100 m round.
 	var result: Dictionary = ScenarioLoader.load("res://data/scenarios/civilian_escort.json")
 	var rocks: int = 0
@@ -268,7 +268,7 @@ func test_the_escorts_fields_of_rock_leave_the_route_clear() -> void:
 	assert_gt(spans[-1].x, (marks.get("BETA_AT") as Vector3).z + 3000.0, "and ends short of NAV BETA")
 
 
-# --- the random civilian (M5-T30, D62) ------------------------------------------------------------------------------------
+# --- the random civilian --------------------------------------------------------------------------------------------------
 
 
 func _escort(seed_value: int) -> Dictionary:
@@ -323,7 +323,7 @@ func test_civilian_names_are_checked() -> void:
 
 
 func test_a_launch_bay_start_is_read_either_way() -> void:
-	# M7-T08: `player.launch_bay` names the bay; `player.launch` {wing, door} is written as the same name.
+	# `player.launch_bay` names the bay; `player.launch` {wing, door} is written as the same name.
 	var data: Dictionary = _minimal()
 	assert_eq(ScenarioLoader.from_data(data)["player"]["launch_bay"], "", "in flight by default")
 	data["player"] = {"launch_bay": "cobra_bay_alpha_3"}
@@ -350,7 +350,7 @@ func test_a_launch_bay_start_is_read_either_way() -> void:
 	assert_eq(file["station"], {"reserve_traffic": true}, "no cargo ferry unless it is asked for; the raids' ships are built at load")
 
 
-# M7-T12: the station showcase starts in a bay with the cargo ferry's bots; the traffic key is checked.
+# The station showcase starts in a bay with the cargo ferry's bots; the traffic key is checked.
 func test_station_traffic_at_the_start() -> void:
 	var file: Dictionary = ScenarioLoader.load("res://data/scenarios/station_showcase.json")
 	assert_true(bool(file["ok"]), str(file.get("error", "")))
@@ -370,7 +370,7 @@ func test_station_traffic_at_the_start() -> void:
 	assert_eq(ScenarioLoader.from_data(data)["station"], {"reserve_traffic": true})
 
 
-# M8-T08: a scenario may switch the far capitals' HUD markers on; no shipped scenario does.
+# A scenario may switch the far capitals' HUD markers on; no shipped scenario does.
 func test_hud_options() -> void:
 	var data: Dictionary = {"scenario_id": "t", "player": {"position": [0, 0, 0]}}
 	assert_eq(ScenarioLoader.from_data(data)["hud"], {}, "none given: the data file decides")

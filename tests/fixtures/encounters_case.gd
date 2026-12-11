@@ -4,7 +4,7 @@ extends GutTest
 ## pools file, flown with the physics rate and the time scale raised together, and the steps that read the director.
 
 const SMALL: String = "res://tests/fixtures/encounters/small.json"
-## Two allies only, so most patrols cannot start and another kind stands in (M7-T56).
+## Two allies only, so most patrols cannot start and another kind stands in.
 const PACE: String = "res://tests/fixtures/encounters/pace.json"
 const SEED: int = 5
 ## Ticks per real tick: the physics rate and the time scale raised together, so each step is still 1/60 s of sim time.

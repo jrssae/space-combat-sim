@@ -28,7 +28,7 @@ func _target(position: Vector3, velocity: Vector3 = Vector3.ZERO, faction: Strin
 	return t
 
 
-# --- Velocity direction against the nose, the reference point, damage colours (post-M2 HUD) -------------------------
+# --- Velocity direction against the nose, the reference point, damage colours ---------------------------------------
 
 
 func test_velocity_angles_are_zero_when_flying_straight_ahead() -> void:
@@ -174,7 +174,7 @@ func test_the_world_marker_can_be_switched_off() -> void:
 	assert_gt(HudLayout.compute(input).drift_dir.length(), 0.5, "the sphere is unaffected")
 
 
-# --- wing roster and acknowledgements (M3-T11) -----------------------------------------------------------------------
+# --- wing roster and acknowledgements --------------------------------------------------------------------------------
 
 
 func test_the_roster_tags_say_what_each_wingman_is_doing() -> void:
@@ -228,7 +228,7 @@ func test_the_acknowledgement_sits_under_the_status_line_and_auto_track() -> voi
 	assert_eq(HudLayout.compute(_hud_input()).ack_line, "")
 
 
-# --- mission objectives (M5-T05) ------------------------------------------------------------------------------------------
+# --- mission objectives ---------------------------------------------------------------------------------------------------
 
 
 func _objective(id: StringName, text: String, primary: bool = true) -> Dictionary:
@@ -272,7 +272,7 @@ func test_the_cockpit_view_keeps_the_list_on_the_window() -> void:
 		assert_does_not_have((f.screens[id] as HudSurface).items, HudSurface.OBJECTIVES, "not on the %s screen" % id)
 
 
-# --- the escorted ship's hull bar and the skip prompt (M7-T54) ---------------------------------------------------------
+# --- the escorted ship's hull bar and the skip prompt ------------------------------------------------------------------
 
 
 func test_a_protected_ship_gets_its_name_and_hull_as_a_bar_under_the_objectives() -> void:
@@ -323,7 +323,7 @@ func test_the_skip_prompt_frame_places_the_prompt_and_bar_as_an_interactions() -
 	assert_eq(HudLayout.prompt_frame(VIEW, "", 0.0).items.size(), 0)
 
 
-# --- unidentified target and the waypoint's radar entry (M5-T25) ------------------------------------------------------
+# --- unidentified target and the waypoint's radar entry ---------------------------------------------------------------
 
 
 func test_an_unidentified_target_has_no_name_hull_or_faction_colour() -> void:
@@ -404,7 +404,7 @@ func test_the_speed_and_its_direction_are_read_against_the_reference() -> void:
 	assert_almost_eq(HudLayout.compute(input).speed_mps, input.own_velocity.length(), 1e-2, "no reference: the frame's speed")
 
 
-# --- Approach cue (M8-T18) -------------------------------------------------------------------------------------------
+# --- Approach cue ----------------------------------------------------------------------------------------------------
 
 
 func test_a_navigation_target_with_a_cue_carries_its_readout_bar_and_colour() -> void:

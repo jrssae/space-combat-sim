@@ -114,7 +114,7 @@ func test_a_kinds_array_of_the_wrong_length_is_rejected_and_the_scan_answers_not
 
 
 func test_a_side_sees_its_own_mines_and_never_an_enemys() -> void:
-	# Q27 (maintainer, 2026-11-03): a side knows its own mines (and its friends') and steers clear of them; enemy mines are
+	# A side knows its own mines (and its friends') and steers clear of them; enemy mines are
 	# hidden from it until they go off. Rocks are obstacles for every side. Four sides, two of them friends, every other
 	# pair hostile; mines of every side and rocks round every ship; the recorded reference's statics.
 	var sides: Array[StringName] = [Factions.EARTH_ALLIANCE, Factions.RAIDERS, &"bench_a", &"bench_b"]

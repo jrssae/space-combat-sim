@@ -1,8 +1,8 @@
 extends AiPilotCase
-## AiPilot's hit reaction (M3-T10, Q11): a bolt hit hands control to evade after the reaction time, a burst is answered once,
+## AiPilot's hit reaction: a bolt hit hands control to evade after the reaction time, a burst is answered once,
 ## a ram or console hit is no interrupt, and awareness scales the evasion.
 
-# --- hit reaction (M3-T10, Q11) ------------------------------------------------------------------------------------
+# --- hit reaction --------------------------------------------------------------------------------------------------
 
 
 # A pilot attacking a raider 800 m ahead, just past its first tick (inside the minimum dwell).
@@ -70,7 +70,7 @@ func _reaction_ticks(pilot: AiPilot) -> int:
 
 
 func test_a_burst_faster_than_the_reaction_is_answered_at_the_first_hit_plus_the_reaction() -> void:
-	# Q80: alternating fire hits every 0.125 s, inside a regular pilot's 0.25 s; the latest hit kept resetting the clock.
+	# Alternating fire hits every 0.125 s, inside a regular pilot's 0.25 s; the latest hit kept resetting the clock.
 	var setup: Array = _attacking()
 	var pilot: AiPilot = setup[0]
 	var p: Perception = setup[1]

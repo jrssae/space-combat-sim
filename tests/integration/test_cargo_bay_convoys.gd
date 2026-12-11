@@ -88,7 +88,7 @@ func test_an_abort_keeps_the_blocks_moved_and_the_next_visit_moves_the_rest_both
 
 
 func test_raiders_hold_the_pods_only_within_their_weapons_reach_and_10_s_after_they_resume() -> void:
-	# Q134: the pods hold only while a raider has the bay, a pod or the freighter within its own weapons' reach (a raider's plasma
+	# The pods hold only while a raider has the bay, a pod or the freighter within its own weapons' reach (a raider's plasma
 	# gun 1.4 km), and resume 10 s after the last one is out of reach or dead; the grid going weapons free holds nothing.
 	if not await _start(&"saturn_4_transport", 4):
 		return
@@ -159,7 +159,7 @@ func test_raiders_hold_the_pods_only_within_their_weapons_reach_and_10_s_after_t
 	assert_true(host.is_loaded())
 
 
-# --- the cargo bay's line (Q138) ------------------------------------------------------------------------------------------
+# --- the cargo bay's line -------------------------------------------------------------------------------------------------
 
 
 # A traffic freighter sent to the cargo bay by the console (`args`: its hull and start), the one the traffic just made.

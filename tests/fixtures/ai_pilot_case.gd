@@ -19,7 +19,7 @@ func _profile(weights: Dictionary) -> AiProfile:
 	pr.tactics = load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics
 	pr.retreat_below = 0.25
 	pr.cruise_mps = 100.0
-	pr.slashing = false  # these tests read the standard gun run's states (the slashing pass has its own, M3-T18)
+	pr.slashing = false  # these tests read the standard gun run's states (the slashing pass has its own)
 	return pr
 
 
@@ -64,6 +64,6 @@ func _contact(id: int, contact_name: String, relation: Factions.Relation, at: Ve
 func _tick(pilot: AiPilot, p: Perception, seconds: float = DT) -> PilotCommand:
 	var cmd: PilotCommand = null
 	for i: int in maxi(1, roundi(seconds / DT)):
-		p.now_s += DT  # sim time runs: a new threat counts after the pilot's reaction time (M3-T13)
+		p.now_s += DT  # sim time runs: a new threat counts after the pilot's reaction time
 		cmd = pilot.think(p, DT)
 	return cmd

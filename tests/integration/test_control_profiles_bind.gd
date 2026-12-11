@@ -2,7 +2,7 @@ extends ControlProfilesCase
 ## Binding and unbinding on the profile in use (session-only until `controls save`), the setting that selects a profile, and
 ## start-up and restarts: a saved selection is applied before the first frame, a missing or invalid one falls back.
 
-# --- bind / unbind (AC13) -------------------------------------------------------------------------------------
+# --- bind / unbind --------------------------------------------------------------------------------------------
 
 
 func test_bind_is_session_only_until_controls_save() -> void:
@@ -128,7 +128,7 @@ func test_setting_the_setting_applies_the_profile() -> void:
 	assert_eq(node.active_name, "default", "revert re-applies the saved selection")
 
 
-# --- Start-up and restarts (AC13, AC20) -----------------------------------------------------------------------
+# --- Start-up and restarts ------------------------------------------------------------------------------------
 
 
 func test_the_saved_selection_is_applied_when_the_node_enters_the_tree() -> void:

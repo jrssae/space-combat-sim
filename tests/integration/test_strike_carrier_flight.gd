@@ -3,7 +3,7 @@ extends StrikeCarrierCase
 ## gate, backing away from an attacker, a hurt fighter called back, being destroyed and the console.
 
 
-# --- the maintainer's play-test of 2026-11-20 ----------------------------------------------------------------------------
+# --- what a play-test found ----------------------------------------------------------------------------------------------
 
 
 func _station() -> Station:

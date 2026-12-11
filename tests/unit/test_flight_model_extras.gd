@@ -1,8 +1,8 @@
 extends FlightModelCase
-## FlightModel beyond the §5.2 table: the extras M1-T08 lists, the pure-model simulations of the yaw and attitude shapes, and
+## FlightModel beyond the §5.2 table: its listed extras, the pure-model simulations of the yaw and attitude shapes, and
 ## the invariant that turning never pushes the ship.
 
-# --- Extras listed in M1-T08 ---------------------------------------------------------------------------------------
+# --- Extras the first plan listed ----------------------------------------------------------------------------------
 
 
 func test_pod_torque_has_no_pitch_or_roll_for_random_demands() -> void:
@@ -171,7 +171,7 @@ func test_rcs_levels_report_the_fraction_of_authority() -> void:
 	assert_false(out.braking)
 
 
-# --- Pure-model simulations of the AC5 shapes (Euler, yaw only; the Jolt versions are T10) -----------------------
+# --- Pure-model simulations of the yaw shapes (Euler, yaw only; Jolt flies them elsewhere) -----------------------
 
 
 func test_pod_steering_simulation_settles_and_stops() -> void:

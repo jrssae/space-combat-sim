@@ -13,7 +13,7 @@ func before_each() -> void:
 	source = FakeInputSource.new()
 
 
-# --- While a menu has the pad (M5-T02 review): only the pause edge is read -------------------------------------------
+# --- While a menu has the pad: only the pause edge is read -----------------------------------------------------------
 
 
 func test_a_menu_reads_only_the_pause_edge() -> void:
@@ -54,7 +54,7 @@ func test_a_menu_drains_the_mouse_and_the_wheel() -> void:
 	assert_false(cmd.combat.target_next, "nor does the wheel step a target")
 
 
-# --- The comms menu (D54, M5-T46): D-pad Right opens it, and the radial menu owns the pad until it closes -------------------
+# --- The comms menu: D-pad Right opens it, and the radial menu owns the pad until it closes ---------------------------------
 
 
 func test_dpad_right_opens_the_comms_menu_for_one_tick() -> void:
@@ -76,7 +76,7 @@ func test_ctrl_closes_the_comms_menu_again_but_not_the_press_that_opened_it_and_
 	assert_false(adapter.sample_radial(source, DT).comms_open, "an edge, not a level")
 	source.release(InputAdapter.COMMS_MENU)
 	adapter.sample_radial(source, DT)
-	source.hold(InputAdapter.COMMS_MENU)  # D-pad Right: the pad's comms button (M8-T24, maintainer 2026-11-19)
+	source.hold(InputAdapter.COMMS_MENU)  # D-pad Right: the pad's comms button
 	assert_false(adapter.sample_radial(source, DT).comms_open, "the D-pad does nothing in a radial menu")
 
 
@@ -92,7 +92,7 @@ func test_the_dpad_does_not_point_the_radial_menu() -> void:
 
 
 func test_the_numbered_keys_pick_entries_by_order_as_edges() -> void:
-	# M8-T24 (D90): the radial entry actions (keys 1-8) give the place in page order, 0 for key 1.
+	# The radial entry actions (keys 1-8) give the place in page order, 0 for key 1.
 	adapter.begin_radial(source)
 	assert_eq(adapter.sample_radial(source, DT).radial_entry, -1, "nothing pressed")
 	for i: int in InputAdapter.RADIAL_ENTRIES.size():
@@ -127,7 +127,7 @@ func test_a_dpad_press_held_through_the_comms_menu_fires_nothing_when_it_closes(
 	assert_false(after.flight.toggle_assist or after.combat.weapon_next, "D-pad Up and Down still held: nothing toggles")
 
 
-# --- A radial menu (M5-T25): only its stick, select, back and Start are read ------------------------------------------
+# --- A radial menu: only its stick, select, back and Start are read ---------------------------------------------------
 
 
 func test_a_radial_menu_reads_its_stick_as_a_direction() -> void:
@@ -247,7 +247,7 @@ func test_a_stick_barely_off_centre_when_the_menu_closes_is_not_held_over() -> v
 
 
 func test_the_right_stick_flies_the_moment_a_radial_menu_closes() -> void:
-	# The right stick is not the menu's (M7-T37): the menu does not read it, and nothing waits for it to centre.
+	# The right stick is not the menu's: the menu does not read it, and nothing waits for it to centre.
 	adapter.begin_radial(source)
 	source.hold(InputAdapter.YAW_RIGHT, 1.0)
 	var ui: UiCommand = adapter.sample_radial(source, DT)
@@ -267,7 +267,7 @@ func test_no_left_stick_flight_input_while_a_radial_menu_shows() -> void:
 
 
 func test_a_held_strafe_key_is_not_held_over_by_a_menu() -> void:
-	# Keyboard and mouse paths are unchanged (M7-T37): only the pad's stick waits for centre.
+	# Keyboard and mouse paths are unchanged: only the pad's stick waits for centre.
 	adapter.begin_radial(source)
 	source.hold(InputAdapter.STRAFE_RIGHT, 1.0, true)
 	adapter.sample_radial(source, DT)
@@ -275,7 +275,7 @@ func test_a_held_strafe_key_is_not_held_over_by_a_menu() -> void:
 	assert_almost_eq(adapter.sample(source, DT).flight.strafe.x, 1.0, 1e-6, "the Z/C key still strafes when the menu closes")
 
 
-# --- X's long press steps a capital's subsystems (M10-T18) --------------------------------------------------------------------
+# --- X's long press steps a capital's subsystems ------------------------------------------------------------------------------
 
 
 func _x_for(ticks: int) -> Dictionary:

@@ -2,7 +2,7 @@ extends StandinsCase
 ## The battle's stand-ins, the weapons: missiles, beams, interceptors against missiles and mines.
 
 
-# --- missiles, beams, interceptors against missiles, mines (M4-T12) ---------------------------------------------------
+# --- missiles, beams, interceptors against missiles, mines ------------------------------------------------------------
 
 
 func _missile(at: Vector3, faction: StringName = Factions.RAIDERS) -> Projectile:
@@ -232,7 +232,7 @@ func test_a_mine_checks_every_third_tick_and_is_laid_again_after_a_while() -> vo
 		_step()
 	assert_true(mines.is_alive(0), "laid again in its place, so the belt holds the mix")
 	assert_eq(mines.alive_count(), 30)
-	# M7-T59 fix: once the bench run is over a spent mine stays gone.
+	# Once the bench run is over a spent mine stays gone.
 	mines.relays = false
 	var second: TargetDrone = _drone(Vector3(0.0, 0.0, -1010.0))
 	for i: int in MineKinds.CHECK_TICKS:
@@ -245,7 +245,7 @@ func test_a_mine_checks_every_third_tick_and_is_laid_again_after_a_while() -> vo
 	assert_eq(mines.alive_count(), 29)
 
 
-# M7-T64: a bolt or a missile of any side that reaches a mine's body sets it off at the mines' next step, the shooter's own
+# A bolt or a missile of any side that reaches a mine's body sets it off at the mines' next step, the shooter's own
 # side's mine too; one that passes clear of the body flies on.
 func test_a_shot_sets_off_a_mine_whoever_fired_it() -> void:
 	var ea: StringName = Factions.EARTH_ALLIANCE
@@ -287,7 +287,7 @@ func test_a_shot_sets_off_a_mine_whoever_fired_it() -> void:
 	assert_false(mines.strike(0), "a spent mine cannot be struck")
 
 
-# M7-T64: a hull that touches a mine's body sets it off on any tick, whatever its side and the mine's, also when it flew
+# A hull that touches a mine's body sets it off on any tick, whatever its side and the mine's, also when it flew
 # through between two ticks; a friend inside the trigger but clear of the body sets nothing off.
 func test_a_touch_sets_off_a_mine_of_any_side() -> void:
 	var mines: MineField = standins.add_mines([{"offset": Vector3(0.0, 0.0, -1000.0), "faction": Factions.EARTH_ALLIANCE},
@@ -332,7 +332,7 @@ func test_off_the_anchor_a_touch_is_taken_against_the_drifting_mines() -> void:
 	assert_eq(mines.by_touch, 1)
 
 
-# M7-T64: a blast sets off every mine whose body it reaches in the same tick, and those mines' blasts carry it on.
+# A blast sets off every mine whose body it reaches in the same tick, and those mines' blasts carry it on.
 func test_a_blast_sets_off_the_mines_it_reaches() -> void:
 	var mines: MineField = standins.add_mines([{"offset": Vector3(0.0, 0.0, -1000.0), "faction": Factions.RAIDERS},
 			{"offset": Vector3(80.0, 0.0, -1000.0), "faction": Factions.EARTH_ALLIANCE},
@@ -367,7 +367,7 @@ func test_a_rebase_shifts_the_mines() -> void:
 
 
 func test_capitals_and_mines_attach_the_core() -> void:
-	# M4-T42 (T37's review M1): stand-ins in a world whose core is gone attach it again, so their weapons never sit idle.
+	# Stand-ins in a world whose core is gone attach it again, so their weapons never sit idle.
 	sim.free()
 	assert_null(SimCore.for_tree(get_tree()), "no core in this tree")
 	_capital(Vector3.ZERO)

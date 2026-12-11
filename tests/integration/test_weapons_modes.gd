@@ -3,7 +3,7 @@ extends WeaponsCase
 ## count, what a bolt carries and the console.
 
 
-# --- fire modes (AC7) -----------------------------------------------------------------------------------------
+# --- fire modes -----------------------------------------------------------------------------------------------
 
 
 func test_alternating_fires_four_hertz_from_alternating_muzzles() -> void:
@@ -200,7 +200,7 @@ func test_setup_again_replaces_the_flashes() -> void:
 		assert_eq(flashes, 1, "one live flash under %s" % muzzle.name)
 
 
-# --- weapon spec and muzzle count (M2-T02) --------------------------------------------------------------------
+# --- weapon spec and muzzle count -----------------------------------------------------------------------------
 
 
 func _four_muzzle_cannon(weapon: WeaponSpec) -> PulseCannon:
@@ -296,7 +296,7 @@ func test_an_unregistered_cannon_leaves_the_console_alone() -> void:
 	assert_true(DebugConsole.registry.has_provider(&"weapons"), "the registered cannon's provider is untouched")
 
 
-# --- what a bolt carries for hit detection (M2-T03) -----------------------------------------------------------
+# --- what a bolt carries for hit detection --------------------------------------------------------------------
 
 
 func test_a_bolt_knows_its_shooter_faction_damage_and_radius() -> void:
@@ -337,7 +337,7 @@ func test_spend_retires_a_bolt_once() -> void:
 func test_console_provider_is_registered_with_a_writable_mode() -> void:
 	var provider: ConsoleStateProvider = DebugConsole.registry.get_provider(&"weapons")
 	assert_not_null(provider, "weapons provider")
-	assert_eq(Array(provider.keys()), [&"mode", &"cooldown_s", &"charge"])  # `charge`: M2-T14, see test_weapon_charge.gd
+	assert_eq(Array(provider.keys()), [&"mode", &"cooldown_s", &"charge"])  # `charge`: see test_weapon_charge.gd
 	assert_true(provider.is_writable(&"mode"))
 	assert_false(provider.is_writable(&"cooldown_s"))
 

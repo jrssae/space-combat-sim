@@ -75,7 +75,7 @@ func test_events_come_on_sim_time() -> void:
 
 
 func test_events_keep_their_pace_another_kind_standing_in_when_one_cannot_start() -> void:
-	# M7-T56 (m5-056): each event its gap after the last start (half to one and a half intervals), never held behind a spent pool.
+	# Each event its gap after the last start (half to one and a half intervals), never held behind a spent pool.
 	var stood_in: int = await _pace(PACE)
 	assert_gt(stood_in, 0, "a patrol the two allies could not fly gave way to another kind")
 
@@ -87,7 +87,7 @@ func test_free_flight_keeps_the_pace_with_the_station_run() -> void:
 
 
 func test_the_schedule_does_not_stall_at_the_cap_with_patrols_and_civilians_about() -> void:
-	# Maintainer, 2026-11-21: seed 5 with the shipped pools filled the cap with two patrols, a raid's fighters and the station
+	# Seed 5 with the shipped pools once filled the cap with two patrols, a raid's fighters and the station
 	# run's civilians, and the next raid waited for minutes. Civilians on the run no longer count, and a held event starts with
 	# what fits (three at least), so no event waits long once it is due.
 	DebugConsole.flags.invulnerable = true
@@ -112,7 +112,7 @@ func test_the_schedule_does_not_stall_at_the_cap_with_patrols_and_civilians_abou
 
 
 func test_a_patrol_demoted_mid_route_finishes_it_in_the_tier_and_is_released() -> void:
-	# The maintainer's play-test (2026-11-21): seed 5's patrols passed the player, left the tier's radius and were never
+	# In a play-test seed 5's patrols passed the player, left the tier's radius and were never
 	# released: a tier row's route mirror never moved, so its end (26 to 30 km out, inside the 40 km release) was never seen.
 	DebugConsole.flags.invulnerable = true
 	Settings.set_value(&"encounter_interval_s", 20.0)
@@ -178,7 +178,7 @@ func _pace(pools_path: String) -> int:
 	return stood_in[0]
 
 
-# --- the fight (Q9) ---------------------------------------------------------------------------------------------
+# --- the fight --------------------------------------------------------------------------------------------------
 
 
 func test_raiders_sent_at_a_civilian_attack_it_and_a_patrol_engages_them() -> void:
@@ -240,7 +240,7 @@ func test_raiders_sent_at_a_civilian_attack_it_and_a_patrol_engages_them() -> vo
 	assert_true(bool(seen["ally_on_raider"]), "the patrol engages the raiders")
 
 
-# --- cost (AC16) ------------------------------------------------------------------------------------------------
+# --- cost -------------------------------------------------------------------------------------------------------
 
 
 func test_the_release_check_looks_only_at_the_directors_own_ships() -> void:
@@ -315,7 +315,7 @@ func _load_ms(encounters_on: bool) -> int:
 	return ms
 
 
-# --- M8-T28: the three switches ------------------------------------------------------------------------------------
+# --- the three switches --------------------------------------------------------------------------------------------
 
 
 func _switch(civilian: bool, allied: bool, enemy: bool) -> void:

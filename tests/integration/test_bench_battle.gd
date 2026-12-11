@@ -51,7 +51,7 @@ func test_a_short_battle_writes_every_entity_count_and_puts_the_factions_back() 
 		assert_true(c.faction == Factions.EARTH_ALLIANCE or c.faction == Factions.RAIDERS, "%s flies for a game faction again" % c.display_name)
 	assert_eq(main.world.anchor_text(), anchor_before, "the frame's anchor is back (%s)" % anchor_before)
 	assert_eq(main.world.environment_accel(Vector3(0.0, 0.0, -5000.0)), Vector3.ZERO, "and nothing pulls on the station's rail")
-	# M7-T50: the battle flies on after its window, so nothing the player was looking at vanishes when the run ends.
+	# The battle flies on after its window, so nothing the player was looking at vanishes when the run ends.
 	var standins: StandinDirector = main.bench.standins
 	assert_eq(standins.capitals().size(), int(mix["capitals"]), "the capitals stay in play")
 	for cap: CapitalStandin in standins.capitals():
@@ -77,7 +77,7 @@ func test_a_short_battle_writes_every_entity_count_and_puts_the_factions_back() 
 	assert_false(standins.launcher.is_valid(), "but the carriers no longer swap the run's fighters")
 	await _ticks(30)
 	assert_eq(standins.weapons_path(), &"native", "the weapons step on the native rows over the game's sides")
-	# M7-T59: the fighters are mortal too, near or far, so far deaths can be watched.
+	# The fighters are mortal too, near or far, so far deaths can be watched.
 	var fighters: Array[Combatant] = main.ships.alive()
 	assert_gt(fighters.size(), 1, "fighters are still flying")
 	for c: Combatant in fighters:
@@ -95,8 +95,8 @@ func test_a_short_battle_writes_every_entity_count_and_puts_the_factions_back() 
 		assert_false(c.damageable.hull.destroyed, "the new run starts %s whole" % c.display_name)
 
 
-# M7-T64: after the run a mine of the player's own side and an enemy's each go off when the player's side shoots it and when the
-# player flies into it; a mine of its own side 30 m off, inside the trigger but not touched, stays. M7-T65: each takes its whole
+# After the run a mine of the player's own side and an enemy's each go off when the player's side shoots it and when the
+# player flies into it; a mine of its own side 30 m off, inside the trigger but not touched, stays. Each takes its whole
 # group with it as a chain, and nothing beyond. Read on the console.
 func _assert_mines_go_off_after_the_run(mines: MineField) -> void:
 	if mines == null:
@@ -197,7 +197,7 @@ func _alive_in(mines: MineField, group: PackedInt32Array) -> int:
 	return alive
 
 
-# M7-T65: in a short battle of 300 the mines lie where the fighters fight, so AI fighters set some off (a hull's trigger or touch
+# In a short battle of 300 the mines lie where the fighters fight, so AI fighters set some off (a hull's trigger or touch
 # with a fighter beside the mine) and a set-off group goes off as a chain. A slow test.
 func test_ai_fighters_set_off_mines_in_a_battle_of_300() -> void:
 	if not SlowTests.enabled():
@@ -230,7 +230,7 @@ func test_ai_fighters_set_off_mines_in_a_battle_of_300() -> void:
 
 
 # The player held still `offset` from `node` for `ticks` physics ticks: the place is read again each tick, since a rebase moves the
-# node (M10-T15: the lone groups the checks fly to are far now, so the way back crosses one).
+# node (the lone groups the checks fly to are far, so the way back crosses one).
 func _hold_player_beside(node: Node3D, offset: Vector3, ticks: int) -> void:
 	for t: int in ticks:
 		main.ship.global_position = node.global_position + offset
@@ -243,12 +243,12 @@ func _hold_player_beside(node: Node3D, offset: Vector3, ticks: int) -> void:
 func _hold_player_at(at: Vector3, ticks: int) -> void:
 	for t: int in ticks:
 		main.ship.global_position = at
-		main.ship.linear_velocity = main.world.rest_velocity()  # at rest in the frame: a blast's push may have boosted it (M10-T15)
+		main.ship.linear_velocity = main.world.rest_velocity()  # at rest in the frame: a blast's push may have boosted it
 		main.ship.angular_velocity = Vector3.ZERO
 		await _ticks(1)
 
 
-# M7-T59 fix: after the run a fighter killed by a hit (near) or by the console (in the tier) explodes, leaves play and its row,
+# After the run a fighter killed by a hit (near) or by the console (in the tier) explodes, leaves play and its row,
 # and nothing takes its place.
 func _assert_killed_fighters_leave_play(fighters: Array[Combatant]) -> void:
 	var tier: TierDirector = TierDirector.current()
@@ -286,7 +286,7 @@ func _assert_killed_fighters_leave_play(fighters: Array[Combatant]) -> void:
 	assert_lte(main.ships.alive().size(), alive_after, "and no fighter came to replace them")
 
 
-# M7-T59 fix: the same for capitals, one shot down and one killed on the console.
+# The same for capitals, one shot down and one killed on the console.
 func _assert_killed_capitals_leave_play(standins: StandinDirector) -> void:
 	var living: Array[CapitalStandin] = []
 	for cap: CapitalStandin in standins.capitals():

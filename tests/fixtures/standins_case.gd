@@ -28,7 +28,7 @@ func before_each() -> void:
 	standins.projectiles = projectiles
 	world.add_child(standins)
 	standins.set_physics_process(false)  # stepped by hand
-	sim = SimCore.for_tree(get_tree())  # the world's own core (M4-T42): the weapons step on its rows
+	sim = SimCore.for_tree(get_tree())  # the world's own core: the weapons step on its rows
 	now_s = SimClock.now() + 100.0  # ahead of the clock projectiles expire by, however long the suite has run
 
 
@@ -63,7 +63,7 @@ func _bolts(faction: StringName = &"") -> Array[Projectile]:
 func _step() -> int:
 	var before: int = _bolts().size()
 	sim.sync_now()  # the rows as the bodies stand now: the test moves them by hand between steps
-	MineField.step_all(now_s, DT)  # the core's own step does it in play (`SimCore.step_now`, M10-T15)
+	MineField.step_all(now_s, DT)  # the core's own step does it in play (`SimCore.step_now`)
 	standins.step(DT, now_s)
 	standins.pull_native_state()  # the turrets' nodes show the rows' state, as the tests read it
 	now_s += DT

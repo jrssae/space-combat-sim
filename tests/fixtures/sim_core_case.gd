@@ -21,7 +21,7 @@ func before_each() -> void:
 	for key: StringName in SETTINGS:
 		_saved[key] = Settings.get_value(key)
 	Settings.set_value(&"fuel_unlimited", true)
-	Settings.set_value(&"friendly_fire", false)  # the parity recordings were made with it off (M7-T47 made it the default)
+	Settings.set_value(&"friendly_fire", false)  # the parity recordings were made with it off; on is the default now
 	Factions.reset()
 	ContactScan.invalidate()
 	ContactScan.clear_statics()

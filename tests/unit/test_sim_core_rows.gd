@@ -145,7 +145,7 @@ func test_a_ship_parked_after_the_resync_and_back_the_next_tick_gets_a_new_handl
 
 
 func test_a_ship_back_from_the_pool_after_a_broadcast_scan_keeps_its_own_body() -> void:
-	# M4-T44 (F3): the broadcast scan builds rows of its own and must leave the core's rid column alone, or a ship that
+	# The broadcast scan builds rows of its own and must leave the core's rid column alone, or a ship that
 	# comes back from the pool mid-tick reads its ram contacts from a broadcaster's body.
 	var ship: RigidBody3D = _body(Vector3(100.0, 0.0, -50.0), Factions.EARTH_ALLIANCE, "KILO 1")
 	var buoy: RigidBody3D = _body(Vector3(-300.0, 20.0, 400.0), Factions.NEUTRAL, "BUOY")
@@ -165,7 +165,7 @@ func test_a_ship_back_from_the_pool_after_a_broadcast_scan_keeps_its_own_body() 
 			"and the broadcaster's row its own")
 
 
-# Code review 2026-11-12: the civilian set kept every ship id ever marked; a new core drops the ones freed since.
+# The civilian set once kept every ship id ever marked; a new core drops the ones freed since.
 func test_a_new_core_forgets_civilians_freed_with_an_earlier_scene() -> void:
 	var gone := Node3D.new()
 	var gone_id: int = gone.get_instance_id()

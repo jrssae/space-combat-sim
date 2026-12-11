@@ -3,11 +3,11 @@ extends BenchCase
 ## a carrier's point and a capital caught in its own funnel.
 
 
-# --- arrivals through jump points (M6-T20) ------------------------------------------------------------------------
+# --- arrivals through jump points ---------------------------------------------------------------------------------
 
 
 func test_a_battle_comes_in_through_jump_points_in_waves() -> void:
-	# M6-T23: only the capitals open points; each fighter group comes through its side's capital point or the battle's gate.
+	# Only the capitals open points; each fighter group comes through its side's capital point or the battle's gate.
 	main.bench.wave_points = 12  # a small battle in several waves
 	var mix: Dictionary = BenchLayout.mix(BenchLayout.BATTLE, 50)
 	assert_true(_exec("bench battle 50 1 warmup=0 seed=1 label=arrivals_test").ok)
@@ -61,7 +61,7 @@ func test_a_battle_comes_in_through_jump_points_in_waves() -> void:
 	assert_null(main.bench.gate, "the battle's gate goes with the run")
 	var s: Dictionary = _summary_of("arrivals_test")
 	var came: Dictionary = s.get("arrivals", {})
-	# M7-T59 (m6-096): over the whole run only the capitals opened points, and every fighter came by a capital's point or the gate.
+	# Over the whole run only the capitals opened points, and every fighter came by a capital's point or the gate.
 	assert_eq(int(came.get("capital_points", -1)), int(mix["capitals"]), "one point per capital")
 	assert_eq(pool.opened, int(mix["capitals"]), "the pool opened no point for a fighter")
 	assert_eq(pool.refused, 0, "and refused none")
@@ -94,7 +94,7 @@ func test_a_placed_battle_has_every_ship_from_the_start() -> void:
 	assert_false(BenchRunner.parse_options(PackedStringArray(["arrive=teleport"]))["ok"], "jump or placed only")
 
 
-# M10-T68: `hull=<type>` makes every capital a real capital ship of that type, placed; with `capitals=1` the run is all that class.
+# `hull=<type>` makes every capital a real capital ship of that type, placed; with `capitals=1` the run is all that class.
 func test_a_hull_run_places_real_capitals_of_that_type() -> void:
 	var read: Dictionary = BenchRunner.parse_options(PackedStringArray(["capitals=1", "hull=ea_omega"]))
 	assert_true(read["ok"])
@@ -130,7 +130,7 @@ func _inside_a_point(at: Vector3) -> bool:
 	return false
 
 
-# M7-T59 (m6-094, m6-095): the console recipes the checklist gives.
+# The console recipes the play-test checklist gives.
 func test_a_carriers_point_collapses_when_its_opener_is_destroyed() -> void:
 	main.ships.prepare(ShipPool.DEFAULT_TYPE, 4)
 	await _ticks(30)
@@ -144,7 +144,7 @@ func test_a_carriers_point_collapses_when_its_opener_is_destroyed() -> void:
 	assert_eq(String(_read("vortex.last_collapse")), "opener_destroyed")
 
 
-# M7-T75 (m6-094): free flight with encounters off builds no raiders, so the tool grows the pool and registers them for death.
+# Free flight with encounters off builds no raiders, so the tool grows the pool and registers them for death.
 func test_transit_carrier_grows_the_raider_pool_in_free_flight() -> void:
 	assert_true(_exec("encounters off").ok)
 	assert_eq(main.ships.pool_size(ShipPool.DEFAULT_TYPE), 0, "no raiders built")
@@ -152,7 +152,7 @@ func test_transit_carrier_grows_the_raider_pool_in_free_flight() -> void:
 	var result: ConsoleResult = _exec("transit carrier point fighter follow")
 	assert_true(result.ok, "the recipe's carrier: %s" % result.text())
 	assert_gte(main.ships.pool_size(ShipPool.DEFAULT_TYPE), 2, "the pool grew")
-	# The raiders' carrier is the strike carrier (M12-T19, merged by M8-T07): it holds its arrival point for about a second,
+	# The raiders' carrier is the strike carrier: it holds its arrival point for about a second,
 	# then stands off instead of jumping straight back, so its point is collapsed while held and nobody is in its funnel.
 	await _ticks(30)
 	var alive: Array[Combatant] = main.ships.alive()
@@ -162,7 +162,7 @@ func test_transit_carrier_grows_the_raider_pool_in_free_flight() -> void:
 	assert_true(victim.damageable.kill(), "a pooled raider the tool built can be killed")
 	await _ticks(10)
 	assert_lt(main.ships.alive().size(), before, "killing one removes it")
-	# The collapse destroys the carrier, whose reactor's blast (M10-T09) takes the fighters standing by it: checked after them.
+	# The collapse destroys the carrier, whose reactor's blast takes the fighters standing by it: checked after them.
 	assert_true(_exec("vortex collapse").ok)
 	await _ticks(30)
 	assert_eq(int(_read("vortex.collapses")), 1)

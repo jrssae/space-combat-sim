@@ -3,7 +3,7 @@ extends CivilianEscortCase
 ## the civilian fleeing and resuming, a skipped wave, the pools and the buoys.
 
 
-# --- the maintainer's play-test of 2026-11-19 (M8-T08) ------------------------------------------------------------------
+# --- what a play-test found ---------------------------------------------------------------------------------------------
 
 
 func test_nav_beta_is_listed_with_the_escort_objective() -> void:
@@ -22,7 +22,7 @@ func test_nav_beta_is_listed_with_the_escort_objective() -> void:
 
 func test_a_civilian_taken_from_its_routes_end_flies_back_and_stops_there() -> void:
 	# It arrived, a raid chased it off, and it idled where the chase ended, kilometres short, for the rest of the carrier_run. Its
-	# route ends just past the 75 % mark until the last wave comes (M8-T26), so that is where it holds here.
+	# route ends just past the 75 % mark until the last wave comes, so that is where it holds here.
 	DebugConsole.flags.invulnerable = true
 	await _fly()
 	var civilian: Combatant = _civilian()
@@ -75,7 +75,7 @@ func _park_the_wave(carrier_run: CarrierRun, keep: String) -> Combatant:
 
 
 func test_the_civilian_waits_in_the_third_field_until_the_last_wave_comes() -> void:
-	# M8-T26 (the play-test of 2026-11-21): it was at NAV BETA before the second wave was beaten. Its route now ends at the
+	# A play-test found it at NAV BETA before the second wave was beaten. Its route now ends at the
 	# 75 % mark; the last leg is flown only once the third wave has jumped in, however slow the player or fast the civilian.
 	DebugConsole.flags.invulnerable = true
 	await _fly()
@@ -174,7 +174,7 @@ func test_destroying_a_carrier_is_the_optional_objective() -> void:
 	var carrier_run: CarrierRun = _carriers().runs()[0]
 	await _run_on(60.0, func() -> bool: return carrier_run.state == CarrierRun.State.STANDOFF)
 	assert_eq(api().objective_state(&"carrier"), ObjectiveBook.ACTIVE)
-	# Its death blast (M10-T09: a modest one, scaled to the strike carrier) takes the raiders near it; those out of its reach
+	# Its death blast (a modest one, scaled to the strike carrier) takes the raiders near it; those out of its reach
 	# fight on, and the blast is small enough that some always are.
 	var blast: BlastSpec = BlastTable.capital_death(&"", carrier_run.carrier.ship_class, carrier_run.carrier.faction, "reactor")
 	# A raider is only 60 points: a launched wave still hovering within 100 m of its carrier dies with it, so the carrier
@@ -296,7 +296,7 @@ func test_losing_the_player_fails_it_with_alpha_twos_last_line() -> void:
 	assert_false(bool(Game.flow.last_result["success"]))
 
 
-# --- flee and resume (Q39) -----------------------------------------------------------------------------------------------
+# --- flee and resume -----------------------------------------------------------------------------------------------------
 
 
 func test_the_civilian_flees_when_attacked_and_resumes_its_route() -> void:

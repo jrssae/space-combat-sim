@@ -6,7 +6,7 @@ extends GutTest
 const DT: float = 1.0 / 60.0
 const SPIN: float = 0.148
 const PIVOT := Vector3(0.0, 0.0, -1000.0)
-## The generator's blocked sector over the arms (T05) and the top arm's angle.
+## The generator's blocked sector over the arms and the top arm's angle.
 const BLOCKED := [57.0, 123.5]
 const ARM_DEG: float = 90.0
 ## First-wave timings with the profile below: the turn from 2 s to 4 s, the ejection from 4 s, the release at 4.75 s; 23 m of rail.

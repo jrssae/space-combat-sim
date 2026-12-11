@@ -7,7 +7,7 @@ const SCENARIO_ID: StringName = &"civilian_escort"
 const MISSION_PATH: String = "res://data/scenarios/civilian_escort.json"
 const FrontEndScene: PackedScene = preload("res://src/frontend/front_end.tscn")
 const MissionScriptClass: GDScript = preload("res://data/missions/civilian_escort.gd")
-## Six, eight and ten raiders (the maintainer, 2026-11-18).
+## Six, eight and ten raiders.
 const WAVE_ONE: Array[String] = ["RAIDER 1", "RAIDER 2", "RAIDER 3", "RAIDER 4", "RAIDER 5", "RAIDER 6"]
 const WAVE_TWO: Array[String] = ["RAIDER 7", "RAIDER 8", "RAIDER 9", "RAIDER 10", "RAIDER 11", "RAIDER 12", "RAIDER 13",
 		"RAIDER 14"]
@@ -61,7 +61,7 @@ func _at(c: Combatant) -> UniversePos:
 	return main.world.to_universe(c.ship.global_position)
 
 
-# --- the waves' carriers (M8-T08) ----------------------------------------------------------------------------------------
+# --- the waves' carriers -------------------------------------------------------------------------------------------------
 
 
 func _carriers() -> CarrierJumps:
