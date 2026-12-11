@@ -212,6 +212,15 @@ class InheritanceTest(unittest.TestCase):
     def test_a_base_class_reading_the_recordings_puts_its_tests_in_the_native_set(self) -> None:
         self.assertIn("tests/unit/test_contact_field.gd", TestsForTest.lines_of("native/src/tier.rs"))
 
+    def test_a_python_test_imports_what_its_helper_module_imports(self) -> None:
+        self.assertIn("tools/procgen/tests/test_starfury_hardpoints.py", TestsForTest.lines_of("tools/procgen/core/manifest.py"))
+
+    def test_a_module_reached_through_a_re_export_finds_the_tests_of_its_users(self) -> None:
+        found = TestsForTest.lines_of("tools/procgen/parts/wedge_fuselage.py")
+        self.assertIn("tools/procgen/tests/test_parts.py", found)
+        self.assertIn("tools/procgen/tests/test_starfury_aurora.py (indirect)", found)
+        self.assertIn("tools/procgen/tests/test_starfury_hardpoints.py (indirect)", found)
+
 
 if __name__ == "__main__":
     unittest.main()

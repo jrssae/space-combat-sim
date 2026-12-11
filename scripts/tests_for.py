@@ -18,7 +18,9 @@ Mapping:
                of the GDScript wrapper named for those classes, the tests named for the stem of a `#[godot_api(secondary)]` module
                (blast_rows -> test_blast*), the kernel guard and the tests that read the parity recordings; else the tests of the
                modules that use it; `cargo test` covers the in-file tests
-    Python     unittest modules that import the module (or are called test_<stem>.py); else the same walk up its importers
+    Python     unittest modules that import the module (or are called test_<stem>.py), counting what a test's helper modules import
+               as its own; a file taking the module's names through a re-export (hull.py's wedge names) uses it, and that
+               file's tests count too; else the same walk up its importers
     a test     maps to itself
 Unknown files are noted on stderr and contribute nothing; a known file with no test gets a warning naming the run to try.
 """
@@ -94,6 +96,24 @@ def py_module_name(path: Path) -> str:
     return ".".join(parts)
 
 
+def from_module(node: ast.ImportFrom, package: list[str]) -> str:
+    """The dotted module a `from ... import` names, relative imports resolved against the file's package."""
+    if not node.level:
+        return node.module or ""
+    base = package[: len(package) - (node.level - 1)]
+    return ".".join(base + (node.module.split(".") if node.module else []))
+
+
+def names_taken(tree: ast.Module, module: str, is_package: bool, top_only: bool) -> dict[str, set[str]]:
+    """Per module, the names a file takes from it with `from module import name` (top_only: module-level imports only)."""
+    package = module.split(".") if is_package else module.split(".")[:-1]
+    taken: dict[str, set[str]] = defaultdict(set)
+    for node in (tree.body if top_only else ast.walk(tree)):
+        if isinstance(node, ast.ImportFrom) and (mod := from_module(node, package)):
+            taken[mod] |= {a.asname or a.name for a in node.names}
+    return taken
+
+
 def imports_of(tree: ast.Module, module: str, is_package: bool) -> set[str]:
     """Every dotted module a file imports (absolute, relative, `from pkg import sub` as pkg.sub, importlib by literal string)."""
     names: set[str] = set()
@@ -102,11 +122,7 @@ def imports_of(tree: ast.Module, module: str, is_package: bool) -> set[str]:
         if isinstance(node, ast.Import):
             names.update(a.name for a in node.names)
         elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                base = package[: len(package) - (node.level - 1)]
-                mod = ".".join(base + (node.module.split(".") if node.module else []))
-            else:
-                mod = node.module or ""
+            mod = from_module(node, package)
             if mod:
                 names.add(mod)
                 names.update(mod + "." + a.name for a in node.names)
@@ -172,6 +188,29 @@ class Index:
             for name in imports_of(tree, py_module_name(ROOT / k), Path(k).name == "__init__.py"):
                 if name in modules and modules[name] != k:
                     self.py_users[modules[name]].add(k)
+        # A name a module re-exports (hull.py keeps the wedge fuselage's names) reaches its users from where it is defined, so a
+        # file taking it through the re-exporting module uses the defining module too.
+        self.py_through: dict[str, set[str]] = defaultdict(set)
+        trees = {k: tree for k, tree in self.py_tree.items() if tree is not None}
+        taken = {k: names_taken(tree, py_module_name(ROOT / k), Path(k).name == "__init__.py", False) for k, tree in trees.items()}
+        attrs = {k: {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)} for k, tree in trees.items()}
+        for k, tree in trees.items():
+            exported = {modules[m]: names for m, names in
+                        names_taken(tree, py_module_name(ROOT / k), Path(k).name == "__init__.py", True).items()
+                        if m in modules and modules[m] != k}
+            for user in self.py_users.get(k, ()):
+                used = taken[user].get(py_module_name(ROOT / k), set()) | attrs[user]
+                for defining, names in exported.items():
+                    if names & used and defining != user:
+                        self.py_through[defining].add(user)
+        # A test imports what its fixtures import: a helper module beside the tests is part of every test that uses it.
+        fixtures = {k for k in self.py_tree if any(k.startswith(d + "/") for d in PY_TEST_DIRS) and k not in self.py_tests
+                    and Path(k).name != "__init__.py"}
+        for fixture in fixtures:
+            reach = walk_all(fixture, lambda f: self.py_users.get(f, set()) if f in fixtures or f == fixture else set())
+            for users in self.py_users.values():
+                if fixture in users:
+                    users |= reach & self.py_tests
 
     def gd_chain(self, path: str) -> list[str]:
         """The file and every script it extends, nearest first."""
@@ -187,6 +226,16 @@ class Index:
             users |= self.users_of_class.get(name, set())
         users.discard(path)
         return users
+
+
+def walk_all(start: str, users) -> set[str]:
+    """Every file that reaches start through users, however many levels up."""
+    seen, frontier = set(), {start}
+    while frontier:
+        level = set().union(*(users(f) for f in frontier)) - seen - {start}
+        seen |= level
+        frontier = level
+    return seen
 
 
 def walk_up(start: str | set[str], users, tests: set[str]) -> set[str]:
@@ -292,9 +341,13 @@ def tests_for_py(path: Path, idx: Index) -> Found:
         quoted = re.compile(r"[\"']" + re.escape(stem) + r"\.py[\"']|scripts/" + re.escape(stem) + r"\.py")
         direct |= {k for k in idx.py_tests if quoted.search(idx.py_text[k])}
         direct |= {k for k in idx.py_tests if idx.py_tree[k] and stem in imports_of(idx.py_tree[k], py_module_name(ROOT / k), False)}
-    if direct:
-        return direct, set()
-    return set(), walk_up(r, lambda f: idx.py_users.get(f, set()), idx.py_tests)
+    indirect = set() if direct else walk_up(r, lambda f: idx.py_users.get(f, set()), idx.py_tests)
+    # The files that take the module's names through a re-export are its real users: they and their tests cover it too.
+    through = idx.py_through.get(r, set())
+    direct |= through & idx.py_tests
+    for user in through - idx.py_tests:
+        indirect |= idx.py_users.get(user, set()) & idx.py_tests
+    return direct, indirect - direct
 
 
 def tests_for_one(name: str, idx: Index) -> tuple[Found, bool]:
