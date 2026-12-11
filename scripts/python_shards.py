@@ -38,7 +38,7 @@ WEIGHTS: dict[str, float] = {
     "test_station_sections": 282,
     "test_babylon5_station": 279,
     "test_ea_hyperion": 265,
-    "test_starfury_aurora": 169,  # M9-T32 S3: one default build for both classes (253 to 166 s)
+    "test_starfury_aurora": 170,  # the default build and a second one for the seed tests
     "test_ea_omega_looks": 256,
     "test_ea_shuttles": 187,  # M9-T32 R12: no seed-7 build (local 104 to 82 s)
     "test_textured_hulls": 235,
@@ -54,6 +54,7 @@ WEIGHTS: dict[str, float] = {
     "test_seams": 83,
     "test_centauri_brezebel_recipe": 68,
     "test_centauri_minbari_craft": 67,
+    "test_starfury_hardpoints": 57,  # its own default build when no other Starfury module shares the shard
     "test_ea_work_ships": 29,  # M9-T32 R12 (62 to 30 s)
     "test_capital_test_cruiser": 45,
     "test_skylark_recipe": 44,

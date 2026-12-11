@@ -10,4 +10,3 @@ docs/research/scaling-to-500-ships.md 14236 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12525 tokens
 scripts/station_sheet_node.gd 606 lines
-tools/procgen/tests/test_starfury_aurora.py 982 lines
