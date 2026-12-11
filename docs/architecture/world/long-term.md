@@ -54,7 +54,7 @@ Verified for Godot 4.7.2 (details in `docs/research-notes.md`):
     reference point, the respawn point) or are rebuilt from the live nodes each tick (contacts, perceptions, targets,
     hit sweeps, slots). The two things a rebase cannot reach by itself listen to `World.rebased`: the cockpit pivot's
     interpolation (`Main`; it follows the ship through a `RemoteTransform3D`) and the points of open ram contact windows
-    (`RamTracker.shift`). Parked pool ships and debris are shifted
+    (`ScsRamTracker.shift`). Parked pool ships and debris are shifted
     with the rest (harmless: they are placed again from a `UniversePos` when taken out). Particles stay in their node's
     frame (`local_coords`), never in global space, or a rebase would leave them behind (the explosion's sparks; since M3-T23 the `FxPool`'s emitters, which are `top_level` and `world_shiftable`).
   - Physics interpolation: **the world stalls together for the rebase tick.** A rebase inside a tick leaves interpolation

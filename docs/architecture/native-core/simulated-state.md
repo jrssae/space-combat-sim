@@ -72,7 +72,7 @@ src/combat/hit_resolver.gd, src/combat/ram_resolver.gd, src/targeting/targeting_
   collider, point (shifted by what the World was rebased by since Jolt's step) and normal; with them the velocity column and
   the acceleration the flight step wrote into the core for every ship it flew this tick (`force / mass` in 32 bits, as
   `Ship.applied_force() / ship.mass`), flagged where it did not (a ship on its own model, which GDScript asks as before). The
-  resolver builds the tracker's columns from that (`RamTracker.contacts_columns`, T34), so the rams are bit for bit the
+  resolver builds the tracker's columns from that (`ScsRamTracker.feed`, T34), so the rams are bit for bit the
   columns path's. `contact_monitor` is off on every ship (`ship_contact_monitor` until M4-T37): nothing connects
   `body_entered`, and the direct state's contact list, which this read takes, needs only `max_contacts_reported` (T14's melee
   counts the same 1 394 Jolt contacts on Godot 4.8, 2 959 before).

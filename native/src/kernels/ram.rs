@@ -6,7 +6,7 @@ use godot::builtin::Vector3;
 use crate::rows::{FLAG_RIGID, Rows};
 use crate::v3::{add, max_cw as max, min_cw as min, scale, sub};
 
-// `RamResolver.MARGIN_M` : room round every box, metres.
+// `RamResolver.MARGIN_M`: room round every box, metres.
 pub const MARGIN_M: f64 = 1.0;
 
 /// The scratch the pass reuses between ticks.

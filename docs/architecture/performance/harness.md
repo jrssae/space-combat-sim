@@ -107,17 +107,17 @@ scripts/bench_quick.sh      the quick check: ramps furball and spread until 30 F
 ### §17.3 Cycle 2: the ram resolver's broad phase (T03)
 
 - **Before**, `RamResolver`'s swept pass looked at every pair of active hulls every tick: a velocity difference, the tunnelling
-  test and either the shape sweep or `RamTracker.keep_touching`, about 1.5 us a pair, so O(N^2) and 7.8 of the 9.5 ms of rams at
+  test and either the shape sweep or `ScsRamTracker.keep_touching`, about 1.5 us a pair, so O(N^2) and 7.8 of the 9.5 ms of rams at
   100 ships in every layout, though nearly every pair was hundreds of metres apart.
-- **Now** `RamBroadPhase` (native as `ScsRamPhase` since M4-T15; the GDScript reference removed in M9.6-T04)
+- **Now** the broad phase (native as `ScsRamPhase` since M4-T15; its GDScript reference `RamBroadPhase` removed in M9.6-T04)
   boxes each hull's bounding sphere along its path through the tick, grown by a metre, and sorts
   and sweeps the boxes along x. Only overlapping pairs, and the pairs Jolt reported touching in its last step, reach the old
   per-pair code, in the old pass's order (a ram earlier in the pass can destroy a hull a later pair holds).
 - **Why nothing changes**: a pair whose boxes do not overlap cannot meet the resolver's first exact test (the two bounding spheres
   meeting over the tick), so its shape sweep would have found nothing; and `keep_touching` only acts on a pair Jolt holds in
-  contact, which is always looked at. So `RamTracker` sees the same calls that matter, and a skipped pair stops touching exactly
-  when it did before. the Rust tests of `kernels::ram::pairs` (`native/src/kernels/tests.rs`) check every candidate against the sphere test on seeded crowds near the origin and
-  45 km out; `test_ram_scale` counts the pairs looked at per tick and pins the rams that must still land.
+  contact, which is always looked at. So `ScsRamTracker` sees the same calls that matter, and a skipped pair stops touching exactly
+  when it did before. The Rust tests of `kernels::ram::pairs` (`native/src/kernels/tests.rs`) check every candidate against the
+  sphere test on seeded crowds near the origin and 45 km out; `test_ram_scale` counts the pairs looked at per tick and pins the rams that must still land.
 
 ### §17.4 Cycle 3: the AI think rate and nearest-k contacts (T04)
 

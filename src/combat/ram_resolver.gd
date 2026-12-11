@@ -34,8 +34,9 @@ extends Node
 ##
 ## The hulls are the native core's rows (M4-T15, `SimCore`). The tracker pairs them and hands over the columns of just the
 ## hulls its pairs name (M5-T33); the resolver tests each pair from those columns and builds a hull's Dictionary only for a
-## pair it sweeps. The broad phase (`ScsRamPhase`) and the tracker are native only; their GDScript references are recorded in `tests/fixtures/parity/` (`test_ram_tracker`) and the Rust tests (`kernels/tests.rs`). Every world has a core
-## (M4-T42); a tree with no world has nothing to resolve.
+## pair it sweeps. The broad phase (`ScsRamPhase`) and the tracker are native only; their GDScript references are gone, held
+## by the Rust tests (`kernels/tests.rs`) and the recording of `test_ram_tracker` (`tests/fixtures/parity/`). Every world has a
+## core (M4-T42); a tree with no world has nothing to resolve.
 ##
 ## God mode protects the player's hull (`Damageable.apply_hit`); the bounce is Jolt's and still happens. `HitInfo.shooter_id` is
 ## the other body and `faction` its faction: relations and friendly fire do not matter, a collision hurts whoever it hits.

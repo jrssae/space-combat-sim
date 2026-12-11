@@ -271,7 +271,7 @@ gained the cases `ram_sweep_native_capital` and `ram_sweep_native_scale`, and th
 **M9.6-T04: `RamBroadPhase` removed** (`tests/fixtures/ram_broad_phase.gd`, a GDScript twin of the native ram broad phase kept only
 for `test_ram_broad_phase`; the maintainer's rule: GDScript kept only as a test oracle for code that now runs in `native/` is
 removed). It had no recording to take: the test only checked its GDScript against properties of the pass (every pair whose spheres
-meet is a candidate, order, far pairs skipped, contact pairs always in). Those seven checks are Rust tests of `kernels::ram::pairs`
+meet is a candidate, order, far pairs skipped, contact pairs always in). Those eight checks are Rust tests of `kernels::ram::pairs`
 in `native/src/kernels/tests.rs`, and the native pass keeps its recorded rounds in `sim_core.json`.
 
 **M9.6-T04: `ram_tracker.json`** replaces `tests/fixtures/ram_tracker.gd` (`RamTracker`, the GDScript twin of `ScsRamTracker` that

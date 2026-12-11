@@ -15,7 +15,7 @@ src/targeting/targeting_controller.gd, target_scan.gd  the player's candidate li
 - **Why.** After phase 2 four stages of per-ship GDScript and engine calls held 9.1 ms of the 17.7 ms tick at `battle`
   300 and 15.8 of 30.4 at 500: targeting, the hit resolver, the ram resolver and the core's first sync. Each was profiled
   line by line first (Cycle log, M4-T34); the costs were the player's per-tick candidate list (2.1 ms at 300, about 5.5 us
-  a target), the bolts read twice a tick (0.8 to 0.9 ms a read), a `RamTracker.Sample` built for every rigid hull every
+  a target), the bolts read twice a tick (0.8 to 0.9 ms a read), a `Sample` (the old GDScript `RamTracker`'s) built for every rigid hull every
   tick though almost none touched anything (1.3 ms), and about ten fighter and capital pairs a tick in the ram sweep, each
   placing all 13 or 14 fighter volumes before most failed their first box test (0.5 ms).
 - **What changed, each behind a setting that kept the old path as the reference** (M4-T37 removed the five switches and the

@@ -107,7 +107,7 @@ func _scale_run(sweep: Callable) -> Array:
 func test_hulls_out_of_play_are_let_go() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6803
-	PortableBasis.begin()
+	# Only compared with its own first answer in this run, so the hulls' turns need no recording (no `PortableBasis.finish`).
 	var a: Damageable = _hull(rng, 13, 7.0, 2.0)
 	var b: Damageable = _hull(rng, 13, 7.0, 2.0)
 	var resolver := RamResolver.new()

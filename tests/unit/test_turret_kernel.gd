@@ -1,9 +1,10 @@
 extends TestSteps
 ## The turret kernels on the core's rows (M4-T20, architecture §17.13): a gun's target pick, aim step and fire gate, an
 ## interceptor's pick, and a capital's strike target for its beams and missiles run natively over the rows, bit for bit with
-## the native recording (first taken from the GDScript stand-ins before M4-T37 removed them; `tests/fixtures/parity/turret_kernel.json`). The
-## aim maths (`InterceptMath.solve`, the limited turn, the angle) are compared on seeded inputs (the turn with what the GDScript
-## `TurretStandin.turned_toward`, since removed, gave: `turret_kernel.json`'s `turned_toward_seed_20`, on Linux's libm); a seeded miniature battle
+## the native recording (first taken from the GDScript stand-ins before M4-T37 removed them;
+## `tests/fixtures/parity/turret_kernel.json`). The aim maths (`InterceptMath.solve`, the limited turn, the angle) are
+## compared on seeded inputs (the turn with what the GDScript `TurretStandin.turned_toward`, since removed, gave:
+## `turret_kernel.json`'s `turned_toward_seed_20`, on Linux's libm); a seeded miniature battle
 ## must log the recorded picks, axes, aim errors, fire ticks, bolts, kills, beams and launches every tick, also across a
 ## rebase between the sync and the step and a relation changed mid-run.
 
@@ -46,6 +47,9 @@ func test_the_aim_maths_match_the_recorded_aim_bit_for_bit() -> void:
 	var recorded: Variant = ParityFixture.stored(FIXTURE, "turned_toward_seed_20")
 	assert_not_null(recorded, "the turns were recorded")
 	if recorded == null:
+		return
+	assert_eq((recorded as Array).size(), 4000, "one recorded turn per seeded input")
+	if (recorded as Array).size() != 4000:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20

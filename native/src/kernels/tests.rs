@@ -500,7 +500,8 @@ fn phase_pairs(rows: &Rows, hull_rows: &[u32], always: &[i64]) -> Vec<i64> {
 }
 
 // Whether hulls `i` and `j` come within their radii of each other over the tick: the closest approach of the relative
-// straight-line motion, in 64 bits, as the resolver's own sphere test finds it.
+// straight-line motion, in 64 bits. It mirrors the first step of `RamResolver._sweep_pair` (`SweepMath.segment_sphere` of the
+// relative path against the sum of the radii), the test the broad phase must never be stricter than.
 fn spheres_meet(rows: &Rows, i: usize, j: usize) -> bool {
     let d = |a: f32, b: f32| f64::from(a) - f64::from(b);
     let rel = [
@@ -589,7 +590,7 @@ fn still_hulls_whose_spheres_touch_are_a_candidate_and_far_ones_are_not() {
 
 #[test]
 fn hulls_far_apart_at_both_ends_of_the_tick_that_cross_in_it_are_a_candidate() {
-    // 50 m per tick each way (3 000 m/s), 25 m apart before and after: only the paths through the tick meet.
+    // 50 m per tick each way (3 000 m/s), 50 m apart before and after (z = +-25): only the paths through the tick meet.
     let at = [Vector3::new(0.0, 0.0, 25.0), Vector3::new(0.0, 0.0, -25.0)];
     let v = [Vector3::new(0.0, 0.0, -3000.0), Vector3::new(0.0, 0.0, 3000.0)];
     let (rows, hulls) = rock_rows(&at, &v, &[10.0, 10.0], &[true; 2]);

@@ -148,7 +148,7 @@ func test_a_missile_on_the_rows_flies_the_recorded_path_bit_for_bit() -> void:
 			on_rows.global_position += v_rows * DT
 			if on_rows.global_position.distance_to(target.global_position) < 5.0:
 				break
-		flights.append({"steers": _chunks(steered), "end": on_rows.global_position, "target_kept": guide_rows.target_id != 0})
+		flights.append({"steers": _chunks(steered), "end": on_rows.global_position, "target_kept": guide_rows.target_id == target.get_instance_id()})
 	assert_eq(ParityFixture.encode(flights), recorded, "every flight steers as recorded, to the same end, bit for bit")
 	assert_gt(MissileStandin.native_steers, 0, "the rows answered")
 

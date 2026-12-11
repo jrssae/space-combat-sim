@@ -59,7 +59,7 @@ native/src/contact_field.rs         + set_friendly_row; statics(..., faction, ..
   is spent, throws sparks and emits `hit_resolved` with the rock's row id as the target; nothing breaks. The impact flash that
   hung on the marker is gone (there is no node to hang it on). `hulls_last_tick` and `static_pairs_visited` are the work counts.
 - **Ships into rocks.** The ram resolver keeps its own kept grid of the solid rows. Each tick every rigid hull asks it for the
-  rocks within half its move plus its bounding radius plus `RamResolver.MARGIN_M` (`RamBroadPhase.MARGIN_M` until M4-T42); each candidate goes through the same swept
+  rocks within half its move plus its bounding radius plus `RamResolver.MARGIN_M` (the removed GDScript `RamBroadPhase`'s margin until M4-T42); each candidate goes through the same swept
   test as a prop (any touch rams), with a hull per rock made on first contact and kept (a sphere of the rock's radius,
   invulnerable, `SOLID_MASS_KG`), so the outcome is the old marker's: the ship takes the whole closing speed, the rock nothing.
   Jolt's own bounce off the RID body is unchanged (its contacts never named a rock: the RID body has no object id).
