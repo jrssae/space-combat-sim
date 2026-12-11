@@ -6,4 +6,4 @@ docs/assets-station/exterior.md 14520 tokens
 docs/milestones/m10-factions-and-capital-ships.md 37791 tokens
 docs/research-notes.md 18610 tokens
 docs/research/wing-level-ai.md 10183 tokens
-docs/roadmap.md 12537 tokens # shrink-only (AC6); the M9.5 row grew by its as-built status
+docs/roadmap.md 12528 tokens # shrink-only (AC6)
