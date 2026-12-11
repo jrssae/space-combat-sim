@@ -4,6 +4,10 @@ extends EditorScenePostImport
 ## move a vertex on a texture seam, so a hull cut into many small atlas charts (the crew shuttle) stops thinning early. The
 ## levels are made from a copy without texture coordinates; they index the same vertices, so the hull keeps its own mapping (a
 ## vertex a level merges keeps one chart's coordinates, so a coarse level can smear a texture a little along a seam).
+## `generate_lods` welds vertices itself before it simplifies (importer_mesh.cpp, 4.8-stable, lines 646-709): equal positions
+## join when their texture coordinates, tangent sign, colour and normals (within the merge angle) agree, and the simplifier gets
+## the joined indices. Without the coordinates the charts of one surface join along their seams; only a hard edge (normals past
+## the angle) stays split. The crew shuttle's 71 655 vertices come to 32 814 this way, against 37 209 with its coordinates.
 ## A generator names this script in a hull glb's `.import` (`import_script/path`); it runs in the editor's import only.
 
 ## The normal merge angle Godot's importer uses by default, degrees.
