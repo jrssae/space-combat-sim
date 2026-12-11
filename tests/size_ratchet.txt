@@ -2,8 +2,8 @@
 # Row: <path> <size> <lines|tokens> [# reason]. A listed file may not grow past its row; a row above the file's size is lowered to it;
 # a task that shrinks a file under its limit removes the row; a task that must grow one before its split raises the row with a reason.
 docs/assets-capital/shared.md 17071 tokens
-docs/assets-station/exterior.md 14520 tokens
+docs/assets-station/exterior.md 14519 tokens
 docs/milestones/m10-factions-and-capital-ships.md 37791 tokens
 docs/research-notes.md 18610 tokens
 docs/research/wing-level-ai.md 10183 tokens
-docs/roadmap.md 12582 tokens # shrink-only (AC6); grew by the M9.6 row (planned 2026-12-11)
+docs/roadmap.md 12581 tokens # shrink-only (AC6); grew by the M9.6 row (planned 2026-12-11)

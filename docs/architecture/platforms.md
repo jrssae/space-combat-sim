@@ -97,7 +97,7 @@ The rules behind `CLAUDE.md`'s "Platforms" section:
 - **New native dependencies** build on every platform's toolchain (Windows: MSVC and the static C runtime), and enter `docs/third-party.md` in the same commit.
 - **The glibc floor** stays at or below `check_glibc_floor.sh`'s limit; a dependency or toolchain that raises it is a decision for
   the maintainer, not a limit change.
-- **Milestone close-out** (`CLAUDE.md`, "Milestone documents"): before a milestone merges to `main`, each platform's full run
+- **Milestone close-out** (`docs/agent-workflow.md`, "Milestone files"): before a milestone merges to `main`, each platform's full run
   (Windows: `windows-full` by `workflow_dispatch`) on the merge candidate, `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` on that candidate's
   CI zip, all green.
 

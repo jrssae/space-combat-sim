@@ -94,7 +94,7 @@ checks both.
 
 **Size ratchet and reading budget (M9.5-T16).** `scripts/size_ratchet.py` (test: `tools.procgen.tests.test_size_ratchet`, quick tier)
 holds the Q5 hard limits: every tracked GDScript file except the vendored addons 600 lines, Rust under `native/src/` 1 000, Python
-under `tools/` and `scripts/` 800, docs 10k tokens (bytes / 4; M9.5's milestone files 15k), `CLAUDE.md` 6k tokens. Files already over
+under `tools/` and `scripts/` 800, docs 10k tokens (bytes / 4; M9.5's milestone files 15k), `CLAUDE.md` 8 000 bytes. Files already over
 are rows in `tests/size_ratchet.txt` (`<path> <size> <lines|tokens> # reason`; the unit is the file kind's). Rows only tighten: a
 listed file may not grow past its row, a row above the file's size is lowered to it, an unlisted file may not cross its limit, and a
 row whose file is gone or back under its limit is stale; duplicate rows and a wrong unit fail. Exempt by path: `info.md`,

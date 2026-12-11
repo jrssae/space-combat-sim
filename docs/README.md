@@ -4,6 +4,11 @@ Pick your job, read its files in order. Sizes are tokens (bytes / 4). Pages mark
 until they exist, use the architecture index. Any other topic: `docs/architecture.md` is the index, grep it. Docs are
 grepped, never read whole.
 
+## Work as an agent
+
+`docs/agent-workflow.md` (3.3k, grep the section): locks, scratch copies and staged checks, commits in a shared checkout,
+milestone files, GPU runs, screenshots, STL fidelity, Windows and macOS, the command list.
+
 ## Find your way in the code
 
 1. `docs/architecture/overview.md` (5.1k): the modules, the autoloads, the scene tree, the tick order, how hosts reach the game,
@@ -16,7 +21,7 @@ grepped, never read whole.
 Budget: 30k tokens counting existing files. A mission also reads its own milestone file (about 1k). A new verb or trigger
 adds `docs/architecture/missions.md` (5.6k, the mission framework and "Adding a verb or trigger") and the files it edits.
 
-- `CLAUDE.md` (5.7k)
+- `CLAUDE.md` (1.8k)
 - `docs/missions/authoring.md` (5.3k)
 - `docs/missions/api.md` (3.1k)
 - `docs/missions/scenario-schema.md` (5.1k)

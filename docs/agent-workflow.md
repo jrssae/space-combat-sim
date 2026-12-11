@@ -1,0 +1,182 @@
+# Agent workflow
+
+The detail behind `CLAUDE.md`'s short rules: the shared machine, the GPU, locks, scratch copies, milestone files, coordination,
+the other platforms and the command list. Read the section you need.
+
+## Other docs worth knowing
+
+- `docs/playtest.md`: how the maintainer runs the game, and the human (H) acceptance checklists.
+- `docs/design-references.md`: written descriptions of the reference designs (Starfury, station, raiders, bots).
+- `docs/research-notes.md`: verified versions, URLs, container quirks.
+- `docs/third-party.md`: every dependency and its license; a new dependency enters it in the same commit, GPL-3.0 compatible.
+- `docs/howto-faction-fighter.md` and `docs/howto-capital-ship.md`: read the recipe before building a fighter or a capital.
+- `docs/architecture/foundations.md` §1: the pinned stack (engine version, renderer, platforms).
+
+## The GPU on the Linux machine
+
+The maintainer's Linux machine (AMD Radeon RX 6950 XT, RADV, Wayland) runs the game on the GPU with Godot's Forward+
+renderer, so an agent working there verifies GPU behavior itself:
+
+- Run the real renderer, which opens a window for a few seconds (add `--audio-driver Dummy` unless it is a sound test):
+  `.tools/godot/godot --path . --resolution 960x540 -- --console-exec="...; screenshot references/screenshots/<request>/x.png; quit"`.
+- Read `state render` (`renderer = forward_plus`, `driver = vulkan`, fps, draw calls).
+- Read VRAM from `/sys/class/drm/card1/device/mem_info_vram_used`. On Windows the whole-card `vram_used_gb`, `vram_total_gb`
+  and `vram_pct` read -1, and `screenshot` with no path writes under `user://screenshots/`. The maintainer's RTX 3060 PC is the
+  Windows check.
+- Judging how something looks or feels stays with the human tester as `(H)`.
+- In a container without a GPU, mark GPU checks `(H)` instead of faking them. llvmpipe (`scripts/capture.sh`) shows geometry
+  and layout, not the GPU's speed (`docs/research-notes.md`).
+
+## Screenshots
+
+Every screenshot or captured frame, for any request, goes under `references/screenshots/<request>/` (gitignored), in a
+subfolder named for the request, such as `references/screenshots/T13 Saturn 4 current replacement/`. Never `/tmp` or
+`reports/`, and never committed. In a worktree, use the main checkout's `references/` so the maintainer finds them in one place.
+
+## Locks
+
+Parallel agents share one machine. Wrap every Godot or asset-building command in `scripts/godot_lock.sh`, with
+`SCS_LOCK_LABEL=<task id>` set (once per shell command is enough). Linux only: on Windows `godot_lock.sh` runs the command
+unlocked, and CI sets `SCS_NO_LOCK=1`.
+
+- `write` for `--import`, the native build and builds into `assets/generated/` (`gen_assets.sh`, `python3 -m tools.procgen build`).
+- `read` for tests, the compile check, smokes and `--console-exec` runs (readers overlap).
+- Add `--gpu` for anything that opens a window. The Godot lock comes before the GPU lock, never the reverse.
+- Hold a lock per command, never around a long script or a whole test-suite wrapper (`run_tests.sh` and the render scripts take
+  their own).
+- `scripts/godot_lock.sh status` shows who holds and who waits; every run is logged in `reports/locks.log`.
+
+## Scratch copies
+
+Never swap or rebuild a shared asset to get a baseline: make an isolated copy with `scripts/scratch_project.sh <name>` (its own
+`.godot/` and `assets/generated/`, under `reports/scratch/`), run Godot with `--path` there, then `--clean` it.
+
+**Verify against the committed code.** Several agents share one checkout, so the working copy holds other agents' uncommitted
+files, and tests run there can pass while CI, which builds from the committed code, fails. Before every commit:
+
+1. `scripts/scratch_project.sh <name> --staged` makes a copy of HEAD plus your staged changes (real files from the index, its
+   own `.godot/` and `assets/generated/`, the native library). `--build-native` rebuilds the library from the staged sources
+   when they touch `native/`.
+2. Rebuild the assets whose generators you touched there:
+   `cd reports/scratch/<name> && python3 -m tools.procgen build <id> --out assets/generated`.
+3. `--import`, then run your touched GUT files with `--path reports/scratch/<name>` and your Python tests from inside it.
+4. Report the counts from that copy, and `--clean` it.
+
+**Clean up.** A scratch copy is 7 to 10 GB. `--clean` a copy as soon as you no longer need it, and delete any copy under
+`reports/scratch/` untouched for more than 48 hours (check no process uses it first).
+
+## Commits in a shared checkout
+
+`git commit -- <paths>` and `git add <file>` sweep in other agents' edits to the same files. Stage only your own hunks, from a
+private index built from HEAD right before the commit (HEAD moves while you work), and serialize the commit with other agents
+under a `flock` the milestone's working rules name:
+
+```
+export GIT_INDEX_FILE="$(git rev-parse --git-dir)/index.mine"
+git read-tree HEAD && git apply --cached my.patch && git commit -m "..."
+```
+
+Never amend, rebase or rewrite a commit; a mistake is fixed by a new commit. Do not commit `assets/generated/`, `.tools/`,
+`.godot/`, `references/` or `reports/`.
+
+## Milestone files
+
+- A milestone file holds the header, the questions, the acceptance criteria, the working rules, the task table
+  (`## Task breakdown (ordered)`, with a Status column) and the order, and stays under about 15k tokens.
+- Each task's detail lives in `docs/milestones/<m>/T<nn>.md`, at most 30 lines; as-built notes go to the area's architecture
+  page in the same commit. A path after "new" in these files names a file still to make.
+- A mission milestone starts from `docs/milestones/templates/mission-milestone.md`.
+- Every new milestone has a **Platforms** acceptance criterion (every supported platform's CI green on every push; each
+  platform's full run green once on the merge candidate) and a close-out step that runs, before the merge to `main`, the full
+  runs (Windows: `workflow_dispatch` of `ci.yml`), `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` on the merge
+  candidate (`docs/architecture/platforms.md` §23.6).
+- Older docs and code use the milestone numbers from before the renumbering; `docs/roadmap.md` "After the tutorial" has the map.
+
+## STL fidelity
+
+A generator built from a reference STL in `references/` passes the **90% rule**:
+
+- Top, side and front silhouette IoU >= 0.90 against the STL at the same length, and L/W/H within 10% (`tools/refview` compare).
+- For large assets (stations, capital ships), also per-part cross-sections: cuts at fixed planes through every part seen up
+  close (for Babylon 5: the Cobra arms, both bays, the spine, the command section) each overlap the STL's section by IoU >= 0.90.
+  Whole-asset silhouettes cannot see a part's shape: a pentagonal arm built as a slab and a roofed bay built open both scored
+  0.965 overall.
+- Measurement tasks record section profiles, not just extents, and look sheets for close-up places show the STL's sections
+  beside the build.
+
+The harness and its gates: `docs/howto-capital-ship.md`; for fighters, `docs/howto-faction-fighter.md`.
+
+## Cinematic shots
+
+A cut never lands on the same or nearly the same camera angle as the shot before it, even from a different take; consecutive
+shots differ clearly in camera position and direction. The rule and its margin: `docs/architecture/missions/m8-tutorial-slice.md`
+("No same angle after a cut"); `src/camera/cut_angle.gd` measures it and `tests/integration/test_gate_shots.gd` holds it.
+
+## Platforms: the rules not in CLAUDE.md
+
+The contract is `docs/architecture/platforms.md` (§23; the green-keeping rules are §23.6). Linux is the reference platform.
+
+- Native maths go only through fully qualified `libm::` calls (§23.2; `test_the_native_maths_never_reach_the_c_runtime` holds it).
+- A new parity file gets its class in `tests/fixtures/parity/README.md` (a non-Linux mode when Jolt or engine trig is in its
+  run); recordings are made on Linux only (§23.2).
+- Scripts CI runs on Windows work under Git Bash (§23.4).
+- A new native dependency builds on every platform's toolchain (Windows: MSVC and the static C runtime, §23.4).
+- The Linux release's glibc floor stays at or below `scripts/check_glibc_floor.sh`'s limit in `release.yml` (§23.5).
+
+### Windows
+
+The same scripts run under Git Bash (Git for Windows), never PowerShell or cmd. Needs `python` 3.11+ with `numpy`, rustup with
+the MSVC toolchain (VS Build Tools), and `curl`. `scripts/setup_godot.sh` installs `.tools/godot/godot.exe` (the editor; it
+prints to a pipe, so `GODOT` finds it) and `scripts/setup_export_templates.sh` the Windows export templates. Use
+`.tools/godot/godot.exe` where this page says `.tools/godot/godot`. `godot_lock.sh` runs unlocked (no `flock`);
+`scripts/build_native.sh` builds `bin/scs_native.dll` and refuses while a Godot has the DLL loaded.
+
+The Windows CI job (`windows`: `run_tests.sh --quick` and the release zip) runs on every push; the whole GUT suite with
+`GUT_SLOW=1` (`windows-full`) runs on `workflow_dispatch` and nightly from `main`. No agent machine runs Windows, so a task's
+Windows half is proven on those runs. Assets are built once, on Linux, and handed to the Windows job as an artifact; building
+them on Windows is for local use only.
+
+### macOS
+
+First `brew install bash coreutils flock` (stock bash is 3.2; `scripts/lib_platform.sh` moves every script to Homebrew's bash
+and GNU tools; `flock` is optional, and without it the Godot lock is skipped), plus rustup and a `.venv` with `numpy`. The asset
+builder reads macOS's free memory itself; no `PROCGEN_*` is needed.
+
+## Commands
+
+Set up and test in this order: `scripts/setup_godot.sh` (installs the pinned Godot into `.tools/godot/`, checked by SHA-256),
+`scripts/gen_assets.sh` (builds `assets/generated/`; needs `numpy`), `scripts/run_tests.sh` (must exit 0).
+
+```
+scripts/setup_godot.sh
+scripts/gen_assets.sh
+scripts/run_tests.sh                    # --standard, the default: the merge gate (Python, Rust, import, compile check, GUT with the slow files, smokes)
+scripts/run_tests.sh --quick            # about 3.5 min, every area touched, for iteration; not a gate
+scripts/run_tests.sh --balance          # only the balance tests (long fights; tests/balance_suite.txt)
+scripts/run_tests.sh --full             # standard plus the balance tests
+scripts/run_tests.sh --jobs N           # standard (or --full) with N GUT and N Python shards at once; logs in reports/jobs/ (default serial)
+# pieces, if you need them individually:
+python3 -m unittest discover -s tools/procgen/tests -t . -v
+python3 -m tools.procgen list
+.tools/godot/godot --headless --path . --import
+.tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
+GUT_SLOW=1 .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit  # with the slow files (run_tests.sh and CI set it)
+.tools/godot/godot --path . --quit-after 180 --headless        # smoke-run the main scene
+.tools/godot/godot --headless --path . -- --console-strict --console-exec="wait 30; state ship; quit"  # drive a live build
+scripts/mission_check.sh [--fast] <id>|all                      # a mission's gate: lint (file:line), dry run, skip run, its test
+scripts/bench_quick.sh                                          # quick performance check, ramps the ship count (< 10 min)
+scripts/bench.sh <label>                                        # the full benchmark sweep (max N per layout; 30 min or more)
+scripts/build_release.sh                                        # the release export and its smoke (Linux: build/release/; Windows: build/windows/ and its zip; macOS: build/macos/, the app
+                                                                #   and its DMG, signed and notarized by scripts/sign_macos.sh; exit 3 not notarized, 4 signing key not allowed)
+scripts/build_release.sh --no-gen --unsigned                    # macOS CI's build: the app ad-hoc signed in build/macos-unsigned/, no DMG, smoked
+scripts/release_macos.sh vX.Y.Z [--reuse]                       # Apple Silicon only: the signed DMG and its SHA256SUMS line onto the tag's draft release
+scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]   # Linux only: the distrobox containers for other distributions
+scripts/distro_smoke.sh [arch|cachyos|mint|all|host]            # Linux only: the Linux release in those boxes, Wayland and X11, glibc floor
+scripts/proton_smoke.sh [<CI run id>]                           # Linux only: CI's Windows zip under Proton
+scripts/check_links.py                                          # no doc link or named path dangles
+scripts/check_sections.py                                       # every cited architecture § names a section
+scripts/size_ratchet.py                                         # no file past its size limit; the mission reading budget
+scripts/task_ids.py [T05 ...]                                   # task ids with their titles (a bare id: the roadmap's `in progress` milestone)
+```
+
+The console commands are listed in `info.md` (`tests/integration/test_console_command_list.gd` keeps it in sync).

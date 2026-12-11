@@ -8,7 +8,7 @@ milestones (M1 to M9: acceptance lists, console additions, per-milestone how-tos
 ## Setup (once)
 
 Requirements: Linux x86_64, a Vulkan GPU driver, `git`, `curl`, `unzip`, `python3` with `numpy`. (Windows: play the release zip,
-"M9 acceptance checklist" below; a Windows checkout runs the same scripts under Git Bash, `CLAUDE.md`, "Commands".)
+"M9 acceptance checklist" below; a Windows checkout runs the same scripts under Git Bash, `docs/agent-workflow.md`, "Windows".)
 
 ```
 git clone https://github.com/jrssae/space-combat-sim.git
