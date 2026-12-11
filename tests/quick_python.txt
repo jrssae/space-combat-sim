@@ -27,6 +27,7 @@ tools.procgen.tests.test_planet_helpers
 tools.procgen.tests.test_jumpgate_helpers
 tools.procgen.tests.test_silhouette
 tools.procgen.tests.test_check_sections
+tools.procgen.tests.test_task_ids
 tools.procgen.tests.test_check_links
 tools.procgen.tests.test_tests_for
 tools.procgen.tests.test_size_ratchet

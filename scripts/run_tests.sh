@@ -232,6 +232,8 @@ if [[ "${mode}" == "quick" ]]; then
         || fail "The Python tests failed (see reports/quick_python.log)."
     echo "== Doc links"
     "$(python_bin)" scripts/check_links.py || fail "A doc link or named path is broken (scripts/check_links.py)."
+    echo "== Task ids in comments"
+    "$(python_bin)" scripts/task_ids.py --check || fail "A comment names a task id its milestone lacks (scripts/task_ids.py --check)."
 
     echo "== GUT"
     mapfile -t quick_files < <(test_paths tests/quick_suite.txt)
