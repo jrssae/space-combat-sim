@@ -64,3 +64,49 @@ func test_a_skylark_lines_up_on_the_axis_and_runs_in_briskly() -> void:
 	assert_lt(t - from_3km, 28.0, "brisk: from 3 km out to gone well under the 33 s it took")
 	assert_lt(off_axis_at_mouth, 200.0, "on the axis at the mouth")
 	assert_lte(fastest_before, Jumpgate.AI_RUN_IN_MPS + 5.0, "no faster than the run-in before the threshold")
+
+
+# A wingman (an allied Starfury) the gate flies, at the line-up's last join point slow, 16 degrees off the axis and 140 m off
+# its lane, as a paced follower was on Godot 4.8: `_fly_in` hands it to the axis follower, so it goes through within the
+# wingmen's hold. Counted lined up by the run-in's own test alone, it circled that point for the whole hold.
+func test_a_slow_angled_ship_at_the_join_point_still_goes_through() -> void:
+	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
+	main.input_source = FakeInputSource.new()
+	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
+	main.scenario_seed = 5
+	main.ally_pool_size = 1
+	main.encounters = false
+	main.encounter_pools_path = "res://data/encounters/free_flight.json"
+	add_child_autofree(main)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var gate: Jumpgate = main.gates.gate()
+	if main.far_props.station == null or gate == null or not main.traffic.lanes_ready():
+		pending("the station or the gate is not built here")
+		return
+	main.combatant.damageable.invulnerable = true
+	assert_true(DebugConsole.registry.execute("spawn ally ai 3000")[0].ok)
+	var allies: Array[Combatant] = main.ships.alive(ShipPool.ALLY_TYPE)
+	assert_eq(allies.size(), 1, "one allied Starfury, as a wingman")
+	if allies.is_empty():
+		return
+	var ship: Ship = allies[0].ship
+	var lane := Vector2(-70.0, 0.0)
+	var local := Vector3(lane.x + 140.0, lane.y, -Jumpgate.AI_JOIN_LAST_M - 30.0)  # 140 m off its lane, at the join point
+	var angle: float = deg_to_rad(16.0)
+	var local_velocity := Vector3(-sin(angle), 0.0, cos(angle)) * 45.0  # 45 m/s, 16 degrees off the axis, toward the lane
+	assert_false(GateAutopilot.lined_up(local, local_velocity, Vector3(lane.x, lane.y, local.z + 1.0), gate.departure_forward),
+			"the run-in's own test would never pass here")
+	var heading: Vector3 = (gate.global_basis * local_velocity).normalized()
+	ship.reset_to(Transform3D(Basis.looking_at(heading, gate.global_basis.y), gate.global_transform * local))
+	ship.linear_velocity = main.world.rest_velocity() + gate.global_basis * local_velocity
+	ship.angular_velocity = Vector3.ZERO
+	var through: Array[bool] = [false]
+	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S, SimClock.now() + 6.0, lane)
+	var t: float = 0.0
+	while t < GateJump.HOLD_MAX_S and not through[0]:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	var at: Vector3 = gate.local_of(ship.global_position)
+	gut.p("through in %.1f s" % t)
+	assert_true(through[0], "through within the %.0f s hold (%.1f s; now at %s)" % [GateJump.HOLD_MAX_S, t, at])

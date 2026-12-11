@@ -36,5 +36,25 @@ func test_at_the_join_point_but_off_its_lane_is_not_lined_up() -> void:
 			"short of the join point: still the line-up's to fly")
 
 
+func test_crossing_the_lane_sideways_at_the_join_point_is_not_lined_up() -> void:
+	var local := Vector3(LANE.x + 140.0, LANE.y, -340.0)
+	assert_false(Jumpgate.lined_up_on_lane(local, Vector3(-240.0, 0.0, 10.0), LANE, FORWARD), "a civilian at line-up speed, all of it sideways")
+	assert_false(Jumpgate.lined_up_on_lane(local, Vector3(-50.0, 0.0, 10.0), LANE, FORWARD), "slow, but drifting sideways too fast")
+
+
+func test_near_the_mouth_off_its_lane_is_not_lined_up() -> void:
+	# The line-up backs such a ship out to the join point; counting it lined up would run it in off the mouth.
+	assert_false(Jumpgate.lined_up_on_lane(Vector3(LANE.x + 140.0, LANE.y, -5.0), Vector3(0.0, 0.0, 30.0), LANE, FORWARD))
+	assert_false(Jumpgate.lined_up_on_lane(Vector3(LANE.x + 140.0, LANE.y, -120.0), Vector3(0.0, 0.0, 30.0), LANE, FORWARD))
+
+
+func test_the_join_point_is_judged_along_the_departure_direction() -> void:
+	# The same slow follower at a gate whose departures fly along -Z: its join point is in front at +300 m.
+	var flipped := Vector3.FORWARD
+	assert_true(Jumpgate.lined_up_on_lane(Vector3(-343.0, -47.0, 323.0), Vector3(-14.2, 1.2, -49.0), LANE, flipped))
+	assert_false(Jumpgate.lined_up_on_lane(Vector3(-343.0, -47.0, -323.0), Vector3(-14.2, 1.2, 49.0), LANE, flipped),
+			"behind that gate's mouth")
+
+
 func test_a_fast_ship_on_its_lane_is_lined_up_anywhere() -> void:
 	assert_true(Jumpgate.lined_up_on_lane(Vector3(LANE.x, LANE.y, -1500.0), Vector3(0.0, 0.0, 120.0), LANE, FORWARD))

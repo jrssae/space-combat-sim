@@ -59,9 +59,11 @@ const AI_RUN_IN_MPS: float = 250.0
 const AI_JOIN_AHEAD_M: float = 1200.0
 ## ... and no nearer the mouth than this, so it is on the axis before it.
 const AI_JOIN_LAST_M: float = 300.0
-## A ship this near that last join point (short of it along the axis), beside its lane, counts as lined up: a slow or angled one
-## would otherwise only circle the point.
+## A slow ship this near that last join point along the axis, beside its lane and drifting sideways no faster than
+## `AI_JOIN_SIDEWAYS_MPS`, counts as lined up: a slow or angled one would otherwise only circle the point. The run-in's
+## axis follower asks at most `GateAutopilot.MAX_LATERAL_MPS` sideways, so it can still take such a ship in.
 const AI_JOIN_REACHED_M: float = 50.0
+const AI_JOIN_SIDEWAYS_MPS: float = 30.0
 ## Past the mouth a departing AI ship is swallowed in this long, the hyperspace surge (the hull's limits stop at the threshold).
 const AI_SWALLOW_S: float = 2.5
 ## Every gate in the tree, for a ship that looks for one to leave by (M8-T08: a carrier whose drive is still recharging).
@@ -392,14 +394,20 @@ func _fly_in(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 	body.set_flight_command(cmd)
 
 
-## Whether a departing ship the gate flies is lined up on its lane (gate-local, its velocity against the gate's rest): as the
-## run-in wants it, or already at the line-up's last join point beside the lane. A paced follower slower than the line-up speed,
-## or coming in at an angle, never passes the first test and circled that point until the hold ran out.
+## Whether a departing ship the gate flies is lined up on its lane (gate-local, its velocity against the gate's rest; `forward`
+## the way departures fly): as the run-in wants it, or slow at the line-up's last join point beside the lane. A paced follower
+## slower than the line-up speed, or coming in at an angle, never passes the first test and circled that point until the hold
+## ran out.
 static func lined_up_on_lane(local: Vector3, local_velocity: Vector3, lane: Vector2, forward: Vector3) -> bool:
 	if GateAutopilot.lined_up(local, local_velocity, Vector3(lane.x, lane.y, local.z + 1.0), forward):
 		return true
-	return local.z >= -AI_JOIN_LAST_M - AI_JOIN_REACHED_M \
-			and Vector2(local.x - lane.x, local.y - lane.y).length() <= GateAutopilot.LINED_UP_RADIUS_M
+	var axis: Vector3 = forward.normalized()
+	var rel: Vector3 = local - Vector3(lane.x, lane.y, 0.0)  # from the lane's point on the mouth's plane
+	var along: float = rel.dot(axis)  # negative in front of the mouth
+	var sideways: Vector3 = local_velocity - axis * local_velocity.dot(axis)
+	return absf(along + AI_JOIN_LAST_M) <= AI_JOIN_REACHED_M \
+			and (rel - axis * along).length() <= GateAutopilot.LINED_UP_RADIUS_M \
+			and local_velocity.length() <= GateAutopilot.LINE_UP_MPS and sideways.length() <= AI_JOIN_SIDEWAYS_MPS
 
 
 # A departing ship the gate was flying is given back to its pilot (its departure called off).
