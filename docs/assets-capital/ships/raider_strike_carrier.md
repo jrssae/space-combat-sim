@@ -1,4 +1,4 @@
-# `raider_strike_carrier` (M12-T19)
+# `raider_strike_carrier` (M10-T19)
 
 `tools/procgen/assets/raider_strike_carrier.py` on `parts/raider_carrier.py`, `styles/raider_capital.py` and
 `parts/layouts.py` (`raider_carrier`). The shape is described in `docs/design-references.md`, "Raider strike carrier".

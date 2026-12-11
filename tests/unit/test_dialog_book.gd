@@ -74,7 +74,7 @@ func test_a_valid_book_answers_by_id_in_file_order() -> void:
 	var line: DialogBook.Line = book.line(&"brief")
 	assert_eq(line.id, &"brief")
 	assert_eq(line.speaker, &"control")
-	assert_eq(line.voice, &"control_01", "the M15 voice id is kept, unused for now")
+	assert_eq(line.voice, &"control_01", "the voice id is kept for voiced dialog (M33), unused for now")
 	assert_eq(line.text, "Alpha wing, raiders are heading for the relay.")
 	var speaker: DialogBook.Speaker = book.speaker_of(line)
 	assert_eq(speaker.callsign, "CONTROL")

@@ -48,7 +48,7 @@ func test_the_hold_range_is_twice_the_length_unless_the_type_gives_one() -> void
 	assert_eq(JumpCapability.hold_range_m(1200.0), 2400.0)
 	assert_eq(JumpCapability.hold_range_m(300.0, 450.0), 450.0, "the type's own value wins")
 	assert_eq(JumpCapability.hold_range_m(-5.0), 0.0)
-	assert_eq(JumpCapability.hold_range_m(112.0, 0.0, 308.0), 420.0, "a hull's own anchor and a length beyond it (M12-T19)")
+	assert_eq(JumpCapability.hold_range_m(112.0, 0.0, 308.0), 420.0, "a hull's own anchor and a length beyond it (M10-T19)")
 	assert_eq(JumpCapability.hold_range_m(112.0, 0.0, 50.0), 224.0, "an anchor close in keeps the usual range")
 
 

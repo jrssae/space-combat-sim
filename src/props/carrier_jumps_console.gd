@@ -34,7 +34,7 @@ func _register() -> void:
 		&"gate_departures": {"get": func() -> int: return jumps.gate_departures,
 				"doc": "Carriers gone through a jumpgate with their drive still recharging, so far"},
 		&"docked": {"get": func() -> int: return _dock_count(&"docked_count"),
-				"doc": "Fighters sitting on the newest carrier's cradles (M12-T19)"},
+				"doc": "Fighters sitting on the newest carrier's cradles (M10-T19)"},
 		&"returning": {"get": func() -> int: return _dock_count(&"returning_count"),
 				"doc": "Fighters called back to the newest carrier and not yet docked"},
 		&"launched": {"get": func() -> int: return jumps.fighters_launched, "doc": "Fighters launched from cradles so far"},
@@ -45,7 +45,7 @@ func _register() -> void:
 				"doc": "The newest carrier's hull, 0..1"},
 	}), jumps)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"carrier",
-			"The newest raid carrier (M12-T19, M8-T08): `status` (its state, hull, jump drive and why it flees), `launch` its docked fighters, `recall` them (ends its raid: it flees), `hurt` it to just under the hull it flees at, `kill` it, or `charge` its jump drive now",
+			"The newest raid carrier (M10-T19, M8-T08): `status` (its state, hull, jump drive and why it flees), `launch` its docked fighters, `recall` them (ends its raid: it flees), `hurt` it to just under the hull it flees at, `kill` it, or `charge` its jump drive now",
 			[ConsoleArg.enum_optional(&"action", CARRIER_ACTIONS, &"status")]), run_carrier, jumps)
 
 

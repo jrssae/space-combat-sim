@@ -1,8 +1,12 @@
 """scripts/task_ids.py: decimal milestone ids and the comment check, on a temp tree."""
+import contextlib
 import importlib.util
+import io
+import ntpath
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 _spec = importlib.util.spec_from_file_location("task_ids", os.path.join(ROOT, "scripts", "task_ids.py"))
@@ -31,7 +35,7 @@ class TaskIdsTest(unittest.TestCase):
             self.assertEqual(sorted(task_ids.milestone_files(root), key=task_ids.milestone_key),
                              ["9", "9.5", "10", "13.5"])
 
-    def test_the_live_latest_milestone_is_not_cut_to_an_integer(self):
+    def test_the_live_milestone_numbers_are_not_cut_to_integers(self):
         files = task_ids.milestone_files()
         self.assertIn("9.5", files)
         self.assertIn("13.5", files)
@@ -51,6 +55,38 @@ class TaskIdsTest(unittest.TestCase):
             bad = task_ids.check(root)
             self.assertEqual(sorted(bad), sorted([
                 "src/a.gd:2 M9.5-T09", "native/src/b.rs:1 M10-T05", "tools/c.py:1 M9.5-T03", "tools/c.py:4 M12-T19"]))
+
+    def test_bare_ids_read_the_roadmaps_milestone_in_progress(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("m9.5-x.md", "m10-y.md", "m13.5-z.md"):
+                write(root, f"docs/milestones/{name}", TABLE)
+            write(root, "docs/roadmap.md", "| Milestone | Status |\n|---|---|\n| M9.5 Upkeep | **in progress** |\n"
+                                           "| M10 Capitals | **paused** |\n| M13.5 Fit | planned |\n")
+            self.assertEqual(os.path.basename(task_ids.current_milestone(root)), "m9.5-x.md")
+
+    def test_without_one_milestone_in_progress_the_highest_file_is_used_and_said(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("m9.5-x.md", "m13.5-z.md"):
+                write(root, f"docs/milestones/{name}", TABLE)
+            write(root, "docs/roadmap.md", "| M9.5 Upkeep | in progress |\n| M13.5 Fit | in progress |\n")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                path = task_ids.current_milestone(root)
+            self.assertEqual(os.path.basename(path), "m13.5-z.md")
+            self.assertIn("2 milestones in progress", err.getvalue())
+
+    def test_a_marker_inside_a_string_is_not_a_comment(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "docs/milestones/m9.5-x.md", TABLE)
+            write(root, "src/a.gd", 'print("# M9.5-T77")\nvar s = \'#\' + "x\\"#" # M9.5-T78\n')
+            write(root, "native/src/b.rs", 'let s = "// M9.5-T77"; // M9.5-T79\n')
+            write(root, "scripts/c.sh", 'echo "# M9.5-T77" ${#x} # M9.5-T80\n')
+            self.assertEqual(sorted(task_ids.check(root)), [
+                "native/src/b.rs:1 M9.5-T79", "scripts/c.sh:1 M9.5-T80", "src/a.gd:2 M9.5-T78"])
+
+    def test_relative_paths_use_slashes_on_windows(self):
+        with mock.patch.object(task_ids.os, "path", ntpath), mock.patch.object(task_ids.os, "sep", "\\"):
+            self.assertEqual(task_ids.rel_path("C:\\repo\\scripts\\task_ids.py", "C:\\repo"), "scripts/task_ids.py")
 
     def test_the_repository_comments_pass(self):
         self.assertEqual(task_ids.check(), [])

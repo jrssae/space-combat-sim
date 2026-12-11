@@ -24,7 +24,7 @@ Part of [Performance](../performance.md): the hit broad phase, body registry, na
   resolver sweeps the same pairs and lands the same hits (`test_hit_scale` compares a seeded melee against a broad phase that
   tests every pair, on both paths). A hit handler that retires a later projectile still stops it, as before.
 - **Projectile kinds.** `Projectile.kind` is `bolt`, `beam`, `missile` or `mine`, each with a stand-in hit radius
-  (`HIT_RADIUS_BY_KIND`, set by `set_kind`) until roadmap M12 brings the real weapons. The resolver treats every kind alike: a
+  (`HIT_RADIUS_BY_KIND`, set by `set_kind`) until M10 brings the real weapons. The resolver treats every kind alike: a
   sphere of the projectile's radius swept along the segment it flew this tick, so a beam is a projectile that flies its whole
   length in the tick it fires, and a proximity mine a slow one with a fuse-sized radius.
 - **The windowed hit spike (AC6)** was not the sweep: `ImpactFlash` built a quad and two materials for every hit, and in a
