@@ -225,3 +225,18 @@ with its test in M10-T15), plus
 - **Windows mode:** `beam_landing` (the seeded battle, Jolt and GDScript: one thread against six, bit for bit) and
   `blast_landing` (the main scene: each case, one thread, the `delayed` step and the slow frame, against a six-thread run in
   the same process, and the six-thread case against a second one).
+
+
+**M9.6-T04 re-recorded the Jolt-stepped recordings on Godot 4.8** (engine build `4.8.stable.official.6b1d9928d`, 2026-12-11, Linux).
+Jolt 5.6 changed contact and friction handling, so every recording that flies bodies through it moved in its last bits
+(the flight drifts from tick 3, the AI's commands follow two ticks later, the first hit lands differently near tick 80); the
+cause and the full list are in [../../../docs/research/m9.6-jolt-drift.md](../../../docs/research/m9.6-jolt-drift.md). Re-recorded
+from the native path, nine files: `sim_core` (`flight_step_from_the_server`), `pilot_kernels_in_play` (`fight_without_kernels`),
+`core_state` (`battle_on_the_old_paths`, `melee_rams`), `bolt_rows`, `driver_step` (`battle_near_and_far`, `battle_far_rate`),
+`row_commands`, `flight_parity_fight` (`native_30s`; `native_10s` unchanged), `brain_tolerance` (`native` of all six cases) and
+`beam_landing`. The three GDScript references with no recorder (`flight_step_from_the_server`, `fight_without_kernels`,
+`melee_rams`) were written with `ParityFixture.rerecorded` in one run and the tests put back to `stored`; `test_core_state`'s
+`MELEE_CONTACTS` takes the new count. What moved: the melee's Jolt contacts 2 959 → 1 394 (rams 11 → 13); `flight_parity_fight`
+30 s hits 201 → 200; `brain_tolerance` native hits furball 368, 446, 394 → 379, 445, 396, spread 460, 427, 378 → 462, 426, 378;
+the 100-ship battle's hits (93), kills (3) and thinks as before, its row, command, hit and pilot digests new. The other 15
+recordings (`weapon_rows_battle`, `blast_landing`, the kernels and the rest) are byte for byte as they were.

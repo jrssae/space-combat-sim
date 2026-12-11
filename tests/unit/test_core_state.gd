@@ -10,7 +10,7 @@ const SPEC_PATH: String = "res://assets/ships/starfury_aurora.tres"
 const FIXTURE: String = "core_state"
 const SETTINGS: Array[StringName] = [&"perf_threads", &"ram_damage", &"friendly_fire"]
 ## Jolt's contact points in T14's melee, as `test_fighter_melee` pinned them (M4-T14, re-taken in M4-T31).
-const MELEE_CONTACTS: int = 2959
+const MELEE_CONTACTS: int = 1394
 
 var _saved: Dictionary = {}
 
