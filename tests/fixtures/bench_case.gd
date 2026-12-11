@@ -6,6 +6,8 @@ extends TestSteps
 const ROOT: String = "user://test_bench"
 const STAGE_KEYS: Array[StringName] = [&"tick_us", &"ai_us", &"scan_us", &"physics_us", &"resolvers_us", &"targeting_us",
 		&"rebase_us", &"ships"]
+const ENTITY_KEYS: Array[String] = ["fighters_near", "fighters_far", "capitals", "turrets", "interceptors", "beams", "missiles",
+		"mines", "bolts", "asteroids", "launches", "sides"]
 
 var main: Main
 
@@ -44,6 +46,3 @@ func _run(line: String) -> void:
 	var result: ConsoleResult = _exec(line)
 	assert_true(result.ok, "%s: %s" % [line, result.text()])
 	await wait_for_signal(main.bench.finished, 60.0, "the bench finishes")
-
-const ENTITY_KEYS: Array[String] = ["fighters_near", "fighters_far", "capitals", "turrets", "interceptors", "beams", "missiles",
-		"mines", "bolts", "asteroids", "launches", "sides"]
