@@ -62,7 +62,7 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   Saturn 4 transport's hull 450 → 540 brings it back to 1 of 10 (three: none); the Saturn 3 stays at 0 (1000 hull still 0:
   with two turrets and the chase astern, hull alone does not do it). The maintainer accepted that band (2026-11-16): a
   lone fleeing Saturn rarely beats two raiders (0 to 2 of 10) and never three; it survives by reaching shelter. Tests:
-  `brain_behaviours/tests.rs`, `civilian/tests.rs`, `test_civilian_flight`, `test_civilian_flee_station`,
+  `brain_behaviours/tests/civilians.rs`, `civilian/tests.rs`, `test_civilian_flight`, `test_civilian_flee_station`,
   `test_civilian_ships`, `test_turret_balance`.
 - **Fire from a ship that is not an enemy (M7-T29).** A bolt cannot land on a friendly or neutral hull (D31), so a civilian
   hears no hit from the player. Its think therefore also takes any side's bolt but its own that passes within its radius
@@ -111,7 +111,7 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
 ```
 src/encounters/encounter_plan.gd       RefCounted, pure: the schedule and each event's draws, hashed from (seed, index, salt)
 src/encounters/encounter_event.gd      RefCounted, pure: one event's kind, ships, offsets, velocities, routes, pods
-src/encounters/encounter_director.gd   node under Main (pausable): pools, starts, the cap, releases
+src/encounters/encounter_director.gd   node under Main (pausable): pools, starts, the cap, releases; `encounter_placer.gd` places a ship, `encounter_pools.gd` reads the pools file
 src/encounters/encounter_console.gd    command and provider `encounters`
 data/encounters/free_flight.json       the pools built when encounters turn on, and the kinds' weights
 tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/fixtures/encounters/small.json
@@ -182,7 +182,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   no two are closer than `min_gap_m` plus their radii and every rock lies inside the box; seeded (`RandomNumberGenerator`),
   so a scenario's belt is the same every run. A count that cannot fit places what fits and reports the `shortfall`, which `Main` warns about.
 - **In the game.** A scenario's `asteroid_belts[]` (`{centre, size, count, radius_m: [min, max], seed, min_gap_m}`, the
-  radius a rock's bounding radius) comes out of `ScenarioLoader` as `belts`; `Main._spawn_belts` spawns an `AsteroidBelt` per
+  radius a rock's bounding radius) comes out of `ScenarioLoader` as `belts`; `MainWorldSetup._spawn_belts` spawns an `AsteroidBelt` per
   belt from `UniversePos` and connects the world's `rebased`. The belt draws one `MultiMeshInstance3D` per shape (2 km cells
   were tried and measured: more draw calls, no fewer triangles), and makes each collision sphere a static body by RID registered in `StaticRows` (kind `STATIC`, neutral), as M4's
   `AsteroidField` does, so the scan, the hit sweep, rams and avoidance see the rocks with no node per rock and nothing walked
@@ -205,7 +205,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
 
 ### §18.16 Rock rams by the speed into the rock (T41)
 
-A rock is a sphere nothing moves, so the swept ram rule charged a ship its whole speed. `RamResolver.head_on` now keeps only the
+A rock is a sphere nothing moves, so the swept ram rule charged a ship its whole speed. `RamMath.head_on` (`RamResolver.head_on` forwards) now keeps only the
 part of the ship's velocity along the rock's outward normal at the contact point (`RamMath.closing_speed`): head-on hits are as
 before, a glancing scrape costs its slow closing speed, and Jolt still deflects the ship. Ship-to-ship rams keep the momentum split
 of their full relative speed.

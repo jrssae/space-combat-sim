@@ -50,7 +50,7 @@ data/station/bot_points.json     the crew's tunables, roads, patrol areas and wo
   atmosphere on its day side. The player rests against the place and faces it, the wing placed in formation beside it; the frame
   goes back on the station's rail first (`WorldFrame.return_home`). Refused in a mission; during a launch the launch is skipped
   and the move waits for the release. Test: `test_nav_goto`.
-- **`station goto` during a launch (M7-T63).** It waits for the release (`Station._place_at_tour_point`; the last goto asked wins,
+- **`station goto` during a launch (M7-T63).** It waits for the release (`StationTourGoto`, which `Station._place_at_tour_point` still places for; the last goto asked wins,
   dropped if the player dies first), and a point on the turning drum takes the drum's velocity there, so no goto point leaves the
   player in the drum's sweep. Test: `test_station_goto` (each of the eight points 30 s after the real launch: no ram, no damage).
 - Every move into the station's region (`station goto`, `gate approach`, `respawn`, `launch`, `tour`, `goto`, `mines view`, `far
@@ -91,7 +91,7 @@ data/station/bot_points.json     the crew's tunables, roads, patrol areas and wo
 - **Encounters (T56).** Events one to three minutes apart, substitutes when one cannot start, station raids and the gate-station
   run (§18.11, §20.4); non-hostile civilians drawn in the civilian colour.
 - **The spelling and the overlay (T60).** "Defense" in every identifier, file, data id and doc; `overlay [on|off]` beside `fps`.
-- **The REF line (T73).** `HudPainter.readout_lines` splits a REF text wider than `speed_text_width` into its name (wrapped by
+- **The REF line (T73).** `HudReadouts.readout_lines` (`HudPainter.readout_lines` forwards) splits a REF text wider than `speed_text_width` into its name (wrapped by
   words) and its distance and speed, then ALT, 16 layout px apart, the readouts moved up to make room, so it never covers the
   drift sphere (`test_hud_readout_layout`).
 - **Formations (T74).** `Formation.offset` carries the finger-four on as a V: pairs one step further back and out, starting on

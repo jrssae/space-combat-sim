@@ -265,7 +265,7 @@ The first real capital hull, built ahead of M10's framework (M10-T05, T07) and m
   body, named by its piece (Jolt's compound), hulls as `ConvexPolygonShape3D`; the hit volumes are the section's `hit_volumes`,
   each hull's fitted box, because the hit sweeps and the ram resolver know boxes and capsules only. It has no weapons. A helm turns it:
   `heading` (World), a torque toward it limited by the spec, applied with the engines in `step_engines`.
-- **Docking** (`CarrierDock`, a child of the carrier; `CarrierCradles` is the bookkeeping). A docked fighter is a pooled ship
+- **Docking** (`CarrierDock`, a child of the carrier; `CarrierCradles` is the bookkeeping, `CarrierPads` the pads). A docked fighter is a pooled ship
   kept out of play (hidden, out of Jolt, its pilot held with `AiPilotDriver.in_passage`) and drawn on its cradle as one instance
   of the dock's multimesh, so riding costs nothing per tick. A launch brings the ship back at its cradle and pushes it 30 m
   straight out over 2 s before its pilot is let go. A fighter called back is flown round the hull to its cradle's approach
@@ -301,8 +301,8 @@ The first real capital hull, built ahead of M10's framework (M10-T05, T07) and m
   and gets away if the pursuit breaks off. Tests: `test_carrier_logic.gd` (the rules, the doctrine and the drives as data),
   `test_jump_capability.gd` and `test_jump_holds.gd` (the drive, the pool's refusal), `test_strike_carrier.gd` (home at 3
   left and under 20 %, flight at 50 % and with every survivor docked, the jump, the gate, the run, a cradle-less carrier).
-- **The play-test rules of 2026-11-20** (M8-T08; all per carrier at 2 Hz in GDScript: `CarrierTactics` pure, `CarrierJumps`
-  the glue; the doctrine's keys in `data/capitals/capitals.json`). It never sits still: `CarrierTactics.weave` adds a velocity
+- **The play-test rules of 2026-11-20** (M8-T08; all per carrier at 2 Hz in GDScript: `CarrierTactics` pure, `CarrierManeuvers`
+  the decisions, `CarrierJumps` the glue; the doctrine's keys in `data/capitals/capitals.json`). It never sits still: `CarrierTactics.weave` adds a velocity
   of `weave_mps` whose direction turns once in `weave_period_s`, on a plane and phase from the run's own seed (a hash of
   the carrier's name and its raid's number; sim time), while it stands off and while it waits for its fighters. It keeps out
   (`keep_out`) of every hostile station's guns (`StationGrid.reach_m`, the furthest any mount fires from the station's

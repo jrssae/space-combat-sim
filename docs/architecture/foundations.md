@@ -70,7 +70,8 @@ src/
   debug/debug_flags.gd        RefCounted: session-only cheats; M1: invulnerable
   world/universe_pos.gd       RefCounted: 64-bit position (x, y, z floats) in metres, + system_id
   world/world_frame.gd        Node3D "World": origin UniversePos + origin velocity, universe_to_local/to_universe,
-                              rebase(offset), environment_accel(local_pos) (returns ZERO in M1)
+                              rebase(offset), environment_accel(local_pos) (returns ZERO in M1); frame_anchor.gd, frame_rebases.gd,
+                              frame_travel.gd, world_console.gd hold its parts
   game/main.tscn|.gd          main scene: loads scenario, wires environment, ship, camera rig, overlay
   game/scenario_loader.gd     RefCounted: free_flight.json -> spawn list (UniversePos per entry)
   game/debug_overlay.tscn|.gd CanvasLayer (visible = settings.show_overlay): flight state, assist/camera, POD YAW +
@@ -84,7 +85,8 @@ src/
                               controller, pod trim, brake allocation
   ship/flight_output.gd       RefCounted: per-nozzle forces, RCS force/torque, totals, trim, levels, mass flow
   ship/hardpoints.gd          RefCounted: loads assets/generated/starfury_aurora/hardpoints.json
-  ship/thruster_visuals.gd    exhaust plumes (cone + core disc along each nozzle's exhaust axis) from FlightOutput levels
+  ship/thruster_visuals.gd    exhaust plumes (cone + core disc along each nozzle's exhaust axis) from FlightOutput levels;
+                              `plume_meshes.gd` the shared meshes, `nozzle_lights.gd` the nozzle emitters
   rendering/mesh_assets.gd    RefCounted: a hull's textured mesh from its manifest, one material per surface (§7.1, §9)
   rendering/light_rig.gd      Node: the scene's 8 lights, the key star and 7 omni slots filled from emitters (§7.3)
   rendering/light_picker.gd   RefCounted, pure: which emitters fill the 7 slots each frame (§7.3)
@@ -148,7 +150,7 @@ Main (Node3D)                              main.gd
 │   │   └── Slot1..Slot7 (OmniLight3D)     filled from emitters by LightPicker each frame; energy 0 when unused
 │   └── StarField (MultiMeshInstance3D)    top_level = true; sky_follower.gd keeps origin == active camera origin
 ├── World (Node3D, world_frame.gd)         every world object lives under here (group "world_shiftable"); rebases at 5 km (M3-T14)
-│   ├── PlayerShip (ship.tscn, RigidBody3D)    ship.gd
+│   ├── PlayerShip (ship.tscn, RigidBody3D)    ship.gd (extends ship_body.gd; ship_looks.gd, ship_console.gd beside)
 │   │   ├── CollisionShape3D x N           from hardpoints "collision" primitives (boxes/capsules)
 │   │   ├── Hull (MeshInstance3D)          the textured mesh (starfury_aurora.glb, shared); the OBJ while the cockpit is shown
 │   │   ├── CockpitInterior (MeshInstance3D)   cockpit_interior.obj; visible only in first person

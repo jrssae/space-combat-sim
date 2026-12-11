@@ -1,6 +1,6 @@
 # `ea_hyperion` (M10-T22)
 
-`tools/procgen/assets/ea_hyperion.py` on `parts/ea_hyperion.py` (measured off the reference; `ea_hyperion_fidelity.py` holds the
+`tools/procgen/assets/ea_hyperion.py` on `parts/ea_hyperion.py`, `parts/ea_hyperion_dims.py` and `parts/ea_hyperion_aft.py` (measured off the reference; `ea_hyperion_fidelity.py` holds the
 numbers) and its own style `styles/ea_hyperion.py` (the show's light grey with royal-blue bands, plated in the fleet's mosaic),
 on the Omega's machinery (`styles/ea_capital.capital_style`: lit red bays, blue-white engines). Earth Alliance and the renegades.
 The shape is in `docs/design-references.md`, "EA Hyperion-class heavy cruiser".

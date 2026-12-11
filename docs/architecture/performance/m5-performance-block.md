@@ -94,7 +94,7 @@ The radar's plot has been native since M4-T23; T34 moves the painter's per-conta
 ```
 RadarModel.plot            ScsRadarPlot.plot: order, ids, points, ranges, colours, rims, unit points, stalks
 RadarModel.dot_buffers     ScsRadarPlot.dot_buffers: plain, rim and backing multimesh buffers (radar_kernel::fill_dots)
-HudPainter._draw_radar     hands the three buffers to their multimeshes whole; draws the stalks, selection, waypoint
+HudRadarPainter.paint_radar hands the three buffers to their multimeshes whole; draws the stalks, selection, waypoint
 ```
 
 - **Buffers come sized for their multimesh.** The painter passes the multimeshes' instance counts; `grown_capacity` keeps

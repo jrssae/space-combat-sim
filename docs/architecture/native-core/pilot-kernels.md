@@ -2,7 +2,7 @@
 
 ## The pilot kernels (T16, N2).
 ```
-native/src/kernels.rs (pub mod pilot)   avoid, fire_lane, context_lists: AvoidanceMath, FireLane and AiContext.refresh's split
+native/src/kernels/pilot.rs           avoid, fire_lane, context_lists: AvoidanceMath, FireLane and AiContext.refresh's split
 native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows (or rows loaded from arrays) and hands answers over
 ```
 
@@ -40,7 +40,7 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   `test_pilot_kernels_in_play` on the core's rows and through the driver.
 - **Thread-ready (for T18).** Each kernel is a pure function of the frozen rows and one ship's inputs: no statics, no
   caches written during a pass, any tie-break passed in; `context_lists` writes only the output struct its caller owns.
-  The module sits in `kernels.rs`, under the same engine-free guard as the other kernels. The shell's
+  The module is `kernels/pilot.rs`, under the same engine-free guard as the other kernels. The shell's
   `ScsPilotKernels.context_lists` shares one scratch per shell (one shell per scan), so T18 calls the kernel with a
   `Lists` per ship, never that method from several threads.
 - **What it costs.** Per call on a 13-contact perception: avoidance 1.35 us native against 4.0 in GDScript, a lane check

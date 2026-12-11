@@ -9,8 +9,8 @@ native/src/flight_step.rs        the step flies a ship's command from its row wh
 src/perf/brain_answer.gd         BrainAnswer: one tick's answer, kept by the drivers and pilots that joined, read when needed
 src/perf/brain_batch.gd          the rows batch (add_rows, the flush that hands out the few events)
 src/ai/ai_pilot_driver.gd        the rows path at -10, the events at -9, the think rate's clock settled lazily
-src/ai/ai_pilot.gd, pilot_brain.gd  the pending answer, read at the first getter or method that needs it
-src/ship/ship.gd                 use_row_command, release_row_command, pull_row_command
+src/ai/ai_pilot_slot.gd, pilot_brain.gd  the pending answer, read at the first getter or method that needs it
+src/ship/ship_body.gd            use_row_command, release_row_command, pull_row_command
 ```
 
 - **What moved.** T18 left about 27 us of GDScript around every native think: the lite perception, the slot's checks,
@@ -39,7 +39,7 @@ src/ship/ship.gd                 use_row_command, release_row_command, pull_row_
   its next native think hands the commands over again. A ship on its own GDScript model (the batch off or its step
   refused) and the batch's step without the core read the row's command into the ship first (`pull_row_command`).
 - **Bit for bit.** The row keeps the think's numbers as they are (the strafe and the spin already 32-bit), and the step
-  packs them as `FlightBatch.pack_command` packs a `FlightCommand`; the selection follows the same rule (`_follow_target`),
+  packs them as `FlightBatch.pack_command` packs a `FlightCommand`; the selection follows the same rule (`DriverSenses.follow`),
   and the row's selection equals the live one at -9 in the game's order (selections change at the drivers and at the
   targeting controllers, 100, before the next sync). `test_row_commands` flies the seeded battle of `test_core_threads`
   (120 ships, 240 ticks) with the rows path off and on: every ship's command, trigger and selection, and the rows, are

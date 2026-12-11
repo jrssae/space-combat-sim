@@ -9,11 +9,12 @@ native/src/tier.rs               the tier's rows (far fighters and capitals with
                                  pose advanced every tick, the forces recomputed on the row's beat; the pull from point sources;
                                  the candidate walks; engine-free, under test_sim_core's guard
 native/src/tier_rows.rs          the core's shell: types, add, attrs, control, hulk, take, state, period, gravity, the walks
-native/src/sim_core.rs           the tier stepped inside sync_in and its rows appended after the statics, flagged FLAG_TIER
+native/src/sim_core/sync_points.rs  the tier stepped inside sync_in and its rows appended after the statics, flagged FLAG_TIER
+src/ai/tier_parking.gd           TierParking: parking, restoring and pruning; `held_command` (the director forwards); `tier_console.gd` the console
 src/ai/tier_director.gd          TierDirector: a child of World at -12 (before the core's sync); the radius and the hysteresis,
                                  promotion and demotion, the row and body handover; the `tier` console provider
 src/game/ship_pool.gd            park_in_tier, return_from_tier; release takes a tiered ship's row with it
-src/ship/ship.gd                 park_for_tier, unpark_from_tier, assist_state, set_assist_state, hulk
+src/ship/ship_body.gd            park_for_tier, unpark_from_tier, assist_state, set_assist_state, hulk
 src/perf/standins/capital_standin.gd   park_for_tier, unpark_from_tier; the director skips a parked capital's engines and weapons
 ```
 
@@ -122,7 +123,7 @@ native/src/tier_fire.rs          the fighter shot's chance, the seeded roll, the
 native/src/brain_step.rs         a hosted driver handed to the tier thinks on the tier's beat in the AI step's job
 native/src/cannons.rs            a tier ship's parked cannon fires through its own gate in a pass of its own; each shot a roll
 native/src/weapon_rows.rs        a far capital's guns, beams and interceptors once a second, its launches resolved at launch
-native/src/sim_core.rs           the hit sweep's rows: the hull rows, then the tier rows (sweep_rows, sweep_columns)
+native/src/sim_core/hits.rs      the hit sweep's rows: the hull rows, then the tier rows (sweep_rows, sweep_columns)
 src/ai/tier_director.gd          hands a fighter's driver to the tier, lands the rolled hits, keeps a row's hull, the costs
 src/combat/destruction_director.gd   a tier death where its row flew; every death's blast on its killing hit
 ```
@@ -197,7 +198,7 @@ src/combat/destruction_director.gd   a tier death where its row flew; every deat
 - **Rams** (fix round 1). A committed rammer (its row command's `ram`, which the tier thinks note too) meeting its target
   where one of the two is a tier row, tier against tier or near against tier, lands ram damage once on first contact: the
   core finds the pairs whose straight paths come within 0.7 of their bounding radii summed over the tick
-  (`tier_ram_contacts`), and the director lands them by the near swept rule (`RamResolver.ram_pending`: each hull's share of
+  (`tier_ram_contacts`), and the director lands them by the near swept rule (`RamResolver.ram_pending`, which forwards to `RamMath.ram_pending`: each hull's share of
   the velocity change when the two move on together), through the ram resolver when there is one so `ram_resolved` hears
   them. Two near ships ram through the ram resolver as before.
 - **Deaths.** A tier ship destroyed goes through `DestructionDirector` as a near one does (released to the pool, its row
@@ -234,7 +235,7 @@ native/src/tier.rs               adds each row's proxy (a far dot's paint, or a 
                                  clear_of_statics (a promoted row moved clear of a rock or mine), engine-free
 native/src/tier_rows.rs          tier_set_proxy, tier_fill_dots, tier_fill_hulls, tier_targets, tier_target, tier_position,
                                  tier_cleared; tier_take clears the row of the statics first
-native/src/sim_core.rs           radar_contacts (the radar's contacts from the rows); select answers a parked marker from its
+native/src/sim_core/events.rs, views.rs  radar_contacts (the radar's contacts from the rows); select answers a parked marker from its
                                  tier row (the broadcasts); tier rows carry their ship's selection
 native/src/radar_kernel.rs       the radar sphere's plot (RadarModel.plot's maths), engine-free; radar_plot.rs is its shell
                                  (ScsRadarPlot)

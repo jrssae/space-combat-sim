@@ -93,7 +93,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   its own point, for the gate, or fighting on, a fighter's runs and a raider leaving a warship alone, the console),
   `test_capital_brain_threads`, `test_capital_helm_parity`; `test_sim_core`'s guard holds the kernels to the kernels' rules.
 - **Scenario capitals** (for mission authors). A scenario's `capitals[]` entry starts on orders, held where it stands with its
-  guns free (the line-up); `"helm": "free"` starts it under its brain instead, which fights it (`ScenarioLoader.CAPITAL_HELMS`,
+  guns free (the line-up); `"helm": "free"` starts it under its brain instead, which fights it (`ScenarioWings.CAPITAL_HELMS`,
   `hold` or `free`). From a script, `set_course` gives a capital orders and `release_helm` hands it back.
 - **Known gaps.** A far capital's guns and beams fire nothing yet (T85); no Xill belly-on passes yet (no Xill hull); torpedo craft have
   no reactor runs (none fly); the fighters' abort counts a squadron's losses from its peak, not only those to a capital.
@@ -101,7 +101,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
 ### §22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)
 
 ```
-src/capital/capital_hangar.gd       CapitalHangar (extends CarrierDock, a child of the CapitalShip): stock, wings, bays, recovery
+src/capital/capital_hangar.gd       CapitalHangar (extends HangarBays in `hangar_bays.gd`, which extends CarrierDock; a child of the CapitalShip): stock, wings, bays, recovery
 src/capital/hangar_rules.gd         HangarRules, pure: the hull's options, wing sizes, the next wing, calm, hurt, the jump's wait
 src/capital/bay_berths.gd           BayBerths, pure: a hull's bays as CarrierCradles (lanes on a lift, at a hall's back, mid-hall)
 src/capital/bay_elevator.gd         BayElevator, pure: a bay's hidden lift (up, sinking, down, rising, lowering, returning)
@@ -161,7 +161,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   Nova's wing up its lift, the Hyperion's doors per craft and a recovery, a Kestrel's fold, a threat and losses and calm, the
   jump's wait, a hulk) and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
   byte for byte).
-- **Known gaps.** A craft flying home is steered in GDScript (`CarrierDock._steer`). The Nova's lift is drawn over the hall's floor (its plate and a dark well), not cut into it; the Omega's craft
+- **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor (its plate and a dark well), not cut into it; the Omega's craft
   appear at its hall's back; craft aboard are not drawn; a returning craft may meet the hull on its way round (T19's way round);
   the bench's stand-in launches stay until T45; fighters of factions whose craft are not built yet (Frazi, Nial, ...) are skipped.
 

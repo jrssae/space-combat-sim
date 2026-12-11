@@ -53,6 +53,8 @@ data/star_systems.json         a_min, bodies (Epsilon III), places (babylon5, th
 src/world/star_system.gd       StarSystem: load, validate, build ScsEphemeris, impact radii, orbit_state
 src/world/star_system_host.gd  StarSystemHost: the `system` provider, DEFAULT_ANCHOR
 src/world/world_frame.gd       WorldFrame: anchor, sample and frame-step slots, boost, riding, system_time()
+src/world/frame_anchor.gd, frame_rebases.gd, frame_travel.gd, world_console.gd   its parts: the anchor's follow, the rebases' settle,
+                               the console's orbit, drop and rail moves, the console `frame`, `rebase`, `boost`, `ride`
 src/world/scenario_frame.gd    ScenarioFrame (pure): a scenario's anchor and epoch
 src/world/reference_frame.gd   ReferenceFrame (pure): the reference pick, rest velocity, altitude rule
 src/world/flight_reference.gd  FlightReference: the shell that feeds the player's ship (priority -5)
@@ -65,7 +67,8 @@ src/environment/scaled_space.gd, planet_look.gd, sun_look.gd   the layer, the pl
 assets/shaders/scaled_body.gdshader, scaled_planet.gdshader, scaled_atmosphere.gdshader, scaled_star.gdshader
 src/rendering/far_prop_math.gd, far_prop.gd, far_prop_host.gd   far representations (T15)
 src/props/jumpgate.gd, jumpgate_host.gd, jump_vortex.gd(+shader), jump_point_pool.gd, vortex_timing.gd, vortex_fit.gd,
-  vortex_swirl.gd, gate_activation.gd, gate_jump.gd, gate_jump_prompt.gd, gate_autopilot.gd
+  vortex_swirl.gd, gate_activation.gd, gate_jump.gd, gate_jump_prompt.gd, gate_autopilot.gd, jumpgate_camera.gd, jumpgate_console.gd,
+  vortex_parts.gd, carrier_pool.gd, carrier_maneuvers.gd, carrier_jumps_console.gd
 tools/procgen/assets/planet.py, jumpgate.py; tools/procgen/core/silhouette.py   generators (§9.4 for the planet)
 ```
 
@@ -79,13 +82,13 @@ altitude)` and `clear_anchor()` set it; `anchor_offset` (T09) is the scenario's 
 is **quiet** (a residual of exactly zero, nothing read) when the anchor feels no pull and every zone stays more than 1 000 km
 (`QUIET_MARGIN_M`) from the local origin, which is the station's case and keeps the parity recordings' bits.
 
-**The console carries the player, not the world (M7-T66).** `frame orbit`, `drop` and `rail` (`WorldFrame.orbit_focus`,
-`drop_toward`, `rail_focus`) put the frame on a new anchor at the player's new place: a position rebase the focus sits out (the
+**The console carries the player, not the world (M7-T66).** `frame orbit`, `drop` and `rail` (`FrameTravel.orbit_focus`,
+`drop_toward`, `rail_focus`; the World forwards `orbit_focus` and `sunward_deg`) put the frame on a new anchor at the player's new place: a position rebase the focus sits out (the
 shift's float32 remainder goes onto the focus, so it lands to the millimetre), a velocity rebase by the new anchor's velocity taken
 at once (the focus never holds it: Jolt caps a body at 10 km/s), then the new anchor under the frame, riding it
 (`ScsSimCore.frame_set_origin_velocity`). Every other object keeps its universe position and velocity. `anchor_on_rail` records the
 **home rail** the world was laid out on; while the anchor is anything else, the anchor-tied things (`world_anchored`) ride the home
-rail instead (`_follow_home`, each sample) and `anchored_velocity()` gives their velocity to the targeting and the rams. Far from
+rail instead (`_follow_home` through `FrameAnchor.follow`, each sample) and `anchored_velocity()` gives their velocity to the targeting and the rams. Far from
 the origin a float32 place steps in metres (2 m at 27 500 km), so each anchor-tied node carries its own sub-step remainder per
 drift (`_scs_drift_owed`), and leaving the home rail notes every anchor-tied node and static row against it in 64-bit: back on it,
 they go back exactly. Babylon 5 is then 27 000 km from a player 400 km over Epsilon III, as in real space; D66 still holds there:
@@ -200,7 +203,7 @@ anchor is the reference, it is zero and every result is bit-identical to before 
   takes a lit start with the planet's centre within 25 degrees of the player's forward and its disc at least half lit.
 - All seven scenarios place the station 6.6 to 9.6 km from the start (`[5500, -1200, -6000]`; `belt_showcase` `[2000, 4500,
   -9000]`) with an epoch (free flight seeded; the sandbox, showcases and escort 540 148 s; the instructor's route 3 267 594 s; the
-  dogfight 7 482 671 s). `Main._anchor_world` resolves the frame (a frame the system cannot place falls back to the station's rail
+  dogfight 7 482 671 s). `MainWorldSetup._anchor_world` resolves the frame (a frame the system cannot place falls back to the station's rail
   with a warning); `FarPropHost.place_station` builds and dresses the stand-in; the gate stands on its rail 50 km ahead on the
   station's orbit, facing the station (`JumpgateHost.place`). Encounters take planned velocities against the player's reference.
 - Console: `system` gains `epoch_h`, `time_h` and `anchor`; `scaled epoch <hours>` offsets the World's system time for captures;

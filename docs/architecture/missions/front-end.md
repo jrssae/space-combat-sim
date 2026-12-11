@@ -75,7 +75,7 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
   with `play_ui`; its UI voices always process, so the sounds play behind the paused World. The front end carries an `AudioDirector`
   of its own. They play on the UI bus at `ui_volume` (T03, §18.31).
 - **Objectives.** `Main` sets `pause_menu.objectives_source` to its `objectives()` (`ObjectiveBook.snapshot()`, empty outside a mission), so the right panel lists the running mission's objectives with a mark per state and `(optional)` on the secondary ones.
-- **Behind the menu.** While the menu is open `Main._physics_process` calls `InputAdapter.sample_menu` instead of `sample`: only the pause edge is read, every other button is re-seeded from what is held and the mouse and wheel are drained, so Back, Y, D-pad left and X (and T03's D-pad sliders) move the menu and do nothing in the game, and nothing fires when the menu closes. Closing drops the menu's pages (no hidden button keeps the focus), and a page with no focus takes it back on the next D-pad or A press.
+- **Behind the menu.** While the menu is open `PlayerControls.step` (called from `Main._physics_process`) calls `InputAdapter.sample_menu` instead of `sample`: only the pause edge is read, every other button is re-seeded from what is held and the mouse and wheel are drained, so Back, Y, D-pad left and X (and T03's D-pad sliders) move the menu and do nothing in the game, and nothing fires when the menu closes. Closing drops the menu's pages (no hidden button keeps the focus), and a page with no focus takes it back on the next D-pad or A press.
 - **Resume.** `Main` re-seeds the adapter's edges when the menu closes (`InputAdapter.resync_edges`), so the button that closed it (B is also the target button) does not also tap a target when it is released.
 - **Missions.** `MissionCatalog.entries(dir, read)` lists the scenario files whose loader result has a non-empty `mission` block (its
   `title`, else the id made readable, and `briefing`). Civilian escort is the one shipped mission; with none the page says "No missions yet".
@@ -91,7 +91,7 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
   the hull (`make_request(..., ship)`, `Main.player_ship` over the scenario's `player.type`); respawns reset that hull. In free
   flight only (`ShipSwapHost.offered_in`), the pause menu adds Change ship after Restart: the same `ShipListScreen`, opened on the
   ship flying. Choosing a ship there (`ShipSwapHost.swap_to`, console `changeship`) keeps the setting and the request's ship (so Restart
-  flies it), takes the old hull out of the tree and frees it, builds the new one through `Main.build_player` at the same pose,
+  flies it), takes the old hull out of the tree and frees it, builds the new one through `GameServices.build_player` at the same pose,
   velocity and spin with a full hull, and turns the camera, HUD screens, World focus, flight reference, wing lead, destruction
   and wave directors, sounds and the AI think rate to it; AI ships that had the old hull targeted select the new one on the next
   running tick. Refused while dead or while an autopilot or launch holds the controls. Provider `ship_choice`.

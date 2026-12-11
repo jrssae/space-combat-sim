@@ -5,7 +5,7 @@ Part of [Babylon 5 station](../station.md): the AI, traffic and wings at the sta
 ### §20.4 AI and traffic at the station (D74, D78, T10)
 
 ```
-native/src/kernels.rs            pilot::avoid at a big hull: slide_along (the wish turned along the skin), the pull-out, swept rings
+native/src/kernels/pilot.rs     pilot::avoid at a big hull: slide_along (the wish turned along the skin), the pull-out, swept rings
                                  for a turning hull, two hulls' limits together; T38: skin_points, wall_of, wish_wall;
                                  T76: avoid_keeping_off (a wingman's friends kept off its answer), closing_wall
 native/src/surface.rs            + SurfaceVolume.swept and Surface.girth, near_swept, nearest_to_avoid; T38: way_out (the rings
@@ -19,8 +19,15 @@ native/src/brain.rs              + ScsBrains.set_route_lane, restart_route
 src/ai/route.gd                  + lane, lane_arrival_m, a waypoint's face and spin (add_lane)
 src/targeting/targetable.gd      + SPEAKS_FOR: a body whose shots are answered at another's marker (the drum, for the station)
 src/world/docking_plan.gd        DockingPlan (pure): the main docking bay's lane in and out, the freighter's lane
-src/world/station_traffic.gd     StationTraffic (Main's child): dock, undock, freighter, raid, scramble, the run (M7-T56);
-                                 command and provider `traffic`
+src/world/station_traffic.gd     StationTraffic (Main's child): dock, undock, freighter, raid, scramble, the run (M7-T56); its parts:
+src/world/traffic_bay.gd         TrafficBay: the docking bay (`bay_busy`)
+src/world/traffic_cargo.gd       TrafficCargo: the freighters at the cargo bay
+src/world/traffic_flow.gd        TrafficFlow: how the traffic starts its ships
+src/world/traffic_places.gd      TrafficPlaces: the routes, the run's points, `view_cargo_bay`
+src/world/traffic_ships.gd       TrafficShips: the ships' entries (`lane_busy`)
+src/world/traffic_console.gd     TrafficConsole: command and provider `traffic`
+src/world/station_raids.gd       StationRaids: raids with the station as objective
+src/world/liner_shuttles.gd      LinerShuttles: the liners' shuttles (`take_home`)
 src/world/liner_traffic.gd       LinerTraffic (StationTraffic's, M10-T53): the Asimov liners' visits and their shuttles' trips
 src/world/liner_visit.gd         LinerVisit: one liner's record (phase, stay, its shuttles' legs and trips) and console line
 src/world/liner_schedule.gd      LinerSchedule (pure): the seeded waits, pairs, stays and names of the liners' visits
@@ -36,6 +43,7 @@ src/mission/launch_director.gd   + launch_wing's station wings and the player-le
 src/ai/wing.gd                   + resize, fill_order (M7-T58, T74); close_gaps, lost_callsign (M8-T13)
 src/props/freighter_cargo.gd     FreighterCargo (T30): a Saturn's cargo off its hull for the bots, its hull shown as its other chunks
 src/props/cargo_ferry_plan.gd    + CargoFerryPlan.for_freighter (T30, pure): one CargoTrip a pod, from the chunks' boxes
+src/props/cargo_ferry_conflicts.gd CargoFerryConflicts: which trips of a plan get in each other's way
 src/props/cargo_trip.gd          CargoTrip (pure): a pod's path, its bots' holds and routes, the tank's turn, the way home
 src/props/ferry_pod.gd           FerryPod (pure): a carried pod's place along its trip; waits, moves, dropped, done
 src/props/cargo_ferry_job.gd     CargoFerryJob (pure): pod by pod with a crew of two bots
@@ -166,7 +174,7 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     (`StationTraffic.adopt_docking`: a waiting point, the lane in its turn, fighters first). Behind the shut inner doors it is
     not released but kept inside (`shuttle_inside`: no collision, clamped, `inside_station`, held 400 m behind the void in the
     hull, where no ship in the void meets it) for `inside_s`, then sent out as an undocking ship (`send_out`) once the bay is
-    free; at its lane's end `StationTraffic._leave` hands it back (`take_home`): a route to a point 500 m ahead of the liner's
+    free; at its lane's end `StationTraffic._leave` hands it back (`LinerShuttles.take_home`): a route to a point 500 m ahead of the liner's
     bow, where the hangar takes it in (its entry stays on the traffic's list as kind `shuttle` until then). Two trips each
     (unload, load), `aboard_s` between them; no trip starts once the stay is over, while Control shelters the civilians or
     while the station has no power. Both shuttles' two trips take about 19 min, so a stay at the short end of its range
@@ -212,7 +220,7 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   - **To watch it** (`traffic freighter <type> show`): the Saturn starts 300 m short of the hold point backing in, the bots leave
     the wall at once (`FreighterCargo.start(early)`: the pods wait, `FerryPod.berthed`), and when it holds `berth` plans the job
     again from exactly where it stopped (`CargoFerryJob.replan`, the bots go on along the same lanes); the player is put beside the
-    lane (`StationTraffic.view_cargo_bay`). The first pod is taken about 75 s after the command.
+    lane (`TrafficPlaces.view_cargo_bay`). The first pod is taken about 75 s after the command.
   - Ambient as the bots: no body, target or row; GDScript (a pod and two bots a tick).
 - **Cargo pods carry it (T34, maintainer 2026-11-14; accepted live).** The carriers above are cargo pods (T33's 6 m craft), not
   maintenance bots; the bots are the repair crew only (T35). `CargoPodFleet` (the station's child beside `Bots`) holds the

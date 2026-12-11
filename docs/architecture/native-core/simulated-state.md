@@ -6,15 +6,15 @@ native/src/bolt_kernels.rs       the bolt step, the cannon gate and capacitor, a
                                  engine-free, under test_sim_core's guard
 native/src/bolt_rows.rs          ScsSimCore's own bolts: add_bolt, spend, step_bolts, the renderer's buffer
 native/src/cannons.rs            ScsCannons: every AI cannon's gate and muzzles as rows, stepped in one call over the core
-native/src/sim_core.rs           activity, hull and selection from events; the direct-state read by RID; row RIDs; the
+native/src/sim_core/events.rs, reads.rs  activity, hull and selection from events; the direct-state read by RID; row RIDs; the
                                  accelerations the flight step wrote; the AI controllers' selection check
 native/src/ram_phase.rs          ScsRamPhase.contacts: the ram stage's contact read in one call over the rigid rows
 native/src/brain.rs              the hosted drivers: the think rate's stagger, wake and hold decided in the batch's call
-src/perf/sim_core.gd             SimCoreStep (priority 1: the cannons, then the bolts), SimCoreTargeting (100), the events into
+src/perf/sim_core.gd             SimCoreStep (priority 1: the cannons, then the bolts), SimCoreTargeting (100); `sim_core_rows.gd` (its base): the events into
                                  the columns, the cannon and selection registries, the settings
 src/weapons/pulse_cannon.gd      the cannon on the kernel (shot_fired), a lean ship's on muzzle transforms; src/weapons/bolt_mesh.gd
                                  draws the owned bolts; src/weapons/muzzle_flash_pool.gd the lean ships' flashes
-src/perf/brain_batch.gd, src/ai/ai_pilot_driver.gd, src/ai/ai_pilot.gd, src/ai/ai_context.gd   the hosted step
+src/perf/brain_batch.gd, src/ai/ai_pilot_driver.gd, src/ai/ai_pilot.gd, src/ai/ai_pilot_slot.gd, src/ai/ai_context.gd   the hosted step
 src/combat/hit_resolver.gd, src/combat/ram_resolver.gd, src/targeting/targeting_controller.gd, src/ship/flight_batch.gd
 ```
 

@@ -262,7 +262,7 @@ src/combat/hit_resolver.gd             + a beam is retired after the resolve tha
   any side and one clear of the body flies on, a touch of any side sets one off on any tick and a fast pass-through too, a
   friend inside the trigger does not, a capital touches with its hull and not its sphere, a blast carries on through the mines
   it reaches), `test_bench` (after a run the player's side shoots and flies into a mine of its own and an enemy's, each taking its
-  group with it (M7-T65), and an untouched own group 30 m off stays), the Rust tests in `native/src/weapon_kernels/tests.rs` (trigger, touch, swept touch,
+  group with it (M7-T65), and an untouched own group 30 m off stays), the Rust tests in `native/src/mine_kernels/tests.rs` (trigger, touch, swept touch,
   blast reach) and `test_mine_kernel` (a carrier's reach: the mines it reaches all go off, any other only by a blast).
   `test_mine_blast` (a mine that goes off shows one explosion at its place, as big as the blast, and a sound; a chain one per
   mine and one sound; the reduced effect between, a point flash and no node far away; past the cap a flash).
@@ -302,7 +302,7 @@ matter). Everything the table does not list is as before: a bolt (a `Node3D` flo
   bounces off it in Jolt and still takes the prop ram of §17.16 from the rock's row. Their layer only keeps rocks out of pairs
   with each other.
 - **The settle.** A rebase inside a tick resets the interpolation of every visible, interpolated shiftable node at the end of the
-  tick (§10, `WorldFrame._settle`), and `reset_physics_interpolation` walks the node's whole subtree. A far dot's ship
+  tick (§10, `WorldFrame._settle`, which wraps `FrameRebases.settle`), and `reset_physics_interpolation` walks the node's whole subtree. A far dot's ship
   (`Ship.set_far_dot`, §17.10) is drawn by `FarDots` from its tick pose, so its body is set to `PHYSICS_INTERPOLATION_MODE_OFF` and
   the settle skips it, subtree and all; back near, the mode returns to inherit and the interpolation is reset once. A dot moves
   at the tick rate, by one tick of travel at most (2.5 m at 150 m/s, 10 m at 600 m/s; a few pixels at the 3 km a dot starts at, (H)). `WorldFrame.last_settle_resets`

@@ -7,7 +7,7 @@ Part of [Combat](../combat.md): the M2 as-built deviations, the seams M2 left an
 Details per task are in the as-built notes of `docs/milestones/m2-combat-sandbox.md`. The ones that change the design above:
 
 - `ShipAssembly` wires hardpoint-dependent components on the ship's `ready` signal; console ownership is opt-in
-  (`Ship.console_owner`, `register_console` flags).
+  (`Ship.console_owner`, `ShipConsole.register` flags).
 - Guns can converge: `WeaponSpec.convergence_range_m` (0 = parallel). The raider's plasma converges at 700 m; the AI's fire gate is also
   capped by a miss distance (`RaiderTactics.fire_miss_m`).
 - Kills count every raider destroyed (the console's `kill` has no shooter). The wave carries on across the player's death.

@@ -32,10 +32,10 @@ below are M3 tasks.
 ```
 data/factions.json                       faction ids, names, relation pairs, default (T02)
 src/combat/faction_table.gd              RefCounted, pure: parsed factions.json; relation lookup (T02)
-src/combat/ram_math.gd, ram_resolver.gd  pure severity maths; Node: contacts + swept rams -> Damageable (T04)
+src/combat/ram_math.gd, ram_resolver.gd  severity maths and the rams to apply (`head_on`); Node: contacts + swept rams -> Damageable (T04)
 src/ai/contact.gd, contact_scan.gd       per-tick contact list shared by every driver (T05)
 src/ai/avoidance_math.gd, fire_lane.gd   pure: closest-approach dodge; friendly-in-lane check (T05)
-src/ai/ai_pilot.gd, ai_context.gd, ai_behaviour.gd, ai_profile.gd        utility brain (T06)
+src/ai/ai_pilot.gd, ai_context.gd, ai_behaviour.gd, ai_profile.gd        utility brain (T06); `ai_pilot.gd` extends `ai_pilot_slot.gd` (the native slot and boundary), encoders in `pilot_wire.gd`
 src/ai/behaviour_{attack,evade,retreat,idle,formation,guard,follow_path}.gd  (T06, T07, T09, T10)
 src/ai/wing.gd, formation.gd             wing state and slot offsets (T07)
 src/ai/behaviour_{guard,rally}.gd        guard post, rally on an engaged wingmate (T10)
@@ -47,7 +47,7 @@ assets/fx/*.tres                         the effects' process materials and draw
 src/rendering/{light_rig,light_picker,light_emitter}.gd   the 8 lights and who fills them (T21; the rig renamed in M4-T31)
 assets/ai/civilian.tres                  never attacks, flees within 3 km (T13), never jinks, brakes when idle (M7-T55)
 src/ai/route.gd, manoeuvre.gd, manoeuvres.gd   instructor route and demo moves (T09)
-src/game/wing_director.gd                Node (Combat, priority 290): wings, orders, acknowledgements, replenish (T07, T08)
+src/game/wing_director.gd                Node (Combat, priority 290): wings, orders, acknowledgements, replenish (T07, T08); the console, briefing, flights, replenish and hull fit are in `wing_console.gd`, `wing_briefing.gd`, `wing_flights.gd`, `wing_replenish.gd` and `wing_fit.gd`
 assets/ai/{ally_starfury,raider,instructor}.tres, starfury_tactics.tres
 assets/ships/starfury_ally.tres          the Starfury's numbers, no cockpit (T08)
 data/scenarios/{instructor_route,dogfight}.json   (dogfight: wings ALPHA, RED, BLUE; T10)

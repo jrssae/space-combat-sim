@@ -261,7 +261,7 @@ atlas carry it; `CapitalShip` stands one `HullMarkNode` quad (`HullMarks` picks 
 faction's all-capitals prefix) a little off each face when it is created, so any hull with a name list and marks reuses it.
 
 **Hull decals, floods and bay doors (M10-T22, the Hyperion; off unless a hull asks).** A `CapitalSpec` may carry `markings`
-(module name, `core/textures.Marking`) baked into its hull's maps: `Marking.emblem`, the Earth Alliance emblem drawn in code
+(module name, `core/markings.Marking`) baked into its hull's maps: `Marking.emblem`, the Earth Alliance emblem drawn in code
 (`core/hull_decals.py`, close to the maintainer's reference, no image file; Q64), and `Marking.flood`, a flood lamp's pool of
 light baked as glow, so a lit pool costs the GPU nothing (the lamp itself is a `flood` light fitting). A hull may instead carry a
 picture as a mark (`capital_fittings.hull_image`, `image` naming a `hull_decals.IMAGES` key): the build writes its image at 2 cm a

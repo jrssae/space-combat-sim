@@ -7,6 +7,14 @@ Part of [Babylon 5 station](../station.md): docking for repair and relaunch (§2
 ```
 src/world/docking_director.gd    DockingDirector (Main's child, priority -44): the visits, the bay's `dock` interaction, the
                                  player's autopilot, the wingmen's docking pilot, repair, relaunch; command and provider `dock`
+src/world/docking_camera.gd      DockingCamera: the player's docking shots (`take_clear`)
+src/world/docking_console.gd     DockingConsole: command and provider `dock`
+src/world/docking_lane.gd        DockingLane: the bay's lane and the way round the station to it
+src/world/docking_passage.gd     DockingPassage: the ships docking and their way through the bay
+src/world/docking_player_leg.gd  DockingPlayerLeg: the player's docking, the autopilot's flight to the lane
+src/world/docking_tuning.gd      DockingTuning: the numbers from `data/station/docking.json`
+src/world/docking_wing_clear.gd  DockingWingClear: the player's wing while the player docks
+src/world/docking_wingmen.gd     DockingWingmen: fighters docking under AI
 src/world/dock_visit.gd          DockVisit (pure): one ship's visit as a state (approach, lane, inside, repair, relaunch, launching,
                                  undock: out by the docking bay, M10-T100)
 src/world/docking_bay_fit.gd     DockingBayFit (pure, M10-T100): the bay's size rule per hull and how each hull launches
@@ -106,11 +114,11 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   hand-off, an abort, a respawn) `_drop` clears the flag and the routes and the wing is briefed as before, in the same tick.
 - **One at a time, fighters first (maintainer, 2026-11-19).** A fighter cleared to dock claims the bay
   (`DockingDirector.claims_bay`: on the lane or through the doors, or on its approach within `priority.claim_within_m`, 3 km,
-  of the mouth). While one does, no civilian takes the lane from its entry point (`StationTraffic._bay_busy`), and a docking
+  of the mouth). While one does, no civilian takes the lane from its entry point (`TrafficShips.lane_busy`), and a docking
   civilian on the lane farther out than `commit_out_m` (700 m) leaves it for a point `yield_off_m` (300 m) to its own side
   and waits (`yield`, each at its own distance), then goes round to an entry point off the lane's start and comes in again
   in its turn, as any arrival does (resuming the lane from the middle flew it badly); nobody stalls for good. A wingman at
-  its waiting point lets the player take the lane first. A fighter waits only for a ship it cannot ask aside (`StationTraffic.bay_busy()`: a
+  its waiting point lets the player take the lane first. A fighter waits only for a ship it cannot ask aside (`TrafficBay.bay_busy()`, which `StationTraffic` forwards: a
   civilian on the lane's last stretch, in the tunnel or the void, or one coming out, and another fighter on the lane), and it
   waits `wait_off_m` (150 m) below the lane, never on it; the wingmen's waiting points off the bow lie below the lane's line
   too. Before this the waiting fighter stood on the lane's line at the join point: a transport already on the lane could
@@ -128,7 +136,7 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   take its 2.5 s; seeded per visit, never the same take twice in a row, never the last visit's opening): `lane`, `roll`,
   `entry`, `wait`. They start as the ship takes the lane (Q135: the autopilot's jog to it is the pilot's free look, M10-T110; the
   `approach` takes went), and stop again if it is pushed off the lane. A take must keep its camera 12 m off the station's hull
-  with the ship in sight (`_take_clear`, physics
+  with the ship in sight (`DockingCamera.take_clear`, physics
   queries per pick); the actors are `player`, `bay` (the mouth, station frame) and `drum` (the mouth turning with the drum). The
   Fury carries the shared `CinematicKeyLight`; `stop_shots()` aborts the takes in one call. The autopilot holds the Fury 300 m
   short of the mouth (`ROLL_GATE_M`) and only there turns it with the drum: `DockAutopilot.roll_with` feeds the drum's turn forward

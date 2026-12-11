@@ -94,7 +94,7 @@ off and comes back. In `combat_sandbox` the PATROL wave's five raiders start dar
 `running_lights [on|off]`; `WingDirector` copies the player's state to its wing each tick, and a respawn puts them back on.
 
 **Ship lights (M3-T22).** Every light is an emitter, so with any effect live the scene still holds exactly the rig's 8 `Light3D`
-nodes. Main pod nozzles (`ThrusterVisuals`): one emitter each, 1.5 m out along the exhaust so it falls on the pod and strut, energy
+nodes. Main pod nozzles (`NozzleLights`, owned by `ThrusterVisuals`): one emitter each, 1.5 m out along the exhaust so it falls on the pod and strut, energy
 from the smoothed plume level (0 at idle, 2.5 at full thrust), the plume's colour at display brightness, range 15 m; the player's
 own are class 16. RCS and retro nozzles and bolts give none. A shot (`MuzzleFlash`): the flash owns one emitter for life, 1 m ahead of
 the muzzle, in the competition for 60 ms per shot, so a shot allocates nothing. The explosion (an `ExplosionPool` slot since M10-T11): its old `OmniLight3D`

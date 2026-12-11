@@ -125,7 +125,7 @@ flashes 0.45, the hit flashes 0.15). Each subsystem is now one pass over its shi
 - **The HUD radar**: `Main` gathers the radar's contacts straight from the targetables (`RadarContacts`, the same set as
   `TargetingController.candidates()`, without a `TargetInfo` each or the range sort), `RadarModel.plot` places them on the sphere
   into packed arrays (`RadarPlot`) ordered by a native int64 sort key (bit for bit the old GDScript `RadarModel.dots`, removed in M6-T18, but for two
-  ranges equal to a millimetre), and `HudPainter` draws every stalk in one `draw_multiline_colors` and every plain dot in one canvas multimesh (the
+  ranges equal to a millimetre), and `HudRadarPainter` draws every stalk in one `draw_multiline_colors` and every plain dot in one canvas multimesh (the
   cockpit octagon's dark backings in another); rim and selected dots are drawn one by one. `HudFrame.radar_dots` is built from
   the plot when read. The player's candidate list is built only when something cycles it (M4-T34's refresh on read).
 - **The debug overlay** text is rebuilt every `Main.OVERLAY_INTERVAL_S` (0.1 s) while it shows.

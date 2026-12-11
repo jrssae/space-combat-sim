@@ -45,7 +45,8 @@ scripts/class_budget_probe.sh            the GPU test behind the budgets (a flee
 ```
 src/capital/capital_body.gd        CapitalBody (RigidBody3D): what every capital shares (no damping, Targetable, Damageable, side,
                                    jump drive, tier hand-over); CapitalStandin (bench, until T45) and CapitalShip extend it
-src/capital/capital_ship.gd        CapitalShip: a catalogue capital built from its spec and manifest (T05's framework)
+src/capital/capital_ship.gd        CapitalShip: a catalogue capital built from its spec and manifest (T05's framework); the build, surfaces
+                                   and drive refit are `capital_assembly.gd`, `capital_surfaces.gd`, `capital_propulsion.gd`
 src/capital/capital_rotor.gd       CapitalRotor (AnimatableBody3D): one rotating section, turned about its pivot each tick
 src/capital/capital_flight.gd      CapitalFlight (World child, priority -1): every capital through ScsFlightStep in one call
 native/src/capital_helm.rs         the helm (M10-T16, Q70; T07's GDScript CapitalHelm before): heading, velocity and top to a command (§22.10)

@@ -8,10 +8,12 @@ History (M4-T31): T30a to T30d built this beside the M3 renderer, so the text be
 (`ship_render`, the painted and splat looks of the `sheet` command); T31 removed them. The textured mesh is the only path.
 
 ```
-tools/procgen/core/geometry.py        Mesh carries a UV per face corner (metres) and a chart id; lathe and box write theirs as they tessellate
+tools/procgen/core/mesh.py            Mesh carries a UV per face corner (metres) and a chart id
+tools/procgen/core/primitives.py      lathe and box write theirs as they tessellate
 tools/procgen/core/uv_atlas.py        charts: the primitives' own, the rest unwrapped by normal regions; the shelf packer at one texel size
 tools/procgen/core/raster.py          the atlas buffers: world position, normal, part, material, chart and sharp-edge distance per texel
-tools/procgen/core/textures.py        the maps from the buffers: paint, markings (bands, a stroke font, decals, soot), wear, grooves, occlusion
+tools/procgen/core/textures.py        the maps from the buffers: `bake_maps`, paint, wear
+tools/procgen/core/markings.py        markings (bands, a stroke font, decals, soot); normal_map.py the grooves and occlusion
 tools/procgen/core/image.py           8-bit PNG writer and reader with zlib alone (no Pillow for the maps)
 tools/procgen/core/textured_mesh.py   write_textured_mesh: the glb, the four maps with their .import sidecars, the manifest's mesh section
 tools/procgen/core/manifest.py        validate_mesh_section: the contract's keys
@@ -83,7 +85,7 @@ scripts/look_sheet.sh, look_sheet.gd  the look sheet: every shot and the compose
 ```
 tools/procgen/core/livery.py          the livery table (Alpha, Beta, Delta, Zeta, the FNV-1a fallback, plain), stripe patterns and number
                                       fields as data, the digit distance-field atlas, the manifest's mesh.livery section
-tools/procgen/core/textures.py        Plating per part (rows of varied height, panels of varied length, staggered seams, rivet rows),
+tools/procgen/core/plating.py         Plating per part (rows of varied height, panels of varied length, staggered seams, rivet rows),
                                       weathering from Style.extra, the normal map at twice the atlas, the fine-mesh normal transfer
 tools/procgen/core/textured_mesh.py   4-texel gutters, zones in COLOR_0, the paint mask in the albedo's alpha, map_px, fine_mesh
 tools/procgen/assets/starfury_aurora.py  render_triangles (a coarse rebuild of the round parts), textured_parts
@@ -148,7 +150,7 @@ tools/procgen/assets/raider_fighter.py  the raider's textured mesh: its own dark
 tools/procgen/assets/nav_buoy.py      the buoy's textured mesh and the beacon's lens (an amber glass collar under the beacon)
 tools/procgen/assets/capital_hulls.py the capital boxes textured: plating sized to the hull, window rows on both flanks
 tools/procgen/assets/b5_station.py    the station's drum and frame textured: bands, cargo modules, the command sphere's window rings
-tools/procgen/core/textures.py        window markings (rows on a face, rings round an axis) that glow; wear_scale for big hulls
+tools/procgen/core/markings.py        window markings (rows on a face, rings round an axis) that glow (`_window_cover`); plating.py `wear_scale` for big hulls
 tools/procgen/core/textured_mesh.py   chunk cuts (a chunk's faces on the parent's atlas), the normal map's scale
 tools/procgen/core/chunks.py          ChunkCut and the chunks' mesh entry; core/pieces.py the pieces' textured meshes
 tools/procgen/build.py, __main__.py   one checked build, importable, so build --jobs N runs assets in worker processes

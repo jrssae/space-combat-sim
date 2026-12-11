@@ -5,7 +5,11 @@ Part of [Babylon 5 station](../station.md): the station in the game, Cobra-bay l
 ### §20.1 The station in the game (D74, T06)
 
 ```
-src/world/station.gd             Station: the frame and drum bodies, hulls, marker, visuals, the drum's turn; provider and command `station`
+src/world/station.gd             Station: the frame and drum bodies, hulls, marker, visuals, the drum's turn
+src/world/station_console.gd     StationConsole: provider and command `station`
+src/world/station_surfaces.gd    StationSurfaces: the hit volumes as the native core's surfaces
+src/world/station_hits.gd        StationHits: where a hit on either piece lands
+src/world/station_tour_goto.gd   StationTourGoto: the console's `station goto`, and the wait for a launch's release
 src/world/station_spin.gd        StationSpin (pure): the drum's angle from the system's clock
 src/world/station_sections.gd    StationSections (pure): the damage sections' health, a hit's section, a loss said once
 src/world/station_lights.gd      StationLights: the exterior lights (points and floods, M7-T18, §20.6); provider and command `station_lights`
@@ -68,7 +72,12 @@ src/mission/launch_sequence.gd   LaunchSequence (pure): one wing's launch in the
 src/mission/launch_profile.gd    LaunchProfile: timings, the stored and launch poses, the camera's phases and pools (data/launch/cobra_launch.json)
 src/mission/launch_cut.gd        LaunchCut (pure): one shot variant a phase per launch, seeded shuffle bags kept per scenario run
 src/mission/launch_shot_sequencer.gd LaunchShotSequencer (pure): when the cut cuts: 1 s least hold, row shots over three ejections
-src/mission/launch_director.gd   LaunchDirector (Main's child, priority -45): carries the fighters, hands them over, the camera, console `launch`
+src/mission/launch_director.gd   LaunchDirector (Main's child, priority -45): runs the launches and hands the fighters over; its parts:
+src/mission/launch_camera.gd     LaunchCamera: the shots of the player's launch, their fill light and key light
+src/mission/launch_carry.gd      LaunchCarry: the fighters carried with the drum, the ships a cinematic holds
+src/mission/launch_console.gd    LaunchConsole: console and provider `launch`
+src/mission/launch_fit.gd        LaunchFit: a fighter's room in the arm and whether a drop stays clear (`flight_clear`)
+src/mission/launch_wings.gd      LaunchWings: the station's wing launches (`launch wing <wing>`, `launch wing all`)
 src/world/station_door_leaves.gd StationDoorLeaves: the doors' toothed leaf props slid apart across the arm (M8-T02)
 src/mission/squadron_launch.gd   SquadronLaunch: the squadron-launch cinematic's stages, slots, skip and hand-off (M8-T03)
 src/mission/form_up_path.gd      FormUpPath (pure): a launched Starfury's scripted way to its slot: out, flip, mains, retros
@@ -117,7 +126,7 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   spine waits on the rack, door open, and goes the tick the arm is clear. So no fighter is let go inside a blocked sector.
   The fighter's way out is held to the same sectors (M7-T12's finding): let go at the drum's surface velocity it flies straight on while
   the drum turns beneath it, so a drop (and a skip) also waits until its first 5 s of flight, sampled every 0.1 s from the release
-  point, stay out of every sector out to the release radius plus `clear_distance_m` (`LaunchSequence._flight_clear`).
+  point, stay out of every sector out to the release radius plus `clear_distance_m` (`LaunchFit.flight_clear`).
 - **The hand-off state** is the release point turned with the drum, nose out, moving at the drum's surface velocity there (`w x r`) plus
   the rail's speed along `release_direction`, spinning with the drum; in the World, plus the station's place and
   `WorldFrame.rest_velocity()`. A played launch and a skipped one end in the same state against the drum (`last_handoff`).
@@ -177,7 +186,7 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   `MAX_FEATURE_S` (5 s), and the guard lists the flagged ones for review; a shot may be
   several `takes` cut together (`{takes: [{keys}, ...]}`, with `loop` for a shot held until an event); `LaunchProfile` refuses a
   variant or a row hold that long. Between the cut's phases the director fills with other shots of the launch's pool
-  (`LaunchDirector._fill`: the latest phase its fighter has reached, unplayed first; a hold shot only while held), replacing a shot
+  (`LaunchCamera._fill`: the latest phase its fighter has reached, unplayed first; a hold shot only while held), replacing a shot
   in the tick it ends so the cockpit never shows between. `test_cinematic_shot_lengths` reads every shot written as data
   (`data/**.json`, the mission fixtures, the launch pools as held, the tour's built stops).
 

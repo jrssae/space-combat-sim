@@ -9,8 +9,8 @@ native/src/brain_behaviours.rs   AiContext.refresh, AiPilot's scoring and select
 native/src/v3.rs                 the one home of the 32-bit vector and basis maths the kernels and the brains share (engine-free)
 native/src/brain.rs              ScsBrains: the host; one slot per AiPilot over the core's rows, the think's packed output
 src/perf/native_brains.gd        NativeBrains: the host's facade, one host per core; the nearest-k settings pushed to it
-src/ai/ai_pilot.gd               the facade: with the perception on the rows, try_think_native; else today's code (the reference)
-src/ai/ai_pilot_driver.gd        the native path: a perception without contact lists, the finished command back, no own avoidance
+src/ai/ai_pilot.gd, ai_pilot_slot.gd, pilot_wire.gd  the facade (the slot and boundary, the encoders): with the perception on the rows, try_think_native; else today's code (the reference)
+src/ai/ai_pilot_driver.gd, ai_driver_tick.gd, driver_senses.gd  the native path: a perception without contact lists, the finished command back, no own avoidance
 ```
 
 - **What moved.** The whole think of an `AiPilot`: the lists the driver picked (the nearest k with the keeps, the nearest

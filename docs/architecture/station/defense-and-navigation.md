@@ -103,7 +103,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   `test_heavy_cannon`). The bow faces away from the sun, so `StationGridLights` (always on) hangs a warm `LightEmitter` 24 m ahead
   of and 16 m above H1, H2 and I5 in the `LightRig`'s competition, as the bays' lamps are (M7-T57, `test_station_grid_lights`).
 - **Knocked-out mounts** (maintainer, after T07). Each of the 23 mounts has its own health (`GridMountHealth`: light 300,
-  heavy 4 000, interceptor 200). `Station._on_hit` passes every hit to `StationGrid.take_hit` beside the section's share: a
+  heavy 4 000, interceptor 200). `StationHits.route` passes every hit to `StationDamage.hit` (the grid's mounts) beside the section's share: a
   mount on the hit body within its radius of the hit (30, 45, 25 m) loses the hit's damage. At zero `TurretMount.knocked_out`
   sets `Mounts.out` in the core (`set_turret_out`, which also drops its target): the pick job, the gun step and the batteries
   skip the slot, so it neither picks nor fires; its model wears a dark material; `mount_knocked_out` fires once. Only
@@ -204,7 +204,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
     and the look stay as they came, the controls come back at once with the ship's velocity. Under the autopilot the ship cannot
     leave the reach, so no reach check runs during a visit; a respawn or a change of ship ends it as an abort. The cargo lane is
     one ship's: a visit is refused while a traffic freighter is on the lane or the `pods cargo` scene holds the bay, and while a
-    visit runs the run starts no freighter and one arriving waits at its lane's start (`StationTraffic.freighter_at_cargo_bay`,
+    visit runs the run starts no freighter and one arriving waits at its lane's start (`TrafficShips.player_at_cargo_bay`,
     `CargoBayHost.holds_bay`).
   - **Standoff (`StandoffArea`).** The AI liners' two spots (`traffic.json` `liner.spots`, 3 km forward of the mouth, 2.5 km to
     the side, 1.5 km above and below the axis), each with `standoff_room_m` (600 m, an Asimov's length) round it; `LinerTraffic`

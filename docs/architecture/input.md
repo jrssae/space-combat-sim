@@ -38,7 +38,7 @@ before, but only on the docking bay's lane and the gate's straight final run (Q1
 gate's turn and line-up and, leaving the bay, the way out past the mouth. A shot or a change of view starts the pilot's camera on
 the destination again, and the hand-back eases it to the nose. Q136: the cut from that camera into the first shot keeps the
 new-angle rule against wherever the pilot has turned it (`CameraRig.view_before_cut`, §21), and on a leg with no shot on screen a
-fresh A (the left mouse button) skips the leg as it skips a shot (`ControlLock.apply`'s `leg_skippable`, `Main._leg_skip`): the
+fresh A (the left mouse button) skips the leg as it skips a shot (`ControlLock.apply`'s `leg_skippable`, `PlayerControls._leg_skip`): the
 docking bay's way to the lane and in (into the bay) or out past the mouth (to the hand-over), the gate's line-up and run-in
 (straight through: `GateJump.skip_through`, the black, then the arrival) and the cargo visit's way to the hold point (put there,
 the pods start). Start still opens the pause menu there; the A that skipped fires nothing until released. Docking at a ship and a
@@ -140,7 +140,7 @@ Notes:
 - Only axes 0-5 and buttons 0-14 are used. Guide (5) and SDL extras (paddles, misc, touchpad, ≥ 15) are not.
   No rumble, no impulse triggers, no light bar, no motion sensors.
 - W and S are "both sides" keys: the same key is an event on two actions (W the two main pods, S the two retros). The mouse wheel is not an action (it cannot be held):
-  `Main._input` feeds wheel notches and mouse motion to `GodotInputSource`, which hands them to `InputAdapter` once per tick.
+  `Main._input` (through `PlayerControls.input`) feeds wheel notches and mouse motion to `GodotInputSource`, which hands them to `InputAdapter` once per tick.
 - The ` key belongs to the console alone: it is not an `InputMap` action and must never be bound to one (a test
   enforces it). While the console is open, Esc closes it instead of pausing (keyboard gameplay bindings are
   masked, §6.4).
@@ -336,7 +336,7 @@ validates before calling. Values are formatted consistently (vectors to 2 decima
 | `world` | WorldFrame (T09) | `origin`, `origin_velocity`, `auto_rebase_distance_m` (5 000 in the main scene), `rebases` (count, automatic and console), `rebase_us` (the last one's wall-clock cost, shift, handlers and end-of-tick reset; M3-T14) |
 | `camera` | CameraRig (T12) | `mode` (w), `fov` |
 | `weapons` | PulseCannon (T13) | `mode` (w), `cooldown_s`, `charge` (w, 0..1 capacitor; M2-T14) |
-| `targeting` | TargetingController (T14) | `selected` (w: display name or `none`), `range_m`, `closing_mps`, `candidates` |
+| `targeting` | `TargetingConsole` (`targeting_console.gd`, T14) | `selected` (w: display name or `none`), `range_m`, `closing_mps`, `candidates` |
 | `render` | RenderStatus (M4-T31) | `renderer` (`forward_plus`, or `headless`), `fps`, `frame_ms`, `draw_calls`, `triangles`, `vram_mb` (the game's own), `vram_used_gb`, `vram_total_gb`, `vram_pct` (the whole card, from the driver's `mem_info_vram_*` files through `VramReading`, sampled at most every 0.5 s and only when asked; -1 where the driver reports none; M8-T20), `far_dots`, `gpu`, `gpu_ms`, `display`, `window` (M4-T41) |
 | `lights` | LightRig (M3-T21) | `picked`, `candidates`, `active`, `cost_us` (§7.3) |
 

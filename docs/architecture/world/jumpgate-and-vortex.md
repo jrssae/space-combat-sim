@@ -79,7 +79,7 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   than the vortex opens; `departure_shot_keys` closes in 2 s before it); `gate.run_in_eta_s` shows it, `gate.shot_eta_s` the
   prediction the takes are cut from once they start on the final run (Q135).
 - **Camera takes and the jump's beats (M8-T29, maintainer and a show-likeness review, 2026-11-19).** The jump is cut into short
-  takes from pools in `data/jump/gate_shots.json` (`GateShotPool`, pure; `GateShotDirector`, the glue `JumpgateHost` drives):
+  takes from pools in `data/jump/gate_shots.json` (`GateShotPool`, pure; `GateShotDirector`; the glue is `JumpgateCamera`, which `JumpgateHost` drives):
   approach takes from the run-in's straight final run (Q135, `GateAutopilot.on_final_run`: within 150 m of the axis, heading in,
   the nose within 30 degrees of it and turning slower than 0.1 rad/s, since the run-in flies its nose on the burn; a run that never
   straightens gets its takes 3.5 s out; before it, through the turn and the line-up, the pilot's free look, M10-T110, which the
@@ -242,7 +242,7 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   comes in; fighters of one side arriving within 2 km in that second come out of the same point, each at 0.6 mouth radii round its
   axis. Once they are out the carrier waits 2 s, lets its arrival point close, opens a departure point 3 s of its 20 m/s ahead of
   its bow and leaves through it (or stays, `then: "stay"`), back to the pool at the ring. Its guns are silent; it can be shot. A
-  departing AI ship with no gate (`MissionStage.depart`) routes to the nearest departure point a capable ship holds
+  departing AI ship with no gate (`MissionStage.depart`, `MissionArrivals.depart`) routes to the nearest departure point a capable ship holds
   (`CarrierJumps.send_departure`).
 - **The battle** (`BattleArrivals`, `BenchRunner`): units and waves as T20 (the same 353 units in 4 waves at `battle 1000`); each
   fighter group then rides the nearest capital point of its side in its wave within 6 km (its own fight's capitals) that has room
