@@ -7,4 +7,3 @@ docs/milestones/m10-factions-and-capital-ships.md 37791 tokens
 docs/research-notes.md 18610 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12527 tokens # links to docs/history/research (T28 splits it)
-scripts/station_sheet_node.gd 606 lines
