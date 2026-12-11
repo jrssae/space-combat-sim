@@ -84,6 +84,45 @@ class TaskIdsTest(unittest.TestCase):
             self.assertEqual(sorted(task_ids.check(root)), [
                 "native/src/b.rs:1 M9.5-T79", "scripts/c.sh:1 M9.5-T80", "src/a.gd:2 M9.5-T78"])
 
+    def test_a_marker_inside_a_multiline_string_is_not_a_comment(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "docs/milestones/m9.5-x.md", TABLE)
+            write(root, "src/a.gd", "var s = '''\n# M9.5-T77\n''' # M9.5-T81\nvar t = \"\"\"\n# M9.5-T77\n\"\"\"\n")
+            write(root, "tools/b.py", "'''Doc M9.5-T82'''\nx = \"\"\"a\nb\"\"\"; y = \"# M9.5-T77\"\n")
+            self.assertEqual(sorted(task_ids.check(root)), ["src/a.gd:3 M9.5-T81", "tools/b.py:1 M9.5-T82"])
+
+    def test_rust_char_literals_raw_strings_and_block_comments(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "docs/milestones/m9.5-x.md", TABLE)
+            write(root, "native/src/b.rs",
+                  "if c == '\"' { } // M9.5-T83\n"
+                  "let q = '\\''; let s = \"// M9.5-T77\"; // M9.5-T84\n"
+                  "fn f<'a>(s: &'a str) {} // M9.5-T85\n"
+                  "let r = r#\"// M9.5-T77 \"quoted\" \"#; // M9.5-T86\n"
+                  "let m = \"one\n// M9.5-T77\n\"; /* M9.5-T87\n M9.5-T88 */\n")
+            self.assertEqual(sorted(task_ids.check(root)), [
+                "native/src/b.rs:1 M9.5-T83", "native/src/b.rs:2 M9.5-T84", "native/src/b.rs:3 M9.5-T85",
+                "native/src/b.rs:4 M9.5-T86", "native/src/b.rs:7 M9.5-T87", "native/src/b.rs:8 M9.5-T88"])
+
+    def test_check_refuses_without_exactly_one_milestone_in_progress(self):
+        for rows in ("| M9.5 Upkeep | planned |\n", "| M9.5 Upkeep | in progress |\n| M13.5 Fit | in progress |\n"):
+            with tempfile.TemporaryDirectory() as root:
+                for name in ("m9.5-x.md", "m13.5-z.md"):
+                    write(root, f"docs/milestones/{name}", TABLE)
+                write(root, "docs/roadmap.md", rows)
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    code = task_ids.main(["--check"], root)
+                self.assertEqual(code, 2)
+                self.assertIn("milestones in progress", err.getvalue())
+
+    def test_check_passes_with_one_milestone_in_progress(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "docs/milestones/m9.5-x.md", TABLE)
+            write(root, "docs/roadmap.md", "| M9.5 Upkeep | in progress |\n")
+            write(root, "src/a.gd", "# M9.5-T01\n")
+            self.assertEqual(task_ids.main(["--check"], root), 0)
+
     def test_relative_paths_use_slashes_on_windows(self):
         with mock.patch.object(task_ids.os, "path", ntpath), mock.patch.object(task_ids.os, "sep", "\\"):
             self.assertEqual(task_ids.rel_path("C:\\repo\\scripts\\task_ids.py", "C:\\repo"), "scripts/task_ids.py")

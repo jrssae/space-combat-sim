@@ -2,12 +2,14 @@
 """Print milestone task ids with a short description, so status messages never carry a bare id.
 
 Usage: scripts/task_ids.py [--milestone FILE] [T05 M9.5-T06 ...]   (no ids: every task in the table)
-       scripts/task_ids.py --check    comments naming a task id its milestone's table lacks (exit 1, `file:line id`)
+       scripts/task_ids.py --check    comments naming a task id its milestone's table lacks (exit 1, `file:line id`;
+                                      exit 2 unless exactly one roadmap milestone is in progress)
 The description is the task's title from the milestone's ordered task table, cut at its first colon or parenthesis.
 A milestone-qualified id (`M9.5-T48`, `M13.5-T02`) reads that milestone's file; a bare one the current milestone's (the one
 row of docs/roadmap.md whose Status is `in progress`).
 """
 import argparse
+import bisect
 import glob
 import os
 import re
@@ -41,8 +43,8 @@ def milestone_files(root: str = ROOT) -> dict:
     return found
 
 
-def current_milestone(root: str = ROOT) -> str:
-    """The file of the roadmap's one milestone in progress; with none or several, the highest-numbered file."""
+def milestones_in_progress(root: str = ROOT) -> list:
+    """The numbers of the roadmap's milestones whose Status says in progress and that have a file."""
     files = milestone_files(root)
     running = []
     roadmap = os.path.join(root, "docs", "roadmap.md")
@@ -52,6 +54,13 @@ def current_milestone(root: str = ROOT) -> str:
                 m = ROADMAP_ROW.match(line)
                 if m and "in progress" in m.group(2) and m.group(1) in files:
                     running.append(m.group(1))
+    return running
+
+
+def current_milestone(root: str = ROOT) -> str:
+    """The file of the roadmap's one milestone in progress; with none or several, the highest-numbered file."""
+    files = milestone_files(root)
+    running = milestones_in_progress(root)
     if len(running) == 1:
         return files[running[0]]
     print(f"task_ids: the roadmap has {len(running)} milestones in progress, not one; using the highest-numbered file",
@@ -77,10 +86,9 @@ def tasks(path: str) -> dict:
 
 
 def comment_start(line: str, path: str) -> int:
-    """Where the line's comment starts, so a marker inside a string literal is not taken for one; -1 without a comment."""
-    rust, shell = path.endswith(".rs"), path.endswith(".sh")
-    marker = "//" if rust else "#"
-    quotes = '"' if rust else "\"'"
+    """Where a shell line's comment starts, so a marker inside a quoted word is not taken for one; -1 without a comment."""
+    shell = path.endswith(".sh")
+    marker, quotes = "#", "\"'"
     quote = None
     i = 0
     while i < len(line):
@@ -102,20 +110,106 @@ def rel_path(path: str, root: str) -> str:
     return os.path.relpath(path, root).replace(os.sep, "/")
 
 
+def _line_end(text: str, i: int) -> int:
+    j = text.find("\n", i)
+    return len(text) if j < 0 else j
+
+
+def hash_comment_regions(text: str, docstrings: bool) -> list:
+    """The (start, end) spans of a GDScript or Python file's comments, its strings followed across lines.
+
+    With docstrings, a triple-quoted string counts as a comment, since Python documents code in them."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "#":
+            out.append((i, _line_end(text, i)))
+            i = out[-1][1]
+        elif c in "\"'" and text.startswith(c * 3, i):
+            j = i + 3
+            while j < n and not text.startswith(c * 3, j):
+                j += 2 if text[j] == "\\" else 1
+            end = min(j + 3, n)
+            if docstrings:
+                out.append((i, end))
+            i = end
+        elif c in "\"'":
+            j = i + 1
+            while j < n and text[j] not in (c, "\n"):
+                j += 2 if text[j] == "\\" else 1
+            i = j + 1
+        else:
+            i += 1
+    return out
+
+
+RUST_RAW = re.compile(r'b?r(#*)"')
+
+
+def rust_comment_regions(text: str) -> list:
+    """The (start, end) spans of a Rust file's line and block comments, past strings, raw strings and char literals."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        raw = RUST_RAW.match(text, i) if c in "br" and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")) else None
+        if text.startswith("//", i):
+            out.append((i, _line_end(text, i)))
+            i = out[-1][1]
+        elif text.startswith("/*", i):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if text.startswith("/*", j):
+                    depth, j = depth + 1, j + 2
+                elif text.startswith("*/", j):
+                    depth, j = depth - 1, j + 2
+                else:
+                    j += 1
+            out.append((i, j))
+            i = j
+        elif raw:
+            close = '"' + raw.group(1)
+            j = text.find(close, raw.end())
+            i = n if j < 0 else j + len(close)
+        elif c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            i = j + 1
+        elif c == "'":
+            # A char literal ('x', '\'', '"'); otherwise a lifetime ('a), which closes nothing.
+            if text.startswith("\\", i + 1):
+                j = text.find("'", i + 3)
+                i = n if j < 0 else j + 1
+            elif i + 2 < n and text[i + 2] == "'":
+                i += 3
+            else:
+                i += 1
+        else:
+            i += 1
+    return out
+
+
 def comment_text(path: str, lines: list):
-    """Yield (line number, the comment part of the line) for the comments of one source file."""
-    in_doc = False
-    for n, line in enumerate(lines, 1):
-        if path.endswith(".py"):
-            was_doc = in_doc
-            if line.count('"""') % 2 == 1:
-                in_doc = not in_doc
-            if was_doc or '"""' in line:
-                yield n, line
-                continue
-        pos = comment_start(line, path)
-        if pos >= 0:
-            yield n, line[pos:]
+    """Yield (line number, comment text) for the comments of one source file."""
+    if path.endswith(".sh"):
+        for n, line in enumerate(lines, 1):
+            pos = comment_start(line, path)
+            if pos >= 0:
+                yield n, line[pos:]
+        return
+    text = "\n".join(lines)
+    regions = rust_comment_regions(text) if path.endswith(".rs") else hash_comment_regions(text, path.endswith(".py"))
+    starts = [0]
+    for line in lines:
+        starts.append(starts[-1] + len(line) + 1)
+    found: dict = {}
+    for start, end in regions:
+        n = bisect.bisect_right(starts, start)
+        while n <= len(lines) and starts[n - 1] < end:
+            found.setdefault(n, []).append(text[max(start, starts[n - 1]):min(end, starts[n] - 1)])
+            n += 1
+    for n in sorted(found):
+        yield n, "\n".join(found[n])
 
 
 def check(root: str = ROOT) -> list:
@@ -144,20 +238,25 @@ def check(root: str = ROOT) -> list:
     return bad
 
 
-def main() -> int:
+def main(argv=None, root: str = ROOT) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--milestone")
     ap.add_argument("--status", action="store_true", help="append each task's Status column")
     ap.add_argument("--check", action="store_true", help="scan source comments for ids missing from their table")
     ap.add_argument("ids", nargs="*")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     if a.check:
-        bad = check()
+        running = milestones_in_progress(root)
+        if len(running) != 1:
+            print(f"task_ids: docs/roadmap.md has {len(running)} milestones in progress ({', '.join(running) or 'none'}), "
+                  "not one; fix its Status column", file=sys.stderr)
+            return 2
+        bad = check(root)
         for line in bad:
             print(line)
         return 1 if bad else 0
-    default = a.milestone or current_milestone()
-    files = milestone_files()
+    default = a.milestone or current_milestone(root)
+    files = milestone_files(root)
     cache = {}
     for tid in a.ids or sorted(tasks(default), key=lambda t: int(t[1:])):
         m = TASK_ID.fullmatch(tid.upper())
