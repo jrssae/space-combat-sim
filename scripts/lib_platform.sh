@@ -76,7 +76,8 @@ godot_default_bin() {
 # setup_godot.sh installs. The path is resolved to the real binary (links and linked folders followed): gdext reruns its build
 # script only when this string changes or the file it names is newer, so the stable .tools/godot/godot link would hide an
 # engine bump, and two spellings of one path (/home and /var/home, a scratch copy's linked .tools) would rebuild for nothing.
-# Windows gets a C:/ path, which cargo and the bindings' build script read.
+# Windows gets a C:/ path, which cargo and the bindings' build script read. `readlink -f` is GNU's on Linux and Git Bash, and on
+# macOS too: scs_macos_env, run when this file is sourced, has put GNU coreutils first, so call this only after sourcing it.
 export_godot4_bin() {
     local bin="${GODOT4_BIN:-${GODOT_BIN:-$(godot_default_bin)}}"
     if [[ -e "${bin}" ]]; then bin="$(readlink -f "${bin}")"; fi

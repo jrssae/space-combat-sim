@@ -47,6 +47,14 @@ LIB="${ROOT}/bin/${LIBFILE}"
 # api-custom makes the bindings from the engine binary.
 export_godot4_bin
 ENGINE_VERSION="$("${GODOT4_BIN}" --version 2> /dev/null | tr -d '\r' | tail -n 1 || true)"
+if [[ -z "${ENGINE_VERSION}" ]]; then
+    if [[ -e "${GODOT4_BIN}" ]]; then
+        echo "build_native.sh: the engine at ${GODOT4_BIN} printed no --version, so the bindings cannot be tied to it. Check GODOT4_BIN names a working Godot editor." >&2
+    else
+        echo "build_native.sh: no engine at ${GODOT4_BIN}; the api-custom bindings are made from it. Run scripts/setup_godot.sh or set GODOT4_BIN." >&2
+    fi
+    exit 1
+fi
 STAMP_FILE="${CARGO_TARGET_DIR}/build_stamp_${LIBFILE}"
 STAMP="target=${TARGET:-host} engine=${ENGINE_VERSION} godot4_bin=${GODOT4_BIN}"
 
@@ -94,7 +102,7 @@ if [[ -n "${TARGET}" ]]; then
 fi
 # Another engine (or the first build with a stamp): the bindings are made again from it.
 if [[ "$(cat "${STAMP_FILE}" 2> /dev/null)" != "${STAMP}" ]]; then
-    cargo clean --release -p godot-bindings ${TARGET:+--target "${TARGET}"}
+    cargo clean --release --locked -p godot-bindings ${TARGET:+--target "${TARGET}"}
 fi
 if [[ -n "${TARGET}" ]]; then
     cargo xwin build --release --locked --target "${TARGET}"

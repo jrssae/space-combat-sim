@@ -80,7 +80,6 @@ static func _outcome(fight: Dictionary) -> Dictionary:
 	return {"hits": fight["hits"], "mix": fight["mix"], "at_10s": fight["at_10s"]}
 
 
-
 ## The seeded fight: `layout` at `SHIPS` ships for `seed_value`, 30 s, with the native brains on or off. Returns the bolt hits,
 ## the behaviour mix (shares of ship-samples by behaviour), every ship's position at 10 s (in plan order) and the native
 ## thinks counted.

@@ -12,6 +12,25 @@ project_version() {
     echo "${version}"
 }
 
+# build_commit_write <root> <file>: records what a local build was made from, as two lines: HEAD's full hash, then "clean" or
+# "dirty" (a tracked file differed from HEAD; the export packs the working tree, so a dirty build is not HEAD's).
+build_commit_write() {
+    local root="$1" file="$2" state=clean
+    git -C "${root}" diff --quiet HEAD -- || state=dirty
+    { git -C "${root}" rev-parse HEAD; echo "${state}"; } > "${file}"
+}
+
+# build_commit_problem <root> <file>: prints why the build recorded in file is not HEAD's clean tree; prints nothing when it is.
+build_commit_problem() {
+    local root="$1" file="$2" head commit state
+    head="$(git -C "${root}" rev-parse HEAD)"
+    if [[ ! -f "${file}" ]]; then echo "no ${file##*/} records what it was built from"; return; fi
+    commit="$(sed -n 1p "${file}")"
+    state="$(sed -n 2p "${file}")"
+    if [[ "${commit}" != "${head}" ]]; then echo "built from ${commit:-an unknown commit}, not HEAD ${head}"; return; fi
+    [[ "${state}" == clean ]] || echo "built from HEAD with a dirty working tree (${state:-no state recorded})"
+}
+
 # glibc_floor <binary>: the newest GLIBC_ version the binary imports, as "2.34": the oldest glibc it can load on.
 glibc_floor() { objdump -T "$1" | grep -o 'GLIBC_[0-9.]*' | sed 's/^GLIBC_//' | sort -uV | tail -1; }
 

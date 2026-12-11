@@ -5,10 +5,11 @@
 # console wrapper behaves (a note, not a check: Windows CI is where it is checked). It proves the zip, the DLL's load, both
 # renderers and %APPDATA% minutes after a push; it proves nothing about bit-exact parity with real Windows (Wine's C runtime
 # is not Microsoft's).
-# Usage: proton_smoke.sh [<run id> | --local <zip> [--any-commit]] [--keep-prefix] [--mute]
+# Usage: proton_smoke.sh [<run id> | --local <zip> [--any-commit | --check-commit]] [--keep-prefix] [--mute]
 #   <run id>       a CI run with a windows-release artifact (default: the latest green CI run on the current branch, else main)
 #   --local <zip>  a zip built on this machine instead (build_release.sh --windows); its run id is "local". The commit it was
-#                  built from (<zip>.commit, written by build_release.sh) must be HEAD, unless --any-commit
+#                  built from (<zip>.commit, written by build_release.sh) must be HEAD with a clean working tree, unless
+#                  --any-commit; --check-commit only checks that and exits (0 when it holds)
 #   --keep-prefix  reuses the prefix of an earlier run and leaves it in place afterwards (default: fresh, then removed)
 #   --mute         the windows run with --audio-driver Dummy, so the audio driver check is skipped (default: the real driver)
 # The Wine prefix is reports/proton/prefix/, never one of Steam's. Output: reports/proton/<run id>/ (zip, release/, logs,
@@ -19,6 +20,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "${ROOT}"
+source "${ROOT}/scripts/lib_release.sh"
 # One build, named by version so it never moves under us (the "Latest" folders do). A Proton 11 one: on the Proton 10 builds
 # (UMU-Proton-10.0-4, GE-Proton10-34) any Godot Forward+ project crashes at D3D12 start-up (docs/research-notes.md).
 PROTON_NAME="GE-Proton11-7-x86_64"
@@ -32,7 +34,7 @@ export TMPDIR="${TMPDIR:-${ROOT}/reports/tmp}"
 mkdir -p "${TMPDIR}"
 
 die() { echo "proton_smoke.sh: $*" >&2; exit 1; }
-usage() { echo "usage: proton_smoke.sh [<run id> | --local <zip> [--any-commit]] [--keep-prefix] [--mute]" >&2; exit 2; }
+usage() { echo "usage: proton_smoke.sh [<run id> | --local <zip> [--any-commit | --check-commit]] [--keep-prefix] [--mute]" >&2; exit 2; }
 
 require_tools() {
     [[ "$(uname -s)" == Linux ]] || die "Linux only"
@@ -211,6 +213,7 @@ wrapper_note() {
 LOCAL_ZIP=""
 MUTE=0
 ANY_COMMIT=0
+CHECK_COMMIT=0
 LOCAL_COMMIT=""
 
 main() {
@@ -220,6 +223,7 @@ main() {
             --keep-prefix) keep=1 ;;
             --mute) MUTE=1 ;;
             --any-commit) ANY_COMMIT=1 ;;
+            --check-commit) CHECK_COMMIT=1 ;;
             --local)
                 [[ -f "${2:-}" ]] || die "--local takes the path of a zip"
                 LOCAL_ZIP="$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"
@@ -232,14 +236,17 @@ main() {
         shift
     done
     [[ -n "${LOCAL_ZIP}" && "${run}" != local ]] && usage
-    (( ANY_COMMIT )) && [[ -z "${LOCAL_ZIP}" ]] && usage
+    (( ANY_COMMIT || CHECK_COMMIT )) && [[ -z "${LOCAL_ZIP}" ]] && usage
+    (( ANY_COMMIT && CHECK_COMMIT )) && usage
     if [[ -n "${LOCAL_ZIP}" ]]; then
-        LOCAL_COMMIT="$(cat "${LOCAL_ZIP}.commit" 2> /dev/null || true)"
-        local head
-        head="$(git -C "${ROOT}" rev-parse HEAD)"
-        if [[ "${LOCAL_COMMIT}" != "${head}" ]] && (( ! ANY_COMMIT )); then
-            die "the zip was built from ${LOCAL_COMMIT:-an unknown commit (no ${LOCAL_ZIP##*/}.commit)}, not HEAD ${head}; rebuild it (build_release.sh --windows) or pass --any-commit"
+        local problem
+        problem="$(build_commit_problem "${ROOT}" "${LOCAL_ZIP}.commit")"
+        LOCAL_COMMIT="$(sed -n 1p "${LOCAL_ZIP}.commit" 2> /dev/null || true)"
+        LOCAL_COMMIT="${LOCAL_COMMIT:0:8}${problem:+ (${problem})}"
+        if [[ -n "${problem}" ]] && (( ! ANY_COMMIT )); then
+            die "the zip is not HEAD's clean build: ${problem}; rebuild it from a clean checkout (build_release.sh --windows) or pass --any-commit"
         fi
+        if (( CHECK_COMMIT )); then echo "proton_smoke.sh: the zip is HEAD's clean build (${LOCAL_COMMIT})"; exit 0; fi
     fi
     require_tools
     [[ -n "${run}" ]] || run="$(latest_green_run)"
@@ -256,7 +263,6 @@ main() {
         local commit
         if [[ -n "${LOCAL_ZIP}" ]]; then
             commit="${LOCAL_COMMIT:-unknown}"
-            commit="${commit:0:8}$([[ "${LOCAL_COMMIT}" == "$(git -C "${ROOT}" rev-parse HEAD)" ]] || echo ", not HEAD")"
             echo "== Windows release under ${PROTON_NAME}, local zip ${LOCAL_ZIP#"${ROOT}"/} ($(date -Is)) =="
         else
             commit="$(gh run view "${run}" --json headSha -q '.headSha[0:8]')"

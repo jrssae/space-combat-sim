@@ -123,10 +123,10 @@ if is_windows || (( CROSS )); then
     zip="${OUT}/B5-Space-Combat-Sim-${app_version}-windows-x86_64.zip"
     zip_files "${zip}" "${OUT}" "${REQUIRED[@]}"
     echo "build_release.sh: ${zip#"${ROOT}"/}: $(du -h "${zip}" | cut -f1)"
-    # The local zip's smoke is the Proton run, which takes its own locks. It checks the zip was built from HEAD, by the commit
-    # written beside the zip (the export packs the working tree, so build from a checkout of the commit to push).
+    # The local zip's smoke is the Proton run, which takes its own locks. It checks the zip was built from HEAD's clean tree, by
+    # the commit written beside the zip (the export packs the working tree, so build from a clean checkout of the commit to push).
     if (( CROSS )); then
-        git -C "${ROOT}" rev-parse HEAD > "${zip}.commit"
+        build_commit_write "${ROOT}" "${zip}.commit"
         (( SMOKE )) || exit 0
         exec "${ROOT}/scripts/proton_smoke.sh" --local "${zip}"
     fi

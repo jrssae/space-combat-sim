@@ -388,7 +388,7 @@ class NativeBuildStampTests(unittest.TestCase):
         return sum(1 for call in self.cargo_calls() if call.startswith("build"))
 
     def cleans(self) -> int:
-        return sum(1 for call in self.cargo_calls() if call == "clean --release -p godot-bindings")
+        return sum(1 for call in self.cargo_calls() if call == "clean --release --locked -p godot-bindings")
 
     def test_a_missing_library_is_built_then_up_to_date(self) -> None:
         self.assertEqual(self.native("--check").returncode, 1)
@@ -421,6 +421,17 @@ class NativeBuildStampTests(unittest.TestCase):
         self.assertEqual(self.native().returncode, 0)
         self.assertEqual(self.native("--check", GODOT4_BIN=str(link)).returncode, 0)
 
+    def test_an_engine_that_prints_no_version_stops_the_build(self) -> None:
+        self.set_version("")
+        result = self.native()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("printed no --version", result.stderr)
+        self.assertEqual(self.native("--check").returncode, 1)
+        missing = self.native(GODOT4_BIN=str(self.root / "engine" / "none"))
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("no engine at", missing.stderr)
+        self.assertEqual(self.cargo_calls(), [])
+
     def test_a_changed_source_rebuilds(self) -> None:
         self.assertEqual(self.native().returncode, 0)
         os.utime(self.source, None)
@@ -449,6 +460,74 @@ class NativeBuildStampTests(unittest.TestCase):
         self.assertEqual(setup.returncode, 2)
         self.assertIn("go.microsoft.com", setup.stderr)
         self.assertFalse((self.root / ".tools" / "xwin").exists())
+
+class BuildCommitTests(unittest.TestCase):
+    """The local Windows zip records the commit it was built from and whether the working tree was dirty
+    (build_release.sh --windows); proton_smoke.sh --local refuses anything but HEAD's clean build unless --any-commit.
+    Runs the two scripts' copies in a scratch git repository."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+        (self.repo / "scripts").mkdir()
+        for name in ("lib_release.sh", "proton_smoke.sh"):
+            shutil.copy2(ROOT / "scripts" / name, self.repo / "scripts" / name)
+        (self.repo / "file.txt").write_text("one\n")
+        self.git("init", "-q")
+        self.git("add", ".")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "one")
+        self.zip = self.repo / "game.zip"
+        self.zip.write_bytes(b"zip")
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(self.repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+    def lib(self, call: str) -> str:
+        script = f'source scripts/lib_release.sh; {call} . game.zip.commit'
+        return subprocess.run(["bash", "-c", script], cwd=self.repo, capture_output=True, text=True, check=True).stdout
+
+    def smoke(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["bash", "scripts/proton_smoke.sh", "--local", "game.zip", *args],
+            cwd=self.repo, env={**os.environ, "TMPDIR": str(self.repo / "tmp")}, capture_output=True, text=True, check=False,
+        )
+
+    def test_a_clean_build_of_head_passes(self) -> None:
+        self.lib("build_commit_write")
+        self.assertEqual((self.repo / "game.zip.commit").read_text().split(), [self.git("rev-parse", "HEAD"), "clean"])
+        self.assertEqual(self.lib("build_commit_problem"), "")
+        result = self.smoke("--check-commit")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(self.git("rev-parse", "HEAD")[:8], result.stdout)
+
+    def test_a_dirty_build_is_refused_unless_any_commit(self) -> None:
+        (self.repo / "file.txt").write_text("two\n")
+        self.lib("build_commit_write")
+        self.assertEqual((self.repo / "game.zip.commit").read_text().split()[1], "dirty")
+        self.assertIn("dirty working tree", self.lib("build_commit_problem"))
+        result = self.smoke("--check-commit")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("dirty working tree", result.stderr)
+        self.assertIn("--any-commit", result.stderr)
+
+    def test_a_build_of_another_commit_is_refused(self) -> None:
+        self.lib("build_commit_write")
+        (self.repo / "file.txt").write_text("two\n")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-am", "two")
+        self.assertIn("not HEAD", self.lib("build_commit_problem"))
+        self.assertEqual(self.smoke("--check-commit").returncode, 1)
+
+    def test_a_zip_without_its_commit_file_is_refused(self) -> None:
+        result = self.smoke("--check-commit")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("game.zip.commit", result.stderr)
+
+    def test_any_commit_and_check_commit_need_a_local_zip_and_exclude_each_other(self) -> None:
+        self.assertEqual(self.smoke("--any-commit", "--check-commit").returncode, 2)
+        alone = subprocess.run(["bash", "scripts/proton_smoke.sh", "--check-commit"], cwd=self.repo, capture_output=True,
+                               text=True, check=False)
+        self.assertEqual(alone.returncode, 2)
 
 if __name__ == "__main__":
     unittest.main()
