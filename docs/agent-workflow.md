@@ -8,7 +8,6 @@ the other platforms and the command list. Read the section you need.
 - `docs/playtest.md`: how the maintainer runs the game, and the human (H) acceptance checklists.
 - `docs/design-references.md`: written descriptions of the reference designs (Starfury, station, raiders, bots).
 - `docs/research-notes.md`: verified versions, URLs, container quirks.
-- `docs/third-party.md`: every dependency and its license; a new dependency enters it in the same commit, GPL-3.0 compatible.
 - `docs/howto-faction-fighter.md` and `docs/howto-capital-ship.md`: read the recipe before building a fighter or a capital.
 - `docs/architecture/foundations.md` §1: the pinned stack (engine version, renderer, platforms).
 
@@ -91,6 +90,12 @@ Never amend, rebase or rewrite a commit; a mistake is fixed by a new commit. Do 
   runs (Windows: `workflow_dispatch` of `ci.yml`), `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` on the merge
   candidate (`docs/architecture/platforms.md` §23.6).
 - Older docs and code use the milestone numbers from before the renumbering; `docs/roadmap.md` "After the tutorial" has the map.
+
+## Dependencies
+
+- Every dependency and its license are in `docs/third-party.md`; a new one enters it in the same commit, GPL-3.0 compatible.
+- A new native dependency builds on every platform's toolchain (Windows: MSVC and the static C runtime;
+  `docs/architecture/platforms.md` §23.4).
 
 ## STL fidelity
 

@@ -21,7 +21,7 @@ milestone files, GPU runs, screenshots, STL fidelity, cinematic shots, dependenc
 Budget: 30k tokens counting existing files. A mission also reads its own milestone file (about 1k). A new verb or trigger
 adds `docs/architecture/missions.md` (5.6k, the mission framework and "Adding a verb or trigger") and the files it edits.
 
-- `CLAUDE.md` (1.8k)
+- `CLAUDE.md` (1.9k)
 - `docs/missions/authoring.md` (5.3k)
 - `docs/missions/api.md` (3.1k)
 - `docs/missions/scenario-schema.md` (5.1k)

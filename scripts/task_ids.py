@@ -358,16 +358,21 @@ def main(argv=None, root: str = ROOT) -> int:
             print(line)
         return 1 if bad else 0
     files = milestone_files(root)
-    qualified = [TASK_ID.fullmatch(t.upper()) for t in a.ids]
     default = a.milestone
-    if default is None and (not a.ids or not all(m and m.group(1) in files for m in qualified)):
+    # The current milestone is needed only for bare ids, so qualified lookups work whatever the roadmap says.
+    if default is None and (not a.ids or any(not TASK_ID.fullmatch(t.upper()) for t in a.ids)):
         default = current_milestone(root)
         if default is None:
             return 2
     cache = {}
+    code = 0
     for tid in a.ids or sorted(tasks(default), key=lambda t: int(t[1:])):
         m = TASK_ID.fullmatch(tid.upper())
-        path = files.get(m.group(1), default) if m else default
+        if m and m.group(1) not in files:
+            print(f"{tid.upper()} (no milestone file)")
+            code = 1
+            continue
+        path = files[m.group(1)] if m else default
         tid = tid.upper().split("-")[-1]
         rows = cache.setdefault(path, tasks(path))
         if tid not in rows:
@@ -375,7 +380,7 @@ def main(argv=None, root: str = ROOT) -> int:
             continue
         desc, status = rows[tid]
         print(f"{tid} ({desc})" + (f"  [{status}]" if a.status else ""))
-    return 0
+    return code
 
 
 if __name__ == "__main__":

@@ -17,11 +17,13 @@ does not move.
 - `docs/roadmap.md`: every milestone and its Status. `docs/milestones/`: one file per milestone with its task table, and
   each task's detail in `docs/milestones/<m>/T<nn>.md`.
 - `docs/architecture.md`: the index of the design contract. `docs/history/` is an archive, never the current rule.
+- Recipes: `docs/howto-faction-fighter.md`, `docs/howto-capital-ship.md`; read before building a fighter or a capital.
 - Reference images are not in the repo; ask the maintainer for them.
 
 ## Find your task
 
-1. A branch named exactly `m<N>` (or `m<N>.<n>`) names milestone M<N>; if its roadmap Status is not `in progress`, ask.
+1. A branch named exactly `m<N>` names the milestone of that number (`m<N>.<n>` is M<N>.<n>); if its roadmap Status is
+   not `in progress`, ask.
    Any other branch (`main`, `m<N>-t<nn>`, `m<N>-<name>`, `t3/...`, `worktree-...`) names none: take the roadmap's one
    `in progress` row; if none or several, ask the maintainer. Never pick one by a file's name or date.
 2. A given task id must belong to that milestone, or ask. Without one, take the first row of its task table that is not
@@ -59,11 +61,11 @@ does not move.
   input stay on the main thread. No engine call off the main thread, no GDScript threads or `WorkerThreadPool` for gameplay.
   Randomness is a seeded per-entity hash, never a shared RNG: results match with 1 and 6 threads and between `sim_step`
   threaded and `delayed`.
-- Gameplay never reads `Input`; ships consume `FlightCommand` and `CombatCommand`. World objects live under `World`, spawned
-  from `UniversePos`; gameplay time comes from `delta` or `SimClock`, never the wall clock.
+- Seams for the long-term design (architecture §14): gameplay never reads `Input`, ships consume `FlightCommand` and
+  `CombatCommand`; world objects live under `World`, spawned from `UniversePos`; gameplay time comes from `delta` or
+  `SimClock`, never the wall clock.
 - Motion stays Newtonian: zero damping on project and body (`DAMP_MODE_REPLACE`), forces re-applied every physics tick;
-  the damping guard tests stay. Gravity only near a planet, moon or star;
-  nothing smaller than a moon pulls.
+  the damping guard tests stay. Gravity only near a planet, moon or star; nothing smaller than a moon pulls.
 - New subsystems register console commands and a state provider with `DebugConsole`, listed in `info.md`. New settings are
   `SettingsSchema` entries. The ` key belongs to the console.
 - Locks: wrap every Godot or asset-building command in `scripts/godot_lock.sh` with `SCS_LOCK_LABEL=<task id>`; never
