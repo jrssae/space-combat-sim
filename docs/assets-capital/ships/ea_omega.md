@@ -75,7 +75,7 @@ every part joined to the rest through parts that cut into or come within 5 cm of
 each other stands off the hull. The measure stretches loose boxes to the hull, then moves each group still loose as one onto the
 hull's nearest point (within 3 m, sunk 2 cm in; a group farther off stood on something the build does not have and is left out:
 none this round). The weapon mounts that share a gun keep their positions; their small carrier blocks sit on the nearest hull corner
-(`assets/ea_omega._seat_carriers`).
+(`ea_omega._seat_carriers` in `tools/procgen/assets/ea_omega.py`).
 
 **Shaped pieces by region** (`ea_omega_data`; 8 lathes, 44 lofts, 449 hull sets; their twins' copies besides): beam pods 4 (the
 starboard pod's housing as a hull, its rings as lofts; the port pod its copy turned), bow face 6 (the forward thrusters' ring tanks,
@@ -237,12 +237,12 @@ name letter painted flush low on the leaning panel (the raised board the Agamemn
 dorsal mast's, keel mast's and probe's tips (each standing on its tip's collision);
 black and yellow warning stickers (`core/hull_decals.HAZARD`, drawn in code) on the spine's core beside the fore collar and the
 housing; the nacelles' rings in the look's rust paint (the Agamemnon's red-orange engines, toned to the stills). Every mark is
-lifted onto the outermost built face along its normal (`assets/ea_omega._marks_on_faces`, within 8 m, 5 cm proud), so no mark sits
+lifted onto the outermost built face along its normal (`ea_omega._marks_on_faces` in `tools/procgen/assets/ea_omega.py`, within 8 m, 5 cm proud), so no mark sits
 inside a fitting or floats off a recess. The drawn hull is shaded flat across its hard corners (`core/bleed.split_hard_corners`: boxes
 welded for their charts read as balloons) and leaves out a piece 85 % or more buried in another part's closed surface
 (`core/bleed.buried_pieces`), unless another piece hangs from it. No two pieces of the drawn hull may z-fight (Q109's scan, `core/coplanar.flicker_hits`,
 pieces within 2 cm, facing the same way, overlapping): 481 pairs before, mostly fittings merged into one greeble part, none after
-`assets/ea_omega._no_flicker` (`coplanar.separate_meshes`) sets the smaller piece's face 3 cm back, or a thin one 3 cm proud, a step at a time (21 cm at most; the harness's presence check allows 25 cm).
+`ea_omega._no_flicker` in `tools/procgen/assets/ea_omega.py` (`coplanar.separate_meshes`) sets the smaller piece's face 3 cm back, or a thin one 3 cm proud, a step at a time (21 cm at most; the harness's presence check allows 25 cm).
 
 ### In the game
 
