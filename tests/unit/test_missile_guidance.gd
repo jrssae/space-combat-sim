@@ -1,7 +1,7 @@
 extends GutTest
 ## The missile stand-in's guidance (M4-T12, Q19): proportional navigation at a constant speed with a turn rate limit. Pure
 ## kinematics on the native rows' maths (`ScsWeaponRows.steer`, what the game's missiles fly; M6-T18 moved these scenarios
-## off the GDScript `MissileStandin.steer`, which stays as `test_missile_kernel`'s oracle): a missile launched at a crossing
+## off the GDScript `MissileStandin.steer`, since removed; `test_missile_kernel` holds its recording): a missile launched at a crossing
 ## fighter closes and hits within its lifetime at the stand-in's turn rate and misses at a tenth of it.
 
 const DT: float = 1.0 / 60.0

@@ -284,7 +284,8 @@ pub fn in_beam_reach(target_at: Vector3, at: Vector3) -> bool {
     f64::from(dist_sq(target_at, at)) <= BEAM_RANGE_M * BEAM_RANGE_M
 }
 
-/// `MissileStandin.steer`: proportional navigation for one tick, the velocity turned toward `nav_gain` times the line of
+/// Proportional navigation (the GDScript `MissileStandin.steer` it replaced is recorded in
+/// `tests/fixtures/parity/missile_kernel.json`) for one tick, the velocity turned toward `nav_gain` times the line of
 /// sight's turn by at most `max_turn_rate`, at the same speed; straight on once the target is behind or on top of it.
 pub fn steer(
     position: Vector3,

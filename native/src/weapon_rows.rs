@@ -829,7 +829,7 @@ impl ScsWeaponRows {
         f64::from(wk::angle_to(a, b))
     }
 
-    /// `MissileStandin.steer`.
+    /// A missile's proportional navigation for one tick (`weapon_kernels::steer`).
     #[func]
     fn steer(
         position: Vector3,

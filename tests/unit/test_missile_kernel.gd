@@ -1,11 +1,15 @@
 extends GutTest
 ## The missile kernel on the core's rows (M4-T20, architecture §17.13): a guided missile's proportional navigation runs
-## natively over its target's row, bit for bit with the maths in `MissileStandin.steer`. Compared on seeded inputs and on
-## seeded flights at a weaving target, side by side with the maths; a target hidden after the tick's sync is read again
-## and dropped, and a missile with no core to read flies straight on.
+## natively over its target's row, bit for bit with the steering recorded in `tests/fixtures/parity/missile_kernel.json`
+## (taken from the GDScript maths this kernel replaced, `MissileStandin.steer`, since removed). Compared on seeded inputs and
+## on seeded flights at a weaving target; a target hidden after the tick's sync is read again and dropped, and a missile
+## with no core to read flies straight on.
 
 const NATIVE_CLASS: StringName = &"ScsWeaponRows"
 const DT: float = 1.0 / 60.0
+const FIXTURE: String = "missile_kernel"
+## The steering results are kept as digests of this many in a row, so a mismatch says which chunk moved.
+const CHUNK: int = 100
 
 var world: WorldFrame
 var projectiles: Node3D
@@ -34,11 +38,19 @@ func after_each() -> void:
 	Factions.reset()
 
 
-func test_the_guidance_maths_match_the_gdscript_bit_for_bit() -> void:
-	var rows: Object = ClassDB.instantiate(NATIVE_CLASS)
+# `values` as one digest per `CHUNK` of them, and how many there are.
+static func _chunks(values: Array) -> Dictionary:
+	var digests: Array = []
+	for start: int in range(0, values.size(), CHUNK):
+		digests.append(ParityFixture.digest(values.slice(start, start + CHUNK)))
+	return {"count": values.size(), "chunks": digests}
+
+
+# The seeded guidance inputs as [at, velocity, target, target velocity, turn rate].
+static func _guidance_cases() -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31
-	var mismatches: Array[String] = []
+	var cases: Array = []
 	for i: int in 5000:
 		var at := Vector3(rng.randf_range(-2e4, 2e4), rng.randf_range(-2e4, 2e4), rng.randf_range(-2e4, 2e4))
 		var heading := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
@@ -53,13 +65,18 @@ func test_the_guidance_maths_match_the_gdscript_bit_for_bit() -> void:
 				velocity = Vector3.ZERO  # no speed
 			2:
 				target_v = velocity  # no closing at all
-		var gain: float = MissileStandin.NAV_GAIN
-		var rate: float = MissileStandin.TURN_RATE_RAD_S * (1.0 if i % 7 != 0 else 0.1)
-		var expected: Vector3 = MissileStandin.steer(at, velocity, target, target_v, gain, rate, DT)
-		var got: Vector3 = rows.steer(at, velocity, target, target_v, gain, rate, DT)
-		if var_to_bytes(expected) != var_to_bytes(got):
-			mismatches.append("%d: %s against %s" % [i, expected, got])
-	assert_eq(mismatches.size(), 0, "the native guidance equals the GDScript's bit for bit: %s" % [mismatches.slice(0, 5)])
+		cases.append([at, velocity, target, target_v, MissileStandin.TURN_RATE_RAD_S * (1.0 if i % 7 != 0 else 0.1)])
+	return cases
+
+
+func test_the_guidance_maths_match_the_recorded_steering_bit_for_bit() -> void:
+	var recorded: Variant = ParityFixture.stored(FIXTURE, "guidance_seed_31")
+	assert_not_null(recorded, "the steering was recorded")
+	var rows: Object = ClassDB.instantiate(NATIVE_CLASS)
+	var steered: Array = []
+	for c: Array in _guidance_cases():
+		steered.append(rows.steer(c[0], c[1], c[2], c[3], MissileStandin.NAV_GAIN, c[4], DT))
+	assert_eq(ParityFixture.encode(_chunks(steered)), recorded, "the native guidance steers every input as recorded, bit for bit")
 
 
 # A frozen fighter with a marker and a hull, moved by hand.
@@ -93,43 +110,46 @@ func _rows(core: SimCore) -> Object:
 	return rows
 
 
-func test_a_missile_on_the_rows_flies_the_gdscript_missiles_path_bit_for_bit() -> void:
+# The weaving target's velocity at `t`: triangle waves, so no sine or cosine of the host's libm enters the flight.
+static func _weave(weave: float, t: float) -> Vector3:
+	return Vector3(150.0 * _triangle(weave * t), 40.0 * _triangle(2.0 * weave * t + 1.0), 180.0)
+
+
+# A wave of period 4 between -1 and 1, in plain arithmetic.
+static func _triangle(x: float) -> float:
+	return absf(fposmod(x, 4.0) - 2.0) - 1.0
+
+
+func test_a_missile_on_the_rows_flies_the_recorded_path_bit_for_bit() -> void:
+	var recorded: Variant = ParityFixture.stored(FIXTURE, "flights_seed_4")
+	assert_not_null(recorded, "the flights were recorded")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
 	var core: SimCore = SimCore.attach(world)
 	var rows: Object = _rows(core)
+	var flights: Array = []
 	for flight: int in 4:
 		var start := Vector3(rng.randf_range(-3000, 3000), rng.randf_range(-500, 500), rng.randf_range(-3000, 3000))
 		var target: RigidBody3D = _fighter(start + Vector3(rng.randf_range(2000, 4000), 0.0, rng.randf_range(-2000, 2000)))
 		var on_rows: Projectile = _missile(start, target)
-		var reference: Projectile = _missile(start, target)
 		var weave: float = rng.randf_range(0.3, 1.5)
 		var guide_rows: MissileStandin = MissileStandin.of(on_rows)
-		var guide_ref: MissileStandin = MissileStandin.of(reference)
-		var steps: int = 0
+		var steered: Array = []
 		for tick: int in 900:
-			var t: float = float(tick) * DT
-			var velocity := Vector3(150.0 * sin(weave * t), 40.0 * cos(2.0 * weave * t), 180.0)
+			var velocity: Vector3 = _weave(weave, float(tick) * DT)
 			target.global_position += velocity * DT
 			target.linear_velocity = velocity
 			core.sync_now()
 			MissileStandin.native_rows = rows
 			var v_rows: Vector3 = guide_rows.step(on_rows, DT)
 			MissileStandin.native_rows = null
-			var v_ref: Vector3 = MissileStandin.steer(reference.global_position, reference.velocity, target.global_position,
-					target.linear_velocity, MissileStandin.NAV_GAIN, guide_ref.turn_rate_rad_s, DT)
-			if var_to_bytes(v_rows) != var_to_bytes(v_ref):
-				fail_test("flight %d tick %d: %s against %s" % [flight, tick, v_rows, v_ref])
-				return
-			for pair: Array in [[on_rows, v_rows], [reference, v_ref]]:
-				var m: Projectile = pair[0]
-				m.velocity = pair[1]
-				m.global_position += m.velocity * DT
-			steps += 1
+			steered.append(v_rows)
+			on_rows.velocity = v_rows
+			on_rows.global_position += v_rows * DT
 			if on_rows.global_position.distance_to(target.global_position) < 5.0:
 				break
-		assert_eq(var_to_bytes(on_rows.global_position), var_to_bytes(reference.global_position), "flight %d: the same path, %d ticks" % [flight, steps])
-		assert_eq(guide_rows.target_id, guide_ref.target_id, "the same target kept")
+		flights.append({"steers": _chunks(steered), "end": on_rows.global_position, "target_kept": guide_rows.target_id != 0})
+	assert_eq(ParityFixture.encode(flights), recorded, "every flight steers as recorded, to the same end, bit for bit")
 	assert_gt(MissileStandin.native_steers, 0, "the rows answered")
 
 

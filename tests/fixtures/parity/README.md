@@ -279,3 +279,9 @@ in `native/src/kernels/tests.rs`, and the native pass keeps its recorded rounds 
 test's 1 500-tick seeded run (six bodies, contacts, thrust, swept and kept pairs, rebases): they gave the same bits. Kept: every
 landed ram (tick, hull, other, dv, severity, point, normal, relative speed; 2 945 of them, in digests of 100), the 2 832 answers to
 the pair queries and the count of swept meetings (783). Pure native with no trig or Jolt, read in both modes.
+
+**M9.6-T04: `missile_kernel.json`** replaces `MissileStandin.steer` (the GDScript proportional navigation `test_missile_kernel`
+held the native kernel to). Recorded on Linux, 2026-12-11, by running that maths beside the kernel: the kernel's steering on 5 000
+seeded inputs (digests of 100) and four seeded flights at a weaving target (every tick's velocity in digests of 100, the end point,
+whether the target was kept); both agreed bit for bit. The weave is now a triangle wave in plain arithmetic, so no host sine enters
+the flight and the recording reads the same everywhere.
