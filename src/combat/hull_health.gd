@@ -38,7 +38,7 @@ func _init(p_max_hp: float = 100.0) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and id >= 0 and DamageStore.store != null:
+	if what == NOTIFICATION_PREDELETE and id >= 0 and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
 		DamageStore.store.hull_free(id)
 		DamageStore.forget(DamageStore.ON_HULL, id)
 

@@ -7,11 +7,7 @@ bumping versions. "Container" means the Claude cloud Linux container used for im
 
 | Item | Verified value | How |
 |---|---|---|
-| Latest stable Godot | **4.7.2-stable** (4.7 stable 2026-06-19; 4.7.2 is a maintenance release). **4.8-rc1** exists (2026-11-28); 4.8-stable does not yet | GitHub release asset exists and runs; `4.7.3-stable` and `4.8-stable` assets return 404 (rechecked 2026-11-28); `4.8-rc1` is at `github.com/godotengine/godot-builds/releases` and was evaluated in M10-T83 (`docs/research/godot-4-8-evaluation.md`) |
-| Linux editor binary | `https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip` (77,860,424 bytes) | Downloaded in the container in 3.4 s |
-| SHA-256 of that zip | `cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4` | `sha256sum` after download |
-| Windows editor binary | `Godot_v4.7.2-stable_win64.exe.zip` (86,013,866 bytes), SHA-256 `731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953` (pinned in `scripts/setup_godot.sh`) | M9-T02; the section "Godot editor and export templates on Windows" below has the SHA-512, the wrapper and the template file names |
-| `--version` output | `4.7.2.stable.official.ed1daf0bf` | Ran `--headless --version` in the container (no GPU, no X) |
+| Godot (pinned) | **4.8-stable** (2026-12-10) from `github.com/godotengine/godot-builds` (official; holds stable releases too). Zip SHA-256 (each matches the release's `SHA512-SUMS.txt`): Linux `Godot_v4.8-stable_linux.x86_64.zip` `df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893`; Windows `..._win64.exe.zip` `a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001`; macOS `..._macos.arm64.zip` `dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a`. 4.8 ships no universal macOS editor, and its `macos.zip` template already holds the `.arm64` binaries. `--version` `4.8.stable.official.6b1d9928d`. gdext has no `api-4-8` (0.5.6 stops at `api-4-7`): `native/` uses `api-custom` with `GODOT4_BIN`. 4.7.2 (pinned until M9.6) is in git history | `sha512sum -c`, `sha256sum` |
 | Default renderer | `forward_plus` | `ProjectSettings.get_setting("rendering/renderer/rendering_method")` headless |
 | 3D physics default | Jolt is the default for **new** projects since 4.6; a hand-written `project.godot` reports `physics/3d/physics_engine = "DEFAULT"`, so **set `"Jolt Physics"` explicitly** | 4.6 release coverage; headless probe |
 | Headless physics | RigidBody3D forces/torques integrate normally under `--headless` with both Jolt and GodotPhysics3D | Scratch SceneTree script: 50 kN on 10 t for 60 ticks gave 4.76 m/s |
@@ -163,6 +159,8 @@ read/write lock (shared for readers, exclusive for writers, a gate so a waiting 
   `ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079`
   (checked by `scripts/setup_export_templates.sh`, which keeps only `linux_release.x86_64` and `linux_debug.x86_64` on Linux, and the
   four Windows files under Git Bash: "Godot editor and export templates on Windows" below).
+- Since M9.6-T02: `Godot_v4.8-stable_export_templates.tpz` (1.35 GB), SHA-512 from the release's `SHA512-SUMS.txt`, pinned in
+  `setup_export_templates.sh`; `build_release.sh` derives the folder name (`4.8.stable`) from the pin.
 - `scripts/build_release.sh` puts the templates where Godot's self-contained mode looks (`.tools/godot/._sc_` beside the editor,
   copies under `.tools/godot/editor_data/export_templates/4.7.2.stable/`; M9-T02; it was an `XDG_DATA_HOME` link before), so nothing
   under `~/.local` or `%APPDATA%` is touched, and on Linux `XDG_DATA_HOME=.tools/xdg` keeps the game's own data. It builds the native library, the assets, imports,

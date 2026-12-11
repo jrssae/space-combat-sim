@@ -4,6 +4,6 @@
 docs/assets-capital/shared.md 17071 tokens
 docs/assets-station/exterior.md 14519 tokens
 docs/milestones/m10-factions-and-capital-ships.md 37790 tokens
-docs/research-notes.md 18610 tokens
+docs/research-notes.md 18579 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12586 tokens # shrink-only (AC6); grew by the M9.6 row (planned 2026-12-11) and the inserted milestones' dates (M9.6-T01)

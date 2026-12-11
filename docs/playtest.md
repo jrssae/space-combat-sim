@@ -14,7 +14,7 @@ Requirements: Linux x86_64, a Vulkan GPU driver, `git`, `curl`, `unzip`, `python
 git clone https://github.com/jrssae/space-combat-sim.git
 cd space-combat-sim
 git checkout m1-first-flight            # until it is merged into main
-scripts/setup_godot.sh                  # Godot 4.7.2 into .tools/godot/ (SHA-256 checked)
+scripts/setup_godot.sh                  # Godot 4.8 into .tools/godot/ (SHA-256 checked)
 scripts/gen_assets.sh                   # generates the Starfury, nav buoys and sky (a few seconds)
 .tools/godot/godot --path . --import    # first import of the generated assets (~10 s)
 ```

@@ -70,6 +70,16 @@ godot_default_bin() {
     if is_windows; then echo "${root}/.tools/godot/godot.exe"; else echo "${root}/.tools/godot/godot"; fi
 }
 
+# export_godot4_bin: gdext's api-custom makes the Godot bindings from the engine binary, so every cargo build and test needs
+# GODOT4_BIN. native/.cargo/config.toml names .tools/godot/godot, which is right on Linux and macOS but not on Windows
+# (godot.exe), so the scripts that run cargo set it here: an existing GODOT4_BIN wins, then GODOT_BIN, then the editor
+# setup_godot.sh installs. Windows gets a C:/ path, which cargo and the bindings' build script read.
+export_godot4_bin() {
+    local bin="${GODOT4_BIN:-${GODOT_BIN:-$(godot_default_bin)}}"
+    if is_windows; then bin="$(cygpath -m "${bin}")"; fi
+    export GODOT4_BIN="${bin}"
+}
+
 # brew_prefix <formula>: where Homebrew keeps the formula's files, or nothing when it is not installed. Looks in the two usual
 # prefixes before asking `brew`, which takes a tenth of a second per call.
 brew_prefix() {

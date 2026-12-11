@@ -81,7 +81,7 @@ static func make(p_sections: StationSections, p_mounts: GridMountHealth, section
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and ledger >= 0 and DamageStore.store != null:
+	if what == NOTIFICATION_PREDELETE and ledger >= 0 and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
 		DamageStore.store.station_free(ledger)
 		DamageStore.forget(DamageStore.ON_STATION, ledger)
 

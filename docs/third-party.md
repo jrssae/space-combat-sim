@@ -91,13 +91,14 @@ were measured into a committed table is credited under "Reference-derived data" 
 
 | Component | Version | Licence | Role |
 |---|---|---|---|
-| Godot Engine | 4.7.2-stable | MIT | Engine (installed locally by `scripts/setup_godot.sh`, never committed) |
-| Godot export templates (Linux x86_64 release and debug; on Windows the x86_64 release and debug `.exe` and their `_console.exe` wrappers, M9-T02) | 4.7.2-stable | MIT | Release builds: an export is the template plus the project's pack (installed locally by `scripts/setup_export_templates.sh`, one `.tpz` and one SHA-512 for both OSes, never committed) |
-| Godot editor for Windows (`Godot_v4.7.2-stable_win64.exe`, its console wrapper) | 4.7.2-stable | MIT | Engine on Windows (installed locally by `scripts/setup_godot.sh`, SHA-256 checked, never committed or shipped) |
+| Godot Engine | 4.8-stable | MIT | Engine (installed locally by `scripts/setup_godot.sh`, never committed) |
+| Godot export templates (Linux x86_64 release and debug; on Windows the x86_64 release and debug `.exe` and their `_console.exe` wrappers, M9-T02; on macOS `macos.zip`) | 4.8-stable | MIT | Release builds: an export is the template plus the project's pack (installed locally by `scripts/setup_export_templates.sh`, one `.tpz` and one SHA-512 for every OS, never committed) |
+| Godot editor for Windows (`Godot_v4.8-stable_win64.exe`, its console wrapper) | 4.8-stable | MIT | Engine on Windows (installed locally by `scripts/setup_godot.sh`, SHA-256 checked, never committed or shipped) |
+| Godot editor for macOS (`Godot_v4.8-stable_macos.arm64.zip`, Apple Silicon; 4.8 ships no universal editor) | 4.8-stable | MIT | Engine on macOS (installed locally by `scripts/setup_godot.sh`, SHA-256 checked, never committed or shipped) |
 | appimagetool (M9-T18) | 1.9.1 (`appimagetool-x86_64.AppImage`, SHA-256 `ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0`) | MIT | Build tool: packs the Linux AppImage (`scripts/build_appimage.sh`); downloaded and checked by `scripts/setup_appimagetool.sh` into `.tools/appimage/`, never committed or shipped. https://github.com/AppImage/appimagetool |
 | AppImage type-2 runtime (M9-T18) | 20251108 (`runtime-x86_64`, SHA-256 `2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d`) | MIT (with the static squashfuse and libfuse3 it links under their own licences: LGPL-2.1 and BSD-2-Clause) | The few hundred KB at the head of the AppImage that mounts it through FUSE with no `libfuse2` needed (D9.8); a downloaded file, embedded into each AppImage by `appimagetool --runtime-file`. https://github.com/AppImage/type2-runtime |
-| Jolt Physics | bundled in Godot 4.7 | MIT | 3D physics backend |
-| SDL3 | bundled in Godot 4.7 | Zlib | Gamepad input backend |
+| Jolt Physics | 5.6.0, bundled in Godot 4.8 | MIT | 3D physics backend |
+| SDL3 | bundled in Godot 4.8 | Zlib | Gamepad input backend |
 | Python | 3.11+ | PSF-2.0 | Asset generators in `tools/` |
 | NumPy | 2.x | BSD-3-Clause | Asset generators |
 | Pillow | 10+ (optional) | MIT-CMU | `tools/refview` only (development only: renders the untracked reference models into the gitignored `reports/refs/`); the game's PNGs come from `tools/procgen/core/image.py` |
@@ -112,7 +113,10 @@ run while it compiles (procedural macros, code generation, build scripts).
 |---|---|---|---|
 | godot-rust gdext: `godot`, `godot-core`, `godot-ffi`, `godot-cell` | 0.5.5 | MPL-2.0 | Linked: the Rust bindings to Godot's GDExtension API |
 | godot-rust gdext: `godot-macros`, `godot-codegen`, `godot-bindings` | 0.5.5 | MPL-2.0 | Build: the class macros and the generated API |
-| `gdextension-api` (godot-rust) | 0.5.1 | MPL-2.0 | Build: Godot's prebuilt API description for gdext |
+| `gdextension-api` (godot-rust) | 0.5.1 | MPL-2.0 | Build: Godot's prebuilt API description for gdext (unused with `api-custom`, still in the lock) |
+| regex, regex-automata, regex-syntax (gdext `api-custom`) | 1.13.2, 0.4.19, 0.8.12 | MIT OR Apache-2.0 | Build: reads the engine's own API dump |
+| aho-corasick, memchr (through regex) | 1.1.5, 2.8.3 | Unlicense OR MIT | Build: string search for regex |
+| which (gdext `api-custom`) | 8.0.6 | MIT | Build: finds the Godot binary that `GODOT4_BIN` names (`native/.cargo/config.toml`) |
 | glam | 0.32.1 | MIT OR Apache-2.0 | Linked: vector maths inside gdext |
 | libc | 0.2.191 | MIT OR Apache-2.0 | Linked: C types for the FFI |
 | Rust toolchain and standard library | 1.99.1 (`native/rust-toolchain.toml`) | MIT OR Apache-2.0 | Compiler (the user's own rustup); std is linked into the library |

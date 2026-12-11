@@ -2,7 +2,7 @@
 ; (M4-T37): when it is missing, Godot logs that it cannot open it and the game refuses to start (NativeLib.refusal).
 [configuration]
 entry_symbol = "gdext_rust_init"
-compatibility_minimum = 4.7
+compatibility_minimum = 4.8
 reloadable = false
 
 [libraries]

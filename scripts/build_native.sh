@@ -48,6 +48,7 @@ start="${SECONDS}"
 if command -v rustup > /dev/null && ! rustup show active-toolchain > /dev/null 2>&1; then
     rustup toolchain install
 fi
+export_godot4_bin
 cargo build --release --locked
 built="${CARGO_TARGET_DIR}/release/$(native_lib_name)"
 [[ -f "${built}" ]] || { echo "build_native.sh: cargo did not produce ${built}" >&2; exit 1; }

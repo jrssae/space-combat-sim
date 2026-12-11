@@ -18,7 +18,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 
 ## Decisions
 
-- **D1** (M1) Godot 4.7.2 (latest stable at planning time) [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
+- **D1** (M1) Godot 4.7.2 (latest stable at planning time); moved to 4.8-stable in M9.6 (texture streaming, faster load, Jolt 5.6) [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
 - **D2** (M1) Every hull is a textured polygon mesh drawn by Godot's Forward+ renderer ... [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
 - **D3** (M1) No trained or scanned assets. Every mesh and texture map is produced by code from procedurally authored surfaces ... [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
 - **D4** (M1) RigidBody3D + Jolt. Pod nozzle forces are applied at their hardpoint positions (`apply_force`); RCS as central force + torque; no custom integrator [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
@@ -109,7 +109,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - **D9.2** (M9) The Windows runner builds the Windows release: `scs_native.dll` with MSVC, the export with the Windows editor and templates. [architecture/platforms.md](../architecture/platforms.md#231-decisions)
 - **D9.3** (M9) Windows is verified on CI. No agent machine runs Windows, so a task's Windows half is proven on the runner after a push, which the maintainer does or ... [architecture/platforms.md](../architecture/platforms.md#231-decisions)
 - **D9.4** (M9) Linux does not change. The Linux jobs, the "Linux release" preset (embedded pack) and `build_release.sh`'s Linux output are as before [architecture/platforms.md](../architecture/platforms.md#231-decisions)
-- **D9.5** (M9) Jolt is not cross-platform deterministic. Godot 4.7.2's `modules/jolt_physics/SCsub` never defines `JPH_CROSS_PLATFORM_DETERMINISTIC`, so a recording ... [architecture/platforms.md](../architecture/platforms.md#231-decisions)
+- **D9.5** (M9) Jolt is not cross-platform deterministic. Godot's `modules/jolt_physics/SCsub` (4.7.2 and 4.8) [architecture/platforms.md](../architecture/platforms.md#231-decisions)
 - **D9.6** (M9) Other Linux distributions are checked in distroboxes (Arch, CachyOS, Linux Mint) on the maintainer's Linux machine [architecture/platforms.md](../architecture/platforms.md#231-decisions)
 - **D9.7** (M9) The Windows release also runs under Proton (`scripts/proton_smoke.sh`, `umu-run`, one pinned build, its own prefix) on the Linux machine [architecture/platforms.md](../architecture/platforms.md#231-decisions)
 - **D9.8** (M9) Releases are hosted on GitHub only: a tag `v<version>` builds the Linux tarball and the Windows zip (an AppImage joins in M9-T18) [architecture/platforms.md](../architecture/platforms.md#231-decisions)

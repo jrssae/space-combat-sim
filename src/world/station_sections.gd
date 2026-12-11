@@ -153,7 +153,7 @@ func replay(out: PackedFloat64Array) -> float:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and ledger >= 0 and DamageStore.store != null:
+	if what == NOTIFICATION_PREDELETE and ledger >= 0 and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
 		DamageStore.store.sections_free(ledger)
 
 

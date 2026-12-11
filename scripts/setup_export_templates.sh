@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Opt-in: installs Godot's Linux x86_64 export templates into .tools/godot/templates/ so the game can be measured as a
-# release build (editor builds are slower at GDScript). Not part of setup_godot.sh or CI. Idempotent; the 1.28 GB archive is
+# release build (editor builds are slower at GDScript). Not part of setup_godot.sh or CI. Idempotent; the 1.35 GB archive is
 # downloaded to a temporary folder, verified by SHA-512, and deleted again. Only the two Linux x86_64 templates are kept (on Windows,
-# the two windows_*_x86_64.exe templates and their _console.exe wrappers; on macOS, macos.zip, the universal .app template, with
-# its arm64 slices added, M9-T28).
+# the two windows_*_x86_64.exe templates and their _console.exe wrappers; on macOS, macos.zip, whose .app template has had the arm64
+# binaries an arm64 preset asks for since 4.8).
 #
 # Repeat a release run (M4-T03r). A template cannot open a project folder (it rejects --path), so measure an export:
 #   1. Snapshot the commit so working-tree edits never reach the numbers: git archive <commit> | tar -x -C <snap>, copy
@@ -28,10 +28,10 @@
 #   The runtime GLSL ships by itself since M4-T44 (kept .glsl files and addons/scs_export), so include_filter needs no *.glsl.
 set -euo pipefail
 
-GODOT_VERSION="4.7.2-stable"
+GODOT_VERSION="4.8-stable"
 TPZ="Godot_v${GODOT_VERSION}_export_templates.tpz"
-TPZ_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${TPZ}"
-TPZ_SHA512="ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079"
+TPZ_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/${TPZ}"
+TPZ_SHA512="1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT}/scripts/lib_platform.sh"
 if is_windows; then
@@ -52,38 +52,23 @@ have_all() {
     grep -qx "${GODOT_VERSION}" "${DEST}/version.txt" 2> /dev/null
 }
 
-# add_macos_arm64 <macos.zip>: Godot's macOS template is universal only, but an arm64 preset asks for godot_macos_<target>.arm64
-# (M9-T28, Q13: Apple Silicon only), so the arm64 slices of the verified universal binaries are added beside them.
-add_macos_arm64() {
-    local zip="$1" work t dir="macos_template.app/Contents/MacOS"
-    work="$(mktemp -d "${ROOT}/.tools/templates-arm64.XXXXXX")"
-    for t in release debug; do
-        unzip -q -o "${zip}" "${dir}/godot_macos_${t}.universal" -d "${work}"
-        lipo -thin arm64 "${work}/${dir}/godot_macos_${t}.universal" -output "${work}/${dir}/godot_macos_${t}.arm64"
-        rm -f "${work}/${dir}/godot_macos_${t}.universal"
-    done
-    (cd "${work}" && zip -q "${zip}" "${dir}/godot_macos_release.arm64" "${dir}/godot_macos_debug.arm64")
-    rm -rf "${work}"
-}
-
 if have_all; then
     echo "Export templates ${GODOT_VERSION} already installed at ${DEST}"
     exit 0
 fi
 
 mkdir -p "${DEST}"
-# The archive is 1.28 GB, too big for a tmpfs /tmp, so it is staged beside the templates.
+# The archive is 1.35 GB, too big for a tmpfs /tmp, so it is staged beside the templates.
 TMP="$(mktemp -d "${ROOT}/.tools/templates-dl.XXXXXX")"
 trap 'rm -rf "${TMP}"' EXIT
 
-echo "Downloading ${TPZ_URL} (1.28 GB)"
+echo "Downloading ${TPZ_URL} (1.35 GB)"
 curl -fsSL --retry 4 --retry-delay 2 -o "${TMP}/${TPZ}" "${TPZ_URL}"
 echo "${TPZ_SHA512}  ${TMP}/${TPZ}" | sha512sum -c -
 for t in "${KEEP[@]}"; do
     unzip_member "${TMP}/${TPZ}" "${DEST}" "templates/${t}"
     chmod +x "${DEST}/${t}"
 done
-is_macos && add_macos_arm64 "${DEST}/macos.zip"
 echo "${GODOT_VERSION}" > "${DEST}/version.txt"
 is_macos || "${DEST}/${KEEP[0]}" --version || true
 echo "Installed export templates ${GODOT_VERSION} at ${DEST}"

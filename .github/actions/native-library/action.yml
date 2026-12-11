@@ -1,5 +1,6 @@
 # The native library (native/, Rust with gdext; architecture section 17.5), built with Cargo's downloads and build files cached
-# on Cargo.lock and the pinned Rust version (shared by ci.yml and release.yml, M9-T17).
+# on Cargo.lock, the pinned Rust version and the pinned Godot version (shared by ci.yml and release.yml, M9-T17). gdext's
+# api-custom makes its bindings from the installed engine, so every job sets up Godot (setup-godot) before this action.
 name: Build the native library
 description: Restores Cargo's cache and builds the native library into bin/.
 
@@ -24,6 +25,14 @@ runs:
         rustc -vV
         rustc -vV | tr -d '\r' | grep -qx 'host: x86_64-pc-windows-msvc'
 
+    - name: Read pinned Godot version
+      id: godot
+      shell: bash
+      run: |
+        version="$(sed -n 's/^GODOT_VERSION="\(.*\)"$/\1/p' scripts/setup_godot.sh)"
+        [[ -n "${version}" ]] || { echo "Could not read GODOT_VERSION from scripts/setup_godot.sh" >&2; exit 1; }
+        echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
     - name: Cache native build
       uses: actions/cache@v4
       with:
@@ -31,7 +40,7 @@ runs:
           ~/.cargo/registry
           ~/.cargo/git
           .tools/native-target
-        key: native-${{ runner.os }}${{ inputs.cache-suffix }}-${{ hashFiles('native/Cargo.lock', 'native/rust-toolchain.toml') }}
+        key: native-${{ runner.os }}${{ inputs.cache-suffix }}-godot-${{ steps.godot.outputs.version }}-${{ hashFiles('native/Cargo.lock', 'native/rust-toolchain.toml') }}
 
     # On Linux the runner's rustup installs the pinned version on first use. run_tests.sh and build_release.sh find the
     # library up to date.

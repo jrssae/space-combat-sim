@@ -21,7 +21,10 @@ source "${ROOT}/scripts/native_lib_name.sh"
 source "${ROOT}/scripts/lib_release.sh"
 LIBNAME="$(native_lib_name)"
 GODOT="$(godot_default_bin)"
-VERSION="4.7.2.stable"
+# The templates folder is named for the version as Godot reports it ("4.8-stable" -> "4.8.stable"), pinned in
+# setup_export_templates.sh.
+VERSION="$(sed -n 's/^GODOT_VERSION="\(.*\)"$/\1/p' "${ROOT}/scripts/setup_export_templates.sh")"
+VERSION="${VERSION/-/.}"
 if is_windows; then
     PRESET="Windows release"
     OUT="${ROOT}/build/windows"

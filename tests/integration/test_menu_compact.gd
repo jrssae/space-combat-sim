@@ -23,6 +23,7 @@ func _front_end() -> FrontEnd:
 	add_child_autofree(front)
 	front.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	front.size = Vector2(1920.0, 1080.0)  # the headless window is tiny; the layout is judged at the game's size
+	front.position = Vector2.ZERO  # 4.8 grows a centre-growing control both ways when sized
 	await wait_process_frames(3)
 	return front
 
@@ -116,6 +117,7 @@ func _pause_frame(window: Vector2) -> MenuFrame:
 	add_child_autofree(frame)
 	frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	frame.size = window
+	frame.position = Vector2.ZERO  # 4.8 grows a centre-growing control both ways when sized
 	var page := ChoiceListScreen.new()
 	page.setup("PAUSED", PauseMenu.ENTRIES)
 	page.compact = true
@@ -171,6 +173,7 @@ func _described_frame(window: Vector2, descriptions: Array[String]) -> MenuFrame
 	add_child_autofree(frame)
 	frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	frame.size = window
+	frame.position = Vector2.ZERO  # 4.8 grows a centre-growing control both ways when sized
 	var entries: Array[Dictionary] = []
 	for i: int in descriptions.size():
 		entries.append({"id": StringName("e%d" % i), "text": "Entry %d" % i,

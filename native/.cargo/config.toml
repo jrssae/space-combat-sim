@@ -2,3 +2,9 @@
 # build's flags are unchanged. Cargo reads this from the working directory upward, so build_native.sh and lib_tests.sh run cargo from native/.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# gdext's api-custom makes the Godot bindings from the engine binary (until a gdext release has api-4-8), so every cargo build
+# and test needs GODOT4_BIN: the editor scripts/setup_godot.sh installs. A GODOT4_BIN set in the environment wins; the scripts
+# that run cargo set it (scripts/lib_platform.sh export_godot4_bin), which Windows needs, since its editor is godot.exe.
+[env]
+GODOT4_BIN = { value = "../.tools/godot/godot", relative = true }
