@@ -70,7 +70,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 
 - `m.time_s() -> float`: Sim seconds since the mission began.
 - `m.alive(actor: String) -> bool`: Whether the actor `actor` is still in play.
-- `m.objective_state(id: StringName) -> StringName`: The state of objective `id`: its `ObjectiveBook` word.
+- `m.objective_state(id: StringName) -> StringName`: The state of objective `id`: `hidden`, `active`, `done` or `failed` (`&""` for an id with no objective).
 - `m.filled(text: String) -> String`: `text` with the scenario's placeholders filled in ("{civilian}" becomes the drawn ship's name).
 - `m.fact(fact_name: StringName) -> float`: A number the game counts about the run (`MissionFacts.NAMES`), as of the last tick.
 - `m.player_target() -> String`: The name of the player's selected target ("" for none, or without a stage).

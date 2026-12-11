@@ -9,7 +9,7 @@ Do not read the whole codebase. The guide is the contract; this skill only order
 
 ## Read, in this order
 
-1. `CLAUDE.md`
+1. `CLAUDE.md` (already in context; it still counts in the budget)
 2. `docs/missions/authoring.md`
 3. `docs/missions/api.md`
 4. `docs/missions/scenario-schema.md`

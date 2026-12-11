@@ -83,7 +83,8 @@ must reach the debrief in success with no error and no pool run dry. Your own te
 }
 ```
 
-The result rules (`ObjectiveBook`) read primaries only: every primary done is a success (reason `every primary objective
+The result rules (`ObjectiveBook`) read primaries only (a hidden primary counts: it is not done, so the mission cannot succeed
+until it is shown and done, or completed while hidden): every primary done is a success (reason `every primary objective
 done`), any primary failed is a failure (`objective failed: <id>`), and the player's death fails it (`player destroyed`).
 `closing_lines` maps such a reason to the line said as the mission ends (the lint refuses a reason the mission cannot end
 with). An objective is hidden until `active: true` or
@@ -147,7 +148,8 @@ This scenario needs `"pools": {"raider_fighter": 3, "starfury_ally": 1}` (the ca
 ## Capitals and minefields
 
 - **A parked capital:** a `capitals[]` entry in the scenario (`type` a capital id from the catalogue, `name`, `offset`,
-  `forward`, `helm` `hold` or `free`, `hangar`). It needs no pool. It is not a mission actor: the stage knows the player, the
+  `forward`, `helm` `hold` or `free`, `hangar`). It needs no pool and is not in `main.scenario_ships` (tests reach it through `main.scenario_capitals`, an array of
+  `CapitalBody`). It is not a mission actor: the stage knows the player, the
   buoys, the jumpgates, pooled ships and carriers only, so a `destroyed` or `proximity` trigger, `m.alive` or a shot framing
   it never sees it. Ask for its loss with the fact `capitals_destroyed` (`{"kind": "fact", "fact": "capitals_destroyed",
   "at_least": 1}`) and for an approach with a point, not its name.
@@ -224,10 +226,15 @@ names no ship. A spawn name built another way (a function's result, a parameter)
 
 ## Testing
 
-`MissionTestCase` drives the real game (`fly(id, seed)`), steps (`goto(step)`, `skip_to_end()`), the console (`run(line)`),
-and reads the result (`journal_has(prefix)`, `assert_ended(success, reason)`, `debrief()`); `dry_run(id, seed)` plays the
-script alone in milliseconds. The journal lists every world change in order (`spawn RAIDER 1 raider_fighter`,
-`objective raiders done`, `end success: ...`):
+`MissionTestCase` helpers, one each: `fly(id, seed)` starts the mission in the real Main (`main`); `goto(step)` and
+`skip_to_end()` move it; `run(line)` is a console line; `api()` the running `MissionApi` (`api().has_ended()`, `api().step_name()`,
+`api().objective_state(id)`); `wait_for(what, func() -> bool, max_ticks)` waits for a state; `journal_has(prefix)`,
+`assert_ended(success, reason)`, `debrief()` read the result; `main.scenario_ships` are the scenario's placed ships (not
+capitals, see above); `dry_run(id, seed)` plays the script alone in milliseconds. The journal lists world changes in order
+(`spawn RAIDER 1 raider_fighter`, `end success: ...`). Objectives write `objective_add <id>` when the script shows one (an
+`active: true` objective writes nothing), `objective_complete <id>` / `objective_fail <id>` when the script calls the verb,
+and `objective <id> done` / `objective <id> failed` when its own trigger fires. Assert a script-completed objective with
+`objective_state` or `journal_has("objective_complete <id>")`:
 
 ```gdscript
 extends MissionTestCase

@@ -225,7 +225,7 @@ Capital ships parked at load, held still.
 | `offset` | vec3 | zero | from the origin |
 | `forward` | vec3 | `[0, 0, -1]` | heading, not zero |
 | `standin` | bool | false | builds the class's stand-in |
-| `hangar` | bool | true | its hangar carries its craft |
+| `hangar` | bool | true | its hangar carries its craft; `false` for a hull whose catalogue row says it carries no fighters (else it builds a shuttle pool and logs a harmless "no muzzles" warning) |
 | `helm` | str | `hold` | a helm |
 
 ### `asteroid_belts`

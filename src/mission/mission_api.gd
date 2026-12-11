@@ -309,7 +309,7 @@ func alive(actor: String) -> bool:
 	return world.is_alive(actor)
 
 
-## The state of objective `id`: its `ObjectiveBook` word.
+## The state of objective `id`: `hidden`, `active`, `done` or `failed` (`&""` for an id with no objective).
 func objective_state(id: StringName) -> StringName:
 	return book.state_of(id)
 
