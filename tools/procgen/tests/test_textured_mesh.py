@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 import numpy as np
 
@@ -30,25 +28,11 @@ GLASS = EARTHFORCE.material("canopy_glass")
 
 
 class SeamlessLodsSidecarTests(unittest.TestCase):
-    """Godot reimports a hull only when its ``.import`` file changes, so that file carries the post-import script's hash."""
-
-    SCRIPT = Path(__file__).resolve().parents[3] / "tools" / "import" / "seamless_lods.gd"
-
-    def test_the_sidecar_names_the_script_and_carries_its_hash(self) -> None:
-        digest = hashlib.sha256(self.SCRIPT.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:16]
+    def test_the_sidecar_names_the_post_import_script(self) -> None:
         sidecar = textured_mesh.seamless_lods_sidecar()
-        self.assertEqual(sidecar.splitlines()[0], f"; res://tools/import/seamless_lods.gd {digest}")
+        self.assertIn('importer="scene"', sidecar)
         self.assertIn('import_script/path="res://tools/import/seamless_lods.gd"', sidecar)
-
-    def test_the_sidecar_changes_when_the_script_does_and_not_with_its_line_endings(self) -> None:
-        with mock.patch.object(Path, "read_bytes", return_value=b"extends Node\n"):
-            unix = textured_mesh.seamless_lods_sidecar()
-        with mock.patch.object(Path, "read_bytes", return_value=b"extends Node\r\n"):
-            windows = textured_mesh.seamless_lods_sidecar()
-        with mock.patch.object(Path, "read_bytes", return_value=b"extends Node3D\n"):
-            edited = textured_mesh.seamless_lods_sidecar()
-        self.assertEqual(unix, windows)
-        self.assertNotEqual(unix, edited)
+        self.assertTrue((Path(__file__).resolve().parents[3] / "tools" / "import" / "seamless_lods.gd").is_file())
 
 
 class PhaseTests(unittest.TestCase):

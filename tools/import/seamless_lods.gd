@@ -9,6 +9,9 @@ extends EditorScenePostImport
 ## the joined indices. Without the coordinates the charts of one surface join along their seams; only a hard edge (normals past
 ## the angle) stays split. The crew shuttle's 71 655 vertices come to 32 814 this way, against 37 209 with its coordinates.
 ## A generator names this script in a hull glb's `.import` (`import_script/path`); it runs in the editor's import only.
+## Godot does not watch this script. After editing it, rebuild the assets that name it (`python3 -m tools.procgen build
+## ea_shuttle --out assets/generated` under the write lock), then import: a rebuild replaces Godot's `.import` file and forces a
+## reimport; an import alone keeps the old levels.
 
 ## The normal merge angle Godot's importer uses by default, degrees.
 const NORMAL_MERGE_DEG: float = 20.0
