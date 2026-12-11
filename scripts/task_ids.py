@@ -88,7 +88,10 @@ def tasks(path: str) -> dict:
 
 
 def rel_path(path: str, root: str) -> str:
-    return os.path.relpath(path, root).replace(os.sep, "/")
+    try:
+        return os.path.relpath(path, root).replace(os.sep, "/")
+    except ValueError:  # another drive on Windows: never under root
+        return os.path.abspath(path).replace(os.sep, "/")
 
 
 def _line_end(text: str, i: int) -> int:
