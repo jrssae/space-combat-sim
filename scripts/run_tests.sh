@@ -230,6 +230,8 @@ if [[ "${mode}" == "quick" ]]; then
     mapfile -t py_modules < <(test_paths tests/quick_python.txt)
     run_logged "${REPORTS}/quick_python.log" "$(python_bin)" -m unittest "${py_modules[@]}" \
         || fail "The Python tests failed (see reports/quick_python.log)."
+    echo "== Doc links"
+    "$(python_bin)" scripts/check_links.py || fail "A doc link or named path is broken (scripts/check_links.py)."
 
     echo "== GUT"
     mapfile -t quick_files < <(test_paths tests/quick_suite.txt)
