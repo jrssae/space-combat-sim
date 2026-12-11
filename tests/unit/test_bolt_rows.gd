@@ -2,7 +2,7 @@ extends BoltRowsCase
 ## Bolts as core rows (M4-T35a, architecture §17.13): the core owns its bolts, a kernel steps them as a `Projectile` node
 ## stepped itself, the cannons' gates and spawns run as a kernel over the rows, the hit resolver sweeps and spends the rows,
 ## and one multimesh draws them. Bit for bit with the bolt node path: the gate, the spawn, the step, and a seeded battle's
-## hits and rows (`SeededBattle`; one thread against six is `test_core_threads`', M6-T18); the engine calls do not grow with
+## hits and rows (`SeededBattle`; one thread against six is `test_core_threads`); the engine calls do not grow with
 ## the bolts. The cannon kernel's half is `test_bolt_cannon_rows`.
 
 const NO_NODES: Array[Node] = []
@@ -161,7 +161,7 @@ func test_the_renderer_draws_each_live_bolt_between_its_ticks() -> void:
 
 
 func test_a_fighter_bolts_drawn_tail_grows_from_its_muzzle() -> void:
-	# M7-T52 fix round: the teardrop's tail trails 1.4 times the bolt's length behind it, so drawn whole at the shot it started
+	# The teardrop's tail trails 1.4 times the bolt's length behind it, so drawn whole at the shot it started
 	# behind the gun. It is drawn no longer than the bolt has flown, the head at the bolt's place, so it grows out of the muzzle.
 	var weapon: WeaponSpec = load("res://assets/weapons/pulse_cannon_ef.tres") as WeaponSpec
 	var look: int = BoltMesh.look_for(weapon)

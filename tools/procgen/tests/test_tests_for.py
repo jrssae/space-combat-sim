@@ -51,6 +51,11 @@ class TestsForTest(unittest.TestCase):
     def test_a_test_file_maps_to_itself(self) -> None:
         self.assertEqual(self.lines("tests/unit/test_flight_model.gd"), ["tests/unit/test_flight_model.gd"])
 
+    def test_a_fixture_named_like_a_test_finds_the_tests_that_extend_it(self) -> None:
+        found = self.lines("tests/fixtures/test_steps.gd")
+        self.assertNotIn("tests/fixtures/test_steps.gd", found)
+        self.assertIn("tests/unit/test_turret_kernel.gd", found)
+
     def test_a_gdscript_file_finds_the_test_named_for_it(self) -> None:
         self.assertIn("tests/unit/test_scenario_loader.gd", self.lines("src/game/scenario_loader.gd"))
 

@@ -37,6 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GD_TEST_ROOT = "tests"
+GD_FIXTURES = GD_TEST_ROOT + "/fixtures"
 GD_DIRS = ("src", "tests", "scripts", "data", "tools", "addons/scs_export")
 PY_TEST_DIRS = ("tools/procgen/tests",)
 PY_DIRS = ("tools", "scripts")
@@ -110,7 +111,7 @@ def names_taken(tree: ast.Module, module: str, is_package: bool, top_only: bool)
     taken: dict[str, set[str]] = defaultdict(set)
     for node in (tree.body if top_only else ast.walk(tree)):
         if isinstance(node, ast.ImportFrom) and (mod := from_module(node, package)):
-            taken[mod] |= {a.asname or a.name for a in node.names}
+            taken[mod] |= {a.name for a in node.names}
     return taken
 
 
@@ -140,7 +141,9 @@ class Index:
 
     def __init__(self) -> None:
         self.gd = {rel(p): read(p) for d in GD_DIRS for p in walk(d, ".gd")}
-        self.gd_tests = {k for k in self.gd if k.startswith(GD_TEST_ROOT + "/") and Path(k).name.startswith("test_")}
+        # A fixture named test_* is a base class tests extend, not a test.
+        self.gd_tests = {k for k in self.gd if k.startswith(GD_TEST_ROOT + "/") and Path(k).name.startswith("test_")
+                         and not k.startswith(GD_FIXTURES + "/")}
         self.gd_class = {k: m.group(1) for k, t in self.gd.items() if (m := re.search(r"^class_name\s+(\w+)", t, re.M))}
         # An autoload is reached by its project.godot name, so that name counts like a class_name.
         project = ROOT / "project.godot"
@@ -359,7 +362,7 @@ def tests_for_one(name: str, idx: Index) -> tuple[Found, bool]:
         return (set(), set()), False
     path = ROOT / r
     in_test_dir = r.startswith(GD_TEST_ROOT + "/") or any(r.startswith(d + "/") for d in PY_TEST_DIRS)
-    if in_test_dir and path.suffix in (".gd", ".py") and path.name.startswith("test_"):
+    if in_test_dir and path.suffix in (".gd", ".py") and path.name.startswith("test_") and not r.startswith(GD_FIXTURES + "/"):
         return ({r}, set()), True
     if path.suffix == ".gd" and path.is_file():
         return tests_for_gd(r, idx), True
