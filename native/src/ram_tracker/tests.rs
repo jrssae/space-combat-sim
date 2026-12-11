@@ -324,3 +324,10 @@ fn a_scrape_on_the_turning_drum_rams_at_the_skins_speed_at_once() {
     touch_skin(&mut matched, skin, skin, false);
     assert!(touch_skin(&mut matched, skin, skin, true).is_empty(), "no speed between them, no ram");
 }
+
+#[test]
+fn a_pair_key_ignores_the_order_and_tells_pairs_apart() {
+    assert_eq!(pair(A, B), pair(B, A));
+    assert_ne!(pair(A, B), pair(A, C));
+    assert_eq!(pair(A, B), (A, B), "the smaller id first");
+}
