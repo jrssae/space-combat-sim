@@ -223,26 +223,29 @@ manifest `pieces`). The shapes are `parts/station.py`, their seams, paint and wi
 
 ## `sfx_combat`
 
-The combat sounds (M2-T12, reshaped by M5-T18 and T19 on the reference in docs/design-references.md "Combat sounds"): eight
-mono 16-bit 48 kHz WAVs synthesised with NumPy, peaks at -1.5 dBFS, byte-identical per seed:
+The combat sounds (M2-T12, reshaped by M5-T18 and T19 on the reference in docs/design-references.md "Combat sounds"): sixteen
+mono 16-bit 48 kHz WAVs at the reference loudness (`core/loudness.py`), byte-identical per seed. Eleven are synthesised with
+NumPy; five are the maintainer's ElevenLabs picks, read from `sources/elevenlabs_sfx/` (its README has each prompt and
+generation id) and only brought to the reference loudness: `hit_hull`, `grid_light_pulse`, `mine_detonate`, `warning_beep`,
+`target_blip`.
 
 - `pulse_fire`, `raider_fire`: the Starfury's and the raiders' guns, a click and a held, inharmonic FM cluster, cut hard.
-- `hit_hull`: a bolt striking a hull, short and metallic. `explosion`: a boom, swept noise and crackle.
+- `hit_hull`: a bolt striking a hull. `grid_light_pulse`: a light turret of the Babylon 5 grid firing (capital light guns keep
+  `gun_light`). `mine_detonate`: a mine going off. `explosion`: a boom, swept noise and crackle.
 - `main_burst`, `rcs_burst`: seamless loops for the per-thruster engine voices, a main pod's roar (400 Hz-16 kHz, loudest
   at 4-8 kHz) and an attitude jet's hiss (2-16 kHz). Nothing below 300 Hz.
 - `warning_beep`, `target_blip`: the hull warning and the target-selected blip.
 
-Its manifest has `kind` `audio`, a `sounds` object (file, samples, sample rate, duration, peak, and `loop_begin` / `loop_end`
-for the two loops, seamless by construction) and no `lods`. Option: `peak_dbfs` (default -1.5, at most -1).
+Its manifest has `kind` `audio`, a `sounds` object (file, samples, sample rate, duration, peak, loudness, and `loop_begin` /
+`loop_end` for the two loops, seamless by construction) and no `lods`.
 
 ## `sfx_ui`
 
-The menu sounds (M5-T02, D57) and the comms squelches (M5-T06, D53): five mono 16-bit 48 kHz WAVs, peaks at -1.5 dBFS,
+The menu sounds (M5-T02, D57) and the comms squelches (M5-T06, D53): five mono 16-bit 48 kHz WAVs at the reference loudness,
 byte-identical per seed. `ui_move` (a quiet 45 ms tick), `ui_accept` (two notes rising) and `ui_back` (two notes falling) are
-plain sine tones in the family of `target_blip`. `radio_open` (0.22 s: band-limited static fading into a rising key-up chirp)
-and `radio_close` (0.16 s: a falling chirp and a short tail of static) frame each comms line; they stay in the voice band
-(nothing below 400 Hz). `AudioDirector` loads them beside `sfx_combat` and plays them with `play_ui`. Same manifest shape as
-`sfx_combat`, no loops.
+plain sine tones. `radio_open` (0.18 s) and `radio_close` (0.09 s) frame each comms line; they are the maintainer's
+ElevenLabs picks from `sources/elevenlabs_sfx/`, only brought to the reference loudness. `AudioDirector` loads them beside
+`sfx_combat` and plays them with `play_ui`. Same manifest shape as `sfx_combat`, no loops.
 
 ## `sfx_world`
 

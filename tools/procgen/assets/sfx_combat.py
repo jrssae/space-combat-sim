@@ -1,6 +1,7 @@
-"""``sfx_combat``: the combat sounds (docs/architecture.md section 15.1 D29, M2-T12), synthesised with NumPy.
+"""``sfx_combat``: the combat sounds (docs/architecture.md section 15.1 D29, M2-T12), synthesised with NumPy, except four that come
+from the maintainer's ElevenLabs picks (``tools/procgen/sources/elevenlabs_sfx/``, ``docs/third-party.md``).
 
-Fourteen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 ms blocks, M8-T12) and peaking at most -1 dBFS, all from seeded generators (the same seed gives byte-identical files):
+Sixteen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 ms blocks, M8-T12) and peaking at most -1 dBFS, all from seeded generators or fixed source files (the same seed gives byte-identical files):
 
 * ``pulse_fire`` (1.08 s): the Starfury's pulse cannon, our own match for the show's shot (M10-T87, Q82; ``sfx_gun``): shaped
   noise with a sparkle of short tones and a faint ping, approved by the maintainer's A/B.
@@ -10,11 +11,12 @@ Fourteen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 m
   railgun -7/x1.25, heavy plasma -10/x1.8). Particle cannons, beams, missiles and interceptors keep their own sounds.
 * ``interceptor_fire`` (0.075 s): the interceptor batteries' pulse (M5-T21's light turret shot, D61, kept for them): a high,
   clean FM cluster (a = 2.70 kHz, b = 0.88 kHz at low modulation indices), held 60 ms and cut hard, with a small click.
-* ``hit_hull`` (0.14 s): a bolt on a hull: a short metallic strike, FM at an inharmonic 1 : 1.414 ratio whose brightness
-  dies faster than its level, and a click.
-
-  These two sit two octaves down (``GUN_PITCH``, M3-T15, the maintainer's Q17): designed at the written reference's
-  frequencies, every frequency in them then a quarter, their lengths and envelopes unchanged. Each is one attack.
+  It sits two octaves down (``GUN_PITCH``, M3-T15, the maintainer's Q17): designed at the written reference's frequencies,
+  every frequency in it then a quarter, its length and envelope unchanged.
+* ``hit_hull`` (2.0 s, ElevenLabs): a bolt on a hull.
+* ``grid_light_pulse`` (1.0 s, ElevenLabs): a light pulse turret of the Babylon 5 defense grid firing; capital light guns keep
+  ``gun_light``.
+* ``mine_detonate`` (1.5 s, ElevenLabs): a mine going off, in place of the pitched-down ``explosion``.
 * ``explosion`` (1.8 s): a boom (a falling sine), noise swept down through a low-pass, and a crackle of sparse impulses.
 * ``main_burst`` (4.0 s, **seamless**): a main pod's roar, shaped on the reference's step roars (M5-T19, D60): noise from
   400 Hz to 16 kHz with the most energy of any octave at 4-8 kHz, a presence peak on a spectrum falling 6.5 dB per octave
@@ -26,8 +28,8 @@ Fourteen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 m
   The game plays one burst per main pod and per cluster of RCS jets, at their place on the ship, and shapes each voice's
   attack and release from the reference's numbers (``EngineVoices``). Both loops are whole periods of their spectrum and
   wander, and the manifest gives their loop points (0 to the last sample).
-* ``warning_beep`` (0.3 s): two short 880 Hz beeps (hull below 25 %).
-* ``target_blip`` (0.08 s): a short 1.2 kHz blip (a target selected).
+* ``warning_beep`` (0.48 s, ElevenLabs): the hull warning (hull below 25 %).
+* ``target_blip`` (0.48 s, ElevenLabs): a target selected.
 
 The manifest has ``kind`` ``audio`` and a ``sounds`` object (file, samples, sample rate, duration, peak level, loudness and, for the two
 bursts, ``loop_begin`` / ``loop_end``).
@@ -42,19 +44,20 @@ import numpy as np
 from ..core import audio, loudness
 from . import sfx_gun
 from ..core.context import AssetOutputs, BuildContext
+from ..core.source_sounds import source
 
 ASSET_ID = "sfx_combat"
-GENERATOR_VERSION = 8
+GENERATOR_VERSION = 9
 MAIN_BURST_S = 4.0
 RCS_BURST_S = 2.0
 WANDER_CYCLES = (2, 3, 5, 7)  # the main burst's swells: whole cycles in its loop, 0.5 to 1.75 Hz
 WANDER_DB = 3.0  # their peak-to-peak depth
-GUN_PITCH = 0.25  # the gun and impact sounds' frequencies against their design: two octaves down
+GUN_PITCH = 0.25  # the interceptor pulse's frequencies against their design: two octaves down
 CLICK_BAND_HZ = (1000.0, 20000.0)  # the attack click's noise, before the register
 
 
 def _click(rng: np.random.Generator, t: np.ndarray, pitch: float, tau_s: float) -> np.ndarray:
-    """The broadband tick that opens a shot or a hit: band-passed noise at unit RMS with a fast decay."""
+    """The broadband tick that opens a shot: band-passed noise at unit RMS with a fast decay."""
     noise = audio.bandpass(audio.white_noise(rng, len(t)), CLICK_BAND_HZ[0] * pitch, CLICK_BAND_HZ[1] * pitch)
     return noise / max(float(np.sqrt(np.mean(noise**2))), 1e-12) * audio.exp_decay(t, tau_s)
 
@@ -69,16 +72,6 @@ def interceptor_fire(rng: np.random.Generator, pitch: float = GUN_PITCH) -> np.n
     t = audio.time_axis(0.075)
     tone = _cluster(t, 2700.0 * pitch, 880.0 * pitch, 0.5, 0.6) * audio.hold_and_cut(t, 0.0015, 0.060, 0.004)
     return audio.fade(tone + 0.4 * _click(rng, t, pitch, 0.001), 0.0003, 0.0)
-
-
-def hit_hull(rng: np.random.Generator, pitch: float = GUN_PITCH) -> np.ndarray:
-    t = audio.time_axis(0.14)
-    detune = 1.0 + 0.03 * rng.uniform(-1.0, 1.0)  # no two hulls ring quite alike
-    carrier = 3300.0 * pitch * detune
-    index = 0.6 + 2.6 * audio.exp_decay(t, 0.02)  # bright at the strike, duller as it rings
-    ring = audio.fm(t, carrier, ((1.414 * carrier, index), (530.0 * pitch * detune, 0.6)))
-    ring *= audio.attack_decay(t, 0.001, 0.028)
-    return audio.fade(ring + 0.4 * _click(rng, t, pitch, 0.002), 0.0003, 0.01)
 
 
 def explosion(rng: np.random.Generator) -> np.ndarray:
@@ -142,19 +135,6 @@ def rcs_burst(rng: np.random.Generator) -> np.ndarray:
     return audio.shaped_periodic_noise(rng, int(round(RCS_BURST_S * audio.SAMPLE_RATE)), rcs_spectrum)
 
 
-def warning_beep(_rng: np.random.Generator) -> np.ndarray:
-    t = audio.time_axis(0.3)
-    beep = audio.sine(audio.phase_from_frequency(np.full_like(t, 880.0)))
-    gate = ((t % 0.15) < 0.09).astype(float)  # two 90 ms beeps
-    return audio.fade(beep * gate, 0.004, 0.004) * 0.9
-
-
-def target_blip(_rng: np.random.Generator) -> np.ndarray:
-    t = audio.time_axis(0.08)
-    blip = audio.sine(audio.phase_from_frequency(np.full_like(t, 1200.0)))
-    return audio.fade(blip * audio.exp_decay(t, 0.035), 0.003, 0.01)
-
-
 def _gun(weapon: str) -> Callable[[np.random.Generator], np.ndarray]:
     """A gun of the family, always from the approved noise (``sfx_gun.APPROVED_SEED``), whatever the build's seed."""
     return lambda _rng: sfx_gun.weapon_shot(np.random.default_rng(sfx_gun.APPROVED_SEED), weapon)
@@ -174,12 +154,14 @@ GUNS: dict[str, str] = {
 SOUNDS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
     **{name: _gun(weapon) for name, weapon in GUNS.items()},
     "interceptor_fire": interceptor_fire,
-    "hit_hull": hit_hull,
+    "hit_hull": source("hit_hull"),
+    "grid_light_pulse": source("grid_light_pulse"),
+    "mine_detonate": source("mine_detonate"),
     "explosion": explosion,
     "main_burst": main_burst,
     "rcs_burst": rcs_burst,
-    "warning_beep": warning_beep,
-    "target_blip": target_blip,
+    "warning_beep": source("warning_beep"),
+    "target_blip": source("target_blip"),
 }
 LOOPS = {"main_burst", "rcs_burst"}
 

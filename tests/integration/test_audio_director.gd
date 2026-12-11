@@ -161,6 +161,17 @@ func test_hits_and_explosions_are_heard_where_they_happen() -> void:
 	assert_eq(main.audio.times_played(&"explosion"), booms + 1)
 
 
+func test_a_mine_blast_plays_its_own_sound_at_the_pitch_it_was_made() -> void:
+	var booms: int = main.audio.times_played(&"explosion")
+	var blasts: int = main.audio.times_played(&"mine_detonate")
+	main.director.mine_exploded.emit(Vector3(0.0, 0.0, -300.0))
+	assert_eq(main.audio.times_played(&"mine_detonate"), blasts + 1)
+	assert_eq(main.audio.times_played(&"explosion"), booms, "not the pitched-down explosion")
+	var voices: Array[AudioStreamPlayer3D] = _voices_playing(&"mine_detonate")
+	assert_eq(voices.size(), 1)
+	assert_eq(voices[0].pitch_scale, 1.0)
+
+
 func test_a_new_selection_blips_and_clearing_it_does_not() -> void:
 	main.ship.targeting.refresh()
 	var blips: int = main.audio.times_played(&"target_blip")

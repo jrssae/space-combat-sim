@@ -26,6 +26,10 @@ func test_the_mix_keeps_its_order() -> void:
 	assert_eq(at.call(&"no_such_sound"), 0.0, "an unlisted sound plays at the reference")
 
 
+func test_the_mine_blast_is_mixed_as_the_explosion_it_replaces() -> void:
+	assert_eq(SoundMix.level_db(&"mine_detonate"), SoundMix.level_db(&"explosion"))
+
+
 func test_every_3d_kind_has_a_unit_size() -> void:
 	for kind: StringName in [&"shot", &"pod", &"rcs", &"jump_in"]:
 		assert_gt(SoundMix.UNIT_SIZE_M.get(kind, 0.0), 0.0, String(kind))
