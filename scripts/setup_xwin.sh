@@ -21,6 +21,11 @@ if ! command -v cargo > /dev/null && [[ -x "${HOME}/.cargo/bin/cargo" ]]; then
     export PATH="${HOME}/.cargo/bin:${PATH}"
 fi
 command -v cargo > /dev/null || { echo "setup_xwin.sh: cargo not found; install rustup (https://rustup.rs)" >&2; exit 1; }
+# cargo-xwin lists Clang as a prerequisite, but it only compiles C: the crate and its dependencies are Rust, linked by Rust's own
+# rust-lld, so a missing Clang is a warning until a dependency brings C code.
+if ! command -v clang-cl > /dev/null && ! command -v clang > /dev/null; then
+    echo "setup_xwin.sh: warning: no clang or clang-cl on PATH. Not needed today (nothing in native/ compiles C); install Clang if a dependency ever does." >&2
+fi
 
 installed="$("${CARGO_XWIN_DIR}/bin/cargo-xwin" --version 2> /dev/null || true)"
 if [[ "${installed}" != "cargo-xwin ${CARGO_XWIN_VERSION}" ]]; then

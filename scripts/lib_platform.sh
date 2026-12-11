@@ -73,9 +73,13 @@ godot_default_bin() {
 # export_godot4_bin: gdext's api-custom makes the Godot bindings from the engine binary, so every cargo build and test needs
 # GODOT4_BIN. native/.cargo/config.toml names .tools/godot/godot, which is right on Linux and macOS but not on Windows
 # (godot.exe), so the scripts that run cargo set it here: an existing GODOT4_BIN wins, then GODOT_BIN, then the editor
-# setup_godot.sh installs. Windows gets a C:/ path, which cargo and the bindings' build script read.
+# setup_godot.sh installs. The path is resolved to the real binary (links and linked folders followed): gdext reruns its build
+# script only when this string changes or the file it names is newer, so the stable .tools/godot/godot link would hide an
+# engine bump, and two spellings of one path (/home and /var/home, a scratch copy's linked .tools) would rebuild for nothing.
+# Windows gets a C:/ path, which cargo and the bindings' build script read.
 export_godot4_bin() {
     local bin="${GODOT4_BIN:-${GODOT_BIN:-$(godot_default_bin)}}"
+    if [[ -e "${bin}" ]]; then bin="$(readlink -f "${bin}")"; fi
     if is_windows; then bin="$(cygpath -m "${bin}")"; fi
     export GODOT4_BIN="${bin}"
 }

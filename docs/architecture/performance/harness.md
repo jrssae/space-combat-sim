@@ -158,7 +158,7 @@ scripts/bench_quick.sh      the quick check: ramps furball and spread until 30 F
 
 ```
 native/                         Rust crate scs_native (cdylib), skipped by Godot's scan (.gdignore); one native class per file
-native/Cargo.toml, Cargo.lock   gdext pinned "=0.5.5" with feature api-4-7; every crate locked
+native/Cargo.toml, Cargo.lock   gdext pinned "=0.5.5" with feature api-custom (bindings from the engine `GODOT4_BIN` names); every crate locked
 native/rust-toolchain.toml      the one Rust version (1.99.1); rustup installs it on first use
 bin/scs_native.gdextension      committed; points Godot at bin/libscs_native.so (Linux) or bin/scs_native.dll (Windows); built, ignored by git
 scripts/build_native.sh         cargo build --release --locked into .tools/native-target, then copies the library to bin/ (its name per OS: scripts/native_lib_name.sh)

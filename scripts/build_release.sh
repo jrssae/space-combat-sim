@@ -9,7 +9,7 @@
 # Steps: pinned export templates (SHA-512, setup_export_templates.sh), native library (release), generated assets, import, export,
 # then a headless run of the exported binary that plays the tutorial's opening and quits.
 # Usage: build_release.sh [--no-smoke] [--no-gen] [--unsigned] [--windows]   (--no-gen reuses the assets already in assets/generated/,
-# which take most of the time; --unsigned, macOS only, is CI's build (M9-T29): the app ad-hoc signed in build/macos-unsigned/, no DMG,
+# which take most of the time; --unsigned, macOS only, is CI's build: the app ad-hoc signed in build/macos-unsigned/, no DMG,
 # the smoke on the exported app; --windows, Linux only: the Windows zip built here into build/windows-local/, the DLL
 # cross-built by build_native.sh --target windows, the export from the Linux editor, and the smoke is proton_smoke.sh --local)
 # Godot runs in self-contained mode (a ._sc_ file beside the editor): its templates are copied under .tools/godot/editor_data/,
@@ -25,6 +25,7 @@ GODOT="$(godot_default_bin)"
 # The templates folder is named for the version as Godot reports it ("4.8-stable" -> "4.8.stable"), pinned in
 # setup_export_templates.sh.
 VERSION="$(sed -n 's/^GODOT_VERSION="\(.*\)"$/\1/p' "${ROOT}/scripts/setup_export_templates.sh")"
+[[ -n "${VERSION}" ]] || { echo "build_release.sh: could not read GODOT_VERSION from scripts/setup_export_templates.sh" >&2; exit 1; }
 VERSION="${VERSION/-/.}"
 SMOKE=1
 GEN=1
@@ -122,8 +123,10 @@ if is_windows || (( CROSS )); then
     zip="${OUT}/B5-Space-Combat-Sim-${app_version}-windows-x86_64.zip"
     zip_files "${zip}" "${OUT}" "${REQUIRED[@]}"
     echo "build_release.sh: ${zip#"${ROOT}"/}: $(du -h "${zip}" | cut -f1)"
-    # The local zip's smoke is the Proton run, which takes its own locks.
+    # The local zip's smoke is the Proton run, which takes its own locks. It checks the zip was built from HEAD, by the commit
+    # written beside the zip (the export packs the working tree, so build from a checkout of the commit to push).
     if (( CROSS )); then
+        git -C "${ROOT}" rev-parse HEAD > "${zip}.commit"
         (( SMOKE )) || exit 0
         exec "${ROOT}/scripts/proton_smoke.sh" --local "${zip}"
     fi

@@ -86,8 +86,10 @@ The controller pushes only after this gate passes on the commit to push (Q9 of M
 2. Windows under Proton, from this machine: `scripts/build_release.sh --windows --no-gen --no-smoke`, then
    `scripts/proton_smoke.sh --local build/windows-local/B5-Space-Combat-Sim-<version>-windows-x86_64.zip --mute` (every check
    ok; `build_release.sh --windows --no-gen` runs both, without `--mute`). The DLL is cross-built by cargo-xwin with the static
-   C runtime; once per machine, `scripts/setup_xwin.sh --accept-license` (Microsoft's CRT/SDK terms, in `docs/third-party.md`).
-   Build the zip from the commit to push: the export packs the working tree.
+   C runtime; once per machine, `scripts/setup_xwin.sh --accept-license` (Microsoft's CRT/SDK terms, in `docs/third-party.md`;
+   it warns when Clang is missing, which only a dependency that compiles C would need). Build the zip from the commit to push:
+   the export packs the working tree. The zip's commit is written beside it, and `proton_smoke.sh --local` refuses a zip not
+   built from HEAD (`--any-commit` overrides).
 3. Push. macOS is GitHub's `macos` job only: gobook cannot fetch unpushed commits. When that job fails or never gets a runner,
    the controller gives the maintainer the commands to run on gobook (`scripts/run_tests.sh --quick`,
    `scripts/build_release.sh --no-gen --unsigned`).
@@ -148,7 +150,10 @@ The same scripts run under Git Bash (Git for Windows), never PowerShell or cmd. 
 the MSVC toolchain (VS Build Tools), and `curl`. `scripts/setup_godot.sh` installs `.tools/godot/godot.exe` (the editor; it
 prints to a pipe, so `GODOT` finds it) and `scripts/setup_export_templates.sh` the Windows export templates. Use
 `.tools/godot/godot.exe` where this page says `.tools/godot/godot`. `godot_lock.sh` runs unlocked (no `flock`);
-`scripts/build_native.sh` builds `bin/scs_native.dll` and refuses while a Godot has the DLL loaded.
+`scripts/build_native.sh` builds `bin/scs_native.dll` and refuses while a Godot has the DLL loaded. `native/.cargo/config.toml`
+names the engine as `.tools/godot/godot`, with no `.exe`, for gdext's api-custom bindings; the scripts set `GODOT4_BIN` to
+`godot.exe` themselves (`export_godot4_bin`). For plain `cargo` or rust-analyzer, set it first: in Git Bash
+`source scripts/lib_platform.sh && export_godot4_bin`, for rust-analyzer `rust-analyzer.cargo.extraEnv` = `{"GODOT4_BIN": "<checkout>/.tools/godot/godot.exe"}`.
 
 The Windows CI job (`windows`: `run_tests.sh --quick` and the release zip) runs on every push; the whole GUT suite with
 `GUT_SLOW=1` (`windows-full`) runs on `workflow_dispatch` and nightly from `main`. No agent machine runs Windows, so a task's

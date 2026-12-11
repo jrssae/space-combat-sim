@@ -639,8 +639,8 @@ every frame the window presents is counted (`WAYLAND_DEBUG=1`, the main surface'
 
 - **Template:** the pinned `.tpz` holds `templates/macos.zip` (124 MB), a `macos_template.app` with universal binaries only
   (`godot_macos_release.universal` 170 MB, `_debug` 186 MB). An `arm64` preset asks for `godot_macos_release.arm64` and fails
-  without it, so `setup_export_templates.sh` adds the arm64 slices (`lipo -thin arm64`, 83 MB and 89 MB) to the verified zip.
-  The slice keeps Godot's own signature until `sign_macos.sh` replaces it.
+  without it, so `setup_export_templates.sh` added the arm64 slices (`lipo -thin arm64`) to the verified zip. Since 4.8 the
+  template has the arm64 binaries itself and that step is gone (M9.6-T02).
 - **ETC2/ASTC:** Godot refuses an `arm64` or `universal` macOS export unless the project imports ETC2/ASTC, so `project.godot`
   sets `rendering/textures/vram_compression/import_etc2_astc.macos=true`: only an editor on macOS imports them; Linux and Windows
   import and export as before. The first import after the change took 8 min 27 s on the M1 and `.godot/imported` grew from

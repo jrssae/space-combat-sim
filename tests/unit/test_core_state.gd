@@ -9,7 +9,7 @@ const TICKS: int = 240
 const SPEC_PATH: String = "res://assets/ships/starfury_aurora.tres"
 const FIXTURE: String = "core_state"
 const SETTINGS: Array[StringName] = [&"perf_threads", &"ram_damage", &"friendly_fire"]
-## Jolt's contact points in T14's melee, as `test_fighter_melee` pinned them (M4-T14, re-taken in M4-T31).
+## Jolt's contact points in the fighter melee, re-taken on Godot 4.8 (tests/fixtures/parity/README.md, the 4.8 re-record).
 const MELEE_CONTACTS: int = 1394
 
 var _saved: Dictionary = {}

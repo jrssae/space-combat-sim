@@ -318,13 +318,14 @@ class SignMacTests(unittest.TestCase):
         self.assertFalse((self.tmp / "x.dmg").exists())
 
 
-@unittest.skipUnless(sys.platform.startswith("linux"), "the scripts run on Linux here")
 class NativeBuildStampTests(unittest.TestCase):
-    """build_native.sh rebuilds when native/ changed and also when the Godot pin or binary did (api-custom makes the bindings
-    from the engine), and the Windows cross-build refuses until setup_xwin.sh has run with its license flag. Runs a
-    copy of the script in a scratch project with a stand-in cargo, so nothing is built."""
+    """build_native.sh rebuilds when native/ changed and also when the engine did (api-custom makes the bindings from it):
+    then it cleans godot-bindings first. The Windows cross-build is Linux only and refuses until setup_xwin.sh has run with
+    its license flag. Runs a copy of the script in a scratch project with a stand-in cargo and engine, so nothing is built;
+    on every OS (Git Bash on Windows)."""
 
     SCRIPTS = ("build_native.sh", "native_lib_name.sh", "lib_platform.sh", "xwin_env.sh", "setup_xwin.sh")
+    LINUX = sys.platform.startswith("linux")
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -333,85 +334,121 @@ class NativeBuildStampTests(unittest.TestCase):
         (self.root / "scripts").mkdir()
         for name in self.SCRIPTS:
             shutil.copy2(ROOT / "scripts" / name, self.root / "scripts" / name)
-        self.pin("4.8-stable")
         (self.root / "native" / "src").mkdir(parents=True)
         self.source = self.root / "native" / "src" / "lib.rs"
         self.source.write_text("// lib\n")
         os.utime(self.source, (1_000_000, 1_000_000))
+        self.lib = self.bash_out(f'source "{self.posix(self.root / "scripts" / "native_lib_name.sh")}"; native_lib_name')
         fake = self.root / "fakebin"
         fake.mkdir()
-        # The stand-in cargo "builds" by writing the library where cargo would, and counts its runs.
+        # The stand-in cargo "builds" by writing the library where cargo would and logs each call; the stand-in engine prints
+        # the version in its version file.
         (fake / "cargo").write_text(
-            '#!/bin/sh\nmkdir -p "$CARGO_TARGET_DIR/release"\necho lib > "$CARGO_TARGET_DIR/release/libscs_native.so"\n'
-            'echo run >> "$CARGO_TARGET_DIR/cargo_runs"\n'
+            '#!/bin/sh\nmkdir -p "$CARGO_TARGET_DIR/release"\necho "$*" >> "$CARGO_TARGET_DIR/cargo_calls"\n'
+            f'[ "$1" = clean ] && exit 0\necho lib > "$CARGO_TARGET_DIR/release/{self.lib}"\n'
         )
         (fake / "rustup").write_text("#!/bin/sh\nexit 0\n")
-        for tool in ("cargo", "rustup"):
-            (fake / tool).chmod(0o755)
+        self.engine = self.root / "engine" / "godot"
+        self.engine.parent.mkdir()
+        self.engine.write_text(f'#!/bin/sh\ncat "{self.posix(self.root / "engine" / "version")}"\n')
+        self.set_version("4.8.stable")
+        for tool in (fake / "cargo", fake / "rustup", self.engine):
+            tool.chmod(0o755)
         self.env = {
-            "PATH": f"{fake}:/usr/bin:/bin",
-            "HOME": str(self.root),
+            **os.environ,
+            "PATH": self.posix(fake) + ":" + self.bash_out('echo "$PATH"'),
             "CARGO_TARGET_DIR": str(self.root / "target"),
-            "GODOT4_BIN": "/opt/godot-a",
+            "GODOT4_BIN": str(self.engine),
         }
 
-    def pin(self, version: str) -> None:
-        (self.root / "scripts" / "setup_godot.sh").write_text(f'GODOT_VERSION="{version}"\n')
+    def posix(self, path: Path) -> str:
+        """The path as bash spells it (Git Bash: /c/...)."""
+        if os.name != "nt":
+            return str(path)
+        return self.bash_out(f"cygpath -u '{path}'")
+
+    @staticmethod
+    def bash_out(command: str) -> str:
+        return subprocess.run(["bash", "-c", command], capture_output=True, text=True, check=True).stdout.strip()
+
+    def set_version(self, version: str) -> None:
+        (self.root / "engine" / "version").write_text(version + "\n")
 
     def native(self, *args: str, **env: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", str(self.root / "scripts" / "build_native.sh"), *args],
+            ["bash", self.posix(self.root / "scripts" / "build_native.sh"), *args],
             env={**self.env, **env}, capture_output=True, text=True, check=False,
         )
 
-    def cargo_runs(self) -> int:
-        runs = self.root / "target" / "cargo_runs"
-        return len(runs.read_text().splitlines()) if runs.exists() else 0
+    def cargo_calls(self) -> list[str]:
+        calls = self.root / "target" / "cargo_calls"
+        return calls.read_text().splitlines() if calls.exists() else []
+
+    def builds(self) -> int:
+        return sum(1 for call in self.cargo_calls() if call.startswith("build"))
+
+    def cleans(self) -> int:
+        return sum(1 for call in self.cargo_calls() if call == "clean --release -p godot-bindings")
 
     def test_a_missing_library_is_built_then_up_to_date(self) -> None:
         self.assertEqual(self.native("--check").returncode, 1)
         result = self.native()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((self.root / "bin" / "libscs_native.so").is_file())
+        self.assertTrue((self.root / "bin" / self.lib).is_file())
         self.assertEqual(self.native("--check").returncode, 0)
         self.assertIn("up to date", self.native().stdout)
-        self.assertEqual(self.cargo_runs(), 1)
+        self.assertEqual((self.builds(), self.cleans()), (1, 1))
 
-    def test_an_engine_bump_alone_rebuilds(self) -> None:
+    def test_an_engine_bump_alone_rebuilds_the_bindings(self) -> None:
         self.assertEqual(self.native().returncode, 0)
-        self.pin("4.8.1-stable")
+        self.set_version("4.8.1.stable")
         self.assertEqual(self.native("--check").returncode, 1)
         self.assertEqual(self.native().returncode, 0)
         self.assertEqual(self.native("--check").returncode, 0)
-        self.assertEqual(self.cargo_runs(), 2)
+        self.assertEqual((self.builds(), self.cleans()), (2, 2))
 
     def test_another_engine_binary_rebuilds(self) -> None:
         self.assertEqual(self.native().returncode, 0)
-        self.assertEqual(self.native("--check", GODOT4_BIN="/opt/godot-b").returncode, 1)
+        other = self.root / "engine" / "godot-b"
+        shutil.copy2(self.engine, other)
+        self.assertEqual(self.native("--check", GODOT4_BIN=str(other)).returncode, 1)
+
+    def test_a_link_to_the_engine_counts_as_the_engine(self) -> None:
+        if os.name == "nt":
+            self.skipTest("symbolic links need extra rights on Windows")
+        link = self.root / "godot-link"
+        link.symlink_to(self.engine)
+        self.assertEqual(self.native().returncode, 0)
+        self.assertEqual(self.native("--check", GODOT4_BIN=str(link)).returncode, 0)
 
     def test_a_changed_source_rebuilds(self) -> None:
         self.assertEqual(self.native().returncode, 0)
         os.utime(self.source, None)
-        os.utime(self.root / "bin" / "libscs_native.so", (1_000_000, 1_000_000))
+        os.utime(self.root / "bin" / self.lib, (1_000_000, 1_000_000))
         self.assertEqual(self.native("--check").returncode, 1)
-
-    def test_the_windows_build_checks_its_own_library(self) -> None:
         self.assertEqual(self.native().returncode, 0)
-        self.assertEqual(self.native("--check", "--target", "windows").returncode, 1)
+        self.assertEqual((self.builds(), self.cleans()), (2, 1))
+
+    def test_the_windows_build_is_linux_only_and_checks_its_own_library(self) -> None:
+        self.assertEqual(self.native().returncode, 0)
+        self.assertEqual(self.native("--check", "--target", "windows").returncode, 1 if self.LINUX else 2)
         self.assertEqual(self.native("--target", "linux").returncode, 2)
 
     def test_the_windows_build_needs_the_license_flag_first(self) -> None:
         result = self.native("--target", "windows")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("setup_xwin.sh --accept-license", result.stderr)
-        self.assertEqual(self.cargo_runs(), 0)
+        if self.LINUX:
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("setup_xwin.sh --accept-license", result.stderr)
+        else:
+            self.assertEqual(result.returncode, 2)
+        self.assertEqual(self.cargo_calls(), [])
         setup = subprocess.run(
-            ["bash", str(self.root / "scripts" / "setup_xwin.sh")], env=self.env, capture_output=True, text=True, check=False
+            ["bash", self.posix(self.root / "scripts" / "setup_xwin.sh")], env=self.env, capture_output=True, text=True,
+            check=False,
         )
         self.assertEqual(setup.returncode, 2)
         self.assertIn("go.microsoft.com", setup.stderr)
         self.assertFalse((self.root / ".tools" / "xwin").exists())
-
 
 if __name__ == "__main__":
     unittest.main()

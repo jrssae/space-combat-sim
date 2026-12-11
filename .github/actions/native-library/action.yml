@@ -1,5 +1,5 @@
 # The native library (native/, Rust with gdext; architecture section 17.5), built with Cargo's downloads and build files cached
-# on Cargo.lock, the pinned Rust version and the pinned Godot version (shared by ci.yml and release.yml, M9-T17). gdext's
+# on Cargo.lock, the pinned Rust version and the pinned Godot version (shared by ci.yml and release.yml). gdext's
 # api-custom makes its bindings from the installed engine, so every job sets up Godot (setup-godot) before this action.
 name: Build the native library
 description: Restores Cargo's cache and builds the native library into bin/.

@@ -192,7 +192,7 @@ recording is read bit for bit. The Windows mode never reads a Linux digest and n
   them), whose values are stored in `engine_trig.json` (2 228 angles, one case per test). On Linux the engine's basis is used
   and each portable one must equal it (`PortableBasis.finish`), so no output was re-recorded.
 - **Windows mode** (the recording on Linux; in the Windows mode the run is compared with itself in one process):
-  `bolt_rows`, `core_state` (the battle and the selection signals; the melee and its 2 959 Jolt contacts), `driver_step`,
+  `bolt_rows`, `core_state` (the battle and the selection signals; the melee and its Jolt contacts, 1 394 on Godot 4.8), `driver_step`,
   `row_commands`: the battle again on six threads, bit for bit, plus the counts (hits, drivers hosted). `sim_core`'s
   `flight_step_from_the_server`, `pilot_kernels_in_play`'s fight, `turret_kernel`'s three logs and `mine_kernel`'s belt: a
   second run, bit for bit. `brain_tolerance` and `flight_parity_fight` (slow): the threaded fight against the delayed step
