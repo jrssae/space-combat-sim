@@ -80,22 +80,7 @@ func _exit_tree() -> void:
 
 
 func _register_console() -> void:
-	DebugConsole.registry.register_provider(&"targeting", ConsoleVars.new({
-		&"selected": {"get": _console_selected, "set": _console_set_selected, "type": TYPE_STRING,
-				"choices": _console_choices, "doc": "Selected target by display name, or none"},
-		&"range_m": {"get": _console_range, "unit": "m", "doc": "Range to the selected target"},
-		&"faction": {"get": _console_faction, "doc": "The selected target's transponder: the faction id it shows, or none"},
-		&"true_faction": {"get": _console_true_faction, "doc": "The selected target's real faction id (a disguised renegade shows another), or none"},
-		&"revealed": {"get": _console_revealed, "type": TYPE_BOOL,
-				"doc": "The selected target's faction broadcasts another's transponder and this ship has already given itself away (M10-T02)"},
-		&"closing_mps": {"get": _console_closing, "unit": "m/s",
-				"doc": "Closing speed of the selected target (positive = closing)"},
-		&"candidates": {"get": _console_candidates, "doc": "Targets in sensor range, nearest first"},
-		&"subsystem": {"get": _console_subsystem, "set": _console_set_subsystem, "type": TYPE_STRING,
-				"doc": "The selected capital's aimed subsystem kind (whole when the whole ship); set a kind, next or whole (Q60)"},
-		&"subsystems": {"get": _console_subsystems,
-				"doc": "The selected capital's subsystem kinds: kind, parts standing, the part aimed at and its state"},
-	}), self)
+	TargetingConsole.register(self)
 
 
 ## The body whose position, velocity and nose the targeting works from (the player ship, or an AI's ship), and
@@ -193,7 +178,7 @@ func apply(cmd: CombatCommand) -> void:
 func selected_readout() -> TargetReadout:
 	if not _has_body() or not system.has_selection():
 		return null
-	var info: TargetInfo = _live_info(system.selected_id())
+	var info: TargetInfo = TargetScan.live_info(get_tree(), system.selected_id())
 	if info == null:
 		return null
 	var readout: TargetReadout = TargetingSystem.compute_readout(info, _ship_position(), _body.linear_velocity, _ship_forward())
@@ -283,7 +268,7 @@ func selected_id() -> int:
 ## Display name of the selection, or "" when nothing is selected.
 func selected_name() -> String:
 	if keeps_candidates and _snap_valid:
-		return _name_of(system.selected_id()) if _snap_ids.has(system.selected_id()) else ""
+		return TargetScan.name_of(system.selected_id()) if _snap_ids.has(system.selected_id()) else ""
 	var target: TargetInfo = system.selected()
 	return target.display_name if target != null else ""
 
@@ -318,7 +303,7 @@ func select_nearest_hostile() -> bool:
 		else:
 			system.clear()
 	else:
-		var nearest: TargetInfo = _nearest_hostile()
+		var nearest: TargetInfo = TargetScan.nearest_hostile(get_tree(), _body, _ship_position(), system.own_faction, system.sensor_range_m)
 		found = nearest != null
 		if found:
 			_select_alone(nearest)
@@ -350,7 +335,7 @@ func select_id(target_id: int) -> bool:
 	var before: int = system.selected_id()
 	if before != target_id:
 		if not keeps_candidates:
-			var target: TargetInfo = _selectable(target_id)
+			var target: TargetInfo = TargetScan.selectable(get_tree(), _body, target_id, _ship_position(), system.sensor_range_m)
 			if target != null:
 				_select_alone(target)
 			else:
@@ -373,21 +358,7 @@ func _gather() -> void:
 		return
 	_stale = false
 	_snap_valid = false
-	system.update(_infos(), _ship_position())
-
-
-# A `TargetInfo` for every targetable this ship could list now (in play, not its own).
-func _infos() -> Array[TargetInfo]:
-	var infos: Array[TargetInfo] = []
-	for node: Node in get_tree().get_nodes_in_group(Targetable.GROUP):
-		var targetable := node as Targetable
-		if targetable == null or _body.is_ancestor_of(targetable) or not targetable.is_active():
-			continue
-		infos.append(targetable.to_target_info())
-	var rows: TierTargets = _tier_rows()
-	for k: int in rows.size():
-		infos.append(rows.info(k))
-	return infos
+	system.update(TargetScan.infos(get_tree(), _body, _ship_position(), system.sensor_range_m), _ship_position())
 
 
 # The refresh on read (M4-T34): notes what the list would hold within reach (in play or in the tier, not its own) from the
@@ -436,101 +407,17 @@ func _ensure_list() -> bool:
 	if not (keeps_candidates and _stale) or not _has_body() or not is_inside_tree():
 		return false
 	_stale = false
-	system.set_candidates(_infos())
+	system.set_candidates(TargetScan.infos(get_tree(), _body, _ship_position(), system.sensor_range_m))
 	return true
 
 
 # Clears a selection this ship could no longer select, without gathering anything.
 func _check_selection() -> void:
-	if system.has_selection() and _has_body() and is_inside_tree() and _selectable(system.selected_id()) == null:
+	if system.has_selection() and _has_body() and is_inside_tree() and TargetScan.selectable(get_tree(), _body, system.selected_id(), _ship_position(), system.sensor_range_m) == null:
 		system.clear()
 
 
-# The target with this id if this ship could select it now (in play or in the tier, not its own, within reach), else null.
-func _selectable(target_id: int) -> TargetInfo:
-	if target_id == TargetingSystem.NO_TARGET or not is_instance_id_valid(target_id):
-		return null
-	var target := instance_from_id(target_id) as Targetable
-	if target == null or _body.is_ancestor_of(target):
-		return null
-	var at: Vector3 = target.global_position
-	var broadcast: float = target.broadcast_range_m
-	var row: TargetInfo = null
-	if not target.is_active():
-		row = TierTargets.info_of(get_tree(), target_id)
-		if row == null:
-			return null
-		at = row.position
-	if TargetingSystem.range_between(_ship_position(), at) > maxf(system.sensor_range_m, broadcast):
-		return null
-	return row if row != null else target.to_target_info()
-
-
-# Target `target_id`'s display name (a tier ship's parked targetable keeps its name), or "" once it is gone.
-func _name_of(target_id: int) -> String:
-	var target := instance_from_id(target_id) as Targetable if is_instance_id_valid(target_id) else null
-	return target.display_name if target != null else ""
-
-
-# The target with this id as it is now (a live targetable, or a tier ship's row), or null when it is neither.
-func _live_info(target_id: int) -> TargetInfo:
-	var target := instance_from_id(target_id) as Targetable if is_instance_id_valid(target_id) else null
-	if target == null or not target.is_inside_tree():
-		return null
-	# Behind a pause (the target menu, the pause menu) nothing processes, yet the target is still there to read.
-	if target.is_active() or (get_tree().paused and target.is_visible_in_tree()):
-		return target.to_target_info()
-	return TierTargets.info_of(get_tree(), target_id)
-
-
-# The tier ships this ship could list now (M4-T23).
-func _tier_rows() -> TierTargets:
-	return TierTargets.gather(get_tree(), _ship_position(), _body.get_instance_id(), system.sensor_range_m)
-
-
-# The nearest targetable hostile to this ship within its reach, ties to the lower id, or null. The same pick as the head of
-# `TargetingSystem.cycle_order`, without building a list.
-func _nearest_hostile() -> TargetInfo:
-	var ship_pos: Vector3 = _ship_position()
-	var hostile: Dictionary = {}  # faction -> hostile to this ship, looked up once per faction
-	var best: Targetable = null
-	var best_id: int = 0
-	var best_range: float = INF
-	for node: Node in get_tree().get_nodes_in_group(Targetable.GROUP):
-		var targetable := node as Targetable
-		if targetable == null or _body.is_ancestor_of(targetable) or not targetable.is_active():
-			continue
-		var faction: StringName = targetable.faction_seen_by(system.own_faction)
-		if not hostile.has(faction):
-			hostile[faction] = Factions.is_hostile(system.own_faction, faction)
-		if not hostile[faction]:
-			continue
-		var r: float = TargetingSystem.range_between(ship_pos, targetable.global_position)
-		if r > maxf(system.sensor_range_m, targetable.broadcast_range_m):
-			continue
-		if best_id == 0 or r < best_range or (r == best_range and targetable.get_instance_id() < best_id):
-			best = targetable
-			best_id = targetable.get_instance_id()
-			best_range = r
-	var rows: TierTargets = _tier_rows()
-	var best_row: int = -1
-	for k: int in rows.size():
-		var faction: StringName = rows.factions[k]
-		if not hostile.has(faction):
-			hostile[faction] = Factions.is_hostile(system.own_faction, faction)
-		if not hostile[faction]:
-			continue
-		var r: float = TargetingSystem.range_between(ship_pos, rows.positions[k])
-		if best_id == 0 or r < best_range or (r == best_range and rows.ids[k] < best_id):
-			best_row = k
-			best_id = rows.ids[k]
-			best_range = r
-	if best_row >= 0:
-		return rows.info(best_row)
-	return best.to_target_info() if best != null else null
-
-
-# Selects a target `_selectable` passed, holding it as the only candidate (a controller that does not keep the list).
+# Selects a target `TargetScan.selectable` passed, holding it as the only candidate (a controller that does not keep the list).
 func _select_alone(target: TargetInfo) -> void:
 	var only: Array[TargetInfo] = [target]
 	system.update(only, _ship_position())
@@ -576,88 +463,6 @@ func _ship_forward() -> Vector3:
 	return -_body.global_basis.z
 
 
-# --- console -----------------------------------------------------------------------------------------------------
-
-
-func _console_selected() -> String:
-	return selected_name() if system.has_selection() else "none"
-
-
-func _console_set_selected(value: Variant) -> String:
-	var wanted: String = String(value)
-	if wanted.to_lower() == "none":
-		clear_selection()
-		return ""
-	if not select_by_name(wanted):
-		return "no target named '%s' in sensor range" % wanted
-	return ""
-
-
-func _console_choices() -> PackedStringArray:
-	var out := PackedStringArray(["none"])
-	for info: TargetInfo in candidates():
-		out.append(info.display_name)
-	return out
-
-
-func _console_range() -> Variant:
-	var readout: TargetReadout = selected_readout()
-	return readout.range_m if readout != null else null
-
-
-func _console_faction() -> Variant:
-	var readout: TargetReadout = selected_readout()
-	return String(readout.faction) if readout != null else "none"
-
-
-func _console_selected_targetable() -> Targetable:
-	var id: int = selected_id()
-	return instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
-
-
-func _console_true_faction() -> Variant:
-	var targetable: Targetable = _console_selected_targetable()
-	return String(targetable.faction) if targetable != null else "none"
-
-
-func _console_revealed() -> Variant:
-	var targetable: Targetable = _console_selected_targetable()
-	return targetable != null and not Factions.table().transponder(targetable.faction).is_empty() and not targetable.is_disguised()
-
-
-func _console_closing() -> Variant:
-	var readout: TargetReadout = selected_readout()
-	return readout.closing_mps if readout != null else null
-
-
-func _console_subsystem() -> String:
-	return subsystem_key if not subsystem_key.is_empty() else "whole"
-
-
-func _console_set_subsystem(value: Variant) -> String:
-	var wanted: String = String(value).strip_edges()
-	if wanted == "next":
-		cycle_subsystem()
-		return "" if selected_capital() != null else "the target is not an identified capital"
-	if wanted == "whole" or wanted == "none":
-		select_subsystem("")
-		return ""
-	return "" if select_subsystem(wanted) else "no subsystem '%s' on the selected capital (targeting.subsystems lists them)" % wanted
-
-
-func _console_subsystems() -> PackedStringArray:
-	var out := PackedStringArray()
-	for entry: Dictionary in subsystem_entries():
-		var part: String = str(entry["part"])
-		out.append("%s %d/%d %s %s" % [entry["key"], int(entry["live"]), int(entry["total"]), part if not part.is_empty() else "none",
-				CapitalSubsystems.state_text(entry)])
-	return out
-
-
-func _console_candidates() -> PackedStringArray:
-	var out := PackedStringArray()
-	if not _has_body():
-		return out
-	for info: TargetInfo in candidates():
-		out.append("%s %.0f m" % [info.display_name, TargetingSystem.range_between(_ship_position(), info.position)])
-	return out
+## Where this ship is, for the console's ranges.
+func ship_position() -> Vector3:
+	return _ship_position()

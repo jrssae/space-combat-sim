@@ -45,7 +45,7 @@ func _init() -> void:
 
 
 ## Gives `pilot` the route to lead: sets `context.route` and adds this behaviour (once). A route given in place of another
-## starts at its first waypoint (the native slot restarts with it, `AiPilot._sync_context`). Returns the behaviour.
+## starts at its first waypoint (the native slot restarts with it, `AiPilotSlot._sync_context`). Returns the behaviour.
 static func attach(pilot: AiPilot, route: Route) -> BehaviourFollowPath:
 	pilot.context.route = route
 	var b := pilot.behaviour(&"follow_path") as BehaviourFollowPath

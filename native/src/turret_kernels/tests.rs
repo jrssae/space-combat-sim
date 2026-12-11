@@ -1,5 +1,6 @@
 // The turret kernels' unit tests (M5-T21), beside the kernels and outside their engine-free guard (test builds only).
 use super::*;
+use super::own_hull::{VOLUME_LEN, segment_hits};
 
 const DT: f64 = 1.0 / 60.0;
 

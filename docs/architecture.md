@@ -5,6 +5,7 @@ Read only the topic page that covers the code or design you are changing.
 
 ## Topic pages
 
+- [Overview: the code as it is now](architecture/overview.md)
 - [Foundations](architecture/foundations.md)
 - [Flight model](architecture/flight.md)
 - [Input and debug console](architecture/input.md)
@@ -16,10 +17,11 @@ Read only the topic page that covers the code or design you are changing.
 - [Coding conventions](architecture/conventions.md)
 - [Combat](architecture/combat.md)
 - [AI and wingmen](architecture/ai.md)
-- [Missions and tutorial](architecture/missions.md)
+- [Mission framework](architecture/missions.md)
 - [Babylon 5 station](architecture/station.md)
 - [Factions and capital ships](architecture/capital-ships.md)
 - [Platforms](architecture/platforms.md)
+- [Decisions index: every D id and each milestone's Q answers, one line each](architecture/decisions.md)
 
 ## Heading lookup
 
@@ -153,11 +155,11 @@ Read [9.5 Running](architecture/assets.md) — section 9.5.
 
 ### 10. Scale, units, world frame
 
-Read [10. Scale, units, world frame](architecture/world.md) — section 10.
+Read [10. Scale, units, world frame](architecture/world/long-term.md) — section 10.
 
 ### 11. Performance targets (M1)
 
-Read [11. Performance targets (M1)](architecture/performance.md) — section 11.
+Read [11. Performance targets (M1)](architecture/performance/harness.md) — section 11.
 
 ### 12. Testing strategy
 
@@ -169,43 +171,43 @@ Read [13. Coding conventions](architecture/conventions.md) — section 13.
 
 ### 14. Long-term architecture
 
-Read [14. Long-term architecture](architecture/world.md) — section 14.
+Read [14. Long-term architecture](architecture/world/long-term.md) — section 14.
 
 ### 14.1 Coordinates and frames at solar-system scale
 
-Read [14.1 Coordinates and frames at solar-system scale](architecture/world.md) — section 14.1.
+Read [14.1 Coordinates and frames at solar-system scale](architecture/world/long-term.md) — section 14.1.
 
 ### 14.2 Gravity
 
-Read [14.2 Gravity](architecture/world.md) — section 14.2.
+Read [14.2 Gravity](architecture/world/long-term.md) — section 14.2.
 
 ### 14.3 Time acceleration
 
-Read [14.3 Time acceleration](architecture/world.md) — section 14.3.
+Read [14.3 Time acceleration](architecture/world/long-term.md) — section 14.3.
 
 ### 14.4 Far-field rendering and LOD ("model blurring")
 
-Read [14.4 Far-field rendering and LOD ("model blurring")](architecture/world.md) — section 14.4.
+Read [14.4 Far-field rendering and LOD ("model blurring")](architecture/world/long-term.md) — section 14.4.
 
 ### 14.5 Hyperspace
 
-Read [14.5 Hyperspace](architecture/world.md) — section 14.5.
+Read [14.5 Hyperspace](architecture/world/long-term.md) — section 14.5.
 
 ### 14.6 Scenes and the mission framework
 
-Read [14.6 Scenes and the mission framework](architecture/world.md) — section 14.6.
+Read [14.6 Scenes and the mission framework](architecture/world/long-term.md) — section 14.6.
 
 ### 14.7 AI, allies, towing, capital ships
 
-Read [14.7 AI, allies, towing, capital ships](architecture/world.md) — section 14.7.
+Read [14.7 AI, allies, towing, capital ships](architecture/world/long-term.md) — section 14.7.
 
 ### 14.8 Procedural asset framework
 
-Read [14.8 Procedural asset framework](architecture/world.md) — section 14.8.
+Read [14.8 Procedural asset framework](architecture/world/long-term.md) — section 14.8.
 
 ### 14.9 Seams already in M1 (and what is deliberately not)
 
-Read [14.9 Seams already in M1 (and what is deliberately not)](architecture/world.md) — section 14.9.
+Read [14.9 Seams already in M1 (and what is deliberately not)](architecture/world/long-term.md) — section 14.9.
 
 ### 15. Combat sandbox (M2)
 
@@ -269,15 +271,15 @@ Read [15.14 Testing additions](architecture/combat.md) — section 15.14.
 
 ### 15.14b As built (M2 deviations from §15.1-§15.13)
 
-Read [15.14b As built (M2 deviations from §15.1-§15.13)](architecture/combat.md) — section 15.14b.
+Read [15.14b As built (M2 deviations from §15.1-§15.13)](architecture/combat/as-built-and-later.md) — section 15.14b.
 
 ### 15.15 Seams M2 leaves for later
 
-Read [15.15 Seams M2 leaves for later](architecture/combat.md) — section 15.15.
+Read [15.15 Seams M2 leaves for later](architecture/combat/as-built-and-later.md) — section 15.15.
 
 ### 15.16 Post-M2 additions
 
-Read [15.16 Post-M2 additions](architecture/combat.md) — section 15.16.
+Read [15.16 Post-M2 additions](architecture/combat/as-built-and-later.md) — section 15.16.
 
 ### 16. AI pilots and wingmen (M3)
 
@@ -309,55 +311,55 @@ Read [16.6 As built (M3 deviations from §16.1-§16.5)](architecture/ai.md) — 
 
 ### 17. Performance and scale (M4)
 
-Read [17. Performance and scale (M4)](architecture/performance.md) — section 17.
+Read [17. Performance and scale (M4)](architecture/performance/harness.md) — section 17.
 
 ### 17.1 Benchmark harness (T01)
 
-Read [17.1 Benchmark harness (T01)](architecture/performance.md) — section 17.1.
+Read [17.1 Benchmark harness (T01)](architecture/performance/harness.md) — section 17.1.
 
 ### 17.2 Cycle 1: only the player's targeting keeps a list (T02)
 
-Read [17.2 Cycle 1: only the player's targeting keeps a list (T02)](architecture/performance.md) — section 17.2.
+Read [17.2 Cycle 1: only the player's targeting keeps a list (T02)](architecture/performance/harness.md) — section 17.2.
 
 ### 17.3 Cycle 2: the ram resolver's broad phase (T03)
 
-Read [17.3 Cycle 2: the ram resolver's broad phase (T03)](architecture/performance.md) — section 17.3.
+Read [17.3 Cycle 2: the ram resolver's broad phase (T03)](architecture/performance/harness.md) — section 17.3.
 
 ### 17.4 Cycle 3: the AI think rate and nearest-k contacts (T04)
 
-Read [17.4 Cycle 3: the AI think rate and nearest-k contacts (T04)](architecture/performance.md) — section 17.4.
+Read [17.4 Cycle 3: the AI think rate and nearest-k contacts (T04)](architecture/performance/harness.md) — section 17.4.
 
 ### 17.5 The native library (cycle 4, T05)
 
-Read [17.5 The native library (cycle 4, T05)](architecture/performance.md) — section 17.5.
+Read [17.5 The native library (cycle 4, T05)](architecture/performance/harness.md) — section 17.5.
 
 ### 17.6 The battle and typical layouts and the stand-ins (T07)
 
-Read [17.6 The battle and typical layouts and the stand-ins (T07)](architecture/performance.md) — section 17.6.
+Read [17.6 The battle and typical layouts and the stand-ins (T07)](architecture/performance/harness.md) — section 17.6.
 
 ### 17.7 The hit broad phase and projectile kinds (T08)
 
-Read [17.7 The hit broad phase and projectile kinds (T08)](architecture/performance.md) — section 17.7.
+Read [17.7 The hit broad phase and projectile kinds (T08)](architecture/performance/native-flight.md) — section 17.7.
 
 ### 17.8 The body registry and entity kinds (M4-T09)
 
-Read [17.8 The body registry and entity kinds (M4-T09)](architecture/performance.md) — section 17.8.
+Read [17.8 The body registry and entity kinds (M4-T09)](architecture/performance/native-flight.md) — section 17.8.
 
 ### 17.9 The native flight step (T10, N4)
 
-Read [17.9 The native flight step (T10, N4)](architecture/performance.md) — section 17.9.
+Read [17.9 The native flight step (T10, N4)](architecture/performance/native-flight.md) — section 17.9.
 
 ### 17.10 Far-ship dots and the node diet for AI ships (T11)
 
-Read [17.10 Far-ship dots and the node diet for AI ships (T11)](architecture/performance.md) — section 17.10.
+Read [17.10 Far-ship dots and the node diet for AI ships (T11)](architecture/performance/native-flight.md) — section 17.10.
 
 ### 17.11 Missile, beam, interceptor and mine stand-ins (T12)
 
-Read [17.11 Missile, beam, interceptor and mine stand-ins (T12)](architecture/performance.md) — section 17.11.
+Read [17.11 Missile, beam, interceptor and mine stand-ins (T12)](architecture/performance/native-flight.md) — section 17.11.
 
 ### 17.12 Jolt collision layers and far-ship interpolation (T14)
 
-Read [17.12 Jolt collision layers and far-ship interpolation (T14)](architecture/performance.md) — section 17.12.
+Read [17.12 Jolt collision layers and far-ship interpolation (T14)](architecture/performance/native-flight.md) — section 17.12.
 
 ### 17.13 The native core (T15)
 
@@ -365,67 +367,67 @@ Read [17.13 The native core (T15)](architecture/native-core.md) — section 17.1
 
 ### 17.14 The low-attention tier (T21)
 
-Read [17.14 The low-attention tier (T21)](architecture/performance.md) — section 17.14.
+Read [17.14 The low-attention tier (T21)](architecture/performance/low-attention-tier.md) — section 17.14.
 
 ### 17.16 Rocks and mines as static rows (T29)
 
-Read [17.16 Rocks and mines as static rows (T29)](architecture/performance.md) — section 17.16.
+Read [17.16 Rocks and mines as static rows (T29)](architecture/performance/rocks-and-splats.md) — section 17.16.
 
 ### 17.17 Splats against meshes: the render comparison (T27)
 
-Read [17.17 Splats against meshes: the render comparison (T27)](architecture/performance.md) — section 17.17.
+Read [17.17 Splats against meshes: the render comparison (T27)](architecture/performance/rocks-and-splats.md) — section 17.17.
 
 ### 17.18 The textured mesh pipeline (T30a)
 
-Read [17.18 The textured mesh pipeline (T30a)](architecture/performance.md) — section 17.18.
+Read [17.18 The textured mesh pipeline (T30a)](architecture/performance/textured-meshes.md) — section 17.18.
 
 ### T30b: the Starfury refined and wing liveries (Q34 to Q37)
 
-Read [T30b: the Starfury refined and wing liveries (Q34 to Q37)](architecture/performance.md) — section T30b:.
+Read [T30b: the Starfury refined and wing liveries (Q34 to Q37)](architecture/performance/textured-meshes.md) — section T30b:.
 
 ### T30d: every other hull textured, the mesh path the default
 
-Read [T30d: every other hull textured, the mesh path the default](architecture/performance.md) — section T30d:.
+Read [T30d: every other hull textured, the mesh path the default](architecture/performance/textured-meshes.md) — section T30d:.
 
 ### 17.19 The sky without splats (T30c)
 
-Read [17.19 The sky without splats (T30c)](architecture/performance.md) — section 17.19.
+Read [17.19 The sky without splats (T30c)](architecture/performance/sky-and-upscaling.md) — section 17.19.
 
 ### 17.20 Removing Gaussian splats (T31)
 
-Read [17.20 Removing Gaussian splats (T31)](architecture/performance.md) — section 17.20.
+Read [17.20 Removing Gaussian splats (T31)](architecture/performance/sky-and-upscaling.md) — section 17.20.
 
 ### 17.21 The frame's per-ship work in one pass per subsystem (T36)
 
-Read [17.21 The frame's per-ship work in one pass per subsystem (T36)](architecture/performance.md) — section 17.21.
+Read [17.21 The frame's per-ship work in one pass per subsystem (T36)](architecture/performance/sky-and-upscaling.md) — section 17.21.
 
 ### 17.22 Anti-aliasing and motion vectors (T38)
 
-Read [17.22 Anti-aliasing and motion vectors (T38)](architecture/performance.md) — section 17.22.
+Read [17.22 Anti-aliasing and motion vectors (T38)](architecture/performance/sky-and-upscaling.md) — section 17.22.
 
 ### 17.23 Upscaling (T40)
 
-Read [17.23 Upscaling (T40)](architecture/performance.md) — section 17.23.
+Read [17.23 Upscaling (T40)](architecture/performance/sky-and-upscaling.md) — section 17.23.
 
 ### 18. Mission framework and front end (M5)
 
-Read [18. Mission framework and front end (M5)](architecture/missions.md) — section 18.
+Read [18. Mission framework and front end (M5)](architecture/missions/m5-decisions.md) — section 18.
 
 ### 18.1 Decisions
 
-Read [18.1 Decisions](architecture/missions.md) — section 18.1.
+Read [18.1 Decisions](architecture/missions/m5-decisions.md) — section 18.1.
 
 ### 18.2 Layout additions
 
-Read [18.2 Layout additions](architecture/missions.md) — section 18.2.
+Read [18.2 Layout additions](architecture/missions/m5-decisions.md) — section 18.2.
 
 ### 18.3 Boot, scene changes and the console's startup scripts
 
-Read [18.3 Boot, scene changes and the console's startup scripts](architecture/missions.md) — section 18.3.
+Read [18.3 Boot, scene changes and the console's startup scripts](architecture/missions/front-end.md) — section 18.3.
 
 ### 18.4 Console and settings (additions to §6.4)
 
-Read [18.4 Console and settings (additions to §6.4)](architecture/missions.md) — section 18.4.
+Read [18.4 Console and settings (additions to §6.4)](architecture/missions/front-end.md) — section 18.4.
 
 ### 18.5 Missions as built (T05)
 
@@ -433,11 +435,11 @@ Read [18.5 Missions as built (T05)](architecture/missions.md) — section 18.5.
 
 ### 18.6 Front end and pause menu as built (T02)
 
-Read [18.6 Front end and pause menu as built (T02)](architecture/missions.md) — section 18.6.
+Read [18.6 Front end and pause menu as built (T02)](architecture/missions/front-end.md) — section 18.6.
 
 ### 18.7 The debrief as built (T09)
 
-Read [18.7 The debrief as built (T09)](architecture/missions.md) — section 18.7.
+Read [18.7 The debrief as built (T09)](architecture/missions/front-end.md) — section 18.7.
 
 ### 18.8 Cinematics and locked controls as built (T08)
 
@@ -445,27 +447,27 @@ Read [18.8 Cinematics and locked controls as built (T08)](architecture/missions.
 
 ### 18.9 Buoy defense as built (T10)
 
-Read [18.9 Buoy defense as built (T10)](architecture/missions.md) — section 18.9.
+Read [18.9 Buoy defense as built (T10)](architecture/missions/m5-decisions.md) — section 18.9.
 
 ### 18.10 Defensive turrets as built (T21, D61)
 
-Read [18.10 Defensive turrets as built (T21, D61)](architecture/missions.md) — section 18.10.
+Read [18.10 Defensive turrets as built (T21, D61)](architecture/combat/turrets-and-target-menu.md) — section 18.10.
 
 ### 18.11 Civilian ships in the game as built (T16, D58, D59, Q24, Q25, Q30, Q31)
 
-Read [18.11 Civilian ships in the game as built (T16, D58, D59, Q24, Q25, Q30, Q31)](architecture/missions.md) — section 18.11.
+Read [18.11 Civilian ships in the game as built (T16, D58, D59, Q24, Q25, Q30, Q31)](architecture/world/civilians-and-encounters.md) — section 18.11.
 
 ### 18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)
 
-Read [18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)](architecture/missions.md) — section 18.12.
+Read [18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)](architecture/world/civilians-and-encounters.md) — section 18.12.
 
 ### 18.13 Generated asteroids and belts as built (T29, D63, Q38)
 
-Read [18.13 Generated asteroids and belts as built (T29, D63, Q38)](architecture/missions.md) — section 18.13.
+Read [18.13 Generated asteroids and belts as built (T29, D63, Q38)](architecture/world/civilians-and-encounters.md) — section 18.13.
 
 ### 18.14 Civilian colours and hull sheen as built (T39)
 
-Read [18.14 Civilian colours and hull sheen as built (T39)](architecture/missions.md) — section 18.14.
+Read [18.14 Civilian colours and hull sheen as built (T39)](architecture/world/civilians-and-encounters.md) — section 18.14.
 
 ### 18.15 Civilian escort as built (T30, D62, Q36 to Q42)
 
@@ -473,155 +475,155 @@ Read [18.15 Civilian escort as built (T30, D62, Q36 to Q42)](architecture/missio
 
 ### 18.16 Rock rams by the speed into the rock (T41)
 
-Read [18.16 Rock rams by the speed into the rock (T41)](architecture/missions.md) — section 18.16.
+Read [18.16 Rock rams by the speed into the rock (T41)](architecture/world/civilians-and-encounters.md) — section 18.16.
 
 ### 18.17 Row flight: the flight batch without a gather for native pilots (T31, L1)
 
-Read [18.17 Row flight: the flight batch without a gather for native pilots (T31, L1)](architecture/missions.md) — section 18.17.
+Read [18.17 Row flight: the flight batch without a gather for native pilots (T31, L1)](architecture/performance/m5-performance-block.md) — section 18.17.
 
 ### 18.18 The hit resolver walks candidate bolts only (T32, L2)
 
-Read [18.18 The hit resolver walks candidate bolts only (T32, L2)](architecture/missions.md) — section 18.18.
+Read [18.18 The hit resolver walks candidate bolts only (T32, L2)](architecture/performance/m5-performance-block.md) — section 18.18.
 
 ### 18.19 The target menu and the radial framework as built (T25, Q26, Q44)
 
-Read [18.19 The target menu and the radial framework as built (T25, Q26, Q44)](architecture/missions.md) — section 18.19.
+Read [18.19 The target menu and the radial framework as built (T25, Q26, Q44)](architecture/combat/turrets-and-target-menu.md) — section 18.19.
 
 ### 18.20 The target preview as built (T43, Q44)
 
-Read [18.20 The target preview as built (T43, Q44)](architecture/missions.md) — section 18.20.
+Read [18.20 The target preview as built (T43, Q44)](architecture/combat/turrets-and-target-menu.md) — section 18.20.
 
 ### 18.21 The focus pull as built (T44)
 
-Read [18.21 The focus pull as built (T44)](architecture/missions.md) — section 18.21.
+Read [18.21 The focus pull as built (T44)](architecture/combat/turrets-and-target-menu.md) — section 18.21.
 
 ### 18.22 The comms menu on the radial framework as built (T46, D54)
 
-Read [18.22 The comms menu on the radial framework as built (T46, D54)](architecture/missions.md) — section 18.22.
+Read [18.22 The comms menu on the radial framework as built (T46, D54)](architecture/combat/turrets-and-target-menu.md) — section 18.22.
 
 ### 18.23 The ram tracker in native (T33, L3)
 
-Read [18.23 The ram tracker in native (T33, L3)](architecture/missions.md) — section 18.23.
+Read [18.23 The ram tracker in native (T33, L3)](architecture/performance/m5-performance-block.md) — section 18.23.
 
 ### 18.24 The core's sync without per-row allocations (T35, L8 and L9)
 
-Read [18.24 The core's sync without per-row allocations (T35, L8 and L9)](architecture/missions.md) — section 18.24.
+Read [18.24 The core's sync without per-row allocations (T35, L8 and L9)](architecture/performance/m5-performance-block.md) — section 18.24.
 
 ### 18.25 The radar's dot buffers filled natively (T34, L5)
 
-Read [18.25 The radar's dot buffers filled natively (T34, L5)](architecture/missions.md) — section 18.25.
+Read [18.25 The radar's dot buffers filled natively (T34, L5)](architecture/performance/m5-performance-block.md) — section 18.25.
 
 ### 18.26 Flashes and shot sounds culled by range, the flash ring (T37, L6 and L7)
 
-Read [18.26 Flashes and shot sounds culled by range, the flash ring (T37, L6 and L7)](architecture/missions.md) — section 18.26.
+Read [18.26 Flashes and shot sounds culled by range, the flash ring (T37, L6 and L7)](architecture/performance/m5-performance-block.md) — section 18.26.
 
 ### 18.27 The pause backdrop as built (T42)
 
-Read [18.27 The pause backdrop as built (T42)](architecture/missions.md) — section 18.27.
+Read [18.27 The pause backdrop as built (T42)](architecture/missions/front-end.md) — section 18.27.
 
 ### 18.28 The start screen and the settings groups as built (T45)
 
-Read [18.28 The start screen and the settings groups as built (T45)](architecture/missions.md) — section 18.28.
+Read [18.28 The start screen and the settings groups as built (T45)](architecture/missions/front-end.md) — section 18.28.
 
 ### 18.29 The smaller performance items and the constants table (T36, L12 and L13)
 
-Read [18.29 The smaller performance items and the constants table (T36, L12 and L13)](architecture/missions.md) — section 18.29.
+Read [18.29 The smaller performance items and the constants table (T36, L12 and L13)](architecture/performance/m5-performance-block.md) — section 18.29.
 
 ### 18.30 Civilian surfaces drawn per part, and the texture detail setting (T40)
 
-Read [18.30 Civilian surfaces drawn per part, and the texture detail setting (T40)](architecture/missions.md) — section 18.30.
+Read [18.30 Civilian surfaces drawn per part, and the texture detail setting (T40)](architecture/performance/textured-meshes.md) — section 18.30.
 
 ### 18.31 The settings and controls menus and the audio buses as built (T03, T04)
 
-Read [18.31 The settings and controls menus and the audio buses as built (T03, T04)](architecture/missions.md) — section 18.31.
+Read [18.31 The settings and controls menus and the audio buses as built (T03, T04)](architecture/missions/front-end.md) — section 18.31.
 
 ### 18.32 The sound pass as built (T18, T19, T28, D60)
 
-Read [18.32 The sound pass as built (T18, T19, T28, D60)](architecture/missions.md) — section 18.32.
+Read [18.32 The sound pass as built (T18, T19, T28, D60)](architecture/missions/front-end.md) — section 18.32.
 
 ### 18.34 Compact menus and the pause menu's Quit as built (M7-T31)
 
-Read [18.34 Compact menus and the pause menu's Quit as built (M7-T31)](architecture/missions.md) — section 18.34.
+Read [18.34 Compact menus and the pause menu's Quit as built (M7-T31)](architecture/missions/front-end.md) — section 18.34.
 
 ### 18.33 Tests and CI as built (T38, L14)
 
-Read [18.33 Tests and CI as built (T38, L14)](architecture/missions.md) — section 18.33.
+Read [18.33 Tests and CI as built (T38, L14)](architecture/testing.md) — section 18.33.
 
 ### 19. Epsilon space at true scale (M6)
 
-Read [19. Epsilon space at true scale (M6)](architecture/world.md) — section 19.
+Read [19. Epsilon space at true scale (M6)](architecture/world/true-scale-space.md) — section 19.
 
 ### 19.1 Decisions
 
-Read [19.1 Decisions](architecture/world.md) — section 19.1.
+Read [19.1 Decisions](architecture/world/true-scale-space.md) — section 19.1.
 
 ### 19.2 Layout additions
 
-Read [19.2 Layout additions](architecture/world.md) — section 19.2.
+Read [19.2 Layout additions](architecture/world/true-scale-space.md) — section 19.2.
 
 ### 19.3 The moving frame (D64, T04, T05)
 
-Read [19.3 The moving frame (D64, T04, T05)](architecture/world.md) — section 19.3.
+Read [19.3 The moving frame (D64, T04, T05)](architecture/world/true-scale-space.md) — section 19.3.
 
 ### 19.4 The ephemeris and gravity (D65, D66, T02, T03, T07)
 
-Read [19.4 The ephemeris and gravity (D65, D66, T02, T03, T07)](architecture/world.md) — section 19.4.
+Read [19.4 The ephemeris and gravity (D65, D66, T02, T03, T07)](architecture/world/true-scale-space.md) — section 19.4.
 
 ### 19.5 Flying under gravity (D67, T08)
 
-Read [19.5 Flying under gravity (D67, T08)](architecture/world.md) — section 19.5.
+Read [19.5 Flying under gravity (D67, T08)](architecture/world/true-scale-space.md) — section 19.5.
 
 ### 19.6 Scenarios at true scale (T09)
 
-Read [19.6 Scenarios at true scale (T09)](architecture/world.md) — section 19.6.
+Read [19.6 Scenarios at true scale (T09)](architecture/world/true-scale-space.md) — section 19.6.
 
 ### 19.7 The rebase's cost (L4, AC2; T06, T21)
 
-Read [19.7 The rebase's cost (L4, AC2; T06, T21)](architecture/world.md) — section 19.7.
+Read [19.7 The rebase's cost (L4, AC2; T06, T21)](architecture/world/true-scale-space.md) — section 19.7.
 
 ### 19.8 Scaled space, the planet and the sun (D68, T10 to T12; the planet's maps are §9.4)
 
-Read [19.8 Scaled space, the planet and the sun (D68, T10 to T12; the planet's maps are §9.4)](architecture/world.md) — section 19.8.
+Read [19.8 Scaled space, the planet and the sun (D68, T10 to T12; the planet's maps are §9.4)](architecture/world/true-scale-space.md) — section 19.8.
 
 ### 19.9 Far representations (D70, T15; changes §14.4)
 
-Read [19.9 Far representations (D70, T15; changes §14.4)](architecture/world.md) — section 19.9.
+Read [19.9 Far representations (D70, T15; changes §14.4)](architecture/world/true-scale-space.md) — section 19.9.
 
 ### 19.10 The jumpgate and the vortex (D69, Q12, T13, T14, T19)
 
-Read [19.10 The jumpgate and the vortex (D69, Q12, T13, T14, T19)](architecture/world.md) — section 19.10.
+Read [19.10 The jumpgate and the vortex (D69, Q12, T13, T14, T19)](architecture/world/jumpgate-and-vortex.md) — section 19.10.
 
 ### 19.11 Seams for M9 and M11 (D71)
 
-Read [19.11 Seams for M9 and M11 (D71)](architecture/world.md) — section 19.11.
+Read [19.11 Seams for M9 and M11 (D71)](architecture/world/true-scale-space.md) — section 19.11.
 
 ### 19.12 Console and settings
 
-Read [19.12 Console and settings](architecture/world.md) — section 19.12.
+Read [19.12 Console and settings](architecture/world/true-scale-space.md) — section 19.12.
 
 ### 19.13 Tests and measurements
 
-Read [19.13 Tests and measurements](architecture/world.md) — section 19.13.
+Read [19.13 Tests and measurements](architecture/world/true-scale-space.md) — section 19.13.
 
 ### 19.14 Vortex detail by distance and mass arrivals (M6-T20)
 
-Read [19.14 Vortex detail by distance and mass arrivals (M6-T20)](architecture/world.md) — section 19.14.
+Read [19.14 Vortex detail by distance and mass arrivals (M6-T20)](architecture/world/jumpgate-and-vortex.md) — section 19.14.
 
 ### 19.15 Ships fly the vortex funnel (M6-T22)
 
-Read [19.15 Ships fly the vortex funnel (M6-T22)](architecture/world.md) — section 19.15.
+Read [19.15 Ships fly the vortex funnel (M6-T22)](architecture/world/jumpgate-and-vortex.md) — section 19.15.
 
 ### 19.16 Who may open a jump point (M6-T23)
 
-Read [19.16 Who may open a jump point (M6-T23)](architecture/world.md) — section 19.16.
+Read [19.16 Who may open a jump point (M6-T23)](architecture/world/jumpgate-and-vortex.md) — section 19.16.
 
 ### 19.17 Known gaps (carried to later milestones)
 
-Read [19.17 Known gaps (carried to later milestones)](architecture/world.md) — section 19.17.
+Read [19.17 Known gaps (carried to later milestones)](architecture/world/true-scale-space.md) — section 19.17.
 
 ### 19.18 The raider strike carrier, early delivery (M12-T19, now M10-T19; merged into M8 by M8-T07)
 
-Read [19.18 The raider strike carrier, early delivery (M12-T19, now M10-T19; merged into M8 by M8-T07)](architecture/world.md) — section 19.18.
+Read [19.18 The raider strike carrier, early delivery (M12-T19, now M10-T19; merged into M8 by M8-T07)](architecture/world/long-term.md) — section 19.18.
 
 ### 20. The Babylon 5 station (M7)
 
@@ -629,71 +631,71 @@ Read [20. The Babylon 5 station (M7)](architecture/station.md) — section 20.
 
 ### 20.1 The station in the game (D74, T06)
 
-Read [20.1 The station in the game (D74, T06)](architecture/station.md) — section 20.1.
+Read [20.1 The station in the game (D74, T06)](architecture/station/station-and-launches.md) — section 20.1.
 
 ### 20.2 Cobra-bay launches (D76, T08)
 
-Read [20.2 Cobra-bay launches (D76, T08)](architecture/station.md) — section 20.2.
+Read [20.2 Cobra-bay launches (D76, T08)](architecture/station/station-and-launches.md) — section 20.2.
 
 ### 20.3 The defense grid (D75, T07)
 
-Read [20.3 The defense grid (D75, T07)](architecture/station.md) — section 20.3.
+Read [20.3 The defense grid (D75, T07)](architecture/station/defense-and-navigation.md) — section 20.3.
 
 ### 20.4 AI and traffic at the station (D74, D78, T10)
 
-Read [20.4 AI and traffic at the station (D74, D78, T10)](architecture/station.md) — section 20.4.
+Read [20.4 AI and traffic at the station (D74, D78, T10)](architecture/station/traffic.md) — section 20.4.
 
 ### 20.5 Navigation targets and the hold-X interaction (T27)
 
-Read [20.5 Navigation targets and the hold-X interaction (T27)](architecture/station.md) — section 20.5.
+Read [20.5 Navigation targets and the hold-X interaction (T27)](architecture/station/defense-and-navigation.md) — section 20.5.
 
 ### 20.6 The station's surfaces: texel tiers, the hull material and the two texture sets (T24)
 
-Read [20.6 The station's surfaces: texel tiers, the hull material and the two texture sets (T24)](architecture/station.md) — section 20.6.
+Read [20.6 The station's surfaces: texel tiers, the hull material and the two texture sets (T24)](architecture/station/station-and-launches.md) — section 20.6.
 
 ### 20.7 The generator and its collision (D72, D73; T03 to T05, T19, T21, T22, T25, T32, T43)
 
-Read [20.7 The generator and its collision (D72, D73; T03 to T05, T19, T21, T22, T25, T32, T43)](architecture/station.md) — section 20.7.
+Read [20.7 The generator and its collision (D72, D73; T03 to T05, T19, T21, T22, T25, T32, T43)](architecture/station/station-and-launches.md) — section 20.7.
 
 ### 20.8 The hangar behind the menu (D77, Q7; T09, T20)
 
-Read [20.8 The hangar behind the menu (D77, Q7; T09, T20)](architecture/station.md) — section 20.8.
+Read [20.8 The hangar behind the menu (D77, Q7; T09, T20)](architecture/station/station-and-launches.md) — section 20.8.
 
 ### 20.9 Maintenance bots and cargo pods (Q11, D78; T11, T33 to T36)
 
-Read [20.9 Maintenance bots and cargo pods (Q11, D78; T11, T33 to T36)](architecture/station.md) — section 20.9.
+Read [20.9 Maintenance bots and cargo pods (Q11, D78; T11, T33 to T36)](architecture/station/bots-tour-and-gaps.md) — section 20.9.
 
 ### 20.10 The exterior tour and the station scenarios (T12, T57)
 
-Read [20.10 The exterior tour and the station scenarios (T12, T57)](architecture/station.md) — section 20.10.
+Read [20.10 The exterior tour and the station scenarios (T12, T57)](architecture/station/bots-tour-and-gaps.md) — section 20.10.
 
 ### 20.11 Moving the player near the station (T63, T67; the frame's part is §19.3)
 
-Read [20.11 Moving the player near the station (T63, T67; the frame's part is §19.3)](architecture/station.md) — section 20.11.
+Read [20.11 Moving the player near the station (T63, T67; the frame's part is §19.3)](architecture/station/bots-tour-and-gaps.md) — section 20.11.
 
 ### 20.12 What M7 changed in earlier systems
 
-Read [20.12 What M7 changed in earlier systems](architecture/station.md) — section 20.12.
+Read [20.12 What M7 changed in earlier systems](architecture/station/bots-tour-and-gaps.md) — section 20.12.
 
 ### 20.13 Measurements and tests (AC10; T13)
 
-Read [20.13 Measurements and tests (AC10; T13)](architecture/station.md) — section 20.13.
+Read [20.13 Measurements and tests (AC10; T13)](architecture/station/bots-tour-and-gaps.md) — section 20.13.
 
 ### 20.14 Known gaps (carried to later milestones)
 
-Read [20.14 Known gaps (carried to later milestones)](architecture/station.md) — section 20.14.
+Read [20.14 Known gaps (carried to later milestones)](architecture/station/bots-tour-and-gaps.md) — section 20.14.
 
 ### 21. The tutorial vertical slice (M8)
 
-Read [21. The tutorial vertical slice (M8)](architecture/missions.md) — section 21.
+Read [21. The tutorial vertical slice (M8)](architecture/missions/m8-tutorial-slice.md) — section 21.
 
 ### 21.1 Docking for repair and relaunch (D82, T06)
 
-Read [21.1 Docking for repair and relaunch (D82, T06)](architecture/missions.md) — section 21.1.
+Read [21.1 Docking for repair and relaunch (D82, T06)](architecture/station/docking.md) — section 21.1.
 
 ### 21.2 Flights of three and the hold-fire orders (D85, T19)
 
-Read [21.2 Flights of three and the hold-fire orders (D85, T19)](architecture/missions.md) — section 21.2.
+Read [21.2 Flights of three and the hold-fire orders (D85, T19)](architecture/ai.md) — section 21.2.
 
 ### 21.3 The tutorial mission and the seams it added (D79, T05)
 
@@ -701,7 +703,7 @@ Read [21.3 The tutorial mission and the seams it added (D79, T05)](architecture/
 
 ### 21.4 Measurements (AC11; T16)
 
-Read [21.4 Measurements (AC11; T16)](architecture/missions.md) — section 21.4.
+Read [21.4 Measurements (AC11; T16)](architecture/missions/m8-tutorial-slice.md) — section 21.4.
 
 ### 21.5 Control checks (D80, T04)
 
@@ -709,7 +711,7 @@ Read [21.5 Control checks (D80, T04)](architecture/missions.md) — section 21.5
 
 ### 21.6 The release builds (T15, AC10; M9-T07, T17)
 
-Read [21.6 The release builds (T15, AC10; M9-T07, T17)](architecture/missions.md) — section 21.6.
+Read [21.6 The release builds (T15, AC10; M9-T07, T17)](architecture/platforms.md) — section 21.6.
 
 ### 22. Factions and capital ships (M10)
 
@@ -717,67 +719,67 @@ Read [22. Factions and capital ships (M10)](architecture/capital-ships.md) — s
 
 ### 22.1 The capital asset framework (D12.1; T05)
 
-Read [22.1 The capital asset framework (D12.1; T05)](architecture/capital-ships.md) — section 22.1.
+Read [22.1 The capital asset framework (D12.1; T05)](architecture/capital-ships/framework-hulls-damage.md) — section 22.1.
 
 ### 22.2 Capital ships in the game (D12.4; T07)
 
-Read [22.2 Capital ships in the game (D12.4; T07)](architecture/capital-ships.md) — section 22.2.
+Read [22.2 Capital ships in the game (D12.4; T07)](architecture/capital-ships/framework-hulls-damage.md) — section 22.2.
 
 ### 22.3 Organic hulls and the sheen layer (D12.2; T06)
 
-Read [22.3 Organic hulls and the sheen layer (D12.2; T06)](architecture/capital-ships.md) — section 22.3.
+Read [22.3 Organic hulls and the sheen layer (D12.2; T06)](architecture/capital-ships/framework-hulls-damage.md) — section 22.3.
 
 ### 22.4 The blast model (D12.6; T09)
 
-Read [22.4 The blast model (D12.6; T09)](architecture/capital-ships.md) — section 22.4.
+Read [22.4 The blast model (D12.6; T09)](architecture/capital-ships/framework-hulls-damage.md) — section 22.4.
 
 ### 22.5 Disabled hulks (D12.7; T10)
 
-Read [22.5 Disabled hulks (D12.7; T10)](architecture/capital-ships.md) — section 22.5.
+Read [22.5 Disabled hulks (D12.7; T10)](architecture/capital-ships/framework-hulls-damage.md) — section 22.5.
 
 ### 22.6 Beams (D12.9; T12)
 
-Read [22.6 Beams (D12.9; T12)](architecture/capital-ships.md) — section 22.6.
+Read [22.6 Beams (D12.9; T12)](architecture/capital-ships/weapons.md) — section 22.6.
 
 ### 22.7 Capital guns and missiles (D12.9; T14)
 
-Read [22.7 Capital guns and missiles (D12.9; T14)](architecture/capital-ships.md) — section 22.7.
+Read [22.7 Capital guns and missiles (D12.9; T14)](architecture/capital-ships/weapons.md) — section 22.7.
 
 ### 22.8 Interceptors (D12.9; T13, Q81)
 
-Read [22.8 Interceptors (D12.9; T13, Q81)](architecture/capital-ships.md) — section 22.8.
+Read [22.8 Interceptors (D12.9; T13, Q81)](architecture/capital-ships/weapons.md) — section 22.8.
 
 ### 22.9 Mines and minefields (D12.9; T15, Q20)
 
-Read [22.9 Mines and minefields (D12.9; T15, Q20)](architecture/capital-ships.md) — section 22.9.
+Read [22.9 Mines and minefields (D12.9; T15, Q20)](architecture/capital-ships/weapons.md) — section 22.9.
 
 ### 22.10 The capital brain and helm (D12.10; T16, Q70)
 
-Read [22.10 The capital brain and helm (D12.10; T16, Q70)](architecture/capital-ships.md) — section 22.10.
+Read [22.10 The capital brain and helm (D12.10; T16, Q70)](architecture/capital-ships/brain-carriers-orders.md) — section 22.10.
 
 ### 22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)
 
-Read [22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)](architecture/capital-ships.md) — section 22.11.
+Read [22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)](architecture/capital-ships/brain-carriers-orders.md) — section 22.11.
 
 ### 22.12 Docking at a ship (T53, Q84)
 
-Read [22.12 Docking at a ship (T53, Q84)](architecture/capital-ships.md) — section 22.12.
+Read [22.12 Docking at a ship (T53, Q84)](architecture/capital-ships/brain-carriers-orders.md) — section 22.12.
 
 ### 22.13 Staged break-up (D12.8; T11)
 
-Read [22.13 Staged break-up (D12.8; T11)](architecture/capital-ships.md) — section 22.13.
+Read [22.13 Staged break-up (D12.8; T11)](architecture/capital-ships/framework-hulls-damage.md) — section 22.13.
 
 ### 22.14 Far capitals fire (T85, Q55, Q72, Q78)
 
-Read [22.14 Far capitals fire (T85, Q55, Q72, Q78)](architecture/capital-ships.md) — section 22.14.
+Read [22.14 Far capitals fire (T85, Q55, Q72, Q78)](architecture/capital-ships/weapons.md) — section 22.14.
 
 ### 22.15 Far meshes for capitals (T89)
 
-Read [22.15 Far meshes for capitals (T89)](architecture/capital-ships.md) — section 22.15.
+Read [22.15 Far meshes for capitals (T89)](architecture/capital-ships/brain-carriers-orders.md) — section 22.15.
 
 ### 22.16 Orders for an allied capital (T77, Q74, Q100, Q101)
 
-Read [22.16 Orders for an allied capital (T77, Q74, Q100, Q101)](architecture/capital-ships.md) — section 22.16.
+Read [22.16 Orders for an allied capital (T77, Q74, Q100, Q101)](architecture/capital-ships/brain-carriers-orders.md) — section 22.16.
 
 ### 23. Platforms: Windows and other Linux distributions (M9)
 

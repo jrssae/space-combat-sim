@@ -1,7 +1,7 @@
 """``core/collision.py`` (M7-T03, D73): convex shapes from parts, the merge down to a budget, the coverage measure, the
 manifest section and the hit volumes. The Saturns' own collision pieces are checked in ``test_saturn_family.py``.
 
-M8-T07 merged M12-T19's builder into this one: the carrier's makers, moves and mirrors, rings cut into sectors, round parts as
+M8-T07 merged M10-T19's builder into this one: the carrier's makers, moves and mirrors, rings cut into sectors, round parts as
 prisms and the coverage of sampled skin are tested below the M7 tests."""
 
 from __future__ import annotations
@@ -294,7 +294,7 @@ class ManifestCollisionTests(unittest.TestCase):
             manifest.validate_manifest(m)
 
 
-# --- the carrier's additions (M12-T19, merged by M8-T07) -------------------------------------------------------------------
+# --- the carrier's additions (M10-T19, merged by M8-T07) -------------------------------------------------------------------
 def skin_of(mesh, spacing: float = 0.1) -> np.ndarray:
     return sample_mesh(mesh, spacing, np.random.default_rng(3), systematic=True).positions
 

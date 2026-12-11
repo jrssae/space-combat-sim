@@ -55,6 +55,25 @@ static func load_settings(path: String = DEFAULT_PATH) -> Dictionary:
 	return out
 
 
+## Why a squadron launch cannot start now, or "": its `settings` loaded, the player alive, no squadron launch (`current`) or
+## player launch going, and a station `s` with power.
+static func problem(settings: Dictionary, services: GameServices, current: SquadronLaunch, player_launching: bool,
+		s: Station) -> String:
+	if not bool(settings.get("ok", false)):
+		return "no squadron launch data (%s)" % DEFAULT_PATH
+	if services == null or not services.player_alive:
+		return "no player to launch"
+	if current != null and current.running():
+		return "the squadron launch is running"
+	if player_launching:
+		return "the player is already launching"
+	if s == null:
+		return "no station in this scenario (anchor it on babylon5)"
+	if not s.has_power():
+		return "%s has no power" % Station.DISPLAY_NAME  # a hulk or a wreck launches nothing
+	return ""
+
+
 func _init(p_director: LaunchDirector, p_wing: String, p_door: int, p_settings: Dictionary) -> void:
 	director = p_director
 	wing = p_wing.to_lower()
@@ -84,7 +103,7 @@ func begin(p_launch: Dictionary, s: Station) -> void:
 	var ids: Array = ships.keys()
 	for i: int in ids.size():
 		slots[ids[i]] = Transform3D(anchor.basis, anchor * _slot_offset(ships[ids[i]], i))
-	_player_stowed = director.main.combatant
+	_player_stowed = director.services.combatant
 
 
 ## Whether the cinematic still has the player (stowed, or in its launch until the hand-off).
@@ -111,7 +130,7 @@ func advance(delta: float) -> void:
 func place(s: Station) -> void:
 	if stage == Stage.DONE:
 		return
-	if not director.main.player_alive:
+	if not director.services.player_alive:
 		finish()
 		return
 	if _player_stowed != null:
@@ -215,7 +234,7 @@ func _start_player(skipped: bool) -> void:
 # A ship's place in the formation, in the anchor's frame: the AI flights as their pilots keep them (each flight's lead on the
 # squadron's lead, M8-T19), the player's own wingmen on the player's place, which is the next flight's.
 func _slot_offset(c: Combatant, index: int) -> Vector3:
-	var wd: WingDirector = director.main.wings
+	var wd: WingDirector = director.services.wings
 	var fallback := Vector3((float(index % 4) - 1.5) * 90.0, 0.0, floorf(float(index) / 4.0) * 90.0)
 	if wd == null:
 		return fallback

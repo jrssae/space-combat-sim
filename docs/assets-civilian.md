@@ -1,6 +1,6 @@
 # Civilian ship assets
 
-This index routes to ship-specific pages. The five Saturn variants stay together because they share one family design. Shared pipeline, style, turret-model and texture rules are on the shared page; each ship page holds its own measurements, hardpoints, turret positions, budgets and surface layout. The source is preserved in assets-civilian-old.md.
+This index routes to ship-specific pages. The five Saturn variants stay together because they share one family design. Shared pipeline, style, turret-model and texture rules are on the shared page; each ship page holds its own measurements, hardpoints, turret positions, budgets and surface layout.
 
 ## Ship pages
 

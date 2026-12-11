@@ -24,7 +24,7 @@ const LABEL: String = "ABORT"
 const LABEL_UNDOCK: String = "UNDOCK"
 
 ## The scene that knows the player.
-var main: Main = null
+var services: GameServices = null
 ## Autopilots aborted so far, and the last one's kind ("" for none).
 var aborts: int = 0
 var last: StringName = &""
@@ -60,17 +60,17 @@ func _exit_tree() -> void:
 
 ## Which autopilot may be aborted now: `GATE`, `DOCK`, `CARGO`, or &"" (none flies the ship, or it is past its point of no return).
 func offered() -> StringName:
-	if main == null or not main.player_alive:
+	if services == null or not services.player_alive:
 		return &""
-	if main.gates != null and main.gates.abort_offered():
+	if services.gates != null and services.gates.abort_offered():
 		return GATE
-	if main.docking != null and main.docking.abort_offered():
+	if services.docking != null and services.docking.abort_offered():
 		return DOCK
-	if main.cargo_bay != null and main.cargo_bay.abort_offered():
+	if services.cargo_bay != null and services.cargo_bay.abort_offered():
 		return CARGO
-	if main.ship_docks != null and main.ship_docks.abort_offered():
+	if services.ship_docks != null and services.ship_docks.abort_offered():
 		return SHIP_DOCK  # docking at a ship's collar, until it is mated (M10-T53)
-	if main.ship_docks != null and main.ship_docks.undock_offered():
+	if services.ship_docks != null and services.ship_docks.undock_offered():
 		return UNDOCK
 	return &""
 
@@ -106,15 +106,15 @@ func abort() -> String:
 	var why: String = "no autopilot to abort (or past its point of no return)"
 	match kind:
 		GATE:
-			why = main.gates.abort()
+			why = services.gates.abort()
 		DOCK:
-			why = main.docking.abort()
+			why = services.docking.abort()
 		SHIP_DOCK:
-			why = main.ship_docks.abort()
+			why = services.ship_docks.abort()
 		CARGO:
-			why = main.cargo_bay.abort()
+			why = services.cargo_bay.abort()
 		UNDOCK:
-			why = main.ship_docks.undock_player()
+			why = services.ship_docks.undock_player()
 	if why.is_empty():
 		aborts += 1
 		last = kind

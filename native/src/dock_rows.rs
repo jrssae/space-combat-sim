@@ -1,4 +1,4 @@
-// A carrier's docking rows for GDScript (M12-T19): the fighters one carrier is launching, calling back or drawing in, each
+// A carrier's docking rows for GDScript (M10-T19): the fighters one carrier is launching, calling back or drawing in, each
 // keyed by its body. The maths is `dock_kernels`; GDScript (`CarrierDock`) owns the ships and applies what a step returns.
 // M10-T17: a capital's hangar steps its rows with `step_bodies` instead, on the main thread: the rows read their bodies and
 // the carrier from the physics server and place the bodies they hold themselves, so GDScript only hears events and steers

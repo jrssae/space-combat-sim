@@ -14,7 +14,7 @@ native/src/brain.rs              ScsBrains launches and joins the job (launch_ro
 native/src/row_commands.rs       snapshot_into and take_commands: the commands copied out at the launch and swapped in at the join,
                                  less the ones released since
 src/perf/brain_batch.gd          flush by `sim_step`: join the previous tick's job and hand its results over, then launch this tick's
-src/ai/ai_pilot_driver.gd, src/ai/ai_pilot.gd   an answer that has not come yet is kept until it has; the reads one tick behind
+src/ai/ai_pilot_driver.gd, src/ai/ai_pilot_slot.gd   an answer that has not come yet is kept until it has; the reads one tick behind
 src/game/main.gd                 `physics_max_steps_per_frame` applied live (Engine.max_physics_steps_per_frame)
 scripts/input_latency.gd         the input latency probe: a pad press on the fake input source to the ship's first answer
 ```

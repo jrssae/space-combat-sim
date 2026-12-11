@@ -2,20 +2,22 @@ class_name TriggerSpec
 extends RefCounted
 ## Builds `Trigger`s (architecture §18 D52): from JSON, so a scenario's objectives can name them, and through short builders a
 ## mission script calls (`await m.until(TriggerSpec.destroyed(["RAIDER 1"]))`). Pure. Errors are returned, never pushed.
-##
-## JSON, one object per trigger (points are universe `[x, y, z]` in the scenario's system):
-##     {"kind": "proximity", "actor": "player", "to": "NAV ALPHA" | [x, y, z], "radius_m": 300}
-##     {"kind": "area", "actor": "player", "centre": [x, y, z], "radius_m": 500}
-##     {"kind": "timer", "seconds": 30}
-##     {"kind": "destroyed", "names": ["RAIDER 1", "RAIDER 2"], "all": true}      (or "name": "NAV ALPHA")
-##     {"kind": "dialog_finished", "line": "intro_1"}
-##     {"kind": "input_performed", "action": "roll_right"}                         (a `PlayerActions.NAMES` word)
-##     {"kind": "arrived", "actor": "ALPHA 2", "at": [x, y, z], "radius_m": 150}   (no "at": the end of its route)
-##     {"kind": "targeted", "actor": "JUMPGATE"}                                   (the player's selected target)
-##     {"kind": "fact", "fact": "gate_jumps", "at_least": 1}                       (a `MissionFacts.NAMES` number; "below": true)
+## Each kind's keys: `docs/missions/scenario-schema.md`.
 
 const KINDS: Array[StringName] = [&"proximity", &"area", &"timer", &"destroyed", &"dialog_finished", &"input_performed",
 		&"arrived", &"fact", &"targeted"]
+## The keys each kind reads besides `kind` (`destroyed` takes `names` or one `name`).
+const KIND_KEYS: Dictionary[StringName, Array] = {
+	&"proximity": [&"actor", &"to", &"radius_m"],
+	&"area": [&"actor", &"centre", &"radius_m"],
+	&"timer": [&"seconds"],
+	&"destroyed": [&"names", &"name", &"all"],
+	&"dialog_finished": [&"line"],
+	&"input_performed": [&"action"],
+	&"arrived": [&"actor", &"at", &"radius_m"],
+	&"targeted": [&"actor"],
+	&"fact": [&"fact", &"at_least", &"below"],
+}
 
 
 ## `{"ok": bool, "trigger": Trigger or null, "error": String}` for one JSON trigger.
@@ -24,6 +26,10 @@ static func from_dict(data: Variant, system: StringName = &"local") -> Dictionar
 		return _fail("a trigger must be an object, got %s" % JSON.stringify(data))
 	var d: Dictionary = data
 	var kind := StringName(str(d.get("kind", "")))
+	if KIND_KEYS.has(kind):
+		var stray: String = KeyCheck.problem(d, [&"kind"] + KIND_KEYS[kind], "trigger %s" % kind)
+		if not stray.is_empty():
+			return _fail(stray)
 	match kind:
 		&"proximity":
 			var actor: Variant = _name(d, "actor")
@@ -129,10 +135,12 @@ static func near_point(actor: String, point: UniversePos, radius_m: float) -> Tr
 	return TriggerProximity.new(actor, "", point, radius_m)
 
 
+## `actor` inside the sphere of `radius_m` around `centre`; forced, it is placed at the centre.
 static func area(actor: String, centre: UniversePos, radius_m: float) -> TriggerArea:
 	return TriggerArea.new(actor, centre, radius_m)
 
 
+## `seconds` of sim time have passed since the trigger began.
 static func timer(seconds: float) -> TriggerTimer:
 	return TriggerTimer.new(seconds)
 
@@ -142,10 +150,12 @@ static func destroyed(names: Variant, all: bool = true) -> TriggerDestroyed:
 	return TriggerDestroyed.new(PackedStringArray(names), all)
 
 
+## The comms line `line_id` has finished showing.
 static func dialog_finished(line_id: StringName) -> TriggerDialogFinished:
 	return TriggerDialogFinished.new(line_id)
 
 
+## The player has performed `action` (a `PlayerActions.NAMES` word).
 static func input_performed(action: StringName) -> TriggerInputPerformed:
 	return TriggerInputPerformed.new(action)
 

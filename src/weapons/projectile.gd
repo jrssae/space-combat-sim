@@ -31,7 +31,7 @@ const KIND_BEAM: StringName = &"beam"
 const KIND_MISSILE: StringName = &"missile"
 const KIND_MINE: StringName = &"mine"
 const KINDS: Array[StringName] = [KIND_BOLT, KIND_BEAM, KIND_MISSILE, KIND_MINE]
-## Each kind's hit radius (m): stand-in values until the real weapons (roadmap M12) bring their own. A mine's is its fuse.
+## Each kind's hit radius (m): stand-in values until the real weapons (roadmap M10) bring their own. A mine's is its fuse.
 const HIT_RADIUS_BY_KIND: Dictionary = {KIND_BOLT: 0.25, KIND_BEAM: 0.5, KIND_MISSILE: 2.0, KIND_MINE: 25.0}
 
 ## The look a bolt has before `configure` (the Starfury's pulse cannon, `pulse_cannon_ef.tres`).

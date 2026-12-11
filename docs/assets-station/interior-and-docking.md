@@ -131,7 +131,7 @@ The maintainer's untextured arm model: six doors in a framed strip on the root s
 - **The doors are props:** two leaves a door (`door_leaf_<n>_<r|l>`, one kind each so each carries its half of the number), each
   its own instance so a launch slides it back under the deck (M8-T02, below; M7 swung it on a hinge); drawn as far as the hull (30 km), since the hull has no
   painted door under them now. Their faces on the prop atlas at 3.1 cm a texel (slats, the bay's light between them, rivets, the
-  hazard band, the number). The sheet's `open_door` view slides door 3's leaves open (`scripts/station_sheet_node.gd`).
+  hazard band, the number). The sheet's `open_door` view slides door 3's leaves open (`_open_door` in `scripts/station_sheet_node.gd`).
 - **M7-T09's hangar** read T04's seven 64 x 28 m doors until **T20** refitted it to these doors from `hardpoints.cobra_arm`
   and dropped the old names (`COBRA_DOORS`, `DOOR_HALF`, `DOOR_ROW`, `door_centres`).
 - **Sawtooth doors (M8-T02, roadmap M7-4).** The maintainer chose option B from the look sheet
@@ -213,7 +213,7 @@ Measured on the RX 6950 XT (Forward+, X11, fullscreen 6 144 x 3 456, 150 frames 
 (H), `references/screenshots/M7-T05 near field/`: `M7-T05_main_docking_bay_sheet.png` (beside the six references),
 `M7-T05_cargo_bay_sheet.png` (beside the show capture), `M7-T05_detail_strip_50m.png` (the new door strip beside the arm model, a
 door swung open onto its hall, the windows, a compartment, both bays at 50 m), `M7-T05_hardpoint_markers_sheet.png` (every hardpoint
-as a ball by kind). View sets `t05`, `cargo`, `strip` and `markers` in `scripts/station_sheet_node.gd`.
+as a ball by kind). View sets `t05`, `cargo`, `strip` and `markers` in `scripts/station_sheet_views.gd`.
 
 ## The main docking bay to the STL (M7-T25)
 
@@ -288,7 +288,7 @@ them). `parts/station_detail.py` (`main_docking_bay`, turning with the drum), `p
   `references/screenshots/T25 red-lit tunnel/T25_red_lit_tunnel_sheet.png`.
 - **Generator 4.** Sheet (H): `references/screenshots/M7-T25 docking bay/M7-T25_final_sheet.png` (each plane's overlay with its
   IoU before and after, the GPU views beside the six show captures, the docking and undocking sequence on the GPU); views
-  `SHEET_VIEWS=t25` and `t25seq` (live) in `scripts/station_sheet_node.gd`. GPU, RX 6950 XT, Forward+, X11 fullscreen 6 144 x 3 456: the bay bow on
+  `SHEET_VIEWS=t25` and `t25seq` (live) in `scripts/station_sheet_views.gd`. GPU, RX 6950 XT, Forward+, X11 fullscreen 6 144 x 3 456: the bay bow on
   229 draw calls, 343 k triangles, 3.0 ms GPU; the mouth close 188 draw calls, 4.6 ms.
 
 ## The cargo bay in red-lit grey metal (M7-T32)

@@ -21,7 +21,7 @@ const CAPTION_SIZE_FRACTION: float = 0.026
 ## A shot that ended this close to its last key ran out by itself.
 const END_EPS_S: float = 0.05
 
-var main: Main = null
+var services: GameServices = null
 var book: TourBook = null
 ## The tour playing: each stop `{point, caption, variant, shot, duration_s}`, and the one on screen (-1 when none).
 var stops: Array[Dictionary] = []
@@ -62,8 +62,8 @@ func _ready() -> void:
 	_caption.visible = false
 	_canvas.add_child(_caption)
 	add_child(_canvas)
-	if main != null and main.camera_rig != null:
-		main.camera_rig.shot_finished.connect(_on_shot_finished)
+	if services != null and services.camera_rig != null:
+		services.camera_rig.shot_finished.connect(_on_shot_finished)
 	_register_console()
 
 
@@ -88,9 +88,9 @@ func _process(_delta: float) -> void:
 
 ## The station the tour is of, or null.
 func station() -> Station:
-	if main == null or main.far_props == null:
+	if services == null or services.far_props == null:
 		return null
-	var s: Station = main.far_props.station
+	var s: Station = services.far_props.station
 	return s if s != null and is_instance_valid(s) and s.hardpoints != null and s.hardpoints.valid else null
 
 
@@ -101,9 +101,9 @@ func start(only: String = "") -> String:
 	var s: Station = station()
 	if s == null:
 		return "no station in play"
-	if main == null or main.camera_rig == null or not main.player_alive:
+	if services == null or services.camera_rig == null or not services.player_alive:
 		return "no player to film"
-	if main.launches != null and main.launches.locks_controls():
+	if services.launches != null and services.launches.locks_controls():
 		return "the launch is still running (launch skip)"
 	var missing: PackedStringArray = book.missing_points(s.hardpoints)
 	if not missing.is_empty():
@@ -111,7 +111,7 @@ func start(only: String = "") -> String:
 	if not only.is_empty() and not book.points.has(only):
 		return "no stop %s (%s)" % [only, ", ".join(book.order)]
 	stop()
-	main.world.return_home()  # films the station on its rail, the player beside it (M7-T71)
+	services.world.return_home()  # films the station on its rail, the player beside it (M7-T71)
 	tour_count += 1
 	stops = book.plan(s.hardpoints, seed_value(), only, s.drum_angle, s.spin.rate_rad_s if s.spinning else 0.0)
 	if stops.is_empty():
@@ -132,8 +132,8 @@ func stop() -> void:
 	playing = false
 	index = -1
 	_caption.visible = false
-	if main != null and main.camera_rig != null and main.camera_rig.playing_shot() != null:
-		main.camera_rig.stop_shot()
+	if services != null and services.camera_rig != null and services.camera_rig.playing_shot() != null:
+		services.camera_rig.stop_shot()
 	tour_finished.emit(false)
 
 
@@ -141,7 +141,7 @@ func stop() -> void:
 func seed_value() -> int:
 	if tour_seed >= 0:
 		return tour_seed
-	return hash([main.scenario_seed if main != null else 0, tour_count])
+	return hash([services.scenario_seed if services != null else 0, tour_count])
 
 
 func current() -> Dictionary:
@@ -153,7 +153,7 @@ func describe() -> String:
 		return "no tour playing; stops: %s" % (", ".join(book.order) if book != null else "none")
 	var c: Dictionary = current()
 	return "%d of %d: %s (%s), %.1f s into a %.1f s shot" % [index + 1, stops.size(), c["point"], c["variant"],
-			main.camera_rig.shot_time_s(), float(c["duration_s"])]
+			services.camera_rig.shot_time_s(), float(c["duration_s"])]
 
 
 # Puts the next stop's shot on the camera, or ends the tour after the last.
@@ -167,7 +167,7 @@ func _play_next() -> void:
 		return
 	var entry: Dictionary = stops[index]
 	played.append({"point": entry["point"], "variant": entry["variant"], "start_s": _clock_s})
-	main.camera_rig.play_shot(entry["shot"], _actor_pose, _origin_to_local)
+	services.camera_rig.play_shot(entry["shot"], _actor_pose, _origin_to_local)
 	_caption.text = entry["caption"]
 	_caption.visible = captions
 	point_started.emit(entry["point"], entry["caption"])
@@ -180,7 +180,7 @@ func _on_shot_finished(shot_id: StringName) -> void:
 	var shot: CinematicShot = stops[index]["shot"]
 	if shot.id != shot_id:
 		return
-	if main.camera_rig.shot_time_s() < shot.duration_s - END_EPS_S:
+	if services.camera_rig.shot_time_s() < shot.duration_s - END_EPS_S:
 		playing = false
 		index = -1
 		_caption.visible = false
@@ -198,7 +198,7 @@ func _actor_pose(actor: String) -> Variant:
 
 
 func _origin_to_local(offset: PackedFloat64Array) -> Vector3:
-	return main.world.universe_to_local(UniversePos.new(offset[0], offset[1], offset[2], main.world.origin.system_id))
+	return services.world.universe_to_local(UniversePos.new(offset[0], offset[1], offset[2], services.world.origin.system_id))
 
 
 # --- console ---------------------------------------------------------------------------------------------------------------

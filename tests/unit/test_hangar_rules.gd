@@ -129,7 +129,7 @@ func test_a_lift_sinks_for_a_trip_rises_with_it_and_takes_craft_down() -> void:
 
 
 func test_a_scenario_capital_may_carry_its_loadouts_craft() -> void:
-	var read: Variant = ScenarioLoader._capitals([{"type": "ea_nova", "hangar": false}, {"type": "ea_omega"}], "test")
+	var read: Variant = ScenarioWings.capitals([{"type": "ea_nova", "hangar": false}, {"type": "ea_omega"}], "test")
 	assert_true(read is Array, str(read))
 	if read is Array:
 		assert_false(bool((read as Array)[0]["hangar"]), "a parked line-up ship opts out")

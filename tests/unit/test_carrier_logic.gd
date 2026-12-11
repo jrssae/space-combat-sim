@@ -1,5 +1,5 @@
 extends GutTest
-## The strike carrier's pure logic (M12-T19): the compound collision read from a manifest (`CompoundCollision`), the cradles'
+## The strike carrier's pure logic (M10-T19): the compound collision read from a manifest (`CompoundCollision`), the cradles'
 ## bookkeeping (`CarrierCradles`), the carrier's decisions (`CarrierTactics`) and the native docking rows (`ScsDockRows`).
 
 const IDENTITY_BASIS: Dictionary = {"x": [1.0, 0.0, 0.0], "y": [0.0, 1.0, 0.0], "z": [0.0, 0.0, 1.0]}

@@ -1,0 +1,40 @@
+{
+	"scenario_id": "escort",
+	"system_id": "gamma_leporis",
+	"anchor": {"place": "leporis_relay", "at": [5500, -1200, -6000]},
+	"epoch": 540148,
+	"player": {"position": [420, 40, 1600], "forward": [0, 0, -1], "velocity": [0, 0, -60]},
+	"props": [
+		{"type": "nav_buoy", "name": "NAV ALPHA", "position": [0, 0, 0]},
+		{"type": "nav_buoy", "name": "NAV BETA", "position": [0, 0, -20000]}
+	],
+	"pools": {"raider_fighter": 10, "starfury_ally": 1, "saturn_3_freighter": 1},
+	"routes": [
+		{"name": "CONVOY", "cruise_mps": 120, "pace": "none", "waypoints": [{"position": [0, 0, -19000]}]}
+	],
+	"spawns": [
+		{"type": "saturn_3_freighter", "name": "CALLIOPE", "anchor": "origin", "offset": [250, 0, -300], "forward": [0, 0, -1],
+			"behaviour": {"type": "ai", "profile": "civilian"}, "route": "CONVOY"}
+	],
+	"wings": [
+		{"name": "ALPHA", "faction": "earth_alliance", "leader": "player", "order": "cover", "formation": "finger_four",
+			"members": [
+				{"type": "starfury_ally", "name": "ALPHA 2", "anchor": "player", "offset": [-40, 0, 40], "velocity": [0, 0, -60],
+					"behaviour": {"type": "ai", "profile": "ally_starfury"}}
+			]}
+	],
+	"mission": {
+		"title": "Escort template",
+		"briefing": "The freighter CALLIOPE crosses from NAV ALPHA to NAV BETA, 20 km out. Raiders work this stretch. See her through and bring ALPHA 2 home.",
+		"script": "res://tests/fixtures/missions/templates/escort/escort.gd",
+		"dialog": "res://tests/fixtures/missions/templates/escort/escort_dialog.json",
+		"order": 100,
+		"closing_lines": {"objective failed: escort": "control_freighter_lost", "player destroyed": "alpha_2_leader_down"},
+		"objectives": [
+			{"id": "escort", "text": "Escort CALLIOPE to NAV BETA", "primary": true, "subject": "NAV BETA",
+				"fail": {"kind": "destroyed", "name": "CALLIOPE"}},
+			{"id": "home", "text": "Bring ALPHA 2 home", "primary": false,
+				"fail": {"kind": "destroyed", "names": ["ALPHA 2"], "all": false}}
+		]
+	}
+}

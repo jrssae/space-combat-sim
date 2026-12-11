@@ -1,7 +1,7 @@
 # M10.5-T04: test-suite review (shorter test times)
 
 > **Research only. Nothing was removed or changed.** Branch `m10`, reviewed at `59836bc6` (the branch has moved on by planning commits
-> only, `f520d029`). Written 2026-12-05. Format follows `docs/research/test-review/removal-candidates.md`.
+> only, `f520d029`). Written 2026-12-05. Format follows `docs/history/research/test-review/removal-candidates.md`.
 
 ## Sources and how far to trust the numbers
 

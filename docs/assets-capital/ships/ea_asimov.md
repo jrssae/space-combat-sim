@@ -144,7 +144,7 @@ ahead of the band's solid part. The core (the block behind the mouth's frame, th
 nine shapes, all the `face` section's) is the hull's and does not turn.
 
 **Clearances** (`test_ea_asimov.py`; each craft's hit volumes, the Kestrel's wings folded, swept down its lane from 150 m out
-to its berth against every collision shape of the liner but the deck it stands on; `tests/convex_gap.py` gives a lower bound
+to its berth against every collision shape of the liner but the deck it stands on; `tools/procgen/tests/convex_gap.py` gives a lower bound
 of the gap, so a pass is clear by at least that much):
 
 | | on its lane | off by 0.75 m and 2 degrees of roll | past the other craft in its berth | past a shuttle on a collar |

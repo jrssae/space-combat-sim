@@ -8,6 +8,8 @@ extends RefCounted
 ## The result rules (D51) read primaries only: every primary done is a success, any primary failed a failure. The HUD lists the
 ## active ones; the pause menu and the debrief read `snapshot()`.
 
+## The keys of an objective in `mission.objectives[]`.
+const OBJECTIVE_KEYS: Array[StringName] = [&"id", &"text", &"primary", &"active", &"subject", &"success", &"fail"]
 const HIDDEN: StringName = &"hidden"
 const ACTIVE: StringName = &"active"
 const DONE: StringName = &"done"
@@ -45,6 +47,9 @@ func declare(entries: Variant, system: StringName = &"local") -> String:
 		if not (raw is Dictionary):
 			return "%s must be an object" % where
 		var d: Dictionary = raw
+		var stray: String = KeyCheck.problem(d, OBJECTIVE_KEYS, where)
+		if not stray.is_empty():
+			return stray
 		var id: Variant = d.get("id")
 		if not (id is String) or (id as String).strip_edges().is_empty():
 			return "%s.id must be a non-empty string" % where

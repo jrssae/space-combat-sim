@@ -17,7 +17,7 @@ const STATION_RANGE_M: float = 1.0e6
 const VIEW_BEARING: Vector3 = Vector3(-0.35, 0.25, -1.0)
 const VIEW_FOV_DEG: float = 50.0
 
-var main: Main = null
+var services: GameServices = null
 ## The station, placed by the scenario or by `far station`, or null.
 var station: Station = null
 ## Where the station stands in the scenario's coordinates (M6-T09): where `far station` puts it back.
@@ -63,7 +63,7 @@ func prop_count() -> int:
 func place_station(at: PackedFloat64Array) -> bool:
 	if at.size() < 3 or Vector3(at[0], at[1], at[2]).length() > STATION_RANGE_M:
 		return false
-	station_place = UniversePos.new(at[0], at[1], at[2], main.world.origin.system_id)
+	station_place = UniversePos.new(at[0], at[1], at[2], services.world.origin.system_id)
 	if station != null and is_instance_valid(station):
 		station.queue_free()
 		station = null
@@ -82,17 +82,17 @@ func toggle_station() -> bool:
 	if not made.build():
 		made.free()
 		return false
-	made.main = main
+	made.services = services
 	dress_station(made)
-	var at: UniversePos = station_place if station_place != null else UniversePos.new(0.0, 0.0, 0.0, main.world.origin.system_id)
-	main.world.spawn(made, at, Basis.IDENTITY, main.world)
+	var at: UniversePos = station_place if station_place != null else UniversePos.new(0.0, 0.0, 0.0, services.world.origin.system_id)
+	services.world.spawn(made, at, Basis.IDENTITY, services.world)
 	made.place_drum_body()
 	var zones: InteriorZones = InteriorZones.for_manifest(MeshAssets.read_manifest(Station.ASSET_ID))
 	if zones != null:
 		made.add_child(zones)  # ships in its open bays are lit as the bays are (M7)
 	station = made
-	if main.audio != null:
-		main.audio.watch_grid(made.grid)
+	if services.audio != null:
+		services.audio.watch_grid(made.grid)
 	return true
 
 
@@ -111,7 +111,7 @@ func _layout_text() -> String:
 func _target(which: StringName) -> Node3D:
 	if which == &"station":
 		return station if station != null and is_instance_valid(station) else null
-	return main.gates.gate() if main.gates != null else null
+	return services.gates.gate() if services.gates != null else null
 
 
 # Holds the cinematic camera `km` from the prop's centre on `VIEW_BEARING`, aimed at it.
@@ -120,7 +120,7 @@ func _view(which: StringName, km: float) -> ConsoleResult:
 	var far: FarProp = FarProp.of(prop)
 	if prop == null or far == null:
 		return ConsoleResult.failure("far view: no %s drawn far out here (far station places the station)" % which)
-	main.world.return_home()  # the camera near the prop: the frame on its rail (M7-T71)
+	services.world.return_home()  # the camera near the prop: the frame on its rail (M7-T71)
 	var centre: Vector3 = far.math.centre
 	var at: Vector3 = centre + VIEW_BEARING.normalized() * maxf(km * 1000.0, 0.1)
 	var frame: Dictionary = {"position": {"actor": "far", "offset": [at.x, at.y, at.z]},
@@ -129,8 +129,8 @@ func _view(which: StringName, km: float) -> ConsoleResult:
 	if not bool(made["ok"]):
 		return ConsoleResult.failure(String(made["error"]))
 	_view_prop = prop
-	main.camera_rig.play_shot(made["shot"], _view_pose, _origin_to_local)
-	main.letterbox.shown = false
+	services.camera_rig.play_shot(made["shot"], _view_pose, _origin_to_local)
+	services.letterbox.shown = false
 	return ConsoleResult.line("far view %s %.3f km" % [which, km])
 
 
@@ -141,7 +141,7 @@ func _view_pose(actor: String) -> Variant:
 
 
 func _origin_to_local(offset: PackedFloat64Array) -> Vector3:
-	return main.world.universe_to_local(UniversePos.new(offset[0], offset[1], offset[2], main.world.origin.system_id))
+	return services.world.universe_to_local(UniversePos.new(offset[0], offset[1], offset[2], services.world.origin.system_id))
 
 
 func _cmd_far(args: Dictionary) -> ConsoleResult:
@@ -156,8 +156,8 @@ func _cmd_far(args: Dictionary) -> ConsoleResult:
 				return ConsoleResult.failure("far view <gate|station> <km>")
 			return _view(StringName(args[&"target"]), float(args[&"km"]))
 		&"off":
-			if main.camera_rig.is_playing_shot():
-				main.camera_rig.stop_shot()
+			if services.camera_rig.is_playing_shot():
+				services.camera_rig.stop_shot()
 			_view_prop = null
 			return ConsoleResult.line("far view off")
 	return ConsoleResult.line("far: %d props; %s" % [prop_count(), _layout_text()])

@@ -30,11 +30,12 @@ src/combat/hit_shape.gd           RefCounted: one hit volume (box | capsule, bod
 src/combat/hit_info.gd            RefCounted: one resolved hit (target, shooter, faction, damage, point, normal, rel. speed)
 src/combat/intercept_math.gd      RefCounted, pure: lead solution for bolts that inherit the shooter's velocity (HUD, AI)
 src/combat/damageable.gd          Node component, group "damageable": HullHealth + HitShapes, signals
-src/combat/hit_resolver.gd        Node: per-tick swept hits, damage, impact flashes; console `combat`, `damage`, `heal`
+src/combat/hit_resolver.gd        Node: per-tick swept hits, damage, impact flashes
+src/combat/hit_rocks.gd, hit_console.gd, ram_rocks.gd   the rocks' and mines' grid for the sweeps; console `combat`, `damage`, `heal`, `transponder`
 src/combat/impact_flash.gd        short additive flash, one pooled node on the hit ship at the hit point (sparks: FxPool; §17.21)
 src/combat/explosion_pool.gd       every explosion, pooled (M10-T11, L10): fixed slots, two multimeshes (fireball and flash shaders), a light emitter a slot; sparks from the FxPool
 src/combat/explosion_fireball.gdshader
-src/combat/debris_chunk.tscn|.gd  one chunk: its textured mesh (the OBJ for an entry without one)
+src/combat/debris_chunk.gd        one chunk: its textured mesh (the OBJ for an entry without one)
 src/combat/debris_pool.gd         Node: pooled chunk sets, one-shot chunks and generic shards; drift, spin, shrink-out
 src/combat/destruction_director.gd  Node: Damageable.destroyed -> explosion, debris, park the raider / respawn the player
 src/weapons/weapon_spec.gd        Resource: muzzle speed, shot interval, damage, lifetime, hit radius, bolt look
@@ -43,23 +44,24 @@ src/ai/perception.gd              RefCounted: one tick's snapshot for a brain
 src/ai/pilot_steering.gd          RefCounted, pure: face a direction, seek a velocity -> FlightCommand fields
 src/ai/{idle,patrol,attack,aggro}_brain.gd, src/ai/brain_factory.gd   M2 behaviours; scenario dict -> brain
 src/ai/raider_tactics.gd          Resource: attack thresholds (ranges, cone, speeds, timings); assets/ai/raider_tactics.tres
-src/ai/ai_pilot_driver.gd         Node under an AI ship (physics priority -10): Perception -> brain -> Combatant
+src/ai/ai_pilot_driver.gd         Node under an AI ship (physics priority -10): Perception -> brain -> Combatant; extends `ai_driver_tick.gd` (shared
+                                  statics), perception, avoidance and targeting in `driver_senses.gd`
 src/game/combatant.gd             RefCounted handle: ship, cannon, thrusters, targetable, damageable, driver; apply_commands
 src/game/ship_assembly.gd         RefCounted statics: builds a player or AI Combatant from a ShipSpec
 src/game/ship_catalog.gd          RefCounted: scenario ship type -> ShipSpec path
 src/game/ship_pool.gd             Node: pooled Combatants (D22); acquire at a UniversePos, release
 src/game/wave_plan.gd             RefCounted, pure: wave state machine
 src/game/wave_director.gd         Node: runs the WavePlan, spawns from the pool, counts kills; console `wave`, `spawn`
-src/hud/hud.tscn|.gd              CanvasLayer 40 (below the overlay's 50): draws a HudFrame
-src/hud/hud_layout.gd, hud_frame.gd   RefCounted, pure: projection and every HUD element's screen state
+src/hud/hud.gd                    CanvasLayer 40 (below the overlay's 50): draws a HudFrame
+src/hud/hud_layout.gd, hud_frame.gd   RefCounted, pure: projection and every HUD element's screen state; `hud_status_layout.gd`, `hud_screens_layout.gd` take the roster and the console screens
 src/hud/hud_surface.gd            RefCounted: one surface the HUD draws on and where each instrument goes on it; HudFrame extends it (M3-T29)
-src/hud/hud_painter.gd            RefCounted: the one set of drawing code, for the 2D layer and each console screen (M3-T29)
+src/hud/hud_painter.gd            RefCounted: the one set of drawing code, for the 2D layer and each console screen (M3-T29); `hud_radar_painter.gd` the radar, `hud_readouts.gd` the readout texts
 src/hud/cockpit_screens.gd        Node3D: the player's console screens and indicator lamps (M3-T29)
-src/input/control_profile.gd      RefCounted, pure: bindings <-> InputMap <-> config text, validation
+src/input/control_profile.gd      RefCounted, pure: bindings <-> InputMap <-> config text, validation; `control_descriptors.gd` is the descriptor grammar
 src/input/control_profile_store.gd RefCounted: built-in and user profiles; list, load, save, delete
 src/autoload/control_profiles.gd  Node (autoload): applies the selected profile at start-up; console `controls`, `bind`, `unbind`
 data/controls/m1_classic.cfg      built-in profile: the original M1 pad layout (stick yaw, D-pad roll, D-pad Up targets, B assist)
-src/audio/audio_director.gd       Node: pooled 3D players, engine hum, volume (T12)
+src/audio/audio_director.gd       Node: pooled 3D players, engine hum, volume (T12); the engine voices are `engine_audio.gd`
 assets/ships/raider_delta_v.tres, assets/weapons/{pulse_cannon_ef,raider_plasma}.tres
 data/scenarios/combat_sandbox.json
 tools/procgen/assets/raider_fighter.py, styles/raider.py, parts/wing.py, core/chunks.py   (T04)
@@ -160,7 +162,7 @@ player ship + selected target + active camera -> HudLayout (InterceptMath) -> Hu
   factions, the last shooter, hits, damage and points removed, the last point, each hit's section slot, the zones; the fields
   read the batch's columns when asked) instead of a `hit_taken` and a `damaged` a hit. The AI driver's attacker memory (the last
   hit's shooter), `CarrierJumps` (the last enemy), `CapitalShip.section_hits`, the HUD zones (`Damageable.land_summary`,
-  `Station._on_hits_landed`) and the core's hull column (`SimCore`) read it; a rotor passes its summary to the hull's. A hit
+  `StationHits.landed`) and the core's hull column (`SimCore`) read it; a rotor passes its summary to the hull's. A hit
   that raises an event (a section's state, a part lost, the drive, a hulk, a blast, a kill, a reveal) ends the batch: GDScript
   takes the writes, replays its events, emits the summaries and the kill's `destroyed` (a `HitInfo` as before), and the next
   batch lands the rest, so a death blast lands before the next beam hit as it did. A hull with no landing, or a capital volume
@@ -392,43 +394,8 @@ reaches its waypoints, attack hits a drone), a three-wave run, the console smoke
 (contract, chunks, collision coverage) and `sfx_combat`. (H) with pre-checks through
 `scripts/capture.sh` (llvmpipe in xvfb): asset silhouette, HUD layout, effect compositing.
 
-### §15.14b As built (M2 deviations from §15.1-§15.13)
+### Pages
 
-Details per task are in the as-built notes of `docs/milestones/m2-combat-sandbox.md`. The ones that change the design above:
-
-- `ShipAssembly` wires hardpoint-dependent components on the ship's `ready` signal; console ownership is opt-in
-  (`Ship.console_owner`, `register_console` flags).
-- Guns can converge: `WeaponSpec.convergence_range_m` (0 = parallel). The raider's plasma converges at 700 m; the AI's fire gate is also
-  capped by a miss distance (`RaiderTactics.fire_miss_m`).
-- Kills count every raider destroyed (the console's `kill` has no shooter). The wave carries on across the player's death.
-- The sandbox is the default scenario; free flight has no pool, waves or activity. `Main.scenario_path`, `waves_auto_start` and
-  `raider_pool_size` are test overrides.
-- `ShipPool` keeps the `spawn` command; `AudioDirector` is `World/Audio` (a `Node3D`); the debris pool and the explosion are built in
-  code (no `.tscn` for the chunk); the `scenario` command reloads the scene and the console queue survives it.
-- `HudLayout` is pure and agrees with `Camera3D.unproject_position`; the radar sphere is tilted (`RadarModel.TILT_RAD`).
-- Sound: manifest `kind` `audio`; engine hum is a child of each ship.
-
-### §15.15 Seams M2 leaves for later
-
-| Seam | Task | Avoids later |
-|---|---|---|
-| `PilotBrain` / `Perception` / `PilotSteering` / `AiPilotDriver`; brains write only commands | T07 | M3 rewriting how AI ships are driven |
-| `InterceptMath` shared by HUD and AI | T01 | Two lead solutions that disagree |
-| `Factions` as the one relation query | T01 | Hunting faction string compares when M3/M12 add factions |
-| `Combatant` + `ShipAssembly` build player and AI ships the same way | T02 | Special-casing allies, wingmen, the Thunderbolt |
-| Hardpoints `chunks[]` via `core/chunks.py` | T04 | Per-asset debris code for every later ship |
-| Pools filled at scenario load | T05 | Spawn hitches when missions spawn ships (M5) |
-| `ControlProfile` | T11 | HOTAS / keyboard+mouse / menu remapping starting from scratch |
-
-
-### §15.16 Post-M2 additions
-
-- **Destructible nav buoys.** `NavBuoy` carries a `Damageable` built from its `hardpoints.json` collision list (`Hardpoints.load_collision_only`, a
-  prop has no pods or muzzles) with 60 hull points, neutral to every faction but `hit_by_anyone` (`Damageable.can_be_hit_by`: a bolt of its own
-  faction still passes). `DestructionDirector.watch_buoy` blows it up (explosion, generic shards, explosion sound) and `NavBuoy.set_destroyed`
-  hides and disables it without freeing it (D22); `Main.respawn` restores every buoy.
-- **Newtonian invariant.** Every ship, the player's and the AI's, goes through the one `FlightModel`, which only produces nozzle forces and torques.
-  Turning (sticks, assist, auto-track, brake-facing) is torque only, so the velocity changes only when pod or RCS nozzles fire (the brake is nozzles
-  firing). The only writes to `linear_velocity` in `src/` are pool spawn / release, `reset_to` (respawn) and the 9 999 m/s ceiling clamp.
-  Tests: `test_flight_model::test_turning_alone_never_produces_a_net_force`, `test_speed_and_autotrack` (a 180 degree auto-track turn at 250 m/s
-  leaves the velocity unchanged to 0.01 m/s).
+- This page: §15 to §15.14.
+- [As built, seams and later additions](combat/as-built-and-later.md): §15.14b to §15.16.
+- [Turrets, the target menu and the radial menus](combat/turrets-and-target-menu.md): §18.10, §18.19 to §18.22.

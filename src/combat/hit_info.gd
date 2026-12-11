@@ -14,7 +14,7 @@ const CAUSE_VORTEX_COLLAPSE: StringName = &"vortex_collapse"
 ## The ship sat where a jump point's vortex formed, or was still in it when it closed (M8-T17, maintainer 2026-11-19: jump points
 ## kill): no shooter, no kill credit.
 const CAUSE_VORTEX: StringName = &"vortex"
-## The ship sat docked on a carrier that was destroyed (M12-T19, Q28, `CarrierDock`): no shooter, no kill credit.
+## The ship sat docked on a carrier that was destroyed (M10-T19, Q28, `CarrierDock`): no shooter, no kill credit.
 const CAUSE_CARRIER_LOST: StringName = &"carrier_lost"
 ## A blast's damage (M10-T09, `BlastResolver`): a death, a section blowing, a missile's warhead.
 const CAUSE_BLAST: StringName = &"blast"

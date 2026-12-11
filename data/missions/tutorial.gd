@@ -162,7 +162,7 @@ func step_course(m: MissionApi) -> void:
 		m.waypoint(COURSE[i])
 		await m.until(_buoy(m, i))
 	m.waypoint(null)
-	m.gather([INSTRUCTOR], _at(m, COURSE_AT[-1] + COURSE_WAIT))
+	m.gather([INSTRUCTOR], MissionKit.at(m, COURSE_AT[-1] + COURSE_WAIT))
 	var time_s: float = m.time_s() - started_s
 	if m.noted(&"course") != null:
 		return  # a restart from the checkpoint keeps the flown result
@@ -230,7 +230,7 @@ func step_jumpgate(m: MissionApi) -> void:
 	await m.say(&"instructor_gate_intro")
 	var hold: UniversePos = m.gate_point(GATE_HOLD_M)
 	if hold != null:
-		m.fly(INSTRUCTOR, [_at(m, Vector3.ZERO).offset_to(hold)], LEAD_MPS * 4.0, true)
+		m.fly(INSTRUCTOR, [MissionKit.at(m, Vector3.ZERO).offset_to(hold)], LEAD_MPS * 4.0, true)
 	await m.say(&"instructor_gate_target")
 	await m.until(TriggerSpec.targeted(GATE))
 	await m.say(&"instructor_gate_cue")
@@ -253,12 +253,8 @@ func step_raid(m: MissionApi) -> void:
 	m.checkpoint(&"raid", "the raid's start")
 	m.pilot(INSTRUCTOR, FIGHTING_PILOT)
 	_scramble(m, ALARM_LAUNCH, &"alpha_2_launch")
-	var names: PackedStringArray = _raider_names(0, _grading().gate_raiders)
-	for i: int in names.size():
-		var spawn: Dictionary = RAIDER_GATE.duplicate(true)
-		spawn["name"] = names[i]
-		spawn["offset"] = [GATE_SPREAD_M * (i - (names.size() - 1) * 0.5), 0.0, 0.0]
-		m.spawn(spawn)
+	var names: PackedStringArray = MissionKit.names("RAIDER", 1, _grading().gate_raiders)
+	MissionKit.spawn_wave(m, RAIDER_GATE, names, Vector3.ZERO, Vector3.RIGHT, GATE_SPREAD_M)
 	m.objective_add(&"defend")
 	m.objective_add(&"flight")
 	m.when(TriggerSpec.fact(&"dock_offers", m.fact(&"dock_offers") + 1.0), func() -> void: m.say(&"control_dock_offer"))
@@ -273,20 +269,14 @@ func step_raid(m: MissionApi) -> void:
 # The strike carrier jumps in and launches the second group; it can be killed until its drive has recharged.
 func step_defense(m: MissionApi) -> void:
 	var gate_group: int = _grading().gate_raiders
-	var names: PackedStringArray = _raider_names(gate_group, _grading().carrier_raiders)
-	for i: int in names.size():
-		var spawn: Dictionary = RAIDER_CARRIED.duplicate(true)
-		var at: Vector3 = CARRIER_AT + Vector3(CARRIER_SPREAD_M * (i - (names.size() - 1) * 0.5), 0.0, 0.0)
-		spawn["name"] = names[i]
-		spawn["offset"] = [at.x, at.y, at.z]
-		spawn["carrier"] = {"arrival": "docked", "name": CARRIER}
-		m.spawn(spawn)
-		m.send(names[i], STATION)
+	var names: PackedStringArray = MissionKit.names("RAIDER", gate_group + 1, _grading().carrier_raiders)
+	MissionKit.spawn_wave(m, MissionKit.carried(RAIDER_CARRIED, CARRIER), names, CARRIER_AT, Vector3.RIGHT, CARRIER_SPREAD_M,
+			STATION)
 	m.objective_add(&"carrier")
 	await m.say(&"control_carrier", true)
 	await m.say(&"instructor_carrier_window")
 	await m.say(&"control_carrier_run")
-	var everyone: PackedStringArray = _raider_names(0, gate_group + names.size())
+	var everyone: PackedStringArray = MissionKit.names("RAIDER", 1, gate_group + names.size())
 	await m.until(TriggerSpec.destroyed(everyone))
 	await m.until(TriggerSpec.fact(&"capitals_in_play", 1.0, true))
 	var gone: PackedStringArray = everyone.duplicate()
@@ -372,11 +362,7 @@ func _release_drones(m: MissionApi, names: Array[String], first: int) -> void:
 
 # Passing buoy `i` of the course: its place, not the buoy, so one shot away cannot stall the course.
 func _buoy(m: MissionApi, i: int) -> TriggerProximity:
-	return TriggerSpec.near_point("player", _at(m, COURSE_AT[i]), BUOY_PASS_M)
-
-
-func _at(m: MissionApi, point: Vector3) -> UniversePos:
-	return UniversePos.new(point.x, point.y, point.z, m.world.system_id)
+	return TriggerSpec.near_point("player", MissionKit.at(m, COURSE_AT[i]), BUOY_PASS_M)
 
 
 func _grading() -> TutorialRules:
@@ -386,10 +372,3 @@ func _grading() -> TutorialRules:
 		if not bool(made["ok"]):
 			push_error("Tutorial: %s" % made["error"])
 	return _rules
-
-
-static func _raider_names(first: int, count: int) -> PackedStringArray:
-	var out := PackedStringArray()
-	for i: int in count:
-		out.append("RAIDER %d" % (first + i + 1))
-	return out

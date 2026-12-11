@@ -475,7 +475,7 @@ where
         let ahead = add(bolts.positions[p], scale(bolts.velocities[p], delta as f32));
         solve(from, mount_velocity, ahead, bolts.velocities[p], gun.muzzle_speed, gun.lifetime_s)
     };
-    let from = tk::line_start(f);
+    let from = tk::own_hull::line_start(f);
     let pick = choose_by(candidates, class, |c| {
         let p = c.bolt as usize;
         let hits = bolts.hits_left_of(p);

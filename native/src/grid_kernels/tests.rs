@@ -157,7 +157,7 @@ fn a_knocked_out_mount_is_left_out_of_the_pick_and_shows_as_a_dead_point() {
     }
     m.out[1] = true;
     let mut job = tk::PickJob::default();
-    job.take_from(&m, &tk::Memory::default(), &table(), STRIDE, &tk::Hulls::default(), &free_against(&[1]), &[STATION]);
+    job.take_from(&m, &tk::Memory::default(), &table(), STRIDE, &tk::own_hull::Hulls::default(), &free_against(&[1]), &[STATION]);
     let slots: Vec<u32> = job.mounts.iter().map(|p| p.slot).collect();
     assert_eq!(slots, vec![0], "the knocked-out heavy and the interceptor (main thread) are not picked for");
     let mut points = Vec::new();
@@ -320,7 +320,7 @@ fn a_battery_takes_only_a_projectile_inside_its_arc_that_the_hull_does_not_hide(
     incoming(&rows, &[0], &bolts, 0, &table(), STRIDE, f.pivot, 1500.0, 0.0, &mut times, &mut list);
     assert_eq!(list.iter().map(|c| c.bolt).collect::<Vec<_>>(), vec![0, 1, 2], "all three come at the hull");
     assert!(list[0].hit_in_s < list[1].hit_in_s && list[1].hit_in_s < list[2].hit_in_s, "{list:?}");
-    let from = tk::line_start(&f);
+    let from = tk::own_hull::line_start(&f);
     assert!(line_blocked(&rows, &[0], from, bolts.positions[0]));
     assert!(!line_blocked(&rows, &[0], from, bolts.positions[1]));
     assert_eq!(choose(&list, &[false; 3]).unwrap().bolt, 0, "unfiltered, the soonest");

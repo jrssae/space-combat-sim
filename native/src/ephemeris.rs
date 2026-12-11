@@ -1,5 +1,5 @@
 // The ephemeris (M6-T02, D65): where every star, planet and moon is at any sim time. Each body rides a Kepler orbit
-// around its parent, evaluated directly from the time, so the answer never depends on what was asked before (M9's
+// around its parent, evaluated directly from the time, so the answer never depends on what was asked before (time
 // warp can jump). 64-bit throughout, and answers are given relative to a body so no caller subtracts two numbers of
 // 1e11 m. Axes: the reference plane is xy, z its north; the binding maps them to the game's. Engine-free by
 // construction (test_sim_core reads this file): plain numbers in, plain numbers out, no statics.

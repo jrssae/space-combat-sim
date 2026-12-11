@@ -1,25 +1,20 @@
 class_name CinematicShot
 extends RefCounted
-## One camera shot of a mission (architecture §18 D55, M5-T08), read from the scenario's `cinematics: {<shot_id>: {keys: [...]}}`.
-##
-## A key is `{t, position, look_at, fov?}`: `t` is seconds from the start of the shot (increasing), `fov` degrees (default
-## `DEFAULT_FOV_DEG`), `roll` degrees about the view axis (default 0, positive turns the picture clockwise). `position` and `look_at` are points: `{actor: <name>, offset?: [x, y, z]}` is an offset in that actor's own
-## frame (Godot axes: -z is its nose, +y its top), `{origin: [x, y, z]}` is a universe offset from the scenario's origin, kept in
-## 64-bit. `up` (optional) is the picture's up as `{actor: <name>, direction: [x, y, z]}` in that actor's frame, so a shot of something
-## turning or tilted stays upright against it (M7-T08: a Cobra arm on the turning drum); without it the world's up. The shot lasts
-## until its last key.
-##
-## Takes (M8-T30, maintainer: no single camera shot lasts 3 s or more): `{takes: [{keys: [...]}, ...]}` is one shot made of several
-## camera angles cut one after another, each take's `t` counted from its own start; the camera jumps at each cut and never curves
-## across one. `loop: true` starts the takes again after the last, for a shot held until something happens. `MAX_TAKE_S` is the
-## rule every take keeps (`test_cinematic_shot_lengths`); a shot flagged `feature: true` (an interesting one: the drop, the flip and
-## ignition, a pan along the arm) may run to `MAX_FEATURE_S` (maintainer, 2026-11-19).
+## One camera shot of a mission (architecture §18), read from the scenario's `cinematics: {<shot_id>: {...}}`.
+## A shot is one run of keys or several takes cut one after another; its keys, points and limits: `docs/missions/scenario-schema.md`.
+## `MAX_TAKE_S` is the rule every take keeps (`test_cinematic_shot_lengths`); a `feature` shot may run to `MAX_FEATURE_S`.
 ##
 ## Pure: `pose_at` is handed the actors' poses and the origin's local position by the caller, every frame, and keeps nothing
 ## between calls, so a shot is rebase-proof by construction: shift every pose and the pose moves by the same shift. The camera
 ## position runs on a Catmull-Rom curve through the keys (with their times, so uneven spacing does not kink it); the look-at
 ## point and the field of view ease from key to key (smoothstep), so the aim starts and settles gently.
 
+## The keys of a shot, of one take, of a camera key, of a point and of a key's `up`.
+const SHOT_KEYS: Array[StringName] = [&"keys", &"takes", &"loop", &"feature"]
+const TAKE_KEYS: Array[StringName] = [&"keys"]
+const FRAME_KEYS: Array[StringName] = [&"t", &"position", &"look_at", &"fov", &"roll", &"up"]
+const POINT_KEYS: Array[StringName] = [&"actor", &"offset", &"origin"]
+const UP_KEYS: Array[StringName] = [&"actor", &"direction"]
 const DEFAULT_FOV_DEG: float = 70.0
 const MIN_FOV_DEG: float = 1.0
 const MAX_FOV_DEG: float = 179.0
@@ -73,6 +68,47 @@ var duration_s: float = 0.0
 var loop: bool = false
 ## An interesting shot allowed to run to `MAX_FEATURE_S` (data: `feature: true`).
 var feature: bool = false
+
+
+## "" when every level of a shot's data (shot, takes, keys, points, up) holds only keys it reads, else the first stray one; the
+## values themselves are checked by `from_dict` when the shot is built.
+static func key_problem(shot_id: Variant, data: Variant) -> String:
+	var where: String = "cinematics.%s" % shot_id
+	if not (data is Dictionary):
+		return ""
+	var stray: String = KeyCheck.problem(data as Dictionary, SHOT_KEYS, where)
+	var takes: Variant = (data as Dictionary).get("takes")
+	var lists: Array = [[where, (data as Dictionary).get("keys")]]
+	if takes is Array:
+		lists.clear()
+		for k: int in (takes as Array).size():
+			var take: Variant = (takes as Array)[k]
+			var take_where: String = "%s.takes[%d]" % [where, k]
+			if take is Dictionary:
+				stray = stray if not stray.is_empty() else KeyCheck.problem(take as Dictionary, TAKE_KEYS, take_where)
+				lists.append([take_where, (take as Dictionary).get("keys")])
+	for list: Array in lists:
+		stray = stray if not stray.is_empty() else _frame_key_problem(list[1], list[0] as String)
+	return stray
+
+
+static func _frame_key_problem(keys: Variant, where: String) -> String:
+	if not (keys is Array):
+		return ""
+	for i: int in (keys as Array).size():
+		var frame: Variant = (keys as Array)[i]
+		if not (frame is Dictionary):
+			continue
+		var at: String = "%s.keys[%d]" % [where, i]
+		var stray: String = KeyCheck.problem(frame as Dictionary, FRAME_KEYS, at)
+		for field: String in ["position", "look_at"]:
+			if stray.is_empty() and (frame as Dictionary).get(field) is Dictionary:
+				stray = KeyCheck.problem((frame as Dictionary)[field], POINT_KEYS, "%s.%s" % [at, field])
+		if stray.is_empty() and (frame as Dictionary).get("up") is Dictionary:
+			stray = KeyCheck.problem((frame as Dictionary)["up"], UP_KEYS, "%s.up" % at)
+		if not stray.is_empty():
+			return stray
+	return ""
 
 
 ## Reads a shot from its scenario dictionary: `{ok: true, shot}` or `{ok: false, error}`.

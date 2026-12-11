@@ -35,22 +35,29 @@ TESTS_DIR = ROOT / "tests"
 # mean of the small files, 0.46 s, rounded up), so a new heavy file lands somewhere sensible even before someone adds it here.
 # Refresh it by re-running that parse over a new run's shard logs (`gh run view <id> --log --job <id>`).
 WEIGHTS: dict[str, float] = {
-    "integration/test_civilian_escort.gd": 777,
-    "integration/test_cargo_bay.gd": 380,
+    "integration/test_civilian_escort_crossing.gd": 600,
+    "integration/test_civilian_escort_waves.gd": 120,
+    "integration/test_civilian_escort.gd": 57,
+    "integration/test_cargo_bay.gd": 202,
+    "integration/test_cargo_bay_convoys.gd": 178,
     "integration/test_tier_outcomes.gd": 348,
     "integration/test_liner_visit.gd": 306,
-    "integration/test_encounters.gd": 289,
+    "integration/test_encounters.gd": 107,
+    "integration/test_encounters_pace.gd": 182,
     "integration/test_tutorial.gd": 276,
     "integration/test_station_goto.gd": 255,
     "integration/test_gate_jump_at_speed.gd": 242,
-    "integration/test_docking.gd": 239,
+    "integration/test_docking.gd": 114,
+    "integration/test_docking_wings.gd": 125,
     "integration/test_gate_jump_hazards.gd": 235,
     "integration/test_jumpgate_in_play.gd": 224,
     "unit/test_cargo_carry_clearance.gd": 216,
-    "integration/test_strike_carrier.gd": 214,
+    "integration/test_strike_carrier.gd": 90,
+    "integration/test_strike_carrier_flight.gd": 124,
     "integration/test_centauri_sentri_fight.gd": 211,
     "integration/test_drazi_sky_serpent_fight.gd": 211,
-    "integration/test_launch_bay.gd": 202,
+    "integration/test_launch_bay.gd": 70,
+    "integration/test_launch_bay_wings.gd": 132,
     "integration/test_narn_frazi_fight.gd": 200,
     "integration/test_freighter_cargo.gd": 187,
     "integration/test_brain_tolerance.gd": 181,
@@ -65,7 +72,9 @@ WEIGHTS: dict[str, float] = {
     "integration/test_minbari_nial_fight.gd": 99,
     "integration/test_vortex_keep_out.gd": 99,
     "integration/test_ship_dock.gd": 97,
-    "integration/test_bench.gd": 96,
+    "integration/test_bench.gd": 30,
+    "integration/test_bench_battle.gd": 45,
+    "integration/test_bench_arrivals.gd": 21,
     "integration/test_gravity_orbit.gd": 93,
     "integration/test_station_tour.gd": 93,
     "integration/test_docking_traffic.gd": 92,
@@ -161,7 +170,8 @@ WEIGHTS: dict[str, float] = {
     "integration/test_capital_breakup.gd": 15,
     "integration/test_capital_missile_strikes.gd": 15,
     "integration/test_civilian_ships.gd": 15,
-    "integration/test_controls_screen.gd": 15,
+    "integration/test_controls_screen.gd": 8,
+    "integration/test_controls_screen_binding.gd": 7,
     "integration/test_ea_omega.gd": 15,
     "unit/test_ferry_pod.gd": 15,
     "unit/test_turret_kernel.gd": 15,
@@ -215,7 +225,6 @@ WEIGHTS: dict[str, float] = {
     "integration/test_station_ai.gd": 7,
     "integration/test_respawn_in_play.gd": 6,
     "integration/test_rock_bodies.gd": 6,
-    "unit/test_bolt_rows.gd": 6,
     "unit/test_bot_crew.gd": 6,
     "unit/test_row_commands.gd": 6,
     "integration/test_ally_pool.gd": 5,
@@ -223,6 +232,8 @@ WEIGHTS: dict[str, float] = {
     "integration/test_wing_hull_rule.gd": 5,
     "integration/test_wing_replenish.gd": 5,
     "unit/test_bench_layout.gd": 5,
+    "unit/test_bolt_rows.gd": 3,
+    "unit/test_bolt_cannon_rows.gd": 3,
 }
 DEFAULT_WEIGHT = 0.5
 
@@ -241,7 +252,7 @@ SHARDS = 8
 # processes they fail on a loaded machine (M9-T32: a rebase at 557 us against 550). run_tests.sh --jobs runs them alone after the
 # parallel shards; CI's shards keep them, each runner being a machine of its own.
 WALL_CLOCK_MARKER = "WallClockBudget."
-WALL_CLOCK_FILES = ("integration/test_bench.gd",)
+WALL_CLOCK_FILES = ("integration/test_bench.gd", "integration/test_bench_battle.gd", "integration/test_bench_arrivals.gd")
 
 
 def res_path(path: Path) -> str:

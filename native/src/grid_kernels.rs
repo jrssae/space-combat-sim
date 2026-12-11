@@ -361,7 +361,7 @@ pub fn choose_in_reach(
     candidates: &[Incoming],
     taken: &[bool],
 ) -> Option<Incoming> {
-    let from = tk::line_start(f);
+    let from = tk::own_hull::line_start(f);
     ik::choose_by(candidates, |_| 0, |c| {
         let at = bolts.positions[c.bolt as usize];
         let (_, elevation) = tk::angles_of(f, normalized(sub(at, f.pivot)));

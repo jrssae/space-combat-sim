@@ -1,617 +1,19 @@
-extends GutTest
-## The native simulation core (M4-T15, architecture §17.13): one store of rows in the crate, filled once per tick from the
-## engine (`sync_in`) and read by every native class, so the contact field, the hit sweep, the flight step and the ram broad
-## phase stop loading their own copies. Rows survive a pool release and acquire with a new handle; a rebase shifts every row
-## once; the four classes answer from the core exactly as they do from their own loads (bit for bit, on seeded worlds); and
-## the sync points are the only places the core touches the engine. Light
-## bodies made here (a rigid body with a `Targetable` and a `Damageable`, props, a hull without a marker, bolts), real ships
-## only for the flight step.
-
-const ROWS_COMPARED: Array[String] = ["_body_ids", "_ids", "_names", "_factions", "_positions", "_velocities", "_forwards",
-		"_ups", "_radii", "_is_ship", "_kinds"]
-const FIXTURE: String = "sim_core"
-const SPEC_PATH: String = "res://assets/ships/starfury_aurora.tres"
-const PROJECTILE_SCENE: PackedScene = preload("res://src/weapons/projectile.tscn")
-const SIDES: Array[StringName] = [Factions.RAIDERS, Factions.EARTH_ALLIANCE, Factions.NEUTRAL, &"drifters"]
-const SETTINGS: Array[StringName] = [&"fuel_unlimited", &"friendly_fire"]
-
-var world: WorldFrame
-var projectiles: Node3D
-var _saved: Dictionary = {}
-
-
-func before_each() -> void:
-	for key: StringName in SETTINGS:
-		_saved[key] = Settings.get_value(key)
-	Settings.set_value(&"fuel_unlimited", true)
-	Settings.set_value(&"friendly_fire", false)  # the parity recordings were made with it off (M7-T47 made it the default)
-	Factions.reset()
-	ContactScan.invalidate()
-	ContactScan.clear_statics()
-	world = WorldFrame.new()
-	world.name = "World"
-	add_child_autofree(world)
-	projectiles = Node3D.new()
-	projectiles.name = "Projectiles"
-	world.add_child(projectiles)
-
-
-func after_each() -> void:
-	ContactScan.clear_statics()
-	ContactScan.invalidate()
-	for key: StringName in SETTINGS:
-		Settings.set_value(key, _saved[key])
-	Factions.reset()
-
-
-# --- the world ---------------------------------------------------------------------------------------------------------
-
-
-# A rigid body with a marker and a hull, as `ShipAssembly` builds them (without the rest of a ship).
-func _body(at: Vector3, faction: StringName, label: String, radius: float = 12.0, marker: Targetable = null) -> RigidBody3D:
-	var body := RigidBody3D.new()
-	body.freeze = true
-	world.add_child(body)
-	body.add_to_group(WorldFrame.SHIFTABLE_GROUP)
-	body.global_transform = Transform3D(PortableBasis.from_euler(Vector3(at.x * 0.001, at.y * 0.002, at.z * 0.003)), at)
-	body.linear_velocity = Vector3(at.z * 0.01, -at.x * 0.01, 3.0)
-	body.angular_velocity = Vector3(at.y * 0.0001, 0.01, -at.x * 0.0001)
-	var hull := Damageable.new()
-	hull.faction = faction
-	hull.bounding_radius = radius
-	body.add_child(hull)
-	var t: Targetable = marker if marker != null else Targetable.new()
-	t.name = "Targetable"
-	t.display_name = label
-	t.faction = faction
-	body.add_child(t)
-	return body
-
-
-# A prop: a plain node with a marker that drifts (its velocity on the marker) and a hull.
-func _prop(at: Vector3, label: String) -> Node3D:
-	var prop := Node3D.new()
-	world.add_child(prop)
-	prop.add_to_group(WorldFrame.SHIFTABLE_GROUP)
-	prop.global_position = at
-	var hull := Damageable.new()
-	hull.bounding_radius = 3.0
-	prop.add_child(hull)
-	var t := Targetable.new()
-	t.display_name = label
-	t.velocity = Vector3(0.5, 0.0, -0.25)
-	prop.add_child(t)
-	return prop
-
-
-# A rigid body with a hull and no marker (a drone).
-func _drone(at: Vector3) -> RigidBody3D:
-	var body := RigidBody3D.new()
-	body.freeze = true
-	world.add_child(body)
-	body.add_to_group(WorldFrame.SHIFTABLE_GROUP)
-	body.global_position = at
-	body.linear_velocity = Vector3(1.0, 2.0, 3.0)
-	var hull := Damageable.new()
-	hull.faction = Factions.RAIDERS
-	hull.bounding_radius = 4.0
-	body.add_child(hull)
-	return body
-
-
-# A bolt as the game launches it: at `at` along `velocity`, with no step behind it yet (`last_step` is zero until its first
-# `_physics_process`, §15.3); `flown` gives it one tick of flight, as `_physics_process` would.
-func _bolt(at: Vector3, velocity: Vector3, faction: StringName, shooter_id: int, kind: StringName = Projectile.KIND_BOLT,
-		flown: bool = false) -> Projectile:
-	var bolt := PROJECTILE_SCENE.instantiate() as Projectile
-	bolt.faction = faction
-	bolt.shooter_id = shooter_id
-	bolt.damage = 5.0
-	projectiles.add_child(bolt)
-	bolt.set_kind(kind)
-	bolt.launch(at, velocity, 0.0)
-	if flown:
-		_fly(bolt)
-	return bolt
-
-
-# One tick of a bolt's flight by hand, as `Projectile._physics_process` does it.
-func _fly(bolt: Projectile) -> void:
-	bolt.last_step = bolt.velocity * (1.0 / 60.0)
-	bolt.global_position += bolt.last_step
-
-
-# A hull killed where it stands (the `destroyed` signal fires; nothing hides the body here).
-func _kill(body: Node3D) -> void:
-	var hull: Damageable = Damageable.of(body)
-	hull.apply_hit(HitInfo.new(body.get_instance_id(), 0, &"", hull.hull.max_hp, body.global_position, Vector3.ZERO, 0.0))
-
-
-func _park(body: Node3D) -> void:
-	body.visible = false
-	body.process_mode = Node.PROCESS_MODE_DISABLED
-
-
-func _unpark(body: Node3D) -> void:
-	body.process_mode = Node.PROCESS_MODE_INHERIT
-	body.visible = true
-
-
-# A seeded crowd of every sort of body, some of them parked, some rocks and mines as static rows, and bolts among them.
-func _crowd(rng: RandomNumberGenerator, n: int, bolts: int = 0, statics: int = 0) -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	for i: int in n:
-		var at := Vector3(rng.randf_range(-6000.0, 6000.0), rng.randf_range(-2000.0, 2000.0), rng.randf_range(-6000.0, 6000.0))
-		var roll: float = rng.randf()
-		var body: Node3D
-		if roll < 0.08:
-			body = _prop(at, "BUOY %d" % i)
-		elif roll < 0.14:
-			body = _drone(at)
-		elif roll < 0.22:
-			var marker := Targetable.new()
-			marker.kind = [Targetable.Kind.CAPITAL, Targetable.Kind.PROP, Targetable.Kind.TURRET,
-					Targetable.Kind.SHIP][rng.randi_range(0, 3)]
-			body = _body(at, SIDES[rng.randi_range(0, 3)], "KIND %d" % i, rng.randf_range(5.0, 600.0), marker)
-		else:
-			body = _body(at, SIDES[rng.randi_range(0, 3)], "SHIP %d" % i, rng.randf_range(5.0, 30.0))
-		if rng.randf() < 0.15:
-			_park(body)
-		out.append(body)
-	for s: int in statics:
-		var at := Vector3(rng.randf_range(-6000.0, 6000.0), rng.randf_range(-2000.0, 2000.0), rng.randf_range(-6000.0, 6000.0))
-		var mine: bool = rng.randf() < 0.3
-		ContactScan.register_static(900000 + s, at, 50.0 if mine else rng.randf_range(20.0, 200.0),
-				BodyKind.MINE if mine else BodyKind.STATIC, SIDES[rng.randi_range(0, 3)] if mine else Factions.NEUTRAL, world)
-	for b: int in bolts:
-		# Some bolts about to reach a body (a pair for the sweep), the rest well off it.
-		var near: Node3D = out[rng.randi_range(0, out.size() - 1)]
-		var spread: float = 20.0 if b % 2 == 0 else 200.0
-		var at: Vector3 = near.global_position + Vector3(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread),
-				rng.randf_range(-spread, spread))
-		var velocity: Vector3 = (near.global_position - at).normalized() * rng.randf_range(300.0, 900.0)
-		var kind: StringName = Projectile.KIND_MISSILE if rng.randf() < 0.1 else Projectile.KIND_BOLT
-		# Half the bolts have flown a tick, the rest are on their launch tick (no step behind them yet).
-		_bolt(at, velocity, SIDES[rng.randi_range(0, 3)], out[rng.randi_range(0, out.size() - 1)].get_instance_id(), kind,
-				b % 4 < 2)
-	return out
-
-
-func _core() -> SimCore:
-	var core: SimCore = SimCore.attach(world)
-	assert_not_null(core, "a core attaches to the world (%s)" % NativeLib.version(SimCore.NATIVE_CLASS))
-	return core
-
-
-# Fails, naming the first difference, unless both scans hold the same rows bit for bit.
-func _assert_same_rows(a_scan: ContactScan, b_scan: ContactScan, label: String) -> void:
-	for field: String in ROWS_COMPARED:
-		var a: Variant = a_scan.get(field)
-		var b: Variant = b_scan.get(field)
-		if a == b:
-			continue
-		var first: int = -1
-		for i: int in mini(a.size(), b.size()):
-			if a[i] != b[i]:
-				first = i
-				break
-		fail_test("%s: %s differs (sizes %d and %d, first at row %d: %s against %s)" % [label, field, a.size(), b.size(),
-				first, str(a[first]) if first >= 0 else "", str(b[first]) if first >= 0 else ""])
-		return
-	pass_test("%s: the same rows" % label)
-
-
-static func _ids(contacts: Array[Contact]) -> PackedInt64Array:
-	var out := PackedInt64Array()
-	for c: Contact in contacts:
-		out.append(c.id)
-	return out
-
-
-# --- lifecycle ---------------------------------------------------------------------------------------------------------
-
-
-func test_rows_survive_a_pool_release_and_acquire_with_a_new_handle() -> void:
-	var ship: RigidBody3D = _body(Vector3(100.0, 0.0, -50.0), Factions.EARTH_ALLIANCE, "KILO 1")
-	_body(Vector3(-300.0, 20.0, 400.0), Factions.RAIDERS, "R 1")
-	var core: SimCore = _core()
-	core.sync_now()
-	var first: int = core.handle_of(ship.get_instance_id())
-	assert_gt(first, 0, "an active body has a row handle")
-	assert_eq(core.row_name(first), "KILO 1", "the row carries the ship's name")
-	assert_eq(core.rows(), 2, "two bodies, two rows")
-	# Released to the pool: hidden, not processing, its name taken away (ShipPool.release).
-	_park(ship)
-	(ship.get_node("Targetable") as Targetable).display_name = ""
-	core.sync_now()
-	assert_eq(core.rows(), 1, "a parked ship has no row")
-	assert_eq(core.row_of(first), -1, "its old handle points at no row")
-	# Acquired again, under a new name, at a new place.
-	_unpark(ship)
-	(ship.get_node("Targetable") as Targetable).display_name = "KILO 2"
-	ship.global_position = Vector3(5.0, 6.0, 7.0)
-	core.sync_now()
-	var second: int = core.handle_of(ship.get_instance_id())
-	assert_eq(core.rows(), 2, "the ship is a row again")
-	assert_ne(second, first, "a ship back from the pool gets a new handle")
-	assert_eq(core.row_of(first), -1, "the old handle stays dead")
-	assert_eq(core.row_name(second), "KILO 2", "the row carries the new name")
-	assert_eq(core.row_position(second), Vector3(5.0, 6.0, 7.0), "and the new place")
-	_assert_same_rows(ContactScan.shared(get_tree()), TreeRows.scan(get_tree()), "the scan after the reuse")
-
-
-func test_the_slot_map_stays_bounded_over_spawn_and_release_cycles_and_refuses_an_old_handle() -> void:
-	_body(Vector3(-300.0, 20.0, 400.0), Factions.RAIDERS, "ANCHOR")
-	var core: SimCore = _core()
-	core.sync_now()
-	var first: int = 0
-	var most: int = 0
-	for cycle: int in 300:
-		var body: RigidBody3D = _body(Vector3(100.0 + float(cycle), 0.0, -50.0), Factions.EARTH_ALLIANCE, "R %d" % cycle)
-		core.sync_now()
-		var handle: int = core.handle_of(body.get_instance_id())
-		assert_gt(handle, 0, "cycle %d: the new body has a row" % cycle)
-		if cycle == 0:
-			first = handle
-		most = maxi(most, int(core.core.slot_count()))
-		body.get_parent().remove_child(body)
-		body.free()
-		core.sync_now()
-	assert_lte(most, 4, "the slot map never holds more than the live members (a marker and a hull each for the anchor and one body): %d" % most)
-	assert_eq(int(core.core.slot_count()), 2, "only the anchor's two are left after 300 bodies came and went")
-	var reused: RigidBody3D = _body(Vector3(7.0, 8.0, 9.0), Factions.EARTH_ALLIANCE, "REUSED")
-	core.sync_now()
-	var again: int = core.handle_of(reused.get_instance_id())
-	assert_eq(again >> 32, first >> 32, "the new body took the first body's slot")
-	assert_ne(again, first, "with a later generation, so the old handle is not the new row's")
-	assert_eq(core.row_of(first), -1, "the old handle to the reused slot is refused")
-	assert_eq(core.row_name(again), "REUSED", "and the new handle reads the new row")
-
-
-func test_a_rebase_shifts_every_row_once() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 15
-	var bodies: Array[Node3D] = _crowd(rng, 40, 30, 20)
-	var core: SimCore = _core()
-	core.sync_now()
-	var before: PackedVector3Array = core.body_positions()
-	var bolts_before: PackedVector3Array = core.bolt_positions()
-	var offset := Vector3(4321.5, -17.25, 2000.125)
-	world.rebase(offset)
-	var after: PackedVector3Array = core.body_positions()
-	assert_eq(after.size(), before.size(), "the same rows")
-	var ids: PackedInt64Array = core.body_ids()
-	var wrong: int = 0
-	for i: int in after.size():
-		var node := instance_from_id(ids[i]) as Node3D
-		if after[i] != before[i] - offset or (node != null and after[i] != node.global_position):
-			wrong += 1
-	assert_eq(wrong, 0, "every body row moved by the shift, once, to where its node is")
-	var bolts_after: PackedVector3Array = core.bolt_positions()
-	wrong = 0
-	for i: int in bolts_after.size():
-		if bolts_after[i] != bolts_before[i] - offset:
-			wrong += 1
-	assert_eq(wrong, 0, "every bolt row moved by the shift, once")
-	core.sync_now()
-	var next: PackedVector3Array = core.body_positions()
-	assert_eq(next, after, "the next sync reads the nodes where the shift left them: no second move")
-	assert_eq(core.static_positions(), StaticRows.positions, "the static rows follow StaticRows' own shift")
-	_assert_same_rows(ContactScan.shared(get_tree()), TreeRows.scan(get_tree()), "the scan after the rebase")
-	assert_true(bodies.size() > 0, "a crowd was made")
-
-
-# --- the four classes, from the core and from their own loads -------------------------------------------------------
-
-
-func test_the_contact_scan_answers_from_the_core_as_from_its_own_load() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 150
-	for round: int in 6:
-		for node: Node in world.get_children():
-			if node != projectiles:
-				node.free()
-		for node: Node in projectiles.get_children():
-			node.free()
-		ContactScan.clear_statics()
-		ContactScan.invalidate()
-		var n: int = [1, 3, 12, 40, 120, 200][round]
-		var bodies: Array[Node3D] = _crowd(rng, n, 25 if n > 2 else 0, 30 if n > 10 else 0)
-		var core: SimCore = _core()
-		core.sync_now()
-		var shared: ContactScan = ContactScan.shared(get_tree())
-		assert_eq(shared.source(), &"core", "round %d: the shared scan comes from the core" % round)
-		var script: ContactScan = TreeRows.scan(get_tree())
-		_assert_same_rows(shared, script, "round %d" % round)
-		var differences: PackedStringArray = PackedStringArray()
-		for q: int in mini(bodies.size(), 60):
-			var own: Node3D = bodies[rng.randi_range(0, bodies.size() - 1)]
-			var faction: StringName = SIDES[rng.randi_range(0, 3)]
-			var at: Vector3 = own.global_position + Vector3(rng.randf_range(-500.0, 500.0), 0.0, rng.randf_range(-500.0, 500.0))
-			var own_id: int = own.get_instance_id()
-			var k: int = [0, 3, 12][q % 3]
-			var range_m: float = [ContactScan.SENSOR_RANGE_M, 900.0, 20000.0][q % 3]
-			var a: Array = [_ids(shared.contacts_for(own_id, at, faction, range_m)),
-					_ids(shared.nearest_for(own_id, at, faction, k, Callable(), range_m)),
-					_ids(shared.statics_for(own_id, at, faction, 4, range_m)),
-					shared.incoming_fire(own_id, at, Vector3(1.0, 0.0, 0.0), faction)]
-			var b: Array = [_ids(script.contacts_for(own_id, at, faction, range_m)),
-					_ids(script.nearest_for(own_id, at, faction, k, Callable(), range_m)),
-					_ids(script.statics_for(own_id, at, faction, 4, range_m)),
-					script.incoming_fire(own_id, at, Vector3(1.0, 0.0, 0.0), faction)]
-			if a != b:
-				differences.append("round %d query %d: %s against %s" % [round, q, a, b])
-		assert_eq(differences.size(), 0, "round %d: the same answers from the core as from the scan's own load: %s" % [round,
-				differences.slice(0, 3)])
-		assert_eq(shared.path(), &"native", "round %d: the queries ran natively" % round)
-
-
-func test_the_hit_sweep_pairs_from_the_core_as_from_its_own_load() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 808
-	PortableBasis.begin()  # M9-T05: the turned bodies with Linux's bits on every platform
-	var resolver := HitResolver.new()
-	resolver.name = "HitResolver"
-	add_child_autofree(resolver)
-	var bolts_moved_pairs: bool = false
-	for round: int in 4:
-		for node: Node in world.get_children():
-			if node != projectiles:
-				node.free()
-		for node: Node in projectiles.get_children():
-			node.free()
-		ContactScan.invalidate()
-		var n: int = [2, 10, 60, 150][round]
-		_crowd(rng, n, 40 * (round + 1), 0)
-		var core: SimCore = _core()
-		core.sync_now()
-		var delta: float = 1.0 / 60.0
-		# The resolver's own load (hulls and bolts gathered from the tree, paired by the broad phase) is recorded (M4-T37;
-		# the walk itself went in M4-T42).
-		var own: Variant = ParityFixture.stored(FIXTURE, "hit_sweep_round_%d" % round)
-		# From the core: the same pairs and the same work.
-		var from_core: Array = resolver.broad_phase_pairs(delta)
-		assert_eq(ParityFixture.encode(from_core), own, "round %d: the own load's bolt and hull pairs and work (recorded)" % round)
-		assert_true((from_core[0] as PackedInt64Array).size() > 0 or round == 0, "round %d: there were pairs to compare" % round)
-		assert_eq(resolver.source(), &"core", "round %d: the resolver read the core" % round)
-		# The bolts fly on after the tick's first sync (they move at priority 0, the resolver runs at 200): the resolver's
-		# sync point must read them where they are now, not where the first sync saw them.
-		core.sync_now()
-		for node: Node in projectiles.get_children():
-			_fly(node as Projectile)
-		var own_moved: Variant = ParityFixture.stored(FIXTURE, "hit_sweep_round_%d_moved" % round)
-		var core_moved: Array = resolver.broad_phase_pairs(delta)
-		assert_eq(ParityFixture.encode(core_moved), own_moved, "round %d: the same pairs after the bolts moved (recorded)" % round)
-		if core_moved[0] != from_core[0]:
-			bolts_moved_pairs = true
-	assert_true(bolts_moved_pairs, "the moved bolts paired differently in some round, so the second sync was tested")
-	assert_eq(PortableBasis.finish("sim_core_hit_sweep"), 0, "the portable bases are the engine's (M9-T05)")
-
-
-func test_a_bolt_on_its_launch_tick_sweeps_only_its_muzzle() -> void:
-	var resolver := HitResolver.new()
-	resolver.name = "HitResolver"
-	add_child_autofree(resolver)
-	# A ship whose hull ends 2 m short of the muzzle, the bolt flying away from it: a launch-tick bolt has no step behind it,
-	# so its sweep is the muzzle alone and misses the ship; a step of `velocity * delta` laid behind the muzzle would reach it.
-	var ship: RigidBody3D = _body(Vector3.ZERO, Factions.RAIDERS, "BEHIND", 12.0)
-	ship.global_transform = Transform3D(Basis.IDENTITY, Vector3.ZERO)
-	_bolt(Vector3(0.0, 0.0, -14.0), Vector3(0.0, 0.0, -400.0), Factions.EARTH_ALLIANCE, 1)
-	var core: SimCore = _core()
-	core.sync_now()
-	var delta: float = 1.0 / 60.0
-	var from_core: Array = resolver.broad_phase_pairs(delta)
-	assert_eq((from_core[0] as PackedInt64Array).size(), 0, "a launch-tick bolt sweeps the muzzle alone and misses the ship")
-	# The next tick the bolt has flown one step (its own `_physics_process`): the core sees the segment the tree walk saw
-	# (recorded, M4-T37).
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var own_next: Variant = ParityFixture.stored(FIXTURE, "launch_tick_after")
-	var core_next: Array = resolver.broad_phase_pairs(delta)
-	# The pairs only: the work count also counts any hull an earlier test left in the tree (the core reads the whole tree).
-	assert_eq(ParityFixture.encode(core_next[0]), (own_next as Array)[0], "the tick after: the own load's pairs (recorded)")
-
-
-func test_a_hull_destroyed_between_the_resolvers_leaves_the_ram_rows() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2102
-	PortableBasis.begin()
-	var hits := HitResolver.new()
-	hits.name = "HitResolver"
-	add_child_autofree(hits)
-	var rams := RamResolver.new()
-	rams.name = "RamResolver"
-	rams.world = world
-	add_child_autofree(rams)
-	var bodies: Array[Node3D] = _crowd(rng, 30, 20, 0)
-	# Crowd a few so there are pairs.
-	for i: int in 8:
-		var body := bodies[i] as RigidBody3D
-		if body != null:
-			body.global_position = Vector3(rng.randf_range(-40.0, 40.0), rng.randf_range(-10.0, 10.0), rng.randf_range(-40.0, 40.0))
-			body.linear_velocity = Vector3(rng.randf_range(-600.0, 600.0), 0.0, rng.randf_range(-600.0, 600.0))
-	var core: SimCore = _core()
-	core.sync_now()
-	var delta: float = 1.0 / 60.0
-	# The hit resolver (200) reads the tick's bolts, then one of its hits kills a hull; the ram resolver (210) must not see it.
-	hits.broad_phase_pairs(delta)
-	var victim: Node3D = bodies[0] if bodies[0] is RigidBody3D else bodies[1]
-	_kill(victim)
-	assert_false(Damageable.of(victim).is_active(), "the hull is destroyed")
-	var from_core: PackedInt64Array = rams.broad_phase_pairs(delta, PackedInt64Array())
-	var core_count: int = rams.hulls_last_tick
-	var own: Variant = ParityFixture.stored(FIXTURE, "ram_rows_after_a_kill")
-	assert_eq(ParityFixture.encode([from_core, core_count]), own,
-			"the destroyed hull is out of the core's hull rows and the pairs are the tree walk's (recorded)")
-	assert_eq(PortableBasis.finish("sim_core_ram_rows_after_a_kill"), 0, "the portable bases are the engine's (M9-T05)")
-
-
-func test_a_ship_parked_after_the_resync_and_back_the_next_tick_gets_a_new_handle() -> void:
-	var ship: RigidBody3D = _body(Vector3(100.0, 0.0, -50.0), Factions.EARTH_ALLIANCE, "KILO 1")
-	_body(Vector3(-300.0, 20.0, 400.0), Factions.RAIDERS, "R 1")
-	var core: SimCore = _core()
-	core.sync_now()  # tick N's first sync
-	core.sync_bolts_now()  # tick N's resync (the hit resolver's)
-	var first: int = core.handle_of(ship.get_instance_id())
-	_park(ship)  # released later in tick N (after the resync)
-	core.sync_now()  # tick N+1's first sync: the ship sits it out
-	assert_eq(core.row_of(first), -1, "a parked ship has no row")
-	_unpark(ship)  # acquired again at -5 of tick N+1
-	core.sync_bolts_now()  # tick N+1's resync gives it its row
-	var second: int = core.handle_of(ship.get_instance_id())
-	assert_gt(second, 0, "the ship is a row again")
-	assert_ne(second, first, "a ship that sat out one first sync comes back as a new row")
-	assert_eq(core.row_of(first), -1, "the old handle stays dead")
-
-
-func test_a_ship_back_from_the_pool_after_a_broadcast_scan_keeps_its_own_body() -> void:
-	# M4-T44 (F3): the broadcast scan builds rows of its own and must leave the core's rid column alone, or a ship that
-	# comes back from the pool mid-tick reads its ram contacts from a broadcaster's body.
-	var ship: RigidBody3D = _body(Vector3(100.0, 0.0, -50.0), Factions.EARTH_ALLIANCE, "KILO 1")
-	var buoy: RigidBody3D = _body(Vector3(-300.0, 20.0, 400.0), Factions.NEUTRAL, "BUOY")
-	var marker := buoy.get_node("Targetable") as Targetable
-	marker.broadcast_range_m = 1.0e6
-	_park(ship)
-	var core: SimCore = _core()
-	core.sync_now()  # the tick's first sync, the ship still in the pool
-	var heard: Array = core.core.select(PackedInt64Array([marker.get_instance_id()]))
-	assert_gt(heard.size(), 0, "the broadcast scan answered")
-	_unpark(ship)  # acquired from the pool mid-tick
-	core.sync_bolts_now()  # the hit resolver's resync gives it a late row
-	var handle: int = core.handle_of(ship.get_instance_id())
-	assert_gt(handle, 0, "the ship is a row again")
-	assert_eq(core.core.row_rid(core.row_of(handle)), ship.get_rid(), "its row reads its own body")
-	assert_eq(core.core.row_rid(core.row_of(core.handle_of(buoy.get_instance_id()))), buoy.get_rid(),
-			"and the broadcaster's row its own")
-
-
-func test_the_ram_broad_phase_pairs_from_the_core_as_from_its_own_load() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2101
-	PortableBasis.begin()
-	var rams := RamResolver.new()
-	rams.name = "RamResolver"
-	rams.world = world
-	add_child_autofree(rams)
-	for round: int in 4:
-		for node: Node in world.get_children():
-			if node != projectiles:
-				node.free()
-		ContactScan.invalidate()
-		var n: int = [2, 10, 60, 150][round]
-		var bodies: Array[Node3D] = _crowd(rng, n, 0, 0)
-		# Crowd a few of them so the tick's swept boxes overlap.
-		for i: int in mini(bodies.size(), 12):
-			var body := bodies[i] as RigidBody3D
-			if body != null:
-				body.global_position = Vector3(rng.randf_range(-40.0, 40.0), rng.randf_range(-10.0, 10.0), rng.randf_range(-40.0, 40.0))
-				body.linear_velocity = Vector3(rng.randf_range(-600.0, 600.0), 0.0, rng.randf_range(-600.0, 600.0))
-		var core: SimCore = _core()
-		core.sync_now()
-		var delta: float = 1.0 / 60.0
-		var always := PackedInt64Array([0, 1])
-		var own: Variant = ParityFixture.stored(FIXTURE, "ram_broad_phase_round_%d" % round)
-		var from_core: Array = rams.broad_phase_pairs(delta, always)
-		assert_eq(ParityFixture.encode(from_core), own, "round %d: the hull pairs the resolver's own gather gave (recorded)" % round)
-		assert_true(from_core.size() > 1 or round == 0, "round %d: there were pairs to compare" % round)
-		assert_eq(rams.source(), &"core", "round %d: the resolver read the core" % round)
-	assert_eq(PortableBasis.finish("sim_core_ram_broad_phase"), 0, "the portable bases are the engine's (M9-T05)")
-
-
-## Reuses a ship inside a tick as a carrier launch does (priority -5, after the core's first sync): parked, then taken
-## again at a new place with a new velocity.
-class Launcher extends Node:
-	var ship: Ship = null
-	var at_frame: int = -1
-
-	func _init() -> void:
-		process_physics_priority = -5
-
-	func _physics_process(_delta: float) -> void:
-		if Engine.get_physics_frames() != at_frame or ship == null:
-			return
-		ship.visible = false
-		ship.process_mode = Node.PROCESS_MODE_DISABLED
-		ship.process_mode = Node.PROCESS_MODE_INHERIT
-		ship.visible = true
-		ship.reset_to(Transform3D(Basis.from_euler(Vector3(0.3, 1.1, -0.7)), Vector3(500.0, -20.0, 300.0)))
-		ship.linear_velocity = Vector3(0.0, 0.0, -80.0)
-
-
-func test_the_flight_step_from_the_core_flies_as_the_recorded_server_read() -> void:
-	var lines: Array = await _flight_from_the_core()
-	if not ParityFixture.exact():
-		# Windows mode (M9-T05): the ships fly on Jolt, so the flight is held to a second run of itself.
-		assert_eq(lines.size(), 270, "every ship logged every tick")
-		assert_eq(ParityFixture.digest(await _flight_from_the_core()), ParityFixture.digest(lines),
-				"Windows mode: a second flight from the core flies the same, bit for bit")
-		return
-	var recorded: Variant = ParityFixture.stored(FIXTURE, "flight_step_from_the_server")
-	assert_not_null(recorded, "the server read's flight was recorded")
-	assert_eq(ParityFixture.encode({"ticks": lines.size(), "lines": ParityFixture.digest(lines)}), recorded,
-			"the batch flies the same from the core as from the physics server (recorded, M4-T37)")
-
-
-# Three ships flown 90 ticks from the core on seeded commands, one of them taken again mid-tick at tick 30: each ship's
-# pose, motion, force and flight output every tick.
-func _flight_from_the_core() -> Array:
-	var spec: ShipSpec = load(SPEC_PATH) as ShipSpec
-	var ships: Array[Ship] = []
-	for i: int in 3:
-		var ship: Ship = Ship.create(spec, world)
-		world.spawn(ship, world.to_universe(Vector3(300.0 * i, 0.0, -200.0 * i)))
-		assert_true(ship.get_layout().valid, "ship has a valid thruster layout (run scripts/gen_assets.sh)")
-		ships.append(ship)
-	var launcher := Launcher.new()
-	launcher.ship = ships[1]
-	add_child(launcher)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	launcher.at_frame = Engine.get_physics_frames() + 30  # the same recorded tick in both runs
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 44
-	var lines: Array = []
-	for tick: int in 90:
-		for ship: Ship in ships:
-			var cmd := FlightCommand.new()
-			cmd.main_left = rng.randf()
-			cmd.main_right = rng.randf()
-			cmd.retro_left = 1.0 if rng.randf() < 0.2 else 0.0
-			cmd.retro_right = 1.0 if rng.randf() < 0.2 else 0.0
-			cmd.rot = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
-			cmd.strafe = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
-			cmd.brake = rng.randf() < 0.1
-			ship.set_flight_command(cmd)
-		await get_tree().physics_frame
-		var batch: FlightBatch = FlightBatch.attach(world)
-		if tick == 10:
-			assert_eq(batch.source(), &"core", "the batch reads the core")
-		for ship: Ship in ships:
-			var o: FlightOutput = ship.get_flight_output()
-			# Exact values, compared as such: a formatted float would hide a difference in the last bits.
-			lines.append([tick, ship.global_position, ship.linear_velocity, ship.angular_velocity, ship.applied_force(),
-					o.rcs_torque_b, o.group_levels[0], o.mass_flow_kg_s, o.face_error_rad])
-	launcher.free()
-	for ship: Ship in ships:
-		ship.free()
-	var batch: FlightBatch = world.get_node_or_null(NodePath(FlightBatch.NODE_NAME))
-	if batch != null:
-		batch.free()
-	var core: Node = world.get_node_or_null(NodePath(SimCore.NODE_NAME))
-	if core != null:
-		core.free()
-	await get_tree().physics_frame
-	return lines
-
+extends SimCoreCase
+## The engine-free guard (architecture §17.13): the native kernels, row tables, brains, tiers, weapons and the step job hold
+## no way to the engine, the native maths never reach the C runtime, and the sync points are the only places the core touches
+## the engine. Other tests read its file lists.
 
 # --- the engine seam ---------------------------------------------------------------------------------------------------
 
 
-## The kernels (`native/src/kernels.rs`) and the row tables they read (`native/src/rows.rs`) must hold no way to the
+## The kernels (`native/src/kernels.rs` and its modules) and the row tables they read (`native/src/rows.rs`) must hold no way to the
 ## engine: no engine object handle, class, Variant, property read, singleton, instance id, no path into another module of
 ## the crate and no `godot::` path but the maths and string value types named below. Checked line by line on the source;
 ## comments are skipped, block comments are refused outright so nothing hides in one.
 const KERNEL_FILE: String = "res://native/src/kernels.rs"
+const KERNEL_CHILD_FILES: Array[String] = ["res://native/src/kernels/contact.rs", "res://native/src/kernels/sweep.rs",
+		"res://native/src/kernels/ram.rs", "res://native/src/kernels/flight.rs", "res://native/src/kernels/pilot.rs",
+		"res://native/src/kernels/statics.rs", "res://native/src/kernels/rock_stream.rs"]
 const ROWS_FILE: String = "res://native/src/rows.rs"
 const KERNEL_USERS: Array[String] = ["res://native/src/contact_field.rs", "res://native/src/hit_sweep.rs",
 		"res://native/src/ram_phase.rs", "res://native/src/flight_step.rs", "res://native/src/pilot_kernels.rs",
@@ -626,10 +28,19 @@ const BOLT_KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin
 ## rules; they may import each other and the kernels, nothing else.
 ## M5-T16: the civilians' flight (`civilian.rs`) is one of them, and the behaviours may import it.
 const BRAIN_FILES: Array[String] = ["res://native/src/v3.rs", "res://native/src/brain_maths.rs",
-		"res://native/src/brain_behaviours.rs", "res://native/src/civilian.rs", "res://native/src/keep_out.rs"]
+		"res://native/src/brain_behaviours.rs", "res://native/src/civilian.rs", "res://native/src/keep_out.rs",
+		"res://native/src/brain_behaviours/steer.rs", "res://native/src/brain_behaviours/tick.rs",
+		"res://native/src/brain_behaviours/ram.rs", "res://native/src/brain_behaviours/retreat.rs",
+		"res://native/src/brain_behaviours/evade.rs", "res://native/src/brain_behaviours/attack.rs",
+		"res://native/src/brain_behaviours/attack_brain.rs", "res://native/src/brain_behaviours/attack_slash.rs",
+		"res://native/src/brain_behaviours/guard.rs", "res://native/src/brain_behaviours/formation.rs",
+		"res://native/src/brain_behaviours/rally.rs", "res://native/src/brain_behaviours/follow_path.rs",
+		"res://native/src/brain_behaviours/mirror.rs", "res://native/src/brain_behaviours/think.rs"]
+## The behaviours' modules import each other through their parent (`use super::`), and the parent its modules (`use self::`).
 const BRAIN_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
 		"use crate::rows::", "use crate::v3::", "use crate::brain_maths::", "use crate::kernels::", "use crate::civilian;",
-		"use crate::surface;", "use crate::keep_out::", "use crate::capital_brain::", "use capital_run::"]
+		"use crate::surface;", "use crate::keep_out::", "use crate::keep_out;", "use crate::capital_brain::", "use super::",
+		"use self::"]
 ## The big hulls' surfaces (M7-T06): the station's volumes, nearest points, the sweep and the drum's skin speed, held to the
 ## kernels' rules; they import the row tables and the vector maths only. The core's shell (`surface_rows.rs`) reaches them.
 const SURFACE_KERNEL_FILE: String = "res://native/src/surface.rs"
@@ -650,9 +61,11 @@ const ROWS_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basi
 ## The defensive turrets' kernels (M5-T21): the mounts, the attacker memory, the pick (run in the AI job) and the aim, gate
 ## and shot, held to the kernels' rules; they import the row tables, the vector maths and the brains' intercept maths.
 const TURRET_KERNEL_FILE: String = "res://native/src/turret_kernels.rs"
+const TURRET_KERNEL_FILES: Array[String] = [TURRET_KERNEL_FILE, "res://native/src/turret_kernels/own_hull.rs"]
 const TURRET_KERNEL_USERS: Array[String] = ["res://native/src/turret_rows.rs", "res://native/src/brain_step.rs"]
 const TURRET_KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basis, Vector3};", "use crate::rows::",
-		"use crate::v3::", "use crate::brain_maths::", "use crate::grid_kernels::", "use crate::kernels::contact::"]
+		"use crate::v3::", "use crate::brain_maths::", "use crate::grid_kernels::", "use crate::kernels::contact::", "use super::",
+		"use self::"]
 ## The station grid's kinds (M7-T07): the guns' pick, the latch and the interceptors, held to the kernels' rules.
 const GRID_KERNEL_FILE: String = "res://native/src/grid_kernels.rs"
 const GRID_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::intercept_kernels::",
@@ -671,7 +84,7 @@ const CAPITAL_INTERCEPT_FILE: String = "res://native/src/capital_intercepts.rs"
 const CAPITAL_INTERCEPT_USE_ALLOWED: Array[String] = ["use std::collections::", "use godot::builtin::Vector3;",
 		"use crate::capital_gun_kernels::", "use crate::intercept_kernels::", "use crate::rows::", "use crate::sweep_cells::",
 		"use crate::turret_kernels", "use crate::v3::"]
-## The docking kernel (M12-T19): held to the kernels' rules; its shell (`dock_rows.rs`) is what GDScript reaches.
+## The docking kernel (M10-T19): held to the kernels' rules; its shell (`dock_rows.rs`) is what GDScript reaches.
 const DOCK_KERNEL_FILE: String = "res://native/src/dock_kernels.rs"
 const DOCK_KERNEL_USER: String = "res://native/src/dock_rows.rs"
 const DOCK_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::"]
@@ -774,6 +187,8 @@ static func _engine_free_violations(path: String, forbidden: Array[String], use_
 
 func test_the_kernels_hold_no_engine_type() -> void:
 	var violations: PackedStringArray = _engine_free_violations(KERNEL_FILE, KERNEL_FORBIDDEN, KERNEL_USE_ALLOWED)
+	for kernel_file: String in KERNEL_CHILD_FILES:
+		violations.append_array(_engine_free_violations(kernel_file, KERNEL_FORBIDDEN, KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(ROWS_FILE, ROWS_FORBIDDEN, ROWS_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(BOLT_KERNEL_FILE, KERNEL_FORBIDDEN, BOLT_KERNEL_USE_ALLOWED))
 	for user: String in BOLT_KERNEL_USERS:
@@ -781,7 +196,8 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	for brain_file: String in BRAIN_FILES:
 		violations.append_array(_engine_free_violations(brain_file, KERNEL_FORBIDDEN, BRAIN_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(THREADS_FILE, KERNEL_FORBIDDEN, THREADS_USE_ALLOWED))
-	violations.append_array(_engine_free_violations(TURRET_KERNEL_FILE, KERNEL_FORBIDDEN, TURRET_KERNEL_USE_ALLOWED))
+	for turret_file: String in TURRET_KERNEL_FILES:
+		violations.append_array(_engine_free_violations(turret_file, KERNEL_FORBIDDEN, TURRET_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(GRID_KERNEL_FILE, KERNEL_FORBIDDEN, GRID_KERNEL_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string("res://native/src/turret_rows.rs").contains("use crate::grid_kernels::"),
 			"the turrets' shell reads the grid's kernels")
@@ -827,7 +243,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	for path: String in [INTERCEPT_KERNEL_FILE, CAPITAL_INTERCEPT_FILE]:
 		assert_false(FileAccess.get_file_as_string(path).contains("static mut"), "no shared state in %s" % path.get_file())
 	# One battery model for both (Q81): the grid's shell and the capitals' kernel fire through the same function.
-	assert_true(FileAccess.get_file_as_string("res://native/src/turret_rows.rs").contains("ik::fire_battery("),
+	assert_true(FileAccess.get_file_as_string("res://native/src/turret_rows/interceptors.rs").contains("ik::fire_battery("),
 			"the grid's batteries fire through the shared kernel")
 	assert_true(FileAccess.get_file_as_string(CAPITAL_INTERCEPT_FILE).contains("ik::fire_battery("),
 			"the capitals' batteries fire through the shared kernel")
@@ -842,8 +258,10 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	for part: String in ["pub fn pick<", "pub fn pick_all<", "pub fn aim(", "pub fn gate(", "pub fn spread(", "pub struct Memory",
 			"pub struct Mounts"]:
 		assert_true(turret_source.contains(part), "the turret kernels hold %s" % part)
-	assert_false(turret_source.contains("static mut") or turret_source.contains("thread_local") or turret_source.contains("Cell<"),
-			"no shared mutable state in the turret kernels (the pick runs on the step's thread)")
+	for turret_file: String in TURRET_KERNEL_FILES:
+		var turret_text: String = FileAccess.get_file_as_string(turret_file)
+		assert_false(turret_text.contains("static mut") or turret_text.contains("thread_local") or turret_text.contains("Cell<"),
+				"no shared mutable state in %s (the pick runs on the step's thread)" % turret_file.get_file())
 	for user: String in TURRET_KERNEL_USERS:
 		assert_true(FileAccess.get_file_as_string(user).contains("use crate::turret_kernels::"), "%s reads the turret kernels" % user)
 	var source: String = FileAccess.get_file_as_string(KERNEL_FILE)
@@ -861,17 +279,6 @@ const C_MATHS_PATTERNS: Array[String] = [
 	"\\b(f32|f64)::(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|sin_cos|exp|exp2|exp_m1|ln|ln_1p|log|log2|log10|powf|powi|cbrt|hypot|mul_add)\\b",
 	"from_euler\\(|from_axis_angle\\(|\\.angle_to\\(|\\.signed_angle_to\\(|\\.slerp\\(|\\.rotated\\(|Quaternion|\\.get_euler\\(",
 ]
-
-
-# Every native source file but the Rust tests (which may check against std), recursively.
-static func _native_sources(dir: String) -> PackedStringArray:
-	var found := PackedStringArray()
-	for file: String in DirAccess.get_files_at(dir):
-		if file.ends_with(".rs") and file != "tests.rs":
-			found.append(dir.path_join(file))
-	for sub: String in DirAccess.get_directories_at(dir):
-		found.append_array(_native_sources(dir.path_join(sub)))
-	return found
 
 
 # The lines of `source` (comments skipped) that call into the C runtime's maths.
@@ -898,7 +305,7 @@ func test_the_native_maths_never_reach_the_c_runtime() -> void:
 		assert_eq(_c_maths_calls(bad, patterns).size(), 1, "the guard catches %s" % bad)
 	for good: String in ["let s = libm::sin(angle);", "v3::rotated(v, axis, a)", "rotated(v, axis, a)", "x.sqrt()", "// x.sin()"]:
 		assert_eq(_c_maths_calls(good, patterns).size(), 0, "the guard lets %s pass" % good)
-	var files: PackedStringArray = _native_sources("res://native/src")
+	var files: PackedStringArray = NativeSources.code_files("res://native/src")
 	assert_gt(files.size(), 40, "the guard sees the native sources")
 	var violations := PackedStringArray()
 	for path: String in files:
@@ -1063,7 +470,7 @@ func test_the_step_job_holds_no_engine_type() -> void:
 	# thread takes only Send jobs.
 	assert_true(threads.contains("pub struct StepThread<J: Send + 'static, D: Send + 'static>"), "the thread takes Send jobs only")
 	# The host hands the job nothing but plain data: it launches through the job's `run`, with no engine handle inside.
-	var host: String = FileAccess.get_file_as_string("res://native/src/brain.rs")
+	var host: String = FileAccess.get_file_as_string("res://native/src/brain/job.rs")
 	assert_true(host.contains("StepThread::start(STEP_THREAD, brain_step::run)"), "the host's thread runs the job's run")
 
 
@@ -1124,18 +531,3 @@ func test_the_radar_kernel_holds_no_engine_type() -> void:
 			"the radar kernel holds the plot and the dot buffers")
 	assert_true(FileAccess.get_file_as_string("res://native/src/radar_plot.rs").contains("use crate::radar_kernel::"),
 			"the shell reads the kernel")
-
-
-# Code review 2026-11-12: the civilian set kept every ship id ever marked; a new core drops the ones freed since.
-func test_a_new_core_forgets_civilians_freed_with_an_earlier_scene() -> void:
-	var gone := Node3D.new()
-	var gone_id: int = gone.get_instance_id()
-	SimCore.set_civilian(gone_id, true)
-	gone.free()
-	var old: Node = world.get_node_or_null(NodePath(SimCore.NODE_NAME))
-	if old != null:
-		old.free()  # one core per world: the next one is made below, as a new scene's would be
-	SimCore.attach(world)
-	await get_tree().process_frame
-	assert_false(SimCore._civilians.has(gone_id), "a freed ship's id leaves the set")
-

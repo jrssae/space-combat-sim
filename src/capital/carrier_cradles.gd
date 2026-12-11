@@ -1,6 +1,6 @@
 class_name CarrierCradles
 extends RefCounted
-## A carrier's docking cradles and who is on each (M12-T19, Q27): read from the hull's `hardpoints.cradles[]`, in the
+## A carrier's docking cradles and who is on each (M10-T19, Q27): read from the hull's `hardpoints.cradles[]`, in the
 ## carrier's frame. Pure bookkeeping: `CarrierDock` moves the ships.
 ##
 ## A cradle is FREE, DOCKED (a fighter sits on it) or BUSY (kept for a fighter launching from it or coming back to it).

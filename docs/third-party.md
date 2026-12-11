@@ -84,7 +84,7 @@ were measured into a committed table is credited under "Reference-derived data" 
 
 | Component | Removed | Why |
 |---|---|---|
-| GDGS (Godot Gaussian Splatting plugin, MIT, by ReconWorldLab), the project's fork `addons/gdgs_scs/` (from v3.3.0) | 2026-11-04, M4-T31 | Q29: every hull is a textured polygon mesh now. The GitHub fork `jrssae/godot-gaussian-splatting` was archived on 2026-11-04 (Q30) and the maintainer deletes it; `scripts/sync_gdgs_fork.sh` went with it |
+| GDGS (Godot Gaussian Splatting plugin, MIT, by ReconWorldLab), the project's fork `addons/gdgs_scs/` (from v3.3.0) | 2026-11-04, M4-T31 | Q29: every hull is a textured polygon mesh now. The GitHub fork `jrssae/godot-gaussian-splatting` was archived on 2026-11-04 (Q30) and the maintainer deletes it; its fork-sync script went with it |
 | Pillow | 2026-11-04, M4-T31 (unused since M4-T30c) | `tools/procgen/core/image.py` writes every PNG; CI no longer installs it. M5's `tools/refview` still uses it (below) |
 
 ## Used but not vendored

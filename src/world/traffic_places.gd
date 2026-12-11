@@ -1,0 +1,171 @@
+class_name TrafficPlaces
+extends RefCounted
+## Where the station's traffic flies (`StationTraffic`): the routes between the gate and the lanes, the run's points, the
+## void an undocking ship waits in, and the spots the console puts the player to watch a docking or a freighter. Every
+## method is given the station, the gate and the plan it needs; nothing is kept.
+##
+## Arrivals come out of the scene's jumpgate when it has one, and departures leave through it; without one they start
+## and end a few kilometres out.
+
+const TRANSIT_CRUISE_MPS: float = 120.0
+## Without a gate: how far beyond a lane's first point a ship starts, and how far out a leaving ship is let go, metres.
+const START_OUT_M: float = 2500.0
+const LEAVE_OUT_M: float = 12000.0
+## The run's ends kept clear when ships are put on it (the gate's vortex, the station's lanes), metres.
+const RUN_END_M: float = 3000.0
+## Arrivals keep this far to one side of the run's line and departures to the other, so they never meet head on (metres).
+const RUN_SIDE_M: float = 600.0
+## An arrival from the gate's side slows into a point this far out on its lane's axis before it takes the lane, so it comes
+## onto the lane straight and slow (at 120 m/s across the axis it overshot and rammed the drum beside the mouth).
+const ENTRY_OUT_M: float = 3000.0
+const ENTRY_HOLD_S: float = 1.0
+## Arrivals for the docking bay queue at their own points along its axis, this far apart, and take the lane one at a time.
+const QUEUE_SPACING_M: float = 700.0
+## Arrivals turn off, and departures turn in, this far out from the gate on their own side.
+const GATE_CLEAR_M: float = 3000.0
+## An undocking ship waits in the void behind the inner doors at most this long for them to open, seconds.
+const UNDOCK_WAIT_S: float = 600.0
+## `traffic freighter show`: the Saturn starts this far short of the hold point backing in at this speed (m, m/s), and the player
+## watches from toward the bay, on the left (the side whose pods come off first) and above, looking a little toward the bay
+## from the hold point (m).
+const SHOW_BACK_M: float = 300.0
+const SHOW_BACK_MPS: float = 8.0
+const VIEW_TOWARD_M: float = 190.0
+const VIEW_SIDE_M: float = -85.0
+const VIEW_UP_M: float = 35.0
+const VIEW_LOOK_M: float = 20.0
+## `dock show` puts the player this far out of the docking bay's mouth, to its side and above the lane, looking at a point
+## `DOCK_VIEW_LOOK_M` out of the mouth, metres.
+const DOCK_VIEW_OUT_M: float = 220.0
+const DOCK_VIEW_SIDE_M: float = 65.0
+const DOCK_VIEW_UP_M: float = 30.0
+const DOCK_VIEW_LOOK_M: float = 20.0
+## Its nose points this far below that point, degrees, so the mouth shows in the canopy's clear pane between the struts.
+const DOCK_VIEW_BELOW_DEG: float = 24.0
+
+
+## The way in from the gate's side, kept to its legs: out of the gate onto the arrivals' side when `from_gate`, then slowing into
+## the entry point on `lane`'s axis (`slot` places along it), where the lane takes over.
+static func transit_route(s: Station, gate: Jumpgate, world: WorldFrame, lane: Array[Dictionary], from_gate: bool,
+		slot: int) -> Route:
+	var xform: Transform3D = s.global_transform
+	var out_m: float = ENTRY_OUT_M + QUEUE_SPACING_M * float(slot)
+	var inward: Vector3 = ((lane[1]["at"] as Vector3) - (lane[0]["at"] as Vector3)).normalized()
+	var transit := Route.new()
+	transit.name = "TO THE STATION"
+	transit.pace = Route.PACE_NONE
+	transit.lane = true
+	transit.cruise_mps = TRANSIT_CRUISE_MPS
+	if from_gate and gate != null:
+		transit.add_lane(world.to_universe(gate_side(s, gate, 1.0)))
+	transit.add_lane(world.to_universe(xform * ((lane[0]["at"] as Vector3) - inward * out_m)), ENTRY_HOLD_S)
+	return transit
+
+
+## The way out through the gate, turning in from the departures' side.
+static func departure_route(s: Station, gate: Jumpgate, world: WorldFrame) -> Route:
+	var through: Route = gate.departure_route(world, TRANSIT_CRUISE_MPS)
+	var route := Route.new()
+	route.name = through.name
+	route.pace = Route.PACE_NONE
+	route.cruise_mps = TRANSIT_CRUISE_MPS
+	route.add(world.to_universe(gate_side(s, gate, -1.0)))
+	for i: int in through.count():
+		route.add(through.waypoint(i).position)
+	return route
+
+
+## A point `GATE_CLEAR_M` from the gate toward the station, on the arrivals' (`side` 1) or the departures' (-1) side of the run.
+static func gate_side(s: Station, gate: Jumpgate, side: float) -> Vector3:
+	var toward: Vector3 = (s.global_position - gate.global_position).normalized()
+	return gate.global_position + toward * GATE_CLEAR_M + run_side(s, gate) * side
+
+
+## The arrivals' offset from the run's line (the departures take its opposite).
+static func run_side(s: Station, gate: Jumpgate) -> Vector3:
+	var along: Vector3 = (gate.global_position - s.global_position).normalized()
+	var side: Vector3 = along.cross(Vector3.UP)
+	if side.length_squared() < 1e-6:
+		side = along.cross(Vector3.RIGHT)
+	return side.normalized() * RUN_SIDE_M
+
+
+## A point of the run from `lane`'s first point to the gate, `along` 0 at the station's end and 1 at the gate's, its ends kept clear,
+## on the arrivals' (`side` 1) or the departures' (-1) side.
+static func run_point(s: Station, gate: Jumpgate, lane: Array[Dictionary], along: float, side: float) -> Vector3:
+	var a: Vector3 = s.global_transform * (lane[0]["at"] as Vector3)
+	var b: Vector3 = gate.global_position
+	var length: float = a.distance_to(b)
+	var d: float = lerpf(minf(RUN_END_M, length * 0.5), maxf(length - RUN_END_M, length * 0.5), clampf(along, 0.0, 1.0))
+	return a + (b - a).normalized() * d + run_side(s, gate) * side
+
+
+static func run_length(s: Station, gate: Jumpgate, lane: Array[Dictionary]) -> float:
+	return (s.global_transform * (lane[0]["at"] as Vector3)).distance_to(gate.global_position)
+
+
+## A lane-style route (World points) from `from` to `to` with a hold there: a leg of its own, so the ship flies it straight.
+static func leg_route(world: WorldFrame, route_name: String, from: Vector3, to: Vector3, hold_s: float, cruise_mps: float) -> Route:
+	var route := Route.new()
+	route.name = route_name
+	route.pace = Route.PACE_NONE
+	route.lane = true
+	route.cruise_mps = cruise_mps
+	route.add_lane(world.to_universe(from))
+	route.add_lane(world.to_universe(to), hold_s)
+	return route
+
+
+## The docking lane's direction into the bay, station frame.
+static func lane_axis(plan: DockingPlan) -> Vector3:
+	return (plan.mouth - (plan.dock_in[0]["at"] as Vector3)).normalized()
+
+
+static func lane_route(s: Station, world: WorldFrame, kind: StringName, lane: Array[Dictionary]) -> Route:
+	var cruise: float = DockingPlan.FREIGHTER_CRUISE_MPS if kind == &"freighter" else DockingPlan.DOCK_CRUISE_MPS
+	return DockingPlan.route_of(lane, s.global_transform, world, cruise, String(kind).to_upper())
+
+
+## Where an undocking ship starts: lying square in the black void behind the inner doors as the drum has turned it.
+static func void_start(s: Station, plan: DockingPlan) -> Transform3D:
+	var out_dir: Vector3 = ((plan.dock_out[0]["at"] as Vector3) - plan.airlock).normalized()
+	return Transform3D(Basis.looking_at(s.global_basis * out_dir, s.drum_body.global_basis.y), s.global_transform * plan.airlock)
+
+
+## It waits there, turning with the drum, until the doors open.
+static func void_wait(s: Station, plan: DockingPlan, world: WorldFrame) -> Route:
+	var wait: Array[Dictionary] = [{"at": plan.airlock, "hold_s": UNDOCK_WAIT_S, "face": Vector3.ZERO, "spin": plan.spin}]
+	return DockingPlan.route_of(wait, s.global_transform, world, DockingPlan.DOCK_CRUISE_MPS, "UNDOCKING")
+
+
+## Puts the player beside the docking lane just outside the mouth, looking at it: a docking ship comes past and flies in. "" or
+## why not.
+static func view_docking_bay(services: GameServices, s: Station, plan: DockingPlan) -> String:
+	if not services.player_alive:
+		return "no player to move"
+	services.world.return_home()  # the station's rail first
+	var axis: Vector3 = lane_axis(plan)
+	var side: Vector3 = axis.cross(Vector3.UP).normalized()
+	var at: Vector3 = s.to_global(plan.mouth - axis * DOCK_VIEW_OUT_M + side * DOCK_VIEW_SIDE_M + Vector3.UP * DOCK_VIEW_UP_M)
+	var look: Vector3 = s.to_global(plan.mouth - axis * DOCK_VIEW_LOOK_M)
+	var facing: Basis = Basis.looking_at((look - at).normalized(), s.global_basis.y)
+	services.ship.reset_to(Transform3D(facing.rotated(facing.x, -deg_to_rad(DOCK_VIEW_BELOW_DEG)), at))
+	services.ship.linear_velocity = services.world.rest_velocity()
+	services.ship.angular_velocity = Vector3.ZERO
+	return ""
+
+
+## Puts the player beside the freighters' lane, toward the bay from the hold point, looking at a held Saturn's cargo: the cargo pods come
+## past on their way out and back. "" or why not.
+static func view_cargo_bay(services: GameServices, s: Station, plan: DockingPlan) -> String:
+	if s == null or not services.player_alive:
+		return "no player to move"
+	services.world.return_home()  # the station's rail first
+	var hold: Vector3 = s.hardpoints.cargo_bay["cargo_bay_hold"]
+	var toward: Vector3 = -plan.away
+	var at: Vector3 = s.to_global(hold + toward * VIEW_TOWARD_M + Vector3(VIEW_SIDE_M, VIEW_UP_M, 0.0))
+	var look: Vector3 = s.to_global(hold + toward * VIEW_LOOK_M)
+	services.ship.reset_to(Transform3D(Basis.looking_at((look - at).normalized(), s.global_basis.y), at))
+	services.ship.linear_velocity = services.world.rest_velocity()
+	services.ship.angular_velocity = Vector3.ZERO
+	return ""

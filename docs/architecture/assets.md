@@ -2,39 +2,42 @@
 
 ## 9. Asset pipeline (`tools/procgen`)
 
-All assets come from committed generator code (D17). Generators are deterministic (`--seed`, default 42),
-CPU-only Python, and M1 assets build in seconds. M1 sets up the framework layout that later assets extend
-(§14.8):
+All assets come from committed generator code (D17). Generators are deterministic (`--seed`, default 42) and
+CPU-only Python with NumPy. The heavy builds (the station, the big capitals) need up to about 7 GB each (`PEAK_MB` in
+`tools/procgen/assets/__init__.py`). The layout (the full table is in `tools/procgen/README.md`,
+"Layout"):
 
 ```
-tools/__init__.py
 tools/procgen/
-  __init__.py
-  __main__.py      CLI: python3 -m tools.procgen list | build <asset_id>... | build all  [--seed N] [--out DIR]
-  core/            geometry.py (tessellation with UVs), sampling.py (surface samples), uv_atlas.py, raster.py, textures.py
-                   (the maps), image.py (PNG), glb.py, textured_mesh.py (the writer), livery.py, chunks.py, pieces.py,
-                   panorama.py, rotations.py, color.py, obj.py (OBJ/MTL writer), manifest.py, context.py (BuildContext)
-  parts/           reusable parametric parts. M1: hull.py (box, tapered box, canopy), propulsion.py (pod, nozzle),
-                   structure.py (strut, mast, panel), weapons.py (gun barrel)
-  styles/          design languages as parameter sets. M1: earthforce.py (palette, panel density, stripe)
-  assets/          one module per asset id exposing build(ctx) -> AssetOutputs; __init__.py holds the registry.
-                   M1: starfury_aurora.py, nav_buoy.py, sky_default.py
-  tests/           unittest for core, parts and every asset
+  __main__.py, build.py  CLI: python3 -m tools.procgen list | build <asset_id>... | build all
+                         [--seed N] [--out DIR] [--jobs N] [--option KEY=VALUE]
+  assets/__init__.py     the registry: ASSETS maps each asset id to build(ctx) -> AssetOutputs (47 ids; the planets and
+                         the Saturn family register through their modules' BUILDERS); BUILD_ALONE and PEAK_MB say which
+                         builds run alone and how much memory each needs, so --jobs starts a build only while it fits
+  assets/<id>.py         one module per asset or family: the ships, the station and jumpgate, props, sky, planets, app
+                         icon, the sfx_* sound sets
+  core/                  shared machinery, no ship knowledge: context (BuildContext, AssetOutputs), manifest, geometry,
+                         sampling, uv_atlas, textures, textured_mesh, glb, obj, chunks, pieces, collision, far_mesh,
+                         civilian and capital pipelines, livery, audio, ...
+  parts/                 parametric parts (hull, propulsion, structure, weapons, wing, cockpit, turret, ...) and one
+                         builder per hull; <hull>_data.json holds measured shells, *_fidelity.py the STL fidelity harnesses
+  styles/                design languages: a Style (material roles, panels, wear, markings) per faction or hull
+  tests/                 unittest for core, parts, the CLI and every asset
 ```
 
 Output contract: each asset writes to `assets/generated/<asset_id>/` (gitignored) and always includes
 `manifest.json`:
 
 ```json
-{"asset_id": "starfury_aurora", "generator_version": 9, "seed": 42, "frame": "godot", "units": "m",
- "aabb_min": [-7.3, -4.1, -8.4], "aabb_max": [7.3, 3.3, 8.7], "centroid_offset": [0.0, 0.1, 0.6],
+{"asset_id": "starfury_aurora", "generator_version": 11, "seed": 42, "frame": "godot", "units": "m",
+ "aabb_min": [-7.7, -3.6, -4.4], "aabb_max": [7.7, 3.8, 5.4], "centroid_offset": [0.0, -0.1, -0.5],
  "files": {"obj": "starfury_aurora.obj", "mesh": "starfury_aurora.glb", "cockpit_mesh": "cockpit_interior.obj",
            "hardpoints": "hardpoints.json"},
  "dimensions_m": {...}, "chunks": ["cabin", "arm_ur", ...],
- "mesh": {"file": "starfury_aurora.glb", "triangles": 34428, "vertices": ..., "aabb_min": [...], "aabb_max": [...],
+ "mesh": {"file": "starfury_aurora.glb", "triangles": 34732, "vertices": ..., "aabb_min": [...], "aabb_max": [...],
           "texel_m": ..., "atlas_px": 2048, "atlas_fill": ..., "mean_albedo": [...], "map_px": {...},
           "surfaces": [{"name": "hull", "blend": false, "albedo": "starfury_aurora_albedo.png", "normal": ..., "orm": ...,
-                        "emissive": ..., "transmittance": 0.0, "emissive_strength": ...}, {"name": "glass", ...}],
+                        "emissive": ..., "transmittance": 0.0, "emissive_strength": ..., "detail": ...}, {"name": "glass", ...}],
           "lods": [], "livery": {...}}}
 ```
 
@@ -46,7 +49,9 @@ builds the levels of detail. AABBs are in the Godot frame and bound the hull mes
 authored positions to centre the hull on its surface samples. A big stand-in (the station, the capital hulls) lists its pieces
 (`pieces`, `classes`), each with its own `mesh`, `aabb_min` and `aabb_max` (`core/pieces.py`). A sound set (`kind: audio`) lists
 `sounds` instead. The Starfury's and the raider's `hardpoints.json` `chunks[]` name each break-up chunk's OBJ and textured mesh
-(`core/chunks.py`).
+(`core/chunks.py`). An asset with compound collision (the station, the capital hulls, the Saturns, the cargo pod craft) writes a
+`collision` section, its convex shapes per piece (`core/collision.py`, validated by `core.manifest.validate_collision_section`);
+a fighter keeps its boxes and capsules in `hardpoints.json` instead.
 
 ### §9.1 `starfury_aurora`
 
@@ -61,7 +66,7 @@ authored positions to centre the hull on its surface samples. A big stand-in (th
    - `cockpit_interior.obj`: the cabin seen from inside (`parts/cockpit.py`, M3-T29), nothing across the forward view; hard edges, faces toward the eye.
    - `hardpoints.json`: `screens` (M3-T29, §15.9: per screen `center`, `size`, `normal`, `up`, `corner`), `nav_lights` (M3-T27, §7.3: `port`, `starboard`, `top`, `top_lamp`, `cabin`, `top_lamp_range_m`, `cabin_range_m`; `raider_fighter` too), `center_of_mass`, `cockpit_camera`, `chase_anchor`, `muzzles[]`, `pods[]` (side, main and
      retro nozzle position + exhaust direction), `rcs[]` (cosmetic nozzle positions with effect tags for glow),
-     `collision[]` (boxes/capsules). Schema in the M1 task T04.
+     `collision[]` (boxes/capsules), `chunks[]`. The schema is in `docs/assets-starfury.md`.
    - Re-centre **everything** (meshes, hardpoints) on the centroid of the hull's surface samples (area-weighted stratified
      sampling at 4.7 cm, the faces the pilot sees up close finer), so the hardpoints frame equals the rendered frame. The same
      samples keep the running lights clear of the hull and place the break-up chunks.
@@ -83,7 +88,7 @@ authored positions to centre the hull on its surface samples. A big stand-in (th
 
 ### §9.4 `planet` (M6-T11, D68)
 
-- One asset per `PlanetSpec` in `tools/procgen/assets/planet.py`; the first is `epsilon_iii` (the show still described in
+- One asset per `PlanetSpec` in `tools/procgen/assets/planet.py` (`PLANETS`: `epsilon_iii` and `gamma_leporis_ii`); the first is `epsilon_iii` (the show still described in
   `docs/design-references.md`, "Epsilon III"). Equirectangular maps from noise sampled on the unit sphere, so they are seamless
   at 0/360 degrees with no pinch at the poles: albedo (sRGB), height, tangent-space normal (red east, green north, relief
   exaggerated by `planet.normal_exaggeration`) at 4096x2048, and the wisp cover at 2048x1024, each with a VRAM-compressed,
@@ -103,7 +108,8 @@ authored positions to centre the hull on its surface samples. A big stand-in (th
 
 ### §9.5 Running
 
-`scripts/gen_assets.sh` runs `python3 -m tools.procgen build all`. `scripts/run_tests.sh` first runs
-`python3 -m unittest discover -s tools/procgen/tests -t .`. CI regenerates assets on every run (they are not
-committed). A human opening the project in the editor runs `scripts/gen_assets.sh` once (Python 3.11+ and NumPy
-are the only requirements).
+`scripts/gen_assets.sh` runs `python3 -m tools.procgen build all --jobs N` (N the cores, at most four, or `PROCGEN_JOBS`);
+`PROCGEN_MEM_MB` caps the memory the builds share. `scripts/run_tests.sh` runs the generator's unittests (`python3 -m unittest`) and, in `--quick`, warns when `assets/generated/` is older than `tools/procgen`. CI caches `assets/generated/`
+under a hash of `tools/procgen/**` and builds on Linux only when that cache misses; the Windows and macOS jobs get the assets as an
+artifact (M9 D9.1). Assets are never committed. A human opening the project in the editor runs `scripts/gen_assets.sh` once
+(Python 3.11+ and NumPy are the only requirements).

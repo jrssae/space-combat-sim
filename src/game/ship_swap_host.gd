@@ -11,7 +11,7 @@ extends Node
 
 const NODE_NAME: String = "ShipSwapHost"
 
-var main: Main = null
+var services: GameServices = null
 ## Whether this run offers a change of ship (`offered_in`).
 var offered: bool = false
 ## Ships changed in this run, and how the last ask went ("ok", or why it was refused; "none" before any).
@@ -34,7 +34,7 @@ func _ready() -> void:
 			[ConsoleArg.string_optional(&"what", "status"), ConsoleArg.string_optional(&"ship", "")]), _cmd_change_ship, self)
 	DebugConsole.registry.register_provider(&"ship_choice", ConsoleVars.new({
 		&"offered": {"get": func() -> bool: return offered, "doc": "This run offers a change of ship (free flight only)"},
-		&"flying": {"get": func() -> String: return String(main.player_type()), "doc": "The hull the player flies now"},
+		&"flying": {"get": func() -> String: return String(services.player_type()), "doc": "The hull the player flies now"},
 		&"chosen": {"get": func() -> String: return String(FreeFlightShips.chosen()),
 				"doc": "The free-flight ship the setting names, resolved (an unknown one is the Starfury)"},
 		&"choices": {"get": func() -> String: return ", ".join(PackedStringArray(FreeFlightShips.types())),
@@ -50,7 +50,7 @@ func _exit_tree() -> void:
 
 ## The ship the player flies while a change is offered, else &"" (the pause menu's `ship_source`).
 func offered_type() -> StringName:
-	return main.player_type() if offered else &""
+	return services.player_type() if offered else &""
 
 
 ## Why `type` cannot be flown now, or "".
@@ -59,9 +59,9 @@ func refusal(type: StringName) -> String:
 		return "ships are changed in free flight only"
 	if not FreeFlightShips.has(type):
 		return "no ship '%s' to choose (%s)" % [type, ", ".join(PackedStringArray(FreeFlightShips.types()))]
-	if not main.player_alive:
+	if not services.player_alive:
 		return "your ship is down; change it after the respawn"
-	if main.controls_locked():
+	if services.controls_locked():
 		return "not while an autopilot or a launch has the controls"
 	return ""
 
@@ -75,7 +75,7 @@ func swap_to(type: StringName) -> String:
 		return problem
 	Settings.set_value(FreeFlightShips.SETTING, String(type))
 	_keep_in_request(type)
-	if type != main.player_type():
+	if type != services.player_type():
 		_swap(type)
 		swaps += 1
 	return ""
@@ -88,9 +88,9 @@ func _physics_process(_delta: float) -> void:
 
 
 func _swap(type: StringName) -> void:
-	var old: Combatant = main.combatant
+	var old: Combatant = services.combatant
 	var old_ship: Ship = old.ship
-	var world: WorldFrame = main.world
+	var world: WorldFrame = services.world
 	var pose: Transform3D = world.global_transform.affine_inverse() * old_ship.global_transform
 	var velocity: Vector3 = old_ship.linear_velocity
 	var spin: Vector3 = old_ship.angular_velocity
@@ -99,35 +99,35 @@ func _swap(type: StringName) -> void:
 	_player_target = old_ship.targeting.selected_id()
 	_hunters = _hunters_of(old.targetable.get_instance_id())
 	# The old hull leaves first, so its console providers and its row in the flight batch are free for the new one.
-	main.audio.unwatch_ship(old)
+	services.audio.unwatch_ship(old)
 	old_ship.get_parent().remove_child(old_ship)
 	old_ship.queue_free()
-	var next: Combatant = main.build_player(type)
+	var next: Combatant = services.build_player(type)
 	world.spawn(next.ship, world.to_universe(pose.origin), pose.basis)
 	next.ship.linear_velocity = velocity
 	next.ship.angular_velocity = spin
 	next.ship.assist_on = assist
 	next.ship.running_lights = lights
-	main.adopt_player(next, type)
-	main.debris.prepare(type)
+	services.adopt_player(next, type)
+	services.debris.prepare(type)
 	_follow(old, next)
 
 
 # Everything that holds the player's ship turns to the new one.
 func _follow(old: Combatant, next: Combatant) -> void:
 	var ship: Ship = next.ship
-	main.ships.player = ship
-	main.director.player = next
-	main.director.watch(next)
-	main.waves.player = next
-	main.audio.follow_player(next)
-	main.audio.watch_ship(next)
+	services.ships.player = ship
+	services.director.player = next
+	services.director.watch(next)
+	services.waves.player = next
+	services.audio.follow_player(next)
+	services.audio.watch_ship(next)
 	_follow_wing(old, next)
-	main.hud.screens = ship.cockpit_screens
-	main.camera_rig.setup(ship, ship.cockpit_anchor, ship.get_chase_offset(), ship.set_cockpit_interior_visible)
-	main.world.focus = ship
-	main.flight_reference.ship = ship
-	var standins := main.world.get_node_or_null(^"Standins") as StandinDirector
+	services.hud.screens = ship.cockpit_screens
+	services.camera_rig.setup(ship, ship.cockpit_anchor, ship.get_chase_offset(), ship.set_cockpit_interior_visible)
+	services.world.focus = ship
+	services.flight_reference.ship = ship
+	var standins := services.world.get_node_or_null(^"Standins") as StandinDirector
 	if standins != null:
 		standins.player = ship
 	ship.reset_physics_interpolation()
@@ -136,9 +136,9 @@ func _follow(old: Combatant, next: Combatant) -> void:
 # The player's wing follows it into another wing hull; it hands the wing over when the new hull has none, and takes it back
 # when a wing hull follows one with none (Q120).
 func _follow_wing(old: Combatant, next: Combatant) -> void:
-	var wings: WingDirector = main.wings
+	var wings: WingDirector = services.wings
 	var was_alone: bool = wings.player_flies_alone
-	var alone: bool = not ShipCatalog.is_wing_hull(main.player_type())
+	var alone: bool = not ShipCatalog.is_wing_hull(services.player_type())
 	if not was_alone and alone:
 		wings.release_player(old)
 	elif was_alone and not alone:
@@ -152,7 +152,7 @@ func _follow_wing(old: Combatant, next: Combatant) -> void:
 # The AI ships in play whose target is the hull with this `Targetable` id.
 func _hunters_of(target_id: int) -> Array[Combatant]:
 	var out: Array[Combatant] = []
-	for c: Combatant in main.ships.alive():
+	for c: Combatant in services.ships.alive():
 		if c.ship != null and c.ship.targeting != null and c.ship.targeting.selected_id() == target_id:
 			out.append(c)
 	return out
@@ -160,16 +160,16 @@ func _hunters_of(target_id: int) -> Array[Combatant]:
 
 # The old hull's hunters take the new one, and the player keeps the target it had.
 func _retarget() -> void:
-	var player_id: int = main.combatant.targetable.get_instance_id()
+	var player_id: int = services.combatant.targetable.get_instance_id()
 	for c: Combatant in _hunters:
-		if c.ship == null or not is_instance_valid(c.ship) or not main.ships.alive().has(c):
+		if c.ship == null or not is_instance_valid(c.ship) or not services.ships.alive().has(c):
 			continue
 		ContactScan.note_selection(c.ship)
 		if not c.ship.targeting.select_id(player_id) and c.driver != null:
-			c.driver._retarget_in_s = 0.0  # its nearest-hostile pick runs at its next think, as after a respawn
+			c.driver.retarget_now()  # its nearest-hostile pick runs at its next think, as after a respawn
 	_hunters.clear()
 	if _player_target != 0 and _player_target != TargetingSystem.NO_TARGET:
-		main.ship.targeting.select_id(_player_target)
+		services.ship.targeting.select_id(_player_target)
 	_player_target = 0
 
 
@@ -185,16 +185,16 @@ func _cmd_change_ship(args: Dictionary) -> ConsoleResult:
 	var what := String(args[&"what"])
 	match what:
 		"status":
-			return ConsoleResult.line("flying %s; free-flight choice %s; ships: %s%s" % [main.player_type(), FreeFlightShips.chosen(),
+			return ConsoleResult.line("flying %s; free-flight choice %s; ships: %s%s" % [services.player_type(), FreeFlightShips.chosen(),
 					", ".join(PackedStringArray(FreeFlightShips.types())), "" if offered else " (not offered: free flight only)"])
 		"open":
 			if not offered:
 				return ConsoleResult.failure(refusal(&""))
-			main.pause_menu.open()
-			if main.pause_menu.open_ship_change(StringName(args[&"ship"])) == null:
+			services.pause_menu.open()
+			if services.pause_menu.open_ship_change(StringName(args[&"ship"])) == null:
 				return ConsoleResult.failure("the Change ship page did not open")
 			return ConsoleResult.line("Change ship page open")
 	var problem: String = swap_to(StringName(what))
 	if not problem.is_empty():
 		return ConsoleResult.failure(problem)
-	return ConsoleResult.line("flying the %s" % FreeFlightShips.display_name(main.player_type()))
+	return ConsoleResult.line("flying the %s" % FreeFlightShips.display_name(services.player_type()))

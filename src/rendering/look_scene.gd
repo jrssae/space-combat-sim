@@ -11,7 +11,7 @@ extends Node
 ## apart (`raider_fighter_chunks`, `starfury_aurora_chunks`), a capital stand-in of each class (`capital_cruiser`, `capital_destroyer`,
 ## `capital_carrier`) and the Babylon 5 station (`babylon5_station`, M7-T04).
 ##
-## M12-T19: the sheet parks a capital hull (`hull_assets`) as its bare textured mesh, its nearest corner `distance_m` away, with a
+## M10-T19: the sheet parks a capital hull (`hull_assets`) as its bare textured mesh, its nearest corner `distance_m` away, with a
 ## Delta-V on one cradle for scale. `<asset>:<option>` shows a surface option built beside it
 ## (`<asset>_options/<option>/<asset>/`, for the A/B/C sheets).
 
@@ -40,6 +40,8 @@ var player: Ship = null
 var key_star: DirectionalLight3D = null
 ## The environment whose key star it is, so the sheet can take the light from the true sun (M6-T10); null in a bare test.
 var environment: SpaceEnvironment = null
+## The flight scene's services when the sheet runs inside it: the fallback for what a test did not wire itself.
+var services: GameServices = null
 ## Where the props' generated files are read from (tests point it elsewhere).
 var asset_root: String = ShipSpec.ASSET_ROOT
 
@@ -77,7 +79,7 @@ static func pool_types() -> Dictionary:
 	return ShipCatalog.data().by_asset("look_sheet", "pool")
 
 
-## The capital hulls shown as their bare mesh (M12-T19): the catalogue's `look_sheet: hull` entries.
+## The capital hulls shown as their bare mesh (M10-T19): the catalogue's `look_sheet: hull` entries.
 static func hull_assets() -> Array:
 	return ShipCatalog.data().by_asset("look_sheet", "hull").keys()
 
@@ -295,20 +297,19 @@ static func _reach_towards(box: AABB, basis: Basis, direction: Vector3) -> float
 	return reach
 
 
-# From `Main` (the parent) when a test did not wire the nodes itself.
+# From the services when a test did not wire the nodes itself.
 func _resolve() -> bool:
-	var main := get_parent() as Main
-	if main != null:
+	if services != null:
 		if world == null:
-			world = main.world
+			world = services.world
 		if pool == null:
-			pool = main.ships
+			pool = services.ships
 		if player == null:
-			player = main.ship
-		if key_star == null and main.space_environment != null:
-			key_star = main.space_environment.key_star
+			player = services.ship
+		if key_star == null and services.space_environment != null:
+			key_star = services.space_environment.key_star
 		if environment == null:
-			environment = main.space_environment
+			environment = services.space_environment
 	return world != null and pool != null and player != null and key_star != null
 
 
@@ -371,8 +372,7 @@ func _ship_named(ship_name: String) -> Ship:
 
 
 func _player_ship() -> Ship:
-	var main := get_parent() as Main
-	return main.ship if main != null else null
+	return services.ship if services != null else null
 
 
 func _describe(ship: Ship) -> String:

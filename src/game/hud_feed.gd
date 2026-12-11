@@ -1,0 +1,224 @@
+class_name HudFeed
+extends RefCounted
+## What the flight HUD and the debug overlay show, read from the live nodes each frame (the HUD never caches anything): the
+## HUD's input, the overlay's snapshot and its target bracket, the status line, and the HUD stepping aside for a cinematic or
+## the pause menu's backdrop.
+
+## The debug overlay's text is rebuilt this often while it shows: a readout, not an animation.
+const OVERLAY_INTERVAL_S: float = 0.1
+
+## One line for the HUD's top center (wave, raiders left, kills); the wave director sets it.
+var status_line: String = ""
+## Times the overlay's text was rebuilt (tests).
+var overlay_refreshes: int = 0
+## The scene's overlay and render status, set when Main binds its nodes.
+var overlay: DebugOverlay = null
+var render_status: RenderStatus = null
+
+var _services: GameServices
+var _cast: ScenarioCast
+var _overlay_in_s: float = 0.0
+
+
+func _init(services: GameServices, cast: ScenarioCast) -> void:
+	_services = services
+	_cast = cast
+
+
+## Rebuilds the overlay's text when it is due, `OVERLAY_INTERVAL_S` apart while it shows (at once when it appears).
+func update_overlay(delta: float) -> void:
+	_overlay_in_s -= delta
+	if not overlay.visible or _overlay_in_s > 0.0:
+		return
+	_overlay_in_s = OVERLAY_INTERVAL_S
+	overlay_refreshes += 1
+	overlay.show_snapshot(snapshot())
+
+
+## Everything the overlay shows, gathered from the subsystems' typed getters.
+func snapshot() -> Dictionary:
+	var services: GameServices = _services
+	var ship: Ship = services.ship
+	var camera_rig: CameraRig = services.camera_rig
+	var flight_reference: FlightReference = services.flight_reference
+	var s: Dictionary = {}
+	if ship != null:
+		s["speed_mps"] = flight_reference.speed_mps() if flight_reference != null else ship.speed_against_rest()
+		s["body_velocity"] = ship.body_velocity()
+		s["angular_rate_dps"] = ship.body_angular_velocity() * FlightModel.AXIS_SIGN * (180.0 / PI)
+		s["assist_on"] = ship.assist_on
+		var out: FlightOutput = ship.get_flight_output()
+		if out != null:
+			s["pod_yaw_dps"] = out.pod_yaw_cmd * ship.spec.rate_max.y
+			s["pod_trim"] = out.trim
+		var u: UniversePos = services.world.to_universe(ship.position)
+		s["universe_position"] = PackedFloat64Array([u.x, u.y, u.z])
+		s["system_id"] = String(u.system_id)
+		var readout: TargetReadout = ship.targeting.selected_readout()
+		if readout != null:
+			s["target_name"] = readout.display_name
+			s["target_range_m"] = readout.range_m
+			s["target_closing_mps"] = readout.closing_mps
+			var cam: Camera3D = camera_rig.active_camera()
+			s["target_behind"] = cam != null and cam.is_position_behind(readout.position)
+		else:
+			s["target_name"] = ""
+	s["camera_mode"] = String(CameraRig.mode_name(camera_rig.mode))
+	if services.cannon != null:
+		s["weapon_mode"] = String(PulseCannonGate.mode_name(services.cannon.gate.mode))
+	s["timescale"] = Engine.time_scale
+	s["renderer"] = String(RenderStatus.renderer())
+	s["fps"] = Engine.get_frames_per_second()
+	s["gpu"] = RenderingServer.get_video_adapter_name()
+	s["vram"] = render_status.vram()
+	s["pads"] = services.input_source.pad_info()
+	return s
+
+
+## The HUD's reference point (its `REF` range and closing speed): the player's reference, or the launch point when there is
+## none. Universe coordinates.
+func reference_point() -> UniversePos:
+	var flight_reference: FlightReference = _services.flight_reference
+	if flight_reference != null and flight_reference.frame.is_set():
+		return flight_reference.universe_position
+	return _services.spawn_position
+
+
+## Whether the trigger does anything in the hull the player flies: a gun of its own or turrets it directs. The HUD hides the
+## charge bar otherwise.
+func player_armed() -> bool:
+	var combatant: Combatant = _services.combatant
+	var ship: Ship = _services.ship
+	return combatant != null and ship != null and (not ship.get_muzzles().is_empty() or not combatant.turrets.is_empty())
+
+
+## A cinematic hides the HUD and brings the letterbox in; the comms panel keeps its subtitles.
+func on_camera_mode_changed(new_mode: CameraRig.Mode) -> void:
+	var cinematic: bool = new_mode == CameraRig.Mode.CINEMATIC
+	_services.hud.cinematic = cinematic
+	_services.letterbox.shown = cinematic
+
+
+## The slow camera move behind the pause menu; the flight HUD steps aside while it runs.
+func start_pause_backdrop() -> void:
+	if not bool(Settings.get_value(&"pause_backdrop")) or _services.ship == null:
+		return
+	if _services.camera_rig.start_backdrop(float(Settings.get_value(&"pause_backdrop_loop_s")), _services.ship.bounding_radius()):
+		_services.hud.cinematic = true
+
+
+func stop_pause_backdrop() -> void:
+	var camera_rig: CameraRig = _services.camera_rig
+	if camera_rig.is_backdrop_running():
+		camera_rig.stop_backdrop()
+		_services.hud.cinematic = camera_rig.is_playing_shot()
+
+
+## The overlay's target bracket: the HUD has its own box, and a cinematic shows neither.
+func update_bracket() -> void:
+	var hud: Hud = _services.hud
+	var ship: Ship = _services.ship
+	if hud.visible or hud.cinematic or ship == null:
+		overlay.hide_bracket()
+		return
+	var readout: TargetReadout = ship.targeting.selected_readout()
+	var cam: Camera3D = _services.camera_rig.active_camera()
+	if readout == null or cam == null or cam.is_position_behind(readout.position):
+		overlay.hide_bracket()
+		return
+	overlay.show_bracket(cam.unproject_position(readout.position))
+
+
+## This frame's `HudInput`, read from the live nodes.
+func build_hud_input() -> HudInput:
+	var services: GameServices = _services
+	var ship: Ship = services.ship
+	var cannon: PulseCannon = services.cannon
+	var combatant: Combatant = services.combatant
+	var camera_rig: CameraRig = services.camera_rig
+	var flight_reference: FlightReference = services.flight_reference
+	var world: WorldFrame = services.world
+	var tree: SceneTree = services.scene_root.get_tree()
+	var camera: Camera3D = camera_rig.active_camera()
+	var input := HudInput.new()
+	if camera == null or ship == null:
+		return input
+	input.camera_transform = camera.global_transform
+	input.projection = camera.get_camera_projection()
+	input.viewport_size = services.scene_root.get_viewport().get_visible_rect().size
+	input.cockpit = camera_rig.mode == CameraRig.Mode.COCKPIT
+	input.show_grid = bool(Settings.get_value(&"hud_targeting_grid"))
+	input.own_position = ship.global_position
+	input.own_basis = ship.global_basis
+	input.own_velocity = ship.linear_velocity
+	input.show_velocity_marker = bool(Settings.get_value(&"hud_velocity_marker"))
+	input.has_reference = true
+	input.reference_position = world.universe_to_local(reference_point())  # with this frame's origin: it follows every rebase
+	if flight_reference != null and flight_reference.frame.is_set():
+		input.reference_velocity = flight_reference.frame.rest_velocity
+		input.reference_name = flight_reference.frame.label
+	else:
+		input.reference_velocity = ship.rest_velocity()
+	if flight_reference != null:
+		input.altitude_m = flight_reference.frame.altitude_m
+		input.altitude_body = flight_reference.frame.altitude_body
+	input.tracking = ship.get_flight_output().tracking
+	input.running_lights = ship.running_lights
+	input.assist = ship.assist_on
+	input.guns_ready = cannon.gate.capacitor == null or cannon.gate.capacitor.can_afford(1, SimClock.now())
+	input.screen_sizes = services.hud.screens.sizes() if services.hud.screens != null else {}
+	input.overlay_bottom_px = overlay.text_bottom_px() if overlay.visible else 0.0
+	var muzzles: Array[Node3D] = ship.get_muzzles()
+	var mean := Vector3.ZERO
+	for muzzle: Node3D in muzzles:
+		mean += muzzle.global_position
+	input.muzzle_position = mean / float(muzzles.size()) if not muzzles.is_empty() else ship.global_position
+	input.weapon_speed_mps = cannon.weapon.aim_speed_mps()
+	input.weapon_lifetime_s = cannon.weapon.aim_lifetime_s()
+	input.faction = combatant.faction
+	input.hull_fraction = combatant.damageable.hull.fraction()
+	input.damage_layout = combatant.damageable.zones.layout
+	input.damage_zones = combatant.damageable.zone_severities()
+	input.god = DebugConsole.flags.invulnerable
+	var tank: FuelTank = ship.get_fuel_tank()
+	input.fuel_fraction = tank.fraction()
+	input.fuel_unlimited = tank.unlimited
+	input.charge_fraction = cannon.charge_fraction()
+	input.armed = player_armed()
+	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
+	input.target = ship.targeting.selected_readout()
+	input.target_unknown = input.target != null and not ship.targeting.selection_identified
+	# The radar's contacts straight from the targetables: the candidate list is built only when something cycles it.
+	input.radar_contacts = RadarContacts.gather(tree, ship, ship.targeting.system.sensor_range_m)
+	input.selected_id = ship.targeting.selected_id()
+	var capital_rules: CapitalMarkerRules = services.capital_rules
+	input.capital_rules = capital_rules
+	if capital_rules != null and capital_rules.enabled:
+		input.capitals = CapitalContacts.gather(tree, ship, capital_rules.max_range_m)
+	input.status_line = status_line
+	var cargo_bay: CargoBayHost = services.cargo_bay
+	if not cargo_bay.visit_line().is_empty():
+		input.status_line = cargo_bay.visit_line()  # a cargo visit's stage and the pods' time left, above the abort's prompt
+	input.roster = services.wings.hud_roster()
+	input.roster_color = Factions.FRIENDLY_COLOR
+	input.ack_line = services.wings.ack_text()
+	if not services.docking.notice_text().is_empty():
+		input.ack_line = services.docking.notice_text()  # a docking's line (Control's offer, a wingman's call) takes the same place
+	if not cargo_bay.notice_text().is_empty():
+		input.ack_line = cargo_bay.notice_text()  # how a cargo visit ended
+	input.prompt_line = services.interactions.prompt_line()
+	var hazard: String = VortexHazard.warning(ship, tree)
+	if not hazard.is_empty():
+		input.ack_line = hazard  # sitting where a jump point is about to form: the loudest line
+	input.approach_cue = services.interactions.cue()
+	input.interact_progress = services.adapter.last.ui.interact_progress
+	if _cast.route_active():
+		var path: BehaviourFollowPath = _cast.instructor_path
+		input.status_line = path.status_line(_cast.instructor.display_name)
+		var waypoint: UniversePos = path.waypoint_position()
+		if waypoint != null:
+			input.has_waypoint = true
+			input.waypoint_position = world.universe_to_local(waypoint)  # this frame's World frame (rebase-proof)
+			input.waypoint_label = path.waypoint_label()
+			input.waypoint_key = "route:" + input.waypoint_label
+	return input

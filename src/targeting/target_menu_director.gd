@@ -18,7 +18,7 @@ const ACTIONS: Array[StringName] = [&"open", &"pick", &"highlight", &"back", &"c
 const NONE_CLEARS_TARGET: String = "Clears the target"
 const NONE_CLEARS_WAYPOINT: String = "Clears the waypoint"
 
-var main: Main = null
+var services: GameServices = null
 var menu: TargetMenu = TargetMenu.new()
 var view: RadialMenuView = null
 var preview: TargetPreview = null
@@ -64,13 +64,13 @@ func is_open() -> bool:
 func why_not() -> String:
 	if menu.is_open():
 		return "the target menu is already open"
-	if main == null or main.ship == null or not main.player_alive:
+	if services == null or services.ship == null or not services.player_alive:
 		return "there is no ship to target from"
-	if main.pause_menu != null and main.pause_menu.is_open():
+	if services.pause_menu != null and services.pause_menu.is_open():
 		return "the pause menu is open"
-	if main.comms != null and main.comms.is_open():
+	if services.comms != null and services.comms.is_open():
 		return "the comms menu is open"
-	if main.controls_locked() or main.camera_rig.is_playing_shot():
+	if services.controls_locked() or services.camera_rig.is_playing_shot():
 		return "the controls are held (a cinematic or the mission)"
 	return ""
 
@@ -82,15 +82,15 @@ func open() -> String:
 		return why
 	# The list is read before the pause: a paused ship's marker does not count as in play.
 	var started: int = Time.get_ticks_usec()
-	var candidates: Array[TargetInfo] = main.ship.targeting.candidates()
+	var candidates: Array[TargetInfo] = services.ship.targeting.candidates()
 	menu.subsystems_of = _subsystems_of
-	menu.open(candidates, main.ship.global_position, main.combatant.faction, _objectives(), launch_base_id())
+	menu.open(candidates, services.ship.global_position, services.combatant.faction, _objectives(), launch_base_id())
 	last_open_usec = Time.get_ticks_usec() - started
 	last_candidates = candidates.size()
 	opens += 1
 	_paused_before = get_tree().paused
 	get_tree().paused = true
-	main.adapter.begin_radial(main.input_source)
+	services.adapter.begin_radial(services.input_source)
 	view.pointer = Vector2.ZERO
 	_show_page()
 	view.set_showing(true)
@@ -100,7 +100,7 @@ func open() -> String:
 ## The target id of the base the player launched from (the scenario's `player.home`, or the station whose bay launched it), or
 ## 0: a mission with no launch base pins nothing.
 func launch_base_id() -> int:
-	var home: StringName = main.combatant.home if main != null and main.combatant != null else &""
+	var home: StringName = services.combatant.home if services != null and services.combatant != null else &""
 	if home == &"" or not is_inside_tree():
 		return 0
 	for node: Node in get_tree().get_nodes_in_group(TargetCategories.LAUNCH_BASES):
@@ -116,7 +116,7 @@ func step(ui: UiCommand) -> void:
 		return
 	if ui.pause:
 		close(&"pause")
-		main.pause_menu.on_pause_action()
+		services.pause_menu.on_pause_action()
 		return
 	if not ui.radial_point.is_zero_approx():
 		view.pointer = ui.radial_point
@@ -182,7 +182,7 @@ func _resume() -> void:
 	view.set_showing(false)
 	_sync_preview()
 	get_tree().paused = _paused_before
-	main.adapter.end_radial(main.input_source)
+	services.adapter.end_radial(services.input_source)
 
 
 func _show_page() -> void:
@@ -210,10 +210,10 @@ func _sync_preview() -> void:
 	preview.ring_right_side = view.right_side
 	var slot: Dictionary = menu.radial.highlighted()
 	var source: Variant = slot.get("source")
-	var own: Vector3 = main.ship.global_position
+	var own: Vector3 = services.ship.global_position
 	if source is TargetInfo:
 		var info: TargetInfo = source
-		var model: TargetPreviewModel = TargetPreviewModel.contact(info, own, main.ship.linear_velocity, main.combatant.faction,
+		var model: TargetPreviewModel = TargetPreviewModel.contact(info, own, services.ship.linear_velocity, services.combatant.faction,
 				_facts(info.id))
 		preview.show_model(model, _hull_key(info.id, model.hull_id), _parts(info.id))
 	elif source is Dictionary:
@@ -232,10 +232,10 @@ func _subsystems_of(id: int) -> Array[Dictionary]:
 	var cap := _owner_of(id) as CapitalShip
 	if cap == null or cap.damage == null:
 		return []
-	var range_m: float = TargetingSystem.range_between(main.ship.global_position, cap.global_position)
+	var range_m: float = TargetingSystem.range_between(services.ship.global_position, cap.global_position)
 	if not TargetCategories.is_identified(range_m, cap.targetable.broadcast_range_m):
 		return []
-	return CapitalSubsystems.list(cap.damage, cap.global_transform.affine_inverse() * main.ship.global_position)
+	return CapitalSubsystems.list(cap.damage, cap.global_transform.affine_inverse() * services.ship.global_position)
 
 
 # The body a marker sits on, or null once it is gone.
@@ -269,7 +269,7 @@ func _facts(id: int) -> Dictionary:
 
 # Whether `ship`'s pilot has the player selected and is attacking (not idling, fleeing or flying past).
 func _attacks_pilot(ship: Ship) -> bool:
-	var own_marker: Targetable = main.combatant.targetable
+	var own_marker: Targetable = services.combatant.targetable
 	var driver := ship.get_node_or_null(^"AiPilotDriver") as AiPilotDriver
 	if own_marker == null or driver == null or driver.brain == null or ship.targeting == null:
 		return false
@@ -314,13 +314,13 @@ func _carry_out(picked: Dictionary) -> void:
 	var action: StringName = picked["action"]
 	match action:
 		TargetMenu.ACTION_TARGET:
-			main.ship.targeting.select_id(int(picked["id"]))
-			main.ship.targeting.select_subsystem(String(picked.get("subsystem", "")))
+			services.ship.targeting.select_id(int(picked["id"]))
+			services.ship.targeting.select_subsystem(String(picked.get("subsystem", "")))
 			last_pick = "target %s" % picked["label"]
 			if not String(picked.get("subsystem", "")).is_empty():
 				last_pick += " (%s)" % picked["subsystem"]
 		TargetMenu.ACTION_CLEAR_TARGET:
-			main.ship.targeting.clear_selection()
+			services.ship.targeting.clear_selection()
 			last_pick = String(action)
 		TargetMenu.ACTION_WAYPOINT:
 			waypoint.set_pick(String(picked["label"]), int(picked["id"]), picked.get("point") as UniversePos)
@@ -333,7 +333,7 @@ func _carry_out(picked: Dictionary) -> void:
 # The mission's active objectives that name an actor in play or a fixed place, in the mission's order.
 func _objectives() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var runner: MissionRunner = main.mission
+	var runner: MissionRunner = services.mission
 	if runner == null or runner.api == null or runner.stage == null:
 		return out
 	for objective: Dictionary in runner.api.book.active():
@@ -346,7 +346,7 @@ func _objectives() -> Array[Dictionary]:
 				break
 		if not entry.has("label") and subject["point"] != null:
 			var point: UniversePos = subject["point"]
-			entry.merge({"label": String(objective["id"]), "target_id": 0, "point": point, "position": main.world.universe_to_local(point)})
+			entry.merge({"label": String(objective["id"]), "target_id": 0, "point": point, "position": services.world.universe_to_local(point)})
 		if entry.has("label"):
 			out.append(entry)
 	return out
@@ -357,7 +357,7 @@ func _pick_position() -> Variant:
 	var id: int = int(waypoint.pick["target_id"])
 	if id == 0:
 		var point: UniversePos = waypoint.pick["point"]
-		return main.world.universe_to_local(point) if point != null else null
+		return services.world.universe_to_local(point) if point != null else null
 	var marker := instance_from_id(id) as Targetable if is_instance_id_valid(id) else null
 	if marker == null or not marker.is_inside_tree():
 		return null
@@ -406,9 +406,9 @@ func _console_entries() -> PackedStringArray:
 
 
 func _console_selection() -> String:
-	if main == null or main.ship == null or not main.ship.targeting.system.has_selection():
+	if services == null or services.ship == null or not services.ship.targeting.system.has_selection():
 		return "none"
-	return main.ship.targeting.selected_name() if main.ship.targeting.selection_identified else TargetMenu.UNKNOWN_LABEL
+	return services.ship.targeting.selected_name() if services.ship.targeting.selection_identified else TargetMenu.UNKNOWN_LABEL
 
 
 func _cmd_targetmenu(args: Dictionary) -> ConsoleResult:

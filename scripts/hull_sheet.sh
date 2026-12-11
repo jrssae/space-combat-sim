@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A capital hull's look sheet and surface option sheet (M12-T19), photographed on this machine's GPU through the `sheet`
+# A capital hull's look sheet and surface option sheet (M10-T19), photographed on this machine's GPU through the `sheet`
 # command (scripts/hull_sheet_node.gd), then laid out with labels (tools/refview/hull_sheets.py; needs Pillow in .venv).
 #
 # Usage: scripts/hull_sheet.sh <asset_id> <out_dir> [options]     options: the surface options built under

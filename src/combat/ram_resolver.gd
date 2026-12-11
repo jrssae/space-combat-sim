@@ -27,10 +27,10 @@ extends Node
 ## looked at (M4-T03, §17.3): any other pair could neither sweep into each other nor be kept touching, so skipping it changes
 ## nothing.
 ##
-## Rocks (M4-T29, §17.16) are `StaticRows` with no node: a grid of them is kept between ticks (built again only when a rock
-## changes) and each ship asks it for the rocks it could reach this tick. A rock is a prop to the swept test (any touch rams,
-## a sphere of its radius, a mass nothing moves), so a ship that flies into one takes its whole speed into the rock's surface;
-## the part along the surface is not stopped and costs nothing (M5-T41).
+## Rocks (M4-T29, §17.16) are `StaticRows` with no node: `RamRocks` keeps their grid and stand-in hulls between ticks, and
+## each ship asks it for the rocks it could reach this tick. A rock is a prop to the swept test (any touch rams, a sphere of
+## its radius, a mass nothing moves), so a ship that flies into one takes its whole speed into the rock's surface; the part
+## along the surface is not stopped and costs nothing (M5-T41).
 ##
 ## The hulls are the native core's rows (M4-T15, `SimCore`). The tracker pairs them and hands over the columns of just the
 ## hulls its pairs name (M5-T33); the resolver tests each pair from those columns and builds a hull's Dictionary only for a
@@ -116,15 +116,12 @@ var _source: StringName = &"none"
 var _gather_frame: int = -1
 var _phase: Object = null  # the native ram phase (`PHASE_CLASS`), made on first use
 var _phase_class_known: int = -1
-# The rocks (M4-T29): their grid, kept until a rock changes, and a hull for each rock a ship came near (row id -> Damageable,
-# never in the tree, freed with this node).
-var _rocks: HitBroadPhase = HitBroadPhase.new()
-var _solid: StaticRows.Solid = null
-var _solid_moves: int = -1
-var _rock_hulls: Dictionary = {}
-# The radius each rock's hull was built for (row id -> metres): the hull's own radius is the shape's 32-bit one, which never
-# equals the row's, so comparing with it built the hull again at every meeting (M10-T68).
-var _rock_radii: Dictionary = {}
+# The rocks: their grid and stand-in hulls, kept between ticks.
+var _statics := RamRocks.new()
+# The rocks' grid, read by the tests.
+var _rocks: HitBroadPhase:
+	get:
+		return _statics.grid
 var _contact_native: bool = false  # the contacts read in one native call over the rows (M4-T35)
 
 
@@ -163,14 +160,6 @@ func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 	if _current == self:
 		_current = null
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		for hull: Variant in _rock_hulls.values():
-			(hull as Damageable).free()
-		_rock_hulls.clear()
-		_rock_radii.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -371,7 +360,7 @@ func _resolve_contacts_native(sim: SimCore, delta: float) -> void:
 		var other_faction: StringName = other_hull.faction if other_hull != null else &""
 		var info := HitInfo.new(hull_ids[r], other_ids[r], other_faction, damageable.hull.max_hp * severities[r], points[r],
 				normals[r], speeds[r], HitInfo.CAUSE_RAM)
-		pending.append(_pending(damageable, info, KIND_CONTACT, dvs[r]))
+		pending.append(RamMath.labelled(damageable, info, KIND_CONTACT, dvs[r]))
 	_apply_all(pending)
 
 
@@ -434,15 +423,12 @@ func _keep_touching(first_id: int, second_id: int) -> void:
 # could reach, and those go through the swept test as props. The hulls' columns are read only when a ship is near a rock.
 func _resolve_rocks(sim: SimCore, delta: float) -> void:
 	var solid: StaticRows.Solid = StaticRows.solid()
-	if solid != _solid or solid.moves != _solid_moves:
-		_solid = solid
-		_solid_moves = solid.moves  # shifted in place (M6-T06): the grid takes the new places
-		_rocks.keep(solid.positions, solid.radii)
+	_statics.keep(solid)
 	static_pairs_visited = 0
 	if solid.ids.is_empty():
 		return
-	var keys: PackedInt64Array = _rocks.kept_pairs_hulls_core(sim.core, delta, MARGIN_M)
-	static_pairs_visited = _rocks.visited
+	var keys: PackedInt64Array = _statics.pairs(sim.core, delta, MARGIN_M)
+	static_pairs_visited = _statics.visited
 	if keys.is_empty():
 		return
 	var hulls: Array = sim.core.hull_columns()
@@ -465,65 +451,16 @@ func _resolve_rocks(sim: SimCore, delta: float) -> void:
 			ships[i] = _hull_from(bodies[i], nodes[i], true, positions[i], velocities[i],
 					Basis(bases[i * 3], bases[i * 3 + 1], bases[i * 3 + 2]))
 		var ship: Dictionary = ships[i]
-		var rock: Dictionary = _rock(solid, key - k * rock_count)
+		var rock: Dictionary = _statics.rock(solid, key - k * rock_count, world.rest_velocity() if world != null else Vector3.ZERO,
+				_delta)
 		var hit: Dictionary = _sweep_pair(ship, rock, false)
 		if not hit.is_empty() and tracker.swept_meeting(ship["id"], rock["id"]):
-			_ram_swept(head_on(ship, rock, hit["point"]), rock, hit["point"], KIND_PROP)
+			_ram_swept(RamMath.head_on(ship, rock, hit["point"]), rock, hit["point"], KIND_PROP)
 
 
-## `ship` as it meets the sphere `rock` at `point`: its velocity cut to the part driving into the rock's surface, so the ram
-## rule charges a glancing scrape by its closing speed, not the ship's whole speed (M5-T41). The rock moves only with the
-## World's anchor (its `velocity`), so the closing speed is read against that (M6-T08).
+## `ship` as it meets the sphere `rock` at `point`, its velocity cut to the part into the rock (`RamMath.head_on`).
 static func head_on(ship: Dictionary, rock: Dictionary, point: Vector3) -> Dictionary:
-	var outward: Vector3 = point - (rock["start"] as Vector3)
-	if outward.length_squared() < 1e-6:
-		outward = (ship["start"] as Vector3) - (rock["start"] as Vector3)
-	if outward.length_squared() < 1e-6:
-		return ship
-	outward = outward.normalized()
-	var out: Dictionary = ship.duplicate()
-	var rock_v: Vector3 = rock.get("velocity", Vector3.ZERO)
-	if rock_v == Vector3.ZERO:
-		out["velocity"] = -outward * RamMath.closing_speed(ship["velocity"], outward)
-	else:
-		out["velocity"] = rock_v - outward * RamMath.closing_speed((ship["velocity"] as Vector3) - rock_v, outward)
-	return out
-
-
-# Rock `s` as the swept test sees a hull: a sphere at rest against the World's anchor that nothing moves or breaks. Off the
-# anchor it moves with it (M6-T08), and like a prop it has moved already this tick.
-func _rock(solid: StaticRows.Solid, s: int) -> Dictionary:
-	var id: int = solid.ids[s]
-	var radius: float = solid.radii[s]
-	var hull: Damageable = _rock_hulls.get(id)
-	if hull == null or _rock_radii.get(id) != radius or hull.faction != solid.factions[s]:
-		if hull != null:
-			hull.free()
-		hull = Damageable.new()
-		var sphere := CapsuleShape3D.new()
-		sphere.radius = radius
-		sphere.height = 2.0 * radius
-		var collision: Array[Dictionary] = [{"name": "rock", "shape": sphere, "transform": Transform3D.IDENTITY}]
-		hull.setup(collision, StaticRows.SOLID_HULL, solid.factions[s])
-		hull.hit_by_anyone = true
-		hull.invulnerable = true
-		hull.ram_mass_kg = StaticRows.SOLID_MASS_KG
-		_rock_hulls[id] = hull
-		_rock_radii[id] = radius
-	var at: Vector3 = solid.positions[s]
-	var rest: Vector3 = world.rest_velocity() if world != null else Vector3.ZERO
-	return {
-		"damageable": hull,
-		"body": null,
-		"id": id,
-		"rigid": false,
-		"basis": Basis.IDENTITY,
-		"to_body": Basis.IDENTITY,
-		"mass": StaticRows.SOLID_MASS_KG,
-		"velocity": rest,
-		"start": at - rest * _delta,
-		"end": at,
-	}
+	return RamMath.head_on(ship, rock, point)
 
 
 # Shape by shape, whether some point of one body comes at least `RamMath.RAM_DEPTH_M` deep inside the other over this tick,
@@ -572,7 +509,7 @@ static func _flat_volumes(volumes: Array[ConvexSweep.Convex]) -> PackedFloat64Ar
 
 # Both sides of a swept hit, each by its own share of the momentum split.
 func _ram_swept(first: Dictionary, second: Dictionary, point: Vector3, kind: String) -> void:
-	_apply_all(ram_pending(first, second, point, kind))
+	_apply_all(RamMath.ram_pending(first, second, point, kind))
 
 
 ## Lands rams found outside the resolver (the low-attention tier's, M4-T22 fix round 1) as the resolver lands its own.
@@ -580,33 +517,12 @@ func land(pending: Array[Array]) -> void:
 	_apply_all(pending)
 
 
-## A ram between two hulls (`id`, `damageable`, `velocity`, `mass` each) at `point`, by the swept rule: each takes the hull
-## share its own velocity change gives when the two move on together. The rams to apply, labelled with `kind`.
+## A ram between two hulls at `point` by the swept rule, as rams to apply labelled with `kind` (`RamMath.ram_pending`).
 static func ram_pending(first: Dictionary, second: Dictionary, point: Vector3, kind: String) -> Array[Array]:
-	var relative: Vector3 = (first["velocity"] as Vector3) - (second["velocity"] as Vector3)
-	var speed: float = relative.length()
-	var normal: Vector3 = relative / speed if speed > 1e-6 else Vector3.ZERO  # first's side faces where second came from
-	var pending: Array[Array] = []
-	for side: Array in [[first, second, normal], [second, first, -normal]]:
-		var hull: Dictionary = side[0]
-		var other: Dictionary = side[1]
-		var damageable: Damageable = hull["damageable"]
-		var dv: float = RamMath.split_dv(speed, hull["mass"], other["mass"])
-		var damage: float = RamMath.damage(dv, damageable.ram_safe_dv_mps, damageable.ram_lethal_dv_mps, damageable.hull.max_hp)
-		if damage > 0.0:
-			var info := HitInfo.new(hull["id"], other["id"], (other["damageable"] as Damageable).faction, damage, point, side[2],
-					speed, HitInfo.CAUSE_RAM)
-			pending.append(_pending(damageable, info, kind, dv))
-	return pending
+	return RamMath.ram_pending(first, second, point, kind)
 
 
 # --- shared ------------------------------------------------------------------------------------------------------
-
-
-# A ram to apply, labelled now: applying one can send a raider back to the pool, and a parked raider has lost its name.
-static func _pending(damageable: Damageable, info: HitInfo, kind: String, dv: float) -> Array:
-	return [damageable, info, "%s -> %s: %s, dv %.1f m/s" % [HitResolver.name_of(info.shooter_id),
-			HitResolver.name_of(info.target_id), kind, dv]]
 
 
 func _apply_all(pending: Array[Array]) -> void:

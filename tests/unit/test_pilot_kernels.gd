@@ -4,12 +4,13 @@ extends GutTest
 ## matched velocities, rocks and mines, lanes grazed at their edge) the native kernels give the filtered velocity and lane
 ## verdict the GDScript `AvoidanceMath` and `FireLane` loops gave, bit for bit (recorded in
 ## `tests/fixtures/parity/pilot_kernels.json` before M4-T42 removed the loops; native self-recordings since M9-T04's `libm`),
-## and `AiContext.refresh`'s lists. The kernels live in the engine-free module (`native/src/kernels.rs`, `pub mod pilot`), so
+## and `AiContext.refresh`'s lists. The kernels live in the engine-free module (`native/src/kernels/pilot.rs`), so
 ## T18 can run them on worker threads. Here the kernels read rows loaded from arrays (`ScsPilotKernels.load`);
 ## `test_pilot_kernels_in_play` reads them from the core.
 
 const PILOT_CLASS: StringName = &"ScsPilotKernels"
 const KERNEL_FILE: String = "res://native/src/kernels.rs"
+const PILOT_FILE: String = "res://native/src/kernels/pilot.rs"
 const SHELL_FILE: String = "res://native/src/pilot_kernels.rs"
 const CASES: int = 600
 const FIXTURE: String = "pilot_kernels"
@@ -151,8 +152,9 @@ static func _static(rng: RandomNumberGenerator, table: Table, faction_of: Dictio
 func test_the_pilot_kernels_live_in_the_engine_free_module() -> void:
 	var kernels: String = FileAccess.get_file_as_string(KERNEL_FILE)
 	assert_true(kernels.contains("pub mod pilot"), "the pilot kernels are a module of kernels.rs, which test_sim_core keeps engine-free")
+	var pilot: String = FileAccess.get_file_as_string(PILOT_FILE)
 	for name: String in ["pub fn avoid(", "pub fn fire_lane(", "pub fn context_lists("]:
-		assert_true(kernels.contains(name), "kernels.rs holds %s" % name)
+		assert_true(pilot.contains(name), "kernels/pilot.rs holds %s" % name)
 	var shell: String = FileAccess.get_file_as_string(SHELL_FILE)
 	assert_true(shell.contains("use crate::kernels::pilot"), "the shell takes its maths from the kernels")
 	for maths: String in ["fn tie_direction", "fn sideways_speed", ".sqrt()", ".cos()"]:

@@ -1,6 +1,6 @@
 # Babylon 5 station assets
 
-This is a navigation index. The original source is retained as assets-station-old.md for comparison.
+This is a navigation index.
 
 ## Pages
 

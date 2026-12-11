@@ -226,3 +226,49 @@ reject_text "${log}" "[console] error:" || smoke_status=1
 reject_text "${log}" "ERROR:" || smoke_status=1
     return "${smoke_status}"
 }
+
+# --area support. An area is a heading comment of tests/quick_suite.txt that is directly followed by a test line; its
+# slug is the heading lowercased, without a trailing "(...)", with runs of other characters turned into "-".
+area_slugs() {
+    awk '
+        /^#/ { h = $0; next }
+        /^[[:space:]]*$/ { next }
+        h != "" {
+            s = tolower(substr(h, 2)); sub(/\(.*$/, "", s); gsub(/[^a-z0-9]+/, "-", s); gsub(/^-+|-+$/, "", s)
+            print s; h = ""
+        }' "$1" | tr -d '\r'
+}
+
+# area_slug_of <name>: the same slug for a name given on the command line.
+area_slug_of() {
+    local s="${1,,}"
+    s="${s%%(*}"
+    s="$(printf '%s' "${s}" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
+    printf '%s\n' "${s}"
+}
+
+# area_paths <list file> <slug>: the test lines under the heading with that slug.
+area_paths() {
+    awk -v want="$2" '
+        /^#/ {
+            s = tolower(substr($0, 2)); sub(/\(.*$/, "", s); gsub(/[^a-z0-9]+/, "-", s); gsub(/^-+|-+$/, "", s)
+            on = (s == want); next
+        }
+        /^[[:space:]]*$/ { next }
+        on { print }' "$1" | tr -d '\r'
+}
+
+# resolve_area <name>: prints the one slug the name equals or prefixes; on none or several, lists the areas and returns 1.
+resolve_area() {
+    local want slugs hits
+    want="$(area_slug_of "$1")"
+    slugs="$(area_slugs tests/quick_suite.txt)"$'\n'"python"
+    hits="$(printf '%s\n' "${slugs}" | grep -x -- "${want}" || printf '%s\n' "${slugs}" | grep -- "^${want}" || true)"
+    if [[ -n "${want}" && "$(printf '%s\n' "${hits}" | grep -c .)" == "1" ]]; then
+        printf '%s\n' "${hits}"
+        return 0
+    fi
+    echo "run_tests.sh: no single area matches '$1'. Areas (a unique prefix is enough):" >&2
+    printf '  %s\n' ${slugs} >&2
+    return 1
+}

@@ -3,14 +3,16 @@
 ## §17.13 The native core (T15)
 
 ```
-native/src/sim_core.rs           ScsSimCore: one store of rows for every simulated entity, filled from the engine at the tick's
+native/src/sim_core.rs           ScsSimCore (its parts in native/src/sim_core/): one store of rows for every simulated entity, filled from the engine at the tick's
                                  sync points and read by every native kernel
 native/src/rows.rs               Rows, Bolts and the row flags: the plain row tables, the only thing the kernels import from the crate
-native/src/kernels.rs            the kernels: every query and step over the rows (contact, sweep, ram, flight), no way to the engine
+native/src/kernels.rs            the kernels' module list; one file each in native/src/kernels/ (contact, sweep, ram, flight, pilot, statics,
+                                 rock_stream): every query and step over the rows, no way to the engine
 native/src/ram_phase.rs          ScsRamPhase: the ram resolver's broad phase on the core's rows (RamBroadPhase, in tests/fixtures/, the reference)
-native/src/body_registry.rs      ScsBodyRegistry: the core without its facade, for the scan's registry path (removed by M4-T42)
+native/src/body_registry.rs (removed by M4-T42)
+                                 ScsBodyRegistry: the core without its facade, for the scan's registry path
 src/perf/sim_core.gd             SimCore: the facade; a node under World at priority -11 (sync_in) with an internal child at
-                                 2 000 000 (sync_out); the `core` console provider
+                                 2 000 000 (sync_out); the `core` console provider is `sim_core_console.gd`
 src/ai/contact_scan.gd, src/combat/hit_broad_phase.gd, src/combat/hit_resolver.gd, src/combat/ram_resolver.gd,
 src/ship/flight_batch.gd         the four classes read the core (their own loads, for a world with no core, went with M4-T42)
 ```
@@ -49,8 +51,8 @@ src/ship/flight_batch.gd         the four classes read the core (their own loads
   (`test_sim_core`, the seeded melee's digest, now in `test_core_state`, the seeded outcome runs in the Cycle log). What differs: a ship
   teleported without a visibility change between -11 and 200 (the console only) is swept at its -11 pose that tick, and the
   flight step reads a launched ship from the physics server on its launch tick (`fallback_reads`), as before.
-- **The kernels hold no way to the engine.** Every query and step over the rows lives in `native/src/kernels.rs`
-  (`contact`, `sweep`, `ram`, `flight`), and the row tables they read in `native/src/rows.rs` (`Rows`, `Bolts`, the row
+- **The kernels hold no way to the engine.** Every query and step over the rows lives in `native/src/kernels/`
+  (`contact.rs`, `sweep.rs`, `ram.rs`, `flight.rs`), and the row tables they read in `native/src/rows.rs` (`Rows`, `Bolts`, the row
   flags: plain columns of value types). The four classes are shells that bind the core and hand the results over; the
   flight step applies what its kernel gives through the physics server, the one engine write outside the sync points.
   `test_sim_core` reads both files line by line and fails on: a forbidden token (`Gd<`, `Variant`, `InstanceId`,

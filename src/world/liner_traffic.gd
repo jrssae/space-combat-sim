@@ -8,29 +8,18 @@ extends RefCounted
 ##
 ## - **The liner** is a `CapitalShip` flown by its helm's orders (`set_course`), looked at twice a second; out of the
 ##   low-attention tier for its visit, as the lane's ships are.
-## - **The shuttles** are its hangar's own (`CapitalHangar.launch`, `recall`): let go ahead of the bay they get a civilian
-##   pilot and become a docking ship of the traffic (`StationTraffic.adopt_docking`); behind the inner doors they are kept
-##   inside the station, hidden by its walls, then sent out as an undocking ship and flown home.
+## - **The shuttles** are its hangar's own, flown by `LinerShuttles`.
 ## - **The schedule** (`LinerSchedule`) runs on the traffic's own clock while the run is on: the next visit is timed from the
 ##   last liner leaving its spot, and no visit starts while a liner is at the station or on its way in.
 ## - A liner that is disabled or destroyed ends its visit where it is; its shuttles out leave through the gate.
 
 const TYPE: StringName = &"ea_asimov"
-const CIVILIAN_AI: Dictionary = {"type": "ai", "profile": "civilian"}
 ## How often a liner's course and its shuttles are looked at, s.
 const DECIDE_S: float = 0.5
 ## A liner within this of its spot turns its bow to where its shuttles fly, m.
 const TURN_IN_M: float = 600.0
 ## It holds once it is this slow against the station, m/s.
 const HOLD_MPS: float = 3.0
-## A shuttle this near its liner's bow is handed to the hangar, m.
-const HAND_OVER_M: float = 400.0
-## A shuttle kept inside the station lies this far behind the docking bay's void, in the hull, m.
-const INSIDE_DEEP_M: float = 400.0
-## A launch the bay has not finished after this long is called off when the liner's stay is over, s.
-const LAUNCH_LIMIT_S: float = 90.0
-## The second shuttle leaves this long after the first, s.
-const STAGGER_S: float = 45.0
 ## A liner whose departure the gate did not take (an arrival had it) is let go this far past the gate, m.
 const PAST_GATE_M: float = 1500.0
 ## One liner at a time comes out of the gate: the next waits until the last is this far from it, m.
@@ -49,27 +38,32 @@ var traffic: StationTraffic = null
 var schedule: LinerSchedule = LinerSchedule.new()
 var visits: Array[LinerVisit] = []
 ## Its speed on the run and the braking its approach counts on, the standoff spots (station frame), how near a spot counts
-## as there, how far ahead of its bow a shuttle is handed over, where it lines up on the gate.
+## as there, where it lines up on the gate.
 var cruise_mps: float = 120.0
 var brake_mps2: float = 0.2
 var spots: Array[Vector3] = StandoffArea.DEFAULT_SPOTS.duplicate()
 var arrive_m: float = 150.0
-var home_ahead_m: float = 500.0
 var line_up_m: float = 6000.0
-## How long a shuttle waits inside the station, and aboard between its trips, s (least, most).
-var inside_s: Vector2 = Vector2(45.0, 90.0)
-var aboard_s: Vector2 = Vector2(40.0, 80.0)
-## Visits the schedule started, liners that came and that left, shuttle trips flown home.
+## Visits the schedule started, liners that came and that left.
 var visits_started: int = 0
 var liners_come: int = 0
 var liners_left: int = 0
-var trips_flown: int = 0
 ## The traffic clock time of the next scheduled visit (-1: not drawn yet).
 var next_at_s: float = -1.0
 ## What a tick of the liners costs: the last one and the mean, microseconds (0 with no liner in play).
 var last_us: int = 0
 var total_us: int = 0
 var ticks: int = 0
+
+var shuttles: LinerShuttles = null
+var inside_s: Vector2:
+	get: return shuttles.inside_s
+	set(value): shuttles.inside_s = value
+var aboard_s: Vector2:
+	get: return shuttles.aboard_s
+	set(value): shuttles.aboard_s = value
+var trips_flown: int:
+	get: return shuttles.trips_flown
 
 var _data: Dictionary = {}
 var _decide_s: float = 0.0
@@ -78,6 +72,9 @@ var _asked: int = 0
 
 func _init(p_traffic: StationTraffic) -> void:
 	traffic = p_traffic
+	var has: bool = traffic != null
+	shuttles = LinerShuttles.new(visits, traffic.adopt_docking if has else Callable(), traffic.send_out if has else Callable(),
+			traffic.forget if has else Callable())
 
 
 ## Reads traffic.json's `liner` block; absent keys keep their defaults.
@@ -86,10 +83,10 @@ func load_data(data: Dictionary) -> void:
 	cruise_mps = maxf(float(data.get("cruise_mps", cruise_mps)), 1.0)
 	brake_mps2 = maxf(float(data.get("brake_mps2", brake_mps2)), 0.01)
 	arrive_m = maxf(float(data.get("arrive_m", arrive_m)), 10.0)
-	home_ahead_m = maxf(float(data.get("home_ahead_m", home_ahead_m)), 100.0)
+	shuttles.home_ahead_m = maxf(float(data.get("home_ahead_m", shuttles.home_ahead_m)), 100.0)
 	line_up_m = maxf(float(data.get("line_up_m", line_up_m)), 1000.0)
-	inside_s = LinerSchedule.span_of(data.get("inside_s"), inside_s)
-	aboard_s = LinerSchedule.span_of(data.get("aboard_s"), aboard_s)
+	shuttles.inside_s = LinerSchedule.span_of(data.get("inside_s"), shuttles.inside_s)
+	shuttles.aboard_s = LinerSchedule.span_of(data.get("aboard_s"), shuttles.aboard_s)
 	# The spots are the oversize hulls' standoff area (M10-T101), shared with the player.
 	var area: StandoffArea = StandoffArea.from_data(data)
 	if area.spots.size() >= LinerSchedule.MAX_AT_ONCE:
@@ -104,10 +101,7 @@ func in_play() -> int:
 
 ## The liner called `liner_name`, or null.
 func visit_named(liner_name: String) -> LinerVisit:
-	for visit: LinerVisit in visits:
-		if visit.name == liner_name:
-			return visit
-	return null
+	return shuttles.visit_named(liner_name)
 
 
 ## Every visit in a line each, or "none".
@@ -157,20 +151,20 @@ func start(stay_s: float = -1.0, near: bool = false, name_index: int = -1) -> St
 ## Puts the player beside and above the last liner started, the docking sphere beyond it: its shuttles leave its bow and
 ## come home in view. "" or why not.
 func view() -> String:
-	var main: Main = traffic.main
+	var services: GameServices = traffic.services
 	if visits.is_empty() or visits[visits.size() - 1].ship == null:
 		return "no liner at the station to look at"
-	if not main.player_alive:
+	if not services.player_alive:
 		return "no player to move"
-	main.world.return_home()  # the station's rail first (M7-T71)
+	services.world.return_home()  # the station's rail first (M7-T71)
 	var visit: LinerVisit = visits[visits.size() - 1]
 	var station: Station = traffic.station()
 	var up: Vector3 = station.global_basis.y
 	var spot: Vector3 = visit.ship.global_position
 	var at: Vector3 = spot - (station.global_transform * traffic.plan.mouth - spot).normalized() * VIEW_BACK_M + up * VIEW_UP_M
-	main.ship.reset_to(Transform3D(Basis.looking_at((spot - up * VIEW_UNDER_M - at).normalized(), up), at))
-	main.ship.linear_velocity = main.world.rest_velocity()
-	main.ship.angular_velocity = Vector3.ZERO
+	services.ship.reset_to(Transform3D(Basis.looking_at((spot - up * VIEW_UNDER_M - at).normalized(), up), at))
+	services.ship.linear_velocity = services.world.rest_velocity()
+	services.ship.angular_velocity = Vector3.ZERO
 	return ""
 
 
@@ -189,10 +183,7 @@ func step(delta: float) -> void:
 		last_us = 0
 		return
 	var t0: int = Time.get_ticks_usec()
-	for visit: LinerVisit in visits:
-		for s: Dictionary in visit.shuttles:
-			if s["leg"] == LinerVisit.INSIDE:
-				_keep_inside(s)
+	shuttles.keep_all_inside(traffic.services, traffic.station(), traffic.plan)
 	_decide_s += delta
 	if _decide_s >= DECIDE_S:
 		for visit: LinerVisit in visits.duplicate():
@@ -205,45 +196,13 @@ func step(delta: float) -> void:
 
 ## A shuttle of ours is through the station's inner doors and they have shut: it waits inside, out of everyone's way.
 func shuttle_inside(entry: Dictionary) -> void:
-	var s: Dictionary = _shuttle_of(entry)
-	if s.is_empty():
-		entry.erase("liner")
-		return
-	var ship: Ship = (s["combatant"] as Combatant).ship
-	s["kept"] = {"layer": ship.collision_layer, "mask": ship.collision_mask}
-	ship.collision_layer = 0
-	ship.collision_mask = 0
-	ship.custom_integrator = true
-	ship.clamped = true
-	ship.inside_station = true
-	entry["kind"] = &"shuttle"
-	entry["state"] = &"inside"
-	s["leg"] = LinerVisit.INSIDE
-	s["wait_s"] = lerpf(inside_s.x, inside_s.y, _unit("inside " + String(s["type"]), hash([s["visit"], s["trip"]])))
-	_keep_inside(s)
+	shuttles.shuttle_inside(entry, traffic.services, traffic.station(), traffic.plan)
 
 
 ## A shuttle of ours is clear of the station's lane: it flies home to its liner instead of leaving. False when it has no
 ## liner to go to (it leaves as any civilian does).
 func take_home(entry: Dictionary) -> bool:
-	var s: Dictionary = _shuttle_of(entry)
-	var visit: LinerVisit = visit_named(str(entry.get("liner", "")))
-	if s.is_empty() or visit == null or not _liner_fit(visit):
-		entry.erase("liner")
-		return false
-	entry["kind"] = &"shuttle"
-	entry["state"] = &"home"
-	s["leg"] = LinerVisit.HOME
-	var c: Combatant = s["combatant"]
-	var route := Route.new()
-	route.name = "TO %s" % visit.name.to_upper()
-	route.pace = Route.PACE_NONE
-	route.lane = true
-	route.cruise_mps = StationTraffic.TRANSIT_CRUISE_MPS
-	route.add_lane(traffic.main.world.to_universe(c.ship.global_position))
-	route.add_lane(traffic.main.world.to_universe(_home_point(visit)), 1.0e9)
-	BehaviourFollowPath.attach(s["brain"] as AiPilot, route)
-	return true
+	return shuttles.take_home(entry, traffic.services.world)
 
 
 # --- the schedule -----------------------------------------------------------------------------------------------
@@ -283,7 +242,7 @@ func _visiting() -> bool:
 
 # Builds the visit's liner at `at` (World) with `velocity` against the station, its hangar driven from here.
 func _place(visit: LinerVisit, at: Transform3D, velocity: Vector3) -> void:
-	var world: WorldFrame = traffic.main.world
+	var world: WorldFrame = traffic.services.world
 	var liner: CapitalShip = CapitalShip.create(TYPE, ShipCatalog.data().faction(TYPE), visit.name, world.rest_velocity() + velocity)
 	if liner == null:
 		_remove(visit)
@@ -301,23 +260,14 @@ func _place(visit: LinerVisit, at: Transform3D, velocity: Vector3) -> void:
 	liners_come += 1
 	if liner.hangar == null:
 		return
-	liner.hangar.auto = false
-	liner.hangar.launched.connect(_on_launched.bind(visit))
-	liner.hangar.recovered.connect(_on_recovered.bind(visit))
-	liner.hangar.gave_up.connect(_on_gave_up.bind(visit))
-	var k: int = 0
-	for type: Variant in aboard:
-		for n: int in int(aboard[type]):
-			visit.shuttles.append({"type": StringName(type), "leg": LinerVisit.ABOARD, "trip": 0, "wait_s": 10.0 + STAGGER_S * float(k),
-					"visit": visit.name, "combatant": null, "brain": null, "entry": {}})
-			k += 1
+	shuttles.board(visit, liner, aboard, traffic.services)
 
 
 func _step_visit(visit: LinerVisit, dt: float) -> void:
 	if visit.phase == LinerVisit.GATE:
 		_ask_gate(visit)
 		return
-	if not _liner_fit(visit):
+	if not liner_fit(visit):
 		_abandon(visit)
 		return
 	visit.ship.tier_exempt = true
@@ -333,7 +283,7 @@ func _step_visit(visit: LinerVisit, dt: float) -> void:
 			_fly_to(visit, _spot(visit), true)
 			visit.held_s += dt
 			for s: Dictionary in visit.shuttles:
-				_step_shuttle(visit, s, dt)
+				shuttles.step(visit, s, dt, traffic.services, traffic.sheltering, traffic.lanes_ready, traffic.lane_taken)
 			var over: bool = visit.held_s >= visit.stay_s
 			if over and visit.shuttles_home() and not traffic.sheltering and _way_out_clear(visit):
 				_leave(visit)
@@ -376,7 +326,7 @@ func _way_out_clear(visit: LinerVisit) -> bool:
 # Flies the liner's helm at `target` (World): at cruise, or with `stop` slowing to rest there. Returns how far it is.
 func _fly_to(visit: LinerVisit, target: Vector3, stop: bool) -> float:
 	var liner: CapitalShip = visit.ship
-	var rest: Vector3 = traffic.main.world.rest_velocity()
+	var rest: Vector3 = traffic.services.world.rest_velocity()
 	var to: Vector3 = target - liner.global_position
 	var dist: float = to.length()
 	var along: Vector3 = to / dist if dist > 1.0 else Vector3.ZERO
@@ -388,7 +338,7 @@ func _fly_to(visit: LinerVisit, target: Vector3, stop: bool) -> float:
 
 
 func _speed(visit: LinerVisit) -> float:
-	return (visit.ship.linear_velocity - traffic.main.world.rest_velocity()).length()
+	return (visit.ship.linear_velocity - traffic.services.world.rest_velocity()).length()
 
 
 # Its stay is over and its shuttles are home: back to the gate, and the next visit is timed from now.
@@ -435,7 +385,7 @@ func _remove(visit: LinerVisit) -> void:
 	visit.phase = LinerVisit.GONE
 	visits.erase(visit)
 	for s: Dictionary in visit.shuttles:
-		_restore(s)
+		LinerShuttles.restore(s)
 		traffic.forget(s["entry"])
 	var liner: CapitalShip = visit.ship
 	visit.ship = null
@@ -447,7 +397,7 @@ func _remove(visit: LinerVisit) -> void:
 			var c: Combatant = out["combatant"]
 			if c != null and is_instance_valid(c.ship):
 				c.targetable.broadcast_range_m = 0.0
-				traffic.main.ships.release(c)
+				traffic.services.ships.release(c)
 	var gate: Jumpgate = _gate()
 	if gate != null:
 		gate.cancel_departure(liner)
@@ -458,12 +408,12 @@ func _remove(visit: LinerVisit) -> void:
 # The liner is disabled or gone: its visit ends, and its shuttles still out leave as any civilian does.
 func _abandon(visit: LinerVisit) -> void:
 	for s: Dictionary in visit.shuttles:
-		if s.get("combatant") == null or not _flies(s):
+		if s.get("combatant") == null or not LinerShuttles.flies(s):
 			continue
 		var entry: Dictionary = s["entry"]
 		entry.erase("liner")
 		if s["leg"] == LinerVisit.INSIDE:
-			_restore(s)
+			LinerShuttles.restore(s)
 			traffic.send_out(entry)
 		elif s["leg"] == LinerVisit.HOME:
 			traffic.send_away(entry)
@@ -474,172 +424,26 @@ func _abandon(visit: LinerVisit) -> void:
 		next_at_s = traffic.elapsed_s + schedule.wait_s(visits_started)
 
 
-func _liner_fit(visit: LinerVisit) -> bool:
+## Whether the visit's liner is still in play and able to fly.
+static func liner_fit(visit: LinerVisit) -> bool:
 	var liner: CapitalShip = visit.ship
 	return liner != null and is_instance_valid(liner) and liner.is_inside_tree() and not liner.is_hulk() \
 			and not liner.damage.is_destroyed
-
-
-# --- the shuttles -----------------------------------------------------------------------------------------------
-
-
-# One shuttle, twice a second: its waits run down, it is launched for its next trip, sent out of the station when the bay
-# is free, and handed to the hangar once it is back at its liner's bow.
-func _step_shuttle(visit: LinerVisit, s: Dictionary, dt: float) -> void:
-	var leg: StringName = s["leg"]
-	if leg == LinerVisit.DONE or leg == LinerVisit.LOST:
-		return
-	var c: Combatant = s.get("combatant")
-	if c != null and not _flies(s):
-		_lose(s)
-		return
-	s["wait_s"] = maxf(float(s["wait_s"]) - dt, 0.0)
-	match leg:
-		LinerVisit.ABOARD:
-			# No trip starts once the stay is over, while Control shelters the civilians or the station takes nobody.
-			if float(s["wait_s"]) <= 0.0 and visit.held_s < visit.stay_s and not traffic.sheltering and traffic.lanes_ready():
-				traffic.main.ensure_free(s["type"], 1)
-				if visit.ship.hangar.launch(s["type"], 1) > 0:
-					s["leg"] = LinerVisit.LAUNCHING
-					s["wait_s"] = LAUNCH_LIMIT_S
-		LinerVisit.LAUNCHING:
-			if not visit.ship.hangar.is_launching():
-				s["leg"] = LinerVisit.ABOARD  # the bay sent nothing (no craft free in the pool): asked again
-				s["wait_s"] = 10.0
-			elif float(s["wait_s"]) <= 0.0 and visit.held_s >= visit.stay_s:
-				# The bay never let it go (a lost bay, a jammed door) and the liner is due out: it stays aboard.
-				visit.ship.hangar.empty()
-				s["leg"] = LinerVisit.ABOARD
-		LinerVisit.INSIDE:
-			if float(s["wait_s"]) <= 0.0 and not traffic.sheltering and not traffic.lane_taken():
-				_restore(s)
-				s["leg"] = LinerVisit.FROM_STATION
-				traffic.send_out(s["entry"])
-		LinerVisit.HOME:
-			if c.ship.global_position.distance_to(_home_point(visit)) < HAND_OVER_M \
-					and visit.ship.hangar.recall(c.ship, s["type"]):
-				c.targetable.broadcast_range_m = 0.0
-				s["leg"] = LinerVisit.BERTHING
-
-
-# The hangar let a craft go ahead of the bay: it gets a civilian pilot and joins the docking bay's queue.
-func _on_launched(craft: Ship, visit: LinerVisit) -> void:
-	if not visit.in_play() or not is_instance_valid(visit.ship):
-		return
-	for out: Dictionary in visit.ship.hangar.craft_out():
-		if out["ship"] != craft:
-			continue
-		for s: Dictionary in visit.shuttles:
-			if s["leg"] == LinerVisit.LAUNCHING and s["type"] == out["type"]:
-				_send_to_station(visit, s, out["combatant"] as Combatant)
-				return
-
-
-func _send_to_station(visit: LinerVisit, s: Dictionary, c: Combatant) -> void:
-	var world: WorldFrame = traffic.main.world
-	var made: Dictionary = BrainFactory.from_behaviour(CIVILIAN_AI, world.to_universe(c.ship.global_position),
-			hash([_seed(), "liner shuttle", visit.name, s["type"], s["trip"]]))
-	if not bool(made.get("ok", false)) or c.driver == null:
-		push_error("LinerTraffic: no pilot for %s: %s" % [c.display_name, made.get("error", "no driver")])
-		_lose(s)
-		return
-	c.driver.brain = made["brain"] as PilotBrain
-	c.ship.tier_exempt = true
-	c.targetable.broadcast_range_m = ShipPool.CIVILIAN_BROADCAST_RANGE_M
-	s["combatant"] = c
-	s["brain"] = made["brain"]
-	s["leg"] = LinerVisit.TO_STATION
-	s["entry"] = traffic.adopt_docking(c, made["brain"] as PilotBrain, {"liner": visit.name})
-
-
-# The hangar took a shuttle back into the bay: one trip flown; it waits aboard for the next, or is finished.
-func _on_recovered(_craft: Ship, type: StringName, visit: LinerVisit) -> void:
-	for s: Dictionary in visit.shuttles:
-		if s["leg"] == LinerVisit.BERTHING and s["type"] == type:
-			traffic.forget(s["entry"])
-			s["combatant"] = null
-			s["brain"] = null
-			s["entry"] = {}
-			s["trip"] = int(s["trip"]) + 1
-			trips_flown += 1
-			s["leg"] = LinerVisit.DONE if int(s["trip"]) >= LinerVisit.TRIPS.size() else LinerVisit.ABOARD
-			s["wait_s"] = lerpf(aboard_s.x, aboard_s.y, _unit("aboard " + String(type), hash([visit.name, s["trip"]])))
-			return
-
-
-# The hangar could not take it in: it is asked again from the bow.
-func _on_gave_up(craft: Ship, visit: LinerVisit) -> void:
-	for s: Dictionary in visit.shuttles:
-		var c: Combatant = s.get("combatant")
-		if s["leg"] == LinerVisit.BERTHING and c != null and c.ship == craft:
-			s["leg"] = LinerVisit.HOME
-
-
-func _lose(s: Dictionary) -> void:
-	traffic.forget(s["entry"])
-	s["leg"] = LinerVisit.LOST
-	s["combatant"] = null
-	s["brain"] = null
-	s["entry"] = {}
-
-
-# Whether the shuttle's ship still flies for us (a destroyed one went back to its pool).
-static func _flies(s: Dictionary) -> bool:
-	var c: Combatant = s.get("combatant")
-	return c != null and is_instance_valid(c.ship) and c.driver != null and c.driver.brain == s["brain"] \
-			and not c.damageable.hull.destroyed
-
-
-# Holds a shuttle that waits inside the station where nothing sees or meets it: in the hull, behind the bay's void.
-func _keep_inside(s: Dictionary) -> void:
-	var station: Station = traffic.station()
-	var c: Combatant = s.get("combatant")
-	if station == null or traffic.plan == null or c == null or not is_instance_valid(c.ship):
-		return
-	var inward: Vector3 = (traffic.plan.airlock - traffic.plan.mouth).normalized()
-	c.ship.global_transform = Transform3D(station.global_basis.orthonormalized(),
-			station.global_transform * (traffic.plan.airlock + inward * INSIDE_DEEP_M))
-	c.ship.linear_velocity = traffic.main.world.anchored_velocity()
-	c.ship.angular_velocity = Vector3.ZERO
-	c.ship.inside_station = true
-
-
-# A shuttle kept inside meets the world again.
-func _restore(s: Dictionary) -> void:
-	var kept: Dictionary = s.get("kept", {})
-	var c: Combatant = s.get("combatant")
-	if kept.is_empty() or c == null or not is_instance_valid(c.ship):
-		return
-	c.ship.collision_layer = int(kept["layer"])
-	c.ship.collision_mask = int(kept["mask"])
-	c.ship.custom_integrator = false
-	c.ship.clamped = false
-	s["kept"] = {}
-
-
-func _shuttle_of(entry: Dictionary) -> Dictionary:
-	var visit: LinerVisit = visit_named(str(entry.get("liner", "")))
-	if visit == null:
-		return {}
-	for s: Dictionary in visit.shuttles:
-		if is_same(s["entry"], entry):
-			return s
-	return {}
 
 
 # --- places -----------------------------------------------------------------------------------------------------
 
 
 func _gate() -> Jumpgate:
-	return traffic.main.gates.gate() if traffic.main != null and traffic.main.gates != null else null
+	return traffic.services.gates.gate() if traffic.services != null and traffic.services.gates != null else null
 
 
 func _seed() -> int:
-	return traffic.main.scenario_seed if traffic.main != null else 0
+	return traffic.services.scenario_seed if traffic.services != null else 0
 
 
 func _unit(what: String, index: int) -> float:
-	return float(hash([_seed(), "liner " + what, index])) / 4294967296.0
+	return LinerShuttles.unit(_seed(), what, index)
 
 
 # The visit's standoff spot, World.
@@ -653,11 +457,6 @@ func _face(visit: LinerVisit) -> Vector3:
 	var inward: Vector3 = ((lane[1]["at"] as Vector3) - (lane[0]["at"] as Vector3)).normalized()
 	var entry: Vector3 = traffic.station().global_transform * ((lane[0]["at"] as Vector3) - inward * StationTraffic.ENTRY_OUT_M)
 	return (entry - _spot(visit)).normalized()
-
-
-# Where a shuttle coming home is handed to the hangar: ahead of the liner's bow, on its axis.
-func _home_point(visit: LinerVisit) -> Vector3:
-	return visit.ship.global_transform * Vector3(0.0, 0.0, -(visit.ship.half_extents().z + home_ahead_m))
 
 
 # The lowest standoff spot no liner in play holds.

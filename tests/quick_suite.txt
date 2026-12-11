@@ -3,6 +3,7 @@
 # Flight
 res://tests/unit/test_project_settings.gd
 res://tests/unit/test_flight_model.gd
+res://tests/unit/test_flight_model_extras.gd
 res://tests/unit/test_flight_assist.gd
 res://tests/unit/test_flight_model_propellant.gd
 res://tests/unit/test_speed_governor.gd
@@ -12,9 +13,13 @@ res://tests/unit/test_hardpoints.gd
 res://tests/integration/test_flight_batch.gd
 # Native core, parity, guards, threads
 res://tests/unit/test_sim_core.gd
+res://tests/unit/test_sim_core_rows.gd
+res://tests/unit/test_sim_core_parity.gd
+res://tests/unit/test_native_completeness.gd
 res://tests/unit/test_native_required.gd
 res://tests/unit/test_flight_step.gd
 res://tests/unit/test_contact_field.gd
+res://tests/unit/test_contact_field_statics.gd
 res://tests/unit/test_hit_broad_phase.gd
 res://tests/unit/test_pilot_kernels.gd
 res://tests/unit/test_brain_parity.gd
@@ -27,6 +32,8 @@ res://tests/unit/test_tier.gd
 res://tests/unit/test_parity_fixture.gd
 # Input and controls
 res://tests/unit/test_input_adapter.gd
+res://tests/unit/test_input_adapter_buttons.gd
+res://tests/unit/test_input_adapter_menus.gd
 res://tests/unit/test_input_map.gd
 res://tests/unit/test_control_profile.gd
 res://tests/unit/test_godot_input_source.gd
@@ -66,6 +73,7 @@ res://tests/unit/test_ship_catalog.gd
 res://tests/unit/test_ship_catalog_data.gd
 res://tests/unit/test_ship_catalog_recorded.gd
 res://tests/unit/test_ship_catalog_doc.gd
+res://tests/unit/test_catalogue_docs.gd
 res://tests/integration/test_ship_scene.gd
 res://tests/integration/test_ship_pool.gd
 res://tests/integration/test_multi_ship.gd
@@ -74,6 +82,7 @@ res://tests/integration/test_debris_pool.gd
 # Targeting and HUD
 res://tests/unit/test_targeting_system.gd
 res://tests/unit/test_hud_layout.gd
+res://tests/unit/test_hud_layout_panels.gd
 res://tests/unit/test_radar_model.gd
 res://tests/integration/test_targeting_controller.gd
 res://tests/unit/test_radial_menu.gd
@@ -88,6 +97,7 @@ res://tests/integration/test_target_preview.gd
 res://tests/integration/test_hud.gd
 # AI and wings
 res://tests/unit/test_ai_pilot_selection.gd
+res://tests/unit/test_ai_pilot_reaction.gd
 res://tests/unit/test_attack_brain_states.gd
 res://tests/unit/test_avoidance_math.gd
 res://tests/unit/test_fire_lane.gd
@@ -149,6 +159,7 @@ res://tests/integration/test_vortex_transits.gd
 res://tests/integration/test_jump_holds.gd
 # Missions, dialog, scenarios
 res://tests/unit/test_scenario_loader.gd
+res://tests/unit/test_scenario_loader_missions.gd
 res://tests/unit/test_scenario_frame.gd
 res://tests/integration/test_scenario_anchor.gd
 res://tests/integration/test_true_scale_start.gd
@@ -162,6 +173,10 @@ res://tests/unit/test_objective_book.gd
 res://tests/unit/test_dialog_queue.gd
 res://tests/unit/test_dialog_ids.gd
 res://tests/integration/test_mission_runner.gd
+res://tests/unit/test_scenario_schema_doc.gd
+res://tests/unit/test_scenario_unknown_keys.gd
+res://tests/unit/test_mission_api_doc.gd
+res://tests/integration/test_every_mission.gd
 # Waves and encounters
 res://tests/unit/test_wave_plan.gd
 res://tests/unit/test_encounter_plan.gd
@@ -175,6 +190,7 @@ res://tests/integration/test_pause_menu.gd
 res://tests/unit/test_free_flight_ships.gd
 res://tests/integration/test_ship_choice.gd
 res://tests/integration/test_main_scene.gd
+res://tests/integration/test_game_services.gd
 # Audio
 res://tests/unit/test_audio_buses.gd
 res://tests/unit/test_engine_voices.gd
@@ -197,3 +213,6 @@ res://tests/integration/test_far_props.gd
 res://tests/unit/test_slow_tests.gd
 res://tests/unit/test_balance_tests.gd
 res://tests/unit/test_quick_suite.gd
+res://tests/unit/test_mission_lint.gd
+res://tests/unit/test_mission_kit.gd
+res://tests/unit/test_split_owners.gd

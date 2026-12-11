@@ -16,21 +16,15 @@ extends Node
 ## of the table and a hit spends the row in the core; a projectile that still has a node (a beam, a missile, the player's
 ## bolts) is spent through its node as before.
 ## Every projectile kind (bolt, beam, missile, mine) is swept alike, with its own hit radius; a beam (M4-T12) lives for one
-## resolve, so its first hull along the segment takes the hit and it is retired whether it hit or not. Rocks (M4-T29, §17.16)
-## are `StaticRows` with no node: they stay in a grid of their own between ticks, rebuilt only when a rock changes, and a bolt
-## that reaches one first is spent there (rocks never break; any bolt of another faction stops on one). The mines' bodies
-## (M7-T64) share that grid, every belt's mines after the rocks: a shot of any side that reaches one first is spent there and
-## sets it off (`MineField.strike`). The bolt is spent,
+## resolve, so its first hull along the segment takes the hit and it is retired whether it hit or not. Rocks and the mines'
+## bodies (§17.16) are swept through `HitRocks`, which keeps their grid between ticks. The bolt is spent,
 ## `Damageable.apply_hit` runs, an `ImpactFlash` is added and `hit_resolved` is emitted for the HUD and sound; a missile's
 ## warhead then blasts there too (M10-T09, `BlastResolver`). Nothing is cached
 ## between ticks, so a `World.rebase()` changes nothing. The target's rotation during one
 ## tick is ignored. A big hull with a surface (the station's frame and drum, M7-T06) is swept by the core against its
 ## volumes: only a bolt that hits one reaches GDScript, with where it entered.
 ##
-## Console: provider `combat` (`projectiles`, `hits`, `mines_struck`, `last_hit`, `pairs_tested`, `pairs_visited`, `hit_path`,
-## `resolve_us`) and commands `damage <amount> [player|target]` and `heal [player|target|all]`. `resolve_us` is wall clock, a
-## profiling readout. It also registers the faction entries (`FactionConsole`), because `Factions` is static and has no node
-## of its own.
+## Console: `HitConsole` (provider `combat`, `damage`, `heal`, `transponder` and the faction entries).
 
 ## A bolt hit a ship; `info.applied` is set by then.
 signal hit_resolved(info: HitInfo)
@@ -38,9 +32,6 @@ signal hit_resolved(info: HitInfo)
 const LATE_PRIORITY: int = 200
 ## A missile's warhead blasts where it strikes (M10-T09, D12.6): this row of `BlastTable`.
 const MISSILE_BLAST: StringName = &"missile"
-const TARGET_CHOICES: Array[StringName] = [&"player", &"target"]
-const HEAL_CHOICES: Array[StringName] = [&"player", &"target", &"all"]
-const TRANSPONDER_ACTIONS: Array[StringName] = [&"reveal", &"hide"]
 
 ## Bolts considered and ship pairs swept on the last tick, total hits, and the last tick's cost in microseconds.
 var projectiles_last_tick: int = 0
@@ -110,22 +101,8 @@ var _provoked_pairs: int = 0
 var _now_s: float = 0.0
 var _source: StringName = &"none"
 var _gather_frame: int = -1
-# The rocks (M4-T29) and the mines' bodies (M7-T64): one grid, kept until a rock or a belt changes or moves, and the earliest
-# hit `_earliest_rock` found. Slots past `_rock_count` are mines: `_mine_belts` and `_mine_slots` name each one.
-var _rocks: HitBroadPhase = HitBroadPhase.new()
-var _solid: StaticRows.Solid = null
-var _solid_moves: int = -1
-var _rock_count: int = 0
-var _static_positions := PackedVector3Array()
-var _static_radii := PackedFloat64Array()
-var _mine_belts: Array[MineField] = []
-var _mine_slots := PackedInt32Array()
-var _kept_belts: Array[MineField] = []
-var _kept_origins := PackedVector3Array()
-var _belts_version: int = -1
-var _rock_t: float = INF
-var _rock_a := Vector3.ZERO
-var _rock_b := Vector3.ZERO
+# The rocks and the mines' bodies: their grid and the earliest hit among them.
+var _statics := HitRocks.new()
 # The earliest hit `_earliest_hit` found: the hull, the time along the tick and the segment in the hull's frame.
 var _best: int = -1
 var _best_t: float = INF
@@ -144,35 +121,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	DebugConsole.registry.register_provider(&"combat", ConsoleVars.new({
-		&"projectiles": {"get": func() -> int: return projectiles_last_tick, "doc": "Bolts in flight at the last tick's resolve"},
-		&"hits": {"get": func() -> int: return hits_total, "doc": "Hits resolved this session"},
-		&"mines_struck": {"get": func() -> int: return mines_struck, "doc": "Mines a shot set off this session (M7-T64)"},
-		&"last_hit": {"get": func() -> String: return last_hit, "doc": "The last hit: shooter -> target, damage"},
-		&"pairs_tested": {"get": func() -> int: return pairs_tested, "doc": "Bolt and ship pairs swept on the last tick (past the distance cull)"},
-		&"pairs_visited": {"get": func() -> int: return pairs_visited,
-				"doc": "Bolt and ship pairs the broad phase put to the distance cull on the last tick (the work)"},
-		&"hit_path": {"get": func() -> String: return String(broad_phase.path()),
-				"doc": "Which code finds the pairs worth sweeping: native, or none without the library"},
-		&"source": {"get": func() -> String: return String(_source),
-				"doc": "Where the last tick's hulls and bolts came from: core (the native core's rows, M4-T15), or none with no core in the tree"},
-		&"gather_us": {"get": func() -> int: return gather_us, "unit": "us",
-				"doc": "Cost of the last tick's gather of hulls and bolts (profiling only, wall clock)"},
-		&"resolve_us": {"get": func() -> int: return resolve_us, "unit": "us",
-				"doc": "Cost of the last tick's resolve (profiling only, wall clock)"},
-	}), self)
-	DebugConsole.registry.register_command(ConsoleCommand.new(&"damage",
-			"Hit the player or the selected target with no shooter (god mode applies to the player)",
-			[ConsoleArg.float_required(&"amount", 0.0), ConsoleArg.enum_optional(&"who", TARGET_CHOICES, &"player")]),
-			_cmd_damage, self)
-	DebugConsole.registry.register_command(ConsoleCommand.new(&"heal", "Restore the player's, the target's or every hull",
-			[ConsoleArg.enum_optional(&"who", HEAL_CHOICES, &"player")]), _cmd_heal, self)
-	DebugConsole.registry.register_provider(&"factions", FactionConsole.provider(), self)
-	DebugConsole.registry.register_command(FactionConsole.command(), FactionConsole.run, self)
-	DebugConsole.registry.register_command(ConsoleCommand.new(&"transponder",
-			"Reveal or hide (M10-T02) the transponder of a ship whose faction broadcasts another's: the selected target, the player or all",
-			[ConsoleArg.enum_required(&"action", TRANSPONDER_ACTIONS), ConsoleArg.enum_optional(&"who", HEAL_CHOICES, &"target")]),
-			_cmd_transponder, self)
+	HitConsole.register(self)
 
 
 func _exit_tree() -> void:
@@ -201,7 +150,7 @@ func resolve(delta: float) -> void:
 	var keys: PackedInt64Array = broad_phase.pairs_core(sim.core, delta)
 	pairs_visited = broad_phase.visited
 	var rock_keys: PackedInt64Array = _rock_pairs(sim)
-	var rock_count: int = _static_positions.size()
+	var rock_count: int = _statics.size()
 	var world: WorldFrame = sim.world
 	_rock_drift = world.rest_velocity() * delta if world != null and is_instance_valid(world) else Vector3.ZERO
 	_candidates(sim, keys, rock_keys, rock_count)
@@ -219,8 +168,15 @@ func resolve(delta: float) -> void:
 		var rock_first: int = _rock_first[c]
 		var rock_next: int = _rock_next[c]
 		var hull_hit: bool = next > first and _earliest_hit(c, first, next)
-		var rock: int = _earliest_rock(c, _rock_keys, rock_first, rock_next, rock_count) if rock_next > rock_first else -1
-		if rock >= 0 and (not hull_hit or _rock_t < _best_t):
+		var rock: int = -1
+		if rock_next > rock_first:
+			var end: Vector3 = _bolt_ends[c]
+			# Off the World's anchor a rock moves with it: the bolt's path is taken as seen from the rocks.
+			if _rock_drift != Vector3.ZERO:
+				end -= _rock_drift
+			rock = _statics.earliest(_bolt_starts[c], end, _bolt_factions[c], _bolt_radii[c], _bolt_index[c] * rock_count,
+					_rock_keys, rock_first, rock_next, friendly_fire)
+		if rock >= 0 and (not hull_hit or _statics.rock_t < _best_t):
 			_land_on_rock(c, rock, delta)
 		elif hull_hit:
 			_land(c, delta)
@@ -367,107 +323,30 @@ func _to_body_of(j: int) -> Basis:
 	return found
 
 
-# This tick's projectile and rock (or mine) pairs that pass the sphere test, as `bolt * statics + static`, ascending; the
-# grid is built again only when a rock or a belt changed or moved.
+# This tick's projectile and rock (or mine) pairs that pass the sphere test, as `bolt * statics + static`, ascending.
 func _rock_pairs(sim: SimCore) -> PackedInt64Array:
-	var solid: StaticRows.Solid = StaticRows.solid()
-	if solid != _solid or solid.moves != _solid_moves or _belts_changed():
-		_solid = solid
-		_solid_moves = solid.moves  # shifted in place (M6-T06): the grid takes the new places
-		_keep_statics()
-	static_pairs_visited = 0
-	if _static_positions.is_empty():
-		return PackedInt64Array()
-	var keys: PackedInt64Array = _rocks.kept_pairs_core(sim.core)
-	static_pairs_visited = _rocks.visited
+	var keys: PackedInt64Array = _statics.pairs(sim.core)
+	static_pairs_visited = _statics.visited
 	return keys
 
 
-# Whether a belt came, went or moved since the grid was kept.
-func _belts_changed() -> bool:
-	if MineField.fields_version != _belts_version:
-		return true
-	for k: int in _kept_belts.size():
-		var belt: MineField = _kept_belts[k]
-		if not is_instance_valid(belt) or belt.global_position != _kept_origins[k]:
-			return true
-	return false
-
-
-# The rocks, then every belt's mines (in play or not; a spent one is passed over when a bolt reaches it), into the grid.
-func _keep_statics() -> void:
-	_rock_count = _solid.ids.size()
-	_static_positions = _solid.positions.duplicate()
-	_static_radii = _solid.radii.duplicate()
-	_mine_belts.clear()
-	_mine_slots.clear()
-	_kept_belts.clear()
-	_kept_origins.clear()
-	for belt: MineField in MineField.fields:
-		if not is_instance_valid(belt) or not belt.placed or not belt.is_inside_tree():
-			continue  # the battle's field holds moving mines: shots reach the placed ones only
-		var origin: Vector3 = belt.global_position
-		_kept_belts.append(belt)
-		_kept_origins.append(origin)
-		var offsets: PackedVector3Array = belt.offsets()
-		for i: int in offsets.size():
-			_static_positions.append(origin + offsets[i])
-			_static_radii.append(MineField.BODY_RADIUS_M)
-			_mine_belts.append(belt)
-			_mine_slots.append(i)
-	_belts_version = MineField.fields_version
-	_rocks.keep(_static_positions, _static_radii)
-
-
-# The earliest rock or mine bolt `i` reaches among its pairs `keys[first..next)` (its slot in the grid, with `_rock_*` set),
-# or -1. A rock lets its own side's bolts through; a mine stops any shot (M7-T64).
-func _earliest_rock(c: int, keys: PackedInt64Array, first: int, next: int, rock_count: int) -> int:
-	var best: int = -1
-	_rock_t = INF
-	var start: Vector3 = _bolt_starts[c]
-	var p1: Vector3 = _bolt_ends[c]
-	# Off the World's anchor a rock moves with it (M6-T08): the bolt's path is taken as seen from the rocks.
-	if _rock_drift != Vector3.ZERO:
-		p1 -= _rock_drift
-	var bolt_faction: StringName = _bolt_factions[c]
-	var hit_radius: float = _bolt_radii[c]
-	var base: int = _bolt_index[c] * rock_count
-	for k: int in range(first, next):
-		var s: int = keys[k] - base
-		if s < _rock_count:
-			if not friendly_fire and bolt_faction == _solid.factions[s]:
-				continue  # a rock's own faction passes it, as a buoy's does
-		else:
-			var belt: MineField = _mine_belts[s - _rock_count]
-			if not is_instance_valid(belt) or not belt.can_strike(_mine_slots[s - _rock_count]):
-				continue  # spent, or already hit this tick
-		var centre: Vector3 = _static_positions[s]
-		var a: Vector3 = start - centre
-		var b: Vector3 = p1 - centre
-		var t: float = SweepMath.segment_sphere(a, b, Vector3.ZERO, _static_radii[s] + hit_radius)
-		if t >= 0.0 and t < _rock_t:
-			_rock_t = t
-			_rock_a = a
-			_rock_b = b
-			best = s
-	return best
-
-
 # A bolt stopped by rock or mine `s`: spent, sparks, and `hit_resolved` with the row's id as the target. A rock never breaks;
-# a mine goes off at the mines' next step (M7-T64).
+# a mine goes off at the mines' next step.
 func _land_on_rock(i: int, s: int, delta: float) -> void:
-	var centre: Vector3 = _static_positions[s]
-	var local_point: Vector3 = _rock_a + _rock_t * (_rock_b - _rock_a)
-	var relative: Vector3 = _rock_b - _rock_a
-	var mine: bool = s >= _rock_count
-	var row_id: int = _mine_belts[s - _rock_count].row_id(_mine_slots[s - _rock_count]) if mine else _solid.ids[s]
+	var centre: Vector3 = _statics.centre(s)
+	var rock_a: Vector3 = _statics.rock_a
+	var rock_b: Vector3 = _statics.rock_b
+	var local_point: Vector3 = rock_a + _statics.rock_t * (rock_b - rock_a)
+	var relative: Vector3 = rock_b - rock_a
+	var mine: bool = _statics.is_mine(s)
+	var row_id: int = _statics.row_id(s)
 	var info := HitInfo.new(row_id, _bolt_shooters[i], _bolt_factions[i], _bolt_damage[i], centre + local_point,
 			-relative.normalized() if relative.length_squared() > 1e-12 else Vector3.ZERO,
 			relative.length() / maxf(delta, 1e-6))
 	_cut_lance(i, info.point)
 	_spend(i)
 	if mine:
-		_mine_belts[s - _rock_count].strike(_mine_slots[s - _rock_count])
+		_statics.strike(s)
 		mines_struck += 1
 	hits_total += 1
 	_last_hit = info
@@ -608,6 +487,12 @@ func _apply(damageable: Damageable, info: HitInfo) -> void:
 	_last_hit_rock = false
 
 
+## Lands a hit the console made (no shooter) as a bolt's would be heard: counted, applied and announced.
+func apply_console_hit(damageable: Damageable, info: HitInfo) -> void:
+	_apply(damageable, info)
+	hit_resolved.emit(info)
+
+
 func _describe_last_hit() -> String:
 	if _last_hit == null:
 		return "none"
@@ -627,84 +512,3 @@ static func name_of(body_id: int) -> String:
 		if child is Targetable and not (child as Targetable).display_name.is_empty():
 			return (child as Targetable).display_name
 	return String(body.name)
-
-
-# --- console -----------------------------------------------------------------------------------------------------
-
-
-# The player's hull (the one that respects god mode).
-func _player_damageable() -> Damageable:
-	for node: Node in get_tree().get_nodes_in_group(Damageable.GROUP):
-		var damageable := node as Damageable
-		if damageable != null and damageable.respects_god_mode:
-			return damageable
-	return null
-
-
-# The hull of the ship the player has selected, or null.
-func _target_damageable() -> Damageable:
-	var player: Damageable = _player_damageable()
-	var ship := player.body() as Ship if player != null else null
-	if ship == null or not ship.targeting.system.has_selection():
-		return null
-	var selected_id: int = ship.targeting.selected_id()
-	if not is_instance_id_valid(selected_id):
-		return null
-	var targetable := instance_from_id(selected_id) as Targetable
-	return Damageable.of(targetable.get_parent()) if targetable != null else null
-
-
-func _cmd_damage(args: Dictionary) -> ConsoleResult:
-	var who: StringName = StringName(args[&"who"])
-	var damageable: Damageable = _player_damageable() if who == &"player" else _target_damageable()
-	if damageable == null:
-		return ConsoleResult.failure("no %s hull to damage" % who)
-	var body: Node3D = damageable.body()
-	var info := HitInfo.new(body.get_instance_id(), 0, &"", float(args[&"amount"]), body.global_position, Vector3.ZERO, 0.0,
-			HitInfo.CAUSE_CONSOLE)
-	_apply(damageable, info)
-	hit_resolved.emit(info)
-	return ConsoleResult.line("%s: %.1f applied of %.1f, hull %.1f / %.1f%s" % [who, info.applied, info.damage,
-			damageable.hull.hp, damageable.hull.max_hp, " (destroyed)" if damageable.hull.destroyed else ""])
-
-
-func _cmd_transponder(args: Dictionary) -> ConsoleResult:
-	var who: StringName = StringName(args[&"who"])
-	var ships: Array[Targetable] = []
-	match who:
-		&"all":
-			for node: Node in get_tree().get_nodes_in_group(Targetable.GROUP):
-				if node is Targetable:
-					ships.append(node as Targetable)
-		&"player":
-			var hull: Damageable = _player_damageable()
-			if hull != null:
-				ships.append(Targetable.of(hull.body()))
-		_:
-			var damageable: Damageable = _target_damageable()
-			if damageable != null:
-				ships.append(Targetable.of(damageable.body()))
-	return TransponderConsole.apply(StringName(args[&"action"]), ships)
-
-
-func _cmd_heal(args: Dictionary) -> ConsoleResult:
-	var who: StringName = StringName(args[&"who"])
-	var healed: Array[Damageable] = []
-	match who:
-		&"all":
-			for node: Node in get_tree().get_nodes_in_group(Damageable.GROUP):
-				if node is Damageable:
-					healed.append(node as Damageable)
-		&"target":
-			var target: Damageable = _target_damageable()
-			if target != null:
-				healed.append(target)
-		_:
-			var player: Damageable = _player_damageable()
-			if player != null:
-				healed.append(player)
-	if healed.is_empty():
-		return ConsoleResult.failure("no %s hull to heal" % who)
-	for damageable: Damageable in healed:
-		damageable.restore()
-	return ConsoleResult.line("restored %d hull(s)" % healed.size())

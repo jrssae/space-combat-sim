@@ -1,4 +1,4 @@
-"""``raider_strike_carrier``: the raiders' strike carrier, 112 m, the first capital hull (M12-T19, Q25 to Q30; docs/assets-capital.md
+"""``raider_strike_carrier``: the raiders' strike carrier, 112 m, the first capital hull (M10-T19, Q25 to Q30; docs/assets-capital.md
 and docs/design-references.md, "Raider strike carrier").
 
 Composition only: the pieces of ``parts/raider_carrier.py`` in the ``raider_capital`` surface, through the shared hull

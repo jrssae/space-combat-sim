@@ -1,0 +1,252 @@
+//! The station grid's interceptor batteries in the core's turret step: the big hulls they guard, the pulses they fire at
+//! incoming missiles and bolts, the pulses that meet their targets, and the latch a landed hit sets.
+use godot::prelude::*;
+
+use crate::grid_kernels::{self as gk, KIND_INTERCEPT, KIND_MISSILE, MOUNT_INTERCEPTOR, MOUNT_TURRET};
+use crate::intercept_kernels as ik;
+use crate::sim_core::ScsSimCore;
+use crate::turret_kernels::{self as tk, Mounts};
+
+use super::Interceptions;
+
+impl ScsSimCore {
+    // The rows of every big hull (the station's frame and drum): what blocks a grid gun and what an interceptor guards.
+    pub(super) fn grid_surface_rows(&mut self, out: &mut Vec<usize>) {
+        let bodies = self.sorted_surface_bodies();
+        out.clear();
+        for &b in &bodies {
+            if let Ok(r) = usize::try_from(self.row_for_kernel(b))
+                && self.rows.surface(r).is_some()
+            {
+                out.push(r);
+            }
+        }
+        self.turrets.surface_bodies = bodies;
+    }
+
+    // The big hulls' body ids in order, in the turrets' reused buffer (the caller hands it back): no allocation a tick.
+    pub(super) fn sorted_surface_bodies(&mut self) -> Vec<i64> {
+        let mut bodies = std::mem::take(&mut self.turrets.surface_bodies);
+        bodies.clear();
+        bodies.extend(self.surfaces.keys().copied());
+        bodies.sort_unstable();
+        bodies
+    }
+
+    // The interceptor batteries' tick (D75, on the battery model the capitals share). First the pulses in flight meet what
+    // their last move touched. Then each battery looks at the hostile missiles and pulse bolts within its reach whose path meets
+    // the hull (any such shot sets the grid weapons free against its side: it was fired at the station), and when its next
+    // barrel is ready fires a pulse at one it can reach (`intercept_kernels::fire_battery`): a missile first, then the one that
+    // hits soonest, inside its arc, not behind the hull and not already covered by enough pulses for its toughness.
+    pub(super) fn step_interceptors(
+        &mut self,
+        m: &mut Mounts,
+        surface_rows: &[usize],
+        now_s: f64,
+        delta: f64,
+        tick: i64,
+    ) -> Interceptions {
+        let mut out = Interceptions::default();
+        if !m.kind.contains(&MOUNT_INTERCEPTOR) || self.bolts.ids.is_empty() {
+            return out;
+        }
+        self.meet_pulses(&mut out);
+        if surface_rows.is_empty() {
+            return out;
+        }
+        self.turrets.book.refresh(&self.bolts, now_s);
+        let mut incoming = std::mem::take(&mut self.turrets.incoming);
+        let mut taken = std::mem::take(&mut self.turrets.taken);
+        taken.clear();
+        taken.resize(self.bolts.ids.len(), 0);
+        let mut hull_times = std::mem::take(&mut self.turrets.hull_times);
+        hull_times.clear();
+        hull_times.resize(self.bolts.ids.len(), ik::NOT_SWEPT);
+        let relations = std::mem::take(&mut self.turrets.relations);
+        let mut book = std::mem::take(&mut self.turrets.book);
+        let stride = self.turrets.stride;
+        // New pulses join the rows after the loop: adding a row moves the rows the loop indexes.
+        let mut fired: Vec<(usize, ik::Fired)> = Vec::new();
+        for s in 0..m.taken.len() {
+            if !m.taken[s] || !m.live[s] || m.out[s] || m.kind[s] != MOUNT_INTERCEPTOR {
+                continue;
+            }
+            if self.turrets.latch.is_off(m.faction_ix[s]) {
+                continue;
+            }
+            let Some(own) = gk::firing_row(&self.rows, self.row_for_kernel(m.body[s])) else {
+                continue;
+            };
+            let f = tk::frame(&self.rows.bases[own], self.rows.positions[own], m.local[s], m.up[s], m.forward[s]);
+            let g = m.faction_ix[s];
+            gk::incoming(
+                &self.rows,
+                surface_rows,
+                &self.bolts,
+                g,
+                &relations,
+                stride,
+                f.pivot,
+                m.gun[s].range_m,
+                now_s,
+                &mut hull_times,
+                &mut incoming,
+            );
+            for c in &incoming {
+                self.turrets.latch.set(g, self.bolts.faction_ix[c.bolt as usize]);
+            }
+            let Some(mut battery) = self.turrets.batteries.get(s).copied().flatten() else {
+                continue;
+            };
+            if now_s + 1e-6 < m.ready_at[s] || !battery.barrel_ready(now_s) {
+                continue;
+            }
+            let gun = m.gun[s];
+            let rows = &self.rows;
+            let mut at = ik::BatteryAt {
+                velocity: gk::mount_velocity(rows, own, f.pivot),
+                frame: f,
+                min_elevation: m.min_elevation[s],
+                azimuth: m.azimuth[s],
+                elevation: m.elevation[s],
+                battery: &mut battery,
+                gun: &gun,
+                lane: m.id[s].wrapping_mul(1 << 20).wrapping_add(m.shots[s]),
+            };
+            let shot = ik::fire_battery(
+                &mut at,
+                &self.bolts,
+                &incoming,
+                &mut book.cover,
+                &mut taken,
+                |_| 0,
+                |from, to| !gk::line_blocked(rows, surface_rows, from, to),
+                now_s,
+                delta,
+                tick,
+            );
+            let Some(shot) = shot else {
+                continue;
+            };
+            self.turrets.batteries[s] = Some(battery);
+            m.ready_at[s] = now_s + gun.interval_s;
+            m.shots[s] += 1;
+            m.azimuth[s] = shot.azimuth;
+            m.elevation[s] = shot.elevation;
+            fired.push((s, shot));
+        }
+        for (s, shot) in fired {
+            let gun = m.gun[s];
+            let id = self.add_owned_bolt(
+                shot.muzzle,
+                shot.velocity,
+                m.faction_ix[s],
+                m.body[s],
+                KIND_INTERCEPT,
+                gun.hit_radius,
+                0.0,
+                gun.color,
+                gun.look,
+                now_s + gun.lifetime_s,
+            );
+            book.pulses.insert(id, ik::Pulse { battery: s as i64, target: shot.target, meet_at: shot.meet_at });
+            self.turrets.grid_pulses += 1;
+            out.shot_slots.push(s as i32);
+            out.shot_starts.push(shot.muzzle);
+            out.shot_ids.push(id);
+            out.shot_barrels.push(shot.barrel as i32);
+        }
+        self.turrets.relations = relations;
+        self.turrets.book = book;
+        self.turrets.incoming = incoming;
+        self.turrets.taken = taken;
+        self.turrets.hull_times = hull_times;
+        out
+    }
+
+    // The grid's pulses that met a shot along the bolts' last move: the pulse spent, the shot one hit fewer (spent at
+    // none left), reported with the battery that fired the pulse, where they met, the shot's colour (its flash and spark)
+    // and whether it went down. Only the grid's own pulses: a capital's meet in its own step (`capital_gun_rows`).
+    fn meet_pulses(&mut self, out: &mut Interceptions) {
+        let mut hits = std::mem::take(&mut self.turrets.pulse_hits);
+        let mut scratch = std::mem::take(&mut self.turrets.pulse_scratch);
+        {
+            let (b, t) = (&self.bolts, &self.turrets);
+            ik::pulse_hits_by(
+                b,
+                |p| t.book.owns(b.ids[p]),
+                |p, q| tk::relation(&t.relations, t.stride, b.faction_ix[p], b.faction_ix[q]) == tk::REL_HOSTILE,
+                &mut scratch,
+                &mut hits,
+            );
+        }
+        for h in &hits {
+            let (p, q) = (h.pulse as usize, h.target as usize);
+            let b = &self.bolts;
+            let at = ik::meeting_point(b, h);
+            let slot = self.turrets.book.pulses.get(&b.ids[p]).map_or(-1, |info| info.battery as i32);
+            if h.downed {
+                self.turrets.grid_intercepts += 1;
+                self.turrets.grid_missile_intercepts += i64::from(b.kinds[q] == KIND_MISSILE);
+            }
+            let c = b.colors[q];
+            out.kill_slots.push(slot);
+            out.kill_ids.push(b.ids[q]);
+            out.kill_points.push(at);
+            out.kill_colors.push(Color::from_rgba(c[0], c[1], c[2], c[3]));
+            out.kill_downed.push(u8::from(h.downed));
+        }
+        ik::apply_hits(&mut self.bolts, &hits);
+        self.turrets.pulse_hits = hits;
+        self.turrets.pulse_scratch = scratch;
+    }
+
+    // A landed hit sets the grid weapons free against the shooter's side when the victim is the station or a friendly
+    // within a grid gun's range of its mount (D75).
+    pub(super) fn latch_on_hit(&mut self, victim: i64, shooter: i64) {
+        let t = &self.turrets;
+        if !t.mounts.kind.iter().zip(&t.mounts.taken).any(|(&k, &u)| u && k != MOUNT_TURRET) {
+            return;
+        }
+        let (Ok(v), Ok(a)) = (
+            usize::try_from(self.row_for_kernel(victim)),
+            usize::try_from(self.row_for_kernel(shooter)),
+        ) else {
+            return;
+        };
+        let enemy = self.rows.faction_ix[a];
+        let mut set: Vec<u32> = Vec::new();
+        for s in 0..t.mounts.taken.len() {
+            if !t.mounts.taken[s] || t.mounts.kind[s] == MOUNT_TURRET {
+                continue;
+            }
+            let g = t.mounts.faction_ix[s];
+            if set.contains(&g) || t.latch.is_free(g, enemy) {
+                continue;
+            }
+            let near = |p: Vector3| self.near_grid_gun(g, p);
+            if gk::hit_frees(&self.rows, v, enemy, g, &t.relations, t.stride, near) {
+                set.push(g);
+            }
+        }
+        for g in set {
+            self.turrets.latch.set(g, enemy);
+        }
+    }
+
+    // Whether World point `p` lies within any of grid people `g`'s guns' ranges of its mount.
+    fn near_grid_gun(&self, g: u32, p: Vector3) -> bool {
+        let m = &self.turrets.mounts;
+        (0..m.taken.len()).any(|s| {
+            if !m.taken[s] || m.kind[s] == MOUNT_TURRET || m.faction_ix[s] != g {
+                return false;
+            }
+            let Some(own) = gk::firing_row(&self.rows, self.row_for_kernel(m.body[s])) else {
+                return false;
+            };
+            let pivot = crate::v3::add(crate::v3::xform(&self.rows.bases[own], m.local[s]), self.rows.positions[own]);
+            let range = m.gun[s].range_m;
+            f64::from(crate::v3::dist_sq(pivot, p)) <= range * range
+        })
+    }
+}

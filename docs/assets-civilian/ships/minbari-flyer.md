@@ -30,7 +30,7 @@ The blades and spindles are diamond-shaped in section, wide at the middle and th
   low-gloss pale grey-blue body (#A4C4F2); a dark blue line running lengthwise, meandering a little, only on the fuselage, the two
   pods (the inner hulls since T97, the line following each as it sweeps in) and across the crossbar; thick, uneven curved bands
   branching from it (and, without a line, on the outer hulls, waist pods, webs and inner fins) towards the lobe's edges, tapering and fading, each a violet purple core (#7A3CB6) inside a blue outline about 2.2 m
-  wide at the root that fades into the body (`assets/minbari_flyer_pattern.py`); the blades and spindles darker blue under the
+  wide at the root that fades into the body (`tools/procgen/assets/minbari_flyer_pattern.py`); the blades and spindles darker blue under the
   same bands, their outboard faces bright blue with purple bands; a soft mottled blue glow under the crossbar from 16 overlapping
   pools of light. Sheet: `minbari_flyer_p1_round3_sheet.png`.
 
@@ -111,7 +111,7 @@ the collision boxes and the masses come from the whole table; the hull's 72.9 t 
 middle across its longest side, and the filled section is compared inside the shell's own box): 42 of 43 at 0.96 or more
 (T58's build: 11 of 43).
 
-**Section planes** (`SECTION_PLANES` in `assets/minbari_flyer.py`, 77 cuts at 4 cm a pixel, 2 cm on the thin parts; a Python test
+**Section planes** (`SECTION_PLANES` in `tools/procgen/assets/minbari_flyer.py`, 77 cuts at 4 cm a pixel, 2 cm on the thin parts; a Python test
 runs them and the silhouettes): fuselage 13 (lowest 0.983), inner hulls 10 (0.953), the tail fork 1 (0.989), outer hulls 9
 (0.939), web 2 (0.927), blades 8 (0.948), thruster pods 7 (0.959), waist pods 5 (0.972), inner fins 4 (0.961), crossbar 5
 (0.975), spindles 7 (0.952), rods and bulbs 6 (0.971). All 77 pass; T58's build passed 13 of the same 77.
