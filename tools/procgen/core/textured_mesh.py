@@ -205,6 +205,16 @@ def import_sidecar(kind: str, high_quality: bool = False) -> str:
     )
 
 
+# Godot's post-import script that makes a hull's levels of detail by shape alone (``tools/import/seamless_lods.gd``).
+SEAMLESS_LODS_SCRIPT = "res://tools/import/seamless_lods.gd"
+
+
+def seamless_lods_sidecar() -> str:
+    """Godot's ``.import`` for a hull glb cut into many small atlas charts: Godot 4.8's simplifier will not move a vertex on a
+    texture seam, so its levels of detail stop early unless they are made by shape alone."""
+    return f"[remap]\n\nimporter=\"scene\"\n\n[params]\n\nimport_script/path=\"{SEAMLESS_LODS_SCRIPT}\"\n"
+
+
 def manifest_section(asset_id: str, parts: Sequence[TexturedPart], packed: PackedParts, primitives: Sequence[GlbPrimitive],
                      maps: dict[str, np.ndarray], atlas: Atlas) -> dict[str, Any]:
     mesh = packed.mesh
@@ -369,4 +379,4 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
 
 
 __all__ = ["DEFAULT_ATLAS_PX", "DEFAULT_TEXEL_M", "ChunkCut", "PackedParts", "SectionCut", "TexturedPart", "atlas_of", "band_edges", "import_sidecar", "interior_mesh_name",
-           "pack_parts", "write_textured_mesh"]
+           "pack_parts", "seamless_lods_sidecar", "write_textured_mesh"]
