@@ -201,7 +201,7 @@ func return_from_tier(combatant: Combatant, state: Dictionary) -> void:
 			float(state["pod_yaw"]))
 
 
-## The pool of `tree` (M12-T19: a carrier hands its docked fighters back when it leaves), or null.
+## The pool of `tree` (M10-T19: a carrier hands its docked fighters back when it leaves), or null.
 static func for_tree(tree: SceneTree) -> ShipPool:
 	return tree.get_first_node_in_group(GROUP) as ShipPool if tree != null else null
 
@@ -298,7 +298,7 @@ func _park(combatant: Combatant) -> void:
 	ship.process_mode = Node.PROCESS_MODE_DISABLED
 	ShiftableRegistry.set_out(ship, WorldFrame.PARKED_META, true)  # rebases leave it: `acquire` places it (M6-T06, M6-T21)
 	if ship.has_meta(CarrierDock.DOCKED_META):
-		ship.remove_meta(CarrierDock.DOCKED_META)  # no longer a carrier's docked fighter (M12-T19)
+		ship.remove_meta(CarrierDock.DOCKED_META)  # no longer a carrier's docked fighter (M10-T19)
 	if ship.has_meta(CarrierJumps.RIDING_META):
 		ship.remove_meta(CarrierJumps.RIDING_META)
 	ship.tier_exempt = false

@@ -84,7 +84,7 @@ const CAPITAL_INTERCEPT_FILE: String = "res://native/src/capital_intercepts.rs"
 const CAPITAL_INTERCEPT_USE_ALLOWED: Array[String] = ["use std::collections::", "use godot::builtin::Vector3;",
 		"use crate::capital_gun_kernels::", "use crate::intercept_kernels::", "use crate::rows::", "use crate::sweep_cells::",
 		"use crate::turret_kernels", "use crate::v3::"]
-## The docking kernel (M12-T19): held to the kernels' rules; its shell (`dock_rows.rs`) is what GDScript reaches.
+## The docking kernel (M10-T19): held to the kernels' rules; its shell (`dock_rows.rs`) is what GDScript reaches.
 const DOCK_KERNEL_FILE: String = "res://native/src/dock_kernels.rs"
 const DOCK_KERNEL_USER: String = "res://native/src/dock_rows.rs"
 const DOCK_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::"]

@@ -3,7 +3,7 @@ extends RefCounted
 ## One jump-capable ship bringing a group of fighters in through its point (M6-T23): what `CarrierJumps` keeps for it from its
 ## arrival to its jump back.
 
-## A carrier with cradles (M12-T19) also stands off (`STANDOFF`: its fighters out, it hangs back) and flees (`FLEEING`, M8-T08:
+## A carrier with cradles (M10-T19) also stands off (`STANDOFF`: its fighters out, it hangs back) and flees (`FLEEING`, M8-T08:
 ## it waits for its fighters or runs, until it can jump or reaches a gate).
 enum State { ARRIVING, HOLDING, LEAVING, STAYING, DONE, STANDOFF, FLEEING }
 const STATE_NAMES: Array[String] = ["arriving", "holding", "leaving", "staying", "done", "standoff", "fleeing"]

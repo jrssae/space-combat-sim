@@ -5,7 +5,7 @@ extends Node3D
 ## shapes ready, and `set_count` mounts the first n of them. A mounted pod adds its mass, inertia and hit volumes to the ship
 ## and switches LOD with the hull (the importer's mesh levels, and the far dot hides it with the hull). When the ship breaks
 ## up, `debris_entries` hands the mounted pods to the debris as chunks of their own. Letting go of a pod in flight waits for
-## M14's tether.
+## the tether of a later milestone.
 
 const NODE_NAME: StringName = &"CargoPods"
 ## The most pods a hull carries (the Bokmai's three mounts).

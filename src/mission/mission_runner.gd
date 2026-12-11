@@ -82,7 +82,7 @@ func _ready() -> void:
 	services.effects.add_child(jumps)
 	jumps.prepare(JUMP_POINTS)
 	CarrierJumps.attach(services.world).prepare(CARRIERS)  # raids behind a carrier (M6-T23), built at load (D22)
-	CarrierJumps.attach(services.world).prepare(CARRIERS, CapitalStandin.STRIKE_CARRIER)  # the raiders' own (M12-T19)
+	CarrierJumps.attach(services.world).prepare(CARRIERS, CapitalStandin.STRIKE_CARRIER)  # the raiders' own (M10-T19)
 	stage = MissionStage.new()
 	stage.setup(services, jumps)
 	var world := MissionWorld.new()

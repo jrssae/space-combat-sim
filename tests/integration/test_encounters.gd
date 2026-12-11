@@ -74,7 +74,7 @@ func test_a_raid_jumps_in_6_to_12_km_out_and_goes_for_the_player() -> void:
 
 func test_a_raid_comes_in_behind_a_carrier_that_then_jumps_back() -> void:
 	# M6-T23: raiders cannot open a jump point; their carrier opens one, they come out with it, and it leaves through its own.
-	# M12-T19: the carrier is the raiders' strike carrier; it stands off while the raid lasts, then calls its fighters back,
+	# M10-T19: the carrier is the raiders' strike carrier; it stands off while the raid lasts, then calls its fighters back,
 	# waits, and jumps out (M8-T08: once its drive has recharged).
 	main = await _make_main(true)
 	var carriers: CarrierJumps = CarrierJumps.attach(main.world)
@@ -113,7 +113,7 @@ func test_a_raid_comes_in_behind_a_carrier_that_then_jumps_back() -> void:
 
 
 func test_a_raid_can_come_in_docked_on_its_carrier_and_is_launched_at_its_target() -> void:
-	# M12-T19, Q29: by the raid's data its fighters ride in on the carrier's cradles; launched, each pilot flies its raid.
+	# M10-T19, Q29: by the raid's data its fighters ride in on the carrier's cradles; launched, each pilot flies its raid.
 	main = await _make_main(true)
 	var carriers: CarrierJumps = CarrierJumps.attach(main.world)
 	_director().carrier_options = {"arrival": "docked"}

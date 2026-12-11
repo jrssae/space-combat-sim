@@ -1,6 +1,6 @@
 class_name MissileStandin
 extends RefCounted
-## A guided missile stand-in (M4-T12, Q19): bench-only, replaced by M12's missiles. A capital fires a `Projectile` of kind
+## A guided missile stand-in (M4-T12, Q19): bench-only, replaced by M10's missiles. A capital fires a `Projectile` of kind
 ## missile at a hostile fighter, and this object is its `steering`: proportional navigation at a constant speed with a turn
 ## rate limit, toward the body it was launched at. Without that body it flies straight on until its lifetime ends. The hit
 ## resolver sweeps it like any projectile, with the missile's hit radius, and interceptors shoot it down.

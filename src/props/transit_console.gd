@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## A debug tool (M6-T23): a capital opens its own point (it may), but a fighter's `arrive point` opens one held by nothing, which
 ## no fighter could in play. `carrier` shows the real way: a cruiser stand-in opens a point ahead of the player and two fighters
-## come out with it (`CarrierJumps`), then it jumps back. M12-T19: the raiders' carrier is the strike carrier, which stands off
+## come out with it (`CarrierJumps`), then it jumps back. M10-T19: the raiders' carrier is the strike carrier, which stands off
 ## after its fighters are out (`carrier recall` sends it home); `docked` brings it in with six fighters on its cradles, which it
 ## launches once clear of its point.
 

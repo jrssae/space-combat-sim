@@ -5,7 +5,7 @@ extends RefCounted
 ## by `load_file`, and `add_speakers` / `add_lines` validate plain data, so tests build books without a disk.
 ##
 ## A file that does not validate is refused whole, with an error naming the file, the entry and the problem, and adds nothing.
-## `voice` is the M15 voice id: required, unused until voiced dialog exists. A line's hold time is its `hold_s`, or derived from
+## `voice` is the voiced-dialog voice id: required, unused until voiced dialog exists. A line's hold time is its `hold_s`, or derived from
 ## its length (`hold_for`).
 
 ## The speakers every mission shares.

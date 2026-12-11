@@ -169,7 +169,7 @@ func enable() -> String:
 		for pooled: Combatant in services.ships.all_ships():
 			services.director.watch(pooled)
 		CarrierJumps.attach(services.world).prepare(CARRIERS)  # raids behind a carrier (M6-T23; a gate raid with the gate out of reach too)
-		CarrierJumps.attach(services.world).prepare(CARRIERS, CapitalStandin.STRIKE_CARRIER)  # the raiders' own (M12-T19)
+		CarrierJumps.attach(services.world).prepare(CARRIERS, CapitalStandin.STRIKE_CARRIER)  # the raiders' own (M10-T19)
 		build_ms = Time.get_ticks_msec() - t0
 		pools_built = true
 	if plan == null:

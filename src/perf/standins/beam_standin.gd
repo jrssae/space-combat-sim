@@ -1,6 +1,6 @@
 class_name BeamStandin
 extends Node3D
-## A capital's beam laser stand-in (M4-T12, Q19): bench-only, replaced by M12's lasers. A hitscan shot: a `Projectile` of
+## A capital's beam laser stand-in (M4-T12, Q19): bench-only, replaced by M10's lasers. A hitscan shot: a `Projectile` of
 ## kind beam whose whole 3 km segment is its one tick of flight, so the hit resolver sweeps it through the hit broad phase in
 ## the tick it fires, lands it on the first hull along it and retires it. `StandinDirector` fires each emitter every
 ## `INTERVAL_S` at its capital's hostile fighter when that is within reach; an emitter has no process of its own.

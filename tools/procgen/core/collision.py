@@ -8,7 +8,7 @@ volumes the native core sweeps (boxes and capsules only), so bolts, rams and tur
 The budget is chosen for Jolt, not forced by it: Jolt refuses a hull above 256 points, and its cost per contact grows with
 the points and with the shapes a body's compound tree holds.
 
-One builder serves every compound hull (M8-T07): the station (M7) and the raiders' strike carrier (M12-T19). A concave part
+One builder serves every compound hull (M8-T07): the station (M7) and the raiders' strike carrier (M10-T19). A concave part
 (a ring, a rim) is cut into convex sectors (:func:`ring_sectors`) so its opening stays open, and a hull built from sampled
 skin rather than triangles is checked with :func:`skin_coverage`.
 """
@@ -640,7 +640,7 @@ def coverage(triangles: np.ndarray, shapes: Sequence[Shape], step: float) -> Cov
     return Coverage(step, float(gap[worst]), gap_at, float(off[farthest]), shapes[owner].name)
 
 
-# --- coverage of sampled skin (the carrier, M12-T19) ---------------------------------------------------------------------
+# --- coverage of sampled skin (the carrier, M10-T19) ---------------------------------------------------------------------
 @dataclass(frozen=True)
 class SkinCoverage:
     """How shapes sit on a hull known by its sampled skin. ``covered``: the share of skin points within ``tolerance_m`` of a

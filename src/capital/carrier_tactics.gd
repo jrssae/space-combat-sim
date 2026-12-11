@@ -1,6 +1,6 @@
 class_name CarrierTactics
 extends RefCounted
-## What a weaponless carrier decides in a raid (M12-T19, Q30; the retreat rules of M8-T08, D83): it hangs back at a
+## What a weaponless carrier decides in a raid (M10-T19, Q30; the retreat rules of M8-T08, D83): it hangs back at a
 ## stand-off and shows an attacker its stern; its fighters go home when few of the raid are left, or one by one when badly
 ## hurt; it flees when it has taken its share of damage, when its raid is over or when every surviving fighter has docked.
 ## Fleeing is a jump through its own point once its drive has recharged, else a run for the jumpgate. Pure: numbers in, a

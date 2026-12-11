@@ -2,7 +2,7 @@ class_name JumpVortex
 extends Node3D
 ## A jump vortex (M6-T14, T19, D69): the funnel of light a ship comes out of or goes into hyperspace through, meshes and shaders
 ## only (D22). Stand-alone: a jumpgate opens one fitted to its arms, raiders arriving at open points open one sized for the ship
-## (`JumpPointPool`), and a capital ship can open its own the same way (M12).
+## (`JumpPointPool`), and a capital ship can open its own the same way (M10).
 ##
 ## The node's origin is the mouth's centre and its -Z the way ships come out (the funnel recedes along +Z); `fit` gives the mouth's
 ## radius and the depth. An opening runs on `VortexTiming`: the opener's lead-in (a gate's arm sequence; none for a ship-made

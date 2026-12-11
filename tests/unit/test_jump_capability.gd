@@ -1,5 +1,5 @@
 extends GutTest
-## Who may open a jump point (M6-T23, `JumpCapability`): no designed fighter or civilian hull can (M12-T19's strike carrier can),
+## Who may open a jump point (M6-T23, `JumpCapability`): no designed fighter or civilian hull can (M10-T19's strike carrier can),
 ## every capital stand-in can; a point holds within twice its opener's length by default (or its type's own range, or past its
 ## hull's own anchor), and collapses when its opener is gone, destroyed, disabled or out of range, or a short hold after the
 ## opener went through its own ring. A collapse goes straight to the closing flash.
@@ -7,7 +7,7 @@ extends GutTest
 const SHIPS_DIR: String = "res://assets/ships/"
 
 
-## Designed capital hulls that may open points (M12-T19: the raiders' strike carrier, the maintainer's Q25; M10-T07: the test
+## Designed capital hulls that may open points (M10-T19: the raiders' strike carrier, the maintainer's Q25; M10-T07: the test
 ## cruiser, Q51; M10-T21: the Omega, Q49; M10-T23: the Nova; M10-T22: the Hyperion).
 const JUMP_CAPABLE: PackedStringArray = ["raider_strike_carrier.tres", "capital_test_cruiser.tres", "ea_nova.tres", "ea_omega.tres",
 		"ea_hyperion.tres"]

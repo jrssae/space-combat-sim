@@ -11,7 +11,7 @@ extends Node
 ## apart (`raider_fighter_chunks`, `starfury_aurora_chunks`), a capital stand-in of each class (`capital_cruiser`, `capital_destroyer`,
 ## `capital_carrier`) and the Babylon 5 station (`babylon5_station`, M7-T04).
 ##
-## M12-T19: the sheet parks a capital hull (`hull_assets`) as its bare textured mesh, its nearest corner `distance_m` away, with a
+## M10-T19: the sheet parks a capital hull (`hull_assets`) as its bare textured mesh, its nearest corner `distance_m` away, with a
 ## Delta-V on one cradle for scale. `<asset>:<option>` shows a surface option built beside it
 ## (`<asset>_options/<option>/<asset>/`, for the A/B/C sheets).
 
@@ -79,7 +79,7 @@ static func pool_types() -> Dictionary:
 	return ShipCatalog.data().by_asset("look_sheet", "pool")
 
 
-## The capital hulls shown as their bare mesh (M12-T19): the catalogue's `look_sheet: hull` entries.
+## The capital hulls shown as their bare mesh (M10-T19): the catalogue's `look_sheet: hull` entries.
 static func hull_assets() -> Array:
 	return ShipCatalog.data().by_asset("look_sheet", "hull").keys()
 

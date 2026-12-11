@@ -18,7 +18,7 @@ extends Node
 ## back inside a rock or a mine is moved clear by the core first (it flew through them as a row), by the shortest way out: a
 ## fighter as a sphere, a capital as its hull box (fix round 1).
 ##
-## A hulk (M12 groundwork): a tier row flagged a hulk drifts with no force and no brain and is never removed for being idle;
+## A hulk (capital ships, M10, groundwork): a tier row flagged a hulk drifts with no force and no brain and is never removed for being idle;
 ## promotion brings it back as a hulk (`Ship.hulk`: no pilot, no thrust, no assist), not a live ship. A disabled capital
 ## (M10-T10, D12.7) goes in as a hulk row, cold at once, and one disabled while in the tier becomes one (`mark_hulk`); promoted,
 ## its own damage keeps it a hulk.

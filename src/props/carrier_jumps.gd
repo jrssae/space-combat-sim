@@ -186,7 +186,7 @@ func run_for(pool: JumpPointPool, at: UniversePos, forward: Vector3, faction: St
 func bring_through(run: CarrierRun, body: RigidBody3D, exit_velocity: Vector3) -> void:
 	if run == null or body == null or not is_instance_valid(run.arrival):
 		return
-	# Docked on a cradle when the raid says so and one is free (M12-T19, Q29): it rides the carrier out and is launched after.
+	# Docked on a cradle when the raid says so and one is free (M10-T19, Q29): it rides the carrier out and is launched after.
 	# The carrier's fighters stay out of the low-attention tier while they are its own: parked there they read as lost,
 	# and a carrier far from the player called the rest home at once (the maintainer's play-test, 2026-11-20).
 	if body is Ship:
@@ -359,7 +359,7 @@ func _leave(run: CarrierRun) -> void:
 	var fwd: Vector3 = -cap.global_basis.z
 	var mouth: Vector3 = cap.global_position + fwd * (cap.length_m() * 0.5 + CARRIER_SPEED_MPS * DEPART_LEAD_S)
 	var r: float = maxf(VortexFit.POINT_RADII_PER_SHIP * cap.cross_radius_m(), VortexFit.MIN_POINT_RADIUS_M)
-	if not cap.jump_anchor.is_empty():  # a real hull says where it opens its point (M12-T19)
+	if not cap.jump_anchor.is_empty():  # a real hull says where it opens its point (M10-T19)
 		mouth = cap.global_transform * (cap.jump_anchor["position"] as Vector3)
 		r = maxf(r, float(cap.jump_anchor["mouth_radius_m"]))
 	cap.cruise_velocity = _rest() + fwd * CARRIER_SPEED_MPS  # under way again, into its point

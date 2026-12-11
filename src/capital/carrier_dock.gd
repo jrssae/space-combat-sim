@@ -1,6 +1,6 @@
 class_name CarrierDock
 extends Node3D
-## A carrier's docking (M12-T19, Q27, Q29): the fighters on its cradles, the ones it is launching and the ones it has called
+## A carrier's docking (M10-T19, Q27, Q29): the fighters on its cradles, the ones it is launching and the ones it has called
 ## back. A child of the carrier, built from the hull's cradles (`CarrierCradles`).
 ##
 ## A docked fighter is a pooled ship kept out of play (hidden, out of Jolt, its pilot held) and drawn on its cradle as one
