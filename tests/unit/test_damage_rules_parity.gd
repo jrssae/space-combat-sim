@@ -271,7 +271,7 @@ func _cases() -> Dictionary:
 	}
 
 
-func test_the_damage_rules_match_the_recorded_gdscript_rules_op_for_op() -> void:
+func test_the_damage_rules_match_the_recorded_rules_op_for_op() -> void:
 	var got: Dictionary = _cases()
 	var expected: Variant = await ParityFixture.expected(FILE, "cases", func() -> Dictionary: return _cases())
 	assert_not_null(expected, "the rules are recorded (%s.json)" % FILE)

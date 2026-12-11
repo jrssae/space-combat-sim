@@ -1,7 +1,7 @@
 extends TestSteps
 ## The turret kernels on the core's rows (M4-T20, architecture §17.13): a gun's target pick, aim step and fire gate, an
 ## interceptor's pick, and a capital's strike target for its beams and missiles run natively over the rows, bit for bit with
-## the GDScript stand-ins as they were recorded before M4-T37 removed them (`tests/fixtures/parity/turret_kernel.json`). The
+## the native recording (first taken from the GDScript stand-ins before M4-T37 removed them; `tests/fixtures/parity/turret_kernel.json`). The
 ## aim maths (`InterceptMath.solve`, the limited turn, the angle) are compared on seeded inputs; a seeded miniature battle
 ## must log the recorded picks, axes, aim errors, fire ticks, bolts, kills, beams and launches every tick, also across a
 ## rebase between the sync and the step and a relation changed mid-run.
@@ -40,7 +40,7 @@ static func _unit(rng: RandomNumberGenerator) -> Vector3:
 	return Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
 
 
-func test_the_aim_maths_match_the_gdscript_bit_for_bit() -> void:
+func test_the_aim_maths_match_the_recorded_aim_bit_for_bit() -> void:
 	var rows: Object = ClassDB.instantiate(NATIVE_CLASS)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20
@@ -79,7 +79,7 @@ func test_the_aim_maths_match_the_gdscript_bit_for_bit() -> void:
 		if angle_ulps > AIM_ULPS:
 			mismatches.append("angle %d (%d ULP)" % [i, angle_ulps])
 	gut.p("the turn worst %d ULP, the angle %d ULP from the engine's" % [worst_turn, worst_angle])
-	assert_eq(mismatches.size(), 0, "the native aim maths equal the GDScript's (the turn and angle within AIM_ULPS): %s" % [
+	assert_eq(mismatches.size(), 0, "the native aim maths equal the recorded ones (the turn and angle within AIM_ULPS): %s" % [
 			mismatches.slice(0, 5)])
 
 
@@ -164,7 +164,7 @@ func _seeded_run(seed_value: int, ticks: int, rebase_at: int) -> Array:
 	return scene.log
 
 
-# Fails at the first tick whose entry differs from the recorded log (the GDScript stand-ins'; re-recorded from the native
+# Fails at the first tick whose entry differs from the recorded log (first the GDScript stand-ins'; re-recorded from the native
 # rows at M7-T64, when mine blasts began to chain). In the Windows mode (M9-T05) the scene's moves use the engine's trig,
 # so the log is held to a second run of itself (`again` gives its log) instead.
 func _assert_recorded(case: String, log: Array, again: Callable) -> void:

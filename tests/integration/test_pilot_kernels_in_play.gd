@@ -1,11 +1,11 @@
 extends GutTest
 ## The pilot kernels on the core's rows (M4-T16, architecture §17.13): with the core on, a ship's perception carries the
 ## native kernels, the core rows of its contacts and statics (in the lists' order) and its relation to every faction of the
-## core's table, and `AvoidanceMath.filter_seen` and `FireLane.clear_seen` answer through the kernels exactly as the
-## GDScript reference answered from the same contacts (recorded before M4-T42 removed it). `AiContext.refresh` stays on its GDScript split (faster than the
+## core's table, and `AvoidanceMath.filter_seen` and `FireLane.clear_seen` answer through the kernels exactly as in
+## the recording of the GDScript reference's answers from the same contacts (taken before M4-T42 removed it). `AiContext.refresh` stays on its GDScript split (faster than the
 ## kernel's marshalling; the kernel waits for T17). A scan stops handing out the kernels as soon as the core's rows change
-## after it was taken (a resync or a rebase in the same frame). A seeded fight of AI fighters flies as it did on the
-## GDScript (recorded). Seeded crowds of ships, capitals, props, rocks and mines of four sides; real AI ships for
+## after it was taken (a resync or a rebase in the same frame). A seeded fight of AI fighters flies as in the
+## native recording. Seeded crowds of ships, capitals, props, rocks and mines of four sides; real AI ships for
 ## the driver and the fight.
 
 const SIDES: Array[StringName] = [Factions.RAIDERS, Factions.EARTH_ALLIANCE, Factions.NEUTRAL, &"drifters"]
@@ -104,7 +104,7 @@ func _crowd(rng: RandomNumberGenerator, n: int, statics: int) -> Array[Node3D]:
 	return out
 
 
-func test_the_facades_answer_from_the_core_as_the_gdscript_reference_does() -> void:
+func test_the_facades_answer_from_the_core_as_recorded() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1610
 	var differences: PackedStringArray = []
@@ -158,7 +158,7 @@ func test_the_facades_answer_from_the_core_as_the_gdscript_reference_does() -> v
 				if sim.core.row_position(p.static_rows[i]) != p.statics[i].position:
 					differences.append("round %d query %d: static %d is not at its row" % [round, q, i])
 			_ask_both(p, rng, "round %d query %d" % [round, q], differences, answers)
-	# The GDScript reference's answers are recorded (M4-T42 fix round 1, from the reference before it went).
+	# The answers are recorded (M4-T42 fix round 1, first taken from the GDScript reference before it went).
 	var recorded: Variant = ParityFixture.stored(FIXTURE, "facades")
 	if recorded == null or (recorded as Array).size() != answers.size():
 		differences.append("the recording has %s queries, the run %d" % ["no" if recorded == null else
@@ -166,8 +166,8 @@ func test_the_facades_answer_from_the_core_as_the_gdscript_reference_does() -> v
 	else:
 		for i: int in answers.size():
 			if ParityFixture.encode(answers[i]) != recorded[i]:
-				differences.append("query %d: kernels %s, GDScript %s (recorded)" % [i, answers[i], recorded[i]])
-	assert_eq(differences.size(), 0, "the kernels on the core answer as the GDScript does: %s" % differences.slice(0, 4))
+				differences.append("query %d: kernels %s, recorded %s" % [i, answers[i], recorded[i]])
+	assert_eq(differences.size(), 0, "the kernels on the core answer as recorded: %s" % differences.slice(0, 4))
 	assert_eq(on_rows, queries, "every perception of a core scan is on the rows")
 
 
@@ -302,7 +302,7 @@ const FIGHT_SPEC: String = "res://assets/ships/starfury_aurora.tres"
 const FIGHT_TICKS: int = 480
 
 
-func test_a_seeded_fight_flies_as_it_did_on_the_gdscript_avoidance_and_lane() -> void:
+func test_a_seeded_fight_flies_as_in_the_native_recording() -> void:
 	# The fight is held to the native recording (first taken on the GDScript avoidance and fire lane, M4-T37; those went in
 	# M4-T42, and the Godot 4.8 re-record made it a native snapshot).
 	var recorded: Variant = ParityFixture.stored(FIXTURE, "fight_without_kernels")

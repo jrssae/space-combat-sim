@@ -35,7 +35,7 @@ func after_each() -> void:
 	Settings.set_value(&"perf_threads", _threads_backup)
 
 
-func test_beam_hits_and_their_outcomes_match_the_recorded_gdscript_landing() -> void:
+func test_beam_hits_and_their_outcomes_match_the_recorded_landing() -> void:
 	Settings.set_value(&"perf_threads", 6)
 	var got: Dictionary = await _battle()
 	assert_gt(int(got["hits"]), 300, "the beams land (%d hits)" % int(got["hits"]))

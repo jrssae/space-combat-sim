@@ -13,7 +13,7 @@ const FACTIONS: Array[StringName] = [Factions.RAIDERS, Factions.EARTH_ALLIANCE, 
 
 const FIXTURE: String = "contact_field"
 
-# This test's GDScript answers in order: recorded when recording, read from the recording otherwise.
+# This test's recorded answers in order (first taken from the GDScript path): recorded when recording, read from the recording otherwise.
 var _recorded: Array = []
 var _next: int = 0
 var _case: String = ""
@@ -33,7 +33,7 @@ func after_each() -> void:
 		ParityFixture.record(FIXTURE, _case, _recorded)
 
 
-# `query` (a Callable taking the scan) answered on the native path, with the GDScript path's answer as recorded:
+# `query` (a Callable taking the scan) answered on the native path, with the recorded answer (first taken from the GDScript path):
 # `[native answer, its key, the recorded key]`.
 func _both(scan: ContactScan, query: Callable) -> Array:
 	var native: Variant = query.call(scan)
