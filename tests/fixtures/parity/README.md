@@ -260,3 +260,10 @@ recording that stays and was first taken from a GDScript path (`contact_field`, 
 `damage_rules`, `capital_helm`, `pilot_kernels` `lanes`, `pilot_kernels_in_play` `facades`, the `selection_check_signals` of
 `core_state`) is held as the native code's regression snapshot: the native path reproduces it bit for bit, there is no GDScript
 side left to compare, and none of it is re-recorded from GDScript.
+
+**M9.6-T04: `ram_sweep_native.json`** replaces `tests/fixtures/ram_sweep_reference.gd` (a frozen copy of the GDScript ram sweep,
+`RamSweepReference`, that `test_ram_sweep_native` ran beside the native kernel). Recorded on Linux, 2026-12-11, by running that
+copy on the test's seeds (`capital_seed_6801`: 480 sweeps, 146 ram points, with the volumes each placed; `scale_seed_6802`: 40
+sweeps of a fighter resized beside a capital); the native kernel gave the same points, bit for bit, and the same volumes placed
+in the same run. The seeded hulls' turns are `PortableBasis` bases (class "turned inputs, made portable"): `engine_trig.json`
+gained the cases `ram_sweep_native_capital` and `ram_sweep_native_scale`, and the recording is read in both modes.
