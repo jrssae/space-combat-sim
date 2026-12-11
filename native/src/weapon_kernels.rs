@@ -377,7 +377,8 @@ pub fn solve(
     )
 }
 
-/// `TurretStandin.turned_toward`: `from` turned toward `wanted` by at most `max_angle`, both unit vectors.
+/// The gun's turn (the GDScript `TurretStandin.turned_toward` it replaced is recorded in
+/// `tests/fixtures/parity/turret_kernel.json`): `from` turned toward `wanted` by at most `max_angle`, both unit vectors.
 pub fn turned_toward(from: Vector3, wanted: Vector3, max_angle: f64) -> Vector3 {
     let angle = f64::from(angle_to(from, wanted));
     if angle <= max_angle {

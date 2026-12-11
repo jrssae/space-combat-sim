@@ -2,7 +2,8 @@ extends TestSteps
 ## The turret kernels on the core's rows (M4-T20, architecture §17.13): a gun's target pick, aim step and fire gate, an
 ## interceptor's pick, and a capital's strike target for its beams and missiles run natively over the rows, bit for bit with
 ## the native recording (first taken from the GDScript stand-ins before M4-T37 removed them; `tests/fixtures/parity/turret_kernel.json`). The
-## aim maths (`InterceptMath.solve`, the limited turn, the angle) are compared on seeded inputs; a seeded miniature battle
+## aim maths (`InterceptMath.solve`, the limited turn, the angle) are compared on seeded inputs (the turn with what the GDScript
+## `TurretStandin.turned_toward`, since removed, gave: `turret_kernel.json`'s `turned_toward_seed_20`, on Linux's libm); a seeded miniature battle
 ## must log the recorded picks, axes, aim errors, fire ticks, bolts, kills, beams and launches every tick, also across a
 ## rebase between the sync and the step and a relation changed mid-run.
 
@@ -42,6 +43,10 @@ static func _unit(rng: RandomNumberGenerator) -> Vector3:
 
 func test_the_aim_maths_match_the_recorded_aim_bit_for_bit() -> void:
 	var rows: Object = ClassDB.instantiate(NATIVE_CLASS)
+	var recorded: Variant = ParityFixture.stored(FIXTURE, "turned_toward_seed_20")
+	assert_not_null(recorded, "the turns were recorded")
+	if recorded == null:
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20
 	var mismatches: Array[String] = []
@@ -68,7 +73,7 @@ func test_the_aim_maths_match_the_recorded_aim_bit_for_bit() -> void:
 		elif i % 40 == 1:
 			wanted = -from  # straight behind: the fallback axis
 		var max_angle: float = rng.randf_range(0.0, 0.2) if i % 9 != 0 else TurretStandin.TURN_RATE_RAD_S / 60.0
-		var turned: Vector3 = TurretStandin.turned_toward(from, wanted, max_angle)
+		var turned := Vector3((recorded as Array)[i][0], (recorded as Array)[i][1], (recorded as Array)[i][2])
 		var turned_native: Vector3 = rows.turned_toward(from, wanted, max_angle)
 		var turn_ulps: int = UlpCompare.distance(turned, turned_native, 1.0)  # a unit vector: its components count in the ULP of 1
 		worst_turn = maxi(worst_turn, turn_ulps)

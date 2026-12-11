@@ -285,3 +285,9 @@ held the native kernel to). Recorded on Linux, 2026-12-11, by running that maths
 seeded inputs (digests of 100) and four seeded flights at a weaving target (every tick's velocity in digests of 100, the end point,
 whether the target was kept); both agreed bit for bit. The weave is now a triangle wave in plain arithmetic, so no host sine enters
 the flight and the recording reads the same everywhere.
+
+**M9.6-T04: `turret_kernel.json` gained `turned_toward_seed_20`**, replacing `TurretStandin.turned_toward` (the GDScript limited
+turn `test_turret_kernel` compared the native turn with). Recorded on Linux, 2026-12-11: the GDScript function's result for each of
+the 4 000 seeded inputs (engine libm), run beside the native turn, which agreed within the test's 2 ULP. The test reads the
+recording and keeps the 2 ULP tolerance, since the native turn takes its trig from the `libm` crate. The other cases of the file are
+untouched (the diff is additions only).
