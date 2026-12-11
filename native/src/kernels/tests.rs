@@ -489,3 +489,130 @@ fn the_rock_grid_finds_what_a_test_of_every_pair_finds() {
     stream.step(&[Vector3::new(1.0e6, 0.0, 0.0)], &[100.0], 1.0, 0, &mut changes);
     assert_eq!(stream.visited, 0);
 }
+
+// --- the ram broad phase (`ram::pairs`) ------------------------------------------------------------------------------
+
+const PHASE_DELTA: f64 = 1.0 / 60.0;
+
+// The pairs of `rows` (every row a rigid hull, in order) the broad phase hands over, with `always` added.
+fn phase_pairs(rows: &Rows, hull_rows: &[u32], always: &[i64]) -> Vec<i64> {
+    super::ram::pairs(&mut super::ram::Scratch::default(), rows, hull_rows, PHASE_DELTA, always).to_vec()
+}
+
+// Whether hulls `i` and `j` come within their radii of each other over the tick: the closest approach of the relative
+// straight-line motion, in 64 bits, as the resolver's own sphere test finds it.
+fn spheres_meet(rows: &Rows, i: usize, j: usize) -> bool {
+    let d = |a: f32, b: f32| f64::from(a) - f64::from(b);
+    let rel = [
+        d(rows.positions[i].x, rows.positions[j].x),
+        d(rows.positions[i].y, rows.positions[j].y),
+        d(rows.positions[i].z, rows.positions[j].z),
+    ];
+    let mv = [
+        d(rows.velocities[i].x, rows.velocities[j].x) * PHASE_DELTA,
+        d(rows.velocities[i].y, rows.velocities[j].y) * PHASE_DELTA,
+        d(rows.velocities[i].z, rows.velocities[j].z) * PHASE_DELTA,
+    ];
+    let len_sq: f64 = mv.iter().map(|m| m * m).sum();
+    let t = if len_sq > 0.0 {
+        (-(rel[0] * mv[0] + rel[1] * mv[1] + rel[2] * mv[2]) / len_sq).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let dist_sq: f64 = (0..3).map(|k| (rel[k] + mv[k] * t).powi(2)).sum();
+    dist_sq.sqrt() <= rows.radii[i] + rows.radii[j]
+}
+
+// A seeded crowd of 60 hulls round `centre`: 1 to 15 m across in a 300 m box, at up to 1 500 m/s (25 m per tick).
+fn phase_crowd(seed: &mut u64, centre: Vector3) -> (Rows, Vec<u32>) {
+    let (mut at, mut v, mut radii) = (Vec::new(), Vec::new(), Vec::new());
+    for _ in 0..60 {
+        at.push(centre + Vector3::new(next(seed) * 150.0, next(seed) * 150.0, next(seed) * 150.0));
+        let speed = f32::midpoint(next(seed), 1.0) * 1500.0;
+        v.push(Vector3::new(next(seed), next(seed), next(seed)) * speed);
+        radii.push(1.0 + 14.0 * f64::from(f32::midpoint(next(seed), 1.0)));
+    }
+    rock_rows(&at, &v, &radii, &[true; 60])
+}
+
+fn every_meeting_pair_is_a_candidate(centre: Vector3) {
+    let mut seed = 20_261_102u64;
+    let (mut meeting, mut candidates) = (0usize, 0usize);
+    for crowd in 0..40 {
+        let (rows, hulls) = phase_crowd(&mut seed, centre);
+        let found = phase_pairs(&rows, &hulls, &[]);
+        candidates += found.len();
+        for i in 0..60usize {
+            for j in (i + 1)..60 {
+                if spheres_meet(&rows, i, j) {
+                    meeting += 1;
+                    assert!(found.contains(&((i * 60 + j) as i64)), "crowd {crowd}: {i}-{j} meets but is no candidate");
+                }
+            }
+        }
+    }
+    assert!(meeting > 40, "the crowds are dense enough to have meetings to miss ({meeting})");
+    assert!(candidates < 40 * 60 * 59 / 4, "and most pairs are skipped ({candidates} candidates)");
+}
+
+#[test]
+fn every_pair_whose_spheres_meet_in_the_tick_is_a_ram_phase_candidate() {
+    every_meeting_pair_is_a_candidate(Vector3::ZERO);
+}
+
+#[test]
+fn and_so_it_is_45_km_from_the_origin() {
+    every_meeting_pair_is_a_candidate(Vector3::new(45_000.0, -3000.0, 12_000.0));
+}
+
+#[test]
+fn the_ram_phase_pairs_come_in_a_full_pass_order_without_repeats() {
+    let mut seed = 20_261_103u64;
+    let (rows, hulls) = phase_crowd(&mut seed, Vector3::ZERO);
+    let found = phase_pairs(&rows, &hulls, &[5 * 60 + 7, 5 * 60 + 7]);
+    assert!(found.len() > 1);
+    for (k, &key) in found.iter().enumerate() {
+        let (i, j) = (key / 60, key % 60);
+        assert!(i < j, "i < j in {key}");
+        if k > 0 {
+            assert!(key > found[k - 1], "ascending, no repeats");
+        }
+    }
+}
+
+#[test]
+fn still_hulls_whose_spheres_touch_are_a_candidate_and_far_ones_are_not() {
+    let at = [Vector3::ZERO, Vector3::new(0.0, 15.0, 0.0), Vector3::new(0.0, 0.0, 250.0)];
+    let (rows, hulls) = rock_rows(&at, &[Vector3::ZERO; 3], &[10.0, 5.0, 10.0], &[true; 3]);
+    assert_eq!(phase_pairs(&rows, &hulls, &[]), vec![1], "only the touching pair");
+}
+
+#[test]
+fn hulls_far_apart_at_both_ends_of_the_tick_that_cross_in_it_are_a_candidate() {
+    // 50 m per tick each way (3 000 m/s), 25 m apart before and after: only the paths through the tick meet.
+    let at = [Vector3::new(0.0, 0.0, 25.0), Vector3::new(0.0, 0.0, -25.0)];
+    let v = [Vector3::new(0.0, 0.0, -3000.0), Vector3::new(0.0, 0.0, 3000.0)];
+    let (rows, hulls) = rock_rows(&at, &v, &[10.0, 10.0], &[true; 2]);
+    assert_eq!(phase_pairs(&rows, &hulls, &[]), vec![1]);
+}
+
+#[test]
+fn a_spread_out_lattice_has_no_ram_phase_candidates() {
+    let at: Vec<Vector3> = (0..48)
+        .map(|i| Vector3::new((i % 8) as f32 * 250.0, 0.0, (i / 8) as f32 * 250.0))
+        .collect();
+    let (rows, hulls) = rock_rows(&at, &[Vector3::ZERO; 48], &[10.0; 48], &[true; 48]);
+    assert!(phase_pairs(&rows, &hulls, &[]).is_empty());
+}
+
+#[test]
+fn the_pairs_jolt_holds_in_contact_are_always_in_the_ram_phase() {
+    let at = [Vector3::ZERO, Vector3::new(500.0, 0.0, 0.0), Vector3::new(0.0, 0.0, 15.0)];
+    let (rows, hulls) = rock_rows(&at, &[Vector3::ZERO; 3], &[10.0; 3], &[true; 3]);
+    assert_eq!(phase_pairs(&rows, &hulls, &[1, 2]), vec![1, 2], "the far contact pair, and the near pair once");
+}
+
+#[test]
+fn no_hulls_no_ram_phase_pairs() {
+    assert!(phase_pairs(&Rows::default(), &[], &[]).is_empty());
+}

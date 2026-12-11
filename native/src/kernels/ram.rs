@@ -1,4 +1,4 @@
-//! The ram resolver's broad phase on the rows (`ScsRamPhase`; `RamBroadPhase` in GDScript is the reference).
+//! The ram resolver's broad phase on the rows (`ScsRamPhase`; it replaced the GDScript `RamBroadPhase`).
 use std::cmp::Ordering;
 
 use godot::builtin::Vector3;
@@ -6,7 +6,7 @@ use godot::builtin::Vector3;
 use crate::rows::{FLAG_RIGID, Rows};
 use crate::v3::{add, max_cw as max, min_cw as min, scale, sub};
 
-// `RamResolver.MARGIN_M` (and `RamBroadPhase.MARGIN_M`): room round every box, metres.
+// `RamResolver.MARGIN_M` : room round every box, metres.
 pub const MARGIN_M: f64 = 1.0;
 
 /// The scratch the pass reuses between ticks.
@@ -18,7 +18,7 @@ pub struct Scratch {
     keys: Vec<i64>,
 }
 
-/// `RamBroadPhase.pairs` over the hull rows (in their order): hull `i` moves from its position to `position +
+/// The broad phase's pairs over the hull rows (in their order): hull `i` moves from its position to `position +
 /// velocity * delta` through the tick (a prop, which moved itself already, from `position - velocity * delta` to its
 /// position) inside its bounding sphere. The pairs as `i * count + j` with `i < j`, ascending, `always` (the same
 /// form) added.
