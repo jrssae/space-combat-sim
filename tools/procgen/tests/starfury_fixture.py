@@ -1,10 +1,13 @@
-"""The Starfury tests' shared fixture: one build of the default asset and its surface samples (the hull's measure), and the
-helpers ``test_starfury_aurora`` and ``test_starfury_hardpoints`` both read. Not a test module itself."""
+"""The Starfury tests' shared fixture: one build of the default asset and its surface samples (the hull's measure), made once
+per process however many classes read them, and the helpers ``test_starfury_aurora`` and ``test_starfury_hardpoints`` both
+use. Not a test module itself."""
 
 from __future__ import annotations
 
 import json
 import unittest
+from functools import cache
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -39,27 +42,36 @@ def slices(placed: list) -> dict[str, tuple[int, int]]:
     return out
 
 
+@cache
+def default_build() -> SimpleNamespace:
+    """The default asset's build and its surface samples, made once per process: the samples cost as much as the build."""
+    shared = shared_build("starfury_aurora", ship.build)
+    dir_a = shared.out_dir
+    spacing = ship.DEFAULT_SPACING_M
+    placed, _ = ship.body_centre(ship.build_parts(SPEC, ship.STYLE, BuildContext(dir_a, seed=42), spacing,
+                                                  ship.COCKPIT_SPACING_FACTOR * spacing))
+    sampled = [p.samples for p in placed if p.samples is not None]
+    return SimpleNamespace(
+        dir_a=dir_a,
+        out_a=shared.result,
+        manifest=manifest_io.read_manifest(dir_a),
+        placed=placed,
+        godot_xyz=np.concatenate([s.positions for s in sampled]),  # centred Godot frame (the hardpoints frame)
+        glass=np.concatenate([s.transmittance() for s in sampled]) > 0.0,
+        albedo=np.concatenate([s.albedo() for s in sampled]),
+        hp=json.loads((dir_a / ship.HARDPOINTS_NAME).read_text(encoding="utf-8")),
+        obj=read_obj(dir_a / ship.OBJ_NAME),
+        slices=slices(placed),
+    )
+
+
 class StarfuryBuildCase(unittest.TestCase):
-    """Builds the default asset once for the whole class (shared with every module in the process), and its surface samples."""
+    """The default build and its surface samples on the class, shared with every class and module in the process (read only)."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        shared = shared_build("starfury_aurora", ship.build)
-        cls.dir_a = shared.out_dir
-        cls.out_a = shared.result
-        cls.manifest = manifest_io.read_manifest(cls.dir_a)
-        spacing = ship.DEFAULT_SPACING_M
-        cls.placed, _ = ship.body_centre(ship.build_parts(SPEC, ship.STYLE, BuildContext(cls.dir_a, seed=42), spacing,
-                                                          ship.COCKPIT_SPACING_FACTOR * spacing))
-        sampled = [p.samples for p in cls.placed if p.samples is not None]
-        cls.godot_xyz = np.concatenate([s.positions for s in sampled])  # centred Godot frame (the hardpoints frame)
-        cls.glass = np.concatenate([s.transmittance() for s in sampled]) > 0.0
-        cls.albedo = np.concatenate([s.albedo() for s in sampled])
-        cls.hp = json.loads(
-            (cls.dir_a / ship.HARDPOINTS_NAME).read_text(encoding="utf-8")
-        )
-        cls.obj = read_obj(cls.dir_a / ship.OBJ_NAME)
-        cls.slices = slices(cls.placed)
+        for name, value in vars(default_build()).items():
+            setattr(cls, name, value)
 
     def axis_y(self) -> float:
         """The pods' centre line (the cross is symmetric about it; the origin is the samples' centroid)."""
