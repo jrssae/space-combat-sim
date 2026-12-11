@@ -1,48 +1,18 @@
-extends GutTest
-## The cannon kernel over the core's bolt rows (M4-T35a, architecture §17.13): the gate and the spawn as the GDScript ones do
+extends BoltRowsCase
+## The cannon kernel over the core's bolt rows (architecture §17.13): the gate and the spawn as the GDScript ones do
 ## them, and a seeded battle that hits the same with bolts as rows and as nodes, on one thread and on six.
 
 const TICKS: int = 240
-const DELTA: float = 1.0 / 60.0
-const SETTINGS: Array[StringName] = [&"perf_threads", &"friendly_fire"]
 const SPEC_PATH: String = "res://assets/ships/starfury_aurora.tres"
 const FIXTURE: String = "bolt_rows"
 
-var _saved: Dictionary = {}
 var _index_of: Dictionary = {}
 # A diagnostic: the bolt table of both runs at this tick, printed when they differ.
 var _dump_tick: int = -1
 var _dumps: Array[String] = []
 
 
-func before_each() -> void:
-	for key: StringName in SETTINGS:
-		_saved[key] = Settings.get_value(key)
-	Settings.set_value(&"friendly_fire", false)  # the parity recordings were made with it off (M7-T47 made it the default)
-	Factions.reset()
-	ContactScan.invalidate()
-
-
-func after_each() -> void:
-	for key: StringName in SETTINGS:
-		if _saved[key] != null:
-			Settings.set_value(key, _saved[key])
-	Factions.reset()
-	ContactScan.invalidate()
-
-
-# --- the bolt kernel against the node ---------------------------------------------------------------------------------
-
-
-# A bare core that owns its bolts, synced at `tick` with no nodes.
-func _core(tick: int = 100) -> Object:
-	var core: Object = NativeLib.instantiate(SimCore.NATIVE_CLASS)
-	core.sync_in(tick, DELTA)
-	return core
-
-
-func _random_vec(rng: RandomNumberGenerator, scale: float) -> Vector3:
-	return Vector3(rng.randf_range(-scale, scale), rng.randf_range(-scale, scale), rng.randf_range(-scale, scale))
+# --- the cannon kernel against the GDScript gate and spawn -------------------------------------------------------------
 
 
 func _weapon() -> WeaponSpec:
@@ -224,7 +194,7 @@ func test_the_seeded_battle_hits_the_same_with_bolts_as_rows() -> void:
 	assert_eq(int(rows["nodes_max"]), 0, "the rows path spawned no bolt node")
 	assert_gt(int(rows["owned_max"]), 50, "and owned the bolts (%d at most)" % int(rows["owned_max"]))
 	if not ParityFixture.exact():
-		# Windows mode (M9-T05): Jolt's bits are Linux's only on Linux, so the battle is held to itself on six threads.
+		# Windows mode: Jolt's bits are Linux's only on Linux, so the battle is held to itself on six threads.
 		var six: Dictionary = await _battle(6)
 		assert_gt(int(rows["hits_total"]), 10, "hits landed (%d)" % int(rows["hits_total"]))
 		assert_eq(_digest_of(six), _digest_of(rows), "Windows mode: six threads fly the same battle as one, bit for bit")
@@ -240,7 +210,7 @@ func test_the_seeded_battle_hits_the_same_with_bolts_as_rows() -> void:
 			int(rows["hits_total"]), int(rows["kills"]), int(rows["owned_max"])])
 
 
-# What the battle is held to (M4-T37, the bolt nodes' path recorded in `tests/fixtures/parity/bolt_rows.json`).
+# What the battle is held to (the bolt nodes' path recorded in `tests/fixtures/parity/bolt_rows.json`).
 static func _digest_of(battle: Dictionary) -> Dictionary:
 	return {"rows": ParityFixture.digest(battle["rows"]), "bolts": ParityFixture.digest(battle["bolts"]),
 			"hits": ParityFixture.digest(battle["hits"]), "hits_total": battle["hits_total"], "kills": battle["kills"]}
@@ -316,7 +286,7 @@ func _same_tick_tie(row_first: bool) -> Dictionary:
 
 
 func test_the_bolt_launched_first_lands_first_whether_a_node_or_a_row() -> void:
-	# Fix round 1 (review minor 6): the resolver sweeps the bolts in launch order, not owned rows first.
+	# The resolver sweeps the bolts in launch order, not owned rows first.
 	var node_first: Dictionary = await _same_tick_tie(false)
 	assert_true(node_first["bolt_rows"], "the core owns the bolts")
 	assert_eq(node_first["hits"], 1, "one hit kills; the second bolt finds the hull gone (%s)" % node_first)

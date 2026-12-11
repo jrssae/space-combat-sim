@@ -1,45 +1,14 @@
-extends GutTest
+extends BoltRowsCase
 ## Bolts as core rows (M4-T35a, architecture §17.13): the core owns its bolts, a kernel steps them as a `Projectile` node
 ## stepped itself, the cannons' gates and spawns run as a kernel over the rows, the hit resolver sweeps and spends the rows,
 ## and one multimesh draws them. Bit for bit with the bolt node path: the gate, the spawn, the step, and a seeded battle's
 ## hits and rows (`SeededBattle`; one thread against six is `test_core_threads`', M6-T18); the engine calls do not grow with
 ## the bolts. The cannon kernel's half is `test_bolt_cannon_rows`.
 
-const DELTA: float = 1.0 / 60.0
 const NO_NODES: Array[Node] = []
-const SETTINGS: Array[StringName] = [&"perf_threads", &"friendly_fire"]
-
-var _saved: Dictionary = {}
-
-
-func before_each() -> void:
-	for key: StringName in SETTINGS:
-		_saved[key] = Settings.get_value(key)
-	Settings.set_value(&"friendly_fire", false)  # the parity recordings were made with it off (M7-T47 made it the default)
-	Factions.reset()
-	ContactScan.invalidate()
-
-
-func after_each() -> void:
-	for key: StringName in SETTINGS:
-		if _saved[key] != null:
-			Settings.set_value(key, _saved[key])
-	Factions.reset()
-	ContactScan.invalidate()
 
 
 # --- the bolt kernel against the node ---------------------------------------------------------------------------------
-
-
-# A bare core that owns its bolts, synced at `tick` with no nodes.
-func _core(tick: int = 100) -> Object:
-	var core: Object = NativeLib.instantiate(SimCore.NATIVE_CLASS)
-	core.sync_in(tick, DELTA)
-	return core
-
-
-func _random_vec(rng: RandomNumberGenerator, scale: float) -> Vector3:
-	return Vector3(rng.randf_range(-scale, scale), rng.randf_range(-scale, scale), rng.randf_range(-scale, scale))
 
 
 # One tick of a node bolt by hand, as `Projectile._physics_process` does it.
