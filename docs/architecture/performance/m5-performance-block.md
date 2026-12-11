@@ -23,7 +23,7 @@ GDScript (a couple of pairs a tick in a battle). `last_hit` is described when re
 
 `ScsRamTracker` keeps what the ram resolver needs between ticks: contacts, windows and one ram per pair per collision. The
 rules are §16 D32's, unchanged; the kernel is `native/src/ram_tracker.rs` (engine-free, under the guard test) and the shell is
-`native/src/ram_contacts.rs`. The GDScript `RamTracker` is the reference in `tests/fixtures/`, run beside it by `test_ram_tracker`.
+`native/src/ram_contacts.rs`. The GDScript `RamTracker` it replaced is gone; `test_ram_tracker` holds the native tracker to its recording (`tests/fixtures/parity/ram_tracker.json`, M9.6-T04).
 
 | Call (once a tick, in order) | Does |
 |---|---|

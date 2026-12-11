@@ -1,5 +1,5 @@
 // The ram tracker (M5-T33, docs/architecture.md 18.23): the bookkeeping behind ram detection, moved from GDScript's
-// `RamTracker` (now the reference in tests/fixtures/). Engine-free: plain data in, plain data out; the shell
+// `RamTracker` (removed; its recording is `tests/fixtures/parity/ram_tracker.json`). Engine-free: plain data in, plain data out; the shell
 // (`ram_contacts.rs`) reads Jolt and the core's rows and hands the columns over.
 //
 // Once per physics tick, in this order:

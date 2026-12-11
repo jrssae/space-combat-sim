@@ -273,3 +273,9 @@ for `test_ram_broad_phase`; the maintainer's rule: GDScript kept only as a test 
 removed). It had no recording to take: the test only checked its GDScript against properties of the pass (every pair whose spheres
 meet is a candidate, order, far pairs skipped, contact pairs always in). Those seven checks are Rust tests of `kernels::ram::pairs`
 in `native/src/kernels/tests.rs`, and the native pass keeps its recorded rounds in `sim_core.json`.
+
+**M9.6-T04: `ram_tracker.json`** replaces `tests/fixtures/ram_tracker.gd` (`RamTracker`, the GDScript twin of `ScsRamTracker` that
+`test_ram_tracker` ran beside it). Recorded on Linux, 2026-12-11, by running the twin and the native tracker side by side on the
+test's 1 500-tick seeded run (six bodies, contacts, thrust, swept and kept pairs, rebases): they gave the same bits. Kept: every
+landed ram (tick, hull, other, dv, severity, point, normal, relative speed; 2 945 of them, in digests of 100), the 2 832 answers to
+the pair queries and the count of swept meetings (783). Pure native with no trig or Jolt, read in both modes.

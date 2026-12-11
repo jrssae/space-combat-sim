@@ -38,9 +38,13 @@ class CountingResolver extends RamResolver:
 	var keep_touching_calls: int = 0
 	var kept: Dictionary[String, bool] = {}
 
+	## The key of an unordered pair of instance ids.
+	static func pair_key(a: int, b: int) -> String:
+		return "%d:%d" % [mini(a, b), maxi(a, b)]
+
 	func _keep_touching(first_id: int, second_id: int) -> void:
 		keep_touching_calls += 1
-		kept[RamTracker.pair_key(first_id, second_id)] = true
+		kept[pair_key(first_id, second_id)] = true
 		super(first_id, second_id)
 
 	func _sweep_pair(first: Dictionary, second: Dictionary, deep: bool) -> Dictionary:
@@ -217,7 +221,7 @@ func test_a_slow_scrape_is_a_jolt_contact_and_its_pair_stays_touching() -> void:
 	assert_false(RamMath.is_tunnelling(SCRAPE_MPS, 1.0 / 60.0, a.damageable.core_radius, b.damageable.core_radius),
 			"below the tunnelling speed")
 	_head_on(a, b, SCRAPE_MPS, 14.0, SCRAPE_X_M)
-	var key: String = RamTracker.pair_key(a.ship.get_instance_id(), b.ship.get_instance_id())
+	var key: String = CountingResolver.pair_key(a.ship.get_instance_id(), b.ship.get_instance_id())
 	var touched: bool = false
 	for i: int in 60:
 		await _ticks(1)
@@ -242,7 +246,7 @@ func test_a_pair_jolt_holds_in_contact_is_kept_touching_whatever_its_bounding_sp
 		await _ticks(1)
 		touched = touched or rams.tracker.in_contact(a.ship.get_instance_id(), b.ship.get_instance_id())
 	assert_true(touched, "Jolt reported the scrape")
-	assert_true(rams.kept.has(RamTracker.pair_key(a.ship.get_instance_id(), b.ship.get_instance_id())),
+	assert_true(rams.kept.has(CountingResolver.pair_key(a.ship.get_instance_id(), b.ship.get_instance_id())),
 			"the resolver kept the pair touching while Jolt held it")
 
 
