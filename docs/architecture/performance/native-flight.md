@@ -36,7 +36,7 @@ Part of [Performance](../performance.md): the hit broad phase, body registry, na
 ### §17.8 The body registry and entity kinds (M4-T09)
 
 ```
-native/src/body_registry.rs     ScsBodyRegistry: the scan's bodies, read natively in one refresh a tick (removed by M4-T42)
+native/src/body_registry.rs (removed) ScsBodyRegistry: the scan's bodies, read natively in one refresh a tick (removed by M4-T42)
 src/ai/body_kind.gd             BodyKind: ship, capital, turret, missile, mine, static, prop; rocks and mines are obstacles
 ```
 

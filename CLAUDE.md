@@ -64,6 +64,7 @@ File format (from M9.5 on): the milestone file holds the header, questions, acce
 the task table and the order, and stays under about 15k tokens. Each task's detail lives in `docs/milestones/<m>/T<nn>.md`, at
 most 30 lines; as-built notes go to the area's architecture page in the same commit. M10's file only shrinks until M10 closes.
 A mission milestone starts from `docs/milestones/templates/mission-milestone.md`.
+A path after "new" in these files names a file yet to make.
 
 Every milestone file in `docs/milestones/` has an ordered task table (`## Task breakdown (ordered)`) with a **Status**
 column: `done` (merged into the milestone branch, its "Done" notes written), `in progress`, `not started`, or `not

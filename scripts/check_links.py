@@ -5,10 +5,12 @@ Checked over docs/**/*.md, CLAUDE.md, info.md and .claude/skills/**/SKILL.md:
 - every relative markdown link points at a file or directory (not into the ignored references/ or reports/), and its `#anchor` at a heading (GitHub's slug rule);
 - every path that starts with src/, native/, tools/, scripts/, tests/, data/, assets/ or docs/ exists, wherever it is named: in a link,
   in backticks (also inside a command such as `python3 scripts/x.py --quick` or a pointer such as `src/a.gd::method`) and in fenced
-  code blocks. Skipped: assets/generated/, references/, reports/, .tools/, globs, placeholders (<id>, T<nn>, $VAR, {a,b}), a
-  path right after the word "new" (a file still to be made) and paths on a line that says they were removed or replaced (in a
-  fenced block, also on that entry's indented continuation lines). An assets/ or tests/ path may be short for one under
-  tools/procgen/, as the generator pages write them; `a|b.ext` checks its first alternative.
+  code blocks; `res://<path>` is checked as `<path>`. Skipped: assets/generated/, references/, reports/, .tools/, globs,
+  placeholders (<id>, T<nn>, $VAR, {a,b}) and a path the text retires: followed by "(removed)", "(gone)", "(deleted)", "was
+  removed", "is gone" or "replaced by", or right after "removed" or "deleted" (also a list: "removed `a`, `b` and `c`"); in
+  "X replaced by Y" only X. A negation ("never removed") retires nothing. In the task and plan files of a milestone not yet
+  accepted, a path right after the word "new" names a file still to be made and is skipped too. A Python path under assets/ or
+  tests/ may be short for one under tools/procgen/, as the generator pages write them; `a|b.ext` checks its first alternative.
 docs/history/, the milestones' notes/ folders (work logs that name the old paths they moved) and the files of accepted
 milestones (the Status column of docs/roadmap.md) are historical records, so they get the link check but not the path check.
 
@@ -26,12 +28,20 @@ PATH_ROOTS = ("src/", "native/", "tools/", "scripts/", "tests/", "data/", "asset
 SKIP_PATHS = ("assets/generated/", "references/", "reports/", ".tools/")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 TICKED = re.compile(r"`([^`\n]+)`")
-# A rooted path inside a longer span; not one that follows a scheme or another path (res://tests, a/src/b).
-ROOTED = re.compile(r"(?<![\w./:-])((?:" + "|".join(re.escape(r) for r in PATH_ROOTS) + r")[^\s`'\"(),;\[\]]*)")
+# A rooted path inside a longer span, also behind res://; not one that follows another scheme or path (user://x, a/src/b).
+ROOTED = re.compile(r"(?<![\w./:-])(?:res://)?((?:" + "|".join(re.escape(r) for r in PATH_ROOTS) + r")[^\s`'\"(),;\[\]]*)")
 MILESTONE_ROW = re.compile(r"\|\s*\**M(\d+(?:\.\d+)?)\b[^|]*\|\s*([^|]*)\|")
 MILESTONE_DOC = re.compile(r"docs/milestones/m(\d+(?:\.\d+)?)[-/]")
-# The word, not part of a path such as scripts/gone.sh.
-RETIRED = re.compile(r"(?<![\w/.-])(?:removed|gone|deleted|replaced by)(?![\w/.-])", re.IGNORECASE)
+# A retirement tied to the path it follows: "`x` (removed)", "`x` and `y` were removed", "`x` replaced by `y`".
+_ITEM = r"[`'\"]?[^\s`'\",;()]+[`'\"]?"
+RETIRED_AFTER = re.compile(r"^[`'\"]?(?:\s*(?:,|\band\b)\s*" + _ITEM + r")*(?:\s+[\w-]+){0,3}?\s*"
+                           r"(?:\(\s*(?:removed|gone|deleted|replaced by)\b"
+                           r"|(?:was|were|is|are|has been|have been|got)\s+(?:removed|gone|deleted|replaced by)\b"
+                           r"|replaced by\b)", re.IGNORECASE)
+# A retirement tied to the path (or list of paths) right after it: "removed `x`", "deleted: `a`, `b` and `c`".
+RETIRED_BEFORE = re.compile(r"(?<![\w/.-])(?:removed|deleted)\s*:?\s*(?:" + _ITEM + r"\s*(?:,|\band\b)\s*)*[`'\"]?\s*$",
+                            re.IGNORECASE)
+NEGATION = re.compile(r"\b(?:not|never)\b|n't\b", re.IGNORECASE)
 SHORT_FOR = {"assets/": "tools/procgen/", "tests/": "tools/procgen/"}
 
 
@@ -87,24 +97,45 @@ def headings(path: Path, slug, cache: dict[Path, set[str]]) -> set[str]:
     return cache[path]
 
 
-def rooted_paths(text: str) -> list[str]:
-    """The path part of every rooted path in a span or code line, without a :line or ::member suffix or end punctuation."""
-    out = []
-    for token in ROOTED.findall(text):
-        token = token.partition("#")[0].partition(":")[0]
-        if "|" in token:
-            first, *_, last = token.split("|")
-            token = first if "." in first.rsplit("/", 1)[-1] or "." not in last else first + "." + last.rsplit(".", 1)[-1]
-        token = token.rstrip(".")
-        if token:
-            out.append(token)
-    return out
+def retired(before: str, after: str) -> bool:
+    """Whether the words around one named path say that path itself is gone, so it is history rather than a pointer."""
+    m = RETIRED_AFTER.match(after)
+    if m and not NEGATION.search(m.group(0)):
+        return True
+    m = RETIRED_BEFORE.search(before)
+    return bool(m) and not re.search(r"(?:\b(?:not|never)|n't)\s*$", before[:m.start()], re.IGNORECASE)
+
+
+def clean_path(token: str) -> str:
+    """The path part of a rooted token, without a :line or ::member suffix or end punctuation."""
+    token = token.partition("#")[0].partition(":")[0]
+    if "|" in token:
+        first, *_, last = token.split("|")
+        token = first if "." in first.rsplit("/", 1)[-1] or "." not in last else first + "." + last.rsplit(".", 1)[-1]
+    return token.rstrip(".")
+
+
+def named_paths(line: str, fenced: bool, new_skips: bool) -> list[str]:
+    """The rooted paths a line names that are still pointers: not retired by the words around them."""
+    found = []  # (path, text before it, text after it)
+    if fenced:
+        found = [(clean_path(m.group(1)), line[:m.start()], line[m.end():]) for m in ROOTED.finditer(line)]
+    else:
+        for span in TICKED.finditer(line):
+            before, after = line[:span.start()], line[span.end():]
+            if new_skips and re.search(r"\bnew\s*$", before):
+                continue
+            found += [(clean_path(t), before, after) for t in ROOTED.findall(span.group(1))]
+        found += [(m.group(1).partition("#")[0], line[:m.start()], line[m.end():]) for m in LINK.finditer(line)
+                  if not m.group(1).startswith(("http", "#", ".", "/"))]
+    return [p for p, before, after in found if p and not retired(before, after)]
 
 
 def exists(root: Path, text: str) -> bool:
     if (root / text).exists():
         return True
-    return any(text.startswith(short) and (root / base / text).exists() for short, base in SHORT_FOR.items())
+    return text.endswith(".py") and any(text.startswith(short) and (root / base / text).exists()
+                                        for short, base in SHORT_FOR.items())
 
 
 def checkable_path(text: str) -> bool:
@@ -121,13 +152,12 @@ def check(root: Path = ROOT) -> list[str]:
     for page in doc_files(root):
         rel = page.relative_to(root).as_posix()
         exempt = path_exempt(rel, accepted)
-        fenced = retired = False
+        new_skips = bool(MILESTONE_DOC.match(rel))
+        fenced = False
         for number, line in enumerate(page.read_text(encoding="utf8").splitlines(), 1):
             if line.lstrip().startswith("```"):
                 fenced = not fenced
                 continue
-            continues = fenced and line[:1].isspace()
-            retired = bool(RETIRED.search(line)) or (continues and retired)
             if not fenced:
                 for target in LINK.findall(line):
                     if re.match(r"[a-z][a-z0-9+.-]*:", target) or target.startswith("//"):
@@ -140,15 +170,9 @@ def check(root: Path = ROOT) -> list[str]:
                         problems.append(f"{rel}:{number}: broken link {target}")
                     elif anchor and dest.suffix == ".md" and dest.is_file() and anchor not in headings(dest, slug, cache):
                         problems.append(f"{rel}:{number}: no heading for anchor {target}")
-            if exempt or retired:
+            if exempt:
                 continue
-            if fenced:
-                candidates = rooted_paths(line)
-            else:
-                candidates = [p for span in TICKED.finditer(line) if not re.search(r"\bnew\s*$", line[:span.start()])
-                              for p in rooted_paths(span.group(1))]
-                candidates += [m.partition("#")[0] for m in LINK.findall(line) if not m.startswith(("http", "#", ".", "/"))]
-            for text in candidates:
+            for text in named_paths(line, fenced, new_skips):
                 if checkable_path(text) and not exists(root, text):
                     problems.append(f"{rel}:{number}: path does not exist: {text}")
     return sorted(set(problems), key=lambda s: (s.split(":")[0], int(s.split(":")[1]), s))

@@ -20,7 +20,7 @@ tools/procgen/core/manifest.py        validate_mesh_section: the contract's keys
 tools/procgen/styles/__init__.py      Style.panel_lattice (what shade_panels paints, per point) and the wear, groove and hatch parameters
 tools/procgen/assets/starfury_aurora.py  markings_for: the pods' bands and squadron numbers, the flanks' letters, the soot
 src/rendering/mesh_assets.gd          MeshAssets: a hull's textured mesh with a StandardMaterial3D per surface (or T27's painted mesh)
-src/rendering/paint_meshes.gd         PaintMeshes: the old name, a subclass of MeshAssets until T31 removed it
+src/rendering/paint_meshes.gd (removed) PaintMeshes: the old name, a subclass of MeshAssets until T31 removed it
 src/rendering/look_scene.gd           LookScene: the `sheet` command that parks one ship for the look sheets
 src/environment/space_environment.gd  settings.ambient_level: the environment's ambient light, live
 scripts/look_sheet.sh, look_sheet.gd  the look sheet: every shot and the composed sheet, on the real renderer
@@ -149,7 +149,7 @@ src/rendering/look_scene.gd           the `livery` command and provider; the `sh
 tools/procgen/assets/raider_fighter.py  the raider's textured mesh: its own darker paint, soot, the two engine glows, render_triangles
 tools/procgen/assets/nav_buoy.py      the buoy's textured mesh and the beacon's lens (an amber glass collar under the beacon)
 tools/procgen/assets/capital_hulls.py the capital boxes textured: plating sized to the hull, window rows on both flanks
-tools/procgen/assets/b5_station.py    the station's drum and frame textured: bands, cargo modules, the command sphere's window rings (replaced by babylon5_station.py, M7-T04)
+tools/procgen/assets/b5_station.py (replaced by babylon5_station.py, M7-T04) the station's drum and frame textured: bands, cargo modules, the command sphere's window rings
 tools/procgen/core/markings.py        window markings (rows on a face, rings round an axis) that glow (`_window_cover`); plating.py `wear_scale` for big hulls
 tools/procgen/core/textured_mesh.py   chunk cuts (a chunk's faces on the parent's atlas), the normal map's scale
 tools/procgen/core/chunks.py          ChunkCut and the chunks' mesh entry; core/pieces.py the pieces' textured meshes

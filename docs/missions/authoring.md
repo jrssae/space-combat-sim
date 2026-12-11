@@ -71,8 +71,8 @@ must reach the debrief in success with no error and no pool run dry. Your own te
 "mission": {
   "title": "Picket duty",
   "briefing": "Hold NAV ALPHA until the convoy is through.",
-  "script": "res://data/missions/picket_duty.gd",
-  "dialog": "res://data/dialog/picket_duty.json",
+  "script": "res://data/missions/<id>.gd",
+  "dialog": "res://data/dialog/<id>.json",
   "order": 50,
   "closing_lines": {"player destroyed": "alpha_2_leader_down"},
   "objectives": [
