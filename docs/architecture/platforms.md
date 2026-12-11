@@ -54,7 +54,9 @@ milestone numbers D9.1 to D9.8, since D9 is already taken above; D13 carries the
   entry no `Scs*` class registers and `NativeLib.refusal` stops the game. Nothing else spells the file name: scripts call
   `native_lib_name` (`scripts/native_lib_name.sh`), GDScript `NativeLib.library_file()`.
 - **Windows build:** MSVC with the C runtime linked statically (`native/.cargo/config.toml`, `+crt-static`), so the DLL needs no
-  VC++ runtime DLL. A new crate must build that way; the Windows job proves it. Windows locks a loaded DLL, so
+  VC++ runtime DLL. A new crate must build that way; the Windows job proves it. Linux cross-builds the same DLL with cargo-xwin
+  for the zip run under Proton before a push (`build_native.sh --target windows`, `build_release.sh --windows`; M9.6-T13); the
+  api-custom bindings come from the Linux editor of the same version (one API dump for every platform). Windows locks a loaded DLL, so
   `build_native.sh` refuses while a Godot has it open.
 - **Game files** go through `user://` and `res://` only: `user://` is `~/.local/share/godot/app_userdata/space-combat-sim/` on Linux
   and `%APPDATA%\Godot\app_userdata\space-combat-sim\` on Windows. No absolute or Unix path in game code, and nothing written beside

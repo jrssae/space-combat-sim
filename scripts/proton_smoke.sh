@@ -5,12 +5,15 @@
 # console wrapper behaves (a note, not a check: Windows CI is where it is checked). It proves the zip, the DLL's load, both
 # renderers and %APPDATA% minutes after a push; it proves nothing about bit-exact parity with real Windows (Wine's C runtime
 # is not Microsoft's).
-# Usage: proton_smoke.sh [<run id>] [--keep-prefix]
+# Usage: proton_smoke.sh [<run id> | --local <zip>] [--keep-prefix] [--mute]
 #   <run id>       a CI run with a windows-release artifact (default: the latest green CI run on the current branch, else main)
+#   --local <zip>  a zip built on this machine instead (build_release.sh --windows); its run id is "local"
 #   --keep-prefix  reuses the prefix of an earlier run and leaves it in place afterwards (default: fresh, then removed)
+#   --mute         the windows run with --audio-driver Dummy, so the audio driver check is skipped (default: the real driver)
 # The Wine prefix is reports/proton/prefix/, never one of Steam's. Output: reports/proton/<run id>/ (zip, release/, logs,
 # summary.txt); screenshots: references/screenshots/M9-T16 proton/<run id>/. A switched-off pad is noted, not failed.
-# Linux only; needs umu-run, gh (logged in), unzip and the pinned Proton below. Exit 0 only when every check passed.
+# Linux only; needs umu-run, gh (logged in; not for --local), unzip and the pinned Proton below. Exit 0 only when every check
+# passed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -28,12 +31,12 @@ export TMPDIR="${TMPDIR:-${ROOT}/reports/tmp}"
 mkdir -p "${TMPDIR}"
 
 die() { echo "proton_smoke.sh: $*" >&2; exit 1; }
-usage() { echo "usage: proton_smoke.sh [<run id>] [--keep-prefix]" >&2; exit 2; }
+usage() { echo "usage: proton_smoke.sh [<run id> | --local <zip>] [--keep-prefix] [--mute]" >&2; exit 2; }
 
 require_tools() {
     [[ "$(uname -s)" == Linux ]] || die "Linux only"
     command -v umu-run > /dev/null 2>&1 || die "umu-run is not installed (package umu-launcher)"
-    command -v gh > /dev/null 2>&1 || die "gh is not installed; it downloads CI's windows-release artifact"
+    [[ -n "${LOCAL_ZIP}" ]] || command -v gh > /dev/null 2>&1 || die "gh is not installed; it downloads CI's windows-release artifact"
     command -v unzip > /dev/null 2>&1 || die "unzip is not installed"
     [[ -x "${PROTON_DIR}/proton" ]] || die "no ${PROTON_NAME} at ${PROTON_DIR}; install it (e.g. with ProtonUp-Qt)"
 }
@@ -48,9 +51,14 @@ latest_green_run() {
     done
 }
 
-# Downloads and unpacks the run's zip, once; a second call for the same run reuses it.
+# Downloads and unpacks the run's zip, once; a second call for the same run reuses it. A local zip is copied in each time.
 fetch_release() {
     local run="$1" outdir="$2" zips=()
+    if [[ -n "${LOCAL_ZIP}" ]]; then
+        rm -rf "${outdir}/download"
+        mkdir -p "${outdir}/download"
+        cp "${LOCAL_ZIP}" "${outdir}/download/"
+    fi
     shopt -s nullglob
     zips=("${outdir}"/download/*.zip)
     if (( ${#zips[@]} != 1 )); then
@@ -135,17 +143,18 @@ headless_smoke() {
 # One window under the given rendering driver; the driver `state render` reports must be the one asked for.
 windowed_run() {
     local driver="$1" outdir="$2" shot="$3"
-    local log="${outdir}/windowed_${driver}.log" code=0 ok=1 why="" start="${SECONDS}"
+    local log="${outdir}/windowed_${driver}.log" code=0 ok=1 why="" start="${SECONDS}" audio=()
+    (( MUTE )) && audio=(--audio-driver Dummy)
     rm -f "${shot}"
-    "${ROOT}/scripts/godot_lock.sh" read --gpu -- timeout 240 "${outdir}/proton_launcher.sh" --rendering-driver "${driver}" -- \
+    "${ROOT}/scripts/godot_lock.sh" read --gpu -- timeout 240 "${outdir}/proton_launcher.sh" --rendering-driver "${driver}" "${audio[@]}" -- \
         "--console-exec=wait 10; state render; wait 300; state render; state joypads; screenshot \"Z:${shot}\"; quit" \
         > "${log}" 2>&1 || code=$?
     local elapsed=$((SECONDS - start))
     (( code == 0 )) || { ok=0; why="exit ${code}"; }
     [[ -s "${shot}" ]] || { ok=0; why="${why} no screenshot"; }
     if grep -q "ERROR:" "${log}"; then ok=0; why="${why} ERROR line"; fi
-    # The runs keep the real audio driver: Godot only warns when it cannot start one.
-    if grep -qi "audio drivers failed" "${log}"; then ok=0; why="${why} no audio driver"; fi
+    # The runs keep the real audio driver unless muted: Godot only warns when it cannot start one.
+    if (( ! MUTE )) && grep -qi "audio drivers failed" "${log}"; then ok=0; why="${why} no audio driver"; fi
     grep -qE "render\.driver *= *\"?${driver}\b" "${log}" || { ok=0; why="${why} state render does not name ${driver}"; }
     grep -qE "render\.gpu *=.*6950" "${log}" || { ok=0; why="${why} not on the RX 6950 XT"; }
     if (( ok )); then echo "${driver} window: ok (${elapsed} s)"; else echo "${driver} window: FAILED (${why# }; ${log#"${ROOT}"/})"; fi
@@ -198,15 +207,27 @@ wrapper_note() {
     kill_prefix
 }
 
+LOCAL_ZIP=""
+MUTE=0
+
 main() {
-    local run="" keep=0 arg
-    for arg in "$@"; do
-        case "${arg}" in
+    local run="" keep=0
+    while (( $# )); do
+        case "$1" in
             --keep-prefix) keep=1 ;;
-            [0-9]*) run="${arg}" ;;
+            --mute) MUTE=1 ;;
+            --local)
+                [[ -f "${2:-}" ]] || die "--local takes the path of a zip"
+                LOCAL_ZIP="$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"
+                run=local
+                shift
+                ;;
+            [0-9]*) run="$1" ;;
             *) usage ;;
         esac
+        shift
     done
+    [[ -n "${LOCAL_ZIP}" && "${run}" != local ]] && usage
     require_tools
     [[ -n "${run}" ]] || run="$(latest_green_run)"
     [[ -n "${run}" ]] || die "no green CI run on this branch or main"
@@ -219,8 +240,15 @@ main() {
     write_launcher "${outdir}/proton_launcher.sh" "${outdir}/release/B5-Space-Combat-Sim.exe"
     trap kill_prefix EXIT
     {
-        echo "== Windows release under ${PROTON_NAME}, CI run ${run} ($(date -Is)) =="
-        echo "zip: $(basename "${ZIP}"), $(stat -c %s "${ZIP}") bytes; commit $(gh run view "${run}" --json headSha -q '.headSha[0:8]')"
+        local commit
+        if [[ -n "${LOCAL_ZIP}" ]]; then
+            commit="$(git -C "${ROOT}" rev-parse --short=8 HEAD)$(git -C "${ROOT}" diff --quiet HEAD -- || echo ", working tree changed")"
+            echo "== Windows release under ${PROTON_NAME}, local zip ${LOCAL_ZIP#"${ROOT}"/} ($(date -Is)) =="
+        else
+            commit="$(gh run view "${run}" --json headSha -q '.headSha[0:8]')"
+            echo "== Windows release under ${PROTON_NAME}, CI run ${run} ($(date -Is)) =="
+        fi
+        echo "zip: $(basename "${ZIP}"), $(stat -c %s "${ZIP}") bytes; commit ${commit}"
         # Making the prefix takes a while and prints much; done apart so the smoke's log holds only the game.
         if WINEPREFIX="${PREFIX}" PROTONPATH="${PROTON_DIR}" GAMEID=umu-default PROTONFIXES_DISABLE=1 UMU_RUNTIME_UPDATE=0 \
             timeout 600 umu-run wineboot -u > "${outdir}/prefix_init.log" 2>&1; then

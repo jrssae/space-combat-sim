@@ -3,7 +3,8 @@
 # release build (editor builds are slower at GDScript). Not part of setup_godot.sh or CI. Idempotent; the 1.35 GB archive is
 # downloaded to a temporary folder, verified by SHA-512, and deleted again. Only the two Linux x86_64 templates are kept (on Windows,
 # the two windows_*_x86_64.exe templates and their _console.exe wrappers; on macOS, macos.zip, whose .app template has had the arm64
-# binaries an arm64 preset asks for since 4.8).
+# binaries an arm64 preset asks for since 4.8). Usage: setup_export_templates.sh [--windows]; --windows, on Linux, also keeps the
+# Windows templates, for the Windows zip built here (build_release.sh --windows).
 #
 # Repeat a release run (M4-T03r). A template cannot open a project folder (it rejects --path), so measure an export:
 #   1. Snapshot the commit so working-tree edits never reach the numbers: git archive <commit> | tar -x -C <snap>, copy
@@ -34,13 +35,20 @@ TPZ_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_V
 TPZ_SHA512="1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT}/scripts/lib_platform.sh"
+WINDOWS_TEMPLATES=(windows_release_x86_64.exe windows_debug_x86_64.exe windows_release_x86_64_console.exe windows_debug_x86_64_console.exe)
 if is_windows; then
-    KEEP=(windows_release_x86_64.exe windows_debug_x86_64.exe windows_release_x86_64_console.exe windows_debug_x86_64_console.exe)
+    KEEP=("${WINDOWS_TEMPLATES[@]}")
 elif is_macos; then
     KEEP=(macos.zip)
 else
     KEEP=(linux_release.x86_64 linux_debug.x86_64)
 fi
+for arg in "$@"; do
+    case "${arg}" in
+        --windows) is_windows || is_macos || KEEP+=("${WINDOWS_TEMPLATES[@]}") ;;
+        *) echo "usage: setup_export_templates.sh [--windows]" >&2; exit 2 ;;
+    esac
+done
 DEST="${ROOT}/.tools/godot/templates"
 
 have_all() {

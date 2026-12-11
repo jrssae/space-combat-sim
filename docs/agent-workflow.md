@@ -78,6 +78,20 @@ git read-tree HEAD && git apply --cached my.patch && git commit -m "..."
 Never amend, rebase or rewrite a commit; a mistake is fixed by a new commit. Do not commit `assets/generated/`, `.tools/`,
 `.godot/`, `references/` or `reports/`.
 
+## Before a push (local CI)
+
+The controller pushes only after this gate passes on the commit to push (Q9 of M9.6); GitHub CI still runs after the push.
+
+1. Linux: `scripts/run_tests.sh --standard --jobs N` (exit 0).
+2. Windows under Proton, from this machine: `scripts/build_release.sh --windows --no-gen --no-smoke`, then
+   `scripts/proton_smoke.sh --local build/windows-local/B5-Space-Combat-Sim-<version>-windows-x86_64.zip --mute` (every check
+   ok; `build_release.sh --windows --no-gen` runs both, without `--mute`). The DLL is cross-built by cargo-xwin with the static
+   C runtime; once per machine, `scripts/setup_xwin.sh --accept-license` (Microsoft's CRT/SDK terms, in `docs/third-party.md`).
+   Build the zip from the commit to push: the export packs the working tree.
+3. Push. macOS is GitHub's `macos` job only: gobook cannot fetch unpushed commits. When that job fails or never gets a runner,
+   the controller gives the maintainer the commands to run on gobook (`scripts/run_tests.sh --quick`,
+   `scripts/build_release.sh --no-gen --unsigned`).
+
 ## Milestone files
 
 - A milestone file holds the header, the questions, the acceptance criteria, the working rules, the task table
@@ -178,6 +192,9 @@ scripts/release_macos.sh vX.Y.Z [--reuse]                       # Apple Silicon 
 scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]   # Linux only: the distrobox containers for other distributions
 scripts/distro_smoke.sh [arch|cachyos|mint|all|host]            # Linux only: the Linux release in those boxes, Wayland and X11, glibc floor
 scripts/proton_smoke.sh [<CI run id>]                           # Linux only: CI's Windows zip under Proton
+scripts/setup_xwin.sh --accept-license                          # Linux only, once: cargo-xwin and Microsoft's CRT/SDK into .tools/ for the Windows DLL
+scripts/build_release.sh --windows [--no-gen] [--no-smoke]      # Linux only: the Windows zip built here (build/windows-local/), then proton_smoke.sh --local on it
+scripts/proton_smoke.sh --local <zip> [--mute]                  # Linux only: a local Windows zip under Proton (--mute: Dummy audio in the windows)
 scripts/check_links.py                                          # no doc link or named path dangles
 scripts/check_sections.py                                       # every cited architecture § names a section
 scripts/size_ratchet.py                                         # no file past its size limit; the mission reading budget
