@@ -87,6 +87,15 @@ class TaskIdsTest(unittest.TestCase):
                 self.assertEqual(task_ids.main(["M99-T01", "M9.6-T02"], root), 1)
             self.assertEqual(out.getvalue().splitlines(), ["M99-T01 (no milestone file)", "T02 (not started)"])
 
+    def test_a_task_missing_from_a_known_milestone_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "docs/milestones/m9.6-y.md", TABLE)
+            write(root, "docs/roadmap.md", "| M9.6 Engine | in progress |\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(task_ids.main(["M9.6-T99"], root), 1)
+            self.assertEqual(out.getvalue().splitlines(), ["T99 (not in the table)"])
+
     def test_qualified_ids_alone_need_no_current_milestone(self):
         for rows in ("", "| M9.5 Upkeep | in progress |\n| M9.6 Engine | in progress |\n"):
             with tempfile.TemporaryDirectory() as root:

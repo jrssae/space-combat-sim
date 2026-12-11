@@ -377,6 +377,7 @@ def main(argv=None, root: str = ROOT) -> int:
         rows = cache.setdefault(path, tasks(path))
         if tid not in rows:
             print(f"{tid} (not in the table)")
+            code = 1
             continue
         desc, status = rows[tid]
         print(f"{tid} ({desc})" + (f"  [{status}]" if a.status else ""))

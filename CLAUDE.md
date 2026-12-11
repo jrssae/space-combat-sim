@@ -78,8 +78,8 @@ does not move.
   shared checkout").
 - Comments explain the goal of a method or the purpose of complex logic, short and human readable. New comments carry no
   task ids, dates or "the maintainer". US spelling in docs, comments and messages.
-- When you mention a task to the user, add a one-sentence description in parentheses: "After that I'll start T19 (the LOD
-  chain for far ships)." `scripts/task_ids.py` looks them up.
+- When you mention a task to the user, add a one-sentence description in parentheses: "After that I'll start T<nn> (what it
+  does, in one sentence)." `scripts/task_ids.py` looks them up.
 - Judging how something looks or feels is the maintainer's `(H)`. Without a GPU, mark GPU checks `(H)`; never fake them.
 
 ## Agents
