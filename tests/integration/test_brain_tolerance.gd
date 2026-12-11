@@ -3,17 +3,11 @@ extends GutTest
 ## `spread` layouts at 50 ships, seeds 1 to 3, every fighter on its layout profile and invulnerable as the bench flies them;
 ## the real ships, drivers, resolver and Jolt, each fight in a space of its own).
 ##
-## Since M4-T37 both references are recordings (`tests/fixtures/parity/brain_tolerance.json`, `ParityFixture`), taken before
-## the GDScript brains' switch and the single-thread step were removed:
-## - `gdscript`: the fight on the GDScript brains on the single-thread step, Q16's reference. The native brains matched it bit
-##   for bit on that step (checked when it was recorded). On the threaded step a command reaches its ship one tick later
-##   (Q53), which the maintainer accepted with new reference outcomes: the behaviour mix stays within Q16's 5 points, the hits
-##   within 20 % (16 % measured at worst), and the twins drift apart by hundreds of metres by 10 s, so they are printed, not
-##   gated. Since M10-T14's follow-up (Q76) the Starfury fires both cannons, twice the bolts the GDScript fight flew, and that
-##   fight cannot be flown again, so its hits are printed, not gated; the mix and the bit-for-bit native gate stay.
-## - `native`: the native fight on the delayed step (the threaded step's bit-for-bit reference), which the threaded fight
-##   must give exactly: the same hits, the same mix and every ship at the same place at 10 s. In the Windows mode (M9-T05)
-##   the delayed fight is flown live instead, since Jolt's bits are Linux's only on Linux.
+## The reference is a recording (`tests/fixtures/parity/brain_tolerance.json`, `ParityFixture`): `native`, the native fight on
+## the delayed step (the threaded step's bit-for-bit reference), which the threaded fight must give exactly: the same hits, the
+## same mix and every ship at the same place at 10 s. In the Windows mode the delayed fight is flown live instead, since
+## Jolt's bits are Linux's only on Linux. The GDScript brains' fight, once a second reference for the behaviour mix, is
+## retired: its path is gone, so it could not be flown again after an engine change (the parity README).
 
 const LAYOUTS: Array[StringName] = [BenchLayout.FURBALL, BenchLayout.SPREAD]
 const SHIPS: int = 50
@@ -21,7 +15,6 @@ const SEEDS: Array[int] = [1, 2, 3]
 const TICKS: int = 1800
 const COMPARE_AT_TICK: int = 600
 const SAMPLE_EVERY: int = 5
-const MIX_TOLERANCE: float = 0.05
 const FIXTURE: String = "brain_tolerance"
 const SETTINGS: Array[StringName] = [&"sim_step", &"friendly_fire"]
 
@@ -50,7 +43,7 @@ func after_each() -> void:
 	ContactScan.invalidate()
 
 
-func test_native_brains_stay_within_q16s_tolerance_on_every_seed() -> void:
+func test_the_threaded_native_fight_is_the_recorded_one_on_every_seed() -> void:
 	for layout: StringName in LAYOUTS:
 		for seed_value: int in SEEDS:
 			var label: String = "%s %d seed %d" % [layout, SHIPS, seed_value]
@@ -77,27 +70,8 @@ func test_native_brains_stay_within_q16s_tolerance_on_every_seed() -> void:
 				Settings.set_value(&"sim_step", &"threaded")
 				assert_eq(ParityFixture.encode(outcome), ParityFixture.encode(delayed),
 						"%s, Windows mode: the threaded fight is the delayed one, bit for bit" % label)
-			var reference: Dictionary = recorded["gdscript"]
-			var hits_n: int = native["hits"]
-			var hits_g: int = int(reference["hits"])
-			var mix_n: Dictionary = native["mix"]
-			var mix_g: Dictionary = reference["mix"]
-			var worst_mix: float = 0.0
-			var worst_id: String = ""
-			for id: String in AiPilot.TIE_ORDER:
-				var d: float = absf(float(mix_n.get(id, 0.0)) - float(mix_g.get(id, 0.0)))
-				if d > worst_mix:
-					worst_mix = d
-					worst_id = id
 			var twins: PackedVector3Array = native["at_10s"]
-			var farthest: float = 0.0
-			var at_g: Array = reference["at_10s"]
-			for i: int in mini(twins.size(), at_g.size()):
-				farthest = maxf(farthest, twins[i].distance_to(Vector3(at_g[i][0], at_g[i][1], at_g[i][2])))
-			gut.p("%s: hits native %d against the GDScript %d; mix native %s against %s (worst %s %.3f); farthest twin at 10 s %.2f m; %d native thinks" % [
-					label, hits_n, hits_g, mix_n, mix_g, worst_id, worst_mix, farthest, int(native["native_thinks"])])
-			gut.p("%s: hits %.0f %% of the GDScript fight's (Q76's two cannons; printed, not gated)" % [label, 100.0 * hits_n / maxf(hits_g, 1.0)])
-			assert_lte(worst_mix, MIX_TOLERANCE, "%s: the behaviour mix within 5 points (%s differs by %.3f)" % [label, worst_id, worst_mix])
+			gut.p("%s: hits %d; mix %s; %d native thinks" % [label, int(native["hits"]), native["mix"], int(native["native_thinks"])])
 			assert_eq(twins.size(), SHIPS, "%s: every ship compared" % label)
 
 
@@ -105,11 +79,6 @@ func test_native_brains_stay_within_q16s_tolerance_on_every_seed() -> void:
 static func _outcome(fight: Dictionary) -> Dictionary:
 	return {"hits": fight["hits"], "mix": fight["mix"], "at_10s": fight["at_10s"]}
 
-
-# The recording (M4-T37) was taken at `0586e3e`, whose game code is the tag `m4-gdscript-reference`'s (README): the GDScript fight on the single-thread step
-# (`gdscript`), which the native brains matched bit for bit on that step, and the native fight on the delayed step
-# (`native`). The GDScript brains' batch path and that step are gone, so `gdscript` is read, never recorded again; M7-T16
-# re-recorded `native` from the delayed step for the raider's new hull (README).
 
 
 ## The seeded fight: `layout` at `SHIPS` ships for `seed_value`, 30 s, with the native brains on or off. Returns the bolt hits,
