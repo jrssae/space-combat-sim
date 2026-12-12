@@ -221,8 +221,8 @@ func test_a_lined_up_ship_holds_short_while_the_vortex_closes() -> void:
 
 func test_a_ship_its_own_pilot_takes_across_the_plane_while_held_back_is_brought_round() -> void:
 	# An arrival has the gate, so departures wait with their own pilots flying them; this one, just short of the plane beside
-	# the mouth (between two arms) at 200 m/s, crosses it before its pilot can stop. Its route ends past the plane: the gate counts the miss and brings it round once the arrival is
-	# through.
+	# the mouth (between two arms) at 200 m/s, crosses it before its pilot can stop. Its route ends past the plane: the gate
+	# counts the miss and brings it round once the arrival is through.
 	var gate: Jumpgate = await _launch()
 	if gate == null:
 		return
@@ -265,6 +265,30 @@ func test_a_ship_that_crosses_on_the_axis_early_comes_round_outside_the_arms() -
 	assert_eq(gate.missed, 1, "it crossed the plane early, once")
 	assert_eq(back_through, 0, "never back through the mouth from behind")
 	gut.p("crossed early on the axis, round outside the arms: through in %.1f s" % t)
+
+
+func test_a_flown_ship_carried_out_of_the_zone_is_still_flown_in() -> void:
+	# Sent 3 km out in front heading away at 250 m/s: the gate takes it in the zone, and it carries on past the zone's edge
+	# while it turns and brakes. Out there the gate goes on flying it, back in and through.
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	var ship: Ship = _wingman()
+	if ship == null:
+		return
+	_place(gate, ship, Vector3(0.0, 0.0, -3000.0), Vector3(0.0, 0.0, -250.0))
+	var through: Array[bool] = [false]
+	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S)
+	var t: float = 0.0
+	var farthest: float = 0.0
+	while t < MISSED_LIMIT_S and not through[0]:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		farthest = maxf(farthest, gate.local_of(ship.global_position).length())
+	assert_gt(farthest, Jumpgate.LINE_UP_ZONE_M, "it left the zone (%.0f m out at most)" % farthest)
+	assert_true(through[0], "through within %.1f s (now at %s)" % [MISSED_LIMIT_S, gate.local_of(ship.global_position)])
+	assert_eq(gate.missed, 0, "never across the plane without being swallowed")
+	gut.p("carried %.0f m out of the zone, flown back: through in %.1f s" % [farthest, t])
 
 
 ## A ship that missed the mouth has to brake, come round and line up again.

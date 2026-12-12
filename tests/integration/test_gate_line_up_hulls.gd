@@ -5,8 +5,10 @@ extends GutTest
 ## Side-on: from 600 m beside the axis lane, crossing toward it. Fighters and shuttles cross at the traffic's cruise speed;
 ## a heavy hull, which could not stop on the lane from that (a Saturn 8 needs over a minute to turn round), at its own speed
 ## from `HEAVY_MPS`. On the route: the slowest turners as the traffic sends them, at its cruise speed down the departure
-## route. The fighter bounds of `test_gate_civilian_departure` (25 s) were set for Starfuries; heavy freighters get a generous
-## ceiling here. A slow file (one hull after another).
+## route. The route brings them in within a few degrees of the axis: they flow in (`GateLineUp.flows_in`) and latch near the
+## axis, so they do not exercise the side-on approach and its stop (the side-on starts do). The fighter bounds of
+## `test_gate_civilian_departure` (25 s) were set for Starfuries; heavy freighters get a generous ceiling here. A slow file
+## (one hull after another).
 
 ## The side-on start: 600 m beside the axis lane, 600 m out.
 const START := Vector3(600.0, 0.0, -600.0)

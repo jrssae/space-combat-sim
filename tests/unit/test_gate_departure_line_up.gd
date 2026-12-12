@@ -174,25 +174,63 @@ func test_the_line_up_asks_no_more_across_than_the_lane_can_take() -> void:
 	var lane := Vector2(350.0, 200.0)
 	var across_cap: float = GateLineUp.mouth_brake_mps(mouth, lane, cap)
 	var join := Vector3(lane.x, lane.y, -GateLineUp.JOIN_LAST_M)
-	for side: float in [600.0, 200.0, 20.0, 2.0]:
+	for side: float in [2000.0, 600.0, 200.0, 20.0, 2.0]:
 		var at := Vector3(lane.x + side, lane.y, -GateLineUp.JOIN_LAST_M)
 		assert_eq(GateLineUp.line_up_target_of(at, lane), join, "side-on %.0f m: at its join point" % side)
-		var v: Vector3 = GateLineUp.line_up_velocity(at, lane, Jumpgate.AI_RUN_IN_MPS, mouth, cap)
+		var v: Vector3 = GateLineUp.line_up_velocity(at, Vector3.ZERO, lane, Jumpgate.AI_RUN_IN_MPS, mouth, cap)
 		assert_almost_eq(v.normalized().dot((join - at).normalized()), 1.0, 1e-4, "%.0f m: straight at it" % side)
+		assert_lte(v.length(), across_cap + 1e-3, "%.0f m: no faster across than the mouth can take" % side)
 		var braking: float = GateLineUp.stop_speed_mps(side, cap) * StoppingDistance.PLAN_MARGIN
-		assert_lte(v.length(), maxf(across_cap, braking) + 1e-3, "%.0f m: no faster than it can slow to the cap" % side)
-	var near: Vector3 = GateLineUp.line_up_velocity(Vector3(lane.x + 2.0, lane.y, -300.0), lane, 250.0, mouth, cap)
-	assert_almost_eq(near.length(), across_cap, 1e-3, "at the point: the cap across, no more")
+		assert_lte(v.length(), braking + 1e-3, "%.0f m: no faster than it can still stop at the point" % side)
+	assert_lt(GateLineUp.stop_speed_mps(20.0, cap) * StoppingDistance.PLAN_MARGIN, across_cap, "near it, stopping binds")
 	assert_eq(GateLineUp.line_up_target_of(Vector3(lane.x, lane.y, -2000.0), lane), Vector3(lane.x, lane.y, -800.0),
 			"far out: on the lane, its join distance ahead")
 
 
 func test_a_slow_turner_approaches_no_faster_than_it_can_stop() -> void:
 	var saturn := _cap(1.6, 0.02, 0.3)  # a Saturn 8 transport
-	var at := Vector3(1000.0, 0.0, -300.0)
-	var v: Vector3 = GateLineUp.line_up_velocity(at, Vector2.ZERO, Jumpgate.AI_RUN_IN_MPS, _mouth(), saturn)
-	assert_lte(GateLineUp.stop_m(v.length(), saturn), 1000.0, "it can stop in the 1 000 m left (%.1f m/s)" % v.length())
-	assert_lt(v.length(), StoppingDistance.speed_for_mps(1000.0, saturn.a_main), "slower than a mains-only profile")
+	for at: Vector3 in [Vector3(1000.0, 0.0, -300.0), Vector3(160.0, 0.0, -1200.0)]:
+		var to_join: float = at.distance_to(Vector3(0.0, 0.0, -GateLineUp.JOIN_LAST_M))
+		var braking: float = GateLineUp.stop_speed_mps(to_join, saturn) * StoppingDistance.PLAN_MARGIN
+		var target: Vector3 = GateLineUp.line_up_target_of(at, Vector2.ZERO)
+		var arrive: float = GateLineUp.arrival_mps(at, target, Jumpgate.AI_RUN_IN_MPS,
+				GateLineUp.mouth_brake_mps(_mouth(), Vector2.ZERO, saturn))
+		assert_lt(braking, arrive, "%s: stopping binds" % at)
+		var v: Vector3 = GateLineUp.line_up_velocity(at, Vector3.ZERO, Vector2.ZERO, Jumpgate.AI_RUN_IN_MPS, _mouth(), saturn)
+		assert_lte(v.length(), braking + 1e-3, "%s: no faster than it can stop at the join" % at)
+		assert_lte(GateLineUp.stop_m(v.length(), saturn), to_join, "%s: stops in the %.0f m left (%.1f m/s)" % [at, to_join,
+				v.length()])
+		assert_lt(v.length(), StoppingDistance.speed_for_mps(to_join, saturn.a_main), "%s: slower than mains only" % at)
+
+
+func test_a_ship_already_heading_in_on_its_lane_keeps_the_run_in_speed() -> void:
+	var at := Vector3(10.0, 0.0, -500.0)
+	var heading_in: Vector3 = GateLineUp.line_up_velocity(at, Vector3(0.0, 0.0, 200.0), Vector2.ZERO,
+			Jumpgate.AI_RUN_IN_MPS, _mouth(), _cap())
+	assert_almost_eq(heading_in.length(), Jumpgate.AI_RUN_IN_MPS, 1e-3, "flows on through at the run-in's speed")
+	var from_rest: Vector3 = GateLineUp.line_up_velocity(at, Vector3.ZERO, Vector2.ZERO, Jumpgate.AI_RUN_IN_MPS, _mouth(),
+			_cap())
+	assert_lt(from_rest.length(), Jumpgate.AI_RUN_IN_MPS, "from rest it comes to the point")
+
+
+func test_the_command_on_a_turned_gate_flies_the_world_space_line_up() -> void:
+	var gate := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(5000.0, 0.0, -2000.0))
+	var local := Vector3(600.0, 0.0, -900.0)
+	var world_velocity := Vector3(30.0, 0.0, 0.0)
+	var cap: ShipCapability = _cap()
+	var want: Vector3 = gate.basis * GateLineUp.line_up_velocity(local, gate.basis.inverse() * world_velocity, Vector2.ZERO,
+			Jumpgate.AI_RUN_IN_MPS, _mouth(), cap)
+	var got: Vector3 = GateLineUp.command_velocity(gate, local, world_velocity, Vector2.ZERO, Jumpgate.AI_RUN_IN_MPS, _mouth(),
+			cap)
+	assert_almost_eq(got.distance_to(want), 0.0, 1e-3, "the gate-local line-up, turned into the world")
+	var unturned: Vector3 = GateLineUp.line_up_velocity(local, world_velocity, Vector2.ZERO, Jumpgate.AI_RUN_IN_MPS, _mouth(),
+			cap)
+	assert_gt(got.distance_to(unturned), 1.0, "not the gate-local one taken as world space")
+	var command: FlightCommand = GateLineUp.command(gate, local, world_velocity, Basis.IDENTITY, Vector2.ZERO,
+			Jumpgate.AI_RUN_IN_MPS, _mouth(), cap)
+	var by_hand: FlightCommand = GateAutopilot.fly_at(world_velocity, want, Basis.IDENTITY, cap)
+	assert_eq([command.main_left, command.retro_left, command.strafe, command.rot],
+			[by_hand.main_left, by_hand.retro_left, by_hand.strafe, by_hand.rot], "it flies at that velocity")
 
 
 func test_behind_the_plane_it_goes_out_past_the_arms_before_turning_for_the_front() -> void:

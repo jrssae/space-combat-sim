@@ -89,7 +89,7 @@ var departure_forward: Vector3 = Vector3.BACK
 ## Ships placed through an arrival and handed back through a departure (tests, console).
 var arrived: int = 0
 var departed: int = 0
-## Departing ships that crossed the plane without being swallowed (tests).
+## Departing ships that crossed the plane near the gate (within `LINE_UP_ZONE_M`) without being swallowed (tests).
 var missed: int = 0
 ## Waiting ships placed a tick at most once the vortex is open (0: all at once). A battle's gate spreads a wave over a few
 ## ticks so no single tick pays for all of it.
@@ -338,8 +338,8 @@ func _step_departures() -> void:
 			var swallow: float = float(entry.get("swallow_s", 0.0))
 			_through_mouth(ship, entry["on_through"] as Callable, swallow if swallow > 0.0 else AI_SWALLOW_S)
 			continue
-		if was_z < 0.0 and local.z >= 0.0:
-			_missed(entry)  # past the plane beside the mouth or before it opened
+		if was_z < 0.0 and local.z >= 0.0 and local.length() <= LINE_UP_ZONE_M:
+			_missed(entry)  # past the plane beside the mouth or before it opened (far off, a crossing is no departure)
 		if local.z < 0.0:
 			entry.erase("behind")
 		if local.z < 0.0 and local.length() <= LINE_UP_ZONE_M or entry.has("behind") or entry.has("driver"):
@@ -357,10 +357,7 @@ func _step_departures() -> void:
 # The player's own jump has its own autopilot (`GateAutopilot` through `JumpgateHost`).
 func _fly_in(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 	var body := ship as Ship
-	var driver: AiPilotDriver = null
-	for child: Node in ship.get_children():
-		if child is AiPilotDriver and (child as AiPilotDriver).brain != null:
-			driver = child as AiPilotDriver
+	var driver: AiPilotDriver = _pilot_of(ship)
 	if body == null or body.spec == null or driver == null:
 		return
 	if not entry.has("capability"):
@@ -383,10 +380,10 @@ func _fly_in(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 			global_basis.inverse() * velocity, lane, fit, capability)
 	entry["lined_up"] = lined
 	if lined:
-		# At the plane no sooner than the vortex can take it; while it cannot (closing, or shut with the ship near enough to
-		# open it), creep in and hold short. One sent ahead of the opening (a paced follower) runs in as paced.
+		# At the plane no sooner than the vortex can take it; while it cannot (closing, or shut) and the ship is near enough to
+		# open it, creep in and hold short. Farther out (a paced follower sent ahead of the opening) it runs in as paced.
 		var open_in: float = vortex.open_in_s(JumpVortex.Direction.DEPARTURE)
-		if open_in == INF and (vortex.is_active() or local.length() <= DEPARTURE_OPEN_M):
+		if open_in == INF and local.length() <= DEPARTURE_OPEN_M:
 			speed = minf(speed, maxf(-local.z - GateAutopilot.WAIT_SHORT_M, 0.0) * 0.25)
 		elif open_in > 0.0 and open_in < INF:
 			speed = minf(speed, maxf(-local.z, 0.0) / open_in)
@@ -413,11 +410,12 @@ func arrival_first() -> bool:
 	return not _pending_arrivals.is_empty() or vortex.is_active() and vortex.direction == JumpVortex.Direction.ARRIVAL
 
 
-# A departing ship crossed the plane without being swallowed: the gate flies it (from now on, if it was not), round the arms
-# and back to the front (`GateLineUp.command`), and takes it in from there. Its own route ends past the plane, so letting it go
-# would leave it drifting and its departure never through.
+# A departing ship crossed the plane near the gate without being swallowed: counted, and one with an AI pilot is the gate's
+# from now on (if it was not already), flown round the arms and back to the front (`GateLineUp.command`) and in from there; its
+# own route ends past the plane. The gate cannot fly the player or a capital: their own helm brings them round.
 func _missed(entry: Dictionary) -> void:
-	entry["behind"] = true
+	if _pilot_of(entry["body"] as Node) != null:
+		entry["behind"] = true
 	entry["lined_up"] = false
 	missed += 1
 	push_warning("Jumpgate: %s crossed the plane without being swallowed" % (entry["body"] as Node).name)
@@ -430,11 +428,19 @@ func _hold_back(entry: Dictionary) -> void:
 		_release_flown(entry)
 		for key: String in ["capability", "driver", "lined_up"]:
 			entry.erase(key)
-	var z: float = to_local((entry["body"] as Node3D).global_position).z
-	if float(entry["z"]) < 0.0 and z >= 0.0:
+	var local: Vector3 = to_local((entry["body"] as Node3D).global_position)
+	if float(entry["z"]) < 0.0 and local.z >= 0.0 and local.length() <= LINE_UP_ZONE_M:
 		_missed(entry)  # its own pilot took it across the plane: the gate brings it round once the arrival is through
-	entry["z"] = z
+	entry["z"] = local.z
 	held_back += 1
+
+
+# The AI pilot flying `ship`, or null (the player, a capital).
+static func _pilot_of(ship: Node) -> AiPilotDriver:
+	for child: Node in ship.get_children():
+		if child is AiPilotDriver and (child as AiPilotDriver).brain != null:
+			return child as AiPilotDriver
+	return null
 
 
 # A departing ship crossed the mouth: it flies on down the funnel to the ring (M6-T22) and is handed back from there.

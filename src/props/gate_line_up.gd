@@ -103,11 +103,13 @@ static func arrival_mps(local: Vector3, target: Vector3, run_in_mps: float, acro
 	return maxf(across_cap_mps, 0.0) / across
 
 
-## The velocity the line-up asks of a ship not yet latched, gate-local (against the gate's rest), at `local`: toward its `lane` a
-## little ahead of it (`line_up_target_of`), so it joins the lane heading in rather than crossing it. On the way it goes no
-## faster than it could still stop in the distance left (`stop_speed_mps`, its turn counted, at the planning margin), and it
-## arrives at `arrival_mps`, so it stops at the point instead of running past it and circling it.
-static func line_up_velocity(local: Vector3, lane: Vector2, run_in_mps: float, mouth: VortexFit,
+## The velocity the line-up asks of a ship not yet latched, gate-local (against the gate's rest), at `local` moving at
+## `local_velocity`: toward its `lane` a little ahead of it (`line_up_target_of`), so it joins the lane heading in rather than
+## crossing it. It goes no faster than `arrival_mps` and no faster than it could still stop (`stop_speed_mps`, its turn
+## counted, at the planning margin) at the last join point (behind the plane: at the point it aims for), so it comes to the
+## lane instead of running past it and circling it; only a ship already heading in along its lane (`flows_in`) keeps the
+## run-in's speed on through the point.
+static func line_up_velocity(local: Vector3, local_velocity: Vector3, lane: Vector2, run_in_mps: float, mouth: VortexFit,
 		capability: ShipCapability) -> Vector3:
 	var target: Vector3 = line_up_target_of(local, lane)
 	var to: Vector3 = target - local
@@ -115,8 +117,21 @@ static func line_up_velocity(local: Vector3, lane: Vector2, run_in_mps: float, m
 	if dist < 1e-3:
 		return Vector3.ZERO
 	var arrive: float = arrival_mps(local, target, run_in_mps, mouth_brake_mps(mouth, lane, capability))
-	var brake: float = stop_speed_mps(dist, capability) * StoppingDistance.PLAN_MARGIN
-	return to / dist * minf(GateAutopilot.APPROACH_MPS, maxf(arrive, brake))
+	var stop_at: Vector3 = Vector3(lane.x, lane.y, -JOIN_LAST_M) if local.z < 0.0 else target
+	var brake: float = stop_speed_mps(local.distance_to(stop_at), capability) * StoppingDistance.PLAN_MARGIN
+	var speed: float = arrive if flows_in(local, local_velocity, lane) else minf(arrive, brake)
+	return to / dist * minf(GateAutopilot.APPROACH_MPS, speed)
+
+
+## Whether a ship at `local` moving at `local_velocity` (gate-local) is heading in along its `lane` in front of the gate: its
+## course within `GateAutopilot.LINED_UP_DEG` of the axis, and it near the lane or, farther out, within that angle of the
+## last join point. It runs on through the join point at the run-in's speed rather than stopping there.
+static func flows_in(local: Vector3, local_velocity: Vector3, lane: Vector2) -> bool:
+	var speed: float = local_velocity.length()
+	var cone: float = tan(deg_to_rad(GateAutopilot.LINED_UP_DEG))
+	var near_m: float = maxf(GateAutopilot.LINED_UP_RADIUS_M, (-local.z - JOIN_LAST_M) * cone)
+	return local.z < 0.0 and speed > 1.0 and local_velocity.z >= speed * cos(deg_to_rad(GateAutopilot.LINED_UP_DEG)) \
+			and Vector2(local.x - lane.x, local.y - lane.y).length() <= near_m
 
 
 ## Where the line-up aims a ship at `local` (gate-local) on `lane`: the join point, `JOIN_AHEAD_M` ahead of it on the lane and no
@@ -138,5 +153,12 @@ static func line_up_target_of(local: Vector3, lane: Vector2) -> Vector3:
 ## and `basis` World, the velocity against the gate's rest).
 static func command(gate: Transform3D, local: Vector3, velocity: Vector3, basis: Basis, lane: Vector2, run_in_mps: float,
 		mouth: VortexFit, capability: ShipCapability) -> FlightCommand:
-	var v_des: Vector3 = gate.basis.orthonormalized() * line_up_velocity(local, lane, run_in_mps, mouth, capability)
-	return GateAutopilot.fly_at(velocity, v_des, basis, capability)
+	return GateAutopilot.fly_at(velocity, command_velocity(gate, local, velocity, lane, run_in_mps, mouth, capability), basis,
+			capability)
+
+
+## The velocity `command` flies toward, World: `line_up_velocity` turned out of the gate's frame `gate`.
+static func command_velocity(gate: Transform3D, local: Vector3, velocity: Vector3, lane: Vector2, run_in_mps: float,
+		mouth: VortexFit, capability: ShipCapability) -> Vector3:
+	var frame: Basis = gate.basis.orthonormalized()
+	return frame * line_up_velocity(local, frame.inverse() * velocity, lane, run_in_mps, mouth, capability)
