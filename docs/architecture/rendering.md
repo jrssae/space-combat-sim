@@ -111,7 +111,7 @@ Console: `state lights` (`picked`, `candidates`, `active`, `cost_us`).
 |---|---|---|
 | A hull's texture maps blur or shimmer up close (cockpit view of the nose) | low | The Starfury's normal map is at twice its atlas (4 096 px), the maps have mipmaps and anisotropic filtering; the look gates are the maintainer's (H). |
 | GPU time at the 500 battle | low | Every copy of a hull instances; far ships are dots in one multimesh; the importer's levels of detail; the 3D at the window's full resolution (M4-T36 removed the splat-era tile cap; §17.15 adds resolution scaling if needed). |
-| VRAM | low | The maps are VRAM compressed with mipmaps, one set per asset (about 105 MB for every hull together). |
+| VRAM | low | The maps are VRAM compressed with mipmaps, one set per asset (about 105 MB for every hull together), and streamed (§7.8): the card holds only the mip levels the view needs. |
 | A Godot bump changes the importer | low | Versions pinned; CI runs `--import` and the asset tests headless. |
 
 ### §7.5 Lens flare and motion blur (M3-T25, Q23, Q26)
@@ -263,6 +263,33 @@ wall-clock time to `AdaptiveScale` (pure) and applies its scale through `Upscali
   scene started) and `scale_changes`.
 
 
+### §7.8 Texture streaming (M9.6-T06)
+
+Every procgen map is a Godot 4.8 streamed texture (`StreamedTexture2D`, importer `streamed_texture_2d`) and
+`rendering/textures/streaming/enabled` is on, so the card holds only the mip levels the view asks for. The generators write the
+sidecars (`core.image.streamed_sidecar`, through `textured_mesh.import_sidecar` and `panorama.import_sidecar`) with every option
+the 4.8-stable importer has; the `streaming/*` overrides stay 0, the project's defaults (full resolution allowed, a map no one
+looks at decays one mip level per 5 s down to level 3). The streamed importer always block-compresses with mipmaps and has no
+lossless mode, so the lettering atlases (hull digits, marks, emblems; `livery.digit_import_sidecar`, `glyphs.import_sidecar`)
+keep the plain lossless importer. `MeshAssets` loads the maps as `Texture2D`; `get_image()` still works.
+
+Measured on the RX 6950 XT (RADV, x11, 960x540, no vsync, one `write --gpu` lock per run, 12 s after a 20 to 25 s settle, the
+same assets with streaming off and on, two runs each; load 2 to 3 from other agents). VRAM and texture memory are Godot's own
+(`RENDERING_INFO_VIDEO_MEM_USED`, `_TEXTURE_MEM_USED`); the streamed pool is `RENDER_STREAMING_TEXTURE_MEM_USED`:
+
+| scene | streaming | fps (2 runs) | frame ms med / p99 | GPU ms | VRAM MB | textures MB | streamed pool MB |
+|---|---|---|---|---|---|---|---|
+| tutorial | off | 563, 429 | 1.5-2.2 / 3.3-5.3 | 0.35 | 1 113 | 902 | 0 |
+| tutorial | on | 434, 440 | 2.1 / 3.7-4.2 | 0.37 | **573 (-49 %)** | **234 (-74 %)** | 43 |
+| bay | off | 419, 448 | 2.1-2.4 / 4.2-5.6 | 0.31 | 814 | 634 | 0 |
+| bay | on | 462, 443 | 2.1 / 3.0-3.4 | 0.31 | **537 (-34 %)** | **229 (-64 %)** | 38 |
+| capitals (Omega 1.8 km, Nova 0.9 km) | off | 244, 240 | 4.2 / 6.7-8.5 | 0.51 | 1 105 | 905 | 0 |
+| capitals | on | 242, 236 | 4.2 / 6.7-7.1 | 0.53 | **944 (-15 %)** | **616 (-32 %)** | 327 |
+
+Frame times do not change beyond the run-to-run noise; streaming cuts VRAM. The whole card's VRAM (sysfs
+`mem_info_vram_used`) moves with the desktop and other processes (3.2 to 4.9 GB) and does not separate the two. Imports are
+faster too: 60 s for the streamed set against 266 s for the plain one. Pop-in when a big hull first appears close is the
+maintainer's call (H); frames under `references/screenshots/M9.6 T06 streaming/`.
 
 ## 8. Camera
 
