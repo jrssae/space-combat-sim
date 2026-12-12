@@ -167,6 +167,7 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q136 | The first shot's angle and a skip without a shot (2026-12-04) | The maintainer, on Q135: **the cut from the free autopilot camera into the first shot follows the no-same-angle rule** (the pilot camera is no longer exempt there); and **while the autopilot flies a leg with no shot playing** (moving into the docking lane, the stretch out to the hand-over after the bay mouth, lining up on the jumpgate) **A skips the leg as it skips a shot** (into the bay, out to the hand-over point, through the gate), **Start keeps opening the pause menu** (keyboard: the skip's existing key) (T110) |
 | Q137 | New gate approach takes; the gate skip's placeholder (2026-12-04) | The maintainer, on Q136: every jump opening on `gate_side` is not wanted: **new jumpgate approach takes are made, matching the show's typical looks** (`references/show/jumpgate/`), so the first cut from the free autopilot camera has several legal takes; they go through the standing shot review before commit. **Skipping the gate shots does go through the gate**; in a later milestone a skip gives the controls back in hyperspace, but until hyperspace exists the skip leaves hyperspace out and brings the ship back out of the same gate, as a placeholder. A on the line-up (Q136) lands the same way (T110) |
 | Q138 | The cargo bay's queue (2026-12-04) | The maintainer: when the player starts a cargo visit and **another ship is truly being loaded or unloaded** (its pods at work), **the autopilot takes the player to the next spot in line** and on in when the bay is free, instead of refusing; when **the other ship is still positioning** (on its way in or backing in, no pods at work), **the player has priority**: the AI freighter gives way and waits its turn, and the player loads or unloads first (T101) |
+| Q139 | A new Nial reference (2026-12-11) | The maintainer: the Minbari Nial's reference model is now **Thingiverse thing:4220670** (https://www.thingiverse.com/thing:4220670, `references/Minbari_Nial_support2.stl`, CC BY-NC-SA 4.0), in place of thing:4354480 (`Minbari_Nial_22m.stl`, CC BY) that T39 built from; the Nial is rebuilt against it (T114) |
 
 ## The hulls
 
@@ -566,6 +567,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T47 | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not started |
 | T90 | G | Balance testing and adjustment (maintainer 2026-11-29): every balance fight and the pending balance tests run on the finished hulls, measured, then tuned with the maintainer | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T47 | Opus | not started |
 | T113 | - | Shorter test times, moved from M9-T32 (maintainer, 2026-12-07): the rest of M10.5-T04's test-suite review, the scenario merges and trims R4 to R8, S5 (a faster sim for the long flights), S6 (the least-changed slow files from the gate to `--full`), and R1 to R3 and R9 if the maintainer approves them | M9's merge into `m10` | Opus | not started |
+| T114 | F | Minbari Nial rebuilt against its new reference (Q139): `references/Minbari_Nial_support2.stl` (Thingiverse thing:4220670) by `docs/howto-faction-fighter.md`, its approved paint, skin, beams and balance kept | T39, T91 | Opus | in progress |
 | T48 | - | Integration, full suite, docs and acceptance | all | controller | not started |
 
 "Before a hull starts" (working rules) adds T05, T07 and T61 to the hull rows.
@@ -3940,3 +3942,19 @@ On top of it:
 - **Starts after** M9 has merged into `main` and `main` into `m10`, so the review's file and the built parts are on `m10`.
 - **Done when:** each item applied keeps the coverage the review names; the standard suite's wall time before and after recorded;
   CI green on every platform.
+
+### M10-T114 Minbari Nial rebuilt against its new reference
+
+- **Why (maintainer, 2026-12-11, Q139):** a new reference model for the Nial: Thingiverse thing:4220670
+  (https://www.thingiverse.com/thing:4220670), the file `references/Minbari_Nial_support2.stl` (gitignored, on the maintainer's
+  machine), CC BY-NC-SA 4.0. It replaces `Minbari_Nial_22m.stl` (thing:4354480, CC BY), which T39 built the hull from.
+- **What:** rebuild `minbari_nial` against the new model by `docs/howto-faction-fighter.md`: its STL fidelity checks (silhouette
+  IoU at least 0.90 in three views, length, width and height within 10 %), the per-region detail checklist and the independent
+  reviewer. Length 22 m (Q67) unless the maintainer approves the new model's; bulb first (Q113). Kept as approved: the paint
+  (Q108, Q114), the hexagonal skin (Q45), the green beams (Q122) and the balance (Q107). The file name says "support": if the
+  model carries print supports, they are left out of every measurement (ask the maintainer when unsure).
+- **Credits:** the commit that first builds from the new model changes `docs/third-party.md`'s `minbari_nial` row to thing:4220670
+  and its licence; a table measured from it carries CC BY-NC-SA 4.0 in its `"_licence"` key (Q118). README's list does not hold
+  this link, so it needs no change.
+- **Done when:** the recipe's checks pass against the new model; the Nial's fights and F1 band hold (Q107); tests green; the
+  maintainer approves the look (H).
