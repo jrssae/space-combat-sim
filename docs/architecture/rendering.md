@@ -265,13 +265,18 @@ wall-clock time to `AdaptiveScale` (pure) and applies its scale through `Upscali
 
 ### §7.8 Texture streaming (M9.6-T06)
 
-Every procgen map is a Godot 4.8 streamed texture (`StreamedTexture2D`, importer `streamed_texture_2d`) and
+Every procgen map on a mesh is a Godot 4.8 streamed texture (`StreamedTexture2D`, importer `streamed_texture_2d`) and
 `rendering/textures/streaming/enabled` is on, so the card holds only the mip levels the view asks for. The generators write the
-sidecars (`core.image.streamed_sidecar`, through `textured_mesh.import_sidecar` and `panorama.import_sidecar`) with every option
-the 4.8-stable importer has; the `streaming/*` overrides stay 0, the project's defaults (full resolution allowed, a map no one
+sidecars (`core.image.streamed_sidecar`, through `textured_mesh.import_sidecar`) with every option the 4.8-stable importer has; the `streaming/*` overrides stay 0, the project's defaults (full resolution allowed, a map no one
 looks at decays one mip level per 5 s down to level 3). The streamed importer always block-compresses with mipmaps and has no
 lossless mode, so the lettering atlases (hull digits, marks, emblems; `livery.digit_import_sidecar`, `glyphs.import_sidecar`)
 keep the plain lossless importer. `MeshAssets` loads the maps as `Texture2D`; `get_image()` still works.
+
+The sky panorama stays on the plain importer (`panorama.import_sidecar`, BPTC with mipmaps, about 11 MB). Godot streams a
+texture by recreating it from a lower mip, smaller and with fewer levels; the sky shader writes no streaming feedback, so a
+streamed panorama sat at 512x256 (level 3) for a whole run, and the stars' `textureLod(nebula, uv, 3.0)` (§17.19) then read
+the original level 6. Frames of the A/B: `references/screenshots/M9.6 T06 streaming/panorama A-B/`. The streamed hull maps
+carry no such fixed-level read. The table below was measured with the panorama streamed; it adds about 11 MB back to each row.
 
 Measured on the RX 6950 XT (RADV, x11, 960x540, no vsync, one `write --gpu` lock per run, 12 s after a 20 to 25 s settle, the
 same assets with streaming off and on, two runs each; load 2 to 3 from other agents). VRAM and texture memory are Godot's own
