@@ -101,6 +101,12 @@ here (the maintainer, 2026-11-08). Details, evidence and suggested fixes: `docs/
 | M8-1 | Promotion to squadron leader: a pilot who misses the tutorial's qualification (an exemplary buoy course, no more than one Starfury and no civilian lost) joins the squadron, and a later mission promotes them to leader; the rank is saved with the profile from M8 (D79) | M13.5 (fit and finish): M13.5-T01 and T02 |
 | M8-2 | Babylon 5's main docking bay tunnel lit and coloured **deep red** as in the show (the station generator's lamps and materials; it renders white/grey today), with a look sheet for the maintainer first (maintainer, 2026-11-19; found by M8-T31's shot review) | M13.5 (fit and finish): M13.5-T01 and T02 |
 
+## Carried from M9.6 (2026-12-12)
+
+| item | what | milestone |
+|---|---|---|
+| M9.6-1 | Docking traffic control (maintainer, 2026-12-12): the queue and permission M9.6-T20 builds for gate jumps (Q13: requests by group, an order, hold and clearance instructions the ships' own AI follows) also runs Babylon 5's docking bay and cargo bay and every ship that takes visitors (the Asimov liner, the Omega's bays, carriers' launch and recovery). Today each keeps its own queue (`docking_passage.gd`, `ship_dock.gd`, `carrier_dock.gd`, `liner_shuttles.gd`, the traffic's `bay_busy`). Investigate first: what each queue does, what a shared one would replace, and the order rules a bay needs | unassigned |
+
 ## Required: gravity
 
 Maintainer requirement (M2 play test): gravitational pull must be in the plan. It is, in three places: **M6** added gravity
