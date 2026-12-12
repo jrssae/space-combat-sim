@@ -115,18 +115,34 @@ class ResizeAndWriteTests(unittest.TestCase):
         again = panorama.to_srgb8(ramp, np.random.default_rng(3))
         np.testing.assert_array_equal(again, dithered.astype(np.uint8))  # seeded: the same bytes every build
 
-    def test_write_gives_a_png_and_a_streamed_sidecar(self) -> None:
+    # Every option of Godot 4.8-stable's plain texture importer (editor/import/resource_importer_texture.cpp, a PNG's options): an option the
+    # importer does not know is dropped, so a stale key would hide a missing one.
+    OPTIONS = {"compress/mode", "compress/high_quality", "compress/high_quality_mode", "compress/lossy_quality", "compress/uastc_level", "compress/rdo_quality_loss",
+               "compress/hdr_compression", "compress/normal_map", "compress/channel_pack", "mipmaps/generate", "mipmaps/limit",
+               "mipmaps/preserve_alpha_test_coverage", "mipmaps/alpha_test_threshold",
+               "roughness/mode", "roughness/src_normal", "process/channel_remap/red", "process/channel_remap/green",
+               "process/channel_remap/blue", "process/channel_remap/alpha", "process/fix_alpha_border", "process/premult_alpha",
+               "process/normal_map_invert_y", "process/hdr_as_srgb", "process/hdr_clamp_exposure", "process/size_limit",
+               "detect_3d/compress_to"}
+
+    def test_write_gives_a_png_and_a_plain_sidecar(self) -> None:
         image = (np.arange(16 * 32 * 3) % 251).astype(np.uint8).reshape(16, 32, 3)
         with tempfile.TemporaryDirectory() as tmp:
             paths = panorama.write_panorama(Path(tmp) / "sky.png", image)
             self.assertEqual([p.name for p in paths], ["sky.png", "sky.png.import"])
             np.testing.assert_array_equal(read_png(paths[0]), image)
             sidecar = paths[1].read_text()
-        # Godot 4.8's streamed importer: always VRAM compressed with mipmaps, and it never bleeds colour into the alpha (the
-        # nebula's opacity).
-        self.assertIn('importer="streamed_texture_2d"', sidecar)
-        self.assertIn("compress/high_quality=true", sidecar)
-        self.assertNotIn("fix_alpha_border=true", sidecar)
+        # Not streamed: the star shader reads the panorama at a fixed mip level, which a streamed texture would shift.
+        head, params = sidecar.split("[params]")
+        self.assertIn('importer="texture"', head)
+        self.assertIn('type="CompressedTexture2D"', head)
+        values = dict(line.split("=", 1) for line in params.splitlines() if "=" in line)
+        self.assertEqual(set(values), self.OPTIONS)
+        self.assertEqual(values["compress/mode"], "2")  # VRAM compressed
+        self.assertEqual(values["compress/high_quality"], "true")  # BPTC: the dark gradients do not band
+        self.assertEqual(values["mipmaps/generate"], "true")
+        # The alpha is the nebula's opacity: the importer must not bleed colour into it.
+        self.assertEqual(values["process/fix_alpha_border"], "false")
 
 
 if __name__ == "__main__":

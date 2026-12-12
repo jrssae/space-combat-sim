@@ -298,6 +298,20 @@ class SkyDefaultTests(unittest.TestCase):
         self.assertEqual(quartiles, sorted(quartiles))
         self.assertEqual(self.manifest["star_field"]["occlusion"], "panorama alpha")
 
+    def test_panorama_rgb_falls_with_its_alpha(self) -> None:
+        # The importer leaves transparent texels' colour as it is and the mipmaps average it with their neighbours', so clear
+        # sky must be black for the coarse levels (the stars' dimming reads level 3) not to tint the gas's edges.
+        image = read_png(self.dir_a / "sky_default_panorama.png").astype(float)
+        rgb, alpha = image[..., :3].max(axis=2), image[..., 3]
+        self.assertGreater(float((alpha == 0).mean()), 0.5)  # most of the sky is clear
+        self.assertLessEqual(float(rgb[alpha == 0].max()), 3.0)  # one dither level of light at most
+        self.assertLessEqual(float(rgb[alpha <= 8].max()), 16.0)
+        # Mip level 3 (8 x 8 texels): wherever the average opacity is under one level, so is the average light.
+        h, w = alpha.shape
+        block = lambda a: a.reshape(h // 8, 8, w // 8, 8).mean(axis=(1, 3))  # noqa: E731
+        coarse_rgb, coarse_alpha = block(rgb), block(alpha)
+        self.assertLessEqual(float(coarse_rgb[coarse_alpha < 1.0].max()), 3.0)
+
     # --- determinism ---------------------------------------------------------------------------
     def test_same_seed_gives_byte_identical_output(self) -> None:
         self.assertEqual(
