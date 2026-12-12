@@ -168,6 +168,7 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q137 | New gate approach takes; the gate skip's placeholder (2026-12-04) | The maintainer, on Q136: every jump opening on `gate_side` is not wanted: **new jumpgate approach takes are made, matching the show's typical looks** (`references/show/jumpgate/`), so the first cut from the free autopilot camera has several legal takes; they go through the standing shot review before commit. **Skipping the gate shots does go through the gate**; in a later milestone a skip gives the controls back in hyperspace, but until hyperspace exists the skip leaves hyperspace out and brings the ship back out of the same gate, as a placeholder. A on the line-up (Q136) lands the same way (T110) |
 | Q138 | The cargo bay's queue (2026-12-04) | The maintainer: when the player starts a cargo visit and **another ship is truly being loaded or unloaded** (its pods at work), **the autopilot takes the player to the next spot in line** and on in when the bay is free, instead of refusing; when **the other ship is still positioning** (on its way in or backing in, no pods at work), **the player has priority**: the AI freighter gives way and waits its turn, and the player loads or unloads first (T101) |
 | Q140 | Docking traffic control (2026-12-12, planned on `m9.6`) | The maintainer: M9.6-T20's gate control queue also runs the station's bays and every ship that takes visitors, in M10 with the ship build-out (T115) |
+| Q141 | Gate control (2026-12-12, planned on `m9.6`) | The maintainer: M9.6-T20 and T21 (gate control: one queue and permission per gate, ships follow its instructions; group jumps) move here as T116 and T117, before T115 |
 
 ## The hulls
 
@@ -546,7 +547,9 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T110 | G | A free camera under the autopilot (Q133): while the autopilot flies the player's ship (docking bay, cargo bay, jumpgate, docking with any ship) the right stick looks around, the default view tracks the destination, L3 or R3 resets it | T100, T101 | Opus | in progress |
 | T111 | A | The sheen layer on small craft (maintainer, 2026-12-04): T06's view-dependent sheen (iridescence, pattern, glow) worn by fighters and civilian craft, not only capital hulls; first the Minbari Flyer and Nial, later the Shadow and Vorlon fighters | T06 | Opus | not started |
 | T112 | E | Fleeing civilians stop short of a station (maintainer, 2026-12-04): a civilian's flee run to a station arrives at a speed it can stop from, and its way past a big hull goes round it, not through it (native flight core; M7-T55's flee) | T100 | Opus | not started |
-| T115 | E | Docking traffic control on M9.6-T20's gate control queue (Q140); investigate first | M9.6-T20, T101 | Opus | not started |
+| T116 | E | Gate control (Q141): M9.6-T20's plan, `m9.6/T20.md` | M9.6-T14 | Opus | not started |
+| T117 | E | Gate control for carriers, liners, arrivals and parked departures (Q141): `m9.6/T21.md` | T116 | Opus | not started |
+| T115 | E | Docking traffic control on T116's gate control queue (Q140); investigate first | T116, T101 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
@@ -822,6 +825,14 @@ Read the [task file](m10/T111.md).
 
 Read the [task file](m10/T112.md).
 
+### M10-T116 Gate control
+
+Read the [task file](m9.6/T20.md).
+
+### M10-T117 Gate control for the rest
+
+Read the [task file](m9.6/T21.md).
+
 ### M10-T115 Docking traffic control
 
 Read the [task file](m10/T115.md).
@@ -900,4 +911,6 @@ Read the [task file](m10/T115.md).
 - [M10-T110 A free camera under the autopilot](m10/T110.md)
 - [M10-T111 The sheen layer on small craft](m10/T111.md)
 - [M10-T112 Fleeing civilians stop short of a station](m10/T112.md)
+- [M10-T116 Gate control](m9.6/T20.md)
+- [M10-T117 Gate control for the rest](m9.6/T21.md)
 - [M10-T115 Docking traffic control](m10/T115.md)
