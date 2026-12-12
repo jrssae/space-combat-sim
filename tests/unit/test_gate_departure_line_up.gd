@@ -7,7 +7,8 @@ extends GutTest
 ## The join clause is deliberately loose: at the join point beside its lane a ship latches at any sideways drift, and the
 ## run-in brakes the drift. That was chosen over a sideways-speed cap, which left fast unpaced ships circling the point; what
 ## guards the mouth instead is `GateLineUp.brakes_inside_mouth` (a latch only holds a ship that can still stop inside it),
-## and the line-up crosses the lane no faster than `GateLineUp.mouth_brake_mps`.
+## and the line-up arrives across the lane no faster than `GateLineUp.mouth_brake_mps` (`arrival_mps`), so a ship the guard
+## turns away is not one the line-up itself flew in too fast.
 
 const FORWARD: Vector3 = Vector3.BACK
 const LANE := Vector2(-350.0, -46.8)
@@ -165,3 +166,40 @@ func test_a_latch_holds_only_while_the_drift_brakes_inside_the_mouth() -> void:
 			"a latched ship drifting out past the rim is let go to the line-up")
 	assert_true(GateLineUp.latched(true, Vector3(300.0, 0.0, -100.0), Vector3(-20.0, 0.0, 100.0), Vector2.ZERO, mouth, _cap()),
 			"latched, off the window: held")
+
+
+func test_the_line_up_asks_no_more_across_than_the_lane_can_take() -> void:
+	var mouth: VortexFit = _mouth()
+	var cap: ShipCapability = _cap()
+	var lane := Vector2(350.0, 200.0)
+	var across_cap: float = GateLineUp.mouth_brake_mps(mouth, lane, cap)
+	var join := Vector3(lane.x, lane.y, -GateLineUp.JOIN_LAST_M)
+	for side: float in [600.0, 200.0, 20.0, 2.0]:
+		var at := Vector3(lane.x + side, lane.y, -GateLineUp.JOIN_LAST_M)
+		assert_eq(GateLineUp.line_up_target_of(at, lane), join, "side-on %.0f m: at its join point" % side)
+		var v: Vector3 = GateLineUp.line_up_velocity(at, lane, Jumpgate.AI_RUN_IN_MPS, mouth, cap)
+		assert_almost_eq(v.normalized().dot((join - at).normalized()), 1.0, 1e-4, "%.0f m: straight at it" % side)
+		var braking: float = GateLineUp.stop_speed_mps(side, cap) * StoppingDistance.PLAN_MARGIN
+		assert_lte(v.length(), maxf(across_cap, braking) + 1e-3, "%.0f m: no faster than it can slow to the cap" % side)
+	var near: Vector3 = GateLineUp.line_up_velocity(Vector3(lane.x + 2.0, lane.y, -300.0), lane, 250.0, mouth, cap)
+	assert_almost_eq(near.length(), across_cap, 1e-3, "at the point: the cap across, no more")
+	assert_eq(GateLineUp.line_up_target_of(Vector3(lane.x, lane.y, -2000.0), lane), Vector3(lane.x, lane.y, -800.0),
+			"far out: on the lane, its join distance ahead")
+
+
+func test_a_slow_turner_approaches_no_faster_than_it_can_stop() -> void:
+	var saturn := _cap(1.6, 0.02, 0.3)  # a Saturn 8 transport
+	var at := Vector3(1000.0, 0.0, -300.0)
+	var v: Vector3 = GateLineUp.line_up_velocity(at, Vector2.ZERO, Jumpgate.AI_RUN_IN_MPS, _mouth(), saturn)
+	assert_lte(GateLineUp.stop_m(v.length(), saturn), 1000.0, "it can stop in the 1 000 m left (%.1f m/s)" % v.length())
+	assert_lt(v.length(), StoppingDistance.speed_for_mps(1000.0, saturn.a_main), "slower than a mains-only profile")
+
+
+func test_behind_the_plane_it_goes_out_past_the_arms_before_turning_for_the_front() -> void:
+	var on_axis: Vector3 = GateLineUp.line_up_target_of(Vector3(0.0, 0.0, 50.0), Vector2.ZERO)
+	assert_almost_eq(Vector2(on_axis.x, on_axis.y).length(), GateAutopilot.DETOUR_RADIUS_M, 1e-3, "out to the detour radius")
+	assert_almost_eq(on_axis.z, 50.0, 1e-3, "first sideways, still behind the plane")
+	var out := Vector3(1500.0 * cos(PI / 4.0), 1500.0 * sin(PI / 4.0), 50.0)
+	var round_m: Vector3 = GateLineUp.line_up_target_of(out, Vector2.ZERO)
+	assert_almost_eq(round_m.z, -GateLineUp.JOIN_LAST_M, 1e-3, "past the arms: forward to the front")
+	assert_almost_eq(Vector2(round_m.x, round_m.y).angle(), PI / 4.0, 1e-4, "out there, on its diagonal")

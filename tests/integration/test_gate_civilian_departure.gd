@@ -182,32 +182,101 @@ func test_a_ship_that_misses_the_mouth_is_flown_round_and_goes_through() -> void
 
 
 func test_a_lined_up_ship_holds_short_while_the_vortex_closes() -> void:
-	# On its lane 900 m out at 250 m/s, and the vortex is closed as it opens: it cannot take the ship until it has closed and
-	# opened again, so the run-in creeps in and holds short of the plane rather than crossing it unswallowed.
+	# The vortex is fully open and folding (closed once open, so no departure can extend it again) as a ship comes in on its
+	# lane 800 m out at 120 m/s: it cannot take the ship until it has folded and opened again, so the run-in creeps in and
+	# holds short of the plane (`GateAutopilot.WAIT_SHORT_M`) instead of crossing it unswallowed.
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	assert_true(gate.open_vortex(JumpVortex.Direction.DEPARTURE))
+	var wait: int = 0
+	while not gate.vortex.is_open_for(JumpVortex.Direction.DEPARTURE) and wait < 60 * 30:
+		await get_tree().physics_frame
+		wait += 1
+	gate.vortex.close()
+	await get_tree().physics_frame
+	assert_eq(gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE), INF, "folding: it takes nobody now")
+	var openings: int = gate.vortex.openings
+	var ship: Ship = _wingman()
+	if ship == null:
+		return
+	_place(gate, ship, Vector3(0.0, 0.0, -800.0), Vector3(0.0, 0.0, 120.0))
+	var through: Array[bool] = [false]
+	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S)
+	var t: float = 0.0
+	var nearest_m: float = INF  # to the plane, while the vortex could not take it
+	while t < PROBE_LIMIT_S and not through[0]:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		var z: float = gate.local_of(ship.global_position).z
+		if t > SETTLE_S and z < 0.0 and gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE) == INF:
+			nearest_m = minf(nearest_m, -z)  # in front; once swallowed it is in the funnel
+	assert_true(through[0], "through within %.1f s (now at %s)" % [PROBE_LIMIT_S, gate.local_of(ship.global_position)])
+	assert_eq(gate.missed, 0, "never across the plane without being swallowed")
+	assert_gt(gate.vortex.openings, openings, "through a new opening, after the old one folded")
+	assert_gt(nearest_m, GateAutopilot.WAIT_SHORT_M - HOLD_SHORT_SLACK_M, "held short of the plane while it could not go")
+	assert_gt(t, FOLDED_AND_OPEN_S, "no sooner than the vortex folded and opened again")
+	gut.p("vortex closed under it: held %.0f m short, through in %.1f s" % [nearest_m, t])
+
+
+func test_a_ship_its_own_pilot_takes_across_the_plane_while_held_back_is_brought_round() -> void:
+	# An arrival has the gate, so departures wait with their own pilots flying them; this one, just short of the plane beside
+	# the mouth (between two arms) at 200 m/s, crosses it before its pilot can stop. Its route ends past the plane: the gate counts the miss and brings it round once the arrival is
+	# through.
 	var gate: Jumpgate = await _launch()
 	if gate == null:
 		return
 	var ship: Ship = _wingman()
 	if ship == null:
 		return
-	_place(gate, ship, Vector3(0.0, 0.0, -900.0), Vector3(0.0, 0.0, 250.0))
+	main.ships.combatant_of(ship).damageable.invulnerable = true
+	ship.tier_exempt = true  # its own pilot flies it here, far from the player: kept out of the low-attention tier
+	gate.request_arrival(func() -> void: pass)
+	assert_true(gate.arrival_first(), "an arrival has the gate")
+	_place(gate, ship, Vector3(1000.0, 700.0, -20.0), Vector3(0.0, 0.0, 200.0))
+	var t: float = await _until_through(gate, ship, Vector2.ZERO, -1.0, HELD_BACK_LIMIT_S)
+	assert_eq(gate.missed, 1, "it crossed the plane while held back, once")
+	gut.p("crossed while held back, brought round: through in %.1f s" % t)
+
+
+func test_a_ship_that_crosses_on_the_axis_early_comes_round_outside_the_arms() -> void:
+	# On the axis 60 m out at 100 m/s as it is sent, before any vortex: it crosses the plane in the middle of the mouth,
+	# unswallowed. Coming round it goes out past the arms first, never back through the mouth against the departing lanes.
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	var ship: Ship = _wingman()
+	if ship == null:
+		return
+	_place(gate, ship, Vector3(0.0, 0.0, -60.0), Vector3(0.0, 0.0, 100.0))
 	var through: Array[bool] = [false]
 	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	assert_true(gate.vortex.is_active(), "opening for the ship")
-	gate.vortex.close()
 	var t: float = 0.0
-	while t < PROBE_LIMIT_S and not through[0]:
+	var back_through: int = 0
+	var was: Vector3 = gate.local_of(ship.global_position)
+	while t < MISSED_LIMIT_S and not through[0]:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
-	assert_true(through[0], "through within %.1f s (now at %s)" % [PROBE_LIMIT_S, gate.local_of(ship.global_position)])
-	assert_eq(gate.missed, 0, "never across the plane without being swallowed")
-	gut.p("vortex closed under it: through in %.1f s" % t)
+		var now: Vector3 = gate.local_of(ship.global_position)
+		if was.z >= 0.0 and now.z < 0.0 and gate.fit.contains(Vector2(now.x, now.y), 1.0):
+			back_through += 1
+		was = now
+	assert_true(through[0], "through within %.1f s (now at %s)" % [MISSED_LIMIT_S, gate.local_of(ship.global_position)])
+	assert_eq(gate.missed, 1, "it crossed the plane early, once")
+	assert_eq(back_through, 0, "never back through the mouth from behind")
+	gut.p("crossed early on the axis, round outside the arms: through in %.1f s" % t)
 
 
 ## A ship that missed the mouth has to brake, come round and line up again.
 const MISSED_LIMIT_S: float = 60.0
+## ... and one held back for an arrival waits that out first.
+const HELD_BACK_LIMIT_S: float = 90.0
+## A ship held short while the vortex folds stops no nearer the plane than `GateAutopilot.WAIT_SHORT_M` less this, m.
+const HOLD_SHORT_SLACK_M: float = 50.0
+## A probe's first samples are left out this long, s (the ship placed, the frame settling).
+const SETTLE_S: float = 0.1
+## A fold and a new opening take at least this long, s.
+const FOLDED_AND_OPEN_S: float = 7.0
 
 
 # Flies a wingman unpaced (as the gate flies a civilian) from `local` at `local_velocity` (gate-local, measured from `lane`)

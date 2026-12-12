@@ -52,6 +52,11 @@ static func line_up(position: Vector3, velocity: Vector3, basis: Basis, target: 
 	return _fly(velocity, v_des, basis, capability, v_des)
 
 
+## Flies toward the velocity `v_des` (World, against the rest `velocity` is measured from), nose on the velocity error.
+static func fly_at(velocity: Vector3, v_des: Vector3, basis: Basis, capability: ShipCapability) -> FlightCommand:
+	return _fly(velocity, v_des, basis, capability, v_des)
+
+
 ## Whether a ship at `local` moving at `local_velocity` (both gate-local, against the gate's rest) is lined up with the mouth: out
 ## in front of the departure point, near the axis through it along `forward` (the way departures fly), heading in along it.
 static func lined_up(local: Vector3, local_velocity: Vector3, departure: Vector3, forward: Vector3) -> bool:

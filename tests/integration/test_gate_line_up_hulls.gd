@@ -1,20 +1,24 @@
 extends GutTest
 ## Every hull the gate flies through its line-up (`Jumpgate._fly_in`: a `Ship` with an AI pilot; capitals are flown by their
-## own helm) goes through the mouth from a start beside it and never crosses the plane unswallowed. Each crosses toward the lane
-## at the traffic's cruise speed, or slower when its hull could not stop on the lane from there (a Saturn 8 needs over a minute
-## to turn round): `crossing_mps`. The fighter bounds of `test_gate_civilian_departure` (25 s) were set for Starfuries; a heavy
-## freighter with a fraction of their mains gets a generous ceiling here. A slow file (one hull after another).
+## own helm) goes through the mouth and never crosses the plane unswallowed.
+##
+## Side-on: from 600 m beside the axis lane, crossing toward it. Fighters and shuttles cross at the traffic's cruise speed;
+## a heavy hull, which could not stop on the lane from that (a Saturn 8 needs over a minute to turn round), at its own speed
+## from `HEAVY_MPS`. On the route: the slowest turners as the traffic sends them, at its cruise speed down the departure
+## route. The fighter bounds of `test_gate_civilian_departure` (25 s) were set for Starfuries; heavy freighters get a generous
+## ceiling here. A slow file (one hull after another).
 
-## The side-on start: 600 m beside the axis lane, 600 m out, crossing toward it.
+## The side-on start: 600 m beside the axis lane, 600 m out.
 const START := Vector3(600.0, 0.0, -600.0)
 const CRUISE_MPS: float = 120.0
 const CEILING_S: float = 180.0
-## Every pooled hull that is not a capital (the player's own Starfury aside).
-const HULLS: Array[StringName] = [&"starfury_ally", &"raider_fighter", &"starfury_renegade", &"ea_thunderbolt", &"narn_frazi",
-		&"centauri_sentri", &"minbari_nial", &"drazi_sky_serpent", &"saturn_3_freighter", &"saturn_4_transport", &"saturn_4_tanker",
-		&"saturn_8_transport", &"saturn_8_tanker", &"skylark_transport", &"narn_transport", &"centauri_brezebel",
-		&"brakiri_bokmai", &"ea_shuttle", &"ea_atmo_shuttle", &"ea_panama", &"ea_construction_tender", &"centauri_shuttle",
-		&"minbari_flyer"]
+## The heavy hulls' side-on crossing speeds, m/s; every other hull crosses at `CRUISE_MPS`.
+const HEAVY_MPS: Dictionary = {&"saturn_3_freighter": 40.0, &"saturn_4_transport": 35.0, &"saturn_4_tanker": 30.0,
+		&"saturn_8_transport": 18.0, &"saturn_8_tanker": 14.0, &"skylark_transport": 55.0, &"narn_transport": 55.0,
+		&"centauri_brezebel": 55.0, &"brakiri_bokmai": 50.0, &"ea_panama": 18.0, &"ea_construction_tender": 45.0}
+## The slowest turners, flown down the departure route as the traffic sends them.
+const ROUTE_HULLS: Array[StringName] = [&"saturn_8_tanker", &"ea_panama", &"saturn_3_freighter"]
+const ROUTE_CEILING_S: float = 240.0
 
 var main: Main
 
@@ -34,21 +38,27 @@ func after_each() -> void:
 	ContactScan.invalidate()
 
 
+## The hulls the gate flies: every pooled hull but the capitals and the player's own.
+static func flown_hulls() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for type: StringName in ShipCatalog.types():
+		if type != ShipCatalog.PLAYER_TYPE and ShipCatalog.entry_text(type, "role") != "capital":
+			out.append(type)
+	return out
+
+
+func test_the_heavy_table_names_flown_hulls() -> void:
+	var hulls: Array[StringName] = flown_hulls()
+	assert_gt(hulls.size(), 20, "the catalog's hulls")
+	for type: StringName in HEAVY_MPS:
+		assert_has(hulls, type, "%s is a hull the gate flies" % type)
+
+
 func test_every_hull_goes_through_from_beside_the_mouth() -> void:
-	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
-	main.input_source = FakeInputSource.new()
-	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
-	main.scenario_seed = 5
-	main.encounters = false
-	add_child_autofree(main)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var gate: Jumpgate = main.gates.gate()
+	var gate: Jumpgate = await _launch()
 	if gate == null:
-		pending("the gate is not built here")
 		return
-	main.combatant.damageable.invulnerable = true
-	for type: StringName in HULLS:
+	for type: StringName in flown_hulls():
 		var at: UniversePos = main.world.to_universe(gate.global_transform * START)
 		var made: Dictionary = BrainFactory.from_behaviour(ShipCatalog.civilian_behaviour(type), at, hash([type, 0]))
 		if main.ships.free_count(type) < 1:
@@ -60,7 +70,7 @@ func test_every_hull_goes_through_from_beside_the_mouth() -> void:
 		c.damageable.invulnerable = true
 		var ship: Ship = c.ship
 		var capability: ShipCapability = ShipCapability.from_spec(ship.spec, ship.get_layout())
-		var start_velocity := Vector3(-crossing_mps(capability), 0.0, 0.0)
+		var start_velocity := Vector3(-float(HEAVY_MPS.get(type, CRUISE_MPS)), 0.0, 0.0)
 		var heading: Vector3 = gate.global_basis * start_velocity.normalized()
 		ship.reset_to(Transform3D(Basis.looking_at(heading, gate.global_basis.y), gate.global_transform * START))
 		ship.linear_velocity = main.world.rest_velocity() + gate.global_basis * start_velocity
@@ -86,7 +96,59 @@ func test_every_hull_goes_through_from_beside_the_mouth() -> void:
 			wait += 1
 
 
-## The speed it crosses toward the lane at: the cruise speed, or the fastest it could still stop from within the 600 m to the
-## lane (`GateLineUp.stop_speed_mps`).
-static func crossing_mps(capability: ShipCapability) -> float:
-	return minf(CRUISE_MPS, GateLineUp.stop_speed_mps(absf(START.x), capability))
+func test_a_saturn_8_tanker_on_the_departure_route_goes_through() -> void:
+	await _down_the_route(ROUTE_HULLS[0])
+
+
+func test_a_panama_on_the_departure_route_goes_through() -> void:
+	await _down_the_route(ROUTE_HULLS[1])
+
+
+func test_a_saturn_3_freighter_on_the_departure_route_goes_through() -> void:
+	await _down_the_route(ROUTE_HULLS[2])
+
+
+# A civilian of `type` joins the outbound run 7 km from the gate, as the traffic sends one, and flies the departure route at the
+# traffic's cruise speed: through within `ROUTE_CEILING_S`, never across the plane beside the mouth.
+func _down_the_route(type: StringName) -> void:
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	var traffic: StationTraffic = main.traffic
+	var length: float = traffic._run_length(traffic.plan.dock_in)
+	var ends: float = minf(StationTraffic.RUN_END_M, length * 0.5)
+	var c: Combatant = traffic._join_outbound(type, (length - 7000.0 - ends) / maxf(length - 2.0 * ends, 1.0), {})
+	assert_not_null(c, "a %s on the run" % type)
+	if c == null:
+		return
+	c.damageable.invulnerable = true
+	var departed: int = gate.departed
+	var t: float = 0.0
+	var from_zone: float = -1.0
+	while t < ROUTE_CEILING_S and gate.departed == departed:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		if from_zone < 0.0 and c.ship.global_position.distance_to(gate.global_position) < Jumpgate.LINE_UP_ZONE_M:
+			from_zone = t
+	gut.p("%s down the route: through %.1f s after joining it, %.1f s after reaching the gate's zone" % [type, t, t - from_zone])
+	assert_eq(gate.departed, departed + 1, "%s went through within %.0f s (now at %s)" % [type, ROUTE_CEILING_S,
+			gate.local_of(c.ship.global_position)])
+	assert_eq(gate.missed, 0, "%s never across the plane without being swallowed" % type)
+
+
+func _launch() -> Jumpgate:
+	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
+	main.input_source = FakeInputSource.new()
+	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
+	main.scenario_seed = 5
+	main.encounters = false
+	main.encounter_pools_path = "res://data/encounters/free_flight.json"
+	add_child_autofree(main)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var gate: Jumpgate = main.gates.gate()
+	if main.far_props.station == null or gate == null or not main.traffic.lanes_ready():
+		pending("the station or the gate is not built here")
+		return null
+	main.combatant.damageable.invulnerable = true
+	return gate

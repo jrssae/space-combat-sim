@@ -20,6 +20,8 @@ const JOIN_REACHED_M: float = 50.0
 ## A departing ship turns its mains onto its sideways drift in a quarter turn at its slowest pitch or yaw rate, and never
 ## in less than this, s (the braking estimates' reaction).
 const BRAKE_REACTION_MIN_S: float = 1.0
+## A ship behind the plane goes out to this share of `GateAutopilot.DETOUR_RADIUS_M` before it turns for the front.
+const DETOUR_OUT: float = 0.9
 
 
 ## Seconds a ship of `capability` takes to turn its mains onto its sideways drift, in the braking estimates.
@@ -91,7 +93,8 @@ static func mouth_brake_mps(mouth: VortexFit, lane: Vector2, capability: ShipCap
 
 
 ## The speed the line-up arrives at `target` with, from `local` (gate-local): `run_in_mps`, but no faster than its share across
-## the lane, the course's sideways part, keeps under `across_cap_mps`. No floor: a ship with no room to cross arrives at rest.
+## the lane, the course's sideways part, keeps under `across_cap_mps`, with no floor of its own: a ship with no room to cross
+## arrives at rest. (`line_up_velocity` goes faster only where its braking still leaves room to slow to this.)
 static func arrival_mps(local: Vector3, target: Vector3, run_in_mps: float, across_cap_mps: float) -> float:
 	var course: Vector3 = (target - local).normalized()
 	var across: float = Vector2(course.x, course.y).length()
@@ -100,13 +103,40 @@ static func arrival_mps(local: Vector3, target: Vector3, run_in_mps: float, acro
 	return maxf(across_cap_mps, 0.0) / across
 
 
-## The line-up's command for a ship not yet latched, at `local` in the gate's frame `gate` (`position`, `velocity` and `basis`
-## World, the velocity against the gate's rest): onto its `lane` a little ahead of the ship, so it joins the lane heading in
-## rather than crossing it, round the arms first from beside or behind the gate. It arrives there at `arrival_mps`, so it stops
-## there instead of running past the point and circling it. `GateAutopilot.line_up` slows down to that arrival on its way in.
-static func command(gate: Transform3D, local: Vector3, position: Vector3, velocity: Vector3, basis: Basis, lane: Vector2,
-		run_in_mps: float, mouth: VortexFit, capability: ShipCapability) -> FlightCommand:
-	var join := Vector3(lane.x, lane.y, minf(local.z + JOIN_AHEAD_M, -JOIN_LAST_M))
-	var target: Vector3 = GateAutopilot.line_up_target(local, join)
+## The velocity the line-up asks of a ship not yet latched, gate-local (against the gate's rest), at `local`: toward its `lane` a
+## little ahead of it (`line_up_target_of`), so it joins the lane heading in rather than crossing it. On the way it goes no
+## faster than it could still stop in the distance left (`stop_speed_mps`, its turn counted, at the planning margin), and it
+## arrives at `arrival_mps`, so it stops at the point instead of running past it and circling it.
+static func line_up_velocity(local: Vector3, lane: Vector2, run_in_mps: float, mouth: VortexFit,
+		capability: ShipCapability) -> Vector3:
+	var target: Vector3 = line_up_target_of(local, lane)
+	var to: Vector3 = target - local
+	var dist: float = to.length()
+	if dist < 1e-3:
+		return Vector3.ZERO
 	var arrive: float = arrival_mps(local, target, run_in_mps, mouth_brake_mps(mouth, lane, capability))
-	return GateAutopilot.line_up(position, velocity, basis, gate * target, capability, arrive)
+	var brake: float = stop_speed_mps(dist, capability) * StoppingDistance.PLAN_MARGIN
+	return to / dist * minf(GateAutopilot.APPROACH_MPS, maxf(arrive, brake))
+
+
+## Where the line-up aims a ship at `local` (gate-local) on `lane`: the join point, `JOIN_AHEAD_M` ahead of it on the lane and no
+## nearer the mouth than `JOIN_LAST_M`. Behind the plane (it missed the mouth) it goes out past the arms first, on the diagonal
+## nearest it, then forward to the front out there, so it never comes back through the mouth against the departing lanes.
+static func line_up_target_of(local: Vector3, lane: Vector2) -> Vector3:
+	if local.z < 0.0:
+		return Vector3(lane.x, lane.y, minf(local.z + JOIN_AHEAD_M, -JOIN_LAST_M))
+	var radial := Vector2(local.x, local.y)
+	var angle: float = radial.angle() if radial.length() > 1.0 else PI / 4.0
+	var diagonal: float = PI / 4.0 + roundf((angle - PI / 4.0) / (PI / 2.0)) * (PI / 2.0)
+	var side: Vector2 = Vector2.from_angle(diagonal) * maxf(GateAutopilot.DETOUR_RADIUS_M, radial.length())
+	if radial.length() < GateAutopilot.DETOUR_RADIUS_M * DETOUR_OUT:
+		return Vector3(side.x, side.y, local.z)
+	return Vector3(side.x, side.y, -JOIN_LAST_M)
+
+
+## The line-up's command for a ship not yet latched (`line_up_velocity`), at `local` in the gate's frame `gate` (`velocity`
+## and `basis` World, the velocity against the gate's rest).
+static func command(gate: Transform3D, local: Vector3, velocity: Vector3, basis: Basis, lane: Vector2, run_in_mps: float,
+		mouth: VortexFit, capability: ShipCapability) -> FlightCommand:
+	var v_des: Vector3 = gate.basis.orthonormalized() * line_up_velocity(local, lane, run_in_mps, mouth, capability)
+	return GateAutopilot.fly_at(velocity, v_des, basis, capability)
