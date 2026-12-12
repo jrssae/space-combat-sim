@@ -152,6 +152,18 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   from the side flew the player into the far arm). A follower that cannot stop short of the mouth when its hold is called off
   goes through with the player. On respawn the player's wing drops any jump state and flies back to its slots round the player
   (`WingDirector.regroup`: no teleport).
+- **The gate flies departing AI ships (M8-T17; line-up M9.6-T14, Q10).** A ship sent through `send_departure` that is a `Ship`
+  with an AI pilot (fighters and civilians; capitals have their own helm, the player its autopilot) is flown by the gate
+  (`Jumpgate._fly_in`, its pilot set aside) once it is in front within `LINE_UP_ZONE_M`. `GateLineUp` lines it up onto its lane
+  at a join point 1 200 m ahead of it and no nearer the mouth than 300 m, round the arms first from beside or behind the gate,
+  arriving no faster across the lane than `GateLineUp.mouth_brake_mps` (`arrival_mps`). At that last join point beside its
+  lane it latches onto the run-in at any sideways drift, and the run-in (`GateAutopilot.follow_axis`) brakes the drift: a
+  sideways-speed cap there left fast ships circling the point. The mouth guard, `GateLineUp.brakes_inside_mouth`, keeps a
+  latch only while braking the drift (`GateLineUp.stop_m`: its RCS or retros while it turns, a quarter turn at the hull's
+  turn rate, then its mains) leaves the ship inside the mouth's `fit`. The run-in reaches the plane no sooner than the vortex can take it, and creeps in and holds short of it
+  (`GateAutopilot.WAIT_SHORT_M`) while the vortex is closed or closing. A flown ship that still crosses the plane without
+  being swallowed counts in `Jumpgate.missed` and stays the gate's: it is flown round to the front and in again (its own
+  route ends past the plane).
 - **A long rejoin (M8-T17, maintainer 2026-11-20).** A ship in formation (the player's wing or a flight) farther than
   `catch_up_beyond_m` (5 km) from its slot closes at up to `catch_up_mps` (1 000 m/s, never past its ShipSpec), braking on a
   curve back to formation's own far closure (cruise plus 100 m/s) at 1.5 km, on three quarters of its stronger engines, so it

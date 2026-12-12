@@ -153,19 +153,77 @@ func test_unpaced_lined_up_near_the_mouth_waits_for_the_vortex() -> void:
 	await _unpaced_goes_through(Vector3(0.0, 0.0, -260.0), Vector3(0.0, 0.0, 60.0))
 
 
-# Flies a wingman unpaced (as the gate flies a civilian) from `local` at `local_velocity` (gate-local, its lane the axis) and
-# checks it is through within `limit_s` and was never let go past the plane.
-func _unpaced_goes_through(local: Vector3, local_velocity: Vector3, limit_s: float = PROBE_LIMIT_S) -> void:
+# A formation's outer lane (`GateWingJump.lanes_for` hands them out up to 350 m across and 200 m up): less room to brake
+# inside the mouth, so the line-up crosses onto it more slowly (`GateLineUp.mouth_brake_mps`).
+const OUTER_LANE := Vector2(350.0, 200.0)
+
+
+func test_unpaced_crossing_onto_an_outer_lane_at_120_mps() -> void:
+	await _unpaced_goes_through(Vector3(-600.0, 0.0, -600.0), Vector3(120.0, 0.0, 0.0), PROBE_LIMIT_S, OUTER_LANE)
+
+
+func test_unpaced_heading_away_from_an_outer_lane_at_120_mps() -> void:
+	await _unpaced_goes_through(Vector3(600.0, 0.0, -600.0), Vector3(120.0, 0.0, 0.0), PROBE_LIMIT_S, OUTER_LANE)
+
+
+func test_a_ship_that_misses_the_mouth_is_flown_round_and_goes_through() -> void:
+	# Just short of the plane beside the mouth, between two arms, running in at 150 m/s: it crosses beside the mouth. The gate
+	# keeps flying it, round to the front, and takes it in from there (its own route ends past the plane).
 	var gate: Jumpgate = await _launch()
 	if gate == null:
 		return
 	var ship: Ship = _wingman()
 	if ship == null:
 		return
-	_place(gate, ship, local, local_velocity)
-	var t: float = await _until_through(gate, ship, Vector2.ZERO, -1.0, limit_s)
+	_place(gate, ship, Vector3(1000.0, 700.0, -20.0), Vector3(0.0, 0.0, 150.0))
+	var t: float = await _until_through(gate, ship, Vector2.ZERO, -1.0, MISSED_LIMIT_S)
+	assert_eq(gate.missed, 1, "it crossed beside the mouth once")
+	gut.p("missed the mouth, flown round: through in %.1f s" % t)
+
+
+func test_a_lined_up_ship_holds_short_while_the_vortex_closes() -> void:
+	# On its lane 900 m out at 250 m/s, and the vortex is closed as it opens: it cannot take the ship until it has closed and
+	# opened again, so the run-in creeps in and holds short of the plane rather than crossing it unswallowed.
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	var ship: Ship = _wingman()
+	if ship == null:
+		return
+	_place(gate, ship, Vector3(0.0, 0.0, -900.0), Vector3(0.0, 0.0, 250.0))
+	var through: Array[bool] = [false]
+	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	assert_true(gate.vortex.is_active(), "opening for the ship")
+	gate.vortex.close()
+	var t: float = 0.0
+	while t < PROBE_LIMIT_S and not through[0]:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	assert_true(through[0], "through within %.1f s (now at %s)" % [PROBE_LIMIT_S, gate.local_of(ship.global_position)])
 	assert_eq(gate.missed, 0, "never across the plane without being swallowed")
-	gut.p("unpaced, from %s at %s: through in %.1f s" % [local, local_velocity, t])
+	gut.p("vortex closed under it: through in %.1f s" % t)
+
+
+## A ship that missed the mouth has to brake, come round and line up again.
+const MISSED_LIMIT_S: float = 60.0
+
+
+# Flies a wingman unpaced (as the gate flies a civilian) from `local` at `local_velocity` (gate-local, measured from `lane`)
+# and checks it is through within `limit_s` and never crossed the plane unswallowed.
+func _unpaced_goes_through(local: Vector3, local_velocity: Vector3, limit_s: float = PROBE_LIMIT_S,
+		lane: Vector2 = Vector2.ZERO) -> void:
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	var ship: Ship = _wingman()
+	if ship == null:
+		return
+	_place(gate, ship, Vector3(lane.x + local.x, lane.y + local.y, local.z), local_velocity)
+	var t: float = await _until_through(gate, ship, lane, -1.0, limit_s)
+	assert_eq(gate.missed, 0, "never across the plane without being swallowed")
+	gut.p("unpaced, lane %s, from %s at %s: through in %.1f s" % [lane, local, local_velocity, t])
 
 
 # Flies a wingman from `local` (gate-local, measured from its lane) at `local_velocity` (gate-local), paced to cross the

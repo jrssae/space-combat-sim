@@ -339,8 +339,10 @@ func _step_departures() -> void:
 			_through_mouth(ship, entry["on_through"] as Callable, swallow if swallow > 0.0 else AI_SWALLOW_S)
 			continue
 		if was_z < 0.0 and local.z >= 0.0 and entry.has("driver"):
-			_let_go_behind(entry)  # past the plane beside the mouth or before it opened: its own pilot brings it round
-		if local.z < 0.0 and local.length() <= LINE_UP_ZONE_M:
+			_missed(entry)  # past the plane beside the mouth or before it opened
+		if local.z < 0.0:
+			entry.erase("behind")
+		if local.z < 0.0 and local.length() <= LINE_UP_ZONE_M or entry.has("behind"):
 			_fly_in(entry, ship, local)
 		if local.z < 0.0 and local.length() <= DEPARTURE_OPEN_M:
 			if not open_vortex(JumpVortex.Direction.DEPARTURE):
@@ -377,12 +379,15 @@ func _fly_in(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 		speed = clampf(local.length() / maxf(at_mouth - SimClock.now(), 0.25), PACED_MIN_MPS, PACED_MAX_MPS)
 	var cmd: FlightCommand
 	var lane: Vector2 = entry.get("lane", Vector2.ZERO)
-	var lined: bool = GateLineUp.latched(bool(entry.get("lined_up", false)), local, global_basis.inverse() * velocity, lane, fit,
-			capability.a_main)
+	var lined: bool = local.z < 0.0 and GateLineUp.latched(bool(entry.get("lined_up", false)), local,
+			global_basis.inverse() * velocity, lane, fit, capability)
 	entry["lined_up"] = lined
 	if lined:
+		# At the plane no sooner than the vortex can take it; while it cannot (closed, closing), creep in and hold short.
 		var open_in: float = vortex.open_in_s(JumpVortex.Direction.DEPARTURE)
-		if open_in > 0.0 and open_in != INF:  # at the plane no sooner than the vortex can take it
+		if open_in == INF:
+			speed = minf(speed, maxf(-local.z - GateAutopilot.WAIT_SHORT_M, 0.0) * 0.25)
+		elif open_in > 0.0:
 			speed = minf(speed, maxf(-local.z, 0.0) / open_in)
 		cmd = GateAutopilot.follow_axis(body.global_position, velocity, body.global_basis,
 				global_transform * Vector3(lane.x, lane.y, 0.0), axis, Vector3.ZERO, speed, capability)
@@ -408,12 +413,12 @@ func arrival_first() -> bool:
 	return not _pending_arrivals.is_empty() or vortex.is_active() and vortex.direction == JumpVortex.Direction.ARRIVAL
 
 
-# A departing ship the gate was flying crossed the plane without being swallowed: it is given back to its pilot and flown in
-# again once it is back in front of the gate.
-func _let_go_behind(entry: Dictionary) -> void:
-	_release_flown(entry)
-	for key: String in ["capability", "driver", "lined_up"]:
-		entry.erase(key)
+# A departing ship the gate was flying crossed the plane without being swallowed: the gate keeps flying it, round the arms
+# and back to the front (`GateLineUp.command`), and takes it in from there. Its own route ends past the plane, so letting it go
+# would leave it drifting and its departure never through.
+func _missed(entry: Dictionary) -> void:
+	entry["behind"] = true
+	entry["lined_up"] = false
 	missed += 1
 	push_warning("Jumpgate: %s crossed the plane without being swallowed" % (entry["body"] as Node).name)
 

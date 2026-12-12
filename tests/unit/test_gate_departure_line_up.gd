@@ -78,42 +78,90 @@ func _mouth() -> VortexFit:
 	return VortexFit.for_gate({"vortex": {"semi_axes_m": [1198.0, 754.0]}})
 
 
+# A hull with mains of `a_main` that turns at `rate` rad/s about pitch and yaw, its RCS and retros pushing `a_side` m/s^2.
+func _cap(a_main: float = A_MAIN, rate: float = 3.0, a_side: float = 5.0) -> ShipCapability:
+	var cap := ShipCapability.new()
+	cap.a_main = a_main
+	cap.rate_max_rad = Vector3(rate, rate, rate)
+	cap.a_rcs = Vector2(a_side, a_side)
+	cap.a_retro = a_side
+	return cap
+
+
 func test_a_drift_that_brakes_inside_the_mouth_may_latch() -> void:
 	var mouth: VortexFit = _mouth()
-	assert_true(GateLineUp.brakes_inside_mouth(mouth, Vector3(140.0, 0.0, -300.0), Vector3.ZERO, A_MAIN), "at rest")
-	# 180 m/s outward along the wide axis: 180 m turning, about 700 m braking, stops near x = 1020.
-	assert_true(GateLineUp.brakes_inside_mouth(mouth, Vector3(140.0, 0.0, -300.0), Vector3(180.0, 0.0, 60.0), A_MAIN))
+	assert_true(GateLineUp.brakes_inside_mouth(mouth, Vector3(140.0, 0.0, -300.0), Vector3.ZERO, _cap()), "at rest")
+	# 180 m/s outward along the wide axis: about 180 m turning, 670 m braking, stops near x = 980.
+	assert_true(GateLineUp.brakes_inside_mouth(mouth, Vector3(140.0, 0.0, -300.0), Vector3(180.0, 0.0, 60.0), _cap()))
 
 
 func test_a_drift_that_carries_past_the_mouth_does_not() -> void:
 	var mouth: VortexFit = _mouth()
-	assert_false(GateLineUp.brakes_inside_mouth(mouth, Vector3(140.0, 0.0, -340.0), Vector3(-240.0, 0.0, 10.0), A_MAIN),
+	assert_false(GateLineUp.brakes_inside_mouth(mouth, Vector3(140.0, 0.0, -340.0), Vector3(-240.0, 0.0, 10.0), _cap()),
 			"240 m/s across: about 1500 m to stop, past the far side")
-	assert_false(GateLineUp.brakes_inside_mouth(mouth, Vector3(0.0, 140.0, -300.0), Vector3(0.0, 150.0, 0.0), A_MAIN),
-			"150 m/s up the short axis")
-	assert_false(GateLineUp.brakes_inside_mouth(mouth, Vector3(0.0, 800.0, -300.0), Vector3.ZERO, A_MAIN), "already outside")
+	assert_false(GateLineUp.brakes_inside_mouth(mouth, Vector3(0.0, 140.0, -300.0), Vector3(0.0, 160.0, 0.0), _cap()),
+			"160 m/s up the short axis")
+	assert_false(GateLineUp.brakes_inside_mouth(mouth, Vector3(0.0, 800.0, -300.0), Vector3.ZERO, _cap()), "already outside")
+
+
+func test_a_slow_turner_needs_longer_to_start_braking() -> void:
+	assert_eq(GateLineUp.reaction_s(_cap()), GateLineUp.BRAKE_REACTION_MIN_S, "a fighter: the floor")
+	assert_almost_eq(GateLineUp.reaction_s(_cap(A_MAIN, 0.2)), PI / 2.0 / 0.2, 1e-4, "a quarter turn at 0.2 rad/s")
+	var drift := Vector3(0.0, 60.0, 0.0)
+	var at := Vector3(0.0, 140.0, -300.0)
+	assert_true(GateLineUp.brakes_inside_mouth(_mouth(), at, drift, _cap(4.0, 3.0, 0.5)),
+			"60 m/s up, mains 4 m/s^2, turning briskly")
+	assert_false(GateLineUp.brakes_inside_mouth(_mouth(), at, drift, _cap(4.0, 0.2, 0.5)), "the same, turning slowly")
+
+
+func test_a_slow_turner_brakes_on_its_thrusters_while_it_turns() -> void:
+	var saturn := _cap(1.6, 0.02, 1.0)  # a quarter turn takes over a minute
+	assert_almost_eq(GateLineUp.stop_m(10.0, saturn), 50.0, 1e-3, "slow enough to stop before the turn is done")
+	assert_gt(GateLineUp.stop_m(100.0, saturn), 100.0 * 100.0 / (2.0 * 1.6), "faster: farther than its mains alone, it turns first")
+	for v: float in [5.0, 50.0, 78.0, 120.0]:
+		for cap: ShipCapability in [saturn, _cap(), _cap(4.0, 0.2, 0.5)]:
+			assert_almost_eq(GateLineUp.stop_speed_mps(GateLineUp.stop_m(v, cap), cap), v, 1e-2, "the inverse at %.0f m/s" % v)
+	assert_true(GateLineUp.brakes_inside_mouth(_mouth(), Vector3(140.0, 0.0, -300.0), Vector3(10.0, 0.0, 5.0), saturn),
+			"a Saturn drifting 10 m/s across at the join point stops well inside")
 
 
 func test_the_line_up_crosses_the_lane_no_faster_than_the_mouth_can_take() -> void:
 	var mouth: VortexFit = _mouth()
-	var cap: float = GateLineUp.mouth_brake_mps(mouth, Vector2.ZERO, A_MAIN)
-	assert_almost_eq(cap, 145.0, 2.0, "a Starfury on the axis lane")
+	var cap: float = GateLineUp.mouth_brake_mps(mouth, Vector2.ZERO, _cap())
+	assert_almost_eq(cap, 150.0, 2.0, "a Starfury on the axis lane")
 	# At the edge of the lined-up radius, drifting outward across the short axis at the cap, it stops at the rim.
 	var edge := Vector3(0.0, GateAutopilot.LINED_UP_RADIUS_M, -300.0)
-	assert_true(GateLineUp.brakes_inside_mouth(mouth, edge, Vector3(0.0, cap * 0.99, 0.0), A_MAIN))
-	assert_false(GateLineUp.brakes_inside_mouth(mouth, edge, Vector3(0.0, cap * 1.01, 0.0), A_MAIN))
-	assert_lt(GateLineUp.mouth_brake_mps(mouth, Vector2(-350.0, -46.8), A_MAIN), cap, "an outer lane has less room")
-	assert_gt(GateLineUp.mouth_brake_mps(mouth, Vector2.ZERO, A_MAIN * 2.0), cap, "stronger mains cross faster")
-	assert_eq(GateLineUp.mouth_brake_mps(mouth, Vector2(0.0, 700.0), A_MAIN), 0.0, "no room left")
+	assert_true(GateLineUp.brakes_inside_mouth(mouth, edge, Vector3(0.0, cap * 0.99, 0.0), _cap()))
+	assert_false(GateLineUp.brakes_inside_mouth(mouth, edge, Vector3(0.0, cap * 1.01, 0.0), _cap()))
+	assert_lt(GateLineUp.mouth_brake_mps(mouth, Vector2(-350.0, -46.8), _cap()), cap, "an outer lane has less room")
+	assert_gt(GateLineUp.mouth_brake_mps(mouth, Vector2.ZERO, _cap(A_MAIN * 2.0)), cap, "stronger mains cross faster")
+	assert_lt(GateLineUp.mouth_brake_mps(mouth, Vector2.ZERO, _cap(2.0, 0.14, 0.3)), 50.0, "a slow freighter crosses slowly")
+	assert_eq(GateLineUp.mouth_brake_mps(mouth, Vector2(0.0, 700.0), _cap()), 0.0, "no room left")
+
+
+func test_the_arrival_bounds_the_speed_across_the_lane() -> void:
+	var run_in: float = 250.0
+	var across_cap: float = 76.0  # a Starfury on a formation lane at (350, 200)
+	var at := Vector3(0.0, 0.0, -1500.0)
+	assert_eq(GateLineUp.arrival_mps(at, Vector3(0.0, 0.0, -300.0), run_in, across_cap), run_in, "straight down the axis")
+	assert_eq(GateLineUp.arrival_mps(at, Vector3(100.0, 0.0, -300.0), run_in, across_cap), run_in, "nearly along it")
+	var side_on: float = GateLineUp.arrival_mps(Vector3(600.0, 0.0, -300.0), Vector3(0.0, 0.0, -300.0), run_in, across_cap)
+	assert_almost_eq(side_on, across_cap, 1e-3, "side-on: the cap")
+	var diagonal: float = GateLineUp.arrival_mps(Vector3(600.0, 0.0, -900.0), Vector3(0.0, 0.0, -300.0), run_in, across_cap)
+	assert_almost_eq(diagonal * sin(PI / 4.0), across_cap, 1e-3, "45 degrees: the sideways share at the cap")
+	var paced: float = GateLineUp.arrival_mps(Vector3(600.0, 0.0, -900.0), Vector3(0.0, 0.0, -300.0), 400.0, across_cap)
+	assert_almost_eq(paced, diagonal, 1e-3, "a paced 400 m/s no faster across")
+	assert_eq(GateLineUp.arrival_mps(Vector3(600.0, 0.0, -300.0), Vector3(0.0, 0.0, -300.0), run_in, 0.0), 0.0,
+			"no room: it arrives at rest, no floor")
 
 
 func test_a_latch_holds_only_while_the_drift_brakes_inside_the_mouth() -> void:
 	var mouth: VortexFit = _mouth()
 	var at := Vector3(140.0, 0.0, -310.0)
-	assert_true(GateLineUp.latched(false, at, Vector3(180.0, 0.0, 60.0), Vector2.ZERO, mouth, A_MAIN), "at the window")
-	assert_false(GateLineUp.latched(false, at, Vector3(-240.0, 0.0, 10.0), Vector2.ZERO, mouth, A_MAIN),
+	assert_true(GateLineUp.latched(false, at, Vector3(180.0, 0.0, 60.0), Vector2.ZERO, mouth, _cap()), "at the window")
+	assert_false(GateLineUp.latched(false, at, Vector3(-240.0, 0.0, 10.0), Vector2.ZERO, mouth, _cap()),
 			"at the window, but too fast for the mouth")
-	assert_false(GateLineUp.latched(true, Vector3(900.0, 0.0, -100.0), Vector3(200.0, 0.0, 100.0), Vector2.ZERO, mouth, A_MAIN),
+	assert_false(GateLineUp.latched(true, Vector3(900.0, 0.0, -100.0), Vector3(200.0, 0.0, 100.0), Vector2.ZERO, mouth, _cap()),
 			"a latched ship drifting out past the rim is let go to the line-up")
-	assert_true(GateLineUp.latched(true, Vector3(300.0, 0.0, -100.0), Vector3(-20.0, 0.0, 100.0), Vector2.ZERO, mouth, A_MAIN),
+	assert_true(GateLineUp.latched(true, Vector3(300.0, 0.0, -100.0), Vector3(-20.0, 0.0, 100.0), Vector2.ZERO, mouth, _cap()),
 			"latched, off the window: held")
