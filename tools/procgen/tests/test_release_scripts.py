@@ -16,11 +16,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 EXE = "B5-Space-Combat-Sim.x86_64"
 LIB = "libscs_native.so"
+BASH = shutil.which("bash") or "bash"  # the full path: on Windows a bare "bash" can resolve to System32's WSL stub
 
 
 def run(script: str, *args: object) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["bash", str(ROOT / "scripts" / script), *map(str, args)], capture_output=True, text=True, check=False
+        [BASH, str(ROOT / "scripts" / script), *map(str, args)], capture_output=True, text=True, check=False
     )
 
 
@@ -369,14 +370,14 @@ class NativeBuildStampTests(unittest.TestCase):
 
     @staticmethod
     def bash_out(command: str) -> str:
-        return subprocess.run(["bash", "-c", command], capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run([BASH, "-c", command], capture_output=True, text=True, check=True).stdout.strip()
 
     def set_version(self, version: str) -> None:
         (self.root / "engine" / "version").write_text(version + "\n")
 
     def native(self, *args: str, **env: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", self.posix(self.root / "scripts" / "build_native.sh"), *args],
+            [BASH, self.posix(self.root / "scripts" / "build_native.sh"), *args],
             env={**self.env, **env}, capture_output=True, text=True, check=False,
         )
 
@@ -454,7 +455,7 @@ class NativeBuildStampTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
         self.assertEqual(self.cargo_calls(), [])
         setup = subprocess.run(
-            ["bash", self.posix(self.root / "scripts" / "setup_xwin.sh")], env=self.env, capture_output=True, text=True,
+            [BASH, self.posix(self.root / "scripts" / "setup_xwin.sh")], env=self.env, capture_output=True, text=True,
             check=False,
         )
         self.assertEqual(setup.returncode, 2)
@@ -488,11 +489,11 @@ class BuildCommitTests(unittest.TestCase):
     def lib(self, call: str, before: str = "") -> str:
         """Runs a lib_release.sh call on the zip's commit file; `before` runs first, inside the same shell."""
         script = f'source scripts/lib_release.sh; {before} {call} . game.zip.commit'
-        return subprocess.run(["bash", "-c", script], cwd=self.repo, capture_output=True, text=True, check=True).stdout
+        return subprocess.run([BASH, "-c", script], cwd=self.repo, capture_output=True, text=True, check=True).stdout
 
     def smoke(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", "scripts/proton_smoke.sh", "--local", "game.zip", *args],
+            [BASH, "scripts/proton_smoke.sh", "--local", "game.zip", *args],
             cwd=self.repo, env={**os.environ, "TMPDIR": str(self.repo / "tmp")}, capture_output=True, text=True, check=False,
         )
 
@@ -550,7 +551,7 @@ class BuildCommitTests(unittest.TestCase):
 
     def test_any_commit_and_check_commit_need_a_local_zip_and_exclude_each_other(self) -> None:
         self.assertEqual(self.smoke("--any-commit", "--check-commit").returncode, 2)
-        alone = subprocess.run(["bash", "scripts/proton_smoke.sh", "--check-commit"], cwd=self.repo, capture_output=True,
+        alone = subprocess.run([BASH, "scripts/proton_smoke.sh", "--check-commit"], cwd=self.repo, capture_output=True,
                                text=True, check=False)
         self.assertEqual(alone.returncode, 2)
 
