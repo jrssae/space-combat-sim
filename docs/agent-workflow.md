@@ -44,11 +44,16 @@ unlocked, and CI sets `SCS_NO_LOCK=1`.
 - Hold a lock per command, never around a long script or a whole test-suite wrapper (`run_tests.sh` and the render scripts take
   their own).
 - `scripts/godot_lock.sh status` shows who holds and who waits; every run is logged in `reports/locks.log`.
+- A run that must outlive the agent's session (a full test suite, a long measurement) goes under `systemd-run --user`: a
+  restart of the agent host kills background jobs, even ones started with `setsid` or `nohup`.
 
 ## Scratch copies
 
 Never swap or rebuild a shared asset to get a baseline: make an isolated copy with `scripts/scratch_project.sh <name>` (its own
 `.godot/` and `assets/generated/`, under `reports/scratch/`), run Godot with `--path` there, then `--clean` it.
+Without `--staged`, the copy's code, tests and data are symlinks to the main checkout: a file written there through one of
+them (a test fixture, a recording, a doc) lands in the shared checkout. Write only into the copy's own
+`.godot/`, `assets/generated/` and `reports/`, or use `--staged`, whose files are real.
 
 **Verify against the committed code.** Several agents share one checkout, so the working copy holds other agents' uncommitted
 files, and tests run there can pass while CI, which builds from the committed code, fails. Before every commit:
