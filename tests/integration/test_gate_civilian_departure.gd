@@ -66,7 +66,7 @@ func test_a_skylark_lines_up_on_the_axis_and_runs_in_briskly() -> void:
 	assert_lte(fastest_before, Jumpgate.AI_RUN_IN_MPS + 5.0, "no faster than the run-in before the threshold")
 
 
-# The gate-flown wingman cases below guard that `_fly_in` asks `Jumpgate.lined_up_on_lane` (the join point's clause) at all:
+# The gate-flown wingman cases below guard that `_fly_in` asks `GateLineUp.lined_up_on_lane` (the join point's clause) at all:
 # with only the run-in's own test there, a slow or angled wingman at the line-up's last join point circled it for the whole
 # hold, as a paced follower did on Godot 4.8. The clause's bounds are the unit test's (`test_gate_departure_line_up`).
 
@@ -79,31 +79,98 @@ const PACE_MARGIN_S: float = 2.0
 func test_a_slow_angled_wingman_at_the_join_point_goes_through_on_time() -> void:
 	# 140 m off its lane at the join point, 45 m/s, 16 degrees off the axis toward the lane.
 	var angle: float = deg_to_rad(16.0)
-	await _wingman_goes_through(Vector3(140.0, 0.0, -Jumpgate.AI_JOIN_LAST_M - 30.0), Vector3(-sin(angle), 0.0, cos(angle)) * 45.0)
+	await _wingman_goes_through(Vector3(140.0, 0.0, -GateLineUp.JOIN_LAST_M - 30.0), Vector3(-sin(angle), 0.0, cos(angle)) * 45.0)
 
 
 func test_a_wingman_drifting_off_its_lane_at_the_join_point_goes_through_on_time() -> void:
-	# 100 m off its lane at the join point, drifting farther off at the sideways cap, slow along the axis.
-	await _wingman_goes_through(Vector3(100.0, 0.0, -Jumpgate.AI_JOIN_LAST_M + 20.0), Vector3(Jumpgate.AI_JOIN_SIDEWAYS_MPS, 0.0, 30.0))
+	# 100 m off its lane at the join point, drifting farther off at 30 m/s, slow along the axis.
+	await _wingman_goes_through(Vector3(100.0, 0.0, -GateLineUp.JOIN_LAST_M + 20.0), Vector3(30.0, 0.0, 30.0))
 
 
-# An unpaced ship (a civilian's departure) beside the mouth, well off its lane 600 m out and flying across it: the line-up
-# brings it to the join point and the run-in takes it in within the wingmen's hold, never circling the point.
-func test_an_unpaced_ship_crossing_beside_the_mouth_goes_through_within_the_hold() -> void:
+func test_a_slow_wingman_outside_the_join_window_is_brought_in_on_time() -> void:
+	# 650 m out, 120 m off its lane, 55 m/s and paced slower than the line-up speed: only the join clause can latch it, once the
+	# line-up has brought it into the window.
+	await _wingman_goes_through(Vector3(120.0, 0.0, -650.0), Vector3(0.0, 0.0, 55.0), 12.0)
+
+
+# Unpaced ships (a civilian's departure) beside the mouth, well off their lane inside the line-up zone, crossing it fast or
+# heading away from it: each goes through the mouth within `PROBE_LIMIT_S`, never circling the join point and never across the
+# plane beside the mouth. No hold waits for an unpaced ship; the bounds are the ones chosen for these starts (AC14).
+const PROBE_LIMIT_S: float = 25.0
+## The extreme start: crossing the lane at 240 m/s right at the join point.
+const EXTREME_LIMIT_S: float = 30.0
+
+
+func test_unpaced_crossing_toward_the_lane_at_120_mps() -> void:
+	await _unpaced_goes_through(Vector3(600.0, 0.0, -600.0), Vector3(-120.0, 0.0, 0.0))
+
+
+func test_unpaced_heading_away_from_the_lane_at_120_mps() -> void:
+	await _unpaced_goes_through(Vector3(600.0, 0.0, -600.0), Vector3(120.0, 0.0, 0.0))
+
+
+func test_unpaced_crossing_at_200_mps_from_900_m_out() -> void:
+	await _unpaced_goes_through(Vector3(800.0, 0.0, -900.0), Vector3(-200.0, 0.0, 0.0))
+
+
+func test_unpaced_crossing_on_a_diagonal_at_180_mps() -> void:
+	await _unpaced_goes_through(Vector3(500.0, 300.0, -400.0), Vector3(-150.0, -100.0, 0.0))
+
+
+func test_unpaced_crossing_at_250_mps_from_1200_m_out() -> void:
+	await _unpaced_goes_through(Vector3(900.0, 0.0, -1200.0), Vector3(-250.0, 0.0, 0.0))
+
+
+func test_unpaced_crossing_at_200_mps_near_the_join_point() -> void:
+	await _unpaced_goes_through(Vector3(400.0, 0.0, -350.0), Vector3(-200.0, 0.0, 0.0))
+
+
+func test_unpaced_at_rest_700_m_off_its_lane() -> void:
+	await _unpaced_goes_through(Vector3(700.0, 0.0, -500.0), Vector3.ZERO)
+
+
+func test_unpaced_angled_in_from_1000_m_out() -> void:
+	await _unpaced_goes_through(Vector3(1000.0, 0.0, -1000.0), Vector3(-100.0, 0.0, 100.0))
+
+
+# The join clause takes a ship at the window whatever its sideways drift, as long as braking it leaves the ship inside the mouth
+# (`GateLineUp.brakes_inside_mouth`); the run-in then brakes the drift and takes it in.
+func test_unpaced_latched_at_the_window_edge_drifting_out_fast_goes_through_the_mouth() -> void:
+	var local := Vector3(140.0, 0.0, -GateLineUp.JOIN_LAST_M + GateLineUp.JOIN_REACHED_M - 5.0)
+	var velocity := Vector3(180.0, 0.0, 60.0)
+	assert_true(GateLineUp.lined_up_on_lane(local, velocity, Vector2.ZERO), "latched at the window")
+	await _unpaced_goes_through(local, velocity)
+
+
+func test_unpaced_crossing_too_fast_for_the_mouth_at_the_join_point_goes_through() -> void:
+	# 240 m/s sideways at the join point: braking it would carry the ship past the mouth's side, so the line-up flies it back.
+	await _unpaced_goes_through(Vector3(140.0, 0.0, -GateLineUp.JOIN_LAST_M - 40.0), Vector3(-240.0, 0.0, 10.0), EXTREME_LIMIT_S)
+
+
+func test_unpaced_lined_up_near_the_mouth_waits_for_the_vortex() -> void:
+	# On its lane 260 m out at 60 m/s: the vortex only starts opening as it is sent, so the run-in holds the ship back until it
+	# can take it, rather than running it across the plane before the mouth is open.
+	await _unpaced_goes_through(Vector3(0.0, 0.0, -260.0), Vector3(0.0, 0.0, 60.0))
+
+
+# Flies a wingman unpaced (as the gate flies a civilian) from `local` at `local_velocity` (gate-local, its lane the axis) and
+# checks it is through within `limit_s` and was never let go past the plane.
+func _unpaced_goes_through(local: Vector3, local_velocity: Vector3, limit_s: float = PROBE_LIMIT_S) -> void:
 	var gate: Jumpgate = await _launch()
 	if gate == null:
 		return
 	var ship: Ship = _wingman()
 	if ship == null:
 		return
-	_place(gate, ship, Vector3(600.0, 0.0, -600.0), Vector3(-120.0, 0.0, 0.0))
-	var t: float = await _until_through(gate, ship, Vector2.ZERO, -1.0, GateJump.HOLD_MAX_S)
-	gut.p("unpaced, from 600 m off its lane: through in %.1f s" % t)
+	_place(gate, ship, local, local_velocity)
+	var t: float = await _until_through(gate, ship, Vector2.ZERO, -1.0, limit_s)
+	assert_eq(gate.missed, 0, "never across the plane without being swallowed")
+	gut.p("unpaced, from %s at %s: through in %.1f s" % [local, local_velocity, t])
 
 
 # Flies a wingman from `local` (gate-local, measured from its lane) at `local_velocity` (gate-local), paced to cross the
-# mouth `PACE_S` after it is sent, and checks it is through on time.
-func _wingman_goes_through(local: Vector3, local_velocity: Vector3) -> void:
+# mouth `pace_s` after it is sent, and checks it is through on time.
+func _wingman_goes_through(local: Vector3, local_velocity: Vector3, pace_s: float = PACE_S) -> void:
 	var gate: Jumpgate = await _launch()
 	if gate == null:
 		return
@@ -115,8 +182,10 @@ func _wingman_goes_through(local: Vector3, local_velocity: Vector3) -> void:
 	assert_false(GateAutopilot.lined_up(at, local_velocity, Vector3(lane.x, lane.y, at.z + 1.0), Vector3.BACK),
 			"the run-in's own test would never pass here")
 	_place(gate, ship, at, local_velocity)
-	var limit: float = PACE_S + GateJump.SWALLOW_S + PACE_MARGIN_S
-	var t: float = await _until_through(gate, ship, lane, SimClock.now() + PACE_S, limit)
+	var limit: float = pace_s + GateJump.SWALLOW_S + PACE_MARGIN_S
+	assert_lte(limit, GateJump.HOLD_MAX_S, "on time is within the wingmen's hold")
+	var t: float = await _until_through(gate, ship, lane, SimClock.now() + pace_s, limit)
+	assert_eq(gate.missed, 0, "never across the plane without being swallowed")
 	gut.p("paced, from %s at %s: through in %.1f s" % [local, local_velocity, t])
 
 
@@ -148,8 +217,8 @@ func _wingman() -> Ship:
 
 
 func _place(gate: Jumpgate, ship: Ship, local: Vector3, local_velocity: Vector3) -> void:
-	var heading: Vector3 = (gate.global_basis * local_velocity).normalized()
-	ship.reset_to(Transform3D(Basis.looking_at(heading, gate.global_basis.y), gate.global_transform * local))
+	var heading: Vector3 = gate.global_basis * (local_velocity if not local_velocity.is_zero_approx() else Vector3.BACK)
+	ship.reset_to(Transform3D(Basis.looking_at(heading.normalized(), gate.global_basis.y), gate.global_transform * local))
 	ship.linear_velocity = main.world.rest_velocity() + gate.global_basis * local_velocity
 	ship.angular_velocity = Vector3.ZERO
 

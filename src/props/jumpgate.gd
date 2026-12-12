@@ -55,15 +55,6 @@ const ARRIVAL_SPEED_MPS: float = 200.0
 ## run-in's speed as far as its hull can reach (maintainer, 2026-11-19: civilians jumped too slowly).
 const LINE_UP_ZONE_M: float = 3500.0
 const AI_RUN_IN_MPS: float = 250.0
-## The line-up aims at the axis this far ahead of the ship, m.
-const AI_JOIN_AHEAD_M: float = 1200.0
-## ... and no nearer the mouth than this, so it is on the axis before it.
-const AI_JOIN_LAST_M: float = 300.0
-## A ship this near that last join point along the axis, beside its lane and drifting sideways no faster than
-## `AI_JOIN_SIDEWAYS_MPS`, counts as lined up: a slow or angled one would otherwise only circle the point. The run-in's
-## axis follower asks at most `GateAutopilot.MAX_LATERAL_MPS` sideways, so it can still take such a ship in.
-const AI_JOIN_REACHED_M: float = 50.0
-const AI_JOIN_SIDEWAYS_MPS: float = 30.0
 ## Past the mouth a departing AI ship is swallowed in this long, the hyperspace surge (the hull's limits stop at the threshold).
 const AI_SWALLOW_S: float = 2.5
 ## Every gate in the tree, for a ship that looks for one to leave by (M8-T08: a carrier whose drive is still recharging).
@@ -93,11 +84,13 @@ var arrival_point: Vector3 = DEFAULT_ARRIVAL
 var arrival_forward: Vector3 = Vector3.FORWARD
 var departure_point: Vector3 = DEFAULT_DEPARTURE
 ## Departures fly +Z (`Vector3.BACK`): the gate's run-in for the ships it flies (`_fly_in`, its join point,
-## `lined_up_on_lane`) assumes it.
+## `GateLineUp`) assumes it.
 var departure_forward: Vector3 = Vector3.BACK
 ## Ships placed through an arrival and handed back through a departure (tests, console).
 var arrived: int = 0
 var departed: int = 0
+## Departing ships the gate flew that crossed the plane without being swallowed (tests).
+var missed: int = 0
 ## Waiting ships placed a tick at most once the vortex is open (0: all at once). A battle's gate spreads a wave over a few
 ## ticks so no single tick pays for all of it.
 var arrivals_per_tick: int = 0
@@ -345,6 +338,8 @@ func _step_departures() -> void:
 			var swallow: float = float(entry.get("swallow_s", 0.0))
 			_through_mouth(ship, entry["on_through"] as Callable, swallow if swallow > 0.0 else AI_SWALLOW_S)
 			continue
+		if was_z < 0.0 and local.z >= 0.0 and entry.has("driver"):
+			_let_go_behind(entry)  # past the plane beside the mouth or before it opened: its own pilot brings it round
 		if local.z < 0.0 and local.length() <= LINE_UP_ZONE_M:
 			_fly_in(entry, ship, local)
 		if local.z < 0.0 and local.length() <= DEPARTURE_OPEN_M:
@@ -382,30 +377,19 @@ func _fly_in(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 		speed = clampf(local.length() / maxf(at_mouth - SimClock.now(), 0.25), PACED_MIN_MPS, PACED_MAX_MPS)
 	var cmd: FlightCommand
 	var lane: Vector2 = entry.get("lane", Vector2.ZERO)
-	var lined: bool = bool(entry.get("lined_up", false)) \
-			or lined_up_on_lane(local, global_basis.inverse() * velocity, lane)
+	var lined: bool = GateLineUp.latched(bool(entry.get("lined_up", false)), local, global_basis.inverse() * velocity, lane, fit,
+			capability.a_main)
+	entry["lined_up"] = lined
 	if lined:
-		entry["lined_up"] = true
+		var open_in: float = vortex.open_in_s(JumpVortex.Direction.DEPARTURE)
+		if open_in > 0.0 and open_in != INF:  # at the plane no sooner than the vortex can take it
+			speed = minf(speed, maxf(-local.z, 0.0) / open_in)
 		cmd = GateAutopilot.follow_axis(body.global_position, velocity, body.global_basis,
 				global_transform * Vector3(lane.x, lane.y, 0.0), axis, Vector3.ZERO, speed, capability)
 	else:
-		# Onto its lane a little ahead of the ship, so it joins the lane heading in rather than crossing it.
-		var join: Vector3 = Vector3(lane.x, lane.y, minf(local.z + AI_JOIN_AHEAD_M, -AI_JOIN_LAST_M))
-		var target: Vector3 = global_transform * GateAutopilot.line_up_target(local, join)
-		cmd = GateAutopilot.line_up(body.global_position, velocity, body.global_basis, target, capability, speed)
+		cmd = GateLineUp.command(global_transform, local, body.global_position, velocity, body.global_basis, lane, speed, fit,
+				capability)
 	body.set_flight_command(cmd)
-
-
-## Whether a departing ship the gate flies is lined up on its lane (gate-local, its velocity against the gate's rest;
-## departures fly +Z): as the run-in wants it, or at the line-up's last join point beside the lane, drifting sideways slowly. A
-## paced follower slower than the line-up speed, or coming in at an angle, never passes the first test and circled that point
-## until the hold ran out.
-static func lined_up_on_lane(local: Vector3, local_velocity: Vector3, lane: Vector2) -> bool:
-	if GateAutopilot.lined_up(local, local_velocity, Vector3(lane.x, lane.y, local.z + 1.0), Vector3.BACK):
-		return true
-	return absf(local.z + AI_JOIN_LAST_M) <= AI_JOIN_REACHED_M \
-			and Vector2(local.x - lane.x, local.y - lane.y).length() <= GateAutopilot.LINED_UP_RADIUS_M \
-			and Vector2(local_velocity.x, local_velocity.y).length() <= AI_JOIN_SIDEWAYS_MPS
 
 
 # A departing ship the gate was flying is given back to its pilot (its departure called off).
@@ -422,6 +406,16 @@ func _release_flown(entry: Dictionary) -> void:
 ## maintainer 2026-11-20: a civilian flew in as the player came out).
 func arrival_first() -> bool:
 	return not _pending_arrivals.is_empty() or vortex.is_active() and vortex.direction == JumpVortex.Direction.ARRIVAL
+
+
+# A departing ship the gate was flying crossed the plane without being swallowed: it is given back to its pilot and flown in
+# again once it is back in front of the gate.
+func _let_go_behind(entry: Dictionary) -> void:
+	_release_flown(entry)
+	for key: String in ["capability", "driver", "lined_up"]:
+		entry.erase(key)
+	missed += 1
+	push_warning("Jumpgate: %s crossed the plane without being swallowed" % (entry["body"] as Node).name)
 
 
 # A departing ship waits while an arrival has the gate: the gate stops flying it, so its own pilot keeps it clear of the mouth
