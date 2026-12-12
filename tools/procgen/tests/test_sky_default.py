@@ -299,7 +299,7 @@ class SkyDefaultTests(unittest.TestCase):
         self.assertEqual(self.manifest["star_field"]["occlusion"], "panorama alpha")
 
     def test_panorama_rgb_falls_with_its_alpha(self) -> None:
-        # The importer leaves transparent texels' colour as it is and the mipmaps average it with their neighbours', so clear
+        # The importer leaves transparent texels' color as it is and the mipmaps average it with their neighbors', so clear
         # sky must be black for the coarse levels (the stars' dimming reads level 3) not to tint the gas's edges.
         image = read_png(self.dir_a / "sky_default_panorama.png").astype(float)
         rgb, alpha = image[..., :3].max(axis=2), image[..., 3]

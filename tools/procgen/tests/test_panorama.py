@@ -141,7 +141,7 @@ class ResizeAndWriteTests(unittest.TestCase):
         self.assertEqual(values["compress/mode"], "2")  # VRAM compressed
         self.assertEqual(values["compress/high_quality"], "true")  # BPTC: the dark gradients do not band
         self.assertEqual(values["mipmaps/generate"], "true")
-        # The alpha is the nebula's opacity: the importer must not bleed colour into it.
+        # The alpha is the nebula's opacity: the importer must not bleed color into it.
         self.assertEqual(values["process/fix_alpha_border"], "false")
 
 

@@ -143,8 +143,8 @@ def import_sidecar() -> str:
     with fewer levels; the sky shader asks for no level, and the star shader reads the panorama at a fixed level (3), so a
     streamed panorama would blur the sky and shift the stars' dimming.
 
-    The alpha is the nebula's opacity, so the importer must not bleed colour into transparent texels (``fix_alpha_border`` off).
-    The mipmaps still average the RGB of transparent texels with their neighbours'; that is safe because the panorama's RGB
+    The alpha is the nebula's opacity, so the importer must not bleed color into transparent texels (``fix_alpha_border`` off).
+    The mipmaps still average the RGB of transparent texels with their neighbors'; that is safe because the panorama's RGB
     falls with its alpha (``sky_default.render_panorama``: both come from the gas's light), so clear sky is black."""
     return (
         "[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n\n[params]\n\n"
