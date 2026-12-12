@@ -3,7 +3,7 @@
 # a task that shrinks a file under its limit removes the row; a task that must grow one before its split raises the row with a reason.
 docs/assets-capital/shared.md 17071 tokens
 docs/assets-station/exterior.md 14519 tokens
-docs/milestones/m10-factions-and-capital-ships.md 37790 tokens
+docs/milestones/m10-factions-and-capital-ships.md 37910 tokens # grew by M10-T115's plan (Q140, maintainer 2026-12-12)
 docs/research-notes.md 18578 tokens
 docs/research/wing-level-ai.md 10183 tokens
-docs/roadmap.md 12586 tokens # shrink-only (AC6); grew by the M9.6 row (planned 2026-12-11) and the inserted milestones' dates (M9.6-T01)
+docs/roadmap.md 12664 tokens # shrink-only (AC6); grew by the M9.6 row (planned 2026-12-11), the inserted milestones' dates (M9.6-T01) and the items carried from M9.6 (2026-12-12)
