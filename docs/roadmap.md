@@ -105,7 +105,7 @@ here (the maintainer, 2026-11-08). Details, evidence and suggested fixes: `docs/
 
 | item | what | milestone |
 |---|---|---|
-| M9.6-1 | Gate control (M9.6-T20, T21), then docking on it | M10-T116, T117, T115 |
+| M9.6-1 | Gate and docking traffic control (M9.6-T20, T21) | M10-T115 to T117 |
 | M9.6-2 | M9.6-T19: `Trail3D` engine plumes, an experiment (maintainer, 2026-12-12: an optimization) | M10.5 |
 | M9.6-3 | M9.6-T07, T09, T10, T11: render thread, plumes, idle cores, LTO (maintainer: M9.6 is 4.8 support only) | M10.5 |
 
