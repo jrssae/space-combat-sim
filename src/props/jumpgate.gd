@@ -310,7 +310,7 @@ func _step_arrivals() -> void:
 				place.call()
 				arrived += 1
 		return
-	if vortex.open_in_s(JumpVortex.Direction.ARRIVAL) == INF:
+	if vortex.open_in_s(JumpVortex.Direction.ARRIVAL) == INF and not GateDepartureOrder.departure_first(self, _departures):
 		open_vortex(JumpVortex.Direction.ARRIVAL)  # refused while a departure runs: tried again next tick
 
 
@@ -405,9 +405,11 @@ func _release_flown(entry: Dictionary) -> void:
 
 
 ## Whether an arrival has the gate now (asked for, or its vortex running): it goes first, every departure waits (M8-T17,
-## maintainer 2026-11-20: a civilian flew in as the player came out).
+## maintainer 2026-11-20: a civilian flew in as the player came out), but one asked for waits for a departure that can no longer
+## stop short of the plane (`GateDepartureOrder`).
 func arrival_first() -> bool:
-	return not _pending_arrivals.is_empty() or vortex.is_active() and vortex.direction == JumpVortex.Direction.ARRIVAL
+	return not _pending_arrivals.is_empty() and not GateDepartureOrder.departure_first(self, _departures) \
+			or vortex.is_active() and vortex.direction == JumpVortex.Direction.ARRIVAL
 
 
 # A departing ship crossed the plane near the gate without being swallowed: counted, and one with an AI pilot is the gate's

@@ -6,7 +6,8 @@ extends GutTest
 ## a heavy hull, which could not stop on the lane from that (a Saturn 8 needs over a minute to turn round), at its own speed
 ## from `HEAVY_MPS`. On the route: the slowest turners as the traffic sends them, at its cruise speed down the departure
 ## route. The route brings them in within a few degrees of the axis: they flow in (`GateLineUp.flows_in`) and latch near the
-## axis, so they do not exercise the side-on approach and its stop (the side-on starts do). The fighter bounds of
+## axis, so they do not exercise the side-on approach and its stop (the side-on starts do). In one an arrival is asked for
+## late, when the ship can no longer stop short of the plane: it goes first (`GateDepartureOrder`). The fighter bounds of
 ## `test_gate_civilian_departure` (25 s) were set for Starfuries; heavy freighters get a generous ceiling here. A slow file
 ## (one hull after another).
 
@@ -20,6 +21,8 @@ const HEAVY_MPS: Dictionary = {&"saturn_3_freighter": 40.0, &"saturn_4_transport
 		&"centauri_brezebel": 55.0, &"brakiri_bokmai": 50.0, &"ea_panama": 18.0, &"ea_construction_tender": 45.0}
 ## The slowest turners, flown down the departure route as the traffic sends them.
 const ROUTE_HULLS: Array[StringName] = [&"saturn_8_tanker", &"ea_panama", &"saturn_3_freighter"]
+## The late arrival: asked for as the ship comes this near the gate, m (a Saturn 3 at cruise needs over 2 km to stop).
+const LATE_ARRIVAL_M: float = 1500.0
 const ROUTE_CEILING_S: float = 240.0
 
 var main: Main
@@ -110,9 +113,15 @@ func test_a_saturn_3_freighter_on_the_departure_route_goes_through() -> void:
 	await _down_the_route(ROUTE_HULLS[2])
 
 
+func test_a_saturn_3_freighter_that_cannot_stop_goes_through_before_a_late_arrival() -> void:
+	# Held back, it would fly on into the forming arrival vortex and be destroyed there: it goes first, the arrival after it.
+	await _down_the_route(ROUTE_HULLS[2], LATE_ARRIVAL_M)
+
+
 # A civilian of `type` joins the outbound run 7 km from the gate, as the traffic sends one, and flies the departure route at the
-# traffic's cruise speed: through within `ROUTE_CEILING_S`, never across the plane beside the mouth.
-func _down_the_route(type: StringName) -> void:
+# traffic's cruise speed: through within `ROUTE_CEILING_S`, its departure finished, never across the plane beside the mouth.
+# With `arrival_at_m`, an arrival is asked for as the ship comes that near the gate; it opens once the ship is through.
+func _down_the_route(type: StringName, arrival_at_m: float = -1.0) -> void:
 	var gate: Jumpgate = await _launch()
 	if gate == null:
 		return
@@ -124,17 +133,36 @@ func _down_the_route(type: StringName) -> void:
 	if c == null:
 		return
 	c.damageable.invulnerable = true
+	var finished: int = traffic.undocked_count + traffic.freighters_done
+	var asked: bool = false
+	var arrived: Array[bool] = [false]
+	var arrived_at: float = -1.0
+	var through_at: float = -1.0
 	var departed: int = gate.departed
 	var t: float = 0.0
 	var from_zone: float = -1.0
-	while t < ROUTE_CEILING_S and gate.departed == departed:
+	while t < ROUTE_CEILING_S and (through_at < 0.0 or asked and arrived_at < 0.0):
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
-		if from_zone < 0.0 and c.ship.global_position.distance_to(gate.global_position) < Jumpgate.LINE_UP_ZONE_M:
+		if through_at < 0.0 and gate.departed != departed:
+			through_at = t
+		if arrived[0] and arrived_at < 0.0:
+			arrived_at = t
+		var range_m: float = c.ship.global_position.distance_to(gate.global_position) if through_at < 0.0 else INF
+		if from_zone < 0.0 and range_m < Jumpgate.LINE_UP_ZONE_M:
 			from_zone = t
-	gut.p("%s down the route: through %.1f s after joining it, %.1f s after reaching the gate's zone" % [type, t, t - from_zone])
+		if arrival_at_m > 0.0 and not asked and range_m < arrival_at_m:
+			asked = true
+			gate.request_arrival(func() -> void: arrived[0] = true)
+			assert_false(gate.arrival_first(), "it cannot stop short of the plane: the departure goes first")
+	gut.p("%s down the route: through %.1f s after joining it, %.1f s after reaching the gate's zone%s" % [type, through_at,
+			through_at - from_zone, ", the late arrival out at %.1f s" % arrived_at if asked else ""])
+	if arrival_at_m > 0.0:
+		assert_true(asked, "an arrival was asked for")
+		assert_gt(arrived_at, through_at, "the arrival came out after it went through")
 	assert_eq(gate.departed, departed + 1, "%s went through within %.0f s (now at %s)" % [type, ROUTE_CEILING_S,
 			gate.local_of(c.ship.global_position)])
+	assert_eq(traffic.undocked_count + traffic.freighters_done, finished + 1, "its departure finished (`on_through`)")
 	assert_eq(gate.missed, 0, "%s never across the plane without being swallowed" % type)
 
 

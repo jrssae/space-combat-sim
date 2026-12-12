@@ -12,7 +12,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - [M8](decisions/q-m8.md): 9 questions, from `docs/milestones/m8-tutorial-vertical-slice.md`
 - [M9](decisions/q-m9.md): 14 questions, from `docs/milestones/m9-windows-build.md`
 - [M9.5](decisions/q-m9-5.md): 14 questions, from `docs/milestones/m9.5-opus-maintainability.md`
-- [M9.6](decisions/q-m9-6.md): 11 questions, from `docs/milestones/m9.6-godot-4-8.md`
+- [M9.6](decisions/q-m9-6.md): 12 questions, from `docs/milestones/m9.6-godot-4-8.md`
 - [M10](decisions/q-m10.md): 131 questions, from `docs/milestones/m10-factions-and-capital-ships.md`
 - [M13.5](decisions/q-m13-5.md): 7 questions, from `docs/milestones/m13.5-fit-and-finish.md`
 

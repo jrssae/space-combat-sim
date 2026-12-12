@@ -239,6 +239,38 @@ func test_a_ship_its_own_pilot_takes_across_the_plane_while_held_back_is_brought
 	gut.p("crossed while held back, brought round: through in %.1f s" % t)
 
 
+func test_a_ship_that_can_still_stop_holds_back_for_a_late_arrival() -> void:
+	# On the axis 1 500 m out at 120 m/s, flown in by the gate, when an arrival is asked for: a Starfury stops in a few hundred
+	# metres, so the arrival goes first and the ship goes through after it.
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	var ship: Ship = _wingman()
+	if ship == null:
+		return
+	main.ships.combatant_of(ship).damageable.invulnerable = true
+	ship.tier_exempt = true  # its own pilot flies it while held back, far from the player: kept out of the low-attention tier
+	_place(gate, ship, Vector3(0.0, 0.0, -1500.0), Vector3(0.0, 0.0, 120.0))
+	var through: Array[bool] = [false]
+	var arrived: Array[bool] = [false]
+	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S)
+	await get_tree().physics_frame
+	gate.request_arrival(func() -> void: arrived[0] = true)
+	assert_true(gate.arrival_first(), "it can still stop short of the plane: the arrival goes first")
+	var t: float = 0.0
+	var arrived_at: float = -1.0
+	while t < HELD_BACK_LIMIT_S and not through[0]:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		if arrived[0] and arrived_at < 0.0:
+			arrived_at = t
+	assert_true(through[0], "through within %.1f s (now at %s)" % [HELD_BACK_LIMIT_S, gate.local_of(ship.global_position)])
+	assert_gt(gate.held_back, 0, "held back for the arrival")
+	assert_between(arrived_at, 0.0, t, "the arrival came out before it went through")
+	assert_eq(gate.missed, 0, "never across the plane without being swallowed")
+	gut.p("held back for a late arrival: the arrival out at %.1f s, through in %.1f s" % [arrived_at, t])
+
+
 func test_a_ship_that_crosses_on_the_axis_early_comes_round_outside_the_arms() -> void:
 	# On the axis 60 m out at 100 m/s as it is sent, before any vortex: it crosses the plane in the middle of the mouth,
 	# unswallowed. Coming round it goes out past the arms first, never back through the mouth against the departing lanes.
