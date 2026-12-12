@@ -106,6 +106,7 @@ here (the maintainer, 2026-11-08). Details, evidence and suggested fixes: `docs/
 | item | what | milestone |
 |---|---|---|
 | M9.6-1 | Docking traffic control (maintainer, 2026-12-12): the queue and permission M9.6-T20 builds for gate jumps (Q13: requests by group, an order, hold and clearance instructions the ships' own AI follows) also runs Babylon 5's docking bay and cargo bay and every ship that takes visitors (the Asimov liner, the Omega's bays, carriers' launch and recovery). Today each keeps its own queue (`docking_passage.gd`, `ship_dock.gd`, `carrier_dock.gd`, `liner_shuttles.gd`, the traffic's `bay_busy`). Investigate first: what each queue does, what a shared one would replace, and the order rules a bay needs | M10 (maintainer, 2026-12-12: with the ship build-out): M10-T115 (Q140), planned on `m9.6` |
+| M9.6-2 | Engine plumes as 4.8 `Trail3D` ribbons, an experiment measured against M9.6-T09's native plumes for cost and look (Q7); the plan is `docs/milestones/m9.6/T19.md` (maintainer, 2026-12-12: an optimization, so it moves out of M9.6) | M10.5 (performance), when it resumes |
 
 ## Required: gravity
 
