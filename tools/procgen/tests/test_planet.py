@@ -60,7 +60,8 @@ class EpsilonIIIBuildTests(unittest.TestCase):
         self.assertEqual(self.maps["clouds"].shape, (ch, cw))
         sidecar = (self.out_dir / "epsilon_iii_normal.png.import").read_text()
         self.assertIn("compress/normal_map=1", sidecar)
-        self.assertIn("mipmaps/generate=true", (self.out_dir / "epsilon_iii_albedo.png.import").read_text())
+        # Godot 4.8's streamed importer: always VRAM compressed with mipmaps.
+        self.assertIn('importer="streamed_texture_2d"', (self.out_dir / "epsilon_iii_albedo.png.import").read_text())
 
     def test_the_manifest(self) -> None:
         m = self.manifest

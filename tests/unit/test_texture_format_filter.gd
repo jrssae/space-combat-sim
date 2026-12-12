@@ -33,6 +33,21 @@ func test_the_etc2_copy_is_dropped_and_the_s3tc_copy_kept() -> void:
 	assert_false(out.has_section("deps"), "only the remap goes into the pack")
 
 
+func test_a_streamed_texture_keeps_its_bptc_copy_and_drops_its_astc_copy() -> void:
+	# Godot 4.8's streamed importer names its variants by codec: high-quality maps are BPTC and ASTC.
+	var streamed: String = BOTH.replace('importer="texture"', 'importer="streamed_texture_2d"') \
+			.replace('type="CompressedTexture2D"', 'type="StreamedTexture2D"') \
+			.replace("path.s3tc=\"res://.godot/imported/a.png-1.s3tc.ctex\"", "path.bptc=\"res://.godot/imported/a.png-1.bptc.stex\"") \
+			.replace("path.etc2=\"res://.godot/imported/a.png-1.etc2.ctex\"", "path.astc=\"res://.godot/imported/a.png-1.astc.stex\"")
+	var plan: Dictionary = TextureFormatFilter.strip(streamed)
+	assert_eq(plan["files"], PackedStringArray(["res://.godot/imported/a.png-1.bptc.stex"]))
+	var out := ConfigFile.new()
+	assert_eq(out.parse(plan["import"]), OK)
+	assert_false(out.has_section_key("remap", "path.astc"))
+	assert_eq(out.get_value("remap", "type"), "StreamedTexture2D")
+	assert_eq(out.get_value("remap", "metadata")["imported_formats"], ["s3tc_bptc"])
+
+
 func test_a_file_with_one_format_or_only_etc2_is_left_as_it_is() -> void:
 	assert_eq(TextureFormatFilter.strip(BOTH.replace('path.etc2="res://.godot/imported/a.png-1.etc2.ctex"\n', "")), {},
 			"nothing to drop")

@@ -115,19 +115,18 @@ class ResizeAndWriteTests(unittest.TestCase):
         again = panorama.to_srgb8(ramp, np.random.default_rng(3))
         np.testing.assert_array_equal(again, dithered.astype(np.uint8))  # seeded: the same bytes every build
 
-    def test_write_gives_a_png_and_a_vram_compressed_mipmapped_sidecar(self) -> None:
+    def test_write_gives_a_png_and_a_streamed_sidecar(self) -> None:
         image = (np.arange(16 * 32 * 3) % 251).astype(np.uint8).reshape(16, 32, 3)
         with tempfile.TemporaryDirectory() as tmp:
             paths = panorama.write_panorama(Path(tmp) / "sky.png", image)
             self.assertEqual([p.name for p in paths], ["sky.png", "sky.png.import"])
             np.testing.assert_array_equal(read_png(paths[0]), image)
             sidecar = paths[1].read_text()
-        self.assertIn('importer="texture"', sidecar)
-        self.assertIn("compress/mode=2", sidecar)
-        self.assertIn("mipmaps/generate=true", sidecar)
+        # Godot 4.8's streamed importer: always VRAM compressed with mipmaps, and it never bleeds colour into the alpha (the
+        # nebula's opacity).
+        self.assertIn('importer="streamed_texture_2d"', sidecar)
         self.assertIn("compress/high_quality=true", sidecar)
-        # The alpha is the nebula's opacity: the importer must not bleed colour into it.
-        self.assertIn("process/fix_alpha_border=false", sidecar)
+        self.assertNotIn("fix_alpha_border=true", sidecar)
 
 
 if __name__ == "__main__":
