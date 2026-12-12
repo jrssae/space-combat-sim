@@ -148,10 +148,11 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
 - **The gate's arbitration and a committed jump (M8-T17, maintainer 2026-11-20).** Arrival wins: while an arrival is asked for
   or running (`Jumpgate.arrival_first`) the gate flies no departing ship in, lets go of any it was flying (its own pilot and the
   keep-out keep it clear of the mouth and the way out) and flies it in again once the arrival is through. Departure goes first
-  (M9.6 Q12): an arrival asked for does not open while a departure can no longer stop short of the plane at its speed and
-  braking (`GateDepartureOrder`, `GateLineUp.stop_speed_mps` at the planning margin), closing on it; it waits for that ship
-  to go through, at most the ship's time to the plane plus its swallow, so it is not flown into the forming vortex. A
-  running arrival is not stopped for one. A ship the gate
+  (M9.6 Q12): an arrival asked for does not open while a departure within `LINE_UP_ZONE_M`, its course meeting the plane
+  inside the mouth, can no longer stop short of the plane at its speed and braking (`GateDepartureOrder`,
+  `GateLineUp.stop_speed_mps` at the planning margin); it waits for that ship to go through, at most the ship's time to the
+  plane plus its swallow, so it is not flown into the forming vortex. A running arrival is not stopped for one, and the
+  player's own arrival (coming back through the gate, in the black) is never held. A ship the gate
   flies in, and the player from its jump's start to its end, does not collide with the gate's own arms (a jump asked at speed
   from the side flew the player into the far arm). A follower that cannot stop short of the mouth when its hold is called off
   goes through with the player. On respawn the player's wing drops any jump state and flies back to its slots round the player

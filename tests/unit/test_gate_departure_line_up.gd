@@ -214,23 +214,36 @@ func test_a_ship_already_heading_in_on_its_lane_keeps_the_run_in_speed() -> void
 
 
 func test_the_command_on_a_turned_gate_flies_the_world_space_line_up() -> void:
+	# The gate turned a quarter turn about +Y: its axis (+Z) points along world +X. A ship on its lane 2 km out, heading in at
+	# 200 m/s (world +X), is asked for the run-in's 250 m/s along that axis: world (250, 0, 0).
 	var gate := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(5000.0, 0.0, -2000.0))
-	var local := Vector3(600.0, 0.0, -900.0)
-	var world_velocity := Vector3(30.0, 0.0, 0.0)
+	var local := Vector3(0.0, 0.0, -2000.0)
+	var world_velocity := Vector3(200.0, 0.0, 0.0)
 	var cap: ShipCapability = _cap()
-	var want: Vector3 = gate.basis * GateLineUp.line_up_velocity(local, gate.basis.inverse() * world_velocity, Vector2.ZERO,
-			Jumpgate.AI_RUN_IN_MPS, _mouth(), cap)
 	var got: Vector3 = GateLineUp.command_velocity(gate, local, world_velocity, Vector2.ZERO, Jumpgate.AI_RUN_IN_MPS, _mouth(),
 			cap)
-	assert_almost_eq(got.distance_to(want), 0.0, 1e-3, "the gate-local line-up, turned into the world")
-	var unturned: Vector3 = GateLineUp.line_up_velocity(local, world_velocity, Vector2.ZERO, Jumpgate.AI_RUN_IN_MPS, _mouth(),
-			cap)
-	assert_gt(got.distance_to(unturned), 1.0, "not the gate-local one taken as world space")
+	assert_almost_eq(got.distance_to(Vector3(Jumpgate.AI_RUN_IN_MPS, 0.0, 0.0)), 0.0, 1e-3, "world +X at the run-in (%s)" % got)
 	var command: FlightCommand = GateLineUp.command(gate, local, world_velocity, Basis.IDENTITY, Vector2.ZERO,
 			Jumpgate.AI_RUN_IN_MPS, _mouth(), cap)
-	var by_hand: FlightCommand = GateAutopilot.fly_at(world_velocity, want, Basis.IDENTITY, cap)
+	var by_hand: FlightCommand = GateAutopilot.fly_at(world_velocity, Vector3(Jumpgate.AI_RUN_IN_MPS, 0.0, 0.0), Basis.IDENTITY,
+			cap)
 	assert_eq([command.main_left, command.retro_left, command.strafe, command.rot],
 			[by_hand.main_left, by_hand.retro_left, by_hand.strafe, by_hand.rot], "it flies at that velocity")
+
+
+func test_a_course_that_passes_the_join_point_too_wide_is_not_flowing_in() -> void:
+	# 900 m out, 155 m beside the lane, heading straight in at 250 m/s: it would pass the last join point 155 m off, too wide
+	# to latch, so it stops at the point (it needs 1 552 m to stop and has 620 m).
+	var at := Vector3(155.0, 0.0, -900.0)
+	var heading_in := Vector3(0.0, 0.0, 250.0)
+	assert_false(GateLineUp.flows_in(at, heading_in, Vector2.ZERO, _mouth()), "too wide at the join point")
+	var to_join: float = at.distance_to(Vector3(0.0, 0.0, -GateLineUp.JOIN_LAST_M))
+	var braking: float = GateLineUp.stop_speed_mps(to_join, _cap()) * StoppingDistance.PLAN_MARGIN
+	var v: Vector3 = GateLineUp.line_up_velocity(at, heading_in, Vector2.ZERO, Jumpgate.AI_RUN_IN_MPS, _mouth(), _cap())
+	assert_lte(v.length(), braking + 1e-3, "no faster than it can stop at the point (%.1f m/s)" % v.length())
+	# Converging on the lane from far out (a Skylark down the route), it passes the point near the lane: it flows in.
+	assert_true(GateLineUp.flows_in(Vector3(592.0, 0.0, -3000.0), Vector3(-22.0, 0.0, 117.0), Vector2.ZERO, _mouth()),
+			"converging: flows in")
 
 
 func test_behind_the_plane_it_goes_out_past_the_arms_before_turning_for_the_front() -> void:

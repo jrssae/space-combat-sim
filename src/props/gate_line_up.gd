@@ -94,7 +94,7 @@ static func mouth_brake_mps(mouth: VortexFit, lane: Vector2, capability: ShipCap
 
 ## The speed the line-up arrives at `target` with, from `local` (gate-local): `run_in_mps`, but no faster than its share across
 ## the lane, the course's sideways part, keeps under `across_cap_mps`, with no floor of its own: a ship with no room to cross
-## arrives at rest. (`line_up_velocity` goes faster only where its braking still leaves room to slow to this.)
+## arrives at rest.
 static func arrival_mps(local: Vector3, target: Vector3, run_in_mps: float, across_cap_mps: float) -> float:
 	var course: Vector3 = (target - local).normalized()
 	var across: float = Vector2(course.x, course.y).length()
@@ -119,19 +119,22 @@ static func line_up_velocity(local: Vector3, local_velocity: Vector3, lane: Vect
 	var arrive: float = arrival_mps(local, target, run_in_mps, mouth_brake_mps(mouth, lane, capability))
 	var stop_at: Vector3 = Vector3(lane.x, lane.y, -JOIN_LAST_M) if local.z < 0.0 else target
 	var brake: float = stop_speed_mps(local.distance_to(stop_at), capability) * StoppingDistance.PLAN_MARGIN
-	var speed: float = arrive if flows_in(local, local_velocity, lane) else minf(arrive, brake)
+	var speed: float = arrive if flows_in(local, local_velocity, lane, mouth) else minf(arrive, brake)
 	return to / dist * minf(GateAutopilot.APPROACH_MPS, speed)
 
 
 ## Whether a ship at `local` moving at `local_velocity` (gate-local) is heading in along its `lane` in front of the gate: its
-## course within `GateAutopilot.LINED_UP_DEG` of the axis, and it near the lane or, farther out, within that angle of the
-## last join point. It runs on through the join point at the run-in's speed rather than stopping there.
-static func flows_in(local: Vector3, local_velocity: Vector3, lane: Vector2) -> bool:
+## course within `GateAutopilot.LINED_UP_DEG` of the axis and, held, passing the last join point within the lined-up radius
+## of its lane (and inside `mouth`), so it latches there. It runs on through the join point at the run-in's speed; a course
+## that would pass the point too wide to latch stops at it instead.
+static func flows_in(local: Vector3, local_velocity: Vector3, lane: Vector2, mouth: VortexFit) -> bool:
 	var speed: float = local_velocity.length()
-	var cone: float = tan(deg_to_rad(GateAutopilot.LINED_UP_DEG))
-	var near_m: float = maxf(GateAutopilot.LINED_UP_RADIUS_M, (-local.z - JOIN_LAST_M) * cone)
-	return local.z < 0.0 and speed > 1.0 and local_velocity.z >= speed * cos(deg_to_rad(GateAutopilot.LINED_UP_DEG)) \
-			and Vector2(local.x - lane.x, local.y - lane.y).length() <= near_m
+	if local.z >= 0.0 or speed <= 1.0 or local_velocity.z < speed * cos(deg_to_rad(GateAutopilot.LINED_UP_DEG)):
+		return false
+	var to_join_s: float = maxf(-JOIN_LAST_M - local.z, 0.0) / local_velocity.z
+	var at_join := Vector2(local.x, local.y) + Vector2(local_velocity.x, local_velocity.y) * to_join_s
+	var rim_m: float = minf(mouth.semi_axes().x, mouth.semi_axes().y) - lane.length()
+	return at_join.distance_to(lane) <= clampf(rim_m, 0.0, GateAutopilot.LINED_UP_RADIUS_M)
 
 
 ## Where the line-up aims a ship at `local` (gate-local) on `lane`: the join point, `JOIN_AHEAD_M` ahead of it on the lane and no

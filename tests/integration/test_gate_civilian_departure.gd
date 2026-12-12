@@ -241,7 +241,7 @@ func test_a_ship_its_own_pilot_takes_across_the_plane_while_held_back_is_brought
 
 func test_a_ship_that_can_still_stop_holds_back_for_a_late_arrival() -> void:
 	# On the axis 1 500 m out at 120 m/s, flown in by the gate, when an arrival is asked for: a Starfury stops in a few hundred
-	# metres, so the arrival goes first and the ship goes through after it.
+	# meters, so the arrival goes first and the ship goes through after it.
 	var gate: Jumpgate = await _launch()
 	if gate == null:
 		return
@@ -269,6 +269,64 @@ func test_a_ship_that_can_still_stop_holds_back_for_a_late_arrival() -> void:
 	assert_between(arrived_at, 0.0, t, "the arrival came out before it went through")
 	assert_eq(gate.missed, 0, "never across the plane without being swallowed")
 	gut.p("held back for a late arrival: the arrival out at %.1f s, through in %.1f s" % [arrived_at, t])
+
+
+func test_a_departure_far_off_to_the_side_does_not_hold_an_arrival() -> void:
+	# 2 500 m beside the axis, 300 m out at 250 m/s: it cannot stop short of the plane, but it is not headed for the mouth, so
+	# an arrival asked for opens at once.
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	var ship: Ship = _wingman()
+	if ship == null:
+		return
+	main.ships.combatant_of(ship).damageable.invulnerable = true
+	_place(gate, ship, Vector3(2500.0, 0.0, -300.0), Vector3(0.0, 0.0, 250.0))
+	gate.send_departure(ship, func(_body: Node3D) -> void: pass, GateJump.SWALLOW_S)
+	await get_tree().physics_frame
+	var arrived: Array[bool] = [false]
+	gate.request_arrival(func() -> void: arrived[0] = true)
+	assert_true(gate.arrival_first(), "the arrival goes first")
+	var t: float = 0.0
+	while t < ARRIVAL_LIMIT_S and not arrived[0]:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	assert_true(arrived[0], "the arrival came out within %.0f s" % ARRIVAL_LIMIT_S)
+	gut.p("a departure off to the side: the arrival out in %.1f s" % t)
+
+
+func test_a_fast_paced_follower_holds_short_while_the_vortex_closes() -> void:
+	# A follower paced to cross the mouth 5 s after it is sent, 1 900 m out on its lane at 380 m/s, as the vortex folds under it:
+	# the creep slows it from beyond the opening distance (folding, the vortex cannot take it), and it holds short instead of
+	# crossing unswallowed. With the creep only inside the opening distance it crossed the plane and came round, 57 s.
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	assert_true(gate.open_vortex(JumpVortex.Direction.DEPARTURE))
+	var wait: int = 0
+	while not gate.vortex.is_open_for(JumpVortex.Direction.DEPARTURE) and wait < 60 * 30:
+		await get_tree().physics_frame
+		wait += 1
+	gate.vortex.close()
+	await get_tree().physics_frame
+	var ship: Ship = _wingman()
+	if ship == null:
+		return
+	_place(gate, ship, Vector3(0.0, 0.0, -1900.0), Vector3(0.0, 0.0, 380.0))
+	var nearest_m: float = INF
+	var through: Array[bool] = [false]
+	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S, SimClock.now() + 5.0)
+	var t: float = 0.0
+	while t < MISSED_LIMIT_S and not through[0]:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		var z: float = gate.local_of(ship.global_position).z
+		if z < 0.0 and gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE) == INF:
+			nearest_m = minf(nearest_m, -z)
+	assert_true(through[0], "through within %.1f s" % MISSED_LIMIT_S)
+	assert_eq(gate.missed, 0, "never across the plane without being swallowed")
+	assert_gt(nearest_m, GateAutopilot.WAIT_SHORT_M - HOLD_SHORT_SLACK_M, "held short of the plane while it could not go")
+	gut.p("paced at 380 m/s as the vortex folds: held %.0f m short, through in %.1f s" % [nearest_m, t])
 
 
 func test_a_ship_that_crosses_on_the_axis_early_comes_round_outside_the_arms() -> void:
@@ -323,6 +381,8 @@ func test_a_flown_ship_carried_out_of_the_zone_is_still_flown_in() -> void:
 	gut.p("carried %.0f m out of the zone, flown back: through in %.1f s" % [farthest, t])
 
 
+## An arrival a departure does not hold comes out within this, s (the gate's activation and the vortex opening).
+const ARRIVAL_LIMIT_S: float = 20.0
 ## A ship that missed the mouth has to brake, come round and line up again.
 const MISSED_LIMIT_S: float = 60.0
 ## ... and one held back for an arrival waits that out first.

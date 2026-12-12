@@ -96,6 +96,7 @@ var missed: int = 0
 var arrivals_per_tick: int = 0
 
 var _pending_arrivals: Array[Callable] = []
+var _order := GateDepartureOrder.new()  # which goes first, an asked-for arrival or a departure that cannot stop
 var _arrival_tick: int = -1  # the physics tick `_arrived_this_tick` counts in
 var _arrived_this_tick: int = 0
 # Per activation glow: the lamp's station rank (0 the front), or -1 for a back end.
@@ -217,8 +218,9 @@ func activation_level(rank: int) -> float:
 
 
 ## Opens the arrival vortex (or joins the one opening) and calls `place` once it is fully open; `place` puts the ship at
-## `arrival_transform` itself. An opening the other way is let finish first.
-func request_arrival(place: Callable) -> void:
+## `arrival_transform` itself. An opening the other way is let finish first; with `wins` no departure holds it (the player's).
+func request_arrival(place: Callable, wins: bool = false) -> void:
+	_order.arrival_wins = _order.arrival_wins or wins
 	_pending_arrivals.append(place)
 	_step_arrivals()
 
@@ -304,13 +306,14 @@ func _step_arrivals() -> void:
 			take = mini(take, maxi(arrivals_per_tick - _arrived_this_tick, 0))
 		var waiting: Array[Callable] = _pending_arrivals.slice(0, take)
 		_pending_arrivals = _pending_arrivals.slice(take)
+		_order.arrival_wins = _order.arrival_wins and not _pending_arrivals.is_empty()
 		_arrived_this_tick += take
 		for place: Callable in waiting:
 			if place.is_valid():
 				place.call()
 				arrived += 1
 		return
-	if vortex.open_in_s(JumpVortex.Direction.ARRIVAL) == INF and not GateDepartureOrder.departure_first(self, _departures):
+	if vortex.open_in_s(JumpVortex.Direction.ARRIVAL) == INF and not _order.departure_first(self, _departures):
 		open_vortex(JumpVortex.Direction.ARRIVAL)  # refused while a departure runs: tried again next tick
 
 
@@ -380,10 +383,10 @@ func _fly_in(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 			global_basis.inverse() * velocity, lane, fit, capability)
 	entry["lined_up"] = lined
 	if lined:
-		# At the plane no sooner than the vortex can take it; while it cannot (closing, or shut) and the ship is near enough to
-		# open it, creep in and hold short. Farther out (a paced follower sent ahead of the opening) it runs in as paced.
+		# At the plane no sooner than the vortex can take it; while it cannot (closing, or shut with the ship near enough to
+		# open it), creep in and hold short. One sent ahead of a shut vortex (a paced follower) runs in as paced.
 		var open_in: float = vortex.open_in_s(JumpVortex.Direction.DEPARTURE)
-		if open_in == INF and local.length() <= DEPARTURE_OPEN_M:
+		if open_in == INF and (vortex.is_active() or local.length() <= DEPARTURE_OPEN_M):
 			speed = minf(speed, maxf(-local.z - GateAutopilot.WAIT_SHORT_M, 0.0) * 0.25)
 		elif open_in > 0.0 and open_in < INF:
 			speed = minf(speed, maxf(-local.z, 0.0) / open_in)
@@ -404,17 +407,15 @@ func _release_flown(entry: Dictionary) -> void:
 		ship.remove_collision_exception_with(collision_body)
 
 
-## Whether an arrival has the gate now (asked for, or its vortex running): it goes first, every departure waits (M8-T17,
-## maintainer 2026-11-20: a civilian flew in as the player came out), but one asked for waits for a departure that can no longer
-## stop short of the plane (`GateDepartureOrder`).
+## Whether an arrival has the gate now (asked for, or its vortex running): it goes first and every departure waits (M8-T17),
+## but one asked for waits for a departure that can no longer stop short of the plane (`GateDepartureOrder`).
 func arrival_first() -> bool:
-	return not _pending_arrivals.is_empty() and not GateDepartureOrder.departure_first(self, _departures) \
+	return not _pending_arrivals.is_empty() and not _order.departure_first(self, _departures) \
 			or vortex.is_active() and vortex.direction == JumpVortex.Direction.ARRIVAL
 
 
-# A departing ship crossed the plane near the gate without being swallowed: counted, and one with an AI pilot is the gate's
-# from now on (if it was not already), flown round the arms and back to the front (`GateLineUp.command`) and in from there; its
-# own route ends past the plane. The gate cannot fly the player or a capital: their own helm brings them round.
+# A departing ship crossed the plane near the gate unswallowed: counted; one with an AI pilot is the gate's from now on, flown
+# round the arms to the front and in (`GateLineUp.command`). The player's or a capital's own helm brings it round.
 func _missed(entry: Dictionary) -> void:
 	if _pilot_of(entry["body"] as Node) != null:
 		entry["behind"] = true
