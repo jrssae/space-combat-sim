@@ -2,13 +2,11 @@
 
 > "The setting's fleets." (`docs/roadmap.md`)
 
-**Status:** **paused** (2026-12-09, while M9.5 runs; M9.5's Q10; resumes where it left off when M9.5 merges); **started 2026-11-20 while M8 finishes its close-out (Q48)**, before M9.5 (Opus maintainability)
-and M9 (Windows build). Work runs on branch `m10`. T19 (the raider strike carrier) is done. Every task checks M7 and M8 as
-built before relying on them.
+**Status:** **paused** (2026-12-09, for M9.5 and M9.6; resumes when M9.6 merges); started 2026-11-20 (Q48).
+Branch `m10`. Every task checks M7 and M8 as built before relying on them.
 
 Planned 2026-11-13 as M12, renumbered 2026-11-18 (older subjects say M12-Txx); re-scoped 2026-11-19 (Q32) and
-2026-11-20 (Q34 to Q47). Decisions labelled D12.x are renumbered into a new section of `docs/architecture.md` once M10
-starts on `m10`.
+2026-11-20 (Q34 to Q47). Decisions labelled D12.x are renumbered into a new section of `docs/architecture.md`.
 
 Read first, by grep: `docs/architecture.md` §14.7, §14.8 (capital ships, the asset framework), §15.4, §15.7 (hull,
 destruction), §17.6, §17.11 (M4's stand-ins), §17.13, §17.14 (the native core, the tier and its hulks), §17.18 (textured
@@ -550,6 +548,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T116 | E | Traffic control at the gates: traffic, encounters, missions, carriers, liners, arrivals and parked departures (M9.6-T20's and T21's breaks) | T115 | Opus | not started |
 | T117 | E | Traffic control at the bays: the cargo bay (Q138), the Asimov, the Omega's bays, carriers' launch and recovery | T115 | Opus | not started |
 | T118 | G | The chase camera kept through a pause (maintainer, 2026-12-13): the target and comms menus froze it behind a ship drifting back | - | Sonnet | not started |
+| T119 | G | A quit that never hangs (maintainer) | - | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
@@ -841,6 +840,10 @@ Read the [task file](m10/T117.md).
 
 Read the [task file](m10/T118.md).
 
+### M10-T119 A quit that never hangs
+
+Read the [task file](m10/T119.md).
+
 ## Task files
 
 - [M10-T01 References, identifications and lengths](m10/T01.md)
@@ -919,3 +922,4 @@ Read the [task file](m10/T118.md).
 - [M10-T116 Traffic control at the gates](m10/T116.md)
 - [M10-T117 Traffic control at the bays](m10/T117.md)
 - [M10-T118 The chase camera kept through a pause](m10/T118.md)
+- [M10-T119 A quit that never hangs](m10/T119.md)
