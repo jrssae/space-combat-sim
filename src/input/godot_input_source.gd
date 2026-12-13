@@ -175,9 +175,9 @@ func _stick_strength(action: StringName) -> float:
 ## Raw 0..1 strength of one bound event (no per-action deadzone; sticks get a radial one in get_vector).
 func _event_strength(event: InputEvent) -> float:
 	if event is InputEventKey:
-		if not keyboard_mouse_enabled:
-			return 0.0
 		var key := event as InputEventKey
+		if not keyboard_mouse_enabled or FullscreenChord.takes(key):
+			return 0.0
 		var pressed: bool = Input.is_physical_key_pressed(key.physical_keycode) if key.physical_keycode != KEY_NONE \
 				else Input.is_key_pressed(key.keycode)
 		if pressed:

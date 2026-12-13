@@ -27,6 +27,7 @@ Game="*res://src/autoload/game.gd"
 LoadWatch="*res://src/perf/load_watch.gd"
 Joypads="*res://src/autoload/joypads.gd"
 FramePassesNode="*res://src/rendering/frame_passes.gd"
+FullscreenChord="*res://src/input/fullscreen_chord.gd"
 
 [debug]
 
