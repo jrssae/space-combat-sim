@@ -210,6 +210,7 @@ Read with `get <provider>.<key>`, list with `state <provider>`. Keys marked writ
 | `debrief` | The last mission's debrief: result, reason, time, kills, assists, wing losses, shots fired and hit, accuracy, objectives, `options` (the debrief's choices: `retry`, `front_end`, and `checkpoint` for a lost mission that left one) and `notes` (the lines the mission added) (`none` until a mission ends) | always |
 | `career` | The pilot's standing (M8-T05): `rank` (unassigned, squadron_pilot, squadron_leader) and `course` (the best buoy-course rating: exemplary, par, below_par, buoy_destroyed, none) | always |
 | `controls` | The active control profile, the profile list and unsaved binding changes | always |
+| `fullscreen` | The engine's fullscreen toggle (Alt+Enter, Ctrl+Cmd+F): `held`, the chord's keys not yet let go, which menus and flight read as released | always |
 | `joypads` | The gamepads the game sees (M8-T22): `count`, their `names` and `guids`, how many have no known button mapping (`unmapped`), connect and disconnect `events` since launch, the pad `layout` in force and the `detected_layout` (M10-T63), the `last_event` and the front end's `notice` while none is connected | always |
 | `input` | Connected pads, whether the keyboard is masked, and the last flight, combat and UI commands | in flight |
 | `ship` | The player's ship: position, velocity, speed (against its reference, M6-T08), the velocity that speed is read against (`rest_velocity`), angular rate, assist, pods, mass flow, fuel | in flight |
