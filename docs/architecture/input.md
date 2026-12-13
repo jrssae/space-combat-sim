@@ -144,6 +144,8 @@ Notes:
 - The ` key belongs to the console alone: it is not an `InputMap` action and must never be bound to one (a test
   enforces it). While the console is open, Esc closes it instead of pausing (keyboard gameplay bindings are
   masked, §6.4).
+- The fullscreen chord (the engine's `ui_toggle_fullscreen`: Alt+Enter, Ctrl+Cmd+F) belongs to `FullscreenChord`: it
+  marks the chord's key handled before GUI and gameplay, and `GodotInputSource` reads that key as released until let go.
 - `GodotInputSource` evaluates every action itself from its `InputMap` events by polling devices
   (`Input.get_joy_axis`, `is_joy_button_pressed`, `is_physical_key_pressed`, `is_mouse_button_pressed`), never via
   `Input.is_action_pressed`. That is what lets it mask keyboard and mouse per device class while the console is

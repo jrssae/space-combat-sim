@@ -95,6 +95,10 @@ In `project.godot` order (`[autoload]`); all are nodes under the root, so they o
 7. `LoadWatch` (`src/perf/load_watch.gd`): times the start-up and Play loads and their longest stall.
 8. `Joypads` (`src/autoload/joypads.gd`): logs gamepads, toasts on hotplug, the front end's "no gamepad" notice.
 9. `FramePassesNode` (`src/rendering/frame_passes.gd`): the frame's per-ship visual passes (plumes, flashes, far dots).
+10. `FullscreenChord` (`src/input/fullscreen_chord.gd`): keeps the engine's fullscreen toggle (Alt+Enter, Ctrl+Cmd+F) from also
+    reaching menus and flight; it moves itself to the root's last child so it sees input first.
+11. `RendererSwitches` (`src/rendering/renderer_switches.gd`): applies the settings that are project-wide renderer switches
+    (`settings.contact_shadows`) at start-up and on change.
 
 The project's main scene is `src/frontend/boot.tscn` (`project.godot`, `run/main_scene`). `Boot` hands the command line to `Game`,
 which shows the front end or, for a scripted run, `Main`. `Game.finish_loading` (`src/autoload/game.gd`) instantiates

@@ -70,6 +70,22 @@ layer. Before, nothing cast a shadow, and the sun glinted off a station's night 
 measures it under load. A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
 
+**Contact shadows (M9.6-T18).** `settings.contact_shadows` (Video page, default off, live) turns on Godot 4.8's screen-space contact
+shadows for the key star: the `RendererSwitches` autoload sets the project switch
+`rendering/lights_and_shadows/contact_shadow/enabled` at start-up and on change, and `LightRig` sets the star's
+`shadow_contact_shadows_allow` (names and defaults from the `4.8-stable` source; length and surface thickness stay at the
+engine's defaults). `get lights.contact_shadows` reads both as applied. They march the depth buffer towards the star, so they also come from ships, which cast nothing into the
+shadow map, and only from what is on screen. The interior layer gets none: the star does not light it, though the pass still
+runs there. Measured on the RX 6950 XT (RADV, x11, 1920x1080, render scale 1, no vsync, mean GPU time of the 3D view over 3 000
+frames, two runs each). Each timed run held its own `write --gpu` lock, which the task's plan asked for and which keeps other
+Godot runs out; a run that opens a window needs only `read --gpu` (`docs/agent-workflow.md` "Locks"), as the screenshot runs
+took:
+
+| scene | off, GPU ms (2 runs) | on, GPU ms (2 runs) | cost |
+|---|---|---|---|
+| bay (launch from the Cobra bay, frame held) | 0.729, 0.730 | 0.968, 0.964 | +0.24 ms |
+| capitals (an Omega and a Nova ahead, chase view) | 0.790, 0.791 | 0.967, 0.964 | +0.17 ms |
+
 **Running lights (M3-T27, Q27).** Every ship has a port red marker on -X, a starboard green on +X and a top white, steady, at its `nav_lights`
 hardpoints: `RunningLights`, one node per ship with three `MeshInstance3D`s, built once with the pool. A marker is one shared quad and one
 material per colour (`assets/shaders/running_light_marker.gdshader`): additive, facing the camera, 0.1 m in radius and never under
