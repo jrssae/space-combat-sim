@@ -139,7 +139,7 @@ func _match_recording(label: String, got: Array, expected: Variant) -> void:
 			TOLERANCE, worst, first_bad])
 
 
-func test_the_native_helm_matches_the_recorded_gdscript_helm_command_for_command() -> void:
+func test_the_native_helm_matches_the_recorded_helm_command_for_command() -> void:
 	PortableBasis.begin()
 	var got: Array = _singles()
 	assert_eq(PortableBasis.finish("capital_helm_singles"), 0, "the portable poses are the engine's (M9-T20)")
@@ -147,7 +147,7 @@ func test_the_native_helm_matches_the_recorded_gdscript_helm_command_for_command
 	_match_recording("singles", got, expected)
 
 
-func test_flips_flown_step_by_step_match_the_recorded_gdscript_helm() -> void:
+func test_flips_flown_step_by_step_match_the_recorded_helm() -> void:
 	PortableBasis.begin()
 	var got: Array = _sequences()
 	assert_eq(PortableBasis.finish("capital_helm_sequences"), 0, "the portable turns are the engine's (M9-T20)")

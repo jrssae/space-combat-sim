@@ -1,20 +1,14 @@
 extends GutTest
-## Q16 for the native flight step (M4-T10): a seeded fight (`bench furball 25 <s> seed=1` on the combat sandbox, then the
-## `ai`, `combat` and `flight` providers) with the flight batch against the same fight on the ships' own GDScript models must
-## give hits within 10 % (printed only since M10-T14's follow-up, below), a behaviour mix within 5 points (printed only since
-## M7-T16, below), and no ship more than 50 m from
-## its twin at 10 s. Each fight runs in
-## its own process (this Godot launched again, headless), because a second fight in one process is never the same fight: the
-## absolute sim clock, the pooled nodes and the statics differ from the first.
+## The native flight step's seeded fight (M4-T10; `bench furball 25 <s> seed=1` on the combat sandbox, then the `ai`, `combat`
+## and `flight` providers) must repeat its recording bit for bit on the threaded step. Each fight runs in its own process (this
+## Godot launched again, headless), because a second fight in one process is never the same fight: the absolute sim clock, the
+## pooled nodes and the statics differ from the first.
 ##
-## Since M4-T37 both references are recordings (`tests/fixtures/parity/flight_parity_fight.json`, `ParityFixture`), taken
-## before the GDScript flight path and the single-thread step were removed:
-## - `gdscript_*`: the console lines of the fight on the ships' own models on the single-thread step, Q16's reference; the
-##   batch gave the same lines on that step (checked when recorded). On the threaded step a command reaches its ship one tick
-##   later (Q53, new reference outcomes accepted): the mix stays within 5 points and the hits within 20 %; the twins' distance
-##   is printed, not gated.
-## - `native_*`: the batch's lines on the delayed step (the threaded step's bit-for-bit reference), which the threaded fight
-##   must print exactly. In the Windows mode (M9-T05) the delayed fights are flown live instead.
+## `tests/fixtures/parity/flight_parity_fight.json` (`ParityFixture`) holds the native recordings:
+## - `native_10s`, `native_30s`: the batch's console lines on the delayed step (the threaded step's bit-for-bit reference),
+##   which the threaded fight must print exactly. In the Windows mode (M9-T05) the delayed fights are flown live instead.
+## Q16's GDScript fight (`gdscript_*`, M4-T37) is gone with the GDScript flight path and the single-thread step: its entries
+## and the hits, mix and twin-distance comparisons against it were removed on Godot 4.8 (the parity README).
 
 const SHIPS: int = 25
 const TWIN_AT_S: int = 10
@@ -67,24 +61,13 @@ static func _positions(lines: Dictionary) -> Dictionary:
 	return out
 
 
-# `ai.by_behaviour`: `{attack: 19, evade: 6}` as counts by behaviour.
-static func _mix(lines: Dictionary) -> Dictionary:
-	var out: Dictionary = {}
-	var text: String = str(lines.get("ai.by_behaviour", "{}")).trim_prefix("{").trim_suffix("}")
-	for item: String in text.split(",", false):
-		var parts: PackedStringArray = item.strip_edges().split(":")
-		if parts.size() == 2:
-			out[parts[0].strip_edges()] = int(parts[1].strip_edges())
-	return out
-
-
-func test_the_seeded_fight_matches_its_recordings() -> void:
+func test_the_seeded_fight_matches_its_native_recordings() -> void:
 	var case: String = "furball_%d_seed_1" % SHIPS
 	if ParityFixture.recording():  # the delayed step's lines are the threaded fight's reference (M7-T16 re-recorded them)
 		ParityFixture.rerecorded(FIXTURE, case, _kept(await _fight_async(_DELAYED, TWIN_MEASURE_S, "delayed_10s")), "native_10s")
 		ParityFixture.rerecorded(FIXTURE, case, _kept(await _fight_async(_DELAYED, FIGHT_MEASURE_S, "delayed_30s")), "native_30s")
 	var recorded: Variant = ParityFixture.stored(FIXTURE, case)
-	assert_not_null(recorded, "the references were recorded")
+	assert_not_null(recorded, "the native fights were recorded")
 	if recorded == null:
 		return
 	var on_10: Dictionary = await _fight_async(_THREADED, TWIN_MEASURE_S, "on_10s")
@@ -100,35 +83,7 @@ func test_the_seeded_fight_matches_its_recordings() -> void:
 		var delayed_30: Dictionary = await _fight_async(_DELAYED, FIGHT_MEASURE_S, "delayed_30s")
 		assert_eq(_kept(on_10), _kept(delayed_10), "Windows mode: the threaded fight's 10 s are the delayed step's")
 		assert_eq(_kept(on_30), _kept(delayed_30), "Windows mode: and its 30 s")
-	# Q16 against the GDScript fight.
-	var on_pos: Dictionary = _positions(on_10)
-	var off_pos: Dictionary = _positions(recorded["gdscript_10s"])
-	assert_eq(on_pos.size(), SHIPS, "every ship printed its position")
-	var worst_m: float = 0.0
-	for ship_name: String in on_pos:
-		assert_true(off_pos.has(ship_name), "%s flew in the reference too" % ship_name)
-		if off_pos.has(ship_name):
-			worst_m = maxf(worst_m, (on_pos[ship_name] as Vector3).distance_to(off_pos[ship_name]))
-	var off_30: Dictionary = recorded["gdscript_30s"]
-	var hits_on: int = int(on_30.get("combat.hits", "0"))
-	var hits_off: int = int(off_30.get("combat.hits", "0"))
-	var mix_on: Dictionary = _mix(on_30)
-	var mix_off: Dictionary = _mix(off_30)
-	var worst_points: float = 0.0
-	for behaviour: Variant in mix_on.keys() + mix_off.keys():
-		var share_on: float = 100.0 * float(mix_on.get(behaviour, 0)) / float(SHIPS)
-		var share_off: float = 100.0 * float(mix_off.get(behaviour, 0)) / float(SHIPS)
-		worst_points = maxf(worst_points, absf(share_on - share_off))
-	gut.p("Q16 against the GDScript fight: worst twin at %d s %.3f m over %d ships; hits over %d s %d against %d; mix %s against %s (%.1f points)" % [
-			TWIN_AT_S, worst_m, on_pos.size(), FIGHT_S, hits_on, hits_off, mix_on, mix_off, worst_points])
-	assert_gt(hits_off, 0, "the reference fight landed hits")
-	# Printed, no longer gated (M10-T14 follow-up): since Q76 the Starfury fires both cannons, twice the bolts the GDScript
-	# fight flew, and that fight cannot be flown again. The bit-for-bit gate above holds the native step.
-	gut.p("hits %.0f %% of the GDScript fight's (Q76's two cannons; printed, not gated)" % [100.0 * hits_on / maxf(hits_off, 1.0)])
-	# The mix is printed, no longer gated (M7-T16): the GDScript fight flew the raider as it was until M7-T16, and with the
-	# GDScript flight path gone (M4-T37) it cannot be flown again on the raider's new hull, whose fights mix differently
-	# (12 points on this seed). The hits stay gated; the bit-for-bit gate above holds the native step.
-	gut.p("the behaviour mix %.1f points from the M4 GDScript fight (printed, not gated since M7-T16)" % worst_points)
+	assert_eq(_positions(on_10).size(), SHIPS, "every ship printed its position")
 
 
 # Friendly fire off: the recordings were made with it off (M7-T47 made it the default).
@@ -144,10 +99,7 @@ static func _kept(lines: Dictionary) -> Dictionary:
 	return out
 
 
-# The recording (M4-T37) was taken at `0586e3e`, whose game code is the tag `m4-gdscript-reference`'s (README): the fight on the ships' own models on the
-# single-thread step (`gdscript_*`), which the batch matched bit for bit on that step, and the batch's fight on the
-# delayed step (`native_*`). Both paths are gone, so `gdscript_*` is read, never recorded again; M7-T16 re-recorded `native_*`
-# from the delayed step for the raider's new hull (README).
+# `native_*` were taken from the delayed step; M7-T16 re-recorded them for the raider's new hull and Godot 4.8 again (README).
 
 
 # `OS.execute` blocks this process; one idle frame first keeps the runner's output in order.

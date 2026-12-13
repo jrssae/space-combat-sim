@@ -11,10 +11,10 @@ milestone numbers D9.1 to D9.8, since D9 is already taken above; D13 carries the
 | # | Decision | Why |
 |---|---|---|
 | D9.1 | **Assets are built once, on Linux.** The `assets` job builds `assets/generated/` and hands it to the Windows job as a CI artifact; the generator never runs on Windows in CI. The asset cache key names `Linux` literally, so no other OS fills its own | One build, the same bytes on both platforms; the Linux cache keeps hitting |
-| D9.2 | **The Windows runner builds the Windows release:** `scs_native.dll` with MSVC, the export with the Windows editor and templates. No cross-export from Linux | The DLL and the export tool chain are Windows binaries |
+| D9.2 | **The Windows runner builds the Windows release:** `scs_native.dll` with MSVC, the export with the Windows editor and templates. No cross-export from Linux for CI or a release; the zip run under Proton before a push is cross-built here (`build_release.sh --windows`, §23.4) | The DLL and the export tool chain are Windows binaries |
 | D9.3 | **Windows is verified on CI.** No agent machine runs Windows, so a task's Windows half is proven on the runner after a push, which the maintainer does or authorises | The `windows` job per push (the quick tier, the release zip and its smoke) and `windows-full` (the whole GUT suite with `GUT_SLOW=1`; `workflow_dispatch`, and nightly from `main`, live since the work-in-progress merge `835d223c` of 2026-12-06) |
 | D9.4 | **Linux does not change.** The Linux jobs, the "Linux release" preset (embedded pack) and `build_release.sh`'s Linux output are as before; per-OS code exists only where a path or a name differs, each behind one helper | The helpers: `native_lib_name` (`scripts/native_lib_name.sh`) and `NativeLib.library_file`, `is_windows` and `find_python` (`scripts/lib_platform.sh`), `ParityFixture.exact` (below). The renderer driver is Vulkan on both; Windows sets `rendering/rendering_device/driver.windows="vulkan"` with `fallback_to_d3d12=true`, `state render` names the `driver`, and the log warns when the fallback is in use (M9-T08) |
-| D9.5 | **Jolt is not cross-platform deterministic.** Godot 4.7.2's `modules/jolt_physics/SCsub` never defines `JPH_CROSS_PLATFORM_DETERMINISTIC`, so a recording that passes through Jolt is bit-exact on Linux only; same-machine determinism (§17.9) is all the repo claims | Windows mode below |
+| D9.5 | **Jolt is not cross-platform deterministic.** Godot's `modules/jolt_physics/SCsub` (4.7.2 and 4.8) never defines `JPH_CROSS_PLATFORM_DETERMINISTIC`, so a recording that passes through Jolt is bit-exact on Linux only; same-machine determinism (§17.9) is all the repo claims | Windows mode below |
 | D9.6 | **Other Linux distributions are checked in distroboxes** (Arch, CachyOS, Linux Mint) on the maintainer's Linux machine: `scripts/distrobox_setup.sh`, images pinned by digest, each box with its own home so its `user://` stays apart. A box shares the host's kernel, `amdgpu`, `/dev/dri`, `/dev/input` and the Wayland, X11 and PipeWire sockets | It tests a distribution's user space (glibc, Mesa's Vulkan driver, SDL's dependencies, the audio client libraries), not its kernel; each box holds only a default desktop's packages, so a missing dependency shows |
 | D9.7 | **The Windows release also runs under Proton** (`scripts/proton_smoke.sh`, `umu-run`, one pinned build, its own prefix) on the Linux machine: the headless smoke, a Vulkan window, a D3D12 window, the pad | It proves the zip, the DLL's load, both renderers' start, `%APPDATA%` and the pad minutes after a push. It does not prove bit-exact parity (Wine has its own C runtime maths) nor Windows-only behaviour (Defender, file locks, the console wrapper) |
 | D9.8 | **Releases are hosted on GitHub only:** a tag `v<version>` builds the Linux tarball and the Windows zip (an AppImage joins in M9-T18) and attaches them with `SHA256SUMS` to a **draft** release the maintainer publishes (§21.6). No `.deb`, no Flatpak, no store | Hosting, not wide distribution |
@@ -54,7 +54,9 @@ milestone numbers D9.1 to D9.8, since D9 is already taken above; D13 carries the
   entry no `Scs*` class registers and `NativeLib.refusal` stops the game. Nothing else spells the file name: scripts call
   `native_lib_name` (`scripts/native_lib_name.sh`), GDScript `NativeLib.library_file()`.
 - **Windows build:** MSVC with the C runtime linked statically (`native/.cargo/config.toml`, `+crt-static`), so the DLL needs no
-  VC++ runtime DLL. A new crate must build that way; the Windows job proves it. Windows locks a loaded DLL, so
+  VC++ runtime DLL. A new crate must build that way; the Windows job proves it. Linux cross-builds the same DLL with cargo-xwin
+  for the zip run under Proton before a push (`build_native.sh --target windows`, `build_release.sh --windows`; M9.6-T13); the
+  api-custom bindings come from the Linux editor of the same version (one API dump for every platform). Windows locks a loaded DLL, so
   `build_native.sh` refuses while a Godot has it open.
 - **Game files** go through `user://` and `res://` only: `user://` is `~/.local/share/godot/app_userdata/space-combat-sim/` on Linux
   and `%APPDATA%\Godot\app_userdata\space-combat-sim\` on Windows. No absolute or Unix path in game code, and nothing written beside
@@ -81,6 +83,10 @@ The name shown on every OS is "B5 Space Combat Sim" (`AppIdentity.DISPLAY_NAME`,
 The release workflow and `SHA256SUMS` are in §21.6. The Linux binaries' glibc floor is 2.34 (measured in M9-T15; Mint 22 has
 2.39) and `check_glibc_floor.sh` fails the release above 2.35.
 
+The macOS app's floor is 13.0 (`application/min_macos_version_arm64` in `export_presets.cfg`): Godot 4.8 builds its Apple Silicon
+binaries for it (`vtool -show-build` on the template shows `minos 13.0`), and every Apple Silicon Mac can update to it. An engine
+move reads the new template's value and sets the preset, its test and the README's macOS line to match.
+
 ### §23.6 Keeping both platforms green (M9-T19)
 
 The rules behind `CLAUDE.md`'s "Platforms" section:
@@ -97,7 +103,7 @@ The rules behind `CLAUDE.md`'s "Platforms" section:
 - **New native dependencies** build on every platform's toolchain (Windows: MSVC and the static C runtime), and enter `docs/third-party.md` in the same commit.
 - **The glibc floor** stays at or below `check_glibc_floor.sh`'s limit; a dependency or toolchain that raises it is a decision for
   the maintainer, not a limit change.
-- **Milestone close-out** (`CLAUDE.md`, "Milestone documents"): before a milestone merges to `main`, each platform's full run
+- **Milestone close-out** (`docs/agent-workflow.md`, "Milestone files"): before a milestone merges to `main`, each platform's full run
   (Windows: `windows-full` by `workflow_dispatch`) on the merge candidate, `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` on that candidate's
   CI zip, all green.
 

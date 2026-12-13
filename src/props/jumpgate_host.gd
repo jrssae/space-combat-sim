@@ -315,7 +315,7 @@ func step_player(delta: float) -> FlightCommand:
 	var up: Vector3 = GateAutopilot.roll_up(jump_gate.global_basis.y, jump_gate.fit.mouth_radius_m,
 			damageable.bounding_radius if damageable != null else 0.0)
 	return GateAutopilot.run_in(ship.global_position, velocity, ship.global_basis, jump_gate.global_position, axis,
-			up, jump_gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE), capability)
+			up, jump_gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE), capability, GateFacing.reverse(ship))
 
 
 ## Where the camera looks while the jump flies the player (M10-T110, `AutopilotLook`), a world point: the gate on the way in, ahead
@@ -360,7 +360,7 @@ func _handle(events: PackedStringArray) -> void:
 				if jump_gate.vortex.is_active() and jump_gate.vortex.direction == JumpVortex.Direction.DEPARTURE:
 					jump_gate.vortex.sweep_close_now()  # stopped in the black, it still kills what it closes on
 					jump_gate.vortex.stop()  # gone in the black: the arrival opens on the pylons' glow at the cut, no dead time
-				jump_gate.request_arrival(_place_player)
+				jump_gate.request_arrival(_place_player, true)  # the player in the black: no departure holds it
 				shots.begin_arrival(camera.arrival_context(), camera.play)
 			GateJump.EV_ARRIVED:
 				pass  # the arrival shot is already framing the way out

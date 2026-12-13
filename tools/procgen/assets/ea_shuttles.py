@@ -34,6 +34,7 @@ from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
 from ..core.seams import Cut, Feature, Hatch, Plates, SeamLayout
+from ..core.textured_mesh import seamless_lods_sidecar
 from ..core.textures import Marking
 from ..parts import Part, mass_centroid, total_mass
 from ..parts import ea_atmo_shuttle as ap
@@ -95,6 +96,9 @@ class Craft:
     livery: Callable[[np.ndarray, Look], tuple[lv.Scheme, dict[str, int], tuple[str, ...]]] | None = None
     drawn: Callable[[Mesh], Mesh] | None = None  # a piece's mesh as drawn, its hidden faces left out (the crew shuttle's, Q125)
     surface: Callable[[], dict[str, Any]] | None = None  # keys added to every opaque surface entry (the Panama's band liveries, Q130)
+    # The hull's levels of detail made by shape alone (``seamless_lods_sidecar``): the crew shuttle's many small charts stop
+    # Godot 4.8's own chain at 9 822 triangles, over the 8 000 a ship a few pixels across may cost.
+    seamless_lods: bool = False
 
 
 # --- surfaces ------------------------------------------------------------------------------------------------------------------
@@ -318,7 +322,8 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
 
 SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
                 (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, (sp.RETRO[0], sp.AXIS_Y, sp.RETRO[1], sp.RETRO[2]),
-                shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn)  # fmt: skip
+                shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn,
+                seamless_lods=True)  # fmt: skip
 ATMO = Craft(ATMO_ID, 0.28, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
               ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), ap.ENGINE_SPLIT_M,
@@ -523,6 +528,10 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
                 surface.update(craft.surface())
     atlas = [int(hull.mesh_section["atlas_px"])]
     files: list[Path] = list(hull.files)
+    if craft.seamless_lods:
+        sidecar = out_dir / (hull.mesh_section["file"] + ".import")
+        sidecar.write_text(seamless_lods_sidecar(), encoding="utf-8", newline="\n")
+        files.append(sidecar)
 
     hp = hardpoints(craft, pieces, hull.chunks, offset)
     hp_path = out_dir / HARDPOINTS_NAME

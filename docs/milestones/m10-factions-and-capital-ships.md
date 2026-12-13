@@ -2,14 +2,11 @@
 
 > "The setting's fleets." (`docs/roadmap.md`)
 
-**Status:** **paused** (2026-12-09, while M9.5 runs; M9.5's Q10; resumes where it left off when M9.5 merges); **started 2026-11-20 while M8 finishes its close-out (Q48)**, before M9.5 (Opus maintainability)
-and M9 (Windows build). Work runs on branch `m10` in a worktree beside the main checkout (which stays on `m8` until M8 is
-accepted); `m8` is merged into `m10` as it moves. T19 (the raider strike carrier) is done. Every task checks M7 and M8 as
-built before relying on them.
+**Status:** **paused** (2026-12-09, for M9.5 and M9.6; resumes when M9.6 merges); started 2026-11-20 (Q48).
+Branch `m10`. Every task checks M7 and M8 as built before relying on them.
 
-Planned on 2026-11-13 as M12 and renumbered on 2026-11-18 (older commit subjects say M12-Txx); re-scoped on 2026-11-19
-(Q32) and 2026-11-20 (Q34 to Q47). Decisions are labelled D12.x until M10 starts; then they are renumbered and the
-design goes into a new section of `docs/architecture.md`.
+Planned 2026-11-13 as M12, renumbered 2026-11-18 (older subjects say M12-Txx); re-scoped 2026-11-19 (Q32) and
+2026-11-20 (Q34 to Q47). Decisions labelled D12.x are renumbered into a new section of `docs/architecture.md`.
 
 Read first, by grep: `docs/architecture.md` §14.7, §14.8 (capital ships, the asset framework), §15.4, §15.7 (hull,
 destruction), §17.6, §17.11 (M4's stand-ins), §17.13, §17.14 (the native core, the tier and its hulks), §17.18 (textured
@@ -42,7 +39,7 @@ Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is 
 | Q7 | Raider control ship | Dropped (no reference); it returns only if references are added |
 | Q8 | Earthforce renegades | A `renegades` faction on the same EA hulls and Starfuries with their own marking, hostile to Earth Alliance, set per scenario |
 | Q9 | Capital weapons | Most capital ships carry beams; some, mostly Earth Alliance, also carry interceptors. T03 gives every hull its own on that rule |
-| Q10 | Fidelity to the reference | The 90 % rule (`CLAUDE.md`, "STL fidelity"; `tools/refview/compare.py`) for every hull with an STL: three silhouettes and the dimensions, plus per-part sections for large hulls (Q36). The Vorlon heavy cruiser's petals: its two petal STLs (2026-11-19; the Vorlon destroyer's since Q49) |
+| Q10 | Fidelity to the reference | The 90% rule (`docs/agent-workflow.md` "STL fidelity"; `tools/refview/compare.py`) for each hull with an STL: three silhouettes and the sizes, and per-part sections for large hulls (Q36). The Vorlon heavy cruiser's petals: its two STLs (2026-11-19; the Vorlon destroyer's since Q49) |
 | Q11 | Colours and textures | From show images of each ship (Q35), or of its faction's other ships where it has none; one style per faction; low and high texture sets for every hull and fighter (M5-T40's setting) |
 | Q12 | Faction relations | Every faction hostile to the raiders; renegades hostile to Earth Alliance; Shadows and Drakh hostile to everyone but each other; Vorlons hostile to Shadows and Drakh; the rest neutral. Scenarios override it |
 | Q13 | Minbari stealth | Yes, but milder than the Shadows' jamming (for example only a shorter lock range); T04 sets both rules |
@@ -167,6 +164,8 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q136 | The first shot's angle and a skip without a shot (2026-12-04) | The maintainer, on Q135: **the cut from the free autopilot camera into the first shot follows the no-same-angle rule** (the pilot camera is no longer exempt there); and **while the autopilot flies a leg with no shot playing** (moving into the docking lane, the stretch out to the hand-over after the bay mouth, lining up on the jumpgate) **A skips the leg as it skips a shot** (into the bay, out to the hand-over point, through the gate), **Start keeps opening the pause menu** (keyboard: the skip's existing key) (T110) |
 | Q137 | New gate approach takes; the gate skip's placeholder (2026-12-04) | The maintainer, on Q136: every jump opening on `gate_side` is not wanted: **new jumpgate approach takes are made, matching the show's typical looks** (`references/show/jumpgate/`), so the first cut from the free autopilot camera has several legal takes; they go through the standing shot review before commit. **Skipping the gate shots does go through the gate**; in a later milestone a skip gives the controls back in hyperspace, but until hyperspace exists the skip leaves hyperspace out and brings the ship back out of the same gate, as a placeholder. A on the line-up (Q136) lands the same way (T110) |
 | Q138 | The cargo bay's queue (2026-12-04) | The maintainer: when the player starts a cargo visit and **another ship is truly being loaded or unloaded** (its pods at work), **the autopilot takes the player to the next spot in line** and on in when the bay is free, instead of refusing; when **the other ship is still positioning** (on its way in or backing in, no pods at work), **the player has priority**: the AI freighter gives way and waits its turn, and the player loads or unloads first (T101) |
+| Q140 | Docking traffic control (2026-12-12, planned on `m9.6`) | The maintainer: M9.6-T20's gate control queue also runs the station's bays and every ship that takes visitors, in M10 with the ship build-out (T115) |
+| Q141 | Traffic control (2026-12-12, planned on `m9.6`) | The maintainer: M9.6-T20 and T21 (gate control, group jumps Q11) join T115 as **one** traffic control for gates and docking, general from the start, not a gate queue refactored later: T115 with a gate and a bay, T116 the other gate users, T117 the other bays |
 
 ## The hulls
 
@@ -545,6 +544,11 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T110 | G | A free camera under the autopilot (Q133): while the autopilot flies the player's ship (docking bay, cargo bay, jumpgate, docking with any ship) the right stick looks around, the default view tracks the destination, L3 or R3 resets it | T100, T101 | Opus | in progress |
 | T111 | A | The sheen layer on small craft (maintainer, 2026-12-04): T06's view-dependent sheen (iridescence, pattern, glow) worn by fighters and civilian craft, not only capital hulls; first the Minbari Flyer and Nial, later the Shadow and Vorlon fighters | T06 | Opus | not started |
 | T112 | E | Fleeing civilians stop short of a station (maintainer, 2026-12-04): a civilian's flee run to a station arrives at a speed it can stop from, and its way past a big hull goes round it, not through it (native flight core; M7-T55's flee) | T100 | Opus | not started |
+| T115 | E | Traffic control (Q140, Q141): one queue and permission for gates and docking, designed, then built with the player's gate jump and wing (Q11) and Babylon 5's docking bay | M9.6-T14, T101 | Opus | not started |
+| T116 | E | Traffic control at the gates: traffic, encounters, missions, carriers, liners, arrivals and parked departures (M9.6-T20's and T21's breaks) | T115 | Opus | not started |
+| T117 | E | Traffic control at the bays: the cargo bay (Q138), the Asimov, the Omega's bays, carriers' launch and recovery | T115 | Opus | not started |
+| T118 | G | The chase camera kept through a pause (maintainer, 2026-12-13): the target and comms menus froze it behind a ship drifting back | - | Sonnet | not started |
+| T119 | G | A quit that never hangs (maintainer) | - | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
@@ -820,6 +824,26 @@ Read the [task file](m10/T111.md).
 
 Read the [task file](m10/T112.md).
 
+### M10-T115 Traffic control
+
+Read the [task file](m10/T115.md).
+
+### M10-T116 Traffic control at the gates
+
+Read the [task file](m10/T116.md).
+
+### M10-T117 Traffic control at the bays
+
+Read the [task file](m10/T117.md).
+
+### M10-T118 The chase camera kept through a pause
+
+Read the [task file](m10/T118.md).
+
+### M10-T119 A quit that never hangs
+
+Read the [task file](m10/T119.md).
+
 ## Task files
 
 - [M10-T01 References, identifications and lengths](m10/T01.md)
@@ -894,3 +918,8 @@ Read the [task file](m10/T112.md).
 - [M10-T110 A free camera under the autopilot](m10/T110.md)
 - [M10-T111 The sheen layer on small craft](m10/T111.md)
 - [M10-T112 Fleeing civilians stop short of a station](m10/T112.md)
+- [M10-T115 Traffic control](m10/T115.md)
+- [M10-T116 Traffic control at the gates](m10/T116.md)
+- [M10-T117 Traffic control at the bays](m10/T117.md)
+- [M10-T118 The chase camera kept through a pause](m10/T118.md)
+- [M10-T119 A quit that never hangs](m10/T119.md)

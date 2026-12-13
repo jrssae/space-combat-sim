@@ -117,8 +117,8 @@ regions, and the reviewer found the next set next time.
 The spec holds, per region (bow, command section, spine, drum, engines and so on):
 - **Section tables** at fixed stations, sampled from the mesh (`hull_measure.slice_segments`, `crossings_h`, `crossings_r`;
   the Omega's `tools/refview/omega_measure.py` writes `tools/procgen/parts/ea_omega_data/*.json`), each written with its
-  licence first (`hull_measure.write_table`). Large assets also need per-part section planes at IoU >= 0.90 (CLAUDE.md, "STL
-  fidelity").
+  licence first (`hull_measure.write_table`). Large assets also need per-part section planes at IoU >= 0.90
+  (`docs/agent-workflow.md`, "STL fidelity").
 - **A component list:** every piece of about 2 m or more, with size, position and count, each marked modelled or painted
   (`hull_measure.component_list`, `region_by_z`). Every item gets built or waived with a reason. Why: whole-ship IoU cannot see
   a 5 m pod on a 1.7 km hull.
@@ -375,7 +375,7 @@ and the ship waits for it, or the maintainer waives the step.
 ## 12. Commit and CI
 
 - **Test against HEAD plus your staged changes only:** `scripts/scratch_project.sh <name> --staged`, build the hull there,
-  `--import`, run the touched Python and GUT files, `--clean` after (CLAUDE.md, "Verify against the committed code").
+  `--import`, run the touched Python and GUT files, `--clean` after (`docs/agent-workflow.md`, "Scratch copies").
 - **A shared-core edit runs every hull's tests.** If you touch `tools/procgen/core/capital.py`, `tools/procgen/core/raster.py`,
   `tools/procgen/core/textures.py` or the modules its code moved to (`tools/procgen/core/normal_map.py`, which holds the shared bake memo,
   `tools/procgen/core/plating.py`, `tools/procgen/core/markings.py`), `patch_skin.py`, the collision code or another shared file, rebuild and test every

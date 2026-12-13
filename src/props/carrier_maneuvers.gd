@@ -146,6 +146,14 @@ func flee_step(run: CarrierRun, cap: CapitalStandin, now: float) -> void:
 			var via: Vector3 = CarrierTactics.route_via(cap.global_position, aim, zones[0], zones[1],
 					float(run.options["flee_mps"]), float(run.options["danger_weight"]))
 			_run_along(run, cap, via - cap.global_position)
+			var local: Vector3 = gate.local_of(cap.global_position)
+			if local.z < 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M \
+					and Vector2(local.x, local.y).length() <= CarrierTactics.GATE_AXIS_RADII * gate.radius_m:
+				# On the run-in near the gate: its bow on the gate's axis through the plane (Q14), sliding onto the axis.
+				var course: Array[Vector3] = GateFacing.helm_course(cap, gate.global_position,
+						(gate.global_basis * gate.departure_forward).normalized(), float(run.options["flee_mps"]))
+				cap.heading = course[0]
+				cap.cruise_velocity = _rest() + course[1]
 			if run.gate != gate:
 				drop_gate(run, cap)
 				run.gate = gate

@@ -44,7 +44,7 @@ runs:
       shell: bash
       run: scripts/setup_godot.sh
 
-    # This OS's templates from the 1.28 GB archive (scripts/setup_export_templates.sh).
+    # This OS's templates from the 1.35 GB archive (scripts/setup_export_templates.sh).
     - name: Cache export templates
       if: inputs.templates == 'true'
       uses: actions/cache@v4

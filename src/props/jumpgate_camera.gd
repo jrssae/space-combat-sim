@@ -79,7 +79,7 @@ func start_run_shots() -> void:
 	var to_gate: Basis = jump_gate.global_basis.inverse()
 	var velocity: Vector3 = to_gate * (ship.linear_velocity - services.world.anchored_velocity())
 	var eta: float = predicted_arrival_s()
-	if not GateAutopilot.on_final_run(jump_gate.local_of(ship.global_position), velocity, to_gate * -ship.global_basis.z,
+	if not GateAutopilot.on_final_run(jump_gate.local_of(ship.global_position), velocity, to_gate * GateFacing.jump_axis(ship),
 			ship.angular_velocity.length(), jump_gate.departure_point, jump_gate.departure_forward) and eta > shots.pool.cut_lead_s:
 		return
 	run_shots_due = false

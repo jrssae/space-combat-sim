@@ -106,6 +106,11 @@ func test_every_hull_has_levels_of_detail_and_a_thin_coarsest_level() -> void:
 		assert_lt(float(coarsest), 0.7 * float(levels[0]), "%s thins out: %s" % [asset_id, levels])
 		for k: int in range(1, levels.size()):
 			assert_lt(levels[k], levels[k - 1], "%s: each level has fewer triangles than the one before" % asset_id)
+		# The renderer draws a shadow with the visible surface's level index, so the shadow mesh keeps the same chain (a shorter one
+		# would be read past its end) and costs no more at its coarsest: star shadows reach 20 km.
+		var shadow: Array[int] = _level_triangles((mesh as ArrayMesh).shadow_mesh) if (mesh as ArrayMesh).shadow_mesh != null else levels
+		assert_eq(shadow.size(), levels.size(), "%s: a shadow level for every visible one: %s against %s" % [asset_id, shadow, levels])
+		assert_lte(shadow[shadow.size() - 1], COARSEST_MAX_TRIANGLES, "%s: the shadow at its coarsest: %s" % [asset_id, shadow])
 	assert_gte(checked.size(), 11, "every hull in the catalog")
 
 

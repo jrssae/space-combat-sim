@@ -172,9 +172,9 @@ func test_the_flight_step_from_the_core_flies_as_the_recorded_server_read() -> v
 				"Windows mode: a second flight from the core flies the same, bit for bit")
 		return
 	var recorded: Variant = ParityFixture.stored(FIXTURE, "flight_step_from_the_server")
-	assert_not_null(recorded, "the server read's flight was recorded")
+	assert_not_null(recorded, "the flight was recorded")
 	assert_eq(ParityFixture.encode({"ticks": lines.size(), "lines": ParityFixture.digest(lines)}), recorded,
-			"the batch flies the same from the core as from the physics server (recorded, M4-T37)")
+			"the batch flies the same from the core as in the native recording")
 
 
 # Three ships flown 90 ticks from the core on seeded commands, one of them taken again mid-tick at tick 30: each ship's

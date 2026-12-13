@@ -166,7 +166,7 @@ Section A to D were applied in M6-T18; the entries still standing from C and D w
   The risk (losing a wiring or input-path test) is higher than the gain. The 15 `*_threads` files (410 s) are the
   required identity tests (CLAUDE.md); only a shorter duration could save time, and none was verified.
 - **The stand-ins are not stale**: `CapitalStandin` is the capital body (used by 20+ files in `src/`), `StandinDirector` by the tier and
-  bench. `MissileStandin.steer` is still `test_missile_kernel`'s oracle, so `test_missile_guidance` (7 tests, 0 s) stays.
+  bench. `MissileStandin.steer` was still `test_missile_kernel`'s oracle then (since M9.6-T04 the recording `tests/fixtures/parity/missile_kernel.json` replaced it, and the function is gone), so `test_missile_guidance` (7 tests, 0 s) stays.
 - **Tests that assert nothing**: a grep for `assert_true(true)`, `assert_eq(1, 1)`, `assert_false(false)` finds none; M6-T18 removed
   `test_runner_works`. `test_bench.gd` (17 tests, 94 s) asserts counts and presence, which is its own header's stated claim.
 - **Rust tests**: 442 tests, 0.6 s: nothing to cut; only the 56 s compile counts (see S4).

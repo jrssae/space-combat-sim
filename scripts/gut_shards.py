@@ -36,6 +36,10 @@ TESTS_DIR = ROOT / "tests"
 # Refresh it by re-running that parse over a new run's shard logs (`gh run view <id> --log --job <id>`).
 WEIGHTS: dict[str, float] = {
     "integration/test_civilian_escort_crossing.gd": 600,
+    # These two measured on a local run, which matched CI within a second for the earlier full hull sweep (1 442 s here,
+    # 1 443 s on CI).
+    "integration/test_gate_line_up_hulls.gd": 461,
+    "integration/test_gate_civilian_departure.gd": 533,
     "integration/test_civilian_escort_waves.gd": 120,
     "integration/test_civilian_escort.gd": 57,
     "integration/test_cargo_bay.gd": 202,
@@ -92,7 +96,6 @@ WEIGHTS: dict[str, float] = {
     "integration/test_capital_ship.gd": 61,
     "integration/test_mine_flight_threads.gd": 61,
     "integration/test_flight_fight.gd": 60,
-    "integration/test_gate_civilian_departure.gd": 57,
     "integration/test_carrier_launch.gd": 55,
     "integration/test_ai_evade.gd": 54,
     "integration/test_station_grid.gd": 54,
@@ -245,7 +248,9 @@ EXTRA_SECONDS: dict[int, float] = {1: 310}
 # steps) and shard 6 at 26 minutes of GUT. Seven put every shard near 20 minutes of GUT, about 24 for the whole job.
 # Eight (M9-T32): GUT grew to 184 minutes of runner time, so seven left every shard near 27 minutes, past 60 % of the 40-minute
 # timeout; eight bring each back to about 24.
-SHARDS = 8
+# Nine (M9.6-T14): the gate line-up files grew to 461 and 533 s, which left eight at about 25.7 minutes, past 60 %; nine put
+# each near 23.
+SHARDS = 9
 
 
 # Files whose asserts read the machine's wall clock (WallClockBudget's budgets, the bench harness's real-time runs): beside other

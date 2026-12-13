@@ -81,8 +81,8 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
 - **Camera takes and the jump's beats (M8-T29, maintainer and a show-likeness review, 2026-11-19).** The jump is cut into short
   takes from pools in `data/jump/gate_shots.json` (`GateShotPool`, pure; `GateShotDirector`; the glue is `JumpgateCamera`, which `JumpgateHost` drives):
   approach takes from the run-in's straight final run (Q135, `GateAutopilot.on_final_run`: within 150 m of the axis, heading in,
-  the nose within 30 degrees of it and turning slower than 0.1 rad/s, since the run-in flies its nose on the burn; a run that never
-  straightens gets its takes 3.5 s out; before it, through the turn and the line-up, the pilot's free look, M10-T110, which the
+  the jump-facing axis within 5 degrees of it and turning slower than 0.1 rad/s, Q14; a run that never straightens gets its
+  takes 3.5 s out; before it, through the turn and the line-up, the pilot's free look, M10-T110, which the
   first take must cut away from to a new angle, Q136; A there skips through the gate, `JumpgateHost.skip`) until 3.5 s
   before the predicted arrival at the mouth (T18), mouth takes to the ring (a take tagged `entry` holds
   the entry, one tagged `before` never runs past it), then on the way back `arrival_open` takes (one tagged `after` waits 1.5 s for
@@ -147,11 +147,58 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   player are not waited for.
 - **The gate's arbitration and a committed jump (M8-T17, maintainer 2026-11-20).** Arrival wins: while an arrival is asked for
   or running (`Jumpgate.arrival_first`) the gate flies no departing ship in, lets go of any it was flying (its own pilot and the
-  keep-out keep it clear of the mouth and the way out) and flies it in again once the arrival is through. A ship the gate
+  keep-out keep it clear of the mouth and the way out) and flies it in again once the arrival is through. Departure goes first
+  (M9.6 Q12): an arrival asked for does not open while a departure within `LINE_UP_ZONE_M`, its course meeting the plane
+  inside the mouth, can no longer stop short of the plane at its speed and braking (`GateDepartureOrder`,
+  `GateLineUp.stop_speed_mps` at the planning margin); it waits for that ship to go through, at most the ship's time to the
+  plane plus its swallow, so it is not flown into the forming vortex. A running arrival is not stopped for one, and the
+  player's own arrival (coming back through the gate, in the black) is never held. A ship the gate
   flies in, and the player from its jump's start to its end, does not collide with the gate's own arms (a jump asked at speed
   from the side flew the player into the far arm). A follower that cannot stop short of the mouth when its hold is called off
   goes through with the player. On respawn the player's wing drops any jump state and flies back to its slots round the player
   (`WingDirector.regroup`: no teleport).
+- **The gate flies departing AI ships (M8-T17; line-up M9.6-T14, Q10).** A ship sent through `send_departure` that is a
+  `Ship` with an AI pilot (fighters and civilians; capitals have their own helm, the player its autopilot) is flown by the
+  gate (`Jumpgate._fly_in`, its pilot set aside) once it is in front within `LINE_UP_ZONE_M`, and from then on wherever it
+  drifts. `GateLineUp` lines it up onto its lane at a join point 1 200 m ahead of it and no nearer the mouth than 300 m,
+  arriving no faster across the lane than `GateLineUp.mouth_brake_mps` (`arrival_mps`) and, unless it is already heading in
+  along its lane (`GateLineUp.flows_in`), no faster than it could still stop at that last join point
+  (`GateLineUp.stop_speed_mps`, its turn counted). At that last join point beside its lane it latches onto the
+  run-in at any sideways drift, and the run-in (`GateAutopilot.follow_axis`) brakes the drift: a sideways-speed cap there
+  left fast ships circling the point. The mouth guard, `GateLineUp.brakes_inside_mouth`, keeps a latch only while braking the
+  drift (`GateLineUp.stop_m`: its RCS or retros while it turns, a quarter turn at the hull's turn rate, then its mains)
+  leaves the ship inside the mouth's `fit`. The run-in reaches the plane no sooner than the vortex can take it, and creeps in
+  and holds short of it (`GateAutopilot.WAIT_SHORT_M`) while the vortex is closing, or shut with the ship near enough to open
+  it. A departing ship that still crosses the plane near the gate (within `LINE_UP_ZONE_M`) without being swallowed, flown
+  or held back for an arrival, counts in `Jumpgate.missed`; one with an AI pilot is the gate's from then on: it goes out
+  past the arms behind the gate, round to the front out there and in again, never back through the mouth (its own route
+  ends past the plane). The player and capitals are not flown by the gate; their own helm brings them round.
+- **The jump facing (M9.6 Q14, maintainer 2026-12-12).** Every ship crosses the gate's plane with its jump-facing axis
+  within 5 degrees of the gate's axis (`GateFacing.JUMP_FACING_DEG`): the nose, or the tail for a hull listed under
+  `jump_facing.reverse` in `data/capitals/capitals.json` (the Vorlons go through tail first; `CapitalData.jump_reverse`,
+  `GateFacing.jump_axis`). The run-in (`GateAutopilot.follow_axis`, the player's `run_in`, the gate's
+  `GateLineUp.run_in_command`, the funnel) holds that axis on the gate's whatever it burns: the mains or retros push along
+  the axis and the RCS slides the ship onto it, never faster sideways than the RCS alone can brake before the axis
+  (`GateFacing.lateral_pull`: a Saturn 8 pulled at 60 m/s overshot and drifted out of the mouth); it never flips onto the
+  velocity error. The line-up flies every thruster (`all_axes`) and, in front of the gate with only a small change left,
+  holds the jump axis on the gate's too, so a ship reaches its lane already facing through. A ship coming down the route
+  already heading into the mouth latches as it is (`GateLineUp.heads_into_mouth`), and the mouth guard
+  (`brakes_inside_mouth`) counts the RCS alone, since the run-in never turns the mains onto the drift. The gate takes a ship
+  only inside the mouth with its axis within 5 degrees; anything else crossing is a miss and goes round. Until the axis is
+  within 3 degrees the run-in is no faster than lets the ship finish its turn before the plane (`GateFacing.turn_s`: the
+  turn at its slower pitch or yaw rate and the face loop's settling, with a margin) and no faster than it could still stop
+  150 m short of the plane (`GateFacing.run_in_cap_mps`), so a ship that cannot be in line holds short and turns rather than
+  cross off the axis. The gate opens its vortex for a departure only once that ship is ready and due
+  (`GateFacing.lined_up_to_open`, `due_to_open`): within 5 degrees, latched onto its lane (a ship the gate flies) or inside
+  the mouth (the player, a capital), within `DEPARTURE_OPEN_M`, and due: at the plane, on its mains up to the run-in's
+  speed, within the opening lead plus 2 s, or held short and all but stopped within 650 m; a ship in line does not creep, so
+  it is through within the open time instead of holding the vortex open while it crawls in. A ship latched far off its lane
+  runs in no faster than its RCS can bring it onto the lane (`GateFacing.onto_lane_cap_mps`). A capital on its own helm
+  flies the same course on its final leg (`GateFacing.helm_course`: the liner on the axis, a fleeing carrier on its run-in,
+  within `LINE_UP_ZONE_M` only). A native capital's withdraw through the gate (`capital_brain.rs`) still flies bow first to
+  the gate's centre with no line-up. Getting into line has no time limit (Q14 supersedes Q10's bounds): a slow turner takes
+  minutes; only the open time and the 20 s hold for followers are timed. Every hull's run-in turn is checked in
+  `test_gate_facing.gd`; `test_gate_line_up_hulls.gd` flies one hull per turn-rate class.
 - **A long rejoin (M8-T17, maintainer 2026-11-20).** A ship in formation (the player's wing or a flight) farther than
   `catch_up_beyond_m` (5 km) from its slot closes at up to `catch_up_mps` (1 000 m/s, never past its ShipSpec), braking on a
   curve back to formation's own far closure (cruise plus 100 m/s) at 1.5 km, on three quarters of its stronger engines, so it

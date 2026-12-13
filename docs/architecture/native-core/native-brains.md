@@ -35,7 +35,8 @@ src/ai/ai_pilot_driver.gd, ai_driver_tick.gd, driver_senses.gd  the native path:
   checks each piece against the GDScript on seeded inputs; `test_brain_think_parity` drives a native slot and a GDScript
   twin tick by tick on hand-built rows (crowds of four sides, wings under each order, objectives, guard posts, every
   temperament, live retunes, a patrol route with its demos, hits) and asks for the same command, target, dodge, behaviour
-  and scores; `test_brain_tolerance` flies the bench's furball and spread at 50 for seeds 1 to 3 on both paths (Q16).
+  and scores; `test_brain_tolerance` flies the bench's furball and spread at 50 for seeds 1 to 3 (Q16; since Godot 4.8 against
+  the native recording only, the GDScript half retired: `tests/fixtures/parity/README.md`).
 - **The rows the brains need.** Three columns joined the rows: `hull_fraction` (`Damageable.hull.fraction()`, -1 without a
   hull), `target_ids` (the ship's selection, -1 for none) and `reach` (the marker's broadcast range), plus a lowered copy of
   the name for the objective's and the guard's name matching, and an id-to-row index rebuilt with the rows, so a brain finds

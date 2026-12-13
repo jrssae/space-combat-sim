@@ -64,16 +64,63 @@ class TaskIdsTest(unittest.TestCase):
                                            "| M10 Capitals | **paused** |\n| M13.5 Fit | planned |\n")
             self.assertEqual(os.path.basename(task_ids.current_milestone(root)), "m9.5-x.md")
 
-    def test_without_one_milestone_in_progress_the_highest_file_is_used_and_said(self):
+    def test_without_one_milestone_in_progress_bare_ids_stop_and_say_so(self):
+        for rows, count in (("| M9.5 Upkeep | in progress |\n| M13.5 Fit | in progress |\n", 2),
+                            ("| M9.5 Upkeep | accepted |\n| M13.5 Fit | planned |\n", 0)):
+            with tempfile.TemporaryDirectory() as root:
+                for name in ("m9.5-x.md", "m13.5-z.md"):
+                    write(root, f"docs/milestones/{name}", TABLE)
+                write(root, "docs/roadmap.md", rows)
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertIsNone(task_ids.current_milestone(root))
+                    self.assertEqual(task_ids.main(["T01"], root), 2)
+                    self.assertEqual(task_ids.main(["M9.5-T01"], root), 0)
+                self.assertIn(f"{count} milestones in progress", err.getvalue())
+
+    def test_a_qualified_id_without_a_milestone_file_never_reads_another_milestone(self):
         with tempfile.TemporaryDirectory() as root:
-            for name in ("m9.5-x.md", "m13.5-z.md"):
+            write(root, "docs/milestones/m9.6-y.md", TABLE)
+            write(root, "docs/roadmap.md", "| M9.6 Engine | in progress |\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(task_ids.main(["M99-T01", "M9.6-T02"], root), 1)
+            self.assertEqual(out.getvalue().splitlines(), ["M99-T01 (no milestone file)", "T02 (not started)"])
+
+    def test_a_task_missing_from_a_known_milestone_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "docs/milestones/m9.6-y.md", TABLE)
+            write(root, "docs/roadmap.md", "| M9.6 Engine | in progress |\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(task_ids.main(["M9.6-T99"], root), 1)
+            self.assertEqual(out.getvalue().splitlines(), ["T99 (not in the table)"])
+
+    def test_qualified_ids_alone_need_no_current_milestone(self):
+        for rows in ("", "| M9.5 Upkeep | in progress |\n| M9.6 Engine | in progress |\n"):
+            with tempfile.TemporaryDirectory() as root:
+                for name in ("m9.5-x.md", "m9.6-y.md"):
+                    write(root, f"docs/milestones/{name}", TABLE)
+                write(root, "docs/roadmap.md", rows)
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    self.assertEqual(task_ids.main(["M9.6-T01", "M12-T19"], root), 1)
+                self.assertEqual(out.getvalue().splitlines(), ["T01 (done)", "M12-T19 (no milestone file)"])
+                self.assertEqual(err.getvalue(), "")
+
+    def test_a_branch_named_m_n_picks_its_milestone_only_while_it_is_in_progress(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("m9.5-x.md", "m9.6-y.md", "m10-z.md"):
                 write(root, f"docs/milestones/{name}", TABLE)
-            write(root, "docs/roadmap.md", "| M9.5 Upkeep | in progress |\n| M13.5 Fit | in progress |\n")
+            write(root, "docs/roadmap.md", "| M9.5 Upkeep | accepted |\n| M9.6 Engine | in progress |\n"
+                                           "| M10 Capitals | paused |\n")
+            self.assertEqual(os.path.basename(task_ids.current_milestone(root, "m9.6")), "m9.6-y.md")
             err = io.StringIO()
             with contextlib.redirect_stderr(err):
-                path = task_ids.current_milestone(root)
-            self.assertEqual(os.path.basename(path), "m13.5-z.md")
-            self.assertIn("2 milestones in progress", err.getvalue())
+                self.assertIsNone(task_ids.current_milestone(root, "m10"))
+            self.assertIn("branch m10 names M10", err.getvalue())
+            for other in ("main", "m3-t09", "m1-first-flight", "t3/abc", "worktree-x"):
+                self.assertEqual(os.path.basename(task_ids.current_milestone(root, other)), "m9.6-y.md", other)
 
     def test_a_marker_inside_a_string_is_not_a_comment(self):
         with tempfile.TemporaryDirectory() as root:

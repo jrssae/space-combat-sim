@@ -250,8 +250,8 @@ func test_the_raid_comes_and_it_ends_in_success() -> void:
 	assert_ended(true)
 ```
 
-Run one file, under the read lock (`CLAUDE.md`, "Locks"), against HEAD plus your staged changes (`CLAUDE.md`, "Verify
-against the committed code"):
+Run one file, under the read lock (`docs/agent-workflow.md`, "Locks"), against HEAD plus your staged changes
+(`docs/agent-workflow.md`, "Scratch copies"):
 
 ```
 SCS_LOCK_LABEL=<task> scripts/godot_lock.sh read -- .tools/godot/godot --headless --path . \

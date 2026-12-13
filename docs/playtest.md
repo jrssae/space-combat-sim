@@ -8,13 +8,13 @@ milestones (M1 to M9: acceptance lists, console additions, per-milestone how-tos
 ## Setup (once)
 
 Requirements: Linux x86_64, a Vulkan GPU driver, `git`, `curl`, `unzip`, `python3` with `numpy`. (Windows: play the release zip,
-"M9 acceptance checklist" below; a Windows checkout runs the same scripts under Git Bash, `CLAUDE.md`, "Commands".)
+"M9 acceptance checklist" below; a Windows checkout runs the same scripts under Git Bash, `docs/agent-workflow.md`, "Windows".)
 
 ```
 git clone https://github.com/jrssae/space-combat-sim.git
 cd space-combat-sim
 git checkout m1-first-flight            # until it is merged into main
-scripts/setup_godot.sh                  # Godot 4.7.2 into .tools/godot/ (SHA-256 checked)
+scripts/setup_godot.sh                  # Godot 4.8 into .tools/godot/ (SHA-256 checked)
 scripts/gen_assets.sh                   # generates the Starfury, nav buoys and sky (a few seconds)
 .tools/godot/godot --path . --import    # first import of the generated assets (~10 s)
 ```

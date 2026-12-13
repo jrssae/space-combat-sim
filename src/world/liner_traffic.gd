@@ -366,7 +366,13 @@ func _fly_out(visit: LinerVisit) -> void:
 	if visit.out_leg == 0 and (local.z > -line_up_m or local.distance_to(Vector3(0.0, 0.0, -line_up_m)) < 1000.0):
 		visit.out_leg = 1
 	var aim: Vector3 = Vector3(0.0, 0.0, -line_up_m) if visit.out_leg == 0 else Vector3(0.0, 0.0, gate.radius_m * 4.0)
-	_fly_to(visit, gate.global_transform * aim, false)
+	if visit.out_leg == 1 and local.z < 0.0 and Vector2(local.x, local.y).length() < gate.radius_m:
+		# On the axis: its bow on the gate's axis through the plane (Q14), sliding onto the axis.
+		var course: Array[Vector3] = GateFacing.helm_course(visit.ship, gate.global_position,
+				(gate.global_basis * gate.departure_forward).normalized(), cruise_mps)
+		visit.ship.set_course(course[0], traffic.services.world.rest_velocity() + course[1])
+	else:
+		_fly_to(visit, gate.global_transform * aim, false)
 	if local.z > PAST_GATE_M:
 		gate.cancel_departure(visit.ship)
 		_gone(visit)

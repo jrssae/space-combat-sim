@@ -87,6 +87,7 @@ rust_tests() {
         return 0
     fi
     export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${ROOT}/.tools/native-target}"
+    export_godot4_bin
     (cd native && run_logged "$1" cargo test --release --lib) || fail "The Rust kernel tests failed (see $1)."
 }
 

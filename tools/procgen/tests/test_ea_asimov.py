@@ -1,7 +1,7 @@
 """``ea_asimov`` (M10-T53, Q84, Q86, Q87): the Asimov-class liner on the capital framework. Files and pieces, size, the sections and
 the habitat band's turning piece, an unarmed loadout, the open hexagonal mouth, the halves the mining variant will part, collision
 coverage, the class budget, the look (the patch skin, no seam lines), the band liveries and bars, the forward bowl, and each
-part's sections against the reference STL (CLAUDE.md, "STL fidelity"; the face's planes exempted by Q95), and stage 2's docking
+part's sections against the reference STL (docs/agent-workflow.md, "STL fidelity"; the face's planes exempted by Q95), and stage 2's docking
 collars with a crew shuttle swept onto each (as M10-T70 sweeps the craft through Babylon 5's bay) and its shuttle bay (Q96): the
 hall inside the fixed core the band turns round, on the interior layer, with both shuttles swept down their lanes into their berths.
 

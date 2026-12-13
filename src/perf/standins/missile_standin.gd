@@ -79,27 +79,6 @@ static func launch_direction(at: Vector3, shooter_velocity: Vector3, target_at: 
 	return line.normalized() if line.length_squared() > 1e-6 else Vector3.FORWARD
 
 
-## Proportional navigation for one tick: the velocity that turns `velocity` toward `nav_gain` times the line of sight's
-## turn, by at most `max_turn_rate` (rad/s), at the same speed. Straight on once the target is behind or on top of it.
-## The game steers through the native rows (`step`, `ScsWeaponRows.steer`); this is the maths written out, the oracle
-## `test_missile_kernel` holds the kernel to bit for bit.
-static func steer(position: Vector3, velocity: Vector3, target_position: Vector3, target_velocity: Vector3, nav_gain: float,
-		max_turn_rate: float, delta: float) -> Vector3:
-	var speed: float = velocity.length()
-	var line: Vector3 = target_position - position
-	var range_sq: float = line.length_squared()
-	if speed < 1e-6 or range_sq < 1e-6:
-		return velocity
-	var closing: Vector3 = target_velocity - velocity
-	if line.dot(closing) >= 0.0:
-		return velocity
-	var line_turn: Vector3 = line.cross(closing) / range_sq
-	var wanted: Vector3 = velocity + nav_gain * line_turn.cross(velocity) * delta
-	if wanted.length_squared() < 1e-12:
-		return velocity
-	return TurretStandin.turned_toward(velocity / speed, wanted.normalized(), max_turn_rate * delta) * speed
-
-
 ## The projectile's steering hook: this tick's velocity toward the target from its row, or straight on without it.
 func step(missile: Projectile, delta: float) -> Vector3:
 	var started_us: int = Time.get_ticks_usec()  # profiling readout only

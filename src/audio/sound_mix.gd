@@ -11,6 +11,7 @@ const REFERENCE_LUFS: float = -20.0
 
 const LEVEL_DB: Dictionary[StringName, float] = {
 	&"explosion": 8.0,  # -12: the loudest thing in a fight
+	&"mine_detonate": 8.0,  # -12: as loud as the blast it replaces
 	&"jump_in": 6.0,  # -14: a jump point opening, heard from far off
 	&"main_burst": 4.0,  # -16: a ship's pods at full thrust, the bed the rest sits on
 	&"pulse_fire": 2.0,  # -18: the Starfury's guns, the player's own most of the time
@@ -20,6 +21,7 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"gun_medium": 1.0,  # -19
 	&"gun_railgun": 1.0,  # -19
 	&"gun_heavy": 1.0,  # -19
+	&"grid_light_pulse": 1.0,  # -19: the grid's light turrets, as `gun_light`
 	&"interceptor_fire": 1.0,  # -19: the interceptor batteries (the grid varies it)
 	&"hit_hull": 1.0,  # -19
 	&"rcs_burst": -1.0,  # -21: a ship's jets, under the pods

@@ -1,9 +1,9 @@
 # Mission milestone template
 
 Copy this file to `docs/milestones/m<NN>-<mission-id>.md`, fill every `<...>`, and delete the guidance lines in italics.
-Task detail goes in `docs/milestones/m<NN>/T<nn>.md` (at most 30 lines each). The file format rules are in `CLAUDE.md`,
-"Milestone documents". Before writing the mission itself, read the "Write a mission" list in `docs/README.md` (or run the
-`write-mission` skill).
+Task detail goes in `docs/milestones/m<NN>/T<nn>.md` (at most 30 lines each). The file format rules are in
+`docs/agent-workflow.md`, "Milestone files". Before writing the mission itself, read the "Write a mission" list in
+`docs/README.md` (or run the `write-mission` skill).
 
 ---
 

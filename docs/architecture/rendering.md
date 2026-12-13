@@ -70,6 +70,22 @@ layer. Before, nothing cast a shadow, and the sun glinted off a station's night 
 measures it under load. A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
 
+**Contact shadows (M9.6-T18).** `settings.contact_shadows` (Video page, default off, live) turns on Godot 4.8's screen-space contact
+shadows for the key star: the `RendererSwitches` autoload sets the project switch
+`rendering/lights_and_shadows/contact_shadow/enabled` at start-up and on change, and `LightRig` sets the star's
+`shadow_contact_shadows_allow` (names and defaults from the `4.8-stable` source; length and surface thickness stay at the
+engine's defaults). `get lights.contact_shadows` reads both as applied. They march the depth buffer towards the star, so they also come from ships, which cast nothing into the
+shadow map, and only from what is on screen. The interior layer gets none: the star does not light it, though the pass still
+runs there. Measured on the RX 6950 XT (RADV, x11, 1920x1080, render scale 1, no vsync, mean GPU time of the 3D view over 3 000
+frames, two runs each). Each timed run held its own `write --gpu` lock, which the task's plan asked for and which keeps other
+Godot runs out; a run that opens a window needs only `read --gpu` (`docs/agent-workflow.md` "Locks"), as the screenshot runs
+took:
+
+| scene | off, GPU ms (2 runs) | on, GPU ms (2 runs) | cost |
+|---|---|---|---|
+| bay (launch from the Cobra bay, frame held) | 0.729, 0.730 | 0.968, 0.964 | +0.24 ms |
+| capitals (an Omega and a Nova ahead, chase view) | 0.790, 0.791 | 0.967, 0.964 | +0.17 ms |
+
 **Running lights (M3-T27, Q27).** Every ship has a port red marker on -X, a starboard green on +X and a top white, steady, at its `nav_lights`
 hardpoints: `RunningLights`, one node per ship with three `MeshInstance3D`s, built once with the pool. A marker is one shared quad and one
 material per colour (`assets/shaders/running_light_marker.gdshader`): additive, facing the camera, 0.1 m in radius and never under
@@ -111,7 +127,7 @@ Console: `state lights` (`picked`, `candidates`, `active`, `cost_us`).
 |---|---|---|
 | A hull's texture maps blur or shimmer up close (cockpit view of the nose) | low | The Starfury's normal map is at twice its atlas (4 096 px), the maps have mipmaps and anisotropic filtering; the look gates are the maintainer's (H). |
 | GPU time at the 500 battle | low | Every copy of a hull instances; far ships are dots in one multimesh; the importer's levels of detail; the 3D at the window's full resolution (M4-T36 removed the splat-era tile cap; §17.15 adds resolution scaling if needed). |
-| VRAM | low | The maps are VRAM compressed with mipmaps, one set per asset (about 105 MB for every hull together). |
+| VRAM | low | The maps are VRAM compressed with mipmaps, one set per asset (about 105 MB for every hull together), and streamed (§7.8): the card holds only the mip levels the view needs. |
 | A Godot bump changes the importer | low | Versions pinned; CI runs `--import` and the asset tests headless. |
 
 ### §7.5 Lens flare and motion blur (M3-T25, Q23, Q26)
@@ -263,6 +279,38 @@ wall-clock time to `AdaptiveScale` (pure) and applies its scale through `Upscali
   scene started) and `scale_changes`.
 
 
+### §7.8 Texture streaming (M9.6-T06)
+
+Every procgen map on a mesh is a Godot 4.8 streamed texture (`StreamedTexture2D`, importer `streamed_texture_2d`) and
+`rendering/textures/streaming/enabled` is on, so the card holds only the mip levels the view asks for. The generators write the
+sidecars (`core.image.streamed_sidecar`, through `textured_mesh.import_sidecar`) with every option the 4.8-stable importer has; the `streaming/*` overrides stay 0, the project's defaults (full resolution allowed, a map no one
+looks at decays one mip level per 5 s down to level 3). The streamed importer always block-compresses with mipmaps and has no
+lossless mode, so the lettering atlases (hull digits, marks, emblems; `livery.digit_import_sidecar`, `glyphs.import_sidecar`)
+keep the plain lossless importer. `MeshAssets` loads the maps as `Texture2D`; `get_image()` still works.
+
+The sky panorama stays on the plain importer (`panorama.import_sidecar`, BPTC with mipmaps, about 11 MB). Godot streams a
+texture by recreating it from a lower mip, smaller and with fewer levels; the sky shader writes no streaming feedback, so a
+streamed panorama sat at 512x256 (level 3) for a whole run, and the stars' `textureLod(nebula, uv, 3.0)` (§17.19) then read
+the original level 6. Frames of the A/B: `references/screenshots/M9.6 T06 streaming/panorama A-B/`. The streamed hull maps
+carry no such fixed-level read. The table below was measured with the panorama streamed; it adds about 11 MB back to each row.
+
+Measured on the RX 6950 XT (RADV, x11, 960x540, no vsync, one `write --gpu` lock per run, 12 s after a 20 to 25 s settle, the
+same assets with streaming off and on, two runs each; load 2 to 3 from other agents). VRAM and texture memory are Godot's own
+(`RENDERING_INFO_VIDEO_MEM_USED`, `_TEXTURE_MEM_USED`); the streamed pool is `RENDER_STREAMING_TEXTURE_MEM_USED`:
+
+| scene | streaming | fps (2 runs) | frame ms med / p99 | GPU ms | VRAM MB | textures MB | streamed pool MB |
+|---|---|---|---|---|---|---|---|
+| tutorial | off | 563, 429 | 1.5-2.2 / 3.3-5.3 | 0.35 | 1 113 | 902 | 0 |
+| tutorial | on | 434, 440 | 2.1 / 3.7-4.2 | 0.37 | **573 (-49 %)** | **234 (-74 %)** | 43 |
+| bay | off | 419, 448 | 2.1-2.4 / 4.2-5.6 | 0.31 | 814 | 634 | 0 |
+| bay | on | 462, 443 | 2.1 / 3.0-3.4 | 0.31 | **537 (-34 %)** | **229 (-64 %)** | 38 |
+| capitals (Omega 1.8 km, Nova 0.9 km) | off | 244, 240 | 4.2 / 6.7-8.5 | 0.51 | 1 105 | 905 | 0 |
+| capitals | on | 242, 236 | 4.2 / 6.7-7.1 | 0.53 | **944 (-15 %)** | **616 (-32 %)** | 327 |
+
+Frame times do not change beyond the run-to-run noise; streaming cuts VRAM. The whole card's VRAM (sysfs
+`mem_info_vram_used`) moves with the desktop and other processes (3.2 to 4.9 GB) and does not separate the two. Imports are
+faster too: 60 s for the streamed set against 266 s for the plain one. Pop-in when a big hull first appears close is the
+maintainer's call (H); frames under `references/screenshots/M9.6 T06 streaming/`.
 
 ## 8. Camera
 

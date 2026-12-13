@@ -1,9 +1,9 @@
 extends GutTest
 ## The hit resolver's broad phase (M4-T08, architecture §17.7): `HitBroadPhase` must hand the resolver exactly the projectile
-## and hull pairs its bounding-sphere test accepts (never fewer, so no hit is lost; never more, so the native and GDScript paths
-## agreed bit for bit), in the resolver's order, for hulls from 5 m to 1 km, near the origin and far from it. The native sweep
-## (`ScsHitSweep`) must do the work the GDScript reference did, recorded in `tests/fixtures/parity/hit_broad_phase.json`
-## before M4-T37 removed that reference.
+## and hull pairs its bounding-sphere test accepts (never fewer, so no hit is lost; never more, so the native path and its recording
+## agree bit for bit), in the resolver's order, for hulls from 5 m to 1 km, near the origin and far from it. The native sweep
+## (`ScsHitSweep`) must do the work in `tests/fixtures/parity/hit_broad_phase.json` (first taken from the GDScript reference before
+## M4-T37 removed it).
 
 const FIXTURE: String = "hit_broad_phase"
 const CROWDS: int = 40
@@ -80,18 +80,18 @@ static func _ascending(keys: PackedInt64Array) -> bool:
 # --- what the resolver gets ---------------------------------------------------------------------------------------
 
 
-func test_the_native_path_gives_the_same_pairs_and_work_as_gdscript() -> void:
+func test_the_native_path_gives_the_same_pairs_and_work_as_recorded() -> void:
 	var recorded: Variant = ParityFixture.stored(FIXTURE, "work_seed_20261103")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261103
 	var native := HitBroadPhase.new()
 	assert_eq(native.path(), &"native", "%s answers (%s)" % [HitBroadPhase.NATIVE_CLASS, NativeLib.version(HitBroadPhase.NATIVE_CLASS)])
-	assert_not_null(recorded, "the GDScript path's work was recorded")
+	assert_not_null(recorded, "the work was recorded")
 	for index: int in CROWDS:
 		var crowd: Dictionary = _crowd(rng, index)
 		assert_eq(_pairs(native, crowd), _every_pair(crowd["bolt_mids"], crowd["bolt_reach"], crowd["hull_mids"],
 				crowd["hull_reach"]), "crowd %d: every pair the sphere test accepts, and no other" % index)
-		assert_eq(float(native.visited), float(recorded[index]), "crowd %d: the GDScript path's work (recorded)" % index)
+		assert_eq(float(native.visited), float(recorded[index]), "crowd %d: the recorded work" % index)
 
 
 func test_pairs_right_on_the_edge_of_the_sphere_test_are_the_sphere_test_s() -> void:
@@ -189,9 +189,9 @@ func test_a_capital_hull_is_found_from_anywhere_it_reaches_without_testing_the_f
 
 func test_kept_hulls_give_the_same_pairs_as_handing_them_over_every_call() -> void:
 	# Rocks do not move, so the resolvers keep them in the grid between ticks: the pairs must be exactly what the sphere test
-	# accepts with the same hulls, and the work what the GDScript path did (recorded, M4-T37).
+	# accepts with the same hulls, and the work what the recording holds (first taken from the GDScript path, M4-T37).
 	var recorded: Variant = ParityFixture.stored(FIXTURE, "kept_work_seed_20261129")
-	assert_not_null(recorded, "the GDScript path's work was recorded")
+	assert_not_null(recorded, "the work was recorded")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026_11_29
 	for index: int in CROWDS:
@@ -202,7 +202,7 @@ func test_kept_hulls_give_the_same_pairs_as_handing_them_over_every_call() -> vo
 		assert_eq(phase.kept_count(), (crowd["hull_mids"] as PackedVector3Array).size())
 		var got: PackedInt64Array = phase.kept_pairs(crowd["bolt_mids"], crowd["bolt_reach"])
 		assert_eq(got, expected, "crowd %d, %s: the kept grid gives the pairs the sphere test accepts" % [index, phase.path()])
-		assert_eq(float(phase.visited), float(recorded[index]), "crowd %d: the GDScript path's work (recorded)" % index)
+		assert_eq(float(phase.visited), float(recorded[index]), "crowd %d: the recorded work" % index)
 		# Asked again without keeping again: the grid was not rebuilt and answers the same.
 		assert_eq(phase.kept_pairs(crowd["bolt_mids"], crowd["bolt_reach"]), expected, "crowd %d: and again" % index)
 

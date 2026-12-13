@@ -817,7 +817,7 @@ impl ScsWeaponRows {
         Vector4::new(aim.x, aim.y, aim.z, if ok { 1.0 } else { 0.0 })
     }
 
-    /// `TurretStandin.turned_toward`.
+    /// A gun's turn toward a wanted direction (`weapon_kernels::turned_toward`).
     #[func]
     fn turned_toward(from: Vector3, wanted: Vector3, max_angle: f64) -> Vector3 {
         wk::turned_toward(from, wanted, max_angle)
@@ -829,7 +829,7 @@ impl ScsWeaponRows {
         f64::from(wk::angle_to(a, b))
     }
 
-    /// `MissileStandin.steer`.
+    /// A missile's proportional navigation for one tick (`weapon_kernels::steer`).
     #[func]
     fn steer(
         position: Vector3,

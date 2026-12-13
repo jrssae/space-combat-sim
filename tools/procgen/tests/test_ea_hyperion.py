@@ -2,7 +2,7 @@
 sections, the hardpoints against the loadout (16 mounts, three Starfury bays a side in the hangar bump and a shuttle bay in the
 tower's aft face, Q58), a symmetric hull,
 collision coverage, the class budget, its own style and looks on the fleet's mosaic, the name and the renegades' marks, and each
-part's sections against the reference STL (CLAUDE.md, "STL fidelity").
+part's sections against the reference STL (docs/agent-workflow.md, "STL fidelity").
 
 The expected numbers are typed in from docs/assets-capital.md, data/capitals/loadouts.json and the generator's docstring.
 """

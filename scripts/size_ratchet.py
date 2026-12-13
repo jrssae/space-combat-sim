@@ -6,7 +6,8 @@ The ratchet: `tests/size_ratchet.txt` lists every file already over its hard lim
 past its row, a row above the file's current size must be lowered to it, an unlisted file may not cross its hard limit, and a row whose
 file is gone or within its limit is stale. Duplicate rows and a wrong unit are errors. Limits: GDScript 600 lines (every tracked .gd
 except the vendored addons/gut and addons/lens_effects), Rust under native/src/ 1000 lines, Python under tools/ and scripts/ 800
-lines, docs under docs/ 10k tokens (a milestone file or task page of M9.5 gets 15k), CLAUDE.md 6k tokens.
+lines, docs under docs/ 10k tokens (a milestone file or task page of M9.5 gets 15k), CLAUDE.md 2k tokens
+(8 000 bytes).
 Exempt by path: info.md, docs/architecture/decisions.md, generated pages (docs/catalogue/), docs/history/, and the files of an
 accepted milestone. A milestone is accepted when the `**Status:**` line of its own file (`docs/milestones/mN-*.md`) says so; that
 file and its task folder (`docs/milestones/mN/`) share the status. Every other milestone file is measured, so a new or running
@@ -42,7 +43,7 @@ EXEMPT_DOCS = {"docs/architecture/decisions.md"}
 EXEMPT_DOC_PREFIXES = ("docs/catalogue/", "docs/history/")
 DOC_LIMIT_TOKENS = 10_000
 M95_LIMIT_TOKENS = 15_000
-CLAUDE_MD_LIMIT_TOKENS = 6_000
+CLAUDE_MD_LIMIT_TOKENS = 2_000  # 8 000 bytes
 ROW = re.compile(r"^(\S+)\s+(\d+)\s+(lines|tokens)\s*(?:#.*)?$")
 STATUS_ACCEPTED = re.compile(r"^\*\*Status:\*\*\s*\**\s*accepted", re.I)
 MILESTONE_KEY = re.compile(r"m\d+(?:\.\d+)?")

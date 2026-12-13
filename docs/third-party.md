@@ -7,7 +7,7 @@ dependency, add a row here in the same PR and keep its licence file next to the 
 
 | Component | Version | Location | Licence | Upstream |
 |---|---|---|---|---|
-| GUT (Godot Unit Test) | v9.7.1 | `addons/gut/` (+ `addons/gut/LICENSE.md`) | MIT | https://github.com/bitwes/Gut |
+| GUT (Godot Unit Test) | v9.7.1 | `addons/gut/` (+ `addons/gut/LICENSE.md`; its `*.import` files carry the engine's own importer keys, the code is upstream's) | MIT | https://github.com/bitwes/Gut |
 | Compositor Lens Effects (lens flare and god rays) | commit `0ce061271f672f05fbb9aed08a61e019a875c1ad` (2026-07-05; the repo has no tags) | `addons/lens_effects/` (+ `addons/lens_effects/LICENSE`) | MIT (copyright 2025 ARez) | https://github.com/ARez2/compositor-effect-lens-effects |
 
 `scripts/vendor_addons.sh` pins an add-on by tag, or by full commit when the repo has no tags (the lens effects). The `.uid` and `.import` files next to vendored code are written by the engine, not upstream, so run `--import` after re-vendoring. The add-on's files are unedited; `SceneLensFlareEffect` patches a few lines of its shader in memory, so the flare takes the star's colour (Q30) and shows no haze or god rays (Q31). The lens
@@ -91,13 +91,16 @@ were measured into a committed table is credited under "Reference-derived data" 
 
 | Component | Version | Licence | Role |
 |---|---|---|---|
-| Godot Engine | 4.7.2-stable | MIT | Engine (installed locally by `scripts/setup_godot.sh`, never committed) |
-| Godot export templates (Linux x86_64 release and debug; on Windows the x86_64 release and debug `.exe` and their `_console.exe` wrappers, M9-T02) | 4.7.2-stable | MIT | Release builds: an export is the template plus the project's pack (installed locally by `scripts/setup_export_templates.sh`, one `.tpz` and one SHA-512 for both OSes, never committed) |
-| Godot editor for Windows (`Godot_v4.7.2-stable_win64.exe`, its console wrapper) | 4.7.2-stable | MIT | Engine on Windows (installed locally by `scripts/setup_godot.sh`, SHA-256 checked, never committed or shipped) |
+| Godot Engine | 4.8-stable | MIT | Engine (installed locally by `scripts/setup_godot.sh`, never committed) |
+| Godot export templates (Linux x86_64 release and debug; on Windows the x86_64 release and debug `.exe` and their `_console.exe` wrappers, M9-T02, also kept on Linux by `--windows` for the zip built there, M9.6-T13; on macOS `macos.zip`) | 4.8-stable | MIT | Release builds: an export is the template plus the project's pack (installed locally by `scripts/setup_export_templates.sh`, one `.tpz` and one SHA-512 for every OS, never committed) |
+| Godot editor for Windows (`Godot_v4.8-stable_win64.exe`, its console wrapper) | 4.8-stable | MIT | Engine on Windows (installed locally by `scripts/setup_godot.sh`, SHA-256 checked, never committed or shipped) |
+| Godot editor for macOS (`Godot_v4.8-stable_macos.arm64.zip`, Apple Silicon; 4.8 ships no universal editor) | 4.8-stable | MIT | Engine on macOS (installed locally by `scripts/setup_godot.sh`, SHA-256 checked, never committed or shipped) |
+| cargo-xwin (M9.6-T13) | 0.24.2 (`scripts/xwin_env.sh`; with it xwin 0.10.0, Apache-2.0 OR MIT) | MIT | Build tool, Linux only: cross-builds `scs_native.dll` for `x86_64-pc-windows-msvc` (`scripts/build_native.sh --target windows`), linking with Rust's own `rust-lld` as `lld-link` (cargo-xwin lists Clang as a prerequisite, needed only to compile C, which nothing in `native/` does; `setup_xwin.sh` warns when it is missing); `cargo install`ed by `scripts/setup_xwin.sh` into `.tools/cargo-xwin/`, never committed or shipped. https://github.com/rust-cross/cargo-xwin, https://github.com/Jake-Shadle/xwin |
+| Microsoft C runtime (CRT) and Windows SDK, as xwin repacks them (M9.6-T13) | CRT 14.44.17.14 (Visual Studio 17), SDK 10.0.26100 (`scripts/xwin_env.sh`) | Microsoft's Visual Studio license terms, https://go.microsoft.com/fwlink/?LinkId=2086102 | Build only, Linux: the headers and import and static libraries the cross-build links against; downloaded from Microsoft by `scripts/setup_xwin.sh`, which runs only with `--accept-license` and records the acceptance in `.tools/xwin/LICENSE-ACCEPTED`; about 650 MB under `.tools/xwin/`, never committed or redistributed. The static C runtime ends up in the DLL as with CI's MSVC build (row below) |
 | appimagetool (M9-T18) | 1.9.1 (`appimagetool-x86_64.AppImage`, SHA-256 `ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0`) | MIT | Build tool: packs the Linux AppImage (`scripts/build_appimage.sh`); downloaded and checked by `scripts/setup_appimagetool.sh` into `.tools/appimage/`, never committed or shipped. https://github.com/AppImage/appimagetool |
 | AppImage type-2 runtime (M9-T18) | 20251108 (`runtime-x86_64`, SHA-256 `2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d`) | MIT (with the static squashfuse and libfuse3 it links under their own licences: LGPL-2.1 and BSD-2-Clause) | The few hundred KB at the head of the AppImage that mounts it through FUSE with no `libfuse2` needed (D9.8); a downloaded file, embedded into each AppImage by `appimagetool --runtime-file`. https://github.com/AppImage/type2-runtime |
-| Jolt Physics | bundled in Godot 4.7 | MIT | 3D physics backend |
-| SDL3 | bundled in Godot 4.7 | Zlib | Gamepad input backend |
+| Jolt Physics | 5.6.0, bundled in Godot 4.8 | MIT | 3D physics backend |
+| SDL3 | bundled in Godot 4.8 | Zlib | Gamepad input backend |
 | Python | 3.11+ | PSF-2.0 | Asset generators in `tools/` |
 | NumPy | 2.x | BSD-3-Clause | Asset generators |
 | Pillow | 10+ (optional) | MIT-CMU | `tools/refview` only (development only: renders the untracked reference models into the gitignored `reports/refs/`); the game's PNGs come from `tools/procgen/core/image.py` |
@@ -112,11 +115,14 @@ run while it compiles (procedural macros, code generation, build scripts).
 |---|---|---|---|
 | godot-rust gdext: `godot`, `godot-core`, `godot-ffi`, `godot-cell` | 0.5.5 | MPL-2.0 | Linked: the Rust bindings to Godot's GDExtension API |
 | godot-rust gdext: `godot-macros`, `godot-codegen`, `godot-bindings` | 0.5.5 | MPL-2.0 | Build: the class macros and the generated API |
-| `gdextension-api` (godot-rust) | 0.5.1 | MPL-2.0 | Build: Godot's prebuilt API description for gdext |
+| `gdextension-api` (godot-rust) | 0.5.1 | MPL-2.0 | Build: Godot's prebuilt API description for gdext (unused with `api-custom`, still in the lock) |
+| regex, regex-automata, regex-syntax (gdext `api-custom`) | 1.13.2, 0.4.19, 0.8.12 | MIT OR Apache-2.0 | Build: reads the engine's own API dump |
+| aho-corasick, memchr (through regex) | 1.1.5, 2.8.3 | Unlicense OR MIT | Build: string search for regex |
+| which (gdext `api-custom`) | 8.0.6 | MIT | Build: finds the Godot binary that `GODOT4_BIN` names (`native/.cargo/config.toml`) |
 | glam | 0.32.1 | MIT OR Apache-2.0 | Linked: vector maths inside gdext |
 | libc | 0.2.191 | MIT OR Apache-2.0 | Linked: C types for the FFI |
 | Rust toolchain and standard library | 1.99.1 (`native/rust-toolchain.toml`) | MIT OR Apache-2.0 | Compiler (the user's own rustup); std is linked into the library |
-| Microsoft Visual C++ build tools (Windows only) | the runner's or the developer's own install | Microsoft's terms for the build tools | Build: compiler and linker for the Windows DLL (`x86_64-pc-windows-msvc`); the C runtime is linked statically (`+crt-static`, `native/.cargo/config.toml`), so players need no redistributable |
+| Microsoft Visual C++ build tools (Windows; on Linux the CRT and SDK above, through cargo-xwin) | the runner's or the developer's own install | Microsoft's terms for the build tools | Build: compiler and linker for the Windows DLL (`x86_64-pc-windows-msvc`); the C runtime is linked statically (`+crt-static`, `native/.cargo/config.toml`), so players need no redistributable |
 | proc-macro2, quote | 1.0.107, 1.0.47 | MIT OR Apache-2.0 | Build: procedural macro support |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | Build: identifier tables for proc-macro2 |
 | venial | 0.6.1 | MIT | Build: parses Rust items for gdext's macros |
@@ -144,3 +150,9 @@ Re-check this table against `cargo metadata` whenever `Cargo.lock` changes.
 
 No official Babylon 5 assets, or data derived from them, are used. Franchise names are used openly (fan
 project); the ship is an original parametric model based on the Starfury silhouette. See `DISCLAIMER.md`.
+
+Sound effects: seven sounds are generated with [ElevenLabs](https://elevenlabs.io) Sound Effects (model
+`eleven_text_to_sound_v3`, prompt influence 0.5) from prompts describing each sound's use in the show (the maintainer picked the takes), and are the only content not
+generated by code in `tools/procgen`: `hit_hull`, `warning_beep`, `target_blip`, `grid_light_pulse` and `mine_detonate`
+(`sfx_combat`), and `radio_open` and `radio_close` (`sfx_ui`). The converted source files, each with its prompt and
+generation id, are in `tools/procgen/sources/elevenlabs_sfx/`; the build only sets their loudness.

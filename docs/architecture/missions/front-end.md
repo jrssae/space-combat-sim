@@ -189,16 +189,19 @@ default_bus_layout    Master -> SFX, UI, Comms; AudioBuses applies master_volume
 ### §18.32 The sound pass as built (T18, T19, T28, D60)
 
 ```
-tools/procgen/assets/sfx_combat.py   pulse_fire, raider_fire, turret_fire, hit_hull, explosion, main_burst, rcs_burst
+tools/procgen/assets/sfx_combat.py   pulse_fire, raider_fire, turret_fire, explosion, main_burst, rcs_burst (and the ElevenLabs picks, below)
 tools/procgen/core/audio.py          fm, hold_and_cut, hold_and_release, shaped_periodic_noise
 src/audio/engine_voices.gd           EngineVoices, pure: which pod and jet cluster sounds, the cap, the envelopes
 native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radius): rigid ships near a point, nearest first
 ```
 
 - **Guns and impacts (T18).** A click, then an FM cluster held flat and cut (`pulse_fire` 105 ms, `raider_fire` 150 ms,
-  lower and buzzier); `hit_hull` is FM whose brightness dies faster than its level. All are designed at the written
-  reference's frequencies and played at a quarter of them (`GUN_PITCH`, M3's register). The Python tests pin length, the
-  flat hold, constant pitch, the energy band and the inharmonic partials.
+  lower and buzzier). All are designed at the written reference's frequencies and played at a quarter of them (`GUN_PITCH`,
+  M3's register). The Python tests pin length, the flat hold, constant pitch and the energy band.
+- **ElevenLabs picks (M9.6-T15).** `hit_hull`, `warning_beep`, `target_blip`, `grid_light_pulse` (the grid's light turrets
+  only; capital light guns keep `gun_light`), `mine_detonate` (a mine blast, played at pitch 1.0 in place of `explosion`) and
+  the squelches `radio_open` and `radio_close` (`sfx_ui`) are read from `tools/procgen/sources/elevenlabs_sfx/` and only
+  brought to the reference loudness; the synthesis they replaced is gone.
 - **Engines (T19).** The old loops are gone. `main_burst` and `rcs_burst` are seamless noise loops with nothing to speak of
   below 300 Hz. Every ship has a voice per pod at the nozzle that fires harder; the player's ship also has one per RCS
   cluster (jets grouped by their side of the centre of mass). `engine_voice_cap` (24) grants the player's voices first,

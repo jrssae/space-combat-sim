@@ -125,6 +125,10 @@ Read [7.6 Anti-aliasing and motion vectors (M4-T38, Q59, Q60)](architecture/rend
 
 Read [7.7 Upscaling: FSR 1.0 and FSR 2.2 (M4-T40, Q59, Q60)](architecture/rendering.md) — section 7.7.
 
+### 7.8 Texture streaming (M9.6-T06)
+
+Read [7.8 Texture streaming (M9.6-T06)](architecture/rendering.md) — section 7.8.
+
 ### 8. Camera
 
 Read [8. Camera](architecture/rendering.md) — section 8.

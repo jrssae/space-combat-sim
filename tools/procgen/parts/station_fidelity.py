@@ -1,4 +1,4 @@
-"""The station's per-part section check (M7-T21, CLAUDE.md "STL fidelity"): the planes each part seen up close is cut at, against the
+"""The station's per-part section check (M7-T21, docs/agent-workflow.md, "STL fidelity"): the planes each part seen up close is cut at, against the
 reference STL, with ``tools/refview/sections.py``. Station frame (z aft from the bow tip, x starboard, y up); a window (u0, u1, v0,
 v1) in the plane's (u, v) round the part, clear of other parts where it can be (a Cobra arm's window starts over the drum's skin).
 Each Cobra arm is cut in its own frame: turned onto the top before the cut, so one set of windows serves all four.

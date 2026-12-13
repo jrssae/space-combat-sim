@@ -97,10 +97,10 @@ class RatchetTest(unittest.TestCase):
         flagged = {p.split(":")[0] for p in sr.check_ratchet(self.root)}
         self.assertEqual(flagged, {"scripts/a.gd", "data/missions/b.gd", "tools/balance/c.gd", "addons/scs_export/d.gd"})
 
-    def test_claude_md_has_a_six_thousand_token_limit(self) -> None:
-        _write(self.root, "CLAUDE.md", "x" * 24_100)
+    def test_claude_md_has_an_eight_thousand_byte_limit(self) -> None:
+        _write(self.root, "CLAUDE.md", "x" * 8_100)
         self.assertEqual(len(sr.check_ratchet(self.root)), 1)
-        _write(self.root, "CLAUDE.md", "x" * 23_900)
+        _write(self.root, "CLAUDE.md", "x" * 7_900)
         self.assertEqual(sr.check_ratchet(self.root), [])
 
     def test_a_row_in_the_wrong_unit_fails(self) -> None:

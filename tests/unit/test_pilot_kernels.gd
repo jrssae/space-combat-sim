@@ -164,7 +164,7 @@ func test_the_pilot_kernels_live_in_the_engine_free_module() -> void:
 # --- avoidance ---------------------------------------------------------------------------------------------------------
 
 
-func test_avoidance_matches_the_gdscript_filter_bit_for_bit_on_seeded_contacts() -> void:
+func test_avoidance_matches_the_recorded_filter_bit_for_bit_on_seeded_contacts() -> void:
 	var kernels: Object = _kernels()
 	if kernels == null:
 		return
@@ -200,10 +200,10 @@ func test_avoidance_matches_the_gdscript_filter_bit_for_bit_on_seeded_contacts()
 		answers.append([filtered, native.w > 0.5])
 		dodged += 1 if filtered != v_des else 0
 		urgent += 1 if native.w > 0.5 else 0
-	# The GDScript filter's answers were recorded (M4-T42 fix round 1); since M9-T04's libm the native answers are the reference.
+	# The answers are recorded (first from the GDScript filter, M4-T42 fix round 1); since M9-T04's libm the native answers are the reference.
 	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "avoidance", answers)
 	_compare_recorded(answers, recorded, differences)
-	assert_eq(differences.size(), 0, "the native filter is the GDScript filter bit for bit: %s" % differences.slice(0, 4))
+	assert_eq(differences.size(), 0, "the native filter matches its recording bit for bit: %s" % differences.slice(0, 4))
 	assert_gt(dodged, CASES / 3, "the seeded cases dodge often (%d of %d)" % [dodged, CASES])
 	assert_gt(urgent, CASES / 10, "and are often urgent (%d)" % urgent)
 	assert_gt(exempted, CASES / 5, "a rammer's exempt target is left out in many cases (%d)" % exempted)
@@ -217,7 +217,7 @@ static func _compare_recorded(answers: Array, recorded: Variant, differences: Pa
 		return
 	for i: int in answers.size():
 		if ParityFixture.encode(answers[i]) != recorded[i]:
-			differences.append("case %d: native %s, GDScript %s (recorded)" % [i, answers[i], recorded[i]])
+			differences.append("case %d: native %s, recorded %s" % [i, answers[i], recorded[i]])
 
 
 func test_dead_centre_ties_break_the_same_way_natively_for_every_seed() -> void:
@@ -286,7 +286,7 @@ func test_the_tie_angle_is_the_engines_deg_to_rad_bit_for_bit() -> void:
 # --- the fire lane -----------------------------------------------------------------------------------------------------
 
 
-func test_the_fire_lane_matches_the_gdscript_verdict_on_seeded_lanes() -> void:
+func test_the_fire_lane_matches_the_recorded_verdict_on_seeded_lanes() -> void:
 	var kernels: Object = _kernels()
 	if kernels == null:
 		return
@@ -328,7 +328,7 @@ func test_the_fire_lane_matches_the_gdscript_verdict_on_seeded_lanes() -> void:
 		closed += 0 if native else 1
 	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "lanes", answers)
 	_compare_recorded(answers, recorded, differences)
-	assert_eq(differences.size(), 0, "the native lane is the GDScript lane: %s" % differences.slice(0, 4))
+	assert_eq(differences.size(), 0, "the native lane matches its recording: %s" % differences.slice(0, 4))
 	assert_gt(closed, CASES / 4, "many lanes are closed (%d)" % closed)
 
 

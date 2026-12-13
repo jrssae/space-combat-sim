@@ -8,9 +8,10 @@
 # nothing is signed, the keychain has not let codesign use the key (sign_macos.sh says what to do).
 # Steps: pinned export templates (SHA-512, setup_export_templates.sh), native library (release), generated assets, import, export,
 # then a headless run of the exported binary that plays the tutorial's opening and quits.
-# Usage: build_release.sh [--no-smoke] [--no-gen] [--unsigned]   (--no-gen reuses the assets already in assets/generated/, which take
-# most of the time; --unsigned, macOS only, is CI's build (M9-T29): the app ad-hoc signed in build/macos-unsigned/, no DMG, the smoke
-# on the exported app)
+# Usage: build_release.sh [--no-smoke] [--no-gen] [--unsigned] [--windows]   (--no-gen reuses the assets already in assets/generated/,
+# which take most of the time; --unsigned, macOS only, is CI's build: the app ad-hoc signed in build/macos-unsigned/, no DMG,
+# the smoke on the exported app; --windows, Linux only (with --any-commit, a build from a dirty tree is allowed): the Windows zip built here into build/windows-local/, the DLL
+# cross-built by build_native.sh --target windows, the export from the Linux editor, and the smoke is proton_smoke.sh --local)
 # Godot runs in self-contained mode (a ._sc_ file beside the editor): its templates are copied under .tools/godot/editor_data/,
 # so nothing under the user's profile is touched. Linux also keeps its game data in .tools/xdg, as before.
 set -euo pipefail
@@ -21,8 +22,41 @@ source "${ROOT}/scripts/native_lib_name.sh"
 source "${ROOT}/scripts/lib_release.sh"
 LIBNAME="$(native_lib_name)"
 GODOT="$(godot_default_bin)"
-VERSION="4.7.2.stable"
-if is_windows; then
+# The templates folder is named for the version as Godot reports it ("4.8-stable" -> "4.8.stable"), pinned in
+# setup_export_templates.sh.
+VERSION="$(sed -n 's/^GODOT_VERSION="\(.*\)"$/\1/p' "${ROOT}/scripts/setup_export_templates.sh")"
+[[ -n "${VERSION}" ]] || { echo "build_release.sh: could not read GODOT_VERSION from scripts/setup_export_templates.sh" >&2; exit 1; }
+VERSION="${VERSION/-/.}"
+SMOKE=1
+GEN=1
+UNSIGNED=0
+CROSS=0
+ANY_COMMIT=0
+for arg in "$@"; do
+    case "${arg}" in
+        --no-smoke) SMOKE=0 ;;
+        --no-gen) GEN=0 ;;
+        --unsigned) UNSIGNED=1 ;;
+        --windows) CROSS=1 ;;
+        --any-commit) ANY_COMMIT=1 ;;
+        *) echo "usage: build_release.sh [--no-smoke] [--no-gen] [--unsigned] [--windows [--any-commit]]" >&2; exit 2 ;;
+    esac
+done
+if (( ANY_COMMIT && ! CROSS )); then
+    echo "build_release.sh: --any-commit goes with --windows" >&2
+    exit 2
+fi
+if (( CROSS )) && { is_windows || is_macos; }; then
+    echo "build_release.sh: --windows is the Windows zip built on Linux; on Windows run it without --windows" >&2
+    exit 2
+fi
+if (( CROSS )); then
+    PRESET="Windows release"
+    OUT="${ROOT}/build/windows-local"
+    BIN="${OUT}/B5-Space-Combat-Sim.exe"
+    SMOKE_BIN=""
+    REQUIRED=(B5-Space-Combat-Sim.exe B5-Space-Combat-Sim.console.exe B5-Space-Combat-Sim.pck scs_native.dll)
+elif is_windows; then
     PRESET="Windows release"
     OUT="${ROOT}/build/windows"
     BIN="${OUT}/B5-Space-Combat-Sim.exe"
@@ -41,17 +75,6 @@ else
     SMOKE_BIN="${BIN}"
     REQUIRED=(B5-Space-Combat-Sim.x86_64 "${LIBNAME}")
 fi
-SMOKE=1
-GEN=1
-UNSIGNED=0
-for arg in "$@"; do
-    case "${arg}" in
-        --no-smoke) SMOKE=0 ;;
-        --no-gen) GEN=0 ;;
-        --unsigned) UNSIGNED=1 ;;
-        *) echo "usage: build_release.sh [--no-smoke] [--no-gen] [--unsigned]" >&2; exit 2 ;;
-    esac
-done
 if (( UNSIGNED )); then
     is_macos || { echo "build_release.sh: --unsigned is for macOS only" >&2; exit 2; }
     # Its own folder, so a test of CI's build never deletes the signed DMG in build/macos/.
@@ -59,14 +82,25 @@ if (( UNSIGNED )); then
     BIN="${OUT}/B5 Space Combat Sim.app"
 fi
 if is_macos; then export SCS_LOCK_LABEL="${SCS_LOCK_LABEL:-M9-T28}"; fi
+(( CROSS )) && export SCS_LOCK_LABEL="${SCS_LOCK_LABEL:-M9.6-T13}"
 export SCS_LOCK_LABEL="${SCS_LOCK_LABEL:-M8-T15}"
 export TMPDIR="${TMPDIR:-${ROOT}/reports/tmp}"
 mkdir -p "${TMPDIR}"
 [[ -x "${ROOT}/.venv/bin/python3" ]] && export PATH="${ROOT}/.venv/bin:${PATH}"
 lock() { local mode="$1"; shift; "${ROOT}/scripts/godot_lock.sh" "${mode}" -- "$@"; }
 
+# The local Windows zip must be HEAD's clean tree: sampled now, before anything is built, and again once the zip is written.
+TREE_BEFORE=""
+if (( CROSS )); then
+    TREE_BEFORE="$(build_tree_state "${ROOT}")"
+    if [[ "${TREE_BEFORE}" != *" clean" ]] && (( ! ANY_COMMIT )); then
+        echo "build_release.sh: the working tree differs from HEAD (changed or untracked files; git status shows them), and the export packs it. Build from a clean checkout of the commit to push, or pass --any-commit." >&2
+        exit 1
+    fi
+fi
+
 [[ -x "${GODOT}" ]] || "${ROOT}/scripts/setup_godot.sh"
-"${ROOT}/scripts/setup_export_templates.sh"
+if (( CROSS )); then "${ROOT}/scripts/setup_export_templates.sh" --windows; else "${ROOT}/scripts/setup_export_templates.sh"; fi
 
 # The export looks the templates up as <editor dir>/editor_data/export_templates/<version>/ (self-contained mode).
 touch "$(dirname "${GODOT}")/._sc_"
@@ -78,12 +112,14 @@ done
 echo "${VERSION}" > "${tdir}/version.txt"
 is_windows || export XDG_DATA_HOME="${ROOT}/.tools/xdg"
 
+# The Linux library too when cross-building: the editor that exports loads it.
 lock write "${ROOT}/scripts/build_native.sh"
+(( CROSS )) && lock write "${ROOT}/scripts/build_native.sh" --target windows
 if (( GEN )); then
     lock write "${ROOT}/scripts/gen_assets.sh"
 fi
 # The Windows preset reads the icon at export time; a build that skipped the asset step needs it from an earlier one.
-if is_windows && [[ ! -f "${ROOT}/assets/generated/app_icon/icon.ico" ]]; then
+if { is_windows || (( CROSS )); } && [[ ! -f "${ROOT}/assets/generated/app_icon/icon.ico" ]]; then
     echo "build_release.sh: assets/generated/app_icon/icon.ico is missing; run scripts/gen_assets.sh (or: python -m tools.procgen build app_icon)" >&2
     exit 1
 fi
@@ -98,11 +134,19 @@ for f in "${REQUIRED[@]}"; do
 done
 echo "build_release.sh: exported in $((SECONDS - start)) s: $(du -sh "${OUT}" | cut -f1) in ${OUT#"${ROOT}"/}"
 
-if is_windows; then
+if is_windows || (( CROSS )); then
     app_version="$(project_version "${ROOT}/project.godot")"
     zip="${OUT}/B5-Space-Combat-Sim-${app_version}-windows-x86_64.zip"
     zip_files "${zip}" "${OUT}" "${REQUIRED[@]}"
     echo "build_release.sh: ${zip#"${ROOT}"/}: $(du -h "${zip}" | cut -f1)"
+    # The local zip's smoke is the Proton run, which takes its own locks. It checks the zip was built from HEAD's clean tree, by
+    # the commit written beside the zip (the export packs the working tree, so build from a clean checkout of the commit to push).
+    if (( CROSS )); then
+        build_commit_write "${ROOT}" "${zip}.commit" "${TREE_BEFORE}"
+        (( SMOKE )) || exit 0
+        if (( ANY_COMMIT )); then exec "${ROOT}/scripts/proton_smoke.sh" --local "${zip}" --any-commit; fi
+        exec "${ROOT}/scripts/proton_smoke.sh" --local "${zip}"
+    fi
 fi
 
 if is_macos; then

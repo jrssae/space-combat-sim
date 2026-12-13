@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 # Builds the native library (native/, Rust with godot-rust gdext) into bin/ (the file name comes from scripts/native_lib_name.sh). The game needs it and
 # refuses to start without it (M4-T37).
-# Builds only when the library is missing or older than any file under native/; cargo then rebuilds what changed.
+# Usage: build_native.sh [--target windows] [--check]
+#   --target windows  Linux only: cross-builds bin/scs_native.dll for x86_64-pc-windows-msvc with cargo-xwin and the static C
+#                     runtime, as CI's Windows job does (the Windows zip built here, scripts/build_release.sh --windows). Needs
+#                     scripts/setup_xwin.sh --accept-license once.
+#   --check           builds nothing: exit 0 when the library is up to date, 1 when this script would build it.
+# Builds only when the library is missing, older than any file under native/, or was built for another target or engine (the
+# build stamp below: the engine's own --version and its resolved path). On a stamp change it first cleans godot-bindings, so
+# gdext's build scripts dump the API again: on their own they rerun only when GODOT4_BIN's string changes or that file is
+# newer, which an engine swapped under the same path need not be. Cargo then rebuilds what changed.
 # With no cargo it says so and exits 1. The Rust version comes from native/rust-toolchain.toml; rustup installs it on
 # first use.
 # Cargo's build files go to .tools/native-target (CARGO_TARGET_DIR overrides it).
@@ -10,17 +18,56 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT}/scripts/native_lib_name.sh"
 CRATE="${ROOT}/native"
-LIB="${ROOT}/bin/$(native_lib_name)"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${ROOT}/.tools/native-target}"
+
+TARGET=""
+CHECK=0
+while (( $# )); do
+    case "$1" in
+        --target)
+            [[ "${2:-}" == windows ]] || { echo "build_native.sh: --target takes windows" >&2; exit 2; }
+            TARGET=x86_64-pc-windows-msvc
+            shift 2
+            ;;
+        --check) CHECK=1; shift ;;
+        *) echo "usage: build_native.sh [--target windows] [--check]" >&2; exit 2 ;;
+    esac
+done
+if [[ -n "${TARGET}" ]]; then
+    { is_windows || is_macos; } && { echo "build_native.sh: --target windows is the cross-build from Linux; on Windows run it without --target" >&2; exit 2; }
+    LIBFILE=scs_native.dll
+    BUILT="${CARGO_TARGET_DIR}/${TARGET}/release/${LIBFILE}"
+else
+    LIBFILE="$(native_lib_name)"
+    BUILT="${CARGO_TARGET_DIR}/release/${LIBFILE}"
+fi
+LIB="${ROOT}/bin/${LIBFILE}"
+
+# The build stamp: what the library was built for and with. An engine bump that leaves native/ alone must still rebuild, as
+# api-custom makes the bindings from the engine binary.
+export_godot4_bin
+ENGINE_VERSION="$("${GODOT4_BIN}" --version 2> /dev/null | tr -d '\r' | tail -n 1 || true)"
+if [[ -z "${ENGINE_VERSION}" ]]; then
+    if [[ -e "${GODOT4_BIN}" ]]; then
+        echo "build_native.sh: the engine at ${GODOT4_BIN} printed no --version, so the bindings cannot be tied to it. Check GODOT4_BIN names a working Godot editor." >&2
+    else
+        echo "build_native.sh: no engine at ${GODOT4_BIN}; the api-custom bindings are made from it. Run scripts/setup_godot.sh or set GODOT4_BIN." >&2
+    fi
+    exit 1
+fi
+STAMP_FILE="${CARGO_TARGET_DIR}/build_stamp_${LIBFILE}"
+STAMP="target=${TARGET:-host} engine=${ENGINE_VERSION} godot4_bin=${GODOT4_BIN}"
 
 # Godot's import scan must never walk cargo's build files.
 mkdir -p "${ROOT}/.tools"
 touch "${ROOT}/.tools/.gdignore"
 
-if [[ -f "${LIB}" ]] && [[ -z "$(find "${CRATE}" -type f -newer "${LIB}" -print -quit)" ]]; then
-    echo "build_native.sh: ${LIB#"${ROOT}"/} is up to date."
+if [[ -f "${LIB}" ]] && [[ -z "$(find "${CRATE}" -type f -newer "${LIB}" -print -quit)" ]] \
+    && [[ "$(cat "${STAMP_FILE}" 2> /dev/null)" == "${STAMP}" ]]; then
+    (( CHECK )) || echo "build_native.sh: ${LIB#"${ROOT}"/} is up to date."
     exit 0
 fi
+(( CHECK )) && exit 1
 
 # rustup's default install puts cargo here, and a non-login shell may not have it on PATH.
 if ! command -v cargo > /dev/null && [[ -x "${HOME}/.cargo/bin/cargo" ]]; then
@@ -48,11 +95,24 @@ start="${SECONDS}"
 if command -v rustup > /dev/null && ! rustup show active-toolchain > /dev/null 2>&1; then
     rustup toolchain install
 fi
-cargo build --release --locked
-built="${CARGO_TARGET_DIR}/release/$(native_lib_name)"
-[[ -f "${built}" ]] || { echo "build_native.sh: cargo did not produce ${built}" >&2; exit 1; }
+if [[ -n "${TARGET}" ]]; then
+    source "${ROOT}/scripts/xwin_env.sh"
+    xwin_env || exit 1
+    grep -qx "${TARGET}" <<< "$(rustup target list --installed)" || rustup target add "${TARGET}"
+fi
+# Another engine (or the first build with a stamp): the bindings are made again from it.
+if [[ "$(cat "${STAMP_FILE}" 2> /dev/null)" != "${STAMP}" ]]; then
+    cargo clean --release --locked -p godot-bindings ${TARGET:+--target "${TARGET}"}
+fi
+if [[ -n "${TARGET}" ]]; then
+    cargo xwin build --release --locked --target "${TARGET}"
+else
+    cargo build --release --locked
+fi
+[[ -f "${BUILT}" ]] || { echo "build_native.sh: cargo did not produce ${BUILT}" >&2; exit 1; }
 # Copy then rename, so a running Godot that has the old library mapped keeps its own copy.
 mkdir -p "$(dirname "${LIB}")"
-cp "${built}" "${LIB}.tmp"
+cp "${BUILT}" "${LIB}.tmp"
 mv -f "${LIB}.tmp" "${LIB}"
+echo "${STAMP}" > "${STAMP_FILE}"
 echo "build_native.sh: built ${LIB#"${ROOT}"/} in $((SECONDS - start)) s."

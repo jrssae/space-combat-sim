@@ -1,6 +1,7 @@
-"""``sfx_combat`` (AC14 of M2, AC15 and AC19 of M5, M10-T87): fourteen sounds, 48 kHz mono 16-bit, peaks at most -1 dBFS, one loudness reference (M8-T12), seeded, the engine bursts
-seamless; the guns, the impact and the bursts keep the shapes measured from the reference (docs/design-references.md "Combat
-sounds")."""
+"""``sfx_combat`` (AC14 of M2, AC15 and AC19 of M5, M10-T87): sixteen sounds, 48 kHz mono 16-bit, peaks at most -1 dBFS, one loudness reference (M8-T12), seeded, the engine bursts
+seamless; the guns and the bursts keep the shapes measured from the reference (docs/design-references.md "Combat sounds");
+the hit, the grid's light pulse, the mine blast, the hull warning and the target blip are the ElevenLabs source files at that
+loudness (``tools/procgen/sources/elevenlabs_sfx/``)."""
 
 from __future__ import annotations
 
@@ -15,15 +16,16 @@ from typing import NamedTuple
 import numpy as np
 
 from tools.procgen.assets import sfx_combat, sfx_gun
-from tools.procgen.core import audio, loudness, sound_match
+from tools.procgen.core import audio, loudness, sound_match, source_sounds
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
 
 EXPECTED = {
     "pulse_fire": 1.08, "raider_fire": 1.08, "turret_fire": 1.188, "gun_light": 1.296, "gun_medium": 1.512,
-    "gun_railgun": 1.35, "gun_heavy": 1.944, "interceptor_fire": 0.075, "hit_hull": 0.14, "explosion": 1.8,
-    "main_burst": 4.0, "rcs_burst": 2.0, "warning_beep": 0.3, "target_blip": 0.08,
+    "gun_railgun": 1.35, "gun_heavy": 1.944, "interceptor_fire": 0.075, "hit_hull": 2.0, "grid_light_pulse": 1.0, "mine_detonate": 1.5,
+    "explosion": 1.8, "main_burst": 4.0, "rcs_burst": 2.0, "warning_beep": 0.48, "target_blip": 0.48,
 }  # fmt: skip
+SOURCED = ("hit_hull", "grid_light_pulse", "mine_detonate", "warning_beep", "target_blip")  # the ElevenLabs picks
 LOOPS = ("main_burst", "rcs_burst")
 REFERENCE = Path(__file__).resolve().parents[3] / "references" / "starfurybolt.wav"
 
@@ -64,37 +66,9 @@ def shot_shape(samples: np.ndarray) -> Shot:
     return Shot(start / 1000.0, (end - start) / 1000.0, end / 1000.0, (cut_end - end) / 1000.0, flatness)
 
 
-def spectrum_peaks(samples: np.ndarray, floor_db: float) -> list[tuple[float, float]]:
-    """Spectral peaks within ``floor_db`` of the strongest, as (Hz, dB re the strongest), strongest first. A Hann window,
-    16 times zero padding and a parabolic fit on the log magnitude place each peak to a fraction of a hertz."""
-    n = 16 * len(samples)
-    mag = np.abs(np.fft.rfft(samples * np.hanning(len(samples)), n))
-    log = np.log(np.maximum(mag, 1e-30))
-    i = np.nonzero((mag[1:-1] > mag[:-2]) & (mag[1:-1] >= mag[2:]))[0] + 1
-    i = i[mag[i] >= mag.max() * 10.0 ** (floor_db / 20.0)]
-    offset = 0.5 * (log[i - 1] - log[i + 1]) / (log[i - 1] - 2.0 * log[i] + log[i + 1])
-    peaks = sorted(zip((i + offset) * SR / n, 20.0 * np.log10(mag[i] / mag.max())), key=lambda p: -p[1])
-    return [(float(f), float(level)) for f, level in peaks]
-
-
-def harmonic_misfit(freqs: list[float], lowest_f0: float = 40.0) -> float:
-    """How far the partials are from the best harmonic series whose fundamental is at least ``lowest_f0``: the distance of the
-    worst-placed partial from its nearest harmonic, in fundamentals. 0 is harmonic, 0.5 as far off as a partial can be."""
-    f = np.asarray(freqs)
-    f0 = lowest_f0 * np.exp(np.arange(0.0, np.log(f.max() / lowest_f0), 2e-5))
-    ratios = f[None, :] / f0[:, None]
-    return float(np.min(np.max(np.abs(ratios - np.round(ratios)), axis=1)))
-
-
 def power_spectrum(samples: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     n = 8 * len(samples)
     return np.fft.rfftfreq(n, 1.0 / SR), np.abs(np.fft.rfft(samples, n)) ** 2
-
-
-def band_share(samples: np.ndarray, low_hz: float, high_hz: float) -> float:
-    """The fraction of the sound's energy between ``low_hz`` and ``high_hz``."""
-    freqs, power = power_spectrum(samples)
-    return float(power[(freqs >= low_hz) & (freqs < high_hz)].sum() / power.sum())
 
 
 def energy_median(samples: np.ndarray) -> float:
@@ -139,13 +113,6 @@ def psd_slope(samples: np.ndarray, low_hz: float, high_hz: float) -> float:
     return float(np.polyfit(np.log2(centres / low_hz), levels, 1)[0])
 
 
-def onsets(samples: np.ndarray) -> int:
-    """How many times the 2 ms level jumps by 10 dB within 6 ms (silence before the file counts)."""
-    env = np.concatenate([np.full(3, -120.0), frame_levels(samples, 0.002)])
-    rising = env[3:] - env[:-3] >= 10.0
-    return int(rising[0]) + int(np.sum(rising[1:] & ~rising[:-1]))
-
-
 class SfxCombatTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -160,11 +127,11 @@ class SfxCombatTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._tmp.cleanup()
 
-    def test_all_fourteen_wavs_and_the_manifest_are_written(self) -> None:
+    def test_all_sixteen_wavs_and_the_manifest_are_written(self) -> None:
         names = {p.name for p in self.dir_a.iterdir()}
         self.assertEqual(names, {f"{n}.wav" for n in EXPECTED} | {"manifest.json"})
         self.assertEqual({p.name for p in self.out_a.files}, names)
-        self.assertEqual(self.out_a.summary, "14 sounds")
+        self.assertEqual(self.out_a.summary, "16 sounds")
 
     def test_the_manifest_is_an_audio_manifest(self) -> None:
         m = self.manifest
@@ -208,8 +175,12 @@ class SfxCombatTests(unittest.TestCase):
             if name in LOOPS:
                 continue
             samples, _ = audio.read_wav(self.dir_a / f"{name}.wav")
-            self.assertLess(abs(float(samples[-1])), 0.02, f"{name}: ends at silence")
-            self.assertLess(abs(float(samples[0])), 0.35, f"{name}: no hard start")
+            # The picks are used as generated, with no fades: the grid pulse ends on a faint tail and the mine blast
+            # opens on its strike, so theirs are looser bounds.
+            sourced = name in SOURCED
+            if name != "warning_beep":  # the pick is cut mid-tone at 0.48 s
+                self.assertLess(abs(float(samples[-1])), 0.06 if sourced else 0.02, f"{name}: ends at silence")
+            self.assertLess(abs(float(samples[0])), 0.5 if sourced else 0.35, f"{name}: no hard start")
 
     def test_the_bursts_are_seamless_loops_over_the_whole_file(self) -> None:
         for name in LOOPS:
@@ -238,22 +209,18 @@ class SfxCombatTests(unittest.TestCase):
 
         self.assertLess(spectral_centroid("pulse_fire"), spectral_centroid("raider_fire"), "the raider's gun is higher (Q82)")
         # Measured as the energy median: the explosion's crackle and noise would swamp a spectral centroid.
-        boom, clank = (audio.read_wav(self.dir_a / f"{name}.wav")[0] for name in ("explosion", "hit_hull"))
-        self.assertLess(energy_median(boom), 0.25 * energy_median(clank), "an explosion is a low rumble, a clank bright")
+        boom = audio.read_wav(self.dir_a / "explosion.wav")[0]
+        self.assertLess(energy_median(boom), 200.0, "an explosion is a low rumble")
         self.assertLess(spectral_centroid("main_burst"), spectral_centroid("rcs_burst"), "the jets are brighter than the mains")
-        beep, rate = audio.read_wav(self.dir_a / "warning_beep.wav")
-        peak_freq = np.fft.rfftfreq(len(beep), 1.0 / rate)[int(np.argmax(np.abs(np.fft.rfft(beep))))]
-        self.assertAlmostEqual(float(peak_freq), 880.0, delta=15.0)
 
-    def test_the_interceptor_and_the_impact_are_two_octaves_below_their_design(self) -> None:
+    def test_the_interceptor_is_two_octaves_below_its_design(self) -> None:
         # M3-T15 (Q17), kept by M5 (D60): every frequency a quarter of the design's, the length unchanged (not a resample).
         self.assertEqual(sfx_combat.GUN_PITCH, 0.25)
-        for make in (sfx_combat.interceptor_fire, sfx_combat.hit_hull):
-            low = make(np.random.default_rng(3))
-            design = make(np.random.default_rng(3), pitch=1.0)
-            self.assertEqual(len(low), len(design), make.__name__)
-            ratio = energy_median(low) / energy_median(design)
-            self.assertTrue(0.24 <= ratio <= 0.26, (make.__name__, ratio))
+        low = sfx_combat.interceptor_fire(np.random.default_rng(3))
+        design = sfx_combat.interceptor_fire(np.random.default_rng(3), pitch=1.0)
+        self.assertEqual(len(low), len(design))
+        ratio = energy_median(low) / energy_median(design)
+        self.assertTrue(0.24 <= ratio <= 0.26, ratio)
 
     def test_the_interceptor_pulse_is_a_short_light_gun(self) -> None:
         # M5-T21's light turret shot (D61), the interceptors' own sound (M10-T87): a click, then a held FM cluster cut hard.
@@ -270,14 +237,13 @@ class SfxCombatTests(unittest.TestCase):
         for out in self.out_a.files:
             self.assertEqual(sha256(out), sha256(self.dir_b / out.name), out.name)
 
-    def test_a_different_seed_changes_the_noisy_sounds_but_not_the_pure_ones(self) -> None:
+    def test_a_different_seed_changes_the_noisy_sounds_but_not_the_sourced_ones(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             other = sfx_combat.build(BuildContext(Path(tmp), seed=7))
             changed = {p.name for p in other.files if p.name.endswith(".wav") and sha256(p) != sha256(self.dir_a / p.name)}
         self.assertIn("explosion.wav", changed)
-        self.assertIn("hit_hull.wav", changed)
-        self.assertNotIn("warning_beep.wav", changed, "no randomness in a pure tone")
-        self.assertNotIn("target_blip.wav", changed)
+        for name in SOURCED:
+            self.assertNotIn(f"{name}.wav", changed, f"{name}: a source file, not synthesized")
 
     def test_the_loudness_option_moves_the_target_under_the_peak_ceiling(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -348,36 +314,43 @@ class GunTests(unittest.TestCase):
             self.assertGreater(fa, fb, f"{a} above {b}")
 
 
-class ImpactShapeTests(unittest.TestCase):
-    """M5-T18 (AC15, D60): the hit's shape, in numbers; its frequencies a quarter of the design (``GUN_PITCH``)."""
+class SourcedSoundTests(unittest.TestCase):
+    """The ElevenLabs picks: each plays its committed source file, only brought to the reference loudness (gain, no other
+    processing), and none of the synthesis the picks replaced is left."""
 
     @classmethod
     def setUpClass(cls) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             sfx_combat.build(BuildContext(Path(tmp), seed=42))
-            cls.hit = audio.read_wav(Path(tmp) / "hit_hull.wav")[0]
+            cls.built = {name: audio.read_wav(Path(tmp) / f"{name}.wav")[0] for name in SOURCED}
 
-    def test_the_hit_rings_like_metal(self) -> None:
-        # The measure reads 0 for a harmonic cluster: the same FM with a ratio of exactly 3.
-        t = audio.time_axis(0.085)
-        harmonic = audio.fm(t, 7.0 * 165.0, ((3.0 * 165.0, 0.8), (165.0, 0.9)))
-        self.assertLess(harmonic_misfit([f for f, _ in spectrum_peaks(harmonic, -16.0)]), 0.01)
-        strike = [f for f, _ in spectrum_peaks(self.hit[int(0.003 * SR) : int(0.060 * SR)], -16.0)]
-        self.assertGreaterEqual(harmonic_misfit(strike), 0.05)
+    def test_the_source_files_are_committed_as_mono_16_bit_48k(self) -> None:
+        for name in SOURCED:
+            with wave.open(str(source_sounds.SOURCE_DIR / f"{name}.wav"), "rb") as f:
+                self.assertEqual((f.getnchannels(), f.getsampwidth(), f.getframerate()), (1, 2, 48_000), name)
 
-    def test_the_hit_is_one_attack(self) -> None:
-        self.assertEqual(onsets(self.hit), 1)
+    def test_the_source_folder_is_hidden_from_godot_and_documented(self) -> None:
+        self.assertTrue((source_sounds.SOURCE_DIR / ".gdignore").exists())
+        readme = (source_sounds.SOURCE_DIR / "README.md").read_text(encoding="utf-8")
+        for name in SOURCED:
+            self.assertIn(f"## {name}.wav", readme, name)
 
-    def test_the_hit_is_short_bright_and_metallic(self) -> None:
-        hit = self.hit
-        self.assertLessEqual(len(hit) / SR, 0.15)
-        env = frame_levels(hit, 0.002)
-        loudest = int(np.argmax(env))
-        fallen = np.nonzero(env[loudest:] <= env[loudest] - 30.0)[0]
-        self.assertTrue(len(fallen) > 0 and fallen[0] * 0.002 <= 0.110, "30 dB down within 110 ms")
-        self.assertGreaterEqual(band_share(hit, 250.0, 4000.0), 0.85)
-        self.assertLessEqual(band_share(hit, 0.0, 150.0), 0.01, "no low body: that is the explosion's")
-        self.assertTrue(1000.0 <= energy_median(hit) <= 2000.0, energy_median(hit))
+    def test_each_sound_is_its_source_file_with_a_gain(self) -> None:
+        for name, built in self.built.items():
+            source = source_sounds.load(name)
+            self.assertEqual(len(built), len(source), name)
+            gain = float(np.dot(built, source) / np.dot(source, source))
+            self.assertLess(float(np.max(np.abs(built - gain * source))), 2.0 / audio.INT16_MAX, f"{name}: only the level changed")
+
+    def test_the_replaced_synthesis_is_gone(self) -> None:
+        for name in ("hit_hull", "warning_beep", "target_blip"):
+            self.assertFalse(hasattr(sfx_combat, name), name)
+
+    def test_the_grid_pulse_and_the_mine_blast_are_their_own_sounds(self) -> None:
+        for name in ("grid_light_pulse", "mine_detonate"):
+            self.assertIn(name, sfx_combat.SOUNDS, name)
+        self.assertNotIn("grid_light_pulse", sfx_combat.GUNS, "the capital light gun keeps gun_light")
+        self.assertIn("gun_light", sfx_combat.GUNS)
 
 
 class EngineBurstTests(unittest.TestCase):

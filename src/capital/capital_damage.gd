@@ -121,7 +121,7 @@ static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and ledger >= 0 and DamageStore.store != null:
+	if what == NOTIFICATION_PREDELETE and ledger >= 0 and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
 		DamageStore.store.capital_free(ledger)
 		DamageStore.forget(DamageStore.ON_CAPITAL, ledger)
 		for s: CapitalSection in _section_list:

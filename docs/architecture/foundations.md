@@ -5,10 +5,10 @@
 | Layer | Choice | Version | Licence |
 |---|---|---|---|
 | Target platform | **Linux x86_64 + Vulkan** and **Windows x86_64 + Vulkan** (M9; D3D12 is the Windows fallback, D9.4 and §23). macOS (Apple Silicon) is in progress in M9; consoles are not planned (deferred indefinitely). Milestone numbers in this file before 2026-11-18 are the old ones (`docs/roadmap.md` has the mapping) | - | - |
-| Engine | Godot (official single-precision build, no .NET) | **4.7.2-stable** | MIT |
+| Engine | Godot (official single-precision build, no .NET) | **4.8-stable** (pinned in `scripts/setup_godot.sh`) | MIT |
 | Renderer | Forward+ (Vulkan) | - | - |
 | Controller | Generic XInput-class gamepad through Godot/SDL3's standard `JOY_*` layout; no Xbox-only features | - | - |
-| Physics | Jolt (built in, set explicitly) | bundled | MIT |
+| Physics | Jolt (built in, set explicitly) | bundled (Jolt 5.6.0 in Godot 4.8) | MIT |
 | World coordinates | Floating-origin `WorldFrame` + 64-bit script-side `UniversePos` (§14.1) | - | - |
 | Language | GDScript, statically typed | - | - |
 | Tests (engine) | GUT `addons/gut` | **v9.7.1** | MIT |
@@ -26,7 +26,7 @@ M2 decisions (D20-D29) are in §15.1.
 
 | # | Decision | Rationale (short) |
 |---|---|---|
-| D1 | Godot 4.7.2 (latest stable at planning time) | User decision: Godot 4. 4.7.x has Jolt default and SDL3 gamepads. |
+| D1 | Godot 4.7.2 (latest stable at planning time); moved to 4.8-stable in M9.6 (texture streaming, faster load, Jolt 5.6) | User decision: Godot 4. 4.7.x has Jolt default and SDL3 gamepads. |
 | D2 | Every hull is a **textured polygon mesh** drawn by Godot's Forward+ renderer (M4-T31, Q29; the M1 to M3 hulls were a point-cloud renderer's, see the M4 milestone) | On the GPU the textured meshes cost 2 to 3 times less wherever hulls are on screen and need no sort buffers; a mesh writes its own depth and follows the body's interpolated pose like any `MeshInstance3D`, and the importer builds its levels of detail. |
 | D3 | **No trained or scanned assets.** Every mesh and texture map is produced by code from procedurally authored surfaces (the UV atlas, the bakes and the paint, §9) | Deterministic, CPU-only, reproducible in CI and in the GPU-less container. |
 | D4 | RigidBody3D + Jolt. Pod nozzle forces are applied **at their hardpoint positions** (`apply_force`); RCS as central force + torque; no custom integrator | Correct rigid-body dynamics (inertia, angular momentum); differential pod thrust yaws the ship through real r × F computed by the engine; free collision later. Verified headless. Custom integrator only if Jolt limits ever block us (§5.6). |
@@ -125,7 +125,7 @@ tools/
   procgen/                    procedural asset framework (§9, §14.8): core/, parts/, styles/, assets/, tests/
 tests/                        GUT suites: unit/ (pure classes), integration/ (headless scene tests), fixtures/
 scripts/
-  setup_godot.sh              download + sha256-verify Godot 4.7.2 into .tools/godot/
+  setup_godot.sh              download + sha256-verify the pinned Godot 4.8 into .tools/godot/
   vendor_addons.sh            git clone pinned tags, copy addons/<name>, keep licences (run once; result committed)
   gen_assets.sh               python3 -m tools.procgen build all
   run_tests.sh                the four test tiers (--quick, --standard, --balance, --full); lib_tests.sh holds its helpers

@@ -120,4 +120,17 @@ def read_png(source: Path | bytes) -> np.ndarray:
     return out.reshape(height, width) if channels == 1 else out.reshape(height, width, channels)
 
 
-__all__ = ["png_bytes", "read_png", "write_png"]
+def streamed_sidecar(high_quality: bool, normal_map: int, channel_pack: int) -> str:
+    """Godot's ``.import`` for a streamed texture (Godot 4.8's ``streamed_texture_2d`` importer), with every option it has. The
+    importer always VRAM compresses with mipmaps and has no lossless mode; ``streaming/*`` 0 takes the project's streaming
+    settings. ``high_quality`` picks BPTC over S3TC; ``normal_map`` is 0 detect, 1 on, 2 off; ``channel_pack`` 0 is colour,
+    1 is data."""
+    return (
+        "[remap]\n\nimporter=\"streamed_texture_2d\"\ntype=\"StreamedTexture2D\"\n\n[params]\n\n"
+        f"compress/high_quality={'true' if high_quality else 'false'}\ncompress/hdr_compression=1\n"
+        f"compress/normal_map={normal_map}\ncompress/channel_pack={channel_pack}\n"
+        "roughness/mode=0\nroughness/src_normal=\"\"\nstreaming/min_lod_override=0\nstreaming/max_lod_override=0\n"
+    )
+
+
+__all__ = ["png_bytes", "read_png", "streamed_sidecar", "write_png"]

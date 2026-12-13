@@ -62,7 +62,7 @@ func after_each() -> void:
 		Settings.set_value(key, _settings_backup[key])
 
 
-func test_blasts_and_their_outcomes_match_the_recorded_gdscript_landing() -> void:
+func test_blasts_and_their_outcomes_match_the_recorded_landing() -> void:
 	await _check(6, &"threaded", true)
 
 

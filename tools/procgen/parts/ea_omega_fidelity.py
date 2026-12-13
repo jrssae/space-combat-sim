@@ -1,4 +1,4 @@
-"""The Omega's fidelity check against its reference (M10-T68; CLAUDE.md, "STL fidelity"): the Agamemnon model (Chris Kuhn's,
+"""The Omega's fidelity check against its reference (M10-T68; docs/agent-workflow.md, "STL fidelity"): the Agamemnon model (Chris Kuhn's,
 Creative Commons per the maintainer), the source of truth for the Omega class since the maintainer's round 4 (Q103; the four-part
 print kit of Q63, ``tools/refview/kits/ea_omega.json``, stays a secondary reference). Its triangles in the ship's frame at
 1 714.3 m, the rotating section's arms up and down, are at ``references/Agamemnon_B5_FBX/agamemnon_ship_frame.npy`` (gitignored,

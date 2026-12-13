@@ -373,7 +373,7 @@ again off the STL, section by section (`references/screenshots/M7-T21 arm and ca
   `section` (the root's outline), `creases_x`, `staging_r`; `staging_path` crosses under the rack (`STAGING_LIFT_M` kept at 0 for
   M7-T20's import). Drum collision 191 shapes (budget 192), frame 138.
 
-### The per-part section check (CLAUDE.md "STL fidelity")
+### The per-part section check (the STL fidelity rule)
 
 `tools/refview/sections.py` cuts the STL and the build at a plane, fills each section by the nonzero winding rule (overlapping
 parts as their union, a tunnel left open) and compares them pixel by pixel (0.5 m) in a window round the part: IoU >= 0.90. A plane

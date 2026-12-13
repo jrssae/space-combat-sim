@@ -6,9 +6,10 @@ extends Node3D
 ##
 ## Hooks (`connect_combat`, `watch_ship`): cannon fire (`pulse_fire` for the Starfury's side, `raider_fire` for the others, our
 ## own shot and its +3 semitones, M10-T87), a defensive turret's shot (`turret_fire`, M5-T21), a capital's or the grid's bolt
-## guns (`gun_light`, `gun_medium`, `gun_railgun`, `gun_heavy` by `GunSounds`), the interceptors' pulse (`interceptor_fire`),
-## hits (`hit_hull`), destruction (`explosion`, a mine's too, M7-T64), the player's hull below 25 % (`warning_beep`, repeating)
-## and a new selection (`target_blip`).
+## guns (`gun_light`, `gun_medium`, `gun_railgun`, `gun_heavy` by `GunSounds`), the grid's light turrets (`grid_light_pulse`),
+## the interceptors' pulse (`interceptor_fire`), hits (`hit_hull`), destruction (`explosion`; a mine's own `mine_detonate`,
+## M7-T64), the player's hull below 25 % (`warning_beep`, repeating) and a new selection (`target_blip`). `hit_hull`,
+## `grid_light_pulse`, `mine_detonate`, `warning_beep`, `target_blip` and the squelches are ElevenLabs sounds (`docs/third-party.md`).
 ##
 ## Engines (M5-T19, D60): each ship gets a looping `main_burst` voice per pod and the player's ship an `rcs_burst` voice per
 ## RCS cluster, children of the ship at their nozzles, so they follow it and a rebase. `EngineVoices` decides which sound
@@ -37,8 +38,8 @@ const SOUND_DIR: String = "res://assets/generated/sfx_combat"
 const UI_SOUND_DIR: String = "res://assets/generated/sfx_ui"
 const UI_SOUND_NAMES: Array[StringName] = [&"ui_move", &"ui_accept", &"ui_back", &"radio_open", &"radio_close"]
 const SOUND_NAMES: Array[StringName] = [&"pulse_fire", &"raider_fire", &"turret_fire", &"gun_light", &"gun_medium",
-		&"gun_railgun", &"gun_heavy", &"interceptor_fire", &"hit_hull", &"explosion", &"main_burst", &"rcs_burst", &"warning_beep",
-		&"target_blip"]
+		&"gun_railgun", &"gun_heavy", &"interceptor_fire", &"grid_light_pulse", &"hit_hull", &"explosion", &"mine_detonate",
+		&"main_burst", &"rcs_burst", &"warning_beep", &"target_blip"]
 ## The engine bursts, looped for as long as their thrusters fire.
 const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst"]
 const BUS: StringName = AudioBuses.SFX  ## the bus the 3D voices and the engines play on
@@ -334,7 +335,7 @@ func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_p
 		destruction.ship_destroyed.connect(func(_c: Combatant, _info: HitInfo) -> void: play(&"explosion", destruction.last_blast_position))
 		destruction.buoy_destroyed.connect(func(buoy: NavBuoy, _info: HitInfo) -> void: play(&"explosion", buoy.global_position, -3.0, 1.15))
 		destruction.player_destroyed.connect(func(_info: HitInfo) -> void: play(&"explosion", destruction.last_blast_position))
-		destruction.mine_exploded.connect(func(at: Vector3) -> void: play(&"explosion", at, 0.0, 0.85))
+		destruction.mine_exploded.connect(func(at: Vector3) -> void: play(&"mine_detonate", at))
 	follow_player(p_player)
 
 

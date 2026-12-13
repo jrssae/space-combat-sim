@@ -2,7 +2,7 @@ extends ContactFieldCase
 ## The contact scan's queries in native code (M4-T05b, architecture §17.5): `ContactScan` hands its arrays to the native
 ## `ScsContactField` and builds what callers get from the indices it returns. The native path must answer exactly as the
 ## GDScript one did (maintainer, 2026-11-02: bit-identical): the same contacts in the same order, the same `incoming_fire`
-## and the same broadcasts. The GDScript loops went in M4-T42; their answers are recorded (M4-T37). Scans are filled by
+## and the same broadcasts. The GDScript loops went in M4-T42; their answers (M4-T37) are the native snapshot's recording. Scans are filled by
 ## hand (no scene), so seeded worlds of any size are cheap.
 
 
@@ -68,7 +68,7 @@ func test_seeded_worlds_give_the_recorded_answers() -> void:
 				hearing += 1
 	gut.p("%d queries compared over %d worlds: %d cut by nearest-k, %d under fire, %d hearing broadcasts" % [compared,
 			WORLDS, cut, under_fire, hearing])
-	assert_eq(mismatches.size(), 0, "every answer is the GDScript path's (recorded): %s" % ", ".join(mismatches.slice(0, 3)))
+	assert_eq(mismatches.size(), 0, "every answer is the recorded one: %s" % ", ".join(mismatches.slice(0, 3)))
 	assert_gt(cut, 50, "the nearest-k cut, the nearest hostile and the keeper were exercised")
 	assert_gt(under_fire, 50, "incoming fire was counted")
 	assert_gt(hearing, 50, "broadcasts were heard")
@@ -98,7 +98,7 @@ func test_incoming_fire_agrees_on_bolts_that_graze_the_15_m_line() -> void:
 		if answer[1] != answer[2]:
 			differ += 1
 	gut.p("400 ships, 1 600 grazing bolts: %d counted as incoming, %d ships with a count other than the recorded" % [counted, differ])
-	assert_eq(differ, 0, "the GDScript path's count for every ship (recorded)")
+	assert_eq(differ, 0, "the recorded count for every ship")
 	assert_between(counted, 200, 1400, "the bolts straddle the line")
 
 
@@ -267,7 +267,7 @@ func test_more_than_256_factions_are_told_apart() -> void:
 	scan._bolt_shooters.append(0)
 	var nearest: Array = _both(scan, func(s: ContactScan) -> Variant: return s.nearest_for(1000, Vector3.ZERO, &"f0", 3))
 	var fire: Array = _both(scan, func(s: ContactScan) -> Variant: return s.incoming_fire(1000, Vector3.ZERO, Vector3.ZERO, &"f0"))
-	assert_eq(fire[2], "1", "GDScript (recorded): the f290 bolt is hostile to f0")
+	assert_eq(fire[2], "1", "recorded: the f290 bolt is hostile to f0")
 	assert_eq(fire[0], 1, "native: the same")
 	assert_eq(nearest[1], nearest[2], "nearest_for: the recorded contacts")
 	assert_true(_ids(nearest[0]).has(5290), "the cut keeps the nearest hostile ship, body 290")

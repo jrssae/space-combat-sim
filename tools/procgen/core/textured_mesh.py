@@ -21,7 +21,7 @@ from ..styles import Style
 from .geometry import Material, Mesh
 from .glb import GlbJoint, GlbPrimitive, write_glb
 from .color import linear_to_srgb, srgb_to_linear
-from .image import write_png
+from .image import streamed_sidecar, write_png
 from .chunks import ChunkCut, chunk_mesh_name
 from .sections import SectionCut, write_sections
 from .livery import STARFURY, Scheme, digit_atlas, digit_import_sidecar, livery_section
@@ -189,20 +189,25 @@ def shrink_map(image: np.ndarray, factor: int, key: str) -> np.ndarray:
 
 
 def import_sidecar(kind: str, high_quality: bool = False) -> str:
-    """Godot's ``.import`` for one map: VRAM compressed with mipmaps; the normal map flagged, the linear maps packed as data.
-    ``high_quality`` asks for the better (twice the size) compression, without the colour noise of the usual one."""
+    """Godot's ``.import`` for one map: a streamed texture, so the card holds only the mip levels the view needs. The streamed
+    importer always VRAM compresses with mipmaps; the normal map is flagged, the linear maps packed as data. ``high_quality``
+    asks for the better (twice the size) compression, without the colour noise of the usual one."""
     normal_map = {"albedo": 2, "emissive": 2, "normal": 1, "orm": 2, "band": 2}[kind]
     channel_pack = {"albedo": 0, "emissive": 0, "normal": 1, "orm": 1, "band": 1}[kind]  # the band's one channel: BC4, 8 bits
-    return (
-        "[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n\n[params]\n\n"
-        f"compress/mode=2\ncompress/high_quality={'true' if high_quality else 'false'}\n"
-        "compress/lossy_quality=0.7\ncompress/uastc_level=0\ncompress/rdo_quality_loss=0.0\n"
-        f"compress/hdr_compression=1\ncompress/normal_map={normal_map}\ncompress/channel_pack={channel_pack}\n"
-        "mipmaps/generate=true\nmipmaps/limit=-1\nroughness/mode=0\nroughness/src_normal=\"\"\n"
-        "process/channel_remap/red=0\nprocess/channel_remap/green=1\nprocess/channel_remap/blue=2\nprocess/channel_remap/alpha=3\n"
-        "process/fix_alpha_border=true\nprocess/premult_alpha=false\nprocess/normal_map_invert_y=false\nprocess/hdr_as_srgb=false\n"
-        "process/hdr_clamp_exposure=false\nprocess/size_limit=0\ndetect_3d/compress_to=0\n"
-    )
+    return streamed_sidecar(high_quality, normal_map, channel_pack)
+
+
+# Godot's post-import script that makes a hull's levels of detail by shape alone (``tools/import/seamless_lods.gd``).
+SEAMLESS_LODS_SCRIPT = "res://tools/import/seamless_lods.gd"
+
+
+def seamless_lods_sidecar() -> str:
+    """Godot's ``.import`` for a hull glb cut into many small atlas charts: Godot 4.8's simplifier will not move a vertex on a
+    texture seam, so its levels of detail stop early unless they are made by shape alone. Godot does not watch the post-import
+    script. After editing it, rebuild the assets that name it (``python3 -m tools.procgen build ea_shuttle --out
+    assets/generated`` under the write lock), then import: a rebuild replaces Godot's ``.import`` file and forces a reimport; an
+    import alone keeps the old levels."""
+    return f"[remap]\n\nimporter=\"scene\"\n\n[params]\n\nimport_script/path=\"{SEAMLESS_LODS_SCRIPT}\"\n"
 
 
 def manifest_section(asset_id: str, parts: Sequence[TexturedPart], packed: PackedParts, primitives: Sequence[GlbPrimitive],
@@ -369,4 +374,4 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
 
 
 __all__ = ["DEFAULT_ATLAS_PX", "DEFAULT_TEXEL_M", "ChunkCut", "PackedParts", "SectionCut", "TexturedPart", "atlas_of", "band_edges", "import_sidecar", "interior_mesh_name",
-           "pack_parts", "write_textured_mesh"]
+           "pack_parts", "seamless_lods_sidecar", "write_textured_mesh"]

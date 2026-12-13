@@ -60,7 +60,8 @@ func test_the_starfury_gives_two_surfaces_with_a_textured_material_each() -> voi
 	assert_same(MeshAssets.for_asset(STARFURY), mesh, "loaded once and shared, so every copy instances")
 
 
-func test_the_maps_import_compressed_with_mipmaps_the_normal_flagged() -> void:
+func test_the_maps_import_streamed_the_normal_flagged() -> void:
+	assert_true(bool(ProjectSettings.get_setting("rendering/textures/streaming/enabled", false)), "texture streaming is on")
 	var entry: Dictionary = _manifest(STARFURY).get("mesh", {})
 	if entry.is_empty():
 		fail_test(GEN_ASSETS_HINT)
@@ -81,8 +82,9 @@ func test_the_maps_import_compressed_with_mipmaps_the_normal_flagged() -> void:
 		assert_true(image.has_mipmaps(), "%s has mipmaps" % key)
 		var sidecar := ConfigFile.new()
 		assert_eq(sidecar.load(path + ".import"), OK, "the generator writes the import preset beside the map")
-		assert_eq(int(sidecar.get_value("params", "compress/mode", -1)), 2, "%s: VRAM compressed" % key)
-		assert_true(bool(sidecar.get_value("params", "mipmaps/generate", false)), key)
+		# Streamed maps (Godot 4.8) are always VRAM compressed with mipmaps; the image checks above hold that.
+		assert_eq(String(sidecar.get_value("remap", "importer", "")), "streamed_texture_2d", "%s: streamed" % key)
+		assert_true(texture.is_class("StreamedTexture2D"), "%s loads as a streamed texture" % key)
 		assert_eq(int(sidecar.get_value("params", "compress/normal_map", -1)), int(expected_normal[key]), key)
 		assert_eq(int(sidecar.get_value("params", "compress/channel_pack", -1)), int(expected_pack[key]), "%s: colour or data" % key)
 

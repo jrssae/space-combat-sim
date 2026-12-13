@@ -16,6 +16,7 @@ from tools.procgen.core.context import BuildContext
 from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
+from tools.procgen.core import textured_mesh
 from tools.procgen.core.textured_mesh import TexturedPart, phase_of, phase_steps, write_textured_mesh
 from tools.procgen.core.uv_atlas import uv_area
 from tools.procgen.styles.earthforce import EARTHFORCE
@@ -24,6 +25,32 @@ from tools.procgen.tests.build_cache import shared_build
 
 GREY = EARTHFORCE.material("hull")
 GLASS = EARTHFORCE.material("canopy_glass")
+
+
+class SeamlessLodsSidecarTests(unittest.TestCase):
+    def test_the_sidecar_names_the_post_import_script(self) -> None:
+        sidecar = textured_mesh.seamless_lods_sidecar()
+        self.assertIn('importer="scene"', sidecar)
+        self.assertIn('import_script/path="res://tools/import/seamless_lods.gd"', sidecar)
+        self.assertTrue((Path(__file__).resolve().parents[3] / "tools" / "import" / "seamless_lods.gd").is_file())
+
+
+class StreamedSidecarTests(unittest.TestCase):
+    # Every option of Godot 4.8-stable's streamed importer (editor/import/resource_importer_streamed_texture.cpp), none of the
+    # plain texture importer's: an option the importer does not know is dropped, so a stale key would hide a missing one.
+    OPTIONS = {"compress/high_quality", "compress/hdr_compression", "compress/normal_map", "compress/channel_pack",
+               "roughness/mode", "roughness/src_normal", "streaming/min_lod_override", "streaming/max_lod_override"}
+
+    def test_every_map_kind_writes_every_streamed_option(self) -> None:
+        for kind in ("albedo", "emissive", "normal", "orm", "band"):
+            for high_quality in (False, True):
+                text = textured_mesh.import_sidecar(kind, high_quality)
+                head, params = text.split("[params]")
+                self.assertIn('importer="streamed_texture_2d"', head)
+                self.assertIn('type="StreamedTexture2D"', head)
+                keys = {line.split("=", 1)[0] for line in params.splitlines() if "=" in line}
+                self.assertEqual(keys, self.OPTIONS, kind)
+                self.assertIn(f"compress/high_quality={'true' if high_quality else 'false'}", params)
 
 
 class PhaseTests(unittest.TestCase):
@@ -78,9 +105,9 @@ class WriterTests(unittest.TestCase):
                 px = 512 if key == "normal" else 256  # M4-T30b: the normal map at twice the atlas
                 self.assertEqual(image.shape, (px, px, 3), key)
                 sidecar = (out / f"thing_{key}.png.import").read_text()
-                self.assertIn('importer="texture"', sidecar)
-                self.assertIn("compress/mode=2", sidecar)
-                self.assertIn("mipmaps/generate=true", sidecar)
+                # Godot 4.8's streamed importer: always VRAM compressed with mipmaps.
+                self.assertIn('importer="streamed_texture_2d"', sidecar)
+                self.assertIn('type="StreamedTexture2D"', sidecar)
             self.assertIn("compress/normal_map=1", (out / "thing_normal.png.import").read_text())
             self.assertIn("compress/normal_map=2", (out / "thing_albedo.png.import").read_text())
             self.assertIn("compress/channel_pack=1", (out / "thing_orm.png.import").read_text())

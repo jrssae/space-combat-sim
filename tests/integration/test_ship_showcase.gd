@@ -123,6 +123,17 @@ func test_the_asimov_parks_clear_of_its_row_as_a_civilian() -> void:
 		assert_false(inside, "%s stands clear of the Asimov (%.0f m along it)" % [node.name, at.z])
 
 
+# The line-up's peace is the scenario's: once its scene is gone, the next world (a test's or a game's) has the file's
+# relations again.
+func test_the_line_up_peace_ends_with_its_scene() -> void:
+	if _skipped():
+		return
+	var main: Main = await _line_up()
+	assert_false(Factions.is_hostile(Factions.RAIDERS, Factions.EARTH_ALLIANCE), "at peace while the line-up runs")
+	main.free()
+	assert_true(Factions.is_hostile(Factions.RAIDERS, Factions.EARTH_ALLIANCE), "hostile again once it is gone")
+
+
 func test_the_line_up_holds_still_and_nothing_fires_for_a_minute() -> void:
 	if _skipped():
 		return

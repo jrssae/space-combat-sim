@@ -1,4 +1,4 @@
-"""The Asimov liner's per-part section check (M10-T53; CLAUDE.md, "STL fidelity"): the planes each part seen up close is cut at,
+"""The Asimov liner's per-part section check (M10-T53; docs/agent-workflow.md, "STL fidelity"): the planes each part seen up close is cut at,
 against the reference model, with ``tools/refview/sections.py``.
 
 Frame: the generator's (x to starboard, y up from the sphere's axis, z aft from the saucer's nose), which is the reference's own at
