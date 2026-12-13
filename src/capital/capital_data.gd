@@ -71,6 +71,13 @@ static func never_hulk(faction: StringName, type_id: StringName) -> bool:
 	return (factions is Array and (factions as Array).has(String(faction))) or (hulls is Array and (hulls as Array).has(String(type_id)))
 
 
+## Whether hull `type_id` goes through a jumpgate tail first (`jump_facing.reverse`); every other hull goes nose first.
+static func jump_reverse(type_id: StringName) -> bool:
+	var table: Variant = _read().get("jump_facing")
+	var reverse: Variant = (table as Dictionary).get("reverse") if table is Dictionary else null
+	return reverse is Array and (reverse as Array).has(String(type_id))
+
+
 ## Station `id`'s damage rules (M10-T65, `station_damage`): `section_kinds` (section name -> `bridge` or `reactor`) and `blast`
 ## ([class row, section kind]); empty when the file names none.
 static func station_rules(id: String) -> Dictionary:

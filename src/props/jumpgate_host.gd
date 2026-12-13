@@ -315,7 +315,7 @@ func step_player(delta: float) -> FlightCommand:
 	var up: Vector3 = GateAutopilot.roll_up(jump_gate.global_basis.y, jump_gate.fit.mouth_radius_m,
 			damageable.bounding_radius if damageable != null else 0.0)
 	return GateAutopilot.run_in(ship.global_position, velocity, ship.global_basis, jump_gate.global_position, axis,
-			up, jump_gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE), capability)
+			up, jump_gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE), capability, GateFacing.reverse(ship))
 
 
 ## Where the camera looks while the jump flies the player (M10-T110, `AutopilotLook`), a world point: the gate on the way in, ahead

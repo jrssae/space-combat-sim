@@ -67,6 +67,10 @@
    "hulls": []
   }
  },
+ "jump_facing": {
+  "_doc": "M9.6-T14 (Q14): which way a hull faces as it crosses a jumpgate's plane, its jump-facing axis held within 5 degrees of the gate's axis. Every hull goes through nose first (forward) but those listed under reverse, which go through tail first (the Vorlons).",
+  "reverse": ["vorlon_destroyer", "vorlon_heavy_cruiser", "vorlon_fighter"]
+ },
  "mount_hit_points": {
   "_doc": "M10-T08 (Q53, docs/assets-capital.md 'Sections, mounts and blasts'): a mount's own hit points: by its weapon (by_weapon: the Nova's swivel pulse pods share the fixed pods' housing, M10-T14 follow-up), else by its weapon's kind (data/capitals/loadouts.json), else by the hardpoint's kind.",
   "by_weapon": {

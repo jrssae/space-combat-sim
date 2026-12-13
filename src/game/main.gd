@@ -193,6 +193,7 @@ var _spawn_position: UniversePos:
 # The services' signals are the source; Main's own still fire for whoever listens on Main.
 func _init() -> void:
 	services.scene_root = self
+	services.scene_id = get_instance_id()
 	services.player_died.connect(player_died.emit)
 	services.player_respawned.connect(player_respawned.emit)
 	_controls = PlayerControls.new(services, respawn)
@@ -299,6 +300,7 @@ func _finish_ready() -> void:
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+	Factions.end_overrides(services.scene_id)  # the scenario's relations end with it
 
 
 # The shader warm-up when asked for (M9-T22); the pipelines and frames of play are counted from here.

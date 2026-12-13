@@ -69,15 +69,17 @@ func test_a_ship_lined_up_with_the_mouth_carries_its_speed_to_the_run_in() -> vo
 
 
 # Q135: the gate's shots start on the run-in's straight final run: near the axis, heading in, nose along it and done turning
-# (a ship sliding back onto the axis with its nose on the burn counts).
+# (a ship sliding back onto the axis on its RCS counts). Q14: the nose within 5 degrees of the axis.
 func test_the_final_run_is_near_the_axis_heading_in_and_done_turning() -> void:
 	var departure := Vector3(0.0, 0.0, -1500.0)
 	var forward := Vector3.BACK
 	var at := Vector3(40.0, 0.0, -1400.0)
 	var sliding := Vector3(-45.0, 0.0, 90.0)
-	var nose: Vector3 = forward.rotated(Vector3.UP, deg_to_rad(20.0))
+	var nose: Vector3 = forward.rotated(Vector3.UP, deg_to_rad(4.0))
 	assert_true(GateAutopilot.on_final_run(at, Vector3(0.0, 0.0, 250.0), forward, 0.0, departure, forward), "straight in")
-	assert_true(GateAutopilot.on_final_run(at, sliding, nose, 0.05, departure, forward), "sliding onto the axis, nose on the burn")
+	assert_true(GateAutopilot.on_final_run(at, sliding, nose, 0.05, departure, forward), "sliding onto the axis, nose 4 degrees off")
+	assert_false(GateAutopilot.on_final_run(at, sliding, forward.rotated(Vector3.UP, deg_to_rad(20.0)), 0.05, departure, forward),
+			"nose 20 degrees off the axis (Q14)")
 	assert_true(GateAutopilot.on_final_run(at, Vector3.ZERO, forward, 0.0, departure, forward), "at rest, nose in")
 	assert_false(GateAutopilot.on_final_run(at, sliding, nose, 0.5, departure, forward), "still turning")
 	assert_false(GateAutopilot.on_final_run(at, sliding, forward.rotated(Vector3.UP, deg_to_rad(45.0)), 0.0, departure, forward),

@@ -51,6 +51,8 @@ var debug_fire: bool = false
 
 ## The flight scene's root, as a plain node: where hosts and directors made at run time are added.
 var scene_root: Node3D = null
+## The flight scene's instance id: what owns the scenario's faction overrides, so they end with this scene.
+var scene_id: int = 0
 var world: WorldFrame = null
 var space_environment: SpaceEnvironment = null
 var camera_rig: CameraRig = null
