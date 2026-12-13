@@ -177,6 +177,21 @@ func test_start_skips_the_shot_and_the_pause_menu_stays_shut() -> void:
 	assert_true(main.pause_menu.is_open(), "with no shot Start pauses again")
 
 
+func test_a_paused_tree_holds_the_shot() -> void:
+	await _make_main()
+	await _ticks(10)
+	get_tree().paused = true
+	await _frames(2)
+	var at: float = _rig().shot_time_s()
+	var pose: Transform3D = _rig().cinematic_camera.global_transform
+	main.ship.global_position += Vector3(100.0, 0.0, 0.0)
+	main.ship.reset_physics_interpolation()
+	await _ticks(10)
+	await _frames(2)
+	assert_eq(_rig().shot_time_s(), at, "the shot's clock waits")
+	assert_eq(_rig().cinematic_camera.global_transform, pose, "and its camera holds still")
+
+
 func test_mission_skip_cuts_the_shot() -> void:
 	await _make_main()
 	var result: ConsoleResult = DebugConsole.registry.execute("mission skip")[0]

@@ -248,6 +248,20 @@ func test_the_ring_is_the_target_menus_size_and_side_and_the_highlight_follows_t
 	assert_eq(main.comms.menu.radial.highlight(), 5, "straight left on six slices: the boundary takes the upper one, HOLD POSITION")
 
 
+# A drift backward closes the chase gap fastest: the camera stays behind the drawn ship while the menu holds the tree.
+func test_the_chase_camera_keeps_its_place_behind_the_menu() -> void:
+	main.ship.assist_on = false
+	main.ship.linear_velocity = main.ship.global_basis.z * 500.0
+	await _ticks(5)
+	await _press(InputAdapter.COMMS_MENU)
+	assert_true(main.comms.is_open() and get_tree().paused)
+	for _i: int in 5:
+		await get_tree().process_frame
+	var local: Vector3 = main.ship.get_global_transform_interpolated().affine_inverse() * main.camera_rig.chase_camera.global_position
+	assert_almost_eq(local, main.camera_rig.chase_config.offset_local, Vector3.ONE * 0.01)
+	main.comms.close()
+
+
 func _press(action: StringName) -> void:
 	source.hold(action, 1.0)
 	await _ticks(2)
