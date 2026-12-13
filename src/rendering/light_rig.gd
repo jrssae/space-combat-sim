@@ -23,6 +23,8 @@ const SLOT_CULL_MASK: int = 0xFFFFF & ~SHADOW_CASTER_LAYER
 const STAR_SHADOW_M: float = 20000.0
 ## The four cascades' atlas, px a side: about 1 m a texel in the nearest cascade at this reach.
 const STAR_SHADOW_ATLAS_PX: int = 8192
+## The renderer's switch for screen-space contact shadows, read every frame; the star's own flag only counts while it is on.
+const CONTACT_SHADOWS_PROJECT_SETTING: String = "rendering/lights_and_shadows/contact_shadow/enabled"
 
 var _picker: LightPicker = LightPicker.new()
 var _emitters: Array[LightEmitter] = []
@@ -53,6 +55,8 @@ func _ready() -> void:
 	key_star.directional_shadow_max_distance = STAR_SHADOW_M
 	key_star.directional_shadow_blend_splits = true
 	RenderingServer.directional_shadow_atlas_set_size(STAR_SHADOW_ATLAS_PX, true)
+	_apply_contact_shadows()
+	Settings.changed.connect(_on_setting_changed)
 	for i: int in LightPicker.SLOT_COUNT:
 		var slot := OmniLight3D.new()
 		slot.name = "Slot%d" % (i + 1)
@@ -73,6 +77,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+	if Settings.changed.is_connected(_on_setting_changed):
+		Settings.changed.disconnect(_on_setting_changed)
 
 
 func _process(_delta: float) -> void:
@@ -127,6 +133,18 @@ func active_count() -> int:
 	for light: Light3D in _slots:
 		n += 1 if light.light_energy > 0.0 and light.is_visible_in_tree() else 0
 	return n
+
+
+func _on_setting_changed(key: StringName, _value: Variant) -> void:
+	if key == &"contact_shadows":
+		_apply_contact_shadows()
+
+
+# Screen-space contact shadows as the player set them: the renderer's switch and the star's flag together.
+func _apply_contact_shadows() -> void:
+	var on: bool = bool(Settings.get_value(&"contact_shadows"))
+	ProjectSettings.set_setting(CONTACT_SHADOWS_PROJECT_SETTING, on)
+	key_star.shadow_contact_shadows_allow = on
 
 
 static func _fill(slot: OmniLight3D, emitter: LightEmitter) -> void:

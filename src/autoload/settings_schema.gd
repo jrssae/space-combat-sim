@@ -227,6 +227,9 @@ const ENTRIES: Dictionary = {
 	&"anti_aliasing": {"type": TYPE_ENUM, "default": &"smaa", "choices": [&"off", &"fxaa", &"smaa", &"msaa_2x", &"msaa_4x", &"taa"],
 		"category": &"graphics", "label": "Anti-aliasing",
 		"doc": "Anti-aliasing of the 3D view (M4-T38): off, fxaa, smaa (edge detection, the default), msaa_2x or msaa_4x (geometry edges only), taa (temporal: the smoothest edges, but thin moving things soften and the bolts draw opaque so they carry their motion); live"},
+	&"contact_shadows": {"type": TYPE_BOOL, "default": false,
+		"category": &"graphics", "label": "Contact shadows",
+		"doc": "Screen-space contact shadows from the star (Godot 4.8): small shadows where craft and hull details meet the surface they stand on, past what the shadow map catches; only what is on screen casts one; live"},
 	# M4-T21
 	&"tier_radius_m": {"type": TYPE_FLOAT, "default": 10000.0, "min": 0.0, "max": 200000.0,
 		"category": &"game", "label": "Tier radius", "menu": false, "step": 2000,
