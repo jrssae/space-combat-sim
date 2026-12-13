@@ -12,23 +12,42 @@ extends RefCounted
 ## Values are stored as JSON: vectors as `[x, y, z]`, packed arrays as lists, integers past 2^53 as strings, floats at full
 ## precision, so a recording compares bit for bit. Bulky outputs are stored as a `digest` (SHA-256 of their text) beside the
 ## counts a reviewer can read.
+##
+## The recordings were taken on Linux. A test whose run goes through Jolt, GDScript gameplay or the engine's trig (the host's
+## libm) gives other last bits elsewhere, so off Linux it takes its Windows mode (M9-T05, `exact`): it compares what it can
+## live in one run (two equal runs, one thread against six, threaded against delayed) and never reads its Linux digest.
 
 const DIR: String = "res://tests/fixtures/parity/"
 const ENV: String = "SCS_RECORD_FIXTURES"
+## Set to 1 to run the Windows mode on Linux (M9-T05), so it is exercised where the recordings are read too.
+const WINDOWS_MODE_ENV: String = "SCS_PARITY_WINDOWS_MODE"
 const _MAX_EXACT_INT: int = 9007199254740992  # 2^53: integers past it lose bits as JSON numbers
 
 static var _cache: Dictionary = {}
 
 
 ## Whether this run records the references instead of reading them. Never on CI (`CI=true`): a recording there would
-## rewrite the references from whatever code runs, unreviewed.
+## rewrite the references from whatever code runs, unreviewed. Never in the Windows mode: the recordings are Linux's bits.
 static func recording() -> bool:
 	if OS.get_environment(ENV) != "1":
 		return false
 	if OS.get_environment("CI") == "true":
 		push_error("ParityFixture: %s=1 on CI; recording refuses there, the stored references are read" % ENV)
 		return false
+	if not exact():
+		push_error("ParityFixture: %s=1 in the Windows mode; recording refuses, the recordings are Linux's" % ENV)
+		return false
 	return true
+
+
+## Whether this platform reads the recordings bit for bit (M9-T05): Linux, unless the run forces the Windows mode.
+static func exact() -> bool:
+	return exact_on(OS.get_name(), OS.get_environment(WINDOWS_MODE_ENV) == "1")
+
+
+## `exact` for platform `os_name`, with the Windows mode forced or not: only Linux unforced is exact.
+static func exact_on(os_name: String, forced: bool) -> bool:
+	return os_name == "Linux" and not forced
 
 
 ## The recorded case `case` of `file`; when recording, `recorder` (which may await) is run and its value written first.

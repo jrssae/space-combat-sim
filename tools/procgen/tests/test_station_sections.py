@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import tempfile
 import unittest
-from pathlib import Path
 
 import numpy as np
 
 from tools.procgen.assets import babylon5_station as station
 from tools.procgen.core import collision as col
 from tools.procgen.core import manifest as manifest_io
-from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh, box
 from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
@@ -19,6 +16,7 @@ from tools.procgen.core.sections import SKIRT_INSET_M, SectionCorners, cut_corne
 from tools.procgen.parts import station as st
 from tools.procgen.parts import station_layouts as sl
 from tools.procgen.parts import station_props as sp
+from tools.procgen.tests.build_cache import shared_build
 
 SMALL = (1024, 1024, 64)
 
@@ -105,14 +103,8 @@ class StationSectionTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.dir = Path(cls._tmp.name)
-        station.build_at(BuildContext(cls.dir, seed=42), *SMALL)
+        cls.dir = shared_build("babylon5_station", station.build_at, args=SMALL).out_dir
         cls.manifest = manifest_io.read_manifest(cls.dir)
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
 
     def _glb(self, file: str) -> tuple[np.ndarray, np.ndarray]:
         """A glb's triangles as corners, and its corners' UVs."""

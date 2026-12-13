@@ -14,7 +14,7 @@ func _fighter(rng: RandomNumberGenerator) -> Damageable:
 	var collision: Array[Dictionary] = []
 	for i: int in 13:
 		var at := Vector3(rng.randf_range(-6.0, 6.0), rng.randf_range(-1.5, 1.5), rng.randf_range(-7.0, 7.0))
-		var turn := Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-3.0, 3.0), rng.randf_range(-0.4, 0.4)))
+		var turn := PortableBasis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-3.0, 3.0), rng.randf_range(-0.4, 0.4)))
 		var shape: Shape3D
 		if i % 3 == 0:
 			var capsule := CapsuleShape3D.new()
@@ -54,7 +54,9 @@ func test_the_rejects_change_no_answer() -> void:
 	assert_not_null(recorded, "the answers without the rejects were recorded")
 	if recorded == null:
 		return
+	PortableBasis.begin()  # M9-T05: the turned inputs with Linux's bits on every platform
 	var culled: Dictionary = _sweeps()
+	assert_eq(PortableBasis.finish("ram_sweep_cull"), 0, "the portable bases are the engine's (M9-T05)")
 	gut.p("%d hits among %d sweeps; volumes placed %d without the rejects (recorded), %d with them" % [int(culled["hits"]),
 			PAIRS * 4, int(recorded["placed"]), int(culled["placed"])])
 	assert_lt(float(culled["placed"]), float(recorded["placed"]) / 2.0, "the rejects spare most of the placing")
@@ -82,9 +84,9 @@ func _sweeps() -> Dictionary:
 		var origin := Vector3(rng.randf_range(-3000.0, 3000.0), rng.randf_range(-500.0, 500.0), rng.randf_range(-3000.0, 3000.0))
 		var move := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) \
 				* rng.randf_range(0.0, 15.0)
-		var a: Dictionary = _entry(small, origin + offset, Basis.from_euler(Vector3(rng.randf() * 3.0, rng.randf() * 6.0, rng.randf())),
+		var a: Dictionary = _entry(small, origin + offset, PortableBasis.from_euler(Vector3(rng.randf() * 3.0, rng.randf() * 6.0, rng.randf())),
 				move)
-		var b: Dictionary = _entry(big, origin, Basis.from_euler(Vector3(rng.randf(), rng.randf() * 6.0, rng.randf())),
+		var b: Dictionary = _entry(big, origin, PortableBasis.from_euler(Vector3(rng.randf(), rng.randf() * 6.0, rng.randf())),
 				Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)))
 		for order: Array in [[a, b], [b, a]]:
 			for deep: bool in [true, false]:

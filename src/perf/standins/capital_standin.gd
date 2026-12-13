@@ -1,12 +1,12 @@
 class_name CapitalStandin
 extends CapitalBody
 ## A capital ship stand-in for the battle benchmark (M4-T07, Q19, Q22): bench-only, built by code with no assets, replaced by
-## M12's capital ships. A box hull 300 m (cruiser), 600 m (destroyer) or 1 200 m (carrier) long with a `Targetable` of kind
+## M10's capital ships. A box hull 300 m (cruiser), 600 m (destroyer) or 1 200 m (carrier) long with a `Targetable` of kind
 ## capital and a `Damageable` (hull points only), cruising on a fixed heading, with its gun turrets and interceptors as
 ## `TurretStandin` children and its two beam lasers as `BeamStandin` children (M4-T12). It costs the tick what a big body costs Jolt, the scan and every broad phase; `StandinDirector`
 ## steps its engines and turrets.
 ##
-## M12-T19: the class `strike_carrier` is the first real hull: the raiders' strike carrier, drawn and collided from its generated
+## M10-T19: the class `strike_carrier` is the first real hull: the raiders' strike carrier, drawn and collided from its generated
 ## asset (`CompoundCollision`), with its numbers in a `ShipSpec`, no weapons, a `CarrierDock` for its fighters and a helm that
 ## turns it (`heading`). It rides this class until it moves onto `CapitalShip` (M10-T07); what every capital shares is
 ## `CapitalBody`.
@@ -31,7 +31,7 @@ const CLASSES: Dictionary = {
 			"can_open_jump_point": true, "jump_hold_range_m": 0.0},
 	&"carrier": {"length": 1200.0, "width": 220.0, "height": 140.0, "mass": 8.0e7, "hull": 1.2e5, "turrets": 12,
 			"can_open_jump_point": true, "jump_hold_range_m": 0.0},
-	# The raiders' strike carrier (M12-T19): its box is the generated hull's, its other numbers its `ShipSpec`'s.
+	# The raiders' strike carrier (M10-T19): its box is the generated hull's, its other numbers its `ShipSpec`'s.
 	&"strike_carrier": {"length": 112.0, "width": 85.5, "height": 84.3, "mass": 1.35e7, "hull": 1.0e4, "turrets": 0,
 			"can_open_jump_point": true, "jump_hold_range_m": 0.0, "spec": "res://assets/ships/raider_strike_carrier.tres"},
 }
@@ -46,7 +46,7 @@ const LOOK_MESH: StringName = &"mesh"
 
 var ship_class: StringName = &"cruiser"
 
-## Its docking cradles (M12-T19), null for a hull with none.
+## Its docking cradles (M10-T19), null for a hull with none.
 var dock: CarrierDock = null
 ## The way the helm turns the bow, World frame; zero: it holds no heading (the bench's capitals never turn).
 var heading: Vector3 = Vector3.ZERO
@@ -205,7 +205,7 @@ func _build(display_name: String) -> void:
 	_add_turrets(size, int(spec["turrets"]))
 
 
-# A real hull from its generated asset (M12-T19): its mesh, its compound collision, its hit volumes, its hull points and its
+# A real hull from its generated asset (M10-T19): its mesh, its compound collision, its hit volumes, its hull points and its
 # cradles; no weapons. False when the asset or its spec is missing (the class's plain box is built instead).
 func _build_hull(display_name: String, spec_path: String) -> bool:
 	var loaded: ShipSpec = load(spec_path) as ShipSpec if ResourceLoader.exists(spec_path) else null

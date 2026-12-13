@@ -29,9 +29,9 @@ const FACE_DV_MPS: float = 30.0
 ## Lined up with the mouth (M8-T18): out in front of the departure point, within this of the axis, heading in within this angle.
 const LINED_UP_RADIUS_M: float = 150.0
 const LINED_UP_DEG: float = 15.0
-## On the final run (Q135) the nose is within this of the axis, degrees, and the ship turns no faster than this, rad/s: the run-in
-## flies its nose on the burn, so a ship sliding back onto the axis holds its nose up to about 25 degrees off it.
-const FINAL_RUN_DEG: float = 30.0
+## On the final run (Q135) the jump axis is within this of the gate's axis, degrees (Q14, `GateFacing.JUMP_FACING_DEG`), and
+## the ship turns no faster than this, rad/s: the run-in holds the jump axis on the gate's and slides onto it with its RCS.
+const FINAL_RUN_DEG: float = GateFacing.JUMP_FACING_DEG
 const FINAL_RUN_TURN_RAD_S: float = 0.1
 ## The arrival's prediction steps the run-in this finely, s, and gives up past this (the run-in's own timeout).
 const PREDICT_STEP_S: float = 1.0 / 30.0
@@ -52,6 +52,14 @@ static func line_up(position: Vector3, velocity: Vector3, basis: Basis, target: 
 	return _fly(velocity, v_des, basis, capability, v_des)
 
 
+## Flies toward the velocity `v_des` (World, against the rest `velocity` is measured from), nose on the velocity error. With
+## `all_axes` every thruster pushes its share of the error while the nose turns (`PilotSteering.seek`), not the RCS alone.
+## A small error is flown with the nose on `course` (the velocity wanted when none is given).
+static func fly_at(velocity: Vector3, v_des: Vector3, basis: Basis, capability: ShipCapability,
+		all_axes: bool = false, course: Vector3 = Vector3.ZERO) -> FlightCommand:
+	return _fly(velocity, v_des, basis, capability, v_des if course.is_zero_approx() else course, all_axes)
+
+
 ## Whether a ship at `local` moving at `local_velocity` (both gate-local, against the gate's rest) is lined up with the mouth: out
 ## in front of the departure point, near the axis through it along `forward` (the way departures fly), heading in along it.
 static func lined_up(local: Vector3, local_velocity: Vector3, departure: Vector3, forward: Vector3) -> bool:
@@ -64,9 +72,9 @@ static func lined_up(local: Vector3, local_velocity: Vector3, departure: Vector3
 
 
 ## Whether the run-in has the ship on its straight final run into the mouth (Q135: the gate's shots film only that): near the axis
-## through `departure` along `forward`, heading in, its nose `nose` within `FINAL_RUN_DEG` of the axis and done turning
-## (`turn_rad_s`, its rate of turn). It may still slide onto the axis: the run-in flies its nose on the burn, not on the course. All
-## gate-local, the velocity against the gate's rest.
+## through `departure` along `forward`, heading in, its jump axis `nose` (`GateFacing.jump_axis`) within `FINAL_RUN_DEG` of the
+## axis and done turning (`turn_rad_s`, its rate of turn). It may still slide onto the axis on its RCS. All gate-local, the
+## velocity against the gate's rest.
 static func on_final_run(local: Vector3, local_velocity: Vector3, nose: Vector3, turn_rad_s: float, departure: Vector3,
 		forward: Vector3) -> bool:
 	var rel: Vector3 = local - departure
@@ -145,29 +153,33 @@ static func roll_up(up: Vector3, mouth_radius_m: float, ship_radius_m: float) ->
 
 
 ## The run-in's command: along the gate's `axis` (World, unit, the way departures fly) through `centre`, pulled onto the axis,
-## at a speed that reaches the plane no sooner than the vortex opens (`open_in_s`, INF while it is not opening). `up` as
-## `follow_axis`.
+## at a speed that reaches the plane no sooner than the vortex opens (`open_in_s`, INF while it is not opening) and leaves time
+## to turn the jump axis onto the gate's (`GateFacing.run_in_cap_mps`). `up` and `reverse` as `follow_axis`.
 static func run_in(position: Vector3, velocity: Vector3, basis: Basis, centre: Vector3, axis: Vector3, up: Vector3,
-		open_in_s: float, capability: ShipCapability) -> FlightCommand:
+		open_in_s: float, capability: ShipCapability, reverse: bool = false) -> FlightCommand:
 	var to_plane: float = -(position - centre).dot(axis)
 	var speed: float = RUN_IN_MPS
 	if open_in_s == INF:
 		speed = minf(speed, maxf(to_plane - WAIT_SHORT_M, 0.0) * 0.25)
 	elif open_in_s > 0.0 and to_plane > 0.0:
 		speed = minf(speed, to_plane / open_in_s)
-	return follow_axis(position, velocity, basis, centre, axis, up, speed, capability)
+	var jump_axis: Vector3 = -basis.z.normalized() * (-1.0 if reverse else 1.0)
+	speed = minf(speed, GateFacing.run_in_cap_mps(to_plane, jump_axis.angle_to(axis), capability))
+	return follow_axis(position, velocity, basis, centre, axis, up, speed, capability, reverse)
 
 
-## Along `axis` (World, unit) through `centre` at `speed`, pulled onto the axis, nose on the axis: the run-in, and a departing
-## ship flying down a jump vortex's funnel to its base (M6-T22). Rolled to `up` only when one is given (`roll_up`); with zero the
-## ship keeps the roll it has. `velocity` is against the frame's rest.
+## Along `axis` (World, unit) through `centre` at `speed`, pulled onto the axis: the run-in, and a departing ship flying down a
+## jump vortex's funnel to its base (M6-T22). The jump axis stays on `axis` (Q14: the nose, the tail for a `reverse` hull)
+## whatever the burn: the mains or retros push along it and the RCS slides the ship onto the axis. Rolled to `up` only when one
+## is given (`roll_up`); with zero the ship keeps the roll it has. `velocity` is against the frame's rest.
 static func follow_axis(position: Vector3, velocity: Vector3, basis: Basis, centre: Vector3, axis: Vector3, up: Vector3,
-		speed: float, capability: ShipCapability) -> FlightCommand:
+		speed: float, capability: ShipCapability, reverse: bool = false) -> FlightCommand:
 	var rel: Vector3 = position - centre
 	var lateral: Vector3 = rel - axis * rel.dot(axis)
-	var correction: Vector3 = (-lateral * K_LATERAL).limit_length(MAX_LATERAL_MPS)
-	var v_des: Vector3 = axis * speed + correction
-	var cmd: FlightCommand = _fly(velocity, v_des, basis, capability, axis)
+	var v_des: Vector3 = axis * speed + GateFacing.lateral_pull(lateral, capability)
+	var cmd := FlightCommand.new()
+	cmd.rot = PilotSteering.face(basis, GateFacing.nose_for(axis, reverse), capability.rate_max_rad)
+	PilotSteering.apply_seek(cmd, PilotSteering.seek(velocity, v_des, basis, capability, PilotSteering.HORIZON_S, true))
 	if not up.is_zero_approx():
 		cmd.rot.z = PilotSteering.align_roll(basis, up, capability.rate_max_rad)
 	return cmd
@@ -187,13 +199,14 @@ static func line_up_target(local: Vector3, departure: Vector3) -> Vector3:
 	return Vector3(side.x, side.y, local.z)
 
 
-static func _fly(velocity: Vector3, v_des: Vector3, basis: Basis, capability: ShipCapability, course: Vector3) -> FlightCommand:
+static func _fly(velocity: Vector3, v_des: Vector3, basis: Basis, capability: ShipCapability, course: Vector3,
+		all_axes: bool = false) -> FlightCommand:
 	var cmd := FlightCommand.new()
 	var dv: Vector3 = v_des - velocity
 	var nose: Vector3 = dv if dv.length() > FACE_DV_MPS else course
 	if nose.length() > 1e-6:
 		cmd.rot = PilotSteering.face(basis, nose, capability.rate_max_rad)
-	PilotSteering.apply_seek(cmd, PilotSteering.seek(velocity, v_des, basis, capability))
+	PilotSteering.apply_seek(cmd, PilotSteering.seek(velocity, v_des, basis, capability, PilotSteering.HORIZON_S, all_axes))
 	return cmd
 
 

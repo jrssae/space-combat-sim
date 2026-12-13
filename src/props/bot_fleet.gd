@@ -167,9 +167,9 @@ func _refresh_frames() -> void:
 
 
 func _gate() -> Jumpgate:
-	if station == null or station.main == null or station.main.gates == null:
+	if station == null or station.services == null or station.services.gates == null:
 		return null
-	var gate: Jumpgate = station.main.gates.gate()
+	var gate: Jumpgate = station.services.gates.gate()
 	return gate if gate != null and is_instance_valid(gate) and gate.is_inside_tree() else null
 
 
@@ -201,8 +201,8 @@ func _hook_combat() -> void:
 	if _hooked or station == null:
 		return
 	_hooked = true
-	if station.main != null:
-		var resolver := station.main.get_node_or_null(^"Combat/HitResolver") as HitResolver
+	if station.services != null:
+		var resolver := station.services.hits
 		if resolver != null:
 			resolver.hit_resolved.connect(_on_hit)
 	if station.grid != null:
@@ -341,7 +341,7 @@ func _battle(n: int, hp: float) -> ConsoleResult:
 func _goto(n: int, metres: float) -> ConsoleResult:
 	if n < 1 or n > bots.size():
 		return ConsoleResult.failure("bots goto <1 to %d> [metres]" % bots.size())
-	if station == null or station.main == null or not station.main.player_alive:
+	if station == null or station.services == null or not station.services.player_alive:
 		return ConsoleResult.failure("bots goto: no player to move")
 	var world: WorldFrame = WorldFrame.of(station)
 	if world != null:
@@ -354,19 +354,19 @@ func _goto(n: int, metres: float) -> ConsoleResult:
 	var at: Vector3 = look + (out * 0.8 + beside * 0.6).normalized() * metres
 	var forward: Vector3 = (look - at).normalized()
 	var up: Vector3 = Vector3.UP if absf(forward.dot(Vector3.UP)) < 0.98 else Vector3.BACK
-	station.main.ship.reset_to(Transform3D(Basis.looking_at(forward, up), at))
-	station.main.ship.linear_velocity = world.rest_velocity() if world != null else Vector3.ZERO
-	station.main.ship.angular_velocity = Vector3.ZERO
+	station.services.ship.reset_to(Transform3D(Basis.looking_at(forward, up), at))
+	station.services.ship.linear_velocity = world.rest_velocity() if world != null else Vector3.ZERO
+	station.services.ship.angular_velocity = Vector3.ZERO
 	return ConsoleResult.line("%.0f m from %s (%s)" % [metres, bot.name, bot.motion.phase_name()])
 
 
 # A cinematic camera that keeps bot `which` in view from `metres` behind and above it, until `bots follow off`.
 func _follow(which: String, metres: float) -> ConsoleResult:
-	if station == null or station.main == null or station.main.camera_rig == null:
+	if station == null or station.services == null or station.services.camera_rig == null:
 		return ConsoleResult.failure("bots follow: no camera")
 	if which == "off":
 		_followed = null
-		station.main.camera_rig.stop_shot()
+		station.services.camera_rig.stop_shot()
 		return ConsoleResult.line("follow camera off")
 	var n: int = int(which) if which.is_valid_int() else _bot_of_area(which) + 1
 	if n < 1 or n > bots.size():
@@ -379,8 +379,8 @@ func _follow(which: String, metres: float) -> ConsoleResult:
 	var made: Dictionary = CinematicShot.from_dict(&"bot_follow", {"keys": [key.merged({"t": 0.0}), key.merged({"t": 36000.0})]})
 	if not bool(made["ok"]):
 		return ConsoleResult.failure("bots follow: %s" % made["error"])
-	station.main.camera_rig.play_shot(made["shot"], _follow_actor, _follow_to_local)
-	station.main.letterbox.shown = false
+	station.services.camera_rig.play_shot(made["shot"], _follow_actor, _follow_to_local)
+	station.services.letterbox.shown = false
 	return ConsoleResult.line("following %s from %.0f m (%s)" % [_followed.name, metres, _followed.motion.phase_name()])
 
 
@@ -421,5 +421,5 @@ func _follow_actor(actor: String) -> Variant:
 
 
 func _follow_to_local(offset: PackedFloat64Array) -> Vector3:
-	var world: WorldFrame = station.main.world
+	var world: WorldFrame = station.services.world
 	return world.universe_to_local(UniversePos.new(offset[0], offset[1], offset[2], world.origin.system_id))

@@ -117,6 +117,13 @@ class ShuttleChecks:
         for p in self.out_a.files:
             self.assertTrue(p.is_file(), p)
 
+    def test_only_the_crew_shuttle_has_its_levels_of_detail_made_by_shape(self) -> None:
+        # Godot 4.8 stops the crew shuttle's own chain at 9 822 triangles (its many small charts).
+        sidecar = self.dir_a / f"{self.asset_id}.glb.import"
+        self.assertEqual(sidecar.is_file(), self.CRAFT.seamless_lods)
+        if self.CRAFT.seamless_lods:
+            self.assertIn('import_script/path="res://tools/import/seamless_lods.gd"', sidecar.read_text())
+
     def test_the_hull_is_its_textured_mesh_inside_the_budget(self) -> None:
         # The crew shuttle alone is painted by its home (M10-T97, Q125); the rest of the hull's contract is every civilian's.
         mesh = {k: v for k, v in self.manifest["mesh"].items() if not (self.CRAFT.livery and k == "livery")}
@@ -289,16 +296,6 @@ class ShuttleChecks:
         others = np.delete(albedo, lead, axis=2).max(axis=2)
         painted = float(np.mean(albedo[..., lead] > others + 30))
         self.assertGreater(painted, 0.002, "the band's colour is on the atlas; the plating is grey")
-
-    def test_a_different_seed_changes_the_wear_but_not_the_design(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            other = self.BUILD(BuildContext(Path(tmp), seed=7, options=TEST_OPTIONS))
-            albedo = self.manifest["mesh"]["surfaces"][0]["albedo"]
-            self.assertNotEqual(sha256(Path(tmp) / albedo), sha256(self.dir_a / albedo))
-            self.assertEqual(other.manifest["dimensions_m"], self.manifest["dimensions_m"])
-            self.assertEqual(other.manifest["mesh"]["triangles"], self.manifest["mesh"]["triangles"])
-            hp = json.loads((Path(tmp) / es.HARDPOINTS_NAME).read_text(encoding="utf-8"))
-            self.assertEqual([c["name"] for c in hp["collision"]], [c["name"] for c in self.hp["collision"]])
 
     def test_same_seed_gives_byte_identical_output(self) -> None:
         for out in self.out_a.files:

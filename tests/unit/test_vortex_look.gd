@@ -20,7 +20,7 @@ func test_the_file_is_there_with_every_section() -> void:
 		assert_gt(VortexLook.number("gate", key, -1.0), 0.0, "gate.%s" % key)
 	for key: String in POINT_KEYS:
 		assert_gt(VortexLook.number("point", key, -1.0), 0.0, "point.%s" % key)
-	assert_true(VortexLook.data().has("hyperspace_side"), "the amber side is recorded for M11, not built")
+	assert_true(VortexLook.data().has("hyperspace_side"), "the amber side is recorded for hyperspace (M28), not built")
 
 
 func test_both_directions_have_their_colours() -> void:

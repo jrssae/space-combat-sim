@@ -91,7 +91,7 @@ pub fn turret_chance(range_m: f64, target_radius_m: f64) -> f64 {
         return 0.0;
     }
     let flight_s = range_m / GUN_MUZZLE_SPEED_MPS;
-    let gate = range_m * GUN_GATE_RAD.tan() * GATE_SPREAD;
+    let gate = range_m * libm::tan(GUN_GATE_RAD) * GATE_SPREAD;
     let dodge = 0.5 * GUN_DODGE_ACCEL_MPS2 * flight_s * flight_s;
     disc_chance(
         target_radius_m * GUN_SIZE_FACTOR,
@@ -148,15 +148,13 @@ pub fn gate_excess_m(
     if lead_len <= 1e-3 {
         return 0.0;
     }
-    let off = (f64::from(dot(forward, lead)) / lead_len)
-        .clamp(-1.0, 1.0)
-        .acos();
-    let allowed = cone_rad.max(0.0).min((miss_m.max(0.0) / range).atan());
+    let off = libm::acos((f64::from(dot(forward, lead)) / lead_len).clamp(-1.0, 1.0));
+    let allowed = cone_rad.max(0.0).min(libm::atan(miss_m.max(0.0) / range));
     if off <= allowed {
         return 0.0;
     }
     // Off by more than a right angle, a shot never comes near.
-    let excess = (off.min(std::f64::consts::FRAC_PI_2) - allowed).tan() * range;
+    let excess = libm::tan(off.min(std::f64::consts::FRAC_PI_2) - allowed) * range;
     excess.min(1.0e6)
 }
 
@@ -191,7 +189,7 @@ fn offset_disc_chance(r: f64, sigma2: f64, offset: f64) -> f64 {
     if spread <= 0.0 {
         return 0.0;
     }
-    disc_chance(r, sigma2) * (-(offset * offset) / spread).exp()
+    disc_chance(r, sigma2) * libm::exp(-(offset * offset) / spread)
 }
 
 // A circular Gaussian miss of variance `sigma2` per axis against a disc of radius `r`, the disc itself taken as a Gaussian

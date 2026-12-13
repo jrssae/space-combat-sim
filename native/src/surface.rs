@@ -94,7 +94,7 @@ fn origin_to_segment(a: [f64; 2], b: [f64; 2]) -> f64 {
     } else {
         0.0
     };
-    (a[0] + ab[0] * t).hypot(a[1] + ab[1] * t)
+    libm::hypot(a[0] + ab[0] * t, a[1] + ab[1] * t)
 }
 
 // The ring volume `v` sweeps about the body's +z (`SurfaceVolume::swept`). A box: from its corners and edges seen along
@@ -104,7 +104,7 @@ fn swept_ring(v: &SurfaceVolume) -> [f64; 4] {
         let (h, r) = (v.half[0], v.half[1]);
         let (a, b) = (to_body(v, [0.0, -h, 0.0]), to_body(v, [0.0, h, 0.0]));
         let near = origin_to_segment([a[0], a[1]], [b[0], b[1]]);
-        let far = a[0].hypot(a[1]).max(b[0].hypot(b[1]));
+        let far = libm::hypot(a[0], a[1]).max(libm::hypot(b[0], b[1]));
         return [(near - r).max(0.0), far + r, a[2].min(b[2]) - r, a[2].max(b[2]) + r];
     }
     let mut corners = [[0.0_f64; 3]; 8];
@@ -115,7 +115,7 @@ fn swept_ring(v: &SurfaceVolume) -> [f64; 4] {
     let (mut far, mut near) = (0.0_f64, f64::INFINITY);
     let (mut z_lo, mut z_hi) = (f64::INFINITY, f64::NEG_INFINITY);
     for c in &corners {
-        far = far.max(c[0].hypot(c[1]));
+        far = far.max(libm::hypot(c[0], c[1]));
         z_lo = z_lo.min(c[2]);
         z_hi = z_hi.max(c[2]);
     }
@@ -143,7 +143,7 @@ fn swept_ring_of_hull(points: &[V], planes: &[[f64; 4]]) -> [f64; 4] {
     let (mut far, mut near) = (0.0_f64, f64::INFINITY);
     let (mut z_lo, mut z_hi) = (f64::INFINITY, f64::NEG_INFINITY);
     for (i, a) in points.iter().enumerate() {
-        far = far.max(a[0].hypot(a[1]));
+        far = far.max(libm::hypot(a[0], a[1]));
         z_lo = z_lo.min(a[2]);
         z_hi = z_hi.max(a[2]);
         // Every chord lies in the hull, and seen along the axis the chords cover its outline.
@@ -175,7 +175,7 @@ pub fn near_swept(
     };
     let (basis, origin) = (&rows.bases[j], rows.positions[j]);
     let q = into_body(basis, origin, p);
-    let r = q[0].hypot(q[1]);
+    let r = libm::hypot(q[0], q[1]);
     let radial = if r > 1e-6 { [q[0] / r, q[1] / r] } else { [1.0, 0.0] };
     let out = way_out(&s.volumes, r, q[2], 0.5 * gap.max(0.0)).map(|w| match w {
         Way::Out => [radial[0], radial[1], 0.0],
@@ -192,7 +192,7 @@ pub fn near_swept(
     for v in &s.volumes {
         let [r_lo, r_hi, z_lo, z_hi] = v.swept;
         let (rc, zc) = (r.clamp(r_lo, r_hi), q[2].clamp(z_lo, z_hi));
-        let d = (r - rc).hypot(q[2] - zc);
+        let d = libm::hypot(r - rc, q[2] - zc);
         if d > within || d == 0.0 {
             continue;
         }
@@ -217,7 +217,7 @@ enum Way {
 // How far the point `r` off the axis, `z` along it, is from the ring `swept` (0 inside it).
 fn ring_distance(swept: [f64; 4], r: f64, z: f64) -> f64 {
     let [r_lo, r_hi, z_lo, z_hi] = swept;
-    (r - r.clamp(r_lo, r_hi)).hypot(z - z.clamp(z_lo, z_hi))
+    libm::hypot(r - r.clamp(r_lo, r_hi), z - z.clamp(z_lo, z_hi))
 }
 
 // The shortest way out of the volumes' rings, each grown by `grow` to close the gaps no ship fits, from the point `r` off
@@ -786,7 +786,7 @@ fn ring_entry(swept: [f64; 4], a: V, d: V, grow: f64) -> Option<(f64, V)> {
         return None;
     }
     let q = add3(a, scale3(d, t0));
-    let r = q[0].hypot(q[1]).max(1e-9);
+    let r = libm::hypot(q[0], q[1]).max(1e-9);
     let n = match face {
         1 => [0.0, 0.0, -d[2].signum()],
         2 => [q[0] / r, q[1] / r, 0.0],

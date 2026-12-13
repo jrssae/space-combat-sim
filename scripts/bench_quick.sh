@@ -11,6 +11,7 @@
 # Writes reports/perf/<label>/quick.md and each run's summary under runs/.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${ROOT}/scripts/lib_platform.sh"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 cd "${ROOT}"
 
@@ -69,7 +70,7 @@ START=$(date +%s)
 {
     echo "# Quick check ${LABEL}: ${LAYOUTS[*]}, seed ${SEED}, ${WARMUP} s + ${SECONDS_MEASURED} s per count, floor ${MIN_FPS} FPS${EXTRA:+, options: ${EXTRA}}"
     echo
-    echo "Commit ${COMMIT}, $(date -Iseconds), load $(cut -d' ' -f1-3 /proc/loadavg). One short run per count: indicative, not the verdict."
+    echo "Commit ${COMMIT}, $(date -Iseconds), load $(scs_load_average). One short run per count: indicative, not the verdict."
     echo "FPS is simulation ticks per wall-clock second (60 while it keeps real time). The budget is the milestone's: tick median"
     echo "8 ms, p99 12 ms, no rebase tick over 16.7 ms, real time kept."
 } | tee "${REPORT}"

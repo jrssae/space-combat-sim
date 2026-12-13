@@ -7,21 +7,19 @@ it, in that piece's frame."""
 from __future__ import annotations
 
 import math
-import tempfile
 import unittest
-from pathlib import Path
 
 import numpy as np
 
 from tools.procgen.assets import babylon5_station as station
 from tools.procgen.core import collision as col
 from tools.procgen.core import manifest as manifest_io
-from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Mesh
 from tools.procgen.parts import station as st
 from tools.procgen.parts import station_detail as sd
 from tools.procgen.parts import station_props as sp
 from tools.procgen.parts import station_layouts as sl
+from tools.procgen.tests.build_cache import shared_build
 
 SMALL = (1024, 1024, 64)
 # D75 as approved (docs/milestones/m7-babylon-5-station.md), station frame: name, kind, body, position, up.
@@ -95,18 +93,12 @@ class HardpointTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.dir = Path(cls._tmp.name)
-        station.build_at(BuildContext(cls.dir, seed=42), *SMALL)
+        cls.dir = shared_build("babylon5_station", station.build_at, args=SMALL).out_dir
         cls.manifest = manifest_io.read_manifest(cls.dir)
         cls.hp = cls.manifest["hardpoints"]
         cls.shift = {"drum": station.DRUM_CENTRE, "frame": station.ORIGIN}
         cls.tris = {"drum": _triangles(station.drum_parts()) + station.DRUM_CENTRE,
                     "frame": _triangles(station.frame_parts()) + station.ORIGIN}
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
 
     def at(self, entry: dict, key: str = "position") -> np.ndarray:
         """A hardpoint's point in the station frame."""

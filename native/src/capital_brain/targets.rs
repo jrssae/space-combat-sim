@@ -64,7 +64,7 @@ pub fn choose<F: Fn(i64) -> i64>(
         let hp_left = rows.hull_fraction[j].max(0.0) * hull_max.max(1.0);
         let travel_s = (range_m - main_range).max(0.0) / t.approach_mps.max(1.0);
         let ttk = (hp_left / own_dps + travel_s).max(1.0);
-        let mut score = (threat + 1.0).powf(spec.doctrine.threat_w) * value.max(0.01).powf(spec.doctrine.value_w) / ttk;
+        let mut score = libm::pow(threat + 1.0, spec.doctrine.threat_w) * libm::pow(value.max(0.01), spec.doctrine.value_w) / ttk;
         if rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) != 0 {
             score *= DISABLED_SHARE;
         }

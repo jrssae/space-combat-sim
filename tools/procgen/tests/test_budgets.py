@@ -1,4 +1,4 @@
-"""Class budgets (M10 Q38; ``core/budgets.py``): the approved table in docs/assets-capital.md and the generators' copy of it
+"""Class budgets (M10 Q38; ``core/budgets.py``): the approved table in docs/assets-capital/shared.md and the generators' copy of it
 agree, both texture sets' memory is the arithmetic of their maps, and a hull over either set is named."""
 
 from __future__ import annotations

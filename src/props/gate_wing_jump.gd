@@ -26,7 +26,7 @@ const KEEP_OPEN_S: float = 1.0
 ## Where a follower waits while away: behind the gate, beside the player's own wait, this far apart.
 const PARK_SPACING_M: float = 300.0
 
-var main: Main = null
+var services: GameServices = null
 var gate: Jumpgate = null
 var wing: Wing = null
 ## The wingmen going through with the player, those sent into the funnel and those carried away (hidden, waiting).
@@ -49,21 +49,21 @@ static func follows(order: AiContext.Order) -> bool:
 
 
 ## The jump starts: the player's wing either follows or breaks off.
-func begin(p_main: Main, p_gate: Jumpgate) -> void:
+func begin(p_services: GameServices, p_gate: Jumpgate) -> void:
 	finish()
-	main = p_main
+	services = p_services
 	gate = p_gate
-	wing = main.wings.player_wing() if main.wings != null else null
-	if wing == null or wing.leader != main.combatant:
+	wing = services.wings.player_wing() if services.wings != null else null
+	if wing == null or wing.leader != services.combatant:
 		wing = null
 		return
 	if not follows(wing.order):
 		detached = true
 		wing.leader_away = true
-		main.wings.refresh(wing)
+		services.wings.refresh(wing)
 		return
 	wing.jumping = true  # in formation through the gate: no breaking off to fight (M8-T13)
-	main.wings.refresh(wing)
+	services.wings.refresh(wing)
 	for member: Combatant in wing.members():
 		if _usable(member) and wing.dock_status(member).is_empty():
 			followers.append(member)
@@ -172,7 +172,7 @@ func last() -> Combatant:
 ## The cut to black before the arrival (the hold ran out): a follower already in the funnel goes now, nobody sees it; one still
 ## outside stays behind.
 func take_rest() -> void:
-	var transits: VortexTransits = VortexTransits.of(main.world) if main != null else null
+	var transits: VortexTransits = VortexTransits.of(services.world) if services != null else null
 	for member: Combatant in pending():
 		var inside: bool = transits != null and transits.is_passing(member.ship)
 		if is_instance_valid(gate):
@@ -196,7 +196,7 @@ func _watch_hold() -> void:
 			_close_behind()
 		return
 	called_off += 1
-	var transits: VortexTransits = VortexTransits.of(main.world)
+	var transits: VortexTransits = VortexTransits.of(services.world)
 	var frame: Transform3D = gate.vortex.true_frame()
 	for member: Combatant in sent.duplicate():
 		if away.has(member):
@@ -225,7 +225,7 @@ func _committed(member: Combatant, frame: Transform3D) -> bool:
 	var local: Vector3 = frame.affine_inverse() * member.ship.global_position
 	if local.z >= -IN_THE_MOUTH_M:
 		return true
-	var closing: float = (member.ship.linear_velocity - main.world.rest_velocity()).dot(frame.basis.z.normalized())
+	var closing: float = (member.ship.linear_velocity - services.world.rest_velocity()).dot(frame.basis.z.normalized())
 	if closing <= 0.0 or member.ship.spec == null:
 		return false
 	var brake: float = maxf(ShipCapability.from_spec(member.ship.spec, member.ship.get_layout()).a_retro, 1.0)
@@ -248,7 +248,7 @@ func bring_out() -> void:
 			continue
 		var side: float = -1.0 if k % 2 == 0 else 1.0
 		var offset := Vector3(side * ARRIVAL_SPREAD_M * float(floori(k / 2.0) + 1), 0.0, 0.0)
-		_restore(member, gate.arrival_transform(offset), gate.arrival_velocity() + main.world.rest_velocity())
+		_restore(member, gate.arrival_transform(offset), gate.arrival_velocity() + services.world.rest_velocity())
 		gate.bring_through(member.ship, true, GateJump.BURST_OUT_S)
 		carried += 1
 		k += 1
@@ -265,13 +265,13 @@ func finish() -> void:
 			gate.cancel_departure(member.ship)
 	for member: Combatant in away:  # never brought out (the jump ended early): back at the gate's way out, in sight
 		if is_instance_valid(member) and is_instance_valid(member.ship) and is_instance_valid(gate):
-			_restore(member, gate.arrival_transform(), gate.arrival_velocity() + main.world.rest_velocity())
+			_restore(member, gate.arrival_transform(), gate.arrival_velocity() + services.world.rest_velocity())
 	if detached and wing != null:
 		wing.leader_away = false
-		main.wings.refresh(wing)
+		services.wings.refresh(wing)
 	if wing != null and wing.jumping:
 		wing.jumping = false
-		main.wings.refresh(wing)
+		services.wings.refresh(wing)
 	followers.clear()
 	sent.clear()
 	_sent_all = false
@@ -301,7 +301,7 @@ func _take_away(member: Combatant) -> void:
 	ship.set_combat_command(CombatCommand.new())
 	var park := Vector3(PARK_SPACING_M * float(away.size() + 1), 0.0, JumpgateHost.PARK_BEHIND_M)
 	ship.reset_to(Transform3D(ship.global_basis, gate.global_transform * park))
-	ship.linear_velocity = main.world.rest_velocity()
+	ship.linear_velocity = services.world.rest_velocity()
 	ship.visible = false
 	wing.set_away(member, true)
 	away.append(member)

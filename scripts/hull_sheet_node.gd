@@ -1,5 +1,5 @@
 extends Node
-## Photographs a capital hull for its look sheet and its surface option sheet (M12-T19): the game's main scene, the player alone
+## Photographs a capital hull for its look sheet and its surface option sheet (M10-T19): the game's main scene, the player alone
 ## and hidden, the `sheet` command parking the hull ahead of the chase camera for each shot, held a few frames and saved. The
 ## sheets are put together from the shots afterwards (`scripts/hull_sheet.sh`).
 ##

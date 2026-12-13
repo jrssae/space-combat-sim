@@ -40,6 +40,8 @@ const HUD_LINE_COLOR: Color = Color(0.55, 1.0, 0.6)
 static var _table: FactionTable = null
 ## True while a scenario's overrides sit on the table.
 static var _overridden: bool = false
+## The instance id of the scene that applied them, 0 for none: only that scene's exit takes them off.
+static var _override_owner: int = 0
 
 
 ## How a ship of faction `a` regards a ship of faction `b`. Symmetric.
@@ -77,6 +79,7 @@ static func use_table(new_table: FactionTable) -> void:
 static func reset() -> void:
 	_table = null
 	_overridden = false
+	_override_owner = 0
 
 
 ## Loads and validates the file at `path`. On success it becomes the active table and "" comes back; on failure the
@@ -91,13 +94,22 @@ static func load_table(path: String = TABLE_PATH) -> String:
 
 ## Applies a scenario's relation overrides (`FactionTable.overrides_from`) on top of the file for as long as the scenario
 ## runs. The next call starts from the file again, so one scenario's overrides never reach the next; an empty list on a
-## table nothing was overridden on changes nothing (a session's console `relation` edits stay).
-static func apply_overrides(pairs: Array[Dictionary]) -> void:
+## table nothing was overridden on changes nothing (a session's console `relation` edits stay). `owner_id` names the scene
+## that runs the scenario, for `end_overrides`.
+static func apply_overrides(pairs: Array[Dictionary], owner_id: int = 0) -> void:
 	if _overridden:
 		load_table(TABLE_PATH)
 	_overridden = not pairs.is_empty()
+	_override_owner = owner_id if _overridden else 0
 	for pair: Dictionary in pairs:
 		table().set_relation(pair["a"], pair["b"], pair["relation"])
+
+
+## The scenario `owner_id` ran has ended: its overrides come off, back to the file. Overrides a later scenario applied
+## stay, so a scene freed after the next one started never takes that one's away.
+static func end_overrides(owner_id: int) -> void:
+	if _overridden and owner_id != 0 and owner_id == _override_owner:
+		apply_overrides([] as Array[Dictionary])
 
 
 ## The HUD colour for a contact: its relation's, but a civilian hull's own unless it is hostile.

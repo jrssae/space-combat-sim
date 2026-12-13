@@ -257,7 +257,7 @@ impl ScsSimCore {
                 .map(|c| BrainMount {
                     at: v3(c, 0),
                     axis: crate::v3::normalized(v3(c, 3)),
-                    cos_half: c[6].to_radians().cos() as f32,
+                    cos_half: libm::cos(c[6].to_radians()) as f32,
                     dps: c[7],
                     range_m: c[8],
                     kind: c[9] as u8,

@@ -156,7 +156,7 @@ func _refresh_alarms() -> void:
 
 # Hostile ships with the bay, a pod or a freighter being worked (where its blocks sit) within their weapons' reach.
 func _watch_raiders() -> void:
-	if station == null or not is_instance_valid(station) or station.main == null or station.main.ships == null:
+	if station == null or not is_instance_valid(station) or station.services == null or station.services.ships == null:
 		return
 	var side: StringName = station.grid.faction if station.grid != null else Factions.EARTH_ALLIANCE
 	var guarded := PackedVector3Array()
@@ -166,7 +166,7 @@ func _watch_raiders() -> void:
 		guarded.append(craft.motion.position)
 		if craft.motion.pod != null:
 			guarded.append(craft.motion.pod.trip.pose_at(0.0).origin)
-	for c: Combatant in station.main.ships.alive():
+	for c: Combatant in station.services.ships.alive():
 		if not is_instance_valid(c.ship) or not c.ship.is_inside_tree() or not Factions.is_hostile(c.faction, side):
 			continue
 		if CargoRaidWatch.threatens(origin.to_local(c.ship.global_position), CargoRaidWatch.reach_of_ship(c), guarded):

@@ -1,0 +1,250 @@
+//! Everything a behaviour reads in one think: the own perception, the derived context and the rows' view.
+use std::sync::Arc;
+
+use godot::builtin::{Basis, Vector3};
+
+use crate::brain_maths::Pose;
+use crate::capital_brain::{CapitalSpec, RunTuning};
+use crate::civilian;
+use crate::kernels::pilot;
+use crate::rows::Rows;
+use crate::surface;
+use crate::v3::{add, col_b, col_c, dist_sq, length, maxf, neg, normalized, sub};
+
+use super::capital_run::KIND_CAPITAL;
+use super::{Context, Field, SubPoint};
+
+// This tick's perception of the own ship, as `Perception` carries it.
+#[derive(Clone, Copy)]
+pub(super) struct Percept {
+    pub(super) now_s: f64,
+    pub(super) position: Vector3,
+    pub(super) basis: Basis,
+    pub(super) velocity: Vector3,
+    pub(super) angular: Vector3,
+    pub(super) forward: Vector3,
+    pub(super) hull_fraction: f64,
+    pub(super) muzzle_offset: Vector3,
+    pub(super) incoming_fire: i64,
+    pub(super) last_hit_s: f64,
+    pub(super) last_bolt_hit_s: f64,
+    pub(super) last_attacker_id: i64,
+    pub(super) friendly_fire: bool,
+    pub(super) origin: [f64; 3],
+}
+
+impl Percept {
+    pub(super) fn pose(&self) -> Pose {
+        Pose {
+            now_s: self.now_s,
+            position: self.position,
+            basis: self.basis,
+            velocity: self.velocity,
+            angular: self.angular,
+            origin: self.origin,
+        }
+    }
+
+    pub(super) fn local_of(&self, point: [f64; 3]) -> Vector3 {
+        self.pose().local_of(point)
+    }
+}
+
+// This tick's derived context (`AiContext.refresh`): the leader, the objective and the guard post as rows.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Derived {
+    pub(super) leader: i32,
+    pub(super) objective: i32,
+    pub(super) objective_range_m: f64,
+    pub(super) guarding: bool,
+    pub(super) guard_point: Vector3,
+    pub(super) guard_velocity: Vector3,
+    pub(super) guarded: i32,
+}
+
+/// Everything a behaviour reads this tick: the rows, the picked lists, the split and the own perception.
+pub(super) struct Tick<'a> {
+    pub(super) rows: &'a Rows,
+    // The own row and the field's marks of fleeing civilians.
+    pub(super) own_row: usize,
+    fleeing: &'a [bool],
+    pub(super) alarmed: &'a [bool],
+    // The big hulls' rows, for a civilian's shelter at a station of its people or a neutral port.
+    hulls: &'a [u32],
+    pub(super) points: &'a [SubPoint],
+    capitals: &'a [(i64, Arc<CapitalSpec>)],
+    pub(super) runs: RunTuning,
+    raiders_ix: Option<u32>,
+    pub(super) relations: &'a [u8],
+    pub(super) contacts: &'a [i32],
+    pub(super) broadcasts: &'a [i32],
+    pub(super) lists: &'a pilot::Lists,
+    pub(super) p: Percept,
+    pub(super) d: Derived,
+    // The context's wing fields the behaviours read, copied so a behaviour needs no borrow of the brain.
+    ctx_guard_radius_sq: f64,
+    pub(super) ctx_slot_offset: Vector3,
+    pub(super) ctx_link: Option<[f64; 3]>,
+    pub(super) ctx_link_velocity: Vector3,
+    pub(super) ctx_leash_m: f64,
+    pub(super) ctx_catch_up: (f64, f64),
+    pub(super) ctx_form_fire: (f64, f64, f64),
+    pub(super) ctx_capital_abort: bool,
+}
+
+impl Tick<'_> {
+    // The capital whose body is `body`, as its brain knows it.
+    pub(super) fn capital_spec(&self, body: i64) -> Option<&CapitalSpec> {
+        self.capitals
+            .binary_search_by_key(&body, |e| e.0)
+            .ok()
+            .map(|k| self.capitals[k].1.as_ref())
+    }
+
+    // Whether row `j` is a warship a raider leaves alone (D12.10): a capital ship with a brain (the bench's stand-ins until
+    // T45 are not), no civilian.
+    pub(super) fn raider_shuns(&self, j: usize) -> bool {
+        self.raiders_ix == Some(self.rows.faction_ix[self.own_row])
+            && self.rows.kinds.get(j).copied() == Some(KIND_CAPITAL)
+            && !self.rows.is_civilian(j)
+            && self.capital_spec(self.rows.body_ids[j]).is_some()
+    }
+
+    // Contact `k`'s row.
+    pub(super) fn row(&self, k: usize) -> usize {
+        self.contacts[k] as usize
+    }
+
+    pub(super) fn relation(&self, row: usize) -> u8 {
+        self.relations
+            .get(self.rows.seen_ix(row, self.rows.faction_ix[self.own_row]) as usize)
+            .copied()
+            .unwrap_or(pilot::NEUTRAL)
+    }
+
+    // `Contact.forward` and `up`: the nose and the top, unit, as the scan stamps them.
+    pub(super) fn forward_of(&self, row: usize) -> Vector3 {
+        neg(normalized(col_c(&self.rows.bases[row])))
+    }
+
+    pub(super) fn up_of(&self, row: usize) -> Vector3 {
+        normalized(col_b(&self.rows.bases[row]))
+    }
+
+    // Whether the thinking ship is a civilian hull.
+    pub(super) fn own_civilian(&self) -> bool {
+        self.rows.is_civilian(self.own_row)
+    }
+
+    // The civilian flight's view of this think; `brake_mps2` 0 where nothing is flown from it.
+    pub(super) fn civilian_view(&self, radius: f64, speed_mps: f64, brake_mps2: f64) -> civilian::View<'_> {
+        civilian::View {
+            rows: self.rows,
+            contacts: self.contacts,
+            own_row: self.own_row,
+            radius,
+            speed_mps,
+            fleeing: self.fleeing,
+            shun: -1,
+            hulls: self.hulls,
+            brake_mps2,
+        }
+    }
+
+    // How far from its centre a target's surface lies: a civilian hull's radius, so an attack's ranges are
+    // measured to a 260 m freighter's skin; 0 for any other target, whose ranges stay centre to centre.
+    // A big hull with a surface (the station) lies as far off as its nearest volume: what is left of the centre
+    // range once that is taken off.
+    pub(super) fn surface_of(&self, target_id: i64) -> f64 {
+        let r = self.rows.row_of_id(target_id);
+        match usize::try_from(r) {
+            Ok(j) if self.rows.is_civilian(j) => self.rows.radii[j],
+            Ok(j) => self.big_hull_depth(j, self.p.position),
+            _ => 0.0,
+        }
+    }
+
+    // How much nearer than its centre row `j`'s surface lies from `at`; 0 for a row without one.
+    pub(super) fn big_hull_depth(&self, j: usize, at: Vector3) -> f64 {
+        match surface::nearest_of_row(self.rows, j, at) {
+            Some((_, d)) => maxf(f64::from(length(sub(self.rows.positions[j], at))) - d, 0.0),
+            None => 0.0,
+        }
+    }
+
+    // Whether a hostile big hull is among the contacts: the ship is fighting at a station.
+    pub(super) fn at_hostile_hull(&self) -> bool {
+        self.contacts.iter().any(|&r| {
+            let j = r as usize;
+            self.rows.surface(j).is_some() && self.relation(j) == pilot::HOSTILE
+        })
+    }
+
+    // Row `j`'s velocity at World point `at`: a turning hull's skin moves under it.
+    pub(super) fn velocity_at(&self, j: usize, at: Vector3) -> Vector3 {
+        match self.rows.surface(j) {
+            Some(s) if s.spin_rad_s != 0.0 => add(
+                self.rows.velocities[j],
+                surface::surface_velocity(&self.rows.bases[j], self.rows.positions[j], s.spin_rad_s, at),
+            ),
+            _ => self.rows.velocities[j],
+        }
+    }
+
+    // Hostile `h` (a place in the hostile list) as a row.
+    pub(super) fn hostile_row(&self, h: usize) -> usize {
+        self.row(self.lists.hostiles[h] as usize)
+    }
+
+    // `AiContext.in_guard_zone`.
+    pub(super) fn in_guard_zone(&self, row: usize) -> bool {
+        if self.d.guarded >= 0
+            && self.rows.target_ids[row] == self.rows.ids[self.d.guarded as usize]
+        {
+            return true;
+        }
+        f64::from(dist_sq(self.rows.positions[row], self.d.guard_point)) <= self.ctx_guard_radius_sq
+    }
+}
+
+impl<'a> Tick<'a> {
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn new(
+        rows: &'a Rows,
+        field: &'a Field,
+        own_row: usize,
+        relations: &'a [u8],
+        contacts: &'a [i32],
+        broadcasts: &'a [i32],
+        lists: &'a pilot::Lists,
+        p: Percept,
+        d: Derived,
+        ctx: &Context,
+    ) -> Self {
+        Tick {
+            rows,
+            own_row,
+            fleeing: &field.fleeing,
+            alarmed: &field.alarmed,
+            hulls: &field.surface_rows,
+            points: &field.sub_points,
+            capitals: &field.capitals,
+            runs: field.runs,
+            raiders_ix: field.raiders_ix,
+            relations,
+            contacts,
+            broadcasts,
+            lists,
+            p,
+            d,
+            ctx_guard_radius_sq: ctx.guard_radius_m * ctx.guard_radius_m,
+            ctx_slot_offset: ctx.slot_offset,
+            ctx_link: ctx.link,
+            ctx_link_velocity: ctx.link_velocity,
+            ctx_leash_m: ctx.leash_m,
+            ctx_catch_up: (ctx.catch_up_m, ctx.catch_up_mps),
+            ctx_form_fire: (ctx.form_engage_m, ctx.form_leash_m, ctx.form_off_slot_s),
+            ctx_capital_abort: ctx.capital_abort,
+        }
+    }
+}

@@ -114,7 +114,7 @@ func on_player_respawned() -> void:
 		return
 	for combatant: Combatant in _raiders_alive():
 		if combatant.driver != null:
-			combatant.driver._retarget_in_s = 0.0
+			combatant.driver.retarget_now()
 
 
 func _physics_process(delta: float) -> void:

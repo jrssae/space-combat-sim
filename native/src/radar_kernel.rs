@@ -57,15 +57,15 @@ pub fn radius_for_range(range_m: f64) -> f64 {
     if range_m <= LINEAR_RANGE_M {
         return LINEAR_RADIUS * range_m / LINEAR_RANGE_M;
     }
-    let t = (range_m.min(MAX_RANGE_M) / LINEAR_RANGE_M).ln() / (MAX_RANGE_M / LINEAR_RANGE_M).ln();
+    let t = libm::log(range_m.min(MAX_RANGE_M) / LINEAR_RANGE_M) / libm::log(MAX_RANGE_M / LINEAR_RANGE_M);
     LINEAR_RADIUS + (1.0 - LINEAR_RADIUS) * t
 }
 
 /// `RadarModel.to_screen` on a unit radar at the origin.
 pub fn to_unit(point: Vector3) -> (f32, f32) {
     let (x, y, z) = (f64::from(point.x), f64::from(point.y), f64::from(point.z));
-    let up = y * TILT_RAD.cos() + z * TILT_RAD.sin();
-    let depth = z * TILT_RAD.cos() - y * TILT_RAD.sin();
+    let up = y * libm::cos(TILT_RAD) + z * libm::sin(TILT_RAD);
+    let depth = z * libm::cos(TILT_RAD) - y * libm::sin(TILT_RAD);
     let scale = 1.0 + PERSPECTIVE * depth;
     ((x * scale) as f32, (-up * scale) as f32)
 }

@@ -193,7 +193,7 @@ func test_the_console_and_the_mission_api_start_it() -> void:
 	assert_false(main.launches.squadron.running(), "skipped to the end")
 	await _start()
 	var stage := MissionStage.new()
-	stage.setup(main, null)
+	stage.setup(main.services, null)
 	var api := MissionApi.new(null, null, stage)
 	api.launch_squadron()  # a script awaits it; here it runs to its first wait
 	assert_eq(api.journal[-1], "launch_squadron  0", "journaled as a world change")

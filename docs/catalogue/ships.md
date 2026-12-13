@@ -16,7 +16,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `raider_fighter` | raiders | fighter | 7.4 x 16.0 x 1.5 | 60 | fixed `raider_plasma` | no | no |
 | `saturn_3_freighter` | earth_alliance | civilian | 96.8 x 94.9 x 35.8 | 640 | none | no | no |
 | `saturn_4_transport` | earth_alliance | civilian | 158.5 x 106.2 x 25.2 | 540 | none | no | no |
-| `saturn_4_tanker` | earth_alliance | civilian | 158.5 x 50.5 x 31.6 | 440 | none | no | no |
+| `saturn_4_tanker` | earth_alliance | civilian | 158.5 x 50.6 x 31.6 | 440 | none | no | no |
 | `saturn_8_transport` | earth_alliance | civilian | 258.5 x 106.2 x 24.7 | 715 | none | no | no |
 | `saturn_8_tanker` | earth_alliance | civilian | 258.5 x 51.3 x 31.3 | 380 | none | no | no |
 | `skylark_transport` | earth_alliance | civilian | 60.0 x 40.2 x 10.3 | 440 | none | no | no |
@@ -38,7 +38,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `centauri_shuttle` | centauri | civilian | 36.0 x 52.0 x 13.5 | 250 | none | no | no |
 | `minbari_flyer` | minbari | civilian | 40.0 x 18.4 x 8.2 | 300 | fixed `minbari_flyer_plasma` | no | no |
 | `narn_frazi` | narn | fighter | 16.8 x 8.4 x 3.5 | 320 | fixed `frazi_gun` | no | no |
-| `centauri_sentri` | centauri | fighter | 22.2 x 36.0 x 9.4 | 430 | fixed `sentri_gun` | no | no |
+| `centauri_sentri` | centauri | fighter | 22.3 x 36.0 x 9.5 | 430 | fixed `sentri_gun` | no | no |
 | `minbari_nial` | minbari | fighter | 22.2 x 7.7 x 7.9 | 380 | fixed `nial_fusion` | no | no |
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
 

@@ -120,7 +120,7 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and DamageStore.store != null:
+	if what == NOTIFICATION_PREDELETE and (DamageStore as Script).get(&"store") != null:  # 4.8 clears script statics before this at exit
 		DamageStore.store.target_free(get_instance_id())
 
 

@@ -2,7 +2,7 @@ extends GutTest
 ## The evasion's leash (M8-T06; maintainer, 2026-11-18), on the GDScript reference `BehaviourEvade` with scripted contexts: a
 ## wingman evading farther than `AiContext.leash_m` from its lead breaks toward the lead instead of on away, is let off only
 ## well inside, follows the wing's link when the lead is out of sight, and without a leash evades as it always did. The
-## native brain's twin is in `brain_behaviours/tests.rs` and `test_brain_think_parity`.
+## native brain's twin is in `brain_behaviours/tests/flight.rs` and `test_brain_think_parity`.
 
 const DT: float = 1.0 / 60.0
 const LEADER_ID: int = 2

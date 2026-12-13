@@ -14,10 +14,10 @@ extends Node3D
 ##   rebase, and ram whatever touched them. Both
 ##   are built from the manifest's `collision.pieces` (`CollisionBodies`) on the rock layer: ships collide with them, rocks
 ##   and bolts do not (bolts have no body; the hit sweep lands them).
-## - **Hit volumes** go to the native core as the big hulls' surfaces (`ScsSimCore.set_surface`), with the convex hulls they
+## - **Hit volumes** go to the native core as the big hulls' surfaces (`StationSurfaces`), with the convex hulls they
 ##   are fitted to, so the hit sweep lands bolts on the shape Jolt collides with, avoidance and the fire lane go round its skin and a ship that scrapes the turning drum takes
 ##   a ram at the skin's speed (Q9). Each piece also carries a `Damageable` (the frame's on this node, beside the `Targetable`),
-##   the two sharing one hull, whose hits go by what they strike (`StationDamage`, M10-T65, Q72): a grid mount or the command or
+##   the two sharing one hull, whose hits go by what they strike (`StationHits`, `StationDamage`, M10-T65, Q72): a grid mount or the command or
 ##   reactor section in full and the hull half, anything else off its damage section (`StationSections`, Q5) and the hull.
 ## - **Always destructible** (Q72): the reactor at 0 or the hull at 0 destroys it (its death blast, `DestructionDirector`; a mission
 ##   that needs it fails), the command section at 0 or the hull below a tenth leaves a hulk. With no power its lights go out
@@ -29,7 +29,7 @@ extends Node3D
 ## - **The defense grid** (M7-T07, D75) is a `StationGrid` child: its mounts hang from the visuals and bind to the frame and drum
 ##   bodies in the core. A bolt of the station's own side stops on its hull without harm (maintainer).
 ##
-## Console: provider and command `station`.
+## Console: provider and command `station` (`StationConsole`).
 
 ## A damage section took a hit: its index, name and health left.
 signal section_damaged(index: int, section_name: String, health: float)
@@ -106,20 +106,19 @@ var length_m: float = 0.0
 ## The drum's turn as last set, radians.
 var drum_angle: float = 0.0
 ## The scene that knows the player (FarPropHost sets it), for `station goto`; null in a bare test.
-var main: Main = null
+var services: GameServices = null
 ## Shapes and hit volumes per piece, for the console and tests.
 var frame_shapes: int = 0
 var drum_shapes: int = 0
 
-var _frame_volumes := PackedFloat64Array()
-var _drum_volumes := PackedFloat64Array()
-var _frame_hulls := PackedFloat64Array()
-var _drum_hulls := PackedFloat64Array()
-var _core: Object = null  # the native core the surfaces were given to
+## The hit volumes in the native core, where hits land, and the console's tour goto.
+var surfaces := StationSurfaces.new()
+var hits := StationHits.new()
+var tour := StationTourGoto.new()
+
 var _held_angle: float = 0.0
 var _phase: float = 0.0  # added to the clock's angle, so a drum started again goes on from where it was held
 var _world: WorldFrame = null  # whose rebases teleport the bodies
-var _goto_after_launch: String = ""  # the tour point a `station goto` during a launch waits to place the player at
 var _glow: CapitalHulkLights = null  # the hull's own glow on materials of its own, dark while it has no power
 
 
@@ -186,11 +185,11 @@ func far_visuals() -> Array[Node3D]:
 
 func _ready() -> void:
 	add_to_group(TargetCategories.LAUNCH_BASES)  # the fighters it launches name it home; the target menu pins it in ALLIES
-	_register_surfaces()
+	surfaces.register(get_tree(), get_instance_id(), drum_body, spin.rate_rad_s if spinning else 0.0)
 	var destruction: DestructionDirector = DestructionDirector.current()
 	if destruction != null:
 		destruction.watch_station(self)  # its death blast, and a mission that needs it fails (M10-T65)
-	_register_console()
+	StationConsole.register(self)
 	_world = WorldFrame.of(self)
 	if _world != null and not _world.rebased.is_connected(_teleport_bodies):
 		_world.rebased.connect(_teleport_bodies)
@@ -204,11 +203,7 @@ func _exit_tree() -> void:
 	if _world != null and is_instance_valid(_world) and _world.rebased.is_connected(_teleport_bodies):
 		_world.rebased.disconnect(_teleport_bodies)
 	_world = null
-	if _core != null and is_instance_valid(_core):
-		_core.clear_surface(get_instance_id())
-		if drum_body != null:
-			_core.clear_surface(drum_body.get_instance_id())
-	_core = null
+	surfaces.clear(get_instance_id(), drum_body)
 	if drum_body != null and is_instance_valid(drum_body) and drum_body.is_inside_tree():
 		drum_body.queue_free()
 
@@ -282,8 +277,8 @@ func set_spinning(on: bool) -> void:
 	if on:
 		_phase = drum_angle - spin.angle_at(_system_time())
 	spinning = on
-	if _core != null and is_instance_valid(_core) and drum_body != null:
-		_core.set_surface(drum_body.get_instance_id(), _drum_volumes, _drum_hulls, spin.rate_rad_s if on else 0.0)
+	if drum_body != null:
+		surfaces.set_drum_rate(drum_body.get_instance_id(), spin.rate_rad_s if on else 0.0)
 
 
 ## A point given in `body`'s frame (`drum` or `frame`, as the hardpoints name them), in the World now.
@@ -300,13 +295,7 @@ func universe_position() -> UniversePos:
 ## A hit of `amount` on damage section `index` itself (the console's, no mount struck), by the rules a shot's takes (Q72): the
 ## command or reactor section in full and the hull half, any other off the section and the hull. True when it lost the section.
 func damage_section(index: int, amount: float) -> bool:
-	if damage == null or index < 0 or index >= sections.count():
-		return false
-	var was_lost: bool = sections.is_lost(index)
-	var before: float = sections.health[index]
-	_take_hull(damage.hit_section(index, amount))
-	_note_section(index, before)
-	return not was_lost and sections.is_lost(index)
+	return hits.damage_section(index, amount)
 
 
 ## Whether it has power: neither a hulk nor destroyed (Q72). Without it nothing fires, launches or docks, and its lights are out.
@@ -321,13 +310,7 @@ func is_destroyed() -> bool:
 ## Adds `amount` to damage section `index` (a maintenance bot's work, M7-T35); a lost section comes back above zero and can be
 ## lost again.
 func repair_section(index: int, amount: float) -> void:
-	if sections == null or index < 0 or index >= sections.count() or sections.is_whole(index):
-		return
-	var came_back: bool = sections.repair(index, amount)
-	if frame_hull != null and index < frame_hull.zones.totals.size():
-		frame_hull.zones.totals[index] = minf(frame_hull.zones.totals[index], sections.max_health[index] - sections.health[index])
-	if came_back or sections.is_whole(index):
-		section_repaired.emit(index, String(sections.sections[index]["name"]), sections.health[index])
+	hits.repair_section(index, amount)
 
 
 ## Every section, the hull and its power whole again (the console's heal).
@@ -392,19 +375,16 @@ func _build_bodies(collision: CollisionPieces) -> void:
 func _build_hulls(collision: CollisionPieces) -> void:
 	var frame_volumes: Array[HitShape] = collision.piece("frame")["hit_volumes"]
 	var drum_volumes: Array[HitShape] = collision.piece("drum")["hit_volumes"]
-	frame_hull = _hull(frame_volumes, &"station")
+	frame_hull = StationSurfaces.hull(frame_volumes, &"station")
 	frame_hull.name = "Hull"
 	add_child(frame_hull)
-	drum_hull = _hull(drum_volumes, &"")
+	drum_hull = StationSurfaces.hull(drum_volumes, &"")
 	drum_hull.name = "Hull"
 	drum_body.add_child(drum_hull)
 	frame_hull.zones.set_capacities(sections.max_health)
-	frame_hull.hit_router = _route_hit.bind(StationHardpoints.FRAME)
-	drum_hull.hit_router = _route_hit.bind(StationHardpoints.DRUM)
-	_frame_volumes = pack_volumes(frame_volumes)
-	_drum_volumes = pack_volumes(drum_volumes)
-	_frame_hulls = pack_hulls(collision.piece("frame")["shapes"], frame_volumes)
-	_drum_hulls = pack_hulls(collision.piece("drum")["shapes"], drum_volumes)
+	frame_hull.hit_router = hits.route.bind(StationHardpoints.FRAME)
+	drum_hull.hit_router = hits.route.bind(StationHardpoints.DRUM)
+	surfaces.fill(collision, frame_volumes, drum_volumes)
 	targetable = Targetable.new()
 	targetable.name = "Targetable"
 	targetable.display_name = DISPLAY_NAME
@@ -413,13 +393,7 @@ func _build_hulls(collision: CollisionPieces) -> void:
 	targetable.broadcast_range_m = BROADCAST_RANGE_M
 	add_child(targetable)
 	drum_body.set_meta(Targetable.SPEAKS_FOR, targetable)  # the drum's guns fire for the station (M7-T10)
-	var drawn: Array[Dictionary] = []
-	for i: int in sections.count():
-		var box: AABB = sections.sections[i]["aabb"]
-		if sections.sections[i]["body"] == StationHardpoints.DRUM:
-			box.position += drum_origin
-		drawn.append({"zone": i, "aabb": box})
-	Silhouette.set_station_sections(drawn)
+	Silhouette.set_station_sections(StationSurfaces.section_boxes(sections, drum_origin))
 
 
 # The bays' navigation targets, at their mouths: the docking bay's on the drum's axis, so the drum's turn never moves it.
@@ -439,17 +413,6 @@ func _build_nav_points() -> void:
 	add_child(cargo_bay)
 
 
-# A piece's hull: its hit volumes and the station's faction; its points are set with the damage model (`_build_damage`).
-func _hull(volumes: Array[HitShape], layout: StringName) -> Damageable:
-	var entries: Array[Dictionary] = []
-	for v: HitShape in volumes:
-		entries.append(volume_entry(v))
-	var piece := Damageable.new()
-	piece.setup(entries, 1.0, Factions.EARTH_ALLIANCE, false, false, layout)
-	piece.stops_friendly_bolts = true
-	return piece
-
-
 # Its damage by what is hit (M10-T65): the sections and the grid's mounts under one hull, which both pieces share.
 func _build_damage() -> void:
 	var rules: Dictionary = CapitalData.station_rules(DAMAGE_ID)
@@ -459,16 +422,17 @@ func _build_damage() -> void:
 	damage.disabled.connect(_on_disabled)
 	damage.destroyed.connect(_on_destroyed)
 	hull = HullHealth.new(damage.hull_max)
+	hits.setup(sections, damage, hull, frame_hull, self, drum_body, section_damaged, section_repaired)
 	if frame_hull != null:
 		frame_hull.hull = hull
 		frame_hull.set_landing(Damageable.LANDING_STATION, damage.ledger, sections.body_code(StationHardpoints.FRAME))
-		if not frame_hull.hits_landed.is_connected(_on_hits_landed):
-			frame_hull.hits_landed.connect(_on_hits_landed)
+		if not frame_hull.hits_landed.is_connected(hits.landed):
+			frame_hull.hits_landed.connect(hits.landed)
 	if drum_hull != null:
 		drum_hull.hull = hull
 		drum_hull.set_landing(Damageable.LANDING_STATION, damage.ledger, sections.body_code(StationHardpoints.DRUM))
-		if not drum_hull.hits_landed.is_connected(_on_hits_landed):
-			drum_hull.hits_landed.connect(_on_hits_landed)
+		if not drum_hull.hits_landed.is_connected(hits.landed):
+			drum_hull.hits_landed.connect(hits.landed)
 
 
 ## Its death blast and where it goes off (World frame), `[BlastSpec, Vector3]`: the table's row for its class and kind
@@ -488,107 +452,17 @@ func death_blast() -> Array:
 
 ## A hit volume back in `Hardpoints.collision`'s form, for `Damageable.setup`.
 static func volume_entry(v: HitShape) -> Dictionary:
-	if v.kind == HitShape.Kind.CAPSULE:
-		var capsule := CapsuleShape3D.new()
-		capsule.radius = v.radius
-		capsule.height = 2.0 * (v.half_segment + v.radius)
-		return {"name": v.shape_name, "shape": capsule, "transform": v.transform}
-	var box := BoxShape3D.new()
-	box.size = v.half_extents * 2.0
-	return {"name": v.shape_name, "shape": box, "transform": v.transform}
+	return StationSurfaces.volume_entry(v)
 
 
-## Hit volumes as the core's surfaces take them (`surface::VOLUME_LEN` numbers each): capsule flag, the volume's x, y and z
-## axes, its centre, its size (a box's half extents; a capsule's half segment, radius, 0).
+## Hit volumes as the core's surfaces take them (`StationSurfaces.pack_volumes`).
 static func pack_volumes(volumes: Array[HitShape]) -> PackedFloat64Array:
-	var out := PackedFloat64Array()
-	for v: HitShape in volumes:
-		var b: Basis = v.transform.basis
-		var o: Vector3 = v.transform.origin
-		var capsule: bool = v.kind == HitShape.Kind.CAPSULE
-		out.append_array([1.0 if capsule else 0.0, b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, o.x, o.y, o.z])
-		if capsule:
-			out.append_array([v.half_segment, v.radius, 0.0])
-		else:
-			out.append_array([v.half_extents.x, v.half_extents.y, v.half_extents.z])
-	return out
+	return StationSurfaces.pack_volumes(volumes)
 
 
-## The convex hulls behind the hit volumes, as the core's surfaces take them (`surface::add_hulls`): per hull shape its
-## volume's index, its point count and its points. A volume is fitted to the shape of the same place and name (M7-T03), so
-## a bolt stops on the shape Jolt collides with; a shape whose name does not match its volume is left to the box.
+## The convex hulls behind the hit volumes, as the core's surfaces take them (`StationSurfaces.pack_hulls`).
 static func pack_hulls(shapes: Array[Dictionary], volumes: Array[HitShape]) -> PackedFloat64Array:
-	var out := PackedFloat64Array()
-	for i: int in mini(shapes.size(), volumes.size()):
-		var shape: Dictionary = shapes[i]
-		var hull := shape["shape"] as ConvexPolygonShape3D
-		if hull == null or str(shape["name"]) != volumes[i].shape_name:
-			continue
-		var xform: Transform3D = shape["transform"]
-		out.append_array([float(i), float(hull.points.size())])
-		for p: Vector3 in hull.points:
-			var q: Vector3 = xform * p
-			out.append_array([q.x, q.y, q.z])
-	return out
-
-
-func _register_surfaces() -> void:
-	var sim: SimCore = SimCore.for_tree(get_tree())
-	if sim == null or sim.core == null:
-		return
-	_core = sim.core
-	_core.set_surface(get_instance_id(), _frame_volumes, _frame_hulls, 0.0)
-	_core.set_surface(drum_body.get_instance_id(), _drum_volumes, _drum_hulls, spin.rate_rad_s if spinning else 0.0)
-	# A neutral port: any people's fleeing civilians shelter here (M7-T55); the drum goes by the station's name.
-	_core.set_surface_owner(get_instance_id(), 0, true)
-	_core.set_surface_owner(drum_body.get_instance_id(), get_instance_id(), true)
-
-
-# A hit on one piece (its `Damageable`'s router) lands by what it strikes there: a mount, the command or reactor section, or
-# the hull in its section. Returns the hull points it removed.
-func _route_hit(info: HitInfo, body: String) -> float:
-	var node: Node3D = drum_body if body == StationHardpoints.DRUM else self
-	if damage == null or node == null or not node.is_inside_tree():
-		return 0.0
-	var local: Vector3 = node.global_transform.affine_inverse() * info.point
-	var index: int = sections.section_at(body, local)
-	var before: float = sections.health[index] if index >= 0 else 0.0
-	var removed: float = _take_hull(damage.hit(body, local, info.damage))
-	if index >= 0:
-		_note_section(index, before)
-	return removed
-
-
-# The hull's share of a hit off the shared hull; all of it once the station is destroyed.
-func _take_hull(amount: float) -> float:
-	if hull == null:
-		return 0.0
-	return hull.apply(hull.hp if damage.is_destroyed else amount)
-
-
-# A tick's beam hits on either piece (M10-T75): each section's lost points on the HUD's zones as `_note_section` records a
-# hit's, and the signal once a section.
-func _on_hits_landed(summary: HitSummary) -> void:
-	var told: Dictionary = {}
-	var at: PackedInt32Array = summary.zones
-	var amounts: PackedFloat64Array = summary.zone_amounts
-	for k: int in at.size():
-		var index: int = at[k]
-		if frame_hull != null:
-			frame_hull.zones.record_zone(index, amounts[k])
-		told[index] = true
-	for index: int in told:
-		section_damaged.emit(index, String(sections.sections[index]["name"]), sections.health[index])
-
-
-# A section's points fell from `before`: the HUD's zone and the signal.
-func _note_section(index: int, before: float) -> void:
-	var lost: float = before - sections.health[index]
-	if lost <= 0.0:
-		return
-	if frame_hull != null:
-		frame_hull.zones.record_zone(index, lost)
-	section_damaged.emit(index, String(sections.sections[index]["name"]), sections.health[index])
+	return StationSurfaces.pack_hulls(shapes, volumes)
 
 
 func _on_disabled() -> void:
@@ -631,127 +505,26 @@ func _on_section_lost(index: int) -> void:
 	section_lost.emit(index, String(sections.sections[index]["name"]))
 
 
-# --- console -----------------------------------------------------------------------------------------------------
-
-
-func _register_console() -> void:
-	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
-		&"place": {"get": func() -> String: return str(universe_position()),
-				"doc": "Where the station stands: its centre in the universe frame (the system data's point, M6)"},
-		&"drum_deg": {"get": func() -> float: return rad_to_deg(drum_angle), "type": TYPE_FLOAT,
-				"doc": "The drum's turn now, degrees (from the system's clock, 0.148 rad/s)"},
-		&"spinning": {"get": func() -> bool: return spinning, "type": TYPE_BOOL, "doc": "The drum turns (station spin on|off)"},
-		&"sections": {"get": func() -> String: return sections.describe() if sections != null else "",
-				"doc": "Each damage section's health (Q5); a lost one says LOST"},
-		&"state": {"get": func() -> String: return damage.describe() if damage != null else "",
-				"doc": "fighting, hulk or destroyed (M10-T65, Q72), and the hull's points"},
-		&"hull": {"get": func() -> float: return hull.fraction() if hull != null else 1.0, "type": TYPE_FLOAT,
-				"doc": "Hull points left, 0 to 1 (below 0.1 a hulk, at 0 destroyed)"},
-		&"powered": {"get": has_power, "type": TYPE_BOOL,
-				"doc": "It has power: its lights, grid, launches and docking work (a hulk or a wreck has none)"},
-		&"broadcast_km": {"get": func() -> float: return BROADCAST_RANGE_M / 1000.0, "type": TYPE_FLOAT,
-				"doc": "How far the station's beacon is heard, km"},
-		&"collision": {"get": _collision_text,
-				"doc": "Jolt shapes and hit volumes per piece, and whether the core holds the surfaces"},
-	}), self)
-	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
-			"The station (M7-T06): info, section <name> damage <n>, heal, spin on|off, goto <tour point>",
-			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"a"),
-					ConsoleArg.string_optional(&"b"), ConsoleArg.float_optional(&"amount", null, 0.0)]), _cmd_station, self)
-
-
-func _collision_text() -> String:
-	var held: bool = _core != null and is_instance_valid(_core) and int(_core.surface_volume_count(get_instance_id())) > 0
-	return "frame %d shapes %d volumes, drum %d shapes %d volumes, surfaces %s" % [frame_shapes,
-			frame_hull.shapes.size() if frame_hull != null else 0, drum_shapes, drum_hull.shapes.size() if drum_hull != null else 0,
-			"in the core" if held else "not in a core"]
-
-
-func _cmd_station(args: Dictionary) -> ConsoleResult:
-	var a: String = str(args[&"a"]) if args[&"a"] != null else ""
-	var b: String = str(args[&"b"]) if args[&"b"] != null else ""
-	match StringName(args[&"action"]):
-		&"section":
-			var index: int = sections.index_of(a)
-			if index < 0 or b != "damage" or args[&"amount"] == null:
-				return ConsoleResult.failure("station section <name> damage <n>; sections: %s" % _section_names())
-			var lost: bool = damage_section(index, float(args[&"amount"]))
-			return ConsoleResult.line("%s %.0f/%.0f%s; %s" % [a, sections.health[index], sections.max_health[index],
-					" (lost)" if lost else "", damage.describe()])
-		&"heal":
-			heal()
-			return ConsoleResult.line("station sections, hull and power whole")
-		&"spin":
-			if a != "on" and a != "off":
-				return ConsoleResult.failure("station spin on|off")
-			set_spinning(a == "on")
-			return ConsoleResult.line("drum %s at %.1f deg" % ["turning" if spinning else "held", rad_to_deg(drum_angle)])
-		&"goto":
-			return _goto(a)
-	return ConsoleResult.line("%s: %s; drum %.1f deg%s; %s; %s; %s" % [DISPLAY_NAME, universe_position(), rad_to_deg(drum_angle),
-			"" if spinning else " (held)", damage.describe(), sections.describe(), _collision_text()])
-
-
-func _section_names() -> String:
-	var names := PackedStringArray()
-	for entry: Dictionary in sections.sections:
-		names.append(String(entry["name"]))
-	return ", ".join(names)
-
-
-# Puts the player at tour point `point_name` (M7-T05's), at rest against the station, looking where the point looks.
-func _goto(point_name: String) -> ConsoleResult:
-	var point: Dictionary = hardpoints.tour(point_name)
-	if point.is_empty():
-		var names := PackedStringArray()
-		for entry: Dictionary in hardpoints.tour_points:
-			names.append(String(entry["name"]))
-		return ConsoleResult.failure("station goto <%s>" % "|".join(names))
-	if main == null or not main.player_alive:
-		return ConsoleResult.failure("station goto: no player to move")
-	# A launch in progress still carries the player with the drum: end it first, then place the player once it lets go.
-	if main.launches != null and main.launches.locks_controls():
-		main.launches.skip()
-		_goto_after_launch = point_name  # the last goto asked wins
-		if not main.launches.player_released.is_connected(_place_after_launch):
-			main.launches.player_released.connect(_place_after_launch)
-			main.player_died.connect(_forget_goto)
-		return ConsoleResult.line("launch skipped; at tour point %s once the player is away" % point_name)
-	_place_at_tour_point(point_name)
-	return ConsoleResult.line("at tour point %s" % point_name)
-
-
-# The launch let the player go: on to the tour point asked for during it.
-func _place_after_launch() -> void:
-	var point_name: String = _goto_after_launch
-	_forget_goto()
-	_place_at_tour_point(point_name)
-
-
-# A goto waiting on a launch is dropped once it is done, or when the player dies first, so no later launch carries it out.
-func _forget_goto() -> void:
-	_goto_after_launch = ""
-	if main.launches.player_released.is_connected(_place_after_launch):
-		main.launches.player_released.disconnect(_place_after_launch)
-	if main.player_died.is_connected(_forget_goto):
-		main.player_died.disconnect(_forget_goto)
+## The console's `station goto`: the player at tour point `point_name`, or once a launch under way lets go.
+func goto_tour_point(point_name: String) -> ConsoleResult:
+	return tour.go(point_name, services, hardpoints, _place_at_tour_point)
 
 
 # Rests the player at the tour point against what is near it: on the drum, the drum's own motion there.
 func _place_at_tour_point(point_name: String) -> void:
 	var point: Dictionary = hardpoints.tour(point_name)
-	if point.is_empty() or main == null or not main.player_alive:
+	if point.is_empty() or services == null or not services.player_alive:
 		return
-	main.world.return_home()  # the frame back on the station's rail first (M7-T71)
+	services.world.return_home()  # the frame back on the station's rail first (M7-T71)
 	var body: String = String(point["body"])
 	var at: Vector3 = to_world(point["position"], body)
 	var look: Vector3 = to_world(point["look_at"], body)
 	var up: Vector3 = Vector3.UP if absf((look - at).normalized().dot(Vector3.UP)) < 0.98 else Vector3.BACK
-	main.ship.reset_to(Transform3D(Basis.looking_at((look - at).normalized(), up), at))
+	services.ship.reset_to(Transform3D(Basis.looking_at((look - at).normalized(), up), at))
 	var world: WorldFrame = WorldFrame.of(self)
 	var rest: Vector3 = world.rest_velocity() if world != null else Vector3.ZERO
 	if body == StationHardpoints.DRUM and spinning:
 		var radius: Vector3 = Vector3.BACK.cross(StationHardpoints.to_station(point["position"], body, drum_origin, drum_angle) - drum_origin)
 		rest += global_transform.basis * (radius * spin.rate_rad_s)
-	main.ship.linear_velocity = rest
-	main.ship.angular_velocity = Vector3.ZERO
+	services.ship.linear_velocity = rest
+	services.ship.angular_velocity = Vector3.ZERO

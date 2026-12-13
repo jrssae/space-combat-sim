@@ -17,7 +17,7 @@ pub fn numbers() -> Vec<(&'static str, f64)> {
         ("BoltSlotQuarantine.SIDE_SLACK_SHARE", bolt::QUARANTINE_SIDE_SLACK_SHARE),
         ("Projectile.MIN_TAIL_SHARE", bolt::MIN_TAIL_SHARE),
         ("ContactScan.SENSOR_RANGE_M", brain::SENSOR_RANGE_M),
-        ("AiPilot.TIE_ORDER#size", brain_behaviours::KINDS as f64),
+        ("PilotWire.TIE_ORDER#size", brain_behaviours::KINDS as f64),
         ("RamResolver.MARGIN_M", kernels::ram::MARGIN_M),
         ("RamResolver.SWEEP_CULL_PAD_M", kernels::ram::SWEEP_CULL_PAD_M),
         ("FlightAssist.FACE_DECEL_FRACTION", kernels::flight::FACE_DECEL_FRACTION),

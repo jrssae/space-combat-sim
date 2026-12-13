@@ -8,16 +8,16 @@ extends TutorialSteps
 
 # Flies the course step with the clock moved by hand: the player is put at each buoy, `leg_s` of sim time apart.
 func _fly_course(leg_s: float, lose_buoy: bool) -> void:
-	await _goto(&"course")
-	await _wait_for("the course's start", func() -> bool: return _api().waypoint_name == "NAV 1" and _journal_has("fly INSTRUCTOR"), 2400)
-	await _wait_for("the start call", func() -> bool: return _api().dialog.current != null and _api().dialog.current.id == &"instructor_course_go", 2400)
+	await goto(&"course")
+	await wait_for("the course's start", func() -> bool: return api().waypoint_name == "NAV 1" and journal_has("fly INSTRUCTOR"), 2400)
+	await wait_for("the start call", func() -> bool: return api().dialog.current != null and api().dialog.current.id == &"instructor_course_go", 2400)
 	for i: int in Script_.COURSE_AT.size():
 		_put_player(Script_.COURSE_AT[i] + Vector3(0.0, 120.0, 0.0))  # a pass beside the buoy, not through it
 		await _ticks(3)
 		if i == 2 and lose_buoy:
 			main.mission.stage.facts.counts[&"buoys_lost"] += 1
 		if i < Script_.COURSE_AT.size() - 1:
-			_api().world.time_s += leg_s
+			api().world.time_s += leg_s
 	await _ticks(3)
 
 
@@ -71,31 +71,31 @@ func test_no_line_before_the_alarm_names_a_raid_and_every_check_has_its_hint() -
 
 func test_console_commands_take_it_from_the_menu_to_the_debrief_on_a_fresh_seed() -> void:
 	Game.main_scene_path = Game.MAIN_SCENE
-	assert_true(_run("play tutorial 4711").ok)
-	await _wait_for("Main after the loading screen", func() -> bool: return holder.get_child_count() == 1 and holder.get_child(0) is Main, 1800)
+	assert_true(run("play tutorial 4711").ok)
+	await wait_for("Main after the loading screen", func() -> bool: return holder.get_child_count() == 1 and holder.get_child(0) is Main, 1800)
 	main = holder.get_child(0) as Main
 	await _ticks(2)
 	main.mission.debrief_delay_s = BEAT_S
 	assert_eq(main.mission.state_name(), "running")
-	assert_eq(_api().step_name(), &"launch")
+	assert_eq(api().step_name(), &"launch")
 	assert_true(main.controls_locked(), "the launch has the ship")
 	assert_true(main.launches.locks_controls(), "the squadron launch runs")
-	assert_true(_run("mission goto flight_checks").ok)
-	await _wait_for("the hand-over", func() -> bool: return _api().step_name() == &"flight_checks" and not main.controls_locked(), 600)
+	assert_true(run("mission goto flight_checks").ok)
+	await wait_for("the hand-over", func() -> bool: return api().step_name() == &"flight_checks" and not main.controls_locked(), 600)
 	assert_eq(_starfuries(), ["INSTRUCTOR"], "two ships until the alarm: the instructor and the player")
 	assert_eq(main.wings.player_wing().members().size(), 0, "the instructor left the flight it launched in")
-	assert_true(_journal_has("launch_squadron alpha 0"), "the two-ship launch: the instructor, then the player")
+	assert_true(journal_has("launch_squadron alpha 0"), "the two-ship launch: the instructor, then the player")
 	assert_true(main.traffic.auto, "the station's run of traffic is on")
-	assert_eq(_api().objective_state(&"qualify"), ObjectiveBook.ACTIVE)
-	assert_eq(_api().objective_state(&"defend"), ObjectiveBook.HIDDEN, "nothing shows the raid coming")
-	assert_true(_run("mission goto debrief").ok)
-	await _wait_for("the debrief step", func() -> bool: return _api().step_name() == &"debrief" and not _api().is_skipping(), 900)
-	assert_true(_journal_has("tour cobra_arm") and _journal_has("tour heavy_cannons"), "the skipped tour is journaled")
-	assert_true(_run("mission skip").ok)
-	await _wait_for("the debrief screen", func() -> bool: return _debrief() != null, 1200)
+	assert_eq(api().objective_state(&"qualify"), ObjectiveBook.ACTIVE)
+	assert_eq(api().objective_state(&"defend"), ObjectiveBook.HIDDEN, "nothing shows the raid coming")
+	assert_true(run("mission goto debrief").ok)
+	await wait_for("the debrief step", func() -> bool: return api().step_name() == &"debrief" and not api().is_skipping(), 900)
+	assert_true(journal_has("tour cobra_arm") and journal_has("tour heavy_cannons"), "the skipped tour is journaled")
+	assert_true(run("mission skip").ok)
+	await wait_for("the debrief screen", func() -> bool: return debrief() != null, 1200)
 	assert_eq(Game.flow.state, GameFlow.State.DEBRIEF)
 	assert_true(bool(Game.flow.last_result["success"]))
-	var model: DebriefModel = _debrief().model
+	var model: DebriefModel = debrief().model
 	assert_eq(model.headline(), DebriefModel.HEADLINE_SUCCESS)
 	var notes: String = " | ".join(model.extra_lines)
 	assert_string_contains(notes, "Buoy course: par", "a skipped course counts as a par time")
@@ -104,8 +104,8 @@ func test_console_commands_take_it_from_the_menu_to_the_debrief_on_a_fresh_seed(
 	assert_eq(Game.career.course, TutorialRules.PAR)
 	assert_eq(model.options().size(), 2, "a mission won offers no checkpoint")
 	assert_eq(Game.career.rank, Career.SQUADRON_PILOT)
-	assert_eq(CareerStore.load_file(CAREER_PATH).rank, Career.SQUADRON_PILOT, "the rank is on disk: it survives a restart")
-	assert_string_contains(_run("career").text(), "Squadron pilot")
+	assert_eq(CareerStore.load_file(career_file).rank, Career.SQUADRON_PILOT, "the rank is on disk: it survives a restart")
+	assert_string_contains(run("career").text(), "Squadron pilot")
 
 
 # --- the training ----------------------------------------------------------------------------------------------------------
@@ -113,27 +113,27 @@ func test_console_commands_take_it_from_the_menu_to_the_debrief_on_a_fresh_seed(
 
 func test_the_instructor_flies_a_demo_on_request_and_the_drones_are_unarmed_and_left_alone() -> void:
 	await _fly()
-	await _goto(&"flight_checks")
+	await goto(&"flight_checks")
 	var instructor: Combatant = _ship("INSTRUCTOR")
 	assert_not_null(instructor)
 	assert_true(instructor.damageable.invulnerable)
 	var pilot := instructor.driver.brain as AiPilot
-	_api().demo_requested.emit(&"roll", &"roll")
-	assert_true(_journal_has("demo INSTRUCTOR roll"))
+	api().demo_requested.emit(&"roll", &"roll")
+	assert_true(journal_has("demo INSTRUCTOR roll"))
 	assert_eq(pilot.context.route.waypoint(0).demo, &"roll", "the instructor flies the move where it is")
 	assert_false(AiProfile.load_named(&"training_drone").fires, "the drones never pull the trigger")
-	await _goto(&"combat")
-	await _wait_for("the drones", func() -> bool: return _api().alive("DRONE 3"), 1200)
+	await goto(&"combat")
+	await wait_for("the drones", func() -> bool: return api().alive("DRONE 3"), 1200)
 	assert_eq(_ship("DRONE 1").faction, Factions.RAIDERS, "a hostile to practise on")
 	await _ticks(900)
 	for drone: String in Script_.GUNNERY_DRONES:
-		assert_true(_api().alive(drone), "%s is left for the pilot: the grid holds its fire out here" % drone)
+		assert_true(api().alive(drone), "%s is left for the pilot: the grid holds its fire out here" % drone)
 		assert_almost_eq(_ship(drone).damageable.hull.fraction(), 1.0, 0.001)
 
 
 func test_the_wing_orders_drill_runs_on_the_instructor_who_obeys_and_then_instructs_again() -> void:
 	await _fly()
-	await _goto(&"wing_orders")
+	await goto(&"wing_orders")
 	var instructor: Combatant = _ship("INSTRUCTOR")
 	var flight: Wing = main.wings.player_wing()
 	await _await_check(&"wing_form", 1200)
@@ -144,48 +144,48 @@ func test_the_wing_orders_drill_runs_on_the_instructor_who_obeys_and_then_instru
 	assert_true(bool(main.wings.give_order(AiContext.Order.FORM_ON_ME)["ok"]))
 	await _await_check(&"wing_attack", 300)
 	assert_eq(wingman.context.order, AiContext.Order.FORM_ON_ME, "the instructor took the order")
-	assert_true(_api().alive("DRONE 5"), "two drones for the attack order")
+	assert_true(api().alive("DRONE 5"), "two drones for the attack order")
 	assert_true(main.ship.targeting.select_by_name("DRONE 4"))
 	var drone_id: int = main.ship.targeting.selected_id()
 	assert_true(bool(main.wings.give_order(AiContext.Order.ATTACK_MY_TARGET)["ok"]))
 	await _ticks(90)
 	assert_eq(wingman.context.leader_target_id, drone_id, "the instructor attacks the player's target")
-	await _wait_for("the instructor's kill", func() -> bool: return not _api().alive("DRONE 4"), 9000)
-	await _wait_for("the instructor's word on it", func() -> bool: return _said(&"instructor_wing_kill"), 300)
-	assert_true(_api().alive("DRONE 5"), "the beat ends on the ordered drone: the other is left to practise on")
-	assert_string_contains(_api().dialog_book.line(&"instructor_wing_kill").text, "other drone", "and the line says so")
+	await wait_for("the instructor's kill", func() -> bool: return not api().alive("DRONE 4"), 9000)
+	await wait_for("the instructor's word on it", func() -> bool: return _said(&"instructor_wing_kill"), 300)
+	assert_true(api().alive("DRONE 5"), "the beat ends on the ordered drone: the other is left to practise on")
+	assert_string_contains(api().dialog_book.line(&"instructor_wing_kill").text, "other drone", "and the line says so")
 	await _await_check(&"wing_cover", 900)
 	assert_true(bool(main.wings.give_order(AiContext.Order.COVER_ME)["ok"]))
 	assert_eq(wingman.context.order, AiContext.Order.COVER_ME, "the instructor took the order")
-	await _wait_for("the drill's end", func() -> bool: return _journal_has("pilot INSTRUCTOR own"), 300)
+	await wait_for("the drill's end", func() -> bool: return journal_has("pilot INSTRUCTOR own"), 300)
 	assert_eq(flight.members().size(), 0, "out of the flight: its two slots wait for the wingmen")
 	assert_false((instructor.driver.brain as AiPilot).profile.fires, "the instructor's own pilot again")
-	await _wait_for("the instructor's word that the drill is over", func() -> bool: return _api().dialog.current != null \
-			and _api().dialog.current.id == &"instructor_wing_done", 900)
+	await wait_for("the instructor's word that the drill is over", func() -> bool: return api().dialog.current != null \
+			and api().dialog.current.id == &"instructor_wing_done", 900)
 	for id: StringName in [&"check_wing_form", &"check_wing_attack", &"check_wing_cover"]:
-		assert_string_contains(_api().dialog_book.line(id).text, " me ", "%s is addressed to the instructor" % id)
-	await _wait_for("the tour's brake check", func() -> bool: return _check_open(&"brake"), 1200)
-	assert_true(_api().alive("DRONE 5"), "still there to shoot at until the tour")
-	assert_true(_run("checks pass").ok)
-	await _wait_for("the first stop", func() -> bool: return main.tours.playing, 600)
-	assert_false(_api().alive("DRONE 5"), "Control recalls it while the camera is at the station")
+		assert_string_contains(api().dialog_book.line(id).text, " me ", "%s is addressed to the instructor" % id)
+	await wait_for("the tour's brake check", func() -> bool: return _check_open(&"brake"), 1200)
+	assert_true(api().alive("DRONE 5"), "still there to shoot at until the tour")
+	assert_true(run("checks pass").ok)
+	await wait_for("the first stop", func() -> bool: return main.tours.playing, 600)
+	assert_false(api().alive("DRONE 5"), "Control recalls it while the camera is at the station")
 	assert_eq(main.waves.credit.player_kills, 0, "a recall, not a kill")
 
 
 func test_the_pause_menu_skips_the_training_block_to_the_tour() -> void:
 	await _fly()
 	assert_eq(main.mission.skip_label(), "", "not offered during the launch")
-	await _goto(&"flight_checks")
+	await goto(&"flight_checks")
 	assert_eq(main.mission.skip_label(), "Skip training")
 	var ids: Array = main.pause_menu.entries().map(func(e: Dictionary) -> StringName: return e["id"])
 	assert_eq(ids[1], &"skip", "after Resume")
 	assert_eq(main.mission.take_skip(), "")
-	await _wait_for("the tour", func() -> bool: return _api().step_name() == &"tour" and not _api().is_skipping(), 600)
+	await wait_for("the tour", func() -> bool: return api().step_name() == &"tour" and not api().is_skipping(), 600)
 	assert_eq(main.mission.skip_label(), "", "gone once the block is behind")
-	assert_eq(_api().noted(&"course"), TutorialRules.PAR, "a skipped course counts as a par time")
-	await _wait_for("the par remark as the skip lands", func() -> bool: return _api().dialog.current != null \
-			and _api().dialog.current.id == &"course_par", 120)
-	assert_eq(_api().noted(&"course_remark"), &"said", "said once")
+	assert_eq(api().noted(&"course"), TutorialRules.PAR, "a skipped course counts as a par time")
+	await wait_for("the par remark as the skip lands", func() -> bool: return api().dialog.current != null \
+			and api().dialog.current.id == &"course_par", 120)
+	assert_eq(api().noted(&"course_remark"), &"said", "said once")
 	assert_eq(_grading().rank(TutorialRules.PAR, 0, 0), Career.SQUADRON_PILOT, "so no squadron leader at once")
 
 
@@ -205,12 +205,12 @@ func test_the_course_gives_its_four_remarks() -> void:
 			Game.flow = GameFlow.new()
 		await _fly()
 		await _fly_course(float(case["leg_s"]), bool(case["lose"]))
-		assert_eq(_api().noted(&"course"), case["rating"], "rated %s" % case["rating"])
-		await _wait_for("the instructor's remark in flight: %s" % case["line"],
-				func() -> bool: return _api().dialog.current != null and _api().dialog.current.id == case["line"], 1500)
-		assert_eq(_api().step_name(), &"course", "said in flight, before the next lesson")
-		assert_string_contains(_api().dialog_book.line(&"course_exemplary").text, "White Star")
-		assert_string_contains(_api().dialog_book.line(&"course_buoy_destroyed").text, "rusty cargo ship")
+		assert_eq(api().noted(&"course"), case["rating"], "rated %s" % case["rating"])
+		await wait_for("the instructor's remark in flight: %s" % case["line"],
+				func() -> bool: return api().dialog.current != null and api().dialog.current.id == case["line"], 1500)
+		assert_eq(api().step_name(), &"course", "said in flight, before the next lesson")
+		assert_string_contains(api().dialog_book.line(&"course_exemplary").text, "White Star")
+		assert_string_contains(api().dialog_book.line(&"course_buoy_destroyed").text, "rusty cargo ship")
 
 
 # --- the tour and the gate ---------------------------------------------------------------------------------------------------
@@ -218,25 +218,25 @@ func test_the_course_gives_its_four_remarks() -> void:
 
 func test_the_tour_visits_its_stops_in_order() -> void:
 	await _fly()
-	await _goto(&"tour")
-	await _wait_for("the brake check", func() -> bool: return _api().checks.is_active(), 1200)
-	assert_true(_run("checks pass").ok)
+	await goto(&"tour")
+	await wait_for("the brake check", func() -> bool: return api().checks.is_active(), 1200)
+	assert_true(run("checks pass").ok)
 	var want: Array = Script_.TOUR.map(func(stop: Dictionary) -> String: return stop["stop"])
-	await _wait_for("the first stop", func() -> bool: return main.tours.playing, 600)
+	await wait_for("the first stop", func() -> bool: return main.tours.playing, 600)
 	assert_true(main.controls_locked())
 	assert_eq(main.camera_rig.mode, CameraRig.Mode.CINEMATIC)
 	assert_false(main.tours.captions, "the tour's own captions are off for the tutorial")
 	main.tours.point_started.connect(func(_point: String, _caption: String) -> void:
 		assert_false(main.tours._caption.visible, "no caption over Control's line"))
 	assert_false(main.tours._caption.visible)
-	await _wait_for("the instructor's line, which is what reads", func() -> bool: return _line() == &"tour_cobra", 300)
+	await wait_for("the instructor's line, which is what reads", func() -> bool: return _line() == &"tour_cobra", 300)
 	assert_false(main.tours._caption.visible)
-	await _wait_for("the whole tour", func() -> bool: return _api().step_name() == &"jumpgate", 20000)
+	await wait_for("the whole tour", func() -> bool: return api().step_name() == &"jumpgate", 20000)
 	var seen: Array = main.tours.played.map(func(p: Dictionary) -> String: return p["point"])
 	assert_eq(seen, want, "the Cobra bays, the docking bay, the command section, the grid and its heavy cannons")
-	assert_eq(int(_api().fact(&"tour_stops")), want.size())
+	assert_eq(int(api().fact(&"tour_stops")), want.size())
 	assert_false(main.controls_locked(), "the controls are back for the flight to the gate")
-	assert_eq(_api().waypoint_name, "JUMPGATE", "the gate is the tour's last stop, flown")
+	assert_eq(api().waypoint_name, "JUMPGATE", "the gate is the tour's last stop, flown")
 
 
 # --- the raid ----------------------------------------------------------------------------------------------------------------
@@ -244,19 +244,19 @@ func test_the_tour_visits_its_stops_in_order() -> void:
 
 func test_the_raid_comes_out_of_the_gate_then_off_the_carrier_and_the_whole_wing_launches_at_the_alarm() -> void:
 	await _fly()
-	await _goto(&"raid")
+	await goto(&"raid")
 	var gate: Jumpgate = main.gates.gate()
 	assert_lt(main.ship.global_position.distance_to(gate.global_position), 9000.0, "the player came out of the gate")
 	assert_lt(_ship("INSTRUCTOR").ship.global_position.distance_to(main.ship.global_position), 2000.0, "the instructor came too")
 	assert_true((_ship("INSTRUCTOR").driver.brain as AiPilot).profile.fires, "and fights now")
 	assert_eq(_starfuries(), ["INSTRUCTOR"], "two ships until the alarm")
-	assert_true(_journal_has("scramble alpha 11"), "the whole wing's launch is asked for as the alarm sounds")
+	assert_true(journal_has("scramble alpha 11"), "the whole wing's launch is asked for as the alarm sounds")
 	assert_false(main.controls_locked(), "in play: the player keeps the controls")
-	assert_eq(_api().checkpoint_data["step"], &"raid", "the checkpoint is taken as the alarm sounds")
-	assert_eq(_api().dialog.current.id, &"control_alarm")
-	assert_eq(_api().objective_state(&"defend"), ObjectiveBook.ACTIVE)
-	await _wait_for("six raiders through the vortex", func() -> bool: return _api().alive("RAIDER 6"), 3000)
-	await _wait_for("the wing's launch", func() -> bool: return _starfuries().size() == 12, 7200)
+	assert_eq(api().checkpoint_data["step"], &"raid", "the checkpoint is taken as the alarm sounds")
+	assert_eq(api().dialog.current.id, &"control_alarm")
+	assert_eq(api().objective_state(&"defend"), ObjectiveBook.ACTIVE)
+	await wait_for("six raiders through the vortex", func() -> bool: return api().alive("RAIDER 6"), 3000)
+	await wait_for("the wing's launch", func() -> bool: return _starfuries().size() == 12, 7200)
 	assert_eq(_starfuries(), ["ALPHA 10", "ALPHA 11", "ALPHA 12", "ALPHA 2", "ALPHA 3", "ALPHA 4", "ALPHA 5", "ALPHA 6", "ALPHA 7",
 			"ALPHA 8", "ALPHA 9", "INSTRUCTOR"], "all eleven at the alarm: with the player, the wing of twelve")
 	var own: Array = main.wings.player_wing().members().map(func(c: Combatant) -> String: return c.display_name)
@@ -264,33 +264,33 @@ func test_the_raid_comes_out_of_the_gate_then_off_the_carrier_and_the_whole_wing
 	assert_eq(main.wings.flights_of("ALPHA").size(), 4, "the other nine in three flights of their own")
 	assert_false(main.controls_locked(), "the launch ran in play: the player kept the controls")
 	assert_ne(main.camera_rig.mode, CameraRig.Mode.CINEMATIC, "and the view")
-	assert_eq(_api().step_name(), &"raid")
-	assert_eq(_api().dialog_book.line(&"alpha_2_launch").speaker, &"alpha_2", "the wingmen's first lines come at the alarm")
+	assert_eq(api().step_name(), &"raid")
+	assert_eq(api().dialog_book.line(&"alpha_2_launch").speaker, &"alpha_2", "the wingmen's first lines come at the alarm")
 	for i: int in 6:
 		var raider: Combatant = _ship("RAIDER %d" % (i + 1))
 		assert_lt(raider.ship.global_position.distance_to(gate.global_position), 6000.0, "RAIDER %d came out of the gate" % (i + 1))
-	assert_false(_api().alive("RAIDER 7"), "the carrier's group is not here yet")
-	await _wait_for("the launch's end", func() -> bool: return not main.launches.is_launching("alpha"), 3600)
+	assert_false(api().alive("RAIDER 7"), "the carrier's group is not here yet")
+	await wait_for("the launch's end", func() -> bool: return not main.launches.is_launching("alpha"), 3600)
 	var asked: int = _scrambles()
 	main.mission.stage.facts._on_hit(_raider_bolt())
 	await _ticks(600)
 	assert_eq(_scrambles(), asked, "nothing launches at the raiders' first hit")
 	assert_false(main.launches.is_launching("alpha"))
 	assert_eq(_starfuries().size(), 12)
-	assert_false(_api().dialog_book.has_line(&"control_wing_launch"), "no line calls a later scramble")
-	assert_true(_run("mission skip").ok)
-	await _wait_for("the carrier's step", func() -> bool: return _api().step_name() == &"defense" and not _api().is_skipping(), 600)
-	await _wait_for("the strike carrier", func() -> bool: return _api().fact(&"capitals_in_play") >= 1.0, 3000)
-	assert_eq(_api().objective_state(&"carrier"), ObjectiveBook.ACTIVE)
+	assert_false(api().dialog_book.has_line(&"control_wing_launch"), "no line calls a later scramble")
+	assert_true(run("mission skip").ok)
+	await wait_for("the carrier's step", func() -> bool: return api().step_name() == &"defense" and not api().is_skipping(), 600)
+	await wait_for("the strike carrier", func() -> bool: return api().fact(&"capitals_in_play") >= 1.0, 3000)
+	assert_eq(api().objective_state(&"carrier"), ObjectiveBook.ACTIVE)
 	var carrier: CapitalStandin = main.mission.stage._actors["raider carrier"]
 	assert_eq(carrier.ship_class, CapitalStandin.STRIKE_CARRIER)
-	assert_true(_api().alive("RAIDER 14"), "eight more ride in on it")
+	assert_true(api().alive("RAIDER 14"), "eight more ride in on it")
 	assert_gt(carrier.global_position.distance_to(gate.global_position), 20000.0, "on its own point, off the station")
 
 
 # How many launches of the wing the script has asked for.
 func _scrambles() -> int:
-	return Array(_api().journal).filter(func(entry: String) -> bool: return entry.begins_with("scramble")).size()
+	return Array(api().journal).filter(func(entry: String) -> bool: return entry.begins_with("scramble")).size()
 
 
 func _raider_bolt() -> HitInfo:
@@ -305,46 +305,46 @@ func _raider_bolt() -> HitInfo:
 
 func test_a_pilot_lost_before_the_alarm_gets_only_the_full_restart() -> void:
 	await _fly()
-	await _goto(&"tour")
+	await goto(&"tour")
 	main.combatant.damageable.kill()
-	await _wait_for("the debrief screen", func() -> bool: return _debrief() != null, 2400)
+	await wait_for("the debrief screen", func() -> bool: return debrief() != null, 2400)
 	assert_false(bool(Game.flow.last_result["success"]))
 	assert_eq(Game.flow.last_result["reason"], "player destroyed")
-	var ids: Array = _debrief().model.options().map(func(o: Dictionary) -> StringName: return o["id"])
+	var ids: Array = debrief().model.options().map(func(o: Dictionary) -> StringName: return o["id"])
 	assert_eq(ids, [&"retry", &"front_end"])
-	assert_string_contains(_run("retry checkpoint").text(), "no checkpoint")
+	assert_string_contains(run("retry checkpoint").text(), "no checkpoint")
 	assert_eq(Game.career.rank, Career.UNASSIGNED, "a lost mission earns nothing")
 
 
 func test_a_pilot_lost_after_the_alarm_may_restart_from_the_raid_with_the_course_result_kept() -> void:
 	await _fly(9)
-	_api().note(&"course", TutorialRules.EXEMPLARY)
-	await _goto(&"raid")
+	api().note(&"course", TutorialRules.EXEMPLARY)
+	await goto(&"raid")
 	await _ticks(5)
 	main.combatant.damageable.kill()
-	await _wait_for("the debrief screen", func() -> bool: return _debrief() != null, 2400)
-	var options: Array[Dictionary] = _debrief().model.options()
+	await wait_for("the debrief screen", func() -> bool: return debrief() != null, 2400)
+	var options: Array[Dictionary] = debrief().model.options()
 	var ids: Array = options.map(func(o: Dictionary) -> StringName: return o["id"])
 	assert_eq(ids, [&"checkpoint", &"retry", &"front_end"])
 	assert_eq(options[0]["text"], "Restart from the raid's start")
 	assert_eq(options[1]["text"], "Restart whole mission")
 	Game.main_scene_path = Game.MAIN_SCENE
-	assert_true(_run("retry checkpoint").ok)
+	assert_true(run("retry checkpoint").ok)
 	assert_eq(int(Game.flow.request["seed"]), 9, "the same seed")
-	await _wait_for("Main after the loading screen", func() -> bool: return holder.get_child_count() == 1 and holder.get_child(0) is Main, 1800)
+	await wait_for("Main after the loading screen", func() -> bool: return holder.get_child_count() == 1 and holder.get_child(0) is Main, 1800)
 	main = holder.get_child(0) as Main
-	await _wait_for("the raid's start", func() -> bool: return main.mission != null and main.mission.api != null \
-			and _api().step_name() == &"raid" and not _api().is_skipping(), 900)
-	assert_eq(_api().noted(&"course"), TutorialRules.EXEMPLARY, "the course result and its remark are kept")
-	await _wait_for("the alarm", func() -> bool: return _api().dialog.current != null and _api().dialog.current.id == &"control_alarm", 120)
-	await _wait_for("the controls", func() -> bool: return not main.controls_locked(), 900)
+	await wait_for("the raid's start", func() -> bool: return main.mission != null and main.mission.api != null \
+			and api().step_name() == &"raid" and not api().is_skipping(), 900)
+	assert_eq(api().noted(&"course"), TutorialRules.EXEMPLARY, "the course result and its remark are kept")
+	await wait_for("the alarm", func() -> bool: return api().dialog.current != null and api().dialog.current.id == &"control_alarm", 120)
+	await wait_for("the controls", func() -> bool: return not main.controls_locked(), 900)
 	assert_lt(main.ship.global_position.distance_to(main.gates.gate().global_position), 9000.0)
 	assert_true(main.traffic.auto)
-	assert_true(_journal_has("scramble alpha 11"), "the wing launches again at the alarm")
-	await _wait_for("the wingmen", func() -> bool: return main.wings.player_wing().members().size() == 2, 3600)
+	assert_true(journal_has("scramble alpha 11"), "the wing launches again at the alarm")
+	await wait_for("the wingmen", func() -> bool: return main.wings.player_wing().members().size() == 2, 3600)
 	main.combatant.damageable.kill()
-	await _wait_for("the debrief again", func() -> bool: return _debrief() != null, 2400)
-	assert_true(_run("retry").ok, "and the whole mission from the debrief")
+	await wait_for("the debrief again", func() -> bool: return debrief() != null, 2400)
+	assert_true(run("retry").ok, "and the whole mission from the debrief")
 	assert_false(Game.flow.request.has("checkpoint"), "a full restart carries no checkpoint")
 
 
@@ -353,17 +353,17 @@ func test_a_pilot_lost_after_the_alarm_may_restart_from_the_raid_with_the_course
 
 func test_an_exemplary_course_and_a_clean_raid_make_a_squadron_leader_at_once() -> void:
 	await _fly()
-	_api().note(&"course", TutorialRules.EXEMPLARY)
-	await _goto(&"debrief")
+	api().note(&"course", TutorialRules.EXEMPLARY)
+	await goto(&"debrief")
 	main.mission.stage.facts.counts[&"starfuries_lost"] = 1
-	assert_true(_run("mission skip").ok)
-	await _wait_for("the debrief screen", func() -> bool: return _debrief() != null, 1200)
-	var notes: String = " | ".join(_debrief().model.extra_lines)
+	assert_true(run("mission skip").ok)
+	await wait_for("the debrief screen", func() -> bool: return debrief() != null, 1200)
+	var notes: String = " | ".join(debrief().model.extra_lines)
 	assert_string_contains(notes, "Assignment: Squadron leader")
 	assert_string_contains(notes, "Raider carrier: escaped")
 	assert_eq(Game.career.rank, Career.SQUADRON_LEADER)
 	assert_eq(Game.career.course, TutorialRules.EXEMPLARY)
-	assert_eq(CareerStore.load_file(CAREER_PATH).rank, Career.SQUADRON_LEADER)
+	assert_eq(CareerStore.load_file(career_file).rank, Career.SQUADRON_LEADER)
 
 
 # --- a fought raid -----------------------------------------------------------------------------------------------------------
@@ -376,14 +376,14 @@ func test_a_fought_raid_ends_in_the_debrief() -> void:
 		return
 	await _fly(21)
 	DebugConsole.flags.invulnerable = true
-	await _goto(&"raid")
-	await _wait_for("the carrier's step", func() -> bool: return _api().step_name() == &"defense", 6000)
-	await _wait_for("the debrief step", func() -> bool: return _api().step_name() == &"debrief", 60000)
-	assert_true(_journal_has("scramble alpha 11"), "the wing launched at the alarm")
+	await goto(&"raid")
+	await wait_for("the carrier's step", func() -> bool: return api().step_name() == &"defense", 6000)
+	await wait_for("the debrief step", func() -> bool: return api().step_name() == &"debrief", 60000)
+	assert_true(journal_has("scramble alpha 11"), "the wing launched at the alarm")
 	var station: Station = main.far_props.station
 	assert_true(station.has_power(), "Babylon 5 rides out the raid with power (M10-T65: it is destructible now)")
 	var station_state: String = station.damage.describe()
-	await _wait_for("the debrief screen", func() -> bool: return _debrief() != null, 6000)
+	await wait_for("the debrief screen", func() -> bool: return debrief() != null, 6000)
 	assert_true(bool(Game.flow.last_result["success"]))
-	print("fought raid: %.0f s, %s; station %s" % [float(Game.flow.last_result["time_s"]), " | ".join(_debrief().model.extra_lines),
+	print("fought raid: %.0f s, %s; station %s" % [float(Game.flow.last_result["time_s"]), " | ".join(debrief().model.extra_lines),
 			station_state])

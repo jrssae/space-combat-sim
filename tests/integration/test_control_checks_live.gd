@@ -95,13 +95,13 @@ func test_state_checks_read_the_real_ship() -> void:
 
 
 func test_the_probe_fills_every_field_a_check_can_read() -> void:
-	var sample: ControlCheckSample = ControlCheckProbe.sample(main)
+	var sample: ControlCheckSample = ControlCheckProbe.sample(main.services)
 	for field: StringName in ControlCheckSample.FIELDS:
 		assert_true(sample.state.has(field), "%s" % field)
 	assert_eq(sample.state[ControlCheckSample.FIRE_MODE], "alternating", "the Starfury starts in alternating fire, so the tutorial's linked check is not passed for free (Q79)")
 	assert_eq(sample.state[ControlCheckSample.CAMERA], String(CameraRig.mode_name(main.camera_rig.mode)))
 	main.player_alive = false
-	assert_true(ControlCheckProbe.sample(main).state.is_empty(), "nothing passes on a wreck")
+	assert_true(ControlCheckProbe.sample(main.services).state.is_empty(), "nothing passes on a wreck")
 	main.player_alive = true
 
 

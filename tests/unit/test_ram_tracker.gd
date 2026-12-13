@@ -1,8 +1,9 @@
 extends GutTest
 ## The ram tracker (M3-T04, architecture §16 D32; native since M5-T33, §18.23): which contacts are new, the window that
 ## measures a new contact's velocity change, one ram per pair per collision, and the hand-over between swept rams and Jolt's
-## contacts. No Jolt: each tick is a list of bodies, fed to `ScsRamTracker.feed` as columns. `RamTracker` (GDScript, in
-## `tests/fixtures/`) is the reference the native tracker repeats: the last test runs both side by side.
+## contacts. No Jolt: each tick is a list of bodies, fed to `ScsRamTracker.feed` as columns. The last test flies a long seeded
+## run of bodies against `tests/fixtures/parity/ram_tracker.json`, what the GDScript tracker this one replaced gave on it
+## (every ram, every answer; the GDScript `RamTracker` is gone).
 
 const DT: float = 1.0 / 60.0
 const A: int = 101
@@ -11,6 +12,23 @@ const C: int = 303
 const SAFE: float = 5.0
 const LETHAL: float = 18.0
 const TRACKER_CLASS: StringName = &"ScsRamTracker"
+const FIXTURE: String = "ram_tracker"
+## The landed rams are kept as digests of this many in a row, so a mismatch says which chunk moved.
+const CHUNK: int = 100
+## Ticks after a swept ram during which its pair opens no contact window (`SWEPT_GRACE_TICKS` in `ram_tracker.rs`).
+const SWEPT_GRACE_TICKS: int = 4
+
+
+## A contact ram that landed, as the native tracker reports it.
+class ContactRam extends RefCounted:
+	var hull_id: int = 0
+	var other_id: int = 0
+	var dv: float = 0.0
+	var severity: float = 0.0
+	var point: Vector3 = Vector3.ZERO
+	var normal: Vector3 = Vector3.ZERO
+	var relative_speed: float = 0.0
+
 
 var tracker: Object
 
@@ -29,12 +47,12 @@ func _limits(_id: int) -> PackedFloat64Array:
 
 
 ## The contact phase for `samples`, in the columns the native tracker takes. Returns the contact rams that landed.
-func _contacts(samples: Array) -> Array[RamTracker.ContactRam]:
+func _contacts(samples: Array) -> Array[ContactRam]:
 	return _feed(tracker, samples, Vector3(0.0, 0.0, -5.0))
 
 
 ## `samples` fed to the native `to` (every contact at `point`), each asked hull answered with the test's limits.
-func _feed(to: Object, samples: Array, point: Vector3) -> Array[RamTracker.ContactRam]:
+func _feed(to: Object, samples: Array, point: Vector3) -> Array[ContactRam]:
 	var ids := PackedInt64Array()
 	var velocities := PackedVector3Array()
 	var accels := PackedVector3Array()
@@ -63,9 +81,9 @@ func _feed(to: Object, samples: Array, point: Vector3) -> Array[RamTracker.Conta
 	for id: int in asked:
 		limits.append_array(_limits(id))
 	var landed: Array = to.land(limits)
-	var rams: Array[RamTracker.ContactRam] = []
+	var rams: Array[ContactRam] = []
 	for r: int in (landed[0] as PackedInt64Array).size():
-		var ram := RamTracker.ContactRam.new()
+		var ram := ContactRam.new()
 		ram.hull_id = landed[0][r]
 		ram.other_id = landed[1][r]
 		ram.dv = landed[2][r]
@@ -77,37 +95,16 @@ func _feed(to: Object, samples: Array, point: Vector3) -> Array[RamTracker.Conta
 	return rams
 
 
-## The same contact phase on the GDScript reference.
-func _feed_reference(to: RamTracker, samples: Array, point: Vector3) -> Array[RamTracker.ContactRam]:
-	var ids := PackedInt64Array()
-	var velocities := PackedVector3Array()
-	var accels := PackedVector3Array()
-	var touches: Dictionary[int, Dictionary] = {}
-	for sample: Dictionary in samples:
-		ids.append(sample["id"])
-		velocities.append(sample["velocity"])
-		accels.append(sample["accel"])
-		var touching: Array[int] = sample["touching"]
-		if touching.is_empty():
-			continue
-		var contacts: Dictionary = {}
-		for other_id: int in touching:
-			if not contacts.has(other_id):
-				contacts[other_id] = RamTracker.Touch.new(point, Vector3(0.0, 0.0, -1.0))
-		touches[int(sample["id"])] = contacts
-	return to.contacts_columns(ids, velocities, accels, touches, _limits, DT)
-
-
 ## One tick: the contact phase, then the end of the tick. Returns the contact rams that landed.
-func _tick(samples: Array) -> Array[RamTracker.ContactRam]:
-	var rams: Array[RamTracker.ContactRam] = _contacts(samples)
+func _tick(samples: Array) -> Array[ContactRam]:
+	var rams: Array[ContactRam] = _contacts(samples)
 	tracker.end_tick()
 	return rams
 
 
 ## A head-on at 30 m/s closing: approaching on tick 1, stopped against each other from tick 2 on.
-func _head_on(ticks: int) -> Array[RamTracker.ContactRam]:
-	var all: Array[RamTracker.ContactRam] = []
+func _head_on(ticks: int) -> Array[ContactRam]:
+	var all: Array[ContactRam] = []
 	all.append_array(_tick([_sample(A, Vector3(0.0, 0.0, -15.0)), _sample(B, Vector3(0.0, 0.0, 15.0))]))
 	for i: int in ticks - 1:
 		all.append_array(_tick([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])]))
@@ -120,9 +117,9 @@ func _head_on(ticks: int) -> Array[RamTracker.ContactRam]:
 func test_a_bounce_lands_one_ram_per_ship_when_the_window_closes() -> void:
 	assert_eq(_head_on(3).size(), 0, "still measuring on the contact's first two ticks")
 	tracker.reset()
-	var rams: Array[RamTracker.ContactRam] = _head_on(4)
+	var rams: Array[ContactRam] = _head_on(4)
 	assert_eq(rams.size(), 2, "the window closes on the third tick of the contact")
-	for ram: RamTracker.ContactRam in rams:
+	for ram: ContactRam in rams:
 		assert_almost_eq(ram.dv, 15.0, 1e-4)
 		assert_almost_eq(ram.severity, pow(10.0 / 13.0, 2.0), 1e-4)
 		assert_eq(ram.other_id, B if ram.hull_id == A else A)
@@ -138,9 +135,9 @@ func test_a_rebase_while_a_window_is_open_shifts_its_point_with_the_world() -> v
 	tracker.shift(Vector3(5000.0, 0.0, -300.0))
 	_tick([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])])
 	tracker.shift(Vector3(0.0, 100.0, 0.0))
-	var rams: Array[RamTracker.ContactRam] = _tick([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])])
+	var rams: Array[ContactRam] = _tick([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])])
 	assert_eq(rams.size(), 2)
-	for ram: RamTracker.ContactRam in rams:
+	for ram: ContactRam in rams:
 		assert_eq(ram.point, Vector3(-5000.0, -100.0, 295.0), "moved by minus both offsets, like the hulls")
 		assert_eq(ram.normal, Vector3(0.0, 0.0, -1.0), "a direction: unchanged")
 
@@ -156,7 +153,7 @@ func test_a_resting_contact_rams_only_once() -> void:
 
 func test_a_lethal_change_lands_at_once() -> void:
 	_tick([_sample(A, Vector3(0.0, 0.0, -20.0)), _sample(B, Vector3(0.0, 0.0, 20.0))])
-	var rams: Array[RamTracker.ContactRam] = _tick([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])])
+	var rams: Array[ContactRam] = _tick([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])])
 	assert_eq(rams.size(), 2, "the tick the contact is reported")
 	assert_eq(rams[0].severity, 1.0)
 
@@ -166,7 +163,7 @@ func test_a_contact_reported_a_tick_before_the_bounce_is_still_measured() -> voi
 	_tick([_sample(A, Vector3(0.0, 0.0, -14.0))])
 	assert_eq(_tick([_sample(A, Vector3(0.0, 0.0, -14.0), [B])]).size(), 0)
 	assert_eq(_tick([_sample(A, Vector3(0.0, 0.0, -1.0), [B])]).size(), 0)
-	var rams: Array[RamTracker.ContactRam] = _tick([_sample(A, Vector3(0.0, 0.0, -0.2), [B])])
+	var rams: Array[ContactRam] = _tick([_sample(A, Vector3(0.0, 0.0, -0.2), [B])])
 	assert_eq(rams.size(), 1)
 	assert_almost_eq(rams[0].dv, 13.8, 1e-4, "the largest change over the window")
 
@@ -196,8 +193,8 @@ func test_each_pair_has_its_own_window() -> void:
 	_tick([_sample(A, Vector3.ZERO)])
 	_tick([_sample(A, Vector3(10.0, 0.0, 0.0), [B])])  # B hits A
 	_tick([_sample(A, Vector3(10.0, 10.0, 0.0), [B, C])])  # then C, while B's window is open
-	var first: Array[RamTracker.ContactRam] = _tick([_sample(A, Vector3(10.0, 10.0, 0.0), [B, C])])
-	var second: Array[RamTracker.ContactRam] = _tick([_sample(A, Vector3(10.0, 10.0, 0.0), [B, C])])
+	var first: Array[ContactRam] = _tick([_sample(A, Vector3(10.0, 10.0, 0.0), [B, C])])
+	var second: Array[ContactRam] = _tick([_sample(A, Vector3(10.0, 10.0, 0.0), [B, C])])
 	assert_eq(first.size(), 1)
 	assert_eq(second.size(), 1)
 	if first.size() == 1 and second.size() == 1:
@@ -224,12 +221,12 @@ func test_a_swept_meeting_is_one_ram_per_pair() -> void:
 	_contacts([])
 	assert_false(tracker.swept_meeting(B, A), "still meeting a tick later: the same ram, either order")
 	tracker.end_tick()
-	for i: int in RamTracker.SWEPT_GRACE_TICKS - 2:
+	for i: int in SWEPT_GRACE_TICKS - 2:
 		_tick([])
 	_contacts([])
 	assert_false(tracker.swept_meeting(A, B), "meeting again within the grace ticks is still the same collision")
 	tracker.end_tick()
-	for i: int in RamTracker.SWEPT_GRACE_TICKS + 1:
+	for i: int in SWEPT_GRACE_TICKS + 1:
 		_tick([])
 	_contacts([])
 	assert_true(tracker.swept_meeting(A, B), "a later meeting is a new ram")
@@ -241,8 +238,8 @@ func test_jolt_resolving_a_swept_ram_opens_no_contact_window() -> void:
 	_contacts([_sample(A, Vector3(0.0, 0.0, -13.0)), _sample(B, Vector3(0.0, 0.0, 13.0))])
 	assert_true(tracker.swept_meeting(A, B))
 	tracker.end_tick()
-	var rams: Array[RamTracker.ContactRam] = []
-	for i: int in RamTracker.SWEPT_GRACE_TICKS + 6:
+	var rams: Array[ContactRam] = []
+	for i: int in SWEPT_GRACE_TICKS + 6:
 		rams.append_array(_tick([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])]))
 	assert_eq(rams.size(), 0, "the bounce of a swept ram is not rammed again")
 
@@ -251,9 +248,9 @@ func test_a_contact_that_begins_late_in_the_grace_ticks_opens_no_window() -> voi
 	_contacts([_sample(A, Vector3(0.0, 0.0, -13.0)), _sample(B, Vector3(0.0, 0.0, 13.0))])
 	assert_true(tracker.swept_meeting(A, B))
 	tracker.end_tick()
-	for i: int in RamTracker.SWEPT_GRACE_TICKS - 1:
+	for i: int in SWEPT_GRACE_TICKS - 1:
 		_tick([_sample(A, Vector3(0.0, 0.0, -13.0)), _sample(B, Vector3(0.0, 0.0, 13.0))])
-	var rams: Array[RamTracker.ContactRam] = []
+	var rams: Array[ContactRam] = []
 	for i: int in 6:
 		rams.append_array(_tick([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])]))
 	assert_eq(rams.size(), 0, "the last grace tick still counts")
@@ -263,7 +260,7 @@ func test_a_contact_after_the_grace_ticks_is_a_new_collision() -> void:
 	_contacts([])
 	assert_true(tracker.swept_meeting(A, B))
 	tracker.end_tick()
-	for i: int in RamTracker.SWEPT_GRACE_TICKS:
+	for i: int in SWEPT_GRACE_TICKS:
 		_tick([_sample(A, Vector3(0.0, 0.0, -15.0)), _sample(B, Vector3(0.0, 0.0, 15.0))])
 	assert_eq(_head_on(4).size(), 2)
 
@@ -274,7 +271,7 @@ func test_a_swept_ram_takes_over_the_pairs_open_contact_window() -> void:
 	assert_true(tracker.in_contact(A, B))
 	assert_true(tracker.swept_meeting(A, B), "a tunnelling hit found while the window measures")
 	tracker.end_tick()
-	var rams: Array[RamTracker.ContactRam] = []
+	var rams: Array[ContactRam] = []
 	for i: int in 6:
 		rams.append_array(_tick([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])]))
 	assert_eq(rams.size(), 0, "the swept ram replaced the window")
@@ -285,7 +282,7 @@ func test_while_jolt_holds_the_pair_it_stays_met() -> void:
 	assert_true(tracker.swept_meeting(A, B))
 	tracker.end_tick()
 	# Jolt holds them in contact for a while, below tunnelling speed: the resolver does not sweep, it keeps them met.
-	for i: int in RamTracker.SWEPT_GRACE_TICKS + 4:
+	for i: int in SWEPT_GRACE_TICKS + 4:
 		_contacts([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])])
 		tracker.keep_touching(A, B)
 		tracker.end_tick()
@@ -299,7 +296,7 @@ func test_keep_touching_needs_both_a_contact_and_a_meeting() -> void:
 	_contacts([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])])
 	tracker.keep_touching(A, B)  # in contact, but their swept volumes never met
 	tracker.end_tick()
-	for i: int in RamTracker.SWEPT_GRACE_TICKS + 1:
+	for i: int in SWEPT_GRACE_TICKS + 1:
 		_tick([_sample(A, Vector3.ZERO), _sample(B, Vector3.ZERO)])
 	_contacts([])
 	assert_true(tracker.swept_meeting(A, B))
@@ -321,31 +318,47 @@ func test_reset_forgets_the_last_ticks_velocities() -> void:
 	# From test_ram_tracker_columns (M6-T18): without the reset this head-on's window would close with two rams.
 	_tick([_sample(A, Vector3(0.0, 0.0, -15.0)), _sample(B, Vector3(0.0, 0.0, 15.0))])
 	tracker.reset()
-	var rams: Array[RamTracker.ContactRam] = []
+	var rams: Array[ContactRam] = []
 	for i: int in 4:
 		rams.append_array(_tick([_sample(A, Vector3.ZERO, [B]), _sample(B, Vector3.ZERO, [A])]))
 	assert_eq(rams.size(), 0, "after a reset no body has a tick before, so the contact opens no window")
 
 
-func test_pair_keys_ignore_the_order() -> void:
-	assert_eq(RamTracker.pair_key(A, B), RamTracker.pair_key(B, A))
-	assert_ne(RamTracker.pair_key(A, B), RamTracker.pair_key(A, C))
+# --- the native tracker against its recording ---------------------------------------------------------------------
 
 
-# --- the native tracker against its GDScript reference (M5-T33) ---------------------------------------------------
-
-
-func test_the_native_tracker_repeats_the_reference_tick_for_tick() -> void:
+func test_the_native_tracker_repeats_the_recording_tick_for_tick() -> void:
 	# Six bodies that come and go, touch at random (a pair now and then reported twice), thrust, and are swept or kept
-	# touching at random, with a rebase now and then: every ram and every answer must match, bit for bit.
-	var reference := RamTracker.new()
+	# touching at random, with a rebase now and then: every ram and every answer must match the recording, bit for bit.
+	var recorded: Variant = ParityFixture.stored(FIXTURE, "random_seed_3305")
+	assert_not_null(recorded, "the run was recorded")
+	if recorded == null:
+		return
+	var run: Dictionary = _random_run()
+	assert_gt(int(run["rams_seen"]), 100, "the run landed contact rams (%d)" % int(run["rams_seen"]))
+	assert_gt(int(run["swept_seen"]), 100, "and swept ones (%d)" % int(run["swept_seen"]))
+	assert_eq(ParityFixture.encode(run), recorded, "1500 ticks: every ram, answer and count as recorded, bit for bit")
+
+
+# `values` as one digest per `CHUNK` of them, and how many there are.
+static func _chunks(values: Array) -> Dictionary:
+	var digests: Array = []
+	for start: int in range(0, values.size(), CHUNK):
+		digests.append(ParityFixture.digest(values.slice(start, start + CHUNK)))
+	return {"count": values.size(), "chunks": digests}
+
+
+# 1500 seeded ticks through the native tracker: the rams that landed (tick, hull, other, dv, severity, point, normal, relative
+# speed; digests of 100), the answers it gave to the pair queries ("1" or "0" in order) and the counts of rams and swept meetings.
+func _random_run() -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3305
 	var bodies: Array[int] = [11, 22, 33, 44, 55, 66]
 	var velocities: Dictionary[int, Vector3] = {}
 	for id: int in bodies:
 		velocities[id] = Vector3.ZERO
-	var rams_seen: int = 0
+	var rams: Array = []
+	var answers: String = ""
 	var swept_seen: int = 0
 	for tick: int in 1500:
 		var samples: Array = []
@@ -362,41 +375,26 @@ func test_the_native_tracker_repeats_the_reference_tick_for_tick() -> void:
 						touching.append(other_id)
 			samples.append(_sample(id, velocities[id], touching, Vector3(rng.randf_range(-40.0, 40.0), 0.0, rng.randf_range(-40.0, 40.0))))
 		var point := Vector3(rng.randf_range(-50.0, 50.0), 0.0, float(tick))
-		var want: Array[RamTracker.ContactRam] = _feed_reference(reference, samples, point)
-		var got: Array[RamTracker.ContactRam] = _feed(tracker, samples, point)
-		rams_seen += want.size()
-		if not _same_rams(got, want):
-			fail_test("tick %d: the rams differ: %s, reference %s" % [tick, _described(got), _described(want)])
-			return
+		for ram: ContactRam in _feed(tracker, samples, point):
+			rams.append([tick, ram.hull_id, ram.other_id, ram.dv, ram.severity, ram.point, ram.normal, ram.relative_speed])
 		for k: int in rng.randi_range(0, 3):
 			var a: int = bodies[rng.randi_range(0, bodies.size() - 1)]
 			var b: int = bodies[rng.randi_range(0, bodies.size() - 1)]
 			if a == b:
 				continue
-			if reference.in_contact(a, b) != tracker.in_contact(a, b):
-				fail_test("tick %d: in_contact(%d, %d) differs" % [tick, a, b])
-				return
+			answers += "1" if tracker.in_contact(a, b) else "0"
 			if rng.randf() < 0.5:
-				var met: bool = reference.swept_meeting(a, b)
+				var met: bool = tracker.swept_meeting(a, b)
 				swept_seen += 1 if met else 0
-				if tracker.swept_meeting(a, b) != met:
-					fail_test("tick %d: swept_meeting(%d, %d) differs (reference %s)" % [tick, a, b, met])
-					return
+				answers += "1" if met else "0"
 			else:
-				reference.keep_touching(a, b)
 				tracker.keep_touching(a, b)
 		if rng.randf() < 0.05:
-			var offset := Vector3(rng.randf_range(-900.0, 900.0), 0.0, rng.randf_range(-900.0, 900.0))
-			reference.shift(offset)
-			tracker.shift(offset)
+			tracker.shift(Vector3(rng.randf_range(-900.0, 900.0), 0.0, rng.randf_range(-900.0, 900.0)))
 		if tick == 900:
-			reference.reset()
 			tracker.reset()
-		reference.end_tick()
 		tracker.end_tick()
-	assert_gt(rams_seen, 100, "the run landed contact rams (%d)" % rams_seen)
-	assert_gt(swept_seen, 100, "and swept ones (%d)" % swept_seen)
-	pass_test("1500 ticks: %d contact rams and %d swept rams, the same on both" % [rams_seen, swept_seen])
+	return {"rams": _chunks(rams), "rams_seen": rams.size(), "swept_seen": swept_seen, "answers": answers}
 
 
 func test_a_feed_whose_columns_do_not_line_up_is_refused() -> void:
@@ -405,23 +403,3 @@ func test_a_feed_whose_columns_do_not_line_up_is_refused() -> void:
 	assert_engine_error("do not line up")
 	assert_eq(asked.size(), 0)
 	assert_eq(_head_on(4).size(), 2, "and the tracker still works")
-
-
-func _same_rams(got: Array[RamTracker.ContactRam], want: Array[RamTracker.ContactRam]) -> bool:
-	if got.size() != want.size():
-		return false
-	for r: int in want.size():
-		var g: RamTracker.ContactRam = got[r]
-		var w: RamTracker.ContactRam = want[r]
-		if g.hull_id != w.hull_id or g.other_id != w.other_id or g.dv != w.dv or g.severity != w.severity or g.point != w.point \
-				or g.normal != w.normal or g.relative_speed != w.relative_speed:
-			return false
-	return true
-
-
-func _described(rams: Array[RamTracker.ContactRam]) -> String:
-	var out := PackedStringArray()
-	for ram: RamTracker.ContactRam in rams:
-		out.append("%d>%d dv %s sev %s at %s speed %s" % [ram.hull_id, ram.other_id, ram.dv, ram.severity, ram.point,
-				ram.relative_speed])
-	return "[%s]" % ", ".join(out)

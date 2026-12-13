@@ -88,6 +88,11 @@ func _process(_delta: float) -> void:
 	refresh(get_viewport().get_camera_3d())
 
 
+## The shader warm-up (M9-T22) finds the bodies built: they are otherwise built on the first frame.
+func prepare_warmup() -> void:
+	refresh(get_viewport().get_camera_3d())
+
+
 ## Places every body for `camera` now. `_process` calls it; public for the tests.
 func refresh(camera: Camera3D) -> void:
 	var world: WorldFrame = WorldFrame.of(camera) if camera != null else null

@@ -1,0 +1,384 @@
+class_name BenchShips
+extends RefCounted
+## The bench's ships coming into play (`BenchRunner` holds one): each plan entry placed from the pools or as a capital, and in
+## `battle` and `typical` brought in out of jump points (`BattleArrivals`, the bench's own `JumpPointPool` of 100): the first
+## wave at the start, the rest in later waves during the warm-up, which the runner stretches until the last wave is in, so the
+## measured window holds the whole battle. A capital opens its own point and its riders come out of it; the fighter groups with
+## no capital come through the battle's jumpgate. The report's `arrivals` (`summary`) gives the points and the waves.
+## `arrive=placed` puts every ship in place at the start instead (the comparison); a `hull=` run's real capitals are placed.
+
+## A real capital's cross-section radius for the arrival bookkeeping, m (a `hull=` run places its ships, so it is not used for a point).
+const REAL_CAPITAL_RADIUS_M: float = 150.0
+## The battle's jumpgate, for the fighter groups with no capital to bring them: this far below the first fight, facing
+## up into the battle. Past the low-attention tier's reach from the player (10 km and its 10 % hysteresis, with 3 km to spare)
+## and below the battle's lowest layer of fights, so its arrivals come in as far ships, not beside the player.
+const GATE_BELOW_M: float = 14000.0
+## Ships a tick the gate brings out of its vortex, so a wave's gate groups come in over a few ticks, not in one.
+const GATE_ARRIVALS_PER_TICK: int = 4
+## Riders a tick brings out of their capitals' points once the battle runs, only in ticks no capital comes in (a capital's
+## arrival is the costly part); they wait in their point's opening flash meanwhile, so nothing shows the delay.
+const RIDERS_PER_TICK: int = 8
+## Ships of one wave come out of the gate on a spiral this far apart, m, at most `GATE_SLOTS` before it starts over.
+const GATE_SPACING_M: float = 35.0
+const GATE_SLOTS: int = 300
+## A carrier's launch leaves its bay this much faster than the carrier, along its nose, m/s.
+const LAUNCH_MPS: float = 80.0
+
+## The battle's jump points, made at the first battle that arrives through them and kept.
+var jumps: JumpPointPool = null
+## This run's arrivals, or null when its ships are placed.
+var arrivals: BattleArrivals = null
+## The battle's jumpgate while a run that needs one is set up, else null.
+var gate: Jumpgate = null
+## The most points a wave opens: the pool's hundred; a test asks for fewer to see several waves in a small battle.
+var wave_points: int = JumpPointPool.MAX_POINTS
+## Fighters placed so far this run, by pool type.
+var placed_counts: Dictionary = {}
+
+var _is_running: Callable
+var _services: GameServices = null
+var _standins: StandinDirector = null
+var _layout: StringName = &""
+var _n: int = 0
+var _options: Dictionary = {}
+var _launch_turn: Dictionary = {}  # carrier -> how many it launched, to take its side's fighters in turn
+var _gate_slot: int = 0  # the next spiral spot at the gate
+var _riders: Dictionary = {}  # capital unit -> ships brought through its point so far
+var _rider_queue: Array[Vector2i] = []  # (plan entry, its capital's unit) still to come out of that point, oldest first
+var _plan: Array[Dictionary] = []
+var _names := PackedStringArray()
+var _anchor: UniversePos = null
+var _next_point: int = 0  # the next point of `arrivals` to open
+var _radii := PackedFloat32Array()  # by plan entry: the ship's radius once it is in play
+var _real_capitals: Array[CapitalShip] = []  # the real capitals a `hull=` run placed, freed when the next run sets up
+var _bodies: Array[RigidBody3D] = []  # each plan entry's body once in play (null before), for its passage out of its point
+var _arrival_spawn_us: int = 0  # the worst tick's own cost of bringing ships in, us
+
+
+## `is_running` says whether the bench's run is on (a rider then waits for its tick, and a late gate arrival is dropped).
+func _init(is_running: Callable) -> void:
+	_is_running = is_running
+
+
+## Frees the real capitals an earlier `hull=` run placed.
+func free_capitals() -> void:
+	for cap: CapitalShip in _real_capitals:
+		if is_instance_valid(cap):
+			cap.queue_free()
+	_real_capitals.clear()
+
+
+## Starts a run's ships: its plan and frame anchor, its jump points or placed fighters. Every input is this run's.
+func begin(services: GameServices, standins: StandinDirector, plan: Array[Dictionary], anchor: UniversePos, layout: StringName,
+		n: int, options: Dictionary) -> void:
+	_services = services
+	_standins = standins
+	_layout = layout
+	_n = n
+	_options = options
+	_plan = plan
+	_anchor = anchor
+	_names = _ship_names(plan)
+	_radii = PackedFloat32Array()
+	_radii.resize(plan.size())
+	_bodies.clear()
+	_bodies.resize(plan.size())
+	_arrival_spawn_us = 0
+	_next_point = 0
+	arrivals = null
+	if BenchLayout.has_mix(_layout) and StringName(_options.get("arrive", BenchRunner.ARRIVE_JUMP)) == BenchRunner.ARRIVE_JUMP:
+		_ensure_jumps()
+		arrivals = BattleArrivals.plan(plan, mini(wave_points, jumps.size()))
+	placed_counts = {ShipPool.ALLY_TYPE: 0, ShipPool.DEFAULT_TYPE: 0}
+	_riders.clear()
+	_rider_queue.clear()
+	_gate_slot = 0
+	if arrivals != null and arrivals.count_via(BattleArrivals.VIA_GATE) > 0:
+		_ensure_gate()
+	for i: int in plan.size():
+		if StringName(plan[i]["kind"]) == BenchLayout.KIND_FIGHTER and arrivals == null:
+			_place_fighter(i, Vector3.ZERO)  # with arrivals, every fighter comes in with its unit
+
+
+## The run's arrivals of tick `sim_tick`: the points due open, else a few waiting riders come out; it times itself.
+func tick(sim_tick: int) -> void:
+	if arrivals != null and (_next_point < arrivals.points.size() or not _rider_queue.is_empty()):
+		var spawn_started: int = Time.get_ticks_usec()  # profiling only
+		if open_due(float(sim_tick) / float(Engine.physics_ticks_per_second)) == 0:
+			_bring_riders(RIDERS_PER_TICK)
+		_arrival_spawn_us = maxi(_arrival_spawn_us, Time.get_ticks_usec() - spawn_started)
+
+
+## Forgets the run's plan and arrivals when it ends.
+func end() -> void:
+	arrivals = null
+	_plan = []
+
+
+## The carriers' launch cycle starts over.
+func clear_launches() -> void:
+	_launch_turn.clear()
+
+
+# Every plan entry's name: fighters numbered per pool type, capitals per class, in plan order.
+static func _ship_names(plan: Array[Dictionary]) -> PackedStringArray:
+	var out := PackedStringArray()
+	var numbers: Dictionary = {ShipPool.ALLY_TYPE: ShipPool.ALLY_FIRST_NUMBER, ShipPool.DEFAULT_TYPE: 1}
+	for e: Dictionary in plan:
+		if StringName(e["kind"]) == BenchLayout.KIND_CAPITAL:
+			var cls: String = String(e["class"])
+			numbers[cls] = int(numbers.get(cls, 0)) + 1
+			out.append("%s %d" % [cls.to_upper(), int(numbers[cls])])
+			continue
+		var type: StringName = e["type"]
+		var prefix: String = ShipPool.ALLY_NAME_PREFIX if type == ShipPool.ALLY_TYPE else ShipPool.NAME_PREFIX
+		out.append("%s %d" % [prefix, int(numbers[type])])
+		numbers[type] = int(numbers[type]) + 1
+	return out
+
+
+## Whether plan entry `i` is in play from the start: every ship when they are placed, else the first wave's.
+func arrives_at_start(i: int) -> bool:
+	return arrivals == null or int(arrivals.points[arrivals.entry_point[i]]["wave"]) == 0
+
+
+# Plan entry `i`, a fighter, into play from its pool; `rest` is the frame's rest velocity for a ship arriving mid-run. `xform`
+# (World-local) and `velocity` (World) place it elsewhere than its plan's place: at a capital's point or the gate.
+func _place_fighter(i: int, rest: Vector3, xform: Variant = null, velocity: Variant = null) -> Combatant:
+	var e: Dictionary = _plan[i]
+	var type: StringName = e["type"]
+	var made: Dictionary = BrainFactory.from_behaviour(e["behaviour"], _anchor, int(e["seed"]))
+	if not bool(made["ok"]):
+		push_warning("bench: %s: %s" % [_names[i], made["error"]])
+		return null
+	var at: UniversePos = _anchor.plus_local(e["offset"]) if xform == null \
+			else _services.world.to_universe((xform as Transform3D).origin)
+	var basis: Basis = e["basis"] if xform == null else (xform as Transform3D).basis
+	var v: Vector3 = (e["velocity"] as Vector3) + rest if velocity == null else velocity as Vector3
+	var placed: Combatant = _services.ships.acquire(_names[i], at, basis, v, made["brain"] as PilotBrain, type)
+	if placed == null:
+		return null
+	placed.damageable.invulnerable = true
+	if placed.faction != StringName(e["faction"]):
+		set_faction(placed, StringName(e["faction"]))
+	placed_counts[type] = int(placed_counts[type]) + 1
+	_radii[i] = placed.ship.bounding_radius()
+	_bodies[i] = placed.ship
+	if not String(e["wing"]).is_empty():
+		_services.wings.join(String(e["wing"]), placed)
+	return placed
+
+
+## Plan entry `i`, a capital, into play as a stand-in, or as a real capital of the run's `hull` type.
+func place_capital(i: int, rest: Vector3) -> void:
+	var e: Dictionary = _plan[i]
+	var hull_type: String = String(_options.get("hull", ""))
+	if not hull_type.is_empty():
+		var velocity: Vector3 = (e["velocity"] as Vector3) + rest
+		var ship: CapitalShip = CapitalShip.create(StringName(hull_type), StringName(e["faction"]), _names[i], velocity)
+		if ship == null:
+			push_error("bench: %s is not generated" % hull_type)
+			return
+		_services.world.spawn(ship, _anchor.plus_local(e["offset"]), e["basis"])
+		ship.set_course(-(e["basis"] as Basis).z, velocity)
+		_real_capitals.append(ship)
+		_radii[i] = REAL_CAPITAL_RADIUS_M
+		_bodies[i] = ship
+		return
+	var cap: CapitalStandin = _standins.add_capital(StringName(e["class"]), StringName(e["faction"]), _names[i],
+			_anchor.plus_local(e["offset"]), e["basis"], (e["velocity"] as Vector3) + rest)
+	cap.damageable.invulnerable = true
+	# It comes out nose first, so its point fits its cross-section, not its length.
+	var spec: Dictionary = CapitalStandin.CLASSES.get(StringName(e["class"]), CapitalStandin.CLASSES[&"cruiser"])
+	_radii[i] = 0.5 * Vector2(float(spec["width"]), float(spec["height"])).length()
+	_bodies[i] = cap
+
+
+# The bench's pool of jump points, made once with room for the largest wave.
+func _ensure_jumps() -> void:
+	if jumps == null or not is_instance_valid(jumps):
+		jumps = JumpPointPool.new()
+		jumps.name = "BenchJumpPoints"
+		_services.effects.add_child(jumps)
+	jumps.world = _services.world
+	jumps.prepare(JumpPointPool.MAX_POINTS)
+
+
+## Brings in every unit of `arrivals` due by `now_s`: each capital first (the first wave's are in play already; a later
+## one is placed), out of the point it opens; then the fighter groups riding a capital's point come out of it round its axis (once
+## the battle runs, queued for `_bring_riders`), and the rest come through the gate once its vortex is open. Each ship comes out of
+## its black ring and flies out. Returns how many capitals came in.
+func open_due(now_s: float) -> int:
+	var rest: Vector3 = _services.world.rest_velocity()
+	var due: int = _next_point
+	while due < arrivals.points.size() and float(arrivals.points[due]["at_s"]) <= now_s:
+		due += 1
+	var transits: VortexTransits = VortexTransits.attach(_services.world)
+	var capitals: int = 0
+	for p: int in range(_next_point, due):
+		var unit: Dictionary = arrivals.points[p]
+		if StringName(unit["via"]) != BattleArrivals.VIA_OWN:
+			continue
+		capitals += 1
+		var i: int = (unit["members"] as PackedInt32Array)[0]
+		if int(unit["wave"]) > 0:
+			place_capital(i, rest)
+		var cap := _bodies[i] as CapitalStandin
+		if cap == null or not is_instance_valid(cap):
+			continue
+		var e: Dictionary = _plan[i]
+		var opened: JumpVortex = jumps.open_for(_anchor.plus_local(e["offset"]), -(e["basis"] as Basis).z, _radii[i],
+				JumpVortex.Direction.ARRIVAL, false, cap)
+		unit["point"] = opened
+		if opened != null and transits != null and cap.is_inside_tree():
+			transits.begin_arrival(cap, opened, cap.global_position, cap.linear_velocity)
+	for p: int in range(_next_point, due):
+		var unit: Dictionary = arrivals.points[p]
+		match StringName(unit["via"]):
+			BattleArrivals.VIA_CAPITAL:
+				_ride_in(unit, rest, transits)
+			BattleArrivals.VIA_GATE:
+				for i: int in unit["members"] as PackedInt32Array:
+					_through_gate(i, rest)
+	_next_point = due
+	return capitals
+
+
+# A fighter group comes out of its capital's point with it: at once while the scene is set up, else queued for `_bring_riders`.
+func _ride_in(unit: Dictionary, rest: Vector3, transits: VortexTransits) -> void:
+	for i: int in unit["members"] as PackedInt32Array:
+		if _is_running.call():
+			_rider_queue.append(Vector2i(i, int(unit["rides"])))
+		else:
+			_ride_out(i, int(unit["rides"]), rest, transits)
+
+
+# Brings up to `budget` queued riders out of their capitals' points, oldest first.
+func _bring_riders(budget: int) -> void:
+	var take: int = mini(budget, _rider_queue.size())
+	if take == 0:
+		return
+	var rest: Vector3 = _services.world.rest_velocity()
+	var transits: VortexTransits = VortexTransits.attach(_services.world)
+	for k: int in take:
+		_ride_out(_rider_queue[k].x, _rider_queue[k].y, rest, transits)
+	_rider_queue = _rider_queue.slice(take)
+
+
+# Plan entry `i` comes out of the point of capital unit `rides`, round its axis, moving as the capital does; with the capital's
+# point gone (refused or taken back) it takes its plan place instead.
+func _ride_out(i: int, rides: int, rest: Vector3, transits: VortexTransits) -> void:
+	var capital_unit: Dictionary = arrivals.points[rides]
+	var point := capital_unit.get("point") as JumpVortex
+	if point == null or not point.is_active():
+		_place_fighter(i, rest)
+		return
+	var cap_entry: Dictionary = _plan[(capital_unit["members"] as PackedInt32Array)[0]]
+	var velocity: Vector3 = (cap_entry["velocity"] as Vector3) + rest
+	var k: int = int(_riders.get(rides, 0))
+	_riders[rides] = k + 1
+	var placed: Combatant = _place_fighter(i, rest, CarrierJumps.ride_transform(point, k, null), velocity)
+	if placed == null:
+		return
+	var xform: Transform3D = CarrierJumps.ride_transform(point, k, placed.ship)  # clear of the mouth by its own size
+	placed.ship.reset_to(xform)
+	placed.ship.linear_velocity = velocity
+	if transits != null:
+		transits.begin_arrival(placed.ship, point, xform.origin, velocity)
+
+
+# Plan entry `i`, a fighter with no capital to bring it, comes through the battle's gate once its vortex is open: side by side on a
+# spiral across the mouth, flying out at the gate's arrival speed.
+func _through_gate(i: int, rest: Vector3) -> void:
+	if gate == null or not is_instance_valid(gate):
+		_place_fighter(i, rest)
+		return
+	var k: int = _gate_slot % GATE_SLOTS
+	_gate_slot += 1
+	var r: float = GATE_SPACING_M * sqrt(float(k))
+	var angle: float = float(k) * 2.39996323
+	var offset := Vector3(cos(angle) * r * Jumpgate.DEFAULT_SIDE_RADIUS_M / Jumpgate.DEFAULT_ARM_RADIUS_M, sin(angle) * r, 0.0)
+	var g: Jumpgate = gate
+	gate.request_arrival(func() -> void:
+		if not _is_running.call() or g != gate:
+			return
+		var placed: Combatant = _place_fighter(i, Vector3.ZERO, g.arrival_transform(offset),
+				g.arrival_velocity() + _services.world.rest_velocity())
+		if placed != null:
+			g.bring_through(placed.ship))
+
+
+# The battle's gate far below its first fight, facing up into it; made for a run that needs it, freed when it ends.
+func _ensure_gate() -> void:
+	if gate != null and is_instance_valid(gate):
+		return
+	var centres: Array[Vector3] = BenchLayout.fight_centres(_layout, _n)
+	var below: Vector3 = (centres[0] if not centres.is_empty() else Vector3.ZERO) + Vector3.DOWN * GATE_BELOW_M
+	gate = Jumpgate.create("BENCH GATE")
+	gate.arrivals_per_tick = GATE_ARRIVALS_PER_TICK
+	_services.world.spawn(gate, _anchor.plus_local(below), Basis.looking_at(Vector3.UP, Vector3.BACK), _services.targets)
+
+
+## Frees the battle's gate at the run's end.
+func free_gate() -> void:
+	if gate != null and is_instance_valid(gate):
+		gate.get_parent().remove_child(gate)
+		gate.queue_free()
+	gate = null
+
+
+## A carrier's launch: one fighter of its side goes back to the pool and comes out again at the carrier's bay, so N holds.
+func launch_from(carrier: CapitalStandin) -> bool:
+	var side: Array[Combatant] = []
+	for c: Combatant in _services.ships.alive():
+		if c.faction == carrier.faction:
+			side.append(c)
+	if side.is_empty():
+		return false
+	var turn: int = int(_launch_turn.get(carrier, 0))
+	_launch_turn[carrier] = turn + 1
+	var leaving: Combatant = side[turn % side.size()]
+	var type: StringName = _services.ships.type_of(leaving)
+	var ship_name: String = leaving.display_name
+	var side_index: int = maxi(0, BenchLayout.sides(_layout).find(carrier.faction))
+	_services.ships.release(leaving)
+	var at: UniversePos = _services.world.to_universe(carrier.bay_position())
+	var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": BenchLayout.SIDE_PROFILES[side_index]}, at,
+			hash([ship_name, _standins.launches, int(_options["seed"])]))
+	if not bool(made["ok"]):
+		return false
+	var nose: Vector3 = -carrier.global_basis.z
+	var placed: Combatant = _services.ships.acquire(ship_name, at, carrier.global_basis, carrier.linear_velocity + nose * LAUNCH_MPS,
+			made["brain"] as PilotBrain, type)
+	if placed == null:
+		return false
+	placed.damageable.invulnerable = true
+	if placed.faction != carrier.faction:
+		set_faction(placed, carrier.faction)
+	return true
+
+
+## Gives a pooled ship another faction: its hull, marker, guns, targeting and pilot all read it (the bench's sides 3 and 4).
+static func set_faction(c: Combatant, faction: StringName) -> void:
+	c.faction = faction
+	c.targetable.faction = faction
+	c.damageable.faction = faction
+	c.cannon.faction = faction
+	c.ship.targeting.system.own_faction = faction
+
+
+## How the ships came in: the points, the waves and the ticks while they arrived.
+func summary(warmup_s: float) -> Dictionary:
+	if arrivals == null:
+		return {"mode": String(BenchRunner.ARRIVE_PLACED)}
+	return {"mode": String(BenchRunner.ARRIVE_JUMP), "points": arrivals.points.size(), "waves": arrivals.waves,
+			"max_open": arrivals.max_open(), "last_at_s": arrivals.last_at_s(), "pool": jumps.size() if jumps != null else 0,
+			"opened": _next_point, "warmup_s": warmup_s,
+			"spawn_worst_us": _arrival_spawn_us,
+			"capital_points": arrivals.count_via(BattleArrivals.VIA_OWN),
+			"groups_via_capital": arrivals.count_via(BattleArrivals.VIA_CAPITAL),
+			"groups_via_gate": arrivals.count_via(BattleArrivals.VIA_GATE),
+			"fighters_via_capital": arrivals.ships_via(BattleArrivals.VIA_CAPITAL),
+			"fighters_via_gate": arrivals.ships_via(BattleArrivals.VIA_GATE),
+			"gate_arrived": gate.arrived if gate != null and is_instance_valid(gate) else 0,
+			"collapses": jumps.collapses if jumps != null else 0}

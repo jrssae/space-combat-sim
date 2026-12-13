@@ -28,7 +28,7 @@ const BUSY: String = "the cargo scene holds the cargo bay"
 signal cargo_changed(ship: Ship, loaded: bool)
 
 ## The scene that knows the player.
-var main: Main = null
+var services: GameServices = null
 ## Seconds the pods' work takes when above 0, in place of the traffic's time (`cargo time`, for drives and tests).
 var time_override_s: float = 0.0
 ## Completed loads and unloads, and visits aborted (by the pilot, or lost), with the last one's reason.
@@ -107,45 +107,45 @@ func _physics_process(delta: float) -> void:
 
 
 func station() -> Station:
-	if main == null or main.far_props == null:
+	if services == null or services.far_props == null:
 		return null
-	var s: Station = main.far_props.station
+	var s: Station = services.far_props.station
 	return s if s != null and is_instance_valid(s) and s.cargo_bay != null else null
 
 
 ## Whether the player flies a cargo vessel now.
 func is_vessel() -> bool:
-	return main != null and main.player_alive and main.ship != null and StationCall.is_cargo_vessel(main.player_type())
+	return services != null and services.player_alive and services.ship != null and StationCall.is_cargo_vessel(services.player_type())
 
 
 ## Whether the player's ship carries cargo.
 func is_loaded() -> bool:
-	return main != null and StationCall.is_loaded(main.ship)
+	return services != null and StationCall.is_loaded(services.ship)
 
 
 ## Seconds the pods' work takes for the player's hull: a load when empty, an unload when loaded, of the blocks still to move.
 func hold_s() -> float:
 	if time_override_s > 0.0:
 		return time_override_s
-	if main == null:
+	if services == null:
 		return 0.0
-	return CargoLoadTime.of(main.player_type(), not is_loaded(), StationCall.blocks_to_move(main.ship))
+	return CargoLoadTime.of(services.player_type(), not is_loaded(), StationCall.blocks_to_move(services.ship))
 
 
 ## Whether the cargo bay offers the player its hold now (the bay targeted, within reach, in a cargo vessel, no visit under way).
 func offered() -> bool:
-	return main != null and main.interactions != null and main.interactions.offer() != null \
-			and main.interactions.offer() == _interaction()
+	return services != null and services.interactions != null and services.interactions.offer() != null \
+			and services.interactions.offer() == _interaction()
 
 
-## The visit holds the player's controls (`Main.controls_locked`).
+## The visit holds the player's controls (`GameServices.controls_locked`).
 func locks_controls() -> bool:
 	return visit != null
 
 
 ## The pilot may abort the visit now (`AutopilotAbort`): at any stage.
 func abort_offered() -> bool:
-	return visit != null and main != null and main.player_alive
+	return visit != null and services != null and services.player_alive
 
 
 ## How far the pods' work has run, 0..1.
@@ -163,14 +163,14 @@ func holds_bay() -> bool:
 ## or any ship parked in the way).
 func on_cargo_lane() -> bool:
 	var s: Station = station()
-	if s == null or main == null or not main.player_alive or main.ship == null or not is_instance_valid(main.ship):
+	if s == null or services == null or not services.player_alive or services.ship == null or not is_instance_valid(services.ship):
 		return false
-	return CargoVisit.on_lane(_local(s, main.ship.global_position), _hold(s), _toward(s), DockingPlan.TURN_SHORT_M)
+	return CargoVisit.on_lane(_local(s, services.ship.global_position), _hold(s), _toward(s), DockingPlan.TURN_SHORT_M)
 
 
 ## How the cargo bay stands for the player's visit (Q138): its traffic freighter's phase, free without traffic.
 func bay_phase() -> CargoQueue.Phase:
-	return main.traffic.cargo_bay_phase() if main != null and main.traffic != null else CargoQueue.Phase.FREE
+	return services.traffic.cargo_bay_phase() if services != null and services.traffic != null else CargoQueue.Phase.FREE
 
 
 ## Why the player cannot start a visit now, or "".
@@ -182,7 +182,7 @@ func refusal() -> String:
 		return "no cargo bay"
 	if visit != null:
 		return "a cargo visit is under way"
-	if main.ship.global_position.distance_to(s.cargo_bay.global_position) > Station.BAY_REACH_M:
+	if services.ship.global_position.distance_to(s.cargo_bay.global_position) > Station.BAY_REACH_M:
 		return "out of the cargo bay's reach (%.0f m)" % Station.BAY_REACH_M
 	var scene: CargoPodScene = s.cargo_pods.cargo if s.cargo_pods != null else null
 	if scene != null and scene.loaded():
@@ -197,20 +197,20 @@ func start_player() -> String:
 	if not why.is_empty():
 		return why
 	var s: Station = station()
-	_ship = main.ship
+	_ship = services.ship
 	_capability = ShipCapability.from_spec(_ship.spec, _ship.get_layout())
 	_assist_was = _ship.assist_on
 	_ship.assist_on = true
 	visit = CargoVisit.new(not is_loaded(), hold_s())  # the ship's cargo state picks the work: a loaded ship unloads
-	_keep_out = DockKeepOut.build(_keep_out_boxes(), _turn(s), main.docking.clear_m, main.docking.via_m)
+	_keep_out = DockKeepOut.build(_keep_out_boxes(), _turn(s), services.docking.clear_m, services.docking.via_m)
 	_go_in_or_wait(s)
 	return ""
 
 
 ## The cargo bay's waiting spot in the station's frame (Q138): off the cargo lane, away from the docking lane.
 func wait_spot(s: Station) -> Vector3:
-	if main != null and main.traffic != null:
-		return main.traffic.cargo_wait_spot()
+	if services != null and services.traffic != null:
+		return services.traffic.cargo_wait_spot()
 	return CargoQueue.spot(_hold(s), _toward(s))
 
 
@@ -220,10 +220,10 @@ func _go_in_or_wait(s: Station) -> void:
 	if CargoQueue.player_waits(bay_phase()):
 		if visit.state != CargoVisit.State.QUEUE:
 			visit.enter(CargoVisit.State.QUEUE)
-			_queue_keep_out = DockKeepOut.build(_keep_out_boxes(), wait_spot(s), main.docking.clear_m, main.docking.via_m)
+			_queue_keep_out = DockKeepOut.build(_keep_out_boxes(), wait_spot(s), services.docking.clear_m, services.docking.via_m)
 		return
-	if main.traffic != null:
-		main.traffic.give_way_at_cargo_bay()
+	if services.traffic != null:
+		services.traffic.give_way_at_cargo_bay()
 	if CargoVisit.on_lane(_local(s, _ship.global_position), _hold(s), _toward(s), DockingPlan.TURN_SHORT_M):
 		visit.enter(CargoVisit.State.BACK_IN)  # already on the lane: straight in
 	else:
@@ -261,7 +261,7 @@ func skip() -> void:
 		return
 	var s: Station = station()
 	_ship.global_transform = Transform3D(Basis.looking_at(-(s.global_basis * _toward(s)), s.global_basis.y), s.to_global(_hold(s)))
-	_ship.linear_velocity = main.world.anchored_velocity()
+	_ship.linear_velocity = services.world.anchored_velocity()
 	_ship.angular_velocity = Vector3.ZERO
 	_ship.reset_physics_interpolation()
 	_start_work(s)
@@ -279,17 +279,17 @@ func step_player(_delta: float) -> FlightCommand:
 	if visit == null or s == null or not is_instance_valid(_ship):
 		return null
 	var xform: Transform3D = s.global_transform
-	var velocity: Vector3 = _ship.linear_velocity - main.world.anchored_velocity()
+	var velocity: Vector3 = _ship.linear_velocity - services.world.anchored_velocity()
 	if visit.state == CargoVisit.State.QUEUE:  # to the waiting spot, and held there
 		var spot: Vector3 = _queue_keep_out.next_target(_local(s, _ship.global_position))
-		var via: float = 0.0 if spot.is_equal_approx(_queue_keep_out.goal) else main.docking.via_mps
+		var via: float = 0.0 if spot.is_equal_approx(_queue_keep_out.goal) else services.docking.via_mps
 		return DockAutopilot.approach(_ship.global_position, velocity, _ship.global_basis, xform * spot,
-				main.docking.approach_mps, via, _capability)
+				services.docking.approach_mps, via, _capability)
 	if visit.state == CargoVisit.State.APPROACH:
 		var target: Vector3 = _keep_out.next_target(_local(s, _ship.global_position))
-		var arrive: float = 0.0 if target.is_equal_approx(_keep_out.goal) else main.docking.via_mps
+		var arrive: float = 0.0 if target.is_equal_approx(_keep_out.goal) else services.docking.via_mps
 		return DockAutopilot.approach(_ship.global_position, velocity, _ship.global_basis, xform * target,
-				main.docking.approach_mps, arrive, _capability)
+				services.docking.approach_mps, arrive, _capability)
 	# Backing in, and held at the hold point while the pods work.
 	return CargoVisit.back_in(_ship.global_position, velocity, _ship.global_basis, xform * _hold(s), xform.basis * _toward(s),
 			xform.basis.y, DockingPlan.FREIGHTER_CRUISE_MPS, _capability)
@@ -334,20 +334,20 @@ func complete() -> void:
 ## bay), stern to the bay as the traffic's freighters lie, and targets the bay. "" or why not.
 func park(out_m: float = 0.0) -> String:
 	var s: Station = station()
-	if s == null or not main.player_alive:
+	if s == null or not services.player_alive:
 		return "no station or no player"
 	if visit != null:
 		return "a cargo visit is under way"
-	main.world.return_home()  # the station's rail first (M7-T71)
+	services.world.return_home()  # the station's rail first (M7-T71)
 	var hold: Vector3 = _hold(s)
 	var toward: Vector3 = _toward(s)
 	var pose := Transform3D(Basis.looking_at(-(s.global_basis * toward), s.global_basis.y), s.to_global(hold))
 	if out_m > 0.0:
 		var at: Vector3 = s.to_global(hold + (-toward + Vector3.RIGHT).normalized() * out_m)
 		pose = Transform3D(Basis.looking_at(s.global_position + s.global_basis * hold - at, s.global_basis.y), at)
-	main.ship.reset_to(pose)
-	main.ship.linear_velocity = main.world.rest_velocity()
-	main.ship.angular_velocity = Vector3.ZERO
+	services.ship.reset_to(pose)
+	services.ship.linear_velocity = services.world.rest_velocity()
+	services.ship.angular_velocity = Vector3.ZERO
 	_select_left_s = SELECT_RETRY_S
 	_select_bay()
 	return ""
@@ -373,16 +373,16 @@ func _interaction() -> TargetInteraction:
 
 # The visit's stages: on to the lane, backed in, the pods' work, done.
 func _step_visit(s: Station, delta: float) -> void:
-	if not main.player_alive or main.ship != _ship or not is_instance_valid(_ship) or s == null:
-		abort("the ship is lost" if not main.player_alive else "the ship changed")
+	if not services.player_alive or services.ship != _ship or not is_instance_valid(_ship) or s == null:
+		abort("the ship is lost" if not services.player_alive else "the ship changed")
 		return
 	visit.held = _cargo != null and is_instance_valid(_cargo) and _cargo.held_up()
 	visit.raided = _cargo != null and is_instance_valid(_cargo) and _cargo.raided()
 	visit.advance(delta)
 	var local: Vector3 = _local(s, _ship.global_position)
-	var local_velocity: Vector3 = s.global_basis.inverse() * (_ship.linear_velocity - main.world.anchored_velocity())
-	if (visit.state == CargoVisit.State.APPROACH or visit.state == CargoVisit.State.BACK_IN) and main.traffic != null:
-		main.traffic.give_way_at_cargo_bay()  # one that came onto the lane meanwhile gives way too
+	var local_velocity: Vector3 = s.global_basis.inverse() * (_ship.linear_velocity - services.world.anchored_velocity())
+	if (visit.state == CargoVisit.State.APPROACH or visit.state == CargoVisit.State.BACK_IN) and services.traffic != null:
+		services.traffic.give_way_at_cargo_bay()  # one that came onto the lane meanwhile gives way too
 	match visit.state:
 		CargoVisit.State.QUEUE:
 			_go_in_or_wait(s)
@@ -483,10 +483,10 @@ func _say(line: String) -> void:
 
 func _select_bay() -> bool:
 	var s: Station = station()
-	if s == null or main.ship == null:
+	if s == null or services.ship == null:
 		return false
-	return main.ship.targeting.selected_id() == s.cargo_bay.targetable.get_instance_id() \
-			or main.ship.targeting.select_id(s.cargo_bay.targetable.get_instance_id())
+	return services.ship.targeting.selected_id() == s.cargo_bay.targetable.get_instance_id() \
+			or services.ship.targeting.select_id(s.cargo_bay.targetable.get_instance_id())
 
 
 # --- console -----------------------------------------------------------------------------------------------------------
@@ -495,12 +495,12 @@ func _select_bay() -> bool:
 func _register_console() -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
 		&"vessel": {"get": is_vessel, "doc": "The player's hull is a cargo vessel (the Saturns, the Bokmai)"},
-		&"call": {"get": func() -> String: return StationCall.kind_name(main.player_type()) if main != null else "none",
+		&"call": {"get": func() -> String: return StationCall.kind_name(services.player_type()) if services != null else "none",
 				"doc": "How the player's hull calls at the station: docking_bay, cargo_bay or standoff"},
 		&"loaded": {"get": is_loaded, "doc": "The player's ship carries cargo (loaded until every block is off, empty until every block is on)"},
-		&"blocks_on": {"get": func() -> int: return StationCall.blocks_on(main.ship).size() if main != null else 0,
+		&"blocks_on": {"get": func() -> int: return StationCall.blocks_on(services.ship).size() if services != null else 0,
 				"doc": "Cargo blocks on the player's ship now"},
-		&"blocks_total": {"get": func() -> int: return StationCall.blocks_total(main.ship) if main != null else 0,
+		&"blocks_total": {"get": func() -> int: return StationCall.blocks_total(services.ship) if services != null else 0,
 				"doc": "Cargo blocks its hull carries when full"},
 		&"offered": {"get": offered, "doc": "A short hold of X starts a cargo visit now (the bay targeted, within reach)"},
 		&"hold_s": {"get": func() -> float: return hold_s() if is_vessel() else 0.0, "unit": "s",
@@ -533,7 +533,7 @@ func _register_console() -> void:
 
 ## The cargo bay's line for `cargo status`: the traffic's freighters there, and the player's place.
 func queue_text() -> String:
-	var ships: String = main.traffic.cargo_bay_ships() if main != null and main.traffic != null else "none"
+	var ships: String = services.traffic.cargo_bay_ships() if services != null and services.traffic != null else "none"
 	var player: String = "none"
 	if visit != null:
 		player = "next in line" if visit.state == CargoVisit.State.QUEUE else "at the bay (%s)" % visit.state_name()
@@ -542,23 +542,23 @@ func queue_text() -> String:
 
 func _to_spot_m() -> float:
 	var s: Station = station()
-	if s == null or main.ship == null:
+	if s == null or services.ship == null:
 		return INF
-	return main.ship.global_position.distance_to(s.to_global(wait_spot(s)))
+	return services.ship.global_position.distance_to(s.to_global(wait_spot(s)))
 
 
 func _to_hold_m() -> float:
 	var s: Station = station()
-	if s == null or main.ship == null:
+	if s == null or services.ship == null:
 		return INF
-	return main.ship.global_position.distance_to(s.to_global(_hold(s)))
+	return services.ship.global_position.distance_to(s.to_global(_hold(s)))
 
 
 func _standoff_m() -> float:
 	var s: Station = station()
-	if s == null or main.ship == null:
+	if s == null or services.ship == null:
 		return INF
-	return StandoffArea.station().distance_to(s.to_local(main.ship.global_position))
+	return StandoffArea.station().distance_to(s.to_local(services.ship.global_position))
 
 
 func _cmd_cargo(args: Dictionary) -> ConsoleResult:
@@ -575,17 +575,17 @@ func _cmd_cargo(args: Dictionary) -> ConsoleResult:
 			var why: String = abort()
 			return ConsoleResult.failure(why) if not why.is_empty() else ConsoleResult.line("cargo visit aborted")
 		&"load", &"unload":
-			if main.ship == null:
+			if services.ship == null:
 				return ConsoleResult.failure("no player ship")
 			if visit != null:
 				return ConsoleResult.failure("a cargo visit is under way")
-			StationCall.set_loaded(main.ship, StringName(args[&"action"]) == &"load")
+			StationCall.set_loaded(services.ship, StringName(args[&"action"]) == &"load")
 			return ConsoleResult.line("cargo %s" % ("loaded" if is_loaded() else "empty"))
 		&"time":
 			time_override_s = value
 			return ConsoleResult.line("the pods' work takes %s" % ("%.1f s" % time_override_s if time_override_s > 0.0 else "the traffic's time"))
 	return ConsoleResult.line("%s: %s, cargo %s (blocks %d/%d on), %s; work %.1f s; visit %s; loads %d, unloads %d, aborts %d; %s" % [
-			main.player_type(), StationCall.kind_name(main.player_type()), "loaded" if is_loaded() else "empty",
-			StationCall.blocks_on(main.ship).size(), StationCall.blocks_total(main.ship),
+			services.player_type(), StationCall.kind_name(services.player_type()), "loaded" if is_loaded() else "empty",
+			StationCall.blocks_on(services.ship).size(), StationCall.blocks_total(services.ship),
 			"offered" if offered() else "not offered", hold_s() if is_vessel() else 0.0,
 			visit.describe() if visit != null else "none", loads, unloads, aborts, queue_text()])

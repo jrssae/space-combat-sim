@@ -1,0 +1,49 @@
+class_name HangarCraft
+extends RefCounted
+## How a hangar's craft are made ready from the ship pool: which kind of pilot and name they get, and that they fly for the
+## carrier's side. Static; the hangar passes everything in and takes the combatant back.
+
+
+## Takes a craft of `type` from `pool` for cradle `index` of `carrier_ship` (`body` is its node), placed on that cradle, or null when the pool,
+## the world or a brain cannot be had. `sent` seeds the names; `callsign_wing` picks a fighter's callsign.
+static func acquire(pool: ShipPool, world: WorldFrame, carrier_ship: CapitalShip, body: RigidBody3D, cradles: CarrierCradles,
+		index: int, type: StringName, sent: int, callsign_wing: int) -> Combatant:
+	if pool == null or world == null or pool.free_count(type) <= 0:
+		return null
+	var at: UniversePos = world.to_universe(body.global_transform * cradles.positions[index])
+	var fighter: bool = is_fighter(type)
+	var callsign: String = ShipCatalog.entry_text(type, "callsign").capitalize() if not fighter else \
+			HangarRules.callsign(carrier_ship.faction, callsign_wing)
+	var label: String = pool.next_name(callsign if not callsign.is_empty() else "Craft") if fighter \
+			else pool.name_for(type, hash([String(carrier_ship.name), "hangar name", sent]), callsign if not callsign.is_empty() else "Craft")
+	var made: Dictionary = BrainFactory.from_behaviour(behaviour(type), at, hash([label, String(carrier_ship.name), sent]))
+	if not bool(made.get("ok", false)):
+		return null
+	var combatant: Combatant = pool.acquire(label, at, body.global_basis * cradles.bases[index], body.linear_velocity,
+			made["brain"] as PilotBrain, type)
+	if combatant != null and combatant.faction != carrier_ship.faction:
+		give_faction(combatant, carrier_ship.faction)
+	# A crew shuttle wears its ship's colours, its number kept by its cradle across trips.
+	HomeLivery.paint(combatant, String(carrier_ship.type_id), "%s %s" % [String(carrier_ship.name), type], index)
+	return combatant
+
+
+static func is_fighter(type: StringName) -> bool:
+	return ShipCatalog.entry_text(type, "role") == "fighter"
+
+
+# A launched craft's pilot: its catalogue profile, a civilian shuttle holding where it is let go.
+static func behaviour(type: StringName) -> Dictionary:
+	var profile: String = ShipCatalog.entry_text(type, "ai_profile")
+	if profile.is_empty() or profile == "civilian":
+		return {"type": "idle", "hold": false}
+	return {"type": "ai", "profile": profile}
+
+
+# A pooled ship flies for the carrier's side: its hull, marker, guns, targeting and pilot all read it (as the bench's sides).
+static func give_faction(c: Combatant, faction: StringName) -> void:
+	c.faction = faction
+	c.targetable.faction = faction
+	c.damageable.faction = faction
+	c.cannon.faction = faction
+	c.ship.targeting.system.own_faction = faction

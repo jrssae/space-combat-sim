@@ -7,7 +7,9 @@ quadrics, weighted by area), plus a little for its length so flat regions thin e
 Collapses are done in rounds, each a set of edges that cannot disturb one another (no two closer than one edge apart), so a
 round is plain array work and the result does not depend on any order of visiting. A collapse is refused when it would pinch
 the skin (its ends share more than their two side vertices) or fold a face over, so a watertight mesh stays watertight.
-The same mesh and target give the same result.
+The same mesh and target give the same result, on every machine: costs are ranked at ``COST_BITS`` significant bits, so the
+last-bit differences between one CPU's maths and another's (ARM and x86 round sums and solves differently) cannot reorder edges
+that cost the same.
 """
 
 from __future__ import annotations
@@ -18,6 +20,15 @@ LENGTH_WEIGHT = 0.02  # an edge's length counts as this share of it off the surf
 FOLD_COS = 0.1  # a face may not turn further than this cosine from where it faced
 MAX_ROUNDS = 400
 APART_PASSES = 8  # passes a round takes to fill its set of collapses
+COST_BITS = 20  # significant bits a cost is ranked at (about six digits): equal costs then fall back to edge order on every machine
+
+
+def _steady(cost: np.ndarray) -> np.ndarray:
+    """The costs as ranked: rounded so that equal costs stay equal whichever CPU computed them. Binary, not decimal: a hull on
+    a grid has costs with short binary fractions, which then sit on a step instead of halfway between two."""
+    mantissa, exponent = np.frexp(cost)
+    steady = np.ldexp(np.round(mantissa * 2.0**COST_BITS) / 2.0**COST_BITS, exponent)
+    return np.where(np.isfinite(cost), steady, cost)
 
 
 def _edges(faces: np.ndarray, count: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -139,7 +150,7 @@ def decimate(vertices: np.ndarray, faces: np.ndarray, triangles: int) -> tuple[n
         rim[a[uses != 2]] = True
         rim[b[uses != 2]] = True
         cost[rim[a] | rim[b] | np.isin(a * len(v) + b, refused)] = np.inf
-        order = np.argsort(cost, kind="stable")
+        order = np.argsort(_steady(cost), kind="stable")
         rank = np.empty(len(order), dtype=np.int64)
         rank[order] = np.arange(len(order))
         candidates = order[:min(len(order), max(3 * need, 64))]

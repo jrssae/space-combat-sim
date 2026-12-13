@@ -84,3 +84,27 @@ func test_unknown_values_fall_back_to_native() -> void:
 	assert_eq(plan["upscaler"], &"native")
 	assert_eq(Upscaling.plan(&"auto", &"auto", 0.75)["upscaler"], &"native", "auto is gone")
 	assert_eq(plan["scale"], 1.0)
+
+
+# M9-T23: adaptive resolution under the player's choice.
+func test_adaptive_scale_under_native_upscales_with_fsr1() -> void:
+	var native: Dictionary = Upscaling.plan(&"native", &"quality", 0.75)
+	assert_eq(Upscaling.adaptive_plan(native, 1.0), native, "at the top: the plan as it was")
+	var lowered: Dictionary = Upscaling.adaptive_plan(native, 0.72)
+	assert_eq(lowered["mode"], Viewport.SCALING_3D_MODE_FSR)
+	assert_eq(lowered["scale"], 0.72)
+	assert_eq(lowered["upscaler"], &"native", "the setting is untouched")
+	assert_eq(native["scale"], 1.0, "the plan itself is not changed")
+
+
+func test_adaptive_scale_under_a_preset_keeps_the_players_upscaler() -> void:
+	var bilinear: Dictionary = Upscaling.plan(&"bilinear", &"quality", 0.75)
+	assert_eq(Upscaling.adaptive_plan(bilinear, 0.58)["mode"], Viewport.SCALING_3D_MODE_BILINEAR)
+	assert_eq(Upscaling.adaptive_plan(bilinear, 0.9), bilinear, "never above the preset")
+
+
+func test_adaptive_scale_stays_out_of_fsr2_and_of_presets_at_the_floor() -> void:
+	assert_true(Upscaling.adaptive_allowed(Upscaling.plan(&"native", &"quality", 0.75)))
+	assert_true(Upscaling.adaptive_allowed(Upscaling.plan(&"fsr1", &"balanced", 0.75)))
+	assert_false(Upscaling.adaptive_allowed(Upscaling.plan(&"fsr2", &"quality", 0.75)))
+	assert_false(Upscaling.adaptive_allowed(Upscaling.plan(&"fsr1", &"performance", 0.75)))

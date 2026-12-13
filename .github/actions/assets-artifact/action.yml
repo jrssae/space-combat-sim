@@ -1,0 +1,36 @@
+# Hands the generated assets to jobs on another system as the artifact "generated-assets" (M9 D9.1: the generator never runs
+# on Windows; shared by ci.yml and release.yml, M9-T17). Runs on Linux only.
+name: Generated assets as an artifact
+description: Restores the cached generated assets (building them if the cache has none) and uploads them.
+
+runs:
+  using: composite
+  steps:
+    - name: Restore generated assets
+      id: assets
+      uses: actions/cache/restore@v4
+      with:
+        path: assets/generated
+        key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**') }}
+
+    # Only on a cache miss (in CI: the entry evicted since the assets job, or never saved by it).
+    - name: Set up Python
+      if: steps.assets.outputs.cache-hit != 'true'
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Generate assets
+      if: steps.assets.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        python -m pip install numpy
+        scripts/gen_assets.sh
+
+    - name: Upload generated assets
+      uses: actions/upload-artifact@v4
+      with:
+        name: generated-assets
+        path: assets/generated/
+        if-no-files-found: error
+        retention-days: 3

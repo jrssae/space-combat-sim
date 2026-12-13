@@ -34,9 +34,10 @@ SCS_RECORD_FIXTURES=1 GUT_SLOW=1 .tools/godot/godot --headless --path . -s addon
     -gtest=res://tests/unit/test_core_state.gd -gexit
 ```
 
-The Q16 fights (`brain_tolerance.json`, `flight_parity_fight.json`) hold two references each: the GDScript fight on the
+The Q16 fights (`brain_tolerance.json`, `flight_parity_fight.json`) held two references each: the GDScript fight on the
 single-thread step (Q16's reference, which the native code matched bit for bit on that step when recorded) and the native
-fight on the delayed step (the threaded step's bit-for-bit reference). See each test's header for what is gated.
+fight on the delayed step (the threaded step's bit-for-bit reference). `brain_tolerance.json` holds only the native one
+since its GDScript half was retired on Godot 4.8 (below). See each test's header for what is gated.
 
 **M7-T16 re-recorded the native entries** (the raider rebuilt to its reference model: a new hull, hit volumes and muzzles move
 every seeded battle with raiders in it). `ParityFixture.rerecorded(file, case, value[, key])` writes what the test just flew
@@ -48,8 +49,8 @@ SCS_RECORD_FIXTURES=1 GUT_SLOW=1 .tools/godot/godot --headless --path . -s addon
     -gtest=res://tests/integration/test_brain_tolerance.gd,res://tests/integration/test_flight_parity_fight.gd,res://tests/integration/test_weapon_rows_battle.gd,res://tests/unit/test_bolt_rows.gd,res://tests/unit/test_core_state.gd,res://tests/unit/test_driver_step.gd,res://tests/unit/test_row_commands.gd
 ```
 
-The GDScript entries (`gdscript`, `gdscript_*`) stay as recorded at `0586e3e` on the old raider: `brain_tolerance` still holds
-Q16's hits and mix against them; `flight_parity_fight` prints its mix against them (12 points on the new hull) and gates the hits.
+The GDScript entries (`gdscript`, `gdscript_*`) stayed as recorded at `0586e3e` on the old raider: `brain_tolerance` held
+Q16's hits and mix against them and `flight_parity_fight` its hits and mix (both retired on Godot 4.8, see the last sections).
 What moved (old → new): `weapon_rows_battle` 933, 420, 174, 151, 25, 1 → 779, 380, 144, 145, 25, 1; the 100-ship battle of
 `bolt_rows`, `core_state`, `driver_step` and `row_commands` 62 → 67 hits (thinks 12 033 → 12 034 near and far, 8 238 → 8 239 far
 rate; the row, command, hit and pilot digests new); `brain_tolerance` native hits furball 264, 315, 256 → 268, 248, 285, spread
@@ -88,7 +89,8 @@ battle of `bolt_rows`, `core_state`, `driver_step` and `row_commands` 67 → 119
 12 034 → 12 037; the digests new); `flight_parity_fight` 43 → 95 hits over 10 s and 144 → 247 over 30 s, mix attack 20 evade 5 →
 attack 16 evade 9; `brain_tolerance` native hits furball 268, 248, 285 → 485, 537, 457, spread 330, 324, 293 → 568, 561, 515.
 The GDScript entries cannot be flown again with two cannons, so both Q16 files print their hits against them, no longer gate
-them; `brain_tolerance` still gates the mix (within 5 points on every seed) and both gate the native step bit for bit.
+them; `brain_tolerance` then still gated the mix (within 5 points on every seed; retired on Godot 4.8, see the last section)
+and both gate the native step bit for bit.
 
 **Q79 re-recorded the same native entries**: the Starfury starts in alternating fire (one bolt every 0.125 s, the same bolt rate
 as Q76's linked pairs). Run as M7-T16's command above. What moved (old → new): `weapon_rows_battle` 1 156, 340, 133, 145, 24, 36 →
@@ -156,3 +158,136 @@ tick records and end states changed. Recorded on freshly generated assets, every
 fixed `magazine` to the arms' `hangar_r` and `hangar_l`, so hits on the drum's fore-face lattice land on the hangars. Counts as
 before (beams 1 171 hits, 17 events; blasts 142, 138 hits, 131 events); the tick by tick records and end states changed.
 Recorded on freshly generated assets, every case run again.
+
+
+**M9-T04 re-recorded** `brain_tolerance`, `pilot_kernels` and `turret_kernel`: the native kernels take their transcendentals from
+the `libm` crate (the same bits on Linux and Windows) instead of the host's libm, so a few results moved in their last bits.
+Run with the M7-T16 command's list plus `res://tests/unit/test_pilot_kernels.gd,res://tests/unit/test_turret_kernel.gd`; only
+these three files changed, every other recording (the 100-ship battles, `flight_parity_fight`, `weapon_rows_battle`,
+`core_state`, `sim_core`, `pilot_kernels_in_play`, `targeting_on_read`) still matches bit for bit. What moved (old → new):
+
+- `brain_tolerance` native, `furball_50_seed_2` and `spread_50_seed_2`: one ship's position at 10 s (by 8e-6 m and 1e-4 m);
+  hits (248, 324) and mix unchanged; the other four cases unchanged.
+- `pilot_kernels` `avoidance` 10 of 600 filtered velocities, `ties` 6 of 400, by at most 4 and 2 32-bit ULP; no urgency
+  verdict and no tie's side changed; `lanes` unchanged. **The moved `avoidance` and `ties` entries end their GDScript
+  provenance** (`AvoidanceMath`, recorded at M4-T42): they are native self-recordings from here on; `lanes` is still the
+  GDScript verdicts.
+- `turret_kernel` `seed_7` 594 of 600 ticks, `rebase_at_90` 239 of 240, `relation_changed_at_120` 125 of 240: only each
+  turret's logged aim error (`angle_to`, now `libm::atan2f`) moved, in its last digit; every pick, aim vector, shot,
+  projectile made, hit, kill and the end counts are byte for byte the old log's (compared field by field against the build
+  before M9-T04). Already a native recording since M7-T64.
+
+
+**M9-T05: the recordings on Windows.** The recordings are Linux's bits. A run that goes through Jolt (not cross-platform
+deterministic, D9.5), GDScript gameplay or the engine's trig (the host's libm) gives other last bits on Windows, so
+`ParityFixture.exact()` (Linux, unless `SCS_PARITY_WINDOWS_MODE=1` forces the Windows mode there) decides per case whether the
+recording is read bit for bit. The Windows mode never reads a Linux digest and never records. The 20 test files on `m9`:
+
+- **Exact everywhere** (no Jolt step, no engine trig; stepped by hand), read in both modes: `contact_field`, `sweep_cells`,
+  `bolt_sync`, `hit_broad_phase`, `hit_scale`, `targeting_on_read`; `mine_kernel`'s `edge_of_a_trigger`,
+  `pilot_kernels_in_play`'s `facades`.
+- **Pure native, exact with `libm`** (M9-T04), read in both modes: `pilot_kernels`.
+- **Turned inputs, made portable**, read in both modes: `ram_sweep_cull`, `body_registry`, `sim_core`'s hit-sweep and ram cases.
+  Their bases come from `PortableBasis.from_euler` (`tests/fixtures/portable_basis.gd`): the engine's products over a 64-bit
+  `sin` and `cos` rounded to 32 bits, except at the angles where glibc's `sinf` or `cosf` is an ULP off that (about 1 % of
+  them), whose values are stored in `engine_trig.json` (2 228 angles, one case per test). On Linux the engine's basis is used
+  and each portable one must equal it (`PortableBasis.finish`), so no output was re-recorded.
+- **Windows mode** (the recording on Linux; in the Windows mode the run is compared with itself in one process):
+  `bolt_rows`, `core_state` (the battle and the selection signals; the melee and its Jolt contacts, 1 394 on Godot 4.8), `driver_step`,
+  `row_commands`: the battle again on six threads, bit for bit, plus the counts (hits, drivers hosted). `sim_core`'s
+  `flight_step_from_the_server`, `pilot_kernels_in_play`'s fight, `turret_kernel`'s three logs and `mine_kernel`'s belt: a
+  second run, bit for bit. `brain_tolerance` and `flight_parity_fight` (slow): the threaded fight against the delayed step
+  flown live, bit for bit; `flight_parity_fight`'s threaded fight against the delayed step flown live, bit for bit (its GDScript
+  tolerance gate was retired on Godot 4.8, below).
+  `weapon_rows_battle` (slow) needs nothing: it holds counts within 10 % of the recording, the same in both modes.
+
+
+**M9-T20 re-recorded** `brain_tolerance`, `turret_kernel` and `weapon_rows_battle`, after merging `main` (M10's work in
+progress, `d776625b`) into `m9` and moving M10's native code onto `libm` (35 calls on 29 lines in 11 files). Run with M9-T04's
+list. Both sides had re-recorded `brain_tolerance` and `turret_kernel`, so the merge took `main`'s as placeholders; `main`'s
+native build still gives them bit for bit on the merged tree, and every other recording (the 100-ship battles,
+`flight_parity_fight`, `pilot_kernels`, M10's `beam_landing`, `blast_landing`, `capital_helm`, `damage_rules`) matches as it
+was. What moved (old → new):
+
+- `brain_tolerance` native, `furball_50_seed_2` and `spread_50_seed_2`: one ship's position at 10 s (by 4e-5 m and 5e-4 m),
+  as at M9-T04; hits (446, 427) and mix unchanged; the other four cases unchanged.
+- `turret_kernel` `seed_7` 594 of 600 ticks, `rebase_at_90` 239 of 240, `relation_changed_at_120` 125 of 240: only each
+  turret's logged aim error (`libm::atan2f`), by at most 2e-7 of itself; every pick, aim vector, shot, projectile made, hit,
+  kill, mine and the end counts are the old log's (compared field by field against `main`'s native build).
+- `weapon_rows_battle` 966 → 967 hits (the other counts unchanged): not from this task. `origin/main` alone (its code, its
+  native build, assets from its generators) gives 967 too, and the battle is not bit for bit from run to run: a run under the
+  sharded suite's load gave 968 and 340 capitals' hits. Its gate (10 %) is what holds it.
+
+**M9-T20: M10's parity files** take M9-T05's classes. The 23 test files on `m9` now: M9-T05's 20 less `mine_kernel` (gone
+with its test in M10-T15), plus
+
+- **Exact everywhere:** `damage_rules` (synthetic hulls and ops on the damage store: no Jolt, no engine trig).
+- **Turned inputs, made portable:** `capital_helm` (still the GDScript helm's recording, within 1e-5). Its poses come from
+  `PortableBasis.from_axis_angle` (the engine's `Basis(axis, angle)` in its own 32-bit steps) and its flips from
+  `PortableBasis.from_euler`; 6 angles needed an entry (`engine_trig.json`'s `capital_helm_singles`). No output moved.
+- **Windows mode:** `beam_landing` (the seeded battle, Jolt and GDScript: one thread against six, bit for bit) and
+  `blast_landing` (the main scene: each case, one thread, the `delayed` step and the slow frame, against a six-thread run in
+  the same process, and the six-thread case against a second one).
+
+
+**M9.6-T04 re-recorded the Jolt-stepped recordings on Godot 4.8** (engine build `4.8.stable.official.6b1d9928d`, 2026-12-11, Linux).
+Jolt 5.6 changed contact and friction handling, so every recording that flies bodies through it moved in its last bits
+(the flight drifts from tick 3, the AI's commands follow two ticks later, the first hit lands differently near tick 80); the
+cause and the full list are in [../../../docs/research/m9.6-jolt-drift.md](../../../docs/research/m9.6-jolt-drift.md). Re-recorded
+from the native path, nine files: `sim_core` (`flight_step_from_the_server`), `pilot_kernels_in_play` (`fight_without_kernels`),
+`core_state` (`battle_on_the_old_paths`, `melee_rams`), `bolt_rows`, `driver_step` (`battle_near_and_far`, `battle_far_rate`),
+`row_commands`, `flight_parity_fight` (`native_30s`; `native_10s` unchanged), `brain_tolerance` (`native` of all six cases) and
+`beam_landing`. The three GDScript references with no recorder (`flight_step_from_the_server`, `fight_without_kernels`,
+`melee_rams`) were written with `ParityFixture.rerecorded` in one run and the tests put back to `stored`; `test_core_state`'s
+`MELEE_CONTACTS` takes the new count. What moved: the melee's Jolt contacts 2 959 → 1 394 (rams 11 → 13); `flight_parity_fight`
+30 s hits 201 → 200; `brain_tolerance` native hits furball 368, 446, 394 → 379, 445, 396, spread 460, 427, 378 → 462, 426, 378;
+the 100-ship battle's hits (93), kills (3) and thinks as before, its row, command, hit and pilot digests new. The other 15
+recordings (`weapon_rows_battle`, `blast_landing`, the kernels and the rest) are byte for byte as they were.
+
+**Godot 4.8: `brain_tolerance`'s GDScript half retired** (the maintainer's decision, 2026-12-11). Its `gdscript` entries were
+the 4.7.2-era fight on the GDScript brains, which the test's mix gate (each behaviour's share within 5 points) compared the
+native fight against. That path is gone, so the entries could never be taken again, and an engine change that moved the mix
+past the gate would have had no refresh path. The six `gdscript` entries and the mix gate are removed; the `native` entries
+(re-recorded on 4.8 above) are byte for byte as they were, and the threaded fight still matches them bit for bit. The three
+GDScript references with no recorder (`flight_step_from_the_server`, `fight_without_kernels`, `melee_rams`) are native
+self-snapshots since the 4.8 re-record: they now hold what the native path gave on 4.8.
+
+**Godot 4.8: `flight_parity_fight`'s GDScript half retired too** (the maintainer's rule, 2026-12-11: GDScript entries with no GDScript
+left that runs are removed). The `gdscript_10s` and `gdscript_30s` entries and what compared the native fight against them (the
+twin distance, the hits and the behaviour mix, all printed, and the check that the reference landed hits) are removed;
+`native_10s` and `native_30s` are byte for byte as they were, and the threaded fight still matches them bit for bit. Every
+recording that stays and was first taken from a GDScript path (`contact_field`, `sweep_cells`, `hit_broad_phase`, `hit_scale`,
+`damage_rules`, `capital_helm`, `pilot_kernels` `lanes`, `pilot_kernels_in_play` `facades`, the `selection_check_signals` of
+`core_state`) is held as the native code's regression snapshot: the native path reproduces it bit for bit, there is no GDScript
+side left to compare, and none of it is re-recorded from GDScript.
+
+**M9.6-T04: `ram_sweep_native.json`** replaces `tests/fixtures/ram_sweep_reference.gd` (a frozen copy of the GDScript ram sweep,
+`RamSweepReference`, that `test_ram_sweep_native` ran beside the native kernel). Recorded on Linux, 2026-12-11, by running that
+copy on the test's seeds (`capital_seed_6801`: 480 sweeps, 146 ram points, with the volumes each placed; `scale_seed_6802`: 40
+sweeps of a fighter resized beside a capital); the native kernel gave the same points, bit for bit, and the same volumes placed
+in the same run. The seeded hulls' turns are `PortableBasis` bases (class "turned inputs, made portable"): `engine_trig.json`
+gained the cases `ram_sweep_native_capital` and `ram_sweep_native_scale`, and the recording is read in both modes.
+
+**M9.6-T04: `RamBroadPhase` removed** (`tests/fixtures/ram_broad_phase.gd`, a GDScript twin of the native ram broad phase kept only
+for `test_ram_broad_phase`; the maintainer's rule: GDScript kept only as a test oracle for code that now runs in `native/` is
+removed). It had no recording to take: the test only checked its GDScript against properties of the pass (every pair whose spheres
+meet is a candidate, order, far pairs skipped, contact pairs always in). Those eight checks are Rust tests of `kernels::ram::pairs`
+in `native/src/kernels/tests.rs`, and the native pass keeps its recorded rounds in `sim_core.json`.
+
+**M9.6-T04: `ram_tracker.json`** replaces `tests/fixtures/ram_tracker.gd` (`RamTracker`, the GDScript twin of `ScsRamTracker` that
+`test_ram_tracker` ran beside it). Recorded on Linux, 2026-12-11, by running the twin and the native tracker side by side on the
+test's 1 500-tick seeded run (six bodies, contacts, thrust, swept and kept pairs, rebases): they gave the same bits. Kept: every
+landed ram (tick, hull, other, dv, severity, point, normal, relative speed; 2 945 of them, in digests of 100), the 2 832 answers to
+the pair queries and the count of swept meetings (783). Pure native with no trig or Jolt, read in both modes.
+
+**M9.6-T04: `missile_kernel.json`** replaces `MissileStandin.steer` (the GDScript proportional navigation `test_missile_kernel`
+held the native kernel to). Recorded on Linux, 2026-12-11, by running that maths beside the kernel: the kernel's steering on 5 000
+seeded inputs (digests of 100) and four seeded flights at a weaving target (every tick's velocity in digests of 100, the end point,
+whether the target was kept); both agreed bit for bit. The weave is now a triangle wave in plain arithmetic, so no host sine enters
+the flight and the recording reads the same everywhere.
+
+**M9.6-T04: `turret_kernel.json` gained `turned_toward_seed_20`**, replacing `TurretStandin.turned_toward` (the GDScript limited
+turn `test_turret_kernel` compared the native turn with). Recorded on Linux, 2026-12-11: the GDScript function's result for each of
+the 4 000 seeded inputs (engine libm), run beside the native turn, which agreed within the test's 2 ULP. The test reads the
+recording and keeps the 2 ULP tolerance, since the native turn takes its trig from the `libm` crate. The other cases of the file are
+untouched (the diff is additions only).

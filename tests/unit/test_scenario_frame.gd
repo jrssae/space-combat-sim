@@ -129,7 +129,7 @@ func test_the_epoch_and_the_forms_refuse_what_they_cannot_use() -> void:
 		"anchor.at must be": [{"place": "babylon5", "at": [1, 2]}, null],
 		"anchor.altitude_m must be": [{"body": "epsilon_iii", "altitude_m": 0}, null],
 		"anchor.orbit.a_m is missing": [{"orbit": {"body": "epsilon_iii", "e": 0.1}}, null],
-		"anchor.orbit.peri is not an orbit key": [{"orbit": {"body": "epsilon_iii", "a_m": 1.0e7, "peri": 3}}, null],
+		"anchor.orbit: unknown key 'peri'": [{"orbit": {"body": "epsilon_iii", "a_m": 1.0e7, "peri": 3}}, null],
 		"anchor.standin must be": [{"place": "babylon5", "standin": "yes"}, null],
 	}
 	for reason: String in refusals:

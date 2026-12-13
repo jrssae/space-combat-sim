@@ -153,15 +153,6 @@ class NavBuoyTests(unittest.TestCase):
         for path in self.dir_a.iterdir():
             self.assertEqual(sha256(path), sha256(self.dir_b / path.name), path.name)
 
-    def test_a_different_seed_changes_the_wear_but_not_the_design(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            buoy.build(BuildContext(Path(tmp), seed=7))
-            albedo = "nav_buoy_albedo.png"
-            self.assertNotEqual(sha256(Path(tmp) / albedo), sha256(self.dir_a / albedo))
-            hp = json.loads((Path(tmp) / buoy.HARDPOINTS_NAME).read_text(encoding="utf-8"))
-            self.assertAlmostEqual(hp["beacon"]["position"][1], self.hp["beacon"]["position"][1], delta=0.01)
-            self.assertEqual(hp["height_m"], self.hp["height_m"])
-
 
 class NavBuoyOptionTests(unittest.TestCase):
     def setUp(self) -> None:

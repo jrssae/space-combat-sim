@@ -1,7 +1,7 @@
 extends GutTest
 ## The hit broad phase's grid with hashed cells (M4-T34): `native/src/sweep_cells.rs` finds each projectile's candidates by
-## one lookup a cell, and gives the pairs and the work count the GDScript reference gave (recorded in
-## `tests/fixtures/parity/sweep_cells.json` before M4-T37 removed it and the sorted cells), per tick and against kept hulls, on
+## one lookup a cell, and gives the pairs and the work count of its recording (`tests/fixtures/parity/sweep_cells.json`, first taken from the
+## GDScript reference before M4-T37 removed it and the sorted cells), per tick and against kept hulls, on
 ## seeded mixes of fighters, capitals, rocks, hulls too odd to place and beams kilometres long. The kernel holds no engine
 ## type (T15's guard).
 
@@ -48,10 +48,10 @@ func _bolts(rng: RandomNumberGenerator, n: int, hull_mids: PackedVector3Array) -
 
 func test_the_pairs_and_the_work_are_the_same_with_hashed_cells() -> void:
 	var recorded: Variant = ParityFixture.stored(FIXTURE, "rounds_seed_3403")
-	assert_not_null(recorded, "the GDScript reference's rounds were recorded")
+	assert_not_null(recorded, "the rounds were recorded")
 	var hashed: Array = _rounds()
 	assert_eq(ParityFixture.encode(hashed), recorded,
-			"every round: the GDScript reference's pairs and work, per tick and against kept hulls (recorded)")
+			"every round: the recorded pairs and work, per tick and against kept hulls")
 
 
 # The seeded rounds (seed 3403) on the native grid: per round the pairs' digest and the work, per tick and against kept hulls.

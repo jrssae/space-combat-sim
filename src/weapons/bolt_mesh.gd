@@ -202,6 +202,13 @@ func note_rebase(_offset: Vector3 = Vector3.ZERO) -> void:
 		_quarantine.reset()
 
 
+## The shader warm-up (M9-T22) finds every look's multimesh made: otherwise it is made at the look's first shot.
+func prepare_warmup() -> void:
+	for look: int in _looks.size():
+		_instance(look, 1)
+		_instances[look].multimesh.visible_instance_count = 0
+
+
 # The multimesh of `look`, made on first need and grown to hold `count` instances.
 func _instance(look: int, count: int) -> MultiMeshInstance3D:
 	while _instances.size() <= look:

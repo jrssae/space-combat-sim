@@ -1,6 +1,6 @@
 class_name CarrierTactics
 extends RefCounted
-## What a weaponless carrier decides in a raid (M12-T19, Q30; the retreat rules of M8-T08, D83): it hangs back at a
+## What a weaponless carrier decides in a raid (M10-T19, Q30; the retreat rules of M8-T08, D83): it hangs back at a
 ## stand-off and shows an attacker its stern; its fighters go home when few of the raid are left, or one by one when badly
 ## hurt; it flees when it has taken its share of damage, when its raid is over or when every surviving fighter has docked.
 ## Fleeing is a jump through its own point once its drive has recharged, else a run for the jumpgate. Pure: numbers in, a
@@ -78,6 +78,23 @@ static func options(given: Dictionary, doctrine: Dictionary = {}) -> Dictionary:
 	out["wing_size"] = maxi(int(out["wing_size"]), 1)
 	out["weave_period_s"] = maxf(float(out["weave_period_s"]), 1.0)
 	return out
+
+
+## "" when `given`, a mission spawn's `carrier` block, holds only keys and words its readers know (`ScenarioLoader.CARRIER_KEYS`,
+## the options above), else why not: a misspelled key or word would otherwise fall back to a default unseen.
+static func problem(given: Variant, where: String) -> String:
+	if not (given is Dictionary):
+		return "%s must be an object" % where
+	var block: Dictionary = given
+	var stray: String = KeyCheck.problem(block, ScenarioLoader.CARRIER_KEYS + DEFAULTS.keys(), where)
+	if not stray.is_empty():
+		return stray
+	var words: Dictionary = {"class": CapitalStandin.CLASSES.keys(), "then": CarrierJumps.THENS,
+			"arrival": [ARRIVAL_DOCKED, ARRIVAL_BESIDE]}
+	for key: String in words:
+		if block.has(key) and not PackedStringArray(words[key]).has(str(block[key])):
+			return "%s.%s must be one of %s, got %s" % [where, key, ", ".join(PackedStringArray(words[key])), JSON.stringify(block[key])]
+	return ""
 
 
 ## The velocity the carrier holds against the frame's rest: none while the nearest enemy (`threat`, the vector to it) is

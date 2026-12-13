@@ -19,9 +19,9 @@ func test_the_launch_cuts_to_both_ships_at_rest_in_clear_space_and_the_turns_com
 			"the lessons follow the launch at once: no leg behind the instructor first")
 	assert_eq(Script_.new().opening_until(), &"flight_checks")
 	await _fly()
-	assert_eq(_api().step_name(), &"launch")
+	assert_eq(api().step_name(), &"launch")
 	assert_true(main.launches.locks_controls(), "the opening is the two-ship launch, a cinematic")
-	await _goto(&"flight_checks")
+	await goto(&"flight_checks")
 	assert_lt(_distance_to(Script_.LESSON_AT), 5.0, "the player is where the lessons start")
 	assert_gt(_distance_to(Vector3.ZERO), 7000.0, "clear of the station")
 	var instructor: Combatant = _ship("INSTRUCTOR")
@@ -36,9 +36,9 @@ func test_the_launch_cuts_to_both_ships_at_rest_in_clear_space_and_the_turns_com
 	assert_lt(_speed(), 1.0, "at rest, hands off")
 	assert_lt(_distance_to(Script_.LESSON_AT), 60.0, "and staying there")
 	assert_lt((instructor.ship.linear_velocity - main.world.rest_velocity()).length(), 2.0, "the instructor holds too")
-	await _wait_for("the first lesson", func() -> bool: return _api().checks.is_active(), 1800)
-	assert_eq(_api().checks.current.id, &"pitch", "a turn in place is the first lesson")
-	assert_false(_journal_has("fly INSTRUCTOR"), "nothing is flown behind the instructor before the controls are taught")
+	await wait_for("the first lesson", func() -> bool: return api().checks.is_active(), 1800)
+	assert_eq(api().checks.current.id, &"pitch", "a turn in place is the first lesson")
+	assert_false(journal_has("fly INSTRUCTOR"), "nothing is flown behind the instructor before the controls are taught")
 	var order: Array[StringName] = []
 	order.append_array(Script_.ATTITUDE_CHECKS)
 	order.append_array(Script_.THRUST_CHECKS)
@@ -46,17 +46,17 @@ func test_the_launch_cuts_to_both_ships_at_rest_in_clear_space_and_the_turns_com
 	assert_eq(order.slice(0, 5), [&"pitch", &"yaw", &"roll", &"main_pods", &"retros"] as Array[StringName])
 	for id: StringName in order:
 		assert_true(_check_open(id), "%s is the lesson now" % id)
-		assert_true(_run("checks pass").ok)
-		await _wait_for("the lesson after %s" % id, func() -> bool: return not _check_open(id), 1200)
+		assert_true(run("checks pass").ok)
+		await wait_for("the lesson after %s" % id, func() -> bool: return not _check_open(id), 1200)
 		if id != order[-1]:
-			await _wait_for("the next lesson", func() -> bool: return _api().checks.is_active(), 1200)
-	await _wait_for("the views", func() -> bool: return _api().step_name() == &"camera_lights", 1200)
+			await wait_for("the next lesson", func() -> bool: return api().checks.is_active(), 1200)
+	await wait_for("the views", func() -> bool: return api().step_name() == &"camera_lights", 1200)
 
 
 func test_a_launch_played_through_also_ends_at_rest_where_the_lessons_start() -> void:
 	await _fly()
-	await _wait_for("the launch's end", func() -> bool: return _api().step_name() == &"flight_checks", 9000)
-	assert_true(_journal_has("put player"), "the cut is a world change of the script")
+	await wait_for("the launch's end", func() -> bool: return api().step_name() == &"flight_checks", 9000)
+	assert_true(journal_has("put player"), "the cut is a world change of the script")
 	assert_lt(_distance_to(Script_.LESSON_AT), 30.0)
 	assert_false(main.controls_locked())
 	assert_null(main.camera_rig.playing_shot())
@@ -69,35 +69,35 @@ func test_a_launch_played_through_also_ends_at_rest_where_the_lessons_start() ->
 
 func test_with_auto_track_off_the_turns_start_with_nothing_said_about_it() -> void:
 	await _fly()
-	await _goto(&"flight_checks")
+	await goto(&"flight_checks")
 	var seen: Array[StringName] = []
-	await _wait_for("the pitch lesson", func() -> bool:
-		if _api().checks.is_active() and not seen.has(_api().checks.current.id):
-			seen.append(_api().checks.current.id)
+	await wait_for("the pitch lesson", func() -> bool:
+		if api().checks.is_active() and not seen.has(api().checks.current.id):
+			seen.append(api().checks.current.id)
 		return _check_open(&"pitch"), 1800)
 	assert_eq(seen, [&"pitch"] as Array[StringName], "auto-track is off: no word about it")
-	assert_almost_eq(_api().fact(&"auto_track"), 0.0, 1e-9)
+	assert_almost_eq(api().fact(&"auto_track"), 0.0, 1e-9)
 
 
 func test_with_auto_track_on_the_instructor_has_it_switched_off_first_naming_its_control() -> void:
 	await _fly()
-	await _goto(&"flight_checks")
+	await goto(&"flight_checks")
 	assert_true(main.ship.targeting.select_by_name("INSTRUCTOR"))
 	await _press(InputAdapter.AUTOTRACK)
 	await _ticks(5)
 	assert_true(main.ship.get_flight_output().tracking, "auto-track holds the nose on the instructor")
-	await _wait_for("the instructor's call", func() -> bool: return _check_open(&"autotrack_off"), 1800)
-	await _wait_for("the instructor's words", func() -> bool: return _line() == &"check_autotrack_off", 300)
+	await wait_for("the instructor's call", func() -> bool: return _check_open(&"autotrack_off"), 1800)
+	await wait_for("the instructor's words", func() -> bool: return _line() == &"check_autotrack_off", 300)
 	assert_true(main.mission.hint.is_showing())
 	assert_eq(main.mission.hint.label, "SWITCH AUTO-TRACK OFF")
-	var check: ControlCheck = _api().check_book.make(&"autotrack_off")
+	var check: ControlCheck = api().check_book.make(&"autotrack_off")
 	assert_eq(main.mission.hint.buttons, ControlHintText.bindings(check), "the live pad button and key are named")
 	assert_string_contains(main.mission.hint.buttons, "X")
 	assert_string_contains(main.mission.hint.buttons, "/", "a key beside the pad's button")
 	await _ticks(180)
 	assert_true(_check_open(&"autotrack_off"), "it waits until auto-track is off: no pitch lesson meanwhile")
 	await _press(InputAdapter.AUTOTRACK)
-	await _wait_for("the pitch lesson", func() -> bool: return _check_open(&"pitch"), 600)
+	await wait_for("the pitch lesson", func() -> bool: return _check_open(&"pitch"), 600)
 	assert_false(main.ship.get_flight_output().tracking)
 
 
@@ -111,15 +111,15 @@ func test_the_view_lesson_asks_for_the_view_the_pilot_is_not_in_and_needs_the_ch
 			await _ticks(2)
 			Game.flow = GameFlow.new()
 		await _fly()
-		await _goto(&"flight_checks")
+		await goto(&"flight_checks")
 		if (main.camera_rig.mode == CameraRig.Mode.COCKPIT) != start_in_cockpit:
 			await _press(InputAdapter.TOGGLE_CAMERA)
 		assert_eq(main.camera_rig.mode == CameraRig.Mode.COCKPIT, start_in_cockpit)
-		await _goto(&"camera_lights")
+		await goto(&"camera_lights")
 		var first: StringName = &"camera_to_chase" if start_in_cockpit else &"camera_to_cockpit"
 		var second: StringName = &"camera_to_cockpit" if start_in_cockpit else &"camera_to_chase"
 		await _await_check(first, 1200)
-		await _wait_for("the call for the other view than the one on", func() -> bool: return _line() == StringName("check_%s" % first), 300)
+		await wait_for("the call for the other view than the one on", func() -> bool: return _line() == StringName("check_%s" % first), 300)
 		assert_eq(main.mission.hint.label, "SWITCH TO THE %s VIEW" % ("CHASE" if start_in_cockpit else "COCKPIT"))
 		await _ticks(120)
 		assert_true(_check_open(first), "hands off, the view is the same: not passed")
@@ -127,7 +127,7 @@ func test_the_view_lesson_asks_for_the_view_the_pilot_is_not_in_and_needs_the_ch
 		assert_ne(main.camera_rig.mode == CameraRig.Mode.COCKPIT, start_in_cockpit, "the view changed")
 		await _await_check(second, 600)
 		await _press(InputAdapter.TOGGLE_CAMERA)
-		await _wait_for("the look lesson", func() -> bool: return _check_open(&"free_look"), 600)
+		await wait_for("the look lesson", func() -> bool: return _check_open(&"free_look"), 600)
 		assert_eq(main.camera_rig.mode == CameraRig.Mode.COCKPIT, start_in_cockpit, "back in the view the pilot chose")
 
 
@@ -136,27 +136,27 @@ func test_the_view_lesson_asks_for_the_view_the_pilot_is_not_in_and_needs_the_ch
 
 func test_at_the_gate_the_pilot_is_told_to_target_it_and_to_hold_x_only_once_the_gate_takes_the_request() -> void:
 	await _fly()
-	await _goto(&"jumpgate")
+	await goto(&"jumpgate")
 	var gate: Jumpgate = main.gates.gate()
-	await _wait_for("the instruction to target the gate", func() -> bool: return _line() == &"instructor_gate_target", 1500)
+	await wait_for("the instruction to target the gate", func() -> bool: return _line() == &"instructor_gate_target", 1500)
 	main.ship.targeting.clear_selection()
 	await _ticks(600)
 	assert_false(_said(&"instructor_gate_cue"), "the run-in waits for the gate to be targeted")
-	assert_eq(_api().waypoint_name, "JUMPGATE")
+	assert_eq(api().waypoint_name, "JUMPGATE")
 	assert_true(main.ship.targeting.select_by_name("JUMPGATE"))
-	await _wait_for("the run-in's call", func() -> bool: return _said(&"instructor_gate_cue"), 120)
+	await wait_for("the run-in's call", func() -> bool: return _said(&"instructor_gate_cue"), 120)
 	var pilot := _ship("INSTRUCTOR").driver.brain as AiPilot
 	assert_eq(pilot.context.route.pace, Route.PACE_PLAYER, "the instructor leads at the pilot's pace")
 	# Inside the old 9 km mark but outside the gate's reach, at rest: no offer, so no call to hold X.
-	_put_player(_from_origin(_api().gate_point(Script_.GATE_NEAR_M - 500.0)))
+	_put_player(_from_origin(api().gate_point(Script_.GATE_NEAR_M - 500.0)))
 	await _ticks(600)
 	assert_false(main.gates.can_request_jump(), "the gate does not take a request from here (%s)" % main.gates.jump_refusal())
-	assert_almost_eq(_api().fact(&"gate_offer"), 0.0, 1e-9)
+	assert_almost_eq(api().fact(&"gate_offer"), 0.0, 1e-9)
 	assert_false(_said(&"instructor_gate_hold"), "no hold-X call before the gate offers the jump")
-	assert_false(_api().checks.is_active(), "and no check's hint repeating it")
-	_put_player(_from_origin(_api().gate_point(1500.0)))
-	await _wait_for("the gate's offer", func() -> bool: return main.gates.can_request_jump(), 120)
-	await _wait_for("the call to hold X", func() -> bool: return _said(&"instructor_gate_hold"), 30)
+	assert_false(api().checks.is_active(), "and no check's hint repeating it")
+	_put_player(_from_origin(api().gate_point(1500.0)))
+	await wait_for("the gate's offer", func() -> bool: return main.gates.can_request_jump(), 120)
+	await wait_for("the call to hold X", func() -> bool: return _said(&"instructor_gate_hold"), 30)
 	assert_lt(main.ship.global_position.distance_to(gate.global_position), main.gates.request_range_m() + 1.0,
 			"by the gate's own range check")
 
@@ -182,11 +182,11 @@ func _use(keyboard: bool) -> void:
 func test_a_line_names_its_control_as_bound_now_and_follows_a_rebind_and_a_change_of_device() -> void:
 	ControlProfiles.store.default_profile().apply_to_input_map()
 	await _fly()
-	await _goto(&"x_button")
+	await goto(&"x_button")
 	await _await_check(&"target_menu", 3600)
-	await _wait_for("the instructor's call for the target menu", func() -> bool: return _line() == &"check_target_menu", 600)
+	await wait_for("the instructor's call for the target menu", func() -> bool: return _line() == &"check_target_menu", 600)
 	var comms: CommsPanel = main.mission.comms
-	assert_string_contains(_api().dialog.current.text, "{action:target_cycle,target_next}", "the line is written with a placeholder")
+	assert_string_contains(api().dialog.current.text, "{action:target_cycle,target_next}", "the line is written with a placeholder")
 	_use(false)
 	var pad_button: String = BindingNames.first(InputMap.action_get_events(&"target_cycle"), BindingNames.pad_name)
 	assert_eq(comms.shown_text(), "Open the target menu: hold %s and pick NAV ONE." % pad_button, "on the pad: its button")
@@ -199,7 +199,7 @@ func test_a_line_names_its_control_as_bound_now_and_follows_a_rebind_and_a_chang
 	k.physical_keycode = KEY_K
 	_rebind(&"target_next", k)
 	assert_eq(comms.shown_text(), "Open the target menu: hold K and pick NAV ONE.", "a rebind made now shows now")
-	assert_eq(String(_run("get dialog.text").text()).contains("hold K"), true, "the console reads the same words")
+	assert_eq(String(run("get dialog.text").text()).contains("hold K"), true, "the console reads the same words")
 	var y := InputEventJoypadButton.new()
 	y.button_index = JOY_BUTTON_Y
 	_rebind(&"target_cycle", y)

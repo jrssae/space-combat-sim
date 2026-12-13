@@ -56,10 +56,6 @@ const OBJECTIVE_ROW_PX: float = 24.0
 const ESCORT_GAP_PX: float = 14.0
 const ESCORT_ROW_PX: float = 44.0
 const ESCORT_BAR: Vector2 = Vector2(240.0, 10.0)
-## A roster row's short form of what a wingman is doing, by behaviour id.
-const ROSTER_TAGS: Dictionary = {"formation": "FORM", "attack": "ATK", "evade": "EVADE", "retreat": "RETREAT",
-		"follow_path": "NAV", "idle": "IDLE", "none": "-", "docking": "DOCKING", "docked": "DOCKED", "holding": "HOLD",
-		"standing_by": "STAND BY"}
 
 
 ## One wingman's line in the roster: the hull bar (outline `bar_rect`, filled to `hull`, in `color`), and the callsign and tag
@@ -86,23 +82,23 @@ static func compute(input: HudInput) -> HudFrame:
 	_radar(input, f)
 	_waypoint(input, f)
 	CapitalMarksLayout.compute(input, f)
-	_wing(input, f)
-	_objectives(input, f)
-	_escorts(input, f)
+	HudStatusLayout.wing(input, f)
+	HudStatusLayout.objectives(input, f)
+	HudStatusLayout.escorts(input, f)
 	f.status_line = input.status_line
 	f.items = HudSurface.ALL_ITEMS.duplicate()
 	if not f.grid_visible:
 		f.items.erase(HudSurface.GRID)
 	f.lamps = {&"assist": input.assist, &"guns": input.guns_ready, &"lights": input.running_lights, &"track": input.tracking}
 	if on_screens(input):
-		_split_onto_screens(input, f)
+		HudScreensLayout.split_onto_screens(input, f)
 	if not f.objective_lines.is_empty():
 		f.items.append(HudSurface.OBJECTIVES)  # on the window in both views
 	if not f.escort_rows.is_empty():
 		f.items.append(HudSurface.ESCORT)
 	if not f.capital_marks.is_empty():
 		f.items.append(HudSurface.CAPITALS)  # on the window in both views: they line up with the world
-	_interact(input, f)
+	HudStatusLayout.interact(input, f)
 	return f
 
 
@@ -375,11 +371,11 @@ static func _grid(input: HudInput, f: HudFrame) -> void:
 	if not f.grid_visible:
 		return
 	var side: float = 260.0 * f.scale
-	_fill_grid(input, f, Rect2(Vector2(input.viewport_size.x * 0.5 - side * 0.5, input.viewport_size.y * 0.6 - side * 0.5), Vector2(side, side)))
+	fill_grid(input, f, Rect2(Vector2(input.viewport_size.x * 0.5 - side * 0.5, input.viewport_size.y * 0.6 - side * 0.5), Vector2(side, side)))
 
 
-# The grid on `surface`, in `rect`, with the marker for the selected target.
-static func _fill_grid(input: HudInput, surface: HudSurface, rect: Rect2) -> void:
+# The grid on `surface`, in `rect`, with the marker for the selected target. Public for `HudScreensLayout`, which fills the octagon's.
+static func fill_grid(input: HudInput, surface: HudSurface, rect: Rect2) -> void:
 	surface.grid_visible = true
 	surface.grid_rect = rect
 	var side: float = minf(rect.size.x, rect.size.y)
@@ -429,20 +425,6 @@ static func _radar(input: HudInput, f: HudFrame) -> void:
 	f.radar_plot_us = Time.get_ticks_usec() - before_us
 
 
-# --- wing roster and acknowledgements (M3-T11) -----------------------------------------------------------------------
-
-
-## The roster's short form of a wingman's activity: `FORM`, `ATK RAIDER 3` (the target when known), `EVADE`, `DOWN`...
-## An unknown behaviour reads as its id in capitals.
-static func roster_tag(behaviour: String, target: String = "", down: bool = false) -> String:
-	if down:
-		return "DOWN"
-	var tag: String = ROSTER_TAGS.get(behaviour, behaviour.to_upper())
-	if behaviour == "attack" and not target.is_empty():
-		tag += " " + target
-	return tag
-
-
 # The approach cue's readout and bar for the target's box and panel (M8-T18): calm while on course, amber to brake or turn, red
 # when it can no longer stop in reach.
 static func _cue(cue: ApproachCue, f: HudFrame) -> void:
@@ -459,213 +441,26 @@ static func _cue(cue: ApproachCue, f: HudFrame) -> void:
 			f.cue_color = f.target_color
 
 
-static func _wing(input: HudInput, f: HudFrame) -> void:
-	var s: float = f.scale
-	var origin: Vector2 = ROSTER_ORIGIN * s
-	# Clear of the debug overlay's text at the top left, while it shows.
-	if input.overlay_bottom_px > 0.0:
-		origin.y = maxf(origin.y, input.overlay_bottom_px + 8.0 * s)
-	f.roster_rows = _roster_rows(input, origin, s)
-	f.ack_line = input.ack_line if not input.ack_line.is_empty() else input.prompt_line
-	f.ack_pos = Vector2(input.viewport_size.x * 0.5, (STATUS_Y_PX + ACK_BELOW_STATUS_PX) * s)
-	f.status_pos = Vector2(input.viewport_size.x * 0.5, STATUS_Y_PX * s)
-	f.tracking_pos = Vector2(input.viewport_size.x * 0.5, 64.0 * s)
+## The roster's short form of a wingman's activity: `FORM`, `ATK RAIDER 3` (the target when known), `EVADE`, `DOWN`...
+static func roster_tag(behaviour: String, target: String = "", down: bool = false) -> String:
+	return HudStatusLayout.roster_tag(behaviour, target, down)
 
 
-static func _roster_rows(input: HudInput, origin: Vector2, s: float, pitch: float = ROSTER_ROW_PX) -> Array[RosterRow]:
-	var rows: Array[RosterRow] = []
-	for i: int in input.roster.size():
-		var entry: Dictionary = input.roster[i]
-		var row := RosterRow.new()
-		var top: float = origin.y + pitch * s * float(i)
-		row.down = bool(entry.get("down", false))
-		row.hull = 0.0 if row.down else clampf(float(entry.get("hull", 0.0)), 0.0, 1.0)
-		row.color = RED if row.down else input.roster_color
-		row.bar_rect = Rect2(Vector2(origin.x, top + 6.0 * s), ROSTER_BAR * s)
-		row.text = "%s  %s" % [str(entry.get("callsign", "")),
-				roster_tag(str(entry.get("behaviour", "")), str(entry.get("target", "")), row.down)]
-		row.text_pos = Vector2(origin.x + (ROSTER_BAR.x + 10.0) * s, top + 16.0 * s)
-		rows.append(row)
-	return rows
-
-
-# --- the interaction hold (M7-T27) ----------------------------------------------------------------------------------------
-
-
-# The hold's bar, centred across the top of the window in both views, while a hold runs.
-static func _interact(input: HudInput, f: HudFrame) -> void:
-	f.interact_progress = clampf(input.interact_progress, 0.0, 1.0)
-	if f.interact_progress <= 0.0:
-		return
-	var s: float = f.scale
-	var width: float = input.viewport_size.x * INTERACT_BAR_WIDTH_SHARE
-	f.interact_rect = Rect2(Vector2((input.viewport_size.x - width) * 0.5, INTERACT_BAR_TOP_PX * s),
-			Vector2(width, INTERACT_BAR_HEIGHT_PX * s))
-	f.items.append(HudSurface.INTERACT)
-
-
-## A prompt and its hold's bar alone (M7-T54: the opening's skip, on its own layer over a cinematic's letterbox): placed as the HUD
-## places an interaction's, so both read the same. `below_ack` (an autopilot's abort, M10-T100) puts it one line lower, so the HUD's
-## status and acknowledgement lines stay readable above it.
+## A prompt and its hold's bar alone, placed as the HUD places an interaction's.
 static func prompt_frame(viewport: Vector2, prompt: String, progress: float, below_ack: bool = false) -> HudFrame:
-	var input := HudInput.new()
-	input.viewport_size = viewport
-	input.prompt_line = prompt
-	input.interact_progress = progress
-	var f := HudFrame.new()
-	f.viewport_size = viewport
-	f.size = viewport
-	f.scale = maxf(viewport.y / 1080.0, 0.25)
-	_wing(input, f)
-	if below_ack:
-		f.ack_pos.y += ABORT_BELOW_ACK_PX * f.scale
-	f.ack_text_size = PROMPT_TEXT_PX
-	f.items = []
-	if not prompt.is_empty():
-		f.items.append(HudSurface.ACK)
-	_interact(input, f)
-	return f
+	return HudStatusLayout.prompt_frame(viewport, prompt, progress, below_ack)
 
 
-# --- mission objectives (M5-T05) ------------------------------------------------------------------------------------------
-
-
-## The objectives list's line for one objective: its text (its id when it has none) in capitals, optional ones marked.
+## The objectives list's line for one objective.
 static func objective_text(objective: Dictionary) -> String:
-	var text: String = str(objective.get("text", ""))
-	if text.is_empty():
-		text = str(objective.get("id", ""))
-	return text.to_upper() + ("" if bool(objective.get("primary", true)) else "  (OPTIONAL)")
+	return HudStatusLayout.objective_text(objective)
 
 
-static func _objectives(input: HudInput, f: HudFrame) -> void:
-	f.objective_lines = []
-	if input.objectives.is_empty():
-		return
-	var s: float = f.scale
-	var x: float = input.viewport_size.x - 48.0 * s
-	f.objectives_caption_pos = Vector2(x, OBJECTIVES_TOP_PX * s)
-	for i: int in input.objectives.size():
-		var objective: Dictionary = input.objectives[i]
-		f.objective_lines.append({"text": objective_text(objective),
-				"pos": Vector2(x, (OBJECTIVES_TOP_PX + OBJECTIVE_ROW_PX * float(i + 1)) * s),
-				"primary": bool(objective.get("primary", true))})
-
-
-## A protected ship's line over its bar: its name in capitals and its hull in percent (`LOST` at none).
+## A protected ship's line over its bar.
 static func escort_text(escort: Dictionary) -> String:
-	var hull: float = clampf(float(escort.get("hull", 0.0)), 0.0, 1.0)
-	var state: String = "%d%%" % roundi(hull * 100.0) if hull > 0.0 else "LOST"
-	return "%s  %s" % [str(escort.get("name", "")).to_upper(), state]
+	return HudStatusLayout.escort_text(escort)
 
 
-# The protected ships under the objectives, right-aligned: the name over a hull bar coloured by how hurt it is.
-static func _escorts(input: HudInput, f: HudFrame) -> void:
-	f.escort_rows = []
-	if input.escorts.is_empty():
-		return
-	var s: float = f.scale
-	var right: float = input.viewport_size.x - 48.0 * s
-	var top: float = OBJECTIVES_TOP_PX + OBJECTIVE_ROW_PX * float(input.objectives.size()) + ESCORT_GAP_PX
-	f.escort_caption_pos = Vector2(right, (top + 12.0) * s)
-	for i: int in input.escorts.size():
-		var escort: Dictionary = input.escorts[i]
-		var row := RosterRow.new()
-		var y: float = top + 12.0 + ESCORT_ROW_PX * float(i)
-		row.hull = clampf(float(escort.get("hull", 0.0)), 0.0, 1.0)
-		row.down = row.hull <= 0.0
-		row.color = hull_color(row.hull)
-		row.text = escort_text(escort)
-		row.text_pos = Vector2(right, (y + 22.0) * s)
-		row.bar_rect = Rect2(Vector2(right - ESCORT_BAR.x * s, (y + 30.0) * s), ESCORT_BAR * s)
-		f.escort_rows.append(row)
-
-
-# --- the console's screens (M3-T29) ---------------------------------------------------------------------------------------
-
-
-# The cockpit view with screens: the window keeps only what must line up with the world; everything else goes to the console.
-static func _split_onto_screens(input: HudInput, f: HudFrame) -> void:
-	f.items = [HudSurface.BORESIGHT, HudSurface.VELOCITY, HudSurface.TARGET_MARKS, HudSurface.WAYPOINT]
-	f.roster_rows = []
-	f.screens = {}
-	for id: StringName in input.screen_sizes:
-		var size: Vector2 = input.screen_sizes[id]
-		match id:
-			&"octagon":
-				f.screens[id] = _octagon_screen(input, size)
-			&"left":
-				f.screens[id] = _left_screen(size)
-			&"right":
-				f.screens[id] = _right_screen(input, size)
-
-
-static func _screen(size: Vector2, units: float) -> HudSurface:
-	var surface := HudSurface.new()
-	surface.size = size
-	surface.scale = size.y / units
-	return surface
-
-
-# Radar and tactical grid: a red grid filling the display, the sphere over it, and AUTO-TRACK across the top when it is on.
-static func _octagon_screen(input: HudInput, size: Vector2) -> HudSurface:
-	var surface: HudSurface = _screen(size, OCTAGON_UNITS)
-	surface.items = [HudSurface.GRID, HudSurface.RADAR, HudSurface.TRACKING]
-	surface.grid_color = OCTAGON_GRID_COLOR
-	surface.grid_line_alpha = OCTAGON_GRID_ALPHA
-	surface.grid_marker_diagonal = true
-	_fill_grid(input, surface, Rect2(Vector2.ZERO, size))
-	surface.radar_centre = size * 0.5
-	surface.radar_radius_px = 0.40 * size.y
-	surface.radar_labels = true
-	surface.tracking_pos = Vector2(size.x * 0.5, 30.0 * surface.scale)
-	return surface
-
-
-# Own ship: damage wireframe and drift sphere above, the speed large with its angles and reference under them, and at the bottom the hull as
-# a thick full-width bar: in the cockpit view this screen is its only place, so it reads first.
+# The left screen's surface, for the tests.
 static func _left_screen(size: Vector2) -> HudSurface:
-	var surface: HudSurface = _screen(size, SIDE_SCREEN_UNITS)
-	var s: float = surface.scale
-	var width: float = size.x / s  # in layout units
-	surface.items = [HudSurface.SPEED, HudSurface.HULL_BAR, HudSurface.FUEL_BAR, HudSurface.RUNNING_LIGHTS, HudSurface.DRIFT, HudSurface.OWN_SILHOUETTE]
-	surface.own_silhouette_rect = Rect2(Vector2(8.0, 22.0) * s, Vector2(minf(130.0, width * 0.38), 78.0) * s)
-	surface.drift_radius_px = 38.0 * s
-	surface.drift_centre = Vector2(width - 8.0 - 38.0, 22.0 + 38.0) * s
-	surface.speed_pos = Vector2(width * 0.5, 164.0) * s
-	surface.speed_size = 30.0
-	surface.speed_text_width = (width - 16.0) * s
-	surface.speed_max_lines = 2  # REF and ALT: a third would run into the hull bar
-	surface.running_lights_pos = Vector2(46.0, 18.0) * s  # the top row, beside YOU: the speed block below runs wide
-	surface.fuel_rect = Rect2(Vector2(8.0, 122.0) * s, Vector2(60.0, 5.0) * s)  # under the silhouette, left of the speed
-	surface.hull_rect = Rect2(Vector2(8.0, 219.0) * s, Vector2(width - 16.0, 26.0) * s)
-	surface.bar_caption_size = 17.0
-	surface.bar_percent = true
-	return surface
-
-
-# The selected target across the full width, a divider, then the small charge bar at the right edge with the wing and the lines to its left.
-static func _right_screen(input: HudInput, size: Vector2) -> HudSurface:
-	var surface: HudSurface = _screen(size, SIDE_SCREEN_UNITS)
-	var s: float = surface.scale
-	var width: float = size.x / s
-	surface.items = [HudSurface.TARGET_PANEL, HudSurface.TARGET_SILHOUETTE, HudSurface.CHARGE_BAR, HudSurface.STATUS, HudSurface.ACK, HudSurface.ROSTER]
-	surface.target_panel_pos = Vector2(8.0, 26.0) * s
-	surface.target_bar_rect = Rect2(Vector2(8.0, 60.0) * s, Vector2(width * 0.52, 12.0) * s)
-	surface.target_silhouette_rect = Rect2(Vector2(width - 8.0 - 108.0, 6.0) * s, Vector2(108.0, 78.0) * s)
-	surface.target_text_width = (width - 8.0 - 108.0 - 8.0 - 8.0) * s  # clear of the silhouette
-	surface.divider_y = 90.0 * s
-	var bar_width: float = width * CHARGE_BAR_WIDTH_SHARE
-	surface.charge_vertical = true
-	surface.charge_caption_pos = Vector2(width - 6.0, 106.0) * s
-	surface.charge_rect = Rect2(Vector2(width - 6.0 - bar_width, 114.0) * s, Vector2(bar_width, 250.0 - 114.0 - 6.0) * s)
-	var text_width: float = width - 8.0 - 6.0 - bar_width - 8.0
-	surface.roster_caption_pos = Vector2(8.0, 106.0) * s
-	surface.roster_text_size = 14.0
-	surface.roster_rows = _roster_rows(input, Vector2(8.0, 112.0) * s, s, 20.0)
-	surface.roster_text_width = (text_width - ROSTER_BAR.x - 10.0) * s  # a long tag stops short of the charge bar
-	surface.lines_centred = false
-	surface.lines_width = text_width * s
-	surface.ack_pos = Vector2(8.0, 206.0) * s
-	surface.status_pos = Vector2(8.0, 224.0) * s
-	return surface
+	return HudScreensLayout.left_screen(size)

@@ -1,5 +1,5 @@
 extends SceneTree
-## Starts scripts/hull_sheet_node.gd (M12-T19). A `-s` script cannot name autoloads, so the work is in a node loaded after they exist.
+## Starts scripts/hull_sheet_node.gd (M10-T19). A `-s` script cannot name autoloads, so the work is in a node loaded after they exist.
 
 
 func _initialize() -> void:

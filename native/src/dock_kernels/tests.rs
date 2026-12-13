@@ -1,4 +1,4 @@
-// The docking kernel (M12-T19), beside the kernel and outside its engine-free guard (test builds only).
+// The docking kernel (M10-T19), beside the kernel and outside its engine-free guard (test builds only).
 use super::*;
 
 fn v(x: f32, y: f32, z: f32) -> Vector3 {

@@ -45,6 +45,7 @@ func test_alpha_wing_follows_three_jumps_in_a_row_and_nobody_dies() -> void:
 	assert_true(DebugConsole.registry.execute("goto jumpgate")[0].ok, "to the gate, the wing along in formation")
 	await _ticks(60 * 3)
 	var g: Jumpgate = main.gates.gate()
+	var meter: Node = (preload("res://tests/fixtures/gate_crossing_meter.gd") as GDScript).call("attach", self, g)
 	for jump: int in 3:
 		var why: String = main.gates.start_jump(g)
 		var guard: int = 0
@@ -64,6 +65,10 @@ func test_alpha_wing_follows_three_jumps_in_a_row_and_nobody_dies() -> void:
 		assert_gt(sent, 0, "jump %d: wingmen followed" % (jump + 1))
 		assert_eq(main.gates.wing_jump.carried - carried_before, sent, "jump %d: every one that followed came back out" % (jump + 1))
 		assert_eq(main.gates.wing_jump.called_off, 0, "jump %d: the hold was never called off" % (jump + 1))
+	var crossings: Array = meter.get("crossings")
+	gut.p("the player and the wing at the plane: %s" % [crossings])
+	assert_gt(crossings.size(), 3, "the player and the wing crossed into the mouth")
+	assert_lte(float(meter.call("worst_deg")), GateFacing.JUMP_FACING_DEG, "every jump axis on the gate's at the plane (Q14)")
 	assert_eq(deaths, [] as Array[String], "nobody died")
 	assert_true(main.player_alive)
 	assert_eq(g.vortex.form_kills + g.vortex.close_kills, 0, "no vortex killed anyone")

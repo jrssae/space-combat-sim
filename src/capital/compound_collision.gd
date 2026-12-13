@@ -1,6 +1,6 @@
 class_name CompoundCollision
 extends RefCounted
-## A generated capital hull's compound collision as one body (M7's D73, M12-T19): every piece of the manifest's `collision`
+## A generated capital hull's compound collision as one body (M7's D73, M10-T19): every piece of the manifest's `collision`
 ## section (`tools/procgen/core/collision.py`, the station's format too since M8-T07) as the shapes Jolt collides with and the
 ## volumes the hit sweeps use. `CollisionPieces` reads and checks the section; a broken section gives no shapes at all, so the
 ## caller falls back to its plain box. Pure: a dictionary in, plain shapes out.

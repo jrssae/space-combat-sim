@@ -1,0 +1,67 @@
+{
+ "scenario_id": "actors",
+ "description": "Broken on purpose: MissionLint's actors check must catch it (tests/unit/test_mission_lint.gd).",
+ "system_id": "local",
+ "player": {
+  "position": [
+   0,
+   0,
+   0
+  ],
+  "forward": [
+   0,
+   0,
+   -1
+  ]
+ },
+ "props": [
+  {
+   "type": "nav_buoy",
+   "name": "NAV ALPHA",
+   "position": [
+    0,
+    0,
+    -2000
+   ]
+  }
+ ],
+ "pools": {
+  "raider_fighter": 2
+ },
+ "mission": {
+  "title": "Broken: actors",
+  "briefing": "A mission broken on purpose for the lint.",
+  "script": "res://tests/fixtures/missions/broken/mission.gd",
+  "dialog": "res://tests/fixtures/missions/broken/lines.json",
+  "closing_lines": {
+   "success": "control_done"
+  },
+  "objectives": [
+   {
+    "id": "reach",
+    "text": "Fly to NAV ALPHA",
+    "primary": true,
+    "success": {
+     "kind": "proximity",
+     "actor": "player",
+     "to": "NAV ALPHA",
+     "radius_m": 400
+    },
+    "subject": "NAV GAMMA"
+   },
+   {
+    "id": "raiders",
+    "text": "Destroy the raiders",
+    "primary": false,
+    "success": {
+     "kind": "destroyed",
+     "names": [
+      "RAIDER 1",
+      "RAIDER 9",
+      "GHOST"
+     ]
+    }
+   }
+  ]
+ }
+}

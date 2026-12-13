@@ -15,7 +15,7 @@ const ACTIONS: Array[StringName] = [&"status", &"run", &"hold"]
 const NOTICE_S: float = 3.0
 
 ## The scene that knows the player.
-var main: Main = null
+var services: GameServices = null
 ## Interactions run (from a hold or the console), and the last one's kind and answer ("" = it ran).
 var runs: int = 0
 var last_kind: StringName = &""
@@ -60,9 +60,9 @@ func _physics_process(delta: float) -> void:
 
 ## The selected target's marker, or null.
 func selected() -> Targetable:
-	if main == null or main.ship == null or not is_instance_valid(main.ship):
+	if services == null or services.ship == null or not is_instance_valid(services.ship):
 		return null
-	var id: int = main.ship.targeting.selected_id()
+	var id: int = services.ship.targeting.selected_id()
 	if id == 0 or not is_instance_id_valid(id):
 		return null
 	return instance_from_id(id) as Targetable
@@ -82,12 +82,12 @@ func hold_s() -> float:
 	var interaction: TargetInteraction = offer()
 	if interaction != null and interaction.hold_s > 0.0:
 		return interaction.hold_s
-	return main.adapter.interact_hold_s if main != null else HoldInteract.HOLD_S
+	return services.adapter.interact_hold_s if services != null else HoldInteract.HOLD_S
 
 
 # The selected target's interaction as offered, its reach aside.
 func _offered_anywhere() -> TargetInteraction:
-	if main == null or not main.player_alive or main.controls_locked():
+	if services == null or not services.player_alive or services.controls_locked():
 		return null
 	var target: Targetable = selected()
 	if target == null or target.interaction == null or not target.interaction.is_offered():
@@ -98,9 +98,9 @@ func _offered_anywhere() -> TargetInteraction:
 # From the player's ship to the selected target's marker, m (INF with none).
 func _distance_to_selected() -> float:
 	var target: Targetable = selected()
-	if target == null or main == null or main.ship == null:
+	if target == null or services == null or services.ship == null:
 		return INF
-	return main.ship.global_position.distance_to(target.global_position)
+	return services.ship.global_position.distance_to(target.global_position)
 
 
 ## The approach cue on the selected target while it offers an interaction (M8-T18), else null: against the target's rest (the
@@ -110,10 +110,10 @@ func cue() -> ApproachCue:
 	if interaction == null:
 		return null
 	var target: Targetable = selected()
-	var ship: Ship = main.ship
-	var lane: Vector3 = main.docking.lane_axis() if interaction.kind == &"dock" and main.docking != null else Vector3.ZERO
-	return ApproachCue.between(ship.global_position, ship.linear_velocity, target.global_position, main.world.anchored_velocity(),
-			interaction.current_range_m(), main.gates.ship_capability().a_retro, lane)
+	var ship: Ship = services.ship
+	var lane: Vector3 = services.docking.lane_axis() if interaction.kind == &"dock" and services.docking != null else Vector3.ZERO
+	return ApproachCue.between(ship.global_position, ship.linear_velocity, target.global_position, services.world.anchored_velocity(),
+			interaction.current_range_m(), services.gates.ship_capability().a_retro, lane)
 
 
 ## Runs what the hold asked for. Returns "" or why it did not run, which the HUD shows for a few seconds.
@@ -157,7 +157,7 @@ func _register_console() -> void:
 				"doc": "What a hold of X runs now (jump, dock, cargo), or none"},
 		&"available": {"get": func() -> bool: return offer() != null and offer().is_available(),
 				"doc": "The offered interaction does something yet (the bays' placeholders do not)"},
-		&"progress": {"get": func() -> float: return main.adapter.last.ui.interact_progress if main != null else 0.0,
+		&"progress": {"get": func() -> float: return services.adapter.last.ui.interact_progress if services != null else 0.0,
 				"doc": "How far the hold has run, 0..1 (the bar across the top)"},
 		&"hold_s": {"get": hold_s, "unit": "s",
 				"doc": "How long the hold takes: settings.interact_hold_s, or the offered interaction's own when it sets one"},
@@ -197,7 +197,7 @@ func _cmd_interact(args: Dictionary) -> ConsoleResult:
 			return ConsoleResult.line("%s ran" % interaction.kind if result.is_empty() else "%s: %s" % [interaction.kind, result])
 		&"hold":
 			var seconds: float = float(args[&"seconds"]) if args[&"seconds"] != null else hold_s() + 0.1
-			main.adapter.console_hold_s = seconds
+			services.adapter.console_hold_s = seconds
 			return ConsoleResult.line("holding X for %.2f s (%s)" % [seconds,
 					"offers %s" % interaction.kind if interaction != null else "nothing offered: a tap"])
 	if interaction == null:

@@ -284,7 +284,8 @@ pub fn in_beam_reach(target_at: Vector3, at: Vector3) -> bool {
     f64::from(dist_sq(target_at, at)) <= BEAM_RANGE_M * BEAM_RANGE_M
 }
 
-/// `MissileStandin.steer`: proportional navigation for one tick, the velocity turned toward `nav_gain` times the line of
+/// Proportional navigation (the GDScript `MissileStandin.steer` it replaced is recorded in
+/// `tests/fixtures/parity/missile_kernel.json`) for one tick, the velocity turned toward `nav_gain` times the line of
 /// sight's turn by at most `max_turn_rate`, at the same speed; straight on once the target is behind or on top of it.
 pub fn steer(
     position: Vector3,
@@ -376,7 +377,8 @@ pub fn solve(
     )
 }
 
-/// `TurretStandin.turned_toward`: `from` turned toward `wanted` by at most `max_angle`, both unit vectors.
+/// The gun's turn (the GDScript `TurretStandin.turned_toward` it replaced is recorded in
+/// `tests/fixtures/parity/turret_kernel.json`): `from` turned toward `wanted` by at most `max_angle`, both unit vectors.
 pub fn turned_toward(from: Vector3, wanted: Vector3, max_angle: f64) -> Vector3 {
     let angle = f64::from(angle_to(from, wanted));
     if angle <= max_angle {
@@ -397,7 +399,7 @@ pub fn turned_toward(from: Vector3, wanted: Vector3, max_angle: f64) -> Vector3 
 
 /// `Vector3.angle_to`, in 32 bits as the engine computes it.
 pub fn angle_to(a: Vector3, b: Vector3) -> f32 {
-    length(cross(a, b)).atan2(dot(a, b))
+    libm::atan2f(length(cross(a, b)), dot(a, b))
 }
 
 // `InterceptMath._meeting_time`: the smallest positive root of (uu - s²) t² + 2 ru t + rr = 0, or -1.
@@ -438,11 +440,11 @@ fn flagged(row: &[bool], index: u32) -> bool {
 fn rotated(v: Vector3, axis: Vector3, angle: f32) -> Vector3 {
     let (x, y, z) = (axis.x, axis.y, axis.z);
     let sq = Vector3::new(x * x, y * y, z * z);
-    let cosine = angle.cos();
+    let cosine = libm::cosf(angle);
     let r00 = sq.x + cosine * (1.0 - sq.x);
     let r11 = sq.y + cosine * (1.0 - sq.y);
     let r22 = sq.z + cosine * (1.0 - sq.z);
-    let sine = angle.sin();
+    let sine = libm::sinf(angle);
     let t = 1.0 - cosine;
     let (xyzt, zyxs) = (x * y * t, z * sine);
     let (r01, r10) = (xyzt - zyxs, xyzt + zyxs);

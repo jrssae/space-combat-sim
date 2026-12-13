@@ -1,6 +1,6 @@
-"""``sfx_ui`` (AC2 and AC6 of M5): the menu sounds and the comms squelches, 48 kHz mono 16-bit, peaks at most -1 dBFS, one loudness reference (M8-T12), seeded
-and byte-identical per seed. Move is a tick, accept rises and back falls, so the three tell apart without looking; the radio
-open and close are bursts of band-limited static that end or begin on a tone going up or down."""
+"""``sfx_ui`` (AC2 and AC6 of M5): the menu sounds and the comms squelches, 48 kHz mono 16-bit, peaks at most -1 dBFS, one loudness reference (M8-T12), byte-identical
+per seed. Move is a tick, accept rises and back falls, so the three tell apart without looking; the radio open and close are
+the ElevenLabs picks (``tools/procgen/sources/elevenlabs_sfx/``) at that loudness."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from tools.procgen.assets import ASSETS, sfx_ui
-from tools.procgen.core import audio, loudness
+from tools.procgen.core import audio, loudness, source_sounds
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
 
@@ -27,19 +27,6 @@ def dominant_hz(samples: np.ndarray) -> float:
     n = 8 * len(samples)
     mag = np.abs(np.fft.rfft(samples * np.hanning(len(samples)), n))
     return float(np.fft.rfftfreq(n, 1.0 / SR)[int(np.argmax(mag))])
-
-
-def band_energy_share(samples: np.ndarray, low_hz: float, high_hz: float) -> float:
-    """The share of a sound's energy between ``low_hz`` and ``high_hz``."""
-    power = np.abs(np.fft.rfft(samples)) ** 2
-    freqs = np.fft.rfftfreq(len(samples), 1.0 / SR)
-    return float(np.sum(power[(freqs >= low_hz) & (freqs <= high_hz)]) / np.sum(power))
-
-
-def tonal_share(samples: np.ndarray, top_fraction: float = 0.01) -> float:
-    """The share of the energy held by the strongest ``top_fraction`` of the frequency bins (a tone concentrates, static spreads)."""
-    power = np.sort(np.abs(np.fft.rfft(samples)) ** 2)[::-1]
-    return float(np.sum(power[: max(1, int(len(power) * top_fraction))]) / np.sum(power))
 
 
 class SfxUiTests(unittest.TestCase):
@@ -100,7 +87,8 @@ class SfxUiTests(unittest.TestCase):
     def test_they_start_and_end_quietly_so_they_do_not_click(self) -> None:
         for name in EXPECTED:
             samples = self.wav(name)
-            self.assertLess(abs(float(samples[0])), 0.05, f"{name}: no hard start")
+            # The squelches are the picks as generated (no fades), so their opening click is allowed.
+            self.assertLess(abs(float(samples[0])), 0.35 if name in RADIO else 0.05, f"{name}: no hard start")
             self.assertLess(abs(float(samples[-1])), 0.02, f"{name}: ends at silence")
             self.assertGreater(float(np.std(samples)), 0.02, f"{name}: not silent")
             self.assertLess(abs(float(np.mean(samples))), 0.05, f"{name}: no DC offset")
@@ -117,37 +105,33 @@ class SfxUiTests(unittest.TestCase):
         # Quieter on the ear than accept: less energy, so a held D-pad is not a nuisance.
         self.assertLess(float(np.sum(self.wav("ui_move") ** 2)), float(np.sum(self.wav("ui_accept") ** 2)))
 
-    # --- the comms squelches (M5-T06, D53) -------------------------------------------------------------------------------
-
-    def test_the_squelches_are_band_limited_static_with_nothing_low(self) -> None:
-        for name in RADIO:
-            samples = self.wav(name)
-            self.assertGreaterEqual(band_energy_share(samples, 400.0, 4500.0), 0.85, f"{name}: a radio's voice band")
-            self.assertLess(band_energy_share(samples, 0.0, 200.0), 0.01, f"{name}: no rumble")
-            self.assertLess(tonal_share(samples), 0.45, f"{name}: static, not a pure tone")
+    # --- the comms squelches (ElevenLabs picks) ------------------------------------------------------------------------
 
     def test_the_squelches_frame_a_line_without_outlasting_its_start_or_end(self) -> None:
         opens, closes = len(self.wav("radio_open")) / SR, len(self.wav("radio_close")) / SR
         self.assertGreaterEqual(opens, 0.15)
-        self.assertGreaterEqual(closes, 0.10)
+        self.assertGreaterEqual(closes, 0.05)
         self.assertLessEqual(opens, 0.30)
         self.assertLessEqual(closes, 0.25)
-        self.assertGreater(opens, closes, "the open carries the key-up tone, the close is the shorter tail")
+        self.assertGreater(opens, closes, "the open is the longer, the close the short tail")
 
-    def test_open_ends_on_a_rising_tone_and_close_starts_on_a_falling_one(self) -> None:
-        opened, closed = self.wav("radio_open"), self.wav("radio_close")
-        tail = opened[int(0.09 * SR) : int(0.19 * SR)]
-        half = len(tail) // 2
-        self.assertGreater(dominant_hz(tail[half:]), 1.1 * dominant_hz(tail[:half]), "open: the key-up chirp rises")
-        head = closed[: int(0.07 * SR)]
-        half = len(head) // 2
-        self.assertLess(dominant_hz(head[half:]), dominant_hz(head[:half]) / 1.1, "close: the key-down chirp falls")
+    def test_the_squelches_are_their_source_files_with_a_gain(self) -> None:
+        for name in RADIO:
+            source = source_sounds.load(name)
+            built = self.wav(name)
+            self.assertEqual(len(built), len(source), name)
+            gain = float(np.dot(built, source) / np.dot(source, source))
+            self.assertLess(float(np.max(np.abs(built - gain * source))), 2.0 / audio.INT16_MAX, f"{name}: only the level changed")
 
-    def test_the_static_comes_from_the_seed(self) -> None:
+    def test_the_replaced_synthesis_is_gone(self) -> None:
+        for name in ("radio_open", "radio_close", "_chirp", "_static", "_place"):
+            self.assertFalse(hasattr(sfx_ui, name), name)
+
+    def test_the_seed_does_not_change_the_squelches(self) -> None:
         other = Path(self._tmp.name) / "other"
         sfx_ui.build(BuildContext(other, seed=7))
         for name in RADIO:
-            self.assertFalse(np.array_equal(self.wav(name), audio.read_wav(other / f"{name}.wav")[0]), name)
+            np.testing.assert_array_equal(self.wav(name), audio.read_wav(other / f"{name}.wav")[0], err_msg=name)
 
     def test_same_seed_gives_byte_identical_files(self) -> None:
         for name in EXPECTED:

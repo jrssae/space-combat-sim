@@ -4,7 +4,7 @@ extends Node
 ## the one who takes them answers on the comms panel, the mission's when one runs, else this node's own; the answers are data
 ## (a `lines` table by key). Main's child; a subclass calls `_setup_comms` in its `_ready` and `super` in `_physics_process`.
 
-var main: Main = null
+var services: GameServices = null
 ## The answers by key, from the subclass's data file.
 var lines: Dictionary = {}
 ## Orders carried out, and the last answer (for the console and tests).
@@ -32,7 +32,7 @@ func _setup_comms() -> void:
 		_book.add_speakers(speakers["data"], DialogBook.SPEAKERS_PATH)
 	_panel = CommsPanel.new()
 	add_child(_panel)
-	_panel.bind(queue, _book, main.audio if main != null else null)
+	_panel.bind(queue, _book, services.audio if services != null else null)
 
 
 # A data file's object, or {} with an error pushed.
@@ -61,7 +61,7 @@ func _text(key: String, fill: Dictionary = {}) -> String:
 # A speaker made at run time (a capital's captain) known to both books that may show its lines.
 func _ensure_speaker(id: StringName, speaker_name: String, callsign: String, faction: StringName) -> void:
 	var entry: Dictionary = {"speakers": [{"id": String(id), "name": speaker_name, "callsign": callsign, "faction": String(faction)}]}
-	var api: MissionApi = main.mission.api if main != null and main.mission != null else null
+	var api: MissionApi = services.mission.api if services != null and services.mission != null else null
 	for book: DialogBook in [_book, api.dialog_book if api != null else null]:
 		if book != null and book.speaker(id) == null:
 			book.add_speakers(entry, "comms orders")
@@ -71,7 +71,7 @@ func _ensure_speaker(id: StringName, speaker_name: String, callsign: String, fac
 func _say(line_id: StringName, speaker: StringName, text: String) -> void:
 	last_line = text
 	var line := DialogBook.Line.new(line_id, speaker, text)
-	var api: MissionApi = main.mission.api if main != null and main.mission != null else null
+	var api: MissionApi = services.mission.api if services != null and services.mission != null else null
 	if api != null:
 		api.dialog.say(line)
 	else:

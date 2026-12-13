@@ -1,6 +1,6 @@
 class_name TurretStandin
 extends Node3D
-## A capital's turret stand-in (M4-T07, Q19): bench-only, replaced by M12's turrets, AI gunners and defense grid. A `GUN`
+## A capital's turret stand-in (M4-T07, Q19): bench-only, replaced by M10's turrets, AI gunners and defense grid. A `GUN`
 ## takes the nearest hostile fighter within `RANGE_M` from the contact scan, turns its gun axis toward the lead point at a
 ## limited rate and fires pulse-cannon bolts through a `PulseCannonGate` only while the aim is inside `GATE_RAD`. An
 ## `INTERCEPTOR` shoots down a hostile projectile within `INTERCEPT_RANGE_M` at its own rate (no bolt of its own): the nearest
@@ -56,17 +56,6 @@ static func weapon() -> WeaponSpec:
 ## The aim's distance from the lead point after the last step, rad (PI with no target).
 func aim_error_rad() -> float:
 	return _aim_error
-
-
-## The gun's axis turned toward `wanted` by at most `max_angle`, both unit vectors.
-static func turned_toward(from: Vector3, wanted: Vector3, max_angle: float) -> Vector3:
-	var angle: float = from.angle_to(wanted)
-	if angle <= max_angle:
-		return wanted
-	var turn_axis: Vector3 = from.cross(wanted)
-	if turn_axis.length_squared() < 1e-12:
-		turn_axis = from.cross(Vector3.UP if absf(from.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT)
-	return from.rotated(turn_axis.normalized(), max_angle).normalized()
 
 
 ## Fires one of `cap`'s gun bolts from `at` at `velocity` (World frame) as a row the core owns (M4-T35): the native rows'

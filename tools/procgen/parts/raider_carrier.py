@@ -1,4 +1,4 @@
-"""The raider strike carrier's parts (M12-T19; docs/assets-capital.md and docs/design-references.md, "Raider strike carrier").
+"""The raider strike carrier's parts (M10-T19; docs/assets-capital.md and docs/design-references.md, "Raider strike carrier").
 
 Every proportion below is a percentage of the ship's length, read off the maintainer's reference model and written down in
 docs/assets-capital.md; :class:`CarrierSpec` turns them into metres. The frame is the authored one: x to starboard, y up,

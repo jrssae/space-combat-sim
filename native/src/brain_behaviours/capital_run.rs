@@ -14,7 +14,10 @@ use crate::capital_brain::{
 use crate::surface;
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
 
-use super::{AttackBrainState, Ship, Tick, Wish, detour, seek_velocity};
+use super::Ship;
+use super::attack_brain::AttackBrainState;
+use super::steer::{Wish, detour, seek_velocity};
+use super::tick::Tick;
 
 /// The legs of a run (`LEG_NAMES`).
 pub const LEG_SETUP: u8 = 0;

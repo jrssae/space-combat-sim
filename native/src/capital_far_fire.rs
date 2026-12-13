@@ -440,7 +440,7 @@ pub fn far_aim(rows: &Rows, j: usize, aim_local: Vector3, from: Vector3) -> Vect
 
 /// The share of shots of `toughness` a capital's batteries take at full strength.
 pub fn pd_share(toughness: u8) -> f64 {
-    PD_SHARE.powi(i32::from(toughness.max(1)))
+    libm::pow(PD_SHARE, f64::from(toughness.max(1)))
 }
 
 /// The chance a far round reaches a fighter `range_m` away.
@@ -459,7 +459,7 @@ fn in_aim_cone(m: &Mount, basis: &Basis, rel: Vector3, d: f64) -> bool {
         return true;
     }
     let along = f64::from(dot(xform_inv(basis, rel), m.axis)) / d;
-    along.clamp(-1.0, 1.0).asin() >= m.min_elevation
+    libm::asin(along.clamp(-1.0, 1.0)) >= m.min_elevation
 }
 
 /// The rows of row `j`'s rotating pieces (an Omega's drum: bodies of their own whose surfaces go by its name), in row order.
@@ -506,9 +506,9 @@ pub fn line_hit(
     let (u1, u2, u3, u4) = (draw(0), draw(1), draw(2), draw(3));
     let tau = std::f64::consts::TAU;
     let disc = cone_m * u1.sqrt();
-    let gauss = sigma_m * (-2.0 * u3.max(1e-12).ln()).sqrt();
-    let x = disc * (tau * u2).cos() + gauss * (tau * u4).cos();
-    let y = disc * (tau * u2).sin() + gauss * (tau * u4).sin();
+    let gauss = sigma_m * (-2.0 * libm::log(u3.max(1e-12))).sqrt();
+    let x = disc * libm::cos(tau * u2) + gauss * libm::cos(tau * u4);
+    let y = disc * libm::sin(tau * u2) + gauss * libm::sin(tau * u4);
     let at = add(aim, add(scale(p, x as f32), scale(q, y as f32)));
     let radius = rows.radii[j];
     let beyond = add(from, scale(normalized(sub(at, from)), (d + 2.0 * radius + 10.0) as f32));

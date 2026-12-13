@@ -138,13 +138,20 @@ def quantize8(levels: np.ndarray, rng: np.random.Generator | None = None) -> np.
 
 
 def import_sidecar() -> str:
-    """Godot's ``.import`` for a panorama: VRAM compressed (BPTC, so the dark gradients do not band) with mipmaps. The alpha is the
-    nebula's opacity, so the importer must not bleed colour into transparent texels (``fix_alpha_border`` off)."""
+    """Godot's ``.import`` for a panorama: the plain texture importer, VRAM compressed (BPTC, so the dark gradients do not band)
+    with mipmaps, and not streamed like the hull maps. Godot 4.8 streams a texture by recreating it from a lower mip, smaller and
+    with fewer levels; the sky shader asks for no level, and the star shader reads the panorama at a fixed level (3), so a
+    streamed panorama would blur the sky and shift the stars' dimming.
+
+    The alpha is the nebula's opacity, so the importer must not bleed color into transparent texels (``fix_alpha_border`` off).
+    The mipmaps still average the RGB of transparent texels with their neighbors'; that is safe because the panorama's RGB
+    falls with its alpha (``sky_default.render_panorama``: both come from the gas's light), so clear sky is black."""
     return (
         "[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n\n[params]\n\n"
-        "compress/mode=2\ncompress/high_quality=true\ncompress/lossy_quality=0.7\ncompress/uastc_level=0\n"
+        "compress/mode=2\ncompress/high_quality=true\ncompress/high_quality_mode=0\ncompress/lossy_quality=0.7\ncompress/uastc_level=0\n"
         "compress/rdo_quality_loss=0.0\ncompress/hdr_compression=1\ncompress/normal_map=2\ncompress/channel_pack=0\n"
-        "mipmaps/generate=true\nmipmaps/limit=-1\nroughness/mode=0\nroughness/src_normal=\"\"\n"
+        "mipmaps/generate=true\nmipmaps/limit=-1\nmipmaps/preserve_alpha_test_coverage=false\nmipmaps/alpha_test_threshold=0.5\n"
+        "roughness/mode=0\nroughness/src_normal=\"\"\n"
         "process/channel_remap/red=0\nprocess/channel_remap/green=1\nprocess/channel_remap/blue=2\nprocess/channel_remap/alpha=3\n"
         "process/fix_alpha_border=false\nprocess/premult_alpha=false\nprocess/normal_map_invert_y=false\nprocess/hdr_as_srgb=false\n"
         "process/hdr_clamp_exposure=false\nprocess/size_limit=0\ndetect_3d/compress_to=0\n"

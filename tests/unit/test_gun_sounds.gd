@@ -30,6 +30,13 @@ func test_every_shot_is_within_four_percent_of_its_pitch() -> void:
 		assert_between(GunSounds.jitter(), 0.96, 1.04)
 
 
+func test_the_grids_light_turrets_have_their_own_pulse_and_capital_light_guns_keep_theirs() -> void:
+	assert_eq(StationGrid.SOUND_NAME[StationGrid.Kind.LIGHT], &"grid_light_pulse")
+	assert_eq(GunSounds.of_weapon("ea_pulse_light"), &"gun_light", "a capital's light gun is not the grid's")
+	assert_eq(StationGrid.SOUND_NAME[StationGrid.Kind.HEAVY], &"gun_heavy", "the grid's heavy guns keep theirs")
+	assert_eq(SoundMix.level_db(&"grid_light_pulse"), SoundMix.level_db(&"gun_light"), "mixed as the sound it replaces")
+
+
 func test_every_gun_sound_is_one_the_director_loads() -> void:
 	for sound: StringName in GunSounds.BY_KIND.values() + GunSounds.BY_WEAPON.values():
 		assert_true(AudioDirector.SOUND_NAMES.has(sound), String(sound))

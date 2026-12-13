@@ -60,30 +60,30 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	# Covering fire follows the player's ship (a respawn is a new body); it ends with the pilot.
 	if support_on and _grid() != null:
-		var ship: Ship = main.ship if main.player_alive else null
+		var ship: Ship = services.ship if services.player_alive else null
 		var body: int = ship.get_instance_id() if ship != null else 0
 		if body != _grid().cover_body():
 			_grid().set_cover(ship, cover_radius_m if ship != null else 0.0)
 
 
 func station() -> Station:
-	var s: Station = main.far_props.station if main != null and main.far_props != null else null
+	var s: Station = services.far_props.station if services != null and services.far_props != null else null
 	return s if s != null and is_instance_valid(s) and s.targetable != null else null
 
 
 ## Whether the player has the station selected and it is an ally: the comms menu then shows `page`.
 func targeted() -> bool:
 	var s: Station = station()
-	if s == null or main.ship == null or main.combatant == null or not main.ship.targeting.system.has_selection():
+	if s == null or services.ship == null or services.combatant == null or not services.ship.targeting.system.has_selection():
 		return false
-	return main.ship.targeting.system.selected_id() == s.targetable.get_instance_id() \
-			and Factions.relation(main.combatant.faction, s.targetable.faction) == Factions.Relation.FRIENDLY
+	return services.ship.targeting.system.selected_id() == s.targetable.get_instance_id() \
+			and Factions.relation(services.combatant.faction, s.targetable.faction) == Factions.Relation.FRIENDLY
 
 
 ## The station commands page as things stand.
 func current_page() -> Array[Dictionary]:
 	var grid: StationGrid = _grid()
-	return page(grid == null or grid.is_on(), support_on, main.traffic != null and main.traffic.sheltering)
+	return page(grid == null or grid.is_on(), support_on, services.traffic != null and services.traffic.sheltering)
 
 
 ## Carries out a comms entry's payload (`station:command[:arg]`). Returns `{ok, lines}`.
@@ -103,7 +103,7 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 		&"launch":
 			ok = _launch(arg.to_lower(), said)
 		&"recall":
-			var n: int = main.docking.recall_all() if main.docking != null else 0
+			var n: int = services.docking.recall_all() if services.docking != null else 0
 			ok = n > 0
 			said.append(_text("recall" if ok else "recall_none"))
 		&"grid":
@@ -116,10 +116,10 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 		&"support":
 			ok = _support(_flip(arg, support_on), said)
 		&"shelter":
-			ok = main.traffic != null
+			ok = services.traffic != null
 			if ok:
-				var on: bool = _flip(arg, main.traffic.sheltering)
-				main.traffic.set_shelter(on)
+				var on: bool = _flip(arg, services.traffic.sheltering)
+				services.traffic.set_shelter(on)
 				said.append(_text("shelter_on" if on else "shelter_off"))
 		&"sitrep":
 			_sitrep(said)
@@ -133,7 +133,7 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 
 # Launch one wing, or every wing that is home; Control says which went or why not.
 func _launch(wing: String, said: PackedStringArray) -> bool:
-	var launches: LaunchDirector = main.launches
+	var launches: LaunchDirector = services.launches
 	if launches == null:
 		said.append(_text("launch_refused", {"WING": wing.to_upper()}))
 		return false
@@ -171,7 +171,7 @@ func _support(on: bool, said: PackedStringArray) -> bool:
 		said.append(_text("support_grid_off"))
 		return false
 	support_on = on
-	grid.set_cover(main.ship if on and main.player_alive else null, cover_radius_m if on else 0.0)
+	grid.set_cover(services.ship if on and services.player_alive else null, cover_radius_m if on else 0.0)
 	said.append(_text("support_on" if on else "support_off"))
 	return true
 
@@ -185,9 +185,9 @@ func _sitrep(said: PackedStringArray) -> void:
 				hurt.append("%s %d%%" % [str(s.sections.sections[i].get("name", "?")).to_upper(), roundi(s.sections.fraction(i) * 100.0)])
 	said.append(_text("sitrep_sections", {"SECTIONS": ", ".join(hurt) if not hurt.is_empty() else "ALL SECTIONS INTACT"}))
 	var out := PackedStringArray()
-	if main.launches != null:
+	if services.launches != null:
 		for w: String in LaunchDirector.WINGS:
-			var n: int = main.launches.wing_strength(w)
+			var n: int = services.launches.wing_strength(w)
 			if n > 0:
 				out.append("%s %d" % [w.to_upper(), n])
 	said.append(_text("sitrep_wings", {"WINGS": ", ".join(out) if not out.is_empty() else "NONE"}))
@@ -206,11 +206,11 @@ func _sitrep(said: PackedStringArray) -> void:
 ## Hostile ships within `raider_scan_km` of the station.
 func raiders_near() -> int:
 	var s: Station = station()
-	if s == null or main.ships == null:
+	if s == null or services.ships == null:
 		return 0
 	var reach: float = raider_scan_km * 1000.0
 	var n: int = 0
-	for c: Combatant in main.ships.alive():
+	for c: Combatant in services.ships.alive():
 		if is_instance_valid(c.ship) and Factions.is_hostile(s.targetable.faction, c.targetable.faction_seen_by(s.targetable.faction)) \
 				and c.ship.global_position.distance_to(s.global_position) <= reach:
 			n += 1

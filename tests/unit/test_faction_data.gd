@@ -126,6 +126,25 @@ func test_a_scenario_override_lasts_until_the_next_scenario() -> void:
 	assert_false(Factions.is_hostile(&"narn", &"centauri"), "the next scenario starts from the file")
 
 
+func test_a_scenario_override_ends_with_the_scene_that_applied_it() -> void:
+	var pairs: Array[Dictionary] = [{"a": &"narn", "b": &"centauri", "relation": Factions.Relation.HOSTILE}]
+	Factions.apply_overrides(pairs, 101)
+	Factions.end_overrides(202)
+	assert_true(Factions.is_hostile(&"narn", &"centauri"), "another scene's exit leaves them")
+	Factions.end_overrides(0)
+	assert_true(Factions.is_hostile(&"narn", &"centauri"), "no owner, no change")
+	Factions.end_overrides(101)
+	assert_false(Factions.is_hostile(&"narn", &"centauri"), "back to the file once its scene leaves")
+
+
+func test_a_freed_scene_never_takes_the_next_scenarios_overrides() -> void:
+	var pairs: Array[Dictionary] = [{"a": &"narn", "b": &"centauri", "relation": Factions.Relation.HOSTILE}]
+	Factions.apply_overrides(pairs, 101)
+	Factions.apply_overrides(pairs, 202)
+	Factions.end_overrides(101)
+	assert_true(Factions.is_hostile(&"narn", &"centauri"), "the second scene's overrides stay")
+
+
 func test_an_empty_override_leaves_a_session_edit_alone() -> void:
 	Factions.table().set_relation(&"narn", &"centauri", Factions.Relation.FRIENDLY)
 	Factions.apply_overrides([] as Array[Dictionary])

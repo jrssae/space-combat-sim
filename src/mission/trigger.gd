@@ -8,7 +8,7 @@ extends RefCounted
 ## `force` sits next to its `test` and changes the world (places an actor, releases ships, finishes a line); kinds with nothing
 ## to change (a timer, an input) only latch.
 
-## The kind's name in JSON (`proximity`, `area`, `timer`, `destroyed`, `dialog_finished`, `input_performed`, `arrived`).
+## The kind's name in JSON: one of `TriggerSpec.KINDS`.
 var kind: StringName = &""
 ## Made true by a skip: the trigger holds from now on.
 var forced: bool = false

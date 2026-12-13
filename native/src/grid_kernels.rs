@@ -251,7 +251,7 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
             continue;
         }
         let toward = normalized(sub(rows.positions[j], pivot));
-        let elevation = f64::from(dot(toward, up)).clamp(-1.0, 1.0).asin();
+        let elevation = libm::asin(f64::from(dot(toward, up)).clamp(-1.0, 1.0));
         let mut score = if near { covered.unwrap_or(d_sq) } else { d_sq };
         if elevation < m.min_elevation {
             score += ARC_PENALTY * reach_sq;
@@ -361,7 +361,7 @@ pub fn choose_in_reach(
     candidates: &[Incoming],
     taken: &[bool],
 ) -> Option<Incoming> {
-    let from = tk::line_start(f);
+    let from = tk::own_hull::line_start(f);
     ik::choose_by(candidates, |_| 0, |c| {
         let at = bolts.positions[c.bolt as usize];
         let (_, elevation) = tk::angles_of(f, normalized(sub(at, f.pivot)));

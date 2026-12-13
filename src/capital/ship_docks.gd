@@ -16,7 +16,7 @@ const ACTIONS: Array[StringName] = [&"status", &"list", &"dock", &"undock", &"ca
 const SEND_TYPE: StringName = &"ea_shuttle"
 const SEND_OUT_M: float = 700.0
 
-var main: Main = null
+var services: GameServices = null
 ## Craft `send` brought in so far.
 var sent: int = 0
 
@@ -62,10 +62,10 @@ func dock_named(ship_name: String) -> ShipDock:
 	if not wanted.is_empty() or all.is_empty():
 		return null
 	var best: ShipDock = all[0]
-	if main != null and is_instance_valid(main.ship):
+	if services != null and is_instance_valid(services.ship):
 		for dock: ShipDock in all:
-			if dock.global_position.distance_squared_to(main.ship.global_position) \
-					< best.global_position.distance_squared_to(main.ship.global_position):
+			if dock.global_position.distance_squared_to(services.ship.global_position) \
+					< best.global_position.distance_squared_to(services.ship.global_position):
 				best = dock
 	return best
 
@@ -80,11 +80,11 @@ func dock_of(craft: Ship) -> ShipDock:
 
 ## The small craft in play called `craft_name` ("player": the player's), or null.
 func craft_named(craft_name: String) -> Ship:
-	if main == null:
+	if services == null:
 		return null
 	if craft_name.to_lower() == "player":
-		return main.ship if main.player_alive else null
-	for c: Combatant in main.ships.alive():
+		return services.ship if services.player_alive else null
+	for c: Combatant in services.ships.alive():
 		if c.display_name.to_lower() == craft_name.to_lower() and is_instance_valid(c.ship):
 			return c.ship
 	return null
@@ -99,7 +99,7 @@ func dock_ship(craft_name: String, ship_name: String = "", port_name: String = "
 	var craft: Ship = craft_named(craft_name)
 	if craft == null:
 		return "no craft '%s' in play" % craft_name
-	if main != null and craft == main.ship:
+	if services != null and craft == services.ship:
 		return "the player docks with a hold of X (shipdock player)"
 	var dock: ShipDock = dock_named(ship_name)
 	if dock == null:
@@ -116,7 +116,7 @@ func undock_ship(craft_name: String) -> String:
 	var dock: ShipDock = dock_of(craft) if craft != null else null
 	if dock == null:
 		return "no craft '%s' at a ship's dock" % craft_name
-	if main != null and craft == main.ship:
+	if services != null and craft == services.ship:
 		return undock_player()
 	return dock.undock(craft)
 
@@ -173,12 +173,12 @@ func send_craft(dock: ShipDock, type: StringName = SEND_TYPE, port: int = -1, wh
 
 ## The player's visit under way, or null.
 func player_visit() -> DockVisit:
-	if _player_dock == null or not is_instance_valid(_player_dock) or main == null or not is_instance_valid(main.ship):
+	if _player_dock == null or not is_instance_valid(_player_dock) or services == null or not is_instance_valid(services.ship):
 		return null
-	return _player_dock.visit_of(main.ship)
+	return _player_dock.visit_of(services.ship)
 
 
-## The docking holds the player's controls (`Main.controls_locked`): on the way in, mated and leaving.
+## The docking holds the player's controls (`GameServices.controls_locked`): on the way in, mated and leaving.
 func locks_controls() -> bool:
 	return player_visit() != null
 
@@ -194,18 +194,18 @@ func toggle_player(dock: ShipDock) -> String:
 ## Starts the player's docking at `dock`: `place` a collar's or a berth's number or name, `bay` for the berth that takes the
 ## player's craft, -1 or "" for the nearest free collar. Returns "" or why not.
 func start_player(dock: ShipDock, place: Variant = -1) -> String:
-	if main == null or not main.player_alive:
+	if services == null or not services.player_alive:
 		return "the player's ship is lost"
 	if dock == null:
 		return "no ship with docking collars"
-	if main.controls_locked():
+	if services.controls_locked():
 		return "the controls are held"
 	var port: int = int(place) if place is int else -1
 	if place is String and not (place as String).is_empty():
-		port = dock.place_named(place, main.ship.spec.asset_id)
+		port = dock.place_named(place, services.ship.spec.asset_id)
 		if port < 0:
-			return "%s has no place '%s' for a %s" % [dock.ship.targetable.display_name, place, main.ship.spec.asset_id]
-	var refused: String = dock.start(main.ship, port, true, DockVisit.WHY_HOLD)
+			return "%s has no place '%s' for a %s" % [dock.ship.targetable.display_name, place, services.ship.spec.asset_id]
+	var refused: String = dock.start(services.ship, port, true, DockVisit.WHY_HOLD)
 	if refused.is_empty():
 		_player_dock = dock
 	return refused
@@ -221,7 +221,7 @@ func abort_offered() -> bool:
 func abort() -> String:
 	if not abort_offered():
 		return "no docking to abort"
-	return _player_dock.cancel(main.ship, "aborted")
+	return _player_dock.cancel(services.ship, "aborted")
 
 
 ## Whether a hold of X sends the player's mated craft on its way (`AutopilotAbort.UNDOCK`).
@@ -232,13 +232,13 @@ func undock_offered() -> bool:
 
 ## Sends the player's mated craft out along its collar's lane. Returns "" or why not.
 func undock_player() -> String:
-	return _player_dock.undock(main.ship) if player_visit() != null else "the player is not docked"
+	return _player_dock.undock(services.ship) if player_visit() != null else "the player is not docked"
 
 
 ## Ends the player's visit whatever its state (a respawn).
 func cancel_player(reason: String) -> void:
 	if player_visit() != null:
-		_player_dock._end(_player_dock._entry_of(main.ship), reason)
+		_player_dock._end(_player_dock._entry_of(services.ship), reason)
 	_player_dock = null
 
 
@@ -246,7 +246,7 @@ func cancel_player(reason: String) -> void:
 func step_player(_delta: float) -> FlightCommand:
 	if player_visit() == null:
 		return null
-	return _player_dock.command_for(main.ship)
+	return _player_dock.command_for(services.ship)
 
 
 # --- console ---------------------------------------------------------------------------------------------------------------
@@ -302,7 +302,7 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 				return ConsoleResult.failure("shipdock: no ship with docking collars (capital spawn ea_asimov)")
 			var named: String = where if action == &"send" else what
 			var flown: String = (what if not what.is_empty() else String(SEND_TYPE)) if action == &"send" else \
-					(main.ship.spec.asset_id if main != null and is_instance_valid(main.ship) else "")
+					(services.ship.spec.asset_id if services != null and is_instance_valid(services.ship) else "")
 			var port: int = dock.place_named(named, flown) if not named.is_empty() else -1
 			if not named.is_empty() and port < 0:
 				return ConsoleResult.failure("places are %s, and bay" % ", ".join(dock.ports.names))

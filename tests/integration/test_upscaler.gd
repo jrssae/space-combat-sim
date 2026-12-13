@@ -7,7 +7,8 @@ extends GutTest
 const SCENE_PATH: String = "res://src/environment/space_environment.tscn"
 const SettingsScript := preload("res://src/autoload/settings.gd")
 const CONFIG_PATH := "user://test_upscaler.cfg"
-const KEYS: Array[StringName] = [&"upscaler", &"upscale_preset", &"upscale_custom_scale", &"fsr_sharpness", &"anti_aliasing"]
+const KEYS: Array[StringName] = [&"upscaler", &"upscale_preset", &"upscale_custom_scale", &"fsr_sharpness", &"anti_aliasing",
+		&"adaptive_resolution"]
 
 var env: SpaceEnvironment
 var upscaler: Upscaler
@@ -212,3 +213,18 @@ func test_the_console_command_and_provider() -> void:
 
 func _run(line: String) -> ConsoleResult:
 	return DebugConsole.registry.execute(line)[0]
+
+
+# M9-T23: headless nothing is drawn, so adaptive resolution holds and says why; the setting and an FSR 2.2 hold show too.
+func test_adaptive_resolution_says_why_it_holds() -> void:
+	Settings.set_value(&"upscaler", &"native")
+	Settings.set_value(&"adaptive_resolution", true)
+	assert_false(upscaler.adaptive.enabled)
+	assert_eq(upscaler.adaptive_state(), "headless")
+	assert_true(upscaler.is_in_group(Upscaler.GROUP))
+	Settings.set_value(&"adaptive_resolution", false)
+	assert_eq(upscaler.adaptive_state(), "off")
+	for i: int in 5:
+		await get_tree().process_frame
+	assert_eq(get_tree().root.scaling_3d_scale, 1.0, "held, the scale stays the preset's")
+	assert_almost_eq(upscaler.adaptive.target_ms, 1000.0 / 60.0, 0.001)

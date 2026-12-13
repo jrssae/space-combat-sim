@@ -1,7 +1,7 @@
 """``ea_asimov`` (M10-T53, Q84, Q86, Q87): the Asimov-class liner on the capital framework. Files and pieces, size, the sections and
 the habitat band's turning piece, an unarmed loadout, the open hexagonal mouth, the halves the mining variant will part, collision
 coverage, the class budget, the look (the patch skin, no seam lines), the band liveries and bars, the forward bowl, and each
-part's sections against the reference STL (CLAUDE.md, "STL fidelity"; the face's planes exempted by Q95), and stage 2's docking
+part's sections against the reference STL (docs/agent-workflow.md, "STL fidelity"; the face's planes exempted by Q95), and stage 2's docking
 collars with a crew shuttle swept onto each (as M10-T70 sweeps the craft through Babylon 5's bay) and its shuttle bay (Q96): the
 hall inside the fixed core the band turns round, on the interior layer, with both shuttles swept down their lanes into their berths.
 
@@ -315,11 +315,13 @@ class AsimovBuildTests(unittest.TestCase):
     def test_a_crew_shuttle_backs_onto_each_collar_clear_of_the_hull(self) -> None:
         if not SHUTTLE.exists():
             self.skipTest("ea_shuttle is not built")
-        for port in self.hp["docking_ports"]:
+        # The right collars mirror the left ones (the twin check above), and the gap is least on the offset grid's corners (the
+        # full 3 x 3 x 3 grid and its corners gave the same least gaps on every collar, M9-T32).
+        for port in (p for p in self.hp["docking_ports"] if p["name"].endswith("_l")):
             own, rest = self._lane_gaps(port)
             self.assertGreaterEqual(own, 1.0, f"{port['name']}: the lock's rim to the shuttle's stern flaps, centred")
             self.assertGreaterEqual(rest, 8.0, f"{port['name']}: the lane to the rest of the hull, centred")
-            worst = [self._lane_gaps(port, dx, dy, roll) for dx in (-0.75, 0.0, 0.75) for dy in (-0.75, 0.0, 0.75) for roll in (-2.0, 0.0, 2.0)]
+            worst = [self._lane_gaps(port, dx, dy, roll) for dx, dy, roll in OFF_LANE]
             self.assertGreaterEqual(min(w[0] for w in worst), 0.25, f"{port['name']}: the lock, off by 0.75 m and 2 degrees of roll")
             self.assertGreaterEqual(min(w[1] for w in worst), 7.0, f"{port['name']}: the hull, off by 0.75 m and 2 degrees of roll")
 

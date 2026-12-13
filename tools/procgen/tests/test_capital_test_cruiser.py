@@ -339,7 +339,7 @@ class CapitalTestCruiserTests(unittest.TestCase):
     def test_the_hull_is_inside_its_class_budget_in_both_texture_sets(self) -> None:
         budget = self.manifest["budget"]
         self.assertEqual(budget["class"], "cruiser")
-        row = read_budgets()["cruiser"]  # docs/assets-capital.md, "Class budgets"
+        row = read_budgets()["cruiser"]  # docs/assets-capital/shared.md, "Class budgets"
         self.assertLessEqual(budget["triangles"], row.triangles)
         # As shipped: the hull's 2 048 px atlas, the rotating section's 1 024 px and the 1 024 px tile; the low set half as wide.
         self.assertEqual([p.atlas_px for p in ctc.PIECES], [2048, 1024])

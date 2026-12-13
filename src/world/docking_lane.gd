@@ -1,0 +1,106 @@
+class_name DockingLane
+extends RefCounted
+## The docking bay's lane and the way round the station to it (`DockingPlan`, `DockKeepOut`), made on first use for the station
+## in play, and the lane's geometry: its axis, the side a fighter waits on, the wingmen's waiting points, the corridor a ship
+## must be in to be taken along it, and the drum's turn the ships match at the mouth.
+
+var plan: DockingPlan = null
+var keep_out: DockKeepOut = null
+
+var _services: GameServices = null
+var _tuning: DockingTuning = null
+
+
+func _init(services: GameServices, tuning: DockingTuning) -> void:
+	_services = services
+	_tuning = tuning
+
+
+## The station in play, or null.
+func station() -> Station:
+	if _services == null or _services.far_props == null:
+		return null
+	var s: Station = _services.far_props.station
+	return s if s != null and is_instance_valid(s) and s.hardpoints != null else null
+
+
+## A new station is in play: the plan is made again on first use.
+func forget() -> void:
+	plan = null
+	keep_out = null
+
+
+## The lane's plan and the way round the station, made on first use; "" or why there is none.
+func ready_plan() -> String:
+	var s: Station = station()
+	if s == null:
+		return "no station in this scenario"
+	if not s.has_power():
+		return "%s has no power" % Station.DISPLAY_NAME  # a hulk or a wreck takes nobody in
+	if plan == null or not plan.valid:
+		plan = DockingPlan.build(s.hardpoints, s.drum_origin)
+		keep_out = null
+	if not plan.valid:
+		return plan.error
+	if keep_out == null:
+		keep_out = DockKeepOut.build(_tuning.boxes, plan.mouth - axis() * _tuning.join_out_m, _tuning.clear_m, _tuning.via_m)
+	return ""
+
+
+## The lane's direction into the bay, World (the approach cue judges a bay's approach by it); zero with no lane.
+func lane_axis() -> Vector3:
+	if not ready_plan().is_empty():
+		return Vector3.ZERO
+	return (station().global_basis * axis()).normalized()
+
+
+## The lane's direction into the bay, in the station's frame.
+func axis() -> Vector3:
+	return (plan.mouth - (plan.dock_in[0]["at"] as Vector3)).normalized()
+
+
+## Away from the spine, square to the lane, in the station's frame: where a fighter waits beside the lane.
+func below() -> Vector3:
+	var a: Vector3 = axis()
+	return (Vector3.DOWN - a * Vector3.DOWN.dot(a)).normalized()
+
+
+## Where a hull too big for the bay starts free flight, in the station's frame.
+func outside_pose() -> Transform3D:
+	return DockingBayLaunch.outside_pose(plan.mouth, axis(), Vector3.UP, _tuning.outside_out_m, _tuning.outside_side_m,
+			_tuning.outside_up_m)
+
+
+## A wingman's waiting point off the bow on the lane's line, in the station's frame: one farther out per fighter waiting.
+func entry_point(queue: int) -> Vector3:
+	# Below the lane's line: a ship coming out of the bay flies that line on past the lane's first point.
+	return (plan.dock_in[0]["at"] as Vector3) - axis() * (_tuning.entry_out_m + _tuning.queue_spacing_m * float(queue)) \
+			+ below() * _tuning.wait_off_m
+
+
+## Near the lane's line outside the mouth and slow enough to be taken along it.
+func in_corridor(ship: Ship, s: Station, local: Vector3) -> bool:
+	var a: Vector3 = axis()
+	var along: float = (local - plan.mouth).dot(a)
+	if along > -30.0 or along < -(_tuning.join_out_m + 300.0) or DockAutopilot.off_axis_m(local, plan.mouth, a) > _tuning.corridor_m:
+		return false
+	var velocity: Vector3 = s.global_basis.inverse() * (ship.linear_velocity - _services.world.anchored_velocity())
+	var across: Vector3 = velocity - a * velocity.dot(a)
+	return velocity.length() <= _tuning.join_max_mps and across.length() <= 0.3 * _tuning.join_max_mps
+
+
+## The drum's turn, World, rad/s (zero while it is held still).
+func spin_world(s: Station) -> Vector3:
+	return s.global_basis * plan.spin if s.spinning else Vector3.ZERO
+
+
+## The bay's four square ups, World: the drum's sides about its axis, turning with it.
+func square_ups(s: Station) -> Array[Vector3]:
+	var b: Basis = s.drum_body.global_basis.orthonormalized() if s.drum_body != null else s.global_basis
+	return [b.y, b.x, -b.y, -b.x] as Array[Vector3]
+
+
+## The square ups the player's hull may lie at: only the drum's top or bottom for a hull that fits the mouth only level.
+func player_ups(s: Station) -> Array[Vector3]:
+	var ups: Array[Vector3] = square_ups(s)
+	return [ups[0], ups[2]] as Array[Vector3] if DockingBayFit.level_only(_services.player_type()) else ups

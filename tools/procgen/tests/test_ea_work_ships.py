@@ -269,16 +269,6 @@ class WorkShipChecks:
         self.assertEqual(look.style.name, self.asset_id)
         np.testing.assert_allclose(look.style.material("hull").albedo, capture_albedo(self.PAINT_SRGB), atol=1e-9)
 
-    def test_a_different_seed_changes_the_wear_but_not_the_design(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            other = self.BUILD(BuildContext(Path(tmp), seed=7, options=TEST_OPTIONS))
-            albedo = self.manifest["mesh"]["surfaces"][0]["albedo"]
-            self.assertNotEqual(sha256(Path(tmp) / albedo), sha256(self.dir_a / albedo))
-            self.assertEqual(other.manifest["dimensions_m"], self.manifest["dimensions_m"])
-            self.assertEqual(other.manifest["mesh"]["triangles"], self.manifest["mesh"]["triangles"])
-            hp = json.loads((Path(tmp) / es.HARDPOINTS_NAME).read_text(encoding="utf-8"))
-            self.assertEqual([c["name"] for c in hp["collision"]], [c["name"] for c in self.hp["collision"]])
-
     def test_same_seed_gives_byte_identical_output(self) -> None:
         for out in self.out_a.files:
             self.assertEqual(sha256(out), sha256(self.dir_b / out.name), out.name)

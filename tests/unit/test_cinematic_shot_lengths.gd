@@ -8,6 +8,8 @@ extends GutTest
 ## A take of a shot is one camera angle; a long sequence is several takes cut together.
 
 const ROOTS: PackedStringArray = ["res://data", "res://tests/fixtures/missions"]
+## The mission lint's fixtures, which break the rule on purpose (`test_mission_lint.gd`).
+const BROKEN_DIR: String = "broken"
 
 
 func test_every_shot_in_the_data_keeps_each_angle_under_three_seconds() -> void:
@@ -79,7 +81,8 @@ func _json_files() -> PackedStringArray:
 	while not stack.is_empty():
 		var dir_path: String = stack.pop_back()
 		for sub: String in DirAccess.get_directories_at(dir_path):
-			stack.append(dir_path.path_join(sub))
+			if sub != BROKEN_DIR:
+				stack.append(dir_path.path_join(sub))
 		for file: String in DirAccess.get_files_at(dir_path):
 			if file.ends_with(".json"):
 				out.append(dir_path.path_join(file))

@@ -1,0 +1,18 @@
+{
+ "lines": [
+  {
+   "id": "control_brief",
+   "speaker": "control",
+   "voice": "control_brief",
+   "text": "Alpha 1, Control. Fly to the buoy.",
+   "hold_s": 0.01
+  },
+  {
+   "id": "control_done",
+   "speaker": "control",
+   "voice": "control_done",
+   "text": "Good work, Alpha 1.",
+   "hold_s": 0.01
+  }
+ ]
+}

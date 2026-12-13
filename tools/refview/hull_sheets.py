@@ -1,4 +1,4 @@
-"""Lays a capital hull's shots out as its look sheet and its surface option sheet (M12-T19).
+"""Lays a capital hull's shots out as its look sheet and its surface option sheet (M10-T19).
 
 ``scripts/hull_sheet.sh`` photographs the hull on the GPU (``<out>/shots/*.png``) and calls this to put the shots on two
 labelled sheets: ``look_sheet.png`` (three quarters on from 50 m, 500 m and 5 km, then port, top and front) and, when surface

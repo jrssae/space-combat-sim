@@ -1,4 +1,4 @@
-"""The raider capitals' paint (M12-T19; docs/assets-capital.md, "Surface"): the strike carrier's surface, a style and the numbers
+"""The raider capitals' paint (M10-T19; docs/assets-capital.md, "Surface"): the strike carrier's surface, a style and the numbers
 its plating is drawn with. The maintainer chose it from three candidates on 2026-11-15 ("show green").
 
 Read off the show's still of the strike carrier, the raiders' Delta-V and the fan render of the raider base (all in the

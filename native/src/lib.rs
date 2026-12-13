@@ -26,6 +26,10 @@ mod v3;
 mod weapon_kernels;
 mod weapon_rows;
 
+// M9-T04: the kernels' maths give the bits recorded on Linux, on every platform.
+#[cfg(test)]
+mod maths_golden;
+
 struct ScsNative;
 
 #[gdextension]
@@ -82,7 +86,7 @@ mod rock_stream;
 // M7-T06: big hulls with a surface of their own (the station), an engine-free kernel the core, the rams and the brains read.
 mod surface;
 mod surface_rows;
-// M12-T19: a carrier's docking, an engine-free kernel and its rows for GDScript.
+// M10-T19: a carrier's docking, an engine-free kernel and its rows for GDScript.
 mod dock_kernels;
 mod dock_rows;
 

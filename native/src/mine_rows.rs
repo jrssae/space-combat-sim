@@ -404,7 +404,7 @@ impl ScsMineRows {
             cycle_s: s[2].max(0.1),
             count: s[3].max(1.0) as u32,
             max_in_play: s[4].max(1.0) as u32,
-            cone_cos: s[5].clamp(0.0, 180.0).to_radians().cos(),
+            cone_cos: libm::cos(s[5].clamp(0.0, 180.0).to_radians()),
             drop_mps: s[6],
             clearance_m: s[7].max(0.0),
             next_at: 0.0,

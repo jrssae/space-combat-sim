@@ -14,7 +14,7 @@ const STATION_TITLE: String = "BABYLON 5"
 const HINT_SUB: String = "A  SEND      B  BACK"
 const ACTIONS: Array[StringName] = [&"open", &"pick", &"highlight", &"back", &"close"]
 
-var main: Main = null
+var services: GameServices = null
 var menu: CommsMenu = CommsMenu.new()
 var view: RadialMenuView = null
 ## What the last pick did, as its label; "" before the first.
@@ -48,13 +48,13 @@ func is_open() -> bool:
 func why_not() -> String:
 	if menu.is_open():
 		return "the comms menu is already open"
-	if main == null or main.ship == null or not main.player_alive:
+	if services == null or services.ship == null or not services.player_alive:
 		return "there is no ship to give orders from"
-	if main.pause_menu != null and main.pause_menu.is_open():
+	if services.pause_menu != null and services.pause_menu.is_open():
 		return "the pause menu is open"
-	if main.target_menu != null and main.target_menu.is_open():
+	if services.target_menu != null and services.target_menu.is_open():
 		return "the target menu is open"
-	if main.controls_locked() or main.camera_rig.is_playing_shot():
+	if services.controls_locked() or services.camera_rig.is_playing_shot():
 		return "the controls are held (a cinematic or the mission)"
 	return ""
 
@@ -66,20 +66,20 @@ func open() -> String:
 		return why
 	# With Babylon 5 targeted the ring is the station's commands (M8-T34); otherwise the wing orders, DOCK only while a wingman
 	# has its home dock in range (M8-T06).
-	if main.station_commands != null and main.station_commands.targeted():
-		menu.set_root_page(STATION_TITLE, main.station_commands.current_page())
-	elif main.capital_orders != null and main.capital_orders.targeted():
-		menu.set_root_page(main.capital_orders.title(), main.capital_orders.current_page())  # an allied capital's (M10-T77)
-	elif main.wings != null and main.wings.player_wing() == null:
+	if services.station_commands != null and services.station_commands.targeted():
+		menu.set_root_page(STATION_TITLE, services.station_commands.current_page())
+	elif services.capital_orders != null and services.capital_orders.targeted():
+		menu.set_root_page(services.capital_orders.title(), services.capital_orders.current_page())  # an allied capital's (M10-T77)
+	elif services.wings != null and services.wings.player_wing() == null:
 		return "no wing to order: only a Starfury or a Thunderbolt leads one"  # Q120
 	else:
-		menu.set_root_page("WING ORDERS", CommsMenu.wing_orders(main.docking != null and main.docking.order_available()))
+		menu.set_root_page("WING ORDERS", CommsMenu.wing_orders(services.docking != null and services.docking.order_available()))
 	menu.open()
 	if not menu.is_open():
 		return "the comms menu has no entries"
 	_paused_before = get_tree().paused
 	get_tree().paused = true
-	main.adapter.begin_radial(main.input_source)
+	services.adapter.begin_radial(services.input_source)
 	view.pointer = Vector2.ZERO
 	_show_page()
 	view.set_showing(true)
@@ -92,9 +92,9 @@ func step(ui: UiCommand) -> void:
 		return
 	if ui.pause:
 		close(&"pause")
-		main.pause_menu.on_pause_action()
+		services.pause_menu.on_pause_action()
 		return
-	if not main.player_alive or main.controls_locked() or main.camera_rig.is_playing_shot():
+	if not services.player_alive or services.controls_locked() or services.camera_rig.is_playing_shot():
 		close()  # a script took the controls (D55) or the pilot is gone
 		return
 	if ui.comms_open:
@@ -146,7 +146,7 @@ func close(reason: StringName = &"close") -> void:
 func _resume() -> void:
 	view.set_showing(false)
 	get_tree().paused = _paused_before
-	main.adapter.end_radial(main.input_source)
+	services.adapter.end_radial(services.input_source)
 
 
 func _show_page() -> void:
@@ -159,14 +159,14 @@ func _carry_out(picked: Dictionary) -> void:
 	if picked.is_empty():
 		return
 	last_pick = str(picked.get("label", ""))
-	if StationCommands.is_payload(picked.get("payload")) and main.station_commands != null:
-		main.station_commands.run_payload(picked["payload"] as String)  # Control answers; any pilot may ask
-	elif CapitalOrders.is_payload(picked.get("payload")) and main.capital_orders != null:
-		main.capital_orders.run_payload(picked["payload"] as String)  # its captain answers
-	elif picked.get("payload") is int and main.player_alive:
-		main.wings.give_order(picked["payload"] as AiContext.Order)
-	elif picked.get("payload") is StringName and picked["payload"] == CommsMenu.PAYLOAD_DOCK and main.player_alive:
-		main.docking.order_wing()
+	if StationCommands.is_payload(picked.get("payload")) and services.station_commands != null:
+		services.station_commands.run_payload(picked["payload"] as String)  # Control answers; any pilot may ask
+	elif CapitalOrders.is_payload(picked.get("payload")) and services.capital_orders != null:
+		services.capital_orders.run_payload(picked["payload"] as String)  # its captain answers
+	elif picked.get("payload") is int and services.player_alive:
+		services.wings.give_order(picked["payload"] as AiContext.Order)
+	elif picked.get("payload") is StringName and picked["payload"] == CommsMenu.PAYLOAD_DOCK and services.player_alive:
+		services.docking.order_wing()
 
 
 # --- console -----------------------------------------------------------------------------------------------------

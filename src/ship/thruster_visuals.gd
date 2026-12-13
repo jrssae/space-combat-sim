@@ -40,11 +40,8 @@ extends MultiMeshInstance3D
 ## hull's plume clears its own bell. A smaller nozzle keeps the Starfury's plume. An RCS port with no `radius` of its own grows
 ## with the hull's biggest main nozzle, so a freighter's attitude jets show at its size.
 ##
-## Lights (M3-T22): each main pod nozzle also owns a `LightEmitter`, `EmitterCurves.NOZZLE_OFFSET_M` out along the exhaust, so
-## the plume lights its pod and strut; a bigger plume's light sits further out, reaches further and shines brighter. Its energy follows the smoothed level (0 at idle), its colour is the plume's, and
-## it competes through the `LightRig`'s `LightPicker` for a slot. RCS and retro nozzles give no light (too many). The
-## emitters are in the rig's candidates only while the ship is in play: a parked or freed ship takes them out, and
-## the pass puts them back when it is back. `own_ship` (the player's) gives them the picker's top priority.
+## Lights: each main pod nozzle also owns a `LightEmitter` (`NozzleLights`); `own_ship` (the player's) gives them the picker's
+## top priority. The shared meshes and materials are `PlumeMeshes`.
 ##
 ## Ports with more to them (M10 Q97): an RCS port that names a `radius` draws a plume that size; one tagged `retro` draws its
 ## pod's braking thrust, and that pod's own retro nozzle then draws none; a vectored port (`swing` limits) turns its plume
@@ -53,8 +50,8 @@ extends MultiMeshInstance3D
 ## The plumes ride with the interpolated hull (children of the ship, or this node's instances); only their scale and alpha
 ## change per frame, which is invisible next to a 16 ms tick. How it looks is (H).
 
-const PLUME_MATERIAL: Material = preload("res://assets/materials/thruster_plume.tres")
-const CORE_MATERIAL: Material = preload("res://assets/materials/thruster_glow.tres")
+const PLUME_MATERIAL: Material = PlumeMeshes.PLUME_MATERIAL
+const CORE_MATERIAL: Material = PlumeMeshes.CORE_MATERIAL
 ## The colour baked into the shared plume and core materials.
 const DEFAULT_GLOW_COLOR: Color = Color(0.7, 0.9, 1.8, 1.0)
 const POD_PREFIX: String = "Plume_"
@@ -62,22 +59,12 @@ const RCS_PREFIX: String = "PlumeRcs_"
 const CONE_NAME: String = "Cone"
 const CORE_NAME: String = "Core"
 
-## Sides of the cone, and rings along it (the rings carry the fade, so more of them make a smoother one).
-const CONE_SEGMENTS: int = 16
-const CONE_RINGS: int = 6
 ## Radius at the far end of the cone as a fraction of the radius at the nozzle.
-const CONE_TIP_RADIUS: float = 0.3
-## Vertex alpha along the cone is `(1 - t) ^ CONE_FADE_POWER` for t = 0 at the nozzle to 1 at the far end.
-const CONE_FADE_POWER: float = 1.6
+const CONE_TIP_RADIUS: float = PlumeMeshes.CONE_TIP_RADIUS
 ## The core disc sits this far out of the nozzle along the exhaust, so it never z-fights the nozzle's own surface.
 const CORE_OFFSET_M: float = 0.05
-## The instanced core's offset as a share of the plume's length (its instance is scaled by the length): 0.05 m at a main
-## nozzle's full level.
-const CORE_OFFSET_SHARE: float = 0.02
 ## Diameter of the core disc as a multiple of the plume radius.
-const CORE_DIAMETER_PER_RADIUS: float = 2.6
-## The core texture's falloff, baked into the instanced disc's vertex colours: (radius share, level).
-const CORE_FALLOFF: Array[Vector2] = [Vector2(0.0, 1.0), Vector2(0.3, 0.55), Vector2(1.0, 0.0)]
+const CORE_DIAMETER_PER_RADIUS: float = PlumeMeshes.CORE_DIAMETER_PER_RADIUS
 ## The plume radius at level 0 as a fraction of the radius at level 1 (plumes widen a little as they brighten).
 const MIN_RADIUS_FRACTION: float = 0.6
 ## Floats per instance in the multimesh buffer: a 3x4 transform and a colour.
@@ -117,12 +104,6 @@ const SWING_HOLD_LEVEL: float = 0.02
 ## Draw every plume as an instance of this node's multimesh instead of nodes (M4-T11, AI ships). Set before `setup`.
 @export var instanced: bool = false
 
-static var _cone_mesh: ArrayMesh = null
-static var _core_mesh: QuadMesh = null
-static var _plume_mesh: ArrayMesh = null
-# Instanced ships share one plume material per engine colour.
-static var _instanced_materials: Dictionary[Color, Material] = {}
-
 var _layout: ThrusterLayout = null
 var _output_source: Callable = Callable()
 var _tinted_plume_material: Material = null
@@ -132,8 +113,6 @@ var _cones: Array[MeshInstance3D] = []
 var _cores: Array[MeshInstance3D] = []
 var _lengths: PackedFloat64Array = PackedFloat64Array()
 var _radii: PackedFloat64Array = PackedFloat64Array()
-# Per plume: its light's size against the Starfury's main plume (0 for a plume with no light).
-var _light_scales: PackedFloat64Array = PackedFloat64Array()
 var _levels: PackedFloat64Array = PackedFloat64Array()
 # One entry per plume: 0 for a nozzle that only lights (a gravitic drive's mains).
 var _drawn: PackedByteArray = PackedByteArray()
@@ -145,10 +124,8 @@ var _swings: PackedVector2Array = PackedVector2Array()
 # Instanced: each plume's pose at the nozzle (before its scale), and the buffer the multimesh draws.
 var _bases: Array[Transform3D] = []
 var _buffer: PackedFloat32Array = PackedFloat32Array()
-# One entry per plume: the nozzle's light, or null for retro and RCS nozzles.
-var _lights: Array[LightEmitter] = []
-var _rig: LightRig = null
-var _lights_in_rig: bool = false
+# The nozzle lights, one entry per plume.
+var _nozzle_lights: NozzleLights = NozzleLights.new()
 # Every level is at its target and the output has not changed since (M4-T36): the plumes need no work.
 var _settled: bool = false
 var _last_main := PackedFloat64Array()
@@ -173,10 +150,10 @@ func _init() -> void:
 ## One frame of the plumes: the `FramePasses` plumes pass calls it for every ship in play.
 func frame_update(delta: float) -> void:
 	if instanced and not is_visible_in_tree():
-		_go_dark()
+		_nozzle_lights.go_dark()
 		return
 	advance(delta)
-	_enter_rig()
+	_nozzle_lights.enter(self, _levels)
 
 
 func _notification(what: int) -> void:
@@ -184,19 +161,19 @@ func _notification(what: int) -> void:
 		NOTIFICATION_ENTER_TREE:
 			_join_pass()
 		NOTIFICATION_EXIT_TREE:
-			_leave_rig()  # a ship that leaves play stops processing, so its lights must go from the competition here
+			_nozzle_lights.leave()  # a ship that leaves play stops processing, so its lights must go from the competition here
 			var passes: FramePasses = FramePasses.of(self)
 			if passes != null:
 				passes.remove_plumes(self)
 		NOTIFICATION_DISABLED:
-			_leave_rig()
+			_nozzle_lights.leave()
 		NOTIFICATION_VISIBILITY_CHANGED:
 			# A hidden instanced ship (parked, or a far dot) leaves the pass with its lights dark, and joins it again when shown.
 			if instanced and is_inside_tree():
 				if is_visible_in_tree():
 					_join_pass()
 				else:
-					_go_dark()
+					_nozzle_lights.go_dark()
 					var passes: FramePasses = FramePasses.of(self)
 					if passes != null:
 						passes.remove_plumes(self)
@@ -245,10 +222,8 @@ func set_glow_color(color: Color) -> void:
 		_cones[i].material_override = _tinted_plume_material
 		_cores[i].material_override = _tinted_core_material
 	if instanced and multimesh != null:
-		material_override = _instanced_material(glow_color)
-	for light: LightEmitter in _lights:
-		if light != null:
-			light.color = EmitterCurves.light_color(glow_color)
+		material_override = PlumeMeshes.instanced_material(glow_color)
+	_nozzle_lights.recolor(glow_color)
 
 
 ## Number of plumes: every pod nozzle plus every RCS nozzle.
@@ -322,15 +297,12 @@ func instance_color(index: int) -> Color:
 
 ## The light of the plume at `index`, or null when that nozzle gives none (only main pod nozzles do).
 func nozzle_light(index: int) -> LightEmitter:
-	return _lights[index]
+	return _nozzle_lights.light(index)
 
 
 ## Number of nozzle lights.
 func light_count() -> int:
-	var n: int = 0
-	for emitter: LightEmitter in _lights:
-		n += 1 if emitter != null else 0
-	return n
+	return _nozzle_lights.count()
 
 
 ## Reads the output and moves every plume `delta` seconds along its smoothing. `frame_update` calls it each frame; public
@@ -357,8 +329,7 @@ func advance(delta: float) -> void:
 	settled = _swing(output, delta) and settled
 	for i: int in _levels.size():
 		_apply(i)
-		if _lights[i] != null:
-			_lights[i].energy = EmitterCurves.nozzle_energy(_levels[i], _light_scales[i])
+	_nozzle_lights.shine(_levels)
 	_upload()
 	_settled = settled
 	if settled:
@@ -387,7 +358,7 @@ func _swing(output: FlightOutput, delta: float) -> bool:
 		else:
 			there = false
 		_swings[k] = now
-		var basis: Basis = plume_basis(ThrusterGlowLevels.swing_direction(_swing_exhausts[k], now))
+		var basis: Basis = PlumeMeshes.plume_basis(ThrusterGlowLevels.swing_direction(_swing_exhausts[k], now))
 		var index: int = _swing_plumes[k]
 		if instanced:
 			_bases[index].basis = basis
@@ -407,116 +378,18 @@ func reset() -> void:
 	for i: int in _levels.size():
 		_levels[i] = 0.0
 		_apply(i)
-		if _lights[i] != null:
-			_lights[i].energy = 0.0
+	_nozzle_lights.put_out()
 	_upload()
 
 
-## A basis whose +Y axis is `exhaust` (any length; zero falls back to +Z) and whose other axes are arbitrary but
-## orthonormal and right-handed.
+## A basis whose +Y axis is `exhaust` (`PlumeMeshes.plume_basis`).
 static func plume_basis(exhaust: Vector3) -> Basis:
-	var y: Vector3 = exhaust.normalized() if exhaust.length_squared() > 1e-12 else Vector3.BACK
-	var helper: Vector3 = Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.FORWARD
-	var x: Vector3 = helper.cross(y).normalized()
-	return Basis(x, y, x.cross(y))
+	return PlumeMeshes.plume_basis(exhaust)
 
 
-## The shared unit cone: base (radius 1, alpha 1) at the origin, axis +Y to y = 1, far-end radius `CONE_TIP_RADIUS`
-## with alpha 0. Vertex colours carry the fade, so one material serves every plume.
+## The shared unit cone (`PlumeMeshes.cone_mesh`).
 static func cone_mesh() -> ArrayMesh:
-	if _cone_mesh != null:
-		return _cone_mesh
-	var arrays: Array = _cone_arrays()
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, PLUME_MATERIAL)
-	_cone_mesh = mesh
-	return _cone_mesh
-
-
-## The shared unit disc quad (soft radial falloff in the material's texture), facing +Z in its own frame.
-static func core_mesh() -> QuadMesh:
-	if _core_mesh != null:
-		return _core_mesh
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
-	quad.material = CORE_MATERIAL
-	_core_mesh = quad
-	return _core_mesh
-
-
-## The instanced plume (M4-T11): the unit cone and the core disc in one surface, drawn with the plume material. The disc lies
-## across +Y at `CORE_OFFSET_SHARE` of the length, its radius `CORE_DIAMETER_PER_RADIUS / 2` of the cone's, its texture's
-## falloff baked into vertex colours, so an instance scaled (radius, length, radius) draws both parts as the nodes do.
-static func plume_mesh() -> ArrayMesh:
-	if _plume_mesh != null:
-		return _plume_mesh
-	var arrays: Array = _cone_arrays()
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var centre: int = vertices.size()
-	var disc_radius: float = CORE_DIAMETER_PER_RADIUS * 0.5
-	vertices.append(Vector3(0.0, CORE_OFFSET_SHARE, 0.0))
-	normals.append(Vector3.UP)
-	colors.append(Color(1.0, 1.0, 1.0, 1.0))
-	for ring: int in range(1, CORE_FALLOFF.size()):
-		var share: Vector2 = CORE_FALLOFF[ring]
-		for segment: int in CONE_SEGMENTS:
-			var angle: float = TAU * float(segment) / float(CONE_SEGMENTS)
-			vertices.append(Vector3(cos(angle), 0.0, sin(angle)) * disc_radius * share.x + Vector3(0.0, CORE_OFFSET_SHARE, 0.0))
-			normals.append(Vector3.UP)
-			colors.append(Color(share.y, share.y, share.y, share.y))
-	for segment: int in CONE_SEGMENTS:
-		var next: int = (segment + 1) % CONE_SEGMENTS
-		indices.append_array(PackedInt32Array([centre, centre + 1 + segment, centre + 1 + next]))
-	for ring: int in range(1, CORE_FALLOFF.size() - 1):
-		var inner: int = centre + 1 + (ring - 1) * CONE_SEGMENTS
-		var outer: int = inner + CONE_SEGMENTS
-		for segment: int in CONE_SEGMENTS:
-			var next: int = (segment + 1) % CONE_SEGMENTS
-			indices.append_array(PackedInt32Array([inner + segment, outer + segment, inner + next, inner + next, outer + segment, outer + next]))
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_plume_mesh = mesh
-	return _plume_mesh
-
-
-static func _cone_arrays() -> Array:
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	var indices := PackedInt32Array()
-	for ring: int in CONE_RINGS + 1:
-		var t: float = float(ring) / float(CONE_RINGS)
-		var radius: float = lerpf(1.0, CONE_TIP_RADIUS, t)
-		var alpha: float = pow(1.0 - t, CONE_FADE_POWER)
-		for segment: int in CONE_SEGMENTS:
-			var angle: float = TAU * float(segment) / float(CONE_SEGMENTS)
-			var around := Vector3(cos(angle), 0.0, sin(angle))
-			vertices.append(around * radius + Vector3(0.0, t, 0.0))
-			normals.append(around)
-			colors.append(Color(1.0, 1.0, 1.0, alpha))
-	for ring: int in CONE_RINGS:
-		for segment: int in CONE_SEGMENTS:
-			var next: int = (segment + 1) % CONE_SEGMENTS
-			var a: int = ring * CONE_SEGMENTS + segment
-			var b: int = ring * CONE_SEGMENTS + next
-			var c: int = (ring + 1) * CONE_SEGMENTS + segment
-			var d: int = (ring + 1) * CONE_SEGMENTS + next
-			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-	return arrays
+	return PlumeMeshes.cone_mesh()
 
 
 func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float, radius: float, lit: bool = false,
@@ -525,23 +398,23 @@ func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float
 	var anchor: Node3D = self
 	var offset: Vector3 = at + exhaust.normalized() * EmitterCurves.nozzle_offset(light_scale)  # out along the exhaust
 	if instanced:
-		_bases.append(Transform3D(plume_basis(exhaust), at))
+		_bases.append(Transform3D(PlumeMeshes.plume_basis(exhaust), at))
 	else:
 		var plume := Node3D.new()
 		plume.name = plume_name
-		plume.transform = Transform3D(plume_basis(exhaust), at)
+		plume.transform = Transform3D(PlumeMeshes.plume_basis(exhaust), at)
 		plume.visible = false
 
 		var cone_node := MeshInstance3D.new()
 		cone_node.name = CONE_NAME
-		cone_node.mesh = cone_mesh()
+		cone_node.mesh = PlumeMeshes.cone_mesh()
 		cone_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cone_node.material_override = _tinted_plume_material
 		plume.add_child(cone_node)
 
 		var core_node := MeshInstance3D.new()
 		core_node.name = CORE_NAME
-		core_node.mesh = core_mesh()
+		core_node.mesh = PlumeMeshes.core_mesh()
 		core_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		core_node.material_override = _tinted_core_material
 		core_node.position = Vector3(0.0, CORE_OFFSET_M, 0.0)
@@ -554,16 +427,9 @@ func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float
 		_cores.append(core_node)
 		anchor = plume
 		offset = Vector3(0.0, EmitterCurves.nozzle_offset(light_scale), 0.0)  # +Y is along the exhaust
-	var light: LightEmitter = null
-	if lit:
-		light = LightEmitter.new(plume_name, LightEmitter.PRIORITY_PLAYER_OWN if own_ship else LightEmitter.PRIORITY_NOZZLE,
-				EmitterCurves.light_color(glow_color), 0.0, EmitterCurves.nozzle_range(light_scale))
-		light.anchor = anchor
-		light.offset = offset
-	_lights.append(light)
+	_nozzle_lights.add(plume_name, anchor, offset, light_scale, lit, own_ship, glow_color)
 	_lengths.append(length)
 	_radii.append(radius)
-	_light_scales.append(light_scale)
 	_levels.append(0.0)
 	_drawn.append(1 if drawn else 0)
 
@@ -606,10 +472,10 @@ func _build_multimesh() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = plume_mesh()
+	mm.mesh = PlumeMeshes.plume_mesh()
 	mm.instance_count = _levels.size()
 	multimesh = mm
-	material_override = _instanced_material(glow_color)
+	material_override = PlumeMeshes.instanced_material(glow_color)
 	_buffer.resize(_levels.size() * STRIDE)
 	for i: int in _levels.size():
 		_apply(i)
@@ -621,33 +487,14 @@ func _upload() -> void:
 		MultiMeshUpload.set_buffer(multimesh, _buffer)
 
 
-# The plume material in `color`, shared by every instanced ship of that colour: the instance colour (the level) multiplies
-# its vertex colours.
-static func _instanced_material(color: Color) -> Material:
-	if not _instanced_materials.has(color):
-		var copy := PLUME_MATERIAL.duplicate() as StandardMaterial3D
-		copy.albedo_color = color
-		copy.emission = color
-		copy.vertex_color_use_as_albedo = true
-		_instanced_materials[color] = copy
-	return _instanced_materials[color]
-
-
 # Own copies of the two materials in `glow_color`, or none (null overrides) for the default colour.
 func _build_tint_materials() -> void:
 	_tinted_plume_material = null
 	_tinted_core_material = null
 	if instanced or glow_color.is_equal_approx(DEFAULT_GLOW_COLOR):
 		return
-	_tinted_plume_material = _tinted(PLUME_MATERIAL)
-	_tinted_core_material = _tinted(CORE_MATERIAL)
-
-
-func _tinted(base: Material) -> Material:
-	var copy := base.duplicate() as StandardMaterial3D
-	copy.albedo_color = glow_color
-	copy.emission = glow_color
-	return copy
+	_tinted_plume_material = PlumeMeshes.tinted(PLUME_MATERIAL, glow_color)
+	_tinted_core_material = PlumeMeshes.tinted(CORE_MATERIAL, glow_color)
 
 
 # Joins the plumes pass (once); an instanced ship that is hidden joins when it shows.
@@ -676,38 +523,8 @@ func _note_output(output: FlightOutput) -> void:
 		_last_torque = output.rcs_torque_level
 
 
-# A hidden instanced ship: its lights stop competing until it shows again.
-func _go_dark() -> void:
-	if _lights_in_rig:
-		_leave_rig()
-
-
-# Puts the nozzle lights in the rig's competition (once, however often it is called), shining at their plumes' levels: leaving
-# put them out, and a settled ship does not rewrite them (M4-T36 fix round 1).
-func _enter_rig() -> void:
-	if _lights_in_rig:
-		return
-	_rig = LightRig.of(self)
-	if _rig == null:
-		return
-	for i: int in _lights.size():
-		if _lights[i] != null:
-			_lights[i].energy = EmitterCurves.nozzle_energy(_levels[i], _light_scales[i])
-			_rig.add_emitter(_lights[i])
-	_lights_in_rig = true
-
-
-func _leave_rig() -> void:
-	for emitter: LightEmitter in _lights:
-		if emitter != null:
-			emitter.energy = 0.0
-			if _rig != null and is_instance_valid(_rig):
-				_rig.remove_emitter(emitter)
-	_lights_in_rig = false
-
-
 func _clear() -> void:
-	_leave_rig()
+	_nozzle_lights.clear()
 	_settled = false
 	for node: Node3D in _plumes:
 		if is_instance_valid(node):
@@ -719,14 +536,12 @@ func _clear() -> void:
 	_bases.clear()
 	_lengths.clear()
 	_radii.clear()
-	_light_scales.clear()
 	_drawn.clear()
 	_swing_plumes.clear()
 	_swing_limits.clear()
 	_swing_exhausts.clear()
 	_swings.clear()
 	_levels.clear()
-	_lights.clear()
 	multimesh = null
 	material_override = null
 	_buffer.clear()

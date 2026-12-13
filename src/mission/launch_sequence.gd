@@ -9,12 +9,7 @@ extends RefCounted
 ## onto the racks once they are free and drops `wave_gap_s` after the first wave's last release. Pure: it lives in the drum's frame
 ## and is told the drum's angle each tick, so a rebase or the drum's turn moves nothing in it.
 ##
-## Hold under the spine (maintainer): the stationary frame passes over each arm once a turn. A drop starts only when the arm stays
-## out of every blocked sector (`StationHardpoints.launch_blocked`) from the drop's start to its release; until then the fighter holds
-## on its rack while the rest of the wave goes on in order; held fighters that come clear together go at least `stagger_min_s` apart.
-## The hold also covers the fighter's way out: let go with the drum's surface velocity it flies straight on while the drum turns under
-## it, so its first `FLIGHT_CHECK_S` seconds are checked against the same sectors (where its path from the axis is, out to the frame's
-## reach) and a drop waits until that whole path is clear (maintainer, M7-T12's finding: a release at a sector's edge skimmed the spine).
+## Hold under the spine: a drop waits until the arm and the fighter's way out stay clear of the blocked sectors (`LaunchFit`).
 ##
 ## Steps and timings come from a `LaunchProfile`, so M8's squadron launch runs this for several wings in turn.
 
@@ -23,11 +18,6 @@ enum DoorState { CLOSED, OPENING, OPEN, CLOSING }
 
 const PHASE_NAMES: PackedStringArray = ["staged", "moving", "racked", "rotating", "held", "dropping", "released"]
 const DOOR_NAMES: PackedStringArray = ["closed", "opening", "open", "closing"]
-## How finely a drop's sweep of arm angles is checked against the blocked sectors, degrees.
-const CLEAR_STEP_DEG: float = 0.5
-## How long after its release a fighter's straight flight is checked against the blocked sectors, and how finely, seconds.
-const FLIGHT_CHECK_S: float = 5.0
-const FLIGHT_STEP_S: float = 0.1
 const EPS_S: float = 1e-6
 
 var valid: bool = false
@@ -199,7 +189,7 @@ func handoff_of(id: String, drum_pivot: Vector3) -> Dictionary:
 
 ## The rail's speed at the release point, m/s (from rest at a steady acceleration over `drop_s`).
 func release_speed(bay: Dictionary) -> float:
-	return 2.0 * _length(_rail(bay)) / profile.drop_s
+	return 2.0 * LaunchFit.path_length(_rail(bay)) / profile.drop_s
 
 
 ## Where a nose-first fighter is let go: the station's release point, `release_extra_m` further out along the drop.
@@ -222,59 +212,14 @@ func stored_pose_offset_deg(bay: Dictionary) -> float:
 	return rad_to_deg(rack_basis(bay).get_rotation_quaternion().angle_to(stored_basis(bay).get_rotation_quaternion()))
 
 
-## How a fighter of bounds `fighter_aabb` (its own frame) fits the arm `cobra_arm` lays out, in metres to spare (negative: it does not
-## fit): through the door nose first (`door_across_m`, `door_along_m`), turning in the clamp at the rack (`turn_ceiling_m` to the hall's
-## ceiling, `turn_floor_m` to the doors' plane, `turn_neighbour_m` to the next rack's stored fighter along the arm) and let go
-## (`release_tail_m`, its tail past the arm's top).
+## How a fighter of bounds `fighter_aabb` fits the arm `cobra_arm` lays out, in metres to spare (`LaunchFit.clearances`).
 static func clearances(fighter_aabb: AABB, arm: Dictionary, p_profile: LaunchProfile) -> Dictionary:
-	var floor_r: float = float(arm["door_floor_r"])
-	var hang_y: float = float(arm["hang_r"]) - floor_r
-	var ceiling_y: float = float((arm["hall"] as Dictionary)["ceiling_r"]) - floor_r
-	var top_y: float = float(arm.get("door_depth_m", 0.0))
-	var half: Array = arm["door_half_m"]
-	var corners: Array[Vector3] = []
-	for i: int in 8:
-		corners.append(fighter_aabb.get_endpoint(i))
-	var launch: Basis = p_profile.launch_basis()
-	var stored: Basis = p_profile.stored_basis()
-	var lo := Vector3.INF
-	var hi := -Vector3.INF
-	for c: Vector3 in corners:
-		var p: Vector3 = launch * c
-		lo = lo.min(p)
-		hi = hi.max(p)
-	var turn_lo: float = INF
-	var turn_hi: float = -INF
-	var turn_z: float = 0.0
-	var qs: Quaternion = stored.get_rotation_quaternion()
-	var ql: Quaternion = launch.get_rotation_quaternion()
-	for step: int in 61:
-		var b := Basis(qs.slerp(ql, float(step) / 60.0))
-		for c: Vector3 in corners:
-			var p: Vector3 = b * c
-			turn_lo = minf(turn_lo, hang_y + p.y)
-			turn_hi = maxf(turn_hi, hang_y + p.y)
-			turn_z = maxf(turn_z, absf(p.z))
-	var stored_z: float = 0.0
-	for c: Vector3 in corners:
-		stored_z = maxf(stored_z, absf((stored * c).z))
-	var release_y: float = float(arm["release_r"]) - floor_r + p_profile.release_extra_m
-	return {"door_across_m": float(half[0]) - maxf(absf(lo.x), absf(hi.x)), "door_along_m": float(half[1]) - maxf(absf(lo.z), absf(hi.z)),
-			"turn_ceiling_m": turn_lo - ceiling_y, "turn_floor_m": -turn_hi,
-			"turn_neighbour_m": float(arm.get("pitch_m", 0.0)) - turn_z - stored_z, "release_tail_m": release_y + lo.y - top_y}
+	return LaunchFit.clearances(fighter_aabb, arm, p_profile)
 
 
-## Room across between a nose-first fighter of bounds `fighter_aabb` and the leaves of `bay`'s door slid `share` of their way back
-## (0 shut to 1 open), m (negative: they meet). Shut, a leaf's teeth reach `reach_m` past the door's middle; it draws back
-## `travel_m`, and once it is out of the well the well's own walls are what is left beside the fighter.
+## Room across between a nose-first fighter and `bay`'s door leaves slid `share` of their way back, m (`LaunchFit.leaf_clearance`).
 static func leaf_clearance(fighter_aabb: AABB, bay: Dictionary, share: float, p_profile: LaunchProfile) -> float:
-	var half_span: float = 0.0
-	for i: int in 8:
-		half_span = maxf(half_span, absf((p_profile.launch_basis() * fighter_aabb.get_endpoint(i)).x))
-	var room: float = (bay["door_half_m"] as Vector2).x - half_span
-	for leaf: Dictionary in bay.get("leaves", []) as Array:
-		room = minf(room, share * float(leaf["travel_m"]) - float(leaf["reach_m"]) - half_span)
-	return room
+	return LaunchFit.leaf_clearance(fighter_aabb, bay, share, p_profile)
 
 
 ## A racked fighter's attitude in the drum's frame as the station's hardpoints give it: its nose along `forward`, its top along `up`.
@@ -413,32 +358,13 @@ func _due(f: Dictionary) -> bool:
 
 # The arm stays clear of every blocked sector from now to the end of a drop started now.
 func _clear_for_drop() -> bool:
-	var start: float = arm_angle_now()
-	var sweep: float = rad_to_deg(spin_rate_rad_s * profile.drop_s)
-	var steps: int = ceili(absf(sweep) / CLEAR_STEP_DEG)
-	for s: int in steps + 1:
-		var a: float = start + (sweep * float(s) / float(steps) if steps > 0 else 0.0)
-		if _hardpoints.launch_blocked(a):
-			return false
-	return true
+	return LaunchFit.clear_for_drop(_hardpoints, arm_angle_now(), spin_rate_rad_s, profile.drop_s)
 
 
-# The fighter's first seconds of flight after a release `lead_s` from now stay out of every blocked sector at the radii the frame
-# reaches: straight on from its release point at the hand-off velocity, while the drum turns beneath it.
+# The fighter's first seconds of flight after a release `lead_s` from now stay out of every blocked sector.
 func _flight_clear(bay: Dictionary, lead_s: float) -> bool:
-	var reach: float = float(_hardpoints.launch_clearance.get("clear_distance_m", 0.0))
-	var turn := Basis(Vector3.BACK, drum_angle + spin_rate_rad_s * lead_s)
-	var start: Vector3 = turn * release_point(bay)
-	var velocity: Vector3 = turn * ((bay["release_direction"] as Vector3).normalized() * release_speed(bay)) \
-			+ Vector3(0.0, 0.0, spin_rate_rad_s).cross(start)
-	var start_r: float = Vector2(start.x, start.y).length()
-	for step: int in ceili(FLIGHT_CHECK_S / FLIGHT_STEP_S) + 1:
-		var at: Vector3 = start + velocity * (float(step) * FLIGHT_STEP_S)
-		if Vector2(at.x, at.y).length() > start_r + reach:
-			break
-		if _hardpoints.launch_blocked(rad_to_deg(atan2(at.y, at.x))):
-			return false
-	return true
+	return LaunchFit.flight_clear(_hardpoints, drum_angle, spin_rate_rad_s, lead_s, release_point(bay),
+			(bay["release_direction"] as Vector3).normalized() * release_speed(bay))
 
 
 # A door opens for its first-wave fighter's turn, and stays open while any fighter of its own is still to go.
@@ -489,11 +415,11 @@ func _local_point(f: Dictionary, bay: Dictionary) -> Vector3:
 		Phase.MOVING:
 			var u: float = clampf((time_s - float(f["step_since"])) / profile.row_move_s, 0.0, 1.0)
 			var path: Array[Vector3] = bay["staging_path"]
-			return _along(path, smoothstep(0.0, 1.0, u) * _length(path))
+			return LaunchFit.along(path, smoothstep(0.0, 1.0, u) * LaunchFit.path_length(path))
 		Phase.DROPPING:
 			var u: float = clampf((time_s - float(f["drop_start"])) / profile.drop_s, 0.0, 1.0)
 			var rail: Array[Vector3] = _rail(bay)
-			return _along(rail, u * u * _length(rail))
+			return LaunchFit.along(rail, u * u * LaunchFit.path_length(rail))
 		Phase.RELEASED:
 			return release_point(bay)
 	return bay["rail_start"]
@@ -505,13 +431,13 @@ func _local_velocity(f: Dictionary, bay: Dictionary) -> Vector3:
 		Phase.MOVING:
 			var u: float = clampf((time_s - float(f["step_since"])) / profile.row_move_s, 0.0, 1.0)
 			var path: Array[Vector3] = bay["staging_path"]
-			var length: float = _length(path)
-			return _tangent(path, smoothstep(0.0, 1.0, u) * length) * (length * 6.0 * u * (1.0 - u) / profile.row_move_s)
+			var length: float = LaunchFit.path_length(path)
+			return LaunchFit.tangent(path, smoothstep(0.0, 1.0, u) * length) * (length * 6.0 * u * (1.0 - u) / profile.row_move_s)
 		Phase.DROPPING:
 			var u: float = clampf((time_s - float(f["drop_start"])) / profile.drop_s, 0.0, 1.0)
 			var rail: Array[Vector3] = _rail(bay)
-			var length: float = _length(rail)
-			return _tangent(rail, u * u * length) * (2.0 * length * u / profile.drop_s)
+			var length: float = LaunchFit.path_length(rail)
+			return LaunchFit.tangent(rail, u * u * length) * (2.0 * length * u / profile.drop_s)
 		Phase.RELEASED:
 			return (bay["release_direction"] as Vector3).normalized() * release_speed(bay)
 	return Vector3.ZERO
@@ -547,33 +473,6 @@ func _state(point: Vector3, rail_velocity: Vector3, basis: Basis, drum_pivot: Ve
 
 func _rail(bay: Dictionary) -> Array[Vector3]:
 	return [bay["rail_start"], bay["rail_end"], release_point(bay)] as Array[Vector3]
-
-
-static func _length(path: Array[Vector3]) -> float:
-	var total: float = 0.0
-	for i: int in range(1, path.size()):
-		total += path[i - 1].distance_to(path[i])
-	return total
-
-
-static func _along(path: Array[Vector3], s: float) -> Vector3:
-	var left: float = s
-	for i: int in range(1, path.size()):
-		var seg: float = path[i - 1].distance_to(path[i])
-		if left <= seg or i == path.size() - 1:
-			return path[i - 1].lerp(path[i], clampf(left / seg, 0.0, 1.0) if seg > 0.0 else 1.0)
-		left -= seg
-	return path[-1]
-
-
-static func _tangent(path: Array[Vector3], s: float) -> Vector3:
-	var left: float = s
-	for i: int in range(1, path.size()):
-		var seg: float = path[i - 1].distance_to(path[i])
-		if seg > 0.0 and (left < seg or i == path.size() - 1):
-			return (path[i] - path[i - 1]) / seg
-		left -= seg
-	return Vector3.ZERO
 
 
 # --- setup -------------------------------------------------------------------------------------------------------------

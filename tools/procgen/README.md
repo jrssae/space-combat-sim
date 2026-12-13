@@ -28,63 +28,30 @@ python3 -m unittest discover -s tools/procgen/tests -t . -v
 ## Layout
 
 ```
-core/context.py    BuildContext (out_dir, seed, options, rng) and AssetOutputs (what build() returns)
-core/color.py      blackbody star colours, sRGB transfer
-core/manifest.py   manifest.json builder/validator/writer, the mesh section's validation
-core/geometry.py   Mesh + Material, primitives (box, tapered box, lathe, loft, superellipse, ellipsoid cap), with UVs
-core/sampling.py   mesh -> surface samples (area-weighted, stratified, R2 low-discrepancy): centring, chunks, bakes
-core/obj.py        OBJ/MTL writer and a small reader for tests
-core/glb.py        binary glTF writer (and a reader for tests): positions, normals, one UV set, a material a primitive
-core/uv_atlas.py   charts (the primitives' own UVs or the unwrapper's regions) and the shelf packer (M4-T30a)
-core/raster.py     atlas buffers: world position, normal, part, material, chart and sharp-edge distance per texel
-core/textures.py   the texture maps: paint, markings (bands, a stroke font, decals, soot, windows), wear, grooves, occlusion, emissive
-core/image.py      8-bit PNG writer and reader with zlib alone
-core/textured_mesh.py  write_textured_mesh: the textured glb, its four maps with .import sidecars, the manifest's mesh section
-core/livery.py     the Starfury's wing liveries: zones, patterns, number fields, the digit atlas (M4-T30b)
-core/chunks.py     break-up chunks: the parts grouped per chunk, placed at their samples' centroid, one OBJ each
-core/pieces.py     big stand-in pieces (the station, the capital hulls): a textured mesh and its bounds each
-core/panorama.py   equirectangular sky panoramas: soft blobs composited onto the sphere (M4-T30c)
-core/rotations.py  quaternions and rotation matrices for the sky's nebula
-parts/             reusable parametric parts: hull (fuselage, canopy, cockpit interior/tub,
-                   upright cylinder hull with painted bands, faceted wedge fuselage with a framed
-                   cockpit window and its first-person frame mesh), propulsion (nozzle, RCS cone,
-                   engine pod, ring-faced pod, claw vane cluster with RCS blocks, pilot_tags),
-                   structure (strut, trussed strut with ladder webs and painted bands, block,
-                   panel, mast), weapons (gun barrel, twin gun mount), wing (delta wing,
-                   vent grille); hull also has the raider's hump and canopy panel, propulsion
-                   its nacelle drum.
-                   Spec dataclass + Style in, Part out (mesh, named anchors, collision primitives,
-                   mass)
-styles/            design languages: Style (material roles, panel, wear and marking parameters); earthforce.py, raider.py
-core/civilian.py   the civilian ships' shared pipeline (M5-T22, textured from M5-T27): Piece, mirroring with twins, the
-                   visible surface (sampling with burial) for the body origin and the chunks, write_hull (the textured
-                   hull, its OBJ and chunk cuts), write_model (a turret or a cargo pod), at_texel (a style's texture pack
-                   scaled to the hull's texel)
-parts/saturn.py    the Saturn family (M5-T12): lead ship, frames, drum frame, engine section, banded cylinders and
-                   tanks, transport pods with recessed ribbed ends and rails, arms, junctions, turret pads; each
-                   piece carries a burial volume and a side (centre line or right, mirrored)
-parts/turret.py    defensive turret model (base, dome, twin barrels) at any size, and write_turret (its textured mesh)
-parts/solids.py    burial volumes (box, lathe, prism, capsule, union, difference) that drop hidden surface samples
-styles/ea_civilian.py the Earth Alliance civilian palette and texture pack; ea_civilian(overrides, engine_glow) repaints
-                   roles per hull
-parts/centauri.py  the Centauri Brezebel (M5-T15): the elliptic lens hull (bow, arms), engine bay, dorsal fitting,
-                   fairings, hooked tip fins and the Centauri turret, each with its burial solid
-parts/skylark.py   the Skylark transport (M5-T13; rebuilt in M10-T97): its 174 shells measured off the reference into
-                   parts/skylark_data.json (tools/refview/skylark_measure.py), built as slab stacks, thinned and
-                   charted, grouped into the seam layout's pieces, with hit volumes, burial solids and sides
-styles/centauri.py the Centauri palette (violet, gold, lavender trim) and texture pack (polished paint)
-parts/brakiri.py   the Brakiri Bokmai (M5-T22): bow blade lofted up through measured sections, flank insets, windows,
-                   spine, keel web, swept arms and fork struts, posts, engine lofts with cups and domes, fins, spindle;
-                   the cargo pod model and the Brakiri turret
-styles/brakiri.py  the Brakiri palette (olive frame, pale pods with their own grid, yellow) and texture pack, BOLT_SRGB,
-                   GLOW_SRGB
-parts/narn_transport.py the Narn transport (rebuilt in M10-T97): its 12 shells measured off the reference into
-                   parts/narn_transport_data.json (tools/refview/narn_transport_measure.py), built as slab stacks,
-                   thinned, painted by cuts at T14's edges, grouped into pieces with hit volumes and burial solids;
-                   parts/narn.py keeps the turret
-assets/__init__.py registry: ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]]
-assets/<id>.py     one module per asset, exposing build(ctx)
-tests/             unittest: core, parts, CLI, and every asset
+__main__.py, build.py   the CLI (`list`, `build`) and the build driver (worker processes, exit codes)
+assets/__init__.py      registry: ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]]
+assets/<id>.py          one module per asset id, exposing build(ctx): ships (starfury_aurora, raider_fighter, faction
+                        fighters through faction_fighter.py, the civilian hulls, capital_hulls.py, ea_*.py, narn_frazi.py,
+                        minbari_*.py), the station and jumpgate, props (nav_buoy, space_mines, asteroids, planet,
+                        sky_default), app_icon and the sfx_*.py audio
+core/                   shared machinery, no ship knowledge:
+                          context, manifest, color, rotations     build context, manifest.json builder, colour maths
+                          geometry, sdf, isosurface, sweep      meshes, primitives, signed-distance and loft helpers
+                          sampling, raster, uv_atlas, textures,   surface samples, atlas, the texture maps and their detail
+                            detail_layer, hull_decals, seams
+                          textured_mesh, glb, obj, image, chunks, writers (glb, obj, png), the textured mesh, break-up chunks,
+                            pieces, far_mesh, decimate            big stand-in pieces, far meshes
+                          civilian, capital, floating, loadout    the civilian and capital pipelines, loadouts
+                          audio, loudness, sound_match            the sfx synthesis
+                          panorama, livery, budgets, ...          sky panoramas, the Starfury liveries, triangle budgets
+parts/                  reusable parametric parts and per-hull builders (Spec dataclass + Style in, Part out: mesh, named
+                        anchors, collision primitives, mass): hull, propulsion, structure, weapons, wing, cockpit, turret,
+                        solids (burial volumes), slabs; one module per hull (starfury, raider, saturn*, skylark, narn*, centauri*,
+                        brakiri, thunderbolt, ea_*, minbari_flyer, station*, capital*); `<hull>_data.json` holds measured
+                        shells; `*_fidelity.py` the fidelity harnesses
+styles/                 design languages: Style (material roles, panel, wear and marking parameters) per faction or hull
+                        (earthforce, raider, ea_*, narn*, centauri*, brakiri, drazi, minbari_*, organic, capital, ...)
+tests/                  unittest: core, parts, CLI, and every asset
 ```
 
 ## Conventions every generator follows
@@ -110,6 +77,13 @@ tests/             unittest: core, parts, CLI, and every asset
 3. Add `tests/test_my_asset.py`: the files it writes, the manifest's `mesh` section, the frame and bounds, and same seed gives
    the same SHA-256 (see `test_nav_buoy.py` for a template).
 4. Run the tests and `scripts/gen_assets.sh`. Third-party dependencies need an entry in `docs/third-party.md`.
+
+## `app_icon`
+
+The game's application icon (M9-T07): a tilted orbit ring around a small swept-wing craft on a deep-space rounded square, drawn
+with NumPy and no franchise imagery. Outputs `icon.ico` (16 to 256 px; bitmaps below 128 px, PNG from 128 px) and `icon.png`
+(256 px), plus `manifest.json`. The seed and options do not change it. The Windows export preset reads
+`assets/generated/app_icon/icon.ico` (not committed, like every generated file), so the asset build must run before an export.
 
 ## `nav_buoy`
 
@@ -249,26 +223,29 @@ manifest `pieces`). The shapes are `parts/station.py`, their seams, paint and wi
 
 ## `sfx_combat`
 
-The combat sounds (M2-T12, reshaped by M5-T18 and T19 on the reference in docs/design-references.md "Combat sounds"): eight
-mono 16-bit 48 kHz WAVs synthesised with NumPy, peaks at -1.5 dBFS, byte-identical per seed:
+The combat sounds (M2-T12, reshaped by M5-T18 and T19 on the reference in docs/design-references.md "Combat sounds"): sixteen
+mono 16-bit 48 kHz WAVs at the reference loudness (`core/loudness.py`), byte-identical per seed. Eleven are synthesised with
+NumPy; five are the maintainer's ElevenLabs picks, read from `sources/elevenlabs_sfx/` (its README has each prompt and
+generation id) and only brought to the reference loudness: `hit_hull`, `grid_light_pulse`, `mine_detonate`, `warning_beep`,
+`target_blip`.
 
 - `pulse_fire`, `raider_fire`: the Starfury's and the raiders' guns, a click and a held, inharmonic FM cluster, cut hard.
-- `hit_hull`: a bolt striking a hull, short and metallic. `explosion`: a boom, swept noise and crackle.
+- `hit_hull`: a bolt striking a hull. `grid_light_pulse`: a light turret of the Babylon 5 grid firing (capital light guns keep
+  `gun_light`). `mine_detonate`: a mine going off. `explosion`: a boom, swept noise and crackle.
 - `main_burst`, `rcs_burst`: seamless loops for the per-thruster engine voices, a main pod's roar (400 Hz-16 kHz, loudest
   at 4-8 kHz) and an attitude jet's hiss (2-16 kHz). Nothing below 300 Hz.
 - `warning_beep`, `target_blip`: the hull warning and the target-selected blip.
 
-Its manifest has `kind` `audio`, a `sounds` object (file, samples, sample rate, duration, peak, and `loop_begin` / `loop_end`
-for the two loops, seamless by construction) and no `lods`. Option: `peak_dbfs` (default -1.5, at most -1).
+Its manifest has `kind` `audio`, a `sounds` object (file, samples, sample rate, duration, peak, loudness, and `loop_begin` /
+`loop_end` for the two loops, seamless by construction) and no `lods`.
 
 ## `sfx_ui`
 
-The menu sounds (M5-T02, D57) and the comms squelches (M5-T06, D53): five mono 16-bit 48 kHz WAVs, peaks at -1.5 dBFS,
+The menu sounds (M5-T02, D57) and the comms squelches (M5-T06, D53): five mono 16-bit 48 kHz WAVs at the reference loudness,
 byte-identical per seed. `ui_move` (a quiet 45 ms tick), `ui_accept` (two notes rising) and `ui_back` (two notes falling) are
-plain sine tones in the family of `target_blip`. `radio_open` (0.22 s: band-limited static fading into a rising key-up chirp)
-and `radio_close` (0.16 s: a falling chirp and a short tail of static) frame each comms line; they stay in the voice band
-(nothing below 400 Hz). `AudioDirector` loads them beside `sfx_combat` and plays them with `play_ui`. Same manifest shape as
-`sfx_combat`, no loops.
+plain sine tones. `radio_open` (0.18 s) and `radio_close` (0.09 s) frame each comms line; they are the maintainer's
+ElevenLabs picks from `sources/elevenlabs_sfx/`, only brought to the reference loudness. `AudioDirector` loads them beside
+`sfx_combat` and plays them with `play_ui`. Same manifest shape as `sfx_combat`, no loops.
 
 ## `sfx_world`
 

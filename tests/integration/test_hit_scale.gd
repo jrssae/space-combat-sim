@@ -144,7 +144,7 @@ func test_a_fleet_of_24_with_300_bolts_tests_at_most_3_pairs_a_bolt() -> void:
 	assert_gt(stats[0], 0, "the bolts reach the drones")
 	assert_lte(stats[1], 3.0, "at most 3 pairs tested a bolt")
 	assert_gt(hits.size(), 50, "many bolts land")
-	assert_eq(ParityFixture.encode(_hit_log()), recorded, "the GDScript path's hits, bit for bit (recorded, M4-T37)")
+	assert_eq(ParityFixture.encode(_hit_log()), recorded, "the recorded hits, bit for bit (first taken from the GDScript path, M4-T37)")
 
 
 # The fleet between two shooters for 45 ticks: [the most pairs tested in a tick, the most a bolt].
@@ -161,7 +161,7 @@ func _fleet() -> Array:
 
 
 func test_a_seeded_melee_lands_the_same_hits_as_testing_every_pair() -> void:
-	# The hits when every pair is tested (the GDScript resolver handed a broad phase that tested every pair) are recorded
+	# The hits when every pair is tested (first recorded from the GDScript resolver with a broad phase that tested every pair) are recorded
 	# (M4-T37; that resolver's own walk went in M4-T42).
 	var reference: Variant = ParityFixture.stored(FIXTURE, "melee_every_pair")
 	assert_not_null(reference, "the every-pair melee was recorded")

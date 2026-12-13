@@ -8,7 +8,7 @@ extends Node3D
 ## An unused slot sits at energy 0, so the renderer skips it. A budget of 8 lights keeps the clustered renderer cheap at 500 ships
 ## (M4-T31: the light budget outlived the renderer it was made for).
 ##
-## Console (§6.4): provider `lights` (`picked`, `candidates`, `active`, `cost_us`).
+## Console (§6.4): provider `lights` (`picked`, `candidates`, `active`, `cost_us`, `contact_shadows`).
 
 const GROUP: StringName = &"light_rig"
 ## The render layer of what stands inside a closed space (a station's launch halls, door wells and bays). No light casts shadows,
@@ -44,6 +44,14 @@ func _init() -> void:
 	add_to_group(GROUP)
 
 
+# Connected on every entry, so a rig taken out and put back still follows the settings.
+func _enter_tree() -> void:
+	if not Settings.changed.is_connected(_on_setting_changed):
+		Settings.changed.connect(_on_setting_changed)
+	if is_node_ready():
+		_apply_contact_shadows()  # the setting may have changed while it was out
+
+
 func _ready() -> void:
 	_slots = [key_star]
 	key_star.light_cull_mask &= ~(INTERIOR_LAYER | SHADOW_CASTER_LAYER)
@@ -53,6 +61,7 @@ func _ready() -> void:
 	key_star.directional_shadow_max_distance = STAR_SHADOW_M
 	key_star.directional_shadow_blend_splits = true
 	RenderingServer.directional_shadow_atlas_set_size(STAR_SHADOW_ATLAS_PX, true)
+	_apply_contact_shadows()
 	for i: int in LightPicker.SLOT_COUNT:
 		var slot := OmniLight3D.new()
 		slot.name = "Slot%d" % (i + 1)
@@ -68,11 +77,15 @@ func _ready() -> void:
 		&"candidates": {"get": candidate_count, "doc": "Emitters competing for the slots, lit or not"},
 		&"active": {"get": active_count, "doc": "Lights shining this frame, the key star included (8 at most)"},
 		&"cost_us": {"get": func() -> int: return _cost_us, "unit": "us", "doc": "CPU cost of the last pick and copy"},
+		&"contact_shadows": {"get": _contact_shadows_text,
+				"doc": "Screen-space contact shadows as applied: the renderer's switch and the key star's flag"},
 	}), self)
 
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+	if Settings.changed.is_connected(_on_setting_changed):
+		Settings.changed.disconnect(_on_setting_changed)
 
 
 func _process(_delta: float) -> void:
@@ -127,6 +140,21 @@ func active_count() -> int:
 	for light: Light3D in _slots:
 		n += 1 if light.light_energy > 0.0 and light.is_visible_in_tree() else 0
 	return n
+
+
+func _on_setting_changed(key: StringName, _value: Variant) -> void:
+	if key == &"contact_shadows":
+		_apply_contact_shadows()
+
+
+# The star's own flag; the renderer's project-wide switch is `RendererSwitches`'s.
+func _apply_contact_shadows() -> void:
+	key_star.shadow_contact_shadows_allow = bool(Settings.get_value(&"contact_shadows"))
+
+
+func _contact_shadows_text() -> String:
+	return "switch=%s star=%s" % [bool(ProjectSettings.get_setting(RendererSwitches.CONTACT_SHADOWS_PROJECT_SETTING)),
+			key_star.shadow_contact_shadows_allow]
 
 
 static func _fill(slot: OmniLight3D, emitter: LightEmitter) -> void:

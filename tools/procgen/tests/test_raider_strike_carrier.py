@@ -1,4 +1,4 @@
-"""``raider_strike_carrier`` (M12-T19, Q25 to Q30; D12.1, M7's D73): files, the mesh contract, frames, symmetry, chunk cuts, the
+"""``raider_strike_carrier`` (M10-T19, Q25 to Q30; D12.1, M7's D73): files, the mesh contract, frames, symmetry, chunk cuts, the
 hardpoint contract with its eighteen cradles, engine and jump point, the compound collision (budget, coverage, open rings, a
 Delta-V's way to every cradle), the surface and determinism.
 

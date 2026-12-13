@@ -5,8 +5,10 @@ extends Node
 ##
 ## Main (M1-T15) adds one RenderStatus outside `World`. Console: provider `render`: `renderer` (`forward_plus`, or `headless` when
 ## there is no display: import, CI, GUT), `fps`, `frame_ms`, `draw_calls`, `triangles`, `vram_mb` (the game's own), `vram_used_gb`,
-## `vram_total_gb` and `vram_pct` (the whole card, from the driver; -1 when it gives none: M8-T20), `far_dots` (ships drawn as
-## dots, M4-T11), `gpu`, `gpu_ms`, `display` and `window` (M4-T41).
+## `vram_total_gb` and `vram_pct` (the whole card, from the driver; -1 when it gives none: M8-T20), `driver` (`vulkan` or `d3d12`,
+## M9-T08), `far_dots` (ships drawn as
+## dots, M4-T11), `gpu`, `gpu_ms`, `display` and `window` (M4-T41); `render_scale`, `adaptive`, `adaptive_signal`, `target_ms`,
+## `inside_pct` and `scale_changes` (adaptive resolution, M9-T23).
 
 const RENDERER_HEADLESS: StringName = &"headless"
 ## The card's memory is sampled this far apart at most, about twice a second (D86): a file read is not per-frame work.
@@ -28,6 +30,21 @@ static func renderer() -> StringName:
 	return StringName(RenderingServer.get_current_rendering_method())
 
 
+## The graphics driver under the rendering method (`vulkan`, `d3d12`), or `headless` when nothing is drawn (M9-T08).
+static func driver() -> StringName:
+	if DisplayServer.get_name() == "headless":
+		return RENDERER_HEADLESS
+	return StringName(RenderingServer.get_current_rendering_driver_name())
+
+
+## The driver project.godot asks for on this OS, or "" when the game configures none.
+static func configured_driver() -> String:
+	var key: String = RenderDriverReport.setting_key(OS.get_name())
+	if key.is_empty():
+		return ""
+	return String(ProjectSettings.get_setting(key, RenderDriverReport.DEFAULT_DRIVER))
+
+
 ## The display server drawing the window (`wayland`, `x11`, or `headless`): measured runs must say which (M4-T41).
 static func display_server() -> StringName:
 	return StringName(DisplayServer.get_name())
@@ -41,8 +58,13 @@ static func window_size() -> Vector2i:
 
 
 func _ready() -> void:
+	print(RenderDriverReport.line(String(renderer()), String(driver())))
+	var problem: String = RenderDriverReport.warning(configured_driver(), String(driver()))
+	if not problem.is_empty():
+		push_warning(problem)
 	DebugConsole.registry.register_provider(&"render", ConsoleVars.new({
 		&"renderer": {"get": renderer, "doc": "The rendering method: forward_plus, or headless when nothing is drawn"},
+		&"driver": {"get": driver, "doc": "The graphics driver: vulkan or d3d12, or headless when nothing is drawn (M9-T08)"},
 		&"fps": {"get": func() -> float: return Engine.get_frames_per_second(), "doc": "Frames per second"},
 		&"frame_ms": {"get": _frame_ms, "unit": "ms", "doc": "Mean frame time over the last second"},
 		&"draw_calls": {"get": func() -> int: return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
@@ -63,6 +85,18 @@ func _ready() -> void:
 		&"display": {"get": display_server, "doc": "Display server: wayland, x11 or headless (M4-T41)"},
 		&"window": {"get": func() -> String: return "%dx%d" % [window_size().x, window_size().y],
 				"doc": "Window size in pixels, 0x0 when headless (M4-T41)"},
+		&"render_scale": {"get": func() -> float: return snappedf(get_viewport().scaling_3d_scale, 0.001),
+				"doc": "The 3D view's render scale, a share of the window's height (M4-T40, M9-T23)"},
+		&"adaptive": {"get": func() -> String: return _upscaler().adaptive_state() if _upscaler() != null else "none",
+				"doc": "Adaptive resolution (M9-T23): on, off, or why it is held (fsr2, preset, headless)"},
+		&"adaptive_signal": {"get": _adaptive_signal,
+				"doc": "What judges adaptive resolution: the GPU's time where the driver reports it, else the frame time (M9-T23)"},
+		&"target_ms": {"get": func() -> float: return snappedf(_upscaler().adaptive.target_ms, 0.01) if _upscaler() != null else 0.0,
+				"unit": "ms", "doc": "The frame time adaptive resolution holds: the display's, at most 60 Hz's (M9-T23)"},
+		&"inside_pct": {"get": func() -> float: return snappedf(_upscaler().adaptive.inside_pct(), 0.1) if _upscaler() != null else 0.0,
+				"unit": "%", "doc": "Frames inside target_ms since the scene started, the first frames and stalls left out, on or off (M9-T23)"},
+		&"scale_changes": {"get": func() -> int: return _upscaler().adaptive.changes if _upscaler() != null else 0,
+				"doc": "Times adaptive resolution changed the scale since the scene started (M9-T23)"},
 	}), self)
 
 
@@ -79,6 +113,17 @@ func vram(now_ms: int = Time.get_ticks_msec()) -> VramReading:
 		_vram_at_ms = now_ms
 		vram_reads += 1
 	return _vram
+
+
+func _upscaler() -> Upscaler:
+	return get_tree().get_first_node_in_group(Upscaler.GROUP) as Upscaler if is_inside_tree() else null
+
+
+func _adaptive_signal() -> String:
+	var upscaler: Upscaler = _upscaler()
+	if upscaler == null:
+		return "none"
+	return "gpu" if upscaler.adaptive.gpu_timed else "frame"
 
 
 static func _frame_ms() -> float:

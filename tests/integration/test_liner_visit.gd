@@ -62,6 +62,7 @@ func test_a_liner_comes_through_the_gate_sends_its_shuttles_twice_and_leaves_thr
 	var traffic: StationTraffic = main.traffic
 	var liners: LinerTraffic = traffic.liners
 	var gate: Jumpgate = main.gates.gate()
+	var meter: Node = (preload("res://tests/fixtures/gate_crossing_meter.gd") as GDScript).call("attach", self, gate)
 	liners.inside_s = Vector2(10.0, 10.0)
 	liners.aboard_s = Vector2(10.0, 10.0)
 	watch_signals(traffic)
@@ -103,6 +104,9 @@ func test_a_liner_comes_through_the_gate_sends_its_shuttles_twice_and_leaves_thr
 	assert_true(await _until(func() -> bool: return visit.phase == LinerVisit.OUTBOUND, 1300.0), "its stay over, it leaves: %s" % liners.text())
 	assert_true(await _until(func() -> bool: return liners.liners_left == 1, 1500.0), "through the gate: %s" % liners.text())
 	assert_eq(gate.departed, departed_before + 1, "by the gate's vortex, not let go past it")
+	gut.p("the liner at the plane: %s" % [meter.get("crossings")])
+	assert_eq((meter.get("crossings") as Array).size(), 1, "into the open mouth once")
+	assert_lte(float(meter.call("worst_deg")), GateFacing.JUMP_FACING_DEG, "its bow on the gate's axis at the plane (Q14)")
 	assert_eq(liners.in_play(), 0)
 	await get_tree().physics_frame
 	await get_tree().physics_frame

@@ -1,4 +1,4 @@
-"""The class budget table of docs/assets-capital.md ("Class budgets", M10 Q38), read for the tests that hold hulls to it."""
+"""The class budget table of docs/assets-capital/shared.md ("Class budgets", M10 Q38), read for the tests that hold hulls to it."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-DOC = Path(__file__).resolve().parents[3] / "docs" / "assets-capital.md"
+DOC = Path(__file__).resolve().parents[3] / "docs" / "assets-capital" / "shared.md"
 HEADING = "## Class budgets"
 
 

@@ -6,18 +6,36 @@ extends Node
 ## and Godot turns TAA off under it anyway) and keeps the motion vectors on. A preset is a share of the window's height, so a
 ## resize keeps it.
 ##
-## Console (§6.4): `upscale [upscaler] [preset|scale]` and provider `upscale`.
+## With `settings.adaptive_resolution` (M9-T23) it feeds each frame's wall-clock time and the viewport's GPU time (where the
+## driver measures it) to an `AdaptiveScale` and renders at its scale when that is below the preset's (FSR 1.0 under native),
+## so frames stay inside the display's frame time. Nothing is drawn headless, so there it stays off.
+##
+## Console (§6.4): `upscale [upscaler] [preset|scale]` and provider `upscale`; the adaptive state is in `state render`.
 
-const KEYS: Array[StringName] = [&"upscaler", &"upscale_preset", &"upscale_custom_scale", &"fsr_sharpness"]
+const KEYS: Array[StringName] = [&"upscaler", &"upscale_preset", &"upscale_custom_scale", &"fsr_sharpness",
+		&"adaptive_resolution"]
+## The group RenderStatus finds this node by.
+const GROUP: StringName = &"upscaler"
 
 ## The anti-aliasing node FSR 2.2 holds.
 @export var anti_aliasing: AntiAliasing
 
+## The adaptive scale's controller; its frame tally runs whether it is on or not.
+var adaptive := AdaptiveScale.new()
+
 var _plan: Dictionary = {}
+var _drawn: bool = false
+var _last_frame_us: int = 0
 
 
 func _ready() -> void:
 	var viewport: Viewport = get_viewport()
+	add_to_group(GROUP)
+	# The tree may pause (a menu) while frames are still drawn.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_drawn = RenderStatus.renderer() != RenderStatus.RENDERER_HEADLESS
+	if _drawn:
+		RenderingServer.viewport_set_measure_render_time(viewport.get_viewport_rid(), true)
 	apply()
 	Settings.changed.connect(_on_setting_changed)
 	DebugConsole.registry.register_provider(&"upscale", ConsoleVars.new({
@@ -60,9 +78,37 @@ func internal_lines() -> int:
 func apply() -> void:
 	_plan = Upscaling.plan(StringName(Settings.get_value(&"upscaler")), StringName(Settings.get_value(&"upscale_preset")),
 			float(Settings.get_value(&"upscale_custom_scale")))
+	adaptive.enabled = _drawn and bool(Settings.get_value(&"adaptive_resolution")) and Upscaling.adaptive_allowed(_plan)
+	adaptive.configure(_target_ms(), _plan["scale"])
 	Upscaling.apply(get_viewport(), _plan, float(Settings.get_value(&"fsr_sharpness")))
 	if anti_aliasing != null:
 		anti_aliasing.set_held(Upscaling.temporal(_plan["upscaler"]))
+
+
+## `on`, `off`, or why it is held (`fsr2`, `preset`: the preset is at the floor already, `headless`).
+func adaptive_state() -> String:
+	if adaptive.enabled:
+		return "on"
+	if not bool(Settings.get_value(&"adaptive_resolution")):
+		return "off"
+	if not _drawn:
+		return "headless"
+	return "fsr2" if Upscaling.temporal(_plan.get("upscaler", &"")) else "preset"
+
+
+# Frames are timed by the wall clock: `delta` is capped by the physics step limit, so a slow frame would read short.
+func _process(_delta: float) -> void:
+	var now: int = Time.get_ticks_usec()  # profiling readout only, never gameplay time
+	if _last_frame_us > 0 and _drawn and adaptive.sample((now - _last_frame_us) / 1000.0,
+			RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())):
+		Upscaling.apply(get_viewport(), Upscaling.adaptive_plan(_plan, adaptive.scale), float(Settings.get_value(&"fsr_sharpness")))
+	_last_frame_us = now
+
+
+# The display's frame time, the window's screen's refresh rate (60 Hz when unknown) capped at 60 Hz (AdaptiveScale).
+func _target_ms() -> float:
+	var refresh: float = DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen()) if _drawn else -1.0
+	return AdaptiveScale.target_ms_for(refresh, Engine.max_fps)
 
 
 func _window_lines() -> int:

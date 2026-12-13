@@ -117,7 +117,7 @@ fn turn(spec: &HelmSpec, basis: &Basis, direction: Vector3, level: bool) -> Vect
 // Pilot roll toward `up`, slowed as a turn is so the hull can stop on it.
 fn roll(spec: &HelmSpec, basis: &Basis, up: Vector3) -> f64 {
     let u_b = xform_inv(basis, up);
-    let angle = f64::from(u_b.x).atan2(f64::from(u_b.y)).abs();
+    let angle = libm::atan2(f64::from(u_b.x), f64::from(u_b.y)).abs();
     if angle < 1e-6 {
         return 0.0;
     }

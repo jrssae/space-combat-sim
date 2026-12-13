@@ -1,4 +1,4 @@
-"""The Hyperion's per-part section check (M10-T22; CLAUDE.md, "STL fidelity"): the planes each part seen up close is cut at,
+"""The Hyperion's per-part section check (M10-T22; docs/agent-workflow.md, "STL fidelity"): the planes each part seen up close is cut at,
 against the reference model (``references/EA-Hyperion-V5c.stl``, Q58), with ``tools/refview/sections.py``.
 
 Frame: the generator's (x to starboard from the hull's axis, y up from the middle of the reference's box, z aft from the bow's

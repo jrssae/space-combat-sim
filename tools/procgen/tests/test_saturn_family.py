@@ -611,10 +611,10 @@ class SaturnFamilyTests(unittest.TestCase):
 
 
 class SaturnDeterminismTests(unittest.TestCase):
-    """Same seed, same bytes. Every variant shares the code path it checks."""
+    """Same seed, same bytes. Every variant shares the code path it checks, so two of them stand for the five (M9-T32)."""
 
     def test_same_seed_gives_byte_identical_output(self) -> None:
-        for asset_id in DESIGN:
+        for asset_id in ("saturn_3_freighter", "saturn_8_transport"):
             a = build_once(asset_id, "coarse_a", spacing=2.0)
             b = build_once(asset_id, "coarse_b", spacing=2.0)
             names = sorted(p.name for p in a.iterdir())

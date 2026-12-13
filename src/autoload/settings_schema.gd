@@ -111,6 +111,9 @@ const ENTRIES: Dictionary = {
 	&"motion_blur": {"type": TYPE_BOOL, "default": true,
 		"category": &"graphics", "label": "Motion blur",
 		"doc": "Smear the stars and hulls on fast turns; off asks the renderer for nothing (M3-T25)"},
+	&"shader_warmup": {"type": TYPE_BOOL, "default": true,
+		"category": &"graphics", "label": "Shader warm-up", "menu": false,
+		"doc": "Compile the scenario's shaders behind the loading screen, so its first shots do not freeze (M9-T22); off only to measure without it"},
 	&"motion_blur_strength": {"type": TYPE_FLOAT, "default": 0.5, "min": 0.0, "max": 1.0,
 		"category": &"graphics", "label": "Motion blur strength", "step": 0.05, "percent": true,
 		"doc": "How much of each frame's motion the blur smears, 0 (none) to 1 (the whole frame) (M3-T25)"},
@@ -224,6 +227,9 @@ const ENTRIES: Dictionary = {
 	&"anti_aliasing": {"type": TYPE_ENUM, "default": &"smaa", "choices": [&"off", &"fxaa", &"smaa", &"msaa_2x", &"msaa_4x", &"taa"],
 		"category": &"graphics", "label": "Anti-aliasing",
 		"doc": "Anti-aliasing of the 3D view (M4-T38): off, fxaa, smaa (edge detection, the default), msaa_2x or msaa_4x (geometry edges only), taa (temporal: the smoothest edges, but thin moving things soften and the bolts draw opaque so they carry their motion); live"},
+	&"contact_shadows": {"type": TYPE_BOOL, "default": false,
+		"category": &"graphics", "label": "Contact shadows",
+		"doc": "Screen-space contact shadows from the star (Godot 4.8): small shadows where craft and hull details meet the surface they stand on, past what the shadow map catches; only what is on screen casts one; live"},
 	# M4-T21
 	&"tier_radius_m": {"type": TYPE_FLOAT, "default": 10000.0, "min": 0.0, "max": 200000.0,
 		"category": &"game", "label": "Tier radius", "menu": false, "step": 2000,
@@ -258,6 +264,10 @@ const ENTRIES: Dictionary = {
 	&"fsr_sharpness": {"type": TYPE_FLOAT, "default": 0.2, "min": 0.0, "max": 2.0,
 		"category": &"graphics", "label": "FSR sharpness", "step": 0.1,
 		"doc": "FSR's sharpening, for fsr1 and fsr2 (M4-T40): Godot's scale, 0 the sharpest, 2 the softest; live"},
+	# M9-T23
+	&"adaptive_resolution": {"type": TYPE_BOOL, "default": true,
+		"category": &"graphics", "label": "Adaptive resolution",
+		"doc": "The 3D view's render scale drops, down to half the window's height, when frames miss the display's frame time (at most 60 Hz's), and comes back with headroom (M9-T23, Q11): FSR 1.0 under native, the player's upscaler under a bilinear or fsr1 preset, held under fsr2. A fast GPU stays at its preset; the HUD stays at the window's size; live"},
 }
 
 ## Keys that were renamed: old name -> current name. `Settings.revert` reads a saved file's old key when the current

@@ -115,7 +115,7 @@ func step_wave_three(m: MissionApi) -> void:
 
 # At NAV BETA with no raider left fighting: the wingmen are home if both still fly, and the escort, the last primary, ends it.
 func step_arrive(m: MissionApi) -> void:
-	await m.until(TriggerSpec.destroyed(_raider_names(0, _total())))
+	await m.until(TriggerSpec.destroyed(MissionKit.names("RAIDER", 1, _total())))
 	if m.objective_state(&"home") == ObjectiveBook.ACTIVE:
 		m.objective_complete(&"home")
 	if m.objective_state(CARRIER_OBJECTIVE) == ObjectiveBook.DONE:
@@ -130,24 +130,20 @@ func _civilian(m: MissionApi) -> String:
 
 
 func _reached(m: MissionApi, point: Vector3) -> TriggerProximity:
-	return TriggerSpec.near_point(_civilian(m), _at(m, point), POINT_RADIUS_M)
+	return TriggerSpec.near_point(_civilian(m), MissionKit.at(m, point), POINT_RADIUS_M)
 
 
 # The civilian is as near NAV BETA as `point` is: on the way there, a detour cannot miss it. Forced, it is put at the point.
 func _passed(m: MissionApi, point: Vector3) -> TriggerProximity:
 	var trigger: TriggerProximity = _near_beta(m, BETA_AT.distance_to(point))
-	trigger.place_at = _at(m, point)
+	trigger.place_at = MissionKit.at(m, point)
 	return trigger
 
 
 # The civilian within `radius_m` of NAV BETA's place. The place, not the buoy: a buoy shot away in the fight must not stop
 # the next wave or the arrival (M8-T08: it stalled the mission).
 func _near_beta(m: MissionApi, radius_m: float) -> TriggerProximity:
-	return TriggerSpec.near_point(_civilian(m), _at(m, BETA_AT), radius_m)
-
-
-func _at(m: MissionApi, point: Vector3) -> UniversePos:
-	return UniversePos.new(point.x, point.y, point.z, m.world.system_id)
+	return TriggerSpec.near_point(_civilian(m), MissionKit.at(m, BETA_AT), radius_m)
 
 
 # Until the next wave is due: the wave `names` down, the breather after it, and the civilian past `point`, whichever is last.
@@ -173,21 +169,14 @@ func _send_wave(m: MissionApi, wave: int) -> PackedStringArray:
 	var from: Vector3 = WAVES[wave]["from"]
 	var civilian: String = _civilian(m)
 	var at: UniversePos = m.world.position_of(civilian)
-	var origin := UniversePos.new(0.0, 0.0, 0.0, m.world.system_id)
+	var origin: UniversePos = MissionKit.at(m, Vector3.ZERO)
 	var centre: Vector3 = (origin.offset_to(at) if at != null else POINT_50) + from
 	var first: int = 0
 	for w: int in wave:
 		first += int(WAVES[w]["size"])
-	var names: PackedStringArray = _raider_names(first, int(WAVES[wave]["size"]))
-	var side: Vector3 = from.cross(Vector3.UP).normalized()
-	for i: int in names.size():
-		var spawn: Dictionary = RAIDER.duplicate(true)
-		var offset: Vector3 = centre + side * SPREAD_M * (i - (names.size() - 1) * 0.5)
-		spawn["name"] = names[i]
-		spawn["offset"] = [offset.x, offset.y, offset.z]
-		spawn["carrier"] = (WAVES[wave]["carrier"] as Dictionary).duplicate()
-		m.spawn(spawn)
-		m.send(names[i], civilian)
+	var names: PackedStringArray = MissionKit.names("RAIDER", first + 1, int(WAVES[wave]["size"]))
+	var raider: Dictionary = MissionKit.carried(RAIDER, String((WAVES[wave]["carrier"] as Dictionary)["name"]))
+	MissionKit.spawn_wave(m, raider, names, centre, from.cross(Vector3.UP).normalized(), SPREAD_M, civilian)
 	return names
 
 
@@ -196,10 +185,3 @@ func _total() -> int:
 	for wave: Dictionary in WAVES:
 		n += int(wave["size"])
 	return n
-
-
-static func _raider_names(first: int, count: int) -> PackedStringArray:
-	var out := PackedStringArray()
-	for i: int in count:
-		out.append("RAIDER %d" % (first + i + 1))
-	return out

@@ -43,6 +43,7 @@ static func circular_state(radius_m: float, gm: float) -> PackedFloat64Array:
 
 
 func before_each() -> void:
+	SimClock.reset()  # the rail's place depends on the clock, and an earlier file may leave it running
 	_fuel_backup = bool(Settings.get_value(&"fuel_unlimited"))
 	Settings.set_value(&"fuel_unlimited", true)
 	world = WorldFrame.new()

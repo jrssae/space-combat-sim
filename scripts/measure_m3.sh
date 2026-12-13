@@ -4,6 +4,7 @@
 # Usage: scripts/measure_m3.sh [ac19|costs|hundred|vsync]     all of them with no arguments
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${ROOT}/scripts/lib_platform.sh"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 OUT="reports/m3"
 LOG="${OUT}/measure.log"
@@ -66,7 +67,7 @@ vsync() {
 }
 
 {
-    echo "== measure_m3.sh $(date -Iseconds), load $(cut -d' ' -f1-3 /proc/loadavg)"
+    echo "== measure_m3.sh $(date -Iseconds), load $(scs_load_average)"
     pgrep -a godot | grep -v measure_fight | cut -c1-120 || true
 } | tee -a "${LOG}"
 export -f one ac19 costs hundred vsync

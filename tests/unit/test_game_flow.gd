@@ -265,6 +265,13 @@ func test_the_scenario_argument_goes_straight_to_main_and_names_the_scenario() -
 	assert_eq(both["scenario"], "free_flight", "the scenario is still taken")
 
 
+func test_the_front_end_flag_keeps_a_console_script_at_the_menu() -> void:
+	assert_false(_route([], ["--front-end", "--console-exec=wait 60; quit"])["straight"], "the script runs at the menu")
+	assert_false(_route([], ["--console-file=smoke.cfg", "--front-end"])["straight"])
+	assert_eq(_route([], ["--front-end", "--console-exec=quit"], true)["reason"], "headless", "headless still goes straight")
+	assert_eq(_route([], ["--front-end", "--scenario=free_flight"])["reason"], "scenario", "a named scenario still goes straight")
+
+
 func test_skip_front_end_goes_straight_to_main() -> void:
 	assert_eq(_route([], [], false, true), {"straight": true, "reason": "skip_front_end", "scenario": ""})
 

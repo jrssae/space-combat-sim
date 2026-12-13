@@ -1,0 +1,3 @@
+# GUT files the Windows CI job's quick tier leaves out (scripts/run_tests.sh --quick with GUT_EXCLUDE set to this file).
+# Empty since M9-T04 (libm) and T05 (the Windows mode): every quick file passes on Windows (full run 47600699810).
+# Keep it empty: a test that fails only on Windows is fixed, never skipped here (docs/architecture.md 23.6).
