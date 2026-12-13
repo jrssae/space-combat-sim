@@ -248,7 +248,9 @@ EXTRA_SECONDS: dict[int, float] = {1: 310}
 # steps) and shard 6 at 26 minutes of GUT. Seven put every shard near 20 minutes of GUT, about 24 for the whole job.
 # Eight (M9-T32): GUT grew to 184 minutes of runner time, so seven left every shard near 27 minutes, past 60 % of the 40-minute
 # timeout; eight bring each back to about 24.
-SHARDS = 8
+# Nine (M9.6-T14): the gate line-up files grew to 461 and 533 s, which left eight at about 25.7 minutes, past 60 %; nine put
+# each near 23.
+SHARDS = 9
 
 
 # Files whose asserts read the machine's wall clock (WallClockBudget's budgets, the bench harness's real-time runs): beside other
