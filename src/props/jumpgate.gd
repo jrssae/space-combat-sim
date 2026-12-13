@@ -39,8 +39,8 @@ const DEFAULT_ARM_RADIUS_M: float = 800.0
 const DEFAULT_SIDE_RADIUS_M: float = 1240.0
 const DEFAULT_BACK_Z_M: float = 1210.0
 const FALLBACK_REACH_M: float = 2200.0
-## A departing ship this close to the mouth, in front, opens the vortex: from the departure point (1 500 m) a ship at the
-## run-in speed reaches the mouth after the 3.5 s the vortex takes to open.
+## A departing ship this close to the mouth, in front, may open the vortex, once it is lined up and due
+## (`GateFacing.due_to_open`): a ship at the run-in speed is due about here.
 const DEPARTURE_OPEN_M: float = 1600.0
 ## A run-in paced to a time (`send_departure`'s `at_mouth_s`) flies no slower and no faster than this.
 const PACED_MIN_MPS: float = 40.0
@@ -335,7 +335,9 @@ func _step_departures() -> void:
 		var local: Vector3 = to_local(ship.global_position)
 		var was_z: float = entry["z"]
 		entry["z"] = local.z
-		var inside: bool = fit.contains(Vector2(local.x, local.y), THROUGH_RADIUS)
+		# Taken only inside the mouth with its jump axis on the gate's (Q14); anything else crossing is a miss and goes round.
+		var inside: bool = fit.contains(Vector2(local.x, local.y), THROUGH_RADIUS) \
+				and GateFacing.aligned(ship, global_basis * departure_forward)
 		if was_z < 0.0 and local.z >= 0.0 and inside and vortex.is_passable_for(JumpVortex.Direction.DEPARTURE):
 			_departures.remove_at(i)
 			var swallow: float = float(entry.get("swallow_s", 0.0))
@@ -347,7 +349,9 @@ func _step_departures() -> void:
 			entry.erase("behind")
 		if local.z < 0.0 and local.length() <= LINE_UP_ZONE_M or entry.has("behind") or entry.has("driver"):
 			_fly_in(entry, ship, local)
-		if local.z < 0.0 and local.length() <= DEPARTURE_OPEN_M:
+		entry["ready"] = local.z < 0.0 and local.length() <= DEPARTURE_OPEN_M \
+				and GateFacing.lined_up_to_open(entry, ship, local, global_basis * departure_forward, fit)  # Q14
+		if entry["ready"] and GateFacing.due_to_open(self, entry, ship, local):
 			if not open_vortex(JumpVortex.Direction.DEPARTURE):
 				continue  # an arrival is running: it opens once that one has closed
 			vortex.extend(DEPARTURE_KEEP_S)
@@ -382,18 +386,13 @@ func _fly_in(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 	var lined: bool = local.z < 0.0 and GateLineUp.latched(bool(entry.get("lined_up", false)), local,
 			global_basis.inverse() * velocity, lane, fit, capability)
 	entry["lined_up"] = lined
-	if lined:
-		# At the plane no sooner than the vortex can take it; while it cannot (closing, or shut with the ship near enough to
-		# open it), creep in and hold short. One sent ahead of a shut vortex (a paced follower) runs in as paced.
-		var open_in: float = vortex.open_in_s(JumpVortex.Direction.DEPARTURE)
-		if open_in == INF and (vortex.is_active() or local.length() <= DEPARTURE_OPEN_M):
-			speed = minf(speed, maxf(-local.z - GateAutopilot.WAIT_SHORT_M, 0.0) * 0.25)
-		elif open_in > 0.0 and open_in < INF:
-			speed = minf(speed, maxf(-local.z, 0.0) / open_in)
-		cmd = GateAutopilot.follow_axis(body.global_position, velocity, body.global_basis,
-				global_transform * Vector3(lane.x, lane.y, 0.0), axis, Vector3.ZERO, speed, capability)
+	if lined:  # held short while the vortex cannot take it (closing, or shut with the ship near and not yet in line to open it)
+		cmd = GateLineUp.run_in_command(global_transform * Vector3(lane.x, lane.y, 0.0), axis, local, body, velocity, speed,
+				vortex.open_in_s(JumpVortex.Direction.DEPARTURE), vortex.is_active() or local.length() <= DEPARTURE_OPEN_M
+				and not entry.get("ready", false), capability, at_mouth >= 0.0)
 	else:
-		cmd = GateLineUp.command(global_transform, local, velocity, body.global_basis, lane, speed, fit, capability)
+		cmd = GateLineUp.command(global_transform, local, velocity, body.global_basis, lane, speed, fit, capability,
+				GateFacing.reverse(body))
 	body.set_flight_command(cmd)
 
 

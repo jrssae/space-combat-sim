@@ -203,7 +203,12 @@ func test_with_its_drive_recharging_it_runs_for_the_gate_and_gets_away() -> void
 	assert_eq(run.gate, gate)
 	assert_null(run.departure, "it opens no point of its own")
 	var opened: int = main.gates.console_points.opened
+	var meter: Node = (preload("res://tests/fixtures/gate_crossing_meter.gd") as GDScript).call("attach", self, gate)
+	meter.call("watch", cap)
 	await _fly(150.0, func() -> bool: return carriers.gate_departures > 0)
+	gut.p("the carrier at the plane: %s" % [meter.get("crossings")])
+	assert_eq((meter.get("crossings") as Array).size(), 1, "into the open mouth once")
+	assert_lte(float(meter.call("worst_deg")), GateFacing.JUMP_FACING_DEG, "its bow on the gate's axis at the plane (Q14)")
 	assert_eq(carriers.gate_departures, 1, "through the gate's vortex")
 	assert_eq(run.left_via, CarrierRun.VIA_GATE)
 	assert_eq(run.state, CarrierRun.State.DONE)
