@@ -2,7 +2,7 @@
 
 > "The setting's fleets." (`docs/roadmap.md`)
 
-**Status:** **paused** (2026-12-09, for M9.5 and M9.6; resumes when M9.6 merges); started 2026-11-20 (Q48).
+**Status:** in progress (resumed 2026-12-13 after M9.6); started 2026-11-20 (Q48).
 Branch `m10`. Every task checks M7 and M8 as built before relying on them.
 
 Planned 2026-11-13 as M12, renumbered 2026-11-18 (older subjects say M12-Txx); re-scoped 2026-11-19 (Q32) and
