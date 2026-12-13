@@ -23,7 +23,7 @@ You need a GPU and driver that support Vulkan, and either a gamepad (any generic
 4. The game uses Vulkan and falls back to Direct3D 12 if Vulkan fails. No Visual C++ runtime or other install is needed.
 5. Settings and logs are in `%APPDATA%\Godot\app_userdata\space-combat-sim\`.
 
-**macOS (Apple Silicon, macOS 11 or newer)**
+**macOS (Apple Silicon, macOS 13 or newer)**
 - Download `B5-Space-Combat-Sim-<version>-macos-arm64.dmg`, open it and drag the game onto the Applications folder beside it.
   It is signed and notarized, so it opens without a warning.
 - It uses Godot's Metal renderer. Checked on an M1 MacBook Pro (16 GB): about 60 fps at 1920x1080; the render scale drops by

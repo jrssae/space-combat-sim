@@ -83,6 +83,10 @@ The name shown on every OS is "B5 Space Combat Sim" (`AppIdentity.DISPLAY_NAME`,
 The release workflow and `SHA256SUMS` are in §21.6. The Linux binaries' glibc floor is 2.34 (measured in M9-T15; Mint 22 has
 2.39) and `check_glibc_floor.sh` fails the release above 2.35.
 
+The macOS app's floor is 13.0 (`application/min_macos_version_arm64` in `export_presets.cfg`): Godot 4.8 builds its Apple Silicon
+binaries for it (`vtool -show-build` on the template shows `minos 13.0`), and every Apple Silicon Mac can update to it. An engine
+move reads the new template's value and sets the preset, its test and the README's macOS line to match.
+
 ### §23.6 Keeping both platforms green (M9-T19)
 
 The rules behind `CLAUDE.md`'s "Platforms" section:

@@ -290,6 +290,10 @@ class MacPresetTests(unittest.TestCase):
         self.assertEqual(mac["export_path"], "build/macos/B5 Space Combat Sim.app")
         self.assertEqual(mac["application/icon"], "res://assets/generated/app_icon/icon.png")
 
+    def test_the_app_claims_only_the_macos_the_engine_runs_on(self) -> None:
+        """Godot's own Apple Silicon build needs this version; a lower claim would open the app where it cannot run."""
+        self.assertEqual(preset("macOS release")["application/min_macos_version_arm64"], "13.00")
+
     def test_it_shares_the_windows_filters_and_copyright(self) -> None:
         mac, windows = preset("macOS release"), preset("Windows release")
         for key in ("export_filter", "include_filter", "exclude_filter", "application/copyright", "script_export_mode"):
