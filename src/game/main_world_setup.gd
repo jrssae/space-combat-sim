@@ -29,7 +29,7 @@ func read_scenario(path: String, player_ship: StringName) -> Dictionary:
 	if not bool(scenario.get("ok", false)):
 		push_warning("Main: %s; spawning at the origin with no props" % scenario.get("error", "no scenario"))
 	else:
-		Factions.apply_overrides(scenario["relations"], services.scene_root.get_instance_id())
+		Factions.apply_overrides(scenario["relations"], services.scene_id)
 		var player: Dictionary = scenario["player"]
 		services.spawn_position = player["position"]
 		services.spawn_basis = player["basis"]
