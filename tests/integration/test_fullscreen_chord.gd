@@ -5,7 +5,8 @@ extends GutTest
 const ACTION: StringName = &"ui_toggle_fullscreen"
 
 
-## What the menus would see: a press nothing has handled, as `MenuScreen._unhandled_input` reads it, key echoes included.
+## A press nothing has handled, where `MenuScreen._unhandled_input` reads. It counts key echoes too, which `MenuScreen` ignores,
+## so that no repeat of the chord's key slips through unnoticed.
 class Listener:
 	extends Node
 
@@ -21,6 +22,12 @@ var _source: GodotInputSource
 var _mode_before: Window.Mode
 var _mac_chord: InputEventKey
 var _mac_chord_added: bool = false
+var _shortcut_before: bool
+var _shortcut_on: bool
+# Only the toggle test lets the engine flip the window.
+var _flip: bool
+# Keys with Enter or F that the root window saw: they got that far, whatever handled them after.
+var _seen_by_window: int
 
 
 func before_all() -> void:
@@ -30,10 +37,15 @@ func before_all() -> void:
 	_mac_chord.keycode = KEY_F
 	_mac_chord.ctrl_pressed = true
 	_mac_chord.meta_pressed = true
+	get_tree().root.window_input.connect(_hold_the_window)  # after the guard's own, so it has read the shortcut as on
 
 
 func before_each() -> void:
+	_shortcut_before = get_tree().root.is_fullscreen_shortcut_enabled()
+	_shortcut_on = true
+	_flip = false
 	_release_everything()
+	_seen_by_window = 0
 	_mac_chord_added = not InputMap.action_has_event(ACTION, _mac_chord)  # macOS has it already; elsewhere it is added to test it
 	if _mac_chord_added:
 		InputMap.action_add_event(ACTION, _mac_chord)
@@ -46,14 +58,17 @@ func after_each() -> void:
 	_release_everything()
 	if _mac_chord_added:
 		InputMap.action_erase_event(ACTION, _mac_chord)
+	get_tree().root.set_fullscreen_shortcut_enabled(_shortcut_before)
 
 
 func after_all() -> void:
+	get_tree().root.window_input.disconnect(_hold_the_window)
 	get_tree().root.mode = _mode_before
+	await wait_process_frames(5)
 
 
 func test_the_toggle_is_on() -> void:
-	assert_true(get_tree().root.is_fullscreen_shortcut_enabled(), "the engine's shortcut stays on")
+	assert_true(_shortcut_before, "the engine's shortcut stays on")
 	assert_true(InputMap.has_action(ACTION))
 
 
@@ -61,6 +76,7 @@ func test_the_chord_toggles_a_window() -> void:
 	if DisplayServer.get_name() == "headless":
 		pending("needs a window: headless never changes mode")
 		return
+	_flip = true
 	var was_full: bool = _is_fullscreen()
 	for full: bool in [not was_full, was_full]:
 		_key(KEY_ALT, true)
@@ -97,7 +113,39 @@ func test_alt_enter_reaches_neither_the_menu_nor_the_radial_select() -> void:
 	assert_false(_source.is_pressed(InputAdapter.RADIAL_SELECT), "radial_select")
 	_key(KEY_ENTER, false, true)
 	_key(KEY_ALT, false)
+	assert_eq(_seen_by_window, 2, "the press and release reached the window, where the engine toggles")
 	assert_eq(_listener.accepts, 0, "ui_accept")
+
+
+func test_extra_modifiers_still_make_the_chord() -> void:
+	_key(KEY_ALT, true)
+	_send(KEY_ENTER, KEY_ENTER, true, true, false, false, true)  # Shift+Alt+Enter toggles too
+	assert_eq(FullscreenChord.held(), "Enter")
+	assert_false(_source.is_pressed(InputAdapter.RADIAL_SELECT), "radial_select")
+	assert_eq(_listener.accepts, 0, "ui_accept")
+
+
+func test_an_open_popup_does_not_hide_the_chord() -> void:
+	var list := add_child_autofree(OptionButton.new()) as OptionButton
+	list.add_item("one")
+	list.add_item("two")
+	list.show_popup()
+	await wait_process_frames(2)
+	assert_true(list.get_popup().visible, "the popup is open")
+	_key(KEY_ALT, true)
+	_key(KEY_ENTER, true, true)
+	assert_eq(FullscreenChord.held(), "Enter")
+	assert_false(_source.is_pressed(InputAdapter.RADIAL_SELECT), "radial_select")
+	list.get_popup().hide()
+
+
+func test_with_the_shortcut_off_the_chord_is_an_ordinary_enter() -> void:
+	_shortcut_on = false
+	_key(KEY_ALT, true)
+	_key(KEY_ENTER, true, true)
+	assert_eq(FullscreenChord.held(), "")
+	assert_true(_source.is_pressed(InputAdapter.RADIAL_SELECT), "radial_select")
+	assert_eq(_listener.accepts, 1, "ui_accept")
 
 
 func test_the_chord_stays_taken_until_enter_is_released() -> void:
@@ -164,17 +212,29 @@ func _key(code: Key, pressed: bool, alt: bool = false, ctrl_meta: bool = false, 
 	_send(code, code, pressed, alt, ctrl_meta, echo)
 
 
-func _send(code: Key, physical: Key, pressed: bool, alt: bool = false, ctrl_meta: bool = false, echo: bool = false) -> void:
+func _send(code: Key, physical: Key, pressed: bool, alt: bool = false, ctrl_meta: bool = false, echo: bool = false,
+		shift: bool = false) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
 	event.physical_keycode = physical
 	event.alt_pressed = alt
 	event.ctrl_pressed = ctrl_meta
 	event.meta_pressed = ctrl_meta
+	event.shift_pressed = shift
 	event.pressed = pressed
 	event.echo = echo
+	get_tree().root.set_fullscreen_shortcut_enabled(_shortcut_on)
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
+
+
+# The guard has read the shortcut by now and the engine has not yet: turned off here, the window stays as it is.
+func _hold_the_window(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and (key.keycode == KEY_ENTER or key.keycode == KEY_F):
+		_seen_by_window += 1
+	if not _flip:
+		get_tree().root.set_fullscreen_shortcut_enabled(false)
 
 
 func _release_everything() -> void:

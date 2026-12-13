@@ -13,21 +13,18 @@ func _ready() -> void:
 	# `_input` runs from the last node of the tree back, so only the root's last child sees a key before anyone else.
 	get_tree().root.child_entered_tree.connect(_on_root_child_entered)
 	_move_last.call_deferred()
+	# The chord is followed here: an open popup gets the key before the root's `_input`, but not before this.
+	get_tree().root.window_input.connect(_track)
 	_register_console()
+
+
+func _exit_tree() -> void:
+	DebugConsole.registry.unregister_owner(self)
 
 
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key == null:
-		return
-	var id: Key = _id(key)
-	if not key.echo:
-		# Matched as the engine matches it: extra modifiers allowed (Shift+Alt+Enter toggles too), and never on an echo.
-		if not key.is_action_pressed(ACTION):
-			_held.erase(id)  # let go, or pressed again without the modifiers
-			return
-		_held[id] = Vector2i(key.physical_keycode, key.keycode)
-	if _held.has(id):
+	if key != null and _held.has(_id(key)):
 		get_viewport().set_input_as_handled()
 
 
@@ -40,6 +37,19 @@ func takes(binding: InputEventKey) -> bool:
 		if (codes.x if physical and codes.x != KEY_NONE else codes.y) == wanted:
 			return true
 	return false
+
+
+# Notes which keys belong to the chord, ahead of the engine's toggle and of every node's input.
+func _track(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or key.echo:
+		return
+	# Matched as the engine matches it: extra modifiers allowed (Shift+Alt+Enter toggles too), never on an echo, and not at all
+	# with the shortcut off.
+	if key.is_action_pressed(ACTION) and get_tree().root.is_fullscreen_shortcut_enabled():
+		_held[_id(key)] = Vector2i(key.physical_keycode, key.keycode)
+	else:
+		_held.erase(_id(key))  # let go, or pressed again without the modifiers
 
 
 # What tells one key from another: the physical code, or the key code of an event that has none.
