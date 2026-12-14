@@ -68,18 +68,26 @@ func _carriers() -> CarrierJumps:
 	return CarrierJumps.attach(main.world)
 
 
+## The speed of the long flights with no fight and no bay at work (the civilian crossing the belt, flying back to its route's
+## end): twice the default, still a 1/60 s step.
+const LONG_FLIGHT_SPEED: float = 8.0
+
+
 # Runs the mission on at `speed` until `reached` holds (or `seconds` of sim time have passed). The physics rate rises with the
 # time scale, so each step is still 1/60 s of sim time (the docking paths are flown at the game's own step).
 func _run_on(seconds: float, reached: Callable, speed: float = 4.0) -> void:
 	var scale_backup: float = Engine.time_scale
 	var rate_backup: int = Engine.physics_ticks_per_second
+	var steps_backup: int = Engine.max_physics_steps_per_frame
 	Engine.time_scale = speed
 	Engine.physics_ticks_per_second = roundi(rate_backup * speed)
+	Engine.max_physics_steps_per_frame = maxi(steps_backup, roundi(speed))
 	var until_s: float = SimClock.now() + seconds
 	while SimClock.now() < until_s and not bool(reached.call()):
 		await _ticks(1)
 	Engine.time_scale = scale_backup
 	Engine.physics_ticks_per_second = rate_backup
+	Engine.max_physics_steps_per_frame = steps_backup
 
 
 func _buoy_at(buoy_name: String) -> UniversePos:

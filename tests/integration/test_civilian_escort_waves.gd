@@ -41,19 +41,19 @@ func test_a_civilian_taken_from_its_routes_end_flies_back_and_stops_there() -> v
 	var mark: Vector3 = MissionScriptClass.HOLD_AT
 	var end := UniversePos.new(mark.x, mark.y, mark.z, system)
 	main.mission.stage.place(_civilian_name(), UniversePos.new(mark.x, mark.y, mark.z + 300.0, system))
-	await _run_on(120.0, func() -> bool: return api().world.route_done(_civilian_name()))
+	await _run_on(120.0, func() -> bool: return api().world.route_done(_civilian_name()), LONG_FLIGHT_SPEED)
 	assert_true(api().world.route_done(_civilian_name()), "it flies its route to the end")
 	for away: Vector3 in [Vector3(300.0, 0.0, 4000.0), Vector3(-200.0, 100.0, -2500.0)]:
 		main.mission.stage.place(_civilian_name(), UniversePos.new(mark.x + away.x, mark.y + away.y, mark.z + away.z, system))
 		civilian.ship.linear_velocity = main.world.rest_velocity()
 		var from_m: float = _at(civilian).distance_to(end)
-		await _run_on(25.0, func() -> bool: return false)
+		await _run_on(25.0, func() -> bool: return false, LONG_FLIGHT_SPEED)
 		assert_lt(_at(civilian).distance_to(end), from_m - 150.0, "taken %.0f m away, it is on its way back" % from_m)
 		assert_eq(_behaviour(civilian), "follow_path")
 		await _run_on(400.0, func() -> bool: return _at(civilian).distance_to(end) < MissionStage.HOLD_END_M \
-				and (civilian.ship.linear_velocity - main.world.rest_velocity()).length() < 2.0)
+				and (civilian.ship.linear_velocity - main.world.rest_velocity()).length() < 2.0, LONG_FLIGHT_SPEED)
 		assert_lt(_at(civilian).distance_to(end), MissionStage.HOLD_END_M, "and it stops at its route's end")
-		await _run_on(30.0, func() -> bool: return false)
+		await _run_on(30.0, func() -> bool: return false, LONG_FLIGHT_SPEED)
 		assert_lt(_at(civilian).distance_to(end), MissionStage.HOLD_END_M, "where it stays")
 	assert_eq(api().step_name(), &"wave_one", "the wave was up all the while")
 

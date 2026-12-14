@@ -22,7 +22,7 @@ func test_a_saturn_8_crosses_the_belt_without_hitting_a_rock() -> void:
 	await _run_on(1800.0, func() -> bool:
 		if api().step_name() in [&"wave_one", &"wave_two", &"wave_three"] and not main.ships.alive(ShipPool.DEFAULT_TYPE).is_empty():
 			run("kill all")
-		return _at(civilian).distance_to(_buoy_at("NAV BETA")) < MissionScriptClass.ARRIVAL_M)
+		return _at(civilian).distance_to(_buoy_at("NAV BETA")) < MissionScriptClass.ARRIVAL_M, LONG_FLIGHT_SPEED)
 	assert_lt(_at(civilian).distance_to(_buoy_at("NAV BETA")), MissionScriptClass.ARRIVAL_M, "it crosses all four fields to NAV BETA")
 	assert_eq(civilian.damageable.hull.hp, hull, "no rock hit on the way")
 
