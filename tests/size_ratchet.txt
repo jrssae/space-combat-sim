@@ -3,7 +3,6 @@
 # a task that shrinks a file under its limit removes the row; a task that must grow one before its split raises the row with a reason.
 docs/assets-capital/shared.md 17071 tokens
 docs/assets-station/exterior.md 14519 tokens
-docs/milestones/m10-factions-and-capital-ships.md 12128 tokens # grew by the T128 row; T127 moved the Q table to m10/decisions.md and the rows' detail to the task pages; the design sections stay (2026-12-14)
 docs/milestones/m10/decisions.md 21917 tokens # T127 moved M10's Q table here verbatim from the milestone file; each new answer raises this row (2026-12-14)
 docs/research-notes.md 18525 tokens
 docs/research/wing-level-ai.md 10183 tokens

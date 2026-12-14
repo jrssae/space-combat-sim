@@ -27,6 +27,15 @@ below are M3 tasks.
 | D45 | Retired by M4-T31. M3-T24 gave the player's Starfury a finer point-cloud level for close range; its textured mesh (a 4 096 px normal map, M4-T30b) is the close-range look now | The renderer that needed it is gone |
 | D41 | Skill and aggressiveness (M3-T13, Q12): `AiTemperament` scales a copy of the pilot's `AiProfile` (weights, retreat threshold, aim error, miss gate, engage and break-off ranges) and sets the reaction time, jink quality, passivity and the reckless ram; `regular` + `balanced` leave a profile as tuned. `BehaviourRam` commits a reckless, badly hurt, mostly alone ship to a collision course with avoidance off for its target only | Civilian, raider and military AI feel different from one brain and one set of behaviours; numbers stay data |
 
+M10's design for the factions (D12.3), moved from the milestone file on 2026-12-14 (T127):
+
+### D12.3 Factions as data
+
+- `data/factions.json` grows to `earth_alliance`, `renegades`, `raiders`, `narn`, `centauri`, `minbari`, `drazi`,
+  `brakiri`, `vree`, `isa`, `shadows`, `vorlons`, `drakh` and `neutral`, with Q12's relations; scenarios override them.
+- Renegades fly EA hulls with their own marking (a livery layer, as M4-T30b's wing liveries), chosen at spawn.
+- A faction names its style, its fighters, its weapon kinds and its mine kind; hulls read them from data, not code.
+
 ### §16.2 Layout additions
 
 ```
