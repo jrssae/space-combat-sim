@@ -15,6 +15,9 @@ extends Node3D
 ## is for (the crew shuttle, the Kestrel with its wings folded) backs down the berth's own lane through the mouth and rests
 ## on the deck. The berths are the hangar's cradles (`CapitalHangar`, which flies the ship's own craft): the dock asks it
 ## for a free one, keeps it while the visitor is there, and has the door open while one passes the mouth, one at a time.
+## The dock's traffic control (`traffic`, its rules `BerthTraffic`) decides who goes: a visit asked for a place that is taken
+## holds at a waiting spot off the place's lane until it frees, in the order asked, the player first over an AI visitor still
+## approaching (Q142).
 ## Console: `shipdock`, provider `ship_docks` (`ShipDocks`).
 
 ## `craft` is mated on collar `port`.
@@ -44,9 +47,13 @@ var given_up: int = 0
 ## Its own cost so far: ticks with a visit and their time, us (a readout).
 var ticks: int = 0
 var tick_us: float = 0.0
+## Who goes to which place, and who waits (`BerthTraffic`); a child of the dock.
+var traffic: TrafficControl = null
+var rules: BerthTraffic = null
 
-# Each {visit, craft, port, lock, mate, capability, cautious, way, driver, tier_exempt, assist, excepted}, and for a berth
-# {berth, fold, passing, turned_back}.
+# Each {visit, craft, port, lock, mate, capability, cautious, way, driver, tier_exempt, assist, excepted, waiting, named},
+# and for a berth {berth, fold, passing, turned_back}. A waiting visit has no place yet: `port` is the place it waits for,
+# `way` leads to its waiting spot.
 var _entries: Array[Dictionary] = []
 
 
@@ -99,6 +106,9 @@ func _ready() -> void:
 	if ports.bay_count() > 0:
 		bay_nav = _nav_point("SHUTTLE BAY", "Shuttle bay", ports.bay_mouth + ports.bay_out * 30.0,
 				_player_bay_action)
+	rules = BerthTraffic.new(self)
+	traffic = TrafficControl.new(rules, "%s docking" % ship.targetable.display_name)
+	add_child(traffic)
 
 
 # A place of the dock the player can target and hold X on.
@@ -115,11 +125,11 @@ func _nav_point(title: String, class_text: String, at: Vector3, action: Callable
 # --- asking --------------------------------------------------------------------------------------------------------------
 
 
-## Whether place `port` is kept for a craft (on its way, mated or leaving); a berth also while the hangar uses it or its own
-## craft leave no room.
+## Whether place `port` is kept for a craft (on its way, mated or leaving; not one waiting for it); a berth also while the
+## hangar uses it or its own craft leave no room.
 func is_taken(port: int) -> bool:
 	for entry: Dictionary in _entries:
-		if int(entry["port"]) == port:
+		if int(entry["port"]) == port and not bool(entry["waiting"]):
 			return true
 	var hangar: CapitalHangar = CapitalHangar.of(ship) if ports.is_berth(port) else null
 	return hangar != null and not hangar.free_for_visitor(ports.cradles[port])
@@ -147,6 +157,15 @@ func place_for(type: String, has_lock: bool, local: Vector3) -> int:
 	var shut: Array[bool] = []
 	for i: int in ports.count():
 		shut.append(ports.is_berth(i) == has_lock or not ports.takes(i, type, has_lock) or is_taken(i))
+	return ports.nearest_free(local, shut)
+
+
+## The place a craft of `type` waits for when every place for it is taken: the nearest to `local` as `place_for`, taken or
+## not. -1 when the ship has none for it.
+func place_wanted(type: String, has_lock: bool, local: Vector3) -> int:
+	var shut: Array[bool] = []
+	for i: int in ports.count():
+		shut.append(ports.is_berth(i) == has_lock or not ports.takes(i, type, has_lock))
 	return ports.nearest_free(local, shut)
 
 
@@ -209,9 +228,20 @@ func describe_visits() -> PackedStringArray:
 	var lines := PackedStringArray()
 	for entry: Dictionary in _entries:
 		var visit: DockVisit = entry["visit"]
-		lines.append("%s -> %s, %.0f m, %.0f s" % [visit.describe(), ports.names[int(entry["port"])],
-				distance_left(entry["craft"]), visit.total_s])
+		lines.append("%s -> %s%s, %.0f m, %.0f s" % [visit.describe(), ports.names[int(entry["port"])],
+				" (waiting)" if bool(entry["waiting"]) else "", distance_left(entry["craft"]), visit.total_s])
 	return lines
+
+
+## The visits under way, waiting ones too, as the dock keeps them (its traffic rules read them).
+func entries() -> Array[Dictionary]:
+	return _entries
+
+
+## Whether `craft` waits for a place.
+func is_waiting(craft: Ship) -> bool:
+	var entry: Dictionary = _entry_of(craft)
+	return not entry.is_empty() and bool(entry["waiting"])
 
 
 func visits() -> Array[DockVisit]:
@@ -256,17 +286,9 @@ func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = 
 		return "no such collar"
 	if port >= 0 and not ports.takes(port, type, has_lock):
 		return "%s takes %s" % [ports.names[port], ", ".join(ports.crafts[port])] if ports.is_berth(port) else no_lock
-	var place: int = port if port >= 0 else place_for(type, has_lock, local)
-	if place >= 0 and not is_taken(place):
-		return ""
-	if port < 0 and has_lock:
-		return "every collar is taken"
-	var wanted: int = port if port >= 0 else ports.berth_for(type)
-	for entry: Dictionary in _entries:
-		if int(entry["port"]) == wanted:
-			return "%s is taken" % ports.names[wanted]
-	return "%s is taken" % ports.names[wanted] if not ports.is_berth(wanted) else \
-			"%s has no room: the ship's own craft are aboard or on their way" % ports.names[wanted]
+	if port < 0 and place_wanted(type, has_lock, local) < 0:
+		return "%s has no place for a %s" % [ship.targetable.display_name, type]
+	return ""  # a place that is taken now is waited for (`BerthTraffic`)
 
 
 ## Has the ship hold where it is, at rest against the place (the console and missions call it before a docking).
@@ -280,26 +302,27 @@ func hold_station() -> void:
 
 
 ## Sends `craft` to collar `port` (-1: the free one nearest to it). An AI craft's pilot is held and the dock flies it; with
-## `is_player` the caller flies `command_for`. Returns "" or why not.
+## `is_player` the caller flies `command_for`. A place that is taken is waited for at a waiting spot (`BerthTraffic`).
+## Returns "" or why not.
 func start(craft: Ship, port: int = -1, is_player: bool = false, why: StringName = DockVisit.WHY_ORDER) -> String:
 	var refused: String = refusal(craft, port)
 	if not refused.is_empty():
 		return refused
 	var local: Vector3 = ship.global_transform.affine_inverse() * craft.global_position
 	var lock: Dictionary = points_of(craft)
-	var index: int = port if port >= 0 else place_for(craft.spec.asset_id, lock.has("position"), local)
-	var berth: bool = ports.is_berth(index)
-	var gap: float = float(options["gap_m"])
+	var has_lock: bool = lock.has("position")
+	var index: int = port if port >= 0 else place_for(craft.spec.asset_id, has_lock, local)
+	if index < 0:
+		index = place_wanted(craft.spec.asset_id, has_lock, local)
 	var entry: Dictionary = {
 		"visit": DockVisit.new(_label(craft), is_player, why), "craft": craft, "port": index, "lock": lock,
-		"mate": ports.mate(index, lock, gap), "capability": ShipCapability.from_spec(craft.spec, craft.get_layout()),
+		"mate": Transform3D.IDENTITY, "capability": ShipCapability.from_spec(craft.spec, craft.get_layout()),
 		"cautious": ShipDockRules.cautious(ShipCapability.from_spec(craft.spec, craft.get_layout()), options),
-		"way": ShipDockRules.keep_out(options, ports.lane_point(index, lock, gap, float(options["join_out_m"]))),
-		"driver": _driver_of(craft), "tier_exempt": craft.tier_exempt, "assist": craft.assist_on, "excepted": false,
-		"berth": berth, "fold": WingFoldNode.attach(craft) if berth else null, "passing": false, "turned_back": false,
+		"way": null, "driver": _driver_of(craft), "tier_exempt": craft.tier_exempt, "assist": craft.assist_on,
+		"excepted": false, "waiting": false, "named": port >= 0,
+		"berth": false, "fold": null, "passing": false, "turned_back": false,
 	}
-	if berth:
-		_tell_hangar(entry, true)
+	_wait(entry)
 	var driver: AiPilotDriver = entry["driver"]
 	if driver != null and not is_player:
 		driver.in_passage = true
@@ -307,8 +330,47 @@ func start(craft: Ship, port: int = -1, is_player: bool = false, why: StringName
 	if is_player:
 		craft.assist_on = true
 	_entries.append(entry)
+	if rules.goes_now(entry):
+		rules.admit(entry)
 	set_physics_process(true)
 	return ""
+
+
+## Waiting visit `entry` has place `port` from now (its traffic control's grant): it flies to the start of the place's lane.
+func grant(entry: Dictionary, port: int) -> void:
+	var lock: Dictionary = entry["lock"]
+	var gap: float = float(options["gap_m"])
+	var berth: bool = ports.is_berth(port)
+	entry["waiting"] = false
+	entry["port"] = port
+	entry["mate"] = ports.mate(port, lock, gap)
+	entry["way"] = ShipDockRules.keep_out(options, ports.lane_point(port, lock, gap, float(options["join_out_m"])))
+	entry["berth"] = berth
+	if berth:
+		if entry["fold"] == null:
+			entry["fold"] = WingFoldNode.attach(entry["craft"])
+		_tell_hangar(entry, true)
+
+
+## Visit `entry`, still approaching, gives its place up and goes back to waiting (the player takes it first, Q142).
+func requeue(entry: Dictionary) -> void:
+	if bool(entry["berth"]):
+		entry["passing"] = false
+		_tell_hangar(entry, false)
+		var fold: WingFoldNode = entry["fold"]
+		if fold != null and is_instance_valid(fold):
+			fold.set_folded(false)
+	entry["berth"] = false
+	_except(entry, false)
+	_wait(entry)
+
+
+# The visit waits for its place from now: its way leads to its waiting spot, beside any visits already waiting there.
+func _wait(entry: Dictionary) -> void:
+	var port: int = int(entry["port"])
+	entry["waiting"] = true
+	entry["mate"] = ports.mate(port, entry["lock"], float(options["gap_m"]))
+	entry["way"] = ShipDockRules.keep_out(options, rules.spot(port, entry["lock"], rules.waiting_for(port, entry)))
 
 
 ## Sends the craft mated here on its way: out along its collar's lane, then its pilot has it again. Returns "" or why not.
@@ -367,6 +429,13 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 	var craft: Ship = entry["craft"]
 	if not is_instance_valid(craft) or not craft.is_inside_tree() or not craft.is_visible_in_tree() or JumpCapability.is_destroyed(craft):
 		_end(entry, "the craft is lost")
+		return
+	if bool(entry["waiting"]):
+		if not closed.is_empty():
+			_end(entry, closed)
+			return
+		if not visit.is_player:
+			craft.set_flight_command(_command(entry))  # to its waiting spot; its time runs once it has its place
 		return
 	visit.advance(delta)
 	var mated: Transform3D = ship.global_transform * (entry["mate"] as Transform3D)
@@ -450,15 +519,11 @@ func _along(at: Vector3, mated: Transform3D, port: int) -> float:
 
 
 # Whether a berth's visitor may fly through the mouth now: the mouth is its own (one craft at a time, the hangar's or a
-# visitor), the door is open and its wings are folded. Asking takes the mouth when it is free.
+# visitor, `BerthTraffic.mouth_free`), the door is open and its wings are folded. Asking takes the mouth when it is free.
 func _cleared(entry: Dictionary) -> bool:
-	var hangar: CapitalHangar = CapitalHangar.of(ship)
 	var bay: String = ports.bays[int(entry["port"])]
 	if not bool(entry["passing"]):
-		for other: Dictionary in _entries:
-			if other != entry and bool(other["passing"]) and ports.bays[int(other["port"])] == bay:
-				return false
-		if hangar != null and hangar.mouth_in_use(bay):
+		if not rules.mouth_free(entry):
 			return false
 		entry["passing"] = true
 		_tell_hangar(entry, true)
