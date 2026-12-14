@@ -170,6 +170,45 @@ func test_the_transit_console_asks_the_control() -> void:
 	assert_eq(gate.missed, 0)
 
 
+func test_a_liner_holds_short_for_an_arrival_then_goes() -> void:
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	var liners: LinerTraffic = main.traffic.liners
+	assert_eq(liners.start(0.0, true), "", "a liner at its spot, its stay over at once")
+	var visit: LinerVisit = liners.visits[0]
+	await _fly(30.0, func() -> bool: return visit.phase == LinerVisit.OUTBOUND)
+	assert_eq(visit.phase, LinerVisit.OUTBOUND, "it leaves for the gate")
+	var liner: CapitalShip = visit.ship
+	var ticket: TrafficTicket = gate.traffic.ticket_of(liner)
+	assert_not_null(ticket, "it asks the gate's control")
+	if ticket == null:
+		return
+	assert_eq(ticket.label, "liner %s" % visit.name)
+	# Its way to the gate shortened: 8 km out on the gate's axis, at rest, its bow toward the gate.
+	var start: Vector3 = gate.global_transform * Vector3(0.0, 0.0, -8000.0)
+	liner.global_transform = Transform3D(Basis.looking_at(gate.global_position - start, gate.global_basis.y), start)
+	liner.linear_velocity = main.world.rest_velocity()
+	liner.reset_physics_interpolation()
+	await _fly(GUARD_S, func() -> bool: return visit.out_leg == 1)
+	assert_eq(visit.out_leg, 1, "on its run-in")
+	var arrived: Array[bool] = [false]
+	gate.traffic.ask_arrival(func() -> void: arrived[0] = true, false, "test")
+	await wait_physics_frames(2)
+	assert_eq(gate.traffic.instruction_of(liner), TrafficControl.HOLD, "it can still stop: it holds short for the arrival")
+	var crossed_first: Array[bool] = [false]
+	var left: int = liners.liners_left
+	var liner_ref: WeakRef = weakref(liner)  # freed once it is through
+	await _fly(GUARD_S * 2.0, func() -> bool:
+		var body := liner_ref.get_ref() as CapitalShip
+		crossed_first[0] = crossed_first[0] or not arrived[0] and body != null and gate.local_of(body.global_position).z >= 0.0
+		return liners.liners_left > left)
+	assert_true(arrived[0], "the arrival came out")
+	assert_false(crossed_first[0], "never at the plane before the arrival was out")
+	assert_eq(liners.liners_left, left + 1, "then it went through")
+	assert_eq(gate.missed, 0)
+
+
 ## A guard against a ship that never gets through, s (not a design bound).
 const GUARD_S: float = 240.0
 
