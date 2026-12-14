@@ -221,6 +221,8 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T133](m10/T133.md) | A | The Asimov's far mesh (heavier than its hull) fixed, and far tier capitals drawing their far mesh | T131, T125 | Opus | not started |
 | [T134](m10/T134.md) | A | A nearer far level for the Omega: far meshes become a list of levels | T131, T125 | Opus | not started |
 | [T135](m10/T135.md) | A | Far-mesh cleanups: Saturn 8 and 4 far meshes, the crew shuttle's missing LODs, the far grid scaled to the hull | T131 | Sonnet | not started |
+| [T136](m10/T136.md) | A | Far-mesh swaps scaled by size on screen (camera FOV and output height), not fixed distance | T132, T125 | Opus | not started |
+| [T137](m10/T137.md) | A | A "Model detail" setting: far ranges and the mesh LOD threshold, measured on the M1 Mac | T136 | Sonnet | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
