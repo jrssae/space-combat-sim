@@ -8,9 +8,10 @@
 #                            after the native build and the import; a name that matches no single area lists them; --list prints
 #                            the files instead and runs nothing.
 #   run_tests.sh --standard  (the default, and the merge gate) the Python tests, the native build and its Rust tests, the import,
-#                            the compile check, every GUT file with the slow ones and without the balance tests, and the smokes.
+#                            the compile check, every GUT file with the slow ones and without the balance tests and the full-run
+#                            files, and the smokes.
 #   run_tests.sh --balance   only the balance tests (tests/balance_suite.txt), the long fights judging how the game plays.
-#   run_tests.sh --full      standard plus the balance tests.
+#   run_tests.sh --full      standard plus the balance tests and the full-run files.
 #   --jobs N (standard and full; M9-T32) splits the GUT files over N processes (`GUT_SHARD=k/N`'s split) and the Python tests
 #                            over N more, all at once beside the console smokes, after the shared build, import and compile
 #                            check, then the GUT files that assert the wall clock alone (gut_shards.py wall-clock). Each process
@@ -23,7 +24,8 @@
 # limit; a local sharded run on a busy machine raises it.
 # GUT_SLOW=1 (the default here, and CI) runs the slow GUT files too (M4-T36, Q58: the long seeded parity fights,
 # `tests/fixtures/slow_tests.gd`); GUT_SLOW=0 leaves them out. GUT_BALANCE=1 runs the balance tests (`tests/fixtures/balance_tests.gd`);
-# only --balance and --full set it. A focused GUT run without this script leaves both out.
+# only --balance and --full set it. GUT_FULL=1 runs the full-run files (`tests/fixtures/full_tests.gd`: long scenario files that
+# rarely change); only --full sets it, and CI's nightly and manual runs. A focused GUT run without this script leaves all three out.
 # GUT_EXCLUDE=<list file> (--quick only) leaves the GUT files that list names out of the quick tier. GUT_QUICK_TIMEOUT and
 # GODOT_IMPORT_TIMEOUT (seconds, 600 each by default) are the limits of the quick GUT run and of the import (the Windows runner
 # is slower).
@@ -289,12 +291,14 @@ if [[ "${mode}" == "balance" ]]; then
     exit "${gut_status}"
 fi
 
-# Standard and full: the merge gate, with the balance tests on for full only.
+# Standard and full: the merge gate, with the balance tests and the full-run files on for full only.
 export GUT_SLOW="${GUT_SLOW:-1}"
 if [[ "${mode}" == "full" ]]; then
     export GUT_BALANCE=1
+    export GUT_FULL=1
 else
     export GUT_BALANCE="${GUT_BALANCE:-0}"
+    export GUT_FULL="${GUT_FULL:-0}"
 fi
 started=${SECONDS}
 # reports/ must only describe this run (the quick tier's logs are its own).

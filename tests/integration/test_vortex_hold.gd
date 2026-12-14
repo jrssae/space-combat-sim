@@ -13,6 +13,12 @@ var gate: Jumpgate
 var wing: Wing
 
 
+# A full-run file: runs with GUT_FULL=1 (`scripts/run_tests.sh --full`, CI's nightly and manual runs), skipped in the gate.
+@warning_ignore("untyped_declaration")  # GutTest declares it untyped
+func should_skip_script():
+	return FullTests.skip_reason()
+
+
 func before_each() -> void:
 	get_tree().paused = false
 	ContactScan.invalidate()

@@ -31,6 +31,12 @@ var _steps_backup: int
 var _sleep_backup: int
 
 
+# A full-run file: runs with GUT_FULL=1 (`scripts/run_tests.sh --full`, CI's nightly and manual runs), skipped in the gate.
+@warning_ignore("untyped_declaration")  # GutTest declares it untyped
+func should_skip_script():
+	return FullTests.skip_reason()
+
+
 func before_each() -> void:
 	_fuel_backup = bool(Settings.get_value(&"fuel_unlimited"))
 	Settings.set_value(&"fuel_unlimited", true)

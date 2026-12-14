@@ -22,6 +22,12 @@ var _rate_backup: int = 60
 var _scale_backup: float = 1.0
 
 
+# A full-run file: runs with GUT_FULL=1 (`scripts/run_tests.sh --full`, CI's nightly and manual runs), skipped in the gate.
+@warning_ignore("untyped_declaration")  # GutTest declares it untyped
+func should_skip_script():
+	return FullTests.skip_reason()
+
+
 func before_each() -> void:
 	_rate_backup = Engine.physics_ticks_per_second
 	_scale_backup = Engine.time_scale

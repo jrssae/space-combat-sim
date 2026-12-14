@@ -7,8 +7,10 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -194,6 +196,16 @@ class GutShardTests(unittest.TestCase):
         self.assertIn('scripts/gut_shards.py files "${k}" "${job_count}" --no-wall-clock', script)
         self.assertIn("scripts/gut_shards.py wall-clock", script)
         self.assertIn('scripts/python_shards.py modules "${k}" "${job_count}"', script)
+
+    def test_a_full_run_file_weighs_its_time_only_in_a_full_run(self) -> None:
+        # The gate skips them (tests/fixtures/full_tests.gd), so there they must not crowd a shard.
+        path = "res://tests/integration/test_vortex_hold.gd"
+        self.assertTrue(self.shards.full_only(path))
+        self.assertFalse(self.shards.full_only("res://tests/integration/test_vortex_keep_out.gd"))
+        with mock.patch.dict(os.environ, {"GUT_FULL": "0"}):
+            self.assertEqual(self.shards.weight(path), self.shards.DEFAULT_WEIGHT)
+        with mock.patch.dict(os.environ, {"GUT_FULL": "1"}):
+            self.assertEqual(self.shards.weight(path), self.shards.WEIGHTS["integration/test_vortex_hold.gd"])
 
     def test_the_wall_clock_files_and_the_parallel_shards_cover_every_file_once(self) -> None:
         quiet = self.shards.wall_clock(self.files)

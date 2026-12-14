@@ -22,7 +22,9 @@ whichever shard they land in, exactly as in the unsharded run.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -274,7 +276,20 @@ def wall_clock(files: list[str]) -> list[str]:
     return out
 
 
+# Full-run files (tests/fixtures/full_tests.gd) skip themselves unless GUT_FULL=1 (run_tests.sh --full, CI's nightly and manual
+# runs), so outside such a run they weigh what a skipped file does.
+FULL_MARKER = "return FullTests.skip_reason()"
+
+
+@functools.cache
+def full_only(path: str) -> bool:
+    source = ROOT / path.removeprefix("res://")
+    return source.is_file() and FULL_MARKER in source.read_text(encoding="utf-8")
+
+
 def weight(path: str) -> float:
+    if os.environ.get("GUT_FULL") != "1" and full_only(path):
+        return DEFAULT_WEIGHT
     return WEIGHTS.get(path.removeprefix("res://tests/"), DEFAULT_WEIGHT)
 
 

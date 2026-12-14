@@ -49,6 +49,10 @@ fight, `test_m3_sandbox`'s three waves, `test_turret_balance`); *full* is standa
 The cost files (`tests/fixtures/bench_tests.gd`: `test_station_jolt_cost`, `test_mine_cost`, `test_ai_think_time`) only hold a
 tick's cost to a budget on this machine's wall clock, so no tier runs them: they skip unless `GUT_BENCH=1`, which
 `scripts/bench_quick.sh` sets for its `COST_FILES` (`tests/unit/test_bench_tests.gd` keeps the two in step).
+The full-run files (`tests/fixtures/full_tests.gd`, listed in `tests/unit/test_full_tests.gd`: long scenario files untouched for a
+milestone that hold no parity, damping, kernel or thread guard) skip unless `GUT_FULL=1`: `--full` sets it, and so do CI's nightly
+and manual runs (the Linux shards and `windows-full`); the merge gate leaves them out, and `scripts/gut_shards.py` weighs them as
+skipped files there.
 
 **Shared test steps (M5-T38).** `tests/fixtures/test_steps.gd` (`TestSteps`, extends `GutTest`) holds the helpers scene tests used to
 copy: `_ticks(n)` (n physics frames), `_exec(line)` (one console line) and `_console(line)` (the same, asserting a single
