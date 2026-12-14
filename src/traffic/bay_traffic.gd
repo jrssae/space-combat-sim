@@ -101,7 +101,7 @@ func _sync_fighters(control: TrafficControl) -> void:
 		var visit: DockVisit = entry["visit"]
 		var grouped: bool = player_wing != null and (visit.is_player or director.passage.wing_of(c) == player_wing)
 		if grouped and _group != null and control.tickets.has(_group):
-			var member: Dictionary = {"body": c.ship, "ticket": _group, "instruction": &"", "visit": visit}
+			var member: Dictionary = {"body": c.ship, "ticket": weakref(_group), "instruction": &"", "visit": visit}
 			if visit.is_player:
 				_group.entries.insert(0, member)  # the player first
 			else:

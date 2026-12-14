@@ -58,7 +58,9 @@ func ask(kind: StringName, ships: Array[Node3D], on_through: Callable, extra: Di
 	var ticket := TrafficTicket.new(kind, label_text)
 	var per_ship: Array = extra.get("per_ship", [])
 	for i: int in ships.size():
-		var entry: Dictionary = {"body": ships[i], "on_through": on_through, "ticket": ticket, "instruction": &""}
+		# The ticket holds its entries; an entry holds its ticket only weakly, or a ticket still open when its place is freed
+		# (a scene ending mid-jump) would keep itself, its ships' data and what they hold alive for the rest of the process.
+		var entry: Dictionary = {"body": ships[i], "on_through": on_through, "ticket": weakref(ticket), "instruction": &""}
 		for key: Variant in extra.keys():
 			if key != "per_ship":
 				entry[key] = extra[key]
@@ -94,7 +96,7 @@ func cancel(ship: Node) -> void:
 
 ## An entry leaves its ticket (through, cancelled or lost); an emptied ticket is done.
 func drop_entry(entry: Dictionary) -> void:
-	var ticket: TrafficTicket = entry.get("ticket")
+	var ticket: TrafficTicket = _ticket_of_entry(entry)
 	if rules != null:
 		rules.let_go(self, entry)
 	entry.erase("order")
@@ -103,6 +105,12 @@ func drop_entry(entry: Dictionary) -> void:
 	ticket.entries.erase(entry)
 	if ticket.is_empty():
 		tickets.erase(ticket)
+
+
+# The ticket `entry` belongs to, null once it is gone.
+static func _ticket_of_entry(entry: Dictionary) -> TrafficTicket:
+	var ref := entry.get("ticket") as WeakRef
+	return ref.get_ref() as TrafficTicket if ref != null else null
 
 
 ## A ticket is done: every ship of it through (or placed).
