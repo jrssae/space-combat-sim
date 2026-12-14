@@ -95,8 +95,8 @@ func _place(manifest: Dictionary) -> String:
 			host.toggle_station()
 		if host.station == null or host.station.asset_id != _asset_id:
 			return "the game did not build %s" % _asset_id
+		host.station.set_drum_angle(0.0)  # first: a stopped drum holds the angle it has
 		host.station.set_spinning(false)
-		host.station.set_drum_angle(0.0)
 		_station = host.station
 		return ""
 	if host.station != null:
