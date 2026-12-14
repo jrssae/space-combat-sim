@@ -145,6 +145,31 @@ func test_a_missions_ships_sent_together_use_the_gate_as_one_group() -> void:
 	stage.teardown()
 
 
+func test_the_transit_console_asks_the_control() -> void:
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	main.ensure_pool(ShipPool.DEFAULT_TYPE, 2)
+	# The console's fighter has no pilot (it coasts in on the axis), so it goes first and the arrival after it.
+	var departed: int = gate.departed
+	assert_true(_run("transit depart gate fighter").ok)
+	var leaving: Array[Dictionary] = gate.traffic.departures()
+	assert_eq(leaving.size(), 1, "the console's departure asks the gate's control")
+	if leaving.is_empty():
+		return
+	var ticket: TrafficTicket = gate.traffic.ticket_of(leaving[0]["body"] as Node)
+	assert_eq(ticket.label, "transit")
+	await _fly(GUARD_S, func() -> bool: return gate.departed > departed)
+	assert_eq(gate.departed, departed + 1, "the departure went through")
+	assert_true(_run("transit arrive gate fighter").ok)
+	var arrivals: Array[TrafficTicket] = gate.traffic.arrivals()
+	assert_eq(arrivals.size(), 1, "the console's arrival asks it too")
+	assert_eq(arrivals[0].label if not arrivals.is_empty() else "", "transit")
+	await _fly(GUARD_S, func() -> bool: return gate.traffic.arrivals().is_empty())
+	assert_true(gate.traffic.arrivals().is_empty(), "the arrival came out")
+	assert_eq(gate.missed, 0)
+
+
 ## A guard against a ship that never gets through, s (not a design bound).
 const GUARD_S: float = 240.0
 
