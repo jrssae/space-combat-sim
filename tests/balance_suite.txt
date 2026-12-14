@@ -7,3 +7,4 @@ res://tests/integration/test_station_grid_balance.gd
 res://tests/integration/test_tutorial.gd
 res://tests/integration/test_faction_fights.gd
 res://tests/integration/test_civilian_escort_crossing.gd
+res://tests/integration/test_tier_outcomes.gd
