@@ -418,9 +418,9 @@ impl Brain {
             };
             let cap = &self.ship.capability;
             // A docking lane leads through a big hull's openings (a tunnel, a bay's mouth): the lane is trusted against
-            // the hulls, and only ships and rocks are dodged on it.
+            // the hulls, and only ships and rocks are dodged on it. Not the way back to it after a flee.
             let on_lane = self.current_kind() == i32::from(KIND_FOLLOW_PATH)
-                && self.ctx.route.as_ref().is_some_and(|r| r.precise);
+                && self.ctx.route.as_ref().is_some_and(|r| r.precise && !self.path.rejoins(&tick, r));
             if on_lane {
                 scratch.lane_contacts.clear();
                 scratch.lane_contacts.extend(

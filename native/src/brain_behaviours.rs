@@ -786,6 +786,7 @@ impl Brain {
     }
 
     fn switch_to(&mut self, index: i32) {
+        let fled = self.current_kind() == i32::from(KIND_RETREAT);
         self.current = index;
         self.dwell_s = 0.0;
         self.switches += 1;
@@ -793,7 +794,11 @@ impl Brain {
             KIND_ATTACK => self.attack.enter(),
             KIND_EVADE => self.evade.enter(),
             KIND_FORMATION => self.formation.enter(),
-            KIND_FOLLOW_PATH => self.path.enter(),
+            KIND_FOLLOW_PATH => {
+                self.path.enter();
+                // Back to the route from a flee: the leg there goes round the big hulls (a civilian's only).
+                self.path.rejoining = fled;
+            }
             _ => {}
         }
     }

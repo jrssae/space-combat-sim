@@ -11,6 +11,7 @@ use crate::surface;
 
 mod civilians;
 mod flight;
+mod shelter_runs;
 mod station;
 mod wing;
 

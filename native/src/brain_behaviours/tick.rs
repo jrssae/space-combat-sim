@@ -69,8 +69,9 @@ pub(super) struct Tick<'a> {
     pub(super) own_row: usize,
     fleeing: &'a [bool],
     pub(super) alarmed: &'a [bool],
-    // The big hulls' rows, for a civilian's shelter at a station of its people or a neutral port.
-    hulls: &'a [u32],
+    // The big hulls' rows, wherever they are: a civilian's shelter at a station of its people or a neutral port, and
+    // what its runs stop short of.
+    pub(super) hulls: &'a [u32],
     pub(super) points: &'a [SubPoint],
     capitals: &'a [(i64, Arc<CapitalSpec>)],
     pub(super) runs: RunTuning,
