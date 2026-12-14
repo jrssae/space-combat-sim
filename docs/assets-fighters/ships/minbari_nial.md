@@ -113,7 +113,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   their hull while the Starfuries lose nearly all of theirs: the slim three-finned hull is far harder to hit than the Starfury.
   The maintainer kept it dominant, as T03 and the canon have it (Q107). Rerun after Q113's reversal (bulb first, the guns in the rails):
   10 of 10, numbers unchanged.
-- **The fight.** `tests/integration/test_minbari_nial_fight.gd`: the slow test (seeds 1, 2 and 5, sped up 6x; seeds 3 and 4 stall 4-4 at that speed-up, the tier off as the
+- **The fight.** `tests/integration/test_faction_fights.gd` (the Nial row): the slow test (seeds 1, 2 and 5, sped up 6x; seeds 3 and 4 stall 4-4 at that speed-up, the tier off as the
   T38 fights) checks both sides land hits and ships are lost; the balance test (in `tests/balance_suite.txt`) flies F1 at time
   scale 1 on seeds 11 to 20 and checks the Nials win at least 9.
 - **The tier's term** (`tier_hit_scale` 2.8, fitted at `Engine.time_scale` 1 as T38's open point 4 asks: six Nials against six

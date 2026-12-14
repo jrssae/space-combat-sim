@@ -51,10 +51,9 @@ reversed Sky Serpent (Q112).
 | Loadout and death effect | `data/capitals/loadouts.json` (gun row, `barrels`), `data/capitals/capitals.json` (the id mapped to `heavy_fighter_death`) | the Sky Serpent's rows |
 | Showcase | `data/scenarios/ship_showcase.json`: a `pools` count and three spawns in its faction's row (alphabetical rows, civilians then military) | the Sky Serpent's |
 | Fight fixture | `tests/fixtures/scenarios/<short>_fight.json` | `tests/fixtures/scenarios/sky_serpent_fight.json` |
-| Balance list | `tests/balance_suite.txt` (add the fight test) | |
 | Python tests | `tools/procgen/tests/test_<id>.py` | `tools/procgen/tests/test_drazi_sky_serpent.py` |
 | Unit tests | `tests/unit/test_<id>.gd`, plus the pilot in `tests/unit/test_ai_profile.gd` and `tests/unit/test_brain_factory.gd` | `tests/unit/test_drazi_sky_serpent.gd` |
-| Fight test | `tests/integration/test_<id>_fight.gd` (slow test plus F1 balance test) | `tests/integration/test_drazi_sky_serpent_fight.gd` |
+| Fight test | a row in `FIGHTS` of `tests/integration/test_faction_fights.gd` (its gate seed, its balance seeds, its F1 share) | the Sky Serpent's row |
 | Docs | a section in `docs/assets-fighters.md`; the milestone's Done notes and task row | the "Sky Serpent" section |
 
 ## 2. The steps, in order
@@ -99,7 +98,8 @@ reversed Sky Serpent (Q112).
    first.** Stills of same-faction ships (capitals, other
    fighters) are a fallback only: label them as such on the sheet and say so in your report and the Done notes. If the
    fighter's own stills are thin or missing, ask the maintainer for references before choosing colours.
-6. **Seeded fight** (the fixture and the slow test, tier off, sped up 6x as the T38 and T39 fights).
+6. **Seeded fight** (the fixture and a `FIGHTS` row in `tests/integration/test_faction_fights.gd`, tier off, sped up 6x as the
+   T38 and T39 fights; pick a gate seed that loses a ship).
 7. **Balance against F1** at time scale 1 with `tools/balance/tune_fight.gd` (below).
 8. **Tier term fit** (`tier_hit_scale`) with `tools/balance/tier_fit.gd` (below).
 9. **Budgets and video memory** (Q38: 40 000 triangles; the half-size low set; video memory from `scripts/model_sheet.sh`).

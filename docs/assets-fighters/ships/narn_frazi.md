@@ -76,7 +76,7 @@ the catalogue entry `narn_frazi` (faction `narn`, role fighter, finalized, poole
   (`fighter_bolt_frazi.tres`, maintainer 2026-11-30), 1 000 m/s, converging at 600 m (the barrels are 2.9 m apart).
 - **Pilot.** `narn_fighter`: the allied Starfury pilot's skill (0.7) and aim, a little more aggressive (0.6), retreats below
   20 % hull, on the Starfury's tactics.
-- **The fight.** `tests/integration/test_narn_frazi_fight.gd` (a slow file): four Frazis against four allied Starfuries, 4 km
+- **The fight.** `tests/integration/test_faction_fights.gd` (the Frazi row) (a slow file): four Frazis against four allied Starfuries, 4 km
   apart, both engaging at will, seven sim minutes headless with the low-attention tier off. On Godot 4.8 (Jolt 5.6, changed
   in M9.6): seed 1 loses no ship (hull lost 660 and 690); seed 2: the Frazis 3-1 (kills at 146, 290, 323, 408 s); seed 3:
   the Frazis 4-2 (292, 393 s). Before, on 4.7: the Frazis 4-1 and 4-2, the Starfuries 4-2. About one seed in three loses no
