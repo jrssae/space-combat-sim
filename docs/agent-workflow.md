@@ -198,7 +198,8 @@ scripts/mission_check.sh [--fast] <id>|all                      # a mission's ga
 scripts/bench_quick.sh                                          # quick performance check, ramps the ship count (< 10 min)
 scripts/bench.sh <label>                                        # the full benchmark sweep (max N per layout; 30 min or more)
 scripts/build_release.sh                                        # the release export and its smoke (Linux: build/release/; Windows: build/windows/ and its zip; macOS: build/macos/, the app
-                                                                #   and its DMG, signed and notarized by scripts/sign_macos.sh; exit 3 not notarized, 4 signing key not allowed)
+                                                                #   and its DMG, signed and notarized by scripts/sign_macos.sh; exit 3 not notarized, 4 signing key not allowed;
+                                                                #   on a Mac the export opens the editor's window, to bake the shaders)
 scripts/build_release.sh --no-gen --unsigned                    # macOS CI's build: the app ad-hoc signed in build/macos-unsigned/, no DMG, smoked
 scripts/release_macos.sh vX.Y.Z [--reuse]                       # Apple Silicon only: the signed DMG and its SHA256SUMS line onto the tag's draft release
 scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]   # Linux only: the distrobox containers for other distributions

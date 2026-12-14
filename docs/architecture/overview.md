@@ -11,7 +11,7 @@ One folder per area; a class is one file with the same name in snake case.
 
 | Folder | What lives there | Key classes |
 |---|---|---|
-| `src/autoload/` | The autoload scripts (below), and the settings schema | `Settings`, `SettingsSchema`, `SimClock`, `DebugConsole`, `Game` |
+| `src/autoload/` | The autoload scripts (below), and the settings schema | `Settings`, `SettingsSchema`, `SimClock`, `DebugConsole`, `Game`, `AppQuit` |
 | `src/game/` | The flight scene and what builds it: scenario load, ship build, pools, waves, wings, the player swap | `Main`, `ScenarioLoader`, `ShipAssembly`, `Combatant`, `ShipPool`, `ShipCatalog`, `WingDirector`, `WaveDirector`, `GameFlow`, `ShipSwapHost`, `InteractionHost` |
 | `src/world/` | The `World` frame, universe positions, the star system, the station, its traffic, docking and cargo | `WorldFrame`, `UniversePos`, `ShiftableRegistry`, `StarSystem`, `Station`, `StationTraffic`, `DockingDirector`, `CargoBayHost`, `AsteroidBelt` |
 | `src/ship/` | One fighter body: flight model and assist, the native flight batch, thrusters, hardpoints | `Ship`, `ShipSpec`, `FlightModel`, `FlightAssist`, `FlightBatch`, `Hardpoints`, `ThrusterVisuals` |
@@ -31,7 +31,7 @@ One folder per area; a class is one file with the same name in snake case.
 | `src/audio/` | Buses, engine voices, gun sounds | `AudioDirector`, `EngineVoices`, `GunSounds` |
 | `src/frontend/` | Boot, the menus, the loading screen, the debrief | `Boot`, `FrontEnd`, `MenuFrame`, `LoadingScreen`, `SettingsScreen`, `ControlsScreen` |
 | `src/console/` | The debug console's pure parts and its two canvas layers | `ConsoleRegistry`, `ConsoleUI`, `FpsCounter`, `ConsoleLogger` |
-| `src/perf/` | The native core facade, the brain batch, the library loader, the stand-ins (`perf/standins/`), benchmarks | `SimCore`, `BrainBatch`, `NativeLib`, `NativeBrains`, `StandinDirector`, `BenchRunner`, `PerfProbe`, `LoadWatch` |
+| `src/perf/` | The native core facade, the brain batch, the library loader, the stand-ins (`perf/standins/`), benchmarks | `SimCore`, `BrainBatch`, `NativeLib`, `NativeBrains`, `StandinDirector`, `BenchRunner`, `PerfProbe`, `LoadWatch`, `WorkerMarker` |
 | `src/ui/` | Fonts and fixed-width readouts | `GameFonts`, `ReadoutText` |
 | `src/debug/` | Session-only cheats | `DebugFlags` |
 
@@ -93,11 +93,12 @@ In `project.godot` order (`[autoload]`); all are nodes under the root, so they o
 5. `ControlProfiles` (`src/autoload/control_profiles.gd`): saved control layouts; applies `settings.control_profile`.
 6. `Game` (`src/autoload/game.gd`): front end to loading screen to `Main` and back (the pure `GameFlow` decides); console `menu`, `play`.
 7. `LoadWatch` (`src/perf/load_watch.gd`): times the start-up and Play loads and their longest stall.
-8. `Joypads` (`src/autoload/joypads.gd`): logs gamepads, toasts on hotplug, the front end's "no gamepad" notice.
-9. `FramePassesNode` (`src/rendering/frame_passes.gd`): the frame's per-ship visual passes (plumes, flashes, far dots).
-10. `FullscreenChord` (`src/input/fullscreen_chord.gd`): keeps the engine's fullscreen toggle (Alt+Enter, Ctrl+Cmd+F) from also
+8. `AppQuit` (`src/autoload/app_quit.gd`): the one way out of the game; waits for the shaders being compiled (§18.3).
+9. `Joypads` (`src/autoload/joypads.gd`): logs gamepads, toasts on hotplug, the front end's "no gamepad" notice.
+10. `FramePassesNode` (`src/rendering/frame_passes.gd`): the frame's per-ship visual passes (plumes, flashes, far dots).
+11. `FullscreenChord` (`src/input/fullscreen_chord.gd`): keeps the engine's fullscreen toggle (Alt+Enter, Ctrl+Cmd+F) from also
     reaching menus and flight; it moves itself to the root's last child so it sees input first.
-11. `RendererSwitches` (`src/rendering/renderer_switches.gd`): applies the settings that are project-wide renderer switches
+12. `RendererSwitches` (`src/rendering/renderer_switches.gd`): applies the settings that are project-wide renderer switches
     (`settings.contact_shadows`) at start-up and on change.
 
 The project's main scene is `src/frontend/boot.tscn` (`project.godot`, `run/main_scene`). `Boot` hands the command line to `Game`,

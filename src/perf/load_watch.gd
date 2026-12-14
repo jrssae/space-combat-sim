@@ -39,6 +39,11 @@ func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 
 
+## A frame drawn from inside a load (the shader warm-up), which the main loop's own frames do not show.
+func drawn() -> void:
+	timeline.frame(Time.get_ticks_usec() / 1000.0)
+
+
 # Wall-clock time, a profiling readout only, never gameplay time.
 func _process(_delta: float) -> void:
 	var now_ms: float = Time.get_ticks_usec() / 1000.0

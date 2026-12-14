@@ -30,6 +30,9 @@ var scene_parent: Node = null
 var career: Career = Career.new()
 var career_path: String = CareerStore.DEFAULT_PATH
 
+# The menu's shaders are built once a run: coming back to it finds them ready.
+var _menu_warmed: bool = false
+
 
 func _ready() -> void:
 	if settings == null:
@@ -116,7 +119,7 @@ func finish_loading(packed: PackedScene) -> void:
 	main.set(&"start_by_hull", StringName(str(flow.request.get("kind", ""))) == &"free_flight")
 	main.set(&"mission_checkpoint", flow.request.get("checkpoint", {}))
 	# Its shaders compile behind this screen (M9-T22).
-	main.set(&"warm_up", settings == null or bool(settings.get_value(&"shader_warmup")))
+	main.set(&"warm_up", _wants_warm_up())
 	flow.finish_loading()
 	_show.call_deferred(main)
 
@@ -184,14 +187,29 @@ func scenario_ids() -> PackedStringArray:
 	return ids
 
 
+func _wants_warm_up() -> bool:
+	return settings == null or bool(settings.get_value(&"shader_warmup"))
+
+
 func _show_scene(path: String) -> void:
+	var first_menu: bool = path == FRONT_END_SCENE and not _menu_warmed and _wants_warm_up()
+	var plate := ShaderPlate.new()
+	if first_menu and RenderStatus.renderer() != RenderStatus.RENDERER_HEADLESS and ShaderLedger.is_first(ShaderLedger.MENU):
+		# The first launch: building the menu takes seconds too, so the window says what it waits for before that starts.
+		plate.draw(get_window(), 0.0, ShaderPlate.STARTING)
+		RenderingServer.force_draw(true, 0.0)
 	var packed: PackedScene = load(path) as PackedScene
 	var node: Node = packed.instantiate() if packed != null else null
 	if node == null:
+		plate.close()
 		push_error("Game: could not build %s" % path)
 		return
 	if &"game" in node:
 		node.set(&"game", self)
+	if first_menu:
+		node.set(&"warm_up", true)
+		node.set(&"plate", plate)
+		_menu_warmed = true
 	_show(node)
 
 

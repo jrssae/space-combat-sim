@@ -125,10 +125,27 @@ if { is_windows || (( CROSS )); } && [[ ! -f "${ROOT}/assets/generated/app_icon/
 fi
 lock write "${GODOT}" --headless --path "${ROOT}" --import
 
+# A Mac builds the shaders' first half here (the preset's shader baker), so a player's first launch does not have to. That needs
+# the editor in a window, which CI has not, and Apple's Metal toolchain; without them the app builds them itself, more slowly.
+BAKE=0
+if is_macos && [[ -z "${CI:-}" ]]; then
+    if xcrun metal --version >/dev/null 2>&1; then
+        BAKE=1
+    else
+        echo "build_release.sh: no Metal toolchain (xcodebuild -downloadComponent MetalToolchain): the shaders are not baked, and a player's first launch takes about 15 s longer" >&2
+    fi
+fi
+
 rm -rf "${OUT}"
 mkdir -p "${OUT}"
 start="${SECONDS}"
-lock write "${GODOT}" --headless --path "${ROOT}" --export-release "${PRESET}" "${BIN}"
+if (( BAKE )); then
+    "${ROOT}/scripts/godot_lock.sh" write --gpu -- "${GODOT}" --path "${ROOT}" --export-release "${PRESET}" "${BIN}"
+    LC_ALL=C grep -aq 'shader_cache/SkyShaderRD' "${BIN}/Contents/Resources/"*.pck \
+        || { echo "build_release.sh: the export holds no baked shaders" >&2; exit 1; }
+else
+    lock write "${GODOT}" --headless --path "${ROOT}" --export-release "${PRESET}" "${BIN}"
+fi
 for f in "${REQUIRED[@]}"; do
     [[ -s "${OUT}/${f}" ]] || { echo "build_release.sh: export is missing ${f}" >&2; ls -la "${OUT}"; exit 1; }
 done

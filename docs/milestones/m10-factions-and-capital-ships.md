@@ -551,12 +551,13 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T116 | E | Traffic control at the gates: traffic, encounters, missions, carriers, liners, arrivals and parked departures (M9.6-T20's and T21's breaks) | T115 | Opus | in progress |
 | T117 | E | Traffic control at the bays: the cargo bay (Q138), the Asimov, the Omega's bays, carriers' launch and recovery | T115 | Opus | not started |
 | T118 | G | The chase camera kept through a pause (maintainer, 2026-12-13): the target and comms menus froze it behind a ship drifting back | - | Sonnet | in progress |
-| T119 | G | A quit that never hangs (maintainer) | - | Opus | not started |
-| T120 | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (maintainer, 2026-12-13): T89's far mesh for both pieces of Babylon 5 and for the strike carrier, every capital rotor's far piece, and T78's HUD wireframe drawn from them, rotating sections included; tests | T89, T78 | Opus | in progress |
+| T119 | G | A quit that never hangs (maintainer) | - | Opus | done |
+| T120 | G | The first launch's shader build: a screen with its progress, and several times faster on a Mac (maintainer, 2026-12-14) | T119 | Opus | done |
 | T121 | E | Bay doors on the sim clock (maintainer, 2026-12-14): `BayDoorNode` moves on the physics tick, not `_process`, so liners dock and shuttles clear at any sim speed (found by T113's S5) | - | Opus | in progress |
-| T122 | F | Raider strike carrier rebuilt to the capital-ship recipe (maintainer, 2026-12-14): a gap audit against the capital framework, then `docs/howto-capital-ship.md` step by step, Q25 to Q30 kept unless the interview changes them | T99, T120 | Fable | not started |
+| T122 | F | Raider strike carrier rebuilt to the capital-ship recipe (maintainer, 2026-12-14): a gap audit against the capital framework, then `docs/howto-capital-ship.md` step by step, Q25 to Q30 kept unless the interview changes them | T99, T125 | Fable | not started |
 | T123 | G | Sound selection in the fighter and capital recipes (maintainer, 2026-12-14): every sound a hull makes picked from the library or made in `tools/procgen`, approved by the maintainer by A/B listening, recorded as data per hull | T91, T99 | Opus | not started |
 | T124 | E | One tick's sim time at any time scale (found in T121, 2026-12-14): every path that takes `1 / physics_ticks_per_second` as a tick or moves on the frame clock (wing fold, frame anchor, world frame boost, bot fleet, drum and rotor angle) fixed, with a guard test | T121 | Opus | in progress |
+| T125 | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (maintainer, 2026-12-13): T89's far mesh for both pieces of Babylon 5 and for the strike carrier, every capital rotor's far piece, and T78's HUD wireframe drawn from them, rotating sections included; tests | T89, T78 | Opus | in progress |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
@@ -864,7 +865,7 @@ Read the [task file](m10/T118.md).
 
 Read the [task file](m10/T119.md).
 
-### M10-T120 Far meshes for Babylon 5, the raider strike carrier and every rotating section
+### M10-T120 The first launch's shader build
 
 Read the [task file](m10/T120.md).
 
@@ -883,6 +884,10 @@ Read the [task file](m10/T123.md).
 ### M10-T124 One tick's sim time at any time scale
 
 Read the [task file](m10/T124.md).
+
+### M10-T125 Far meshes for Babylon 5, the raider strike carrier and every rotating section
+
+Read the [task file](m10/T125.md).
 
 ## Task files
 
@@ -966,8 +971,9 @@ Read the [task file](m10/T124.md).
 - [M10-T117 Traffic control at the bays](m10/T117.md)
 - [M10-T118 The chase camera kept through a pause](m10/T118.md)
 - [M10-T119 A quit that never hangs](m10/T119.md)
-- [M10-T120 Far meshes for Babylon 5, the raider strike carrier and every rotating section](m10/T120.md)
+- [M10-T120 The first launch's shader build](m10/T120.md)
 - [M10-T121 Bay doors on the sim clock](m10/T121.md)
 - [M10-T122 Raider strike carrier rebuilt to the capital-ship recipe](m10/T122.md)
 - [M10-T123 Sound selection in the fighter and capital recipes](m10/T123.md)
 - [M10-T124 One tick's sim time at any time scale](m10/T124.md)
+- [M10-T125 Far meshes for Babylon 5, the raider strike carrier and every rotating section](m10/T125.md)

@@ -33,7 +33,27 @@ mod maths_golden;
 struct ScsNative;
 
 #[gdextension]
-unsafe impl ExtensionLibrary for ScsNative {}
+unsafe impl ExtensionLibrary for ScsNative {
+    // On a Mac the library starts before the renderer, to set how the renderer compiles shaders.
+    #[cfg(target_os = "macos")]
+    fn min_level() -> InitLevel {
+        InitLevel::Servers
+    }
+
+    #[cfg(target_os = "macos")]
+    fn on_stage_init(stage: InitStage) {
+        if stage == InitStage::Servers {
+            metal_shaders::speed_up_first_launch();
+        }
+    }
+}
+
+// How a Mac's first launch compiles its shaders.
+#[cfg(target_os = "macos")]
+mod metal_shaders;
+
+// Ending the process when the engine's shutdown hangs.
+mod process_exit;
 
 // M4-T34: the cheaper bolt read at the core's sync points.
 mod bolt_sync;

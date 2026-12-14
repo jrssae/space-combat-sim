@@ -196,7 +196,7 @@ func _quit_to_desktop() -> void:
 	if quit_game.is_valid():
 		quit_game.call()
 	else:
-		get_tree().quit()
+		AppQuit.request()
 
 
 func _push(page: MenuScreen) -> void:
