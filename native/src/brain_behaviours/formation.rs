@@ -104,6 +104,8 @@ impl FormationState {
     // A friendly ship nearer than this is pushed off, m, at up to this speed, m/s (twice a Starfury's keep-off: slots 56 m
     // apart are left alone).
     const SEPARATION_M: f64 = pilot::KEEP_OFF_FRIEND_M;
+    // The most friends `kept_apart` keeps off at once, the nearest.
+    const WALLS: usize = 8;
     const SEPARATION_MPS: f64 = 40.0;
     // The moment a wingman takes to start a stop short of a friend, s.
     const SETTLE_S: f64 = 1.0;
@@ -324,7 +326,8 @@ impl FormationState {
         );
         // Every friendly ship is kept off, not only near a big hull: a wing re-forming after its leader turns
         // about must not come back through itself.
-        v_des = Self::kept_apart(tick, ship, v_des);
+        let walled;
+        (v_des, walled) = Self::kept_apart_burning(tick, ship, v_des, leader, leader_accel);
         v_des = Self::held_off(tick, ship, v_des);
         let rate = ship.capability.rate_max;
         let free = self.weapons_free(tick, gunner.is_some(), leader);
@@ -356,12 +359,15 @@ impl FormationState {
             } else {
                 None
             };
-            cmd.rot = brain_maths::face(
-                &p.basis,
-                self.heading(p.velocity, v_des, leader_forward),
-                rate,
-                brain_maths::K_FACE,
-            );
+            // Kept off a friend and slowing, the ship keeps its nose and brakes on the retros: a turn toward the
+            // wish would cost the braking that keeps it off.
+            let braking = f64::from(dot(sub(v_des, p.velocity), p.velocity)) < 0.0;
+            let heading = if walled && braking {
+                v_des
+            } else {
+                self.heading(p.velocity, v_des, leader_forward)
+            };
+            cmd.rot = brain_maths::face(&p.basis, heading, rate, brain_maths::K_FACE);
             seek_velocity(cmd, p, &ship.capability, v_des, false, wish);
         }
         self.firing
@@ -622,6 +628,19 @@ impl FormationState {
     // needs to stop is a wall the wish may not close on, and one nearer than `SEPARATION_M` is pushed off. A wing pushed off its slots (by a big
     // hull, or its leader turning about) comes back fast, and must not come back through its leader or a wingmate.
     pub(super) fn kept_apart(tick: &Tick, ship: &Ship, v_des: Vector3) -> Vector3 {
+        Self::kept_apart_burning(tick, ship, v_des, -1, Vector3::ZERO).0
+    }
+
+    // `kept_apart`, with row `burner` (the leader) burning at `accel`: it is kept off where its burn will have it moving
+    // once the ship has settled, not where it moves now. A leader turned about brakes back into its wing harder than a
+    // wingman still turning can, and a wish matched to its velocity now comes through it.
+    pub(super) fn kept_apart_burning(
+        tick: &Tick,
+        ship: &Ship,
+        v_des: Vector3,
+        burner: i32,
+        accel: Vector3,
+    ) -> (Vector3, bool) {
         let p = &tick.p;
         // The worst stop: across the nose on the side thrusters, after a moment to settle; near a big hull, after
         // avoidance's urgent turn as well, since a ship pulling out of the hull's way may be turned away.
@@ -632,7 +651,10 @@ impl FormationState {
         } else {
             Self::SETTLE_S
         };
-        let mut out = v_des;
+        // The walls in reach, at most `WALLS` of the nearest; the nearest has the last word, so a friend closing from
+        // behind cannot push the wish into one braking ahead.
+        let mut walls = [(Vector3::ZERO, 0.0_f64, Vector3::ZERO); Self::WALLS];
+        let mut wall_count = 0;
         for &r in tick.contacts {
             let j = r as usize;
             if j == tick.own_row
@@ -642,7 +664,10 @@ impl FormationState {
             {
                 continue;
             }
-            let c_velocity = tick.rows.velocities[j];
+            let mut c_velocity = tick.rows.velocities[j];
+            if j as i32 == burner {
+                c_velocity = add(c_velocity, scale(accel, settle_s as f32));
+            }
             let Some((away, d)) = pilot::closing_wall(
                 p.position,
                 p.velocity,
@@ -654,16 +679,31 @@ impl FormationState {
             ) else {
                 continue;
             };
+            if wall_count < Self::WALLS {
+                walls[wall_count] = (away, d, c_velocity);
+                wall_count += 1;
+            } else if let Some(far) = (0..Self::WALLS).max_by(|&a, &b| walls[a].1.total_cmp(&walls[b].1)) {
+                if d < walls[far].1 {
+                    walls[far] = (away, d, c_velocity);
+                }
+            }
+        }
+        walls[..wall_count].sort_by(|a, b| b.1.total_cmp(&a.1));
+        let mut out = v_des;
+        let mut walled = false;
+        for &(away, d, c_velocity) in &walls[..wall_count] {
             let into = -f64::from(dot(sub(out, c_velocity), away));
             if into > 0.0 {
                 out = add(out, scale(away, into as f32));
+                walled = true;
             }
             if d < Self::SEPARATION_M {
                 let push = (Self::SEPARATION_M - d) / Self::SEPARATION_M * Self::SEPARATION_MPS;
                 out = add(out, scale(away, push as f32));
+                walled = true;
             }
         }
-        out
+        (out, walled)
     }
 
     // `v_des` held off every big hull in sight: a wish that would carry the ship at a hull's face faster than it

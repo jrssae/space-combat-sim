@@ -186,3 +186,68 @@ fn keeping_off_friends_walls_off_the_closing_and_with_none_the_answer_is_avoids(
     assert!(kept.v_des.z >= -1e-3, "no closing: {:?}", kept.v_des);
     assert!((kept.v_des.x - plain.v_des.x).abs() < 1e-3, "across it is left alone: {:?} {:?}", kept.v_des, plain.v_des);
 }
+
+#[test]
+fn a_wingman_keeps_off_where_its_braking_leader_will_be() {
+    // The leader 70 m ahead brakes at 30 m/s^2 from the wingman's 100 m/s, its slot straight through the leader. Seen at
+    // its velocity now it is hardly closing, no wall yet; seen a settle on, its burn walls it off: the wish
+    // closes no faster than the leader will be moving.
+    let leader_at = Vector3::new(0.0, 300.0, 9000.0);
+    let mut bench = wing_bench(leader_at, 70.0, None);
+    let mut brain = wingman(Vector3::new(0.0, 0.0, -60.0));
+    for k in 0..2 {
+        bench.rows.velocities[1] = Vector3::new(0.0, 0.0, -100.0 + 30.0 / 60.0 * k as f32);
+        bench.think(&mut brain, k as f64 / 60.0, 0, NEVER, 12);
+    }
+    let then = -100.0 + 30.0 / 60.0 + 30.0 * 1.0;
+    assert!(brain.desired_velocity.z >= then - 1e-3, "{:?} against {then}", brain.desired_velocity);
+}
+
+#[test]
+fn a_wingman_between_a_friend_ahead_and_one_closing_from_behind_keeps_off_the_nearer() {
+    // A wingmate 40 m ahead flies with the wingman at 100 m/s; another 60 m astern closes on it at 40 m/s. Fleeing the
+    // one astern would close on the one ahead: the nearer has the last word, in the brain's wish and in avoidance's.
+    let at = Vector3::new(0.0, 300.0, 9000.0);
+    let mut bench = wing_bench(at + Vector3::new(0.0, 0.0, -40.0), 40.0, Some(at + Vector3::new(0.0, 0.0, 60.0)));
+    bench.rows.velocities[3] = Vector3::new(0.0, 0.0, -140.0);
+    let mut brain = wingman(Vector3::new(0.0, 0.0, 40.0));
+    bench.think(&mut brain, 0.0, 0, NEVER, 12);
+    assert!(brain.desired_velocity.z >= -100.0 - 1e-3, "no closing on the one ahead: {:?}", brain.desired_velocity);
+    let ship = pilot::Ship {
+        position: bench.rows.positions[2],
+        velocity: Vector3::new(0.0, 0.0, -100.0),
+        radius: 8.0,
+        a_retro: 30.0,
+        rate_max_x: 1.5,
+        rate_max_y: 1.5,
+        a_rcs_x: 20.0,
+        a_rcs_y: 20.0,
+        tie_hash: 5,
+    };
+    for friends in [[1, 3], [3, 1]] {
+        let kept = pilot::avoid_keeping_off(&bench.rows, &ship, &friends, &[], 0, &friends, Vector3::new(0.0, 0.0, -100.0));
+        assert!(kept.v_des.z >= -100.0 - 1e-3, "friends {friends:?}: {:?}", kept.v_des);
+    }
+}
+
+#[test]
+fn a_joining_wingman_braking_off_a_friend_keeps_its_nose_on_the_wish() {
+    // A wingmate 70 m ahead at 60 m/s, the wingman closing on it at 100 m/s, nose already on its wish, and its slot 300 m
+    // to the side: the wish brakes and slides. Kept off the friend it holds its nose on the wish and brakes on the
+    // retros instead of turning toward the change it asks for.
+    let at = Vector3::new(0.0, 300.0, 9000.0);
+    let mut bench = wing_bench(at + Vector3::new(0.0, 0.0, -1000.0), 1000.0, Some(at + Vector3::new(0.0, 0.0, -70.0)));
+    bench.rows.velocities[3] = Vector3::new(0.0, 0.0, -60.0);
+    let basis = Basis::from_axis_angle(Vector3::new(0.0, 1.0, 0.0), -std::f32::consts::FRAC_PI_4);
+    bench.rows.bases[2] = basis;
+    let mut brain = wingman(Vector3::new(300.0, 0.0, 1000.0));
+    let out = bench.think(&mut brain, 0.0, 0, NEVER, 12);
+    let wish = brain.desired_velocity;
+    let change = wish - Vector3::new(0.0, 0.0, -100.0);
+    assert!(change.z > 1.0 && change.x > change.z, "brakes and slides: {wish:?}");
+    let rate = brain.ship.capability.rate_max;
+    let nose = brain_maths::face(&basis, wish, rate, brain_maths::K_FACE);
+    let turn = brain_maths::face(&basis, change, rate, brain_maths::K_FACE);
+    assert!((turn - nose).length() > 0.1, "the two differ: {turn:?} {nose:?}");
+    assert!((out.flight.rot - nose).length() < 1e-4, "{:?} against {nose:?}", out.flight.rot);
+}
