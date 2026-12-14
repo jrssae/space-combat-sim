@@ -26,6 +26,10 @@ and pause menu (§18.6, §18.27, §18.28, §18.34), the debrief (§18.7), the se
   `RenderingServer.force_draw` under the scenario's light rig until the frames compile nothing, so play's first frames compile no
   pipelines. A node that builds what it draws lazily gets a `prepare_warmup()` method. The setting `shader_warmup` turns it off
   for measuring, and the `pipelines` command measures it.
+- Every way out goes through `AppQuit.request()` (M10-T119): the menus' Quit, the console's `quit`, the close button and Cmd+Q
+  (`auto_accept_quit` is off). Godot 4.8 hangs at shutdown while shaders wait to be compiled (GH-126038), so it stops all drawing,
+  waits until no shader waits (4 s at most), then quits; `ScsProcessExit` ends the process if the engine's shutdown takes over 8 s.
+  A second request ends it at once. Headless keeps Godot's quit.
 - The `scenario` command reloads Main without telling `Game`, so `game.request` keeps naming the scenario that was started
   (from the menu, `play` or boot).
 - `play` does not change `Settings.scenario`: the `scenario` command with no argument still names the scenario the setting holds, not the one `play` started.
@@ -242,7 +246,7 @@ PadDiagram.set_min_width  the compact pause list's pad box is docked to the lowe
                       at its drawn size, shrinking in a small window so it never meets the options box; the objectives box sits
                       top aligned right of the left column and narrows down to 160 px
 ConfirmScreen         "Quit to desktop?" with No (first, focused) and Yes; B and No step back, Yes emits `confirmed`
-PauseMenu             Resume | Restart | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: get_tree().quit())
+PauseMenu             Resume | Restart | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: AppQuit.request())
 ```
 
 A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes

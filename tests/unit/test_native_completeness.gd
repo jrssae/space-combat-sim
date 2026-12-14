@@ -27,6 +27,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/mine_rows.rs": "the ScsMineRows class",
 	"res://native/src/native_probe.rs": "the ScsNativeProbe class",
 	"res://native/src/pilot_kernels.rs": "the ScsPilotKernels class",
+	"res://native/src/process_exit.rs": "the ScsProcessExit class",
 	"res://native/src/radar_plot.rs": "the ScsRadarPlot class",
 	"res://native/src/ram_contacts.rs": "the ScsRamTracker class: reads Jolt's contacts",
 	"res://native/src/ram_phase.rs": "the ScsRamPhase class",

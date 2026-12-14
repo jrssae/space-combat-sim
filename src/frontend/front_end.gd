@@ -160,7 +160,7 @@ func _on_main_chosen(id: StringName) -> void:
 			if quit_game.is_valid():
 				quit_game.call()
 			else:
-				get_tree().quit()
+				AppQuit.request()
 
 
 ## Pushes the Free flight page; its Start asks for a free flight in the chosen ship.

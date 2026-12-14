@@ -35,6 +35,9 @@ struct ScsNative;
 #[gdextension]
 unsafe impl ExtensionLibrary for ScsNative {}
 
+// Ending the process when the engine's shutdown hangs.
+mod process_exit;
+
 // M4-T34: the cheaper bolt read at the core's sync points.
 mod bolt_sync;
 

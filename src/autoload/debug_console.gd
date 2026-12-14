@@ -53,7 +53,7 @@ var run_startup: bool = true
 var mirror_stdout: bool = true
 ## Wall-clock seconds between silencing every sound and quitting (several audio mixes).
 const QUIT_SETTLE_S: float = 0.5
-## Callable(code: int); defaults to `get_tree().quit(code)`.
+## Callable(code: int); defaults to `AppQuit.request(code)`.
 var quit_handler: Callable = Callable()
 
 var _logger: ConsoleLogger = ConsoleLogger.new()
@@ -355,7 +355,7 @@ func _quit(code: int) -> void:
 		get_tree().paused = true  # nothing starts a new sound meanwhile
 		_silence(get_tree().root)
 		await get_tree().create_timer(QUIT_SETTLE_S, true, false, true).timeout
-		get_tree().quit(code)
+		AppQuit.request(code)
 
 
 static func _silence(node: Node) -> void:
