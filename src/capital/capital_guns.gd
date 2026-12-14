@@ -31,9 +31,10 @@ const SHOT_KINDS: Array[String] = ["bolt", "heavy", "missile", "torpedo"]
 const PULSE_GLOW: Color = Color(0.53, 1.0, 2.0)
 const MEET_FLASH_SCALE: float = 0.6
 
-## A battery fired a pulse from `at` (World), or a pulse met a shot at `at` (`color` the shot's): for the sound.
-signal pulse_fired(at: Vector3)
-signal pulse_met(at: Vector3, color: Color)
+## A battery fired a pulse from `at` (World), or a pulse met a shot at `at` (`color` the shot's): for the sound, with the
+## battery's weapon id and its ship (`""` and 0 when the battery is gone).
+signal pulse_fired(at: Vector3, weapon: String, ship_id: int)
+signal pulse_met(at: Vector3, color: Color, weapon: String, ship_id: int)
 ## A gun fired a bolt from `at` (World): its weapon id and its ship, for the shot's sound (M10-T87). Not a missile's launch.
 signal shot_fired(at: Vector3, weapon: String, ship_id: int)
 
@@ -354,12 +355,12 @@ func _show_pulses(mounts: PackedInt32Array, starts: PackedVector3Array, _barrels
 			_pool = MuzzleFlashPool.attach(get_parent())
 		if _pool != null:
 			_pool.trigger(ship, Transform3D(Basis.IDENTITY, ship.to_local(starts[k])), PULSE_GLOW)
-		pulse_fired.emit(starts[k])
+		pulse_fired.emit(starts[k], str(_mounts[mounts[k]]["weapon"]), ship.get_instance_id())
 
 
 # Each pulse that met a shot: a small flash and a scatter of sparks in the shot's colour, the sound, and a shot down that a
 # node draws spent (the core's own rows are spent already).
-func _show_meetings(sim: SimCore, _mounts: PackedInt32Array, ids: PackedInt64Array, points: PackedVector3Array,
+func _show_meetings(sim: SimCore, mounts: PackedInt32Array, ids: PackedInt64Array, points: PackedVector3Array,
 		colors: PackedColorArray, down: PackedByteArray, kinds: PackedByteArray) -> void:
 	var world: Node3D = get_parent() as Node3D
 	for k: int in ids.size():
@@ -381,7 +382,10 @@ func _show_meetings(sim: SimCore, _mounts: PackedInt32Array, ids: PackedInt64Arr
 			_fx = world.get_node_or_null(^"Fx") as FxPool
 		if _fx != null:
 			_fx.tint(_fx.burst(FxSpecs.INTERCEPT, points[k], Vector3.UP, Vector3.ZERO), colors[k])
-		pulse_met.emit(points[k], colors[k])
+		var mount: int = mounts[k] if k < mounts.size() else -1
+		var known: bool = mount >= 0 and mount < _mounts.size() and is_instance_valid(_owners[mount])
+		pulse_met.emit(points[k], colors[k], str(_mounts[mount]["weapon"]) if known else "",
+				_owners[mount].get_instance_id() if known else 0)
 
 
 func _native() -> Object:

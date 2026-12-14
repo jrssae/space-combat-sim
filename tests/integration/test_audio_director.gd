@@ -21,6 +21,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	ShipCatalog.reset()
 	Settings.set_value(&"sfx_volume", _volume_backup)
 	DebugConsole.flags.invulnerable = false
 	get_tree().paused = false
@@ -262,6 +263,44 @@ func test_a_capital_gun_plays_its_size_of_the_shot_and_a_ship_is_one_voice() -> 
 	var before: int = main.audio.shots_played
 	guns.shot_fired.emit(Vector3(0.0, 0.0, -80.0), "ea_particle_cannon", 4242)
 	assert_eq(main.audio.shots_played, before, "a particle cannon keeps its beam sound")
+
+
+func test_a_capital_battery_plays_its_hulls_pulse() -> void:
+	var guns: CapitalGuns = CapitalGuns.of(main.world)
+	var pulses: int = main.audio.times_played(&"interceptor_fire")
+	guns.pulse_fired.emit(Vector3(0.0, 0.0, -80.0), "ea_interceptor", 0)
+	guns.pulse_met.emit(Vector3(0.0, 0.0, -90.0), Color.RED, "", 0)
+	assert_eq(main.audio.times_played(&"interceptor_fire"), pulses + 2, "at the muzzle and at the meeting")
+
+
+## A copy of the catalogue whose raider names another shot (M10-T123): the director plays the hull's choice, not a rule.
+const RENAMED_CATALOGUE: String = "user://test_audio_director_catalogue.json"
+
+
+func test_a_ship_plays_the_shot_its_hull_names() -> void:
+	var text: String = FileAccess.get_file_as_string(ShipCatalog.FILE)
+	var parsed: Dictionary = JSON.parse_string(text)
+	for entry: Dictionary in parsed["ships"]:
+		if entry["id"] == String(ShipPool.DEFAULT_TYPE):
+			entry["sounds"]["guns"]["raider_plasma"] = "gun_heavy"
+	var file := FileAccess.open(RENAMED_CATALOGUE, FileAccess.WRITE)
+	file.store_string(JSON.stringify(parsed))
+	file.close()
+	assert_eq(ShipCatalog.use_file(RENAMED_CATALOGUE), "")
+	var raider: Combatant = ShipAssembly.build(ShipCatalog.spec_for(ShipPool.DEFAULT_TYPE), main.world, main.projectiles, {
+		ShipAssembly.OPT_FACTION: Factions.RAIDERS, ShipAssembly.OPT_LEAN: true})
+	main.world.spawn(raider.ship, main.world.to_universe(main.ship.global_position + Vector3(0.0, 0.0, -400.0)))
+	main.audio.watch_ship(raider)
+	await _ticks(1)
+	var heavy: int = main.audio.times_played(&"gun_heavy")
+	var raider_shots: int = main.audio.times_played(&"raider_fire")
+	var cmd := CombatCommand.new()
+	cmd.fire = true
+	raider.cannon.set_combat_command(cmd)
+	raider.cannon.step(SimClock.now() + 3.0)
+	assert_eq(main.audio.times_played(&"gun_heavy"), heavy + 1, "the hull's own shot")
+	assert_eq(main.audio.times_played(&"raider_fire"), raider_shots, "not its faction's")
+	DirAccess.remove_absolute(RENAMED_CATALOGUE)
 
 
 func test_the_raiders_play_the_starfury_shot_three_semitones_up() -> void:
