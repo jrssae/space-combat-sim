@@ -188,7 +188,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119): the free-flight list grows to every civilian and fighter hull, each one checked and fixed until it starts, flies, fires if armed, respawns and swaps in, with the camera clear of large hulls; a GUT test loops over the list | T98 | Opus | done |
 | [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | done |
 | [T102](m10/T102.md) | F | Existing fighters reviewed to the fighter recipe | T91, T97 | Opus | in progress |
-| [T103](m10/T103.md) | F | Cockpit views for every vessel | T100, T97 | Opus | not started |
+| [T103](m10/T103.md) | F | Cockpit views for every vessel | T100, T97 | Opus | in progress |
 | [T104](m10/T104.md) | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | done |
 | [T105](m10/T105.md) | E | Capital drums turned by the native core | T68, T16, T85 | Opus | not started |
 | [T106](m10/T106.md) | G | Livery colours converted once (Q125 follow-up): every livery colour (wing primary and secondary, number, faction marker) reaches the hull shader as `srgb_to_linear(authored)`, converted once, not twice; the crew shuttle's home table loses its compensation and looks the same | T97 | Opus | done |
