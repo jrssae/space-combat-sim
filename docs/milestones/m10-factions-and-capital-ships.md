@@ -333,7 +333,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | [T77](m10/T77.md) | E | Orders for an allied capital | T16, T17 | Opus | in progress |
 | [T78](m10/T78.md) | E | The target box's wireframe for every ship (Q74, Q120) | T65, T18 | Opus | in progress |
 | [T79](m10/T79.md) | A | The Starfury cockpit's flicker (Q74): overlapping faces in the model flicker in the interior view; found with `core/coplanar.py` (T67) and set apart as T67 did the capitals', the cockpit and interior parts first; the outside keeps the 90 % rule; before and after shots from the cockpit camera | - | Opus | done |
-| [T80](m10/T80.md) | G | ITF review (Q75) | - | Sonnet | in progress |
+| [T80](m10/T80.md) | G | ITF review (Q75) | - | Sonnet | done |
 | [T81](m10/T81.md) | A | Red lamps on the bay posts (Q75) | T67, T68 | Opus | not started |
 | [T82](m10/T82.md) | A | Babylon 5 at 11 miles long (Q75) | - | Opus | not started |
 | T83 | G | Godot 4.8 evaluation (Q75): against the **4.8 beta**, available now (the maintainer, 2026-11-27; the latest beta when the task runs, its build named in the report: run on **4.8-rc1**, newer than the last beta, report in `docs/research/godot-4-8-evaluation.md`; checked again at the stable release), list what it brings and what it would cost to move (texture streaming, contact shadows, `Trail3D`, multi-bounce ambient occlusion, and the rest), measured on a scratch copy on the maintainer's GPU (fps, draw calls, VRAM, the visual change); a report with a recommendation; no switch without the maintainer's OK (`scripts/setup_godot.sh` pins the version) | - | Opus | not needed (Godot 4.8 adopted by M9.6) |
@@ -420,6 +420,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | [T125](m10/T125.md) | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section | T89, T78 | Opus | in progress |
 | [T126](m10/T126.md) | A | Babylon 5 from a Creative Commons reference model (experiment) | T125 | Opus | not started |
 | [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | in progress |
+| [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
