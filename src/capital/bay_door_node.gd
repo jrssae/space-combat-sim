@@ -13,6 +13,7 @@ var bay: String = ""
 var amount: float = 0.0
 var _door: Dictionary = {}
 var _target: float = 0.0
+var _was: float = 0.0  # where the last tick started: a frame draws between it and `amount`
 var _backing: MeshInstance3D = null
 ## The hall's red lamp, lit as the door opens (null when the bay has no light).
 var emitter: LightEmitter = null
@@ -77,6 +78,7 @@ func set_open(open: bool) -> void:
 	if power <= 0.0:
 		return
 	_target = 1.0 if open else 0.0
+	_was = amount
 	_settle()
 
 
@@ -84,6 +86,7 @@ func set_open(open: bool) -> void:
 func snap(open: bool) -> void:
 	_target = 1.0 if open else 0.0
 	amount = _target
+	_was = amount
 	_draw()
 	set_process(false)
 	set_physics_process(false)
@@ -100,6 +103,7 @@ func set_power(level: float) -> void:
 func hold(at: float) -> void:
 	amount = clampf(at, 0.0, 1.0)
 	_target = amount
+	_was = amount
 	_draw()
 	set_process(false)
 	set_physics_process(false)
@@ -111,14 +115,18 @@ func is_rolling() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	_was = amount
 	amount = BayDoors.advance(amount, _target, delta)
 	_settle()
 
 
-# Draws where the last tick left the door; stops once it has drawn a door that no longer rolls.
+# Draws the door between the last two ticks, as the ships beside it are drawn; stops once it has drawn a door that no
+# longer rolls.
 func _process(_delta: float) -> void:
-	_draw()
-	if not is_physics_processing():
+	if is_physics_processing():
+		_draw(lerpf(_was, amount, Engine.get_physics_interpolation_fraction()))
+	else:
+		_draw()
 		set_process(false)
 
 
@@ -145,16 +153,19 @@ func _add_backing(size: Array) -> void:
 	add_child(_backing)
 
 
-# Lays out the slats still out of the housing, and the dark plate behind them.
-func _draw() -> void:
-	var shown: Array[Vector2] = BayDoors.slats(_door, amount)
+# Lays out the slats still out of the housing, and the dark plate behind them, for a door `at` that far open (where it is,
+# unless a frame draws it between ticks).
+func _draw(at: float = -1.0) -> void:
+	if at < 0.0:
+		at = amount
+	var shown: Array[Vector2] = BayDoors.slats(_door, at)
 	for i: int in shown.size():
 		MultiMeshUpload.set_instance_transform(multimesh, i, Transform3D(Basis.from_scale(Vector3(1.0, shown[i].y, 1.0)), Vector3(0.0, shown[i].x, 0.0)))
 	multimesh.visible_instance_count = shown.size()
 	if emitter != null:
-		emitter.energy = BayDoors.light_energy(amount) * power
+		emitter.energy = BayDoors.light_energy(at) * power
 	visible = not shown.is_empty()
-	var back: Vector2 = BayDoors.backing(_door, amount)
+	var back: Vector2 = BayDoors.backing(_door, at)
 	var depth: float = float((_door.get("size_m", [1.0, 1.0, 0.2]) as Array)[2])
 	_backing.transform = Transform3D(Basis.from_scale(Vector3(1.0, maxf(back.y, 1e-3), 1.0)), Vector3(0.0, back.x, -0.5 * depth - 0.03))
 

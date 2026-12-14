@@ -3,7 +3,9 @@ extends Node3D
 ## Folds a shuttle's wings on screen (M10-T17, Q73, Q93; the rules are `WingFold`): while the wings are not spread the hull is
 ## drawn as its break-up chunks, the wings turned about their joints, and the one-piece hull is hidden. A child of the `Ship`,
 ## made on first use (`attach`) and kept with the pooled ship. The wings' hit volumes turn with them (M10-T53: a folded
-## Kestrel rests beside another craft in the Asimov's bay); the hit sweep's own copy of the volumes does not.
+## Kestrel rests beside another craft in the Asimov's bay); the hit sweep's own copy of the volumes does not. The fold and the
+## hit volumes move on the physics tick, as the bay that waits for folded wings does, so they keep to the sim's clock at any
+## sim speed and frame rate; a frame only draws the chunks.
 
 const NODE_NAME: StringName = &"WingFold"
 
@@ -15,6 +17,7 @@ var _target: float = 0.0
 var _ship: Ship = null
 var _chunks: Array[Dictionary] = []  # {entry, node}
 var _collision_share: float = 0.0  # the fold the hit volumes stand at
+var _was: float = 0.0  # the fold at the start of the last tick: a frame draws between it and `amount`
 
 
 ## The fold node of `ship`, made the first time; null when its craft does not fold or its wings are not their own chunks.
@@ -50,6 +53,7 @@ static func attach(ship: Ship) -> WingFoldNode:
 	ship.add_child(node)
 	node._draw()
 	node.set_process(false)
+	node.set_physics_process(false)
 	return node
 
 
@@ -61,15 +65,24 @@ static func of(ship: Node) -> WingFoldNode:
 ## Starts folding (true) or spreading the wings.
 func set_folded(folded: bool) -> void:
 	_target = 1.0 if folded else 0.0
-	set_process(not is_equal_approx(amount, _target) or amount > 0.0)
+	_was = amount
+	set_physics_process(amount != _target)
+	set_process(amount != _target or amount > 0.0)
 
 
 ## Folds or spreads them at once (a craft brought out of a bay already folded).
 func snap(folded: bool) -> void:
 	_target = 1.0 if folded else 0.0
 	amount = _target
+	_was = amount
 	_draw()
+	set_physics_process(false)
 	set_process(amount > 0.0)
+
+
+## Whether the wings are still on their way up or down.
+func is_moving() -> bool:
+	return is_physics_processing()
 
 
 func is_folded() -> bool:
@@ -80,25 +93,48 @@ func is_spread() -> bool:
 	return amount <= 0.0
 
 
-func _process(delta: float) -> void:
+# The fold and the wings' hit volumes, one tick on; a frame draws them.
+func _physics_process(delta: float) -> void:
+	_was = amount
 	amount = WingFold.advance(amount, _target, delta, fold_s)
-	_draw()
-	if is_equal_approx(amount, _target) and amount <= 0.0:
+	_turn_collision()
+	if amount == _target:
+		set_physics_process(false)
+		_draw_parts(amount)  # there: drawn so at once, the one-piece hull back the tick the wings are spread
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	var moving: bool = is_physics_processing()
+	_draw_parts(lerpf(_was, amount, Engine.get_physics_interpolation_fraction()) if moving else amount)
+	if not moving and amount <= 0.0:
 		set_process(false)  # folded, it keeps drawing: a far dot's switch shows the one-piece hull again
 
 
-# Spread: the one-piece hull. Otherwise the chunks, the wings part way up.
 func _draw() -> void:
-	var spread: bool = amount <= 0.0
+	_draw_parts(amount)
+	_turn_collision()
+
+
+# Spread: the one-piece hull. Otherwise the chunks, the wings part way up (`at`, the fold as drawn).
+func _draw_parts(at: float) -> void:
+	var spread: bool = at <= 0.0
 	var far: bool = _ship != null and _ship.is_far_dot()
 	if _ship != null and _ship.hull != null:
 		_ship.hull.visible = spread and not far
-	var share: float = WingFold.eased(amount)
+	var share: float = WingFold.eased(at)
 	for c: Dictionary in _chunks:
 		var part: MeshInstance3D = c["node"]
 		part.visible = not spread and not far
 		part.transform = WingFold.chunk_transform(c["entry"], share, fold_deg)
-		var chunk_name: String = str((c["entry"] as Dictionary).get("name", ""))
-		if _ship != null and not is_equal_approx(share, _collision_share) and WingFold.WINGS.has(chunk_name):
-			_ship.turn_collision(chunk_name, WingFold.wing_turn(c["entry"], share, fold_deg))
+
+
+# The wings' hit volumes turned to the fold, when it moved.
+func _turn_collision() -> void:
+	var share: float = WingFold.eased(amount)
+	if _ship != null and not is_equal_approx(share, _collision_share):
+		for c: Dictionary in _chunks:
+			var chunk_name: String = str((c["entry"] as Dictionary).get("name", ""))
+			if WingFold.WINGS.has(chunk_name):
+				_ship.turn_collision(chunk_name, WingFold.wing_turn(c["entry"], share, fold_deg))
 	_collision_share = share
