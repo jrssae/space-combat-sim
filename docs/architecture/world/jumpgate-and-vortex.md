@@ -127,9 +127,12 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   wingmen are spared by the departure vortex, sent in by the gate once the player is in the funnel, taken away in the black (a
   straggler within 4 km too) and burst out of the arrival beside the player. Under any other order the wing breaks off
   (`Wing.leader_away`, as while docking), keeps clear like every AI pilot and rejoins when the jump ends. Other flights only keep clear.
-  Maintainer, 2026-11-20: the departure vortex is held open for them. Followers within `follow_range_m` (3 km, data/jump/
-  player_jump.json) of the mouth as the run-in starts are handed to the gate, paced to cross the mouth `follow_trail_s` (3 s)
-  after the player and `follow_spacing_s` (1.5 s) apart; the others are let go (`JumpVortex.unspare`). At the ring flash's peak
+  Maintainer, 2026-11-20: the departure vortex is held open for them. Followers whose run to the mouth, at their own run-in speed, ends within
+  `follow_window_s` (20 s, data/jump/player_jump.json) of the player's as the run-in starts ask the gate's traffic control with
+  the player as one group (M10-T115, Q11), paced to cross the mouth `follow_trail_s` (3 s) after the player and
+  `follow_spacing_s` (1.5 s) apart (with an arrival through first, the pace counts the time it takes, and the followers keep
+  their line-up held short instead of the holding row; only the departure vortex is held for them); the others stay (`JumpVortex.unspare`, and the wing breaks off while the player is away,
+  `Wing.leader_away`, so nobody flies formation on the hidden player behind the gate). At the ring flash's peak
   `GateJump` cuts to `HOLD` (no black; never past `follow_hold_max_s`, 20 s): `hold` takes from data/jump/gate_shots.json watch
   the follower nearest the mouth (actor `wingman`), chosen by the moment (`exterior` outside the gate first, `follow_in` 40 m
   behind the last as it enters, the close takes only on a ship still closing), until the last is through; the vortex folds behind it and its closing sweep comes

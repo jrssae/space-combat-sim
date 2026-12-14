@@ -106,7 +106,8 @@ func _step_departures(control: TrafficControl) -> void:
 			continue
 		if gate.vortex.is_active() and gate.vortex.direction == JumpVortex.Direction.DEPARTURE:
 			gate.vortex.spare(ship)  # on its way through: neither killed nor kept out by it (M8-T17)
-		if first:
+		# One paced to trail its group's leader keeps its line-up, held short: the leader waits out the arrival too.
+		if first and float(entry.get("at_mouth_s", -1.0)) < 0.0:
 			_hold_back(entry, ship, held)
 			continue
 		var local: Vector3 = gate.to_local(ship.global_position)

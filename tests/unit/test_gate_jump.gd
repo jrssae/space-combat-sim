@@ -117,7 +117,7 @@ func test_the_jump_holds_for_following_wingmen_without_black_then_goes_on() -> v
 	_run(capped, DT, Vector3(0.0, 0.0, 5.0), true)
 	var events: PackedStringArray = _run(capped, GateJump.HOLD_MAX_S + 3.0 * DT, Vector3.ZERO)
 	assert_eq(events, PackedStringArray([GateJump.EV_HOLD_END]), "never held past its cap")
-	assert_almost_eq(GateJump.FOLLOW_RANGE_M, 3000.0, 1e-3, "data/jump/player_jump.json")
+	assert_almost_eq(GateJump.FOLLOW_WINDOW_S, 20.0, 1e-3, "data/jump/player_jump.json")
 
 
 # Q136: A on the way in with no shot on screen takes the ship through at once: straight to the black, then the arrival as after

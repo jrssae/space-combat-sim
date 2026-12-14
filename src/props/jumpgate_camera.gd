@@ -198,8 +198,11 @@ func predicted_arrival_s() -> float:
 	var mouth: Vector3 = jump_gate.global_transform * Vector3(0.0, 0.0, jump_gate.fit.mouth_z_m)
 	var to_plane: float = (mouth - services.ship.global_position).dot(axis)
 	var open_in: float = jump_gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE)
-	if not jump_gate.vortex.is_active():
-		open_in = GateActivation.DURATION_S + VortexTiming.FLASH_S + VortexTiming.GROW_S
+	if not is_finite(open_in):
+		# Shut, or another opening running (an arrival that has the gate): a fresh one follows once that is over.
+		var v: JumpVortex = jump_gate.vortex
+		var busy_s: float = maxf(v.timing.done_at_s() - v.age_s, 0.0) if v.is_active() else 0.0
+		open_in = busy_s + GateActivation.DURATION_S + VortexTiming.FLASH_S + VortexTiming.GROW_S
 	var speed: float = (services.ship.linear_velocity - services.world.anchored_velocity()).dot(axis)
 	return GateAutopilot.predicted_arrival_s(to_plane, open_in, speed, _ship_capability())
 

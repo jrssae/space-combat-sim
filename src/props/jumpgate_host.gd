@@ -338,9 +338,9 @@ func _handle(events: PackedStringArray) -> void:
 					services.ship.add_collision_exception_with(jump_gate.collision_body)  # committed: never against the gate's arms
 				wing_jump.begin(services, jump_gate)
 			GateJump.EV_RUN_IN:
-				jump_gate.send_departure(services.ship, _on_player_through, GateJump.SWALLOW_S)
 				camera.run_in_eta_s = camera.predicted_arrival_s()
-				wing_jump.on_run_in(run_in_eta_s)  # followers paced to trail the player through the mouth
+				# The player and its followers ask the gate as one group, the followers paced to trail it through the mouth.
+				wing_jump.on_run_in(run_in_eta_s, services.ship, _on_player_through)
 				camera.shot_eta_s = -1.0
 				camera.run_shots_due = true  # the pilot's free look until the ship is on its final run (Q135)
 			GateJump.EV_THROUGH:

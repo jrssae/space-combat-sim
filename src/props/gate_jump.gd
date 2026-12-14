@@ -57,8 +57,9 @@ static var SWALLOW_S: float = _timing("swallow_s", 1.2)
 static var BURST_OUT_S: float = _timing("burst_out_s", 1.0)
 ## Coming back out the main engines glow at least this much (0..1), so the ship reads against the vortex.
 static var ENGINE_GLOW_FLOOR: float = _timing("engine_glow_floor", 0.35)
-## Following wingmen count within this of the mouth's centre as the player crosses it; the hold never runs longer than this.
-static var FOLLOW_RANGE_M: float = _timing("follow_range_m", 3000.0)
+## Following wingmen count when their run to the mouth ends within this of the player's (Q11, M10-T115); the hold never runs
+## longer than `HOLD_MAX_S`.
+static var FOLLOW_WINDOW_S: float = _timing("follow_window_s", 20.0)
 static var HOLD_MAX_S: float = _timing("follow_hold_max_s", 20.0)
 ## They cross the mouth this long after the player, the next ones this far apart.
 static var FOLLOW_TRAIL_S: float = _timing("follow_trail_s", 3.0)
