@@ -202,6 +202,11 @@ func placement_of(id: StringName) -> ScaledPlacement:
 	return _placements.get(id) as ScaledPlacement
 
 
+## The system's star, or empty without one.
+func star_id() -> StringName:
+	return _star
+
+
 ## The stand-in sphere of body `id`, or null.
 func sphere_of(id: StringName) -> MeshInstance3D:
 	return _spheres.get(id) as MeshInstance3D

@@ -172,6 +172,10 @@ func _on_frame() -> void:
 	if main.space_environment != null:
 		var star: DirectionalLight3D = main.space_environment.key_star
 		star.global_basis = Basis.looking_at((_station.global_basis * SUN_TRAVELS).normalized(), _station.global_basis.y)
+		var space: ScaledSpace = main.space_environment.scaled_space
+		var disc: MeshInstance3D = space.sphere_of(space.star_id())
+		if disc != null:
+			disc.layers = 0  # the light is held elsewhere, so the star's disc would only hang beside the hull
 	_frame += 1
 	var now: int = Time.get_ticks_usec()
 	if _frame > int(options["settle"]):
