@@ -34,6 +34,7 @@ const PRIORITIES: Array[String] = [
 	"World/Station/FarProp|FarProp|0|1000", "World/Station|Station|-50|0", "World/Targets/Jumpgate/FarProp|FarProp|0|1000",
 	"World/TierDirector|TierDirector|-12|0", "World/VortexKeepOuts|VortexKeepOuts|-100|0",
 	"World/Targets/Jumpgate/TrafficControl|TrafficControl|-110|0", "World/TrafficCenter|TrafficCenter|-105|0",
+	"StationTraffic/TrafficControl|TrafficControl|-110|0",
 ]
 ## Main's children in tree order (equal priorities tick in it), as the set-up phases add them.
 const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,DebugOverlay,PipelineWatch,StarSystemHost," \
