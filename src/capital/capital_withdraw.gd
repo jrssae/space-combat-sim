@@ -1,8 +1,8 @@
 class_name CapitalWithdraw
 extends RefCounted
 ## Where a capital ship withdraws to (M10-T16, D12.10): through its own jump point when it can open one, else a friendly
-## departure point within `FRIENDLY_POINT_M`, else the nearest jumpgate, else nowhere (it fights on). Per event: once when
-## its brain asks. Pure but for the point it opens and the departure it books.
+## departure point within `FRIENDLY_POINT_M`, else the nearest jumpgate (asking its traffic control, which flies it in), else
+## nowhere (it fights on). Per event: once when its brain asks. Pure but for the point it opens and the departure it books.
 
 ## How far a friendly departure point may be to be worth flying to, m.
 const FRIENDLY_POINT_M: float = 20000.0
@@ -30,7 +30,9 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 		return {"via": VIA_FRIENDLY_POINT, "at": world.to_universe(_inside(friendly))}
 	var gate: Jumpgate = _nearest_gate(ship, world)
 	if gate != null:
-		gate.send_departure(ship, on_through)
+		# The gate's traffic control flies it in on its helm (round to the axis, bow on it, through the mouth) under its grant.
+		gate.traffic.ask_departure([ship] as Array[Node3D], on_through,
+				{"cruise_mps": float(CapitalData.table("capital_brain").get("approach_mps", 40.0))}, String(ship.name))
 		return {"via": VIA_GATE, "at": world.to_universe(gate.global_position)}
 	return none
 

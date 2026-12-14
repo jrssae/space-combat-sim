@@ -10,6 +10,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	super.after_each()
+	CapitalHangar.stocked_on_spawn = true
 	ContactScan.invalidate()
 
 
@@ -258,6 +259,44 @@ func test_a_departure_the_low_attention_tier_parked_still_goes_through() -> void
 	await _fly(GUARD_S, func() -> bool: return through[0])
 	assert_true(through[0], "through the gate, its call run")
 	assert_eq(gate.missed, 0)
+
+
+func test_a_capital_withdrawing_through_the_gate_is_flown_in_under_the_controls_grant() -> void:
+	CapitalHangar.stocked_on_spawn = false  # no craft to wait for before it withdraws
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	assert_true(_run("goto jumpgate").ok)
+	await wait_physics_frames(2)
+	var rest: Vector3 = main.world.rest_velocity()
+	var cap: CapitalShip = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "Omega A", rest)
+	assert_not_null(cap, "the Omega is generated (scripts/gen_assets.sh)")
+	if cap == null:
+		return
+	var at: Vector3 = gate.global_transform * Vector3(1500.0, 0.0, -5000.0)
+	main.world.spawn(cap, main.world.to_universe(at), Basis.looking_at((gate.global_position - at).normalized(), gate.global_basis.y))
+	await wait_physics_frames(2)
+	cap.jump_drive.fire(SimClock.now())  # its drive just emptied: no point of its own
+	cap.damageable.hull.hp = 0.25 * cap.damageable.hull.max_hp
+	SimCore.for_tree(get_tree()).core.note_hull(cap.get_instance_id(), cap.damageable.hull.hp, cap.damageable.hull.max_hp)
+	var brains: CapitalBrains = CapitalBrains.of(main.world)
+	var gone: Array[bool] = [false]
+	brains.withdrew.connect(func(ship: CapitalShip, _via: StringName) -> void: gone[0] = gone[0] or ship == cap)
+	await _fly(20.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
+	assert_eq(brains.withdrawing_via(cap), CapitalWithdraw.VIA_GATE, "its drive empty: it makes for the gate")
+	var ticket: TrafficTicket = gate.traffic.ticket_of(cap)
+	assert_not_null(ticket, "it asks the gate's control")
+	if ticket == null:
+		return
+	assert_true(ticket.entries[0].has("cruise_mps"), "flown in on its helm by the control")
+	var meter: Node = (preload("res://tests/fixtures/gate_crossing_meter.gd") as GDScript).call("attach", self, gate)
+	meter.call("watch", cap)
+	await _fly(GUARD_S * 3.0, func() -> bool: return gone[0])
+	assert_true(gone[0], "through the gate and out of play")
+	assert_eq((meter.get("crossings") as Array).size(), 1, "into the open mouth once")
+	assert_lte(float(meter.call("worst_deg")), GateFacing.JUMP_FACING_DEG, "its bow on the gate's axis at the plane (Q14)")
+	assert_eq(gate.missed, 0)
+	meter.queue_free()
 
 
 ## A guard against a ship that never gets through, s (not a design bound).

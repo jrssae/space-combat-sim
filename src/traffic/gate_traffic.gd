@@ -13,8 +13,8 @@ extends TrafficRules
 ## (Q11). What a departing ship's entry may carry: `swallow_s` (> 0: from the mouth to the ring in that many seconds, the
 ## player's jump), `at_mouth_s` (SimClock time: its run-in paced to cross the mouth then, lined up from anywhere), its `lane`
 ## (x, y in the gate's frame; one asked without gets its place in the group's, `group_lane`), `on_mouth(ship)` (runs as it
-## crosses the mouth) and `on_stay(ship)` (out of its group's window it is let go, told `STAY`, rather than going through a
-## later opening).
+## crosses the mouth), `on_stay(ship)` (out of its group's window it is let go, told `STAY`, rather than going through a later
+## opening) and `cruise_mps` (a capital on its own helm, flown in by these rules through `CapitalShip.set_course`).
 
 ## The holding row: this far in front of the plane, this far off the axis on the side the ship is on, ships this far apart
 ## along it.
@@ -103,6 +103,9 @@ func step_arrivals(control: TrafficControl) -> void:
 
 func let_go(_control: TrafficControl, entry: Dictionary) -> void:
 	_release_flown(entry)
+	var helm := entry.get("body") as CapitalShip if is_instance_valid(entry.get("body")) else null
+	if helm != null and entry.has("cruise_mps") and not entry.get("through", false):
+		helm.release_helm()  # let go short of the mouth: its brain steers again (one through keeps its course down the funnel)
 	var body: Variant = entry.get("body")
 	if is_instance_valid(body) and entry.has("tier_was"):
 		(body as Node).set("tier_exempt", bool(entry["tier_was"]))
@@ -132,6 +135,7 @@ func _step_departures(control: TrafficControl) -> void:
 		# One paced to trail its group's leader keeps its line-up, held short: the leader waits out the arrival too.
 		if first and float(entry.get("at_mouth_s", -1.0)) < 0.0:
 			_hold_back(entry, ship, held)
+			_steer(entry, ship, gate.to_local(ship.global_position), true)
 			continue
 		var local: Vector3 = gate.to_local(ship.global_position)
 		var was_z: float = entry.get("z", local.z)
@@ -162,6 +166,7 @@ func _step_departures(control: TrafficControl) -> void:
 		else:
 			entry.erase("order")
 			entry["instruction"] = &""
+		_steer(entry, ship, local, false)
 		entry["ready"] = local.z < 0.0 and local.length() <= Jumpgate.DEPARTURE_OPEN_M \
 				and GateFacing.lined_up_to_open(entry, ship, local, axis, gate.fit)  # Q14
 		if entry["ready"] and GateFacing.due_to_open(gate, entry, ship, local):
@@ -225,6 +230,31 @@ func _line_up(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 			hold_short, at_mouth >= 0.0, GateFacing.reverse(body), lined, rest)
 	if entry.get("instruction", &"") != TrafficControl.CLEARED or not lined:
 		entry["instruction"] = TrafficControl.LINE_UP
+
+
+# A capital asked with `cruise_mps` (a native capital withdrawing) is flown in on its helm: out round the gate to the axis in
+# front of it, then in on `GateFacing.helm_course`, its bow on the axis through the mouth's centre (Q14). Told to hold, it stops
+# on the axis, or where it is off it.
+func _steer(entry: Dictionary, ship: Node3D, local: Vector3, held: bool) -> void:
+	var helm := ship as CapitalShip
+	if helm == null or not entry.has("cruise_mps"):
+		return
+	var cruise: float = float(entry["cruise_mps"])
+	var rest: Vector3 = _rest()
+	var on_axis: bool = local.z < 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M \
+			and Vector2(local.x, local.y).length() <= CarrierTactics.GATE_AXIS_RADII * gate.radius_m
+	if on_axis:
+		var course: Array[Vector3] = GateFacing.helm_course(helm, gate.global_position,
+				(gate.global_basis * gate.departure_forward).normalized(), 0.0 if held else cruise)
+		helm.set_course(course[0], rest + course[1])
+	elif held:
+		helm.set_course(Vector3.ZERO, rest)
+	else:
+		var way: Vector3 = (gate.global_transform * CarrierTactics.gate_run_target(local, gate.departure_point.z, gate.radius_m)
+				- helm.global_position).normalized()
+		helm.set_course(way, rest + way * cruise)
+	if held or entry.get("instruction", &"") != TrafficControl.CLEARED:
+		entry["instruction"] = TrafficControl.HOLD if held else TrafficControl.LINE_UP
 
 
 # A departing ship that was lining up is let go: its pilot flies it again.

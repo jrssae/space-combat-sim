@@ -72,9 +72,11 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   with its fire held, unless its scenario wing says `press` (B10). **Raiders never attack warships** (D12.10): a raider's attack
   passes over a capital with a brain, and over one firing at it; the bench's stand-ins until T45 are not covered.
 - **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one and its drive is charged (booked with
-  `CarrierJumps.send_departure`), else a friendly ship's open departure point within 20 km, else the nearest jumpgate
-  (`Jumpgate.send_departure`); the brain flies for the far end of the point or the gate; through, the ship leaves play
-  (`CapitalBrains.withdrew`). None: it fights on.
+  `CarrierJumps.send_through_point`), else a friendly ship's open departure point within 20 km, else the nearest jumpgate
+  (asked of the gate's traffic control); the brain flies for the far end of the point. Through the gate the control flies it
+  on its helm (M10-T116, `CapitalShip.set_course` at the brain's `approach_mps`): round to the gate's axis in front, then in on
+  `GateFacing.helm_course` with its bow on the axis (Q14), held short while an arrival has the gate (the jumpgate page);
+  through, the ship leaves play (`CapitalBrains.withdrew`). None: it fights on.
 - **Threads.** The brain on the job's frozen rows, its answers applied at the join; the helm on the main thread from the bodies'
   state: 1 and 6 threads keep every brain, helm and order and every ship's place byte for byte (`test_capital_brain_threads`, four
   Omegas across the seeded battle). The helm matches the recorded GDScript helm (`test_capital_helm_parity`, Q70's recording,
