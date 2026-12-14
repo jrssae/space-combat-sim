@@ -31,7 +31,10 @@ func step(control: TrafficControl) -> void:
 
 func asked(control: TrafficControl, ticket: TrafficTicket) -> void:
 	for entry: Dictionary in ticket.entries:
-		var ship := entry["body"] as Ship
+		var body := entry["body"] as Node3D
+		if ticket.kind == TrafficTicket.DEPART and not entry.has("z") and body != null and body.is_inside_tree():
+			entry["z"] = gate.to_local(body.global_position).z  # which side of the plane it starts on
+		var ship := body as Ship
 		if ship != null and not entry.has("tier_was"):
 			entry["tier_was"] = ship.tier_exempt
 			ship.tier_exempt = true  # a ship asked through stays in full play: the low-attention tier would park it

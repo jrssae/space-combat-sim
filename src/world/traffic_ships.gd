@@ -181,15 +181,15 @@ func entry_of(c: Combatant, brain: PilotBrain, kind: StringName, state: StringNa
 	return entry
 
 
-## The gate lets the entry's ship go once it has flown through its departure vortex.
+## The entry's ship asks the gate's traffic control to leave, a group of one; it is let go once through the departure vortex.
 func watch_departure(entry: Dictionary, through: Jumpgate) -> void:
 	var c: Combatant = entry["combatant"]
 	var brain: PilotBrain = entry["brain"]
-	through.send_departure(c.ship, func(_ship: Node3D) -> void:
+	through.traffic.ask_departure([c.ship] as Array[Node3D], func(_ship: Node3D) -> void:
 		for k: int in own.size():
 			if own[k]["combatant"] == c and own[k]["brain"] == brain:
 				finish(k)
-				return)
+				return, {}, c.display_name)
 
 
 ## A ship that left (through the gate or far out) is counted and goes back to its pool.

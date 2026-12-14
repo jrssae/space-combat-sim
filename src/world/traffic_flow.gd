@@ -258,14 +258,14 @@ func _arrive(type: StringName, kind: StringName, lane: Array[Dictionary], near: 
 		pending_flow += 1 if flow else 0
 		pending_gate += 1
 		_ships.last_event = "%s waiting for the gate" % kind
-		gate.request_arrival(func() -> void:
+		gate.traffic.ask_arrival(func() -> void:
 			pending_flow -= 1 if flow else 0
 			pending_gate -= 1
 			var at: Transform3D = gate.arrival_transform()
 			var c: Combatant = _ships.take(type, transit, at.origin, at.basis, gate.arrival_velocity() + _services.world.rest_velocity(),
 					kind, &"transit", extra)
 			if c != null:
-				gate.bring_through(c.ship))
+				gate.bring_through(c.ship), false, "%s %s" % [kind, type])
 		return ""
 	var inward: Vector3 = ((lane[1]["at"] as Vector3) - (lane[0]["at"] as Vector3)).normalized()
 	var start: Vector3 = xform * ((lane[0]["at"] as Vector3) - inward * (0.0 if near else TrafficPlaces.START_OUT_M))
