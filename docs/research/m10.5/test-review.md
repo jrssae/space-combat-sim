@@ -198,9 +198,10 @@ Recommended order for the maintainer: **S1, S2**, then **R11, R1, R2, R3** (one 
 scenario merges R4 to R8 one at a time, reading both sides first.
 
 ## As built in M10-T113 (awaiting the maintainer)
-M10-T113 built R4 to R8 and S5 after reading both sides of each; S6 and R1 to R3 and R9 are proposals only. Times are local
-seconds from the standard suite's `--jobs 3` JUnit files, before (`f4c6f742`) and after (`863860b2` plus these changes; both on
-`m10`, which gained other tasks' tests in between); CI seconds are the review's.
+M10-T113 built R4 to R8 and S5 after reading both sides of each (round 1), then R1, R2, R3, R9 and S6 once the maintainer
+approved them (round 2). Times are local seconds from the standard suite's `--jobs 3` JUnit files, before (`f4c6f742`), after
+round 1 (`863860b2` plus its changes) and after round 2 (`7b9a6c2d`), all on `m10`, which gained other tasks' tests in between;
+CI seconds are the review's.
 
 | Id | Built | Coverage kept | Saved |
 | --- | --- | --- | --- |
@@ -210,16 +211,27 @@ seconds from the standard suite's `--jobs 3` JUnit files, before (`f4c6f742`) an
 | R7 | `test_station_goto` holds 12 s at the seven frame points | the eight points stay; the Cobra arm's point rides the turning drum (0.148 rad/s), so it keeps 30 s for the drum's parts to sweep past; the frame's points have nothing moving near a ship at rest (the drum point is 1.15 km off the axis, the drum's radius 417 m) | 127 (31 s a point to 13 s) |
 | R8 | `encounters_pace`: the free-flight pace test folds into the no-stall test | not all three: the first flies its own pools (a patrol the two allies cannot fly) and `_pace` shoots raiders down, which the no-stall test must not (the cap has to fill). The merged run keeps every gap at 10 to 30 s plus what that event waited for room, the first within its gap, the run going, and the no-stall test's own four claims | 67 (the two tests took 67 and 61 s, the merged one 62 s) |
 | S5 | the escort's civilian-only flights (`a_saturn_8_crosses_the_belt`, `a_civilian_taken_from_its_routes_end`) run at 8x instead of 4x (`CivilianEscortCase.LONG_FLIGHT_SPEED`; `_run_on` raises the steps a frame with it) | the same assertions on the same 1/60 s step | 146 (135 to 68 s and 141 to 63 s) |
+| R1 | the four faction fight files become `test_faction_fights.gd`, one `FIGHTS` row each | the gate flies each fighter's gate seed (the Frazi seed 2, as seed 1 loses no ship on 4.8) until both sides hit and a ship is lost, plus the placement test; every seed to the end (the Frazi counted over its seeds) and F1 at time scale 1 are balance tests | 701 (786 to 85) |
+| R2 | `civilian_escort_crossing`'s fought run is a balance test; the file joins `balance_suite.txt` | its six AI-fought siblings already used `BalanceTests` but were not listed, so `--balance` never ran them; now it runs all seven | 284 (360 to 75) |
+| R3 | `tier_outcomes`' even fight, cruiser fight and far missiles are balance tests | the duel's to-hit check stays in the gate; `test_tier_fire`, `test_tier_handover` keep the tier's mechanics | 303 (348 to 45) |
+| R9 | `test_station_jolt_cost`, `test_mine_cost`, `test_ai_think_time` skip unless `GUT_BENCH=1` (`BenchTests`); `bench_quick.sh` runs them first | the three still run, with their budgets, in every quick check (all three passed in a trial run, 110 s); `test_bench`'s harness tests stay in the gate | 110 |
+| S6 | the ten files below skip unless `GUT_FULL=1` (`FullTests`): `--full`, and CI's nightly and manual runs (Linux shards on schedule and dispatch, `windows-full` always) | all ten passed with `GUT_FULL=1` in a staged copy (64 tests, 830 s); `test_full_tests` checks the switch, the files and both setters | 897 |
 
-In all, 715 s less runner time in the files touched. Standard suite, `--jobs 3`, wall time: 4,724 s before, 4,496 s after (slowest
+Round 1: 715 s less runner time in the files touched. Round 2: 2,295 s more (R1 701, R2 284, R3 303, R9 110, S6 897); GUT runner
+time 12,471 s before T113, 9,303 s after. Final standard run, `--jobs 3`, `7b9a6c2d`: 3,606 s wall (about 150 s of it waiting
+for the shared Godot lock), GUT shards 2,805, 3,092 and 3,226 s, wall-clock files 214 s, Python 2,199, 2,231 and 2,167 s, smokes
+209 s. Its three failures are not T113's: `test_driver_step`'s hosted-step rows (M10-T115's native line-up, `38d88acf`),
+`test_game_services`' tick priorities (fixed later by M10-T115, `776e1d4d`) and `test_textured_hulls`' station sections (34
+against 32, from the Babylon 5 asset built in the copy).
+Round 1's standard suite, `--jobs 3`, wall time: 4,724 s before, 4,496 s after (slowest
 GUT shard 4,393 to 4,039 s); other agents' runs shared the machine both times, and in the second a shared-asset build queued
 behind the shards held the smokes back (2,606 s against 209 s), off the critical path.
 
-S5 and the liner: `test_liner_visit` already runs at 8x and fails at 16x and 32x (3 and 1 of the 4 docks, shuttle rams): the bay
-doors roll in `_process` (`BayDoorNode`), so its outcome depends on the physics ticks a frame. It stays at 8x; the escort flights
-above have no bay at work.
+S5 and the liner: `test_liner_visit` ran at 8x and failed at 16x and 32x (3 and 1 of the 4 docks, shuttle rams). T113 blamed the
+bay doors; M10-T121 found the cause in the far ships' think periods, counted in engine ticks rather than sim time
+(`SimClock.ticks_per_second()`, `0d381f36`), and the visit now flies at 16x and at 32x. T113 left it at 8x.
 
-S6, proposed (nothing moved): the slow files with no commit since 2026-11-21 (untouched through M9, M9.5, M9.6 and M10 so far), by
+S6, as approved and built: the slow files with no commit since 2026-11-21 (untouched through M9, M9.5, M9.6 and M10 so far), by
 CI seconds (local in brackets): `test_vortex_hold` 134 (133), `test_cargo_carry_clearance` 216 (101), `test_gravity_orbit` 93
 (127), `test_station_tour` 93 (93), `test_ai_attack` 90 (90), `test_turret_defense` 89 (89), `test_nav_goto` 73 (72),
 `test_ai_ram` 68 (66), `test_speed_and_autotrack` 64 (64), `test_heavy_cannon` 62 (62); about 980 s of CI time, 900 s locally.
