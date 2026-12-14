@@ -17,7 +17,7 @@ const FORWARDED: Array[StringName] = [&"raider_pool_size", &"ally_pool_size", &"
 const PRIORITIES: Array[String] = [
 	".|Main|0|0", "BenchRunner|BenchRunner|-2000000|0", "Combat/HitResolver|HitResolver|200|0",
 	"Combat/RamResolver|RamResolver|210|0", "Combat/WaveDirector|WaveDirector|300|0", "Combat/WingDirector|WingDirector|290|0",
-	"DockingDirector|DockingDirector|-44|0", "FlightReference|FlightReference|-5|0", "LaunchDirector|LaunchDirector|-45|0",
+	"DockingDirector|DockingDirector|-44|0", "DockingDirector/TrafficControl|TrafficControl|-110|0", "FlightReference|FlightReference|-5|0", "LaunchDirector|LaunchDirector|-45|0",
 	"PerfProbe/PerfEnd||2000000|0", "PerfProbe/PerfMark0||-11|0", "PerfProbe/PerfMark1||-8|0", "PerfProbe/PerfMark2||99|0",
 	"PerfProbe/PerfMark3||101|0", "PerfProbe/PerfMark4||211|0", "SpaceEnvironment/PostEffects|PostEffects|0|1002",
 	"SpaceEnvironment/ScaledSpace|ScaledSpace|0|1000", "SpaceEnvironment/SkyFollower|SkyFollower|1000|1000",

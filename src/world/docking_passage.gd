@@ -34,6 +34,8 @@ var _player_repaired: Signal
 var _player_relaunched: Signal
 var _wingman_docked: Signal
 var _wingman_rejoined: Signal
+## Who has the bay: the docking director's `BayTraffic`.
+var bay_rules: BayTraffic = null
 
 
 func _init(services: GameServices, tuning: DockingTuning, lane: DockingLane, camera: DockingCamera,
@@ -88,26 +90,14 @@ func holds_bay() -> bool:
 	return false
 
 
-## The player is on its way in: a wingman still at its waiting point lets it take the lane first.
+## The player is on its way in: a wingman still at its waiting point lets it take the lane first (`BayTraffic`).
 func player_goes_first() -> bool:
-	var entry: Dictionary = player_entry()
-	if entry.is_empty():
-		return false
-	var visit: DockVisit = entry["visit"]
-	return visit.state == DockVisit.State.APPROACH or visit.state == DockVisit.State.LANE or visit.state == DockVisit.State.INSIDE
+	return bay_rules.player_goes_first()
 
 
-## Whether someone else has the tunnel: a civilian too far in to be asked aside or one coming out, or another fighter.
+## Whether someone else has the tunnel (`BayTraffic.bay_taken`).
 func bay_taken(entry: Dictionary) -> bool:
-	if _services.traffic != null and _services.traffic.bay_busy():
-		return true
-	for other: Dictionary in entries:
-		if is_same(other, entry):
-			continue
-		var state: DockVisit.State = (other["visit"] as DockVisit).state
-		if state == DockVisit.State.LANE or state == DockVisit.State.INSIDE or state == DockVisit.State.UNDOCK:
-			return true
-	return false
+	return bay_rules.bay_taken(entry)
 
 
 func let_doors_go(entry: Dictionary, s: Station) -> void:

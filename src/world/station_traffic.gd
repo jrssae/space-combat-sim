@@ -285,6 +285,15 @@ func bay_busy() -> bool:
 	return _bay.bay_busy()
 
 
+## The traffic's ships docking or undocking at the docking bay, for its traffic control (`BayTraffic`).
+func bay_entries() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry: Dictionary in _ships.own:
+		if (entry["kind"] == &"dock" or entry["kind"] == &"undock") and TrafficShips.still_ours(entry):
+			out.append(entry)
+	return out
+
+
 func _run_length(lane: Array[Dictionary]) -> float:
 	return TrafficPlaces.run_length(_ships.station(), _ships.gate(), lane)
 
