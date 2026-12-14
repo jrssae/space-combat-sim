@@ -89,19 +89,68 @@ func test_a_door_node_lights_its_hall_only_while_open() -> void:
 	dark.free()
 
 
-func test_a_door_rolled_open_in_fixed_frames_is_fully_open() -> void:
-	# M10-T53: 60 frames a second left it a rounding short of 1, and the hangar, which waits for 1, launched nothing.
-	for fps: float in [60.0, 120.0, 144.0, 480.0]:
+func test_a_door_rolled_open_in_fixed_ticks_is_fully_open() -> void:
+	# 60 ticks a second once left it a rounding short of 1, and the hangar, which waits for 1, launched nothing.
+	for hz: float in [60.0, 120.0, 144.0, 480.0]:
 		var node: BayDoorNode = BayDoorNode.create(DOOR)
 		node.set_open(true)
-		var frames: int = 0
-		while node.is_processing() and frames < 10000:
-			node._process(1.0 / fps)
-			frames += 1
-		assert_eq(node.amount, 1.0, "fully open at %d frames a second" % int(fps))
+		var ticks: int = 0
+		while node.is_rolling() and ticks < 10000:
+			node._physics_process(1.0 / hz)
+			ticks += 1
+		assert_eq(node.amount, 1.0, "fully open at %d ticks a second" % int(hz))
 		node.set_open(false)
-		while node.is_processing() and frames < 20000:
-			node._process(1.0 / fps)
-			frames += 1
+		while node.is_rolling() and ticks < 20000:
+			node._physics_process(1.0 / hz)
+			ticks += 1
 		assert_eq(node.amount, 0.0, "and fully shut")
 		node.free()
+
+
+func test_a_door_rolls_on_the_physics_tick_whatever_the_frame_rate() -> void:
+	# A slow frame (or a fast sim, 16 or 32 ticks a frame) must not hold the door back: the ships that wait for it fly on the
+	# tick, so after every tick the door is where that much sim time has rolled it, drawn or not.
+	var tick_s: float = 1.0 / 60.0
+	for ticks_a_frame: int in [1, 4, 16, 32]:
+		var node: BayDoorNode = BayDoorNode.create(DOOR)
+		node.set_open(true)
+		var ticks: int = 0
+		var drawn: int = 0
+		while node.is_rolling() and ticks < 1000:
+			node._physics_process(tick_s)
+			ticks += 1
+			assert_almost_eq(node.amount, minf(float(ticks) * tick_s / BayDoors.ROLL_SECONDS, 1.0), 1e-5,
+					"tick %d at %d ticks a frame" % [ticks, ticks_a_frame])
+			if ticks % ticks_a_frame == 0 and node.is_processing():
+				node._process(tick_s * float(ticks_a_frame))
+				drawn += 1
+		assert_eq(node.amount, 1.0, "open after the roll's ticks at %d ticks a frame" % ticks_a_frame)
+		assert_eq(ticks, ceili(BayDoors.ROLL_SECONDS / tick_s - 1e-4), "in the roll's sim time, not its frames")
+		if node.is_processing():
+			node._process(tick_s)  # the next frame draws the last tick
+		assert_false(node.is_processing(), "once the open door is drawn, the frames stop")
+		assert_eq(node.multimesh.visible_instance_count, BayDoors.slats(DOOR, 1.0).size(), "drawn open")
+		assert_eq(drawn, ticks / ticks_a_frame, "drawn once a frame, not once a tick")
+		node.free()
+
+
+func test_a_door_with_no_power_stays_put_and_hold_and_snap_stop_it() -> void:
+	var node: BayDoorNode = BayDoorNode.create(DOOR)
+	node.set_open(true)
+	node._physics_process(0.6)
+	var at: float = node.amount
+	node.set_power(0.0)
+	node.set_open(false)
+	assert_true(node.is_open(), "a dark door is not told to shut")
+	node.hold(0.3)
+	assert_false(node.is_rolling(), "held part-way, it does not roll")
+	assert_eq(node.amount, 0.3)
+	node.set_power(1.0)
+	node.set_open(true)
+	assert_true(node.is_rolling())
+	node.snap(false)
+	assert_false(node.is_rolling(), "a snap stops the roll")
+	assert_false(node.is_processing())
+	assert_eq(node.amount, 0.0)
+	assert_gt(at, 0.0)
+	node.free()

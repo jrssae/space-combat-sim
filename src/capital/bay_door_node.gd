@@ -1,14 +1,15 @@
 class_name BayDoorNode
 extends MultiMeshInstance3D
 ## One bay's roll-up door (M10-T22, Q58): its shutter's slats over the mouth, shut by default and wound up into the hull's roll
-## housing when told to open. A thin adapter; the rules are in `BayDoors`.
+## housing when told to open. A thin adapter; the rules are in `BayDoors`. The door rolls on the physics tick, as the ships
+## that wait for it fly, so it is where the sim thinks it is at any sim speed and frame rate; a frame only draws it.
 
 ## Past this the shutter is not drawn: the bay's mouth is under a pixel from that far, so its red cannot show either.
 const DRAW_RANGE_M: float = 20000.0
 
 ## The bay this door closes.
 var bay: String = ""
-## 0 shut, 1 open: what is drawn now.
+## 0 shut, 1 open: where the door is on the sim's clock (the hangar and the docking wait for 1).
 var amount: float = 0.0
 var _door: Dictionary = {}
 var _target: float = 0.0
@@ -51,6 +52,7 @@ static func create(door: Dictionary, light: Dictionary = {}) -> BayDoorNode:
 		node.emitter.interior_only = true  # the hall's lamp, not the hull's (M10-T72)
 	node._draw()
 	node.set_process(false)
+	node.set_physics_process(false)
 	return node
 
 
@@ -84,6 +86,7 @@ func snap(open: bool) -> void:
 	amount = _target
 	_draw()
 	set_process(false)
+	set_physics_process(false)
 
 
 ## The ship's power for the lamp (1 lit, 0 dark), as its glow dims.
@@ -99,21 +102,34 @@ func hold(at: float) -> void:
 	_target = amount
 	_draw()
 	set_process(false)
+	set_physics_process(false)
 
 
-func _process(delta: float) -> void:
+## Whether the door is still rolling toward where it was told to be.
+func is_rolling() -> bool:
+	return is_physics_processing()
+
+
+func _physics_process(delta: float) -> void:
 	amount = BayDoors.advance(amount, _target, delta)
-	_draw()
 	_settle()
 
 
-# Stops rolling once it is there, exactly there: a hangar waits for a door that is fully open (at a fixed 60 frames a
-# second the roll ended a rounding short of open, and nothing launched).
+# Draws where the last tick left the door; stops once it has drawn a door that no longer rolls.
+func _process(_delta: float) -> void:
+	_draw()
+	if not is_physics_processing():
+		set_process(false)
+
+
+# Stops rolling once it is there, exactly there: a hangar waits for a door that is fully open (at a fixed 60 ticks a second
+# the roll ended a rounding short of open, and nothing launched). A frame draws what moved.
 func _settle() -> void:
 	var there: bool = is_equal_approx(amount, _target)
 	if there:
 		amount = _target
-	set_process(not there)
+	set_physics_process(not there)
+	set_process(true)
 
 
 # A shut door shows no light: a dark plate behind the slats blocks the lit hall seen through their grooves.
