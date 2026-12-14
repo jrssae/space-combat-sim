@@ -22,6 +22,10 @@ var entries: Array[Dictionary] = []
 var placers: Array[Callable] = []
 ## The player's own return in the black: no departure holds it (Q12 round 4).
 var wins: bool = false
+## The group's leader (its first ship), and the SimClock time it went through (-1 before): the group's opening is held for
+## the rest from then.
+var leader: Node = null
+var through_s: float = -1.0
 
 
 func _init(p_kind: StringName, p_label: String = "") -> void:

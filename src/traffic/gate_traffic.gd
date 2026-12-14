@@ -7,6 +7,14 @@ extends TrafficRules
 ## the order `LaneOrder.run`), and is `CLEARED` once the vortex opens for it; while an arrival has the gate it waits in the
 ## holding row beside the approach (`HOLD`). The vortex opens only for a ship in line within 5 degrees and due (Q14); only that
 ## open time is bounded. The gate keeps the vortex, the mouth and the swallow (`Jumpgate.through_mouth`).
+##
+## Every user asks the gate's control (`Jumpgate.traffic`), never the gate: `ask_departure` for a group leaving, `ask_arrivals`
+## for one coming out of one opening. A group's opening is held at most `GateJump.FOLLOW_WINDOW_S` past its leader's crossing
+## (Q11). What a departing ship's entry may carry: `swallow_s` (> 0: from the mouth to the ring in that many seconds, the
+## player's jump), `at_mouth_s` (SimClock time: its run-in paced to cross the mouth then, lined up from anywhere), its `lane`
+## (x, y in the gate's frame; one asked without gets its place in the group's, `group_lane`), `on_mouth(ship)` (runs as it
+## crosses the mouth) and `on_stay(ship)` (out of its group's window it is let go, told `STAY`, rather than going through a
+## later opening).
 
 ## The holding row: this far in front of the plane, this far off the axis on the side the ship is on, ships this far apart
 ## along it.
@@ -38,9 +46,18 @@ func asked(control: TrafficControl, ticket: TrafficTicket) -> void:
 		if ship != null and not entry.has("tier_was"):
 			entry["tier_was"] = ship.tier_exempt
 			ship.tier_exempt = true  # a ship asked through stays in full play: the low-attention tier would park it
+		if ticket.kind == TrafficTicket.DEPART and not entry.has("lane"):
+			entry["lane"] = group_lane(ticket.entries.find(entry))
 	if ticket.kind == TrafficTicket.ARRIVE:
 		_order.arrival_wins = _order.arrival_wins or ticket.wins
 		step_arrivals(control)
+
+
+## The lane across the mouth of a group's `k`-th ship asked without one: the first on the axis, the others
+## `GateWingJump.LANE_SPACING_M` apart, alternating sides, so ships going through together never share a line.
+static func group_lane(k: int) -> Vector2:
+	var step: int = (k + 1) / 2
+	return Vector2(float(step) * GateWingJump.LANE_SPACING_M * (1.0 if k % 2 == 1 else -1.0), 0.0)
 
 
 ## Whether an arrival has the gate now (asked for, or its vortex running): every departure holds back for it, but one asked for
@@ -121,7 +138,14 @@ func _step_departures(control: TrafficControl) -> void:
 		if was_z < 0.0 and local.z >= 0.0 and inside and gate.vortex.is_passable_for(JumpVortex.Direction.DEPARTURE):
 			var swallow: float = float(entry.get("swallow_s", 0.0))
 			var on_through: Callable = entry["on_through"]
+			var ticket: TrafficTicket = TrafficControl.ticket_of_entry(entry)
+			if ticket != null and ticket.through_s < 0.0 and ship == ticket.leader:
+				ticket.through_s = SimClock.now()
+			entry["through"] = true
 			control.drop_entry(entry)
+			var on_mouth: Callable = entry.get("on_mouth", Callable())
+			if on_mouth.is_valid():
+				on_mouth.call(ship)
 			gate.through_mouth(ship, on_through, swallow if swallow > 0.0 else Jumpgate.AI_SWALLOW_S)
 			continue
 		if was_z < 0.0 and local.z >= 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M:
@@ -142,8 +166,30 @@ func _step_departures(control: TrafficControl) -> void:
 				continue  # an arrival is running: it opens once that one has closed
 			gate.vortex.extend(Jumpgate.DEPARTURE_KEEP_S)
 			entry["instruction"] = TrafficControl.CLEARED
+	_hold_for_groups(control)
 	if control.departures().is_empty() and gate.vortex.direction == JumpVortex.Direction.DEPARTURE and gate.vortex.passing == 0:
 		gate.vortex.close()
+
+
+# A group's opening is held for the rest of it, at most `GateJump.FOLLOW_WINDOW_S` past its leader's crossing (Q11). After that
+# a ship that would stay (`on_stay`, a carrier's craft) is told `STAY` and let go; the others go through a later opening.
+func _hold_for_groups(control: TrafficControl) -> void:
+	var hold: bool = false
+	for ticket: TrafficTicket in control.tickets.duplicate():
+		if ticket.kind != TrafficTicket.DEPART or ticket.through_s < 0.0:
+			continue
+		if SimClock.now() - ticket.through_s < GateJump.FOLLOW_WINDOW_S:
+			hold = hold or not ticket.entries.is_empty()
+			continue
+		for entry: Dictionary in ticket.entries.duplicate():
+			var on_stay: Callable = entry.get("on_stay", Callable())
+			if on_stay.is_valid():
+				control.drop_entry(entry)
+				entry["instruction"] = TrafficControl.STAY
+				on_stay.call(entry["body"])
+	var v: JumpVortex = gate.vortex
+	if hold and v.is_active() and v.direction == JumpVortex.Direction.DEPARTURE:
+		v.extend(Jumpgate.DEPARTURE_KEEP_S)
 
 
 # A departing AI ship in front of the gate lines up on its lane and runs in, flown by its own pilot from the order: the line-up

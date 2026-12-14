@@ -2,8 +2,9 @@ class_name EncounterPlacer
 extends RefCounted
 ## Puts one ship of an encounter event into the world: which hull it takes from the pools, its name, brain and route, then
 ## either straight into place (behind its raid's carrier when it jumps in) or out of the gate's vortex once that is open.
-## The director owns the ships in play; this reports each one through `on_placed` and the gate's waiting ships through
-## `on_transit` (+1 queued, -1 arrived).
+## An event's ships use the gate as one group: `place` and `arrive_at_gate` gather them and `ask_gate` asks the gate's traffic
+## control once for the whole event. The director owns the ships in play; this reports each one through `on_placed` and the
+## gate's waiting ships through `on_transit` (+1 queued, -1 arrived).
 
 ## Encounter civilians call out their position this far (a transponder), so a raid sent at one from 6-12 km finds it.
 const TRANSPONDER_M: float = ShipPool.CIVILIAN_BROADCAST_RANGE_M
@@ -30,6 +31,9 @@ var on_transit: Callable = Callable()
 var release_ship: Callable = Callable()
 
 var _services: GameServices = null
+var _arrivals: Array[Callable] = []  # the event's ships waiting to come out of the gate
+var _leaving: Array[Node3D] = []  # the event's ships leaving through it, and each one's call once through
+var _leaving_calls: Array = []
 
 
 func _init(p_services: GameServices) -> void:
@@ -84,8 +88,21 @@ func place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, anc
 		placed.targetable.broadcast_range_m = TRANSPONDER_M
 	on_placed.call({"combatant": placed, "brain": brain, "path": path, "index": e.index, "kind": e.kind})
 	if depart_by != null and path != null:
-		placed.ship.tier_exempt = true  # the gate watches its node fly in
-		depart_by.send_departure(placed.ship, func(_ship: Node3D) -> void: release_ship.call(placed, brain))
+		_leaving.append(placed.ship)
+		_leaving_calls.append({"on_through": func(_ship: Node3D) -> void: release_ship.call(placed, brain)})
+
+
+## Asks `gate`'s traffic control for the event's ships gathered since the last call: those leaving as one group, those coming
+## out of it as one arrival.
+func ask_gate(e: EncounterEvent, gate: Jumpgate) -> void:
+	var label: String = "%s %d" % [e.kind, e.index]
+	if gate != null and not _leaving.is_empty():
+		gate.traffic.ask_departure(_leaving.duplicate(), Callable(), {"per_ship": _leaving_calls.duplicate()}, label)
+	if gate != null and not _arrivals.is_empty():
+		gate.traffic.ask_arrivals(_arrivals.duplicate(), false, label)
+	_leaving.clear()
+	_leaving_calls.clear()
+	_arrivals.clear()
 
 
 # One ship of an event that comes out of the gate: taken from its pool once the blue vortex is open, beside the others of its
@@ -100,7 +117,7 @@ func arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: St
 		push_error("EncounterDirector: %s: %s" % [ship_name, made["error"]])
 		return
 	on_transit.call(1)
-	gate.request_arrival(func() -> void:
+	_arrivals.append(func() -> void:
 		on_transit.call(-1)
 		var brain: PilotBrain = made["brain"]
 		var xform: Transform3D = gate.arrival_transform(offset)

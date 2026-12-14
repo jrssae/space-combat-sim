@@ -53,9 +53,17 @@ func ask_departure(ships: Array[Node3D], on_through: Callable, extra: Dictionary
 ## Asks for `ships` (leader first) to pass the place the way `kind` says (a gate's `DEPART`, a bay's `IN` or `OUT`); the rest
 ## as `ask_departure`.
 func ask(kind: StringName, ships: Array[Node3D], on_through: Callable, extra: Dictionary = {}, label_text: String = "") -> TrafficTicket:
+	var ticket := TrafficTicket.new(kind, label_text)
+	join(ticket, ships, on_through, extra)
+	return ticket
+
+
+## Adds `ships` to `ticket`, a group still waiting (a caller's group gathered over a tick); the rest as `ask`.
+func join(ticket: TrafficTicket, ships: Array[Node3D], on_through: Callable, extra: Dictionary = {}) -> void:
 	for ship: Node3D in ships:
 		cancel(ship)
-	var ticket := TrafficTicket.new(kind, label_text)
+	if ticket.leader == null and not ships.is_empty():
+		ticket.leader = ships[0]
 	var per_ship: Array = extra.get("per_ship", [])
 	for i: int in ships.size():
 		# The ticket holds its entries; an entry holds its ticket only weakly, or a ticket still open when its place is freed
@@ -67,21 +75,32 @@ func ask(kind: StringName, ships: Array[Node3D], on_through: Callable, extra: Di
 		if i < per_ship.size():
 			entry.merge(per_ship[i] as Dictionary, true)
 		ticket.entries.append(entry)
-	tickets.append(ticket)
+	if not tickets.has(ticket):
+		tickets.append(ticket)
 	if rules != null:
 		rules.asked(self, ticket)
-	return ticket
 
 
 ## Asks for an arrival: `place` is called once the way in is open, and places its ship.
 func ask_arrival(place: Callable, wins: bool = false, label_text: String = "") -> TrafficTicket:
+	return ask_arrivals([place] as Array[Callable], wins, label_text)
+
+
+## Asks for a group's arrival: each of `placers` places one ship, all out of the same opening.
+func ask_arrivals(placers: Array[Callable], wins: bool = false, label_text: String = "") -> TrafficTicket:
 	var ticket := TrafficTicket.new(TrafficTicket.ARRIVE, label_text)
-	ticket.placers.append(place)
 	ticket.wins = wins
-	tickets.append(ticket)
+	join_arrival(ticket, placers)
+	return ticket
+
+
+## Adds `placers` to the arrival `ticket` (a caller's group gathered over a tick), out of the same opening while it waits.
+func join_arrival(ticket: TrafficTicket, placers: Array[Callable]) -> void:
+	ticket.placers.append_array(placers)
+	if not tickets.has(ticket):
+		tickets.append(ticket)
 	if rules != null:
 		rules.asked(self, ticket)
-	return ticket
 
 
 ## Takes `ship` out of whatever it asked for (destroyed, or its caller changed its mind).
@@ -96,7 +115,7 @@ func cancel(ship: Node) -> void:
 
 ## An entry leaves its ticket (through, cancelled or lost); an emptied ticket is done.
 func drop_entry(entry: Dictionary) -> void:
-	var ticket: TrafficTicket = _ticket_of_entry(entry)
+	var ticket: TrafficTicket = ticket_of_entry(entry)
 	if rules != null:
 		rules.let_go(self, entry)
 	entry.erase("order")
@@ -107,8 +126,8 @@ func drop_entry(entry: Dictionary) -> void:
 		tickets.erase(ticket)
 
 
-# The ticket `entry` belongs to, null once it is gone.
-static func _ticket_of_entry(entry: Dictionary) -> TrafficTicket:
+## The ticket `entry` belongs to, null once it is gone.
+static func ticket_of_entry(entry: Dictionary) -> TrafficTicket:
 	var ref := entry.get("ticket") as WeakRef
 	return ref.get_ref() as TrafficTicket if ref != null else null
 

@@ -332,6 +332,7 @@ func start(e: EncounterEvent) -> bool:
 			_placer.arrive_at_gate(e, k, types[k], target_name, gate)
 		else:
 			_placer.place(e, k, types[k], anchor, anchor_velocity, target_name, gate if via == EncounterPlan.GATE_DEPART else null)
+	_placer.ask_gate(e, gate)
 	if station != null:
 		services.traffic.scramble_for_raid()
 	_started(e)
