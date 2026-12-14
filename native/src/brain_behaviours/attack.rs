@@ -30,6 +30,8 @@ const ATTACK_W_ANSWER: f64 = 1.0;
 /// lead's target, so the three fight one enemy together.
 const ATTACK_W_COVER: f64 = 1.0;
 const ATTACK_W_GROUP: f64 = 0.5;
+// A plain wing's wingman leaves its lead's target to the lead while it has another in reach: the wing spreads its fire.
+const ATTACK_W_SPREAD: f64 = 0.5;
 const ATTACK_CLOSING_FULL_MPS: f64 = 200.0;
 const ATTACK_SCORE_BASE: f64 = 0.3;
 const ATTACK_SCORE_SPAN: f64 = 0.5;
@@ -154,10 +156,18 @@ impl AttackState {
         self.target = -1;
         self.target_id = 0;
         self.target_is_objective = false;
+        // `rank` picks the target; `best`, the pick's own value, is what the behaviour scores.
         let mut best = f64::NEG_INFINITY;
+        let mut best_rank = f64::NEG_INFINITY;
         let mut at_will = ctx.order == ORDER_ENGAGE_AT_WILL && !tick.d.guarding && !ctx.strayed;
         let mut provoker: i64 = 0;
         let lead_target: i64 = if ctx.cover && ctx.cohesion_m > 0.0 && tick.d.leader >= 0 {
+            tick.rows.target_ids[tick.d.leader as usize]
+        } else {
+            0
+        };
+        // In a plain wing under ENGAGE AT WILL a wingman goes for something else than its lead.
+        let spread_from: i64 = if !ctx.cover && ctx.order == ORDER_ENGAGE_AT_WILL && tick.d.leader >= 0 {
             tick.rows.target_ids[tick.d.leader as usize]
         } else {
             0
@@ -225,7 +235,13 @@ impl AttackState {
                     value += ATTACK_W_GROUP;
                 }
             }
-            if value > best {
+            let rank = if spread_from > 0 && id == spread_from {
+                value - ATTACK_W_SPREAD
+            } else {
+                value
+            };
+            if rank > best_rank {
+                best_rank = rank;
                 best = value;
                 self.target = row as i32;
                 self.target_id = id;
@@ -245,7 +261,8 @@ impl AttackState {
             let value = ATTACK_W_ANSWER
                 + ATTACK_W_NEAR * clampf(1.0 - d * ATTACK_INV_SENSOR_RANGE, 0.0, 1.0)
                 + if answer == keep_id { ATTACK_KEEP_BONUS } else { 0.0 };
-            if value > best {
+            if value > best_rank {
+                best_rank = value;
                 best = value;
                 self.target = j as i32;
                 self.target_id = answer;

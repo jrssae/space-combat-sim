@@ -203,6 +203,35 @@ fn a_flight_covers_the_mate_under_attack_and_a_wingman_takes_its_leads_target() 
 }
 
 #[test]
+fn a_plain_wingman_leaves_its_leads_target_to_the_lead_while_it_has_another() {
+    // Two hostiles ahead, the near one the lead's: a plain wing's wingman under engage at will takes the other.
+    let mut bench = flight_bench(&[(BANDIT, Vector3::new(0.0, 0.0, -400.0)), (BANDIT_2, Vector3::new(600.0, 0.0, -1500.0))]);
+    let lead = row_of(&bench, LEADER);
+    let mut brain = flight_member(ORDER_ENGAGE_AT_WILL);
+    bench.think(&mut brain, 0.0, 0, NEVER, 12);
+    assert_eq!(brain.wanted_target_id, BANDIT, "the lead on nothing: the near one");
+    let alone = brain.weighted[brain.index_of(KIND_ATTACK) as usize];
+    bench.rows.target_ids[lead] = BANDIT;
+    let mut brain = flight_member(ORDER_ENGAGE_AT_WILL);
+    bench.think(&mut brain, 0.0, 0, NEVER, 12);
+    assert_eq!(brain.wanted_target_id, BANDIT_2, "the wing spreads its fire");
+    // A flight's wingman (cover) still goes for its lead's target.
+    let mut brain = flight_member(ORDER_ENGAGE_AT_WILL);
+    brain.ctx.cover = true;
+    brain.ctx.cohesion_m = 3000.0;
+    bench.think(&mut brain, 0.0, 0, NEVER, 12);
+    assert_eq!(brain.wanted_target_id, BANDIT, "a flight fights its lead's enemy");
+    // The lead's target the only one: the wingman takes it, as keen as before.
+    let mut bench = flight_bench(&[(BANDIT, Vector3::new(0.0, 0.0, -400.0))]);
+    let lead = row_of(&bench, LEADER);
+    bench.rows.target_ids[lead] = BANDIT;
+    let mut brain = flight_member(ORDER_ENGAGE_AT_WILL);
+    bench.think(&mut brain, 0.0, 0, NEVER, 12);
+    assert_eq!(brain.wanted_target_id, BANDIT);
+    assert_eq!(brain.weighted[brain.index_of(KIND_ATTACK) as usize], alone, "the pick does not lower the attack's score");
+}
+
+#[test]
 fn a_wingman_that_strays_past_the_cohesion_distance_rejoins_before_it_fights_again() {
     let mut bench = flight_bench(&[(BANDIT, Vector3::new(0.0, 0.0, -400.0))]);
     let own = row_of(&bench, RAIDER);

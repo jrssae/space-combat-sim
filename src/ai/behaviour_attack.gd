@@ -35,6 +35,8 @@ const KEEP_BONUS: float = 0.1
 ## otherwise goes for its lead's target, so the three fight one enemy together.
 const W_COVER: float = 1.0
 const W_GROUP: float = 0.5
+## A plain wing's wingman leaves its lead's target to the lead while it has another in reach: the wing spreads its fire.
+const W_SPREAD: float = 0.5
 const CLOSING_FULL_MPS: float = 200.0
 const SCORE_BASE: float = 0.3
 const SCORE_SPAN: float = 0.5
@@ -107,11 +109,16 @@ func score(ctx: AiContext) -> float:
 	var p: Perception = ctx.perception
 	var keep_id: int = _target.id if _target != null else _engaged_id
 	_target = null
+	# `rank` picks the target; `best`, the pick's own value, is what the behaviour scores.
 	var best: float = -INF
+	var best_rank: float = -INF
 	# Engage at will with no guard post allows every hostile, so skip the per-contact check.
 	var at_will: bool = ctx.order == AiContext.Order.ENGAGE_AT_WILL and not ctx.guarding and not ctx.strayed
 	# In a flight (M8-T19) a wingman goes for what its lead attacks.
 	var lead_target: int = ctx.leader.target_id if ctx.cover and ctx.cohesion_m > 0.0 and ctx.leader != null else 0
+	# In a plain wing under ENGAGE AT WILL a wingman goes for something else than its lead.
+	var spread_from: int = ctx.leader.target_id \
+			if not ctx.cover and ctx.order == AiContext.Order.ENGAGE_AT_WILL and ctx.leader != null else 0
 	var own_velocity: Vector3 = p.velocity
 	var friendly_ids: PackedInt64Array = ctx.friendly_ids
 	var hostiles: Array[Contact] = ctx.hostiles
@@ -143,7 +150,9 @@ func score(ctx: AiContext) -> float:
 				value += W_COVER
 			if lead_target > 0 and c.id == lead_target:
 				value += W_GROUP
-		if value > best:
+		var rank: float = value - W_SPREAD if spread_from > 0 and c.id == spread_from else value
+		if rank > best_rank:
+			best_rank = rank
 			best = value
 			_target = c
 	if _target == null:

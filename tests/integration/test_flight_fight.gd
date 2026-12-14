@@ -5,7 +5,8 @@ extends GutTest
 ##   take the room a fighter needs to turn back.
 ## - Cover: while a raider has a member of a flight selected, that member's flight-mates in an attack go for a raider that
 ##   is after one of the flight.
-## - The same fight without the flights' rules (the wings as they flew before) is the control: its wingmen stray farther.
+## - The control: the same fight flown as plain wings of three, without the flights' rules. A plain wingman leaves its
+##   lead's target to the lead and goes for another raider, so its wingmen stray farther and cover each other less.
 ## - A short leash: with a cohesion distance the fight's runs do overrun, a wingman past it breaks off its attack, flies
 ##   back to its lead and fights again.
 ## - Threads: the rows and the commands are the same bits every tick with the AI job threaded and delayed, and with one
