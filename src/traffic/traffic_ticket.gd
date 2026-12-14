@@ -53,7 +53,8 @@ func describe() -> String:
 	var who: PackedStringArray = []
 	for entry: Dictionary in entries:
 		var body := entry.get("body") as Node
-		who.append("%s:%s" % [body.name if is_instance_valid(body) else "?", String(entry.get("instruction", &"-"))])
+		who.append("%s:%s" % [body.name if is_instance_valid(body) else str(entry.get("label", "?")),
+				String(entry.get("instruction", &"-"))])
 	if not placers.is_empty():
 		who.append("%d to place" % placers.size())
 	return "#%d %s %s (%s) asked %.1f s" % [id, kind, label if not label.is_empty() else "-", ", ".join(who), asked_s]

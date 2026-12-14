@@ -81,6 +81,21 @@ func join(ticket: TrafficTicket, ships: Array[Node3D], on_through: Callable, ext
 		rules.asked(self, ticket)
 
 
+## Asks for a group whose ships are not in play yet (a hangar's launches, made at their turn): each of `entries` holds what the
+## place's rules need to make its ship (its type, its bay, a `label` for the console); the rest as `ask`.
+func ask_unmade(kind: StringName, entries: Array[Dictionary], label_text: String = "") -> TrafficTicket:
+	var ticket := TrafficTicket.new(kind, label_text)
+	for entry: Dictionary in entries:
+		entry["body"] = null
+		entry["ticket"] = weakref(ticket)
+		entry["instruction"] = entry.get("instruction", HOLD)
+		ticket.entries.append(entry)
+	tickets.append(ticket)
+	if rules != null:
+		rules.asked(self, ticket)
+	return ticket
+
+
 ## Asks for an arrival: `place` is called once the way in is open, and places its ship.
 func ask_arrival(place: Callable, wins: bool = false, label_text: String = "") -> TrafficTicket:
 	return ask_arrivals([place] as Array[Callable], wins, label_text)

@@ -1,7 +1,8 @@
 class_name HangarBays
 extends CarrierDock
-## The bay half of a capital's hangar: the bay table (queue, door idle time, lift, craft aboard and cradles per bay), each bay's
-## door and lift, the pump that sends the next craft out, and the tests that say whether a bay may take a craft in. Nothing here
+## The bay half of a capital's hangar: the bay table (door idle time, lift, craft aboard and cradles per bay), each bay's
+## door and lift, the pump that sends the next craft of its queue out (the launches waiting are its traffic control's tickets,
+## `HangarTraffic`), and the tests that say whether a bay may take a craft in. Nothing here
 ## decides which craft goes or comes: `CapitalHangar` (which extends this node and is the type everyone uses) holds the stock,
 ## the wings, the recall and the brain's API, and supplies `_send` and `_wake`. The bay table comes from `BayBerths` (`build_bays`);
 ## the lift keys of a hull's `hardpoints.json` bays are read by `_add_lift_nodes`.
@@ -12,9 +13,6 @@ const DOOR_IDLE_S: float = 3.0
 const LIFT_GATHER_S: float = 2.0
 ## A lift sinks for its next trip this long after its last trip reached the floor: its craft have run clear of it by then, s.
 const LIFT_CLEAR_S: float = 1.5
-## A bay launches nothing while a craft coming home is this near its approach point, m.
-const RETURN_CLEAR_M: float = 400.0
-
 var ship: CapitalShip = null
 var options: Dictionary = {}
 ## Craft aboard by type.
@@ -22,7 +20,7 @@ var stock: Dictionary = {}
 ## Launches refused (no power, no pool ship).
 var refused: int = 0
 
-var _bays: Dictionary = {}  # bay name -> {queue, since_s, idle_s, lift, aboard, gather_s, cradles}
+var _bays: Dictionary = {}  # bay name -> {since_s, idle_s, lift, aboard, gather_s, cradles}
 var _clock_s: float = 0.0  # the hangar's own time while awake, for its lifts' cycle
 var _moving: Array[BayElevator] = []  # the lifts on the move, stepped every tick
 var _lift_bay: Dictionary = {}  # lift -> its bay
@@ -34,7 +32,7 @@ func build_bays(berths: CarrierCradles) -> void:
 	for i: int in berths.count():
 		var bay: String = berths.bays[i]
 		if not _bays.has(bay):
-			_bays[bay] = {"queue": [], "since_s": INF, "idle_s": 0.0, "lift": null, "aboard": [], "gather_s": 0.0,
+			_bays[bay] = {"since_s": INF, "idle_s": 0.0, "lift": null, "aboard": [], "gather_s": 0.0,
 					"cradles": [], "lifted_at": -INF}
 		(_bays[bay]["cradles"] as Array).append(i)
 		if berths.lift_m[i] > 0.0 and _bays[bay]["lift"] == null:
@@ -67,11 +65,9 @@ func bay_names() -> PackedStringArray:
 	return PackedStringArray(_bays.keys())
 
 
+## Launches waiting in every bay's queue.
 func queued_count() -> int:
-	var n: int = 0
-	for bay: Dictionary in _bays.values():
-		n += (bay["queue"] as Array).size()
-	return n
+	return rules.queued_count()
 
 
 ## Whether it is launching now: a craft waits in a bay's queue or is on its way out.
@@ -107,7 +103,7 @@ func _all_idle() -> bool:
 	for bay: String in _bays:
 		var door: BayDoorNode = door_of(bay)
 		var lift: BayElevator = _bays[bay]["lift"]
-		if not (_bays[bay]["queue"] as Array).is_empty() or (door != null and door.amount > 0.0) or (lift != null and not lift.is_free()) \
+		if not rules.queue_of(bay).is_empty() or (door != null and door.amount > 0.0) or (lift != null and not lift.is_free()) \
 				or _visitor_passing(bay):
 			return false
 	return true
@@ -124,7 +120,7 @@ func _visitor_passing(bay: String) -> bool:
 # One bay a tick: its door, its lift and its next launch.
 func _pump(bay: String, delta: float) -> void:
 	var state: Dictionary = _bays[bay]
-	var queue: Array = state["queue"]
+	var queue: Array[Dictionary] = rules.queue_of(bay)
 	var door: BayDoorNode = door_of(bay)
 	var lift: BayElevator = state["lift"]
 	if queue.is_empty() and int(held_in_bay.get(bay, 0)) == 0 and (door == null or door.amount <= 0.0) \
@@ -133,6 +129,7 @@ func _pump(bay: String, delta: float) -> void:
 	if not queue.is_empty() and (not has_power() or not ship.bay_works(bay)):
 		refused += queue.size()
 		_clear_queue(bay)  # a dark ship or a lost bay launches nothing
+		queue.clear()
 	if door != null:
 		if not queue.is_empty() or _bay_busy(bay) or _visitor_passing(bay):
 			state["idle_s"] = 0.0
@@ -146,12 +143,13 @@ func _pump(bay: String, delta: float) -> void:
 		_pump_lift(bay, state, lift, delta, door_ready)
 		return
 	state["since_s"] = float(state["since_s"]) + delta
-	if queue.is_empty() or not door_ready or float(state["since_s"]) < launch_gap_s or _returning_near(bay) or _visitor_passing(bay):
+	if queue.is_empty() or not door_ready or float(state["since_s"]) < launch_gap_s or rules.returning_near(bay) \
+			or _visitor_passing(bay):
 		return
-	var type: StringName = queue[0]
+	var type: StringName = queue[0]["type"]
 	for i: int in state["cradles"]:
 		if cradles.states[i] == CarrierCradles.State.FREE and cradles.takes(i, type):
-			queue.pop_front()
+			rules.launched(queue[0])
 			state["since_s"] = 0.0
 			_send(type, i)
 			return
@@ -163,10 +161,12 @@ func _advance_lift(lift: BayElevator, delta: float) -> void:
 	var ended: int = lift.advance(delta)
 	if ended == BayElevator.State.DOWN:
 		var state: Dictionary = _bays[_lift_bay[lift]]
-		var queue: Array = state["queue"]
+		var queue: Array[Dictionary] = rules.queue_of(_lift_bay[lift])
 		for i: int in state["cradles"]:
-			if not queue.is_empty() and cradles.takes(i, queue[0]):
-				_send(queue.pop_front(), i)
+			if not queue.is_empty() and cradles.takes(i, queue[0]["type"]):
+				var type: StringName = queue[0]["type"]
+				rules.launched(queue.pop_front())
+				_send(type, i)
 		lift.rise()
 	elif lift.is_free():
 		_moving.erase(lift)
@@ -180,7 +180,7 @@ func _start_lift(lift: BayElevator, move: Callable) -> void:
 
 # A lift bay at rest: it sinks empty for a trip, and takes craft drawn in down in a group.
 func _pump_lift(bay: String, state: Dictionary, lift: BayElevator, delta: float, door_ready: bool) -> void:
-	var queue: Array = state["queue"]
+	var queue: Array[Dictionary] = rules.queue_of(bay)
 	var aboard: Array = state["aboard"]
 	if not lift.is_free():
 		return
@@ -194,7 +194,7 @@ func _pump_lift(bay: String, state: Dictionary, lift: BayElevator, delta: float,
 			_start_lift(lift, lift.lower)
 		return
 	if not queue.is_empty() and door_ready and _clock_s - float(state["lifted_at"]) >= LIFT_CLEAR_S and _lanes_free(state) \
-			and not _returning_near(bay):
+			and not rules.returning_near(bay):
 		_start_lift(lift, lift.fetch)
 
 
@@ -242,21 +242,6 @@ func _bay_busy(bay: String) -> bool:
 	return false
 
 
-# Whether a craft coming home to `bay` is near its mouth: its launches wait, so nothing leaves into a craft waiting to come in.
-func _returning_near(bay: String) -> bool:
-	if int(held_in_bay.get(bay, 0)) == 0:
-		return false
-	for entry: Dictionary in _held.values():
-		var i: int = int(entry["cradle"])
-		if cradles.bays[i] != bay or not bool(entry["returning"]):
-			continue
-		var craft: Ship = entry["ship"]
-		if not bool(entry["flying"]) or (is_instance_valid(craft) and craft.global_position.distance_to(
-				carrier().global_transform * cradles.approach_point(i)) < RETURN_CLEAR_M):
-			return true
-	return false
-
-
 # Whether a craft is being drawn into `bay` now.
 func _capturing_into(bay: String) -> bool:
 	for key: int in _held.keys():
@@ -271,11 +256,10 @@ func _clear_queues() -> void:
 		_clear_queue(bay)
 
 
-# Puts a bay's queued craft back in the stock.
+# Calls off a bay's launches still waiting: their craft go back in the stock.
 func _clear_queue(bay: String) -> void:
-	for type: StringName in _bays[bay]["queue"]:
+	for type: StringName in rules.clear(bay):
 		stock[type] = int(stock.get(type, 0)) + 1
-	(_bays[bay]["queue"] as Array).clear()
 
 
 func _add_lift_nodes() -> void:
