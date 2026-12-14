@@ -106,7 +106,8 @@ def tasks(path: str) -> dict:
     with open(path, encoding="utf-8") as f:
         lines = f.read().splitlines()
     for line in lines:
-        m = re.match(r"\|\s*(?:M[\d.]+-)?(T\d+)\s*\|[^|]*\|\s*([^|]+?)\s*\|", line)
+        # The id cell is a bare id or a link to the task's page: `| T05 |` or `| [T05](m10/T05.md) |`.
+        m = re.match(r"\|\s*\[?(?:M[\d.]+-)?(T\d+)\]?(?:\([^)|]*\))?\s*\|[^|]*\|\s*([^|]+?)\s*\|", line)
         if m:
             rows[m.group(1)] = (short_title(m.group(2)), line.rstrip().rsplit("|", 2)[-2].strip())
     return rows

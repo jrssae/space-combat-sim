@@ -45,6 +45,13 @@ class TaskIdsTest(unittest.TestCase):
             write(root, "m.md", TABLE + "| M3-T07 | Wings | done |\n")
             self.assertEqual(set(task_ids.tasks(os.path.join(root, "m.md"))), {"T01", "T02", "T07"})
 
+    def test_tasks_read_linked_id_cells(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "m.md", "| [T08](m/T08.md) | A | Linked: detail | in progress |\n| [M3-T09](m3/T09.md) | - | Prefixed | done |\n")
+            rows = task_ids.tasks(os.path.join(root, "m.md"))
+            self.assertEqual(rows["T08"], ("Linked", "in progress"))
+            self.assertEqual(rows["T09"], ("Prefixed", "done"))
+
     def test_check_flags_unknown_ids_in_comments_only(self):
         with tempfile.TemporaryDirectory() as root:
             write(root, "docs/milestones/m9.5-x.md", TABLE)

@@ -26,148 +26,7 @@ references (Q32): after it, only stations are left to model.
 
 ## Decisions (the maintainer's answers)
 
-Q1 to Q30 were answered on 2026-11-13 unless a row gives another date. There is no Q31.
-
-| Q | Subject | Decision |
-|---|---|---|
-| Q1 | Which capital hulls | All capital warships in the references (the hull list below) |
-| Q2 | Faction fighters | Each faction's fighter is built with its carriers, so a carrier launches its own; every fighter reference is in M10 |
-| Q3 | Stations and big non-combat hulls | A later milestone; since Q32 only the stations stay later |
-| Q4 | Lengths (the STLs are at print scale) | T01 lists each ship's commonly quoted length with its published sources; the maintainer approves the table before any generator starts |
-| Q5 | `EA Panama class.STL` | A civilian cargo vessel (T51) |
-| Q6 | Shadow and Vorlon ships | The full show mechanics. T04 lists them with the maintainer (D12.11) before T43 builds them |
-| Q7 | Raider control ship | Dropped (no reference); it returns only if references are added |
-| Q8 | Earthforce renegades | A `renegades` faction on the same EA hulls and Starfuries with their own marking, hostile to Earth Alliance, set per scenario |
-| Q9 | Capital weapons | Most capital ships carry beams; some, mostly Earth Alliance, also carry interceptors. T03 gives every hull its own on that rule |
-| Q10 | Fidelity to the reference | The 90% rule (`docs/agent-workflow.md` "STL fidelity"; `tools/refview/compare.py`) for each hull with an STL: three silhouettes and the sizes, and per-part sections for large hulls (Q36). The Vorlon heavy cruiser's petals: its two STLs (2026-11-19; the Vorlon destroyer's since Q49) |
-| Q11 | Colours and textures | From show images of each ship (Q35), or of its faction's other ships where it has none; one style per faction; low and high texture sets for every hull and fighter (M5-T40's setting) |
-| Q12 | Faction relations | Every faction hostile to the raiders; renegades hostile to Earth Alliance; Shadows and Drakh hostile to everyone but each other; Vorlons hostile to Shadows and Drakh; the rest neutral. Scenarios override it |
-| Q13 | Minbari stealth | Yes, but milder than the Shadows' jamming (for example only a shorter lock range); T04 sets both rules |
-| Q14 | Weapons and balance | Settled in T03 with the maintainer, after T01: each faction's weapon kinds, their numbers, and the fights each hull must win or lose (as M5's Q31) |
-| Q15 | How capital ships fly | Newtonian, through the native flight step with a capital-scale `ShipSpec` (D12.4). The player can fly one, with AI gunners taking firing orders from a radial menu (hold fire, fire at will, target weapons only): T49, moved to M11 on 2026-11-18 |
-| Q16 | How capital ships fight | A native brain profile `capital`, settled in T03 as a whole. Starting point: hold its main weapons' range, bring beams and broadsides to bear, screen with interceptors, launch its fighters, withdraw through its own jump point when crippled |
-| Q17 | Targetable subsystems | Turrets, beam emitters, engines, launch bays, the bridge and the reactor, as a second level of the radial target menu (§18.19), shown on the target box |
-| Q18 | Blast sizes | From the class and what is aboard (reactor, magazines, fuel): a fighter's death can hurt a wingman within about 100 m, a capital's reactor reaches a few km. T03 sets the numbers |
-| Q19 | Disabled hulks | Kept for the mission as drifting rows (D12.7); no cap on how many stay (maintainer, 2026-11-21); the crew can scuttle a ship silently into a hulk, and Vorlon and Shadow ships never become one; boarding and salvage are later (M32) |
-| Q20 | Mines | Each faction lays its own minefields, placed by scenario and mission data around capitals and chokepoints; the hulls T03 names lay mines in battle too (for example the Narn). A mine ignores its own faction and its friends, triggers by proximity, blasts with D12.6's falloff and shows on the radar only at short range |
-| Q21 | The benchmark | The stand-ins go: the bench draws real classes from several factions (cruiser, destroyer and carrier sizes) with their real weapons; M4's bars are measured again |
-| Q22 | Who opens jump points | Only the larger classes (destroyers, carriers, dreadnoughts); smaller cruisers use a gate or another ship's point; fighters never. A point is sized for its opener; hulls wider than the gate's mouth (2 400 by 1 510 m) use their own; the ancients' arrivals follow T04 (the Shadows: Q44). T01 and T03 pick the list |
-| Q23 | Where the fleets are seen | A fleet sandbox scenario, capitals in free-flight encounters (raider carriers launching Delta-Vs, patrols), minefields, all from data; no story missions (M32) |
-| Q24 | Sound | Generated: each beam kind, interceptor fire, a capital's engines close by, the break-up, a reactor's blast, and the ancients' voices (the Shadows' scream, the Vorlon ships' tones) |
-| Q25 to Q30 | The raider strike carrier, built first (T19) | No weapons; opens its own jump points; has hull points (docked fighters die with it; sections come with T08 to T11). Its fighters arrive docked or out of its point beside it, by data per raid, and latch back onto free cradles when the raid is over, when badly damaged or before a jump; it waits with a time limit, then leaves them. It hangs back, turns away from attackers and jumps out when its hull is low or the raid ends. Length: none is published; pinned at **112 m** (the clamp pins' tips are 15.24 % of the length apart, 17 m for a Delta-V); surface option A, show green |
-| Q32 | Which ship models (2026-11-19) | Every remaining ship model (T50 to T60). Big hulls use the capital framework (T05), small civilians M5's civilian pipeline. M11 keeps the Thunderbolt's `ShipSpec`, cockpit and unlock |
-| Q33 | The ship catalogue as data (2026-11-19) | A new task, T61, before T05 and the hull tasks, so registering a hull is one entry and one `.tres` (M9.5's Q4) |
-| Q34 | When M10 starts (2026-11-20) | Right after M8 is accepted, before M9.5 (then M8.5) and M9, which were planned to come after M10 |
-| Q35 | Show images (2026-11-20) | Verified by the maintainer on 2026-11-20, who supplied the missing ones: `references/show/m10/<hull id>/` (gitignored; the Primus is `centauri_primus`) with `SOURCES.md` and `index.html`; T01 uses them |
-| Q36 | Section measure for open STLs (2026-11-20) | A new small task, T62, before any hull work: the section measure cannot be trusted on STLs that are not watertight |
-| Q37 | What M9.5 left for M10 (2026-11-20) | The catalogue pages `ai-profiles.md` and `factions.md`, `adding-a-hull.md`, the native splits and splitting grown GDScript files are done in M9.5, after M10, not in M10 (2026-12-09: moved into M9.5, which runs now with M10 paused; `adding-a-hull.md` not needed, the howtos cover it) |
-| Q38 | Budgets (2026-11-20) | T05 proposes a triangle and texture (VRAM) budget per class (fighter, small craft, cruiser, capital, dreadnought) from a GPU test with several hulls in view; the maintainer approves it; every hull task stays within it |
-| Q39 | Parallel agents (2026-11-20) | At most two at a time unless the maintainer says otherwise |
-| Q40 | A generic STL-to-model builder (2026-11-20) | Studied and declined: it passes silhouettes only at 2 to 6 times the triangle budget and fails sections on multi-part and organic hulls. Hulls stay hand-written generators |
-| Q41 | Centauri Primus | T27 is the Primus-class battlecruiser (the earlier reference was removed): one generator, the mass driver an optional fitted part (two variants, two STLs). T01 checks its 1 586 m against the gate's mouth and what the second STL adds |
-| Q42 | Khnar super freighter | Dropped (T54): the maintainer removed its reference |
-| Q43 | Mining transport doors | T56's doors are moving parts, open and closed, from its two STLs (as the Vorlon petals); the 90 % compare runs on both states |
-| Q44 | Shadow transits | The battlecrab, and the Shadows' other ships unless T04 says otherwise, use no jump points or gates: they shimmer in and out of hyperspace (`Transitioning to hyperspace.png` in `references/show/m10/shadow_battlecrab/`) |
-| Q45 | Minbari and ISA skins | A hexagonal grid, not the panel mosaic other hulls use: T28, T33, T34, T39's Nial, T58's Flyer |
-| Q46 | Vorlon and Shadow exteriors | Organic, with no seams or panel lines; Vorlon ships glow faintly with bioluminescence |
-| Q47 | Minbari, ISA and Drakh exteriors | Semi-organic: organic shapes with visible seams and panels (the hexagonal grid on Minbari and ISA hulls, Q45), not seamless |
-| Q48 | Starting beside M8 (2026-11-20) | M10 starts now, in a worktree on branch `m10`, while M8 finishes in the main checkout; `m8` is merged into `m10` (no more fast-forwards of `m8` onto `m10`). T01 stops after the lengths table and the gate-mouth check for the maintainer's approval, then writes the per-hull descriptions while the first generators start. At most two agents at a time; Fable tasks first once unblocked |
-| Q49 | T01's lengths and identifications (2026-11-20) | `docs/assets-capital.md`, "M10 lengths (T01)", approved with these changes. Sunhawk and Firehawk both **197 m** (the files' 350 m are wrong). Drakh carrier **3 316 m** (the Drakh cruiser's figure, same shape), uses gates (canon). Victory **2 012 m** (fits a gate, still opens its own points as a destroyer). **Vorlon remap**: T36 is the **Vorlon destroyer**, 131 m, from `Vorlon_Destroyer (missing pedals) - 131m.stl` and the two petal STLs; T60 is the **Vorlon heavy cruiser**, 1 528 m, from `Vorlon Dreadnought - 1528m.stl`; there is no separate Vorlon dreadnought. Battlecrab: 1 500 m is the leg span (largest extent). **Launches follow the sources strictly**: Hyperion 6 Starfuries and 2 shuttles; Avioki, Firehawk and Primus none (so the Falkosi and the Sentri have no carrier in M10). Pipelines: the Panama and the construction tender on the civilian pipeline; the Shadow scout on the capital framework with the battlecrab's organic parts; T53 and T56 one generator with a liner and a mining variant (doors moving, Q43). The jump-point first list is T03's starting point, the White Star opening its own points included |
-| Q50 | T01's open points (2026-11-20) | The White Star launches **4 Nials** and the Victory **Starfuries, Thunderbolts and Kestrel shuttles**, as the sources give (the Thunderbolt flies once M11 makes it flyable; until then its slots launch Starfuries). The mining transport is **632 m** closed (716 m open), sharing the Asimov liner's sphere and scale. The Explorer's **bow is the end with the dome and the launch bay** |
-| Q51 | T07's capital flight (2026-11-20) | **Broadcast** by class, heard by every side: cruiser 200 km, capital 500 km, dreadnought 1 000 km (`data/capitals/capitals.json`); small craft keep today's rules. **Propulsion** per hull in its `ShipSpec`: `reaction` (EA, Drazi and other reaction drives: mains, and retros where the hull has room, stand-ins at the mains' places at 50 % of a main by default; one with no retros flips and burns) or `gravitic` (e.g. Minbari, Vorlon, Shadow, ISA: thrust along any axis at a per-hull fraction, no flip); the hull tasks take the mode and the retros from T01's notes, T03 confirms. The test cruiser is reaction with stand-in retros and opens its own jump points (test hull only) |
-| Q52 | Half-size low texture sets on fighters (2026-11-20) | The **Thunderbolt (T50) is the test**: its low texture set is built a mip level down (T05's rule) and shown side by side with a full-size low set, the same close views (5 to 15 m), lit and dark. If the half size reads soft, the maintainer chooses full-size low sets for fighters. The older hulls' low sets (Starfury, raider fighter, the civilians) are not converted for now. **Settled (2026-11-20): half-size low sets for new fighters**, after the comparison sheets (`references/screenshots/M10-T50 Thunderbolt/low_set_half_vs_full_lit.png`, `_dark.png`); a fighter whose low set is half size names its own glow map and the fighters' livery and glass materials take it; the older hulls' low sets stay as they are |
-| Q53 | T03 weapons and balance concept (2026-11-21) | **No armour**: capitals get large hull points; traits `kinetic` and `push` only. **Scale**: an unescorted Omega (interceptors and guns working, no fighters launched) lasts 10 to 15 min against 12 Starfuries, the squadron losing about half: the Omega has 30 000 hull points (a Starfury's capacitor caps it at about 18 dps), capital weapons set so equal capitals take 4 to 8 min. Power ladder approved (younger within 1.5x, Minbari and ISA about 2x, ancients about 4x until T04); the added anti-fighter guns and interceptors approved. Mines in battle: the G'Quan's energy mines and the Vorchan's guided mines only; the Omega's in scenario minefields. The Nova is a dreadnought with 24 Starfuries and the Omega's six particle beams at 80 %; the Omega launches 32 Starfuries; G'Quan 12 Frazi, battlecrab 6, Drakh carrier 24, Warlock 12, Stormfalcon 1 + 12 Sky Serpents. Centauri ion cannons not kinetic; the Panama unarmed. Everything else as drafted: docs/assets-capital.md, "Weapons and loadouts (T03)", `data/capitals/loadouts.json` |
-| Q54 | Capital re-balance (2026-11-21) | The maintainer judged T03's ladder: more damage for the Shadow battlecrab, Vorlon heavy cruiser, Victory, Warlock, Sharlin, Drakh carrier, Vorlon destroyer, Shadow scout and White Star; less for the Hyperion, G'Quan and Explorer. Applied as a per-hull `damage_scale` in `data/capitals/loadouts.json` (hull points unchanged); the table is in `docs/assets-capital.md`, "Re-balance (Q54)". Power (hull x anti-capital dps, Omega = 1) becomes: battlecrab and Vorlon heavy cruiser 12, Victory 5, Warlock and Sharlin 3, Drakh carrier 2, Nova 1.35, Vorlon destroyer 1.2, Primus 0.74, Shadow scout 0.6, G'Quan 0.5, White Star, Explorer, Avioki and Stormfalcon about 0.3, Hyperion 0.2, Vorchan and Xill 0.13. Balance bars are written as group matches by the square law (N ships even with M Omegas when N = M / sqrt(power)); T16 tunes from here and the maintainer may adjust later |
-| Q55 | Renegades and the disguise (2026-11-22) | Renegades may come from **any faction** (Centauri renegades show as Centauri): each broadcasts its parent faction's transponder until it fires, **capitals included**, revealed per ship. Far ships' own guns respect the disguise (done, T02); near capitals' missile picks too (T14); station grids and turrets keep the true faction. Close tells: red X marks and red engines (EA renegades) (T02, T14) |
-| Q56 | Weapons (2026-11-22) | **No push beams for any race**: the Brakiri have only pulse lasers and interceptor lasers (fix T03's data and T14's Brakiri weapon; drop the beams' `push` trait). Beam charge times (0.5 s pulsed, 1 s sustained), colours and widths stay as placeholders. Thunderbolt x1.3 heavy-fighter blast approved (T03, T12, T14) |
-| Q57 | Hulks and handling (2026-11-22) | Hulk stage times stay (2/6/3 s); **no hulk cap**; scuttling is **silent** (the ship stops firing and becomes a hulk); a destroyed hulk blasts like any ship of its kind; Vorlon and Shadow ships never become hulks, they always explode. The Omega is fast, brakes well for its size, but turns slowly. Subsystem aim points (rotors at rest, engines and bays at their section's centre) are fine for now (T10, T18) |
-| Q58 | Bays and hulls (2026-11-22) | Omega and Nova: **one forward-facing bay** on the forward hull's front face above the two oval retro thrusters; both need refinement (the Nova's bay-mouth cut 0.80-0.84 is not accepted). Omega name letter fixed grey-white; no far marker (the HUD marker is enough). **Hyperion**: new reference `references/EA-Hyperion-V5c.stl` and colour stills in `references/Hyperion/`; 6 Starfuries from 3 single-fury bays (like Cobra bays) **in the mid-spine bump's flanks** (3 bay openings in its port face, 3 in its starboard face); the Hyperion's launch and docking bays have **no glowing outer edge** and **roll-down doors** that close whenever a bay is not in use (open for a launch or a docking; T17 drives them), re-docking in their own bays; a shuttle docking bay on the **rear of the conning tower**, launching over the Starfury bays. V5c's groove round the hull is not in the ship (paint lines only); its ball turrets are wrongly single-barrel (take the double-barrel turrets from `EA Hyperion Class Heavy Cruiser.stl`); the front antenna array: compare both STLs and **discuss with the maintainer** before building (T21, T22, T23, T17) |
-| Q59 | Ship line-up (2026-11-21) | The comparison mission is `ship_showcase`: every finalized hull is parked still in its faction's row beside Babylon 5 for fly-bys of scale and look; each hull task adds its own (T64) |
-| Q60 | Subsystem targeting by kind (2026-11-22) | **No sub-targeting of single parts**: the target menu offers a subsystem only by kind (weapons, engines, bays, and any other kind with several parts), never one part. Targeting a kind aims at **the nearest of its parts that is still active**, re-picked as parts are lost, until none is left. Single-part subsystems (bridge, reactor) are targeted as now (T18, T65) |
-| Q61 | Omega and Nova forward hull (2026-11-22) | The Omega and the Nova are the same ship with a rotating section inserted, and the launch bay and face details of both disagree with their STLs. **Checks first** (T66: slice sweeps, front-face depth maps, STL against STL, screenshot sheets), then **one shared EA forward hull** built from the best source per detail (T67), carrying the Omega's hull-letter placement on the Nova |
-| Q62 | Omega and Nova bows; ship names (2026-11-22) | No shared builder after all: the Omega and the Nova keep their own generators; their lengths are right and their scales differ. Both bows are the **open frame**, with the **octagonal launch bay** (not the red square). Names: Novas after scientists (Schwarzkopf, Einstein, Bohr, ...; done), Warlocks after magic and lore creatures and elements (Foxfire, Titan, ...; T24), Explorers after explorers (Cortez, De Soto, ...; T52) |
-| Q63 | New Omega reference (2026-11-22) | The old `EA Omega Destroyer.stl` is removed. The new reference is a 4-part print kit from https://www.thingiverse.com/thing:4225115 (in README.md) (**corrected 2026-12-04, Q118: the kit is https://www.thingiverse.com/thing:4267322**, CC BY-NC-SA): `references/EA Omega head_x1.stl`, `middle_x1` (drum hub), `rear_x1` and `outerrotate_x2` (two drum arms), in mm, standing on the print bed. The old whole-ship STL is back as `references/EA Omega (lacking detail).stl` for the gaps between the forward hull, the spinning section and the rear hull (layout only). The agent assembles the kit (head + middle + rear along the axis, the two arms opposite each other round the hub, fitted by join faces and checked against `references/ships/Omega/`) and shows the assembled kit to the maintainer before any build. The length stays **1 714.3 m** (about 17.44 m per mm); print-only features (flat print faces, pegs and sockets, support ridges) are not part of the ship (T68) |
-| Q64 | Hyperion look approved; skins and bays (2026-11-22) | The refined Hyperion (V5c, old-STL antenna, brighter look A) is the best ship so far; its **skin** (light grey plates with small patches of medium and darker grey, shallow soft seams: `HyperionMosaic`/`PatchPlates`) is the model for the **Omega and Nova skins** too (T67, T68). The Hyperion carries its name, hull number and an emblem in the EarthForce emblem's place, **drawn from scratch in code but kept close to the show's design** (maintainer: a free fan project, it need not differ much; still no copied or ripped logo file). **Omega and Nova bays: no glowing outer edge and no doors** (the red light stays inside); only the Hyperion's bays have roll-down doors |
-| Q65 | Small EA craft lengths; Hyperion number (2026-11-23) | New lengths: the **construction tender 8 m** (was 50 m), the **Kestrel atmospheric shuttle 29 m** (`ea_atmo_shuttle`, was 25.59 m), the **crew shuttle 38 m** (`ea_shuttle`, was 18.64 m) (T69). The Hyperion's side hull number is **white with a black outline**, like the bow name (T22) |
-| Q66 | Panama size; work order (2026-11-23) | The **Panama** keeps its proportions and is scaled to **20 m tall**: about 124 x 31 x 20 m (was 180 x 45 x 29; T71). Work order, Opus, one task at a time: T22's bays (in progress), then T67, T68, T14, T71; small checks (T70) may run beside them |
-| Q67 | New approved lengths; the Drakh (2026-11-23) | The lengths now in the STL file names are approved and **replace T01/Q49's**: Brakiri Avioki **1 000 m**, Drakh carrier **7 000 m** (`Drakh carrier 7km.STL`; too big for the jump gates: it **opens its own jump points**), Drakh fighter **215 m**, ISA Victory **2 990 m**, ISA White Star **266 m**, Shadow scout **356 m**, Vree Xill **500 m**, Narn G'Quan **1 400 m**, Narn Frazi **16.8 m** (and as before Vorchan 360, Warlock 1 992, Sharlin 1 600, Explorer 6 103, Asimov 600, mining transport 600, Nial 22, Shadow fighter 15.3, Minbari Flyer 40). The **Drakh fighter** is a multi-crew vessel a little smaller than a White Star and a fairly even match for one: built on the capital framework like the Shadow scout (T40). The **Drakh carrier holds 40 Drakh fighters, hanging on the outside of its belly** (was 24, Q53). STL file names in this file now match `references/` |
-| Q68 | Interior layer for every hull (2026-11-23) | The Hyperion is complete (T22 closed). Every ship with an open interior (bays, halls, hangars, docks) gets an **interior layer** like B5's, so sunlight never falls into the halls and only the interior's own lights (red bay lights, lamps) light them: T72 adds it to the hulls already built; from now on it is part of the hull checklist for every ship in progress and every ship still to be built |
-| Q69 | Seam defaults (2026-11-23) | The Hyperion's final seam depth and width (commit 5e083eb9: grooves 0.22 of the old fleet depth, lines 0.6 as wide, line darkness 0.89, the softer fine panel grid) become the **defaults for every ship**: all hull generators and styles that draw seams use them unless a style overrides them on purpose. So does the Hyperion's **patch scheme**: each ship's own main colour, with some mosaic panels a little darker and a few a few shades darker (`PatchPlates`), the shades taken from that ship's colours. T73 makes them the defaults for new hulls; T74 applies them to the existing ones |
-| Q70 | Hot paths to Rust (2026-11-23) | Three GDScript costs move to native Rust: the **capital helm** (T16), **beam hit landing** (T75; 6-9 µs per hit, a sustained beam lands every tick) and **blast landing** (T76; 170-220 µs per blast, almost all GDScript) — no fleet measurement needed first: big capitals blowing up beside groups of mines and fighters make blast chains common. 1 and 6 threads identical, parity green |
-| Q71 | Nova weapons, hangar and handling (2026-11-24) | The reference with guns has 18 twin gun pods and nothing else, so the Nova carries **no beam weapons** (replaces Q53's "the Omega's six particle beams at 80 %"; `ea_sweep_beam_nova` is gone) and **no separate interceptor domes**. Of the 18 pods, the **4 midship pods** on the middle ring lug (above and below the outriggers each side, x ±95, y ±75.5, z 745.7 m), whose fire ahead the fore lug's pods block, are **interceptors** (`ea_interceptor_pod`) that swivel on a turret ring through the half sphere over their plate; the other **14 are fixed forward-firing pulse cannons** (`ea_pulse_cannon_fixed`, `bolt_fixed`, no traverse; the aft lug's 4 fire astern). **Hangar:** 24 Starfuries, launched and recovered through the forward bay on a **hidden elevator** in its floor (bay hardpoint data for T17; no animation yet). **Handling:** about 3x the Omega's: rates 3/3/2.4 deg/s and 3x its angular acceleration (about 0.0054 rad/s²), linear thrust and braking unchanged; to be tuned later. Applied in T67. **2026-11-24 (M10-T14 review):** the hangar block's two pods (`pulse_hangar_r/l`), whose fire ahead the wing pods block (as in the STL), swivel on a ring through the half sphere over the block's flank, the interceptor pods' range of motion, but stay **pulse cannons** at **75 % of the fixed one's power** (`ea_pulse_cannon_swivel`, 2 x 11.25 / 2 s): the Nova carries 12 fixed pulse cannons, 2 swivel pulse cannons and 4 interceptor pods. Applied in T14's review round |
-| Q72 | Damage by what is hit; when a ship dies or goes dark (2026-11-24) | **Only the part a shot hits takes its damage**, whatever the shooter targeted: a hit on a subsystem (a mount, an engine, a bay, the bridge, the reactor) takes the full damage off that part and **half** of it off the hull; a hit on the ship that is no subsystem is hull damage (it lowers the section it lands in and the ship's total; sections stay, and a lost section still takes what it holds); a hit on a lost section is hull damage (no more half passed on to the nearest live section). The **reactor at 0 % explodes** the ship (no shut-down stage first); the **bridge at 0 %** makes the ship a **hulk**, and so does the **hull below 10 %**. A hulk has **no power**: every light out, no weapon fires, nothing launches or docks. Vorlon and Shadow ships explode where others become hulks (Q57). These rules hold for **capitals and stations**; Babylon 5 is always destructible (no mission flag protects it; losing it fails the mission). Replaces T08's reactor and bridge rules (T65) |
-| Q73 | Carrier launches and recovery (2026-11-24) | The Nova's hidden elevator (Q71) is **animated**; its 24 Starfuries are **two wings of 12**, launched one wing at a time (the first when a threat appears, the second when the threat grows or the first takes losses). The Kestrel's wing fold is **animated** (the wings their own meshes, folded up before it enters the Hyperion's shuttle bay, down after it leaves). Each Hyperion roll-up door opens **only for its own craft's launch or recovery**, then closes. The EA carriers (Hyperion, Omega, Nova) recover their fighters as the raider carrier does (Q25 to Q30: the fight over, badly damaged, before a jump; a timed wait, then they are left) (T17) |
-| Q74 | New tasks and work order (2026-11-24) | Three new tasks: **T77** orders for an allied capital, **T78** the target box's wireframe for every ship, **T79** the Starfury cockpit's flicker. The Panama (T71) takes mass and hull points by its volume (x 0.33), thrust set so its acceleration is unchanged. Work order, Opus, one task at a time: T73, T71, T72, T14 (no Brakiri push beams, Q56; the disguise in near capitals' missile picks, Q55), T65, T13, T16, T17, T77, T78, T79. T68 and T74 wait for the maintainer |
-| Q75 | More tasks (2026-11-24) | Five new tasks: **T80** a review of the open ITF project (https://gitlab.com/croxis/itf) for ideas and sounds, **T81** small red lamps on the tips of the Omega's and the Nova's four posts round the launch bay, **T82** Babylon 5 at **11 miles (17 703 m) long**, with the STL checked again by horizontal and vertical slices and its lighting reviewed, **T83** an evaluation of Godot 4.8's new features, **T84** the Hyperion's dome, forward dish, belly guns and midship turrets from `EA Hyperion Class Heavy Cruiser.stl`. Work order: after T79 unless the maintainer says otherwise |
-| Q76 | Pulse cannons, interceptors, the Starfury, beam colour (2026-11-24) | Capital **pulse cannons** fire **3-shot bursts over about 1 s** (they may stop early), then a **2 s recharge**. An **Omega** pulse mount does about **3x a Starfury's pulse bolt (about 30 a bolt)**; the **Warlock's** a little more (about 33); the **Nova's** fixed twin pod **80 % of an Omega mount** per pod (about 12 a barrel: an older, simpler ship with a sturdier hull, never more total damage than the Omega), its two swivel pods 75 % of that; the **Hyperion's forward fixed guns** about the Nova's fixed pods. Other races' pulse guns are settled per hull task. **Interceptors stop every bolt** (pulse, plasma, railgun, fighter guns) and missiles and torpedoes, never beams (T13). The **Starfury** fires its **two cannons** and is buffed; capital turrets hit harder but traverse slower than a Starfury flies; the balance is run again to Q53's target (a lone Omega lasts 10 to 15 min against 12 Starfuries, about half the squadron lost), and the fighter balance re-tuned (raider toughness or numbers) so fighter fights feel as before; checked again after T13. The Omega's and the Hyperion's **beams are red** (bolts stay orange). Applied in T14's follow-up round |
-| Q77 | Balance after Q76 (2026-11-24) | Anti-capital weapons (heavy plasma, beams, torpedoes) **keep firing at fighters**; balance is tuned by numbers. The equal-capital duel (Q53: 4 to 8 min, now about 3 min) is met by **lowering the other weapons** (beams, heavy plasma and the like), never the pulse cannons Q76 set. The fighters-against-a-lone-Omega target (10 to 15 min, about half the squadron lost) **waits for T16**, whose fighters fly real attack runs; checked again after T13. The Hyperion's "stubby side wings" that hold its beams are the **mid-bow flank pods** (today's `plasma_flank_l/r`, x +-71, z -210) (T84). The Explorer's pulse guns are settled in its hull task (T52). Update the same day: Q76's pulse cannons alone end the equal-capital duel in about 205 s (every other weapon zeroed), so lowering the other weapons cannot reach 4 to 8 min; that bar also **waits for T13**, whose interceptors stop bolts (an estimated 300 to 340 s at 40 % intercepted); no numbers changed |
-| Q78 | T65's open points (2026-11-25) | **The reactor's shut-down stage returns:** a reactor at **10 %** powers the ship down and makes it a **hulk** (Q72's no power: lights, weapons, launches and docking off); the reactor at **0 %** still explodes it, hulk or not. Vorlon and Shadow ships keep exploding where others become hulks. **No retune now** (the Omega's 89-91 % after 12 Starfuries, the 145 s duel): everything is rebalanced later. The **station-damage bar** in the 12-raider grid raid is **lowered** to what the raid now does (raiders mostly hit the defence guns), to be rebalanced later. **A docking aborts at once** when the station or ship being docked to loses power, even one already under way (T65) |
-| Q79 | The Starfury's default fire mode (2026-11-25) | The Starfury starts in **alternating** fire (Q76 had left it linked), so the tutorial's lesson order (linked first, then alternating) stays as written and its first check is not passed for free. Tests expect alternating; a test that needs linked sets the mode itself (T14) |
-| Q80 | Launches on power loss; the brain mix after Q79 (2026-11-25) | A **launch already under way** when the station or carrier loses power **finishes**; only new launches are refused (T65). With alternating fire (Q79), `test_brain_tolerance`'s behaviour mix against the M4 GDScript recording is off by 5.5 points on one seed (evade, spread seed 1; the bar is 5): **investigate why before any test change**; 599d62ef stays unpushed until then (T14). **Found and fixed (2026-11-25, T14):** a hit's reaction counted from the latest hit, so a hit every 0.125 s kept resetting a raider's 0.25 s reaction and it evaded only once the burst stopped; it now counts from the first hit not yet answered, in the native brain and `AiPilot` alike. Every seed is back within 5 points (worst 3.6, furball seed 1); the native parity entries re-recorded (`tests/fixtures/parity/README.md`). Balance suite: the dogfight finishes 0 of 5 seeds in 360 s (2 of 5 before; pending as before), the sandbox clears waves 1 and 2 with 1 wingman left (wave 1, 3 left before), the Saturns unchanged, the grid's mean 102.2 s (101.9), the tutorial passes |
-| Q81 | T13's interceptors (2026-11-25) | The maintainer took every recommendation: **4 pulses a second per mount** (`cycle_s` 0.25; the Nova's pods 2/s); **real pulses** with lead and seeded spread that can miss, as the station grid's batteries; **toughness** 1/2/3 is that many pulses; each side guards **its own hull plus friendly capitals and stations** (not fighters); **missiles and torpedoes first**, then the shot that would hit soonest, own hull before friends; **friendly-fire bolts and a still-disguised shooter's bolts are not shot**; **one kernel for capitals and the B5 grid**, and the grid takes toughness too; **no retune**: the duel and the Omega against 12 Starfuries are reported only (Q78); far capitals are left to **T85**; the grid's pulse, burst and sound (pitched up) for now. This settles the open questions in T13's section |
-| Q82 | Our own Starfury gun sound (2026-11-25) | A new task, **T87**, after T13: our own Starfury shot made by synthesis in `tools/procgen` to sound very close to `references/starfurybolt.wav` (1.08 s, mono, 22 kHz; nothing from it copied into the repo, `DISCLAIMER.md`). **95 %** means log-mel spectrogram similarity >= 0.95, loudness envelope correlation >= 0.95 and length within 5 %, then the maintainer's A/B by ear (H) before it replaces today's `pulse_fire`. **Full length**, the tail faded when the same ship fires again, so rapid fire stays crisp. **Larger weapons**: pitched down and lengthened, by a per-weapon table the agent proposes with samples for the maintainer to hear first. **Raiders**: the same sound **+3 semitones** (about 19 % higher), same length; `raider_fire` is dropped |
-| Q83 | Centauri shuttle skin (2026-11-25) | Solid colour with small darker patches in the style of the Agamemnon textures, shifted to Centauri purple, instead of the panel mosaic (T58). The pattern is generated in code (`PatchPlates` at two or three sizes, no seam lines); the Agamemnon files are a style reference only, never copied or sampled. The A/B/C options vary within this style (purple's hue and depth, patch density and darkness, the gold); the Minbari Flyer keeps the hexagonal grid (Q45) |
-| Q84 | The Asimov liner and its shuttles (2026-11-25) | T53 builds a **screen-accurate or screen-plausible** liner from `references/EA Asimov liner 600m.stl` (600 m) and the stills in `references/show/m10/ea_asimov/` (more from the web only if those leave a part unclear). It is **unarmed**. Its **habitat band rotates** (a `CapitalRotor`, as the Omega's drum); the forward face, the bay and the collars stay still. **Docking:** an internal **shuttle bay** behind the hexagonal mouth in the sphere's forward face (about 45 x 30 m in the STL) holding **two at once, one crew shuttle and one Kestrel** (the Kestrel folds its wings, Q73), plus **four external docking collars** on the forward ring pods, where a crew shuttle mates by its stern hatch. **Playable:** AI crew shuttles and Kestrels dock in the bay and at the collars and launch again, on M8-T06's docking autopilot made to serve a ship-borne dock; a test scenario lets the player fly a crew shuttle and hold X to dock. The liner **holds station** while shuttles dock (no docking under way). Passenger counts and the evacuation loop stay M24's; the shuttle as a full player ship stays M24's. The generator takes a **variant** option so T56 (the mining transport) follows as its own task |
-| Q85 | Asimov liners in free flight (2026-11-25) | T53's stage 3 adds the liner to `StationTraffic` as civilian traffic: it **arrives through the jump gate**, travels to Babylon 5 and **holds station off the docking sphere**, launches **its two shuttles** (the bay's crew shuttle and Kestrel), which fly into **B5's main docking bay** by the existing lane and queue with the other traffic, **unload**, come back, then **load** (a second round trip out and back), and the liner leaves **back through the gate**. It stays **15 to 30 min** (seeded). On average **one liner every 20 min** of free flight, timed from the last one's departure so visits rarely overlap; about **1 visit in 10** brings a second liner at once (never more than two, each with its own standoff spot). Seeded per-entity, never the wall clock (gameplay time). A `traffic liner` console action spawns one on demand |
-| Q86 | Asimov liveries (2026-11-25) | The liner has **several liveries**: the show's **green** (the default, the first ship) and **at least three more** in the same scheme (white sphere, the same band layout and window rows, grey hub and engines) with a different band colour, so liners can be told apart. A livery belongs to the ship: picked from its name (`data/ships/names.json`), so the same liner always wears the same colours. Where the build allows, the band colour comes from a mask in one atlas, not an atlas a livery |
-| Q87 | Asimov skin (2026-11-25) | The liner's whole surface takes the **Agamemnon pattern** (`references/Agamemnon_B5_FBX/Textures/`: the base colours, hull-plate bump and scratch patterns) **instead of the panel mosaic**, recoloured to the liner's white, greys and its livery band colour (Q86). As Q83: generated in code (`PatchPlates` at two or three sizes and code-made scratches), the Agamemnon files a style reference only, never copied or sampled. The A/B/C options vary within this style |
-| Q88 | Asimov names (2026-11-25) | Every Asimov-class liner is **named after a science-fiction author**, `Asimov` first (the show's), e.g. Heinlein, Clarke, Bradbury, Le Guin, Herbert, Verne, Wells, Butler, Sturgeon, Pohl, Niven, Dick, Shelley, Bester. The show's *Callisto* is kept as the one exception, right after `Asimov` (the maintainer, 2026-11-25; first written as left out, not being an author) |
-| Q89 | Centauri shuttle look (2026-11-25) | **D2 chosen** (T58): violet #7540B0 (machinery #3A1F60, gold #DEBA60) under Q83's soft darker mottle, gold lines, small gold panels and a crest either side of the spine, a narrow brass strip down the violet spine, round red-orange lamps along the wings' trailing edges. The other options are dropped |
-| Q90 | Minbari Flyer pattern (2026-11-25) | Pale blue, a darker blue and purple fading into each other; on every hull lobe a dark line running lengthwise, with short curved tiger strokes branching from it towards the lobe's edges, tapering and fading out: soft edges and curves, **no straight lines or corners** anywhere. The fins and the crossbar may stay the darker blue with the same strokes; the hex grid (Q45) stays, subtle, underneath; a low-gloss paint so the top does not wash to white. References: the maintainer's orthos, painted miniature and stills in `references/show/m10/minbari_flyer/` (T58) **Final (2026-11-25, accepted on `minbari_flyer_p1_round3_sheet.png`): pattern P1 only.** The pale grey body is unchanged; the bands' cores are violet purple #7A3CB6 inside blue outlines about 2.2 m wide at the root, fading into the grey; lengthwise spine lines only on the fuselage, the two pods and across the crossbar (the smaller lobes carry bands without a line); the fins' outer faces are bright blue with purple bands; hexagonal panels on every surface (Q45) |
-| Q91 | Minbari Flyer armament and handling (2026-11-25) | **Two forward-facing plasma guns** mounted near the central pod, about a Starfury's gun power; manoeuvrability lower than a Starfury's. Replaces the Flyer's "unarmed civilian" entry (T58 stage 2) |
-| Q92 | Minbari Flyer drive (2026-11-25) | A **gravitic drive** (Q51): no plume, but it glows. The front vertical stabilizers carry forward- and inward-vectored thrusters that make small plumes when used (hardpoints in T58's stage 2) |
-| Q93 | Centauri and Kestrel shuttles (2026-11-25) | For T58's and T57's stage 2: (1) the Centauri shuttle has **no tail fin** (built to the STL, confirmed); (2) it uses the EA ships' conventional **reaction** drive (Q51): visible plumes from its two main nozzles, retros as built; (3) **no weapons** on the Centauri shuttle or the EA shuttles (crew shuttle and Kestrel); (4) **no docking collar** on the Centauri shuttle: like the Kestrel it only lands in bays (no `docking_ports`); (5) **no RCS on the wing tips** of the Centauri shuttle or the Kestrel (`ea_atmo_shuttle`): the side thrust sits on the outside base of each wing (the wing root's outer face); the ports move on both craft in stage 2 (`assets/ea_shuttles.py`'s `atmo_ports` and its tests, the hardpoints test and the Kestrel's GUT test kept green); (6) the **wing-fold animation stays in T17**, which now also folds the Centauri shuttle's wings (it is an atmospheric shuttle too); (7) both shuttles' flight tuning is left until later |
-| Q94 | Damage state owner and the per-tick hit summary (2026-11-25, T75) | **Option A:** one native damage store owns every hull's, section's and part's points (capitals, stations with Babylon 5's sections and grid mounts, fighters' `HullHealth`) and applies the Q72 rules; every source calls it (bolts, rams and the console one call a hit, beams one batch a tick, T76's blasts later); `CapitalDamage`, `StationDamage` and `HullHealth` become thin readers and events are raised once each. Beam hits raise no per-hit `hit_taken`/`damaged`: each damaged ship gets **one summary a tick** listing **every attacker that hit it** that tick, the total damage and the sections and parts hit; the AI's attacker memory, `carrier_jumps`, the `section_hit` counters, the HUD's damage zones and the core's hull column read it. Tests read a native hit log; damage values byte for byte. Done in two pieces: the store (bolts, rams, console through it), then the beam batch |
-| Q95 | Asimov look, bars and forward cavity (2026-11-25) | After the A/B/C sheet (T53). **Look:** B's warmer white and denser, darker patches **with C's window rows on the band**; A and C are dropped. **Green layout as the show's:** a band-coloured **ring** round the forward face with a thin white rim inside it (between the face's grey collar and the ring), and **narrower bars** running aft from the ring across the band (not the whole forward cap, not 22.5 degree meridians). **Ring narrowed (the maintainer, 2026-11-25, after the round 2 sheet):** about as wide as one bar, with white panels between the bars behind it back to the aft window band; the skin behind the ring turns with the band so the bars meet it. **Six or eight bars, by ship:** the count is picked from the ship's name as the livery is (Q86) but apart from the colour, so the names give varied pairings; the *Asimov* has six (the stills). One atlas for all: the bars are drawn by the band's shader, not baked. **Forward cavity as the show's:** a deep bowl in the forward face with the spine running into it and structure on its walls, a **screen-plausible exception to the 90 % rule for the face only**: the silhouettes and every other part's sections still pass, the face's planes that cannot are exempted by name in `ea_asimov_fidelity.py` with this reason. The hexagonal shuttle-bay mouth stays (in the bowl's floor; stage 2's bay behind it, Q84) and the collision stays honest round the cavity. Break-up chunks wear their ship's livery. (The maintainer's brief called this row Q89; Q89 to Q94 were taken by then) |
-| Q96 | Asimov shuttle bay: option A (2026-11-26) | After T53's stage 2 found no hall that fits inside the fixed forward section (`docs/assets-capital.md`, `ea_asimov`): **option A.** The turning band's collision is a **ring round a fixed, non-rotating core** (the band is a habitat ring; nothing changes to look at), and the **hall runs about 70 m straight back** behind the hexagonal mouth inside that core, with **two berths side by side**: one EA crew shuttle (38.0 x 18.8 x 10.7 m) and one Kestrel with folded wings (29.0 x 22.9 x 19.4 m, Q73, Q93). Lit, with doors, on the interior layer (Q68); a `bay` hardpoint with two berths flown by T17's `CapitalHangar`, as the Hyperion's shuttle bay is. The band's inner ring stays clear of the hall with margin while it turns; the collars keep working. Options B (a hangar trunk proud of the bowl's floor), C (sterns left in the bowl) and D (smaller craft only) are dropped |
-| Q97 | Centauri shuttle and Minbari Flyer: finish (2026-11-26) | After T58's stage 2. (1) **Flyer AI:** the Saturn civilians' profile, slightly more aggressive: it flees first and fights back when pursued if it judges the fight winnable (`civilian_armed`, `AiProfile.fight_odds`). (2) **Forward holes** with dark insides, modelled in the mesh, on the Flyer's gun pods, thruster pods and the small pods just inside the blades (those a larger rectangle with rounded corners); the 90 % rule still holds. (3) **Flyer thrusters:** both pods on each bow blade fire **forward** (no inward set); the small pod inside each blade is a **thrust-vectoring** thruster for the side and vertical movement, about 170° up and down and as wide sideways as it can go without the plume reaching the blade or the other side, its plume following the strafe and heave asked. (4) **Both shuttles** (Centauri, Kestrel) get up and down thruster ports on the wing roots. (5) Both craft are finished: **not** in the player's line-up, parked in the ship showcase, and standard civilian traffic in free flight, each of its own faction (Centauri, Minbari; Q24) |
-| Q98 | Agamemnon-pattern skin (2026-11-26) | The Omega's base skin is the **Agamemnon pattern** generated in code (Q83, Q87: the base colour wandering over big plates, darker patches at two or three sizes, a few proud plates, fine scratches; `styles/patch_skin.PatchSkin`, shared from the Asimov's), in the Omega's greys, **instead of the Hyperion mosaic** (overrides Q64 for the Omega; its paint layout stays: name board, hull letter, emblem, red fittings, warning stickers). It is the **default skin for every new hull**; the existing hulls move to it in T88. The Agamemnon files (Chris Kuhn's, Creative Commons per the maintainer) are a style reference only, never copied or sampled |
-| Q99 | Centauri shuttle and Minbari Flyer land in B5's main docking bay (2026-11-26) | Both join Babylon 5's steady civilian stream (the station run) and **land in the main docking bay**, arriving through the gate and leaving back out like the other docking civilians (replaces Q97's "not docking, flying out to the gate"). The Centauri shuttle's **wing fold is 110 degrees up** (was 72; `data/ships/wing_folds.json`; T17 keeps the animation): 5.7 m clear of the mouth level and centred, 3.6 m off by 2 m and 2 degrees, the tips 1.4 m apart over the spine. It folds on the approach, **finished before the mouth**, and spreads once clear after leaving (`station_bay` in the fold's data; `StationTraffic`); the Flyer docks as it flies (10.9 m clear). **Seeded picks:** both stay `traffic_only` with `docking: tunnel`, so `DockingPlan.tunnel_types()` and every scenario that does not pool them draw as before (`test_ship_catalog_recorded.gd` unchanged); only a scenario whose encounter pools list them (free flight) draws them for the bay (`tunnel_types(pools)`), so only free flight's own run draws change |
-| Q100 | Who takes the player's orders (T77, 2026-11-27) | **Earth Alliance capitals that are not renegades always comply** with the player's orders. Another faction's capital gets the orders menu or not by **that mission's faction relations**: by default an allied faction's capital takes orders and a neutral or hostile one does not, and a scenario or mission can set it per faction. Renegades never take orders from the player |
-| Q101 | Orders for an allied capital, T77's open points (2026-11-27) | (1) A **disguised renegade** capital shows the orders menu as its disguise would; its captain acknowledges but quietly does not comply. (2) **"Attack my target"** is the player's **current** target, followed live; the capital attacks only **hostile** targets the player selects, and while none is selected (the capital itself right after the order, too) the hostile **nearest to itself**. (3) A **fighter target** is still the capital's; guns that cannot bear on it keep firing at the nearest hostile. (4) After a **recall**, the carrier launches on its own again only for a **new threat**: more hostile fighters or warships within its launch reach than the fewest since the recall (a hostile not counted then has come in) |
-| Q102 | T38 fighters on par with the Starfury (2026-11-28) | The Frazi and Sentri are **roughly on par with the Starfury**. **Combat numbers stay T03's** (Frazi 320 hull, 12 / 0.3 s; Sentri 240 hull, 8 / 0.25 s; the Starfury 300 hull, about 36 dps sustained). **Flight: near the Starfury's acceleration and turn rates, each with its own flavour**: the Frazi a little heavier and slower to turn, the Sentri nimbler; retro thrust weaker than the Starfury's (conventional fighters, about 50 to 60 % of main). **Looks built as `docs/design-references.md` describes** (Frazi pale grey to white with orange-red chevrons and dark red trim; Sentri dark purple-maroon with gold-bronze ribs), on each faction's texture pack, no option sheet; judging the look is (H). **One fighter at a time**: the Frazi first, then the Sentri reusing what the Frazi built. **Mass from the hull** (2026-11-28): the Frazi's 25.8 t (the Starfury 48 t) is kept; it flies heavier through its thrust and turn rates. **Sentri parity** (2026-11-29): the Sentri's hull is raised to 430 for parity (its crescent takes about a third more hits), and its 96.6 t mass from the hull is kept. **Frazi damage trim** (2026-11-29): the Frazi's gun is trimmed from 12 to 10 a bolt (cycle, hull and flight kept; `tier_hit_scale` stays 3.3), which evens it with the Starfury but leaves it well ahead of the 430-hull Sentri (docs/assets-fighters.md). |
-| Q103 | Agamemnon is the Omega's source of truth (2026-11-26) | The Agamemnon model (Chris Kuhn's, Creative Commons per the maintainer; `references/Agamemnon_B5_FBX/agamemnon_ship_frame.npy` at 1 714.3 m) is the **source of truth for the Omega class**, superseding Q63's kit as its build reference (the kit stays a secondary reference): the 90 % rule (top, side and front silhouette IoU >= 0.90, L/W/H within 10 %, per-part sections >= 0.90 for the bow, bay, drum, spine and engines) plus T66's sweeps and the bow depth map are scored against it (`parts/ea_omega_fidelity.py`). Its texture detail (plate relief, paint) is recreated in code, nothing sampled; its name board, emblem and letter are placed where its paint is. Round 4 also: more cross-brace detail on the drum's faces, a darker grey name board and letter board. (M10-T68) |
-| Q104 | Omega shells from tables measured off the Agamemnon (2026-11-27) | Follows Q103. The Omega's shells are lofted from station tables measured off the Agamemnon by `tools/refview/omega_measure.py` (run offline on the maintainer's machine) and committed as data (`tools/procgen/parts/ea_omega_data/*.json`, with the spec's piece boxes); the generator reads only those tables. No mesh is copied, and the mesh itself (`references/Agamemnon_B5_FBX/`) is never committed. Credited in docs/third-party.md (licence variant to be confirmed by the maintainer). (M10-T68) |
-| Q105 | Omega fill scored on the shaped pieces only (2026-11-28) | Follows Q103 and Q104; the maintainer's option 2 for review 10's fill check. The LOD0 bar stays 90 k drawn triangles. The harness's fill check (`tools/refview/omega_score.py`: per axis, the share of 16 by 16 rays across a piece's box that meet surface inside the box, within 0.15 of the Agamemnon's; a region passes at 80 %) scores only the pieces built in their real shape (the `piece_<id>` tables in `tools/procgen/parts/ea_omega_data/`), against a reference with the painted pieces (the spec's PAINT pieces and each table's `painted` list) left out. Every case the reviewer named is a shaped piece and must pass: the stern frames; the nacelles' cans, rings and teeth (the engines read as engines from behind); the arm faces' truss, its drawn panels at the Agamemnon's z 564; the bow band and ring tanks, round, not octagons; the keel frame; the command block's box; the spine's flank plates. The remaining boxes and paint are judged by eye by the next independent reviewer, in close-ups. Option C (every piece shaped and scored) was tried first and does not fit: the Agamemnon itself spends about 56 k triangles on its low-fill pieces, shaping them took about 70 k over the build's own, and the reference still counts the bracing the build paints, so the collars (0.71) and the aft spine (0.66) failed even with exact copies of the pieces. **Review 11 (2026-11-28) made the fill check spatial**: each shaped piece's built geometry (from its table, checked to lie in the built mesh) against the Agamemnon's piece inside the piece's box, the IoU of their voxel shells (0.5 to 1 m voxels, a one-voxel band, the voxels the rest of the model explains left out) at 0.6 or over, 80 % a region; every shaped piece's solid box must fail the same check (the box control), and the reference against itself passes. A piece is shaped when its box fails; a box-like piece (its box passes) stays a box, or is trimmed to its panels or outline (`trim_<id>`), judged by eye. Nothing floats: the drawn hull is one connected piece, every part joined to the rest through parts within 5 cm (review 12; `test_ea_omega.test_nothing_floats`). (M10-T68) |
-| Q106 | T39 fighters (2026-11-29) | **Sky Serpent 19.12 m** as T01 approved (the reference file is `Drazi_Sky_serpant_fighter_19m.stl`; the Nial's file is `Minbari Liara fighter.stl`). **The Nial is superior, as T03 planned**: T03's 380 hull and 14 / 0.3 s, tuned so it wins 60 to 85 % of 4 v 4 fights against Starfuries (F1); it flies faster and nimbler than the Starfury (gravitic drive). Its stealth (Q13) waits for T04 and T43. **The Sky Serpent is on par with the Starfury (Q102's rule), a heavy brawler**: T03's 300 hull and 11 / 0.3 s as the start, heavier and slower to turn, retros about 50 to 60 % of main. Looks as `docs/design-references.md` describes (the Nial's hexagonal skin, Q45), no option sheet; judging the look is (H). **One fighter at a time**: the Nial first, then the Sky Serpent reusing what the Nial and T38 built. |
-| Q107 | The Nial's balance and look (2026-11-29) | **The Nial stays dominant, as T03 and canon have it**: 380 hull, 14 / 0.3 s, flight 120 % of the Starfury's; it wins about 10 of 10 4 v 4 fights against Starfuries (its slim hull takes far fewer hits), and F1's band for the Nial is rewritten to match (no longer 60 to 85 %). **The look is adjusted before the Sky Serpent**: the body brighter, toward the show's lavender, and the edge glow softer than solid stripes. |
-| Q108 | The Nial's colours (2026-11-29) | The Nial shows **too much black and dark grey**. Its scheme is to be **lighter: pale grey, purple and blue, like the Minbari Flyer** (T58, `styles/minbari_flyer.py`), so the Minbari craft read as one family. |
-| Q109 | Omega skin: satin-matte grey metal, crease band, show over spec on the command section (2026-11-29) | The maintainer, after a side-by-side with the show's stills and the Agamemnon's textures (style references only): the hull read as a warm olive-brown balloon. (1) **Colour**: a neutral, slightly cool light grey (about 0x8E9094 lit), recesses and truss near black; the warm key star is allowed for in the Omega's paint, the global light unchanged. (2) **Sheen**: satin-matte, roughness 0.65 to 0.75 with per-plate variation, metallic 0.2 to 0.3. (3) **Pattern**: hard-edged rectangular plates at two or three sizes about 8 to 10 % apart in value, reading at 300 to 1000 m, with pits, specks and scratches. (4) **Edge band**: a darker grey band of even width on every real corner and edge; no added geometry. (5) **Show over spec**: every diagonal strip on the command section goes (they were the old band paint along the plates' triangles) the raised board behind the hull letter on each lower panel goes (box pieces 22 and 113) and so does the raised plate behind the emblem on each vertical panel with the fittings on it (box pieces 4 to 6 and 46 to 49, shaped pieces 1823 and 9095, scored as painted in `omega_score.SHOW_OVER_SPEC`), the letter and the emblem painted flush; the harness passes every region without them. (6) Second pass: a shade or two darker, the edge band clearly visible at close and mid range. (7) Third pass: the band on every join between plates too, the yellow dashes over the emblem gone (the picture was tiled, its feet bled into its top), the name board's backing lighter, and a z-fighting scan of the drawn hull with every hit fixed and a guard test. The Omega's alone: the shared default skin (T88) is unchanged. |
-| Q110 | Ship line-up regrouped by faction (T92, 2026-11-29) | The line-up (`ship_showcase`) is **one row per faction, rows in alphabetical faction order** (Brakiri, Centauri, Drazi, Earth Alliance, Minbari, Narn, raiders; x 1000 to 7000, 1000 m apart). Along each row the **civilian ships come first** (nearest the row's head buoy), **then the military** (fighters, then capitals); a hull's catalogue `role` decides which. A head buoy per row ("BRAKIRI CIVILIAN") and a second at the civilian/military seam ("CENTAURI MILITARY"); a row with one kind gets one buoy named for it. **Brakiri military capitals double as civilian transports**: the optional catalogue field `also_civilian` marks such a hull, and the line-up parks it **once, at the seam**. No hull has it yet (the Avioki, T31, sets it). |
-| Q111 | The Sky Serpent from its own stills (2026-11-30) | The maintainer added ship-specific stills under `references/ship references/<id>/` (sources in its `SOURCES.md`). The Sky Serpent's **paint follows its own stills**, not the Drazi capitals': a pale mauve to lilac-grey body with rust-red nose and pod tips under warm light, a dark grey-green hull with glowing orange ports in another; the red-orange rings go unless a still shows them, and `docs/design-references.md` is corrected. **The STL stays the shape authority** (the 90 % rule at 19.12 m); small details the stills show (nose spikes or antennae, lit ports, pod tips) are added only where they keep the IoU; a bigger mismatch goes to the maintainer. Only the Sky Serpent this round. |
-| Q112 | The Sky Serpent flies cone first (2026-11-30) | During T93 the maintainer confirmed that the Sky Serpent's **pointed cone is the bow** (the cockpit) and the round bulb the tail; T39 had built it bulb first. **T93 turns it round**: the reference mapping becomes `-x +z +y`, the canopy goes on the cone, the guns in the pods' pointed fronts, the drive in the twin openings of the pods' blunt tails with the lit orange ports on the bulb. The silhouette is unchanged (the 90 % rule holds); the seeded fight and F1 are rerun and stay on par with the Starfury (the Starfuries win 30 to 70 %). The recipe gains a step: confirm from the stills which end is the bow before building. **And (2026-11-30) the STL's detail is modelled in T93**: the build was a smoothed STL that the silhouettes could not catch, so every part is measured off the STL's own shells (spine ribs, housings, collars, gun boxes, the pods' bores, rails, fittings) within the 40 000-triangle budget, a per-part section check (fuselage, spine, each pod, the wing roots; each IoU >= 0.90) joins the 90 % rule for fighters, the STL's sections go on the sheet, and the fight and F1 are rerun once, after the detail. |
-| Q113 | Fighter review (2026-11-30) | From the review sheets (`references/screenshots/M10 fighter review/`): **the Nial flies bulb first**: the rounded, petalled bulb is its bow and the forked blades its stern (T39 had it reversed; the one still was ambiguous), so the guns, engines, retros, RCS and cockpit move with it and the fight and F1 are rerun (T39's fix round). **The Sentri's thin gold stripes across both wing faces go** (neither the show nor the fan renders have them); the faces stay dark purple-maroon and the gold-framed lattice on the concave edge stays (T38's fix round). **The Sky Serpent keeps the reference model's slim shape** (fuselage 3.55 m wide; the model is slim, the build matches it). |
-| Q114 | Fighter paint review (2026-11-30) | In the showcase the maintainer **approved the Centauri Sentri and the Minbari Nial** as finished. **The Frazi's colours are wrong:** repaint it from its own stills (`references/ship references/narn_frazi/`), confirming the paint reading with the maintainer first (T95). **The Sky Serpent is too dark:** lighten it toward grey (T96). The recipe's section 0 gains a seventh confirm point: the references and the paint read from them, asked for if missing. **Bolt colours (same day):** the Frazi fires white bolts tinted pale green, the Sentri orange-red, the Nial mostly green with a hint of yellow (greener than the Sky Serpent's, which stays); each gun has its own `assets/materials/fighter_bolt_<ship>.tres`, as the bolt's look comes from its material and `bolt_color` tints only the hit flash. **Closed out (same day):** the maintainer approved the repainted Frazi and the lightened Sky Serpent; T38, T39 and T93 to T96 are done |
-| Q115 | Civilian hulls to the fighter recipe (2026-12-02) | An independent review (2026-12-02) put the Minbari Flyer at 52 %, the Centauri shuttle 35 %, the EA crew shuttle 65 % and the Kestrel 75 % against `docs/howto-faction-fighter.md`: outlines pass, per-part sections and STL detail do not. **Rework all four to pass, then review every other civilian hull of every faction (the Saturns, Skylark, Narn transport, Brezebel, Bokmai, Panama, construction tender) and the Asimov liner, and fix as needed** (T97). Each STL may be measured into committed numeric tables (no mesh copied), credited in `docs/third-party.md` with licence TBD for the maintainer. Approved paint is kept and re-applied; a before-and-after sheet per hull goes to the maintainer for OK before its commit. Two agents at a time: one builder, one independent reviewer |
-| Q116 | Ship choice in free flight (2026-12-02) | The Free flight page gets a **ship row that cycles on press** (`Ship: Starfury`), saved as a setting, Starfury by default; at first only the Starfury (`starfury_aurora`) and the EA crew shuttle (`ea_shuttle`); every civilian and fighter since Q119 (T100). **The right panel always shows the chosen ship's turning wireframe** (the target menu's `WirePreview`, same slow turn) with its name, the free-flight text below. Once it works, **the fighter recipe (`docs/howto-faction-fighter.md`) ends with a step: add the ship to the free-flight selector and fly it there**. **In free flight only, the pause menu gets a `Change ship` entry**: a page with the same cycling row and turning wireframe, Confirm and Back; on Confirm the new ship replaces the current one **in place** (same position, facing and velocity) and traffic and encounters carry on. Capital ships will be flyable from the selector too, but their recipe (not yet written) takes that step when it is written; no capital doc now (T98) |
-| Q117 | The capital-ship recipe (2026-11-29 to 2026-12-02) | From T68's post-mortem (about 9 patch rounds on the wrong base, 5 reviews, 5 skin passes; the maintainer found about 12 look items one at a time). **Sampled section tables are the default** for any hull whose reference mesh's licence allows it (widens Q104; licence and credit checked first). **One look sheet before each build**: grey value, metallic and roughness, pattern scale, edge band, every marking (on the hull or on a plate, its colour), measured from the reference textures and the show stills, approved once by the maintainer. **A setup interview before any build**: size, nose orientation, light sources, thrust behaviour, weapons loadout and where each sits, fighter complement and docking bay support (if any), rough balance expectation. **A ship is complete only with a human's final confirmation.** The last steps are a flicker scan of every LOD and **adding the ship to free flight and testing it there** (Q116). Written up as `docs/howto-capital-ship.md` with a generic harness (T99) |
-| Q118 | Licence split: code and reference-derived data (2026-12-02) | Option A. **The code stays GPL-3.0. Numeric tables measured from reference models (the STLs, the Agamemnon FBX) and the hull assets generated from them keep the reference's licence**: for the Thingiverse STLs, CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/), because ShareAlike keeps adapted material under that licence and BY-NC-SA cannot be relicensed under the GPL. `LICENSE` carries a note on the split above the GPL text (the maintainer asked for it; the GPL text is unchanged); every measured table has a top-level `"_licence"` key, written by its measure script; attribution is in `docs/third-party.md` ("Reference-derived data", one row per table); the recipe's step 2 says so. **Answered (2026-12-04):** the Agamemnon FBX (Chris Kuhn, the maintainer's Dropbox share of `Babylon5FBX.zip`) is CC0, so the Omega's 11 tables are GPL-3.0 like the code and their `"_licence"` says so; the Omega STL kit (`EA Omega head_x1`, `middle_x1`, `outerrotate_x2`, `rear_x1`) is Thingiverse thing:4267322, CC BY-NC-SA (4.0 assumed), its row in `docs/third-party.md` for the kit's assembly table. Open: the Sky Serpent STL's maker and licence (maintainer to confirm) (T97) |
-| Q119 | Every civilian and fighter flyable in free flight (2026-12-02) | The maintainer: **make sure all civilian craft are playable in free flight, then add all fighter craft.** Every catalogue hull of role `civilian` and every faction fighter joins the free-flight ship list (Q116), each one playable: it starts, flies on its own spec and thrusters, fires if armed, respawns in the same hull and swaps in from the pause menu's Change ship page, with the camera clear of the hull. The Starfury's ally and renegade variants (the Aurora's hull) are left out; the Asimov (role `capital`) belongs to the capital recipe (Q117). Menu order: the Starfury, the fighters, then the civilians (T100). **Follow-up (2026-12-02):** a turreted civilian flown by the player is "auto plus trigger": its turrets keep picking their own targets, and while the trigger is held every turret that can bear on the selected target fires at it; an unarmed hull (no gun of its own, no turrets) shows no charge bar; the player stays Earth Alliance in every hull; the Panama's and the Saturn 8's slow turns (about 1 to 1.5°/s) are the intended feel; the Saturn 4 tanker's one-frame stutter on spawn is ignored |
-| Q120 | Only Starfuries and Thunderbolts fly in a wing (2026-12-03) | The maintainer: **"Only Starfuries and Thunderbolts can be part of a Starfury wing. All other ship types do not have wingmen, from Babylon 5."** One catalogue flag, `wing: true`, on `starfury_aurora`, `starfury_ally`, `starfury_renegade` and `ea_thunderbolt`. The player in any other hull flies alone: no wing, no wingman joins it, no order, roster or replenish reaches it. A scenario wing that mixes wing hulls with others, or that the player leads in another hull, is refused at load; at run time `WingDirector` refuses such a place with a warning. Groups of other hulls (the raiders' RED and BLUE) keep flying as groups and take no wing hull. A change of ship to a hull with no wing hands the flight to its first wingman, as a lead that docks does; a wing hull takes it back (T100). Follow-up answers (2026-12-03): only a Starfury wing is limited to the two hulls; raider RED and BLUE and other groups of one kind still fly together. A flight handed over by a change of ship engages at will under its new lead, whatever the player last ordered (a docking lead's hand-over keeps the order), and the player who swaps back retakes it with that order. The HUD's YOU panel must show the hull the player flies (T78) |
-| Q121 | The Omega's skin, v5.3: dark fill, band maps and the capital budget (2026-12-03) | The maintainer, after v5.2: **keep the plate patches as they are; paint more dark**: grey the crease band leaves in a patch under about 6 m across is painted in the band's dark (`FILL_M` 1.5 to 3.0, over the stern's lumpy grey islands). **The drum's band map at half size** (2 048 px; its texels are finer, 0.77 m), the hull's at 4 096, and **the capital class texture row raised just enough to fit the Omega**: one 4 096 px and one 2 048 px BC4 band map, high set 109.3 to 122.7 MB, low 29.3 to 42.7 (`docs/assets-capital.md`, "Class budgets"; `core/budgets.CLASS_BUDGETS`). |
-| Q122 | Minbari beams, the ship list, the Asimov, docking and launch in free flight (2026-12-03) | The maintainer: **the Minbari Flyer and the Nial fire green beams**, not bolts: short beam pulses (about 0.1 s each, an instant-hit lance) at the current shot rate and damage per shot (each hull's damage per second unchanged), **1.5 km** range (T58). **Free flight's ship choice is a scrollable list**, not a row that cycles on press: one shared list on the Free flight page and the pause menu's Change ship page, grouped by faction (civilians, then military, the line-up's order), the turning wireframe of the highlighted ship kept in the right panel (T98). **The Asimov is a civilian**, not an ally capital: a liner that carries craft but has no offensive weapons and no fighter wings, so no wing launch or capital orders in the comms menu (T97). **Launch and docking by hull (T100):** only Starfuries and Thunderbolts launch from the Cobra bays; any other ship that docks in B5's main docking bay launches from the docking bay; a hull too big for the bay (by a size check against the bay's clearance, e.g. the Saturn 8) may not dock. **Free flight starts with the selected ship's launch:** Cobra bay for Starfuries and Thunderbolts, the docking bay for other hulls that fit; a hull too big to launch spawns near the docking sphere, facing the docking bay, out of the traffic lanes. **Cargo vessels** park by the cargo bay and load or unload by holding X in range, abortable at any time (T101). |
-| Q123 | The capital-ship recipe's scope and rules (2026-12-03) | The maintainer, on T99's stage-1 questions: (1) **every big hull**: warships, stations (Babylon 5 and others) and big civilian liners such as the Asimov; a step that does not apply (guns, wings, free flight for a station) is skipped with a note. (2) **A capital in free flight** flies as a turreted civilian (auto turrets plus trigger, Q119), with a chase camera pulled out to the hull's size, spawned near the docking sphere out of the lanes (too big for a bay, Q122), and **the player can launch and order its fighter wings**; no stations in the flyable list. Player-flown capitals and their wing control do not exist yet (`FreeFlightShips` lists only `Ship` hulls; `CapitalOrders`, T77, orders only a selected allied capital): a new task, not yet planned. (3) **Source of truth**: the licensed mesh model when its licence allows, the STL as the second reference, confirmed in the setup interview. (4) **The bench rule is standing**: 15 % lower fps or 2 ms more frame time than the usual 100-ship mix means measure the causes and propose fixes, changing nothing; report the collision shape count. (5) `CLAUDE.md` links the recipe under "Where things are". (6) Stage 2 adds a path-existence test for the doc. (7) The Agamemnon's CC variant stays open (Q118). (8) The independent reviewer is always a separate agent, never the overseer alone. (9) **Stations and other enormous models are sliced** into sections (M7-T19, D72) so the far ones draw at low detail; some capitals may benefit too, decided in the setup interview (T99) |
-| Q124 | Cargo at B5, oversize hulls and the docking-bay launch shots (2026-12-03) | The maintainer, after T100's launch and dock by hull: **no HUD refusal message for oversize hulls** (an oversize hull asking to dock is an expected case, not an error); the **docking-bay launch gets cinematic camera shots** like the Cobra bay launch and the docking-bay docking, if it has none; the Wayland frame stall after `dock skip` is rechecked (T100). **T101:** loading gives the ship a **cargo state** (a mission hook later); a load takes **the same time as the AI traffic's automated cargo-bay visit**; **cargo vessels are the catalogue's `cargo_bay` hulls plus the Brakiri Bokmai**; the key is **the same hold-X action (and its keyboard equivalent) as docking/abort and the hyperspace jump/abort**. Oversize hulls that are not cargo vessels (the Asimov) **wait in a station-keeping area forward of the docking sphere**, out of the traffic lanes and away from the oversize free-flight spawn point, and **unload with shuttles of their faction** (EA crew shuttles for the Asimov). |
-| Q125 | Approvals, the crew shuttle's markings, cockpit views, the left-hand keys (2026-12-03) | The maintainer: **the EA crew shuttle's rebuild and its four waivers are approved** (T97). **The Nial and the Flyer feel good: approved** (their beams, Q122); **the Centauri shuttle is approved, so T58 is done**; **T100 is approved** (its row closes once the open T100 work, the Q124 fixes and the same-angle rule, is pushed and green). **The crew shuttle wears a number and a band colour like a Starfury's livery, taken from its home** (the station or ship it belongs to: Babylon 5's, the Asimov's), its own number from a seed so two shuttles differ; and its triangle count is cut as far as it goes without a visible change (T97). **Every vessel's cockpit view made right; only the Starfury's passes today** (T103). **The left-hand keys remapped** (T104): W/S thrust forward/back, A/D strafe left/right, Space/Left Ctrl ascend/descend, Q/E roll left/right while pitching up, Z/C roll left/right while pitching down, X full stop, Tab the auto-target / select action (the pad's X), T target / select from the menu (the pad's B); fire on the left mouse button only, flight assist on R, comms menu on F; the camera toggle leaves Tab for G. The Starfury's single-pod keys (Q/E main, A/D retro) go; yaw stays on the mouse. **Follow-up (2026-12-03):** T97 found every livery colour turned linear twice on its way to the hull shader, so wing liveries render darker than their table says; the maintainer asked for the fix: **each authored colour converted once**, the crew shuttle's approved band and number unchanged on screen (T106) |
-| Q126 | Livery choice and ship descriptions in the ship list (2026-12-03) | The maintainer: **in the free-flight ship list and the pause menu's Change ship list, left and right (the left stick's directions) cycle the highlighted craft's liveries** for every craft that has alternates (the Starfury's wings, the crew shuttle's homes, ...); **the right-hand (briefing) panel carries the instruction in bold, large text**. Answers (2026-12-03): **a Starfury's or Thunderbolt's livery
-is its wing**, so the change also moves the player to that wing (callsign and wingmen's paint); **the panel shows a top view of
-the painted hull to the left of the turning wireframe**. **Every craft gets a one or two sentence description**, from Babylon 5's lore and how it performs in this game; **each description is checked with the maintainer before it goes in** (T107) |
-| Q127 | Cargo visits start and abort by a short hold, autopilot in (2026-12-03) | The maintainer, reviewing T101: holding X (or Tab) for the whole load, 5 to 10 minutes, is unreasonable. **A cargo visit mirrors the docking request:** within the cargo bay's 2 km reach, the bay targeted, in a cargo vessel, **a short hold of the same action (the docking request's hold) starts it**; **the ship comes in on autopilot the rest of the way**, from where it is to the cargo bay's hold point along the cargo lane as the AI freighters do, its controls held and the HUD saying so; at the hold point **the station's cargo pods work it exactly as they work an AI freighter of that hull, for the same time** (`CargoLoadTime` stays the one source), the HUD showing the progress and the time left; **completion is automatic**: the cargo state flips, the pods return and the controls come back at rest at the hold point; **holding the same action again aborts it at any stage** (the autopilot leg or the pods' work: the pods return, nothing changes, the controls come back at once); leaving the reach under the player's own control also ends it. Who counts as a cargo vessel, no prompt for other hulls, the standoff area and the console stay (T101) |
-| Q128 | The Bokmai and the Falkosi: no show reference; the Avioki's look (2026-12-03) | The maintainer: **the Brakiri Bokmai transport and the Falkosi fighter never appeared on screen**; they come from the tabletop game, so their STLs (`references/Brakiri_Bokmai_transport_80m.STL`, `Brakiri_Falkosi_fighter.STL`) are the only shape reference. **Their colour scheme and styling are taken from the Avioki**, the Brakiri cruiser seen in the show (T31, `references/Brakiri_Avioki_cruiser_1000m.stl` and its stills): the Bokmai's T97 review and any rebuild, and the Falkosi whenever it is built or reviewed (T40, T102), match the Avioki's palette, panelling and markings |
-| Q129 | The Saturns' T97 rebuild (2026-12-03) | After the baseline review (`references/screenshots/M10-T97 civilian rebuild/baseline saturns/`: Saturn 4 transport 54 %, Saturn 8 transport 48 %, Saturn 4 tanker 57 %, Saturn 8 tanker 58 %, Saturn 3 35 %), the maintainer: (1) **the Saturns follow the capital-ship recipe** (`docs/howto-capital-ship.md`, Q123's every big hull), cruiser class: Q38's 60 000 triangles and a 4 096 px atlas, its texel tiers with the world-detail tile, not the fighter recipe's 5 cm; (2) **Q16 stands**: one shared lead ship and engine for every Saturn, the Saturn 8 built from the Saturn 4's parts, its own STL's extra details (lattice junction, nozzle crown, split rails) not built; (3) **the Saturn 3 keeps Q20/Q23's layout** (the shared lead ship, the wider pods, the added slim engine); only its pod details (front cylinders, grille slats, mounting blocks, cross-beam, clamp bars) are rebuilt to its STL; (4) **order**: the shared lead ship and engine measured from the Saturn 4 STL, then the transport section (pods, arms, rails), then the tank section and the tanker junction (its recessed panels modelled, not painted), then the Saturn 3's pods (T97) |
-| Q130 | The other civilians' T97 rebuild (2026-12-03) | After the baseline review (`references/screenshots/M10-T97 civilian rebuild/baseline others/`: outlines 0.93 to 0.99 on all six; sections passing of 24: tender 3, Panama 2, Skylark 12, Bokmai 18, Brezebel 18, Narn transport 19), the maintainer: (1) **the construction tender is skipped**: it is not seen enough to matter (its canopy fix stands); (2) **order, worst first**: Panama, Skylark, Brezebel, Bokmai, Narn transport, after the Saturns' first stage; (3) **the Panama is repainted to its show stills** (`references/show/m10/ea_panama/`): a **red-style accent band along the hull's rounded edge and rings on the edge tubes, its colour random per ship like the Asimov's accent**, dark charcoal/brown edge tubes and tanks (T51's dark tanks), a darker grey-brown belly under the pale quilted roof, a larger higher-contrast checker of cream, grey and brown squares, orange-tan stern domes, red corner running lights; (4) **the Bokmai is repainted to the Avioki's look** (Q128), replacing Q19's: fine mottled satin plating, clusters of tiny windows over every surface, 2 or 3 yellow bands short of the fin tips (no solid caps, no sawtooth), a warmer olive, no dark bow blocks, no pale pods (T97; reversed by the maintainer on 2026-12-04: the pods are pale putty green with olive straps and raised parts and no windows, and the olive came from a drawing bug) |
-| Q131 | Cargo visits after the play-test: all clear, a pod convoy, partial loads, Saturn reverse, the Bokmai's pods (2026-12-03) | The maintainer, play-testing T101: (1) **after a raider attack the pods' all clear never came**, even once the threat had passed: the visit must resume when the fighting is over; (2) **B5 sends a convoy of up to 8 cargo pods** to the ship, each moving one block and going home as soon as its block is done (a pod back home goes out again while blocks remain), so a visit is much shorter; **the AI freighters use the same convoy**, and `CargoLoadTime` stays the one time for both; (3) **partial loads**: an abort keeps the blocks already moved and the cargo state stays loaded (or empty) until the ship is fully unloaded (or fully loaded); a block in a pod's grip at the abort goes back where it came from (to the bay, or back onto its slot); (4) **the Saturns' two black-tipped cylinders under the command section are reverse thrusters**: reverse thrust is **40 % of the main engines'** forward thrust, on every Saturn with that command section, player and AI; (5) **the Bokmai's 3 cargo pods come off the ship** like the Saturn 3 and 4 cargo, carried by B5's pods, always **first in, last out** along the spindle they ride. (1) to (3) are T101's; **(4) and (5) go to T97**, built with the Saturns' lead-ship rebuild (Q129) and the Bokmai's (Q130), the Bokmai's cargo plan and order included (the maintainer, 2026-12-03) |
-| Q132 | A middle patterning tier; the Panama finished (2026-12-03) | The maintainer, on the Panama's repaint: the first checker (3.4 x 2.6 m squares) was **too large**: a mid-size hull needs **a middle ground between the fighters' and the capitals' patterning**. Of three candidates (1/2, 1/3, 1/4 of the first), **1/3**: squares 1.13 x 0.87 m, panel grid 0.87 m, lines 0.13 m, as the reusable tier `MID_HULL` (`tools/procgen/styles/pattern_tiers.py`); hulls of 50 to 300 m may take it later (only the Panama does now). Everything else on the Panama approved: the accent stripe on the starboard crest only, the ring pairs every 7.5 m, 19.9 m tall, and its four waivers (T97) |
-| Q133 | A free camera under the autopilot (2026-12-04) | The maintainer: **whenever the autopilot flies the player's ship** (the docking bay, the cargo bay, the jumpgate, docking with any ship), **the right stick is in free-look mode, as if L3 were held**. The default view **tracks the autopilot's destination** (the docking bay, the cargo bay, the jumpgate, the ship docked with); moving the right stick leaves the camera where the pilot puts it; **L3 or R3 resets it to the default view**. Answers: **cinematic shots play as today**; free mode is for the stretches on the pilot's own camera (before, between and after shots, or with shots off or skipped); **the current view is kept**: in the chase view the camera orbits the ship to look past it at the destination, in the cockpit the head turns toward it within the usual 135 / 80 degree limits; keyboard and mouse: **the mouse turns the camera**, **middle mouse or X resets** (L3's and R3's keys) (T110) |
-| Q134 | The convoy in one go; a shorter hold for a raid (2026-12-04) | The maintainer, play-testing Q131's convoy with a Saturn 8: **the 8 cargo pods move all of its containers in one go**, not in two trips; and **the 60 s hold is too cautious**: the pods hold **only while raiders are within weapons range**, and once none is, they **wait 10 s, then resume** (T101) |
-| Q135 | Cinematic shots only on the final run (2026-12-04) | The maintainer, on T110: **Babylon 5's docking shots start only once the ship is in the docking lane on final approach**; no cinematic camera while the autopilot jogs into position for the lane (the free autopilot camera, Q133, shows that stretch). **The departure mirrors it**: shots from the undock until the ship leaves the lane, then the free camera until the hand-back (the `away` shots go). **The jumpgate likewise**: the free camera while the autopilot turns and lines up, the gate shots only on the straight run into the gate. The docking bay's `approach` takes are removed, not kept unused (T110) |
-| Q136 | The first shot's angle and a skip without a shot (2026-12-04) | The maintainer, on Q135: **the cut from the free autopilot camera into the first shot follows the no-same-angle rule** (the pilot camera is no longer exempt there); and **while the autopilot flies a leg with no shot playing** (moving into the docking lane, the stretch out to the hand-over after the bay mouth, lining up on the jumpgate) **A skips the leg as it skips a shot** (into the bay, out to the hand-over point, through the gate), **Start keeps opening the pause menu** (keyboard: the skip's existing key) (T110) |
-| Q137 | New gate approach takes; the gate skip's placeholder (2026-12-04) | The maintainer, on Q136: every jump opening on `gate_side` is not wanted: **new jumpgate approach takes are made, matching the show's typical looks** (`references/show/jumpgate/`), so the first cut from the free autopilot camera has several legal takes; they go through the standing shot review before commit. **Skipping the gate shots does go through the gate**; in a later milestone a skip gives the controls back in hyperspace, but until hyperspace exists the skip leaves hyperspace out and brings the ship back out of the same gate, as a placeholder. A on the line-up (Q136) lands the same way (T110) |
-| Q138 | The cargo bay's queue (2026-12-04) | The maintainer: when the player starts a cargo visit and **another ship is truly being loaded or unloaded** (its pods at work), **the autopilot takes the player to the next spot in line** and on in when the bay is free, instead of refusing; when **the other ship is still positioning** (on its way in or backing in, no pods at work), **the player has priority**: the AI freighter gives way and waits its turn, and the player loads or unloads first (T101) |
-| Q139 | A new Nial reference (2026-12-11) | The maintainer: the Minbari Nial's reference model is now **Thingiverse thing:4220670** (https://www.thingiverse.com/thing:4220670, `references/Minbari_Nial_support2.stl`, CC BY-NC-SA 4.0), in place of thing:4354480 (`Minbari_Nial_22m.stl`, CC BY) that T39 built from; the Nial is rebuilt against it (T114) |
-| Q140 | Docking traffic control (2026-12-12, planned on `m9.6`) | The maintainer: M9.6-T20's gate control queue also runs the station's bays and every ship that takes visitors, in M10 with the ship build-out (T115) |
-| Q141 | Traffic control (2026-12-12, planned on `m9.6`) | The maintainer: M9.6-T20 and T21 (gate control, group jumps Q11) join T115 as **one** traffic control for gates and docking, general from the start, not a gate queue refactored later: T115 with a gate and a bay, T116 the other gate users, T117 the other bays |
-| Q142 | Traffic control at the bays (2026-12-14, T117) | The maintainer approved six recommendations: (1) at the Asimov a visit to a taken collar or berth, or with every collar taken, asks the control and waits at a holding spot (about 400 m out past its lane's start and 500 m aside) until the place frees; it is refused only for "never" (no lock, ship under way, ship dark); (2) Q138's rule for the player against an AI visitor there: it waits for a committed occupant (on the lane, through the mouth or mated) and goes first over one still approaching; (3) hangars keep today's rule: a recovery within 400 m of its approach point goes before launches, launches otherwise in the order asked, one craft through a bay mouth at a time; (4) a strike carrier's pads get the same rule scaled to the pads: launches wait while a recovery is within 400 m of its pad's approach point, and a recovery holds at its approach point while a launch from a pad within about 100 m of its own is still leaving; (5) a wing's launch is one group (in order, nothing cutting in), a scramble one group granted at once, and recoveries one ticket per craft, the nearest to its approach point first; (6) `CargoQueue` becomes `CargoTraffic` (the bay's rules: phases, who goes first, the waiting spot), with a test that no bay keeps a queue of its own and each has a control |
+The Q table is in [m10/decisions.md](m10/decisions.md); a new answer goes there, as its next Q row.
 
 ## The hulls
 
@@ -455,533 +314,135 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 
 | Task | Track | Title | Depends on | Agent | Status |
 |---|---|---|---|---|---|
-| T01 | A | References, identifications and lengths for every hull (Q4, Q35) | - | Opus | done |
-| T62 | A | Section measure for open STLs: a robust inside test in `tools/refview/sections.py` (Q36) | - | Sonnet | done |
-| T63 | E | Controller layout setting: positional defaults, per-layout button labels, the Nintendo face-button swap | - | Sonnet | done |
-| T64 | G | Ship line-up beside Babylon 5: the ship comparison mission (`civilian_showcase`, renamed `ship_showcase`) parks every finalized hull, faction by faction, next to the station, not moving, for fly-bys of scale and look (maintainer 2026-11-21) | T22, T23; then each hull task adds its own | Sonnet | done |
-| T65 | E | Subsystems targeted by kind: the nearest still-active part of a weapons, engines or bays kind, no single-part picks (Q60); and Q72's damage rules: only the part hit takes the damage (a subsystem the full, the hull half), plain hull hits are hull damage, a lost section's hits go to the hull, the reactor at 0 % explodes, the bridge at 0 % or the hull below 10 % makes a hulk with no power (lights, weapons, launches and docking off), Vorlon and Shadow ships explode instead; capitals and stations, Babylon 5 included | T18 | Opus | done |
-| T66 | A | Fidelity checks: slice sweeps, front-face depth maps, STL against STL and screenshot sheets (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
-| T67 | A | Nova bow face from T66 (the Omega's moves to T68): each generator kept separate (Q62), the open-frame bow, the octagonal launch bay in place of the red square, face slice gates >= 0.90 and a depth-diff limit, the Omega's hull-letter placement on the Nova (Q61, Q62) | T66 | Fable | in progress |
-| T68 | A | Omega rebuilt on the new 4-part kit (Q63). **First, a model review (maintainer 2026-11-25):** compare the Omega STLs we have (the 4-part kit `EA Omega head_x1.stl`, `middle_x1`, `rear_x1`, `outerrotate_x2`, and `EA Omega (lacking detail).stl`) with the Agamemnon model (an Omega-class destroyer; its author and source to be recorded) in `references/Agamemnon_B5_FBX/`: `Agamemnon.fbx` and `Textures/` (grey, purple and red base colours, hull-plate bump, scratch patterns, warning stripes; `Agamemnon_B5_FBX.zip` is the original download; never committed, never shipped, `DISCLAIMER.md`): its licence and terms, top, side and front silhouette IoU and L/W/H at the same length, per-part sections with `tools/refview` (bow, launch bay, drum, spine, engines), detail the STLs lack, what its textures show of the paint and markings; a short report with a recommendation (build from the kit as planned, use the model as a second reference, or build from the model); the build reference changes only with the maintainer's OK. Then: assemble the kit into one reference, sheet to the maintainer, re-measure (silhouettes, sections, T66 sweeps and bow depth map), open-frame bow and octagonal bay (Q62), the drum in the kit's pose | T66 | Fable | in progress |
-| T69 | F | Re-size the small EA craft (Q65): `ea_construction_tender` to 8 m, `ea_atmo_shuttle` (Kestrel) to 29 m, `ea_shuttle` (crew shuttle) to 38 m; check each STL's proportions still hold (90 % rule at the new length), ShipSpecs (mass, thrust, hull points by size), hardpoints, collision, the docks and bays that hold them, the ship line-up spacing, docs/assets-capital.md and the catalogue page | T55, T57 | Sonnet | done |
-| T70 | E | Clearance: the resized EA craft through B5's main docking bay (crew shuttle, Kestrel, tender) | T69 | Sonnet | done |
-| T71 | F | Re-size the Panama (Q66): `ea_panama` scaled uniformly to 20 m tall (about 124 x 31 x 20 m, scale 0.69), as T69 did for the small craft: the 90 % rule at the new size, ShipSpec (mass, thrust, hull points), hardpoints, collision and chunks, its docks and routes (B5's bay, civilian traffic), the line-up, docs and the catalogue page | T69 | Opus | done |
-| T72 | A | Interior layer for the built hulls (Q68): as B5's (`InteriorZones` and the interior faces flagged by the generator; see docs/assets-station.md), for every built ship with an open interior: Hyperion (Starfury bays, shuttle bay), Omega and Nova (forward bay), raider strike carrier, and any civilian with an open hold or bay; sunlight kept out, the interiors lit only by their own lights; closed doors still show nothing; tests and before/after shots with the sun shining into an open bay | T22 | Opus | done |
-| T73 | A | Seam and plating defaults (Q69): the Hyperion's final seam depth, width and darkness and its patch scheme (`PatchPlates`: each ship's main colour, some panels slightly darker, a few several shades darker, shades from that ship's own palette) become the shared defaults in tools/procgen (core/seams.py and the styles), so every NEW hull gets them; every EXISTING hull pins its current values so its build stays byte-identical until T74; tests, a sample new-default hull sheet | T22 | Opus | done |
-| T74 | A | Apply the new seam and plating defaults to the existing hulls (Q69): remove T73's pins hull by hull (fighters, raiders, civilians, capitals, B5 and the other stations), rebuild, before/after sheets at 30 m and 150 m for the maintainer, tests, CI asset time unchanged | T73 | Opus | not started |
-| T75 | D | Beam hit landing in Rust (Q70): the per-tick beam hits (damage by section, mounts, subsystems, reveal of a disguised shooter) applied in a native batch instead of one GDScript call per hit; events (destroyed sections, kills) still raised to GDScript once each; measured before/after with 32 sustained beams | T12, T08 | Opus | done |
-| T76 | C | Blast landing in Rust (Q70): a blast's reach, falloff damage, push and section hits applied natively in one batch (fighters, capitals by section, stations, mines), including chain reactions (a blast setting off mines and other death blasts) resolved in the core in order; GDScript gets the resulting events once each; measured before/after with a capital dying beside a minefield and a fighter group | T09, T15 | Opus | done |
-| T77 | E | Orders for an allied capital (Q74, Q100): with an allied capital as the target, the comms menu shows its orders instead of the wing's, as Babylon 5's (`StationCommands`, M8-T34): attack my target (a ship or a subsystem kind), launch a wing (a ring of its wings, or all) and recall its fighters (carriers only), escort me, hold position, jump out (classes that open their own point, Q22) and a sitrep (damage, wings out, threats near); its captain answers on the comms panel; console command and provider; tests | T16, T17 | Opus | in progress |
-| T78 | E | The target box's wireframe for every ship (Q74): a small, simplified wireframe of the target made from the ship's own model (decimated, polygons and detail removed), seen still from in front and above (no turn), its damage drawn per subsystem (as the raiders' today, by T65's rules); every finished ship has one (a hull checklist line); the Starfury (the player's own damage view), raider and Babylon 5 drawings (`Silhouette`) replaced by ones made the same way from their models. Also (maintainer, 2026-12-03, Q120): the bottom-left YOU panel (the player's own wireframe, `HudPainter` drawing `Silhouette.wireframe` of `own_layout` in `src/hud/hud_painter.gd`; `Silhouette` is gone since T78) shows the hull the player actually flies, for every flyable ship; today the Thunderbolt shows a Starfury-like one | T65, T18 | Opus | in progress |
-| T79 | A | The Starfury cockpit's flicker (Q74): overlapping faces in the model flicker in the interior view; found with `core/coplanar.py` (T67) and set apart as T67 did the capitals', the cockpit and interior parts first; the outside keeps the 90 % rule; before and after shots from the cockpit camera | - | Opus | done |
-| T80 | G | ITF review (Q75): read https://gitlab.com/croxis/itf (a git clone works through the proxy; the GitLab API may not) for ideas (gameplay, flight, AI, missions, UI) and sounds; a short report to the maintainer, each idea with where it would fit (task or milestone) and each sound with its licence and whether it may be used in a GPL-3.0 fan project (`DISCLAIMER.md`: no official franchise assets, ever); nothing copied into the repo without the maintainer's OK and an entry in `docs/third-party.md` | - | Sonnet | in progress |
-| T81 | A | Red lamps on the bay posts (Q75): the Omega and the Nova each have four leading posts round the launch bay; a small red lamp on each post's tip (emissive, Hyperion-style `hull_decals`/beacon technique as the Nova's running lights), dark in a hulk (Q72); look sheet; tests | T67, T68 | Opus | not started |
-| T82 | A | Babylon 5 at 11 miles long (Q75): the station scaled to **17 703 m** (from 8 000 m; x 2.213); the STL (`references/EA Babylon 5 Station.stl`) checked again at the new size with horizontal and vertical slice comparisons (`tools/refview` sections, T66's sweeps) per part, the 90 % rule; what scales with it and what keeps its size (bays, docks and doors sized for fighters and shuttles, the gate run, routes, cinematic shots, the tutorial's distances, far props) settled with the maintainer before building; the lighting (floods, running lights, bay lights, the interior layer) reviewed at the new size; tests, before/after sheets | - | Opus | not started |
+| [T01](m10/T01.md) | A | References, identifications and lengths for every hull (Q4, Q35) | - | Opus | done |
+| [T62](m10/T62.md) | A | Section measure for open STLs: a robust inside test in `tools/refview/sections.py` (Q36) | - | Sonnet | done |
+| [T63](m10/T63.md) | E | Controller layout setting: positional defaults, per-layout button labels, the Nintendo face-button swap | - | Sonnet | done |
+| [T64](m10/T64.md) | G | Ship line-up beside Babylon 5: the ship comparison mission (`civilian_showcase`, renamed `ship_showcase`) parks every finalized hull, faction by faction, next to the station, not moving, for fly-bys of scale and look (maintainer 2026-11-21) | T22, T23; then each hull task adds its own | Sonnet | done |
+| [T65](m10/T65.md) | E | Subsystems targeted by kind: the nearest still-active part of a weapons, engines or bays kind, no single-part picks (Q60); and Q72's damage rules: only the part hit takes the damage (a subsystem the full, the hull half), plain hull hits are hull damage, a lost section's hits go to the hull, the reactor at 0 % explodes, the bridge at 0 % or the hull below 10 % makes a hulk with no power (lights, weapons, launches and docking off), Vorlon and Shadow ships explode instead; capitals and stations, Babylon 5 included | T18 | Opus | done |
+| [T66](m10/T66.md) | A | Fidelity checks: slice sweeps, front-face depth maps, STL against STL and screenshot sheets (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
+| [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | in progress |
+| [T68](m10/T68.md) | A | Omega on the new kit (Q63) | T66 | Fable | in progress |
+| [T69](m10/T69.md) | F | Re-size the small EA craft (Q65): `ea_construction_tender` to 8 m, `ea_atmo_shuttle` (Kestrel) to 29 m, `ea_shuttle` (crew shuttle) to 38 m; check each STL's proportions still hold (90 % rule at the new length), ShipSpecs (mass, thrust, hull points by size), hardpoints, collision, the docks and bays that hold them, the ship line-up spacing, docs/assets-capital.md and the catalogue page | T55, T57 | Sonnet | done |
+| [T70](m10/T70.md) | E | Clearance: the resized EA craft through B5's main docking bay (crew shuttle, Kestrel, tender) | T69 | Sonnet | done |
+| [T71](m10/T71.md) | F | Re-size the Panama (Q66): `ea_panama` scaled uniformly to 20 m tall (about 124 x 31 x 20 m, scale 0.69), as T69 did for the small craft: the 90 % rule at the new size, ShipSpec (mass, thrust, hull points), hardpoints, collision and chunks, its docks and routes (B5's bay, civilian traffic), the line-up, docs and the catalogue page | T69 | Opus | done |
+| [T72](m10/T72.md) | A | Interior layer for the built hulls (Q68): as B5's (`InteriorZones` and the interior faces flagged by the generator; see docs/assets-station.md), for every built ship with an open interior: Hyperion (Starfury bays, shuttle bay), Omega and Nova (forward bay), raider strike carrier, and any civilian with an open hold or bay; sunlight kept out, the interiors lit only by their own lights; closed doors still show nothing; tests and before/after shots with the sun shining into an open bay | T22 | Opus | done |
+| [T73](m10/T73.md) | A | Seam and plating defaults (Q69): the Hyperion's final seam depth, width and darkness and its patch scheme (`PatchPlates`: each ship's main colour, some panels slightly darker, a few several shades darker, shades from that ship's own palette) become the shared defaults in tools/procgen (core/seams.py and the styles), so every NEW hull gets them; every EXISTING hull pins its current values so its build stays byte-identical until T74; tests, a sample new-default hull sheet | T22 | Opus | done |
+| [T74](m10/T74.md) | A | Apply the new seam and plating defaults to the existing hulls (Q69) | T73 | Opus | not started |
+| [T75](m10/T75.md) | D | Beam hit landing in Rust (Q70): the per-tick beam hits (damage by section, mounts, subsystems, reveal of a disguised shooter) applied in a native batch instead of one GDScript call per hit; events (destroyed sections, kills) still raised to GDScript once each; measured before/after with 32 sustained beams | T12, T08 | Opus | done |
+| [T76](m10/T76.md) | C | Blast landing in Rust (Q70): a blast's reach, falloff damage, push and section hits applied natively in one batch (fighters, capitals by section, stations, mines), including chain reactions (a blast setting off mines and other death blasts) resolved in the core in order; GDScript gets the resulting events once each; measured before/after with a capital dying beside a minefield and a fighter group | T09, T15 | Opus | done |
+| [T77](m10/T77.md) | E | Orders for an allied capital | T16, T17 | Opus | in progress |
+| [T78](m10/T78.md) | E | The target box's wireframe for every ship (Q74, Q120) | T65, T18 | Opus | in progress |
+| [T79](m10/T79.md) | A | The Starfury cockpit's flicker (Q74): overlapping faces in the model flicker in the interior view; found with `core/coplanar.py` (T67) and set apart as T67 did the capitals', the cockpit and interior parts first; the outside keeps the 90 % rule; before and after shots from the cockpit camera | - | Opus | done |
+| [T80](m10/T80.md) | G | ITF review (Q75) | - | Sonnet | in progress |
+| [T81](m10/T81.md) | A | Red lamps on the bay posts (Q75) | T67, T68 | Opus | not started |
+| [T82](m10/T82.md) | A | Babylon 5 at 11 miles long (Q75) | - | Opus | not started |
 | T83 | G | Godot 4.8 evaluation (Q75): against the **4.8 beta**, available now (the maintainer, 2026-11-27; the latest beta when the task runs, its build named in the report: run on **4.8-rc1**, newer than the last beta, report in `docs/research/godot-4-8-evaluation.md`; checked again at the stable release), list what it brings and what it would cost to move (texture streaming, contact shadows, `Trail3D`, multi-bounce ambient occlusion, and the rest), measured on a scratch copy on the maintainer's GPU (fps, draw calls, VRAM, the visual change); a report with a recommendation; no switch without the maintainer's OK (`scripts/setup_godot.sh` pins the version) | - | Opus | not needed (Godot 4.8 adopted by M9.6) |
-| T84 | A | Hyperion follow-up (Q75): the conning tower's dome and forward dish taken from `references/EA Hyperion Class Heavy Cruiser.stl`, in plain medium grey metal (no mosaic, no seams); the conning tower's underside carries **two gun turrets** as that STL has them, replacing the two cylinders with badly placed turrets; the midship's vertically facing turrets removed (not in the model); the **beam weapons sit in the stubby side wings**, the mid-bow flank pods (Q77; a small recessed opening in each for the emitter), and the **nose antenna array holds no weapons** (maintainer 2026-11-24); loadout and hardpoints updated; a report explaining each remaining gun and weapon's place and capability (arc, range, damage, target kind); the 90 % rule and sections kept; look sheet; tests | T22 | Opus | not started |
-| T85 | D | Far capitals fire (found in T14's review): a real capital beyond the 10 km tier radius fires nothing, since the far group's rolls serve only the stand-ins; feed real capitals' mounts (guns, missiles, beams) into the low-attention tier's fire, native, 1 and 6 threads identical, parity kept, the disguise respected (Q55); before T45 removes the stand-ins | T14 | Opus | in progress |
-| T86 | G | Babylon 5 Classic model review (maintainer 2026-11-24): the "Babylon 5 Classic" model offered for download by Chris Kuhn (artist/modeler) in https://www.facebook.com/100063622114904/posts/2433942860027157/ (the post needs a logged-in browser). The maintainer downloaded it to `references/Babylon5_Station_FBX/`: `Babylon5FBX.fbx` and its textures in `Textures/` (colour and specular maps per part: base assembly, chassis, Cobra bay, cylinder accessories, main cylinder, reactor, solar panels with a glass mask; `Babylon5_Station_FBX.zip` is the original download). Find its licence and terms (the post, any readme); compare it with `references/EA Babylon 5 Station.stl` and today's generator (silhouettes, per-part sections with `tools/refview`, detail the STL lacks, and what its textures show of the hull's paint and markings for our procedural textures); a short report with a recommendation: use it as a new reference in `references/` (never committed, never shipped, `DISCLAIMER.md`), as a second reference beside the STL, or not at all; nothing changes without the maintainer's OK; before T82 rebuilds the station at its new size | - | Opus | not started |
-| T87 | G | Our own Starfury gun sound (Q82): a synthesized match for `references/starfurybolt.wav` (log-mel similarity and envelope correlation >= 0.95, length within 5 %, then the maintainer's A/B (H)) as the Starfury's shot, its tail faded when the same ship fires again; raiders +3 semitones; a pitched-down, lengthened table for larger weapons proposed with samples first; tests | T13 | Opus | done |
-| T88 | A | Agamemnon-pattern skin on the existing hulls (Q98): the Hyperion, the Nova and the other capitals, then the stations, civilians, raiders and fighters as the maintainer orders, from the panel mosaic (and T74's pinned seams) to `styles/patch_skin.PatchSkin` in each hull's colours, paint layouts kept; before/after sheets for the maintainer, tests, VRAM unchanged. Supersedes T74's seam defaults for each hull it moves (a hull on the pattern has no seam lines to pin) | T68 | Opus | not started |
-| T89 | A | Far-mesh swap for capitals (maintainer 2026-11-26): Godot's import LODs cannot thin a hull built of many small boxes (a far Omega still draws 16 to 31 k triangles at 15 km); a generic far mesh for every capital, built from the finished hull by `core/capital.py` (about 3 k triangles for an Omega-size hull, scaled by class; outline IoU >= 0.95 against the full hull; its own small atlas baked from the hull's maps), swapped in by distance with hysteresis and a cross-fade (rotors, marks, lights, hulks; break-up keeps the full chunks); measured on the real renderer at 1, 3, 15 and 50 km and with a far fleet of 16; tests | T05, T07 | Opus | in progress |
-| T02 | G | Factions as data: the relation table, styles, the renegades' marking | - | Sonnet | done |
-| T03 | B | Weapons and balance concept: loadouts, blasts, the `capital` brain, balance fights (discussion with the maintainer) | T01 | controller | done |
-| T04 | B | Shadow, Vorlon and Minbari mechanics concept (Q6, Q13; discussion with the maintainer) | T01 | controller | not started |
-| T61 | A | Ship catalogue as data: `data/ships/catalogue.json` read by `ShipCatalog`, `docs/catalogue/ships.md` generated (Q33) | - | Opus | done |
-| T05 | A | Capital asset framework: parts library, section model, hardpoints, collision per section, texel tiers, class budgets (Q38) | T01, M7-T03 | Fable | done |
-| T06 | A | Organic part library (SDF, metaballs, swept bodies) and the view-dependent sheen | T05 | Fable | done |
-| T07 | E | Capital ships in the game: `ShipSpec`, native flight, compound collision, section hit volumes, tier, jump points | T05, T61 | Opus | done |
-| T08 | C | Sections and subsystems: hits by section, losses take what they hold, disabled or destroyed | T07 | Opus | done |
-| T09 | C | The blast model: falloff damage and push for every explosion, death blasts by class and cargo | T08, T03 | Opus | done |
-| T10 | C | Disabled hulks: staged loss of power, control and thrust; drifting rows | T08 | Opus | done |
-| T11 | C | Staged break-up with secondary blasts; pooled explosions (L10) | T09, T10 | Opus | in progress |
-| T12 | D | Beams as native rows: pulsed and sustained kinds, batched drawing | T07, T03 | Opus | done |
-| T13 | D | Interceptors: the native kernel against bolts and missiles | T12 | Opus | done |
-| T14 | D | Capital turrets and missiles on the native rows | T07, T03 | Opus | done |
-| T15 | D | Mines and minefields: native rows, scenario placement, the falloff blast | T09, T02 | Sonnet | done |
-| T16 | E | The `capital` brain and fighters' attacks on capitals; the capital helm (steering, today ~52 µs per capital per tick in GDScript) moves into the native brain (Q70) | T12, T14 | Opus | done |
-| T17 | E | Carriers launch fighters from bays and tubes; the wing-fold animation of the Kestrel and the Centauri shuttle (Q93) | T07, T16 | Opus | in progress |
-| T18 | E | HUD and targeting: subsystems in the target menu's second level and on the target box | T08 | Sonnet | done |
-| T49 | E | The player at a capital's helm (Q15) | T16, T18, T19 | Opus | not needed (moved to M11) |
+| [T84](m10/T84.md) | A | Hyperion follow-up (Q75) | T22 | Opus | not started |
+| [T85](m10/T85.md) | D | Far capitals fire (Q55, Q72, Q78, Q81) | T14 | Opus | in progress |
+| [T86](m10/T86.md) | G | Babylon 5 Classic model review (maintainer 2026-11-24) | - | Opus | not started |
+| [T87](m10/T87.md) | G | Our own Starfury gun sound (Q82): a synthesized match for `references/starfurybolt.wav` (log-mel similarity and envelope correlation >= 0.95, length within 5 %, then the maintainer's A/B (H)) as the Starfury's shot, its tail faded when the same ship fires again; raiders +3 semitones; a pitched-down, lengthened table for larger weapons proposed with samples first; tests | T13 | Opus | done |
+| [T88](m10/T88.md) | A | Agamemnon-pattern skin on the existing hulls (Q98) | T68 | Opus | not started |
+| [T89](m10/T89.md) | A | Far-mesh swap for capitals (maintainer 2026-11-26) | T05, T07 | Opus | in progress |
+| [T02](m10/T02.md) | G | Factions as data: the relation table, styles, the renegades' marking | - | Sonnet | done |
+| [T03](m10/T03.md) | B | Weapons and balance concept: loadouts, blasts, the `capital` brain, balance fights (discussion with the maintainer) | T01 | controller | done |
+| [T04](m10/T04.md) | B | Shadow, Vorlon and Minbari mechanics concept (Q6, Q13; discussion with the maintainer) | T01 | controller | not started |
+| [T61](m10/T61.md) | A | Ship catalogue as data: `data/ships/catalogue.json` read by `ShipCatalog`, `docs/catalogue/ships.md` generated (Q33) | - | Opus | done |
+| [T05](m10/T05.md) | A | Capital asset framework: parts library, section model, hardpoints, collision per section, texel tiers, class budgets (Q38) | T01, M7-T03 | Fable | done |
+| [T06](m10/T06.md) | A | Organic part library (SDF, metaballs, swept bodies) and the view-dependent sheen | T05 | Fable | done |
+| [T07](m10/T07.md) | E | Capital ships in the game: `ShipSpec`, native flight, compound collision, section hit volumes, tier, jump points | T05, T61 | Opus | done |
+| [T08](m10/T08.md) | C | Sections and subsystems: hits by section, losses take what they hold, disabled or destroyed | T07 | Opus | done |
+| [T09](m10/T09.md) | C | The blast model: falloff damage and push for every explosion, death blasts by class and cargo | T08, T03 | Opus | done |
+| [T10](m10/T10.md) | C | Disabled hulks: staged loss of power, control and thrust; drifting rows | T08 | Opus | done |
+| [T11](m10/T11.md) | C | Staged break-up with secondary blasts; pooled explosions (L10) | T09, T10 | Opus | in progress |
+| [T12](m10/T12.md) | D | Beams as native rows: pulsed and sustained kinds, batched drawing | T07, T03 | Opus | done |
+| [T13](m10/T13.md) | D | Interceptors: the native kernel against bolts and missiles | T12 | Opus | done |
+| [T14](m10/T14.md) | D | Capital turrets and missiles on the native rows | T07, T03 | Opus | done |
+| [T15](m10/T15.md) | D | Mines and minefields: native rows, scenario placement, the falloff blast | T09, T02 | Sonnet | done |
+| [T16](m10/T16.md) | E | The `capital` brain and fighters' attacks on capitals; the capital helm (steering, today ~52 µs per capital per tick in GDScript) moves into the native brain (Q70) | T12, T14 | Opus | done |
+| [T17](m10/T17.md) | E | Carriers launch and recover | T07, T16 | Opus | in progress |
+| [T18](m10/T18.md) | E | HUD and targeting: subsystems in the target menu's second level and on the target box | T08 | Sonnet | done |
+| [T49](m10/T49.md) | E | The player at a capital's helm (Q15) | T16, T18, T19 | Opus | not needed (moved to M11) |
 | T19 | F | Raider strike carrier: hull, flight, collision, cradle launch and retrieval, its own jump points, no weapons (Q25 to Q30; approved 2026-11-19) | - (early start) | Fable | done |
 | T20 | F | not needed: dropped (M8-T27, not from the show) | - | - | not needed |
-| T21 | F | EA Omega-class destroyer | T19, T62 | Fable | done |
-| T22 | F | EA Hyperion-class heavy cruiser | T19, T62 | Fable | in progress |
-| T23 | F | EA Nova-class dreadnought | T19, T62 | Fable | in progress |
-| T24 | F | EA Warlock-class destroyer | T19, T62 | Fable | not started |
-| T25 | F | Narn G'Quan-class heavy cruiser | T19, T62 | Fable | not started |
-| T26 | F | Centauri Vorchan-class warship | T19, T62 | Fable | not started |
-| T27 | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Fable | not started |
-| T28 | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Fable | not started |
-| T29 | F | Drazi Sunhawk | T19, T62 | Fable | not started |
-| T30 | F | Drazi Stormfalcon | T19, T62 | Fable | not started |
-| T31 | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Fable | not started |
-| T32 | F | Vree Xill | T19, T62 | Fable | not started |
-| T33 | F | ISA White Star. **First, a model review (maintainer 2026-11-25):** the "White Star" model offered for download by Chris Kuhn (artist/modeler) in https://www.facebook.com/share/p/1ChAVAnDbf/ (the post needs a logged-in browser). The maintainer downloaded it to `references/WhiteStar Chris Kuhn/`: `White_Star_FBX.fbx`, two renders (`Render_1.jpg`, `Render_2.jpg`) and `Textures/` (colour, specular and bump maps, `White_Star_Classic_Texture.jpg`, an unused grey-purple mask); never committed, never shipped (`DISCLAIMER.md`). Find its licence and terms; compare it with `references/ISA Whitestar 266m.stl` (top, side and front silhouette IoU and L/W/H at the same length, per-part sections with `tools/refview`, detail the STL lacks, what its textures show of the paint and the veined hull for `HexColours`); a short report with a recommendation (build from the STL as planned, use the model as a second reference, or build from the model) before the generator is written; the build reference changes only with the maintainer's OK | T19, T06, T62 | Fable | not started |
-| T34 | F | ISA Victory-class destroyer | T33 | Fable | not started |
-| T35 | F | Shadow battlecrab | T06, T19, T62 | Fable | not started |
-| T36 | F | Vorlon destroyer, 131 m, with its petals (Q49) | T06, T19, T62 | Fable | not started |
-| T37 | F | Drakh carrier | T06, T19, T62 | Fable | not started |
-| T38 | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
-| T39 | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
-| T91 | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | done |
-| T92 | G | Ship line-up regrouped by faction (maintainer 2026-11-29): a row per faction, alphabetical, civilians then military; `also_civilian` hulls at the seam | T64 | Sonnet | done |
-| T93 | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | done |
-| T94 | F | Sky Serpent mesh thinned (maintainer 2026-11-30): 34 748 triangles down to 15 000 or fewer with the fidelity kept, and the method in the recipe | T93 | Opus | done |
-| T95 | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | done |
-| T96 | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
-| T97 | F | Civilian hulls rebuilt to the fighter recipe (Q115): the Flyer, Centauri shuttle, EA crew shuttle and Kestrel first, then every other civilian hull and the Asimov reviewed and fixed (the cargo pod and the maintenance bot skipped: already passed) | T57, T58, T53 | Fable | in progress |
-| T98 | G | Ship choice in free flight (Q116): a cycling ship row (Starfury, EA crew shuttle), the chosen ship's turning wireframe in the right panel, the start flies it; a free-flight-only `Change ship` page in the pause menu swaps the ship in place; then the fighter recipe's last step adds and tests a new ship there | T57, T91 | Opus | done |
-| T99 | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, a short guide a context-free agent reads before building or rebuilding a capital ship or station, and a generic fidelity harness lifted from the Omega's tools (measure, score with negative controls, connectivity, bleed-through, flicker, bench gate); its last step adds the ship to free flight and tests it there | T68, T91, T98 | Opus | done |
-| T100 | G | Every civilian and fighter flyable in free flight (Q119): the free-flight list grows to every civilian and fighter hull, each one checked and fixed until it starts, flies, fires if armed, respawns and swaps in, with the camera clear of large hulls; a GUT test loops over the list | T98 | Opus | done |
-| T101 | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | done |
-| T102 | F | Existing fighters reviewed to the fighter recipe (maintainer, 2026-12-03): the Aurora Starfury, Delta-V raider, Thunderbolt, Frazi, Sentri and Nial scored against `docs/howto-faction-fighter.md` (a baseline % each, no changes), then each failing hull rebuilt to pass with its approved paint kept; the Sky Serpent gets the per-piece fill check it lacks | T91, T97 | Opus | not started |
-| T103 | F | Cockpit views for every vessel (Q125): each flyable hull's cockpit view made right, as the Starfury's is (the only one that passes today); a review per hull with the maintainer first, then fixed hull by hull | T100, T97 | Opus | not started |
-| T104 | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | done |
-| T105 | E | Capital drums turned by the native core (maintainer, 2026-12-03): the per-tick turn of every rotating section (`CapitalShip.step_rotors` -> `CapitalRotor.step`, GDScript today) moves into the Rust core with the flight batch, the engine-side drum body only posed from its output; turn angle, near-player collision rule and parity unchanged; far rolls meet a tier capital's drum at the tier row's pose × pivot × drum angle (gap found in T68: far fire never hits a far capital's drum) | T68, T16, T85 | Opus | not started |
-| T106 | G | Livery colours converted once (Q125 follow-up): every livery colour (wing primary and secondary, number, faction marker) reaches the hull shader as `srgb_to_linear(authored)`, converted once, not twice; the crew shuttle's home table loses its compensation and looks the same | T97 | Opus | done |
-| T107 | G | Livery choice and ship descriptions in the ship list (Q126): left/right cycles the highlighted craft's liveries in the free-flight ship list and the pause menu's Change ship list, with a bold, large instruction in the right panel; every craft gets a one or two sentence description (lore and in-game performance), each approved by the maintainer first | T98, T100, T106 | Opus | not started |
-| T108 | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | done |
-| T109 | G | Names for Earth's civilian ships (maintainer, 2026-12-04): every Saturn, Skylark, Panama and Kestrel calls in under a ship name drawn from the maintainer's list (`data/ships/names.json`), not `SATURN 1`; cargo pods, maintenance bots, the tender, crew shuttles and the named Asimov liners keep theirs; Earth military ships with no class list draw from a second list, Narn ships from a third, Centauri ships from a fourth, Minbari ships from a fifth, Drazi ships from a sixth, Brakiri ships from a seventh | T97, T101 | Opus | done |
-| T110 | G | A free camera under the autopilot (Q133): while the autopilot flies the player's ship (docking bay, cargo bay, jumpgate, docking with any ship) the right stick looks around, the default view tracks the destination, L3 or R3 resets it | T100, T101 | Opus | in progress |
-| T111 | A | The sheen layer on small craft (maintainer, 2026-12-04): T06's view-dependent sheen (iridescence, pattern, glow) worn by fighters and civilian craft, not only capital hulls; first the Minbari Flyer and Nial, later the Shadow and Vorlon fighters | T06 | Opus | not started |
-| T112 | E | Fleeing civilians stop short of a station (maintainer, 2026-12-04): a civilian's flee run to a station arrives at a speed it can stop from, and its way past a big hull goes round it, not through it (native flight core; M7-T55's flee) | T100 | Opus | in progress |
-| T113 | - | Shorter test times, moved from M9-T32 (maintainer, 2026-12-07): the rest of M10.5-T04's test-suite review, the scenario merges and trims R4 to R8, S5 (a faster sim for the long flights), S6 (the least-changed slow files from the gate to `--full`), and R1 to R3 and R9 if the maintainer approves them | M9's merge into `m10` | Opus | in progress |
-| T114 | F | Minbari Nial rebuilt against its new reference (Q139): `references/Minbari_Nial_support2.stl` (Thingiverse thing:4220670) by `docs/howto-faction-fighter.md`, its approved paint, skin, beams and balance kept | T39, T91 | Opus | in progress |
-| T115 | E | Traffic control (Q140, Q141): one queue and permission for gates and docking, designed, then built with the player's gate jump and wing (Q11) and Babylon 5's docking bay | M9.6-T14, T101 | Opus | in progress |
-| T116 | E | Traffic control at the gates: traffic, encounters, missions, carriers, liners, arrivals and parked departures (M9.6-T20's and T21's breaks) | T115 | Opus | in progress |
-| T117 | E | Traffic control at the bays: the cargo bay (Q138), the Asimov, the Omega's bays, carriers' launch and recovery | T115 | Opus | in progress |
-| T118 | G | The chase camera kept through a pause (maintainer, 2026-12-13): the target and comms menus froze it behind a ship drifting back | - | Sonnet | in progress |
-| T119 | G | A quit that never hangs (maintainer) | - | Opus | done |
-| T120 | G | The first launch's shader build: a screen with its progress, and several times faster on a Mac (maintainer, 2026-12-14) | T119 | Opus | done |
-| T121 | E | Bay doors on the sim clock (maintainer, 2026-12-14): `BayDoorNode` moves on the physics tick, not `_process`, so liners dock and shuttles clear at any sim speed (found by T113's S5) | - | Opus | in progress |
-| T122 | F | Raider strike carrier rebuilt to the capital-ship recipe (maintainer, 2026-12-14): a gap audit against the capital framework, then `docs/howto-capital-ship.md` step by step, Q25 to Q30 kept unless the interview changes them | T99, T125 | Fable | not started |
-| T123 | G | Sound selection in the fighter and capital recipes (maintainer, 2026-12-14): every sound a hull makes picked from the library or made in `tools/procgen`, approved by the maintainer by A/B listening, recorded as data per hull | T91, T99 | Opus | not started |
-| T124 | E | One tick's sim time at any time scale (found in T121, 2026-12-14): every path that takes `1 / physics_ticks_per_second` as a tick or moves on the frame clock (wing fold, frame anchor, world frame boost, bot fleet, drum and rotor angle) fixed, with a guard test | T121 | Opus | in progress |
-| T125 | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (maintainer, 2026-12-13): T89's far mesh for both pieces of Babylon 5 and for the strike carrier, every capital rotor's far piece, and T78's HUD wireframe drawn from them, rotating sections included; tests | T89, T78 | Opus | in progress |
-| T126 | A | Babylon 5 from a Creative Commons reference model, an experiment on oscar (maintainer, 2026-12-14): the model cut into today's pieces, sections and far meshes, behind a setting, measured and shown against the procgen station | T125 | Opus | not started |
-| T127 | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | in progress |
-| T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
-| T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
-| T42 | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
-| T50 | F | EA Thunderbolt fighter, model only | T01, T62; the Starfury's generator and style | Fable | done |
-| T51 | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | done |
-| T52 | F | EA Explorer class | T19, T62 | Fable | not started |
-| T53 | F | EA Asimov liner (Q84): the hull, its rotating band, a shuttle bay for two and four docking collars, AI shuttles docking and a player test scenario; liners in free-flight traffic (Q85) | T19, T62 | Fable | done |
+| [T21](m10/T21.md) | F | EA Omega-class destroyer | T19, T62 | Fable | done |
+| [T22](m10/T22.md) | F | EA Hyperion-class heavy cruiser | T19, T62 | Fable | in progress |
+| [T23](m10/T23.md) | F | EA Nova-class dreadnought | T19, T62 | Fable | in progress |
+| [T24](m10/T24.md) | F | EA Warlock-class destroyer | T19, T62 | Fable | not started |
+| [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Fable | not started |
+| [T26](m10/T26.md) | F | Centauri Vorchan-class warship | T19, T62 | Fable | not started |
+| [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Fable | not started |
+| [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Fable | not started |
+| [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | not started |
+| [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | not started |
+| [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Fable | not started |
+| [T32](m10/T32.md) | F | Vree Xill | T19, T62 | Fable | not started |
+| [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | not started |
+| [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | not started |
+| [T35](m10/T35.md) | F | Shadow battlecrab | T06, T19, T62 | Fable | not started |
+| [T36](m10/T36.md) | F | Vorlon destroyer, 131 m, with its petals (Q49) | T06, T19, T62 | Fable | not started |
+| [T37](m10/T37.md) | F | Drakh carrier | T06, T19, T62 | Fable | not started |
+| [T38](m10/T38.md) | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
+| [T39](m10/T39.md) | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
+| [T91](m10/T91.md) | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | done |
+| [T92](m10/T92.md) | G | Ship line-up regrouped by faction (maintainer 2026-11-29): a row per faction, alphabetical, civilians then military; `also_civilian` hulls at the seam | T64 | Sonnet | done |
+| [T93](m10/T93.md) | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone from its own stills, small details, the 90 % compare rerun, by `docs/howto-faction-fighter.md` | T39, T91 | Opus | done |
+| [T94](m10/T94.md) | F | Sky Serpent mesh thinned (maintainer 2026-11-30): 34 748 triangles down to 15 000 or fewer with the fidelity kept, and the method in the recipe | T93 | Opus | done |
+| [T95](m10/T95.md) | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | done |
+| [T96](m10/T96.md) | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
+| [T97](m10/T97.md) | F | Civilian hulls rebuilt to the fighter recipe | T57, T58, T53 | Fable | in progress |
+| [T98](m10/T98.md) | G | Ship choice in free flight (Q116): a cycling ship row (Starfury, EA crew shuttle), the chosen ship's turning wireframe in the right panel, the start flies it; a free-flight-only `Change ship` page in the pause menu swaps the ship in place; then the fighter recipe's last step adds and tests a new ship there | T57, T91 | Opus | done |
+| [T99](m10/T99.md) | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, a short guide a context-free agent reads before building or rebuilding a capital ship or station, and a generic fidelity harness lifted from the Omega's tools (measure, score with negative controls, connectivity, bleed-through, flicker, bench gate); its last step adds the ship to free flight and tests it there | T68, T91, T98 | Opus | done |
+| [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119): the free-flight list grows to every civilian and fighter hull, each one checked and fixed until it starts, flies, fires if armed, respawns and swaps in, with the camera clear of large hulls; a GUT test loops over the list | T98 | Opus | done |
+| [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | done |
+| [T102](m10/T102.md) | F | Existing fighters reviewed to the fighter recipe | T91, T97 | Opus | not started |
+| [T103](m10/T103.md) | F | Cockpit views for every vessel | T100, T97 | Opus | not started |
+| [T104](m10/T104.md) | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | done |
+| [T105](m10/T105.md) | E | Capital drums turned by the native core | T68, T16, T85 | Opus | not started |
+| [T106](m10/T106.md) | G | Livery colours converted once (Q125 follow-up): every livery colour (wing primary and secondary, number, faction marker) reaches the hull shader as `srgb_to_linear(authored)`, converted once, not twice; the crew shuttle's home table loses its compensation and looks the same | T97 | Opus | done |
+| [T107](m10/T107.md) | G | Livery choice and ship descriptions in the ship list | T98, T100, T106 | Opus | not started |
+| [T108](m10/T108.md) | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | done |
+| [T109](m10/T109.md) | G | Names for Earth's civilian ships (maintainer, 2026-12-04): every Saturn, Skylark, Panama and Kestrel calls in under a ship name drawn from the maintainer's list (`data/ships/names.json`), not `SATURN 1`; cargo pods, maintenance bots, the tender, crew shuttles and the named Asimov liners keep theirs; Earth military ships with no class list draw from a second list, Narn ships from a third, Centauri ships from a fourth, Minbari ships from a fifth, Drazi ships from a sixth, Brakiri ships from a seventh | T97, T101 | Opus | done |
+| [T110](m10/T110.md) | G | A free camera under the autopilot | T100, T101 | Opus | in progress |
+| [T111](m10/T111.md) | A | The sheen layer on small craft | T06 | Opus | not started |
+| [T112](m10/T112.md) | E | Fleeing civilians stop short of a station | T100 | Opus | in progress |
+| [T113](m10/T113.md) | - | Shorter test times (moved from M9-T32) | M9's merge into `m10` | Opus | in progress |
+| [T114](m10/T114.md) | F | Minbari Nial rebuilt against its new reference | T39, T91 | Opus | in progress |
+| [T115](m10/T115.md) | E | Traffic control | M9.6-T14, T101 | Opus | in progress |
+| [T116](m10/T116.md) | E | Traffic control at the gates | T115 | Opus | in progress |
+| [T117](m10/T117.md) | E | Traffic control at the bays | T115 | Opus | in progress |
+| [T118](m10/T118.md) | G | The chase camera kept through a pause | - | Sonnet | in progress |
+| [T119](m10/T119.md) | G | A quit that never hangs (maintainer) | - | Opus | done |
+| [T120](m10/T120.md) | G | The first launch's shader build: a screen with its progress, and several times faster on a Mac (maintainer, 2026-12-14) | T119 | Opus | done |
+| [T121](m10/T121.md) | E | Bay doors on the sim clock | - | Opus | in progress |
+| [T122](m10/T122.md) | F | Raider strike carrier rebuilt to the capital-ship recipe | T99, T125 | Fable | not started |
+| [T123](m10/T123.md) | G | Sound selection in the fighter and capital recipes | T91, T99 | Opus | not started |
+| [T124](m10/T124.md) | E | One tick's sim time at any time scale | T121 | Opus | in progress |
+| [T125](m10/T125.md) | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section | T89, T78 | Opus | in progress |
+| [T126](m10/T126.md) | A | Babylon 5 from a Creative Commons reference model (experiment) | T125 | Opus | not started |
+| [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | in progress |
+| [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
+| [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
+| [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
+| [T50](m10/T50.md) | F | EA Thunderbolt fighter, model only | T01, T62; the Starfury's generator and style | Fable | done |
+| [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | done |
+| [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | not started |
+| [T53](m10/T53.md) | F | EA Asimov liner (Q84): the hull, its rotating band, a shuttle bay for two and four docking collars, AI shuttles docking and a player test scenario; liners in free-flight traffic (Q85) | T19, T62 | Fable | done |
 | T54 | F | not needed: reference removed by the maintainer, 2026-11-20 | - | - | not needed |
-| T55 | F | EA construction tender | T19, T62 | Fable | done |
-| T56 | F | EA mining transport (Q43): the mining variant of T53's generator | T53 | Fable | not started |
-| T57 | F | EA shuttle and EA atmospheric shuttle | T01, T62 | Fable | done |
-| T58 | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | done |
-| T59 | F | Drazi Firehawk | T19, T62 | Fable | not started |
-| T60 | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | not started |
-| T43 | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | not started |
-| T44 | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | not started |
-| T45 | G | The bench on real hulls: the stand-ins and their counters removed (L11), M4's bars measured again | T85, T14, T15, T17, the hulls | Opus | not started |
-| T46 | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Sonnet | not started |
-| T47 | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not started |
-| T90 | G | Balance testing and adjustment (maintainer 2026-11-29): every balance fight and the pending balance tests run on the finished hulls, measured, then tuned with the maintainer | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T47 | Opus | not started |
-| T48 | - | Integration, full suite, docs and acceptance | all | controller | not started |
+| [T55](m10/T55.md) | F | EA construction tender | T19, T62 | Fable | done |
+| [T56](m10/T56.md) | F | EA mining transport (Q43): the mining variant of T53's generator | T53 | Fable | not started |
+| [T57](m10/T57.md) | F | EA shuttle and EA atmospheric shuttle | T01, T62 | Fable | done |
+| [T58](m10/T58.md) | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | done |
+| [T59](m10/T59.md) | F | Drazi Firehawk | T19, T62 | Fable | not started |
+| [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | not started |
+| [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | not started |
+| [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | not started |
+| [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11), M4's bars measured again | T85, T14, T15, T17, the hulls | Opus | not started |
+| [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Sonnet | not started |
+| [T47](m10/T47.md) | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not started |
+| [T90](m10/T90.md) | G | Balance testing and adjustment | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T47 | Opus | not started |
+| [T48](m10/T48.md) | - | Integration, full suite, docs and acceptance | all | controller | not started |
 
 "Before a hull starts" (working rules) adds T05, T07 and T61 to the hull rows.
 
-### M10-T01 References, identifications and lengths
-
-Read the [task file](m10/T01.md).
-
-### M10-T62 Section measure for open STLs (Q36)
-
-Read the [task file](m10/T62.md).
-
-### M10-T63 Controller layout setting
-
-Read the [task file](m10/T63.md).
-
-### M10-T64 Ship line-up beside Babylon 5
-
-Read the [task file](m10/T64.md).
-
-### M10-T92 Ship line-up regrouped by faction (Q110)
-
-Read the [task file](m10/T92.md).
-
-### M10-T66 Fidelity checks (Q61)
-
-Read the [task file](m10/T66.md).
-
-### M10-T67 Omega and Nova bow faces (Q61, Q62)
-
-Read the [task file](m10/T67.md).
-
-### M10-T68 Omega on the new kit (Q63)
-
-Read the [task file](m10/T68.md).
-
-### M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)
-
-Read the [task file](m10/T13.md).
-
-### M10-T16 The `capital` brain, its native helm and fighters' runs on capitals (D12.10, Q16, Q17, Q70, Q77)
-
-Read the [task file](m10/T16.md).
-
-### M10-T85 Far capitals fire (Q55, Q72, Q78, Q81)
-
-Read the [task file](m10/T85.md).
-
-### M10-T75 Beam hit landing in Rust (Q70, Q94)
-
-Read the [task file](m10/T75.md).
-
-### M10-T76 Blast landing in Rust (Q70, Q94)
-
-Read the [task file](m10/T76.md).
-
-### M10-T11 Staged break-up and pooled explosions (D12.8, L10)
-
-Read the [task file](m10/T11.md).
-
-### M10-T87 Our own Starfury gun sound (Q82)
-
-Read the [task file](m10/T87.md).
-
-### M10-T88 Agamemnon-pattern skin on the existing hulls (Q98)
-
-Read the [task file](m10/T88.md).
-
-### M10-T89 Far-mesh swap for capitals (maintainer 2026-11-26)
-
-Read the [task file](m10/T89.md).
-
-### M10-T65 Subsystems targeted by kind (Q60)
-
-Read the [task file](m10/T65.md).
-
-### M10-T02 Factions as data
-
-Read the [task file](m10/T02.md).
-
-### M10-T03 Weapons and balance concept (discussion with the maintainer)
-
-Read the [task file](m10/T03.md).
-
-### M10-T04 Shadow, Vorlon and Minbari mechanics concept (discussion with the maintainer)
-
-Read the [task file](m10/T04.md).
-
-### M10-T61 Ship catalogue as data (Q33)
-
-Read the [task file](m10/T61.md).
-
-### M10-T05 Capital asset framework
-
-Read the [task file](m10/T05.md).
-
-### M10-T06 Organic part library and sheen
-
-Read the [task file](m10/T06.md).
-
-### M10-T07 Capital ships in the game
-
-Read the [task file](m10/T07.md).
-
-### M10-T08 to T18 Damage, weapons, AI and the HUD
-
-Read the [task index](m10/T08-T18.md) for M10-T08 to T18 (each task has its own file).
-
-### M10-T15 Mines and minefields
-
-Read the [task file](m10/T15.md).
-
-### M10-T17 Carriers launch and recover
-
-Read the [task file](m10/T17.md).
-
-### M10-T77 Orders for an allied capital
-
-Read the [task file](m10/T77.md).
-
-### M10-T49 The player at a capital's helm
-
-Read the [task file](m10/T49.md).
-
-### Every hull task (T21 to T42, T50 to T60): the checklist
-
-Read the [shared hull-task checklist](m10/hull-task-checklist.md), then the relevant task notes:
-
-- [M10-T21 Omega](m10/T21.md), [M10-T22 Hyperion](m10/T22.md), [M10-T23 Nova](m10/T23.md)
-- [M10-T38 Frazi and Sentri](m10/T38.md), [M10-T39 Nial and Sky Serpent](m10/T39.md)
-- [M10-T50 Thunderbolt model](m10/T50.md)
-- [M10-T51 Panama](m10/T51.md), [M10-T55 construction tender](m10/T55.md)
-- [M10-T57 EA shuttles](m10/T57.md), [M10-T58 Centauri shuttle and Minbari Flyer](m10/T58.md)
-- [M10-T69 resized EA craft](m10/T69.md)
-
-### M10-T53 EA Asimov liner (Q84)
-
-Read the [task file](m10/T53.md).
-
-### M10-T70 Clearance of the resized EA craft in B5's main docking bay
-
-Read the [task file](m10/T70.md).
-
-### M10-T71 Re-size the Panama (Q66, Q74)
-
-Read the [task file](m10/T71.md).
-
-### M10-T73 Seam and plating defaults (Q69)
-
-Read the [task file](m10/T73.md).
-
-### M10-T72 Interior layer for the built hulls (Q68)
-
-Read the [task file](m10/T72.md).
-
-### M10-T78 The target box's wireframe for every ship (Q74, Q120)
-
-Read the [task file](m10/T78.md).
-
-### M10-T79 The Starfury cockpit's flicker
-
-Read the [task file](m10/T79.md).
-
-### M10-T43 to T47 Mechanics, sounds, bench, scenarios and performance
-
-Read the [task index](m10/T43-T47.md) for M10-T43 to T47 (each task has its own file).
-
-### M10-T90 Balance testing and adjustment
-
-Read the [task file](m10/T90.md).
-
-### M10-T91 The faction fighter recipe
-
-Read the [task file](m10/T91.md).
-
-### M10-T93 Sky Serpent fresh comparison (Q111)
-
-Read the [task file](m10/T93.md).
-
-### M10-T94 Sky Serpent mesh thinned
-
-Read the [task file](m10/T94.md).
-
-### M10-T48 Integration, full suite, docs and acceptance
-
-Read the [task file](m10/T48.md).
-
-### M10-T95 Frazi repainted from its stills
-
-Read the [task file](m10/T95.md).
-
-### M10-T96 Sky Serpent lightened toward grey
-
-Read the [task file](m10/T96.md).
-
-### M10-T97 Civilian hulls rebuilt to the fighter recipe
-
-Read the [task file](m10/T97.md).
-
-### M10-T98 Ship choice in free flight
-
-Read the [task file](m10/T98.md).
-
-### M10-T99 The capital-ship recipe
-
-Read the [task file](m10/T99.md).
-
-### M10-T100 Every civilian and fighter flyable in free flight
-
-Read the [task file](m10/T100.md).
-
-### M10-T101 Cargo vessels at Babylon 5's cargo bay
-
-Read the [task file](m10/T101.md).
-
-### M10-T102 Existing fighters reviewed to the fighter recipe
-
-Read the [task file](m10/T102.md).
-
-### M10-T103 Cockpit views for every vessel
-
-Read the [task file](m10/T103.md).
-
-### M10-T104 Left-hand keyboard remap
-
-Read the [task file](m10/T104.md).
-
-### M10-T105 Capital drums turned by the native core
-
-Read the [task file](m10/T105.md).
-
-### M10-T106 Livery colours converted once
-
-Read the [task file](m10/T106.md).
-
-### M10-T107 Livery choice and ship descriptions in the ship list
-
-Read the [task file](m10/T107.md).
-
-### M10-T108 Engine plumes sized to every hull
-
-Read the [task file](m10/T108.md).
-
-### M10-T109 Names for Earth's civilian ships
-
-Read the [task file](m10/T109.md).
-
-### M10-T110 A free camera under the autopilot
-
-Read the [task file](m10/T110.md).
-
-### M10-T111 The sheen layer on small craft
-
-Read the [task file](m10/T111.md).
-
-### M10-T112 Fleeing civilians stop short of a station
-
-Read the [task file](m10/T112.md).
-
-### M10-T113 Shorter test times (moved from M9-T32)
-
-Read the [task file](m10/T113.md).
-
-### M10-T114 Minbari Nial rebuilt against its new reference
-
-Read the [task file](m10/T114.md).
-
-### M10-T115 Traffic control
-
-Read the [task file](m10/T115.md).
-
-### M10-T116 Traffic control at the gates
-
-Read the [task file](m10/T116.md).
-
-### M10-T117 Traffic control at the bays
-
-Read the [task file](m10/T117.md).
-
-### M10-T118 The chase camera kept through a pause
-
-Read the [task file](m10/T118.md).
-
-### M10-T119 A quit that never hangs
-
-Read the [task file](m10/T119.md).
-
-### M10-T120 The first launch's shader build
-
-Read the [task file](m10/T120.md).
-
-### M10-T121 Bay doors on the sim clock
-
-Read the [task file](m10/T121.md).
-
-### M10-T122 Raider strike carrier rebuilt to the capital-ship recipe
-
-Read the [task file](m10/T122.md).
-
-### M10-T123 Sound selection in the fighter and capital recipes
-
-Read the [task file](m10/T123.md).
-
-### M10-T124 One tick's sim time at any time scale
-
-Read the [task file](m10/T124.md).
-
-### M10-T125 Far meshes for Babylon 5, the raider strike carrier and every rotating section
-
-Read the [task file](m10/T125.md).
-
-### M10-T126 Babylon 5 from a Creative Commons reference model (experiment)
-
-Read the [task file](m10/T126.md).
-
-## Task files
-
-- [M10-T01 References, identifications and lengths](m10/T01.md)
-- [M10-T62 Section measure for open STLs (Q36)](m10/T62.md)
-- [M10-T63 Controller layout setting](m10/T63.md)
-- [M10-T64 Ship line-up beside Babylon 5](m10/T64.md)
-- [M10-T92 Ship line-up regrouped by faction (Q110)](m10/T92.md)
-- [M10-T66 Fidelity checks (Q61)](m10/T66.md)
-- [M10-T67 Omega and Nova bow faces (Q61, Q62)](m10/T67.md)
-- [M10-T68 Omega on the new kit (Q63)](m10/T68.md)
-- [M10-T13 Interceptors: the native kernel against bolts and missiles (Q9, Q16, Q53, Q76, Q77)](m10/T13.md)
-- [M10-T16 The `capital` brain, its native helm and fighters' runs on capitals (D12.10, Q16, Q17, Q70, Q77)](m10/T16.md)
-- [M10-T85 Far capitals fire (Q55, Q72, Q78, Q81)](m10/T85.md)
-- [M10-T75 Beam hit landing in Rust (Q70, Q94)](m10/T75.md)
-- [M10-T76 Blast landing in Rust (Q70, Q94)](m10/T76.md)
-- [M10-T11 Staged break-up and pooled explosions (D12.8, L10)](m10/T11.md)
-- [M10-T87 Our own Starfury gun sound (Q82)](m10/T87.md)
-- [M10-T88 Agamemnon-pattern skin on the existing hulls (Q98)](m10/T88.md)
-- [M10-T89 Far-mesh swap for capitals (maintainer 2026-11-26)](m10/T89.md)
-- [M10-T65 Subsystems targeted by kind (Q60)](m10/T65.md)
-- [M10-T02 Factions as data](m10/T02.md)
-- [M10-T03 Weapons and balance concept (discussion with the maintainer)](m10/T03.md)
-- [M10-T04 Shadow, Vorlon and Minbari mechanics concept (discussion with the maintainer)](m10/T04.md)
-- [M10-T61 Ship catalogue as data (Q33)](m10/T61.md)
-- [M10-T05 Capital asset framework](m10/T05.md)
-- [M10-T06 Organic part library and sheen](m10/T06.md)
-- [M10-T07 Capital ships in the game](m10/T07.md)
-- [M10-T08 to T18 task index](m10/T08-T18.md)
-- [M10-T21 Omega-class destroyer](m10/T21.md)
-- [M10-T22 Hyperion-class heavy cruiser](m10/T22.md)
-- [M10-T23 Nova-class dreadnought](m10/T23.md)
-- [M10-T38 Frazi and Sentri fighters](m10/T38.md)
-- [M10-T39 Nial and Sky Serpent fighters](m10/T39.md)
-- [M10-T50 Thunderbolt model](m10/T50.md)
-- [M10-T51 Panama class](m10/T51.md)
-- [M10-T55 Construction tender](m10/T55.md)
-- [M10-T57 EA shuttles](m10/T57.md)
-- [M10-T58 Centauri shuttle and Minbari Flyer](m10/T58.md)
-- [M10-T69 Re-size the small EA craft](m10/T69.md)
-- [M10 hull-task checklist](m10/hull-task-checklist.md)
-- [M10-T15 Mines and minefields](m10/T15.md)
-- [M10-T17 Carriers launch and recover](m10/T17.md)
-- [M10-T77 Orders for an allied capital](m10/T77.md)
-- [M10-T49 The player at a capital's helm](m10/T49.md)
-- [M10-T53 EA Asimov liner (Q84)](m10/T53.md)
-- [M10-T70 Clearance of the resized EA craft in B5's main docking bay](m10/T70.md)
-- [M10-T71 Re-size the Panama (Q66, Q74)](m10/T71.md)
-- [M10-T73 Seam and plating defaults (Q69)](m10/T73.md)
-- [M10-T72 Interior layer for the built hulls (Q68)](m10/T72.md)
-- [M10-T78 The target box's wireframe for every ship (Q74, Q120)](m10/T78.md)
-- [M10-T79 The Starfury cockpit's flicker](m10/T79.md)
-- [M10-T43 to T47 task index](m10/T43-T47.md)
-- [M10-T90 Balance testing and adjustment](m10/T90.md)
-- [M10-T91 The faction fighter recipe](m10/T91.md)
-- [M10-T93 Sky Serpent fresh comparison (Q111)](m10/T93.md)
-- [M10-T94 Sky Serpent mesh thinned](m10/T94.md)
-- [M10-T48 Integration, full suite, docs and acceptance](m10/T48.md)
-- [M10-T95 Frazi repainted from its stills](m10/T95.md)
-- [M10-T96 Sky Serpent lightened toward grey](m10/T96.md)
-- [M10-T97 Civilian hulls rebuilt to the fighter recipe](m10/T97.md)
-- [M10-T98 Ship choice in free flight](m10/T98.md)
-- [M10-T99 The capital-ship recipe](m10/T99.md)
-- [M10-T100 Every civilian and fighter flyable in free flight](m10/T100.md)
-- [M10-T101 Cargo vessels at Babylon 5's cargo bay](m10/T101.md)
-- [M10-T102 Existing fighters reviewed to the fighter recipe](m10/T102.md)
-- [M10-T103 Cockpit views for every vessel](m10/T103.md)
-- [M10-T104 Left-hand keyboard remap](m10/T104.md)
-- [M10-T105 Capital drums turned by the native core](m10/T105.md)
-- [M10-T106 Livery colours converted once](m10/T106.md)
-- [M10-T107 Livery choice and ship descriptions in the ship list](m10/T107.md)
-- [M10-T108 Engine plumes sized to every hull](m10/T108.md)
-- [M10-T109 Names for Earth's civilian ships](m10/T109.md)
-- [M10-T110 A free camera under the autopilot](m10/T110.md)
-- [M10-T111 The sheen layer on small craft](m10/T111.md)
-- [M10-T112 Fleeing civilians stop short of a station](m10/T112.md)
-- [M10-T113 Shorter test times (moved from M9-T32)](m10/T113.md)
-- [M10-T114 Minbari Nial rebuilt against its new reference](m10/T114.md)
-- [M10-T115 Traffic control](m10/T115.md)
-- [M10-T116 Traffic control at the gates](m10/T116.md)
-- [M10-T117 Traffic control at the bays](m10/T117.md)
-- [M10-T118 The chase camera kept through a pause](m10/T118.md)
-- [M10-T119 A quit that never hangs](m10/T119.md)
-- [M10-T120 The first launch's shader build](m10/T120.md)
-- [M10-T121 Bay doors on the sim clock](m10/T121.md)
-- [M10-T122 Raider strike carrier rebuilt to the capital-ship recipe](m10/T122.md)
-- [M10-T123 Sound selection in the fighter and capital recipes](m10/T123.md)
-- [M10-T124 One tick's sim time at any time scale](m10/T124.md)
-- [M10-T125 Far meshes for Babylon 5, the raider strike carrier and every rotating section](m10/T125.md)
-- [M10-T126 Babylon 5 from a Creative Commons reference model (experiment)](m10/T126.md)
+Shared pages: the [hull-task checklist](m10/hull-task-checklist.md) for every hull task (T21 to T42, T50 to T60),
+and the task indexes for [T08 to T18](m10/T08-T18.md) and [T43 to T47](m10/T43-T47.md).

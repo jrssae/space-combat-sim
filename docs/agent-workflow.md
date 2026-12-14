@@ -105,8 +105,13 @@ The controller pushes only after this gate passes on the commit to push (Q9 of M
 
 - A milestone file holds the header, the questions, the acceptance criteria, the working rules, the task table
   (`## Task breakdown (ordered)`, with a Status column) and the order, and stays under about 15k tokens.
-- Each task's detail lives in `docs/milestones/<m>/T<nn>.md`, at most 30 lines; as-built notes go to the area's architecture
-  page in the same commit. A path after "new" in these files names a file still to make.
+- A milestone whose questions grow large may move its Q table to `docs/milestones/<m>/decisions.md` (M10 does), leaving a
+  one-line pointer under the milestone file's Decisions heading; new answers then go there. `scripts/gen_decisions.py` reads
+  that file when it exists, else the milestone file.
+- The task table is the index: one short line a row, and the id cell is a link to the task's page (as in M10's table). Each
+  task's detail lives on that page, `docs/milestones/<m>/T<nn>.md`, at most 30 lines; no per-task sections or list of task
+  files in the milestone file. As-built notes go to the area's architecture page in the same commit. A path after "new" in
+  these files names a file still to make.
 - A mission milestone starts from `docs/milestones/templates/mission-milestone.md`.
 - Every new milestone has a **Platforms** acceptance criterion (every supported platform's CI green on every push; each
   platform's full run green once on the merge candidate) and a close-out step that runs, before the merge to `main`, the full

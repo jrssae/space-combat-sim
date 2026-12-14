@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate docs/architecture/decisions.md (every D decision, one line each) and docs/architecture/decisions/q-<milestone>.md
-(every Q answer of that milestone's file, one line each) from the tables, bullets and headings where they are defined.
+(every Q answer of that milestone, one line each) from the tables, bullets and headings where they are defined. A milestone's
+Q answers come from its own decisions file (`docs/milestones/m<N>/decisions.md`) when it has one, else from its milestone file.
 
 `python3 scripts/gen_decisions.py` writes the pages; `--check` exits 1 when a page is stale (tools.procgen.tests.test_decisions_page).
 Python 3.11, stdlib only; pathlib throughout.
@@ -146,13 +147,21 @@ def question_columns(header: list[str]) -> tuple[int, int]:
     return q, a
 
 
+def questions_source(milestone_file: Path) -> Path:
+    """Where a milestone's Q table lives: its decisions file when it has one, else the milestone file itself."""
+    own = milestone_file.parent / MILESTONE_FILE.match(milestone_file.name).group(0).rstrip("-") / "decisions.md"
+    return own if own.is_file() else milestone_file
+
+
 def collect_questions() -> list[tuple[str, str, list[str], str]]:
     result = []
-    for path in sorted((DOCS / "milestones").glob("m*.md"), key=lambda p: float(MILESTONE_FILE.match(p.name).group(1))
-                       if MILESTONE_FILE.match(p.name) else 99):
-        mm = MILESTONE_FILE.match(path.name)
+    for milestone_file in sorted((DOCS / "milestones").glob("m*.md"), key=lambda p: float(MILESTONE_FILE.match(p.name).group(1))
+                                 if MILESTONE_FILE.match(p.name) else 99):
+        mm = MILESTONE_FILE.match(milestone_file.name)
         if not mm:
             continue
+        path = questions_source(milestone_file)
+        src = path.relative_to(DOCS / "milestones").as_posix()
         lines = []
         cols = (1, -1)
         for line in path.read_text(encoding="utf8").splitlines():
@@ -164,7 +173,7 @@ def collect_questions() -> list[tuple[str, str, list[str], str]]:
                     q, a = (cells[i] if -len(cells) <= i < len(cells) else cells[-1] for i in cols)
                     lines.append(f"- **{cells[0]}** {cut(q, 70)}: {cut(a, 120)}")
         if lines:
-            result.append((f"M{mm.group(1)}", path.name, lines, path.name))
+            result.append((f"M{mm.group(1)}", src, lines, src))
     return result
 
 
