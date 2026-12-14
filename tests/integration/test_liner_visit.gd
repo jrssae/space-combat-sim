@@ -4,9 +4,11 @@ extends GutTest
 ## leave its bay, fly into the main docking bay by the lane, wait inside, come out and are taken back into the bay, twice
 ## each (unload, load), inside the station and off the radar while there; then it flies back and leaves through the gate. Nothing
 ## rams anything, the liner is untouched, and a liner with its shuttles costs little a tick. A slow file: about 40 min of flight
-## on a shortened clock (short waits; the flying is not shortened).
+## on a shortened clock (short waits; the flying is not shortened), flown at 16x and at 32x: the bay doors and the far ships'
+## thinks keep to the sim's clock, so the outcome is the same at any sim speed.
 
-const SPEED_UP: float = 8.0
+## The sim speeds it flies at: the tick rate and the time scale raised together, so a tick stays 1/60 s of sim time.
+const SPEEDS: Array = [16.0, 32.0]
 
 var main: Main
 var _rate_backup: int = 60
@@ -44,7 +46,9 @@ func _until(done: Callable, limit_s: float) -> bool:
 	return bool(done.call())
 
 
-func test_a_liner_comes_through_the_gate_sends_its_shuttles_twice_and_leaves_through_the_gate() -> void:
+func test_a_liner_comes_through_the_gate_sends_its_shuttles_twice_and_leaves_through_the_gate(
+		speed_up: float = use_parameters(SPEEDS)) -> void:
+	gut.p("at %dx" % roundi(speed_up))
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = FakeInputSource.new()
 	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
@@ -57,9 +61,9 @@ func test_a_liner_comes_through_the_gate_sends_its_shuttles_twice_and_leaves_thr
 		pending("the station or the jumpgate is not generated")
 		return
 	main.combatant.damageable.invulnerable = true
-	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
-	Engine.time_scale = SPEED_UP
-	Engine.max_physics_steps_per_frame = maxi(_steps_backup, roundi(SPEED_UP))
+	Engine.physics_ticks_per_second = roundi(60.0 * speed_up)
+	Engine.time_scale = speed_up
+	Engine.max_physics_steps_per_frame = maxi(_steps_backup, roundi(speed_up))
 	var traffic: StationTraffic = main.traffic
 	var liners: LinerTraffic = traffic.liners
 	var gate: Jumpgate = main.gates.gate()

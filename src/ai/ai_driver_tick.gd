@@ -34,7 +34,7 @@ static var _frame_batch: BrainBatch = null
 static var _settings_read: bool = false
 static var _rate_on: bool = true
 static var _near_sq: float = 4.0e6
-static var _period: int = 3
+static var _far_hz: float = 20.0
 static var _nearest_k: int = 12
 static var _nearest_static_k: int = 4
 # The player as seen at the start of this physics tick.
@@ -56,7 +56,14 @@ static func driver_frame() -> Array:
 		_read_settings()
 	var live: bool = player != null and is_instance_valid(player.ship) and player.damageable != null \
 			and player.damageable.is_active()
-	return [live, player.ship.global_position if live else Vector3.ZERO, _rate_on, _near_sq, _period]
+	return [live, player.ship.global_position if live else Vector3.ZERO, _rate_on, _near_sq, far_period()]
+
+
+## Physics ticks between a far ship's thinks: `ai_think_far_hz` a second of sim time, whatever the sim speed.
+static func far_period() -> int:
+	if not _settings_read:
+		_read_settings()
+	return AiThinkRate.period_ticks(_far_hz, SimClock.ticks_per_second())
 
 
 ## Drivers whose step the native host decides now.
@@ -205,7 +212,7 @@ static func _read_settings() -> void:
 	_rate_on = bool(Settings.get_value(&"ai_think_rate"))
 	var near_m: float = float(Settings.get_value(&"ai_think_near_m"))
 	_near_sq = near_m * near_m
-	_period = AiThinkRate.period_ticks(float(Settings.get_value(&"ai_think_far_hz")), Engine.physics_ticks_per_second)
+	_far_hz = float(Settings.get_value(&"ai_think_far_hz"))
 	_nearest_k = int(Settings.get_value(&"ai_nearest_k"))
 	_nearest_static_k = int(Settings.get_value(&"ai_nearest_static_k"))
 	NativeBrains.set_settings(_nearest_k, _nearest_static_k)

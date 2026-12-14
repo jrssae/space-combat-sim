@@ -130,12 +130,12 @@ static func radius_m() -> float:
 
 ## The beat's period in ticks for `tier_hz`.
 static func period_ticks() -> int:
-	return AiThinkRate.period_ticks(float(Settings.get_value(&"tier_hz")), Engine.physics_ticks_per_second)
+	return AiThinkRate.period_ticks(float(Settings.get_value(&"tier_hz")), SimClock.ticks_per_second())
 
 
 ## Ticks between a tier fighter's thinks for `tier_brain_hz` (M4-T22).
 static func brain_period_ticks() -> int:
-	return AiThinkRate.period_ticks(float(Settings.get_value(&"tier_brain_hz")), Engine.physics_ticks_per_second)
+	return AiThinkRate.period_ticks(float(Settings.get_value(&"tier_brain_hz")), SimClock.ticks_per_second())
 
 
 ## Where a tiered body's row flies now, `[Transform3D, velocity, spin]`, or empty when `body` is not in the tier (M4-T22: a

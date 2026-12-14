@@ -126,7 +126,8 @@ scripts/bench_quick.sh      the quick check: ramps furball and spread until 30 F
   within 5 km: the AI was 56 % of a 50-ship furball tick and grew faster than N (each ship scored and avoided all N).
 - **Think rate** (Q8, settings `ai_think_rate` on, `ai_think_near_m` 2 000, `ai_think_far_hz` 20). A ship within
   `ai_think_near_m` of the live player thinks every tick. A farther one thinks every `AiThinkRate.period_ticks` ticks (3 at
-  20 Hz and 60 Hz physics), on a beat shifted by its driver's place in the tree when its pilot was set, so consecutive pool
+  20 Hz and 60 Hz physics; counted on `SimClock.ticks_per_second`, ticks a second of sim time, so a fast sim that raises the
+  tick rate and the time scale together keeps 20 thinks a sim second; the tier's `tier_hz` and `tier_brain_hz` too), on a beat shifted by its driver's place in the tree when its pilot was set, so consecutive pool
   ships share the ticks evenly. Between thinks the driver leaves the ship's last `FlightCommand` and `CombatCommand` in place:
   `Ship` keeps flying a command until it is replaced (edges act once, `fire` holds), so the flight model and Jolt still step
   every tick. Each think is given the time since the last one, so the brain's timers keep sim time. A new pilot or a hit
