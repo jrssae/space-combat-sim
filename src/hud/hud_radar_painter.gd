@@ -4,18 +4,16 @@ extends RefCounted
 ## painter's text callable, so the painter alone records every text drawn.
 
 const LINE_COLOR: Color = HudLayout.LINE_COLOR
-## Sides of the radar's batched dots: round at their few pixels.
+## Sides of the backings' discs.
 const DOT_SEGMENTS: int = 16
 
 static var _dot_mesh: ArrayMesh = null
-# Hollow rim dots' rings, by their thickness over their radius.
-static var _ring_meshes: Dictionary = {}
 
-# The radar's contacts as one draw each: the dots and, on a labelled radar, their dark backings.
-var dots := RadarDotBatch.new()
+# The radar's contacts as one draw per shape (`RadarMarks`): the plain marks, the hollow rim ones (broadcasts beyond
+# the sensors: the tier's far allies are hundreds of them) and, on a labelled radar, the dark backings under them all.
+var dots: Array[RadarDotBatch] = []
+var rims: Array[RadarDotBatch] = []
 var backings := RadarDotBatch.new()
-# The hollow rim dots (broadcasts beyond the sensors) as one draw too: the tier's far allies are hundreds of them.
-var rims := RadarDotBatch.new()
 
 var _canvas: CanvasItem = null
 var _text: Callable
@@ -25,11 +23,27 @@ var _text: Callable
 func _init(canvas: CanvasItem, text: Callable) -> void:
 	_canvas = canvas
 	_text = text
+	for _shape: int in RadarMarks.COUNT:
+		dots.append(RadarDotBatch.new())
+		rims.append(RadarDotBatch.new())
 
 
-## How many times the dot multimeshes rebuilt after Godot moved their buffers.
+## How many times the mark multimeshes rebuilt after Godot moved their buffers.
 func rebuilds() -> int:
-	return dots.rebuilds + rims.rebuilds + backings.rebuilds
+	var total: int = backings.rebuilds
+	for shape: int in RadarMarks.COUNT:
+		total += dots[shape].rebuilds + rims[shape].rebuilds
+	return total
+
+
+# The multimeshes' instance counts now, in `RadarModel.dot_buffers`' order.
+func _held() -> PackedInt32Array:
+	var plain := PackedInt32Array()
+	var rim := PackedInt32Array()
+	for shape: int in RadarMarks.COUNT:
+		plain.append(dots[shape].instances())
+		rim.append(rims[shape].instances())
+	return RadarDotBuffers.held_order(plain, rim, backings.instances())
 
 
 # A small sphere in the ship's frame (nose up the screen, as the radar's) with your ship at the centre and an arrow along the
@@ -92,12 +106,13 @@ func paint_radar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 		_ring(c, r, dim, w * 0.6, 0, RadarModel.LINEAR_RADIUS)
 		_text.call("%d km" % int(RadarModel.MAX_RANGE_M / 1000.0), c + Vector2(r * 0.72, -r * 0.72), 14.0 * s, LINE_COLOR)
 		_text.call("%d km" % int(RadarModel.LINEAR_RANGE_M / 1000.0), RadarModel.to_screen(Vector3(RadarModel.LINEAR_RADIUS, 0.0, 0.0), c, r) + Vector2(4.0, -3.0) * s, 14.0 * s, LINE_COLOR)
-	# The contacts in a few batched draws: every stalk in one call, every plain dot in one multimesh, every hollow rim
-	# dot in another, then the selection.
+	# The contacts in a few batched draws: every stalk in one call, then each shape's plain marks and its hollow rim ones in
+	# one multimesh each, a station's rectangle first and an enemy's diamond last, then the selection.
 	var plot: RadarPlot = f.radar_plot
 	var to_screen: Transform2D = RadarPlot.screen_transform(c, r)
-	var buffers: RadarDotBuffers = RadarModel.dot_buffers(plot, c, r, 5.5 * k, 3.0 * k, HudPainter.TEXT_SHADOW, surface.radar_labels,
-			PackedInt32Array([dots.instances(), rims.instances(), backings.instances()]))
+	var dot_radius: float = 3.0 * k
+	var buffers: RadarDotBuffers = RadarModel.dot_buffers(plot, c, r, 6.0 * k, dot_radius, HudPainter.TEXT_SHADOW, surface.radar_labels,
+			_held())
 	if surface.radar_labels:  # dark backings under everything, so contacts read over the octagon's grid and never hide each other
 		backings.submit(_canvas, buffers.backing, buffers.backing_count, _dot_unit_mesh())
 	# Own ship at the centre, nose up.
@@ -105,27 +120,27 @@ func paint_radar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	if plot.size() == 0:
 		return
 	_canvas.draw_multiline_colors(to_screen * plot.stalk_units, plot.stalk_colors, w * 0.5)
-	dots.submit(_canvas, buffers.plain, buffers.plain_count, _dot_unit_mesh())
-	# A broadcast beyond the sensors is hollow, on the rim: every one but the selection in one ring multimesh.
-	rims.submit(_canvas, buffers.rim, buffers.rim_count, _ring_unit_mesh((w * 0.6) / (3.0 * k)))
+	var rim_thickness: float = (w * 0.6) / dot_radius
+	for shape: int in RadarMarks.COUNT:
+		dots[shape].submit(_canvas, buffers.plain[shape], buffers.plain_counts[shape], RadarMarks.filled_mesh(shape))
+		rims[shape].submit(_canvas, buffers.rim[shape], buffers.rim_counts[shape], RadarMarks.outline_mesh(shape, rim_thickness))
 	var i: int = plot.selected_index
 	if i >= 0:
 		var at_selected: Vector2 = to_screen * plot.point_units[i]
-		if plot.rims[i] == 1:
-			_canvas.draw_arc(at_selected, 4.5 * k, 0.0, TAU, 12, plot.colors[i], w * 0.6)
-		else:
-			_canvas.draw_circle(at_selected, 4.5 * k, plot.colors[i])
+		var size: float = dot_radius * RadarMarks.SELECTED_SCALE
+		var place := Transform2D(0.0, Vector2(size, size), 0.0, at_selected)
+		var mesh: ArrayMesh = RadarMarks.outline_mesh(plot.shapes[i], (w * 0.6) / size) if plot.rims[i] == 1 \
+				else RadarMarks.filled_mesh(plot.shapes[i])
+		_canvas.draw_mesh(mesh, null, place, plot.colors[i])
 		_canvas.draw_arc(at_selected, 8.0 * k, 0.0, TAU, 20, plot.colors[i], w * 0.75)
-	# The waypoint's contact: a diamond in the HUD's own colour, as its marker in the view.
+	# The waypoint's contact: a square bracket pair in the HUD's own colour, so no diamond means two things.
 	var wp: int = f.waypoint_radar_index
 	if wp >= 0 and wp < plot.point_units.size():
-		var at_waypoint: Vector2 = to_screen * plot.point_units[wp]
-		var d: float = 9.0 * k
-		_canvas.draw_polyline(PackedVector2Array([at_waypoint + Vector2(0.0, -d), at_waypoint + Vector2(d, 0.0), at_waypoint + Vector2(0.0, d),
-				at_waypoint + Vector2(-d, 0.0), at_waypoint + Vector2(0.0, -d)]), LINE_COLOR, w * 0.75)
+		for bracket: PackedVector2Array in RadarMarks.waypoint_brackets(to_screen * plot.point_units[wp], 8.0 * k):
+			_canvas.draw_polyline(bracket, LINE_COLOR, w * 0.75)
 
 
-# A filled unit circle, the radar's dot.
+# A filled unit circle, a backing.
 static func _dot_unit_mesh() -> ArrayMesh:
 	if _dot_mesh != null:
 		return _dot_mesh
@@ -142,31 +157,6 @@ static func _dot_unit_mesh() -> ArrayMesh:
 	_dot_mesh = ArrayMesh.new()
 	_dot_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return _dot_mesh
-
-
-# A unit ring of `thickness` (over its radius), centred on the radius: a hollow rim dot. Kept per thickness.
-static func _ring_unit_mesh(thickness: float) -> ArrayMesh:
-	var key: int = roundi(thickness * 1000.0)
-	if _ring_meshes.has(key):
-		return _ring_meshes[key]
-	var inner: float = maxf(1.0 - thickness * 0.5, 0.0)
-	var outer: float = 1.0 + thickness * 0.5
-	var vertices := PackedVector2Array()
-	var indices := PackedInt32Array()
-	for i: int in DOT_SEGMENTS:
-		var a: float = TAU * float(i) / float(DOT_SEGMENTS)
-		vertices.append(Vector2(cos(a), sin(a)) * inner)
-		vertices.append(Vector2(cos(a), sin(a)) * outer)
-		var j: int = (i + 1) % DOT_SEGMENTS
-		indices.append_array(PackedInt32Array([2 * i, 2 * i + 1, 2 * j + 1, 2 * i, 2 * j + 1, 2 * j]))
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_ring_meshes[key] = mesh
-	return mesh
 
 
 # A ring of the radar sphere at `reach` of its radius: 0 = the equatorial plane (X/Y), 1 = the vertical plane through the nose (Y/Z).

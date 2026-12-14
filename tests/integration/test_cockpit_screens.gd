@@ -294,8 +294,8 @@ func test_the_octagons_contacts_look_as_they_do_on_the_chase_radar() -> void:
 	var hostile: int = 0
 	var friendly: int = 0
 	for dot: RadarModel.Dot in main.hud.frame.radar_dots:
-		hostile += 1 if dot.color == Factions.hud_color(Factions.Relation.HOSTILE) else 0
-		friendly += 1 if dot.color == Factions.hud_color(Factions.Relation.FRIENDLY) else 0
+		hostile += 1 if dot.color == TargetCategories.COLORS[TargetCategories.Category.ENEMIES] else 0
+		friendly += 1 if dot.color == TargetCategories.COLORS[TargetCategories.Category.ALLIES] else 0
 	assert_gt(hostile, 0, "the raider is in the hostile colour")
 	assert_gt(friendly, 0, "the wing in the friendly colour")
 	var octagon: HudSurface = main.hud.frame.screens[&"octagon"]

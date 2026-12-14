@@ -19,6 +19,9 @@ var factions: Array[StringName]:
 		return out
 ## 1 for a broadcast contact beyond the sensors, drawn hollow on the rim.
 var rims := PackedByteArray()
+## Each drawn contact's `TargetCategories.Category`, which alone picks its colour, and its mark's `RadarMarks` shape.
+var categories := PackedByteArray()
+var shapes := PackedByteArray()
 ## The selected contact's index (always the last), or -1.
 var selected_index: int = -1
 ## Each point on a radar of radius 1 centred at the origin (`RadarModel.to_screen`): a painter's transform places them all.
@@ -55,6 +58,8 @@ func to_dots() -> Array[RadarModel.Dot]:
 		dot.foot = Vector3(dot.point.x, dot.point.y, 0.0)
 		dot.range_m = ranges[i]
 		dot.color = colors[i]
+		dot.category = categories[i] as TargetCategories.Category
+		dot.shape = shapes[i]
 		dot.faction = names[i]
 		dot.selected = i == selected_index
 		dot.above = dot.point.z >= 0.0

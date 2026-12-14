@@ -392,6 +392,7 @@ func _build_hulls(collision: CollisionPieces) -> void:
 	targetable.display_name = DISPLAY_NAME
 	targetable.faction = Factions.EARTH_ALLIANCE
 	targetable.kind = Targetable.Kind.PROP
+	targetable.station = true
 	targetable.broadcast_range_m = BROADCAST_RANGE_M
 	add_child(targetable)
 	drum_body.set_meta(Targetable.SPEAKS_FOR, targetable)  # the drum's guns fire for the station (M7-T10)

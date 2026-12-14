@@ -23,9 +23,14 @@ const ORDER: Array[Category] = [Category.ENEMIES, Category.ALLIES, Category.CIVI
 		Category.OBJECTIVES]
 const NAMES: Dictionary = {Category.ENEMIES: "ENEMIES", Category.ALLIES: "ALLIES", Category.CIVILIAN: "CIVILIAN",
 		Category.UNKNOWN: "UNKNOWN", Category.NAVIGATION: "NAVIGATION", Category.OBJECTIVES: "OBJECTIVES"}
+## Each category's colour: the one source of every HUD colour that tells what a contact is: the menu, the radar,
+## the target box, the preview's title, the far capitals' marks and a speaker's callsign. Nothing else picks one, so no hull
+## type has a colour of its own.
 const COLORS: Dictionary = {Category.ENEMIES: Factions.HOSTILE_COLOR, Category.ALLIES: Factions.FRIENDLY_COLOR,
 		Category.CIVILIAN: Factions.CIVILIAN_COLOR, Category.UNKNOWN: Factions.UNIDENTIFIED_COLOR,
 		Category.NAVIGATION: Color(0.33, 0.9, 0.9), Category.OBJECTIVES: Color(1.0, 0.85, 0.29)}
+## The categories a contact on the radar can be, in `Category` order (`radar_kernel::CATEGORY_*`).
+const RADAR_CATEGORIES: int = 5
 
 
 ## Whether a contact at `range_m` with this broadcast range can be told apart.
@@ -144,10 +149,30 @@ static func _category(info: TargetInfo, range_m: float, own_faction: StringName,
 static func _category_for(info: TargetInfo, range_m: float, relation: Factions.Relation, ident_range_m: float) -> Category:
 	if not is_identified(range_m, info.broadcast_range_m, ident_range_m):
 		return Category.UNKNOWN
-	if info.role == Targetable.Role.BEACON:
+	return identified_category(relation, info.role)
+
+
+## The category of an identified contact of `relation` and `role` (`Targetable.Role`): a nav beacon is NAVIGATION, a hostile
+## ENEMIES, a civilian ship or one of a neutral people CIVILIAN, a friend ALLIES. The radar's kernel asks the same in the same
+## order (`radar_kernel::category`).
+static func identified_category(relation: Factions.Relation, role: int = Targetable.Role.SHIP) -> Category:
+	if role == Targetable.Role.BEACON:
 		return Category.NAVIGATION
 	if relation == Factions.Relation.HOSTILE:
 		return Category.ENEMIES
-	if info.role == Targetable.Role.CIVILIAN or relation != Factions.Relation.FRIENDLY:
+	if role == Targetable.Role.CIVILIAN or relation != Factions.Relation.FRIENDLY:
 		return Category.CIVILIAN
 	return Category.ALLIES
+
+
+## The HUD colour of an identified contact of `relation` and `role`: its category's.
+static func color_for(relation: Factions.Relation, role: int = Targetable.Role.SHIP) -> Color:
+	return COLORS[identified_category(relation, role)]
+
+
+## The radar's palette: the colour of each category a contact can be, in `Category` order.
+static func radar_palette() -> PackedColorArray:
+	var out := PackedColorArray()
+	for category: int in RADAR_CATEGORIES:
+		out.append(COLORS[category])
+	return out

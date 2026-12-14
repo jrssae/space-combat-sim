@@ -57,36 +57,32 @@ func test_is_known() -> void:
 
 
 func test_hud_colors_follow_the_maintainer_answer() -> void:
-	assert_eq(Factions.hud_color(Factions.Relation.HOSTILE), Color(1.0, 0.35, 0.25), "hostile red")
-	assert_eq(Factions.hud_color(Factions.Relation.NEUTRAL), Color(1.0, 0.85, 0.25), "neutral/unknown yellow")
-	assert_eq(Factions.hud_color(Factions.Relation.FRIENDLY), Color(0.45, 0.7, 1.0), "friendly blue")
+	# A contact's colour is its category's: an identified ship by how the pilot regards its side.
+	assert_eq(TargetCategories.color_for(Factions.Relation.HOSTILE), Color(1.0, 0.35, 0.25), "hostile red")
+	assert_eq(TargetCategories.color_for(Factions.Relation.NEUTRAL), Factions.CIVILIAN_COLOR, "another people's: civilian amber")
+	assert_eq(TargetCategories.color_for(Factions.Relation.FRIENDLY), Color(0.45, 0.7, 1.0), "friendly blue")
 
 
 func test_hud_colors_are_distinct_and_line_work_stays_green() -> void:
 	var colors: Array[Color] = []
 	for rel: Factions.Relation in Factions.Relation.values():
-		colors.append(Factions.hud_color(rel))
+		colors.append(TargetCategories.color_for(rel))
 	assert_eq(colors.size(), 3)
 	assert_ne(colors[0], colors[1])
 	assert_ne(colors[0], colors[2])
 	assert_ne(colors[1], colors[2])
 	assert_eq(Factions.HUD_LINE_COLOR, Color(0.55, 1.0, 0.6))
-	for color: Color in colors:
-		assert_ne(color, Factions.HUD_LINE_COLOR, "faction colours never reuse the HUD line green")
-
-
-func test_hud_color_of_an_unlisted_relation_is_the_neutral_yellow() -> void:
-	assert_eq(Factions.hud_color((-1) as Factions.Relation), Factions.NEUTRAL_COLOR)
-	assert_eq(Factions.hud_color(99 as Factions.Relation), Factions.NEUTRAL_COLOR)
+	for color: Color in TargetCategories.COLORS.values():
+		assert_ne(color, Factions.HUD_LINE_COLOR, "category colours never reuse the HUD line green")
 
 
 func test_hud_color_through_the_relation_query() -> void:
-	# What the HUD does for a raider seen from a Starfury, a buoy and an unknown contact.
+	# What the HUD does for a raider seen from a Starfury, a neutral ship and an unknown faction's.
 	var own: StringName = Factions.EARTH_ALLIANCE
-	assert_eq(Factions.hud_color(Factions.relation(own, Factions.RAIDERS)), Factions.HOSTILE_COLOR)
-	assert_eq(Factions.hud_color(Factions.relation(own, Factions.NEUTRAL)), Factions.NEUTRAL_COLOR)
-	assert_eq(Factions.hud_color(Factions.relation(own, &"pirates")), Factions.NEUTRAL_COLOR)
-	assert_eq(Factions.hud_color(Factions.relation(own, own)), Factions.FRIENDLY_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, Factions.RAIDERS)), Factions.HOSTILE_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, Factions.NEUTRAL)), Factions.CIVILIAN_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, &"pirates")), Factions.CIVILIAN_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, own)), Factions.FRIENDLY_COLOR)
 
 
 # --- the active table (M3-T02, D30) ----------------------------------------------------------------------------
@@ -175,10 +171,11 @@ func test_a_broken_file_leaves_the_active_table_unchanged() -> void:
 
 
 func test_hud_colours_follow_a_changed_pair() -> void:
-	# AC2: `relation earth_alliance raiders neutral` recolours the raiders yellow, `friendly` blue.
+	# AC2: `relation earth_alliance raiders neutral` recolours the raiders as another people's (civilian amber),
+	# `friendly` blue.
 	var own: StringName = Factions.EARTH_ALLIANCE
-	assert_eq(Factions.hud_color(Factions.relation(own, Factions.RAIDERS)), Factions.HOSTILE_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, Factions.RAIDERS)), Factions.HOSTILE_COLOR)
 	Factions.table().set_relation(own, Factions.RAIDERS, Factions.Relation.NEUTRAL)
-	assert_eq(Factions.hud_color(Factions.relation(own, Factions.RAIDERS)), Factions.NEUTRAL_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, Factions.RAIDERS)), Factions.CIVILIAN_COLOR)
 	Factions.table().set_relation(own, Factions.RAIDERS, Factions.Relation.FRIENDLY)
-	assert_eq(Factions.hud_color(Factions.relation(own, Factions.RAIDERS)), Factions.FRIENDLY_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, Factions.RAIDERS)), Factions.FRIENDLY_COLOR)

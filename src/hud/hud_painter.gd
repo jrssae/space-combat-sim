@@ -35,10 +35,9 @@ var text_boxes: Array[Dictionary] = []
 var _canvas: CanvasItem = null
 var _font: Font = null
 var _radar: HudRadarPainter = null
-# The radar's dot batch (the GPU test reads it).
-var _dots: RadarDotBatch:
-	get:
-		return _radar.dots
+# The radar's batch of plain marks of `shape` (the GPU test reads the allies' circles).
+func _dots(shape: int = RadarMarks.CIRCLE) -> RadarDotBatch:
+	return _radar.dots[shape]
 
 
 func _init(canvas: CanvasItem) -> void:

@@ -21,8 +21,9 @@ var factions: Array[StringName]:
 		return out
 ## Each contact's broadcast range (`Targetable.broadcast_range_m`), m: 0 for none, `INF` for everywhere.
 var reach := PackedFloat64Array()
-## 1 for a civilian hull (its role, not its faction, M7-T56), else 0.
-var civilian := PackedByteArray()
+## Each contact's `Targetable.RadarMark` : a ship, a civilian hull (its role, not its faction, M7-T56), a navigation
+## target or a station.
+var marks := PackedByteArray()
 
 
 func size() -> int:
@@ -45,8 +46,9 @@ static func gather(tree: SceneTree, own_body: Node3D, sensor_range_m: float) -> 
 	out.positions = rows[1]
 	out.faction_ix = rows[2]
 	out.reach = rows[3]
-	out.civilian = rows[4]
+	out.marks = rows[4]  # the core knows a civilian ship (1, `RadarMark.CIVILIAN`)
 	out.faction_names.assign(sim.core.factions())
+	_add_marks(out)
 	_add_mines(out, own_body, sensor_range_m)
 	return out
 
@@ -63,8 +65,30 @@ static func from_infos(infos: Array[TargetInfo]) -> RadarContacts:
 			out.faction_names.append(info.faction)
 		out.faction_ix.append(k)
 		out.reach.append(info.broadcast_range_m)
-		out.civilian.append(1 if info.role == Targetable.Role.CIVILIAN else 0)
+		out.marks.append(_mark_of(info))
 	return out
+
+
+# A `TargetInfo`'s radar mark, as `Targetable.radar_mark` gives it.
+static func _mark_of(info: TargetInfo) -> int:
+	if info.station:
+		return Targetable.RadarMark.STATION
+	match info.role:
+		Targetable.Role.BEACON:
+			return Targetable.RadarMark.NAVIGATION
+		Targetable.Role.CIVILIAN:
+			return Targetable.RadarMark.CIVILIAN
+	return Targetable.RadarMark.SHIP
+
+
+# The marks the core's rows do not carry (`Targetable.radar_marks`: the stations, the navigation targets, the civilian liners),
+# each found among the contacts natively: a few dozen finds over the frame's contacts.
+static func _add_marks(out: RadarContacts) -> void:
+	var listed: Dictionary = Targetable.radar_marks()
+	for id: int in listed:
+		var k: int = out.ids.find(id)
+		if k >= 0:
+			out.marks[k] = listed[id]
 
 
 # The mines of every field the ship's side may see (M10-T15, Q20): its own and its friends' always, a hostile one only within 1 km
@@ -83,4 +107,4 @@ static func _add_mines(out: RadarContacts, own_body: Node3D, sensor_range_m: flo
 	out.faction_ix.append_array(found[2] as PackedInt32Array)
 	for _i: int in ids.size():
 		out.reach.append(INF)  # a mine within the radar's sight is identified: its side's colour
-		out.civilian.append(0)
+		out.marks.append(Targetable.RadarMark.SHIP)

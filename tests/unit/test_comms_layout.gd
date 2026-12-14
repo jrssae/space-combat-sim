@@ -81,6 +81,6 @@ func test_the_plate_is_clear_of_the_chase_views_corner_gauges_and_radar() -> voi
 func test_a_speaker_is_coloured_by_how_the_player_regards_their_faction() -> void:
 	assert_eq(CommsLayout.faction_color(Factions.EARTH_ALLIANCE), Factions.FRIENDLY_COLOR)
 	assert_eq(CommsLayout.faction_color(Factions.RAIDERS), Factions.HOSTILE_COLOR)
-	assert_eq(CommsLayout.faction_color(Factions.NEUTRAL), Factions.NEUTRAL_COLOR)
-	assert_eq(CommsLayout.faction_color(&"somebody_new"), Factions.NEUTRAL_COLOR, "an unknown faction reads as neutral")
+	assert_eq(CommsLayout.faction_color(Factions.NEUTRAL), Factions.CIVILIAN_COLOR, "another people's: the civilian colour")
+	assert_eq(CommsLayout.faction_color(&"somebody_new"), Factions.CIVILIAN_COLOR, "an unknown faction reads as neutral")
 	assert_eq(CommsLayout.faction_color(Factions.RAIDERS, Factions.RAIDERS), Factions.FRIENDLY_COLOR, "from the other side")

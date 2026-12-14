@@ -30,7 +30,11 @@ class Dot extends RefCounted:
 	var foot: Vector3 = Vector3.ZERO
 	var range_m: float = 0.0
 	var faction: StringName = Factions.NEUTRAL
-	var color: Color = Factions.NEUTRAL_COLOR
+	## Its `TargetCategories.Category`: it alone picks the colour.
+	var category: TargetCategories.Category = TargetCategories.Category.UNKNOWN
+	## Its mark's `RadarMarks` shape.
+	var shape: int = RadarMarks.CIRCLE
+	var color: Color = TargetCategories.COLORS[TargetCategories.Category.UNKNOWN]
 	var selected: bool = false
 	## True when the contact is above the ship's plane (the stalk runs down to the foot).
 	var above: bool = true
@@ -47,23 +51,19 @@ static func radar_direction(body_offset: Vector3) -> Vector3:
 ## Every contact of `contacts` within sensor or broadcast range placed on the sphere, in drawing order (far to near, so the
 ## near ones draw on top, the selected one last; two contacts whose ranges agree to a millimetre follow the contacts' own
 ## order), as packed arrays for a batched painter (M4-T36). The maths runs in the native library (`NATIVE_CLASS`, M4-T23):
-## with the tier's ships on the radar a frame at `battle` 1 000 plots a thousand contacts. A contact beyond `ident_range_m` that
-## does not broadcast is unidentified (M5-T25): grey, whatever its faction, unless it is `known_id` (a selection already
+## with the tier's ships on the radar a frame at `battle` 1 000 plots a thousand contacts. Each contact's category, shape and
+## colour come from how `viewer_faction` regards its faction and its mark alone, as the target menu files it: a
+## contact beyond `ident_range_m` that does not broadcast is unknown (M5-T25) unless it is `known_id` (a selection already
 ## identified).
 static func plot(contacts: RadarContacts, selected_id: int, own_position: Vector3, own_basis: Basis,
 		viewer_faction: StringName, known_id: int = 0, ident_range_m: float = TargetCategories.IDENT_RANGE_M) -> RadarPlot:
 	if _native == null:
 		_native = NativeLib.instantiate(NATIVE_CLASS)  # the native library is required (M4-T37)
-	var palette := PackedColorArray()
+	var relations := PackedByteArray()
 	for faction: StringName in contacts.faction_names:
-		palette.append(Factions.hud_color(Factions.relation(viewer_faction, faction)))
-	var colour_ix: PackedInt32Array = contacts.faction_ix
-	if contacts.civilian.has(1):
-		var civilian: Array = _civilian_colours(contacts, palette, viewer_faction)
-		colour_ix = civilian[0]
-		palette = civilian[1]
-	var r: Array = _native.plot(contacts.ids, contacts.positions, contacts.reach, colour_ix, palette, own_position,
-			own_basis, selected_id, ident_range_m, Factions.UNIDENTIFIED_COLOR, known_id)
+		relations.append(Factions.relation(viewer_faction, faction))
+	var r: Array = _native.plot(contacts.ids, contacts.positions, contacts.reach, contacts.faction_ix, contacts.marks, relations,
+			TargetCategories.radar_palette(), own_position, own_basis, selected_id, ident_range_m, known_id)
 	var out := RadarPlot.new()
 	var order: PackedInt32Array = r[0]
 	out.ids = r[1]
@@ -75,47 +75,30 @@ static func plot(contacts: RadarContacts, selected_id: int, own_position: Vector
 	out.stalk_units = r[7]
 	out.stalk_colors = r[8]
 	out.selected_index = int(r[9])
+	out.categories = r[10]
+	out.shapes = r[11]
 	out.bind_factions(order, contacts.faction_ix, contacts.faction_names)
 	return out
 
 
-# `[palette index of each contact, palette]`: a civilian hull takes its own colour unless its people are hostile (M7-T56: a
-# civilian of the player's own people is not an ally), one palette entry added per faction with civilians in sight.
-static func _civilian_colours(contacts: RadarContacts, faction_palette: PackedColorArray, viewer_faction: StringName) -> Array:
-	var palette: PackedColorArray = faction_palette.duplicate()
-	var out: PackedInt32Array = contacts.faction_ix.duplicate()
-	var slot_of: Dictionary = {}
-	var k: int = contacts.civilian.find(1)
-	while k >= 0:
-		var faction_index: int = out[k]
-		var colour: Color = Factions.contact_color(Factions.relation(viewer_faction, contacts.faction_names[faction_index]), true)
-		if not slot_of.has(faction_index):
-			slot_of[faction_index] = palette.size()
-			palette.append(colour)
-		out[k] = slot_of[faction_index]
-		k = contacts.civilian.find(1, k + 1)
-	return [out, palette]
-
-
-## The dots of `plot` on a screen radar of `radius_px` centred at `centre`, as the multimeshes' buffers, built natively
-## (M5-T34). `held` is the three multimeshes' instance counts now (plain, rim, backing); a buffer comes sized to hold its
-## dots whole, growing only when it must. `backings` adds a dark `backing_radius` dot under every contact.
+## The marks of `plot` on a screen radar of `radius_px` centred at `centre`, as the multimeshes' buffers, built natively
+## (M5-T34): the plain and hollow ones by shape and the backings. `held` is the multimeshes' instance counts now
+## (`RadarDotBuffers.held_order`); a buffer comes sized to hold its marks whole, growing only when it must. `backings` adds a
+## dark `backing_radius` dot under every contact.
 static func dot_buffers(plot: RadarPlot, centre: Vector2, radius_px: float, backing_radius: float, dot_radius: float,
 		backing_colour: Color, backings: bool, held: PackedInt32Array) -> RadarDotBuffers:
 	if _native == null:
 		_native = NativeLib.instantiate(NATIVE_CLASS)
-	var r: Array = _native.dot_buffers(plot.point_units, plot.colors, plot.rims, plot.selected_index, centre, radius_px,
-			backing_radius, dot_radius, backing_colour, backings, held)
+	var r: Array = _native.dot_buffers(plot.point_units, plot.colors, plot.shapes, plot.rims, plot.selected_index, centre,
+			radius_px, backing_radius, dot_radius, backing_colour, backings, held)
 	var out := RadarDotBuffers.new()
-	out.plain = r[0]
-	out.plain_count = int(r[1])
-	out.rim = r[2]
-	out.rim_count = int(r[3])
+	out.plain.assign(r[0])
+	out.plain_counts = r[1]
+	out.rim.assign(r[2])
+	out.rim_counts = r[3]
 	out.backing = r[4]
 	out.backing_count = int(r[5])
 	return out
-
-
 
 
 ## The sphere is viewed from slightly above its own plane: tilted `TILT_RAD` about the X axis, so contacts above the ship

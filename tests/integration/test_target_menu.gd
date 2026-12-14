@@ -396,7 +396,8 @@ func test_a_silent_contact_beyond_five_km_reads_unknown_until_it_is_near() -> vo
 	for dot: RadarModel.Dot in dots:
 		seen[dot.id] = dot.color
 	assert_eq(seen[far_id], Factions.UNIDENTIFIED_COLOR, "the radar: grey, no faction colour")
-	assert_eq(seen[main.buoys[1].get_node(^"Targetable").get_instance_id()], Factions.NEUTRAL_COLOR, "a buoy broadcasts: identified at any range")
+	assert_eq(seen[main.buoys[1].get_node(^"Targetable").get_instance_id()], TargetCategories.COLORS[TargetCategories.Category.NAVIGATION],
+			"a buoy broadcasts: identified at any range, in the navigation colour")
 	# It is offered under UNKNOWN, not ENEMIES, and has no name there.
 	_run("targetmenu open")
 	_run("targetmenu pick enemies")

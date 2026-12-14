@@ -58,6 +58,7 @@ func plate(text_height: float) -> Rect2:
 	return Rect2(Vector2((viewport.x - width_px) * 0.5, maxf(bottom_y - height, 0.0)), Vector2(width_px, height))
 
 
-## The colour of a speaker's callsign: how `viewer` (the player's faction) regards theirs, as the radar and target box do.
+## The colour of a speaker's callsign: the category of a ship of theirs to `viewer` (the player's faction), as the radar and
+## target box draw it: an ally, an enemy, or another people's civilian.
 static func faction_color(faction: StringName, viewer: StringName = Factions.EARTH_ALLIANCE) -> Color:
-	return Factions.hud_color(Factions.relation(viewer, faction))
+	return TargetCategories.color_for(Factions.relation(viewer, faction))

@@ -47,7 +47,7 @@ var tracking: bool = false
 var target_present: bool = false
 var target_on_screen: bool = false
 var target_box: Rect2 = Rect2()
-var target_color: Color = Factions.NEUTRAL_COLOR
+var target_color: Color = Factions.UNIDENTIFIED_COLOR
 var target_relation: Factions.Relation = Factions.Relation.NEUTRAL
 var target_name: String = ""
 ## The target's transponder line (its faction's name, M10-T02); "" for a beacon or an unidentified contact.
@@ -126,7 +126,7 @@ var waypoint_range_m: float = 0.0
 var waypoint_edge_visible: bool = false
 var waypoint_edge_pos: Vector2 = Vector2.ZERO
 var waypoint_edge_angle: float = 0.0
-## The waypoint's contact in `radar_plot` (M5-T25), or -1: the radar marks it with a diamond.
+## The waypoint's contact in `radar_plot` (M5-T25), or -1: the radar marks it with square brackets.
 var waypoint_radar_index: int = -1
 
 ## Far capitals' markers (M8-T08, `CapitalMarksLayout`): each `{on_screen, pos, angle, label, range_m, color}`; off screen, `pos`

@@ -21,6 +21,10 @@ enum Kind { SHIP, CAPITAL, TURRET, MISSILE, MINE, STATIC, PROP }
 ## BEACON is every navigation target: nav buoys, jumpgates and the station's bays (M7-T27), drawn in the HUD's navigation look.
 enum Role { SHIP, CIVILIAN, BEACON }
 
+## What the radar reads beside the faction to pick a contact's category and shape (`radar_kernel::MARK_*`): a ship,
+## a civilian hull, a navigation target or a station.
+enum RadarMark { SHIP, CIVILIAN, NAVIGATION, STATION }
+
 ## What the pilot reads ("NAV ALPHA"); the console selects targets by it.
 @export var display_name: String = ""
 ## IFF (§14.9, `Factions`). Buoys are `neutral`; ships carry their own.
@@ -31,7 +35,15 @@ var transponder: StringName = &""
 ## Its `Kind` (M4-T07).
 @export var kind: Kind = Kind.SHIP
 ## Its `Role` (M5-T25).
-var role: Role = Role.SHIP
+var role: Role = Role.SHIP:
+	set(value):
+		role = value
+		_sync_radar_mark()
+## A station (Babylon 5 and any other): the radar draws it as a rectangle in its relation's colour.
+var station: bool = false:
+	set(value):
+		station = value
+		_sync_radar_mark()
 ## A capital's class as the HUD's far marker names it ("STRIKE CARRIER", M8-T08); empty uses `display_name`.
 var class_label: String = ""
 ## What a long hold of the auto-track button does to it while selected (M7-T27): a gate's jump, a bay's placeholder; null = nothing.
@@ -54,6 +66,9 @@ var velocity: Vector3 = Vector3.ZERO
 static var hull_lookups: int = 0
 
 static var _broadcasters: Array[Targetable] = []
+# The radar marks the native core's rows do not carry, by marker id: navigation targets, stations and civilian hulls that are
+# not ships (a liner, a capital). Few, so the radar finds each in its contacts every frame.
+static var _radar_marks: Dictionary = {}
 
 # The owner's hull as `Damageable.of` last gave it, kept while in the tree until the owner's children change.
 var _hull: Damageable = null
@@ -66,6 +81,7 @@ func _init() -> void:
 
 func _enter_tree() -> void:
 	_sync_broadcaster()
+	_sync_radar_mark()
 	if kind == Kind.CAPITAL:
 		add_to_group(CAPITAL_GROUP)
 	_hull_known = false
@@ -76,6 +92,7 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_broadcasters.erase(self)
+	_radar_marks.erase(get_instance_id())
 	_hull_known = false
 	var parent: Node = get_parent()
 	if parent != null and parent.child_order_changed.is_connected(_forget_hull):
@@ -86,6 +103,33 @@ func _exit_tree() -> void:
 ## write.
 static func broadcasters() -> Array[Targetable]:
 	return _broadcasters
+
+
+## The radar marks of the targetables in the tree whose rows do not carry them, `{marker id: RadarMark}`. Read, never write.
+static func radar_marks() -> Dictionary:
+	return _radar_marks
+
+
+## This target's radar mark: a station, a navigation target, a civilian hull, else a ship.
+func radar_mark() -> RadarMark:
+	if station:
+		return RadarMark.STATION
+	match role:
+		Role.BEACON:
+			return RadarMark.NAVIGATION
+		Role.CIVILIAN:
+			return RadarMark.CIVILIAN
+	return RadarMark.SHIP
+
+
+# A civilian ship's row says it is one (`SimCore.set_civilian`); every other mark but a plain ship's is listed here.
+func _sync_radar_mark() -> void:
+	var mark: RadarMark = radar_mark()
+	var listed: bool = is_inside_tree() and mark != RadarMark.SHIP and not (mark == RadarMark.CIVILIAN and kind == Kind.SHIP)
+	if listed:
+		_radar_marks[get_instance_id()] = mark
+	else:
+		_radar_marks.erase(get_instance_id())
 
 
 func _sync_broadcaster() -> void:
@@ -174,6 +218,7 @@ func to_target_info() -> TargetInfo:
 			damageable.bounding_radius if damageable != null else 0.0)
 	info.broadcast_range_m = broadcast_range_m
 	info.role = role
+	info.station = station
 	info.interaction_kind = interaction.kind if interaction != null else &""
 	if damageable != null:
 		info.damage_layout = damageable.zones.layout

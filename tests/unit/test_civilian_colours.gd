@@ -18,10 +18,11 @@ func _info(id: int, faction: StringName, at: Vector3, role: Targetable.Role) -> 
 
 
 func test_a_civilian_is_never_drawn_as_an_ally() -> void:
-	assert_eq(Factions.contact_color(Factions.Relation.FRIENDLY, true), Factions.CIVILIAN_COLOR, "own people's freighter")
-	assert_eq(Factions.contact_color(Factions.Relation.NEUTRAL, true), Factions.CIVILIAN_COLOR, "another people's")
-	assert_eq(Factions.contact_color(Factions.Relation.HOSTILE, true), Factions.HOSTILE_COLOR, "a hostile one stays hostile")
-	assert_eq(Factions.contact_color(Factions.Relation.FRIENDLY, false), Factions.FRIENDLY_COLOR, "a warship by its relation")
+	var civilian: int = Targetable.Role.CIVILIAN
+	assert_eq(TargetCategories.color_for(Factions.Relation.FRIENDLY, civilian), Factions.CIVILIAN_COLOR, "own people's freighter")
+	assert_eq(TargetCategories.color_for(Factions.Relation.NEUTRAL, civilian), Factions.CIVILIAN_COLOR, "another people's")
+	assert_eq(TargetCategories.color_for(Factions.Relation.HOSTILE, civilian), Factions.HOSTILE_COLOR, "a hostile one stays hostile")
+	assert_eq(TargetCategories.color_for(Factions.Relation.FRIENDLY), Factions.FRIENDLY_COLOR, "a warship by its relation")
 	assert_eq(TargetCategories.COLORS[TargetCategories.Category.CIVILIAN], Factions.CIVILIAN_COLOR, "the menu's colour too")
 
 
@@ -33,7 +34,7 @@ func test_the_radar_draws_civilians_in_their_colour_and_warships_by_relation() -
 		_info(4, Factions.RAIDERS, Vector3(0.0, 0.0, -1200.0), Targetable.Role.SHIP),
 	]
 	var contacts: RadarContacts = RadarContacts.from_infos(infos)
-	assert_eq(contacts.civilian, PackedByteArray([1, 0, 1, 0]))
+	assert_eq(contacts.marks, PackedByteArray([1, 0, 1, 0]), "civilian, ship, civilian, ship")
 	var plot: RadarPlot = RadarModel.plot(contacts, 0, Vector3.ZERO, Basis.IDENTITY, EA)
 	var colour_of: Dictionary = {}
 	for dot: RadarModel.Dot in plot.to_dots():

@@ -16,6 +16,63 @@ const INDEX_MASK: i64 = (1 << INDEX_BITS) - 1;
 const RANGE_KEYS: i64 = 1 << 42;
 const RANGE_CAP_M: f64 = 4.0e9;
 
+/// A contact's category, numbered as `TargetCategories.Category`: it alone picks the mark's colour.
+pub const CATEGORY_ENEMY: u8 = 0;
+pub const CATEGORY_ALLY: u8 = 1;
+pub const CATEGORY_CIVILIAN: u8 = 2;
+pub const CATEGORY_UNKNOWN: u8 = 3;
+pub const CATEGORY_NAVIGATION: u8 = 4;
+/// Entries a palette needs: one colour per category above.
+pub const CATEGORIES: usize = 5;
+
+/// What a contact is beside its faction (`Targetable.RadarMark`): a ship (0), a civilian hull, a navigation target or a station.
+pub const MARK_CIVILIAN: u8 = 1;
+pub const MARK_NAVIGATION: u8 = 2;
+pub const MARK_STATION: u8 = 3;
+
+/// `Factions.Relation` as the plot reads it.
+pub const RELATION_FRIENDLY: u8 = 0;
+pub const RELATION_HOSTILE: u8 = 2;
+
+/// A mark's shape (`RadarMarks`), in the order the painter draws them, so a station's rectangle lies under the ships and an
+/// enemy's diamond on top.
+pub const SHAPE_STATION: u8 = 0;
+pub const SHAPE_CROSS: u8 = 1;
+pub const SHAPE_PLUS: u8 = 2;
+pub const SHAPE_TRIANGLE: u8 = 3;
+pub const SHAPE_CIRCLE: u8 = 4;
+pub const SHAPE_DIAMOND: u8 = 5;
+/// How many shapes there are: one multimesh each for the plain marks and one for the hollow ones.
+pub const SHAPES: usize = 6;
+
+/// A contact's category, in the target menu's order of tests (`TargetCategories._category_for`): too far to identify is
+/// unknown, then a navigation target, a hostile, a civilian hull or another people's ship, and a friend.
+pub fn category(unknown: bool, mark: u8, relation: u8) -> u8 {
+    if unknown {
+        CATEGORY_UNKNOWN
+    } else if mark == MARK_NAVIGATION {
+        CATEGORY_NAVIGATION
+    } else if relation == RELATION_HOSTILE {
+        CATEGORY_ENEMY
+    } else if mark == MARK_CIVILIAN || relation != RELATION_FRIENDLY {
+        CATEGORY_CIVILIAN
+    } else {
+        CATEGORY_ALLY
+    }
+}
+
+/// The shape of a contact of `category`: its category's, but an identified station is a rectangle whatever its relation.
+pub fn shape(category: u8, mark: u8) -> u8 {
+    match category {
+        CATEGORY_UNKNOWN => SHAPE_CROSS,
+        CATEGORY_NAVIGATION => SHAPE_PLUS,
+        _ if mark == MARK_STATION => SHAPE_STATION,
+        CATEGORY_ENEMY => SHAPE_DIAMOND,
+        CATEGORY_CIVILIAN => SHAPE_TRIANGLE,
+        _ => SHAPE_CIRCLE,
+    }
+}
+
 /// One frame's plot: the contacts drawn (as indices into the input, far to near, the selected one last) and, per drawn
 /// contact, its point on the sphere, its range, whether it sits on the rim, and its point and stalk foot on a unit radar.
 #[derive(Default)]
@@ -26,6 +83,9 @@ pub struct Plot {
     pub rims: Vec<u8>,
     /// 1 for a contact too far to identify (M5-T25): beyond the identification range with no transponder.
     pub unknown: Vec<u8>,
+    /// Each drawn contact's category (`category`) and its mark's shape (`shape`).
+    pub categories: Vec<u8>,
+    pub shapes: Vec<u8>,
     pub units: Vec<(f32, f32)>,
     pub feet: Vec<(f32, f32)>,
     pub selected: i32,
@@ -43,6 +103,8 @@ impl Plot {
         self.ranges.clear();
         self.rims.clear();
         self.unknown.clear();
+        self.categories.clear();
+        self.shapes.clear();
         self.units.clear();
         self.feet.clear();
         self.selected = -1;
@@ -78,16 +140,38 @@ fn range_between(from: Vector3, to: Vector3) -> f64 {
     (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
-/// `RadarModel.plot` without the colours: every contact (`ids`, World `positions`, broadcast `reach`) within
-/// `MAX_RANGE_M` of a ship at `own_position` with attitude `own_basis`, or within its own reach (then on the rim).
-/// A contact beyond `ident_range_m` that does not broadcast is flagged unknown, except `known_id` (a selection the
-/// pilot has already identified). Returns false, with an empty plot, when the three contact columns differ in length
-/// (code review, M5-T47: a short column must not silently drop contacts).
+/// The columns of the contacts a plot reads: ids, World positions, broadcast reach, each one's faction as an index into
+/// `faction_relations` (how the viewer regards that faction, `RELATION_*`), and its mark (`MARK_*`).
+pub struct Contacts<'a> {
+    pub ids: &'a [i64],
+    pub positions: &'a [Vector3],
+    pub reach: &'a [f64],
+    pub faction_ix: &'a [i32],
+    pub marks: &'a [u8],
+    pub faction_relations: &'a [u8],
+}
+
+impl Contacts<'_> {
+    // Every column as long as the ids, and every faction index inside the relations.
+    fn lined_up(&self) -> bool {
+        let n = self.ids.len();
+        let factions = self.faction_relations.len() as i32;
+        self.positions.len() == n
+            && self.reach.len() == n
+            && self.faction_ix.len() == n
+            && self.marks.len() == n
+            && self.faction_ix.iter().all(|&k| (0..factions).contains(&k))
+    }
+}
+
+/// `RadarModel.plot` without the colours: every contact within `MAX_RANGE_M` of a ship at `own_position` with attitude
+/// `own_basis`, or within its own reach (then on the rim), with its category and shape. A contact beyond `ident_range_m`
+/// that does not broadcast is flagged unknown, except `known_id` (a selection the pilot has already identified). Returns
+/// false, with an empty plot, when the contact columns differ in length or a faction index is outside the relations (code
+/// review, M5-T47: a short column must not silently drop contacts).
 #[allow(clippy::too_many_arguments)]
 pub fn plot(
-    ids: &[i64],
-    positions: &[Vector3],
-    reach: &[f64],
+    contacts: &Contacts,
     own_position: Vector3,
     own_basis: &Basis,
     selected_id: i64,
@@ -96,10 +180,11 @@ pub fn plot(
     out: &mut Plot,
 ) -> bool {
     out.clear();
-    let n = ids.len();
-    if positions.len() != n || reach.len() != n {
+    if !contacts.lined_up() {
         return false;
     }
+    let (ids, positions, reach) = (contacts.ids, contacts.positions, contacts.reach);
+    let n = ids.len();
     let mut points = std::mem::take(&mut out.scratch_points);
     let mut ranges = std::mem::take(&mut out.scratch_ranges);
     let mut keys = std::mem::take(&mut out.scratch_keys);
@@ -154,8 +239,12 @@ pub fn plot(
         out.points.push(point);
         out.ranges.push(ranges[i]);
         out.rims.push(u8::from(ranges[i] > MAX_RANGE_M));
-        out.unknown
-            .push(u8::from(ranges[i] > ident_range_m && reach[i] <= 0.0 && ids[i] != known_id));
+        let unknown = ranges[i] > ident_range_m && reach[i] <= 0.0 && ids[i] != known_id;
+        out.unknown.push(u8::from(unknown));
+        let relation = contacts.faction_relations[contacts.faction_ix[i] as usize];
+        let category = category(unknown, contacts.marks[i], relation);
+        out.categories.push(category);
+        out.shapes.push(shape(category, contacts.marks[i]));
         out.units.push(to_unit(point));
         out.feet.push(to_unit(Vector3::new(point.x, point.y, 0.0)));
     }
@@ -171,31 +260,35 @@ pub fn plot(
 /// Floats per instance of a 2D multimesh with colours: a 2x3 transform padded to 8, then the colour.
 pub const DOT_STRIDE: usize = 12;
 
-/// Instances in the three dot multimeshes for one frame's plot.
+/// Instances in the mark multimeshes for one frame's plot: plain and hollow ones by shape, and the backings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DotCounts {
-    pub plain: usize,
-    pub rim: usize,
+    pub plain: [usize; SHAPES],
+    pub rim: [usize; SHAPES],
     pub backing: usize,
 }
 
-/// How many dots of each kind a plot of `rims` draws: a backing under every contact (when asked), and one plain or hollow
-/// dot for every contact but the selected one, which the painter draws itself.
-pub fn dot_counts(rims: &[u8], selected: i32, backings: bool) -> DotCounts {
-    let n = rims.len();
-    let rim_total = rims.iter().filter(|&&r| r == 1).count();
-    let selected_is_rim = usize::try_from(selected).ok().and_then(|i| rims.get(i)).map(|&r| r == 1);
-    let (mut plain, mut rim) = (n - rim_total, rim_total);
-    match selected_is_rim {
-        Some(true) => rim -= 1,
-        Some(false) => plain -= 1,
-        None => {}
-    }
-    DotCounts {
-        plain,
-        rim,
+/// How many marks of each kind a plot of `shapes` and `rims` draws: a backing under every contact (when asked), and one
+/// plain or hollow mark of its shape for every contact but the selected one, which the painter draws itself. A shape past
+/// the last is not drawn.
+pub fn dot_counts(shapes: &[u8], rims: &[u8], selected: i32, backings: bool) -> DotCounts {
+    let n = shapes.len().min(rims.len());
+    let mut out = DotCounts {
         backing: if backings { n } else { 0 },
+        ..DotCounts::default()
+    };
+    for i in 0..n {
+        let s = shapes[i] as usize;
+        if i as i32 == selected || s >= SHAPES {
+            continue;
+        }
+        if rims[i] == 1 {
+            out.rim[s] += 1;
+        } else {
+            out.plain[s] += 1;
+        }
     }
+    out
 }
 
 /// The multimesh size for `count` dots when it holds `held` now: unchanged while it is big enough, else doubled or the count
@@ -217,41 +310,55 @@ fn put_dot(out: &mut [f32], p: Vector2, radius: f32, colour: Color) {
     ]);
 }
 
-/// The multimesh buffers of a plot's dots on a screen radar of `radius_px` at `centre`, as the painter draws them: every
-/// contact's dark backing (`backing`, when it is sized), the plain dots in their colours and the hollow rim ones, both
-/// without the selected contact. The slices are `DOT_STRIDE` floats per instance, sized by `dot_counts` or larger (the tail
-/// stays as it was).
+/// Where `fill_dots` writes: the plain and hollow marks by shape and the backings, each `DOT_STRIDE` floats per instance,
+/// sized by `dot_counts` or larger (the tail stays as it was).
+pub struct DotBuffers<'a> {
+    pub plain: Vec<&'a mut [f32]>,
+    pub rim: Vec<&'a mut [f32]>,
+    pub backing: &'a mut [f32],
+}
+
+/// The multimesh buffers of a plot's marks on a screen radar of `radius_px` at `centre`, as the painter draws them: every
+/// contact's dark backing (when its buffer is sized), the plain marks in their colours and the hollow rim ones, each in its
+/// shape's buffer, without the selected contact.
 #[allow(clippy::too_many_arguments)]
 pub fn fill_dots(
     units: &[Vector2],
     colours: &[Color],
+    shapes: &[u8],
     rims: &[u8],
     selected: i32,
     centre: Vector2,
     radius_px: f32,
     sizes: (f32, f32),
     backing_colour: Color,
-    plain: &mut [f32],
-    rim: &mut [f32],
-    backing: &mut [f32],
+    out: &mut DotBuffers,
 ) {
     let (backing_radius, radius) = sizes;
-    let (mut plain_at, mut rim_at, mut backing_at) = (0, 0, 0);
-    for (i, u) in units.iter().enumerate().take(colours.len().min(rims.len())) {
+    let mut plain_at = [0_usize; SHAPES];
+    let mut rim_at = [0_usize; SHAPES];
+    let mut backing_at = 0;
+    let n = units.len().min(colours.len()).min(shapes.len()).min(rims.len());
+    for i in 0..n {
+        let u = units[i];
         let p = Vector2::new(u.x * radius_px + centre.x, u.y * radius_px + centre.y);
-        if backing_at + DOT_STRIDE <= backing.len() {
-            put_dot(&mut backing[backing_at..], p, backing_radius, backing_colour);
+        if backing_at + DOT_STRIDE <= out.backing.len() {
+            put_dot(&mut out.backing[backing_at..], p, backing_radius, backing_colour);
             backing_at += DOT_STRIDE;
         }
-        if i as i32 == selected {
+        let s = shapes[i] as usize;
+        if i as i32 == selected || s >= SHAPES {
             continue;
         }
-        if rims[i] == 1 {
-            put_dot(&mut rim[rim_at..], p, radius, colours[i]);
-            rim_at += DOT_STRIDE;
+        let (buffers, at) = if rims[i] == 1 {
+            (&mut out.rim, &mut rim_at)
         } else {
-            put_dot(&mut plain[plain_at..], p, radius, colours[i]);
-            plain_at += DOT_STRIDE;
+            (&mut out.plain, &mut plain_at)
+        };
+        let from = at[s];
+        if let Some(buffer) = buffers.get_mut(s).filter(|b| from + DOT_STRIDE <= b.len()) {
+            put_dot(&mut buffer[from..], p, radius, colours[i]);
+            at[s] += DOT_STRIDE;
         }
     }
 }

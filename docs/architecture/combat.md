@@ -278,17 +278,29 @@ by the same offset the shiftable chunks were just shifted by; nothing moves rela
 and viewport size, the player's pose, velocity, mean muzzle position, `WeaponSpec`, hull and god flag, and the
 selected target (position, velocity, faction, name, range, closing speed, hull fraction or -1, bounding radius).
 Elements: boresight (nose axis at 1 km), velocity marker (prograde, or retrograde when prograde is behind) with
-speed, target box (at least 24 px, faction colour) with name, range, closing speed and hull bar, an edge arrow when
+speed, target box (at least 24 px, its category's colour) with name, range, closing speed and hull bar, an edge arrow when
 the target is off-screen or behind, lead reticle (`InterceptMath`, hidden without a solution or beyond bolt
 range), own hull bar with a `GOD` tag, and one status line (wave, raiders left, kills). `Hud` only draws it.
 Radar (`RadarModel`): inside 25 km as before; a broadcast contact beyond it (M3-T17) sits on the rim in its true direction
-as a hollow dot (`Dot.rim`). Navigation targets' diamond and the hold-X bar across the top: §20.5 (M7-T27).
+as the hollow outline of its mark (`Dot.rim`). Navigation targets' waypoint mark and the hold-X bar across the top: §20.5 (M7-T27).
+
+Contact categories (M10-T128). Every contact mark on the HUD shows what it is by its category, the target menu's (§18.19):
+ally, enemy, civilian (a civilian hull or another people's ship), navigation (buoys, the jumpgate, the bays' mouths) or
+unknown (beyond 5 km and silent). The category alone picks the colour, read from `TargetCategories.COLORS` by the radar, the
+target box, the preview's title, the far capitals' marks (§15.9, M8-T08) and a speaker's callsign, so no hull type has a colour
+of its own. On the radar the category also picks the shape (`RadarMarks`): ally a filled circle, enemy a diamond, civilian a
+triangle, navigation a plus, unknown an X; a station (`Targetable.station`, Babylon 5) is a wide rectangle in its relation's
+colour. The selected contact is its shape at 1.4x with a ring; the waypoint's contact gets a square bracket pair in the HUD's
+green. The native plot (`radar_kernel::category`, `shape`) works them out from how the viewer regards each faction and each
+contact's `Targetable.RadarMark`: the core's rows carry a civilian ship's, and `Targetable.radar_marks()` lists the rest (the
+stations, the navigation targets, a civilian capital such as the Asimov, whose row is a big hull's). One multimesh per shape
+draws the plain marks and one the hollow ones, a station's first and an enemy's last.
 `settings.show_hud` toggles it; while it shows, the debug overlay hides its own bracket. While the overlay shows, the wing roster sits below its text (M3-T29).
 
 Console screens (M3-T29, Q29). In the cockpit camera of a ship with `screens` hardpoints the instruments leave the window. `HudSurface` is one surface the HUD draws on: what it lists (`items`) and
 where each goes; `HudFrame` extends it, so the frame is also the 2D layer's layout, and `frame.screens` holds the octagon's, the left's and the right's, all drawn from that one frame by one
 `HudPainter`. The window draws only the crosshair, lead marker, target brackets or edge arrow, and waypoint marker (and the prograde marker if `settings.hud_velocity_marker` is on, off by default: it
-must line up with the world too). The octagon has the red grid, radar rings named by range, own ship, the same contact dots in the same faction colours as the chase view's radar (with a dark backing, over a dimmed grid), the selected
+must line up with the world too). The octagon has the red grid, radar rings named by range, own ship, the same contact marks in the same category colours as the chase view's radar (with a dark backing, over a dimmed grid), the selected
 contact ringed, the grid's marker as a ring on a diagonal stroke, and AUTO-TRACK. The left screen has the damage wireframe, the hull bar with its percentage and GOD, speed, angles, reference, drift
 sphere, lights, and fuel while the tank is finite. The right screen has the target's name, range, closing speed, hull bar and outline across its full width, a divider, then at the right edge the
 upright charge bar (40/640 of the width, `CHARGE` and the fire mode above it) with the wing roster, acknowledgement and status lines to its left. `CockpitScreens` shows each `SubViewport` (`disable_3d`,

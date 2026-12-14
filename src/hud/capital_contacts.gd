@@ -1,7 +1,7 @@
 class_name CapitalContacts
 extends RefCounted
 ## The capital ships the HUD may mark this frame (M8-T08): every capital targetable in play, a tier-parked one where its row flies,
-## as `{id, position, radius_m, label, faction}` (World-local; `id` is the targetable's, as the selection's). Capitals are few, so
+## as `{id, position, radius_m, label, faction, role}` (World-local; `id` is the targetable's, as the selection's). Capitals are few, so
 ## a walk of their own group is cheap; `CapitalMarksLayout` decides which get a marker.
 
 
@@ -24,5 +24,6 @@ static func gather(tree: SceneTree, own_body: Node3D, max_range_m: float) -> Arr
 			continue
 		var hull: Damageable = Damageable.of(body)
 		out.append({"id": t.get_instance_id(), "position": at, "radius_m": hull.bounding_radius if hull != null else 0.0,
-				"label": t.class_label if not t.class_label.is_empty() else t.display_name, "faction": t.faction})
+				"label": t.class_label if not t.class_label.is_empty() else t.display_name, "faction": t.faction,
+				"role": t.role})
 	return out
