@@ -203,6 +203,10 @@ res://tests/integration/test_audio_director.gd
 res://tests/unit/test_upscaling.gd
 res://tests/unit/test_anti_aliasing_mode.gd
 res://tests/integration/test_post_effects.gd
+res://tests/unit/test_shader_warmup.gd
+res://tests/unit/test_shader_ledger.gd
+res://tests/unit/test_shader_plate.gd
+res://tests/unit/test_warmup_hold.gd
 # Scaled space, the planet and far props (M6-T10, T11, T15)
 res://tests/unit/test_scaled_placement.gd
 res://tests/unit/test_eclipse_math.gd

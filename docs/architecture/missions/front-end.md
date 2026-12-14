@@ -21,15 +21,22 @@ and pause menu (§18.6, §18.27, §18.28, §18.34), the debrief (§18.7), the se
   Godot 4.7.2, when Main's scripts compile on the worker thread, the preloads they resolve there leave 8 to 10 engine
   objects behind ("ObjectDB instances leaked at exit"); compiled on the main thread first, nothing leaks. The smoke run
   that starts at the front end rejects the warning.
-- Shader warm-up (M9-T22): after Main's build, while the loading screen is still the frame on screen, `ShaderWarmup` draws every
-  distinct mesh and material set in the viewport (`WarmupGather`) and the HUD's 2D shape kinds (`WarmupCanvas`). It draws them with
-  `RenderingServer.force_draw` under the scenario's light rig until the frames compile nothing, so play's first frames compile no
-  pipelines. A node that builds what it draws lazily gets a `prepare_warmup()` method. The setting `shader_warmup` turns it off
-  for measuring, and the `pipelines` command measures it.
+- Shader warm-up (M9-T22, M10-T120): after Main's build, while the loading screen is still the frame on screen, and once per run
+  before the menu first shows, `ShaderWarmup` draws every distinct mesh and material set in the viewport (`WarmupGather`) and the
+  HUD's 2D shape kinds (`WarmupCanvas`), so play's first frames compile no pipelines. It is a queue: `WarmupHold` keeps the scene's
+  own models from the renderer, `WarmupStage` draws a few items at a time with `RenderingServer.force_draw` under the scenario's
+  light rig, and the next few wait until the engine has started those (`WorkerMarker`). Each batch asks for about one shader per
+  core. The first pass compiles the shaders nothing draws without, the second their variants. A node that builds what it draws
+  lazily gets a `prepare_warmup()` method. The setting `shader_warmup` turns it off for measuring, and the `pipelines` command
+  measures it.
+- What the player sees of it (M10-T120): nothing when the driver already has the shaders. On the first launch `ShaderPlate` covers
+  the window with a bar and a percentage, and after 2 s adds that this is needed only once. `ShaderLedger`
+  (`user://shaders_built.cfg`) remembers what was built for this engine, system version and graphics card, so the first launch says
+  so at once; without a first launch on record the plate comes up only when the build is slow (over 0.7 s and 8 ms per shader).
 - Every way out goes through `AppQuit.request()` (M10-T119): the menus' Quit, the console's `quit`, the close button and Cmd+Q
   (`auto_accept_quit` is off). Godot 4.8 hangs at shutdown while shaders wait to be compiled (GH-126038), so it stops all drawing,
   waits until no shader waits (4 s at most), then quits; `ScsProcessExit` ends the process if the engine's shutdown takes over 8 s.
-  A second request ends it at once. Headless keeps Godot's quit.
+  A second request ends it at once. The warm-up looks at `AppQuit.asked()` after each batch and stops. Headless keeps Godot's quit.
 - The `scenario` command reloads Main without telling `Game`, so `game.request` keeps naming the scenario that was started
   (from the menu, `play` or boot).
 - `play` does not change `Settings.scenario`: the `scenario` command with no argument still names the scenario the setting holds, not the one `play` started.

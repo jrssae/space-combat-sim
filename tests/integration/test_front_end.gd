@@ -450,3 +450,15 @@ func test_applying_a_control_profile_leaves_the_ui_actions_alone() -> void:
 		assert_eq(InputMap.action_get_events(action).size(), before[action], "%s is as it was" % action)
 	for action: StringName in InputAdapter.ACTIONS:
 		assert_false(String(action).begins_with("ui_"), "%s: no game action is a ui_ action" % action)
+
+
+func test_the_menu_is_ready_once_its_shaders_were_asked_for() -> void:
+	var front: FrontEnd = FrontEndScene.instantiate() as FrontEnd
+	front.game = game
+	front.quit_game = func() -> void: quits += 1
+	front.warm_up = true
+	add_child_autofree(front)
+	assert_false(front.loading_done(), "what the children deferred comes first")
+	await wait_process_frames(2)
+	assert_true(front.loading_done())
+	assert_eq(DebugConsole.registry.read("warmup.result")["value"], "headless", "asked, and without a display nothing to build")

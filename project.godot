@@ -399,3 +399,7 @@ rendering_device/driver.windows="vulkan"
 rendering_device/fallback_to_d3d12=true
 textures/streaming/enabled=true
 textures/vram_compression/import_etc2_astc.macos=true
+
+[threading]
+
+worker_pool/low_priority_thread_ratio.macos=0.75

@@ -706,13 +706,12 @@ this section keep the names the files had when they were taken (`space-combat-si
   the first frame took 2.3 s and the warm-up 1.2 s. Deleting the cache folder while `MTLCompilerService` runs can leave later
   runs cold too (entries written to unlinked files). A rebuilt app, or one copied to a new path, kept the cache (T31's rebuilt
   `build/macos` app started warm).
-- **What does not help (tried):** the shader baker (`shader_baker/enabled`) needs the Metal Toolchain (`xcodebuild
-  -downloadComponent MetalToolchain`, 839 MB, installed on the M1 2026-12-06), a windowed export (a headless export bakes nothing)
-  and a macOS 14 floor (MSL 3.1; at 11.0 `SceneForwardClusteredShaderRD` falls back to run time); baked, the cold run was as slow
-  (first frame 89 s, menu 29 s, Play 81 s): it skips the MSL front end, not AGX's backend. The separate render thread
+- **What helps (Godot 4.8):** lazy shader loading with the baker, more threads for the variants and a queue that draws a few items
+  at a time: cold menu 11 s, Play 22 s. Measurements, engine bugs and sources: `docs/research/m10-metal-shader-build.md`.
+- **What does not help (tried):** the shader baker alone (it skips the MSL front end, not AGX's backend). The separate render thread
   (`rendering/driver/threads/thread_model=2`): `free_rid` errors and a SIGSEGV on a worker thread; dropped. Hidden instances, or
   instances behind the camera, still compile in the frame that first renders their scenario, and that frame waits for them; with
-  no camera nothing compiles. Godot 4.7.2 has no way to compile pipelines while frames keep coming, so a cold first frame is one stall.
+  no camera nothing compiles.
 - **First launch of a new app (or one moved to a new path):** the process waits at `_dyld_start` with no CPU while macOS reads the
   bundle: 32.5 s with the 4.9 GB pack, 13.9 s with 2.6 GB, 0.9 s with a 1 MB pack. No window yet, so no beach ball, but the wait.
 - **ETC2/ASTC out of the macOS pack:** the export plugin `scs_macos_textures` (`addons/scs_export/`) writes each texture with only

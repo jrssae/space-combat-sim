@@ -83,9 +83,22 @@ The name shown on every OS is "B5 Space Combat Sim" (`AppIdentity.DISPLAY_NAME`,
 The release workflow and `SHA256SUMS` are in §21.6. The Linux binaries' glibc floor is 2.34 (measured in M9-T15; Mint 22 has
 2.39) and `check_glibc_floor.sh` fails the release above 2.35.
 
-The macOS app's floor is 13.0 (`application/min_macos_version_arm64` in `export_presets.cfg`): Godot 4.8 builds its Apple Silicon
-binaries for it (`vtool -show-build` on the template shows `minos 13.0`), and every Apple Silicon Mac can update to it. An engine
-move reads the new template's value and sets the preset, its test and the README's macOS line to match.
+The macOS app's floor is 13.0 (`MACOS_FLOOR` in `build_release.sh`, written into the app's `Info.plist`): Godot 4.8 builds its
+Apple Silicon binaries for it (`vtool -show-build` on the template shows `minos 13.0`), and every Apple Silicon Mac can update to
+it. An engine move reads the new template's value and sets the script, its test and the README's macOS line to match.
+
+A Mac's first launch compiles every shader (M10-T120; measured in `docs/research/m10-metal-shader-build.md`). Four things shorten it:
+
+- **Baked shaders:** the preset's shader baker does the first half at export. It needs the editor in a window and Apple's Metal
+  toolchain, so `build_release.sh` bakes on a Mac outside CI that has the toolchain (`xcodebuild -downloadComponent
+  MetalToolchain`) and exports without it elsewhere. The preset's `application/min_macos_version_arm64` is the bake's target, 14.00:
+  baked for 13, the largest shaders fall back to compiling and print errors on every launch.
+- **Lazy loading:** `native/src/metal_shaders.rs` sets Godot's `GODOT_MTL_SHADER_LOAD_STRATEGY=lazy` before the renderer starts and
+  repairs that mode's lost "preserve invariance" flag, without which models show holes. The variable set by hand wins.
+- **Threads:** `threading/worker_pool/low_priority_thread_ratio.macos=0.75` lets 6 of 8 threads compile variants, not 2.
+- **The queue** (§18.3) draws only what the game uses.
+
+Linux and Windows keep the engine's defaults; the queue, its screen and the quit (§18.3) are the same there.
 
 ### §23.6 Keeping both platforms green (M9-T19)
 

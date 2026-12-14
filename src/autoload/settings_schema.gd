@@ -113,7 +113,7 @@ const ENTRIES: Dictionary = {
 		"doc": "Smear the stars and hulls on fast turns; off asks the renderer for nothing (M3-T25)"},
 	&"shader_warmup": {"type": TYPE_BOOL, "default": true,
 		"category": &"graphics", "label": "Shader warm-up", "menu": false,
-		"doc": "Compile the scenario's shaders behind the loading screen, so its first shots do not freeze (M9-T22); off only to measure without it"},
+		"doc": "Compile the menu's shaders before it shows and the scenario's behind the loading screen, so its first shots do not freeze (M9-T22); off only to measure without it"},
 	&"motion_blur_strength": {"type": TYPE_FLOAT, "default": 0.5, "min": 0.0, "max": 1.0,
 		"category": &"graphics", "label": "Motion blur strength", "step": 0.05, "percent": true,
 		"doc": "How much of each frame's motion the blur smears, 0 (none) to 1 (the whole frame) (M3-T25)"},

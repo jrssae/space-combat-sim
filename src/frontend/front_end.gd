@@ -36,7 +36,11 @@ var joypads: JoypadsScript = null  ## null: /root/Joypads
 var mission_entries: Callable = Callable()
 ## Called by Quit. Unset: quits the game.
 var quit_game: Callable = Callable()
+## Whether the menu's shaders are built before it shows, and the plate already up for it: set by `Game` the first time.
+var warm_up: bool = false
+var plate: ShaderPlate = null
 
+var _built: bool = false
 var _elapsed_s: float = 0.0
 var _joypad_notice: Label = null
 
@@ -63,6 +67,24 @@ func _ready() -> void:
 		_camera.transform = _backdrop.camera_pose()
 	else:
 		_camera.basis = drift_basis(0.0)
+	_finish_build.call_deferred()  # after what the children deferred
+
+
+# The shaders, when asked for, with everything the menu shows built.
+func _finish_build() -> void:
+	if warm_up:
+		var warmup := ShaderWarmup.new()
+		warmup.name = "ShaderWarmup"
+		if plate != null:
+			warmup.plate = plate
+		add_child(warmup)
+		warmup.run(self, ShaderLedger.MENU)
+	_built = true
+
+
+## The menu is built: the next frame shows it (`LoadWatch`).
+func loading_done() -> bool:
+	return _built
 
 
 func _exit_tree() -> void:

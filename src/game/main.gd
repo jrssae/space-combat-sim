@@ -306,7 +306,7 @@ func _exit_tree() -> void:
 # The shader warm-up when asked for (M9-T22); the pipelines and frames of play are counted from here.
 func _finish_build() -> void:
 	if warm_up:
-		shader_warmup.run(self)
+		shader_warmup.run(self, ShaderLedger.FLIGHT)
 	pipeline_watch.restart(&"warm_up" if shader_warmup.result == "done" else &"load")
 	_built = true
 
