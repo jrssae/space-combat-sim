@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from tools.procgen.__main__ import main
-from tools.procgen.assets import ASSETS, sky_default, starfury_aurora
+from tools.procgen.assets import ASSETS, NEEDS_SOURCE, buildable, sky_default, starfury_aurora
 from tools.procgen.core.context import REPO_ROOT, AssetOutputs, BuildContext
 from tools.procgen.core.manifest import build_manifest, write_manifest
 
@@ -61,14 +61,15 @@ class RegistryTests(unittest.TestCase):
 
 
 class ListTests(unittest.TestCase):
-    def test_list_prints_every_asset_id_sorted(self) -> None:
+    def test_list_prints_every_buildable_asset_id_sorted(self) -> None:
         code, out, _ = run("list")
         self.assertEqual(code, 0)
-        self.assertEqual(out.split(), sorted(ASSETS))
+        self.assertEqual(out.split(), buildable()[0])
+        self.assertEqual(set(ASSETS) - set(NEEDS_SOURCE) - set(out.split()), set(), "only an asset with an outside source is ever left out")
         self.assertIn("sky_default", out.split())
 
     def test_list_follows_the_registry(self) -> None:
-        expected = sorted({*ASSETS, "alpha", "zeta"})
+        expected = sorted({*buildable()[0], "alpha", "zeta"})
         with mock.patch.dict(
             ASSETS, {"zeta": make_fake([], "zeta"), "alpha": make_fake([], "alpha")}
         ):

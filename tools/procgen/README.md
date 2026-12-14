@@ -9,7 +9,7 @@ Requirements: Python 3.11+ and NumPy. The PNGs are written by `core/image.py` (z
 
 ```
 scripts/gen_assets.sh                           # python3 -m tools.procgen build all, a few assets at a time
-python3 -m tools.procgen list                   # registered asset ids, one per line, sorted
+python3 -m tools.procgen list                   # ids this machine can build, one per line, sorted
 python3 -m tools.procgen build sky_default      # one or more ids
 python3 -m tools.procgen build all --seed 7 --out /tmp/assets --jobs 4
 python3 -m tools.procgen build starfury_aurora --option render_triangles=20000
@@ -21,7 +21,9 @@ python3 -m unittest discover -s tools/procgen/tests -t . -v
 - `--jobs N` (default 1): build up to N assets at once in worker processes (M4-T30d); the output is the same either way.
 - `--option KEY=VALUE` (repeatable, JSON values): any `BuildContext.options` entry, e.g. `render_triangles=20000`, `atlas_px=4096`,
   `spacing=0.05` (the surface samples' spacing). Assets ignore options they do not know.
-- `build all` builds every registered asset in sorted order. If `all` appears among other ids it wins.
+- `build all` builds every registered asset in sorted order, but names and skips one whose source is not on this machine
+  (`NEEDS_SOURCE` in `assets/__init__.py`: `babylon5_station_ref`'s reference model, which is never in the repository). If `all`
+  appears among other ids it wins.
 - Exit codes: 0 ok, 1 an asset failed to build (the others still build), 2 usage error (unknown id, bad seed).
 - Warnings are printed to stderr as `warning: ...`.
 

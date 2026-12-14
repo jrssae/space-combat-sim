@@ -1,0 +1,302 @@
+"""``babylon5_station_ref``: the Babylon 5 station built from a reference model, beside the generated ``babylon5_station``.
+
+The model is Chris Kuhn's "Babylon 5 Station" (CC0). It is not in the repository: without ``references/Babylon5_Station_FBX`` (or
+without Pillow, which reads its textures) the asset is left out of ``list`` and ``build all``, and only that.
+
+The output follows ``babylon5_station``'s contract: two pieces, ``drum`` (turning, its node on the long axis) and ``frame``, each
+cut into the same named sections and grouped into the same tiers, with a far mesh each. What differs:
+
+* the size: the wide cylinder behind the Cobra arms is 5 miles (``parts/station_ref.WIDE_CYLINDER_M``), about 20.5 km overall;
+* the cut planes, at this model's joints, and loose parts that stay whole (``parts/station_ref.py``);
+* one atlas per piece, the model's own maps side by side (``parts/station_ref_maps.py``), which all of the piece's tiers draw with;
+* no props: the model's Cobra hatches and docking doors are shut.
+
+``collision_section`` and ``hardpoints`` are placeholders that keep the manifest loadable.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from ..core import collision as col
+from ..core.color import srgb_to_linear
+from ..core.context import REPO_ROOT, AssetOutputs, BuildContext
+from ..core.far_mesh import add_far_meshes
+from ..core.fbx import FbxMesh, read_meshes
+from ..core.glb import write_glb
+from ..core.image import write_png
+from ..core.manifest import build_manifest, write_manifest
+from ..core.sections import OPAQUE, SectionCorners, SectionCut, _primitive, cut_corners, cuts_from_planes, write_section
+from ..core.silhouette import far_section
+from ..core.textured_mesh import MAP_KEYS, import_sidecar, shrink_map
+from ..parts import station_hardpoints as sh
+from ..parts import station_ref as ref
+from ..parts import station_ref_maps as maps_
+from .babylon5_station import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
+
+ASSET_ID = "babylon5_station_ref"
+GENERATOR_VERSION = 1
+SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
+MODEL_DIR = REPO_ROOT / "references" / "Babylon5_Station_FBX"
+MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
+LENGTH_M = ref.LENGTH_M
+ORIGIN = np.array([0.0, 0.0, 0.5 * LENGTH_M])  # the asset's origin in the station frame: on the axis, half way along
+DRUM_CENTRE = np.array([0.0, 0.0, ref.DRUM_MIDDLE_Z])  # the drum's pivot: on the axis, half way along the drum
+
+# Where each section ends and the next begins, at the model's joints, with the plane the 8 km station has there. Both are on an 8 km
+# long station, z aft from the bow tip, so they compare; ``planes_m`` scales them to this one.
+PLANES_LENGTH_M = 8000.0
+DRUM_PLANES_8K = {  # the section that ends there: (this model, the 8 km station)
+    "aperture": (650.0, 560.0), "sphere_fore": (750.0, 750.0), "sphere_aft": (1053.0, 945.0), "waist": (1310.0, 1340.0),
+    "fwd_body": (1692.0, 1692.0), "fwd_band": (2140.0, 2348.0), "green_1": (2490.0, 2840.0), "green_2": (2840.0, 3340.0),
+    "green_band": (3340.0, 3800.0), "green_3": (3710.0, 4290.0), "green_4": (4050.0, 4782.0),
+}
+FRAME_PLANES_8K = {
+    "bow": (400.0, 420.0), "bow_ring": (620.0, 700.0), "spine_sphere": (1300.0, 1300.0), "ramp": (1650.0, 1725.0),
+    "radiators": (2580.0, 2340.0), "cargo_1": (2925.0, 3068.0), "cargo_2": (3245.0, 3577.0), "cargo_3": (3590.0, 4087.0),
+    "vanes_1": (4110.0, 4585.0), "vanes_2": (4450.0, 5030.0), "vanes_3": (4760.0, 5460.0), "hub": (4975.0, 5735.0),
+    "cone": (5560.0, 6360.0), "truss": (6653.0, 7110.0), "torus_shaft": (7680.0, 7704.0),
+}
+
+# The atlases: the model's maps at their own size. The widest cell is padded to a multiple of 2 048 so every mip level stays whole.
+DRUM_ATLAS = maps_.AtlasPlan((10240, 8192), {
+    "Main_Cylinder_Material": maps_.Source("Main_Cylinder_Color.JPG", "Main_Cylinder_Spec.JPG", (0, 0), (6000, 6000)),
+    "Main_Cylinder_Accessory_Material": maps_.Source("Cylinder_Acc_Color.jpg", "Cylinder_Acc_Spec.jpg", (6144, 0), (4096, 4096)),
+    "Cobra_Bays_Material": maps_.Source("Cobra_Bay_Color.jpg", "Cobra_Bay_Spec.jpg", (6144, 4096), (4096, 4096)),
+}, {
+    "*YellowEmit": maps_.Lamp((1024, 7168), (255, 214, 140)),  # windows
+    "emitredbaylight": maps_.Lamp((3072, 7168), (255, 40, 24)),  # the docking tunnel's lamps
+})
+FRAME_ATLAS = maps_.AtlasPlan((8192, 8192), {
+    "Main_Chassis_Material": maps_.Source("Chassis_Color.jpg", "Chassis_Spec.jpg", (0, 0), (4096, 4096)),
+    "Base_Assembly_Material": maps_.Source("Base_Assembly_Color.jpg", "Base_Assembly_Spec.jpg", (4096, 0), (4096, 4096)),
+    "Reactor_Section_Material": maps_.Source("Reactor_Color.jpg", "Reactor_Spec.jpg", (0, 4096), (4096, 4096)),
+    "Solar_Panel_Material": maps_.Source("SolarPanelColor.png", "SolarPanelSpec.png", (4096, 4096), (4096, 1024), "SolarPanelGlassMask.png"),
+}, {})
+LOW_SHRINK = 2  # the low texture set is a mip level down, as the capitals' is
+LAMP_STRENGTH = 3.0
+MAP_BUDGET_MB = 320.0  # one texture set as imported, as the 8 km station's
+PIECES = {
+    "drum": (ref.DRUM_OBJECTS, DRUM_SECTIONS, DRUM_PLANES_8K, DRUM_CENTRE, DRUM_TIERS, DRUM_ATLAS),
+    "frame": (ref.FRAME_OBJECTS, FRAME_SECTIONS, FRAME_PLANES_8K, ORIGIN, FRAME_TIERS, FRAME_ATLAS),
+}
+
+
+def missing() -> str:
+    """Why the asset cannot be built here, or an empty string."""
+    if not MODEL_FILE.is_file():
+        return f"its reference model is not on this machine ({MODEL_FILE.relative_to(REPO_ROOT).as_posix()})"
+    if importlib.util.find_spec("PIL") is None:
+        return "Pillow, which reads its textures, is not installed"
+    return ""
+
+
+def planes_m(piece: str) -> tuple[float, ...]:
+    """A piece's cut planes in the station frame, m from the bow tip."""
+    return tuple(z * LENGTH_M / PLANES_LENGTH_M for z, _ in PIECES[piece][2].values())
+
+
+def section_cuts(piece: str) -> tuple[SectionCut, ...]:
+    """A piece's sections in its own frame."""
+    _, names, _, shift, _, _ = PIECES[piece]
+    return cuts_from_planes(names, [z - float(shift[2]) for z in planes_m(piece)])
+
+
+def drum_pivot() -> list[float]:
+    """Where the drum's frame sits in the asset's frame."""
+    return [float(v) for v in DRUM_CENTRE - ORIGIN]
+
+
+def map_mb(sizes: Mapping[str, Sequence[int]]) -> float:
+    """What the maps of these sizes take as imported: a better-compressed colour map and a normal map a byte a texel, the others
+    half, and a third more for the mip levels."""
+    per_texel = {"albedo": 1.0, "normal": 1.0, "orm": 0.5, "emissive": 0.5}
+    return sum(per_texel[key] * w * h for key, (w, h) in sizes.items()) * 4.0 / 3.0 / 2**20
+
+
+def boxes(pieces: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, tuple[list[float], list[float]]]]:
+    """Each piece's written sections' boxes by name, in the piece's frame."""
+    return {name: {s["name"]: ([o + a for o, a in zip(s["origin"], s["aabb_min"], strict=True)],
+                               [o + a for o, a in zip(s["origin"], s["aabb_max"], strict=True)])
+                   for s in entry["mesh"]["sections"]} for name, entry in pieces.items()}
+
+
+def collision_section(pieces: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """The manifest's ``collision``. Placeholder: one solid box per section, the section's bounds, so the docking tunnel and the
+    cargo bay are closed and the air round the hull is solid out to its farthest part."""
+    shapes = {name: [col.box_around(f"{section}/placeholder", np.array(box)) for section, box in sections.items()]
+              for name, sections in boxes(pieces).items()}
+    out = col.section(shapes)
+    for entry in out["pieces"]:
+        entry["sections"] = {section: [k, 1] for k, section in enumerate(boxes(pieces)[entry["name"]])}
+    return {**out, "placeholder": True}
+
+
+def hardpoints(pieces: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """The manifest's ``hardpoints``. Placeholder but for the spin and the damage sections (boxed from the written sections): no
+    bays, mounts, lights or tour points yet."""
+    return {
+        "placeholder": True,
+        "spin_rad_s": ref.DRUM_SPIN_RAD_S,
+        "cobra_bays": [],
+        "cobra_arm": {},
+        "launch_clearance": {},
+        "main_docking_bay": {"name": "main_docking_bay", "body": "drum"},
+        "cargo_bay": {"name": "cargo_bay", "body": "frame"},
+        "grid_mounts": [],
+        "lights": [],
+        "tour_points": [],
+        "damage_sections": sh.damage_sections(boxes(pieces)),
+    }
+
+
+def _write_maps(out_dir: Path, stem: str, maps: Mapping[str, np.ndarray]) -> tuple[list[Path], dict[str, Any]]:
+    """Both texture sets; the files, and the map entries every surface of the piece carries. The low set shares the normal and the
+    glow map, which have nothing finer to leave out."""
+    strip = 512 * LOW_SHRINK  # rows shrunk at a time, to bound the memory
+    low = {key: np.concatenate([shrink_map(maps[key][y : y + strip], LOW_SHRINK, key) for y in range(0, len(maps[key]), strip)])
+           for key in ("albedo", "orm")}
+    names = {key: f"{stem}_{key}.png" for key in MAP_KEYS}
+    low_names = {**names, **{key: f"{stem}_{key}_low.png" for key in low}}
+    files = []
+    for key, name, image in [(k, names[k], maps[k]) for k in MAP_KEYS] + [(k, low_names[k], low[k]) for k in low]:
+        files.append(write_png(out_dir / name, image))
+        sidecar = out_dir / f"{name}.import"
+        sidecar.write_text(import_sidecar(key, high_quality=key == "albedo"), encoding="utf-8", newline="\n")
+        files.append(sidecar)
+    return files, {**names, "detail": {"low": low_names}}
+
+
+def _corners(faces: ref.Faces, chosen: np.ndarray) -> SectionCorners:
+    return SectionCorners(faces.positions[chosen], faces.normals[chosen], faces.uvs[chosen], np.zeros(int(chosen.sum()), dtype=np.int8))
+
+
+def _areas(corners: np.ndarray, scale: np.ndarray | float = 1.0) -> np.ndarray:
+    """Each triangle's area; flat ones (UVs) times ``scale`` first."""
+    a, b = (corners[:, 1] - corners[:, 0]) * scale, (corners[:, 2] - corners[:, 0]) * scale
+    if corners.shape[2] == 2:
+        return 0.5 * np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])
+    return 0.5 * np.linalg.norm(np.cross(a, b), axis=1)
+
+
+def _tier_entry(tier: Any, faces: ref.Faces, cuts: Sequence[SectionCut], albedo: np.ndarray, vertices: int, file: str) -> dict[str, Any]:
+    """What the manifest says of one tier: its sections, its triangles and the texel and colour they are painted with."""
+    size = np.array([albedo.shape[1], albedo.shape[0]])
+    area, texels = _areas(faces.positions), _areas(faces.uvs, size)
+    x, y = np.clip(faces.uvs.mean(axis=1) * size, 0, size - 1).astype(np.int64).T
+    mine = [c for c in cuts if c.name in tier.sections]
+    return {
+        "name": tier.name, "sections": list(tier.sections), "area_m2": round(float(area.sum()), 1),
+        "z0": mine[0].z0 if np.isfinite(mine[0].z0) else None, "z1": mine[-1].z1 if np.isfinite(mine[-1].z1) else None,
+        "file": file, "triangles": len(faces), "vertices": vertices,
+        "texel_m": round(float(np.sqrt(area.sum() / max(float(texels.sum()), 1e-9))), 6), "atlas_px": int(size.max()),
+        "mean_albedo": [round(float(c), 6) for c in np.average(srgb_to_linear(albedo[y, x] / 255.0), axis=0, weights=area)],
+    }
+
+
+def _write_geometry(out_dir: Path, stem: str, faces: ref.Faces, cuts: Sequence[SectionCut], tiers: Sequence[Any], albedo: np.ndarray
+                    ) -> tuple[list[Path], list[dict[str, Any]], list[dict[str, Any]], int]:
+    """The whole piece's glb (a primitive per tier) and its sections': the files, the sections' and the tiers' entries, and the
+    whole piece's vertices. Every triangle is drawn by the surface of the tier its section is in."""
+    white, middle = (1.0, 1.0, 1.0, 1.0), faces.positions[:, :, 2].mean(axis=1)
+    by_middle = np.searchsorted(np.array([c.z0 for c in cuts[1:]]), middle, side="right")
+    section_of = np.where(faces.home == ref.CUT, by_middle, faces.home)
+    cut = faces.home == ref.CUT
+    slabs = cut_corners(*(a[cut] for a in (faces.positions, faces.normals, faces.uvs)), np.zeros(int(cut.sum()), dtype=np.int8), cuts)
+    files, entries, tier_entries, primitives = [], [], [], []
+    for tier in tiers:
+        surface = f"hull_{tier.name}"
+        members = [k for k, c in enumerate(cuts) if c.name in tier.sections]
+        for k in members:
+            written, entry = write_section(out_dir, stem, cuts[k], slabs[k], (surface, surface), (white, white),
+                                           uncut=_corners(faces, faces.home == k))
+            files += written
+            entries.append(entry)
+        mine = np.isin(section_of, members)
+        primitives.append(_primitive(_corners(faces, mine), OPAQUE, np.zeros(3), surface, white))
+        of_tier = ref.Faces(faces.positions[mine], faces.normals[mine], faces.uvs[mine], faces.home[mine])
+        tier_entries.append(_tier_entry(tier, of_tier, cuts, albedo, len(primitives[-1].positions), f"{stem}.glb"))
+    files.append(write_glb(out_dir / f"{stem}.glb", primitives, stem))
+    return files, entries, tier_entries, sum(len(p.positions) for p in primitives)
+
+
+def piece_faces(piece: str, model: Mapping[str, FbxMesh]) -> ref.Faces:
+    """A piece's triangles in its own frame, each with the section it stays whole in."""
+    objects, _, _, shift, _, atlas = PIECES[piece]
+    cuts = section_cuts(piece)
+    return ref.joined([ref.faces_of(model[o], maps_.atlas_uvs(atlas, model[o]), shift, cuts) for o in objects])
+
+
+def _write_piece(out_dir: Path, piece: str, model: Mapping[str, FbxMesh], faces: ref.Faces, shrink: int) -> tuple[list[Path], dict[str, Any]]:
+    """One piece's maps, sections and whole mesh; the files and its manifest entry."""
+    objects, _, _, _, tiers, atlas = PIECES[piece]
+    stem = f"{ASSET_ID}_{piece}"
+    maps = maps_.build_maps(atlas, MODEL_DIR / "Textures", [model[o] for o in objects], shrink)
+    files, shared = _write_maps(out_dir, stem, maps)
+    written, sections, tier_entries, vertices = _write_geometry(out_dir, stem, faces, section_cuts(piece), tiers, maps["albedo"])
+    corners = faces.positions.reshape(-1, 3)
+    bounds = {"aabb_min": [round(float(x), 5) for x in corners.min(axis=0)], "aabb_max": [round(float(x), 5) for x in corners.max(axis=0)]}
+    surfaces = [{"name": f"hull_{t.name}", "blend": False, **shared, "transmittance": 0.0,
+                 "emissive_strength": LAMP_STRENGTH if atlas.lamps else 0.0} for t in tiers]
+    areas = [t["area_m2"] for t in tier_entries]
+    return files + written, {**bounds, "mesh": {
+        "file": f"{stem}.glb", "triangles": len(faces), "vertices": vertices, "atlas_px": int(max(maps["albedo"].shape)), **bounds,
+        "texel_m": min(t["texel_m"] for t in tier_entries),
+        "mean_albedo": [round(float(c), 6) for c in np.average([t["mean_albedo"] for t in tier_entries], axis=0, weights=areas)],
+        "map_size": {key: [int(maps[key].shape[1]), int(maps[key].shape[0])] for key in MAP_KEYS},
+        "surfaces": surfaces, "sections": sections, "tiers": tier_entries, "lods": [],
+    }}
+
+
+def _add_far(out_dir: Path, manifest: dict[str, Any]) -> list[Path]:
+    """The pieces' far meshes, on a capital hull's budget and grid."""
+    return add_far_meshes(out_dir, manifest, "capital")
+
+
+def build(ctx: BuildContext) -> AssetOutputs:
+    """Generate both pieces into ``ctx.out_dir``. Option: ``far_mesh`` (false: no far meshes and no ``far`` section, most of the
+    build's time)."""
+    return build_at(ctx, 1)
+
+
+def build_at(ctx: BuildContext, shrink: int) -> AssetOutputs:
+    """The build with every map ``shrink`` times smaller: the tests bake small ones, since the geometry does not change."""
+    reason = missing()
+    if reason:
+        raise FileNotFoundError(f"{ASSET_ID} cannot be built: {reason}")
+    out_dir = Path(ctx.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    model = read_meshes(MODEL_FILE)
+    faces = {piece: piece_faces(piece, model) for piece in PIECES}
+    files: list[Path] = []
+    pieces: dict[str, dict[str, Any]] = {}
+    for piece in PIECES:
+        written, pieces[piece] = _write_piece(out_dir, piece, model, faces[piece], shrink)
+        files += written
+    pieces["drum"].update(pivot=drum_pivot(), axis=[0.0, 0.0, 1.0], spin_rad_s=ref.DRUM_SPIN_RAD_S)
+    whole = np.concatenate([faces["drum"].positions + np.array(drum_pivot()), faces["frame"].positions]).reshape(-1, 3)
+    lo, hi = whole.min(axis=0), whole.max(axis=0)
+    span, height, length = (round(float(v), 3) for v in hi - lo)
+    with_far = bool(ctx.option("far_mesh", True))
+    manifest = build_manifest(
+        asset_id=ASSET_ID, generator_version=GENERATOR_VERSION, seed=ctx.seed, aabb_min=lo, aabb_max=hi, centroid_offset=ORIGIN,
+        files={f"{piece}_mesh": entry["mesh"]["file"] for piece, entry in pieces.items()},
+        extra={
+            "source": dict(SOURCE),
+            "length_m": round(LENGTH_M, 3),
+            "dimensions_m": {"length": length, "span": span, "height": height},
+            "pieces": pieces,
+            **({"far": far_section(whole, np.arange(len(whole)).reshape(-1, 3))} if with_far else {}),
+            "collision": collision_section(pieces),
+            "hardpoints": hardpoints(pieces),
+        },
+    )
+    if with_far:
+        files += _add_far(out_dir, manifest)
+    files.append(write_manifest(out_dir, manifest))
+    return AssetOutputs(ASSET_ID, out_dir, manifest, tuple(files), ())

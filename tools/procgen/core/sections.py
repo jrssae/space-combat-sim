@@ -185,6 +185,43 @@ def _primitive(corners: SectionCorners, kind: int, origin: np.ndarray, name: str
     return GlbPrimitive(p[first] - origin, n[first], u[first], inverse.reshape(-1), name, base, glass)
 
 
+def write_section(out_dir: Path, asset_id: str, cut: SectionCut, corners: SectionCorners, names: tuple[str, str],
+                  bases: tuple[tuple[float, ...], tuple[float, ...]],
+                  open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
+                  uncut: SectionCorners | None = None) -> tuple[list[Path], dict[str, Any]]:
+    """Write one section from its triangles and return its files and its manifest entry (``write_sections`` says what is in it).
+    ``uncut`` are more of its triangles, of parts no plane cuts: they may reach past the section's planes and hang no skirt."""
+    skirt = skirts(corners, [(z, side) for z, side in ((cut.z0, -1.0), (cut.z1, 1.0)) if np.isfinite(z)], open_volume=open_volume)
+    if uncut is not None:
+        corners = _joined(corners, uncut)
+    pts = corners.positions.reshape(-1, 3)
+    lo, hi = pts.min(axis=0), pts.max(axis=0)
+    origin = np.array([0.0, 0.0, round(0.5 * float(lo[2] + hi[2]), 3)])
+    drawn = _joined(corners, skirt)
+    prims = [_primitive(drawn, k, origin, names[k], bases[k]) for k in (OPAQUE, GLASS)]
+    file = section_mesh_name(asset_id, cut.name)
+    files = [write_glb(out_dir / file, prims, f"{asset_id}_sec_{cut.name}")]
+    inside = int((corners.glass == INTERIOR).sum())
+    inside_entry: dict[str, Any] = {}
+    if inside > 0:
+        inside_file = section_mesh_name(asset_id, cut.name + INTERIOR_SUFFIX)
+        files.append(write_glb(out_dir / inside_file, [_primitive(drawn, INTERIOR, origin, names[OPAQUE], bases[OPAQUE])],
+                               f"{asset_id}_sec_{cut.name}{INTERIOR_SUFFIX}"))
+        inside_entry = {"interior_file": inside_file, "interior_triangles": inside}
+    return files, {
+        "name": cut.name,
+        "file": file,
+        "origin": [float(c) for c in origin],
+        "z0": float(cut.z0) if np.isfinite(cut.z0) else None,
+        "z1": float(cut.z1) if np.isfinite(cut.z1) else None,
+        "aabb_min": [round(float(c), 5) for c in lo - origin],
+        "aabb_max": [round(float(c), 5) for c in hi - origin],
+        "triangles": int(len(corners.glass)),
+        "skirt_triangles": int(len(skirt.glass)),
+        **inside_entry,
+    }
+
+
 def write_sections(out_dir: Path, asset_id: str, positions: np.ndarray, normals: np.ndarray, uvs: np.ndarray, glass: np.ndarray,
                    cuts: Sequence[SectionCut], names: tuple[str, str], bases: tuple[tuple[float, ...], tuple[float, ...]],
                    interior: np.ndarray | None = None,
@@ -204,34 +241,11 @@ def write_sections(out_dir: Path, asset_id: str, positions: np.ndarray, normals:
     for cut, corners in zip(cuts, cut_corners(positions, normals, uvs, kind, cuts), strict=True):
         if len(corners.glass) == 0:
             continue
-        pts = corners.positions.reshape(-1, 3)
-        lo, hi = pts.min(axis=0), pts.max(axis=0)
-        origin = np.array([0.0, 0.0, round(0.5 * float(lo[2] + hi[2]), 3)])
-        skirt = skirts(corners, [(z, side) for z, side in ((cut.z0, -1.0), (cut.z1, 1.0)) if np.isfinite(z)], open_volume=open_volume)
-        drawn = _joined(corners, skirt)
-        prims = [_primitive(drawn, k, origin, names[k], bases[k]) for k in (OPAQUE, GLASS)]
-        file = section_mesh_name(asset_id, cut.name)
-        files.append(write_glb(out_dir / file, prims, f"{asset_id}_sec_{cut.name}"))
-        inside = int((corners.glass == INTERIOR).sum())
-        inside_entry: dict[str, Any] = {}
-        if inside > 0:
-            inside_file = section_mesh_name(asset_id, cut.name + INTERIOR_SUFFIX)
-            files.append(write_glb(out_dir / inside_file, [_primitive(drawn, INTERIOR, origin, names[OPAQUE], bases[OPAQUE])],
-                                   f"{asset_id}_sec_{cut.name}{INTERIOR_SUFFIX}"))
-            inside_entry = {"interior_file": inside_file, "interior_triangles": inside}
-        entries.append({
-            "name": cut.name,
-            "file": file,
-            "origin": [float(c) for c in origin],
-            "z0": float(cut.z0) if np.isfinite(cut.z0) else None,
-            "z1": float(cut.z1) if np.isfinite(cut.z1) else None,
-            "aabb_min": [round(float(c), 5) for c in lo - origin],
-            "aabb_max": [round(float(c), 5) for c in hi - origin],
-            "triangles": int(len(corners.glass)),
-            "skirt_triangles": int(len(skirt.glass)),
-            **inside_entry,
-        })
+        written, entry = write_section(out_dir, asset_id, cut, corners, names, bases, open_volume)
+        files += written
+        entries.append(entry)
     return files, entries
 
 
-__all__ = ["INTERIOR_SUFFIX", "SKIRT_M", "SectionCut", "SectionCorners", "cut_corners", "cuts_from_planes", "section_mesh_name", "skirts", "write_sections"]
+__all__ = ["INTERIOR_SUFFIX", "SKIRT_M", "SectionCut", "SectionCorners", "cut_corners", "cuts_from_planes", "section_mesh_name", "skirts", "write_section",
+           "write_sections"]

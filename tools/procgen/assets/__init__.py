@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..core.context import AssetOutputs, BuildContext
-from . import app_icon, asteroids, b5_interior, babylon5_station, brakiri_bokmai, capital_hulls, capital_test_cruiser
+from . import app_icon, asteroids, b5_interior, babylon5_station, babylon5_station_ref, brakiri_bokmai, capital_hulls, capital_test_cruiser
 from . import cargo_pod_craft, centauri_brezebel, centauri_sentri, centauri_shuttle, drazi_sky_serpent
 from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
 from . import grid_heavy_cannon
@@ -23,6 +23,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "asteroids": asteroids.build,
     "b5_interior": b5_interior.build,
     "babylon5_station": babylon5_station.build,
+    "babylon5_station_ref": babylon5_station_ref.build,
     "brakiri_bokmai": brakiri_bokmai.build,
     "capital_hulls": capital_hulls.build,
     "capital_test_cruiser": capital_test_cruiser.build,
@@ -63,6 +64,17 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     **planet.BUILDERS,
 }
 
+# Assets built from a source that is not in the repository, each with what says why it cannot be built here (an empty string: it can).
+# ``list`` and ``build all`` leave such an asset out and say so.
+NEEDS_SOURCE: dict[str, Callable[[], str]] = {"babylon5_station_ref": babylon5_station_ref.missing}
+
+
+def buildable() -> tuple[list[str], dict[str, str]]:
+    """The assets this machine can build, sorted, and why each of the others cannot be."""
+    left_out = {a: reason for a, check in NEEDS_SOURCE.items() if a in ASSETS and (reason := check())}
+    return sorted(a for a in ASSETS if a not in left_out), left_out
+
+
 # Assets whose bake needs the machine's memory to itself (M7-T04: the station's two 4 096 px atlases peak near 9 GB): with --jobs
 # they are built after the pool, one at a time, so a 16 GB machine never holds them beside other bakes.
 BUILD_ALONE: frozenset[str] = frozenset({"babylon5_station", "ea_asimov", "ea_hyperion", "ea_nova", "ea_omega", "organic_test_hull"})
@@ -70,7 +82,7 @@ BUILD_ALONE: frozenset[str] = frozenset({"babylon5_station", "ea_asimov", "ea_hy
 # Each heavy asset's measured peak memory in MB (M10-T21: one build alone, /usr/bin/time, 4 096 px atlases), so ``--jobs`` only
 # starts builds that fit the memory left: CI's 16 GB runner was killed running two 6 GB bakes beside each other.
 PEAK_MB: dict[str, int] = {
-    "babylon5_station": 7300, "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 6600, "ea_omega": 6200, "ea_panama": 6500,
+    "babylon5_station": 7300, "babylon5_station_ref": 3000, "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 6600, "ea_omega": 6200, "ea_panama": 6500,
     "raider_strike_carrier": 6300, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,
     "ea_thunderbolt": 2200, "b5_interior": 1900, "starfury_aurora": 1900, "ea_shuttle": 1900, "capital_test_cruiser": 1800,
     "skylark_transport": 1800, "ea_construction_tender": 1700, "saturn_4_tanker": 1700, "saturn_8_tanker": 1700,

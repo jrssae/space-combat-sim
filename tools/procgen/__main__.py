@@ -23,7 +23,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from .assets import ASSETS, BUILD_ALONE, DEFAULT_PEAK_MB, PEAK_MB
+from .assets import ASSETS, BUILD_ALONE, DEFAULT_PEAK_MB, PEAK_MB, buildable
 from .core.context import DEFAULT_OUT_ROOT, DEFAULT_SEED
 from .build import BuildResult, timed_build
 
@@ -75,14 +75,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("list", help="print the registered asset ids, one per line")
+    sub.add_parser("list", help="print the ids of the assets this machine can build, one per line")
 
     build = sub.add_parser("build", help="generate assets into <out>/<asset_id>/")
     build.add_argument(
         "assets",
         nargs="+",
         metavar="asset_id",
-        help="asset ids to build, or 'all' for every registered asset in sorted order",
+        help="asset ids to build, or 'all' for every asset this machine can build, in sorted order",
     )
     build.add_argument(
         "--seed",
@@ -114,10 +114,18 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _buildable() -> list[str]:
+    """Every asset this machine can build, sorted; the ones it cannot are named on stderr."""
+    ids, left_out = buildable()
+    for asset_id, reason in left_out.items():
+        print(f"skipped {asset_id}: {reason}", file=sys.stderr)
+    return ids
+
+
 def _resolve_ids(requested: Sequence[str]) -> list[str]:
-    """Expand 'all' and keep the user's order otherwise; raise KeyError on unknown ids."""
+    """Expand 'all' to every asset this machine can build and keep the user's order otherwise; raise KeyError on unknown ids."""
     if "all" in requested:
-        return sorted(ASSETS)
+        return _buildable()
     unknown = [name for name in requested if name not in ASSETS]
     if unknown:
         raise KeyError(unknown)
@@ -220,7 +228,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     if args.command == "list":
-        for asset_id in sorted(ASSETS):
+        for asset_id in _buildable():
             print(asset_id)
         return EXIT_OK
 
