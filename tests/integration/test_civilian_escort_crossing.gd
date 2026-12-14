@@ -1,6 +1,6 @@
 extends CivilianEscortCase
-## Civilian escort, the whole crossing (slow): the civilian crosses the belt without a rock, a fought run wave by wave, and
-## the wing flying it with an AI leader in the player's place.
+## Civilian escort, the whole crossing (slow): the civilian crosses the belt without a rock, a fought run wave by wave (a
+## balance test: GUT_BALANCE=1, `scripts/run_tests.sh --balance`), and the wing flying it with an AI leader in the player's place.
 
 
 # --- the whole crossing (slow) -------------------------------------------------------------------------------------------
@@ -40,6 +40,8 @@ const GO_HOME_AT: int = 3
 func test_a_fought_run_ends_each_wave_at_three_left_before_the_next_comes() -> void:
 	if OS.get_environment("GUT_SLOW") != "1":
 		pending("GUT_SLOW=1 flies a whole fought run")
+		return
+	if BalanceTests.skip(self):  # a whole fought run's pacing (GUT_BALANCE=1, scripts/run_tests.sh --balance)
 		return
 	DebugConsole.flags.invulnerable = true
 	await _fly(3)
