@@ -11,6 +11,9 @@ extends Node
 
 ## The viewports' size, pixels (4:3, about twice the HUD's panels at 1 080 lines).
 const VIEW_PX := Vector2i(320, 240)
+## Capitals drawn from their full pieces instead: the Asimov's far meshes are heavier than its full ones and draw about five
+## times the lines.
+const FULL_MESH_TYPES: Array[StringName] = [&"ea_asimov"]
 
 var own: WirePreview = null
 var target: WirePreview = null
@@ -51,7 +54,8 @@ func target_texture() -> Texture2D:
 
 
 ## A body's wireframe parts (`WirePreview.show_hull`): its render pieces' meshes (`RenderPiece.wire_mesh`: the far meshes of a
-## capital's or Babylon 5's pieces, the rotating ones posed as they turn), else the far mesh its asset names (the strike
+## capital's or Babylon 5's pieces, the rotating ones posed as they turn; the whole pieces of a `FULL_MESH_TYPES` capital),
+## else the far mesh its asset names (the strike
 ## carrier's), else a ship's hull mesh and its mounted pods, else a capital's drawn mesh; empty for anything else.
 static func parts_of(body: Node) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -59,11 +63,12 @@ static func parts_of(body: Node) -> Array[Dictionary]:
 	if body_3d == null:
 		return out
 	var inverse: Transform3D = body_3d.global_transform.affine_inverse()
+	var full: bool = body is CapitalShip and FULL_MESH_TYPES.has((body as CapitalShip).type_id)
 	for node: Node in body_3d.find_children("*", "RenderPiece", true, false):
 		var piece := node as RenderPiece
-		var mesh: Mesh = piece.wire_mesh()
+		var mesh: Mesh = piece.whole_mesh() if full else piece.wire_mesh()
 		if mesh != null:
-			var at: Transform3D = piece.far_node.global_transform if piece.far_node != null else piece.global_transform
+			var at: Transform3D = piece.far_node.global_transform if piece.far_node != null and not full else piece.global_transform
 			out.append({"mesh": mesh, "transform": inverse * at})
 	if not out.is_empty():
 		return out

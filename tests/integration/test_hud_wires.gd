@@ -153,19 +153,24 @@ func test_every_capital_and_the_station_draw_their_rotating_sections_from_far_me
 		var meshes: Array[Mesh] = _meshes(HudWires.parts_of(cap))
 		var pieces: Array[Node] = cap.find_children("*", "RenderPiece", true, false)
 		assert_eq(meshes.size(), pieces.size(), "%s: one part a piece" % type)
+		var full: bool = HudWires.FULL_MESH_TYPES.has(type)
 		for node: Node in pieces:
 			var piece := node as RenderPiece
 			assert_not_null(piece.far_node, "%s: its %s has a far mesh" % [type, piece.name])
-			if piece.far_node != null:
+			if full:
+				assert_true(meshes.has(piece.whole_mesh()), "%s: its %s's full mesh is drawn" % [type, piece.name])
+			elif piece.far_node != null:
 				assert_true(meshes.has(piece.far_node.mesh), "%s: its %s's far mesh is drawn" % [type, piece.name])
 		for rotor: CapitalRotor in cap.rotors:
 			rotors += 1
 			var turning: Array[Node] = rotor.visual_pivot.find_children("*", "RenderPiece", true, false)
 			assert_eq(turning.size(), 1, "%s: the rotor's picture" % type)
 			if turning.size() == 1:
-				assert_true(meshes.has((turning[0] as RenderPiece).wire_mesh()), "%s: its rotating %s is drawn" % [type, rotor.name])
+				var picture := turning[0] as RenderPiece
+				assert_true(meshes.has(picture.whole_mesh() if full else picture.wire_mesh()), "%s: its rotating %s is drawn" % [type, rotor.name])
 		cap.queue_free()
 	assert_gt(rotors, 1, "the Omega's drum and the Asimov's band at least")
+	assert_eq(HudWires.FULL_MESH_TYPES, [&"ea_asimov"] as Array[StringName], "only the Asimov is drawn from its full pieces")
 	var station: Station = main.far_props.station
 	assert_not_null(station)
 	if station == null:
