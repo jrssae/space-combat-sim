@@ -29,8 +29,9 @@ const FIGHTS: Array[Dictionary] = [
 		"scenario": "res://tests/fixtures/scenarios/sentri_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0, "f1": []},
 	{"name": "Frazi", "type": &"narn_frazi", "pilot": &"narn_fighter", "faction": &"narn",
 		"scenario": "res://tests/fixtures/scenarios/frazi_fight.json", "gate_seed": 2, "seeds": [1, 2, 3], "min_lost": 2, "f1": []},
+	# Seed 1 ends 4-4 at the limit (both sides hit, nobody dies) with far ships thinking 20 times a sim second at any speed-up.
 	{"name": "Sky Serpent", "type": &"drazi_sky_serpent", "pilot": &"drazi_fighter", "faction": &"drazi",
-		"scenario": "res://tests/fixtures/scenarios/sky_serpent_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0,
+		"scenario": "res://tests/fixtures/scenarios/sky_serpent_fight.json", "gate_seed": 2, "seeds": [1, 2, 3], "min_lost": 2,
 		"f1": [0.3, 0.7]},
 	# Seeds 3 and 4 end 4-4 at the limit at this speed-up (both sides hit, nobody dies).
 	{"name": "Nial", "type": &"minbari_nial", "pilot": &"minbari_fighter", "faction": &"minbari",
