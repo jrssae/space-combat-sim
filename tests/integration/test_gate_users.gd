@@ -103,6 +103,48 @@ func test_an_encounter_uses_the_gate_as_one_group_each_way() -> void:
 	assert_eq(gate.missed, 0, "never across the plane unswallowed")
 
 
+func test_a_missions_ships_sent_together_use_the_gate_as_one_group() -> void:
+	var gate: Jumpgate = await _launch(false, 2)
+	if gate == null:
+		return
+	assert_true(_run("goto jumpgate").ok, "the player near the gate")
+	await wait_physics_frames(2)
+	var stage := MissionStage.new()
+	stage.setup(main.services, null)
+	for ship_name: String in ["VISITOR ONE", "VISITOR TWO"]:
+		var parsed: Variant = ScenarioLoader.parse_spawn({"type": "starfury_ally", "name": ship_name, "anchor": "origin",
+				"behaviour": {"type": "ai", "profile": "ally_starfury", "orders": "engage"}}, "spawn", &"local")
+		assert_true(parsed is Dictionary, str(parsed))
+		var entry: Dictionary = parsed
+		entry["arrival"] = &"gate"
+		assert_eq(stage.spawn_through_gate(entry), ship_name)
+	var arrivals: Array[TrafficTicket] = gate.traffic.arrivals()
+	assert_eq(arrivals.size(), 1, "spawned in one tick: one arrival")
+	assert_eq(arrivals[0].placers.size(), 2 if not arrivals.is_empty() else 0, "both on it")
+	var openings: Array[int] = [0]
+	var watch: Callable = _opening_counter(gate, JumpVortex.Direction.ARRIVAL, openings)
+	await _fly(GUARD_S, func() -> bool: watch.call(); return main.ships.alive(&"starfury_ally").size() == 2)
+	assert_eq(main.ships.alive(&"starfury_ally").size(), 2, "both out")
+	assert_eq(openings[0], 1, "out of one opening")
+	await wait_physics_frames(2)
+	assert_true(stage.depart("VISITOR ONE"))
+	assert_true(stage.depart("VISITOR TWO"))
+	var visitors: Array[Combatant] = main.ships.alive(&"starfury_ally")
+	var ticket: TrafficTicket = gate.traffic.ticket_of(visitors[0].ship)
+	assert_not_null(ticket, "a mission's departure asks the gate's control")
+	if ticket == null:
+		return
+	assert_eq(ticket.entries.size(), 2, "sent in one tick: one group")
+	assert_eq(gate.traffic.ticket_of(visitors[1].ship), ticket)
+	openings[0] = 0
+	watch = _opening_counter(gate, JumpVortex.Direction.DEPARTURE, openings)
+	await _fly(GUARD_S, func() -> bool: watch.call(); return main.ships.alive(&"starfury_ally").is_empty())
+	assert_eq(main.ships.alive(&"starfury_ally").size(), 0, "both through and out of play")
+	assert_eq(openings[0], 1, "through one opening")
+	assert_eq(gate.missed, 0, "never across the plane unswallowed")
+	stage.teardown()
+
+
 ## A guard against a ship that never gets through, s (not a design bound).
 const GUARD_S: float = 240.0
 

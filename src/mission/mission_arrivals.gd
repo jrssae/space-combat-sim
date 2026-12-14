@@ -29,6 +29,11 @@ var system_id: StringName:
 var _parts: MissionStageParts = null
 var _register: Callable  # the stage learns a ship it placed
 var _register_carrier: Callable  # the stage learns a raid's named carrier
+# The gate's tickets this tick's spawns and departures share: a script's ships sent in one tick go as one group.
+var _arriving: TrafficTicket = null
+var _arriving_tick: int = -1
+var _leaving: TrafficTicket = null
+var _leaving_tick: int = -1
 
 
 func _init(parts: MissionStageParts, register: Callable, register_carrier: Callable) -> void:
@@ -134,7 +139,12 @@ func spawn_through_gate(entry: Dictionary, register: Callable) -> String:
 		register.call(placed)
 		if not String(entry.get("wing", "")).is_empty():
 			wings.join(String(entry["wing"]), placed)
-	gate.request_arrival(place)
+	var tick: int = Engine.get_physics_frames()
+	if _arriving != null and _arriving_tick == tick and gate.traffic.arrivals().has(_arriving):
+		gate.traffic.join_arrival(_arriving, [place] as Array[Callable])  # spawned together: one group, one opening
+	else:
+		_arriving = gate.traffic.ask_arrival(place, false, "mission")
+		_arriving_tick = tick
 	return ship_name
 
 
@@ -161,7 +171,13 @@ func depart(ship_name: String, combatant: Combatant, in_play: bool, done: Callab
 		CarrierJumps.attach(world).send_through_point(combatant.ship, point, done)
 		return true
 	BehaviourFollowPath.attach(pilot, gate.departure_route(world, DEPART_CRUISE_MPS))
-	gate.send_departure(combatant.ship, done)
+	var group: Array[Node3D] = [combatant.ship]
+	var tick: int = Engine.get_physics_frames()
+	if _leaving != null and _leaving_tick == tick and gate.traffic.tickets.has(_leaving) and _leaving.through_s < 0.0:
+		gate.traffic.join(_leaving, group, done)  # sent together: one group
+	else:
+		_leaving = gate.traffic.ask_departure(group, done, {}, "mission")
+		_leaving_tick = tick
 	return true
 
 

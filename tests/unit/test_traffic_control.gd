@@ -1,7 +1,8 @@
 extends GutTest
 ## The traffic control (docs/research/traffic-control-design.md): requests by group, a lone ship a group of one,
 ## kept in the order asked; a cancel takes a ship out of its group; the gate's holding row (1.5 km out, 1.3 km off the axis,
-## 300 m apart); a gate asks its control for every departure and arrival; the console reads it all.
+## 300 m apart); a gate asks its control for every departure and arrival; a group gathered over a tick joins one ticket; the
+## console reads it all.
 
 
 class _Counting:
@@ -92,3 +93,19 @@ func test_a_gate_asks_its_control_for_every_ship() -> void:
 	assert_eq(gate.pending_arrivals(), 1, "an arrival is asked of the control too")
 	var lines: PackedStringArray = gate.traffic.describe()
 	assert_true(lines[0].begins_with("JUMPGATE"), "the console names the place: %s" % lines[0])
+
+
+func test_a_group_asked_over_a_tick_joins_one_ticket() -> void:
+	var control := TrafficControl.new(_Counting.new(), "test")
+	add_child_autofree(control)
+	var ships: Array[Node3D] = _ships(3)
+	var ticket: TrafficTicket = control.ask_departure([ships[0]] as Array[Node3D], Callable(), {}, "group")
+	control.join(ticket, [ships[1], ships[2]] as Array[Node3D], Callable(), {"per_ship": [{"lane": Vector2(70.0, 0.0)}]})
+	assert_eq(ticket.entries.size(), 3, "the later ships join the same group")
+	assert_eq(ticket.leader, ships[0], "its first ship leads it")
+	assert_eq(ticket.entries[1]["lane"], Vector2(70.0, 0.0))
+	assert_eq(control.tickets.size(), 1)
+	var arrival: TrafficTicket = control.ask_arrivals([func() -> void: pass, func() -> void: pass] as Array[Callable])
+	control.join_arrival(arrival, [func() -> void: pass] as Array[Callable])
+	assert_eq(arrival.placers.size(), 3, "a group's arrival: every ship out of one opening")
+	assert_eq(control.arrivals().size(), 1)
