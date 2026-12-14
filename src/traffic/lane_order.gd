@@ -1,6 +1,6 @@
 class_name LaneOrder
 extends RefCounted
-## The numbers a traffic order reaches the native brains as (M10-T115; `native/src/lane_run.rs`, `ORDER_FLOATS`): hold at a
+## The numbers a traffic order reaches the native brains as (`native/src/lane_run.rs`, `ORDER_FLOATS`): hold at a
 ## waiting point, or run a lane into a gate's mouth. Positions go as universe positions, so the frame's rebases never move
 ## them.
 

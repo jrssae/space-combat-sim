@@ -1,6 +1,6 @@
 class_name TrafficRules
 extends RefCounted
-## What a guarded place tells its traffic control (M10-T115): who goes next and what each ship is told, every physics tick.
+## What a guarded place tells its traffic control: who goes next and what each ship is told, every physics tick.
 ## The control keeps the requests; the place's own rules (a gate's, a bay's) decide.
 
 

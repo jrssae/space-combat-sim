@@ -95,7 +95,7 @@ var missed: int = 0
 ## ticks so no single tick pays for all of it.
 var arrivals_per_tick: int = 0
 
-## Who goes through next (M10-T115): the gate's traffic control, its rules `GateTraffic`.
+## Who goes through next: the gate's traffic control, its rules `GateTraffic`.
 var traffic: TrafficControl = null
 # Per activation glow: the lamp's station rank (0 the front), or -1 for a back end.
 var _glow_ranks: PackedInt32Array = PackedInt32Array()
@@ -211,13 +211,13 @@ func activation_level(rank: int) -> float:
 	return GateActivation.lamp_level(rank, _stations, vortex.age_s) if vortex.is_active() else GateActivation.STEADY_LEVEL
 
 
-## Asks for an arrival (M10-T115: through the gate's traffic control): the blue vortex opens and `place` is called once it is
+## Asks for an arrival (through the gate's traffic control): the blue vortex opens and `place` is called once it is
 ## fully open, placing its ship; calls asked together come through one opening. `wins`: no departure holds it (the player).
 func request_arrival(place: Callable, wins: bool = false) -> void:
 	traffic.ask_arrival(place, wins, "arrival")
 
 
-## Asks for `ship` to leave (a group of one, M10-T115): the departure vortex opens as it nears and `on_through(ship)` runs
+## Asks for `ship` to leave (a group of one): the departure vortex opens as it nears and `on_through(ship)` runs
 ## once it crosses the vortex. `swallow_s` > 0: from the mouth to the ring in that many seconds, whatever its speed (the
 ## player's jump, M8-T29). `at_mouth_s` >= 0 (SimClock time): its run-in is paced to cross the mouth then (a wingman trailing
 ## the player, M8-T17), on its own `lane` (x, y in the gate's frame, parallel to the axis), so ships sent together never meet.

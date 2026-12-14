@@ -1,5 +1,5 @@
 extends GutTest
-## The lane run's parity recording (M10-T115): the gate's line-up and run-in (`GateLineUp`, `GateFacing`, `GateAutopilot`)
+## The lane run's parity recording: the gate's line-up and run-in (`GateLineUp`, `GateFacing`, `GateAutopilot`)
 ## moved from GDScript into the native core (`native/src/lane_run.rs`, `ScsLaneRun`), which the brains' job flies a departing
 ## AI ship with and the player's gate autopilot calls. Before the GDScript went, a recorder ran the GDScript answers for 300
 ## seeded poses (`tests/fixtures/parity/lane_run.json`, recorded at 1cdae73f); the native-backed functions must give the same.

@@ -1,6 +1,6 @@
 class_name TrafficTicket
 extends RefCounted
-## One request to a traffic control (M10-T115, docs/research/traffic-control-design.md): a group asking to pass the place it
+## One request to a traffic control (docs/research/traffic-control-design.md): a group asking to pass the place it
 ## guards, its leader first; a lone ship is a group of one. A departure holds one entry per ship (a Dictionary the place's
 ## rules keep their state in: the ship as `body`, `on_through`, its `instruction`, the `order` its pilot flies); an arrival
 ## holds the calls that place its ships once the way is open.

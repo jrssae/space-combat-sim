@@ -3,7 +3,7 @@ extends RefCounted
 ## The player's wingmen when the player jumps through the gate (M8-T17; maintainer, 2026-11-20). Under FORM ON ME or FORM UP,
 ## HOLD FIRE they follow the player through: spared by its departure vortex from the start, flown in right behind the player,
 ## and brought out with the player, side by side, on the round trip. The player and its followers ask the gate's traffic
-## control as one group (M10-T115, Q11): a wingman whose run to the mouth, at its own run-in speed, ends within
+## control as one group: a wingman whose run to the mouth, at its own run-in speed, ends within
 ## `GateJump.FOLLOW_WINDOW_S` of the player's is in it, paced in to cross the mouth `GateJump.FOLLOW_TRAIL_S` after the player,
 ## one `GateJump.FOLLOW_SPACING_S` apart, on its own lane; the vortex is held open for them (`holding`, the jump's `HOLD` with
 ## the camera on the gate) until the last is through, or at once called off if one dies or the order changes. The others stay:
@@ -264,7 +264,7 @@ func _committed(member: Combatant, frame: Transform3D) -> bool:
 
 
 # A follower that does not go through after all: no longer spared, so it keeps clear like every AI pilot, and the wing breaks
-# off while the player is away (Q11): nobody flies formation on the hidden player parked behind the gate.
+# off while the player is away: nobody flies formation on the hidden player parked behind the gate.
 func _stay(member: Combatant) -> void:
 	followers.erase(member)
 	_unlink(member)

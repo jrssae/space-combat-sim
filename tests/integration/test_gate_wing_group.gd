@@ -1,6 +1,6 @@
 extends GutTest
-## The player's gate jump with its wing as one group at the gate's traffic control (M10-T115, Q11), on the real main scene. The
-## maintainer's play-test (M9.6): free flight, raiders coming through the gate, the wing scattered fighting them, the player
+## The player's gate jump with its wing as one group at the gate's traffic control, on the real main scene. The
+## play-test that found it: free flight, raiders coming through the gate, the wing scattered fighting them, the player
 ## asks for the jump. Wingmen too far to wait for were let go without breaking off, so they flew formation on the hidden
 ## player parked behind the gate, round or through the arms, and came back into view on the wrong side. Now the wingmen whose
 ## run to the mouth ends within the group's window go through with the player and come out beside it; the rest stay, the wing

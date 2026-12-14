@@ -1,6 +1,6 @@
 class_name TrafficControlConsole
 extends RefCounted
-## The traffic control's console (M10-T115): command and provider `atc` (the station's
+## The traffic control's console: command and provider `atc` (the station's
 ## traffic has `traffic`), registered by `TrafficCenter`.
 
 const ACTIONS: Array[StringName] = [&"status", &"queue", &"ship", &"abort"]

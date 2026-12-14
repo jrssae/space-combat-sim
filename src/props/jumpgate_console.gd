@@ -419,7 +419,7 @@ func run_gate(args: Dictionary) -> ConsoleResult:
 			var at: Vector3 = g.global_transform * Vector3(0.0, 0.0, -approach_m)
 			var pose := Transform3D(Basis.looking_at(g.global_position - at, g.global_basis.y), at)
 			host.services.ship.reset_to(pose)
-			NavGoto.bring_wing(host.services, pose, host.services.ship.linear_velocity)  # the wing comes along (M10-T115)
+			NavGoto.bring_wing(host.services, pose, host.services.ship.linear_velocity)  # the wing comes along
 			host.services.camera_rig.snap_chase()
 			return ConsoleResult.line("player %.1f km in front of %s" % [approach_m / 1000.0, g.display_name])
 	if g == null:

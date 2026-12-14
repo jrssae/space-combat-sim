@@ -1,5 +1,5 @@
 extends GutTest
-## The traffic control (M10-T115, docs/research/traffic-control-design.md): requests by group, a lone ship a group of one,
+## The traffic control (docs/research/traffic-control-design.md): requests by group, a lone ship a group of one,
 ## kept in the order asked; a cancel takes a ship out of its group; the gate's holding row (1.5 km out, 1.3 km off the axis,
 ## 300 m apart); a gate asks its control for every departure and arrival; the console reads it all.
 

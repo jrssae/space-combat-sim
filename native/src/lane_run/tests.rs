@@ -1,4 +1,4 @@
-// The lane run's kernel (M10-T115), beside the kernel and outside its engine-free guard (test builds only). The
+// The lane run's kernel, beside the kernel and outside its engine-free guard (test builds only). The
 // GDScript answers it was ported from are checked in `tests/unit/test_lane_run_parity.gd`.
 use super::*;
 

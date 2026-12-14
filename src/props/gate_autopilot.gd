@@ -3,7 +3,7 @@ extends RefCounted
 ## The autopilot of the player's jump (M6-T14): lines the ship up with the gate's departure point, then accelerates it along the
 ## gate's axis into the vortex. It takes the ship as it comes (M8-T18, D84): from any speed it brakes on the way to the departure
 ## point, and a ship already lined up with the mouth carries its speed down to the run-in's without stopping there. Pure:
-## World-frame poses in, one `FlightCommand` out. The maths is the native lane run (`native/src/lane_run.rs`, M10-T115), the
+## World-frame poses in, one `FlightCommand` out. The maths is the native lane run (`native/src/lane_run.rs`), the
 ## same the brains' job flies a departing AI ship with. It never runs the ship into the plane before the vortex can take it.
 
 ## The fastest the line-up flies: a ship that asked at speed and overshot comes back from 100 km or more in a couple of minutes;

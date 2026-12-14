@@ -1,6 +1,6 @@
 class_name GateTraffic
 extends TrafficRules
-## A jumpgate's rules for its traffic control (M10-T115; Q11 to Q14 of M9.6, docs/research/traffic-control-design.md). The
+## A jumpgate's rules for its traffic control (docs/research/traffic-control-design.md). The
 ## order: a departure that can no longer stop short of the plane goes first (`GateDepartureOrder`, Q12), then arrivals, then
 ## departures in the order asked among the ships lined up and due; the player's group is never put ahead. What each ship is
 ## told: a departing AI ship within the line-up zone lines up on its lane and runs in (`LINE_UP`, flown by its own pilot from
@@ -9,7 +9,7 @@ extends TrafficRules
 ## open time is bounded. The gate keeps the vortex, the mouth and the swallow (`Jumpgate.through_mouth`).
 
 ## The holding row: this far in front of the plane, this far off the axis on the side the ship is on, ships this far apart
-## along it (the maintainer, 2026-12-13).
+## along it.
 const HOLD_OUT_M: float = 1500.0
 const HOLD_SIDE_M: float = 1300.0
 const HOLD_SPACING_M: float = 300.0
@@ -105,7 +105,7 @@ func _step_departures(control: TrafficControl) -> void:
 			control.drop_entry(entry)
 			continue
 		if gate.vortex.is_active() and gate.vortex.direction == JumpVortex.Direction.DEPARTURE:
-			gate.vortex.spare(ship)  # on its way through: neither killed nor kept out by it (M8-T17)
+			gate.vortex.spare(ship)  # on its way through: neither killed nor kept out by it
 		# One paced to trail its group's leader keeps its line-up, held short: the leader waits out the arrival too.
 		if first and float(entry.get("at_mouth_s", -1.0)) < 0.0:
 			_hold_back(entry, ship, held)
@@ -125,7 +125,7 @@ func _step_departures(control: TrafficControl) -> void:
 			_missed(entry)  # past the plane beside the mouth or before it opened (far off, a crossing is no departure)
 		if local.z < 0.0:
 			entry.erase("behind")
-		# Lined up near the gate, or from anywhere once paced to trail its group's leader (the player's wing, Q11).
+		# Lined up near the gate, or from anywhere once paced to trail its group's leader (the player's wing).
 		var paced: bool = float(entry.get("at_mouth_s", -1.0)) >= 0.0
 		if local.z < 0.0 and (local.length() <= Jumpgate.LINE_UP_ZONE_M or paced) or entry.has("behind") or entry.has("driver"):
 			_line_up(entry, ship, local)
@@ -195,7 +195,7 @@ func _missed(entry: Dictionary) -> void:
 
 
 # A departing ship waits while an arrival has the gate. An AI ship near the gate is told to hold in the holding row on its
-# side (Q141 design, the maintainer's 2026-12-13 choice); its line-up starts afresh once the arrival is through. Ships farther
+# side; its line-up starts afresh once the arrival is through. Ships farther
 # out fly on under their own pilots.
 func _hold_back(entry: Dictionary, ship: Node3D, held: Dictionary) -> void:
 	var local: Vector3 = gate.to_local(ship.global_position)

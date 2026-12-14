@@ -2,7 +2,7 @@ class_name GateLineUp
 extends RefCounted
 ## The gate's line-up of a departing AI ship it flies (`GateTraffic`): onto its lane at a join point ahead of it, then
 ## latched onto the run-in. Pure: gate-local poses in (departures fly +Z), a `FlightCommand` or a verdict out. The commands
-## and speeds are the native lane run's (`native/src/lane_run.rs`, M10-T115); the verdicts the traffic control reads stay here.
+## and speeds are the native lane run's (`native/src/lane_run.rs`); the verdicts the traffic control reads stay here.
 ##
 ## The latch is deliberately loose: at the last join point beside its lane a ship latches at any sideways drift and the run-in
 ## brakes the drift on its RCS, its jump axis held on the gate's (Q14). That was chosen over a sideways-speed cap, which left

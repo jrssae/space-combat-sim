@@ -1,6 +1,6 @@
 class_name TrafficControl
 extends Node
-## One traffic control per guarded place (M10-T115, Q140, Q141; docs/research/traffic-control-design.md): a gate's mouth and
+## One traffic control per guarded place (docs/research/traffic-control-design.md): a gate's mouth and
 ## vortex, a bay's door. Callers ask for a group to pass (`ask_departure`, `ask_arrival`, a lone ship being a group of
 ## one); the place's `rules` decide who goes next and tell each ship what to do (`instruction_of`): hold at a waiting point,
 ## line up, cleared, or stay behind. Ships keep their own AI and fly what they are told: the control writes an order into

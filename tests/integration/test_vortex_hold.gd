@@ -158,7 +158,7 @@ func test_a_far_wingman_stays_as_the_run_in_starts() -> void:
 	var frame: Transform3D = gate.vortex.true_frame()
 	far.ship.tier_exempt = true
 	assert_true(await _until(func() -> bool:
-		# Its run to the mouth at the run-in's top speed ends well past the window (M10-T115, Q11).
+		# Its run to the mouth at the run-in's top speed ends well past the window.
 		var out_m: float = (GateJump.FOLLOW_WINDOW_S + 30.0) * Jumpgate.AI_RUN_IN_MPS
 		far.ship.reset_to(Transform3D(far.ship.global_basis, frame * Vector3(0.0, 2000.0, -out_m)))
 		far.ship.linear_velocity = main.world.rest_velocity()

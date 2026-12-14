@@ -1,4 +1,4 @@
-// The lane run for GDScript (M10-T115): the player's gate autopilot and the line-up's verdicts call the same kernel
+// The lane run for GDScript: the player's gate autopilot and the line-up's verdicts call the same kernel
 // (`lane_run`) the brains' job flies a departing AI ship with. A ship's capability comes as
 // [a_main, a_retro, a_rcs.x, a_rcs.y, rate.x, rate.y, rate.z]; a command goes back as the row command's ten numbers.
 // gdext's class derive writes `base: base` in the code it generates for this module.

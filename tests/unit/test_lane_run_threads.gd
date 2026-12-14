@@ -1,5 +1,5 @@
 extends GutTest
-## The lane run in the brains' job (M10-T115, architecture §17.13): a ship with a traffic order (`ScsBrains.set_lane_orders`)
+## The lane run in the brains' job (architecture §17.13): a ship with a traffic order (`ScsBrains.set_lane_orders`)
 ## flies it there instead of thinking, one tick behind like every think. The seeded battle with half its fighters told to run
 ## a gate's lane and the rest to hold gives the same rows byte for byte with one thread and six, and on the threaded step
 ## and the delayed one.

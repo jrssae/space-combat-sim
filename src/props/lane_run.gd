@@ -1,6 +1,6 @@
 class_name LaneRun
 extends RefCounted
-## The lane run's maths lives in the native core (M10-T115, `native/src/lane_run.rs`, `ScsLaneRun`): the gate's line-up and
+## The lane run's maths lives in the native core (`native/src/lane_run.rs`, `ScsLaneRun`): the gate's line-up and
 ## run-in that the brains' job flies an AI ship with and the player's gate autopilot calls here. This turns a capability and a
 ## command between their GDScript and native forms.
 

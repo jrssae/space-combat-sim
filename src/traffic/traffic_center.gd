@@ -1,6 +1,6 @@
 class_name TrafficCenter
 extends Node
-## The traffic controls' one link to the native brains and the console (M10-T115): every physics tick it gathers the orders
+## The traffic controls' one link to the native brains and the console: every physics tick it gathers the orders
 ## each control's ships fly (`TrafficControl`, an entry's `order`) and hands them to the brains in one call, and it owns the
 ## `atc` command and provider (`TrafficControlConsole`). One per World (or per tree outside one), made on first use.
 

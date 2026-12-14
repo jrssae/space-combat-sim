@@ -1,4 +1,4 @@
-//! The run down a lane into a jump gate's mouth (M10-T115, docs/research/traffic-control-design.md): the line-up onto a
+//! The run down a lane into a jump gate's mouth (docs/research/traffic-control-design.md): the line-up onto a
 //! departing ship's lane, the run-in along the gate's axis with its jump axis held on the gate's (Q14), and the hold at a
 //! waiting point. One copy of the maths for every pilot: an AI ship the traffic control has told to line up flies it in
 //! the brains' job, and the player's gate autopilot calls the same functions through `ScsLaneRun`.
