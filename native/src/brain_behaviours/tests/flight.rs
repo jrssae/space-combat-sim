@@ -406,3 +406,48 @@ fn an_answered_hit_does_not_fire_again_until_a_new_one_lands() {
     assert!(brain.reacted_hit_s == 300.0 * DT, "a new hit is answered after its own reaction time");
     assert_eq!(brain.current_kind(), i32::from(KIND_EVADE));
 }
+
+// A flight's lead with nothing to do: the brain's ship (`RAIDER`) leads `MATE`, `mate_at` from it, both flying -z at
+// 230 m/s, the mate with `mate_target` selected (-1 for none).
+fn idle_lead(mate_at: Vector3, mate_target: i64, rejoined_m: f64, speed_mps: f32) -> (Output, Brain) {
+    let own = Vector3::new(0.0, 0.0, OUT);
+    let mut rows = rows_with(&[(RAIDER, 1, own), (MATE, 1, own + mate_at)], 1000.0, 0.0);
+    for v in rows.velocities.iter_mut().skip(1) {
+        *v = Vector3::new(0.0, 0.0, -speed_mps);
+    }
+    let mate = rows.ids.iter().position(|&x| x == MATE).unwrap();
+    rows.target_ids[mate] = mate_target;
+    let mut bench = Bench::new(rows);
+    let mut brain = raider_brain(&[KIND_IDLE]);
+    brain.profile.idle_hold = true;
+    brain.ctx.wing_ids = vec![MATE];
+    brain.ctx.rejoined_m = rejoined_m;
+    let out = bench.think(&mut brain, 0.0, 0, NEVER, 12);
+    assert_eq!(brain.current_kind(), i32::from(KIND_IDLE));
+    (out, brain)
+}
+
+#[test]
+fn an_idle_flight_lead_eases_off_while_a_wingman_fights_or_is_out_and_brakes_once_its_flight_is_back() {
+    // Its wingman in its slot and not fighting: it holds with the brake as any idle pilot.
+    let (out, _) = idle_lead(Vector3::new(40.0, 0.0, 40.0), -1, 300.0, 230.0);
+    assert!(out.flight.brake, "the flight is together: full brake");
+    // The wingman 600 m out, or close by with a target: it slows at the easy rate on its retros, not the brake.
+    for (at, target, why) in [
+        (Vector3::new(600.0, 0.0, 0.0), -1, "out past the rejoin distance"),
+        (Vector3::new(40.0, 0.0, 40.0), BANDIT, "in a fight"),
+    ] {
+        let (out, brain) = idle_lead(at, target, 300.0, 230.0);
+        assert!(!out.flight.brake, "{why}: no full brake");
+        assert!(brain.has_desired_velocity && brain.desired_all_axes, "{why}");
+        let wish = brain.desired_velocity;
+        assert!((f64::from(-wish.z) - (230.0 - idle::EASE_MPS2)).abs() < 1e-3, "{why}: eases by the rate: {wish:?}");
+        let retro = out.flight.retro_left.max(out.flight.retro_right);
+        assert!(retro > 0.0 && retro < 1.0, "{why}: part of the retros: {retro}");
+    }
+    // Not a flight (no rejoin distance), or nearly stopped: the brake as before.
+    let (out, _) = idle_lead(Vector3::new(600.0, 0.0, 0.0), -1, 0.0, 230.0);
+    assert!(out.flight.brake, "a plain wing's leader brakes");
+    let (out, _) = idle_lead(Vector3::new(600.0, 0.0, 0.0), -1, 300.0, 5.0);
+    assert!(out.flight.brake, "nearly stopped: the brake holds it");
+}

@@ -25,6 +25,7 @@ mod evade;
 mod follow_path;
 mod formation;
 mod guard;
+mod idle;
 mod mirror;
 mod rally;
 mod ram;
@@ -393,7 +394,8 @@ pub struct Context {
     pub current_target_id: i64,
     /// A flight of three's rules (M8-T19): `cover` draws the pilot onto whoever attacks a flight-mate (`wing_ids`); a
     /// wingman farther than `cohesion_m` from its lead (0: no limit) has `strayed` and attacks nothing until it is back
-    /// within `rejoined_m`. `strayed` is the brain's own, worked out every think.
+    /// within `rejoined_m`. `strayed` is the brain's own, worked out every think. The lead gets only `rejoined_m`:
+    /// idle, it waits for a wingman out past it (`idle`).
     pub cover: bool,
     pub cohesion_m: f64,
     pub rejoined_m: f64,

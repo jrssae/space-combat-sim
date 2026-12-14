@@ -361,7 +361,7 @@ impl Brain {
                     &mut cmd,
                     &mut wish,
                 ),
-                _ => cmd.brake = self.profile.idle_hold,
+                _ => super::idle::think(&tick, &self.ctx, &self.ship, self.profile.idle_hold, &mut cmd, &mut wish),
             }
             // A run whose straight way lies through a big hull flies round the hull instead.
             if kind == KIND_ATTACK
