@@ -116,13 +116,18 @@ func test_the_player_jumps_out_and_comes_back_through_the_blue_vortex() -> void:
 
 # M7-T28: a ship just back from a jump is in front of the gate flying away from it. Asked to jump again (three seconds later,
 # then at once), each jump opens the vortex once going and once coming back, and the cinematic stays on the ship, facing the gate.
-func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_the_ship() -> void:
+# Three jumps in a row: the first from rest in front of the gate, the second 3 s out of the gate and the third at once. Each
+# opens the vortex once each way and keeps the camera on the ship. The second and third are asked rolled about the nose (60
+# and 180 degrees) as the ship comes out: it turns round and flies in without rolling; the run-in once rolled it level
+# with the gate, up to half a turn at 90 degrees a second.
+func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_the_ship_and_does_not_roll() -> void:
 	await _start()
 	await _put_player_in_front(1900.0)
 	var axis: Vector3 = gate.global_basis * gate.departure_forward
 	assert_true(main.ship.targeting.select_id(gate.targetable.get_instance_id()), "the gate targeted, as in play")
 	assert_true(main.overlay.visible, "the debug readout shows, as it does by default")
 	var waits: Array[int] = [0, 180, 1]  # ticks after the jump before, before asking again
+	var rolls_deg: Array[float] = [0.0, 60.0, 180.0]  # the roll about the nose each jump is asked at
 	# Takes placed off the ship itself (M8-T29: trailing it, close or wide), and takes aimed at it; the gate's own takes watch it
 	# from afar or frame the gate.
 	var on_ship: Dictionary = {}
@@ -142,6 +147,13 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 	for n: int in waits.size():
 		await _ticks(waits[n])
 		var label: String = "jump %d" % (n + 1)
+		if rolls_deg[n] != 0.0:
+			var moving: Vector3 = main.ship.linear_velocity
+			main.ship.reset_to(Transform3D(main.ship.global_basis * Basis(Vector3.BACK, deg_to_rad(rolls_deg[n])),
+					main.ship.global_position))
+			main.ship.linear_velocity = moving
+			await _ticks(2)
+			label += " rolled %.0f degrees" % rolls_deg[n]
 		var openings_before: int = gate.vortex.openings
 		main.camera_rig.cuts.clear()
 		assert_eq(main.gates.start_jump(gate), "", label)
@@ -158,8 +170,14 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 		var first_nose_deg: float = -1.0
 		var cuts_seen: int = 0
 		var seen_pilot_cuts := PackedStringArray()  # cuts back to the pilot's camera on a same angle, in sight
+		var rolled_rad: float = 0.0  # the roll about the nose while it lines up and runs in, summed
+		var fastest_rad: float = 0.0
 		for i: int in 90 * 60:
 			await _ticks(1)
+			if main.gates.jump.state == GateJump.State.LINE_UP or main.gates.jump.state == GateJump.State.RUN_IN:
+				var about_nose: float = absf(main.ship.angular_velocity.dot(main.ship.global_basis.z))
+				rolled_rad += about_nose * DT
+				fastest_rad = maxf(fastest_rad, about_nose)
 			# A cut back to the pilot's camera on nearly the same angle is allowed only under the black or the flash, unseen (the
 			# mouth's last take into the hard cut to black, Q137).
 			var entries: Array[Dictionary] = main.camera_rig.cuts.entries
@@ -203,6 +221,8 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 			if not main.gates.jump.is_active():
 				break
 		assert_eq(main.gates.jump.completed, n + 1, "%s finished (%s)" % [label, main.gates.jump.ended_why])
+		assert_lt(rad_to_deg(rolled_rad), 10.0, "%s: no roll on the way in (all of it summed)" % label)
+		assert_lt(rad_to_deg(fastest_rad), 5.0, "%s: never rolling faster than 5 degrees a second" % label)
 		assert_eq(departures, 1, "%s: the orange vortex opened once" % label)
 		assert_eq(arrivals, 1, "%s: the blue vortex opened once" % label)
 		assert_eq(gate.vortex.openings - openings_before, 2, "%s: two openings in all" % label)
@@ -258,39 +278,6 @@ func test_a_jump_is_refused_beyond_two_km() -> void:
 	assert_true(main.gates._cmd_gate({&"action": &"jump"}).ok)
 	assert_true(main.gates.jump.is_active())
 	main.gates.cancel_jump()
-
-
-# M7-T28: a ship just out of the gate, at any roll, asked to jump again turns round and flies in without rolling: the run-in
-# used to roll it level with the gate (up to half a turn at 90 degrees a second).
-func test_jumping_again_at_once_does_not_roll_the_ship() -> void:
-	await _start()
-	for roll_deg: float in [0.0, 60.0, 180.0]:
-		# As it comes out: 520 m in front of the mouth, nose away, 200 m/s, rolled about its nose.
-		var out: Vector3 = gate.global_basis * Vector3.FORWARD
-		var basis: Basis = Basis.looking_at(out, gate.global_basis.y) * Basis(Vector3.BACK, deg_to_rad(roll_deg))
-		main.ship.reset_to(Transform3D(basis, gate.global_transform * Vector3(0.0, 0.0, -520.0)))
-		main.ship.linear_velocity = out * Jumpgate.ARRIVAL_SPEED_MPS + main.world.rest_velocity()
-		await _ticks(2)
-		var label: String = "out of the gate rolled %.0f degrees" % roll_deg
-		assert_eq(main.gates.start_jump(gate), "", label)
-		var rolled_rad: float = 0.0
-		var fastest_rad: float = 0.0
-		var reached_run_in: bool = false
-		for i: int in 60 * 60:
-			await _ticks(1)
-			var state: GateJump.State = main.gates.jump.state
-			if state != GateJump.State.LINE_UP and state != GateJump.State.RUN_IN:
-				break
-			reached_run_in = reached_run_in or state == GateJump.State.RUN_IN
-			var about_nose: float = absf(main.ship.angular_velocity.dot(main.ship.global_basis.z))
-			rolled_rad += about_nose * DT
-			fastest_rad = maxf(fastest_rad, about_nose)
-		assert_true(reached_run_in, "%s: it lined up" % label)
-		assert_eq(main.gates.jump.state, GateJump.State.FLASH, "%s: and went through the ring" % label)
-		assert_lt(rad_to_deg(rolled_rad), 10.0, "%s: no roll on the way in (all of it summed)" % label)
-		assert_lt(rad_to_deg(fastest_rad), 5.0, "%s: never rolling faster than 5 degrees a second" % label)
-		main.gates.cancel_jump()
-		await _ticks(5)
 
 
 func test_an_ai_ship_arrives_through_the_gate_and_leaves_through_it() -> void:

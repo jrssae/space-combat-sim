@@ -1,6 +1,7 @@
 extends GutTest
 ## The maintainer's play-test (M8-T17, 2026-11-20): free flight, Alpha wing launched, FORM ON ME, then gate jumps back to back.
-## Every jump carries the wingmen in range through and out with the player; no ship dies, to a vortex or a ram.
+## Every jump carries the wingmen in range through and out with the player, back in sight, in their slots and beside it; no
+## ship dies, to a vortex or a ram.
 
 var main: Main
 var deaths: Array[String] = []
@@ -58,13 +59,22 @@ func test_alpha_wing_follows_three_jumps_in_a_row_and_nobody_dies() -> void:
 		assert_eq(why, "", "jump %d asked" % (jump + 1))
 		var carried_before: int = main.gates.wing_jump.carried
 		var sent: int = 0
+		var went: Dictionary = {}  # every wingman sent into the funnel this jump
 		while main.gates.jump.is_active():
 			await _ticks(1)
 			sent = maxi(sent, main.gates.wing_jump.sent.size())
+			for c: Combatant in main.gates.wing_jump.sent:
+				went[c] = true
 		assert_eq(main.gates.jump.completed, jump + 1, "jump %d out and back (%s)" % [jump + 1, main.gates.jump.ended_why])
 		assert_gt(sent, 0, "jump %d: wingmen followed" % (jump + 1))
 		assert_eq(main.gates.wing_jump.carried - carried_before, sent, "jump %d: every one that followed came back out" % (jump + 1))
 		assert_eq(main.gates.wing_jump.called_off, 0, "jump %d: the hold was never called off" % (jump + 1))
+		for c: Combatant in went:
+			assert_false(c.damageable.hull.destroyed, "jump %d: %s lived" % [jump + 1, c.display_name])
+			assert_true(c.ship.visible, "jump %d: %s is back in sight" % [jump + 1, c.display_name])
+			assert_false(wing.is_away(c), "jump %d: %s flies its slot again" % [jump + 1, c.display_name])
+			assert_lt(c.ship.global_position.distance_to(main.ship.global_position), 2500.0,
+					"jump %d: %s came out beside the player" % [jump + 1, c.display_name])
 	var crossings: Array = meter.get("crossings")
 	gut.p("the player and the wing at the plane: %s" % [crossings])
 	assert_gt(crossings.size(), 3, "the player and the wing crossed into the mouth")

@@ -1,8 +1,8 @@
 extends GutTest
 ## AI ships keep clear of jump vortices, and the player's wingmen at a jump (M8-T17; maintainer, 2026-11-20), on the real main
-## scene: an AI ship whose way lies through the gate's funnel flies round it while a vortex is announced or open; under FORM ON
-## ME the wingmen follow the player through the gate and come back out with it, alive; under a fighting order they break off,
-## keep clear of the vortex and rejoin once the player is back.
+## scene: an AI ship whose way lies through the gate's funnel flies round it while a vortex is announced or open; under a
+## fighting order the wingmen break off, keep clear of the vortex and rejoin once the player is back. Under FORM ON ME they follow
+## the player through and come back out with it, alive and in their slots: `test_gate_jumps_back_to_back`.
 
 const STARFURY_SPEC: String = "res://assets/ships/starfury_aurora.tres"
 
@@ -120,21 +120,6 @@ func test_an_ai_ship_flies_round_a_vortex_announced_across_its_way() -> void:
 	assert_true(await _until(func() -> bool: return not gate.vortex.is_active(), 60 * 30), "the vortex folded")
 	await _ticks(3)
 	assert_eq(NativeBrains.host(get_tree()).keep_out_count(), 0, "folded: no volume left")
-
-
-func test_wingmen_under_form_on_me_jump_with_the_player_and_come_back_out_alive() -> void:
-	await _start()
-	var wingmen: Array[Combatant] = await _wing_at_the_gate("form")
-	assert_eq(main.gates.start_jump(gate), "")
-	assert_true(await _until(func() -> bool: return not main.gates.jump.is_active(), 60 * 60), "the round trip ended")
-	assert_eq(main.gates.jump.completed, 1, "out and back (%s)" % main.gates.jump.ended_why)
-	assert_eq(main.gates.wing_jump.carried, 2, "both wingmen went through and came back out with the player")
-	for c: Combatant in wingmen:
-		assert_false(c.damageable.hull.destroyed, "%s lived" % c.display_name)
-		assert_true(c.ship.visible, "%s is back in sight" % c.display_name)
-		assert_false(wing.is_away(c), "%s flies its slot again" % c.display_name)
-		assert_lt(c.ship.global_position.distance_to(main.ship.global_position), 2500.0, "%s came out beside the player" % c.display_name)
-	assert_eq(gate.vortex.form_kills + gate.vortex.close_kills, 0)
 
 
 func test_wingmen_under_a_fighting_order_keep_clear_of_the_vortex_and_rejoin() -> void:
