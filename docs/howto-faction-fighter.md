@@ -83,7 +83,7 @@ reversed Sky Serpent (Q112).
    with the change): the page lists each hull's size, mass and guns from the built assets, and
    `test_ship_catalog_doc.gd` fails in CI while it is stale (the Flyer's rebuild left it 0.1 m wide of the build and turned three
    runs red, T97).
-   **After every commit, refresh the play copy** (as the capital recipe, `docs/howto-capital-ship.md` section 12, "Refresh the
+   **After every commit, refresh the play copy** (as the capital recipe, `docs/howto-capital-ship.md` section 13, "Refresh the
    play copy"): a scratch copy builds the hull for its review and tests only, and the maintainer plays the main checkout.
    **Keep the approved scratch copy until after the commit.** Then, under the write lock, **copy its built models** into the
    main checkout's `assets/generated/`: the hull, plus any other hull whose output the commit's shared-code changes altered;
@@ -120,8 +120,25 @@ reversed Sky Serpent (Q112).
     `changeship <type>` and `state ship_choice` do the same from the console, and `throttle`, `stick` and `fire` fly and fire it
     for a capture. Add the type to `test_free_flight_ships.gd`'s `FIGHTERS`; `test_free_flight_all_ships.gd` then checks its
     thrust on every axis, the chase camera clear of the hull, its guns and its respawn.
-12. **The maintainer's final confirmation.** Show the maintainer the comparison sheet, the balance numbers and where to see the
-    fighter in game (`play ship_showcase`, in its faction's row, and the Free flight page). **The fighter is complete, and its row `done`, only when the maintainer has
+12. **Sound selection** (M10-T123). List every sound the hull makes: its engine (`main` for the pods, `rcs` for the jets), each
+    gun by weapon id (the loadout's weapons and the `ShipSpec`'s fixed gun), its turrets if its hardpoints list any, and its
+    death. Choose each in this order: **first ask the maintainer for sound files for this ship** (kept in
+    `tools/procgen/sources/`, their origin in `docs/third-party.md`; never ripped franchise audio); else pick one from the
+    library (`sfx_combat`, `sfx_ui`, or a pitched or lengthened variant as `WEAPONS` in `tools/procgen/assets/sfx_gun.py` makes
+    the gun family, M10-T87); else generate a new one in `tools/procgen`. No new ElevenLabs sounds from the recipe. Record the
+    choice as the hull's `sounds` block in `data/ships/catalogue.json` (the slots are in `src/audio/hull_sounds.gd`; the Frazi's
+    entry is an example). `none` takes the maintainer's OK. There is no jump slot: the vortex plays one `jump_in` for every
+    hull. A new sound goes into `sfx_combat` with its level in `SoundMix` (`AudioDirector` loads every name a block gives);
+    `tests/unit/test_hull_sounds.gd` fails on a missing sound or a part without one. Then send the maintainer the hull's sounds
+    as files for **A/B listening** against the sounds they replace or sit beside, and record the OK with its date in the Done
+    notes. The fighter is not complete without it.
+    **A capital** (the capital recipe's section 12) fills `guns` with every loadout weapon and `interceptors` with every battery,
+    by weapon id, plus `launch`, `bay_doors`, `death` and `breakup`. Some of its parts have no event that plays them yet: its
+    engines, launches, bay doors and break-up (`CAPITAL_UNWIRED`) and its beams, missiles and torpedoes (`WIRED_GUN_KINDS`).
+    They stay `none`; to give one a sound, write its hook in `src/audio/audio_director.gd` and take it off those lists first,
+    or the test refuses it (a sound on a part nothing plays is never heard). Skip what the hull lacks and say so in one line.
+13. **The maintainer's final confirmation.** Show the maintainer the comparison sheet, the balance numbers, the sounds' A/B OK
+    and where to see the fighter in game (`play ship_showcase`, in its faction's row, and the Free flight page). **The fighter is complete, and its row `done`, only when the maintainer has
     confirmed it**; until then the Done notes say "awaiting the maintainer's confirmation". Record the confirmation, with its
     date, in the Done notes.
 

@@ -36,10 +36,11 @@ paths, tables and exemptions in a thin script (the Omega's `tools/refview/omega_
 9. Builder stops before committing; independent review; one sheet to the maintainer (section 9).
 10. Final flicker pass on every LOD, fixed to 0 (section 10).
 11. Add the ship to free flight and fly it there (section 11).
-12. Commit from a `--staged` copy, catalogue page regenerated, CI green; then refresh the play copy: copy the reviewed build
+12. Every part's sound chosen, recorded and approved by A/B listening (section 12).
+13. Commit from a `--staged` copy, catalogue page regenerated, CI green; then refresh the play copy: copy the reviewed build
     into the main checkout, import, native library if stale, the showcase checked in the real renderer, and only then clean
-    the scratch copy (section 12).
-13. Complete only with the maintainer's OK (section 13).
+    the scratch copy (section 13).
+14. Complete only with the maintainer's OK (section 14).
 
 ## 1. Setup interview
 
@@ -244,7 +245,7 @@ models get sliced.
 - **Account for every map's memory** against the class row. Why: v5.1 was 17 MB over with no explanation until the
   reviewer found an all-black emissive map still bound (10.7 MB); the manifest's `budget.texture_mb` also left out the band
   maps.
-- **The shared skin is shared.** An edit to `patch_skin.py` or another shared style runs every hull that uses it (section 12).
+- **The shared skin is shared.** An edit to `patch_skin.py` or another shared style runs every hull that uses it (section 13).
 
 ## 7. Fidelity harness with negative controls
 
@@ -372,7 +373,11 @@ allied capital the player has selected as a target (`src/capital/capital_orders.
 exists for a capital the player flies. Until that task lands, this step reports "blocked: player-flown capitals not built"
 and the ship waits for it, or the maintainer waives the step.
 
-## 12. Commit and CI
+## 12. Sound selection
+
+As the fighter recipe, section 2 step 12; it lists a capital's slots too.
+
+## 13. Commit and CI
 
 - **Test against HEAD plus your staged changes only:** `scripts/scratch_project.sh <name> --staged`, build the hull there,
   `--import`, run the touched Python and GUT files, `--clean` after (`docs/agent-workflow.md`, "Scratch copies").
@@ -412,14 +417,14 @@ and the ship waits for it, or the maintainer waives the step.
   Why: a copy is fast and byte for byte what was reviewed (the generators are deterministic). T68's skin rounds v4 to v5.3
   were all built in scratch copies, so the showcase still showed the Omega of 2026-11-24 after v5.3 was committed (2026-12-03).
 
-## 13. Completion only with the maintainer's OK
+## 14. Completion only with the maintainer's OK
 
 Show the maintainer the final sheet, the harness and gate numbers, the bench result, the balance fights and where to see
 the ship (`play ship_showcase`, the Free flight list). The task row stays `in progress` after the push and green CI; the
 Done notes say "awaiting the maintainer's confirmation". **The ship is complete, and its row `done`, only on the
 maintainer's explicit OK**, recorded with its date. Why: rows flipped to done on push needed further rounds (2026-11-24).
 
-## 14. Pitfalls, with the T68 evidence
+## 15. Pitfalls, with the T68 evidence
 
 - **Patching a hull after the reference changed.** 9 rounds; the stern's mismatch went from 0.83 to 0.80 in round 8.
 - **Whole-ship scores pass while detail is missing.** 4 rounds passed IoU >= 0.90 with the face, sides and rear details
