@@ -216,7 +216,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
 | [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | not started |
 | [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | not started |
-| [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | not started |
+| [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | in progress |
 | [T132](m10/T132.md) | - | Research: dynamic model detail reduction, Team Fortress 2 style | - | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
