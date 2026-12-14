@@ -559,6 +559,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T123 | G | Sound selection in the fighter and capital recipes (maintainer, 2026-12-14): every sound a hull makes picked from the library or made in `tools/procgen`, approved by the maintainer by A/B listening, recorded as data per hull | T91, T99 | Opus | not started |
 | T124 | E | One tick's sim time at any time scale (found in T121, 2026-12-14): every path that takes `1 / physics_ticks_per_second` as a tick or moves on the frame clock (wing fold, frame anchor, world frame boost, bot fleet, drum and rotor angle) fixed, with a guard test | T121 | Opus | in progress |
 | T125 | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (maintainer, 2026-12-13): T89's far mesh for both pieces of Babylon 5 and for the strike carrier, every capital rotor's far piece, and T78's HUD wireframe drawn from them, rotating sections included; tests | T89, T78 | Opus | in progress |
+| T126 | A | Babylon 5 from a Creative Commons reference model, an experiment on oscar (maintainer, 2026-12-14): the model cut into today's pieces, sections and far meshes, behind a setting, measured and shown against the procgen station | T125 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
@@ -890,6 +891,10 @@ Read the [task file](m10/T124.md).
 
 Read the [task file](m10/T125.md).
 
+### M10-T126 Babylon 5 from a Creative Commons reference model (experiment)
+
+Read the [task file](m10/T126.md).
+
 ## Task files
 
 - [M10-T01 References, identifications and lengths](m10/T01.md)
@@ -978,3 +983,4 @@ Read the [task file](m10/T125.md).
 - [M10-T123 Sound selection in the fighter and capital recipes](m10/T123.md)
 - [M10-T124 One tick's sim time at any time scale](m10/T124.md)
 - [M10-T125 Far meshes for Babylon 5, the raider strike carrier and every rotating section](m10/T125.md)
+- [M10-T126 Babylon 5 from a Creative Commons reference model (experiment)](m10/T126.md)
