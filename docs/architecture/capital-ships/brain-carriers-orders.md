@@ -282,7 +282,7 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
 - **Known gaps.** The Nova keeps its side outline at 0.949 even at twice the budget (6.2 k): the thinning eats its thin side struts
   first. The full hull's window lights show as sharp dots at range (tiny triangles caught at pixel centres); the far atlas spreads
   them into a faint glow of the same light. No intermediate level yet (the maintainer's call, after T68's Omega).
-- **Babylon 5 and the raider strike carrier (T120).** Both have far meshes for the HUD's wireframe (§18.20). The station's two
+- **Babylon 5 and the raider strike carrier (T125).** Both have far meshes for the HUD's wireframe (§18.20). The station's two
   pieces (`babylon5_station.add_far_meshes_of`) take 9 000 triangles on a grid of 768 cells: its frame's thin solar arrays, edge
   on in the front view, hold the 0.95 outline only there (frame 9.5 k, drum 4.4 k, against 31 k and 28 k). Their files end in
   `_distant`, since `far` names the station's own farthest section tier. `RenderPiece` swaps them in at 63 km, beyond the
