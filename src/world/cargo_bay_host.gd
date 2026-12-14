@@ -8,7 +8,7 @@ extends Node
 ## The same hold of X aborts it at any stage (`AutopilotAbort`): the controls come back at once, the blocks already moved stay and a
 ## block in a pod's grip goes back where it came from (Q131: the cargo state flips only once every block is moved, and the next
 ## visit moves the rest).
-## One ship on the cargo lane at a time (Q138, `CargoQueue`): while a traffic freighter is worked at the bay (or pulls out) the
+## One ship on the cargo lane at a time (Q138, the cargo bay's traffic control, `CargoTraffic`): while a traffic freighter is worked at the bay (or pulls out) the
 ## visit starts next in line, the autopilot holding the ship at the waiting spot beside the lane until the bay is free; a freighter
 ## still positioning gives way and comes in after the player. A ship lying on the cargo lane keeps the traffic's freighters off it.
 ## Other hulls get no prompt. Main's child, a thin adapter: it fills in the bay's `cargo` interaction and flies the visit.
@@ -45,7 +45,7 @@ var _select_left_s: float = 0.0
 var _ship: Ship = null
 var _capability: ShipCapability = null
 var _keep_out: DockKeepOut = null
-var _queue_keep_out: DockKeepOut = null
+var _wait_keep_out: DockKeepOut = null
 var _assist_was: bool = true
 var _cargo: FreighterCargo = null
 var _pods_done: bool = false
@@ -169,8 +169,8 @@ func on_cargo_lane() -> bool:
 
 
 ## How the cargo bay stands for the player's visit (Q138): its traffic freighter's phase, free without traffic.
-func bay_phase() -> CargoQueue.Phase:
-	return services.traffic.cargo_bay_phase() if services != null and services.traffic != null else CargoQueue.Phase.FREE
+func bay_phase() -> CargoTraffic.Phase:
+	return services.traffic.cargo_bay_phase() if services != null and services.traffic != null else CargoTraffic.Phase.FREE
 
 
 ## Why the player cannot start a visit now, or "".
@@ -211,19 +211,18 @@ func start_player() -> String:
 func wait_spot(s: Station) -> Vector3:
 	if services != null and services.traffic != null:
 		return services.traffic.cargo_wait_spot()
-	return CargoQueue.spot(_hold(s), _toward(s))
+	return CargoTraffic.spot(_hold(s), _toward(s))
 
 
-# Q138: in at once while the bay is free or its freighter is still positioning (it gives way); next in line at the waiting spot
-# while one is worked or pulling out.
+# Q138, asked of the cargo bay's traffic control: in at once while the bay is free or its freighter is still positioning (it
+# gives way); next in line at the waiting spot while one is worked or pulling out.
 func _go_in_or_wait(s: Station) -> void:
-	if CargoQueue.player_waits(bay_phase()):
+	var rules: CargoTraffic = services.traffic.cargo_rules if services.traffic != null else null
+	if rules != null and rules.player_asks():
 		if visit.state != CargoVisit.State.QUEUE:
 			visit.enter(CargoVisit.State.QUEUE)
-			_queue_keep_out = DockKeepOut.build(_keep_out_boxes(), wait_spot(s), services.docking.clear_m, services.docking.via_m)
+			_wait_keep_out = DockKeepOut.build(_keep_out_boxes(), wait_spot(s), services.docking.clear_m, services.docking.via_m)
 		return
-	if services.traffic != null:
-		services.traffic.give_way_at_cargo_bay()
 	if CargoVisit.on_lane(_local(s, _ship.global_position), _hold(s), _toward(s), DockingPlan.TURN_SHORT_M):
 		visit.enter(CargoVisit.State.BACK_IN)  # already on the lane: straight in
 	else:
@@ -281,8 +280,8 @@ func step_player(_delta: float) -> FlightCommand:
 	var xform: Transform3D = s.global_transform
 	var velocity: Vector3 = _ship.linear_velocity - services.world.anchored_velocity()
 	if visit.state == CargoVisit.State.QUEUE:  # to the waiting spot, and held there
-		var spot: Vector3 = _queue_keep_out.next_target(_local(s, _ship.global_position))
-		var via: float = 0.0 if spot.is_equal_approx(_queue_keep_out.goal) else services.docking.via_mps
+		var spot: Vector3 = _wait_keep_out.next_target(_local(s, _ship.global_position))
+		var via: float = 0.0 if spot.is_equal_approx(_wait_keep_out.goal) else services.docking.via_mps
 		return DockAutopilot.approach(_ship.global_position, velocity, _ship.global_basis, xform * spot,
 				services.docking.approach_mps, via, _capability)
 	if visit.state == CargoVisit.State.APPROACH:
@@ -382,7 +381,7 @@ func _step_visit(s: Station, delta: float) -> void:
 	var local: Vector3 = _local(s, _ship.global_position)
 	var local_velocity: Vector3 = s.global_basis.inverse() * (_ship.linear_velocity - services.world.anchored_velocity())
 	if (visit.state == CargoVisit.State.APPROACH or visit.state == CargoVisit.State.BACK_IN) and services.traffic != null:
-		services.traffic.give_way_at_cargo_bay()  # one that came onto the lane meanwhile gives way too
+		services.traffic.cargo_rules.give_way_to_player()  # one that came onto the lane meanwhile gives way too
 	match visit.state:
 		CargoVisit.State.QUEUE:
 			_go_in_or_wait(s)
@@ -507,7 +506,7 @@ func _register_console() -> void:
 				"doc": "How long the pods' next load or unload takes (the traffic's own time for the hull)"},
 		&"state": {"get": func() -> String: return visit.state_name() if visit != null else "none",
 				"doc": "The visit's stage: queue (next in line at the waiting spot), approach, back_in, work, or none"},
-		&"bay": {"get": func() -> String: return CargoQueue.phase_name(bay_phase()),
+		&"bay": {"get": func() -> String: return CargoTraffic.phase_name(bay_phase()),
 				"doc": "The traffic's freighter on the cargo lane: free, positioning (gives way to the player), working or leaving (the player waits in line)"},
 		&"queue": {"get": queue_text, "doc": "The cargo bay's line: who is at the bay, who waits (the player next in line, a freighter giving way)"},
 		&"to_spot_m": {"get": _to_spot_m, "unit": "m", "doc": "From the player to the cargo bay's waiting spot beside the lane"},
@@ -537,7 +536,7 @@ func queue_text() -> String:
 	var player: String = "none"
 	if visit != null:
 		player = "next in line" if visit.state == CargoVisit.State.QUEUE else "at the bay (%s)" % visit.state_name()
-	return "bay %s; freighters: %s; player: %s" % [CargoQueue.phase_name(bay_phase()), ships, player]
+	return "bay %s; freighters: %s; player: %s" % [CargoTraffic.phase_name(bay_phase()), ships, player]
 
 
 func _to_spot_m() -> float:

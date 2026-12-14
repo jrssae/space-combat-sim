@@ -9,7 +9,7 @@ extends RefCounted
 ## hull or in the bay, and the visit ends then; a visit the pods never finish ends `LATE_S` past its time anyway. The HUD says
 ## when raiders hold the pods up, and for `ALL_CLEAR_S` once they resume (Q131, Q134: `CargoRaidWatch`).
 ##
-## While another freighter is worked at the bay the visit starts next in line (`QUEUE`, Q138: `CargoQueue`): the autopilot holds
+## While another freighter is worked at the bay the visit starts next in line (`QUEUE`, Q138: `CargoTraffic`): the autopilot holds
 ## the ship at the waiting spot beside the lane and goes on in once the bay is free.
 
 enum State { APPROACH, BACK_IN, WORK, DONE, ABORTED, QUEUE }

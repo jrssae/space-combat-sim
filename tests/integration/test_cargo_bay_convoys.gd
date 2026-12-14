@@ -194,7 +194,7 @@ func test_a_change_of_ship_and_a_respawn_leave_nothing_holding_the_bay() -> void
 	Settings.set_value(FreeFlightShips.SETTING, saved)
 	await _ticks(2)
 	assert_eq(main.cargo_bay.refusal(), "", "nothing of the old ship holds the bay")
-	assert_eq(main.cargo_bay.bay_phase(), CargoQueue.Phase.POSITIONING)
+	assert_eq(main.cargo_bay.bay_phase(), CargoTraffic.Phase.POSITIONING)
 	await _park()
 	assert_true(main.cargo_bay.offered())
 	await _start_hold()
@@ -218,7 +218,7 @@ func test_while_a_freighter_is_worked_the_player_waits_next_in_line_then_goes_in
 	if not await _start(&"saturn_4_transport"):
 		return
 	var c: Combatant = _freighter("saturn_4_tanker hold load")  # held at the bay, its tanks coming out to it: about 96 s
-	assert_true(await _until(func() -> bool: return main.cargo_bay.bay_phase() == CargoQueue.Phase.WORKING, 120), "pods at work")
+	assert_true(await _until(func() -> bool: return main.cargo_bay.bay_phase() == CargoTraffic.Phase.WORKING, 120), "pods at work")
 	var rams: Array[int] = [0]
 	_count_rams(main.combatant, rams)
 	_count_rams(c, rams)
@@ -231,6 +231,11 @@ func test_while_a_freighter_is_worked_the_player_waits_next_in_line_then_goes_in
 	assert_eq(String(main.autopilot_abort.offered()), "cargo", "and the abort's hold works in line too")
 	assert_string_contains(_run("cargo status").text(), "player: next in line", "cargo status shows the line")
 	await _ticks(2)
+	# Both ask the cargo bay's traffic control (M10-T117): the freighter is cleared, the player told to hold.
+	var control: TrafficControl = main.traffic.cargo_traffic
+	assert_eq(control.instruction_of(c.ship), TrafficControl.CLEARED, "the freighter at the bay is cleared")
+	assert_eq(control.instruction_of(main.ship), TrafficControl.HOLD, "the player holds next in line")
+	assert_string_contains(_run("atc queue").text(), "Babylon 5 cargo bay", "the console lists the cargo bay")
 	assert_gt(main.autopilot_abort.prompt_frame().ack_pos.y, HudLayout.compute(main._build_hud_input()).ack_pos.y,
 			"the abort prompt sits under the HUD's lines (M10-T100)")
 	_fast()
@@ -243,6 +248,8 @@ func test_while_a_freighter_is_worked_the_player_waits_next_in_line_then_goes_in
 	# The freighter is loaded and pulls out; the bay is free and the autopilot takes the player in.
 	assert_true(await _until(func() -> bool: return _state() != "queue", roundi(300.0 / DT)), "the bay came free")
 	assert_ne(main.traffic.state_of(c), &"lane", "only once the freighter was off the lane")
+	await _ticks(2)
+	assert_eq(control.instruction_of(main.ship), TrafficControl.CLEARED, "the control clears the player in")
 	assert_true(await _until(func() -> bool: return main.cargo_bay.visit == null, roundi(300.0 / DT)), "the visit completes")
 	assert_eq([main.cargo_bay.unloads, main.cargo_bay.aborts], [1, 0])
 	assert_lt(_at_hold(), CargoVisit.HOLD_AT_M + 1.0, "handed back at the hold point")
@@ -254,7 +261,7 @@ func test_a_freighter_still_positioning_gives_way_and_comes_in_after_the_player(
 		return
 	var c: Combatant = _freighter("saturn_3_freighter near")  # on the lane's first point, on its way in
 	await _ticks(2)
-	assert_eq(main.cargo_bay.bay_phase(), CargoQueue.Phase.POSITIONING)
+	assert_eq(main.cargo_bay.bay_phase(), CargoTraffic.Phase.POSITIONING)
 	var rams: Array[int] = [0]
 	_count_rams(main.combatant, rams)
 	_count_rams(c, rams)
@@ -264,7 +271,7 @@ func test_a_freighter_still_positioning_gives_way_and_comes_in_after_the_player(
 	assert_false(main._build_hud_input().status_line.contains("NEXT IN LINE"))
 	assert_eq(main.traffic.state_of(c), &"give_way", "the freighter gives way")
 	assert_eq(main.traffic.gave_way_count, 1)
-	assert_eq(main.cargo_bay.bay_phase(), CargoQueue.Phase.FREE, "and leaves the lane to the player")
+	assert_eq(main.cargo_bay.bay_phase(), CargoTraffic.Phase.FREE, "and leaves the lane to the player")
 	_fast()
 	assert_true(await _until(func() -> bool: return main.cargo_bay.visit == null, roundi(400.0 / DT)), "the player's visit completes")
 	assert_eq(main.cargo_bay.unloads, 1)
@@ -274,7 +281,7 @@ func test_a_freighter_still_positioning_gives_way_and_comes_in_after_the_player(
 	# The player pulls off the lane: the freighter comes in and the pods work it.
 	assert_true(_run("cargo park 400").ok)
 	assert_true(await _until(func() -> bool: return main.traffic.state_of(c) == &"lane", 30), "back on the lane")
-	assert_true(await _until(func() -> bool: return main.cargo_bay.bay_phase() == CargoQueue.Phase.WORKING, roundi(300.0 / DT)),
+	assert_true(await _until(func() -> bool: return main.cargo_bay.bay_phase() == CargoTraffic.Phase.WORKING, roundi(300.0 / DT)),
 			"backed in after the player and worked")
 	assert_eq(rams[0], 0, "nobody rammed anybody")
 
@@ -283,7 +290,7 @@ func test_an_abort_while_next_in_line_hands_back_the_controls_and_the_freighter_
 	if not await _start(&"saturn_4_transport"):
 		return
 	var c: Combatant = _freighter("saturn_4_transport hold")
-	assert_true(await _until(func() -> bool: return main.cargo_bay.bay_phase() == CargoQueue.Phase.WORKING, 120), "pods at work")
+	assert_true(await _until(func() -> bool: return main.cargo_bay.bay_phase() == CargoTraffic.Phase.WORKING, 120), "pods at work")
 	await _park(400.0)
 	await _start_hold()
 	assert_eq(_state(), "queue")
@@ -294,5 +301,5 @@ func test_an_abort_while_next_in_line_hands_back_the_controls_and_the_freighter_
 	assert_true(main.cargo_bay.is_loaded(), "nothing changed")
 	assert_eq([main.cargo_bay.unloads, main.cargo_bay.aborts], [0, 1])
 	assert_eq(main.traffic.state_of(c), &"lane", "the freighter is still worked")
-	assert_eq(main.cargo_bay.bay_phase(), CargoQueue.Phase.WORKING)
+	assert_eq(main.cargo_bay.bay_phase(), CargoTraffic.Phase.WORKING)
 	assert_string_contains(main._build_hud_input().ack_line, "CARGO VISIT ABORTED")
