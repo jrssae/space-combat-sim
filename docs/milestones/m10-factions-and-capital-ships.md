@@ -6,7 +6,7 @@
 Branch `m10`. Every task checks M7 and M8 as built before relying on them.
 
 Planned 2026-11-13 as M12, renumbered 2026-11-18 (older subjects say M12-Txx); re-scoped 2026-11-19 (Q32) and
-2026-11-20 (Q34 to Q47). Decisions labelled D12.x are renumbered into a new section of `docs/architecture.md`.
+2026-11-20 (Q34 to Q47). Its design decisions, D12.x, are in the architecture docs ("Design" below).
 
 Read first, by grep: `docs/architecture.md` §14.7, §14.8 (capital ships, the asset framework), §15.4, §15.7 (hull,
 destruction), §17.6, §17.11 (M4's stand-ins), §17.13, §17.14 (the native core, the tier and its hulks), §17.18 (textured
@@ -34,57 +34,7 @@ The references are the maintainer's STL files and images in `references/` (gitig
 or reused). Names follow the show (EA is Earth Alliance, ISA the Interstellar Alliance); T01 confirms each
 identification, its length (Q4) and the fighters it launches.
 
-### Capital ships
-
-| Task | Hull | Faction | Role | Reference | Launches |
-|---|---|---|---|---|---|
-| T19 | Raider strike carrier (done) | raiders | carrier | `Rader_strike_carrier.stl`, `radier strike carrier.jpg`, `raider ships docked to strike carrier.jpg` | Delta-V |
-| T21 | Omega-class destroyer | EA, renegades | destroyer and carrier, rotating section | the 4-part kit `EA Omega head_x1.stl`, `middle_x1`, `rear_x1`, `outerrotate_x2`, laid out by `EA Omega (lacking detail).stl` (Q63) | 32 Starfuries (Q53) |
-| T22 | Hyperion-class heavy cruiser | EA, renegades | heavy cruiser | `EA Hyperion Class Heavy Cruiser.stl` | 6 Starfuries, 2 shuttles (Q49) |
-| T23 | Nova-class dreadnought | EA, renegades | dreadnought | `EA Nova class destroyer.STL` | 24 Starfuries (Q53) |
-| T24 | Warlock-class destroyer | EA, renegades | advanced destroyer | `EA-Warlock_destroyer_1992m.stl` | 12 Starfuries (Thunderbolts after M11; Q53) |
-| T25 | G'Quan-class heavy cruiser | Narn | heavy cruiser and carrier | `Narn Gquon battlecruiser 1400m.stl` | 12 Frazi (Q53) |
-| T26 | Vorchan-class warship | Centauri | cruiser | `Centauri Vorchan Cruiser 360m.stl` | none |
-| T27 | Primus-class battlecruiser | Centauri | battlecruiser | `Centauri_Primus_1586m.stl`, `Centauri_Primus_w_mass_driver.stl` (Q41) | none: no fighter bays (Q49) |
-| T28 | Sharlin-class warcruiser | Minbari | warcruiser | `Minbari_Sharlin_cruiser_1600m.stl` | Nial |
-| T29 | Sunhawk | Drazi | cruiser | `Drazi_Sunhawk_crusier_350m.stl` (197 m, Q49) | none (one Sky Serpent may ride a dorsal cradle) |
-| T30 | Stormfalcon | Drazi | heavy cruiser and carrier | `Drazi_Stormfalcon_cruiser_820m.stl` | 13 Sky Serpents: 1, and 12 in place of the Star Snakes, which have no reference (Q53) |
-| T31 | Avioki cruiser | Brakiri | cruiser | `Brakiri_Avioki_cruiser_1000m.stl` | none: 2 assault shuttles (Q49) |
-| T32 | Xill | Vree | saucer warship | `Vree_Xill_cruiser_500m.stl` | none (no Vree fighter reference) |
-| T33 | White Star | ISA | light warship | `ISA Whitestar 266m.stl` | 4 Nial (Q50) |
-| T34 | Victory-class destroyer | ISA | destroyer | `ISA Destroyer  2990m.stl` | Starfury, Thunderbolt (after M11), Kestrel shuttle (Q50) |
-| T35 | Shadow battlecrab | Shadows | warship, organic | `Shadow_Battlecrab_3_sizes.stl` | 6 Shadow fighters (Q53) |
-| T36 | Vorlon destroyer (131 m, Q49) | Vorlons | destroyer, organic | `Vorlon_Destroyer (missing pedals) - 131m.stl` (the body), with the petals from `Vorlon_Destroyer-Open_petal_position.stl` and `Vorlon_Destroyer-Closed_petal_position.stl` | none (no source lists any) |
-| T37 | Drakh carrier | Drakh | carrier | `Drakh carrier 7km.STL` | 24 Drakh fighters (Q53) |
-| T59 | Drazi Firehawk | Drazi | advanced cruiser (Mongoose's Ships of the Galaxy; the Sunhawk's hull with a solar cannon), 197 m (Q49) | `Drazi_Firehawk_350m.stl` | none (Q49) |
-| T60 | Vorlon heavy cruiser (1 528 m, Q49) | Vorlons | heavy cruiser, organic | `Vorlon Dreadnought - 1528m.stl` (the file name is wrong: it is the heavy cruiser; it fits the gate's mouth) | Vorlon fighters (Babylon 5 Wars: 6, and 2 shuttles) |
-
-### Fighters
-
-| Task | Fighter | Faction | Reference |
-|---|---|---|---|
-| T38 | Frazi; Sentri | Narn; Centauri | `Narn_Fighter 16.8m.stl`; `Centari_Sentri_Fighter.stl` |
-| T39 | Nial; Sky Serpent | Minbari; Drazi | `Minbari_Nial_22m.stl` (Q49); `Drazi_Sky_serpant_fighter_19m.stl` (19.12 m, Q106) |
-| T40 | Falkosi; Drakh fighter | Brakiri; Drakh | `Brakiri_Falkosi_fighter.STL`; `Drakh_Fighter_215m.stl` |
-| T41 | Shadow fighter; Shadow scout | Shadows | `Shadow_advanced_fighter_15.3m.stl`; `Shadow_Scout_fighter_356m.stl` (201 m: a small capital ship, built on the capital framework with the battlecrab's organic parts, Q49) |
-| T42 | Vorlon light fighter | Vorlons | `Vorlon_Light_Fighter (pedals open).stl` |
-| T50 | Thunderbolt (model only; M11 makes it flyable) | EA, renegades | `EA_Thunderbolt_fighter.stl` |
-
-The Falkosi and the Sentri have no carrier in M10 (Q49): they fly from scenario placement, not from bays.
-
-### Big civilians and small craft (Q32)
-
-T01 gives each its length and confirms its pipeline (the table's choice holds unless the length says otherwise).
-
-| Task | Hull | Faction | Role | Reference | Pipeline |
-|---|---|---|---|---|---|
-| T51 | Panama class | EA | civilian cargo vessel (Q5) | `EA Panama class.STL` | civilian pipeline (Q49) |
-| T52 | Explorer class | EA | exploration vessel | `EA Explorer class 6103m.stl` | capital framework |
-| T53 | Asimov liner | EA | passenger liner (M24's evacuation liner) | `EA Asimov liner 600m.stl` | capital framework; one generator with T56 (the liner variant, Q49) |
-| T55 | Construction tender | EA | construction ship | `EA_construction_tender.stl` | civilian pipeline (Q49) |
-| T56 | Mining transport (M18's mining colony ship) | EA | mining transport | `EA_Mining_Transport_600m.stl`, `EA_Mining_Transport_doors_open.stl` (Q43) | capital framework; T53's generator, the mining variant (Q49) |
-| T57 | EA shuttle; EA atmospheric shuttle | EA | shuttles (M24 makes the first a player ship) | `EA Shuttle.stl`; `EA_Atmospheric_Shuttle.stl` | civilian pipeline |
-| T58 | Centauri shuttle; Minbari Flyer | Centauri; Minbari | shuttle; diplomat transport | `Centauri_Shuttle.stl`; `Minbari_Flyer_diplomat_transport_40m.stl` | civilian pipeline |
+Each hull's faction, role, reference files and launches or pipeline are on its task's page, under "Hull".
 
 ### Not in M10
 
@@ -94,17 +44,9 @@ T01 gives each its length and confirms its pipeline (the table's choice holds un
   station (M22), the Narn Jadul and Jastat stations (M24, M25) and the mining colony (M18).
 - Dropped: the raider control ship (Q7) and a second raider carrier (T20, dropped by M8-T27: not from the show).
 
-## Done early: the raider strike carrier (T19; Q25 to Q30)
-
-Built ahead of the framework, merged into `m8` by M8-T07 and approved by the maintainer on 2026-11-19:
-`raider_strike_carrier` at 112 m, surface option A, 18 docking cradles, no weapons. Its compound collision builder was
-reconciled into M7's (D73) by M8-T07, so the station and the carrier are built from one. The game side is
-`docs/architecture.md` §19.18; the scores and sheets are in `docs/assets-capital.md`. It moves onto T05 (the capital
-framework), T07 (capitals in the game) and T08 to T11 (damage) when they land, like every other hull.
-
 ## Scope
 
-In: the Goal, built as the D12 design says, for every hull in the tables above, through the tasks in the task table;
+In: the Goal, built as the D12 design says, for every hull task in the task table, through the tasks in the task table;
 console commands and providers (§6.4), `SettingsSchema` entries and `info.md` kept current.
 
 Out:
@@ -153,11 +95,13 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
   the maintainer's final confirmation of the finished fighter.
 - **Design calls are the maintainer's.** The controller holds T03 and T04 with the maintainer; a later question about
   weapons, balance or the ancients goes back to the maintainer.
-- **One working copy** on branch `m10` (a worktree beside the main checkout until M8 is accepted, Q48), no task branches.
+- **One working copy:** the main checkout on branch `m10`, no task branches (`CLAUDE.md`, "Rules of the road").
 - **Locks, hunk-only commits, native parity and no GDScript fallback:** as `CLAUDE.md` says.
-- **Tests.** Each task runs the Python and GUT files it touched and its new tests; the full suite runs once, in T48. Test
-  first for the pure classes.
-- After each task: its row says `done` with its Done notes, in the same commit; push `m10` and check that CI is green.
+- **Tests.** Each task runs the Python and GUT files it touched and its new tests; every push passes the local gate
+  first (`docs/agent-workflow.md`, "Before a push (local CI)"), and the full suite runs again in T48. Test first for the
+  pure classes.
+- **Done:** a row turns `done` only as `CLAUDE.md`'s "Milestone documents" says (merged, pushed, Done notes, the
+  maintainer's OK), never in the implementation commit.
 
 ## Task breakdown (ordered)
 
@@ -211,7 +155,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T17](m10/T17.md) | E | Carriers launch and recover | T07, T16 | Opus | in progress |
 | [T18](m10/T18.md) | E | HUD and targeting: subsystems in the target menu's second level and on the target box | T08 | Sonnet | done |
 | [T49](m10/T49.md) | E | The player at a capital's helm (Q15) | T16, T18, T19 | Opus | not needed (moved to M11) |
-| T19 | F | Raider strike carrier: hull, flight, collision, cradle launch and retrieval, its own jump points, no weapons (Q25 to Q30; approved 2026-11-19) | - (early start) | Fable | done |
+| [T19](m10/T19.md) | F | Raider strike carrier: hull, flight, collision, cradle launch and retrieval, its own jump points, no weapons (Q25 to Q30; approved 2026-11-19) | - (early start) | Fable | done |
 | T20 | F | not needed: dropped (M8-T27, not from the show) | - | - | not needed |
 | [T21](m10/T21.md) | F | EA Omega-class destroyer | T19, T62 | Fable | done |
 | [T22](m10/T22.md) | F | EA Hyperion-class heavy cruiser | T19, T62 | Fable | in progress |
