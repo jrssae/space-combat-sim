@@ -208,7 +208,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T120](m10/T120.md) | G | The first launch's shader build: a screen with its progress, and several times faster on a Mac (maintainer, 2026-12-14) | T119 | Opus | done |
 | [T121](m10/T121.md) | E | Bay doors on the sim clock | - | Opus | in progress |
 | [T122](m10/T122.md) | F | Raider strike carrier rebuilt to the capital-ship recipe | T99, T125 | Fable | in progress |
-| [T123](m10/T123.md) | G | Sound selection in the fighter and capital recipes | T91, T99 | Opus | not started |
+| [T123](m10/T123.md) | G | Sound selection in the fighter and capital recipes | T91, T99 | Opus | in progress |
 | [T124](m10/T124.md) | E | One tick's sim time at any time scale | T121 | Opus | in progress |
 | [T125](m10/T125.md) | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section | T89, T78 | Opus | in progress |
 | [T126](m10/T126.md) | A | Babylon 5 from a Creative Commons reference model (experiment) | T125 | Opus | not started |
