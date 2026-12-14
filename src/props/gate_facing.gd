@@ -54,37 +54,19 @@ static func aligned(body: Node3D, axis: Vector3, limit_deg: float = JUMP_FACING_
 ## Seconds a ship of `capability` takes to turn `angle_rad` and settle within `ALIGNED_DEG`: the rate-limited part at its
 ## slower pitch or yaw rate, then the face loop's settling, with a margin for the assist.
 static func turn_s(angle_rad: float, capability: ShipCapability) -> float:
-	var rate: float = maxf(minf(capability.rate_max_rad.x, capability.rate_max_rad.y), 0.005)
-	var settle_from: float = rate / PilotSteering.K_FACE
-	var target: float = deg_to_rad(ALIGNED_DEG)
-	if angle_rad <= target:
-		return 0.0
-	var t: float = maxf(angle_rad - settle_from, 0.0) / rate
-	t += log(maxf(minf(angle_rad, settle_from), target) / target) / PilotSteering.K_FACE
-	return t * TURN_MARGIN + TURN_SETTLE_S
-
+	return ScsLaneRun.turn_s(angle_rad, LaneRun.cap(capability))
 
 ## The fastest a ship of `capability`, its jump axis `angle_rad` off the gate's, runs in from `to_plane_m` before the plane:
 ## slow enough to finish its turn on the way, and while it is not yet aligned, slow enough to stop `HOLD_SHORT_M` short of the
 ## plane (it holds there and finishes the turn rather than cross off the axis). INF once aligned.
 static func run_in_cap_mps(to_plane_m: float, angle_rad: float, capability: ShipCapability) -> float:
-	if angle_rad <= deg_to_rad(ALIGNED_DEG):
-		return INF
-	var room: float = maxf(to_plane_m - HOLD_SHORT_M, 0.0)
-	var stop: float = GateLineUp.stop_speed_mps(room, capability) * StoppingDistance.PLAN_MARGIN
-	return minf(stop, room / turn_s(angle_rad, capability))
-
+	return ScsLaneRun.run_in_cap_mps(to_plane_m, angle_rad, LaneRun.cap(capability))
 
 ## The fastest a ship of `capability`, `lateral_m` off its lane, runs in from `to_plane_m` before the plane: slow enough that
 ## its RCS, pulling it over no faster than it can brake (`lateral_pull`), brings it within `ON_LANE_M` of the lane first. A
 ## light transport latched far out off its lane otherwise sped up along the axis and crossed 250 m off it. INF on the lane.
 static func onto_lane_cap_mps(to_plane_m: float, lateral_m: float, capability: ShipCapability) -> float:
-	var off: float = lateral_m - ON_LANE_M
-	if off <= 0.0:
-		return INF
-	var a_side: float = maxf(minf(capability.a_rcs.x, capability.a_rcs.y), 0.01)
-	return maxf(to_plane_m, 0.0) * StoppingDistance.PLAN_MARGIN / sqrt(2.0 * off / a_side)
-
+	return ScsLaneRun.onto_lane_cap_mps(to_plane_m, lateral_m, LaneRun.cap(capability))
 
 ## Whether `gate` opens its vortex now for the departing `ship` at `local` (gate-local), already lined up
 ## (`lined_up_to_open`) (Q14): once it would reach the plane (`eta_s`: on its mains up to the run-in's speed, or at a paced
@@ -105,7 +87,7 @@ static func due_to_open(gate: Jumpgate, entry: Dictionary, ship: Node3D, local: 
 	var capability: ShipCapability = entry["stop_capability"]
 	var top: float = Jumpgate.AI_RUN_IN_MPS
 	var at_mouth: float = float(entry.get("at_mouth_s", -1.0))
-	if at_mouth >= 0.0:  # paced: at its paced speed, as `Jumpgate._fly_in` flies it
+	if at_mouth >= 0.0:  # paced: at its paced speed, as `GateTraffic` flies it
 		top = clampf(-local.z / maxf(at_mouth - SimClock.now(), 0.25), Jumpgate.PACED_MIN_MPS, Jumpgate.PACED_MAX_MPS)
 	elif capability != null and entry.has("driver"):
 		var lane: Vector2 = entry.get("lane", Vector2.ZERO)
@@ -156,8 +138,4 @@ static func helm_course(body: Node3D, centre: Vector3, axis: Vector3, speed: flo
 ## RCS alone can brake before it reaches the axis (the jump axis stays on the gate's, so the mains never turn onto the drift).
 ## A heavy hull with weak RCS otherwise overshoots the axis and drifts out of the mouth.
 static func lateral_pull(lateral: Vector3, capability: ShipCapability) -> Vector3:
-	var limit: float = GateAutopilot.MAX_LATERAL_MPS
-	if capability != null:
-		var a_side: float = maxf(minf(capability.a_rcs.x, capability.a_rcs.y), 0.01)
-		limit = minf(limit, sqrt(2.0 * a_side * lateral.length()) * StoppingDistance.PLAN_MARGIN)
-	return (-lateral * GateAutopilot.K_LATERAL).limit_length(limit)
+	return ScsLaneRun.lateral_pull(lateral, LaneRun.cap(capability))

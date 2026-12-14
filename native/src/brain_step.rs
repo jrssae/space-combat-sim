@@ -12,6 +12,7 @@ use godot::builtin::Vector3;
 use crate::brain_behaviours::{self, Brain, Field, Inputs, Scratch};
 use crate::capital_brain::{self, CapitalJob};
 use crate::keep_out::KeepOut;
+use crate::lane_run;
 use crate::kernels::contact::{self, Grid, Query, Work as QueryWork};
 use crate::row_commands::{CMD_LEN, EVENT_ENTER, EVENT_FIRE, EVENT_SELECT, EVENT_SETTLE};
 use crate::row_commands::{CommandMap, IdMap, IdSet, RowCommand};
@@ -131,6 +132,7 @@ struct Shared<'a> {
     static_k: i64,
     fault: i64,
     keep_outs: &'a [KeepOut],
+    lanes: &'a [lane_run::Order],
 }
 
 /// The brains' state and the batch's scratch: everything a job needs, moved to the step's thread with the job and back
@@ -204,6 +206,8 @@ pub struct Params {
     pub from_rows: bool,
     /// The jump vortices' no-go volumes as the launch found them (M8-T17).
     pub keep_outs: Vec<KeepOut>,
+    /// The traffic control's orders as the launch found them (M10-T115).
+    pub lanes: Vec<lane_run::Order>,
 }
 
 /// One tick's job: the brains' state, the rows it thinks over, the batch and the pool it may use.
@@ -288,7 +292,7 @@ fn run_body(
     rel.clear();
     rel.extend_from_slice(&params.rel);
     let total = if params.from_rows {
-        let total = queue_hosted(work, snapshot, params.n, params.rel.len());
+        let total = queue_hosted(work, snapshot, params.n, params.rel.len(), &params.lanes);
         rel.extend_from_slice(&work.matrix);
         total
     } else {
@@ -419,6 +423,7 @@ fn run_batch(work: &mut Work, snap: &Snapshot, runner: &Runner, n: usize, rel: &
         static_k: work.static_k,
         fault: work.fault,
         keep_outs: &p.keep_outs,
+        lanes: &p.lanes,
     };
     // The rows moved between the drivers' scan and the launch (a resync or a rebase): every think is declined and each
     // ship holds its last command, as T17's per-ship check did.
@@ -490,19 +495,36 @@ fn think_item(shared: &Shared, item: &mut Item, worker: &mut Worker) {
         keep,
         carry,
     } = worker;
-    let mut result = brain.think(
-        shared.rows,
-        shared.bolts,
-        &mut QueryWork {
-            grid: shared.grid,
-            query,
-        },
-        shared.field,
-        own_row,
-        scratch,
-        keep,
-        &inputs,
-    );
+    // The traffic control's order flies the ship (M10-T115): its pilot holds or runs its lane as told and holds its fire;
+    // its brain does not think meanwhile (as in a vortex's funnel), so it decides afresh once it is let go.
+    let order = shared.lanes.iter().find(|o| o.body_id == brain.ship.own_body_id);
+    let mut result = if let Some(order) = order {
+        brain_behaviours::Output {
+            flight: lane_run::order_command(
+                order,
+                shared.origin,
+                shared.rows.positions[own_row],
+                shared.rows.velocities[own_row],
+                &shared.rows.bases[own_row],
+                &brain.ship.capability,
+            ),
+            fire: false,
+        }
+    } else {
+        brain.think(
+            shared.rows,
+            shared.bolts,
+            &mut QueryWork {
+                grid: shared.grid,
+                query,
+            },
+            shared.field,
+            own_row,
+            scratch,
+            keep,
+            &inputs,
+        )
+    };
     if shared.fault == FAULT_CARRY {
         result.flight.main_left = (result.flight.main_left * 0.5 + *carry).min(1.0);
         *carry = result.flight.main_left * 0.5;
@@ -667,7 +689,7 @@ pub fn note_ram(commands: &mut CommandMap, body_id: i64, committed: bool) -> boo
 // The hosted drivers' step (M4-T35), as `AiPilotDriver.step` decided it: a step and the time since the last think
 // added, near the player or not, and the think rate's rule (`AiThinkRate.thinks`); a ship with no row this tick holds
 // (as a declined think did). The thinking ones become items after the `n` queued; returns the item count.
-fn queue_hosted(work: &mut Work, snap: &Snapshot, n: usize, rel_len: usize) -> usize {
+fn queue_hosted(work: &mut Work, snap: &Snapshot, n: usize, rel_len: usize, lanes: &[lane_run::Order]) -> usize {
     work.hosted_slots.clear();
     work.hosted_at.clear();
     let mut total = n;
@@ -697,7 +719,9 @@ fn queue_hosted(work: &mut Work, snap: &Snapshot, n: usize, rel_len: usize) -> u
             h.near = frame.player_live
                 && f64::from(dist_sq(snap.rows.positions[r], frame.player_at)) <= frame.near_sq;
             let on_beat = (h.steps + h.ordinal).rem_euclid(frame.period) == 0;
-            if frame.rate_on && !h.woken && !h.near && !on_beat {
+            // A ship under a traffic order flies it every tick, whatever the think rate.
+            let ordered = lanes.iter().any(|o| o.body_id == h.body_id);
+            if frame.rate_on && !h.woken && !h.near && !on_beat && !ordered {
                 work.events[4] += 1; // held: the ship flies its last command on
                 continue;
             }

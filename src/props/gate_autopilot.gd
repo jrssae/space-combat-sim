@@ -2,8 +2,9 @@ class_name GateAutopilot
 extends RefCounted
 ## The autopilot of the player's jump (M6-T14): lines the ship up with the gate's departure point, then accelerates it along the
 ## gate's axis into the vortex. It takes the ship as it comes (M8-T18, D84): from any speed it brakes on the way to the departure
-## point, and a ship already lined up with the mouth carries its speed down to the run-in's without stopping there. Pure: World-frame poses in, one `FlightCommand` out, through `PilotSteering` as the AI flies, so
-## it obeys the same flight model and assist. It never runs the ship into the plane before the vortex can take it.
+## point, and a ship already lined up with the mouth carries its speed down to the run-in's without stopping there. Pure:
+## World-frame poses in, one `FlightCommand` out. The maths is the native lane run (`native/src/lane_run.rs`, M10-T115), the
+## same the brains' job flies a departing AI ship with. It never runs the ship into the plane before the vortex can take it.
 
 ## The fastest the line-up flies: a ship that asked at speed and overshot comes back from 100 km or more in a couple of minutes;
 ## near the point the braking speed rules (from 2 km about 240 m/s).
@@ -44,21 +45,14 @@ const FITS_ANY_WAY_UP: float = 0.5
 ## ship lined up with the mouth, `line_up_arrival`), nose on the velocity error.
 static func line_up(position: Vector3, velocity: Vector3, basis: Basis, target: Vector3, capability: ShipCapability,
 		arrive_mps: float = LINE_UP_MPS) -> FlightCommand:
-	var to: Vector3 = target - position
-	var dist: float = to.length()
-	var brake_mps: float = StoppingDistance.speed_for_mps(dist, capability.a_main)
-	var speed: float = minf(APPROACH_MPS, maxf(arrive_mps, brake_mps))
-	var v_des: Vector3 = to / dist * speed if dist > 1e-3 else Vector3.ZERO
-	return _fly(velocity, v_des, basis, capability, v_des)
-
+	return LaneRun.command(ScsLaneRun.line_up(position, velocity, basis, target, LaneRun.cap(capability), arrive_mps))
 
 ## Flies toward the velocity `v_des` (World, against the rest `velocity` is measured from), nose on the velocity error. With
 ## `all_axes` every thruster pushes its share of the error while the nose turns (`PilotSteering.seek`), not the RCS alone.
 ## A small error is flown with the nose on `course` (the velocity wanted when none is given).
 static func fly_at(velocity: Vector3, v_des: Vector3, basis: Basis, capability: ShipCapability,
 		all_axes: bool = false, course: Vector3 = Vector3.ZERO) -> FlightCommand:
-	return _fly(velocity, v_des, basis, capability, v_des if course.is_zero_approx() else course, all_axes)
-
+	return LaneRun.command(ScsLaneRun.fly_at(velocity, v_des, basis, LaneRun.cap(capability), all_axes, course))
 
 ## Whether a ship at `local` moving at `local_velocity` (both gate-local, against the gate's rest) is lined up with the mouth: out
 ## in front of the departure point, near the axis through it along `forward` (the way departures fly), heading in along it.
@@ -157,16 +151,7 @@ static func roll_up(up: Vector3, mouth_radius_m: float, ship_radius_m: float) ->
 ## to turn the jump axis onto the gate's (`GateFacing.run_in_cap_mps`). `up` and `reverse` as `follow_axis`.
 static func run_in(position: Vector3, velocity: Vector3, basis: Basis, centre: Vector3, axis: Vector3, up: Vector3,
 		open_in_s: float, capability: ShipCapability, reverse: bool = false) -> FlightCommand:
-	var to_plane: float = -(position - centre).dot(axis)
-	var speed: float = RUN_IN_MPS
-	if open_in_s == INF:
-		speed = minf(speed, maxf(to_plane - WAIT_SHORT_M, 0.0) * 0.25)
-	elif open_in_s > 0.0 and to_plane > 0.0:
-		speed = minf(speed, to_plane / open_in_s)
-	var jump_axis: Vector3 = -basis.z.normalized() * (-1.0 if reverse else 1.0)
-	speed = minf(speed, GateFacing.run_in_cap_mps(to_plane, jump_axis.angle_to(axis), capability))
-	return follow_axis(position, velocity, basis, centre, axis, up, speed, capability, reverse)
-
+	return LaneRun.command(ScsLaneRun.run_in(position, velocity, basis, centre, axis, up, open_in_s, LaneRun.cap(capability), reverse))
 
 ## Along `axis` (World, unit) through `centre` at `speed`, pulled onto the axis: the run-in, and a departing ship flying down a
 ## jump vortex's funnel to its base (M6-T22). The jump axis stays on `axis` (Q14: the nose, the tail for a `reverse` hull)
@@ -174,16 +159,8 @@ static func run_in(position: Vector3, velocity: Vector3, basis: Basis, centre: V
 ## is given (`roll_up`); with zero the ship keeps the roll it has. `velocity` is against the frame's rest.
 static func follow_axis(position: Vector3, velocity: Vector3, basis: Basis, centre: Vector3, axis: Vector3, up: Vector3,
 		speed: float, capability: ShipCapability, reverse: bool = false) -> FlightCommand:
-	var rel: Vector3 = position - centre
-	var lateral: Vector3 = rel - axis * rel.dot(axis)
-	var v_des: Vector3 = axis * speed + GateFacing.lateral_pull(lateral, capability)
-	var cmd := FlightCommand.new()
-	cmd.rot = PilotSteering.face(basis, GateFacing.nose_for(axis, reverse), capability.rate_max_rad)
-	PilotSteering.apply_seek(cmd, PilotSteering.seek(velocity, v_des, basis, capability, PilotSteering.HORIZON_S, true))
-	if not up.is_zero_approx():
-		cmd.rot.z = PilotSteering.align_roll(basis, up, capability.rate_max_rad)
-	return cmd
-
+	return LaneRun.command(ScsLaneRun.follow_axis(position, velocity, basis, centre, axis, up, speed, LaneRun.cap(capability),
+			reverse))
 
 ## Where the line-up flies to now: the departure point, or first a point on a diagonal between two arms when the ship is beside
 ## or behind the gate out among the arms (the arms run parallel to the axis, so a straight line to the front could meet one).
@@ -197,17 +174,6 @@ static func line_up_target(local: Vector3, departure: Vector3) -> Vector3:
 	var diagonal: float = PI / 4.0 + roundf((angle - PI / 4.0) / (PI / 2.0)) * (PI / 2.0)
 	var side: Vector2 = Vector2.from_angle(diagonal) * maxf(DETOUR_RADIUS_M, radial.length())
 	return Vector3(side.x, side.y, local.z)
-
-
-static func _fly(velocity: Vector3, v_des: Vector3, basis: Basis, capability: ShipCapability, course: Vector3,
-		all_axes: bool = false) -> FlightCommand:
-	var cmd := FlightCommand.new()
-	var dv: Vector3 = v_des - velocity
-	var nose: Vector3 = dv if dv.length() > FACE_DV_MPS else course
-	if nose.length() > 1e-6:
-		cmd.rot = PilotSteering.face(basis, nose, capability.rate_max_rad)
-	PilotSteering.apply_seek(cmd, PilotSteering.seek(velocity, v_des, basis, capability, PilotSteering.HORIZON_S, all_axes))
-	return cmd
 
 
 # Close enough to a diagonal that a straight line to the front passes between two arms.

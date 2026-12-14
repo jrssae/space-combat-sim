@@ -291,3 +291,9 @@ turn `test_turret_kernel` compared the native turn with). Recorded on Linux, 202
 the 4 000 seeded inputs (engine libm), run beside the native turn, which agreed within the test's 2 ULP. The test reads the
 recording and keeps the 2 ULP tolerance, since the native turn takes its trig from the `libm` crate. The other cases of the file are
 untouched (the diff is additions only).
+
+**`lane_run.json` is a GDScript recording taken at `1cdae73f` (M10-T115).** Before the gate's line-up moved into the native
+core (`native/src/lane_run.rs`), a one-off recorder ran `GateLineUp`, `GateFacing` and `GateAutopilot` as they stood at
+`1cdae73f` on 300 seeded poses (seed 115) and stored each pose's inputs beside the answers, so every platform feeds the same
+numbers; `-1` stands for INF. To record again, check out `1cdae73f` and call those functions on the stored inputs.
+`test_lane_run_parity.gd` compares within its stated tolerances, since the two paths round the same maths in f32 and f64.

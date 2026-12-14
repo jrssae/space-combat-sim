@@ -74,6 +74,10 @@ const GRID_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vec
 ## The interceptor batteries the grid and the capitals share (M10-T13): held to the kernels' rules; they import the row tables,
 ## the surfaces' maths, the broad phase's cells, the turret kernels' frames and the brains' lead only. The grid's shell
 ## (`turret_rows.rs`) and the capitals' kernel (`capital_intercepts.rs`) both call it.
+## The lane run into a jump gate's mouth (M10-T115): the brains' job flies a lined-up ship with it; its shell is `ScsLaneRun`.
+const LANE_RUN_FILE: String = "res://native/src/lane_run.rs"
+const LANE_RUN_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::", "use crate::v3::"]
+const LANE_RUN_USERS: Array[String] = ["res://native/src/lane_run_rows.rs", "res://native/src/brain_step.rs"]
 const INTERCEPT_KERNEL_FILE: String = "res://native/src/intercept_kernels.rs"
 const INTERCEPT_KERNEL_USE_ALLOWED: Array[String] = ["use std::collections::", "use godot::builtin::{Basis, Vector3};",
 		"use crate::brain_maths::", "use crate::rows::", "use crate::surface;", "use crate::sweep_cells::",
@@ -232,6 +236,10 @@ func test_the_kernels_hold_no_engine_type() -> void:
 			"the shell reads the far fire's kernel")
 	assert_false(FileAccess.get_file_as_string(CAPITAL_FAR_FIRE_FILE).contains("static mut"), "no shared state in the far fire's kernel")
 	violations.append_array(_engine_free_violations(INTERCEPT_KERNEL_FILE, KERNEL_FORBIDDEN, INTERCEPT_KERNEL_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(LANE_RUN_FILE, KERNEL_FORBIDDEN, LANE_RUN_USE_ALLOWED))
+	assert_false(FileAccess.get_file_as_string(LANE_RUN_FILE).contains("static mut"), "no shared state in the lane run")
+	for user: String in LANE_RUN_USERS:
+		assert_true(FileAccess.get_file_as_string(user).contains("use crate::lane_run"), "%s reads the lane run" % user.get_file())
 	for path: String in CAPITAL_BRAIN_FILES:
 		violations.append_array(_engine_free_violations(path, KERNEL_FORBIDDEN, CAPITAL_BRAIN_USE_ALLOWED))
 		assert_false(FileAccess.get_file_as_string(path).contains("static mut"), "no shared state in %s" % path.get_file())
@@ -414,7 +422,8 @@ const BRAIN_STEP_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin:
 		"use crate::rows::", "use crate::v3::", "use crate::brain_maths::", "use crate::brain_behaviours::", "use crate::kernels::",
 		"use crate::row_commands::RowCommand;", "use crate::row_commands::{CommandMap, IdMap, IdSet, RowCommand};",
 		"use crate::row_commands::{CMD_LEN, EVENT_ENTER, EVENT_FIRE, EVENT_SELECT, EVENT_SETTLE};",
-		"use crate::threads::", "use crate::turret_kernels::", "use crate::keep_out::", "use crate::capital_brain::"]
+		"use crate::threads::", "use crate::turret_kernels::", "use crate::keep_out::", "use crate::capital_brain::",
+		"use crate::lane_run;"]
 
 
 ## The low-attention tier's table and integrator (M4-T21): held to the kernels' rules; they import the row tables, the shared
