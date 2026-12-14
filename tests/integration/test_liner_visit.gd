@@ -2,8 +2,9 @@ extends GutTest
 ## An Asimov liner's whole visit in free flight (M10-T53, Q85), headless on the real main scene: it comes out of the jumpgate,
 ## flies the 50 km to its standoff spot off Babylon 5's docking sphere and holds there; its crew shuttle and its Kestrel
 ## leave its bay, fly into the main docking bay by the lane, wait inside, come out and are taken back into the bay, twice
-## each (unload, load); then it flies back and leaves through the gate. Nothing rams anything. A slow file: about 40 min of
-## flight on a shortened clock (short waits; the flying is not shortened).
+## each (unload, load), inside the station and off the radar while there; then it flies back and leaves through the gate. Nothing
+## rams anything, the liner is untouched, and a liner with its shuttles costs little a tick. A slow file: about 40 min of flight
+## on a shortened clock (short waits; the flying is not shortened).
 
 const SPEED_UP: float = 8.0
 
@@ -85,6 +86,7 @@ func test_a_liner_comes_through_the_gate_sends_its_shuttles_twice_and_leaves_thr
 	var rams: Array[int] = [0]
 	var seen: Dictionary = {}
 	var farthest: Array[float] = [0.0]
+	var inside: Array[int] = [0]
 	var check_1: Callable = func() -> bool:
 		for s: Dictionary in visit.shuttles:
 			var c: Combatant = s.get("combatant")
@@ -93,15 +95,19 @@ func test_a_liner_comes_through_the_gate_sends_its_shuttles_twice_and_leaves_thr
 				c.damageable.hit_taken.connect(func(info: HitInfo) -> void:
 					rams[0] += 1 if info != null and info.cause == HitInfo.CAUSE_RAM else 0)
 		farthest[0] = maxf(farthest[0], liner.global_position.distance_to(spot))
+		inside[0] = maxi(inside[0], traffic.inside_count())
 		return visit.trips_done()
 	assert_true(await _until(check_1, 2400.0), "both shuttles flew both trips: %s" % liners.text())
 	var trips_s: float = SimClock.now() - t0 - inbound_s
 	assert_eq(liners.trips_flown, 4)
 	assert_signal_emit_count(traffic, "docked", 4, "four times into the docking bay")
+	assert_gt(inside[0], 0, "each went in behind the inner doors, off the radar")
 	assert_eq(rams[0], 0, "no shuttle rammed anything")
+	assert_eq(liner.damageable.hull.fraction(), hull, "the liner is untouched")
 	assert_lt(farthest[0], liners.arrive_m + 100.0, "the liner held station throughout")
 	assert_eq(liner.hangar.out_count(), 0)
 	assert_true(await _until(func() -> bool: return visit.phase == LinerVisit.OUTBOUND, 1300.0), "its stay over, it leaves: %s" % liners.text())
+	assert_eq(gate.departing(), 1, "the gate expects it")
 	assert_true(await _until(func() -> bool: return liners.liners_left == 1, 1500.0), "through the gate: %s" % liners.text())
 	assert_eq(gate.departed, departed_before + 1, "by the gate's vortex, not let go past it")
 	gut.p("the liner at the plane: %s" % [meter.get("crossings")])
@@ -115,3 +121,4 @@ func test_a_liner_comes_through_the_gate_sends_its_shuttles_twice_and_leaves_thr
 	gut.p("liner visit: %.0f s in from the gate, %.0f s for both shuttles' two trips, %.0f s in all; tick mean %.1f us" % [
 			inbound_s, trips_s, SimClock.now() - t0, liners.mean_us()])
 	assert_gt(hull, 0.0)
+	assert_lt(liners.mean_us(), 200.0, "a liner and its shuttles cost little")
