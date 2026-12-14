@@ -68,6 +68,7 @@ static func make(capital: CapitalShip) -> ShipDock:
 	dock.ship = capital
 	dock.ports = found
 	dock.options = ShipDockRules.options(capital.type_id)
+	dock.rules = BerthTraffic.new(dock)
 	return dock
 
 
@@ -98,28 +99,9 @@ func _ready() -> void:
 	var hull: Damageable = Damageable.of(ship)
 	if hull != null:
 		hull.destroyed.connect(_on_hull_destroyed)
-	var middle := Vector3.ZERO
-	for i: int in ports.collar_count():
-		middle += (ports.positions[i] + ports.outs[i] * 20.0) / float(ports.collar_count())
-	if ports.collar_count() > 0:
-		nav = _nav_point("DOCKING COLLARS", "Docking collars", middle, _player_action)
-	if ports.bay_count() > 0:
-		bay_nav = _nav_point("SHUTTLE BAY", "Shuttle bay", ports.bay_mouth + ports.bay_out * 30.0,
-				_player_bay_action)
-	rules = BerthTraffic.new(self)
+	ShipDockNav.add_points(self, _player_action)
 	traffic = TrafficControl.new(rules, "%s docking" % ship.targetable.display_name)
 	add_child(traffic)
-
-
-# A place of the dock the player can target and hold X on.
-func _nav_point(title: String, class_text: String, at: Vector3, action: Callable) -> NavPoint:
-	var act := TargetInteraction.new(NavPoint.KIND_DOCK, LABEL_DOCK, action, Callable(), float(options["range_m"]))
-	var point: NavPoint = NavPoint.make("%s %s" % [ship.targetable.display_name, title], act, CapitalData.broadcast_range_m(ship.capital_class))
-	point.class_text = class_text
-	point.home_id = StringName(ship.targetable.display_name)
-	point.position = at
-	add_child(point)
-	return point
 
 
 # --- asking --------------------------------------------------------------------------------------------------------------
@@ -157,15 +139,6 @@ func place_for(type: String, has_lock: bool, local: Vector3) -> int:
 	var shut: Array[bool] = []
 	for i: int in ports.count():
 		shut.append(ports.is_berth(i) == has_lock or not ports.takes(i, type, has_lock) or is_taken(i))
-	return ports.nearest_free(local, shut)
-
-
-## The place a craft of `type` waits for when every place for it is taken: the nearest to `local` as `place_for`, taken or
-## not. -1 when the ship has none for it.
-func place_wanted(type: String, has_lock: bool, local: Vector3) -> int:
-	var shut: Array[bool] = []
-	for i: int in ports.count():
-		shut.append(ports.is_berth(i) == has_lock or not ports.takes(i, type, has_lock))
 	return ports.nearest_free(local, shut)
 
 
@@ -286,7 +259,7 @@ func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = 
 		return "no such collar"
 	if port >= 0 and not ports.takes(port, type, has_lock):
 		return "%s takes %s" % [ports.names[port], ", ".join(ports.crafts[port])] if ports.is_berth(port) else no_lock
-	if port < 0 and place_wanted(type, has_lock, local) < 0:
+	if port < 0 and rules.place_wanted(type, has_lock, local) < 0:
 		return "%s has no place for a %s" % [ship.targetable.display_name, type]
 	return ""  # a place that is taken now is waited for (`BerthTraffic`)
 
@@ -313,7 +286,7 @@ func start(craft: Ship, port: int = -1, is_player: bool = false, why: StringName
 	var has_lock: bool = lock.has("position")
 	var index: int = port if port >= 0 else place_for(craft.spec.asset_id, has_lock, local)
 	if index < 0:
-		index = place_wanted(craft.spec.asset_id, has_lock, local)
+		index = rules.place_wanted(craft.spec.asset_id, has_lock, local)
 	var entry: Dictionary = {
 		"visit": DockVisit.new(_label(craft), is_player, why), "craft": craft, "port": index, "lock": lock,
 		"mate": Transform3D.IDENTITY, "capability": ShipCapability.from_spec(craft.spec, craft.get_layout()),
@@ -322,7 +295,7 @@ func start(craft: Ship, port: int = -1, is_player: bool = false, why: StringName
 		"excepted": false, "waiting": false, "named": port >= 0,
 		"berth": false, "fold": null, "passing": false, "turned_back": false,
 	}
-	_wait(entry)
+	rules.wait(entry)
 	var driver: AiPilotDriver = entry["driver"]
 	if driver != null and not is_player:
 		driver.in_passage = true
@@ -334,43 +307,6 @@ func start(craft: Ship, port: int = -1, is_player: bool = false, why: StringName
 		rules.admit(entry)
 	set_physics_process(true)
 	return ""
-
-
-## Waiting visit `entry` has place `port` from now (its traffic control's grant): it flies to the start of the place's lane.
-func grant(entry: Dictionary, port: int) -> void:
-	var lock: Dictionary = entry["lock"]
-	var gap: float = float(options["gap_m"])
-	var berth: bool = ports.is_berth(port)
-	entry["waiting"] = false
-	entry["port"] = port
-	entry["mate"] = ports.mate(port, lock, gap)
-	entry["way"] = ShipDockRules.keep_out(options, ports.lane_point(port, lock, gap, float(options["join_out_m"])))
-	entry["berth"] = berth
-	if berth:
-		if entry["fold"] == null:
-			entry["fold"] = WingFoldNode.attach(entry["craft"])
-		_tell_hangar(entry, true)
-
-
-## Visit `entry`, still approaching, gives its place up and goes back to waiting (the player takes it first, Q142).
-func requeue(entry: Dictionary) -> void:
-	if bool(entry["berth"]):
-		entry["passing"] = false
-		_tell_hangar(entry, false)
-		var fold: WingFoldNode = entry["fold"]
-		if fold != null and is_instance_valid(fold):
-			fold.set_folded(false)
-	entry["berth"] = false
-	_except(entry, false)
-	_wait(entry)
-
-
-# The visit waits for its place from now: its way leads to its waiting spot, beside any visits already waiting there.
-func _wait(entry: Dictionary) -> void:
-	var port: int = int(entry["port"])
-	entry["waiting"] = true
-	entry["mate"] = ports.mate(port, entry["lock"], float(options["gap_m"]))
-	entry["way"] = ShipDockRules.keep_out(options, rules.spot(port, entry["lock"], rules.waiting_for(port, entry)))
 
 
 ## Sends the craft mated here on its way: out along its collar's lane, then its pilot has it again. Returns "" or why not.
@@ -457,9 +393,9 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 				return
 			if bool(entry["berth"]):
 				if visit.state == DockVisit.State.LANE and _cleared(entry):
-					_except(entry, true)  # the lane runs through the mouth with metres to spare: flown true, not felt out
+					set_excepted(entry, true)  # the lane runs through the mouth with metres to spare: flown true, not felt out
 			elif _along(craft.global_position, mated, int(entry["port"])) <= float(options["final_m"]):
-				_except(entry, true)  # the locks meet within centimetres
+				set_excepted(entry, true)  # the locks meet within centimetres
 		DockVisit.State.INSIDE:
 			_hold(craft, mated)
 		DockVisit.State.LAUNCHING:
@@ -526,7 +462,7 @@ func _cleared(entry: Dictionary) -> bool:
 		if not rules.mouth_free(entry):
 			return false
 		entry["passing"] = true
-		_tell_hangar(entry, true)
+		tell_hangar(entry, true)
 	var fold: WingFoldNode = entry["fold"]
 	if fold != null and is_instance_valid(fold):
 		fold.set_folded(true)
@@ -534,8 +470,8 @@ func _cleared(entry: Dictionary) -> bool:
 	return (door == null or door.amount >= 1.0) and (fold == null or not is_instance_valid(fold) or fold.is_folded())
 
 
-# Tells the hangar whose berth this visitor has: kept while it visits, the door open while it passes the mouth.
-func _tell_hangar(entry: Dictionary, here: bool) -> void:
+## Tells the hangar whose berth visitor `entry` has: kept while it visits, the door open while it passes the mouth.
+func tell_hangar(entry: Dictionary, here: bool) -> void:
 	var hangar: CapitalHangar = CapitalHangar.of(ship)
 	if hangar != null:
 		hangar.set_visitor(ports.cradles[int(entry["port"])], here, here and bool(entry["passing"]))
@@ -548,8 +484,8 @@ func _mate(entry: Dictionary) -> void:
 	visit.enter(DockVisit.State.INSIDE)
 	if bool(entry["berth"]):
 		entry["passing"] = false
-		_tell_hangar(entry, true)  # in its berth: the mouth is free and the door shuts behind it
-	_except(entry, true)
+		tell_hangar(entry, true)  # in its berth: the mouth is free and the door shuts behind it
+	set_excepted(entry, true)
 	dockings += 1
 	craft.set_flight_command(FlightCommand.new())
 	_hold(craft, ship.global_transform * (entry["mate"] as Transform3D))
@@ -581,12 +517,12 @@ func _drop(entry: Dictionary) -> void:
 	var craft: Ship = entry["craft"]
 	if bool(entry["berth"]):
 		entry["passing"] = false
-		_tell_hangar(entry, false)
+		tell_hangar(entry, false)
 		var fold: WingFoldNode = entry["fold"]
 		if fold != null and is_instance_valid(fold):
 			fold.set_folded(false)  # clear of the bay, or never in it: the wings spread
 	if is_instance_valid(craft):
-		_except(entry, false)
+		set_excepted(entry, false)
 		craft.tier_exempt = bool(entry["tier_exempt"])
 		var visit: DockVisit = entry["visit"]
 		if visit.is_player:
@@ -596,8 +532,8 @@ func _drop(entry: Dictionary) -> void:
 			driver.in_passage = false
 
 
-# Whether the craft and the ship pass through each other (the last metres and while mated).
-func _except(entry: Dictionary, on: bool) -> void:
+## Whether visitor `entry`'s craft and the ship pass through each other (the last metres and while mated).
+func set_excepted(entry: Dictionary, on: bool) -> void:
 	if bool(entry["excepted"]) == on:
 		return
 	entry["excepted"] = on
@@ -617,16 +553,11 @@ func _entry_of(craft: Ship) -> Dictionary:
 	return {}
 
 
-# The player's hold of X on the collars: dock at the nearest free one.
-func _player_action() -> String:
+# The player's hold of X on a place of the dock: `place` -1 for the nearest free collar, `bay` for the berth that takes the
+# player's craft.
+func _player_action(place: Variant) -> String:
 	var docks: ShipDocks = ShipDocks.of(get_tree()) if is_inside_tree() else null
-	return docks.start_player(self) if docks != null else TargetInteraction.NOT_AVAILABLE
-
-
-# The player's hold of X on the shuttle bay: dock in the berth that takes the player's craft.
-func _player_bay_action() -> String:
-	var docks: ShipDocks = ShipDocks.of(get_tree()) if is_inside_tree() else null
-	return docks.start_player(self, ShipDockPorts.BAY) if docks != null else TargetInteraction.NOT_AVAILABLE
+	return docks.start_player(self, place) if docks != null else TargetInteraction.NOT_AVAILABLE
 
 
 func _on_hull_destroyed(_info: HitInfo) -> void:

@@ -32,6 +32,52 @@ func step(control: TrafficControl) -> void:
 					ticket.entries[0]["instruction"] = TrafficControl.CLEARED
 
 
+## Waiting visit `entry` has place `port` from now: it flies to the start of the place's lane, and a berth is kept for it.
+func grant(entry: Dictionary, port: int) -> void:
+	var lock: Dictionary = entry["lock"]
+	var gap: float = float(dock.options["gap_m"])
+	var berth: bool = dock.ports.is_berth(port)
+	entry["waiting"] = false
+	entry["port"] = port
+	entry["mate"] = dock.ports.mate(port, lock, gap)
+	entry["way"] = ShipDockRules.keep_out(dock.options, dock.ports.lane_point(port, lock, gap, float(dock.options["join_out_m"])))
+	entry["berth"] = berth
+	if berth:
+		if entry["fold"] == null:
+			entry["fold"] = WingFoldNode.attach(entry["craft"])
+		dock.tell_hangar(entry, true)
+
+
+## Visit `entry`, still approaching, gives its place up and goes back to waiting (the player takes it first, Q142).
+func requeue(entry: Dictionary) -> void:
+	if bool(entry["berth"]):
+		entry["passing"] = false
+		dock.tell_hangar(entry, false)
+		var fold: WingFoldNode = entry["fold"]
+		if fold != null and is_instance_valid(fold):
+			fold.set_folded(false)
+	entry["berth"] = false
+	dock.set_excepted(entry, false)
+	wait(entry)
+
+
+## Visit `entry` waits for its place from now: its way leads to its waiting spot, beside any visits already waiting there.
+func wait(entry: Dictionary) -> void:
+	var port: int = int(entry["port"])
+	entry["waiting"] = true
+	entry["mate"] = dock.ports.mate(port, entry["lock"], float(dock.options["gap_m"]))
+	entry["way"] = ShipDockRules.keep_out(dock.options, spot(port, entry["lock"], waiting_for(port, entry)))
+
+
+## The place a craft of `type` waits for when every place for it is taken: the nearest to `local` (the hull's frame) that
+## takes it, taken or not. -1 when the ship has none for it.
+func place_wanted(type: String, has_lock: bool, local: Vector3) -> int:
+	var shut: Array[bool] = []
+	for i: int in dock.ports.count():
+		shut.append(dock.ports.is_berth(i) == has_lock or not dock.ports.takes(i, type, has_lock))
+	return dock.ports.nearest_free(local, shut)
+
+
 ## Gives waiting visit `entry` a place when one is free for it (for the player, one an AI visitor still approaching gives up).
 ## Returns whether it has one now.
 func admit(entry: Dictionary) -> bool:
@@ -40,7 +86,7 @@ func admit(entry: Dictionary) -> bool:
 		place = _bump_for(entry)
 	if place < 0:
 		return false
-	dock.grant(entry, place)
+	grant(entry, place)
 	return true
 
 
@@ -140,7 +186,7 @@ func _bump_for(entry: Dictionary) -> int:
 		var fits: bool = port == int(entry["port"]) if bool(entry["named"]) \
 				else dock.ports.is_berth(port) != has_lock and dock.ports.takes(port, type, has_lock)
 		if fits:
-			dock.requeue(other)
+			requeue(other)
 			return place_now(entry)
 	return -1
 

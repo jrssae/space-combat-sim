@@ -148,7 +148,7 @@ func send_craft(dock: ShipDock, type: StringName = SEND_TYPE, port: int = -1, wh
 		pool.prepare(type, pool.pool_size(type) + 1)
 	var index: int = port if port >= 0 else dock.place_for(String(type), has_lock, Vector3.ZERO)
 	if index < 0:
-		index = dock.place_wanted(String(type), has_lock, Vector3.ZERO)
+		index = dock.rules.place_wanted(String(type), has_lock, Vector3.ZERO)
 	var hull: Transform3D = dock.ship.global_transform
 	var out: Vector3 = dock.ports.outs[index]
 	# Off the collar's lane, to one side, so its first leg is seen as an approach; beside the visits it waits behind.
