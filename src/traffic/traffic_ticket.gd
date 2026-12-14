@@ -1,0 +1,55 @@
+class_name TrafficTicket
+extends RefCounted
+## One request to a traffic control (M10-T115, docs/research/traffic-control-design.md): a group asking to pass the place it
+## guards, its leader first; a lone ship is a group of one. A departure holds one entry per ship (a Dictionary the place's
+## rules keep their state in: the ship as `body`, `on_through`, its `instruction`, the `order` its pilot flies); an arrival
+## holds the calls that place its ships once the way is open.
+
+const DEPART: StringName = &"depart"
+const ARRIVE: StringName = &"arrive"
+const IN: StringName = &"in"
+const OUT: StringName = &"out"
+
+static var _next_id: int = 1
+
+var id: int = 0
+var kind: StringName = DEPART
+## SimClock time it was asked.
+var asked_s: float = 0.0
+## Who asked, for the console.
+var label: String = ""
+var entries: Array[Dictionary] = []
+var placers: Array[Callable] = []
+## The player's own return in the black: no departure holds it (Q12 round 4).
+var wins: bool = false
+
+
+func _init(p_kind: StringName, p_label: String = "") -> void:
+	id = _next_id
+	_next_id += 1
+	kind = p_kind
+	label = p_label
+	asked_s = SimClock.now()
+
+
+## The entry of `ship`, or an empty one.
+func entry_of(ship: Node) -> Dictionary:
+	for entry: Dictionary in entries:
+		if entry.get("body") == ship:
+			return entry
+	return {}
+
+
+## Whether nothing is left to pass.
+func is_empty() -> bool:
+	return entries.is_empty() and placers.is_empty()
+
+
+func describe() -> String:
+	var who: PackedStringArray = []
+	for entry: Dictionary in entries:
+		var body := entry.get("body") as Node
+		who.append("%s:%s" % [body.name if is_instance_valid(body) else "?", String(entry.get("instruction", &"-"))])
+	if not placers.is_empty():
+		who.append("%d to place" % placers.size())
+	return "#%d %s %s (%s) asked %.1f s" % [id, kind, label if not label.is_empty() else "-", ", ".join(who), asked_s]

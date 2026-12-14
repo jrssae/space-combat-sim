@@ -1,0 +1,94 @@
+extends GutTest
+## The traffic control (M10-T115, docs/research/traffic-control-design.md): requests by group, a lone ship a group of one,
+## kept in the order asked; a cancel takes a ship out of its group; the gate's holding row (1.5 km out, 1.3 km off the axis,
+## 300 m apart); a gate asks its control for every departure and arrival; the console reads it all.
+
+
+class _Counting:
+	extends TrafficRules
+	var steps: int = 0
+	var asked_kinds: Array[StringName] = []
+	var let_go_count: int = 0
+
+	func step(_control: TrafficControl) -> void:
+		steps += 1
+
+	func asked(_control: TrafficControl, ticket: TrafficTicket) -> void:
+		asked_kinds.append(ticket.kind)
+
+	func let_go(_control: TrafficControl, _entry: Dictionary) -> void:
+		let_go_count += 1
+
+
+func _ships(n: int) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for i: int in n:
+		var ship := Node3D.new()
+		ship.name = "Ship%d" % i
+		add_child_autofree(ship)
+		out.append(ship)
+	return out
+
+
+func test_requests_keep_their_group_and_order() -> void:
+	var rules := _Counting.new()
+	var control := TrafficControl.new(rules, "test")
+	add_child_autofree(control)
+	var ships: Array[Node3D] = _ships(4)
+	var lone: TrafficTicket = control.ask_departure([ships[0]] as Array[Node3D], Callable())
+	var group: TrafficTicket = control.ask_departure([ships[1], ships[2], ships[3]] as Array[Node3D], Callable(),
+			{"swallow_s": 1.2, "per_ship": [{}, {"lane": Vector2(70.0, 0.0)}]}, "wing")
+	assert_eq(control.tickets, [lone, group] as Array[TrafficTicket], "in the order asked")
+	assert_eq(group.entries.size(), 3, "one entry per ship")
+	assert_eq(group.entries[0]["body"], ships[1], "the leader first")
+	assert_eq(group.entries[1]["lane"], Vector2(70.0, 0.0), "each ship's own extras")
+	assert_eq(float(group.entries[2]["swallow_s"]), 1.2, "the group's extras on every ship")
+	assert_eq(control.departures().size(), 4)
+	assert_eq(control.ticket_of(ships[2]), group)
+	assert_eq(rules.asked_kinds, [TrafficTicket.DEPART, TrafficTicket.DEPART] as Array[StringName])
+	control.cancel(ships[2])
+	assert_eq(group.entries.size(), 2, "a cancelled ship leaves its group")
+	assert_eq(rules.let_go_count, 1, "the place lets go of it")
+	control.cancel(ships[0])
+	assert_false(control.tickets.has(lone), "an emptied ticket is done")
+	assert_eq(control.aborted, 1)
+	# Asking again moves a ship out of its old request.
+	control.ask_departure([ships[1]] as Array[Node3D], Callable())
+	assert_eq(group.entries.size(), 1, "out of its old group")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	assert_gt(rules.steps, 0, "the rules step every physics tick")
+
+
+func test_arrivals_hold_their_placers() -> void:
+	var control := TrafficControl.new(_Counting.new(), "test")
+	add_child_autofree(control)
+	control.ask_arrival(func() -> void: pass)
+	control.ask_arrival(func() -> void: pass, true)
+	assert_eq(control.pending_arrivals(), 2)
+	assert_eq(control.arrivals().size(), 2)
+	assert_true(control.arrivals()[1].wins, "the player's return wins")
+
+
+func test_the_holding_row_lies_beside_the_approach() -> void:
+	assert_eq(GateTraffic.hold_point(1.0, 0), Vector3(1300.0, 0.0, -1500.0), "1.5 km in front, 1.3 km off the axis")
+	assert_eq(GateTraffic.hold_point(-1.0, 2), Vector3(-1300.0, 0.0, -2100.0), "on its own side, 300 m apart")
+
+
+func test_a_gate_asks_its_control_for_every_ship() -> void:
+	var gate: Jumpgate = Jumpgate.create("JUMPGATE")
+	add_child_autofree(gate)
+	await get_tree().physics_frame
+	assert_not_null(gate.traffic, "every gate has its traffic control")
+	assert_true(gate.traffic.rules is GateTraffic)
+	var ship: Node3D = _ships(1)[0]
+	ship.global_position = gate.global_transform * Vector3(0.0, 0.0, -20000.0)
+	gate.send_departure(ship, func(_s: Node3D) -> void: pass)
+	assert_eq(gate.departing(), 1, "a departure is a group of one")
+	assert_eq(gate.traffic.ticket_of(ship).entries.size(), 1)
+	gate.cancel_departure(ship)
+	assert_eq(gate.departing(), 0)
+	gate.request_arrival(func() -> void: pass)
+	assert_eq(gate.pending_arrivals(), 1, "an arrival is asked of the control too")
+	var lines: PackedStringArray = gate.traffic.describe()
+	assert_true(lines[0].begins_with("JUMPGATE"), "the console names the place: %s" % lines[0])

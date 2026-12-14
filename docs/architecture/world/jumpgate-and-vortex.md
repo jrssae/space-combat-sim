@@ -146,8 +146,9 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   inside leaves at 150 m/s, out of the mouth when it is near it (`keep_out.rs`). Pilotless ships, ships in a passage and the
   player are not waited for.
 - **The gate's arbitration and a committed jump (M8-T17, maintainer 2026-11-20).** Arrival wins: while an arrival is asked for
-  or running (`Jumpgate.arrival_first`) the gate flies no departing ship in, lets go of any it was flying (its own pilot and the
-  keep-out keep it clear of the mouth and the way out) and flies it in again once the arrival is through. Departure goes first
+  or running (`Jumpgate.arrival_first`) no departing ship lines up: an AI ship within `LINE_UP_ZONE_M` is told to hold in the
+  holding row (1.5 km in front of the plane, 1.3 km off the axis on its side, 300 m apart; `GateTraffic.hold_point`, M10-T115)
+  and lines up again once the arrival is through. Departure goes first
   (M9.6 Q12): an arrival asked for does not open while a departure within `LINE_UP_ZONE_M`, its course meeting the plane
   inside the mouth, can no longer stop short of the plane at its speed and braking (`GateDepartureOrder`,
   `GateLineUp.stop_speed_mps` at the planning margin); it waits for that ship to go through, at most the ship's time to the
@@ -157,10 +158,14 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   from the side flew the player into the far arm). A follower that cannot stop short of the mouth when its hold is called off
   goes through with the player. On respawn the player's wing drops any jump state and flies back to its slots round the player
   (`WingDirector.regroup`: no teleport).
-- **The gate flies departing AI ships (M8-T17; line-up M9.6-T14, Q10).** A ship sent through `send_departure` that is a
-  `Ship` with an AI pilot (fighters and civilians; capitals have their own helm, the player its autopilot) is flown by the
-  gate (`Jumpgate._fly_in`, its pilot set aside) once it is in front within `LINE_UP_ZONE_M`, and from then on wherever it
-  drifts. `GateLineUp` lines it up onto its lane at a join point 1 200 m ahead of it and no nearer the mouth than 300 m,
+- **The gate's traffic control lines up departing AI ships (M8-T17; line-up M9.6-T14, Q10; M10-T115).** Every gate caller
+  asks the gate's `TrafficControl` (rules `GateTraffic`; `send_departure` and `request_arrival` ask as a group of one, the
+  player's jump with its followers as one group). A ship that is a `Ship` with an AI pilot (fighters and civilians;
+  capitals have their own helm, the player its autopilot) is told to line up once it is in front within `LINE_UP_ZONE_M`
+  (a follower paced to trail the player from anywhere), and from then on wherever it drifts: the control writes a lane
+  order, `TrafficCenter` hands every order to the native brains, and the pilot flies it in the brains' job one tick behind,
+  its own behaviours paused (`native/src/lane_run.rs`, the same maths the player's `GateAutopilot` calls through
+  `ScsLaneRun`). `GateLineUp` lines it up onto its lane at a join point 1 200 m ahead of it and no nearer the mouth than 300 m,
   arriving no faster across the lane than `GateLineUp.mouth_brake_mps` (`arrival_mps`) and, unless it is already heading in
   along its lane (`GateLineUp.flows_in`), no faster than it could still stop at that last join point
   (`GateLineUp.stop_speed_mps`, its turn counted). At that last join point beside its lane it latches onto the
@@ -169,10 +174,10 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   drift (`GateLineUp.stop_m`: its RCS or retros while it turns, a quarter turn at the hull's turn rate, then its mains)
   leaves the ship inside the mouth's `fit`. The run-in reaches the plane no sooner than the vortex can take it, and creeps in
   and holds short of it (`GateAutopilot.WAIT_SHORT_M`) while the vortex is closing, or shut with the ship near enough to open
-  it. A departing ship that still crosses the plane near the gate (within `LINE_UP_ZONE_M`) without being swallowed, flown
-  or held back for an arrival, counts in `Jumpgate.missed`; one with an AI pilot is the gate's from then on: it goes out
+  it. A departing ship that still crosses the plane near the gate (within `LINE_UP_ZONE_M`) without being swallowed, lined up
+  or held back for an arrival, counts in `Jumpgate.missed`; one with an AI pilot is lined up from then on: it goes out
   past the arms behind the gate, round to the front out there and in again, never back through the mouth (its own route
-  ends past the plane). The player and capitals are not flown by the gate; their own helm brings them round.
+  ends past the plane). The player and capitals get no lane order; their own helm brings them round.
 - **The jump facing (M9.6 Q14, maintainer 2026-12-12).** Every ship crosses the gate's plane with its jump-facing axis
   within 5 degrees of the gate's axis (`GateFacing.JUMP_FACING_DEG`): the nose, or the tail for a hull listed under
   `jump_facing.reverse` in `data/capitals/capitals.json` (the Vorlons go through tail first; `CapitalData.jump_reverse`,

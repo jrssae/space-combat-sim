@@ -42,7 +42,7 @@ func angle_deg(body: Node3D) -> float:
 func _physics_process(_delta: float) -> void:
 	if gate == null or not is_instance_valid(gate):
 		return
-	for entry: Dictionary in gate._departures:
+	for entry: Dictionary in gate.departures():
 		var held: Variant = entry["body"]
 		if is_instance_valid(held):
 			watch(held as Node3D)
@@ -62,7 +62,7 @@ func _physics_process(_delta: float) -> void:
 
 # Whether the gate still has a departure for `body` (it lets go of one it takes this tick, before the meter looks).
 func _departing(body: Node3D) -> bool:
-	for entry: Dictionary in gate._departures:
+	for entry: Dictionary in gate.departures():
 		if entry["body"] == body:
 			return true
 	return false
