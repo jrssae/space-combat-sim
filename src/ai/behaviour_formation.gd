@@ -197,7 +197,7 @@ func think(ctx: AiContext, dt: float) -> PilotCommand:
 		seek_velocity(cmd.flight, p, v_des, true)  # the nose is the leader's: every axis works at once
 		cmd.combat.fire = firing
 	else:
-		# Kept off a friend and slowing, the ship keeps its nose and brakes on the retros: a turn toward the wish would cost
+		# Kept off a wingmate and slowing, the ship keeps its nose and brakes on the retros: a turn toward the wish would cost
 		# the braking that keeps it off.
 		var braking: bool = (v_des - p.velocity).dot(p.velocity) < 0.0
 		var heading: Vector3 = v_des if walled and braking else _heading(p.velocity, v_des, leader)
@@ -319,10 +319,10 @@ static func keep_apart(p: Perception, v_des: Vector3) -> Vector3:
 # `burner_id` (the leader) burning at `accel` is kept off where its burn will have it moving once the ship has settled: a
 # leader turned about brakes back into its wing harder than a wingman still turning can. The nearest `WALLS` walls count,
 # the nearest last, so a friend closing from behind cannot push the wish into one braking ahead. Returns the wish and
-# whether a wall changed it.
+# whether a wingmate's wall changed it (the leader's is left to the slot's own braking).
 static func _kept_apart_burning(p: Perception, v_des: Vector3, burner_id: int, accel: Vector3) -> Array:
 	var a_stop: float = maxf(minf(p.capability.a_rcs.x, p.capability.a_rcs.y), 0.01)
-	var walls: Array[Array] = []  # [away, d, the friend's velocity]
+	var walls: Array[Array] = []  # [away, d, the friend's velocity, whether it is a wingmate rather than the burner]
 	for c: Contact in p.contacts:
 		if not c.is_ship or c.relation != Factions.Relation.FRIENDLY:
 			continue
@@ -337,15 +337,16 @@ static func _kept_apart_burning(p: Perception, v_des: Vector3, burner_id: int, a
 		var closing_now: float = maxf(-(p.velocity - c_velocity).dot(away), 0.0)
 		if d >= SEPARATION_M + closing_now * SETTLE_S + closing_now * closing_now / (2.0 * a_stop):
 			continue
+		var mate: bool = burner_id == 0 or c.id != burner_id
 		if walls.size() < WALLS:
-			walls.append([away, d, c_velocity])
+			walls.append([away, d, c_velocity, mate])
 			continue
 		var far: int = 0
 		for k: int in range(1, walls.size()):
 			if walls[k][1] >= walls[far][1]:
 				far = k
 		if d < walls[far][1]:
-			walls[far] = [away, d, c_velocity]
+			walls[far] = [away, d, c_velocity, mate]
 	_sort_far_to_near(walls)
 	var out: Vector3 = v_des
 	var walled: bool = false
@@ -355,10 +356,10 @@ static func _kept_apart_burning(p: Perception, v_des: Vector3, burner_id: int, a
 		var into: float = -(out - (wall[2] as Vector3)).dot(away)
 		if into > 0.0:
 			out += away * into
-			walled = true
+			walled = walled or wall[3]
 		if d < SEPARATION_M:
 			out += away * ((SEPARATION_M - d) / SEPARATION_M * SEPARATION_MPS)
-			walled = true
+			walled = walled or wall[3]
 	return [out, walled]
 
 

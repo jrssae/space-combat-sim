@@ -359,7 +359,7 @@ impl FormationState {
             } else {
                 None
             };
-            // Kept off a friend and slowing, the ship keeps its nose and brakes on the retros: a turn toward the
+            // Kept off a wingmate and slowing, the ship keeps its nose and brakes on the retros: a turn toward the
             // wish would cost the braking that keeps it off.
             let braking = f64::from(dot(sub(v_des, p.velocity), p.velocity)) < 0.0;
             let heading = if walled && braking {
@@ -634,6 +634,7 @@ impl FormationState {
     // `kept_apart`, with row `burner` (the leader) burning at `accel`: it is kept off where its burn will have it moving
     // once the ship has settled, not where it moves now. A leader turned about brakes back into its wing harder than a
     // wingman still turning can, and a wish matched to its velocity now comes through it.
+    // Also whether a wingmate's wall changed the wish (the leader's is left to the slot's own braking).
     pub(super) fn kept_apart_burning(
         tick: &Tick,
         ship: &Ship,
@@ -653,7 +654,7 @@ impl FormationState {
         };
         // The walls in reach, at most `WALLS` of the nearest; the nearest has the last word, so a friend closing from
         // behind cannot push the wish into one braking ahead.
-        let mut walls = [(Vector3::ZERO, 0.0_f64, Vector3::ZERO); Self::WALLS];
+        let mut walls = [(Vector3::ZERO, 0.0_f64, Vector3::ZERO, false); Self::WALLS];
         let mut wall_count = 0;
         for &r in tick.contacts {
             let j = r as usize;
@@ -679,28 +680,29 @@ impl FormationState {
             ) else {
                 continue;
             };
+            let mate = j as i32 != burner;
             if wall_count < Self::WALLS {
-                walls[wall_count] = (away, d, c_velocity);
+                walls[wall_count] = (away, d, c_velocity, mate);
                 wall_count += 1;
             } else if let Some(far) = (0..Self::WALLS).max_by(|&a, &b| walls[a].1.total_cmp(&walls[b].1)) {
                 if d < walls[far].1 {
-                    walls[far] = (away, d, c_velocity);
+                    walls[far] = (away, d, c_velocity, mate);
                 }
             }
         }
         walls[..wall_count].sort_by(|a, b| b.1.total_cmp(&a.1));
         let mut out = v_des;
         let mut walled = false;
-        for &(away, d, c_velocity) in &walls[..wall_count] {
+        for &(away, d, c_velocity, mate) in &walls[..wall_count] {
             let into = -f64::from(dot(sub(out, c_velocity), away));
             if into > 0.0 {
                 out = add(out, scale(away, into as f32));
-                walled = true;
+                walled = walled || mate;
             }
             if d < Self::SEPARATION_M {
                 let push = (Self::SEPARATION_M - d) / Self::SEPARATION_M * Self::SEPARATION_MPS;
                 out = add(out, scale(away, push as f32));
-                walled = true;
+                walled = walled || mate;
             }
         }
         (out, walled)

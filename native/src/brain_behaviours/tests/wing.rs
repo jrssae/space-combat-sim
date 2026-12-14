@@ -231,9 +231,9 @@ fn a_wingman_between_a_friend_ahead_and_one_closing_from_behind_keeps_off_the_ne
 }
 
 #[test]
-fn a_joining_wingman_braking_off_a_friend_keeps_its_nose_on_the_wish() {
+fn a_joining_wingman_braking_off_a_wingmate_keeps_its_nose_on_the_wish() {
     // A wingmate 70 m ahead at 60 m/s, the wingman closing on it at 100 m/s, nose already on its wish, and its slot 300 m
-    // to the side: the wish brakes and slides. Kept off the friend it holds its nose on the wish and brakes on the
+    // to the side: the wish brakes and slides. Kept off the wingmate it holds its nose on the wish and brakes on the
     // retros instead of turning toward the change it asks for.
     let at = Vector3::new(0.0, 300.0, 9000.0);
     let mut bench = wing_bench(at + Vector3::new(0.0, 0.0, -1000.0), 1000.0, Some(at + Vector3::new(0.0, 0.0, -70.0)));
