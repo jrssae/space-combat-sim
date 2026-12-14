@@ -553,6 +553,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T118 | G | The chase camera kept through a pause (maintainer, 2026-12-13): the target and comms menus froze it behind a ship drifting back | - | Sonnet | in progress |
 | T119 | G | A quit that never hangs (maintainer) | - | Opus | not started |
 | T120 | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (maintainer, 2026-12-13): T89's far mesh for both pieces of Babylon 5 and for the strike carrier, every capital rotor's far piece, and T78's HUD wireframe drawn from them, rotating sections included; tests | T89, T78 | Opus | in progress |
+| T121 | E | Bay doors on the sim clock (maintainer, 2026-12-14): `BayDoorNode` moves on the physics tick, not `_process`, so liners dock and shuttles clear at any sim speed (found by T113's S5) | - | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
@@ -864,6 +865,10 @@ Read the [task file](m10/T119.md).
 
 Read the [task file](m10/T120.md).
 
+### M10-T121 Bay doors on the sim clock
+
+Read the [task file](m10/T121.md).
+
 ## Task files
 
 - [M10-T01 References, identifications and lengths](m10/T01.md)
@@ -947,3 +952,4 @@ Read the [task file](m10/T120.md).
 - [M10-T118 The chase camera kept through a pause](m10/T118.md)
 - [M10-T119 A quit that never hangs](m10/T119.md)
 - [M10-T120 Far meshes for Babylon 5, the raider strike carrier and every rotating section](m10/T120.md)
+- [M10-T121 Bay doors on the sim clock](m10/T121.md)
