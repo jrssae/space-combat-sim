@@ -551,8 +551,8 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T116 | E | Traffic control at the gates: traffic, encounters, missions, carriers, liners, arrivals and parked departures (M9.6-T20's and T21's breaks) | T115 | Opus | not started |
 | T117 | E | Traffic control at the bays: the cargo bay (Q138), the Asimov, the Omega's bays, carriers' launch and recovery | T115 | Opus | not started |
 | T118 | G | The chase camera kept through a pause (maintainer, 2026-12-13): the target and comms menus froze it behind a ship drifting back | - | Sonnet | in progress |
-| T119 | G | A quit that never hangs (maintainer) | - | Opus | in progress |
-| T120 | G | The first launch's shader build: a screen with its progress, and several times faster on a Mac (maintainer, 2026-12-14) | T119 | Opus | in progress |
+| T119 | G | A quit that never hangs (maintainer) | - | Opus | done |
+| T120 | G | The first launch's shader build: a screen with its progress, and several times faster on a Mac (maintainer, 2026-12-14) | T119 | Opus | done |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | T41 | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | T42 | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
