@@ -553,7 +553,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T118 | G | The chase camera kept through a pause (maintainer, 2026-12-13): the target and comms menus froze it behind a ship drifting back | - | Sonnet | in progress |
 | T119 | G | A quit that never hangs (maintainer) | - | Opus | not started |
 | T120 | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (maintainer, 2026-12-13): T89's far mesh for both pieces of Babylon 5 and for the strike carrier, every capital rotor's far piece, and T78's HUD wireframe drawn from them, rotating sections included; tests | T89, T78 | Opus | in progress |
-| T121 | E | Bay doors on the sim clock (maintainer, 2026-12-14): `BayDoorNode` moves on the physics tick, not `_process`, so liners dock and shuttles clear at any sim speed (found by T113's S5) | - | Opus | not started |
+| T121 | E | Bay doors on the sim clock (maintainer, 2026-12-14): `BayDoorNode` moves on the physics tick, not `_process`, so liners dock and shuttles clear at any sim speed (found by T113's S5) | - | Opus | in progress |
 | T122 | F | Raider strike carrier rebuilt to the capital-ship recipe (maintainer, 2026-12-14): a gap audit against the capital framework, then `docs/howto-capital-ship.md` step by step, Q25 to Q30 kept unless the interview changes them | T99, T120 | Fable | not started |
 | T123 | G | Sound selection in the fighter and capital recipes (maintainer, 2026-12-14): every sound a hull makes picked from the library or made in `tools/procgen`, approved by the maintainer by A/B listening, recorded as data per hull | T91, T99 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
