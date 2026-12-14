@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..core.context import AssetOutputs, BuildContext
-from . import app_icon, asteroids, b5_interior, babylon5_station, babylon5_station_ref, brakiri_bokmai, capital_hulls, capital_test_cruiser
+from . import app_icon, asteroids, b5_interior, babylon5_station, babylon5_station_ref, babylon5_station_scaled, brakiri_bokmai, capital_hulls, capital_test_cruiser
 from . import cargo_pod_craft, centauri_brezebel, centauri_sentri, centauri_shuttle, drazi_sky_serpent
 from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
 from . import grid_heavy_cannon
@@ -24,6 +24,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "b5_interior": b5_interior.build,
     "babylon5_station": babylon5_station.build,
     "babylon5_station_ref": babylon5_station_ref.build,
+    "babylon5_station_scaled": babylon5_station_scaled.build,
     "brakiri_bokmai": brakiri_bokmai.build,
     "capital_hulls": capital_hulls.build,
     "capital_test_cruiser": capital_test_cruiser.build,
@@ -64,9 +65,12 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     **planet.BUILDERS,
 }
 
-# Assets built from a source that is not in the repository, each with what says why it cannot be built here (an empty string: it can).
-# ``list`` and ``build all`` leave such an asset out and say so.
-NEEDS_SOURCE: dict[str, Callable[[], str]] = {"babylon5_station_ref": babylon5_station_ref.missing}
+# Assets built from a source that is not in the repository or that another build leaves, each with what says why it is left out here (an
+# empty string: it is not). ``list`` and ``build all`` leave such an asset out and say so; building it by name still tries.
+NEEDS_SOURCE: dict[str, Callable[[], str]] = {
+    "babylon5_station_ref": babylon5_station_ref.missing,
+    "babylon5_station_scaled": babylon5_station_scaled.left_out,
+}
 
 
 def buildable() -> tuple[list[str], dict[str, str]]:
