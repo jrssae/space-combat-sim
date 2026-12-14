@@ -80,23 +80,23 @@ func test_events_keep_their_pace_another_kind_standing_in_when_one_cannot_start(
 	assert_gt(stood_in, 0, "a patrol the two allies could not fly gave way to another kind")
 
 
-func test_free_flight_keeps_the_pace_with_the_station_run() -> void:
-	# The shipped pools: traffic on the station's run, raids for the station, the station's wing beside the patrols.
-	await _pace(EncounterDirector.pools_file(&"free_flight"))
-	assert_gt(main.traffic.alive_count(), 0, "the run is going")
-
-
-func test_the_schedule_does_not_stall_at_the_cap_with_patrols_and_civilians_about() -> void:
-	# Seed 5 with the shipped pools once filled the cap with two patrols, a raid's fighters and the station
-	# run's civilians, and the next raid waited for minutes. Civilians on the run no longer count, and a held event starts with
-	# what fits (three at least), so no event waits long once it is due.
+func test_free_flight_keeps_the_pace_with_the_station_run_and_does_not_stall_at_the_cap() -> void:
+	# The shipped pools: traffic on the station's run, raids for the station, the station's wing beside the patrols. Seed 5
+	# with them once filled the cap with two patrols, a raid's fighters and the station run's civilians, and the next raid
+	# waited for minutes. Civilians on the run no longer count, and a held event starts with what fits (three at least), so no
+	# event waits long once it is due. Nobody is shot down here, so the cap fills: each gap is the schedule's 10 to 30 s plus
+	# what the event waited for room.
 	DebugConsole.flags.invulnerable = true
 	Settings.set_value(&"encounter_interval_s", 20.0)
 	main = await _make_main(true, EncounterDirector.pools_file(&"free_flight"))
 	var director: EncounterDirector = _director()
 	var waited: Array[float] = [0.0, 0.0]  # this wait, the longest
 	var raids: Array[int] = [0]
+	var starts: Array[float] = []
+	var held_before: Array[float] = []  # how long each event waited for room before it started
 	director.event_started.connect(func(e: EncounterEvent) -> void:
+		starts.append(e.time_s)
+		held_before.append(waited[0])
 		raids[0] += 1 if e.kind == &"raid" else 0)
 	var last_s: Array[float] = [director.elapsed_s]
 	await _fly(240.0, func() -> bool:
@@ -106,6 +106,12 @@ func test_the_schedule_does_not_stall_at_the_cap_with_patrols_and_civilians_abou
 		waited[1] = maxf(waited[1], waited[0])
 		return false)
 	assert_lt(waited[1], 40.0, "no event waits long once due (longest %.1f s)" % waited[1])
+	var tick: float = 1.0 / 60.0
+	if not starts.is_empty():
+		assert_between(starts[0], 10.0 - tick, 30.0 + held_before[0] + 2.0 * tick, "the first comes its gap after encounters turn on")
+	for i: int in range(1, starts.size()):
+		assert_between(starts[i] - starts[i - 1], 10.0 - tick, 30.0 + held_before[i] + 2.0 * tick, "the gap before event %d" % i)
+	assert_gt(main.traffic.alive_count(), 0, "the run is going")
 	assert_gte(director.events_started, 9, "an event every 10 to 30 s, never held behind the cap")
 	assert_gte(raids[0], 3, "raids among them, the patrols and the run's civilians notwithstanding")
 	assert_gt(main.traffic.encounter_count(), 0, "the run's civilians were about")
