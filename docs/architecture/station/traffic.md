@@ -142,9 +142,10 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   (M7-T61: a lane's hold that asks for a turn keeps the roll; the brake stopped it, and the Narn transport's 46 m span, left
   25 degrees askew, met the doorway's edge), and lets go once wholly out; a freighter in the hold at the bay has its cargo carried (`FreighterCargo`, `freighter_unloading` or
   `freighter_loading`) and, when the bots are done, flies its lane's last leg (a new lane from where it holds); a lane that
-  ended leaves through the gate (`Jumpgate.departure_route`, `send_departure`) or 12 km straight on, then the ship is
-  released (`undocked`, `freighter_left`). `raid(n, scramble)` acquires raiders with the station as objective, out of the
-  gate when there is one. **The run (M7-T56)** runs while the `EncounterDirector` is on with `station_run` (or `traffic auto
+  ended leaves through the gate (`Jumpgate.departure_route`, asking the gate's traffic control as a group of one, M10-T116)
+  or 12 km straight on, then the ship is released (`undocked`, `freighter_left`). `raid(n, scramble)` acquires raiders with the
+  station as objective, out of the gate when there is one (the raid one arrival, out of one opening). **The run (M7-T56)**
+  runs while the `EncounterDirector` is on with `station_run` (or `traffic auto
   on`): `lane_ships` (5) civilians on their way between the gate and the station, placed along the line from a lane's first
   point to the gate when it starts (arriving and leaving by turns), then one more (through the gate to the docking bay or a
   Saturn to the cargo bay, or undocking) whenever one has docked or left, at least `lane_spacing_s` (40 s) apart, one freighter
@@ -159,15 +160,16 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   slot): before M7-T56 a departing ship took its lane's end for its departure route's and was let go 5 km out.
 - **Liners (M10-T53, Q85; `LinerTraffic`, numbers in `data/station/traffic.json` `liner`).** An Asimov liner's call is a
   `LinerVisit` (liner_visit.gd) that `StationTraffic` steps with its own ships: phases `gate`, `inbound`, `holding`, `outbound`.
-  - **The liner** is a `CapitalShip` built when the gate's arrival vortex is open (`Jumpgate.request_arrival`,
+  - **The liner** is a `CapitalShip` built when the gate's arrival vortex is open (asked of the gate's traffic control,
     `bring_through`), out of the low-attention tier for its visit and flown by its helm's orders (`CapitalShip.set_course`),
     which `LinerTraffic` gives twice a second: at traffic cruise (120 m/s) toward its **standoff spot**, slowing by
     `sqrt(2 a d)` with `brake_mps2` 0.2 (the hull's retros give 0.3), its bow turned at the docking bay's waiting points for
     the last 600 m, then holding there. The two spots are 2.5 km to the gate's side of the docking lane, 1.5 km above and below
     its axis and 3 km out from the mouth (station frame `[2500, +-1500, -6500]`): off the sphere, between the run's two sides
     and clear of both lanes. About 11.5 min from the gate to the spot. Leaving, it flies to a point 6 km out on the gate's
-    axis and on through (`Jumpgate.send_departure`; the vortex opens for it as for any departure); one the vortex did not
-    take (an arrival had the gate) is let go 1.5 km past it. A pair comes out of the gate one at a time (3 km apart) and
+    axis and on through (asked of the gate's traffic control; the vortex opens for it as for any departure). While the control
+    holds it (an arrival has the gate and it can still stop) it holds short: stopped on the axis, or where it is off it
+    (M10-T116); one the vortex did not take is let go 1.5 km past it. A pair comes out of the gate one at a time (3 km apart) and
     leaves 8 km apart, and no liner comes out while another flies out toward the gate (the two ways share its axis).
   - **The shuttles** are the hangar's own two (`CapitalHangar`, its `auto` off: `launch`, `recall`). Let go ahead of the bay
     a craft gets a `civilian` pilot (`AiPilotDriver.brain`) and joins the docking bay's queue as any docking ship

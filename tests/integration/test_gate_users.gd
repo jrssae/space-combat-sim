@@ -209,6 +209,25 @@ func test_a_liner_holds_short_for_an_arrival_then_goes() -> void:
 	assert_eq(gate.missed, 0)
 
 
+func test_a_station_raid_comes_out_of_the_gate_as_one_group() -> void:
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	var traffic: StationTraffic = main.traffic
+	var before: int = traffic.alive_of(&"raid")
+	assert_eq(traffic.raid(3, false), "", "a raid of three sent at the station")
+	var tickets: Array[TrafficTicket] = gate.traffic.arrivals()
+	assert_eq(tickets.size(), 1, "one arrival for the whole raid")
+	if tickets.is_empty():
+		return
+	assert_eq(tickets[0].placers.size(), 3, "every raider on the one ticket")
+	var openings: Array[int] = [0]
+	var watch: Callable = _opening_counter(gate, JumpVortex.Direction.ARRIVAL, openings)
+	await _fly(GUARD_S, func() -> bool: watch.call(); return traffic.alive_of(&"raid") == before + 3)
+	assert_eq(traffic.alive_of(&"raid"), before + 3, "all three out")
+	assert_eq(openings[0], 1, "out of one opening")
+
+
 ## A guard against a ship that never gets through, s (not a design bound).
 const GUARD_S: float = 240.0
 

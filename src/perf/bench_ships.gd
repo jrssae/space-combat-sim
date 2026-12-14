@@ -299,13 +299,13 @@ func _through_gate(i: int, rest: Vector3) -> void:
 	var angle: float = float(k) * 2.39996323
 	var offset := Vector3(cos(angle) * r * Jumpgate.DEFAULT_SIDE_RADIUS_M / Jumpgate.DEFAULT_ARM_RADIUS_M, sin(angle) * r, 0.0)
 	var g: Jumpgate = gate
-	gate.request_arrival(func() -> void:
+	gate.traffic.ask_arrival(func() -> void:
 		if not _is_running.call() or g != gate:
 			return
 		var placed: Combatant = _place_fighter(i, Vector3.ZERO, g.arrival_transform(offset),
 				g.arrival_velocity() + _services.world.rest_velocity())
 		if placed != null:
-			g.bring_through(placed.ship))
+			g.bring_through(placed.ship), false, "bench")
 
 
 # The battle's gate far below its first fight, facing up into it; made for a run that needs it, freed when it ends.
