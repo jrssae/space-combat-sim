@@ -290,15 +290,9 @@ class MacPresetTests(unittest.TestCase):
         self.assertEqual(mac["export_path"], "build/macos/B5 Space Combat Sim.app")
         self.assertEqual(mac["application/icon"], "res://assets/generated/app_icon/icon.png")
 
-    def test_the_app_claims_only_the_macos_the_engine_runs_on(self) -> None:
-        """Godot's own Apple Silicon build needs this version; a lower claim would open the app where it cannot run. The preset's
-        own value is the baked shaders' target, so the build script writes the claim."""
-        script = (ROOT / "scripts" / "build_release.sh").read_text(encoding="utf-8")
-        self.assertIn('MACOS_FLOOR="13.0"', script.splitlines())
-        for key in ("LSMinimumSystemVersion", "LSMinimumSystemVersionByArchitecture.arm64"):
-            self.assertIn(key, script)
-
-    def test_the_mac_shaders_are_baked_for_a_macos_that_runs_all_of_them(self) -> None:
+    def test_the_app_claims_only_a_macos_that_runs_its_baked_shaders(self) -> None:
+        """The version is also what the shaders are baked for: below 14 the largest do not load and print errors. It may never go
+        below 13, which Godot's own Apple Silicon build needs."""
         mac = preset("macOS release")
         self.assertEqual(mac["shader_baker/enabled"], "true")
         self.assertEqual(mac["application/min_macos_version_arm64"], "14.00")

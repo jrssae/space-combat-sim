@@ -27,8 +27,6 @@ GODOT="$(godot_default_bin)"
 VERSION="$(sed -n 's/^GODOT_VERSION="\(.*\)"$/\1/p' "${ROOT}/scripts/setup_export_templates.sh")"
 [[ -n "${VERSION}" ]] || { echo "build_release.sh: could not read GODOT_VERSION from scripts/setup_export_templates.sh" >&2; exit 1; }
 VERSION="${VERSION/-/.}"
-# The oldest macOS the engine's own Apple Silicon build runs on (docs/architecture/platforms.md, the macOS floor).
-MACOS_FLOOR="13.0"
 SMOKE=1
 GEN=1
 UNSIGNED=0
@@ -175,11 +173,6 @@ if is_macos; then
     # shown name (menu bar, Finder, Dock) is set here, before signing seals the plist.
     for key in CFBundleName CFBundleDisplayName; do
         plutil -replace "${key}" -string "B5 Space Combat Sim" "${BIN}/Contents/Info.plist"
-    done
-    # The preset's version is what the baked shaders are made for: macOS 14, the first that can run all of them as baked. The app
-    # itself runs on what the engine runs on; there macOS 13 builds its shaders at the first launch.
-    for key in LSMinimumSystemVersion LSMinimumSystemVersionByArchitecture.arm64; do
-        plutil -replace "${key}" -string "${MACOS_FLOOR}" "${BIN}/Contents/Info.plist"
     done
     if (( UNSIGNED )); then
         # CI has no Developer ID: an ad-hoc signature is enough for Apple Silicon to run the app it built.
