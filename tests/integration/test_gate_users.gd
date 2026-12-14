@@ -228,6 +228,38 @@ func test_a_station_raid_comes_out_of_the_gate_as_one_group() -> void:
 	assert_eq(openings[0], 1, "out of one opening")
 
 
+func test_a_departure_the_low_attention_tier_parked_still_goes_through() -> void:
+	var gate: Jumpgate = await _launch()
+	if gate == null:
+		return
+	var tier: TierDirector = TierDirector.current()
+	if tier == null or TierDirector.radius_m() <= 0.0:
+		pending("the low-attention tier is off here")
+		return
+	assert_true(_run("spawn ally ai 3000").ok)
+	var ship: Ship = main.ships.alive(ShipPool.ALLY_TYPE)[0].ship
+	var heading: Vector3 = gate.global_basis * Vector3.BACK
+	ship.reset_to(Transform3D(Basis.looking_at(heading, gate.global_basis.y), gate.global_transform * Vector3(0.0, 0.0, -2500.0)))
+	ship.linear_velocity = main.world.rest_velocity() + heading * 100.0
+	var parked: bool = false
+	for i: int in 120:  # its pilot is hosted by the native brains a few ticks after it spawns
+		await get_tree().physics_frame
+		parked = tier.demote_body(ship.get_instance_id())
+		if parked:
+			break
+	assert_true(parked, "the tier parks it (exempt %s)" % ship.tier_exempt)
+	if not parked:
+		return
+	assert_true(ship.is_tier_parked(), "parked by the tier")
+	var through: Array[bool] = [false]
+	gate.traffic.ask_departure([ship] as Array[Node3D], func(_body: Node3D) -> void: through[0] = true, {}, "parked")
+	assert_false(ship.is_tier_parked(), "asked through, it is back in full play")
+	assert_true(ship.tier_exempt, "and kept out of the tier while it asks")
+	await _fly(GUARD_S, func() -> bool: return through[0])
+	assert_true(through[0], "through the gate, its call run")
+	assert_eq(gate.missed, 0)
+
+
 ## A guard against a ship that never gets through, s (not a design bound).
 const GUARD_S: float = 240.0
 

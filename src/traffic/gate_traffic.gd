@@ -40,12 +40,15 @@ func step(control: TrafficControl) -> void:
 func asked(control: TrafficControl, ticket: TrafficTicket) -> void:
 	for entry: Dictionary in ticket.entries:
 		var body := entry["body"] as Node3D
+		if (body is Ship or body is CapitalBody) and not entry.has("tier_was"):
+			# A ship asked through stays in full play: the low-attention tier would park it, and a parked ship is lost to
+			# the gate. One the tier parked before it asked is brought back now.
+			entry["tier_was"] = bool(body.get("tier_exempt"))
+			body.set("tier_exempt", true)
+			if body.has_meta(TierDirector.TIER_META) and TierDirector.current() != null:
+				TierDirector.current().promote_body(body.get_instance_id())
 		if ticket.kind == TrafficTicket.DEPART and not entry.has("z") and body != null and body.is_inside_tree():
 			entry["z"] = gate.to_local(body.global_position).z  # which side of the plane it starts on
-		var ship := body as Ship
-		if ship != null and not entry.has("tier_was"):
-			entry["tier_was"] = ship.tier_exempt
-			ship.tier_exempt = true  # a ship asked through stays in full play: the low-attention tier would park it
 		if ticket.kind == TrafficTicket.DEPART and not entry.has("lane"):
 			entry["lane"] = group_lane(ticket.entries.find(entry))
 	if ticket.kind == TrafficTicket.ARRIVE:
@@ -100,9 +103,9 @@ func step_arrivals(control: TrafficControl) -> void:
 
 func let_go(_control: TrafficControl, entry: Dictionary) -> void:
 	_release_flown(entry)
-	var ship := entry.get("body") as Ship
-	if ship != null and is_instance_valid(ship) and entry.has("tier_was"):
-		ship.tier_exempt = bool(entry["tier_was"])
+	var body: Variant = entry.get("body")
+	if is_instance_valid(body) and entry.has("tier_was"):
+		(body as Node).set("tier_exempt", bool(entry["tier_was"]))
 
 
 func describe() -> PackedStringArray:
