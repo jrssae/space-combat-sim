@@ -337,3 +337,60 @@ func test_a_carrier_with_no_cradles_holds_its_course_until_its_drive_has_recharg
 	assert_eq(run.state, CarrierRun.State.LEAVING, "recharged, it opens its point out")
 	await _fly(30.0, func() -> bool: return carriers.carriers_departed > departed)
 	assert_eq(carriers.carriers_departed, departed + 1)
+
+
+# Whether `ship` is held by `dock` and still flying home (not yet drawn in).
+func _flying_home(dock: CarrierDock, ship: Ship) -> bool:
+	for entry: Dictionary in dock.held_entries():
+		if entry["ship"] == ship:
+			return bool(entry["returning"]) and bool(entry["flying"])
+	return false
+
+
+func test_a_fighter_coming_home_holds_for_a_launch_beside_its_pad_and_a_launch_waits_for_one_coming_home() -> void:
+	var run: CarrierRun = await _bring_in_docked()
+	var cap: CapitalStandin = run.carrier
+	var dock: CarrierDock = cap.dock
+	run.options["recall_left"] = 0  # only the test calls its fighters home
+	var a: Ship = run.fighters[0] as Ship
+	var b: Ship = run.fighters[1] as Ship
+	var c: Ship = run.fighters[2] as Ship
+	assert_true(dock.dock_now(b), "one fighter back on a pad at once")
+	var pad_b: int = dock.cradles.first_in(CarrierCradles.State.DOCKED)
+	var pad_a: int = -1
+	for i: int in dock.cradles.count():
+		if i != pad_b and dock.cradles.positions[i].distance_to(dock.cradles.positions[pad_b]) < HangarTraffic.PAD_NEAR_M:
+			pad_a = i
+			break
+	assert_gt(pad_a, -1, "a pad beside it")
+	if pad_a < 0:
+		return
+	assert_true(dock.recall_to(a, pad_a))
+	var to_approach: Callable = func(ship: Ship, pad: int) -> float:
+		return ship.global_position.distance_to(cap.global_transform * dock.cradles.approach_point(pad))
+	await _fly(120.0, func() -> bool: return float(to_approach.call(a, pad_a)) < 15.0)
+	assert_eq(dock.scramble(), 1, "the pad beside it launches at once (a scramble is one group sent at once)")
+	var waited: Array[bool] = [false]
+	var cut_in: Array[bool] = [false]
+	await _fly(90.0, func() -> bool:
+		if dock.is_handling(b) and not _flying_home(dock, a):
+			cut_in[0] = true
+		if dock.is_handling(b) and _flying_home(dock, a) and float(to_approach.call(a, pad_a)) < 40.0:
+			waited[0] = true
+		return dock.is_docked(a))
+	assert_true(waited[0], "it held by its approach point while the launch beside it was leaving (Q142)")
+	assert_false(cut_in[0], "and was not drawn in meanwhile")
+	assert_true(dock.is_docked(a), "it docked once the launch had left")
+	assert_true(dock.dock_now(b), "the launched fighter back on a pad")
+	var pad_c: int = dock.cradles.first_in(CarrierCradles.State.FREE)
+	assert_true(dock.recall_to(c, pad_c))
+	await _fly(120.0, func() -> bool: return float(to_approach.call(c, pad_c)) < HangarTraffic.RETURN_CLEAR_M - 50.0)
+	assert_eq(dock.launch_all(), 2, "the two fighters on their pads are told to launch")
+	var early: Array[bool] = [false]
+	await _fly(120.0, func() -> bool:
+		if _flying_home(dock, c) and (not dock.is_docked(a) or not dock.is_docked(b)):
+			early[0] = true
+		return dock.is_docked(c) and not dock.is_docked(a) and not dock.is_docked(b) and dock.busy_count() == 0)
+	assert_false(early[0], "no launch while a fighter came home within %.0f m of its pad" % HangarTraffic.RETURN_CLEAR_M)
+	assert_true(dock.is_docked(c), "it docked")
+	assert_false(dock.is_docked(a) or dock.is_docked(b), "and the launches went after")

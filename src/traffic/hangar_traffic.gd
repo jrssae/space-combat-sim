@@ -5,10 +5,15 @@ extends TrafficRules
 ## asked: a wing's fighters go as one group with nothing cutting in, and each bay sends the first craft of its own queue
 ## (`queue_of`). A craft coming home holds a ticket of its own, held while it flies in and cleared once it is drawn in; of
 ## the craft waiting at one lane's approach point the nearest goes first (`may_capture`). A bay launches nothing while a craft
-## coming home is within `RETURN_CLEAR_M` of its approach point (`returning_near`). The flying stays the dock's own.
+## coming home is within `RETURN_CLEAR_M` of its approach point (`returning_near`). A raider carrier's pads keep the same rule
+## scaled to the pads: a launch waits while a craft coming home is within `RETURN_CLEAR_M` of its pad's approach point
+## (`pad_may_launch`), and a craft coming home holds at its approach point while a launch from a pad within `PAD_NEAR_M` of its
+## own is still leaving (`pad_clear`). A scramble is one group sent at once. The flying stays the dock's own.
 
 ## A bay launches nothing while a craft coming home is this near its approach point, m.
 const RETURN_CLEAR_M: float = 400.0
+## A craft coming home to a pad holds while a launch from a pad this near its own is still leaving, m.
+const PAD_NEAR_M: float = 100.0
 
 var dock: CarrierDock = null
 
@@ -58,7 +63,8 @@ func clear(bay: String = "") -> Array[StringName]:
 			continue
 		for entry: Dictionary in ticket.entries.duplicate():
 			if bay.is_empty() or str(entry.get("bay", "")) == bay:
-				types.append(entry["type"] as StringName)
+				if entry.has("type"):
+					types.append(entry["type"] as StringName)
 				dock.traffic.drop_entry(entry)
 		if ticket.is_empty():
 			dock.traffic.aborted += 1
@@ -92,6 +98,35 @@ func may_capture(ship: Ship, index: int) -> bool:
 				or not is_instance_valid(other):
 			continue
 		if other.global_position.distance_to(point) < mine:
+			return false
+	return true
+
+
+## Whether pad `cradle`'s launch is waiting already.
+func pad_queued(cradle: int) -> bool:
+	for entry: Dictionary in queue_of(""):
+		if int(entry.get("cradle", -1)) == cradle:
+			return true
+	return false
+
+
+## Whether a pad's launch may go now: no craft coming home is within `RETURN_CLEAR_M` of its own pad's approach point.
+func pad_may_launch() -> bool:
+	var hull: Transform3D = dock.carrier().global_transform
+	for entry: Dictionary in dock.held_entries():
+		var craft: Ship = entry["ship"]
+		if bool(entry["returning"]) and bool(entry["flying"]) and is_instance_valid(craft) and craft.global_position.distance_to(
+				hull * dock.cradles.approach_point(int(entry["cradle"]))) < RETURN_CLEAR_M:
+			return false
+	return true
+
+
+## Whether a craft coming home to pad `index` may be drawn in now: no launch from a pad within `PAD_NEAR_M` of it is still
+## leaving.
+func pad_clear(index: int) -> bool:
+	for entry: Dictionary in dock.held_entries():
+		if not bool(entry["returning"]) and dock.cradles.positions[int(entry["cradle"])].distance_to(
+				dock.cradles.positions[index]) < PAD_NEAR_M:
 			return false
 	return true
 
