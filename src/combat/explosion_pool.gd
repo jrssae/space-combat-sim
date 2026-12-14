@@ -199,11 +199,16 @@ func spawn(radius_m: float, velocity: Vector3, at: Vector3, reduced: bool = fals
 	return slot
 
 
+## How far behind the last tick a frame `fraction` of the way through the next one draws, in sim seconds.
+static func drawn_behind_s(fraction: float) -> float:
+	return (1.0 - fraction) * SimClock.tick_s()
+
+
 ## Ages every explosion `delta` seconds, frees the finished slots and draws the rest. Public for tests.
 func advance(delta: float) -> void:
 	var behind_s: float = 0.0
 	if is_inside_tree() and not Engine.is_in_physics_frame():
-		behind_s = (1.0 - Engine.get_physics_interpolation_fraction()) / float(Engine.physics_ticks_per_second)
+		behind_s = drawn_behind_s(Engine.get_physics_interpolation_fraction())
 	var fires: int = 0
 	var flashes_drawn: int = 0
 	for i: int in CAPACITY:

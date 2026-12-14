@@ -104,7 +104,7 @@ func begin(services: GameServices, standins: StandinDirector, plan: Array[Dictio
 func tick(sim_tick: int) -> void:
 	if arrivals != null and (_next_point < arrivals.points.size() or not _rider_queue.is_empty()):
 		var spawn_started: int = Time.get_ticks_usec()  # profiling only
-		if open_due(float(sim_tick) / float(Engine.physics_ticks_per_second)) == 0:
+		if open_due(float(sim_tick) * SimClock.tick_s()) == 0:
 			_bring_riders(RIDERS_PER_TICK)
 		_arrival_spawn_us = maxi(_arrival_spawn_us, Time.get_ticks_usec() - spawn_started)
 

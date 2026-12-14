@@ -84,8 +84,7 @@ func rail(world: Node3D, system: StarSystem, place: StringName, offset: PackedFl
 func orbit(world: Node3D, system: StarSystem, body: StringName, state: PackedFloat64Array, time_s: float) -> bool:
 	if not _take_system(world, system, body):
 		return false
-	var dt: float = 1.0 / float(Engine.physics_ticks_per_second)
-	if not _sim.core.frame_anchor_in_orbit(system.index_of(body), state, time_s, dt):
+	if not _sim.core.frame_anchor_in_orbit(system.index_of(body), state, time_s, _tick_s()):
 		push_warning("WorldFrame: %s cannot fall round %s from %s" % [world.name, body, state])
 		return false
 	anchor_offset = PackedFloat64Array([0.0, 0.0, 0.0])
@@ -194,7 +193,7 @@ func on_rail() -> bool:
 func anchor_state() -> PackedFloat64Array:
 	if star_system == null or not _has_core():
 		return PackedFloat64Array()
-	var raw: PackedFloat64Array = _sim.core.frame_anchor_state(1.0 / float(Engine.physics_ticks_per_second))
+	var raw: PackedFloat64Array = _sim.core.frame_anchor_state(_tick_s())
 	return raw.slice(1) if raw.size() == 7 else PackedFloat64Array()
 
 
@@ -246,7 +245,7 @@ func _has_core() -> bool:
 
 # The sim time one physics tick covers (what `delta` is), with the engine's time scale in it.
 static func _tick_s() -> float:
-	return Engine.time_scale / float(Engine.physics_ticks_per_second)
+	return SimClock.tick_s()
 
 
 func _take_system(world: Node3D, system: StarSystem, id: StringName) -> bool:

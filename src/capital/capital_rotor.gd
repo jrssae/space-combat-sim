@@ -141,7 +141,7 @@ func snap() -> void:
 
 ## The turn as drawn `fraction` of the way through the frame's tick.
 func visual_angle(fraction: float) -> float:
-	return fposmod(angle + spin_rad_s * (fraction - 1.0) / float(Engine.physics_ticks_per_second), TAU)
+	return fposmod(angle + spin_rad_s * (fraction - 1.0) * SimClock.tick_s(), TAU)
 
 
 # Whether the player flies within the near radius of its skin (the think rate's rule, M4-T04), with a margin to leave it; no

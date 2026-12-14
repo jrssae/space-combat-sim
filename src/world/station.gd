@@ -244,7 +244,7 @@ func _process(_delta: float) -> void:
 func visual_angle(fraction: float) -> float:
 	if not spinning:
 		return drum_angle
-	return fposmod(drum_angle + spin.rate_rad_s * (fraction - 1.0) / float(Engine.physics_ticks_per_second), TAU)
+	return fposmod(drum_angle + spin.rate_rad_s * (fraction - 1.0) * SimClock.tick_s(), TAU)
 
 
 ## Turns the drum's body (and its picture) to `angle` radians about +Z.

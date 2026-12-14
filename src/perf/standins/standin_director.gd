@@ -127,6 +127,13 @@ func _finish(now_s: float, mark_us: int, started_us: int) -> void:
 	_count(launched)
 
 
+## The native weapons' beats in ticks: `[interceptors, beams, a second]`, counted in sim time whatever the sim speed.
+static func tick_intervals() -> PackedInt32Array:
+	var second_ticks: int = SimClock.ticks_per_second()
+	return PackedInt32Array([maxi(1, roundi(TurretStandin.INTERCEPT_INTERVAL_S * second_ticks)),
+			maxi(1, roundi(BeamStandin.INTERVAL_S * second_ticks)), second_ticks])
+
+
 # One tick on the native rows: they decide the guns' shots, the interceptors' kills, the beams, the launches and the
 # mines' triggers in one call; this does what they decided, in the GDScript's order.
 func _step_native(native: NativeWeapons, delta: float, now_s: float, started_us: int) -> void:
@@ -136,10 +143,9 @@ func _step_native(native: NativeWeapons, delta: float, now_s: float, started_us:
 	for cap: CapitalStandin in _capitals:
 		if _flying(cap):
 			cap.step_engines(delta)
-	var intercept_ticks: int = maxi(1, roundi(TurretStandin.INTERCEPT_INTERVAL_S * Engine.physics_ticks_per_second))
-	var beam_ticks: int = maxi(1, roundi(BeamStandin.INTERVAL_S * Engine.physics_ticks_per_second))
-	var out: Array = native.rows.step(_tick, now_s, delta, intercept_ticks, beam_ticks, missile_target,
-			MAX_MISSILE_LAUNCHES_PER_TICK, Engine.physics_ticks_per_second)
+	var ticks: PackedInt32Array = tick_intervals()
+	var out: Array = native.rows.step(_tick, now_s, delta, ticks[0], ticks[1], missile_target,
+			MAX_MISSILE_LAUNCHES_PER_TICK, ticks[2])
 	var gun_rows: PackedInt32Array = out[0]
 	var bolt_at: PackedVector3Array = out[1]
 	var bolt_velocity: PackedVector3Array = out[2]
