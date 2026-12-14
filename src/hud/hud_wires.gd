@@ -2,8 +2,8 @@ class_name HudWires
 extends Node
 ## The HUD's damage wireframes: the hull the player flies (the YOU panel) and the target's (the target
 ## box), each a fixed `WirePreview` (the target menu's lines, `FeatureEdges`, held still from in front and above), its lines
-## coloured by zone (`WireDamage`). A capital is drawn from its far meshes, Babylon 5 from its pieces' whole meshes
-## (it has no far mesh), every other ship from its own hull mesh (with its mounted pods). The edges are found a slice a frame and kept for the session, shared with the
+## coloured by zone (`WireDamage`). A capital, Babylon 5 and the raider strike carrier are drawn from their far meshes, every
+## rotating section's too, every other ship from its own hull mesh (with its mounted pods). The edges are found a slice a frame and kept for the session, shared with the
 ## target menu. The HUD's feed calls `follow` every frame; a viewport draws a frame only when its hull or a colour changes.
 ## `HudPainter` draws the textures into the YOU and target rects on every canvas, the cockpit's screens too.
 ##
@@ -50,9 +50,9 @@ func target_texture() -> Texture2D:
 	return target.get_texture() if target != null and target.has_hull() else null
 
 
-## A body's wireframe parts (`WirePreview.show_hull`): its render pieces' meshes (`RenderPiece.wire_mesh`: a capital's far
-## meshes, Babylon 5's whole pieces, which have no far mesh), else a ship's hull mesh and its mounted pods; empty for anything
-## else.
+## A body's wireframe parts (`WirePreview.show_hull`): its render pieces' meshes (`RenderPiece.wire_mesh`: the far meshes of a
+## capital's or Babylon 5's pieces, the rotating ones posed as they turn), else the far mesh its asset names (the strike
+## carrier's), else a ship's hull mesh and its mounted pods, else a capital's drawn mesh; empty for anything else.
 static func parts_of(body: Node) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var body_3d := body as Node3D
@@ -65,13 +65,31 @@ static func parts_of(body: Node) -> Array[Dictionary]:
 		if mesh != null:
 			var at: Transform3D = piece.far_node.global_transform if piece.far_node != null else piece.global_transform
 			out.append({"mesh": mesh, "transform": inverse * at})
+	if not out.is_empty():
+		return out
+	var far: Mesh = far_mesh_of(body)
+	if far != null:
+		out.append({"mesh": far, "transform": Transform3D.IDENTITY})
+		return out
 	var ship := body as Ship
 	if out.is_empty() and ship != null and ship.hull_mesh() != null:
 		out.append({"mesh": ship.hull_mesh(), "transform": Transform3D.IDENTITY})
 		var pods: CargoPods = CargoPods.of(ship)
 		if pods != null:
 			out.append_array(pods.mounted_parts())
+	var capital := body as CapitalBody
+	if out.is_empty() and capital != null and capital.drawn_mesh() != null:
+		out.append({"mesh": capital.drawn_mesh(), "transform": Transform3D.IDENTITY})
 	return out
+
+
+## The far mesh a body's asset lists for its one hull mesh (`mesh.lods[0]`, the strike carrier's), or null.
+static func far_mesh_of(body: Node) -> Mesh:
+	var spec: ShipSpec = (body as Ship).spec if body is Ship else ((body as CapitalBody).spec if body is CapitalBody else null)
+	if spec == null or spec.asset_id.is_empty():
+		return null
+	var lod: Dictionary = FarMeshRange.lod_of(MeshAssets.read_manifest(spec.asset_id).get("mesh", {}))
+	return MeshAssets.load_textured(ShipSpec.ASSET_ROOT.path_join(spec.asset_id), lod) if not lod.is_empty() else null
 
 
 ## What names a body's hull: its asset (with its pod count), a capital's type, the station's name.
@@ -83,6 +101,8 @@ static func hull_key_of(body: Node) -> String:
 		return ship.spec.asset_id if count == 0 else "%s+%d pods" % [ship.spec.asset_id, count]
 	if body is CapitalShip:
 		return String((body as CapitalShip).type_id)
+	if body is CapitalBody and (body as CapitalBody).spec != null:
+		return (body as CapitalBody).spec.asset_id
 	return String(body.name) if body != null else ""
 
 

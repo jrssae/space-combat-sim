@@ -131,3 +131,73 @@ func test_a_capital_target_is_drawn_from_its_far_meshes_by_section() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_null(main.hud.frame.target_wire, "no target, no drawing")
+
+
+func test_every_capital_and_the_station_draw_their_rotating_sections_from_far_meshes() -> void:
+	var catalog: ShipCatalogData = ShipCatalog.data()
+	var rotors: int = 0
+	var spot: int = 0
+	for type: StringName in catalog.ids():
+		if catalog.role(type) != &"capital":
+			continue
+		var spec: ShipSpec = load(catalog.spec_path(type)) as ShipSpec
+		if not MeshAssets.read_manifest(spec.asset_id).get("pieces") is Dictionary:
+			continue  # one hull mesh (the strike carrier): its own test
+		var cap: CapitalShip = CapitalShip.create(type, Factions.EARTH_ALLIANCE, "Wire %s" % type, main.world.rest_velocity())
+		assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % type)
+		if cap == null:
+			continue
+		spot += 1
+		main.world.spawn(cap, main.world.to_universe(main.ship.global_position + Vector3.RIGHT * 12000.0 * spot), Basis.IDENTITY)
+		await wait_physics_frames(1)
+		var meshes: Array[Mesh] = _meshes(HudWires.parts_of(cap))
+		var pieces: Array[Node] = cap.find_children("*", "RenderPiece", true, false)
+		assert_eq(meshes.size(), pieces.size(), "%s: one part a piece" % type)
+		for node: Node in pieces:
+			var piece := node as RenderPiece
+			assert_not_null(piece.far_node, "%s: its %s has a far mesh" % [type, piece.name])
+			if piece.far_node != null:
+				assert_true(meshes.has(piece.far_node.mesh), "%s: its %s's far mesh is drawn" % [type, piece.name])
+		for rotor: CapitalRotor in cap.rotors:
+			rotors += 1
+			var turning: Array[Node] = rotor.visual_pivot.find_children("*", "RenderPiece", true, false)
+			assert_eq(turning.size(), 1, "%s: the rotor's picture" % type)
+			if turning.size() == 1:
+				assert_true(meshes.has((turning[0] as RenderPiece).wire_mesh()), "%s: its rotating %s is drawn" % [type, rotor.name])
+		cap.queue_free()
+	assert_gt(rotors, 1, "the Omega's drum and the Asimov's band at least")
+	var station: Station = main.far_props.station
+	assert_not_null(station)
+	if station == null:
+		return
+	var meshes: Array[Mesh] = _meshes(HudWires.parts_of(station))
+	var pieces: Array[Node] = station.find_children("*", "RenderPiece", true, false)
+	assert_eq(pieces.size(), 2, "Babylon 5's frame and its turning drum")
+	for node: Node in pieces:
+		var piece := node as RenderPiece
+		assert_not_null(piece.far_node, "Babylon 5's %s has a far mesh" % piece.name)
+		if piece.far_node != null:
+			assert_true(meshes.has(piece.far_node.mesh), "Babylon 5's %s is drawn from its far mesh" % piece.name)
+
+
+func test_the_strike_carrier_is_drawn_from_its_far_mesh() -> void:
+	var carrier: CapitalStandin = CapitalStandin.create(CapitalStandin.STRIKE_CARRIER, Factions.RAIDERS, "Wire carrier",
+			main.world.rest_velocity())
+	main.world.spawn(carrier, main.world.to_universe(main.ship.global_position - main.ship.global_basis.z * 3000.0), Basis.IDENTITY)
+	await wait_physics_frames(1)
+	assert_not_null(carrier.spec, "the strike carrier is generated (scripts/gen_assets.sh)")
+	var lod: Dictionary = FarMeshRange.lod_of(MeshAssets.read_manifest("raider_strike_carrier").get("mesh", {}))
+	assert_false(lod.is_empty(), "its manifest lists a far mesh")
+	var parts: Array[Dictionary] = HudWires.parts_of(carrier)
+	assert_eq(parts.size(), 1)
+	if parts.size() == 1 and not lod.is_empty():
+		assert_eq(parts[0]["mesh"], MeshAssets.load_textured(ShipSpec.ASSET_ROOT.path_join("raider_strike_carrier"), lod))
+		assert_ne(parts[0]["mesh"], carrier.drawn_mesh(), "not its full hull")
+	assert_eq(HudWires.hull_key_of(carrier), "raider_strike_carrier")
+
+
+func _meshes(parts: Array[Dictionary]) -> Array[Mesh]:
+	var out: Array[Mesh] = []
+	for part: Dictionary in parts:
+		out.append(part["mesh"] as Mesh)
+	return out

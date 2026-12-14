@@ -281,8 +281,14 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   the console's modes, a hulk's glow, the chunks).
 - **Known gaps.** The Nova keeps its side outline at 0.949 even at twice the budget (6.2 k): the thinning eats its thin side struts
   first. The full hull's window lights show as sharp dots at range (tiny triangles caught at pixel centres); the far atlas spreads
-  them into a faint glow of the same light. The raider carrier (112 m, a stand-in until T45) needs none: the importer's levels
-  already take it from 10.4 k to 1.3 k at 15 km. No intermediate level yet (the maintainer's call, after T68's Omega).
+  them into a faint glow of the same light. No intermediate level yet (the maintainer's call, after T68's Omega).
+- **Babylon 5 and the raider strike carrier (T120).** Both have far meshes for the HUD's wireframe (§18.20). The station's two
+  pieces (`babylon5_station.add_far_meshes_of`) take 9 000 triangles on a grid of 768 cells: its frame's thin solar arrays, edge
+  on in the front view, hold the 0.95 outline only there (frame 9.5 k, drum 4.4 k, against 31 k and 28 k). Their files end in
+  `_distant`, since `far` names the station's own farthest section tier. `RenderPiece` swaps them in at 63 km, beyond the
+  camera's far plane, so the station draws as before. The strike carrier's one hull mesh (`far_mesh.add_far_mesh`, a cruiser's
+  share, 2.8 k of 10.4 k) is listed in its manifest's `mesh.lods`, but nothing swaps it in: it is drawn by a plain mesh node
+  (`CapitalStandin`), and the importer's levels already take it to 1.3 k at 15 km.
 
 ### §22.16 Orders for an allied capital (T77, Q74, Q100, Q101)
 

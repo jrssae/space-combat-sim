@@ -36,8 +36,9 @@ from .isosurface import extract
 from .raster import dilate, rasterize
 from .silhouette import _fill
 from .textured_mesh import MAP_KEYS, import_sidecar
-from .uv_atlas import charts_of, pack
+from .uv_atlas import Chart, Packed, charts_of, pack
 
+FAR_SUFFIX = "far"  # the far mesh's files are the piece's own name with this after it
 FAR_SHARE = 0.03  # of the class's triangle budget: an Omega-size capital (100 k) draws about 3 k far away
 FAR_FROM_LENGTHS = 7.9  # the swap, in hull lengths: an Omega (1 714 m) fades over 12.2 to 14.9 km, about 100 px long on 1 080 lines
 FAR_MARGIN_SHARE = 0.1  # the cross-fade either side of the swap, a share of its distance
@@ -88,8 +89,8 @@ def far_from_m(length_m: float) -> float:
     return round(FAR_FROM_LENGTHS * float(length_m), 1)
 
 
-def far_name(stem: str) -> str:
-    return f"{stem}_far"
+def far_name(stem: str, suffix: str = FAR_SUFFIX) -> str:
+    return f"{stem}_{suffix}"
 
 
 def atlas_size(area_m2: float, largest: int = ATLAS_PX) -> int:
@@ -502,9 +503,10 @@ def _far_surface(surface: Mapping[str, Any], stem: str) -> dict[str, Any]:
 
 
 def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: float, length_m: float,
-              atlas_px: int = ATLAS_PX, cells: int = GRID_CELLS) -> tuple[dict[str, Any], list[Path]]:
+              atlas_px: int = ATLAS_PX, cells: int = GRID_CELLS, suffix: str = FAR_SUFFIX) -> tuple[dict[str, Any], list[Path]]:
     """The far mesh of the piece whose textured-mesh section is ``entry`` (files under ``out_dir``) on a hull ``length_m`` long
-    (its grid is ``cells`` along that length, whatever the piece's own size): its ``lods`` entry and the files written."""
+    (its grid is ``cells`` along that length, whatever the piece's own size): its ``lods`` entry and the files written. Its
+    files are named after the piece's with ``suffix``, which must not be a name the piece's own files already use."""
     out_dir = Path(out_dir)
     surfaces = list(entry["surfaces"])
     corners, uvs, owner = read_piece(out_dir / str(entry["file"]), surfaces)
@@ -523,9 +525,10 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-30)
     welded = Mesh(vertices, faces, np.zeros(len(faces), dtype=np.int64), (Material("far", (0.5, 0.5, 0.5)),))  # charts grow over shared edges
     area = 0.5 * float(np.linalg.norm(np.cross(corner_pos[:, 1] - corner_pos[:, 0], corner_pos[:, 2] - corner_pos[:, 0]), axis=1).sum())
-    atlas_px = atlas_size(area, atlas_px)
+    largest, atlas_px = atlas_px, atlas_size(area, atlas_px)
     charts = charts_of(welded, CHART_ANGLE_DEG)
-    packed = pack(charts, math.sqrt(area / (ATLAS_FILL * atlas_px * atlas_px)), atlas_px, GUTTER_PX)
+    packed = _packed(charts, area, atlas_px, largest)
+    atlas_px = packed.atlas_px
     uv01 = packed.face_uv01(len(faces))
     corner_normals = np.repeat(normal[:, None, :], 3, axis=1)
     buffers = rasterize(atlas_px, uv01, corner_pos, corner_normals, np.zeros(len(faces), dtype=np.int32),
@@ -539,7 +542,7 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
                  max(1.5 * packed.texel_m, 0.5 * grid.cell), grid.lo)
     mean_albedo = baked["albedo"].mean(axis=0)
 
-    stem = far_name(Path(str(entry["file"])).stem)
+    stem = far_name(Path(str(entry["file"])).stem, suffix)
     files: list[Path] = []
     maps: dict[str, np.ndarray] = {}
     for key in ("albedo", "orm", "emissive"):
@@ -580,6 +583,17 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     return lod, files
 
 
+def _packed(charts: list[Chart], area: float, atlas_px: int, largest: int) -> Packed:
+    """The charts packed on the atlas, made larger (up to ``largest``) while a small hull's many charts do not fit its gutters."""
+    while True:
+        try:
+            return pack(charts, math.sqrt(area / (ATLAS_FILL * atlas_px * atlas_px)), atlas_px, GUTTER_PX)
+        except ValueError:
+            if atlas_px >= largest:
+                raise
+            atlas_px *= 2
+
+
 def piece_shares(entries: Mapping[str, Mapping[str, Any]], total: int) -> dict[str, int]:
     """The far triangles of each piece: the total split by the pieces' full triangles, each at least ``MIN_PIECE_TRIANGLES``."""
     full = {name: max(int(e["mesh"]["triangles"]), 1) for name, e in entries.items()}
@@ -588,20 +602,34 @@ def piece_shares(entries: Mapping[str, Mapping[str, Any]], total: int) -> dict[s
 
 
 def add_far_meshes(out_dir: Path, manifest: dict[str, Any], ship_class: str, atlas_px: int = ATLAS_PX,
-                   cells: int = GRID_CELLS) -> list[Path]:
+                   cells: int = GRID_CELLS, length_m: float | None = None, suffix: str = FAR_SUFFIX,
+                   triangles: int | None = None) -> list[Path]:
     """Writes every piece's far mesh into ``out_dir`` and lists it in the piece's ``mesh.lods`` (in ``manifest``, changed in
-    place); returns the files written."""
+    place); returns the files written. Every piece has one, a rotating one too, posed with its piece. ``length_m`` is the
+    whole's length when the manifest has no ``dimensions_m`` (the station's); ``triangles`` the pieces' total when it is not
+    the class's."""
     pieces: dict[str, Any] = manifest["pieces"]
-    length = float(manifest["dimensions_m"]["length"])
+    length = float(length_m) if length_m is not None else float(manifest["dimensions_m"]["length"])
     from_m = far_from_m(length)
     files: list[Path] = []
-    for name, share in piece_shares(pieces, far_triangles(ship_class)).items():
+    total = triangles if triangles is not None else far_triangles(ship_class)
+    for name, share in piece_shares(pieces, total).items():
         mesh = pieces[name]["mesh"]
-        lod, written = build_far(out_dir, mesh, share, from_m, length, atlas_px, cells)
+        lod, written = build_far(out_dir, mesh, share, from_m, length, atlas_px, cells, suffix)
         mesh["lods"] = [lod]
         files += written
     return files
 
 
-__all__ = ["FAR_FROM_LENGTHS", "atlas_size", "FAR_MARGIN_SHARE", "FAR_SHARE", "add_far_meshes", "build_far", "far_from_m", "far_name",
+def add_far_mesh(out_dir: Path, manifest: dict[str, Any], ship_class: str, atlas_px: int = ATLAS_PX,
+                 cells: int = GRID_CELLS) -> list[Path]:
+    """The far mesh of a hull drawn as one mesh (the manifest's own ``mesh``, the raider strike carrier's), listed in its
+    ``mesh.lods`` (``manifest`` changed in place); returns the files written."""
+    length = float(manifest["dimensions_m"]["length"])
+    lod, files = build_far(out_dir, manifest["mesh"], far_triangles(ship_class), far_from_m(length), length, atlas_px, cells)
+    manifest["mesh"]["lods"] = [lod]
+    return files
+
+
+__all__ = ["FAR_FROM_LENGTHS", "atlas_size", "FAR_MARGIN_SHARE", "FAR_SHARE", "FAR_SUFFIX", "add_far_mesh", "add_far_meshes", "build_far", "far_from_m", "far_name",
            "far_triangles", "outline_iou", "outline_px", "piece_shares", "sample", "skin", "with_edge_band"]

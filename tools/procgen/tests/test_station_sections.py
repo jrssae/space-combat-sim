@@ -19,6 +19,7 @@ from tools.procgen.parts import station_props as sp
 from tools.procgen.tests.build_cache import shared_build
 
 SMALL = (1024, 1024, 64)
+NO_FAR = {"far_mesh": False}  # the small bakes share one build without far meshes; those have a test of their own
 
 
 def _corners(mesh: Mesh) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -103,7 +104,7 @@ class StationSectionTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.dir = shared_build("babylon5_station", station.build_at, args=SMALL).out_dir
+        cls.dir = shared_build("babylon5_station", station.build_at, options=NO_FAR, args=SMALL).out_dir
         cls.manifest = manifest_io.read_manifest(cls.dir)
 
     def _glb(self, file: str) -> tuple[np.ndarray, np.ndarray]:

@@ -27,6 +27,7 @@ import numpy as np
 from ..core import civilian as cv
 from ..core import collision as col
 from ..core.context import AssetOutputs, BuildContext
+from ..core.far_mesh import add_far_mesh
 from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
 from ..parts import layouts, mass_centroid, total_mass
@@ -34,13 +35,14 @@ from ..parts import raider_carrier as rc
 from ..styles.raider_capital import SURFACE
 
 ASSET_ID = "raider_strike_carrier"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 OBJ_NAME = f"{ASSET_ID}.obj"
 HARDPOINTS_NAME = "hardpoints.json"
 SPEC = rc.CarrierSpec()
 
 DEFAULT_SPACING_M = 0.5  # the surface samples' spacing: the body origin, the chunks' offsets, the collision's coverage
 DEFAULT_ATLAS_PX = 4096  # about 7 cm a texel on 112 m
+FAR_CLASS = "cruiser"  # its class in the game's capital table: the far mesh's triangles
 CHUNK_ORDER = ("drum", "ring_mid", "ring_outer", "core", "box_l", "box_r")
 
 # Collision (docs/assets-capital.md, "Collision"): what one body may carry, and how close the shapes must sit to the hull.
@@ -190,7 +192,8 @@ def hardpoints(pieces: list[cv.Piece], chunks: list[dict[str, Any]], offset: np.
 
 # --- build -------------------------------------------------------------------------------------------------------------
 def build(ctx: BuildContext) -> AssetOutputs:
-    """Generate the hull, its chunks, its hardpoints and its collision into ``ctx.out_dir``."""
+    """Generate the hull, its far mesh, its chunks, its hardpoints and its collision into ``ctx.out_dir``. Option ``far_mesh``
+    (false: none)."""
     spacing = float(ctx.option("spacing", DEFAULT_SPACING_M))
     if spacing <= 0.0:
         raise ValueError("spacing must be positive")
@@ -232,6 +235,8 @@ def build(ctx: BuildContext) -> AssetOutputs:
             "collision": collision_section(shapes, offset, cover),
         },
     )
+    if ctx.option("far_mesh", True):
+        files += add_far_mesh(out_dir, manifest, FAR_CLASS)  # what the HUD's wireframe draws
     files.append(write_manifest(out_dir, manifest))
     warnings = () if cover.ok else (f"collision coverage: {cover.to_json()}",)
     return AssetOutputs(ASSET_ID, out_dir, manifest, tuple(files), warnings)

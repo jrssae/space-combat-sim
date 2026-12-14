@@ -199,7 +199,8 @@ frame; the frame rate stays at the 144 Hz cap in the dogfight and in `bench batt
 `WirePreview`s (`HudWires`, a child of `Hud`, provider `hud_wires`), `fixed`: the hull holds still, bow toward the camera
 turned 30 degrees, seen from 30 degrees above (`WireFraming.FIXED_*`, framed by `fixed_view_height`), and the viewport draws one
 frame (`UPDATE_ONCE`) when the hull, its lines or a colour changes. Fighters and civilians are drawn from their hull mesh (with
-pods), capitals from their far meshes (M10-T89), Babylon 5 from its pieces' whole meshes (`RenderPiece.wire_mesh`; it has none). `WireDamage` splits each part's lines by the zone of their middle,
+pods), capitals, Babylon 5 and the raider strike carrier from their far meshes (M10-T89, M10-T120: `RenderPiece.wire_mesh`, every rotating
+section's piece posed as it turns; the strike carrier's from its manifest, `HudWires.far_mesh_of`). `WireDamage` splits each part's lines by the zone of their middle,
 one line mesh and material a zone: a fighter's `DamageZones` (where a hit is booked), a capital's sections (`CapitalDamage.nearest`)
 then its weapon kinds as small crosses at the mounts (turrets with the interceptors, beams, missiles), Babylon 5's section boxes,
 else the whole hull. Each zone's colour is `HudLayout.damage_color` of its severity (a section by its points, a weapon kind by

@@ -4,8 +4,10 @@ budgets, the output contract on a small bake and determinism."""
 
 from __future__ import annotations
 
+import copy
 import json
 import math
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from tools.procgen.assets import babylon5_station as station
+from tools.procgen.core import far_mesh
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.detail_layer import detail_tile
@@ -28,6 +31,7 @@ from tools.procgen.tests.build_cache import shared_build
 REPO_ROOT = Path(__file__).resolve().parents[3]
 STL = REPO_ROOT / "references" / "EA Babylon 5 Station.stl"
 SMALL = (1024, 1024, 64)  # drum, frame and detail tile in px: the tests' bake (the doors' small parts need room for their charts)
+NO_FAR = {"far_mesh": False}  # the small bakes share one build without far meshes; those have a test of their own
 # The defense grid's mounts (D75, approved 2026-11-13), station frame: name, piece, position.
 MOUNTS = [
     ("L1", "drum", (-40.4, 300.8, 745.5)), ("L2", "drum", (40.4, 300.8, 745.5)), ("L3", "drum", (300.8, 40.4, 745.5)),
@@ -348,9 +352,9 @@ class StationBuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls._tmp = tempfile.TemporaryDirectory()
-        cls.dir_a = shared_build("babylon5_station", station.build_at, args=SMALL).out_dir
+        cls.dir_a = shared_build("babylon5_station", station.build_at, options=NO_FAR, args=SMALL).out_dir
         cls.dir_b = Path(cls._tmp.name) / "b"
-        station.build_at(BuildContext(cls.dir_b, seed=42), *SMALL)
+        station.build_at(BuildContext(cls.dir_b, seed=42, options=NO_FAR), *SMALL)
         cls.manifest = manifest_io.read_manifest(cls.dir_a)
 
     @classmethod
@@ -451,6 +455,43 @@ class StationBuildTests(unittest.TestCase):
         for name in names:
             self.assertEqual((self.dir_a / name).read_bytes(), (self.dir_b / name).read_bytes(), name)
         json.loads((self.dir_a / "manifest.json").read_text())
+
+
+
+class StationFarMeshTests(unittest.TestCase):
+    """Both pieces' far meshes (the HUD's wireframe draws them), on a coarse grid over a copy of the small bake."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        built = shared_build("babylon5_station", station.build_at, options=NO_FAR, args=SMALL).out_dir
+        cls.dir = Path(cls._tmp.name) / "copy"
+        shutil.copytree(built, cls.dir)
+        cls.before = {f.name for f in cls.dir.iterdir()}
+        cls.pieces = copy.deepcopy(manifest_io.read_manifest(cls.dir)["pieces"])
+        cls.files = station.add_far_meshes_of(cls.dir, cls.pieces, cells=96)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def test_each_piece_has_a_far_mesh_named_apart_from_its_far_tier(self) -> None:
+        written = {Path(f).name for f in self.files}
+        self.assertFalse(written & self.before, "no file of the station's own is written over")
+        for name, piece in self.pieces.items():
+            lods = piece["mesh"]["lods"]
+            self.assertEqual(len(lods), 1, name)
+            self.assertEqual(lods[0]["file"], f"babylon5_station_{name}_distant.glb")
+            self.assertIn(lods[0]["file"], written)
+            self.assertEqual(lods[0]["from_m"], far_mesh.far_from_m(station.LENGTH_M))
+            self.assertLessEqual(lods[0]["triangles"], 2 * far_mesh.piece_shares(self.pieces, station.FAR_TRIANGLES)[name], name)
+
+    def test_the_drums_far_mesh_is_in_the_drums_own_frame(self) -> None:
+        # Posed like the drum: in its own frame about its pivot, so it turns with it.
+        lod = self.pieces["drum"]["mesh"]["lods"][0]
+        cell = station.LENGTH_M / 96
+        np.testing.assert_allclose(lod["aabb_min"], self.pieces["drum"]["aabb_min"], atol=2.0 * cell)
+        np.testing.assert_allclose(lod["aabb_max"], self.pieces["drum"]["aabb_max"], atol=2.0 * cell)
 
 
 if __name__ == "__main__":
