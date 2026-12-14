@@ -31,7 +31,7 @@ extends AiBehaviour
 ## Forming up (M7-T76, as the native brain flies it; this reference sees no big hull): a slot that lies across the leader (the
 ## leader turned about) is come round to over the leader's top from its left and under it from its right (`_swing`), the aim
 ## keeps off the line a leader burning back toward the ship comes along (`_clear_of_burn`), and every friendly ship is kept
-## off the wish (`_kept_apart`).
+## off the wish (`_kept_apart_burning`).
 ##
 ## Shooting from the slot (M8-T19, D85): within `ALIGN_RANGE_M` of its slot a pilot that attacks (`gunner`, its attack
 ## behaviour; not a passive one) turns its nose on the nearest hostile ship inside its guns' range and within `FIRE_ARC_DEG`
@@ -65,6 +65,8 @@ const FEED_FORWARD_FULL_MPS: float = 30.0
 const SEPARATION_M: float = 50.0
 const SEPARATION_MPS: float = 40.0
 const SETTLE_S: float = 1.0
+## The most friends `_kept_apart_burning` keeps off at once, the nearest.
+const WALLS: int = 8
 ## Coming round the leader: how far round the aim leads, where it is round, rad; how far out against the slot's distance it
 ## still comes round; how far off a burning leader's way it aims, m, and the burn that counts, m/s^2.
 const SWING_STEP_RAD: float = 0.785
@@ -179,7 +181,9 @@ func think(ctx: AiContext, dt: float) -> PilotCommand:
 	var error: Vector3 = (aim - p.position) + (slot_velocity - p.velocity) * LEAD_S
 	var cap: float = NEAR_CLOSURE_MPS if slot_error_m <= FAR_RANGE_M else far_closure_mps
 	var v_des: Vector3 = slot_velocity + (error * K_PER_S).limit_length(cap) + slot_accel * PilotSteering.HORIZON_S
-	v_des = _kept_apart(p, v_des)
+	var kept: Array = _kept_apart_burning(p, v_des, leader.id if leader != null else 0, leader_accel)
+	v_des = kept[0]
+	var walled: bool = kept[1]
 	var rate: Vector3 = p.capability.rate_max_rad
 	if leader != null and slot_error_m <= ALIGN_RANGE_M:
 		# The leader's nose, leant toward the acceleration the wish asks for when the RCS alone cannot give its sideways part.
@@ -193,7 +197,11 @@ func think(ctx: AiContext, dt: float) -> PilotCommand:
 		seek_velocity(cmd.flight, p, v_des, true)  # the nose is the leader's: every axis works at once
 		cmd.combat.fire = firing
 	else:
-		cmd.flight.rot = PilotSteering.face(p.basis, _heading(p.velocity, v_des, leader), rate)
+		# Kept off a friend and slowing, the ship keeps its nose and brakes on the retros: a turn toward the wish would cost
+		# the braking that keeps it off.
+		var braking: bool = (v_des - p.velocity).dot(p.velocity) < 0.0
+		var heading: Vector3 = v_des if walled and braking else _heading(p.velocity, v_des, leader)
+		cmd.flight.rot = PilotSteering.face(p.basis, heading, rate)
 		seek_velocity(cmd.flight, p, v_des)
 	return cmd
 
@@ -301,33 +309,68 @@ static func _clear_of_burn(leader_at: Vector3, leader_accel: Vector3, up: Vector
 	return leader_at + (a_dir * along + side * SWING_CLEAR_M)
 
 
-## `_kept_apart` for another behaviour that brings a ship back into its wing (M8-T06: an evasion on its leash).
+## `_kept_apart_burning` for another behaviour that brings a ship back into its wing (M8-T06: an evasion on its leash).
 static func keep_apart(p: Perception, v_des: Vector3) -> Vector3:
-	return _kept_apart(p, v_des)
+	return _kept_apart_burning(p, v_des, 0, Vector3.ZERO)[0]
 
 
 # `v_des` kept off every friendly ship: one the ship is closing on within the room it needs to stop (a settle, then the
-# side thrusters) is a wall the wish may not close on, and one nearer than `SEPARATION_M` is pushed off.
-static func _kept_apart(p: Perception, v_des: Vector3) -> Vector3:
+# side thrusters) is a wall the wish may not close on, and one nearer than `SEPARATION_M` is pushed off. The ship
+# `burner_id` (the leader) burning at `accel` is kept off where its burn will have it moving once the ship has settled: a
+# leader turned about brakes back into its wing harder than a wingman still turning can. The nearest `WALLS` walls count,
+# the nearest last, so a friend closing from behind cannot push the wish into one braking ahead. Returns the wish and
+# whether a wall changed it.
+static func _kept_apart_burning(p: Perception, v_des: Vector3, burner_id: int, accel: Vector3) -> Array:
 	var a_stop: float = maxf(minf(p.capability.a_rcs.x, p.capability.a_rcs.y), 0.01)
-	var out: Vector3 = v_des
+	var walls: Array[Array] = []  # [away, d, the friend's velocity]
 	for c: Contact in p.contacts:
 		if not c.is_ship or c.relation != Factions.Relation.FRIENDLY:
 			continue
+		var c_velocity: Vector3 = c.velocity
+		if burner_id != 0 and c.id == burner_id:
+			c_velocity += accel * SETTLE_S
 		var off: Vector3 = p.position - c.position
 		var d: float = off.length()
 		if d < 1e-3:
 			continue
 		var away: Vector3 = off / d
-		var closing_now: float = maxf(-(p.velocity - c.velocity).dot(away), 0.0)
+		var closing_now: float = maxf(-(p.velocity - c_velocity).dot(away), 0.0)
 		if d >= SEPARATION_M + closing_now * SETTLE_S + closing_now * closing_now / (2.0 * a_stop):
 			continue
-		var into: float = -(out - c.velocity).dot(away)
+		if walls.size() < WALLS:
+			walls.append([away, d, c_velocity])
+			continue
+		var far: int = 0
+		for k: int in range(1, walls.size()):
+			if walls[k][1] >= walls[far][1]:
+				far = k
+		if d < walls[far][1]:
+			walls[far] = [away, d, c_velocity]
+	_sort_far_to_near(walls)
+	var out: Vector3 = v_des
+	var walled: bool = false
+	for wall: Array in walls:
+		var away: Vector3 = wall[0]
+		var d: float = wall[1]
+		var into: float = -(out - (wall[2] as Vector3)).dot(away)
 		if into > 0.0:
 			out += away * into
+			walled = true
 		if d < SEPARATION_M:
 			out += away * ((SEPARATION_M - d) / SEPARATION_M * SEPARATION_MPS)
-	return out
+			walled = true
+	return [out, walled]
+
+
+# `walls` sorted by distance, farthest first; equal distances keep their order (an insertion sort, stable).
+static func _sort_far_to_near(walls: Array[Array]) -> void:
+	for i: int in range(1, walls.size()):
+		var wall: Array = walls[i]
+		var j: int = i - 1
+		while j >= 0 and float(walls[j][1]) < float(wall[1]):
+			walls[j + 1] = walls[j]
+			j -= 1
+		walls[j + 1] = wall
 
 
 # Where the nose goes away from the slot: toward the velocity change when it is big and not a slow-down along the way,
