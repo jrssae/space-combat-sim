@@ -1,16 +1,19 @@
 extends GutTest
 ## `station goto <point>` right after `play station_launch` (M7-T63): the launch ends first, then the player rests at the tour point
-## against what is near it, and 30 s later has not been rammed or hurt, whichever of the station's moving parts is close.
+## against what is near it, and is not rammed or hurt, whichever of the station's moving parts is close: 12 s at a point on the
+## frame (nothing there moves against a ship at rest, so a ram comes in its first seconds), 30 s at the Cobra arm's, which rides
+## the turning drum, so the drum's parts sweep past it.
 
 const DT: float = 1.0 / 60.0
 const SCENARIO: String = "res://data/scenarios/station_launch.json"
-const HOLD_TICKS: int = 1800
+const HOLD_FRAME_TICKS: int = 720
+const HOLD_DRUM_TICKS: int = 1800
 const POINTS: Array[String] = ["bow", "main_docking_bay", "cargo_bay", "cobra_arm", "grid_tower", "drum", "vanes", "reactor"]
 
 var main: Main
 
 
-# A slow file: eight points of 30 s each; runs with GUT_SLOW=1.
+# A slow file: eight points of 12 to 30 s each; runs with GUT_SLOW=1.
 @warning_ignore("untyped_declaration")  # GutTest declares it untyped
 func should_skip_script():
 	return SlowTests.skip_reason()
@@ -53,17 +56,19 @@ func _survives(point_name: String) -> void:
 	await get_tree().physics_frame
 	assert_false(main.launches.locks_controls(), "%s: the launch is over" % point_name)
 	var hull: HullHealth = Damageable.of(main.ship).hull
-	for i: int in HOLD_TICKS:
+	var station: Station = main.far_props.station
+	var point: Dictionary = station.hardpoints.tour(point_name)
+	var on_frame: bool = String(point["body"]) == StationHardpoints.FRAME
+	var hold_ticks: int = HOLD_FRAME_TICKS if on_frame else HOLD_DRUM_TICKS
+	for i: int in hold_ticks:
 		await get_tree().physics_frame
 		if main.rams.events != rams_before or hull.hp < hull.max_hp:
 			break
-	assert_eq(main.rams.events, rams_before, "%s: no ram in 30 s" % point_name)
+	assert_eq(main.rams.events, rams_before, "%s: no ram in %.0f s" % [point_name, hold_ticks * DT])
 	assert_true(main.player_alive, "%s: the player lives" % point_name)
 	assert_eq(hull.hp, hull.max_hp, "%s: the hull is whole" % point_name)
 	# A point on the turning drum cannot be held (a free ship flies straight, the drum turns): only the frame's are.
-	var station: Station = main.far_props.station
-	var point: Dictionary = station.hardpoints.tour(point_name)
-	if String(point["body"]) == StationHardpoints.FRAME:
+	if on_frame:
 		var there: Vector3 = station.to_world(point["position"], StationHardpoints.FRAME)
 		assert_lt(main.ship.global_position.distance_to(there), 20.0, "%s: the player stayed at rest against its point" % point_name)
 
