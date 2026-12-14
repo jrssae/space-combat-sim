@@ -8,6 +8,8 @@
 # Environment: QUICK_NS ("10 15 20 25 30 40 50 75 100 150 200 300 400 500"), QUICK_MIN_FPS (30), QUICK_SECONDS (6),
 #              QUICK_WARMUP (2), QUICK_SEED (1), QUICK_BUDGET_S (540), BENCH_CPUS (0-11; empty for no pinning), GODOT_BIN,
 #              QUICK_OPTIONS (more bench options, e.g. "arrive=placed"; battle and typical arrive through jump points by default).
+# First it runs the cost files (COST_FILES: GUT files that hold a tick cost to a budget on this machine's wall clock, left out of
+# the test gate by BenchTests) with GUT_BENCH=1; QUICK_COST=0 skips them. Their time comes out of the ramps' budget.
 # Writes reports/perf/<label>/quick.md and each run's summary under runs/.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -28,6 +30,12 @@ WARMUP="${QUICK_WARMUP:-2}"
 SEED="${QUICK_SEED:-1}"
 EXTRA="${QUICK_OPTIONS:-}"
 BUDGET_S="${QUICK_BUDGET_S:-540}"
+RUN_COST="${QUICK_COST:-1}"
+COST_FILES=(
+    res://tests/integration/test_station_jolt_cost.gd
+    res://tests/integration/test_mine_cost.gd
+    res://tests/integration/test_ai_think_time.gd
+)
 CPUS="${BENCH_CPUS-0-11}"
 OUT="reports/perf/${LABEL}"
 REPORT="${OUT}/quick.md"
@@ -76,6 +84,24 @@ START=$(date +%s)
 } | tee "${REPORT}"
 
 RESULTS=()  # one block of result lines per layout, printed together at the end
+
+# The cost files, one GUT run each; the verdict and GUT's printed medians go in the report.
+if [[ "${RUN_COST}" == 1 ]]; then
+    { echo; echo "## Cost files (GUT_BENCH=1)"; echo; } | tee -a "${REPORT}"
+    for file in "${COST_FILES[@]}"; do
+        name="$(basename "${file}" .gd)"
+        t0=$(date +%s)
+        if GUT_BENCH=1 GUT_SLOW=1 "${PIN[@]}" timeout 600 "${GODOT}" --headless --audio-driver Dummy --path . \
+            -s addons/gut/gut_cmdln.gd -gtest="${file}" -gexit > "${OUT}/runs/${name}.log" 2>&1; then
+            verdict="pass"
+        else
+            verdict="FAIL"
+        fi
+        echo "- ${name}: ${verdict} in $(( $(date +%s) - t0 )) s (log: ${OUT}/runs/${name}.log)" | tee -a "${REPORT}"
+        grep -E '[0-9] us\b' "${OUT}/runs/${name}.log" | sed 's/^ */  - /' | head -8 | tee -a "${REPORT}" || true
+        RESULTS+=("- ${name}: ${verdict}.")
+    done
+fi
 
 # ramp <layout> <seconds it may use>: one table, from the smallest count up, then the layout's result.
 ramp() {

@@ -59,7 +59,8 @@ scripts/bench_quick.sh      the quick check: ramps furball and spread until 30 F
   open the frame's drawing sits there instead and `sync_us` stays 0. When ticks run back to back (a simulation behind real
   time) a tick's sync lands in the previous tick's engine window, so `sync` is a lower bound; summaries give the share of ticks
   in which it was timed.
-- **The quick check** (`scripts/bench_quick.sh`) ramps furball and spread from 10 ships up, one seed, 2 s of warm-up and 6 s
+- **The quick check** (`scripts/bench_quick.sh`) first runs the cost files (the GUT files that hold a tick's cost to a budget,
+  `GUT_BENCH=1`; `QUICK_COST=0` skips them), then ramps furball and spread from 10 ships up, one seed, 2 s of warm-up and 6 s
   measured per count, and stops a layout at the first count under 30 FPS (simulation ticks per wall second, 60 while it keeps
   real time; `QUICK_MIN_FPS`) or when its share of a 9 minute budget runs out. Per count it prints the FPS, tick, p99, worst
   rebase tick and the three costliest stages; when a layout stops it lists the counts that passed the budget, those over budget

@@ -2,7 +2,8 @@ extends GutTest
 ## What the station's collision costs Jolt (M7-T06; T05's budget of 192 shapes a piece, approved by the maintainer): the
 ## physics stage of `PerfProbe` (Jolt's step and the body sync) over a fighter's run down the main docking bay's tunnel, along
 ## the frame's dorsal spine and along the turning drum's skin, with the station in the scene and with it taken away, at one
-## core thread and six. Prints the medians; holds the station's extra under a millisecond a tick. A slow file (GUT_SLOW=1).
+## core thread and six. Prints the medians; holds the station's extra under a millisecond a tick. A cost file
+## (`BenchTests`: `scripts/bench_quick.sh` runs it).
 
 const DT: float = 1.0 / 60.0
 const TICKS: int = 300
@@ -17,7 +18,7 @@ var _saved_threads: Variant = null
 
 @warning_ignore("untyped_declaration")  # GutTest declares it untyped
 func should_skip_script():
-	return SlowTests.skip_reason()
+	return BenchTests.skip_reason()
 
 
 func before_all() -> void:
