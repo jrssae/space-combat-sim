@@ -149,21 +149,23 @@ player's opening or come out after the player. Then T20's cases: FORM ON ME and 
   first); the wing docks after the player with nothing between; two visitors, one waits clear and goes after.
 - The gate, jump, vortex, docking, traffic and station suites stay green. The line-up in play is the maintainer's `(H)`.
 
-## 5. Open questions for the maintainer
+## 5. Decisions (maintainer, 2026-12-13)
 
-1. **Where the line-up flying lives.** *Recommended:* a native pilot behaviour (`lane_run.rs`), which follows the cost rule;
+All five recommendations approved. The alternatives are kept for the record.
+
+1. **Where the line-up flying lives.** *Approved:* a native pilot behaviour (`lane_run.rs`), which follows the cost rule;
    the player's `GateAutopilot` calls the same kernel through a binding, so the math exists once. The alternative is a
    GDScript driver on the main thread for cleared ships only: faster to build, but it breaks the rule and keeps two copies.
-2. **Departures: strict order, or in order among the ready.** *Recommended:* departures open in the order asked among
+2. **Departures: strict order, or in order among the ready.** *Approved:* departures open in the order asked among
    ships that are in line and due. A ship still turning keeps its place in the queue and is passed for that one opening,
    because Q14 leaves line-up time unbounded and a slow heavy would otherwise hold everyone, the player included. Strict
    FIFO is the alternative.
-3. **Gate hold points.** *Recommended:* a row beside the departure approach, outside the mouth's ellipse and clear of the
+3. **Gate hold points.** *Approved:* a row beside the departure approach, outside the mouth's ellipse and clear of the
    arrival lane, about 1.5 km in front of the plane and 1.3 km off the axis, ships 300 m apart, each group on the side it
    came from. Alternatively, hold where each ship is when told, which is simpler but leaves ships in the arrival path.
-4. **Docking groups.** *Recommended:* the player's wing docks as one group: the player first, then each wingman, with no
+4. **Docking groups.** *Approved:* the player's wing docks as one group: the player first, then each wingman, with no
    civilian in between (today a committed civilian can slip in). Otherwise the wingmen re-queue individually.
-5. **Wrappers in the first commit.** *Recommended:* route every existing `send_departure` and `request_arrival` caller
+5. **Wrappers in the first commit.** *Approved:* route every existing `send_departure` and `request_arrival` caller
    through the control as a group of one from T115's first commit, so there is only one order and one way of flying. T116
    then converts them to real groups. The alternative is to leave the T116 callers on the old gate path until then, which
    means two paths at once.
