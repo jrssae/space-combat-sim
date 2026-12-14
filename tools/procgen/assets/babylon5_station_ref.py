@@ -9,9 +9,9 @@ cut into the same named sections and grouped into the same tiers, with a far mes
 * the size: the wide cylinder behind the Cobra arms is 5 miles (``parts/station_ref.WIDE_CYLINDER_M``), about 20.5 km overall;
 * the cut planes, at this model's joints, and loose parts that stay whole (``parts/station_ref.py``);
 * one atlas per piece, the model's own maps side by side (``parts/station_ref_maps.py``), which all of the piece's tiers draw with;
-* no props: the model's Cobra hatches and docking doors are shut.
-
-``collision_section`` and ``hardpoints`` are placeholders that keep the manifest loadable.
+* no props: the model's Cobra hatches and docking doors are shut;
+* the collision shapes (``parts/station_ref_collision.py``) and the hardpoints (``parts/station_ref_points.py``) are measured from the
+  model at build time, under the 8 km station's names.
 """
 
 from __future__ import annotations
@@ -31,16 +31,18 @@ from ..core.fbx import FbxMesh, read_meshes
 from ..core.glb import write_glb
 from ..core.image import write_png
 from ..core.manifest import build_manifest, write_manifest
-from ..core.sections import OPAQUE, SectionCorners, SectionCut, _primitive, cut_corners, cuts_from_planes, write_section
+from ..core.sections import INTERIOR, OPAQUE, SectionCorners, SectionCut, _primitive, cut_corners, cuts_from_planes, write_section
 from ..core.silhouette import far_section
 from ..core.textured_mesh import MAP_KEYS, import_sidecar, shrink_map
-from ..parts import station_hardpoints as sh
 from ..parts import station_ref as ref
+from ..parts import station_ref_collision as rc
 from ..parts import station_ref_maps as maps_
+from ..parts import station_ref_points as rp
+from ..parts.station_hardpoints import Frames
 from .babylon5_station import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
 MODEL_DIR = REPO_ROOT / "references" / "Babylon5_Station_FBX"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
@@ -126,33 +128,31 @@ def boxes(pieces: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, tuple[
                    for s in entry["mesh"]["sections"]} for name, entry in pieces.items()}
 
 
-def collision_section(pieces: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """The manifest's ``collision``. Placeholder: one solid box per section, the section's bounds, so the docking tunnel and the
-    cargo bay are closed and the air round the hull is solid out to its farthest part."""
-    shapes = {name: [col.box_around(f"{section}/placeholder", np.array(box)) for section, box in sections.items()]
-              for name, sections in boxes(pieces).items()}
-    out = col.section(shapes)
+def station_triangles(model: Mapping[str, FbxMesh]) -> dict[str, np.ndarray]:
+    """Each of the model's objects' triangles in the station frame."""
+    return {name: ref.to_station(model[name].positions) for objects, *_ in PIECES.values() for name in objects}
+
+
+def collision_section(clouds: Mapping[str, np.ndarray]) -> dict[str, Any]:
+    """The manifest's ``collision``, from points on the model (``station_ref_collision.clouds``): each piece's convex shapes, named and
+    listed by section (``sections``: first, count)."""
+    shapes, spans = {}, {}
+    for piece, pieces_of in (("drum", rc.drum_pieces), ("frame", rc.frame_pieces)):
+        shapes[piece], spans[piece] = rc.section_shapes(pieces_of(clouds, planes_m(piece)), section_cuts(piece), PIECES[piece][3])
+    out = col.section(shapes, col.Budget(max_shapes=rc.MAX_SHAPES))
     for entry in out["pieces"]:
-        entry["sections"] = {section: [k, 1] for k, section in enumerate(boxes(pieces)[entry["name"]])}
-    return {**out, "placeholder": True}
+        entry["sections"] = spans[entry["name"]]
+    return out
 
 
-def hardpoints(pieces: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """The manifest's ``hardpoints``. Placeholder but for the spin and the damage sections (boxed from the written sections): no
-    bays, mounts, lights or tour points yet."""
-    return {
-        "placeholder": True,
-        "spin_rad_s": ref.DRUM_SPIN_RAD_S,
-        "cobra_bays": [],
-        "cobra_arm": {},
-        "launch_clearance": {},
-        "main_docking_bay": {"name": "main_docking_bay", "body": "drum"},
-        "cargo_bay": {"name": "cargo_bay", "body": "frame"},
-        "grid_mounts": [],
-        "lights": [],
-        "tour_points": [],
-        "damage_sections": sh.damage_sections(boxes(pieces)),
-    }
+def hardpoints(pieces: Mapping[str, Mapping[str, Any]], triangles: Mapping[str, np.ndarray], clouds: Mapping[str, np.ndarray],
+               collision: Mapping[str, Any]) -> dict[str, Any]:
+    """The manifest's ``hardpoints``: on the model's skin, clear of the ``collision`` section's shapes."""
+    shapes = {p["name"]: [shape.translated(PIECES[p["name"]][3]) for shape in col.shapes_from_entry(p)] for p in collision["pieces"]}
+    of_piece = {piece: PIECES[piece][0] for piece in PIECES}
+    return rp.section(Frames(DRUM_CENTRE, ORIGIN), {"drum": tuple(DRUM_PLANES_8K.values()), "frame": tuple(FRAME_PLANES_8K.values())},
+                      {piece: np.concatenate([triangles[o] for o in objects]) for piece, objects in of_piece.items()},
+                      {piece: np.concatenate([clouds[o] for o in objects]) for piece, objects in of_piece.items()}, shapes, boxes(pieces))
 
 
 def _write_maps(out_dir: Path, stem: str, maps: Mapping[str, np.ndarray]) -> tuple[list[Path], dict[str, Any]]:
@@ -172,8 +172,9 @@ def _write_maps(out_dir: Path, stem: str, maps: Mapping[str, np.ndarray]) -> tup
     return files, {**names, "detail": {"low": low_names}}
 
 
-def _corners(faces: ref.Faces, chosen: np.ndarray) -> SectionCorners:
-    return SectionCorners(faces.positions[chosen], faces.normals[chosen], faces.uvs[chosen], np.zeros(int(chosen.sum()), dtype=np.int8))
+def _corners(faces: ref.Faces, chosen: np.ndarray, kind: np.ndarray | None = None) -> SectionCorners:
+    kinds = np.full(len(faces), OPAQUE, dtype=np.int8) if kind is None else kind
+    return SectionCorners(faces.positions[chosen], faces.normals[chosen], faces.uvs[chosen], kinds[chosen])
 
 
 def _areas(corners: np.ndarray, scale: np.ndarray | float = 1.0) -> np.ndarray:
@@ -199,22 +200,24 @@ def _tier_entry(tier: Any, faces: ref.Faces, cuts: Sequence[SectionCut], albedo:
     }
 
 
-def _write_geometry(out_dir: Path, stem: str, faces: ref.Faces, cuts: Sequence[SectionCut], tiers: Sequence[Any], albedo: np.ndarray
-                    ) -> tuple[list[Path], list[dict[str, Any]], list[dict[str, Any]], int]:
+def _write_geometry(out_dir: Path, stem: str, faces: ref.Faces, cuts: Sequence[SectionCut], tiers: Sequence[Any], albedo: np.ndarray,
+                    inside: np.ndarray) -> tuple[list[Path], list[dict[str, Any]], list[dict[str, Any]], int]:
     """The whole piece's glb (a primitive per tier) and its sections': the files, the sections' and the tiers' entries, and the
-    whole piece's vertices. Every triangle is drawn by the surface of the tier its section is in."""
+    whole piece's vertices. Every triangle is drawn by the surface of the tier its section is in; the sections' triangles ``inside``
+    a bay go to files of their own, out of the sun's light."""
+    kind = np.where(inside, INTERIOR, OPAQUE).astype(np.int8)
     white, middle = (1.0, 1.0, 1.0, 1.0), faces.positions[:, :, 2].mean(axis=1)
     by_middle = np.searchsorted(np.array([c.z0 for c in cuts[1:]]), middle, side="right")
     section_of = np.where(faces.home == ref.CUT, by_middle, faces.home)
     cut = faces.home == ref.CUT
-    slabs = cut_corners(*(a[cut] for a in (faces.positions, faces.normals, faces.uvs)), np.zeros(int(cut.sum()), dtype=np.int8), cuts)
+    slabs = cut_corners(*(a[cut] for a in (faces.positions, faces.normals, faces.uvs, kind)), cuts)
     files, entries, tier_entries, primitives = [], [], [], []
     for tier in tiers:
         surface = f"hull_{tier.name}"
         members = [k for k, c in enumerate(cuts) if c.name in tier.sections]
         for k in members:
             written, entry = write_section(out_dir, stem, cuts[k], slabs[k], (surface, surface), (white, white),
-                                           uncut=_corners(faces, faces.home == k))
+                                           uncut=_corners(faces, faces.home == k, kind))
             files += written
             entries.append(entry)
         mine = np.isin(section_of, members)
@@ -232,13 +235,19 @@ def piece_faces(piece: str, model: Mapping[str, FbxMesh]) -> ref.Faces:
     return ref.joined([ref.faces_of(model[o], maps_.atlas_uvs(atlas, model[o]), shift, cuts) for o in objects])
 
 
+def interior(piece: str, faces: ref.Faces) -> np.ndarray:
+    """Which of a piece's triangles line its bay: the sun does not reach them."""
+    return (rc.in_tunnel if piece == "drum" else rc.in_cargo_bay)(faces.positions.mean(axis=1) + PIECES[piece][3])
+
+
 def _write_piece(out_dir: Path, piece: str, model: Mapping[str, FbxMesh], faces: ref.Faces, shrink: int) -> tuple[list[Path], dict[str, Any]]:
     """One piece's maps, sections and whole mesh; the files and its manifest entry."""
     objects, _, _, _, tiers, atlas = PIECES[piece]
     stem = f"{ASSET_ID}_{piece}"
     maps = maps_.build_maps(atlas, MODEL_DIR / "Textures", [model[o] for o in objects], shrink)
     files, shared = _write_maps(out_dir, stem, maps)
-    written, sections, tier_entries, vertices = _write_geometry(out_dir, stem, faces, section_cuts(piece), tiers, maps["albedo"])
+    written, sections, tier_entries, vertices = _write_geometry(out_dir, stem, faces, section_cuts(piece), tiers, maps["albedo"],
+                                                              interior(piece, faces))
     corners = faces.positions.reshape(-1, 3)
     bounds = {"aabb_min": [round(float(x), 5) for x in corners.min(axis=0)], "aabb_max": [round(float(x), 5) for x in corners.max(axis=0)]}
     surfaces = [{"name": f"hull_{t.name}", "blend": False, **shared, "transmittance": 0.0,
@@ -283,6 +292,9 @@ def build_at(ctx: BuildContext, shrink: int) -> AssetOutputs:
     lo, hi = whole.min(axis=0), whole.max(axis=0)
     span, height, length = (round(float(v), 3) for v in hi - lo)
     with_far = bool(ctx.option("far_mesh", True))
+    triangles = station_triangles(model)
+    clouds = rc.clouds(triangles)
+    collision = collision_section(clouds)
     manifest = build_manifest(
         asset_id=ASSET_ID, generator_version=GENERATOR_VERSION, seed=ctx.seed, aabb_min=lo, aabb_max=hi, centroid_offset=ORIGIN,
         files={f"{piece}_mesh": entry["mesh"]["file"] for piece, entry in pieces.items()},
@@ -292,8 +304,8 @@ def build_at(ctx: BuildContext, shrink: int) -> AssetOutputs:
             "dimensions_m": {"length": length, "span": span, "height": height},
             "pieces": pieces,
             **({"far": far_section(whole, np.arange(len(whole)).reshape(-1, 3))} if with_far else {}),
-            "collision": collision_section(pieces),
-            "hardpoints": hardpoints(pieces),
+            "collision": collision,
+            "hardpoints": hardpoints(pieces, triangles, clouds, collision),
         },
     )
     if with_far:

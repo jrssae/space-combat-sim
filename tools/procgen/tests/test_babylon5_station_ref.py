@@ -1,6 +1,7 @@
 """The Babylon 5 station built from a reference model: the FBX reader, the choice of what stays whole and the atlas on small made-up
 inputs, the way the asset is left out where its model is missing, and, on a machine that has the model, a quick build (the real
-geometry with small maps and nothing for far away) and, where the asset is generated, its far meshes and map sizes."""
+geometry with small maps, no collision shapes and nothing for far away) and, where the asset is generated, its far meshes and map
+sizes. ``test_station_ref_points`` covers its collision shapes and hardpoints."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from tools.procgen import assets
 from tools.procgen.__main__ import main
 from tools.procgen.assets import babylon5_station as today
 from tools.procgen.assets import babylon5_station_ref as station
+from tools.procgen.core import collision as col
 from tools.procgen.core import fbx
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import DEFAULT_OUT_ROOT
@@ -285,7 +287,9 @@ class StationRefBuildTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.dir = shared_build(station.ASSET_ID, station.build_at, options={"far_mesh": False}, args=(SHRINK,)).out_dir
+        boxes = col.section({name: [col.box(name, (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))] for name in station.PIECES})  # the real take minutes
+        with mock.patch.object(station, "collision_section", return_value=boxes), mock.patch.object(station, "hardpoints", return_value={}):
+            cls.dir = shared_build(station.ASSET_ID, station.build_at, options={"far_mesh": False}, args=(SHRINK,)).out_dir
         cls.manifest = manifest_io.read_manifest(cls.dir)
         cls.pieces = cls.manifest["pieces"]
         cls.model = fbx.read_meshes(station.MODEL_FILE)
@@ -321,7 +325,9 @@ class StationRefBuildTests(unittest.TestCase):
             for s in mesh["sections"]:
                 primitives = read_glb(self.dir / s["file"]).primitives
                 self.assertEqual([p.material for p in primitives], [surface_of[s["name"]]], "one draw a section")
-                self.assertEqual(len(primitives[0].indices) // 3, s["triangles"] + s["skirt_triangles"])
+                self.assertEqual(len(primitives[0].indices) // 3, s["triangles"] - s.get("interior_triangles", 0) + s["skirt_triangles"])
+            lined = [s["name"] for s in mesh["sections"] if "interior_file" in s]
+            self.assertEqual(lined, {"drum": ["aperture"], "frame": ["bow", "bow_ring"]}[name], "its bay's walls are a mesh of their own")
 
     def test_no_triangle_is_lost(self) -> None:
         for name, piece in self.pieces.items():
@@ -335,9 +341,11 @@ class StationRefBuildTests(unittest.TestCase):
             self.assertAlmostEqual(sum(t["area_m2"] for t in piece["mesh"]["tiers"]) / area, 1.0, places=5)
             drawn = 0.0
             for s in piece["mesh"]["sections"]:
-                p = read_glb(self.dir / s["file"]).primitives[0]
-                faces = p.positions.astype(float)[p.indices.reshape(-1, 3)][: s["triangles"]]  # the skirts follow the hull's
-                drawn += float(station._areas(faces).sum())
+                inside = s.get("interior_triangles", 0)
+                for file, count in ((s["file"], s["triangles"] - inside), *([(s["interior_file"], inside)] if inside else [])):
+                    p = read_glb(self.dir / file).primitives[0]
+                    faces = p.positions.astype(float)[p.indices.reshape(-1, 3)][:count]  # the skirts follow the hull's
+                    drawn += float(station._areas(faces).sum())
             self.assertAlmostEqual(drawn / area, 1.0, places=4, msg=f"{name}: the sections cover the piece once")
 
     def test_the_size_and_the_axis(self) -> None:
@@ -371,11 +379,6 @@ class StationRefBuildTests(unittest.TestCase):
             self.assertEqual(low.shape[0], albedo.shape[0] // station.LOW_SHRINK)
             self.assertLess(float((albedo.max(axis=2) < 8).mean()), 0.05, "no black gutters left: they are half of the model's maps")
             self.assertEqual(bool(glow.any()), bool(atlas.lamps))
-
-    def test_the_placeholders_keep_it_loadable(self) -> None:
-        self.assertTrue(self.manifest["collision"]["placeholder"] and self.manifest["hardpoints"]["placeholder"])
-        self.assertEqual([p["name"] for p in self.manifest["collision"]["pieces"]], ["drum", "frame"])
-        self.assertEqual(len(self.manifest["hardpoints"]["damage_sections"]), 11)
 
 
 BUILT = DEFAULT_OUT_ROOT / station.ASSET_ID / manifest_io.MANIFEST_NAME
