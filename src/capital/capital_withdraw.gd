@@ -22,11 +22,11 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 	if ship.can_open_jump_point() and ship.jump_drive.is_ready(SimClock.now()):
 		var own: JumpVortex = ship.open_own_point(pool, JumpVortex.Direction.DEPARTURE)
 		if own != null:
-			carriers.send_departure(ship, own, on_through)
+			carriers.send_through_point(ship, own, on_through)
 			return {"via": VIA_OWN_POINT, "at": world.to_universe(_inside(own))}
 	var friendly: JumpVortex = _friendly_point(ship, world, pool, carriers)
 	if friendly != null:
-		carriers.send_departure(ship, friendly, on_through)
+		carriers.send_through_point(ship, friendly, on_through)
 		return {"via": VIA_FRIENDLY_POINT, "at": world.to_universe(_inside(friendly))}
 	var gate: Jumpgate = _nearest_gate(ship, world)
 	if gate != null:

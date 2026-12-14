@@ -125,12 +125,79 @@ func test_a_fighter_not_home_in_time_is_left_behind() -> void:
 	assert_true(_run("carrier charge").ok)
 	assert_true(_run("carrier recall").ok)
 	await _fly(20.0, func() -> bool: return run.state == CarrierRun.State.LEAVING)
-	assert_eq(run.state, CarrierRun.State.LEAVING)
-	assert_gt(run.left_behind, 0, "it did not wait")
+	assert_eq(run.state, CarrierRun.State.LEAVING, "it did not wait")
+	await _fly(20.0, func() -> bool: return run.left_behind > 0)
+	assert_gt(run.left_behind, 0, "too far to follow it through its point within the window (Q11)")
 	assert_false(cap.dock.is_handling(far), "the fighter is let go")
 	assert_true(far.is_visible_in_tree(), "and flies on")
 	assert_false(run.fighters.has(far), "no longer its own")
 	assert_eq(cap.dock.returning_count(), 0)
+
+
+func test_its_craft_still_out_follow_it_through_its_own_point_within_the_window() -> void:
+	# Q11: craft not home as the carrier crosses its point's mouth follow it in when they can reach the mouth within 20 s; the
+	# point holds for them that long at most. One 50 km out stays.
+	var run: CarrierRun = await _bring_in_docked()
+	var cap: CapitalStandin = run.carrier
+	run.options["wait_s"] = 0.5
+	var near: Array[Ship] = _put_behind(run, cap.global_transform, [1500.0, 1650.0, 1800.0])
+	var far: Ship = run.fighters[3] as Ship
+	far.reset_to(Transform3D(far.global_basis, cap.global_position + Vector3(0.0, 50000.0, 0.0)))
+	assert_true(_run("carrier charge").ok)
+	assert_true(_run("carrier recall").ok)
+	var departed: int = carriers.carriers_departed
+	await _fly(60.0, func() -> bool: return carriers.carriers_departed > departed)
+	assert_eq(carriers.carriers_departed, departed + 1, "through its own point")
+	assert_eq(run.left_via, CarrierRun.VIA_POINT)
+	await _fly(40.0, func() -> bool: return run.followed + run.left_behind + run.recovered == 6)
+	gut.p("followed %d, left behind %d, aboard %d" % [run.followed, run.left_behind, run.recovered])
+	assert_eq(run.followed + run.left_behind + run.recovered, 6, "every craft aboard, followed or left")
+	assert_gt(run.followed, 0, "craft still out followed it in")
+	assert_gt(run.left_behind, 0, "the far one stayed")
+	assert_false(cap.dock.is_handling(far), "the far one is let go")
+	for ship: Ship in near:
+		assert_true(not ship.is_visible_in_tree() or not run.fighters.has(ship), "%s went in or was let go" % ship.name)
+	assert_eq(carriers.maneuvers.fighters_followed, run.followed)
+
+
+func test_its_craft_still_out_follow_it_through_the_gate_within_the_window() -> void:
+	var run: CarrierRun = await _bring_in_docked()
+	var cap: CapitalStandin = run.carrier
+	var gate: Jumpgate = main.gates.gate()
+	cap.global_transform = Transform3D(Basis.looking_at(gate.global_basis.z, gate.global_basis.y),
+			gate.global_transform * Vector3(0.0, 0.0, -600.0))
+	cap.linear_velocity = main.world.rest_velocity()
+	cap.reset_physics_interpolation()
+	# Three far enough back to be still on their way home as it crosses, near enough to follow; the other three stay 50 km off.
+	_put_behind(run, cap.global_transform, [4600.0, 4750.0, 4900.0])
+	assert_true(_run("carrier recall").ok)
+	await _fly(150.0, func() -> bool: return carriers.gate_departures > 0)
+	assert_eq(carriers.gate_departures, 1, "the carrier through the gate's vortex")
+	await _fly(40.0, func() -> bool: return run.followed + run.left_behind + run.recovered == 6)
+	gut.p("followed %d, left behind %d, aboard %d" % [run.followed, run.left_behind, run.recovered])
+	assert_eq(run.followed + run.left_behind + run.recovered, 6, "every craft aboard, followed or left")
+	assert_gt(run.followed, 0, "craft still out followed it through the gate")
+	assert_gte(run.left_behind, 3, "the far ones stayed")
+	# One still racing for its cradle as the carrier crosses may be too fast and too far off the axis to stop short: it crosses
+	# beside the mouth (a miss), goes round, and stays if that takes past the window.
+	gut.p("misses at the gate: %d" % gate.missed)
+	assert_true(gate.traffic.tickets.is_empty(), "nothing left asking")
+
+
+# Puts the run's first fighters `behind_m` behind `frame`'s origin along its +Z (astern of a carrier facing -Z), flying on.
+# Puts the carrier's first fighters `behind_m` astern of `frame`, at rest. Each of its fighters gets a pilot that can fly a
+# way out (the console's raiders come pilotless; a pilotless craft stays).
+func _put_behind(run: CarrierRun, frame: Transform3D, behind_m: Array) -> Array[Ship]:
+	for k: int in run.fighters.size():
+		var driver: AiPilotDriver = CarrierPads.driver_of(run.fighters[k])
+		driver.brain = BrainFactory.from_behaviour({"type": "ai", "profile": "raider"}, UniversePos.new(), 40 + k)["brain"]
+	var out: Array[Ship] = []
+	for k: int in behind_m.size():
+		var ship := run.fighters[k] as Ship
+		ship.reset_to(Transform3D(frame.basis, frame * Vector3(120.0 * float(k - 1), 0.0, float(behind_m[k]))))
+		ship.linear_velocity = main.world.rest_velocity()
+		out.append(ship)
+	return out
 
 
 func test_its_fighters_go_home_when_only_three_of_the_raid_are_left() -> void:

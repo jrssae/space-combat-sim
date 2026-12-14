@@ -16,7 +16,8 @@ extends Node3D
 ## while it stays within its hold range of the mouth. Each tick the pool checks its held points (a hundred at most, cheap): one
 ## whose opener is out of range, destroyed or disabled collapses at once in its closing flash, and every ship in its funnel is
 ## destroyed (`HitInfo.CAUSE_VORTEX_COLLAPSE`, no kill credit); an opener gone through its own point holds it
-## `JumpCapability.OWN_DEPARTURE_HOLD_S` more, then the same. A point with no opener is a debug tool's (the console) or a test's.
+## `JumpCapability.OWN_DEPARTURE_HOLD_S` more (or while its craft follow it in, `JumpVortex.craft_until_s`), then the same. A
+## point with no opener is a debug tool's (the console) or a test's.
 ##
 ## Opening a point empties its opener's jump drive (M8-T08, D83): until its class's recharge has passed the pool refuses it
 ## another (`refused_charging`). Jumpgates are not the pool's and need no drive.
@@ -132,6 +133,8 @@ func _physics_process(_delta: float) -> void:
 static func hold_verdict(point: JumpVortex) -> StringName:
 	var opener: Node3D = point.opener
 	var through_s: float = SimClock.now() - point.opener_through_at_s if point.opener_through_at_s >= 0.0 else -1.0
+	if through_s >= 0.0 and SimClock.now() < point.craft_until_s:
+		through_s = 0.0  # its craft still coming through (`CarrierJumps`): held as if its opener had just gone
 	var alive: bool = opener != null and is_instance_valid(opener)
 	if alive and through_s < 0.0 and JumpCapability.is_destroyed(opener):
 		return JumpCapability.DESTROYED  # its wreck is taken out of play in the same tick

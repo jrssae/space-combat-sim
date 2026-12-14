@@ -39,8 +39,10 @@ func _register() -> void:
 				"doc": "Fighters called back to the newest carrier and not yet docked"},
 		&"launched": {"get": func() -> int: return jumps.fighters_launched, "doc": "Fighters launched from cradles so far"},
 		&"recovered": {"get": func() -> int: return jumps.fighters_recovered, "doc": "Fighters aboard when their carrier left, so far"},
-		&"left_behind": {"get": func() -> int: return jumps.fighters_left_behind,
-				"doc": "Fighters their carrier left without (not docked within its wait), so far"},
+		&"left_behind": {"get": func() -> int: return jumps.maneuvers.fighters_left_behind,
+				"doc": "Fighters their carrier left without (not able to follow it through within the window), so far"},
+		&"followed": {"get": func() -> int: return jumps.maneuvers.fighters_followed,
+				"doc": "Fighters not aboard that followed their carrier through its way out, so far"},
 		&"hull": {"get": func() -> float: return jumps.runs()[-1].carrier.damageable.hull.fraction() if not jumps.runs().is_empty() else 0.0,
 				"doc": "The newest carrier's hull, 0..1"},
 	}), jumps)

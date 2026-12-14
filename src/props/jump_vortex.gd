@@ -78,6 +78,8 @@ var held: bool = false
 var hold_range_m: float = 0.0
 ## Sim time at which the opener touched this point's own black ring on its way out (-1: it has not).
 var opener_through_at_s: float = -1.0
+## Sim time until which the point holds after its opener went through, for its craft still coming (-1: none).
+var craft_until_s: float = -1.0
 ## Why the last opening collapsed (`JumpCapability`'s reasons; empty when it closed by its timing).
 var collapse_reason: StringName = &""
 ## Ships the rule that jump points kill destroyed as this vortex formed, and as it closed (M8-T17).
@@ -245,6 +247,7 @@ func open(p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S, l
 	held = false
 	hold_range_m = 0.0
 	opener_through_at_s = -1.0
+	craft_until_s = -1.0
 	collapse_reason = &""
 	# A ship's own point shows its star and pause first, unless its opener gave a lead-in of its own.
 	timing.reset(hold_s, VortexTiming.POINT_LEAD_S if own_point and lead_s <= 0.0 else lead_s, own_point)
@@ -293,6 +296,7 @@ func hold_by(ship: Node3D, range_m: float) -> void:
 	held = ship != null
 	hold_range_m = range_m
 	opener_through_at_s = -1.0
+	craft_until_s = -1.0
 
 
 ## Ends the opening at once, with no close (a pool taking its oldest point back).

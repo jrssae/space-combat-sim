@@ -104,9 +104,13 @@ func test_a_raid_comes_in_behind_a_carrier_that_then_jumps_back() -> void:
 	assert_eq(carriers.carriers_departed, departed + 1, "the raid over, the carrier jumped back through its own point")
 	assert_eq(_director().jumps.opened, 2, "its arrival point and its departure point")
 	assert_eq(carriers.free_count(), carriers.size(), "and is back in its pool")
-	assert_eq(run.left_behind + run.recovered, e.count(), "each raider either docked in time or was left behind (Q27)")
-	await _fly(JumpCapability.OWN_DEPARTURE_HOLD_S + 0.5)
-	assert_eq(_director().jumps.collapses, 1, "its departure point closed once the short hold was over")
+	# Each raider docked in time, followed it through its point within the window, or was left behind (Q27, Q11).
+	var accounted: Callable = func() -> int: return run.left_behind + run.recovered + run.followed
+	await _fly(GateJump.FOLLOW_WINDOW_S + 5.0, func() -> bool: return accounted.call() == e.count())
+	assert_eq(accounted.call(), e.count(), "each raider docked, followed it or was left behind")
+	await _fly(JumpCapability.OWN_DEPARTURE_HOLD_S + CarrierJumps.DEPARTURE_KEEP_S + 0.5,
+			func() -> bool: return _director().jumps.collapses > 0)
+	assert_eq(_director().jumps.collapses, 1, "its departure point closed once the short hold for its craft was over")
 	assert_eq(_director().jumps.collapse_kills, 0, "with nothing in it")
 	for c: Combatant in _director().alive():
 		assert_false(c.damageable.hull.destroyed, "%s flies on" % c.display_name)
