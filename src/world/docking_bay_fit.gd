@@ -28,14 +28,19 @@ var opening := PackedVector2Array()
 ## How deep the void runs from the inner doors to its back wall, metres.
 var void_depth_m: float = 0.0
 
+static var _asset_id: String = ""  # the station model the bay and the answers are for
 static var _bay: DockingBayFit = null
 static var _answers: Dictionary = {}  # type -> {"fits": bool, "level_only": bool}
 
 
-## The bay of the station's generated asset, read once.
+## The bay of the station model in use, read once.
 static func bay() -> DockingBayFit:
+	var asset_id: String = StationModel.current_id()
+	if asset_id != _asset_id:
+		reset()
+		_asset_id = asset_id
 	if _bay == null:
-		_bay = from_hardpoints(StationHardpoints.from_manifest(MeshAssets.read_manifest(Station.ASSET_ID)))
+		_bay = from_hardpoints(StationHardpoints.from_manifest(MeshAssets.read_manifest(asset_id)))
 	return _bay
 
 
@@ -169,6 +174,7 @@ static func docking_shapes(type: StringName) -> Array[Dictionary]:
 
 
 static func _answer(type: StringName) -> Dictionary:
+	bay()  # forgets another model's answers
 	if not _answers.has(type):
 		var shapes: Array[Dictionary] = docking_shapes(type)
 		var level: bool = bay().fits_shapes(shapes)

@@ -57,13 +57,15 @@ const COLLISION_KIND: StringName = &"rock"
 ## The id its damage rules go by (`data/capitals/capitals.json` `station_damage`).
 const DAMAGE_ID: String = "babylon5"
 const PROVIDER: StringName = &"station"
-const ACTIONS: Array[StringName] = [&"info", &"section", &"spin", &"goto", &"heal"]
+const ACTIONS: Array[StringName] = [&"info", &"section", &"spin", &"goto", &"heal", &"model"]
 ## The bays as navigation targets (M7-T27): what the pilot reads, and what a hold of X will do there once missions fill it in.
 const DOCKING_BAY_NAME: String = "BABYLON 5 DOCKING BAY"
 const CARGO_BAY_NAME: String = "BABYLON 5 CARGO BAY"
 ## How close to a bay's mouth the hold is offered, m: the gate's 2 km request range, so every interaction reads alike.
 const BAY_REACH_M: float = 2000.0
 
+## The generated asset it was built from (`StationModel`), kept for its life.
+var asset_id: String = ASSET_ID
 var hardpoints: StationHardpoints = null
 var sections: StationSections = null
 ## Its damage by what is hit (M10-T65): the sections', the grid mounts' and the hull's points, and whether it has power.
@@ -129,14 +131,16 @@ func _init() -> void:
 	process_physics_priority = SPIN_PRIORITY
 
 
-## Builds the bodies, hulls, marker and visuals from the generated asset; false (nothing built) when it is missing or broken.
-func build() -> bool:
-	var manifest: Dictionary = MeshAssets.read_manifest(ASSET_ID)
+## Builds the bodies, hulls, marker and visuals from the generated asset `p_asset_id` (empty: the one `settings.station_model`
+## picks); false (nothing built) when it is missing or broken.
+func build(p_asset_id: String = "") -> bool:
+	asset_id = p_asset_id if not p_asset_id.is_empty() else StationModel.current_id()
+	var manifest: Dictionary = MeshAssets.read_manifest(asset_id)
 	var pieces: Dictionary = manifest.get("pieces", {})
 	var collision: CollisionPieces = CollisionPieces.from_manifest(manifest)
 	hardpoints = StationHardpoints.from_manifest(manifest)
 	if not pieces.has("drum") or not pieces.has("frame") or not collision.valid or not hardpoints.valid:
-		push_warning("Station: %s is not generated or is broken (%s %s); run scripts/gen_assets.sh, then import" % [ASSET_ID,
+		push_warning("Station: %s is not generated or is broken (%s %s); run scripts/gen_assets.sh, then import" % [asset_id,
 				collision.error, hardpoints.error])
 		return false
 	length_m = float(manifest.get("length_m", 8000.0))
@@ -336,7 +340,7 @@ func _system_time() -> float:
 
 
 func _build_visuals(pieces: Dictionary) -> void:
-	var dir: String = ShipSpec.ASSET_ROOT.path_join(ASSET_ID)
+	var dir: String = ShipSpec.ASSET_ROOT.path_join(asset_id)
 	frame_piece = RenderPiece.new()
 	frame_piece.name = "Frame"
 	frame_piece.build(dir, pieces["frame"])

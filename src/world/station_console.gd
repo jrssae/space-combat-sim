@@ -7,6 +7,10 @@ static func register(station: Station) -> void:
 	DebugConsole.registry.register_provider(Station.PROVIDER, ConsoleVars.new({
 		&"place": {"get": func() -> String: return str(station.universe_position()),
 				"doc": "Where the station stands: its centre in the universe frame (the system data's point, M6)"},
+		&"model": {"get": func() -> String: return String(StationModel.model_of(station.asset_id)),
+				"doc": "Which model it is built from (settings.station_model): procgen, procgen_scaled or reference"},
+		&"length_m": {"get": func() -> float: return station.length_m, "type": TYPE_FLOAT, "unit": "m",
+				"doc": "The station's length, bow to reactor"},
 		&"drum_deg": {"get": func() -> float: return rad_to_deg(station.drum_angle), "type": TYPE_FLOAT,
 				"doc": "The drum's turn now, degrees (from the system's clock, 0.148 rad/s)"},
 		&"spinning": {"get": func() -> bool: return station.spinning, "type": TYPE_BOOL, "doc": "The drum turns (station spin on|off)"},
@@ -24,7 +28,7 @@ static func register(station: Station) -> void:
 				"doc": "Jolt shapes and hit volumes per piece, and whether the core holds the surfaces"},
 	}), station)
 	DebugConsole.registry.register_command(ConsoleCommand.new(Station.PROVIDER,
-			"The station (M7-T06): info, section <name> damage <n>, heal, spin on|off, goto <tour point>",
+			"The station (M7-T06): info, section <name> damage <n>, heal, spin on|off, goto <tour point>, model [procgen|procgen_scaled|reference] (reloads the scenario)",
 			[ConsoleArg.enum_optional(&"action", Station.ACTIONS, &"info"), ConsoleArg.string_optional(&"a"),
 					ConsoleArg.string_optional(&"b"), ConsoleArg.float_optional(&"amount", null, 0.0)]),
 			func(args: Dictionary) -> ConsoleResult: return _run(station, args), station)
@@ -57,6 +61,8 @@ static func _run(station: Station, args: Dictionary) -> ConsoleResult:
 				return ConsoleResult.failure("station spin on|off")
 			station.set_spinning(a == "on")
 			return ConsoleResult.line("drum %s at %.1f deg" % ["turning" if station.spinning else "held", rad_to_deg(station.drum_angle)])
+		&"model":
+			return StationModel.command(station, a)
 		&"goto":
 			return station.goto_tour_point(a)
 	return ConsoleResult.line("%s: %s; drum %.1f deg%s; %s; %s; %s" % [Station.DISPLAY_NAME, station.universe_position(),

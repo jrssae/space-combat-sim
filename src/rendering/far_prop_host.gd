@@ -29,7 +29,8 @@ var _view_prop: Node3D = null
 ## Gives the station (a `Station`, or the bench's `StationStandin`) its far drawing: both pieces' visuals shrunk together, then
 ## a dot; its bodies never move. Call after `build()`, before it is spawned. Null when its asset has no far section.
 static func dress_station(prop: Node3D, range_m: float = STATION_RANGE_M) -> FarProp:
-	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
+	var asset_id: String = (prop as Station).asset_id if prop is Station else StationStandin.ASSET_ID
+	var manifest: Dictionary = MeshAssets.read_manifest(asset_id)
 	var visuals: Array[Node3D] = []
 	if prop is Station:
 		visuals = (prop as Station).far_visuals()
@@ -87,7 +88,7 @@ func toggle_station() -> bool:
 	var at: UniversePos = station_place if station_place != null else UniversePos.new(0.0, 0.0, 0.0, services.world.origin.system_id)
 	services.world.spawn(made, at, Basis.IDENTITY, services.world)
 	made.place_drum_body()
-	var zones: InteriorZones = InteriorZones.for_manifest(MeshAssets.read_manifest(Station.ASSET_ID))
+	var zones: InteriorZones = InteriorZones.for_manifest(MeshAssets.read_manifest(made.asset_id))
 	if zones != null:
 		made.add_child(zones)  # ships in its open bays are lit as the bays are (M7)
 	station = made

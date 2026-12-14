@@ -7,6 +7,7 @@ Part of [Babylon 5 station](../station.md): the station in the game, Cobra-bay l
 ```
 src/world/station.gd             Station: the frame and drum bodies, hulls, marker, visuals, the drum's turn
 src/world/station_console.gd     StationConsole: provider and command `station`
+src/world/station_model.gd       StationModel: which generated model the station is built from (`settings.station_model`)
 src/world/station_surfaces.gd    StationSurfaces: the hit volumes as the native core's surfaces
 src/world/station_hits.gd        StationHits: where a hit on either piece lands
 src/world/station_tour_goto.gd   StationTourGoto: the console's `station goto`, and the wait for a launch's release
@@ -23,6 +24,10 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   its visuals for the far field (`FarPropHost.dress_station`; the bodies never shrink). The node is shiftable and anchored, so
   rebases and an off-anchor frame's drift move it with the anchor (D65). M4's `StationStandin` stays for the bench's
   `station_scene` and the look tools only.
+- **Models.** `settings.station_model` picks the asset: `procgen` (`babylon5_station`, 8 km, the default), `procgen_scaled`
+  (`babylon5_station_scaled`) or `reference` (`babylon5_station_ref`), both about 20.5 km. `StationModel.current_id()` is the one
+  resolver; it warns once and gives `procgen` while the asset picked is not generated. A station keeps the `asset_id` it was built
+  with; `station model <name>` reloads the scenario. `scripts/station_ab.sh <dir>` measures and photographs the models side by side.
 - **Bodies.** The manifest's `collision.pieces` become two `AnimatableBody3D`s (`sync_to_physics` off) on the rock layer: the frame
   never moves in the station's frame; the drum is set each tick at priority -50 (after the frame's sample, before the core's sync)
   to `StationSpin.angle_at(system_time)` plus a phase kept when `station spin` holds and restarts it, so Jolt moves it kinematically

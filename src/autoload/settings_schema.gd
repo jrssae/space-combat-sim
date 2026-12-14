@@ -223,6 +223,9 @@ const ENTRIES: Dictionary = {
 	&"texture_detail": {"type": TYPE_ENUM, "default": &"high", "choices": [&"low", &"high"],
 		"category": &"graphics", "label": "Texture detail",
 		"doc": "Which texture set the ships and the station wear (M5-T40, M7-T24): high = the full surface (seams, hatches, ribs, plating toned plate by plate, the station's raised panels; the default), low = the major seams alone, at the same resolution. The meshes are the same. A hull with one set ignores it; live (hulls already in the scene swap their maps)"},
+	&"station_model": {"type": TYPE_ENUM, "default": &"procgen", "choices": [&"procgen", &"procgen_scaled", &"reference"],
+		"category": &"graphics", "label": "Babylon 5 model", "menu": false,
+		"doc": "Which model Babylon 5 is built from: procgen (the 8 km station, the default), procgen_scaled (the same one at the reference model's 20.5 km) or reference (from a reference model); procgen stands in while the one picked is not generated; read when a scenario loads, so use `station model <name>`, which reloads it"},
 	# M4-T38
 	&"anti_aliasing": {"type": TYPE_ENUM, "default": &"smaa", "choices": [&"off", &"fxaa", &"smaa", &"msaa_2x", &"msaa_4x", &"taa"],
 		"category": &"graphics", "label": "Anti-aliasing",
