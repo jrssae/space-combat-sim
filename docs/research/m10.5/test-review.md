@@ -196,3 +196,33 @@ Section A to D were applied in M6-T18; the entries still standing from C and D w
 
 Recommended order for the maintainer: **S1, S2**, then **R11, R1, R2, R3** (one task each, they are independent), then the PLAUSIBLE
 scenario merges R4 to R8 one at a time, reading both sides first.
+
+## As built in M10-T113 (awaiting the maintainer)
+M10-T113 built R4 to R8 and S5 after reading both sides of each; S6 and R1 to R3 and R9 are proposals only. Times are local
+seconds from the standard suite's `--jobs 3` JUnit files, before (`f4c6f742`) and after (`863860b2` plus these changes; both on
+`m10`, which gained other tasks' tests in between); CI seconds are the review's.
+
+| Id | Built | Coverage kept | Saved |
+| --- | --- | --- | --- |
+| R4 | `gate_jump_at_speed` loses the 1 km/s case; `jumpgate_in_play`'s roll test folds into its three-jump flight; `vortex_keep_out`'s FORM ON ME test folds into `gate_jumps_back_to_back` | 1 km/s brakes inside the capped 10 km reach (its log: farthest 9.6 km) with the 3 km/s case's run-in (both 11.2 s, predicted 11.2 s); `gate_jump_hazards` flies 1.5 km/s from just inside 10 km. Jumps 2 and 3 of the three are asked rolled 60 and 180 degrees as the ship comes out, with the old roll test's two limits (under 10 degrees summed, under 5 degrees a second) on all three. Every wingman sent through on each of the three jumps is asserted alive, in sight, in its slot and within 2.5 km of the player, as the folded test did for two | 203 (`gate_jump_at_speed` 104, `jumpgate_in_play` 73, `vortex_keep_out` 27; `back_to_back` unchanged, 172) |
+| R5 | `test_docking_traffic` removed | `test_docking_wings`' second dock with civilians at the bay asserts more on the fighter's side (waits beside the lane, no civilian within 60 m, no ram, a wingman docks too) and that both civilians dock after; the station run's own queue docking is `test_station_run`'s; the lane yield and the held queue have their own tests there | 100 |
+| R6 | `liner_traffic`'s shuttle-trip test folds into `test_liner_visit` | the visit now also asserts each shuttle inside the station (off the radar), the liner's hull untouched, the gate expecting it as it leaves, and the cost under 200 us; "no trip starts once the stay is over" is a new unit test, `test_liner_shuttles` | 72 (`liner_visit` unchanged: 389 before, 356 after) |
+| R7 | `test_station_goto` holds 12 s at the seven frame points | the eight points stay; the Cobra arm's point rides the turning drum (0.148 rad/s), so it keeps 30 s for the drum's parts to sweep past; the frame's points have nothing moving near a ship at rest (the drum point is 1.15 km off the axis, the drum's radius 417 m) | 127 (31 s a point to 13 s) |
+| R8 | `encounters_pace`: the free-flight pace test folds into the no-stall test | not all three: the first flies its own pools (a patrol the two allies cannot fly) and `_pace` shoots raiders down, which the no-stall test must not (the cap has to fill). The merged run keeps every gap at 10 to 30 s plus what that event waited for room, the first within its gap, the run going, and the no-stall test's own four claims | 67 (the two tests took 67 and 61 s, the merged one 62 s) |
+| S5 | the escort's civilian-only flights (`a_saturn_8_crosses_the_belt`, `a_civilian_taken_from_its_routes_end`) run at 8x instead of 4x (`CivilianEscortCase.LONG_FLIGHT_SPEED`; `_run_on` raises the steps a frame with it) | the same assertions on the same 1/60 s step | 146 (135 to 68 s and 141 to 63 s) |
+
+In all, 715 s less runner time in the files touched. Standard suite, `--jobs 3`, wall time: 4,724 s before, 4,496 s after (slowest
+GUT shard 4,393 to 4,039 s); other agents' runs shared the machine both times, and in the second a shared-asset build queued
+behind the shards held the smokes back (2,606 s against 209 s), off the critical path.
+
+S5 and the liner: `test_liner_visit` already runs at 8x and fails at 16x and 32x (3 and 1 of the 4 docks, shuttle rams): the bay
+doors roll in `_process` (`BayDoorNode`), so its outcome depends on the physics ticks a frame. It stays at 8x; the escort flights
+above have no bay at work.
+
+S6, proposed (nothing moved): the slow files with no commit since 2026-11-21 (untouched through M9, M9.5, M9.6 and M10 so far), by
+CI seconds (local in brackets): `test_vortex_hold` 134 (133), `test_cargo_carry_clearance` 216 (101), `test_gravity_orbit` 93
+(127), `test_station_tour` 93 (93), `test_ai_attack` 90 (90), `test_turret_defense` 89 (89), `test_nav_goto` 73 (72),
+`test_ai_ram` 68 (66), `test_speed_and_autotrack` 64 (64), `test_heavy_cannon` 62 (62); about 980 s of CI time, 900 s locally.
+Their last commits are from 2026-11-02 to 2026-11-20 (M4 to M8); none reads a parity recording or holds a damping, kernel or
+thread test. Left out: `test_station_wing_follow`, `test_civilian_flight`, `test_flight_fight` (threaded-vs-delayed and 1-vs-6
+tests), `test_station_jolt_cost` (R9), and `test_station_goto` and `test_vortex_keep_out` (changed here).
