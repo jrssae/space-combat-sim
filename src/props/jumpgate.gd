@@ -11,12 +11,12 @@ extends Node3D
 ## up at the departure point in front and fly in along +Z (`hardpoints.json`). The gate is at rest and has no hull: bolts pass it,
 ## ships bounce off its arms.
 ##
-## Traffic: `request_arrival` opens the blue vortex and places the waiting ships once it is fully open (a group comes through
-## one opening, `arrivals_per_tick` at most a tick when set), each brought out of the funnel's black ring by `bring_through`;
-## `send_departure` watches a ship flying in, opens the orange vortex as it nears, takes it on down the funnel once it crosses
-## the mouth (M6-T22, `VortexTransits`) and hands it back through `on_through` when it vanishes at the ring. The vortex stays
-## open while any ship is in its funnel. The rules for who flies where are the callers' (missions, encounters, the player's
-## jump); the gate only keeps the vortex in step with them. Spawned through `World` from a scenario's `jumpgate` prop.
+## Traffic: every ship goes through the gate's traffic control (`traffic`, rules `GateTraffic`), never the gate itself: it
+## decides who goes when, tells each ship what to do and opens the vortex for it. An arrival's ships are placed once the blue
+## vortex is fully open (a group through one opening, `arrivals_per_tick` at most a tick when set), each brought out of the
+## funnel's black ring by `bring_through`; a departing ship crossing the mouth while the orange vortex lets it pass goes on down
+## the funnel (`through_mouth`, M6-T22, `VortexTransits`) and is handed back through its `on_through` when it vanishes at the
+## ring. The vortex stays open while any ship is in its funnel. Spawned through `World` from a scenario's `jumpgate` prop.
 ##
 ## Far away (M6-T15): its `FarProp` draws the body, vortex and lamps shrunk toward the eye past the far plane, then a far dot
 ## once the gate is a few pixels across, so it is seen out to its 1 000 km broadcast range with no pop.
@@ -42,7 +42,7 @@ const FALLBACK_REACH_M: float = 2200.0
 ## A departing ship this close to the mouth, in front, may open the vortex, once it is lined up and due
 ## (`GateFacing.due_to_open`): a ship at the run-in speed is due about here.
 const DEPARTURE_OPEN_M: float = 1600.0
-## A run-in paced to a time (`send_departure`'s `at_mouth_s`) flies no slower and no faster than this.
+## A run-in paced to a time (a departure's `at_mouth_s`, `GateTraffic`) flies no slower and no faster than this.
 const PACED_MIN_MPS: float = 40.0
 const PACED_MAX_MPS: float = 400.0
 ## While a departing ship is on its way in, the vortex is kept open at least this much longer each tick.
@@ -209,22 +209,6 @@ func update_activation() -> void:
 ## The level of the lamps at station `rank` now (tests, captures).
 func activation_level(rank: int) -> float:
 	return GateActivation.lamp_level(rank, _stations, vortex.age_s) if vortex.is_active() else GateActivation.STEADY_LEVEL
-
-
-## Asks for an arrival (through the gate's traffic control): the blue vortex opens and `place` is called once it is
-## fully open, placing its ship; calls asked together come through one opening. `wins`: no departure holds it (the player).
-func request_arrival(place: Callable, wins: bool = false) -> void:
-	traffic.ask_arrival(place, wins, "arrival")
-
-
-## Asks for `ship` to leave (a group of one): the departure vortex opens as it nears and `on_through(ship)` runs
-## once it crosses the vortex. `swallow_s` > 0: from the mouth to the ring in that many seconds, whatever its speed (the
-## player's jump, M8-T29). `at_mouth_s` >= 0 (SimClock time): its run-in is paced to cross the mouth then (a wingman trailing
-## the player, M8-T17), on its own `lane` (x, y in the gate's frame, parallel to the axis), so ships sent together never meet.
-func send_departure(ship: Node3D, on_through: Callable, swallow_s: float = 0.0, at_mouth_s: float = -1.0,
-		lane: Vector2 = Vector2.ZERO) -> void:
-	traffic.ask_departure([ship] as Array[Node3D], on_through, {"z": to_local(ship.global_position).z,
-			"swallow_s": swallow_s, "at_mouth_s": at_mouth_s, "lane": lane}, String(ship.name))
 
 
 ## Stops watching `ship` (it was destroyed, or its mission changed its mind); one already in the funnel is let go there, whole.

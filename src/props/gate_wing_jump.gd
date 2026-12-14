@@ -93,7 +93,8 @@ func step() -> void:
 func on_run_in(eta_s: float, player: Ship = null, on_player_through: Callable = Callable()) -> void:
 	if gate == null or not is_instance_valid(gate) or _sent_all:
 		if player != null and gate != null and is_instance_valid(gate):
-			gate.send_departure(player, on_player_through, GateJump.SWALLOW_S)
+			gate.traffic.ask_departure([player] as Array[Node3D], on_player_through, {"swallow_s": GateJump.SWALLOW_S},
+					String(player.name))
 		return
 	var mouth: Vector3 = gate.vortex.true_frame().origin
 	var going: Array[Combatant] = []

@@ -1,8 +1,8 @@
 extends GutTest
 ## The traffic control (docs/research/traffic-control-design.md): requests by group, a lone ship a group of one,
 ## kept in the order asked; a cancel takes a ship out of its group; the gate's holding row (1.5 km out, 1.3 km off the axis,
-## 300 m apart); a gate asks its control for every departure and arrival; a group gathered over a tick joins one ticket; the
-## console reads it all.
+## 300 m apart); a gate asks its control for every departure and arrival, and nothing in `src/` asks the gate itself; a group
+## gathered over a tick joins one ticket; the console reads it all.
 
 
 class _Counting:
@@ -84,15 +84,31 @@ func test_a_gate_asks_its_control_for_every_ship() -> void:
 	assert_true(gate.traffic.rules is GateTraffic)
 	var ship: Node3D = _ships(1)[0]
 	ship.global_position = gate.global_transform * Vector3(0.0, 0.0, -20000.0)
-	gate.send_departure(ship, func(_s: Node3D) -> void: pass)
+	gate.traffic.ask_departure([ship] as Array[Node3D], func(_s: Node3D) -> void: pass)
 	assert_eq(gate.departing(), 1, "a departure is a group of one")
 	assert_eq(gate.traffic.ticket_of(ship).entries.size(), 1)
 	gate.cancel_departure(ship)
 	assert_eq(gate.departing(), 0)
-	gate.request_arrival(func() -> void: pass)
+	gate.traffic.ask_arrival(func() -> void: pass)
 	assert_eq(gate.pending_arrivals(), 1, "an arrival is asked of the control too")
 	var lines: PackedStringArray = gate.traffic.describe()
 	assert_true(lines[0].begins_with("JUMPGATE"), "the console names the place: %s" % lines[0])
+
+
+func test_no_caller_hands_a_ship_to_the_gate_but_its_traffic_control() -> void:
+	# Every gate user asks the gate's traffic control: the gate has no way in of its own, and only its rules hand a ship to
+	# its mouth.
+	var offenders: PackedStringArray = []
+	for path: String in _scripts_under("res://src"):
+		var lines: PackedStringArray = FileAccess.get_file_as_string(path).split("\n")
+		for i: int in lines.size():
+			var code: String = lines[i].get_slice("#", 0)
+			var hands: bool = code.contains("send_departure(") or code.contains("request_arrival(")
+			if code.contains(".through_mouth(") and not path.ends_with("/gate_traffic.gd"):
+				hands = true
+			if hands:
+				offenders.append("%s:%d" % [path, i + 1])
+	assert_eq(offenders, PackedStringArray(), "only the traffic control hands ships to a gate")
 
 
 func test_a_group_asked_over_a_tick_joins_one_ticket() -> void:
@@ -109,3 +125,14 @@ func test_a_group_asked_over_a_tick_joins_one_ticket() -> void:
 	control.join_arrival(arrival, [func() -> void: pass] as Array[Callable])
 	assert_eq(arrival.placers.size(), 3, "a group's arrival: every ship out of one opening")
 	assert_eq(control.arrivals().size(), 1)
+
+
+# Every GDScript file under `dir`, recursively.
+func _scripts_under(dir: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for file: String in DirAccess.get_files_at(dir):
+		if file.ends_with(".gd"):
+			out.append(dir.path_join(file))
+	for sub: String in DirAccess.get_directories_at(dir):
+		out.append_array(_scripts_under(dir.path_join(sub)))
+	return out

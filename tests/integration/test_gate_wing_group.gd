@@ -86,7 +86,7 @@ func test_the_play_test_the_wing_jumps_as_one_group_and_the_rest_stay_clear() ->
 	await _ticks(10)
 	# Raiders come through the gate (their arrival has it), and the player asks for the jump.
 	for i: int in RAIDERS:
-		gate.request_arrival(func() -> void: pass)
+		gate.traffic.ask_arrival(func() -> void: pass)
 	assert_eq(main.gates.start_jump(gate), "")
 	var missed_before: int = gate.missed
 	var stray: PackedStringArray = []

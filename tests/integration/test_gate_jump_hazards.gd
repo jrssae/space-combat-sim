@@ -211,7 +211,7 @@ func test_an_ai_departure_stands_aside_for_the_players_arrival_then_departs() ->
 	var leaving: Combatant = _ally("LEAVING", frame * Vector3(0.0, 0.0, -1300.0), frame.basis.z)
 	leaving.ship.linear_velocity = main.world.rest_velocity() + frame.basis.z.normalized() * 150.0
 	var departed: Array[bool] = [false]
-	gate.send_departure(leaving.ship, func(_s: Node3D) -> void: departed[0] = true)
+	gate.traffic.ask_departure([leaving.ship] as Array[Node3D], func(_s: Node3D) -> void: departed[0] = true)
 	var strayed: bool = false
 	while gate.vortex.is_active() and gate.vortex.direction == JumpVortex.Direction.ARRIVAL or main.gates.jump.is_active():
 		await get_tree().physics_frame

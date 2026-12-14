@@ -161,9 +161,19 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   from the side flew the player into the far arm). A follower that cannot stop short of the mouth when its hold is called off
   goes through with the player. On respawn the player's wing drops any jump state and flies back to its slots round the player
   (`WingDirector.regroup`: no teleport).
-- **The gate's traffic control lines up departing AI ships (M8-T17; line-up M9.6-T14, Q10; M10-T115).** Every gate caller
-  asks the gate's `TrafficControl` (rules `GateTraffic`; `send_departure` and `request_arrival` ask as a group of one, the
-  player's jump with its followers as one group). A ship that is a `Ship` with an AI pilot (fighters and civilians;
+- **The gate's traffic control lines up departing AI ships (M8-T17; line-up M9.6-T14, Q10; M10-T115, T116).** Every gate
+  user asks the gate's `TrafficControl` (`Jumpgate.traffic`, rules `GateTraffic`) and nothing else hands a ship to a gate
+  (`test_traffic_control.gd` greps `src/` for it): `ask_departure` for a group leaving (its leader first, a lone ship a group
+  of one), `ask_arrivals` for a group coming out of one opening, `join` and `join_arrival` for a group gathered over a tick.
+  The groups: the player's jump with its followers; a station traffic civilian (a group of one); an encounter event's ships,
+  one group each way; a mission script's spawns or departures made in one tick; a station raid's raiders (one arrival); a
+  liner; a fleeing carrier with its craft; a native capital withdrawing; the transit console's and the bench's ships. A
+  group's opening is held at most `GateJump.FOLLOW_WINDOW_S` (20 s) past its leader's crossing (Q11): a member still out then
+  goes through a later opening, or, asked with `on_stay` (a carrier's craft), is told `STAY` and let go. A group's ships
+  asked without a lane get their own (`GateTraffic.group_lane`: the first on the axis, the others 70 m apart on alternating
+  sides), so ships going through together never share a line. A ship asked through
+  is kept out of the low-attention tier until it is let go, and one the tier parked before it asked is brought back at once,
+  so a departure is never lost to parking (M9.6-T21's choice: tier-exempt rather than keeping the request). A ship that is a `Ship` with an AI pilot (fighters and civilians;
   capitals have their own helm, the player its autopilot) is told to line up once it is in front within `LINE_UP_ZONE_M`
   (a follower paced to trail the player from anywhere), and from then on wherever it drifts: the control writes a lane
   order, `TrafficCenter` hands every order to the native brains, and the pilot flies it in the brains' job one tick behind,
@@ -203,8 +213,10 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   it is through within the open time instead of holding the vortex open while it crawls in. A ship latched far off its lane
   runs in no faster than its RCS can bring it onto the lane (`GateFacing.onto_lane_cap_mps`). A capital on its own helm
   flies the same course on its final leg (`GateFacing.helm_course`: the liner on the axis, a fleeing carrier on its run-in,
-  within `LINE_UP_ZONE_M` only). A native capital's withdraw through the gate (`capital_brain.rs`) still flies bow first to
-  the gate's centre with no line-up. Getting into line has no time limit (Q14 supersedes Q10's bounds): a slow turner takes
+  within `LINE_UP_ZONE_M` only). A native capital withdrawing through the gate is flown by the control on its helm
+  (`cruise_mps` in its entry; `CapitalShip.set_course` holds its brain's helm): round the gate to the axis in front
+  (`CarrierTactics.gate_run_target`), then in on `GateFacing.helm_course`. Told `HOLD` (an arrival has the gate), the
+  withdrawing capital, the liner and a fleeing carrier hold short: stopped on the axis, or where they are off it. Getting into line has no time limit (Q14 supersedes Q10's bounds): a slow turner takes
   minutes; only the open time and the 20 s hold for followers are timed. Every hull's run-in turn is checked in
   `test_gate_facing.gd`; `test_gate_line_up_hulls.gd` flies one hull per turn-rate class.
 - **A long rejoin (M8-T17, maintainer 2026-11-20).** A ship in formation (the player's wing or a flight) farther than
@@ -288,7 +300,9 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   collapses at once (`JumpVortex.collapse`, `VortexTiming.collapse_now`: no fold, the closing flash at its peak) and every ship in
   its funnel, arriving or departing, is destroyed (`VortexTransits.kill_in`, `HitInfo.CAUSE_VORTEX_COLLAPSE`, no shooter, no kill
   credit). An opener that touches the black ring of its own point holds it `OWN_DEPARTURE_HOLD_S` (3 s) more, then it collapses on
-  whatever is still inside. Gates are exempt: their vortex closes by its timing and waits for its ships (T22).
+  whatever is still inside; while ships asked through the point after it (a carrier's craft) can still come, at most
+  `GateJump.FOLLOW_WINDOW_S` past its crossing of the mouth, or are in its funnel, it holds for them (`JumpVortex.craft_until_s`,
+  `CarrierJumps`, Q11). Gates are exempt: their vortex closes by its timing and waits for its ships (T22).
 - **Raids and missions, by data.** A mission spawn says `arrival: "jump"` with `via: "carrier"` or `via: "gate"` (`arrival: "gate"`
   is the same as `via: "gate"`; a `jump` with no `via` is only for a capable ship, else an error), and optionally
   `carrier: {"class", "then"}`. An encounter pools file has `via: {"raid": "carrier" | "gate"}` and `carrier`; its `gate` share still
@@ -298,7 +312,7 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   axis. Once they are out the carrier waits 2 s, lets its arrival point close, opens a departure point 3 s of its 20 m/s ahead of
   its bow and leaves through it (or stays, `then: "stay"`), back to the pool at the ring. Its guns are silent; it can be shot. A
   departing AI ship with no gate (`MissionStage.depart`, `MissionArrivals.depart`) routes to the nearest departure point a capable ship holds
-  (`CarrierJumps.send_departure`).
+  (`CarrierJumps.send_through_point`).
 - **The battle** (`BattleArrivals`, `BenchRunner`): units and waves as T20 (the same 353 units in 4 waves at `battle 1000`); each
   fighter group then rides the nearest capital point of its side in its wave within 6 km (its own fight's capitals) that has room
   (one group per capital) and comes in with that capital, at its point's mouth; any other group comes through the battle's own

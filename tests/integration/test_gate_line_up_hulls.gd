@@ -98,7 +98,8 @@ func test_a_hull_of_each_turn_rate_goes_through_from_beside_the_mouth() -> void:
 		var missed: int = gate.missed
 		var crossings: int = (meter.get("crossings") as Array).size()
 		var through: Array[bool] = [false]
-		gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S)
+		gate.traffic.ask_departure([ship] as Array[Node3D], func(_body: Node3D) -> void: through[0] = true,
+				{"swallow_s": GateJump.SWALLOW_S})
 		var guard: float = hang_guard_s(capability)
 		var t: float = 0.0
 		while t < guard and not through[0]:
@@ -168,7 +169,7 @@ func _down_the_route(type: StringName, arrival_at_m: float = -1.0) -> void:
 			from_zone = t
 		if arrival_at_m > 0.0 and not asked and range_m < arrival_at_m:
 			asked = true
-			gate.request_arrival(func() -> void: arrived[0] = true)
+			gate.traffic.ask_arrival(func() -> void: arrived[0] = true)
 			assert_false(gate.arrival_first(), "it cannot stop short of the plane: the departure goes first")
 	gut.p("%s down the route, at the plane: %s" % [type, meter.get("crossings")])
 	assert_eq((meter.get("crossings") as Array).size(), 1, "%s crossed into the open mouth once" % type)

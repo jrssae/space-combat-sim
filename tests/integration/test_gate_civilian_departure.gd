@@ -225,7 +225,8 @@ func test_a_lined_up_ship_holds_short_while_the_vortex_closes() -> void:
 		return
 	_place(gate, ship, Vector3(0.0, 0.0, -800.0), Vector3(0.0, 0.0, 120.0))
 	var through: Array[bool] = [false]
-	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S)
+	gate.traffic.ask_departure([ship] as Array[Node3D], func(_body: Node3D) -> void: through[0] = true,
+			{"swallow_s": GateJump.SWALLOW_S})
 	var t: float = 0.0
 	var nearest_m: float = INF  # to the plane, while the vortex could not take it
 	while t < HANG_GUARD_S and not through[0]:
@@ -254,7 +255,7 @@ func test_a_ship_its_own_pilot_takes_across_the_plane_while_held_back_is_brought
 		return
 	main.ships.combatant_of(ship).damageable.invulnerable = true
 	ship.tier_exempt = true  # its own pilot flies it here, far from the player: kept out of the low-attention tier
-	gate.request_arrival(func() -> void: pass)
+	gate.traffic.ask_arrival(func() -> void: pass)
 	assert_true(gate.arrival_first(), "an arrival has the gate")
 	_place(gate, ship, Vector3(1000.0, 700.0, -20.0), Vector3(0.0, 0.0, 200.0))
 	var t: float = await _until_through(gate, ship, Vector2.ZERO, -1.0, HANG_GUARD_S)
@@ -276,9 +277,10 @@ func test_a_ship_that_can_still_stop_holds_back_for_a_late_arrival() -> void:
 	_place(gate, ship, Vector3(0.0, 0.0, -1500.0), Vector3(0.0, 0.0, 120.0))
 	var through: Array[bool] = [false]
 	var arrived: Array[bool] = [false]
-	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S)
+	gate.traffic.ask_departure([ship] as Array[Node3D], func(_body: Node3D) -> void: through[0] = true,
+			{"swallow_s": GateJump.SWALLOW_S})
 	await get_tree().physics_frame
-	gate.request_arrival(func() -> void: arrived[0] = true)
+	gate.traffic.ask_arrival(func() -> void: arrived[0] = true)
 	assert_true(gate.arrival_first(), "it can still stop short of the plane: the arrival goes first")
 	var t: float = 0.0
 	var arrived_at: float = -1.0
@@ -305,10 +307,10 @@ func test_a_departure_far_off_to_the_side_does_not_hold_an_arrival() -> void:
 		return
 	main.ships.combatant_of(ship).damageable.invulnerable = true
 	_place(gate, ship, Vector3(2500.0, 0.0, -300.0), Vector3(0.0, 0.0, 250.0))
-	gate.send_departure(ship, func(_body: Node3D) -> void: pass, GateJump.SWALLOW_S)
+	gate.traffic.ask_departure([ship] as Array[Node3D], func(_body: Node3D) -> void: pass, {"swallow_s": GateJump.SWALLOW_S})
 	await get_tree().physics_frame
 	var arrived: Array[bool] = [false]
-	gate.request_arrival(func() -> void: arrived[0] = true)
+	gate.traffic.ask_arrival(func() -> void: arrived[0] = true)
 	assert_true(gate.arrival_first(), "the arrival goes first")
 	var t: float = 0.0
 	while t < ARRIVAL_LIMIT_S and not arrived[0]:
@@ -339,7 +341,8 @@ func test_a_fast_paced_follower_holds_short_while_the_vortex_closes() -> void:
 	_place(gate, ship, Vector3(0.0, 0.0, -1900.0), Vector3(0.0, 0.0, 380.0))
 	var nearest_m: float = INF
 	var through: Array[bool] = [false]
-	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S, SimClock.now() + 5.0)
+	gate.traffic.ask_departure([ship] as Array[Node3D], func(_body: Node3D) -> void: through[0] = true,
+			{"swallow_s": GateJump.SWALLOW_S, "at_mouth_s": SimClock.now() + 5.0})
 	var t: float = 0.0
 	while t < HANG_GUARD_S and not through[0]:
 		await get_tree().physics_frame
@@ -364,7 +367,8 @@ func test_a_ship_that_crosses_on_the_axis_early_comes_round_outside_the_arms() -
 		return
 	_place(gate, ship, Vector3(0.0, 0.0, -60.0), Vector3(0.0, 0.0, 100.0))
 	var through: Array[bool] = [false]
-	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S)
+	gate.traffic.ask_departure([ship] as Array[Node3D], func(_body: Node3D) -> void: through[0] = true,
+			{"swallow_s": GateJump.SWALLOW_S})
 	var t: float = 0.0
 	var back_through: int = 0
 	var was: Vector3 = gate.local_of(ship.global_position)
@@ -392,7 +396,8 @@ func test_a_flown_ship_carried_out_of_the_zone_is_still_flown_in() -> void:
 		return
 	_place(gate, ship, Vector3(0.0, 0.0, -3000.0), Vector3(0.0, 0.0, -250.0))
 	var through: Array[bool] = [false]
-	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S)
+	gate.traffic.ask_departure([ship] as Array[Node3D], func(_body: Node3D) -> void: through[0] = true,
+			{"swallow_s": GateJump.SWALLOW_S})
 	var t: float = 0.0
 	var farthest: float = 0.0
 	while t < HANG_GUARD_S and not through[0]:
@@ -493,7 +498,8 @@ func _place(gate: Jumpgate, ship: Ship, local: Vector3, local_velocity: Vector3)
 # through; returns the time taken.
 func _until_through(gate: Jumpgate, ship: Ship, lane: Vector2, at_mouth_s: float, limit_s: float) -> float:
 	var through: Array[bool] = [false]
-	gate.send_departure(ship, func(_body: Node3D) -> void: through[0] = true, GateJump.SWALLOW_S, at_mouth_s, lane)
+	gate.traffic.ask_departure([ship] as Array[Node3D], func(_body: Node3D) -> void: through[0] = true,
+			{"swallow_s": GateJump.SWALLOW_S, "at_mouth_s": at_mouth_s, "lane": lane})
 	var t: float = 0.0
 	while t < limit_s and not through[0]:
 		await get_tree().physics_frame
