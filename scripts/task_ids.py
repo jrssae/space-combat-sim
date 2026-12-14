@@ -6,7 +6,8 @@ Usage: scripts/task_ids.py [--milestone FILE] [T05 M9.5-T06 ...]   (no ids: ever
 The description is the task's title from the milestone's ordered task table, cut at its first colon or parenthesis.
 A milestone-qualified id (`M9.5-T48`, `M13.5-T02`) reads that milestone's file; a bare one the current milestone's: the one
 the git branch names when it is exactly `m<N>` (and that milestone is `in progress` on the roadmap), else the one row of
-docs/roadmap.md whose Status is `in progress`. When neither settles it, the script says so and exits 2: ask the maintainer.
+docs/roadmap.md whose Status is `in progress` (a note in parentheses may follow). When neither settles it, the script says so
+and exits 2: ask the maintainer.
 """
 import argparse
 import ast
@@ -28,6 +29,8 @@ CHECKED_DIRS = ("src", "native", "tools", "scripts", "tests")
 CHECKED_SUFFIXES = (".gd", ".rs", ".py", ".sh")
 MILESTONE_BRANCH = re.compile(r"m(\d+(?:\.\d+)?)")
 ROADMAP_ROW = re.compile(r"\|\s*\**M(\d+(?:\.\d+)?)\b[^|]*\|\s*([^|]*)\|")
+# A Status of `in progress`, alone or with a note in parentheses: "in progress (resumed 2026-12-13)".
+IN_PROGRESS = re.compile(r"in progress(?:\s*\*{0,2}\s*\([^)]*\))?")
 # Ids that are right but have no row in their milestone's table: "<file>: <id>" -> why.
 ALLOWED: dict = {}
 
@@ -57,7 +60,7 @@ def milestones_in_progress(root: str = ROOT) -> list:
         with open(roadmap, encoding="utf-8") as f:
             for line in f:
                 m = ROADMAP_ROW.match(line)
-                if m and m.group(2).strip().strip("*").strip().lower() == "in progress" and m.group(1) in files:
+                if m and IN_PROGRESS.fullmatch(m.group(2).strip().strip("*").strip().lower()) and m.group(1) in files:
                     running.append(m.group(1))
     return running
 
