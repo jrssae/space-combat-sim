@@ -335,6 +335,7 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.fuel_unlimited = input.fuel_unlimited
 	f.own_layout = input.damage_layout
 	f.own_zones = input.damage_zones
+	f.own_wire = input.own_wire
 	f.charge_fraction = clampf(input.charge_fraction, 0.0, 1.0)
 	f.armed = input.armed
 	f.fire_mode = input.fire_mode
@@ -407,6 +408,8 @@ static func _radar(input: HudInput, f: HudFrame) -> void:
 	if input.target != null and input.target.damage_layout != DamageZones.Layout.NONE and not input.target_unknown:
 		f.target_layout = input.target.damage_layout
 		f.target_zones = input.target.damage_zones
+	if input.target != null and input.target_wire != null and not input.target_unknown:
+		f.target_wire = input.target_wire
 		var outline := Vector2(150.0, 112.0) * f.scale
 		if input.cockpit:
 			f.target_silhouette_rect = Rect2(f.radar_centre + Vector2(f.radar_radius_px + 28.0 * f.scale, -outline.y * 0.5), outline)

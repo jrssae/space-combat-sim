@@ -87,12 +87,14 @@ var hull_color: Color = Factions.HUD_LINE_COLOR
 var god: bool = false
 var fuel_fraction: float = 1.0
 var fuel_unlimited: bool = true
-## Damage silhouettes: the player's (over the hull gauge) and the selected target's (beside the radar). A layout of NONE means
-## nothing to draw.
+## Damage by zone: the player's (over the hull gauge) and the selected target's (beside the radar), and their damage
+## wireframes (`HudWires`), drawn into `own_silhouette_rect` and `target_silhouette_rect`; null draws nothing.
 var own_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var own_zones: PackedFloat32Array = PackedFloat32Array()
 var target_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var target_zones: PackedFloat32Array = PackedFloat32Array()
+var own_wire: Texture2D = null
+var target_wire: Texture2D = null
 var charge_fraction: float = 1.0
 ## False: the hull has nothing the trigger fires, so no charge bar (M10-T100).
 var armed: bool = true

@@ -103,6 +103,8 @@ var drum_pivot: Node3D = null
 ## Where the drum's axis meets the station's frame (the manifest's `pivot`).
 var drum_origin: Vector3 = Vector3.ZERO
 var length_m: float = 0.0
+## Its damage sections as boxes in its frame (`{zone, aabb}`): the HUD's damage wireframe colours by them.
+var section_boxes: Array[Dictionary] = []
 ## The drum's turn as last set, radians.
 var drum_angle: float = 0.0
 ## The scene that knows the player (FarPropHost sets it), for `station goto`; null in a bare test.
@@ -393,7 +395,7 @@ func _build_hulls(collision: CollisionPieces) -> void:
 	targetable.broadcast_range_m = BROADCAST_RANGE_M
 	add_child(targetable)
 	drum_body.set_meta(Targetable.SPEAKS_FOR, targetable)  # the drum's guns fire for the station (M7-T10)
-	Silhouette.set_station_sections(StationSurfaces.section_boxes(sections, drum_origin))
+	section_boxes = StationSurfaces.section_boxes(sections, drum_origin)
 
 
 # The bays' navigation targets, at their mouths: the docking bay's on the drum's axis, so the drum's turn never moves it.

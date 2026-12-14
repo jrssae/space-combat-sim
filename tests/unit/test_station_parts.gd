@@ -56,15 +56,6 @@ func test_the_station_zones_show_each_sections_own_damage() -> void:
 	zones.record_zone(5, 100.0)  # out of range: nothing
 	zones.record(Vector3(0.0, 0.0, -10.0), 50.0)  # no point rule for the station
 	assert_eq(zones.severities(1.0e9), PackedFloat32Array([0.0, 0.25]))
-	Silhouette.set_station_sections([{"zone": 0, "aabb": AABB(Vector3(-100, -100, -4000), Vector3(200, 500, 1300))},
-			{"zone": 1, "aabb": AABB(Vector3(-350, -350, -1650), Vector3(700, 700, 2430))}] as Array[Dictionary])
-	var drawn: Array[Dictionary] = Silhouette.polygons(DamageZones.Layout.STATION)
-	assert_eq(drawn.size(), 2)
-	for entry: Dictionary in drawn:
-		for p: Vector2 in entry["points"]:
-			assert_between(p.x, -0.5, 0.5, "inside the unit square")
-			assert_between(p.y, -0.5, 0.5)
-	assert_lt((drawn[0]["points"] as PackedVector2Array)[0].x, (drawn[1]["points"] as PackedVector2Array)[0].x, "bow on the left")
 
 
 func test_volumes_and_hulls_pack_as_the_core_reads_them() -> void:

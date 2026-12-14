@@ -6,6 +6,11 @@ extends SubViewport
 ## depth (`wire_outline`), for rounded hulls with no crease at their outline. It renders only while `live`; otherwise the
 ## viewport is `UPDATE_DISABLED` and the node does not process. A mesh's edges are found once (`FeatureEdgeJob`, a slice a
 ## frame) and kept for the session.
+##
+## `fixed` (the HUD's damage wireframes): the hull holds still, bow toward the camera and seen from above
+## (`WireFraming.FIXED_*`), and the viewport draws one frame when something changes (the hull, its lines, its colours), never
+## every frame. Given a `WireDamage`, each line takes the colour of the zone its middle lies in (`set_zone_colors`), and the
+## damage's marks (a capital's weapon mounts) are small crosses in their zone's colour.
 
 const SOLID_SHADER: Shader = preload("res://assets/shaders/wire_solid.gdshader")
 const LINES_SHADER: Shader = preload("res://assets/shaders/wire_lines.gdshader")
@@ -26,9 +31,16 @@ var last_build_ms: float = 0.0
 var last_build_max_slice_ms: float = 0.0
 var last_build_frames: int = 0
 var live: bool = false
+## Holds still and renders only on a change (set before `_ready`).
+var fixed: bool = false
+## Frames asked for while fixed (tests and the console).
+var renders: int = 0
 
-# Mesh instance id -> {"mesh": Mesh (kept alive), "lines": ArrayMesh, "edges": int}: every hull whose edges have been found.
+# Mesh instance id -> {"mesh": Mesh (kept alive), "lines": ArrayMesh, "points": PackedVector3Array, "edges": int}: every
+# hull whose edges have been found.
 static var _edges: Dictionary = {}
+# "<hull key>|<mesh instance id>" -> {zone: ArrayMesh}: a part's lines split by a damage's zones.
+static var _zoned: Dictionary = {}
 
 var _pivot: Node3D = null
 var _holder: Node3D = null
@@ -45,6 +57,11 @@ var _shown_s: float = 0.0
 var _build_usec: int = 0
 var _build_max_usec: int = 0
 var _build_frames: int = 0
+var _damage: WireDamage = null
+var _zone_colors := PackedColorArray()
+var _zone_materials: Dictionary = {}  # zone -> ShaderMaterial
+var _marks: Array[Node] = []
+var _pull_m: float = 0.0
 
 
 ## Hulls whose edges are kept.
@@ -55,6 +72,7 @@ static func cache_size() -> int:
 ## Forgets every hull's edges (tests).
 static func clear_cache() -> void:
 	_edges.clear()
+	_zoned.clear()
 
 
 func _init() -> void:
@@ -108,18 +126,43 @@ func set_colors(line: Color) -> void:
 	_solid_material.set_shader_parameter(&"ground", Color(line.r * 0.03, line.g * 0.07, line.b * 0.06, 1.0))
 
 
-## Renders and turns while on; off, nothing of it runs.
+## Renders and turns while on; off, nothing of it runs. Fixed, on draws one frame now and one on each change.
 func set_live(on: bool) -> void:
 	live = on
-	render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
-	set_process(on)
+	if fixed:
+		render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_request_render()
+	else:
+		render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	_sync_process()
+
+
+## Each zone's line colour (index = zone), fixed with a damage only; a zone past the end keeps the line colour.
+func set_zone_colors(colors: PackedColorArray) -> void:
+	if colors == _zone_colors:
+		return
+	_zone_colors = colors.duplicate()
+	for zone: int in _zone_materials:
+		(_zone_materials[zone] as ShaderMaterial).set_shader_parameter(&"line_color", zone_color(zone))
+	_request_render()
+
+
+## The viewport's size in pixels; a fixed view is framed again for it.
+func set_view_size(px: Vector2i) -> void:
+	if px == size:
+		return
+	size = px
+	if fixed and has_hull():
+		_frame()
+		_request_render()
 
 
 ## Shows a hull: `parts` are its meshes in the hull's frame (`{mesh, transform}`, the hull first, then what is mounted on
-## it), `key` names it. The turn starts over.
-func show_hull(key: String, parts: Array[Dictionary]) -> void:
+## it), `key` names it. The turn starts over. With a `damage` (fixed only) the lines are split by its zones.
+func show_hull(key: String, parts: Array[Dictionary], damage: WireDamage = null) -> void:
 	clear()
 	hull_key = key
+	_damage = damage if fixed else null
 	_bounds = AABB()
 	for part: Dictionary in parts:
 		var mesh: Mesh = part.get("mesh")
@@ -137,14 +180,16 @@ func show_hull(key: String, parts: Array[Dictionary]) -> void:
 		lines.material_override = _lines_material
 		lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_holder.add_child(lines)
-		_parts.append({"mesh": mesh, "solid": solid, "lines": lines})
+		_parts.append({"mesh": mesh, "solid": solid, "lines": lines, "transform": at, "zones": [] as Array[Node]})
 		var box: AABB = at * mesh.get_aabb()
 		_bounds = box if _parts.size() == 1 else _bounds.merge(box)
 	_frame()
+	_add_marks()
 	_build_usec = 0
 	_build_max_usec = 0
 	_build_frames = 0
 	_assign_lines()
+	_request_render()
 
 
 ## Shows nothing.
@@ -152,7 +197,14 @@ func clear() -> void:
 	for part: Dictionary in _parts:
 		(part["solid"] as Node).queue_free()
 		(part["lines"] as Node).queue_free()
+		for zone_node: Node in part["zones"]:
+			zone_node.queue_free()
 	_parts.clear()
+	for mark: Node in _marks:
+		mark.queue_free()
+	_marks.clear()
+	_zone_materials.clear()
+	_damage = null
 	_job = null
 	_job_mesh = null
 	building = false
@@ -171,10 +223,11 @@ func yaw() -> float:
 
 
 func _process(delta: float) -> void:
-	_shown_s += delta
-	_pivot.rotation.y = WireFraming.yaw_at(_shown_s)
-	if _camera != null and size.y > 0:
-		_camera.size = WireFraming.view_height(_bounds, float(size.x) / float(size.y))
+	if not fixed:
+		_shown_s += delta
+		_pivot.rotation.y = WireFraming.yaw_at(_shown_s)
+		if _camera != null and size.y > 0:
+			_camera.size = WireFraming.view_height(_bounds, float(size.x) / float(size.y))
 	if building:
 		_work()
 
@@ -182,14 +235,23 @@ func _process(delta: float) -> void:
 # The camera stands off the hull's centre and the depth range holds just the hull, whatever its size.
 func _frame() -> void:
 	_holder.position = -_bounds.get_center()
-	_pivot.rotation.y = WireFraming.yaw_at(0.0)
 	var r: float = WireFraming.radius(_bounds)
-	_camera.position = WireFraming.camera_offset(2.0 * r)
+	var aspect: float = float(size.x) / float(maxi(size.y, 1))
+	if fixed:
+		_pivot.rotation.y = deg_to_rad(WireFraming.FIXED_YAW_DEG)
+		_camera.position = WireFraming.camera_offset(2.0 * r, WireFraming.FIXED_ELEVATION_DEG)
+		_camera.size = WireFraming.fixed_view_height(_bounds, _pivot.rotation.y, aspect)
+	else:
+		_pivot.rotation.y = WireFraming.yaw_at(0.0)
+		_camera.position = WireFraming.camera_offset(2.0 * r)
+		_camera.size = WireFraming.view_height(_bounds, aspect)
 	_camera.look_at(Vector3.ZERO, Vector3.UP)
 	_camera.near = 0.8 * r
 	_camera.far = 3.2 * r
-	_camera.size = WireFraming.view_height(_bounds, float(size.x) / float(maxi(size.y, 1)))
-	_lines_material.set_shader_parameter(&"pull_m", PULL_SHARE * r)
+	_pull_m = PULL_SHARE * r
+	_lines_material.set_shader_parameter(&"pull_m", _pull_m)
+	for zone: int in _zone_materials:
+		(_zone_materials[zone] as ShaderMaterial).set_shader_parameter(&"pull_m", _pull_m)
 	_outline_material.set_shader_parameter(&"step_m", OUTLINE_STEP_SHARE * r)
 
 
@@ -206,8 +268,12 @@ func _assign_lines() -> void:
 				_job_mesh = mesh
 				_job = null
 			continue
-		(part["lines"] as MeshInstance3D).mesh = known["lines"]
+		if _damage != null:
+			_zone_lines(part, known)
+		else:
+			(part["lines"] as MeshInstance3D).mesh = known["lines"]
 		edge_count += int(known["edges"])
+	_sync_process()
 
 
 # One frame's slice of the edge search; a finished mesh's lines are kept and drawn.
@@ -225,11 +291,73 @@ func _work() -> void:
 		return
 	var lines: PackedVector3Array = _job.lines()
 	@warning_ignore("integer_division")
-	_edges[_job_mesh.get_instance_id()] = {"mesh": _job_mesh, "lines": FeatureEdges.line_mesh(lines), "edges": lines.size() / 2}
+	_edges[_job_mesh.get_instance_id()] = {"mesh": _job_mesh, "lines": FeatureEdges.line_mesh(lines), "points": lines,
+			"edges": lines.size() / 2}
 	_job = null
 	_job_mesh = null
 	_assign_lines()
+	_request_render()
 	if not building:
 		last_build_ms = float(_build_usec) / 1000.0
 		last_build_max_slice_ms = float(_build_max_usec) / 1000.0
 		last_build_frames = _build_frames
+
+
+# A part's lines, one mesh a zone in the zone's colour; the split is kept per hull and mesh.
+func _zone_lines(part: Dictionary, known: Dictionary) -> void:
+	if not (part["zones"] as Array[Node]).is_empty():
+		return
+	var mesh: Mesh = part["mesh"]
+	var key: String = "%s|%d" % [hull_key, mesh.get_instance_id()]
+	if not _zoned.has(key):
+		_zoned[key] = _damage.split(known["points"], part["transform"])
+	var by_zone: Dictionary = _zoned[key]
+	for zone: int in by_zone:
+		var node := MeshInstance3D.new()
+		node.mesh = by_zone[zone]
+		node.transform = part["transform"]
+		node.material_override = _zone_material(zone)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_holder.add_child(node)
+		(part["zones"] as Array[Node]).append(node)
+
+
+# The damage's marks: a small cross a mark, one mesh a zone, in the hull's frame.
+func _add_marks() -> void:
+	if _damage == null or _damage.marks.is_empty():
+		return
+	var half: float = WireDamage.MARK_SHARE * WireFraming.radius(_bounds)
+	for zone: int in _damage.mark_zones():
+		var node := MeshInstance3D.new()
+		node.mesh = FeatureEdges.line_mesh(_damage.mark_lines(zone, half))
+		node.material_override = _zone_material(zone)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_holder.add_child(node)
+		_marks.append(node)
+
+
+func _zone_material(zone: int) -> ShaderMaterial:
+	if not _zone_materials.has(zone):
+		var material := ShaderMaterial.new()
+		material.shader = LINES_SHADER
+		material.set_shader_parameter(&"pull_m", _pull_m)
+		material.set_shader_parameter(&"line_color", zone_color(zone))
+		_zone_materials[zone] = material
+	return _zone_materials[zone]
+
+
+## A zone's line colour now (the line colour for a zone with none set).
+func zone_color(zone: int) -> Color:
+	return _zone_colors[zone] if zone >= 0 and zone < _zone_colors.size() else Factions.HUD_LINE_COLOR
+
+
+# Fixed: one frame on the next draw, if it is live.
+func _request_render() -> void:
+	if fixed and live and is_inside_tree():
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+		renders += 1
+
+
+# Turning needs every frame; fixed only while edges are being found.
+func _sync_process() -> void:
+	set_process(live and (building or not fixed))

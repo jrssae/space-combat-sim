@@ -195,6 +195,17 @@ contact gets none of its facts. Closing speed is `TargetingSystem.compute_readou
 **Cost (RX 6950 XT, Forward+).** Showing: 9 draw calls (3 in the viewport for a one-part hull) and 0.06 to 0.15 ms of CPU a
 frame; the frame rate stays at the 144 Hz cap in the dogfight and in `bench battle 300`. Hidden: nothing.
 
+**The HUD's damage wireframes (M10-T78, Q74, Q120).** The YOU panel and the target box draw the same lines through two more
+`WirePreview`s (`HudWires`, a child of `Hud`, provider `hud_wires`), `fixed`: the hull holds still, bow toward the camera
+turned 30 degrees, seen from 30 degrees above (`WireFraming.FIXED_*`, framed by `fixed_view_height`), and the viewport draws one
+frame (`UPDATE_ONCE`) when the hull, its lines or a colour changes. Fighters and civilians are drawn from their hull mesh (with
+pods), capitals from their far meshes (M10-T89), Babylon 5 from its pieces' whole meshes (`RenderPiece.wire_mesh`; it has none). `WireDamage` splits each part's lines by the zone of their middle,
+one line mesh and material a zone: a fighter's `DamageZones` (where a hit is booked), a capital's sections (`CapitalDamage.nearest`)
+then its weapon kinds as small crosses at the mounts (turrets with the interceptors, beams, missiles), Babylon 5's section boxes,
+else the whole hull. Each zone's colour is `HudLayout.damage_color` of its severity (a section by its points, a weapon kind by
+its mounts' mean). `HudFeed` calls `follow` every frame; the textures ride in the `HudFrame` and `HudPainter` fits them into
+the rects on every canvas, the cockpit's screens too. The edge cache is shared with the target menu.
+
 ### §18.21 The focus pull as built (T44)
 
 While a radial menu shows, everything under it (the 3D view and the HUD) goes out of focus over 0.2 s and comes back over 0.2 s

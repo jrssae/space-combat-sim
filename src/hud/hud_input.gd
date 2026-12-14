@@ -50,6 +50,9 @@ var hull_fraction: float = 1.0
 ## Damage by main component of the player's ship (the silhouette over the hull gauge), 0..1 per zone of `damage_layout`.
 var damage_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var damage_zones: PackedFloat32Array = PackedFloat32Array()
+## The damage wireframes (`HudWires`): the hull the player flies and the identified target's, null for none.
+var own_wire: Texture2D = null
+var target_wire: Texture2D = null
 var god: bool = false
 var fuel_fraction: float = 1.0
 var fuel_unlimited: bool = true
