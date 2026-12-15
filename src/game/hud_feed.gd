@@ -188,6 +188,7 @@ func build_hud_input() -> HudInput:
 	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
 	input.target = ship.targeting.selected_readout()
 	input.target_unknown = input.target != null and not ship.targeting.selection_identified
+	_feed_wires(input, ship)
 	# The radar's contacts straight from the targetables: the candidate list is built only when something cycles it.
 	input.radar_contacts = RadarContacts.gather(tree, ship, ship.targeting.system.sensor_range_m)
 	input.selected_id = ship.targeting.selected_id()
@@ -222,3 +223,15 @@ func build_hud_input() -> HudInput:
 			input.waypoint_label = path.waypoint_label()
 			input.waypoint_key = "route:" + input.waypoint_label
 	return input
+
+
+# The damage wireframes: the flown hull's, and the target's once it is identified.
+func _feed_wires(input: HudInput, ship: Ship) -> void:
+	var wires: HudWires = _services.hud.wires if _services.hud != null else null
+	if wires == null:
+		return
+	var marker := instance_from_id(input.target.id) as Targetable if input.target != null and not input.target_unknown \
+			and is_instance_id_valid(input.target.id) else null
+	wires.follow(ship, marker.get_parent() if marker != null else null)
+	input.own_wire = wires.own_texture()
+	input.target_wire = wires.target_texture()

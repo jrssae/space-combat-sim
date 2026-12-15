@@ -101,7 +101,7 @@ func test_a_navigation_target_has_the_navigation_look() -> void:
 	f = HudLayout.compute(input)
 	assert_false(f.target_nav, "a ship keeps its brackets")
 	assert_true(f.lead_visible, "a ship ahead has its lead")
-	assert_eq(f.target_color, Factions.NEUTRAL_COLOR)
+	assert_eq(f.target_color, Factions.CIVILIAN_COLOR, "a neutral ship: another people's")
 	input.target = _readout(Targetable.Role.BEACON)
 	input.target_unknown = true
 	assert_false(HudLayout.compute(input).target_nav, "an unidentified target is grey and plain")

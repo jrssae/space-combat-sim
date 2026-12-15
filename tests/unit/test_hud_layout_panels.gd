@@ -101,23 +101,33 @@ func test_damage_colours_run_from_green_through_yellow_and_orange_to_red() -> vo
 	assert_ne(yellow, orange)
 
 
-func test_the_silhouettes_come_from_the_input() -> void:
+func test_the_damage_wireframes_come_from_the_input() -> void:
 	var input := HudInput.new()
 	input.cockpit = true
 	input.damage_layout = DamageZones.Layout.X_FIGHTER
 	input.damage_zones = PackedFloat32Array([0.0, 0.5, 0.0, 0.0, 1.0])
+	input.own_wire = PlaceholderTexture2D.new()
 	var frame: HudFrame = HudLayout.compute(input)
 	assert_eq(frame.own_layout, DamageZones.Layout.X_FIGHTER)
 	assert_eq(frame.own_zones, input.damage_zones)
+	assert_eq(frame.own_wire, input.own_wire)
 	assert_gt(frame.own_silhouette_rect.size.x, 0.0)
 	assert_eq(frame.target_layout, DamageZones.Layout.NONE, "no target, no target silhouette")
+	assert_null(frame.target_wire)
 	var target := TargetReadout.new()
 	target.damage_layout = DamageZones.Layout.DELTA
 	target.damage_zones = PackedFloat32Array([0.0, 1.0, 0.0])
 	input.target = target
 	frame = HudLayout.compute(input)
 	assert_eq(frame.target_layout, DamageZones.Layout.DELTA)
+	assert_eq(frame.target_silhouette_rect.size.x, 0.0, "no drawing, no box")
+	input.target_wire = PlaceholderTexture2D.new()
+	frame = HudLayout.compute(input)
+	assert_eq(frame.target_wire, input.target_wire)
 	assert_gt(frame.target_silhouette_rect.position.x, frame.radar_centre.x, "beside the radar (cockpit: to its right)")
+	input.target_unknown = true
+	assert_null(HudLayout.compute(input).target_wire, "an unknown target gives nothing away")
+	input.target_unknown = false
 	input.cockpit = false
 	frame = HudLayout.compute(input)
 	assert_lt(frame.target_silhouette_rect.end.x, frame.radar_centre.x, "chase: to its left, clear of the corner")

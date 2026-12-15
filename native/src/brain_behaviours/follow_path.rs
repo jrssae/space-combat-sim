@@ -6,7 +6,8 @@ use crate::v3::{
     add, clampf, distance, div_s, dot, length, length_squared, maxf, minf, normalized, scale, snappedf, sub,
 };
 
-use super::steer::{Wish, has_attackable, seek_velocity};
+use super::retreat::RetreatState;
+use super::steer::{Wish, detour_round, has_attackable, seek_velocity, stop_short, stop_speed};
 use super::tick::{Percept, Tick};
 use super::{Context, Describe, PathResult, Route, Ship, TARGET_NONE};
 
@@ -20,6 +21,9 @@ pub(super) struct PathState {
     pub(super) results: Vec<PathResult>,
     demo_due: bool,
     pub(super) hold_left_s: f64,
+    // A civilian's leg back to its route after a flee, until it reaches the next point: flown round any hull bigger than
+    // itself and never faster at one than it can stop from.
+    pub(super) rejoining: bool,
 }
 
 impl PathState {
@@ -44,6 +48,7 @@ impl PathState {
         self.results.clear();
         self.demo_due = false;
         self.hold_left_s = 0.0;
+        self.rejoining = false;
     }
 
     pub(super) fn enter(&mut self) {
@@ -101,6 +106,16 @@ impl PathState {
         self.lag_m = Self::lag_to(tick, route);
         self.settle(p, route);
         match self.phase {
+            Self::LEAD if self.rejoins(tick, route) => {
+                let goal = p.local_of(route.points[self.index]);
+                let mut speed = route.pace_speed(self.lag_m);
+                // A point it holds at is reached slowly enough to stop there.
+                if route.holds[self.index] > 0.0 {
+                    let left = f64::from(length(sub(goal, p.position))) - 0.5 * Self::arrival_m(route);
+                    speed = minf(speed, stop_speed(&ship.capability, left));
+                }
+                Self::rejoin(tick, cmd, ship, goal, speed, wish);
+            }
             Self::LEAD if route.precise => self.fly_lane(tick, cmd, ship, route, wish),
             Self::LEAD => {
                 let to = sub(p.local_of(route.points[self.index]), p.position);
@@ -198,6 +213,7 @@ impl PathState {
     }
 
     fn arrive(&mut self, route: &Route) {
+        self.rejoining = false;
         self.visited.push(self.index as i32);
         let demo = route.demos[self.index];
         if demo != 0 {
@@ -375,6 +391,24 @@ impl PathState {
             cmd.rot.z = Self::lane_roll(tick, cap, spin) as f32;
         }
         seek_velocity(cmd, p, cap, v_des, true, wish);
+    }
+
+    // Whether this tick's leg is a civilian's way back to its route after a flee: any leg of a free route, or the way to a
+    // docking lane's first point (from wherever the flee left it, not along the lane, so not trusted against the hulls).
+    pub(super) fn rejoins(&self, tick: &Tick, route: &Route) -> bool {
+        self.rejoining && self.phase == Self::LEAD && tick.own_civilian() && (!route.precise || self.index == 0)
+    }
+
+    // A civilian's leg back to its route after a flee: toward `goal` at `speed`, round any hull bigger than itself that
+    // stands in the way, slowed to what it can stop from before a hull's skin, its nose on the change of velocity so the
+    // main engine does what a freighter's weak thrusters cannot.
+    fn rejoin(tick: &Tick, cmd: &mut FlightCmd, ship: &Ship, goal: Vector3, speed: f64, wish: &mut Wish) {
+        let p = &tick.p;
+        let to = sub(goal, p.position);
+        let d = f64::from(length(to));
+        let dir = if d > 1e-6 { div_s(to, d as f32) } else { p.forward };
+        let v = detour_round(tick, ship, goal, speed, ship.radius).unwrap_or(scale(dir, speed as f32));
+        RetreatState::burn(cmd, p, ship, stop_short(tick, ship, v), dir, wish);
     }
 
     // `BehaviourFollowPath._fly`: nose along `to`, velocity toward it at `speed`.

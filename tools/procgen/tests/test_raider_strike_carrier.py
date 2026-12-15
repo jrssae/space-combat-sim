@@ -19,6 +19,7 @@ import numpy as np
 from tools.procgen.assets import ASSETS
 from tools.procgen.assets import raider_strike_carrier as rsc
 from tools.procgen.core import collision as col
+from tools.procgen.core import far_mesh
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.obj import read_obj
@@ -90,6 +91,17 @@ class RaiderStrikeCarrierTests(unittest.TestCase):
     def test_the_hull_is_its_textured_mesh_inside_the_budget(self) -> None:
         assert_hull_mesh(self, self.dir_a, self.manifest, rsc.OBJ_NAME)
         self.assertLessEqual(self.manifest["mesh"]["triangles"], TRIANGLE_BUDGET)
+
+    def test_its_far_mesh_keeps_the_outline(self) -> None:
+        # What the HUD's wireframe draws: T89's far mesh of its one hull mesh, at its class's far triangles.
+        lods = self.manifest["mesh"]["lods"]
+        self.assertEqual(len(lods), 1)
+        far = lods[0]
+        self.assertEqual(far["file"], "raider_strike_carrier_far.glb")
+        self.assertTrue((self.dir_a / far["file"]).is_file())
+        self.assertLessEqual(far["triangles"], 2 * far_mesh.far_triangles(rsc.FAR_CLASS))
+        self.assertGreaterEqual(min(far["outline_iou"].values()), far_mesh.OUTLINE_MIN)
+        self.assertEqual(far["from_m"], far_mesh.far_from_m(self.manifest["dimensions_m"]["length"]))
 
     def test_low_and_high_texture_sets_are_written(self) -> None:
         low = self.manifest["mesh"]["surfaces"][0]["detail"]["low"]

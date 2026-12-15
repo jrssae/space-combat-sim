@@ -282,6 +282,20 @@ func test_closing_restores_a_pause_that_was_there_before() -> void:
 	main.set_paused(false)
 
 
+# A drift backward closes the chase gap fastest: the camera stays behind the drawn ship while the menu holds the tree.
+func test_the_chase_camera_keeps_its_place_behind_the_target_menu() -> void:
+	main.ship.assist_on = false
+	main.ship.linear_velocity = main.ship.global_basis.z * 500.0
+	await _ticks(5)
+	await _hold_open()
+	assert_true(main.target_menu.is_open() and get_tree().paused)
+	for _i: int in 5:
+		await get_tree().process_frame
+	var local: Vector3 = main.ship.get_global_transform_interpolated().affine_inverse() * main.camera_rig.chase_camera.global_position
+	assert_almost_eq(local, main.camera_rig.chase_config.offset_local, Vector3.ONE * 0.01)
+	main.target_menu.close()
+
+
 # --- waypoints ------------------------------------------------------------------------------------------------------
 
 
@@ -382,7 +396,8 @@ func test_a_silent_contact_beyond_five_km_reads_unknown_until_it_is_near() -> vo
 	for dot: RadarModel.Dot in dots:
 		seen[dot.id] = dot.color
 	assert_eq(seen[far_id], Factions.UNIDENTIFIED_COLOR, "the radar: grey, no faction colour")
-	assert_eq(seen[main.buoys[1].get_node(^"Targetable").get_instance_id()], Factions.NEUTRAL_COLOR, "a buoy broadcasts: identified at any range")
+	assert_eq(seen[main.buoys[1].get_node(^"Targetable").get_instance_id()], TargetCategories.COLORS[TargetCategories.Category.NAVIGATION],
+			"a buoy broadcasts: identified at any range, in the navigation colour")
 	# It is offered under UNKNOWN, not ENEMIES, and has no name there.
 	_run("targetmenu open")
 	_run("targetmenu pick enemies")

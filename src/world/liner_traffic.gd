@@ -305,13 +305,13 @@ func _ask_gate(visit: LinerVisit) -> void:
 				and other.ship.global_position.distance_to(gate.global_position) < GATE_CLEAR_M):
 			return
 	visit.asked = true
-	gate.request_arrival(func() -> void:
+	gate.traffic.ask_arrival(func() -> void:
 		if not visit.in_play():
 			return
 		var at: Transform3D = gate.arrival_transform()
 		_place(visit, at, -at.basis.z * cruise_mps)
 		if visit.ship != null:
-			gate.bring_through(visit.ship))
+			gate.bring_through(visit.ship), false, "liner %s" % visit.name)
 
 
 # Whether no liner that left before it is still near on the way out.
@@ -348,12 +348,14 @@ func _leave(visit: LinerVisit) -> void:
 	traffic.last_event = "liner %s leaves for the gate" % visit.name
 	var gate: Jumpgate = _gate()
 	if gate != null:
-		gate.send_departure(visit.ship, func(_body: Node3D) -> void: _gone(visit))
+		gate.traffic.ask_departure([visit.ship] as Array[Node3D], func(_body: Node3D) -> void: _gone(visit), {},
+				"liner %s" % visit.name)
 	if not _visiting() and next_at_s == INF:
 		next_at_s = traffic.elapsed_s + schedule.wait_s(visits_started)
 
 
-# The way out: onto the gate's axis well ahead of it, then through; with no gate, straight on until it is far off.
+# The way out: onto the gate's axis well ahead of it, then through; with no gate, straight on until it is far off. While the
+# gate's traffic control holds it (an arrival has the gate) it holds short: stopped on the axis, or where it is off it.
 func _fly_out(visit: LinerVisit) -> void:
 	var gate: Jumpgate = _gate()
 	if gate == null:
@@ -366,11 +368,14 @@ func _fly_out(visit: LinerVisit) -> void:
 	if visit.out_leg == 0 and (local.z > -line_up_m or local.distance_to(Vector3(0.0, 0.0, -line_up_m)) < 1000.0):
 		visit.out_leg = 1
 	var aim: Vector3 = Vector3(0.0, 0.0, -line_up_m) if visit.out_leg == 0 else Vector3(0.0, 0.0, gate.radius_m * 4.0)
+	var held: bool = gate.traffic.instruction_of(visit.ship) == TrafficControl.HOLD
 	if visit.out_leg == 1 and local.z < 0.0 and Vector2(local.x, local.y).length() < gate.radius_m:
 		# On the axis: its bow on the gate's axis through the plane (Q14), sliding onto the axis.
 		var course: Array[Vector3] = GateFacing.helm_course(visit.ship, gate.global_position,
-				(gate.global_basis * gate.departure_forward).normalized(), cruise_mps)
+				(gate.global_basis * gate.departure_forward).normalized(), 0.0 if held else cruise_mps)
 		visit.ship.set_course(course[0], traffic.services.world.rest_velocity() + course[1])
+	elif held and visit.out_leg == 1:
+		visit.ship.set_course(Vector3.ZERO, traffic.services.world.rest_velocity())
 	else:
 		_fly_to(visit, gate.global_transform * aim, false)
 	if local.z > PAST_GATE_M:

@@ -17,6 +17,12 @@ var shot_times: Array[float] = []
 var _saved_scale: float = 1.0
 
 
+# A full-run file: runs with GUT_FULL=1 (`scripts/run_tests.sh --full`, CI's nightly and manual runs), skipped in the gate.
+@warning_ignore("untyped_declaration")  # GutTest declares it untyped
+func should_skip_script():
+	return FullTests.skip_reason()
+
+
 func before_each() -> void:
 	_saved_scale = Projectile.visual_scale
 

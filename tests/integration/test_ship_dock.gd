@@ -180,7 +180,7 @@ func test_a_docking_on_its_way_in_is_aborted_with_the_hold() -> void:
 	assert_eq(main.autopilot_abort.offered(), &"")
 
 
-func test_a_kestrel_is_sent_to_the_bay_and_a_taken_collar_is_refused() -> void:
+func test_a_kestrel_is_sent_to_the_bay_and_a_second_waits_for_its_berth() -> void:
 	var liner: CapitalShip = _liner()
 	if liner == null:
 		return
@@ -194,9 +194,16 @@ func test_a_kestrel_is_sent_to_the_bay_and_a_taken_collar_is_refused() -> void:
 	assert_eq(dock.ports.names[dock.port_of(kestrel.ship)], "bay_shuttle_1", "in the Kestrel's berth")
 	assert_eq([dock.free_count(), dock.free_berths()], [4, 1], "and it kept no collar")
 	assert_string_contains(dock.refusal_for("ea_shuttle", true, dock.port_of(kestrel.ship)), "takes ea_atmo_shuttle", "a berth is for its own craft")
-	assert_null(main.ship_docks.send_craft(dock, &"ea_atmo_shuttle", -1, why), "a second Kestrel finds its berth taken")
-	assert_string_contains(why[0] if not why.is_empty() else "", "is taken")
+	var second: Combatant = main.ship_docks.send_craft(dock, &"ea_atmo_shuttle", -1, why)
+	assert_not_null(second, "a second Kestrel is sent too: %s" % [why])
+	if second == null:
+		return
+	assert_true(dock.is_waiting(second.ship), "and waits for the berth (Q142)")
+	assert_eq(dock.port_of(second.ship), dock.port_of(kestrel.ship), "the same one")
 	assert_eq(main.ship_docks.cancel_ship(kestrel.display_name), "")
+	await wait_physics_frames(2)
+	assert_false(dock.is_waiting(second.ship), "the berth is free: the waiting Kestrel has it")
+	assert_eq(main.ship_docks.cancel_ship(second.display_name), "")
 	assert_eq(dock.free_berths(), 2)
 	var first: Combatant = main.ship_docks.send_craft(dock, &"ea_shuttle", 0)
 	assert_not_null(first)
@@ -204,17 +211,85 @@ func test_a_kestrel_is_sent_to_the_bay_and_a_taken_collar_is_refused() -> void:
 		return
 	var gave_up: Array[String] = []
 	dock.gave_up.connect(func(_craft: Ship, reason: String) -> void: gave_up.append(reason))
-	assert_string_contains(main.ship_docks.start_player(dock, 0), "is taken")
 	assert_eq(main.ship_docks.dock_ship("player"), "the player docks with a hold of X (shipdock player)")
 	assert_string_contains(main.ship_docks.dock_ship(first.display_name), "docking here already")
 	assert_string_contains(main.ship_docks.dock_ship("NOBODY"), "no craft")
 	assert_eq(main.ship_docks.cancel_ship(first.display_name), "", "a craft on its way in can be called off")
 	assert_eq(gave_up, ["cancelled"])
-	assert_eq(dock.given_up, 2, "the Kestrel's and this one")
+	assert_eq(dock.given_up, 3, "the Kestrels' and this one")
 	assert_false(first.driver.in_passage, "its pilot has it again")
 	assert_eq(dock.free_count(), 4)
 	assert_eq(main.ship_docks.dock_ship(first.display_name, "ea_asimov", "collar_lower_l"), "", "and sent again by name, as a mission does")
 	assert_eq(dock.port_of(first.ship), dock.ports.index_of("collar_lower_l"))
+
+
+# --- the traffic control (Q142) -----------------------------------------------------------------------------------------------
+
+func test_two_shuttles_sent_to_one_collar_one_waits_clear_and_goes_after() -> void:
+	var liner: CapitalShip = _liner()
+	if liner == null:
+		return
+	var dock: ShipDock = liner.dock
+	var control: TrafficControl = dock.traffic
+	var port: int = dock.ports.index_of("collar_upper_l")
+	var why: Array[String] = []
+	var first: Combatant = main.ship_docks.send_craft(dock, &"ea_shuttle", port, why)
+	var second: Combatant = main.ship_docks.send_craft(dock, &"ea_shuttle", port, why)
+	assert_true(first != null and second != null, "both are sent to the same collar: %s" % [why])
+	if first == null or second == null:
+		return
+	await wait_physics_frames(2)
+	assert_eq(control.instruction_of(first.ship), TrafficControl.CLEARED, "the first has the collar")
+	assert_eq(control.instruction_of(second.ship), TrafficControl.HOLD, "the second waits its turn")
+	assert_true(dock.is_waiting(second.ship))
+	assert_eq(dock.port_of(second.ship), port, "for the collar it asked for")
+	assert_true(second.driver.in_passage, "the dock flies it to its waiting spot")
+	assert_string_contains("\n".join(_run("atc queue").lines), control.label, "the console lists the dock's control")
+	var collar: Vector3 = liner.global_transform * dock.ports.positions[port]
+	var nearest: Array[float] = [INF]
+	await _fly(200.0, func() -> bool:
+		nearest[0] = minf(nearest[0], second.ship.global_position.distance_to(collar))
+		return dock.docked_count() == 1)
+	assert_eq(dock.visit_of(first.ship).state, DockVisit.State.INSIDE, "the first mated: %s" % [dock.describe_visits()])
+	assert_true(dock.is_waiting(second.ship), "the second still waits")
+	assert_gt(nearest[0], 400.0, "clear of the collar")
+	assert_eq(main.ship_docks.undock_ship(first.display_name), "")
+	await _fly(300.0, func() -> bool:
+		var visit: DockVisit = dock.visit_of(second.ship)
+		return visit != null and visit.state == DockVisit.State.INSIDE)
+	var after: DockVisit = dock.visit_of(second.ship)
+	assert_true(after != null and after.state == DockVisit.State.INSIDE, "the second docked after: %s" % [dock.describe_visits()])
+	assert_eq([dock.dockings, dock.undockings, dock.given_up], [2, 1, 0])
+	assert_eq([first.damageable.hull.fraction(), second.damageable.hull.fraction()], [1.0, 1.0], "nobody touched")
+
+
+func test_the_player_goes_before_an_approaching_shuttle_and_waits_for_one_on_the_lane() -> void:
+	var liner: CapitalShip = _liner()
+	if liner == null:
+		return
+	var dock: ShipDock = liner.dock
+	var control: TrafficControl = dock.traffic
+	var port: int = dock.ports.index_of("collar_lower_r")
+	var shuttle: Combatant = main.ship_docks.send_craft(dock, &"ea_shuttle", port)
+	assert_not_null(shuttle)
+	if shuttle == null:
+		return
+	assert_eq(main.ship_docks.start_player(dock, port), "", "the player asks for the same collar")
+	await wait_physics_frames(2)
+	assert_eq(control.instruction_of(main.ship), TrafficControl.CLEARED, "the player goes first (Q138)")
+	assert_eq(control.instruction_of(shuttle.ship), TrafficControl.HOLD, "the shuttle, still approaching, waits")
+	assert_eq(dock.port_of(main.ship), port)
+	main.ship_docks.cancel_player("test")
+	await wait_physics_frames(2)
+	assert_eq(control.instruction_of(shuttle.ship), TrafficControl.CLEARED, "with the player gone it has the collar again")
+	await _fly(200.0, func() -> bool: return dock.visit_of(shuttle.ship).state != DockVisit.State.APPROACH)
+	assert_eq(dock.visit_of(shuttle.ship).state, DockVisit.State.LANE, "it is on the lane")
+	assert_eq(main.ship_docks.start_player(dock, port), "")
+	await wait_physics_frames(2)
+	assert_eq(control.instruction_of(main.ship), TrafficControl.HOLD, "the player waits for a craft on the lane")
+	assert_true(dock.is_waiting(main.ship))
+	assert_eq(control.instruction_of(shuttle.ship), TrafficControl.CLEARED, "which keeps the collar")
+	main.ship_docks.cancel_player("test")
 
 
 func _run(line: String) -> ConsoleResult:
@@ -329,7 +404,7 @@ func test_the_liners_own_shuttles_launch_from_the_bay_and_come_home() -> void:
 	assert_eq([int(hangar.stock[&"ea_shuttle"]), int(hangar.stock[&"ea_atmo_shuttle"])], [1, 1])
 	hangar.prepare_pool()
 	assert_eq(dock.free_berths(), 0, "with its own shuttles aboard the bay has no room")
-	assert_string_contains(dock.refusal_for("ea_atmo_shuttle", false), "no room")
+	assert_eq(dock.refusal_for("ea_atmo_shuttle", false), "", "a visitor would wait for its berth (Q142)")
 	assert_eq(dock.refusal(main.ship), "", "the collars are still free")
 	assert_eq(hangar.launch(&"ea_shuttle", 1) + hangar.launch(&"ea_atmo_shuttle", 1), 2)
 	await _fly(60.0, func() -> bool: return hangar.out_count() == 2 and not hangar.is_launching())

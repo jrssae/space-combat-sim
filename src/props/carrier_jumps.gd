@@ -9,7 +9,7 @@ extends Node3D
 ## The carriers are pooled (D22): `prepare` builds them at load, hidden and out of play; a run takes one and gives it back. The
 ## carrier holds its points (`JumpPointPool`'s rule): destroyed, or out of its hold range, its point collapses and kills the
 ## fighters still in the funnel. Its engines hold its course; its guns stay silent (no battle steps them). Any ship may also leave
-## through a capable ship's open departure point (`send_departure`), as through a gate. Console: provider `carriers`.
+## through a capable ship's open departure point (`send_through_point`), as through a gate. Console: provider `carriers`.
 ##
 ## A raiders' raid comes behind the strike carrier (`CapitalStandin.STRIKE_CARRIER`) instead of the cruiser stand-in. Its fighters
 ## come in docked on its cradles and are launched once it is clear of its point, or out of its point beside it, by the raid's
@@ -72,7 +72,8 @@ var fighters_left_behind: int:
 	set(value): maneuvers.fighters_left_behind = value
 
 var _runs: Array[CarrierRun] = []
-var _departures: Array[Dictionary] = []  # {body, point, on_through, z}
+var _departures: Array[Dictionary] = []  # {body, point, on_through, z, on_mouth, on_stay}
+var _opener_crossed: Dictionary = {}  # point -> SimClock time its opener crossed its mouth
 var _world: WorldFrame = null
 
 
@@ -228,13 +229,17 @@ static func ride_transform(point: JumpVortex, k: int, body: Node) -> Transform3D
 
 
 ## Watches `body` (any ship) flying in to `point`, a departure point a capable ship holds: once it crosses the mouth it goes on down
-## the funnel (`VortexTransits`) and `on_through(body)` runs at the ring. The point is kept open while it comes.
-func send_departure(body: RigidBody3D, point: JumpVortex, on_through: Callable) -> void:
+## the funnel (`VortexTransits`) and `on_through(body)` runs at the ring. The point is kept open while it comes, and once its
+## opener has crossed for at most `GateJump.FOLLOW_WINDOW_S` more (Q11): one not in by then is let go, `extra.on_stay(body)`
+## told. `extra.on_mouth(body)` runs as it crosses the mouth.
+func send_through_point(body: RigidBody3D, point: JumpVortex, on_through: Callable, extra: Dictionary = {}) -> void:
 	cancel_departure(body)
 	if body == null or point == null:
 		return
-	_departures.append({"body": body, "point": point, "on_through": on_through,
-			"z": (point.true_frame().affine_inverse() * body.global_position).z})
+	var entry: Dictionary = {"body": body, "point": point, "on_through": on_through,
+			"z": (point.true_frame().affine_inverse() * body.global_position).z}
+	entry.merge(extra)
+	_departures.append(entry)
 	departures_watched += 1
 	set_physics_process(true)
 
@@ -302,7 +307,7 @@ func _physics_process(delta: float) -> void:
 		if i < _runs.size():
 			_step_run(_runs[i], delta)
 	_step_departures()
-	set_physics_process(not _runs.is_empty() or not _departures.is_empty())
+	set_physics_process(not _runs.is_empty() or not _departures.is_empty() or not _opener_crossed.is_empty())
 
 
 # One tick of one run: the carrier's engines, then waiting for its fighters, holding, and leaving.
@@ -374,7 +379,17 @@ func _leave(run: CarrierRun) -> void:
 	if run.departure == null:
 		_gone(run, cap)
 		return
-	send_departure(cap, run.departure, func(_body: Node3D) -> void: _gone(run, cap))
+	send_through_point(cap, run.departure, func(_body: Node3D) -> void: _gone(run, cap),
+			{"on_mouth": func(_body: Node3D) -> void: _craft_follow_point(run, run.departure)})
+
+
+# The carrier crossed its own point's mouth: its craft that can make it in time fly in after it (`CarrierManeuvers`).
+func _craft_follow_point(run: CarrierRun, point: JumpVortex) -> void:
+	if point == null or not is_instance_valid(point):
+		return
+	for ship: Ship in maneuvers.craft_to_follow(run, point.true_frame().origin):
+		BehaviourFollowPath.attach(Jumpgate.pilot_of(ship).brain as AiPilot, departure_route(point, _world, Jumpgate.AI_RUN_IN_MPS))
+		send_through_point(ship, point, maneuvers.craft_through.bind(run), {"on_stay": maneuvers.craft_stays.bind(run)})
 
 
 # The carrier went through its departure point's ring (or gave up): back to the pool.
@@ -432,16 +447,26 @@ func _any_passing(run: CarrierRun) -> bool:
 	return false
 
 
-# Hands each watched ship to its point's funnel once it crosses the mouth while the point lets it pass.
+# Hands each watched ship to its point's funnel once it crosses the mouth while the point lets it pass; once the point's opener
+# has crossed, the rest have `GateJump.FOLLOW_WINDOW_S` to follow it in.
 func _step_departures() -> void:
 	var transits: VortexTransits = VortexTransits.of(_world)
+	var now: float = SimClock.now()
 	for i: int in range(_departures.size() - 1, -1, -1):
+		if i >= _departures.size():
+			continue
 		var entry: Dictionary = _departures[i]
 		var body := entry["body"] as RigidBody3D
 		var point := entry["point"] as JumpVortex
 		if not is_instance_valid(body) or not body.is_inside_tree() or not is_instance_valid(point) or not point.is_active() \
 				or JumpCapability.is_destroyed(body):
 			_departures.remove_at(i)
+			continue
+		if now - float(_opener_crossed.get(point, INF)) >= GateJump.FOLLOW_WINDOW_S:
+			_departures.remove_at(i)  # too late to follow its opener: it stays
+			var on_stay: Callable = entry.get("on_stay", Callable())
+			if on_stay.is_valid():
+				on_stay.call(body)
 			continue
 		var local: Vector3 = point.true_frame().affine_inverse() * body.global_position
 		var was_z: float = entry["z"]
@@ -450,9 +475,35 @@ func _step_departures() -> void:
 		var inside: bool = point.fit.contains(Vector2(local.x, local.y), 1.1)
 		if was_z < 0.0 and local.z >= 0.0 and inside and point.is_passable_for(JumpVortex.Direction.DEPARTURE):
 			_departures.remove_at(i)
+			if body == point.opener and not _opener_crossed.has(point):
+				_opener_crossed[point] = now
+			var on_mouth: Callable = entry.get("on_mouth", Callable())
+			if on_mouth.is_valid():
+				on_mouth.call(body)
 			var on_through: Callable = entry["on_through"]
 			if transits == null or not transits.begin_departure(body, point, on_through):
 				on_through.call(body)
+	_hold_for_craft(now)
+
+
+# A point whose opener has gone through holds while ships asked through it are still coming within the window or in its funnel.
+func _hold_for_craft(now: float) -> void:
+	for point: Variant in _opener_crossed.keys():
+		if not is_instance_valid(point) or not (point as JumpVortex).is_active():
+			_opener_crossed.erase(point)
+			continue
+		var p := point as JumpVortex
+		var coming: bool = now - float(_opener_crossed[point]) < GateJump.FOLLOW_WINDOW_S and _watching(p)
+		if coming or p.passing > 0:
+			p.craft_until_s = now + DEPARTURE_KEEP_S
+			p.extend(DEPARTURE_KEEP_S)
+
+
+func _watching(point: JumpVortex) -> bool:
+	for entry: Dictionary in _departures:
+		if entry["point"] == point:
+			return true
+	return false
 
 
 func _rest() -> Vector3:

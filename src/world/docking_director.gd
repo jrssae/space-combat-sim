@@ -102,6 +102,10 @@ var offer_hull_below: float:
 	get: return tuning.offer_hull_below
 	set(value): tuning.offer_hull_below = value
 
+## The docking bay's traffic control (`BayTraffic`): who has the bay, fighters first, the player's wing as one group.
+var bay_traffic: TrafficControl = null
+var bay_rules: BayTraffic = null
+
 var _wired: Station = null
 var _notice_left_s: float = 0.0
 var _offer_armed: bool = true
@@ -114,10 +118,14 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	bay_rules = BayTraffic.new(self)
+	bay_traffic = TrafficControl.new(bay_rules, "Babylon 5 docking bay")
+	add_child(bay_traffic)
 	lane = DockingLane.new(services, tuning)
 	wing_clear = DockingWingClear.new(services, tuning, lane)
 	passage = DockingPassage.new(services, tuning, lane, camera, wing_clear, _say)
 	passage.signals(player_docked, player_repaired, player_relaunched, wingman_docked, wingman_rejoined)
+	passage.bay_rules = bay_rules
 	player_leg = DockingPlayerLeg.new(services, tuning, lane, camera, wing_clear, passage)
 	wingmen = DockingWingmen.new(services, tuning, lane, passage, dock_refusal, _say)
 	if tuning.load_file(DATA_PATH) and not camera.shots.pool.error.is_empty():
@@ -161,22 +169,9 @@ func locks_controls() -> bool:
 	return not passage.player_entry().is_empty()
 
 
-## A fighter is cleared to dock (maintainer, 2026-11-19): on the lane or through the doors, or on its way in within
-## `claim_within_m` of the mouth. The station's civilians keep off the lane meanwhile and go again afterwards.
+## A fighter is cleared to dock (`BayTraffic.fighters_claim`): the station's civilians keep off the lane meanwhile.
 func claims_bay() -> bool:
-	var s: Station = station()
-	if s == null or plan == null:
-		return false
-	for entry: Dictionary in passage.entries:
-		var visit: DockVisit = entry["visit"]
-		if visit.state == DockVisit.State.LANE or visit.state == DockVisit.State.INSIDE or visit.state == DockVisit.State.UNDOCK \
-				or passage.waits_to_undock(entry):
-			return true
-		var c: Combatant = entry["combatant"]
-		if visit.state == DockVisit.State.APPROACH and is_instance_valid(c.ship) \
-				and c.ship.global_position.distance_to(s.global_transform * plan.mouth) <= tuning.claim_within_m:
-			return true
-	return false
+	return bay_rules.fighters_claim()
 
 
 ## A fighter is on the lane or through the doors, or the player flies out of the bay: the station's traffic starts nothing in the bay

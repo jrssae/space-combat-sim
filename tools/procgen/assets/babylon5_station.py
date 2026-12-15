@@ -35,6 +35,7 @@ import numpy as np
 from ..core import collision as col
 from ..core.context import AssetOutputs, BuildContext
 from ..core.detail_layer import DEFAULT_TILE_M, detail_tile
+from ..core.far_mesh import add_far_meshes
 from ..core.geometry import Mesh
 from ..core.image import write_png
 from ..core.manifest import build_manifest, write_manifest
@@ -53,8 +54,13 @@ from ..parts import station_props as sp
 from ..styles.earth_alliance_station import EARTH_ALLIANCE_STATION as STYLE
 
 ASSET_ID = "babylon5_station"
-GENERATOR_VERSION = 6
+GENERATOR_VERSION = 7
 LENGTH_M = 8000.0
+# The far meshes: both pieces' triangles together, and the grid along the station's length. The frame's thin solar arrays, edge
+# on in the front view, keep the 0.95 outline only on a grid twice a capital's and with about 9 k triangles of the frame's own.
+FAR_TRIANGLES = 9000
+FAR_CELLS = 768
+FAR_SUFFIX = "distant"  # the far meshes' file names: "far" names the pieces' own farthest section tier
 # The asset's origin in the station frame: on the drum's axis, half way along. The drum's own frame sits on the axis at its middle.
 ORIGIN = np.array([0.0, 0.0, 0.5 * LENGTH_M])
 DRUM_CENTRE = np.array([0.0, 0.0, 3000.0])
@@ -190,8 +196,14 @@ def _write_tiles(out_dir: Path, seed: int, fine_px: int, panel_px: int) -> tuple
 
 
 def build(ctx: BuildContext) -> AssetOutputs:
-    """Generate both pieces and the detail tiles into ``ctx.out_dir``."""
+    """Generate both pieces, their far meshes and the detail tiles into ``ctx.out_dir``. Option ``far_mesh`` (false: none)."""
     return build_at(ctx, DRUM_ATLAS_PX, FRAME_ATLAS_PX, DETAIL_PX)
+
+
+def add_far_meshes_of(out_dir: Path, pieces: dict, cells: int = FAR_CELLS) -> list[Path]:
+    """Writes the far mesh of every piece in ``pieces`` (the drum's turning with it) and lists it in the piece's ``mesh.lods``."""
+    return add_far_meshes(out_dir, {"pieces": pieces}, "capital", cells=cells, length_m=LENGTH_M, suffix=FAR_SUFFIX,
+                          triangles=FAR_TRIANGLES)
 
 
 def _scaled(tiers: tuple[Tier, ...], px: int, full: int) -> tuple[Tier, ...]:
@@ -226,6 +238,9 @@ def build_at(ctx: BuildContext, drum_px: int, frame_px: int, detail_px: int) -> 
             surface["world_detail"] = dict(station_detail)
         if "props" in entry:
             entry["props"]["world_detail"] = dict(detail)  # for the prop kinds that lie among the plating (the bay's inner doors)
+    if ctx.option("far_mesh", True):
+        # A light stand-in of each piece, the drum's turning with it: what the HUD's wireframe draws, and the far swap's.
+        files += add_far_meshes_of(out_dir, {"drum": drum, "frame": frame})
     lo = np.minimum(np.array(frame["aabb_min"]), np.array(drum["aabb_min"]) + drum["pivot"])
     hi = np.maximum(np.array(frame["aabb_max"]), np.array(drum["aabb_max"]) + drum["pivot"])
     whole = whole_station()

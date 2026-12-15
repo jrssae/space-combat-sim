@@ -147,10 +147,14 @@ func send_craft(dock: ShipDock, type: StringName = SEND_TYPE, port: int = -1, wh
 	if pool.free_count(type) <= 0:
 		pool.prepare(type, pool.pool_size(type) + 1)
 	var index: int = port if port >= 0 else dock.place_for(String(type), has_lock, Vector3.ZERO)
+	if index < 0:
+		index = dock.rules.place_wanted(String(type), has_lock, Vector3.ZERO)
 	var hull: Transform3D = dock.ship.global_transform
 	var out: Vector3 = dock.ports.outs[index]
-	# Off the collar's lane, to one side, so its first leg is seen as an approach.
-	var at: Vector3 = hull * (dock.ports.positions[index] + out * SEND_OUT_M + dock.ports.ups[index].cross(out) * 0.4 * SEND_OUT_M)
+	# Off the collar's lane, to one side, so its first leg is seen as an approach; beside the visits it waits behind.
+	var behind: int = dock.rules.waiting_for(index) + (1 if dock.is_taken(index) else 0)
+	var at: Vector3 = hull * (dock.ports.positions[index] + out * SEND_OUT_M
+			+ dock.ports.ups[index].cross(out) * (0.4 * SEND_OUT_M + BerthTraffic.SPOT_STEP_M * float(behind)))
 	var label: String = pool.name_for(type, hash([String(dock.ship.name), "dock name", sent]),
 			ShipCatalog.entry_text(type, "callsign").capitalize() if not ShipCatalog.entry_text(type, "callsign").is_empty() else "Shuttle")
 	var made: Dictionary = BrainFactory.from_behaviour({"type": "idle", "hold": false}, world.to_universe(at), hash([label, sent]))

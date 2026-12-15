@@ -31,6 +31,10 @@ static func brief(wing: Wing, alive: bool, detached: bool, order: AiContext.Orde
 	if leader_pilot != null:
 		_set_wing_ids(leader_pilot.context, ids, wing.leader)
 		leader_pilot.context.capital_abort = abort
+		# An AI flight's lead knows where its wingmen count as back, so with nothing to do it waits for them instead of
+		# stopping dead. No cohesion distance: a later flight's lead forms on the squadron's first lead off any leash.
+		var lead_flight: bool = wing.flight > 0 and not wing.leader.is_player
+		leader_pilot.context.rejoined_m = flight_rules.rejoined_m if lead_flight else 0.0
 	for member: Combatant in wing.members():
 		if wing.is_away(member):
 			continue

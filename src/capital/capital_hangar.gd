@@ -180,8 +180,8 @@ func free_for_visitor(index: int) -> bool:
 		own += int(stock.get(StringName(type), 0))
 	for entry: Dictionary in _out.values():
 		own += 1 if takes.has(String(entry["type"])) else 0
-	for queued: StringName in _bays[cradles.bays[index]]["queue"]:
-		own += 1 if takes.has(String(queued)) else 0
+	for queued: Dictionary in rules.queue_of(cradles.bays[index]):
+		own += 1 if takes.has(String(queued["type"])) else 0
 	var berths: int = 0
 	for i: int in _bays[cradles.bays[index]]["cradles"]:
 		berths += 1 if cradles.crafts[i] == takes and not _visitors.has(i) else 0
@@ -212,15 +212,14 @@ func on_threat(fighters: int, warships: int) -> void:
 			_held_floor = Vector2i(mini(_held_floor.x, threat_fighters), mini(_held_floor.y, threat_warships))
 
 
-## Queues `count` craft of `type` for launch (an order, the console). Returns how many it queued.
+## Queues `count` craft of `type` for launch (an order, the console), one ticket with its traffic control. Returns how many it
+## queued.
 func launch(type: StringName, count: int) -> int:
 	set_physics_process(true)
-	var queued: int = 0
+	var types: Array[StringName] = []
 	for k: int in count:
-		if int(stock.get(type, 0)) <= 0 or not _queue_one(type):
-			break
-		queued += 1
-	return queued
+		types.append(type)
+	return _ask_launch(types, "%d %s" % [count, type])
 
 
 ## Launches wing `index` (0 first; -1 the first still aboard) of fighters now. Returns how many it queued (0 when that wing is
@@ -233,12 +232,15 @@ func launch_wing(index: int = -1) -> int:
 		return 0
 	var size: int = HangarRules.wing_size(options["wings"], index, fighters_aboard())
 	_callsign_wing = index
-	var queued: int = 0
+	var types: Array[StringName] = []
+	var left: Dictionary = stock.duplicate()
 	for k: int in size:
-		var type: StringName = _next_fighter_type()
-		if type == &"" or not _queue_one(type):
+		var type: StringName = _next_fighter_type(left)
+		if type == &"":
 			break
-		queued += 1
+		types.append(type)
+		left[type] = int(left[type]) - 1
+	var queued: int = _ask_launch(types, "wing %d" % (index + 1))  # one group: nothing cuts in between its fighters
 	if queued > 0:
 		_wings_gone.append(index)
 		wings_out += 1
@@ -411,25 +413,34 @@ func _acquire(type: StringName, index: int) -> Combatant:
 			_callsign_wing)
 
 
-# Queues one craft of `type` in the bay that takes it with the shortest queue and still works; out of stock with it.
-func _queue_one(type: StringName) -> bool:
-	if not has_power() or int(stock.get(type, 0)) <= 0 or ShipPool.for_tree(get_tree()) == null:
-		return false
-	var best: String = ""
+# Asks its traffic control for the launch of `types` as one ticket, each craft in the bay that takes it with the shortest
+# queue and still works, out of stock with it; it stops at the first it cannot queue. Returns how many it queued.
+func _ask_launch(types: Array[StringName], label: String) -> int:
+	if not has_power() or ShipPool.for_tree(get_tree()) == null:
+		return 0
+	var waiting: Dictionary = {}  # bay -> launches queued there, this order's too
 	for bay: String in _bays:
-		var takes: bool = false
-		for i: int in _bays[bay]["cradles"]:
-			takes = takes or cradles.takes(i, type)
-		if not takes or not ship.bay_works(bay):
-			continue
-		if best.is_empty() or (_bays[bay]["queue"] as Array).size() < (_bays[best]["queue"] as Array).size():
-			best = bay
-	if best.is_empty():
-		refused += 1
-		return false
-	(_bays[best]["queue"] as Array).append(type)
-	stock[type] = int(stock[type]) - 1
-	return true
+		waiting[bay] = rules.queue_of(bay).size()
+	var entries: Array[Dictionary] = []
+	for type: StringName in types:
+		if int(stock.get(type, 0)) <= 0:
+			break
+		var best: String = ""
+		for bay: String in _bays:
+			var takes: bool = false
+			for i: int in _bays[bay]["cradles"]:
+				takes = takes or cradles.takes(i, type)
+			if takes and ship.bay_works(bay) and (best.is_empty() or int(waiting[bay]) < int(waiting[best])):
+				best = bay
+		if best.is_empty():
+			refused += 1
+			break
+		waiting[best] = int(waiting[best]) + 1
+		stock[type] = int(stock[type]) - 1
+		entries.append({"type": type, "bay": best, "label": String(type)})
+	if not entries.is_empty():
+		rules.ask_launches(entries, label)
+	return entries.size()
 
 
 # Calls one craft out to the bay lane that takes it with the fewest others already coming, nearest first.
@@ -471,9 +482,10 @@ func _forget(key: int) -> void:
 		combatant.damageable.destroyed.disconnect(entry["lost"])
 
 
-func _next_fighter_type() -> StringName:
-	for type: Variant in stock:
-		if HangarCraft.is_fighter(type) and int(stock[type]) > 0:
+# The first fighter type of `left` (a stock) with one aboard.
+func _next_fighter_type(left: Dictionary) -> StringName:
+	for type: Variant in left:
+		if HangarCraft.is_fighter(type) and int(left[type]) > 0:
 			return type
 	return &""
 

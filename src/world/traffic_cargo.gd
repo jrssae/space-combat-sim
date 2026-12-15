@@ -24,18 +24,8 @@ func _init(services: GameServices, ships: TrafficShips, loading: Signal, unloadi
 	_unloading = unloading
 
 
-## How the cargo bay stands for the player's cargo visit: free, or its freighter on the cargo lane still positioning, being
-## worked by the pods, or pulling out (`CargoQueue`). A freighter giving way, or waiting out a visit off the lane, leaves it free.
-func cargo_bay_phase() -> CargoQueue.Phase:
-	var phase: CargoQueue.Phase = CargoQueue.Phase.FREE
-	for entry: Dictionary in _ships.own:
-		if entry["kind"] == &"freighter" and entry["state"] == &"lane" and TrafficShips.still_ours(entry):
-			phase = CargoQueue.busier(phase, CargoQueue.phase_of(entry["cargo_state"]))
-	return phase
-
-
-## The player's cargo visit goes first: every freighter still positioning on the cargo lane gives way, flies to the waiting
-## spot beside it and comes in after the player. Returns how many gave way.
+## The player's cargo visit goes first (`CargoTraffic`): every freighter still positioning on the cargo lane gives way, flies
+## to the waiting spot beside it and comes in after the player. Returns how many gave way.
 func give_way_at_cargo_bay() -> int:
 	var n: int = 0
 	for entry: Dictionary in _ships.own:
@@ -64,14 +54,14 @@ func cargo_text() -> String:
 	return "; ".join(parts) if not parts.is_empty() else "none"
 
 
-## The cargo bay's waiting spot in the station's frame (`CargoQueue.spot`): off the cargo lane, away from the docking lane.
+## The cargo bay's waiting spot in the station's frame (`CargoTraffic.spot`): off the cargo lane, away from the docking lane.
 func cargo_wait_spot() -> Vector3:
 	var s: Station = _ships.station()
 	if s == null or s.hardpoints.cargo_bay.is_empty() or not _ships.ready_plan().is_empty():
 		return Vector3.ZERO
 	var hold: Vector3 = s.hardpoints.cargo_bay["cargo_bay_hold"]
 	var toward: Vector3 = (s.hardpoints.cargo_bay["cargo_bay_hold_forward"] as Vector3).normalized()
-	return CargoQueue.spot(hold, toward, CargoQueue.to_dock_lane(_ships.plan, hold - toward * CargoQueue.SPOT_OUT_M))
+	return CargoTraffic.spot(hold, toward, CargoTraffic.to_dock_lane(_ships.plan, hold - toward * CargoTraffic.SPOT_OUT_M))
 
 
 ## A freighter on its lane this tick: its cargo is carried once it holds at the bay, and it leaves when the pods are done.

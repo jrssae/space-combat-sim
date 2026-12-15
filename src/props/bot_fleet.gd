@@ -401,7 +401,7 @@ func _bot_of_area(area_name: String) -> int:
 
 # Runs the crew `seconds` ahead in one go (the drum turning on with it), so a far patrol or a long repair can be watched now.
 func _skip(seconds: float) -> ConsoleResult:
-	var dt: float = 1.0 / float(Engine.physics_ticks_per_second)
+	var dt: float = SimClock.tick_s()  # the ticks it skips are the ticks it would have run
 	var omega: float = frames.spin_rate
 	for i: int in int(clampf(seconds, 0.0, SKIP_MAX_S) / dt):
 		_skip_turn = fposmod(_skip_turn + omega * dt, TAU)

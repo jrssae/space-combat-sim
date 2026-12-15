@@ -66,11 +66,12 @@ func _contacts(n: int, seed_value: int) -> RadarContacts:
 		c.positions.append(dir * rng.randf_range(300.0, RadarModel.MAX_RANGE_M * 0.95))
 		c.faction_ix.append(i % 2)
 		c.reach.append(0.0)
+		c.marks.append(Targetable.RadarMark.SHIP)
 	return c
 
 
 # Plots `contacts` for the ship rolled `roll_deg` and holds it two frames, so both halves of a motion-vector multimesh carry
-# it; returns the share of the plain dots whose pixels read back lit.
+# it; returns the share of the allies' plain circles whose pixels read back lit.
 func _show(contacts: RadarContacts, roll_deg: float) -> float:
 	frame.radar_plot = RadarModel.plot(contacts, -1, Vector3.ZERO, Basis(Vector3.FORWARD, deg_to_rad(roll_deg)),
 			Factions.EARTH_ALLIANCE)
@@ -78,27 +79,31 @@ func _show(contacts: RadarContacts, roll_deg: float) -> float:
 		canvas.queue_redraw()
 		await RenderingServer.frame_post_draw
 	var k: float = RADIUS_PX / HudLayout.RADAR_RADIUS_UNITS
-	var dots: RadarDotBuffers = RadarModel.dot_buffers(frame.radar_plot, surface.radar_centre, RADIUS_PX, 5.5 * k, 3.0 * k,
-			Color.BLACK, false, PackedInt32Array([0, 0, 0]))
-	if dots.plain_count == 0:
+	var held := PackedInt32Array()
+	held.resize(2 * RadarMarks.COUNT + 1)
+	var dots: RadarDotBuffers = RadarModel.dot_buffers(frame.radar_plot, surface.radar_centre, RADIUS_PX, 6.0 * k, 3.0 * k,
+			Color.BLACK, false, held)
+	var circles: PackedFloat32Array = dots.plain[RadarMarks.CIRCLE]
+	var count: int = dots.plain_counts[RadarMarks.CIRCLE]
+	if count == 0:
 		return 1.0
 	var image: Image = viewport.get_texture().get_image()
 	var lit: int = 0
-	for d: int in dots.plain_count:
+	for d: int in count:
 		var o: int = d * RadarDotBuffers.STRIDE
 		# Beside the centre, clear of the dot's own stalk.
-		var at := Vector2(dots.plain[o + 3] + 0.5 * dots.plain[o], dots.plain[o + 7])
+		var at := Vector2(circles[o + 3] + 0.5 * circles[o], circles[o + 7])
 		var p := Vector2i(clampi(roundi(at.x), 0, SIZE - 1), clampi(roundi(at.y), 0, SIZE - 1))
 		var px: Color = image.get_pixelv(p)
 		if maxf(px.r, maxf(px.g, px.b)) > LIT:
 			lit += 1
-	return float(lit) / float(dots.plain_count)
+	return float(lit) / float(count)
 
 
 # The size of the GPU buffer behind the radar's plain dots, in floats (twice the instances' once motion vectors are on).
 func _buffer_floats() -> int:
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
-	var buffer: RID = RenderingServer.multimesh_get_buffer_rd_rid(painter._dots.multimesh.get_rid())
+	var buffer: RID = RenderingServer.multimesh_get_buffer_rd_rid(painter._dots().multimesh.get_rid())
 	return rd.buffer_get_data(buffer).size() / 4
 
 
@@ -110,7 +115,7 @@ func test_the_dots_stay_drawn_when_motion_vectors_come_on_after_many_contacts() 
 	for step: int in 24:
 		var n: int = 4 + int(float(MAX_CONTACTS - 4) * float(step % 12) / 11.0) if step < 12 else MAX_CONTACTS - step * 7
 		worst_before = minf(worst_before, await _show(_contacts(n, step), float(step) * 15.0))
-	var instances: int = painter._dots.instances()
+	var instances: int = painter._dots().instances()
 	if _buffer_floats() != instances * RadarDotBuffers.STRIDE:
 		pending("motion vectors were already on; this needs them off at the start")
 		return
@@ -121,6 +126,6 @@ func test_the_dots_stay_drawn_when_motion_vectors_come_on_after_many_contacts() 
 	for step: int in 24:
 		var n: int = MAX_CONTACTS - (step * 37) % (MAX_CONTACTS - 10)
 		worst_after = minf(worst_after, await _show(_contacts(n, 100 + step), float(step) * 15.0))
-	assert_eq(painter._dots.instances(), instances, "the run after it needs no more room, so nothing resizes the multimesh")
+	assert_eq(painter._dots().instances(), instances, "the run after it needs no more room, so nothing resizes the multimesh")
 	assert_eq(_buffer_floats(), 2 * instances * RadarDotBuffers.STRIDE, "motion vectors are on for the radar's multimesh")
 	assert_gt(worst_after, 0.9, "every frame's dots still draw after motion vectors came on (worst %.2f)" % worst_after)

@@ -125,12 +125,79 @@ func test_a_fighter_not_home_in_time_is_left_behind() -> void:
 	assert_true(_run("carrier charge").ok)
 	assert_true(_run("carrier recall").ok)
 	await _fly(20.0, func() -> bool: return run.state == CarrierRun.State.LEAVING)
-	assert_eq(run.state, CarrierRun.State.LEAVING)
-	assert_gt(run.left_behind, 0, "it did not wait")
+	assert_eq(run.state, CarrierRun.State.LEAVING, "it did not wait")
+	await _fly(20.0, func() -> bool: return run.left_behind > 0)
+	assert_gt(run.left_behind, 0, "too far to follow it through its point within the window (Q11)")
 	assert_false(cap.dock.is_handling(far), "the fighter is let go")
 	assert_true(far.is_visible_in_tree(), "and flies on")
 	assert_false(run.fighters.has(far), "no longer its own")
 	assert_eq(cap.dock.returning_count(), 0)
+
+
+func test_its_craft_still_out_follow_it_through_its_own_point_within_the_window() -> void:
+	# Q11: craft not home as the carrier crosses its point's mouth follow it in when they can reach the mouth within 20 s; the
+	# point holds for them that long at most. One 50 km out stays.
+	var run: CarrierRun = await _bring_in_docked()
+	var cap: CapitalStandin = run.carrier
+	run.options["wait_s"] = 0.5
+	var near: Array[Ship] = _put_behind(run, cap.global_transform, [1500.0, 1650.0, 1800.0])
+	var far: Ship = run.fighters[3] as Ship
+	far.reset_to(Transform3D(far.global_basis, cap.global_position + Vector3(0.0, 50000.0, 0.0)))
+	assert_true(_run("carrier charge").ok)
+	assert_true(_run("carrier recall").ok)
+	var departed: int = carriers.carriers_departed
+	await _fly(60.0, func() -> bool: return carriers.carriers_departed > departed)
+	assert_eq(carriers.carriers_departed, departed + 1, "through its own point")
+	assert_eq(run.left_via, CarrierRun.VIA_POINT)
+	await _fly(40.0, func() -> bool: return run.followed + run.left_behind + run.recovered == 6)
+	gut.p("followed %d, left behind %d, aboard %d" % [run.followed, run.left_behind, run.recovered])
+	assert_eq(run.followed + run.left_behind + run.recovered, 6, "every craft aboard, followed or left")
+	assert_gt(run.followed, 0, "craft still out followed it in")
+	assert_gt(run.left_behind, 0, "the far one stayed")
+	assert_false(cap.dock.is_handling(far), "the far one is let go")
+	for ship: Ship in near:
+		assert_true(not ship.is_visible_in_tree() or not run.fighters.has(ship), "%s went in or was let go" % ship.name)
+	assert_eq(carriers.maneuvers.fighters_followed, run.followed)
+
+
+func test_its_craft_still_out_follow_it_through_the_gate_within_the_window() -> void:
+	var run: CarrierRun = await _bring_in_docked()
+	var cap: CapitalStandin = run.carrier
+	var gate: Jumpgate = main.gates.gate()
+	cap.global_transform = Transform3D(Basis.looking_at(gate.global_basis.z, gate.global_basis.y),
+			gate.global_transform * Vector3(0.0, 0.0, -600.0))
+	cap.linear_velocity = main.world.rest_velocity()
+	cap.reset_physics_interpolation()
+	# Three far enough back to be still on their way home as it crosses, near enough to follow; the other three stay 50 km off.
+	_put_behind(run, cap.global_transform, [4600.0, 4750.0, 4900.0])
+	assert_true(_run("carrier recall").ok)
+	await _fly(150.0, func() -> bool: return carriers.gate_departures > 0)
+	assert_eq(carriers.gate_departures, 1, "the carrier through the gate's vortex")
+	await _fly(40.0, func() -> bool: return run.followed + run.left_behind + run.recovered == 6)
+	gut.p("followed %d, left behind %d, aboard %d" % [run.followed, run.left_behind, run.recovered])
+	assert_eq(run.followed + run.left_behind + run.recovered, 6, "every craft aboard, followed or left")
+	assert_gt(run.followed, 0, "craft still out followed it through the gate")
+	assert_gte(run.left_behind, 3, "the far ones stayed")
+	# One still racing for its cradle as the carrier crosses may be too fast and too far off the axis to stop short: it crosses
+	# beside the mouth (a miss), goes round, and stays if that takes past the window.
+	gut.p("misses at the gate: %d" % gate.missed)
+	assert_true(gate.traffic.tickets.is_empty(), "nothing left asking")
+
+
+# Puts the run's first fighters `behind_m` behind `frame`'s origin along its +Z (astern of a carrier facing -Z), flying on.
+# Puts the carrier's first fighters `behind_m` astern of `frame`, at rest. Each of its fighters gets a pilot that can fly a
+# way out (the console's raiders come pilotless; a pilotless craft stays).
+func _put_behind(run: CarrierRun, frame: Transform3D, behind_m: Array) -> Array[Ship]:
+	for k: int in run.fighters.size():
+		var driver: AiPilotDriver = CarrierPads.driver_of(run.fighters[k])
+		driver.brain = BrainFactory.from_behaviour({"type": "ai", "profile": "raider"}, UniversePos.new(), 40 + k)["brain"]
+	var out: Array[Ship] = []
+	for k: int in behind_m.size():
+		var ship := run.fighters[k] as Ship
+		ship.reset_to(Transform3D(frame.basis, frame * Vector3(120.0 * float(k - 1), 0.0, float(behind_m[k]))))
+		ship.linear_velocity = main.world.rest_velocity()
+		out.append(ship)
+	return out
 
 
 func test_its_fighters_go_home_when_only_three_of_the_raid_are_left() -> void:
@@ -270,3 +337,60 @@ func test_a_carrier_with_no_cradles_holds_its_course_until_its_drive_has_recharg
 	assert_eq(run.state, CarrierRun.State.LEAVING, "recharged, it opens its point out")
 	await _fly(30.0, func() -> bool: return carriers.carriers_departed > departed)
 	assert_eq(carriers.carriers_departed, departed + 1)
+
+
+# Whether `ship` is held by `dock` and still flying home (not yet drawn in).
+func _flying_home(dock: CarrierDock, ship: Ship) -> bool:
+	for entry: Dictionary in dock.held_entries():
+		if entry["ship"] == ship:
+			return bool(entry["returning"]) and bool(entry["flying"])
+	return false
+
+
+func test_a_fighter_coming_home_holds_for_a_launch_beside_its_pad_and_a_launch_waits_for_one_coming_home() -> void:
+	var run: CarrierRun = await _bring_in_docked()
+	var cap: CapitalStandin = run.carrier
+	var dock: CarrierDock = cap.dock
+	run.options["recall_left"] = 0  # only the test calls its fighters home
+	var a: Ship = run.fighters[0] as Ship
+	var b: Ship = run.fighters[1] as Ship
+	var c: Ship = run.fighters[2] as Ship
+	assert_true(dock.dock_now(b), "one fighter back on a pad at once")
+	var pad_b: int = dock.cradles.first_in(CarrierCradles.State.DOCKED)
+	var pad_a: int = -1
+	for i: int in dock.cradles.count():
+		if i != pad_b and dock.cradles.positions[i].distance_to(dock.cradles.positions[pad_b]) < HangarTraffic.PAD_NEAR_M:
+			pad_a = i
+			break
+	assert_gt(pad_a, -1, "a pad beside it")
+	if pad_a < 0:
+		return
+	assert_true(dock.recall_to(a, pad_a))
+	var to_approach: Callable = func(ship: Ship, pad: int) -> float:
+		return ship.global_position.distance_to(cap.global_transform * dock.cradles.approach_point(pad))
+	await _fly(120.0, func() -> bool: return float(to_approach.call(a, pad_a)) < 15.0)
+	assert_eq(dock.scramble(), 1, "the pad beside it launches at once (a scramble is one group sent at once)")
+	var waited: Array[bool] = [false]
+	var cut_in: Array[bool] = [false]
+	await _fly(90.0, func() -> bool:
+		if dock.is_handling(b) and not _flying_home(dock, a):
+			cut_in[0] = true
+		if dock.is_handling(b) and _flying_home(dock, a) and float(to_approach.call(a, pad_a)) < 40.0:
+			waited[0] = true
+		return dock.is_docked(a))
+	assert_true(waited[0], "it held by its approach point while the launch beside it was leaving (Q142)")
+	assert_false(cut_in[0], "and was not drawn in meanwhile")
+	assert_true(dock.is_docked(a), "it docked once the launch had left")
+	assert_true(dock.dock_now(b), "the launched fighter back on a pad")
+	var pad_c: int = dock.cradles.first_in(CarrierCradles.State.FREE)
+	assert_true(dock.recall_to(c, pad_c))
+	await _fly(120.0, func() -> bool: return float(to_approach.call(c, pad_c)) < HangarTraffic.RETURN_CLEAR_M - 50.0)
+	assert_eq(dock.launch_all(), 2, "the two fighters on their pads are told to launch")
+	var early: Array[bool] = [false]
+	await _fly(120.0, func() -> bool:
+		if _flying_home(dock, c) and (not dock.is_docked(a) or not dock.is_docked(b)):
+			early[0] = true
+		return dock.is_docked(c) and not dock.is_docked(a) and not dock.is_docked(b) and dock.busy_count() == 0)
+	assert_false(early[0], "no launch while a fighter came home within %.0f m of its pad" % HangarTraffic.RETURN_CLEAR_M)
+	assert_true(dock.is_docked(c), "it docked")
+	assert_false(dock.is_docked(a) or dock.is_docked(b), "and the launches went after")

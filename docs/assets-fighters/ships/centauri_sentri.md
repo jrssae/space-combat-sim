@@ -97,7 +97,7 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
   | 480 | 4 of 6 | 661 | 843 | 0.49, 0.49 |
 
   430 splits the fit's fights evenly, as the Frazi's 320 does.
-- **The fight.** `tests/integration/test_centauri_sentri_fight.gd` (a slow file): four Sentris against four allied Starfuries,
+- **The fight.** `tests/integration/test_faction_fights.gd` (the Sentri row) (a slow file): four Sentris against four allied Starfuries,
   4 km apart, both engaging at will, seven sim minutes headless with the low-attention tier off (as the Frazi's, for the tier's
   tick-counted rates). At 430: seed 1, two Sentris lost (244 and 250 s), the Sentris 1 550 hull lost to the Starfuries' 440;
   seed 2, the Starfuries win (all four Sentris lost by 229 s, two Starfuries with them); seed 3, a Starfury lost at 117 s and the

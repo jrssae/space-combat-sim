@@ -57,6 +57,8 @@ var decided_s: float = -INF
 ## Fighters aboard when it left, and left behind, so far.
 var recovered: int = 0
 var left_behind: int = 0
+## Of its craft not aboard when it went through, those that followed it through its way out (Q11).
+var followed: int = 0
 
 
 func state_name() -> String:

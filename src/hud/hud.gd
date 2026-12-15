@@ -14,6 +14,8 @@ var extra_input: Callable = Callable()
 var final_input: Callable = Callable()
 ## The frame drawn last (for tests and the console).
 var frame: HudFrame = HudFrame.new()
+## The YOU panel's and the target box's damage wireframes, fed by `HudFeed`.
+var wires: HudWires = null
 ## The player ship's console screens (M3-T29), or null: they get the frame while the cockpit view shows them, and go dark with the HUD.
 var screens: CockpitScreens = null:
 	set(value):
@@ -40,6 +42,9 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.hud = self
 	add_child(_canvas)
+	wires = HudWires.new()
+	wires.name = "Wires"
+	add_child(wires)
 	_apply_visibility()
 	Settings.changed.connect(_on_setting_changed)
 	DebugConsole.registry.register_provider(&"hud", ConsoleVars.new({

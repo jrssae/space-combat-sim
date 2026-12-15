@@ -1,6 +1,6 @@
 extends GutTest
 ## RadarModel (M2-T08, AC10b): contacts on the radar sphere by bearing, scaled linearly to 5 km and logarithmically beyond,
-## dropped past the 25 km sensor range, coloured by faction, ordered for drawing. Every contact goes through `plot`, the
+## dropped past the 25 km sensor range, coloured by category, ordered for drawing. Every contact goes through `plot`, the
 ## native plot the HUD draws (M6-T18: the GDScript `dots` reference is gone).
 
 const TOL: float = 1e-6
@@ -84,8 +84,8 @@ func test_contacts_beyond_the_sensor_range_are_dropped() -> void:
 func test_colour_follows_the_relation() -> void:
 	assert_eq(_dot(Vector3(0.0, 0.0, -100.0), Factions.RAIDERS).color, Factions.HOSTILE_COLOR)
 	assert_eq(_dot(Vector3(0.0, 0.0, -100.0), Factions.EARTH_ALLIANCE).color, Factions.FRIENDLY_COLOR)
-	assert_eq(_dot(Vector3(0.0, 0.0, -100.0), Factions.NEUTRAL).color, Factions.NEUTRAL_COLOR)
-	assert_eq(_dot(Vector3(0.0, 0.0, -100.0), &"who_knows").color, Factions.NEUTRAL_COLOR, "unknown reads yellow")
+	assert_eq(_dot(Vector3(0.0, 0.0, -100.0), Factions.NEUTRAL).color, Factions.CIVILIAN_COLOR, "another people's: civilian")
+	assert_eq(_dot(Vector3(0.0, 0.0, -100.0), &"who_knows").color, Factions.CIVILIAN_COLOR, "an unlisted faction is neutral too")
 
 
 func test_stalk_foot_is_the_point_on_the_equatorial_plane() -> void:

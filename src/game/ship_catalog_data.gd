@@ -29,13 +29,15 @@ extends RefCounted
 ##   only in such a hull, and a wing that holds one takes no other kind. Default false.
 ## - `civilian`: a capital-scale hull (role `capital`, so it keeps its sections, far mesh and helm) that is a civilian in play: the
 ##   HUD shows it as one, the comms menu offers no capital orders, it carries no fighter wings (M10 Q122: the Asimov). Default false.
+## - `sounds`: what each part of the hull plays (M10-T123): its engine, guns, turrets, interceptors, launches, bay doors, death
+##   and break-up, by sound name or `none`. Its slots and checks are in `HullSounds`; every hull's test is there too.
 ## Entry order matters: every list built from the file keeps it, and seeded picks index into those lists.
 
 const ROLES: Array[String] = ["fighter", "civilian", "capital"]
 const DOCKING: Array[String] = ["", "tunnel", "cargo_bay"]
 const LOOK_SHEETS: Array[String] = ["", "pool", "hull"]
 const REQUIRED: Array[String] = ["id", "spec", "asset", "faction", "role"]
-const OPTIONAL: Array[String] = ["ai_profile", "capital_class", "pooled", "name", "look_sheet", "docking", "callsign", "random_pool", "traffic_only", "finalized", "also_civilian", "wing", "civilian"]
+const OPTIONAL: Array[String] = ["ai_profile", "capital_class", "pooled", "name", "look_sheet", "docking", "callsign", "random_pool", "traffic_only", "finalized", "also_civilian", "wing", "civilian", "sounds"]
 
 ## Why the file was refused ("" when it is good); a refused file has no entries.
 var error: String = ""
@@ -169,6 +171,25 @@ func spec_path(id: StringName) -> String:
 	return text(id, "spec")
 
 
+## The type whose `spec` is `path`, &"" for none (a ship knows its spec, not its type).
+func id_for_spec(path: String) -> StringName:
+	for e: Dictionary in _entries:
+		if e["spec"] == path:
+			return StringName(e["id"])
+	return &""
+
+
+## `id`'s `sounds` block (`HullSounds`), empty when it has none. Shared and read-only.
+func sounds(id: StringName) -> Dictionary:
+	if not _by_id.has(id):
+		return {}
+	var block: Variant = _by_id[id].get("sounds", {})
+	if block is Dictionary:
+		(block as Dictionary).make_read_only()
+		return block
+	return {}
+
+
 func faction(id: StringName) -> StringName:
 	return StringName(text(id, "faction"))
 
@@ -230,6 +251,8 @@ func _add(raw: Variant) -> String:
 		return "also_civilian must be true or false"
 	if e.has("wing") and not (e["wing"] is bool):
 		return "wing must be true or false"
+	if e.has("sounds") and not (e["sounds"] is Dictionary):
+		return "sounds must be an object"
 	_entries.append(e)
 	_by_id[id] = e
 	return ""

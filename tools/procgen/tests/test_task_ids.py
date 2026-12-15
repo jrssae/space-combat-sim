@@ -45,6 +45,13 @@ class TaskIdsTest(unittest.TestCase):
             write(root, "m.md", TABLE + "| M3-T07 | Wings | done |\n")
             self.assertEqual(set(task_ids.tasks(os.path.join(root, "m.md"))), {"T01", "T02", "T07"})
 
+    def test_tasks_read_linked_id_cells(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "m.md", "| [T08](m/T08.md) | A | Linked: detail | in progress |\n| [M3-T09](m3/T09.md) | - | Prefixed | done |\n")
+            rows = task_ids.tasks(os.path.join(root, "m.md"))
+            self.assertEqual(rows["T08"], ("Linked", "in progress"))
+            self.assertEqual(rows["T09"], ("Prefixed", "done"))
+
     def test_check_flags_unknown_ids_in_comments_only(self):
         with tempfile.TemporaryDirectory() as root:
             write(root, "docs/milestones/m9.5-x.md", TABLE)
@@ -168,6 +175,15 @@ class TaskIdsTest(unittest.TestCase):
             write(root, "docs/roadmap.md", "| M9.5 Upkeep | ** In Progress ** |\n| M10 Capitals | planned (not in progress) |\n"
                                            "| M13.5 Fit | in progress since May |\n")
             self.assertEqual(task_ids.milestones_in_progress(root), ["9.5"])
+
+    def test_in_progress_with_a_note_in_parentheses_counts(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("m9.5-x.md", "m10-y.md", "m13.5-z.md"):
+                write(root, f"docs/milestones/{name}", TABLE)
+            write(root, "docs/roadmap.md", "| M9.5 Upkeep | accepted |\n| M10 Capitals | in progress (resumed 2026-12-13) |\n"
+                                           "| M13.5 Fit | in progress since May (paused) |\n")
+            self.assertEqual(task_ids.milestones_in_progress(root), ["10"])
+            self.assertEqual(os.path.basename(task_ids.current_milestone(root, "m10")), "m10-y.md")
 
     def test_shell_quotes_and_here_documents_across_lines_are_not_comments(self):
         with tempfile.TemporaryDirectory() as root:

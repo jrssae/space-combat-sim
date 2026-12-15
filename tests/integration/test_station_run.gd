@@ -246,7 +246,7 @@ func test_an_encounter_convoy_joins_the_run_past_the_radar_heading_for_the_stati
 	assert_gte(k, 0, "on the radar's rows")
 	if k < 0:
 		return
-	assert_eq(contacts.civilian[k], 1, "the core knows it for a civilian")
+	assert_eq(contacts.marks[k], Targetable.RadarMark.CIVILIAN, "the core knows it for a civilian")
 	var colour: Color = Color.BLACK
 	# Seen from 1 km off it, inside the radar's reach.
 	var plot: RadarPlot = RadarModel.plot(contacts, 0, saturn.ship.global_position + Vector3(0.0, 0.0, 1000.0), Basis.IDENTITY,

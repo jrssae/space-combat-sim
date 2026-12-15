@@ -52,7 +52,7 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
     Every other row's arithmetic is unchanged (parity recordings green); the surfaces travel with the rows into the AI job.
 - **Damage (Q5).** A hit's point in its piece's frame picks the damage section whose box holds it (`StationSections.section_at`);
   the section's health falls (`StationSections.SECTION_HEALTH`, 5 000 each since T07's fix round, first 20 000), the `DamageZones` layout `STATION` shows each section's
-  own share and `Silhouette.set_station_sections` draws them side on; `Station.section_lost` fires once per section. Only the
+  own share and the HUD's damage wireframe colours each section's lines by it (`Station.section_boxes`, M10-T78); `Station.section_lost` fires once per section. Only the
   repair crew (`Station.repair_section`, §20.9) and `station heal` give health back.
 - **Babylon 5's damage (M10-T65, Q72).** The capitals' rules on the station (`StationDamage`, pure): both pieces' `Damageable`s
   share one hull (`Station.hull`, the sections' points together, 55 000) and route their hits by what they strike. The nearest

@@ -50,6 +50,11 @@ pub(super) fn seek_velocity(
 // hull's long axis the shorter way toward the goal's side, drifting along the axis to the goal's station. The straight way
 // is tested to a keep-off distance short of the goal, so a goal on the hull itself (a mount) is reached from its own side.
 pub(super) fn detour(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64) -> Option<Vector3> {
+    detour_round(tick, ship, goal, speed, 0.0)
+}
+
+// `detour`, round only the hulls larger than `wider_than` m (a civilian goes round what is bigger than itself).
+pub(super) fn detour_round(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64, wider_than: f64) -> Option<Vector3> {
     let from = tick.p.position;
     let to = sub(goal, from);
     let dist = f64::from(length(to));
@@ -65,6 +70,9 @@ pub(super) fn detour(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64) -> Opt
         let Some(s) = tick.rows.surface(j) else {
             continue;
         };
+        if tick.rows.radii[j] <= wider_than {
+            continue;
+        }
         girth = girth.max(s.girth);
         if blocked.is_none() && surface::segment_enters(tick.rows, j, from, end, keep) {
             blocked = Some(j);
@@ -88,6 +96,105 @@ pub(super) fn detour(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64) -> Opt
         [round[0] * speed, round[1] * speed, clampf((g[2] - q[2]) * 0.2, -0.5 * speed, 0.5 * speed)]
     };
     Some(add(surface::from_body(basis, Vector3::ZERO, v), tick.rows.velocities[j]))
+}
+
+/// The share of its strongest engine a civilian counts on to stop short of a big hull.
+pub(super) const STOP_SHARE: f64 = 0.7;
+/// How long its nose takes to settle after the half turn before that stop, s.
+const STOP_SETTLE_S: f64 = 1.0;
+/// The room a civilian's stop leaves between its keep-off distance and a big hull's skin, m.
+const STOP_GAP_M: f64 = 50.0;
+
+// The fastest a ship may close on a wall `room` m off and still stop short of it, the better of two stops at
+// `STOP_SHARE` of the engine: its retro straight away (it runs nose first), or its nose turned half round and then its
+// main engine. A slow-turning hull brakes on its retro; a nimble one with a weak retro flips.
+pub(super) fn stop_speed(cap: &Capability, room: f64) -> f64 {
+    if room <= 0.0 {
+        return 0.0;
+    }
+    let (a, turn_s) = stop_terms(cap);
+    let at = a * turn_s;
+    let flipped = (at * at + 2.0 * a * room).sqrt() - at;
+    let retro = (2.0 * STOP_SHARE * cap.a_retro.max(0.0) * room).sqrt();
+    flipped.max(retro)
+}
+
+// The deceleration a flipped stop counts on and the time its half turn takes first: up to its turn rate and down again
+// at its angular acceleration (a freighter takes seconds to start a turn), then the settle.
+pub(super) fn stop_terms(cap: &Capability) -> (f64, f64) {
+    use std::f64::consts::PI;
+    let a = STOP_SHARE * cap.a_main.max(cap.a_retro).max(0.01);
+    let rate = f64::from(cap.rate_max.x.min(cap.rate_max.y)).max(0.01);
+    let alpha = f64::from(cap.alpha_max.x.min(cap.alpha_max.y));
+    let turn_s = if alpha <= 0.0 {
+        PI / rate
+    } else if rate * rate / alpha <= PI {
+        PI / rate + rate / alpha
+    } else {
+        2.0 * (PI / alpha).sqrt()
+    };
+    (a, turn_s + STOP_SETTLE_S)
+}
+
+// `v` with its closing speed on every big hull larger than the ship (a station, a capital) cut to what the ship's own
+// brakes can stop from before the skin (`stop_speed`), part by part, and on the face its way meets; the way along the
+// skin is kept. A civilian runs to a shelter and back to its route with this, so it never arrives faster than it can stop.
+pub(super) fn stop_short(tick: &Tick, ship: &Ship, v: Vector3) -> Vector3 {
+    let cap = &ship.capability;
+    let (a, turn_s) = stop_terms(cap);
+    let at = tick.p.position;
+    let keep = ship.radius + pilot::MARGIN_M + STOP_GAP_M;
+    let mut out = v;
+    for &r in tick.hulls {
+        let j = r as usize;
+        if j >= tick.rows.ids.len() || j == tick.own_row || tick.rows.body_ids[j] == ship.own_body_id {
+            continue;
+        }
+        let Some(s) = tick.rows.surface(j) else {
+            continue;
+        };
+        if tick.rows.radii[j] <= ship.radius {
+            continue;
+        }
+        let hull_v = tick.rows.velocities[j];
+        let speed = f64::from(length(sub(out, hull_v))).max(f64::from(length(sub(tick.p.velocity, hull_v))));
+        let look = keep + speed * turn_s + speed * speed / (2.0 * a);
+        // A bound first: the skin is never nearer than the centre less the hull's radius.
+        if f64::from(length(sub(tick.rows.positions[j], at))) - tick.rows.radii[j] > look {
+            continue;
+        }
+        let mut cut = |near: Vector3, d: f64| {
+            let off = sub(at, near);
+            let len = f64::from(length(off));
+            if len < 1e-3 {
+                return;
+            }
+            let n = scale(off, (1.0 / len) as f32);
+            let closing = -f64::from(dot(sub(out, hull_v), n));
+            let most = stop_speed(cap, d - keep);
+            if closing > most {
+                out = add(out, scale(n, (closing - most) as f32));
+            }
+        };
+        if s.spin_rad_s != 0.0 {
+            surface::near_swept(tick.rows, j, at, look, 2.0 * keep, &mut cut);
+        } else {
+            surface::near_volumes(tick.rows, j, at, look, &mut cut);
+        }
+        // The face the way meets: a plate met face on whose nearest point is an edge the way passes wide of.
+        let w = sub(out, hull_v);
+        let w_len = f64::from(length(w));
+        if w_len > 1.0
+            && let Some((t, n)) = surface::path_entry(tick.rows, j, at, w, look / w_len, keep)
+        {
+            let falling = -f64::from(dot(w, n));
+            let most = stop_speed(cap, falling * t);
+            if falling > most {
+                out = add(out, scale(n, (falling - most) as f32));
+            }
+        }
+    }
+    out
 }
 
 // The first row of `list` named `wanted`, as `AiContext._named` finds it among the contacts every tick (a parked

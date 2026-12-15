@@ -22,6 +22,19 @@ func now() -> float:
 	return sim_time_s
 
 
+## Physics ticks in one second of sim time: the engine's tick rate over its time scale. A fast sim (a test's long flight)
+## raises both together, so a tick stays 1/60 s of sim time, and a rate in hertz (a far ship's thinks) counts on this, not on
+## the engine's ticks a real second.
+func ticks_per_second() -> int:
+	return maxi(1, roundi(float(Engine.physics_ticks_per_second) / maxf(Engine.time_scale, 0.001)))
+
+
+## The sim time one physics tick covers, s: what a tick's `delta` is (the time scale in it), for code that has no `delta`
+## to hand. Never `1 / physics_ticks_per_second`, which is a real second's share and wrong whenever the time scale is not 1.
+func tick_s() -> float:
+	return Engine.time_scale / float(Engine.physics_ticks_per_second)
+
+
 func advance(delta: float) -> void:
 	sim_time_s += delta * warp
 	ticks += 1

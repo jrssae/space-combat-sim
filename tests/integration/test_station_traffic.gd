@@ -305,20 +305,20 @@ func test_a_freighter_on_its_way_in_gives_way_to_the_player_and_comes_in_once_th
 	assert_true(_run("traffic freighter saturn_4_transport near").ok)
 	var c: Combatant = main.traffic.last_ship()
 	_watch_rams(c)
-	assert_eq(main.traffic.cargo_bay_phase(), CargoQueue.Phase.POSITIONING, "on its way in")
+	assert_eq(main.traffic.cargo_bay_phase(), CargoTraffic.Phase.POSITIONING, "on its way in")
 	assert_true(_run("cargo park").ok)  # the player's ship on the lane at the hold point, as a visit hands it back
 	await get_tree().physics_frame
 	assert_true(main.cargo_bay.holds_bay(), "the player's ship holds the lane")
-	assert_eq(main.traffic.give_way_at_cargo_bay(), 1)
+	assert_eq(main.traffic.cargo_rules.give_way_to_player(), 1)
 	assert_eq(main.traffic.state_of(c), &"give_way")
-	assert_eq(main.traffic.cargo_bay_phase(), CargoQueue.Phase.FREE, "off the lane")
+	assert_eq(main.traffic.cargo_bay_phase(), CargoTraffic.Phase.FREE, "off the lane")
 	var spot: Vector3 = station.to_global(main.traffic.cargo_wait_spot())
 	assert_true(await _until(func() -> bool: return c.ship.global_position.distance_to(spot) < 100.0, 150.0), "at the waiting spot")
 	await _until(func() -> bool: return false, 10.0)
 	assert_eq(main.traffic.state_of(c), &"give_way", "it waits while the player's ship lies on the lane")
 	assert_true(_run("cargo park 400").ok)  # off the lane
 	assert_true(await _until(func() -> bool: return main.traffic.state_of(c) == &"lane", 2.0), "back on the lane")
-	assert_true(await _until(func() -> bool: return main.traffic.cargo_bay_phase() == CargoQueue.Phase.WORKING, 300.0),
+	assert_true(await _until(func() -> bool: return main.traffic.cargo_bay_phase() == CargoTraffic.Phase.WORKING, 300.0),
 			"backed in and worked by the pods")
 	assert_eq(rams, 0, "and touched nothing")
 	_run("traffic clear")

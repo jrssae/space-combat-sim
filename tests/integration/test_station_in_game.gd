@@ -269,7 +269,15 @@ func test_a_bolt_lands_on_the_real_shape_and_lowers_only_its_section() -> void:
 	assert_eq(info.damage_layout, DamageZones.Layout.STATION)
 	assert_eq(info.damage_zones.size(), station.sections.count())
 	assert_gt(info.damage_zones[command], 0.0, "the command section shows its damage")
-	assert_eq(Silhouette.polygons(DamageZones.Layout.STATION).size(), station.sections.count(), "drawn one box a section")
+	assert_eq(station.section_boxes.size(), station.sections.count(), "one box a section")
+	# Its damage wireframe: its lines coloured by section.
+	assert_eq(HudWires.damage_of(station).zone_count, station.sections.count())
+	var parts: Array[Dictionary] = HudWires.parts_of(station)
+	assert_eq(parts.size(), 2, "drawn from its frame's and its drum's whole meshes (it has no far mesh)")
+	for part: Dictionary in parts:
+		assert_true(part["mesh"] == station.frame_piece.wire_mesh() or part["mesh"] == station.drum_piece.wire_mesh())
+	var colors: PackedColorArray = WireDamage.colors(HudWires.severities_of(station))
+	assert_ne(colors[command], Factions.HUD_LINE_COLOR, "the command section's lines show its damage")
 
 
 func test_a_lost_section_says_so_once_and_the_station_goes_on() -> void:

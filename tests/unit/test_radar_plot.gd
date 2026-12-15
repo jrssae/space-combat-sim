@@ -69,21 +69,27 @@ func test_gathered_contacts_from_infos_keep_ids_positions_factions_and_reach() -
 		assert_eq(contacts.reach[i], infos[i].broadcast_range_m)
 
 
-# The per-contact loop the painter ran before M5-T34, as the reference for the native buffers: [plain, rim, backing] as
-# float lists, each instance 12 floats.
+# The per-contact loop the painter ran before M5-T34, as the reference for the native buffers, by shape:
+# [plain by shape, rim by shape, backing] as float lists, each instance 12 floats.
 func _reference_dots(plot: RadarPlot, centre: Vector2, radius_px: float, backing_radius: float, dot_radius: float,
 		backings: bool) -> Array:
 	var at: PackedVector2Array = RadarPlot.screen_transform(centre, radius_px) * plot.point_units
-	var out: Array = [[], [], []]
+	var plain: Array = []
+	var rim: Array = []
+	for _shape: int in RadarMarks.COUNT:
+		plain.append([])
+		rim.append([])
+	var backing: Array = []
 	for i: int in at.size():
 		var p: Vector2 = at[i]
 		if backings:
-			out[2].append_array([backing_radius, 0.0, 0.0, p.x, 0.0, backing_radius, 0.0, p.y, 0.0, 0.0, 0.0, 0.8])
+			backing.append_array([backing_radius, 0.0, 0.0, p.x, 0.0, backing_radius, 0.0, p.y, 0.0, 0.0, 0.0, 0.8])
 		if i == plot.selected_index:
 			continue
 		var c: Color = plot.colors[i]
-		out[1 if plot.rims[i] == 1 else 0].append_array([dot_radius, 0.0, 0.0, p.x, 0.0, dot_radius, 0.0, p.y, c.r, c.g, c.b, c.a])
-	return out
+		var into: Array = rim if plot.rims[i] == 1 else plain
+		(into[plot.shapes[i]] as Array).append_array([dot_radius, 0.0, 0.0, p.x, 0.0, dot_radius, 0.0, p.y, c.r, c.g, c.b, c.a])
+	return [plain, rim, backing]
 
 
 func _same(buffer: PackedFloat32Array, count: int, expected: Array) -> bool:
@@ -95,40 +101,60 @@ func _same(buffer: PackedFloat32Array, count: int, expected: Array) -> bool:
 	return true
 
 
+func _held(plain: int, rim: int, backing: int) -> PackedInt32Array:
+	var p := PackedInt32Array()
+	var r := PackedInt32Array()
+	for _shape: int in RadarMarks.COUNT:
+		p.append(plain)
+		r.append(rim)
+	return RadarDotBuffers.held_order(p, r, backing)
+
+
 func test_the_native_dot_buffers_match_the_per_contact_loop() -> void:
 	var infos: Array[TargetInfo] = _field(80, 4)
 	var plot: RadarPlot = RadarModel.plot(RadarContacts.from_infos(infos), infos[3].id, Vector3(120.0, -40.0, 300.0), _own_basis(),
 			Factions.RAIDERS)
 	assert_gt(plot.rims.count(1), 0, "the field has rim contacts")
 	assert_gte(plot.selected_index, 0, "the selection is drawn")
+	var shapes_seen: Dictionary = {}
+	for shape: int in plot.shapes:
+		shapes_seen[shape] = true
+	assert_gte(shapes_seen.size(), 3, "the field has several shapes")
 	var centre := Vector2(1700.5, 880.25)
 	for backings: bool in [true, false]:
-		var held := PackedInt32Array([0, 0, 0])
-		var got: RadarDotBuffers = RadarModel.dot_buffers(plot, centre, 131.0, 5.5, 3.0, Color(0.0, 0.0, 0.0, 0.8), backings, held)
+		var got: RadarDotBuffers = RadarModel.dot_buffers(plot, centre, 131.0, 5.5, 3.0, Color(0.0, 0.0, 0.0, 0.8), backings,
+				_held(0, 0, 0))
 		var want: Array = _reference_dots(plot, centre, 131.0, 5.5, 3.0, backings)
-		assert_true(_same(got.plain, got.plain_count, want[0]), "plain dots (backings %s)" % backings)
-		assert_true(_same(got.rim, got.rim_count, want[1]), "rim dots (backings %s)" % backings)
+		for shape: int in RadarMarks.COUNT:
+			assert_true(_same(got.plain[shape], got.plain_counts[shape], want[0][shape]), "plain %d (backings %s)" % [shape, backings])
+			assert_true(_same(got.rim[shape], got.rim_counts[shape], want[1][shape]), "rim %d (backings %s)" % [shape, backings])
 		assert_true(_same(got.backing, got.backing_count, want[2]), "backings (backings %s)" % backings)
 		assert_eq(got.backing_count, plot.size() if backings else 0)
-		assert_eq(got.plain_count + got.rim_count, plot.size() - 1, "all but the selection")
+		assert_eq(got.plain_total() + got.rim_total(), plot.size() - 1, "all but the selection")
 
 
 func test_a_dot_buffer_is_sized_for_its_multimesh() -> void:
 	var infos: Array[TargetInfo] = _field(30, 6)
 	var plot: RadarPlot = RadarModel.plot(RadarContacts.from_infos(infos), TargetingSystem.NO_TARGET, Vector3(120.0, -40.0, 300.0),
 			_own_basis(), Factions.RAIDERS)
-	var first: RadarDotBuffers = RadarModel.dot_buffers(plot, Vector2.ZERO, 100.0, 5.5, 3.0, Color.BLACK, false, PackedInt32Array([0, 0, 0]))
-	assert_eq(RadarDotBuffers.instances(first.plain), first.plain_count, "a new multimesh is the count")
+	var first: RadarDotBuffers = RadarModel.dot_buffers(plot, Vector2.ZERO, 100.0, 5.5, 3.0, Color.BLACK, false, _held(0, 0, 0))
+	var shape: int = plot.shapes[0] if plot.rims[0] == 0 else plot.shapes[plot.rims.find(0)]
+	var count: int = first.plain_counts[shape]
+	assert_gt(count, 1)
+	assert_eq(RadarDotBuffers.instances(first.plain[shape]), count, "a new multimesh is the count")
 	assert_eq(first.backing.size(), 0, "no backings, no buffer")
-	var roomy: RadarDotBuffers = RadarModel.dot_buffers(plot, Vector2.ZERO, 100.0, 5.5, 3.0, Color.BLACK, false,
-			PackedInt32Array([500, 500, 500]))
-	assert_eq(RadarDotBuffers.instances(roomy.plain), 500, "a multimesh that is big enough keeps its size")
-	var grown: RadarDotBuffers = RadarModel.dot_buffers(plot, Vector2.ZERO, 100.0, 5.5, 3.0, Color.BLACK, false,
-			PackedInt32Array([first.plain_count - 1, 0, 0]))
-	assert_eq(RadarDotBuffers.instances(grown.plain), 2 * (first.plain_count - 1), "it doubles when it must grow")
+	var roomy: RadarDotBuffers = RadarModel.dot_buffers(plot, Vector2.ZERO, 100.0, 5.5, 3.0, Color.BLACK, false, _held(500, 500, 500))
+	assert_eq(RadarDotBuffers.instances(roomy.plain[shape]), 500, "a multimesh that is big enough keeps its size")
+	var held: PackedInt32Array = _held(0, 0, 0)
+	held[shape] = count - 1
+	var grown: RadarDotBuffers = RadarModel.dot_buffers(plot, Vector2.ZERO, 100.0, 5.5, 3.0, Color.BLACK, false, held)
+	assert_eq(RadarDotBuffers.instances(grown.plain[shape]), 2 * (count - 1), "it doubles when it must grow")
 	var empty: RadarDotBuffers = RadarModel.dot_buffers(RadarPlot.new(), Vector2.ZERO, 100.0, 5.5, 3.0, Color.BLACK, true,
-			PackedInt32Array([8, 8, 8]))
-	assert_eq(empty.plain.size() + empty.rim.size() + empty.backing.size(), 0, "nothing to draw, nothing sized")
+			_held(8, 8, 8))
+	var sized: int = empty.backing.size()
+	for k: int in RadarMarks.COUNT:
+		sized += empty.plain[k].size() + empty.rim[k].size()
+	assert_eq(sized, 0, "nothing to draw, nothing sized")
 
 
 func test_the_factions_are_named_when_read() -> void:
@@ -145,24 +171,26 @@ func test_the_factions_are_named_when_read() -> void:
 	assert_eq(plot.to_dots()[0].faction, names[0])
 
 
-# Code review (M5-T47): columns of different lengths, or a colour index outside the palette, are refused with an error
+# Code review (M5-T47): columns of different lengths, or a faction index outside the relations, are refused with an error
 # and an empty plot, never truncated or painted a stand-in colour.
 func test_mismatched_columns_are_refused_not_truncated() -> void:
 	var native: Object = NativeLib.instantiate(RadarModel.NATIVE_CLASS)
 	var ids := PackedInt64Array([1, 2, 3])
 	var positions := PackedVector3Array([Vector3(0, 0, -100), Vector3(0, 0, -200)])
 	var reach := PackedFloat64Array([0.0, 0.0, 0.0])
-	var palette := PackedColorArray([Color.RED])
-	var r: Array = native.plot(ids, positions, reach, PackedInt32Array([0, 0, 0]), palette, Vector3.ZERO, Basis.IDENTITY,
-			0, 5000.0, Color.GRAY, 0)
+	var marks := PackedByteArray([0, 0, 0])
+	var relations := PackedByteArray([0])
+	var palette: PackedColorArray = TargetCategories.radar_palette()
+	var r: Array = native.plot(ids, positions, reach, PackedInt32Array([0, 0, 0]), marks, relations, palette, Vector3.ZERO,
+			Basis.IDENTITY, 0, 5000.0, 0)
 	assert_engine_error("columns do not line up")
 	assert_eq((r[0] as PackedInt32Array).size(), 0, "nothing plotted")
 	assert_eq(int(r[9]), -1)
 	positions.append(Vector3(0, 0, -300))
-	r = native.plot(ids, positions, reach, PackedInt32Array([0, 1, 0]), palette, Vector3.ZERO, Basis.IDENTITY, 0, 5000.0,
-			Color.GRAY, 0)
-	assert_engine_error("colour index")
-	assert_eq((r[0] as PackedInt32Array).size(), 0, "a colour outside the palette is refused too")
-	r = native.plot(ids, positions, reach, PackedInt32Array([0, 0, 0]), palette, Vector3.ZERO, Basis.IDENTITY, 0, 5000.0,
-			Color.GRAY, 0)
+	r = native.plot(ids, positions, reach, PackedInt32Array([0, 1, 0]), marks, relations, palette, Vector3.ZERO, Basis.IDENTITY, 0,
+			5000.0, 0)
+	assert_engine_error("faction")
+	assert_eq((r[0] as PackedInt32Array).size(), 0, "a faction outside the relations is refused too")
+	r = native.plot(ids, positions, reach, PackedInt32Array([0, 0, 0]), marks, relations, palette, Vector3.ZERO, Basis.IDENTITY, 0,
+			5000.0, 0)
 	assert_eq((r[0] as PackedInt32Array).size(), 3, "matching columns plot every contact")

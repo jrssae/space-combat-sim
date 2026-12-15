@@ -71,7 +71,7 @@ func test_a_civilian_liner_is_no_ally_capital_and_takes_no_orders() -> void:
 	if liner == null:
 		return
 	assert_eq(liner.targetable.role, Targetable.Role.CIVILIAN, "the HUD reads it as a civilian, not an ally")
-	assert_true(Factions.contact_color(Factions.Relation.FRIENDLY, liner.targetable.role == Targetable.Role.CIVILIAN) == Factions.CIVILIAN_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.Relation.FRIENDLY, liner.targetable.role), TargetCategories.COLORS[TargetCategories.Category.CIVILIAN])
 	await _select("ODYSSEY")
 	assert_false(main.capital_orders.targeted(), "no capital orders for a liner")
 	await _press(InputAdapter.COMMS_MENU)

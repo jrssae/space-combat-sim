@@ -2,6 +2,7 @@ extends GutTest
 ## What the mine rows cost a tick (M10-T15, D12.9): 500 mines of no side's (so none goes off: the steady cost of the triggers and
 ## touches, the worst case) laid through the seeded battle's first fight, with the fighters flying round and through them. Reports
 ## the median and the 99th percentile of the rows' step, with one thread and six, and keeps the median under a budget.
+## A cost file (`BenchTests`: `scripts/bench_quick.sh` runs it).
 
 const TICKS: int = 600
 const MINES: int = 500
@@ -9,6 +10,11 @@ const MINES: int = 500
 const BUDGET_MEDIAN_US: float = 150.0
 
 var _threads_backup: Variant = null
+
+
+@warning_ignore("untyped_declaration")  # GutTest declares it untyped
+func should_skip_script():
+	return BenchTests.skip_reason()
 
 
 func before_each() -> void:

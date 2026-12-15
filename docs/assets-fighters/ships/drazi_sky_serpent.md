@@ -97,7 +97,7 @@ launches are T17).
   the Sky Serpents win 6 of 10 (seeds 13, 14, 16, 17, 18, 19), the Starfuries 4 (40 %, inside the band); no tuning was needed.
   **T93:** turned cone first (Q112) the Sky Serpents won 8 of 10; with the STL's detail measured in (35.5 t) they win 6 of 10
   (seeds 13, 15, 16, 17, 18, 19), the Starfuries 4 (40 %, inside the band); no tuning was needed. The tier term was not refitted.
-- **The fight.** `tests/integration/test_drazi_sky_serpent_fight.gd`: the slow test (seeds 1 to 3, sped up 6x, the tier off as the
+- **The fight.** `tests/integration/test_faction_fights.gd` (the Sky Serpent row): the slow test (seeds 1 to 3, sped up 6x, the tier off as the
   T38 fights) checks both sides land hits and ships are lost; the balance test (in `tests/balance_suite.txt`) flies F1 at time
   scale 1 on seeds 11 to 20 and checks the Starfuries win 30 to 70 %.
 - **The tier's term** (`tier_hit_scale` 2.8, fitted at time scale 1: six against six allied Starfuries 1.8 km apart, 60 s at 20 km

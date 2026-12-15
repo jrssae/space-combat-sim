@@ -47,7 +47,7 @@ var tracking: bool = false
 var target_present: bool = false
 var target_on_screen: bool = false
 var target_box: Rect2 = Rect2()
-var target_color: Color = Factions.NEUTRAL_COLOR
+var target_color: Color = Factions.UNIDENTIFIED_COLOR
 var target_relation: Factions.Relation = Factions.Relation.NEUTRAL
 var target_name: String = ""
 ## The target's transponder line (its faction's name, M10-T02); "" for a beacon or an unidentified contact.
@@ -87,12 +87,14 @@ var hull_color: Color = Factions.HUD_LINE_COLOR
 var god: bool = false
 var fuel_fraction: float = 1.0
 var fuel_unlimited: bool = true
-## Damage silhouettes: the player's (over the hull gauge) and the selected target's (beside the radar). A layout of NONE means
-## nothing to draw.
+## Damage by zone: the player's (over the hull gauge) and the selected target's (beside the radar), and their damage
+## wireframes (`HudWires`), drawn into `own_silhouette_rect` and `target_silhouette_rect`; null draws nothing.
 var own_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var own_zones: PackedFloat32Array = PackedFloat32Array()
 var target_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var target_zones: PackedFloat32Array = PackedFloat32Array()
+var own_wire: Texture2D = null
+var target_wire: Texture2D = null
 var charge_fraction: float = 1.0
 ## False: the hull has nothing the trigger fires, so no charge bar (M10-T100).
 var armed: bool = true
@@ -124,7 +126,7 @@ var waypoint_range_m: float = 0.0
 var waypoint_edge_visible: bool = false
 var waypoint_edge_pos: Vector2 = Vector2.ZERO
 var waypoint_edge_angle: float = 0.0
-## The waypoint's contact in `radar_plot` (M5-T25), or -1: the radar marks it with a diamond.
+## The waypoint's contact in `radar_plot` (M5-T25), or -1: the radar marks it with square brackets.
 var waypoint_radar_index: int = -1
 
 ## Far capitals' markers (M8-T08, `CapitalMarksLayout`): each `{on_screen, pos, angle, label, range_m, color}`; off screen, `pos`

@@ -22,6 +22,7 @@ from tools.procgen.parts import station_layouts as sl
 from tools.procgen.tests.build_cache import shared_build
 
 SMALL = (1024, 1024, 64)
+NO_FAR = {"far_mesh": False}  # the small bakes share one build without far meshes; those have a test of their own
 # D75 as approved (docs/milestones/m7-babylon-5-station.md), station frame: name, kind, body, position, up.
 D75 = [
     # L1 to L8 on the side facets of each Cobra arm's forward head (M7-T24), facing out and toward the bow.
@@ -93,7 +94,7 @@ class HardpointTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.dir = shared_build("babylon5_station", station.build_at, args=SMALL).out_dir
+        cls.dir = shared_build("babylon5_station", station.build_at, options=NO_FAR, args=SMALL).out_dir
         cls.manifest = manifest_io.read_manifest(cls.dir)
         cls.hp = cls.manifest["hardpoints"]
         cls.shift = {"drum": station.DRUM_CENTRE, "frame": station.ORIGIN}

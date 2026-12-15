@@ -21,6 +21,8 @@ extends TestSteps
 ## - Far missiles: a cruiser launching at fighters about a hostile guard cruiser with interceptors, 30 s: the share shot
 ##   down within 15 %.
 ## Real pooled ships, drivers, Jolt, the hit resolver and the core, on the threaded step (M4-T37 ended Q54's both-schedules rule).
+## The duel runs in the gate (a slow file); the even fight, the cruiser and the far missiles are balance tests (GUT_BALANCE=1,
+## `scripts/run_tests.sh --balance`).
 
 const SCHEDULES: Array[StringName] = [&"threaded"]  # M4-T37: the inline step and Q54's both-schedules rule are gone
 const SEEDS: Array[int] = [1, 2, 3]
@@ -178,6 +180,8 @@ func _on_duel_shot(_muzzle: int, at: Vector3, shooter: Combatant, target: Combat
 
 
 func test_an_even_fight_in_the_tier_ends_as_it_does_at_full_fidelity_for_each_side() -> void:
+	if BalanceTests.skip(self):  # a fairness judgement on held-out seeds (GUT_BALANCE=1, scripts/run_tests.sh --balance)
+		return
 	for schedule: StringName in SCHEDULES:
 		var pool: Dictionary = {}
 		for key: String in ["full_hits_a", "tier_hits_a", "full_hits_r", "tier_hits_r", "full_loss_a", "tier_loss_a",
@@ -268,6 +272,8 @@ func _fight(seed_value: int, tier_on: bool, schedule: StringName) -> Dictionary:
 
 
 func test_a_cruiser_against_twelve_fighters_in_the_tier_hurts_them_as_at_full_fidelity() -> void:
+	if BalanceTests.skip(self):  # a fairness judgement on held-out seeds (GUT_BALANCE=1, scripts/run_tests.sh --balance)
+		return
 	for schedule: StringName in SCHEDULES:
 		var full: Dictionary = await _cruiser_fight(false, schedule)
 		var tier: Dictionary = await _cruiser_fight(true, schedule)
@@ -306,6 +312,8 @@ func _cruiser_fight(tier_on: bool, schedule: StringName) -> Dictionary:
 
 
 func test_far_missiles_are_shot_down_at_the_rate_near_ones_are() -> void:
+	if BalanceTests.skip(self):  # a fairness judgement on held-out seeds (GUT_BALANCE=1, scripts/run_tests.sh --balance)
+		return
 	for schedule: StringName in SCHEDULES:
 		var full: Dictionary = await _missile_fight(false, schedule)
 		var tier: Dictionary = await _missile_fight(true, schedule)

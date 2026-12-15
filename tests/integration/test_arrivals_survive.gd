@@ -96,7 +96,7 @@ func test_a_raid_out_of_the_gate_comes_out_alive() -> void:
 	var raid: Array[Combatant] = []
 	for k: int in 6:
 		var offset := Vector3((float(k) - 2.5) * 120.0, 0.0, 0.0)
-		gate.request_arrival(func() -> void:
+		gate.traffic.ask_arrival(func() -> void:
 			var xform: Transform3D = gate.arrival_transform(offset)
 			var c: Combatant = _raider("RAID %d" % k, xform.origin, xform.basis, gate.arrival_velocity() + main.world.rest_velocity(),
 					{"type": "ai", "profile": "raider", "orders": "attack", "target": "player"})

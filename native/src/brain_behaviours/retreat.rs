@@ -5,7 +5,7 @@ use crate::brain_maths::{self, FlightCmd};
 use crate::civilian;
 use crate::v3::{add, div_s, length, length_squared, maxf, minf, normalized, scale, snappedf, sub};
 
-use super::steer::{Wish, detour, may_retreat, seek_velocity};
+use super::steer::{Wish, detour, may_retreat, seek_velocity, stop_short};
 use super::tick::{Percept, Tick};
 use super::{Context, Describe, Profile, Ship};
 
@@ -201,7 +201,7 @@ impl RetreatState {
 
     // A civilian's burn toward `v_des`: its nose on the change of velocity, so the main engine does what a
     // freighter's weak thrusters cannot, every thruster helping while it turns.
-    fn burn(cmd: &mut FlightCmd, p: &Percept, ship: &Ship, v_des: Vector3, fallback: Vector3, wish: &mut Wish) {
+    pub(super) fn burn(cmd: &mut FlightCmd, p: &Percept, ship: &Ship, v_des: Vector3, fallback: Vector3, wish: &mut Wish) {
         let dv = sub(v_des, p.velocity);
         let nose = if f64::from(length(dv)) > Self::BURN_FACE_MPS {
             dv
@@ -300,7 +300,8 @@ impl RetreatState {
         self.station_run = station_run;
         let Some(flight) = flight else {
             if tick.own_civilian() {
-                Self::burn(cmd, p, ship, scale(dir, self.speed_mps as f32), dir, wish);
+                let v = stop_short(tick, ship, scale(dir, self.speed_mps as f32));
+                Self::burn(cmd, p, ship, v, dir, wish);
                 return;
             }
             cmd.rot =
@@ -326,6 +327,8 @@ impl RetreatState {
                 velocity = round;
             }
         }
+        // However it runs, never faster at a big hull than it can stop from before the skin.
+        let velocity = stop_short(tick, ship, velocity);
         Self::burn(cmd, p, ship, velocity, dir, wish);
     }
 

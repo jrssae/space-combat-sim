@@ -139,6 +139,8 @@ pub struct ScsBrains {
     handed_over: bool,
     // The jump vortices' no-go volumes (M8-T17), set per event by `VortexKeepOuts`, copied into each launch.
     keep_outs: Vec<keep_out::KeepOut>,
+    // What the traffic control told its ships (M10-T115), set by `LaneOrders` each tick, copied into each launch.
+    lanes: Vec<crate::lane_run::Order>,
     // What arrived for the hosted drivers while the brains were away, and what the frame's readers see meanwhile.
     pending: Vec<Pending>,
     mirror: Vec<HostedView>,

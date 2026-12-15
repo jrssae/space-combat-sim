@@ -105,6 +105,7 @@ var leader_link_velocity: Vector3 = Vector3.ZERO:
 		_changed()
 ## A flight of three's rules (M8-T19; `WingDirector` sets them for an AI flight): go first for whoever attacks a
 ## flight-mate, and as a wingman stay within `cohesion_m` of the lead (0: no limit), back within `rejoined_m` before fighting again.
+## The lead gets only `rejoined_m`: idle, it waits for a wingman out past it (`BehaviourIdle`).
 var cover: bool = false:
 	set(value):
 		if value == cover:

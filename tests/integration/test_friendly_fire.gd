@@ -317,10 +317,10 @@ func test_a_new_enemy_by_console_can_be_shot_without_friendly_fire() -> void:
 
 func test_hud_colours_follow_the_console() -> void:
 	var own: StringName = Factions.EARTH_ALLIANCE
-	assert_eq(Factions.hud_color(Factions.relation(own, Factions.RAIDERS)), Factions.HOSTILE_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, Factions.RAIDERS)), Factions.HOSTILE_COLOR)
 	_console("relation earth_alliance raiders neutral")
-	assert_eq(Factions.hud_color(Factions.relation(own, Factions.RAIDERS)), Factions.NEUTRAL_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, Factions.RAIDERS)), Factions.CIVILIAN_COLOR, "another people's ship")
 	_console("relation earth_alliance raiders friendly")
-	assert_eq(Factions.hud_color(Factions.relation(own, Factions.RAIDERS)), Factions.FRIENDLY_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, Factions.RAIDERS)), Factions.FRIENDLY_COLOR)
 	_console("relation reset")
-	assert_eq(Factions.hud_color(Factions.relation(own, Factions.RAIDERS)), Factions.HOSTILE_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(own, Factions.RAIDERS)), Factions.HOSTILE_COLOR)

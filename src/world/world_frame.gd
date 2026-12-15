@@ -286,7 +286,7 @@ func apply_boost_to_anchor() -> void:
 	if riding():
 		return
 	var started_us: int = Time.get_ticks_usec()  # profiling readout only
-	_boost_nodes(_sim.core.boost_to_anchor(1.0 / float(Engine.physics_ticks_per_second)), started_us)
+	_boost_nodes(_sim.core.boost_to_anchor(SimClock.tick_s()), started_us)
 
 
 # The velocity rebases asked for during the tick, taken as one.

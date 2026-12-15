@@ -1,9 +1,9 @@
 extends GutTest
 ## Asimov liners in the station's traffic (M10-T53, Q85) on the real main scene, free flight with its jumpgate: the console
-## spawns one (`traffic liner`), a second takes the other standoff spot under another name and a third is refused; a liner
-## at its spot sends both shuttles into Babylon 5's docking bay and takes them back into its own bay, and leaves once its
-## stay is over; the schedule brings visits through the gate by the run's clock, a pair at times, timed again from the
-## departure. The whole visit from gate to gate is `test_liner_visit` (a slow file).
+## spawns one (`traffic liner`), a second takes the other standoff spot under another name and a third is refused; the
+## schedule brings visits through the gate by the run's clock, a pair at times, timed again from the departure. The shuttles'
+## trips into Babylon 5's docking bay and back are flown in `test_liner_visit` (the whole visit from gate to gate, a slow file);
+## that no trip starts once the stay is over is `test_liner_shuttles`.
 
 const SPEED_UP: float = 8.0
 
@@ -124,44 +124,6 @@ func test_the_console_spawns_liners_two_at_the_most_each_at_its_own_spot() -> vo
 	for type: StringName in [&"ea_shuttle", &"ea_atmo_shuttle"]:
 		assert_lte(main.ships.pool_size(type), 2, "%s in the pool" % type)
 		assert_eq(main.ships.free_count(type), main.ships.pool_size(type))
-
-
-func test_a_liner_at_its_spot_sends_both_shuttles_into_the_docking_bay_and_takes_them_back() -> void:
-	if not await _start():
-		pending("the station or the jumpgate is not generated")
-		return
-	liners.inside_s = Vector2(5.0, 5.0)
-	watch_signals(main.traffic)
-	assert_eq(liners.start(60.0, true), "")
-	var visit: LinerVisit = liners.visits[0]
-	var hull: float = visit.ship.damageable.hull.fraction()
-	var rams: Array[int] = [0]
-	var seen: Dictionary = {}
-	var inside: Array[int] = [0]
-	var check_1: Callable = func() -> bool:
-		for s: Dictionary in visit.shuttles:
-			var c: Combatant = s.get("combatant")
-			if c != null and not seen.has(c):
-				seen[c] = true
-				c.damageable.hit_taken.connect(func(info: HitInfo) -> void:
-					rams[0] += 1 if info != null and info.cause == HitInfo.CAUSE_RAM else 0)
-			inside[0] = maxi(inside[0], main.traffic.inside_count())
-		return liners.trips_flown >= 2
-	assert_true(await _until(check_1, 900.0), "both shuttles flew to the docking bay and home: %s" % liners.text())
-	assert_signal_emit_count(main.traffic, "docked", 2, "each went in behind the inner doors")
-	assert_gt(inside[0], 0, "and was inside the station, off the radar")
-	assert_eq(rams[0], 0, "no shuttle rammed the station, the liner or the other")
-	assert_eq(visit.ship.damageable.hull.fraction(), hull, "the liner is untouched")
-	assert_eq(visit.ship.hangar.out_count(), 0, "both are back in its bay")
-	assert_eq(main.traffic.alive_count(), 0, "and off the traffic's list")
-	# Its stay ran out meanwhile: no second trip starts, and it leaves for the gate.
-	assert_true(await _until(func() -> bool: return visit.phase == LinerVisit.OUTBOUND, 30.0), liners.text())
-	for s: Dictionary in visit.shuttles:
-		assert_eq(s["leg"], LinerVisit.ABOARD)
-		assert_eq(int(s["trip"]), 1)
-	assert_eq(main.gates.gate().departing(), 1, "the gate expects it")
-	assert_lt(liners.mean_us(), 200.0, "a liner and its shuttles cost little here")
-	gut.p("liner tick: mean %.1f us" % liners.mean_us())
 
 
 func test_the_schedule_brings_visits_through_the_gate_and_times_the_next_from_the_departure() -> void:

@@ -210,7 +210,7 @@ func start(layout: StringName, n: int, options: Dictionary) -> ConsoleResult:
 	var load_started: int = Time.get_ticks_usec()  # profiling only: the load time is recorded, never gameplay
 	_set_up_scene()
 	_load_ms = float(Time.get_ticks_usec() - load_started) * 1e-3
-	var tps: float = float(Engine.physics_ticks_per_second)
+	var tps: float = float(SimClock.ticks_per_second())
 	_warmup_ticks = roundi(float(_options["warmup"]) * tps)
 	_measure_ticks = maxi(1, roundi(float(_options["seconds"]) * tps))
 	if arrivals != null and (arrivals.waves > 1 or arrivals.count_via(BattleArrivals.VIA_GATE) > 0):  # the gate's open later
@@ -360,7 +360,7 @@ func _process(delta: float) -> void:
 		return
 	var viewport: RID = get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
-	_records.note_frame(PackedFloat64Array([float(_tick) / float(Engine.physics_ticks_per_second),
+	_records.note_frame(PackedFloat64Array([float(_tick) * SimClock.tick_s(),
 			RenderingServer.viewport_get_measured_render_time_gpu(viewport), delta * 1000.0,
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6,
@@ -395,8 +395,9 @@ func _physics_process(_delta: float) -> void:
 		var into: int = _tick - first
 		if bool(_options["paired"]):
 			probe.stages_enabled = (into / BLOCK_TICKS) % 2 == 0
-		if into > 0 and into % int(Engine.physics_ticks_per_second) == 0:
+		if into > 0 and into % SimClock.ticks_per_second() == 0:
 			_records.note_worst()
+	# Real seconds, not sim time: the engine runs physics_ticks_per_second ticks a real second at full speed.
 	var budget_s: float = (float(_warmup_ticks + _measure_ticks) / float(Engine.physics_ticks_per_second)) * MAX_SLOWDOWN
 	if float(now - _started_us) * 1e-6 > maxf(budget_s, 30.0):
 		_finish(now, "the simulation ran under 1/%d of real time" % int(MAX_SLOWDOWN))
@@ -408,7 +409,7 @@ func _finish(now: int, aborted: String) -> void:
 	var series: Array[PackedInt64Array] = []
 	for values: PackedInt64Array in probe.series:
 		series.append(values.duplicate())
-	var tps: float = float(Engine.physics_ticks_per_second)
+	var tps: float = float(SimClock.ticks_per_second())
 	var recorded: int = series[PerfProbe.Field.TICK].size()
 	var meta: Dictionary = {
 		"layout": String(_layout),

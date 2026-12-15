@@ -21,9 +21,11 @@ extends Node3D
 ## - Every cut is logged in `cuts` (`CutLog`, M10-T100) with the views either side, so a test or a capture can check that no cut
 ##   lands on nearly the same angle (`CutAngle`); `camera.cut_frames <dir>` saves the frames either side of each.
 ##
-## - The pause backdrop (M5-T42) plays `PauseOrbitPath` on the same cinematic camera while the pause menu is open. The rig runs
-##   with process mode always for as long as it plays, since the tree is paused; the phase advances on the frame's `delta`.
-##   It blends in from the view in use, and stopping it cuts back to the mode it left, with the chase camera snapped to the ship.
+## - The rig's process mode is always. While the tree is paused its physics step does nothing and its frame step keeps the chase
+##   camera on the drawn ship, which can still settle by a tick or two after the pause; a shot holds still.
+##
+## - The pause backdrop (M5-T42) plays `PauseOrbitPath` on the same cinematic camera while the pause menu is open; the phase
+##   advances on the frame's `delta`. It blends in from the view in use, and stopping it cuts back to the mode it left, with the chase camera snapped to the ship.
 ##   Never over a shot, and not for the radial menus.
 ##
 ## The rig does not know the ship's class: `setup` takes the pieces it needs (a body to follow, an anchor, an offset,
@@ -80,7 +82,6 @@ var _backdrop_loop_s: float = 30.0
 var _backdrop_phase: float = 0.0
 var _backdrop_age_s: float = 0.0
 var _backdrop_from: Transform3D = Transform3D.IDENTITY
-var _backdrop_process_mode: ProcessMode = Node.PROCESS_MODE_INHERIT
 
 ## Every cut, with the views either side (M10-T100).
 var cuts: CutLog = CutLog.new()
@@ -101,6 +102,7 @@ var _frames_saved: int = 0
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_mode = mode_from_name(StringName(str(Settings.get_value(&"camera_default"))))
 	_look.set_mode(_mode == Mode.COCKPIT)
 	_apply_mode()
@@ -148,7 +150,7 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _shot == null:
+	if _shot == null or get_tree().paused:
 		return
 	_shot_prev_time_s = _shot_time_s
 	_shot_time_s += delta
@@ -157,6 +159,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if get_tree().paused:
+		update_chase(0.0)  # no time passes: a smoothed camera does not turn
+		if _backdrop != null:
+			advance_backdrop(delta)
+		return
 	_ease_shown_look(delta)
 	update_chase(delta)
 	cockpit_camera.transform = Transform3D(_shown_basis(), Vector3.ZERO)
@@ -288,8 +295,6 @@ func start_backdrop(loop_s: float, hull_radius_m: float) -> bool:
 	cinematic_camera.fov = view.fov
 	var ship_pose: Transform3D = _target.get_global_transform_interpolated()
 	_backdrop_phase = _backdrop.nearest_phase(ship_pose.affine_inverse() * _backdrop_from.origin)
-	_backdrop_process_mode = process_mode
-	process_mode = Node.PROCESS_MODE_ALWAYS
 	_return_mode = _mode
 	_mode = Mode.CINEMATIC
 	cinematic_camera.global_transform = _backdrop_from
@@ -303,7 +308,6 @@ func stop_backdrop() -> void:
 	if _backdrop == null:
 		return
 	_backdrop = null
-	process_mode = _backdrop_process_mode
 	_look.reset()
 	_shown_yaw = 0.0
 	_shown_pitch = 0.0

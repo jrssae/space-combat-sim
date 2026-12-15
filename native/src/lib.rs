@@ -110,6 +110,10 @@ mod surface_rows;
 mod dock_kernels;
 mod dock_rows;
 
+// M10-T115: the lane run into a jump gate's mouth, an engine-free kernel the brains' job flies and its calls for GDScript.
+mod lane_run;
+mod lane_run_rows;
+
 // M10-T09: the blast model's reach, an engine-free kernel and its shell on the core.
 mod blast_kernels;
 mod blast_rows;

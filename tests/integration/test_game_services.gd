@@ -17,7 +17,7 @@ const FORWARDED: Array[StringName] = [&"raider_pool_size", &"ally_pool_size", &"
 const PRIORITIES: Array[String] = [
 	".|Main|0|0", "BenchRunner|BenchRunner|-2000000|0", "Combat/HitResolver|HitResolver|200|0",
 	"Combat/RamResolver|RamResolver|210|0", "Combat/WaveDirector|WaveDirector|300|0", "Combat/WingDirector|WingDirector|290|0",
-	"DockingDirector|DockingDirector|-44|0", "FlightReference|FlightReference|-5|0", "LaunchDirector|LaunchDirector|-45|0",
+	"DockingDirector|DockingDirector|-44|0", "DockingDirector/TrafficControl|TrafficControl|-110|0", "FlightReference|FlightReference|-5|0", "LaunchDirector|LaunchDirector|-45|0",
 	"PerfProbe/PerfEnd||2000000|0", "PerfProbe/PerfMark0||-11|0", "PerfProbe/PerfMark1||-8|0", "PerfProbe/PerfMark2||99|0",
 	"PerfProbe/PerfMark3||101|0", "PerfProbe/PerfMark4||211|0", "SpaceEnvironment/PostEffects|PostEffects|0|1002",
 	"SpaceEnvironment/ScaledSpace|ScaledSpace|0|1000", "SpaceEnvironment/SkyFollower|SkyFollower|1000|1000",
@@ -33,6 +33,8 @@ const PRIORITIES: Array[String] = [
 	"World/SimCore/SimCoreStep||1|0", "World/SimCore/SimCoreTargeting||100|0", "World/Standins|StandinDirector|-5|0",
 	"World/Station/FarProp|FarProp|0|1000", "World/Station|Station|-50|0", "World/Targets/Jumpgate/FarProp|FarProp|0|1000",
 	"World/TierDirector|TierDirector|-12|0", "World/VortexKeepOuts|VortexKeepOuts|-100|0",
+	"World/Targets/Jumpgate/TrafficControl|TrafficControl|-110|0", "World/TrafficCenter|TrafficCenter|-105|0",
+	"StationTraffic/TrafficControl|TrafficControl|-110|0",
 ]
 ## Main's children in tree order (equal priorities tick in it), as the set-up phases add them.
 const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,DebugOverlay,PipelineWatch,StarSystemHost," \
@@ -42,7 +44,7 @@ const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,De
 ## The World's named children in tree order.
 const WORLD_CHILDREN: String = "CameraRig,Targets,Projectiles,Ships,Effects,Fx,Debris,Audio,SimCore,PlayerShip,FlightBatch," \
 		+ "MuzzleFlashPool,CapitalWrecks,CapitalGuns,VortexTransits,Station,DrumBody,Standins,TierDirector,CapitalFlight," \
-		+ "CapitalBeams,CapitalBrains,VortexKeepOuts,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
+		+ "CapitalBeams,CapitalBrains,VortexKeepOuts,TrafficCenter,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
 
 var main: Main = null
 var holder: Node = null

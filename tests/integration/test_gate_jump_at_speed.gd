@@ -48,12 +48,10 @@ func _ticks(n: int) -> void:
 		await get_tree().physics_frame
 
 
+# Between these two, a ship that brakes to its run-in inside the capped reach without an overshoot is flown by
+# `test_gate_jump_hazards` (1.5 km/s from the side, asked just inside 10 km); its run-in is the 3 km/s case's (the same reach).
 func test_a_jump_asked_at_200_mps_runs_through_the_mouth() -> void:
 	await _jump_at(200.0)
-
-
-func test_a_jump_asked_at_1_km_s_runs_through_the_mouth() -> void:
-	await _jump_at(1000.0)
 
 
 func test_a_jump_asked_at_3_km_s_overshoots_turns_and_runs_through_the_mouth() -> void:

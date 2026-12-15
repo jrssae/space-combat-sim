@@ -338,9 +338,9 @@ func _handle(events: PackedStringArray) -> void:
 					services.ship.add_collision_exception_with(jump_gate.collision_body)  # committed: never against the gate's arms
 				wing_jump.begin(services, jump_gate)
 			GateJump.EV_RUN_IN:
-				jump_gate.send_departure(services.ship, _on_player_through, GateJump.SWALLOW_S)
 				camera.run_in_eta_s = camera.predicted_arrival_s()
-				wing_jump.on_run_in(run_in_eta_s)  # followers paced to trail the player through the mouth
+				# The player and its followers ask the gate as one group, the followers paced to trail it through the mouth.
+				wing_jump.on_run_in(run_in_eta_s, services.ship, _on_player_through)
 				camera.shot_eta_s = -1.0
 				camera.run_shots_due = true  # the pilot's free look until the ship is on its final run (Q135)
 			GateJump.EV_THROUGH:
@@ -360,7 +360,7 @@ func _handle(events: PackedStringArray) -> void:
 				if jump_gate.vortex.is_active() and jump_gate.vortex.direction == JumpVortex.Direction.DEPARTURE:
 					jump_gate.vortex.sweep_close_now()  # stopped in the black, it still kills what it closes on
 					jump_gate.vortex.stop()  # gone in the black: the arrival opens on the pylons' glow at the cut, no dead time
-				jump_gate.request_arrival(_place_player, true)  # the player in the black: no departure holds it
+				jump_gate.traffic.ask_arrival(_place_player, true, "player")  # the player in the black: no departure holds it
 				shots.begin_arrival(camera.arrival_context(), camera.play)
 			GateJump.EV_ARRIVED:
 				pass  # the arrival shot is already framing the way out

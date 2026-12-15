@@ -106,3 +106,32 @@ func test_the_per_tick_cost_is_read() -> void:
 	await wait_physics_frames(5)
 	assert_gt(fleet.tick_us_avg, 0.0)
 	assert_lt(fleet.tick_us, 2000, "a dozen bots costs well under 2 ms a tick (%d us)" % fleet.tick_us)
+
+
+func test_bots_skip_runs_the_ticks_it_would_have_run_at_any_sim_speed() -> void:
+	var rate: int = Engine.physics_ticks_per_second
+	var scale: float = Engine.time_scale
+	var at_1x: Array = _skipped()
+	Engine.physics_ticks_per_second = 480
+	Engine.time_scale = 8.0
+	var fast: BotFleet = BotFleet.new()
+	fast.frames.pivot = Vector3(0.0, 0.0, -1000.0)
+	assert_true(fast.build_on(origin, origin, BotData.load_file(), BoxMesh.new()))
+	fast.set_physics_process(false)
+	origin.add_child(fast)
+	fleet = fast
+	var at_8x: Array = _skipped()
+	Engine.physics_ticks_per_second = rate
+	Engine.time_scale = scale
+	assert_eq(at_8x[0], at_1x[0], "as many out at 8x")
+	for i: int in (at_1x[1] as Array).size():
+		assert_almost_eq((at_8x[1] as Array)[i] as Vector3, (at_1x[1] as Array)[i] as Vector3, Vector3.ONE * 1e-3, "bot %d where it is at 1x" % i)
+
+
+# Skips the fleet 40 s on: how many are out and where each stands.
+func _skipped() -> Array:
+	assert_true(fleet._skip(40.0).ok)
+	var places: Array = []
+	for bot: MaintenanceBot in fleet.bots:
+		places.append(bot.motion.position)
+	return [fleet.out_count(), places]

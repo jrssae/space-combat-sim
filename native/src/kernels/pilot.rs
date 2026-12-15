@@ -81,6 +81,8 @@ pub fn avoid(
 
 /// How near a friendly ship a wingman keeps when nothing closes, m (twice a Starfury's keep-off).
 pub const KEEP_OFF_FRIEND_M: f64 = 50.0;
+// The most friends a wish is kept off at once, the nearest.
+const FRIEND_WALLS: usize = 8;
 
 /// `avoid`, with the rows `friends` kept off as well (a wing forming up): the answer never closes on one the
 /// ship could not stop short of `KEEP_OFF_FRIEND_M` (`closing_wall`), whatever the dodges round the others and a big
@@ -188,22 +190,38 @@ pub fn avoid_keeping_off(
     let mut v_out = add(v_des, dodge);
     // Near a big hull a stop short of a friend may have to wait for the urgent turn.
     let friend_settle_s = if hull_seen { urgent_s } else { URGENT_SETTLE_S };
+    // The friends' walls, the nearest `FRIEND_WALLS` of them, the nearest last: a friend closing from behind cannot
+    // push the wish into one braking ahead.
+    let mut friend_walls = [(Vector3::ZERO, 0.0_f64, Vector3::ZERO); FRIEND_WALLS];
+    let mut friend_count = 0;
+    for j in friends.iter().filter_map(|&r| row(rows, r)) {
+        let c_velocity = rows.velocities[j];
+        let Some((away, d)) = closing_wall(
+            ship.position,
+            ship.velocity,
+            rows.positions[j],
+            c_velocity,
+            KEEP_OFF_FRIEND_M,
+            friend_settle_s,
+            a_side,
+        ) else {
+            continue;
+        };
+        if friend_count < FRIEND_WALLS {
+            friend_walls[friend_count] = (away, d, c_velocity);
+            friend_count += 1;
+        } else if let Some(far) = (0..FRIEND_WALLS).max_by(|&a, &b| friend_walls[a].1.total_cmp(&friend_walls[b].1)) {
+            if d < friend_walls[far].1 {
+                friend_walls[far] = (away, d, c_velocity);
+            }
+        }
+    }
+    friend_walls[..friend_count].sort_by(|a, b| b.1.total_cmp(&a.1));
     for _ in 0..2 {
-        for j in friends.iter().filter_map(|&r| row(rows, r)) {
-            let c_velocity = rows.velocities[j];
-            if let Some((away, _)) = closing_wall(
-                ship.position,
-                ship.velocity,
-                rows.positions[j],
-                c_velocity,
-                KEEP_OFF_FRIEND_M,
-                friend_settle_s,
-                a_side,
-            ) {
-                let into = -dot(sub(v_out, c_velocity), away);
-                if into > 0.0 {
-                    v_out = add(v_out, scale(away, into));
-                }
+        for &(away, _, c_velocity) in &friend_walls[..friend_count] {
+            let into = -dot(sub(v_out, c_velocity), away);
+            if into > 0.0 {
+                v_out = add(v_out, scale(away, into));
             }
         }
         for &(n, share, c_velocity, _) in &walls[..wall_count] {

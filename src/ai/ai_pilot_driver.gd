@@ -219,7 +219,7 @@ func step(delta: float, batched: bool = false, may_host: bool = false) -> void:
 	near_player = _is_near_player()
 	_steps += 1
 	_since_think_s += delta
-	if not AiThinkRate.thinks(_rate_on, _woken, near_player, _steps, _ordinal, _period):
+	if not AiThinkRate.thinks(_rate_on, _woken, near_player, _steps, _ordinal, far_period()):
 		_count_held()
 		_add_think_time(Time.get_ticks_usec() - started_us)
 		return  # the ship flies the last command on

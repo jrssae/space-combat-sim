@@ -29,6 +29,8 @@ var role: int = 0
 ## What a long hold of X does to it (`TargetInteraction.kind`, M7-T27), or empty: a navigation target that offers one (a bay, the
 ## gate) is picked from the target menu as the target, a plain nav buoy as the waypoint.
 var interaction_kind: StringName = &""
+## A station (`Targetable.station`): the radar draws it as a rectangle.
+var station: bool = false
 
 ## How many have been built in this process (M4-T02): a work count for tests and profiling, never gameplay.
 static var built_count: int = 0

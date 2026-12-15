@@ -11,6 +11,9 @@ extends Node3D
 ## M7-T64), the player's hull below 25 % (`warning_beep`, repeating) and a new selection (`target_blip`). `hit_hull`,
 ## `grid_light_pulse`, `mine_detonate`, `warning_beep`, `target_blip` and the squelches are ElevenLabs sounds (`docs/third-party.md`).
 ##
+## Which of these a hull plays is its own choice (M10-T123): the `sounds` block of its catalogue entry (`HullSounds`), the
+## rules above recorded per hull. A hull with no block (not built yet) plays the library's sound for each part.
+##
 ## Engines (M5-T19, D60): each ship gets a looping `main_burst` voice per pod and the player's ship an `rcs_burst` voice per
 ## RCS cluster, children of the ship at their nozzles, so they follow it and a rebase. `EngineVoices` decides which sound
 ## (at most `settings.engine_voice_cap`: the player's first, then the nearest ships in range, re-ranked every
@@ -260,17 +263,30 @@ func _free_voice() -> int:
 
 
 func _load_sounds() -> void:
-	_load_set(SOUND_DIR, SOUND_NAMES)
+	var names: Array[StringName] = SOUND_NAMES.duplicate()
+	for sound_name: StringName in HullSounds.named_sounds():  # a hull may name a library sound of its own
+		if not names.has(sound_name):
+			names.append(sound_name)
+	_load_set(SOUND_DIR, names)
 	_load_set(UI_SOUND_DIR, UI_SOUND_NAMES)
-	# The engine voices loop the whole file; `play` keeps the plain stream, so a burst played by name ends.
 	for loop_name: StringName in LOOPS:
-		if _streams.has(loop_name):
-			var loop: AudioStreamWAV = (_streams[loop_name] as AudioStreamWAV).duplicate() as AudioStreamWAV
-			loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			loop.loop_begin = 0
-			loop.loop_end = int(loop.get_length() * float(loop.mix_rate))
-			loop.resource_name = String(loop_name)
-			_loops[loop_name] = loop
+		_loop(loop_name)
+
+
+# A looping copy of `sound_name` for an engine voice (made once), null without the sound. The voices loop the whole file;
+# `play` keeps the plain stream, so a burst played by name ends.
+func _loop(sound_name: StringName) -> AudioStreamWAV:
+	if _loops.has(sound_name):
+		return _loops[sound_name]
+	if not _streams.has(sound_name):
+		return null
+	var loop: AudioStreamWAV = (_streams[sound_name] as AudioStreamWAV).duplicate() as AudioStreamWAV
+	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	loop.loop_begin = 0
+	loop.loop_end = int(loop.get_length() * float(loop.mix_rate))
+	loop.resource_name = String(sound_name)
+	_loops[sound_name] = loop
+	return loop
 
 
 func _load_set(dir: String, names: Array[StringName]) -> void:
@@ -332,9 +348,14 @@ func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_p
 	if resolver != null:
 		resolver.hit_resolved.connect(func(info: HitInfo) -> void: play(&"hit_hull", info.point, 0.0, randf_range(0.92, 1.08)))
 	if destruction != null:
-		destruction.ship_destroyed.connect(func(_c: Combatant, _info: HitInfo) -> void: play(&"explosion", destruction.last_blast_position))
+		destruction.ship_destroyed.connect(func(c: Combatant, _info: HitInfo) -> void:
+			play(HullSounds.sound(HullSounds.hull_of(c), "death", &"explosion"), destruction.last_blast_position))
 		destruction.buoy_destroyed.connect(func(buoy: NavBuoy, _info: HitInfo) -> void: play(&"explosion", buoy.global_position, -3.0, 1.15))
-		destruction.player_destroyed.connect(func(_info: HitInfo) -> void: play(&"explosion", destruction.last_blast_position))
+		destruction.player_destroyed.connect(func(_info: HitInfo) -> void:
+			play(HullSounds.sound(HullSounds.hull_of(player), "death", &"explosion"), destruction.last_blast_position))
+		destruction.capital_destroyed.connect(func(cap: CapitalBody, _info: HitInfo) -> void:
+			var hull: StringName = (cap as CapitalShip).type_id if cap is CapitalShip else &""
+			play(HullSounds.sound(hull, "death", &""), destruction.last_blast_position))
 		destruction.mine_exploded.connect(func(at: Vector3) -> void: play(&"mine_detonate", at))
 	follow_player(p_player)
 
@@ -348,12 +369,15 @@ func follow_player(p_player: Combatant) -> void:
 				play_ui(&"target_blip"))
 
 
-## Gives a ship its gun sounds, its turrets' and its engine voices. A hull without a cannon (a civilian) still gets the last.
+## Gives a ship its gun sounds, its turrets' and its engine voices, as its hull names them (`HullSounds`). A hull without a
+## cannon (a civilian) still gets the last.
 func watch_ship(combatant: Combatant) -> void:
 	if combatant == null:
 		return
-	if combatant.cannon != null:
-		var shot: StringName = &"pulse_fire" if combatant.faction == Factions.EARTH_ALLIANCE else &"raider_fire"
+	var hull: StringName = HullSounds.hull_of(combatant)
+	var weapon: WeaponSpec = combatant.ship.spec.weapon if combatant.ship != null and combatant.ship.spec != null else null
+	var shot: StringName = HullSounds.gun(hull, weapon.resource_path.get_file().get_basename() if weapon != null else "")
+	if combatant.cannon != null and shot != &"":
 		# `shot_fired` sounds on both bolt paths; `projectile_fired` is silent for the AI cannons' rows (M4-T35).
 		var owner: int = combatant.get_instance_id()
 		combatant.cannon.shot_fired.connect(func(_index: int, at: Vector3) -> void:
@@ -365,16 +389,19 @@ func watch_ship(combatant: Combatant) -> void:
 	_add_engine_voices(combatant)
 
 
-# A turret's shot sounds where it leaves the barrel (M5-T21).
+# A turret's shot sounds where it leaves the barrel (M5-T21), as its hull names it.
 func _watch_turrets(combatant: Combatant) -> void:
+	var shot: StringName = HullSounds.sound(HullSounds.hull_of(combatant), "turrets", &"turret_fire")
+	if shot == &"":
+		return
 	for mount: TurretMount in combatant.turrets:
-		var sound: Callable = _on_turret_fired.bind(mount.get_instance_id())
+		var sound: Callable = _on_turret_fired.bind(shot, mount.get_instance_id())
 		if not mount.shot_fired.is_connected(sound):
 			mount.shot_fired.connect(sound)
 
 
-func _on_turret_fired(at: Vector3, mount_id: int) -> void:
-	play_shot(&"turret_fire", at, 0.0, GunSounds.jitter(), mount_id)
+func _on_turret_fired(at: Vector3, shot: StringName, mount_id: int) -> void:
+	play_shot(shot, at, 0.0, GunSounds.jitter(), mount_id)
 
 
 ## Gives the station's defense grid its sounds (M7-T07): each kind's shot (`StationGrid.SOUND_NAME`, M10-T87) pitched and
@@ -393,26 +420,38 @@ func watch_grid(grid: StationGrid) -> void:
 			mount.intercepted.connect(_on_grid_intercept.bindv(args))
 
 
-## Gives the capitals' guns their sounds: each bolt gun's shot by its weapon (`GunSounds`, M10-T87; a ship is one voice, its
-## next shot fading its last), and the interceptor batteries the grid battery's pulse (M10-T13), at the muzzle for every pulse
-## and at the meeting when a pulse takes a shot.
+## Gives the capitals' guns their sounds, as each hull names them (`HullSounds`): each bolt gun's shot by its weapon
+## (`GunSounds` the library's, M10-T87; a ship is one voice, its next shot fading its last), and the interceptor batteries the
+## grid battery's pulse at its pitch and level (M10-T13), at the muzzle for every pulse and at the meeting when a pulse takes
+## a shot.
 func watch_capital_guns(guns: CapitalGuns) -> void:
 	if guns == null:
 		return
 	if not guns.shot_fired.is_connected(_on_capital_shot):
 		guns.shot_fired.connect(_on_capital_shot)
-	var kind: StationGrid.Kind = StationGrid.Kind.INTERCEPTOR
-	var args: Array = [StationGrid.SOUND_NAME[kind], StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind], 0]
-	var sound: Callable = _on_grid_sound.bindv(args)
-	if not guns.pulse_fired.is_connected(sound):
-		guns.pulse_fired.connect(sound)
-		guns.pulse_met.connect(_on_grid_intercept.bindv(args))
+	if not guns.pulse_fired.is_connected(_on_capital_pulse):
+		guns.pulse_fired.connect(_on_capital_pulse)
+		guns.pulse_met.connect(func(at: Vector3, _color: Color, weapon: String, ship_id: int) -> void:
+			_on_capital_pulse(at, weapon, ship_id))
 
 
 func _on_capital_shot(at: Vector3, weapon: String, ship_id: int) -> void:
-	var sound: StringName = GunSounds.of_weapon(weapon)
+	var sound: StringName = HullSounds.gun(_capital_hull(ship_id), weapon)
 	if sound != &"":
 		play_shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), ship_id)
+
+
+func _on_capital_pulse(at: Vector3, weapon: String, ship_id: int) -> void:
+	var kind: StationGrid.Kind = StationGrid.Kind.INTERCEPTOR
+	var sound: StringName = HullSounds.interceptor(_capital_hull(ship_id), weapon, StationGrid.SOUND_NAME[kind])
+	if sound != &"":
+		_on_grid_sound(at, sound, StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind], 0)
+
+
+# The catalogue type of the capital `ship_id`, &"" when it is gone or not a capital.
+func _capital_hull(ship_id: int) -> StringName:
+	var ship := instance_from_id(ship_id) as CapitalShip if ship_id != 0 and is_instance_id_valid(ship_id) else null
+	return ship.type_id if ship != null else &""
 
 
 func _on_grid_sound(at: Vector3, sound: StringName, volume_db: float, pitch: float, owner: int) -> void:
@@ -468,7 +507,13 @@ func _add_engine_voices(combatant: Combatant) -> void:
 	if not combatant.ship.is_node_ready():
 		combatant.ship.ready.connect(_add_engine_voices.bind(combatant), CONNECT_ONE_SHOT)  # its layout comes with its build
 		return
-	_engines.add_voices(combatant, combatant == player, _loops, BUS)
+	var hull: StringName = HullSounds.hull_of(combatant)
+	var loops: Dictionary = {}  # the slots `EngineAudio` fills, each with the hull's sound
+	for part: Array in [[&"main_burst", "main"], [&"rcs_burst", "rcs"]]:
+		var loop: AudioStreamWAV = _loop(HullSounds.engine(hull, part[1], part[0]))
+		if loop != null:
+			loops[part[0]] = loop
+	_engines.add_voices(combatant, combatant == player, loops, BUS)
 
 
 func _listener_position() -> Vector3:

@@ -7,6 +7,7 @@ entry; the test cruiser checks that every capital build writes one for each piec
 from __future__ import annotations
 
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,6 +22,7 @@ from tools.procgen.core.geometry import Material, Mesh, box
 from tools.procgen.core.glb import GlbPrimitive, read_glb, write_glb
 from tools.procgen.core.image import read_png, write_png
 from tools.procgen.core.isosurface import edge_faults
+from tools.procgen.core.uv_atlas import charts_of, pack
 
 PAINT_PX = 64
 RED, GREY = (200, 30, 20), (90, 90, 90)
@@ -169,6 +171,35 @@ class FarMeshTests(unittest.TestCase):
         self.assertEqual(shares, {"hull": 2700, "drum": 300})
         self.assertEqual(fm.piece_shares({"hull": {"mesh": {"triangles": 9900}}, "ring": {"mesh": {"triangles": 10}}}, 3000)["ring"],
                          fm.MIN_PIECE_TRIANGLES)
+
+    def test_one_mesh_hull_and_other_file_names(self) -> None:
+        """A hull drawn as one mesh (the strike carrier) lists its far mesh in its own ``mesh``; a suffix keeps the far mesh's files
+        apart from names the piece already uses (Babylon 5's farthest section tier is called ``far``)."""
+        with tempfile.TemporaryDirectory() as other:
+            folder = Path(other)
+            manifest = {"mesh": _write_piece(folder), "dimensions_m": {"length": LENGTH}}
+            files = fm.add_far_mesh(folder, manifest, "small_craft", cells=96)
+            lod = manifest["mesh"]["lods"][0]
+            self.assertEqual(lod["file"], "toy_far.glb")
+            self.assertEqual(lod["from_m"], fm.far_from_m(LENGTH))
+            self.assertLessEqual(lod["triangles"], 2 * fm.far_triangles("small_craft"))
+            self.assertTrue(all(Path(f).is_file() for f in files))
+            lod, files = fm.build_far(folder, _write_piece(folder), 400, fm.far_from_m(LENGTH), LENGTH, cells=96, suffix="distant")
+            self.assertEqual(lod["file"], "toy_distant.glb")
+            self.assertEqual({Path(f).name for f in files if not str(f).endswith(".import")},
+                             {"toy_distant.glb", *(f"toy_distant_{key}.png" for key in ("albedo", "normal", "orm", "emissive"))})
+
+    def test_many_charts_get_a_larger_atlas(self) -> None:
+        """A small hull's skin of many charts that the smallest atlas cannot hold with their gutters gets a larger one."""
+        m = Material("hull", (0.5, 0.5, 0.5))
+        bits = Mesh.concatenate([box((1.0, 1.0, 1.0), m, (3.0 * (i % 20), 3.0 * (i // 20), 0.0)) for i in range(400)])
+        charts = charts_of(bits, fm.CHART_ANGLE_DEG)
+        area = float(len(charts))
+        with self.assertRaises(ValueError):
+            pack(charts, math.sqrt(area / (fm.ATLAS_FILL * fm.MIN_ATLAS_PX ** 2)), fm.MIN_ATLAS_PX, fm.GUTTER_PX)
+        packed = fm._packed(charts, area, fm.MIN_ATLAS_PX, fm.ATLAS_PX)
+        self.assertGreater(packed.atlas_px, fm.MIN_ATLAS_PX)
+        self.assertLessEqual(packed.atlas_px, fm.ATLAS_PX)
 
     def test_closing_fills_narrow_gaps(self) -> None:
         solid = np.zeros((9, 9, 9), dtype=bool)

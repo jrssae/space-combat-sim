@@ -101,7 +101,8 @@ func test_the_station_draws_both_pieces_textured() -> void:
 	for piece: RenderPiece in [station.frame_piece, station.drum_piece]:
 		for s: Dictionary in piece.sections.sections:
 			sections += 1 if String(s["interior_file"]).is_empty() else 2  # its faces inside a hall are a mesh of their own (M7)
-	assert_eq(_textured_instances(station).size(), sections, "the frame's and the turning drum's sections (M7-T19)")
+		sections += 1 if piece.far_node != null else 0  # its far mesh, hidden by its visibility range until 63 km
+	assert_eq(_textured_instances(station).size(), sections, "the frame's and the turning drum's sections and far meshes")
 	assert_almost_eq(station.drum_piece.bounds().size.x, 2.0 * 417.0, 5.0, "the bands across (M7-T04)")
 
 

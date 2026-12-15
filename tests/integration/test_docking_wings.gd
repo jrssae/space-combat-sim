@@ -302,8 +302,8 @@ func test_a_second_dock_with_civilians_at_the_bay_goes_through_and_they_dock_aft
 	assert_true(await _until(func() -> bool: return main.docking.player_visit() == null, 200.0), "the first dock and launch")
 	assert_eq(main.docking.relaunched_count, 1)
 	assert_false(main.docking.claims_bay(), "nobody is cleared to dock now")
-	# Two civilians for the bay: one near the mouth, one farther out on the lane (free flight's queue behind them is flown in
-	# `test_docking_traffic`). A wingman goes to dock too.
+	# Two civilians for the bay: one near the mouth, one farther out on the lane (the station run's own queue docking is
+	# `test_station_run`'s). A wingman goes to dock too.
 	assert_true(_run("traffic dock near").ok)
 	var near: Combatant = main.traffic.last_ship()
 	assert_true(_run("traffic dock").ok)

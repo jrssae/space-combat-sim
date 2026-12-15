@@ -180,7 +180,7 @@ func test_through_the_gate_in_and_out_the_vortex_held_open_for_the_last_ship() -
 	var in_dir: Vector3 = gate.global_basis * gate.departure_forward
 	_place(gate.global_transform * Vector3(0.0, 0.0, -300.0), in_dir, in_dir * 200.0)
 	var handed: Array[int] = [0]
-	gate.send_departure(raider.ship, func(_ship: Node3D) -> void: handed[0] += 1)
+	gate.traffic.ask_departure([raider.ship] as Array[Node3D], func(_ship: Node3D) -> void: handed[0] += 1)
 	var least: float = 1.0
 	for i: int in 12 * 60:
 		await _frames(1)

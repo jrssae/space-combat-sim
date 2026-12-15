@@ -9,6 +9,7 @@ use crate::surface;
 use crate::v3::{add, col_c, cross, distance, length, neg, scale, sub, xform};
 
 use super::formation::Gunner;
+use super::idle;
 use super::steer::{Wish, detour, first_named, keep, seek_velocity, strayed};
 use super::tick::{Derived, Percept, Tick};
 use super::{
@@ -361,7 +362,7 @@ impl Brain {
                     &mut cmd,
                     &mut wish,
                 ),
-                _ => cmd.brake = self.profile.idle_hold,
+                _ => idle::think(&tick, &self.ctx, &self.ship, self.profile.idle_hold, &mut cmd, &mut wish),
             }
             // A run whose straight way lies through a big hull flies round the hull instead.
             if kind == KIND_ATTACK
@@ -418,9 +419,9 @@ impl Brain {
             };
             let cap = &self.ship.capability;
             // A docking lane leads through a big hull's openings (a tunnel, a bay's mouth): the lane is trusted against
-            // the hulls, and only ships and rocks are dodged on it.
+            // the hulls, and only ships and rocks are dodged on it. Not the way back to it after a flee.
             let on_lane = self.current_kind() == i32::from(KIND_FOLLOW_PATH)
-                && self.ctx.route.as_ref().is_some_and(|r| r.precise);
+                && self.ctx.route.as_ref().is_some_and(|r| r.precise && !self.path.rejoins(&tick, r));
             if on_lane {
                 scratch.lane_contacts.clear();
                 scratch.lane_contacts.extend(

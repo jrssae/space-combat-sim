@@ -6,8 +6,8 @@ extends RefCounted
 ## Elements: boresight cross, (optionally, `settings.hud_velocity_marker`) a prograde circle with wings or retrograde circle with a cross, the
 ## drift sphere by the speed readout, target box (corner brackets) with name, range, closing speed and a hull bar, an edge arrow for an
 ## off-screen target, the lead diamond, the status line; speed with the direction of travel against the nose (horizontal then vertical
-## degrees) and the range and closing speed to the reference point, hull bar with the ship's damage silhouette above it, a fuel bar (only
-## when the tank is finite), weapon charge and fire mode, the radar sphere with the target's damage silhouette beside it, whether the running
+## degrees) and the range and closing speed to the reference point, hull bar with the ship's damage wireframe above it, a fuel bar (only
+## when the tank is finite), weapon charge and fire mode, the radar sphere with the target's damage wireframe beside it, whether the running
 ## lights are on (M3-T27), a grid with a reticle and the target's offset from the nose on it.
 
 const LINE_COLOR: Color = HudLayout.LINE_COLOR
@@ -35,10 +35,9 @@ var text_boxes: Array[Dictionary] = []
 var _canvas: CanvasItem = null
 var _font: Font = null
 var _radar: HudRadarPainter = null
-# The radar's dot batch (the GPU test reads it).
-var _dots: RadarDotBatch:
-	get:
-		return _radar.dots
+# The radar's batch of plain marks of `shape` (the GPU test reads the allies' circles).
+func _dots(shape: int = RadarMarks.CIRCLE) -> RadarDotBatch:
+	return _radar.dots[shape]
 
 
 func _init(canvas: CanvasItem) -> void:
@@ -99,9 +98,9 @@ func paint(f: HudFrame, surface: HudSurface) -> void:
 	if items.has(HudSurface.DRIFT):
 		_radar.paint_drift(f, surface, s, w)
 	if items.has(HudSurface.OWN_SILHOUETTE):
-		_draw_silhouette(f.own_layout, f.own_zones, surface.own_silhouette_rect, "YOU", w)
+		_draw_wire(f.own_wire, surface.own_silhouette_rect, "YOU")
 	if items.has(HudSurface.TARGET_SILHOUETTE):
-		_draw_silhouette(f.target_layout, f.target_zones, surface.target_silhouette_rect, "" if items.has(HudSurface.TARGET_PANEL) else f.target_name, w)
+		_draw_wire(f.target_wire, surface.target_silhouette_rect, "" if items.has(HudSurface.TARGET_PANEL) else f.target_name)
 	if items.has(HudSurface.TRACKING) and f.tracking:
 		_text("AUTO-TRACK", surface.tracking_pos, 16.0 * s, HudLayout.AMBER, HORIZONTAL_ALIGNMENT_CENTER)
 	if items.has(HudSurface.STATUS) and not f.status_line.is_empty():
@@ -476,33 +475,23 @@ func _draw_speed(f: HudFrame, surface: HudSurface, s: float) -> void:
 
 
 
-# --- damage silhouettes -----------------------------------------------------------------------------------------
+# --- damage wireframes -----------------------------------------------------------------------------------------
 
 
-# A ship's main components in `rect`, coloured by how badly each is hurt (green untouched, then yellow, orange, red), with
-# `caption` above: a wireframe whose damaged parts draw heavier, or outlines filled by their damage.
-func _draw_silhouette(layout: DamageZones.Layout, zones: PackedFloat32Array, rect: Rect2, caption: String, w: float) -> void:
-	if layout == DamageZones.Layout.NONE or rect.size.x <= 0.0 or rect.size.y <= 0.0:
+# A hull's damage wireframe (`HudWires`) fitted into `rect` at its own aspect, with `caption` above; nothing for
+# no texture.
+func _draw_wire(texture: Texture2D, rect: Rect2, caption: String) -> void:
+	if texture == null or rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return
-	for entry: Dictionary in Silhouette.wireframe(layout, rect.size.x / rect.size.y):
-		var zone: int = entry["zone"]
-		var severity: float = float(zones[zone]) if zone < zones.size() else 0.0
-		var color: Color = HudLayout.damage_color(severity)
-		var segments := PackedVector2Array()
-		for p: Vector2 in entry["segments"]:
-			segments.append(rect.get_center() + p * rect.size)
-		_canvas.draw_multiline(segments, Color(color.r, color.g, color.b, 0.8 if severity <= 0.0 else 1.0),
-				w * (0.6 if severity <= 0.0 else 1.1))
-	for entry: Dictionary in Silhouette.polygons(layout):
-		var zone: int = entry["zone"]
-		var severity: float = float(zones[zone]) if zone < zones.size() else 0.0
-		var color: Color = HudLayout.damage_color(severity)
-		var points := PackedVector2Array()
-		for p: Vector2 in entry["points"]:
-			points.append(rect.get_center() + p * rect.size)
-		_canvas.draw_colored_polygon(points, Color(color.r, color.g, color.b, 0.16 if severity <= 0.0 else 0.6))
-		var closed := points.duplicate()
-		closed.append(points[0])
-		_canvas.draw_polyline(closed, color, w * 0.75)
+	_canvas.draw_texture_rect(texture, wire_rect(rect, texture.get_size()), false)
 	if not caption.is_empty():
 		_text(caption, rect.position + Vector2(0.0, -4.0), 13.0 * (rect.size.y / 112.0), LINE_COLOR)
+
+
+## The largest rect of `texture_size`'s aspect inside `rect`, centred in it.
+static func wire_rect(rect: Rect2, texture_size: Vector2) -> Rect2:
+	if texture_size.x <= 0.0 or texture_size.y <= 0.0:
+		return rect
+	var k: float = minf(rect.size.x / texture_size.x, rect.size.y / texture_size.y)
+	var fitted: Vector2 = texture_size * k
+	return Rect2(rect.get_center() - fitted * 0.5, fitted)

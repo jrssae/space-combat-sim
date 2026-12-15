@@ -104,7 +104,7 @@ func begin(services: GameServices, standins: StandinDirector, plan: Array[Dictio
 func tick(sim_tick: int) -> void:
 	if arrivals != null and (_next_point < arrivals.points.size() or not _rider_queue.is_empty()):
 		var spawn_started: int = Time.get_ticks_usec()  # profiling only
-		if open_due(float(sim_tick) / float(Engine.physics_ticks_per_second)) == 0:
+		if open_due(float(sim_tick) * SimClock.tick_s()) == 0:
 			_bring_riders(RIDERS_PER_TICK)
 		_arrival_spawn_us = maxi(_arrival_spawn_us, Time.get_ticks_usec() - spawn_started)
 
@@ -299,13 +299,13 @@ func _through_gate(i: int, rest: Vector3) -> void:
 	var angle: float = float(k) * 2.39996323
 	var offset := Vector3(cos(angle) * r * Jumpgate.DEFAULT_SIDE_RADIUS_M / Jumpgate.DEFAULT_ARM_RADIUS_M, sin(angle) * r, 0.0)
 	var g: Jumpgate = gate
-	gate.request_arrival(func() -> void:
+	gate.traffic.ask_arrival(func() -> void:
 		if not _is_running.call() or g != gate:
 			return
 		var placed: Combatant = _place_fighter(i, Vector3.ZERO, g.arrival_transform(offset),
 				g.arrival_velocity() + _services.world.rest_velocity())
 		if placed != null:
-			g.bring_through(placed.ship))
+			g.bring_through(placed.ship), false, "bench")
 
 
 # The battle's gate far below its first fight, facing up into it; made for a run that needs it, freed when it ends.

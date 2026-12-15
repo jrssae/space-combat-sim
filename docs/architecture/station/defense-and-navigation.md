@@ -205,7 +205,9 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
     leave the reach, so no reach check runs during a visit; a respawn or a change of ship ends it as an abort. The cargo lane is
     one ship's: a visit is refused while a traffic freighter is on the lane or the `pods cargo` scene holds the bay, and while a
     visit runs the run starts no freighter and one arriving waits at its lane's start (`TrafficShips.player_at_cargo_bay`,
-    `CargoBayHost.holds_bay`).
+    `CargoBayHost.holds_bay`). Who goes first is the bay's traffic control's (M10-T117, Q142): `StationTraffic.cargo_traffic`
+    (`Babylon 5 cargo bay` on the `atc` console) with `CargoTraffic` rules (`src/traffic/cargo_traffic.gd`: the bay's phases,
+    Q138's turns, the waiting spot); the player's visit and each freighter on the cargo lane hold a ticket.
   - **Standoff (`StandoffArea`).** The AI liners' two spots (`traffic.json` `liner.spots`, 3 km forward of the mouth, 2.5 km to
     the side, 1.5 km above and below the axis), each with `standoff_room_m` (600 m, an Asimov's length) round it; `LinerTraffic`
     takes its spots from it. Tested clear of the docking lane and its queue, the yield slots, the fighters' entry and waiting

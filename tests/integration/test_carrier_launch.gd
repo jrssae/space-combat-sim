@@ -283,3 +283,40 @@ func test_a_hulk_launches_nothing_and_takes_nobody_in() -> void:
 	assert_eq(h.recall_all(), 0, "and no docking")
 	for bay: String in h.bay_names():
 		assert_false(cap.set_bay_door(bay, true), "its doors do not move")
+
+
+func test_two_craft_called_to_one_lane_go_in_one_after_the_other() -> void:
+	var cap: CapitalShip = _carrier(&"ea_hyperion")
+	if cap == null:
+		return
+	var h: CapitalHangar = cap.hangar
+	assert_eq(h.launch(&"starfury_ally", 2), 2)
+	assert_eq(h.traffic.tickets.size(), 1, "the order is one ticket with the hangar's traffic control (Q142)")
+	assert_string_contains("\n".join(DebugConsole.registry.execute("atc queue")[0].lines), h.traffic.label, "on the console")
+	await _fly(30.0, func() -> bool: return h.out_count() == 2 and not h.is_launching())
+	assert_eq(h.out_count(), 2)
+	assert_true(h.traffic.tickets.is_empty(), "both out: the ticket is done")
+	var lane: int = -1
+	for i: int in h.cradles.count():
+		if h.cradles.takes(i, &"starfury_ally"):
+			lane = i
+			break
+	var craft: Array[Ship] = []
+	for entry: Dictionary in h.craft_out():
+		craft.append(entry["ship"] as Ship)
+	for ship: Ship in craft:
+		assert_true(h.recall_to(ship, lane), "called home to the same lane")
+	await wait_physics_frames(2)
+	assert_eq(h.traffic.tickets.size(), 2, "each craft coming home holds a ticket of its own")
+	var one_waited: Array[bool] = [false]
+	var home: Array[Ship] = []
+	h.recovered.connect(func(ship: Ship, _type: StringName) -> void: home.append(ship))
+	await _fly(240.0, func() -> bool:
+		var told: Array[StringName] = [h.traffic.instruction_of(craft[0]), h.traffic.instruction_of(craft[1])]
+		if told.has(TrafficControl.CLEARED) and told.has(TrafficControl.HOLD):
+			one_waited[0] = true
+		return home.size() == 2)
+	assert_eq(home.size(), 2, "both came home (%d recovered)" % h.recoveries)
+	assert_true(one_waited[0], "one went in while the other held at the approach point")
+	await wait_physics_frames(2)
+	assert_true(h.traffic.tickets.is_empty(), "home: their tickets are given back")

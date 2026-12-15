@@ -71,6 +71,10 @@ func test_highlighting_an_entry_of_the_second_ring_shows_it() -> void:
 	_raider("RAIDER 1", 900.0)
 	_raider("RAIDER 2", 1900.0)
 	await _ticks(3)
+	for _i: int in 600:  # the HUD's YOU panel finds the player's hull's edges first
+		if not main.hud.wires.own.building:
+			break
+		await get_tree().process_frame
 	var preview: TargetPreview = main.target_menu.preview
 	assert_false(preview.is_showing(), "nothing shows before the menu opens")
 	assert_true(_run("targetmenu open").ok)
@@ -87,7 +91,8 @@ func test_highlighting_an_entry_of_the_second_ring_shows_it() -> void:
 	await _built()
 	assert_gt(preview.wire.edge_count, 100, "the raider's feature edges")
 	assert_eq(_read("target_preview.edges"), preview.wire.edge_count)
-	assert_eq(_read("target_preview.cache"), 1)
+	# The cache is shared with the HUD's damage wireframes: the player's own hull is in it too.
+	assert_eq(_read("target_preview.cache"), 2, "the raider's and the player's Starfury's")
 	var shows: int = preview.shows
 	await _ticks(20)
 	assert_eq(preview.shows, shows, "an entry is read once per highlight, not every tick")
@@ -96,7 +101,7 @@ func test_highlighting_an_entry_of_the_second_ring_shows_it() -> void:
 	assert_eq(preview.model.row(&"range")["value"], "1.9 km")
 	assert_eq(preview.shows, shows + 1)
 	assert_false(preview.wire.building, "the same hull's edges are kept, not found again")
-	assert_eq(_read("target_preview.cache"), 1)
+	assert_eq(_read("target_preview.cache"), 2)
 	await _frames(2)
 	assert_gt(preview.draws, 0)
 	assert_true(preview.drawn_lines.has("RAIDER 2"), "the panel draws the name")

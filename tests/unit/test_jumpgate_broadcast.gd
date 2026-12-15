@@ -82,12 +82,12 @@ func test_a_budgeted_gate_brings_its_waiting_ships_through_a_few_a_tick() -> voi
 	gate.vortex.advance(gate.vortex.timing.open_at_s + 0.01)
 	assert_true(gate.vortex.is_open_for(JumpVortex.Direction.ARRIVAL))
 	for i: int in 3:
-		gate.request_arrival(func() -> void: placed[0] += 1)
+		gate.traffic.ask_arrival(func() -> void: placed[0] += 1)
 	assert_eq(placed[0], 3, "no budget: each through as soon as asked")
 	gate.arrivals_per_tick = 4
 	await get_tree().physics_frame
 	for i: int in 10:
-		gate.request_arrival(func() -> void: placed[0] += 1)
+		gate.traffic.ask_arrival(func() -> void: placed[0] += 1)
 	assert_eq(placed[0], 3 + 4, "four this tick")
 	assert_eq(gate.pending_arrivals(), 6, "the rest wait")
 	await get_tree().physics_frame  # this resumes as a tick starts, before the gate's step in it

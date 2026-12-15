@@ -113,3 +113,35 @@ a fighter keeps its boxes and capsules in `hardpoints.json` instead.
 under a hash of `tools/procgen/**` and builds on Linux only when that cache misses; the Windows and macOS jobs get the assets as an
 artifact (M9 D9.1). Assets are never committed. A human opening the project in the editor runs `scripts/gen_assets.sh` once
 (Python 3.11+ and NumPy are the only requirements).
+
+M10's design for capital and organic hulls follows (D12.1, D12.2), moved from the milestone file on 2026-12-14 (T127);
+[§22.1 and §22.3](capital-ships/framework-hulls-damage.md) say how it was built.
+
+### D12.1 Capital assets
+
+- One generator per hull in `tools/procgen/assets/` (for example `ea_omega.py`), on a shared capital parts library in
+  `tools/procgen/parts/` (hull sections, plating, weapon mounts, interceptor domes, launch bays and tubes, engine blocks,
+  rotating sections, antennae) and a style per faction in `tools/procgen/styles/`.
+- The output contract every asset meets (§14.8, `docs/assets-civilian.md`), plus:
+  - **sections** (`manifest.sections[]`): a name, a kind (`reactor`, `magazine`, `fuel`, `bridge`, `hangar`, `engine`,
+    `habitat`, `structure`), its share of hull points, its convex pieces and hit volumes, the hardpoints it holds, and
+    for the explosive kinds a blast energy (D12.6);
+  - **hardpoints** for every weapon kind (turrets, beam emitters, interceptors, missile launchers, mine layers), launch bays
+    and tubes (a fighter's start pose and exit direction), engines (thrust direction and share), rotating parts, lights;
+  - **collision** from M7's builder (D73), one set of convex pieces per section, so the break-up's chunks keep collision;
+  - **break-up chunks** cut along the sections' boundaries on the hull's atlas (`core/chunks.py`).
+- Texel tiers as M7's station (D72): per-piece atlases for the broad paint and a shared detail layer tiled in world space,
+  so a 1 to 3 km hull reads from 50 m.
+- Skins: a panel mosaic; Minbari and ISA hulls a hexagonal grid instead (Q45).
+- Low and high texture sets per hull; far representations as M6's D70; a triangle and VRAM budget per class (Q38).
+
+### D12.2 Organic hulls and sheen
+
+- `tools/procgen/core/sdf.py` (signed distance fields, smooth unions, metaballs, spline-swept bodies, noise displacement)
+  meshed to the textured mesh writer's input.
+- A view-dependent sheen layer over the four maps, as the liveries are a layer: spherical-harmonic iridescence for the
+  Vorlons, the Shadows' black hulls with their faint purple sheen and moving surface patterns; one shader include, its
+  parameters per style. The Vorlons' faint bioluminescent glow is part of their sheen layer; Shadow
+  and Vorlon organic parts have no seams or panel lines (Q46).
+- Fully organic and seamless: the Shadows and Vorlons. Semi-organic, organic shapes with visible seams and panels (Q47):
+  the Minbari, the ISA and the Drakh; T06's shapes carry the panel skin there (Minbari and ISA: the hexagonal grid).

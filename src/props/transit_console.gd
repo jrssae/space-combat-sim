@@ -61,14 +61,14 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 	if action == &"depart" and where != &"gate":
 		return ConsoleResult.failure("transit depart gate [fighter|capital]: only the gate takes departures from the console")
 	if action == &"arrive" and where == &"gate":
-		gate.request_arrival(func() -> void:
+		gate.traffic.ask_arrival(func() -> void:
 			var xform: Transform3D = gate.arrival_transform()
 			var body: RigidBody3D = _make(capital, xform, gate.arrival_velocity() + services.world.rest_velocity())
 			if body != null:
 				gate.bring_through(body, true)
 				_followed = body
 				if follow:
-					_play(_arrival_shot(capital)))
+					_play(_arrival_shot(capital)), false, "transit")
 		return ConsoleResult.line("a %s comes out of the gate once its vortex is open" % ("capital" if capital else "fighter"))
 	if action == &"arrive":
 		var nose: Vector3 = -services.ship.global_basis.z
@@ -96,7 +96,7 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			into * Jumpgate.ARRIVAL_SPEED_MPS + services.world.rest_velocity())
 	if body == null:
 		return ConsoleResult.failure("no free ship to send")
-	gate.send_departure(body, _leave)
+	gate.traffic.ask_departure([body] as Array[Node3D], _leave, {}, "transit")
 	_followed = body
 	if follow:
 		_play(_departure_shot(capital))

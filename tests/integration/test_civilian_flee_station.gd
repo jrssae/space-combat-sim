@@ -12,6 +12,8 @@ const SHIPPED_POOLS: String = "res://data/encounters/free_flight.json"
 const RAIDER: StringName = &"raider_fighter"
 ## The AI's sensors and a civilian's alarm reach (Q25).
 const SENSOR_M: float = 5000.0
+## How long the watch goes on once the Skylark has taken up its route again, s: past where the freighter met the hull.
+const AFTER_RUN_S: float = 90.0
 
 var main: Main
 var _rate_backup: int = 60
@@ -110,11 +112,12 @@ func test_a_skylark_leaving_runs_back_to_babylon_5_and_the_panic_sends_a_freight
 	assert_eq(String(panicked.get("goal", "")), Station.DISPLAY_NAME, "the station, not the Skylark: %s" % panicked)
 	var from_raider: float = skylark.ship.global_position.distance_to(raider.ship.global_position)
 	var from_station: float = skylark.ship.global_position.distance_to(station)
+	var rams: Array[HitInfo] = []
+	main.rams.ram_resolved.connect(func(info: HitInfo) -> void: rams.append(info))
 	var held: bool = true
 	var resumed: bool = false
 	t0 = SimClock.now()
-	# Judged when the run ends: its way back past the station toward the gate is its route's, and that course differs between
-	# machines (on some it grazes the station's hull).
+	# Judged when the run ends (where it has fled to), and again once its way back past the station is under way.
 	while SimClock.now() - t0 < 120.0 and not resumed:
 		await get_tree().physics_frame
 		var seen_it: bool = skylark.ship.global_position.distance_to(raider.ship.global_position) < SENSOR_M
@@ -123,6 +126,16 @@ func test_a_skylark_leaving_runs_back_to_babylon_5_and_the_panic_sends_a_freight
 	assert_true(resumed, "once the raider is out of sight it takes up its route again: %s" % _describe(skylark))
 	var now_raider: float = skylark.ship.global_position.distance_to(raider.ship.global_position)
 	var now_station: float = skylark.ship.global_position.distance_to(station)
+	# Its way back to its route, and the freighter's to its lane, end with no collision (they once rammed the station).
+	var t1: float = SimClock.now()
+	while SimClock.now() - t1 < AFTER_RUN_S:
+		await get_tree().physics_frame
+	var struck: Array[String] = []
+	for info: HitInfo in rams:
+		for c: Combatant in [skylark, saturn]:
+			if is_instance_valid(c.ship) and info.target_id in [c.ship.get_instance_id(), c.damageable.get_instance_id()]:
+				struck.append("%s at %.0f m/s" % [c.display_name, info.relative_speed_mps])
+	assert_eq(struck, [] as Array[String], "neither the Skylark nor the freighter rams anything on its way back")
 	gut.p("skylark: from the raider %.0f -> %.0f m, from the station %.0f -> %.0f m; freighter %s" % [from_raider, now_raider,
 			from_station, now_station, _describe(saturn)])
 	assert_true(held, "it kept running while the raider was in sight")

@@ -16,6 +16,7 @@ extends GutTest
 ##
 ## There is no absolute assertion: the whole path's quiet median is about 2 ms for both brains on that desktop, over AC13's
 ## 1.5 ms (recorded in the M3-T06 as-built notes for the maintainer to rebaseline).
+## A cost file (`BenchTests`: `scripts/bench_quick.sh` runs it).
 
 const STARFURY_SPEC: String = "res://assets/ships/starfury_aurora.tres"
 const RAIDER_SPEC: String = "res://assets/ships/raider_delta_v.tres"
@@ -38,6 +39,11 @@ class Sampler extends Node:
 
 	func _physics_process(_delta: float) -> void:
 		samples.append(AiPilotDriver.think_us())
+
+
+@warning_ignore("untyped_declaration")  # GutTest declares it untyped
+func should_skip_script():
+	return BenchTests.skip_reason()
 
 
 func before_each() -> void:

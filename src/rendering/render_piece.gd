@@ -86,6 +86,16 @@ func hide_when_far() -> void:
 			(child as Node3D).visibility_parent = (child as Node3D).get_path_to(far_node)
 
 
+## The mesh the HUD's damage wireframe is drawn from: the far mesh (a capital's or Babylon 5's, a rotating piece's too), else
+## the whole piece's mesh, which a piece drawn in sections loads once on first ask; null for neither.
+func wire_mesh() -> Mesh:
+	if far_node != null and far_node.mesh != null:
+		return far_node.mesh
+	if _mesh_node != null and _mesh_node.mesh != null:
+		return _mesh_node.mesh
+	return MeshAssets.load_textured(_dir, _mesh_entry) if _mesh_entry.has("file") else null
+
+
 ## Uses every live piece's far mesh as `mode` says (the console's `capital far`), and every piece built from now on.
 static func set_far_mode(mode: FarMeshRange.Mode) -> void:
 	FarMeshRange.mode = mode

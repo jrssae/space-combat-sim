@@ -146,7 +146,7 @@ func test_friendly_and_neutral_targets_have_their_colours() -> void:
 	input.target = _target(Vector3(0.0, 0.0, -500.0), Vector3.ZERO, Factions.EARTH_ALLIANCE)
 	assert_eq(HudLayout.compute(input).target_color, Factions.FRIENDLY_COLOR)
 	input.target = _target(Vector3(0.0, 0.0, -500.0), Vector3.ZERO, Factions.NEUTRAL)
-	assert_eq(HudLayout.compute(input).target_color, Factions.NEUTRAL_COLOR)
+	assert_eq(HudLayout.compute(input).target_color, Factions.CIVILIAN_COLOR, "another people's ship is civilian")
 
 
 func test_an_off_screen_target_hides_the_box_and_shows_the_edge_arrow() -> void:

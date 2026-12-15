@@ -72,9 +72,11 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   with its fire held, unless its scenario wing says `press` (B10). **Raiders never attack warships** (D12.10): a raider's attack
   passes over a capital with a brain, and over one firing at it; the bench's stand-ins until T45 are not covered.
 - **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one and its drive is charged (booked with
-  `CarrierJumps.send_departure`), else a friendly ship's open departure point within 20 km, else the nearest jumpgate
-  (`Jumpgate.send_departure`); the brain flies for the far end of the point or the gate; through, the ship leaves play
-  (`CapitalBrains.withdrew`). None: it fights on.
+  `CarrierJumps.send_through_point`), else a friendly ship's open departure point within 20 km, else the nearest jumpgate
+  (asked of the gate's traffic control); the brain flies for the far end of the point. Through the gate the control flies it
+  on its helm (M10-T116, `CapitalShip.set_course` at the brain's `approach_mps`): round to the gate's axis in front, then in on
+  `GateFacing.helm_course` with its bow on the axis (Q14), held short while an arrival has the gate (the jumpgate page);
+  through, the ship leaves play (`CapitalBrains.withdrew`). None: it fights on.
 - **Threads.** The brain on the job's frozen rows, its answers applied at the join; the helm on the main thread from the bodies'
   state: 1 and 6 threads keep every brain, helm and order and every ship's place byte for byte (`test_capital_brain_threads`, four
   Omegas across the seeded battle). The helm matches the recorded GDScript helm (`test_capital_helm_parity`, Q70's recording,
@@ -107,6 +109,7 @@ src/capital/bay_berths.gd           BayBerths, pure: a hull's bays as CarrierCra
 src/capital/bay_elevator.gd         BayElevator, pure: a bay's hidden lift (up, sinking, down, rising, lowering, returning)
 src/capital/bay_elevator_node.gd    BayElevatorNode: the lift's deck plate and the dark well in the floor
 src/capital/hangar_console.gd       the `hangar` command and the `hangars` provider
+src/traffic/hangar_traffic.gd       HangarTraffic: the rules of a carrier's traffic control (its bays' or pads' launches and recoveries)
 src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint
 src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks
 native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
@@ -125,6 +128,20 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   rows 14 m apart on the lift; a big hall
   (the Omega) `lanes` (3) at its back; a bay with `berths` (the Hyperion's shuttle bay) that many mid-hall; any other one
   mid-hall (the Hyperion's single-fury bays, Q58). A bay takes its `craft` and any its `poses` name (the Kestrel).
+- **Traffic control (M10-T117, Q142).** Every `CarrierDock` (a capital's hangar bays, a raider carrier's pads) owns a
+  `TrafficControl` (`traffic`, label `<ship> hangar` or `<ship> pads`, on the `atc` console) with `HangarTraffic` rules; no
+  bay keeps a queue of its own. A launch order is one ticket of craft still to be made (`TrafficControl.ask_unmade`): a
+  wing's fighters, a `launch(type, count)`, a pads' `launch_all` go as one group in the order asked, nothing cutting in,
+  and each bay sends the first of its own queue (`queue_of`). A craft coming home holds a ticket of its own, `hold` while it
+  flies in and `cleared` once drawn in; of the craft at one lane's approach point the nearest goes first (`may_capture`).
+  A bay launches nothing while a craft coming home is within `RETURN_CLEAR_M` (400 m) of its approach point
+  (`returning_near`), and its mouth takes one craft at a time (a visitor's too). The pads keep the same rule scaled to them:
+  a launch waits while a craft coming home is within 400 m of its own pad's approach point (`pad_may_launch`), a craft
+  coming home holds at its approach point while a launch from a pad within `PAD_NEAR_M` (100 m) of its own is still leaving
+  (`pad_clear`), and a `scramble` is one group sent at once. Tests: `test_carrier_launch`
+  (`test_two_craft_called_to_one_lane_go_in_one_after_the_other`), `test_strike_carrier`
+  (`test_a_fighter_coming_home_holds_for_a_launch_beside_its_pad_and_a_launch_waits_for_one_coming_home`),
+  `tests/unit/test_bays_keep_no_queue.gd`.
 - **Launch and recovery rows** (`dock_kernels.rs`, native, per tick for every craft under a dock). A bay row runs out along the
   mouth for `run in + clear_m` at the cradle's acceleration (15 m/s²) and is let go with that speed; a lift row first rises
   `elevator_travel_m` over `LIFT_S` (4 s, eased). A recalled craft flies to its lane's approach point outside the mouth (craft
@@ -169,7 +186,9 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
 
 ```
 src/capital/ship_dock.gd            ShipDock (a child of every CapitalShip whose hull has `docking_ports`): the collars, the
-                                    visits, the flying, the hold on a mated craft, the collars' nav point (HOLD X: DOCK)
+                                    visits, the flying, the hold on a mated craft
+src/capital/ship_dock_nav.gd        ShipDockNav: the collars' and the shuttle bay's nav points (HOLD X: DOCK)
+src/traffic/berth_traffic.gd        BerthTraffic: the dock's traffic rules: who goes, who waits, the waiting spot, the mouth
 src/capital/ship_dock_ports.gd      ShipDockPorts (pure): a hull's collars and the mated pose of a craft's own lock on one
 src/capital/ship_dock_rules.gd      ShipDockRules (pure): a hull's options, the way round its keep-out boxes, the lane's speeds
 src/capital/ship_docks.gd           ShipDocks (Main's child): orders by name, a pooled shuttle sent in, the player's docking;
@@ -206,6 +225,16 @@ data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`)
   it and hold X within `range_m`. `AutopilotAbort` offers the same hold as ABORT until the craft is mated (`ship_dock`) and
   as UNDOCK once it is (`undock`), since no interaction is offered while the controls are held. Pad X, Shift and Mouse 4 are
   the one action (`InputAdapter.AUTOTRACK`), so the keyboard has it too.
+- **Who goes (M10-T117, Q142).** Each dock owns a `TrafficControl` (`traffic`, label `<ship> docking`, on the `atc` console)
+  with `BerthTraffic` rules (`src/traffic/berth_traffic.gd`); every visit on its way in holds a ticket. A visit asked for a
+  place that is taken (its named collar or berth, every collar, a berth the hangar's own craft need) is not refused: it
+  holds at a waiting spot (`BerthTraffic.spot`, 400 m out past its lane's start and 500 m aside, each further waiter 150 m
+  further aside) until a place frees, its timeout not running meanwhile; waiting visits go in the order asked. The player
+  goes first over an AI visitor still approaching, which goes back to its waiting spot (`BerthTraffic.requeue`), and waits for
+  one committed (on the lane, through the mouth or mated), as at Babylon 5's cargo bay (Q138). A visit is refused only when
+  it never could dock: no lock and no berth, the ship under way or dark, no such place. Tests: `test_ship_dock`
+  (`test_two_shuttles_sent_to_one_collar_one_waits_clear_and_goes_after`,
+  `test_the_player_goes_before_an_approaching_shuttle_and_waits_for_one_on_the_lane`).
 - **Callers.** `ShipDocks.dock_ship(craft, ship, collar)`, `undock_ship`, `cancel_ship`, `send_craft(dock, type, collar)`;
   missions `m.dock_at(craft, ship, collar)` and `m.undock(craft)` (§21.3's API list); the console's `shipdock`.
 - **Cost.** A dock with nobody visiting does not tick. With one visitor 76 us a tick in the debug build (GDScript: one
@@ -222,9 +251,10 @@ data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`)
     the lane's start (the lane is flown true; `test_ea_asimov.py` holds its clearance), folds its wings before it moves down
     the lane and spreads them when it is let go `BAY_RELEASE_M` out, and stays in play, seen, in its berth.
   The two share the mouth through three calls on `CapitalHangar`: `free_for_visitor(cradle)` (the cradle is free and the
-  ship's own craft that it would take, aboard, queued or out, leave a berth over), `set_visitor(cradle, here, passing)` (the
+  ship's own craft that it would take, aboard, waiting to launch or out, leave a berth over), `set_visitor(cradle, here, passing)` (the
   cradle is kept; while `passing` the door is open and nothing of the hangar's launches or is drawn in) and
-  `mouth_in_use(bay)` (a visitor waits while one of the hangar's craft is in the mouth). One visitor passes at a time.
+  `mouth_in_use(bay)` (a visitor waits while one of the hangar's craft is in the mouth). One visitor passes at a time
+  (`BerthTraffic.mouth_free`).
   A fanned bay (`berth_fan_deg`, `berth_run_m`, `berth_craft` in the hardpoint) gives each berth its own straight lane
   through the middle of the mouth's sill: `BayBerths._fan`; any other bay is read as before. A craft with no lock is sent to
   its berth when no place is named, a craft with one to a collar; `bay` names the berth that takes the craft
@@ -281,8 +311,14 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   the console's modes, a hulk's glow, the chunks).
 - **Known gaps.** The Nova keeps its side outline at 0.949 even at twice the budget (6.2 k): the thinning eats its thin side struts
   first. The full hull's window lights show as sharp dots at range (tiny triangles caught at pixel centres); the far atlas spreads
-  them into a faint glow of the same light. The raider carrier (112 m, a stand-in until T45) needs none: the importer's levels
-  already take it from 10.4 k to 1.3 k at 15 km. No intermediate level yet (the maintainer's call, after T68's Omega).
+  them into a faint glow of the same light. No intermediate level yet (the maintainer's call, after T68's Omega).
+- **Babylon 5 and the raider strike carrier (T125).** Both have far meshes for the HUD's wireframe (§18.20). The station's two
+  pieces (`babylon5_station.add_far_meshes_of`) take 9 000 triangles on a grid of 768 cells: its frame's thin solar arrays, edge
+  on in the front view, hold the 0.95 outline only there (frame 9.5 k, drum 4.4 k, against 31 k and 28 k). Their files end in
+  `_distant`, since `far` names the station's own farthest section tier. `RenderPiece` swaps them in at 63 km, beyond the
+  camera's far plane, so the station draws as before. The strike carrier's one hull mesh (`far_mesh.add_far_mesh`, a cruiser's
+  share, 2.8 k of 10.4 k) is listed in its manifest's `mesh.lods`, but nothing swaps it in: it is drawn by a plain mesh node
+  (`CapitalStandin`), and the importer's levels already take it to 1.3 k at 15 km.
 
 ### §22.16 Orders for an allied capital (T77, Q74, Q100, Q101)
 

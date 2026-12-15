@@ -23,13 +23,12 @@ enum Relation { FRIENDLY, NEUTRAL, HOSTILE }
 ## The faction data file (architecture §16 D30).
 const TABLE_PATH: String = "res://data/factions.json"
 
-## Target box, lead reticle and radar dot colours by relation (maintainer answer Q4: hostile red, friendly blue,
-## neutral or unknown yellow).
+## The colours of the contact categories (Q4: hostile red, friendly blue). A contact is drawn in its category's colour, read from
+## `TargetCategories.COLORS` alone; these are its values, not a choice by relation.
 const HOSTILE_COLOR: Color = Color(1.0, 0.35, 0.25)
-const NEUTRAL_COLOR: Color = Color(1.0, 0.85, 0.25)
 const FRIENDLY_COLOR: Color = Color(0.45, 0.7, 1.0)
-## A civilian hull that is not hostile (M7-T56): the role, not the faction, says what it is, so an Earth Alliance freighter is not
-## drawn as an ally. The target menu's CIVILIAN category uses it too.
+## A civilian hull that is not hostile, or another people's ship (M7-T56): the role, not the faction, says what it is, so an
+## Earth Alliance freighter is not drawn as an ally.
 const CIVILIAN_COLOR: Color = Color(1.0, 0.72, 0.3)
 ## A contact too far to identify (M5-T25): no faction colour until it is within `TargetCategories.IDENT_RANGE_M` or broadcasts.
 const UNIDENTIFIED_COLOR: Color = Color(0.73, 0.73, 0.73)
@@ -110,18 +109,3 @@ static func apply_overrides(pairs: Array[Dictionary], owner_id: int = 0) -> void
 static func end_overrides(owner_id: int) -> void:
 	if _overridden and owner_id != 0 and owner_id == _override_owner:
 		apply_overrides([] as Array[Dictionary])
-
-
-## The HUD colour for a contact: its relation's, but a civilian hull's own unless it is hostile.
-static func contact_color(rel: Relation, civilian: bool) -> Color:
-	return CIVILIAN_COLOR if civilian and rel != Relation.HOSTILE else hud_color(rel)
-
-
-## The HUD colour for a relation. Anything that is not FRIENDLY or HOSTILE reads as neutral/unknown yellow.
-static func hud_color(rel: Relation) -> Color:
-	match rel:
-		Relation.HOSTILE:
-			return HOSTILE_COLOR
-		Relation.FRIENDLY:
-			return FRIENDLY_COLOR
-	return NEUTRAL_COLOR

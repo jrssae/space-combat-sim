@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -47,6 +48,16 @@ class DecisionsPageTests(unittest.TestCase):
         text = "A long first sentence that fills most of the room we have. " * 3 + "Superseded in part by Q12: the splits."
         out = gen_decisions.cut(text, 100)
         self.assertIn("Superseded in part by Q12", out)
+
+    def test_questions_come_from_the_decisions_file_when_one_exists(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            milestone = Path(tmp) / "m7-station.md"
+            milestone.write_text("| Q | Subject | Decision |\n", encoding="utf8")
+            self.assertEqual(gen_decisions.questions_source(milestone), milestone)
+            own = Path(tmp) / "m7" / "decisions.md"
+            own.parent.mkdir()
+            own.write_text("| Q | Subject | Decision |\n", encoding="utf8")
+            self.assertEqual(gen_decisions.questions_source(milestone), own)
 
     def test_generated_pages_show_questions_not_proposals(self) -> None:
         text = (ROOT / "docs" / "architecture" / "decisions" / "q-m6.md").read_text(encoding="utf8")

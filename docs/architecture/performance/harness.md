@@ -59,7 +59,8 @@ scripts/bench_quick.sh      the quick check: ramps furball and spread until 30 F
   open the frame's drawing sits there instead and `sync_us` stays 0. When ticks run back to back (a simulation behind real
   time) a tick's sync lands in the previous tick's engine window, so `sync` is a lower bound; summaries give the share of ticks
   in which it was timed.
-- **The quick check** (`scripts/bench_quick.sh`) ramps furball and spread from 10 ships up, one seed, 2 s of warm-up and 6 s
+- **The quick check** (`scripts/bench_quick.sh`) first runs the cost files (the GUT files that hold a tick's cost to a budget,
+  `GUT_BENCH=1`; `QUICK_COST=0` skips them), then ramps furball and spread from 10 ships up, one seed, 2 s of warm-up and 6 s
   measured per count, and stops a layout at the first count under 30 FPS (simulation ticks per wall second, 60 while it keeps
   real time; `QUICK_MIN_FPS`) or when its share of a 9 minute budget runs out. Per count it prints the FPS, tick, p99, worst
   rebase tick and the three costliest stages; when a layout stops it lists the counts that passed the budget, those over budget
@@ -125,7 +126,8 @@ scripts/bench_quick.sh      the quick check: ramps furball and spread until 30 F
   within 5 km: the AI was 56 % of a 50-ship furball tick and grew faster than N (each ship scored and avoided all N).
 - **Think rate** (Q8, settings `ai_think_rate` on, `ai_think_near_m` 2 000, `ai_think_far_hz` 20). A ship within
   `ai_think_near_m` of the live player thinks every tick. A farther one thinks every `AiThinkRate.period_ticks` ticks (3 at
-  20 Hz and 60 Hz physics), on a beat shifted by its driver's place in the tree when its pilot was set, so consecutive pool
+  20 Hz and 60 Hz physics; counted on `SimClock.ticks_per_second`, ticks a second of sim time, so a fast sim that raises the
+  tick rate and the time scale together keeps 20 thinks a sim second; the tier's `tier_hz` and `tier_brain_hz` too), on a beat shifted by its driver's place in the tree when its pilot was set, so consecutive pool
   ships share the ticks evenly. Between thinks the driver leaves the ship's last `FlightCommand` and `CombatCommand` in place:
   `Ship` keeps flying a command until it is replaced (edges act once, `fire` holds), so the flight model and Jolt still step
   every tick. Each think is given the time since the last one, so the brain's timers keep sim time. A new pilot or a hit

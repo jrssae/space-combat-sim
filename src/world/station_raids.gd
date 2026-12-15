@@ -41,6 +41,7 @@ func raid(count: int = DEFAULT_RAID, scramble_defenders: bool = true) -> String:
 	var placed: int = 0
 	var services: GameServices = _services
 	var own: Array[Dictionary] = _ships.own
+	var raiders: Array[Callable] = []  # through the gate the raid comes as one group, out of one opening
 	for k: int in count:
 		var made: Dictionary = BrainFactory.from_behaviour(behaviour, services.world.to_universe(s.global_position),
 				hash([services.scenario_seed, "station raid", raids, k]))
@@ -51,7 +52,7 @@ func raid(count: int = DEFAULT_RAID, scramble_defenders: bool = true) -> String:
 		var offset := Vector3((float(k) - float(count - 1) * 0.5) * RAID_SPREAD_M, 0.0, 0.0)
 		placed += 1
 		if gate != null:
-			gate.request_arrival(func() -> void:
+			raiders.append(func() -> void:
 				var xform: Transform3D = gate.arrival_transform(offset)
 				var c: Combatant = services.ships.acquire(services.ships.next_name(), services.world.to_universe(xform.origin), xform.basis,
 						gate.arrival_velocity() + services.world.rest_velocity(), brain, ShipPool.DEFAULT_TYPE)
@@ -65,6 +66,8 @@ func raid(count: int = DEFAULT_RAID, scramble_defenders: bool = true) -> String:
 					Basis.looking_at(toward, Vector3.UP), services.world.rest_velocity() + toward * RAID_SPEED_MPS, brain, ShipPool.DEFAULT_TYPE)
 			if c != null:
 				own.append({"combatant": c, "brain": brain, "kind": &"raid", "state": &"raid", "cargo": null})
+	if not raiders.is_empty():
+		gate.traffic.ask_arrivals(raiders, false, "station raid %d" % (raids + 1))
 	if placed == 0:
 		return "no raider is free in the ship pool"
 	raids += 1

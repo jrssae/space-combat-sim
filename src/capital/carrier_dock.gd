@@ -10,7 +10,10 @@ extends Node3D
 ## node only moves the ships it is told to.
 ##
 ## The pads (which ship sits where, and the multimesh) and how a craft is steered home to one are `CarrierPads`. This
-## node keeps the holds, the launch queue, the kernel's rows and the events.
+## node keeps the holds, the kernel's rows and the events.
+##
+## Who goes out and who comes in is its traffic control's (`traffic`, its rules `HangarTraffic`, Q142): every launch order and
+## every craft coming home holds a ticket there.
 ##
 ## While a ship is launched or drawn in it does not collide with the carrier (it passes within centimetres of its pad).
 ## A carrier with no power (a hulk, M10-T65, Q78) takes nobody in: a recall is refused and a fighter on its way back is let go.
@@ -64,13 +67,21 @@ var capture_gate: Callable = Callable()
 var native_bodies: bool = false
 ## Bays only: how many held craft each bay has (launching, coming back or drawn in), by bay name.
 var held_in_bay: Dictionary = {}
+## The launches waiting and the craft coming home, in their turn (`HangarTraffic`); a child of the dock.
+var traffic: TrafficControl = null
+var rules: HangarTraffic = null
 var _shell_m: float = -1.0  # the radius a craft flying home keeps from the carrier, m (native rows; found once)
 
 var _rows: ScsDockRows = ScsDockRows.new()
 var _pads: CarrierPads = CarrierPads.new()  # the docked ships and their drawing
 var _held: Dictionary = {}  # the ship's instance id -> {ship, cradle, driver, capability, tier_exempt}
-var _queue: Array[int] = []  # cradles waiting their turn to launch
 var _since_launch_s: float = INF
+
+
+func _init() -> void:
+	rules = HangarTraffic.new(self)
+	traffic = TrafficControl.new(rules)
+	add_child(traffic)
 
 
 ## Takes the hull's cradles. Call before the node enters the tree.
@@ -84,6 +95,9 @@ func _ready() -> void:
 	if hull != null:
 		hull.destroyed.connect(_on_carrier_destroyed)
 	set_physics_process(false)
+	var marker: Targetable = Targetable.of(get_parent())
+	traffic.label = "%s %s" % [marker.display_name if marker != null else String(get_parent().name),
+			"hangar" if cradles.is_bays() else "pads"]
 	if cradles.is_bays():
 		return  # bay craft are pooled ships, not drawn on a pad
 	var shown: MultiMeshInstance3D = _pads.build()
@@ -142,22 +156,25 @@ func dock_now(ship: Ship) -> bool:
 	return true
 
 
-## Launches every docked fighter, one after another. Returns how many this call sent on their way.
+## Launches every docked fighter, one after another: one ticket with its traffic control. Returns how many this call sent on
+## their way.
 func launch_all() -> int:
-	var added: int = 0
+	var entries: Array[Dictionary] = []
 	for i: int in cradles.count():
-		if cradles.states[i] == CarrierCradles.State.DOCKED and not _queue.has(i):
-			_queue.append(i)
-			added += 1
-	set_physics_process(not _queue.is_empty() or not _held.is_empty())
-	return added
+		if cradles.states[i] == CarrierCradles.State.DOCKED and not rules.pad_queued(i):
+			var ship: Ship = _pads.on_cradle[i]
+			entries.append({"cradle": i, "label": String(ship.name) if is_instance_valid(ship) else "pad %d" % i})
+	if not entries.is_empty():
+		rules.ask_launches(entries, "launch all")
+	set_physics_process(rules.queued_count() > 0 or not _held.is_empty())
+	return entries.size()
 
 
 ## Launches every docked fighter in the same tick, none waiting its turn (M8-T08: a carrier under attack that cannot jump
-## away). Returns how many left their cradles.
+## away): one group sent at once, launches still waiting with it. Returns how many left their cradles.
 func scramble() -> int:
 	var sent: int = 0
-	_queue.clear()
+	rules.clear()
 	for i: int in cradles.count():
 		if cradles.states[i] != CarrierCradles.State.DOCKED:
 			continue
@@ -231,6 +248,11 @@ func cradle_of(ship: Ship) -> int:
 	return int(entry.get("cradle", -1))
 
 
+## The holds of the ships under the dock's control, each `{ship, cradle, returning, flying}` (its traffic rules read them).
+func held_entries() -> Array:
+	return _held.values()
+
+
 ## The ships the dock holds now, launching or coming back.
 func held_ships() -> Array[Ship]:
 	var out: Array[Ship] = []
@@ -262,7 +284,7 @@ func abandon() -> Array[Ship]:
 ## Takes every docked fighter off its cradle and returns them, still out of play: the carrier has left, and their pool takes
 ## them back.
 func take_docked() -> Array[Ship]:
-	_queue.clear()
+	rules.clear()
 	return _pads.take_docked()
 
 
@@ -276,14 +298,18 @@ func reset() -> Array[Ship]:
 
 func _physics_process(delta: float) -> void:
 	_since_launch_s += delta
-	if not _queue.is_empty() and _since_launch_s >= launch_gap_s:
-		_launch(_queue.pop_front())
+	var queue: Array[Dictionary] = []
+	if not cradles.is_bays():
+		queue = rules.queue_of("")  # a pad's launches; a hangar's bays pump their own
+	if not queue.is_empty() and _since_launch_s >= launch_gap_s and rules.pad_may_launch():
+		rules.launched(queue[0])
+		_launch(int(queue[0]["cradle"]))
 	if not _held.is_empty():  # every row is a held ship's
 		if native_bodies:
 			_step_bodies(delta)
 		else:
 			_step_rows(delta)
-	set_physics_process(not _queue.is_empty() or not _held.is_empty())
+	set_physics_process((not cradles.is_bays() and rules.queued_count() > 0) or not _held.is_empty())
 
 
 # One tick of the ships under the dock's control: the kernel says where each goes, this applies it.
@@ -408,7 +434,9 @@ func _placed_event(key: int, event: int) -> void:
 # gate (doors, folds, lifts) must agree.
 func _may_capture(ship: Ship, entry: Dictionary) -> bool:
 	var index: int = int(entry["cradle"])
-	if cradles.is_bays() and cradles.states[index] != CarrierCradles.State.FREE:
+	if cradles.is_bays() and (cradles.states[index] != CarrierCradles.State.FREE or not rules.may_capture(ship, index)):
+		return false
+	if not cradles.is_bays() and not rules.pad_clear(index):
 		return false
 	if capture_gate.is_valid() and not bool(capture_gate.call(ship, index)):
 		return false
@@ -529,7 +557,7 @@ func _let_go(key: int, failed: bool) -> void:
 
 # The carrier died: its docked fighters die with it, each where it sat (Q28); the others are let go.
 func _on_carrier_destroyed(_info: HitInfo) -> void:
-	_queue.clear()
+	rules.clear()
 	for key: int in _held.keys():
 		_let_go(key, true)
 	_pads.lose_all(carrier(), _lose_docked)

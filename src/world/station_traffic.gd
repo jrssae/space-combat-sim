@@ -96,6 +96,9 @@ var _bay: TrafficBay = null
 var _cargo: TrafficCargo = null
 var _raids: StationRaids = null
 var _flow: TrafficFlow = null
+## The cargo bay's traffic control and its rules (Q138): the freighters and the player's cargo visit ask it.
+var cargo_rules: CargoTraffic = null
+var cargo_traffic: TrafficControl = null
 
 
 func _init() -> void:
@@ -109,6 +112,9 @@ func _ready() -> void:
 	_cargo = TrafficCargo.new(services, _ships, freighter_loading, freighter_unloading)
 	_raids = StationRaids.new(services, _ships)
 	_flow = TrafficFlow.new(services, _ships, _bay, _cargo)
+	cargo_rules = CargoTraffic.new(services, _ships, _cargo)
+	cargo_traffic = TrafficControl.new(cargo_rules, "Babylon 5 cargo bay")
+	add_child(cargo_traffic)
 	_load_data()
 	TrafficConsole.register(self)
 
@@ -135,14 +141,9 @@ func alive_of(kind: StringName) -> int:
 	return _ships.alive_of(kind)
 
 
-## How the cargo bay stands for the player's cargo visit (`TrafficCargo.cargo_bay_phase`).
-func cargo_bay_phase() -> CargoQueue.Phase:
-	return _cargo.cargo_bay_phase()
-
-
-## The player's cargo visit goes first: every freighter still positioning gives way. Returns how many gave way.
-func give_way_at_cargo_bay() -> int:
-	return _cargo.give_way_at_cargo_bay()
+## How the cargo bay stands for the player's cargo visit (`CargoTraffic.phase`).
+func cargo_bay_phase() -> CargoTraffic.Phase:
+	return cargo_rules.phase()
 
 
 ## Each freighter at the cargo bay or on its way there: its hull, unloading or loading, and what it does (`cargo status`).
@@ -150,7 +151,7 @@ func cargo_bay_ships() -> String:
 	return _cargo.cargo_text()
 
 
-## The cargo bay's waiting spot in the station's frame (`CargoQueue.spot`).
+## The cargo bay's waiting spot in the station's frame (`CargoTraffic.spot`).
 func cargo_wait_spot() -> Vector3:
 	return _cargo.cargo_wait_spot()
 
@@ -285,6 +286,15 @@ func bay_busy() -> bool:
 	return _bay.bay_busy()
 
 
+## The traffic's ships docking or undocking at the docking bay, for its traffic control (`BayTraffic`).
+func bay_entries() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry: Dictionary in _ships.own:
+		if (entry["kind"] == &"dock" or entry["kind"] == &"undock") and TrafficShips.still_ours(entry):
+			out.append(entry)
+	return out
+
+
 func _run_length(lane: Array[Dictionary]) -> float:
 	return TrafficPlaces.run_length(_ships.station(), _ships.gate(), lane)
 
@@ -367,15 +377,15 @@ func _step(i: int) -> void:
 	var done: bool = path != null and path.phase == BehaviourFollowPath.Phase.DONE
 	match entry["state"]:
 		&"transit":
-			# A docking ship waits its turn at its entry point, a freighter while the player's cargo visit has the cargo bay.
-			if done and not (kind == &"dock" and _ships.lane_busy()) and not (kind == &"freighter" and _ships.player_at_cargo_bay()):
+			# A docking ship waits its turn at its entry point, a freighter until the cargo bay's control lets it on the lane.
+			if done and not (kind == &"dock" and _ships.lane_busy()) and not (kind == &"freighter" and not cargo_rules.freighter_may_enter()):
 				var lane: Array[Dictionary] = _ships.plan.freighter if kind == &"freighter" else _ships.plan.dock_in
 				BehaviourFollowPath.attach(entry["brain"] as AiPilot, TrafficPlaces.lane_route(station(), services.world, kind, lane))
 				entry["state"] = &"lane"
 		&"shelter":  # standing off behind the station until the shelter is lifted
 			return
 		&"give_way":  # at the cargo bay's waiting spot while the player's cargo visit has the bay (Q138), then in after it
-			if not _ships.player_at_cargo_bay():
+			if cargo_rules.freighter_may_enter():
 				_cargo.resume_lane(entry)
 		&"airlock":  # an undocking ship waits in the void until the inner doors stand open
 			if sheltering:

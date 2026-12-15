@@ -198,11 +198,18 @@ func _put(at: Vector3, look: Vector3, velocity: Vector3) -> void:
 	var basis: Basis = Basis.looking_at(forward, up)
 	services.ship.reset_to(Transform3D(basis, at))
 	services.ship.linear_velocity = velocity
-	var wing: Wing = services.wings.player_wing() if services.wings != null else null
-	if wing != null:
-		for member: Combatant in wing.members():
-			if member.is_player or member.ship == null or not is_instance_valid(member.ship):
-				continue
-			member.ship.reset_to(Transform3D(basis, at + basis * wing.slot_offset(wing.slot_of(member))))
-			member.ship.linear_velocity = velocity
+	bring_wing(services, Transform3D(basis, at), velocity)
 	services.camera_rig.snap_chase()
+
+
+## Puts the player's wing in formation round `player_pose` (the player's, just moved there), riding with `velocity`: every
+## console move of the player brings its wing along (`goto`, `gate approach`).
+static func bring_wing(game: GameServices, player_pose: Transform3D, velocity: Vector3) -> void:
+	var wing: Wing = game.wings.player_wing() if game.wings != null else null
+	if wing == null:
+		return
+	for member: Combatant in wing.members():
+		if member.is_player or member.ship == null or not is_instance_valid(member.ship):
+			continue
+		member.ship.reset_to(Transform3D(player_pose.basis, player_pose * wing.slot_offset(wing.slot_of(member))))
+		member.ship.linear_velocity = velocity

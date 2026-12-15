@@ -22,7 +22,9 @@ whichever shard they land in, exactly as in the unsharded run.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -35,22 +37,25 @@ TESTS_DIR = ROOT / "tests"
 # mean of the small files, 0.46 s, rounded up), so a new heavy file lands somewhere sensible even before someone adds it here.
 # Refresh it by re-running that parse over a new run's shard logs (`gh run view <id> --log --job <id>`).
 WEIGHTS: dict[str, float] = {
-    "integration/test_civilian_escort_crossing.gd": 600,
+    "integration/test_civilian_escort_crossing.gd": 354,
     # These two measured on a local run, which matched CI within a second for the earlier full hull sweep (1 442 s here,
     # 1 443 s on CI).
     "integration/test_gate_line_up_hulls.gd": 461,
     "integration/test_gate_civilian_departure.gd": 533,
     "integration/test_civilian_escort_waves.gd": 120,
     "integration/test_civilian_escort.gd": 57,
+    # Measured on a local run.
+    "integration/test_civilian_flee_stop_short.gd": 96,
     "integration/test_cargo_bay.gd": 202,
     "integration/test_cargo_bay_convoys.gd": 178,
-    "integration/test_tier_outcomes.gd": 348,
+    "integration/test_tier_outcomes.gd": 45,
     "integration/test_liner_visit.gd": 306,
     "integration/test_encounters.gd": 107,
     "integration/test_encounters_pace.gd": 182,
     "integration/test_tutorial.gd": 276,
     "integration/test_station_goto.gd": 255,
     "integration/test_gate_jump_at_speed.gd": 242,
+    "integration/test_faction_fights.gd": 200,
     "integration/test_docking.gd": 114,
     "integration/test_docking_wings.gd": 125,
     "integration/test_gate_jump_hazards.gd": 235,
@@ -58,11 +63,8 @@ WEIGHTS: dict[str, float] = {
     "unit/test_cargo_carry_clearance.gd": 216,
     "integration/test_strike_carrier.gd": 90,
     "integration/test_strike_carrier_flight.gd": 124,
-    "integration/test_centauri_sentri_fight.gd": 211,
-    "integration/test_drazi_sky_serpent_fight.gd": 211,
     "integration/test_launch_bay.gd": 70,
     "integration/test_launch_bay_wings.gd": 132,
-    "integration/test_narn_frazi_fight.gd": 200,
     "integration/test_freighter_cargo.gd": 187,
     "integration/test_brain_tolerance.gd": 181,
     "integration/test_gate_jumps_back_to_back.gd": 169,
@@ -73,7 +75,6 @@ WEIGHTS: dict[str, float] = {
     "unit/test_tier_fire.gd": 129,
     "integration/test_wing_gaps.gd": 106,
     "integration/test_station_run.gd": 100,
-    "integration/test_minbari_nial_fight.gd": 99,
     "integration/test_vortex_keep_out.gd": 99,
     "integration/test_ship_dock.gd": 97,
     "integration/test_bench.gd": 30,
@@ -81,14 +82,12 @@ WEIGHTS: dict[str, float] = {
     "integration/test_bench_arrivals.gd": 21,
     "integration/test_gravity_orbit.gd": 93,
     "integration/test_station_tour.gd": 93,
-    "integration/test_docking_traffic.gd": 92,
     "integration/test_liner_traffic.gd": 91,
     "integration/test_ai_attack.gd": 90,
     "integration/test_turret_defense.gd": 89,
     "integration/test_rebase_in_play.gd": 86,
     "integration/test_capital_brain.gd": 76,
     "integration/test_nav_goto.gd": 73,
-    "integration/test_station_jolt_cost.gd": 70,
     "integration/test_ai_ram.gd": 68,
     "integration/test_civilian_flight.gd": 66,
     "integration/test_speed_and_autotrack.gd": 64,
@@ -147,9 +146,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_frame_return.gd": 23,
     "integration/test_capital_far_fire_threads.gd": 22,
     "integration/test_free_flight_all_ships.gd": 22,
-    "integration/test_mine_cost.gd": 21,
     "integration/test_mine_field_threads.gd": 21,
-    "integration/test_ai_think_time.gd": 20,
     "integration/test_blast_landing_parity.gd": 19,
     "integration/test_capital_far_fleet.gd": 19,
     "integration/test_centauri_minbari_craft.gd": 19,
@@ -279,7 +276,20 @@ def wall_clock(files: list[str]) -> list[str]:
     return out
 
 
+# Full-run files (tests/fixtures/full_tests.gd) skip themselves unless GUT_FULL=1 (run_tests.sh --full, CI's nightly and manual
+# runs), so outside such a run they weigh what a skipped file does.
+FULL_MARKER = "return FullTests.skip_reason()"
+
+
+@functools.cache
+def full_only(path: str) -> bool:
+    source = ROOT / path.removeprefix("res://")
+    return source.is_file() and FULL_MARKER in source.read_text(encoding="utf-8")
+
+
 def weight(path: str) -> float:
+    if os.environ.get("GUT_FULL") != "1" and full_only(path):
+        return DEFAULT_WEIGHT
     return WEIGHTS.get(path.removeprefix("res://tests/"), DEFAULT_WEIGHT)
 
 

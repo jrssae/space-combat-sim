@@ -220,17 +220,16 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	f.target_closing_mps = t.closing_mps
 	f.target_hull = t.hull_fraction
 	f.target_relation = Factions.relation(input.faction, t.faction)
-	f.target_color = Factions.contact_color(f.target_relation, t.role == Targetable.Role.CIVILIAN)  # a civilian is not an ally (M7-T56)
+	f.target_color = TargetCategories.color_for(f.target_relation, t.role)  # its category's: a civilian is not an ally (M7-T56)
 	if t.role == Targetable.Role.BEACON:
 		f.target_nav = true
-		f.target_color = TargetCategories.COLORS[TargetCategories.Category.NAVIGATION]
 	if input.target_unknown:
 		# Too far to tell what it is (M5-T25): no name, no hull, no faction colour.
 		f.target_name = TargetMenu.UNKNOWN_LABEL
 		f.target_iff = ""
 		f.target_hull = -1.0
 		f.target_relation = Factions.Relation.NEUTRAL
-		f.target_color = Factions.UNIDENTIFIED_COLOR
+		f.target_color = TargetCategories.COLORS[TargetCategories.Category.UNKNOWN]
 		f.target_nav = false
 	if f.target_nav and input.approach_cue != null:
 		_cue(input.approach_cue, f)
@@ -303,7 +302,7 @@ static func edge_arrow(input: HudInput, f: HudFrame, point: Vector3) -> Dictiona
 
 # The route's next waypoint: a marker where it projects, or an edge arrow, with its label and range. A waypoint that sits
 # on the selected target shows no marker of its own: the target's mark already names it and gives its range, and two labels
-# on one spot ran into each other (M8-T33's play-test). Its diamond on the radar stays.
+# on one spot ran into each other (M8-T33's play-test). Its square brackets on the radar stay.
 static func _waypoint(input: HudInput, f: HudFrame) -> void:
 	if not input.has_waypoint:
 		return
@@ -335,6 +334,7 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.fuel_unlimited = input.fuel_unlimited
 	f.own_layout = input.damage_layout
 	f.own_zones = input.damage_zones
+	f.own_wire = input.own_wire
 	f.charge_fraction = clampf(input.charge_fraction, 0.0, 1.0)
 	f.armed = input.armed
 	f.fire_mode = input.fire_mode
@@ -407,6 +407,8 @@ static func _radar(input: HudInput, f: HudFrame) -> void:
 	if input.target != null and input.target.damage_layout != DamageZones.Layout.NONE and not input.target_unknown:
 		f.target_layout = input.target.damage_layout
 		f.target_zones = input.target.damage_zones
+	if input.target != null and input.target_wire != null and not input.target_unknown:
+		f.target_wire = input.target_wire
 		var outline := Vector2(150.0, 112.0) * f.scale
 		if input.cockpit:
 			f.target_silhouette_rect = Rect2(f.radar_centre + Vector2(f.radar_radius_px + 28.0 * f.scale, -outline.y * 0.5), outline)

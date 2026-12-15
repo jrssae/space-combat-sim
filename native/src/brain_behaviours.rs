@@ -25,6 +25,7 @@ mod evade;
 mod follow_path;
 mod formation;
 mod guard;
+mod idle;
 mod mirror;
 mod rally;
 mod ram;
@@ -393,7 +394,8 @@ pub struct Context {
     pub current_target_id: i64,
     /// A flight of three's rules (M8-T19): `cover` draws the pilot onto whoever attacks a flight-mate (`wing_ids`); a
     /// wingman farther than `cohesion_m` from its lead (0: no limit) has `strayed` and attacks nothing until it is back
-    /// within `rejoined_m`. `strayed` is the brain's own, worked out every think.
+    /// within `rejoined_m`. `strayed` is the brain's own, worked out every think. The lead gets only `rejoined_m`:
+    /// idle, it waits for a wingman out past it (`idle`).
     pub cover: bool,
     pub cohesion_m: f64,
     pub rejoined_m: f64,
@@ -786,6 +788,7 @@ impl Brain {
     }
 
     fn switch_to(&mut self, index: i32) {
+        let fled = self.current_kind() == i32::from(KIND_RETREAT);
         self.current = index;
         self.dwell_s = 0.0;
         self.switches += 1;
@@ -793,7 +796,11 @@ impl Brain {
             KIND_ATTACK => self.attack.enter(),
             KIND_EVADE => self.evade.enter(),
             KIND_FORMATION => self.formation.enter(),
-            KIND_FOLLOW_PATH => self.path.enter(),
+            KIND_FOLLOW_PATH => {
+                self.path.enter();
+                // Back to the route from a flee: the leg there goes round the big hulls (a civilian's only).
+                self.path.rejoining = fled;
+            }
             _ => {}
         }
     }

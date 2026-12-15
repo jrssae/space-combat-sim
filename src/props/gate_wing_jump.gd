@@ -1,13 +1,16 @@
 class_name GateWingJump
 extends RefCounted
 ## The player's wingmen when the player jumps through the gate (M8-T17; maintainer, 2026-11-20). Under FORM ON ME or FORM UP,
-## HOLD FIRE they follow the player through: spared by its departure vortex from the start, flown in by the gate right behind
-## the player, and brought out with the player, side by side, on the round trip. Those within `GateJump.FOLLOW_RANGE_M` of the
-## mouth as the run-in starts count: the gate paces them in to cross the mouth `GateJump.FOLLOW_TRAIL_S` after the player, one
-## `GateJump.FOLLOW_SPACING_S` apart, and the vortex is held open for them (`holding`, the jump's `HOLD` with the camera on the
-## gate) until the last is through, or at once called off if one dies or the order changes; the others veer off. Under any other order
-## the wing breaks off (`Wing.leader_away`, as while the player docks), keeps clear of the vortex like every AI pilot
-## (`VortexKeepOuts`) and rejoins once the player is back. `JumpgateHost` calls it on `GateJump`'s events.
+## HOLD FIRE they follow the player through: spared by its departure vortex from the start, flown in right behind the player,
+## and brought out with the player, side by side, on the round trip. The player and its followers ask the gate's traffic
+## control as one group: a wingman whose run to the mouth, at its own run-in speed, ends within
+## `GateJump.FOLLOW_WINDOW_S` of the player's is in it, paced in to cross the mouth `GateJump.FOLLOW_TRAIL_S` after the player,
+## one `GateJump.FOLLOW_SPACING_S` apart, on its own lane; the vortex is held open for them (`holding`, the jump's `HOLD` with
+## the camera on the gate) until the last is through, or at once called off if one dies or the order changes. The others stay:
+## the wing breaks off while the player is away (`Wing.leader_away`, as while the player docks), so nobody flies formation on
+## the hidden player parked behind the gate, and rejoins once it is back. Under any other order the whole wing breaks off the
+## same way and keeps clear of the vortex like every AI pilot (`VortexKeepOuts`). `JumpgateHost` calls it on `GateJump`'s
+## events.
 
 ## The orders under which the wingmen go through with the player.
 const FOLLOW_ORDERS: Array[AiContext.Order] = [AiContext.Order.FORM_ON_ME, AiContext.Order.FORM_HOLD_FIRE]
@@ -35,6 +38,8 @@ var sent: Array[Combatant] = []
 var away: Array[Combatant] = []
 ## Whether the wing broke off for this jump (an order that does not follow).
 var detached: bool = false
+## Wingmen that stayed behind this jump (outside the group's window, or let go when the hold was called off).
+var stayed: Array[Combatant] = []
 ## Followers carried through with the player so far, and holds called off early (readouts).
 var carried: int = 0
 var called_off: int = 0
@@ -82,28 +87,53 @@ func step() -> void:
 		_watch_hold()
 
 
-## The run-in starts, the player at the mouth in `eta_s`: the followers in range are handed to the gate, paced to trail the
-## player through the mouth; the rest veer off.
-func on_run_in(eta_s: float) -> void:
+## The run-in starts, the player at the mouth in `eta_s`: the player and the followers inside the group's window ask the gate
+## as one group (`player` first, `on_player_through` its call), the followers paced to trail the player through the mouth; the
+## rest stay.
+func on_run_in(eta_s: float, player: Ship = null, on_player_through: Callable = Callable()) -> void:
 	if gate == null or not is_instance_valid(gate) or _sent_all:
+		if player != null and gate != null and is_instance_valid(gate):
+			gate.traffic.ask_departure([player] as Array[Node3D], on_player_through, {"swallow_s": GateJump.SWALLOW_S},
+					String(player.name))
 		return
 	var mouth: Vector3 = gate.vortex.true_frame().origin
 	var going: Array[Combatant] = []
 	for member: Combatant in followers.duplicate():
-		if _usable(member) and member.ship.global_position.distance_to(mouth) <= GateJump.FOLLOW_RANGE_M:
+		if _usable(member) and run_s(member.ship, mouth, services.world.rest_velocity()) <= maxf(eta_s, 0.0) + GateJump.FOLLOW_WINDOW_S:
 			going.append(member)
 		else:
-			_let_go(member)  # too far to wait for: it keeps clear and rejoins after
+			_stay(member)  # its run ends too long after the player's: it stays and rejoins after
 	var lanes: Dictionary = lanes_for(going, gate)
 	var at: float = SimClock.now() + maxf(eta_s, 0.0) + GateJump.FOLLOW_TRAIL_S
+	var ships: Array[Node3D] = []
+	var per_ship: Array = []
+	if player != null:
+		ships.append(player)
+		per_ship.append({"on_through": on_player_through, "z": gate.to_local(player.global_position).z})
 	for member: Combatant in going:
 		gate.vortex.spare(member.ship)
-		gate.send_departure(member.ship, _through.bind(member), GateJump.SWALLOW_S, at, lanes[member])
+		ships.append(member.ship)
+		per_ship.append({"on_through": _through.bind(member), "at_mouth_s": at, "lane": lanes[member],
+				"z": gate.to_local(member.ship.global_position).z})
 		for other: Combatant in sent:
 			member.ship.add_collision_exception_with(other.ship)  # flown in together: they never ram each other
 		sent.append(member)
 		at += GateJump.FOLLOW_SPACING_S
+	if not ships.is_empty():
+		for ship: Node3D in ships:
+			gate.cancel_departure(ship)
+		gate.traffic.ask_departure(ships, Callable(), {"swallow_s": GateJump.SWALLOW_S, "per_ship": per_ship},
+				"%s's wing" % player.name if player != null else "wing")
 	_sent_all = true
+
+
+## Seconds `ship` takes to reach `mouth` at its own run-in speed (`GateTraffic`'s: what its mains give it from where it is,
+## its speed against `rest` counted, at most `Jumpgate.AI_RUN_IN_MPS`).
+static func run_s(ship: Ship, mouth: Vector3, rest: Vector3) -> float:
+	var d: float = ship.global_position.distance_to(mouth)
+	var a_main: float = ShipCapability.from_spec(ship.spec, ship.get_layout()).a_main if ship.spec != null else 0.0
+	var speed: float = minf(Jumpgate.AI_RUN_IN_MPS, sqrt((ship.linear_velocity - rest).length_squared() + a_main * d))
+	return d / maxf(speed, 1.0)
 
 
 ## Each follower's lane across the mouth (x, y in the gate's frame): lanes `LANE_SPACING_M` apart, handed out in the order the
@@ -180,7 +210,7 @@ func take_rest() -> void:
 		if inside:
 			_take_away(member)
 		else:
-			_let_go(member)
+			_stay(member)
 
 
 # A follower died or the order no longer follows while the vortex is held: nobody else is waited for, the vortex closes.
@@ -191,7 +221,9 @@ func _watch_hold() -> void:
 			lost = true
 	if not lost and (wing == null or follows(wing.order)):
 		if holding():
-			gate.vortex.extend(KEEP_OPEN_S)
+			# Only its own (departure) opening: an arrival running first closes on time, so the player's can open after it.
+			if gate.vortex.direction == JumpVortex.Direction.DEPARTURE:
+				gate.vortex.extend(KEEP_OPEN_S)
 		else:
 			_close_behind()
 		return
@@ -208,7 +240,7 @@ func _watch_hold() -> void:
 			if inside or committed:
 				_take_away(member)  # in the mouth already, or too fast to stop short of it: it goes through with the player
 				continue
-			_let_go(member)  # still well outside: it keeps clear of the closing vortex
+			_stay(member)  # still well outside: it keeps clear of the closing vortex and stays
 		sent.erase(member)
 	_close_behind()
 
@@ -232,12 +264,18 @@ func _committed(member: Combatant, frame: Transform3D) -> bool:
 	return closing * closing / (2.0 * brake) >= -local.z - IN_THE_MOUTH_M
 
 
-# A follower that does not go through after all: no longer spared, so it keeps clear like every AI pilot.
-func _let_go(member: Combatant) -> void:
+# A follower that does not go through after all: no longer spared, so it keeps clear like every AI pilot, and the wing breaks
+# off while the player is away: nobody flies formation on the hidden player parked behind the gate.
+func _stay(member: Combatant) -> void:
 	followers.erase(member)
 	_unlink(member)
 	if _usable(member) and is_instance_valid(gate):
 		gate.vortex.unspare(member.ship)
+	if not stayed.has(member):
+		stayed.append(member)
+	if wing != null and not wing.leader_away:
+		wing.leader_away = true
+		services.wings.refresh(wing)
 
 
 ## The player is coming out of the arrival: the followers come out beside it, the same way.
@@ -266,7 +304,7 @@ func finish() -> void:
 	for member: Combatant in away:  # never brought out (the jump ended early): back at the gate's way out, in sight
 		if is_instance_valid(member) and is_instance_valid(member.ship) and is_instance_valid(gate):
 			_restore(member, gate.arrival_transform(), gate.arrival_velocity() + services.world.rest_velocity())
-	if detached and wing != null:
+	if (detached or not stayed.is_empty()) and wing != null:
 		wing.leader_away = false
 		services.wings.refresh(wing)
 	if wing != null and wing.jumping:
@@ -277,6 +315,7 @@ func finish() -> void:
 	_sent_all = false
 	away.clear()
 	_kept.clear()
+	stayed.clear()
 	detached = false
 	wing = null
 

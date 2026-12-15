@@ -11,12 +11,12 @@ extends Node3D
 ## up at the departure point in front and fly in along +Z (`hardpoints.json`). The gate is at rest and has no hull: bolts pass it,
 ## ships bounce off its arms.
 ##
-## Traffic: `request_arrival` opens the blue vortex and places the waiting ships once it is fully open (a group comes through
-## one opening, `arrivals_per_tick` at most a tick when set), each brought out of the funnel's black ring by `bring_through`;
-## `send_departure` watches a ship flying in, opens the orange vortex as it nears, takes it on down the funnel once it crosses
-## the mouth (M6-T22, `VortexTransits`) and hands it back through `on_through` when it vanishes at the ring. The vortex stays
-## open while any ship is in its funnel. The rules for who flies where are the callers' (missions, encounters, the player's
-## jump); the gate only keeps the vortex in step with them. Spawned through `World` from a scenario's `jumpgate` prop.
+## Traffic: every ship goes through the gate's traffic control (`traffic`, rules `GateTraffic`), never the gate itself: it
+## decides who goes when, tells each ship what to do and opens the vortex for it. An arrival's ships are placed once the blue
+## vortex is fully open (a group through one opening, `arrivals_per_tick` at most a tick when set), each brought out of the
+## funnel's black ring by `bring_through`; a departing ship crossing the mouth while the orange vortex lets it pass goes on down
+## the funnel (`through_mouth`, M6-T22, `VortexTransits`) and is handed back through its `on_through` when it vanishes at the
+## ring. The vortex stays open while any ship is in its funnel. Spawned through `World` from a scenario's `jumpgate` prop.
 ##
 ## Far away (M6-T15): its `FarProp` draws the body, vortex and lamps shrunk toward the eye past the far plane, then a far dot
 ## once the gate is a few pixels across, so it is seen out to its 1 000 km broadcast range with no pop.
@@ -42,7 +42,7 @@ const FALLBACK_REACH_M: float = 2200.0
 ## A departing ship this close to the mouth, in front, may open the vortex, once it is lined up and due
 ## (`GateFacing.due_to_open`): a ship at the run-in speed is due about here.
 const DEPARTURE_OPEN_M: float = 1600.0
-## A run-in paced to a time (`send_departure`'s `at_mouth_s`) flies no slower and no faster than this.
+## A run-in paced to a time (a departure's `at_mouth_s`, `GateTraffic`) flies no slower and no faster than this.
 const PACED_MIN_MPS: float = 40.0
 const PACED_MAX_MPS: float = 400.0
 ## While a departing ship is on its way in, the vortex is kept open at least this much longer each tick.
@@ -83,8 +83,8 @@ var radius_m: float = DEFAULT_RADIUS_M
 var arrival_point: Vector3 = DEFAULT_ARRIVAL
 var arrival_forward: Vector3 = Vector3.FORWARD
 var departure_point: Vector3 = DEFAULT_DEPARTURE
-## Departures fly +Z (`Vector3.BACK`): the gate's run-in for the ships it flies (`_fly_in`, its join point,
-## `GateLineUp`) assumes it.
+## Departures fly +Z (`Vector3.BACK`): the lane run its departing ships fly (`GateTraffic`, its join point, `GateLineUp`)
+## assumes it.
 var departure_forward: Vector3 = Vector3.BACK
 ## Ships placed through an arrival and handed back through a departure (tests, console).
 var arrived: int = 0
@@ -95,17 +95,13 @@ var missed: int = 0
 ## ticks so no single tick pays for all of it.
 var arrivals_per_tick: int = 0
 
-var _pending_arrivals: Array[Callable] = []
-var _order := GateDepartureOrder.new()  # which goes first, an asked-for arrival or a departure that cannot stop
-var _arrival_tick: int = -1  # the physics tick `_arrived_this_tick` counts in
-var _arrived_this_tick: int = 0
+## Who goes through next: the gate's traffic control, its rules `GateTraffic`.
+var traffic: TrafficControl = null
 # Per activation glow: the lamp's station rank (0 the front), or -1 for a back end.
 var _glow_ranks: PackedInt32Array = PackedInt32Array()
 var _stations: int = 0
 # The glows are at their steady levels (nothing to update until the next activation).
 var _steady: bool = false
-# One entry per departing ship: {body: Node3D, on_through: Callable, z: float (gate-local z last tick)}.
-var _departures: Array[Dictionary] = []
 
 static var _shared_loaded: bool = false
 static var _shared_mesh: Mesh = null
@@ -131,9 +127,12 @@ func _init() -> void:
 	add_to_group(WorldFrame.SHIFTABLE_GROUP)
 	add_to_group(WorldFrame.ANCHORED_GROUP)
 	add_to_group(GROUP)
+	traffic = TrafficControl.new(GateTraffic.new(self))
+	add_child(traffic)
 
 
 func _ready() -> void:
+	traffic.label = display_name
 	_load_shared()
 	body.mesh = _shared_mesh
 	_mark_hull(body)
@@ -174,11 +173,6 @@ func _mark_hull(mesh_instance: MeshInstance3D) -> void:
 		mesh_instance.set_surface_override_material(i, _marked[source])
 
 
-func _physics_process(_delta: float) -> void:
-	_step_arrivals()
-	_step_departures()
-
-
 func _process(_delta: float) -> void:
 	update_activation()
 
@@ -217,42 +211,25 @@ func activation_level(rank: int) -> float:
 	return GateActivation.lamp_level(rank, _stations, vortex.age_s) if vortex.is_active() else GateActivation.STEADY_LEVEL
 
 
-## Opens the arrival vortex (or joins the one opening) and calls `place` once it is fully open; `place` puts the ship at
-## `arrival_transform` itself. An opening the other way is let finish first; with `wins` no departure holds it (the player's).
-func request_arrival(place: Callable, wins: bool = false) -> void:
-	_order.arrival_wins = _order.arrival_wins or wins
-	_pending_arrivals.append(place)
-	_step_arrivals()
-
-
-## Watches `ship` flying in: the departure vortex opens as it nears and `on_through(ship)` runs once it crosses the vortex.
-## `swallow_s` > 0: from the mouth to the ring in that many seconds, whatever its speed (the player's jump, M8-T29).
-## `at_mouth_s` >= 0 (SimClock time): the gate paces its run-in to cross the mouth then (a wingman trailing the player, M8-T17),
-## on its own `lane` (x, y in the gate's frame, parallel to the axis), so ships sent together never meet on the axis.
-func send_departure(ship: Node3D, on_through: Callable, swallow_s: float = 0.0, at_mouth_s: float = -1.0,
-		lane: Vector2 = Vector2.ZERO) -> void:
-	cancel_departure(ship)
-	_departures.append({"body": ship, "on_through": on_through, "z": to_local(ship.global_position).z, "swallow_s": swallow_s,
-			"at_mouth_s": at_mouth_s, "lane": lane})
-
-
 ## Stops watching `ship` (it was destroyed, or its mission changed its mind); one already in the funnel is let go there, whole.
 func cancel_departure(ship: Node3D) -> void:
 	var transits: VortexTransits = VortexTransits.for_node(self)
 	if transits != null:
 		transits.cancel_departure(ship)
-	for i: int in range(_departures.size() - 1, -1, -1):
-		if _departures[i]["body"] == ship:
-			_release_flown(_departures[i])
-			_departures.remove_at(i)
+	traffic.cancel(ship)
 
 
 func pending_arrivals() -> int:
-	return _pending_arrivals.size()
+	return traffic.pending_arrivals()
 
 
 func departing() -> int:
-	return _departures.size()
+	return traffic.departures().size()
+
+
+## The departing ships' entries, in the order asked (the crossing meter reads them).
+func departures() -> Array[Dictionary]:
+	return traffic.departures()
 
 
 ## Brings `body`, just placed at `arrival_transform(offset)` with its exit velocity, out of the open arrival vortex (M6-T22): it
@@ -293,166 +270,28 @@ func departure_route(world: WorldFrame, cruise_mps: float) -> Route:
 	return route
 
 
-func _step_arrivals() -> void:
-	if _pending_arrivals.is_empty() or vortex == null:
-		return
-	if vortex.is_open_for(JumpVortex.Direction.ARRIVAL):
-		var tick: int = Engine.get_physics_frames()
-		if tick != _arrival_tick:
-			_arrival_tick = tick
-			_arrived_this_tick = 0
-		var take: int = _pending_arrivals.size()
-		if arrivals_per_tick > 0:
-			take = mini(take, maxi(arrivals_per_tick - _arrived_this_tick, 0))
-		var waiting: Array[Callable] = _pending_arrivals.slice(0, take)
-		_pending_arrivals = _pending_arrivals.slice(take)
-		_order.arrival_wins = _order.arrival_wins and not _pending_arrivals.is_empty()
-		_arrived_this_tick += take
-		for place: Callable in waiting:
-			if place.is_valid():
-				place.call()
-				arrived += 1
-		return
-	if vortex.open_in_s(JumpVortex.Direction.ARRIVAL) == INF and not _order.departure_first(self, _departures):
-		open_vortex(JumpVortex.Direction.ARRIVAL)  # refused while a departure runs: tried again next tick
-
-
-func _step_departures() -> void:
-	if _departures.is_empty() or vortex == null:
-		return
-	for i: int in range(_departures.size() - 1, -1, -1):
-		var entry: Dictionary = _departures[i]
-		var ship := entry["body"] as Node3D
-		if not is_instance_valid(ship) or not ship.is_inside_tree() or not ship.is_visible_in_tree():
-			_release_flown(entry)
-			_departures.remove_at(i)
-			continue
-		if vortex.is_active() and vortex.direction == JumpVortex.Direction.DEPARTURE:
-			vortex.spare(ship)  # on its way through: neither killed nor kept out by it (M8-T17)
-		if arrival_first():
-			_hold_back(entry)
-			continue
-		var local: Vector3 = to_local(ship.global_position)
-		var was_z: float = entry["z"]
-		entry["z"] = local.z
-		# Taken only inside the mouth with its jump axis on the gate's (Q14); anything else crossing is a miss and goes round.
-		var inside: bool = fit.contains(Vector2(local.x, local.y), THROUGH_RADIUS) \
-				and GateFacing.aligned(ship, global_basis * departure_forward)
-		if was_z < 0.0 and local.z >= 0.0 and inside and vortex.is_passable_for(JumpVortex.Direction.DEPARTURE):
-			_departures.remove_at(i)
-			var swallow: float = float(entry.get("swallow_s", 0.0))
-			_through_mouth(ship, entry["on_through"] as Callable, swallow if swallow > 0.0 else AI_SWALLOW_S)
-			continue
-		if was_z < 0.0 and local.z >= 0.0 and local.length() <= LINE_UP_ZONE_M:
-			_missed(entry)  # past the plane beside the mouth or before it opened (far off, a crossing is no departure)
-		if local.z < 0.0:
-			entry.erase("behind")
-		if local.z < 0.0 and local.length() <= LINE_UP_ZONE_M or entry.has("behind") or entry.has("driver"):
-			_fly_in(entry, ship, local)
-		entry["ready"] = local.z < 0.0 and local.length() <= DEPARTURE_OPEN_M \
-				and GateFacing.lined_up_to_open(entry, ship, local, global_basis * departure_forward, fit)  # Q14
-		if entry["ready"] and GateFacing.due_to_open(self, entry, ship, local):
-			if not open_vortex(JumpVortex.Direction.DEPARTURE):
-				continue  # an arrival is running: it opens once that one has closed
-			vortex.extend(DEPARTURE_KEEP_S)
-	if _departures.is_empty() and vortex.direction == JumpVortex.Direction.DEPARTURE and vortex.passing == 0:
-		vortex.close()
-
-
-# A departing AI ship in front of the gate: the gate flies it (its pilot set aside), lining it up on the axis and running it in at
-# the run-in's speed as far as its mains can take it, so a civilian jumps briskly and on the axis instead of slowing for the gate.
-# The player's own jump has its own autopilot (`GateAutopilot` through `JumpgateHost`).
-func _fly_in(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
-	var body := ship as Ship
-	var driver: AiPilotDriver = _pilot_of(ship)
-	if body == null or body.spec == null or driver == null:
-		return
-	if not entry.has("capability"):
-		entry["capability"] = ShipCapability.from_spec(body.spec, body.get_layout())
-		entry["driver"] = driver
-		driver.in_passage = true
-		if collision_body != null:
-			body.add_collision_exception_with(collision_body)  # flown by the gate: never against its own arms
-	var capability: ShipCapability = entry["capability"]
-	var transits: VortexTransits = VortexTransits.for_node(self)
-	var velocity: Vector3 = body.linear_velocity - (transits.rest_velocity() if transits != null else Vector3.ZERO)
-	var axis: Vector3 = (global_basis * departure_forward).normalized()
-	var speed: float = minf(AI_RUN_IN_MPS, sqrt(velocity.length_squared() + capability.a_main * local.length()))
-	var at_mouth: float = float(entry.get("at_mouth_s", -1.0))
-	if at_mouth >= 0.0:  # paced to cross the mouth on time
-		speed = clampf(local.length() / maxf(at_mouth - SimClock.now(), 0.25), PACED_MIN_MPS, PACED_MAX_MPS)
-	var cmd: FlightCommand
-	var lane: Vector2 = entry.get("lane", Vector2.ZERO)
-	var lined: bool = local.z < 0.0 and GateLineUp.latched(bool(entry.get("lined_up", false)), local,
-			global_basis.inverse() * velocity, lane, fit, capability)
-	entry["lined_up"] = lined
-	if lined:  # held short while the vortex cannot take it (closing, or shut with the ship near and not yet in line to open it)
-		cmd = GateLineUp.run_in_command(global_transform * Vector3(lane.x, lane.y, 0.0), axis, local, body, velocity, speed,
-				vortex.open_in_s(JumpVortex.Direction.DEPARTURE), vortex.is_active() or local.length() <= DEPARTURE_OPEN_M
-				and not entry.get("ready", false), capability, at_mouth >= 0.0)
-	else:
-		cmd = GateLineUp.command(global_transform, local, velocity, body.global_basis, lane, speed, fit, capability,
-				GateFacing.reverse(body))
-	body.set_flight_command(cmd)
-
-
-# A departing ship the gate was flying is given back to its pilot (its departure called off).
-func _release_flown(entry: Dictionary) -> void:
-	var driver: AiPilotDriver = entry.get("driver")
-	if driver != null and is_instance_valid(driver):
-		driver.in_passage = false
-	var ship := entry.get("body") as PhysicsBody3D
-	if ship != null and is_instance_valid(ship) and collision_body != null:
-		ship.remove_collision_exception_with(collision_body)
-
-
 ## Whether an arrival has the gate now (asked for, or its vortex running): it goes first and every departure waits (M8-T17),
 ## but one asked for waits for a departure that can no longer stop short of the plane (`GateDepartureOrder`).
 func arrival_first() -> bool:
-	return not _pending_arrivals.is_empty() and not _order.departure_first(self, _departures) \
-			or vortex.is_active() and vortex.direction == JumpVortex.Direction.ARRIVAL
+	return (traffic.rules as GateTraffic).arrival_first(traffic)
 
 
-# A departing ship crossed the plane near the gate unswallowed: counted; one with an AI pilot is the gate's from now on, flown
-# round the arms to the front and in (`GateLineUp.command`). The player's or a capital's own helm brings it round.
-func _missed(entry: Dictionary) -> void:
-	if _pilot_of(entry["body"] as Node) != null:
-		entry["behind"] = true
-	entry["lined_up"] = false
-	missed += 1
-	push_warning("Jumpgate: %s crossed the plane without being swallowed" % (entry["body"] as Node).name)
-
-
-# A departing ship waits while an arrival has the gate: the gate stops flying it, so its own pilot keeps it clear of the mouth
-# and the way out (the keep-out); it is flown in again once the arrival is through.
-func _hold_back(entry: Dictionary) -> void:
-	if entry.has("driver"):
-		_release_flown(entry)
-		for key: String in ["capability", "driver", "lined_up"]:
-			entry.erase(key)
-	var local: Vector3 = to_local((entry["body"] as Node3D).global_position)
-	if float(entry["z"]) < 0.0 and local.z >= 0.0 and local.length() <= LINE_UP_ZONE_M:
-		_missed(entry)  # its own pilot took it across the plane: the gate brings it round once the arrival is through
-	entry["z"] = local.z
-	held_back += 1
-
-
-# The AI pilot flying `ship`, or null (the player, a capital).
-static func _pilot_of(ship: Node) -> AiPilotDriver:
+## The AI pilot flying `ship`, or null (the player, a capital).
+static func pilot_of(ship: Node) -> AiPilotDriver:
 	for child: Node in ship.get_children():
 		if child is AiPilotDriver and (child as AiPilotDriver).brain != null:
 			return child as AiPilotDriver
 	return null
 
 
-# A departing ship crossed the mouth: it flies on down the funnel to the ring (M6-T22) and is handed back from there.
-func _through_mouth(ship: Node3D, on_through: Callable, swallow_s: float = 0.0) -> void:
+## A departing ship crossed the mouth: it flies on down the funnel to the ring (M6-T22) and is handed back from there.
+func through_mouth(ship: Node3D, on_through: Callable, swallow_s: float = 0.0) -> void:
 	var through: Callable = func(body: Node3D) -> void:
 		departed += 1
 		if body is PhysicsBody3D and is_instance_valid(body) and collision_body != null:
 			(body as PhysicsBody3D).remove_collision_exception_with(collision_body)
 		on_through.call(body)
-		if _departures.is_empty() and vortex.passing == 0 and vortex.direction == JumpVortex.Direction.DEPARTURE:
+		if traffic.departures().is_empty() and vortex.passing == 0 and vortex.direction == JumpVortex.Direction.DEPARTURE:
 			vortex.close()  # its last ship is through
 	var transits: VortexTransits = VortexTransits.for_node(self)
 	if ship is RigidBody3D and transits != null and transits.begin_departure(ship as RigidBody3D, vortex, through, swallow_s):

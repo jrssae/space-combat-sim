@@ -121,6 +121,19 @@ impl ScsBrains {
         self.keep_outs = keep_out::unpack(floats.as_slice(), ids.as_slice());
     }
 
+    /// What the traffic control told its AI ships (M10-T115): `lane_run::ORDER_FLOATS` numbers an order (hold at a
+    /// waiting point, or run a lane into a gate's mouth) and the ship's body id from `ids` in turn. The job flies each such
+    /// ship by its order instead of its brain's wish, and thinks for it every tick. Every launch after reads them.
+    #[func]
+    fn set_lane_orders(&mut self, floats: PackedFloat64Array, ids: PackedInt64Array) {
+        self.lanes = crate::lane_run::unpack(floats.as_slice(), ids.as_slice());
+    }
+
+    #[func]
+    fn lane_order_count(&self) -> i64 {
+        self.lanes.len() as i64
+    }
+
     #[func]
     fn keep_out_count(&self) -> i64 {
         self.keep_outs.len() as i64

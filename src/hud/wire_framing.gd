@@ -11,6 +11,10 @@ const START_YAW_DEG: float = 125.0
 const ELEVATION_DEG: float = 20.0
 ## Share of the view the hull takes at its widest.
 const FILL: float = 0.9
+## The HUD's damage wireframes hold still: the bow toward the camera, turned this far to show a side, seen from
+## this far above. The camera stands on +Z, so a yaw of 180 degrees faces the bow (-Z) at it.
+const FIXED_YAW_DEG: float = 150.0
+const FIXED_ELEVATION_DEG: float = 30.0
 
 
 ## The hull's yaw `seconds` after it was highlighted, radians.
@@ -45,3 +49,15 @@ static func radius(bounds: AABB) -> float:
 static func camera_offset(distance: float, elevation_deg: float = ELEVATION_DEG) -> Vector3:
 	var e: float = deg_to_rad(elevation_deg)
 	return Vector3(0.0, sin(e), cos(e)) * distance
+
+
+## The height of an orthographic view of `aspect` (width / height) that holds the box turned by `yaw` (radians) about its
+## centre and seen from `elevation_deg` above, with nothing to spare for a turn. Never zero.
+static func fixed_view_height(bounds: AABB, yaw: float, aspect: float, elevation_deg: float = FIXED_ELEVATION_DEG,
+		fill: float = FILL) -> float:
+	var e: float = deg_to_rad(elevation_deg)
+	var reach := Vector2.ZERO
+	for i: int in 8:
+		var p: Vector3 = Basis(Vector3.UP, yaw) * (bounds.get_endpoint(i) - bounds.get_center())
+		reach = Vector2(maxf(reach.x, absf(p.x)), maxf(reach.y, absf(p.y * cos(e) - p.z * sin(e))))
+	return maxf(maxf(2.0 * reach.y, 2.0 * reach.x / maxf(aspect, 0.01)) / maxf(fill, 0.01), 0.01)

@@ -90,7 +90,7 @@ func test_relation_can_make_new_friends_and_enemies() -> void:
 	assert_true(Factions.is_hostile(Factions.NEUTRAL, Factions.RAIDERS))
 	assert_true(_run("relation earth_alliance raiders friendly").ok)
 	assert_eq(Factions.relation(Factions.EARTH_ALLIANCE, Factions.RAIDERS), Factions.Relation.FRIENDLY)
-	assert_eq(Factions.hud_color(Factions.relation(Factions.EARTH_ALLIANCE, Factions.RAIDERS)), Factions.FRIENDLY_COLOR)
+	assert_eq(TargetCategories.color_for(Factions.relation(Factions.EARTH_ALLIANCE, Factions.RAIDERS)), Factions.FRIENDLY_COLOR)
 
 
 func test_relation_is_case_insensitive() -> void:

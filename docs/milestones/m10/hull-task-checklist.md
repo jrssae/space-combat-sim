@@ -10,7 +10,8 @@ Milestone index: [M10](../m10-factions-and-capital-ships.md).
 - A look sheet to `references/screenshots/M10-Txx <hull>/` in the main checkout; judging the look is (H).
 - Every open interior (bays, halls, hangars, docks) on the interior layer (Q68, T72): no sunlight inside, lit only by the
   interior's own lights, nothing visible through closed doors.
-- A wireframe for the HUD's target box made from the hull's model (Q74, T78).
+- The HUD's damage wireframe (Q74, T78): found at run time from the hull's mesh (a capital's far mesh, so a capital needs
+  one); `tests/integration/test_hud_wires.gd` checks every catalogue hull has lines.
 - The seam and plating defaults (Q69, T73): the hull's style and skin keep `Style`'s and `PanelMosaic`'s defaults (the
   Hyperion's seams, its near tile and its patches); a seam value is set only to differ on purpose. A new hull on an older,
   pinned style (`LEGACY_SEAMS`, `LEGACY_SKIN`, `styles/capital.pinned`) takes it at the default shares, never the pin.

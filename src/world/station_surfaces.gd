@@ -64,7 +64,7 @@ static func hull(volumes: Array[HitShape], layout: StringName) -> Damageable:
 	return piece
 
 
-## The damage sections' boxes in the station's frame, for the silhouette's zones.
+## The damage sections' boxes in the station's frame, for the HUD's damage wireframe (`WireDamage.for_sections`).
 static func section_boxes(sections: StationSections, drum_origin: Vector3) -> Array[Dictionary]:
 	var drawn: Array[Dictionary] = []
 	for i: int in sections.count():

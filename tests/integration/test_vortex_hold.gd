@@ -1,6 +1,6 @@
 extends GutTest
 ## The departure vortex held open for the player's following wingmen (M8-T17; maintainer, 2026-11-20), on the real main scene:
-## under FORM ON ME it stays open while a wingman within `GateJump.FOLLOW_RANGE_M` is on its way in, with the camera outside on
+## under FORM ON ME it stays open while a wingman inside the group's window (`GateJump.FOLLOW_WINDOW_S`) is on its way in, with the camera outside on
 ## the gate and no black, and closes after the last is through; wingmen in formation trail the player through within seconds; it never waits for a wingman out of range; it closes at once
 ## when a wingman it waits for dies or the order changes.
 
@@ -11,6 +11,12 @@ const STRAGGLER_M: float = 2400.0
 var main: Main
 var gate: Jumpgate
 var wing: Wing
+
+
+# A full-run file: runs with GUT_FULL=1 (`scripts/run_tests.sh --full`, CI's nightly and manual runs), skipped in the gate.
+@warning_ignore("untyped_declaration")  # GutTest declares it untyped
+func should_skip_script():
+	return FullTests.skip_reason()
 
 
 func before_each() -> void:
@@ -145,18 +151,21 @@ func test_wingmen_in_formation_trail_the_player_through_and_the_hold_is_short() 
 		assert_false(c.damageable.hull.destroyed, "%s lived" % c.display_name)
 
 
-func test_a_far_wingman_is_let_go_as_the_run_in_starts() -> void:
+func test_a_far_wingman_stays_as_the_run_in_starts() -> void:
 	await _start()
 	var wingmen: Array[Combatant] = await _jump_with_wingmen()
 	var far: Combatant = wingmen[1]
 	var frame: Transform3D = gate.vortex.true_frame()
 	far.ship.tier_exempt = true
 	assert_true(await _until(func() -> bool:
-		far.ship.reset_to(Transform3D(far.ship.global_basis, frame * Vector3(0.0, 2000.0, -GateJump.FOLLOW_RANGE_M - 1500.0)))
+		# Its run to the mouth at the run-in's top speed ends well past the window.
+		var out_m: float = (GateJump.FOLLOW_WINDOW_S + 30.0) * Jumpgate.AI_RUN_IN_MPS
+		far.ship.reset_to(Transform3D(far.ship.global_basis, frame * Vector3(0.0, 2000.0, -out_m)))
 		far.ship.linear_velocity = main.world.rest_velocity()
 		return main.gates.wing_jump._sent_all, 60 * 60), "the run-in started")
 	assert_false(main.gates.wing_jump.sent.has(far), "the far one is not waited for")
 	assert_false(gate.vortex.spares(far.ship), "and keeps clear like every AI pilot")
+	assert_true(main.gates.wing_jump.stayed.has(far) and wing.leader_away, "it stays: the wing breaks off while the player is away")
 	var held_s: float = 0.0
 	while main.gates.jump.is_active():
 		await get_tree().physics_frame
