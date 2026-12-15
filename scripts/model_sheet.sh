@@ -14,12 +14,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 cd "${ROOT}"
+source "${ROOT}/scripts/lib_render.sh"
 source "${ROOT}/scripts/lib_locks.sh"
 
 OUT="${1:?output folder}"
 shift
 mkdir -p "${OUT}"
 shots="$(IFS=,; echo "$*")"
-"${GODOT_LOCK_SH}" read --gpu -- timeout 900 "${GODOT}" --path "${SHEET_PATH:-.}" --resolution "${SHEET_RES:-1920x1080}" --display-driver x11 \
-    --disable-vsync --audio-driver Dummy -s res://scripts/model_sheet.gd -- "out=${OUT}" "settle=${SHEET_SETTLE:-50}" "shots=${shots}" 2>&1 \
-    | grep -E '^\[model sheet\]|SCRIPT ERROR' || true
+"${GODOT_LOCK_SH}" read --gpu -- "${RENDER_WATCH}" -- timeout 900 "${GODOT}" --path "${SHEET_PATH:-.}" --resolution "${SHEET_RES:-1920x1080}" "${RENDER_FLAGS[@]}" \
+    --audio-driver Dummy -s res://scripts/model_sheet.gd -- "out=${OUT}" "settle=${SHEET_SETTLE:-50}" "shots=${shots}" 2>&1 \
+    | grep -E '^\[model sheet\]|^render_watch:|SCRIPT ERROR' || true

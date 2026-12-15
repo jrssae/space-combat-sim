@@ -14,6 +14,9 @@ var _game: GameScript = null
 var _was_loading: bool = false
 var _ready_frames: int = 0  # frames the current scene has been ready for
 var _ready_scene: Node = null
+var _beacon_path: String = ""
+var _beacon_info: String = ""
+var _beacon_next_ms: float = 0.0
 
 
 func _ready() -> void:
@@ -33,10 +36,33 @@ func _ready() -> void:
 		&"beach_balls": {"get": func() -> int: return timeline.beach_balls,
 				"doc": "Gaps between frames of 2 s or more since the start, at any time"},
 	}), self)
+	_write_frame_beacon()
 
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+
+
+## A render script's watchdog (scripts/render_watch.sh) names a file in SCS_FRAME_BEACON. Once the GPU has really drawn a frame
+## this writes the display, renderer and adapter plus the frame count, and again every second the main loop runs, so a window that
+## never draws (hidden, or stalled on vsync) shows from outside as a file that never appears or stops changing: this process sleeps
+## through that stall and cannot report it itself.
+func _write_frame_beacon() -> void:
+	_beacon_path = OS.get_environment("SCS_FRAME_BEACON")
+	if _beacon_path.is_empty():
+		return
+	await RenderingServer.frame_post_draw
+	_beacon_info = "display=%s renderer=%s adapter=%s" % [DisplayServer.get_name(),
+			RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()]
+	_beat()
+
+
+func _beat() -> void:
+	var beacon: FileAccess = FileAccess.open(_beacon_path, FileAccess.WRITE)
+	if beacon == null:
+		return
+	beacon.store_line("%s frames=%d" % [_beacon_info, Engine.get_frames_drawn()])
+	beacon.close()
 
 
 ## A frame drawn from inside a load (the shader warm-up), which the main loop's own frames do not show.
@@ -48,6 +74,9 @@ func drawn() -> void:
 func _process(_delta: float) -> void:
 	var now_ms: float = Time.get_ticks_usec() / 1000.0
 	timeline.frame(now_ms)
+	if not _beacon_info.is_empty() and now_ms >= _beacon_next_ms:
+		_beacon_next_ms = now_ms + 1000.0
+		_beat()
 	var loading: bool = _game != null and _game.flow.state == GameFlow.State.LOADING
 	if loading and not _was_loading:
 		timeline.begin(&"play", now_ms)

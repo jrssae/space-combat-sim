@@ -7,8 +7,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 cd "${ROOT}"
+source "${ROOT}/scripts/lib_render.sh"
 OUT="$(realpath -m "${1:?usage: scripts/menu_sheet.sh <out dir> <tag>}")"
 TAG="${2:?usage: scripts/menu_sheet.sh <out dir> <tag>}"
 mkdir -p "${OUT}"
-"${ROOT}/scripts/godot_lock.sh" read --gpu -- timeout 300 "${GODOT}" --path . ${SHEET_RES:+--resolution "${SHEET_RES}"} --disable-vsync --display-driver "${SHEET_DISPLAY:-x11}" -s res://scripts/menu_sheet.gd -- \
-    out="${OUT}" tag="${TAG}" settle="${SHEET_SETTLE:-20}" 2>&1 | tee "${OUT}/${TAG}.log" | grep -E '^\[menu_sheet\]|SCRIPT ERROR|ERROR' || true
+"${ROOT}/scripts/godot_lock.sh" read --gpu -- "${RENDER_WATCH}" -- timeout 300 "${GODOT}" --path . ${SHEET_RES:+--resolution "${SHEET_RES}"} "${RENDER_FLAGS[@]}" -s res://scripts/menu_sheet.gd -- \
+    out="${OUT}" tag="${TAG}" settle="${SHEET_SETTLE:-20}" 2>&1 | tee "${OUT}/${TAG}.log" | grep -E '^\[menu_sheet\]|^render_watch:|SCRIPT ERROR|ERROR' || true

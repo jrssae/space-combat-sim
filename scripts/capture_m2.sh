@@ -10,10 +10,11 @@ GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 OUT="${ROOT}/reports/m2"
 mkdir -p "${OUT}"
 cd "${ROOT}"
+source "${ROOT}/scripts/lib_render.sh"
 
 run() {  # run "<console commands>"
     if [[ "${CAPTURE_REAL_GPU:-0}" == "1" ]]; then
-        "${ROOT}/scripts/godot_lock.sh" read --gpu -- timeout 600 "${GODOT}" --path . --resolution "${SIZE}" -- --console-strict --console-exec="$1; quit"
+        "${ROOT}/scripts/godot_lock.sh" read --gpu -- "${RENDER_WATCH}" -- timeout 600 "${GODOT}" --path . "${RENDER_FLAGS[@]}" --resolution "${SIZE}" -- --console-strict --console-exec="$1; quit"
     else
         scripts/capture.sh "$1" "${SIZE}"
     fi

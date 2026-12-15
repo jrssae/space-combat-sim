@@ -10,13 +10,14 @@
 # Frames are screenshots: give an out dir under references/screenshots/.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${ROOT}/scripts/lib_render.sh"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 cd "${ROOT}"
 OUT="$(realpath -m "${1:?usage: scripts/flicker_probe.sh <out dir> [fps] [frames per view]}")"
 FPS="${2:-60}"
 FRAMES="${3:-660}"
 mkdir -p "${OUT}"
-"${ROOT}/scripts/godot_lock.sh" read --gpu -- timeout 1200 "${GODOT}" --path "${PROBE_PATH:-.}" --resolution "${PROBE_RES:-1280x720}" \
+"${ROOT}/scripts/godot_lock.sh" read --gpu --max-hold 1260 -- "${RENDER_WATCH}" -- timeout 1200 "${GODOT}" --path "${PROBE_PATH:-.}" --resolution "${PROBE_RES:-1280x720}" \
     ${PROBE_DISPLAY:+--display-driver "${PROBE_DISPLAY}"} --fixed-fps "${FPS}" -s res://scripts/flicker_probe.gd -- \
     out="${OUT}" frames="${FRAMES}" views="${PROBE_VIEWS:-}" set="${PROBE_SET:-}" sun="${PROBE_SUN:-on}" 2>&1 \
     | tee "${OUT}/probe.log" | grep -E '^\[flicker_probe\] [0-9a-z]+: |SCRIPT ERROR|ERROR' || true

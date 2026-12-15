@@ -16,9 +16,18 @@ the other platforms and the command list. Read the section you need.
 The maintainer's Linux machine (AMD Radeon RX 6950 XT, RADV, Wayland) runs the game on the GPU with Godot's Forward+
 renderer, so an agent working there verifies GPU behavior itself:
 
-- Run the real renderer, which opens a window for a few seconds (add `--audio-driver Dummy` unless it is a sound test):
-  `.tools/godot/godot --path . --resolution 960x540 -- --console-exec="...; screenshot references/screenshots/<request>/x.png; quit"`.
-- Read `state render` (`renderer = forward_plus`, `driver = vulkan`, fps, draw calls).
+- Run the real renderer, which opens a window for a few seconds (add `--audio-driver Dummy` unless it is a sound test), with
+  the flags and the first-frame watchdog of `scripts/lib_render.sh` (`source` it; `"${RENDER_FLAGS[@]}"` is
+  `--display-driver x11 --disable-vsync` on Linux, `"${RENDER_WATCH}" --` stops a run that draws no first frame, or no new frame, for 120 s):
+  `scripts/godot_lock.sh read --gpu -- scripts/render_watch.sh -- timeout 300 .tools/godot/godot --path . --resolution 960x540 --display-driver x11 --disable-vsync --audio-driver Dummy -- --console-exec="...; screenshot references/screenshots/<request>/x.png; quit"`.
+  The scripts that photograph (`*_sheet.sh`, `capture_m*.sh`, `launch_shot_review.sh`) already do this.
+- **Never the default Wayland window for a render.** The compositor can hide it or stall its vsync, and Godot then sleeps at 0%
+  CPU before its first frame (2026-12-15: 15 min with no frame, one first frame after 25 min, one 33 min asleep, all holding the GPU
+  lock; the same render ran in seconds headless and on X11 without vsync). Keep a render's `timeout` short (the run's real need
+  plus a minute, never an hour) and look early: `render_watch.sh` prints `first frame after N s` with the display, renderer and
+  adapter (`SCS_FIRST_FRAME_S`, `SCS_FRAME_STALL_S` change its limits); if the output folder is still empty after a minute, stop it. `--display-driver x11` goes through XWayland, which
+  holds a vsynced window to about 1 fps (`docs/research-notes.md`), so `--disable-vsync` goes with it.
+- Read `state render` (`renderer = forward_plus`, `driver = vulkan`, fps, draw calls) or the `render_watch` first-frame line.
 - Read VRAM from `/sys/class/drm/card1/device/mem_info_vram_used`. On Windows the whole-card `vram_used_gb`, `vram_total_gb`
   and `vram_pct` read -1, and `screenshot` with no path writes under `user://screenshots/`. The maintainer's RTX 3060 PC is the
   Windows check.
@@ -41,6 +50,12 @@ unlocked, and CI sets `SCS_NO_LOCK=1`.
 - `write` for `--import`, the native build and builds into `assets/generated/` (`gen_assets.sh`, `python3 -m tools.procgen build`).
 - `read` for tests, the compile check, smokes and `--console-exec` runs (readers overlap).
 - Add `--gpu` for anything that opens a window. The Godot lock comes before the GPU lock, never the reverse.
+- A `--gpu` run is stopped after 900 s of holding (1800 s with `--bench`), the lock is freed and the exit code is 76
+  ("held too long", naming the label); `--max-hold SECONDS` asks for more (0: none), `SCS_GPU_MAX_HOLD` changes the default.
+  Give every GPU run a `timeout` below its hold limit, so the command ends itself first.
+- `status` and the waiting messages show how long each holder has held and when its limit stops it, and a queued write
+  names itself as blocking every later reader. A TERM or INT on a waiting or running `godot_lock.sh` ends its waits and its command
+  (a plain `kill <pid>` works). Edit `godot_lock.sh` through a new file and `mv`: bash reads a running script from its file.
 - Hold a lock per command, never around a long script or a whole test-suite wrapper (`run_tests.sh` and the render scripts take
   their own).
 - `scripts/godot_lock.sh status` shows who holds and who waits; every run is logged in `reports/locks.log`.
@@ -97,9 +112,15 @@ The controller pushes only after this gate passes on the commit to push (Q9 of M
    ignore (`git status` empty). `build_release.sh --windows` refuses a dirty tree up front, samples it again at the end and
    writes the commit and its state beside the zip; `proton_smoke.sh --local` refuses a zip that is not HEAD's clean build, and
    `proton_smoke.sh --local <zip> --check-commit` only checks that. `--any-commit` (both scripts) overrides, for a trial run.
-3. Push. macOS is GitHub's `macos` job only: gobook cannot fetch unpushed commits. When that job fails or never gets a runner,
-   the controller gives the maintainer the commands to run on gobook (`scripts/run_tests.sh --quick`,
-   `scripts/build_release.sh --no-gen --unsigned`).
+3. Commit through a private index (`export GIT_INDEX_FILE=<own file>`, `git read-tree HEAD`, `git add <your paths>`) and read
+   `git diff --cached --stat` first: the shared index can hold another agent's staged files.
+4. Push, then wait for CI with `scripts/ci_wait.sh <commit>` and nothing of your own: short ids are resolved (`gh run list --commit`
+   matches only a full SHA, so a hand loop never saw the run), the default limit is 60 min, and the one result line says passed,
+   failed (with the failing jobs' names), timed out or no run found after 5 min; exit 0 only when passed. Run it in the background
+   or under a shell timeout above its `--timeout`. A docs-only commit has no run (the paths filter in `ci.yml`); a job queued for
+   15+ minutes is named "no runner assigned". macOS is GitHub's `macos` job only: gobook cannot fetch unpushed commits. When that
+   job fails or never gets a runner, the controller gives the maintainer the commands to run on gobook
+   (`scripts/run_tests.sh --quick`, `scripts/build_release.sh --no-gen --unsigned`).
 
 ## Milestone files
 
@@ -216,6 +237,8 @@ scripts/proton_smoke.sh [<CI run id>]                           # Linux only: CI
 scripts/setup_xwin.sh --accept-license                          # Linux only, once: cargo-xwin and Microsoft's CRT/SDK into .tools/ for the Windows DLL
 scripts/build_release.sh --windows [--no-gen] [--no-smoke]      # Linux only: the Windows zip built here (build/windows-local/), then proton_smoke.sh --local on it
 scripts/proton_smoke.sh --local <zip> [--mute]                  # Linux only: a local Windows zip under Proton (--mute: Dummy audio in the windows)
+scripts/ci_wait.sh <commit> [--timeout MINUTES]                 # wait for the commit's CI run: one result line, exit 0 only when it passed
+scripts/render_watch.sh -- <cmd>                                # fail a GPU render that draws no first frame in 120 s
 scripts/check_links.py                                          # no doc link or named path dangles
 scripts/check_sections.py                                       # every cited architecture § names a section
 scripts/size_ratchet.py                                         # no file past its size limit; the mission reading budget

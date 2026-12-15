@@ -10,12 +10,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 cd "${ROOT}"
+source "${ROOT}/scripts/lib_render.sh"
 source "${ROOT}/scripts/lib_locks.sh"
 LABEL="${1:?usage: scripts/aa_compare.sh <label> [option=value ...]}"
 shift
 OUT="reports/perf/aa_compare"
 mkdir -p "${OUT}"
 touch reports/.gdignore
-"${GODOT_LOCK_SH}" read --gpu --bench -- timeout 900 "${GODOT}" --path . --fullscreen --disable-vsync \
+"${GODOT_LOCK_SH}" read --gpu --bench -- "${RENDER_WATCH}" -- timeout 900 "${GODOT}" --path . --fullscreen --disable-vsync \
     -s res://scripts/aa_compare.gd -- "$@" shots="${OUT}/${LABEL}" > "${OUT}/${LABEL}.log" 2>&1
 grep -E '^\[aa_compare\]|SCRIPT ERROR' "${OUT}/${LABEL}.log"

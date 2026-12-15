@@ -14,6 +14,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 cd "${ROOT}"
+source "${ROOT}/scripts/lib_render.sh"
 
 ASSET="${1:?asset id}"
 OUT="${2:?output folder}"
@@ -34,6 +35,6 @@ if [[ -n "${OPTIONS}" ]]; then
         done
     done
 fi
-timeout 900 "${GODOT}" --path . --resolution "${RES}" --display-driver x11 --disable-vsync -s res://scripts/hull_sheet.gd -- "out=${OUT}/shots" \
-    "settle=${SHEET_SETTLE:-50}" "shots=${shots}" 2>&1 | grep -E '^\[hull sheet\]|SCRIPT ERROR' || true
+"${RENDER_WATCH}" -- timeout 900 "${GODOT}" --path . --resolution "${RES}" "${RENDER_FLAGS[@]}" -s res://scripts/hull_sheet.gd -- "out=${OUT}/shots" \
+    "settle=${SHEET_SETTLE:-50}" "shots=${shots}" 2>&1 | grep -E '^\[hull sheet\]|^render_watch:|SCRIPT ERROR' || true
 .venv/bin/python3 tools/refview/hull_sheets.py "${ASSET}" "${OUT}" ${OPTIONS} --titles "${SHEET_TITLES:-}" --note "${SHEET_NOTE:-}"

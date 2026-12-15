@@ -140,7 +140,7 @@ rm -rf "${OUT}"
 mkdir -p "${OUT}"
 start="${SECONDS}"
 if (( BAKE )); then
-    "${ROOT}/scripts/godot_lock.sh" write --gpu -- "${GODOT}" --path "${ROOT}" --export-release "${PRESET}" "${BIN}"
+    "${ROOT}/scripts/godot_lock.sh" write --gpu --max-hold 3600 -- "${GODOT}" --path "${ROOT}" --export-release "${PRESET}" "${BIN}"
     LC_ALL=C grep -aq 'shader_cache/SkyShaderRD' "${BIN}/Contents/Resources/"*.pck \
         || { echo "build_release.sh: the export holds no baked shaders" >&2; exit 1; }
 else

@@ -76,5 +76,5 @@ WHICH=("${@:-all}")
 if [[ "${WHICH[0]}" == "all" ]]; then
     WHICH=(ac19 vsync costs hundred)
 fi
-"${GODOT_LOCK_SH}" read --gpu --bench -- bash -c 'for step in "$@"; do "${step}"; done' _ "${WHICH[@]}"
+"${GODOT_LOCK_SH}" read --gpu --bench --max-hold 7200 -- bash -c 'for step in "$@"; do "${step}"; done' _ "${WHICH[@]}"
 echo "== done, see ${LOG}"

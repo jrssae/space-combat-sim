@@ -6,6 +6,7 @@
 # Prints one line a phase and saves <out_dir>/<phase>.png. Run it under the locks: scripts/godot_lock.sh read --gpu -- scripts/far_mesh_probe.sh ...
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${ROOT}/scripts/lib_render.sh"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 OUT="${1:?output folder}"
 PROJECT="${2:-${ROOT}}"
@@ -19,5 +20,5 @@ km_phases() {
     printf '%s' "${out}"
 }
 PHASES="${PROBE_PHASES:-empty,$(km_phases ea_omega)$(km_phases ea_nova)$(km_phases ea_hyperion)$(km_phases raider_strike_carrier)fleet16@15@full,fleet16@15@auto,fleet16@25@full,fleet16@25@auto}"
-timeout 900 "${GODOT}" --path "${PROJECT}" --resolution "${RES}" --display-driver x11 --disable-vsync --audio-driver Dummy -s res://scripts/far_mesh_probe.gd -- \
+"${RENDER_WATCH}" -- timeout 900 "${GODOT}" --path "${PROJECT}" --resolution "${RES}" --display-driver x11 --disable-vsync --audio-driver Dummy -s res://scripts/far_mesh_probe.gd -- \
     "out=${OUT}" "phases=${PHASES}" 2>&1 | grep -E '^\[far\]|SCRIPT ERROR|ERROR:' || true

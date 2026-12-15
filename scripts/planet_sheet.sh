@@ -9,11 +9,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 cd "${ROOT}"
+source "${ROOT}/scripts/lib_render.sh"
 source "${ROOT}/scripts/lib_locks.sh"
 OUT="${SHEET_OUT:-references/screenshots/M6-T11 planet}"
 ARGS=("shots=${OUT}" "flare=${SHEET_FLARE:-on}" "layer=${SHEET_LAYER:-on}")
 if [[ $# -gt 0 ]]; then
     ARGS+=("views=$1")
 fi
-"${GODOT_LOCK_SH}" read --gpu -- timeout 900 "${GODOT}" --path . --resolution "${SHEET_RES:-1200x675}" \
-    -s res://scripts/planet_sheet.gd -- "${ARGS[@]}" 2>&1 | grep -E '^\[planet_sheet\]|SCRIPT ERROR|ERROR'
+"${GODOT_LOCK_SH}" read --gpu -- "${RENDER_WATCH}" -- timeout 900 "${GODOT}" --path . --resolution "${SHEET_RES:-1200x675}" "${RENDER_FLAGS[@]}" \
+    -s res://scripts/planet_sheet.gd -- "${ARGS[@]}" 2>&1 | grep -E '^\[planet_sheet\]|^render_watch:|SCRIPT ERROR|ERROR'

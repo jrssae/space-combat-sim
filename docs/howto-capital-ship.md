@@ -400,7 +400,7 @@ As the fighter recipe, section 2 step 12; it lists a capital's slots too.
 - **Never amend, rebase or rewrite a commit;** fix with a new one. Why: an amended pushed commit split `m8` from origin.
 - **Native changes:** use `--build-native` in the staged copy, and rebuild `bin/libscs_native.so` in the main checkout after
   the push (`scripts/build_native.sh`), since the maintainer plays there.
-- **CI green:** the maintainer gets an email for every red run. The overseer pushes, checks `gh run list --branch <branch>`
+- **CI green:** the maintainer gets an email for every red run. The overseer pushes, waits with `scripts/ci_wait.sh <commit>`
   and holds further pushes while CI is red.
 - Commit subjects start with the task id. Do not push unless asked.
 - **Refresh the play copy after the commit.** A scratch copy builds the hull for its review and tests only; the maintainer

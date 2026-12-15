@@ -13,13 +13,14 @@ source "${ROOT}/scripts/lib_locks.sh"
 mkdir -p "${ROOT}/${OUT}"
 touch "${ROOT}/reports/.gdignore"  # or the next --import takes every screenshot for a game texture
 cd "${ROOT}"
+source "${ROOT}/scripts/lib_render.sh"
 
 # run <name> <seconds> "<console commands>": one window, under the GPU lock, killed after <seconds>.
 run() {
     local name="$1" seconds="$2" commands="$3" status=0
-    "${GODOT_LOCK_SH}" read --gpu -- timeout "${seconds}" "${GODOT}" --path . --resolution "${SIZE}" -- --console-strict \
+    "${GODOT_LOCK_SH}" read --gpu -- "${RENDER_WATCH}" -- timeout "${seconds}" "${GODOT}" --path . "${RENDER_FLAGS[@]}" --resolution "${SIZE}" -- --console-strict \
         --console-exec="${commands}; quit" > "${OUT}/${name}.log" 2>&1 || status=$?
-    grep -E '^\[console\]|^SCRIPT ERROR|^ERROR' "${OUT}/${name}.log" | grep -vE '^\[console\] > ' || true
+    grep -E '^\[console\]|^SCRIPT ERROR|^ERROR|^render_watch:' "${OUT}/${name}.log" | grep -vE '^\[console\] > ' || true
     if (( status != 0 )); then
         echo "capture_m3.sh: ${name} exited ${status} (see ${OUT}/${name}.log)" >&2
         return "${status}"

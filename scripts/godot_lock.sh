@@ -4,21 +4,25 @@
 # assets/generated/, the native build) hold it alone. A turnstile gate keeps a waiting writer from being starved by new readers.
 # Fixed order, never reversed: gate, Godot lock, GPU lock (/tmp/gpu.lock), bench lock.
 #
-# Usage: scripts/godot_lock.sh <read|write> [--gpu] [--bench] [--timeout SECONDS] -- <command...>
+# Usage: scripts/godot_lock.sh <read|write> [--gpu] [--bench] [--timeout SECONDS] [--max-hold SECONDS] -- <command...>
 #        scripts/godot_lock.sh status
 #   read     shared; any number of readers at once
 #   write    exclusive; waits for readers to finish and blocks new ones
 #   --gpu    also take the GPU lock (anything that opens a window), after the Godot lock
 #   --bench  also take the bench lock (timing runs), after the GPU lock
 #   --timeout  give up waiting after this many seconds (exit 75); the holders are named every 30 s while waiting
-#   status   who holds and who waits right now, and the last 20 lines of the log
-# The command's exit code passes through. SCS_NO_LOCK=1 skips locking (CI); so does a missing flock (Git Bash, macOS without Homebrew's flock).
+#   --max-hold  stop the command after it has held the locks this long (TERM, KILL 10 s later), free them and exit 76 with
+#              "held too long" naming the label; 0 = no limit. Default: 900 s for --gpu, 1800 s for --gpu --bench, none otherwise
+#              (SCS_GPU_MAX_HOLD, SCS_BENCH_MAX_HOLD, SCS_LOCK_MAX_HOLD override them). A run that needs longer asks for it.
+#   status   who holds and who waits right now (how long each has held, and when the limit stops it), and the last 20 lines of the log
+# The command's exit code passes through. TERM or INT on the wrapper stops its waits and its command (and everything below it). SCS_NO_LOCK=1 skips locking (CI); so does a missing flock (Git Bash, macOS without Homebrew's flock).
 # Hold a lock per command, never around a long script.
 # SCS_LOCK_LABEL=<task id> names the run in the waiting messages, in status and in reports/locks.log (one line per finished run).
 # Environment: SCS_GODOT_LOCK, SCS_GPU_LOCK, SCS_BENCH_LOCK, SCS_LOCK_LOG override the paths.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+source "${ROOT}/scripts/lib_proc.sh"
 source "${ROOT}/scripts/lib_platform.sh"  # on macOS: Homebrew's bash and GNU tools; flock is Homebrew's `flock` formula
 GODOT_LOCK="${SCS_GODOT_LOCK:-/tmp/scs-godot.lock}"
 GATE_LOCK="${GODOT_LOCK}.gate"
@@ -26,10 +30,12 @@ GPU_LOCK="${SCS_GPU_LOCK:-/tmp/gpu.lock}"
 BENCH_LOCK="${SCS_BENCH_LOCK:-/tmp/scs-bench.lock}"
 HOLDERS_DIR="${GODOT_LOCK%.lock}.holders"
 LOCK_LOG="${SCS_LOCK_LOG:-${ROOT}/reports/locks.log}"
-REPORT_EVERY=30
+REPORT_EVERY="${SCS_LOCK_REPORT_EVERY:-30}"
+KILL_GRACE="${SCS_LOCK_KILL_GRACE:-10}"
+EXIT_HELD_TOO_LONG=76
 
 usage() {
-    echo "usage: scripts/godot_lock.sh <read|write> [--gpu] [--bench] [--timeout SECONDS] -- <command...> | status" >&2
+    echo "usage: scripts/godot_lock.sh <read|write> [--gpu] [--bench] [--timeout SECONDS] [--max-hold SECONDS] -- <command...> | status" >&2
     exit 2
 }
 
@@ -42,33 +48,37 @@ record_alive() {
 
 # list_records: prints "pid|state|label|mode|since|cmd" per live record, dropping the stale ones.
 list_records() {
-    local f pid state label mode since cmd k v
+    local f pid state label mode since cmd limit k v
     for f in "${HOLDERS_DIR}"/*; do
         [[ -f "${f}" ]] || continue
         pid="$(basename "${f}")"
         if ! record_alive "${pid}"; then rm -f "${f}"; continue; fi
-        state="" label="" mode="" since="" cmd=""
+        state="" label="" mode="" since="" cmd="" limit=0
         while IFS='=' read -r k v; do
             case "${k}" in
-                state) state="${v}" ;; label) label="${v}" ;; mode) mode="${v}" ;; since) since="${v}" ;; cmd) cmd="${v}" ;;
+                state) state="${v}" ;; label) label="${v}" ;; mode) mode="${v}" ;; since) since="${v}" ;; limit) limit="${v}" ;; cmd) cmd="${v}" ;;
             esac
         done < "${f}"
-        echo "${pid}|${state}|${label}|${mode}|${since}|${cmd}"
+        echo "${pid}|${state}|${label}|${mode}|${since}|${limit}|${cmd}"
     done
 }
 
 # print_holders: the live records as text, holders first; falls back to lslocks for holders that are not this wrapper.
 print_holders() {
-    local now rec pid state label mode since cmd shown=0 pids=" "
+    local now rec pid state label mode since limit cmd shown=0 pids=" " note
     now="$(date +%s)"
     for state in holding waiting; do
-        while IFS='|' read -r pid st label mode since cmd; do
+        while IFS='|' read -r pid st label mode since limit cmd; do
             [[ "${st}" == "${state}" ]] || continue
             pids+="${pid} "
             if [[ "${state}" == "holding" ]]; then
-                echo "    holds ${mode} for $(( now - since )) s: [${label}] ${cmd}"
+                note="no hold limit"
+                (( limit > 0 )) && note="limit ${limit} s, stopped in $(( limit - (now - since) )) s at the latest"
+                echo "    holds ${mode} for $(( now - since )) s (${note}): [${label}] ${cmd}"
             else
-                echo "    queued ${mode} for $(( now - since )) s: [${label}] ${cmd}"
+                note=""
+                [[ "${mode}" == write* ]] && note=" (a queued write blocks every later reader until it has run)"
+                echo "    queued ${mode} for $(( now - since )) s${note}: [${label}] ${cmd}"
             fi
             shown=1
         done < <(list_records)
@@ -102,17 +112,25 @@ shift
 want_gpu=0
 want_bench=0
 timeout_s=0
+max_hold=""
 while (( $# > 0 )); do
     case "$1" in
         --gpu) want_gpu=1 ;;
         --bench) want_bench=1 ;;
         --timeout) shift; timeout_s="${1:?--timeout needs seconds}" ;;
+        --max-hold) shift; max_hold="${1:?--max-hold needs seconds}" ;;
         --) shift; break ;;
         *) usage ;;
     esac
     shift
 done
 (( $# >= 1 )) || usage
+if [[ -z "${max_hold}" ]]; then
+    max_hold="${SCS_LOCK_MAX_HOLD:-0}"
+    (( want_gpu == 1 )) && max_hold="${SCS_LOCK_MAX_HOLD:-${SCS_GPU_MAX_HOLD:-900}}"
+    (( want_gpu == 1 && want_bench == 1 )) && max_hold="${SCS_LOCK_MAX_HOLD:-${SCS_BENCH_MAX_HOLD:-1800}}"
+fi
+[[ "${max_hold}" =~ ^[0-9]+$ && "${timeout_s}" =~ ^[0-9]+$ ]] || usage
 
 # No flock (Git Bash on Windows has none; macOS has it only after `brew install flock`): run unlocked, as with SCS_NO_LOCK=1.
 if [[ "${SCS_NO_LOCK:-0}" == "1" ]] || ! command -v flock > /dev/null 2>&1; then
@@ -141,40 +159,55 @@ cmd_text="$(printf '%s ' "$@" | tr '\n\t' '  ')"
 cmd_text="${cmd_text% }"
 started="$(date +%s)"
 acquired=""
+log_note=""
 record="${HOLDERS_DIR}/$$"
 
 # write_record <state> <since>: replaces this wrapper's record in one rename, so a reader never sees half of it.
 write_record() {
     mkdir -p "${HOLDERS_DIR}" 2> /dev/null || return 0
-    printf 'state=%s\nlabel=%s\nmode=%s\nsince=%s\ncmd=%s\n' "$1" "${label}" "${mode_text}" "$2" "${cmd_text:0:200}" \
+    printf 'state=%s\nlabel=%s\nmode=%s\nsince=%s\nlimit=%s\ncmd=%s\n' "$1" "${label}" "${mode_text}" "$2" "${max_hold}" "${cmd_text:0:200}" \
         > "${HOLDERS_DIR}/.$$.tmp" 2> /dev/null && mv -f "${HOLDERS_DIR}/.$$.tmp" "${record}" 2> /dev/null
     return 0
+}
+
+# stop_children <grace s>: TERM to everything below this wrapper (a waiting flock, the command and what it started), KILL to what
+# still lives after the grace. Without this a TERM on the wrapper would wait for its foreground child.
+stop_children() {
+    local pids
+    pids="$(descendants $$)"
+    # shellcheck disable=SC2086
+    stop_pids "$1" ${pids}
 }
 
 # finish: one log line per run (the line is appended under the log's own lock so parallel runs do not interleave), then the record goes.
 finish() {
     local rc=$? now wait hold stamp
-    trap - EXIT
+    trap - EXIT TERM INT HUP
+    stop_children "${KILL_GRACE}"
     now="$(date +%s)"
     wait=$(( ${acquired:-${now}} - started ))
     hold=$(( ${acquired:+${now} - ${acquired}} + 0 ))
     stamp="$(date -Iseconds)"
     mkdir -p "$(dirname "${LOCK_LOG}")" 2> /dev/null
-    { flock 9; printf '%s label=%s mode=%s wait=%ss hold=%ss exit=%s cmd=%s\n' "${stamp}" "${label}" "${mode_text}" "${wait}" "${hold}" "${rc}" "${cmd_text:0:160}" >&9; } 9>> "${LOCK_LOG}" 2> /dev/null
+    { flock 9; printf '%s label=%s mode=%s wait=%ss hold=%ss exit=%s%s cmd=%s\n' "${stamp}" "${label}" "${mode_text}" "${wait}" "${hold}" "${rc}" "${log_note}" "${cmd_text:0:160}" >&9; } 9>> "${LOCK_LOG}" 2> /dev/null
     rm -f "${record}" "${HOLDERS_DIR}/.$$.tmp"
     exit "${rc}"
 }
 
 # acquire <fd> <flock mode> <lock file> <label>: waits for the lock, naming the holders every REPORT_EVERY seconds.
 acquire() {
-    local fd="$1" kind="$2" path="$3" what="$4" waited=0 step
+    local fd="$1" kind="$2" path="$3" what="$4" waited=0 step flock_pid=""
     while true; do
         step="${REPORT_EVERY}"
         if (( timeout_s > 0 )); then
             (( waited < timeout_s )) || break
             (( timeout_s - waited < step )) && step=$(( timeout_s - waited ))
         fi
-        flock -w "${step}" "${kind}" "${fd}" && return 0
+        # Backgrounded and waited for, so a TERM or INT on this wrapper acts at once instead of after the flock's step.
+        flock -w "${step}" "${kind}" "${fd}" &
+        flock_pid=$!
+        if wait "${flock_pid}"; then flock_pid=""; return 0; fi
+        flock_pid=""
         waited=$(( waited + step ))
         echo "godot_lock.sh: [${label}] waiting ${waited} s for the ${what} lock (${path}); in the way:" >&2
         print_holders >&2
@@ -212,9 +245,28 @@ fi
 acquired="$(date +%s)"
 write_record holding "${acquired}"
 
-# Not exec: this shell keeps the locks until the command is done, and the command passes its status back.
+# Not exec: this shell keeps the locks until the command is done, and the command passes its status back. The command runs in
+# the background with this shell's stdin, so the shell can stop it when the hold limit runs out or when it is told to end.
 export SCS_LOCK_MODE="${SCS_LOCK_MODE:-${mode}}"
 (( want_gpu == 1 )) && export SCS_LOCK_GPU=1
 (( want_bench == 1 )) && export SCS_LOCK_BENCH=1
-"$@"
-exit $?
+"$@" <&0 &
+cmd_pid=$!
+limit_pid=""
+(( max_hold > 0 )) && { sleep "${max_hold}" & limit_pid=$!; }
+wait -n 2> /dev/null
+if kill -0 "${cmd_pid}" 2> /dev/null; then
+    # Only the limit's sleep ended: the command has held the locks too long.
+    [[ -n "${limit_pid}" ]] && wait "${limit_pid}" 2> /dev/null
+    hold_now=$(( $(date +%s) - acquired ))
+    echo "godot_lock.sh: [${label}] held too long: ${hold_now} s with the ${mode_text} lock(s), over the ${max_hold} s limit." \
+        "Stopping it (TERM, KILL after ${KILL_GRACE} s) and freeing the locks. A run that needs longer: --max-hold SECONDS." >&2
+    log_note=" note=held-too-long limit=${max_hold}s"
+    stop_children "${KILL_GRACE}"
+    wait "${cmd_pid}" 2> /dev/null
+    exit "${EXIT_HELD_TOO_LONG}"
+fi
+wait "${cmd_pid}"
+rc=$?
+[[ -n "${limit_pid}" ]] && kill "${limit_pid}" 2> /dev/null
+exit "${rc}"

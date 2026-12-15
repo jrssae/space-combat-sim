@@ -10,7 +10,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 cd "${ROOT}"
+source "${ROOT}/scripts/lib_render.sh"
 OUT="$(realpath -m "${1:?usage: scripts/interior_sheet.sh <out dir>}")"
 mkdir -p "${OUT}"
-"${ROOT}/scripts/godot_lock.sh" read --gpu -- timeout 600 "${GODOT}" --path . --resolution "${SHEET_RES:-1920x1080}" --disable-vsync ${SHEET_DISPLAY:+--display-driver "${SHEET_DISPLAY}"} -s res://scripts/interior_sheet.gd -- \
-    out="${OUT}" settle="${SHEET_SETTLE:-120}" 2>&1 | tee "${OUT}/sheet.log" | grep -E '^\[interior_sheet\]|SCRIPT ERROR|ERROR' || true
+"${ROOT}/scripts/godot_lock.sh" read --gpu -- "${RENDER_WATCH}" -- timeout 600 "${GODOT}" --path . --resolution "${SHEET_RES:-1920x1080}" "${RENDER_FLAGS[@]}" -s res://scripts/interior_sheet.gd -- \
+    out="${OUT}" settle="${SHEET_SETTLE:-120}" 2>&1 | tee "${OUT}/sheet.log" | grep -E '^\[interior_sheet\]|^render_watch:|SCRIPT ERROR|ERROR' || true

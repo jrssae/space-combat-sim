@@ -12,6 +12,7 @@
 # It takes the Godot (read), GPU and bench locks itself.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${ROOT}/scripts/lib_render.sh"
 source "${ROOT}/scripts/lib_locks.sh"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 PROJECT="${ROOT}"
@@ -34,7 +35,7 @@ mkdir -p "${OUT}"
 for model in ${MODELS//,/ }; do
     : > "${OUT:?}/${model:?}.json"  # an earlier run's numbers never pass for this one's
     status=0
-    "${GODOT_LOCK_SH}" read --gpu --bench -- timeout "${AB_TIMEOUT:-900}" "${GODOT}" --path "${PROJECT}" --resolution "${RES}" \
+    "${GODOT_LOCK_SH}" read --gpu --bench -- "${RENDER_WATCH}" -- timeout "${AB_TIMEOUT:-900}" "${GODOT}" --path "${PROJECT}" --resolution "${RES}" \
         --rendering-method forward_plus --display-driver "${AB_DISPLAY:-x11}" --disable-vsync --audio-driver Dummy -s res://scripts/station_ab.gd -- \
         out="${OUT}" model="${model}" settle="${SETTLE}" frames="${FRAMES}" > "${OUT}/${model}.log" 2>&1 || status=$?
     grep -E '^\[station_ab\]|SCRIPT ERROR|^ERROR' "${OUT}/${model}.log" || true

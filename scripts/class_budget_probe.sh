@@ -8,6 +8,7 @@
 # Run it under the locks: scripts/godot_lock.sh read --gpu -- scripts/class_budget_probe.sh ...
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${ROOT}/scripts/lib_render.sh"
 GODOT="${GODOT_BIN:-${ROOT}/.tools/godot/godot}"
 cd "${ROOT}"
 
@@ -22,5 +23,5 @@ CLASSES="${PROBE_CLASSES:-fighter:12:$((40000 * SCALE)):2048:1,small_craft:30:$(
 FLEET="dreadnought:2:1;capital:3:2;cruiser:4:3;small_craft:4:4;fighter:4:15"
 PHASES="${PROBE_PHASES:-empty,asset:capital_test_cruiser,capitals|dreadnought:2:1;capital:3:2;cruiser:4:3|lod,fleet|${FLEET}|lod,fleet_close|${FLEET}|lod|close,fleet_full_detail|${FLEET}|full|close}"
 
-timeout 900 "${GODOT}" --path . --resolution "${RES}" --display-driver x11 --disable-vsync --audio-driver Dummy -s res://scripts/class_budget_probe.gd -- \
+"${RENDER_WATCH}" -- timeout 900 "${GODOT}" --path . --resolution "${RES}" --display-driver x11 --disable-vsync --audio-driver Dummy -s res://scripts/class_budget_probe.gd -- \
     "out=${OUT}" "classes=${CLASSES}" "phases=${PHASES}" 2>&1 | grep -E '^\[budget\]|SCRIPT ERROR|ERROR:' || true
