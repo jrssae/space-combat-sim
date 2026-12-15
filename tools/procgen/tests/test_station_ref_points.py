@@ -275,6 +275,15 @@ class BuiltTests(unittest.TestCase):
             out = self.at(mount) + 30.0 * np.array(mount["up"])
             self.assertGreater(float(col.gaps(self.shapes[mount["body"]], out[None])[0]), 5.0, f"{mount['name']} stands free")
 
+    def test_the_lighting_references_lights_are_there(self) -> None:
+        names = [light["name"] for light in self.points["lights"]]
+        for prefix, count in (("hatch_flood_", 12), ("tunnel_flood_", 8), ("tunnel_door_lamp_", 4), ("mouth_strobe_", 4),
+                              ("cargo_flood_", 4), ("side_light_", 36)):
+            self.assertEqual(sum(n.startswith(prefix) for n in names), count, prefix)
+        inside = [light for light in self.points["lights"] if light.get("inside")]
+        self.assertEqual({light["name"][:13] for light in inside}, {"tunnel_flood_"})
+        self.assertTrue(rc.in_tunnel(np.array([self.at(light) for light in inside])).all(), "the tunnel's floods are in it")
+
     def test_the_tour_stands_clear(self) -> None:
         for stop in self.points["tour_points"]:
             for piece, shapes in self.shapes.items():
@@ -286,10 +295,14 @@ class BuiltTests(unittest.TestCase):
                   "damage_sections": sh.damage_sections(boxes), "cobra_bays": sh.cobra_bays(HERE)}
         self.assertEqual(set(self.points), {*theirs, "frames", "spin_rad_s", "cobra_arm", "launch_clearance", "main_docking_bay", "cargo_bay"})
         for key, entries in theirs.items():
-            self.assertEqual([e["name"] for e in self.points[key]], [e["name"] for e in entries], key)
-            for mine, other in zip(self.points[key], entries, strict=True):
-                self.assertEqual({k: key_shape(v) for k, v in mine.items() if k != "leaves"},
-                                 {k: key_shape(v) for k, v in other.items() if k != "leaves"}, mine["name"])
+            # The lights the 8 km station names come first, some restyled with a marker; the reference's own follow them.
+            mine_all = self.points[key][: len(entries)] if key == "lights" else self.points[key]
+            self.assertEqual([e["name"] for e in mine_all], [e["name"] for e in entries], key)
+            for mine, other in zip(mine_all, entries, strict=True):
+                shape = {k: key_shape(v) for k, v in mine.items() if k != "leaves"}
+                if key == "lights" and "marker" not in other:
+                    shape.pop("marker", None)
+                self.assertEqual(shape, {k: key_shape(v) for k, v in other.items() if k != "leaves"}, mine["name"])
 
 
 if __name__ == "__main__":

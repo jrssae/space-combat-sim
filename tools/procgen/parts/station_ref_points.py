@@ -18,6 +18,7 @@ from ..core import collision as col
 from . import station_hardpoints as sh
 from . import station_ref as ref
 from . import station_ref_collision as sc
+from . import station_ref_lights as rl
 from .station_hardpoints import DRUM, FRAME, Frames, _arm_axes, _arm_turn, _r
 
 SCALE = ref.LENGTH_M / 8000.0  # how much longer than the 8 km station
@@ -416,10 +417,12 @@ def _placed(light: dict, skins: Mapping[str, Skin], to: Map, cloud: np.ndarray) 
 
 
 def lights(f: Frames, skins: Mapping[str, Skin], to: Map, clouds: Mapping[str, np.ndarray]) -> list[dict]:
-    """The 8 km station's lights, name for name, on this model's skin, their markers and throws grown with it. A flood's fixture is
-    the skin nearest its carried-over place, turned to the carried-over spot it lit."""
+    """The 8 km station's lights, name for name, on this model's skin, their markers and throws grown with it, restyled as the
+    lighting references show them here; then the lights the references add (``station_ref_lights``). A carried-over flood's
+    fixture is the skin nearest its carried-over place, turned to the carried-over spot it lit."""
     here = Frames(np.zeros(3), np.zeros(3))
-    bays = {f"bay_light_{b['wing']}_{b['door_number']}": b["door"] for b in cobra_bays(here)}
+    doors = cobra_bays(here)
+    bays = {f"bay_light_{b['wing']}_{b['door_number']}": b["door"] for b in doors}
     out = []
     for light in sh.lights(here):
         body = light["body"]
@@ -437,8 +440,8 @@ def lights(f: Frames, skins: Mapping[str, Skin], to: Map, clouds: Mapping[str, n
         if "marker" in light:
             made["marker"] = {**light["marker"], "radius_m": round(light["marker"]["radius_m"] * SCALE, 3)}
         made["position"] = f.to(body, spot)
-        out.append(made)
-    return out
+        out.append(rl.restyle(made))
+    return out + rl.extra(skins, doors, f)
 
 
 def tour_points(f: Frames, to: Map) -> list[dict]:

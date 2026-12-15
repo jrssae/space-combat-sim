@@ -4,7 +4,8 @@ extends Node
 ## as soft points on the hull (instanced, one draw call a group), the beacons fading in and out by the system's sim time, and the floods that
 ## light the hull in pools, summed in the hull shader. Each hull section gets its own copy of its material holding only the floods
 ## that can reach it; those on the other piece (a drum flood over the frame, a frame flood over the drum) follow the drum's turn every
-## frame. No light node and no light slot: the bays' real lamps stay `BayLights`'. Console: provider and command `station_lights`.
+## frame. A flood marked `inside` lights a bay's inner faces instead (their own meshes, out of the sun). Strobes flash on their own
+## beat. No light node and no light slot: the bays' real lamps stay `BayLights`'. Console: provider and command `station_lights`.
 
 const PROVIDER: StringName = &"station_lights"
 const MARKER_SHADER: Shader = preload("res://assets/shaders/station_light_marker.gdshader")
@@ -15,8 +16,11 @@ const MARKER_GAIN: float = 4.0
 var plan: StationLightPlan = null
 ## The point groups' nodes, by `StationLightPlan` group.
 var groups: Dictionary = {}
-## Each lit hull section: `node`, `body`, `materials` (its own copies), `fixed` and `turning` (flood indices).
+## Each lit hull section (or a bay's inner faces, `inside`): `node`, `body`, `materials` (its own copies), `fixed` and `turning`
+## (flood indices).
 var sections: Array[Dictionary] = []
+## The sim time the beacons and strobes are held at, for captures; below 0 they follow the system's time.
+var held_time_s: float = -1.0
 ## Whether the lights are shown (the console's on and off, for A/B sheets).
 var shown: bool = true
 var _station: Station = null
@@ -47,6 +51,8 @@ func _ready() -> void:
 		&"turning_floods": {"get": turning_count, "doc": "Floods carried round by the drum's turn over the other piece, all sections"},
 		&"beacons_lit": {"get": beacons_lit, "doc": "The beacons show now (any part of their fade, sim time)"},
 		&"beacon_level": {"get": beacon_level, "doc": "The beacons' brightness now, 0 to 1 (4 s: dark, fade up, full, fade down)"},
+		&"strobe_level": {"get": strobe_level, "doc": "The strobes now, 0 or 1 (a short flash each beat, sim time)"},
+		&"inside_floods": {"get": inside_count, "doc": "Floods lighting a bay's inner faces rather than the hull"},
 		&"shown": {"get": func() -> bool: return shown, "doc": "The lights are drawn (station_lights on|off)"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"station_lights",
@@ -66,6 +72,10 @@ func _process(_delta: float) -> void:
 	for group: StringName in [StationLightPlan.FRAME_BLINK, StationLightPlan.DRUM_BLINK]:
 		if groups.has(group):
 			_set_gain(group, MARKER_GAIN * level)
+	var flash: float = strobe_level() if shown else 0.0
+	for group: StringName in [StationLightPlan.FRAME_STROBE, StationLightPlan.DRUM_STROBE]:
+		if groups.has(group):
+			_set_gain(group, MARKER_GAIN * flash)
 	var basis: Basis = _station.drum_pivot.transform.basis
 	if not shown or (not _first_frame and basis.is_equal_approx(_drum_basis)):
 		return
@@ -107,6 +117,18 @@ func beacon_level() -> float:
 	return plan.beacon_level(_system_time())
 
 
+## The strobes now, 0 or 1.
+func strobe_level() -> float:
+	return plan.strobe_level(_system_time())
+
+
+func inside_count() -> int:
+	var n: int = 0
+	for f: Dictionary in plan.floods:
+		n += 1 if bool(f.get("inside", false)) else 0
+	return n
+
+
 func max_section_floods() -> int:
 	var most: int = 0
 	for section: Dictionary in sections:
@@ -131,6 +153,8 @@ static func _material_of(node: MultiMeshInstance3D) -> ShaderMaterial:
 
 # The system's sim time (as the drum's turn takes it), never the wall clock.
 func _system_time() -> float:
+	if held_time_s >= 0.0:
+		return held_time_s
 	var world: WorldFrame = WorldFrame.of(_station) if _station != null and _station.is_inside_tree() else null
 	return world.system_time() if world != null else SimClock.now()
 
@@ -163,13 +187,13 @@ func _build_points() -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		node.extra_cull_margin = 16384.0  # the points keep a pixel floor, so they show past their mesh's box
-		var drum: bool = group == StationLightPlan.DRUM_STEADY or group == StationLightPlan.DRUM_BLINK
+		var drum: bool = group in [StationLightPlan.DRUM_STEADY, StationLightPlan.DRUM_BLINK, StationLightPlan.DRUM_STROBE]
 		(_station.drum_pivot if drum else _station.frame_piece as Node3D).add_child(node)
 		groups[group] = node
 
 
 # Each hull section that some flood reaches gets its own material copies and its list; the rest keep the shared materials, which
-# carry none (so do the halls' and bays' inner faces, which are separate meshes on the shared materials).
+# carry none. The halls' and bays' inner faces, separate meshes on the shared materials, take only the `inside` floods.
 func _build_sections() -> void:
 	var rest := Transform3D(Basis.IDENTITY, _station.drum_origin)
 	for pair: Array in [[_station.frame_piece, StationHardpoints.FRAME], [_station.drum_piece, StationHardpoints.DRUM]]:
@@ -177,27 +201,36 @@ func _build_sections() -> void:
 		if piece == null or piece.sections == null:
 			continue
 		for s: Dictionary in piece.sections.sections:
-			var node: MeshInstance3D = piece.section_node(String(s["name"]))
-			if node == null or node.mesh == null:
-				continue
-			var box: AABB = Transform3D(Basis.IDENTITY, node.position) * node.mesh.get_aabb()
-			var lists: Dictionary = plan.section_floods(pair[1], box, _station.drum_origin)
-			if (lists["fixed"] as PackedInt32Array).is_empty() and (lists["turning"] as PackedInt32Array).is_empty():
-				continue
-			var materials: Array[ShaderMaterial] = []
-			for k: int in node.mesh.get_surface_count():
-				var shared := node.mesh.surface_get_material(k) as ShaderMaterial
-				if shared == null or shared.shader != StationHullMaterial.SHADER:
-					continue
-				var own: ShaderMaterial = StationHullMaterial.copy_of(shared)
-				node.set_surface_override_material(k, own)
-				materials.append(own)
-			if materials.is_empty():
-				continue
-			var section: Dictionary = {"node": node, "body": pair[1], "materials": materials, "fixed": lists["fixed"],
-					"turning": lists["turning"]}
-			sections.append(section)
-			_apply(section, rest)
+			for inside: bool in [false, true]:
+				var name := String(s["name"])
+				var node: MeshInstance3D = piece.interior_node(name) if inside else piece.section_node(name)
+				var section: Dictionary = _lit_section(node, String(pair[1]), inside)
+				if not section.is_empty():
+					sections.append(section)
+					_apply(section, rest)
+
+
+# One mesh's entry with its own material copies, or empty when no flood reaches it or it is not drawn with the hull's shader.
+func _lit_section(node: MeshInstance3D, body: String, inside: bool) -> Dictionary:
+	if node == null or node.mesh == null:
+		return {}
+	# A bay's inner faces hang under their section's node, in its frame.
+	var offset: Vector3 = node.position + ((node.get_parent() as Node3D).position if inside else Vector3.ZERO)
+	var box: AABB = Transform3D(Basis.IDENTITY, offset) * node.mesh.get_aabb()
+	var lists: Dictionary = plan.section_floods(body, box, _station.drum_origin, inside)
+	if (lists["fixed"] as PackedInt32Array).is_empty() and (lists["turning"] as PackedInt32Array).is_empty():
+		return {}
+	var materials: Array[ShaderMaterial] = []
+	for k: int in node.mesh.get_surface_count():
+		var shared := node.mesh.surface_get_material(k) as ShaderMaterial
+		if shared == null or shared.shader != StationHullMaterial.SHADER:
+			continue
+		var own: ShaderMaterial = StationHullMaterial.copy_of(shared)
+		node.set_surface_override_material(k, own)
+		materials.append(own)
+	if materials.is_empty():
+		return {}
+	return {"node": node, "body": body, "materials": materials, "fixed": lists["fixed"], "turning": lists["turning"], "inside": inside}
 
 
 # A section's floods into its materials, the drum standing at `drum_xform`.
@@ -218,5 +251,5 @@ func _cmd_station_lights(args: Dictionary) -> ConsoleResult:
 			set_shown(true)
 		&"off":
 			set_shown(false)
-	return ConsoleResult.line("station lights %s: %d points, %d floods over %d sections (at most %d a section, %d following the drum)" % [
-			"on" if shown else "off", plan.point_count(), plan.floods.size(), sections.size(), max_section_floods(), turning_count()])
+	return ConsoleResult.line("station lights %s: %d points, %d floods (%d inside a bay) over %d sections (at most %d a section, %d following the drum)" % [
+			"on" if shown else "off", plan.point_count(), plan.floods.size(), inside_count(), sections.size(), max_section_floods(), turning_count()])

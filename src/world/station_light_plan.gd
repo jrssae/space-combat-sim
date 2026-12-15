@@ -8,17 +8,19 @@ extends RefCounted
 
 ## The hull shader's per-section flood list (`station_hull.gdshader` MAX_FLOODS).
 const MAX_FLOODS: int = 64
-## The point groups: the frame's steady points, the frame's blinking points (the beacons), the drum's steady points.
+## The point groups: each piece's steady points, its blinking points (the beacons, which fade) and its strobes (short flashes).
 const FRAME_STEADY: StringName = &"frame_steady"
 const FRAME_BLINK: StringName = &"frame_blink"
 const DRUM_STEADY: StringName = &"drum_steady"
 const DRUM_BLINK: StringName = &"drum_blink"
+const FRAME_STROBE: StringName = &"frame_strobe"
+const DRUM_STROBE: StringName = &"drum_strobe"
 
 ## Each group's points: `name`, Vector3 `position` (in its piece's frame), Color `colour` (linear, before the marker's gain) and
 ## `radius_m`.
-var points: Dictionary = {FRAME_STEADY: [], FRAME_BLINK: [], DRUM_STEADY: [], DRUM_BLINK: []}
-## The floods: `name`, `body`, Vector3 `position` (the fixture) and `direction` (unit), `cos_outer`, `cos_inner`, `range_m`, and
-## Color `light` (the colour times its energy).
+var points: Dictionary = {FRAME_STEADY: [], FRAME_BLINK: [], DRUM_STEADY: [], DRUM_BLINK: [], FRAME_STROBE: [], DRUM_STROBE: []}
+## The floods: `name`, `body`, Vector3 `position` (the fixture) and `direction` (unit), `cos_outer`, `cos_inner`, `range_m`,
+## Color `light` (the colour times its energy) and `inside` (it lights a bay's inner faces, out of the sun, and not the hull).
 var floods: Array[Dictionary] = []
 ## The beacons' beat, seconds (all beacons together): one cycle, dark at its start, then a linear fade up, full, and a fade down as
 ## long as the fade up.
@@ -26,9 +28,13 @@ var blink_period_s: float = 0.0
 var blink_off_s: float = 0.0
 var blink_ramp_s: float = 0.0
 var blink_full_s: float = 0.0
+## The strobes' beat, seconds (all strobes together): a flash `strobe_on_s` long at the start of every `strobe_period_s`.
+var strobe_period_s: float = 0.0
+var strobe_on_s: float = 0.0
 
 
-## The plan of a station's hardpoints (every light with a `marker` is drawn; every `flood` lights the hull).
+## The plan of a station's hardpoints (every light with a `marker` is drawn, a flood's at its fixture; every `flood` lights the hull,
+## or with `inside` the bay it is in).
 static func from_hardpoints(hp: StationHardpoints) -> StationLightPlan:
 	var plan := StationLightPlan.new()
 	if hp == null:
@@ -41,23 +47,27 @@ static func from_hardpoints(hp: StationHardpoints) -> StationLightPlan:
 			plan.floods.append({"name": str(light["name"]), "body": body, "position": light["position"],
 					"direction": (light["direction"] as Vector3).normalized(),
 					"cos_outer": cos(deg_to_rad(float(light["outer_deg"]))), "cos_inner": cos(deg_to_rad(float(light["inner_deg"]))),
-					"range_m": float(light["range_m"]), "light": Color(rgb.x * energy, rgb.y * energy, rgb.z * energy)})
-			continue
+					"range_m": float(light["range_m"]), "light": Color(rgb.x * energy, rgb.y * energy, rgb.z * energy),
+					"inside": bool(light.get("inside", false))})
 		var marker: Variant = light.get("marker")
 		if not marker is Dictionary:
 			continue
 		var rgb_m: Array = (marker as Dictionary).get("rgb", [1.0, 1.0, 1.0])
 		var blinks: bool = bool(light.get("blink", false))
+		var strobes: bool = bool(light.get("strobe", false))
 		if blinks:
 			plan.blink_period_s = float(light.get("blink_period_s", 0.0))
 			plan.blink_off_s = float(light.get("blink_off_s", 0.0))
 			plan.blink_ramp_s = float(light.get("blink_ramp_s", 0.0))
 			plan.blink_full_s = float(light.get("blink_full_s", 0.0))
+		elif strobes:
+			plan.strobe_period_s = float(light.get("strobe_period_s", 0.0))
+			plan.strobe_on_s = float(light.get("strobe_on_s", 0.0))
 		var group: StringName
 		if body == StationHardpoints.DRUM:
-			group = DRUM_BLINK if blinks else DRUM_STEADY
+			group = DRUM_BLINK if blinks else (DRUM_STROBE if strobes else DRUM_STEADY)
 		else:
-			group = FRAME_BLINK if blinks else FRAME_STEADY
+			group = FRAME_BLINK if blinks else (FRAME_STROBE if strobes else FRAME_STEADY)
 		(plan.points[group] as Array).append({"name": str(light["name"]), "position": light["position"],
 				"colour": Color(float(rgb_m[0]), float(rgb_m[1]), float(rgb_m[2])),
 				"radius_m": float((marker as Dictionary).get("radius_m", 1.0))})
@@ -88,6 +98,13 @@ func beacon_level(time_s: float) -> float:
 	return blink_level(time_s, blink_period_s, blink_off_s, blink_ramp_s, blink_full_s)
 
 
+## This plan's strobes at `time_s`: 1 during the flash at the start of each beat, else 0 (a period of 0 is always lit).
+func strobe_level(time_s: float) -> float:
+	if strobe_period_s <= 0.0:
+		return 1.0
+	return 1.0 if fposmod(time_s, strobe_period_s) < strobe_on_s else 0.0
+
+
 func point_count() -> int:
 	var n: int = 0
 	for group: StringName in points:
@@ -97,12 +114,15 @@ func point_count() -> int:
 
 ## The floods that can reach a hull section of `body` whose box (in that piece's frame) is `box`: `fixed`, those on the same piece,
 ## by their cone and throw; `turning`, those on the other piece, which the drum's turn carries round, by the band of radius and depth
-## they can sweep (the drum's node at `drum_origin` in the station node's frame). Indices into `floods`.
-func section_floods(body: String, box: AABB, drum_origin: Vector3) -> Dictionary:
+## they can sweep (the drum's node at `drum_origin` in the station node's frame). Indices into `floods`. `inside`: the floods of the
+## bays' inner faces instead of the hull's.
+func section_floods(body: String, box: AABB, drum_origin: Vector3, inside: bool = false) -> Dictionary:
 	var fixed := PackedInt32Array()
 	var turning := PackedInt32Array()
 	for i: int in floods.size():
 		var f: Dictionary = floods[i]
+		if bool(f.get("inside", false)) != inside:
+			continue
 		if str(f["body"]) == body:
 			if _reaches(f, box):
 				fixed.append(i)

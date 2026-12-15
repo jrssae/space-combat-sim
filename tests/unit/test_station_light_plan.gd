@@ -125,3 +125,29 @@ func test_floods_from_the_other_piece_turn_with_the_drum() -> void:
 	assert_almost_eq(Vector3(back.x, back.y, back.z), Vector3(0.0, 0.0, -2600.0), Vector3.ONE * 1e-3,
 			"a frame flood seen from the turned drum (on the axis, so only the pivot moves it)")
 	assert_almost_eq(into_drum[2][0].w, cos(deg_to_rad(5.0)), 1e-6, "the inner cosine rides in the colour's w")
+
+
+# A strobe flashes in its own group on its own short beat; a flood marked `inside` lights only a bay's inner faces, and its marker
+# shows the fixture.
+func test_strobes_and_floods_inside_a_bay() -> void:
+	var manifest: Dictionary = {"hardpoints": {
+		"cobra_bays": [], "grid_mounts": [], "tour_points": [], "damage_sections": [],
+		"main_docking_bay": {"name": "main_docking_bay", "body": "drum"}, "cargo_bay": {"name": "cargo_bay", "body": "frame"},
+		"lights": [
+			{"name": "strobe_a", "kind": "strobe", "body": "drum", "position": [50.0, 0.0, -2000.0], "colour": "#FFFFFF",
+					"strobe": true, "strobe_period_s": 1.5, "strobe_on_s": 0.12, "marker": {"radius_m": 4.5, "rgb": [1.0, 1.0, 1.0]}},
+			{"name": "tunnel_f", "kind": "flood", "body": "drum", "position": [0.0, 40.0, -2000.0], "direction": [0.0, -1.0, 0.0],
+					"outer_deg": 60.0, "inner_deg": 30.0, "range_m": 200.0, "rgb": [1.0, 0.0, 0.0], "energy": 2.0, "inside": true,
+					"marker": {"radius_m": 2.0, "rgb": [1.0, 0.1, 0.1]}},
+		]}}
+	var plan := StationLightPlan.from_hardpoints(StationHardpoints.from_manifest(manifest))
+	assert_eq((plan.points[StationLightPlan.DRUM_STROBE] as Array).size(), 1, "the strobe in its own group")
+	assert_eq((plan.points[StationLightPlan.DRUM_STEADY] as Array).size(), 1, "the flood's fixture drawn")
+	assert_eq(plan.floods.size(), 1)
+	assert_eq(plan.strobe_level(0.05), 1.0, "lit at the start of its beat")
+	assert_eq(plan.strobe_level(0.5), 0.0, "dark after its flash")
+	assert_eq(plan.strobe_level(1.55), 1.0, "lit again a beat later")
+	var box := AABB(Vector3(-50.0, -50.0, -2100.0), Vector3(100.0, 100.0, 200.0))
+	assert_eq((plan.section_floods(StationHardpoints.DRUM, box, DRUM_ORIGIN)["fixed"] as PackedInt32Array).size(), 0, "not the hull")
+	assert_eq((plan.section_floods(StationHardpoints.DRUM, box, DRUM_ORIGIN, true)["fixed"] as PackedInt32Array).size(), 1,
+			"the bay's inner faces")

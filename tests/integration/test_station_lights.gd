@@ -2,7 +2,8 @@ extends GutTest
 ## Babylon 5's exterior lights (M7-T18) on the real main scene: the hardpoints' points and floods built, every lit section within the
 ## shader's flood list, the halls' and bays' inner faces left without floods, the floods from the other piece following the drum's
 ## turn, the beacons blinking by sim time, and no light slot taken: the station's only rig emitters are the bays' lamps, which lose
-## their slots to the fight's muzzle flashes. The reference model's hull takes its floods as today's does.
+## their slots to the fight's muzzle flashes. The reference model's hull takes its floods as today's does, and its docking tunnel's
+## inner faces their red floods.
 
 const SCENARIO: String = "res://data/scenarios/station_launch.json"
 
@@ -73,12 +74,17 @@ func test_the_reference_model_sections_take_their_floods() -> void:
 		var body: String = StationHardpoints.DRUM if piece == station.drum_piece else StationHardpoints.FRAME
 		for s: Dictionary in piece.sections.sections:
 			var node: MeshInstance3D = piece.section_node(String(s["name"]))
-			var box: AABB = Transform3D(Basis.IDENTITY, node.position) * node.mesh.get_aabb()
-			var lists: Dictionary = lights.plan.section_floods(body, box, station.drum_origin)
-			if (lists["fixed"] as PackedInt32Array).size() + (lists["turning"] as PackedInt32Array).size() > 0:
-				reached += 1
+			for inside: bool in [false, true]:
+				var mesh_node: MeshInstance3D = piece.interior_node(String(s["name"])) if inside else node
+				if mesh_node == null:
+					continue
+				var box: AABB = Transform3D(Basis.IDENTITY, node.position) * mesh_node.mesh.get_aabb()
+				var lists: Dictionary = lights.plan.section_floods(body, box, station.drum_origin, inside)
+				if (lists["fixed"] as PackedInt32Array).size() + (lists["turning"] as PackedInt32Array).size() > 0:
+					reached += 1
 	assert_gt(reached, 0, "some flood reaches the model's hull")
-	assert_eq(lights.sections.size(), reached, "every section a flood reaches is lit")
+	assert_eq(lights.sections.size(), reached, "every section a flood reaches is lit, the docking tunnel's inner faces among them")
+	assert_gt(lights.inside_count(), 0, "the docking tunnel has its own red floods")
 	for section: Dictionary in lights.sections:
 		for material: ShaderMaterial in section["materials"]:
 			assert_eq(material.shader, StationHullMaterial.SHADER)
