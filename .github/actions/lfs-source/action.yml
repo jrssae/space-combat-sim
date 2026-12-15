@@ -1,0 +1,26 @@
+# The one binary source in git, the CC0 Babylon 5 model (assets/source/babylon5_classic), is under Git LFS. Jobs check out
+# without it (GIT_LFS_SKIP_SMUDGE), and the ones that build or test the asset fetch it here, from a cache keyed by the files'
+# ids, so a push spends none of the repository's limited LFS bandwidth. The id list, reports/lfs-oids.txt, is also part of the
+# generated assets' cache key, so run this before that cache's step. Linux only.
+name: Git LFS source files
+description: Fetches the Git LFS files from a cache, or from LFS when they have changed.
+
+runs:
+  using: composite
+  steps:
+    - name: List the LFS files
+      shell: bash
+      run: |
+        git lfs install --local
+        mkdir -p reports
+        git lfs ls-files -l | cut -d' ' -f1 | sort > reports/lfs-oids.txt
+
+    - name: Cache the LFS objects
+      uses: actions/cache@v4
+      with:
+        path: .git/lfs
+        key: lfs-${{ hashFiles('reports/lfs-oids.txt') }}
+
+    - name: Fetch the LFS files
+      shell: bash
+      run: git lfs pull

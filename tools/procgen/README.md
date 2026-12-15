@@ -3,7 +3,8 @@
 Procedural asset generators for space-combat-sim. Every generated asset comes from code in this package
 (design: `docs/architecture.md` section 9 and 14.8). Output goes to `assets/generated/` and is never committed.
 
-Requirements: Python 3.11+ and NumPy. The PNGs are written by `core/image.py` (zlib alone).
+Requirements: Python 3.11+ and NumPy. The PNGs are written by `core/image.py` (zlib alone). `babylon5_station_ref` also needs
+Pillow, to read its source textures, and the source itself from Git LFS (`git lfs install`, then `git lfs pull`).
 
 ## Running
 
@@ -22,7 +23,7 @@ python3 -m unittest discover -s tools/procgen/tests -t . -v
 - `--option KEY=VALUE` (repeatable, JSON values): any `BuildContext.options` entry, e.g. `render_triangles=20000`, `atlas_px=4096`,
   `spacing=0.05` (the surface samples' spacing). Assets ignore options they do not know.
 - `build all` builds every registered asset in sorted order, but names and skips one whose source is not on this machine
-  (`NEEDS_SOURCE` in `assets/__init__.py`: `babylon5_station_ref`'s reference model, which is never in the repository), and the
+  (`NEEDS_SOURCE` in `assets/__init__.py`: `babylon5_station_ref` without Pillow or its Git LFS source), and the
   `babylon5_station_scaled` experiment, built by name after `babylon5_station` in the same output root. If `all` appears among
   other ids it wins.
 - Exit codes: 0 ok, 1 an asset failed to build (the others still build), 2 usage error (unknown id, bad seed).

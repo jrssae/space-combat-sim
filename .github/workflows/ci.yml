@@ -30,8 +30,10 @@ permissions:
 
 # The memory the asset builds may share on a 16 GB runner (M10-T21: tools/procgen/__main__.py starts a build only while the
 # running builds' measured peaks fit it; a bigger bake builds alone).
+# No checkout downloads Git LFS files: the jobs that need the source model fetch it from a cache (.github/actions/lfs-source).
 env:
   PROCGEN_MEM_MB: "12000"
+  GIT_LFS_SKIP_SMUDGE: "1"
 
 # A newer push to the same branch replaces the run still going for an older commit: the newest commit carries every older
 # change, and a superseded run would only time out or fail on something already fixed (and send a failure email). A manual or
@@ -54,13 +56,16 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
+      - name: Source model (Git LFS)
+        uses: ./.github/actions/lfs-source
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install Python dependencies
-        run: python -m pip install numpy
+        run: python -m pip install numpy pillow  # Pillow reads the source model's textures
 
       # The shard lists and counts live in scripts/python_shards.py and scripts/gut_shards.py only; each check fails the run
       # if any test file would run in no shard (or two), so a new test file is never skipped.
@@ -80,11 +85,13 @@ jobs:
         with:
           path: assets/generated
           lookup-only: true
-          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**') }}
+          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'reports/lfs-oids.txt') }}
 
       - name: Generate assets
         if: steps.assets.outputs.cache-hit != 'true'
-        run: scripts/gen_assets.sh
+        run: |
+          scripts/gen_assets.sh
+          test -f assets/generated/babylon5_station_ref/manifest.json  # skipped without its source or Pillow: never here
 
   # The generator's own tests, split over runners (scripts/python_shards.py), about 16 minutes a shard. The Omega's tests run
   # alone in a shard and took 19 to over 25 minutes on different runners (2026-11-30), so the limit is 40, as the GUT jobs'.
@@ -102,25 +109,30 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
+      - name: Source model (Git LFS)
+        uses: ./.github/actions/lfs-source
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install Python dependencies
-        run: python -m pip install numpy
+        run: python -m pip install numpy pillow  # Pillow reads the source model's textures
 
       - name: Restore generated assets
         id: assets
         uses: actions/cache/restore@v4
         with:
           path: assets/generated
-          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**') }}
+          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'reports/lfs-oids.txt') }}
 
       # Only if the entry was evicted between the jobs.
       - name: Generate assets
         if: steps.assets.outputs.cache-hit != 'true'
-        run: scripts/gen_assets.sh
+        run: |
+          scripts/gen_assets.sh
+          test -f assets/generated/babylon5_station_ref/manifest.json  # skipped without its source or Pillow: never here
 
       - name: Python tests
         run: |
@@ -145,13 +157,16 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
+      - name: Source model (Git LFS)
+        uses: ./.github/actions/lfs-source
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install Python dependencies
-        run: python -m pip install numpy
+        run: python -m pip install numpy pillow  # Pillow reads the source model's textures
 
       - name: Set up Godot
         uses: ./.github/actions/setup-godot
@@ -165,12 +180,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: assets/generated
-          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**') }}
+          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'reports/lfs-oids.txt') }}
 
       # The assets job has filled the cache; this only runs if the entry was evicted since.
       - name: Generate assets
         if: steps.assets.outputs.cache-hit != 'true'
-        run: scripts/gen_assets.sh
+        run: |
+          scripts/gen_assets.sh
+          test -f assets/generated/babylon5_station_ref/manifest.json  # skipped without its source or Pillow: never here
 
       - name: Run tests
         run: scripts/run_tests.sh

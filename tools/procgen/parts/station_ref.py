@@ -1,7 +1,7 @@
 """The Babylon 5 station taken from a reference model (``assets/babylon5_station_ref.py``): where the model sits, how big it is
 drawn, and how its loose parts are dealt out to the render sections.
 
-The model is Chris Kuhn's "Babylon 5 Station" (CC0), a file kept out of the repository; only the numbers below are in it. Its units
+The model is Chris Kuhn's "Babylon 5 Station" (CC0, ``assets/source/babylon5_classic``). Its units
 are arbitrary, its bow points along +X and Y is up. The station frame is the game's: bow at z 0, aft along +z, y up, the drum's
 axis at x = y = 0.
 """

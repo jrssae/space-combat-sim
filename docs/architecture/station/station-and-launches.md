@@ -28,6 +28,8 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   (`babylon5_station_scaled`) or `reference` (`babylon5_station_ref`), both about 20.5 km. `StationModel.current_id()` is the one
   resolver; it warns once and gives `procgen` while the asset picked is not generated. A station keeps the `asset_id` it was built
   with; `station model <name>` reloads the scenario. `scripts/station_ab.sh <dir>` measures and photographs the models side by side.
+  `reference` is converted from Chris Kuhn's CC0 model in `assets/source/babylon5_classic/`: the one binary source in git (Git LFS,
+  `.gdignore`d, so Godot neither imports nor exports it). CI's asset builds fetch it through `.github/actions/lfs-source`.
 - **Bodies.** The manifest's `collision.pieces` become two `AnimatableBody3D`s (`sync_to_physics` off) on the rock layer: the frame
   never moves in the station's frame; the drum is set each tick at priority -50 (after the frame's sample, before the core's sync)
   to `StationSpin.angle_at(system_time)` plus a phase kept when `station spin` holds and restarts it, so Jolt moves it kinematically

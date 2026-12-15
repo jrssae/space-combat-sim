@@ -243,7 +243,7 @@ class MapTests(unittest.TestCase):
 
 
 class LeftOutTests(unittest.TestCase):
-    """Where the model is missing (CI, most machines)."""
+    """Where the model is missing or was never fetched."""
 
     def setUp(self) -> None:
         self.enterContext(mock.patch.object(station, "MODEL_FILE", station.MODEL_DIR / "not_here.fbx"))
@@ -253,6 +253,13 @@ class LeftOutTests(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = main(list(argv))
         return code, out.getvalue(), err.getvalue()
+
+    def test_an_unfetched_lfs_pointer_counts_as_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pointer = Path(tmp) / "Babylon5FBX.fbx"
+            pointer.write_bytes(station.LFS_POINTER + b"v1\noid sha256:0\nsize 1\n")
+            with mock.patch.object(station, "MODEL_FILE", pointer):
+                self.assertIn("Git LFS pointer", station.missing())
 
     def test_list_leaves_it_out_and_says_why(self) -> None:
         code, out, err = self._run("list")

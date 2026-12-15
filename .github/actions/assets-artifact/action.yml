@@ -6,12 +6,16 @@ description: Restores the cached generated assets (building them if the cache ha
 runs:
   using: composite
   steps:
+    # First: its list of LFS ids is part of the cache key below.
+    - name: Source model (Git LFS)
+      uses: ./.github/actions/lfs-source
+
     - name: Restore generated assets
       id: assets
       uses: actions/cache/restore@v4
       with:
         path: assets/generated
-        key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**') }}
+        key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'reports/lfs-oids.txt') }}
 
     # Only on a cache miss (in CI: the entry evicted since the assets job, or never saved by it).
     - name: Set up Python
@@ -24,8 +28,9 @@ runs:
       if: steps.assets.outputs.cache-hit != 'true'
       shell: bash
       run: |
-        python -m pip install numpy
+        python -m pip install numpy pillow
         scripts/gen_assets.sh
+        test -f assets/generated/babylon5_station_ref/manifest.json
 
     - name: Upload generated assets
       uses: actions/upload-artifact@v4

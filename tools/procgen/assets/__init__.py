@@ -65,7 +65,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     **planet.BUILDERS,
 }
 
-# Assets built from a source that is not in the repository or that another build leaves, each with what says why it is left out here (an
+# Assets built from a source that may be missing here (a Git LFS file not fetched) or that another build leaves, each with what says why it is left out here (an
 # empty string: it is not). ``list`` and ``build all`` leave such an asset out and say so; building it by name still tries.
 NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "babylon5_station_ref": babylon5_station_ref.missing,

@@ -26,7 +26,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - **D6** (M1) Flight assist in M1. ON (default): rate-command fly-by-wire [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
 - **D7** (M1) User-chosen pad layout (§6.1): triggers = left/right main pods, bumpers = left/right retros, left stick = strafe, right stick = pitch / yaw by ... [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
 - **D8** (M1) Meshes for everything drawn: textured hulls, buoys and chunks, the cockpit interior, projectiles, flashes, thruster plumes, beacons [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
-- **D9** (M1) Generated assets are not committed; generators are. No Git LFS [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
+- **D9** (M1) Generated assets are not committed; generators are. No Git LFS, but for one source [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
 - **D10** (M1) GUT over gdUnit4 [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
 - **D11** (M1) 1 unit = 1 metre, SI everywhere, Godot axes (+X right, +Y up, -Z forward) [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)
 - **D12** (M1) Vendor addons into `addons/` (GUT and the lens flare, `docs/third-party.md`) [architecture/foundations.md](../architecture/foundations.md#2-key-decisions)

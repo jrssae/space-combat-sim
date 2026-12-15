@@ -1,7 +1,8 @@
 """``babylon5_station_ref``: the Babylon 5 station built from a reference model, beside the generated ``babylon5_station``.
 
-The model is Chris Kuhn's "Babylon 5 Station" (CC0). It is not in the repository: without ``references/Babylon5_Station_FBX`` (or
-without Pillow, which reads its textures) the asset is left out of ``list`` and ``build all``, and only that.
+The model is Chris Kuhn's "Babylon 5 Station" (CC0), in ``assets/source/babylon5_classic`` under Git LFS. Where the file there is
+still an LFS pointer (a clone without ``git lfs``), or without Pillow, which reads its textures, the asset is left out of ``list``
+and ``build all``, and only that.
 
 The output follows ``babylon5_station``'s contract: two pieces, ``drum`` (turning, its node on the long axis) and ``frame``, each
 cut into the same named sections and grouped into the same tiers, with a far mesh each. What differs:
@@ -44,8 +45,9 @@ from .babylon5_station import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_T
 ASSET_ID = "babylon5_station_ref"
 GENERATOR_VERSION = 2
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
-MODEL_DIR = REPO_ROOT / "references" / "Babylon5_Station_FBX"
+MODEL_DIR = REPO_ROOT / "assets" / "source" / "babylon5_classic"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
+LFS_POINTER = b"version https://git-lfs.github.com/spec/"  # how a file Git LFS has not fetched begins
 LENGTH_M = ref.LENGTH_M
 ORIGIN = np.array([0.0, 0.0, 0.5 * LENGTH_M])  # the asset's origin in the station frame: on the axis, half way along
 DRUM_CENTRE = np.array([0.0, 0.0, ref.DRUM_MIDDLE_Z])  # the drum's pivot: on the axis, half way along the drum
@@ -91,8 +93,14 @@ PIECES = {
 
 def missing() -> str:
     """Why the asset cannot be built here, or an empty string."""
-    if not MODEL_FILE.is_file():
-        return f"its reference model is not on this machine ({MODEL_FILE.relative_to(REPO_ROOT).as_posix()})"
+    textures = sorted((MODEL_DIR / "Textures").glob("*"))
+    for path in (MODEL_FILE, *textures):
+        where = f"{path.name} in {MODEL_DIR.relative_to(REPO_ROOT).as_posix()}"
+        if not path.is_file():
+            return f"its reference model is not on this machine ({where})"
+        with path.open("rb") as file:
+            if file.read(len(LFS_POINTER)) == LFS_POINTER:
+                return f"its reference model has not been fetched ({where} is a Git LFS pointer; run `git lfs pull`)"
     if importlib.util.find_spec("PIL") is None:
         return "Pillow, which reads its textures, is not installed"
     return ""

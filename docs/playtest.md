@@ -7,10 +7,11 @@ milestones (M1 to M9: acceptance lists, console additions, per-milestone how-tos
 
 ## Setup (once)
 
-Requirements: Linux x86_64, a Vulkan GPU driver, `git`, `curl`, `unzip`, `python3` with `numpy`. (Windows: play the release zip,
+Requirements: Linux x86_64, a Vulkan GPU driver, `git`, `git-lfs`, `curl`, `unzip`, `python3` with `numpy` and `pillow`. (Windows: play the release zip,
 "M9 acceptance checklist" below; a Windows checkout runs the same scripts under Git Bash, `docs/agent-workflow.md`, "Windows".)
 
 ```
+git lfs install                         # once per machine, before cloning or pulling (the Babylon 5 source model)
 git clone https://github.com/jrssae/space-combat-sim.git
 cd space-combat-sim
 git checkout m1-first-flight            # until it is merged into main

@@ -22,6 +22,8 @@ permissions:
 # The memory the asset builds may share on a 16 GB runner, as in ci.yml (M10-T21).
 env:
   PROCGEN_MEM_MB: "12000"
+  # No checkout downloads Git LFS files: only the assets job needs the source model (.github/actions/assets-artifact).
+  GIT_LFS_SKIP_SMUDGE: "1"
 
 # A release run is never cancelled halfway by a second one on the same ref.
 concurrency:

@@ -158,7 +158,8 @@ The contract is `docs/architecture/platforms.md` (§23; the green-keeping rules 
 
 ### Windows
 
-The same scripts run under Git Bash (Git for Windows), never PowerShell or cmd. Needs `python` 3.11+ with `numpy`, rustup with
+The same scripts run under Git Bash (Git for Windows), never PowerShell or cmd. Needs `python` 3.11+ with `numpy` (and
+`pillow` to build the assets here), Git LFS (in Git for Windows), rustup with
 the MSVC toolchain (VS Build Tools), and `curl`. `scripts/setup_godot.sh` installs `.tools/godot/godot.exe` (the editor; it
 prints to a pipe, so `GODOT` finds it) and `scripts/setup_export_templates.sh` the Windows export templates. Use
 `.tools/godot/godot.exe` where this page says `.tools/godot/godot`. `godot_lock.sh` runs unlocked (no `flock`);
@@ -174,14 +175,16 @@ them on Windows is for local use only.
 
 ### macOS
 
-First `brew install bash coreutils flock` (stock bash is 3.2; `scripts/lib_platform.sh` moves every script to Homebrew's bash
-and GNU tools; `flock` is optional, and without it the Godot lock is skipped), plus rustup and a `.venv` with `numpy`. The asset
+First `brew install bash coreutils flock git-lfs` and `git lfs install` (stock bash is 3.2; `scripts/lib_platform.sh` moves every script to Homebrew's bash
+and GNU tools; `flock` is optional, and without it the Godot lock is skipped), plus rustup and a `.venv` with `numpy` and `pillow`. The asset
 builder reads macOS's free memory itself; no `PROCGEN_*` is needed.
 
 ## Commands
 
 Set up and test in this order: `scripts/setup_godot.sh` (installs the pinned Godot into `.tools/godot/`, checked by SHA-256),
-`scripts/gen_assets.sh` (builds `assets/generated/`; needs `numpy`), `scripts/run_tests.sh` (must exit 0).
+`scripts/gen_assets.sh` (builds `assets/generated/`; needs `numpy`, and `pillow` for the reference Babylon 5),
+`scripts/run_tests.sh` (must exit 0). Run `git lfs install` once per machine before cloning or pulling: the Babylon 5 source model
+(`assets/source/babylon5_classic/`) is under Git LFS, and in a checkout without it (`git lfs pull` fetches it) that asset is skipped.
 
 ```
 scripts/setup_godot.sh

@@ -42,6 +42,10 @@ _MESH = {
     "sections.triangles": KEEP, "sections.skirt_triangles": KEEP, "sections.interior_triangles": KEEP,
     "tiers.area_m2": AREA, "tiers.z0": LENGTH, "tiers.z1": LENGTH, "tiers.triangles": KEEP, "tiers.vertices": KEEP, "tiers.texel_m": TEXEL,
     "tiers.atlas_px": KEEP, "tiers.atlas_fill": KEEP, "tiers.map_px.*": KEEP, "tiers.mean_albedo": KEEP,
+    # the far meshes: their swap moves out with the hull
+    "lods.triangles": KEEP, "lods.vertices": KEEP, "lods.from_m": LENGTH, "lods.margin_m": LENGTH, "lods.aabb_min": LENGTH,
+    "lods.aabb_max": LENGTH, "lods.texel_m": TEXEL, "lods.atlas_px": KEEP, "lods.map_px.*": KEEP, "lods.mean_albedo": KEEP,
+    "lods.surfaces.transmittance": KEEP, "lods.surfaces.emissive_strength": KEEP, "lods.outline_iou.*": KEEP,
 }
 _PROPS = {
     "near_m": LENGTH, "margin_m": LENGTH, "surface.transmittance": KEEP, "surface.emissive_strength": KEEP,
