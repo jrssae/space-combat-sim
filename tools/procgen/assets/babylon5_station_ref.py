@@ -10,7 +10,8 @@ cut into the same named sections and grouped into the same tiers, with a far mes
 * the size: the wide cylinder behind the Cobra arms is 5 miles (``parts/station_ref.WIDE_CYLINDER_M``), about 20.5 km overall;
 * the cut planes, at this model's joints, and loose parts that stay whole (``parts/station_ref.py``);
 * one atlas per piece, the model's own maps side by side (``parts/station_ref_maps.py``), which all of the piece's tiers draw with;
-* no props: the model's Cobra hatches and docking doors are shut;
+* the Cobra bays (``parts/station_ref_cobra.py``): the six launch hatches an arm opened, with sawtooth doors set into them and a
+  launch hall behind, as props of the drum's waist section; the docking doors are shut;
 * the collision shapes (``parts/station_ref_collision.py``) and the hardpoints (``parts/station_ref_points.py``) are measured from the
   model at build time, under the 8 km station's names.
 """
@@ -32,10 +33,12 @@ from ..core.fbx import FbxMesh, read_meshes
 from ..core.glb import write_glb
 from ..core.image import write_png
 from ..core.manifest import build_manifest, write_manifest
+from ..core.near_props import write_props
 from ..core.sections import INTERIOR, OPAQUE, SectionCorners, SectionCut, _primitive, cut_corners, cuts_from_planes, write_section
 from ..core.silhouette import far_section
 from ..core.textured_mesh import MAP_KEYS, import_sidecar, shrink_map
 from ..parts import station_ref as ref
+from ..parts import station_ref_cobra as cobra
 from ..parts import station_ref_collision as rc
 from ..parts import station_ref_maps as maps_
 from ..parts import station_ref_points as rp
@@ -43,7 +46,7 @@ from ..parts.station_hardpoints import Frames
 from .babylon5_station import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
 MODEL_DIR = REPO_ROOT / "assets" / "source" / "babylon5_classic"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
@@ -272,6 +275,18 @@ def _write_piece(out_dir: Path, piece: str, model: Mapping[str, FbxMesh], faces:
     }}
 
 
+PROP_SECTION = "waist"  # the drum section the Cobra doors lie in
+
+
+def cobra_props(out_dir: Path, drum: Mapping[str, Any], model: Mapping[str, FbxMesh]) -> tuple[list[Path], dict[str, Any]]:
+    """The Cobra bays' doors and halls (``station_ref_cobra``) as the drum's props: the files and the piece's ``props`` entry."""
+    home = next(e for e in drum["mesh"]["sections"] if e["name"] == PROP_SECTION)
+    tris, uvs, texture = cobra.panel_texture(model["Cobra_Bays"], MODEL_DIR / "Textures" / "Cobra_Bay_Color.jpg")
+    maps = cobra.prop_maps(cobra.door_cell(tris, uvs, texture))
+    return write_props(out_dir, ASSET_ID, cobra.kinds(), cobra.groups(PROP_SECTION, DRUM_CENTRE + np.asarray(home["origin"])), maps,
+                       cobra.EMISSIVE_STRENGTH, cobra.NEAR_M, cobra.MARGIN_M)
+
+
 def _add_far(out_dir: Path, manifest: dict[str, Any]) -> list[Path]:
     """The pieces' far meshes, on a capital hull's budget and grid."""
     return add_far_meshes(out_dir, manifest, "capital")
@@ -292,12 +307,15 @@ def build_at(ctx: BuildContext, shrink: int) -> AssetOutputs:
     out_dir.mkdir(parents=True, exist_ok=True)
     model = read_meshes(MODEL_FILE)
     faces = {piece: piece_faces(piece, model) for piece in PIECES}
+    faces["drum"] = cobra.open_hatches(faces["drum"], PIECES["drum"][3])
     files: list[Path] = []
     pieces: dict[str, dict[str, Any]] = {}
     for piece in PIECES:
         written, pieces[piece] = _write_piece(out_dir, piece, model, faces[piece], shrink)
         files += written
     pieces["drum"].update(pivot=drum_pivot(), axis=[0.0, 0.0, 1.0], spin_rad_s=ref.DRUM_SPIN_RAD_S)
+    prop_files, pieces["drum"]["props"] = cobra_props(out_dir, pieces["drum"], model)
+    files += prop_files
     whole = np.concatenate([faces["drum"].positions + np.array(drum_pivot()), faces["frame"].positions]).reshape(-1, 3)
     lo, hi = whole.min(axis=0), whole.max(axis=0)
     span, height, length = (round(float(v), 3) for v in hi - lo)

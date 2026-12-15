@@ -19,6 +19,8 @@ enum DoorState { CLOSED, OPENING, OPEN, CLOSING }
 const PHASE_NAMES: PackedStringArray = ["staged", "moving", "racked", "rotating", "held", "dropping", "released"]
 const DOOR_NAMES: PackedStringArray = ["closed", "opening", "open", "closing"]
 const EPS_S: float = 1e-6
+## How long a launch arm takes to swing back up after its fighter is let go (the second row reaches the rack in `row_move_s`).
+const ARM_RETURN_S: float = 3.0
 
 var valid: bool = false
 var error: String = ""
@@ -156,6 +158,20 @@ func step_time(id: String) -> float:
 ## How far a door's leaves have slid apart now: 0 shut to 1 fully back (eased).
 func door_share(bay_index: int) -> float:
 	return smoothstep(0.0, 1.0, float(doors[bay_index]["open"]))
+
+
+## How far a bay's launch arm has turned now: 0 up (holding its fighter stored) to 1 down (nose out), eased as the fighter turns.
+## It stays down through the drop and swings back up over `ARM_RETURN_S` after the release, before the second row reaches the rack.
+func arm_share(bay_index: int) -> float:
+	var share: float = 0.0
+	for f: Dictionary in fighters:
+		if int(f["bay"]) != bay_index or f["phase"] == Phase.STAGED or f["phase"] == Phase.MOVING:
+			continue
+		if f["phase"] != Phase.RELEASED:
+			return smoothstep(0.0, 1.0, float(f["turn"]))
+		var back: float = clampf((time_s - float(f["released_at"])) / ARM_RETURN_S, 0.0, 1.0)
+		share = maxf(share, 1.0 - smoothstep(0.0, 1.0, back))
+	return share
 
 
 ## The fighter's pose in the drum's frame: stored on its rack, turning in the clamp, on its way up, or nose first on its rail.
