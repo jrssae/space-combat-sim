@@ -62,7 +62,7 @@ scripts/build_release.sh                  # the release export into build/ (abou
 `.tools/godot/godot`. `scripts/build_release.sh` then writes the zip into `build/windows/`.
 `docs/playtest.md` and `CLAUDE.md` have the details; `docs/architecture.md` explains the design.
 
-Reference Sources:  
+# Reference Sources:  
 
 The following projects were used for inspiration. All assets were generated from scratch but compared against screenshots from the show, STL models, and other fan art. This project wouldn't have been possible without these creators' work.  
 
