@@ -210,7 +210,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T122](m10/T122.md) | F | Raider strike carrier rebuilt to the capital-ship recipe | T99, T125 | Fable | in progress |
 | [T123](m10/T123.md) | G | Sound selection in the fighter and capital recipes | T91, T99 | Opus | in progress |
 | [T124](m10/T124.md) | E | One tick's sim time at any time scale | T121 | Opus | in progress |
-| [T125](m10/T125.md) | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section | T89, T78 | Opus | in progress |
+| [T125](m10/T125.md) | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (Babylon 5's part superseded by T144) | T89, T78 | Opus | in progress |
 | [T126](m10/T126.md) | A | Babylon 5 from a reference model (experiment, branch `m10-b5-ref`): an A/B test against today's station scaled up | T82, T86 | Opus | in progress |
 | [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | in progress |
 | [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
