@@ -4,8 +4,10 @@ show that the 8 km station lacks:
 
 * the Cobra bays' hatches glowing orange, a glow on each and a wide, short flood just off each pair lighting the doors (the lit bay
   doors);
-* the docking tunnel flooded red inside, from its walls (the red floodlights, the inner doors closing), with four warm lamps at the
-  shut inner doors;
+* the docking tunnel lit inside from its walls (the red floodlights, the inner doors closing): a low neutral white the walls read
+  in, red as an accent on top, and four warm lamps at the shut inner doors;
+* a white glow in the open space under each of the four arms that cross the docking sphere's face to the tunnel's mouth, and no
+  flood on the face itself (the 8 km station's docking ring floods are left out here);
 * four white strobes round the tunnel's mouth (the strobe and flood lights);
 * warm floods under the frame over the docking sphere, their fixtures showing (the cargo area floods);
 * the Cobra core's floods warm white, their fixtures showing as glare (the core floods);
@@ -27,6 +29,8 @@ from .station_hardpoints import DRUM, FRAME, NAV_RED, Frames, _marker, _r, _rgb
 # Colours: the hatches' orange, the tunnel's red, the warm floods' white and the strobes'.
 HATCH_ORANGE = (1.0, 0.42, 0.12)
 TUNNEL_RED = "#FF0805"
+TUNNEL_WHITE = "#F0E2DA"  # a touch warm: the tunnel's paint leans green
+GLOW_WHITE = (0.9, 0.93, 1.0)
 WARM_WHITE = "#FFD6A8"
 DOOR_LAMP = (1.0, 0.55, 0.25)
 STROBE_WHITE = (1.0, 1.0, 1.0)
@@ -36,7 +40,12 @@ STROBE_PERIOD_S, STROBE_ON_S = 1.5, 0.12
 # A pair of hatches' flood: how far off the doors it hangs, its cone and throw, so its pool fills about both doors (one flood a pair
 # keeps the Cobra arms' section within the hull shader's 64 floods).
 HATCH_LIFT_M, HATCH_OUTER_DEG, HATCH_INNER_DEG, HATCH_RANGE_M, HATCH_ENERGY = 3.0, 85.0, 64.0, 45.0, 3.0
-TUNNEL_ENERGY = 2.2
+TUNNEL_WHITE_ENERGY, TUNNEL_RED_ENERGY = 0.4, 2.6
+# The glows under the face's four arms (at 45, 135, 225 and 315 degrees): how far out, the recessed face they hang over (station z,
+# from in front of it), how far off it, and their throw.
+ARM_GLOW_R, ARM_GLOW_FROM_Z, ARM_GLOW_LIFT_M, ARM_GLOW_RANGE_M, ARM_GLOW_ENERGY = 200.0, 1330.0, 3.0, 140.0, 2.5
+# The 8 km station's lights this model leaves out: the docking ring's floods, which would land on the sphere's face.
+DROPPED = ("flood_ring_",)
 CORE_ENERGY = 5.0
 CARGO_ENERGY = 3.5
 # The forward band's front lip, where the side lights run round: its radius and z, and how many.
@@ -84,24 +93,44 @@ def hatch_lights(bays: list[dict], f: Frames) -> list[dict]:
 
 
 def tunnel_lights(skin: object, f: Frames) -> list[dict]:
-    """The docking tunnel's red floods on its walls, lighting its inside (``inside``), and the warm lamps at its shut doors."""
+    """The docking tunnel's floods on its walls, lighting its inside (``inside``): near the mouth a low neutral white the walls read
+    in, further in narrower red ones laid along the walls as an accent; and the warm lamps at its shut doors."""
     long, short = sc.tunnel_axes()
     out = []
     mouth, doors = sc.TUNNEL_MOUTH_Z, sc.TUNNEL_DOORS_Z
     k = 0
-    # On the short walls (the long sides) near the mouth and half way in, each thrown across and deeper in.
-    for z, deeper in ((mouth + 25.0, 220.0), (0.5 * (mouth + doors), 150.0)):
+    # On the short walls (the long sides): the white near the mouth thrown wide across and deeper in; the red a little further in,
+    # thrown along its own wall so it streaks it rather than filling the tunnel.
+    for z, deeper, colour in ((mouth + 25.0, 220.0, "white"), (mouth + 110.0, 200.0, "red")):
         for side in (-1.0, 1.0):
             for along in (-40.0, 40.0):
                 wall = short * side
                 at, _ = skin.drop(long * along + [0.0, 0.0, z], wall, 1.0)
-                aim = long * -along * 0.5 - wall * sc.TUNNEL_WALLS[1] + [0.0, 0.0, z + deeper]
                 k += 1
-                out.append(_flood(f"tunnel_flood_{k}", DRUM, at - wall * 1.0, aim, 60.0, 30.0, 420.0, TUNNEL_RED, TUNNEL_ENERGY, f,
-                                  inside=True))
+                if colour == "white":
+                    aim = long * -along * 0.5 - wall * sc.TUNNEL_WALLS[1] + [0.0, 0.0, z + deeper]
+                    out.append(_flood(f"tunnel_flood_{k}", DRUM, at - wall * 1.0, aim, 70.0, 40.0, 420.0, TUNNEL_WHITE,
+                                      TUNNEL_WHITE_ENERGY, f, inside=True))
+                else:
+                    aim = long * along * 1.5 + wall * (sc.TUNNEL_WALLS[1] - 12.0) + [0.0, 0.0, z + deeper]
+                    out.append(_flood(f"tunnel_flood_{k}", DRUM, at - wall * 1.0, aim, 45.0, 20.0, 300.0, TUNNEL_RED,
+                                      TUNNEL_RED_ENERGY, f, inside=True))
     for k, (a, b) in enumerate(((-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0))):
         at, _ = skin.drop(long * a * 50.0 + short * b * 30.0 + [0.0, 0.0, doors - 40.0], (0.0, 0.0, 1.0), 1.0)
         out.append(_point(f"tunnel_door_lamp_{k + 1}", "main_docking_bay", DRUM, at, DOOR_LAMP, 2.4, f))
+    return out
+
+
+def arm_glows(skin: object, f: Frames) -> list[dict]:
+    """A white glow in the open space under each of the four arms crossing the docking sphere's face: a soft point just off the
+    recessed face under the arm, and a short, wide throw lighting the arm's underside and the gap round it."""
+    out = []
+    for k, deg in enumerate((45.0, 135.0, 225.0, 315.0)):
+        radial = np.array([math.cos(math.radians(deg)), math.sin(math.radians(deg)), 0.0])
+        face, _ = skin.drop(radial * ARM_GLOW_R + [0.0, 0.0, ARM_GLOW_FROM_Z], (0.0, 0.0, 1.0), 1.0)
+        at = face - np.array([0.0, 0.0, ARM_GLOW_LIFT_M])
+        out.append(_flood(f"aperture_glow_{k + 1}", DRUM, at, at + radial * 40.0 - [0.0, 0.0, 30.0], 85.0, 50.0, ARM_GLOW_RANGE_M,
+                          "#E6ECFF", ARM_GLOW_ENERGY, f, marker=_marker(24.0, GLOW_WHITE)))
     return out
 
 
@@ -141,8 +170,8 @@ def side_lights(skin: object, f: Frames) -> list[dict]:
 def extra(skins: Mapping[str, object], bays: list[dict], f: Frames) -> list[dict]:
     """The lights the references show beyond the 8 km station's."""
     drum = skins[DRUM]
-    return (hatch_lights(bays, f) + tunnel_lights(drum, f) + mouth_strobes(drum, f) + cargo_floods(skins[FRAME], f)
+    return (hatch_lights(bays, f) + tunnel_lights(drum, f) + arm_glows(drum, f) + mouth_strobes(drum, f) + cargo_floods(skins[FRAME], f)
             + side_lights(drum, f))
 
 
-__all__ = ["STROBE_ON_S", "STROBE_PERIOD_S", "extra", "restyle"]
+__all__ = ["DROPPED", "STROBE_ON_S", "STROBE_PERIOD_S", "extra", "restyle"]

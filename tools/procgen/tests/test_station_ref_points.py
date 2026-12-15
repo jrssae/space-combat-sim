@@ -19,6 +19,7 @@ from tools.procgen.core.context import DEFAULT_OUT_ROOT
 from tools.procgen.parts import station_hardpoints as sh
 from tools.procgen.parts import station_ref as ref
 from tools.procgen.parts import station_ref_collision as rc
+from tools.procgen.parts import station_ref_lights as rl
 from tools.procgen.parts import station_ref_points as rp
 from tools.procgen.parts import station_ref_shapes as rs
 
@@ -277,7 +278,8 @@ class BuiltTests(unittest.TestCase):
 
     def test_the_lighting_references_lights_are_there(self) -> None:
         names = [light["name"] for light in self.points["lights"]]
-        for prefix, count in (("hatch_flood_", 12), ("tunnel_flood_", 8), ("tunnel_door_lamp_", 4), ("mouth_strobe_", 4),
+        self.assertFalse([n for n in names if n.startswith(rl.DROPPED)], "no flood lands on the docking sphere's face")
+        for prefix, count in (("hatch_flood_", 12), ("tunnel_flood_", 8), ("tunnel_door_lamp_", 4), ("aperture_glow_", 4), ("mouth_strobe_", 4),
                               ("cargo_flood_", 4), ("side_light_", 36)):
             self.assertEqual(sum(n.startswith(prefix) for n in names), count, prefix)
         inside = [light for light in self.points["lights"] if light.get("inside")]
@@ -294,6 +296,7 @@ class BuiltTests(unittest.TestCase):
         theirs = {"grid_mounts": sh.grid_mounts(HERE), "lights": sh.lights(HERE), "tour_points": sh.tour_points(HERE),
                   "damage_sections": sh.damage_sections(boxes), "cobra_bays": sh.cobra_bays(HERE)}
         self.assertEqual(set(self.points), {*theirs, "frames", "spin_rad_s", "cobra_arm", "launch_clearance", "main_docking_bay", "cargo_bay"})
+        theirs["lights"] = [e for e in theirs["lights"] if not e["name"].startswith(rl.DROPPED)]
         for key, entries in theirs.items():
             # The lights the 8 km station names come first, some restyled with a marker; the reference's own follow them.
             mine_all = self.points[key][: len(entries)] if key == "lights" else self.points[key]

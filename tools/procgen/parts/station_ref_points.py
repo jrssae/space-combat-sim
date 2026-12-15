@@ -417,7 +417,7 @@ def _placed(light: dict, skins: Mapping[str, Skin], to: Map, cloud: np.ndarray) 
 
 
 def lights(f: Frames, skins: Mapping[str, Skin], to: Map, clouds: Mapping[str, np.ndarray]) -> list[dict]:
-    """The 8 km station's lights, name for name, on this model's skin, their markers and throws grown with it, restyled as the
+    """The 8 km station's lights, name for name but for those this model leaves out (``station_ref_lights.DROPPED``), on this model's skin, their markers and throws grown with it, restyled as the
     lighting references show them here; then the lights the references add (``station_ref_lights``). A carried-over flood's
     fixture is the skin nearest its carried-over place, turned to the carried-over spot it lit."""
     here = Frames(np.zeros(3), np.zeros(3))
@@ -425,6 +425,8 @@ def lights(f: Frames, skins: Mapping[str, Skin], to: Map, clouds: Mapping[str, n
     bays = {f"bay_light_{b['wing']}_{b['door_number']}": b["door"] for b in doors}
     out = []
     for light in sh.lights(here):
+        if light["name"].startswith(rl.DROPPED):
+            continue
         body = light["body"]
         made = dict(light)
         if light["kind"] == "flood":
