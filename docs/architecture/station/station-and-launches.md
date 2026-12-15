@@ -139,7 +139,7 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   prop kind of its own (`launch_arm_<n>`) that `StationLaunchHall` turns with `LaunchSequence.arm_share`: with its fighter, down
   through the drop, back up over `ARM_RETURN_S` (3 s) after the release. Lighting as the show: white and red with the doors shut,
   red while any door of the hall is open (`cobra_hall_white` and `cobra_hall_red`, one drawn at a time; red markers always lit),
-  and the director's `hall_light` over the first fighter's rack in the same colours. Fit (Starfury bounds): 12.4 m each side across
+  and the hall's `light` over the first fighter's rack in the same colours. Fit (Starfury bounds): 12.4 m each side across
   the door, 8.2 m along it, the turn 2.9 m under the deck and 9.7 m over the stored fighter, 12.6 m beside the wings with the leaves
   back; the release at r 664 keeps the 8 km station's 23 m of rail and puts the tail 4.5 m past the frames.
 - **Hold under the spine.** An ejection starts only when the arm (`cobra_arm.arms[].angle_deg` plus the drum's turn) stays out of every

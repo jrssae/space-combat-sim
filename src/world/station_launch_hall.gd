@@ -5,6 +5,13 @@ extends RefCounted
 ## white with the doors shut and red while any of its doors is open, as in the show. Found from the drum's props and hardpoints as
 ## `StationDoorLeaves` finds the leaves; a station without these props has none and nothing here moves.
 
+## The hall's light over the first fighter's rack while a launch runs (`light`): its colours, shut and open, energy, range, and how
+## far toward the axis from the rack it hangs.
+const LIGHT_SHUT := Color(1.0, 0.9, 0.84)
+const LIGHT_OPEN := Color(1.0, 0.1, 0.05)
+const LIGHT_ENERGY: float = 6.0
+const LIGHT_RANGE_M: float = 60.0
+const LIGHT_DEPTH_M: float = 9.0
 const ARM_KIND: String = "launch_arm_%d"
 const LAMPS_SHUT: String = "cobra_hall_white"
 const LAMPS_OPEN: String = "cobra_hall_red"
@@ -15,6 +22,8 @@ var _arms: Dictionary = {}
 var _lamps: Dictionary = {}
 var _arm_shares: Dictionary = {}  # bay name -> last share set
 var _open: Dictionary = {}  # arm name -> whether its hall was last set lit for open doors
+## The launching hall's light in the scene's `LightRig` (lit by `show`, put out by `put_out`), or null.
+var light: LightEmitter = null
 
 
 ## The arms and lamps of every bay and arm in `hardpoints`, found among `piece`'s props (the drum's `RenderPiece`).
@@ -102,3 +111,40 @@ func set_open(arm_name: String, open: bool) -> void:
 ## Whether arm `arm_name`'s hall is lit for open doors.
 func is_open(arm_name: String) -> bool:
 	return bool(_open.get(arm_name, false))
+
+
+## One launch's tick: its arms turned with their fighters, its hall lit red while any of its doors is open, and the hall's light
+## (added to `rig` the first time) over its first fighter's rack in the same colours.
+func show(seq: LaunchSequence, station: Station, rig: LightRig) -> void:
+	var open: Dictionary = {}  # arm name -> any door open
+	for i: int in seq.bays.size():
+		var bay: Dictionary = seq.bays[i]
+		set_arm(String(bay["name"]), seq.arm_share(i))
+		open[String(bay.get("arm", ""))] = bool(open.get(String(bay.get("arm", "")), false)) or seq.door_share(i) > 0.0
+	for arm: String in open:
+		set_open(arm, bool(open[arm]))
+	if arm_count() == 0 or seq.fighters.is_empty():
+		return
+	if light == null and rig != null:
+		light = LightEmitter.new("cobra hall", LightEmitter.PRIORITY_MUZZLE_FLASH, LIGHT_SHUT, LIGHT_ENERGY, LIGHT_RANGE_M)
+		rig.add_emitter(light)
+	if light == null:
+		return
+	var first: Dictionary = seq.bays[int(seq.fighters[0]["bay"])]
+	var at: Vector3 = (first["rail_start"] as Vector3) - (first["normal"] as Vector3).normalized() * LIGHT_DEPTH_M
+	light.position = station.to_world(at, StationHardpoints.DRUM)
+	light.color = LIGHT_OPEN if is_open(String(first.get("arm", ""))) else LIGHT_SHUT
+
+
+## A launch ended at once: its arms up, its hall lit for shut doors.
+func rest(seq: LaunchSequence) -> void:
+	for bay: Dictionary in seq.bays:
+		set_arm(String(bay["name"]), 0.0)
+		set_open(String(bay.get("arm", "")), false)
+
+
+## Puts the hall's light out (no launch running).
+func put_out(rig: LightRig) -> void:
+	if light != null and rig != null:
+		rig.remove_emitter(light)
+	light = null

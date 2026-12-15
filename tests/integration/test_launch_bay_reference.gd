@@ -41,7 +41,7 @@ func test_the_launch_arm_turns_the_fighter_and_the_hall_goes_red_while_the_doors
 		if seq.fighter(main.combatant.display_name)["phase"] == LaunchSequence.Phase.DROPPING:
 			break
 	assert_true(turned_red, "red once its doors open")
-	assert_eq(main.launches.hall_light.color, LaunchDirector.HALL_LIGHT_OPEN)
+	assert_eq(main.launches.hall_light.color, StationLaunchHall.LIGHT_OPEN)
 	var down: Transform3D = hall.arm_transform(bay_name)
 	assert_almost_eq(down.origin, up.origin, Vector3.ONE * 1e-4, "it turns about the rack's hang point")
 	assert_almost_eq(down.basis * Vector3.UP, up.basis * Vector3.BACK, Vector3.ONE * 1e-4, "a quarter turn: the boom from under the belly to behind it")
