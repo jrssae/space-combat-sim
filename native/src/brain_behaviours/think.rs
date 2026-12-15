@@ -9,6 +9,7 @@ use crate::surface;
 use crate::v3::{add, col_c, cross, distance, length, neg, scale, sub, xform};
 
 use super::formation::Gunner;
+use super::idle;
 use super::steer::{Wish, detour, first_named, keep, seek_velocity, strayed};
 use super::tick::{Derived, Percept, Tick};
 use super::{
@@ -361,7 +362,7 @@ impl Brain {
                     &mut cmd,
                     &mut wish,
                 ),
-                _ => super::idle::think(&tick, &self.ctx, &self.ship, self.profile.idle_hold, &mut cmd, &mut wish),
+                _ => idle::think(&tick, &self.ctx, &self.ship, self.profile.idle_hold, &mut cmd, &mut wish),
             }
             // A run whose straight way lies through a big hull flies round the hull instead.
             if kind == KIND_ATTACK

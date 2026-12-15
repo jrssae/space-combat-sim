@@ -1,7 +1,7 @@
 //! The idle (`BehaviourIdle`): nothing to do, so the pilot holds with the brake or coasts. A flight's lead eases off
 //! instead of braking at full while a wingman is still fighting or not yet back: a wingman on the same thrust could not
 //! catch a lead that stops dead.
-use crate::brain_maths::FlightCmd;
+use crate::brain_maths::{FlightCmd, HORIZON_S};
 use crate::v3::{dist_sq, length, scale};
 
 use super::steer::{Wish, seek_velocity};
@@ -17,11 +17,11 @@ pub(super) fn think(tick: &Tick, ctx: &Context, ship: &Ship, hold: bool, cmd: &m
     }
     let p = &tick.p;
     let speed = f64::from(length(p.velocity));
-    if !waits_for_its_wing(tick, ctx) || speed <= EASE_MPS2 * crate::brain_maths::HORIZON_S {
+    if !waits_for_its_wing(tick, ctx) || speed <= EASE_MPS2 * HORIZON_S {
         cmd.brake = true;
         return;
     }
-    let v_des = scale(p.velocity, (1.0 - EASE_MPS2 * crate::brain_maths::HORIZON_S / speed) as f32);
+    let v_des = scale(p.velocity, (1.0 - EASE_MPS2 * HORIZON_S / speed) as f32);
     seek_velocity(cmd, p, &ship.capability, v_des, true, wish);
 }
 
