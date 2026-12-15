@@ -127,6 +127,21 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   `StationDoorLeaves.set_open(bay, share)` moves the two prop instances by that share of their travel, from the places the
   manifest gives them (so it works headless). The door's states, its 2 s opening, 3 s closing and the ripple are M7's; the
   profile's `door_open_deg` is gone (how far is the station's geometry, not a timing).
+- **The reference model's Cobra bays (M10-T140).** `babylon5_station_ref` keeps the model's seven hatches an arm (40.2 x 24.1 m
+  openings, 33.5 m apart) and opens the six aft of the arm's neck (`parts/station_ref_cobra.py`): `open_hatches` removes their panels
+  and cuts the red plate round each opening; props of the drum's `waist` section add the rest. The doors sit 1 m under the plate,
+  inside the frame (r 657, the frames' tops at 660.1): the sawtooth leaves grown with the door (8 m pitch, 4.4 m teeth, `travel_m`
+  22.5), their face the model's own hatch texture. Behind them one hall an arm, after the show's stills (`references/cobra bay
+  interior references`): grey girders and catwalks, 86 m across, r 657 down to 615. The upper hall holds each door's launch arm
+  after the show's launch-mechanism render: a braced cradle on the deck beside the opening, its bearing on the turn's axis, a
+  lattice boom under the fighter's belly (10 m under the doors); the lower hall the second row on cranes, 20 m deeper straight under
+  its rack (`staging_path`: out along the normal), rising free of the arm, which holds the belly from the doors' side. Each arm is a
+  prop kind of its own (`launch_arm_<n>`) that `StationLaunchHall` turns with `LaunchSequence.arm_share`: with its fighter, down
+  through the drop, back up over `ARM_RETURN_S` (3 s) after the release. Lighting as the show: white and red with the doors shut,
+  red while any door of the hall is open (`cobra_hall_white` and `cobra_hall_red`, one drawn at a time; red markers always lit),
+  and the director's `hall_light` over the first fighter's rack in the same colours. Fit (Starfury bounds): 12.4 m each side across
+  the door, 8.2 m along it, the turn 2.9 m under the deck and 9.7 m over the stored fighter, 12.6 m beside the wings with the leaves
+  back; the release at r 664 keeps the 8 km station's 23 m of rail and puts the tail 4.5 m past the frames.
 - **Hold under the spine.** An ejection starts only when the arm (`cobra_arm.arms[].angle_deg` plus the drum's turn) stays out of every
   `launch_clearance` sector for the whole ejection, checked every 0.5 degrees of its sweep; otherwise the fighter holds, nose out, and
   the rest of the wave goes on in order (on one arm they come clear together and ripple out `stagger_min_s` apart). A skip under the

@@ -48,7 +48,9 @@ func test_the_scenario_starts_the_player_on_its_rack_with_the_wingmen_beside() -
 	var rack_now: Vector3 = _on_drum(station.hardpoints.bay("cobra_bay_alpha_3")["rail_start"])
 	assert_almost_eq(main.ship.global_position, rack_now, Vector3.ONE * 0.05, "still on the rack")
 	assert_gt(main.ship.global_position.distance_to(before), 25.0, "which turned with the drum")
-	assert_almost_eq(main.ship.linear_velocity.length(), station.spin.rate_rad_s * 227.5, 0.5, "at the drum's speed there")
+	var hang: Vector3 = station.hardpoints.bay("cobra_bay_alpha_3")["rail_start"]
+	assert_almost_eq(main.ship.linear_velocity.length(), station.spin.rate_rad_s * Vector2(hang.x, hang.y).length(), 0.5,
+			"at the drum's speed there")
 	var cut: Array = main.launches.launches[0]["cut"]
 	assert_eq(cut[0]["phase"], "rack", "the cut opens on the rack")
 	assert_eq(shots_seen[0], String(cut[0]["variant"]), "the launch camera opens with the cut's rack shot")

@@ -140,8 +140,9 @@ class PointsTests(unittest.TestCase):
             self.assertAlmostEqual(float(np.linalg.norm(velocity)), ref.DRUM_SPIN_RAD_S * r, places=3)
             self.assertAlmostEqual(float(velocity @ release), 0.0, places=2)
             self.assertGreater(float(np.cross(release, velocity)[2]), 0.0, "the way the drum turns")
-            off = [math.hypot(*bay[k][:2]) - rp.HATCH_R for k in ("rail_start", "rail_end", "release")]
-            self.assertTrue(0.0 < off[0] < off[1] < off[2], "outward, all outside the shut hatch")
+            r = [math.hypot(*bay[k][:2]) for k in ("staging", "rail_start", "rail_end", "release")]
+            self.assertTrue(r[0] < r[1] < r[2] < rp.HATCH_R < r[3], "out from the store to the rack, the door, then past the face")
+            self.assertAlmostEqual(r[2], math.hypot(*bay["door"][:2]), places=4)
 
     def test_the_frame_over_an_arm_blocks_its_launch(self) -> None:
         over = col.box("spine", (0.0, 900.0, 2950.0), (300.0, 100.0, 600.0))
@@ -257,12 +258,15 @@ class BuiltTests(unittest.TestCase):
             self.assertGreater(self.lane_gap(np.array([[x, y, lo[2]], [x, y, hi[2]]])), 0.0)
         self.assertEqual(float(col.gaps(self.shapes["frame"], np.array([[0.0, rp.CARGO_MID_Y, rc.CARGO_Z[1] + 8.0]]))[0]), 0.0)
 
-    def test_launches_start_and_wait_outside_the_collision(self) -> None:
+    def test_launches_start_inside_the_arm_and_are_let_go_outside_it(self) -> None:
         bays = self.points["cobra_bays"]
         self.assertEqual(len(bays), 24)
-        for key in ("rail_start", "rail_end", "release", "staging"):
+        # The racks and the store are in the hall inside the arm, where a fighter is carried and touches nothing; it is let go outside.
+        gap = col._gaps(np.array([self.at(b, "release") for b in bays]), self.shapes["drum"], 60.0)
+        self.assertGreater(float(gap.min()), 3.0, "the release")
+        for key in ("rail_start", "staging"):
             gap = col._gaps(np.array([self.at(b, key) for b in bays]), self.shapes["drum"], 60.0)
-            self.assertGreater(float(gap.min()), 8.0, key)
+            self.assertEqual(float(gap.max()), 0.0, f"{key} inside the arm")
         (a0, a1), = self.points["launch_clearance"]["blocked_sectors_deg"]
         self.assertAlmostEqual(0.5 * (a0 + a1), 90.0, delta=3.0, msg="the spine lies over the top")
 
