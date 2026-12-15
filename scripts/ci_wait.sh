@@ -3,7 +3,7 @@
 #
 # Usage: scripts/ci_wait.sh <commit> [--timeout MINUTES] [--no-run MINUTES]
 #   <commit>     any id git rev-parse knows (short ids are resolved to the full SHA: gh matches only full ones)
-#   --timeout    give up after this many minutes (default 60) with "timed out"
+#   --timeout    give up after this many minutes (default 180: a full run here takes 1h45 to 2h45) with "timed out"
 #   --no-run     give up after this many minutes (default 5) when no run for the commit exists
 # Result, one line on stdout; the exit code is 0 only when CI passed:
 #   ci_wait: <sha12> passed | failed: <workflow>: <failing jobs> | timed out ... | no run found ... | cancelled ...
@@ -20,7 +20,7 @@ usage() { echo "usage: scripts/ci_wait.sh <commit> [--timeout MINUTES] [--no-run
 (( $# >= 1 )) || usage
 commit="$1"
 shift
-timeout_s=3600
+timeout_s=10800
 no_run_s=300
 while (( $# > 0 )); do
     case "$1" in

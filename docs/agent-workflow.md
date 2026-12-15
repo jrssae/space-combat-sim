@@ -115,9 +115,10 @@ The controller pushes only after this gate passes on the commit to push (Q9 of M
 3. Commit through a private index (`export GIT_INDEX_FILE=<own file>`, `git read-tree HEAD`, `git add <your paths>`) and read
    `git diff --cached --stat` first: the shared index can hold another agent's staged files.
 4. Push, then wait for CI with `scripts/ci_wait.sh <commit>` and nothing of your own: short ids are resolved (`gh run list --commit`
-   matches only a full SHA, so a hand loop never saw the run), the default limit is 60 min, and the one result line says passed,
-   failed (with the failing jobs' names), timed out or no run found after 5 min; exit 0 only when passed. Run it in the background
-   or under a shell timeout above its `--timeout`. A docs-only commit has no run (the paths filter in `ci.yml`); a job queued for
+   matches only a full SHA, so a hand loop never saw the run), the default limit is 180 min (a full run takes about 1h45, the
+   asset job alone an hour), and the one result line says passed, failed (with the failing jobs' names), timed out or no run
+   found after 5 min; exit 0 only when passed. Run it in the background or under a shell timeout above its `--timeout`.
+   A docs-only commit has no run (the paths filter in `ci.yml`); a job queued for
    15+ minutes is named "no runner assigned". macOS is GitHub's `macos` job only: gobook cannot fetch unpushed commits. When that
    job fails or never gets a runner, the controller gives the maintainer the commands to run on gobook
    (`scripts/run_tests.sh --quick`, `scripts/build_release.sh --no-gen --unsigned`).
