@@ -557,7 +557,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T127 | A | Babylon 5's source model in git: Chris Kuhn's CC0 FBX under Git LFS, built in CI; `m10-b5-ref` merged ([detail](m10/T127.md)) | T126 | Sonnet | not started |
 | T128 | A | Docking and bays on the reference Babylon 5: doors that open, the turned opening, the bay tests ([detail](m10/T128.md)) | T127 | Opus | not started |
 | T129 | A | Babylon 5 is the reference model: the default, scenarios and traffic at its size; the old stations removed ([detail](m10/T129.md)) | T128 | Opus | not started |
-| T130 | A | Floods and lamps on the reference Babylon 5, against the lighting references ([detail](m10/T130.md)) | T127 | Opus | not started |
+| T130 | A | Floods and lamps on the reference Babylon 5, matched to the lighting references ([detail](m10/T130.md)) | T127 | Opus | not started |
 | T131 | A | Colours of the reference Babylon 5 from the T24 references: brightness, the blue ([detail](m10/T131.md)) | T130 | Opus | not started |
 | T132 | A | Far meshes (20 km first) and video memory of the reference Babylon 5 ([detail](m10/T132.md)) | T129 | Opus | not started |
 | T40 | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
