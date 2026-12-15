@@ -554,7 +554,7 @@ D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`
 | T119 | G | A quit that never hangs (maintainer) | - | Opus | done |
 | T120 | G | The first launch's shader build: a screen with its progress, and several times faster on a Mac (maintainer, 2026-12-14) | T119 | Opus | done |
 | T126 | A | Babylon 5 from a reference model (experiment, branch `m10-b5-ref`): an A/B test against today's station scaled up ([detail](m10/T126.md)) | T82, T86 | Opus | in progress |
-| T127 | A | Babylon 5's source model in git: Chris Kuhn's CC0 FBX under Git LFS, built in CI; `m10-b5-ref` merged ([detail](m10/T127.md)) | T126 | Sonnet | not started |
+| T127 | A | Babylon 5's source model in git: Chris Kuhn's CC0 FBX under Git LFS, built in CI; `m10-b5-ref` merged ([detail](m10/T127.md)) | T126 | Sonnet | in progress |
 | T128 | A | Docking and bays on the reference Babylon 5: doors that open, the turned opening, the bay tests ([detail](m10/T128.md)) | T127 | Opus | not started |
 | T129 | A | Babylon 5 is the reference model: the default, scenarios and traffic at its size; the old stations removed ([detail](m10/T129.md)) | T128 | Opus | not started |
 | T130 | A | Floods and lamps on the reference Babylon 5, matched to the lighting references ([detail](m10/T130.md)) | T127 | Opus | not started |
