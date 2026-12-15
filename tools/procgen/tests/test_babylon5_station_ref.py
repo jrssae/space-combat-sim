@@ -310,6 +310,8 @@ class StationRefBuildTests(unittest.TestCase):
             self.assertEqual({s["name"] for s in piece["mesh"]["surfaces"]}, names)
             self.assertEqual({p.material for p in read_glb(self.dir / piece["mesh"]["file"]).primitives}, names)
             for surface in piece["mesh"]["surfaces"]:
+                # The station's hull shader, which sums its floods, over the atlas alone.
+                self.assertEqual(surface["world_detail"], {"shader": "station", "tiles": False})
                 for key in ("albedo", "normal", "orm", "emissive"):
                     for file in (surface[key], surface["detail"]["low"][key]):
                         self.assertTrue((self.dir / file).is_file() and (self.dir / f"{file}.import").is_file(), file)

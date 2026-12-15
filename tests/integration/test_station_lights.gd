@@ -2,17 +2,27 @@ extends GutTest
 ## Babylon 5's exterior lights (M7-T18) on the real main scene: the hardpoints' points and floods built, every lit section within the
 ## shader's flood list, the halls' and bays' inner faces left without floods, the floods from the other piece following the drum's
 ## turn, the beacons blinking by sim time, and no light slot taken: the station's only rig emitters are the bays' lamps, which lose
-## their slots to the fight's muzzle flashes.
+## their slots to the fight's muzzle flashes. The reference model's hull takes its floods as today's does.
 
 const SCENARIO: String = "res://data/scenarios/station_launch.json"
 
 var main: Main
+var _model_before: Variant = null
 
 
-func _start() -> Station:
+func before_each() -> void:
+	_model_before = Settings.get_value(StationModel.SETTING)
+
+
+func after_each() -> void:
+	Settings.set_value(StationModel.SETTING, _model_before)
+	StationModel.reset()
+
+
+func _start(scenario: String = SCENARIO) -> Station:
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = FakeInputSource.new()
-	main.scenario_path = SCENARIO
+	main.scenario_path = scenario
 	main.raider_pool_size = 0
 	main.waves_auto_start = false
 	add_child_autofree(main)
@@ -43,6 +53,37 @@ func test_the_lights_follow_the_hardpoints_and_stay_on_the_shared_budget() -> vo
 	assert_lt(listed, lights.plan.floods.size() * lights.sections.size(), "sections hold only the floods that reach them")
 	assert_eq(station.find_children("*", "Light3D", true, false).size(), 0, "no light node on the station")
 	assert_eq(DebugConsole.registry.read("station_lights.floods").get("value"), 74)
+
+
+# The reference model draws its hull with the station's shader, its tiles off, so every section some flood reaches sums them.
+func test_the_reference_model_sections_take_their_floods() -> void:
+	var model: String = StationModel.id_of(StationModel.REFERENCE)
+	if not StationModel.problem(model).is_empty():
+		pending("%s: %s" % [model, StationModel.problem(model)])
+		return
+	Settings.set_value(StationModel.SETTING, StationModel.REFERENCE)
+	StationModel.reset()
+	var station: Station = await _start(ScenarioLoader.FREE_FLIGHT_PATH)
+	assert_eq(station.asset_id, model)
+	var lights: StationLights = station.station_lights
+	assert_not_null(lights, "the model has its lights")
+	assert_gt(lights.plan.floods.size(), 0)
+	var reached: int = 0
+	for piece: RenderPiece in [station.frame_piece, station.drum_piece]:
+		var body: String = StationHardpoints.DRUM if piece == station.drum_piece else StationHardpoints.FRAME
+		for s: Dictionary in piece.sections.sections:
+			var node: MeshInstance3D = piece.section_node(String(s["name"]))
+			var box: AABB = Transform3D(Basis.IDENTITY, node.position) * node.mesh.get_aabb()
+			var lists: Dictionary = lights.plan.section_floods(body, box, station.drum_origin)
+			if (lists["fixed"] as PackedInt32Array).size() + (lists["turning"] as PackedInt32Array).size() > 0:
+				reached += 1
+	assert_gt(reached, 0, "some flood reaches the model's hull")
+	assert_eq(lights.sections.size(), reached, "every section a flood reaches is lit")
+	for section: Dictionary in lights.sections:
+		for material: ShaderMaterial in section["materials"]:
+			assert_eq(material.shader, StationHullMaterial.SHADER)
+			assert_false(bool(material.get_shader_parameter(&"tiles")), "the atlas alone, no detail tiles")
+			assert_gt(int(material.get_shader_parameter(&"flood_count")), 0, "%s sums its floods" % (section["node"] as Node).name)
 
 
 func test_the_inner_faces_take_no_floods() -> void:

@@ -43,7 +43,7 @@ from ..parts.station_hardpoints import Frames
 from .babylon5_station import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
 MODEL_DIR = REPO_ROOT / "assets" / "source" / "babylon5_classic"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
@@ -84,6 +84,8 @@ FRAME_ATLAS = maps_.AtlasPlan((8192, 8192), {
 }, {})
 LOW_SHRINK = 2  # the low texture set is a mip level down, as the capitals' is
 LAMP_STRENGTH = 3.0
+# The hull draws with the station's hull shader, which sums the station's floods, its detail tiles off: the atlas holds the plating.
+STATION_SHADER = {"shader": "station", "tiles": False}
 MAP_BUDGET_MB = 320.0  # one texture set as imported, as the 8 km station's
 PIECES = {
     "drum": (ref.DRUM_OBJECTS, DRUM_SECTIONS, DRUM_PLANES_8K, DRUM_CENTRE, DRUM_TIERS, DRUM_ATLAS),
@@ -259,7 +261,7 @@ def _write_piece(out_dir: Path, piece: str, model: Mapping[str, FbxMesh], faces:
     corners = faces.positions.reshape(-1, 3)
     bounds = {"aabb_min": [round(float(x), 5) for x in corners.min(axis=0)], "aabb_max": [round(float(x), 5) for x in corners.max(axis=0)]}
     surfaces = [{"name": f"hull_{t.name}", "blend": False, **shared, "transmittance": 0.0,
-                 "emissive_strength": LAMP_STRENGTH if atlas.lamps else 0.0} for t in tiers]
+                 "emissive_strength": LAMP_STRENGTH if atlas.lamps else 0.0, "world_detail": dict(STATION_SHADER)} for t in tiers]
     areas = [t["area_m2"] for t in tier_entries]
     return files + written, {**bounds, "mesh": {
         "file": f"{stem}.glb", "triangles": len(faces), "vertices": vertices, "atlas_px": int(max(maps["albedo"].shape)), **bounds,

@@ -28,6 +28,8 @@ uniform float panel_tone = 1.0;
 uniform float panel_relief = 1.0;
 uniform float panel_rough = 0.12;
 uniform float triplanar_sharpness = 4.0;
+// Off for a hull whose atlas already carries all its plating (the reference model's): the tiles are not sampled at all.
+uniform bool tiles = true;
 
 // The station's floodlights (M7-T18): lit pools on the hull from fixed fixtures, in this piece's space, so they take no light slot
 // and still show on the night side. Each section's own list (StationLights): the fixture and its throw, the beam's direction and
@@ -117,15 +119,22 @@ void fragment() {
 	vec3 face = normalize(cross(dpx, dpy));
 	face = dot(face, v_nrm) < 0.0 ? -face : face;
 	float flat_facet = 1.0 - step(0.5, orm.r);
-	vec3 fine_tilt, panel_tilt, fine_tilt_f, panel_tilt_f;
-	vec3 fine = detail(fine_colour_map, fine_normal_map, fine_tile_m, 17u, p, dpx, dpy, w, fine_tilt);
-	vec3 panel = detail(panel_colour_map, panel_normal_map, panel_tile_m, 53u, p, dpx, dpy, w, panel_tilt);
-	vec3 fine_f = planar_detail(fine_colour_map, fine_normal_map, fine_tile_m, 17u, p, dpx, dpy, face, fine_tilt_f);
-	vec3 panel_f = planar_detail(panel_colour_map, panel_normal_map, panel_tile_m, 53u, p, dpx, dpy, face, panel_tilt_f);
-	fine = mix(fine, fine_f, flat_facet);
-	panel = mix(panel, panel_f, flat_facet);
-	fine_tilt = mix(fine_tilt, fine_tilt_f, flat_facet);
-	panel_tilt = mix(panel_tilt, panel_tilt_f, flat_facet);
+	// Without tiles, neutral detail: no tone, no tilt, no roughness shift.
+	vec3 fine = vec3(1.0, 0.5, 1.0);
+	vec3 panel = vec3(1.0, 0.5, 1.0);
+	vec3 fine_tilt = vec3(0.0);
+	vec3 panel_tilt = vec3(0.0);
+	if (tiles) {
+		vec3 fine_tilt_f, panel_tilt_f;
+		fine = detail(fine_colour_map, fine_normal_map, fine_tile_m, 17u, p, dpx, dpy, w, fine_tilt);
+		panel = detail(panel_colour_map, panel_normal_map, panel_tile_m, 53u, p, dpx, dpy, w, panel_tilt);
+		vec3 fine_f = planar_detail(fine_colour_map, fine_normal_map, fine_tile_m, 17u, p, dpx, dpy, face, fine_tilt_f);
+		vec3 panel_f = planar_detail(panel_colour_map, panel_normal_map, panel_tile_m, 53u, p, dpx, dpy, face, panel_tilt_f);
+		fine = mix(fine, fine_f, flat_facet);
+		panel = mix(panel, panel_f, flat_facet);
+		fine_tilt = mix(fine_tilt, fine_tilt_f, flat_facet);
+		panel_tilt = mix(panel_tilt, panel_tilt_f, flat_facet);
+	}
 
 	vec3 base = texture(albedo_map, UV).rgb;
 	ALBEDO = base * mix(1.0, fine.r, fine_tone) * mix(1.0, panel.r, panel_tone);
