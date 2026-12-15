@@ -36,13 +36,6 @@ const WING_SIZE: int = 12
 ## What a wing launch's Starfuries fly once away.
 const WING_PROFILE: String = "ally_starfury"
 const EXTERIOR_PATH: String = "res://data/launch/exterior_launch.json"
-## The light of a launching Cobra hall drawn as props (`hall_light`): its colours, shut and open, energy, range, and how far toward the
-## axis from the first fighter's rack it hangs.
-const HALL_LIGHT_SHUT := Color(1.0, 0.9, 0.84)
-const HALL_LIGHT_OPEN := Color(1.0, 0.1, 0.05)
-const HALL_LIGHT_ENERGY: float = 6.0
-const HALL_LIGHT_RANGE_M: float = 60.0
-const HALL_LIGHT_DEPTH_M: float = 9.0  # how far toward the axis from the rack
 
 var services: GameServices = null
 var profile: LaunchProfile = null
@@ -55,10 +48,6 @@ var last_handoff: Dictionary = {}
 var start_bay: String = ""
 
 var _leaves: StationDoorLeaves = null
-var _hall: StationLaunchHall = null
-## The launching hall's light where the drum draws a hall (the reference station): white with its doors shut, red while they are open
-## (the show's Cobra bay), over the first fighter's rack.
-var hall_light: LightEmitter = null
 var _prev_angle: float = NAN  # the drum's angle last tick: its body's pose before this tick's step
 ## The launch camera, the wing launches and the fighters carried with the drum.
 var camera: LaunchCamera = null
@@ -118,7 +107,6 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	_drop_hall_light()
 	DebugConsole.registry.unregister_owner(self)
 	camera.put_out()
 
@@ -384,11 +372,6 @@ func door_leaves() -> StationDoorLeaves:
 	return _leaves
 
 
-## The launch arms and hall lamps the drum draws (none on a station without them), or null before the first launch.
-func launch_hall() -> StationLaunchHall:
-	return _hall
-
-
 func _physics_process(delta: float) -> void:
 	var s: Station = station()
 	if s == null:
@@ -404,11 +387,9 @@ func _physics_process(delta: float) -> void:
 		if squadron.skip_asked:
 			squadron.skip_now(s)
 	if launches.is_empty() and not cinematic:
-		_drop_hall_light()
 		return
 	if _leaves == null:
 		_leaves = StationDoorLeaves.find(s.drum_piece, s.hardpoints)
-		_hall = StationLaunchHall.find(s.drum_piece, s.hardpoints)
 	for launch: Dictionary in launches.duplicate():
 		_step(launch, s, delta, angle, rate)
 	if squadron != null:
@@ -434,8 +415,6 @@ func _step(launch: Dictionary, s: Station, delta: float, angle: float, rate: flo
 	if _leaves != null:
 		for i: int in seq.bays.size():
 			_leaves.set_open(String(seq.bays[i]["name"]), seq.door_share(i))
-	if _hall != null:
-		_show_hall(seq, s)
 	if is_same(launch, camera.filmed):
 		camera.direct(launch, profile, get_physics_process_delta_time())
 	if seq.finished():
@@ -450,44 +429,7 @@ func end_launch(launch: Dictionary) -> void:
 	if _leaves != null:
 		for bay: Dictionary in seq.bays:
 			_leaves.set_open(String(bay["name"]), 0.0)
-	if _hall != null:
-		for bay: Dictionary in seq.bays:
-			_hall.set_arm(String(bay["name"]), 0.0)
-			_hall.set_open(String(bay.get("arm", "")), false)
 	launch_finished.emit(String(launch["wing"]))
-
-
-# A launch's arms turned with their fighters, and its hall lit red while any of its doors is open.
-func _show_hall(seq: LaunchSequence, s: Station) -> void:
-	var open: Dictionary = {}  # arm name -> any door open
-	for i: int in seq.bays.size():
-		var bay: Dictionary = seq.bays[i]
-		_hall.set_arm(String(bay["name"]), seq.arm_share(i))
-		open[String(bay.get("arm", ""))] = bool(open.get(String(bay.get("arm", "")), false)) or seq.door_share(i) > 0.0
-	for arm: String in open:
-		_hall.set_open(arm, bool(open[arm]))
-	if _hall.arm_count() == 0 or seq.fighters.is_empty():
-		return
-	var rig: LightRig = LightRig.of(self)
-	if hall_light == null and rig != null:
-		hall_light = LightEmitter.new("cobra hall", LightEmitter.PRIORITY_MUZZLE_FLASH, HALL_LIGHT_SHUT, HALL_LIGHT_ENERGY,
-				HALL_LIGHT_RANGE_M)
-		rig.add_emitter(hall_light)
-	if hall_light == null:
-		return
-	var first: Dictionary = seq.bays[int(seq.fighters[0]["bay"])]
-	var at: Vector3 = (first["rail_start"] as Vector3) - (first["normal"] as Vector3).normalized() * HALL_LIGHT_DEPTH_M
-	hall_light.position = s.to_world(at, StationHardpoints.DRUM)
-	hall_light.color = HALL_LIGHT_OPEN if _hall.is_open(String(first.get("arm", ""))) else HALL_LIGHT_SHUT
-
-
-func _drop_hall_light() -> void:
-	if hall_light == null:
-		return
-	var rig: LightRig = LightRig.of(self)
-	if rig != null:
-		rig.remove_emitter(hall_light)
-	hall_light = null
 
 
 ## Holds a ship out of the flight model at the station-frame `state` this tick (a scripted cinematic flight, M8-T03), as the

@@ -315,8 +315,7 @@ class StationRefBuildTests(unittest.TestCase):
                 for key in ("albedo", "normal", "orm", "emissive"):
                     for file in (surface[key], surface["detail"]["low"][key]):
                         self.assertTrue((self.dir / file).is_file() and (self.dir / f"{file}.import").is_file(), file)
-        self.assertNotIn("props", self.pieces["frame"])
-        self.assertEqual(self.pieces["drum"]["props"]["groups"][0]["section"], "waist", "the Cobra bays' doors and halls")
+            self.assertNotIn("props", piece, name)
         drum = self.pieces["drum"]
         self.assertEqual((drum["axis"], drum["spin_rad_s"]), ([0.0, 0.0, 1.0], ref.DRUM_SPIN_RAD_S))
         self.assertEqual(drum["pivot"], station.drum_pivot())
@@ -343,16 +342,12 @@ class StationRefBuildTests(unittest.TestCase):
         for name, piece in self.pieces.items():
             source = [self.model[o] for o in station.PIECES[name][0]]
             count = sum(len(m.material) for m in source)
-            if name == "drum":  # the launch hatches opened: their panels gone, the plate round them cut
-                self.assertAlmostEqual(piece["mesh"]["triangles"] / count, 1.0, delta=0.02)
-                count = piece["mesh"]["triangles"]
             self.assertEqual(piece["mesh"]["triangles"], count)
             written = sum(s["triangles"] for s in piece["mesh"]["sections"])
             self.assertGreaterEqual(written, count)
             self.assertLess(written, 1.03 * count, "only the long shells are cut")
             area = sum(station._areas(m.positions).sum() for m in source) * ref.M_PER_UNIT**2
-            # The opened hatches take some 50,000 m2 off the drum's.
-            self.assertAlmostEqual(sum(t["area_m2"] for t in piece["mesh"]["tiers"]) / area, 1.0, delta=1e-3 if name == "drum" else 1e-5)
+            self.assertAlmostEqual(sum(t["area_m2"] for t in piece["mesh"]["tiers"]) / area, 1.0, places=5)
             drawn = 0.0
             for s in piece["mesh"]["sections"]:
                 inside = s.get("interior_triangles", 0)
@@ -360,7 +355,7 @@ class StationRefBuildTests(unittest.TestCase):
                     p = read_glb(self.dir / file).primitives[0]
                     faces = p.positions.astype(float)[p.indices.reshape(-1, 3)][:count]  # the skirts follow the hull's
                     drawn += float(station._areas(faces).sum())
-            self.assertAlmostEqual(drawn / area, 1.0, delta=1e-3 if name == "drum" else 1e-4, msg=f"{name}: the sections cover the piece once")
+            self.assertAlmostEqual(drawn / area, 1.0, places=4, msg=f"{name}: the sections cover the piece once")
 
     def test_the_size_and_the_axis(self) -> None:
         wide = ref.to_station(self.model["Main_Cylinder"].positions.reshape(-1, 3))
