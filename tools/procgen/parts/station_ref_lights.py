@@ -2,8 +2,8 @@
 The 8 km station's lights are carried onto the model name for name; this module restyles some of them and adds what the references
 show that the 8 km station lacks:
 
-* the Cobra bays' hatches glowing orange, a glow on each and a wide, short flood just off each pair lighting the doors (the lit bay
-  doors);
+* a faint orange glow on the Cobra doors' frames (the lit bay doors): a low flood over each pair, just off the frames' tops and
+  turned onto the plate between the two doors, nothing in or through the openings;
 * the docking tunnel lit inside from its walls (the red floodlights, the inner doors closing): red throughout, the first third at
   half the strength of the rest so its walls still read, and four warm lamps at the shut inner doors;
 * a white glow in the open space under each of the four arms that cross the docking sphere's face to the tunnel's mouth, and no
@@ -23,11 +23,11 @@ from collections.abc import Mapping
 
 import numpy as np
 
+from . import station_ref_cobra as cobra
 from . import station_ref_collision as sc
 from .station_hardpoints import DRUM, FRAME, NAV_RED, Frames, _marker, _r, _rgb
 
-# Colours: the hatches' orange, the tunnel's red, the warm floods' white and the strobes'.
-HATCH_ORANGE = (1.0, 0.42, 0.12)
+# Colours: the tunnel's red, the warm floods' white and the strobes'.
 TUNNEL_RED = "#FF0805"
 TUNNEL_MOUTH = "#FF4A3C"  # red with a touch of white, so the first third's walls still read
 GLOW_WHITE = (0.9, 0.93, 1.0)
@@ -37,9 +37,9 @@ STROBE_WHITE = (1.0, 1.0, 1.0)
 SIDE_WHITE = (0.85, 0.9, 1.0)
 # The strobes' beat: a short flash every 1.5 s, all together.
 STROBE_PERIOD_S, STROBE_ON_S = 1.5, 0.12
-# A pair of hatches' flood: how far off the doors it hangs, its cone and throw, so its pool fills about both doors (one flood a pair
-# keeps the Cobra arms' section within the hull shader's 64 floods).
-HATCH_LIFT_M, HATCH_OUTER_DEG, HATCH_INNER_DEG, HATCH_RANGE_M, HATCH_ENERGY = 3.0, 85.0, 64.0, 45.0, 3.0
+# A pair of hatches' faint flood: how far over the frames' tops it hangs between the two doors, its cone and throw, so a low orange
+# reaches the frames of both (one flood a pair keeps the Cobra arms' section within the hull shader's 64 floods).
+HATCH_LIFT_M, HATCH_OUTER_DEG, HATCH_INNER_DEG, HATCH_RANGE_M, HATCH_ENERGY = 1.5, 84.0, 66.0, 40.0, 1.0
 TUNNEL_MOUTH_ENERGY, TUNNEL_RED_ENERGY = 1.5, 3.0  # the first third at half the back two thirds' red
 # The glows under the face's four arms (at 45, 135, 225 and 315 degrees): how far out, the recessed face they hang over (station z,
 # from in front of it), how far off it, and their throw.
@@ -67,12 +67,11 @@ def _point(name: str, kind: str, body: str, at: np.ndarray, colour: str | tuple,
 
 def restyle(light: dict) -> dict:
     """One of the carried-over lights as the references show it here: the ring round the flare red-pink as the arms' lights (the
-    arms capture), the Cobra bays' lights glowing orange on their hatches, the core's floods warm white."""
+    arms capture), the core's floods warm white. The Cobra bays' lights stay as the 8 km station has them, unmarked: no glow in
+    the door openings."""
     name = light["name"]
     if name.startswith("nav_ring_"):
         return {**light, "marker": {**light["marker"], "rgb": _rgb(NAV_RED)}}
-    if name.startswith("bay_light_"):
-        return {**light, "colour": "#FF6B1F", "marker": _marker(7.0, HATCH_ORANGE)}
     if name.startswith("flood_arm_") and "_aft_core_" in name:
         return {**light, "rgb": _rgb(WARM_WHITE), "energy": CORE_ENERGY, "marker": _marker(6.0, (1.0, 0.85, 0.6))}
     if name.startswith("flood_arm_") and "_fore_core_" in name:
@@ -81,13 +80,15 @@ def restyle(light: dict) -> dict:
 
 
 def hatch_lights(bays: list[dict], f: Frames) -> list[dict]:
-    """A flood each pair of hatches along an arm, hung just off the middle between their doors and turned onto them (``bays`` in the
-    station frame, an arm's six in door order)."""
+    """A faint flood each pair of hatches along an arm, just over the frames' tops between their doors and turned onto the plate
+    there, so it lights the frames round both and nothing through the openings (``bays`` in the station frame, an arm's six in door
+    order)."""
     out = []
     for first, second in zip(bays[0::2], bays[1::2], strict=True):
         door = 0.5 * (np.asarray(first["door"], dtype=float) + np.asarray(second["door"], dtype=float))
         normal = np.asarray(first["normal"], dtype=float)
-        out.append(_flood(f"hatch_flood_{first['wing']}_{second['door_number'] // 2}", DRUM, door + normal * HATCH_LIFT_M, door,
+        at = door + normal * (cobra.FRAME_TOP_R - cobra.DOOR_R + HATCH_LIFT_M)
+        out.append(_flood(f"hatch_flood_{first['wing']}_{second['door_number'] // 2}", DRUM, at, door,
                           HATCH_OUTER_DEG, HATCH_INNER_DEG, HATCH_RANGE_M, "#FF6B1F", HATCH_ENERGY, f))
     return out
 
@@ -171,8 +172,8 @@ def side_lights(skin: object, f: Frames) -> list[dict]:
 def extra(skins: Mapping[str, object], bays: list[dict], f: Frames) -> list[dict]:
     """The lights the references show beyond the 8 km station's."""
     drum = skins[DRUM]
-    return (hatch_lights(bays, f) + tunnel_lights(drum, f) + arm_glows(drum, f) + mouth_strobes(drum, f) + cargo_floods(skins[FRAME], f)
-            + side_lights(drum, f))
+    return (hatch_lights(bays, f) + tunnel_lights(drum, f) + arm_glows(drum, f) + mouth_strobes(drum, f)
+            + cargo_floods(skins[FRAME], f) + side_lights(drum, f))
 
 
 __all__ = ["DROPPED", "STROBE_ON_S", "STROBE_PERIOD_S", "extra", "restyle"]

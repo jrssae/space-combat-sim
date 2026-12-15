@@ -18,6 +18,7 @@ from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import DEFAULT_OUT_ROOT
 from tools.procgen.parts import station_hardpoints as sh
 from tools.procgen.parts import station_ref as ref
+from tools.procgen.parts import station_ref_cobra as cobra
 from tools.procgen.parts import station_ref_collision as rc
 from tools.procgen.parts import station_ref_lights as rl
 from tools.procgen.parts import station_ref_points as rp
@@ -286,6 +287,12 @@ class BuiltTests(unittest.TestCase):
         for prefix, count in (("hatch_flood_", 12), ("tunnel_flood_", 8), ("tunnel_door_lamp_", 4), ("aperture_glow_", 4), ("mouth_strobe_", 4),
                               ("cargo_flood_", 4), ("side_light_", 36)):
             self.assertEqual(sum(n.startswith(prefix) for n in names), count, prefix)
+        # Nothing glows in the Cobra doors' openings or shines through them: the hatch floods hang outside, over the frames.
+        bays = [light for light in self.points["lights"] if light["name"].startswith("bay_light_")]
+        self.assertFalse([light["name"] for light in bays if "marker" in light], "no glow in the door openings")
+        for light in self.points["lights"]:
+            if light["name"].startswith("hatch_flood_"):
+                self.assertGreater(float(np.hypot(*self.at(light)[:2])), cobra.FRAME_TOP_R, light["name"])
         inside = [light for light in self.points["lights"] if light.get("inside")]
         self.assertEqual({light["name"][:13] for light in inside}, {"tunnel_flood_"})
         self.assertTrue(rc.in_tunnel(np.array([self.at(light) for light in inside])).all(), "the tunnel's floods are in it")
