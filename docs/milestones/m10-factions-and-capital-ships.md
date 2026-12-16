@@ -234,6 +234,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | in progress |
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar: two GPU runs at once, `--gpu-index` from the lock, measured with sensors | T145 | Sonnet | done |
 | [T148](m10/T148.md) | A | The reference STL as the model: a license audit of every STL, then an A/B on the strike carrier (STL mesh edited for the game vs T122's rebuild) | T122 | Opus | not started |
+| [T149](m10/T149.md) | A | Every camera shot (the tour, launch, docking and gate shots) reframed for the reference Babylon 5, scored by the shot reviewer against the show | T140, T141, T146 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
