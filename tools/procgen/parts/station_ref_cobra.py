@@ -1,17 +1,18 @@
 """The reference Babylon 5's Cobra bays (M10-T140): the model's six launch hatches an arm opened, sawtooth doors set into them and a
-launch bay behind them, as the maintainer asked after the show (2026-12-15).
+launch hall behind them, as the maintainer asked after the show (2026-12-15).
 
 The model's hatches stand shut on the arm's face: a panel 1.4 m proud of the red plate, a rounded frame round it, combs at its ends.
 Here the six launch hatches (the seventh, under the arm's neck, stays shut) lose their panels and the plate under them, and a door
 sits 1 m down in each opening, inside the frame: two toothed leaves meeting on a sawtooth seam that slide apart across the arm into
-a slot in the structure, as on the 8 km station (``station_props.door_leaf``), their faces the model's own hatch texture. Under the
-doors one cramped bay an arm runs the whole row (``station_ref_cobra_hall``): a track down the arm whose launch carriages hold each
-Starfury over its door, the second wave waiting between the doors on the same track.
+the structure, as on the 8 km station (``station_props.door_leaf``), their faces the model's own hatch texture. Behind the doors one
+hall an arm runs under the whole row: a rack over each door whose clamp arms hold a Starfury and turn it nose out, and behind it,
+deeper toward the axis, the second row stored on a crane, ready to slide forward onto the rack once the first has gone. The hall is
+lit a warm orange, as the open doors in the show ("cobra bay doors lit").
 
 Everything new is a prop (``core/near_props``) of the drum's waist section: the leaves (one kind a door and side, an instance an arm,
-so the game slides them), the bays, their carriages and arms (an instance an arm, a carriage and arm a track slot). Frames: the
-station frame (x starboard, y up, z aft from the bow tip), and an arm's frame as it stands on top (x across, y out from the axis, z
-aft), turned to its angle by ``station_hardpoints._arm_turn``.
+so the game slides them), the wells and the hall (an instance an arm). Frames: the station frame (x starboard, y up, z aft from the
+bow tip), and an arm's frame as it stands on top (x across, y out from the axis, z aft), turned to its angle by
+``station_hardpoints._arm_turn``.
 """
 
 from __future__ import annotations
@@ -40,19 +41,17 @@ PLATE_R, PANEL_TOP_R, FRAME_TOP_R = 658.03, 659.46, 660.06
 PANEL_R = (657.9, 659.6)  # the panels' and their sides' radii: what is cut away inside an opening
 PLATE_BAND = (657.95, 658.25)  # the plate's two levels under the panels
 
-# The doors and the bay, as radii: the doors' plane 1 m under the plate, the deck (the bay's floor: the spin's down is out), where a
-# fighter hangs in its carriage (the turn's axis) and the ceiling. Measured for a Starfury and LaunchFit's 1 m: the turn 1.8 m inside
-# the doors' plane and 1.3 m under the carriage's bridge, which runs 0.5 m under the ceiling's beams.
+# The doors and the hall, as radii: the doors' plane 1 m under the plate, the deck's underside, where the first row hangs on its
+# rack, where the second row is stored, where the upper hall (the racks') gives onto the lower (the stored row's) and the ceiling.
 DOOR_R = 657.0
 DECK_R = 656.5
-HANG_R = 649.5
-CEILING_R = 639.5
-HALL_HALF_X = 16.0  # the bay's half width under the deck
-WELL_HALF = (11.0, 12.06)  # the deck's opening under each door: 3.3 m beside a Starfury's wings, the hatch's length along the arm
-SLOT_HALF_X = 43.0  # the leaves' slot between the deck and the plate: an open leaf ends 0.7 m short of its end
-TRACK_SLOT_M = 16.75  # the carriages' spacing on the track: half the doors' pitch, so the second wave waits between the doors
-HALL_FORE_M, HALL_AFT_M = TRACK_SLOT_M + 5.0, TRACK_SLOT_M + 7.0  # the bay past the first and last doors' middles
-RELEASE_R = 666.5  # where a launch lets go: 23 m of rail from the hang point with the profile's 6 m, the 8 km station's launch speed
+HANG_R = 647.0
+STAGE_R = 627.0
+UPPER_CEILING_R = 632.0
+CEILING_R = 615.0
+HALL_HALF_X = 43.0  # the hall's half width; an open leaf ends 0.7 m short of its wall
+HALL_END_M = 16.0  # the hall runs this far past the first and last doors' middles
+RELEASE_R = 664.0  # where a launch lets go, 4 m out past the frames' tops: 23 m of rail from the rack, the 8 km station's launch speed
 LEAF_FACE = (-0.1, 0.4)  # a leaf's underside and face, about the doors' plane
 
 # The sawtooth seam (the 8 km station's, M8-T02, grown with the door): trapezoid teeth, three a leaf.
@@ -69,24 +68,19 @@ ATLAS_W, CELL_H = 1024, 512
 ATLAS_H = 2 * CELL_H
 SWATCH_CELL = 1
 GLOW = lin(BAY_GLOW)
-# The show's bay (references/cobra bay interior references): grey metal throughout, the rust red of the stills is the red light's;
-# point lamps red and violet-white with the doors shut, red while they are open; yellow and black hazard stripes, orange canisters
-# and blue and green panel lights as small details.
-WHITE_GLOW, RED_GLOW, DIM_RED = (0.86, 0.8, 1.0), (1.0, 0.07, 0.03), (0.45, 0.03, 0.015)
+# The show's hall (references/cobra bay interior references): grey metal girders and racks, lit white and red with the doors shut
+# and red while they are open; hazard yellow on the cradles' edges.
+WHITE_GLOW, RED_GLOW, DIM_RED = (1.0, 0.96, 0.88), (1.0, 0.07, 0.03), (0.45, 0.03, 0.015)
 PAINTS = (  # the swatch cell's columns
-    sp.Swatch((0.30, 0.31, 0.32), 0.5, 0.6),  # grey metal: the girders, the carriages, the arms
-    sp.Swatch((0.22, 0.225, 0.23), 0.6, 0.5),  # darker grey: the walls, the ceiling, the slot
+    sp.Swatch((0.30, 0.31, 0.32), 0.5, 0.6),  # grey metal: the girders, the cradles, the arms
+    sp.Swatch((0.13, 0.135, 0.14), 0.6, 0.5),  # dark steel: the walls behind the girders, the ceiling
     sp.Swatch((0.20, 0.20, 0.20), 0.65, 0.3),  # the deck
     sp.Swatch((0.55, 0.40, 0.04), 0.5, 0.2),  # hazard yellow
-    sp.Swatch((0.9, 0.88, 0.95), 0.4, 0.0, WHITE_GLOW),  # a violet-white lamp
+    sp.Swatch((0.9, 0.88, 0.82), 0.4, 0.0, WHITE_GLOW),  # a white lamp
     sp.Swatch((0.6, 0.05, 0.03), 0.4, 0.0, RED_GLOW),  # a red lamp
     sp.Swatch((0.4, 0.04, 0.02), 0.4, 0.0, DIM_RED),  # a red marker, always lit
-    sp.Swatch((0.03, 0.03, 0.03), 0.6, 0.2),  # hazard black
-    sp.Swatch((0.75, 0.22, 0.02), 0.5, 0.1),  # a canister's orange
-    sp.Swatch((0.05, 0.12, 0.40), 0.4, 0.0, (0.04, 0.14, 0.5)),  # a blue panel light
-    sp.Swatch((0.10, 0.45, 0.08), 0.4, 0.0, (0.08, 0.4, 0.05)),  # a green panel light
 )
-MACHINERY, STEEL, DECK, HAZARD, WHITE, RED, MARKER, BLACK, ORANGE, BLUE, GREEN = range(len(PAINTS))
+MACHINERY, STEEL, DECK, HAZARD, WHITE, RED, MARKER = range(len(PAINTS))
 EMISSIVE_STRENGTH = sp.EMISSIVE_STRENGTH
 
 
@@ -96,10 +90,9 @@ def door_centres() -> list[float]:
 
 
 def hall_z() -> tuple[float, float]:
-    """Where the bay begins and ends along the arm (station z): room for the first carriage moved a slot forward and for the
-    second wave's last fighter aft of the last door."""
+    """Where the hall begins and ends along the arm (station z)."""
     centres = door_centres()
-    return centres[0] - HALL_FORE_M, centres[-1] + HALL_AFT_M
+    return centres[0] - HALL_END_M, centres[-1] + HALL_END_M
 
 
 # --- the model's skin: the openings -----------------------------------------------------------------------------------------------
@@ -165,7 +158,7 @@ def open_hatches(faces: ref.Faces, shift: np.ndarray) -> ref.Faces:
         local = station @ turn  # each corner in the arm's frame (x across, y out, z aft)
         middle = local.mean(axis=1)
         normal = (faces.normals @ turn).mean(axis=1)
-        in_row = (middle[:, 2] > z0 - 40.0) & (middle[:, 2] < z1 + 40.0) & (np.abs(middle[:, 0]) < SLOT_HALF_X + 10.0)
+        in_row = (middle[:, 2] > z0 - 40.0) & (middle[:, 2] < z1 + 40.0) & (np.abs(middle[:, 0]) < HALL_HALF_X + 10.0)
         rects = [(-OPEN_HALF[0], OPEN_HALF[0], z - OPEN_HALF[1], z + OPEN_HALF[1]) for z in door_centres()]
         inside = np.zeros(len(faces), dtype=bool)
         for x0, x1, a, b in rects:
@@ -364,23 +357,173 @@ def door_leaf(side: float) -> Mesh:
     return b.mesh()
 
 
+# The launch arm and its cradle, after the show's launch-mechanism render: a braced tower standing on the deck beside the door, its
+# bearing on the turn's axis, and a lattice boom from the bearing in under the fighter's belly to a fork that cups the fuselage.
+CRADLE_X = (-29.0, -21.5)  # the tower's outer and inner faces, across the arm (clear of the 20.1 m opening and the leaves' slot)
+HUB_X = (-21.5, -18.5)  # the arm's bearing on the axis
+BOOM_Y = (4.6, 5.6)  # the boom under the fighter's belly (its belly 3.64 m out from the axis), about the turn's axis
+FORK_Y = 3.7  # the fork's pads, against the belly
+
+
+def launch_arm() -> Mesh:
+    """One door's launch arm turned up (holding its fighter stored), in the arm's frame with its origin on the turn's axis (the
+    rack's hang point): the bearing, the lattice boom out along x under the belly, and the fork. It turns about +x."""
+    b = _Builder()
+    h0, h1 = HUB_X
+    y0, y1 = BOOM_Y
+    b.box((h0, -1.2, -1.2), (h1, 1.2, 1.2), MACHINERY)  # the bearing
+    b.bar((h1 - 0.5, 0.0, 0.0), (h1 + 1.5, y1, 0.0), 0.9, MACHINERY)  # out from the axis to the boom
+    for z in (-0.8, 0.8):
+        b.box((h1 + 0.5, y0, z - 0.2), (-1.0, y0 + 0.3, z + 0.2), MACHINERY)  # the boom's chords
+        b.box((h1 + 0.5, y1 - 0.3, z - 0.2), (-1.0, y1, z + 0.2), MACHINERY)
+        xs = np.linspace(h1 + 0.5, -1.0, 9)
+        for k, (xa, xb) in enumerate(zip(xs[:-1], xs[1:], strict=True)):
+            ya, yb = (y0 + 0.15, y1 - 0.15) if k % 2 == 0 else (y1 - 0.15, y0 + 0.15)
+            b.bar((xa, ya, z), (xb, yb, z), 0.18, MACHINERY)  # the web
+    b.box((h1 + 0.5, y1 - 0.05, -0.85), (-1.0, y1 + 0.05, 0.85), HAZARD)  # the boom's back, striped yellow as the render's cradle
+    b.box((-2.6, FORK_Y + 0.3, -3.2), (2.6, y0, 3.2), MACHINERY)  # the fork's saddle
+    for x in (-1.6, 1.6):
+        b.box((x - 0.5, FORK_Y, -2.6), (x + 0.5, FORK_Y + 0.3, 2.6), STEEL)  # its pads on the belly
+    b.box((-2.7, FORK_Y + 0.4, 3.2), (-2.2, FORK_Y + 0.9, 3.6), MARKER)
+    return b.mesh()
+
+
+def _truss(b: _Builder, a: Sequence[float], c: Sequence[float], z: float, panels: int, w: float = 0.25) -> None:
+    """Zigzag bracing in the plane z = ``z`` between the corners ``a`` (x, y) and ``c`` (x, y)."""
+    ys = np.linspace(a[1], c[1], panels + 1)
+    for k, (ya, yb) in enumerate(zip(ys[:-1], ys[1:], strict=True)):
+        xa, xb = (a[0], c[0]) if k % 2 == 0 else (c[0], a[0])
+        b.bar((xa, ya, z), (xb, yb, z), w, MACHINERY)
+
+
+def hall() -> Mesh:
+    """One arm's hall in its frame at the row's middle on the doors' plane (y out from the axis, so the hall lies at -y): its walls,
+    the deck under the plate with the six openings and their wells, a girder frame down both walls and across the ceiling, catwalks
+    at the racks, each door's cradle (its arm is a prop of its own), a crane over each stored fighter of the second row, and the red
+    markers that stay lit (the white and red lamps are ``lamps``)."""
+    z0, z1 = hall_z()
+    mid = 0.5 * (z0 + z1)
+    za, zb = z0 - mid, z1 - mid
+    x = HALL_HALF_X
+    deck, plate, ceiling = DECK_R - DOOR_R, PLATE_R - DOOR_R - 0.05, CEILING_R - DOOR_R
+    hang, stage, upper = HANG_R - DOOR_R, STAGE_R - DOOR_R, UPPER_CEILING_R - DOOR_R
+    hx, hz = OPEN_HALF
+    doors = [z - mid for z in door_centres()]
+    posts = _posts(doors, za, zb)
+    b = _Builder()
+    # The box, facing in: the ceiling, the side walls (up into the leaves' slot), the end walls.
+    b.quad([[-x, ceiling, za], [x, ceiling, za], [x, ceiling, zb], [-x, ceiling, zb]], (0.0, 1.0, 0.0), STEEL)
+    for s in (-1.0, 1.0):
+        b.quad([[s * x, ceiling, za], [s * x, plate, za], [s * x, plate, zb], [s * x, ceiling, zb]], (-s, 0.0, 0.0), STEEL)
+    for z, s in ((za, 1.0), (zb, -1.0)):
+        b.quad([[-x, ceiling, z], [x, ceiling, z], [x, plate, z], [-x, plate, z]], (0.0, 0.0, s), STEEL)
+    # The deck's underside and the plate's (the slot's roof), each with the openings: strips between them along the arm, and the
+    # bands beside them across it.
+    for level, facing in ((deck, -1.0), (plate, -1.0)):
+        cuts = [za] + [v for d in doors for v in (d - hz, d + hz)] + [zb]
+        for a, c in zip(cuts[0::2], cuts[1::2], strict=True):
+            b.quad([[-x, level, a], [x, level, a], [x, level, c], [-x, level, c]], (0.0, facing, 0.0), DECK)
+        for d in doors:
+            for s in (-1.0, 1.0):
+                b.quad([[s * hx, level, d - hz], [s * x, level, d - hz], [s * x, level, d + hz], [s * hx, level, d + hz]], (0.0, facing, 0.0), DECK)
+    # The deck's top, toward the plate (seen in the slot through an open door), each well's fore and aft walls, and a hazard band
+    # round each opening on the deck.
+    for d in doors:
+        for s in (-1.0, 1.0):
+            b.quad([[s * hx, deck + 0.01, d - hz], [s * x, deck + 0.01, d - hz], [s * x, deck + 0.01, d + hz], [s * hx, deck + 0.01, d + hz]],
+                   (0.0, 1.0, 0.0), STEEL)
+            b.box((min(s * hx, s * (hx + 0.8)), deck - 0.06, d - hz - 0.8), (max(s * hx, s * (hx + 0.8)), deck, d + hz + 0.8), HAZARD)
+        for z, s in ((d - hz, 1.0), (d + hz, -1.0)):
+            b.quad([[-hx, deck, z], [hx, deck, z], [hx, plate + 0.05, z], [-hx, plate + 0.05, z]], (0.0, 0.0, s), MACHINERY)
+            b.box((-hx, deck - 0.06, min(z, z - s * 0.8)), (hx, deck, max(z, z - s * 0.8)), HAZARD)
+    # The girder frame: a post against each wall between the doors, deck to ceiling, braced between the posts in the upper hall;
+    # beams along the walls at the rack and the halls' join; a beam across the ceiling over each post.
+    for s in (-1.0, 1.0):
+        wall, face = s * x, s * (x - 1.4)
+        lo, hi = min(wall, face), max(wall, face)
+        for z in posts:
+            b.box((lo, ceiling, z - 0.8), (hi, deck, z + 0.8), MACHINERY)
+        for y in (hang - 2.0, upper):
+            b.box((lo, y - 0.6, za), (hi, y + 0.6, zb), MACHINERY)
+        for za_, zb_ in zip(posts[:-1], posts[1:], strict=True):
+            for k in range(2):
+                ya, yb = (deck - 1.0, hang - 1.4) if k == 0 else (hang - 2.6, upper + 0.6)
+                b.bar((s * (x - 0.7), ya, za_ + 0.8), (s * (x - 0.7), yb, zb_ - 0.8), 0.35, MACHINERY)
+                b.bar((s * (x - 0.7), ya, zb_ - 0.8), (s * (x - 0.7), yb, za_ + 0.8), 0.35, MACHINERY)
+        # The catwalk at the racks, its rail striped yellow, a red marker on each post.
+        b.box((min(s * (x - 1.4), s * (x - 5.0)), hang + 0.8, za), (max(s * (x - 1.4), s * (x - 5.0)), hang + 1.1, zb), STEEL)
+        b.box((min(s * (x - 4.9), s * (x - 5.0)), hang - 0.3, za), (max(s * (x - 4.9), s * (x - 5.0)), hang - 0.1, zb), HAZARD)
+        for z in posts:
+            b.box((min(s * (x - 1.4), s * (x - 1.7)), hang - 3.0, z - 0.3), (max(s * (x - 1.4), s * (x - 1.7)), hang - 2.6, z + 0.3), MARKER)
+    for z in posts:
+        b.box((-x, ceiling, z - 0.9), (x, ceiling + 1.8, z + 0.9), MACHINERY)
+    for d in doors:
+        # The cradle: a tower tapering from the deck to the arm's bearing on the turn's axis, braced on its faces.
+        c0, c1 = CRADLE_X
+        top = hang - 1.4
+        for zs in (-1.0, 1.0):
+            b.box((c0, top, d + zs * 2.0 - 0.4), (c1, deck, d + zs * 2.0 + 0.4), MACHINERY)
+            _truss(b, (c0 + 0.4, deck), (c1 - 0.4, top), d + zs * 2.0, 4)
+        b.box((c0, top - 0.6, d - 2.6), (c1, top, d + 2.6), MACHINERY)
+        b.box((c0 - 1.5, deck - 0.8, d - 4.2), (c1 + 0.3, deck, d + 4.2), STEEL)  # its foot on the deck
+        b.box((c1, deck - 0.85, d - 4.2), (c1 + 0.3, deck - 0.8, d + 4.2), HAZARD)
+        b.box((c0 + 0.5, top - 1.0, d - 0.4), (c0 + 1.3, top - 0.6, d + 0.4), MARKER)
+        # The crane over the stored fighter: a beam across the ceiling, a post down to its clamp head on the fighter's back.
+        b.box((-x, ceiling, d - 1.0), (x, ceiling + 1.6, d + 1.0), MACHINERY)
+        b.box((-0.8, ceiling + 1.6, d - 0.8), (0.8, stage - 5.8, d + 0.8), MACHINERY)
+        b.box((-3.0, stage - 5.8, d - 2.0), (3.0, stage - 4.2, d + 2.0), STEEL)
+        b.box((-3.1, stage - 5.0, d - 0.3), (-3.0, stage - 4.6, d + 0.3), MARKER)
+    return b.mesh()
+
+
+def _posts(doors: Sequence[float], za: float, zb: float) -> list[float]:
+    """Where the wall posts stand along the hall: at its ends and between the doors."""
+    return [za + 0.9] + [d + 0.5 * PITCH_M for d in doors[:-1]] + [zb - 0.9]
+
+
+def lamps(open_doors: bool) -> Mesh:
+    """One hall's lamps, in ``hall``'s frame: with the doors shut white strip lamps on the ceiling beams and floods on the wall posts
+    (the red markers stay lit in the hall); with them open red lamps in the same places and a red glow round each opening."""
+    z0, z1 = hall_z()
+    mid = 0.5 * (z0 + z1)
+    x = HALL_HALF_X
+    deck, ceiling, hang = DECK_R - DOOR_R, CEILING_R - DOOR_R, HANG_R - DOOR_R
+    hx, hz = OPEN_HALF
+    doors = [z - mid for z in door_centres()]
+    posts = _posts(doors, z0 - mid, z1 - mid)
+    paint = RED if open_doors else WHITE
+    b = _Builder()
+    for z in posts:
+        for xa in (-30.0, -8.0, 14.0):
+            b.box((xa, ceiling + 1.8, z - 0.35), (xa + 16.0, ceiling + 2.0, z + 0.35), paint)  # under the ceiling beams
+        for s in (-1.0, 1.0):
+            lo, hi = sorted((s * (x - 1.4), s * (x - 1.8)))
+            for y in (hang - 8.0, deck - 3.0):
+                b.box((lo, y - 0.6, z - 0.8), (hi, y + 0.6, z + 0.8), paint)  # floods on the wall posts
+    if open_doors:
+        for d in doors:
+            for s in (-1.0, 1.0):
+                lo, hi = sorted((s * (hx + 1.0), s * (hx + 1.4)))
+                b.box((lo, deck - 0.35, d - hz), (hi, deck - 0.05, d + hz), RED)  # beside each opening
+    return b.mesh()
+
+
 def leaf_kind(number: int, side: float) -> str:
     return sp.leaf_kind(number, side)
 
 
-def kinds() -> list[PropKind]:
-    # The leaves' faces are the hull's, in the sun and the floods as the hatches round them; the bays stand inside the arm, out of
-    # the sun. A leaf is a kind a door so the game slides each on its own; the carriages and their arms one kind each, an instance a
-    # track slot; the lamps two kinds an arm's bay, one drawn at a time.
-    from . import station_ref_cobra_hall as hall  # noqa: PLC0415 - it builds on this module
+def arm_kind(number: int) -> str:
+    return f"launch_arm_{number}"
 
+
+def kinds() -> list[PropKind]:
+    # The leaves and the hall stand inside the arm, out of the sun. The arms are a kind a door so the game turns each on its own;
+    # the lamps two kinds an arm's hall, one drawn at a time.
     doors = range(1, HATCHES - FIRST_HATCH + 1)
-    out = [PropKind(leaf_kind(n, side), door_leaf(side), LEAF_RANGE_M) for n in doors for side in (1.0, -1.0)]
-    return out + [PropKind(hall.CARRIAGE_KIND, hall.carriage(), NEAR_M, interior=True),
-                  PropKind(hall.ARM_KIND, hall.launch_arm(), NEAR_M, interior=True),
-                  PropKind("cobra_hall", hall.hall(), NEAR_M, interior=True),
-                  PropKind("cobra_hall_white", hall.lamps(False), NEAR_M, interior=True),
-                  PropKind("cobra_hall_red", hall.lamps(True), NEAR_M, interior=True)]
+    out = [PropKind(leaf_kind(n, side), door_leaf(side), LEAF_RANGE_M, interior=True) for n in doors for side in (1.0, -1.0)]
+    out += [PropKind(arm_kind(n), launch_arm(), NEAR_M, interior=True) for n in doors]
+    return out + [PropKind("cobra_hall", hall(), NEAR_M, interior=True), PropKind("cobra_hall_white", lamps(False), NEAR_M, interior=True),
+                  PropKind("cobra_hall_red", lamps(True), NEAR_M, interior=True)]
 
 
 def _place(turn: np.ndarray, at: Sequence[float], shift: np.ndarray) -> np.ndarray:
@@ -388,22 +531,20 @@ def _place(turn: np.ndarray, at: Sequence[float], shift: np.ndarray) -> np.ndarr
 
 
 def groups(section: str, shift: np.ndarray) -> list[PropGroup]:
-    """The leaves (a group a leaf of each door: an instance an arm), the carriages and arms (an instance a slot of each arm's track,
-    arm by arm) and the bays (one an arm), in the frame of ``section``: the station frame moved by ``shift``."""
-    from . import station_ref_cobra_hall as hall  # noqa: PLC0415
-
+    """The leaves (a group a leaf of each door: an instance an arm) and the halls (one an arm), in the frame of ``section``: the
+    station frame moved by ``shift``."""
     turns = [_arm_turn(a) for a in ARMS]
     centres = door_centres()
     z0, z1 = hall_z()
     out = [PropGroup(leaf_kind(n, side), section, tuple(_place(t, (0.0, DOOR_R, centres[n - 1]), shift) for t in turns))
            for n in range(1, len(centres) + 1) for side in (1.0, -1.0)]
-    for kind in (hall.CARRIAGE_KIND, hall.ARM_KIND):
-        out.append(PropGroup(kind, section, tuple(_place(t, (0.0, HANG_R, z), shift) for t in turns for z in hall.slot_z())))
+    out += [PropGroup(arm_kind(n), section, tuple(_place(t, (0.0, HANG_R, centres[n - 1]), shift) for t in turns))
+            for n in range(1, len(centres) + 1)]
     for kind in ("cobra_hall", "cobra_hall_white", "cobra_hall_red"):
         out.append(PropGroup(kind, section, tuple(_place(t, (0.0, DOOR_R, 0.5 * (z0 + z1)), shift) for t in turns)))
     return out
 
 
-__all__ = ["ARMS", "CEILING_R", "DECK_R", "DOOR_R", "FIRST_CENTRE_Z", "FRAME_TOP_R", "HALL_HALF_X", "HANG_R", "LEAF_REACH",
-           "LEAF_TRAVEL", "OPEN_HALF", "PITCH_M", "PLATE_R", "RELEASE_R", "SLOT_HALF_X", "TRACK_SLOT_M", "WELL_HALF", "door_centres",
-           "door_leaf", "groups", "hall_z", "kinds", "open_hatches", "openings", "panel_texture", "prop_maps"]
+__all__ = ["ARMS", "BOOM_Y", "CRADLE_X", "FORK_Y", "HUB_X", "arm_kind", "lamps", "launch_arm", "CEILING_R", "DECK_R", "DOOR_R", "FIRST_CENTRE_Z", "FRAME_TOP_R", "HALL_HALF_X", "HANG_R", "LEAF_REACH", "LEAF_TRAVEL",
+           "OPEN_HALF", "PITCH_M", "PLATE_R", "RELEASE_R", "STAGE_R", "UPPER_CEILING_R", "door_centres", "door_leaf", "groups", "hall",
+           "hall_z", "kinds", "open_hatches", "openings", "panel_texture", "prop_maps"]

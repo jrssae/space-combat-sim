@@ -8,6 +8,8 @@ show that the 8 km station lacks:
   half the strength of the rest so its walls still read, and four warm lamps at the shut inner doors;
 * a white glow in the open space under each of the four arms that cross the docking sphere's face to the tunnel's mouth, and no
   flood on the face itself (the 8 km station's docking ring floods are left out here);
+* a dim white light in each of the four depressions on the docking block's outer edge, where its chamfered ends run between the
+  arms, lighting a small patch of the face beside it;
 * four white strobes round the tunnel's mouth (the strobe and flood lights);
 * warm floods under the frame over the docking sphere, their fixtures showing (the cargo area floods);
 * the Cobra core's floods warm white, their fixtures showing as glare (the core floods);
@@ -30,7 +32,6 @@ from .station_hardpoints import DRUM, FRAME, NAV_RED, Frames, _marker, _r, _rgb
 # Colours: the tunnel's red, the warm floods' white and the strobes'.
 TUNNEL_RED = "#FF0805"
 TUNNEL_MOUTH = "#FF4A3C"  # red with a touch of white, so the first third's walls still read
-GLOW_WHITE = (0.9, 0.93, 1.0)
 WARM_WHITE = "#FFD6A8"
 DOOR_LAMP = (1.0, 0.55, 0.25)
 STROBE_WHITE = (1.0, 1.0, 1.0)
@@ -44,6 +45,12 @@ TUNNEL_MOUTH_ENERGY, TUNNEL_RED_ENERGY = 1.5, 3.0  # the first third at half the
 # The glows under the face's four arms (at 45, 135, 225 and 315 degrees): how far out, the recessed face they hang over (station z,
 # from in front of it), how far off it, and their throw.
 ARM_GLOW_R, ARM_GLOW_FROM_Z, ARM_GLOW_LIFT_M, ARM_GLOW_RANGE_M, ARM_GLOW_ENERGY = 200.0, 1330.0, 3.0, 140.0, 2.5
+# The docking block round the tunnel's mouth (long along the tunnel, 45 degrees): its chamfered ends' outer edge, from where the
+# crossing arms leave it to the towers, as (along the block, out from its axis) in m; and the dim light in each end's depression,
+# how far under the block's top (station z) and off the wall it hangs, its cone, throw and energy.
+BLOCK_CHAMFER = ((80.0, 77.0), (180.0, 34.0))
+BLOCK_TOP_Z, NICHE_DEPTH_M, NICHE_OFF_M = 1291.0, 9.0, 2.0
+NICHE_OUTER_DEG, NICHE_INNER_DEG, NICHE_RANGE_M, NICHE_ENERGY = 35.0, 18.0, 80.0, 0.8
 # The 8 km station's lights this model leaves out: the docking ring's floods, which would land on the sphere's face.
 DROPPED = ("flood_ring_",)
 CORE_ENERGY = 5.0
@@ -124,15 +131,36 @@ def tunnel_lights(skin: object, f: Frames) -> list[dict]:
 
 
 def arm_glows(skin: object, f: Frames) -> list[dict]:
-    """A white glow in the open space under each of the four arms crossing the docking sphere's face: a soft point just off the
-    recessed face under the arm, and a short, wide throw lighting the arm's underside and the gap round it."""
+    """A white glow in the open space under each of the four arms crossing the docking sphere's face: a short, wide throw from just
+    off the recessed face under the arm, lighting the arm's underside and the gap round it. Its fixture shows no point: a spot on
+    the face would read as a spotlight."""
     out = []
     for k, deg in enumerate((45.0, 135.0, 225.0, 315.0)):
         radial = np.array([math.cos(math.radians(deg)), math.sin(math.radians(deg)), 0.0])
         face, _ = skin.drop(radial * ARM_GLOW_R + [0.0, 0.0, ARM_GLOW_FROM_Z], (0.0, 0.0, 1.0), 1.0)
         at = face - np.array([0.0, 0.0, ARM_GLOW_LIFT_M])
         out.append(_flood(f"aperture_glow_{k + 1}", DRUM, at, at + radial * 40.0 - [0.0, 0.0, 30.0], 85.0, 50.0, ARM_GLOW_RANGE_M,
-                          "#E6ECFF", ARM_GLOW_ENERGY, f, marker=_marker(24.0, GLOW_WHITE)))
+                          "#E6ECFF", ARM_GLOW_ENERGY, f))
+    return out
+
+
+def niche_lights(skin: object, f: Frames) -> list[dict]:
+    """A dim white light in the depression on each of the docking block's four chamfered edges (one each side of each end), hung
+    just off the wall a little under the block's top and turned steeply aft, so it lights a small patch of the face beside the
+    block; no point shows."""
+    out = []
+    axis, side = np.array([1.0, 1.0, 0.0]) / math.sqrt(2.0), np.array([1.0, -1.0, 0.0]) / math.sqrt(2.0)
+    (u0, w0), (u1, w1) = BLOCK_CHAMFER
+    edge = np.array([u1 - u0, w1 - w0]) / math.hypot(u1 - u0, w1 - w0)
+    normal = np.array([-edge[1], edge[0]])  # the edge's outward normal, away from the block's axis
+    for k, (su, sw) in enumerate(((1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0))):
+        mid = 0.5 * np.array([u0 + u1, w0 + w1])
+        out_dir = su * normal[0] * axis + sw * normal[1] * side
+        spot = su * mid[0] * axis + sw * mid[1] * side + [0.0, 0.0, BLOCK_TOP_Z + NICHE_DEPTH_M]
+        wall, _ = skin.drop(spot, -out_dir, 30.0)
+        at = wall + out_dir * NICHE_OFF_M
+        out.append(_flood(f"face_niche_light_{k + 1}", DRUM, at, at + out_dir * 0.4 + [0.0, 0.0, 0.92], NICHE_OUTER_DEG,
+                          NICHE_INNER_DEG, NICHE_RANGE_M, "#E6ECFF", NICHE_ENERGY, f))
     return out
 
 
@@ -172,7 +200,7 @@ def side_lights(skin: object, f: Frames) -> list[dict]:
 def extra(skins: Mapping[str, object], bays: list[dict], f: Frames) -> list[dict]:
     """The lights the references show beyond the 8 km station's."""
     drum = skins[DRUM]
-    return (hatch_lights(bays, f) + tunnel_lights(drum, f) + arm_glows(drum, f) + mouth_strobes(drum, f)
+    return (hatch_lights(bays, f) + tunnel_lights(drum, f) + arm_glows(drum, f) + niche_lights(drum, f) + mouth_strobes(drum, f)
             + cargo_floods(skins[FRAME], f) + side_lights(drum, f))
 
 

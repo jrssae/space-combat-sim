@@ -131,8 +131,7 @@ class PointsTests(unittest.TestCase):
             self.assertEqual([b["name"] for b in mine], [b["name"] for b in theirs])
             for a, b in zip(mine, theirs, strict=True):
                 self.assertLessEqual(set(b), set(a))
-        # Every key of the 8 km station's but its lower hall: the reference's second wave waits on the track, in no store.
-        self.assertLessEqual(set(sh.cobra_arm_layout()) - {"lower_hall"}, set(rp.cobra_arm_layout()))
+        self.assertEqual(set(rp.cobra_arm_layout()), set(sh.cobra_arm_layout()))
         self.assertEqual([a["bays"] for a in rp.cobra_arm_layout()["arms"]], [a["bays"] for a in sh.cobra_arm_layout()["arms"]])
 
     def test_a_launch_leaves_with_the_drums_surface_speed(self) -> None:
@@ -143,8 +142,7 @@ class PointsTests(unittest.TestCase):
             self.assertAlmostEqual(float(velocity @ release), 0.0, places=2)
             self.assertGreater(float(np.cross(release, velocity)[2]), 0.0, "the way the drum turns")
             r = [math.hypot(*bay[k][:2]) for k in ("staging", "rail_start", "rail_end", "release")]
-            self.assertAlmostEqual(r[0], r[1], places=4, msg="the second wave waits on the track at the hang point's height")
-            self.assertTrue(r[1] < r[2] < rp.HATCH_R < r[3], "out from the hang point to the door, then past the face")
+            self.assertTrue(r[0] < r[1] < r[2] < rp.HATCH_R < r[3], "out from the store to the rack, the door, then past the face")
             self.assertAlmostEqual(r[2], math.hypot(*bay["door"][:2]), places=4)
 
     def test_the_frame_over_an_arm_blocks_its_launch(self) -> None:
@@ -264,7 +262,7 @@ class BuiltTests(unittest.TestCase):
     def test_launches_start_inside_the_arm_and_are_let_go_outside_it(self) -> None:
         bays = self.points["cobra_bays"]
         self.assertEqual(len(bays), 24)
-        # The hang points and the track are in the bay inside the arm, where a fighter is carried and touches nothing; it is let go outside.
+        # The racks and the store are in the hall inside the arm, where a fighter is carried and touches nothing; it is let go outside.
         gap = col._gaps(np.array([self.at(b, "release") for b in bays]), self.shapes["drum"], 60.0)
         self.assertGreater(float(gap.min()), 3.0, "the release")
         for key in ("rail_start", "staging"):
@@ -287,11 +285,16 @@ class BuiltTests(unittest.TestCase):
         names = [light["name"] for light in self.points["lights"]]
         self.assertFalse([n for n in names if n.startswith(rl.DROPPED)], "no flood lands on the docking sphere's face")
         for prefix, count in (("hatch_flood_", 12), ("tunnel_flood_", 8), ("tunnel_door_lamp_", 4), ("aperture_glow_", 4), ("mouth_strobe_", 4),
-                              ("cargo_flood_", 4), ("side_light_", 36)):
+                              ("cargo_flood_", 4), ("side_light_", 36),
+                              ("face_niche_light_", 4)):
             self.assertEqual(sum(n.startswith(prefix) for n in names), count, prefix)
         # Nothing glows in the Cobra doors' openings or shines through them: the hatch floods hang outside, over the frames.
         bays = [light for light in self.points["lights"] if light["name"].startswith("bay_light_")]
         self.assertFalse([light["name"] for light in bays if "marker" in light], "no glow in the door openings")
+        # No spotlight shows on the docking sphere's face: its glows and the lights in the block's depressions are floods alone.
+        face = [light for light in self.points["lights"] if light["name"].startswith(("aperture_glow_", "face_niche_light_"))]
+        self.assertEqual(len(face), 8)
+        self.assertFalse([light["name"] for light in face if "marker" in light], "no spotlight on the face")
         for light in self.points["lights"]:
             if light["name"].startswith("hatch_flood_"):
                 self.assertGreater(float(np.hypot(*self.at(light)[:2])), cobra.FRAME_TOP_R, light["name"])

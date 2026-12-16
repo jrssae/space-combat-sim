@@ -178,8 +178,8 @@ def hatch_centres() -> list[float]:
 
 def cobra_bays(f: Frames) -> list[dict]:
     """The 24 launch doors with the 8 km station's names, six an arm: each door in its hatch (``station_ref_cobra``) with its two
-    leaves, the hang point over it (the rail from where a fighter hangs in its carriage to the door), the release past the frames, and
-    the second wave's slot on the track a slot aft, from which the whole track moves it forward over the door (``conveyor``)."""
+    leaves, the rack in the hall under it (the rail from where a fighter hangs to the door), the release past the frames, and the
+    second row's store straight under the rack, from which it slides out onto it."""
     out = []
     for arm, (name, angle) in enumerate(zip(sh.ARM_NAMES, sc.ARMS, strict=True)):
         turn = _arm_turn(angle)
@@ -193,7 +193,7 @@ def cobra_bays(f: Frames) -> list[dict]:
                   for side, sx in (("r", 1.0), ("l", -1.0))]
         for door, z in enumerate(hatch_centres()):
             release = at(0.0, cobra.RELEASE_R, z)
-            path = [at(0.0, cobra.HANG_R, z + cobra.TRACK_SLOT_M), at(0.0, cobra.HANG_R, z)]
+            path = [at(0.0, cobra.STAGE_R, z), at(0.0, cobra.HANG_R, z)]
             out.append({
                 "name": f"cobra_bay_{wing}_{door + 1}", "wing": wing, "arm": name, "door_number": door + 1, "body": DRUM,
                 "door": f.to(DRUM, at(0.0, cobra.DOOR_R, z)), "door_half_m": list(HATCH_HALF), "normal": _r(radial),
@@ -201,7 +201,7 @@ def cobra_bays(f: Frames) -> list[dict]:
                 "rail_start": f.to(DRUM, path[-1]), "rail_end": f.to(DRUM, at(0.0, cobra.DOOR_R, z)),
                 "release": f.to(DRUM, release), "release_direction": _r(radial), "surface_velocity": surface_velocity(release),
                 "forward": [0.0, 0.0, -1.0], "up": _r(-radial),
-                "staging": f.to(DRUM, path[0]), "staging_path": [f.to(DRUM, p) for p in path], "conveyor": True,
+                "staging": f.to(DRUM, path[0]), "staging_path": [f.to(DRUM, p) for p in path],
             })
     return out
 
@@ -253,22 +253,23 @@ def launch_clearance(frame_shapes: Sequence[col.Shape]) -> dict:
 
 
 def cobra_arm_layout() -> dict:
-    """The launch doors' layout on one arm, with the 8 km station's keys: the doors set into the face and the bay under them
-    (``station_ref_cobra``), with the deck's narrower well under each door and the track's slot spacing."""
+    """The launch doors' layout on one arm, with the 8 km station's keys: the doors set into the face, the upper hall of the racks
+    under them and the lower hall of the stored row under that (``station_ref_cobra``)."""
     centres = hatch_centres()
     row = [centres[0] - 0.5 * HATCH_PITCH_M, centres[-1] + 0.5 * HATCH_PITCH_M]
+    halls = [round(z, 4) for z in cobra.hall_z()]
     x = [-cobra.HALL_HALF_X, cobra.HALL_HALF_X]
     return {
         "frame": "a Cobra arm standing on top of the drum: station frame, x across, y out from the axis, z aft from the bow tip",
         "doors": len(centres), "door_floor_r": cobra.DOOR_R, "door_depth_m": round(cobra.FRAME_TOP_R - cobra.DOOR_R, 4),
-        "door_half_m": list(HATCH_HALF), "well_half_m": list(cobra.WELL_HALF), "pitch_m": HATCH_PITCH_M,
-        "slot_pitch_m": cobra.TRACK_SLOT_M, "row_z": row, "strip_x": 0.0,
+        "door_half_m": list(HATCH_HALF), "pitch_m": HATCH_PITCH_M, "row_z": row, "strip_x": 0.0,
         "centres": [[0.0, round(z, 4)] for z in centres],
-        "hall": {"x": x, "z": [round(z, 4) for z in cobra.hall_z()], "floor_r": cobra.DOOR_R, "ceiling_r": cobra.CEILING_R},
+        "hall": {"x": x, "z": halls, "floor_r": cobra.DOOR_R, "ceiling_r": cobra.UPPER_CEILING_R},
+        "lower_hall": {"x": x, "z": halls, "floor_r": cobra.UPPER_CEILING_R, "ceiling_r": cobra.CEILING_R},
         "section": [[-42.0, 497.0], [42.0, 497.0], [ARM_HALF_M, 575.0], [ARM_HALF_M, 617.0], [ARM_FACE_HALF_M, HATCH_R],
                     [-ARM_FACE_HALF_M, HATCH_R], [-ARM_HALF_M, 617.0], [-ARM_HALF_M, 575.0]],
         "creases_x": [-ARM_FACE_HALF_M, ARM_FACE_HALF_M], "hang_r": cobra.HANG_R, "release_r": cobra.RELEASE_R,
-        "staging_x": 0.0, "staging_r": cobra.HANG_R,
+        "staging_x": 0.0, "staging_r": cobra.STAGE_R,
         "arms": [{"name": n, "wing": w, "angle_deg": a, "bow_view_deg": b, "bays": [f"cobra_bay_{w}_{k + 1}" for k in range(len(centres))]}
                  for n, w, a, b in zip(sh.ARM_NAMES, sh.WINGS, sc.ARMS, sh.BOW_VIEW_DEG, strict=True)],
     }
