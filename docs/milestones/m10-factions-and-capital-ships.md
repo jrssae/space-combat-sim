@@ -231,7 +231,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T143](m10/T143.md) | A | Colours of the reference Babylon 5 from the T24 references: brightness, the blue | T142 | Opus | not started |
 | [T144](m10/T144.md) | A | Far meshes (20 km first) and video memory of the reference Babylon 5 | T141, T125, T131 | Opus | not started |
 | [T145](m10/T145.md) | G | Agent waits that cannot hang: `ci_wait.sh`, a hold limit in `godot_lock.sh`, renders that fail fast | - | Sonnet | done |
-| [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | not started |
+| [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | in progress |
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar: two GPU runs at once, `--gpu-index` from the lock, measured with sensors | T145 | Sonnet | done |
 | [T148](m10/T148.md) | A | The reference STL as the model: a license audit of every STL, then an A/B on the strike carrier (STL mesh edited for the game vs T122's rebuild) | T122 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
