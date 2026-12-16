@@ -142,6 +142,16 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   and the hall's `light` over the first fighter's rack in the same colours. Fit (Starfury bounds): 12.4 m each side across
   the door, 8.2 m along it, the turn 2.9 m under the deck and 9.7 m over the stored fighter, 12.6 m beside the wings with the leaves
   back; the release at r 664 keeps the 8 km station's 23 m of rail and puts the tail 4.5 m past the frames.
+- **The reference model's docking bay (M10-T140).** The model's tunnel (mouth z 1291, back wall 1647, turned 45 degrees) has a wall
+  frame every 20 m. The inner doors (`parts/station_ref_docking.py`) stand in the fourth frame past the mouth's (z 1373.5,
+  82.5 m in), as many frames in as the show's captures count. They are two leaves on a sawtooth seam (24 m pitch, 10 m teeth), the
+  8 km station's `airlock_leaf_upper`/`_lower` kinds in the drum's `aperture` section. `AirlockLeaves` slides them 41.9 m along
+  their own up, the tunnel's short side. The bay behind them is the model's own tunnel, lit red by its floods, with no void mesh:
+  261.5 m to the lane's `airlock` end, at least `MIN_BAY_M` (152 m: a 131 m hull with 10 m at each end). It plays the 8 km
+  station's black void: a ship is unloaded there once through and the doors have shut, and loaded there only while they are shut
+  (`TrafficShips.doors_shut`; the traffic's undock, a liner's shuttle and the player's undock wait for it). No cinematic camera
+  stands in it (`BayVoid`). Console: `airlock` (its `depth` and the leaves' `travel`). The list of ships that dock stays today's
+  (`DockingBayFit.list_bay`); ships pass level, never rolled to the turned opening.
 - **Hold under the spine.** An ejection starts only when the arm (`cobra_arm.arms[].angle_deg` plus the drum's turn) stays out of every
   `launch_clearance` sector for the whole ejection, checked every 0.5 degrees of its sweep; otherwise the fighter holds, nose out, and
   the rest of the wave goes on in order (on one arm they come clear together and ripple out `stagger_min_s` apart). A skip under the

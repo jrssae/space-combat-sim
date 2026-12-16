@@ -6,6 +6,8 @@ extends RefCounted
 ##   inside the mouth's clear outline (the station manifest's `main_docking_bay_opening`, M7-T25's band across a taller core), and
 ##   it lies wholly in the black void behind the inner doors with `WALL_GAP_M` to spare at each end. A craft that folds its wings
 ##   for the station (`WingFold.folds_for_station`) is measured folded. Whatever fits may dock; anything bigger is refused.
+## - **One list:** on another station model a hull must also fit today's station's bay (`list_bay`), so the ships that dock do not
+##   change with the model (the reference model's wider mouth would take the Bokmai and a Saturn).
 ## - **Launch:** Starfuries and Thunderbolts (the catalogue's `wing` hulls, Q120) launch from a Cobra bay; any other hull that fits
 ##   launches out of the docking bay; a hull too big for it starts outside, off the docking sphere.
 ##
@@ -30,6 +32,7 @@ var void_depth_m: float = 0.0
 
 static var _asset_id: String = ""  # the station model the bay and the answers are for
 static var _bay: DockingBayFit = null
+static var _list_bay: DockingBayFit = null  # today's station's bay, which keeps the list
 static var _answers: Dictionary = {}  # type -> {"fits": bool, "level_only": bool}
 
 
@@ -61,9 +64,19 @@ static func from_hardpoints(hardpoints: StationHardpoints) -> DockingBayFit:
 	return made
 
 
+## Today's station's bay, which decides the list of ships that dock on every model; the bay in use on today's station.
+static func list_bay() -> DockingBayFit:
+	if StationModel.current_id() == Station.ASSET_ID:
+		return bay()
+	if _list_bay == null:
+		_list_bay = from_hardpoints(StationHardpoints.from_manifest(MeshAssets.read_manifest(Station.ASSET_ID)))
+	return _list_bay
+
+
 ## Forgets the cached bay and answers (tests that swap assets).
 static func reset() -> void:
 	_bay = null
+	_list_bay = null
 	_answers.clear()
 
 
@@ -177,6 +190,13 @@ static func _answer(type: StringName) -> Dictionary:
 	bay()  # forgets another model's answers
 	if not _answers.has(type):
 		var shapes: Array[Dictionary] = docking_shapes(type)
-		var level: bool = bay().fits_shapes(shapes)
-		_answers[type] = {"fits": level, "level_only": level and not bay().fits_shapes(shapes, 90.0)}
+		var bays: Array[DockingBayFit] = [bay()]
+		if list_bay() != bay():
+			bays.append(list_bay())
+		var level: bool = true
+		var rolled: bool = true
+		for each: DockingBayFit in bays:
+			level = level and each.fits_shapes(shapes)
+			rolled = rolled and each.fits_shapes(shapes, 90.0)
+		_answers[type] = {"fits": level, "level_only": level and not rolled}
 	return _answers[type]

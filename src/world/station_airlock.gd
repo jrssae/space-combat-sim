@@ -1,8 +1,9 @@
 class_name StationAirlock
 extends Node
-## The main docking bay's inner doors in play (M7-T25): a docking ship asks them open on its way in, flies through into the black
-## void behind them and lets go once it lies wholly past their plane; they shut and the traffic takes the ship from the world.
-## Undocking is the same backwards. Steps `AirlockDoors` each tick (the traffic reads it) and slides the leaves each frame. Timing
+## The main docking bay's inner doors in play (M7-T25): a docking ship asks them open on its way in, flies through into the bay
+## behind them (a black void on today's station, the model's own red-lit tunnel on the reference one) and lets go once it lies wholly
+## past their plane; they shut and the traffic takes the ship from the world. Undocking is the same backwards: a ship is loaded
+## there only while they are shut. Steps `AirlockDoors` each tick (the traffic reads it) and slides the leaves each frame. Timing
 ## from `data/station/airlock.json`. Console: command and provider `airlock`.
 
 const NODE_NAME: StringName = &"StationAirlock"
@@ -125,6 +126,8 @@ func _register_console() -> void:
 		&"mode": {"get": func() -> String: return String(AirlockDoors.Mode.find_key(doors.mode)).to_lower(),
 				"doc": "auto (the traffic opens them), or held open or shut from the console"},
 		&"leaves": {"get": func() -> int: return leaves.count() if leaves != null else 0, "doc": "Door leaves found on the drum"},
+		&"depth": {"get": func() -> float: return void_depth_m, "doc": "How deep the bay behind the shut doors runs to its back wall, m"},
+		&"travel": {"get": func() -> float: return open_m, "doc": "How far each leaf slides to open, m"},
 	}), self)
 	registry.register_command(ConsoleCommand.new(&"airlock",
 			"The main docking bay's inner doors: status, open (hold them open), shut (hold them shut), auto (the traffic opens them)",
@@ -139,5 +142,5 @@ func _cmd_airlock(args: Dictionary) -> ConsoleResult:
 			doors.mode = AirlockDoors.Mode.SHUT
 		&"auto":
 			doors.mode = AirlockDoors.Mode.AUTO
-	return ConsoleResult.line("doors %s (%.0f%% open), %d asking, mode %s" % [doors.state_name(), 100.0 * doors.fraction, doors.asking(),
-			String(AirlockDoors.Mode.find_key(doors.mode)).to_lower()])
+	return ConsoleResult.line("doors %s (%.0f%% open), %d asking, mode %s, bay %.1f m deep behind them" % [doors.state_name(),
+			100.0 * doors.fraction, doors.asking(), String(AirlockDoors.Mode.find_key(doors.mode)).to_lower(), void_depth_m])

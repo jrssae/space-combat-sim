@@ -152,7 +152,7 @@ class PointsTests(unittest.TestCase):
         self.assertGreater(a1 - a0, 2.0 * (sh.CLEAR_MARGIN_DEG + math.degrees(math.atan2(150.0, 950.0))))
         self.assertEqual(rp.launch_clearance([over.translated((0.0, 0.0, 5000.0))])["blocked_sectors_deg"], [])
 
-    def test_the_docking_lane_ends_short_of_the_shut_doors_with_room_for_the_longest_ship(self) -> None:
+    def test_the_docking_lane_ends_past_the_inner_doors_with_room_for_the_longest_ship(self) -> None:
         bay = rp.main_docking_bay(HERE)
         mouth, plane, end = (bay[f"main_docking_bay_{k}"][2] for k in ("mouth", "doors", "airlock"))
         self.assertTrue(mouth < plane < end < rc.TUNNEL_DOORS_Z - 5.0)
@@ -236,7 +236,7 @@ class BuiltTests(unittest.TestCase):
         dense = np.concatenate([a + (b - a) * np.linspace(0.0, 1.0, 1 + int(np.linalg.norm(b - a) // 10))[:, None] for a, b in zip(path[:-1], path[1:])])
         return min(float(col._gaps(dense, shapes, 100.0).min()) for shapes in self.shapes.values())
 
-    def test_the_way_into_the_docking_tunnel_is_open_to_its_shut_doors(self) -> None:
+    def test_the_way_into_the_docking_tunnel_is_open_to_its_back_wall(self) -> None:
         bay = self.points["main_docking_bay"]
         path = np.array(bay["main_docking_bay_path"]) + self.shift["drum"]
         self.assertGreater(self.lane_gap(path[:-1]), 30.0)
@@ -244,7 +244,7 @@ class BuiltTests(unittest.TestCase):
         outline = np.array(bay["main_docking_bay_opening"]) * 0.96
         for x, y in outline:
             self.assertGreater(self.lane_gap(np.array([[x, y, rc.TUNNEL_MOUTH_Z - 200.0], [x, y, rc.TUNNEL_DOORS_Z - 10.0]])), 0.0)
-        self.assertEqual(float(col.gaps(self.shapes["drum"], np.array([[0.0, 0.0, rc.TUNNEL_DOORS_Z + 10.0]]))[0]), 0.0, "the doors are solid")
+        self.assertEqual(float(col.gaps(self.shapes["drum"], np.array([[0.0, 0.0, rc.TUNNEL_DOORS_Z + 10.0]]))[0]), 0.0, "the back wall is solid")
         long, short = rc.tunnel_axes()
         for wall in (long * 85.0, -long * 85.0, short * 52.0, -short * 52.0):
             self.assertLess(float(col.gaps(self.shapes["drum"], (wall + [0.0, 0.0, 1450.0])[None])[0]), 6.0, "its walls are solid")

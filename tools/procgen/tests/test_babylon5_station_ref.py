@@ -317,6 +317,8 @@ class StationRefBuildTests(unittest.TestCase):
                         self.assertTrue((self.dir / file).is_file() and (self.dir / f"{file}.import").is_file(), file)
         self.assertNotIn("props", self.pieces["frame"])
         self.assertEqual(self.pieces["drum"]["props"]["groups"][0]["section"], "waist", "the Cobra bays' doors and halls")
+        sections = {g["kind"]: g["section"] for g in self.pieces["drum"]["props"]["groups"]}
+        self.assertEqual((sections["airlock_leaf_upper"], sections["airlock_leaf_lower"]), ("aperture", "aperture"), "the inner doors")
         drum = self.pieces["drum"]
         self.assertEqual((drum["axis"], drum["spin_rad_s"]), ([0.0, 0.0, 1.0], ref.DRUM_SPIN_RAD_S))
         self.assertEqual(drum["pivot"], station.drum_pivot())

@@ -19,6 +19,7 @@ from . import station_hardpoints as sh
 from . import station_ref as ref
 from . import station_ref_cobra as cobra
 from . import station_ref_collision as sc
+from . import station_ref_docking as docking
 from . import station_ref_lights as rl
 from .station_hardpoints import DRUM, FRAME, Frames, _arm_axes, _arm_turn, _r
 
@@ -28,8 +29,8 @@ SCALE = ref.LENGTH_M / 8000.0  # how much longer than the 8 km station
 HATCHES, FIRST_HATCH = cobra.HATCHES, cobra.FIRST_HATCH
 HATCH_PITCH_M, HATCH_R, HATCH_HALF = cobra.PITCH_M, 659.7, cobra.OPEN_HALF
 ARM_HALF_M, ARM_FACE_HALF_M = 113.0, 48.0  # the arm's half width at the row, and its flat outer face's
-# The docking tunnel: a ship ends its lane short of the shut doors, and is docked once wholly past a plane this far ahead of there.
-DOORS_CLEAR_M, VOID_DEPTH_M = 12.0, 190.0
+# The docking tunnel: a ship ends its lane this far short of the tunnel's back wall, in the bay behind the inner doors.
+DOORS_CLEAR_M = 12.0
 APPROACH_M = sh.APPROACH_M
 # The way into the cargo bay: its middle's height, the free throat, where a pod leaves the world.
 CARGO_MID_Y = 826.0
@@ -284,9 +285,9 @@ def tunnel_outline() -> list[np.ndarray]:
 
 
 def main_docking_bay(f: Frames) -> dict:
-    """The main docking bay: along the axis from far ahead, through the mouth and down the tunnel, ending short of its doors, which
-    are shut. ``main_docking_bay_doors`` is therefore no door but the plane in the tunnel a docked ship lies wholly past, and the
-    ``airlock`` the end of the free tunnel. ``up`` and ``across`` are the opening's, turned 45 degrees about the axis."""
+    """The main docking bay: along the axis from far ahead, through the mouth and down the tunnel, through the inner doors
+    (``station_ref_docking``) into the bay behind them, ending short of the tunnel's back wall (the ``airlock``). The leaves slide
+    ``main_docking_bay_doors_open_m`` along ``up``; ``up`` and ``across`` are the opening's, turned 45 degrees about the axis."""
     far, near = APPROACH_M
     end = sc.TUNNEL_DOORS_Z - DOORS_CLEAR_M
     long, short = sc.tunnel_axes()
@@ -300,8 +301,8 @@ def main_docking_bay(f: Frames) -> dict:
         "body": DRUM,
         "main_docking_bay_approach": [on(mouth - far), on(mouth - near)],
         "main_docking_bay_mouth": on(mouth),
-        "main_docking_bay_doors": on(end - VOID_DEPTH_M),
-        "main_docking_bay_doors_open_m": 0.0,
+        "main_docking_bay_doors": on(docking.DOORS_Z),
+        "main_docking_bay_doors_open_m": round(docking.OPEN_M, 3),
         "main_docking_bay_airlock": on(end),
         "main_docking_bay_path": [on(mouth - far), on(mouth - near), on(mouth), on(end)],
         "main_docking_bay_clear_half_m": [sc.TUNNEL_BAND[0], sc.TUNNEL_CORE[1]],
@@ -488,6 +489,6 @@ def section(f: Frames, planes: Mapping[str, Sequence[tuple[float, float]]], tria
     }
 
 
-__all__ = ["HATCHES", "HATCH_PITCH_M", "HATCH_R", "SCALE", "VOID_DEPTH_M", "Map", "Skin", "blocked_sectors",
+__all__ = ["HATCHES", "HATCH_PITCH_M", "HATCH_R", "SCALE", "Map", "Skin", "blocked_sectors",
            "cargo_bay", "cobra_arm_layout", "cobra_bays", "grid_mounts", "hatch_centres", "launch_clearance", "lights", "main_docking_bay", "section",
            "surface_velocity", "tour_points", "tunnel_outline"]

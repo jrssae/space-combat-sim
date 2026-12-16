@@ -1,7 +1,8 @@
 class_name AirlockLeaves
 extends RefCounted
 ## The main docking bay's two inner door leaves (M7-T25's props, one instance each in the bay's section), slid apart to open: the
-## upper one up, the lower one down, by the manifest's `main_docking_bay_doors_open_m`. Found from the drum's built props.
+## upper one along its own up, the lower one down it, by the manifest's `main_docking_bay_doors_open_m`. Found from the drum's built
+## props.
 
 const KINDS: Array[String] = ["airlock_leaf_upper", "airlock_leaf_lower"]
 
@@ -22,8 +23,17 @@ static func find(piece: RenderPiece) -> AirlockLeaves:
 		var node := nodes.get("Props_%s" % KINDS[k].to_pascal_case()) as MultiMeshInstance3D
 		if node == null or node.multimesh.instance_count < 1:
 			continue
-		made._leaves.append({"mm": node.multimesh, "base": node.multimesh.get_instance_transform(0), "sign": 1.0 if k == 0 else -1.0})
+		made._leaves.append({"mm": node.multimesh, "base": _placed(piece, KINDS[k], node), "sign": 1.0 if k == 0 else -1.0})
 	return made
+
+
+# A leaf's shut place, from the manifest's placement: a headless run's renderer keeps no instance transforms to read back.
+static func _placed(piece: RenderPiece, kind: String, node: MultiMeshInstance3D) -> Transform3D:
+	if piece.sections != null:
+		for group: Dictionary in piece.sections.prop_groups:
+			if group["kind"] == kind and not (group["transforms"] as Array).is_empty():
+				return (group["transforms"] as Array)[0]
+	return node.multimesh.get_instance_transform(0)
 
 
 ## How many leaves were found (2 on a built station).
@@ -38,11 +48,14 @@ func set_offset(metres: float) -> void:
 	_offset = metres
 	for leaf: Dictionary in _leaves:
 		var base: Transform3D = leaf["base"]
-		MultiMeshUpload.set_instance_transform(leaf["mm"] as MultiMesh, 0, Transform3D(base.basis, base.origin + Vector3.UP * float(leaf["sign"]) * metres))
+		var up: Vector3 = base.basis.y.normalized()  # the leaf's own up: the section's on today's station, the turned tunnel's on the model
+		leaf["now"] = Transform3D(base.basis, base.origin + up * float(leaf["sign"]) * metres)
+		MultiMeshUpload.set_instance_transform(leaf["mm"] as MultiMesh, 0, leaf["now"])
 
 
-## A leaf's place now (0 upper, 1 lower), in its section's frame: for tests.
+## A leaf's place now (0 upper, 1 lower), in its section's frame: for tests. The one last set, as a headless run's renderer keeps
+## no instance transforms to read back.
 func leaf_origin(which: int) -> Vector3:
 	if which >= _leaves.size():
 		return Vector3.ZERO
-	return (_leaves[which]["mm"] as MultiMesh).get_instance_transform(0).origin
+	return (_leaves[which].get("now", _leaves[which]["base"]) as Transform3D).origin

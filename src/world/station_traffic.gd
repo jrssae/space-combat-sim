@@ -207,9 +207,10 @@ func forget(entry: Dictionary) -> void:
 			return
 
 
-## Whether the docking lane, the tunnel or the void is taken, or a fighter is cleared to dock: nobody else starts in or out.
+## Whether the docking lane, the tunnel or the void is taken, a fighter is cleared to dock, or the inner doors are not yet shut:
+## nobody else starts in or out.
 func lane_taken() -> bool:
-	return _ships.lane_busy()
+	return _ships.lane_busy() or not _ships.doors_shut()
 
 
 ## A Saturn flies the cargo bay's cycle, unloading or `loading` (`TrafficFlow.freighter`). Returns "" or why not.

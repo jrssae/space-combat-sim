@@ -72,7 +72,9 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   level (the Sentri, the Panama) is rolled to the drum's top or bottom, never its sides; a bigger hull (the Saturns, the Bokmai)
   may not dock: the bay's dock interaction and Control's repair offer are not offered to it, so nothing shows on the HUD (Q124:
   an expected case, not an error); `dock player` still answers why (`player_refusal`). A long hull stops deep enough for the
-  doors to shut behind it (`stop_depth`). **Free flight** from the front end (`Main.start_by_hull`) starts, and respawns, with
+  doors to shut behind it (`stop_depth`). On another station model a hull must also fit today's station's bay
+  (`DockingBayFit.list_bay`), so the list of ships that dock stays the same (M10-T140: the reference model's wider mouth would
+  take the Bokmai and the Saturn 4 tanker). **Free flight** from the front end (`Main.start_by_hull`) starts, and respawns, with
   the hull's launch (`GameServices.start_with_hull_launch`): a Cobra bay (the `relaunch` arm, no wingmen), the docking bay, or off the
   docking sphere for an oversize hull (`docking.json` `outside_start`: 1.5 km off the mouth, 1.2 km aside, 300 m toward the
   spine, nose on the mouth, clear of the lanes and waiting points). The pause menu's change of ship stays in place.

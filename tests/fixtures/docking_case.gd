@@ -1,7 +1,8 @@
 class_name DockingCase
 extends GutTest
 ## The shared setup of the docking tests: the real main scene on `station_dock`, flown with the physics rate and the time
-## scale raised together, and the steps that run it and read a ship's place on the docking lane.
+## scale raised together, and the steps that run it and read a ship's place on the docking lane. A case sets `station_model` to run
+## on another of the station's models (`StationModel`); it is put back after each test.
 
 const SCENARIO: String = "res://data/scenarios/station_dock.json"
 const SPEED_UP: float = 8.0
@@ -14,10 +15,16 @@ var shots_seen: PackedStringArray = PackedStringArray()
 var _rate_backup: int = 60
 var _scale_backup: float = 1.0
 var _steps_backup: int = 8
+var station_model: StringName = StationModel.PROCGEN
+var _model_before: Variant = null
 
 
 func before_each() -> void:
 	get_tree().paused = false
+	_model_before = Settings.get_value(StationModel.SETTING)
+	Settings.set_value(StationModel.SETTING, station_model)
+	StationModel.reset()
+	DockingBayFit.reset()
 	ContactScan.invalidate()
 	rams = 0
 	shots_seen = PackedStringArray()
@@ -31,6 +38,9 @@ func after_each() -> void:
 	Engine.time_scale = _scale_backup
 	Engine.max_physics_steps_per_frame = _steps_backup
 	get_tree().paused = false
+	Settings.set_value(StationModel.SETTING, _model_before)
+	StationModel.reset()
+	DockingBayFit.reset()
 	ContactScan.invalidate()
 
 
@@ -38,7 +48,7 @@ func _start(scenario: String = SCENARIO) -> bool:
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	source = FakeInputSource.new()
 	main.input_source = source
-	main.scenario_path = scenario
+	main.scenario_path = _scenario_for_model(scenario)
 	main.raider_pool_size = 0
 	main.waves_auto_start = false
 	add_child_autofree(main)
@@ -49,6 +59,29 @@ func _start(scenario: String = SCENARIO) -> bool:
 	main.combatant.damageable.hit_taken.connect(func(info: HitInfo) -> void:
 		rams += 1 if info != null and info.cause == HitInfo.CAUSE_RAM else 0)
 	return true
+
+
+# station_dock places Babylon 5 in the player's coordinates as today's station needs; on another model the station is moved along
+# its axis so the player starts as far off that model's docking bay (a copy under user://).
+func _scenario_for_model(scenario: String) -> String:
+	if scenario != SCENARIO or station_model == StationModel.PROCGEN:
+		return scenario
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(scenario))
+	var at: Array = (data["anchor"] as Dictionary)["at"]
+	at[2] = float(at[2]) + _mouth_z(Station.ASSET_ID) - _mouth_z(StationModel.id_of(station_model))
+	var path: String = "user://test_station_dock_%s.json" % station_model
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	return path
+
+
+# Where a station model's docking bay mouth lies along its axis, in the station's frame, m.
+static func _mouth_z(asset_id: String) -> float:
+	var manifest: Dictionary = MeshAssets.read_manifest(asset_id)
+	var bay: Dictionary = StationHardpoints.from_manifest(manifest).main_docking_bay
+	var pivot: Array = ((manifest.get("pieces", {}) as Dictionary).get("drum", {}) as Dictionary).get("pivot", [0.0, 0.0, 0.0])
+	return (bay.get("main_docking_bay_mouth", Vector3.ZERO) as Vector3).z + float(pivot[2])
 
 
 func _fast() -> void:

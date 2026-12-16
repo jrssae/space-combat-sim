@@ -64,6 +64,8 @@ func undock(type: StringName = &"", extra: Dictionary = {}) -> String:
 	var hull: StringName = _tunnel_type(type)
 	if hull == &"":
 		return "%s does not fit the docking tunnel (%s do)" % [type, ", ".join(DockingPlan.tunnel_types())]
+	if not _ships.doors_shut():
+		return "the docking bay's inner doors are not shut"
 	var s: Station = _ships.station()
 	var plan: DockingPlan = _ships.plan
 	var at: Transform3D = TrafficPlaces.void_start(s, plan)
@@ -322,7 +324,7 @@ func _start_auto(elapsed_s: float) -> void:
 	var kind: StringName = _draw_kind(index)
 	if kind == &"freighter" and (_ships.alive_of(&"freighter") > 0 or pending_flow > 0 or _ships.player_at_cargo_bay()):
 		kind = &"dock"  # one freighter at the cargo bay at a time, the player's own included
-	if kind == &"undock" and _ships.lane_busy():
+	if kind == &"undock" and (_ships.lane_busy() or not _ships.doors_shut()):
 		kind = &"dock"
 	var flow: Dictionary = {"flow": true}
 	var why: String = ""

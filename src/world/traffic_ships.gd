@@ -51,6 +51,12 @@ func airlock() -> StationAirlock:
 	return s.airlock if s != null else null
 
 
+## Whether the docking bay's inner doors stand shut, or it has none: a ship is loaded behind them only then.
+func doors_shut() -> bool:
+	var lock: StationAirlock = airlock()
+	return lock == null or lock.doors.is_shut()
+
+
 ## The traffic's ships in play, and those of one kind.
 func alive_count() -> int:
 	return own.size()

@@ -254,12 +254,12 @@ func _put_outside(entry: Dictionary, s: Station) -> void:
 
 
 # The ship comes back into play in the void, nose out and turning with the drum, and asks the inner doors open. False while
-# another ship has the tunnel.
+# another ship has the tunnel or the doors are not yet shut.
 func _undock_player(entry: Dictionary) -> bool:
 	var s: Station = _lane.station()
 	var plan: DockingPlan = _lane.plan
-	if s == null or plan == null or bay_taken(entry):
-		return false
+	if s == null or plan == null or bay_taken(entry) or (s.airlock != null and not s.airlock.doors.is_shut()):
+		return false  # loaded behind the doors only while they are shut
 	var c: Combatant = entry["combatant"]
 	var xform: Transform3D = s.global_transform
 	var lock: StationAirlock = s.airlock

@@ -40,13 +40,14 @@ from ..core.textured_mesh import MAP_KEYS, import_sidecar, shrink_map
 from ..parts import station_ref as ref
 from ..parts import station_ref_cobra as cobra
 from ..parts import station_ref_collision as rc
+from ..parts import station_ref_docking as docking
 from ..parts import station_ref_maps as maps_
 from ..parts import station_ref_points as rp
 from ..parts.station_hardpoints import Frames
 from .babylon5_station import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
-GENERATOR_VERSION = 4
+GENERATOR_VERSION = 5
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
 MODEL_DIR = REPO_ROOT / "assets" / "source" / "babylon5_classic"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
@@ -276,15 +277,21 @@ def _write_piece(out_dir: Path, piece: str, model: Mapping[str, FbxMesh], faces:
 
 
 PROP_SECTION = "waist"  # the drum section the Cobra doors lie in
+DOORS_SECTION = "aperture"  # and the one the docking bay's inner doors lie in
 
 
 def cobra_props(out_dir: Path, drum: Mapping[str, Any], model: Mapping[str, FbxMesh]) -> tuple[list[Path], dict[str, Any]]:
-    """The Cobra bays' doors and halls (``station_ref_cobra``) as the drum's props: the files and the piece's ``props`` entry."""
-    home = next(e for e in drum["mesh"]["sections"] if e["name"] == PROP_SECTION)
+    """The Cobra bays' doors and halls (``station_ref_cobra``) and the docking bay's inner doors (``station_ref_docking``) as the
+    drum's props: the files and the piece's ``props`` entry."""
+
+    def shift(section: str) -> np.ndarray:
+        return DRUM_CENTRE + np.asarray(next(e for e in drum["mesh"]["sections"] if e["name"] == section)["origin"])
+
     tris, uvs, texture = cobra.panel_texture(model["Cobra_Bays"], MODEL_DIR / "Textures" / "Cobra_Bay_Color.jpg")
     maps = cobra.prop_maps(cobra.door_cell(tris, uvs, texture))
-    return write_props(out_dir, ASSET_ID, cobra.kinds(), cobra.groups(PROP_SECTION, DRUM_CENTRE + np.asarray(home["origin"])), maps,
-                       cobra.EMISSIVE_STRENGTH, cobra.NEAR_M, cobra.MARGIN_M)
+    groups = cobra.groups(PROP_SECTION, shift(PROP_SECTION)) + docking.groups(DOORS_SECTION, shift(DOORS_SECTION))
+    return write_props(out_dir, ASSET_ID, cobra.kinds() + docking.kinds(), groups, maps, cobra.EMISSIVE_STRENGTH, cobra.NEAR_M,
+                       cobra.MARGIN_M)
 
 
 def _add_far(out_dir: Path, manifest: dict[str, Any]) -> list[Path]:
