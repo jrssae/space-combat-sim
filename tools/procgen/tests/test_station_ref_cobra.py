@@ -1,5 +1,5 @@
-"""The reference Babylon 5's Cobra bays: the hatches opened in the model's skin, the doors and the hall behind them, and the room a
-Starfury has in them on both rows (``parts/station_ref_cobra``)."""
+"""The reference Babylon 5's Cobra bays: the hatches opened in the model's skin, the doors and the bay behind them, its track and
+carriages, and the room a Starfury has in them on both waves (``parts/station_ref_cobra``, ``parts/station_ref_cobra_hall``)."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ import unittest
 
 import numpy as np
 
+from tools.procgen.parts import cobra_bay
 from tools.procgen.parts import station_ref as ref
 from tools.procgen.parts import station_ref_cobra as cobra
+from tools.procgen.parts import station_ref_cobra_hall as hall
 from tools.procgen.parts import station_ref_points as rp
 from tools.procgen.parts.station_hardpoints import Frames, _arm_turn
 
@@ -34,6 +36,14 @@ def _turned(c: np.ndarray, share: float) -> np.ndarray:
     return np.array([-c[0], y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)])
 
 
+def _sweep() -> np.ndarray:
+    """Every corner through the turn, about the hang point."""
+    return np.array([_turned(c, s / 40.0) for s in range(41) for c in _corners()])
+
+
+HALF_SPAN = float(FURY_HI[0])
+
+
 class LayoutTests(unittest.TestCase):
     def test_six_doors_on_the_models_hatches(self) -> None:
         centres = cobra.door_centres()
@@ -44,85 +54,126 @@ class LayoutTests(unittest.TestCase):
         self.assertLess(z0, centres[0] - cobra.OPEN_HALF[1])
         self.assertGreater(z1, centres[-1] + cobra.OPEN_HALF[1])
 
-    def test_the_doors_sit_in_the_face_and_the_halls_stack_under_them(self) -> None:
-        self.assertTrue(cobra.CEILING_R < cobra.STAGE_R < cobra.UPPER_CEILING_R < cobra.HANG_R < cobra.DECK_R < cobra.DOOR_R
-                        < cobra.PLATE_R < cobra.FRAME_TOP_R < cobra.RELEASE_R)
+    def test_the_doors_sit_in_the_face_over_a_cramped_bay(self) -> None:
+        self.assertTrue(cobra.CEILING_R < cobra.HANG_R < cobra.DECK_R < cobra.DOOR_R < cobra.PLATE_R < cobra.FRAME_TOP_R < cobra.RELEASE_R)
         self.assertLess(cobra.DOOR_R + cobra.LEAF_FACE[1], cobra.PLATE_R, "a door's face lies inside the frame, under the plate")
+        self.assertLess(cobra.DECK_R - cobra.CEILING_R, 20.0, "a low ceiling (maintainer: the bays are small, almost cramped)")
+        self.assertLess(cobra.HALL_HALF_X - HALF_SPAN, 10.0, "the walls a few metres past the wings")
+        self.assertLess(hall.TOWER_X[0] - HALF_SPAN, 5.0, "the carriage's towers closer still")
 
-    def test_a_turning_fighter_clears_the_deck_and_the_stored_row(self) -> None:
-        turning = np.array([_turned(c, s / 20.0) for s in range(21) for c in _corners()])
-        reach = cobra.HANG_R + turning[:, 1]
-        self.assertGreater(cobra.DECK_R - reach.max(), 2.5, "under the deck")
+    def test_a_turning_fighter_clears_the_doors_its_carriage_and_its_neighbours(self) -> None:
+        sweep = _sweep()
+        reach = cobra.HANG_R + sweep[:, 1]
+        self.assertGreater(cobra.DOOR_R - reach.max(), 1.0, "inside the doors' plane (LaunchFit's turn_floor_m)")
+        self.assertGreater(cobra.DECK_R - reach.max(), 1.0, "and under the deck")
+        self.assertGreater(reach.min() - (cobra.HANG_R + hall.BRIDGE_Y[1]), 1.0, "under its carriage's bridge")
+        self.assertGreater(hall.TOWER_X[0] - 0.3 - np.abs(sweep[:, 0]).max(), 1.0, "between the towers")
         stored = np.array([_stored(c) for c in _corners()])
-        self.assertGreater(reach.min() - (cobra.STAGE_R + stored[:, 1].max()), 9.0, "over the stored fighter")
-        self.assertGreater(cobra.STAGE_R + stored[:, 1].min() - cobra.CEILING_R, 7.0, "the stored fighter off the ceiling")
-        self.assertGreater(cobra.PITCH_M - np.abs(turning[:, 2]).max() - np.abs(stored[:, 2]).max(), 20.0, "off the next rack's")
+        for side in (-1.0, 1.0):  # the second wave's fighters on the track either side
+            gap = cobra.TRACK_SLOT_M - (np.abs(sweep[:, 2]).max() if side > 0 else np.abs(sweep[:, 2]).max())
+            nearest = stored[:, 2].min() if side > 0 else -stored[:, 2].max()
+            self.assertGreater(gap + nearest, 1.0, "off the next fighter on the track")
+        self.assertGreater(cobra.TRACK_SLOT_M - np.abs(sweep[:, 2]).max() - 3.0, 1.0, "off the next carriage's towers")
 
-    def test_the_arm_holds_the_belly_so_the_second_row_rises_free(self) -> None:
-        arm = cobra.launch_arm().vertices
-        belly = -float(FURY_LO[1])  # out from the axis, stored: its top toward the axis
-        under = arm[np.abs(arm[:, 0]) < float(FURY_HI[0]) + 0.5]
-        self.assertGreater(float(under[:, 1].min()), belly, "up: only on the door's side of the fighter")
-        turned = under @ np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]])  # a quarter turn about x: y to z
-        self.assertGreater(float(turned[:, 2].min()), belly, "down: behind its belly, clear of its drop")
+    def test_the_carriage_hangs_from_the_ceiling_track_and_leaves_the_deck_clear(self) -> None:
+        lo, hi = hall.carriage().bounds()
+        self.assertLess(float(hi[0]), cobra.HALL_HALF_X - 0.15, "clear of the walls and the catwalks")
+        self.assertAlmostEqual(hall.TRACK_Y[0], hall.CEILING_Y + hall.CEILING_BEAM_M, msg="the rails on the ceiling's beams")
+        self.assertGreater(float(lo[1]) - hall.TRACK_Y[0], 0.1, "the trolleys under the beams")
+        self.assertLess(hall.TRACK_Y[1], hall.BRIDGE_Y[1], "the bridge hangs under the rails")
+        self.assertGreater(hall.FLOOR_Y - float(hi[1]), 4.0, "nothing on the deck: it hangs from the track")
+        self.assertGreater(cobra.TRACK_SLOT_M - (float(hi[2]) - float(lo[2])), 10.0, "room between the carriages")
+        self.assertTrue(hall.TOWER_X[0] < hall.TRACK_X < hall.TOWER_X[1], "the towers under the rails")
+        self.assertGreater(hall.TRACK_X - 0.5 * hall.TRACK_W - HALF_SPAN, 3.0, "the rails outside the wings")
+
+    def test_the_arm_clamps_the_pods_from_above_and_turns_clear_of_the_drop(self) -> None:
+        arm = hall.launch_arm().vertices
+        pod_top = hall.FURY_POD[1]
+        over = arm[np.abs(arm[:, 0]) < HALF_SPAN + 0.5]
+        self.assertLessEqual(float(over[:, 1].max()), -pod_top, "over the fighter's span only above its pods' tops")
+        pads = arm[(np.abs(np.abs(arm[:, 0]) - hall.FURY_POD[0]) < 0.36) & (np.abs(arm[:, 1] + pod_top + 0.01) < 1e-6)]
+        self.assertGreater(len(pads), 0, "pads on the pods")
+        turned = over @ np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]])  # a quarter turn about x: y to z
+        self.assertLessEqual(float(turned[:, 2].max()), -pod_top, "turned, it lies fore of the fighter, clear of its drop")
+        self.assertGreater(hall.SIDE_X[0] - HALF_SPAN, 2.0, "the side arms outside the wings")
         reach = float(np.hypot(arm[:, 1], arm[:, 2]).max())
-        self.assertGreater(cobra.DECK_R - cobra.HANG_R - reach, 2.0, "its swing stays under the deck")
-        self.assertLess(float(arm[:, 0].min()), -cobra.OPEN_HALF[0], "its bearing on the cradle beside the opening")
-        self.assertLess(cobra.CRADLE_X[1], -cobra.OPEN_HALF[0])
+        self.assertGreater(hall.FLOOR_Y - reach, 1.0, "its swing stays off the deck")
+        self.assertGreater(-hall.BRIDGE_Y[1] - reach, 1.0, "and off the bridge")
+        self.assertGreater(hall.TOWER_X[0] - 0.3 - hall.SIDE_X[1], 0.3, "and off the towers")
+        self.assertEqual(hall.HUB_X[1], hall.TOWER_X[0], "its bearings in the towers")
+        self.assertEqual(hall.FURY_POD, cobra_bay.FURY_POD, "the pods where the 8 km station's clamps grip them")
 
-    def test_a_launching_fighter_fits_the_door_and_clears_the_frame(self) -> None:
+    def test_a_launching_fighter_fits_the_well_and_clears_the_frame(self) -> None:
         launched = np.array([_turned(c, 1.0) for c in _corners()])
-        self.assertGreater(cobra.OPEN_HALF[0] - np.abs(launched[:, 0]).max(), 12.0)
-        self.assertGreater(cobra.OPEN_HALF[1] - np.abs(launched[:, 2]).max(), 8.0)
+        self.assertGreater(cobra.WELL_HALF[0] - np.abs(launched[:, 0]).max(), 1.0, "across the deck's well")
+        self.assertGreater(cobra.WELL_HALF[1] - np.abs(launched[:, 2]).max(), 1.0, "along it")
+        self.assertLessEqual(cobra.WELL_HALF[0], cobra.OPEN_HALF[0])
         tail = cobra.RELEASE_R + 6.0 + launched[:, 1].min()  # the profile's release_extra_m past the release point
-        self.assertGreater(tail - cobra.FRAME_TOP_R, 4.0, "let go with its tail past the frames")
+        self.assertGreater(tail - cobra.FRAME_TOP_R, 1.0, "let go with its tail past the frames")
         self.assertAlmostEqual(cobra.RELEASE_R + 6.0 - cobra.HANG_R, 23.0, msg="the 8 km station's rail: the same launch speed")
 
-    def test_open_leaves_clear_the_fighter_and_stop_short_of_the_walls(self) -> None:
-        half_span = float(np.abs(_corners()[:, 0]).max())
-        self.assertGreater(cobra.LEAF_TRAVEL - cobra.LEAF_REACH - half_span, 12.0)
+    def test_open_leaves_clear_the_fighter_and_stop_short_of_the_slots_end(self) -> None:
+        self.assertGreater(cobra.LEAF_TRAVEL - cobra.LEAF_REACH - HALF_SPAN, 1.0)
         self.assertGreaterEqual(cobra.LEAF_TRAVEL - cobra.LEAF_REACH, cobra.OPEN_HALF[0], "an open door shows no teeth")
         for side in (1.0, -1.0):
             lo, hi = cobra.door_leaf(side).bounds()
             far = max(abs(float(lo[0])), abs(float(hi[0]))) + cobra.LEAF_TRAVEL
-            self.assertGreater(cobra.HALL_HALF_X - far, 0.5)
+            self.assertGreater(cobra.SLOT_HALF_X - far, 0.5)
             self.assertLess(float(hi[1]), cobra.PLATE_R - cobra.DOOR_R)
             self.assertGreater(float(lo[1]), cobra.DECK_R - cobra.DOOR_R)
 
-    def test_the_hall_stays_inside_the_arm(self) -> None:
-        for mesh in (cobra.hall(), cobra.lamps(False), cobra.lamps(True)):
-            self._inside(mesh)
-
-    def _inside(self, mesh) -> None:
-        lo, hi = mesh.bounds()
+    def test_the_track_holds_both_waves_and_brings_the_second_over_the_doors(self) -> None:
+        slots, doors = hall.slot_z(), cobra.door_centres()
+        self.assertEqual(len(slots), 12)
+        np.testing.assert_allclose(slots[0::2], doors, err_msg="the first wave over the doors")
+        np.testing.assert_allclose(np.array(slots[1::2]) - cobra.TRACK_SLOT_M, doors, err_msg="the second a slot aft, onto them")
+        self.assertAlmostEqual(2.0 * cobra.TRACK_SLOT_M, cobra.PITCH_M)
         z0, z1 = cobra.hall_z()
-        self.assertLessEqual(float(hi[0]), cobra.HALL_HALF_X + 1e-6)
-        self.assertGreaterEqual(float(lo[1]), cobra.CEILING_R - cobra.DOOR_R - 1e-6)
-        self.assertLessEqual(float(hi[1]), cobra.PLATE_R - cobra.DOOR_R + 1e-6)
-        self.assertLessEqual(float(hi[2] - lo[2]), z1 - z0 + 0.5)
+        lo, hi = hall.carriage().bounds()
+        fury = np.array([_stored(c) for c in _corners()])
+        for z in slots + [s - cobra.TRACK_SLOT_M for s in slots]:  # the carriages at rest and moved a slot forward
+            self.assertGreater(z + float(lo[2]) - z0, 1.0, "inside the bay's fore wall")
+            self.assertGreater(z1 - z - float(hi[2]), 1.0, "inside its aft wall")
+        for z in slots + [s - cobra.TRACK_SLOT_M for s in slots[1::2]]:  # their fighters: both waves, the second moved forward
+            self.assertGreater(z + fury[:, 2].min() - z0, 1.0)
+            self.assertGreater(z1 - z - fury[:, 2].max(), 1.0)
 
-    def test_the_props_name_each_leaf_and_hall(self) -> None:
-        kinds = {k.name for k in cobra.kinds()}
+    def test_the_bay_stays_inside_the_arm(self) -> None:
+        for mesh, half in ((hall.hall(), cobra.SLOT_HALF_X), (hall.lamps(False), cobra.HALL_HALF_X), (hall.lamps(True), cobra.HALL_HALF_X)):
+            lo, hi = mesh.bounds()
+            z0, z1 = cobra.hall_z()
+            self.assertLessEqual(float(hi[0]), half + 1e-6)
+            self.assertGreaterEqual(float(lo[1]), cobra.CEILING_R - cobra.DOOR_R - 1e-6)
+            self.assertLessEqual(float(hi[1]), cobra.PLATE_R - cobra.DOOR_R + 1e-6)
+            self.assertLessEqual(float(hi[2] - lo[2]), z1 - z0 + 0.5)
+
+    def test_the_props_name_each_leaf_bay_carriage_and_arm(self) -> None:
+        kinds = {k.name: k for k in cobra.kinds()}
         groups = cobra.groups("waist", np.zeros(3))
-        self.assertEqual({g.kind for g in groups}, kinds)
-        self.assertEqual(len(kinds), 12 + 6 + 3, "the leaves, the arms, the hall and its two lamp sets")
+        self.assertEqual({g.kind for g in groups}, set(kinds))
+        self.assertEqual(len(kinds), 12 + 2 + 3, "the leaves, the carriage and its arm, the bay and its two lamp sets")
         for g in groups:
-            self.assertEqual(len(g.transforms), 4, "one an arm")
+            self.assertEqual(len(g.transforms), 48 if g.kind in (hall.CARRIAGE_KIND, hall.ARM_KIND) else 4, g.kind)
+        self.assertFalse(kinds[cobra.leaf_kind(1, 1.0)].interior, "the shut doors' faces are lit as the hull round them")
+        self.assertTrue(kinds["cobra_hall"].interior)
 
-    def test_the_hardpoints_follow_the_hall(self) -> None:
+    def test_the_hardpoints_follow_the_bay(self) -> None:
         layout = rp.cobra_arm_layout()
         self.assertEqual(layout["door_floor_r"], cobra.DOOR_R)
-        self.assertEqual((layout["hang_r"], layout["staging_r"], layout["release_r"]), (cobra.HANG_R, cobra.STAGE_R, cobra.RELEASE_R))
-        self.assertEqual(layout["lower_hall"]["floor_r"], layout["hall"]["ceiling_r"])
+        self.assertEqual((layout["hang_r"], layout["release_r"], layout["hall"]["ceiling_r"]), (cobra.HANG_R, cobra.RELEASE_R, cobra.CEILING_R))
+        self.assertEqual((layout["well_half_m"], layout["slot_pitch_m"]), (list(cobra.WELL_HALF), cobra.TRACK_SLOT_M))
+        self.assertNotIn("lower_hall", layout, "no store above or below the first wave")
         for bay in rp.cobra_bays(HERE):
             door = np.array(bay["door"])
             self.assertAlmostEqual(math.hypot(door[0], door[1]), cobra.DOOR_R, places=4)
             self.assertEqual([leaf["leaf"] for leaf in bay["leaves"]], ["r", "l"])
             np.testing.assert_allclose(bay["leaves"][0]["slide"], bay["across"])
+            self.assertTrue(bay["conveyor"])
             path = np.array(bay["staging_path"])
             np.testing.assert_allclose(path[-1], bay["rail_start"])
             step = path[-1] - path[0]
-            np.testing.assert_allclose(step / np.linalg.norm(step), bay["normal"], atol=1e-6, err_msg="straight out onto the rack")
+            self.assertAlmostEqual(float(np.linalg.norm(step)), cobra.TRACK_SLOT_M, places=4)
+            np.testing.assert_allclose(step / np.linalg.norm(step), bay["forward"], atol=1e-6, err_msg="forward along the track")
 
 
 class OpeningTests(unittest.TestCase):

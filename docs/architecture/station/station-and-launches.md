@@ -128,20 +128,33 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   manifest gives them (so it works headless). The door's states, its 2 s opening, 3 s closing and the ripple are M7's; the
   profile's `door_open_deg` is gone (how far is the station's geometry, not a timing).
 - **The reference model's Cobra bays (M10-T140).** `babylon5_station_ref` keeps the model's seven hatches an arm (40.2 x 24.1 m
-  openings, 33.5 m apart) and opens the six aft of the arm's neck (`parts/station_ref_cobra.py`): `open_hatches` removes their panels
-  and cuts the red plate round each opening; props of the drum's `waist` section add the rest. The doors sit 1 m under the plate,
-  inside the frame (r 657, the frames' tops at 660.1): the sawtooth leaves grown with the door (8 m pitch, 4.4 m teeth, `travel_m`
-  22.5), their face the model's own hatch texture. Behind them one hall an arm, after the show's stills (`references/cobra bay
-  interior references`): grey girders and catwalks, 86 m across, r 657 down to 615. The upper hall holds each door's launch arm
-  after the show's launch-mechanism render: a braced cradle on the deck beside the opening, its bearing on the turn's axis, a
-  lattice boom under the fighter's belly (10 m under the doors); the lower hall the second row on cranes, 20 m deeper straight under
-  its rack (`staging_path`: out along the normal), rising free of the arm, which holds the belly from the doors' side. Each arm is a
-  prop kind of its own (`launch_arm_<n>`) that `StationLaunchHall` turns with `LaunchSequence.arm_share`: with its fighter, down
-  through the drop, back up over `ARM_RETURN_S` (3 s) after the release. Lighting as the show: white and red with the doors shut,
-  red while any door of the hall is open (`cobra_hall_white` and `cobra_hall_red`, one drawn at a time; red markers always lit),
-  and the hall's `light` over the first fighter's rack in the same colours. Fit (Starfury bounds): 12.4 m each side across
-  the door, 8.2 m along it, the turn 2.9 m under the deck and 9.7 m over the stored fighter, 12.6 m beside the wings with the leaves
-  back; the release at r 664 keeps the 8 km station's 23 m of rail and puts the tail 4.5 m past the frames.
+  openings, 33.5 m apart) and opens the six aft of the arm's neck (`parts/station_ref_cobra.py`): `open_hatches` removes their
+  panels and cuts the red plate round each opening; props of the drum's `waist` section add the rest. The doors sit 1 m under the
+  plate, inside the frame (r 657, the frames' tops at 660.1): the sawtooth leaves grown with the door (8 m pitch, 4.4 m teeth,
+  `travel_m` 22.5) slide apart into a slot between the deck and the plate (86 m across). Their faces are the model's own hatch
+  texture and, not `interior`, are lit by the sun and the floods as the hull round them: shut, a door looks like the model's hatch,
+  recessed. Under them one bay an arm (`parts/station_ref_cobra_hall.py`), rebuilt after the maintainer's review (2026-12-15) to the
+  show's stills (`references/cobra bay interior references`): cramped, 32 m across (r 656.5 down to the ceiling at 639.5, 17 m), the
+  deck the floor (the spin's down) with a well under each door (22 x 24.1 m, 3.3 m beside a Starfury's wings). The first size came
+  from the leaves' 22.5 m travel taken as the hall's width (86 m) and a 10 m hang over a store 20 m deeper (42 m). Two I-beam rails
+  run down the arm under the ceiling's beams, 5 m outside the wings: the track. From it hang the launch carriages
+  (`launch_carriage`), as the 8 km station's bay holds its fighters from above: a trolley on each rail, a bridge between them, a
+  truss tower down from each to a bearing beside the fighter, the deck clear; a carriage a track slot 16.75 m apart (half the doors'
+  pitch): slot 2k over door k + 1 holds its first-wave fighter, slot 2k + 1 a slot aft its second-wave one. Each carriage's arm
+  (`launch_arm`: lattice side arms from the bearings to a clamp bar over the upper pods, pads on the pods' tops at
+  `cobra_bay.FURY_POD`; turned, it lies fore of the fighter, clear of its drop) turns its fighter nose down about the hang point (r
+  649.5, 7.5 m over the doors) and back up over `ARM_RETURN_S` after the release. Each bay's `conveyor` makes `LaunchSequence` move
+  the second wave only when the whole first wave has gone and its arms are up: the track moves every carriage a slot forward
+  together over `row_move_s` (`track_share`), bringing the second wave over the doors (`staging_path`: a slot along the arm).
+  `StationLaunchHall` moves the carriages and turns each arm with its own fighter (`arm_share(bay, wave)`). Grey metal everywhere;
+  the rust red of the stills is the red light. Lamps: red with every other ceiling lamp violet-white while the doors are shut
+  (`cobra_hall_white`), red while any door of the bay is open (`cobra_hall_red`); hazard stripes, orange canisters and blue and
+  green panel lights as details; nothing lit in the openings. The launch's two `LightEmitter`s (red; violet-white while shut) are
+  `interior_only`, so they light the bay and its fighters and never the hull or the shut doors. Fit (Starfury bounds, LaunchFit's >
+  1 m): 3.3 m each side across the well, 8.2 m along it; the turn 1.8 m inside the doors' plane, 1.3 m under the bridge, 4.8 m from
+  the next fighter on the track; the arm's swing 1.2 m off the deck; the release at r 666.5 keeps the 8 km station's 23 m of rail
+  and puts the tail 7 m past the frames. `cobra_arm` adds `well_half_m` and `slot_pitch_m`, which `LaunchFit.clearances` uses, and
+  has no `lower_hall`.
 - **The reference model's docking bay (M10-T140).** The model's tunnel (mouth z 1291, back wall 1647, turned 45 degrees) has a wall
   frame every 20 m. The inner doors (`parts/station_ref_docking.py`) stand in the fourth frame past the mouth's (z 1373.5,
   82.5 m in), as many frames in as the show's captures count. They are two leaves on a sawtooth seam (24 m pitch, 10 m teeth), the

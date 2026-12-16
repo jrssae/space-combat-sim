@@ -6,7 +6,9 @@ extends RefCounted
 ## go past the release point with the drum's surface velocity plus the rail's speed along the drop direction. The ejection is quick
 ## (`drop_s`, under a second), and a wave's doors fire in turn along the arm a seeded 0.25 to 0.5 s apart (maintainer, after the
 ## show's launch). The second row moves
-## onto the racks once they are free and drops `wave_gap_s` after the first wave's last release. Pure: it lives in the drum's frame
+## onto the racks once they are free and drops `wave_gap_s` after the first wave's last release. On a track (a bay's `conveyor`,
+## the reference station's) the second wave waits between the doors and the whole track moves it forward together, once the first
+## wave has gone and its arms are back up (`track_share`). Pure: it lives in the drum's frame
 ## and is told the drum's angle each tick, so a rebase or the drum's turn moves nothing in it.
 ##
 ## Hold under the spine: a drop waits until the arm and the fighter's way out stay clear of the blocked sectors (`LaunchFit`).
@@ -162,15 +164,33 @@ func door_share(bay_index: int) -> float:
 
 ## How far a bay's launch arm has turned now: 0 up (holding its fighter stored) to 1 down (nose out), eased as the fighter turns.
 ## It stays down through the drop and swings back up over `ARM_RETURN_S` after the release, before the second row reaches the rack.
-func arm_share(bay_index: int) -> float:
+## `wave` 1 or 2 is that wave's arm alone (on a track each fighter has its own carriage), 0 the door's.
+func arm_share(bay_index: int, wave: int = 0) -> float:
 	var share: float = 0.0
 	for f: Dictionary in fighters:
-		if int(f["bay"]) != bay_index or f["phase"] == Phase.STAGED or f["phase"] == Phase.MOVING:
+		if int(f["bay"]) != bay_index or f["phase"] == Phase.STAGED or f["phase"] == Phase.MOVING or (wave != 0 and int(f["wave"]) != wave):
 			continue
 		if f["phase"] != Phase.RELEASED:
 			return smoothstep(0.0, 1.0, float(f["turn"]))
 		var back: float = clampf((time_s - float(f["released_at"])) / ARM_RETURN_S, 0.0, 1.0)
 		share = maxf(share, 1.0 - smoothstep(0.0, 1.0, back))
+	return share
+
+
+## How far the track has carried the second wave forward: 0 at rest to 1 over its doors (eased, as the fighters on it move). 0
+## without a second wave.
+func track_share() -> float:
+	var share: float = 0.0
+	for f: Dictionary in fighters:
+		if int(f["wave"]) != 2:
+			continue
+		match int(f["phase"]):
+			Phase.STAGED:
+				pass
+			Phase.MOVING:
+				share = maxf(share, smoothstep(0.0, 1.0, clampf((time_s - float(f["step_since"])) / profile.row_move_s, 0.0, 1.0)))
+			_:
+				return 1.0
 	return share
 
 
@@ -403,8 +423,11 @@ func _door_done(bay_index: int) -> bool:
 	return float(d["last_release"]) >= 0.0 and time_s - float(d["last_release"]) > profile.door_close_after_s + EPS_S
 
 
-# The second row's fighter may move up once the rack in front of it is empty.
+# The second row's fighter may move up once the rack in front of it is empty; on a track, once the whole first wave has gone and
+# its arms are back up, since the track moves every carriage at once.
 func _rack_free(f: Dictionary) -> bool:
+	if bool((bays[f["bay"]] as Dictionary).get("conveyor", false)):
+		return first_wave_done_s >= 0.0 and time_s >= first_wave_done_s + ARM_RETURN_S - EPS_S
 	for other: Dictionary in fighters:
 		if other != f and int(other["bay"]) == int(f["bay"]) and int(other["wave"]) == 1 and other["phase"] != Phase.RELEASED:
 			return false
