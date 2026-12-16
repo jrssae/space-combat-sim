@@ -20,13 +20,17 @@ const FLIGHT_STEP_S: float = 0.1
 ## How a fighter of bounds `fighter_aabb` (its own frame) fits the arm `cobra_arm` lays out, in metres to spare (negative: it does not
 ## fit): through the door nose first (`door_across_m`, `door_along_m`), turning in the clamp at the rack (`turn_ceiling_m` to the hall's
 ## ceiling, `turn_floor_m` to the doors' plane, `turn_neighbour_m` to the next rack's stored fighter along the arm) and let go
-## (`release_tail_m`, its tail past the arm's top).
+## (`release_tail_m`, its tail past the arm's top). Where the arm gives them, the deck's narrower well under each door
+## (`well_half_m`) is the door's room, and the track's slot spacing (`slot_pitch_m`) the next fighter's distance.
 static func clearances(fighter_aabb: AABB, arm: Dictionary, p_profile: LaunchProfile) -> Dictionary:
 	var floor_r: float = float(arm["door_floor_r"])
 	var hang_y: float = float(arm["hang_r"]) - floor_r
 	var ceiling_y: float = float((arm["hall"] as Dictionary)["ceiling_r"]) - floor_r
 	var top_y: float = float(arm.get("door_depth_m", 0.0))
 	var half: Array = arm["door_half_m"]
+	if arm.get("well_half_m") is Array:
+		var well: Array = arm["well_half_m"]
+		half = [minf(float(half[0]), float(well[0])), minf(float(half[1]), float(well[1]))]
 	var corners: Array[Vector3] = []
 	for i: int in 8:
 		corners.append(fighter_aabb.get_endpoint(i))
@@ -56,7 +60,7 @@ static func clearances(fighter_aabb: AABB, arm: Dictionary, p_profile: LaunchPro
 	var release_y: float = float(arm["release_r"]) - floor_r + p_profile.release_extra_m
 	return {"door_across_m": float(half[0]) - maxf(absf(lo.x), absf(hi.x)), "door_along_m": float(half[1]) - maxf(absf(lo.z), absf(hi.z)),
 			"turn_ceiling_m": turn_lo - ceiling_y, "turn_floor_m": -turn_hi,
-			"turn_neighbour_m": float(arm.get("pitch_m", 0.0)) - turn_z - stored_z, "release_tail_m": release_y + lo.y - top_y}
+			"turn_neighbour_m": float(arm.get("slot_pitch_m", arm.get("pitch_m", 0.0))) - turn_z - stored_z, "release_tail_m": release_y + lo.y - top_y}
 
 
 ## Room across between a nose-first fighter of bounds `fighter_aabb` and the leaves of `bay`'s door slid `share` of their way back

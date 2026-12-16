@@ -131,7 +131,8 @@ class PointsTests(unittest.TestCase):
             self.assertEqual([b["name"] for b in mine], [b["name"] for b in theirs])
             for a, b in zip(mine, theirs, strict=True):
                 self.assertLessEqual(set(b), set(a))
-        self.assertEqual(set(rp.cobra_arm_layout()), set(sh.cobra_arm_layout()))
+        # Every key of the 8 km station's but its lower hall: the reference's second wave waits on the track, in no store.
+        self.assertLessEqual(set(sh.cobra_arm_layout()) - {"lower_hall"}, set(rp.cobra_arm_layout()))
         self.assertEqual([a["bays"] for a in rp.cobra_arm_layout()["arms"]], [a["bays"] for a in sh.cobra_arm_layout()["arms"]])
 
     def test_a_launch_leaves_with_the_drums_surface_speed(self) -> None:
@@ -142,7 +143,8 @@ class PointsTests(unittest.TestCase):
             self.assertAlmostEqual(float(velocity @ release), 0.0, places=2)
             self.assertGreater(float(np.cross(release, velocity)[2]), 0.0, "the way the drum turns")
             r = [math.hypot(*bay[k][:2]) for k in ("staging", "rail_start", "rail_end", "release")]
-            self.assertTrue(r[0] < r[1] < r[2] < rp.HATCH_R < r[3], "out from the store to the rack, the door, then past the face")
+            self.assertAlmostEqual(r[0], r[1], places=4, msg="the second wave waits on the track at the hang point's height")
+            self.assertTrue(r[1] < r[2] < rp.HATCH_R < r[3], "out from the hang point to the door, then past the face")
             self.assertAlmostEqual(r[2], math.hypot(*bay["door"][:2]), places=4)
 
     def test_the_frame_over_an_arm_blocks_its_launch(self) -> None:
@@ -262,7 +264,7 @@ class BuiltTests(unittest.TestCase):
     def test_launches_start_inside_the_arm_and_are_let_go_outside_it(self) -> None:
         bays = self.points["cobra_bays"]
         self.assertEqual(len(bays), 24)
-        # The racks and the store are in the hall inside the arm, where a fighter is carried and touches nothing; it is let go outside.
+        # The hang points and the track are in the bay inside the arm, where a fighter is carried and touches nothing; it is let go outside.
         gap = col._gaps(np.array([self.at(b, "release") for b in bays]), self.shapes["drum"], 60.0)
         self.assertGreater(float(gap.min()), 3.0, "the release")
         for key in ("rail_start", "staging"):
