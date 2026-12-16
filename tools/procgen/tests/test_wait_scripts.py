@@ -1,5 +1,5 @@
 """The agents' waits that cannot hang (M10-T145): scripts/ci_wait.sh against a stubbed `gh`, and scripts/godot_lock.sh's hold
-limit, its status lines and its clean-up when the wrapper is told to end. Linux only (flock, pgrep)."""
+limit, its status lines, its clean-up when the wrapper is told to end and its per-card GPU locks. Linux only (flock, pgrep)."""
 
 from __future__ import annotations
 
@@ -147,6 +147,9 @@ class GodotLockTests(unittest.TestCase):
             "SCS_GODOT_LOCK": str(self.dir / "godot.lock"), "SCS_GPU_LOCK": str(self.dir / "gpu.lock"),
             "SCS_BENCH_LOCK": str(self.dir / "bench.lock"), "SCS_LOCK_LOG": str(self.dir / "locks.log"),
             "SCS_LOCK_LABEL": "T-test", "SCS_LOCK_KILL_GRACE": "1", "SCS_LOCK_REPORT_EVERY": "1",
+            # One GPU unless a test says otherwise, and no lock inherited from the run that started the tests.
+            "SCS_GPU_CARDS": "0:0", "SCS_LOCK_MODE": "", "SCS_LOCK_GPU": "0", "SCS_LOCK_BENCH": "0",
+            "SCS_GPU_CARD": "", "SCS_GPU_INDEX": "",
         }
         self.procs: list[subprocess.Popen] = []
         self.addCleanup(self.reap)
@@ -276,6 +279,137 @@ class GodotLockTests(unittest.TestCase):
         self.assertEqual(result.stdout, "piped")
 
 
+    # Two cards as on the two-GPU machine: card1 drives the display and is Vulkan's default device.
+    TWO_CARDS = "1:0 0:1"
+
+    def hold(self, name: str, *flags: str) -> subprocess.Popen:
+        """A GPU run that writes which card it got to <name>.card and then stays."""
+        script = f'echo "${{SCS_GPU_CARD:-none}} ${{SCS_GPU_INDEX:-none}}" > {self.dir / name}.card; echo $$ > {self.dir / name}.pid; exec sleep 30'
+        proc = self.start("read", *flags, "--", "bash", "-c", script, label=name)
+        self.pid_of(name)
+        return proc
+
+    def card_of(self, name: str) -> str:
+        return (self.dir / f"{name}.card").read_text().strip()
+
+    def stop(self, *procs: subprocess.Popen) -> None:
+        for proc in procs:
+            proc.terminate()
+            proc.wait(timeout=8)
+
+    def gpu_env_of_a_run(self, *flags: str) -> subprocess.CompletedProcess:
+        return self.run_lock("read", *flags, "--timeout", 2, "--", "bash", "-c",
+                             'echo "${SCS_GPU_CARD:-none} ${SCS_GPU_INDEX:-none}"')
+
+    def test_two_gpu_runs_get_different_cards_and_a_third_waits_for_a_free_one(self) -> None:
+        self.env["SCS_GPU_CARDS"] = self.TWO_CARDS
+        first = self.hold("T-first", "--gpu")
+        second = self.hold("T-second", "--gpu")
+        self.assertEqual(self.card_of("T-first"), "card1 0", "the default device goes first")
+        self.assertEqual(self.card_of("T-second"), "card0 1")
+        status = self.run_lock("status").stdout
+        self.assertRegex(status, r"holds read\+gpu on card1 for \d+ s .*\[T-first\]")
+        self.assertRegex(status, r"holds read\+gpu on card0 for \d+ s .*\[T-second\]")
+        third = self.gpu_env_of_a_run("--gpu")
+        self.assertEqual(third.returncode, 75, third.stderr)
+        self.assertIn("for a free GPU card", third.stderr)
+        self.assertIn("[T-first]", third.stderr)
+        waiter = self.start("read", "--gpu", "--", "bash", "-c", 'echo "$SCS_GPU_CARD"', label="T-waiter")
+        time.sleep(1.0)
+        self.assertIsNone(waiter.poll())
+        self.stop(second)
+        self.assertEqual(waiter.communicate(timeout=8)[0].strip(), "card0")
+        self.stop(first)
+        log = (self.dir / "locks.log").read_text()
+        self.assertIn("mode=read+gpu card=card0", log)
+
+    def test_a_named_card_is_waited_for_while_another_is_free(self) -> None:
+        self.env["SCS_GPU_CARDS"] = self.TWO_CARDS
+        holder = self.hold("T-zero", "--gpu=0")
+        self.assertEqual(self.card_of("T-zero"), "card0 1")
+        same = self.gpu_env_of_a_run("--gpu=0")
+        self.assertEqual(same.returncode, 75, same.stderr)
+        self.assertIn("card0", same.stderr)
+        other = self.gpu_env_of_a_run("--gpu")
+        self.assertEqual(other.stdout.strip(), "card1 0", other.stderr)
+        self.stop(holder)
+        self.assertEqual(self.gpu_env_of_a_run("--gpu=0").stdout.strip(), "card0 1")
+        unknown = self.gpu_env_of_a_run("--gpu=7")
+        self.assertEqual(unknown.returncode, 2)
+        self.assertIn("no card7", unknown.stderr)
+
+    def test_a_bench_takes_every_card(self) -> None:
+        self.env["SCS_GPU_CARDS"] = self.TWO_CARDS
+        holder = self.hold("T-render", "--gpu")
+        blocked = self.gpu_env_of_a_run("--gpu", "--bench")
+        self.assertEqual(blocked.returncode, 75, blocked.stderr)
+        self.assertIn("[T-render]", blocked.stderr)
+        self.stop(holder)
+        bench = self.hold("T-bench", "--gpu", "--bench")
+        self.assertEqual(self.card_of("T-bench"), "card1+card0 none", "a timing run draws on the default device")
+        self.assertIn("on card1+card0", self.run_lock("status").stdout)
+        for flags in (("--gpu",), ("--gpu=0",), ("--gpu=1",)):
+            waits = self.gpu_env_of_a_run(*flags)
+            self.assertEqual(waits.returncode, 75, f"{flags}: {waits.stderr}")
+        self.stop(bench)
+
+    def test_a_waiting_bench_is_not_overtaken_by_later_gpu_runs(self) -> None:
+        self.env["SCS_GPU_CARDS"] = self.TWO_CARDS
+        holder = self.hold("T-render", "--gpu")
+        bench = self.start("read", "--gpu", "--bench", "--", "true", label="T-bench")
+        time.sleep(1.0)
+        later = self.gpu_env_of_a_run("--gpu")
+        self.assertEqual(later.returncode, 75, later.stderr)
+        self.stop(holder)
+        self.assertEqual(bench.wait(timeout=8), 0)
+
+    def test_the_old_single_gpu_lock_still_holds_the_whole_machine(self) -> None:
+        self.env["SCS_GPU_CARDS"] = self.TWO_CARDS
+        gpu_lock = self.env["SCS_GPU_LOCK"]
+        holder = self.hold("T-new", "--gpu")
+        self.assertNotEqual(subprocess.run(["flock", "-n", gpu_lock, "true"]).returncode, 0, "an older script must wait")
+        self.stop(holder)
+        old = subprocess.Popen(["flock", gpu_lock, "bash", "-c", f"echo $$ > {self.dir / 'old.pid'}; exec sleep 30"])
+        self.procs.append(old)
+        sleeper = self.pid_of("old")
+        waits = self.gpu_env_of_a_run("--gpu")
+        self.assertEqual(waits.returncode, 75, waits.stderr)
+        os.kill(sleeper, signal.SIGKILL)
+        old.wait(timeout=8)
+
+    def test_one_gpu_keeps_the_single_lock_and_sets_no_index(self) -> None:
+        holder = self.hold("T-one", "--gpu")
+        self.assertEqual(self.card_of("T-one"), "none none")
+        self.assertEqual(self.gpu_env_of_a_run("--gpu").returncode, 75)
+        self.stop(holder)
+        named = self.gpu_env_of_a_run("--gpu=1")
+        self.assertEqual(named.stdout.strip(), "none none", named.stderr)
+        self.assertIn("one GPU here", named.stderr)
+        self.assertEqual(list(self.dir.glob("gpu.lock.*")), [])
+
+    def test_the_cards_are_the_discrete_gpus_of_the_first_ones_model(self) -> None:
+        del self.env["SCS_GPU_CARDS"]
+        if "SCS_GPU_CARDS" in os.environ:
+            self.skipTest("SCS_GPU_CARDS is set in the environment")
+        drm = self.dir / "drm"
+        for card in ("card0", "card1", "card2"):
+            (drm / card).mkdir(parents=True)
+        report = ""
+        for gpu, (kind, name, minor) in enumerate((
+                ("DISCRETE_GPU", "Twin (RADV)", 1), ("INTEGRATED_GPU", "Small (RADV)", 2), ("DISCRETE_GPU", "Twin (RADV)", 0))):
+            report += (f"GPU{gpu}:\nVkPhysicalDeviceProperties:\n\tdeviceType        = PHYSICAL_DEVICE_TYPE_{kind}\n"
+                       f"\tdeviceName        = {name}\nVkPhysicalDeviceDrmPropertiesEXT:\n\tprimaryMinor = {minor}\n")
+        (self.dir / "report.txt").write_text(report)
+        stub = self.dir / "vulkaninfo"
+        stub.write_text(f'#!/usr/bin/env bash\ncat "{self.dir / "report.txt"}"\n')
+        stub.chmod(0o755)
+        self.env.update({"SCS_DRM_DIR": str(drm), "PATH": f"{self.dir}{os.pathsep}{os.environ['PATH']}"})
+        status = self.run_lock("status").stdout
+        self.assertIn("card1: Vulkan index 0", status)
+        self.assertIn("card0: Vulkan index 2", status)
+        self.assertNotIn("card2", status)
+
+
 @unittest.skipUnless(LINUX and shutil.which("pgrep"), "needs pgrep (Linux)")
 class RenderWatchTests(unittest.TestCase):
     def watch(self, *command: str, first_frame: int = 1, stall: int = 0) -> subprocess.CompletedProcess:
@@ -308,6 +442,24 @@ class RenderWatchTests(unittest.TestCase):
         script = 'for i in 1 2 3 4 5 6 7 8; do echo "display=x11 frames=$i" > "$SCS_FRAME_BEACON"; sleep 0.4; done; exit 5'
         result = self.watch("bash", "-c", script, first_frame=5, stall=1)
         self.assertEqual(result.returncode, 5, result.stderr)
+
+    def test_a_godot_command_gets_the_locked_cards_index_unless_it_names_one(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            godot = Path(tmp) / "godot"
+            godot.write_text('#!/usr/bin/env bash\necho "$@"\n')
+            godot.chmod(0o755)
+            watch = ROOT / "scripts" / "render_watch.sh"
+            locked = sh(watch, "--", "timeout", 5, godot, "--path", ".", env={"SCS_GPU_INDEX": "1"})
+            self.assertEqual(locked.stdout.strip(), "--gpu-index 1 --path .", locked.stderr)
+            named = sh(watch, "--", godot, "--gpu-index", 0, "--path", ".", env={"SCS_GPU_INDEX": "1"})
+            self.assertEqual(named.stdout.strip(), "--gpu-index 0 --path .", named.stderr)
+            free = sh(watch, "--", godot, "--path", ".", env={"SCS_GPU_INDEX": ""})
+            self.assertEqual(free.stdout.strip(), "--path .", free.stderr)
+
+    def test_the_render_flags_pick_the_locked_card(self) -> None:
+        script = f'source "{ROOT / "scripts" / "lib_render.sh"}"; echo "${{RENDER_FLAGS[@]}}"'
+        self.assertIn("--gpu-index 1", sh("-c", script, env={"SCS_GPU_INDEX": "1"}).stdout)
+        self.assertNotIn("--gpu-index", sh("-c", script, env={"SCS_GPU_INDEX": ""}).stdout)
 
     def test_a_command_that_ends_before_any_frame_keeps_its_own_code(self) -> None:
         self.assertEqual(self.watch("bash", "-c", "exit 4", first_frame=5).returncode, 4)

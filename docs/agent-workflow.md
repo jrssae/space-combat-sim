@@ -27,8 +27,13 @@ renderer, so an agent working there verifies GPU behavior itself:
   plus a minute, never an hour) and look early: `render_watch.sh` prints `first frame after N s` with the display, renderer and
   adapter (`SCS_FIRST_FRAME_S`, `SCS_FRAME_STALL_S` change its limits); if the output folder is still empty after a minute, stop it. `--display-driver x11` goes through XWayland, which
   holds a vsynced window to about 1 fps (`docs/research-notes.md`), so `--disable-vsync` goes with it.
+- oscar has two FirePro D700s: `card1` (06:00.0, Vulkan index 0) drives the monitor, `card0` (02:00.0, index 1) has no
+  display. `card0` shows about 14 frames a second on screen at 1080p (card1: about 105), because its frames are copied
+  through `card1`; the GPU time a frame is the same. Use it for screenshots and sheets only, never for fps or timing
+  (`--bench` draws on `card1`), and allow settle frames a longer `timeout`.
 - Read `state render` (`renderer = forward_plus`, `driver = vulkan`, fps, draw calls) or the `render_watch` first-frame line.
-- Read VRAM from `/sys/class/drm/card1/device/mem_info_vram_used`. On Windows the whole-card `vram_used_gb`, `vram_total_gb`
+- Read VRAM from `/sys/class/drm/card1/device/mem_info_vram_used` (inside a lock on oscar, `/sys/class/drm/$SCS_GPU_CARD/...`;
+  the sheet scripts' card VRAM lines always read `card1`). On Windows the whole-card `vram_used_gb`, `vram_total_gb`
   and `vram_pct` read -1, and `screenshot` with no path writes under `user://screenshots/`. The maintainer's RTX 3060 PC is the
   Windows check.
 - Judging how something looks or feels stays with the human tester as `(H)`.
@@ -50,6 +55,11 @@ unlocked, and CI sets `SCS_NO_LOCK=1`.
 - `write` for `--import`, the native build and builds into `assets/generated/` (`gen_assets.sh`, `python3 -m tools.procgen build`).
 - `read` for tests, the compile check, smokes and `--console-exec` runs (readers overlap).
 - Add `--gpu` for anything that opens a window. The Godot lock comes before the GPU lock, never the reverse.
+- With two GPUs (oscar) there is one GPU lock per card, so two `--gpu` runs go at once (renders take the `read` Godot lock).
+  `--gpu` takes whichever card is free, the monitor's first; `--gpu=N` waits for `cardN`; `--bench` takes every card. Run
+  windowed Godot through `render_watch.sh` (or `lib_render.sh`'s flags inside the lock): they pass `--gpu-index` for the
+  locked card, and a command without it draws on the default card whatever it holds. Ask for `--bench` or another card on the
+  outermost lock, not inside a one-card one. `flock /tmp/gpu.lock` (and an older checkout's script) still holds both cards.
 - A `--gpu` run is stopped after 900 s of holding (1800 s with `--bench`), the lock is freed and the exit code is 76
   ("held too long", naming the label); `--max-hold SECONDS` asks for more (0: none), `SCS_GPU_MAX_HOLD` changes the default.
   Give every GPU run a `timeout` below its hold limit, so the command ends itself first.

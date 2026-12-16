@@ -12,6 +12,8 @@
 # (src/perf/load_watch.gd); this watches that file. Run it inside the locks:
 #   scripts/godot_lock.sh read --gpu -- scripts/render_watch.sh -- timeout 300 godot ...      (scripts/lib_render.sh has the flags)
 # Prints "render_watch: first frame after N s: <display> <renderer> <adapter> frames=N" on success.
+# On a machine with several cards, scripts/godot_lock.sh names the locked one in SCS_GPU_INDEX: the Godot command gets
+# --gpu-index for it, unless it names one itself.
 # Exit: the command's own code; 77 when it stopped drawing (the command is stopped, TERM then KILL).
 # Only a command that starts the game gets frames; a command that exits before one is left alone.
 set -uo pipefail
@@ -28,6 +30,19 @@ usage="usage: scripts/render_watch.sh [--first-frame SECONDS] [--stall SECONDS] 
 [[ "${1:-}" == "--" ]] || { echo "${usage}" >&2; exit 2; }
 shift
 (( $# >= 1 )) || { echo "${usage}" >&2; exit 2; }
+
+# Godot draws on the default device unless told: hand it the locked card. A command typed by hand cannot expand the variable
+# itself, since the lock sets it after the shell has read the line.
+command=("$@")
+if [[ -n "${SCS_GPU_INDEX:-}" && " $* " != *" --gpu-index "* ]]; then
+    for i in "${!command[@]}"; do
+        case "${command[i]##*/}" in
+            [Gg]odot*)
+                command=("${command[@]:0:i+1}" --gpu-index "${SCS_GPU_INDEX}" "${command[@]:i+1}")
+                break ;;
+        esac
+    done
+fi
 
 beacon="$(mktemp "${TMPDIR:-/tmp}/scs-frame-beacon.XXXXXX")"
 rm -f "${beacon}"
@@ -47,7 +62,7 @@ fail() {
 }
 
 start="$(date +%s)"
-"$@" <&0 &
+"${command[@]}" <&0 &
 cmd_pid=$!
 last=""
 changed="${start}"
