@@ -323,6 +323,8 @@ class BuiltTests(unittest.TestCase):
                 shape = {k: key_shape(v) for k, v in mine.items() if k != "leaves"}
                 if key == "lights" and "marker" not in other:
                     shape.pop("marker", None)
+                if key == "cobra_bays":  # the reference's bays move their second wave on the track, the 8 km station's do not
+                    self.assertEqual(shape.pop("conveyor", None), "bool", mine["name"])
                 self.assertEqual(shape, {k: key_shape(v) for k, v in other.items() if k != "leaves"}, mine["name"])
 
 
