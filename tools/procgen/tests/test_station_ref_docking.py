@@ -3,6 +3,7 @@ leaves closing the opening shut and clearing it open (``parts/station_ref_dockin
 
 from __future__ import annotations
 
+import math
 import unittest
 
 import numpy as np
@@ -86,7 +87,8 @@ class StationRefDockingTest(unittest.TestCase):
         own = dock.leaf(True, TILE)
         built = kinds[0].mesh
         self.assertTrue(np.allclose(built.vertices, own.vertices @ turn.T + np.array([0.0, 0.0, dock.DOORS_Z]) - shift))
-        self.assertAlmostEqual(float(np.abs(built.vertices[:, 2] + shift[2] - dock.DOORS_Z).max()), dock.LEAF_HALF_Z, places=6)
+        self.assertAlmostEqual(float(np.abs(built.vertices[:, 2] + shift[2] - dock.DOORS_Z).max()), dock.LEAF_HALF_Z + dock.RELIEF_M,
+                               places=6)
 
     def test_the_leaves_wear_the_tunnel_wall_s_panels_drawn_as_hull(self) -> None:
         for k in dock.kinds(TILE, np.zeros(3)):
@@ -132,6 +134,42 @@ class StationRefDockingTest(unittest.TestCase):
         self.assertTrue(4.5 <= across / dock.TOOTH_PERIOD <= 7.5, "about five to seven across the doorway")
         self.assertGreater(dock.TOOTH_DEPTH, 0.5 * dock.TOOTH_PERIOD, "deep")
         self.assertGreater(dock.TOOTH_FLAT, 0.5 * (dock.TOOTH_PERIOD - 2.0 * dock.TOOTH_FLAT), "flats wider than the flanks")
+
+    def test_the_shut_leaves_meet_in_a_groove_on_the_seam(self) -> None:
+        line = np.array(dock.seam_line())
+        for upper in (True, False):
+            mesh = dock.leaf(upper, TILE)
+            v = mesh.vertices
+            on_seam = [i for i, p in enumerate(v) if np.min(np.hypot(*(line - p[:2]).T)) < 1e-6]
+            self.assertTrue(on_seam and np.allclose(v[on_seam, 2], 0.0), "the leaves touch only at their middle, along the seam")
+            for side in (-1.0, 1.0):
+                near = [p for p in v if side * p[2] > 0.0 and 0.0 < (1.0 if upper else -1.0) * (p[1] - _seam(float(p[0]))) < 0.5]
+                self.assertFalse(any(abs(p[2]) >= dock.LEAF_HALF_Z for p in near), "each face bevels back to the seam")
+
+    def test_the_lip_follows_the_teeth_square_to_them(self) -> None:
+        line = dock.seam_line()
+        for dist in (dock.GROOVE_M, -dock.GROOVE_M - dock.LIP_W):
+            moved = dock.offset_line(line, dist)
+            self.assertEqual(len(moved), len(line))
+            self.assertEqual((moved[0][0], moved[-1][0]), (line[0][0], line[-1][0]), "its ends stay on the leaf's ends")
+            for a, b in zip(moved[2:-3], moved[3:-2]):  # each segment's middle lies its distance off the teeth (corners are mitred)
+                gap = min(math.dist((0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])), p) for p in _dense(line))
+                self.assertAlmostEqual(gap, abs(dist), delta=0.02 * abs(dist))
+
+    def test_both_faces_carry_raised_plates_and_the_lip(self) -> None:
+        for upper in (True, False):
+            mesh = dock.leaf(upper, TILE)
+            z = mesh.vertices[mesh.faces].mean(axis=1)[:, 2]
+            normals = mesh.face_normals()
+            for side in (-1.0, 1.0):
+                for rise in (dock.LIP_RISE, *dock.PANEL_RISES):
+                    tops = (np.abs(z - side * (dock.LEAF_HALF_Z + rise)) < 1e-6) & (normals[:, 2] * side > 0.99)
+                    self.assertTrue(tops.any(), (upper, side, rise))
+
+
+def _dense(line: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    return [(a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])) for a, b in zip(line[:-1], line[1:]) for f in np.linspace(0.0, 1.0, 200)]
+
 
 if __name__ == "__main__":
     unittest.main()

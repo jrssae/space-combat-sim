@@ -7,6 +7,10 @@ extends RefCounted
 
 const KINDS: Array[String] = ["airlock_leaf_upper", "airlock_leaf_lower"]
 const PIECE_OFFSET: StringName = &"piece_offset"
+const ALBEDO_TINT: StringName = &"albedo_tint"
+## The tint a hull-surfaced leaf's paint is drawn with: the back wall's panelling the leaves wear is pale, and under the tunnel's
+## mouth floods (red with some orange) it read pale pink; the show's doors are as dark a red as the walls.
+const HULL_TINT := Vector3(0.42, 0.1, 0.09)
 
 # Each leaf: {mm: MultiMesh, node: MultiMeshInstance3D, base: Transform3D, sign: float, hull: bool, now: Transform3D}, in its
 # section's frame.
@@ -78,6 +82,7 @@ func dress() -> void:
 			continue
 		var material: Material = from.get_surface_override_material(0)
 		node.material_override = material if material != null else from.mesh.surface_get_material(0)
+		node.set_instance_shader_parameter(ALBEDO_TINT, HULL_TINT)
 	_offset = -1.0
 	set_offset(0.0)
 

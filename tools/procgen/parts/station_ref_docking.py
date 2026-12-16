@@ -47,6 +47,16 @@ OPEN_M = FRAME_NOTCH + 0.5 * TOOTH_DEPTH + 1.0  # how far each leaf slides: its 
 MIN_BAY_M = 152.0  # the bay behind the doors: the Vorlon transport's 131 m with the game's 10 m to spare at each end, and a metre more
 LEAF_RANGE_M = 60_000.0  # the leaves are the doors: drawn as far as the hull
 BACK_WALL_R = 90.0  # the tunnel's back wall lies within this of the axis
+# The leaves' relief, so the panelling is not a flat photo and the seam shows when shut: a V groove
+# along the seam (each face bevelled back to the leaf's middle over GROOVE_M), a raised lip following the teeth beside it, and
+# raised plates in a grid over the rest of each face, two heights alternating.
+GROOVE_M = 1.5  # the bevel's width across each face, from the seam
+LIP_W, LIP_RISE = 2.0, 0.9  # the lip beside the groove: its width and how far it stands proud of the face
+PANEL_COLS = 12  # plates across the leaf's long side
+PANEL_ROWS = (11.5, 19.5, 27.5, 35.5, 44.5)  # the plates' row edges up the short side, from the axis (the frame hides past 35.9)
+PANEL_GAP = 0.8  # the bare face left round each plate
+PANEL_RISES = (0.7, 1.2)  # each plate's edges chamfered at 45 degrees, so they catch the floods unlike the faces
+RELIEF_M = max(LIP_RISE, *PANEL_RISES)  # the furthest any relief stands off a face
 
 
 def kind(upper: bool) -> str:
@@ -150,7 +160,10 @@ class _Builder:
 
     def polygon(self, pts: list, uvs: list, normal: tuple[float, float, float]) -> None:
         p = np.asarray(pts, dtype=float)
-        if float(np.cross(p[1] - p[0], p[2] - p[0]) @ np.asarray(normal)) < 0.0:
+        area = sum((np.cross(p[k] - p[0], p[k + 1] - p[0]) for k in range(1, len(p) - 1)), np.zeros(3))
+        if float(np.linalg.norm(area)) < 1e-9:
+            return  # collapsed where the lip's offset runs out at the leaf's end
+        if float(area @ np.asarray(normal)) < 0.0:
             p, uvs = p[::-1], uvs[::-1]
         base = len(self.verts)
         self.verts.extend(p)
@@ -165,24 +178,112 @@ class _Builder:
                     np.zeros(len(self.faces), dtype=np.int64), np.array(self.uvs, dtype=float))
 
 
+def offset_line(line: list[tuple[float, float]], dist: float) -> list[tuple[float, float]]:
+    """``line`` moved ``dist`` square to each of its segments, toward +y (mitred at its corners); its ends stay on their own x."""
+    segs = []
+    for (xa, ya), (xc, yc) in zip(line[:-1], line[1:], strict=True):
+        tx, ty = xc - xa, yc - ya
+        n = np.array([-ty, tx]) / math.hypot(tx, ty)
+        if n[1] < 0.0:
+            n = -n
+        segs.append((np.array([xa, ya]) + dist * n, np.array([tx, ty])))
+
+    def meet(a: tuple[np.ndarray, np.ndarray], b: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
+        m = np.column_stack([a[1], -b[1]])
+        k = np.linalg.solve(m, b[0] - a[0])
+        return a[0] + k[0] * a[1]
+
+    def at_x(seg: tuple[np.ndarray, np.ndarray], x: float) -> np.ndarray:
+        return seg[0] + (x - seg[0][0]) / seg[1][0] * seg[1]
+
+    x_lo, x_hi = line[0][0], line[-1][0]
+    inner = [meet(a, b) for a, b in zip(segs[:-1], segs[1:], strict=True)]
+    first, last = 0, len(segs) - 1
+    while first < last and inner[first][0] <= x_lo:  # a short end segment shifted past the leaf's end: the next one ends it
+        first += 1
+    while last > first and inner[last - 1][0] >= x_hi:
+        last -= 1
+    # One point for each of the line's, so the two run side by side: those cut off collapse onto the end.
+    pts = [at_x(segs[first], x_lo)] * (first + 1) + inner[first:last] + [at_x(segs[last], x_hi)] * (len(segs) - last)
+    out = [(float(p[0]), float(p[1])) for p in pts]
+    if len(out) != len(line) or any(b[0] < a[0] for a, b in zip(out[:-1], out[1:], strict=True)):
+        raise ValueError("the offset folds over the teeth")
+    return out
+
+
+def _flat_uv(pts: list[tuple[float, float]], tile: WallTile) -> list[list[float]]:
+    """UVs for a face standing square to the leaf (a step's or a plate's side): the panelling under it, from the cell its middle
+    lies in, kept on that cell."""
+    cx = sum(p[0] for p in pts) / len(pts) - tile.left
+    cy = sum(p[1] for p in pts) / len(pts) - tile.bottom
+    x0 = tile.left + math.floor(cx / tile.width) * tile.width
+    y0 = tile.bottom + math.floor(cy / tile.height) * tile.height
+    return [tile.uv(min(max(x - x0, 0.0), tile.width), min(max(y - y0, 0.0), tile.height)) for x, y in pts]
+
+
+def _riser(b: _Builder, a: tuple[float, float], c: tuple[float, float], z0: float, z1: float, facing: tuple[float, float],
+           tile: WallTile) -> None:
+    """A wall standing square to the leaf along a-c, from ``z0`` to ``z1``, facing (x, y)."""
+    uv = _flat_uv([a, c], tile)
+    b.polygon([[a[0], a[1], z0], [c[0], c[1], z0], [c[0], c[1], z1], [a[0], a[1], z1]], [uv[0], uv[1], uv[1], uv[0]],
+              (facing[0], facing[1], 0.0))
+
+
+def _plates(b: _Builder, away: float, tile: WallTile) -> None:
+    """The raised plates in a grid over each face, past the lip; two heights, alternating, their edges chamfered at 45 degrees."""
+    edges = np.linspace(-LEAF_HALF_X, LEAF_HALF_X, PANEL_COLS + 1)
+    for j, (r0, r1) in enumerate(zip(PANEL_ROWS[:-1], PANEL_ROWS[1:], strict=True)):
+        for i in range(PANEL_COLS):
+            x0, x1 = float(edges[i]) + PANEL_GAP, float(edges[i + 1]) - PANEL_GAP
+            y0, y1 = sorted((away * (r0 + PANEL_GAP), away * (r1 - PANEL_GAP)))
+            rise = PANEL_RISES[(i + j) % 2]
+            foot = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+            head = [(x0 + rise, y0 + rise), (x1 - rise, y0 + rise), (x1 - rise, y1 - rise), (x0 + rise, y1 - rise)]
+            for side in (-1.0, 1.0):
+                base, top = side * LEAF_HALF_Z, side * (LEAF_HALF_Z + rise)
+                for piece, uvs in _tiled(head, tile):
+                    b.polygon([[x, y, top] for x, y in piece], uvs, (0.0, 0.0, side))
+                for k, out in enumerate(((0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0))):
+                    a, c, hc, ha = foot[k], foot[(k + 1) % 4], head[(k + 1) % 4], head[k]
+                    b.polygon([[a[0], a[1], base], [c[0], c[1], base], [hc[0], hc[1], top], [ha[0], ha[1], top]],
+                              _flat_uv([a, c, hc, ha], tile), (out[0], out[1], side))
+
+
 def leaf(upper: bool, tile: WallTile, place: np.ndarray | None = None) -> Mesh:
     """One leaf, shut, from the seam out to its far edge, up (``upper``) or down the short side: built in its own frame on the doors'
     plane, then moved by ``place`` (3 x 4, its own frame in its section's; none keeps its own). Both faces wear the panelling where
-    the back wall has it; its edges, 2 m thick, the panelling's middle."""
+    the back wall has it, with relief: each face bevels back to the leaf's middle along the seam, so the two leaves meet in a V
+    groove that shows when they are shut; a raised lip follows the teeth beside it, and raised plates cover the rest."""
     away = 1.0 if upper else -1.0
     far, h = away * LEAF_FAR, LEAF_HALF_Z
     b = _Builder()
     line = seam_line()
+    if not upper:
+        lip_in, lip_out = offset_line(line, -GROOVE_M), offset_line(line, -GROOVE_M - LIP_W)
+    else:
+        lip_in, lip_out = offset_line(line, GROOVE_M), offset_line(line, GROOVE_M + LIP_W)
     mid = tile.uv(0.5 * tile.width, 0.5 * tile.height)
-    for (xa, ya), (xc, yc) in zip(line[:-1], line[1:], strict=True):
-        for piece, uvs in _tiled([(xa, ya), (xc, yc), (xc, far), (xa, far)], tile):
-            for z, facing in ((-h, -1.0), (h, 1.0)):
-                b.polygon([[x, y, z] for x, y in piece], uvs, (0.0, 0.0, facing))
-        b.polygon([[xa, ya, -h], [xc, yc, -h], [xc, yc, h], [xa, ya, h]], [mid] * 4, (away * (yc - ya), -away * (xc - xa), 0.0))
+    for k in range(len(line) - 1):
+        (xa, ya), (xc, yc) = line[k], line[k + 1]
+        ia, ic, oa, oc = lip_in[k], lip_in[k + 1], lip_out[k], lip_out[k + 1]
+        out_dir = (away * -(yc - ya), away * (xc - xa))  # square to the seam, into the leaf
+        for side in (-1.0, 1.0):
+            lip, face = side * (h + LIP_RISE), side * h
+            b.polygon([[xa, ya, 0.0], [xc, yc, 0.0], [ic[0], ic[1], lip], [ia[0], ia[1], lip]], [mid] * 4, (0.0, 0.0, side))
+            for piece, uvs in _tiled([ia, ic, oc, oa], tile):
+                b.polygon([[x, y, lip] for x, y in piece], uvs, (0.0, 0.0, side))
+            _riser(b, oa, oc, face, lip, out_dir, tile)
+            for piece, uvs in _tiled([oa, oc, (oc[0], far), (oa[0], far)], tile):
+                b.polygon([[x, y, face] for x, y in piece], uvs, (0.0, 0.0, side))
+    _plates(b, away, tile)
     b.polygon([[-LEAF_HALF_X, far, -h], [LEAF_HALF_X, far, -h], [LEAF_HALF_X, far, h], [-LEAF_HALF_X, far, h]], [mid] * 4,
               (0.0, away, 0.0))
-    for (x, y), facing in ((line[0], -1.0), (line[-1], 1.0)):
-        b.polygon([[x, y, -h], [x, far, -h], [x, far, h], [x, y, h]], [mid] * 4, (facing, 0.0, 0.0))
+    for k, facing in ((0, -1.0), (-1, 1.0)):
+        x, y0, y1, y2 = line[k][0], line[k][1], lip_in[k][1], lip_out[k][1]
+        b.polygon([[x, y2, -h], [x, far, -h], [x, far, h], [x, y2, h]], [mid] * 4, (facing, 0.0, 0.0))
+        for side in (-1.0, 1.0):
+            b.polygon([[x, y0, 0.0], [x, y1, side * (h + LIP_RISE)], [x, y2, side * (h + LIP_RISE)], [x, y2, 0.0]], [mid] * 4,
+                      (facing, 0.0, 0.0))
     return b.mesh(place if place is not None else np.column_stack([np.eye(3), np.zeros(3)]))
 
 
@@ -211,4 +312,4 @@ def groups(section: str) -> list[PropGroup]:
 
 
 __all__ = ["DOORS_Z", "FRAME_HALF", "FRAME_NOTCH", "FRAME_PITCH_M", "LEAF_FAR", "LEAF_HALF_X", "MIN_BAY_M", "MOUTH_FRAME_Z", "OPEN_M", "SHOW_FRAMES",
-           "WallTile", "back_wall_tile", "groups", "kind", "kinds", "leaf", "placed", "seam_line", "turn"]
+           "RELIEF_M", "WallTile", "back_wall_tile", "groups", "kind", "kinds", "leaf", "offset_line", "placed", "seam_line", "turn"]

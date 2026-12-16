@@ -165,7 +165,10 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   (`TrafficShips.doors_shut`; the traffic's undock, a liner's shuttle and the player's undock wait for it). No cinematic camera
   stands in it (`BayVoid`). Console: `airlock` (its `depth` and the leaves' `travel`). The leaves wear the panelling the model
   maps flat across the tunnel's back wall (`hull_surface` props; the wall panels between the frames have dark slots) and their
-  section's hull material with its floods, so they are the tunnel's light grey, lit red. The list of ships that dock stays today's (`DockingBayFit.list_bay`). Ships lie square to the opening (the manifest's
+  section's hull material with its floods, tinted dark red by the instance uniform `albedo_tint` (`AirlockLeaves.HULL_TINT`), so
+  they read as dark a red as the walls, not pale pink. Relief: each face bevels back to the leaf's middle along the seam, so the shut
+  leaves meet in a V groove that shows; a raised lip follows the teeth beside it and chamfered plates in a grid cover the rest
+  (`GROOVE_M`, `LIP_W`, `PANEL_*`). The list of ships that dock stays today's (`DockingBayFit.list_bay`). Ships lie square to the opening (the manifest's
   `up` and `across`, 45 degrees from the drum's up): the lane's waypoints carry that turn (`Route.Waypoint.roll`), the void start,
   the player's undock and the autopilot's run-in (`DockingLane.square_ups`) use it, and `DockingBayFit` measures hulls in it.
 - **Hold under the spine.** An ejection starts only when the arm (`cobra_arm.arms[].angle_deg` plus the drum's turn) stays out of every

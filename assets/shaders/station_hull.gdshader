@@ -42,6 +42,8 @@ uniform vec4 flood_col[MAX_FLOODS];
 
 // Where this mesh's origin lies in its piece (a section's origin), so the tiles run on unbroken across the section joints.
 instance uniform vec3 piece_offset = vec3(0.0);
+// A tint for one mesh drawn with its section's material (the docking bay's inner doors, as dark as the tunnel's walls).
+instance uniform vec3 albedo_tint = vec3(1.0);
 
 varying vec3 v_pos;
 varying vec3 v_nrm;
@@ -137,7 +139,7 @@ void fragment() {
 	}
 
 	vec3 base = texture(albedo_map, UV).rgb;
-	ALBEDO = base * mix(1.0, fine.r, fine_tone) * mix(1.0, panel.r, panel_tone);
+	ALBEDO = base * mix(1.0, fine.r, fine_tone) * mix(1.0, panel.r, panel_tone) * albedo_tint;
 	AO = mix(1.0, fine.b, fine_tone);
 	float rough = orm.g + (fine.g - 0.5) * 2.0 * fine_rough + (panel.g - 0.5) * 2.0 * panel_rough;
 	ROUGHNESS = clamp(rough, 0.04, 1.0);
