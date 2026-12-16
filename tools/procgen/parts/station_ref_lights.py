@@ -47,10 +47,10 @@ TUNNEL_MOUTH_ENERGY, TUNNEL_RED_ENERGY = 1.5, 3.0  # the first third at half the
 ARM_GLOW_R, ARM_GLOW_FROM_Z, ARM_GLOW_LIFT_M, ARM_GLOW_RANGE_M, ARM_GLOW_ENERGY = 200.0, 1330.0, 3.0, 140.0, 2.5
 # The docking block round the tunnel's mouth (long along the tunnel, 45 degrees): its chamfered ends' outer edge, from where the
 # crossing arms leave it to the towers, as (along the block, out from its axis) in m; and the dim light in each end's depression,
-# how far under the block's top (station z) and off the wall it hangs, its cone, throw and energy.
+# how far under the block's top (station z) and off the wall it hangs, its cone, throw and energy (its patch reads from about 500 m).
 BLOCK_CHAMFER = ((80.0, 77.0), (180.0, 34.0))
 BLOCK_TOP_Z, NICHE_DEPTH_M, NICHE_OFF_M = 1291.0, 9.0, 2.0
-NICHE_OUTER_DEG, NICHE_INNER_DEG, NICHE_RANGE_M, NICHE_ENERGY = 35.0, 18.0, 80.0, 0.8
+NICHE_OUTER_DEG, NICHE_INNER_DEG, NICHE_RANGE_M, NICHE_ENERGY = 35.0, 18.0, 90.0, 2.4
 # The 8 km station's lights this model leaves out: the docking ring's floods, which would land on the sphere's face.
 DROPPED = ("flood_ring_",)
 CORE_ENERGY = 5.0

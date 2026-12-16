@@ -76,7 +76,10 @@ func _next() -> void:
 		get_tree().quit()
 		return
 	var view: Dictionary = _views[_index]
+	# A held drum is set back to its held angle every tick: stopping it again holds it at the view's angle.
+	_station.set_spinning(true)
 	_station.set_drum_angle(deg_to_rad(float(view.get("drum_deg", 0.0))))
+	_station.set_spinning(false)
 	var at: Vector3 = _vec(view["at"])
 	var aim: Vector3 = _vec(view["aim"])
 	var key: Dictionary = {"position": {"actor": "station", "offset": [at.x, at.y, at.z]},
