@@ -42,3 +42,37 @@ func test_the_list_of_ships_that_dock_is_today_s() -> void:
 	for type: StringName in [&"ea_shuttle", &"ea_panama", &"narn_transport", &"centauri_brezebel"]:
 		assert_true(DockingBayFit.fits(type), "%s docks" % type)
 	assert_true(DockingBayFit.level_only(&"ea_panama"), "the Panama lies level, as on today's station")
+
+
+func test_hulls_are_measured_square_to_the_turned_opening_and_the_list_stays_today_s() -> void:
+	var bay: DockingBayFit = DockingBayFit.bay()
+	assert_almost_eq(bay.turn_deg, 45.0, 0.5, "the opening's up is turned 45 degrees from the drum's")
+	assert_almost_eq(DockingBayFit.list_bay().turn_deg, 0.0, 1e-3, "today's opening is level")
+	var changed := PackedStringArray()
+	for type: StringName in ShipCatalog.types():
+		var shapes: Array[Dictionary] = DockingBayFit.docking_shapes(type)
+		if shapes.is_empty():
+			continue
+		var today: DockingBayFit = DockingBayFit.list_bay()
+		var today_fits: bool = today.fits_shapes(shapes)
+		var today_level: bool = today_fits and not today.fits_shapes(shapes, 90.0)
+		if DockingBayFit.fits(type) != today_fits or DockingBayFit.level_only(type) != today_level:
+			changed.append("%s (fits %s, level only %s; today %s, %s)" % [type, DockingBayFit.fits(type), DockingBayFit.level_only(type),
+					today_fits, today_level])
+	gut.p("hulls whose docking changes on the reference model: %s" % (", ".join(changed) if not changed.is_empty() else "none"))
+	assert_eq(changed.size(), 0, "the docking list and the level-only hulls are today's: %s" % ", ".join(changed))
+
+
+func test_the_doors_wear_the_tunnel_s_own_hull_material() -> void:
+	assert_true(await _start(), "station_dock starts")
+	var leaves: AirlockLeaves = station.airlock.leaves if station.airlock != null else null
+	assert_not_null(leaves, "the reference station has inner doors")
+	if leaves == null:
+		return
+	assert_true(leaves.on_hull(), "the leaves are drawn with the station's hull shader, lit by its floods")
+	for i: int in leaves.count():
+		var node: GeometryInstance3D = leaves.node_of(i)
+		var material: ShaderMaterial = node.material_override as ShaderMaterial if node != null else null
+		assert_not_null(material, "leaf %d takes its section's hull material" % i)
+		if material != null:
+			assert_eq(material.shader.resource_path, "res://assets/shaders/station_hull.gdshader", "the station hull shader")

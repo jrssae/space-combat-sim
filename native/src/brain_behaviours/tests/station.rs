@@ -222,3 +222,28 @@ fn a_docking_lanes_hold_in_the_drum_keeps_turning_with_it() {
     let back = brain.desired_velocity;
     assert!(back.x < -0.5 && f64::from(length(back)) <= 2.0 + 1e-4, "back toward its point, slowly: {back:?}");
 }
+
+#[test]
+fn a_docking_lanes_turn_squares_the_hull_to_an_opening_turned_in_the_drum() {
+    // Holding by the turning station: the roll matches the drum's turn and brings the hull's top to the drum's up turned
+    // by the lane's `rolls` about the spin (an opening turned 45 degrees in its drum); with no turn, to the drum's own up.
+    let at = Vector3::new(0.0, 0.0, 560.0);
+    let spin = Vector3::new(0.0, 0.0, 0.148);
+    let mut rolls = Vec::new();
+    for turn in [0.0_f32, core::f32::consts::FRAC_PI_4] {
+        let mut bench = Bench::new(rows_with(&[(RAIDER, 1, at)], 500.0, 0.148));
+        let mut brain = raider_brain(&[KIND_FOLLOW_PATH, KIND_IDLE]);
+        let mut route = lane(&[[0.0, 0.0, 560.0]], &[600.0], &[Vector3::ZERO], &[spin]);
+        route.rolls = vec![turn];
+        brain.ctx.route = Some(route);
+        let out = bench.think(&mut brain, 1.0, 0, NEVER, 12);
+        let basis = &bench.rows.bases[1];
+        let up = crate::v3::rotated(Vector3::UP, normalized(spin), turn);
+        let want = (brain_maths::match_roll(basis, spin, capability().rate_max)
+            + brain_maths::align_roll(basis, up, capability().rate_max, brain_maths::K_FACE))
+        .clamp(-1.0, 1.0);
+        assert_eq!(f64::from(out.flight.rot.z), f64::from(want as f32), "turn {turn}: square to the turned up");
+        rolls.push(out.flight.rot.z);
+    }
+    assert!((rolls[1] - rolls[0]).abs() > 0.05, "the turn changes the roll: {rolls:?}");
+}

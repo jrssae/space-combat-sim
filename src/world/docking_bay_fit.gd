@@ -2,7 +2,8 @@ class_name DockingBayFit
 extends RefCounted
 ## Which hulls may use Babylon 5's main docking bay, and so how each one launches (M10-T100, Q122). Pure.
 ##
-## - **Size rule:** a hull fits when its collision shapes seen from ahead, lying square (its top to the drum's), stay `MARGIN_M`
+## - **Size rule:** a hull fits when its collision shapes seen from ahead, lying square in the opening (its top along the opening's
+##   short side, its wings along the long one: the manifest's `up`, turned in the drum on the reference model), stay `MARGIN_M`
 ##   inside the mouth's clear outline (the station manifest's `main_docking_bay_opening`, M7-T25's band across a taller core), and
 ##   it lies wholly in the black void behind the inner doors with `WALL_GAP_M` to spare at each end. A craft that folds its wings
 ##   for the station (`WingFold.folds_for_station`) is measured folded. Whatever fits may dock; anything bigger is refused.
@@ -27,6 +28,9 @@ var valid: bool = false
 var error: String = ""
 ## The mouth's clear outline about the bay's axis (x across, y up, the drum's frame), metres.
 var opening := PackedVector2Array()
+## How far the opening's up is turned about the axis from the drum's, degrees (counter-clockwise seen from ahead): a hull lying
+## square in the opening is turned as much.
+var turn_deg: float = 0.0
 ## How deep the void runs from the inner doors to its back wall, metres.
 var void_depth_m: float = 0.0
 
@@ -56,6 +60,8 @@ static func from_hardpoints(hardpoints: StationHardpoints) -> DockingBayFit:
 			made.error = "the main docking bay has no %s" % key
 			return made
 	made.opening = dock["main_docking_bay_opening"]
+	var up: Vector3 = dock.get("up", Vector3.UP)
+	made.turn_deg = rad_to_deg(atan2(-up.x, up.y))
 	var mouth: Vector3 = dock["main_docking_bay_mouth"]
 	var doors: Vector3 = dock["main_docking_bay_doors"]
 	made.void_depth_m = ((dock["main_docking_bay_airlock"] as Vector3) - doors).dot((doors - mouth).normalized())
@@ -85,7 +91,7 @@ static func fits(type: StringName) -> bool:
 	return bool(_answer(type)["fits"])
 
 
-## Whether `type` fits the bay only lying level (its top to the drum's top or bottom), not on its side.
+## Whether `type` fits the bay only lying square in the opening (its top along the opening's short side), not on its side.
 static func level_only(type: StringName) -> bool:
 	return bool(_answer(type)["level_only"])
 
@@ -109,14 +115,15 @@ static func refusal(type: StringName) -> String:
 	return "the %s is too big for the docking bay" % (hull_name if not hull_name.is_empty() else String(type))
 
 
-## Whether a hull with these collision shapes (`Hardpoints.collision`) fits, turned `roll_deg` about the bay's axis.
+## Whether a hull with these collision shapes (`Hardpoints.collision`) fits, turned `roll_deg` about the bay's axis from lying
+## square in the opening.
 func fits_shapes(collision: Array[Dictionary], roll_deg: float = 0.0) -> bool:
 	if not valid or collision.is_empty():
 		return false
 	var shrunk: Array[PackedVector2Array] = Geometry2D.offset_polygon(opening, -MARGIN_M, Geometry2D.JOIN_MITER)
 	if shrunk.size() != 1:
 		return false
-	var turn := Transform2D(deg_to_rad(roll_deg), Vector2.ZERO)
+	var turn := Transform2D(deg_to_rad(turn_deg + roll_deg), Vector2.ZERO)
 	for entry: Dictionary in collision:
 		if not Geometry2D.clip_polygons(turn * front_outline(entry), shrunk[0]).is_empty():
 			return false

@@ -13,6 +13,8 @@ from tools.procgen.parts import station_ref_points as rp
 from tools.procgen.parts.station_hardpoints import Frames
 
 HERE = Frames(np.zeros(3), np.zeros(3))
+# A wall panel the size of the model's, mapped onto a corner of the atlas.
+TILE = dock.WallTile((0.25, 0.5), (0.01 / 31.8, 0.0), (0.0, 0.01 / 19.5), 31.8, 19.5)
 
 
 def _inside_opening(x: float, y: float) -> bool:
@@ -56,9 +58,9 @@ class StationRefDockingTest(unittest.TestCase):
 
     def test_open_leaves_clear_the_opening_with_their_teeth(self) -> None:
         amp = 0.5 * dock.TOOTH_DEPTH
-        self.assertGreater(dock.OPEN_M - amp, max(rc.TUNNEL_CORE[1], dock.FRAME_HALF[1]))
+        self.assertGreater(dock.OPEN_M - amp, max(rc.TUNNEL_CORE[1], dock.FRAME_HALF[1], dock.FRAME_NOTCH))
         for upper in (True, False):
-            lo, hi = dock.leaf(upper).bounds()
+            lo, hi = dock.leaf(upper, TILE).bounds()
             self.assertAlmostEqual(float(hi[0]), dock.LEAF_HALF_X, places=6)
             self.assertAlmostEqual(float(lo[0]), -dock.LEAF_HALF_X, places=6)
             if upper:
@@ -74,13 +76,62 @@ class StationRefDockingTest(unittest.TestCase):
         self.assertTrue(np.allclose(turn[:, 0], long) and np.allclose(turn[:, 1], short))
         self.assertAlmostEqual(float(np.linalg.det(turn)), 1.0, places=9)
         shift = np.array([0.0, 0.0, 1000.0])
-        groups = dock.groups("aperture", shift)
+        groups = dock.groups("aperture")
         self.assertEqual([g.kind for g in groups], ["airlock_leaf_upper", "airlock_leaf_lower"])
         for g in groups:
             (t,) = g.transforms
-            self.assertTrue(np.allclose(t[:, 3] + shift, [0.0, 0.0, dock.DOORS_Z]))
-        self.assertEqual([k.name for k in dock.kinds()], ["airlock_leaf_upper", "airlock_leaf_lower"])
+            self.assertTrue(np.allclose(t, np.column_stack([np.eye(3), np.zeros(3)])), "built in place: the hull shader reads raw vertices")
+        kinds = dock.kinds(TILE, shift)
+        self.assertEqual([k.name for k in kinds], ["airlock_leaf_upper", "airlock_leaf_lower"])
+        own = dock.leaf(True, TILE)
+        built = kinds[0].mesh
+        self.assertTrue(np.allclose(built.vertices, own.vertices @ turn.T + np.array([0.0, 0.0, dock.DOORS_Z]) - shift))
+        self.assertAlmostEqual(float(np.abs(built.vertices[:, 2] + shift[2] - dock.DOORS_Z).max()), dock.LEAF_HALF_Z, places=6)
 
+    def test_the_leaves_wear_the_tunnel_wall_s_panels_drawn_as_hull(self) -> None:
+        for k in dock.kinds(TILE, np.zeros(3)):
+            self.assertTrue(k.hull_surface and k.interior, k.name)
+        lo = np.array(TILE.uv(0.0, 0.0))
+        hi = np.array(TILE.uv(TILE.width, TILE.height))
+        for upper in (True, False):
+            uvs = dock.leaf(upper, TILE).face_uv.reshape(-1, 2)
+            self.assertTrue(np.all(uvs >= lo - 1e-9) and np.all(uvs <= hi + 1e-9), "every corner on the one panel")
+            self.assertGreater(len(np.unique(np.round(uvs, 9), axis=0)), 8, "the panel laid across the face, not one colour")
+
+    def test_the_panelling_is_read_flat_from_the_tunnel_s_back_wall(self) -> None:
+        long, short = rc.tunnel_axes()
+        wall = dock.WallTile((0.1, 0.2), (0.002, 0.0), (0.0, 0.003), 160.0, 100.0, -80.0, -50.0)
+
+        def corner(x: float, y: float, z: float = rc.TUNNEL_DOORS_Z) -> np.ndarray:
+            return x * long + y * short + np.array([0.0, 0.0, z])
+
+        quads = [((-80.0, -50.0), (80.0, -50.0), (80.0, 50.0)), ((-80.0, -50.0), (80.0, 50.0), (-80.0, 50.0))]
+        tris = np.array([[corner(x, y) for x, y in q] for q in quads])
+        tris = np.array([t if float(np.cross(t[1] - t[0], t[2] - t[0])[2]) < 0.0 else t[::-1] for t in tris])  # facing the mouth
+        uvs = np.array([[wall.uv(p @ long + 80.0, p @ short + 50.0) for p in t] for t in tris])
+        found = dock.back_wall_tile(tris, uvs)
+        self.assertAlmostEqual(found.width, 160.0, places=6)
+        self.assertAlmostEqual(found.height, 100.0, places=6)
+        self.assertAlmostEqual(found.left, -80.0, places=6)
+        self.assertTrue(np.allclose(found.uv(10.0, 20.0), wall.uv(10.0, 20.0)))
+        with self.assertRaises(ValueError):
+            dock.back_wall_tile(tris + [0.0, 0.0, -200.0], uvs)
+
+    def test_a_leaf_inside_the_back_wall_wears_its_panelling_unbroken(self) -> None:
+        wall = dock.WallTile((0.1, 0.2), (0.002, 0.0), (0.0, 0.003), 173.0, 107.6, -86.6, -53.8)
+        for upper in (True, False):
+            mesh = dock.leaf(upper, wall)
+            front = mesh.vertices[mesh.faces][:, :, 2].max(axis=1) < -0.5 * dock.LEAF_HALF_Z  # the face toward the mouth
+            got = mesh.face_uv[front].reshape(-1, 2)
+            corners = mesh.vertices[mesh.faces[front]].reshape(-1, 3)
+            want = np.array([wall.uv(x - wall.left, y - wall.bottom) for x, y, _ in corners])
+            self.assertTrue(np.allclose(got, want), "one flat map across the face, as on the wall")
+
+    def test_the_teeth_are_the_show_s_wide_trapezoids(self) -> None:
+        across = 2.0 * dock.FRAME_HALF[0]
+        self.assertTrue(4.5 <= across / dock.TOOTH_PERIOD <= 7.5, "about five to seven across the doorway")
+        self.assertGreater(dock.TOOTH_DEPTH, 0.5 * dock.TOOTH_PERIOD, "deep")
+        self.assertGreater(dock.TOOTH_FLAT, 0.5 * (dock.TOOTH_PERIOD - 2.0 * dock.TOOTH_FLAT), "flats wider than the flanks")
 
 if __name__ == "__main__":
     unittest.main()

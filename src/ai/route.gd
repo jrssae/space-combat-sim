@@ -40,6 +40,9 @@ class Waypoint extends RefCounted:
 	## A lane's attitude on the way to this waypoint: where the nose points and the turn rate to match; zero for none.
 	var face: Vector3 = Vector3.ZERO
 	var spin: Vector3 = Vector3.ZERO
+	## How far the hull's top is turned about `spin` from the turning surface's own up, radians (a docking opening turned in
+	## its drum); zero for level.
+	var roll: float = 0.0
 
 
 var name: String = ""
@@ -65,10 +68,12 @@ func add(position: UniversePos, demo: StringName = &"", hold_s: float = 0.0) -> 
 
 
 ## Appends a lane waypoint with its attitude (`lane` routes).
-func add_lane(position: UniversePos, hold_s: float = 0.0, face: Vector3 = Vector3.ZERO, spin: Vector3 = Vector3.ZERO) -> void:
+func add_lane(position: UniversePos, hold_s: float = 0.0, face: Vector3 = Vector3.ZERO, spin: Vector3 = Vector3.ZERO,
+		roll: float = 0.0) -> void:
 	add(position, &"", hold_s)
 	waypoints[waypoints.size() - 1].face = face
 	waypoints[waypoints.size() - 1].spin = spin
+	waypoints[waypoints.size() - 1].roll = roll
 
 
 func count() -> int:

@@ -238,5 +238,5 @@ static func _push_route(host: Object, slot: int, route: Route) -> void:
 		var attitudes := PackedFloat64Array()
 		for i: int in route.count():
 			var w: Route.Waypoint = route.waypoint(i)
-			attitudes.append_array([w.face.x, w.face.y, w.face.z, w.spin.x, w.spin.y, w.spin.z])
+			attitudes.append_array([w.face.x, w.face.y, w.face.z, w.spin.x, w.spin.y, w.spin.z, w.roll])
 		host.set_route_lane(slot, attitudes, route.lane_arrival_m)

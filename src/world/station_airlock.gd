@@ -42,7 +42,7 @@ static func make(station: Station) -> StationAirlock:
 	if bay.has("main_docking_bay_airlock"):
 		made.void_depth_m = made.depth_of((bay["main_docking_bay_airlock"] as Vector3) + station.drum_origin)
 	made.void_radius_m = (bay.get("main_docking_bay_void_half_m", Vector2.ZERO) as Vector2).length()
-	made.leaves = AirlockLeaves.find(station.drum_piece)
+	made.leaves = AirlockLeaves.find(station.drum_piece, bay.get("up", Vector3.UP) as Vector3)
 	return made
 
 

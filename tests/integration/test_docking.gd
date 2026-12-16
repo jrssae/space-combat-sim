@@ -85,6 +85,9 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 				seen["off_axis"] = maxf(float(seen["off_axis"]), Vector2(local.x, local.y).length())
 			if is_inf(float(seen["roll_rate"])) and local.z >= main.docking.plan.mouth.z:
 				seen["roll_rate"] = ship.angular_velocity.dot(spin_axis)  # at the mouth (M8-T31)
+				# And lying square to the opening there: its top along one of the opening's square ups.
+				var up: Vector3 = DockAutopilot.nearest_up(ship.global_basis, main.docking.lane.player_ups(station))
+				seen["askew"] = absf(rad_to_deg(ship.global_basis.y.signed_angle_to(up, spin_axis)))
 			if float(seen["open_at_nose"]) < 0.0 and depth + reach.x >= 0.0:
 				seen["open_at_nose"] = lock.doors.fraction
 		return not docked.is_empty(), 150.0)
@@ -107,6 +110,7 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 			main.docking.shots.sequence()])
 	assert_almost_eq(float(seen["roll_rate"]), spin_rate, 0.03, "at the mouth it rolls at the drum's rate (%.3f rad/s)" % spin_rate)
 	assert_lt(float(seen["off_axis"]), 10.0, "down the middle of the mouth and the tunnel")
+	assert_lt(float(seen.get("askew", 90.0)), 5.0, "square to the opening at the mouth (%.1f degrees off)" % float(seen.get("askew", 90.0)))
 	assert_eq(float(seen["open_at_nose"]), 1.0, "the inner doors stood open before its nose reached them")
 	assert_lte(float(seen["fastest"]), main.docking.approach_mps + 5.0, "never faster than the approach speed")
 	assert_eq(int(seen["shot_on_approach"]), 0, "no shot while the autopilot brings it to the lane (Q135)")

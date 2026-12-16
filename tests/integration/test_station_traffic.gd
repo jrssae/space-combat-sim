@@ -103,6 +103,7 @@ func test_a_civilian_matches_the_drums_roll_flies_through_the_opened_doors_and_l
 	var reach: Vector2 = StationAirlock.hull_reach(c.ship)
 	var rolls := PackedFloat64Array()
 	var off_axis: Array[float] = [0.0]
+	var askew: Array[float] = [0.0]
 	var seen: Dictionary = {"open_at_nose": -1.0, "closing_tail": INF, "last": 0.0, "shut_when_docked": false}
 	var docked: Array[String] = []
 	main.traffic.docked.connect(func(ship_name: String) -> void:
@@ -122,6 +123,11 @@ func test_a_civilian_matches_the_drums_roll_flies_through_the_opened_doors_and_l
 				# From 120 m outside the mouth to the doors: the roll about the bay's axis, and how far off the axis it flies.
 				rolls.append(ship.angular_velocity.dot(axis))
 				off_axis[0] = maxf(off_axis[0], Vector2(local.x, local.y).length())
+			if local.z > mouth.z and depth < 0.0:
+				# In the tunnel: how far its top is off the opening's up (square to the opening, its long side level).
+				var drum: Basis = station.drum_body.global_basis
+				var up: Vector3 = main.traffic.plan.up_in(drum)
+				askew[0] = maxf(askew[0], absf(rad_to_deg(ship.global_basis.y.signed_angle_to(up, drum.z))))
 		return not docked.is_empty(), 150.0)
 	assert_true(ok, "it docked (%s)" % main.traffic.last_event)
 	assert_eq(main.traffic.docked_count, 1)
@@ -138,8 +144,9 @@ func test_a_civilian_matches_the_drums_roll_flies_through_the_opened_doors_and_l
 			break
 	var clear: Vector2 = station.hardpoints.main_docking_bay["main_docking_bay_clear_half_m"]
 	assert_lt(off_axis[0], clear.y - 10.0, "on the bay's axis (%.0f m to the core's roof)" % clear.y)
-	gut.p("docking: roll %.3f to %.3f rad/s against the drum's %.3f, at most %.1f m off the axis; tail %.1f m past the doors as they closed" % [
-			Array(rolls).min(), Array(rolls).max(), spin, off_axis[0], float(seen["closing_tail"])])
+	assert_lt(askew[0], 5.0, "square to the opening through the tunnel (%.1f degrees at most)" % askew[0])
+	gut.p("docking: roll %.3f to %.3f rad/s against the drum's %.3f, at most %.1f m off the axis, %.1f degrees off square; tail %.1f m past the doors as they closed" % [
+			Array(rolls).min(), Array(rolls).max(), spin, off_axis[0], askew[0], float(seen["closing_tail"])])
 
 
 func test_every_tunnel_hull_docks_without_touching_the_bay() -> void:
@@ -212,7 +219,8 @@ func test_every_tunnel_hull_undocks_lying_square_without_touching_the_bay() -> v
 			var local: Vector3 = station.to_local(ship.global_position)
 			if lock.depth_of(local) + reach.y > -lock.clear_m:  # not yet wholly out of the doors
 				var drum: Basis = station.drum_body.global_basis
-				askew[0] = maxf(askew[0], absf(rad_to_deg(ship.global_basis.y.signed_angle_to(drum.y, drum.z))))
+				var up: Vector3 = main.traffic.plan.up_in(drum)  # the opening's up: the drum's own on this station
+				askew[0] = maxf(askew[0], absf(rad_to_deg(ship.global_basis.y.signed_angle_to(up, drum.z))))
 			return local.z < far.z + 200.0, 120.0)
 		assert_true(out, "%s came out past the approach's far point" % type)
 		assert_eq(rams, 0, "%s without touching the bay or its doors" % type)

@@ -94,10 +94,22 @@ func spin_world(s: Station) -> Vector3:
 	return s.global_basis * plan.spin if s.spinning else Vector3.ZERO
 
 
-## The bay's four square ups, World: the drum's sides about its axis, turning with it.
+## The bay's four square ups, World: the opening's sides about its axis (`DockingPlan.up` and `across`), turning with the drum.
 func square_ups(s: Station) -> Array[Vector3]:
-	var b: Basis = s.drum_body.global_basis.orthonormalized() if s.drum_body != null else s.global_basis
-	return [b.y, b.x, -b.y, -b.x] as Array[Vector3]
+	var b: Basis = drum_basis(s)
+	var up: Vector3 = (b * plan.up).normalized()
+	var across: Vector3 = (b * plan.across).normalized()
+	return [up, across, -up, -across] as Array[Vector3]
+
+
+## The opening's up, World: the top of a hull lying square in the tunnel.
+func opening_up(s: Station) -> Vector3:
+	return plan.up_in(drum_basis(s))
+
+
+## The drum's basis, World (the station's while it has no drum body).
+static func drum_basis(s: Station) -> Basis:
+	return s.drum_body.global_basis.orthonormalized() if s.drum_body != null else s.global_basis.orthonormalized()
 
 
 ## The square ups the player's hull may lie at: only the drum's top or bottom for a hull that fits the mouth only level.

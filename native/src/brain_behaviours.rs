@@ -333,11 +333,14 @@ pub struct Route {
     pub yield_to_attack: bool,
     /// A docking lane (M7-T10): flown along its legs with every thruster, slowing into a waypoint that holds, arriving
     /// within `arrival_m`; `faces` and `spins` say how the hull is held on the way to each waypoint (zero: nose along the
-    /// leg, no roll): the nose's direction, and a turn rate to match (a tunnel that turns), both in the World's axes.
+    /// leg, no roll): the nose's direction, and a turn rate to match (a tunnel that turns), both in the World's axes. `rolls`:
+    /// how far the hull's top is turned about the spin from the turning surface's own up (radians; an opening turned in its
+    /// drum, so the hull lies square to the opening).
     pub precise: bool,
     pub arrival_m: f64,
     pub faces: Vec<Vector3>,
     pub spins: Vec<Vector3>,
+    pub rolls: Vec<f32>,
 }
 
 impl Route {

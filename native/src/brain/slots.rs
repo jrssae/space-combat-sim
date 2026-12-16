@@ -312,7 +312,7 @@ impl ScsBrains {
         let Some(route) = b.ctx.route.as_mut() else {
             return false;
         };
-        if a.len() != route.points.len() * 6 {
+        if a.len() != route.points.len() * 7 {
             godot_error!(
                 "ScsBrains.set_route_lane: {} numbers for {} waypoints; no lane",
                 a.len(),
@@ -324,9 +324,11 @@ impl ScsBrains {
         route.arrival_m = arrival_m;
         route.faces.clear();
         route.spins.clear();
-        for w in a.as_chunks::<6>().0 {
+        route.rolls.clear();
+        for w in a.as_chunks::<7>().0 {
             route.faces.push(Vector3::new(w[0] as f32, w[1] as f32, w[2] as f32));
             route.spins.push(Vector3::new(w[3] as f32, w[4] as f32, w[5] as f32));
+            route.rolls.push(w[6] as f32);
         }
         true
     }

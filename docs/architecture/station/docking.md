@@ -67,9 +67,10 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   (`DockingBayLaunch.start_pose`), waits while the tunnel is taken (it claims the bay meanwhile, so the traffic starts nothing),
   asks the doors open, flies the lane out at `inner_mps` then `lane_mps` turning with the drum while any of it is in the mouth,
   lets the doors go once its stern is past them and is handed back 300 m out. **Size rule** (`DockingBayFit`, the one source):
-  a hull's collision shapes seen from ahead, lying level, stay 2 m inside the manifest's `main_docking_bay_opening` (folded
+  a hull's collision shapes seen from ahead, lying square to the opening (its top along the manifest's `up`, which the reference
+  model turns 45 degrees from the drum's), stay 2 m inside the manifest's `main_docking_bay_opening` (folded
   for a craft that folds for the station) and it lies wholly in the void with 10 m to spare at each end; a hull that fits only
-  level (the Sentri, the Panama) is rolled to the drum's top or bottom, never its sides; a bigger hull (the Saturns, the Bokmai)
+  level (the Sentri, the Panama) is rolled to the opening's top or bottom, never its sides; a bigger hull (the Saturns, the Bokmai)
   may not dock: the bay's dock interaction and Control's repair offer are not offered to it, so nothing shows on the HUD (Q124:
   an expected case, not an error); `dock player` still answers why (`player_refusal`). A long hull stops deep enough for the
   doors to shut behind it (`stop_depth`). On another station model a hull must also fit today's station's bay
@@ -142,7 +143,7 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   queries per pick); the actors are `player`, `bay` (the mouth, station frame) and `drum` (the mouth turning with the drum). The
   Fury carries the shared `CinematicKeyLight`; `stop_shots()` aborts the takes in one call. The autopilot holds the Fury 300 m
   short of the mouth (`ROLL_GATE_M`) and only there turns it with the drum: `DockAutopilot.roll_with` feeds the drum's turn forward
-  about the nose and rolls it onto the nearest of the bay's four square sides at no more than 0.4 rad/s, so the match is seen; it
+  about the nose and rolls it onto the nearest of the opening's four square sides (`DockingLane.square_ups`) at no more than 0.4 rad/s, so the match is seen; it
   goes on in once `rolls_with` has held for 0.5 s and it has waited at least 3.5 s, and keeps turning with the drum down the tunnel.
 - **The departure's shots (M10-T100, Q124).** A hull that leaves by the docking bay (`UNDOCK`: free flight's start, or a relaunch
   after docking) is filmed from the same pool and sequencer in two more stages: `undock` while it lies in the void and comes

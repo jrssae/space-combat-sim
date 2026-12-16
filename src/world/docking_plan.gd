@@ -40,6 +40,12 @@ var spin: Vector3 = Vector3.ZERO
 ## The tunnel's mouth and where a ship is at the inner airlock (`AIRLOCK_SHORT_M` from its wall), in the station's frame.
 var mouth: Vector3 = Vector3.ZERO
 var airlock: Vector3 = Vector3.ZERO
+## The opening's up and its long side (`across`), in the drum's frame: a hull in the tunnel lies square to them (its top along
+## `up`, its wings along `across`), which on the reference model is turned 45 degrees from the drum's own up.
+var up: Vector3 = Vector3.UP
+var across: Vector3 = Vector3.RIGHT
+## How far `up` is turned about the spin from the drum's up, radians: the lane's roll (`Route.Waypoint.roll`).
+var roll: float = 0.0
 var dock_in: Array[Dictionary] = []
 var dock_out: Array[Dictionary] = []
 ## The freighter's lane, and which of its waypoints is the hold at the bay.
@@ -87,6 +93,9 @@ static func build(hardpoints: StationHardpoints, drum_origin: Vector3) -> Dockin
 		return plan
 	var axis: Vector3 = dock.get("spin_axis", Vector3.BACK)
 	plan.spin = axis.normalized() * float(dock.get("spin_rad_s", hardpoints.spin_rad_s))
+	plan.up = (dock.get("up", Vector3.UP) as Vector3).normalized()
+	plan.across = (dock.get("across", plan.up.cross(axis)) as Vector3).normalized()
+	plan.roll = Vector3.UP.signed_angle_to(plan.up, plan.spin.normalized() if plan.spin != Vector3.ZERO else axis.normalized())
 	var far: Vector3 = (approach[0] as Vector3) + drum_origin
 	var near: Vector3 = (approach[approach.size() - 1] as Vector3) + drum_origin
 	var mouth: Vector3 = (dock["main_docking_bay_mouth"] as Vector3) + drum_origin
@@ -95,9 +104,10 @@ static func build(hardpoints: StationHardpoints, drum_origin: Vector3) -> Dockin
 	airlock += (mouth - airlock).normalized() * AIRLOCK_SHORT_M
 	plan.mouth = mouth
 	plan.airlock = airlock
-	plan.dock_in = [_point(far), _point(near, 0.0, Vector3.ZERO, plan.spin), _point(mouth, 0.0, Vector3.ZERO, plan.spin),
-			_point(airlock, DOCKED_HOLD_S, Vector3.ZERO, plan.spin)]
-	plan.dock_out = [_point(mouth, 0.0, Vector3.ZERO, plan.spin), _point(near, 0.0, Vector3.ZERO, plan.spin), _point(far)]
+	var r: float = plan.roll
+	plan.dock_in = [_point(far), _point(near, 0.0, Vector3.ZERO, plan.spin, r), _point(mouth, 0.0, Vector3.ZERO, plan.spin, r),
+			_point(airlock, DOCKED_HOLD_S, Vector3.ZERO, plan.spin, r)]
+	plan.dock_out = [_point(mouth, 0.0, Vector3.ZERO, plan.spin, r), _point(near, 0.0, Vector3.ZERO, plan.spin, r), _point(far)]
 	var hold: Vector3 = cargo["cargo_bay_hold"]
 	var toward: Vector3 = (cargo["cargo_bay_hold_forward"] as Vector3).normalized()
 	plan.away = -toward
@@ -109,6 +119,11 @@ static func build(hardpoints: StationHardpoints, drum_origin: Vector3) -> Dockin
 	return plan
 
 
+## The opening's up in the World, the drum's body at `drum_basis` (it turns with the drum).
+func up_in(drum_basis: Basis) -> Vector3:
+	return (drum_basis * up).normalized()
+
+
 ## A lane's waypoints as a `Route.lane` in the World, the station at `station_xform`.
 static func route_of(lane: Array[Dictionary], station_xform: Transform3D, world: WorldFrame, cruise_mps: float, name: String) -> Route:
 	var route := Route.new()
@@ -118,9 +133,10 @@ static func route_of(lane: Array[Dictionary], station_xform: Transform3D, world:
 	route.cruise_mps = cruise_mps
 	for w: Dictionary in lane:
 		route.add_lane(world.to_universe(station_xform * (w["at"] as Vector3)), float(w["hold_s"]),
-				station_xform.basis * (w["face"] as Vector3), station_xform.basis * (w["spin"] as Vector3))
+				station_xform.basis * (w["face"] as Vector3), station_xform.basis * (w["spin"] as Vector3), float(w.get("roll", 0.0)))
 	return route
 
 
-static func _point(at: Vector3, hold_s: float = 0.0, face: Vector3 = Vector3.ZERO, spin_rad_s: Vector3 = Vector3.ZERO) -> Dictionary:
-	return {"at": at, "hold_s": hold_s, "face": face, "spin": spin_rad_s}
+static func _point(at: Vector3, hold_s: float = 0.0, face: Vector3 = Vector3.ZERO, spin_rad_s: Vector3 = Vector3.ZERO,
+		roll: float = 0.0) -> Dictionary:
+	return {"at": at, "hold_s": hold_s, "face": face, "spin": spin_rad_s, "roll": roll}

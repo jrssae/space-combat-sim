@@ -263,7 +263,7 @@ func _undock_player(entry: Dictionary) -> bool:
 	var c: Combatant = entry["combatant"]
 	var xform: Transform3D = s.global_transform
 	var lock: StationAirlock = s.airlock
-	var up: Vector3 = s.drum_body.global_basis.y if s.drum_body != null else s.global_basis.y
+	var up: Vector3 = _lane.opening_up(s)
 	var at: Transform3D = Transform3D(Basis.looking_at(-(xform.basis * _lane.axis()), up), xform * plan.airlock)
 	if lock != null:
 		at = DockingBayLaunch.start_pose(xform * plan.airlock, xform * lock.doors_at, xform.basis * lock.axis, lock.void_depth_m,

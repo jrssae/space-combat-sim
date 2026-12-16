@@ -30,13 +30,15 @@ class PropKind:
     for a kind that has no painted stand-in on the piece (the Cobra bays' door leaves are the doors). ``interior``: it stands
     inside a hall or down a door's well, where the sun cannot reach, so the game draws it out of the sun's light. ``world_detail``:
     it lies among the piece's own plating (the docking bay's inner doors, M7-T25), so the game lays the piece's shared detail tile
-    over it as over the hull (the props entry's ``world_detail``)."""
+    over it as over the hull (the props entry's ``world_detail``). ``hull_surface``: its UVs are in the piece's own atlas and the game
+    draws it with its section's hull material, floods and all (the reference model's docking bay inner doors)."""
 
     name: str
     mesh: Mesh
     near_m: float | None = None
     interior: bool = False
     world_detail: bool = False
+    hull_surface: bool = False
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,8 @@ def write_props(out_dir: Path, asset_id: str, kinds: Sequence[PropKind], groups:
             entry_kinds[kind.name]["interior"] = True
         if kind.world_detail:
             entry_kinds[kind.name]["world_detail"] = True
+        if kind.hull_surface:
+            entry_kinds[kind.name]["hull_surface"] = True
     surface: dict[str, Any] = {"name": SURFACE, "blend": False, "transmittance": 0.0,
                                "emissive_strength": round(float(emissive_strength), 6)}
     for key in MAP_KEYS:

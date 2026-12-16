@@ -126,15 +126,16 @@ static func lane_route(s: Station, world: WorldFrame, kind: StringName, lane: Ar
 	return DockingPlan.route_of(lane, s.global_transform, world, cruise, String(kind).to_upper())
 
 
-## Where an undocking ship starts: lying square in the black void behind the inner doors as the drum has turned it.
+## Where an undocking ship starts: lying square to the opening in the bay behind the inner doors as the drum has turned it.
 static func void_start(s: Station, plan: DockingPlan) -> Transform3D:
 	var out_dir: Vector3 = ((plan.dock_out[0]["at"] as Vector3) - plan.airlock).normalized()
-	return Transform3D(Basis.looking_at(s.global_basis * out_dir, s.drum_body.global_basis.y), s.global_transform * plan.airlock)
+	return Transform3D(Basis.looking_at(s.global_basis * out_dir, plan.up_in(DockingLane.drum_basis(s))), s.global_transform * plan.airlock)
 
 
 ## It waits there, turning with the drum, until the doors open.
 static func void_wait(s: Station, plan: DockingPlan, world: WorldFrame) -> Route:
-	var wait: Array[Dictionary] = [{"at": plan.airlock, "hold_s": UNDOCK_WAIT_S, "face": Vector3.ZERO, "spin": plan.spin}]
+	var wait: Array[Dictionary] = [{"at": plan.airlock, "hold_s": UNDOCK_WAIT_S, "face": Vector3.ZERO, "spin": plan.spin,
+			"roll": plan.roll}]
 	return DockingPlan.route_of(wait, s.global_transform, world, DockingPlan.DOCK_CRUISE_MPS, "UNDOCKING")
 
 

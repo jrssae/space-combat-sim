@@ -36,6 +36,8 @@ var prop_detailed: Dictionary = {}
 var prop_detail: Dictionary = {}
 ## Each group of props: `kind`, `section`, `transforms` (Array[Transform3D] in the section's frame), `aabb` (in that frame).
 var prop_groups: Array[Dictionary] = []
+## Kinds whose UVs are in the piece's own atlas, drawn with their section's hull material (the reference model's docking doors).
+var prop_hull: Dictionary = {}
 
 
 ## The sections of a piece's `mesh` entry and its `props` entry; null when it has no sections or they do not tile the piece (a
@@ -150,6 +152,8 @@ func _read_props(entry: Dictionary) -> void:
 			prop_interior[kind] = true
 		if bool((kinds[kind] as Dictionary).get("world_detail", false)):
 			prop_detailed[kind] = true
+		if bool((kinds[kind] as Dictionary).get("hull_surface", false)):
+			prop_hull[kind] = true
 	for item: Variant in entry.get("groups", []):
 		var g: Dictionary = item
 		var kind: String = String(g.get("kind", ""))

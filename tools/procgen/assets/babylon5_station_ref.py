@@ -47,7 +47,7 @@ from ..parts.station_hardpoints import Frames
 from .babylon5_station import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
-GENERATOR_VERSION = 5
+GENERATOR_VERSION = 6
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
 MODEL_DIR = REPO_ROOT / "assets" / "source" / "babylon5_classic"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
@@ -278,6 +278,7 @@ def _write_piece(out_dir: Path, piece: str, model: Mapping[str, FbxMesh], faces:
 
 PROP_SECTION = "waist"  # the drum section the Cobra doors lie in
 DOORS_SECTION = "aperture"  # and the one the docking bay's inner doors lie in
+WALL_OBJECT = "Main_Cylinder_Accessories"  # the model's object with the docking tunnel's back wall, whose panelling the doors take
 
 
 def cobra_props(out_dir: Path, drum: Mapping[str, Any], model: Mapping[str, FbxMesh]) -> tuple[list[Path], dict[str, Any]]:
@@ -289,9 +290,11 @@ def cobra_props(out_dir: Path, drum: Mapping[str, Any], model: Mapping[str, FbxM
 
     tris, uvs, texture = cobra.panel_texture(model["Cobra_Bays"], MODEL_DIR / "Textures" / "Cobra_Bay_Color.jpg")
     maps = cobra.prop_maps(cobra.door_cell(tris, uvs, texture))
-    groups = cobra.groups(PROP_SECTION, shift(PROP_SECTION)) + docking.groups(DOORS_SECTION, shift(DOORS_SECTION))
-    return write_props(out_dir, ASSET_ID, cobra.kinds() + docking.kinds(), groups, maps, cobra.EMISSIVE_STRENGTH, cobra.NEAR_M,
-                       cobra.MARGIN_M)
+    walls = model[WALL_OBJECT]
+    tile = docking.back_wall_tile(ref.to_station(walls.positions), maps_.atlas_uvs(DRUM_ATLAS, walls))
+    groups = cobra.groups(PROP_SECTION, shift(PROP_SECTION)) + docking.groups(DOORS_SECTION)
+    return write_props(out_dir, ASSET_ID, cobra.kinds() + docking.kinds(tile, shift(DOORS_SECTION)), groups, maps,
+                       cobra.EMISSIVE_STRENGTH, cobra.NEAR_M, cobra.MARGIN_M)
 
 
 def _add_far(out_dir: Path, manifest: dict[str, Any]) -> list[Path]:

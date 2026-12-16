@@ -16,7 +16,7 @@ native/src/brain_behaviours.rs   + big hulls always contacts (SURFACE_SIGHT_M), 
                                  swing (a slot across the leader), clear_of_burn, held_off (a hull's face ahead)
 native/src/turret_kernels.rs     + PickJob.points: every working grid mount, for the brains
 native/src/brain.rs              + ScsBrains.set_route_lane, restart_route
-src/ai/route.gd                  + lane, lane_arrival_m, a waypoint's face and spin (add_lane)
+src/ai/route.gd                  + lane, lane_arrival_m, a waypoint's face, spin and roll (add_lane)
 src/targeting/targetable.gd      + SPEAKS_FOR: a body whose shots are answered at another's marker (the drum, for the station)
 src/world/docking_plan.gd        DockingPlan (pure): the main docking bay's lane in and out, the freighter's lane
 src/world/station_traffic.gd     StationTraffic (Main's child): dock, undock, freighter, raid, scramble, the run (M7-T56); its parts:

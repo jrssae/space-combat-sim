@@ -293,7 +293,7 @@ func _undock_done(entry: Dictionary, jump: bool) -> void:
 		_passage.bring_back(entry)
 		var xform: Transform3D = s.global_transform
 		var out: Vector3 = -(xform.basis * _lane.axis()).normalized()
-		var up: Vector3 = s.drum_body.global_basis.y if s.drum_body != null else s.global_basis.y
+		var up: Vector3 = _lane.opening_up(s)
 		c.ship.global_transform = Transform3D(Basis.looking_at(out, up), xform * (plan.mouth - _lane.axis() * DockingBayLaunch.RELEASE_OUT_M))
 		c.ship.linear_velocity = _services.world.anchored_velocity() + out * _tuning.lane_mps
 		c.ship.angular_velocity = Vector3.ZERO

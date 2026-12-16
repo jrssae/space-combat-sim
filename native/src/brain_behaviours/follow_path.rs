@@ -3,7 +3,7 @@ use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, Capability, FlightCmd, Manoeuvre};
 use crate::v3::{
-    add, clampf, distance, div_s, dot, length, length_squared, maxf, minf, normalized, scale, snappedf, sub,
+    add, clampf, distance, div_s, dot, length, length_squared, maxf, minf, normalized, rotated, scale, snappedf, sub,
 };
 
 use super::retreat::RetreatState;
@@ -341,7 +341,7 @@ impl PathState {
         }
         cmd.rot = brain_maths::face(&p.basis, nose, cap.rate_max, brain_maths::K_FACE);
         if let Some(spin) = Self::lane_spin(route, self.index) {
-            cmd.rot.z = Self::lane_roll(tick, cap, spin) as f32;
+            cmd.rot.z = Self::lane_roll(tick, cap, spin, Self::lane_turn(route, self.index)) as f32;
         }
         seek_velocity(cmd, p, cap, v_des, true, wish);
     }
@@ -355,8 +355,14 @@ impl PathState {
             .filter(|s| f64::from(length_squared(*s)) > 1e-12)
     }
 
-    // The roll that turns the hull with the lane's spin and lies it square in the turning hull nearby.
-    fn lane_roll(tick: &Tick, cap: &Capability, spin: Vector3) -> f64 {
+    // How far the lane's square up is turned about its spin from the turning surface's own up (radians).
+    fn lane_turn(route: &Route, index: usize) -> f32 {
+        route.rolls.get(index).copied().unwrap_or(0.0)
+    }
+
+    // The roll that turns the hull with the lane's spin and lies it square in the turning hull nearby: its top to the
+    // surface's up turned by `turn` about the spin (an opening turned in its drum).
+    fn lane_roll(tick: &Tick, cap: &Capability, spin: Vector3, turn: f32) -> f64 {
         let p = &tick.p;
         let mut roll = brain_maths::match_roll(&p.basis, spin, cap.rate_max);
         // Turning as fast as the tunnel is not yet lying square in it: the hull's top is also brought to the
@@ -367,7 +373,8 @@ impl PathState {
             .map(|&r| r as usize)
             .find(|&j| tick.rows.surface(j).is_some_and(|s| s.spin_rad_s != 0.0))
         {
-            roll += brain_maths::align_roll(&p.basis, tick.up_of(j), cap.rate_max, brain_maths::K_FACE);
+            let up = if turn != 0.0 { rotated(tick.up_of(j), normalized(spin), turn) } else { tick.up_of(j) };
+            roll += brain_maths::align_roll(&p.basis, up, cap.rate_max, brain_maths::K_FACE);
         }
         clampf(roll, -1.0, 1.0)
     }
@@ -388,7 +395,7 @@ impl PathState {
         let nose = if f64::from(length_squared(face)) > 1e-12 { face } else { p.forward };
         cmd.rot = brain_maths::face(&p.basis, nose, cap.rate_max, brain_maths::K_FACE);
         if let Some(spin) = Self::lane_spin(route, self.index) {
-            cmd.rot.z = Self::lane_roll(tick, cap, spin) as f32;
+            cmd.rot.z = Self::lane_roll(tick, cap, spin, Self::lane_turn(route, self.index)) as f32;
         }
         seek_velocity(cmd, p, cap, v_des, true, wish);
     }

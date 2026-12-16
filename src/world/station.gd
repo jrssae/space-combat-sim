@@ -172,6 +172,8 @@ func build(p_asset_id: String = "") -> bool:
 	station_lights = StationLights.make(self)
 	if station_lights != null:
 		add_child(station_lights)
+	if airlock != null and airlock.leaves != null:
+		airlock.leaves.dress()  # the doors take their section's hull material, with the floods the lights just gave it
 	bots = BotFleet.new()
 	if bots.build(self):
 		add_child(bots)
