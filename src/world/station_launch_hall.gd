@@ -1,25 +1,29 @@
 class_name StationLaunchHall
 extends RefCounted
-## The moving parts of a Cobra bay drawn as props (the reference station's, M10-T140): each arm's launch carriages on their track,
-## a carriage a slot (the first wave's over the doors, the second's a slot aft of them), each carriage's arm, which turns its fighter
-## from stored to nose out about the hang point and swings back up after the release, the track's move a slot forward that brings
-## the second wave over the doors (`LaunchSequence.track_share`), and each bay's two lamp sets, red and violet-white with the doors
-## shut and red while any of its doors is open, as in the show. Found from the drum's props and hardpoints as `StationDoorLeaves`
-## finds the leaves; a station without these props has none and nothing here moves.
+## The moving parts of a Cobra bay drawn as props (the reference station's, M10-T140): each arm's launch carriages (a truss tower
+## hung from the ceiling's track) a slot each (the first wave's over the doors, the second's a slot aft of them); each carriage's
+## arm, turning in the bearings at the feet of the tower's three posts behind its fighter, two bars fore between the wings whose
+## jaws squeeze the cockpit's sides, which turns it from stored to nose down about the bearings and swings back up after the
+## release, the tower standing still; the grip's two jaws, which drop open as the drop begins (`LaunchSequence.grip_share`); the
+## track's move a slot forward that brings the second wave over the doors (`LaunchSequence.track_share`); and each bay's two lamp
+## sets, red with some white with the doors shut and red while any of its doors is open, as in the show. Found from the drum's
+## props and hardpoints as `StationDoorLeaves` finds the leaves; a station without these props has none and nothing here moves.
 
 ## The bay's lights while a launch runs (`light`, `light_aft`, `light_white`), all inside the bay only
 ## (`LightEmitter.interior_only`), so the hull and the shut doors' faces outside never catch them: two red ones a quarter of the row
-## fore and aft of its middle, shut and open, and a violet-white one at the middle while the doors are shut. Their energy, range, and
+## fore and aft of its middle, shut and open, and a white one at the middle while the doors are shut. Their energy, range, and
 ## how far toward the axis from the hang points they hang.
-const LIGHT_SHUT := Color(1.0, 0.3, 0.24)
-const LIGHT_OPEN := Color(1.0, 0.1, 0.05)
-const LIGHT_WHITE := Color(0.86, 0.8, 1.0)
-const LIGHT_ENERGY: float = 10.0
-const WHITE_ENERGY: float = 10.0
-const LIGHT_RANGE_M: float = 75.0
+const LIGHT_SHUT := Color(1.0, 0.13, 0.07)
+const LIGHT_OPEN := Color(1.0, 0.08, 0.04)
+const LIGHT_WHITE := Color(0.9, 0.88, 1.0)
+const LIGHT_ENERGY: float = 5.0
+const WHITE_ENERGY: float = 6.0
+const LIGHT_RANGE_M: float = 45.0
 const LIGHT_DEPTH_M: float = 5.0
 const CARRIAGE_KIND: String = "launch_carriage"
 const ARM_KIND: String = "launch_arm"
+## The grip's jaws by the side of the arm's x they close from; each drops open toward the nose by the layout's `jaw_open_deg`.
+const JAW_KINDS: Dictionary = {1.0: "launch_jaw_xpos", -1.0: "launch_jaw_xneg"}
 const LAMPS_SHUT: String = "cobra_hall_white"
 const LAMPS_OPEN: String = "cobra_hall_red"
 
@@ -27,18 +31,22 @@ const LAMPS_OPEN: String = "cobra_hall_red"
 # on the hang point)} in track-slot order, fore to aft.
 var _carriages: Dictionary = {}
 var _arms: Dictionary = {}
+var _jaws: Dictionary = {}  # arm name -> {side: the jaws, as the carriages}
+var _pivot := Vector3.ZERO  # the arm's bearing at the posts' feet from the hang point, arm frame (`cobra_arm`'s `turn_pivot_m`)
+var _jaw_open_rad: float = 0.0
 # By bay name: {arm, slots: [the first wave's slot, the second's]}.
 var _bays: Dictionary = {}
 var _slot_m: Dictionary = {}  # arm name -> how far the track moves the second wave forward, m
 var _track: Dictionary = {}  # arm name -> the track's last share (0 at rest, 1 a slot forward)
 var _turns: Dictionary = {}  # "<arm>/<slot>" -> its arm's last share (0 up, 1 down)
+var _grips: Dictionary = {}  # "<arm>/<slot>" -> its grip's last share (0 holding, 1 open)
 # By arm name: {shut: Array of {mm, index, base}, open: the same}.
 var _lamps: Dictionary = {}
 var _open: Dictionary = {}  # arm name -> whether its bay was last set lit for open doors
 ## The launching bay's red lights in the scene's `LightRig` (lit by `show`, put out by `put_out`), or null.
 var light: LightEmitter = null
 var light_aft: LightEmitter = null
-## Its violet-white light, in the rig only while the doors are shut, or null.
+## Its white light, in the rig only while the doors are shut, or null.
 var light_white: LightEmitter = null
 
 
@@ -47,6 +55,9 @@ static func find(piece: RenderPiece, hardpoints: StationHardpoints) -> StationLa
 	var made := StationLaunchHall.new()
 	if piece == null or piece.sections == null or hardpoints == null:
 		return made
+	var pivot: Array = hardpoints.cobra_arm.get("turn_pivot_m", [0.0, 0.0])
+	made._pivot = Vector3(0.0, float(pivot[0]), float(pivot[1]))
+	made._jaw_open_rad = deg_to_rad(float(hardpoints.cobra_arm.get("jaw_open_deg", 0.0)))
 	var groups: Dictionary = {}
 	for group: Dictionary in piece.sections.prop_groups:
 		groups[String(group["kind"])] = group
@@ -59,6 +70,9 @@ static func find(piece: RenderPiece, hardpoints: StationHardpoints) -> StationLa
 				continue
 			made._carriages[arm] = carriages
 			made._arms[arm] = _instances(piece, groups, ARM_KIND, normal)
+			made._jaws[arm] = {}
+			for side: float in JAW_KINDS:
+				made._jaws[arm][side] = _instances(piece, groups, String(JAW_KINDS[side]), normal)
 			made._slot_m[arm] = LaunchFit.path_length(bay["staging_path"] as Array[Vector3])
 			made._lamps[arm] = {"shut": _instances(piece, groups, LAMPS_SHUT, normal), "open": _instances(piece, groups, LAMPS_OPEN, normal)}
 			made._open[arm] = true  # so the first set_open(false) draws the shut lamps
@@ -96,7 +110,7 @@ func arm_count() -> int:
 
 
 ## Turns the arm holding bay `bay_name`'s fighter of `wave` (1 or 2): `share` 0 up to 1 down (a quarter turn about the arm's
-## across axis, nose to the doors).
+## across axis through its bearing, nose to the doors); its tower stands still.
 func set_arm(bay_name: String, wave: int, share: float) -> void:
 	share = clampf(share, 0.0, 1.0)
 	var slot: int = _slot(bay_name, wave)
@@ -108,6 +122,26 @@ func set_arm(bay_name: String, wave: int, share: float) -> void:
 		return
 	_turns[key] = share
 	_upload(arm, slot)
+
+
+## Opens the grip holding bay `bay_name`'s fighter of `wave` (1 or 2): `share` 0 holding to 1 open.
+func set_grip(bay_name: String, wave: int, share: float) -> void:
+	share = clampf(share, 0.0, 1.0)
+	var slot: int = _slot(bay_name, wave)
+	if slot < 0:
+		return
+	var arm: String = _bays[bay_name]["arm"]
+	var key: String = "%s/%d" % [arm, slot]
+	if float(_grips.get(key, 0.0)) == share:
+		return
+	_grips[key] = share
+	_upload(arm, slot)
+
+
+## How far the grip holding bay `bay_name`'s fighter of `wave` was last opened (0 holding to 1 open).
+func grip_share(bay_name: String, wave: int = 1) -> float:
+	var slot: int = _slot(bay_name, wave)
+	return float(_grips.get("%s/%d" % [_bays[bay_name]["arm"], slot], 0.0)) if slot >= 0 else 0.0
 
 
 ## How far the arm holding bay `bay_name`'s fighter of `wave` was last turned (0 up to 1 down).
@@ -131,7 +165,8 @@ func track_share(arm_name: String) -> float:
 	return float(_track.get(arm_name, 0.0))
 
 
-## Where the carriage holding bay `bay_name`'s fighter of `wave` stands now, in its section's frame (its origin on the hang point).
+## Where the carriage holding bay `bay_name`'s fighter of `wave` stands now, in its section's frame (its origin on the hang point;
+## it moves only with the track).
 func carriage_transform(bay_name: String, wave: int = 1) -> Transform3D:
 	var slot: int = _slot(bay_name, wave)
 	return _carriage_at(String(_bays[bay_name]["arm"]), slot) if slot >= 0 else Transform3D.IDENTITY
@@ -149,28 +184,55 @@ func _slot(bay_name: String, wave: int) -> int:
 	return int((_bays[bay_name]["slots"] as Array)[wave - 1])
 
 
-func _carriage_at(arm: String, slot: int) -> Transform3D:
+# A slot's place on the track now: at rest, or moved a slot forward with the conveyor.
+func _track_at(arm: String, slot: int) -> Transform3D:
 	var base: Transform3D = ((_carriages[arm] as Array)[slot] as Dictionary)["base"]
 	var forward: Vector3 = -(base.basis * Vector3.BACK).normalized()
 	return Transform3D(base.basis, base.origin + forward * float(_slot_m[arm]) * track_share(arm))
 
 
+func _turn(arm: String, slot: int) -> float:
+	return 0.5 * PI * float(_turns.get("%s/%d" % [arm, slot], 0.0))
+
+
+func _carriage_at(arm: String, slot: int) -> Transform3D:
+	return _track_at(arm, slot)
+
+
+# The arm turns with its fighter about the bearing at the posts' feet.
 func _arm_at(arm: String, slot: int) -> Transform3D:
-	var at: Transform3D = _carriage_at(arm, slot)
-	return Transform3D(at.basis * Basis(Vector3.RIGHT, 0.5 * PI * float(_turns.get("%s/%d" % [arm, slot], 0.0))), at.origin)
+	var at: Transform3D = _track_at(arm, slot)
+	var turn := Basis(Vector3.RIGHT, _turn(arm, slot))
+	return at * Transform3D(turn, _pivot - turn * _pivot)
+
+
+# A jaw on its upright hinge at its bar's fore end (placed in the arm's frame), swung toward the nose by its grip's share: down
+# the drop once the fighter hangs nose down.
+func _jaw_at(arm: String, slot: int, side: float) -> Transform3D:
+	var jaw: Dictionary = ((_jaws[arm] as Dictionary)[side] as Array)[slot]
+	var arm_base: Transform3D = ((_arms[arm] as Array)[slot] as Dictionary)["base"]
+	var hinge: Transform3D = arm_base.affine_inverse() * (jaw["base"] as Transform3D)
+	var fold := Basis(Vector3.UP, -side * _jaw_open_rad * float(_grips.get("%s/%d" % [arm, slot], 0.0)))
+	return _arm_at(arm, slot) * hinge * Transform3D(fold, Vector3.ZERO)
 
 
 func _upload(arm: String, slot: int) -> void:
-	var carriage: Dictionary = (_carriages[arm] as Array)[slot]
-	if carriage["mm"] != null:
-		MultiMeshUpload.set_instance_transform(carriage["mm"] as MultiMesh, int(carriage["index"]), _carriage_at(arm, slot))
+	_put(_carriages[arm], slot, _carriage_at(arm, slot))
 	var arms: Array = _arms.get(arm, [])
-	if slot < arms.size() and (arms[slot] as Dictionary)["mm"] != null:
-		MultiMeshUpload.set_instance_transform((arms[slot] as Dictionary)["mm"] as MultiMesh, int((arms[slot] as Dictionary)["index"]),
-				_arm_at(arm, slot))
+	_put(arms, slot, _arm_at(arm, slot) if slot < arms.size() else Transform3D.IDENTITY)
+	for side: float in (_jaws.get(arm, {}) as Dictionary):
+		var jaws: Array = _jaws[arm][side]
+		if slot < jaws.size() and slot < arms.size():
+			_put(jaws, slot, _jaw_at(arm, slot, side))
 
 
-## Lights arm `arm_name`'s bay for open doors (red) or shut ones (red and violet-white).
+func _put(instances: Array, slot: int, at: Transform3D) -> void:
+	if slot < instances.size() and (instances[slot] as Dictionary)["mm"] != null:
+		var one: Dictionary = instances[slot]
+		MultiMeshUpload.set_instance_transform(one["mm"] as MultiMesh, int(one["index"]), at)
+
+
+## Lights arm `arm_name`'s bay for open doors (red) or shut ones (red with some white).
 func set_open(arm_name: String, open: bool) -> void:
 	if not _lamps.has(arm_name) or bool(_open.get(arm_name, false)) == open:
 		return
@@ -190,8 +252,9 @@ func is_open(arm_name: String) -> bool:
 	return bool(_open.get(arm_name, false))
 
 
-## One launch's tick: its arms turned with their fighters, its track moved with the second wave, its bay lit red while any of its
-## doors is open, and the bay's lights (added to `rig` the first time) by its first fighter's carriage.
+## One launch's tick: its arms turned with their fighters and their grips opened as they drop, its track moved with the second wave,
+## its bay lit red while any of its doors is open, and the bay's lights (added to `rig` the first time) by its first fighter's
+## carriage.
 func show(seq: LaunchSequence, station: Station, rig: LightRig) -> void:
 	var open: Dictionary = {}  # arm name -> any door open
 	for i: int in seq.bays.size():
@@ -199,6 +262,7 @@ func show(seq: LaunchSequence, station: Station, rig: LightRig) -> void:
 		var arm: String = String(bay.get("arm", ""))
 		for wave: int in [1, 2]:
 			set_arm(String(bay["name"]), wave, seq.arm_share(i, wave))
+			set_grip(String(bay["name"]), wave, seq.grip_share(i, wave))
 		open[arm] = bool(open.get(arm, false)) or seq.door_share(i) > 0.0
 	for arm: String in open:
 		set_track(arm, seq.track_share())
@@ -239,11 +303,12 @@ static func _emitter(label: String, color: Color, energy: float) -> LightEmitter
 	return made
 
 
-## A launch ended at once: its arms up, its track at rest, its bay lit for shut doors.
+## A launch ended at once: its arms up and gripping, its track at rest, its bay lit for shut doors.
 func rest(seq: LaunchSequence) -> void:
 	for bay: Dictionary in seq.bays:
 		for wave: int in [1, 2]:
 			set_arm(String(bay["name"]), wave, 0.0)
+			set_grip(String(bay["name"]), wave, 0.0)
 		set_track(String(bay.get("arm", "")), 0.0)
 		set_open(String(bay.get("arm", "")), false)
 

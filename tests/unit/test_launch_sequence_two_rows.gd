@@ -142,3 +142,26 @@ func test_each_carriages_arm_turns_with_its_own_fighter_and_the_first_is_up_befo
 			break
 	assert_true(checked_move, "the track moved")
 	assert_eq(downs, [1, 1] as Array[int], "each carriage's arm down once, for its own fighter")
+
+
+func test_each_carriages_grip_holds_its_fighter_through_the_turn_and_opens_as_it_drops() -> void:
+	var seq := _launch(7)
+	var index: int = int(seq.fighter("F1")["bay"])
+	var opened_at: float = -1.0
+	for i: int in 4000:
+		seq.advance(DT, seq.drum_angle, 0.0)
+		var f1: Dictionary = seq.fighter("F1")
+		match int(f1["phase"]):
+			LaunchSequence.Phase.RACKED, LaunchSequence.Phase.ROTATING, LaunchSequence.Phase.HELD:
+				assert_eq(seq.grip_share(index, 1), 0.0, "holding by the cockpit until the drop")
+			LaunchSequence.Phase.DROPPING:
+				if seq.grip_share(index, 1) == 1.0 and opened_at < 0.0:
+					opened_at = seq.time_s - float(f1["drop_start"])
+			LaunchSequence.Phase.RELEASED:
+				assert_eq(seq.grip_share(index, 1), seq.arm_share(index, 1), "shutting as the arm swings back up")
+		if seq.fighter("F7")["phase"] != LaunchSequence.Phase.DROPPING and seq.fighter("F7")["phase"] != LaunchSequence.Phase.RELEASED:
+			assert_eq(seq.grip_share(index, 2), 0.0, "the second carriage's grip shut until its own fighter drops")
+		if seq.finished():
+			break
+	assert_between(opened_at, 0.0, LaunchSequence.GRIP_OPEN_S + 0.02, "open within the drop's first moments")
+	assert_eq(seq.grip_share(index, 1), 0.0, "shut again once the arm is up")

@@ -17,11 +17,13 @@ const FLIGHT_CHECK_S: float = 5.0
 const FLIGHT_STEP_S: float = 0.1
 
 
-## How a fighter of bounds `fighter_aabb` (its own frame) fits the arm `cobra_arm` lays out, in metres to spare (negative: it does not
-## fit): through the door nose first (`door_across_m`, `door_along_m`), turning in the clamp at the rack (`turn_ceiling_m` to the hall's
-## ceiling, `turn_floor_m` to the doors' plane, `turn_neighbour_m` to the next rack's stored fighter along the arm) and let go
-## (`release_tail_m`, its tail past the arm's top). Where the arm gives them, the deck's narrower well under each door
-## (`well_half_m`) is the door's room, and the track's slot spacing (`slot_pitch_m`) the next fighter's distance.
+## How a fighter of bounds `fighter_aabb` (its own frame) fits the arm `cobra_arm` lays out, in metres to spare (negative: it does
+## not fit): through the door nose first (`door_across_m`, `door_along_m`), turning in the clamp at the rack (`turn_ceiling_m` to
+## the hall's ceiling, `turn_floor_m` to the doors' plane, `turn_neighbour_m` to the next rack's stored fighter along the arm) and
+## let go (`release_tail_m`, its tail past the arm's top). It turns about the arm's bearing (`turn_pivot_m`, from where it hangs)
+## where the arm gives one, and drops beside the door's middle by the turn's sideways part. Where the arm gives them, the deck's
+## narrower well under each door (`well_half_m`) is the door's room, and the track's slot spacing (`slot_pitch_m`) the next
+## fighter's distance.
 static func clearances(fighter_aabb: AABB, arm: Dictionary, p_profile: LaunchProfile) -> Dictionary:
 	var floor_r: float = float(arm["door_floor_r"])
 	var hang_y: float = float(arm["hang_r"]) - floor_r
@@ -36,10 +38,13 @@ static func clearances(fighter_aabb: AABB, arm: Dictionary, p_profile: LaunchPro
 		corners.append(fighter_aabb.get_endpoint(i))
 	var launch: Basis = p_profile.launch_basis()
 	var stored: Basis = p_profile.stored_basis()
+	var pivot_m: Array = arm.get("turn_pivot_m", [0.0, 0.0])
+	var pivot := Vector3(0.0, float(pivot_m[0]), float(pivot_m[1]))
+	var aside: Vector3 = turn_shift(pivot, stored, launch) * Vector3(1.0, 0.0, 1.0)
 	var lo := Vector3.INF
 	var hi := -Vector3.INF
 	for c: Vector3 in corners:
-		var p: Vector3 = launch * c
+		var p: Vector3 = launch * c + aside
 		lo = lo.min(p)
 		hi = hi.max(p)
 	var turn_lo: float = INF
@@ -50,7 +55,7 @@ static func clearances(fighter_aabb: AABB, arm: Dictionary, p_profile: LaunchPro
 	for step: int in 61:
 		var b := Basis(qs.slerp(ql, float(step) / 60.0))
 		for c: Vector3 in corners:
-			var p: Vector3 = b * c
+			var p: Vector3 = turn_shift(pivot, stored, b) + b * c
 			turn_lo = minf(turn_lo, hang_y + p.y)
 			turn_hi = maxf(turn_hi, hang_y + p.y)
 			turn_z = maxf(turn_z, absf(p.z))
@@ -61,6 +66,20 @@ static func clearances(fighter_aabb: AABB, arm: Dictionary, p_profile: LaunchPro
 	return {"door_across_m": float(half[0]) - maxf(absf(lo.x), absf(hi.x)), "door_along_m": float(half[1]) - maxf(absf(lo.z), absf(hi.z)),
 			"turn_ceiling_m": turn_lo - ceiling_y, "turn_floor_m": -turn_hi,
 			"turn_neighbour_m": float(arm.get("slot_pitch_m", arm.get("pitch_m", 0.0))) - turn_z - stored_z, "release_tail_m": release_y + lo.y - top_y}
+
+
+## How far a fighter's middle moves as it turns from `stored` to `now` about `pivot` (from its middle, the same frame as the bases).
+static func turn_shift(pivot: Vector3, stored: Basis, now: Basis) -> Vector3:
+	return pivot - (now * stored.inverse()) * pivot
+
+
+## How fast a fighter turns from `stored` to `launch` (eased over `turn_s`, `u` of the way through), rad/s in the bases' frame.
+static func turn_rate(stored: Basis, launch: Basis, u: float, turn_s: float) -> Vector3:
+	var qs: Quaternion = stored.get_rotation_quaternion()
+	var delta_q: Quaternion = qs.inverse() * launch.get_rotation_quaternion()
+	if delta_q.w < 0.0:
+		delta_q = -delta_q  # the short way round, as the slerp turns it
+	return qs * delta_q.get_axis().normalized() * (delta_q.get_angle() * 6.0 * u * (1.0 - u) / turn_s)
 
 
 ## Room across between a nose-first fighter of bounds `fighter_aabb` and the leaves of `bay`'s door slid `share` of their way back

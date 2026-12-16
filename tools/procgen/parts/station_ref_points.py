@@ -18,6 +18,7 @@ from ..core import collision as col
 from . import station_hardpoints as sh
 from . import station_ref as ref
 from . import station_ref_cobra as cobra
+from . import station_ref_cobra_hall as cobra_hall
 from . import station_ref_collision as sc
 from . import station_ref_cargo_doors as cargo_doors
 from . import station_ref_docking as docking
@@ -255,7 +256,8 @@ def launch_clearance(frame_shapes: Sequence[col.Shape]) -> dict:
 
 def cobra_arm_layout() -> dict:
     """The launch doors' layout on one arm, with the 8 km station's keys: the doors set into the face and the bay under them
-    (``station_ref_cobra``), with the deck's narrower well under each door and the track's slot spacing."""
+    (``station_ref_cobra``), with the deck's narrower well under each door, the track's slot spacing, where the launch arm's bearing
+    sits about the hang point (the fighter turns about it) and how far its jaws swing open (``station_ref_cobra_hall``)."""
     centres = hatch_centres()
     row = [centres[0] - 0.5 * HATCH_PITCH_M, centres[-1] + 0.5 * HATCH_PITCH_M]
     x = [-cobra.HALL_HALF_X, cobra.HALL_HALF_X]
@@ -269,6 +271,7 @@ def cobra_arm_layout() -> dict:
         "section": [[-42.0, 497.0], [42.0, 497.0], [ARM_HALF_M, 575.0], [ARM_HALF_M, 617.0], [ARM_FACE_HALF_M, HATCH_R],
                     [-ARM_FACE_HALF_M, HATCH_R], [-ARM_HALF_M, 617.0], [-ARM_HALF_M, 575.0]],
         "creases_x": [-ARM_FACE_HALF_M, ARM_FACE_HALF_M], "hang_r": cobra.HANG_R, "release_r": cobra.RELEASE_R,
+        "turn_pivot_m": list(cobra_hall.PIVOT), "jaw_open_deg": cobra_hall.JAW_OPEN_DEG,
         "staging_x": 0.0, "staging_r": cobra.HANG_R,
         "arms": [{"name": n, "wing": w, "angle_deg": a, "bow_view_deg": b, "bays": [f"cobra_bay_{w}_{k + 1}" for k in range(len(centres))]}
                  for n, w, a, b in zip(sh.ARM_NAMES, sh.WINGS, sc.ARMS, sh.BOW_VIEW_DEG, strict=True)],

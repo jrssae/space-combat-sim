@@ -1,15 +1,15 @@
 class_name LaunchSequence
 extends RefCounted
-## One wing's launch from its Cobra arm (M7-T08, D76, AC7; Q3 as corrected): up to twelve Starfuries, six on the racks over the arm's
-## six doors (wave 1) and six in the second row (wave 2). Starfuries launch front first (maintainer): stored on the rack at 90 degrees
-## to the launch, each one's door opens and the clamp turns it nose-out (`rotate_s`), then it drops nose first down its rail and is let
-## go past the release point with the drum's surface velocity plus the rail's speed along the drop direction. The ejection is quick
-## (`drop_s`, under a second), and a wave's doors fire in turn along the arm a seeded 0.25 to 0.5 s apart (maintainer, after the
-## show's launch). The second row moves
-## onto the racks once they are free and drops `wave_gap_s` after the first wave's last release. On a track (a bay's `conveyor`,
-## the reference station's) the second wave waits between the doors and the whole track moves it forward together, once the first
-## wave has gone and its arms are back up (`track_share`). Pure: it lives in the drum's frame
-## and is told the drum's angle each tick, so a rebase or the drum's turn moves nothing in it.
+## One wing's launch from its Cobra arm (M7-T08, D76, AC7; Q3 as corrected): up to twelve Starfuries, six on the racks over the
+## arm's six doors (wave 1) and six in the second row (wave 2). Starfuries launch front first (maintainer): stored on the rack at
+## 90 degrees to the launch, each one's door opens and the clamp turns it nose-out (`rotate_s`; about its arm's bearing where the
+## layout gives one, `turn_pivot_m`), then it drops nose first down its rail and is let go past the release point with the drum's
+## surface velocity plus the rail's speed along the drop direction. The ejection is quick (`drop_s`, under a second), and a wave's
+## doors fire in turn along the arm a seeded 0.25 to 0.5 s apart (maintainer, after the show's launch). The second row moves onto
+## the racks once they are free and drops `wave_gap_s` after the first wave's last release. On a track (a bay's `conveyor`, the
+## reference station's) the second wave waits between the doors and the whole track moves it forward together, once the first wave
+## has gone and its arms are back up (`track_share`). Pure: it lives in the drum's frame and is told the drum's angle each tick, so
+## a rebase or the drum's turn moves nothing in it.
 ##
 ## Hold under the spine: a drop waits until the arm and the fighter's way out stay clear of the blocked sectors (`LaunchFit`).
 ##
@@ -23,6 +23,8 @@ const DOOR_NAMES: PackedStringArray = ["closed", "opening", "open", "closing"]
 const EPS_S: float = 1e-6
 ## How long a launch arm takes to swing back up after its fighter is let go (the second row reaches the rack in `row_move_s`).
 const ARM_RETURN_S: float = 3.0
+## How long a launch arm's grip takes to open once the drop begins.
+const GRIP_OPEN_S: float = 0.08
 
 var valid: bool = false
 var error: String = ""
@@ -50,6 +52,7 @@ var slots: Array[PackedFloat64Array] = []
 var seed_value: int = 0
 
 var _hardpoints: StationHardpoints = null
+var _pivot := Vector3.ZERO  # what the fighter turns about from where it hangs, door frame (`cobra_arm`'s `turn_pivot_m`)
 
 
 ## A launch of `ids` from `wing_name`'s arm: the first six take the racks, starting at door `first_door`, then the doors aft of it
@@ -177,6 +180,17 @@ func arm_share(bay_index: int, wave: int = 0) -> float:
 	return share
 
 
+## How far the grip holding a bay's `wave` fighter (1 or 2) by its cockpit has opened now: 0 holding to 1 open. It opens in
+## `GRIP_OPEN_S` as the drop begins, so the fighter slides out nose first, and shuts as the arm swings back up.
+func grip_share(bay_index: int, wave: int) -> float:
+	for f: Dictionary in fighters:
+		if int(f["bay"]) == bay_index and int(f["wave"]) == wave and f["phase"] == Phase.DROPPING:
+			return smoothstep(0.0, 1.0, clampf((time_s - float(f["drop_start"])) / GRIP_OPEN_S, 0.0, 1.0))
+		if int(f["bay"]) == bay_index and int(f["wave"]) == wave and f["phase"] == Phase.RELEASED:
+			return arm_share(bay_index, wave)
+	return 0.0
+
+
 ## How far the track has carried the second wave forward: 0 at rest to 1 over its doors (eased, as the fighters on it move). 0
 ## without a second wave.
 func track_share() -> float:
@@ -230,7 +244,7 @@ func release_speed(bay: Dictionary) -> float:
 
 ## Where a nose-first fighter is let go: the station's release point, `release_extra_m` further out along the drop.
 func release_point(bay: Dictionary) -> Vector3:
-	return (bay["release"] as Vector3) + (bay["release_direction"] as Vector3).normalized() * profile.release_extra_m
+	return (bay["release"] as Vector3) + (bay["release_direction"] as Vector3).normalized() * profile.release_extra_m + _aside(bay)
 
 
 ## The stored attitude in the drum's frame (the profile's, in the bay's door frame).
@@ -461,7 +475,7 @@ func _local_point(f: Dictionary, bay: Dictionary) -> Vector3:
 			return LaunchFit.along(rail, u * u * LaunchFit.path_length(rail))
 		Phase.RELEASED:
 			return release_point(bay)
-	return bay["rail_start"]
+	return (bay["rail_start"] as Vector3) + _shift(f, bay)
 
 
 # Against the drum: along the second row's path or down the rail.
@@ -479,6 +493,8 @@ func _local_velocity(f: Dictionary, bay: Dictionary) -> Vector3:
 			return LaunchFit.tangent(rail, u * u * length) * (2.0 * length * u / profile.drop_s)
 		Phase.RELEASED:
 			return (bay["release_direction"] as Vector3).normalized() * release_speed(bay)
+		Phase.ROTATING:
+			return _local_turn_rate(f, bay).cross(_shift(f, bay) - door_frame(bay).basis * _pivot)
 	return Vector3.ZERO
 
 
@@ -494,12 +510,7 @@ func _local_turn_rate(f: Dictionary, bay: Dictionary) -> Vector3:
 	if f["phase"] != Phase.ROTATING or profile.rotate_s <= 0.0:
 		return Vector3.ZERO
 	var u: float = clampf((time_s - float(f["step_since"])) / profile.rotate_s, 0.0, 1.0)
-	var qs: Quaternion = profile.stored_basis().get_rotation_quaternion()
-	var delta_q: Quaternion = qs.inverse() * profile.launch_basis().get_rotation_quaternion()
-	if delta_q.w < 0.0:
-		delta_q = -delta_q  # the short way round, as the slerp turns it
-	var axis: Vector3 = qs * delta_q.get_axis().normalized()
-	return door_frame(bay).basis * axis * (delta_q.get_angle() * 6.0 * u * (1.0 - u) / profile.rotate_s)
+	return door_frame(bay).basis * LaunchFit.turn_rate(profile.stored_basis(), profile.launch_basis(), u, profile.rotate_s)
 
 
 func _state(point: Vector3, rail_velocity: Vector3, basis: Basis, drum_pivot: Vector3, turn_rate: Vector3 = Vector3.ZERO) -> Dictionary:
@@ -510,8 +521,21 @@ func _state(point: Vector3, rail_velocity: Vector3, basis: Basis, drum_pivot: Ve
 			"angular": omega + turn * turn_rate}
 
 
+# Down the rail from where the turn left the fighter: beside the station's rail by the turn's sideways part (`_aside`), and shorter
+# by its part along the rail.
 func _rail(bay: Dictionary) -> Array[Vector3]:
-	return [bay["rail_start"], bay["rail_end"], release_point(bay)] as Array[Vector3]
+	return [(bay["rail_start"] as Vector3) + _shift({"turn": 1.0}, bay), (bay["rail_end"] as Vector3) + _aside(bay),
+			release_point(bay)] as Array[Vector3]
+
+
+func _aside(bay: Dictionary) -> Vector3:
+	var shift: Vector3 = _shift({"turn": 1.0}, bay)
+	return shift - shift.project((bay["rail_end"] as Vector3) - (bay["rail_start"] as Vector3))
+
+
+# How far the fighter's middle has moved from where it hangs as it turns about its arm's bearing (`_pivot`), drum frame.
+func _shift(f: Dictionary, bay: Dictionary) -> Vector3:
+	return LaunchFit.turn_shift(door_frame(bay).basis * _pivot, stored_basis(bay), _local_basis(f, bay))
 
 
 # --- setup -------------------------------------------------------------------------------------------------------------
@@ -544,6 +568,8 @@ func _setup(hardpoints: StationHardpoints, wing_name: String, ids: PackedStringA
 	if arm.is_empty():
 		return "the cobra_arm layout has no arm for wing '%s'" % wing_name
 	arm_angle_deg = float(arm.get("angle_deg", 0.0))
+	var pivot: Array = hardpoints.cobra_arm.get("turn_pivot_m", [0.0, 0.0])
+	_pivot = Vector3(0.0, float(pivot[0]), float(pivot[1]))
 	var per_wave: int = bays.size()
 	if first_door < 1 or first_door > per_wave:
 		return "wing %s has doors 1 to %d, not %d" % [wing_name, per_wave, first_door]

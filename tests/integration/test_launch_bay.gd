@@ -18,8 +18,15 @@ func _expected_release(bay_name: String) -> Dictionary:
 	var bay: Dictionary = station.hardpoints.bay(bay_name)
 	var profile: LaunchProfile = main.launches.profile
 	var out: Vector3 = (bay["release_direction"] as Vector3).normalized()
-	var point: Vector3 = (bay["release"] as Vector3) + out * profile.release_extra_m
-	var rail: float = (bay["rail_end"] as Vector3).distance_to(bay["rail_start"]) + point.distance_to(bay["rail_end"])
+	# The fighter turns about its arm's bearing where the layout gives one, and drops from where the turn left it.
+	var pivot: Array = station.hardpoints.cobra_arm.get("turn_pivot_m", [0.0, 0.0])
+	var shift: Vector3 = LaunchSequence.door_frame(bay).basis * LaunchFit.turn_shift(Vector3(0.0, float(pivot[0]), float(pivot[1])),
+			profile.stored_basis(), profile.launch_basis())
+	var aside: Vector3 = shift - shift.project((bay["rail_end"] as Vector3) - (bay["rail_start"] as Vector3))
+	var start: Vector3 = (bay["rail_start"] as Vector3) + shift
+	var end: Vector3 = (bay["rail_end"] as Vector3) + aside
+	var point: Vector3 = (bay["release"] as Vector3) + out * profile.release_extra_m + aside
+	var rail: float = start.distance_to(end) + point.distance_to(end)
 	return {"point": point, "velocity": out * (2.0 * rail / profile.drop_s), "nose": out}
 
 
@@ -45,8 +52,10 @@ func test_the_scenario_starts_the_player_on_its_rack_with_the_wingmen_beside() -
 	# Carried with the drum: a second later still on its rack, which has moved some 36 m with the turn.
 	var before: Vector3 = main.ship.global_position
 	await _ticks(60)
-	var rack_now: Vector3 = _on_drum(station.hardpoints.bay("cobra_bay_alpha_3")["rail_start"])
+	var seq: LaunchSequence = main.launches.launches[0]["seq"]
+	var rack_now: Vector3 = _on_drum(seq.local_pose(main.combatant.display_name).origin)  # its turn about a bearing may have begun
 	assert_almost_eq(main.ship.global_position, rack_now, Vector3.ONE * 0.05, "still on the rack")
+	assert_lt(rack_now.distance_to(_on_drum(station.hardpoints.bay("cobra_bay_alpha_3")["rail_start"])), 0.5, "where it hangs")
 	assert_gt(main.ship.global_position.distance_to(before), 25.0, "which turned with the drum")
 	var hang: Vector3 = station.hardpoints.bay("cobra_bay_alpha_3")["rail_start"]
 	assert_almost_eq(main.ship.linear_velocity.length(), station.spin.rate_rad_s * Vector2(hang.x, hang.y).length(), 0.5,
@@ -116,7 +125,9 @@ func test_a_starfury_fits_the_real_arm_nose_first() -> void:
 	var fit: Dictionary = LaunchSequence.clearances(box, station.hardpoints.cobra_arm, main.launches.profile)
 	gut.p("clearances: %s" % fit)
 	for key: String in fit:
-		assert_gt(float(fit[key]), 1.0, "%s: %.2f m to spare" % [key, fit[key]])
+		# The reference arm turns it about a bearing: its bounds' corners pass 0.25 m inside the doors' plane, its mesh about 1.2 m.
+		var least: float = 0.2 if key == "turn_floor_m" and station.hardpoints.cobra_arm.has("turn_pivot_m") else 1.0
+		assert_gt(float(fit[key]), least, "%s: %.2f m to spare" % [key, fit[key]])
 	var seq: LaunchSequence = main.launches.launches[0]["seq"]
 	for bay: Dictionary in seq.bays:
 		assert_almost_eq(seq.stored_pose_offset_deg(bay), 0.0, 0.5, "%s: the station's rack pose is the stored pose" % bay["name"])

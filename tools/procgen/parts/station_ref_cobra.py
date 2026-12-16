@@ -5,11 +5,11 @@ The model's hatches stand shut on the arm's face: a panel 1.4 m proud of the red
 Here the six launch hatches (the seventh, under the arm's neck, stays shut) lose their panels and the plate under them, and a door
 sits 1 m down in each opening, inside the frame: two toothed leaves meeting on a sawtooth seam that slide apart across the arm into
 a slot in the structure, as on the 8 km station (``station_props.door_leaf``), their faces the model's own hatch texture. Under the
-doors one cramped bay an arm runs the whole row (``station_ref_cobra_hall``): a track down the arm whose launch carriages hold each
-Starfury over its door, the second wave waiting between the doors on the same track.
+doors one cramped bay an arm runs the whole row (``station_ref_cobra_hall``): a track down the ceiling whose truss towers hold each
+Starfury by its cockpit over its door, the second wave waiting between the doors on the same track.
 
 Everything new is a prop (``core/near_props``) of the drum's waist section: the leaves (one kind a door and side, an instance an arm,
-so the game slides them), the bays, their carriages and arms (an instance an arm, a carriage and arm a track slot). Frames: the
+so the game slides them), the bays, their carriages, arms and jaws (an instance an arm, one of each a track slot). Frames: the
 station frame (x starboard, y up, z aft from the bow tip), and an arm's frame as it stands on top (x across, y out from the axis, z
 aft), turned to its angle by ``station_hardpoints._arm_turn``.
 """
@@ -70,23 +70,27 @@ ATLAS_H = 2 * CELL_H
 SWATCH_CELL = 1
 GLOW = lin(BAY_GLOW)
 # The show's bay (references/cobra bay interior references): grey metal throughout, the rust red of the stills is the red light's;
-# point lamps red and violet-white with the doors shut, red while they are open; yellow and black hazard stripes, orange canisters
+# point lamps red with some white with the doors shut, red while they are open; yellow and black hazard stripes, orange canisters
 # and blue and green panel lights as small details.
-WHITE_GLOW, RED_GLOW, DIM_RED = (0.86, 0.8, 1.0), (1.0, 0.07, 0.03), (0.45, 0.03, 0.015)
+WHITE_GLOW, RED_GLOW, DIM_RED = (0.9, 0.88, 1.0), (1.0, 0.07, 0.03), (0.45, 0.03, 0.015)
 PAINTS = (  # the swatch cell's columns
-    sp.Swatch((0.30, 0.31, 0.32), 0.5, 0.6),  # grey metal: the girders, the carriages, the arms
-    sp.Swatch((0.22, 0.225, 0.23), 0.6, 0.5),  # darker grey: the walls, the ceiling, the slot
-    sp.Swatch((0.20, 0.20, 0.20), 0.65, 0.3),  # the deck
+    sp.Swatch((0.19, 0.195, 0.20), 0.5, 0.6),  # grey metal: the girders, the track
+    sp.Swatch((0.16, 0.163, 0.167), 0.6, 0.5),  # darker grey: the walls, the ceiling, the slot
+    sp.Swatch((0.15, 0.15, 0.15), 0.65, 0.3),  # the deck
     sp.Swatch((0.55, 0.40, 0.04), 0.5, 0.2),  # hazard yellow
-    sp.Swatch((0.9, 0.88, 0.95), 0.4, 0.0, WHITE_GLOW),  # a violet-white lamp
+    sp.Swatch((0.2, 0.2, 0.22), 0.4, 0.0, WHITE_GLOW),  # a white lamp (the stills' white is faintly violet)
     sp.Swatch((0.6, 0.05, 0.03), 0.4, 0.0, RED_GLOW),  # a red lamp
     sp.Swatch((0.4, 0.04, 0.02), 0.4, 0.0, DIM_RED),  # a red marker, always lit
     sp.Swatch((0.03, 0.03, 0.03), 0.6, 0.2),  # hazard black
     sp.Swatch((0.75, 0.22, 0.02), 0.5, 0.1),  # a canister's orange
     sp.Swatch((0.05, 0.12, 0.40), 0.4, 0.0, (0.04, 0.14, 0.5)),  # a blue panel light
     sp.Swatch((0.10, 0.45, 0.08), 0.4, 0.0, (0.08, 0.4, 0.05)),  # a green panel light
+    sp.Swatch((0.24, 0.245, 0.25), 0.35, 0.8),  # worn steel: the bearings, knuckles and axles
+    sp.Swatch((0.12, 0.124, 0.128), 0.55, 0.6),  # dark grey metal: the launch carriages, arms and jaws, as in the stills
+    sp.Swatch((0.14, 0.144, 0.15), 0.45, 0.7),  # their steel
 )
-MACHINERY, STEEL, DECK, HAZARD, WHITE, RED, MARKER, BLACK, ORANGE, BLUE, GREEN = range(len(PAINTS))
+(MACHINERY, STEEL, DECK, HAZARD, WHITE, RED, MARKER, BLACK, ORANGE, BLUE, GREEN, BRIGHT, LAUNCHER,
+ LAUNCHER_STEEL) = range(len(PAINTS))
 EMISSIVE_STRENGTH = sp.EMISSIVE_STRENGTH
 
 
@@ -370,14 +374,15 @@ def leaf_kind(number: int, side: float) -> str:
 
 def kinds() -> list[PropKind]:
     # The leaves' faces are the hull's, in the sun and the floods as the hatches round them; the bays stand inside the arm, out of
-    # the sun. A leaf is a kind a door so the game slides each on its own; the carriages and their arms one kind each, an instance a
-    # track slot; the lamps two kinds an arm's bay, one drawn at a time.
+    # the sun. A leaf is a kind a door so the game slides each on its own; the carriages, arms and each side's jaws one kind
+    # each, an instance a track slot; the lamps two kinds an arm's bay, one drawn at a time.
     from . import station_ref_cobra_hall as hall  # noqa: PLC0415 - it builds on this module
 
     doors = range(1, HATCHES - FIRST_HATCH + 1)
     out = [PropKind(leaf_kind(n, side), door_leaf(side), LEAF_RANGE_M) for n in doors for side in (1.0, -1.0)]
     return out + [PropKind(hall.CARRIAGE_KIND, hall.carriage(), NEAR_M, interior=True),
                   PropKind(hall.ARM_KIND, hall.launch_arm(), NEAR_M, interior=True),
+                  *[PropKind(kind, hall.jaw(side), NEAR_M, interior=True) for side, kind in hall.JAW_KINDS.items()],
                   PropKind("cobra_hall", hall.hall(), NEAR_M, interior=True),
                   PropKind("cobra_hall_white", hall.lamps(False), NEAR_M, interior=True),
                   PropKind("cobra_hall_red", hall.lamps(True), NEAR_M, interior=True)]
@@ -388,8 +393,8 @@ def _place(turn: np.ndarray, at: Sequence[float], shift: np.ndarray) -> np.ndarr
 
 
 def groups(section: str, shift: np.ndarray) -> list[PropGroup]:
-    """The leaves (a group a leaf of each door: an instance an arm), the carriages and arms (an instance a slot of each arm's track,
-    arm by arm) and the bays (one an arm), in the frame of ``section``: the station frame moved by ``shift``."""
+    """The leaves (a group a leaf of each door: an instance an arm), the carriages, arms and jaws (an instance a slot of each
+    arm's track, arm by arm) and the bays (one an arm), in the frame of ``section``: the station frame moved by ``shift``."""
     from . import station_ref_cobra_hall as hall  # noqa: PLC0415
 
     turns = [_arm_turn(a) for a in ARMS]
@@ -399,6 +404,10 @@ def groups(section: str, shift: np.ndarray) -> list[PropGroup]:
            for n in range(1, len(centres) + 1) for side in (1.0, -1.0)]
     for kind in (hall.CARRIAGE_KIND, hall.ARM_KIND):
         out.append(PropGroup(kind, section, tuple(_place(t, (0.0, HANG_R, z), shift) for t in turns for z in hall.slot_z())))
+    hx, hy, hz = hall.JAW_HINGE
+    for side, kind in hall.JAW_KINDS.items():  # a jaw on its hinge at its bar's fore end
+        out.append(PropGroup(kind, section, tuple(_place(t, (side * hx, HANG_R + hy, z + hz), shift) for t in turns
+                                                  for z in hall.slot_z())))
     for kind in ("cobra_hall", "cobra_hall_white", "cobra_hall_red"):
         out.append(PropGroup(kind, section, tuple(_place(t, (0.0, DOOR_R, 0.5 * (z0 + z1)), shift) for t in turns)))
     return out

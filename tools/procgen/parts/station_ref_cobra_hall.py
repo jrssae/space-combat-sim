@@ -2,19 +2,21 @@
 (2026-12-15) to the show's stills (``references/cobra bay interior references``): a cramped bay with a low ceiling, the structure a
 few metres from each Starfury.
 
-The doors are in the floor (the spin's down is out from the axis). Two I-beam rails run down the arm under the ceiling's beams:
-the track. From it hang the launch carriages, as the 8 km station's bay holds its fighters from above: trolleys on the rails, a
-bridge between them and a heavy truss tower down from each to a bearing beside the fighter, a carriage a track slot; the deck stays
-clear. Each holds its Starfury over its door in its launch arm, a clamp over the fighter's back (a lattice bar across over the
-upper pods, pads on the pods) on side arms turning in the towers' bearings, which turns the fighter nose down through the open
-door and lets it go down the rail. The slots are half the doors' pitch apart: the first wave hangs over the
-doors, the second waits on the same track between them, aft of its door, and once the first wave has gone and its arms are back up the
-whole track moves forward a slot, as a conveyor, bringing the second wave over the doors. Grey metal everywhere, lit red with some
-violet-white while the doors are shut and red while they are open; hazard stripes, orange canisters and blue and green panel lights
-as the stills' small details.
+The doors are in the floor (the spin's down is out from the axis). A track runs down the bay's middle on the ceiling's beams, and
+from it hang the launch carriages, after the show: a trolley on the track and a tall truss tower under it, a carriage a track slot,
+the tower behind its fighter; the deck stays clear. Three posts come straight down from each tower's foot behind the fighter's
+body; the one joint is a bearing at their feet, where the arm's crossbar turns. The arm bends 90 degrees from it into two bars that
+run fore between the upper and lower wings, and at each bar's end a jaw bends in and squeezes the cockpit's side; nothing crosses
+its front or top. The fighter turns nose down with the arm about the bearing (``PIVOT``, the layout's ``turn_pivot_m``, which
+``LaunchSequence`` turns it about), and once it hangs nose down over its open door the jaws drop open (toward the nose) and it
+slides off the bars and falls through; they fold back to 90 degrees as the arm returns. The slots are half the doors' pitch apart:
+the first wave hangs over the doors, the second waits on the same track between them, aft of its door, and once the first wave has
+gone and its arms are back up the whole track moves forward a slot, as a conveyor, bringing the second wave over the doors. Grey
+metal everywhere; red lamps with some white beside the track while the doors are shut, all red while they are open; a red lamp on
+each tower; hazard stripes, orange canisters and blue and green panel lights as the stills' small details.
 
 Frames: the bay's (``hall``, ``lamps``) is the arm's with its origin on the doors' plane at the row's middle; a carriage's and its
-arm's has its origin on the turn's axis (the hang point) at its slot, y out toward the deck.
+arm's have their origin at the hang point of its slot, y out toward the deck; a jaw's is its hinge's.
 """
 
 from __future__ import annotations
@@ -26,28 +28,43 @@ import numpy as np
 
 from ..core.geometry import Mesh
 from . import station_ref_cobra as cobra
-from .station_ref_cobra import BLACK, BLUE, DECK, GREEN, HAZARD, MACHINERY, MARKER, ORANGE, RED, STEEL, WHITE, _Builder
+from .station_ref_cobra import (BLACK, BLUE, BRIGHT, DECK, GREEN, HAZARD, LAUNCHER, LAUNCHER_STEEL, MACHINERY, MARKER, ORANGE, RED,
+                                STEEL, WHITE, _Builder)
 
 CARRIAGE_KIND, ARM_KIND = "launch_carriage", "launch_arm"
+JAW_KINDS = {1.0: "launch_jaw_xpos", -1.0: "launch_jaw_xneg"}  # the grip's two jaws, by the side of the arm's x they close from
 SLOTS = 2 * (cobra.HATCHES - cobra.FIRST_HATCH)  # two fighters a door: the first wave over it, the second aft of it
 
-# About the hang point (y out, toward the deck): the ceiling's beams, the track's rails under them, the carriage's trolleys, bridge
-# and towers, and the arm's bearings, side arms and clamp. The towers hang 4.2 m beside a Starfury's wings.
+# About the hang point (y out, toward the deck; the fighter's top faces -y, its nose -z): the ceiling's beams, the track under
+# them on the bay's middle, a carriage's trolley on the track and the truss tower hanging from it, and the arm on its posts' feet.
 FLOOR_Y = cobra.DECK_R - cobra.HANG_R
 CEILING_Y = cobra.CEILING_R - cobra.HANG_R
 CEILING_BEAM_M = 0.8
-TRACK_X, TRACK_W = 12.7, 1.0  # each rail's middle across the arm and its flanges' width
-TRACK_Y = (CEILING_Y + CEILING_BEAM_M, CEILING_Y + CEILING_BEAM_M + 0.8)  # a rail's top (on the beams) and underside
+TRACK_W = 1.6  # the track's flanges, across
+TRACK_Y = (CEILING_Y + CEILING_BEAM_M, CEILING_Y + CEILING_BEAM_M + 1.0)  # its top (on the beams) and underside
 FLANGE_Y = TRACK_Y[1] - 0.2  # the top of its lower flange, where the trolleys' wheels run
-TOWER_X = (11.9, 13.5)
-LEG_Z = 2.2
-BRIDGE_Y = (-8.7, -7.9)  # the bridge's top and underside, toward the axis
-TOWER_FOOT_Y = 1.6  # the towers end a little past the bearings, far off the deck
-HUB_X = (9.6, 11.9)
-SIDE_X = (10.1, 11.1)
-# The Starfury's upper pods in its own frame (+y its top: ``cobra_bay.FURY_POD``): |x|, top, z. The clamp's pads sit on their tops.
-FURY_POD = (5.53, 3.21, 0.77)
-CLAMP_Y = (-(FURY_POD[1] + 1.4), -(FURY_POD[1] + 0.8))  # the clamp's bar across over the pods, toward the axis
+TROLLEY_HALF = (1.2, 1.8)  # a trolley's half width and half length
+TOWER_TOP_Y = TRACK_Y[1] + 0.4  # the tower's top, on the trolley's saddle
+TOWER_X = (1.0, 1.4)  # a tower leg's inner and outer faces, either side of the arm's beam
+LEG_Z = 0.45  # each leg's two chords, fore and aft of the tower's middle
+TOWER_FOOT_Y = -4.2  # the foot's underside, 2.6 m over the cabin's top
+# The arm's one joint: a bearing at the feet of the tower's three posts behind the fighter, across (along x), at the bars' level.
+# The fighter turns nose down about it with the arm (``turn_pivot_m``); the tower and its posts stay put.
+PIVOT = (0.1, 1.8)  # y and z from the hang point: nothing of the Starfury inside |x| 2.3 m lies past z 1.31
+# The grip: the arm comes down behind the fighter and bends 90 degrees into two bars fore between the
+# upper and lower wings, in the slot either side of the body (``FURY_SLOT``: from |x|, the slot's y span in the arm's frame);
+# at each bar's fore end a jaw bends in and squeezes the cockpit's side, just aft of the canopy. Nothing crosses its front or top.
+FURY_SLOT = ((1.85, (-0.306, 0.636)), (2.2, (-0.617, 0.73)))
+BAR_X = (1.9, 2.2)  # a bar's inner and outer faces
+BAR_Y = (-0.15, 0.35)  # its top and underside
+GRIP_Z = (-2.95, -2.65)  # the jaws' span along the cockpit's side
+PAD_IN = ((1.33, -2.95, -2.8), (1.42, -2.8, -2.65))  # a pad's inner face, stepped to the cockpit's taper aft, and its z span
+PAD_X = 1.6  # the pads' outer face, where the jaw's beam meets them
+PAD_Y = (-0.45, 0.3)  # the pads up and down the cockpit's side
+JAW_HINGE = (BAR_X[1], 0.5 * sum(BAR_Y), GRIP_Z[1])  # a jaw's hinge (for the +x jaw; mirrored): upright, at its bar's fore end
+JAW_OPEN_DEG = 90.0  # the jaws drop open toward the nose (down, once it hangs nose down), into line outside their bars
+POST_X = ((-0.25, 0.25), (1.45, 1.85))  # the middle post and a side one (mirrored), each over a bearing on the crossbar
+FURY_POD = (5.53, 3.21, 0.77)  # the Starfury's upper pods (``cobra_bay.FURY_POD``): the tower stands inside them
 
 
 def slot_z() -> list[float]:
@@ -89,76 +106,100 @@ def _prism(b: _Builder, x: float, z: float, radius: float, ys: tuple[float, floa
             b.quad(pts, (0.0, facing * math.copysign(1.0, y1 - y0), 0.0), column)
 
 
+def _sbox(b: _Builder, p: Sequence[float], q: Sequence[float], column: int) -> None:
+    """A box between two corners in any order."""
+    b.box(np.minimum(p, q), np.maximum(p, q), column)
+
+
 def carriage() -> Mesh:
-    """One launch carriage at rest, hung from the track: a trolley on each rail, the bridge between them clear over the fighter's
-    turn, and a truss tower down from each trolley to the bearing for the arm at the hang point."""
+    """One launch carriage: a trolley on the ceiling's track and a truss tower hanging from it behind the fighter: two braced legs,
+    an X between their tops, a crossbeam with a red lamp (the show's tower), a spine down the middle and hydraulic rods on the legs'
+    feet; from the foot three posts straight down to the bearings the arm turns in. It runs along the track a slot with the
+    conveyor and stands still while its arm turns the fighter (``StationLaunchHall``)."""
     b = _Builder()
-    top, under = BRIDGE_Y
-    x0, x1 = TOWER_X
-    plate_top = TRACK_Y[0] + 0.2
+    tw, tl = TROLLEY_HALF
+    half = 0.5 * TRACK_W
+    # The trolley: side plates outside the track's flanges, a saddle under it, wheels on its lower flange.
     for s in (-1.0, 1.0):
-        lo_x, hi_x = sorted((s * x0, s * x1))
-        # The trolley: side plates either side of the rail's lower flange, a saddle under it, wheels on it.
-        for xp in (TRACK_X - 0.5 * TRACK_W - 0.35, TRACK_X + 0.5 * TRACK_W):
-            lo, hi = sorted((s * xp, s * (xp + 0.35)))
-            b.box((lo, plate_top, -3.0), (hi, under, 3.0), STEEL)
-        lo, hi = sorted((s * (TRACK_X - 0.5 * TRACK_W - 0.35), s * (TRACK_X + 0.5 * TRACK_W + 0.35)))
-        b.box((lo, TRACK_Y[1] + 0.05, -3.0), (hi, under, 3.0), MACHINERY)
-        _stripes(b, (lo - 0.02, TRACK_Y[1] + 0.25, -3.0), (hi + 0.02, TRACK_Y[1] + 0.55, 3.0), 2)
-        for xw in (TRACK_X - 0.45, TRACK_X + 0.2):
-            for zw in (-LEG_Z, LEG_Z):
-                lo, hi = sorted((s * xw, s * (xw + 0.25)))
-                b.box((lo, plate_top + 0.05, zw - 0.45), (hi, FLANGE_Y, zw + 0.45), MACHINERY)  # a wheel on the flange
-        # The tower: four legs from the trolley down past the bearing, braced on every face, and the cross-head round the bearing.
-        for xl in (x0, x1):
-            for zl in (-LEG_Z, LEG_Z):
-                b.box((s * xl - 0.3, under, zl - 0.3), (s * xl + 0.3, TOWER_FOOT_Y, zl + 0.3), MACHINERY)
-            _web(b, (s * xl, TOWER_FOOT_Y - 0.3, -LEG_Z), (s * xl, under + 0.3, -LEG_Z), (0.0, 0.0, 2.0 * LEG_Z), 5)
-        for zl in (-LEG_Z, LEG_Z):
-            _web(b, (lo_x, TOWER_FOOT_Y - 0.3, zl), (lo_x, under + 0.3, zl), (hi_x - lo_x, 0.0, 0.0), 6, 0.18)
-        b.box((lo_x - 0.05, -1.3, -LEG_Z - 0.35), (hi_x + 0.05, 1.3, LEG_Z + 0.35), MACHINERY)  # the cross-head round the bearing
-        _stripes(b, (lo_x - 0.1, TOWER_FOOT_Y, -LEG_Z - 0.4), (hi_x + 0.1, TOWER_FOOT_Y + 0.4, LEG_Z + 0.4), 2)  # its foot
-        b.box((min(s * x1, s * (x1 + 0.15)), -4.3, -0.3), (max(s * x1, s * (x1 + 0.15)), -3.9, 0.3), MARKER)
-    inner = TRACK_X - 0.5 * TRACK_W - 0.35
-    for zl in (-LEG_Z, LEG_Z):  # the bridge: two chords across between the trolleys, braced
-        b.box((-inner, top, zl - 0.3), (inner, top + 0.35, zl + 0.3), MACHINERY)
-        b.box((-inner, under - 0.35, zl - 0.3), (inner, under, zl + 0.3), MACHINERY)
-        _web(b, (-inner + 0.3, top + 0.2, zl), (inner - 0.3, top + 0.2, zl), (0.0, under - top - 0.4, 0.0), 12, 0.18)
-        b.box((-0.3, under, zl - 0.3), (0.3, under + 0.15, zl + 0.3), MARKER)
-    for xt in (-inner + 0.3, -4.0, 4.0, inner - 0.3):
-        b.box((xt - 0.25, top, -LEG_Z), (xt + 0.25, top + 0.3, LEG_Z), MACHINERY)
+        _sbox(b, (s * (half + 0.05), TRACK_Y[0] + 0.15, -tl), (s * tw, TRACK_Y[1] + 0.4, tl), LAUNCHER_STEEL)
+        for zw in (-tl + 0.5, tl - 0.5):
+            _sbox(b, (s * 0.25, FLANGE_Y - 0.4, zw - 0.35), (s * 0.6, FLANGE_Y, zw + 0.35), LAUNCHER)  # a wheel on the flange
+            _sbox(b, (s * 0.6, FLANGE_Y - 0.3, zw - 0.1), (s * (half + 0.05), FLANGE_Y - 0.1, zw + 0.1), BRIGHT)  # its axle
+    _sbox(b, (-tw, TRACK_Y[1] + 0.05, -tl), (tw, TRACK_Y[1] + 0.4, tl), LAUNCHER)
+    _stripes(b, (-tw - 0.02, TRACK_Y[1] + 0.12, -tl - 0.02), (tw + 0.02, TRACK_Y[1] + 0.33, tl + 0.02), 0, 0.6)
+    # The legs from the saddle down: each two chords with a zigzag between them, fore to aft; a cap plate over them.
+    x0, x1 = TOWER_X
+    _sbox(b, (-x1 - 0.1, TOWER_TOP_Y - 0.05, -LEG_Z - 0.2), (x1 + 0.1, TOWER_TOP_Y + 0.2, LEG_Z + 0.2), LAUNCHER)
+    for s in (-1.0, 1.0):
+        for zc in (-LEG_Z, LEG_Z):
+            _sbox(b, (s * x0, TOWER_TOP_Y + 0.2, zc - 0.13), (s * x1, TOWER_FOOT_Y, zc + 0.13), LAUNCHER)
+        xm = s * 0.5 * (x0 + x1)
+        _web(b, (xm, TOWER_TOP_Y + 0.3, -LEG_Z), (xm, TOWER_FOOT_Y - 0.5, -LEG_Z), (0.0, 0.0, 2.0 * LEG_Z), 7, 0.13)
+        # Hydraulic rods on the foot's outer face.
+        for zr in (-0.2, 0.2):
+            _sbox(b, (s * x1, -5.6, zr - 0.06), (s * (x1 + 0.12), TOWER_FOOT_Y - 0.4, zr + 0.06), BRIGHT)
+            _sbox(b, (s * x1, -5.75, zr - 0.1), (s * (x1 + 0.16), -5.55, zr + 0.1), LAUNCHER)
+    cross = (-6.4, -6.1)
+    for zc in (-LEG_Z, LEG_Z):  # the X between the legs' tops, on both faces, and the crossbeam under it
+        b.bar((-x0, TOWER_TOP_Y + 0.25, zc), (x0, cross[0], zc), 0.18, LAUNCHER)
+        b.bar((x0, TOWER_TOP_Y + 0.25, zc), (-x0, cross[0], zc), 0.18, LAUNCHER)
+    _sbox(b, (-x1, cross[0], -LEG_Z - 0.15), (x1, cross[1], LEG_Z + 0.15), LAUNCHER)
+    for zc in (-1.0, 1.0):  # the red lamp on the crossbeam, fore and aft
+        _sbox(b, (-0.25, cross[0] + 0.03, zc * (LEG_Z + 0.15)), (0.25, cross[1] - 0.03, zc * (LEG_Z + 0.27)), RED)
+    # The foot: a crosshead joining the legs, a spine up the middle to the crossbeam, a red marker on each leg.
+    _sbox(b, (-x1 - 0.1, TOWER_FOOT_Y - 0.4, -LEG_Z - 0.2), (x1 + 0.1, TOWER_FOOT_Y, LEG_Z + 0.2), LAUNCHER)
+    _stripes(b, (-x1 - 0.12, TOWER_FOOT_Y - 0.3, -LEG_Z - 0.22), (x1 + 0.12, TOWER_FOOT_Y - 0.1, LEG_Z + 0.22), 0, 0.5)
+    _sbox(b, (-0.32, cross[1], -0.32), (0.32, TOWER_FOOT_Y - 0.4, 0.32), LAUNCHER_STEEL)
+    _sbox(b, (-0.26, TOWER_TOP_Y + 0.2, -0.26), (0.26, cross[0], 0.26), LAUNCHER_STEEL)
+    for s in (-1.0, 1.0):
+        _sbox(b, (s * x1, -7.0, -0.15), (s * (x1 + 0.08), -6.7, 0.15), MARKER)
+    # Three posts straight down from the foot behind the fighter, X braces between them, a bearing on the crossbar at each foot.
+    py, y0 = PIVOT[0], BAR_Y[0]
+    for s in (-1.0, 1.0):
+        for (xa, xc) in POST_X:
+            _sbox(b, (s * xa, TOWER_FOOT_Y - 0.4, -0.25), (s * xc, y0 - 0.25, 0.25), LAUNCHER)
+            _sbox(b, (s * (xa - 0.05), y0 - 0.25, -0.35), (s * (xc + 0.05), BAR_Y[1] + 0.2, 0.35), BRIGHT)
+        for zc in (-0.2, 0.2):
+            b.bar((s * 0.25, TOWER_FOOT_Y - 0.1, zc), (s * POST_X[1][0], y0 - 0.4, zc), 0.14, LAUNCHER)
+            b.bar((s * POST_X[1][0], TOWER_FOOT_Y - 0.1, zc), (s * 0.25, y0 - 0.4, zc), 0.14, LAUNCHER)
+    _stripes(b, (-POST_X[1][1] - 0.02, TOWER_FOOT_Y - 0.3, -0.27), (POST_X[1][1] + 0.02, TOWER_FOOT_Y - 0.1, 0.27), 0, 0.5)
+    _sbox(b, (-POST_X[1][1], TOWER_FOOT_Y - 0.4, -0.3), (POST_X[1][1], TOWER_FOOT_Y, 0.3), LAUNCHER)  # the foot's crosshead, wide
+    b.verts = [np.asarray(v, dtype=float) + (0.0, 0.0, PIVOT[1]) for v in b.verts]  # the tower over the bearing, aft of the body
     return b.mesh()
 
 
 def launch_arm() -> Mesh:
-    """One carriage's launch arm holding its fighter stored: a bearing in each tower, a lattice side arm up from each to the clamp, a
-    lattice bar across over the fighter's upper pods with links and pads down onto their tops. Over the fighter's span it stays above
-    the pods, so once turned it lies fore of them and the fighter drops clear. It turns about +x through the bearings."""
+    """One carriage's arm holding its fighter stored, bent 90 degrees from the tower's posts: a crossbar turning in the bearings at
+    the posts' feet behind the fighter, and from its ends a lattice bar fore along each side between the upper and lower wings to
+    the cockpit, where its jaw (``jaw``) bends in onto the cockpit's side. Nothing crosses the cockpit's front or top. It turns
+    the fighter nose down about the bearings (a quarter turn about +x through ``PIVOT``); the fighter slides out nose first along
+    the bars once the jaws open."""
     b = _Builder()
-    y0, y1 = CLAMP_Y
-    px, pod_top, pz = FURY_POD
+    z = PIVOT[1]
+    y0, y1 = BAR_Y
+    _sbox(b, (-BAR_X[1], y0, z - 0.25), (BAR_X[1], y1, z + 0.25), LAUNCHER)  # the crossbar
     for s in (-1.0, 1.0):
-        lo, hi = sorted((s * HUB_X[0], s * HUB_X[1]))
-        b.box((lo, -1.0, -1.0), (hi, 1.0, 1.0), MACHINERY)  # the bearing
-        lo, hi = sorted((s * SIDE_X[0], s * SIDE_X[1]))
-        for zc in (pz - 0.9, pz + 0.9):
-            b.box((lo, y0, zc - 0.25), (hi, 0.8, zc + 0.25), MACHINERY)  # the side arm's chords
-        _web(b, (s * 0.5 * (SIDE_X[0] + SIDE_X[1]), 0.6, pz - 0.9), (s * 0.5 * (SIDE_X[0] + SIDE_X[1]), y0 + 0.3, pz - 0.9),
-             (0.0, 0.0, 1.8), 5, 0.2)
-        face = sorted((s * SIDE_X[1], s * (SIDE_X[1] + 0.05)))
-        _stripes(b, (face[0], y0 + 0.6, pz - 1.15), (face[1], -1.2, pz + 1.15), 1, 0.7)  # striped on its outer face
-        b.bar((s * SIDE_X[0], y0 + 1.6, pz), (s * (SIDE_X[0] - 1.8), y1, pz), 0.4, MACHINERY)  # its gusset into the bar
-        lo, hi = sorted((s * (px - 0.35), s * (px + 0.35)))
-        b.box((lo, y1, pz - 0.35), (hi, -(pod_top + 0.06), pz + 0.35), STEEL)  # the link down to the pod
-        b.box((lo, -(pod_top + 0.06), pz - 0.3), (hi, -(pod_top + 0.01), pz + 0.3), BLACK)  # its pad on the pod's top
-        lo, hi = sorted((s * (px + 0.35), s * (px + 0.65)))
-        b.box((lo, y0 + 0.1, pz - 0.25), (hi, y0 + 0.5, pz + 0.25), MARKER)
-    for zc in (pz - 0.5, pz + 0.5):  # the bar across: two chords, braced
-        b.box((-SIDE_X[1], y0, zc - 0.2), (SIDE_X[1], y0 + 0.25, zc + 0.2), MACHINERY)
-        b.box((-SIDE_X[1], y1 - 0.25, zc - 0.2), (SIDE_X[1], y1, zc + 0.2), MACHINERY)
-        _web(b, (-SIDE_X[0], y0 + 0.12, zc), (SIDE_X[0], y0 + 0.12, zc), (0.0, y1 - y0 - 0.24, 0.0), 14, 0.16)
-    _stripes(b, (-SIDE_X[0], y0 - 0.05, pz - 0.7), (SIDE_X[0], y0, pz + 0.7), 0, 0.9)  # the bar's back
-    b.box((-1.4, y0 - 0.8, pz - 1.2), (1.4, y0, pz + 1.2), MACHINERY)  # the clamp's head, where its rams sit
+        x0, x1 = s * BAR_X[0], s * BAR_X[1]
+        xm = 0.5 * (x0 + x1)
+        # The bar: two chords and a zigzag between them, from the crossbar fore to the jaw's knuckle.
+        _sbox(b, (x0, y0, GRIP_Z[1]), (x1, y0 + 0.14, z), LAUNCHER)
+        _sbox(b, (x0, y1 - 0.14, GRIP_Z[1]), (x1, y1, z), LAUNCHER)
+        _web(b, (xm, y0 + 0.07, GRIP_Z[1] + 0.1), (xm, y0 + 0.07, z - 0.25), (0.0, y1 - y0 - 0.14, 0.0), 9, 0.1)
+        # The knuckle round the jaw's hinge at the bar's fore end, and a marker on the bar.
+        _sbox(b, (s * (BAR_X[1] - 0.12), y0 - 0.05, GRIP_Z[1] - 0.08), (s * (BAR_X[1] + 0.08), y1 + 0.05, GRIP_Z[1] + 0.14), BRIGHT)
+        _sbox(b, (x1, y0 + 0.14, -1.2), (s * (BAR_X[1] + 0.04), y1 - 0.14, -0.9), MARKER)
+    return b.mesh()
+
+
+def jaw(side: float) -> Mesh:
+    """One jaw of the grip, closed, in its hinge's frame (the hinge upright, along y, at the origin; ``JAW_HINGE`` in the arm's
+    frame): a beam bent 90 degrees in from its bar's fore end, and a pad that squeezes the cockpit's side. ``side`` +1 grips from
+    +x. It drops open toward the nose about the hinge, into line outside its bar, and folds back once the fighter is gone."""
+    b = _Builder()
+    hx, hy, hz = JAW_HINGE
+    _sbox(b, (side * (PAD_X - hx), BAR_Y[0] - hy, GRIP_Z[0] - hz), (0.0, BAR_Y[1] - hy, 0.0), LAUNCHER_STEEL)
+    for x_in, za, zb in PAD_IN:
+        _sbox(b, (side * (x_in - hx), PAD_Y[0] - hy, za - hz), (side * (PAD_X - hx), PAD_Y[1] - hy, zb - hz), BLACK)
     return b.mesh()
 
 
@@ -213,13 +254,15 @@ def hall() -> Mesh:
             _stripes(b, (-wx - 0.8, deck - 0.06, min(z, z + s * 0.8)), (wx + 0.8, deck, max(z, z + s * 0.8)), 0)
     hang = cobra.HANG_R - cobra.DOOR_R
     t0, t1 = hang + TRACK_Y[0], hang + TRACK_Y[1]
+    # The track down the bay's middle, on the ceiling's beams: an I-beam whose lower flange carries the trolleys' wheels.
+    half = 0.5 * TRACK_W
+    b.box((-half, t0, za), (half, t0 + 0.2, zb), MACHINERY)
+    b.box((-0.15, t0 + 0.2, za), (0.15, t1 - 0.2, zb), MACHINERY)
+    b.box((-half, t1 - 0.2, za), (half, t1, zb), STEEL)
     for s in (-1.0, 1.0):
-        # The track's rail under the ceiling's beams: an I-beam, its lower flange striped on its underside.
-        lo, hi = sorted((s * (TRACK_X - 0.5 * TRACK_W), s * (TRACK_X + 0.5 * TRACK_W)))
-        b.box((lo, t0, za), (hi, t0 + 0.2, zb), MACHINERY)
-        b.box((s * TRACK_X - 0.15, t0 + 0.2, za), (s * TRACK_X + 0.15, t1 - 0.2, zb), MACHINERY)
-        b.box((lo, t1 - 0.2, za), (hi, t1, zb), STEEL)
-        _stripes(b, (lo, t1, za), (hi, t1 + 0.04, zb), 2, 1.2)
+        lo, hi = sorted((s * 0.15, s * (half - 0.1)))
+        for p in posts:  # stiffeners at each beam
+            b.box((lo, t0 + 0.2, p - 0.12), (hi, t1 - 0.2, p + 0.12), MACHINERY)
         _walls(b, s, posts, za, zb, deck, ceiling)
     for p in posts:
         b.box((-x, ceiling, p - 0.45), (x, ceiling + CEILING_BEAM_M, p + 0.45), MACHINERY)
@@ -276,23 +319,27 @@ def _details(b: _Builder, doors: Sequence[float], slots: Sequence[float], deck: 
 
 
 def lamps(open_doors: bool) -> Mesh:
-    """One bay's point lamps, in ``hall``'s frame: under the ceiling's girders over the track and on the wall posts. With the doors
-    shut red with every other ceiling lamp violet-white, as the stills; with them open all red."""
+    """One bay's point lamps, in ``hall``'s frame: beside the track under each ceiling beam, under the ceiling's girders and on the
+    wall posts. With the doors shut red, every other track lamp white (the show's red bay with some white); with them open all red."""
     z0, z1 = cobra.hall_z()
     mid, _, slots = _frame()
     x = cobra.HALL_HALF_X
     ceiling = cobra.CEILING_R - cobra.DOOR_R
+    t0 = cobra.HANG_R - cobra.DOOR_R + TRACK_Y[0]
     b = _Builder()
     for k, p in enumerate(_posts(slots, z0 - mid, z1 - mid)):
+        for s in (-1.0, 1.0):
+            paint = RED if open_doors or (k + (s > 0)) % 2 == 0 else WHITE
+            lo, hi = sorted((s * 1.3, s * 1.9))
+            b.box((lo, t0 + 0.05, p - 0.3), (hi, t0 + 0.4, p + 0.3), paint)
         for xl in (-6.0, 6.0):
-            paint = RED if open_doors or (k + (xl > 0)) % 2 == 0 else WHITE
-            b.box((xl - 0.3, ceiling + 0.6, p - 0.3), (xl + 0.3, ceiling + 1.0, p + 0.3), paint)
+            b.box((xl - 0.3, ceiling + 0.6, p - 0.3), (xl + 0.3, ceiling + 1.0, p + 0.3), RED)
         for s in (-1.0, 1.0):
             lo, hi = sorted((s * (x - 1.0), s * (x - 1.4)))
             b.box((lo, -14.4, p - 0.35), (hi, -13.7, p + 0.35), RED)
     return b.mesh()
 
 
-__all__ = ["ARM_KIND", "BRIDGE_Y", "CARRIAGE_KIND", "CEILING_BEAM_M", "CEILING_Y", "CLAMP_Y", "FLANGE_Y", "FLOOR_Y", "FURY_POD", "HUB_X",
-           "SIDE_X", "SLOTS", "TOWER_FOOT_Y", "TOWER_X", "TRACK_W", "TRACK_X", "TRACK_Y", "carriage", "hall", "lamps", "launch_arm",
-           "slot_z"]
+__all__ = ["ARM_KIND", "BAR_X", "BAR_Y", "CARRIAGE_KIND", "CEILING_BEAM_M", "CEILING_Y", "FLANGE_Y", "FLOOR_Y", "FURY_POD", "FURY_SLOT",
+           "GRIP_Z", "JAW_HINGE", "JAW_KINDS", "JAW_OPEN_DEG", "PAD_IN", "PAD_X", "PAD_Y", "PIVOT", "POST_X", "SLOTS", "TOWER_FOOT_Y",
+           "TOWER_X", "TRACK_W", "TRACK_Y", "carriage", "hall", "jaw", "lamps", "launch_arm", "slot_z"]
