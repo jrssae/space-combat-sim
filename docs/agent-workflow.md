@@ -87,12 +87,14 @@ files, and tests run there can pass while CI, which builds from the committed co
 ## Commits in a shared checkout
 
 `git commit -- <paths>` and `git add <file>` sweep in other agents' edits to the same files. Stage only your own hunks, from a
-private index built from HEAD right before the commit (HEAD moves while you work), and serialize the commit with other agents
-under a `flock` the milestone's working rules name:
+private index, and serialize the commit with other agents under a `flock` the milestone's working rules name. Run
+`git read-tree HEAD` immediately before the commit, never earlier in the task: an index read before another agent's commit
+reverts that commit. Then check that `git diff --cached --stat` lists only your files:
 
 ```
 export GIT_INDEX_FILE="$(git rev-parse --git-dir)/index.mine"
-git read-tree HEAD && git apply --cached my.patch && git commit -m "..."
+git read-tree HEAD && git apply --cached my.patch && git diff --cached --stat
+git commit -m "..."    # only if the list is yours
 ```
 
 Never amend, rebase or rewrite a commit; a mistake is fixed by a new commit. Do not commit `assets/generated/`, `.tools/`,
