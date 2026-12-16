@@ -90,6 +90,8 @@ var cargo_bay: NavPoint = null
 var grid: StationGrid = null
 ## The main docking bay's inner doors, and its red lamps (M7-T25).
 var airlock: StationAirlock = null
+## The cargo bay's doors (the reference model's), null where the bay has none.
+var cargo_doors: StationCargoDoors = null
 var bay_lights: BayLights = null
 var grid_lights: StationGridLights = null
 ## The exterior lights (M7-T18): beacons, navigation lights, bay lamps and the floods on the hull.
@@ -163,6 +165,9 @@ func build(p_asset_id: String = "") -> bool:
 	airlock = StationAirlock.make(self)
 	if airlock != null:
 		add_child(airlock)
+	cargo_doors = StationCargoDoors.make(self)
+	if cargo_doors != null:
+		add_child(cargo_doors)
 	bay_lights = BayLights.make(self)
 	if bay_lights != null:
 		add_child(bay_lights)
@@ -174,6 +179,8 @@ func build(p_asset_id: String = "") -> bool:
 		add_child(station_lights)
 	if airlock != null and airlock.leaves != null:
 		airlock.leaves.dress()  # the doors take their section's hull material, with the floods the lights just gave it
+	if cargo_doors != null and cargo_doors.leaves != null:
+		cargo_doors.leaves.dress()
 	bots = BotFleet.new()
 	if bots.build(self):
 		add_child(bots)

@@ -59,25 +59,55 @@ PANEL_RISES = (0.7, 1.2)  # each plate's edges chamfered at 45 degrees, so they 
 RELIEF_M = max(LIP_RISE, *PANEL_RISES)  # the furthest any relief stands off a face
 
 
+@dataclass(frozen=True)
+class LeafSpec:
+    """A pair of toothed leaves' sizes, in the leaves' own frame (x along the seam, y from the seam out to the far edge, z square to
+    the leaf): the docking bay's below (``DOCKING``); the cargo bay's doors are the same leaves at their own size."""
+
+    half_x: float  # half the seam's length
+    far: float  # the far edge's distance from the seam's middle line
+    half_z: float  # half the leaf's thickness
+    tooth_period: float
+    tooth_depth: float
+    tooth_flat: float
+    groove: float
+    lip_w: float
+    lip_rise: float
+    panel_cols: int
+    panel_rows: tuple[float, ...]  # the plates' row edges out from the seam's middle line
+    panel_gap: float
+    panel_rises: tuple[float, float]
+
+    @property
+    def relief(self) -> float:
+        """The furthest any relief stands off a face."""
+        return max(self.lip_rise, *self.panel_rises)
+
+
+DOCKING = LeafSpec(LEAF_HALF_X, LEAF_FAR, LEAF_HALF_Z, TOOTH_PERIOD, TOOTH_DEPTH, TOOTH_FLAT, GROOVE_M, LIP_W, LIP_RISE, PANEL_COLS,
+                   PANEL_ROWS, PANEL_GAP, PANEL_RISES)
+
+
 def kind(upper: bool) -> str:
     """The 8 km station's names, so the game's ``AirlockLeaves`` finds them."""
     return sp.airlock_kind(upper)
 
 
-def seam_line() -> list[tuple[float, float]]:
+def seam_line(spec: LeafSpec = DOCKING) -> list[tuple[float, float]]:
     """The seam's corners (x along the long side, y along the short side) from one end of the leaf to the other."""
-    amp, flank = 0.5 * TOOTH_DEPTH, 0.5 * (TOOTH_PERIOD - 2.0 * TOOTH_FLAT)
+    period, flat, half_x = spec.tooth_period, spec.tooth_flat, spec.half_x
+    amp, flank = 0.5 * spec.tooth_depth, 0.5 * (period - 2.0 * flat)
     if flank <= 0.0:
         raise ValueError("the teeth's flats leave no room for their flanks")
     corners: list[tuple[float, float]] = []
-    count = int(math.ceil(LEAF_HALF_X / TOOTH_PERIOD)) + 1
+    count = int(math.ceil(half_x / period)) + 1
     for k in range(-count, count + 1):
-        c = k * TOOTH_PERIOD
-        corners += [(c - 0.5 * TOOTH_FLAT, -amp), (c + 0.5 * TOOTH_FLAT, -amp),
-                    (c + 0.5 * TOOTH_PERIOD - 0.5 * TOOTH_FLAT, amp), (c + 0.5 * TOOTH_PERIOD + 0.5 * TOOTH_FLAT, amp)]
+        c = k * period
+        corners += [(c - 0.5 * flat, -amp), (c + 0.5 * flat, -amp), (c + 0.5 * period - 0.5 * flat, amp),
+                    (c + 0.5 * period + 0.5 * flat, amp)]
     xs, ys = [c[0] for c in corners], [c[1] for c in corners]
-    ends = [(x, float(np.interp(x, xs, ys))) for x in (-LEAF_HALF_X, LEAF_HALF_X)]
-    return [ends[0]] + [c for c in corners if -LEAF_HALF_X + 1e-9 < c[0] < LEAF_HALF_X - 1e-9] + [ends[1]]
+    ends = [(x, float(np.interp(x, xs, ys))) for x in (-half_x, half_x)]
+    return [ends[0]] + [c for c in corners if -half_x + 1e-9 < c[0] < half_x - 1e-9] + [ends[1]]
 
 
 @dataclass(frozen=True)
@@ -109,13 +139,17 @@ def back_wall_tile(positions: np.ndarray, atlas_uvs: np.ndarray) -> WallTile:
     if not pick.any():
         raise ValueError("no back wall in the tunnel")
     corners = positions[pick].reshape(-1, 3)
-    st = np.column_stack([corners @ long, corners @ short])
+    return flat_tile(np.column_stack([corners @ long, corners @ short]), atlas_uvs[pick].reshape(-1, 2))
+
+
+def flat_tile(st: np.ndarray, uvs: np.ndarray) -> WallTile:
+    """A wall's panelling from its corners in the leaves' frame (``st``: n x 2, along the seam and out from it) and their atlas
+    UVs (n x 2), which one affine map must fit; their bounds give the panelling's size."""
     lo, hi = st.min(axis=0), st.max(axis=0)
     a = np.column_stack([st - lo, np.ones(len(st))])
-    uvs = atlas_uvs[pick].reshape(-1, 2)
     coef, *_ = np.linalg.lstsq(a, uvs, rcond=None)  # rows: per s, per t, origin
     if float(np.abs(a @ coef - uvs).max()) > 1e-4:
-        raise ValueError("the back wall's panelling is not one flat map")
+        raise ValueError("the wall's panelling is not one flat map")
     return WallTile((float(coef[2, 0]), float(coef[2, 1])), (float(coef[0, 0]), float(coef[0, 1])),
                     (float(coef[1, 0]), float(coef[1, 1])), float(hi[0] - lo[0]), float(hi[1] - lo[1]), float(lo[0]), float(lo[1]))
 
@@ -229,18 +263,19 @@ def _riser(b: _Builder, a: tuple[float, float], c: tuple[float, float], z0: floa
               (facing[0], facing[1], 0.0))
 
 
-def _plates(b: _Builder, away: float, tile: WallTile) -> None:
+def _plates(b: _Builder, away: float, tile: WallTile, spec: LeafSpec) -> None:
     """The raised plates in a grid over each face, past the lip; two heights, alternating, their edges chamfered at 45 degrees."""
-    edges = np.linspace(-LEAF_HALF_X, LEAF_HALF_X, PANEL_COLS + 1)
-    for j, (r0, r1) in enumerate(zip(PANEL_ROWS[:-1], PANEL_ROWS[1:], strict=True)):
-        for i in range(PANEL_COLS):
-            x0, x1 = float(edges[i]) + PANEL_GAP, float(edges[i + 1]) - PANEL_GAP
-            y0, y1 = sorted((away * (r0 + PANEL_GAP), away * (r1 - PANEL_GAP)))
-            rise = PANEL_RISES[(i + j) % 2]
+    edges = np.linspace(-spec.half_x, spec.half_x, spec.panel_cols + 1)
+    gap = spec.panel_gap
+    for j, (r0, r1) in enumerate(zip(spec.panel_rows[:-1], spec.panel_rows[1:], strict=True)):
+        for i in range(spec.panel_cols):
+            x0, x1 = float(edges[i]) + gap, float(edges[i + 1]) - gap
+            y0, y1 = sorted((away * (r0 + gap), away * (r1 - gap)))
+            rise = spec.panel_rises[(i + j) % 2]
             foot = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
             head = [(x0 + rise, y0 + rise), (x1 - rise, y0 + rise), (x1 - rise, y1 - rise), (x0 + rise, y1 - rise)]
             for side in (-1.0, 1.0):
-                base, top = side * LEAF_HALF_Z, side * (LEAF_HALF_Z + rise)
+                base, top = side * spec.half_z, side * (spec.half_z + rise)
                 for piece, uvs in _tiled(head, tile):
                     b.polygon([[x, y, top] for x, y in piece], uvs, (0.0, 0.0, side))
                 for k, out in enumerate(((0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0))):
@@ -249,40 +284,38 @@ def _plates(b: _Builder, away: float, tile: WallTile) -> None:
                               _flat_uv([a, c, hc, ha], tile), (out[0], out[1], side))
 
 
-def leaf(upper: bool, tile: WallTile, place: np.ndarray | None = None) -> Mesh:
+def leaf(upper: bool, tile: WallTile, place: np.ndarray | None = None, spec: LeafSpec = DOCKING) -> Mesh:
     """One leaf, shut, from the seam out to its far edge, up (``upper``) or down the short side: built in its own frame on the doors'
     plane, then moved by ``place`` (3 x 4, its own frame in its section's; none keeps its own). Both faces wear the panelling where
     the back wall has it, with relief: each face bevels back to the leaf's middle along the seam, so the two leaves meet in a V
-    groove that shows when they are shut; a raised lip follows the teeth beside it, and raised plates cover the rest."""
+    groove that shows when they are shut; a raised lip follows the teeth beside it, and raised plates cover the rest. ``spec`` gives
+    the sizes (the docking bay's by default)."""
     away = 1.0 if upper else -1.0
-    far, h = away * LEAF_FAR, LEAF_HALF_Z
+    far, h, half_x, rise = away * spec.far, spec.half_z, spec.half_x, spec.lip_rise
     b = _Builder()
-    line = seam_line()
-    if not upper:
-        lip_in, lip_out = offset_line(line, -GROOVE_M), offset_line(line, -GROOVE_M - LIP_W)
-    else:
-        lip_in, lip_out = offset_line(line, GROOVE_M), offset_line(line, GROOVE_M + LIP_W)
+    line = seam_line(spec)
+    lip_in, lip_out = offset_line(line, away * spec.groove), offset_line(line, away * (spec.groove + spec.lip_w))
     mid = tile.uv(0.5 * tile.width, 0.5 * tile.height)
     for k in range(len(line) - 1):
         (xa, ya), (xc, yc) = line[k], line[k + 1]
         ia, ic, oa, oc = lip_in[k], lip_in[k + 1], lip_out[k], lip_out[k + 1]
         out_dir = (away * -(yc - ya), away * (xc - xa))  # square to the seam, into the leaf
         for side in (-1.0, 1.0):
-            lip, face = side * (h + LIP_RISE), side * h
+            lip, face = side * (h + rise), side * h
             b.polygon([[xa, ya, 0.0], [xc, yc, 0.0], [ic[0], ic[1], lip], [ia[0], ia[1], lip]], [mid] * 4, (0.0, 0.0, side))
             for piece, uvs in _tiled([ia, ic, oc, oa], tile):
                 b.polygon([[x, y, lip] for x, y in piece], uvs, (0.0, 0.0, side))
             _riser(b, oa, oc, face, lip, out_dir, tile)
             for piece, uvs in _tiled([oa, oc, (oc[0], far), (oa[0], far)], tile):
                 b.polygon([[x, y, face] for x, y in piece], uvs, (0.0, 0.0, side))
-    _plates(b, away, tile)
-    b.polygon([[-LEAF_HALF_X, far, -h], [LEAF_HALF_X, far, -h], [LEAF_HALF_X, far, h], [-LEAF_HALF_X, far, h]], [mid] * 4,
+    _plates(b, away, tile, spec)
+    b.polygon([[-half_x, far, -h], [half_x, far, -h], [half_x, far, h], [-half_x, far, h]], [mid] * 4,
               (0.0, away, 0.0))
     for k, facing in ((0, -1.0), (-1, 1.0)):
         x, y0, y1, y2 = line[k][0], line[k][1], lip_in[k][1], lip_out[k][1]
         b.polygon([[x, y2, -h], [x, far, -h], [x, far, h], [x, y2, h]], [mid] * 4, (facing, 0.0, 0.0))
         for side in (-1.0, 1.0):
-            b.polygon([[x, y0, 0.0], [x, y1, side * (h + LIP_RISE)], [x, y2, side * (h + LIP_RISE)], [x, y2, 0.0]], [mid] * 4,
+            b.polygon([[x, y0, 0.0], [x, y1, side * (h + rise)], [x, y2, side * (h + rise)], [x, y2, 0.0]], [mid] * 4,
                       (facing, 0.0, 0.0))
     return b.mesh(place if place is not None else np.column_stack([np.eye(3), np.zeros(3)]))
 
@@ -311,5 +344,6 @@ def groups(section: str) -> list[PropGroup]:
     return [PropGroup(kind(upper), section, (np.column_stack([np.eye(3), np.zeros(3)]),)) for upper in (True, False)]
 
 
-__all__ = ["DOORS_Z", "FRAME_HALF", "FRAME_NOTCH", "FRAME_PITCH_M", "LEAF_FAR", "LEAF_HALF_X", "MIN_BAY_M", "MOUTH_FRAME_Z", "OPEN_M", "SHOW_FRAMES",
-           "RELIEF_M", "WallTile", "back_wall_tile", "groups", "kind", "kinds", "leaf", "offset_line", "placed", "seam_line", "turn"]
+__all__ = ["back_wall_tile", "DOCKING", "DOORS_Z", "flat_tile", "FRAME_HALF", "FRAME_NOTCH", "FRAME_PITCH_M", "groups", "kind",
+           "kinds", "leaf", "LEAF_FAR", "LEAF_HALF_X", "LeafSpec", "MIN_BAY_M", "MOUTH_FRAME_Z", "offset_line", "OPEN_M", "placed",
+           "RELIEF_M", "seam_line", "SHOW_FRAMES", "turn", "WallTile"]

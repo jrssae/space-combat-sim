@@ -18,6 +18,11 @@ extends RefCounted
 ## worked one after the other, as before.
 ##
 ## **An abort** (`abort`) keeps the blocks already carried; a block in a pod's grip goes back where it came from, the rest stay.
+##
+## **The cargo bay's doors** (the reference station's, `gate`): its blocks and pods cross the doors' plane only while they stand
+## open, go into the back wall or come out of it only while they are shut, and one block at a time lies behind them
+## (`CargoDoorGate`). The job tells the doors what waits where each tick; `CargoLoadTime`'s off-screen run has the job step its own
+## doors (`steps_gate`), so the time it gives counts them.
 
 ## The most cargo pods one freighter's job sends out (B5's convoy, Q131).
 const CONVOY_MAX: int = 8
@@ -41,6 +46,9 @@ var crew: Array[CargoPodMotion] = []
 var aborted: bool = false
 ## Where the lane past the stern starts (station z): blocks and pods share the bay's line beyond it.
 var lane_z: float = 0.0
+## The cargo bay's doors (null where the bay has none), and whether the job steps them itself (off screen; in play the station does).
+var gate: CargoDoorGate = null
+var steps_gate: bool = false
 
 
 ## The job for `p_plan` (valid), unloading or loading the blocks named in `only` (all when empty), with at most `max_crafts`
@@ -130,10 +138,11 @@ func held_up() -> bool:
 	return false
 
 
-## After the pods have stepped: sends free pods to the next blocks and sets the lane rules for the next tick. True when every
-## block is done.
-func update() -> bool:
-	if done():
+## After the pods have stepped: sends free pods to the next blocks and sets the lane rules and the doors' rules for the next tick,
+## `delta` the tick (for doors the job steps itself). True when every block is done.
+func update(delta: float = 0.0) -> bool:
+	var all_done: bool = done()
+	if all_done:
 		for m: CargoPodMotion in crew:
 			if m.phase == CargoPodMotion.Phase.HIDDEN and not m.idle:
 				m.carry(null, 0)
@@ -141,11 +150,20 @@ func update() -> bool:
 			m.hold_launch = false
 			m.stage_s = -1.0
 		_space_out()
-		return true
-	if not aborted:
-		_assign()
-	_lane_rules()
-	return false
+	else:
+		if not aborted:
+			_assign()
+		_lane_rules()
+	_door_rules()
+	if steps_gate and gate != null:
+		gate.step(delta)
+	return all_done
+
+
+## The job is over: it has nothing at the doors any more.
+func leave_doors() -> void:
+	if gate != null:
+		gate.forget(self)
 
 
 ## Whether no block has moved yet (so the job can still be planned again).
@@ -325,6 +343,33 @@ func _lane_rules() -> void:
 		pods[i].room_m = _room(i, flying_out, homing)
 
 
+# The doors' rules for the next tick (after the lane rules): each block's room shortened to where it waits for them, each pod's
+# stop; and what waits where, told to the doors.
+func _door_rules() -> void:
+	if gate == null:
+		return
+	var flags: int = 0
+	for m: CargoPodMotion in crew:
+		flags |= gate.rule_craft(m)
+	# A block let out of the wall this tick lies behind the doors for the blocks after it.
+	var let_out: bool = false
+	for i: int in pods.size():
+		var p: FerryPod = pods[i]
+		var taken: bool = let_out
+		for j: int in pods.size():
+			taken = taken or (j != i and gate.behind(pods[j]))
+		var rule: Dictionary = gate.rule_block(p, taken)
+		flags |= int(rule["flags"])
+		if p.done():
+			continue
+		if bool(rule["hold"]):
+			p.room_m = 0.0
+		elif not is_inf(float(rule["limit"])):
+			p.room_m = minf(p.room_m, p.room_to(float(rule["limit"])))
+		let_out = let_out or (p.dir < 0.0 and p.inside_wall() and p.room_m > 0.0)
+	gate.report(self, flags)
+
+
 # How far block `i` may go the way it goes now: short of the block ahead in single file, the lane rules and one wave's waits.
 func _room(i: int, flying_out: bool, homing: bool) -> float:
 	var p: FerryPod = pods[i]
@@ -351,7 +396,7 @@ func _room(i: int, flying_out: bool, homing: bool) -> float:
 	var low: float = -INF
 	for j: int in pods.size():
 		var q: FerryPod = pods[j]
-		if j == i or q.done() or (q.centre_z() <= lane_z and not _waits_on(i, j)) or not _ahead(q, j, p, i, -1.0):
+		if j == i or q.done() or (q.centre_z() <= lane_z and not _waits_on(i, j)) or not _out_first(q, j, p, i):
 			continue
 		low = maxf(low, q.front_z() + GAP_M)
 	# Loading, a block in a block's way comes no nearer than the pods of that one need until it is on and they have backed off.
@@ -412,6 +457,22 @@ func _stage_of(m: CargoPodMotion) -> float:
 		var first: int = mini(trip_of[a], trip_of[b])
 		at = minf(at, plan.stage_s(first, maxi(trip_of[a], trip_of[b]), m.crew_index))
 	return at if at < m.pod.trip.out_routes[m.crew_index].length_m - FerryPod.EPS_M else -1.0
+
+
+# Loading: whether block `q` (index `j`) is ahead of block `p` (index `i`) on the way out. Two still in the wall go in the order
+# they started, else the plan's (a block that waits for the other goes after it), else their own: never by how deep each sits.
+func _out_first(q: FerryPod, j: int, p: FerryPod, i: int) -> bool:
+	if not (q.inside_wall() and p.inside_wall()):
+		return _ahead(q, j, p, i, -1.0)
+	var q_moving: bool = q.state == FerryPod.State.MOVING
+	var p_moving: bool = p.state == FerryPod.State.MOVING
+	if q_moving and p_moving:
+		return _ahead(q, j, p, i, -1.0)
+	if q_moving != p_moving:
+		return q_moving
+	if _waits_on(j, i) != _waits_on(i, j):
+		return _waits_on(i, j)
+	return j < i
 
 
 # Whether block `q` (index `j`) is ahead of block `p` (index `i`) going `way` (+1 toward the bay); level blocks go in order.

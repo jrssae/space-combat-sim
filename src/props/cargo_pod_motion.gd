@@ -17,6 +17,10 @@ extends BotMover
 ## **The arms (M7-T34).** It reaches out with its jaws open over the last metres to its hold, shuts them once it holds, keeps them
 ## shut while carrying, and when it lets go it opens them standing still a moment, then folds its arms as it flies off (at once in a
 ## fight). Pure: the node reads `position`, `heading`, `up`, `is_visible()`, `extend` and `jaw_open`.
+##
+## **The cargo bay's doors** (the reference station's, `CargoDoorGate`): set every tick by whoever flies it, `door_stop_s` is where
+## along its route it stops short of the doors or the back wall, and `wall_hold` keeps it in the wall; it says when it waits to come
+## out (`waits_at_wall`).
 
 enum Phase { HIDDEN, OUT, WAIT, BACK, FLEE, CARRY }
 
@@ -73,6 +77,11 @@ var alarmed: bool = false
 ## The arms' pose (`CargoPodRig.set_pose`): the reach 0..1 and the jaws, 1 open to 0 shut.
 var extend: float = 0.0
 var jaw_open: float = 1.0
+## The cargo bay's doors (`CargoDoorGate.rule_craft`, every tick): where along the route in use it stops (-1 for nowhere: metres
+## along it, ahead of it the way it flies), and whether it stays in the wall. It sets `waits_at_wall` when that held it.
+var door_stop_s: float = -1.0
+var wall_hold: bool = false
+var waits_at_wall: bool = false
 
 var _timer_s: float = 0.0
 var _quiet_s: float = 0.0
@@ -160,6 +169,11 @@ func retarget(p_pod: FerryPod) -> void:
 	_pose()
 
 
+## The route it flies now (null before its first trip).
+func route() -> BotRoute:
+	return _route
+
+
 func is_visible() -> bool:
 	if phase == Phase.CARRY:
 		return position.z - HIDE_PAST_WALL_M < pod.trip.wall_z
@@ -185,7 +199,9 @@ func step(delta: float, alarm: bool) -> void:
 		Phase.HIDDEN:
 			_timer_s += delta
 			_quiet_s = 0.0 if alarm else _quiet_s + delta
-			if _timer_s >= HIDDEN_S and _quiet_s >= stagger_s and not alarm:
+			waits_at_wall = _timer_s >= HIDDEN_S and _quiet_s >= stagger_s and not alarm
+			if waits_at_wall and not wall_hold:
+				waits_at_wall = false
 				phase = Phase.OUT
 				_route = out_route
 				s = 0.0
@@ -194,7 +210,7 @@ func step(delta: float, alarm: bool) -> void:
 			if alarm:
 				phase = Phase.FLEE
 			else:
-				_advance(out_route, delta, CRUISE_MPS, 0.0, 1.0)
+				_advance(out_route, delta, CRUISE_MPS, 0.0, 1.0, door_stop_s)
 				if s >= out_route.length_m:
 					phase = Phase.WAIT
 					_timer_s = 0.0
@@ -207,12 +223,12 @@ func step(delta: float, alarm: bool) -> void:
 				s = 0.0
 				speed_mps = MIN_SPEED_MPS
 		Phase.BACK:
-			_advance(back_route, delta, HURRY_MPS if alarm else CRUISE_MPS, ENTER_MPS, 1.0)
+			_advance(back_route, delta, HURRY_MPS if alarm else CRUISE_MPS, ENTER_MPS, 1.0, door_stop_s)
 			if s >= back_route.length_m:
 				trips += 1
 				_enter_hidden()
 		Phase.FLEE:
-			_advance(out_route, delta, HURRY_MPS, ENTER_MPS, -1.0)
+			_advance(out_route, delta, HURRY_MPS, ENTER_MPS, -1.0, door_stop_s)
 			if s <= 0.0:
 				_enter_hidden()
 	_pose()
@@ -242,11 +258,15 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 			if held_in:
 				_quiet_s = 0.0
 			var go: bool = _timer_s >= HIDDEN_S and _quiet_s >= stagger_s and not alarm and not held_in
+			waits_at_wall = false
 			if not go or pod.done() or pod.returning:
 				return
 			if pod.loading and pod.s >= pod.trip.carry.length_m - FerryPod.EPS_M and pod.needs(k):
 				_hold()  # it takes the pod behind the wall
 			elif pod.needs(k) or (not pod.loading and pod.trip.grab_s[k] > pod.s):
+				if wall_hold:
+					waits_at_wall = true
+					return
 				_route = _return_route if _return_route != null and absf(_return_s - pod.s) <= FerryPod.EPS_M else out_route
 				phase = Phase.OUT
 				s = 0.0
@@ -256,6 +276,8 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 				phase = Phase.FLEE
 			else:
 				var stop: float = stage_s if stage_s >= 0.0 and _route == out_route and s <= stage_s + FerryPod.EPS_M else -1.0
+				if door_stop_s >= 0.0:
+					stop = door_stop_s if stop < 0.0 else minf(stop, door_stop_s)
 				_advance(_route, delta, CRUISE_MPS, 0.0, 1.0, stop)
 				if s >= _route.length_m:
 					phase = Phase.WAIT
@@ -299,12 +321,12 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 				if hold_home or _home_quiet_s < home_stagger_s:
 					return
 			_parked = false
-			_advance(_route, delta, HURRY_MPS if alarm or _hurry else CRUISE_MPS, ENTER_MPS, 1.0)
+			_advance(_route, delta, HURRY_MPS if alarm or _hurry else CRUISE_MPS, ENTER_MPS, 1.0, door_stop_s)
 			if s >= _route.length_m:
 				trips += 1 if not _hurry else 0
 				_enter_hidden()
 		Phase.FLEE:
-			_advance(_route, delta, HURRY_MPS, ENTER_MPS, -1.0)
+			_advance(_route, delta, HURRY_MPS, ENTER_MPS, -1.0, door_stop_s)
 			if s <= 0.0:
 				_enter_hidden()
 
@@ -336,17 +358,19 @@ func _let_go_in_a_fight() -> void:
 
 
 # Moves along the route `way` (+1 or -1) at about `target` m/s, slowing so it arrives at `end_mps` where the route ends (or
-# stops at `stop`, metres along it, when given going forward).
+# stops at `stop`, metres along it, when given: ahead of it the way it goes).
 func _advance(route: BotRoute, delta: float, target: float, end_mps: float, way: float, stop: float = -1.0) -> void:
-	var end: float = stop if stop >= 0.0 and way > 0.0 else route.length_m
-	var remaining: float = maxf(end - s, 0.0) if way > 0.0 else s
-	var limit: float = sqrt(maxf(end_mps * end_mps + 2.0 * ACCEL_MPS2 * remaining, 0.0))
+	var stops: bool = stop >= 0.0 and (stop >= s - FerryPod.EPS_M if way > 0.0 else stop <= s + FerryPod.EPS_M)
+	var end: float = (stop if stops else route.length_m) if way > 0.0 else (stop if stops else 0.0)
+	var remaining: float = maxf(end - s, 0.0) if way > 0.0 else maxf(s - end, 0.0)
+	var arrive_mps: float = 0.0 if stops else end_mps
+	var limit: float = sqrt(maxf(arrive_mps * arrive_mps + 2.0 * ACCEL_MPS2 * remaining, 0.0))
 	speed_mps = maxf(MIN_SPEED_MPS, move_toward(speed_mps, minf(target, limit), ACCEL_MPS2 * delta))
 	var moved: float = minf(speed_mps * delta, remaining)
 	s += moved * way
 	if remaining - moved <= 0.0:
-		s = end if way > 0.0 else 0.0
-		if end < route.length_m:
+		s = end
+		if (way > 0.0 and end < route.length_m) or (way < 0.0 and end > 0.0):
 			speed_mps = 0.0
 
 

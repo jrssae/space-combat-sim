@@ -19,6 +19,7 @@ from . import station_hardpoints as sh
 from . import station_ref as ref
 from . import station_ref_cobra as cobra
 from . import station_ref_collision as sc
+from . import station_ref_cargo_doors as cargo_doors
 from . import station_ref_docking as docking
 from . import station_ref_lights as rl
 from .station_hardpoints import DRUM, FRAME, Frames, _arm_axes, _arm_turn, _r
@@ -319,7 +320,8 @@ def main_docking_bay(f: Frames) -> dict:
 
 def cargo_bay(f: Frames) -> dict:
     """The cargo bay in the frame's bow: a Saturn holds ahead of the bow tip, as far out as at the 8 km station, and its pods fly
-    between the prongs into the bay."""
+    between the prongs into the bay, through its doors (``station_ref_cargo_doors``: their plane, how far each leaf slides, the
+    way the starboard leaf slides) into the room behind them, where they leave or enter the world."""
     y, (front, back) = CARGO_MID_Y, sc.CARGO_Z
 
     def on(z: float) -> list[float]:
@@ -337,6 +339,9 @@ def cargo_bay(f: Frames) -> dict:
         "cargo_bay_entry": entry,
         "cargo_bay_clear_min": f.to(FRAME, (-CARGO_CLEAR_X, CARGO_CLEAR_Y[0], front)),
         "cargo_bay_clear_max": f.to(FRAME, (CARGO_CLEAR_X, CARGO_CLEAR_Y[1], back - 2.0)),
+        "cargo_bay_doors": on(cargo_doors.DOORS_Z),
+        "cargo_bay_doors_open_m": round(cargo_doors.OPEN_M, 3),
+        "cargo_bay_doors_across": [1.0, 0.0, 0.0],
         "axis": [0.0, 0.0, 1.0],
         "up": [0.0, 1.0, 0.0],
     }

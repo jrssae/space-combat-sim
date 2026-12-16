@@ -38,6 +38,7 @@ from ..core.sections import INTERIOR, OPAQUE, SectionCorners, SectionCut, _primi
 from ..core.silhouette import far_section
 from ..core.textured_mesh import MAP_KEYS, import_sidecar, shrink_map
 from ..parts import station_ref as ref
+from ..parts import station_ref_cargo_doors as cargo_doors
 from ..parts import station_ref_cobra as cobra
 from ..parts import station_ref_collision as rc
 from ..parts import station_ref_docking as docking
@@ -246,7 +247,10 @@ def piece_faces(piece: str, model: Mapping[str, FbxMesh]) -> ref.Faces:
     """A piece's triangles in its own frame, each with the section it stays whole in."""
     objects, _, _, shift, _, atlas = PIECES[piece]
     cuts = section_cuts(piece)
-    return ref.joined([ref.faces_of(model[o], maps_.atlas_uvs(atlas, model[o]), shift, cuts) for o in objects])
+    faces = ref.joined([ref.faces_of(model[o], maps_.atlas_uvs(atlas, model[o]), shift, cuts) for o in objects])
+    if piece == "frame":
+        faces.positions = cargo_doors.sunk(faces.positions + shift) - shift
+    return faces
 
 
 def interior(piece: str, faces: ref.Faces) -> np.ndarray:
@@ -279,6 +283,7 @@ def _write_piece(out_dir: Path, piece: str, model: Mapping[str, FbxMesh], faces:
 PROP_SECTION = "waist"  # the drum section the Cobra doors lie in
 DOORS_SECTION = "aperture"  # and the one the docking bay's inner doors lie in
 WALL_OBJECT = "Main_Cylinder_Accessories"  # the model's object with the docking tunnel's back wall, whose panelling the doors take
+CARGO_WALL_OBJECT = "Main_Chassis"  # and the one with the cargo bay's back wall, whose panelling its doors take
 
 
 def cobra_props(out_dir: Path, drum: Mapping[str, Any], model: Mapping[str, FbxMesh]) -> tuple[list[Path], dict[str, Any]]:
@@ -294,6 +299,26 @@ def cobra_props(out_dir: Path, drum: Mapping[str, Any], model: Mapping[str, FbxM
     tile = docking.back_wall_tile(ref.to_station(walls.positions), maps_.atlas_uvs(DRUM_ATLAS, walls))
     groups = cobra.groups(PROP_SECTION, shift(PROP_SECTION)) + docking.groups(DOORS_SECTION)
     return write_props(out_dir, ASSET_ID, cobra.kinds() + docking.kinds(tile, shift(DOORS_SECTION)), groups, maps,
+                       cobra.EMISSIVE_STRENGTH, cobra.NEAR_M, cobra.MARGIN_M)
+
+
+def section_at(piece: str, z: float) -> str:
+    """The section of ``piece`` holding station z ``z``."""
+    local = z - float(PIECES[piece][3][2])
+    return next(c.name for c in section_cuts(piece) if c.z0 <= local < c.z1)
+
+
+def cargo_door_props(out_dir: Path, frame: Mapping[str, Any], model: Mapping[str, FbxMesh]) -> tuple[list[Path], dict[str, Any]]:
+    """The cargo bay's doors (``station_ref_cargo_doors``) as the frame's props: the files and the piece's ``props`` entry. They
+    share the drum's prop atlas (the same maps, written again), though, drawn with their section's hull, they never sample it."""
+    section = section_at("frame", cargo_doors.DOORS_Z)
+    origin = next(e for e in frame["mesh"]["sections"] if e["name"] == section)["origin"]
+    shift = ORIGIN + np.asarray(origin)
+    walls = model[CARGO_WALL_OBJECT]
+    tiles = cargo_doors.wall_tiles(ref.to_station(walls.positions), maps_.atlas_uvs(FRAME_ATLAS, walls))
+    tris, uvs, texture = cobra.panel_texture(model["Cobra_Bays"], MODEL_DIR / "Textures" / "Cobra_Bay_Color.jpg")
+    maps = cobra.prop_maps(cobra.door_cell(tris, uvs, texture))
+    return write_props(out_dir, ASSET_ID, cargo_doors.kinds(tiles, shift), cargo_doors.groups(section), maps,
                        cobra.EMISSIVE_STRENGTH, cobra.NEAR_M, cobra.MARGIN_M)
 
 
@@ -326,6 +351,8 @@ def build_at(ctx: BuildContext, shrink: int) -> AssetOutputs:
     pieces["drum"].update(pivot=drum_pivot(), axis=[0.0, 0.0, 1.0], spin_rad_s=ref.DRUM_SPIN_RAD_S)
     prop_files, pieces["drum"]["props"] = cobra_props(out_dir, pieces["drum"], model)
     files += prop_files
+    prop_files, pieces["frame"]["props"] = cargo_door_props(out_dir, pieces["frame"], model)
+    files += [f for f in prop_files if f not in files]
     whole = np.concatenate([faces["drum"].positions + np.array(drum_pivot()), faces["frame"].positions]).reshape(-1, 3)
     lo, hi = whole.min(axis=0), whole.max(axis=0)
     span, height, length = (round(float(v), 3) for v in hi - lo)

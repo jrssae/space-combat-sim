@@ -32,7 +32,8 @@ var launch_clearance: Dictionary = {}
 ## `pivot` a ship matches to fly in.
 var main_docking_bay: Dictionary = {}
 ## The cargo bay (zero-gravity, on the frame): `cargo_bay_approach` and `_path` (Array[Vector3]), `_hold`, `_hold_forward`, `_release`,
-## `_entry`, `_clear_min`, `_clear_max`.
+## `_entry`, `_clear_min`, `_clear_max`; on the reference model its doors: `_doors` (on their plane), `_doors_open_m` (each leaf's
+## travel) and `_doors_across` (the way the starboard leaf slides).
 var cargo_bay: Dictionary = {}
 ## D75's mounts: `name`, `kind` (`light_pulse`, `heavy_cannon`, `interceptor`), `body`, Vector3 `position` (the pivot) and `up`.
 var grid_mounts: Array[Dictionary] = []

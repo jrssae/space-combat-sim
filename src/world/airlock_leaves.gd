@@ -3,9 +3,12 @@ extends RefCounted
 ## The main docking bay's two inner door leaves (M7-T25's props, one instance each in the bay's section), slid apart to open: the
 ## upper one along the bay's up, the lower one down it, by the manifest's `main_docking_bay_doors_open_m`. Found from the drum's
 ## built props. Leaves built of the hull's own surface (`PieceSections.prop_hull`, the reference model's) are drawn with their
-## section's hull material, floods and all, once the station's lights have made it (`dress`).
+## section's hull material, floods and all, once the station's lights have made it (`dress`). The reference model's cargo bay doors
+## are the same leaves on the frame, sliding sideways (`CARGO_KINDS`, `StationCargoDoors`).
 
 const KINDS: Array[String] = ["airlock_leaf_upper", "airlock_leaf_lower"]
+## The cargo bay doors' leaves: the starboard one slides along `slide`, the port one against it.
+const CARGO_KINDS: Array[String] = ["cargo_door_leaf_starboard", "cargo_door_leaf_port"]
 const PIECE_OFFSET: StringName = &"piece_offset"
 const ALBEDO_TINT: StringName = &"albedo_tint"
 ## The tint a hull-surfaced leaf's paint is drawn with: the back wall's panelling the leaves wear is pale, and under the tunnel's
@@ -20,8 +23,9 @@ var _offset: float = -1.0
 var slide: Vector3 = Vector3.UP
 
 
-## The leaves among `piece`'s props (the drum's `RenderPiece`), sliding along `up`.
-static func find(piece: RenderPiece, up: Vector3 = Vector3.UP) -> AirlockLeaves:
+## The leaves among `piece`'s props (the drum's `RenderPiece`), sliding along `up`: the docking bay's, or the `kinds` named (the
+## first slides along `up`, the second against it).
+static func find(piece: RenderPiece, up: Vector3 = Vector3.UP, kinds: Array[String] = KINDS) -> AirlockLeaves:
 	var made := AirlockLeaves.new()
 	made.slide = up.normalized() if up.length() > 0.0 else Vector3.UP
 	if piece == null:
@@ -29,12 +33,12 @@ static func find(piece: RenderPiece, up: Vector3 = Vector3.UP) -> AirlockLeaves:
 	var nodes: Dictionary = {}
 	for node: MultiMeshInstance3D in piece.prop_nodes():
 		nodes[String(node.name)] = node
-	for k: int in KINDS.size():
-		var node := nodes.get("Props_%s" % KINDS[k].to_pascal_case()) as MultiMeshInstance3D
+	for k: int in kinds.size():
+		var node := nodes.get("Props_%s" % kinds[k].to_pascal_case()) as MultiMeshInstance3D
 		if node == null or node.multimesh.instance_count < 1:
 			continue
-		var hull: bool = piece.sections != null and piece.sections.prop_hull.has(KINDS[k])
-		made._leaves.append({"mm": node.multimesh, "node": node, "base": _placed(piece, KINDS[k], node), "sign": 1.0 if k == 0 else -1.0,
+		var hull: bool = piece.sections != null and piece.sections.prop_hull.has(kinds[k])
+		made._leaves.append({"mm": node.multimesh, "node": node, "base": _placed(piece, kinds[k], node), "sign": 1.0 if k == 0 else -1.0,
 				"hull": hull})
 	return made
 

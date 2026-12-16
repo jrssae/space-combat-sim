@@ -5,8 +5,8 @@ extends RefCounted
 ## here off screen tick by tick, undisturbed, with the hull at the bay's hold point, until its last block is on the hull or in the
 ## bay (the crew's flight home after it is not the freighter's wait); the Bokmai's blocks are its pods (M10-T97). A cargo vessel
 ## without cargo blocks of its own takes the traffic's reference freighter's time. The job is the convoy's (Q131, Q134: up to 8
-## cargo pods, one wave), and a partly loaded ship's time counts only the blocks it still has to move. Pure; each answer is worked
-## out once, kept.
+## cargo pods, one wave), and a partly loaded ship's time counts only the blocks it still has to move. Where the bay has doors (the
+## reference station's), the run has its own and counts their waits (`CargoDoorGate`). Pure; each answer is worked out once, kept.
 
 ## The tick the pods are stepped at, s: within half a percent of the game's 60 Hz, at a sixth of the cost (a Saturn 8 is ~0.1 s).
 const STEP_S: float = 1.0 / 10.0
@@ -62,12 +62,14 @@ static func job_seconds(type: StringName, loading: bool, step_s: float = STEP_S,
 	if job.pods.is_empty():
 		return 0.0
 	job.berth()
+	job.gate = CargoDoorGate.for_bay(bay)
+	job.steps_gate = true
 	var t: float = 0.0
 	while t < LIMIT_S:
 		for m: CargoPodMotion in job.crew:
 			m.step(step_s, false)
 		t += step_s
-		job.update()
+		job.update(step_s)
 		if job.cargo_done():
 			return t
 	return LIMIT_S

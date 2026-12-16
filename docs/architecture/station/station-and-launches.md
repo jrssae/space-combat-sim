@@ -171,6 +171,21 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   (`GROOVE_M`, `LIP_W`, `PANEL_*`). The list of ships that dock stays today's (`DockingBayFit.list_bay`). Ships lie square to the opening (the manifest's
   `up` and `across`, 45 degrees from the drum's up): the lane's waypoints carry that turn (`Route.Waypoint.roll`), the void start,
   the player's undock and the autopilot's run-in (`DockingLane.square_ups`) use it, and `DockingBayFit` measures hulls in it.
+- **The reference model's cargo bay doors (M10-T146).** The bay is a throat (mouth z 1043 to 1131, 168 x 91 m) then a room (to the
+  back wall at 1420.5, x within 145.4 m, y 767.2 to 887.9). Its doors (`parts/station_ref_cargo_doors.py`) stand across the room at
+  z 1250: T140's leaves (`LeafSpec`, the docking bay's `DOCKING` at the room's size: teeth, V groove, lip, chamfered plates), each
+  wearing its half of the back wall's panelling (mirrored about x = 0), the frame's props `cargo_door_leaf_starboard`/`_port` in
+  its `bow_ring` section. Leaves sliding up and down would stand past the roof's skin when open, so they meet on a vertical seam and
+  slide sideways 153.4 m into the side walls (`AirlockLeaves.CARGO_KINDS`, `cargo_bay_doors_across`); open, they end inside the
+  337 m side hull. Floods `cargo_bay_flood_*` light the room red behind them and their front in the mouth's dimmer red. The pods'
+  traffic heeds them (`CargoDoorGate`): a block or a cargo pod crosses their plane only while they stand open, goes into the back
+  wall or comes out of it only while they are shut, and one block at a time lies behind them; they open for anything waiting at them
+  (a mover within `commit_m` of its stop with them open counts as in the doorway) and shut once the doorway is empty and something
+  waits at the wall. The job tells them what waits where (`CargoFerryJob.gate`) and the fleet does for every pod; the station
+  steps them (`StationCargoDoors`), and `CargoLoadTime`'s off-screen run steps its own, so the visit's time counts them. Timing in
+  `data/station/cargo_doors.json`. Console: `cargodoors`, provider `cargo_doors`. Blocks still in the wall leave it in the order
+  they start, else the plan's, never by how deep each sits (a metre's difference deadlocked a load). The build lowers a bulkhead of
+  the model under the room whose top stood 6.9 m through its floor 24 m before the back wall (`station_ref_cargo_doors.sunk`).
 - **Hold under the spine.** An ejection starts only when the arm (`cobra_arm.arms[].angle_deg` plus the drum's turn) stays out of every
   `launch_clearance` sector for the whole ejection, checked every 0.5 degrees of its sweep; otherwise the fighter holds, nose out, and
   the rest of the wave goes on in order (on one arm they come clear together and ripple out `stagger_min_s` apart). A skip under the

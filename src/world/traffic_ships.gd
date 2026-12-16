@@ -255,7 +255,7 @@ static func spread(entry: Dictionary) -> void:
 
 static func drop_pods(entry: Dictionary) -> void:
 	var cargo: Variant = entry.get("cargo")
-	if cargo is FreighterCargo and is_instance_valid(cargo) and not (cargo as FreighterCargo).restored:
+	if is_instance_valid(cargo) and cargo is FreighterCargo and not (cargo as FreighterCargo).restored:
 		(cargo as FreighterCargo).restore()
 	entry["cargo"] = null
 

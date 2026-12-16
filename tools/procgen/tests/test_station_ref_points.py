@@ -287,7 +287,7 @@ class BuiltTests(unittest.TestCase):
         names = [light["name"] for light in self.points["lights"]]
         self.assertFalse([n for n in names if n.startswith(rl.DROPPED)], "no flood lands on the docking sphere's face")
         for prefix, count in (("hatch_flood_", 12), ("tunnel_flood_", 8), ("tunnel_door_lamp_", 4), ("aperture_glow_", 4), ("mouth_strobe_", 4),
-                              ("cargo_flood_", 4), ("side_light_", 36),
+                              ("cargo_flood_", 4), ("cargo_bay_flood_", 8), ("side_light_", 36),
                               ("face_niche_light_", 4)):
             self.assertEqual(sum(n.startswith(prefix) for n in names), count, prefix)
         # Nothing glows in the Cobra doors' openings or shines through them: the hatch floods hang outside, over the frames.
@@ -301,8 +301,11 @@ class BuiltTests(unittest.TestCase):
             if light["name"].startswith("hatch_flood_"):
                 self.assertGreater(float(np.hypot(*self.at(light)[:2])), cobra.FRAME_TOP_R, light["name"])
         inside = [light for light in self.points["lights"] if light.get("inside")]
-        self.assertEqual({light["name"][:13] for light in inside}, {"tunnel_flood_"})
-        self.assertTrue(rc.in_tunnel(np.array([self.at(light) for light in inside])).all(), "the tunnel's floods are in it")
+        tunnel = [light for light in inside if light["name"].startswith("tunnel_flood_")]
+        cargo_bay = [light for light in inside if light["name"].startswith("cargo_bay_flood_")]
+        self.assertEqual(len(tunnel) + len(cargo_bay), len(inside), "only the tunnel's and the cargo bay's floods light the inside")
+        self.assertTrue(rc.in_tunnel(np.array([self.at(light) for light in tunnel])).all(), "the tunnel's floods are in it")
+        self.assertTrue(rc.in_cargo_bay(np.array([self.at(light) for light in cargo_bay])).all(), "the cargo bay's are in it")
 
     def test_the_tour_stands_clear(self) -> None:
         for stop in self.points["tour_points"]:

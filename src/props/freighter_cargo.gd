@@ -195,6 +195,7 @@ func start(station: Station, early: bool = false, only: PackedStringArray = Pack
 	if not plan.valid:
 		return plan.error
 	job = CargoFerryJob.create(plan, loading, only, fleet.free_capacity())
+	job.gate = station.cargo_doors.gate if station.cargo_doors != null else null
 	_told_finished = false
 	if early:
 		for pod: FerryPod in job.pods:
@@ -263,7 +264,7 @@ func raided() -> bool:
 	return busy() and fleet != null and is_instance_valid(fleet) and fleet.raided()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if job == null or restored or _told_finished:
 		return
 	# The convoy grows as the station's pods come free.
@@ -273,7 +274,7 @@ func _physics_process(_delta: float) -> void:
 		job.ship_left()
 	for pod: FerryPod in job.pods:
 		_place(pod)
-	var all_done: bool = job.update() or job.cargo_done()
+	var all_done: bool = job.update(delta) or job.cargo_done()
 	for pod: FerryPod in job.pods:
 		var entry: Dictionary = _pods[pod.trip.pod_name]
 		if pod.delivered() and not bool(entry["told"]):
@@ -283,6 +284,7 @@ func _physics_process(_delta: float) -> void:
 		for pod: FerryPod in job.pods:
 			_place(pod)
 		_told_finished = true
+		job.leave_doors()  # the crew still out heed the doors through their fleet
 		_remove_crew(true)
 		if aborted:
 			returned.emit()
@@ -346,6 +348,8 @@ func _process(_delta: float) -> void:
 ## Puts the hull back and removes the stand-ins, the blocks and the cargo pods still out.
 func restore() -> void:
 	_remove_crew()
+	if job != null:
+		job.leave_doors()
 	for entry: Dictionary in _pods.values():
 		var node: Node = entry["node"]
 		if is_instance_valid(node) and node.get_parent() != self:

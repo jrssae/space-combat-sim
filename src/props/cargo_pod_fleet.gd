@@ -11,6 +11,9 @@ extends Node
 ##
 ## **Capacity**: the bay has `CAPACITY` cargo pods; every craft out or in counts (the freighters' convoys and the cargo scene's).
 ##
+## **The cargo bay's doors** (the reference station's, `StationCargoDoors`): every pod heeds them each tick (`CargoDoorGate`), its
+## job's or not (a convoy's crew flying home after the job, the cargo scene's pods).
+##
 ## Console: provider and command `pods`.
 
 const PROVIDER: StringName = &"pods"
@@ -21,6 +24,8 @@ const POLL_S: float = 0.25
 const CAPACITY: int = 8
 
 var pods: Array[CargoPodCraft] = []
+## The cargo bay's doors, null where the bay has none (or in a bare fleet).
+var gate: CargoDoorGate = null
 ## The cargo scene (a Saturn 3 and its shuttling pods), null in a bare fleet.
 var cargo: CargoPodScene = null
 ## When raiders hold them up (M10-T101, Q134).
@@ -75,6 +80,13 @@ func _physics_process(delta: float) -> void:
 	if _poll_s >= POLL_S:
 		_poll_s = 0.0
 		_refresh_alarms()
+	if gate == null and station != null and station.cargo_doors != null:
+		gate = station.cargo_doors.gate
+	if gate != null:
+		var flags: int = 0
+		for craft: CargoPodCraft in pods:
+			flags |= gate.rule_craft(craft.motion)
+		gate.report(self, flags)
 	var home: Array[CargoPodCraft] = []
 	for i: int in pods.size():
 		pods[i].advance(delta, held_in or _raided)

@@ -12,6 +12,8 @@ show that the 8 km station lacks:
   arms, lighting a small patch of the face beside it;
 * four white strobes round the tunnel's mouth (the strobe and flood lights);
 * warm floods under the frame over the docking sphere, their fixtures showing (the cargo area floods);
+* the cargo bay's room lit red as the docking tunnel is: full red behind its doors (on their back and along the walls to the
+  back wall, where the pods are worked), and the doors' front face in the mouth's dimmer red;
 * the Cobra core's floods warm white, their fixtures showing as glare (the core floods);
 * a ring of small white lights round the forward band's front lip (the side lights render).
 
@@ -25,6 +27,7 @@ from collections.abc import Mapping
 
 import numpy as np
 
+from . import station_ref_cargo_doors as cargo_doors
 from . import station_ref_cobra as cobra
 from . import station_ref_collision as sc
 from .station_hardpoints import DRUM, FRAME, NAV_RED, Frames, _marker, _r, _rgb
@@ -186,6 +189,33 @@ def cargo_floods(skin: object, f: Frames) -> list[dict]:
     return out
 
 
+def cargo_bay_lights(skin: object, f: Frames) -> list[dict]:
+    """The cargo bay's room in red (``inside``): behind the doors wide floods on the side walls thrown aft along them, and two from
+    the roof by the back wall onto the doors' back; ahead of them two in the mouth's dimmer red on the side walls, onto their front."""
+    out = []
+    mid_y, doors, back = cargo_doors.SEAM_Y, cargo_doors.DOORS_Z, cargo_doors.BACK_WALL_Z
+    half = cargo_doors.ROOM_HALF_X
+    k = 0
+    for side in (-1.0, 1.0):
+        for lift in (-35.0, 35.0):
+            # From well inside the room: low down its chamfered corner stands in from the side wall.
+            at, _ = skin.drop((side * half, mid_y + lift, doors + 25.0), (side, 0.0, 0.0), 40.0)
+            k += 1
+            out.append(_flood(f"cargo_bay_flood_{k}", FRAME, at - np.array([side, 0.0, 0.0]), (-side * 60.0, mid_y - lift, doors + 160.0),
+                              60.0, 28.0, 380.0, TUNNEL_RED, TUNNEL_RED_ENERGY, f, inside=True))
+    for side in (-1.0, 1.0):
+        at, _ = skin.drop((side * 70.0, cargo_doors.ROOM_Y[1], back - 20.0), (0.0, 1.0, 0.0), 5.0)
+        k += 1
+        out.append(_flood(f"cargo_bay_flood_{k}", FRAME, at - np.array([0.0, 1.0, 0.0]), (side * 40.0, mid_y, doors), 50.0, 30.0, 260.0,
+                          TUNNEL_RED, TUNNEL_RED_ENERGY, f, inside=True))
+    for side in (-1.0, 1.0):
+        at, _ = skin.drop((side * half, mid_y, doors - 90.0), (side, 0.0, 0.0), 40.0)
+        k += 1
+        out.append(_flood(f"cargo_bay_flood_{k}", FRAME, at - np.array([side, 0.0, 0.0]), (-side * 50.0, mid_y, doors), 60.0, 34.0,
+                          200.0, TUNNEL_MOUTH, TUNNEL_MOUTH_ENERGY, f, inside=True))
+    return out
+
+
 def side_lights(skin: object, f: Frames) -> list[dict]:
     """Small white lights round the forward band's front lip."""
     out = []
@@ -201,7 +231,7 @@ def extra(skins: Mapping[str, object], bays: list[dict], f: Frames) -> list[dict
     """The lights the references show beyond the 8 km station's."""
     drum = skins[DRUM]
     return (hatch_lights(bays, f) + tunnel_lights(drum, f) + arm_glows(drum, f) + niche_lights(drum, f) + mouth_strobes(drum, f)
-            + cargo_floods(skins[FRAME], f) + side_lights(drum, f))
+            + cargo_floods(skins[FRAME], f) + cargo_bay_lights(skins[FRAME], f) + side_lights(drum, f))
 
 
 __all__ = ["DROPPED", "STROBE_ON_S", "STROBE_PERIOD_S", "extra", "restyle"]
