@@ -223,7 +223,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T135](m10/T135.md) | A | Far-mesh cleanups: Saturn 8 and 4 far meshes, the crew shuttle's missing LODs, the far grid scaled to the hull | T131 | Sonnet | in progress |
 | [T136](m10/T136.md) | A | Far-mesh swaps scaled by size on screen (camera FOV and output height), not fixed distance | T132, T125 | Opus | not started |
 | [T137](m10/T137.md) | A | A "Model detail" setting: far ranges and the mesh LOD threshold, measured on the M1 Mac | T136 | Sonnet | not started |
-| [T138](m10/T138.md) | G | Test scenarios split from the missions: a "Test scenarios" menu below "Free flight"; the mission selector keeps only the tutorial and the civilian escort | - | Sonnet | in progress |
+| [T138](m10/T138.md) | G | Test scenarios split from the missions: a "Test scenarios" menu below "Free flight"; the mission selector keeps only the tutorial and the civilian escort | - | Sonnet | done |
 | [T139](m10/T139.md) | A | Babylon 5's source model in git: Chris Kuhn's CC0 FBX under Git LFS, built in CI; `m10-b5-ref` merged | T126 | Sonnet | done |
 | [T140](m10/T140.md) | A | Docking and bays on the reference Babylon 5: doors that open, the turned opening, the bay tests | T139 | Opus | done |
 | [T141](m10/T141.md) | A | Babylon 5 is the reference model: the default, scenarios and traffic at its size; the old stations removed | T140 | Opus | in progress |
