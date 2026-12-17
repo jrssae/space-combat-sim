@@ -8,8 +8,8 @@ extends RefCounted
 ## A take is cut no later than this, or this for a feature take ...
 const TAKE_MAX_S: float = 2.8
 const FEATURE_MAX_S: float = 4.8
-## ... and held at least this.
-const MIN_HOLD_S: float = 1.0
+## ... and held at least this (a margin over the one-second rule).
+const MIN_HOLD_S: float = 1.1
 ## ... and a feature take at least this, so its moment plays out.
 const FEATURE_MIN_S: float = 2.5
 

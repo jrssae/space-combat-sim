@@ -25,7 +25,7 @@ func wire(services: GameServices, lane: DockingLane) -> void:
 	_lane = lane
 	shots.actor_pose = actor_pose
 	shots.origin_to_local = origin_to_local
-	shots.barred = take_in_void
+	shots.barred = take_barred
 	shots.camera_now = func() -> Variant:
 		var rig: CameraRig = services.camera_rig if services != null else null
 		# The free autopilot camera counts too; the pilot's camera in free flight is exempt.
@@ -139,6 +139,24 @@ func take_clear(stage: StringName, id: String) -> bool:
 				blocked += 1
 		t += 0.5
 	return looked == 0 or float(blocked) / float(looked) <= SHOT_MAX_BLOCKED
+
+
+## Whether a take may never play now: its camera would enter the void, or it films the mouth from outside (`front_m`) while the
+## Fury will not stay that far in front of the mouth over its length (deeper in, the tunnel's walls hide it from there).
+func take_barred(stage: StringName, id: String) -> bool:
+	return take_in_void(stage, id) or _passes_mouth(stage, id)
+
+
+func _passes_mouth(stage: StringName, id: String) -> bool:
+	var front: float = shots.pool.number(stage, id, "front_m", -INF)
+	var bay: Variant = actor_pose("bay")
+	if front == -INF or bay == null or _services == null or _services.ship == null:
+		return false
+	var ship: Ship = _services.ship
+	var velocity: Vector3 = ship.linear_velocity - _services.world.anchored_velocity()
+	var to_bay: Transform3D = (bay as Transform3D).affine_inverse()
+	return (to_bay * (ship.global_position + velocity * shots.pool.max_s(stage, id))).z > -front \
+			or (to_bay * ship.global_position).z > -front
 
 
 ## Whether a docking take's camera would stand in the inner void over its length, the ship flying on as it flies now: never

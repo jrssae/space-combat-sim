@@ -86,8 +86,8 @@ func test_a_take_is_held_before_the_sequence_may_end() -> void:
 	seq.begin(&"lane", play)
 	seq.tick(0.5, play)
 	assert_false(seq.take_held(), "half a second in")
-	seq.tick(0.55, play)
-	assert_true(seq.take_held(), "past its second")
+	seq.tick(ShotPool.MIN_HOLD_S - 0.45, play)
+	assert_true(seq.take_held(), "past its hold (a second and a margin)")
 	seq.pinned = "roll_drum"
 	seq.begin(&"roll", play)
 	seq.tick(1.5, play)

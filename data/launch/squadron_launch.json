@@ -1,10 +1,10 @@
 {
- "about": "The squadron-launch cinematic (M8-T03, D81, AC2): the squadron's Starfuries (the AI flights and the player's two wingmen) launch from their wing's Cobra arm in M7-T08's sequence, flip, light their engines and fly to their slots in the formation, which hangs 'form_up.radius_m' out from the drum's axis at 'form_up.angle_deg' (the station's frame, away from the spine), level with the arm; then the player launches alone from 'player_door' with the exterior shots of data/launch/exterior_launch.json and its hand-off ends the cinematic. 'flights' counts the squadron's flights of three, the player's own included. The camera is filmed from outside the station only, in phases as cobra_launch.json's, each following one fighter of the launch ('follows': lead, the first fighter; wave2, the second wave's first; last, the last one). Extra actors: 'formation' (the formation's anchor: -z its heading, +y away from the station) and 'station'. Each variant's 'move' says the camera's move in one line (M8-T30, for the review sheets). No shot lasts 3 s or more unless flagged 'feature' (an interesting one, up to 5 s; maintainer, 2026-11-19): between phases the director cuts to other shots of the pool, none twice in one launch while unplayed ones remain.",
+ "about": "The squadron-launch cinematic (M8-T03, D81, AC2): the squadron's Starfuries (the AI flights and the player's two wingmen) launch from their wing's Cobra arm in M7-T08's sequence, flip, light their engines and fly to their slots in the formation, which hangs 'form_up.out_m' farther from the drum's axis than the arms' release radius (the station's size), at 'form_up.angle_deg' (the station's frame, away from the spine), level with the arm; then the player launches alone from 'player_door' with the exterior shots of data/launch/exterior_launch.json and its hand-off ends the cinematic. 'flights' counts the squadron's flights of three, the player's own included. The camera is filmed from outside the station only, in phases as cobra_launch.json's, each following one fighter of the launch ('follows': lead, the first fighter; wave2, the second wave's first; last, the last one). Extra actors: 'formation' (the formation's anchor: -z its heading, +y away from the station) and 'station'. Each variant's 'move' says the camera's move in one line (M8-T30, for the review sheets). No shot lasts 3 s or more unless flagged 'feature' (an interesting one, up to 5 s; maintainer, 2026-11-19): between phases the director cuts to other shots of the pool, none twice in one launch while unplayed ones remain.",
  "flights": 4,
  "player_door": 3,
  "form_up": {
   "angle_deg": 270.0,
-  "radius_m": 650.0,
+  "out_m": 400.0,
   "duration_s": 7.0,
   "flip_s": 2.5,
   "main_s": 3.0,
@@ -33,7 +33,7 @@
         "offset": [
          -55,
          38,
-         -45
+         45
         ]
        },
        "look_at": {
@@ -41,10 +41,10 @@
         "offset": [
          0,
          0,
-         55
+         -55
         ]
        },
-       "fov": 60,
+       "fov": 56,
        "up": {
         "actor": "bay",
         "direction": [
@@ -61,7 +61,7 @@
         "offset": [
          -50,
          34,
-         -40
+         40
         ]
        },
        "look_at": {
@@ -69,10 +69,10 @@
         "offset": [
          0,
          0,
-         55
+         -55
         ]
        },
-       "fov": 58,
+       "fov": 54,
        "up": {
         "actor": "bay",
         "direction": [
@@ -83,7 +83,7 @@
        }
       }
      ],
-     "move": "outside wide and forward of the arm, the row of doors opening"
+     "move": "high and wide beside the arm, aft of the doors, looking forward along the row as its doors open"
     },
     {
      "id": "sq_doors_low",
@@ -97,7 +97,7 @@
         "offset": [
          16,
          22,
-         -60
+         60
         ]
        },
        "look_at": {
@@ -105,10 +105,10 @@
         "offset": [
          0,
          4,
-         50
+         -50
         ]
        },
-       "fov": 55,
+       "fov": 52,
        "up": {
         "actor": "bay",
         "direction": [
@@ -125,7 +125,7 @@
         "offset": [
          16,
          23,
-         -52
+         52
         ]
        },
        "look_at": {
@@ -133,10 +133,10 @@
         "offset": [
          0,
          4,
-         50
+         -50
         ]
        },
-       "fov": 55,
+       "fov": 52,
        "up": {
         "actor": "bay",
         "direction": [
@@ -147,7 +147,7 @@
        }
       }
      ],
-     "move": "outside low and forward along the arm, the doors opening"
+     "move": "low over the arm on the far side, aft of the doors, looking forward along the row as its doors open"
     }
    ]
   },
@@ -168,7 +168,7 @@
         "offset": [
          -30,
          48,
-         -45
+         45
         ]
        },
        "look_at": {
@@ -176,7 +176,7 @@
         "offset": [
          0,
          0,
-         25
+         -25
         ]
        },
        "fov": 55,
@@ -196,7 +196,7 @@
         "offset": [
          -36,
          56,
-         -52
+         52
         ]
        },
        "look_at": {
@@ -204,7 +204,7 @@
         "offset": [
          0,
          0,
-         25
+         -25
         ]
        },
        "fov": 55,
@@ -218,7 +218,7 @@
        }
       }
      ],
-     "move": "outside high over the arm, the squadron waiting under the spine"
+     "move": "above and beside the arm, aft of the doors, rising slowly and looking forward at the waiting row"
     },
     {
      "id": "sq_hold_side",
@@ -303,18 +303,18 @@
         "offset": [
          -42,
          15,
-         46
+         64
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         12,
-         55
+         0,
+         0
         ]
        },
-       "fov": 58,
+       "fov": 45,
        "up": {
         "actor": "bay",
         "direction": [
@@ -331,99 +331,7 @@
         "offset": [
          -43,
          15,
-         48
-        ]
-       },
-       "look_at": {
-        "actor": "bay",
-        "offset": [
-         0,
-         14,
-         55
-        ]
-       },
-       "fov": 58,
-       "up": {
-        "actor": "bay",
-        "direction": [
-         0.0,
-         1.0,
-         0.0
-        ]
-       }
-      }
-     ],
-     "move": "outside beside the arm, the doors firing in turn (held for several ejections) (low, 15 m off the arm)"
-    },
-    {
-     "id": "sq_drop_above",
-     "weight": 1.0,
-     "row": true,
-     "keys": [
-      {
-       "t": 0.0,
-       "position": {
-        "actor": "bay",
-        "offset": [
-         20,
-         70,
-         -30
-        ]
-       },
-       "look_at": {
-        "actor": "bay",
-        "offset": [
-         0,
-         0,
-         50
-        ]
-       },
-       "fov": 60,
-       "up": {
-        "actor": "bay",
-        "direction": [
-         0.0,
-         0.0,
-         -1.0
-        ]
-       }
-      },
-      {
-       "t": 1.4,
-       "position": {
-        "actor": "bay",
-        "offset": [
-         22,
-         74,
-         -26
-        ]
-       },
-       "look_at": {
-        "actor": "bay",
-        "offset": [
-         0,
-         0,
-         50
-        ]
-       },
-       "fov": 60,
-       "up": {
-        "actor": "bay",
-        "direction": [
-         0.0,
-         0.0,
-         -1.0
-        ]
-       }
-      },
-      {
-       "t": 2.8,
-       "position": {
-        "actor": "bay",
-        "offset": [
-         22,
-         74,
-         -26
+         62
         ]
        },
        "look_at": {
@@ -434,18 +342,18 @@
          0
         ]
        },
-       "fov": 60,
+       "fov": 16,
        "up": {
         "actor": "bay",
         "direction": [
          0.0,
-         0.0,
-         -1.0
+         1.0,
+         0.0
         ]
        }
       }
      ],
-     "move": "outside high above the arm looking down on the row firing, tilting to follow the Fury as it leaves the arm"
+     "move": "beside the arm aft of the row, following the lead out, the lens closing in (fov 45-16)"
     },
     {
      "id": "sq_drop_below",
@@ -515,7 +423,7 @@
      "id": "sq_drop_pan",
      "weight": 1.0,
      "row": true,
-     "move": "slow pan along the arm from beside it as the Furies drop out one after another, space (and the planet) beyond",
+     "move": "side-on 70 m off the arm, panning forward with the lead as it drops out, the lens closing in (fov 40-10)",
      "keys": [
       {
        "t": 0.0,
@@ -523,19 +431,19 @@
         "actor": "bay",
         "offset": [
          -70,
-         25,
-         -10
+         18,
+         45
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         8,
-         20
+         0,
+         0
         ]
        },
-       "fov": 60,
+       "fov": 40,
        "up": {
         "actor": "bay",
         "direction": [
@@ -550,20 +458,20 @@
        "position": {
         "actor": "bay",
         "offset": [
-         -70.0,
-         25.0,
-         21.11
+         -70,
+         18,
+         14
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
-         0.0,
-         8.0,
-         39.44
+         0,
+         0,
+         0
         ]
        },
-       "fov": 60.0,
+       "fov": 10,
        "up": {
         "actor": "bay",
         "direction": [
@@ -606,7 +514,7 @@
          0
         ]
        },
-       "fov": 25,
+       "fov": 16,
        "up": {
         "actor": "bay",
         "direction": [
@@ -634,7 +542,7 @@
          0
         ]
        },
-       "fov": 25,
+       "fov": 4,
        "up": {
         "actor": "bay",
         "direction": [
@@ -645,7 +553,7 @@
        }
       }
      ],
-     "move": "from just outside the door, zooming in on the lead as it flips and burns away"
+     "move": "from just outside the door, the lens closing in (fov 16-4) on the lead as it flips and burns away"
     },
     {
      "id": "sq_flyout_formation",
@@ -654,11 +562,11 @@
       {
        "t": 0.0,
        "position": {
-        "actor": "formation",
+        "actor": "bay",
         "offset": [
-         120,
+         160,
          40,
-         -160
+         -60
         ]
        },
        "look_at": {
@@ -669,9 +577,9 @@
          0
         ]
        },
-       "fov": 6,
+       "fov": 8,
        "up": {
-        "actor": "formation",
+        "actor": "bay",
         "direction": [
          0.0,
          1.0,
@@ -682,11 +590,11 @@
       {
        "t": 2.8,
        "position": {
-        "actor": "formation",
+        "actor": "bay",
         "offset": [
-         120,
+         160,
          40,
-         -160
+         -60
         ]
        },
        "look_at": {
@@ -697,9 +605,9 @@
          0
         ]
        },
-       "fov": 10,
+       "fov": 4,
        "up": {
-        "actor": "formation",
+        "actor": "bay",
         "direction": [
          0.0,
          1.0,
@@ -708,12 +616,12 @@
        }
       }
      ],
-     "move": "from out by the formation, a very long lens (fov 6-10) on the lead flipping and coming in"
+     "move": "160 m off the side of the arm, clear of the spine, a very long lens (fov 8-4) on the lead flipping and burning away"
     },
     {
      "id": "sq_flyout_trail",
      "weight": 1.0,
-     "move": "wide trailing shot: well behind and below the fighter, drifting back as its engines burn",
+     "move": "behind and below the lead, drifting back as its engines burn, the lead whole in the lower third",
      "keys": [
       {
        "t": 0.0,
@@ -721,19 +629,19 @@
         "actor": "fighter",
         "offset": [
          6,
-         -14,
-         10
+         -12,
+         18
         ]
        },
        "look_at": {
         "actor": "fighter",
         "offset": [
          0,
-         0,
-         -20
+         -4,
+         -6
         ]
        },
-       "fov": 55,
+       "fov": 50,
        "up": {
         "actor": "fighter",
         "direction": [
@@ -748,20 +656,20 @@
        "position": {
         "actor": "fighter",
         "offset": [
-         8,
-         -26,
-         60
+         7,
+         -14,
+         28
         ]
        },
        "look_at": {
         "actor": "fighter",
         "offset": [
          0,
-         0,
-         -28
+         -4,
+         -8
         ]
        },
-       "fov": 58,
+       "fov": 50,
        "up": {
         "actor": "fighter",
         "direction": [
@@ -776,16 +684,16 @@
     {
      "id": "sq_flyout_station",
      "weight": 1.0,
-     "move": "station behind: long lens from ahead of the fighter looking back, the station filling the frame behind it",
+     "move": "50 m ahead of the lead and 35 m above its line, looking back past it: the lead large, the station low behind it",
      "keys": [
       {
        "t": 0.0,
        "position": {
         "actor": "fighter",
         "offset": [
-         10,
-         12,
-         -70
+         -14,
+         35,
+         -50
         ]
        },
        "look_at": {
@@ -796,7 +704,7 @@
          0
         ]
        },
-       "fov": 36,
+       "fov": 42,
        "up": {
         "actor": "fighter",
         "direction": [
@@ -811,9 +719,9 @@
        "position": {
         "actor": "fighter",
         "offset": [
-         12,
-         14,
-         -62
+         -16,
+         36,
+         -45
         ]
        },
        "look_at": {
@@ -824,7 +732,7 @@
          0
         ]
        },
-       "fov": 40,
+       "fov": 42,
        "up": {
         "actor": "fighter",
         "direction": [
@@ -841,7 +749,7 @@
      "id": "sq_flyout_face",
      "weight": 1.0,
      "feature": true,
-     "move": "riding 15 m ahead of the lead without turning with it, from the moment it starts to turn: it rotates to face the lens and lights all four engines together, under the key light",
+     "move": "30 m out along the release, riding with the lead without turning: it flips on the lens's plane, its nose and then its four engines swinging to the lens",
      "keys": [
       {
        "t": 0,
@@ -849,8 +757,8 @@
         "actor": "fighter_fixed",
         "offset": [
          3,
-         4,
-         -15
+         30,
+         -4
         ]
        },
        "look_at": {
@@ -866,8 +774,8 @@
         "actor": "bay_fixed",
         "direction": [
          0.0,
-         1.0,
-         0.0
+         0.0,
+         -1.0
         ]
        }
       },
@@ -877,8 +785,8 @@
         "actor": "fighter_fixed",
         "offset": [
          4,
-         5,
-         -16
+         32,
+         -4
         ]
        },
        "look_at": {
@@ -894,8 +802,8 @@
         "actor": "bay_fixed",
         "direction": [
          0.0,
-         1.0,
-         0.0
+         0.0,
+         -1.0
         ]
        }
       }
@@ -921,19 +829,19 @@
         "actor": "bay",
         "offset": [
          60,
-         30,
-         20
+         14,
+         60
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         10,
-         55
+         0,
+         0
         ]
        },
-       "fov": 58,
+       "fov": 45,
        "up": {
         "actor": "bay",
         "direction": [
@@ -949,19 +857,19 @@
         "actor": "bay",
         "offset": [
          62,
-         32,
-         24
+         14,
+         56
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         12,
-         55
+         0,
+         0
         ]
        },
-       "fov": 58,
+       "fov": 16,
        "up": {
         "actor": "bay",
         "direction": [
@@ -972,7 +880,7 @@
        }
       }
      ],
-     "move": "outside off the arm's far side, the second wave firing in turn"
+     "move": "on the far side of the arm aft of the row, following the second wave's first Fury out, the lens closing in (fov 45-16)"
     },
     {
      "id": "sq_wave2_aft",
@@ -1053,11 +961,11 @@
       {
        "t": 0,
        "position": {
-        "actor": "formation",
+        "actor": "fighter",
         "offset": [
-         -70,
-         25,
-         -130
+         14,
+         6,
+         30
         ]
        },
        "look_at": {
@@ -1065,10 +973,10 @@
         "offset": [
          0,
          0,
-         40
+         0
         ]
        },
-       "fov": 30,
+       "fov": 42,
        "up": {
         "actor": "formation",
         "direction": [
@@ -1081,11 +989,11 @@
       {
        "t": 2.8,
        "position": {
-        "actor": "formation",
+        "actor": "fighter",
         "offset": [
-         -64,
-         23,
-         -118
+         12,
+         5,
+         27
         ]
        },
        "look_at": {
@@ -1093,10 +1001,10 @@
         "offset": [
          0,
          0,
-         40
+         0
         ]
        },
-       "fov": 30,
+       "fov": 42,
        "up": {
         "actor": "formation",
         "direction": [
@@ -1107,7 +1015,7 @@
        }
       }
      ],
-     "move": "very wide from forward of the formation, the squadron settling on its slots"
+     "move": "30 m off the last Fury as it settles, looking past it at the formation, the drum behind"
     },
     {
      "id": "sq_formup_behind",
@@ -1128,10 +1036,10 @@
         "offset": [
          0,
          0,
-         -40
+         0
         ]
        },
-       "fov": 40,
+       "fov": 22,
        "up": {
         "actor": "formation",
         "direction": [
@@ -1146,9 +1054,9 @@
        "position": {
         "actor": "formation",
         "offset": [
-         6,
-         22,
-         110
+         -6,
+         20,
+         108
         ]
        },
        "look_at": {
@@ -1156,10 +1064,10 @@
         "offset": [
          0,
          0,
-         -40
+         0
         ]
        },
-       "fov": 40,
+       "fov": 22,
        "up": {
         "actor": "formation",
         "direction": [
@@ -1170,12 +1078,12 @@
        }
       }
      ],
-     "move": "120 m behind the lead flight, fov 40: the squadron settling on its slots, the station beyond"
+     "move": "120 m behind the lead flight with a long lens (fov 22), drifting across: its three Furies settling on their slots"
     },
     {
      "id": "sq_formup_dolly",
      "weight": 1.0,
-     "move": "ahead of the formation, dollying in while the lens widens: the squadron comes at the camera as the station shrinks behind it",
+     "move": "ahead of the lead flight, dollying in while the lens widens: the flight comes at the camera, the others beyond it, the drum behind",
      "keys": [
       {
        "t": 0,
@@ -1183,8 +1091,8 @@
         "actor": "formation",
         "offset": [
          0,
-         12,
-         -240
+         8,
+         -45
         ]
        },
        "look_at": {
@@ -1192,10 +1100,10 @@
         "offset": [
          0,
          0,
-         100
+         60
         ]
        },
-       "fov": 20,
+       "fov": 36,
        "up": {
         "actor": "formation",
         "direction": [
@@ -1211,8 +1119,8 @@
         "actor": "formation",
         "offset": [
          0,
-         9,
-         -120
+         5,
+         -28
         ]
        },
        "look_at": {
@@ -1220,10 +1128,10 @@
         "offset": [
          0,
          0,
-         100
+         60
         ]
        },
-       "fov": 36,
+       "fov": 46,
        "up": {
         "actor": "formation",
         "direction": [
@@ -1239,32 +1147,32 @@
     {
      "id": "sq_formup_station",
      "weight": 1.0,
-     "move": "below and beyond one flight, about 60 m from it, looking up past it: the flight fills the lower foreground, the drum above at an angle",
+     "move": "40 m off the lead flight's flank, looking past it at the flights behind and the drum below",
      "keys": [
       {
        "t": 0,
        "position": {
         "actor": "formation",
         "offset": [
-         -186,
-         8,
-         128
+         -30,
+         12,
+         -30
         ]
        },
        "look_at": {
         "actor": "formation",
         "offset": [
-         -90,
-         -420,
-         900
+         0,
+         -6,
+         30
         ]
        },
-       "fov": 60,
+       "fov": 44,
        "up": {
         "actor": "formation",
         "direction": [
          0.0,
-         -1.0,
+         1.0,
          0.0
         ]
        }
@@ -1274,25 +1182,25 @@
        "position": {
         "actor": "formation",
         "offset": [
-         -184,
-         6,
-         134
+         -27,
+         10,
+         -27
         ]
        },
        "look_at": {
         "actor": "formation",
         "offset": [
-         -90,
-         -420,
-         900
+         0,
+         -6,
+         30
         ]
        },
-       "fov": 60,
+       "fov": 44,
        "up": {
         "actor": "formation",
         "direction": [
          0.0,
-         -1.0,
+         1.0,
          0.0
         ]
        }

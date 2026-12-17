@@ -49,10 +49,16 @@ static func load_settings(path: String = DEFAULT_PATH) -> Dictionary:
 	var form: Dictionary = raw.get("form_up", {}) if raw.get("form_up") is Dictionary else {}
 	var out: Dictionary = {"ok": true, "profile": made["profile"],
 			"flights": clampi(int(raw.get("flights", 4)), 1, 4), "player_door": maxi(int(raw.get("player_door", 1)), 1), "form_up": {}}
-	for key: String in ["angle_deg", "radius_m", "duration_s", "flip_s", "main_s", "retro_s"]:
-		var defaults: Dictionary = {"angle_deg": 270.0, "radius_m": 650.0, "duration_s": 7.0, "flip_s": 2.5, "main_s": 3.0, "retro_s": 2.0}
+	for key: String in ["angle_deg", "out_m", "duration_s", "flip_s", "main_s", "retro_s"]:
+		var defaults: Dictionary = {"angle_deg": 270.0, "out_m": 400.0, "duration_s": 7.0, "flip_s": 2.5, "main_s": 3.0, "retro_s": 2.0}
 		out["form_up"][key] = float(form.get(key, defaults[key]))
 	return out
+
+
+## How far from the drum's axis the formation hangs, metres: `form_up.out_m` past the radius where the arms let their fighters go,
+## so the formation keeps its distance from the arms on any station.
+static func formation_radius(form: Dictionary, hardpoints: StationHardpoints) -> float:
+	return float(hardpoints.cobra_arm.get("release_r", 0.0)) + float(form["out_m"])
 
 
 ## Why a squadron launch cannot start now, or "": its `settings` loaded, the player alive, no squadron launch (`current`) or
@@ -95,7 +101,7 @@ func begin(p_launch: Dictionary, s: Station) -> void:
 	var up := Vector3(cos(a), sin(a), 0.0)
 	var back := Vector3.BACK
 	anchor = Transform3D(Basis(up.cross(back), up, back),
-			Vector3(s.drum_origin.x, s.drum_origin.y, z) + up * float(form["radius_m"]))
+			Vector3(s.drum_origin.x, s.drum_origin.y, z) + up * formation_radius(form, s.hardpoints))
 	var sectors: Array = s.hardpoints.launch_clearance.get("blocked_sectors_deg", [])
 	if not sectors.is_empty():
 		var a0: float = float(sectors[0][0])

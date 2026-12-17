@@ -45,7 +45,7 @@ func test_the_grid_stop_caption_says_defense() -> void:
 
 # The grid stops, from the front: the arm head's light turrets and interceptor battery, then the bow tower's cannons and battery.
 const GRID_STOPS: Array[String] = ["defense_grid", "heavy_cannons"]
-# The widest field of view a stop's moves open with (station_tour.json's push_in) and the picture's aspect.
+# The widest field of view a stop's moves open with (station_tour.json's) and the picture's aspect.
 const WIDEST_FOV_DEG: float = 62.0
 const ASPECT: float = 16.0 / 9.0
 # How far toward the stern a light turret's up may lean (the sine of the hull's slope under it, about 6 degrees).

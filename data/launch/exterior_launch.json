@@ -1,6 +1,6 @@
 {
  "about": "The player's launch filmed from outside the station (M8-T03, D81): the squadron-launch cinematic's last launch and the relaunch after a repair in the main docking bay (M8-T06) use these phases instead of cobra_launch.json's (the launch's own steps and timings stay cobra_launch.json's). Same format: a phase plays 'at_s' into the player's step; actors 'bay' (the player's door, x across the arm, y out of the drum, z aft) and 'fighter' (the player's ship). Each variant's 'move' says the camera's move in one line (M8-T30, for the review sheets). No shot lasts 3 s or more (maintainer, 2026-11-19): between phases the director cuts to other shots of the pool, none twice in one launch while unplayed ones remain.",
- "min_shot_s": 1.0,
+ "min_shot_s": 1.1,
  "row_ejections": 3,
  "row_max_s": 2.8,
  "row_wave_min": 3,
@@ -82,20 +82,20 @@
        "position": {
         "actor": "bay",
         "offset": [
-         12,
-         14,
-         60
+         10,
+         22,
+         18
         ]
        },
        "look_at": {
         "actor": "bay",
         "offset": [
          0,
-         2,
+         -2,
          0
         ]
        },
-       "fov": 45,
+       "fov": 50,
        "up": {
         "actor": "bay",
         "direction": [
@@ -110,20 +110,20 @@
        "position": {
         "actor": "bay",
         "offset": [
-         12,
-         15,
-         54
+         9,
+         20,
+         14
         ]
        },
        "look_at": {
         "actor": "bay",
         "offset": [
          0,
-         2,
+         -2,
          0
         ]
        },
-       "fov": 44,
+       "fov": 50,
        "up": {
         "actor": "bay",
         "direction": [
@@ -134,7 +134,7 @@
        }
       }
      ],
-     "move": "outside low along the arm from aft, the door opening (a short insert)"
+     "move": "over the door looking down into it: its leaves part over the Fury on the rack"
     }
    ]
   },
@@ -344,7 +344,7 @@
      "weight": 1.0,
      "keys": [
       {
-       "t": 0,
+       "t": 0.0,
        "position": {
         "actor": "bay",
         "offset": [
@@ -361,7 +361,7 @@
          0
         ]
        },
-       "fov": 55,
+       "fov": 50,
        "up": {
         "actor": "bay",
         "direction": [
@@ -389,7 +389,7 @@
          0
         ]
        },
-       "fov": 55,
+       "fov": 20,
        "up": {
         "actor": "bay",
         "direction": [
@@ -400,21 +400,21 @@
        }
       }
      ],
-     "move": "outside off the arm's side at door height, the ejection crossing the frame, aimed at the Fury the whole drop"
+     "move": "40 m beside the door, the lens closing in (fov 50-20) as the Fury is ejected and flies out"
     },
     {
      "id": "ext_drop_below",
      "weight": 1.0,
-     "move": "on the drop path out past the door, fov 35 on the Fury as it is ejected straight at the lens",
+     "move": "beside the drop path out past the door, 14 m off it, fov 35 on the Fury as it is ejected past the lens",
      "keys": [
       {
        "t": 0,
        "position": {
         "actor": "bay",
         "offset": [
-         4,
+         10,
          60,
-         10
+         14
         ]
        },
        "look_at": {
@@ -440,9 +440,9 @@
        "position": {
         "actor": "bay",
         "offset": [
-         4,
+         10,
          60,
-         10
+         14
         ]
        },
        "look_at": {
@@ -477,7 +477,7 @@
      "weight": 1.0,
      "keys": [
       {
-       "t": 0,
+       "t": 0.0,
        "position": {
         "actor": "bay",
         "offset": [
@@ -494,7 +494,7 @@
          0
         ]
        },
-       "fov": 45,
+       "fov": 30,
        "up": {
         "actor": "bay",
         "direction": [
@@ -522,7 +522,7 @@
          0
         ]
        },
-       "fov": 38,
+       "fov": 12,
        "up": {
         "actor": "bay",
         "direction": [
@@ -533,15 +533,15 @@
        }
       }
      ],
-     "move": "outside above the arm, panning onto the fighter as it leaves"
+     "move": "above and forward of the door, the lens closing in (fov 30-12) on the Fury flying out"
     },
     {
      "id": "ext_exit_beside",
      "weight": 1.0,
-     "move": "from beside the arm: a fixed camera off the arm's side, panning and zooming in as the fighter climbs away (long lens, fov 15)",
+     "move": "70 m beside the arm, the lens closing in (fov 15-7) as the Fury flies off, so it keeps its size",
      "keys": [
       {
-       "t": 0,
+       "t": 0.0,
        "position": {
         "actor": "bay",
         "offset": [
@@ -586,7 +586,7 @@
          0
         ]
        },
-       "fov": 15,
+       "fov": 7,
        "up": {
         "actor": "bay",
         "direction": [
@@ -671,16 +671,16 @@
     {
      "id": "ext_chase_trail",
      "weight": 1.0,
-     "move": "wide off the fighter's quarter, ahead of it looking back: the Fury with the station's drum behind",
+     "move": "off the Fury's other flank and ahead of it, looking back past it at the station it leaves",
      "keys": [
       {
-       "t": 0,
+       "t": 0.0,
        "position": {
         "actor": "fighter",
         "offset": [
-         25,
-         -15,
-         -40
+         -50,
+         6,
+         -30
         ]
        },
        "look_at": {
@@ -691,13 +691,13 @@
          10
         ]
        },
-       "fov": 50,
+       "fov": 40,
        "up": {
         "actor": "fighter",
         "direction": [
          0.0,
-         0.0,
-         -1.0
+         1.0,
+         -0.7
         ]
        }
       },
@@ -706,9 +706,9 @@
        "position": {
         "actor": "fighter",
         "offset": [
-         30,
-         -18,
-         -50
+         -56,
+         7,
+         -26
         ]
        },
        "look_at": {
@@ -719,13 +719,13 @@
          10
         ]
        },
-       "fov": 52,
+       "fov": 40,
        "up": {
         "actor": "fighter",
         "direction": [
          0.0,
-         0.0,
-         -1.0
+         1.0,
+         -0.7
         ]
        }
       }
@@ -734,27 +734,27 @@
     {
      "id": "ext_chase_station",
      "weight": 1.0,
-     "move": "station behind: long lens from ahead of the fighter looking back, the station filling the frame behind it (opens 0.5 s later and 0.5 s into its move, so it is on screen a second before the thrusters cut)",
+     "move": "50 m ahead of the Fury and 35 m above its line, looking back past it: the Fury large, the station low behind it",
      "keys": [
       {
        "t": 0.0,
        "position": {
         "actor": "fighter",
         "offset": [
-         10.36,
-         12.36,
-         -68.57
+         14,
+         35,
+         -50
         ]
        },
        "look_at": {
         "actor": "fighter",
         "offset": [
-         0.0,
-         0.0,
-         0.0
+         0,
+         0,
+         0
         ]
        },
-       "fov": 36.71,
+       "fov": 42,
        "up": {
         "actor": "fighter",
         "direction": [
@@ -769,9 +769,9 @@
        "position": {
         "actor": "fighter",
         "offset": [
-         12,
-         14,
-         -62
+         16,
+         36,
+         -46
         ]
        },
        "look_at": {
@@ -782,7 +782,7 @@
          0
         ]
        },
-       "fov": 40,
+       "fov": 42,
        "up": {
         "actor": "fighter",
         "direction": [

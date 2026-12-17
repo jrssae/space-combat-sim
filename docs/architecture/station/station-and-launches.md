@@ -216,7 +216,7 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   m.launch_squadron(wing, door)`) runs one `LaunchSequence` of the squadron's ships (the player's own wingmen first, then three AI
   flights of three from `launch_wing(..., as_flights)`) while the player waits stowed inside the drum; each fighter let go is held
   out of the flight model on a `FormUpPath` (cylindrical about the drum's axis, so it never dips inside it, and round the side away
-  from the spine) to its slot in a formation fixed in the station's frame (`form_up`: 650 m out at 270 degrees, level with the arm;
+  from the spine) to its slot in a formation fixed in the station's frame (`form_up`: 400 m past the arms' release radius at 270 degrees, level with the arm;
   the AI flights where their pilots keep them, M8-T19, the player's flight on the next flight's place). Its engines show the burn
   (`Ship.set_clamped_command`). When that launch is over (doors shut) the player launches alone, filmed by `exterior_launch.json`;
   its hand-off lets everyone go at rest on their slots. Camera phases may follow another fighter than the lead (`follows`: lead,

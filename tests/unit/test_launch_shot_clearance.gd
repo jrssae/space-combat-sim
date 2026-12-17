@@ -15,9 +15,6 @@ const LAUNCH_S: float = 50.0
 const FLIGHT_S: float = 6.0
 const GRAZE_M: float = 6.0
 const IDS: Array[String] = ["PLAYER", "W2", "W3", "W4"]
-## Shots framed in the 8 km station's Cobra halls that come too near the reference model's cramped ones: they wait for their
-## reframing (and leave this list with it); every other shot is held to `CLEAR_M`.
-const REFRAMED_LATER: Array[String] = ["rack_clamp", "rack_hall", "turn_close", "turn_side", "hold_inside", "drop_down"]
 
 var hp: StationHardpoints
 var profile: LaunchProfile
@@ -196,8 +193,5 @@ func _check_shots(shots: LaunchProfile) -> void:
 					worst = float(result["gap"])
 					where = "%s door %d, drum %.0f deg at the start, %.2f s in" % [timeline["wing"], timeline["door"], timeline["start_deg"], result["at_s"]]
 			var told: String = "%s (%s): the camera comes %.2f m from a wall or leaf (%s)" % [variant["id"], phase["phase"], worst, where]
-			if worst < CLEAR_M and REFRAMED_LATER.has(String(variant["id"])):
-				pending(told + ", to be reframed for the reference model's halls")
-				continue
 			assert_gte(worst, CLEAR_M, told)
 	assert_gt(checked, 50, "the variants were played on many launches")

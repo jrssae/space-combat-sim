@@ -11,28 +11,28 @@
   "cargo_bay"
  ],
  "templates": {
-  "push_in": {
+  "orbit_left": {
    "keys": [
     {
      "t": 0.0,
      "at": [
-      0.0,
-      0.02,
-      0.1
+      -0.6,
+      0.08,
+      -0.35
      ],
      "aim": [
       0.0,
       0.0,
       0.0
      ],
-     "fov": 62.0
+     "fov": 58.0
     },
     {
      "t": 2.9,
      "at": [
-      0.0,
-      0.0,
-      -0.35
+      -0.5,
+      0.1,
+      -0.45
      ],
      "aim": [
       0.0,
@@ -43,106 +43,14 @@
     }
    ]
   },
-  "drift_right": {
-   "keys": [
-    {
-     "t": 0.0,
-     "at": [
-      -0.28,
-      0.05,
-      0.0
-     ],
-     "aim": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "fov": 58.0
-    },
-    {
-     "t": 1.45,
-     "at": [
-      0.0,
-      0.07,
-      -0.12
-     ],
-     "aim": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "fov": 58.0
-    },
-    {
-     "t": 2.9,
-     "at": [
-      0.28,
-      0.05,
-      0.0
-     ],
-     "aim": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "fov": 58.0
-    }
-   ]
-  },
-  "drift_left": {
-   "keys": [
-    {
-     "t": 0.0,
-     "at": [
-      0.28,
-      0.0,
-      0.0
-     ],
-     "aim": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "fov": 58.0
-    },
-    {
-     "t": 1.45,
-     "at": [
-      0.0,
-      0.02,
-      -0.12
-     ],
-     "aim": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "fov": 58.0
-    },
-    {
-     "t": 2.9,
-     "at": [
-      -0.28,
-      0.0,
-      0.0
-     ],
-     "aim": [
-      0.0,
-      0.0,
-      0.0
-     ],
-     "fov": 58.0
-    }
-   ]
-  },
-  "crane_up": {
+  "orbit_front": {
    "keys": [
     {
      "t": 0.0,
      "at": [
       0.05,
-      -0.2,
-      0.08
+      0.04,
+      -0.15
      ],
      "aim": [
       0.0,
@@ -155,47 +63,79 @@
      "t": 2.9,
      "at": [
       -0.05,
-      0.22,
-      -0.12
+      0.02,
+      -0.3
      ],
      "aim": [
       0.0,
       0.0,
       0.0
      ],
-     "fov": 60.0
+     "fov": 56.0
     }
    ]
   },
-  "pull_back": {
+  "orbit_right": {
    "keys": [
     {
      "t": 0.0,
      "at": [
-      0.08,
-      0.04,
-      -0.4
+      0.6,
+      -0.02,
+      -0.35
      ],
      "aim": [
       0.0,
       0.0,
       0.0
      ],
-     "fov": 52.0
+     "fov": 58.0
     },
     {
      "t": 2.9,
      "at": [
-      -0.04,
-      0.08,
-      0.15
+      0.5,
+      0.0,
+      -0.45
      ],
      "aim": [
       0.0,
       0.0,
       0.0
      ],
-     "fov": 62.0
+     "fov": 56.0
+    }
+   ]
+  },
+  "orbit_high": {
+   "keys": [
+    {
+     "t": 0.0,
+     "at": [
+      0.1,
+      0.55,
+      -0.35
+     ],
+     "aim": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "fov": 58.0
+    },
+    {
+     "t": 2.9,
+     "at": [
+      -0.1,
+      0.5,
+      -0.45
+     ],
+     "aim": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "fov": 56.0
     }
    ]
   }
@@ -203,40 +143,37 @@
  "points": {
   "bow": {
    "caption": "BOW: THE COMMAND SECTION AND THE DOCKING APERTURE",
-   "scale": 0.6,
-   "stand": [
-    0,
-    0,
-    -450
+   "scale": 1.0,
+   "templates": [
+    "orbit_left",
+    "orbit_front",
+    "orbit_right",
+    "orbit_high"
    ]
   },
   "main_docking_bay": {
    "caption": "MAIN DOCKING BAY",
-   "scale": 1.0
+   "scale": 1.0,
+   "templates": [
+    "orbit_left",
+    "orbit_front",
+    "orbit_right",
+    "orbit_high"
+   ]
   },
   "cobra_arm": {
    "caption": "COBRA ARM, WING {wing}: LAUNCH BAYS",
-   "scale": 0.5,
+   "scale": 1.0,
    "arm": true,
-   "camera": [
-    100.0,
-    285.0,
-    -2060.0
-   ],
-   "subject": [
-    0.0,
-    240.0,
-    -1887.0
-   ],
    "templates": [
-    "push_in",
-    "drift_right",
-    "drift_left"
+    "orbit_left",
+    "orbit_front",
+    "orbit_high"
    ]
   },
   "defense_grid": {
    "caption": "DEFENSE GRID: LIGHT TURRETS AND AN INTERCEPTOR BATTERY ON THE ARM OF WING {wing}",
-   "scale": 0.5,
+   "scale": 1.0,
    "arm": true,
    "hardpoint": "",
    "body": "drum",
@@ -256,14 +193,15 @@
     "I1"
    ],
    "templates": [
-    "push_in",
-    "drift_right",
-    "drift_left"
+    "orbit_left",
+    "orbit_front",
+    "orbit_right",
+    "orbit_high"
    ]
   },
   "heavy_cannons": {
    "caption": "DEFENSE GRID: HEAVY CANNONS AND THE BOW TOWER'S INTERCEPTORS",
-   "scale": 0.5,
+   "scale": 0.8,
    "hardpoint": "",
    "body": "frame",
    "camera": [
@@ -282,26 +220,40 @@
     "I5"
    ],
    "templates": [
-    "push_in",
-    "drift_right",
-    "drift_left"
+    "orbit_left",
+    "orbit_front",
+    "orbit_right",
+    "orbit_high"
    ]
   },
   "drum": {
    "caption": "THE DRUM: ROTATING HABITAT",
-   "scale": 1.0
+   "scale": 1.0,
+   "templates": [
+    "orbit_left",
+    "orbit_front",
+    "orbit_right",
+    "orbit_high"
+   ]
   },
   "vanes": {
    "caption": "THE VANES",
-   "scale": 1.0
+   "scale": 1.0,
+   "templates": [
+    "orbit_left",
+    "orbit_front",
+    "orbit_right",
+    "orbit_high"
+   ]
   },
   "cargo_bay": {
    "caption": "THE CARGO BAY: ZERO GRAVITY",
-   "scale": 0.7,
-   "stand": [
-    0,
-    0,
-    -90
+   "scale": 1.0,
+   "templates": [
+    "orbit_left",
+    "orbit_front",
+    "orbit_right",
+    "orbit_high"
    ]
   }
  }

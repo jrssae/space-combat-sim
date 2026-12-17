@@ -24,6 +24,11 @@ const MOUNTS: Array[Dictionary] = [
 	{"name": "H2", "kind": "heavy_cannon", "body": "frame", "position": [115.5911, 929.4785, -9041.4283], "up": [0.0, 0.9866, -0.1633]},
 	{"name": "I5", "kind": "interceptor", "body": "frame", "position": [-1.5, 1169.499, -8878.2674], "up": [-0.0058, 0.9139, -0.4058]},
 ]
+# The test station's top-arm door strip: its first and last doors.
+const BAYS: Array[Dictionary] = [
+	{"name": "cobra_bay_alpha_1", "wing": "alpha", "arm": "top", "door_number": 1, "body": "drum", "door": [0.0, 240.0, -1956.0]},
+	{"name": "cobra_bay_alpha_6", "wing": "alpha", "arm": "top", "door_number": 6, "body": "drum", "door": [0.0, 240.0, -1818.0]},
+]
 const ARMS: Array[Dictionary] = [
 	{"name": "top", "wing": "alpha", "angle_deg": 90.0}, {"name": "starboard", "wing": "beta", "angle_deg": 0.0},
 	{"name": "bottom", "wing": "delta", "angle_deg": 270.0}, {"name": "port", "wing": "zeta", "angle_deg": 180.0},
@@ -40,7 +45,7 @@ func _book() -> TourBook:
 
 
 func _hardpoints(points: Array = POINTS) -> StationHardpoints:
-	var hp := StationHardpoints.from_manifest({"hardpoints": {"spin_rad_s": SPIN, "cobra_bays": [], "grid_mounts": MOUNTS, "lights": [],
+	var hp := StationHardpoints.from_manifest({"hardpoints": {"spin_rad_s": SPIN, "cobra_bays": BAYS, "grid_mounts": MOUNTS, "lights": [],
 			"tour_points": points, "damage_sections": [], "main_docking_bay": {"name": "main_docking_bay", "body": "drum"},
 			"cargo_bay": {"name": "cargo_bay", "body": "frame"}, "cobra_arm": {"arms": ARMS},
 			"launch_clearance": {"blocked_sectors_deg": [[56.5, 124.0]], "clear_distance_m": 240.0, "margin_deg": 10.0}}})
@@ -118,10 +123,27 @@ func test_every_shot_holds_at_least_a_second_and_is_smooth() -> void:
 				assert_gte(shot.take_length_s(k), 1.0, "%s / %s: each move holds at least a second" % [stop_name, variant])
 
 
+# The moves cut together at a stop land each on a clearly new angle (maintainer, 2026-12-03: no same angle after a cut).
+func test_each_cut_within_a_stop_lands_on_a_new_angle() -> void:
+	var book: TourBook = _book()
+	for hp: StationHardpoints in [_hardpoints(), _real_or_fixture()]:
+		var poser: Callable = _poser(book, hp, STATION_XF, _drum_xf(0.0))
+		for stop_name: String in book.order:
+			for variant: String in book.points[stop_name]["templates"]:
+				var shot: CinematicShot = book.shot_for(stop_name, variant, book.resolve(stop_name, hp))["shot"]
+				for k: int in range(1, shot.take_count()):
+					var cut_s: float = shot.keys[shot.take_starts[k]].t
+					var before: CinematicShot.Pose = shot.pose_at(cut_s - 0.001, poser, _no_origin)
+					var after: CinematicShot.Pose = shot.pose_at(cut_s, poser, _no_origin)
+					var subject: Vector3 = CutAngle.subject_of(after.transform, after.look_at, after.fov, null)
+					assert_true(CutAngle.is_new(before.transform, after.transform, subject), "%s / %s, cut %d: %s" % [stop_name, variant, k,
+							CutAngle.describe(before.transform, after.transform, subject)])
+
+
 func test_a_file_with_a_short_shot_or_a_missing_piece_is_refused() -> void:
 	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TourBook.DEFAULT_PATH))
 	var short: Dictionary = good.duplicate(true)
-	short["templates"]["push_in"]["keys"] = [{"t": 0.0, "at": [0, 0, 0], "aim": [0, 0, 0], "fov": 60.0},
+	short["templates"]["orbit_front"]["keys"] = [{"t": 0.0, "at": [0, 0, 0], "aim": [0, 0, 0], "fov": 60.0},
 			{"t": 0.5, "at": [0, 0, -0.1], "aim": [0, 0, 0], "fov": 60.0}]
 	assert_string_contains(str(TourBook.from_dict(short)["error"]), "least hold")
 	var low: Dictionary = good.duplicate(true)
@@ -286,26 +308,52 @@ func test_the_arm_stop_takes_an_arm_clear_of_the_spine_for_its_whole_shot() -> v
 
 func test_the_arm_stop_frames_the_strip_and_stays_upright_on_every_arm() -> void:
 	var book: TourBook = _book()
-	var hp: StationHardpoints = _hardpoints()
+	var hp: StationHardpoints = _real_or_fixture()
 	var station_xf := Transform3D(Basis(Vector3.UP, 0.4), Vector3(100.0, 50.0, -300.0))
-	var shot: CinematicShot = book.shot_for("cobra_arm", "drift_right", book.resolve("cobra_arm", hp))["shot"]
+	# The door strip of the top arm, door 1 to the last, as the hardpoints place it.
+	var doors: Array[Dictionary] = hp.bays_of("alpha")
+	doors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["door_number"]) < int(b["door_number"]))
+	assert_gt(doors.size(), 1, "the top arm has its doors")
+	if doors.size() < 2:
+		return
+	var ends: Array[Vector3] = [_v3(doors[0]["door"]), _v3(doors[-1]["door"])]
+	# Every move the stop draws from (each one's shot cuts its three takes together).
+	for variant: String in book.points["cobra_arm"]["templates"]:
+		_check_arm_shot(book, hp, station_xf, book.shot_for("cobra_arm", variant, book.resolve("cobra_arm", hp))["shot"], ends)
+
+
+# One arm-stop shot on each arm, at the middle of each of its takes: no roll, the arm's top up, the door strip in frame.
+func _check_arm_shot(book: TourBook, hp: StationHardpoints, station_xf: Transform3D, shot: CinematicShot, ends: Array[Vector3]) -> void:
 	for turn: float in [0.0, PI * 0.5, PI, PI * 1.5]:
 		var drum: Transform3D = _drum_xf(0.9)
 		var turns: Dictionary = {"cobra_arm": turn}
-		var pose: CinematicShot.Pose = shot.pose_at(4.0, _poser(book, hp, station_xf, drum, turns), _no_origin)
 		var arm_up: Vector3 = (station_xf * drum).basis * Basis(Vector3.BACK, turn) * Vector3.UP
-		assert_gt(pose.transform.basis.y.dot(arm_up), 0.95, "turn %.0f deg: the picture is upright against its arm" % rad_to_deg(turn))
-		# Several doors: the strip (138 m) is in view, both of its ends.
-		for z: float in [-1956.0, -1818.0]:
-			var end: Vector3 = station_xf * drum * Transform3D(Basis(Vector3.BACK, turn), Vector3.ZERO) * Vector3(0.0, 240.0, z)
-			assert_true(_in_frame(pose, end, 0.95), "turn %.0f deg: the door strip's end at z %.0f is in frame" % [rad_to_deg(turn), z])
+		# Every take cut into the stop, at its middle.
+		for k: int in shot.take_count():
+			var t: float = shot.keys[shot.take_starts[k]].t + shot.take_length_s(k) * 0.5
+			var pose: CinematicShot.Pose = shot.pose_at(t, _poser(book, hp, station_xf, drum, turns), _no_origin)
+			# No roll against the arm: the picture's sideways axis stays square to the arm's up. A take may look down on it.
+			assert_lt(absf(pose.transform.basis.x.dot(arm_up)), 0.2, "%s, turn %.0f deg, %.1f s: the picture does not roll against its arm" % [shot.id, rad_to_deg(turn), t])
+			# Nor does it look at the arm upside down.
+			assert_gt(pose.transform.basis.y.dot(arm_up), 0.0, "%s, turn %.0f deg, %.1f s: the arm's top is up in the picture" % [shot.id, rad_to_deg(turn), t])
+			# Several doors: the strip is in view, both of its ends.
+			for end_local: Vector3 in ends:
+				var end: Vector3 = station_xf * drum * Transform3D(Basis(Vector3.BACK, turn), Vector3.ZERO) * end_local
+				assert_true(_in_frame(pose, end, 0.95), "%s, turn %.0f deg, %.1f s: the door strip's end at z %.0f is in frame" % [shot.id, rad_to_deg(turn), t, end_local.z])
+
+
+func _v3(value: Variant) -> Vector3:
+	if value is Vector3:
+		return value
+	var a: Array = value
+	return Vector3(float(a[0]), float(a[1]), float(a[2]))
 
 
 func test_a_drum_stop_rides_the_drum() -> void:
 	var book: TourBook = _book()
 	var hp: StationHardpoints = _hardpoints()
 	var station_xf := Transform3D(Basis(Vector3.UP, 0.4), Vector3(100.0, 50.0, -300.0))
-	var shot: CinematicShot = book.shot_for("cobra_arm", "drift_right", book.resolve("cobra_arm", hp))["shot"]
+	var shot: CinematicShot = book.shot_for("cobra_arm", "orbit_left", book.resolve("cobra_arm", hp))["shot"]
 	var rel: Array[Transform3D] = []
 	for angle: float in [0.0, 1.1, 2.6]:
 		var drum: Transform3D = _drum_xf(angle)
@@ -314,7 +362,7 @@ func test_a_drum_stop_rides_the_drum() -> void:
 	for i: int in range(1, rel.size()):
 		assert_almost_eq(rel[i].origin, rel[0].origin, Vector3.ONE * 0.01, "the camera is fixed in the drum's frame")
 		assert_almost_eq(rel[i].basis.y, rel[0].basis.y, Vector3.ONE * 1e-4, "and keeps the arm's up")
-	var frame_shot: CinematicShot = book.shot_for("bow", "drift_right", book.resolve("bow", hp))["shot"]
+	var frame_shot: CinematicShot = book.shot_for("bow", "orbit_right", book.resolve("bow", hp))["shot"]
 	var a: CinematicShot.Pose = frame_shot.pose_at(3.0, _poser(book, hp, station_xf, _drum_xf(0.0)), _no_origin)
 	var b: CinematicShot.Pose = frame_shot.pose_at(3.0, _poser(book, hp, station_xf, _drum_xf(2.0)), _no_origin)
 	assert_almost_eq(a.transform.origin, b.transform.origin, Vector3.ONE * 0.01, "a stop on the frame does not turn with the drum")
@@ -327,7 +375,7 @@ func test_a_rebase_moves_every_shot_by_the_shift_and_nothing_else() -> void:
 	var shift := Vector3(-3000.0, 450.0, 1200.0)
 	var shifted := Transform3D(station_xf.basis, station_xf.origin + shift)
 	for stop_name: String in book.order:
-		var shot: CinematicShot = book.shot_for(stop_name, "crane_up", book.resolve(stop_name, hp))["shot"]
+		var shot: CinematicShot = book.shot_for(stop_name, "orbit_high", book.resolve(stop_name, hp))["shot"]
 		var before: CinematicShot.Pose = shot.pose_at(4.0, _poser(book, hp, station_xf, _drum_xf(0.5)), _no_origin)
 		var after: CinematicShot.Pose = shot.pose_at(4.0, _poser(book, hp, shifted, Transform3D(Basis(Vector3.BACK, 0.5), PIVOT)), _no_origin)
 		assert_almost_eq(after.transform.origin - before.transform.origin, shift, Vector3.ONE * 0.01, stop_name)

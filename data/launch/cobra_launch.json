@@ -126,20 +126,20 @@
        "position": {
         "actor": "bay",
         "offset": [
-         15,
-         -4,
-         9
+         7,
+         -13,
+         6
         ]
        },
        "look_at": {
         "actor": "bay",
         "offset": [
          0,
-         -10,
+         -8,
          0
         ]
        },
-       "fov": 60,
+       "fov": 58,
        "up": {
         "actor": "bay",
         "direction": [
@@ -154,20 +154,20 @@
        "position": {
         "actor": "bay",
         "offset": [
-         14,
-         -4.5,
-         7
+         6.5,
+         -13,
+         4.5
         ]
        },
        "look_at": {
         "actor": "bay",
         "offset": [
          0,
-         -10,
+         -8,
          0
         ]
        },
-       "fov": 56,
+       "fov": 54,
        "up": {
         "actor": "bay",
         "direction": [
@@ -201,8 +201,8 @@
        "position": {
         "actor": "bay",
         "offset": [
-         13,
-         -15.5,
+         11,
+         -11,
          14
         ]
        },
@@ -229,8 +229,8 @@
        "position": {
         "actor": "bay",
         "offset": [
-         12,
-         -14.5,
+         10.5,
+         -10.5,
          11
         ]
        },
@@ -357,9 +357,9 @@
        "position": {
         "actor": "bay",
         "offset": [
-         14,
+         9,
          -10,
-         14
+         12
         ]
        },
        "look_at": {
@@ -385,9 +385,9 @@
        "position": {
         "actor": "bay",
         "offset": [
-         13,
-         -11,
-         12
+         8.5,
+         -10.5,
+         10
         ]
        },
        "look_at": {
@@ -432,20 +432,20 @@
        "position": {
         "actor": "bay",
         "offset": [
-         15,
-         -11,
-         0
+         10,
+         -9,
+         -11
         ]
        },
        "look_at": {
         "actor": "bay",
         "offset": [
          0,
-         -9,
+         -7,
          0
         ]
        },
-       "fov": 62,
+       "fov": 52,
        "up": {
         "actor": "bay",
         "direction": [
@@ -460,20 +460,20 @@
        "position": {
         "actor": "bay",
         "offset": [
-         15,
-         -10,
-         -2
+         10.5,
+         -9.5,
+         -12.5
         ]
        },
        "look_at": {
         "actor": "bay",
         "offset": [
          0,
-         -9,
+         -7,
          0
         ]
        },
-       "fov": 60,
+       "fov": 50,
        "up": {
         "actor": "bay",
         "direction": [
@@ -496,7 +496,7 @@
       "color": "#FFF2E0"
      },
      "gif": "multiple 5.5 s: turned, wings spread",
-     "move": "inside the hall from the side, the fighter turned and its wings spread, a key light on the canopy and the striped wings (an insert)"
+     "move": "inside the hall, forward of the rack and to the side, the fighter turned and its wings spread, a key light on the canopy and the striped wings (an insert)"
     }
    ]
   },
@@ -589,9 +589,9 @@
        "position": {
         "actor": "bay",
         "offset": [
-         14,
-         -14,
-         9
+         -10,
+         -11,
+         -9
         ]
        },
        "look_at": {
@@ -617,9 +617,9 @@
        "position": {
         "actor": "bay",
         "offset": [
-         16,
-         -14,
-         9
+         -11,
+         -11,
+         -9
         ]
        },
        "look_at": {
@@ -672,8 +672,8 @@
        "position": {
         "actor": "bay",
         "offset": [
-         4,
-         -17,
+         5,
+         -13,
          5
         ]
        },
@@ -696,24 +696,52 @@
        }
       },
       {
+       "t": 1.4,
+       "position": {
+        "actor": "bay",
+        "offset": [
+         5,
+         -13,
+         5
+        ]
+       },
+       "look_at": {
+        "actor": "fighter",
+        "offset": [
+         0,
+         0,
+         0
+        ]
+       },
+       "fov": 52,
+       "up": {
+        "actor": "bay",
+        "direction": [
+         0.0,
+         0.0,
+         -1.0
+        ]
+       }
+      },
+      {
        "t": 2.5,
        "position": {
         "actor": "bay",
         "offset": [
-         4.0,
-         -17.0,
-         5.0
+         5,
+         -13,
+         5
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
-         0.0,
-         14.5,
-         0.0
+         0,
+         0,
+         0
         ]
        },
-       "fov": 60.0,
+       "fov": 18,
        "up": {
         "actor": "bay",
         "direction": [
@@ -736,31 +764,31 @@
       "color": "#FFF2E0"
      },
      "gif": "single 2.7 s: the open door, the fighter in it",
-     "move": "inside under the rack looking up the rail through the open door"
+     "move": "inside the hall under the door, looking up the drop as the Fury is ejected past the lens, the lens closing in (fov 60-18) as it goes"
     },
     {
      "id": "drop_doors",
      "weight": 2.0,
      "keys": [
       {
-       "t": 0,
+       "t": 0.0,
        "position": {
         "actor": "bay",
         "offset": [
          -22,
          16,
-         -38
+         38
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         3,
-         30
+         0,
+         0
         ]
        },
-       "fov": 58,
+       "fov": 55,
        "up": {
         "actor": "bay",
         "direction": [
@@ -777,18 +805,18 @@
         "offset": [
          -21,
          16,
-         -35
+         35
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         4,
-         30
+         0,
+         0
         ]
        },
-       "fov": 58,
+       "fov": 20,
        "up": {
         "actor": "bay",
         "direction": [
@@ -802,31 +830,31 @@
      "gif": "multiple 1.0 s and 8.5 s: the row of doors opening",
      "row": true,
      "subject": "row",
-     "move": "outside along the arm, the row of doors as the fighter is ejected"
+     "move": "beside the doors aft of the Fury's door, high, following it out with the lens closing in (fov 55-20)"
     },
     {
      "id": "drop_low_pass",
      "weight": 1.0,
      "keys": [
       {
-       "t": 0,
+       "t": 0.0,
        "position": {
         "actor": "bay",
         "offset": [
          -18,
-         9,
-         -45
+         6,
+         45
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         4,
-         40
+         0,
+         0
         ]
        },
-       "fov": 60,
+       "fov": 50,
        "up": {
         "actor": "bay",
         "direction": [
@@ -842,19 +870,19 @@
         "actor": "bay",
         "offset": [
          -17,
-         10,
-         -22
+         7,
+         22
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         5,
-         40
+         0,
+         0
         ]
        },
-       "fov": 60,
+       "fov": 18,
        "up": {
         "actor": "bay",
         "direction": [
@@ -878,7 +906,7 @@
      },
      "row": true,
      "subject": "row",
-     "move": "outside low along the arm toward the doors, the ejection passing"
+     "move": "low over the arm aft of the door, sliding forward and following the Fury out, the lens closing in (fov 50-18)"
     },
     {
      "id": "drop_wingman_rack",
@@ -961,24 +989,24 @@
      "gif": "multiple 8.5 s and 10 s: the open doors, fighters out in turn",
      "keys": [
       {
-       "t": 0,
+       "t": 0.0,
        "position": {
         "actor": "bay",
         "offset": [
-         -30,
-         15,
-         -25
+         30,
+         20,
+         30
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         4,
-         35
+         0,
+         0
         ]
        },
-       "fov": 68,
+       "fov": 58,
        "up": {
         "actor": "bay",
         "direction": [
@@ -993,20 +1021,20 @@
        "position": {
         "actor": "bay",
         "offset": [
-         -31,
-         15,
-         -27
+         31,
+         20,
+         32
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         5,
-         35
+         0,
+         0
         ]
        },
-       "fov": 68,
+       "fov": 22,
        "up": {
         "actor": "bay",
         "direction": [
@@ -1019,21 +1047,21 @@
      ],
      "row": true,
      "subject": "row",
-     "move": "outside wide beside the arm: the open doors firing in turn (held for several ejections) (low, 15 m off the arm)"
+     "move": "wide on the far side of the row, aft of the door, following the Fury out, the lens closing in (fov 58-22)"
     },
     {
      "id": "drop_below_bay",
      "weight": 1.0,
-     "move": "on the drop path out past the door, fov 35 on the Fury as it is ejected straight at the lens",
+     "move": "beside the drop path out past the door, 14 m off it, fov 35 on the Fury as it is ejected past the lens",
      "keys": [
       {
        "t": 0,
        "position": {
         "actor": "bay",
         "offset": [
-         4,
+         10,
          60,
-         10
+         14
         ]
        },
        "look_at": {
@@ -1059,9 +1087,9 @@
        "position": {
         "actor": "bay",
         "offset": [
-         4,
+         10,
          60,
-         10
+         14
         ]
        },
        "look_at": {
@@ -1088,7 +1116,7 @@
      "id": "drop_pan",
      "weight": 1.0,
      "row": true,
-     "move": "slow pan along the arm from beside it as the Furies drop out one after another, space (and the planet) beyond",
+     "move": "side-on 70 m off the arm, panning forward with the Fury as it drops out, the lens closing in (fov 32-12)",
      "keys": [
       {
        "t": 0.0,
@@ -1096,19 +1124,19 @@
         "actor": "bay",
         "offset": [
          -70,
-         25,
-         -10
+         18,
+         40
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
          0,
-         8,
-         20
+         0,
+         0
         ]
        },
-       "fov": 40,
+       "fov": 32,
        "up": {
         "actor": "bay",
         "direction": [
@@ -1123,20 +1151,20 @@
        "position": {
         "actor": "bay",
         "offset": [
-         -70.0,
-         25.0,
-         14.89
+         -70,
+         18,
+         15
         ]
        },
        "look_at": {
-        "actor": "bay",
+        "actor": "fighter",
         "offset": [
-         0.0,
-         8.0,
-         35.56
+         0,
+         0,
+         0
         ]
        },
-       "fov": 40,
+       "fov": 12,
        "up": {
         "actor": "bay",
         "direction": [
@@ -1236,13 +1264,13 @@
      "weight": 1.0,
      "keys": [
       {
-       "t": 0,
+       "t": 0.0,
        "position": {
         "actor": "fighter",
         "offset": [
-         14,
-         0,
-         6
+         18,
+         3,
+         -6
         ]
        },
        "look_at": {
@@ -1250,16 +1278,16 @@
         "offset": [
          0,
          0,
-         -4
+         -2
         ]
        },
-       "fov": 58,
+       "fov": 50,
        "up": {
         "actor": "fighter",
         "direction": [
          0.0,
-         0.0,
-         -1.0
+         1.0,
+         0.0
         ]
        }
       },
@@ -1268,9 +1296,9 @@
        "position": {
         "actor": "fighter",
         "offset": [
-         18,
-         -2,
-         12
+         21,
+         4,
+         -4
         ]
        },
        "look_at": {
@@ -1278,16 +1306,16 @@
         "offset": [
          0,
          0,
-         -6
+         -3
         ]
        },
-       "fov": 62,
+       "fov": 52,
        "up": {
         "actor": "fighter",
         "direction": [
          0.0,
-         0.0,
-         -1.0
+         1.0,
+         0.0
         ]
        }
       }
@@ -1303,15 +1331,15 @@
       "range_m": 20.0,
       "color": "#FFF2E0"
      },
-     "move": "riding beside the fighter as it clears the arm"
+     "move": "a broadside 20 m off the Fury's flank, a little forward, its top up, as it leaves the arm"
     },
     {
      "id": "exit_beside_arm",
      "weight": 1.0,
-     "move": "from beside the arm: a fixed camera off the arm's side, panning and zooming in as the fighter climbs away (long lens, fov 15)",
+     "move": "70 m beside the arm, the lens closing in (fov 15-7) as the Fury flies off, so it keeps its size",
      "keys": [
       {
-       "t": 0,
+       "t": 0.0,
        "position": {
         "actor": "bay",
         "offset": [
@@ -1356,7 +1384,7 @@
          0
         ]
        },
-       "fov": 15,
+       "fov": 7,
        "up": {
         "actor": "bay",
         "direction": [
@@ -1460,37 +1488,9 @@
        "position": {
         "actor": "fighter",
         "offset": [
-         -4,
-         -7,
-         -18
-        ]
-       },
-       "look_at": {
-        "actor": "fighter",
-        "offset": [
+         45,
          0,
-         0,
-         6
-        ]
-       },
-       "fov": 60,
-       "up": {
-        "actor": "fighter",
-        "direction": [
-         0.0,
-         0.0,
-         -1.0
-        ]
-       }
-      },
-      {
-       "t": 2.8,
-       "position": {
-        "actor": "fighter",
-        "offset": [
-         -6,
-         -10,
-         -26
+         0
         ]
        },
        "look_at": {
@@ -1501,13 +1501,41 @@
          8
         ]
        },
-       "fov": 62,
+       "fov": 40,
        "up": {
         "actor": "fighter",
         "direction": [
          0.0,
+         1.0,
+         -0.7
+        ]
+       }
+      },
+      {
+       "t": 2.8,
+       "position": {
+        "actor": "fighter",
+        "offset": [
+         50,
+         0,
+         4
+        ]
+       },
+       "look_at": {
+        "actor": "fighter",
+        "offset": [
+         0,
+         0,
+         8
+        ]
+       },
+       "fov": 40,
+       "up": {
+        "actor": "fighter",
+        "direction": [
          0.0,
-         -1.0
+         1.0,
+         -0.7
         ]
        }
       }
@@ -1524,7 +1552,7 @@
       "color": "#FFF2E0"
      },
      "gif": "multiple 12 s: the station behind the fighter",
-     "move": "from ahead of the fighter looking back at it, the drum behind"
+     "move": "a broadside 45 m off the Fury's flank, tipped so the station's edge sits low behind its tail"
     },
     {
      "id": "chase_wingman",
@@ -1535,9 +1563,9 @@
        "position": {
         "actor": "fighter",
         "offset": [
-         20,
-         -3,
-         14
+         12,
+         -2,
+         9
         ]
        },
        "look_at": {
@@ -1546,70 +1574,6 @@
          0,
          0,
          -10
-        ]
-       },
-       "fov": 62,
-       "up": {
-        "actor": "fighter",
-        "direction": [
-         0.0,
-         0.0,
-         -1.0
-        ]
-       }
-      },
-      {
-       "t": 2.8,
-       "position": {
-        "actor": "fighter",
-        "offset": [
-         22,
-         -5,
-         20
-        ]
-       },
-       "look_at": {
-        "actor": "fighter",
-        "offset": [
-         0,
-         0,
-         -12
-        ]
-       },
-       "fov": 66,
-       "up": {
-        "actor": "fighter",
-        "direction": [
-         0.0,
-         0.0,
-         -1.0
-        ]
-       }
-      }
-     ],
-     "move": "from a wingman's place off its quarter, following"
-    },
-    {
-     "id": "chase_trail_wide",
-     "weight": 1.0,
-     "move": "wide off the fighter's quarter, ahead of it looking back: the Fury with the station's drum behind",
-     "keys": [
-      {
-       "t": 0,
-       "position": {
-        "actor": "fighter",
-        "offset": [
-         25,
-         -15,
-         -40
-        ]
-       },
-       "look_at": {
-        "actor": "fighter",
-        "offset": [
-         0,
-         0,
-         10
         ]
        },
        "fov": 50,
@@ -1623,13 +1587,13 @@
        }
       },
       {
-       "t": 2.8,
+       "t": 1.6,
        "position": {
         "actor": "fighter",
         "offset": [
-         30,
-         -18,
-         -50
+         13,
+         -3,
+         12
         ]
        },
        "look_at": {
@@ -1637,7 +1601,7 @@
         "offset": [
          0,
          0,
-         10
+         -12
         ]
        },
        "fov": 52,
@@ -1650,32 +1614,96 @@
         ]
        }
       }
-     ]
+     ],
+     "move": "riding beside and behind the Fury, close in, as it leaves the arm"
     },
     {
-     "id": "chase_station_wide",
+     "id": "chase_trail_wide",
      "weight": 1.0,
-     "move": "station behind: long lens from ahead of the fighter looking back, the station filling the frame behind it (opens 0.5 s later and 0.5 s into its move, so it is on screen a second before the thrusters cut)",
+     "move": "off the Fury's other flank and ahead of it, looking back past it at the station it leaves",
      "keys": [
       {
        "t": 0.0,
        "position": {
         "actor": "fighter",
         "offset": [
-         10.36,
-         12.36,
-         -68.57
+         -50,
+         6,
+         -30
         ]
        },
        "look_at": {
         "actor": "fighter",
         "offset": [
-         0.0,
-         0.0,
-         0.0
+         0,
+         0,
+         10
         ]
        },
-       "fov": 36.71,
+       "fov": 40,
+       "up": {
+        "actor": "fighter",
+        "direction": [
+         0.0,
+         1.0,
+         -0.7
+        ]
+       }
+      },
+      {
+       "t": 2.8,
+       "position": {
+        "actor": "fighter",
+        "offset": [
+         -56,
+         7,
+         -26
+        ]
+       },
+       "look_at": {
+        "actor": "fighter",
+        "offset": [
+         0,
+         0,
+         10
+        ]
+       },
+       "fov": 40,
+       "up": {
+        "actor": "fighter",
+        "direction": [
+         0.0,
+         1.0,
+         -0.7
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "chase_station_wide",
+     "weight": 1.0,
+     "move": "50 m ahead of the Fury and 35 m above its line, looking back past it: the Fury large, the station low behind it",
+     "keys": [
+      {
+       "t": 0.0,
+       "position": {
+        "actor": "fighter",
+        "offset": [
+         14,
+         35,
+         -50
+        ]
+       },
+       "look_at": {
+        "actor": "fighter",
+        "offset": [
+         0,
+         0,
+         0
+        ]
+       },
+       "fov": 42,
        "up": {
         "actor": "fighter",
         "direction": [
@@ -1690,9 +1718,9 @@
        "position": {
         "actor": "fighter",
         "offset": [
-         12,
-         14,
-         -62
+         16,
+         36,
+         -46
         ]
        },
        "look_at": {
@@ -1703,7 +1731,7 @@
          0
         ]
        },
-       "fov": 40,
+       "fov": 42,
        "up": {
         "actor": "fighter",
         "direction": [
