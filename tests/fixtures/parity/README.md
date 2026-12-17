@@ -297,3 +297,20 @@ core (`native/src/lane_run.rs`), a one-off recorder ran `GateLineUp`, `GateFacin
 `1cdae73f` on 300 seeded poses (seed 115) and stored each pose's inputs beside the answers, so every platform feeds the same
 numbers; `-1` stands for INF. To record again, check out `1cdae73f` and call those functions on the stored inputs.
 `test_lane_run_parity.gd` compares within its stated tolerances, since the two paths round the same maths in f32 and f64.
+
+**M10-T152 re-recorded the native entries of every fight with raiders in it** (the raider built at its model's scale: 16 m long
+and 34.7 m across, 2.17 times its old size, so its hit volumes, muzzles, mass and bounding radius of 18.3 m move every seeded
+battle it flies in; a far fighter's rolled shot counts 0.85 of that radius, `ShipSpec.tier_target_scale`). A raider is hit about
+twice as often as before. Run, with the rescaled raider built and the native library rebuilt:
+
+```
+SCS_RECORD_FIXTURES=1 GUT_SLOW=1 .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit \
+    -gtest=res://tests/integration/test_beam_landing_parity.gd,res://tests/integration/test_blast_landing_parity.gd,res://tests/integration/test_brain_tolerance.gd,res://tests/integration/test_flight_parity_fight.gd,res://tests/integration/test_weapon_rows_battle.gd,res://tests/unit/test_bolt_cannon_rows.gd,res://tests/unit/test_core_state.gd,res://tests/unit/test_driver_step.gd,res://tests/unit/test_row_commands.gd
+```
+
+What moved (old → new): `weapon_rows_battle` 967, 339, 127, 138, 24, 36 → 1 367, 374, 163, 144, 26, 36; the 100-ship battle
+of `bolt_rows` and `core_state` 93 → 111 hits (`bolt_rows` 3 → 5 kills), of `driver_step` 93 → 111 at the far rate and
+88 → 108 near and far (thinks 8 251 → 8 267 and 12 042 → 12 055), `row_commands` with it (the row, command, hit and pilot
+digests new); `brain_tolerance` native hits furball 379, 445, 396 → 681, 722, 572, spread 462, 426, 378 → 718, 646, 530;
+`flight_parity_fight` 54 → 136 hits at 10 s and 200 → 310 at 30 s, mix attack 15 evade 10 → attack 17 evade 8;
+`beam_landing`'s battle 17 → 22 events; `blast_landing`'s scene 138 → 139 hits (counts 142, 138, 130 → 142, 139, 131).

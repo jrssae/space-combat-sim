@@ -284,6 +284,16 @@ impl ScsSimCore {
         true
     }
 
+    /// How much of a tier row's bounding radius a far fighter's shot counts (`ShipSpec.tier_target_scale`): 1 until told.
+    #[func]
+    fn tier_set_target_scale(&mut self, body_id: i64, scale: f64) -> bool {
+        let Some(i) = self.tier.index_of(body_id) else {
+            return false;
+        };
+        self.tier.target_scales[i] = scale.max(0.0);
+        true
+    }
+
     /// A tier row's control: a capital's cruise velocity, a fighter's held command (`CMD_LEN` numbers and the trigger, as
     /// `row_command` gives them; empty for none), its assist state and whether its assist is on.
     #[func]

@@ -88,7 +88,8 @@ func test_a_death_between_is_a_reduced_explosion_with_no_light_and_no_debris() -
 
 func test_a_far_death_is_a_point_flash_that_costs_no_node_and_no_particle() -> void:
 	var r: float = _raider_radius()
-	var raider: Combatant = _raider(1.3 * _switch_m(r, ExplosionLod.REDUCED_PX))
+	# Just past the flash's switch: a raider's fireball is 2 px at nearly 8 km, and at 10 km its body leaves for the tier.
+	var raider: Combatant = _raider(1.15 * _switch_m(r, ExplosionLod.REDUCED_PX))
 	await _ticks(2)
 	assert_false(raider.ship.is_tier_parked(), "(within 10 km: still on its body)")
 	assert_eq(_level(r, raider.ship.global_position), ExplosionLod.Level.FAR, "(past the flash's switch)")

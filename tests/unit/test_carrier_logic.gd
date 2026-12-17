@@ -366,6 +366,21 @@ func test_a_return_ends_at_the_approach_point_and_a_capture_on_the_pad() -> void
 	assert_almost_eq(float(ticks) / 60.0, rows.constants()[1], 0.05, "after the capture time")
 
 
+func test_a_craft_coming_home_plans_its_braking_with_what_it_sheds_nose_first() -> void:
+	var raider := ShipCapability.new()
+	raider.a_main = 25.0
+	raider.a_retro = 7.5
+	assert_almost_eq(CarrierPads.brake_mps2(raider), 7.5, 1e-6, "its retros: no room on the last leg to turn its mains about")
+	var starfury := ShipCapability.new()
+	starfury.a_main = 15.0
+	starfury.a_retro = 15.0
+	assert_almost_eq(CarrierPads.brake_mps2(starfury), 15.0, 1e-6, "pods that push the same both ways")
+	var no_retros := ShipCapability.new()
+	no_retros.a_main = 12.0
+	no_retros.a_retro = 0.01
+	assert_almost_eq(CarrierPads.brake_mps2(no_retros), 12.0, 1e-6, "with no retros it turns and brakes on its mains")
+
+
 func test_rows_are_kept_by_key_in_the_order_they_were_added() -> void:
 	var rows := ScsDockRows.new()
 	rows.add(1, CarrierDock.PHASE_RETURN, Vector3(0.0, 40.0, 0.0), Basis.IDENTITY, 60.0, Vector3.ZERO)

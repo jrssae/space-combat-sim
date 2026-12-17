@@ -172,7 +172,13 @@ src/combat/destruction_director.gd   a tier death where its row flew; every deat
   few hundredths (2.3 and 2.8: the tier's Starfuries win 4 of 6 against full fidelity's 3; Starfury hits 378 in the tier against
   452, raider hits 930 against 1 227, mean hull loss 1.55 against 2.04 and 1.58 against 1.88; at 2.2 the tier's Starfuries win 1
   of 6, at 2.4 five). The raider's term barely moves its hits (2.6 to 3.8 gave 972, 786 and 868): its close shots already roll
-  near certain, and a tier raider takes fewer of them than a full-fidelity one. The draw (`tier_fire::roll`, SplitMix64 over the seed (the bench's,
+  near certain, and a tier raider takes fewer of them than a full-fidelity one. **M10-T152's target term.** The raider built at its model's scale
+  (16 m long, 34.7 m across, a bounding radius of 18.3 m) is a wide flat wing far bigger than the hulls the size share was fitted
+  on, and the model over-scored shots at it (the duel: 0.405 against full fidelity's 0.318). A hull may now say how much of its
+  bounding radius a far fighter's shot counts (`ShipSpec.tier_target_scale`, 1 by default, handed to the core when the ship
+  becomes a tier row: `tier_set_target_scale`); the raider's is 0.85, fitted on held-out duels (seeds from 50 000, 5 590 shots at
+  raiders: 1 937 landed, the model expects 1 897). The size share and the shooters' terms are unchanged, and a far capital's
+  guns take the bounding radius as before. The draw (`tier_fire::roll`, SplitMix64 over the seed (the bench's,
   `TierDirector.seed_value`), the core's own sync count, the row's ordinal and the muzzle) is the same on every thread count
   and every run of a seeded fight; the beat keys on the core's sync count too (T21 keyed it on the engine's frame). The hits wait in the core
   (`tier_take_hits`) until the director's next tick (-12), which lands each through the target's `Damageable.apply_hit`

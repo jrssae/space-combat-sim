@@ -162,11 +162,19 @@ func test_transit_carrier_grows_the_raider_pool_in_free_flight() -> void:
 	assert_true(victim.damageable.kill(), "a pooled raider the tool built can be killed")
 	await _ticks(10)
 	assert_lt(main.ships.alive().size(), before, "killing one removes it")
-	# The collapse destroys the carrier, whose reactor's blast takes the fighters standing by it: checked after them.
+	# The collapse destroys the carrier, whose reactor's blast takes the fighters standing by it: checked after them. A hull
+	# its size is seen coming out from here, so it flies its passage and is still in its own funnel: the collapse's one kill.
+	var caught: Array[RigidBody3D] = []
+	for node: Node in get_tree().get_nodes_in_group(JumpVortex.GROUP):
+		if node is JumpVortex and (node as JumpVortex).is_active():
+			caught.append_array(VortexTransits.of(main.world).bodies_in(node as JumpVortex))
+	for body: RigidBody3D in caught:
+		assert_false(body is Ship, "its fighters are already out of the funnel (%s)" % body.name)
 	assert_true(_exec("vortex collapse").ok)
 	await _ticks(30)
 	assert_eq(int(_read("vortex.collapses")), 1)
-	assert_eq(int(_read("vortex.collapse_kills")), 0, "its fighters are already out of the funnel")
+	assert_eq(int(_read("vortex.collapse_kills")), caught.size(), "only what was in the funnel died by the collapse")
+	assert_lte(caught.size(), 1, "the carrier alone, at most")
 	assert_eq(String(_read("vortex.last_collapse")), "opener_destroyed")
 
 

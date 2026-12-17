@@ -9,6 +9,8 @@ extends RefCounted
 
 ## A returning fighter keeps this far outside the carrier's hull while it flies round to its cradle's side, m.
 const SHELL_MARGIN_M: float = 40.0
+## Retros weaker than this are none (`ShipCapability` floors a hull without retro nozzles just above 0), m/s2.
+const NO_RETRO_MPS2: float = 0.5
 ## A returning fighter turns its nose onto its velocity error while that is larger than this, else onto its docked heading.
 const FACE_DV_MPS: float = 30.0
 ## A returning fighter follows the carrier's turning only within this of it, m; by twice this it flies the straight way.
@@ -120,6 +122,13 @@ func lose_all(body: RigidBody3D, on_lost: Callable) -> void:
 static func shell_m(body: RigidBody3D) -> float:
 	var hull: Damageable = Damageable.of(body)
 	return (hull.bounding_radius if hull != null else 0.0) + SHELL_MARGIN_M
+
+
+## What a craft coming home plans to shed its speed with, m/s2: its retros, since it flies its last leg nose first and has no
+## room there to turn its mains against its way (a raider's retros are a third of its mains; a Starfury's pods push the same
+## both ways). One with no retros turns and brakes on its mains.
+static func brake_mps2(capability: ShipCapability) -> float:
+	return minf(capability.a_main, capability.a_retro) if capability.a_retro > NO_RETRO_MPS2 else capability.a_main
 
 
 ## The velocity the kernel asks for (`wanted`), corrected for the carrier's turning: the kernel flies in the carrier's turning

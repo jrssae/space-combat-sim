@@ -1,7 +1,8 @@
 class_name Wing
 extends RefCounted
 ## A leader and the ships flying with it (architecture §16 D36, M3-T07): which member flies which slot of the formation,
-## the wing's order and the acknowledgement lines. Pure: members are `Combatant` handles, never read here. The
+## the wing's order and the acknowledgement lines. Pure: members are `Combatant` handles, read only for the spacing their
+## hull asks for (`formation`). The
 ## `WingDirector` owns the wings, applies their order and slots to the members' `AiContext`s every tick and drops members
 ## that are down.
 ##
@@ -27,7 +28,11 @@ const ORDER_PHRASES: Array[String] = ["ENGAGING AT WILL", "ATTACKING %s", "FORMI
 		"FORMING UP, HOLDING FIRE", "HOLDING POSITION, HOLDING FIRE"]
 
 var name: String = DEFAULT_NAME
-var leader: Combatant = null
+var leader: Combatant = null:
+	set(value):
+		leader = value
+		_make_room(value)
+## Its slots are as far apart as its widest hull asks (`ShipSpec.formation_spacing_m`): it grows as ships join.
 var formation: Formation = Formation.new()
 var order: AiContext.Order = AiContext.Order.COVER_ME
 ## COVER ME engages hostiles within this of the leader.
@@ -74,7 +79,14 @@ func add_member(member: Combatant, slot: int = -1) -> int:
 	_by_slot[slot - 1] = member
 	_lost[slot - 1] = ""
 	_closed = false
+	_make_room(member)
 	return slot
+
+
+# Spreads the slots to the spacing `ship`'s hull asks for, when that is wider than the wing's.
+func _make_room(ship: Combatant) -> void:
+	if ship != null and ship.ship != null and ship.ship.spec != null:
+		formation.spacing_m = maxf(formation.spacing_m, ship.ship.spec.formation_spacing_m)
 
 
 ## Changes the number of member slots to `new_size`, keeping every member in its slot (a station wing launched for the

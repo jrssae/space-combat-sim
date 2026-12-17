@@ -303,7 +303,9 @@ The first real capital hull, built ahead of M10's framework (M10-T05, T07) and m
   fighters still on their way home are taken off the dock; those with an AI pilot that can reach that mouth within
   `GateJump.FOLLOW_WINDOW_S` (20 s, at their own run-in speed, `GateWingJump.run_s`) follow it as one group with it (at the
   gate each on its own lane, lined up and held short until in line, not paced, since they come off their way home fast and
-  facing anywhere; at its own point flying its way in), and the way out is held for them that long at most; the rest, and
+  facing anywhere; at its own point flying its way in, spared by the point from the moment they are sent, so their pilots do
+  not keep clear of its funnel), and the way out is held for them that long at most; its own point takes the carrier from the
+  mouth to the ring in `CarrierJumps.SWALLOW_S`, as its arrival brought it out, so it is not in their way; the rest, and
   any not through by then, are let go and are the carrier's no longer (`left_behind`). Those through go back to their pool
   (`followed`, the `carriers.followed` key). So a carrier whose raid fails early cannot jump at once: it can be run down,
   and gets away if the pursuit breaks off. Tests: `test_carrier_logic.gd` (the rules, the doctrine and the drives as data),
@@ -344,4 +346,6 @@ The first real capital hull, built ahead of M10's framework (M10-T05, T07) and m
   `tests/integration/test_encounters.gd`, now on the strike carrier, with a docked raid flown by AI pilots beside it.
 - **Known gaps.** The carrier is not in the low-attention tier (a raid carrier is exempt, as M6-T23's was). Its break-up
   chunks are generated but its death is the whole-hull explosion (M10's staged break-up comes later). A returning fighter is
-  steered by the dock, not by its own brain, and does not avoid other ships on the way.
+  steered by the dock, not by its own brain, and does not avoid other ships on the way. It plans its braking with what it
+  sheds nose first (`CarrierPads.brake_mps2`: its retros, a third of a raider's mains), so it reaches its approach point slow
+  enough to be taken; planned on its mains it arrived too fast to stop and flew on into the hull.

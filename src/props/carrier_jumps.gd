@@ -34,6 +34,9 @@ const RING_SHARE: float = 0.6
 const DEPART_LEAD_S: float = 1.5
 ## A carrier that has not gone through its departure point this long after starting to leave is taken out anyway, s.
 const LEAVE_LIMIT_S: float = 60.0
+## Its departure point takes the carrier from the mouth to the ring in this long, s, as its arrival point brought it out: at its
+## own cruise a big hull would crawl down its deep funnel, in the way of its craft flying in after it.
+const SWALLOW_S: float = VortexTransit.MAX_TRANSIT_S
 ## A ship watched for a departure point keeps it open this much longer each tick, s.
 const DEPARTURE_KEEP_S: float = 1.5
 
@@ -231,7 +234,8 @@ static func ride_transform(point: JumpVortex, k: int, body: Node) -> Transform3D
 ## Watches `body` (any ship) flying in to `point`, a departure point a capable ship holds: once it crosses the mouth it goes on down
 ## the funnel (`VortexTransits`) and `on_through(body)` runs at the ring. The point is kept open while it comes, and once its
 ## opener has crossed for at most `GateJump.FOLLOW_WINDOW_S` more (Q11): one not in by then is let go, `extra.on_stay(body)`
-## told. `extra.on_mouth(body)` runs as it crosses the mouth.
+## told. `extra.on_mouth(body)` runs as it crosses the mouth; `extra.swallow_s` is the time the funnel takes it down in, where
+## it is not left to fly it at its own speed.
 func send_through_point(body: RigidBody3D, point: JumpVortex, on_through: Callable, extra: Dictionary = {}) -> void:
 	cancel_departure(body)
 	if body == null or point == null:
@@ -239,16 +243,25 @@ func send_through_point(body: RigidBody3D, point: JumpVortex, on_through: Callab
 	var entry: Dictionary = {"body": body, "point": point, "on_through": on_through,
 			"z": (point.true_frame().affine_inverse() * body.global_position).z}
 	entry.merge(extra)
+	point.spare(body)  # going in on purpose: its pilot does not keep clear of the funnel, and the funnel does not kill it
 	_departures.append(entry)
 	departures_watched += 1
 	set_physics_process(true)
 
 
-## Stops watching `body` for a departure point.
+## Stops watching `body` for a departure point: it keeps clear of the point again, as any ship does.
 func cancel_departure(body: Node) -> void:
 	for i: int in range(_departures.size() - 1, -1, -1):
 		if _departures[i]["body"] == body:
+			_keep_clear(_departures[i])
 			_departures.remove_at(i)
+
+
+# A ship no longer going in is not spared by the point it was sent to (the point's opener always is).
+func _keep_clear(entry: Dictionary) -> void:
+	var point := entry["point"] as JumpVortex
+	if is_instance_valid(point) and is_instance_valid(entry["body"]) and entry["body"] != point.opener:
+		point.unspare(entry["body"] as Node)
 
 
 ## The open departure points a capable ship holds now (where a ship with no gate in reach can leave).
@@ -380,7 +393,7 @@ func _leave(run: CarrierRun) -> void:
 		_gone(run, cap)
 		return
 	send_through_point(cap, run.departure, func(_body: Node3D) -> void: _gone(run, cap),
-			{"on_mouth": func(_body: Node3D) -> void: _craft_follow_point(run, run.departure)})
+			{"on_mouth": func(_body: Node3D) -> void: _craft_follow_point(run, run.departure), "swallow_s": SWALLOW_S})
 
 
 # The carrier crossed its own point's mouth: its craft that can make it in time fly in after it (`CarrierManeuvers`).
@@ -464,6 +477,7 @@ func _step_departures() -> void:
 			continue
 		if now - float(_opener_crossed.get(point, INF)) >= GateJump.FOLLOW_WINDOW_S:
 			_departures.remove_at(i)  # too late to follow its opener: it stays
+			_keep_clear(entry)
 			var on_stay: Callable = entry.get("on_stay", Callable())
 			if on_stay.is_valid():
 				on_stay.call(body)
@@ -481,7 +495,7 @@ func _step_departures() -> void:
 			if on_mouth.is_valid():
 				on_mouth.call(body)
 			var on_through: Callable = entry["on_through"]
-			if transits == null or not transits.begin_departure(body, point, on_through):
+			if transits == null or not transits.begin_departure(body, point, on_through, float(entry.get("swallow_s", 0.0))):
 				on_through.call(body)
 	_hold_for_craft(now)
 

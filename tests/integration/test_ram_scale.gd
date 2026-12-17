@@ -251,16 +251,17 @@ func test_a_pair_jolt_holds_in_contact_is_kept_touching_whatever_its_bounding_sp
 
 
 func test_a_pair_that_separates_and_comes_back_is_rammed_once_per_meeting() -> void:
-	# Two raiders, one dropping belly first onto the other at 29 m/s: a swept ram each (14.5 m/s, under the raider's lethal 15),
-	# then Jolt holds them together. Pulled apart, far out of each other's reach, and sent back: a second meeting, a second ram.
+	# Two raiders, one dropping belly first onto the other at 29 m/s: a ram each (14.5 m/s, under the raider's lethal 15; a
+	# contact, their bodies being thicker than a tick's travel), then Jolt holds them together. Pulled apart, far out of each
+	# other's reach, and sent back: a second meeting, a second ram.
 	_bystanders(8, 400.0)
 	var lower: Combatant = _ship(RAIDER_PATH, Vector3(0.0, 0.0, 0.0))
-	var upper: Combatant = _ship(RAIDER_PATH, Vector3(0.0, 3.0, 0.0))
+	var upper: Combatant = _ship(RAIDER_PATH, Vector3(0.0, 7.0, 0.0))
 	await _ticks(2)
 	lower.ship.linear_velocity = Vector3(0.0, 14.5, 0.0)
 	upper.ship.linear_velocity = Vector3(0.0, -14.5, 0.0)
 	await _ticks(40)
-	assert_eq(_kinds(), PackedStringArray(["tunnelling", "tunnelling"]), "one ram each, the bounce is the same collision")
+	assert_eq(_kinds(), PackedStringArray(["contact", "contact"]), "one ram each, the bounce is the same collision")
 	lower.damageable.restore()
 	upper.damageable.restore()
 	_place(lower, Vector3(0.0, -150.0, 0.0), Basis.IDENTITY, Vector3.ZERO)
@@ -268,8 +269,8 @@ func test_a_pair_that_separates_and_comes_back_is_rammed_once_per_meeting() -> v
 	await _ticks(10)
 	assert_eq(landed.size(), 2, "nothing while apart")
 	_place(lower, Vector3(0.0, 0.0, 0.0), Basis.IDENTITY, Vector3(0.0, 14.5, 0.0))
-	_place(upper, Vector3(0.0, 3.0, 0.0), Basis.IDENTITY, Vector3(0.0, -14.5, 0.0))
+	_place(upper, Vector3(0.0, 7.0, 0.0), Basis.IDENTITY, Vector3(0.0, -14.5, 0.0))
 	await _ticks(40)
-	assert_eq(_kinds(), PackedStringArray(["tunnelling", "tunnelling", "tunnelling", "tunnelling"]), "a second meeting, a second ram each")
+	assert_eq(_kinds(), PackedStringArray(["contact", "contact", "contact", "contact"]), "a second meeting, a second ram each")
 	assert_eq(_rams_on(lower), 2)
 	assert_eq(_rams_on(upper), 2)

@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Slot 0 is the leader, at the origin; the members fly slots 1, 2, 3, ... (ALPHA 2, 3, 4 when the player leads). Every
 ## shape is level (no height offsets), and no two slots are closer than `spacing_m`: avoidance pushes ships about 35 m
-## apart (two Starfury bounding radii plus its 15 m margin), so a slot never asks for less.
+## apart (two Starfury bounding radii plus its 15 m margin), so a slot never asks for less. A wider hull's wing flies its
+## own spacing (`ShipSpec.formation_spacing_m`, set by `Wing`).
 ## - `finger_four` (the default): #2 (slot 1) left and behind at (-1, 0, 1); #3 right and behind at (1, 0, 1); #4 right of
 ##   #3 and further back at (2, 0, 2). A bigger wing (Alpha grown to eleven, M7-T58) carries on as a V whose arms stay even
 ##   (M7-T74): each further pair one step back and out, the pairs starting on alternate arms (#5 and #6 left, #7 and #8 right,

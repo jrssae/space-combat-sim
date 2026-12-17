@@ -120,7 +120,7 @@ func test_a_tier_fighter_rolls_its_shots_and_hurts_its_target_through_its_damage
 		_use_schedule(schedule)
 		var raider: Combatant = w.fighter(ShipPool.DEFAULT_TYPE, "RAIDER", Vector3(0.0, 0.0, -20000.0), 5,
 				Basis.IDENTITY, Vector3.ZERO, "raider")
-		var ally: Combatant = w.fighter(ShipPool.ALLY_TYPE, "ALPHA 2", Vector3(0.0, 0.0, -20800.0), 6,
+		var ally: Combatant = w.fighter(ShipPool.ALLY_TYPE, "ALPHA 2", Vector3(0.0, 0.0, -21600.0), 6,
 				Basis(Vector3.UP, PI), Vector3.ZERO, "ally_starfury")
 		raider.damageable.invulnerable = true
 		ally.damageable.invulnerable = true
@@ -148,7 +148,7 @@ func test_the_rolls_are_seeded_one_thread_and_six_roll_the_same_hits() -> void:
 			_use_schedule(schedule)
 			for i: int in 4:
 				w.fighter(ShipPool.DEFAULT_TYPE, "R%d" % i, Vector3(float(i) * 120.0, 0.0, -20000.0), 10 + i)
-				w.fighter(ShipPool.ALLY_TYPE, "ALPHA %d" % (i + 2), Vector3(float(i) * 120.0, 0.0, -20900.0), 20 + i,
+				w.fighter(ShipPool.ALLY_TYPE, "ALPHA %d" % (i + 2), Vector3(float(i) * 120.0, 0.0, -21800.0), 20 + i,
 						Basis(Vector3.UP, PI))
 			for c: Combatant in w.pool.alive():
 				c.damageable.invulnerable = true
@@ -461,7 +461,7 @@ func test_the_rolls_follow_the_seed() -> void:
 		w.tier.seed_value = seed_value
 		for i: int in 4:
 			w.fighter(ShipPool.DEFAULT_TYPE, "R%d" % i, Vector3(float(i) * 120.0, 0.0, -20000.0), 10 + i)
-			w.fighter(ShipPool.ALLY_TYPE, "ALPHA %d" % (i + 2), Vector3(float(i) * 120.0, 0.0, -20900.0), 20 + i,
+			w.fighter(ShipPool.ALLY_TYPE, "ALPHA %d" % (i + 2), Vector3(float(i) * 120.0, 0.0, -21800.0), 20 + i,
 					Basis(Vector3.UP, PI))
 		for c: Combatant in w.pool.alive():
 			c.damageable.invulnerable = true

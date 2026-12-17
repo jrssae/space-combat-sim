@@ -1,20 +1,20 @@
 {
   "battle_far_rate": {
-    "native_thinks": 8251.0,
-    "held": 16127.0,
-    "hits_total": 93.0,
-    "rows": "f20de0583600d4fba810ce710776fddaba782c82273efbe3eab16ad1276ee6f4",
-    "commands": "98f6a4e57c601928e6c7f2ef57d5b6f1a9322be77b1c4bd0e84ae3444b8ee3d7",
-    "hits": "4278d84f1e06ed98afb1b610ba6ca25f308f4bf0d7c5d45b38489d7c0f3684ab",
-    "pilots": "2d1e38efe6d92fe9bcb6f531d2f208f6250c4e2a27f23f1b0d425bc07d89371b"
+    "native_thinks": 8267.0,
+    "held": 16111.0,
+    "hits_total": 111.0,
+    "rows": "0aba819fc4a8e2db11991223ff6f51987176fe0b6ce631656f4860e85b70089e",
+    "commands": "9f41d1dde295f919a4592ad4573ebd2396befabfbaf56677937e597480cd1f9c",
+    "hits": "86e788b3526698556c387724cb0a8e8522f019339ad515e6e531b88074b0275f",
+    "pilots": "e953434a172defc68ce7abb4a9c4daaa825780a8b287bbfb3a4f7fe5eb866389"
   },
   "battle_near_and_far": {
-    "native_thinks": 12042.0,
-    "held": 12336.0,
-    "hits_total": 88.0,
-    "rows": "349ee063a155a6de658b5079c7f508801f6d630eebd0eaa382f747459947ac87",
-    "commands": "c6ad58d5057f41558cfef9bb3cf96f6f6d333b6f0a74d69698343e456f7f6397",
-    "hits": "e51a3e64d6181262217ff96785b80a70b3ce3eb81affc09a3688fc7d837d2166",
-    "pilots": "d7344c61f863035166456667bcd71d659ecfb17d101acaf0b70e9783483f14e2"
+    "native_thinks": 12055.0,
+    "held": 12323.0,
+    "hits_total": 108.0,
+    "rows": "42f091dcf6c907e28e5941fd5b80075d914498307d94772ec224120fe2f0a479",
+    "commands": "75941652ffaf40039914d4044d87d02a2417f9d40bcbc8dc7137a2f9a6d0ee49",
+    "hits": "6d1486275d8e727c3e5974a69154e50fcd50744830b3b32c315c5a1a4c15eb12",
+    "pilots": "65ebad64c8d417fe9e152dbdad9c58532133b87b9035f7cf87d824609f5972ac"
   }
 }

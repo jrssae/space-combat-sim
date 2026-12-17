@@ -334,7 +334,7 @@ func _step_rows(delta: float) -> void:
 		var ship: Ship = _held[key]["ship"]
 		positions.append(ship.global_position)
 		velocities.append(ship.linear_velocity)
-		brakes.append((_held[key]["capability"] as ShipCapability).a_main)
+		brakes.append(CarrierPads.brake_mps2(_held[key]["capability"] as ShipCapability))
 	var out: Array = _rows.step(delta, body.global_position, body.global_basis.orthonormalized(), body.linear_velocity,
 			body.angular_velocity, CarrierPads.shell_m(body), positions, velocities, brakes)
 	if out.size() < 6:
@@ -495,7 +495,7 @@ func _add_row(ship: Ship, phase: int, index: int) -> void:
 		_rows.add_bay(key, phase, cradles.positions[index], cradles.bases[index], cradles.out_axes[index], cradles.approach_m[index],
 				cradles.launch_m[index], cradles.lift_m[index], rest_of(ship))
 	if native_bodies:
-		_rows.set_body(key, ship.get_rid(), (_held[key]["capability"] as ShipCapability).a_main)
+		_rows.set_body(key, ship.get_rid(), CarrierPads.brake_mps2(_held[key]["capability"] as ShipCapability))
 
 
 # Takes `ship`'s pilot out of the loop and keeps cradle `index` for it (a bay's lane only once it is drawn in).

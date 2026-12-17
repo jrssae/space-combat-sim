@@ -39,6 +39,8 @@ pub struct TierRows {
     pub faction_ix: Vec<u32>,
     pub radii: Vec<f64>,
     pub reach: Vec<f64>,
+    /// How much of its bounding radius a far fighter's shot counts (`ShipSpec.tier_target_scale`); 1 unless told.
+    pub target_scales: Vec<f64>,
     pub hull_fraction: Vec<f64>,
     /// The lowered name as an id of the core's name table (0 for none).
     pub name_ids: Vec<u32>,
@@ -122,6 +124,7 @@ impl TierRows {
         self.faction_ix.push(0);
         self.radii.push(0.0);
         self.reach.push(0.0);
+        self.target_scales.push(1.0);
         self.hull_fraction.push(-1.0);
         self.name_ids.push(0);
         self.roles.push(ROLE_COMBAT);
@@ -162,6 +165,7 @@ impl TierRows {
         self.faction_ix.swap_remove(at);
         self.radii.swap_remove(at);
         self.reach.swap_remove(at);
+        self.target_scales.swap_remove(at);
         self.hull_fraction.swap_remove(at);
         self.name_ids.swap_remove(at);
         self.roles.swap_remove(at);

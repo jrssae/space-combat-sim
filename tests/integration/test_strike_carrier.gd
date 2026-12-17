@@ -110,6 +110,7 @@ func test_it_calls_its_fighters_back_and_jumps_out_with_them() -> void:
 	assert_eq(run.left_via, CarrierRun.VIA_POINT)
 	assert_eq(carriers.gate_departures, 0)
 	assert_lt(SimClock.now() - run.state_at_s, CarrierJumps.LEAVE_LIMIT_S, "flying through it, not giving up on a point that collapsed")
+	assert_lt(SimClock.now() - run.state_at_s, 45.0, "taken down its funnel in seconds, as it came out: no crawl at its cruise")
 	assert_eq(carriers.free_count(), carriers.size(), "and is back in its pool")
 	assert_eq(main.ships.free_count(ShipPool.DEFAULT_TYPE), free_before + 6, "its docked fighters went back to theirs")
 	assert_eq(cap.dock.docked_count(), 0)
@@ -126,7 +127,7 @@ func test_a_fighter_not_home_in_time_is_left_behind() -> void:
 	assert_true(_run("carrier recall").ok)
 	await _fly(20.0, func() -> bool: return run.state == CarrierRun.State.LEAVING)
 	assert_eq(run.state, CarrierRun.State.LEAVING, "it did not wait")
-	await _fly(20.0, func() -> bool: return run.left_behind > 0)
+	await _fly(45.0, func() -> bool: return run.left_behind > 0)  # decided as it crosses its point's mouth, 650 m off its bow
 	assert_gt(run.left_behind, 0, "too far to follow it through its point within the window (Q11)")
 	assert_false(cap.dock.is_handling(far), "the fighter is let go")
 	assert_true(far.is_visible_in_tree(), "and flies on")
@@ -134,19 +135,43 @@ func test_a_fighter_not_home_in_time_is_left_behind() -> void:
 	assert_eq(cap.dock.returning_count(), 0)
 
 
-func test_its_craft_still_out_follow_it_through_its_own_point_within_the_window() -> void:
-	# Q11: craft not home as the carrier crosses its point's mouth follow it in when they can reach the mouth within 20 s; the
-	# point holds for them that long at most. One 50 km out stays.
+func test_a_ship_sent_through_its_departure_point_is_spared_by_it_until_it_is_let_go() -> void:
+	# A pilot keeps clear of a funnel, and a closing funnel kills, unless the ship is going in on purpose.
 	var run: CarrierRun = await _bring_in_docked()
 	var cap: CapitalStandin = run.carrier
 	run.options["wait_s"] = 0.5
-	var near: Array[Ship] = _put_behind(run, cap.global_transform, [1500.0, 1650.0, 1800.0])
+	var far: Ship = run.fighters[0] as Ship
+	far.global_position = cap.global_position + Vector3(0.0, 9000.0, 0.0)
+	assert_true(_run("carrier charge").ok)
+	assert_true(_run("carrier recall").ok)
+	await _fly(20.0, func() -> bool: return run.state == CarrierRun.State.LEAVING)
+	var point: JumpVortex = run.departure
+	assert_not_null(point)
+	if point == null:
+		return
+	assert_true(point.spares(cap), "its opener")
+	assert_false(point.spares(far), "a ship not going in keeps clear")
+	carriers.send_through_point(far, point, func(_body: Node3D) -> void: pass)
+	assert_true(point.spares(far), "sent through, it is let in")
+	carriers.cancel_departure(far)
+	assert_false(point.spares(far), "let go, it keeps clear again")
+	assert_true(point.spares(cap), "and the opener still goes in")
+
+
+func test_its_craft_still_out_follow_it_through_its_own_point_within_the_window() -> void:
+	# Q11: craft not home as the carrier crosses its point's mouth follow it in when they can reach the mouth within 20 s; the
+	# point holds for them that long at most. One 50 km out stays. The near ones start far enough astern to be still on their
+	# way home when it crosses, about half a minute after it starts to leave.
+	var run: CarrierRun = await _bring_in_docked()
+	var cap: CapitalStandin = run.carrier
+	run.options["wait_s"] = 0.5
+	var near: Array[Ship] = _put_behind(run, cap.global_transform, [5500.0, 5650.0, 5800.0])
 	var far: Ship = run.fighters[3] as Ship
 	far.reset_to(Transform3D(far.global_basis, cap.global_position + Vector3(0.0, 50000.0, 0.0)))
 	assert_true(_run("carrier charge").ok)
 	assert_true(_run("carrier recall").ok)
 	var departed: int = carriers.carriers_departed
-	await _fly(60.0, func() -> bool: return carriers.carriers_departed > departed)
+	await _fly(90.0, func() -> bool: return carriers.carriers_departed > departed)
 	assert_eq(carriers.carriers_departed, departed + 1, "through its own point")
 	assert_eq(run.left_via, CarrierRun.VIA_POINT)
 	await _fly(40.0, func() -> bool: return run.followed + run.left_behind + run.recovered == 6)

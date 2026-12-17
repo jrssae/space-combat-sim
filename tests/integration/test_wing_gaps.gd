@@ -28,6 +28,9 @@ const FIGHT_LOSSES: int = 4
 const LEAST_LOSSES: int = 2
 const FIGHT_LIMIT_S: float = 240.0
 const RAIDERS: int = 6
+## What the raiders' hulls are multiplied by. A raider is hit about twice as often as a Starfury-sized target, and the wing
+## shoots back: with twice the hull the raiders last long enough to cost the wing its losses.
+const RAIDER_HULL_FACTOR: float = 2.0
 ## The raiders start this far astern of the leader, m.
 const RAIDER_RANGE_M: float = 1500.0
 ## The wing flies on this long after its last loss, s.
@@ -138,7 +141,10 @@ func _fight(seed_value: int) -> void:
 		var raider_name: String = "RAIDER %d" % (n + 1)
 		var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": "raider"}, at, hash([raider_name, seed_value]))
 		assert_true(bool(made["ok"]), str(made.get("error", "")))
-		assert_not_null(main.ships.acquire(raider_name, at, basis, main.ship.linear_velocity, made["brain"] as PilotBrain, RAIDER))
+		var raider: Combatant = main.ships.acquire(raider_name, at, basis, main.ship.linear_velocity, made["brain"] as PilotBrain, RAIDER)
+		assert_not_null(raider)
+		raider.damageable.hull.max_hp *= RAIDER_HULL_FACTOR
+		raider.damageable.hull.hp = raider.damageable.hull.max_hp
 	var t0: float = SimClock.now()
 	var lost_at: PackedFloat32Array = PackedFloat32Array()
 	var before: int = wing.members().size()

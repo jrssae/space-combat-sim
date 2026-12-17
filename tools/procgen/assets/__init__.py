@@ -15,7 +15,6 @@ from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunder
 from . import grid_heavy_cannon
 from . import grid_interceptor_battery, jumpgate, planet, saturn_family, skylark_transport
 from . import maintenance_bot, minbari_flyer, minbari_nial, narn_frazi, narn_transport, nav_buoy, organic_test_hull, raider_fighter, raider_strike_carrier
-from . import raider_strike_carrier_stl
 from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
 from . import starfury_aurora
 
@@ -53,7 +52,6 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "organic_test_hull": organic_test_hull.build,
     "raider_fighter": raider_fighter.build,
     "raider_strike_carrier": raider_strike_carrier.build,
-    "raider_strike_carrier_stl": raider_strike_carrier_stl.build,
     "sfx_combat": sfx_combat.build,
     "sfx_ui": sfx_ui.build,
     "sfx_world": sfx_world.build,
@@ -69,7 +67,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
 # empty string: it is not). ``list`` and ``build all`` leave such an asset out and say so; building it by name still tries.
 NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "babylon5_station_ref": babylon5_station_ref.missing,
-    "raider_strike_carrier_stl": raider_strike_carrier_stl.missing,
+    "raider_strike_carrier": raider_strike_carrier.missing,
 }
 
 
@@ -87,7 +85,7 @@ BUILD_ALONE: frozenset[str] = frozenset({"ea_asimov", "ea_hyperion", "ea_nova", 
 # starts builds that fit the memory left: CI's 16 GB runner was killed running two 6 GB bakes beside each other.
 PEAK_MB: dict[str, int] = {
     "babylon5_station_ref": 3000, "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 6600, "ea_omega": 6200, "ea_panama": 6500,
-    "raider_strike_carrier": 6300, "raider_strike_carrier_stl": 7400, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,
+    "raider_strike_carrier": 7400, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,
     "ea_thunderbolt": 2200, "b5_interior": 1900, "starfury_aurora": 1900, "ea_shuttle": 1900, "capital_test_cruiser": 1800,
     "skylark_transport": 1800, "ea_construction_tender": 1700, "saturn_4_tanker": 1700, "saturn_8_tanker": 1700,
     "saturn_4_transport": 1700, "saturn_8_transport": 1700, "grid_heavy_cannon": 1700, "raider_fighter": 1700,

@@ -38,7 +38,7 @@ WEIGHTS: dict[str, float] = {
     "test_ea_hyperion": 265,
     "test_station_ref_points": 400,  # M10-T139: these two as measured on oscar; CI builds their asset since then
     "test_babylon5_station_ref": 120,
-    "test_raider_strike_carrier_stl": 405,  # M10-T148: as measured on oscar
+    "test_raider_strike_carrier": 405,  # M10-T148: as measured on oscar
     "test_starfury_aurora": 170,  # the default build and a second one for the seed tests
     "test_ea_omega_looks": 256,
     "test_ea_shuttles": 187,  # M9-T32 R12: no seed-7 build (local 104 to 82 s)
@@ -69,7 +69,6 @@ WEIGHTS: dict[str, float] = {
     "test_brakiri_bokmai_recipe": 17,
     "test_narn_transport": 12,  # M9-T32 R12 (18 to 13 s)
     "test_sky_default": 16,
-    "test_raider_strike_carrier": 15,
     "test_ea_thunderbolt": 13,
     "test_minbari_nial": 11,
     "test_narn_transport_recipe": 11,

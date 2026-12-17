@@ -3,9 +3,12 @@
 Composition only, like ``starfury_aurora``: parts from ``parts/raider.py`` placed with the ``raider`` style, and every output
 (the textured mesh, the OBJ, hardpoints, chunks) derived from the placed parts so they agree by construction.
 
-The shape is the reference model's (M7-T16, ``references/Raider_Fighter_16m.stl`` at 16 m across; never committed), held to
-the 90 % rule (``docs/assets-raider.md``, "Fidelity"). Authored Godot frame, metres, before re-centring: -Z is forward, the
-nose at z = 0, the wing's mid-plane at y = 0, the trailing edge at z = 7.37:
+The shape is the reference model's (M7-T16, ``references/Raider_Fighter_16m.stl``; never committed), held to the 90 % rule
+(``docs/assets-raider.md``, "Fidelity"). The model's 16 m is its length: it is built 16.0 m long, 34.7 m across and 3.3 m high.
+The spec below was measured off the model at 7.374 m long (16 m across) and is kept at that size; every part is drawn from it
+and then grown ``SCALE`` times, its mass by its volume (``build_parts``). The numbers in this text are the spec's. Authored
+Godot frame, metres, before re-centring: -Z is forward, the nose at z = 0, the wing's mid-plane at y = 0, the trailing edge at
+z = 7.37:
 
 * a flying wing 16 m across, its leading edge one straight line from the nose to the tip (47.8 degrees from the centre line),
   a notch cut into it 2.7 to 3.4 m out where two short guns sit, a straight trailing edge chamfered in at the root; the section
@@ -37,6 +40,7 @@ from typing import Any
 
 import numpy as np
 
+from ..core import civilian as cv
 from ..core.chunks import ChunkCut, ChunkSource, chunk_offsets, write_chunks
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Material, Mesh, box
@@ -56,26 +60,34 @@ from ..styles import Style
 from ..styles.raider import RAIDER, TEXTURED_ALBEDO
 
 ASSET_ID = "raider_fighter"
-# 6: the shape rebuilt to the reference model at 90 %, painted metal not plastic (M7-T16); 5: drawn surface layouts, low and high texture sets (M7-T15); 4: the textured mesh only (M4-T31); 3: the textured mesh and chunk
+# 7: built at the model's scale, 16 m long; 6: the shape rebuilt to the reference model at 90 %, painted metal not plastic (M7-T16); 5: drawn surface layouts, low and high texture sets (M7-T15); 4: the textured mesh only (M4-T31); 3: the textured mesh and chunk
 # meshes (M4-T30d)
-GENERATOR_VERSION = 6
+GENERATOR_VERSION = 7
 OBJ_NAME = "raider_fighter.obj"
 HARDPOINTS_NAME = "hardpoints.json"
 MESH_NAME = "raider_fighter.glb"
-# The textured mesh (M4-T30d): about 190 m² of hull at a centimetre a texel in a 2 048 px atlas, the normal map at the atlas's size.
+# The textured mesh (M4-T30d): about 900 m² of hull in a 2 048 px atlas, the fighter class's (the packer grows the texel until
+# the hull fits, to about 3 cm), the normal map at twice the atlas's size, as the Starfury's.
 ATLAS_PX = 2048
 DETAIL_LEVELS = {"low": MAJOR}  # the second texture set, major seams only, for `settings.texture_detail` (M7-T15)
 TEXEL_M = 0.01
-NORMAL_SCALE = 1
+NORMAL_SCALE = 2
 COARSE_STREAM = "coarse"
 
-# The reference model (M7-T16): ``references/Raider_Fighter_16m.stl`` at 16 m across, its file axes onto the ship's (right, up, aft)
+# The built size: the model's 16 m is its length (its file is 59.25 mm long, 1:270). The spec is drawn at the size it was
+# measured at, 7.374 m long, and every part grown ``SCALE`` times.
+LENGTH_M = 16.0
+MODELLED_LENGTH_M = 7.374
+SCALE = LENGTH_M / MODELLED_LENGTH_M
+# The reference model (M7-T16): ``references/Raider_Fighter_16m.stl`` at 16 m long, its file axes onto the ship's (right, up, aft)
 # and the shift from its box centre onto the authored frame's wing plane; the 90 % rule scores the hull against it.
-REFERENCE_DIMENSIONS_M = {"length": 7.374, "span": 16.0, "height": 1.525}
+REFERENCE_DIMENSIONS_M = {"length": LENGTH_M, "span": 34.717, "height": 3.309}
 REFERENCE_MAPPING = ("-x", "+z", "+y")
-REFERENCE_MODEL_OFFSET = (0.0, 0.079, 0.0)
-DEFAULT_SPACING_M = 0.09  # the surface samples' spacing: the centroid, the buried faces, the chunks' offsets
-CHASE_ANCHOR = (0.0, 3.5, 14.0)  # authored frame: behind and above, frames the 16 m span at 70 degrees
+REFERENCE_MODEL_OFFSET = (0.0, 0.079 * SCALE, 0.0)
+DEFAULT_SPACING_M = 0.195  # the surface samples' spacing: the centroid, the buried faces, the chunks' offsets
+COARSE_SPACING_M = 0.65  # the coarse build's
+# The lengths below are at the spec's size and grow with the hull (``hardpoints``, ``nav_lights``).
+CHASE_ANCHOR = (0.0, 3.5, 14.0)  # authored frame: behind and above, frames the span at 70 degrees
 EYE = (0.0, 0.52, 2.0)  # the pilot's eye inside the canopy (authored frame), looking down -Z; under it the canopy's dark underside hid the view (M10-T97)
 JSON_DIGITS = 5
 # Running lights (M3-T27): how far a marker stands off the hull, where the top one sits, and the lamp over the hump.
@@ -85,6 +97,8 @@ NAV_LAMP_HEIGHT_M = 2.2
 NAV_LAMP_RANGE_M = 5.5
 NAV_CABIN_RANGE_M = 1.4
 BURIED_MARGIN_M = 0.01
+SOOT_RADIUS_M, SOOT_LENGTH_M = 0.6, 0.45  # behind each main nozzle
+INTAKE_AHEAD_M = 1.5  # a throat this far ahead of the main nozzle's exit is the intake's
 CHUNK_ORDER = ("wing_l", "wing_r", "hump", "nacelle_l", "nacelle_r")
 MUZZLE_ORDER = ("root_l", "root_r", "nacelle_l", "nacelle_r")  # left and right take turns in ALTERNATING fire
 # The muzzles' names are the hardpoints contract's; both guns of a side now sit in its wing's notch (M7-T16).
@@ -93,7 +107,8 @@ MUZZLE_GUNS = {"root": "inner_gun", "nacelle": "outer_gun"}
 
 @dataclass(frozen=True)
 class RaiderSpec:
-    """The shape, measured off the reference model at 16 m across (sections in ``docs/assets-raider.md``)."""
+    """The shape, measured off the reference model at 16 m across, 7.374 m long (sections in ``docs/assets-raider.md``); built
+    ``SCALE`` times this size."""
 
     wing: RaiderWing = RaiderWing()
     ridge: RaiderRidge = RaiderRidge(
@@ -168,6 +183,13 @@ class Placed:
             self.hull,
         )
 
+    def scaled(self, k: float) -> Placed:
+        """Grown ``k`` times about the authored origin, its mass by its volume."""
+        samples = self.samples
+        if samples is not None:
+            samples = SurfaceSamples(samples.positions * k, samples.normals, samples.face, samples.material, samples.materials)
+        return Placed(cv.scaled_part(self.part, k), samples, self.hull)
+
     def mirrored(self, name: str, group: str) -> Placed:
         return Placed(
             self.part.mirrored("x").renamed(name, group=group),
@@ -210,8 +232,16 @@ def canopy(spec: RaiderSpec, style: Style) -> Mesh:
 def build_parts(
     spec: RaiderSpec, style: Style, ctx: BuildContext, spacing: float, stream_suffix: tuple[str, ...] = ()
 ) -> list[Placed]:
-    """Every part in the authored frame, sampled, mirrored to the left side where it has one. ``stream_suffix``
-    keeps another build's random draws (the coarse one) apart from the fine one's."""
+    """Every part at the built size in the authored frame: drawn at the spec's size (``modelled_parts``), then grown ``SCALE``
+    times. ``spacing`` is the samples' at the built size."""
+    return [p.scaled(SCALE) for p in modelled_parts(spec, style, ctx, spacing / SCALE, stream_suffix)]
+
+
+def modelled_parts(
+    spec: RaiderSpec, style: Style, ctx: BuildContext, spacing: float, stream_suffix: tuple[str, ...] = ()
+) -> list[Placed]:
+    """Every part at the spec's size in the authored frame, sampled, mirrored to the left side where it has one.
+    ``stream_suffix`` keeps another build's random draws (the coarse one) apart from the fine one's."""
 
     def sample(mesh: Mesh, stream: str) -> SurfaceSamples:
         return sample_mesh(mesh, spacing, ctx.rng("surface", stream, *stream_suffix))
@@ -304,33 +334,34 @@ def _r(v: Any) -> list[float]:
 def nav_lights(by_name: dict[str, Part], spec: RaiderSpec, offset: np.ndarray) -> dict[str, Any]:
     """Running lights (M3-T27): red and green past the wingtips, white on top of the hump behind the canopy, a lamp standing
     over the hump to light it, and the cabin glow on the canopy panel."""
-    wing = spec.wing
-    tip_x = wing.half_span + NAV_LIGHT_CLEARANCE_M
+    wing, k = spec.wing, SCALE
+    tip_x = k * (wing.half_span + NAV_LIGHT_CLEARANCE_M)
     tip_y = 0.0 - float(offset[1])
-    tip_z = 0.5 * (wing.tip_leading_z + wing.tip_trailing_z) - float(offset[2])
+    tip_z = k * 0.5 * (wing.tip_leading_z + wing.tip_trailing_z) - float(offset[2])
     hump_lo, hump_hi = by_name["hump"].mesh.bounds()
     canopy_lo, canopy_hi = by_name["canopy"].mesh.bounds()
-    top_z = float(canopy_hi[2]) + NAV_TOP_BEHIND_CANOPY_M
+    top_z = float(canopy_hi[2]) + k * NAV_TOP_BEHIND_CANOPY_M
     canopy_centre = 0.5 * (canopy_lo + canopy_hi)
     return {
         "port": _r((-tip_x, tip_y, tip_z)),
         "starboard": _r((tip_x, tip_y, tip_z)),
-        "top": _r((0.0, float(hump_hi[1]) + NAV_LIGHT_CLEARANCE_M, top_z)),
-        "top_lamp": _r((0.0, float(hump_hi[1]) + NAV_LAMP_HEIGHT_M, 0.5 * (top_z + float(hump_hi[2])))),
-        "top_lamp_range_m": NAV_LAMP_RANGE_M,
+        "top": _r((0.0, float(hump_hi[1]) + k * NAV_LIGHT_CLEARANCE_M, top_z)),
+        "top_lamp": _r((0.0, float(hump_hi[1]) + k * NAV_LAMP_HEIGHT_M, 0.5 * (top_z + float(hump_hi[2])))),
+        "top_lamp_range_m": round(k * NAV_LAMP_RANGE_M, 3),
         "cabin": _r((0.0, canopy_centre[1], canopy_centre[2])),
-        "cabin_range_m": NAV_CABIN_RANGE_M,
+        "cabin_range_m": round(k * NAV_CABIN_RANGE_M, 3),
     }
 
 
 def hardpoints(placed: list[Placed], spec: RaiderSpec, chunks: list[dict[str, Any]], offset: np.ndarray) -> dict[str, Any]:
-    """The hardpoints document (centred Godot frame) from the placed (already centred) parts."""
+    """The hardpoints document (centred Godot frame) from the placed (already centred) parts, at the built size."""
+    k = SCALE
     by_name = {p.part.name: p.part for p in placed}
     hull_parts = [p.part for p in placed if p.hull]
     hull_mesh = Mesh.concatenate(p.mesh for p in hull_parts)
     lo, hi = hull_mesh.bounds()
 
-    thrust_y = spec.nacelle_y - float(offset[1])
+    thrust_y = k * spec.nacelle_y - float(offset[1])
     com_z = float(mass_centroid(hull_parts)[2])
     com = np.array([0.0, thrust_y, com_z])  # trimmed onto the nacelle axis: pod thrust makes no pitch torque
     mass = total_mass(hull_parts)
@@ -348,8 +379,8 @@ def hardpoints(placed: list[Placed], spec: RaiderSpec, chunks: list[dict[str, An
                 "name": name,
                 "side": side,
                 "center": _r(drum.anchor("axis_centre").position),
-                "main": {"position": _r(main.position), "exhaust": _r(main.direction), "radius": spec.lobe.nozzle_exit_r},
-                "retro": {"position": _r(retro.position), "exhaust": _r(retro.direction), "radius": spec.lobe.retro_radius},
+                "main": {"position": _r(main.position), "exhaust": _r(main.direction), "radius": round(k * spec.lobe.nozzle_exit_r, JSON_DIGITS)},
+                "retro": {"position": _r(retro.position), "exhaust": _r(retro.direction), "radius": round(k * spec.lobe.retro_radius, JSON_DIGITS)},
             }
         )
 
@@ -364,10 +395,10 @@ def hardpoints(placed: list[Placed], spec: RaiderSpec, chunks: list[dict[str, An
     wing = spec.wing
     ports = []  # cosmetic RCS ports: wing tips up/down, the leading edge outboard of the notch, sideways
     for sx, tag in ((1.0, "r"), (-1.0, "l")):
-        z_tip = 0.5 * (wing.tip_leading_z + wing.tip_trailing_z) - float(offset[2])
+        z_tip = k * 0.5 * (wing.tip_leading_z + wing.tip_trailing_z) - float(offset[2])
         for sy, ey in (("u", 1.0), ("d", -1.0)):
-            ports.append((f"{tag}_tip_{sy}", np.array([sx * (wing.half_span - 0.1), 0.0 - float(offset[1]), z_tip]), np.array([0.0, ey, 0.0])))
-        ports.append((f"{tag}_edge_x", np.array([sx * 4.0, 0.0 - float(offset[1]), float(wing.leading_z(4.0)) + 0.4 - float(offset[2])]), np.array([sx, 0.0, 0.0])))
+            ports.append((f"{tag}_tip_{sy}", np.array([sx * k * (wing.half_span - 0.1), 0.0 - float(offset[1]), z_tip]), np.array([0.0, ey, 0.0])))
+        ports.append((f"{tag}_edge_x", np.array([sx * k * 4.0, 0.0 - float(offset[1]), k * (float(wing.leading_z(4.0)) + 0.4) - float(offset[2])]), np.array([sx, 0.0, 0.0])))
     for name, position, exhaust in ports:
         rcs.append({"name": name, "pod": name.split("_")[0], "position": _r(position), "exhaust": _r(exhaust), "tags": pilot_tags(position, exhaust, com)})
 
@@ -376,7 +407,7 @@ def hardpoints(placed: list[Placed], spec: RaiderSpec, chunks: list[dict[str, An
         for shape in part.collision:
             collision.append({**shape.to_json(digits=JSON_DIGITS), "name": f"{part.name}_{shape.name}" if shape.name else part.name})
 
-    eye = np.array(EYE) - offset
+    eye = k * np.array(EYE) - offset
     return {
         "asset_id": ASSET_ID,
         "generator_version": GENERATOR_VERSION,
@@ -389,7 +420,7 @@ def hardpoints(placed: list[Placed], spec: RaiderSpec, chunks: list[dict[str, An
         "inertia_estimate_kg_m2": _r(inertia),
         "center_of_mass": _r(com),
         "cockpit_camera": {"position": _r(eye), "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0]},
-        "chase_anchor": {"position": _r(np.array(CHASE_ANCHOR) - offset)},
+        "chase_anchor": {"position": _r(k * np.array(CHASE_ANCHOR) - offset)},
         "muzzles": muzzles,
         "pods": pods,
         "rcs": rcs,
@@ -408,7 +439,7 @@ def _cold_intakes(mesh: Mesh, main_z: float) -> Mesh:
     one of its own."""
     throat = RAIDER.material("nozzle_throat").name
     hot = np.array([m.name == throat for m in mesh.materials], dtype=bool)[mesh.face_material]
-    cold = hot & (mesh.vertices[mesh.faces].mean(axis=1)[:, 2] < main_z - 1.5)
+    cold = hot & (mesh.vertices[mesh.faces].mean(axis=1)[:, 2] < main_z - SCALE * INTAKE_AHEAD_M)
     if not cold.any():
         return mesh
     face_material = np.where(cold, len(mesh.materials), mesh.face_material)
@@ -431,7 +462,7 @@ def textured_parts(placed: list[Placed], style: Style) -> list[TexturedPart]:
         if p.part.name in ("nacelle_r", "nacelle_l"):
             main = p.part.anchor("main")
             mesh = _cold_intakes(mesh, float(main.position[2]))
-            marks = (Marking.soot(p.part.name, main.position, main.direction, 0.6, 0.45, 0.9),)
+            marks = (Marking.soot(p.part.name, main.position, main.direction, SCALE * SOOT_RADIUS_M, SCALE * SOOT_LENGTH_M, 0.9),)
         out.append(TexturedPart(mesh, phase_steps(p.part.name, False), marks, p.part.name, seams=p.part.seams))
     return out
 
@@ -442,7 +473,7 @@ def coarse_placed(spec: RaiderSpec, style: Style, ctx: BuildContext, triangles: 
     from .starfury_aurora import coarse_spec
 
     def build_at(factor: float) -> list[Placed]:
-        return [p.translated(-offset) for p in build_parts(coarse_spec(spec, factor), style, ctx, 0.3, (COARSE_STREAM,))]
+        return [p.translated(-offset) for p in build_parts(coarse_spec(spec, factor), style, ctx, COARSE_SPACING_M, (COARSE_STREAM,))]
 
     def count(placed: list[Placed]) -> int:
         return sum(p.part.mesh.face_count for p in placed if p.hull)
@@ -466,7 +497,7 @@ def coarse_placed(spec: RaiderSpec, style: Style, ctx: BuildContext, triangles: 
 def build(ctx: BuildContext) -> AssetOutputs:
     """Generate the ship into ``ctx.out_dir``.
 
-    Options: ``spacing`` (m, default 0.09), the surface samples' spacing; for the textured mesh (M4-T30d) ``render_triangles`` (0, the
+    Options: ``spacing`` (m, default 0.195), the surface samples' spacing; for the textured mesh (M4-T30d) ``render_triangles`` (0, the
     default, draws the full hull; otherwise the round parts are rebuilt for about this many triangles), ``atlas_px``, ``texel_m``,
     ``occlusion``.
     """

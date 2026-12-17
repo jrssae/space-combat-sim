@@ -23,7 +23,8 @@ from tools.procgen.styles.raider import RAIDER
 REPO = Path(__file__).resolve().parents[3]
 REFERENCE_STL = REPO / "references" / "Raider_Fighter_16m.stl"  # gitignored: the score test runs where the maintainer keeps it
 
-SPEC = raider.DEFAULT_SPEC
+SPEC = raider.DEFAULT_SPEC  # drawn at the size it was measured at
+K = raider.SCALE  # the built hull is this many times the spec's size
 PILOT_TERMS = {
     "sway_left", "sway_right", "heave_up", "heave_down", "pitch_up", "pitch_down",
     "yaw_left", "yaw_right", "roll_left", "roll_right",
@@ -102,8 +103,10 @@ class RaiderFighterTests(unittest.TestCase):
             np.testing.assert_allclose(there.tint, here.tint, atol=1e-9, err_msg=twin)
 
     def test_dimensions_match_the_design(self) -> None:
-        self.assertAlmostEqual(self.hp["span_m"], 2.0 * SPEC.wing.half_span, places=3)
-        self.assertAlmostEqual(self.hp["length_m"], SPEC.wing.trailing_z, places=3)
+        self.assertAlmostEqual(self.hp["span_m"], K * 2.0 * SPEC.wing.half_span, places=3)
+        self.assertAlmostEqual(self.hp["length_m"], K * SPEC.wing.trailing_z, places=3)
+        self.assertAlmostEqual(self.hp["length_m"], 16.0, places=3)
+        self.assertAlmostEqual(self.hp["span_m"], 34.717, places=2)
         self.assertEqual(self.manifest["dimensions_m"]["span"], self.hp["span_m"])
         self.assertGreater(self.hp["span_m"] / self.hp["length_m"], 2.0, "a flying wing: the span is more than twice the length")
 
@@ -114,9 +117,9 @@ class RaiderFighterTests(unittest.TestCase):
 
     # --- the shape (M7-T16) ---------------------------------------------------------------------------------
     def authored(self, name: str) -> np.ndarray:
-        """A placed part's mesh vertices in the authored frame (nose at z = 0, the wing's mid-plane at y = 0)."""
+        """A placed part's mesh vertices in the authored frame (nose at z = 0, the wing's mid-plane at y = 0), at the spec's size."""
         part = next(p.part for p in self.placed if p.part.name == name)
-        return part.mesh.vertices + self.offset
+        return (part.mesh.vertices + self.offset) / K
 
     def test_the_leading_edge_is_one_straight_line_from_the_nose_to_the_tip(self) -> None:
         wing = SPEC.wing
@@ -218,8 +221,8 @@ class RaiderFighterTests(unittest.TestCase):
 
     def test_chunks_sit_where_they_belong(self) -> None:
         offsets = {c["name"]: np.array(c["offset"]) for c in self.hp["chunks"]}
-        self.assertLess(offsets["wing_l"][0], -2.0)
-        self.assertGreater(offsets["wing_r"][0], 2.0)
+        self.assertLess(offsets["wing_l"][0], -2.0 * K)
+        self.assertGreater(offsets["wing_r"][0], 2.0 * K)
         self.assertAlmostEqual(float(offsets["hump"][0]), 0.0, places=4)
         self.assertLess(offsets["nacelle_l"][0], 0.0)
         self.assertGreater(offsets["nacelle_r"][0], 0.0)
@@ -231,7 +234,7 @@ class RaiderFighterTests(unittest.TestCase):
             self.assertGreater(len(obj.vertices), 0, entry["name"])
             self.assertTrue(np.all(np.isfinite(obj.vertices)))
             centre = 0.5 * (obj.vertices.min(axis=0) + obj.vertices.max(axis=0))
-            self.assertLess(float(np.linalg.norm(centre)), 3.0, "%s: centred near its samples' centroid" % entry["name"])
+            self.assertLess(float(np.linalg.norm(centre)), 3.0 * K, "%s: centred near its samples' centroid" % entry["name"])
 
     # --- hardpoints contract -----------------------------------------------------------------------------------
     def test_hardpoints_schema(self) -> None:
@@ -240,7 +243,7 @@ class RaiderFighterTests(unittest.TestCase):
                     "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods", "rcs", "collision", "chunks"):
             self.assertIn(key, hp)
         self.assertEqual((hp["asset_id"], hp["frame"], hp["units"]), ("raider_fighter", "godot", "m"))
-        self.assertEqual(hp["mass_kg"], 20_000.0)
+        self.assertAlmostEqual(hp["mass_kg"], 20_000.0 * K**3, delta=1.0, msg="the spec's 20 t, grown by the volume")
         self.assertEqual(len(hp["center_of_mass"]), 3)
         self.assertIn("position", hp["cockpit_camera"])
         self.assertIn("position", hp["chase_anchor"])
@@ -269,8 +272,8 @@ class RaiderFighterTests(unittest.TestCase):
     def test_the_main_exits_are_the_rearmost_points_of_the_hull_at_their_axes(self) -> None:
         for p in self.hp["pods"]:
             d = self.godot_xyz - np.array(p["main"]["position"])
-            near_axis = np.hypot(d[:, 0], d[:, 1]) < p["main"]["radius"] + 0.2
-            self.assertAlmostEqual(float(self.godot_xyz[near_axis, 2].max()), p["main"]["position"][2], delta=0.01)
+            near_axis = np.hypot(d[:, 0], d[:, 1]) < p["main"]["radius"] + 0.2 * K
+            self.assertAlmostEqual(float(self.godot_xyz[near_axis, 2].max()), p["main"]["position"][2], delta=0.01 * K)
 
     def test_four_forward_muzzles_left_and_right_taking_turns(self) -> None:
         muzzles = self.hp["muzzles"]
@@ -281,7 +284,7 @@ class RaiderFighterTests(unittest.TestCase):
         self.assertEqual(sides, [-1.0, 1.0, -1.0, 1.0], "alternating fire alternates sides")
         for m in muzzles:
             nearest = float(np.linalg.norm(self.godot_xyz - np.array(m["position"]), axis=1).min())
-            self.assertLess(nearest, 0.12, m["name"])
+            self.assertLess(nearest, 0.12 * K, m["name"])
 
     def test_cosmetic_rcs_ports_carry_pilot_terms(self) -> None:
         self.assertGreaterEqual(len(self.hp["rcs"]), 4)
@@ -298,7 +301,7 @@ class RaiderFighterTests(unittest.TestCase):
         self.assertEqual(sum(1 for n in names if n.startswith("wing_l_step")), sum(1 for n in names if n.startswith("wing_r_step")))
         inside = np.zeros(len(self.godot_xyz), dtype=bool)
         for c in shapes:
-            inside |= inside_primitive(self.godot_xyz, c, inflate=0.15)
+            inside |= inside_primitive(self.godot_xyz, c, inflate=0.15 * K)
         self.assertGreaterEqual(float(inside.mean()), 0.97, "AC4: at least 97 % of the surface samples")
         lo, hi = self.godot_xyz.min(axis=0), self.godot_xyz.max(axis=0)
         for c in shapes:
@@ -312,15 +315,15 @@ class RaiderFighterTests(unittest.TestCase):
                 half = 0.5 * c["height"] - c["radius"]  # `height` includes both caps
                 ends = np.array([[0, 0, -half], [0, 0, half]]) @ basis.T + np.array(c["position"])
                 extent = np.concatenate([ends - c["radius"], ends + c["radius"]])
-            self.assertTrue(np.all(extent.min(axis=0) >= lo - 0.5) and np.all(extent.max(axis=0) <= hi + 0.5), c["name"])
+            self.assertTrue(np.all(extent.min(axis=0) >= lo - 0.5 * K) and np.all(extent.max(axis=0) <= hi + 0.5 * K), c["name"])
 
     def test_hit_volume_reaches_the_wing_tips_and_the_nozzles(self) -> None:
         # A point on the leading edge near the tip is inside a wing step.
-        le_z = SPEC.wing.leading_z(SPEC.wing.half_span - 0.3) + 0.3 - self.manifest["centroid_offset"][2]
-        point = np.array([[SPEC.wing.half_span - 0.3, -self.manifest["centroid_offset"][1], le_z]])
-        self.assertTrue(any(inside_primitive(point, c, 0.1).any() for c in self.hp["collision"]))
+        le_z = K * (SPEC.wing.leading_z(SPEC.wing.half_span - 0.3) + 0.3) - self.manifest["centroid_offset"][2]
+        point = np.array([[K * (SPEC.wing.half_span - 0.3), -self.manifest["centroid_offset"][1], le_z]])
+        self.assertTrue(any(inside_primitive(point, c, 0.1 * K).any() for c in self.hp["collision"]))
         for p in self.hp["pods"]:  # the nozzles' exits are inside the housings' hit volumes
-            exit_point = np.array([p["main"]["position"]]) - np.array([0.0, 0.0, 0.02])
+            exit_point = np.array([p["main"]["position"]]) - np.array([0.0, 0.0, 0.02 * K])
             self.assertTrue(any(inside_primitive(exit_point, c, 0.0).any() for c in self.hp["collision"]), p["name"])
 
     # --- meshes ----------------------------------------------------------------------------------------------
@@ -328,8 +331,8 @@ class RaiderFighterTests(unittest.TestCase):
         v = self.obj.vertices
         self.assertGreater(len(v), 0)
         self.assertTrue(np.all(np.isfinite(v)))
-        np.testing.assert_allclose(v.min(axis=0)[[0, 2]], self.godot_xyz.min(axis=0)[[0, 2]], atol=0.15)
-        np.testing.assert_allclose(v.max(axis=0)[[0, 2]], self.godot_xyz.max(axis=0)[[0, 2]], atol=0.15)
+        np.testing.assert_allclose(v.min(axis=0)[[0, 2]], self.godot_xyz.min(axis=0)[[0, 2]], atol=0.15 * K)
+        np.testing.assert_allclose(v.max(axis=0)[[0, 2]], self.godot_xyz.max(axis=0)[[0, 2]], atol=0.15 * K)
 
     # --- determinism, options --------------------------------------------------------------------------------
     def test_same_seed_gives_byte_identical_output(self) -> None:
@@ -360,7 +363,7 @@ class RaiderNavLightTests(unittest.TestCase):
 
     def test_port_is_the_ships_left_and_starboard_its_right_on_the_wingtips(self) -> None:
         # -X is the ship's left (DamageZones: +X right, +Y up, -Z forward).
-        half_span = SPEC.wing.half_span
+        half_span = K * SPEC.wing.half_span
         self.assertLess(self.nav["port"][0], -half_span, "port is past the left wingtip")
         self.assertGreater(self.nav["starboard"][0], half_span, "starboard past the right one")
         self.assertEqual(self.nav["port"], [-self.nav["starboard"][0], *self.nav["starboard"][1:]], "a mirrored pair")
@@ -381,8 +384,8 @@ class RaiderNavLightTests(unittest.TestCase):
     def test_the_cabin_glow_is_at_the_canopy_panel(self) -> None:
         cabin, eye = self.nav["cabin"], self.hp["cockpit_camera"]["position"]
         self.assertEqual(cabin[0], 0.0)
-        self.assertLess(abs(cabin[2] - eye[2]), 1.0, "over the pilot: the panel is above the eye")
-        self.assertLess(self.nav["cabin_range_m"], 3.0, "it stays on the hump's front: the wings are outside it")
+        self.assertLess(abs(cabin[2] - eye[2]), 1.0 * K, "over the pilot: the panel is above the eye")
+        self.assertLess(self.nav["cabin_range_m"], 3.0 * K, "it stays on the hump's front: the wings are outside it")
 
 
 def mirrored(v: list[float]) -> list[float]:

@@ -61,6 +61,6 @@
   {"type": "narn_frazi", "name": "FRAZI 1", "anchor": "origin", "offset": [5970, -1200, -14134], "forward": [0, 0, -1], "invulnerable": true, "behaviour": {"type": "idle", "hold": true}},
   {"type": "narn_frazi", "name": "FRAZI 2", "anchor": "origin", "offset": [6000, -1200, -14094], "forward": [0, 0, -1], "invulnerable": true, "behaviour": {"type": "idle", "hold": true}},
   {"type": "narn_frazi", "name": "FRAZI 3", "anchor": "origin", "offset": [6030, -1200, -14054], "forward": [0, 0, -1], "invulnerable": true, "behaviour": {"type": "idle", "hold": true}},
-  {"type": "raider_fighter", "name": "RAIDER 1", "anchor": "origin", "offset": [6970, -1200, -14405], "forward": [0, 0, -1], "invulnerable": true, "behaviour": {"type": "idle", "hold": true}},
+  {"type": "raider_fighter", "name": "RAIDER 1", "anchor": "origin", "offset": [6955, -1200, -14405], "forward": [0, 0, -1], "invulnerable": true, "behaviour": {"type": "idle", "hold": true}},
   {"type": "raider_fighter", "name": "RAIDER 2", "anchor": "origin", "offset": [7000, -1200, -14365], "forward": [0, 0, -1], "invulnerable": true, "behaviour": {"type": "idle", "hold": true}},
-  {"type": "raider_fighter", "name": "RAIDER 3", "anchor": "origin", "offset": [7030, -1200, -14325], "forward": [0, 0, -1], "invulnerable": true, "behaviour": {"type": "idle", "hold": true}}]}
+  {"type": "raider_fighter", "name": "RAIDER 3", "anchor": "origin", "offset": [7045, -1200, -14325], "forward": [0, 0, -1], "invulnerable": true, "behaviour": {"type": "idle", "hold": true}}]}

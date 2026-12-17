@@ -44,8 +44,9 @@ The measured table stays: the collision, the docking bays and the hardpoints are
 because a print model's shells are not shaped for convex collision (a box hull's flank holds open slats; a drum is hollow). The
 model gives the drawn faces only. The harness, the gates (one hull, no flicker, no bleed) and the far mesh run unchanged.
 
-A won (the maintainer, 2026-12-16). It is built as `raider_strike_carrier_stl` (`tools/procgen/assets/raider_strike_carrier_stl.py`)
-beside the game's 112 m `raider_strike_carrier`; M10-T122 swaps them once the carrier flies and docks at 293 m.
+A won (the maintainer, 2026-12-16). It was built as `raider_strike_carrier_stl` beside the game's 112 m `raider_strike_carrier`;
+M10-T122 swapped them once the carrier flew and docked at 293 m: it is `raider_strike_carrier` now
+(`tools/procgen/assets/raider_strike_carrier.py`).
 
 ## How to build on the STL path
 

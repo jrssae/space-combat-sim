@@ -47,11 +47,12 @@ func _line_up() -> Main:
 	return main
 
 
-# Where every held body stands in universe terms (a rebase moves the scene, not the line-up), by node.
+# Where every held body stands in universe terms (a rebase moves the scene, not the line-up), by node. A ship stands at its
+# centre of mass: one that turns on the spot swings its origin round it without straying.
 func _stands(main: Main) -> Dictionary:
 	var out: Dictionary = {}
 	for c: Combatant in main.scenario_ships:
-		out[c.ship] = main.world.to_universe(c.ship.global_position)
+		out[c.ship] = main.world.to_universe(c.ship.to_global(c.ship.center_of_mass))
 	for cap: CapitalBody in main.scenario_capitals:
 		out[cap] = main.world.to_universe(cap.global_position)
 	return out

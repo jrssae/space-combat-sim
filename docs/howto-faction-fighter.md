@@ -101,7 +101,9 @@ reversed Sky Serpent (Q112).
 6. **Seeded fight** (the fixture and a `FIGHTS` row in `tests/integration/test_faction_fights.gd`, tier off, sped up 6x as the
    T38 and T39 fights; pick a gate seed that loses a ship).
 7. **Balance against F1** at time scale 1 with `tools/balance/tune_fight.gd` (below).
-8. **Tier term fit** (`tier_hit_scale`) with `tools/balance/tier_fit.gd` (below).
+8. **Tier term fit** (`tier_hit_scale`) with `tools/balance/tier_fit.gd` (below). A hull far wider or flatter than a Starfury
+   also sets how much of its bounding radius a far shot counts (`ShipSpec.tier_target_scale`, the raider's 0.85) and how far
+   apart its wing flies (`ShipSpec.formation_spacing_m`, about 2.6 spans).
 9. **Budgets and video memory** (Q38: 40 000 triangles; the half-size low set; video memory from `scripts/model_sheet.sh`).
    **Spend triangles where curvature shows** (the maintainer, 2026-12-04): canopies, intakes, nozzles and bells, drums, domes,
    rims and round silhouette edges get enough sides to read round in the cockpit-distance close-up, smooth-shaded; flat

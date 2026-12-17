@@ -13,7 +13,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 |---|---|---|---|---|---|---|---|
 | `starfury_aurora` | earth_alliance | fighter | 9.8 x 15.4 x 7.5 | 300 | fixed `pulse_cannon_ef` | no | no |
 | `starfury_ally` | earth_alliance | fighter | 9.8 x 15.4 x 7.5 | 300 | fixed `pulse_cannon_ef` | no | no |
-| `raider_fighter` | raiders | fighter | 7.4 x 16.0 x 1.5 | 60 | fixed `raider_plasma` | no | no |
+| `raider_fighter` | raiders | fighter | 16.0 x 34.7 x 3.3 | 60 | fixed `raider_plasma` | no | no |
 | `saturn_3_freighter` | earth_alliance | civilian | 96.8 x 94.9 x 35.8 | 640 | none | no | no |
 | `saturn_4_transport` | earth_alliance | civilian | 158.5 x 106.2 x 25.2 | 540 | none | no | no |
 | `saturn_4_tanker` | earth_alliance | civilian | 158.5 x 50.6 x 31.6 | 440 | none | no | no |
@@ -23,7 +23,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `narn_transport` | narn | civilian | 70.0 x 46.0 x 18.1 | 340 | none | no | no |
 | `centauri_brezebel` | centauri | civilian | 60.0 x 39.1 x 25.4 | 300 | none | no | no |
 | `brakiri_bokmai` | brakiri | civilian | 80.0 x 31.6 x 30.9 | 330 | turrets `turret_light_brakiri` | no | no |
-| `raider_strike_carrier` | raiders | capital (strike_carrier) | 112.0 x 85.5 x 84.3 | 10000 | none | yes | yes (18 cradles) |
+| `raider_strike_carrier` | raiders | capital (strike_carrier) | 293.2 x 224.2 x 221.2 | 10000 | none | yes | yes (18 cradles) |
 | `capital_test_cruiser` | earth_alliance | capital (cruiser) | 300.0 x 60.0 x 45.6 | 20000 | none | yes | no |
 | `ea_omega` | earth_alliance | capital (destroyer) | 1714.3 x 272.5 x 619.6 | 30000 | none | yes | no |
 | `ea_nova` | earth_alliance | capital (dreadnought) | 1502.1 x 382.0 x 443.7 | 36000 | none | yes | no |

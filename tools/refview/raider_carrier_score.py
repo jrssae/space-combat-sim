@@ -91,7 +91,7 @@ def built_mesh(compare, folder: Path) -> np.ndarray:  # noqa: ANN001
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".", help="project root or scratch copy holding the asset")
-    ap.add_argument("--asset", default="assets/generated/raider_strike_carrier_stl")
+    ap.add_argument("--asset", default="assets/generated/raider_strike_carrier")
     ap.add_argument("--spec", default=str(HERE / "carrier_spec.json"))
     ap.add_argument("--out", default="", help="folder for per-camera images and score.json (optional)")
     ap.add_argument("--regions", default="", help="comma list to score only some regions")

@@ -17,15 +17,15 @@
     "members": [
       {"type": "raider_fighter", "name": "RAIDER 1", "anchor": "origin", "offset": [-400, 50, -2000],
        "behaviour": {"type": "ai", "profile": "raider"}},
-      {"type": "raider_fighter", "name": "RAIDER 2", "anchor": "origin", "offset": [-460, 50, -2040],
+      {"type": "raider_fighter", "name": "RAIDER 2", "anchor": "origin", "offset": [-530, 50, -2087],
        "behaviour": {"type": "ai", "profile": "raider"}},
-      {"type": "raider_fighter", "name": "RAIDER 3", "anchor": "origin", "offset": [-340, 50, -2040],
+      {"type": "raider_fighter", "name": "RAIDER 3", "anchor": "origin", "offset": [-270, 50, -2087],
        "behaviour": {"type": "ai", "profile": "raider"}}]},
    {"name": "BLUE", "faction": "raiders", "formation": "wedge",
     "members": [
       {"type": "raider_fighter", "name": "RAIDER 4", "anchor": "origin", "offset": [400, -50, -2000],
        "behaviour": {"type": "ai", "profile": "raider", "aggression": "reckless"}},
-      {"type": "raider_fighter", "name": "RAIDER 5", "anchor": "origin", "offset": [340, -50, -2040],
+      {"type": "raider_fighter", "name": "RAIDER 5", "anchor": "origin", "offset": [270, -50, -2087],
        "behaviour": {"type": "ai", "profile": "raider", "aggression": "reckless"}},
-      {"type": "raider_fighter", "name": "RAIDER 6", "anchor": "origin", "offset": [460, -50, -2040],
+      {"type": "raider_fighter", "name": "RAIDER 6", "anchor": "origin", "offset": [530, -50, -2087],
        "behaviour": {"type": "ai", "profile": "raider", "aggression": "reckless"}}]}]}

@@ -20,6 +20,9 @@ const RAIDERS: int = 6
 ## The raiders start this far ahead of the flights, m.
 const RANGE_M: float = 4000.0
 const FIGHT_S: float = 120.0
+## What the raiders' hulls are multiplied by. A raider is hit about twice as often as a Starfury-sized target: with twice the
+## hull it lasts the fight, and the wingmen fly the long runs these checks measure.
+const RAIDER_HULL_FACTOR: float = 2.0
 ## How long the threads test flies the fight: into the merge and the first passes.
 const DIGEST_TICKS: int = 2400
 ## The short leash's distances, m: shorter than a gun run's extension.
@@ -222,6 +225,8 @@ func _fight(mode: StringName, threads: int, flights_on: bool, rules: FlightRules
 				200 + i, false, Basis.looking_at(Vector3.BACK))
 		scene.park_on_death(c)
 		c.ship.linear_velocity = Vector3(0.0, 0.0, 100.0)
+		c.damageable.hull.max_hp *= RAIDER_HULL_FACTOR
+		c.damageable.hull.hp = c.damageable.hull.max_hp
 		raiders.append(c)
 	scene.attach()
 	return {"scene": scene, "director": director, "wings": wings, "raiders": raiders}

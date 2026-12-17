@@ -158,8 +158,9 @@ func _unwatch_duel(c: Combatant) -> void:
 		c.remove_meta(&"_duel_watch")
 
 
-# Each shot's geometry as the tier's roll takes it: the range, the target's radius, the bolt's hit radius and speed, the
-# closing speed, the shooter's aim error and miss gate, the bolt's reach, and how far outside its gate the nose was.
+# Each shot's geometry as the tier's roll takes it: the range, the target's radius (the share of it its hull presents), the
+# bolt's hit radius and speed, the closing speed, the shooter's aim error and miss gate, the bolt's reach, and how far
+# outside its gate the nose was.
 # A shooter released since stops recording.
 func _on_duel_shot(_muzzle: int, at: Vector3, shooter: Combatant, target: Combatant, shots: Array) -> void:
 	var pilot := shooter.driver.brain as AiPilot
@@ -171,7 +172,7 @@ func _on_duel_shot(_muzzle: int, at: Vector3, shooter: Combatant, target: Combat
 	var excess: float = float(w.sim.core.tier_gate_excess(at, shooter.ship.linear_velocity, -shooter.ship.global_basis.z,
 			target.ship.global_position, target.ship.linear_velocity, weapon.muzzle_speed_mps,
 			deg_to_rad(pilot.profile.tactics.fire_cone_deg), pilot.profile.tactics.fire_miss_m))
-	shots.append([line.length(), target.damageable.bounding_radius, weapon.hit_radius_m, weapon.muzzle_speed_mps, closing,
+	shots.append([line.length(), target.damageable.bounding_radius * target.ship.spec.tier_target_scale, weapon.hit_radius_m, weapon.muzzle_speed_mps, closing,
 			deg_to_rad(pilot.profile.aim_error_deg), pilot.profile.tactics.fire_miss_m, weapon.muzzle_speed_mps * weapon.lifetime_s,
 			excess])
 

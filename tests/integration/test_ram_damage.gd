@@ -318,11 +318,12 @@ func _fly_past(ticks: int) -> int:
 
 
 func test_a_pass_under_a_raiders_belly_with_a_hand_of_clearance_is_no_ram() -> void:
-	# The raider's origin sits 0.26 m above its hump's floor and 0.43 m above its lowest wing: a sphere round it as thick as
-	# its nacelles (0.78 m) would stick 0.35 m out of the belly. The drone's top passes 0.3 m under the lowest point.
+	# The raider's belly (the floor of its hump, its nacelles 2 cm higher) is 1.55 m under its origin, its wings' underside
+	# 0.45 m: a sphere round it as thick as its nacelles (3.08 m) would reach the belly and no further, but one as wide as its
+	# wing would reach 17 m under it. The drone's top passes 0.3 m under the belly, under a wing, a nacelle and the hump in turn.
 	var raider: Combatant = _raider(Vector3(300.0, 0.0, 0.0))
 	await _ticks(2)
-	_drone(Vector3(285.0, -0.431 - 0.3 - 1.0, 0.0), Basis.IDENTITY, Vector3(40.0, 0.0, 0.0))
+	_drone(Vector3(270.0, -1.554 - 0.3 - 1.0, 0.0), Basis.IDENTITY, Vector3(40.0, 0.0, 0.0))
 	assert_true(RamMath.is_tunnelling(40.0, 1.0 / 60.0, raider.damageable.core_radius, 1.0), "the swept test's speed")
 	assert_eq(await _fly_past(50), 0, "0.3 m clear is a near miss")
 	assert_eq(raider.damageable.hull.fraction(), 1.0)
@@ -338,18 +339,22 @@ func test_a_pass_behind_a_starfurys_tail_with_a_hand_of_clearance_is_no_ram() ->
 
 
 func test_a_pair_that_survives_a_swept_ram_takes_it_once() -> void:
-	# Two raiders, one dropping belly first onto the other at 29 m/s: past the tunnelling threshold, so the sweep finds it; each
-	# changes velocity by 14.5 m/s (the momentum split), under the raider's lethal 15. Jolt then bounces them for real.
+	# Two raiders, one dropping belly first onto the other at 50 m/s: past the tunnelling threshold (a raider's body is 3 m
+	# thick), so the sweep finds it; each changes velocity by 25 m/s (the momentum split). A raider's own lethal 15 would
+	# destroy both, so this pair is braced to 30. Jolt then bounces them for real.
 	var lower: Combatant = _raider(Vector3(300.0, 0.0, 0.0))
-	var upper: Combatant = _raider(Vector3(300.0, 3.0, 0.0))
+	var upper: Combatant = _raider(Vector3(300.0, 7.0, 0.0))
+	lower.damageable.ram_lethal_dv_mps = 30.0
+	upper.damageable.ram_lethal_dv_mps = 30.0
 	await _ticks(2)
-	lower.ship.linear_velocity = Vector3(0.0, 14.5, 0.0)
-	upper.ship.linear_velocity = Vector3(0.0, -14.5, 0.0)
+	lower.ship.linear_velocity = Vector3(0.0, 25.0, 0.0)
+	upper.ship.linear_velocity = Vector3(0.0, -25.0, 0.0)
+	assert_true(RamMath.is_tunnelling(50.0, 1.0 / 60.0, lower.damageable.core_radius, upper.damageable.core_radius))
 	await _ticks(40)
 	assert_lt((upper.ship.linear_velocity - lower.ship.linear_velocity).length(), 5.0, "Jolt stopped them against each other")
 	assert_eq(infos.size(), 2, "one ram each: the bounce after the swept ram is the same collision")
 	assert_string_contains(rams.last_ram, "tunnelling", false)
-	var expected: float = RamMath.damage(14.5, 5.0, 15.0, 60.0)
+	var expected: float = RamMath.damage(25.0, 5.0, 30.0, 60.0)
 	for combatant: Combatant in [lower, upper]:
 		assert_false(combatant.damageable.hull.destroyed)
 		assert_almost_eq(combatant.damageable.hull.hp, 60.0 - expected, 0.01, "%s took one ram" % combatant.ship.name)
@@ -436,8 +441,10 @@ class TestInTheMainScene extends GutTest:
 		assert_true(DebugConsole.registry.execute("spawn raider 40")[0].ok)
 		var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
 		raider.driver.process_mode = Node.PROCESS_MODE_DISABLED  # a sitting duck: no brain steers it out of the way
-		raider.damageable.hull.apply(raider.damageable.hull.max_hp - 10.0)
-		main.ship.linear_velocity = main.ship.forward() * 20.0  # Jolt's speed: a contact, not a swept ram
+		raider.damageable.hull.apply(raider.damageable.hull.max_hp - 1.0)
+		# A raider is four times a Starfury's mass: the ram that hurts it at all would break the Starfury, so the player rides it out.
+		DebugConsole.flags.invulnerable = true
+		main.ship.linear_velocity = main.ship.forward() * 40.0
 		for i: int in 180:
 			await get_tree().physics_frame
 			if main.waves.kills > 0:
@@ -452,4 +459,4 @@ class TestInTheMainScene extends GutTest:
 		if on_raider != null:
 			assert_eq(on_raider.cause, HitInfo.CAUSE_RAM)
 			assert_eq(on_raider.shooter_id, main.ship.get_instance_id())
-		assert_true(main.player_alive, "a 20 m/s ram on a 20 t raider costs the player little")
+		assert_true(main.player_alive)

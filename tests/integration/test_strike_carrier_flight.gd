@@ -37,7 +37,7 @@ func test_far_from_the_player_its_launched_fighters_stay_its_own() -> void:
 	one.global_position = cap.global_position + Vector3(9000.0, 0.0, 0.0)
 	assert_true(_run("carrier charge").ok)
 	assert_true(_run("carrier recall").ok)
-	await _fly(20.0, func() -> bool: return run.left_behind > 0)
+	await _fly(45.0, func() -> bool: return run.left_behind > 0)  # decided as it crosses its point's mouth, 650 m off its bow
 	assert_gt(run.left_behind, 0)
 	assert_false(one.tier_exempt, "left behind, it is the tier's again")
 
@@ -213,6 +213,39 @@ func test_it_backs_away_from_an_attacker_with_its_stern_to_it() -> void:
 	assert_gt(cap.heading.dot(away), 0.95, "its helm turns its stern to the attacker (Q30)")
 	assert_gt((-cap.global_basis.z).dot(away), bow0 + 0.1, "and the bow comes round")
 	assert_gt((cap.linear_velocity - v0).dot(away), 10.0, "it backs away")
+
+
+func test_it_comes_about_in_about_seven_seconds_with_craft_on_its_pads_and_coming_home() -> void:
+	# The show's carrier turns 180 degrees in about 7 seconds, and no slower while craft dock: an attacker dead ahead, one
+	# fighter on its pad and one on its way home, and its stern comes round to the attacker at its helm's 36 degrees a second.
+	var run: CarrierRun = await _bring_in_docked()
+	var cap: CapitalStandin = run.carrier
+	run.options["recall_left"] = 0  # only the test calls a fighter home
+	var on_pad: Ship = run.fighters[0] as Ship
+	var coming: Ship = run.fighters[1] as Ship
+	assert_true(cap.dock.dock_now(on_pad), "one fighter on its pad")
+	assert_true(cap.dock.recall(coming), "one on its way home")
+	assert_almost_eq(cap.spec.rate_max.y, 36.0, 1e-6, "its helm's rate")
+	var bow: Vector3 = -cap.global_basis.z
+	var player: Ship = main.ship
+	player.global_position = cap.global_position + bow * 0.4 * float(run.options["standoff_m"])
+	player.linear_velocity = cap.linear_velocity
+	var t0: float = SimClock.now()
+	var fastest: Array[float] = [0.0]
+	var about_s: Array[float] = [INF]
+	await _fly(12.0, func() -> bool:
+		fastest[0] = maxf(fastest[0], rad_to_deg(cap.angular_velocity.length()))
+		if about_s[0] == INF and rad_to_deg((-cap.global_basis.z).angle_to(-bow)) < 10.0:
+			about_s[0] = SimClock.now() - t0
+		return about_s[0] < INF)
+	gut.p("about in %.1f s, at up to %.1f deg/s" % [about_s[0], fastest[0]])
+	assert_lt(about_s[0], 8.5, "its bow has come about within 10 degrees in about 7 seconds (%.1f s)" % about_s[0])
+	assert_gt(fastest[0], 30.0, "turning at nearly its helm's rate on the way (%.1f deg/s)" % fastest[0])
+	assert_lt(fastest[0], 36.0 * 1.02, "and never faster than it")
+	assert_true(cap.dock.is_docked(on_pad), "the fighter on its pad rode the turn")
+	assert_true(cap.dock.is_handling(coming), "the one coming home is still coming")
+	assert_eq(Damageable.of(coming).hull.fraction(), 1.0, "unhurt by the turning hull")
+	assert_eq(cap.damageable.hull.fraction(), 1.0)
 
 
 func test_a_badly_hurt_fighter_is_called_back_alone() -> void:

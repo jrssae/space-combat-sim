@@ -23,6 +23,32 @@ func test_a_new_wing_is_alpha_covering_its_leader_in_a_finger_four() -> void:
 	assert_eq(wing.empty_slots(), PackedInt32Array([1, 2, 3]))
 
 
+# A member flying a hull that asks for `spacing_m` between a wing's slots.
+func _hull(callsign: String, spacing_m: float) -> Combatant:
+	var c := _member(callsign)
+	c.ship = autofree(Ship.new()) as Ship
+	c.ship.spec = ShipSpec.new()
+	c.ship.spec.formation_spacing_m = spacing_m
+	return c
+
+
+func test_a_wing_flies_the_spacing_its_widest_hull_asks_for() -> void:
+	assert_eq(ShipSpec.new().formation_spacing_m, Formation.DEFAULT_SPACING_M, "a hull asks for the default unless it says otherwise")
+	var wing := Wing.new("RED", _member("RAIDER 1"))
+	assert_eq(wing.formation.spacing_m, Formation.DEFAULT_SPACING_M, "a handle without a ship asks for nothing")
+	wing.add_member(_hull("RAIDER 2", 87.0))
+	assert_eq(wing.formation.spacing_m, 87.0, "a wide member spreads the wing")
+	assert_eq(wing.slot_offset(1), Vector3(-87.0, 0.0, 87.0))
+	wing.add_member(_hull("RAIDER 3", 40.0))
+	assert_eq(wing.formation.spacing_m, 87.0, "a narrow one does not close it again")
+	assert_eq(Wing.new("BLUE", _hull("RAIDER 4", 87.0)).formation.spacing_m, 87.0, "the leader's hull counts")
+	var led := Wing.new("GREEN")
+	led.leader = _hull("RAIDER 5", 60.0)
+	assert_eq(led.formation.spacing_m, 60.0, "and a leader given later")
+	var raider: ShipSpec = load("res://assets/ships/raider_delta_v.tres") as ShipSpec
+	assert_almost_eq(raider.formation_spacing_m / 34.7, 2.5, 0.2, "the raider's wing: about two and a half spans")
+
+
 func test_members_take_the_first_free_slot_or_the_one_asked_for() -> void:
 	var wing := Wing.new()
 	var a := _member("ALPHA 2")

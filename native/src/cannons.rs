@@ -502,9 +502,14 @@ impl ScsCannons {
                 core.rows.positions[r],
                 core.rows.positions[j],
             ));
+            // A wide flat hull presents less than its sphere: the target's own term, when it is a tier row.
+            let presented = core
+                .tier
+                .index_of(core.rows.body_ids[j])
+                .map_or(1.0, |i| core.tier.target_scales[i]);
             let chance = tier_fire::hit_chance(
                 range,
-                core.rows.radii[j],
+                core.rows.radii[j] * presented,
                 cannon.hit_radius,
                 cannon.muzzle_speed,
                 tier_fire::closing_speed(

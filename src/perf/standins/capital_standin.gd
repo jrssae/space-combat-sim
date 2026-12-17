@@ -32,7 +32,7 @@ const CLASSES: Dictionary = {
 	&"carrier": {"length": 1200.0, "width": 220.0, "height": 140.0, "mass": 8.0e7, "hull": 1.2e5, "turrets": 12,
 			"can_open_jump_point": true, "jump_hold_range_m": 0.0},
 	# The raiders' strike carrier (M10-T19): its box is the generated hull's, its other numbers its `ShipSpec`'s.
-	&"strike_carrier": {"length": 112.0, "width": 85.5, "height": 84.3, "mass": 1.35e7, "hull": 1.0e4, "turrets": 0,
+	&"strike_carrier": {"length": 293.2, "width": 224.2, "height": 221.2, "mass": 1.11e8, "hull": 1.0e4, "turrets": 0,
 			"can_open_jump_point": true, "jump_hold_range_m": 0.0, "spec": "res://assets/ships/raider_strike_carrier.tres"},
 }
 const STRIKE_CARRIER: StringName = &"strike_carrier"

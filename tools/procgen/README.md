@@ -124,8 +124,8 @@ Things the Godot side must know:
 
 ## `raider_fighter`
 
-The raiders' Delta-V flying wing (docs/assets-raider.md): a 17 m delta with a raised hump, two engine drums and four
-spike guns, `raider` style. Outputs the textured `raider_fighter.glb` and its maps, `raider_fighter.obj/.mtl`, `hardpoints.json`,
+The raiders' Delta-V flying wing (docs/assets-raider.md): a delta 16 m long and 34.7 m across with a raised hump, two engine
+drums and four spike guns, `raider` style. Outputs the textured `raider_fighter.glb` and its maps, `raider_fighter.obj/.mtl`, `hardpoints.json`,
 `manifest.json` and five break-up chunks (`raider_fighter_chunk_<wing_l|wing_r|hump|nacelle_l|nacelle_r>.glb/.obj/.mtl`).
 
 Things the Godot side must know:

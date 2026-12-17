@@ -156,3 +156,14 @@ fn a_capital_hulk_drifts_on_its_last_motion_and_ignores_its_cruise() {
     let dv = sub(falling.velocities[0], v);
     assert!(f64::from(length(sub(dv, scale(g, 10.0)))) < 0.01, "it falls with the pull, nothing holding it off: {dv:?}");
 }
+
+#[test]
+fn a_rows_target_term_starts_at_one_and_stays_with_its_row_when_another_leaves() {
+    let mut t = rows();
+    assert_eq!(t.target_scales, vec![1.0, 1.0, 1.0]);
+    t.target_scales[2] = 0.85;
+    t.remove(1);
+    let at = t.index_of(3).expect("the third row is still there");
+    assert_eq!(t.target_scales[at], 0.85, "the term moved with its row");
+    assert_eq!(t.target_scales.len(), t.len());
+}

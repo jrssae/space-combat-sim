@@ -69,6 +69,13 @@ const ASSET_ROOT: String = "res://assets/generated"
 ## The default is the Starfury's fitted term, as the other defaults are the Starfury's (§5.1); the raider sets its own.
 ## Refitted in M7-T16 with the raider's new hull (0.92 and 1.25 before; the fit in architecture §17.14).
 @export var tier_hit_scale: float = 2.3
+## How much of this hull's bounding radius a far fighter's rolled shot counts as its target (the tier's model takes a share
+## of the sphere as the hull's disc): under 1 for a wide, flat hull that presents less than its sphere. Fitted on held-out
+## duels (the duel of `test_tier_outcomes` on other seeds), shots at this hull only; 1 = the model as is.
+@export var tier_target_scale: float = 1.0
+## How far apart a wing of this hull flies its slots, m (`Wing`, `Formation.spacing_m`): about 2.6 spans, so wingtips stay
+## clear and the slots sit outside avoidance's reach (two bounding radii and its margin). The default is the Starfury's.
+@export var formation_spacing_m: float = 40.0
 ## The defensive turrets' gun (M5-T21, D61), for a hull whose hardpoints list `turrets[]`; null takes the light turret
 ## (`assets/weapons/turret_light.tres`).
 @export var turret_weapon: WeaponSpec = null

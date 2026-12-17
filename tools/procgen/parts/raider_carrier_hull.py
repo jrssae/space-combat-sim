@@ -95,6 +95,10 @@ def _drawn(entry: dict) -> np.ndarray:
     if entry["name"] == "drum":  # the bore's walls end on the landing deck: what lies under it is never seen
         bore = _bore_faces(tris)
         tris = np.concatenate([tris[~bore], _above(tris[bore], deck_y())])
+    if entry["name"] == "back_wall":  # one flat face: the slot the left-out rail sat in would lie behind the hall, in the sun
+        tris = tris.copy()
+        tris[..., 2] = float(tris[..., 2].min())
+        tris = tris[np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])[:, 2] < -1e-9]
     return tris
 
 

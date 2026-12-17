@@ -78,6 +78,7 @@ func demote_ship(sim: SimCore, c: Combatant, world: WorldFrame, ships: ShipPool)
 		return false
 	sim.core.tier_set_attrs(body_id, c.targetable.get_instance_id(), c.faction, c.display_name, c.damageable.bounding_radius,
 			c.targetable.broadcast_range_m, c.damageable.hull.fraction())
+	sim.core.tier_set_target_scale(body_id, ship.spec.tier_target_scale)
 	sim.core.tier_set_control(body_id, Vector3.ZERO, command, ship.assist_state(), ship.assist_on)
 	if ship.hulk:
 		sim.core.tier_set_hulk(body_id, true)

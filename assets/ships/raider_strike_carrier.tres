@@ -5,12 +5,12 @@
 [resource]
 script = ExtResource("1_ship_spec")
 asset_id = "raider_strike_carrier"
-mass = 1.35e+07
-pod_main_thrust = 2.7e+07
+mass = 1.11e+08
+pod_main_thrust = 2.22e+08
 pod_retro_thrust = 0.0
 rcs_force_max = Vector3(0, 0, 0)
-rcs_torque_max = Vector3(4e+08, 4e+08, 4e+08)
-rate_max = Vector3(4, 4, 4)
+rcs_torque_max = Vector3(3e+11, 3e+11, 3e+11)
+rate_max = Vector3(36, 36, 36)
 hull_max = 10000.0
 ram_safe_dv_mps = 1.0
 ram_lethal_dv_mps = 6.0
