@@ -26,6 +26,7 @@ import numpy as np
 from ..parts import Anchor, Collision, Part
 from ..parts.solids import Solid
 from ..styles import Style
+from . import far_mesh
 from .chunks import ChunkCut, ChunkSource, chunk_offsets, write_chunks
 from .context import BuildContext
 from .geometry import Mesh
@@ -378,6 +379,16 @@ def turret_entry(stem: str, part: Part, barrel_m: float, section: dict[str, Any]
     }
 
 
+def add_far_mesh(ctx: BuildContext, manifest: dict[str, Any], ship_class: str, cells: int = 0) -> list[Path]:
+    """A civilian hull's far mesh (``far_mesh.add_far_mesh``) in the manifest's ``mesh.lods``; the files written. Its grid has
+    ``cells`` along the hull, by default the hull's length's (``far_mesh.grid_cells``). The option ``far_mesh`` (default on)
+    turns it off."""
+    if not ctx.option("far_mesh", True):
+        return []
+    cells = cells or far_mesh.grid_cells(float(manifest["dimensions_m"]["length"]))
+    return far_mesh.add_far_mesh(ctx.out_dir, manifest, ship_class, cells=cells)
+
+
 __all__ = [
     "CENTRE",
     "JSON_DIGITS",
@@ -387,6 +398,7 @@ __all__ = [
     "HullPart",
     "Piece",
     "Sampled",
+    "add_far_mesh",
     "at_texel",
     "centroid",
     "collision_json",

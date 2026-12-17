@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from tools.procgen.assets import capital_test_cruiser as ctc
+from tools.procgen.core import civilian as cv
 from tools.procgen.core import far_mesh as fm
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
@@ -165,6 +166,27 @@ class FarMeshTests(unittest.TestCase):
             lod, _ = fm.build_far(folder, entry, 400, fm.far_from_m(LENGTH), LENGTH, cells=96)
             self.assertEqual(lod, self.lod)
             self.assertEqual((folder / lod["file"]).read_bytes(), (self.dir / self.lod["file"]).read_bytes())
+
+    def test_the_grid_scales_with_the_hull_down_to_half(self) -> None:
+        """A hull of 240 m and more keeps the full grid; a smaller one's has fewer cells along its length, never under half (a fine grid
+        on a small hull holds details no far triangle budget follows)."""
+        self.assertEqual(fm.grid_cells(1714.0), fm.GRID_CELLS)
+        self.assertEqual(fm.grid_cells(258.5), fm.GRID_CELLS)
+        self.assertEqual(fm.grid_cells(121.6), 195)
+        self.assertEqual(fm.grid_cells(60.0), fm.MIN_GRID_CELLS)
+        self.assertEqual(fm.grid_cells(8.0), fm.MIN_GRID_CELLS)
+        lengths = [8.0, 60.0, 100.0, 121.6, 158.5, 200.0, 240.0, 500.0]
+        cells = [fm.grid_cells(length) for length in lengths]
+        self.assertEqual(cells, sorted(cells), "a longer hull never gets a coarser grid")
+        self.assertTrue(all(fm.MIN_GRID_CELLS <= c <= fm.GRID_CELLS for c in cells))
+
+    def test_a_civilian_hull_has_its_far_mesh_unless_the_option_is_off(self) -> None:
+        with tempfile.TemporaryDirectory() as other:
+            folder = Path(other)
+            manifest = {"mesh": _write_piece(folder), "dimensions_m": {"length": LENGTH}}
+            self.assertEqual(cv.add_far_mesh(BuildContext(folder, seed=1, options={"far_mesh": False}), manifest, "small_craft"), [])
+            self.assertNotIn("lods", manifest["mesh"])
+            self.assertEqual([p.name for p in folder.iterdir() if "far" in p.name], [])
 
     def test_piece_shares(self) -> None:
         shares = fm.piece_shares({"hull": {"mesh": {"triangles": 9000}}, "drum": {"mesh": {"triangles": 1000}}}, 3000)

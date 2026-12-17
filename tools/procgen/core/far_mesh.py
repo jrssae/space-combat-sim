@@ -44,6 +44,8 @@ FAR_FROM_LENGTHS = 7.9  # the swap, in hull lengths: an Omega (1 714 m) fades ov
 FAR_MARGIN_SHARE = 0.1  # the cross-fade either side of the swap, a share of its distance
 MIN_PIECE_TRIANGLES = 200  # a small rotating piece still keeps its shape
 GRID_CELLS = 384  # grid cells along the hull's length
+GRID_CELLS_PER_M = 1.6  # a smaller hull's grid has this many cells a metre (a cell 0.63 m), down to ``MIN_GRID_CELLS``
+MIN_GRID_CELLS = 192  # a fine grid on a small hull keeps details that no far triangle budget can hold (Panama: 4.3 k, outline 0.94)
 OUTLINE_MIN = 0.95  # the outline IoU a far mesh keeps in the top, side and front views
 BUDGET_STEPS = (1.0, 1.25, 1.5, 2.0)  # a hull whose outline needs more than its class's far triangles gets up to twice them
 SAMPLES_PER_CELL = 2  # surface samples along a cell's side
@@ -87,6 +89,12 @@ def far_triangles(ship_class: str) -> int:
 def far_from_m(length_m: float) -> float:
     """Where the game swaps a hull ``length_m`` long to its far mesh."""
     return round(FAR_FROM_LENGTHS * float(length_m), 1)
+
+
+def grid_cells(length_m: float) -> int:
+    """The grid's cells along a hull ``length_m`` long: ``GRID_CELLS`` for a hull of 240 m and more, fewer for a smaller one (at
+    most half as many), so a small hull's skin has no features finer than its far triangles can follow."""
+    return int(min(GRID_CELLS, max(MIN_GRID_CELLS, round(GRID_CELLS_PER_M * float(length_m)))))
 
 
 def far_name(stem: str, suffix: str = FAR_SUFFIX) -> str:
@@ -632,4 +640,4 @@ def add_far_mesh(out_dir: Path, manifest: dict[str, Any], ship_class: str, atlas
 
 
 __all__ = ["FAR_FROM_LENGTHS", "atlas_size", "FAR_MARGIN_SHARE", "FAR_SHARE", "FAR_SUFFIX", "add_far_mesh", "add_far_meshes", "build_far", "far_from_m", "far_name",
-           "far_triangles", "outline_iou", "outline_px", "piece_shares", "sample", "skin", "with_edge_band"]
+           "far_triangles", "grid_cells", "outline_iou", "outline_px", "piece_shares", "sample", "skin", "with_edge_band"]
