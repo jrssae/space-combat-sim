@@ -238,7 +238,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed and cannons restyled for the model, reviewed against the show first | T140 | Opus | not started |
 | [T151](m10/T151.md) | A | The 8 km station's leftover parts untangled: what the reference Babylon 5 still uses moved to its own modules, the rest removed with its tests | T141 | Opus | not started |
 | [T152](m10/T152.md) | A | The raider fighter at its model's scale: 16 m long (16.0 x 34.7 x 3.3 m), engines scaled to keep today's performance | | Fable | in progress |
-| [T153](m10/T153.md) | A | The jump gate shots that break the shot rules (an all-black frame, all-vortex takes, a take under 1 s), lifted toward the show | | Opus | not started |
+| [T153](m10/T153.md) | A | The jump gate shots that break the shot rules (an all-black frame, all-vortex takes, a take under 1 s), lifted toward the show | | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
