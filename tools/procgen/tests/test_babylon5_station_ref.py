@@ -201,8 +201,32 @@ class PlacementTests(unittest.TestCase):
                 taken[y // 16 : (y + h) // 16, x // 16 : (x + w) // 16] += 1
             self.assertEqual(int(taken.max()), 1)
 
+    def test_the_hull_is_repainted_and_the_solar_panels_keep_their_colours(self) -> None:
+        for atlas in (station.DRUM_ATLAS, station.FRAME_ATLAS):
+            for name, source in atlas.sources.items():
+                expected = None if name == "Solar_Panel_Material" else station.BAY_PAINT if name == "Cobra_Bays_Material" else station.HULL_PAINT
+                self.assertEqual(source.paint, expected, name)
+        self.assertLess(station.BAY_PAINT.gain, station.HULL_PAINT.gain, "the bays' floods already light them white")
+
 
 class MapTests(unittest.TestCase):
+    def test_a_repaint_brightens_the_grey_and_gives_the_blue_its_hue(self) -> None:
+        import colorsys  # noqa: PLC0415
+
+        from tools.procgen.core.color import srgb_to_linear  # noqa: PLC0415
+
+        paint = ref_maps.Paint(gain=3.0, hue=246.0, sat=0.38, blue_share=0.8)
+        image = np.array([[[68, 68, 70], [64, 64, 104], [255, 40, 24]]], dtype=np.uint8)
+        grey, blue, red = (srgb_to_linear(c / 255.0) for c in ref_maps.repaint(image, paint)[0].astype(float))
+        np.testing.assert_allclose(grey, srgb_to_linear(image[0, 0] / 255.0) * 3.0, rtol=0.03)
+        np.testing.assert_allclose(red, np.minimum(srgb_to_linear(image[0, 2] / 255.0) * 3.0, 1.0), atol=0.01, err_msg="not blue: grey's gain")
+        h, s, _ = colorsys.rgb_to_hsv(*(ref_maps.repaint(image, paint)[0, 1] / 255.0))
+        self.assertAlmostEqual(h * 360.0, 246.0, delta=2.0)
+        self.assertAlmostEqual(s, 0.38, delta=0.03)
+        self.assertAlmostEqual(float(blue @ ref_maps.LUMA), 0.8 * 3.0 * ref_maps.GREY_Y, delta=0.01, msg="the map's median blue")
+        self.assertLess(float(blue @ ref_maps.LUMA), float(grey @ ref_maps.LUMA), "darker than the grey, as in the references")
+        np.testing.assert_allclose(blue / blue.sum(), ref_maps.blue_paint(paint) / ref_maps.blue_paint(paint).sum(), atol=0.01)
+
     def test_shinier_paint_is_smoother_and_more_metallic_and_glass_is_neither_rough_nor_metal(self) -> None:
         spec = np.array([[0, 64, 128, 255]], dtype=np.uint8)
         orm = ref_maps.orm_from_spec(spec)[0].astype(int)

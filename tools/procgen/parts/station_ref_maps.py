@@ -3,6 +3,9 @@ one atlas per piece.
 
 * **Colour** is the model's, its charts untouched. The black between them is filled from their edges, so the smaller mip levels
   do not darken the seams.
+* **Paint** (``Paint``, ``repaint``): a colour map can be repainted, its grey brighter and its blue paint moved to another hue, from
+  the T24 references. Under the game's warm key star and white ambient, the model's own blue (pure blue, R = G) read lavender in
+  the sun and blue in the shade; a violet blue reads as the references do in both.
 * **ORM** comes from the specular maps (``orm_from_spec``): shinier paint is smoother and more metallic. No occlusion: the model
   has none of its own.
 * **Glow.** The model's lamps and windows are plain emitting materials without a texture. Each gets a swatch of its colour in a
@@ -14,12 +17,14 @@ Reading the JPEGs needs Pillow, imported only when maps are made.
 
 from __future__ import annotations
 
+import colorsys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
+from ..core.color import linear_to_srgb, srgb_to_linear
 from ..core.fbx import FbxMesh
 
 FLAT_NORMAL = (128, 128, 255)
@@ -33,18 +38,36 @@ SPEC_FULL = 0.5
 ROUGH_ENDS = (0.80, 0.40)
 METAL_ENDS = (0.15, 0.50)
 GLASS_ROUGH = 0.20  # the solar cells' cover, smooth and no metal
+# The model's colour maps: the linear luminance of their median grey (68, 68, 70) and median blue (64, 64, 104), what a repaint
+# scales from; and the blueness (blue less the larger of red and green, 0 to 1) over which a pixel goes from grey to blue paint.
+GREY_Y = 0.058
+BLUE_Y = 0.0569
+BLUE_EDGES = (0.03, 0.09)
+LUMA = np.array([0.2126, 0.7152, 0.0722])  # linear luminance (Rec. 709)
+
+
+@dataclass(frozen=True)
+class Paint:
+    """A colour map's repaint: its grey ``gain`` times as bright (linear); its blue paint the colour of ``hue`` (degrees) at HSV
+    saturation ``sat``, ``blue_share`` as bright as the new grey. Both keep the map's own light and dark."""
+
+    gain: float
+    hue: float
+    sat: float
+    blue_share: float
 
 
 @dataclass(frozen=True)
 class Source:
     """One material's maps on the atlas: the files, where their cell starts and their size, in full-size atlas pixels. ``frame``
-    names a mask that is black where the surface is glass."""
+    names a mask that is black where the surface is glass; ``paint`` repaints the colour map."""
 
     colour: str
     spec: str
     at: tuple[int, int]
     size: tuple[int, int]
     frame: str | None = None
+    paint: Paint | None = None
 
 
 @dataclass(frozen=True)
@@ -92,6 +115,27 @@ def orm_from_spec(spec: np.ndarray, frame: np.ndarray | None = None) -> np.ndarr
     out = np.full((*spec.shape, 3), 255, dtype=np.uint8)
     out[..., 1] = np.rint(rough * 255.0)
     out[..., 2] = np.rint(metal * 255.0)
+    return out
+
+
+def blue_paint(paint: Paint) -> np.ndarray:
+    """The linear colour ``paint`` gives the map's median blue."""
+    rgb = srgb_to_linear(np.array(colorsys.hsv_to_rgb(paint.hue / 360.0, paint.sat, 1.0)))
+    return rgb * (paint.blue_share * paint.gain * GREY_Y / float(rgb @ LUMA))
+
+
+def repaint(image: np.ndarray, paint: Paint) -> np.ndarray:
+    """``image`` (8-bit sRGB) repainted: each pixel's grey made brighter and its blue (by how much bluer than red or green it is)
+    given ``paint``'s blue at its own brightness. In bands of rows, so a whole 6 000 px map stays small in memory."""
+    out = np.empty_like(image)
+    blue = blue_paint(paint)
+    for y in range(0, image.shape[0], 512):
+        s = image[y : y + 512].astype(np.float32) / 255.0
+        t = np.clip((s[..., 2] - np.maximum(s[..., 0], s[..., 1]) - BLUE_EDGES[0]) / (BLUE_EDGES[1] - BLUE_EDGES[0]), 0.0, 1.0)
+        w = (t * t * (3.0 - 2.0 * t))[..., None]
+        x = srgb_to_linear(s)
+        mixed = (1.0 - w) * x * paint.gain + w * blue * ((x @ LUMA)[..., None] / BLUE_Y)
+        out[y : y + 512] = np.rint(linear_to_srgb(mixed) * 255.0).astype(np.uint8)
     return out
 
 
@@ -155,7 +199,8 @@ def build_maps(plan: AtlasPlan, textures: Path, meshes: Sequence[FbxMesh], shrin
             mask = covered(np.stack([uv[..., 0], 1.0 - uv[..., 1]], axis=-1), size)
             frame = _picture(textures / cell.frame, size, "L") if cell.frame else None
             into = (slice(y, y + size[1]), slice(x, x + size[0]))
-            albedo[into] = fill_gutters(_picture(textures / cell.colour, size, "RGB"), mask)
+            colour = _picture(textures / cell.colour, size, "RGB")
+            albedo[into] = fill_gutters(repaint(colour, cell.paint) if cell.paint else colour, mask)
             orm[into] = fill_gutters(orm_from_spec(_picture(textures / cell.spec, size, "L"), frame), mask)
             empty[into] = False
     for image in (albedo, orm):  # the cells' surroundings, so no edge darkens toward black
@@ -171,4 +216,5 @@ def build_maps(plan: AtlasPlan, textures: Path, meshes: Sequence[FbxMesh], shrin
     return {"albedo": albedo, "normal": normal, "orm": orm, "emissive": glow}
 
 
-__all__ = ["AtlasPlan", "GLOW_SHRINK", "Lamp", "Source", "atlas_uvs", "build_maps", "covered", "fill_gutters", "orm_from_spec"]
+__all__ = ["AtlasPlan", "GLOW_SHRINK", "Lamp", "Paint", "Source", "atlas_uvs", "blue_paint", "build_maps", "covered", "fill_gutters",
+           "orm_from_spec", "repaint"]

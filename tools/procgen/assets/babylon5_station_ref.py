@@ -9,7 +9,8 @@ cut into the same named sections and grouped into the same tiers, with a far mes
 
 * the size: the wide cylinder behind the Cobra arms is 5 miles (``parts/station_ref.WIDE_CYLINDER_M``), about 20.5 km overall;
 * the cut planes, at this model's joints, and loose parts that stay whole (``parts/station_ref.py``);
-* one atlas per piece, the model's own maps side by side (``parts/station_ref_maps.py``), which all of the piece's tiers draw with;
+* one atlas per piece, the model's own maps side by side (``parts/station_ref_maps.py``), which all of the piece's tiers draw with,
+  the hull's colour maps repainted after the T24 references (``HULL_PAINT``);
 * the Cobra bays (``parts/station_ref_cobra.py``): the six launch hatches an arm opened, with sawtooth doors set into them and a
   launch hall behind, as props of the drum's waist section; the docking doors are shut;
 * the collision shapes (``parts/station_ref_collision.py``) and the hardpoints (``parts/station_ref_points.py``) are measured from the
@@ -48,7 +49,7 @@ from ..parts.station_hardpoints import Frames
 from .babylon5_station import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
-GENERATOR_VERSION = 6
+GENERATOR_VERSION = 7
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
 MODEL_DIR = REPO_ROOT / "assets" / "source" / "babylon5_classic"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
@@ -72,19 +73,25 @@ FRAME_PLANES_8K = {
     "cone": (5560.0, 6360.0), "truss": (6653.0, 7110.0), "torus_shaft": (7680.0, 7704.0),
 }
 
+# The hull's paint, from the T24 references: the model's grey three times as bright and its blue a violet blue, which reads blue
+# in the shade and violet in the warm sun, as the references do. The Cobra bays' map, lit white by its floods, brightens less;
+# their doors' panelling takes the same paint. The solar panels keep their own colours.
+HULL_PAINT = maps_.Paint(gain=3.0, hue=246.0, sat=0.38, blue_share=0.8)
+BAY_PAINT = maps_.Paint(gain=1.5, hue=246.0, sat=0.38, blue_share=0.8)
+
 # The atlases: the model's maps at their own size. The widest cell is padded to a multiple of 2 048 so every mip level stays whole.
 DRUM_ATLAS = maps_.AtlasPlan((10240, 8192), {
-    "Main_Cylinder_Material": maps_.Source("Main_Cylinder_Color.JPG", "Main_Cylinder_Spec.JPG", (0, 0), (6000, 6000)),
-    "Main_Cylinder_Accessory_Material": maps_.Source("Cylinder_Acc_Color.jpg", "Cylinder_Acc_Spec.jpg", (6144, 0), (4096, 4096)),
-    "Cobra_Bays_Material": maps_.Source("Cobra_Bay_Color.jpg", "Cobra_Bay_Spec.jpg", (6144, 4096), (4096, 4096)),
+    "Main_Cylinder_Material": maps_.Source("Main_Cylinder_Color.JPG", "Main_Cylinder_Spec.JPG", (0, 0), (6000, 6000), paint=HULL_PAINT),
+    "Main_Cylinder_Accessory_Material": maps_.Source("Cylinder_Acc_Color.jpg", "Cylinder_Acc_Spec.jpg", (6144, 0), (4096, 4096), paint=HULL_PAINT),
+    "Cobra_Bays_Material": maps_.Source("Cobra_Bay_Color.jpg", "Cobra_Bay_Spec.jpg", (6144, 4096), (4096, 4096), paint=BAY_PAINT),
 }, {
     "*YellowEmit": maps_.Lamp((1024, 7168), (255, 214, 140)),  # windows
     "emitredbaylight": maps_.Lamp((3072, 7168), (255, 40, 24)),  # the docking tunnel's lamps
 })
 FRAME_ATLAS = maps_.AtlasPlan((8192, 8192), {
-    "Main_Chassis_Material": maps_.Source("Chassis_Color.jpg", "Chassis_Spec.jpg", (0, 0), (4096, 4096)),
-    "Base_Assembly_Material": maps_.Source("Base_Assembly_Color.jpg", "Base_Assembly_Spec.jpg", (4096, 0), (4096, 4096)),
-    "Reactor_Section_Material": maps_.Source("Reactor_Color.jpg", "Reactor_Spec.jpg", (0, 4096), (4096, 4096)),
+    "Main_Chassis_Material": maps_.Source("Chassis_Color.jpg", "Chassis_Spec.jpg", (0, 0), (4096, 4096), paint=HULL_PAINT),
+    "Base_Assembly_Material": maps_.Source("Base_Assembly_Color.jpg", "Base_Assembly_Spec.jpg", (4096, 0), (4096, 4096), paint=HULL_PAINT),
+    "Reactor_Section_Material": maps_.Source("Reactor_Color.jpg", "Reactor_Spec.jpg", (0, 4096), (4096, 4096), paint=HULL_PAINT),
     "Solar_Panel_Material": maps_.Source("SolarPanelColor.png", "SolarPanelSpec.png", (4096, 4096), (4096, 1024), "SolarPanelGlassMask.png"),
 }, {})
 LOW_SHRINK = 2  # the low texture set is a mip level down, as the capitals' is
@@ -294,7 +301,7 @@ def cobra_props(out_dir: Path, drum: Mapping[str, Any], model: Mapping[str, FbxM
         return DRUM_CENTRE + np.asarray(next(e for e in drum["mesh"]["sections"] if e["name"] == section)["origin"])
 
     tris, uvs, texture = cobra.panel_texture(model["Cobra_Bays"], MODEL_DIR / "Textures" / "Cobra_Bay_Color.jpg")
-    maps = cobra.prop_maps(cobra.door_cell(tris, uvs, texture))
+    maps = cobra.prop_maps(cobra.door_cell(tris, uvs, maps_.repaint(texture, BAY_PAINT)))
     walls = model[WALL_OBJECT]
     tile = docking.back_wall_tile(ref.to_station(walls.positions), maps_.atlas_uvs(DRUM_ATLAS, walls))
     groups = cobra.groups(PROP_SECTION, shift(PROP_SECTION)) + docking.groups(DOORS_SECTION)
@@ -317,7 +324,7 @@ def cargo_door_props(out_dir: Path, frame: Mapping[str, Any], model: Mapping[str
     walls = model[CARGO_WALL_OBJECT]
     tile = cargo_doors.side_wall_tile(ref.to_station(walls.positions), maps_.atlas_uvs(FRAME_ATLAS, walls))
     tris, uvs, texture = cobra.panel_texture(model["Cobra_Bays"], MODEL_DIR / "Textures" / "Cobra_Bay_Color.jpg")
-    maps = cobra.prop_maps(cobra.door_cell(tris, uvs, texture))
+    maps = cobra.prop_maps(cobra.door_cell(tris, uvs, maps_.repaint(texture, BAY_PAINT)))
     return write_props(out_dir, ASSET_ID, cargo_doors.kinds(tile, shift), cargo_doors.groups(section), maps,
                        cobra.EMISSIVE_STRENGTH, cobra.NEAR_M, cobra.MARGIN_M)
 
