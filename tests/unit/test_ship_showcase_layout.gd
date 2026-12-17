@@ -1,0 +1,187 @@
+extends GutTest
+## The ship showcase's layout against Babylon 5: the rows run along the station's axis on its sunlit side, each starting level
+## with the docking bay's mouth and running toward the tail; the player starts ahead of the mouth and out toward the sun, facing
+## the lineup and the station; every ship faces the station's front, its bow seen from the start; and every ship stands in the
+## sun, out of the station's shadow. Reads JSON, the star system and
+## the station's manifest only.
+
+const SCENARIO: String = "res://data/scenarios/ship_showcase.json"
+## How far a row's first marker may sit from the mouth along the axis, m.
+const LEVEL_M: float = 5.0
+## The player's start: this far ahead of the mouth and this far toward the sun, within the tolerance, m.
+const AHEAD_M: float = 1000.0
+const SUNWARD_M: float = 1000.0
+const START_TOLERANCE_M: float = 50.0
+## The rows stand this far apart across the axis, m: a row is every entry within half of it.
+const ROW_SPACING_M: float = 1000.0
+## How long after the epoch the lineup must stay in the sun (a long fly-past), s.
+const LIT_FOR_S: float = 4.0 * 3600.0
+
+var _data: Dictionary = {}
+var _station: Vector3 = Vector3.ZERO
+var _mouth: Vector3 = Vector3.ZERO  # in the station's frame
+var _hull: Array[AABB] = []
+
+
+func before_all() -> void:
+	_data = JSON.parse_string(FileAccess.get_file_as_string(SCENARIO))
+	_station = _vec((_data["anchor"] as Dictionary)["at"])
+	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
+	if manifest.is_empty():
+		return
+	var pivot: Vector3 = _vec(((manifest["pieces"] as Dictionary)["drum"] as Dictionary)["pivot"])
+	var hardpoints := StationHardpoints.from_manifest(manifest)
+	_mouth = StationHardpoints.to_station(hardpoints.main_docking_bay["main_docking_bay_mouth"], "drum", pivot, 0.0)
+	for piece: Dictionary in (manifest["collision"] as Dictionary)["pieces"]:
+		for shape: Dictionary in piece["shapes"]:
+			var points: Array = shape.get("points", [])
+			if points.is_empty():
+				continue
+			var shift: Vector3 = pivot if piece["name"] == "drum" else Vector3.ZERO
+			var box := AABB(_vec(points[0]) + shift, Vector3.ZERO)
+			for p: Array in points:
+				box = box.expand(_vec(p) + shift)
+			_hull.append(box)
+
+
+func test_each_row_starts_level_with_the_docking_bay_mouth_and_runs_toward_the_tail() -> void:
+	if not _ready_or_pending():
+		return
+	var rows: Dictionary = {}  # row index -> [{name, at (station frame), marker}]
+	for prop: Dictionary in _data["props"]:
+		_add(rows, String(prop["name"]), _vec(prop["position"]), prop["type"] == "nav_buoy")
+	for cap: Dictionary in _data["capitals"]:
+		_add(rows, String(cap["type"]), _vec(cap["offset"]), false)
+	for spawn: Dictionary in _data["spawns"]:
+		assert_eq(String(spawn.get("anchor", "player")), "origin", "%s is placed from the origin" % spawn["name"])
+		_add(rows, String(spawn["name"]), _vec(spawn["offset"]), false)
+	assert_eq(rows.size(), 7, "a row per faction")
+	for row: int in rows:
+		var entries: Array = rows[row]
+		var markers: Array = entries.filter(func(e: Dictionary) -> bool: return e["marker"])
+		markers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"].z < b["at"].z)
+		assert_gt(markers.size(), 0, "row %d has a marker" % row)
+		var first: Dictionary = markers[0]
+		assert_almost_eq(first["at"].z, _mouth.z, LEVEL_M, "%s level with the mouth" % first["name"])
+		for i: int in range(1, markers.size()):
+			assert_gt(markers[i]["at"].z, markers[i - 1]["at"].z, "%s behind %s, toward the tail" % [markers[i]["name"],
+					markers[i - 1]["name"]])
+		for e: Dictionary in entries:
+			assert_gte(e["at"].z, first["at"].z - LEVEL_M, "%s at or behind its row's first marker" % e["name"])
+			assert_lt(e["at"].z, _hull_tail(), "%s alongside the station" % e["name"])
+
+
+func test_the_player_starts_ahead_of_the_mouth_out_toward_the_sun_facing_the_lineup() -> void:
+	if not _ready_or_pending():
+		return
+	var to_star: Vector3 = _to_star(0.0)
+	var sunward: Vector3 = Vector3(to_star.x, to_star.y, 0.0).normalized()  # across the station's axis
+	var player: Dictionary = _data["player"]
+	var at: Vector3 = _vec(player["position"]) - _station
+	var start: Vector3 = at - _mouth
+	assert_almost_eq(-start.z, AHEAD_M, START_TOLERANCE_M, "ahead of the mouth along the bow axis")
+	assert_almost_eq(start.dot(sunward), SUNWARD_M, START_TOLERANCE_M, "out toward the sun")
+	assert_almost_eq((start - start.dot(sunward) * sunward - Vector3(0, 0, start.z)).length(), 0.0, START_TOLERANCE_M,
+			"and nowhere else")
+	var forward: Vector3 = _vec(player["forward"]).normalized()
+	var aim: Vector3 = _aim()
+	assert_gt(forward.dot((aim - at).normalized()), 0.9, "facing the point between the mouth and the nearest row")
+	assert_gt(forward.dot(-start.normalized()), 0.0, "the mouth ahead, not behind")
+
+
+func test_every_ship_faces_the_station_s_front_its_bow_seen_from_the_start() -> void:
+	var start: Vector3 = _vec((_data["player"] as Dictionary)["position"])
+	var ships: Array[Dictionary] = []
+	ships.append_array(_data["capitals"])
+	ships.append_array(_data["spawns"])
+	for ship: Dictionary in ships:
+		var name: String = String(ship.get("name", ship["type"]))
+		var forward: Vector3 = _vec(ship.get("forward", [0, 0, -1])).normalized()
+		assert_gt(forward.dot(Vector3.FORWARD), 0.9, "%s's bow toward the station's front (-z)" % name)
+		assert_gt(forward.dot(start - _vec(ship["offset"])), 0.0, "%s shows its bow to the player's start" % name)
+
+
+func test_every_ship_stands_in_the_sun() -> void:
+	if not _ready_or_pending():
+		return
+	var ships: Array[Array] = []
+	for cap: Dictionary in _data["capitals"]:
+		ships.append([cap["type"], _vec(cap["offset"])])
+	for spawn: Dictionary in _data["spawns"]:
+		ships.append([spawn["name"], _vec(spawn["offset"])])
+	var dark := PackedStringArray()
+	for time_s: float in [0.0, LIT_FOR_S]:
+		var to_star: Vector3 = _to_star(time_s)
+		var shadow_radius: float = _shadow_radius(to_star)
+		for ship: Array in ships:
+			var off: Vector3 = ship[1] - _station
+			var sunward: float = off.dot(to_star)
+			if sunward <= 0.0:
+				dark.append("%s on the dark side (%.0f s)" % [ship[0], time_s])
+			if sunward < 0.0 and (off - sunward * to_star).length() < shadow_radius:
+				dark.append("%s in the station's shadow (%.0f s)" % [ship[0], time_s])
+	assert_eq(dark.size(), 0, "not in the sun: %s" % "; ".join(dark))
+
+
+func _ready_or_pending() -> bool:
+	if _hull.is_empty():
+		pending("the station is not generated")
+		return false
+	return true
+
+
+func _add(rows: Dictionary, name: String, at: Vector3, marker: bool) -> void:
+	var local: Vector3 = at - _station
+	var row: int = roundi(at.x / ROW_SPACING_M)  # the rows stand on whole kilometres of the scenario's x
+	if not rows.has(row):
+		rows[row] = []
+	rows[row].append({"name": name, "at": local, "marker": marker})
+
+
+# The point the player faces, station frame: halfway between the mouth and the first marker of the row nearest the axis.
+func _aim() -> Vector3:
+	var nearest: Vector3 = Vector3.INF
+	for prop: Dictionary in _data["props"]:
+		var at: Vector3 = _vec(prop["position"]) - _station
+		if prop["type"] == "nav_buoy" and absf(at.z - _mouth.z) < LEVEL_M and (not nearest.is_finite()
+				or Vector2(at.x, at.y).length() < Vector2(nearest.x, nearest.y).length()):
+			nearest = at
+	return 0.5 * (_mouth + nearest)
+
+
+func _hull_tail() -> float:
+	var tail: float = -INF
+	for box: AABB in _hull:
+		tail = maxf(tail, box.end.z)
+	return tail
+
+
+# The direction to the system's star from the station at `time_s` after the scenario's epoch, game axes.
+func _to_star(time_s: float) -> Vector3:
+	var system: StarSystem = StarSystem.load_system(StringName(_data["system_id"]))
+	assert_true(system.is_valid(), "; ".join(system.errors))
+	var star: StringName = &""
+	for id: StringName in system.body_ids:
+		if star == &"" and system.info(id)["kind"] == &"star":
+			star = id
+	var spec: Variant = ScenarioFrame.parse(_data["anchor"], _data["epoch"], SCENARIO)
+	var frame: Dictionary = ScenarioFrame.resolve(spec, system, 0, PackedFloat64Array([0, 0, 0]), Vector3.FORWARD)
+	assert_true(frame["ok"], frame["error"])
+	var seen: PackedFloat64Array = ScenarioFrame.place_in_scene(frame, system, star, float(frame["epoch_s"]) + time_s)
+	assert_eq(seen.size(), 3, "the star is placed")
+	return (Vector3(seen[0], seen[1], seen[2]) - _station).normalized() if seen.size() == 3 else Vector3.ZERO
+
+
+# How far the station's shadow reaches from its axis for a star in direction `to_star`: its farthest hull corner across that line.
+func _shadow_radius(to_star: Vector3) -> float:
+	var reach: float = 0.0
+	for box: AABB in _hull:
+		for i: int in 8:
+			var corner: Vector3 = box.get_endpoint(i)
+			reach = maxf(reach, (corner - corner.dot(to_star) * to_star).length())
+	return reach
+
+
+static func _vec(a: Variant) -> Vector3:
+	var v: Array = a
+	return Vector3(float(v[0]), float(v[1]), float(v[2]))
