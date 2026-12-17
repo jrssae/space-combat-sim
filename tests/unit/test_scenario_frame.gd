@@ -14,7 +14,7 @@ const AT: Array = [5500, -1200, -6000]
 const SCENARIOS: Array[String] = ["free_flight", "combat_sandbox", "instructor_route", "dogfight", "ship_showcase",
 		"belt_showcase"]
 ## Scenarios whose start faces their subject, not the planet (the ship line-up faces its rows and the station's front): only
-## lit.
+## lit, and their own layout test places the start (the line-up's stands sunward of its rows, farther out).
 const FACING_THEIR_SUBJECT: Array[String] = ["ship_showcase"]
 
 var system: StarSystem
@@ -199,6 +199,8 @@ func test_every_shipped_scenario_starts_beside_the_station_lit_with_the_planet_i
 		else:
 			assert_true(ScenarioFrame.good_start(spec, system, start, forward, out["epoch_s"]),
 					"%s: lit, the planet within %.0f degrees of the start's forward" % [id, ScenarioFrame.VIEW_DEG])
+		if id in FACING_THEIR_SUBJECT:
+			continue
 		var station: Vector3 = _v(ScenarioFrame.place_in_scene(out, system, STATION, out["epoch_s"]))
 		var apart: float = station.distance_to(_v(start))
 		assert_between(apart, 6000.0, 12000.0, "%s: the station beside the start, %.1f km off" % [id, apart / 1000.0])

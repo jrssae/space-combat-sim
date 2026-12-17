@@ -3,7 +3,7 @@
  "system_id": "local",
  "anchor": {"place": "babylon5", "at": [10500, -1200, -6000]},
  "epoch": 540148,
- "player": {"position": [9500, -1200, -15984], "forward": [-0.6, 0, 0.8]},
+ "player": {"position": [-1000, -1200, -15984], "forward": [0.86, 0, 0.51]},
  "props": [
   {"type": "nav_buoy", "name": "BRAKIRI CIVILIAN", "position": [1000, -1200, -14984]},
   {"type": "nav_buoy", "name": "CENTAURI CIVILIAN", "position": [2000, -1200, -14984]},

@@ -1,17 +1,20 @@
 extends GutTest
 ## The ship showcase's layout against Babylon 5: the rows run along the station's axis on its sunlit side, each starting level
-## with the docking bay's mouth and running toward the tail; the player starts ahead of the mouth and out toward the sun, facing
-## the lineup and the station; every ship faces the station's front, its bow seen from the start; and every ship stands in the
-## sun, out of the station's shadow. Reads JSON, the star system and
-## the station's manifest only.
+## with the docking bay's mouth and running toward the tail; the player starts ahead of the mouth and sunward of every row, so
+## the sides seen are the lit ones, facing the lineup with the mouth in view; every ship faces the station's front, its bow seen
+## from the start; and every ship stands in the sun, out of the station's shadow. Reads JSON, the star system and the station's
+## manifest only.
 
 const SCENARIO: String = "res://data/scenarios/ship_showcase.json"
 ## How far a row's first marker may sit from the mouth along the axis, m.
 const LEVEL_M: float = 5.0
-## The player's start: this far ahead of the mouth and this far toward the sun, within the tolerance, m.
+## The player's start: this far ahead of the mouth and this far beyond the sunward-most row, within the tolerance, m.
 const AHEAD_M: float = 1000.0
-const SUNWARD_M: float = 1000.0
+const BEYOND_ROWS_M: float = 2000.0
 const START_TOLERANCE_M: float = 50.0
+## The lineup's middle within this cone of the start's forward, and every ship and the mouth within the wider one (cosines).
+const AIM_COS: float = 0.95
+const IN_VIEW_COS: float = 0.75
 ## The rows stand this far apart across the axis, m: a row is every entry within half of it.
 const ROW_SPACING_M: float = 1000.0
 ## How long after the epoch the lineup must stay in the sun (a long fly-past), s.
@@ -71,7 +74,7 @@ func test_each_row_starts_level_with_the_docking_bay_mouth_and_runs_toward_the_t
 			assert_lt(e["at"].z, _hull_tail(), "%s alongside the station" % e["name"])
 
 
-func test_the_player_starts_ahead_of_the_mouth_out_toward_the_sun_facing_the_lineup() -> void:
+func test_the_player_starts_ahead_of_the_mouth_sunward_of_the_rows_facing_the_lineup() -> void:
 	if not _ready_or_pending():
 		return
 	var to_star: Vector3 = _to_star(0.0)
@@ -79,14 +82,22 @@ func test_the_player_starts_ahead_of_the_mouth_out_toward_the_sun_facing_the_lin
 	var player: Dictionary = _data["player"]
 	var at: Vector3 = _vec(player["position"]) - _station
 	var start: Vector3 = at - _mouth
+	var ships: Array[Vector3] = _ships()
+	var outermost: float = -INF
+	for ship: Vector3 in ships:
+		outermost = maxf(outermost, ship.dot(sunward))
 	assert_almost_eq(-start.z, AHEAD_M, START_TOLERANCE_M, "ahead of the mouth along the bow axis")
-	assert_almost_eq(start.dot(sunward), SUNWARD_M, START_TOLERANCE_M, "out toward the sun")
+	assert_almost_eq(at.dot(sunward) - outermost, BEYOND_ROWS_M, START_TOLERANCE_M, "sunward of every row")
 	assert_almost_eq((start - start.dot(sunward) * sunward - Vector3(0, 0, start.z)).length(), 0.0, START_TOLERANCE_M,
 			"and nowhere else")
 	var forward: Vector3 = _vec(player["forward"]).normalized()
-	var aim: Vector3 = _aim()
-	assert_gt(forward.dot((aim - at).normalized()), 0.9, "facing the point between the mouth and the nearest row")
-	assert_gt(forward.dot(-start.normalized()), 0.0, "the mouth ahead, not behind")
+	var middle: Vector3 = Vector3.ZERO
+	for ship: Vector3 in ships:
+		middle += ship / ships.size()
+	assert_gt(forward.dot((middle - at).normalized()), AIM_COS, "facing the lineup's middle")
+	assert_gt(forward.dot((_mouth - at).normalized()), IN_VIEW_COS, "the docking bay's mouth in view")
+	for ship: Vector3 in ships:
+		assert_gt(forward.dot((ship - at).normalized()), IN_VIEW_COS, "the ship at %s in view" % ship)
 
 
 func test_every_ship_faces_the_station_s_front_its_bow_seen_from_the_start() -> void:
@@ -138,15 +149,14 @@ func _add(rows: Dictionary, name: String, at: Vector3, marker: bool) -> void:
 	rows[row].append({"name": name, "at": local, "marker": marker})
 
 
-# The point the player faces, station frame: halfway between the mouth and the first marker of the row nearest the axis.
-func _aim() -> Vector3:
-	var nearest: Vector3 = Vector3.INF
-	for prop: Dictionary in _data["props"]:
-		var at: Vector3 = _vec(prop["position"]) - _station
-		if prop["type"] == "nav_buoy" and absf(at.z - _mouth.z) < LEVEL_M and (not nearest.is_finite()
-				or Vector2(at.x, at.y).length() < Vector2(nearest.x, nearest.y).length()):
-			nearest = at
-	return 0.5 * (_mouth + nearest)
+# Every ship's place in the station's frame.
+func _ships() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for cap: Dictionary in _data["capitals"]:
+		out.append(_vec(cap["offset"]) - _station)
+	for spawn: Dictionary in _data["spawns"]:
+		out.append(_vec(spawn["offset"]) - _station)
+	return out
 
 
 func _hull_tail() -> float:
