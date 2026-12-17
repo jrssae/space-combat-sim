@@ -1,12 +1,13 @@
 extends GutTest
 ## The reference station's cargo bay doors as the cargo pods' traffic sees them (`CargoDoorGate`): they open for a mover waiting to
-## cross and shut for one waiting at the back wall, stay open while anything is in the doorway, and every Saturn's unload and load
-## runs through them: blocks and pods cross the doors' plane only while they stand open, go into the back wall or come out of it
+## cross and shut for one waiting at the back wall, stay open while anything is in the doorway, and every Saturn's and the
+## Bokmai's unload and load runs through them: blocks and pods cross the doors' plane only while they stand open, go into the back wall or come out of it
 ## only while they are shut, up to four blocks lie behind them side by side, one on each lane there, and the job still finishes.
 
 const DT: float = 0.1
 const LIMIT_S: float = 1800.0
-const HULLS: Array[String] = ["saturn_3_freighter", "saturn_4_transport", "saturn_8_transport", "saturn_8_tanker"]
+const HULLS: Array[String] = ["saturn_3_freighter", "saturn_4_transport", "saturn_8_transport", "saturn_8_tanker",
+		"brakiri_bokmai"]
 
 var bay: Dictionary = {}
 ## Over a run: ticks something lay across the doors' plane, and those where the doors were not open then; what came out of or went
@@ -116,7 +117,7 @@ func test_the_reference_bay_has_doors_between_its_mouth_and_where_the_pods_go_in
 	assert_null(CargoDoorGate.for_bay({"cargo_bay_clear_max": Vector3.ZERO}), "no doors, no gate")
 
 
-func test_every_saturn_both_ways_passes_only_open_doors_and_works_only_behind_shut_ones() -> void:
+func test_every_cargo_vessel_both_ways_passes_only_open_doors_and_works_only_behind_shut_ones() -> void:
 	if bay.is_empty():
 		pending("the reference station is not built here")
 		return

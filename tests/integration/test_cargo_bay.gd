@@ -126,9 +126,6 @@ func test_an_abort_early_in_the_pods_work_sends_them_home_with_nothing_changed()
 
 
 func test_a_bokmai_has_its_pods_taken_off_and_put_back_by_the_cargo_pods_first_in_last_out() -> void:
-	if CargoLoadTime.of(&"brakiri_bokmai", true) >= CargoLoadTime.LIMIT_S:
-		pending("a Bokmai's load never ends behind the reference bay's cargo doors yet (its pods' job runs to the limit)")
-		return
 	if not await _start(&"brakiri_bokmai"):
 		return
 	var pods: CargoPods = CargoPods.of(main.ship)

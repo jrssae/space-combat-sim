@@ -401,7 +401,15 @@ func _room(i: int, flying_out: bool, homing: bool) -> float:
 	var low: float = -INF
 	for j: int in pods.size():
 		var q: FerryPod = pods[j]
-		if j == i or q.done() or (q.centre_z() <= lane_z and not _waits_on(i, j)) or _beside(q, p) or not _out_first(q, j, p, i):
+		if j == i or q.done():
+			continue
+		if _beside(q, p):
+			# Side by side behind the doors, a block never leads one worked before it, so they meet the bay's line in the order
+			# they are worked (a later block ahead would wait at the hull for the earlier one, stuck behind it).
+			if j < i:
+				low = maxf(low, q.rear_z())
+			continue
+		if (q.centre_z() <= lane_z and not _waits_on(i, j)) or not _out_first(q, j, p, i):
 			continue
 		low = maxf(low, q.front_z() + GAP_M)
 	# Loading, a block in a block's way comes no nearer than the pods of that one need until it is on and they have backed off.
