@@ -237,8 +237,7 @@ func test_the_front_end_opens_the_page_with_the_pad_alone() -> void:
 	add_child_autofree(front)
 	await wait_process_frames(2)
 	frame = front.frame()
-	for i: int in 2:
-		await _pad(&"ui_down")
+	await _walk_to("Settings")
 	assert_eq(_focused_text(), "Settings")
 	await _pad(&"ui_accept")
 	await _pad(&"ui_down")
