@@ -15,6 +15,9 @@ static var _warned_no_screens: bool = false
 
 ## The hull's textured mesh as loaded (null before it is generated).
 var hull_mesh: Mesh = null
+## The hull's far mesh (its manifest's `mesh.lods[0]`) and its entry; null and empty for a hull that has none.
+var far_mesh: Mesh = null
+var far_lod: Dictionary = {}
 ## The OBJ the cockpit view draws instead (the player's ship only).
 var cockpit_hull: Mesh = null
 ## The cabin lamp: a short-range emitter that competes for a light slot while the cockpit view is on, and lights the frame.
@@ -29,6 +32,11 @@ func load_visuals(spec: ShipSpec, hull: MeshInstance3D, cockpit_interior: MeshIn
 	hull_mesh = MeshAssets.for_asset(spec.asset_id)
 	if hull_mesh == null:
 		push_warning("Ship: %s has no textured mesh (run scripts/gen_assets.sh, then import); the hull is not drawn" % spec.asset_id)
+	far_lod = MeshAssets.far_lod_of(spec.asset_id)
+	far_mesh = MeshAssets.load_textured(dir, far_lod) if not far_lod.is_empty() else null
+	if far_mesh == null:
+		far_lod = {}
+	apply_far_node(hull)
 	var section: Dictionary = MeshAssets.livery_section(spec.asset_id)
 	if livery == null and not section.is_empty():
 		livery = Livery.player(section) if console_owner else Livery.for_wing("", 0, section)
@@ -46,6 +54,27 @@ func load_visuals(spec: ShipSpec, hull: MeshInstance3D, cockpit_interior: MeshIn
 			MeshMaterials.matte(cockpit_hull)
 			_make_double_sided(cockpit_hull)
 	return livery
+
+
+## The far mesh's node beside `hull` (`HullFarMesh`), made when the hull has a far mesh and removed when it has none (a pooled
+## ship that is built again as another hull).
+func apply_far_node(hull: MeshInstance3D) -> void:
+	var host: Node = hull.get_parent()
+	var node := host.get_node_or_null(NodePath(HullFarMesh.NODE_NAME)) as HullFarMesh
+	if node != null:
+		node.detach()
+		host.remove_child(node)
+		node.free()
+	if far_mesh == null:
+		return
+	node = HullFarMesh.new()
+	host.add_child(node)
+	node.attach(hull, far_mesh, far_lod)
+
+
+## The mesh a ship in the low-attention tier is drawn as: its far mesh when it has one (a tier ship is past the swap), else the hull.
+func tier_mesh() -> Mesh:
+	return far_mesh if far_mesh != null else hull_mesh
 
 
 ## The hull for what the camera sees: the textured mesh, or from inside the cockpit the hull's OBJ with its canopy glass and
@@ -74,7 +103,11 @@ func apply_band_livery(hull: MeshInstance3D, spec: ShipSpec, display_name: Strin
 		return
 	var tint: Dictionary = MeshAssets.band_tint_of(spec.asset_id)
 	if not tint.is_empty():
-		HullSheenMaterial.set_variant(hull, float(BandTintMaterial.variant(tint, display_name)))
+		var variant: float = float(BandTintMaterial.variant(tint, display_name))
+		HullSheenMaterial.set_variant(hull, variant)
+		var far := hull.get_parent().get_node_or_null(NodePath(HullFarMesh.NODE_NAME)) as MeshInstance3D
+		if far != null:  # the far mesh's band is tinted by the same ship colour
+			HullSheenMaterial.set_variant(far, variant)
 
 
 # A soft red lamp just behind and above the pilot's eyes. Its range stops short of the wings, so it lights only the cockpit frame.

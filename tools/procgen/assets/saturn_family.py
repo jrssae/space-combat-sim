@@ -106,6 +106,7 @@ class Variant:
     pod_trim: PodTrim = PodTrim()
     bands: tuple[str, ...] = BANDS
     engine_scale: float = 1.0  # the Saturn 3's slim engine (Q20)
+    far_cells: int = 0  # the far mesh's grid along the hull, 0 for the length's (``far_mesh.grid_cells``)
 
     def section_start(self, k: int) -> float:
         """Where cargo section ``k`` (from 0) starts."""
@@ -157,7 +158,7 @@ VARIANTS: dict[str, Variant] = {
             "saturn_3_freighter", "stack", 0, 0.54, ("bow", "pod_top", "pod_l", "pod_r", "engine"),
             LEAD_MOUNTS,
             (46.8, -5.46, 79.7), STACK_RIDGE_Z, (0.0, 27.8, 79.7), 36.0, PodTrim(top_paint=0x8E4A3F),
-            engine_scale=sp.SLIM_ENGINE_SCALE,
+            engine_scale=sp.SLIM_ENGINE_SCALE, far_cells=288,  # its stacked pods hold the side view under 0.95 on the 192 and 384 grids
         ),
     )
 }
@@ -572,6 +573,7 @@ def build_variant(asset_id: str, ctx: BuildContext) -> AssetOutputs:
             "variant": {"cargo": v.cargo, "sections": v.sections},
         },
     )
+    files += cv.add_far_mesh(ctx, manifest, SHIP_CLASS, v.far_cells)  # what a ship past its swap draws (2 to 4 k of 20 to 34 k triangles)
     files.append(write_manifest(out_dir, manifest))
     return AssetOutputs(asset_id, out_dir, manifest, tuple(files), ())
 

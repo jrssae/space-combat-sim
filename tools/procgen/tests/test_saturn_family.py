@@ -26,6 +26,7 @@ from tools.procgen.assets import saturn_family as saturn
 from tools.procgen.parts import saturn as sp
 from tools.procgen.core import civilian as cv
 from tools.procgen.core import collision as col
+from tools.procgen.core import far_mesh
 from tools.procgen.core import floating
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import LOW_SHRINK, low_set_mb, over_budget, texture_mb
@@ -179,6 +180,7 @@ class SaturnVariantChecks:
             expected |= {f"{stem}.glb"} | {f"{stem}_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         # The hull's low texture set (M5-T40), a mip level down with its own emissive (Q129); the turret has no layouts, so one set.
         expected |= {f"{aid}_{k}_low.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
+        expected |= {f"{aid}_far.glb"} | {f"{aid}_far_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         for entry in self.hp["chunks"]:
             expected |= {entry["mesh"], entry["obj"], entry["obj"].replace(".obj", ".mtl")}
         turret = self.manifest["turret"]
@@ -194,6 +196,19 @@ class SaturnVariantChecks:
         for key, file in low.items():
             high = read_png(self.dir / surface[key])
             self.assertEqual(read_png(self.dir / file).shape[:2], (high.shape[0] // LOW_SHRINK, high.shape[1] // LOW_SHRINK), key)
+
+    def test_the_far_mesh_keeps_the_outline_in_a_fraction_of_the_triangles(self) -> None:
+        # What the game draws once the hull is about a hundred pixels long (M10-T135): the importer's levels left 22 to 34 k triangles.
+        lods = self.manifest["mesh"]["lods"]
+        self.assertEqual(len(lods), 1)
+        far = lods[0]
+        self.assertEqual(far["file"], f"{self.ASSET_ID}_far.glb")
+        self.assertTrue((self.dir / far["file"]).is_file())
+        self.assertLessEqual(far["triangles"], 4_000, "the cruiser's 1 800 far triangles, twice at most, and a little over for the Saturn 3's pods")
+        self.assertLess(far["triangles"] * 4, self.manifest["mesh"]["triangles"])
+        # The generator keeps 0.95 where its largest budget allows; the transports' front view stays at 0.947 and 0.949 on any grid.
+        self.assertGreaterEqual(min(far["outline_iou"].values()), 0.94)
+        self.assertEqual(far["from_m"], far_mesh.far_from_m(self.hp["length_m"]))
 
     def test_the_hull_is_inside_the_cruiser_budget(self) -> None:
         budget = self.manifest["budget"]

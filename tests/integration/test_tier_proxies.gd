@@ -342,7 +342,7 @@ func test_the_bench_counts_leave_a_dead_capital_and_its_weapons_out() -> void:
 
 
 func test_a_tier_freighter_keeps_its_hull_until_a_few_pixels_across_then_is_a_dot() -> void:
-	# M7-T26: a 70 m Saturn 3 at 15 km is about 3 px of radius on 1 080 lines: its hull; at 45 km, about 1 px: a dot.
+	# M7-T26: a 70 m Saturn 3 at 15 km is about 3 px of radius on 1 080 lines: its far mesh; at 45 km, about 1 px: a dot.
 	assert_eq(pool.prepare(&"saturn_3_freighter", 1), 1)
 	var c: Combatant = pool.acquire("SATURN", world.to_universe(Vector3(0.0, 0.0, -15000.0)), Basis.IDENTITY, Vector3.ZERO,
 			IdleBrain.new(), &"saturn_3_freighter")
@@ -355,8 +355,9 @@ func test_a_tier_freighter_keeps_its_hull_until_a_few_pixels_across_then_is_a_do
 	assert_not_null(dots)
 	hulls.refresh()
 	dots.refresh()
-	var saturn: int = hulls.class_of(c.ship.hull_mesh())
+	var saturn: int = hulls.class_of(c.ship.tier_mesh())
 	assert_eq(hulls.instance_count(saturn), 1, "drawn as its own mesh at 15 km")
+	assert_same(hulls.class_mesh(saturn), c.ship.tier_mesh(), "its far mesh (M10-T135): a tier ship is past the swap")
 	assert_eq(dots.tier_shown, 0, "not a dot")
 	player.ship.global_position = Vector3(0.0, 0.0, 30000.0)
 	dots.refresh()

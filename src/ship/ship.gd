@@ -365,6 +365,11 @@ func hull_mesh() -> Mesh:
 	return _looks.hull_mesh
 
 
+## The mesh the ship is drawn as in the low-attention tier: its far mesh when its asset has one, else its hull (`ShipLooks.tier_mesh`).
+func tier_mesh() -> Mesh:
+	return _looks.tier_mesh()
+
+
 ## Paints the hull in `p_livery` (its wing's colours and pattern and its number); null gives back the plain livery, or none for a
 ## hull without a livery table.
 func set_livery(p_livery: Livery) -> void:

@@ -82,7 +82,7 @@ func demote_ship(sim: SimCore, c: Combatant, world: WorldFrame, ships: ShipPool)
 	if ship.hulk:
 		sim.core.tier_set_hulk(body_id, true)
 	var hulls: FarHulls = FarHulls.attach(world)
-	var hull_class: int = hulls.class_of(ship.hull_mesh()) if hulls != null else -1
+	var hull_class: int = hulls.class_of(ship.tier_mesh()) if hulls != null else -1
 	sim.core.tier_set_proxy(body_id, hull_class, FarDots.asset_paint(ship.spec.asset_id if ship.spec != null else ""))
 	FarDots.attach(world)
 	ships.park_in_tier(c)

@@ -35,6 +35,7 @@ static var _glass: Array[ShaderMaterial] = []
 static var _glass_strength: Array[float] = []
 static var _livery_sections: Dictionary = {}
 static var _band_tints: Dictionary = {}
+static var _far_lods: Dictionary = {}
 ## The hulls' paint materials, for `settings.hull_sheen`: a clear coat so painted metal catches the light.
 static var _sheen: Array[Material] = []
 ## The materials whose surface names a second texture set, with where their maps are, for `settings.texture_detail`.
@@ -364,6 +365,14 @@ static func livery_section(asset_id: String, asset_root: String = ShipSpec.ASSET
 	if not _livery_sections.has(key):
 		_livery_sections[key] = (read_manifest(asset_id, asset_root).get("mesh", {}) as Dictionary).get("livery", {})
 	return _livery_sections[key]
+
+
+## The far level of detail (`mesh.lods[0]`) of an asset's textured mesh, empty when the hull has none; read once per asset.
+static func far_lod_of(asset_id: String, asset_root: String = ShipSpec.ASSET_ROOT) -> Dictionary:
+	var key: String = asset_root.path_join(asset_id)
+	if not _far_lods.has(key):
+		_far_lods[key] = FarMeshRange.lod_of(read_manifest(asset_id, asset_root).get("mesh", {}))
+	return _far_lods[key]
 
 
 ## The band liveries of an asset's textured mesh (M10-T97: the Panama's accent, Q130): its first band-tinted surface's
