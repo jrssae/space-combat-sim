@@ -24,9 +24,10 @@ func test_the_file_reads() -> void:
 
 func test_the_drum_radius_follows_the_profile() -> void:
 	var data: BotData = BotData.load_file()
-	assert_almost_eq(data.drum_radius(-1000.0), 355.0, 0.01)
-	assert_almost_eq(data.drum_radius(-5000.0), data.drum_profile[0].y, 0.01, "held at the ends")
-	assert_almost_eq(data.drum_radius(-1350.0), 360.0, 0.01)
+	assert_almost_eq(data.drum_radius(-1000.0), 1050.0, 0.01)
+	assert_almost_eq(data.drum_radius(-6000.0), data.drum_profile[0].y, 0.01, "held at the ends")
+	assert_almost_eq(data.drum_radius(-2400.0), 1095.0, 0.01, "over the raised band")
+	assert_almost_eq(data.drum_radius(-2900.0), 1085.0, 0.01, "between two points")
 
 
 func test_a_broken_file_says_why() -> void:

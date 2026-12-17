@@ -4,7 +4,7 @@ extends GutTest
 ## and grid mount), measured to the generated triangles. A frame point near the drum clears it at every turn; a bot riding the
 ## drum clears the frame all the way round and the drum at any landing angle. The gate's arm route clears the gate's mesh.
 
-const DIR: String = "res://assets/generated/babylon5_station/"
+const DIR: String = "res://assets/generated/" + Station.ASSET_ID + "/"
 const GATE_GLB: String = "res://assets/generated/jumpgate/jumpgate.glb"
 ## Spacing of the tested points along a route, metres; how far round the drum's turn is sampled, degrees.
 const STEP_M: float = 6.0
@@ -17,6 +17,7 @@ var _frame: BotMeshField = null
 var _drum: BotMeshField = null
 var _planner: BotTripPlanner = null
 var _seen := {}
+var _drum_box := AABB()  # the drum's hull in its own frame, grown by the reach: where a frame point must clear its turn
 
 
 func before_all() -> void:
@@ -26,8 +27,15 @@ func before_all() -> void:
 	assert_true(pieces.has("drum") and pieces.has("frame"), "the station is generated")
 	if not pieces.has("drum"):
 		return
-	_frame = BotMeshField.of_faces(BotMeshField.faces_of_glb(DIR + "babylon5_station_frame.glb"))
-	_drum = BotMeshField.of_faces(BotMeshField.faces_of_glb(DIR + "babylon5_station_drum.glb"))
+	var files: Dictionary = manifest.get("files", {})
+	_frame = BotMeshField.of_faces(BotMeshField.faces_of_glb(DIR + String(files["frame_mesh"])))
+	_drum = BotMeshField.of_faces(BotMeshField.faces_of_glb(DIR + String(files["drum_mesh"])))
+	for piece: Dictionary in (manifest["collision"] as Dictionary)["pieces"]:
+		if piece["name"] == "drum":
+			var low: Array = piece["aabb_min"]
+			var high: Array = piece["aabb_max"]
+			_drum_box = AABB(Vector3(float(low[0]), float(low[1]), float(low[2])), Vector3(float(high[0]) - float(low[0]),
+					float(high[1]) - float(low[1]), float(high[2]) - float(low[2]))).grow(REACH_M)
 	var pivot: Array = (pieces["drum"] as Dictionary).get("pivot", [0.0, 0.0, 0.0])
 	_frames.pivot = Vector3(float(pivot[0]), float(pivot[1]), float(pivot[2]))
 	var hardpoints := StationHardpoints.from_manifest(manifest)
@@ -122,7 +130,8 @@ func _frame_point(p: Vector3) -> float:
 		return _seen[key]
 	var least: float = _frame.distance(p, REACH_M)
 	var q: Vector3 = p - _frames.pivot
-	if Vector2(q.x, q.y).length() < 480.0 and q.z > -2600.0 and q.z < 2560.0:
+	var ring: float = Vector2(q.x, q.y).length()
+	if ring < _drum_box.end.x and q.z > _drum_box.position.z and q.z < _drum_box.end.z:
 		var turn: float = 0.0
 		while turn < 360.0:
 			least = minf(least, _drum.distance(Basis(Vector3.BACK, deg_to_rad(turn)).inverse() * q, REACH_M))
