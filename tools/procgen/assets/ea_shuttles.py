@@ -99,6 +99,9 @@ class Craft:
     # The hull's levels of detail made by shape alone (``seamless_lods_sidecar``): the crew shuttle's many small charts stop
     # Godot 4.8's own chain at 9 822 triangles, over the 8 000 a ship a few pixels across may cost.
     seamless_lods: bool = False
+    # A far mesh for the hull (``far_mesh.py``), where the importer's levels start late: the crew shuttle's first (11.8 k of 23.9 k
+    # triangles) starts at 5.2 km, when it is under 6 px long; its far mesh takes over from 300 m with 1.3 k.
+    far_mesh: bool = False
 
 
 # --- surfaces ------------------------------------------------------------------------------------------------------------------
@@ -323,7 +326,7 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
 SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
                 (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, (sp.RETRO[0], sp.AXIS_Y, sp.RETRO[1], sp.RETRO[2]),
                 shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn,
-                seamless_lods=True)  # fmt: skip
+                seamless_lods=True, far_mesh=True)  # fmt: skip
 ATMO = Craft(ATMO_ID, 0.28, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
               ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), ap.ENGINE_SPLIT_M,
@@ -555,6 +558,8 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
                        "texture_mb_low": round(low_set_mb(atlas), 2)},
         },
     )
+    if craft.far_mesh:
+        files += cv.add_far_mesh(ctx, manifest, craft.ship_class)
     files.append(write_manifest(out_dir, manifest))
     return AssetOutputs(craft.asset_id, out_dir, manifest, tuple(files), ())
 

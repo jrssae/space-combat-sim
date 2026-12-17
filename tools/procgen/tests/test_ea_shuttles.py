@@ -17,6 +17,7 @@ import numpy as np
 from tools.procgen.assets import ASSETS
 from tools.procgen.assets import ea_shuttles as es
 from tools.procgen.core import civilian as cv
+from tools.procgen.core import far_mesh
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import LOW_SHRINK, low_set_mb, over_budget, texture_mb
 from tools.procgen.core.color import capture_albedo
@@ -318,6 +319,19 @@ class EaShuttleTests(ShuttleChecks, unittest.TestCase):
     THRUST_Y = -0.31 * K  # the hull's centre line under the box centre
     ASYMMETRIC = ("nose_blocks",)
     BAND_SRGB = 0x2E8B4E  # the maintainer's choice (2026-11-20): worn dark grey, green band, number 03
+
+    def test_the_far_mesh_draws_it_from_three_hundred_metres(self) -> None:
+        # M10-T135: the importer's levels start at 5.2 km (11.8 k of 23.9 k triangles), so before them the hull drew every triangle.
+        lods = self.manifest["mesh"]["lods"]
+        self.assertEqual(len(lods), 1)
+        far = lods[0]
+        self.assertEqual(far["file"], "ea_shuttle_far.glb")
+        self.assertTrue((self.dir_a / far["file"]).is_file())
+        self.assertLessEqual(far["triangles"], 2 * far_mesh.far_triangles("small_craft"))
+        self.assertLess(far["triangles"] * 10, self.manifest["mesh"]["triangles"])
+        self.assertGreaterEqual(min(far["outline_iou"].values()), far_mesh.OUTLINE_MIN)
+        self.assertEqual(far["from_m"], far_mesh.far_from_m(self.hp["length_m"]))
+        self.assertEqual(far["from_m"], 300.2)
 
     def test_the_shuttle_is_number_03(self) -> None:
         self.assertIs(self.CRAFT.look, SHUTTLE_LOOK)
