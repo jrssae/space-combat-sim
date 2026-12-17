@@ -67,6 +67,14 @@ jobs:
       - name: Install Python dependencies
         run: python -m pip install numpy pillow  # Pillow reads the source model's textures
 
+      # The runner's CPU and the kernels NumPy would pick on it unpinned, then the pinned ones the generators run on
+      # (tools/numeric_pin.py): the assets must be the same bits as on the machines the parity fixtures are recorded on.
+      - name: CPU and arithmetic kernels
+        run: |
+          grep -m1 "model name" /proc/cpuinfo
+          python -c "import numpy; numpy.show_runtime()"
+          python -c "from tools import numeric_pin as p; print('pinned:', p.blas_core(), p.problems() or 'ok')"
+
       # The shard lists and counts live in scripts/python_shards.py and scripts/gut_shards.py only; each check fails the run
       # if any test file would run in no shard (or two), so a new test file is never skipped.
       - name: Plan the Python and GUT test shards
@@ -85,7 +93,7 @@ jobs:
         with:
           path: assets/generated
           lookup-only: true
-          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'reports/lfs-oids.txt') }}
+          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'reports/lfs-oids.txt') }}
 
       - name: Generate assets
         if: steps.assets.outputs.cache-hit != 'true'
@@ -125,7 +133,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: assets/generated
-          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'reports/lfs-oids.txt') }}
+          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'reports/lfs-oids.txt') }}
 
       # Only if the entry was evicted between the jobs.
       - name: Generate assets
@@ -180,7 +188,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: assets/generated
-          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'reports/lfs-oids.txt') }}
+          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'reports/lfs-oids.txt') }}
 
       # The assets job has filled the cache; this only runs if the entry was evicted since.
       - name: Generate assets

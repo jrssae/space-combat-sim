@@ -61,6 +61,8 @@ tests/                  unittest: core, parts, CLI, and every asset
 
 - **Deterministic.** Take randomness only from `ctx.rng()` (that is `numpy.random.default_rng(ctx.seed)`) or a
   named, independent sub-stream `ctx.rng("stars")`. No wall clock, no environment, no timestamps in outputs.
+  The same bits on every x86-64 machine with AVX2: `tools/numeric_pin.py` pins NumPy's and OpenBLAS's kernels before NumPy
+  loads, so a script that imports NumPy before `tools` builds on its CPU's own kernels (`numeric_pin.problems()` says so).
 - **Godot frame.** Author in metres with +X right, +Y up, -Z forward. A hull is re-centred on the centroid of its surface
   samples; meshes, maps and hardpoints share that frame.
 - **The textured mesh.** Hulls are written with `core.textured_mesh.write_textured_mesh`: one `.glb` (primitive 0 the opaque

@@ -15,7 +15,7 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: assets/generated
-        key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'reports/lfs-oids.txt') }}
+        key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'reports/lfs-oids.txt') }}
 
     # Only on a cache miss (in CI: the entry evicted since the assets job, or never saved by it).
     - name: Set up Python
