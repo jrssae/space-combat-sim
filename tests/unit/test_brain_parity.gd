@@ -242,7 +242,8 @@ func test_the_temperament_tables_and_the_scaled_profile_give_the_same_bits() -> 
 	rng.seed = 1705
 	var differences: PackedStringArray = []
 	var base := AiProfile.new()
-	base.tactics = load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics
+	# A copy: the loaded resource is shared through the cache, and later tests read its values.
+	base.tactics = (load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics).duplicate() as RaiderTactics
 	for i: int in CASES:
 		var skill: float = [0.0, 0.2, 0.45, 0.7, 0.95, 1.0][i % 6] if i % 2 == 0 else rng.randf()
 		var aggression: float = [0.0, 0.25, 0.5, 0.75, 1.0][i % 5] if i % 3 == 0 else rng.randf()
