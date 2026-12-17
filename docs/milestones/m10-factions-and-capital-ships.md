@@ -236,6 +236,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T148](m10/T148.md) | A | The reference STL as the model: a license audit of every STL, then an A/B on the strike carrier (STL mesh edited for the game vs T122's rebuild) | T122 | Opus | in progress |
 | [T149](m10/T149.md) | A | Every camera shot (the tour, launch, docking and gate shots) reframed for the reference Babylon 5, scored by the shot reviewer against the show | T140, T141, T146 | Opus | not started |
 | [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed and cannons restyled for the model, reviewed against the show first | T140 | Opus | not started |
+| [T152](m10/T152.md) | A | The raider fighter at its model's scale: 16 m long (16.0 x 34.7 x 3.3 m), engines scaled to keep today's performance | | Fable | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
