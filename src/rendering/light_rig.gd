@@ -17,6 +17,9 @@ const GROUP: StringName = &"light_rig"
 const INTERIOR_LAYER: int = 1 << 1
 ## The render layer of what casts the key star's shadow, beside its own layer: a station's sections and props.
 const SHADOW_CASTER_LAYER: int = 1 << 2
+## The render layer of a cinematic shot's subject ship while `CinematicKeyLight` lights it, beside its own layer: the key and rim
+## light this layer alone. The star leaves it out, so a lit ship inside a hall stays out of the sun.
+const SUBJECT_LAYER: int = 1 << 3
 ## What an omni slot lights: every layer but the casters' (a caster is lit through its own layer, as the star lights it).
 const SLOT_CULL_MASK: int = 0xFFFFF & ~SHADOW_CASTER_LAYER
 ## How far from the camera the star's shadows are drawn, m, in four cascades: a station fills the view from 20 km in.
@@ -54,7 +57,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	_slots = [key_star]
-	key_star.light_cull_mask &= ~(INTERIOR_LAYER | SHADOW_CASTER_LAYER)
+	key_star.light_cull_mask &= ~(INTERIOR_LAYER | SHADOW_CASTER_LAYER | SUBJECT_LAYER)
 	key_star.shadow_enabled = true
 	key_star.shadow_caster_mask = SHADOW_CASTER_LAYER
 	key_star.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
