@@ -70,11 +70,6 @@ layer. Before, nothing cast a shadow, and the sun glinted off a station's night 
 measures it under load. A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
 
-**The cinematic key light's layer.** While a cinematic shot plays, `CinematicKeyLight` puts its subject ship's meshes on
-`LightRig.SUBJECT_LAYER` beside their own layer, and its key and rim light that layer alone (`data/camera/key_light.json`,
-`subject_only`), so a strong key never brightens the hull or hall round the ship. The star leaves the layer out, so a lit ship
-in a hall stays out of the sun. The two lights are outside the rig's budget of 8, as before.
-
 **Contact shadows (M9.6-T18).** `settings.contact_shadows` (Video page, default off, live) turns on Godot 4.8's screen-space contact
 shadows for the key star: the `RendererSwitches` autoload sets the project switch
 `rendering/lights_and_shadows/contact_shadow/enabled` at start-up and on change, and `LightRig` sets the star's

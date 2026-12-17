@@ -110,7 +110,5 @@ func test_a_bays_lamp_lights_the_interior_layer_alone() -> void:
 			masks[rig.picked()[k].label] = rig.slots()[k + 1].light_cull_mask
 	assert_eq(masks.get("hall"), LightRig.INTERIOR_LAYER, "a hall's lamp never shows through the hull")
 	assert_eq(masks.get("open"), LightRig.SLOT_CULL_MASK, "any other light lights both layers")
-	assert_eq(rig.key_star.light_cull_mask & LightRig.SUBJECT_LAYER, 0,
-			"the star leaves the key light's subject layer out: a key-lit ship in a hall stays out of the sun")
 	rig.remove_emitter(hall)
 	rig.remove_emitter(open)
