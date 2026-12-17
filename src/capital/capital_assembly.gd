@@ -106,9 +106,13 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 # The roll-up doors the hull carries, all shut.
 static func _add_doors(ship: CapitalShip) -> void:
 	for door: Dictionary in BayDoors.doors_of(ship._hardpoints):
-		var node: BayDoorNode = BayDoorNode.create(door, BayDoors.light_of(ship._hardpoints, BayDoors.bay_of(str(door.get("name", "")))))
+		var bay: String = BayDoors.bay_of(str(door.get("name", "")))
+		var node: BayDoorNode = BayDoorNode.create(door, BayDoors.door_light_of(ship._hardpoints, bay), BayDoors.is_steady(BayDoors.light_of(ship._hardpoints, bay)),
+				BayGlow.of(ship._hardpoints, bay))
 		ship.bay_doors[node.bay] = node
 		ship.hull_piece.add_child(node)
+		if node.glow != null:
+			ship.hull_piece.add_child(node.glow)
 
 
 # The bays' halls, out of the sun's light: a ship flying into one goes into the interior light, and an open bay's lamp

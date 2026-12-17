@@ -108,13 +108,14 @@ class Look:
 # highlights, near-black recesses, a black hangar. The game's key light is warm, so the paints are bluer than they read when lit.
 # ``accent`` is the rings', the arms' and the spine's steel; ``stripe`` the face of a cradle pad a fighter rests on.
 STEEL = {"hull": 0x4A5361, "hull_panel": 0x5B6675, "hull_dark": 0x232C36, "accent": 0x4B5F78, "stripe": 0x39424D, "rcs": 0x3A424C,
-         "barrel": 0x4B5560, "nozzle": 0x30343A, "interior": 0x0E1114, "hazard_dark": 0x0B0E12}
+         "barrel": 0x4B5560, "nozzle": 0x30343A, "interior": 0x3A424C, "hazard_dark": 0x0B0E12}
 DARK_STEEL = {"hull": 0x36414F, "hull_panel": 0x47566A, "hull_dark": 0x1A222C, "accent": 0x3E5470, "stripe": 0x2A333D, "rcs": 0x2E353E,
-              "barrel": 0x3E4853, "nozzle": 0x282C31, "interior": 0x0B0D10, "hazard_dark": 0x090B0E}
+              "barrel": 0x3E4853, "nozzle": 0x282C31, "interior": 0x2E353E, "hazard_dark": 0x090B0E}
 SLAT, SLAT_GLOW = 0xC9D2DC, 0.35  # the lit slats: a cool white, weak enough that the bloom keeps their posts visible
 ENGINE_GLOW, ENGINE_STRENGTH = (1.0, 0.86, 0.58), 4.0  # the raiders' yellow-white
 PAINT_METALLIC, PAINT_ROUGHNESS = 0.25, 0.62  # painted plating
 STEEL_METALLIC, STEEL_ROUGHNESS = 0.6, 0.38  # the rings and the arms: bare enough to catch a highlight
+HALL_ROUGHNESS = 0.9
 BRICKS = PanelMosaic(plate_m=(6.0, 3.0), splits=2, tone=0.09, grime=0.05, sheen=0.06, hatches=0.05, frames_m=6.0, major_every=4)
 LOOKS = {
     "a": Look("a", "steel grey, brick plating", STEEL, BRICKS),
@@ -143,7 +144,8 @@ def carrier_style(look: str = DEFAULT_LOOK) -> CapitalStyle:
                                   emissive_strength=ENGINE_STRENGTH),
         "barrel": Material(f"{prefix}_barrel", paint["barrel"], metallic=0.7),
         "bore": Material(f"{prefix}_bore", (0.01, 0.01, 0.01)),
-        "interior": Material(f"{prefix}_hall", paint["interior"], smooth=True),  # unweathered, so the hangar stays black
+        # The hall: bare dark steel, matte, so its dim lamp lights it evenly with no hot spot on a wall.
+        "interior": Material(f"{prefix}_hall", paint["interior"], roughness=HALL_ROUGHNESS, smooth=True),
         "rcs": Material(f"{prefix}_clamp", paint["rcs"], metallic=0.6),
     })  # fmt: skip
     style = Style(

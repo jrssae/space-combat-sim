@@ -119,6 +119,8 @@ func give_back(cap: CapitalStandin) -> void:
 			var combatant: Combatant = ships.combatant_of(ship) if ships != null else null
 			if combatant != null:
 				ships.release(combatant)
+	if cap.bay_doors != null:
+		cap.bay_doors.reset()
 	if _pool_names.has(cap):
 		cap.targetable.display_name = _pool_names[cap]
 	_park(cap)

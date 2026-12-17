@@ -43,6 +43,8 @@ func _register() -> void:
 				"doc": "Fighters their carrier left without (not able to follow it through within the window), so far"},
 		&"followed": {"get": func() -> int: return jumps.maneuvers.fighters_followed,
 				"doc": "Fighters not aboard that followed their carrier through its way out, so far"},
+		&"bay_door": {"get": func() -> float: return _door_amount(),
+				"doc": "How far the newest carrier's bay door is open, 0 shut to 1 open (open while craft launch or come home)"},
 		&"hull": {"get": func() -> float: return jumps.runs()[-1].carrier.damageable.hull.fraction() if not jumps.runs().is_empty() else 0.0,
 				"doc": "The newest carrier's hull, 0..1"},
 	}), jumps)
@@ -53,6 +55,11 @@ func _register() -> void:
 
 func _drive_left_s() -> float:
 	return JumpCapability.recharge_left_s(jumps.runs()[-1].carrier, SimClock.now()) if not jumps.runs().is_empty() else 0.0
+
+
+func _door_amount() -> float:
+	var doors: CarrierBayDoors = jumps.runs()[-1].carrier.bay_doors if not jumps.runs().is_empty() and is_instance_valid(jumps.runs()[-1].carrier) else null
+	return doors.amount() if doors != null else 0.0
 
 
 func _dock_count(method: StringName) -> int:
@@ -91,7 +98,8 @@ func run_carrier(args: Dictionary) -> ConsoleResult:
 	var left_s: float = JumpCapability.recharge_left_s(cap, SimClock.now())
 	var fleeing: String = "" if run.flee_reason == CarrierTactics.STAYS else ", flees (%s%s)" % [run.flee_reason,
 			"" if run.move == &"" else ": " + String(run.move)]
-	return ConsoleResult.line("carrier: %s, %s%s, hull %.0f %%, drive %s, docked %d, returning %d, cradles free %d" % [
+	return ConsoleResult.line("carrier: %s, %s%s, hull %.0f %%, drive %s, docked %d, returning %d, cradles free %d, bay door %s" % [
 			cap.targetable.display_name, run.state_name(), fleeing, 100.0 * cap.damageable.hull.fraction(),
 			"ready" if left_s <= 0.0 else "recharging %.0f s" % left_s, dock.docked_count() if dock != null else 0,
-			dock.returning_count() if dock != null else 0, dock.free_count() if dock != null else 0])
+			dock.returning_count() if dock != null else 0, dock.free_count() if dock != null else 0,
+			"none" if cap.bay_doors == null else "open" if cap.bay_doors.is_open() else "shut"])

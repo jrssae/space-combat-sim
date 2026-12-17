@@ -167,6 +167,8 @@ static func _fill(slot: OmniLight3D, emitter: LightEmitter) -> void:
 	slot.light_energy = emitter.energy
 	slot.omni_range = emitter.omni_range
 	slot.omni_attenuation = emitter.attenuation
+	if slot.light_specular != emitter.specular:
+		slot.light_specular = emitter.specular
 	var mask: int = LightRig.INTERIOR_LAYER if emitter.interior_only else SLOT_CULL_MASK
 	if slot.light_cull_mask != mask:
 		slot.light_cull_mask = mask

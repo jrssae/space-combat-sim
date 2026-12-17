@@ -12,29 +12,36 @@ var bay: String = ""
 ## 0 shut, 1 open: where the door is on the sim's clock (the hangar and the docking wait for 1).
 var amount: float = 0.0
 var _door: Dictionary = {}
+var _roll_s: float = BayDoors.ROLL_SECONDS
+var _lit: float = BayDoors.LIGHT_ENERGY  # the lamp's energy with the door open
 var _target: float = 0.0
 var _was: float = 0.0  # where the last tick started: a frame draws between it and `amount`
 var _backing: MeshInstance3D = null
 ## The hall's red lamp, lit as the door opens (null when the bay has no light).
 var emitter: LightEmitter = null
+## The glow in the hall's corners, shown as far as the door is open (null when the bay has none). Whoever builds the door puts
+## it on the hull: this node is hidden once the door is open.
+var glow: BayGlowNode = null
 ## The ship's power for the lamp, 0 to 1: a hulk's lamps go out with its other lights and its doors stay where they are (Q72).
 var power: float = 1.0
 var _rig: LightRig = null
 
-static var _material: StandardMaterial3D = null
+static var _materials: Dictionary = {}  # the slats' material by colour
 static var _dark: StandardMaterial3D = null
 
 
-## A shut door built from one `doors` entry of `hardpoints.json`, with its bay's `light` entry (empty for none).
-static func create(door: Dictionary, light: Dictionary = {}) -> BayDoorNode:
+## A shut door built from one `doors` entry of `hardpoints.json`, with its bay's `light` entry (empty for none). `hall_lit`: the
+## hall behind it is lit with the door shut too, so its inner face is drawn in the hall's light, in the slats' colour.
+static func create(door: Dictionary, light: Dictionary = {}, hall_lit: bool = false, corner_glow: Dictionary = {}) -> BayDoorNode:
 	var node := BayDoorNode.new()
 	node.bay = BayDoors.bay_of(str(door.get("name", "")))
 	node.name = "Door%s" % node.bay.to_pascal_case().validate_node_name()
 	node._door = door
+	node._roll_s = BayDoors.roll_seconds(door)
 	var size: Array = door.get("size_m", [1.0, 1.0, 0.2]) as Array
 	var slat := BoxMesh.new()
 	slat.size = Vector3(float(size[0]), 1.0, float(size[2]))
-	slat.material = _shared_material()
+	slat.material = _shared_material(BayDoors.colour_of(door))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = slat
@@ -43,14 +50,17 @@ static func create(door: Dictionary, light: Dictionary = {}) -> BayDoorNode:
 	node.transform = BayDoors.frame(door)
 	node.visibility_range_end = DRAW_RANGE_M
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node._add_backing(size)
+	node._add_backing(size, slat.material as StandardMaterial3D if hall_lit else null)
 	if not light.is_empty():
 		var c: Array = light.get("colour", [1.0, 0.0, 0.0]) as Array
 		node.emitter = LightEmitter.new(str(light.get("name", "")), LightEmitter.PRIORITY_CABIN, Color(float(c[0]), float(c[1]), float(c[2])),
-				0.0, float(light.get("range_m", 50.0)), BayDoors.LIGHT_ATTENUATION)
+				0.0, float(light.get("range_m", 50.0)), BayDoors.lamp_attenuation(light))
+		node._lit = BayDoors.lamp_energy(light)
 		node.emitter.anchor = node
 		node.emitter.offset = BayDoors.light_offset(door, light)
 		node.emitter.interior_only = true  # the hall's lamp, not the hull's (M10-T72)
+		node.emitter.specular = BayDoors.lamp_specular(light)
+	node.glow = BayGlowNode.create(corner_glow) if not corner_glow.is_empty() else null
 	node._draw()
 	node.set_process(false)
 	node.set_physics_process(false)
@@ -96,7 +106,9 @@ func snap(open: bool) -> void:
 func set_power(level: float) -> void:
 	power = clampf(level, 0.0, 1.0)
 	if emitter != null:
-		emitter.energy = BayDoors.light_energy(amount) * power * power
+		emitter.energy = BayDoors.light_energy(amount, _lit) * power * power
+	if glow != null:
+		glow.set_level(amount * power)
 
 
 ## Holds the shutter part-way (0 shut, 1 open), for a look sheet.
@@ -116,7 +128,7 @@ func is_rolling() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_was = amount
-	amount = BayDoors.advance(amount, _target, delta)
+	amount = BayDoors.advance(amount, _target, delta, _roll_s)
 	_settle()
 
 
@@ -140,16 +152,19 @@ func _settle() -> void:
 	set_process(true)
 
 
-# A shut door shows no light: a dark plate behind the slats blocks the lit hall seen through their grooves.
-func _add_backing(size: Array) -> void:
+# A shut door shows no light: a dark plate behind the slats blocks the lit hall seen through their grooves. With `inner` it is
+# the door's inner face instead, in the hall's light alone: lit by the hall's lamp from inside, dark in the grooves outside.
+func _add_backing(size: Array, inner: StandardMaterial3D = null) -> void:
 	var plate := BoxMesh.new()
 	plate.size = Vector3(float(size[0]), 1.0, 0.05)
-	plate.material = _dark_material()
+	plate.material = inner if inner != null else _dark_material()
 	_backing = MeshInstance3D.new()
 	_backing.name = "Backing"
 	_backing.mesh = plate
 	_backing.visibility_range_end = DRAW_RANGE_M
 	_backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if inner != null:
+		_backing.layers = LightRig.INTERIOR_LAYER
 	add_child(_backing)
 
 
@@ -163,8 +178,10 @@ func _draw(at: float = -1.0) -> void:
 		MultiMeshUpload.set_instance_transform(multimesh, i, Transform3D(Basis.from_scale(Vector3(1.0, shown[i].y, 1.0)), Vector3(0.0, shown[i].x, 0.0)))
 	multimesh.visible_instance_count = shown.size()
 	if emitter != null:
-		emitter.energy = BayDoors.light_energy(at) * power
+		emitter.energy = BayDoors.light_energy(at, _lit) * power
 	visible = not shown.is_empty()
+	if glow != null:
+		glow.set_level(at * power)
 	var back: Vector2 = BayDoors.backing(_door, at)
 	var depth: float = float((_door.get("size_m", [1.0, 1.0, 0.2]) as Array)[2])
 	_backing.transform = Transform3D(Basis.from_scale(Vector3(1.0, maxf(back.y, 1e-3), 1.0)), Vector3(0.0, back.x, -0.5 * depth - 0.03))
@@ -178,10 +195,12 @@ static func _dark_material() -> StandardMaterial3D:
 	return _dark
 
 
-static func _shared_material() -> StandardMaterial3D:
-	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.albedo_color = Color(0.52, 0.53, 0.55)
-		_material.roughness = 0.5
-		_material.metallic = 0.45
-	return _material
+# One material per slat colour, shared by every door of that colour.
+static func _shared_material(colour: Color) -> StandardMaterial3D:
+	if not _materials.has(colour):
+		var made := StandardMaterial3D.new()
+		made.albedo_color = colour
+		made.roughness = 0.5
+		made.metallic = 0.45
+		_materials[colour] = made
+	return _materials[colour]

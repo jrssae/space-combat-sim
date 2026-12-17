@@ -10,6 +10,8 @@ const PRIORITY_NOZZLE: float = 2.0
 const PRIORITY_MUZZLE_FLASH: float = 4.0
 const PRIORITY_EXPLOSION: float = 8.0
 const PRIORITY_PLAYER_OWN: float = 16.0
+## The glint of a light that asks for none of its own: the engine's default for a light.
+const DEFAULT_SPECULAR: float = 0.5
 
 ## The name the `lights` provider shows.
 var label: String = ""
@@ -30,6 +32,8 @@ var offset: Vector3 = Vector3.ZERO
 ## A lamp inside a closed space (a capital's bay, M10-T72): it lights only what is on `LightRig.INTERIOR_LAYER`, so it never shines
 ## through the hull's walls onto the hull or a ship outside.
 var interior_only: bool = false
+## How strongly it glints off what it lights, as `Light3D.light_specular`; a soft lamp (0) leaves no hot spot on a wall beside it.
+var specular: float = DEFAULT_SPECULAR
 
 var _anchored: bool = false
 

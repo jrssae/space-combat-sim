@@ -48,6 +48,9 @@ var ship_class: StringName = &"cruiser"
 
 ## Its docking cradles (M10-T19), null for a hull with none.
 var dock: CarrierDock = null
+## Its bays' doors and their halls' lamps, null for a hull with none.
+var bay_doors: CarrierBayDoors = null
+var bay_lamps: CapitalBayLamps = null
 ## The way the helm turns the bow, World frame; zero: it holds no heading (the bench's capitals never turn).
 var heading: Vector3 = Vector3.ZERO
 ## How the hull is drawn: the plain box, or the generated class's textured hull (`set_look`).
@@ -261,6 +264,11 @@ func _build_hull(display_name: String, spec_path: String) -> bool:
 			dock.name = "Dock"
 			dock.setup(cradles)
 			add_child(dock)
+		bay_doors = CarrierBayDoors.make(hull_mesh, hardpoints as Dictionary, dock)
+		bay_lamps = CapitalBayLamps.make(self, hardpoints as Dictionary)
+		for part: Node in [bay_doors, bay_lamps]:
+			if part != null:
+				add_child(part)
 	return true
 
 

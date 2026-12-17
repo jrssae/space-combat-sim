@@ -154,3 +154,71 @@ func test_a_door_with_no_power_stays_put_and_hold_and_snap_stop_it() -> void:
 	assert_eq(node.amount, 0.0)
 	assert_gt(at, 0.0)
 	node.free()
+
+
+func test_a_tall_door_rolls_in_its_own_time() -> void:
+	assert_almost_eq(BayDoors.roll_seconds(DOOR), BayDoors.ROLL_SECONDS, 1e-6, "a fighter bay's door")
+	var tall: Dictionary = DOOR.merged({"roll_s": 8.0})
+	assert_almost_eq(BayDoors.roll_seconds(tall), 8.0, 1e-6)
+	assert_almost_eq(BayDoors.advance(0.0, 1.0, 2.0, BayDoors.roll_seconds(tall)), 0.25, 1e-6, "a quarter open after a quarter of its time")
+	assert_almost_eq(BayDoors.advance(0.0, 1.0, BayDoors.ROLL_SECONDS), 1.0, 1e-6, "the others as before")
+
+
+func test_a_steady_lamp_is_not_the_doors_to_light() -> void:
+	var red: Dictionary = {"name": "bay_a_light", "position": [0.0, 0.0, 0.0], "colour": [1.0, 0.0, 0.0]}
+	var white: Dictionary = {"name": "bay_b_light", "position": [0.0, 0.0, 0.0], "colour": [1.0, 1.0, 1.0], "energy": 1.2,
+			"attenuation": 0.8, "steady": true}
+	var hardpoints: Dictionary = {"lights": [red, white]}
+	assert_eq(BayDoors.door_light_of(hardpoints, "bay_a"), red, "a fighter bay's door lights its hall as it opens")
+	assert_eq(BayDoors.door_light_of(hardpoints, "bay_b"), {}, "a steady lamp stays lit, door or no door")
+	assert_almost_eq(BayDoors.lamp_energy(red), BayDoors.LIGHT_ENERGY, 1e-6)
+	assert_almost_eq(BayDoors.lamp_energy(white), 1.2, 1e-6, "its own energy")
+	assert_almost_eq(BayDoors.lamp_attenuation(white), 0.8, 1e-6)
+	assert_almost_eq(BayDoors.lamp_specular(red), LightEmitter.DEFAULT_SPECULAR, 1e-6, "a fighter bay's lamp glints as any light")
+	assert_almost_eq(BayDoors.lamp_specular(white.merged({"specular": 0.0})), 0.0, 1e-6, "a soft lamp does not")
+	assert_almost_eq(BayDoors.light_energy(0.5, BayDoors.lamp_energy(white)), 0.6, 1e-6)
+
+
+func test_a_steady_lamp_is_lit_beside_its_door_and_a_door_lit_one_is_not() -> void:
+	var hardpoints: Dictionary = {"bays": [{"name": "bay_a"}, {"name": "bay_b"}],
+			"doors": [DOOR.merged({"name": "bay_a_door"}, true), DOOR.merged({"name": "bay_b_door"}, true)],
+			"lights": [{"name": "bay_a_light", "position": [0.0, 0.0, 0.0], "colour": [1.0, 0.0, 0.0], "range_m": 40.0},
+					{"name": "bay_b_light", "position": [1.0, 2.0, 3.0], "colour": [1.0, 1.0, 1.0], "range_m": 90.0, "energy": 1.2, "steady": true}]}
+	var hull := Node3D.new()
+	add_child_autofree(hull)
+	var lamps: CapitalBayLamps = CapitalBayLamps.make(hull, hardpoints)
+	assert_not_null(lamps)
+	if lamps == null:
+		return
+	autofree(lamps)
+	assert_eq(lamps.emitters.size(), 1, "only the steady one: the other is its door's")
+	assert_eq(lamps.emitters[0].offset, Vector3(1.0, 2.0, 3.0))
+	assert_almost_eq(lamps.emitters[0].energy, 1.2, 1e-6)
+	assert_true(lamps.emitters[0].interior_only, "it lights the hall, not the hull")
+	lamps.set_level(0.5)
+	assert_almost_eq(lamps.emitters[0].energy, 0.6, 1e-6, "it dims from its own energy")
+
+
+func test_a_carriers_doors_stand_open_while_craft_fly_and_a_while_after() -> void:
+	assert_true(CarrierBayDoors.open_with(1, 0.0), "a craft launching or coming home")
+	assert_true(CarrierBayDoors.open_with(0, CarrierBayDoors.LINGER_S - 0.1), "just after the last one")
+	assert_false(CarrierBayDoors.open_with(0, CarrierBayDoors.LINGER_S), "shut once it has been quiet a while")
+	assert_false(CarrierBayDoors.open_with(0, INF), "shut from the start")
+
+
+func test_a_door_takes_its_own_colour_and_a_lit_hall_lights_its_inner_face() -> void:
+	assert_eq(BayDoors.colour_of(DOOR), BayDoors.SLAT_COLOR, "a fighter bay's pale steel")
+	var steel: Dictionary = DOOR.merged({"colour": [0.36, 0.4, 0.46]})
+	assert_eq(BayDoors.colour_of(steel), Color(0.36, 0.4, 0.46))
+	var plain: BayDoorNode = BayDoorNode.create(DOOR)
+	var lit: BayDoorNode = BayDoorNode.create(steel, {}, true)
+	autofree(plain)
+	autofree(lit)
+	var slats: StandardMaterial3D = (lit.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+	assert_eq(slats.albedo_color, Color(0.36, 0.4, 0.46))
+	assert_ne(((plain.multimesh.mesh as BoxMesh).material as StandardMaterial3D).albedo_color, slats.albedo_color, "the others keep theirs")
+	var inner: MeshInstance3D = lit.get_node(^"Backing") as MeshInstance3D
+	assert_eq(inner.layers, LightRig.INTERIOR_LAYER, "its inner face is in the hall's light alone")
+	assert_eq((inner.mesh as BoxMesh).material, slats, "in the slats' colour")
+	var dark: MeshInstance3D = plain.get_node(^"Backing") as MeshInstance3D
+	assert_eq(dark.layers & LightRig.INTERIOR_LAYER, 0, "a door whose hall goes dark keeps its dark plate")

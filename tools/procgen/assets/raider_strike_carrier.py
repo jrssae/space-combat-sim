@@ -34,7 +34,7 @@ from ..parts import raider_carrier_source as source
 from ..styles.raider_capital import DEFAULT_LOOK, carrier_style
 
 ASSET_ID = "raider_strike_carrier"
-GENERATOR_VERSION = 3  # 3: the source model at 293 m; 2: the 112 m hull built from parts
+GENERATOR_VERSION = 4  # 4: the bay's door, the hall's lamp and its corner glow; 3: the source model at 293 m; 2: the 112 m hull built from parts
 SHIP_CLASS = "cruiser"
 LENGTH_M = hull.LENGTH_M
 ATLAS_PX = 4096

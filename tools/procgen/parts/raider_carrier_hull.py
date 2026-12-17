@@ -28,6 +28,7 @@ import math
 import numpy as np
 
 from ..core import bleed
+from ..core import color
 from ..core import coplanar
 from ..core import stl_clean
 from ..core import collision as col
@@ -83,6 +84,21 @@ GALLERY_HALF_M, GALLERY_Y, GALLERY_WINDOWS, GALLERY_POST_M, GALLERY_PROUD_M = 20
 # The landing deck: a floor across the bore this far above the mouth frame's lower lip, so a craft on the berth's lane clears it.
 DECK_OVER_SILL_M = 1.5
 DECK_STEP_IN_M = 0.05  # the deck's front face stands this far behind the frame's back
+# The bay's door: a roll-up shutter across the bore, standing on the deck this far behind the frame's back and winding up into the
+# drum's roof. It is three times as tall as a fighter bay's, so it takes this long to roll, s.
+DOOR_BEHIND_FRAME_M = 0.6
+DOOR_ROLL_S = 8.0
+# The hall's lamp: white, dim on the hall's dark steel and soft (little falloff across the hall, no glint on a wall), and lit
+# whether the door is open or shut, since the bridge's gallery looks into the hall.
+HALL_LIGHT = (1.0, 0.98, 0.94)
+HALL_LIGHT_ENERGY = 6.0
+HALL_LIGHT_ATTENUATION = 0.8
+# With the door open a dim red glow lies in each corner of the hall, at both its ends: patches of light on the walls this far
+# round each corner, with no lamp to see. ``GLOW_LEVEL`` is how strongly the patch adds its colour at the corner itself.
+GLOW_ROLE = "corner_glow"
+GLOW_COLOUR = (1.0, 0.1, 0.06)
+GLOW_RADIUS_M = 14.0
+GLOW_LEVEL = 0.28
 DECK_SHAPE = "drum_deck"  # the collision box under the landing deck: a berthed craft stands on it
 CRADLE_APPROACH_M = 60.0  # a returning fighter is handed to its pad this far out
 CRADLE_CRAFT = "raider_fighter"  # what docks on a pad
@@ -423,6 +439,52 @@ def bay_point() -> cp.Hardpoint:
     return cp.Hardpoint(BAY_NAME, cp.BAY, (0.0, mid_y - h / 6.0, 0.5 * (z0 + z1)), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), params)
 
 
+def bay_door_point(s: Style) -> cp.Hardpoint:
+    """The bay's door: a shutter from the landing deck to the bore's roof, as wide as the bore (its corners stand inside the
+    drum's wall, behind the bore's slanted corners), in the hull's plating colour (sRGB, as the game's materials take it)."""
+    half_w, half_h = hall_half()
+    h = half_h - deck_y()
+    paint = [round(float(c), 4) for c in color.linear_to_srgb(np.asarray(s.material("hull_panel").albedo, dtype=float))]
+    return cp.Hardpoint(f"{BAY_NAME}_door", cp.DOOR, (0.0, 0.5 * (half_h + deck_y()), hall_z()[0] + DOOR_BEHIND_FRAME_M), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0),
+                        {"size_m": [round(2.0 * half_w, 3), round(h, 3), bays.DOOR_THICK_M], "slats": round(h / bays.SLAT_M), "roll_s": DOOR_ROLL_S,
+                         "colour": paint})
+
+
+def bay_light_point() -> cp.Hardpoint:
+    """The hall's lamp, at the hall's middle so its walls are lit evenly."""
+    half_w, half_h = hall_half()
+    z0, z1 = hall_z()
+    return cp.Hardpoint(f"{BAY_NAME}_light", cp.LIGHT, (0.0, 0.5 * (half_h + deck_y()), 0.5 * (z0 + z1)), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0),
+                        {"role": bays.BAY_LIGHT_ROLE, "colour": list(HALL_LIGHT), "range_m": round(2.0 * (2.0 * half_w + 2.0 * half_h), 2),
+                         "energy": HALL_LIGHT_ENERGY, "attenuation": HALL_LIGHT_ATTENUATION, "specular": 0.0, "steady": True})
+
+
+def hall_outline() -> np.ndarray:
+    """The hall's cross-section above the landing deck, counter-clockwise seen from the bow, from the deck's port edge: the deck,
+    the starboard wall, the roof with its slanted corners, the port wall."""
+    half_w, half_h = hall_half()
+    deck, edge = deck_y(), _bore_half_at(deck_y())
+    upper = [p for p in bore_corners() if p[1] > deck]
+    upper.sort(key=lambda p: (math.atan2(p[1], p[0]) + 0.5 * math.pi) % math.tau)  # from the starboard wall's foot over the roof to the port wall's
+    return np.array([(-edge, deck), (edge, deck), *[(float(x), float(y)) for x, y in upper]])
+
+
+def bay_glow_point() -> cp.Hardpoint:
+    """The hall's corner glow: its outline and the four corners the glow lies in (the deck's two edges and the middle of each
+    slanted roof corner), relative to the hall's middle, where the point stands; the game lays the patches on the walls."""
+    half_w, half_h = hall_half()
+    z0, z1 = hall_z()
+    mid_y = 0.5 * (half_h + deck_y())
+    outline = hall_outline() - np.array([0.0, mid_y])
+    edges = zip(outline, np.roll(outline, -1, axis=0), strict=True)
+    slants = [0.5 * (a + b) for a, b in edges if abs(a[0] - b[0]) > 1e-6 and abs(a[1] - b[1]) > 1e-6 and a[1] + b[1] > 0.0]  # the roof's two
+    corners = [outline[0], outline[1], *slants]
+    grid = lambda points: [[round(float(x), 3), round(float(y), 3)] for x, y in points]  # noqa: E731
+    return cp.Hardpoint(f"{BAY_NAME}_glow", cp.LIGHT, (0.0, mid_y, 0.5 * (z0 + z1)), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0),
+                        {"role": GLOW_ROLE, "colour": list(GLOW_COLOUR), "radius_m": GLOW_RADIUS_M, "level": GLOW_LEVEL, "outline": grid(outline),
+                         "corners": grid(corners), "half_depth_m": round(0.5 * (z1 - z0), 3)})
+
+
 def gallery_view() -> tuple[float, float, float]:
     """Where the bridge looks out from: the middle of the gallery's windows, just ahead of their glass."""
     return (0.0, 0.5 * (GALLERY_Y[0] + GALLERY_Y[1]), hall_z()[1] - 1.0)
@@ -499,7 +561,7 @@ def modules(s: Style) -> list[cp.Module]:
         name = (key if total[key] == 1 else f"{key}_{counts[key]}") + ("_r" if starboard else "")
         skin = cp.SKIN_HULL if e["name"] in ("drum", "ring_mid", "ring_outer", "box", "slab", "tank", "housing") else cp.SKIN_FITTING
         laid = measured_triangles(e)  # the collision and the pads' points stand on the measured shell
-        points = [bay_point()] if e["name"] == "drum" else [cradle_point(e, laid)] if e["name"] == "pad" else []
+        points = [bay_point(), bay_door_point(s), bay_light_point(), bay_glow_point()] if e["name"] == "drum" else [cradle_point(e, laid)] if e["name"] == "pad" else []
         m = cp.module(name, _mesh(tris, role, s), _shapes(e, name, laid), points, skin=skin)
         out.append(m.in_section(section).on_side(cp.RIGHT if starboard else cp.LONE))
     for (section, side), parts in fittings.items():
@@ -521,4 +583,4 @@ def modules(s: Style) -> list[cp.Module]:
 
 
 __all__ = ["BAY_CRAFT", "BAY_NAME", "BRIDGE", "COVERED", "CRADLE_APPROACH_M", "CRADLE_CRAFT", "DECK_OVER_SILL_M", "DRAWN_TRIANGLES", "LEAN_M", "LENGTH_M", "PAINT",
-           "SECTION_OF", "SIDES", "UNTHINNED", "bay_deck", "bay_point", "bore_corners", "cradle_point", "deck_y", "drawn_triangles", "gallery", "gallery_view", "hall_half", "hall_z", "measured_triangles", "modules", "roles_of", "section_of", "shell_triangles"]
+           "SECTION_OF", "SIDES", "UNTHINNED", "bay_deck", "bay_door_point", "bay_glow_point", "bay_light_point", "bay_point", "bore_corners", "cradle_point", "deck_y", "drawn_triangles", "gallery", "gallery_view", "hall_half", "hall_z", "measured_triangles", "modules", "roles_of", "section_of", "shell_triangles"]

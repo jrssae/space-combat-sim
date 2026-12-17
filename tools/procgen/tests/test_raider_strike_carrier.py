@@ -20,6 +20,7 @@ import numpy as np
 
 from tools.procgen.assets import raider_strike_carrier as rsc
 from tools.procgen.core import capital as cap
+from tools.procgen.core import color
 from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import over_budget, low_set_mb, texture_mb
@@ -29,6 +30,7 @@ from tools.procgen.parts import capital as cp
 from tools.procgen.parts import raider_carrier_hull as hull
 from tools.procgen.parts import raider_carrier_shells as rcs
 from tools.procgen.parts import raider_carrier_source as source
+from tools.procgen.styles.raider_capital import carrier_style
 from tools.procgen.tests import bay_interiors
 from tools.procgen.tests import convex_gap as cg
 from tools.procgen.tests.budget_table import read_budgets
@@ -53,6 +55,12 @@ SWEEP_OUT_M, SWEEP_STEP_M = 150.0, 2.0
 OFF_LANE = [(dx, dy, roll) for dx in (-0.75, 0.75) for dy in (-0.75, 0.75) for roll in (-2.0, 2.0)]
 DECK_SHAPES = ("drum_deck",)  # a berthed craft stands on it
 SHAPE_BUDGET = 180  # the hull's collision shapes, all sections
+
+
+def _segment_gap(point: np.ndarray, a: np.ndarray, b: np.ndarray) -> float:
+    """How far ``point`` is from the segment ``a``-``b``."""
+    t = float(np.clip(np.dot(point - a, b - a) / np.dot(b - a, b - a), 0.0, 1.0))
+    return float(np.linalg.norm(point - (a + t * (b - a))))
 
 
 class RaiderStrikeCarrierBuildTests(unittest.TestCase):
@@ -113,7 +121,7 @@ class RaiderStrikeCarrierBuildTests(unittest.TestCase):
         np.testing.assert_allclose(at[:2], [0.0, 0.0], atol=1e-3)
         self.assertGreater(at[2], 0.95 * LENGTH, "at the stern, on the axis")
         self.assertEqual((engine["exhaust"], engine["share"], engine["section"]), ([0.0, 0.0, 1.0], 1.0, "engine"))
-        self.assertEqual(sorted(light["role"] for light in self.hp["lights"]), ["beacon", "port", "starboard", "top"])
+        self.assertEqual(sorted(light["role"] for light in self.hp["lights"]), ["bay", "beacon", "corner_glow", "port", "starboard", "top"])
 
     def test_the_jump_point_opens_ahead_of_the_bow_and_clears_the_hull(self) -> None:
         jump = self.hp["jump_point"]
@@ -218,10 +226,68 @@ class RaiderStrikeCarrierBuildTests(unittest.TestCase):
         self.assertEqual((b["capacity"], b["berths"]), (1, 1))
         self.assertEqual(b["berth_craft"], ["centauri_brezebel", "ea_shuttle", "ea_atmo_shuttle", "centauri_shuttle"])
         self.assertTrue(b["visitors"] and b["visitors_only"], "visiting craft only: the carrier's own fighters ride the cradles")
-        self.assertNotIn("doors", self.hp, "the mouth is open")
         hall = bay_interiors.halls(self.hp)[0]
         front = float((hall.centre + hall.axes[2] * hall.half[2] + self.offset)[2])
         self.assertAlmostEqual(abs(front), hull.hall_z()[0], places=2, msg="the hall begins behind the mouth's frame")
+
+    def test_the_bay_has_a_door_that_shuts_the_bore_behind_the_mouths_frame(self) -> None:
+        (door,) = self.hp["doors"]
+        self.assertEqual((door["name"], door["section"]), (f"{hull.BAY_NAME}_door", "drum"))
+        self.assertEqual((door["forward"], door["up"]), ([0.0, 0.0, -1.0], [0.0, 1.0, 0.0]), "it faces out of the mouth and rolls up")
+        at = self.authored(door["position"])
+        z0, z1 = hull.hall_z()
+        self.assertTrue(z0 < at[2] < z0 + 1.0, "just behind the frame's back, ahead of the berth")
+        half_w, half_h = hull.hall_half()
+        w, h, _thick = door["size_m"]
+        self.assertAlmostEqual(w, 2.0 * half_w, places=2, msg="as wide as the bore")
+        self.assertAlmostEqual(at[1] - 0.5 * h, hull.deck_y(), places=2, msg="it shuts on the landing deck")
+        self.assertAlmostEqual(at[1] + 0.5 * h, half_h, places=2, msg="and reaches the bore's roof")
+        self.assertGreater(door["roll_s"], 5.0, "a door this tall takes its time")
+        self.assertEqual(door["slats"], round(h / 0.9))
+        plating = color.linear_to_srgb(np.asarray(carrier_style().style.material("hull_panel").albedo, dtype=float))
+        np.testing.assert_allclose(door["colour"], plating, atol=1e-3, err_msg="the hull's plating colour, not a fighter bay's pale shutter")
+
+    def test_the_hall_has_a_dim_white_lamp_that_stays_lit(self) -> None:
+        (lamp,) = [light for light in self.hp["lights"] if light["role"] == "bay"]
+        self.assertEqual(lamp["name"], f"{hull.BAY_NAME}_light", "the name the game finds a bay's lamp by")
+        r, g, b = lamp["colour"]
+        self.assertTrue(min(r, g, b) > 0.9, "white")
+        self.assertTrue(0.0 < lamp["energy"] <= 8.0, "dim on the hall's dark steel")
+        self.assertLess(lamp["attenuation"], 1.0, "soft: it falls off little across the hall")
+        self.assertEqual(lamp["specular"], 0.0, "and leaves no hot spot on a wall")
+        steel = carrier_style().style.material("interior")
+        self.assertTrue(0.02 < max(steel.albedo) < 0.12, "the hall's walls are dark steel, not black: the lamp shows them")
+        self.assertGreater(steel.roughness_value, 0.8, "matte")
+        self.assertTrue(lamp["steady"], "lit with the door shut too: the bridge's gallery looks into the hall")
+        at = self.authored(lamp["position"])
+        z0, z1 = hull.hall_z()
+        np.testing.assert_allclose(at, [0.0, 0.5 * (hull.hall_half()[1] + hull.deck_y()), 0.5 * (z0 + z1)], atol=1e-2)
+        self.assertGreater(lamp["range_m"], z1 - z0, "it reaches the whole hall")
+
+    def test_the_hall_has_a_dim_red_glow_in_its_four_corners(self) -> None:
+        (glow,) = [light for light in self.hp["lights"] if light["role"] == hull.GLOW_ROLE]
+        self.assertEqual(glow["name"], f"{hull.BAY_NAME}_glow", "the name the game finds a bay's glow by")
+        r, g, b = glow["colour"]
+        self.assertTrue(r > 0.9 and max(g, b) < 0.2, "red")
+        self.assertLess(glow["level"], 0.4, "dim: no alarm lighting")
+        at = self.authored(glow["position"])
+        z0, z1 = hull.hall_z()
+        half_w, half_h = hull.hall_half()
+        np.testing.assert_allclose(at, [0.0, 0.5 * (half_h + hull.deck_y()), 0.5 * (z0 + z1)], atol=1e-2, err_msg="at the hall's middle")
+        self.assertAlmostEqual(glow["half_depth_m"], 0.5 * (z1 - z0), places=2)
+        outline = np.array(glow["outline"]) + at[:2]
+        self.assertAlmostEqual(float(outline[:, 1].min()), hull.deck_y(), places=2, msg="the outline stands on the landing deck")
+        self.assertAlmostEqual(float(outline[:, 1].max()), half_h, places=2, msg="and reaches the bore's roof")
+        self.assertAlmostEqual(float(np.abs(outline[:, 0]).max()), half_w, places=2)
+        x, y = outline[:, 0], outline[:, 1]
+        self.assertGreater(float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)), 0.0, "counter-clockwise: the game takes its left as the inside")
+        corners = np.array(glow["corners"]) + at[:2]
+        self.assertEqual(len(corners), 4)
+        self.assertEqual(sorted((bool(cx > 0), bool(cy > 0)) for cx, cy in corners), [(False, False), (False, True), (True, False), (True, True)])
+        for corner in corners:
+            gaps = [_segment_gap(corner, a, b) for a, b in zip(outline, np.roll(outline, -1, axis=0), strict=True)]
+            self.assertLess(min(gaps), 1e-2, "each corner lies on the hall's walls")
+        self.assertLess(glow["radius_m"], half_h, "a patch stays in its own corner")
 
     def test_the_bay_hall_is_on_the_interior_layer_clear_closed_and_as_deep_as_the_spec(self) -> None:
         bay_interiors.check(self, self.dir, self.manifest, self.hp, 1)
