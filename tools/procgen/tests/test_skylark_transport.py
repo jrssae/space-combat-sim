@@ -21,6 +21,7 @@ import numpy as np
 from tools.procgen.assets import ASSETS
 from tools.procgen.assets import skylark_transport as sky
 from tools.procgen.core import civilian as cv
+from tools.procgen.core import far_mesh
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.color import capture_albedo, linear_to_srgb
 from tools.procgen.core.context import BuildContext
@@ -121,6 +122,7 @@ class SkylarkTransportTests(unittest.TestCase):
             expected |= {f"{stem}.glb"} | {f"{stem}_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         # The hull's low texture set (M5-T40); the turret has no layouts, so one set.
         expected |= {f"skylark_transport_{k}_low.png{x}" for k in ("albedo", "normal", "orm") for x in ("", ".import")}
+        expected |= {"skylark_transport_far.glb"} | {f"skylark_transport_far_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         for entry in self.hp["chunks"]:
             expected |= {entry["mesh"], entry["obj"], entry["obj"].replace(".obj", ".mtl")}
         turret = self.manifest["turret"]
@@ -134,6 +136,18 @@ class SkylarkTransportTests(unittest.TestCase):
         self.assertEqual(self.out_a.warnings, ())
         for key in ("lods", "counts", "sampling", "paint_mesh", "chunk_lod"):
             self.assertNotIn(key, self.manifest)
+
+    def test_the_far_mesh_is_a_fifth_of_the_hull_with_most_of_its_outline(self) -> None:
+        # M10-T135: the importer's levels leave 23 k triangles out to a dot. Its thin nacelles and claws keep the front view under
+        # the generator's 0.95 at any grid, so the floor here is the measured 0.93.
+        lods = self.manifest["mesh"]["lods"]
+        self.assertEqual(len(lods), 1)
+        far = lods[0]
+        self.assertEqual(far["file"], "skylark_transport_far.glb")
+        self.assertTrue((self.dir_a / far["file"]).is_file())
+        self.assertLess(far["triangles"] * 4, self.manifest["mesh"]["triangles"])
+        self.assertGreaterEqual(min(far["outline_iou"].values()), 0.93)
+        self.assertEqual(far["from_m"], far_mesh.far_from_m(self.length))
 
     def test_the_default_atlas_lands_under_five_centimetres_a_texel(self) -> None:
         parts = [TexturedPart(sp.drawn(p.part.mesh), phase_steps(p.name, False), (), p.name) for p in cv.with_twins(sp.assemble(sky.STYLE))]

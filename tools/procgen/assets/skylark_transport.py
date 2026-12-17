@@ -42,6 +42,7 @@ from ..parts.turret import write_turret
 from ..styles.ea_civilian import ea_civilian
 
 ASSET_ID = "skylark_transport"
+FAR_CLASS = "cruiser"  # the class whose far triangles the far mesh takes (the hull has no class budget of its own)
 GENERATOR_VERSION = 3  # 2: textured meshes (M5-T27); 3: measured off the reference (M10-T97)
 OBJ_NAME = f"{ASSET_ID}.obj"
 HARDPOINTS_NAME = "hardpoints.json"
@@ -284,5 +285,6 @@ def build(ctx: BuildContext) -> AssetOutputs:
             "turret": turret_entry,
         },
     )
+    files += cv.add_far_mesh(ctx, manifest, FAR_CLASS)  # 23 k triangles in the importer's levels all the way out to a dot
     files.append(write_manifest(out_dir, manifest))
     return AssetOutputs(ASSET_ID, out_dir, manifest, tuple(files), ())

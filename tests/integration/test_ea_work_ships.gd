@@ -158,6 +158,10 @@ func test_in_play_each_is_an_earth_alliance_civilian_that_breaks_into_its_chunks
 			var tint: Dictionary = MeshAssets.band_tint_of(c.ship.spec.asset_id)
 			var worn: float = float(c.ship.hull.get_instance_shader_parameter(HullSheenMaterial.VARIANT_PARAMETER))
 			assert_eq(worn, float(BandTintMaterial.variant(tint, c.display_name)), "the Panama wears its name's accent (M10-T97)")
+			var far := c.ship.get_node_or_null(^"HullFar") as MeshInstance3D
+			assert_not_null(far, "the Panama draws a far mesh past %s m (M10-T135)" % MeshAssets.far_lod_of(c.ship.spec.asset_id).get("from_m"))
+			if far != null:
+				assert_eq(float(far.get_instance_shader_parameter(HullSheenMaterial.VARIANT_PARAMETER)), worn, "in the same accent")
 			var lights := c.ship.get_node(^"RunningLights") as RunningLights
 			assert_eq(lights.marker_count(), 3 + (c.ship.get_hardpoints().nav_lights["corners"] as Array).size(), "its red corner lamps")
 			assert_gt((c.ship.get_hardpoints().nav_lights["corners"] as Array).size(), 3, "a lamp at each corner (Q130)")

@@ -272,7 +272,8 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
 PANAMA = Craft(PANAMA_ID, PANAMA_SPACING_M, ("bow", "hold_fore", "hold_aft", "stern"), PANAMA_LOOK, pp.assemble, dress_panama, pp.AXIS_Y,
                (("l", "left", "engine_l", pp.ENGINE_EXIT_R), ("r", "right", "engine_r", pp.ENGINE_EXIT_R)), 0.0,
                (2.7, pp.AXIS_Y, 14.32, 0.68), panama_ports, panama_lights, panama_joints, panama_docks,
-               ship_class="cruiser", atlas_px=4096, drawn=pp.drawn, surface=lambda: {"band_tint": panama_band_tint()})  # fmt: skip
+               ship_class="cruiser", atlas_px=4096, drawn=pp.drawn, surface=lambda: {"band_tint": panama_band_tint()},
+               far_mesh=True)  # fmt: skip
 TENDER = Craft(TENDER_ID, 0.4, ("body", "stern", "boom_l", "boom_r", "claws_l", "claws_r"), TENDER_LOOK, tp.assemble, dress_tender, tp.POD_AT[1],
                (("l", "left", "pod_l", 1.4), ("r", "right", "pod_r", 1.4)), 0.0, (tp.POD_AT[0], tp.POD_AT[1], tp.POD_Z[0] + 1.3, 1.4),
                tender_ports, tender_lights, tender_joints, no_docks, scale=TENDER_LENGTH_M / tp.LENGTH_M)  # fmt: skip

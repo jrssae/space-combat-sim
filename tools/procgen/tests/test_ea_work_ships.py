@@ -20,6 +20,7 @@ from tools.procgen.assets import ASSETS
 from tools.procgen.assets import ea_shuttles as es
 from tools.procgen.assets import ea_work_ships as ws
 from tools.procgen.core import civilian as cv
+from tools.procgen.core import far_mesh
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.color import capture_albedo
 from tools.procgen.core.budgets import CLASS_BUDGETS, LOW_SHRINK, low_set_mb, over_budget, texture_mb
@@ -306,6 +307,19 @@ class EaPanamaTests(WorkShipChecks, unittest.TestCase):
         size = image.shape[0]
         texel = image[np.clip((uvs[:, 1] * size).astype(int), 0, size - 1), np.clip((uvs[:, 0] * size).astype(int), 0, size - 1)]
         return points[texel[:, :3].max(axis=1) > 40.0 / 255.0] + self.offset
+
+    def test_the_far_mesh_keeps_the_outline_on_a_coarser_grid(self) -> None:
+        # M10-T135: 9.9 k triangles in the importer's levels out to 10 km; the full grid made 4.3 k at an outline of 0.94.
+        lods = self.manifest["mesh"]["lods"]
+        self.assertEqual(len(lods), 1)
+        far = lods[0]
+        self.assertEqual(far["file"], "ea_panama_far.glb")
+        self.assertTrue((self.dir_a / far["file"]).is_file())
+        self.assertLessEqual(far["triangles"], 2 * far_mesh.far_triangles("cruiser"))
+        self.assertLess(far["triangles"] * 2, self.manifest["mesh"]["triangles"])
+        self.assertGreaterEqual(min(far["outline_iou"].values()), far_mesh.OUTLINE_MIN)
+        self.assertEqual(far["from_m"], far_mesh.far_from_m(self.hp["length_m"]))
+        self.assertIn("band_tint", far["surfaces"][0], "the far mesh keeps the ship's repainted band")
 
     def test_the_look_is_the_shows_pale_roof_dark_tubes_and_tan_domes(self) -> None:
         self.assertIs(self.CRAFT.look, PANAMA_LOOK)
