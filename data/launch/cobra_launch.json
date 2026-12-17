@@ -681,7 +681,7 @@
         "actor": "bay",
         "offset": [
          0,
-         12,
+         0,
          0
         ]
        },
@@ -829,7 +829,7 @@
      ],
      "gif": "multiple 1.0 s and 8.5 s: the row of doors opening",
      "row": true,
-     "subject": "row",
+     "subject": "fighter",
      "move": "beside the doors aft of the Fury's door, high, following it out with the lens closing in (fov 55-20)"
     },
     {
@@ -905,7 +905,7 @@
       "color": "#FFF2E0"
      },
      "row": true,
-     "subject": "row",
+     "subject": "fighter",
      "move": "low over the arm aft of the door, sliding forward and following the Fury out, the lens closing in (fov 50-18)"
     },
     {
@@ -1046,7 +1046,7 @@
       }
      ],
      "row": true,
-     "subject": "row",
+     "subject": "fighter",
      "move": "wide on the far side of the row, aft of the door, following the Fury out, the lens closing in (fov 58-22)"
     },
     {
@@ -1116,6 +1116,7 @@
      "id": "drop_pan",
      "weight": 1.0,
      "row": true,
+     "subject": "fighter",
      "move": "side-on 70 m off the arm, panning forward with the Fury as it drops out, the lens closing in (fov 32-12)",
      "keys": [
       {

@@ -295,6 +295,7 @@
      "id": "sq_drop_row",
      "weight": 2.0,
      "row": true,
+     "subject": "fighter",
      "keys": [
       {
        "t": 0.0,
@@ -423,6 +424,7 @@
      "id": "sq_drop_pan",
      "weight": 1.0,
      "row": true,
+     "subject": "fighter",
      "move": "side-on 70 m off the arm, panning forward with the lead as it drops out, the lens closing in (fov 40-10)",
      "keys": [
       {
@@ -822,6 +824,7 @@
      "id": "sq_wave2_row",
      "weight": 1.0,
      "row": true,
+     "subject": "fighter",
      "keys": [
       {
        "t": 0.0,
