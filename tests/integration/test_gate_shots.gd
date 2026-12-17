@@ -319,3 +319,45 @@ func _assert_short(starts: Array[float], limits: Array[float], end_s: float, lab
 		if i + 1 < starts.size():
 			assert_gte(until - starts[i], GateShotPool.MIN_HOLD_S - 1e-3, "%s: take %d only %.2f s (no take under 1 s)" % [label, i,
 					until - starts[i]])
+
+
+# The hold's guard against an empty throat: a take never starts on a wingman already past the mouth (the gate's own take instead
+# when every wingman is), and a take watching one gives way, after its second, once that wingman is deep in the funnel.
+func test_a_hold_take_never_watches_a_wingman_gone_into_the_funnel() -> void:
+	await _start()
+	var frame: Transform3D = gate.vortex.true_frame()
+	var outside := Transform3D(frame.basis, frame * Vector3(0.0, 0.0, -300.0))
+	var in_funnel := Transform3D(frame.basis, frame * Vector3(0.0, 0.0, GateShotDirector.HOLD_GONE_M + 80.0))
+	var poses: Dictionary = {GateShotPool.WINGMAN_ACTOR: outside, GateShotPool.LAST_WINGMAN_ACTOR: in_funnel}
+	var ctx: Dictionary = {
+		"gate": gate, "ship": main.ship, "gate_actor": "gate", "lead_pose": outside, "planet": null,
+		"space": main.world.get_world_3d().direct_space_state,
+		"lead_pose_now": func() -> Transform3D: return poses[GateShotPool.WINGMAN_ACTOR],
+		"last_pose_now": func() -> Transform3D: return poses[GateShotPool.LAST_WINGMAN_ACTOR],
+		"hold_order": func() -> PackedStringArray: return PackedStringArray(["beside_pair", "follow_in"]),
+	}
+	var director := GateShotDirector.new()
+	director.actor_pose = func(actor: String) -> Variant: return poses.get(actor, frame)
+	var play: Callable = func(_shot: CinematicShot) -> void: pass
+	director.begin_hold(ctx, play)
+	assert_eq(director.last_id(), "follow_in", "beside_pair would watch the last wingman, already in the funnel: passed over")
+	var dt: float = 1.0 / 60.0
+	for i: int in roundi(0.5 / dt):
+		director.tick(dt, play)
+	poses[GateShotPool.WINGMAN_ACTOR] = in_funnel  # the one it watches goes in
+	for i: int in roundi(0.4 / dt):
+		director.tick(dt, play)
+	assert_eq(director.last_id(), "follow_in", "held for its second")
+	for i: int in roundi(0.2 / dt):
+		director.tick(dt, play)
+	assert_eq(director.last_id(), GateShotDirector.HOLD_GATE_TAKE, "then the gate, not the empty throat")
+	assert_eq(director.played_in(GateShotPool.HOLD), 2)
+	var again := GateShotDirector.new()
+	again.actor_pose = director.actor_pose
+	again.begin_hold(ctx, play)
+	assert_eq(again.last_id(), GateShotDirector.HOLD_GATE_TAKE, "every wingman past the mouth: the gate's own take")
+	assert_eq(again.pin("gate_side", "side_rim", "rim_entry"), "", "the mouth's entry take can be pinned for a look review")
+	assert_ne(again.pin("gate_side", "side_rim", "side_rim"), "", "but not as the take it follows")
+	assert_ne(again.pin_hold(PackedStringArray(["nope"])), "", "an unknown hold take is refused")
+	assert_eq(again.pin_hold(PackedStringArray(["long_lens", "exterior"])), "")
+	assert_eq(again.pinned_hold, PackedStringArray(["long_lens", "exterior"]))

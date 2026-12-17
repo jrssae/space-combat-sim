@@ -217,6 +217,9 @@ func hold_context() -> Dictionary:
 		"lead_pose_now": func() -> Transform3D:
 			var now: Combatant = _wing_jump.lead()
 			return now.ship.global_transform if now != null else jump_gate.vortex.true_frame(),
+		"last_pose_now": func() -> Transform3D:
+			var last: Combatant = _wing_jump.last()
+			return last.ship.global_transform if last != null else jump_gate.vortex.true_frame(),
 		"space": services.world.get_world_3d().direct_space_state,
 		"planet": services.flight_reference.body_near(jump_gate.global_position) if services.flight_reference != null else null,
 		"seed_extra": roundi(SimClock.now() * 10.0),

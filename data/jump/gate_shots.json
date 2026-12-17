@@ -380,17 +380,22 @@
     {
      "t": 0,
      "position": {
-      "actor": "gate",
+      "actor": "player",
       "offset": [
-       20,
-       -380,
-       -90
+       0,
+       -35,
+       18
       ]
      },
      "look_at": {
-      "actor": "player"
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       -3
+      ]
      },
-     "fov": 10,
+     "fov": 45,
      "up": {
       "actor": "gate",
       "direction": [
@@ -403,17 +408,22 @@
     {
      "t": 2.9,
      "position": {
-      "actor": "gate",
+      "actor": "player",
       "offset": [
-       25,
-       -375,
-       -80
+       0,
+       -42,
+       32
       ]
      },
      "look_at": {
-      "actor": "player"
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       -3
+      ]
      },
-     "fov": 10,
+     "fov": 42,
      "up": {
       "actor": "gate",
       "direction": [
@@ -524,32 +534,42 @@
     {
      "t": 0,
      "position": {
-      "actor": "gate",
+      "actor": "player",
       "offset": [
-       -1100,
-       25,
-       -90
+       -50,
+       6,
+       50
       ]
      },
      "look_at": {
-      "actor": "player"
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       -15
+      ]
      },
-     "fov": 3
+     "fov": 20
     },
     {
      "t": 2.9,
      "position": {
-      "actor": "gate",
+      "actor": "player",
       "offset": [
-       -1095,
-       24,
-       -70
+       -44,
+       5,
+       40
       ]
      },
      "look_at": {
-      "actor": "player"
+      "actor": "player",
+      "offset": [
+       0,
+       0,
+       -15
+      ]
      },
-     "fov": 2.5
+     "fov": 19
     }
    ]
   }
@@ -899,40 +919,40 @@
      "position": {
       "actor": "gate",
       "offset": [
-       -700,
-       300,
-       -800
+       -1400,
+       650,
+       -2700
       ]
      },
      "look_at": {
       "actor": "gate",
       "offset": [
-       132,
-       122,
-       -349
+       0,
+       0,
+       200
       ]
      },
-     "fov": 30
+     "fov": 36
     },
     {
      "t": 2.9,
      "position": {
       "actor": "gate",
       "offset": [
-       -640,
-       270,
-       -740
+       -1340,
+       620,
+       -2600
       ]
      },
      "look_at": {
       "actor": "gate",
       "offset": [
-       102,
-       122,
-       -379
+       0,
+       0,
+       200
       ]
      },
-     "fov": 27
+     "fov": 34
     }
    ],
    "max_s": 1.4
@@ -1000,7 +1020,7 @@
       "offset": [
        0,
        0,
-       -70
+       -35
       ]
      },
      "fov": 50,
@@ -1021,7 +1041,7 @@
       "offset": [
        0,
        0,
-       -70
+       -35
       ]
      },
      "fov": 50,
@@ -1082,9 +1102,9 @@
      "position": {
       "actor": "last_wingman",
       "offset": [
-       -120,
-       15,
-       60
+       -65,
+       10,
+       25
       ]
      },
      "look_at": {
@@ -1092,19 +1112,19 @@
       "offset": [
        0,
        0,
-       -80
+       -8
       ]
      },
-     "fov": 45
+     "fov": 33
     },
     {
      "t": 2.9,
      "position": {
       "actor": "last_wingman",
       "offset": [
-       -115,
-       14,
-       55
+       -60,
+       9,
+       20
       ]
      },
      "look_at": {
@@ -1112,10 +1132,10 @@
       "offset": [
        0,
        0,
-       -80
+       -8
       ]
      },
-     "fov": 43
+     "fov": 32
     }
    ],
    "max_s": 1.6
@@ -1126,32 +1146,32 @@
     {
      "t": 0,
      "position": {
-      "actor": "gate",
+      "actor": "wingman",
       "offset": [
-       650,
-       450,
-       -1300
+       130,
+       30,
+       150
       ]
      },
      "look_at": {
       "actor": "wingman"
      },
-     "fov": 18
+     "fov": 9
     },
     {
      "t": 2.9,
      "position": {
-      "actor": "gate",
+      "actor": "wingman",
       "offset": [
-       650,
-       450,
-       -1300
+       125,
+       28,
+       140
       ]
      },
      "look_at": {
       "actor": "wingman"
      },
-     "fov": 18
+     "fov": 9
     }
    ]
   }

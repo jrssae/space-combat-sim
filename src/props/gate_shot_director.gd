@@ -37,6 +37,11 @@ const MAX_BLOCKED_SHARE: float = 0.2
 const SOLID_MASK: int = CollisionLayers.ROCK | CollisionLayers.CAPITAL
 ## A jump never opens on a take one of the last this many jumps opened on (Q137), while another opener is legal.
 const OPENER_WINDOW: int = 2
+## A hold take watching a wingman gives way once that wingman is this far into the funnel, m (beyond it, a speck in the throat),
+## after its second; and no hold take starts on a wingman already past the mouth.
+const HOLD_GONE_M: float = 40.0
+## The hold's take on the gate alone, for when no wingman can be watched.
+const HOLD_GATE_TAKE: String = "exterior"
 
 var pool: GateShotPool = GateShotPool.load_file()
 ## Jumps begun so far (each jump's seed), and the opening takes of the last jump's run-in and way back out.
@@ -47,9 +52,12 @@ var last_opening: String = ""
 var openings: PackedStringArray = PackedStringArray()
 var opener_bag: PackedStringArray = PackedStringArray()
 var last_arrival_opening: String = ""
-## Takes every jump opens its run-in and its way out with instead of a pick (`gate shots`, for captures and look reviews).
+## Takes every jump opens its run-in and its way out with instead of a pick (`gate shots`, for captures and look reviews): the
+## approach's first, the mouth's first and, when given, the mouth's second (the entry's).
 var pinned: PackedStringArray = PackedStringArray()
 var pinned_arrival: String = ""
+## The hold's takes in this order instead of the host's (`gate shots hold:`, for look reviews); empty: the host's order.
+var pinned_hold: PackedStringArray = PackedStringArray()
 ## This jump's takes in order: `{slot, id, at_s}`, `at_s` on the stage's clock.
 var played: Array[Dictionary] = []
 ## Seconds into the current stage (the run-in with its ring, or the way back).
@@ -68,6 +76,7 @@ var _arrival_s: float = INF  # the predicted entry, on the run-in's clock
 var _next_cut: float = INF  # when the take on screen gives way
 var _stage: StringName = &""  # the slot of the take on screen
 var _take_at: float = 0.0
+var _cut_early_for: float = -1.0  # the take on screen's start, once it was cut short for a wingman gone in
 var _holding: bool = false  # the ring's flash: no more cuts until the arrival side
 var _out_end: float = INF  # when control returns, on the way back's clock (set by the first `on_placed`)
 var _clear: Dictionary = {}  # "slot/id" -> bool, per stage
@@ -166,20 +175,45 @@ func tick(delta: float, play: Callable) -> void:
 	if _stage == &"":
 		return
 	clock_s += delta
+	if _stage == GateShotPool.HOLD and not _holding and clock_s - _take_at >= GateShotPool.MIN_HOLD_S and not played.is_empty() \
+			and _cut_early_for != _take_at and _watched_depth_m(String(played.back()["id"]), false) >= HOLD_GONE_M:
+		_cut_early_for = _take_at  # once: if nothing else can be cut to, it plays on
+		_next_cut = clock_s  # the wingman it watches is deep in the funnel: no empty throat on screen
 	if clock_s >= _next_cut and not _holding:
 		_cut(play)
 
 
-## Pins the run-in's opening takes (`approach` and `mouth`; "" for both: picked again). "" or why a name is unknown.
-func pin(approach: String, mouth: String) -> String:
+## Pins the run-in's opening takes (`approach` and `mouth`, and `entry`, the mouth's second, when given; "" for all: picked
+## again). "" or why a name is unknown.
+func pin(approach: String, mouth: String, entry: String = "") -> String:
 	if approach.is_empty() and mouth.is_empty():
 		pinned = PackedStringArray()
 		return ""
-	if not pool.ids(GateShotPool.APPROACH).has(approach) or not pool.ids(GateShotPool.MOUTH).has(mouth):
-		return "approach takes: %s; mouth takes: %s" % [", ".join(pool.ids(GateShotPool.APPROACH)),
-				", ".join(pool.ids(GateShotPool.MOUTH))]
-	pinned = PackedStringArray([approach, mouth])
+	var mouths: PackedStringArray = pool.ids(GateShotPool.MOUTH)
+	if not pool.ids(GateShotPool.APPROACH).has(approach) or not mouths.has(mouth) \
+			or not (entry.is_empty() or mouths.has(entry) and entry != mouth):
+		return "approach takes: %s; mouth takes: %s" % [", ".join(pool.ids(GateShotPool.APPROACH)), ", ".join(mouths)]
+	pinned = PackedStringArray([approach, mouth] if entry.is_empty() else [approach, mouth, entry])
 	return ""
+
+
+## Pins the hold's takes to `ids`, in this order (empty: the host's order again). "" or why a name is unknown.
+func pin_hold(ids: PackedStringArray) -> String:
+	for id: String in ids:
+		if not pool.ids(GateShotPool.HOLD).has(id):
+			return "hold takes: %s" % ", ".join(pool.ids(GateShotPool.HOLD))
+	pinned_hold = ids
+	return ""
+
+
+## The slot of the take on screen (&"" between jumps).
+func stage() -> StringName:
+	return _stage
+
+
+## Seconds from now to where this stage's takes were planned to end (INF: open-ended, or no stage).
+func planned_left_s() -> float:
+	return float(_segments.back()["end"]) - clock_s if not _segments.is_empty() else INF
 
 
 ## Ends every take: the schedule is dropped and `stop_camera` ends the one on screen.
@@ -346,14 +380,43 @@ func _cut(play: Callable) -> void:
 # The hold's take: the first of the host's order that is clear, not the one before and on a new angle (M8-T17; the angle rule
 # gives way when none is).
 func _hold_pick(previous: String) -> String:
-	var order: PackedStringArray = (_ctx["hold_order"] as Callable).call()
+	var order: PackedStringArray = pinned_hold if not pinned_hold.is_empty() else (_ctx["hold_order"] as Callable).call()
 	var fresh: Callable = _fresh_angle_test()
 	for strict: bool in [true, false]:
 		for id: String in order:
-			if id != previous and pool.ids(GateShotPool.HOLD).has(id) and _usable(GateShotPool.HOLD, id) \
-					and (not strict or fresh.call(GateShotPool.HOLD, id)):
+			if id != previous and pool.ids(GateShotPool.HOLD).has(id) and _watched_depth_m(id, true) < 0.0 \
+					and _usable(GateShotPool.HOLD, id) and (not strict or fresh.call(GateShotPool.HOLD, id)):
 				return id
-	return order[0] if not order.is_empty() and order[0] != previous else ""
+	for id: String in order:
+		if id != previous and _watched_depth_m(id, true) < 0.0:
+			return id
+	# Every wingman it could watch is past the mouth: the gate itself.
+	return HOLD_GATE_TAKE if previous != HOLD_GATE_TAKE and pool.ids(GateShotPool.HOLD).has(HOLD_GATE_TAKE) else ""
+
+
+# How far past the mouth the wingman a hold take watches is, m (gate-local depth; -INF when it watches none or its pose is not
+# known). `now`: where the wingman it would watch if cut to now is (the host's `lead_pose_now` and `last_pose_now`), else
+# where the take on screen sees it.
+func _watched_depth_m(id: String, now: bool) -> float:
+	var gate: Variant = _ctx.get("gate")
+	if not gate is Jumpgate or not is_instance_valid(gate):
+		return -INF
+	var deepest: float = -INF
+	for key: Dictionary in pool.keys(GateShotPool.HOLD, id, String(_ctx.get("gate_actor", ""))):
+		for part: String in ["position", "look_at"]:
+			var actor: String = String((key.get(part, {}) as Dictionary).get("actor", ""))
+			if actor != GateShotPool.WINGMAN_ACTOR and actor != GateShotPool.LAST_WINGMAN_ACTOR:
+				continue
+			var pose: Variant = null
+			if now:
+				var source: Variant = _ctx.get("lead_pose_now" if actor == GateShotPool.WINGMAN_ACTOR else "last_pose_now")
+				pose = (source as Callable).call() if source is Callable else null
+			elif actor_pose.is_valid():
+				pose = actor_pose.call(actor)
+			if pose is Transform3D:
+				var local: Vector3 = (gate as Jumpgate).vortex.true_frame().affine_inverse() * (pose as Transform3D).origin
+				deepest = maxf(deepest, local.z)
+	return deepest
 
 
 # The run-in's opening (Q137): among the openers on a new angle and clear (else on a new angle, else clear), one this round has
@@ -436,11 +499,13 @@ func played_in(slot: StringName) -> int:
 
 # A pinned opening take for this stage, if one is pinned and the stage has not opened yet.
 func _pinned_for(slot: StringName, used: PackedStringArray) -> String:
+	if slot == GateShotPool.MOUTH and used.size() == 1 and pinned.size() == 3:
+		return pinned[2]
 	if not used.is_empty():
 		return ""
 	if slot == GateShotPool.APPROACH and pinned.size() == 2:
 		return pinned[0]
-	if slot == GateShotPool.MOUTH and pinned.size() == 2:
+	if slot == GateShotPool.MOUTH and pinned.size() >= 2:
 		return pinned[1]
 	if slot == GateShotPool.ARRIVAL_OPEN or slot == GateShotPool.ARRIVAL_OUT:
 		return pinned_arrival if pool.ids(slot).has(pinned_arrival) else ""

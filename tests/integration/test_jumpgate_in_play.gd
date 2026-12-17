@@ -103,8 +103,8 @@ func test_the_player_jumps_out_and_comes_back_through_the_blue_vortex() -> void:
 						"it comes back out of the funnel's ring (M6-T22)")
 			var local: Vector3 = gate.local_of(main.ship.global_position)
 			var shots: GateShotDirector = main.gates.shots
-			if shots._stage == GateShotPool.ARRIVAL_OUT and not shots._segments.is_empty():
-				planned_left_s = float(shots._segments[0]["end"]) - shots.clock_s
+			if shots.stage() == GateShotPool.ARRIVAL_OUT:
+				planned_left_s = shots.planned_left_s()
 			came_out_ahead = came_out_ahead or (local.z < 0.0
 					and main.ship.linear_velocity.dot(gate.global_basis * Vector3.FORWARD) > 100.0)
 		if not main.gates.jump.is_active():

@@ -59,7 +59,7 @@ static func register(owner: JumpgateHost) -> JumpgateConsole:
 func _register() -> void:
 	var registry: ConsoleRegistry = DebugConsole.registry
 	registry.register_command(ConsoleCommand.new(&"gate",
-			"The jumpgate: status, open <arrival|departure> [hold seconds] (the vortex, after the arms' activation), close, jump (start the player's jump through it, from within 2 km, farther closing fast: state gate.reach_m), cancel (end the jump), target (select it), approach [km] (put the player 6 km in front of it, facing it, or that many km), view <front|three_quarter|close|tip|run_in|side|behind|reference|off> (hold the camera on it for captures), trap [raider|player] (a ship at rest deep in the funnel: the next opening destroys it, jump points kill), shots <approach>,<mouth>|auto|arrive:<id>|arrive:auto (open every run-in and mouth stage, or the way back out, with those takes; auto picks again)",
+			"The jumpgate: status, open <arrival|departure> [hold seconds] (the vortex, after the arms' activation), close, jump (start the player's jump through it, from within 2 km, farther closing fast: state gate.reach_m), cancel (end the jump), target (select it), approach [km] (put the player 6 km in front of it, facing it, or that many km), view <front|three_quarter|close|tip|run_in|side|behind|reference|off> (hold the camera on it for captures), trap [raider|player] (a ship at rest deep in the funnel: the next opening destroys it, jump points kill), shots <approach>,<mouth>[,<entry>]|auto|arrive:<id>|arrive:auto|hold:<id>,<id>...|hold:auto (open every run-in and mouth stage, the mouth's second take, or the way back out with those takes, or play the wingmen's hold in that order; auto picks again)",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"status"),
 			ConsoleArg.string_optional(&"option", null),
 			ConsoleArg.float_optional(&"hold_s", CONSOLE_HOLD_S, 0.0, 600.0)] as Array[ConsoleArg]), run_gate, host)
@@ -387,13 +387,21 @@ func run_gate(args: Dictionary) -> ConsoleResult:
 							", ".join(host.shots.pool.ids(GateShotPool.ARRIVAL_OUT))])
 				host.shots.pinned_arrival = "" if arrive == "auto" else arrive
 				return ConsoleResult.line("arrival shot: %s" % (arrive if arrive != "auto" else "picked per jump"))
+			if option.begins_with("hold:"):
+				var held: String = option.trim_prefix("hold:")
+				var order: PackedStringArray = held.split(",", false) if held != "auto" else PackedStringArray()
+				var bad: String = host.shots.pin_hold(order)
+				if not bad.is_empty():
+					return ConsoleResult.failure("%s; auto" % bad)
+				return ConsoleResult.line("hold shots: %s" % (", ".join(order) if not order.is_empty() else "the wingmen's order"))
 			var names: PackedStringArray = option.split(",", false) if option != "auto" else PackedStringArray()
-			if option != "auto" and names.size() != 2:
-				return ConsoleResult.failure("gate shots <approach>,<mouth>|auto; %s" % host.shots.pin("?", "?"))
-			var why: String = host.shots.pin(names[0], names[1]) if names.size() == 2 else host.shots.pin("", "")
+			if option != "auto" and (names.size() < 2 or names.size() > 3):
+				return ConsoleResult.failure("gate shots <approach>,<mouth>[,<entry>]|auto; %s" % host.shots.pin("?", "?"))
+			var why: String = host.shots.pin(names[0], names[1], names[2] if names.size() == 3 else "") if names.size() >= 2 \
+					else host.shots.pin("", "")
 			if not why.is_empty():
 				return ConsoleResult.failure(why)
-			return ConsoleResult.line("run-in opens with: %s" % (" then ".join(names) if names.size() == 2 else "picked per jump"))
+			return ConsoleResult.line("run-in opens with: %s" % (" then ".join(names) if names.size() >= 2 else "picked per jump"))
 		&"close":
 			g.vortex.close()
 			return ConsoleResult.line("vortex closing (%s)" % g.vortex.phase_name())
