@@ -61,7 +61,13 @@ func test_launch_wing_sends_twelve_starfuries_in_two_waves() -> void:
 	assert_true(await _until(func() -> bool: return seq.fighter("ZETA 1")["phase"] == LaunchSequence.Phase.RELEASED, 1500),
 			"the first wave goes")
 	assert_ne(first.collision_layer, 0, "and flies free")
-	assert_true(await _until(func() -> bool: return seq.fighter("ZETA 7")["phase"] != LaunchSequence.Phase.STAGED, 60),
+	var wait_ticks: int = 60
+	if bool((seq.bays[0] as Dictionary).get("conveyor", false)):
+		# On a track the whole second row moves together, once the first wave has gone and its arms are back up (T140).
+		assert_true(await _until(func() -> bool: return seq.first_wave_done_s >= 0.0, 1500), "the whole first wave goes")
+		assert_eq(seq.fighter("ZETA 7")["phase"], LaunchSequence.Phase.STAGED, "the second row waits while the arms swing back up")
+		wait_ticks += ceili(LaunchSequence.ARM_RETURN_S / DT)
+	assert_true(await _until(func() -> bool: return seq.fighter("ZETA 7")["phase"] != LaunchSequence.Phase.STAGED, wait_ticks),
 			"the second row moves up once its rack is empty")
 
 
