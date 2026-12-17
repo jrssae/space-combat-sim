@@ -21,9 +21,10 @@ const SAMPLE_S: float = 0.25
 ## From the mouth to the ring (the jump's swallow, `GateJump.SWALLOW_S`).
 static var FUNNEL_S: float = GateJump.SWALLOW_S
 ## The ship bursts out about this long after the arrival is asked for: the arms' lead-in (the pylons' glow, from the cut), the
-## blue flash and the start of the unfolding.
-const OPEN_S: float = 3.8
-## The way out until control returns: a second through the funnel, then 500 m on at 200 m/s (or 3 s).
+## blue flash and the start of the unfolding (measured at the gate: the way-out takes may start about 4.5 s after the cut).
+const OPEN_S: float = 4.5
+## The way out until control returns: a second through the funnel, then 500 m on at 200 m/s (or 3 s). The host gives the real
+## one (`on_placed`); this is for a caller that does not.
 const OUT_S: float = 3.5
 ## A take before the entry gives way this long before it; a cut this soon after it still counts as the entry's.
 const ENTRY_LEAD_S: float = 0.2
@@ -68,6 +69,7 @@ var _next_cut: float = INF  # when the take on screen gives way
 var _stage: StringName = &""  # the slot of the take on screen
 var _take_at: float = 0.0
 var _holding: bool = false  # the ring's flash: no more cuts until the arrival side
+var _out_end: float = INF  # when control returns, on the way back's clock (set by the first `on_placed`)
 var _clear: Dictionary = {}  # "slot/id" -> bool, per stage
 var _new_place: bool = false  # the next cut is to the arrival side: no angle on screen to differ from
 
@@ -105,6 +107,7 @@ func begin_arrival(ctx: Dictionary, play: Callable) -> String:
 	_clear.clear()
 	_holding = false
 	_stage_start(GateShotPool.ARRIVAL_OPEN, OPEN_S)
+	_out_end = INF
 	_new_place = true
 	_cut(play)
 	_new_place = false
@@ -135,11 +138,20 @@ func freeze() -> void:
 	_holding = true
 
 
-## The gate has placed the ship in the funnel: takes of it coming out.
-func on_placed(play: Callable) -> void:
-	if _stage != GateShotPool.ARRIVAL_OPEN or clock_s - _take_at < _least_hold_s():
+## The gate has placed the ship in the funnel: takes of it coming out. `out_s`: from this first call until control returns, so
+## the way out's takes share the time that is really left and none is cut off under its second at the end.
+func on_placed(play: Callable, out_s: float = OUT_S) -> void:
+	if _stage != GateShotPool.ARRIVAL_OPEN:
+		return
+	if _out_end == INF:
+		_out_end = clock_s + out_s
+	if clock_s - _take_at < _least_hold_s():
 		return  # the host asks every tick: the cut comes once the take on screen has had its second (a feature its 2.5 s)
-	_stage_start(GateShotPool.ARRIVAL_OUT, OUT_S)
+	var left: float = _out_end - clock_s
+	if left < GateShotPool.MIN_HOLD_S:
+		_holding = true  # too little left for a take of its own: the one on screen plays on to the end
+		return
+	_stage_start(GateShotPool.ARRIVAL_OUT, left)
 	_cut(play)
 
 

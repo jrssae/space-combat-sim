@@ -296,8 +296,12 @@ func step_player(delta: float) -> FlightCommand:
 		camera.aim_wing_lights()
 		if (jump.state == GateJump.State.ARRIVING or jump.state == GateJump.State.CLEARING) and ship.visible:
 			var transits: VortexTransits = VortexTransits.of(services.world)
-			if transits == null or transits.emerges_in_s(ship) <= JumpgateCamera.SHOT_LEAD_S or not transits.is_passing(ship):
-				shots.on_placed(camera.play)  # the way out's takes start just before the ship comes out, to catch the white core
+			# With no transits the ship is already out: no wait for it to emerge.
+			var emerge_s: float = transits.emerges_in_s(ship) if transits != null else 0.0
+			if transits == null or emerge_s <= JumpgateCamera.SHOT_LEAD_S or not transits.is_passing(ship):
+				# The way out's takes start just before the ship comes out, to catch the white core, and end as control returns.
+				var out_s: float = (emerge_s if emerge_s < INF else 0.0) + GateJump.way_out_s(jump_gate.arrival_velocity().length())
+				shots.on_placed(camera.play, out_s)
 	if not jump.is_active():
 		return null
 	var transits_now: VortexTransits = VortexTransits.of(services.world)

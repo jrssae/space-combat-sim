@@ -159,6 +159,44 @@ func test_a_jump_is_cut_into_short_takes_that_never_repeat_back_to_back() -> voi
 	assert_eq(director.played.size(), count, "and nothing more plays")
 
 
+# The way back out ends when control returns, which the host gives as the ship is placed: whatever is left then, every take of
+# the way back has its second, the last one included, and none runs past its limit.
+func test_the_way_out_ends_as_control_returns_with_no_take_under_a_second() -> void:
+	await _start()
+	var ctx: Dictionary = await _hand_over(0.0, 0.0, 250.0)
+	var back: Dictionary = main.gates._arrival_context()
+	var director := GateShotDirector.new()
+	var dt: float = 1.0 / 60.0
+	for case: Array in [[1.4, 3.8], [2.5, 3.8], [3.4, 4.6], [4.2, 3.0], [5.6, 4.0]]:
+		var out_s: float = case[0]
+		var starts: Array[float] = []
+		var limits: Array[float] = []
+		var now: Array[float] = [0.0]  # the way back's own clock: the director's starts again at each stage
+		var play: Callable = func(_shot: CinematicShot) -> void:
+			starts.append(now[0])
+			limits.append(5.0 if director.pool.is_feature(director.played.back()["slot"], String(director.played.back()["id"])) else 3.0)
+		director.begin(ctx, func(_s: CinematicShot) -> void: pass)
+		while director.clock_s < float(ctx["arrival_s"]) + GateShotDirector.FUNNEL_S:
+			director.tick(dt, func(_s: CinematicShot) -> void: pass)
+		director.on_through(play)
+		director.begin_arrival(back, play)
+		while now[0] < float(case[1]):  # the ship is placed this long after the arrival is asked for
+			now[0] += dt
+			director.tick(dt, play)
+		var control_at: float = now[0] + out_s
+		while now[0] < control_at - 1e-4:
+			director.on_placed(play, out_s)
+			now[0] += dt
+			director.tick(dt, play)
+		director.stop(func() -> void: pass)  # control returns: the host ends the takes
+		var label: String = "placed at %.1f s, %.1f s out" % [case[1], out_s]
+		for i: int in starts.size():
+			var until: float = starts[i + 1] if i + 1 < starts.size() else control_at
+			assert_gte(until - starts[i], GateShotPool.MIN_HOLD_S - dt, "%s: take %d only %.2f s" % [label, i, until - starts[i]])
+			assert_lt(until - starts[i], limits[i], "%s: take %d lasts %.2f s" % [label, i, until - starts[i]])
+		gut.p("%s: %s, starting %s" % [label, director.sequence(), starts])
+
+
 # Eight jumps cut with the new-angle rule on, the ship flying its predicted run-in and way out: every cut, across the approach,
 # mouth and arrival stages, lands on a clearly new angle (`CutAngle`); the arrival side's first take is a new place, not checked.
 func test_no_cut_of_a_jump_lands_on_nearly_the_same_angle() -> void:

@@ -181,6 +181,12 @@ func step(dt: float, local: Vector3, departure: Vector3, alive: bool, went_throu
 	return out
 
 
+## From the ship coming out of the arrival's ring until control returns, s: the burst to the mouth, then on to `CLEAR_M` in front
+## of it at `speed_mps`, or `CLEAR_S`, whichever is first.
+static func way_out_s(speed_mps: float) -> float:
+	return BURST_OUT_S + minf(CLEAR_S, CLEAR_M / maxf(speed_mps, 1.0))
+
+
 ## Ends a jump under way now (the console, a scene change). Returns the abort event, or nothing when none runs.
 func cancel(why: String = "cancelled") -> PackedStringArray:
 	if state == State.IDLE:

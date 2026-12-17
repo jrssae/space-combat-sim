@@ -79,8 +79,16 @@ func test_the_player_jumps_out_and_comes_back_through_the_blue_vortex() -> void:
 	var shrank_coming: float = 1.0
 	var transits: VortexTransits = VortexTransits.attach(main.world)
 	var clearing_ticks: int = 0
+	var shot_on: CinematicShot = null
+	var shot_from: int = 0  # the tick the take on screen began
+	var last_take_ticks: int = -1  # how long the take on screen when control came back had played
+	var planned_left_s: float = INF  # the way out's planned end, as the director saw it the tick before control came back
 	for i: int in 60 * 60:
 		await _ticks(1)
+		var take_ticks: int = i - shot_from  # before this tick's change: the take that was on screen
+		if main.camera_rig.playing_shot() != shot_on:
+			shot_on = main.camera_rig.playing_shot()
+			shot_from = i
 		saw_departure_open = saw_departure_open or gate.vortex.is_open_for(JumpVortex.Direction.DEPARTURE)
 		saw_hidden = saw_hidden or not main.ship.visible
 		shot_seen = shot_seen or main.camera_rig.is_playing_shot()
@@ -94,11 +102,18 @@ func test_the_player_jumps_out_and_comes_back_through_the_blue_vortex() -> void:
 				assert_gt(gate.local_of(main.ship.global_position).z, gate.fit.depth_m * 0.9,
 						"it comes back out of the funnel's ring (M6-T22)")
 			var local: Vector3 = gate.local_of(main.ship.global_position)
+			var shots: GateShotDirector = main.gates.shots
+			if shots._stage == GateShotPool.ARRIVAL_OUT and not shots._segments.is_empty():
+				planned_left_s = float(shots._segments[0]["end"]) - shots.clock_s
 			came_out_ahead = came_out_ahead or (local.z < 0.0
 					and main.ship.linear_velocity.dot(gate.global_basis * Vector3.FORWARD) > 100.0)
 		if not main.gates.jump.is_active():
+			last_take_ticks = take_ticks
 			break
 	assert_eq(main.gates.jump.completed, 1, "the jump finished (%s)" % main.gates.jump.ended_why)
+	# The way out's takes share the time the host planned to control's return: the last is never cut off under its second.
+	assert_gte(last_take_ticks, roundi(GateShotPool.MIN_HOLD_S * 60.0) - 1, "the last take had its second when control came back")
+	assert_almost_eq(planned_left_s, 0.0, 0.1, "the way out's takes were planned to end as control came back")
 	assert_true(saw_departure_open, "it went in through the orange (departure) vortex")
 	assert_true(saw_hidden, "out of sight while away")
 	assert_true(came_back_blue, "it came back while the blue (arrival) vortex was open")
