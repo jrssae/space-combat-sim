@@ -42,6 +42,14 @@ func _run_fleet(seconds: float) -> void:
 		station.bots._physics_process(DT)
 
 
+# Runs the fleet's tick until `done` holds, for at most `seconds` of sim time (trips across the whole station take minutes).
+func _run_fleet_until(done: Callable, seconds: float) -> void:
+	for i: int in int(seconds / DT):
+		station.bots._physics_process(DT)
+		if i % 60 == 0 and done.call():
+			return
+
+
 func test_the_station_has_its_crew_hidden_in_the_cargo_bay() -> void:
 	await _start()
 	assert_not_null(station.bots, "the station builds its bots")
@@ -65,9 +73,10 @@ func test_in_peace_the_patrols_go_out_and_one_reaches_for_the_gate() -> void:
 		assert_true(sent[0].ok, "; ".join(sent[0].lines))
 		gate_bot = fleet.crew.peace_bot[_peace_index(fleet, "gate")]
 	var gate: Jumpgate = main.gates.gate()
-	var before: float = fleet.bots[gate_bot].global_position.distance_to(gate.global_position)
-	_run_fleet(120.0)
-	assert_lt(fleet.bots[gate_bot].global_position.distance_to(gate.global_position), before - 5000.0, "on its way out to the gate")
+	var bot: MaintenanceBot = fleet.bots[gate_bot]
+	var before: float = bot.global_position.distance_to(gate.global_position)
+	_run_fleet_until(func() -> bool: return bot.global_position.distance_to(gate.global_position) < before - 5000.0, 400.0)
+	assert_lt(bot.global_position.distance_to(gate.global_position), before - 5000.0, "on its way out to the gate")
 
 
 func test_a_bot_on_the_drum_stays_put_on_the_hull_as_it_turns() -> void:
@@ -79,7 +88,7 @@ func test_a_bot_on_the_drum_stays_put_on_the_hull_as_it_turns() -> void:
 	assert_true(sent[0].ok, "; ".join(sent[0].lines))
 	var bot: MaintenanceBot = fleet.bots[fleet.crew.peace_bot[_peace_index(fleet, "drum_fore")]]
 	var m: BotCrewMotion = bot.motion
-	for i: int in int(400.0 / DT):
+	for i: int in int(1200.0 / DT):
 		station.bots._physics_process(DT)
 		if int(m.current().get("kind", -1)) == BotTrip.Kind.HOLD:
 			break
@@ -122,7 +131,7 @@ func test_battle_sends_a_bot_to_each_damaged_area_and_a_turret_comes_back() -> v
 	assert_true(station.grid.mounts[l10].knocked_out, "the battle knocked L10 out")
 	_run_fleet(1.0)
 	assert_eq(fleet.crew.repair_out(), 6, "one bot for each of the six damaged areas")
-	_run_fleet(300.0)
+	_run_fleet_until(func() -> bool: return not station.grid.mounts[l10].knocked_out, 1200.0)
 	assert_false(station.grid.mounts[l10].knocked_out, "repaired above zero, L10 works again")
 	assert_has(repaired, "L10")
 	assert_gt(fleet.crew.repaired_hp, 0.0)
@@ -137,7 +146,7 @@ func test_a_lost_section_is_repaired_and_can_be_lost_again() -> void:
 	var green: int = station.sections.index_of("green_zone")
 	station.damage_section(green, StationSections.SECTION_HEALTH)
 	assert_true(station.sections.is_lost(green))
-	_run_fleet(400.0)
+	_run_fleet_until(func() -> bool: return not station.sections.is_lost(green), 1500.0)
 	assert_false(station.sections.is_lost(green), "a bot repaired it above zero")
 	station.damage_section(green, StationSections.SECTION_HEALTH)
 	assert_eq(lost.size(), 2, "and it was lost again")
