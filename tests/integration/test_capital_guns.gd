@@ -285,6 +285,8 @@ func test_only_the_renegade_that_fires_is_revealed_and_engaged() -> void:
 
 # M10-T14 review: a disabled capital draws fire only from mounts with nothing live in reach (it still blasts when it dies).
 func test_a_disabled_capital_is_engaged_only_when_nothing_live_is_in_reach() -> void:
+	# Away from the station first: in free flight its hull lies to the player's right, where the hulk would stand.
+	main.ship.reset_to(Transform3D(main.ship.global_basis, main.ship.global_position - main.ship.global_basis.x * 8000.0))
 	var omega: CapitalShip = _spawn(&"ea_omega", "EAS Agamemnon", Factions.EARTH_ALLIANCE, 3000.0)
 	var live: CapitalShip = _spawn(&"ea_omega", "Raider A", Factions.RAIDERS, 3000.0, 3000.0)
 	# The hulk beyond the live raider on its bearing, so every mount that sees the one sees the other (M10-T68: the rebuilt hull lets

@@ -67,7 +67,7 @@ func test_the_spot_is_clear_of_the_lanes_and_waiting_places_on_the_station() -> 
 			"%s farther from the docking lane and its queue than the cargo lane is" % spot)
 	for liner: Vector3 in StandoffArea.station().spots:
 		assert_gt(spot.distance_to(liner), StandoffArea.station().room_m + CLEAR_M, "%s clear of a liner's spot" % spot)
-	assert_lt(spot.distance_to(cargo["cargo_bay_entry"]), Station.BAY_REACH_M, "%s within the cargo bay's reach" % spot)
+	assert_lt(spot.distance_to(hold), Station.BAY_REACH_M, "%s within the cargo bay's reach of the hold point" % spot)
 
 
 static func _to_segment(p: Vector3, a: Vector3, b: Vector3) -> float:

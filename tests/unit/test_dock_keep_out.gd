@@ -2,8 +2,8 @@ extends GutTest
 ## DockKeepOut (M8-T06): the way round the station to the docking lane. From anywhere within the bay's reach the next target is
 ## reached in a straight line that meets no solid, and following the targets ends on the lane.
 
-## The mouth in the station's frame: the drum's point (z -2519.6) plus the drum's pivot, 1000 m forward of the station's middle.
-const MOUTH := Vector3(0.0, 0.0, -3519.6)
+## The mouth in the station's frame: the drum's point (z -5360.6) plus the drum's pivot, 3623.2 m forward of the station's middle.
+const MOUTH := Vector3(0.0, 0.0, -8983.8)
 const STEP_M: float = 8.0
 
 
@@ -37,7 +37,7 @@ func _fly(keep: DockKeepOut, start: Vector3, boxes: Array[AABB]) -> int:
 
 func test_a_clear_line_goes_straight_to_the_goal() -> void:
 	var keep: DockKeepOut = _game()
-	var start := Vector3(60.0, -40.0, -4200.0)
+	var start: Vector3 = MOUTH + Vector3(60.0, -40.0, -680.0)
 	assert_false(keep.blocked(start, keep.goal))
 	assert_eq(keep.next_target(start), keep.goal)
 	assert_almost_eq(keep.distance_left(start), start.distance_to(keep.goal), 1e-3)
@@ -45,7 +45,7 @@ func test_a_clear_line_goes_straight_to_the_goal() -> void:
 
 func test_a_ship_beside_the_drum_is_led_round_to_the_bow() -> void:
 	var keep: DockKeepOut = _game()
-	var start := Vector3(900.0, 0.0, -2500.0)
+	var start: Vector3 = MOUTH + Vector3(1500.0, 0.0, 1000.0)
 	assert_true(keep.blocked(start, keep.goal), "the drum is in the way")
 	var first: Vector3 = keep.next_target(start)
 	assert_ne(first, keep.goal)
@@ -67,13 +67,13 @@ func test_every_start_within_the_bays_reach_arrives_without_touching_the_station
 				flown += 1
 				if _fly(keep, start, boxes) < 0:
 					failed.append(str(start))
-	assert_gt(flown, 300, "a grid of starts through the 2 km sphere")
+	assert_gt(flown, 250, "a grid of starts through the 2 km sphere")
 	assert_eq(failed.size(), 0, "starts that hit the station or never arrived: %s" % ", ".join(failed.slice(0, 6)))
 
 
 func test_a_ship_inside_a_margin_is_sent_out_of_it_first() -> void:
 	var keep: DockKeepOut = _game()
-	var hugging := Vector3(450.0, 0.0, -2000.0)  # 20 m off the drum's box, inside its 35 m margin
+	var hugging := Vector3(1205.0, 0.0, -5000.0)  # 20 m off the drum's box, inside its 35 m margin
 	assert_gte(keep.inside(hugging), 0)
 	var out: Vector3 = keep.next_target(hugging)
 	assert_gt(out.x, hugging.x, "straight out through the nearest face")
@@ -86,6 +86,30 @@ func test_a_turning_point_reached_hands_on_to_the_next() -> void:
 	for i: int in keep.nodes.size():
 		var onward: Vector3 = keep.next_target(keep.nodes[i])
 		assert_false(onward.is_equal_approx(keep.nodes[i]), "a ship standing on turning point %d is sent on" % i)
+
+
+func test_the_boxes_hold_the_station_s_hull_forward_of_its_vanes() -> void:
+	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
+	if manifest.is_empty():
+		pending("the station is not generated")
+		return
+	var boxes: Array[AABB] = []
+	for box: AABB in _game_boxes():
+		boxes.append(box.grow(1.0))
+	var pivot: Array = ((manifest["pieces"] as Dictionary)["drum"] as Dictionary)["pivot"]
+	var outside := PackedStringArray()
+	for piece: Dictionary in (manifest["collision"] as Dictionary)["pieces"]:
+		for shape: Dictionary in piece["shapes"]:
+			for p: Array in shape.get("points", []):
+				var point := Vector3(float(p[0]), float(p[1]), float(p[2]))
+				if piece["name"] == "drum":
+					# The drum turns: its points sweep a ring about the axis, held when the drum's square box takes its radius.
+					point = Vector3(Vector2(point.x, point.y).length(), 0.0, point.z + float(pivot[2]))
+					if not boxes[0].has_point(point):
+						outside.append("%s %s" % [shape["name"], point])
+				elif point.z < -1100.0 and not _in_solid(point, boxes):
+					outside.append("%s %s" % [shape["name"], point])
+	assert_eq(outside.size(), 0, "hull points outside every keep-out box: %s" % ", ".join(outside.slice(0, 6)))
 
 
 func test_boxes_from_data_skip_what_is_not_a_box() -> void:

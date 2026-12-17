@@ -1,7 +1,7 @@
 extends GutTest
 ## The bays' red lamps (M7-T25, M7-T32) on the real main scene: two emitters at the manifest's `main_docking_bay_red_*` lights,
-## down the mouth on its axis, and two at its `cargo_bay_red_*` lights, in the cargo bay; red, in the light rig's competition: in
-## each bay its own two win slots. The docking bay's inner doors carry the walls' detail tile.
+## down the bay on its axis, and two at its `cargo_bay_red_*` lights, in the cargo bay; red, in the light rig's competition: in
+## each bay its own two win slots. The docking bay's inner doors wear the walls' panelling.
 
 const SCENARIO: String = "res://data/scenarios/station_launch.json"
 
@@ -42,7 +42,9 @@ func test_red_lamps_light_each_bay_up_close() -> void:
 	for lamp: LightEmitter in mouth_lamps:
 		var local: Vector3 = station.to_local(lamp.position)
 		assert_lt(Vector2(local.x, local.y).length(), 0.01, "%s on the bay's axis" % lamp.label)
-		assert_between(lock.depth_of(local), mouth.z - lock.doors_at.z, 0.0, "%s down the mouth, short of the doors" % lamp.label)
+		var airlock: Vector3 = (station.hardpoints.main_docking_bay["main_docking_bay_airlock"] as Vector3) + station.drum_origin
+		assert_between(lock.depth_of(local), mouth.z - lock.doors_at.z, airlock.z - lock.doors_at.z,
+				"%s down the bay, short of the airlock" % lamp.label)
 	var cargo: Dictionary = station.hardpoints.cargo_bay
 	var box := AABB(cargo["cargo_bay_clear_min"], (cargo["cargo_bay_clear_max"] as Vector3) - (cargo["cargo_bay_clear_min"] as Vector3))
 	for lamp: LightEmitter in cargo_lamps:
@@ -56,9 +58,9 @@ func test_red_lamps_light_each_bay_up_close() -> void:
 			picked += 1 if emitter != null and (case[1] as Array).has(emitter) else 0
 		assert_eq(picked, 2, "inside %s both its lamps hold slots" % case[2])
 	assert_eq(DebugConsole.registry.read("bay_lights.lamps").get("value"), 4)
-	# The inner doors lie among the bay's plating and take the hull's detail tile; the Cobra bays' doors do not.
+	# The inner doors lie among the bay's plating, built of the hull's own panelled surface; the Cobra bays' doors keep their own face.
+	assert_true(AirlockLeaves.find(station.drum_piece).on_hull(), "the docking bay's doors wear the walls' panelling")
 	var leaves: Dictionary = {}
 	for node: MultiMeshInstance3D in station.drum_piece.prop_nodes():
 		leaves[String(node.name)] = (node.multimesh.mesh.surface_get_material(0) as StandardMaterial3D).detail_enabled
-	assert_true(bool(leaves.get("Props_AirlockLeafUpper", false)), "the docking bay's doors carry the walls' detail tile")
 	assert_false(bool(leaves.get("Props_DoorLeaf1R", true)), "a Cobra door keeps its own face")

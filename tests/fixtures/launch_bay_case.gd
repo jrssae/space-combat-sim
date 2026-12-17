@@ -1,8 +1,7 @@
 class_name LaunchBayCase
 extends GutTest
 ## The shared setup of the cobra-bay launch tests: the real main scene on the `station_launch` scenario, the fixed
-## step, and the steps that run it and read where a ship is on the turning drum. A case sets `station_model` to run on another of
-## the station's models (`StationModel`); it is put back after each test.
+## step, and the steps that run it and read where a ship is on the turning drum.
 
 const DT: float = 1.0 / 60.0
 const SCENARIO: String = "res://data/scenarios/station_launch.json"
@@ -11,23 +10,16 @@ var main: Main
 var station: Station
 var source: FakeInputSource
 var shots_seen: PackedStringArray = PackedStringArray()
-var station_model: StringName = StationModel.PROCGEN
-var _model_before: Variant = null
 
 
 func before_each() -> void:
 	get_tree().paused = false
-	_model_before = Settings.get_value(StationModel.SETTING)
-	Settings.set_value(StationModel.SETTING, station_model)
-	StationModel.reset()
 	ContactScan.invalidate()
 	shots_seen = PackedStringArray()
 
 
 func after_each() -> void:
 	get_tree().paused = false
-	Settings.set_value(StationModel.SETTING, _model_before)
-	StationModel.reset()
 	ContactScan.invalidate()
 
 

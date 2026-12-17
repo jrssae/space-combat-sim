@@ -4,7 +4,7 @@ extends RefCounted
 ## drum's, each in its own frame, the drum turned about its pivot. Everything is in the station's frame; the drum's angle is a
 ## parameter, so a camera path sampled while the drum turns is read against the drum as it stood at that moment.
 
-const ASSET_DIR: String = "res://assets/generated/babylon5_station/"
+const ASSET_DIR: String = "res://assets/generated/" + Station.ASSET_ID + "/"
 
 var pivot: Vector3 = Vector3.ZERO
 var _frame: BotMeshField = null
@@ -15,15 +15,16 @@ var _drum: BotMeshField = null
 static func load_station() -> StationClearance:
 	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
 	var drum: Variant = (manifest.get("pieces", {}) as Dictionary).get("drum")
-	if not drum is Dictionary or not FileAccess.file_exists(ASSET_DIR + "babylon5_station_drum.glb"):
+	var files: Dictionary = manifest.get("files", {})
+	if not drum is Dictionary or not FileAccess.file_exists(ASSET_DIR + String(files.get("drum_mesh", ""))):
 		return null
 	var made := StationClearance.new()
 	var p: Array = (drum as Dictionary).get("pivot", [0.0, 0.0, 0.0])
 	made.pivot = Vector3(float(p[0]), float(p[1]), float(p[2]))
 	var pieces: Dictionary = manifest["pieces"]
-	var frame_faces: PackedVector3Array = BotMeshField.faces_of_glb(ASSET_DIR + "babylon5_station_frame.glb")
+	var frame_faces: PackedVector3Array = BotMeshField.faces_of_glb(ASSET_DIR + String(files["frame_mesh"]))
 	frame_faces.append_array(_prop_faces(pieces["frame"]))
-	var drum_faces: PackedVector3Array = BotMeshField.faces_of_glb(ASSET_DIR + "babylon5_station_drum.glb")
+	var drum_faces: PackedVector3Array = BotMeshField.faces_of_glb(ASSET_DIR + String(files["drum_mesh"]))
 	drum_faces.append_array(_prop_faces(pieces["drum"]))
 	made._frame = BotMeshField.of_faces(frame_faces)
 	made._drum = BotMeshField.of_faces(drum_faces)
@@ -42,7 +43,7 @@ static func _prop_faces(piece: Dictionary) -> PackedVector3Array:
 	var cache: Dictionary = {}
 	for group: Dictionary in props.get("groups", []) as Array:
 		var kind: String = String(group["kind"])
-		if kind.begins_with("door_leaf"):
+		if kind.contains("leaf"):
 			continue
 		if not cache.has(kind):
 			cache[kind] = BotMeshField.faces_of_glb(ASSET_DIR + String((props["kinds"] as Dictionary)[kind]["file"]))

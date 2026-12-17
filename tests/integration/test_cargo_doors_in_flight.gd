@@ -1,33 +1,21 @@
 extends GutTest
-## The cargo bay doors on the reference Babylon 5 in play (`StationCargoDoors`): both leaves are built on the frame, the console holds
+## The cargo bay doors on Babylon 5 in play (`StationCargoDoors`): both leaves are built on the frame, the console holds
 ## them open (the starboard leaf slides its whole travel to starboard, the port one to port) and gives them back to the traffic,
-## which shuts them with nothing waiting; the provider reads them. Skipped while that station is not generated.
+## which shuts them with nothing waiting; the provider reads them.
 
 const SCENARIO: String = "res://data/scenarios/station_launch.json"
 
 var main: Main
 var station: Station
-var _model_before: Variant = null
-
-
-@warning_ignore("untyped_declaration")  # GutTest declares it untyped
-func should_skip_script():
-	var why: String = StationModel.problem(StationModel.id_of(StationModel.REFERENCE))
-	return false if why.is_empty() else "the reference station: %s" % why
 
 
 func before_each() -> void:
 	get_tree().paused = false
-	_model_before = Settings.get_value(StationModel.SETTING)
-	Settings.set_value(StationModel.SETTING, StationModel.REFERENCE)
-	StationModel.reset()
 	ContactScan.invalidate()
 
 
 func after_each() -> void:
 	get_tree().paused = false
-	Settings.set_value(StationModel.SETTING, _model_before)
-	StationModel.reset()
 	ContactScan.invalidate()
 
 
@@ -59,7 +47,7 @@ func _until(done: Callable, limit_s: float) -> bool:
 
 func test_the_console_slides_the_leaves_sideways_open_and_the_traffic_shuts_them() -> void:
 	assert_true(await _start(), "station_launch starts")
-	assert_eq(station.asset_id, StationModel.id_of(StationModel.REFERENCE))
+	assert_eq(station.asset_id, Station.ASSET_ID)
 	var doors: StationCargoDoors = station.cargo_doors
 	assert_not_null(doors, "the reference station's cargo bay has doors")
 	if doors == null:

@@ -264,13 +264,14 @@ func test_a_freighter_backs_in_and_the_cargo_pods_carry_its_first_block_into_the
 	assert_eq(cargo.crew_pods.size(), 3, "a convoy of cargo pods for it in the station's fleet, one a block (Q131)")
 	var moved_alone: Array[int] = [0]
 	var last: Array = [null, 0.0]
+	# The pods fly 2 km between the hold point and the cargo bay's doors each way.
 	var carried: bool = await _until(func() -> bool:
 		var pod: FerryPod = cargo.job.current() if is_instance_valid(cargo) and cargo.job != null else null
 		if pod != null and pod == last[0] and absf(pod.s - float(last[1])) > 1e-6 and _unheld(pod):
 			moved_alone[0] += 1
 		last[0] = pod
 		last[1] = pod.s if pod != null else 0.0
-		return main.traffic.pods_in >= 1, 240.0)
+		return main.traffic.pods_in >= 1, 400.0)
 	assert_true(carried, "a cargo pod carried the first block into the cargo bay")
 	assert_eq(moved_alone[0], 0, "no pod moved by itself")
 	assert_eq(main.traffic.alive_of(&"freighter"), 1, "the freighter never went in")
@@ -383,3 +384,21 @@ func test_traffic_dock_far_start_is_counted_and_docks() -> void:
 	assert_eq(main.traffic.waiting_for_gate(), 0, "nothing waits for the gate any more")
 	assert_true(_run("traffic status").lines[0].contains("last: dock"), "status names it")
 	assert_true(await _until(func() -> bool: return main.traffic.docked_count > before, 300.0), "it docked")
+
+
+func test_a_ship_is_loaded_behind_the_doors_only_while_they_are_shut() -> void:
+	if not await _start():
+		pending("the station is not generated")
+		return
+	var lock: StationAirlock = station.airlock
+	assert_eq(lock.leaves.count(), 2, "both leaves found on the drum")
+	assert_true(_run("airlock open").ok)
+	assert_true(await _until(func() -> bool: return not lock.doors.is_shut(), 5.0), "the doors start to open")
+	assert_string_contains(main.traffic.undock(&"skylark_transport"), "inner doors are not shut", "no ship is loaded behind open doors")
+	assert_true(main.traffic.lane_taken(), "and no liner's shuttle is sent out")
+	assert_true(_run("airlock auto").ok)
+	assert_true(await _until(func() -> bool: return lock.doors.is_shut(), 30.0), "they shut again")
+	assert_eq(main.traffic.undock(&"skylark_transport"), "", "once shut, one is")
+	var state: Dictionary = DebugConsole.registry.read("airlock.depth")
+	assert_almost_eq(float(state["value"]), lock.void_depth_m, 1e-3, "the console reads the bay's depth behind the doors")
+	assert_gte(lock.void_depth_m, 152.0, "a 131 m hull with 10 m to spare at each end")

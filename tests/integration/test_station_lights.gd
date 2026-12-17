@@ -1,23 +1,12 @@
 extends GutTest
 ## Babylon 5's exterior lights (M7-T18) on the real main scene: the hardpoints' points and floods built, every lit section within the
-## shader's flood list, the halls' and bays' inner faces left without floods, the floods from the other piece following the drum's
-## turn, the beacons blinking by sim time, and no light slot taken: the station's only rig emitters are the bays' lamps, which lose
-## their slots to the fight's muzzle flashes. The reference model's hull takes its floods as today's does, and its docking tunnel's
-## inner faces their red floods.
+## shader's flood list, the halls' and bays' inner faces left without the hull's floods, the floods from the other piece following
+## the drum's turn, the beacons blinking by sim time, and no light slot taken: the station's only rig emitters are the bays' lamps,
+## which lose their slots to the fight's muzzle flashes. Its docking tunnel's inner faces take their own red floods and no other.
 
 const SCENARIO: String = "res://data/scenarios/station_launch.json"
 
 var main: Main
-var _model_before: Variant = null
-
-
-func before_each() -> void:
-	_model_before = Settings.get_value(StationModel.SETTING)
-
-
-func after_each() -> void:
-	Settings.set_value(StationModel.SETTING, _model_before)
-	StationModel.reset()
 
 
 func _start(scenario: String = SCENARIO) -> Station:
@@ -39,13 +28,13 @@ func test_the_lights_follow_the_hardpoints_and_stay_on_the_shared_budget() -> vo
 		return
 	var lights: StationLights = station.station_lights
 	assert_not_null(lights, "the station has its lights")
-	assert_eq(lights.plan.point_count(), 85, "15 beacons, 60 navigation lights, 10 bay lamps")
+	assert_eq(lights.plan.point_count(), 141, "15 beacons, 96 navigation lights, 4 strobes, 12 flood fixtures, 14 bay lamps")
 	assert_eq((lights.plan.points[StationLightPlan.FRAME_BLINK] as Array).size(), 15, "the beacons blink, on the frame")
 	assert_almost_eq(lights.plan.blink_period_s, 4.0, 1e-6, "a 4 s beat (the maintainer, 2026-11-15)")
 	assert_almost_eq(lights.plan.blink_off_s, 1.0, 1e-6)
 	assert_almost_eq(lights.plan.blink_ramp_s, 1.0, 1e-6)
 	assert_almost_eq(lights.plan.blink_full_s, 1.0, 1e-6)
-	assert_eq(lights.plan.floods.size(), 74)
+	assert_eq(lights.plan.floods.size(), 106)
 	assert_gt(lights.sections.size(), 0)
 	assert_lte(lights.max_section_floods(), StationLightPlan.MAX_FLOODS, "every section fits the shader's list")
 	var listed: int = 0
@@ -53,19 +42,16 @@ func test_the_lights_follow_the_hardpoints_and_stay_on_the_shared_budget() -> vo
 		listed += (section["fixed"] as PackedInt32Array).size() + (section["turning"] as PackedInt32Array).size()
 	assert_lt(listed, lights.plan.floods.size() * lights.sections.size(), "sections hold only the floods that reach them")
 	assert_eq(station.find_children("*", "Light3D", true, false).size(), 0, "no light node on the station")
-	assert_eq(DebugConsole.registry.read("station_lights.floods").get("value"), 74)
+	assert_eq(DebugConsole.registry.read("station_lights.floods").get("value"), 106)
 
 
-# The reference model draws its hull with the station's shader, its tiles off, so every section some flood reaches sums them.
-func test_the_reference_model_sections_take_their_floods() -> void:
-	var model: String = StationModel.id_of(StationModel.REFERENCE)
-	if not StationModel.problem(model).is_empty():
-		pending("%s: %s" % [model, StationModel.problem(model)])
-		return
-	Settings.set_value(StationModel.SETTING, StationModel.REFERENCE)
-	StationModel.reset()
+# The station draws its hull with the station's shader, its tiles off, so every section some flood reaches sums them.
+func test_the_sections_take_their_floods() -> void:
 	var station: Station = await _start(ScenarioLoader.FREE_FLIGHT_PATH)
-	assert_eq(station.asset_id, model)
+	if station == null:
+		pending("the station asset is not generated")
+		return
+	assert_eq(station.asset_id, Station.ASSET_ID)
 	var lights: StationLights = station.station_lights
 	assert_not_null(lights, "the model has its lights")
 	assert_gt(lights.plan.floods.size(), 0)
@@ -92,24 +78,29 @@ func test_the_reference_model_sections_take_their_floods() -> void:
 			assert_gt(int(material.get_shader_parameter(&"flood_count")), 0, "%s sums its floods" % (section["node"] as Node).name)
 
 
-func test_the_inner_faces_take_no_floods() -> void:
+func test_the_inner_faces_take_only_the_bays_own_floods() -> void:
 	var station: Station = await _start()
 	if station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the station asset is not generated")
 		return
+	var lights: StationLights = station.station_lights
+	var lit: Dictionary = {}  # inner node -> its section entry
+	for section: Dictionary in lights.sections:
+		if bool(section["inside"]):
+			lit[section["node"]] = section
 	var checked: int = 0
 	for piece: RenderPiece in [station.frame_piece, station.drum_piece]:
 		for s: Dictionary in piece.sections.sections:
 			var inner: MeshInstance3D = piece.interior_node(String(s["name"]))
 			if inner == null:
 				continue
-			for k: int in inner.mesh.get_surface_count():
-				var material := inner.get_active_material(k) as ShaderMaterial
-				if material == null or material.shader != StationHullMaterial.SHADER:
-					continue
-				var count: Variant = material.get_shader_parameter(&"flood_count")  # null: never set, the shader's 0
-				assert_eq(int(count) if count != null else 0, 0, "%s's inner faces take no flood" % s["name"])
-				checked += 1
+			checked += 1
+			if not lit.has(inner):
+				continue
+			for list: String in ["fixed", "turning"]:
+				for i: int in lit[inner][list] as PackedInt32Array:
+					assert_true(bool(lights.plan.floods[i].get("inside", false)),
+							"%s's inner faces take only the bays' own floods, not %s" % [s["name"], lights.plan.floods[i]["name"]])
 	assert_gt(checked, 0, "the halls and bays have inner faces to check")
 
 

@@ -15,8 +15,8 @@ const CLEAR_M: float = 15.0
 ## How long the leader flies on straight past its track's end while the wing comes back to its slots, s: a wing left behind
 ## rejoins at its far closing speed, and its way back may cross the station.
 const REJOIN_S: float = 40.0
-## How long the threads test flies the dive: into the arms and out (100 m/s from 900 m out).
-const DIGEST_TICKS: int = 780
+## How long the threads test flies the dive: into the arms and out (100 m/s from 1300 m out).
+const DIGEST_TICKS: int = 1080
 
 ## The wing's slots this test flies: the finger-four, or Alpha's eleven (`_alpha`).
 var _slots: Array[Vector3] = SLOTS
@@ -50,39 +50,43 @@ func after_each() -> void:
 
 
 func test_the_wing_follows_the_leader_down_the_drum_without_touching_the_station() -> void:
-	# Down the drum's port side 75 m off its widest band (425 m out): the right-hand slots lie inside the hull.
-	await _fly([Vector3(-520.0, 0.0, -4200.0), Vector3(-500.0, 0.0, -2600.0), Vector3(-500.0, 0.0, -1000.0),
-			Vector3(-800.0, 0.0, -100.0), Vector3(-1200.0, 0.0, 800.0)], 120.0)
+	# Down the drum's port side 75 m off its widest band (1252 m out), and out short of the vanes' ring: the right-hand slots
+	# lie inside the hull.
+	await _fly([Vector3(-1270.0, 0.0, -7000.0), Vector3(-1252.0, 0.0, -5500.0), Vector3(-1252.0, 0.0, -3500.0),
+			Vector3(-1252.0, 0.0, -2400.0), Vector3(-1700.0, 0.0, -1500.0), Vector3(-2300.0, 0.0, -500.0),
+			Vector3(-2900.0, 0.0, 400.0)], 120.0)
 
 
 func test_the_wing_follows_the_leader_over_the_bow_and_the_spine_without_touching_the_station() -> void:
-	# Over the bow's prongs and along the spine, rolled so the right-hand slots hang below toward the hull.
-	await _fly([Vector3(0.0, 480.0, -5000.0), Vector3(0.0, 470.0, -4100.0), Vector3(0.0, 560.0, -3200.0),
-			Vector3(0.0, 660.0, -1800.0), Vector3(0.0, 640.0, -400.0), Vector3(-300.0, 1000.0, -200.0),
-			Vector3(-500.0, 1800.0, -100.0)], 120.0, Vector3.LEFT)
+	# Over the command section and along the spine about 90 m up, rolled so the right-hand slots hang below toward the hull,
+	# and up and away short of the vanes.
+	await _fly([Vector3(0.0, 1300.0, -10800.0), Vector3(0.0, 1300.0, -9000.0), Vector3(0.0, 1300.0, -7600.0),
+			Vector3(0.0, 1640.0, -6000.0), Vector3(0.0, 1660.0, -3200.0), Vector3(0.0, 1660.0, -1600.0),
+			Vector3(-300.0, 2200.0, -1200.0), Vector3(-600.0, 3200.0, -900.0)], 120.0, Vector3.LEFT)
 
 
 func test_the_wing_follows_the_leader_round_the_cobra_arms_without_touching_the_station() -> void:
-	# Round under the drum's waist 58 m outside the Cobra arms' tips (242 m out, coming round at 36 m/s), the leader's top
+	# Round under the drum's waist 58 m outside the Cobra arms' tips (663 m out, coming round at 61 m/s), the leader's top
 	# toward the bow so its right-hand slots lie inward, ALPHA 4's among the arms.
-	var path: Array[Vector3] = [Vector3(-300.0, 700.0, -2790.0), Vector3(-300.0, 300.0, -2790.0)]
+	var r: float = 721.0
+	var path: Array[Vector3] = [Vector3(-r, 1500.0, ARMS_Z), Vector3(-r, r, ARMS_Z)]
 	for k: int in 13:
 		var a: float = PI + PI * float(k) / 12.0
-		path.append(Vector3(cos(a) * 300.0, sin(a) * 300.0, -2790.0))
-	path.append_array([Vector3(300.0, 300.0, -2790.0), Vector3(300.0, 700.0, -2790.0)])
+		path.append(Vector3(cos(a) * r, sin(a) * r, ARMS_Z))
+	path.append_array([Vector3(r, r, ARMS_Z), Vector3(r, 1500.0, ARMS_Z)])
 	await _fly(path, 100.0, Vector3.FORWARD)
 
 
 func test_the_wing_follows_the_leader_along_the_fins_without_touching_the_station() -> void:
-	# Along the port fins 85 m out (thin vanes 4 m through), rolled so the right-hand slots reach in to the vanes.
-	await _fly([Vector3(-620.0, 600.0, -1200.0), Vector3(-620.0, 600.0, 0.0), Vector3(-620.0, 600.0, 1600.0),
-			Vector3(-900.0, 600.0, 2600.0)], 120.0, Vector3.DOWN)
+	# Along the port vanes' ring 85 m out, rolled so the right-hand slots reach in to it.
+	await _fly([Vector3(-1679.0, 600.0, -1500.0), Vector3(-1679.0, 600.0, 0.0), Vector3(-1679.0, 600.0, 1600.0),
+			Vector3(-1679.0, 600.0, 2300.0), Vector3(-2000.0, 600.0, 3300.0)], 120.0, Vector3.DOWN)
 
 
 func test_the_wing_keeps_out_of_the_cobra_arms_when_the_leader_dives_between_them() -> void:
-	# The leader (a ghost: nothing strikes it) dives at the drum's waist between two Cobra arms, down to 180 m from the axis
-	# (the arms' decks are 196 to 242 m out), and runs round under the drum among them: the slots trail it through the
-	# ring the arms sweep at 36 m/s, and the wing must leave them to keep clear.
+	# The leader (a ghost: nothing strikes it) dives at the drum's waist between two Cobra arms, down to 430 m from the axis
+	# (the waist's core is 393 m out, the arms reach 663 m), and runs round under the drum among them: the slots trail it
+	# through the ring the arms sweep at 61 m/s, and the wing must leave them to keep clear.
 	await _fly(_dive(), 100.0, Vector3.UP, true)
 
 
@@ -105,30 +109,31 @@ func test_the_dive_is_the_same_threaded_and_delayed_and_with_one_thread_and_six(
 
 
 func test_the_wing_threads_the_cobra_arms_three_times_behind_the_leader() -> void:
-	# Three laps of a racetrack under the drum, each pass a chord 205 m from the axis through the gap between two Cobra arms
-	# as it comes round (the arms 196 to 246 m out, their tips at 36 m/s), timed so the leader threads the gap's middle;
+	# Three laps of a racetrack under the drum, each pass a chord 450 m from the axis through the gap between two Cobra arms
+	# as it comes round (the arms 393 to 663 m out, their tips at 61 m/s), timed so the leader threads the gap's middle;
 	# the leader (a ghost) flies with its top away from the drum at 120 m/s, turning at 24 m/s^2 as a Starfury can.
 	await _fly(_threading, 120.0, Vector3.ZERO, true)
 
 
 func test_the_wing_threads_the_cobra_arms_three_times_against_their_turn() -> void:
 	# The same three laps flown the other way round, against the arms' turn, so a gap closes on the wing twice as fast;
-	# the chords run 225 m from the axis, where the leader's track still fits the gap.
+	# the chords run 520 m from the axis, where the leader's track still fits the gap.
 	await _fly(func(station: Station, speed: float) -> Array[Vector3]: return _threading(station, speed, true), 120.0,
 			Vector3.ZERO, true)
 
 
 func test_the_wing_follows_the_leader_through_both_fin_sets_twice() -> void:
-	# Across the station 700 m up through the gaps between the fins (vanes 4 m thick, 190 m apart), port to starboard
-	# between the first and second vanes, back round over the bow side, and across again between the second and third: the
-	# outer slots lie by a vane. Turns a Starfury can fly at 100 m/s (22 and 15 m/s^2).
-	var y: float = 700.0
-	var path: Array[Vector3] = [Vector3(-1500.0, y, 585.0)]
-	_racetrack_leg(path, Vector3(-1500.0, y, 585.0), Vector3(1100.0, y, 585.0))
-	_turn(path, Vector3(1100.0, y, 135.0), Vector3(1100.0, y, 585.0), Vector3(1.0, 0.0, 0.0), PI)
-	_racetrack_leg(path, Vector3(1100.0, y, -315.0), Vector3(-1100.0, y, -315.0))
-	_turn(path, Vector3(-1100.0, y, 355.5), Vector3(-1100.0, y, -315.0), Vector3(-1.0, 0.0, 0.0), PI)
-	_racetrack_leg(path, Vector3(-1100.0, y, 1026.0), Vector3(1500.0, y, 1026.0))
+	# Across the station 2200 m up through the gaps between the vanes (panels 20 m thick standing out over the drum, gaps
+	# about 400 m wide), port to starboard between the first and second vanes, back round over the bow side, and across
+	# again between the second and third: the outer slots lie by a vane. Turns a Starfury can fly at 100 m/s (20 and
+	# 11 m/s^2).
+	var y: float = 2200.0
+	var path: Array[Vector3] = [Vector3(-2500.0, y, 300.0)]
+	_racetrack_leg(path, Vector3(-2500.0, y, 300.0), Vector3(2100.0, y, 300.0))
+	_turn(path, Vector3(2100.0, y, -200.0), Vector3(2100.0, y, 300.0), Vector3(1.0, 0.0, 0.0), PI)
+	_racetrack_leg(path, Vector3(2100.0, y, -700.0), Vector3(-2100.0, y, -700.0))
+	_turn(path, Vector3(-2100.0, y, 230.0), Vector3(-2100.0, y, -700.0), Vector3(-1.0, 0.0, 0.0), PI)
+	_racetrack_leg(path, Vector3(-2100.0, y, 1160.0), Vector3(2500.0, y, 1160.0))
 	await _fly(path, 100.0, Vector3.UP, true)
 
 
@@ -137,7 +142,7 @@ func test_the_wing_holds_off_when_the_leader_runs_into_the_drum() -> void:
 	# it, must hold off or break away rather than follow it in.
 	_hold = true
 	await _fly(func(station: Station, _speed: float) -> Array[Vector3]:
-		return _into(station, Vector3(-2000.0, 0.0, -2000.0), Vector3.RIGHT), 120.0, Vector3.UP, true)
+		return _into(station, Vector3(-2600.0, 0.0, -2500.0), Vector3.RIGHT), 120.0, Vector3.UP, true)
 
 
 func test_alpha_holds_off_when_the_leader_glances_into_the_drum() -> void:
@@ -150,11 +155,11 @@ func test_alpha_holds_off_when_the_leader_glances_into_the_drum() -> void:
 	await _fly(_glance(), 200.0, Vector3.UP, true)
 
 
-# The glancing track: from 1.1 km off the drum's port flank ahead of the bow end, 5 km on at 11 degrees to the axis, in
-# through the drum's flank to a stop deep inside the station.
+# The glancing track: from 1 km off the docking sphere's port flank ahead of the bow end, 6 km on at 11 degrees to the
+# axis, in through the drum's flank to a stop deep inside the station.
 static func _glance() -> Array[Vector3]:
-	var from := Vector3(-1000.0, 0.0, -5200.0)
-	var to: Vector3 = from + Vector3(600.0, 0.0, 3200.0).normalized() * 4998.0
+	var from := Vector3(-1900.0, 0.0, -10800.0)
+	var to: Vector3 = from + Vector3(600.0, 0.0, 3200.0).normalized() * 6000.0
 	return [from, from.lerp(to, 0.5), to]
 
 
@@ -175,10 +180,10 @@ static func _into(station: Station, from: Vector3, direction: Vector3) -> Array[
 	return [from, from.lerp(at, 0.5), at + direction * 20.0]
 
 
-## The middle of the groove between the Cobra arms along the axis, station frame (the drum's waist, 280 m long).
-const ARMS_Z: float = -2840.0
+## The middle of the groove between the Cobra arms along the axis, station frame (the drum's waist, 300 m long).
+const ARMS_Z: float = -7350.0
 ## How far from the axis the leader threads the arms, and its racetrack's turn radius, m.
-const THREAD_R: float = 205.0
+const THREAD_R: float = 450.0
 const TURN_R: float = 600.0
 
 
@@ -196,7 +201,7 @@ static func _threading(station: Station, speed: float, against: bool = false) ->
 	var u := Vector3(cos(phi), sin(phi), 0.0)
 	var v := Vector3(-sin(phi), cos(phi), 0.0) * (-1.0 if against else 1.0)
 	var z := Vector3(0.0, 0.0, ARMS_Z)
-	var thread_r: float = THREAD_R + (20.0 if against else 0.0)
+	var thread_r: float = THREAD_R + (70.0 if against else 0.0)
 	var out: float = thread_r + 2.0 * TURN_R
 	var path: Array[Vector3] = [z + u * out]
 	for lap: int in 3:
@@ -226,11 +231,11 @@ static func _turn(path: Array[Vector3], centre: Vector3, from: Vector3, heading:
 
 # The leader's way in the dive among the Cobra arms (station frame).
 static func _dive() -> Array[Vector3]:
-	var path: Array[Vector3] = [Vector3(-900.0, 0.0, -2830.0), Vector3(-450.0, 0.0, -2810.0)]
+	var path: Array[Vector3] = [Vector3(-1300.0, 0.0, ARMS_Z + 40.0), Vector3(-900.0, 0.0, ARMS_Z + 20.0)]
 	for k: int in 7:
 		var a: float = PI + 0.5 * PI * float(k) / 6.0
-		path.append(Vector3(cos(a) * 180.0, sin(a) * 180.0, -2790.0))
-	path.append_array([Vector3(0.0, -450.0, -2790.0), Vector3(0.0, -900.0, -2790.0)])
+		path.append(Vector3(cos(a) * 430.0, sin(a) * 430.0, ARMS_Z + 50.0))
+	path.append_array([Vector3(0.0, -900.0, ARMS_Z + 50.0), Vector3(0.0, -1300.0, ARMS_Z + 50.0)])
 	return path
 
 

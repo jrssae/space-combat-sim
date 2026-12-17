@@ -47,10 +47,11 @@ const KEEP_OUT_MIN: float = 0.5
 ## Its weave's direction wobbles this many radians about its steady turn, over this share of the weave's period.
 const WEAVE_WOBBLE: float = 0.5
 const WEAVE_WOBBLE_SHARE: float = 0.61
-## A run looks at this many ways round each keep-out, passing at this share of its radius, and takes a way round only when
+## A run looks at this many ways round each keep-out, passing at each of these shares of its radius (the wider one keeps a run
+## that starts close to a big keep-out, as a 20 km station's guns, from cutting across its edge), and takes a way round only when
 ## it saves at least this many seconds of cost (so it does not flip between two near-equal routes).
 const ROUND_WAYS: int = 8
-const ROUND_SHARE: float = 1.15
+const ROUND_SHARES: Array[float] = [1.15, 1.5]
 const ROUTE_GAIN_S: float = 5.0
 ## A carrier running for a gate from beside or behind it keeps this many mouth radii off its axis until it is in front,
 ## and counts as on the run-in within `GATE_AXIS_RADII` of the axis.
@@ -244,14 +245,15 @@ static func route_via(from: Vector3, goal: Vector3, centres: PackedVector3Array,
 	var side: Vector3 = along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
 	var up: Vector3 = side.cross(along).normalized()
 	for i: int in centres.size():
-		for k: int in ROUND_WAYS:
-			var angle: float = TAU * float(k) / float(ROUND_WAYS)
-			var via: Vector3 = centres[i] + (side * cos(angle) + up * sin(angle)) * radii[i] * ROUND_SHARE
-			var cost: float = _leg_cost(from, via, centres, radii, speed_mps, danger_weight) \
-					+ _leg_cost(via, goal, centres, radii, speed_mps, danger_weight)
-			if cost < best_cost - ROUTE_GAIN_S:
-				best_cost = cost
-				best = via
+		for share: float in ROUND_SHARES:
+			for k: int in ROUND_WAYS:
+				var angle: float = TAU * float(k) / float(ROUND_WAYS)
+				var via: Vector3 = centres[i] + (side * cos(angle) + up * sin(angle)) * radii[i] * share
+				var cost: float = _leg_cost(from, via, centres, radii, speed_mps, danger_weight) \
+						+ _leg_cost(via, goal, centres, radii, speed_mps, danger_weight)
+				if cost < best_cost - ROUTE_GAIN_S:
+					best_cost = cost
+					best = via
 	return best
 
 

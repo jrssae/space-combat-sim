@@ -37,6 +37,11 @@ func test_alpha_wing_follows_three_jumps_in_a_row_and_nobody_dies() -> void:
 	main.combatant.damageable.invulnerable = false
 	assert_true(DebugConsole.registry.execute("launch wing alpha")[0].ok)
 	await _ticks(60 * 25)
+	for i: int in 60 * 120:  # the reference station's Cobra bays launch the second wave off the conveyor
+		if not main.launches.is_launching("alpha"):
+			break
+		await _ticks(1)
+	await _ticks(60 * 5)
 	var wing: Wing = main.wings.player_wing()
 	assert_gt(wing.members().size(), 6, "Alpha is out")
 	assert_true(DebugConsole.registry.execute("wing order form")[0].ok)

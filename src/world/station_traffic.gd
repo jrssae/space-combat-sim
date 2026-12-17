@@ -23,7 +23,7 @@ extends Node
 const NODE_NAME: StringName = &"StationTraffic"
 const DATA_PATH: String = "res://data/station/traffic.json"
 const PROVIDER: StringName = &"traffic"
-## Sheltering civilians wait this far behind the station, this far apart, metres (M8-T34).
+## Sheltering civilians wait this far behind the station's hull box, this far apart, metres (M8-T34).
 const STANDOFF_M: float = 3000.0
 const STANDOFF_SPACING_M: float = 250.0
 const TRANSIT_CRUISE_MPS: float = TrafficPlaces.TRANSIT_CRUISE_MPS
@@ -474,7 +474,7 @@ func _stand_off(entry: Dictionary) -> void:
 	var side: Vector3 = away.cross(Vector3.UP if absf(away.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT).normalized()
 	var slot: int = _free_slot()
 	entry["shelter_slot"] = slot
-	var at: Vector3 = s.global_position + away * STANDOFF_M + side * STANDOFF_SPACING_M * float((slot + 1) / 2) \
+	var at: Vector3 = s.global_position + away * (s.clear_reach(away) + STANDOFF_M) + side * STANDOFF_SPACING_M * float((slot + 1) / 2) \
 			* (1.0 if slot % 2 == 0 else -1.0)
 	var route := Route.new()
 	route.name = "SHELTER"
@@ -494,7 +494,8 @@ func _leave(entry: Dictionary, away: Vector3 = Vector3.ZERO) -> void:
 	entry["state"] = &"leave"
 	var gate: Jumpgate = _ships.gate()
 	if gate != null:
-		BehaviourFollowPath.attach(brain as AiPilot, TrafficPlaces.departure_route(station(), gate, services.world))
+		BehaviourFollowPath.attach(brain as AiPilot, TrafficPlaces.departure_route(station(), gate, services.world,
+				c.ship.global_position))
 		_ships.watch_departure(entry, gate)
 		return
 	var route := Route.new()

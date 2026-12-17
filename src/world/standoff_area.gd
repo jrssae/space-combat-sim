@@ -6,7 +6,7 @@ extends RefCounted
 ## The spots are the AI liners' own (`traffic.json`'s `liner.spots`, `LinerTraffic`), so the traffic and the player share them.
 ## Pure, in the station's frame.
 
-const DEFAULT_SPOTS: Array[Vector3] = [Vector3(2500.0, 1500.0, -6500.0), Vector3(2500.0, -1500.0, -6500.0)]
+const DEFAULT_SPOTS: Array[Vector3] = [Vector3(2500.0, 1500.0, -11965.0), Vector3(2500.0, -1500.0, -11965.0)]
 ## Room round a spot, m: an Asimov's length (600 m), so a liner turning on its spot stays inside.
 const DEFAULT_ROOM_M: float = 600.0
 

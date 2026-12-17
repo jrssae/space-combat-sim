@@ -1,7 +1,7 @@
 {"scenario_id": "ship_showcase",
  "description": "Every finalized hull parked and held still beside Babylon 5, one row per faction in alphabetical order, civilians nearest you and military behind: fly past each one. Nothing fights here; the raiders are at peace for the day.",
  "system_id": "local",
- "anchor": {"place": "babylon5", "at": [5500, -1200, -6000]},
+ "anchor": {"place": "babylon5", "at": [10500, -1200, -6000]},
  "epoch": 540148,
  "player": {"position": [1500, -1200, -1200], "forward": [0, 0, -1]},
  "props": [

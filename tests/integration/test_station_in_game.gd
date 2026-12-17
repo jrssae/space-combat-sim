@@ -2,7 +2,7 @@ extends GutTest
 ## The station in the game (M7-T06, AC5, D74) on the real main scene: free flight places Babylon 5 at the system data's point and
 ## it stays there across rebases and off the anchor; the drum turns from the system's clock; a bolt lands on the station's real
 ## shape and lowers the damage section it hit and no other; the target box shows the sections; the AI hears the station's
-## beacon out to 1 000 km; a fighter flies into the main docking bay, the cargo bay and a Cobra bay's hall with no false contact,
+## beacon out to 1 000 km; a fighter flies into the main docking bay and the cargo bay with no false contact,
 ## a rebase on the way included; a ship that rams the frame takes a contact ram and one that scrapes the turning drum takes a ram
 ## at the skin's speed (Q9). Every place comes from the manifest's hardpoints and rays against the built bodies, never from
 ## numbers here.
@@ -202,7 +202,8 @@ func test_a_rebase_teleports_the_drum_and_frame_bodies_with_no_velocity_spike() 
 
 func test_the_drum_turns_from_the_system_clock() -> void:
 	await _start()
-	assert_almost_eq(station.spin.rate_rad_s, 0.148, 1e-6, "the manifest's spin")
+	assert_gt(station.spin.rate_rad_s, 0.0, "it turns")
+	assert_almost_eq(station.spin.rate_rad_s, station.hardpoints.spin_rad_s, 1e-9, "the manifest's spin")
 	for i: int in 3:
 		await _ticks(7)
 		# The tick turned the drum before the clock moved on: the angle of the tick's own time.
@@ -236,8 +237,8 @@ func test_a_bolt_lands_on_the_real_shape_and_lowers_only_its_section() -> void:
 	var mouth: Vector3 = station.to_world(bay["main_docking_bay_mouth"], StationHardpoints.DRUM)
 	var airlock: Vector3 = station.to_world(bay["main_docking_bay_airlock"], StationHardpoints.DRUM)
 	var axis: Vector3 = (airlock - mouth).normalized()
-	# A raider's bolt beside the station, flying past it 600 m clear of the drum's side: inside the bounding sphere, no hit.
-	var side: Vector3 = station.global_transform * Vector3(1100.0, 0.0, 0.0)
+	# A raider's bolt beside the station, flying past it 600 m clear of the vanes' tips: inside the bounding sphere, no hit.
+	var side: Vector3 = station.global_transform * Vector3(station.half_extent.x + 600.0, 0.0, 0.0)
 	_bolt(side - axis * 300.0, axis * 900.0)
 	await _ticks(60)
 	assert_eq(hits.size(), 0, "no hit on the station's empty bounding sphere")
@@ -373,19 +374,8 @@ func test_a_fighter_flies_into_the_bays_with_no_false_contact() -> void:
 	assert_eq(await _fly(fighter, int(release.distance_to(entry) / 150.0 / DT)), 0, "no contact into the cargo bay")
 	assert_lt(fighter.global_position.distance_to(entry), 5.0, "at its entry point")
 	fighter.free()
-	# A Cobra bay door's hall, the drum held (a launch is M7-T08's): from the release point down through the door to the rack.
-	station.set_spinning(false)
-	await _ticks(1)
-	var door: Dictionary = station.hardpoints.cobra_bays[0]
-	var drop_from: Vector3 = station.to_world(door["release"], StationHardpoints.DRUM)
-	var rack: Vector3 = station.to_world(door["rail_start"], StationHardpoints.DRUM)
-	var down: Vector3 = (rack - drop_from).normalized()
-	var turn: Basis = station.global_basis * Basis(Vector3.BACK, station.drum_angle)
-	var facing := Basis.looking_at(turn * (door["forward"] as Vector3), turn * (door["up"] as Vector3))
-	fighter = _fighter(Transform3D(facing, drop_from), down * 4.0)
-	assert_eq(await _fly(fighter, int(drop_from.distance_to(rack) / 4.0 / DT)), 0, "no contact through %s's door" % door["name"])
-	assert_lt(fighter.global_position.distance_to(rack), 1.0, "on the rack in the hall")
-	fighter.free()
+	# A Cobra launch carries its fighter out through the shut-door frames with nothing to strike (`LaunchCarry`); the launch
+	# tests fly it.
 
 
 func test_ramming_the_frame_is_a_contact_ram_and_scraping_the_drum_rams_at_the_skins_speed() -> void:
@@ -425,7 +415,7 @@ func test_ramming_the_frame_is_a_contact_ram_and_scraping_the_drum_rams_at_the_s
 	var drum_box: AABB = station.sections.sections[station.sections.index_of("forward_drum")]["aabb"]
 	var mid: Vector3 = station.to_world(Vector3(0.0, 0.0, drum_box.get_center().z), StationHardpoints.DRUM)
 	var out_dir: Vector3 = station.global_basis * Vector3(1.0, 0.0, 0.0)
-	var drum_skin: Variant = _hit_point(mid + out_dir * 900.0, mid)
+	var drum_skin: Variant = _hit_point(mid + out_dir * (drum_box.size.x * 0.5 + 400.0), mid)
 	assert_not_null(drum_skin, "the forward drum is under the ray")
 	main.ship.reset_to(Transform3D(Basis.looking_at(-out_dir, station.global_basis.z), (drum_skin as Vector3) + out_dir * 14.0))
 	main.ship.linear_velocity = -out_dir * 1.0

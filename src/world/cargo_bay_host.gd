@@ -182,8 +182,8 @@ func refusal() -> String:
 		return "no cargo bay"
 	if visit != null:
 		return "a cargo visit is under way"
-	if services.ship.global_position.distance_to(s.cargo_bay.global_position) > Station.BAY_REACH_M:
-		return "out of the cargo bay's reach (%.0f m)" % Station.BAY_REACH_M
+	if services.ship.global_position.distance_to(s.cargo_bay.global_position) > s.cargo_reach_m:
+		return "out of the cargo bay's reach (%.0f m)" % s.cargo_reach_m
 	var scene: CargoPodScene = s.cargo_pods.cargo if s.cargo_pods != null else null
 	if scene != null and scene.loaded():
 		return BUSY

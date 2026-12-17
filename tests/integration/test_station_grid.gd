@@ -206,7 +206,7 @@ func test_interceptor_pulses_meet_bolts_and_missiles_at_the_hull_at_a_capped_rat
 	scene.attach()
 	TurretMount.rebind_all()
 	await _ticks(2)
-	var over: Vector3 = _at_mount("I5", 1100.0)
+	var over: Vector3 = _at_mount("I7", 1100.0)
 	var down := Vector3(0.0, -350.0, 0.0)
 	_bolt(over, down, Factions.RAIDERS)
 	_bolt(over + Vector3(15.0, 0.0, 0.0), down, Factions.RAIDERS, Projectile.KIND_MISSILE)
@@ -242,7 +242,8 @@ func test_interceptor_pulses_meet_bolts_and_missiles_at_the_hull_at_a_capped_rat
 	beam.configure(BeamStandin.weapon())
 	beam.shooter_id = 1
 	beam.faction = Factions.RAIDERS
-	beam.fire_beam(over, over + Vector3(0.0, -2500.0, 0.0), SimClock.now())
+	# Well clear of the battery below, so the beam meets the hull and not a mount.
+	beam.fire_beam(over + Vector3(0.0, 0.0, 700.0), over + Vector3(0.0, -2500.0, 700.0), SimClock.now())
 	await _ticks(3)
 	assert_eq(_shots()[2], taken, "no beam shot down")
 	assert_lt(_health_total(), whole, "the beam reached the hull")

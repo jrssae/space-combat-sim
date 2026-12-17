@@ -21,8 +21,12 @@ const ENTRY_OUT_M: float = 3000.0
 const ENTRY_HOLD_S: float = 1.0
 ## Arrivals for the docking bay queue at their own points along its axis, this far apart, and take the lane one at a time.
 const QUEUE_SPACING_M: float = 700.0
-## Arrivals turn off, and departures turn in, this far out from the gate on their own side.
+## Arrivals turn off this far out from the gate on their own side.
 const GATE_CLEAR_M: float = 3000.0
+## The run's last stretch follows the gate's axis from this far out. A departure from farther off turns in there on its own
+## side and closes on the axis gently down to the gate's departure point: it reaches the line-up with little drift across the
+## axis and little way to go across it, which a heavy hull's RCS could not brake or cover in time.
+const AXIS_RUN_M: float = 8000.0
 ## An undocking ship waits in the void behind the inner doors at most this long for them to open, seconds.
 const UNDOCK_WAIT_S: float = 600.0
 ## `traffic freighter show`: the Saturn starts this far short of the hold point backing in at this speed (m, m/s), and the player
@@ -62,14 +66,16 @@ static func transit_route(s: Station, gate: Jumpgate, world: WorldFrame, lane: A
 	return transit
 
 
-## The way out through the gate, turning in from the departures' side.
-static func departure_route(s: Station, gate: Jumpgate, world: WorldFrame) -> Route:
+## The way out through the gate: onto the departures' side of the gate's axis `AXIS_RUN_M` out first, unless `from` (World)
+## is already nearer the gate than that, then the gate's own departure route.
+static func departure_route(s: Station, gate: Jumpgate, world: WorldFrame, from: Vector3 = Vector3.INF) -> Route:
 	var through: Route = gate.departure_route(world, TRANSIT_CRUISE_MPS)
 	var route := Route.new()
 	route.name = through.name
 	route.pace = Route.PACE_NONE
 	route.cruise_mps = TRANSIT_CRUISE_MPS
-	route.add(world.to_universe(gate_side(s, gate, -1.0)))
+	if not from.is_finite() or (from - gate.global_position).dot(_toward(s, gate)) > AXIS_RUN_M:
+		route.add(world.to_universe(axis_point(s, gate, -1.0, AXIS_RUN_M)))
 	for i: int in through.count():
 		route.add(through.waypoint(i).position)
 	return route
@@ -77,8 +83,16 @@ static func departure_route(s: Station, gate: Jumpgate, world: WorldFrame) -> Ro
 
 ## A point `GATE_CLEAR_M` from the gate toward the station, on the arrivals' (`side` 1) or the departures' (-1) side of the run.
 static func gate_side(s: Station, gate: Jumpgate, side: float) -> Vector3:
-	var toward: Vector3 = (s.global_position - gate.global_position).normalized()
-	return gate.global_position + toward * GATE_CLEAR_M + run_side(s, gate) * side
+	return axis_point(s, gate, side, GATE_CLEAR_M)
+
+
+## A point `out_m` from the gate toward the station, on the arrivals' (`side` 1) or the departures' (-1) side of the axis.
+static func axis_point(s: Station, gate: Jumpgate, side: float, out_m: float) -> Vector3:
+	return gate.global_position + _toward(s, gate) * out_m + run_side(s, gate) * side
+
+
+static func _toward(s: Station, gate: Jumpgate) -> Vector3:
+	return (s.global_position - gate.global_position).normalized()
 
 
 ## The arrivals' offset from the run's line (the departures take its opposite).
@@ -91,17 +105,19 @@ static func run_side(s: Station, gate: Jumpgate) -> Vector3:
 
 
 ## A point of the run from `lane`'s first point to the gate, `along` 0 at the station's end and 1 at the gate's, its ends kept clear,
-## on the arrivals' (`side` 1) or the departures' (-1) side.
+## on the arrivals' (`side` 1) or the departures' (-1) side. The run comes onto the gate's axis `AXIS_RUN_M` out.
 static func run_point(s: Station, gate: Jumpgate, lane: Array[Dictionary], along: float, side: float) -> Vector3:
 	var a: Vector3 = s.global_transform * (lane[0]["at"] as Vector3)
-	var b: Vector3 = gate.global_position
-	var length: float = a.distance_to(b)
+	var k: Vector3 = axis_point(s, gate, 0.0, AXIS_RUN_M)
+	var length: float = run_length(s, gate, lane)
 	var d: float = lerpf(minf(RUN_END_M, length * 0.5), maxf(length - RUN_END_M, length * 0.5), clampf(along, 0.0, 1.0))
-	return a + (b - a).normalized() * d + run_side(s, gate) * side
+	var first: float = a.distance_to(k)
+	var on: Vector3 = a + (k - a).normalized() * d if d < first else k - _toward(s, gate) * (d - first)
+	return on + run_side(s, gate) * side
 
 
 static func run_length(s: Station, gate: Jumpgate, lane: Array[Dictionary]) -> float:
-	return (s.global_transform * (lane[0]["at"] as Vector3)).distance_to(gate.global_position)
+	return (s.global_transform * (lane[0]["at"] as Vector3)).distance_to(axis_point(s, gate, 0.0, AXIS_RUN_M)) + AXIS_RUN_M
 
 
 ## A lane-style route (World points) from `from` to `to` with a hold there: a leg of its own, so the ship flies it straight.

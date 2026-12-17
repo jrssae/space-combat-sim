@@ -1,7 +1,7 @@
 class_name StationModel
 extends RefCounted
-## Which generated model Babylon 5 is built from (`settings.station_model`): `procgen`, today's 8 km station; `procgen_scaled`, the
-## same one at the reference model's length (about 20.5 km); or `reference`, converted from a reference model. Every reader of the
+## Which generated model Babylon 5 is built from (`settings.station_model`): `reference`, converted from a reference model and
+## the default; `procgen`, the old 8 km station; `procgen_scaled`, the same one at the reference model's length (about 20.5 km). Every reader of the
 ## station's asset asks here for its id, so a scene never mixes them. Read when a station is built: `station model <name>` sets it
 ## and reloads the scenario.
 
@@ -9,8 +9,8 @@ const SETTING: StringName = &"station_model"
 const PROCGEN: StringName = &"procgen"
 const PROCGEN_SCALED: StringName = &"procgen_scaled"
 const REFERENCE: StringName = &"reference"
-const ASSET_IDS: Dictionary[StringName, String] = {PROCGEN: Station.ASSET_ID, PROCGEN_SCALED: "babylon5_station_scaled",
-		REFERENCE: "babylon5_station_ref"}
+const ASSET_IDS: Dictionary[StringName, String] = {PROCGEN: "babylon5_station", PROCGEN_SCALED: "babylon5_station_scaled",
+		REFERENCE: Station.ASSET_ID}
 
 static var _problems: Dictionary = {}  # asset path -> why it cannot be used, "" when it can
 static var _warned: Dictionary[String, bool] = {}  # by asset id
@@ -24,10 +24,10 @@ static func id_of(model: StringName) -> String:
 ## The model an asset id belongs to.
 static func model_of(asset_id: String) -> StringName:
 	var model: Variant = ASSET_IDS.find_key(asset_id)
-	return model if model != null else PROCGEN
+	return model if model != null else REFERENCE
 
 
-## The asset the setting picks; today's station, with one warning, while another one is missing or incomplete.
+## The asset the setting picks; the reference station, with one warning, while another one is missing or incomplete.
 static func current_id(asset_root: String = ShipSpec.ASSET_ROOT) -> String:
 	var wanted: String = id_of(StringName(Settings.get_value(SETTING)))
 	if wanted == Station.ASSET_ID:
@@ -37,7 +37,7 @@ static func current_id(asset_root: String = ShipSpec.ASSET_ROOT) -> String:
 		return wanted
 	if not _warned.has(wanted):
 		_warned[wanted] = true
-		push_warning("StationModel: %s cannot be used (%s); the procgen station stands in" % [wanted, why])
+		push_warning("StationModel: %s cannot be used (%s); the reference station stands in" % [wanted, why])
 	return Station.ASSET_ID
 
 

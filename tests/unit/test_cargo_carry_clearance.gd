@@ -8,7 +8,7 @@ extends GutTest
 ##
 ## A block in the bay's mouth has less room than a pod: the opening is 26.7 m high and a block 17.2 m (a tank on its side 17.6 m).
 
-const DIR: String = "res://assets/generated/babylon5_station/"
+const DIR: String = "res://assets/generated/" + Station.ASSET_ID + "/"
 ## The craft's body (hull and hands) from the hull and from the Saturn, m: T30's bot centre kept 8 m and 5 m, its 4.65 m body about
 ## 5.7 m and 2.7 m.
 const HULL_CLEARANCE_M: float = 5.0
@@ -38,10 +38,11 @@ func should_skip_script():
 
 
 func before_all() -> void:
-	var hp: StationHardpoints = StationHardpoints.from_manifest(MeshAssets.read_manifest(Station.ASSET_ID))
+	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
+	var hp: StationHardpoints = StationHardpoints.from_manifest(manifest)
 	assert_true(hp.valid, hp.error)
 	bay = hp.cargo_bay
-	hull = BotMeshField.of_faces(BotMeshField.faces_of_glb(DIR + "babylon5_station_frame.glb"))
+	hull = BotMeshField.of_faces(BotMeshField.faces_of_glb(DIR + String(manifest["files"]["frame_mesh"])))
 
 
 func after_all() -> void:

@@ -12,7 +12,7 @@ static func register(station: Station) -> void:
 		&"length_m": {"get": func() -> float: return station.length_m, "type": TYPE_FLOAT, "unit": "m",
 				"doc": "The station's length, bow to reactor"},
 		&"drum_deg": {"get": func() -> float: return rad_to_deg(station.drum_angle), "type": TYPE_FLOAT,
-				"doc": "The drum's turn now, degrees (from the system's clock, 0.148 rad/s)"},
+				"doc": "The drum's turn now, degrees (from the system's clock at the manifest's spin)"},
 		&"spinning": {"get": func() -> bool: return station.spinning, "type": TYPE_BOOL, "doc": "The drum turns (station spin on|off)"},
 		&"sections": {"get": func() -> String: return station.sections.describe() if station.sections != null else "",
 				"doc": "Each damage section's health (Q5); a lost one says LOST"},

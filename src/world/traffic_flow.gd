@@ -218,8 +218,8 @@ func join_inbound(type: StringName, along: float, extra: Dictionary) -> Combatan
 ## A ship of `type` already on the run at `along`, on its way out through the gate.
 func join_outbound(type: StringName, along: float, extra: Dictionary) -> Combatant:
 	var gate: Jumpgate = _ships.gate()
-	var route: Route = TrafficPlaces.departure_route(_ships.station(), gate, _services.world)
 	var at: Vector3 = TrafficPlaces.run_point(_ships.station(), _ships.gate(), _ships.plan.dock_in, along, -1.0)
+	var route: Route = TrafficPlaces.departure_route(_ships.station(), gate, _services.world, at)
 	var heading: Vector3 = (_services.world.universe_to_local(route.waypoint(0).position) - at).normalized()
 	var c: Combatant = _ships.take(type, route, at, Basis.looking_at(heading, Vector3.UP),
 			_services.world.rest_velocity() + heading * TrafficPlaces.TRANSIT_CRUISE_MPS, &"undock", &"leave", extra)

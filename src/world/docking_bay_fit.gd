@@ -7,8 +7,8 @@ extends RefCounted
 ##   inside the mouth's clear outline (the station manifest's `main_docking_bay_opening`, M7-T25's band across a taller core), and
 ##   it lies wholly in the black void behind the inner doors with `WALL_GAP_M` to spare at each end. A craft that folds its wings
 ##   for the station (`WingFold.folds_for_station`) is measured folded. Whatever fits may dock; anything bigger is refused.
-## - **One list:** on another station model a hull must also fit today's station's bay (`list_bay`), so the ships that dock do not
-##   change with the model (the reference model's wider mouth would take the Bokmai and a Saturn).
+## - **One list:** a hull must also fit the old 8 km station's bay (`list_bay`, its outline kept here), so the ships that dock did
+##   not change with the reference model (its wider mouth would take the Bokmai and a Saturn).
 ## - **Launch:** Starfuries and Thunderbolts (the catalogue's `wing` hulls, Q120) launch from a Cobra bay; any other hull that fits
 ##   launches out of the docking bay; a hull too big for it starts outside, off the docking sphere.
 ##
@@ -23,6 +23,14 @@ const MARGIN_M: float = 2.0
 const WALL_GAP_M: float = 10.0
 ## Points on each round end of a capsule's outline.
 const RING_POINTS: int = 16
+## The old 8 km station's mouth outline (level, x across, y up) and the depth behind its inner doors, metres: the bay that keeps
+## the list of ships that dock (numbers copied from its manifest).
+const LIST_OPENING: Array[Vector2] = [Vector2(36.6222, 0.0), Vector2(34.2222, 8.3556), Vector2(22.7556, 8.3556),
+		Vector2(19.9111, 15.0222), Vector2(0.0, 15.0222), Vector2(-19.9111, 15.0222), Vector2(-22.7556, 8.3556),
+		Vector2(-34.2222, 8.3556), Vector2(-36.6222, 0.0), Vector2(-34.2222, -8.3556), Vector2(-22.7556, -8.3556),
+		Vector2(-19.9111, -15.0222), Vector2(0.0, -15.0222), Vector2(19.9111, -15.0222), Vector2(22.7556, -8.3556),
+		Vector2(34.2222, -8.3556)]
+const LIST_VOID_DEPTH_M: float = 187.6
 
 var valid: bool = false
 var error: String = ""
@@ -36,7 +44,7 @@ var void_depth_m: float = 0.0
 
 static var _asset_id: String = ""  # the station model the bay and the answers are for
 static var _bay: DockingBayFit = null
-static var _list_bay: DockingBayFit = null  # today's station's bay, which keeps the list
+static var _list_bay: DockingBayFit = null  # the old station's bay, which keeps the list
 static var _answers: Dictionary = {}  # type -> {"fits": bool, "level_only": bool}
 
 
@@ -70,12 +78,13 @@ static func from_hardpoints(hardpoints: StationHardpoints) -> DockingBayFit:
 	return made
 
 
-## Today's station's bay, which decides the list of ships that dock on every model; the bay in use on today's station.
+## The old 8 km station's bay, which keeps the list of ships that dock.
 static func list_bay() -> DockingBayFit:
-	if StationModel.current_id() == Station.ASSET_ID:
-		return bay()
 	if _list_bay == null:
-		_list_bay = from_hardpoints(StationHardpoints.from_manifest(MeshAssets.read_manifest(Station.ASSET_ID)))
+		_list_bay = DockingBayFit.new()
+		_list_bay.opening = PackedVector2Array(LIST_OPENING)
+		_list_bay.void_depth_m = LIST_VOID_DEPTH_M
+		_list_bay.valid = true
 	return _list_bay
 
 

@@ -20,6 +20,12 @@ const DECIDE_S: float = 0.5
 const TURN_IN_M: float = 600.0
 ## It holds once it is this slow against the station, m/s.
 const HOLD_MPS: float = 3.0
+## The bow leads off the line to its target by up to this much to take out a drift across it of at least this much, rad, m/s.
+const BOW_LEAD_MAX_RAD: float = 0.35
+const BOW_LEAD_MIN_MPS: float = 1.0
+## On its way out to the gate's axis it closes on the axis no faster than this, m/s: slow enough for its RCS to brake the drift
+## once it is on the axis.
+const AXIS_DRIFT_MPS: float = 15.0
 ## A liner whose departure the gate did not take (an arrival had it) is let go this far past the gate, m.
 const PAST_GATE_M: float = 1500.0
 ## One liner at a time comes out of the gate: the next waits until the last is this far from it, m.
@@ -323,18 +329,34 @@ func _way_out_clear(visit: LinerVisit) -> bool:
 	return true
 
 
-# Flies the liner's helm at `target` (World): at cruise, or with `stop` slowing to rest there. Returns how far it is.
-func _fly_to(visit: LinerVisit, target: Vector3, stop: bool) -> float:
+# Flies the liner's helm at `target` (World): at cruise (at most `cap_mps`), or with `stop` slowing to rest there. Returns how
+# far it is.
+func _fly_to(visit: LinerVisit, target: Vector3, stop: bool, cap_mps: float = INF) -> float:
 	var liner: CapitalShip = visit.ship
 	var rest: Vector3 = traffic.services.world.rest_velocity()
 	var to: Vector3 = target - liner.global_position
 	var dist: float = to.length()
 	var along: Vector3 = to / dist if dist > 1.0 else Vector3.ZERO
-	var speed: float = cruise_mps
+	var speed: float = minf(cruise_mps, cap_mps)
 	if stop:
 		speed = minf(cruise_mps, sqrt(2.0 * brake_mps2 * maxf(dist - 0.3 * arrive_m, 0.0)))
-	liner.set_course(along if dist > TURN_IN_M or not stop else _face(visit), rest + along * speed)
+	var wanted: Vector3 = along * speed
+	liner.set_course(_bow(along, wanted - (liner.linear_velocity - rest)) if dist > TURN_IN_M or not stop else _face(visit),
+			rest + wanted)
 	return dist
+
+
+# The way the bow points on the way to a target `along`, the helm `error` from its wanted velocity: turned a little so its
+# drive (mains speeding up, retros slowing down) also takes out the drift across the line, which a bow held on the line
+# never meets (a liner out of the gate aimed at the station's middle, bound for a spot off its bow 10 km away).
+static func _bow(along: Vector3, error: Vector3) -> Vector3:
+	var across: Vector3 = error - along * error.dot(along)
+	if along == Vector3.ZERO or across.length() < BOW_LEAD_MIN_MPS:
+		return along
+	var push: Vector3 = error if error.dot(along) >= 0.0 else -error
+	var angle: float = minf(along.angle_to(push), BOW_LEAD_MAX_RAD)
+	var axis: Vector3 = along.cross(push)
+	return along.rotated(axis.normalized(), angle) if axis.length() > 1e-6 else along
 
 
 func _speed(visit: LinerVisit) -> float:
@@ -354,8 +376,9 @@ func _leave(visit: LinerVisit) -> void:
 		next_at_s = traffic.elapsed_s + schedule.wait_s(visits_started)
 
 
-# The way out: onto the gate's axis well ahead of it, then through; with no gate, straight on until it is far off. While the
-# gate's traffic control holds it (an arrival has the gate) it holds short: stopped on the axis, or where it is off it.
+# The way out: onto the gate's axis well ahead of it, closing on the axis slowly, then through; with no gate, straight on until it
+# is far off. While the gate's traffic control holds it (an arrival has the gate) it holds short: stopped on the axis, or where it
+# is off it.
 func _fly_out(visit: LinerVisit) -> void:
 	var gate: Jumpgate = _gate()
 	if gate == null:
@@ -377,7 +400,8 @@ func _fly_out(visit: LinerVisit) -> void:
 	elif held and visit.out_leg == 1:
 		visit.ship.set_course(Vector3.ZERO, traffic.services.world.rest_velocity())
 	else:
-		_fly_to(visit, gate.global_transform * aim, false)
+		var across: float = Vector2(aim.x - local.x, aim.y - local.y).length() / maxf(aim.distance_to(local), 1.0)
+		_fly_to(visit, gate.global_transform * aim, false, AXIS_DRIFT_MPS / across if visit.out_leg == 0 and across > 0.0 else INF)
 	if local.z > PAST_GATE_M:
 		gate.cancel_departure(visit.ship)
 		_gone(visit)

@@ -243,7 +243,7 @@ func test_while_a_freighter_is_worked_the_player_waits_next_in_line_then_goes_in
 	assert_eq(_state(), "queue", "and holds there while the pods work")
 	assert_false(main.cargo_bay.on_cargo_lane(), "off the lane")
 	var bay: Vector3 = main.far_props.station.cargo_bay.global_position
-	assert_lt(main.ship.global_position.distance_to(bay), Station.BAY_REACH_M, "within the cargo bay's reach")
+	assert_lt(main.ship.global_position.distance_to(bay), main.far_props.station.cargo_reach_m, "within the cargo bay's reach")
 	assert_eq(main.traffic.state_of(c), &"lane", "the freighter being worked never gives way")
 	# The freighter is loaded and pulls out; the bay is free and the autopilot takes the player in.
 	assert_true(await _until(func() -> bool: return _state() != "queue", roundi(300.0 / DT)), "the bay came free")

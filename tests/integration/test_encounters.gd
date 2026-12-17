@@ -133,7 +133,11 @@ func test_a_raid_can_come_in_docked_on_its_carrier_and_is_launched_at_its_target
 	for c: Combatant in _director().alive():
 		assert_true(c.ship.is_visible_in_tree(), "%s is in play" % c.display_name)
 		assert_false(c.driver.in_passage, "%s's pilot flies it again" % c.display_name)
-		assert_gt(c.ship.linear_velocity.dot((main.ship.global_position - c.ship.global_position).normalized()), 50.0,
+		# A raid drawn for the station goes for it, any other for the player.
+		var goal: Vector3 = main.ship.global_position
+		if (c.driver.brain as AiPilot).context.objective_name == Station.DISPLAY_NAME:
+			goal = main.far_props.station.global_position
+		assert_gt(c.ship.linear_velocity.dot((goal - c.ship.global_position).normalized()), 50.0,
 				"%s is on its way to its target" % c.display_name)
 	assert_eq(run.carrier.damageable.hull.fraction(), 1.0, "nobody scraped the carrier")
 

@@ -42,7 +42,8 @@ signal station_destroyed(section: String)
 ## A lost section repaired above zero, or a damaged one made whole, by the maintenance bots (M7-T35).
 signal section_repaired(index: int, section_name: String, health: float)
 
-const ASSET_ID: String = "babylon5_station"
+## The generated asset Babylon 5 is built from: the reference model, 20 547 m long.
+const ASSET_ID: String = "babylon5_station_ref"
 const DISPLAY_NAME: String = "BABYLON 5"
 ## The id fighters name as their home dock (`Combatant.home`, M8-T06): the scenario's `home: "babylon5"`.
 const HOME_ID: StringName = &"babylon5"
@@ -107,6 +108,11 @@ var drum_pivot: Node3D = null
 ## Where the drum's axis meets the station's frame (the manifest's `pivot`).
 var drum_origin: Vector3 = Vector3.ZERO
 var length_m: float = 0.0
+## Half its hull's box along each axis of its frame (the manifest's bounds), metres.
+var half_extent := Vector3.ZERO
+## How close to the cargo bay's mouth its hold is offered, metres: the bays' reach around the hold point, where freighters lie
+## while the pods work them.
+var cargo_reach_m: float = BAY_REACH_M
 ## Its damage sections as boxes in its frame (`{zone, aabb}`): the HUD's damage wireframe colours by them.
 var section_boxes: Array[Dictionary] = []
 ## The drum's turn as last set, radians.
@@ -147,7 +153,11 @@ func build(p_asset_id: String = "") -> bool:
 		push_warning("Station: %s is not generated or is broken (%s %s); run scripts/gen_assets.sh, then import" % [asset_id,
 				collision.error, hardpoints.error])
 		return false
-	length_m = float(manifest.get("length_m", 8000.0))
+	length_m = float(manifest.get("length_m", 0.0))
+	var low: Array = manifest.get("aabb_min", [0.0, 0.0, 0.0])
+	var high: Array = manifest.get("aabb_max", [0.0, 0.0, 0.0])
+	for i: int in 3:
+		half_extent[i] = maxf(absf(float(low[i])), absf(float(high[i])))
 	var drum_entry: Dictionary = pieces["drum"]
 	var pivot: Array = drum_entry.get("pivot", [0.0, 0.0, 0.0])
 	drum_origin = Vector3(float(pivot[0]), float(pivot[1]), float(pivot[2]))
@@ -301,6 +311,17 @@ func to_world(point: Vector3, body: String) -> Vector3:
 	return global_transform * StationHardpoints.to_station(point, body, drum_origin, drum_angle)
 
 
+## How far from its middle a line along the world direction `direction` leaves its hull's box, metres: where something sent
+## "this far off the station" starts counting.
+func clear_reach(direction: Vector3) -> float:
+	var local: Vector3 = global_basis.inverse() * direction.normalized()
+	var reach: float = INF
+	for i: int in 3:
+		if absf(local[i]) > 1e-6:
+			reach = minf(reach, half_extent[i] / absf(local[i]))
+	return reach if reach != INF else 0.0
+
+
 ## The station's centre in the universe frame.
 func universe_position() -> UniversePos:
 	var world: WorldFrame = WorldFrame.of(self)
@@ -422,9 +443,15 @@ func _build_nav_points() -> void:
 	docking_bay.class_text = "Docking bay"
 	docking_bay.home_id = home_id
 	add_child(docking_bay)
-	cargo_bay = NavPoint.make(CARGO_BAY_NAME, TargetInteraction.new(&"cargo", "CARGO", Callable(), Callable(), BAY_REACH_M),
+	# The cargo bay's mouth: its entry brought forward to the front of its clear room (the entry lies deep inside, at the back).
+	var entry: Vector3 = cargo.get("cargo_bay_entry", Vector3.ZERO)
+	var inward: Vector3 = (cargo.get("cargo_bay_hold_forward", Vector3.BACK) as Vector3).normalized()
+	if cargo.has("cargo_bay_clear_min"):
+		entry -= inward * maxf((entry - (cargo["cargo_bay_clear_min"] as Vector3)).dot(inward), 0.0)
+	cargo_reach_m = BAY_REACH_M + entry.distance_to(cargo.get("cargo_bay_hold", entry) as Vector3)
+	cargo_bay = NavPoint.make(CARGO_BAY_NAME, TargetInteraction.new(&"cargo", "CARGO", Callable(), Callable(), cargo_reach_m),
 			BROADCAST_RANGE_M)
-	cargo_bay.position = cargo.get("cargo_bay_entry", Vector3.ZERO) as Vector3
+	cargo_bay.position = entry
 	cargo_bay.class_text = "Cargo bay"
 	add_child(cargo_bay)
 

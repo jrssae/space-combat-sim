@@ -3,7 +3,7 @@ extends RefCounted
 ## The station's drum turn (M7-T06, D74, Q9): an angle from the system's clock, so the drum stands at the same angle in every
 ## run at the same system time and a seek (time warp) lands it there too. Pure.
 
-## The drum's spin, rad/s about the station's +Z (the manifest's `spin_rad_s`, 0.148).
+## The drum's spin, rad/s about the station's +Z (the manifest's `spin_rad_s`).
 var rate_rad_s: float = 0.0
 
 

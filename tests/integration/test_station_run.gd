@@ -9,7 +9,8 @@ extends GutTest
 
 const SPEED_UP: float = 8.0
 const SHIPPED_POOLS: String = "res://data/encounters/free_flight.json"
-## A point put on the run lies on its side of the line from a lane's first point to the gate, within float rounding at 50 km.
+## A point put on the run lies on its side of the line from a lane's first point onto the gate's axis and along it, within float
+## rounding at 50 km.
 const ON_RUN_M: float = StationTraffic.RUN_SIDE_M + 5.0
 
 var main: Main
@@ -73,13 +74,15 @@ func _lane_start(lane: Array[Dictionary]) -> Vector3:
 	return main.far_props.station.global_transform * (lane[0]["at"] as Vector3)
 
 
-# Distance from `p` to the run from the nearer of the two lanes' first points to the gate.
+# Distance from `p` to the run from the nearer of the two lanes' first points to the gate, onto its axis for the last stretch.
 func _off_run(p: Vector3) -> float:
 	var gate: Vector3 = main.gates.gate().global_position
 	var best: float = INF
+	var bend: Vector3 = TrafficPlaces.axis_point(main.far_props.station, main.gates.gate(), 0.0, TrafficPlaces.AXIS_RUN_M)
 	for lane: Array[Dictionary] in [main.traffic.plan.dock_in, main.traffic.plan.freighter]:
-		var closest: Vector3 = Geometry3D.get_closest_point_to_segment(p, _lane_start(lane), gate)
-		best = minf(best, p.distance_to(closest))
+		for closest: Vector3 in [Geometry3D.get_closest_point_to_segment(p, _lane_start(lane), bend),
+				Geometry3D.get_closest_point_to_segment(p, bend, gate)]:
+			best = minf(best, p.distance_to(closest))
 	return best
 
 
@@ -114,12 +117,13 @@ func test_the_run_starts_full_its_civilians_between_the_gate_and_the_station() -
 			&"transit":
 				arriving += 1
 				var entry: Vector3 = _next_waypoint(c)
-				assert_lt(entry.distance_to(main.far_props.station.global_position), 12000.0, "%s is bound for the station" % c.display_name)
+				assert_lt(entry.distance_to(main.far_props.station.global_position), main.far_props.station.half_extent.z + 8000.0,
+						"%s is bound for the station" % c.display_name)
 				assert_gt(_heading(c).dot((entry - c.ship.global_position).normalized()), 0.99, "%s flies at it" % c.display_name)
 			&"leave":
 				leaving += 1
 				var out: Vector3 = _next_waypoint(c)
-				assert_lt(out.distance_to(gate), StationTraffic.GATE_CLEAR_M + StationTraffic.RUN_SIDE_M + 1.0,
+				assert_lt(out.distance_to(gate), TrafficPlaces.AXIS_RUN_M + StationTraffic.RUN_SIDE_M + 1.0,
 						"%s is bound for the gate" % c.display_name)
 				assert_gt(_heading(c).dot((out - c.ship.global_position).normalized()), 0.99, "%s flies at it" % c.display_name)
 			_:
@@ -228,7 +232,8 @@ func test_an_encounter_convoy_joins_the_run_past_the_radar_heading_for_the_stati
 		assert_gte(c.ship.global_position.distance_to(main.ship.global_position), StationTraffic.JOIN_CLEAR_OF_PLAYER_M - 1.0,
 				"%s joins it past the radar" % c.display_name)
 		var entry: Vector3 = _next_waypoint(c)
-		assert_lt(entry.distance_to(main.far_props.station.global_position), 12000.0, "%s is bound for the station" % c.display_name)
+		assert_lt(entry.distance_to(main.far_props.station.global_position), main.far_props.station.half_extent.z + 8000.0,
+				"%s is bound for the station" % c.display_name)
 		assert_gt(_heading(c).dot((entry - c.ship.global_position).normalized()), 0.99, "%s flies at it" % c.display_name)
 		if type == &"saturn_3_freighter":
 			saturn = c
@@ -327,7 +332,8 @@ func test_an_encounter_raid_drawn_for_the_station_goes_for_it_and_scrambles_its_
 			continue
 		var pilot := c.driver.brain as AiPilot
 		assert_eq(pilot.context.objective_name, Station.DISPLAY_NAME, "%s goes for the station" % c.display_name)
-		assert_between(c.ship.global_position.distance_to(station.global_position), 11000.0, 17200.0,
+		var off: Vector3 = c.ship.global_position - station.global_position
+		assert_between(off.length(), station.clear_reach(off) + 1000.0, EncounterDirector.STATION_RAID_REACH_M,
 				"%s comes out clear of its hull" % c.display_name)
 	assert_true(main.launches.is_launching("alpha") or main.launches.has_flown("alpha"), "its wing scrambled")
 

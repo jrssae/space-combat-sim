@@ -1,7 +1,7 @@
 extends MissionScript
 ## The tutorial (M8 D79): a pilot new to Babylon 5 flies the check that qualifies a squadron leader. Until the alarm there
 ## are two ships, the instructor and the player (M8-T33): their launch is the opening cinematic, and it cuts to the two at
-## rest in clear space 8 km off the station, where the lessons start: handling first (attitude, thrust, strafe, assist,
+## rest in clear space 20 km off the station, where the lessons start: handling first (attitude, thrust, strafe, assist,
 ## brake), the views and lights, the X button, a timed buoy course (its rating is the career remark), gunnery on unarmed
 ## drones and wing orders, which the instructor takes as the player's wingman; then the station tour and a jump through
 ## the gate. Nothing is flown behind the instructor before the controls are taught (the maintainer's play-test, 2026-11-21). As the
@@ -25,7 +25,7 @@ const FIGHTING_PILOT: String = "ally_starfury"
 const ALARM_LAUNCH: int = 11
 ## Where the lessons start, metres from the station: the player at rest in clear space, nose on the course's first buoy,
 ## the instructor ahead and to the side where the cockpit shows it.
-const LESSON_AT: Vector3 = Vector3(-8000.0, 1500.0, 0.0)
+const LESSON_AT: Vector3 = Vector3(-20000.0, 1500.0, 0.0)
 const LESSON_FACING: Vector3 = Vector3(0.0, 0.0, -1.0)
 const INSTRUCTOR_OFF: Vector3 = Vector3(90.0, 25.0, -260.0)
 const LEAD_MPS: float = 150.0
@@ -41,8 +41,8 @@ const VIEW_FROM_CHASE: Array[StringName] = [&"camera_to_cockpit", &"camera_to_ch
 const LOOK_CHECKS: Array[StringName] = [&"free_look", &"running_lights"]
 ## The buoy course: the buoys in order (the scenario places them), and how near a pass counts.
 const COURSE: Array[String] = ["NAV 1", "NAV 2", "NAV 3", "NAV 4", "NAV 5"]
-const COURSE_AT: Array[Vector3] = [Vector3(-8000.0, 1500.0, -1500.0), Vector3(-9500.0, 1900.0, -3000.0),
-		Vector3(-8200.0, 1200.0, -4700.0), Vector3(-10200.0, 1700.0, -5500.0), Vector3(-9000.0, 1500.0, -7300.0)]
+const COURSE_AT: Array[Vector3] = [Vector3(-20000.0, 1500.0, -1500.0), Vector3(-21500.0, 1900.0, -3000.0),
+		Vector3(-20200.0, 1200.0, -4700.0), Vector3(-22200.0, 1700.0, -5500.0), Vector3(-21000.0, 1500.0, -7300.0)]
 const BUOY_PASS_M: float = 200.0
 ## A course "flown" faster than this was skipped, not flown: it counts as a par time (the maintainer, 2026-11-19), so it
 ## cannot make a squadron leader at once, and its remark is owed until the skip lands (`_owed_remark`).
@@ -51,7 +51,7 @@ const COURSE_MIN_S: float = 5.0
 const DRONE: Dictionary = {"type": "raider_fighter", "anchor": "origin", "behaviour": {"type": "ai", "profile": "training_drone"}}
 const GUNNERY_DRONES: Array[String] = ["DRONE 1", "DRONE 2", "DRONE 3"]
 const ORDER_DRONES: Array[String] = ["DRONE 4", "DRONE 5"]
-const DRONE_AT: Vector3 = Vector3(-9200.0, 1600.0, -9000.0)
+const DRONE_AT: Vector3 = Vector3(-21200.0, 1600.0, -9000.0)
 const DRONE_TRACK: Array[Vector3] = [Vector3(0.0, 0.0, -2000.0), Vector3(900.0, 300.0, -1000.0)]
 ## Where the instructor waits for the pilot at the course's end: this far above its last buoy.
 const COURSE_WAIT: Vector3 = Vector3(0.0, 300.0, 0.0)

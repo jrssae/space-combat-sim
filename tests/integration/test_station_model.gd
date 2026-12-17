@@ -1,5 +1,5 @@
 extends GutTest
-## The station's models: the setting picks the asset, today's station stands in for a missing one, the console names and
+## The station's models: the setting picks the asset, the reference station stands in for a missing one, the console names and
 ## changes it, and each model that is generated stands in free flight with its drum turning at its manifest's rate and bolts
 ## landing on both pieces.
 
@@ -22,8 +22,8 @@ func after_each() -> void:
 	ContactScan.invalidate()
 
 
-func test_procgen_is_the_default_and_the_setting_names_each_asset() -> void:
-	assert_eq(SettingsSchema.ENTRIES[StationModel.SETTING]["default"], StationModel.PROCGEN)
+func test_the_reference_is_the_default_and_the_setting_names_each_asset() -> void:
+	assert_eq(SettingsSchema.ENTRIES[StationModel.SETTING]["default"], StationModel.REFERENCE)
 	assert_eq(SettingsSchema.ENTRIES[StationModel.SETTING]["choices"], StationModel.ASSET_IDS.keys())
 	var ids: Dictionary = {&"procgen": "babylon5_station", &"procgen_scaled": "babylon5_station_scaled", &"reference": "babylon5_station_ref"}
 	for model: StringName in ids:
@@ -33,8 +33,8 @@ func test_procgen_is_the_default_and_the_setting_names_each_asset() -> void:
 		assert_eq(StationModel.current_id(), ids[model] if _usable(model) else Station.ASSET_ID)
 
 
-func test_a_missing_asset_falls_back_to_the_procgen_one() -> void:
-	for model: StringName in [StationModel.PROCGEN_SCALED, StationModel.REFERENCE]:
+func test_a_missing_asset_falls_back_to_the_reference_one() -> void:
+	for model: StringName in [StationModel.PROCGEN, StationModel.PROCGEN_SCALED]:
 		Settings.set_value(StationModel.SETTING, model)
 		assert_eq(StationModel.problem(StationModel.id_of(model), NO_ASSETS), "not generated")
 		assert_eq(StationModel.current_id(NO_ASSETS), Station.ASSET_ID)

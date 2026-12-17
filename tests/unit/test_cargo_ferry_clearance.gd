@@ -1,9 +1,9 @@
 extends GutTest
 ## The cargo ferry's routes keep their distance from the station's drawn hull and from the Saturn 3 backed in at the hold point
-## (M7-T11, the cargo scene), for every lane, out and back. The last metres at the bay's back wall (the machinery stands close there) are the bots' way in and out of
-## it, by design, and are left out.
+## (M7-T11, the cargo scene), for every lane, out and back. The last metres in front of the bay's back wall (the machinery stands
+## close there) are the bots' way in and out of it, by design, and are left out.
 
-const DIR: String = "res://assets/generated/babylon5_station/"
+const DIR: String = "res://assets/generated/" + Station.ASSET_ID + "/"
 const HULL_CLEARANCE_M: float = 8.0
 const SATURN_CLEARANCE_M: float = 5.0
 const WALL_M: float = 20.0
@@ -21,7 +21,7 @@ func before_all() -> void:
 	var shapes: Array[Dictionary] = Hardpoints.load_collision_only(CargoPodScene.HARDPOINTS)
 	plan = CargoFerryPlan.build(hp.cargo_bay, shapes)
 	assert_true(plan.valid, plan.error)
-	hull = BotMeshField.of_faces(BotMeshField.faces_of_glb(DIR + "babylon5_station_frame.glb"))
+	hull = BotMeshField.of_faces(BotMeshField.faces_of_glb(DIR + String(manifest["files"]["frame_mesh"])))
 	saturn = BotMeshField.of_faces(BotMeshField.faces_of_collision(shapes, plan.freighter_transform()))
 
 
@@ -38,14 +38,13 @@ func test_every_lane_clears_the_hull_and_the_saturn() -> void:
 		var routes: Array[BotRoute] = plan.routes_for(lane)
 		for k: int in 2:
 			var route: BotRoute = routes[k]
-			var from_s: float = WALL_M if k == 0 else 0.0
-			var to_s: float = route.length_m if k == 0 else route.length_m - WALL_M
 			var least_hull: float = INF
 			var least_saturn: float = INF
-			var s: float = from_s
-			while s <= to_s:
+			var s: float = 0.0
+			while s <= route.length_m:
 				var p: Vector3 = route.point_at(s)
-				least_hull = minf(least_hull, hull.distance(p, 60.0))
+				if p.z <= plan.wall_z - WALL_M:
+					least_hull = minf(least_hull, hull.distance(p, 60.0))
 				least_saturn = minf(least_saturn, saturn.distance(p, 60.0))
 				s += float(EVERY)
 			var label: String = "lane %d %s" % [lane, "out" if k == 0 else "back"]

@@ -15,8 +15,8 @@
   "home": "babylon5",
   "position": [
    0,
-   900,
-   -5600
+   1700,
+   -11060
   ],
   "forward": [
    0,
@@ -49,7 +49,7 @@
    "type": "nav_buoy",
    "name": "NAV 1",
    "position": [
-    -8000,
+    -20000,
     1500,
     -1500
    ]
@@ -58,7 +58,7 @@
    "type": "nav_buoy",
    "name": "NAV 2",
    "position": [
-    -9500,
+    -21500,
     1900,
     -3000
    ]
@@ -67,7 +67,7 @@
    "type": "nav_buoy",
    "name": "NAV 3",
    "position": [
-    -8200,
+    -20200,
     1200,
     -4700
    ]
@@ -76,7 +76,7 @@
    "type": "nav_buoy",
    "name": "NAV 4",
    "position": [
-    -10200,
+    -22200,
     1700,
     -5500
    ]
@@ -85,7 +85,7 @@
    "type": "nav_buoy",
    "name": "NAV 5",
    "position": [
-    -9000,
+    -21000,
     1500,
     -7300
    ]

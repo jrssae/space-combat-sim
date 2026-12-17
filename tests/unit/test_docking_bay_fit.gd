@@ -1,7 +1,8 @@
 extends GutTest
 ## The size rule for Babylon 5's main docking bay and how each hull launches (M10-T100, Q122): Starfuries and Thunderbolts from a
 ## Cobra bay, any other hull that fits the bay's mouth and void out of the docking bay, a bigger one off the docking sphere; the
-## station's own traffic agrees with it (its tunnel hulls fit, its cargo-bay Saturns do not); boxes of known size are the controls.
+## station's own traffic agrees with it (its tunnel hulls fit, its cargo-bay Saturns do not); boxes of known size against the bay
+## that keeps the list are the controls.
 
 const COBRA := DockingBayFit.Launch.COBRA_BAY
 const BAY := DockingBayFit.Launch.DOCKING_BAY
@@ -23,7 +24,7 @@ func before_all() -> void:
 
 func _ready_bay() -> bool:
 	if not DockingBayFit.bay().valid:
-		pending("the babylon5_station asset is not generated: %s" % DockingBayFit.bay().error)
+		pending("the station asset is not generated: %s" % DockingBayFit.bay().error)
 		return false
 	return true
 
@@ -73,8 +74,9 @@ func test_the_centauri_shuttle_fits_only_with_its_wings_folded() -> void:
 	if not _ready_bay():
 		return
 	var spread: Array[Dictionary] = Hardpoints.load_file(ShipCatalog.spec_for(&"centauri_shuttle").hardpoints_path()).collision
-	assert_false(DockingBayFit.bay().fits_shapes(spread), "spread, its wings come within the margin of the mouth")
-	assert_true(DockingBayFit.bay().fits_shapes(DockingBayFit.docking_shapes(&"centauri_shuttle")), "folded it fits")
+	var bay: DockingBayFit = DockingBayFit.list_bay()
+	assert_false(bay.fits_shapes(spread), "spread, its wings come within the margin of the mouth that keeps the list")
+	assert_true(bay.fits_shapes(DockingBayFit.docking_shapes(&"centauri_shuttle")), "folded it fits")
 
 
 func test_wide_hulls_fit_only_lying_level() -> void:
@@ -88,14 +90,14 @@ func test_wide_hulls_fit_only_lying_level() -> void:
 func test_controls_of_known_size() -> void:
 	if not _ready_bay():
 		return
-	var bay: DockingBayFit = DockingBayFit.bay()
+	var bay: DockingBayFit = DockingBayFit.list_bay()
 	assert_true(bay.fits_shapes(_box(Vector3(10, 5, 20))), "a small box fits")
 	assert_false(bay.fits_shapes(_box(Vector3(200, 50, 20))), "a box wider than the mouth does not")
 	assert_false(bay.fits_shapes(_box(Vector3(10, 5, bay.void_depth_m))), "a box as long as the void does not fit behind the doors")
 	assert_false(bay.fits_shapes(_box(Vector3(10, 5, 20), Vector3(0, 14.0, 0))), "off centre into the core's edge it does not")
 	assert_false(bay.fits_shapes([] as Array[Dictionary]), "no shapes, no fit")
 	var core := Vector2(bay.opening[4].y, 0.0)  # the core's half height
-	assert_gt(core.x, 10.0, "the outline is the station's")
+	assert_gt(core.x, 10.0, "the outline is the list's")
 	assert_true(bay.fits_shapes(_box(Vector3(10, 2.0 * (core.x - DockingBayFit.MARGIN_M) - 0.2, 20))), "just inside the margin fits")
 	assert_false(bay.fits_shapes(_box(Vector3(10, 2.0 * (core.x - DockingBayFit.MARGIN_M) + 0.4, 20))), "just past it does not")
 

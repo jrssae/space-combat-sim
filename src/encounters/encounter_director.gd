@@ -54,8 +54,13 @@ const FORCED_INDEX: int = 1000000
 const GATE_REACH_M: float = 25000.0
 ## A raid goes for the station only while the player is this close to it, so the fight is seen.
 const STATION_RAID_REACH_M: float = 25000.0
-## A station raid comes out this much farther from the station's centre than a raid from its target, clear of its hull.
-const STATION_STANDOFF_M: float = 5000.0
+## A station raid comes out this much farther from the station than a raid from its target, beyond its hull's box.
+const STATION_STANDOFF_M: float = 3000.0
+## Any other event placed near the station comes out at least this far beyond its hull's box.
+const STATION_CLEAR_M: float = 2000.0
+## It is moved out in steps of this much, and never farther than the most, metres.
+const CLEAR_PUSH_STEP_M: float = 250.0
+const CLEAR_PUSH_MAX_M: float = 30000.0
 
 signal event_started(event: EncounterEvent)
 signal ship_released(combatant: Combatant)
@@ -313,9 +318,12 @@ func start(e: EncounterEvent) -> bool:
 		anchor = services.world.to_universe(station.global_position)
 		anchor_velocity = services.world.rest_velocity()
 		target_name = Station.DISPLAY_NAME
-		var push: Vector3 = e.positions[0].normalized() * STATION_STANDOFF_M
+		var out: Vector3 = e.positions[0].normalized()
+		var push: Vector3 = out * (station.clear_reach(out) + STATION_STANDOFF_M)
 		for k: int in e.count():
 			e.positions[k] += push
+	else:
+		_clear_of_station(e, anchor)
 	var gate: Jumpgate = _gate_for(e)
 	var via: StringName = plan.gate_use(e.index, e.kind) if gate != null else &""
 	if e.jumps and raid_via == VIA_GATE and gate == null and services.gates != null:
@@ -467,6 +475,33 @@ func _reference_rest() -> Vector3:
 	if reference != null and is_instance_valid(reference) and reference.frame.is_set():
 		return reference.frame.rest_velocity
 	return services.world.rest_velocity()
+
+
+# Moves an event that would come out in or beside the station's hull straight out from the station, in steps, until each ship
+# starts `STATION_CLEAR_M` beyond the hull's box (a raid at a player near a 20 km station could otherwise drop its carrier on it).
+func _clear_of_station(e: EncounterEvent, anchor: UniversePos) -> void:
+	var station: Station = services.far_props.station if services.far_props != null else null
+	if station == null or e.positions.is_empty():
+		return
+	var box := AABB(-station.half_extent, station.half_extent * 2.0).grow(STATION_CLEAR_M)
+	var into: Basis = station.global_basis.inverse()
+	var from: Vector3 = services.world.universe_to_local(anchor) - station.global_position
+	var middle := Vector3.ZERO
+	for p: Vector3 in e.positions:
+		middle += p / float(e.positions.size())
+	var out: Vector3 = (from + middle).normalized()
+	var push: float = 0.0
+	while push < CLEAR_PUSH_MAX_M and _any_in(box, into, e.positions, from + out * push):
+		push += CLEAR_PUSH_STEP_M
+	for k: int in e.positions.size():
+		e.positions[k] += out * push
+
+
+static func _any_in(box: AABB, into: Basis, positions: PackedVector3Array, shift: Vector3) -> bool:
+	for p: Vector3 in positions:
+		if box.has_point(into * (p + shift)):
+			return true
+	return false
 
 
 func _anchor_of(e: EncounterEvent, target: Combatant) -> UniversePos:
