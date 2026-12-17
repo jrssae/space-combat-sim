@@ -39,10 +39,11 @@ func _missions() -> Array[Dictionary]:
 	]
 
 
-func _front_end(missions: Array[Dictionary] = []) -> FrontEnd:
+func _front_end(missions: Array[Dictionary] = [], scenarios: Array[Dictionary] = []) -> FrontEnd:
 	var front: FrontEnd = FrontEndScene.instantiate() as FrontEnd
 	front.game = game
 	front.mission_entries = func() -> Array[Dictionary]: return missions
+	front.test_scenario_entries = func() -> Array[Dictionary]: return scenarios
 	front.quit_game = func() -> void: quits += 1
 	add_child_autofree(front)
 	await wait_process_frames(2)
@@ -76,13 +77,13 @@ func _page_title(front: FrontEnd) -> String:
 func test_the_start_screen_lists_the_entries_and_focuses_the_first() -> void:
 	var front: FrontEnd = await _front_end()
 	var menu: ChoiceListScreen = front.frame().current_page() as ChoiceListScreen
-	assert_eq(menu.option_ids(), [&"new_game", &"load_game", &"free_flight", &"settings", &"quit"] as Array[StringName])
+	assert_eq(menu.option_ids(), [&"new_game", &"load_game", &"free_flight", &"test_scenarios", &"settings", &"quit"] as Array[StringName])
 	assert_eq(_focused_text(front), "New game", "the pad's A works without pointing first")
 	assert_eq(front.frame().depth(), 1)
 
 
 func test_the_start_screen_has_no_pad_diagram_or_right_panel() -> void:
-	var front: FrontEnd = await _front_end()
+	var front: FrontEnd = await _front_end([], _scenarios())
 	assert_not_null(front.frame().pad_diagram(), "the nodes stay in the kit")
 	assert_false(front.frame().pad_diagram().is_visible_in_tree(), "no controller diagram on the start screen")
 	assert_false(front.frame().objectives_panel().is_visible_in_tree(), "no right panel either")
@@ -92,6 +93,11 @@ func test_the_start_screen_has_no_pad_diagram_or_right_panel() -> void:
 	assert_eq(_page_title(front), "Free flight")
 	assert_true(front.frame().objectives_panel().is_visible_in_tree(), "its text sits in a box of its own beside the list (M7-T31)")
 	assert_false(front.frame().pad_diagram().is_visible_in_tree())
+	await _pad(&"ui_cancel")
+	await _pad(&"ui_down")
+	await _pad(&"ui_accept")
+	assert_eq(_page_title(front), "Test scenarios")
+	assert_true(front.frame().objectives_panel().is_visible_in_tree(), "its description sits in a box of its own too")
 	await _pad(&"ui_cancel")
 	await _pad(&"ui_down")
 	await _pad(&"ui_accept")
@@ -118,7 +124,10 @@ func test_the_pad_alone_walks_the_menu_and_back() -> void:
 	await _pad(&"ui_down")
 	assert_eq(_focused_text(front), "Free flight")
 	await _pad(&"ui_down")
+	assert_eq(_focused_text(front), "Test scenarios", "right below Free flight")
+	await _pad(&"ui_down")
 	assert_eq(_focused_text(front), "Settings")
+	await _pad(&"ui_up")
 	await _pad(&"ui_up")
 	assert_eq(_focused_text(front), "Free flight")
 	await _pad(&"ui_accept")
@@ -235,13 +244,12 @@ func test_a_refused_start_is_shown_not_swallowed() -> void:
 # --- New game ----------------------------------------------------------------------------------------------------
 
 
-func test_new_game_lists_the_missions_then_the_scenes() -> void:
+func test_new_game_lists_only_the_missions() -> void:
 	var front: FrontEnd = await _front_end(_missions())
 	await _pad(&"ui_accept")
 	assert_eq(_page_title(front), "New game")
 	var page: NewGameSelect = front.frame().current_page() as NewGameSelect
-	assert_eq(page.option_ids(), [&"mission_demo", &"mission_second", &"combat_sandbox", &"dogfight", &"instructor_route",
-			&"ship_showcase", &"station_showcase", &"liner_dock"] as Array[StringName])
+	assert_eq(page.option_ids(), [&"mission_demo", &"mission_second"] as Array[StringName], "no test scenario on the mission list")
 	assert_eq(_focused_text(front), "Demo Run")
 	assert_true(page.show_right, "the text sits in its own box beside the list (M7-T31)")
 
@@ -252,16 +260,17 @@ func test_the_text_under_the_list_follows_the_highlight() -> void:
 	assert_eq(front.frame().detail_text(), "Demo Run\nEscort the freighter.\nHold the line.")
 	await _pad(&"ui_down")
 	assert_eq(front.frame().detail_text(), "Second\nAnother one.", "the briefing of the next mission")
-	await _pad(&"ui_down")
-	assert_eq(_focused_text(front), "Combat sandbox")
-	assert_string_contains(front.frame().detail_text(), "Combat sandbox\n", "a scene shows its title and its description")
-	assert_gt(front.frame().detail_text().length(), "Combat sandbox\n".length() + 20)
 
 
-func test_every_scene_has_a_description_in_its_scenario_file() -> void:
-	for scene: Dictionary in NewGameSelect.SCENES:
-		assert_false(NewGameSelect.scene_description(scene["id"]).is_empty(), "%s has a description" % scene["id"])
-		assert_true(ScenarioLoader.load(GameFlow.scenario_path(scene["id"]))["ok"], "%s still loads with it" % scene["id"])
+func test_the_shipped_mission_list_is_the_tutorial_and_the_civilian_escort() -> void:
+	var front: FrontEnd = FrontEndScene.instantiate() as FrontEnd
+	front.game = game
+	add_child_autofree(front)
+	await wait_process_frames(2)
+	await _pad(&"ui_accept")
+	var page: NewGameSelect = front.frame().current_page() as NewGameSelect
+	assert_not_null(page, "New game opens with the catalogue of data/scenarios")
+	assert_eq(page.option_ids(), [&"tutorial", &"civilian_escort"] as Array[StringName], "exactly the two missions, the tutorial first")
 
 
 func test_choosing_a_mission_starts_it() -> void:
@@ -275,36 +284,84 @@ func test_choosing_a_mission_starts_it() -> void:
 	assert_gt(int(game.played[0]["seed"]), 0, "a fresh seed per start (M5-T30: the civilian varies)")
 
 
-func test_new_game_starts_each_sandbox_scene() -> void:
-	var front: FrontEnd = await _front_end()
+# --- Test scenarios ----------------------------------------------------------------------------------------------
+
+
+func _scenarios() -> Array[Dictionary]:
+	return [
+		{"id": &"arena_one", "title": "Arena One", "description": "A quiet arena."},
+		{"id": &"arena_two", "title": "Arena Two", "description": "A busy arena."},
+	]
+
+
+func _open_test_scenarios(front: FrontEnd) -> TestScenarioSelect:
+	await _pad(&"ui_down")
+	await _pad(&"ui_down")
 	await _pad(&"ui_accept")
-	var page: NewGameSelect = front.frame().current_page() as NewGameSelect
-	assert_eq(page.option_ids(), [&"combat_sandbox", &"dogfight", &"instructor_route", &"ship_showcase", &"station_showcase", &"liner_dock"] as Array[StringName],
-			"with no missions the scenes alone")
-	for id: StringName in page.option_ids():
-		page.button_of(id).pressed.emit()
-	assert_eq(game.played, [
-		GameFlow.make_request(&"sandbox", &"combat_sandbox"),
-		GameFlow.make_request(&"sandbox", &"dogfight"),
-		GameFlow.make_request(&"sandbox", &"instructor_route"),
-		GameFlow.make_request(&"sandbox", &"ship_showcase"),  # M5-T16
-		GameFlow.make_request(&"sandbox", &"station_showcase"),  # M7-T12
-		GameFlow.make_request(&"sandbox", &"liner_dock"),  # M10-T53
-	] as Array[Dictionary])
-	for request: Dictionary in game.played:
-		assert_true(FileAccess.file_exists(GameFlow.scenario_path(request["scenario_id"])), "%s exists" % request["scenario_id"])
+	return front.frame().current_page() as TestScenarioSelect
 
 
-func test_missions_come_from_the_scenario_files_by_default() -> void:
+func test_the_page_lists_the_scenarios_with_their_description_beside_them() -> void:
+	var front: FrontEnd = await _front_end([], _scenarios())
+	var page: TestScenarioSelect = await _open_test_scenarios(front)
+	assert_not_null(page, "A on Test scenarios opens its page")
+	assert_eq(_page_title(front), "Test scenarios")
+	assert_eq(page.option_ids(), [&"arena_one", &"arena_two"] as Array[StringName])
+	assert_eq(_focused_text(front), "Arena One")
+	assert_true(page.show_right)
+	assert_eq(front.frame().detail_text(), "Arena One\nA quiet arena.")
+	await _pad(&"ui_down")
+	assert_eq(front.frame().detail_text(), "Arena Two\nA busy arena.")
+
+
+func test_a_test_scenario_starts_as_a_sandbox_run() -> void:
+	var front: FrontEnd = await _front_end([], _scenarios())
+	var page: TestScenarioSelect = await _open_test_scenarios(front)
+	await _pad(&"ui_down")
+	await _pad(&"ui_accept")
+	assert_eq(game.played, [GameFlow.make_request(&"sandbox", &"arena_two")] as Array[Dictionary])
+
+
+func test_b_leaves_test_scenarios_for_the_entry_it_came_from() -> void:
+	var front: FrontEnd = await _front_end([], _scenarios())
+	await _open_test_scenarios(front)
+	await _pad(&"ui_cancel")
+	assert_eq(front.frame().depth(), 1)
+	assert_eq(_focused_text(front), "Test scenarios")
+
+
+func test_the_shipped_test_scenarios_are_every_scenario_but_the_missions_and_free_flight() -> void:
 	var front: FrontEnd = FrontEndScene.instantiate() as FrontEnd
 	front.game = game
 	add_child_autofree(front)
 	await wait_process_frames(2)
-	await _pad(&"ui_accept")
-	var page: NewGameSelect = front.frame().current_page() as NewGameSelect
-	assert_not_null(page, "New game opens with the catalogue of data/scenarios")
-	assert_eq(page.option_ids().size(), MissionCatalog.entries().size() + NewGameSelect.SCENES.size())
-	assert_true(page.is_mission(&"civilian_escort"))
+	var page: TestScenarioSelect = await _open_test_scenarios(front)
+	var expected: Array[StringName] = []
+	for file: String in DirAccess.get_files_at(GameFlow.SCENARIO_DIR):
+		var id := StringName(file.get_basename())
+		if file.get_extension() == "json" and id != &"free_flight" and id != &"tutorial" and id != &"civilian_escort":
+			expected.append(id)
+	expected.sort()
+	var listed: Array[StringName] = page.option_ids()
+	listed.sort()
+	assert_eq(listed, expected)
+	for id: StringName in [&"belt_showcase", &"combat_sandbox", &"dogfight", &"instructor_route", &"liner_dock", &"ship_showcase",
+			&"station_dock", &"station_launch", &"station_showcase"]:
+		assert_has(listed, id)
+	for id: StringName in listed:
+		page.button_of(id).pressed.emit()
+	assert_eq(game.played.size(), listed.size(), "each starts from the page")
+	for i: int in listed.size():
+		assert_eq(game.played[i], GameFlow.make_request(&"sandbox", listed[i]))
+		assert_true(FileAccess.file_exists(GameFlow.scenario_path(listed[i])), "%s exists" % listed[i])
+
+
+func test_every_shipped_test_scenario_has_a_title_and_a_description_and_still_loads() -> void:
+	for entry: Dictionary in MissionCatalog.test_scenarios():
+		var id: StringName = entry["id"]
+		assert_false(String(entry["description"]).is_empty(), "%s has a description" % id)
+		assert_false(String(entry["title"]).is_empty(), "%s has a title" % id)
+		assert_true(ScenarioLoader.load(GameFlow.scenario_path(id))["ok"], "%s loads" % id)
 
 
 func test_b_leaves_new_game() -> void:
@@ -320,8 +377,8 @@ func test_b_leaves_new_game() -> void:
 
 func test_settings_lists_five_groups_and_each_opens_its_page() -> void:
 	var front: FrontEnd = await _front_end()
-	await _pad(&"ui_down")
-	await _pad(&"ui_down")
+	for i: int in 3:
+		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
 	assert_true(front.frame().current_page() is SettingsGroupsScreen)
 	var list: ChoiceListScreen = front.frame().current_page() as ChoiceListScreen
@@ -343,7 +400,7 @@ func test_settings_lists_five_groups_and_each_opens_its_page() -> void:
 
 func test_controls_inside_settings_keeps_the_pad_diagram() -> void:
 	var front: FrontEnd = await _front_end()
-	for i: int in 2:
+	for i: int in 3:
 		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
 	await _pad(&"ui_down")
@@ -359,7 +416,7 @@ func test_controls_inside_settings_keeps_the_pad_diagram() -> void:
 
 func test_the_controls_settings_open_from_the_controls_page() -> void:
 	var front: FrontEnd = await _front_end()
-	for i: int in 2:
+	for i: int in 3:
 		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
 	await _pad(&"ui_down")

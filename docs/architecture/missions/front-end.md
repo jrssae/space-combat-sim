@@ -89,7 +89,12 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
 - **Behind the menu.** While the menu is open `PlayerControls.step` (called from `Main._physics_process`) calls `InputAdapter.sample_menu` instead of `sample`: only the pause edge is read, every other button is re-seeded from what is held and the mouse and wheel are drained, so Back, Y, D-pad left and X (and T03's D-pad sliders) move the menu and do nothing in the game, and nothing fires when the menu closes. Closing drops the menu's pages (no hidden button keeps the focus), and a page with no focus takes it back on the next D-pad or A press.
 - **Resume.** `Main` re-seeds the adapter's edges when the menu closes (`InputAdapter.resync_edges`), so the button that closed it (B is also the target button) does not also tap a target when it is released.
 - **Missions.** `MissionCatalog.entries(dir, read)` lists the scenario files whose loader result has a non-empty `mission` block (its
-  `title`, else the id made readable, and `briefing`). Civilian escort is the one shipped mission; with none the page says "No missions yet".
+  `title`, else the id made readable, and `briefing`); the shipped ones are the tutorial and the civilian escort.
+- **Test scenarios (M10-T138).** `MissionCatalog.test_scenarios(dir, read)` lists every other scenario file that loads, but
+  `free_flight` (only Free flight starts it), by id: a root `title` (else the id made readable) and `description`. The split is
+  data: a new scenario is a test scenario until it carries a `mission` block. The main menu's entry sits below Free flight and
+  opens `TestScenarioSelect`, built like New game (the description in the box beside the list); a pick starts a `sandbox` request
+  for that id. Every scenario still loads by id (`play`, `settings.scenario`, tests).
 - **Free flight.** `encounters` lives in `Game`'s request (true when any of free flight's three switches is on, M8-T28; `play` and boot keep it
   off); T17 (§18.12) added the setting and a fresh session seed for each menu start. Restart is `Game.restart()`: the request that started the run, else the scenario setting.
 - **Ship choice (M10-T98, Q116, Q122).** The Free flight page's first row, `Ship: <name>`, opens the ship list
@@ -163,9 +168,10 @@ start it. A shot playing, no ship or the setting off leave the still frame.
 ### §18.28 The start screen and the settings groups as built (T45)
 
 ```
-FrontEnd root list   New game | Load game (disabled, tooltip) | Free flight | Settings | Quit; show_pad = show_right = false
-NewGameSelect        missions of MissionCatalog, then SCENES (combat_sandbox, dogfight, instructor_route, ship_showcase);
-                     scene text = "description" in data/scenarios/<id>.json; chosen -> mission or sandbox request
+FrontEnd root list   New game | Load game (disabled, tooltip) | Free flight | Test scenarios | Settings | Quit; show_pad = show_right = false
+NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request
+TestScenarioSelect   MissionCatalog.test_scenarios (every other scenario but free_flight); text = "description" in
+                     data/scenarios/<id>.json, name = its "title"; chosen -> sandbox request
 MenuScreen           show_pad, show_right (the frame hides those panels); push_requested(page) (the frame pushes it)
 MenuFrame            _apply_layout(): panels per top page; right panel hidden -> Detail label under the list (detail_text())
 SettingsSchema.GROUPS  gameplay (game, flight) | controls | camera_hud (camera, hud) | video (graphics) | audio

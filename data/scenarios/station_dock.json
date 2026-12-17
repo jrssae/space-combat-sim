@@ -1,4 +1,4 @@
-{"scenario_id": "station_dock", "description": "Off Babylon 5's bow with two wingmen, 1.2 km from the main docking bay: dock for repair and launch again from a Cobra bay (M8-T06).", "system_id": "local",
+{"scenario_id": "station_dock", "title": "Station docking", "description": "Off Babylon 5's bow with two wingmen, 1.2 km from the main docking bay: dock for repair and launch again from a Cobra bay (M8-T06).", "system_id": "local",
  "anchor": {"place": "babylon5", "at": [-200, 150, 10164]}, "epoch": 7482650,
  "player": {"home": "babylon5", "position": [0, 0, 0], "forward": [0, 0, 1]},
  "pools": {"starfury_ally": 2},

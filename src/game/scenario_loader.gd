@@ -8,7 +8,7 @@ extends RefCounted
 ## The keys each block read here accepts (`ScenarioSchemaDoc` renders them; any other key is an error, `KeyCheck`). The other
 ## blocks are read, with their keys, by `ScenarioPlaces`, `ScenarioShips` and `ScenarioWings`; `ScenarioValues` holds the
 ## value readers they share.
-const ROOT_KEYS: Array[StringName] = [&"scenario_id", &"description", &"system_id", &"player", &"props", &"jumpgates", &"pools",
+const ROOT_KEYS: Array[StringName] = [&"scenario_id", &"title", &"description", &"system_id", &"player", &"props", &"jumpgates", &"pools",
 		&"loop", &"routes", &"spawns", &"wings", &"mission", &"cinematics", &"waves", &"asteroid_belts", &"minefields",
 		&"civilian_names", &"anchor", &"epoch", &"station", &"hud", &"capitals", &"relations", &"capital_orders"]
 const PLAYER_KEYS: Array[StringName] = [&"position", &"forward", &"velocity", &"home", &"type", &"launch_bay", &"launch"]
@@ -65,6 +65,9 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	var scenario_id: Variant = root.get("scenario_id")
 	if not (scenario_id is String) or (scenario_id as String).is_empty():
 		return _failure("%s: scenario_id must be a non-empty string" % source)
+	for text_key: String in ["title", "description"]:
+		if not (root.get(text_key, "") is String):
+			return _failure("%s: %s must be a string" % [source, text_key])
 	var system_id: Variant = root.get("system_id", "local")
 	if not (system_id is String) or (system_id as String).is_empty():
 		return _failure("%s: system_id must be a non-empty string" % source)
@@ -193,6 +196,8 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	result["capital_orders"] = capital_orders
 	result["capitals"] = capitals
 	result["scenario_id"] = StringName(scenario_id as String)
+	result["title"] = root.get("title", "")
+	result["description"] = root.get("description", "")
 	result["system_id"] = system
 	result["player"] = {"position": player_pos as UniversePos, "forward": forward_unit,
 			"basis": basis_facing(forward_unit), "velocity": start_velocity as Vector3, "launch_bay": launch_bay as String,
@@ -408,7 +413,7 @@ static func _is_door(value: Variant) -> bool:
 
 
 static func _empty() -> Dictionary:
-	return {"ok": false, "error": "", "scenario_id": &"", "system_id": &"local",
+	return {"ok": false, "error": "", "scenario_id": &"", "title": "", "description": "", "system_id": &"local",
 			"player": {"position": UniversePos.new(), "forward": Vector3.FORWARD, "basis": Basis.IDENTITY,
 					"velocity": Vector3.ZERO, "launch_bay": "", "home": &""},
 			"props": [] as Array[Dictionary], "jumpgates": [] as Array[Dictionary], "pools": {}, "waves": [] as Array[Dictionary],

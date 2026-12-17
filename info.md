@@ -70,7 +70,7 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 
 | Command | Arguments | Does | Where |
 |---|---|---|---|
-| `menu` | | Go back to the front end | always |
+| `menu` | | Go back to the front end: its main menu is New game (the missions: the scenarios with a `mission` block), Free flight, Test scenarios (every other scenario but `free_flight`, M10-T138) and Settings; `play <scenario_id>` starts any of them by id | always |
 | `play` | `<scenario_id> [seed] [ship]` | Play a scenario through the loading screen, as the menu does; the same seed plays the same run; free flight takes the hull to fly (`play free_flight 0 narn_frazi`, M9-T22) | always |
 | `freeflight` | `[open\|list\|next\|start]` | The front end's Free flight page (M10-T98): `open` shows it, `list` presses its Ship row (the ship list, grouped by faction, on the chosen ship, Q122), `next` chooses the ship after the chosen one in that list (kept in `settings.free_flight_ship`; its turning wireframe follows), `start` presses Start (free flight in that ship, starting with its launch, M10-T100: a Starfury or Thunderbolt from a Cobra bay, another hull that fits out of the main docking bay, a bigger one off the docking sphere; see `dock`) | front end |
 | `retry` | `[start\|checkpoint]` | From the debrief, play the same mission again (same scenario and seed) through the loading screen; `retry checkpoint` restarts a lost mission from the checkpoint it left (the tutorial: the raid's start, the course result kept; M8-T05); refused anywhere else | always |

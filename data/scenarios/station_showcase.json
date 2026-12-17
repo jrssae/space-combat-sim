@@ -1,4 +1,4 @@
-{"scenario_id": "station_showcase", "description": "Babylon 5: launch from a Cobra bay with your wing, then fly free round the station with its maintenance bots and a freighter at the cargo bay. The console's `tour` shows the station's sights (M7-T12).", "system_id": "local",
+{"scenario_id": "station_showcase", "title": "Babylon 5 station", "description": "Babylon 5: launch from a Cobra bay with your wing, then fly free round the station with its maintenance bots and a freighter at the cargo bay. The console's `tour` shows the station's sights (M7-T12).", "system_id": "local",
  "anchor": {"place": "babylon5", "at": [5500, -1200, -6000]}, "epoch": 7482650,
  "player": {"launch_bay": "cobra_bay_alpha_3", "position": [0, 0, 0], "forward": [0, 0, -1]},
  "station": {"cargo_ferry": 5, "reserve_traffic": true},

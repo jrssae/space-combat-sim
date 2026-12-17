@@ -15,7 +15,7 @@ Start from a template (below) and `MissionKit` (`src/mission/mission_kit.gd`). T
 ## Start from a template
 
 Two missions under `tests/fixtures/missions/templates/`, each the four files of a mission in one folder, played by the suite
-and never listed under New game:
+and never listed under New game or Test scenarios:
 
 - `escort/`: Alpha 1 and a wingman see a freighter along its route; a raider wave rides in on a carrier as it passes each of
   two marks; it ends when the freighter has arrived.
@@ -40,9 +40,13 @@ centre, side, spacing_m, target)` (each name spawned on the line and sent at `ta
 | `data/dialog/<id>.json` | Every line said, `{lines: [{id, speaker, text, voice}]}`; speakers come from `data/dialog/speakers.json`. |
 | `tests/integration/test_<id>.gd` | The mission's own test, `extends MissionTestCase`. |
 
-`MissionCatalog` (`src/frontend/mission_catalog.gd`) lists every file in `data/scenarios/` that loads and has a non-empty
-`mission` block, under New game, by the block's `order` (lowest first, default 100; the tutorial is 0). The mission's id is the
-file's basename; keep `scenario_id` the same. Nothing else registers a mission: no list to edit, no scene. The block names the
+`MissionCatalog` (`src/frontend/mission_catalog.gd`) splits `data/scenarios/` in two. Every file that loads and has a non-empty
+`mission` block is a mission, listed under New game by the block's `order` (lowest first, default 100; the tutorial is 0). Every
+other file that loads (but `free_flight`, which only Free flight starts) is a test scenario, listed under the main menu's Test
+scenarios by its root `title` (else its id made readable) with its root `description` beside the list: so a new scenario is a
+test scenario until it gets a `mission` block, and a real mission opts in by having one. A scenario loads by id either way
+(`play <id>`, `settings.scenario`, the tests). The mission's id is the file's basename; keep `scenario_id` the same. Nothing
+else registers a mission: no list to edit, no scene. The block names the
 other two files by `res://` path (`script`, `dialog`). Godot writes `data/missions/<id>.gd.uid` and `test_<id>.gd.uid` at
 `--import`; commit them with the scripts.
 

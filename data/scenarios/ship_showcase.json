@@ -1,4 +1,4 @@
-{"scenario_id": "ship_showcase",
+{"scenario_id": "ship_showcase", "title": "Ship line-up",
  "description": "Every finalized hull parked and held still beside Babylon 5 on its sunlit side, the rows running from the docking bay's mouth toward the tail, one row per faction in alphabetical order, civilians nearest you and military behind: fly past each one. Nothing fights here; the raiders are at peace for the day.",
  "system_id": "local",
  "anchor": {"place": "babylon5", "at": [10500, -1200, -6000]},

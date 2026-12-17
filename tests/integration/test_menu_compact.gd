@@ -74,12 +74,17 @@ func test_new_game_and_free_flight_fit_their_content() -> void:
 	assert_eq(front.frame().current_page().title, "Free flight")
 	assert_almost_eq(box.size.y, box.get_combined_minimum_size().y, 1.0)
 	assert_lt(box.size.y, front.frame().size.y * 0.5)
+	await _pad(&"ui_cancel")
+	await _pad(&"ui_down")
+	await _pad(&"ui_accept")
+	assert_eq(front.frame().current_page().title, "Test scenarios")
+	assert_almost_eq(box.size.y, box.get_combined_minimum_size().y, 1.0, "the list is as tall as its entries, scrolled in the window")
 
 
 func test_settings_keeps_the_full_layout() -> void:
 	var front: FrontEnd = await _front_end()
-	await _pad(&"ui_down")
-	await _pad(&"ui_down")  # the greyed Load game is skipped: Free flight, then Settings
+	for i: int in 3:
+		await _pad(&"ui_down")  # the greyed Load game is skipped: Free flight, Test scenarios, then Settings
 	await _pad(&"ui_accept")
 	assert_eq(front.frame().current_page().title, "Settings")
 	assert_false(front.frame().current_page().compact)
@@ -91,8 +96,8 @@ func test_settings_keeps_the_full_layout() -> void:
 func test_going_back_to_a_compact_page_shrinks_the_box_again() -> void:
 	var front: FrontEnd = await _front_end()
 	var start_height: float = _box(front.frame()).size.y
-	await _pad(&"ui_down")
-	await _pad(&"ui_down")  # the greyed Load game is skipped: Free flight, then Settings
+	for i: int in 3:
+		await _pad(&"ui_down")  # the greyed Load game is skipped: Free flight, Test scenarios, then Settings
 	await _pad(&"ui_accept")  # Settings: the big layout
 	await _pad(&"ui_cancel")
 	assert_almost_eq(_box(front.frame()).size.y, start_height, 1.0)

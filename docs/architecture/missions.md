@@ -160,7 +160,8 @@ The tutorial (`data/missions/tutorial.gd`, 12 steps; `data/scenarios/tutorial.js
   `take_skip`). `opening_until()` lets the player hold X through the opening while the controls are held (`skip_opening`).
 - **The career.** A won result carries the rank from `award_rank`; `Game.end_mission` gives it to `Career`
   (`src/game/career.gd`, saved in `user://career.json`) only for a run the flow started.
-- **The list.** A mission block's `order` sorts the New game list (`MissionCatalog`); the tutorial's is 0.
+- **The list.** A mission block's `order` sorts the New game list (`MissionCatalog`); the tutorial's is 0. A scenario with no block is a test scenario, listed under the main menu's Test scenarios
+  (`MissionCatalog.test_scenarios`, `docs/architecture/missions/front-end.md`).
 - **Tests.** `test_tutorial`, `test_career`, `test_tutorial_rules`, `test_mission_seams` (facts, `when`, notes, the checkpoint
   and the skip block without a stage).
 

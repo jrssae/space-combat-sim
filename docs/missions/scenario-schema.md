@@ -21,7 +21,8 @@ The word lists below the tables are generated from the code (`scripts/gen_scenar
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `scenario_id` | str | required | the scenario's id |
-| `description` | str | none | free text for the maintainer |
+| `title` | str | the id made readable | the name in the Test scenarios list (a scenario with no `mission` block; a mission's title is in its block) |
+| `description` | str | none | free text for the maintainer; the Test scenarios list shows it beside the name |
 | `system_id` | str | `local` | the star system the positions are in |
 | `player` | obj | required | the player's start |
 | `props` | list | `[]` | blocks below |

@@ -87,3 +87,66 @@ func test_missions_list_by_their_order_then_by_id() -> void:
 	assert_eq(ids[0], &"mission_second")
 	var real: Array[Dictionary] = MissionCatalog.entries()
 	assert_eq(real[0]["id"], &"tutorial", "the tutorial is offered first")
+
+
+# --- The test scenarios: every loadable scenario that is not a mission -------------------------------------------------
+
+
+func test_a_scenario_without_a_mission_block_is_a_test_scenario() -> void:
+	var ids: Array[StringName] = []
+	for entry: Dictionary in MissionCatalog.test_scenarios(FIXTURES, _read):
+		ids.append(entry["id"])
+	assert_has(ids, &"mission_plain", "a scenario that loads and has no block defaults to the test scenarios")
+	assert_does_not_have(ids, &"mission_demo", "a mission is not listed twice")
+	assert_does_not_have(ids, &"mission_second")
+	assert_does_not_have(ids, &"mission_broken", "a file that does not load is in neither list")
+
+
+func test_free_flight_is_in_neither_list() -> void:
+	var reads_free_flight: Callable = func(_path: String) -> Dictionary: return {"ok": true, "mission": {}}
+	var dir: String = "res://data/scenarios/"
+	var ids: Array[StringName] = []
+	for entry: Dictionary in MissionCatalog.test_scenarios(dir, reads_free_flight):
+		ids.append(entry["id"])
+	assert_does_not_have(ids, &"free_flight")
+	assert_has(ids, &"dogfight")
+	for entry: Dictionary in MissionCatalog.entries(dir):
+		assert_ne(entry["id"], &"free_flight")
+
+
+func test_a_test_scenario_carries_its_title_and_description_else_its_id_made_readable() -> void:
+	var read: Callable = func(path: String) -> Dictionary:
+		if path.get_file() == "mission_plain.json":
+			return {"ok": true, "mission": {}, "title": "Plain Arena", "description": "Nothing here."}
+		return {"ok": true, "mission": {}}
+	var entries: Array[Dictionary] = MissionCatalog.test_scenarios(FIXTURES, read)
+	var by_id: Dictionary = {}
+	for entry: Dictionary in entries:
+		by_id[entry["id"]] = entry
+	assert_eq(by_id[&"mission_plain"]["title"], "Plain Arena")
+	assert_eq(by_id[&"mission_plain"]["description"], "Nothing here.")
+	assert_eq(by_id[&"mission_second"]["title"], "Mission Second")
+	assert_eq(by_id[&"mission_second"]["description"], "")
+
+
+func test_the_missions_and_the_test_scenarios_never_share_a_scenario() -> void:
+	var missions: Array[StringName] = []
+	for entry: Dictionary in MissionCatalog.entries():
+		missions.append(entry["id"])
+	assert_eq(missions, [&"tutorial", &"civilian_escort"] as Array[StringName], "the real missions opt in with a block")
+	for entry: Dictionary in MissionCatalog.test_scenarios():
+		assert_does_not_have(missions, entry["id"])
+	var files: int = 0
+	for file: String in DirAccess.get_files_at(GameFlow.SCENARIO_DIR):
+		if file.get_extension() == "json" and file != "free_flight.json":
+			files += 1
+	assert_eq(MissionCatalog.entries().size() + MissionCatalog.test_scenarios().size(), files, "every other scenario is listed once")
+
+
+func test_the_loader_passes_the_title_and_description_through() -> void:
+	var result: Dictionary = ScenarioLoader.load(GameFlow.scenario_path(&"dogfight"))
+	assert_eq(result["title"], "Dogfight")
+	assert_false(String(result["description"]).is_empty())
+	var bad: Dictionary = ScenarioLoader.parse('{"scenario_id": "x", "title": 3, "player": {}}')
+	assert_false(bad["ok"])
+	assert_string_contains(String(bad["error"]), "title must be a string")

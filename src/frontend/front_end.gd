@@ -2,9 +2,9 @@ class_name FrontEnd
 extends Control
 ## The front end (architecture §18, D57): the Cobra-bay hangar (M7-T09, D77: `HangarBackdrop`, its own lights and a slow dolly
 ## along the racks; M5's sky with a slow camera drift when the interior is not generated) behind a `MenuFrame` whose root page is the main
-## menu (M5-T45: New game, Load game (greyed out until saves exist), Free flight, Settings, Quit). New game (the missions, then
-## the sandbox scenes) and Free flight start a run through `Game.play` (the loading screen); Settings opens the shared pages in
-## the frame; Quit leaves. Everything is reachable and usable with the pad alone.
+## menu (M5-T45: New game, Load game (greyed out until saves exist), Free flight, Test scenarios, Settings, Quit). New game (the
+## missions), Test scenarios (every other scenario but free flight) and Free flight start a run through `Game.play` (the loading
+## screen); Settings opens the shared pages in the frame; Quit leaves. Everything is reachable and usable with the pad alone.
 ##
 ## Console: `freeflight` (the Free flight page, for captures and tests).
 
@@ -26,6 +26,7 @@ const MAIN_ENTRIES: Array[Dictionary] = [
 	{"id": &"new_game", "text": "New game"},
 	{"id": &"load_game", "text": "Load game", "enabled": false},  # until saves exist (M5-T45)
 	{"id": &"free_flight", "text": "Free flight"},
+	{"id": &"test_scenarios", "text": "Test scenarios"},
 	{"id": &"settings", "text": "Settings"},
 	{"id": &"quit", "text": "Quit"},
 ]
@@ -34,6 +35,8 @@ var game: GameScript = null  ## null: /root/Game
 var joypads: JoypadsScript = null  ## null: /root/Joypads
 ## A Callable returning the missions to list (`MissionCatalog.entries`). Unset: the scenarios in `data/scenarios/`.
 var mission_entries: Callable = Callable()
+## A Callable returning the test scenarios to list (`MissionCatalog.test_scenarios`). Unset: the scenarios in `data/scenarios/`.
+var test_scenario_entries: Callable = Callable()
 ## Called by Quit. Unset: quits the game.
 var quit_game: Callable = Callable()
 ## Whether the menu's shaders are built before it shows, and the plate already up for it: set by `Game` the first time.
@@ -169,10 +172,14 @@ func _on_main_chosen(id: StringName) -> void:
 			var page := NewGameSelect.new()
 			page.setup_new_game(entries)
 			page.chosen.connect(func(picked: StringName) -> void:
-				if page.is_mission(picked):
-					_start(GameFlow.make_request(&"mission", picked, false, session_seed()))
-				else:
-					_start(GameFlow.make_request(&"sandbox", picked)))
+				_start(GameFlow.make_request(&"mission", picked, false, session_seed())))
+			_frame.push_screen(page)
+		&"test_scenarios":
+			var scenarios: Array[Dictionary] = []
+			scenarios.assign(test_scenario_entries.call() if test_scenario_entries.is_valid() else MissionCatalog.test_scenarios())
+			var page := TestScenarioSelect.new()
+			page.setup_test_scenarios(scenarios)
+			page.chosen.connect(func(picked: StringName) -> void: _start(GameFlow.make_request(&"sandbox", picked)))
 			_frame.push_screen(page)
 		&"free_flight":
 			open_free_flight()
