@@ -18,13 +18,15 @@ const SYNTHETIC: String = """{"ships": [
 ]}"""
 
 
-# Every parked hull as {type, x, z}, ships and capitals alike.
+# Every parked hull as {type, x, back}, ships and capitals alike: `back` is how far behind the rows' head it parks, along z from
+# the player's start (z 0 without one).
 func _parked(scenario: Dictionary) -> Array[Dictionary]:
+	var head_z: float = float((((scenario.get("player", {}) as Dictionary).get("position", [0, 0, 0])) as Array)[2])
 	var out: Array[Dictionary] = []
 	for key: String in ["spawns", "capitals"]:
 		for entry: Variant in scenario.get(key, []):
 			var at: Array = (entry as Dictionary)["offset"]
-			out.append({"type": StringName((entry as Dictionary)["type"]), "x": float(at[0]), "z": float(at[2])})
+			out.append({"type": StringName((entry as Dictionary)["type"]), "x": float(at[0]), "back": absf(float(at[2]) - head_z)})
 	return out
 
 
@@ -46,25 +48,25 @@ func _problems(scenario: Dictionary, catalogue: ShipCatalogData) -> Array[String
 		if x < last_x + 900.0:
 			bad.append("%s's row (x %.0f) is not a row after the previous faction's, alphabetically" % [faction, x])
 		last_x = x
-		var civil_z: Array[float] = []
-		var seam_z: Array[float] = []
-		var military_z: Array[float] = []
+		var civil: Array[float] = []
+		var seam: Array[float] = []
+		var military: Array[float] = []
 		for hull: Dictionary in hulls:
 			if absf(float(hull["x"]) - x) > ROW_SLACK_M:
 				bad.append("%s (%s) is off the %s row" % [hull["type"], hull["x"], faction])
 			if catalogue.is_also_civilian(hull["type"]):
-				seam_z.append(float(hull["z"]))
+				seam.append(float(hull["back"]))
 			elif catalogue.text(hull["type"], "role") == "civilian" or catalogue.is_civilian_capital(hull["type"]):
-				civil_z.append(float(hull["z"]))
+				civil.append(float(hull["back"]))
 			else:
-				military_z.append(float(hull["z"]))
-		# Ahead means less negative z: every civilian before every seam hull before every military one.
-		if not civil_z.is_empty() and not military_z.is_empty() and civil_z.min() <= military_z.max():
+				military.append(float(hull["back"]))
+		# Ahead means nearer the head: every civilian before every seam hull before every military one.
+		if not civil.is_empty() and not military.is_empty() and civil.max() >= military.min():
 			bad.append("%s: a civilian is not ahead of every military hull" % faction)
-		for z: float in seam_z:
-			if not civil_z.is_empty() and z >= civil_z.min():
+		for back: float in seam:
+			if not civil.is_empty() and back <= civil.max():
 				bad.append("%s: an also_civilian hull is not behind every civilian" % faction)
-			if not military_z.is_empty() and z <= military_z.max():
+			if not military.is_empty() and back >= military.min():
 				bad.append("%s: an also_civilian hull is not ahead of every military hull" % faction)
 	return bad
 

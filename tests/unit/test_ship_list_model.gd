@@ -68,16 +68,18 @@ func test_the_scroll_row_takes_in_the_faction_name_for_a_factions_first_ship() -
 func test_the_free_flight_list_follows_the_ship_line_up() -> void:
 	var model: ShipListModel = ShipListModel.from_free_flight()
 	assert_eq(model.ships().size(), FreeFlightShips.SHIPS.size(), "every free-flight ship, once")
-	# The line-up's order: rows by faction id, each row from its head (largest z) back, first appearance of each hull.
+	# The line-up's order: rows by faction id, each row from its head (nearest the player's start along z) back, first appearance
+	# of each hull.
 	var scenario: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SHOWCASE))
+	var head_z: float = float(((scenario["player"] as Dictionary)["position"] as Array)[2])
 	var parked: Array[Dictionary] = []
 	for key: String in ["spawns", "capitals"]:
 		for entry: Dictionary in scenario.get(key, []):
 			var type: StringName = StringName(entry["type"])
-			parked.append({"type": SAME_HULL.get(type, type), "z": float((entry["offset"] as Array)[2]),
+			parked.append({"type": SAME_HULL.get(type, type), "back": absf(float((entry["offset"] as Array)[2]) - head_z),
 					"faction": String(ShipCatalog.data().faction(type))})
 	parked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return a["faction"] < b["faction"] if a["faction"] != b["faction"] else a["z"] > b["z"])
+		return a["faction"] < b["faction"] if a["faction"] != b["faction"] else a["back"] < b["back"])
 	var line_up: Array[StringName] = []
 	for hull: Dictionary in parked:
 		if FreeFlightShips.has(hull["type"]) and not line_up.has(hull["type"]):

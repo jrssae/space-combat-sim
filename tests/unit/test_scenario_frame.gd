@@ -13,6 +13,9 @@ const STATION_ORBIT_M: float = 2.75e7
 const AT: Array = [5500, -1200, -6000]
 const SCENARIOS: Array[String] = ["free_flight", "combat_sandbox", "instructor_route", "dogfight", "ship_showcase",
 		"belt_showcase"]
+## Scenarios whose start faces their subject, not the planet (the ship line-up faces its rows and the station's front,
+## maintainer 2026-12-17): only lit.
+const FACING_THEIR_SUBJECT: Array[String] = ["ship_showcase"]
 
 var system: StarSystem
 
@@ -189,8 +192,13 @@ func test_every_shipped_scenario_starts_beside_the_station_lit_with_the_planet_i
 		var forward: Vector3 = s["player"]["forward"]
 		var out: Dictionary = ScenarioFrame.resolve(spec, system, 1, start, forward)
 		assert_true(out["ok"], out["error"])
-		assert_true(ScenarioFrame.good_start(spec, system, start, forward, out["epoch_s"]),
-				"%s: lit, the planet within %.0f degrees of the start's forward" % [id, ScenarioFrame.VIEW_DEG])
+		if id in FACING_THEIR_SUBJECT:
+			var eye: PackedFloat64Array = ScenarioFrame.eye_from_body(spec, system, start, out["epoch_s"])
+			var view: Dictionary = ScenarioFrame.view_from(system, ScenarioFrame.planet_of(spec, system), eye, out["epoch_s"], forward)
+			assert_gte(float(view["key_light"]), ScenarioFrame.KEY_LIGHT_MIN, "%s: lit" % id)
+		else:
+			assert_true(ScenarioFrame.good_start(spec, system, start, forward, out["epoch_s"]),
+					"%s: lit, the planet within %.0f degrees of the start's forward" % [id, ScenarioFrame.VIEW_DEG])
 		var station: Vector3 = _v(ScenarioFrame.place_in_scene(out, system, STATION, out["epoch_s"]))
 		var apart: float = station.distance_to(_v(start))
 		assert_between(apart, 6000.0, 12000.0, "%s: the station beside the start, %.1f km off" % [id, apart / 1000.0])
