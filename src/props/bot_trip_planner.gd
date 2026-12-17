@@ -115,13 +115,23 @@ func repair_trip(area: int) -> BotTrip:
 		var given: Dictionary = data.mount_work[t["name"]]
 		out = [BotTrip.fly(_road_to(given["work"], given["via"]), BotTrip.Frame.STATION, data.cruise_mps, t["up"])]
 	elif t["mount"]:
+		# The work spot close over the mount, reached straight along its up from the approach point farther out, where the
+		# bot gets on the drum or leaves the high road: the last stretch never slides along the hull.
+		var up: Vector3 = t["up"]
 		var off: float = float(data.mount_offset_m.get(t["kind"], 15.0))
-		var spot: Vector3 = (t["position"] as Vector3) + (t["up"] as Vector3) * off
+		var spot: Vector3 = (t["position"] as Vector3) + up * off
+		var outer: Vector3 = (t["position"] as Vector3) + up * maxf(data.mount_approach_m, off)
 		if t["body"] == StationHardpoints.DRUM:
-			var r: float = Vector2(spot.x, spot.y).length()
-			out = _board_drum(spot.z + frames.pivot.z, r, atan2(spot.y, spot.x))
+			var psi: float = atan2(outer.y, outer.x)
+			out = _board_drum(outer.z + frames.pivot.z, Vector2(outer.x, outer.y).length(), psi)
+			var plane := Basis(Vector3.BACK, -psi)  # the drum's frame into the landing plane at `psi`
+			out.append(BotTrip.fly(BotRoute.from_corners(PackedVector3Array([plane * outer, plane * spot]), data.corner_m),
+					BotTrip.Frame.DRUM, data.patrol_mps))
 		else:
-			out = [BotTrip.fly(_road_to(spot, PackedVector3Array()), BotTrip.Frame.STATION, data.cruise_mps, t["up"])]
+			var way: PackedVector3Array = _road_way(outer, PackedVector3Array())
+			way.append(spot)
+			out = [BotTrip.fly(BotRoute.from_corners(_without_repeats(way), data.corner_m), BotTrip.Frame.STATION,
+					data.cruise_mps, up)]
 	else:
 		var s: Dictionary = data.sections.get(t["name"], {})
 		if s.is_empty():
@@ -159,6 +169,11 @@ func _board_drum(z: float, radius: float, psi: float) -> Array[Dictionary]:
 
 # Down the trunk, up the climb, along the high road to above `spot` (or its `via` points), and down to it.
 func _road_to(spot: Vector3, via: PackedVector3Array) -> BotRoute:
+	return BotRoute.from_corners(_without_repeats(_road_way(spot, via)), data.corner_m)
+
+
+# The corners of `_road_to`.
+func _road_way(spot: Vector3, via: PackedVector3Array) -> PackedVector3Array:
 	var way: PackedVector3Array = data.trunk.duplicate()
 	way.append_array(data.climb)
 	if via.is_empty():
@@ -169,7 +184,7 @@ func _road_to(spot: Vector3, via: PackedVector3Array) -> BotRoute:
 		way.append(Vector3(0.0, data.top_y, via[0].z))
 		way.append_array(via)
 	way.append(spot)
-	return BotRoute.from_corners(_without_repeats(way), data.corner_m)
+	return way
 
 
 # Out past the bow toward the gate: straight on when it lies ahead, else round the station's side first.

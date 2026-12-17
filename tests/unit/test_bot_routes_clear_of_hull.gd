@@ -2,13 +2,16 @@ extends GutTest
 ## Every way the maintenance crew flies keeps its distance from the station's drawn hull (M7-T35, after T11's loops): the roads,
 ## every peace patrol (each vane up and down, the drum's whole riding line, the spine) and every repair trip (each damage section
 ## and grid mount), measured to the generated triangles. A frame point near the drum clears it at every turn; a bot riding the
-## drum clears the frame all the way round and the drum at any landing angle. The gate's arm route clears the gate's mesh.
+## drum clears the frame all the way round and the drum at any landing angle; a flight on the drum (in to a mount's spot) clears
+## the drum where it landed and the frame all the way round. The gate's arm route clears the gate's mesh.
 
 const DIR: String = "res://assets/generated/" + Station.ASSET_ID + "/"
 const GATE_GLB: String = "res://assets/generated/jumpgate/jumpgate.glb"
-## Spacing of the tested points along a route, metres; how far round the drum's turn is sampled, degrees.
+## Spacing of the tested points along a route, metres; how far round the drum's turn is sampled, degrees, and at most this
+## much arc at the point's radius, metres, so no part of the turning hull slips between two samples.
 const STEP_M: float = 6.0
 const TURN_STEP_DEG: float = 10.0
+const ARC_STEP_M: float = 4.0
 const REACH_M: float = 40.0
 
 var _data: BotData = null
@@ -77,6 +80,34 @@ func test_every_repair_trip_clears_the_hull() -> void:
 			_check_trip(trip)
 
 
+func test_every_mount_is_worked_close_and_reached_straight_along_its_up() -> void:
+	var areas: BotRepairAreas = _planner.areas
+	var seen: int = 0
+	for a: int in areas.count():
+		var t: Dictionary = areas.target(a)
+		if not t["mount"] or _data.mount_work.has(t["name"]):
+			continue
+		seen += 1
+		var off: float = float(_data.mount_offset_m.get(t["kind"], 15.0))
+		assert_lte(off, 25.0, "%s is worked close over the hull" % t["name"])
+		var trip: BotTrip = _planner.repair_trip(a)
+		var leg: Dictionary = trip.steps[trip.middle - 1]
+		var route: BotRoute = leg["route"]
+		var spot: Vector3 = (t["position"] as Vector3) + (t["up"] as Vector3) * off
+		var up: Vector3 = t["up"]
+		if t["body"] == StationHardpoints.DRUM:
+			assert_eq(int(leg["frame"]), BotTrip.Frame.DRUM, "%s: flown in on the drum" % t["name"])
+			var psi: float = float(trip.steps[trip.middle - 2]["psi"])
+			spot = Basis(Vector3.BACK, -psi) * spot
+			up = Basis(Vector3.BACK, -psi) * up
+		var straight: float = _data.mount_approach_m - off - _data.corner_m  # the last stretch past the rounded corner
+		assert_gt(straight, 10.0, "%s: a straight run in" % t["name"])
+		for back: float in [0.0, 0.5 * straight, straight]:
+			var at: Vector3 = route.point_at(route.length_m - back)
+			assert_almost_eq(at.distance_to(spot + up * back), 0.0, 0.5, "%s: %.0f m out along its up" % [t["name"], back])
+	assert_gt(seen, 20, "every grid mount")
+
+
 func test_the_gate_arm_route_clears_the_gate() -> void:
 	var gate := BotMeshField.of_faces(BotMeshField.faces_of_glb(GATE_GLB))
 	_frames.has_gate = true
@@ -98,17 +129,24 @@ func test_the_gate_arm_route_clears_the_gate() -> void:
 
 
 func _check_trip(trip: BotTrip) -> void:
+	var psi: float = NAN  # the drum angle the trip landed at
 	for i: int in trip.middle + 1:
 		var s: Dictionary = trip.steps[i]
 		match int(s["kind"]):
 			BotTrip.Kind.FLY:
 				var route: BotRoute = s["route"]
+				var least: float = REACH_M
 				if int(s["frame"]) == BotTrip.Frame.STATION:
-					var least: float = REACH_M
 					for p: Vector3 in _points(route):
 						least = minf(least, _frame_point(p))
-					assert_gte(least, _data.clearance_m, "%s step %d keeps %.1f m from the hull" % [trip.label, i, least])
+				elif int(s["frame"]) == BotTrip.Frame.DRUM and not is_nan(psi):
+					for p: Vector3 in _points(route):
+						var q: Vector3 = Basis(Vector3.BACK, psi) * p  # the drum's own frame
+						least = minf(least, minf(_drum.distance(q, REACH_M), _ring(Vector2(q.x, q.y).length(),
+								q.z + _frames.pivot.z, [])))
+				assert_gte(least, _data.clearance_m, "%s step %d keeps %.1f m from the hull" % [trip.label, i, least])
 			BotTrip.Kind.SPIN_UP:
+				psi = float(s["psi"])
 				var least: float = _ring(float(s["radius"]), float(s["z"]), s["psi"])
 				assert_gte(least, _data.clearance_m, "%s riding the drum at %.0f m keeps %.1f m" % [trip.label, float(s["radius"]), least])
 
@@ -135,12 +173,13 @@ func _frame_point(p: Vector3) -> float:
 		var turn: float = 0.0
 		while turn < 360.0:
 			least = minf(least, _drum.distance(Basis(Vector3.BACK, deg_to_rad(turn)).inverse() * q, REACH_M))
-			turn += TURN_STEP_DEG
+			turn += _turn_step(ring)
 	_seen[key] = least
 	return least
 
 
-# A bot riding the drum at `radius`, station `z`: the frame all the way round, and the drum at its landing angle (any, for NAN).
+# A bot riding the drum at `radius`, station `z`: the frame all the way round, and the drum at its landing angle (any, for NAN;
+# none, for an empty list).
 func _ring(radius: float, z: float, psi: Variant) -> float:
 	var least: float = REACH_M
 	var zd: float = z - _frames.pivot.z
@@ -148,9 +187,11 @@ func _ring(radius: float, z: float, psi: Variant) -> float:
 	while turn < 360.0:
 		var phi: float = deg_to_rad(turn)
 		least = minf(least, _frame.distance(_frames.on_circle(radius, z, phi), REACH_M))
-		turn += TURN_STEP_DEG
+		turn += _turn_step(radius)
 	var angles: Array[float] = []
-	if psi == null or is_nan(float(psi)):
+	if psi is Array:
+		pass
+	elif psi == null or is_nan(float(psi)):
 		for k: int in 12:
 			angles.append(TAU * float(k) / 12.0)
 	else:
@@ -158,6 +199,10 @@ func _ring(radius: float, z: float, psi: Variant) -> float:
 	for a: float in angles:
 		least = minf(least, _drum.distance(Vector3(radius * cos(a), radius * sin(a), zd), REACH_M))
 	return least
+
+
+func _turn_step(radius: float) -> float:
+	return minf(TURN_STEP_DEG, rad_to_deg(ARC_STEP_M / maxf(radius, 1.0)))
 
 
 func _points(route: BotRoute) -> PackedVector3Array:

@@ -25,7 +25,9 @@ bay past the bow, the high road at y 640 over the spine, the low road at y -500 
 riding radius along its green zone (355 to 360 m: the spine's underside leaves 20 to 38 m there and only 9 m over the forward drum and
 the aft band, so no bot rides those) and each section's work spot. They were fitted against the drawn triangles (least distance 12.3 m
 at the bay's mouth, the drum's riding line 14 m over a full turn, the gate's arms 34 m) and `tests/unit/test_bot_routes_clear_of_hull.gd`
-holds it on every build of the station. Move a road or a spot only with that test.
+holds it on every build of the station. Move a road or a spot only with that test. A grid mount is worked close, `mount_offset_m` out
+along its up; the bot gets on the drum or leaves the high road `mount_approach_m` (70 m) out along that up and flies straight in, so
+it never slides along the hull, and the test checks that leg too (on the drum: the drum where it landed, the frame all the way round).
 
 ## Cargo pods move the cargo (M7-T34)
 

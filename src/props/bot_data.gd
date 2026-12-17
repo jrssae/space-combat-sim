@@ -52,6 +52,8 @@ var sections: Dictionary = {}
 ## How far out along its up a bot works on a grid mount, metres, by the mount's kind name; and mounts whose spot is given
 ## instead (`work`, `via`), by name, where the straight drop from the high road would pass too near the hull.
 var mount_offset_m: Dictionary = {}
+## How far out along a grid mount's up a bot gets on the drum or leaves the high road before flying in to its spot, metres.
+var mount_approach_m: float = 70.0
 var mount_work: Dictionary = {}
 
 
@@ -176,6 +178,7 @@ func _parse(data: Dictionary) -> String:
 			if not _is_vec3(m.get("work")):
 				return "mount_work %s needs a work point" % key
 			mount_work[str(key)] = {"work": _vec3(m["work"]), "via": _points(m.get("via", []))}
+	mount_approach_m = float(data.get("mount_approach_m", mount_approach_m))
 	var offsets: Variant = data.get("mount_offset_m", {})
 	if offsets is Dictionary:
 		for key: Variant in offsets as Dictionary:
