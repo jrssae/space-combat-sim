@@ -49,7 +49,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `EA_cargo_pod.stl` | cargo_pod_craft | civilian | thing:4269354 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA_construction_tender.stl` | ea_construction_tender | civilian | none found |  | unknown | unknown |  |
 | `EA Explorer class 6103m.stl` | ea_explorer | capital | none found |  | unknown | unknown |  |
-| `EA Hyperion Class Heavy Cruiser.stl` | ea_hyperion | capital | thing:917326 "Earth Force Hyperion class starship" | Mike1701 | CC BY-SA 3.0 [W 2016-12-31]; third-party.md says CC BY-NC-SA 4.0 | yes | Records disagree; both allow redistribution. An ASCII STL |
+| `EA Hyperion Class Heavy Cruiser.stl` | ea_hyperion | capital | thing:917326 "Earth Force Hyperion class starship" | Mike1701 | CC BY-NC-SA 4.0 (maintainer, Q146; the 2016 archive's CC BY-SA 3.0 is an earlier edit) | yes | An ASCII STL |
 | `EA_Jump_Gate.stl` | jumpgate | station | thing:6499749 "Babylon 5 Jump Gate" | JH1984 | CC BY-SA 4.0 [W]; third-party.md says CC BY-SA | yes | A prop |
 | `EA_Mining_Transport_600m.stl` | ea_mining_transport | civilian | none found |  | unknown | unknown |  |
 | `EA_Mining_Transport_doors_open.stl` | ea_mining_transport | civilian | none found |  | unknown | unknown |  |
@@ -77,7 +77,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Minbari_Nial_22m.stl` | minbari_nial | fighter | thing:4354480 | unconfirmed | CC BY [R] | yes | Replaced as the Nial's reference by the file below |
 | `Minbari_Nial_support2.stl` | minbari_nial | fighter | thing:4220670 | unconfirmed | CC BY-NC-SA 4.0 (maintainer, Q139) | yes |  |
 | `Minbari_Sharlin_cruiser_1600m.stl` | minbari_sharlin | capital | none found |  | unknown | unknown |  |
-| `Narn_Fighter 16.8m.stl` | narn_frazi | fighter | thing:4238801 "Narn Frazi V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes | The page credits upstream models (B5 X3 mod, a Celestia model, Hard Light); see Caveats |
+| `Narn_Fighter 16.8m.stl` | narn_frazi | fighter | thing:4238801 "Narn Frazi V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] (maintainer, Q146) | yes | The page credits upstream models (B5 X3 mod, a Celestia model, Hard Light); see Caveats |
 | `Narn Gquon battlecruiser 1400m.stl` | narn_gquan | capital | none found |  | unknown | unknown |  |
 | `Narn_Jadul_station.stl` | (Narn Jadul station, planned M24) | station | none found |  | unknown | unknown |  |
 | `Narn_jastat_station.stl` | (Narn Jastat station, planned M25) | station | none found |  | unknown | unknown |  |
@@ -128,9 +128,9 @@ The maintainer can settle the eight files with a candidate page by reading its l
 
 - A Thingiverse license binds the uploader's own work only. The Narn Frazi page says its mesh comes from the Babylon 5 X3 mod, a
   Celestia model and the Hard Light community. Fan meshes made from game-mod models may carry no right to relicense; the other
-  models were not checked for it.
-- `docs/third-party.md` records Hyperion (thing:917326) as BY-NC-SA 4.0, a 2016 archive shows BY-SA 3.0. Both allow redistribution;
-  the row may need the page's current text.
+  models were not checked for it. The maintainer takes the page's CC BY-NC-SA 4.0 as the Frazi's license (Q146).
+- `docs/third-party.md` records Hyperion (thing:917326) as BY-NC-SA 4.0, a 2016 archive shows BY-SA 3.0. The maintainer: BY-NC-SA 4.0
+  holds, the archive is an earlier edit (Q146).
 - The license versions come from the maintainer (Q118: "all CC BY-NC-SA 4.0"; the Omega kit row says "4.0 assumed"), not from pages.
 - Mesh edits (thinning, patching) make a derivative; BY-SA and BY-NC-SA derivatives keep that license, so the committed mesh and its
   built asset carry it too, as the strike carrier's do.
