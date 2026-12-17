@@ -1,5 +1,10 @@
 # `raider_strike_carrier` (M10-T19)
 
+**The 293 m build (M10-T148):** `raider_strike_carrier_stl` draws the carrier at 293.2 m with its source model's own faces
+(`assets/raider_strike_carrier_stl.py` on `parts/raider_carrier_hull.py` and `parts/raider_carrier_source.py`; the model under
+Git LFS in `assets/source/raider_strike_carrier/`). The game still flies this page's 112 m M10-T19 build until M10-T122 swaps
+them; see `docs/research/stl-as-the-model.md` and `docs/milestones/m10/T122.md`.
+
 `tools/procgen/assets/raider_strike_carrier.py` on `parts/raider_carrier.py`, `styles/raider_capital.py` and
 `parts/layouts.py` (`raider_carrier`). The shape is described in `docs/design-references.md`, "Raider strike carrier".
 No weapons (Q25): its fighters are its weapons.

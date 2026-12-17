@@ -101,17 +101,18 @@ def shape_points(shape: dict) -> np.ndarray:
     raise AssertionError(f"{shape['name']}: {shape['type']} is not handled")
 
 
-def craft_body(hardpoints: Path, fold_joint: tuple[float, float] | None = None) -> Body:
+def craft_body(hardpoints: Path, fold_joint: tuple[float, float] | None = None, fold_deg: float = 90.0) -> Body:
     """A small craft's collision as a body in its own frame. ``fold_joint`` (x, y of the starboard wing's root) turns its wings
-    up a quarter turn about their roots, as a Kestrel flies into a bay (Q73)."""
+    up ``fold_deg`` about their roots (a quarter turn as a Kestrel flies into a bay, Q73; the Centauri shuttle's 110, Q99)."""
     names, sets = [], []
+    turn_c, turn_s = math.cos(math.radians(fold_deg)), math.sin(math.radians(fold_deg))
     for shape in json.loads(hardpoints.read_text(encoding="utf-8"))["collision"]:
         pts = shape_points(shape)
         if fold_joint is not None and shape["name"].startswith("wing_"):
             side = 1.0 if shape["name"].startswith("wing_r") else -1.0
             joint = np.array([side * fold_joint[0], fold_joint[1]])
             rel = pts[:, :2] - joint
-            pts = np.column_stack([joint[0] - side * rel[:, 1], joint[1] + side * rel[:, 0], pts[:, 2]])
+            pts = np.column_stack([joint[0] + rel[:, 0] * turn_c - side * rel[:, 1] * turn_s, joint[1] + side * rel[:, 0] * turn_s + rel[:, 1] * turn_c, pts[:, 2]])
         names.append(shape["name"])
         sets.append(pts)
     return Body(names, sets)

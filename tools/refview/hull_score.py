@@ -9,6 +9,7 @@ hi, build ``MODEL`` or ``PAINT``; ``harness.regions``: per region its ``piece_re
   * fill: each shaped piece's own built geometry against the reference piece inside the piece's box, the IoU of their voxel
     shells (:func:`shell_iou`) at ``SHELL_IOU`` or over, a region passing at ``SHELL_SHARE``; each piece also scores its solid
     box, which must fail (``tools/refview/hull_controls.py`` has the other controls).
+The 1.5 m and the 1 m are a 1.7 km hull's; a smaller hull's spec may set its own (``harness.tol_m``, ``harness.strict_m``).
 The regions are scored one at a time; run under a memory limit (``systemd-run --user --scope -q -p MemoryMax=7G -p
 MemorySwapMax=0 python3 ...``), since the Omega's takes about 6 GB.
 """
@@ -20,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 TOL_M = 1.5
+STRICT_M = 1.0
 
 
 def camera(az: float, el: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -52,8 +54,8 @@ def render(rasterize, tris: np.ndarray, cam: dict, px: int = 700) -> tuple[np.nd
     return (np.clip(img, 0, 1) * 255).astype(np.uint8).reshape(px, px), dep.reshape(px, px)
 
 
-def depth_score(da: np.ndarray, db: np.ndarray) -> tuple[float, float, np.ndarray, np.ndarray]:
-    lack, extra = da + TOL_M < db, db + TOL_M < da
+def depth_score(da: np.ndarray, db: np.ndarray, tol_m: float = TOL_M) -> tuple[float, float, np.ndarray, np.ndarray]:
+    lack, extra = da + tol_m < db, db + tol_m < da
     cov = np.isfinite(da) | np.isfinite(db)
     return float(lack[cov].mean()), float(extra[cov].mean()), lack, extra
 
@@ -98,8 +100,8 @@ class Grid:
         return out
 
 
-def strict_share(ref: np.ndarray, comp: np.ndarray, ids: list[int], grid: Grid) -> float:
-    """Share of the pieces with >= 60 % of (up to 60 sampled) vertices within 1 m of the build."""
+def strict_share(ref: np.ndarray, comp: np.ndarray, ids: list[int], grid: Grid, reach_m: float = STRICT_M) -> float:
+    """Share of the pieces with >= 60 % of (up to 60 sampled) vertices within ``reach_m`` of the build."""
     if not ids:
         return 1.0
     order = np.argsort(comp, kind="stable")
@@ -113,7 +115,7 @@ def strict_share(ref: np.ndarray, comp: np.ndarray, ids: list[int], grid: Grid) 
         q.append(v)
         owner.append(np.full(len(v), j))
     q, owner = np.vstack(q), np.concatenate(owner)
-    ok = np.bincount(owner, weights=grid.dist(q) <= 1.0, minlength=len(ids)) / np.bincount(owner, minlength=len(ids))
+    ok = np.bincount(owner, weights=grid.dist(q) <= reach_m, minlength=len(ids)) / np.bincount(owner, minlength=len(ids))
     return float((ok >= 0.6).mean())
 
 
@@ -297,9 +299,11 @@ def score_regions(spec: dict, ref: np.ndarray, comp: np.ndarray, build: np.ndarr
     """Every region of ``spec`` (or only ``regions``), one at a time: the build's cameras, strict share and fill against the
     reference. ``comp`` labels each reference triangle with its piece id; ``shaped`` are the pieces the build makes in their real
     shape and ``own`` their built geometry; ``paint`` the piece ids the build leaves to paint, taken out of the reference for the
-    fill. Returns whether every region passes and the report (``score.json``); with ``out``, also each camera's image strip."""
+    fill. Returns whether every region passes and the report (``score.json``); with ``out``, also each camera's image strip.
+    The spec's ``harness.tol_m`` and ``harness.strict_m``, when set, replace the depth tolerance and the strict share's reach."""
     from tools.refview.raster import rasterize  # noqa: PLC0415
 
+    tol_m, reach_m = float(spec["harness"].get("tol_m", TOL_M)), float(spec["harness"].get("strict_m", STRICT_M))
     grid = Grid(surface_points(build))
     model_ids = {p["id"]: p["region"] for p in spec["pieces"] if p["build"] == "MODEL" and p["region"] != "structure"}
     kept = ~np.isin(comp, paint)
@@ -312,7 +316,7 @@ def score_regions(spec: dict, ref: np.ndarray, comp: np.ndarray, build: np.ndarr
         for cam in cfg["cameras"]:
             a, da = render(rasterize, ref, cam)
             b, db = render(rasterize, build, cam)
-            lack, extra, lm, em = depth_score(da, db)
+            lack, extra, lm, em = depth_score(da, db, tol_m)
             ok = lack + extra <= cam["pass_max"]
             cams.append(dict(name=cam["name"], lack=round(lack, 3), extra=round(extra, 3), total=round(lack + extra, 3), pass_max=cam["pass_max"], pass_=ok))
             if out:
@@ -323,7 +327,7 @@ def score_regions(spec: dict, ref: np.ndarray, comp: np.ndarray, build: np.ndarr
                 strip = np.concatenate([np.stack([a] * 3, 2), np.stack([b] * 3, 2), diff], 1).astype(np.uint8)
                 Image.fromarray(strip).save(out / f"{region}__{cam['name']}.png")
         ids = [i for i, r in model_ids.items() if r in cfg["piece_regions"]]
-        strict = strict_share(ref, comp, ids, grid)
+        strict = strict_share(ref, comp, ids, grid, reach_m)
         fill, fill_rows = fill_check(ref_index, build_index, [p for p in big if p["region"] in cfg["piece_regions"]], ref_comp, own)
         ok = all(c["pass_"] for c in cams) and strict >= cfg["strict_min"] and fill >= SHELL_SHARE
         all_pass &= ok

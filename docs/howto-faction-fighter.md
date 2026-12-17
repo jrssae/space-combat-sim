@@ -142,6 +142,11 @@ reversed Sky Serpent (Q112).
     confirmed it**; until then the Done notes say "awaiting the maintainer's confirmation". Record the confirmation, with its
     date, in the Done notes.
 
+**The STL path (M10-T148):** a fighter whose model has a redistributable license and fits the fighter budget whole or nearly
+(the raider fighter's 8 k triangles, the Frazi's 18 k) may draw the model's own faces instead of rebuilding them, as the strike
+carrier does (`docs/research/stl-as-the-model.md`, "How to build on the STL path"). The player's
+ships keep their cockpit and gun work either way.
+
 ## 3. Where the numbers come from, and when to stop
 
 - **Hull and gun:** T03's fighter table in `docs/assets-capital.md` ("Weapons and loadouts (T03)", "Hull loadouts", grep

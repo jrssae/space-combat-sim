@@ -40,9 +40,12 @@ TURRET, BEAM, INTERCEPTOR, MISSILE, MINE = "turret", "beam", "interceptor", "mis
 BAY, TUBE, ENGINE, LIGHT, MARK, DOOR = "bay", "tube", "engine", "light", "mark", "door"
 DOCK = "dock"  # a docking collar another hull's lock mates with (M10-T53): ``forward`` points out of it, ``up`` is the mated craft's up
 SEAT = "seat"  # a gun the model itself shows (M10-T68): the turrets' mounts stand only on these (``refview/hull_gates.mounts_off_seats``)
+# A pad outside the hull a fighter docks on (the strike carrier's): ``forward`` is the docked craft's nose, ``up`` its back, the way
+# out from the hull; ``approach_m`` is how far out along ``up`` a returning craft is handed to the pad.
+CRADLE = "cradle"
 WEAPON_KINDS = (TURRET, BEAM, INTERCEPTOR, MISSILE, MINE)
 LAUNCH_KINDS = (BAY, TUBE)
-HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT)
+HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE)
 
 # Hardpoint parameters that are points in the module's frame: they move with it (a bay's mouth, its lift).
 POINT_PARAMS = ("exit", "elevator")

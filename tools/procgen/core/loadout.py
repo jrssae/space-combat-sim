@@ -55,10 +55,15 @@ def problems(hardpoints: Mapping[str, Any], loadouts: Mapping[str, Any], hull_id
         out.append(f"weapons built {dict(sorted(built.items()))}, the loadout has {dict(sorted(wanted.items()))}")
     launched: Counter[str] = Counter()
     for bay in hardpoints.get("bays", []):
+        if bay.get("visitors_only"):  # a bay that holds no craft of the hull's own (the strike carrier's)
+            continue
         if bay.get("berth_craft"):  # a bay whose berths each take their own craft (the Asimov's)
             launched.update(bay["berth_craft"])
         else:
             launched[bay.get("craft", "?")] += int(bay.get("capacity", 0))
+    pads = Counter(str(cradle.get("craft", "?")) for cradle in hardpoints.get("cradles", []))
+    for craft, count in pads.items():  # a hull may carry fewer craft than it has pads for them
+        launched[craft] += min(count, int(entry["launches"].get(craft, 0)))
     if launched != Counter(entry["launches"]):
         out.append(f"bays launch {dict(sorted(launched.items()))}, the loadout has {dict(sorted(entry['launches'].items()))}")
     return out

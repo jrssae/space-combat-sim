@@ -110,6 +110,16 @@ class ManifestCheckTests(unittest.TestCase):
         small = self.built(bays=[{"name": "bay", "craft": "starfury_ally", "capacity": 2}])
         self.assertIn("bays launch", loadout.problems(small, self.LOADOUTS, "ship")[0])
 
+    def test_fighters_on_cradles_count_and_a_visitors_bay_does_not(self) -> None:
+        """The strike carrier: its fighters ride pads outside the hull, and its one bay holds no craft of its own."""
+        pads = [{"name": f"pad_{k}", "craft": "starfury_ally"} for k in range(6)]
+        visitors = {"name": "dock", "craft": "liner", "berth_craft": ["liner", "shuttle"], "capacity": 1, "visitors_only": True}
+        built = self.built(bays=[visitors], cradles=pads)
+        self.assertEqual(loadout.problems(built, self.LOADOUTS, "ship"), [], "four fighters on six pads: a hull may carry fewer than it has pads for")
+        self.assertIn("bays launch", loadout.problems(self.built(bays=[visitors], cradles=pads[:3]), self.LOADOUTS, "ship")[0])
+        own = {**visitors, "visitors_only": False}
+        self.assertIn("bays launch", loadout.problems(self.built(bays=[own], cradles=pads), self.LOADOUTS, "ship")[0])
+
     def test_a_fixed_gun_turns_no_further_than_its_arc(self) -> None:
         data = {"weapons": {"bow": {"kind": "bolt_fixed"}, "gimbal": {"kind": "bolt_fixed", "arc_deg": 16}},
                 "hulls": {"ship": {"weapons": {"bow": 1, "gimbal": 1}, "interceptors": {}, "launches": {}}}}

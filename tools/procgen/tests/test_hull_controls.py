@@ -127,15 +127,31 @@ class RegionScoreTests(unittest.TestCase):
     def tearDown(self) -> None:
         hs.render = self._render
 
-    def score(self, build: np.ndarray, own: dict[int, np.ndarray]) -> tuple[bool, dict]:
+    def score(self, build: np.ndarray, own: dict[int, np.ndarray], cams: list[dict] | None = None, **harness: float) -> tuple[bool, dict]:
+        spec = spec_for(self.CAMS if cams is None else cams)
+        spec["harness"].update(harness)
         with contextlib.redirect_stdout(io.StringIO()):
-            return hs.score_regions(spec_for(self.CAMS), self.ref, self.comp, build, set(PIECES), own, np.array([], int))
+            return hs.score_regions(spec, self.ref, self.comp, build, set(PIECES), own, np.array([], int))
 
     def test_the_reference_scored_against_itself_passes(self) -> None:
         ok, report = self.score(self.ref, dict(PIECES))
         self.assertTrue(ok, report)
         self.assertEqual(report["mid"]["fill"], 1.0)
         self.assertTrue(all(r["box_fails"] for r in report["mid"]["fill_pieces"]), "every shaped piece's own box fails")
+
+    def test_a_smaller_hulls_spec_sets_its_own_tolerances(self) -> None:
+        """A build standing 1.2 m behind the reference, seen side on, passes at the 1.7 km hull's 1.5 m and fails at a spec's own
+        0.5 m."""
+        off = np.array([1.2, 0.0, 0.0])  # along the side camera's view: the outline stays, only the depth moves
+        moved, own = self.ref + off, {pid: t + off for pid, t in PIECES.items()}
+        cams = lambda report: max(c["total"] for c in report["mid"]["cameras"])  # noqa: E731
+        side = self.CAMS[:1]
+        _, loose = self.score(moved, own, side, strict_m=1.5)
+        _, tight = self.score(moved, own, side, tol_m=0.5, strict_m=0.5)
+        self.assertLessEqual(cams(loose), 0.05)
+        self.assertGreater(cams(tight), 0.05, "the depth tolerance is the spec's")
+        self.assertEqual(loose["mid"]["strict_model"], 1.0)
+        self.assertLess(tight["mid"]["strict_model"], 0.5, "and so is the strict share's reach")
 
     def test_a_build_of_boxes_fails(self) -> None:
         boxes = {pid: hc.solid_box(*box_of(t)) for pid, t in PIECES.items()}

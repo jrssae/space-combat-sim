@@ -130,6 +130,18 @@ class CapitalFrameworkTests(unittest.TestCase):
         self.assertEqual(port, {"name": "collar", "section": body.section, "position": [4.0, 1.0, -40.0], "out": [0.0, 0.0, -1.0],
                                 "up": [0.0, 1.0, 0.0], "radius_m": 2.6})
 
+    def test_a_cradle_is_listed_with_its_approach_only_where_a_hull_has_pads(self) -> None:
+        spec = small_spec()
+        offset = np.array([0.0, 1.0, 30.0])
+        self.assertNotIn("cradles", cap.hardpoint_lists(cap.all_modules(spec), offset), "a hull without pads writes what it always did")
+        body = spec.modules[0]
+        pad = cp.Hardpoint("pad_000", cp.CRADLE, (0.0, 9.0, -10.0), (0.0, 0.0, -1.0), (0.0, 2.0, 0.0), {"ring": "mid", "craft": "raider_fighter", "approach_m": 60.0})
+        with_pad = (dataclasses.replace(body, hardpoints=(*body.hardpoints, pad)), *spec.modules[1:])
+        (cradle,) = cap.hardpoint_lists(with_pad, offset)["cradles"]
+        self.assertEqual(cradle, {"name": "pad_000", "section": body.section, "position": [0.0, 8.0, -40.0], "ring": "mid", "craft": "raider_fighter",
+                                  "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0], "approach_from": [0.0, 68.0, -40.0],
+                                  "approach": [0.0, -1.0, 0.0], "release": [0.0, 1.0, 0.0]})
+
     def test_the_sample_spacing_follows_the_length(self) -> None:
         self.assertEqual([cap.default_spacing(length) for length in (60.0, 300.0, 600.0, 3000.0)], [0.5, 1.0, 2.0, 4.0])
 

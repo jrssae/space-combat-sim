@@ -79,16 +79,17 @@ Serpent (Q112), and the Omega's fighter count came up mid-build.
 - **When the reference changes, rebuild; do not patch.** Throw away the geometry, keep the tooling, cameras, markings and
   mounts. Why: round 9 still left 30 to 45 % of most regions missing; the spec-first rebuild that followed
   passes all 13 regions.
-- **Sampled section tables are the default** when the reference's licence allows it (Q117, widening Q104). A measure script
-  reads the mesh offline and writes numeric tables that the generator lofts; no mesh is copied, and the mesh under
-  `references/` is never committed. Why: hand-built shapes never reached the reference's detail.
+- **Sampled section tables are the default** when the reference's license allows it (Q117, widening Q104); a model whose
+  license allows redistribution is drawn as is (`docs/research/stl-as-the-model.md`). A measure script
+  reads the mesh offline and writes numeric tables that the generator lofts; the mesh in `references/` is never
+  committed. Why: hand-built shapes never reached the reference's detail.
 - **Licence first.** The tables and the hull built from them keep the reference's licence (Q118): the measure script writes
   a top-level `"_licence"` key into every table, and the table gets its row in `docs/third-party.md` ("Reference-derived
   data") in the same commit, and the model's link leaves README's "Reference Sources" list (maintainer, 2026-12-04). Fighter
   recipe, section 2 step 2, has the details.
-- **Confirm the maker, the source link and the licence variant with the maintainer.** Why: the Agamemnon was first credited
-  to the wrong author and its licence stayed open for days (Q118: CC0), and the Omega kit was credited to the wrong
-  Thingiverse thing (4225115, really 4267322); an open item stays marked open in `docs/third-party.md`.
+- **Confirm the maker, the source link and the license variant with the maintainer.** Why: the Agamemnon's author and the
+  Omega kit's Thingiverse thing (4225115, really 4267322) were first credited wrong (Q118); an open item stays marked open in
+  `docs/third-party.md`.
 - **The fidelity checks need `references/`.** A `--staged` scratch copy has none, so run them in the main tree too.
 
 ## 3. Look sheet before the build
