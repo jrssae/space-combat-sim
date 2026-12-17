@@ -48,6 +48,8 @@ const GRID_STOPS: Array[String] = ["defense_grid", "heavy_cannons"]
 # The widest field of view a stop's moves open with (station_tour.json's push_in) and the picture's aspect.
 const WIDEST_FOV_DEG: float = 62.0
 const ASPECT: float = 16.0 / 9.0
+# How far toward the stern a light turret's up may lean (the sine of the hull's slope under it, about 6 degrees).
+const AFT_SLOPE: float = 0.1
 
 
 func test_the_grid_stop_cameras_are_on_the_guns_front_side() -> void:
@@ -58,11 +60,10 @@ func test_the_grid_stop_cameras_are_on_the_guns_front_side() -> void:
 	if hp == null or not hp.valid:
 		pending("the station asset is not built here")
 		return
-	# The stops still frame the 8 km station's mounts: checked again once the grid's mounts are placed on the reference model.
-	pending("the grid stops on the reference model wait for its grid's mounts to be placed")
+	_check_front_side(book, hp)
 
 
-# The checks the test above makes once the grid's mounts stand on the reference model.
+# Each grid stop's camera stands on the bow side of the mounts it shows, with them in its opening picture.
 func _check_front_side(book: TourBook, hp: StationHardpoints) -> void:
 	for stop_name: String in GRID_STOPS:
 		var entry: Dictionary = book.points[stop_name]
@@ -74,9 +75,10 @@ func _check_front_side(book: TourBook, hp: StationHardpoints) -> void:
 			var mount: Dictionary = hp.mount(mount_name)
 			var at: Vector3 = mount["position"]
 			kinds.append(String(mount["kind"]))
-			# A light turret's facets tilt toward the bow, the side its guns face; the others stand level on the bow side of the head.
+			# A light turret faces out from the hull toward the bow side: never tilted aft past the hull's own slope under it (the
+			# reference model seats the arm head's turrets on its 5 degree cone).
 			if String(mount["kind"]) == "light_pulse":
-				assert_gt((mount["up"] as Vector3).dot(GUNS_FACING), 0.0, "mount %s tilts toward the bow" % mount_name)
+				assert_gt((mount["up"] as Vector3).dot(GUNS_FACING), -AFT_SLOPE, "mount %s is not tilted aft" % mount_name)
 			assert_gt((camera - at).dot(GUNS_FACING), 0.0, "%s: the camera stands in front of %s" % [stop_name, mount_name])
 			# The mount is inside the opening picture (90 percent of it, so the moves' drift keeps it).
 			var local: Vector3 = Basis.looking_at(look, Vector3.UP).inverse() * (at - camera)

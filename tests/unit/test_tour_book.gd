@@ -14,14 +14,15 @@ const POINTS: Array[Dictionary] = [
 	{"name": "vanes", "body": "frame", "position": [1500.0, 700.0, -100.0], "look_at": [535.0, 600.0, 800.0], "direction": [-0.7292, -0.0756, 0.6801]},
 	{"name": "reactor", "body": "frame", "position": [420.0, 260.0, 4450.0], "look_at": [0.0, 0.0, 3700.0], "direction": [-0.4677, -0.2895, -0.8351]},
 ]
-# The two light turrets on Alpha's prong (the defense grid stop shows them) and the four Cobra arms with the launch-blocked sector.
+# The grid stops' mounts as the reference model places them (light turrets and interceptors on the drum's bow, the bow tower's
+# cannons and battery) and the four Cobra arms with the launch-blocked sector.
 const MOUNTS: Array[Dictionary] = [
-	{"name": "L1", "kind": "light_pulse", "body": "drum", "position": [-40.4, 300.8, -2254.5], "up": [-0.4512, 0.8463, -0.2831]},
-	{"name": "L2", "kind": "light_pulse", "body": "drum", "position": [40.4, 300.8, -2254.5], "up": [0.4512, 0.8463, -0.2831]},
-	{"name": "I1", "kind": "interceptor", "body": "drum", "position": [0.0, 324.0, -2200.0], "up": [0.0, 1.0, 0.0]},
-	{"name": "H1", "kind": "heavy_cannon", "body": "frame", "position": [-45.0, 368.2, -3478.0], "up": [0.0, 1.0, 0.0]},
-	{"name": "H2", "kind": "heavy_cannon", "body": "frame", "position": [45.0, 368.2, -3478.0], "up": [0.0, 1.0, 0.0]},
-	{"name": "I5", "kind": "interceptor", "body": "frame", "position": [0.0, 438.0, -3480.0], "up": [0.0, 1.0, 0.0]},
+	{"name": "L1", "kind": "light_pulse", "body": "drum", "position": [-120.5, 800.2342, -4412.6082], "up": [-0.1994, 0.9763, -0.0845]},
+	{"name": "L2", "kind": "light_pulse", "body": "drum", "position": [120.5, 800.2342, -4408.1082], "up": [0.191, 0.9774, 0.0906]},
+	{"name": "I1", "kind": "interceptor", "body": "drum", "position": [0.0, 829.5922, -4498.5217], "up": [0.0, 0.9993, -0.0375]},
+	{"name": "H1", "kind": "heavy_cannon", "body": "frame", "position": [-124.5911, 927.2434, -9054.9283], "up": [0.0, 0.9866, -0.1633]},
+	{"name": "H2", "kind": "heavy_cannon", "body": "frame", "position": [115.5911, 929.4785, -9041.4283], "up": [0.0, 0.9866, -0.1633]},
+	{"name": "I5", "kind": "interceptor", "body": "frame", "position": [-1.5, 1169.499, -8878.2674], "up": [-0.0058, 0.9139, -0.4058]},
 ]
 const ARMS: Array[Dictionary] = [
 	{"name": "top", "wing": "alpha", "angle_deg": 90.0}, {"name": "starboard", "wing": "beta", "angle_deg": 0.0},
@@ -36,11 +37,6 @@ func _book() -> TourBook:
 	var made: Dictionary = TourBook.load_file()
 	assert_true(bool(made["ok"]), str(made.get("error", "")))
 	return made["book"]
-
-
-## The grid's stops are read on the fixture's mounts alone until the defense grid's mounts are placed on the reference model
-## and the stops reframed for them; then the generated station's mounts are checked here again.
-const GRID_ON_THE_MODEL: String = "the grid stops on the reference model wait for its grid's mounts to be placed"
 
 
 func _hardpoints(points: Array = POINTS) -> StationHardpoints:
@@ -219,7 +215,7 @@ func test_the_heavy_cannon_stop_shows_its_mounts_in_every_shot() -> void:
 	var book: TourBook = _book()
 	var station_xf := Transform3D(Basis(Vector3.UP, 0.7), Vector3(-900.0, 300.0, 100.0))
 	assert_eq(book.points["heavy_cannons"]["shows"], PackedStringArray(["H1", "H2", "I5"]), "both cannons and the tower's battery")
-	for hp: StationHardpoints in [_hardpoints()]:
+	for hp: StationHardpoints in [_hardpoints(), _real_or_fixture()]:
 		var tour_point: Dictionary = book.resolve("heavy_cannons", hp)
 		for variant: String in book.points["heavy_cannons"]["templates"]:
 			var shot: CinematicShot = book.shot_for("heavy_cannons", variant, tour_point)["shot"]
@@ -230,7 +226,6 @@ func test_the_heavy_cannon_stop_shows_its_mounts_in_every_shot() -> void:
 					var world: Variant = book.mount_point("heavy_cannons", mount_name, hp, station_xf, _drum_xf(1.0))
 					assert_true(_in_frame(pose, world as Vector3, 0.9), "heavy_cannons / %s at %.1f s: mount %s is on screen" % [variant, t, mount_name])
 				t += 0.5
-	pending(GRID_ON_THE_MODEL)
 
 
 func test_the_defense_grid_stop_shows_its_mounts_in_every_shot() -> void:
@@ -238,7 +233,7 @@ func test_the_defense_grid_stop_shows_its_mounts_in_every_shot() -> void:
 	var station_xf := Transform3D(Basis(Vector3.UP, 0.7), Vector3(-900.0, 300.0, 100.0))
 	assert_eq(book.points["defense_grid"]["shows"], PackedStringArray(["L1", "L2", "I1"]), "two light turrets and the arm's interceptors")
 	var tour_point: Dictionary = {}
-	for hp: StationHardpoints in [_hardpoints()]:
+	for hp: StationHardpoints in [_hardpoints(), _real_or_fixture()]:
 		tour_point = book.resolve("defense_grid", hp)
 		for start_angle: float in [0.0, 1.9, 4.0]:
 			var turn: float = book.arm_turn(hp, tour_point, start_angle, SPIN, 0.0, 9.0, 4)["turn_rad"]
@@ -254,7 +249,6 @@ func test_the_defense_grid_stop_shows_its_mounts_in_every_shot() -> void:
 						assert_not_null(world, mount_name)
 						assert_true(_in_frame(pose, world as Vector3, 0.9), "defense_grid / %s at %.1f s (drum %.0f deg): mount %s is on screen" % [variant, t, rad_to_deg(start_angle), mount_name])
 					t += 0.5
-	pending(GRID_ON_THE_MODEL)
 
 
 func test_the_arm_stop_takes_an_arm_clear_of_the_spine_for_its_whole_shot() -> void:
