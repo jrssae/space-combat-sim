@@ -225,13 +225,13 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T137](m10/T137.md) | A | A "Model detail" setting: far ranges and the mesh LOD threshold, measured on the M1 Mac | T136 | Sonnet | not started |
 | [T138](m10/T138.md) | G | Test scenarios split from the missions: a "Test scenarios" menu below "Free flight"; the mission selector keeps only the tutorial and the civilian escort | - | Sonnet | in progress |
 | [T139](m10/T139.md) | A | Babylon 5's source model in git: Chris Kuhn's CC0 FBX under Git LFS, built in CI; `m10-b5-ref` merged | T126 | Sonnet | done |
-| [T140](m10/T140.md) | A | Docking and bays on the reference Babylon 5: doors that open, the turned opening, the bay tests | T139 | Opus | in progress |
+| [T140](m10/T140.md) | A | Docking and bays on the reference Babylon 5: doors that open, the turned opening, the bay tests | T139 | Opus | done |
 | [T141](m10/T141.md) | A | Babylon 5 is the reference model: the default, scenarios and traffic at its size; the old stations removed | T140 | Opus | in progress |
 | [T142](m10/T142.md) | A | Floods and lamps on the reference Babylon 5, matched to the lighting references | T139 | Opus | in progress |
-| [T143](m10/T143.md) | A | Colours of the reference Babylon 5 from the T24 references: brightness, the blue | T142 | Opus | in progress |
+| [T143](m10/T143.md) | A | Colours of the reference Babylon 5 from the T24 references: brightness, the blue | T142 | Opus | done |
 | [T144](m10/T144.md) | A | Far meshes (20 km first) and video memory of the reference Babylon 5 | T141, T125, T131, T150 | Opus | not started |
 | [T145](m10/T145.md) | G | Agent waits that cannot hang: `ci_wait.sh`, a hold limit in `godot_lock.sh`, renders that fail fast | - | Sonnet | done |
-| [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | in progress |
+| [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | done |
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar: two GPU runs at once, `--gpu-index` from the lock, measured with sensors | T145 | Sonnet | done |
 | [T148](m10/T148.md) | A | The reference STL as the model: a license audit of every STL, then an A/B on the strike carrier (STL mesh edited for the game vs T122's rebuild) | T122 | Opus | in progress |
 | [T149](m10/T149.md) | A | Every camera shot (the tour, launch, docking and gate shots) reframed for the reference Babylon 5, scored by the shot reviewer against the show | T140, T141, T146 | Opus | in progress |
@@ -239,6 +239,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T151](m10/T151.md) | A | The 8 km station's leftover parts untangled: what the reference Babylon 5 still uses moved to its own modules, the rest removed with its tests | T141 | Opus | in progress |
 | [T152](m10/T152.md) | A | The raider fighter at its model's scale: 16 m long (16.0 x 34.7 x 3.3 m), engines scaled to keep today's performance | | Fable | in progress |
 | [T153](m10/T153.md) | A | The jump gate shots that break the shot rules (an all-black frame, all-vortex takes, a take under 1 s), lifted toward the show | | Opus | in progress |
+| [T154](m10/T154.md) | A | Capital ships steer around rocks; the civilian escort's carrier keeps out of the asteroid fields | T122 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
