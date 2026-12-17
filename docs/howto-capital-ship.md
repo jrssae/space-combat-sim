@@ -197,11 +197,11 @@ models get sliced.
 
 - **When:** required for every station and for any hull over about 1 km long, or whose far end lies past the near range
   (about 1.5 km, where Babylon 5's near props fade) while the camera is at the other end. Optional for a big capital: decide
-  in the setup interview and record it in the spec. The Omega (1.7 km) is the capital example: four sections, the drum whole
+  in the setup interview, record it in the spec. The Omega (1.7 km) is the capital example: four sections, the drum whole
   (`HULL_SLICES`, `HULL_SLICE_Z` in `tools/procgen/assets/ea_omega.py`, through `PieceSpec.slices` and `slice_z`).
-- **How:** copy Babylon 5's (`tools/procgen/assets/babylon5_station_ref.py`: `PIECES`, the sections of `parts/station_tiers.py`
-  and their planes, `section_cuts`; `tools/procgen/core/sections.py` cuts the packed piece exactly). Put the cut planes on the hull's own joints
-  (band edges, rings, gaps between modules), never through a detail. A cut through a bay's hall (the Omega's bow cut) is drawn
+- **How:** copy Babylon 5's (`tools/procgen/parts/station_tiers.py`: `DRUM_SECTIONS`, `FRAME_SECTIONS`; `section_cuts` in
+  `tools/procgen/assets/babylon5_station_ref.py`; `tools/procgen/core/sections.py` cuts the packed piece). Put the cut planes on the hull's own joints
+  (band edges, rings, module gaps), never through a detail. A cut through a bay's hall (the Omega's bow cut) is drawn
   right only because the capital build keeps the sections' skirts out of the halls (`open_volume`, M10-T68). Each section gets its own LOD chain, a far
   mesh and a triangle budget; finer texel tiers may go to the sections seen close (Babylon 5's `Tier`, `NEAR_TEXEL_M`).
   Neighbours' cut planes agree within `PieceSections.JOIN_TOLERANCE_M` (`src/rendering/piece_sections.gd`). Small repeated

@@ -290,7 +290,7 @@ manifest pieces.<p>.mesh.tiers[]      name, sections, texel_m, atlas_px, area_m2
 
 ### §20.7 The generator and its collision (D72, D73; T03 to T05, T19, T21, T22, T25, T32, T43)
 
-The 8 km generator (`tools/procgen/assets/babylon5_station.py`) and its scaled copy were removed in M10-T141: the game's station is
+The 8 km generator, `tools/procgen/assets/babylon5_station.py` (removed in M10-T141), and its scaled copy are gone: the game's station is
 `babylon5_station_ref`, converted from a reference model, its sections and tiers named as below (`parts/station_tiers.py`). The 8 km
 station's parts listed here remain until M10-T151 untangles them; what follows describes them as they were built.
 

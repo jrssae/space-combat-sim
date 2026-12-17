@@ -1,8 +1,4 @@
-# Station assets: Exterior measurements and surfaces
-
-The 8 km generated station this page measures (`babylon5_station`) was removed in M10-T141; the game builds Babylon 5 from a
-reference model (`babylon5_station_ref`, docs/architecture/station/station-and-launches.md). The page stays as the record of its
-parts, which M10-T151 untangles.
+# Station assets: Exterior of the removed 8 km station
 
 ## Compare targets (Q1, the 90 % rule)
 
@@ -99,9 +95,9 @@ Where turret-like or weapon-like features appear. T02 decides the grid with the 
 
 The drum turns, so any mount on it turns too; the frame's surfaces (spine, booms, hub, fins, bow) are the fixed ones.
 
-## As built (M7-T04, phase 1: in the working tree, awaiting the maintainer's look sheet)
+## As built (M7-T04, phase 1)
 
-`tools/procgen/assets/babylon5_station.py` (shapes in `parts/station.py`, seams, paint and windows in
+`tools/procgen/assets/babylon5_station.py` (removed; shapes in `parts/station.py`, seams, paint and windows in
 `parts/station_layouts.py`, paint in `styles/earth_alliance_station.py`). The asset's origin is on the drum axis at z 4 000
 (`centroid_offset` [0, 0, 4000]); the drum's frame sits on the axis at z 3 000 (`pivot` [0, 0, -1000], `axis` +Z,
 `spin_rad_s` 0.148).

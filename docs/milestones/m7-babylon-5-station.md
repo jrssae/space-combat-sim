@@ -71,7 +71,7 @@ making its own branch):
 
 ### D72 The station generator
 
-- `tools/procgen/assets/babylon5_station.py` builds two pieces as `b5_station` does today: `frame` (stationary) and `drum`
+- `tools/procgen/assets/babylon5_station.py` (removed in M10-T141) built two pieces as `b5_station` does today: `frame` (stationary) and `drum`
   (turning about the station's long axis, its node centred on that axis). About 8 km along Z, bow at -Z, proportions from
   `docs/design-references.md` and Q1's references.
 - Texel density in tiers, so an 8 km hull reads from 50 m (Q2) without one huge atlas: per-piece atlases for the broad paint and
