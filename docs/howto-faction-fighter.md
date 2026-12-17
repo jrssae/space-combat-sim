@@ -74,6 +74,9 @@ reversed Sky Serpent (Q112).
    where a section is small; a miss counts nothing where both the table and the lean surface lie buried in another shell, so the
    shells stay closed and their sections still fill. Keep the burial tests, collision boxes and mass on the full table
    (`placed_parts`), so thinning never moves the physics; check the sections stay within 0.01 of the unthinned build's.
+   **A far mesh** (a small craft or civilian hull that gets one, `civilian.add_far_mesh`) is held by `assert_far_mesh_holds`
+   (`tools/procgen/tests/mesh_checks.py`), never a fixed outline number: its floor follows its swap distance (0.95 for a near swap,
+   down to 0.80) and its large shapes must hold (Q145, `docs/assets-capital/shared.md`, "Far meshes").
 3. **Game side:** ShipSpec, gun, pilot, catalogue, loadout, showcase, death effect, unit and Python tests. Gun muzzles get a
    modelled bore; the hardpoint sits at its mouth (the Nial's `_gun_rail` and `_bore`). The catalogue entry sets `"wing": true`
    only for a Starfury or a Thunderbolt (Q120): any other fighter flies in no Starfury wing, and the player in it has no wingmen.

@@ -29,7 +29,7 @@ from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
 from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
 from tools.procgen.styles.ea_work_ships import PANAMA_LOOK, TENDER_LOOK
-from tools.procgen.tests.mesh_checks import TEST_OPTIONS, assert_chunks_cut_the_hull, assert_hull_mesh, glowing_points
+from tools.procgen.tests.mesh_checks import TEST_OPTIONS, assert_chunks_cut_the_hull, assert_far_mesh_holds, assert_hull_mesh, glowing_points
 
 PILOT_TERMS = {
     "sway_left", "sway_right", "heave_up", "heave_down", "pitch_up", "pitch_down",
@@ -317,7 +317,7 @@ class EaPanamaTests(WorkShipChecks, unittest.TestCase):
         self.assertTrue((self.dir_a / far["file"]).is_file())
         self.assertLessEqual(far["triangles"], 2 * far_mesh.far_triangles("cruiser"))
         self.assertLess(far["triangles"] * 2, self.manifest["mesh"]["triangles"])
-        self.assertGreaterEqual(min(far["outline_iou"].values()), far_mesh.OUTLINE_MIN)
+        assert_far_mesh_holds(self, self.dir_a, self.manifest["mesh"], self.hp["length_m"])
         self.assertEqual(far["from_m"], far_mesh.far_from_m(self.hp["length_m"]))
         self.assertIn("band_tint", far["surfaces"][0], "the far mesh keeps the ship's repainted band")
 

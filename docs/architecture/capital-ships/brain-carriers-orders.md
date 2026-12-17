@@ -274,6 +274,7 @@ Omega-size hull, drawn past a swap distance instead.
 
 ```
 tools/procgen/core/far_mesh.py      the far mesh of a built piece: shape, paint, outline check, manifest entry (run by core/capital.build)
+tools/procgen/core/far_floor.py     how close a far mesh must stay (Q145): the outline floor of its swap, the large-shapes check
 src/rendering/far_mesh_range.gd     FarMeshRange, pure: the swap distances and fade, the console's modes
 src/rendering/render_piece.gd       RenderPiece draws the far mesh and makes everything else on the piece its visibility dependent
 scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and without their far meshes, a far fleet
@@ -286,7 +287,8 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   sample's facing, plates and masts thinner than a cell taken in at about a cell's thickness, gaps of two cells closed (each hole
   is triangles the thinning cannot remove), the skin extracted (`isosurface.extract`) and thinned (`decimate`). A hull's far
   triangles are `FAR_SHARE` (3 %) of its class's budget (capital 3 000), split over its pieces by their triangles; if the top, side
-  or front outline (pixel coverage on a 4K view at the swap) falls under 0.95, it is thinned less, up to twice that.
+  or front outline (pixel coverage on a 4K view at the swap) falls under 0.95, it is thinned less, up to twice that. The tests
+  hold a lower floor that follows the swap, and a large-shapes check (Q145, `docs/assets-capital/shared.md`, "Far meshes").
 - **Paint.** One atlas (1 024 px at most, about 2.5 m a texel), each texel the mean of the full maps (the lighter set) near it on
   surfaces seen from outside facing the same way (six bins), colour in linear light; ORM and glow the same; a flat normal map (the
   skin is faceted). The surface entry is the hull's, without the detail tile and texture sets, so the far mesh is drawn by

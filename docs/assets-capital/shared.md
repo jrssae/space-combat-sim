@@ -296,8 +296,11 @@ a fleet's textures are a gigabyte at high and about 270 MB at low. Pictures (git
 
 Every capital piece carries a far mesh, built from the finished piece by `core/far_mesh.py` and drawn by the game past
 `from_m` (architecture §22.15): about 3 % of the class's triangles (3 000 for a capital), more (up to twice) when the outline needs
-them, an atlas of its own of at most 1 024 px. **The class budget counts the drawn mesh only** (maintainer, 2026-11-26): the far
-mesh is not added to it.
+them, an atlas of its own of at most 1 024 px. **The class budget counts the drawn mesh only** (maintainer, 2026-11-26), not
+the far mesh.
+
+**Q145:** the outline floor falls as the swap moves out (0.95 to 0.80) and the large shapes hold (`core/far_floor.py`); tests
+call `assert_far_mesh_holds`.
 
 | Hull (HEAD of 2026-11-27) | Full, triangles | Far, triangles | Outline IoU top / side / front | Swap, km | Far texel, m |
 |---|---|---|---|---|---|
@@ -319,9 +322,8 @@ calls with the empty scene's 24 000 and 1 taken off; `scripts/far_mesh_probe.sh`
 | 16 capitals, 15 to 30 km | 222 814, 23 | 64 840, 13 |
 | 16 capitals, 20 to 40 km | 188 418, 28 | 64 840, 16 |
 
-At 50 km a hull is past the camera's far plane (50 km) and drawn by neither. GPU time is small either way (0.42 against 0.39 ms for
-the fleet). Video memory: the far maps are three block-compressed maps of at most 1 024 px a piece, under 1 MB together; the
-renderer's total did not move at this probe's resolution.
+At 50 km a hull is past the far plane and drawn by neither. GPU time is small either way (0.42 against 0.39 ms for
+the fleet). Video memory: under 1 MB of far maps a piece.
 
 ## M10 lengths (T01)
 

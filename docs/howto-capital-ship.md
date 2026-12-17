@@ -180,12 +180,12 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
   and the aft ring faced the wrong way.
 - **Keep the collision coarse.** Count the shapes and say the number. Why: 383 collision shapes an Omega made the ram check
   cost 10.6 ms a tick with 100 Omegas, until it moved to native code.
-- **The far mesh comes from the finished piece** (`tools/procgen/core/far_mesh.py`); check its triangles and swap distance.
+- **The far mesh comes from the finished piece** (`tools/procgen/core/far_mesh.py`); check its triangles and swap distance;
+  test it with `assert_far_mesh_holds` (Q145), no fixed floor.
 - **Slice an enormous hull** (below).
 - **The hull's Python test module builds the hull once** (a cached build or `setUpClass`), runs in about 5 minutes or less,
-  and has its weight in `scripts/python_shards.py`. Why: `test_ea_omega` built the hull per test and ran 19 minutes on CI,
-  past the shard limit; it is now three files of at most about 5 minutes (build, looks, modules) sharing
-  `tools/procgen/tests/omega_fixture.py`.
+  and has its weight in `scripts/python_shards.py`. Why: `test_ea_omega` built the hull per test and ran 19 minutes on CI;
+  it is now three files sharing `tools/procgen/tests/omega_fixture.py`.
 
 ### Slicing an enormous hull
 

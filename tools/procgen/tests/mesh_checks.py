@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools.procgen.core import far_floor
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
@@ -26,6 +27,12 @@ def glb_triangles(path: Path) -> np.ndarray:
     """Every triangle of a glb, ``(n, 3, 3)``."""
     return np.concatenate([p.positions.astype(float)[np.asarray(p.indices, dtype=np.int64).reshape(-1, 3)]
                            for p in read_glb(path).primitives if len(p.indices)])  # fmt: skip
+
+
+def assert_far_mesh_holds(tc: unittest.TestCase, folder: Path, section: dict, length_m: float, label: str = "") -> None:
+    """The far mesh in ``section``'s ``lods`` keeps the outline floor of its swap and the hull's large shapes (Q145,
+    ``core/far_floor.py``)."""
+    tc.assertEqual(far_floor.far_failures(Path(folder), section, length_m), [], label)
 
 
 def assert_model_mesh(tc: unittest.TestCase, folder: Path, section: dict, obj_name: str, label: str) -> None:

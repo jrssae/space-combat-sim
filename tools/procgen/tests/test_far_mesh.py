@@ -16,6 +16,7 @@ import numpy as np
 
 from tools.procgen.assets import capital_test_cruiser as ctc
 from tools.procgen.core import civilian as cv
+from tools.procgen.core import far_floor as ff
 from tools.procgen.core import far_mesh as fm
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
@@ -24,6 +25,7 @@ from tools.procgen.core.glb import GlbPrimitive, read_glb, write_glb
 from tools.procgen.core.image import read_png, write_png
 from tools.procgen.core.isosurface import edge_faults
 from tools.procgen.core.uv_atlas import charts_of, pack
+from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
 
 PAINT_PX = 64
 RED, GREY = (200, 30, 20), (90, 90, 90)
@@ -99,6 +101,23 @@ class FarMeshTests(unittest.TestCase):
         # Seen from ahead the toy is mostly its fin and mast edge on, each drawn about a cell (2 m) thick: a real hull's front
         # is mostly body.
         self.assertGreaterEqual(iou["front"], 0.9)
+
+    def test_the_outline_floor_follows_the_swap(self) -> None:
+        """Q145: the further out a far mesh swaps in, the fewer pixels its hull covers there and the lower its outline floor: the
+        generator's own 0.95 for a near swap, down to 0.80. Any hull swapping at the same lengths gets the same floor."""
+        floors = [ff.outline_floor(LENGTH, k * LENGTH) for k in (1.0, 4.0, fm.FAR_FROM_LENGTHS, 16.0, 40.0, 100.0)]
+        self.assertEqual(floors, sorted(floors, reverse=True))
+        self.assertEqual((floors[0], floors[-1]), (fm.OUTLINE_MIN, ff.FLOOR_LOWEST))
+        self.assertAlmostEqual(ff.outline_floor(LENGTH, fm.far_from_m(LENGTH)), 0.918, delta=0.001, msg="today's swap, 195 px")
+        self.assertEqual(ff.outline_floor(1714.3, fm.far_from_m(1714.3)), ff.outline_floor(38.0, fm.far_from_m(38.0)))
+
+    def test_a_far_mesh_without_its_fin_fails_the_large_shapes(self) -> None:
+        # The toy's front is mostly its fin and mast edge on (``test_outline_kept``), so the top and side views carry this check.
+        full = ff.full_shape(self.dir, self.entry)
+        cover = ff.shape_cover(full, (self.positions, self.faces))
+        self.assertGreaterEqual(min(cover["top"], cover["side"]), ff.SHAPE_MIN)
+        fin = self.positions[self.faces][:, :, 1].mean(axis=1) > 18.0  # the fin stands from y 15 to 45
+        self.assertLess(ff.shape_cover(full, (self.positions, self.faces[~fin]))["side"], ff.SHAPE_MIN)
 
     def test_thin_parts_kept_and_buried_parts_gone(self) -> None:
         lo, hi = self.positions.min(axis=0), self.positions.max(axis=0)
@@ -255,7 +274,7 @@ class CapitalBuildTests(unittest.TestCase):
             self.assertTrue((self.dir / lods[0]["file"]).is_file(), name)
             self.assertIn(Path(self.dir / lods[0]["file"]), [Path(p) for p in self.out.files], name)
         self.assertEqual(manifest["mesh"]["lods"], manifest["pieces"]["hull"]["mesh"]["lods"], "the top-level mesh is the hull's")
-        self.assertGreaterEqual(min(manifest["pieces"]["hull"]["mesh"]["lods"][0]["outline_iou"].values()), fm.OUTLINE_MIN)
+        assert_far_mesh_holds(self, self.dir, manifest["pieces"]["hull"]["mesh"], manifest["dimensions_m"]["length"])
 
     def test_option_leaves_it_out(self) -> None:
         with tempfile.TemporaryDirectory() as other:

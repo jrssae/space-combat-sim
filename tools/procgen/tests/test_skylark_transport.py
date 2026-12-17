@@ -21,7 +21,7 @@ import numpy as np
 from tools.procgen.assets import ASSETS
 from tools.procgen.assets import skylark_transport as sky
 from tools.procgen.core import civilian as cv
-from tools.procgen.core import far_mesh
+from tools.procgen.core import far_floor, far_mesh
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.color import capture_albedo, linear_to_srgb
 from tools.procgen.core.context import BuildContext
@@ -31,6 +31,7 @@ from tools.procgen.parts import skylark as sp
 from tools.procgen.tests.mesh_checks import (
     TEST_OPTIONS,
     assert_chunks_cut_the_hull,
+    assert_far_mesh_holds,
     assert_hull_mesh,
     assert_mirror_symmetric,
     assert_model_mesh,
@@ -48,6 +49,7 @@ TRIANGLE_BUDGET = 30_000  # the small-craft class's (docs/assets-capital.md, "Cl
 TURRET_TRIANGLE_BUDGET = 5_000
 TEXEL_MAX_M = 0.05  # the hull at the default 2 048 px atlas
 NACELLE_AXIS = (13.026, -0.259)  # x, y of the nacelles' axis (authored frame, y from the box centre)
+NACELLE_CUT_X = 9.0  # far-mesh faces past this x are one nacelle and its claw
 DORSAL_TURRET = (0.0, 2.7245, 37.5)  # Q19: the only turret, on the body's ridge ahead of the dorsal fin, as low as the hull under its rim
 # Built where they sit on the reference, a few centimetres off its mirror image: the capsule (its bridge slot will not halve) and
 # the nose and spine fittings placed once each side.
@@ -139,15 +141,23 @@ class SkylarkTransportTests(unittest.TestCase):
 
     def test_the_far_mesh_is_a_fifth_of_the_hull_with_most_of_its_outline(self) -> None:
         # M10-T135: the importer's levels leave 23 k triangles out to a dot. Its thin nacelles and claws keep the front view under
-        # the generator's 0.95 at any grid, so the floor here is the measured 0.93.
+        # the generator's 0.95 at any grid; the floor follows the swap (Q145), and the large shapes hold.
         lods = self.manifest["mesh"]["lods"]
         self.assertEqual(len(lods), 1)
         far = lods[0]
         self.assertEqual(far["file"], "skylark_transport_far.glb")
         self.assertTrue((self.dir_a / far["file"]).is_file())
         self.assertLess(far["triangles"] * 4, self.manifest["mesh"]["triangles"])
-        self.assertGreaterEqual(min(far["outline_iou"].values()), 0.93)
+        assert_far_mesh_holds(self, self.dir_a, self.manifest["mesh"], self.length)
         self.assertEqual(far["from_m"], far_mesh.far_from_m(self.length))
+
+    def test_a_far_mesh_without_a_nacelle_fails_the_large_shapes(self) -> None:
+        # The negative control of the large-shapes check: the far mesh with one nacelle and its claw cut away.
+        full = far_floor.full_shape(self.dir_a, self.manifest["mesh"])
+        vertices, faces = far_floor.far_shape(self.dir_a, self.manifest["mesh"]["lods"][0])
+        kept = faces[vertices[faces][:, :, 0].mean(axis=1) < NACELLE_CUT_X]
+        self.assertGreater(min(far_floor.shape_cover(full, (vertices, faces)).values()), far_floor.SHAPE_MIN)
+        self.assertLess(min(far_floor.shape_cover(full, (vertices, kept)).values()), far_floor.SHAPE_MIN)
 
     def test_the_default_atlas_lands_under_five_centimetres_a_texel(self) -> None:
         parts = [TexturedPart(sp.drawn(p.part.mesh), phase_steps(p.name, False), (), p.name) for p in cv.with_twins(sp.assemble(sky.STYLE))]

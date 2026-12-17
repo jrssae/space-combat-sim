@@ -36,6 +36,7 @@ from tools.procgen.core.obj import read_obj
 from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
 from tools.procgen.tests.mesh_checks import (
     TEST_OPTIONS,
+    assert_far_mesh_holds,
     assert_chunks_cut_the_hull,
     assert_hull_mesh,
     assert_mirror_symmetric,
@@ -207,7 +208,8 @@ class SaturnVariantChecks:
         self.assertLessEqual(far["triangles"], 4_000, "the cruiser's 1 800 far triangles, twice at most, and a little over for the Saturn 3's pods")
         self.assertLess(far["triangles"] * 4, self.manifest["mesh"]["triangles"])
         # The generator keeps 0.95 where its largest budget allows; the transports' front view stays at 0.947 and 0.949 on any grid.
-        self.assertGreaterEqual(min(far["outline_iou"].values()), 0.94)
+        # The floor follows the swap (Q145), and the large shapes hold.
+        assert_far_mesh_holds(self, self.dir, self.manifest["mesh"], self.hp["length_m"])
         self.assertEqual(far["from_m"], far_mesh.far_from_m(self.hp["length_m"]))
 
     def test_the_hull_is_inside_the_cruiser_budget(self) -> None:

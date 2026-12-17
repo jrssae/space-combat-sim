@@ -29,6 +29,7 @@ from tools.procgen.styles.ea_shuttle import ATMO_LOOK, SHUTTLE_HOMES, SHUTTLE_LO
 from tools.procgen.tests.mesh_checks import (
     TEST_OPTIONS,
     assert_chunks_cut_the_hull,
+    assert_far_mesh_holds,
     assert_hull_mesh,
     assert_mirror_symmetric,
     glowing_points,
@@ -329,7 +330,7 @@ class EaShuttleTests(ShuttleChecks, unittest.TestCase):
         self.assertTrue((self.dir_a / far["file"]).is_file())
         self.assertLessEqual(far["triangles"], 2 * far_mesh.far_triangles("small_craft"))
         self.assertLess(far["triangles"] * 10, self.manifest["mesh"]["triangles"])
-        self.assertGreaterEqual(min(far["outline_iou"].values()), far_mesh.OUTLINE_MIN)
+        assert_far_mesh_holds(self, self.dir_a, self.manifest["mesh"], self.hp["length_m"])
         self.assertEqual(far["from_m"], far_mesh.far_from_m(self.hp["length_m"]))
         self.assertEqual(far["from_m"], 300.2)
 
