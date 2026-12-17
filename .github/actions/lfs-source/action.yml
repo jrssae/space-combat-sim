@@ -1,4 +1,4 @@
-# The one binary source in git, the CC0 Babylon 5 model (assets/source/babylon5_classic), is under Git LFS. Jobs check out
+# The binary sources in git, the fan-made models in assets/source/ (docs/third-party.md), are under Git LFS. Jobs check out
 # without it (GIT_LFS_SKIP_SMUDGE), and the ones that build or test the asset fetch it here, from a cache keyed by the files'
 # ids, so a push spends none of the repository's limited LFS bandwidth. The id list, reports/lfs-oids.txt, is also part of the
 # generated assets' cache key, so run this before that cache's step. Linux only.
