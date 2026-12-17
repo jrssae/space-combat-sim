@@ -1,19 +1,19 @@
 class_name StationStandin
 extends Node3D
-## The Babylon 5 station stand-in for the render comparison (M4-T27, Q24): bench-only, the generated `babylon5_station` asset (M7-T04; no
-## franchise asset), about 8 km long. The habitat drum (with the Cobra arms) turns about the station's long axis; the frame around it
+## The Babylon 5 station stand-in for the render comparison (M4-T27, Q24): bench-only, the game's station asset
+## (`Station.ASSET_ID`, from a reference model), about 20.5 km long. The habitat drum (with the Cobra arms) turns about the station's long axis; the frame around it
 ## (bow, dorsal spine, hub, vanes, reactor) stands still. Each is a `RenderPiece` drawn as its textured mesh (M4-T30d).
 ##
 ## The drum's turn is a visual: it has no body, so it turns each frame by the frame's own time.
 
-const ASSET_ID: String = "babylon5_station"
-## The drum's spin, rad/s (Q9): about 62 m/s at the bands' 417 m radius, 1.4 turns a minute.
-const DRUM_RAD_S: float = 0.148
+const ASSET_ID: String = Station.ASSET_ID
 
 var frame_piece: RenderPiece = null
 var drum_piece: RenderPiece = null
 var drum_pivot: Node3D = null
 var length_m: float = 0.0
+## The drum's spin, rad/s, from the manifest.
+var drum_rad_s: float = 0.0
 
 
 func _init() -> void:
@@ -28,7 +28,8 @@ func build() -> bool:
 	if not pieces.has("drum") or not pieces.has("frame"):
 		push_warning("StationStandin: %s is not generated (run scripts/gen_assets.sh, then import)" % ASSET_ID)
 		return false
-	length_m = float(manifest.get("length_m", 8000.0))
+	length_m = float(manifest.get("length_m", 0.0))
+	drum_rad_s = float((pieces["drum"] as Dictionary).get("spin_rad_s", 0.0))
 	var dir: String = ShipSpec.ASSET_ROOT.path_join(ASSET_ID)
 	frame_piece = RenderPiece.new()
 	frame_piece.name = "Frame"
@@ -49,4 +50,4 @@ func build() -> bool:
 
 func _process(delta: float) -> void:
 	if drum_pivot != null:
-		drum_pivot.rotate_object_local(Vector3.BACK, DRUM_RAD_S * delta)
+		drum_pivot.rotate_object_local(Vector3.BACK, drum_rad_s * delta)

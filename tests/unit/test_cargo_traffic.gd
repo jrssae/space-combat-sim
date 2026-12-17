@@ -45,7 +45,7 @@ func test_the_spot_is_clear_of_the_lanes_and_waiting_places_on_the_station() -> 
 	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
 	var hardpoints: StationHardpoints = StationHardpoints.from_manifest(manifest)
 	if not hardpoints.valid:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var pivot: Array = manifest.get("pieces", {}).get("drum", {}).get("pivot", [0.0, 0.0, 0.0])
 	var plan: DockingPlan = DockingPlan.build(hardpoints, Vector3(float(pivot[0]), float(pivot[1]), float(pivot[2])))

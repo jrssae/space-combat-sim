@@ -42,20 +42,15 @@ var turn_deg: float = 0.0
 ## How deep the void runs from the inner doors to its back wall, metres.
 var void_depth_m: float = 0.0
 
-static var _asset_id: String = ""  # the station model the bay and the answers are for
 static var _bay: DockingBayFit = null
 static var _list_bay: DockingBayFit = null  # the old station's bay, which keeps the list
 static var _answers: Dictionary = {}  # type -> {"fits": bool, "level_only": bool}
 
 
-## The bay of the station model in use, read once.
+## The station's bay, read once.
 static func bay() -> DockingBayFit:
-	var asset_id: String = StationModel.current_id()
-	if asset_id != _asset_id:
-		reset()
-		_asset_id = asset_id
 	if _bay == null:
-		_bay = from_hardpoints(StationHardpoints.from_manifest(MeshAssets.read_manifest(asset_id)))
+		_bay = from_hardpoints(StationHardpoints.from_manifest(MeshAssets.read_manifest(Station.ASSET_ID)))
 	return _bay
 
 

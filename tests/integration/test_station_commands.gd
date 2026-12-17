@@ -50,7 +50,7 @@ func _target_station() -> void:
 
 func test_the_comms_menu_shows_the_station_commands_with_babylon_5_targeted() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	await _press(InputAdapter.COMMS_MENU)
 	assert_eq(main.comms.menu.page_title(), "WING ORDERS", "nothing targeted: the wing orders")
@@ -73,7 +73,7 @@ func test_the_comms_menu_shows_the_station_commands_with_babylon_5_targeted() ->
 
 func test_launch_wing_opens_its_ring_and_a_key_launches_that_wing() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	await _target_station()
 	await _press(InputAdapter.COMMS_MENU)
@@ -94,7 +94,7 @@ func test_launch_wing_opens_its_ring_and_a_key_launches_that_wing() -> void:
 
 func test_the_defense_grid_switches_off_and_on_and_fire_support_needs_it() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	await _target_station()
 	assert_true(station.grid.is_on(), "the grid starts on")
@@ -112,7 +112,7 @@ func test_the_defense_grid_switches_off_and_on_and_fire_support_needs_it() -> vo
 
 func test_fire_support_covers_the_players_ship_until_it_is_ended() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	await _target_station()
 	await _press(InputAdapter.COMMS_MENU)
@@ -132,7 +132,7 @@ func test_fire_support_covers_the_players_ship_until_it_is_ended() -> void:
 
 func test_shelter_holds_new_traffic_stands_civilians_off_and_releases_them() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_run("traffic freighter near").ok, "a freighter on the cargo bay's lane")
 	await _ticks(3)
@@ -153,7 +153,7 @@ func test_a_lost_shelterer_frees_its_point_and_sheltering_again_moves_nobody() -
 	# Council round 2 (N2): each sheltering ship holds its own stand-off point; a new one takes the lowest free point, and asking
 	# for shelter while it is on leaves those already standing off where they are.
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var types: Array[String] = ["saturn_3_freighter", "saturn_4_transport", "saturn_4_tanker"]
 	for type: String in types:
@@ -188,7 +188,7 @@ func _slots() -> Dictionary:
 
 func test_recall_brings_every_fighter_home_to_stay() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_run("stationcmd recall").ok)
 	assert_eq(main.station_commands.last_line, "ALL FIGHTERS, RETURN TO BABYLON 5 AND DOCK")
@@ -207,7 +207,7 @@ func test_recall_brings_every_fighter_home_to_stay() -> void:
 
 func test_sitrep_reports_sections_wings_raiders_and_the_grid() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var result: Dictionary = main.station_commands.run(&"sitrep")
 	var said: PackedStringArray = result["lines"]
@@ -229,7 +229,7 @@ func test_sitrep_reports_sections_wings_raiders_and_the_grid() -> void:
 
 func test_control_speaks_on_the_comms_panel() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	_run("stationcmd grid off")
 	var queue: DialogQueue = main.mission.api.dialog if main.mission != null else main.station_commands.queue

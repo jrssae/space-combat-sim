@@ -9,7 +9,7 @@ extends Node
 ##
 ## M4-T30d: the sheet also parks the hulls that are not pooled ships (`PROP_ASSETS`): a nav buoy, a ship's break-up chunks spread
 ## apart (`raider_fighter_chunks`, `starfury_aurora_chunks`), a capital stand-in of each class (`capital_cruiser`, `capital_destroyer`,
-## `capital_carrier`) and the Babylon 5 station (`babylon5_station`, M7-T04).
+## `capital_carrier`) and the Babylon 5 station (`babylon5_station_ref`).
 ##
 ## M10-T19: the sheet parks a capital hull (`hull_assets`) as its bare textured mesh, its nearest corner `distance_m` away, with a
 ## Delta-V on one cradle for scale. `<asset>:<option>` shows a surface option built beside it
@@ -20,7 +20,7 @@ const LIGHTS: Array[StringName] = [&"lit", &"dark", &"off"]
 const VIEWS: Array[StringName] = [&"three_quarter", &"top", &"side", &"front", &"below"]
 ## The hulls that are not pooled ships, for the sheets (M4-T30d).
 const PROP_ASSETS: Array[String] = ["nav_buoy", "raider_fighter_chunks", "starfury_aurora_chunks", "capital_cruiser", "capital_destroyer",
-		"capital_carrier", "babylon5_station"]
+		"capital_carrier", Station.ASSET_ID]
 ## The cradle that holds the scale fighter beside a bare capital hull.
 const SCALE_FIGHTER: String = "raider_fighter"
 const SCALE_CRADLE: String = "outer_000"
@@ -227,7 +227,7 @@ func _show_prop(asset_id: String, camera: Camera3D, distance_m: float, light: St
 		var station := StationStandin.new()
 		if not station.build():
 			station.free()
-			return "the babylon5_station asset is not generated (run scripts/gen_assets.sh, then import)"
+			return "the babylon5_station_ref asset is not generated (run scripts/gen_assets.sh, then import)"
 		_prop = station
 	_prop.name = "Sheet" + asset_id.to_pascal_case()
 	world.add_child(_prop)

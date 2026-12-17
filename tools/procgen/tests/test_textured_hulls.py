@@ -1,17 +1,16 @@
 """Every other hull as a textured mesh (M4-T30d): window rows, scaled wear, chunk meshes on the parent's atlas, and the raider, the nav
-buoy, the capital hulls, the station's pieces and the Starfury's chunks under the textured contract."""
+buoy, the capital hulls and the Starfury's chunks under the textured contract."""
 
 from __future__ import annotations
 
 import json
-import math
 import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
 
-from tools.procgen.assets import babylon5_station, capital_hulls, nav_buoy
+from tools.procgen.assets import capital_hulls, nav_buoy
 from tools.procgen.assets import raider_fighter as raider
 from tools.procgen.assets import starfury_aurora as starfury
 from tools.procgen.core import geometry as g
@@ -24,7 +23,6 @@ from tools.procgen.core.textured_mesh import TexturedPart, atlas_of, write_textu
 from tools.procgen.core.textures import Marking, bake_maps
 from tools.procgen.styles import Style
 from tools.procgen.styles.earthforce import EARTHFORCE
-from tools.procgen.tests.build_cache import shared_build
 
 GREY = EARTHFORCE.material("hull")
 WINDOW = (1.0, 0.85, 0.6)
@@ -227,43 +225,17 @@ class NavBuoyTexturedTests(unittest.TestCase):
         self.assertGreater(orange.mean(), 0.01)
 
 
-class PieceTexturedTests(unittest.TestCase):
+class CapitalTexturedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls._tmp = tempfile.TemporaryDirectory()
-        root = Path(cls._tmp.name)
-        cls.capital_dir = root / "capitals"
-        cls.station_dir = shared_build("babylon5_station", babylon5_station.build_at, args=(1024, 1024, 64)).out_dir  # M7-T04's station, baked small
+        cls.capital_dir = Path(cls._tmp.name) / "capitals"
         capital_hulls.build(BuildContext(cls.capital_dir, seed=42))
-        cls.station = manifest_io.read_manifest(cls.station_dir)
         cls.capitals = manifest_io.read_manifest(cls.capital_dir)
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls._tmp.cleanup()
-
-    def test_each_station_piece_has_a_textured_mesh(self) -> None:
-        for name in ("drum", "frame"):
-            section = self.station["pieces"][name]["mesh"]
-            manifest_io.validate_mesh_section(section)
-            self.assertEqual(section["file"], f"babylon5_station_{name}.glb")
-            for key in ("albedo", "normal", "orm", "emissive"):
-                self.assertTrue((self.station_dir / section["surfaces"][0][key]).is_file())
-
-    def test_the_station_keeps_its_8_km_and_its_drum_axis(self) -> None:
-        drum, frame = self.station["pieces"]["drum"], self.station["pieces"]["frame"]
-        pivot = np.array(drum["pivot"])
-        lo = np.minimum(np.array(frame["mesh"]["aabb_min"]), np.array(drum["mesh"]["aabb_min"]) + pivot)
-        hi = np.maximum(np.array(frame["mesh"]["aabb_max"]), np.array(drum["mesh"]["aabb_max"]) + pivot)
-        self.assertAlmostEqual(float(hi[2] - lo[2]), 8000.0, delta=80.0)
-        d_lo, d_hi = np.array(drum["mesh"]["aabb_min"]), np.array(drum["mesh"]["aabb_max"])
-        np.testing.assert_allclose((d_lo + d_hi)[:2] * 0.5, [0.0, 0.0], atol=1.0, err_msg="the drum is centred on its axis")
-        self.assertAlmostEqual(float(d_hi[0] - d_lo[0]), 2.0 * 417.0, delta=5.0)  # the bands (M7-T01's measurements)
-
-    def test_the_station_carries_its_far_view(self) -> None:
-        far = self.station["far"]  # M6-T15: both pieces' outline from every side, for the far dot
-        self.assertAlmostEqual(far["radius_m"], math.hypot(4000.0, 330.0), delta=30.0)  # the bow tip, 4 km fore of the middle
-        self.assertLess(far["areas_m2"][2], far["areas_m2"][0], "end on it is smaller than from the side")
 
     def test_each_capital_class_is_a_textured_box_with_window_rows(self) -> None:
         for cls, (w, h, length) in capital_hulls.CLASSES.items():

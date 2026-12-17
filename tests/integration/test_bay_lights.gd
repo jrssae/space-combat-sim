@@ -23,7 +23,7 @@ func _start() -> Station:
 func test_red_lamps_light_each_bay_up_close() -> void:
 	var station: Station = await _start()
 	if station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_not_null(station.bay_lights, "the bays have their lamps")
 	var mouth_lamps: Array[LightEmitter] = []

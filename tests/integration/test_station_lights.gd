@@ -24,7 +24,7 @@ func _start(scenario: String = SCENARIO) -> Station:
 func test_the_lights_follow_the_hardpoints_and_stay_on_the_shared_budget() -> void:
 	var station: Station = await _start()
 	if station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var lights: StationLights = station.station_lights
 	assert_not_null(lights, "the station has its lights")
@@ -107,7 +107,7 @@ func test_the_inner_faces_take_only_the_bays_own_floods() -> void:
 func test_floods_over_the_other_piece_follow_the_drum() -> void:
 	var station: Station = await _start()
 	if station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var lights: StationLights = station.station_lights
 	var crossing: Dictionary = {}
@@ -131,7 +131,7 @@ func test_floods_over_the_other_piece_follow_the_drum() -> void:
 func test_beacons_blink_on_sim_time_and_the_bays_lamps_yield_to_muzzle_flashes() -> void:
 	var station: Station = await _start()
 	if station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var lights: StationLights = station.station_lights
 	var world: WorldFrame = WorldFrame.of(station)
@@ -174,7 +174,7 @@ func test_beacons_blink_on_sim_time_and_the_bays_lamps_yield_to_muzzle_flashes()
 func test_no_point_is_drawn_once_the_station_is_a_dot() -> void:
 	var station: Station = await _start()
 	if station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var lights: StationLights = station.station_lights
 	var far: FarProp = FarProp.of(station)

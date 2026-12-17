@@ -18,7 +18,7 @@ const KINDS: Dictionary = {
 
 func _ready_assets() -> bool:
 	if not DockingBayFit.bay().valid or CargoLoadTime.job_seconds(&"saturn_4_tanker", false) <= 0.0:
-		pending("the babylon5_station or Saturn assets are not generated")
+		pending("the babylon5_station_ref or Saturn assets are not generated")
 		return false
 	return true
 

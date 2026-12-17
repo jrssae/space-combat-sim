@@ -126,7 +126,7 @@ func test_the_gate_jump_aborts_on_a_full_hold_only_and_not_from_the_funnel() -> 
 func test_docking_aborts_from_the_approach_by_keyboard_and_not_past_the_inner_doors() -> void:
 	await _start("res://data/scenarios/station_dock.json")
 	if main.far_props.station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_eq(main.docking.start_player(), "")
 	await _ticks(20)

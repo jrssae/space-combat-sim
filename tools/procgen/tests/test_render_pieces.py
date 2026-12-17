@@ -1,5 +1,5 @@
-"""The big stand-in pieces (M4-T27, textured in M4-T30d): the capital hulls as textured meshes. The Babylon 5 station that replaced
-M4's stand-in (M7-T04) has its own tests in ``test_babylon5_station.py``."""
+"""The big stand-in pieces (M4-T27, textured in M4-T30d): the capital hulls as textured meshes. Babylon 5 has its own tests in
+``test_babylon5_station_ref.py``."""
 
 from __future__ import annotations
 

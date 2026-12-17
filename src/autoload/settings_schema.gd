@@ -223,9 +223,6 @@ const ENTRIES: Dictionary = {
 	&"texture_detail": {"type": TYPE_ENUM, "default": &"high", "choices": [&"low", &"high"],
 		"category": &"graphics", "label": "Texture detail",
 		"doc": "Which texture set the ships and the station wear (M5-T40, M7-T24): high = the full surface (seams, hatches, ribs, plating toned plate by plate, the station's raised panels; the default), low = the major seams alone, at the same resolution. The meshes are the same. A hull with one set ignores it; live (hulls already in the scene swap their maps)"},
-	&"station_model": {"type": TYPE_ENUM, "default": &"reference", "choices": [&"procgen", &"procgen_scaled", &"reference"],
-		"category": &"graphics", "label": "Babylon 5 model", "menu": false,
-		"doc": "Which model Babylon 5 is built from: reference (from a reference model, 20.5 km, the default), procgen (the old 8 km station) or procgen_scaled (the same one at 20.5 km); reference stands in while the one picked is not generated; read when a scenario loads, so use `station model <name>`, which reloads it"},
 	# M4-T38
 	&"anti_aliasing": {"type": TYPE_ENUM, "default": &"smaa", "choices": [&"off", &"fxaa", &"smaa", &"msaa_2x", &"msaa_4x", &"taa"],
 		"category": &"graphics", "label": "Anti-aliasing",
@@ -282,14 +279,14 @@ const RENAMED: Dictionary = {}
 ## Settings that became several: a saved value of the old key loads into each new one (M8-T28).
 const SPLIT: Dictionary = {&"encounters": [&"encounters_civilian", &"encounters_allied", &"encounters_enemy"]}
 
-## Settings removed with the old paths (M4-T37, Q67): `Settings.revert` reads only schema keys, so a saved file that still
+## Settings removed with the old paths (M4-T37, Q67) or the old stations: `Settings.revert` reads only schema keys, so a saved file that still
 ## holds one of these loads without it, and the next `save` drops it.
 const RETIRED: Array[StringName] = [&"perf_native_weapons", &"perf_native_brains", &"perf_native_commands",
 		&"perf_native_driver_step", &"perf_native_flight", &"perf_batch_owns_ships", &"perf_native_sweep_cells",
 		&"perf_ram_contact_columns", &"perf_ram_sweep_cull", &"perf_native_ram_contacts", &"perf_targeting_on_read",
 		&"collision_layers", &"far_ship_interpolation_off", &"ship_contact_monitor", &"perf_core_event_columns",
 		&"perf_core_body_direct", &"perf_native_selection_check", &"perf_native_bolt_sync", &"perf_native_bolt_rows",
-		&"perf_native", &"perf_native_core"]
+		&"perf_native", &"perf_native_core", &"station_model"]
 
 ## Choices removed from a setting: key -> {old choice -> what a saved file's old choice loads as} (M4-T37: the inline step).
 const RETIRED_VALUES: Dictionary = {&"sim_step": {&"inline": &"threaded"}}

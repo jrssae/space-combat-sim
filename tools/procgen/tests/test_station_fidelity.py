@@ -1,20 +1,15 @@
-"""Per-part section check (M7-T21, docs/agent-workflow.md, "STL fidelity"): the section compare in ``tools/refview/sections.py`` on small solids,
-and the station's parts against the reference STL at the planes ``parts/station_fidelity.py`` lists, each IoU >= 0.90 unless
-exempt with an accepted reason."""
+"""Per-part section check (M7-T21, docs/agent-workflow.md, "STL fidelity"): the section compare in ``tools/refview/sections.py`` on
+small solids."""
 
 from __future__ import annotations
 
 import unittest
-from pathlib import Path
 
 import numpy as np
 
 from tools.procgen.core.geometry import Material, Mesh, box
-from tools.procgen.parts import station_fidelity as sf
-from tools.refview.sections import PASS_IOU, SectionPlane, section_mask, section_score
+from tools.refview.sections import SectionPlane, section_mask, section_score
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-STL = REPO_ROOT / "references" / "EA Babylon 5 Station.stl"
 GREY = Material("grey", (0.5, 0.5, 0.5))
 
 
@@ -75,59 +70,6 @@ class SectionToolTests(unittest.TestCase):
         side = _tris(box((20.0, 6.0, 2.0), GREY, (30.0, 0.0, 0.0)))
         plane = SectionPlane("arm", 2, 0.0, (-10.0, 10.0, 15.0, 45.0), turn_deg=90.0)
         self.assertEqual(int(section_mask(side, plane, 0.5).sum()), 12 * 40)
-
-
-@unittest.skipUnless(STL.is_file(), "the reference STL is gitignored; it is on the maintainer's machine")
-class StationSectionTests(unittest.TestCase):
-    """Each part's sections against the STL: IoU >= 0.90, or an exemption with its accepted reason."""
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        from tools.procgen.assets import babylon5_station as station  # noqa: PLC0415
-        from tools.refview import refview  # noqa: PLC0415
-
-        raw, _ = refview.read_stl(STL)
-        model, _ = refview.to_ship_frame(raw, refview.frame_matrix("-y", "+z", "-x"), station.LENGTH_M)
-        cls.stl = np.asarray(model).reshape(-1, 3, 3)
-        drum = Mesh.concatenate(p.mesh for p in station.drum_parts())
-        frame = Mesh.concatenate(p.mesh for p in station.frame_parts())
-        cls.model = np.concatenate([drum.vertices[drum.faces] + station.DRUM_CENTRE, frame.vertices[frame.faces] + station.ORIGIN])
-
-    def _part(self, part: str) -> None:
-        failures = []
-        reference = sf.reference_for(part, self.stl)
-        for plane in sf.PLANES[part]:
-            score = section_score(reference, self.model, plane)
-            if score.iou < PASS_IOU and plane.name not in sf.EXEMPTIONS:
-                failures.append(f"{plane.name} {score.iou:.3f}")
-        self.assertEqual(failures, [], f"{part}: sections under {PASS_IOU}")
-
-    def test_the_cobra_arms(self) -> None:
-        self._part("cobra_arms")
-
-    def test_the_main_docking_bay(self) -> None:
-        self._part("main_docking_bay")
-
-    def test_the_cargo_bay(self) -> None:
-        self._part("cargo_bay")
-
-    def test_the_dorsal_spine(self) -> None:
-        self._part("dorsal_spine")
-
-    def test_the_command_section(self) -> None:
-        self._part("command_section")
-
-    def test_the_bow_recesses(self) -> None:
-        self._part("bow_recesses")
-
-    def test_the_bow_tower(self) -> None:
-        self._part("bow_tower")
-
-    def test_every_exemption_names_a_plane_and_a_reason(self) -> None:
-        names = {p.name for p in sf.all_planes()}
-        for name, reason in sf.EXEMPTIONS.items():
-            self.assertIn(name, names)
-            self.assertGreater(len(reason), 20, name)
 
 
 if __name__ == "__main__":

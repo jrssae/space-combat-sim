@@ -20,7 +20,6 @@ import numpy as np
 
 from tools.procgen import assets
 from tools.procgen.__main__ import main
-from tools.procgen.assets import babylon5_station as today
 from tools.procgen.assets import babylon5_station_ref as station
 from tools.procgen.core import collision as col
 from tools.procgen.core import fbx
@@ -32,6 +31,7 @@ from tools.procgen.core.image import read_png
 from tools.procgen.core.sections import cuts_from_planes
 from tools.procgen.parts import station_ref as ref
 from tools.procgen.parts import station_ref_maps as ref_maps
+from tools.procgen.parts import station_tiers as names_8k
 from tools.procgen.tests.build_cache import shared_build
 
 HAS_PIL = importlib.util.find_spec("PIL") is not None
@@ -153,13 +153,12 @@ class PlacementTests(unittest.TestCase):
         np.testing.assert_allclose(np.cross(right, up), -bow)
 
     def test_the_sections_and_tiers_are_the_8_km_stations(self) -> None:
-        for piece, names, planes, tiers in (("drum", today.DRUM_SECTIONS, today.DRUM_PLANES, today.DRUM_TIERS),
-                                            ("frame", today.FRAME_SECTIONS, today.FRAME_PLANES, today.FRAME_TIERS)):
+        for piece, names, tiers in (("drum", names_8k.DRUM_SECTIONS, names_8k.DRUM_TIERS),
+                                    ("frame", names_8k.FRAME_SECTIONS, names_8k.FRAME_TIERS)):
             cuts = station.section_cuts(piece)
             self.assertEqual([c.name for c in cuts], list(names))
             table = station.PIECES[piece][2]
             self.assertEqual(list(table), list(names[:-1]), "a plane after every section but the last")
-            self.assertEqual([now for _, now in table.values()], list(planes), "the mapping names the 8 km station's planes")
             self.assertEqual([s for t in station.PIECES[piece][4] for s in t.sections], list(names))
             self.assertIs(station.PIECES[piece][4], tiers)
 
@@ -289,7 +288,7 @@ class LeftOutTests(unittest.TestCase):
         code, out, err = self._run("list")
         self.assertEqual(code, 0)
         self.assertNotIn(station.ASSET_ID, out.split())
-        self.assertIn("babylon5_station", out.split())
+        self.assertIn("nav_buoy", out.split())
         self.assertIn(f"skipped {station.ASSET_ID}: its reference model is not on this machine", err)
 
     def test_build_all_goes_on_without_it(self) -> None:

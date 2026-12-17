@@ -27,7 +27,7 @@ func test_both_assets_carry_their_silhouettes() -> void:
 	assert_not_null(station, "the station's manifest has its far section")
 	assert_almost_eq(gate.radius_m, 1408.0, 5.0, "the gate's bounding radius from the middle of its box (T19 round 4: 1.55 wide)")
 	assert_almost_eq(gate.centre.z, 605.0, 1.0, "half way down the arms")
-	assert_almost_eq(station.radius_m, 4014.0, 5.0, "M7-T04: the bow tip, 4 km fore of the middle")
+	assert_almost_eq(station.radius_m, 10305.0, 5.0, "the reference model's ends, about 10.3 km from its middle")
 	assert_eq(gate.directions.size(), 3 + 3 * 4 * 8 + 128, "the axes, their rings and the spiral")
 	assert_null(FarPropMath.from_section({}), "no section, no far prop")
 
@@ -68,7 +68,7 @@ func _worst_step(model: FarPropMath, start: Vector3, axis: Vector3, step_deg: fl
 func test_the_shrunk_prop_covers_the_same_angle_and_stays_inside_the_far_plane() -> void:
 	for model: FarPropMath in [gate, station]:
 		var pull: float = model.pull_m(FAR_PLANE_M)
-		assert_between(pull, 40000.0, FAR_PLANE_M, "drawn where it is out to about the far plane")
+		assert_between(pull, 35000.0, FAR_PLANE_M, "drawn where it is out to about the far plane")
 		var d: float = pull * 0.9
 		while d < pull * 1.1:
 			var s: float = FarPropMath.shrink(d, pull)
@@ -85,7 +85,7 @@ func test_the_dot_takes_over_at_its_pixel_size_and_hands_back_a_tenth_inside() -
 	var out_at: float = gate.dot_distance_m(K_1080)
 	assert_almost_eq(gate.bounding_px(out_at, K_1080), FarPropMath.DOT_PX, 0.01, "%.2f px bounding radius" % FarPropMath.DOT_PX)
 	assert_between(out_at, 220000.0, 280000.0, "a 1080-line cockpit view: the gate turns into a dot about 248 km out")
-	assert_between(station.dot_distance_m(K_1080), 650000.0, 750000.0, "the station about 709 km out")
+	assert_between(station.dot_distance_m(K_1080), 1.7e6, 1.95e6, "the station about 1 813 km out")
 	var dot: bool = false
 	var switched_out: float = 0.0
 	var d: float = out_at * 0.8

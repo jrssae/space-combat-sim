@@ -40,7 +40,7 @@ func _start(ship: StringName) -> bool:
 	add_child_autofree(main)
 	await _ticks(2)
 	if main.far_props.station == null or not DockingBayFit.bay().valid:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return false
 	return true
 

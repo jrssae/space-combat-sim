@@ -76,7 +76,7 @@ func _raider_at(at: Vector3) -> Combatant:
 
 func test_a_skylark_leaving_runs_back_to_babylon_5_and_the_panic_sends_a_freighter_there_too() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var traffic: StationTraffic = main.traffic
 	var length: float = traffic._run_length(traffic.plan.dock_in)
@@ -146,7 +146,7 @@ func test_a_skylark_leaving_runs_back_to_babylon_5_and_the_panic_sends_a_freight
 
 func test_a_narn_transport_attacked_near_babylon_5_runs_to_the_station() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var traffic: StationTraffic = main.traffic
 	var length: float = traffic._run_length(traffic.plan.dock_in)
@@ -199,7 +199,7 @@ func test_a_narn_transport_attacked_near_babylon_5_runs_to_the_station() -> void
 
 func test_a_raid_drawn_for_a_civilian_finds_the_runs_traffic() -> void:
 	if not await _start(true):
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var traffic: StationTraffic = main.traffic
 	var length: float = traffic._run_length(traffic.plan.dock_in)

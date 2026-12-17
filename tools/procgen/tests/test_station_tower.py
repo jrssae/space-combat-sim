@@ -54,18 +54,5 @@ class TowerTests(unittest.TestCase):
         self.assertLess(max(np.abs(p[:, 0]).max() for _, p in pieces), 16.0, "no hull reaches the recesses")
 
 
-class FrameCollisionTests(unittest.TestCase):
-    def test_the_tower_keeps_its_own_hulls(self) -> None:
-        from tools.procgen.assets import babylon5_station as station  # noqa: PLC0415
-
-        frame = next(e for e in station.collision_section()["pieces"] if e["name"] == "frame")
-        towers = [s for s in frame["shapes"] if "/tower." in s["name"]
-                  and abs(float(np.mean(np.asarray(s["points"])[:, 2]) + station.ORIGIN[2] - tw.CENTRE_Z)) < 30.0]
-        self.assertEqual(len(towers), len(tw.collision_pieces()), "none merged into a wider hull")
-        for s in towers:
-            pts = np.asarray(s["points"]) + station.ORIGIN
-            self.assertLess(float(np.abs(pts[:, 0]).max()), 16.0, s["name"])
-
-
 if __name__ == "__main__":
     unittest.main()

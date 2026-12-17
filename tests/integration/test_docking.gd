@@ -5,7 +5,7 @@ extends DockingCase
 
 func test_the_bay_offers_docking_only_within_its_reach() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	await _select_bay()
 	assert_lt(main.ship.global_position.distance_to(station.docking_bay.global_position), Station.BAY_REACH_M, "the scenario starts in reach")
@@ -31,7 +31,7 @@ func test_the_bay_offers_docking_only_within_its_reach() -> void:
 
 func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var ship: Ship = main.ship
 	var hull: HullHealth = main.combatant.damageable.hull
@@ -174,7 +174,7 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 
 func test_a_ship_coming_in_fast_is_slowed_and_still_docks() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var ship: Ship = main.ship
 	# 450 m/s across the bow when the docking starts.
@@ -193,7 +193,7 @@ func test_a_ship_coming_in_fast_is_slowed_and_still_docks() -> void:
 
 func test_the_skip_jumps_a_stage_and_a_cancel_gives_the_ship_back() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var ship: Ship = main.ship
 	_damage(main.combatant, 0.5)
@@ -247,7 +247,7 @@ func test_the_skip_jumps_a_stage_and_a_cancel_gives_the_ship_back() -> void:
 
 func test_a_respawn_ends_a_docking_wherever_it_is() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	# On the way in: the pilot has the ship again at once.
 	assert_true(_run("dock player").ok)
@@ -278,7 +278,7 @@ func test_a_respawn_ends_a_docking_wherever_it_is() -> void:
 
 func test_a_rebase_during_docking_moves_nothing() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var ship: Ship = main.ship
 	assert_true(_run("dock player").ok)
@@ -297,7 +297,7 @@ func test_a_rebase_during_docking_moves_nothing() -> void:
 
 func test_a_station_that_loses_power_aborts_every_docking_at_once() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var ship: Ship = main.ship
 	_damage(main.combatant, 0.5)
@@ -357,7 +357,7 @@ func test_a_station_that_loses_power_aborts_every_docking_at_once() -> void:
 
 func test_a_civilian_on_its_way_in_turns_away_when_the_station_loses_power() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	_fast()
 	assert_true(_run("traffic dock").ok)

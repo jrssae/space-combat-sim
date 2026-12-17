@@ -35,8 +35,6 @@ WEIGHTS: dict[str, float] = {
     "test_saturn_family": 457,  # M9-T32 R13: two variants built twice, not five (386 to 324 s)
     "test_ea_omega_modules": 356,
     "test_ea_omega_build": 328,
-    "test_station_sections": 282,
-    "test_babylon5_station": 279,
     "test_ea_hyperion": 265,
     "test_station_ref_points": 400,  # M10-T139: these two as measured on oscar; CI builds their asset since then
     "test_babylon5_station_ref": 120,
@@ -44,14 +42,12 @@ WEIGHTS: dict[str, float] = {
     "test_starfury_aurora": 170,  # the default build and a second one for the seed tests
     "test_ea_omega_looks": 256,
     "test_ea_shuttles": 187,  # M9-T32 R12: no seed-7 build (local 104 to 82 s)
-    "test_textured_hulls": 235,
     "test_organic_test_hull": 220,
     "test_ea_nova": 219,
     "test_skylark_transport": 163,  # M9-T32 R12 (140 to 110 s)
     "test_centauri_brezebel": 141,  # M9-T32 R12 (170 to 133 s)
     "test_brakiri_bokmai": 148,  # M9-T32 R12 (114 to 105 s)
     "test_textured_mesh": 157,
-    "test_station_hardpoints": 130,
     "test_raider_fighter": 79,  # M9-T32 R12 (195 to 122 s)
     "test_b5_interior": 118,
     "test_seams": 83,

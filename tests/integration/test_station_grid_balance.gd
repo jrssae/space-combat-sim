@@ -75,7 +75,7 @@ func test_the_grid_alone_beats_twelve_raiders() -> void:
 	for seed_value: int in SEEDS:
 		var f: Dictionary = await _raid(seed_value, false)
 		if f.is_empty():
-			pending("the babylon5_station asset is not generated")
+			pending("the babylon5_station_ref asset is not generated")
 			return
 		lines.append("seed %d %s" % [seed_value, _line(f)])
 		assert_true(bool(f["won"]), "seed %d: every raider destroyed inside %.0f s (%s)" % [seed_value, RAID_LIMIT_S, _line(f)])
@@ -98,7 +98,7 @@ func test_the_grid_alone_beats_one_capital() -> void:
 	for seed_value: int in SEEDS:
 		var f: Dictionary = await _fight(seed_value, true)
 		if f.is_empty():
-			pending("the babylon5_station asset is not generated")
+			pending("the babylon5_station_ref asset is not generated")
 			return
 		lines.append("seed %d %s" % [seed_value, _line(f)])
 		assert_true(bool(f["won"]), "seed %d: the capital destroyed inside %.0f s (%s)" % [seed_value, CAPITAL_LIMIT_S, _line(f)])
@@ -117,7 +117,7 @@ func test_the_interceptors_save_the_station_damage() -> void:
 		var on: Dictionary = await _raid(seed_value, false)
 		var off: Dictionary = await _raid(seed_value, true)
 		if on.is_empty() or off.is_empty():
-			pending("the babylon5_station asset is not generated")
+			pending("the babylon5_station_ref asset is not generated")
 			return
 		with_total += float(on["station_lost"])
 		parked_total += float(off["station_lost"])

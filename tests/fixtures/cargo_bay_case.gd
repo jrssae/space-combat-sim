@@ -41,7 +41,7 @@ func _start(ship: StringName, raiders: int = 0) -> bool:
 	add_child_autofree(main)
 	await _ticks(2)
 	if main.far_props.station == null or main.cargo_bay.station() == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return false
 	if main.traffic != null:
 		main.traffic.auto = false  # no freighter of the run's own takes the bay meanwhile

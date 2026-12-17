@@ -103,7 +103,7 @@ func _raider_before_the_bay(out_m: float, side_m: float) -> Combatant:
 
 func test_a_docking_civilian_is_available_outside_and_unavailable_once_inside_the_void() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_eq(main.traffic.dock(HULL, true), "")
 	var c: Combatant = main.traffic.last_ship()
@@ -142,7 +142,7 @@ func test_a_docking_civilian_is_available_outside_and_unavailable_once_inside_th
 
 func test_an_undocking_civilian_is_unavailable_in_the_void_and_available_once_out() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	# The raider meets no one but the civilian: the player's wing back to its pool, and the player sheltered as a docked ship is (it
 	# sits in a Cobra bay). It waits beyond the civilian's flee range (3 km) but within its own sight of the void (5 km).

@@ -46,7 +46,7 @@ func _shot(stage: StringName, id: String) -> CinematicShot:
 
 func test_the_void_is_where_the_manifest_puts_it() -> void:
 	if lock == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_in_void(Vector3(0, 0, doors_along + 20.0)), "just behind the inner doors")
 	assert_false(_in_void(Vector3(0, 0, doors_along - 5.0)), "the tunnel in front of them")
@@ -58,7 +58,7 @@ func test_the_void_is_where_the_manifest_puts_it() -> void:
 # the drum, from its first key to its last.
 func test_no_take_framed_on_the_bay_stands_in_the_void() -> void:
 	if lock == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var checked: int = 0
 	for stage: StringName in pool.stages():
@@ -83,7 +83,7 @@ func test_no_take_framed_on_the_bay_stands_in_the_void() -> void:
 # free look).
 func test_the_departure_takes_stay_out_of_the_void_along_the_way_out() -> void:
 	if lock == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var start: float = doors_along + lock.void_depth_m - START_FROM_WALL_M
 	var ways: Dictionary = {&"undock": [start, doors_along, INNER_MPS], &"exit": [doors_along, -60.0, LANE_MPS]}
@@ -106,7 +106,7 @@ func test_the_departure_takes_stay_out_of_the_void_along_the_way_out() -> void:
 # as it flies): over many seeds, no frame on screen is filmed from the void, though the ship goes deep into it and starts there.
 func test_cut_dockings_and_departures_never_film_from_the_void() -> void:
 	if lock == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var inward := Basis(Vector3.UP, PI)
 	var stop: float = doors_along + 40.0
@@ -127,7 +127,7 @@ func test_cut_dockings_and_departures_never_film_from_the_void() -> void:
 # none stands in the void (the doors are on the arms, far from the docking bay; this keeps it so).
 func test_no_cobra_launch_shot_stands_in_the_void() -> void:
 	if lock == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(COBRA))
 	var points: Array[Dictionary] = []

@@ -60,7 +60,7 @@ BOW_VIEW_DEG = (0.0, 90.0, 180.0, 270.0)
 # rack and rises straight onto it; ``cobra_arm`` gives ``staging_r`` and each bay its ``staging_path``).
 STAGING_LIFT_M = 0.0
 APPROACH_M = (1500.0, 300.0)  # the docking approach's far and near points, ahead of the mouth along the axis
-DRUM_SPIN_RAD_S = 0.148  # the generator's spin (babylon5_station.DRUM_SPIN_RAD_S, Q9)
+DRUM_SPIN_RAD_S = 0.148  # the 8 km station's spin (Q9)
 
 WHITE, RED, GREEN, PINK, AMBER = "#FFF4E0", "#FF2A1A", "#30FF60", "#FF6A8A", "#FFA860"
 

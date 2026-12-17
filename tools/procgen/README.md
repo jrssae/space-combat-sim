@@ -23,8 +23,7 @@ python3 -m unittest discover -s tools/procgen/tests -t . -v
 - `--option KEY=VALUE` (repeatable, JSON values): any `BuildContext.options` entry, e.g. `render_triangles=20000`, `atlas_px=4096`,
   `spacing=0.05` (the surface samples' spacing). Assets ignore options they do not know.
 - `build all` builds every registered asset in sorted order, but names and skips one whose source is not on this machine
-  (`NEEDS_SOURCE` in `assets/__init__.py`: `babylon5_station_ref` without Pillow or its Git LFS source), and the
-  `babylon5_station_scaled` experiment, built by name after `babylon5_station` in the same output root. If `all` appears among
+  (`NEEDS_SOURCE` in `assets/__init__.py`: `babylon5_station_ref` without Pillow or its Git LFS source). If `all` appears among
   other ids it wins.
 - Exit codes: 0 ok, 1 an asset failed to build (the others still build), 2 usage error (unknown id, bad seed).
 - Warnings are printed to stderr as `warning: ...`.
@@ -214,16 +213,15 @@ limb roots melted together, meshed by `core/isosurface.py`, thinned by `core/dec
 `minbari`, `white_star`, `victory`), `variant` (the look's second colouring on every ship), `cell_m`, `body_triangles`.
 docs/assets-capital.md ("Organic hulls and the sheen layer") has the contract. About 90 s and 7 GB at full size (built alone).
 
-## `babylon5_station`
+## `babylon5_station_ref`
 
-The Babylon 5 station (M7-T04, D72; replaced M4's `b5_station` stand-in), built from the measurements in
-docs/assets-station.md: two pieces, `frame` (stationary) and `drum` (turns about the long axis; its frame sits on the axis at
-the manifest's `pivot`, with `axis` and `spin_rad_s`), each a textured mesh on its own 4 096 px atlas (`core/pieces.py`,
-manifest `pieces`). The shapes are `parts/station.py`, their seams, paint and windows `parts/station_layouts.py`, the paint
-`styles/earth_alliance_station.py`. Every surface also names a shared detail tile (`world_detail`: `core/detail_layer.py`,
-16 m of small plating that the game lays triplanar in the mesh's own space), so it reads from 50 m. About 2 to 3.5 minutes and
-9 GB of memory at full size; `build_at` bakes small atlases for the tests. Scored against the reference STL with
-`tools/refview/compare.py` (both pieces); scores in docs/assets-station.md.
+The Babylon 5 station, the game's only one, built from a reference model (Chris Kuhn's CC0 model in
+`assets/source/babylon5_classic`, Git LFS; `assets/babylon5_station_ref.py` has the details): about 20.5 km, two pieces, `frame`
+(stationary) and `drum` (turns about the long axis; its frame sits on the axis at the manifest's `pivot`, with `axis` and
+`spin_rad_s`), cut into the 8 km station's named sections and tiers (`parts/station_tiers.py`), with the collision shapes and
+hardpoints measured from the model at build time (`parts/station_ref_*.py`). The 8 km generated station is gone; some of its parts
+(`parts/station.py`, `station_layouts.py`, `station_collision.py`, `station_fidelity.py`, `core/station_tiles.py`) remain until
+they are untangled.
 
 ## `sfx_combat`
 

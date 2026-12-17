@@ -16,7 +16,6 @@ var wall_unshut := PackedStringArray()
 var opened: int = 0
 var _seen: Dictionary = {}
 var _was_open: bool = false
-var _model_before: Variant = null
 var _rate_backup: int = 60
 var _scale_backup: float = 1.0
 var _steps_backup: int = 8
@@ -27,15 +26,11 @@ func should_skip_script():
 	var slow: Variant = SlowTests.skip_reason()
 	if slow is String:
 		return slow
-	var why: String = StationModel.problem(StationModel.id_of(StationModel.REFERENCE))
-	return slow if why.is_empty() else "the reference station: %s" % why
+	return slow if not MeshAssets.read_manifest(Station.ASSET_ID).is_empty() else "the station asset is not generated"
 
 
 func before_each() -> void:
 	get_tree().paused = false
-	_model_before = Settings.get_value(StationModel.SETTING)
-	Settings.set_value(StationModel.SETTING, StationModel.REFERENCE)
-	StationModel.reset()
 	CargoLoadTime.reset()
 	ContactScan.invalidate()
 	_rate_backup = Engine.physics_ticks_per_second
@@ -48,8 +43,6 @@ func after_each() -> void:
 	Engine.time_scale = _scale_backup
 	Engine.max_physics_steps_per_frame = _steps_backup
 	get_tree().paused = false
-	Settings.set_value(StationModel.SETTING, _model_before)
-	StationModel.reset()
 	CargoLoadTime.reset()
 	ContactScan.invalidate()
 

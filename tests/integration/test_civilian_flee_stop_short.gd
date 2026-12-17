@@ -66,7 +66,7 @@ func _run(offset_m: float) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if main.far_props.station == null or main.gates.gate() == null or not main.traffic.lanes_ready():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	main.combatant.damageable.invulnerable = true
 	main.rams.ram_resolved.connect(func(info: HitInfo) -> void: _rams.append(info))

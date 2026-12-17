@@ -5,13 +5,13 @@ extends Node
 ## travels, station frame; [0, 0, 0] puts the station in shadow), drum_deg, roll, time_s (the
 ## sim time the blinking lights are held at)}.
 ##
-## Arguments after `--`: out=<dir> views=<json file> model=<a StationModel name> settle=<frames> only=<name,...>.
+## Arguments after `--`: out=<dir> views=<json file> settle=<frames> only=<name,...>.
 
 const QUIET: Array[String] = ["god on", "wave stop", "despawn all", "camera chase", "flare off", "fps off", "overlay off",
 		"traffic auto off", "traffic clear", "bots hide", "pods hide"]
 
 var main: Main
-var options: Dictionary = {"out": "", "views": "", "model": "reference", "settle": "45", "only": ""}
+var options: Dictionary = {"out": "", "views": "", "settle": "45", "only": ""}
 var _station: Station = null
 var _views: Array = []
 var _index: int = -1
@@ -28,7 +28,6 @@ func _ready() -> void:
 	for view: Variant in parsed if parsed is Array else []:
 		if only.is_empty() or only.has(String((view as Dictionary)["name"])):
 			_views.append(view)
-	Settings.set_value(StationModel.SETTING, StringName(options["model"]))
 	Settings.set_value(&"adaptive_resolution", false)
 	Settings.set_value(&"upscaler", &"native")
 	Settings.set_value(&"scenario", &"combat_sandbox")

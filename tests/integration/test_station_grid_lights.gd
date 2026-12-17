@@ -22,7 +22,7 @@ func _start() -> Station:
 func test_the_cannons_and_the_tower_have_their_floods() -> void:
 	var station: Station = await _start()
 	if station == null or station.grid_lights == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var lights: StationGridLights = station.grid_lights
 	assert_eq(lights.emitters.size(), 3, "H1, H2 and I5")

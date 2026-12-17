@@ -1,10 +1,10 @@
-"""``babylon5_station_ref``: the Babylon 5 station built from a reference model, beside the generated ``babylon5_station``.
+"""``babylon5_station_ref``: the Babylon 5 station built from a reference model, the game's only Babylon 5.
 
 The model is Chris Kuhn's "Babylon 5 Station" (CC0), in ``assets/source/babylon5_classic`` under Git LFS. Where the file there is
 still an LFS pointer (a clone without ``git lfs``), or without Pillow, which reads its textures, the asset is left out of ``list``
 and ``build all``, and only that.
 
-The output follows ``babylon5_station``'s contract: two pieces, ``drum`` (turning, its node on the long axis) and ``frame``, each
+The output follows the contract of the 8 km station it replaced: two pieces, ``drum`` (turning, its node on the long axis) and ``frame``, each
 cut into the same named sections and grouped into the same tiers, with a far mesh each. What differs:
 
 * the size: the wide cylinder behind the Cobra arms is 5 miles (``parts/station_ref.WIDE_CYLINDER_M``), about 20.5 km overall;
@@ -46,7 +46,7 @@ from ..parts import station_ref_docking as docking
 from ..parts import station_ref_maps as maps_
 from ..parts import station_ref_points as rp
 from ..parts.station_hardpoints import Frames
-from .babylon5_station import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
+from ..parts.station_tiers import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
 GENERATOR_VERSION = 7

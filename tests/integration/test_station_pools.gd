@@ -69,7 +69,7 @@ func _wing_ships(wing: String) -> Array[Combatant]:
 
 func test_the_load_builds_the_ships_a_raid_and_a_scramble_take() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var raiders: int = main.ships.pool_size(ShipPool.DEFAULT_TYPE)
 	var allies: int = main.ships.pool_size(ShipPool.ALLY_TYPE)
@@ -86,7 +86,7 @@ func test_the_load_builds_the_ships_a_raid_and_a_scramble_take() -> void:
 
 func test_a_wing_launch_in_a_station_scenario_builds_nothing() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var allies: int = main.ships.pool_size(ShipPool.ALLY_TYPE)
 	var result: ConsoleResult = _run("launch wing beta")
@@ -96,7 +96,7 @@ func test_a_wing_launch_in_a_station_scenario_builds_nothing() -> void:
 
 func test_a_second_raid_while_the_wing_is_out_launches_nothing_and_the_wing_engages() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	main.traffic.scramble_wings = PackedStringArray(["beta"])
 	assert_true(_run("traffic raid 4").ok)
@@ -115,7 +115,7 @@ func test_a_second_raid_while_the_wing_is_out_launches_nothing_and_the_wing_enga
 
 func test_a_wing_below_half_strength_is_refilled() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	main.traffic.scramble_wings = PackedStringArray(["beta"])
 	assert_true(_run("traffic raid 4").ok)
@@ -140,7 +140,7 @@ func test_a_wing_below_half_strength_is_refilled() -> void:
 
 func test_the_next_wing_goes_when_the_first_is_gone() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	main.traffic.scramble_wings = PackedStringArray(["beta", "delta"])
 	assert_true(_run("traffic raid 4").ok)
@@ -158,7 +158,7 @@ func test_the_next_wing_goes_when_the_first_is_gone() -> void:
 
 func test_the_first_hit_and_volley_find_their_flashes_built() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	for color: Color in WeaponSpec.known_bolt_colors():
 		assert_true(ImpactFlash.is_warm(color), "the flash of %s is made" % color)

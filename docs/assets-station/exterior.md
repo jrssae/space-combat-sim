@@ -1,5 +1,9 @@
 # Station assets: Exterior measurements and surfaces
 
+The 8 km generated station this page measures (`babylon5_station`) was removed in M10-T141; the game builds Babylon 5 from a
+reference model (`babylon5_station_ref`, docs/architecture/station/station-and-launches.md). The page stays as the record of its
+parts, which M10-T151 untangles.
+
 ## Compare targets (Q1, the 90 % rule)
 
 T04 must reach, against the STL in the frame above: top, side and front silhouette IoU >= 0.90, and length, width and height

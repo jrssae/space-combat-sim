@@ -101,7 +101,7 @@ func test_a_broken_section_is_refused() -> void:
 
 ## The generated station's hardpoints read whole (skipped before the assets are generated).
 func test_the_generated_station_reads() -> void:
-	var manifest: Dictionary = MeshAssets.read_manifest("babylon5_station")
+	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
 	if manifest.is_empty() or not manifest.has("hardpoints"):
 		pass_test("the station is not generated with hardpoints here")
 		return

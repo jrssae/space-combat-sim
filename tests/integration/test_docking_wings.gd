@@ -5,7 +5,7 @@ extends DockingCase
 
 func test_wingmen_dock_on_the_order_and_below_the_hull_threshold_and_rejoin() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var wing: Wing = main.wings.player_wing()
 	var two: Combatant = _ship("ALPHA 2")
@@ -128,7 +128,7 @@ func _press_dock_key() -> void:
 func test_a_fighter_docks_only_at_its_own_home_dock() -> void:
 	# Each fighter has a home (the scenario's `home`, or the station whose bays launched it).
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var two: Combatant = _ship("ALPHA 2")
 	var three: Combatant = _ship("ALPHA 3")
@@ -165,7 +165,7 @@ func test_a_fighter_docks_only_at_its_own_home_dock() -> void:
 
 func test_with_the_home_dock_out_of_range_they_fight_on_and_the_order_cannot_be_given() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var two: Combatant = _ship("ALPHA 2")
 	var pilot: PilotBrain = two.driver.brain
@@ -225,7 +225,7 @@ func test_without_a_station_a_hurt_wingman_keeps_fighting() -> void:
 func test_ships_launched_from_the_cobra_bays_belong_to_the_station() -> void:
 	assert_true(await _start("res://data/scenarios/station_launch.json"))
 	if station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_eq(main.combatant.home, Station.HOME_ID, "the player on Alpha 3's rack")
 	assert_eq(main.wings.player_wing().home, Station.HOME_ID, "and its wing")
@@ -242,7 +242,7 @@ func test_an_ai_flight_docks_by_itself_and_keeps_the_docked_ships_place() -> voi
 	# Babylon 5's own flights of three dock below 25 % like the player's wingmen.
 	assert_true(await _start("res://data/scenarios/station_launch.json"))
 	if station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_run("launch wing beta").ok)
 	_fast()
@@ -294,7 +294,7 @@ func test_a_second_dock_with_civilians_at_the_bay_goes_through_and_they_dock_aft
 	# A play-test's failure: after one dock and launch, the player docks again while a transport is on the lane.
 	# Before the fix the fighter waited on the lane's line for the transport, which could not get past it and was lost.
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var ship: Ship = main.ship
 	_fast()
@@ -352,7 +352,7 @@ func test_a_second_dock_with_civilians_at_the_bay_goes_through_and_they_dock_aft
 
 func test_a_civilian_on_the_lane_stands_aside_for_a_fighter_and_docks_afterwards() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var ship: Ship = main.ship
 	_fast()
@@ -388,7 +388,7 @@ func test_a_civilian_on_the_lane_stands_aside_for_a_fighter_and_docks_afterwards
 
 func test_a_civilian_waiting_its_turn_does_not_take_the_lane_from_a_fighter() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	_fast()
 	# The fighter is cleared first; a civilian that arrives meanwhile holds at its entry point.

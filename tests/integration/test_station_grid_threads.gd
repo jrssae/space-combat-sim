@@ -13,7 +13,7 @@ const RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider", "orders": "att
 func test_threaded_equals_delayed_and_one_thread_equals_six() -> void:
 	var delayed: Dictionary = await _run(&"delayed", 6)
 	if delayed.is_empty():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var threaded: Dictionary = await _run(&"threaded", 6)
 	var one: Dictionary = await _run(&"threaded", 1)

@@ -49,7 +49,7 @@ PINNED_STYLES: dict[str, Style] = {
     "brakiri_bokmai": BRAKIRI, "brakiri_bokmai pods": BRAKIRI_POD, "cargo_pod_craft": CARGO_POD_CRAFT, "centauri_brezebel": CENTAURI,
     "b5_interior": COBRA_BAY, "saturn family": EA_CIVILIAN, "ea_civilian()": ea_civilian(), "skylark_transport": skylark_transport.STYLE,
     "ea_shuttle": SHUTTLE_LOOK.style, "ea_atmo_shuttle": ATMO_LOOK.style, "ea_panama": PANAMA_LOOK.style, "ea_construction_tender": TENDER_LOOK.style,
-    "ea_thunderbolt": THUNDERBOLT, "babylon5_station and the grid guns": EARTH_ALLIANCE_STATION, "starfury_aurora": EARTHFORCE_FIGHTER,
+    "ea_thunderbolt": THUNDERBOLT, "the grid guns": EARTH_ALLIANCE_STATION, "starfury_aurora": EARTHFORCE_FIGHTER,
     "nav_buoy": EARTHFORCE, "maintenance_bot": MAINTENANCE_BOT, "narn_transport": NARN, "raider_fighter": RAIDER,
     "raider_strike_carrier": SURFACE.style, "jumpgate": jumpgate.JUMPGATE, "capital_hulls": capital_hulls._style(1.0),
     "asteroids": asteroids.rock_style((GREY, GREY, GREY)),

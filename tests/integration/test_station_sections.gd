@@ -1,6 +1,6 @@
 extends GutTest
-## The station drawn in sections (M7-T19, D72): one mesh per section with its own levels of detail, the drum's sections turning as
-## one body, and the Cobra doors' near-only props instanced under the drum's waist section with their own atlas.
+## The station drawn in sections (M7-T19, D72), on the reference model: one mesh per section with its own levels of detail, the
+## drum's sections turning as one body, and the Cobra bays' props instanced under the drum's waist section with their own atlas.
 
 const GEN_ASSETS_HINT: String = "run scripts/gen_assets.sh and import first"
 
@@ -103,7 +103,7 @@ func test_the_cobra_doors_props_are_instanced_under_the_waist() -> void:
 	for node: MultiMeshInstance3D in station.drum_piece.prop_nodes():
 		if not String(node.name).begins_with("Props_AirlockLeaf"):  # the docking bay's inner doors (M7-T25) sit in their own section
 			nodes.append(node)
-	assert_eq(nodes.size(), 14, "twelve door leaves (M7-T05: six doors, two leaves each), the clamps and the gantries")
+	assert_eq(nodes.size(), 19, "twelve door leaves (six doors, two leaves each), the launch carriages, arms and jaws, the halls")
 	var counts: Dictionary = {}
 	for node: MultiMeshInstance3D in nodes:
 		assert_eq(node.get_parent(), station.drum_piece.section_node("waist"))
@@ -111,17 +111,17 @@ func test_the_cobra_doors_props_are_instanced_under_the_waist() -> void:
 			assert_gt(node.visibility_range_end, 10_000.0)
 		else:
 			assert_eq(node.visibility_range_end, float(props["near_m"]))
-			assert_between(node.visibility_range_end, 1000.0, 2000.0, "about 1 to 2 km")
+			assert_between(node.visibility_range_end, 3000.0, 5000.0, "about 4 km")
 		assert_eq(node.visibility_range_end_margin, float(props["margin_m"]))
 		assert_eq(node.visibility_range_fade_mode, GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF)
 		assert_eq(node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 		assert_not_null(node.multimesh.mesh)
 		var material := node.multimesh.mesh.surface_get_material(0) as StandardMaterial3D
 		assert_not_null(material.albedo_texture if material != null else null, "the props' own atlas")
-		assert_eq(material.albedo_texture.get_height(), 4096, "the props' atlas, not the hull's")
+		assert_eq(material.albedo_texture.get_height(), 1024, "the props' atlas, not the hull's")
 		counts[String(node.name)] = node.multimesh.instance_count
-	assert_eq(counts.get("Props_Clamp"), 24)
-	assert_eq(counts.get("Props_Gantry"), 24)
+	assert_eq(counts.get("Props_LaunchCarriage"), 48, "a carriage for each launch place, both waves")
+	assert_eq(counts.get("Props_LaunchArm"), 48)
 	assert_eq(counts.get("Props_DoorLeaf3R"), 4, "one of each leaf on every arm")
 
 
@@ -149,12 +149,14 @@ func test_what_stands_inside_is_drawn_out_of_the_suns_light() -> void:
 					"the hull's own material")
 			assert_eq(piece.section_node(String(s["name"])).layers & LightRig.INTERIOR_LAYER, 0, "the hull outside stays in the sun")
 	assert_gt(inside, 2, "the launch halls, the main docking bay and the cargo bay")
-	assert_not_null(station.drum_piece.interior_node("waist"), "the launch halls")
+	var halls: Array = station.drum_piece.prop_nodes().filter(func(n: Node) -> bool: return String(n.name) == "Props_CobraHall")
+	assert_eq(halls.size(), 1, "the launch halls, drawn as props under the waist")
 	for node: MultiMeshInstance3D in station.drum_piece.prop_nodes():
-		var on_deck: bool = String(node.name) == "Props_Clamp"
-		assert_eq(node.layers, (1 if on_deck else LightRig.INTERIOR_LAYER) | LightRig.SHADOW_CASTER_LAYER, String(node.name))
+		# The door leaves are the hull's outer face; what stands in the halls and the docking bay's inner doors are inside.
+		var outside: bool = String(node.name).begins_with("Props_DoorLeaf")
+		assert_eq(node.layers, (1 if outside else LightRig.INTERIOR_LAYER) | LightRig.SHADOW_CASTER_LAYER, String(node.name))
 	for node: MultiMeshInstance3D in station.frame_piece.prop_nodes():
-		assert_eq(node.layers, 1 | LightRig.SHADOW_CASTER_LAYER, "the command section's windows are outside")
+		assert_eq(node.layers, LightRig.INTERIOR_LAYER | LightRig.SHADOW_CASTER_LAYER, "the cargo bay's doors stand in its mouth")
 
 
 func test_a_door_leaf_lies_on_its_door() -> void:
@@ -168,10 +170,10 @@ func test_a_door_leaf_lies_on_its_door() -> void:
 			leaves = group["transforms"]
 	# (The instance transforms are read from the manifest's data: a headless run's rendering server keeps none.)
 	assert_eq(leaves.size(), 4, "one per arm")
-	# The top arm's door 1: on the top face between its creases (x 0, M7-T21), on the doors' plane (r 236.5), at station z 1 055.5
-	# (the drum frame's z about its centre at z 3 000).
+	# The top arm's door 1: on the arm's top face (x 0), on the doors' plane (r 657), at drum z -3 791 (station z -7 414, the
+	# drum's frame about its pivot at station z -3 623).
 	var hits: int = 0
 	for t: Transform3D in leaves:
-		if (waist.transform * t.origin).distance_to(Vector3(0.0, 236.5, 1055.5 - 3000.0)) < 0.01:
+		if (waist.transform * t.origin).distance_to(Vector3(0.0, 657.0, -3791.0)) < 0.05:
 			hits += 1
 	assert_eq(hits, 1, "one on the top arm")

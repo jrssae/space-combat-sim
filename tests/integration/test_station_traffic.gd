@@ -85,7 +85,7 @@ static func _unheld(pod: FerryPod) -> bool:
 
 func test_a_civilian_matches_the_drums_roll_flies_through_the_opened_doors_and_leaves_the_world_once_they_shut() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var result: ConsoleResult = _run("traffic dock near")
 	assert_true(result.ok, "\n".join(result.lines))
@@ -151,7 +151,7 @@ func test_a_civilian_matches_the_drums_roll_flies_through_the_opened_doors_and_l
 
 func test_every_tunnel_hull_docks_without_touching_the_bay() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	for type: StringName in [&"narn_transport", &"centauri_brezebel"]:  # the Skylark docks above
 		var before: int = main.traffic.docked_count
@@ -165,7 +165,7 @@ func test_every_tunnel_hull_docks_without_touching_the_bay() -> void:
 
 func test_a_civilian_waits_in_the_void_comes_out_through_the_opened_doors_and_departs() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var result: ConsoleResult = _run("traffic undock")
 	assert_true(result.ok, "\n".join(result.lines))
@@ -199,7 +199,7 @@ func test_every_tunnel_hull_undocks_lying_square_without_touching_the_bay() -> v
 	# M7-T61: a hull waiting in the void stopped turning with the drum, and the Narn transport's 46 m span, 25 degrees askew
 	# by the time the doors stood open, met the doorway's edge.
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var lock: StationAirlock = station.airlock
 	for type: StringName in DockingPlan.tunnel_types():
@@ -233,7 +233,7 @@ func test_every_tunnel_hull_undocks_lying_square_without_touching_the_bay() -> v
 
 func test_a_freighter_backs_in_and_the_cargo_pods_carry_its_first_block_into_the_cargo_bay() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var result: ConsoleResult = _run("traffic freighter saturn_3_freighter near")
 	assert_true(result.ok, "\n".join(result.lines))
@@ -285,7 +285,7 @@ func test_a_freighter_backs_in_and_the_cargo_pods_carry_its_first_block_into_the
 
 func test_a_freighter_sent_to_shelter_mid_unload_keeps_the_blocks_moved() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_run("traffic freighter saturn_4_transport hold").ok)
 	var c: Combatant = main.traffic.last_ship()
@@ -308,7 +308,7 @@ func test_a_freighter_on_its_way_in_gives_way_to_the_player_and_comes_in_once_th
 	# Q138: the player's cargo visit goes first while the bay's freighter is still positioning; it waits at the spot beside the
 	# lane while the player's ship lies on the lane, and comes in after.
 	if not await _start(ScenarioLoader.FREE_FLIGHT_PATH, &"saturn_4_tanker"):
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	main.traffic.auto = false  # only the console's freighter
 	assert_true(_run("traffic freighter saturn_4_transport near").ok)
@@ -335,7 +335,7 @@ func test_a_freighter_on_its_way_in_gives_way_to_the_player_and_comes_in_once_th
 
 func test_a_scrambled_wing_is_a_wing_with_orders_and_engages_a_raid_on_the_station() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var result: ConsoleResult = _run("traffic raid 4")
 	assert_true(result.ok, "\n".join(result.lines))
@@ -372,7 +372,7 @@ func test_a_scrambled_wing_is_a_wing_with_orders_and_engages_a_raid_on_the_stati
 
 func test_traffic_dock_far_start_is_counted_and_docks() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var before: int = main.traffic.docked_count
 	var reply: ConsoleResult = _run("traffic dock")

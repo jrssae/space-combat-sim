@@ -7,15 +7,16 @@ import unittest
 
 import numpy as np
 
-from tools.procgen.assets import babylon5_station as b5
 from tools.procgen.parts import station as st
 from tools.procgen.parts import station_detail as sd
 from tools.procgen.parts import station_layouts as sl
 from tools.procgen.parts import station_props as sp
+from tools.procgen.styles.earth_alliance_station import EARTH_ALLIANCE_STATION as STYLE
 from tools.procgen.tests.coplanar_checks import mesh_triangles
 from tools.procgen.tests.sealed_checks import escapes, see_through, sphere_directions
 
-MATERIALS = b5.STYLE.materials
+MATERIALS = STYLE.materials
+LENGTH_M = 8000.0  # the 8 km station, bow at z 0
 
 
 def arm_with_closed_doors() -> np.ndarray:
@@ -151,7 +152,7 @@ class HullTests(unittest.TestCase):
         rng = np.random.default_rng(11)
         origins, directions = [], []
         for _ in range(1500):
-            through = np.array([rng.uniform(-900.0, 900.0), rng.uniform(-900.0, 900.0), rng.uniform(0.0, b5.LENGTH_M)])
+            through = np.array([rng.uniform(-900.0, 900.0), rng.uniform(-900.0, 900.0), rng.uniform(0.0, LENGTH_M)])
             d = rng.normal(size=3)
             d /= np.linalg.norm(d)
             origins.append(through - d * 20_000.0)

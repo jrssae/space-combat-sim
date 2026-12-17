@@ -28,7 +28,7 @@ func after_each() -> void:
 func test_raiders_in_a_crowd_go_round_the_spine_to_their_targets_without_touching_it() -> void:
 	var scene: TurretScene = await _scene()
 	if scene == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var station: Station = scene.get_meta(&"station")
 	# The spine's second station (L10): allies parked 700 m to port of it, the raid 900 m to starboard, level with the spine's
@@ -84,7 +84,7 @@ func test_raiders_in_a_crowd_go_round_the_spine_to_their_targets_without_touchin
 func test_a_raid_ordered_at_the_station_goes_for_a_grid_mount_first() -> void:
 	var scene: TurretScene = await _scene()
 	if scene == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var station: Station = scene.get_meta(&"station")
 	var over: Vector3 = station.to_world(station.hardpoints.mount("L10")["position"], StationHardpoints.FRAME)

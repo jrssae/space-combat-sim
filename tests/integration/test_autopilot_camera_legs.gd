@@ -145,7 +145,7 @@ func _press(action: StringName, keyboard: bool = false) -> void:
 func test_the_docking_bay_approach_looks_at_the_mouth_and_resets_without_braking() -> void:
 	await _start("res://data/scenarios/station_dock.json")
 	if main.far_props.station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_eq(main.docking.start_player(), "")
 	assert_false(main.camera_rig.is_playing_shot(), "no shot on the way to the lane (Q135)")
@@ -165,7 +165,7 @@ func test_the_docking_bay_approach_looks_at_the_mouth_and_resets_without_braking
 func test_the_docking_bay_departure_looks_out_along_the_lane() -> void:
 	await _start(ScenarioLoader.FREE_FLIGHT_PATH, &"ea_shuttle", true)
 	if main.far_props.station == null or not DockingBayFit.bay().valid:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	_fast()
 	# Q135: the departure's shots end once its stern is out of the mouth; the pilot's free look has the rest of the way out.
@@ -184,7 +184,7 @@ func test_the_docking_bay_departure_looks_out_along_the_lane() -> void:
 func test_the_cargo_visit_looks_at_the_cargo_bay() -> void:
 	await _start(ScenarioLoader.FREE_FLIGHT_PATH, &"saturn_3_freighter")
 	if main.far_props.station == null or main.cargo_bay.station() == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	if main.traffic != null:
 		main.traffic.auto = false
@@ -290,7 +290,7 @@ func test_docking_at_a_ship_looks_at_its_collar() -> void:
 func test_a_skips_the_way_to_the_lane_into_the_bay_and_start_still_pauses() -> void:
 	await _start("res://data/scenarios/station_dock.json")
 	if main.far_props.station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var fired: Array[int] = [0]
 	main.cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: fired[0] += 1)
@@ -318,7 +318,7 @@ func test_a_skips_the_way_to_the_lane_into_the_bay_and_start_still_pauses() -> v
 func test_a_skips_the_way_out_to_the_hand_over() -> void:
 	await _start(ScenarioLoader.FREE_FLIGHT_PATH, &"ea_shuttle", true)
 	if main.far_props.station == null or not DockingBayFit.bay().valid:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	_fast()
 	var cleared: bool = await _until(func() -> bool: return main.docking.player_visit() != null \
@@ -398,7 +398,7 @@ func test_a_over_a_gate_shot_goes_through_the_gate_as_the_line_up_skip_does() ->
 func test_a_skips_the_cargo_visit_to_the_hold_point() -> void:
 	await _start(ScenarioLoader.FREE_FLIGHT_PATH, &"saturn_3_freighter")
 	if main.far_props.station == null or main.cargo_bay.station() == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	if main.traffic != null:
 		main.traffic.auto = false

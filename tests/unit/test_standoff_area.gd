@@ -26,7 +26,7 @@ func before_all() -> void:
 
 func _ready_station() -> bool:
 	if plan == null or not plan.valid:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return false
 	return true
 

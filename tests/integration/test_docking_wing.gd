@@ -146,7 +146,7 @@ func _assert_rejoined(order: AiContext.Order, label: String) -> void:
 
 func test_under_form_up_hold_fire_the_wingmen_hold_clear_do_not_fire_and_rejoin_after_the_launch() -> void:
 	if not await _start(1):
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_run("wing order form_hold").ok)
 	# A raider sitting 900 m off, in easy reach: they hold their fire all the same.
@@ -190,7 +190,7 @@ func test_under_form_up_hold_fire_the_wingmen_hold_clear_do_not_fire_and_rejoin_
 
 func test_under_form_on_me_the_wingmen_fight_what_comes_and_rejoin_after_the_launch() -> void:
 	if not await _start(2):
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_eq(wing.order, AiContext.Order.FORM_ON_ME, "the scenario's order")
 	for c: Combatant in [two, three]:
@@ -219,7 +219,7 @@ func test_under_form_on_me_the_wingmen_fight_what_comes_and_rejoin_after_the_lau
 
 func test_an_abort_brings_the_wingmen_back_at_once() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_run("dock player").ok)
 	await _ticks(30)
@@ -234,7 +234,7 @@ func test_an_abort_brings_the_wingmen_back_at_once() -> void:
 
 func test_a_wingman_that_is_docking_itself_keeps_docking() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	three.damageable.hull.apply(three.damageable.hull.max_hp * 0.85)
 	await _ticks(3)

@@ -5,6 +5,8 @@ extends GutTest
 
 const FOV_DEG: float = 75.0
 const FRAME_S: float = 1.0 / 60.0
+## Far enough that the station is a dot at a 1080-line picture, m.
+const FAR_DOT_M: float = 2.5e6
 
 var world: WorldFrame
 var camera: Camera3D
@@ -172,7 +174,7 @@ func test_the_dots_light_follows_the_sun_as_the_mesh_does() -> void:
 func test_the_station_shrinks_both_pieces_and_its_drum_keeps_turning() -> void:
 	var station := StationStandin.new()
 	if not station.build():
-		fail_test("the babylon5_station asset is not generated")
+		fail_test("the babylon5_station_ref asset is not generated")
 		station.free()
 		return
 	var far: FarProp = FarPropHost.dress_station(station)
@@ -183,18 +185,19 @@ func test_the_station_shrinks_both_pieces_and_its_drum_keeps_turning() -> void:
 	assert_eq(station.drum_pivot.get_parent(), far.look)
 	assert_eq(far.range_m, FarPropHost.STATION_RANGE_M)
 	_view(far, station, 500000.0, Vector3(1.0, 0.4, 0.3))
-	assert_eq(far.path(), &"shrunk", "an 8 km station is still a mesh at 500 km")
+	assert_eq(far.path(), &"shrunk", "the station is still a mesh at 500 km")
 	assert_almost_eq(_drawn_angle(far), asin(far.math.radius_m / 500000.0), 1e-6)
 	var turned: Basis = station.drum_pivot.basis
 	await wait_process_frames(3)
 	assert_ne(station.drum_pivot.basis, turned, "the drum turns inside the shrunk look")
 	# M7-T06: the station stands still; its picture between ticks is where it is (a tick's history must not move the eye's
-	# measure). The hand-off at this picture lies inside the broadcast range (M6), so it is a dot beyond it.
+	# measure). The reference model's 20 km hand off to the dot past the broadcast range (M6), about 1 800 km out at 1080 lines,
+	# so it is a dot well beyond that.
 	station.reset_physics_interpolation()
-	_view(far, station, FarPropHost.STATION_RANGE_M * 1.5, Vector3(1.0, 0.4, 0.3), 30)
+	_view(far, station, FAR_DOT_M, Vector3(1.0, 0.4, 0.3), 30)
 	var why: String = "distance %.0f km, hand-off %.0f km at %.1f px/rad, fade %.2f, window %s" % [far.distance_m / 1000.0,
 			far.math.dot_distance_m(far.k_px_per_rad) / 1000.0, far.k_px_per_rad, far.fade, get_tree().root.size]
-	assert_lt(far.math.dot_distance_m(far.k_px_per_rad), FarPropHost.STATION_RANGE_M, "the hand-off inside its range: " + why)
+	assert_lt(far.math.dot_distance_m(far.k_px_per_rad), FAR_DOT_M, "the hand-off before this distance: " + why)
 	assert_eq(far.path(), &"dot", "a dot beyond its range: " + why)
 
 

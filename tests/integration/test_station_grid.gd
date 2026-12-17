@@ -34,7 +34,7 @@ func _start(spin: bool = false) -> bool:
 	if not station.build():
 		station.free()
 		station = null
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return false
 	scene.world.spawn(station, scene.world.to_universe(Vector3.ZERO))
 	if not spin:

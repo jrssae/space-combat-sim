@@ -13,8 +13,8 @@ const STATION_ORBIT_M: float = 2.75e7
 const AT: Array = [5500, -1200, -6000]
 const SCENARIOS: Array[String] = ["free_flight", "combat_sandbox", "instructor_route", "dogfight", "ship_showcase",
 		"belt_showcase"]
-## Scenarios whose start faces their subject, not the planet (the ship line-up faces its rows and the station's front,
-## maintainer 2026-12-17): only lit.
+## Scenarios whose start faces their subject, not the planet (the ship line-up faces its rows and the station's front): only
+## lit.
 const FACING_THEIR_SUBJECT: Array[String] = ["ship_showcase"]
 
 var system: StarSystem

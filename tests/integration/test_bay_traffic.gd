@@ -71,7 +71,7 @@ func _ship(ship_name: String) -> Combatant:
 
 func test_the_players_wing_docks_as_one_group_with_no_civilian_in_between() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var mouth: Vector3 = station.global_transform * main.docking.plan.mouth
 	var out: Vector3 = (mouth - station.global_position).normalized()

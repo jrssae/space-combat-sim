@@ -74,7 +74,7 @@ func test_every_battery_on_the_station_wears_it_and_the_guns_keep_theirs() -> vo
 	var station := Station.new()
 	if not station.build():
 		station.free()
-		pending("the babylon5_station asset is not generated (%s)" % HINT)
+		pending("the babylon5_station_ref asset is not generated (%s)" % HINT)
 		return
 	var batteries: int = 0
 	for mount: TurretMount in station.grid.mounts:

@@ -149,7 +149,7 @@ func test_an_ai_squadron_flies_as_flights_whose_leads_form_on_the_first() -> voi
 func test_a_launched_wing_fills_the_players_flight_first_and_flies_the_rest_as_flights() -> void:
 	await _start(STATION)
 	if main.far_props.station == null:
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var own: Wing = main.wings.player_wing()
 	assert_eq(own.size, 2)

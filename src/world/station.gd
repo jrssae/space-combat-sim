@@ -1,6 +1,6 @@
 class_name Station
 extends Node3D
-## Babylon 5 in the game (M7-T06, D74, AC5): the generated `babylon5_station` (M7-T04, T05, T19) as a body ships fly around and
+## Babylon 5 in the game (M7-T06, D74, AC5): the generated `babylon5_station_ref` (from a reference model) as a body ships fly around and
 ## into, placed where the system data puts the station (M6) and riding the free-falling frame with its anchor (D65), so it
 ## stays where it is across rebases and drifts. It replaces M4's `StationStandin` in the game; `FarPropHost` places and
 ## dresses it for the far field.
@@ -58,14 +58,14 @@ const COLLISION_KIND: StringName = &"rock"
 ## The id its damage rules go by (`data/capitals/capitals.json` `station_damage`).
 const DAMAGE_ID: String = "babylon5"
 const PROVIDER: StringName = &"station"
-const ACTIONS: Array[StringName] = [&"info", &"section", &"spin", &"goto", &"heal", &"model"]
+const ACTIONS: Array[StringName] = [&"info", &"section", &"spin", &"goto", &"heal"]
 ## The bays as navigation targets (M7-T27): what the pilot reads, and what a hold of X will do there once missions fill it in.
 const DOCKING_BAY_NAME: String = "BABYLON 5 DOCKING BAY"
 const CARGO_BAY_NAME: String = "BABYLON 5 CARGO BAY"
 ## How close to a bay's mouth the hold is offered, m: the gate's 2 km request range, so every interaction reads alike.
 const BAY_REACH_M: float = 2000.0
 
-## The generated asset it was built from (`StationModel`), kept for its life.
+## The generated asset it was built from, kept for its life.
 var asset_id: String = ASSET_ID
 var hardpoints: StationHardpoints = null
 var sections: StationSections = null
@@ -141,10 +141,10 @@ func _init() -> void:
 	process_physics_priority = SPIN_PRIORITY
 
 
-## Builds the bodies, hulls, marker and visuals from the generated asset `p_asset_id` (empty: the one `settings.station_model`
-## picks); false (nothing built) when it is missing or broken.
+## Builds the bodies, hulls, marker and visuals from the generated asset `p_asset_id` (empty: `ASSET_ID`); false (nothing
+## built) when it is missing or broken.
 func build(p_asset_id: String = "") -> bool:
-	asset_id = p_asset_id if not p_asset_id.is_empty() else StationModel.current_id()
+	asset_id = p_asset_id if not p_asset_id.is_empty() else ASSET_ID
 	var manifest: Dictionary = MeshAssets.read_manifest(asset_id)
 	var pieces: Dictionary = manifest.get("pieces", {})
 	var collision: CollisionPieces = CollisionPieces.from_manifest(manifest)

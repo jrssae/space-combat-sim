@@ -13,7 +13,6 @@ const STEP_S: float = 1.0 / 10.0
 ## The longest a job is run, s (the traffic's own limit on a freighter's wait).
 const LIMIT_S: float = DockingPlan.WAIT_S
 
-static var _asset_id: String = ""  # the station model the answers are for
 static var _cache: Dictionary = {}  # "type:loading" -> seconds
 static var _bay: Dictionary = {}
 
@@ -21,7 +20,6 @@ static var _bay: Dictionary = {}
 ## Seconds a hull of `type` takes to load (`loading`) or unload the blocks named in `blocks` (all when empty); 0 when the station
 ## or the hull's asset is missing.
 static func of(type: StringName, loading: bool, blocks: PackedStringArray = PackedStringArray()) -> float:
-	_follow_model()
 	var sorted: PackedStringArray = blocks.duplicate()
 	sorted.sort()
 	var key: String = "%s:%s:%s" % [type, loading, ",".join(sorted)]
@@ -80,18 +78,9 @@ static func job_seconds_at(bay: Dictionary, type: StringName, loading: bool, ste
 	return LIMIT_S
 
 
-# Forgets the kept answers when the station model in use is another one.
-static func _follow_model() -> void:
-	var asset_id: String = StationModel.current_id()
-	if asset_id != _asset_id:
-		reset()
-		_asset_id = asset_id
-
-
 static func _cargo_bay() -> Dictionary:
-	_follow_model()
 	if _bay.is_empty():
-		var hardpoints := StationHardpoints.from_manifest(MeshAssets.read_manifest(_asset_id))
+		var hardpoints := StationHardpoints.from_manifest(MeshAssets.read_manifest(Station.ASSET_ID))
 		if hardpoints.valid:
 			_bay = hardpoints.cargo_bay
 	return _bay

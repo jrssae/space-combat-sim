@@ -103,7 +103,7 @@ func test_the_station_draws_both_pieces_textured() -> void:
 			sections += 1 if String(s["interior_file"]).is_empty() else 2  # its faces inside a hall are a mesh of their own (M7)
 		sections += 1 if piece.far_node != null else 0  # its far mesh, hidden by its visibility range until 63 km
 	assert_eq(_textured_instances(station).size(), sections, "the frame's and the turning drum's sections and far meshes")
-	assert_almost_eq(station.drum_piece.bounds().size.x, 2.0 * 417.0, 5.0, "the bands across (M7-T04)")
+	assert_almost_eq(station.drum_piece.bounds().size.x, 2350.0, 5.0, "the drum across its widest ring (the reference model)")
 
 
 func test_a_far_dot_takes_the_manifests_mean_albedo() -> void:
@@ -135,4 +135,4 @@ func test_the_station_drum_turns_about_its_long_axis() -> void:
 	await get_tree().process_frame
 	assert_gt(before.z.dot(station.drum_pivot.basis.z), 0.999, "turns about its long axis")
 	assert_ne(before.x, station.drum_pivot.basis.x, "the drum turns")
-	assert_almost_eq(station.length_m, 8000.0, 1.0)
+	assert_almost_eq(station.length_m, 20549.5, 1.0, "the reference model's length")

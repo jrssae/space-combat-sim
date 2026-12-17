@@ -49,7 +49,7 @@ static func _fits(points: PackedVector2Array, outline: PackedVector2Array, margi
 func test_every_tunnel_hull_fits_the_mouth_lying_square() -> void:
 	var bay: Dictionary = _bay()
 	if not bay.has("main_docking_bay_opening"):
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var outline: PackedVector2Array = bay["main_docking_bay_opening"]
 	for type: StringName in DockingPlan.tunnel_types():
@@ -70,7 +70,7 @@ func test_every_tunnel_hull_fits_the_mouth_lying_square() -> void:
 func test_every_tunnel_hull_lies_wholly_in_the_void_at_the_lanes_end() -> void:
 	var bay: Dictionary = _bay()
 	if not bay.has("main_docking_bay_doors"):
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var doors: float = (bay["main_docking_bay_doors"] as Vector3).z
 	var wall: float = (bay["main_docking_bay_airlock"] as Vector3).z

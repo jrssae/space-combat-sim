@@ -107,7 +107,7 @@ func _freighter(line: String) -> FreighterCargo:
 
 func test_each_saturn_is_unloaded_by_the_cargo_pods_and_leaves() -> void:
 	if not await _start():
-		pending("the babylon5_station asset (or its cargo pods) is not generated")
+		pending("the babylon5_station_ref asset (or its cargo pods) is not generated")
 		return
 	var fleet: CargoPodFleet = station.cargo_pods
 	var baseline: int = fleet.pods.size()
@@ -137,7 +137,7 @@ func test_each_saturn_is_unloaded_by_the_cargo_pods_and_leaves() -> void:
 
 func test_a_saturn_come_to_load_gets_its_pods_and_its_hull_back() -> void:
 	if not await _start():
-		pending("the babylon5_station asset (or its cargo pods) is not generated")
+		pending("the babylon5_station_ref asset (or its cargo pods) is not generated")
 		return
 	var cargo: FreighterCargo = await _freighter("traffic freighter saturn_4_transport hold load")
 	assert_not_null(cargo)
@@ -156,7 +156,7 @@ func test_a_saturn_come_to_load_gets_its_pods_and_its_hull_back() -> void:
 
 func test_fighting_makes_the_cargo_pods_let_go_and_after_the_quiet_they_come_back() -> void:
 	if not await _start():
-		pending("the babylon5_station asset (or its cargo pods) is not generated")
+		pending("the babylon5_station_ref asset (or its cargo pods) is not generated")
 		return
 	var cargo: FreighterCargo = await _freighter("traffic freighter saturn_4_transport hold")
 	assert_not_null(cargo)

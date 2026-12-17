@@ -7,7 +7,6 @@ Part of [Babylon 5 station](../station.md): the station in the game, Cobra-bay l
 ```
 src/world/station.gd             Station: the frame and drum bodies, hulls, marker, visuals, the drum's turn
 src/world/station_console.gd     StationConsole: provider and command `station`
-src/world/station_model.gd       StationModel: which generated model the station is built from (`settings.station_model`)
 src/world/station_surfaces.gd    StationSurfaces: the hit volumes as the native core's surfaces
 src/world/station_hits.gd        StationHits: where a hit on either piece lands
 src/world/station_tour_goto.gd   StationTourGoto: the console's `station goto`, and the wait for a launch's release
@@ -24,11 +23,8 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   its visuals for the far field (`FarPropHost.dress_station`; the bodies never shrink). The node is shiftable and anchored, so
   rebases and an off-anchor frame's drift move it with the anchor (D65). M4's `StationStandin` stays for the bench's
   `station_scene` and the look tools only.
-- **Models.** `settings.station_model` picks the asset: `procgen` (`babylon5_station`, 8 km, the default), `procgen_scaled`
-  (`babylon5_station_scaled`) or `reference` (`babylon5_station_ref`), both about 20.5 km. `StationModel.current_id()` is the one
-  resolver; it warns once and gives `procgen` while the asset picked is not generated. A station keeps the `asset_id` it was built
-  with; `station model <name>` reloads the scenario. `scripts/station_ab.sh <dir>` measures and photographs the models side by side.
-  `reference` is converted from Chris Kuhn's CC0 model in `assets/source/babylon5_classic/`: the one binary source in git (Git LFS,
+- **Model.** The station is built from one asset, `Station.ASSET_ID` (`babylon5_station_ref`, about 20.5 km; the 8 km generated
+  station and its scaled copy were removed in M10-T141). It is converted from Chris Kuhn's CC0 model in `assets/source/babylon5_classic/`: the one binary source in git (Git LFS,
   `.gdignore`d, so Godot neither imports nor exports it). CI's asset builds fetch it through `.github/actions/lfs-source`.
 - **Bodies.** The manifest's `collision.pieces` become two `AnimatableBody3D`s (`sync_to_physics` off) on the rock layer: the frame
   never moves in the station's frame; the drum is set each tick at priority -50 (after the frame's sample, before the core's sync)
@@ -273,7 +269,7 @@ manifest pieces.<p>.mesh.tiers[]      name, sections, texel_m, atlas_px, area_m2
 - **Two sets at full resolution.** `settings.texture_detail` swaps the atlas (`detail.low`, the layouts' major seams only) and the
   fine tile (`world_detail.low`, the mosaic without relief); the panel tile is shared. Both sets keep full resolution (the
   maintainer: no blur at low). Only the set in use is loaded: its maps take 308.7 MB as imported, against a budget of 320 MB
-  (`babylon5_station.MAP_BUDGET_MB`, tested); the props' atlases come on top.
+  (`babylon5_station_ref.MAP_BUDGET_MB`, tested); the props' atlases come on top.
 - **Floods (M7-T18).** The hull shader also sums the station's floodlights: up to 64 a section (`flood_count`, and
   `flood_pos`/`flood_dir`/`flood_col`: the fixture and throw, the beam and the cone's outer cosine, the colour times energy and the
   inner cosine), each a cone with a soft edge, even over most of its throw, lighting the paint by the surface's turn to it, added as
@@ -289,13 +285,16 @@ manifest pieces.<p>.mesh.tiers[]      name, sections, texel_m, atlas_px, area_m2
   `cargo_bay_red_*` hardpoint (the docking bay's on the drum's axis, so the turn does not move them) in the `LightRig`'s
   competition; `InteriorZones` (trigger volumes in the docking bay's tunnel and void and the cargo bay) moves a ship onto the
   interior layer the key star leaves out (`InteriorLight`, §7.3) and back as it leaves (`test_bay_lights`).
-- **Tests.** `test_babylon5_station` (tiers, both sets, the budget, the light rows), `test_station_tiles`, `test_station_sections`
-  (joints across tiers meet on points), GUT `test_station_hull_material`.
+- **Tests.** `test_babylon5_station_ref` (tiers, the budget), `test_station_tiles`, `test_station_sections` (the cut and its
+  skirts), GUT `test_station_hull_material`.
 
 ### §20.7 The generator and its collision (D72, D73; T03 to T05, T19, T21, T22, T25, T32, T43)
 
+The 8 km generator (`tools/procgen/assets/babylon5_station.py`) and its scaled copy were removed in M10-T141: the game's station is
+`babylon5_station_ref`, converted from a reference model, its sections and tiers named as below (`parts/station_tiers.py`). The 8 km
+station's parts listed here remain until M10-T151 untangles them; what follows describes them as they were built.
+
 ```
-tools/procgen/assets/babylon5_station.py   the station (generator 5): frame and drum pieces, sections, collision, hardpoints
 tools/procgen/parts/station.py             the shapes: drum, Cobra arms, vanes, reactor, cargo modules
 tools/procgen/parts/station_spine.py       the dorsal spine, command section and bow lofted through the STL's sections (T22)
 tools/procgen/parts/station_tower.py       the bow's rook tower for I5; station_recess.py the heavy cannons' recesses (T43)
@@ -334,7 +333,7 @@ src/rendering/piece_sections.gd            PieceSections (pure): sections and pr
 - **The bays.** The main docking bay is the STL's, its mouth scaled to 80 m: a stepped cross-shaped mouth, a red-lit tunnel of
   receding frames and the inner airlock's sliding leaves (T25); the cargo bay a roofed box between the bow's forks in grey metal lit
   red (T21, T32).
-- **Tests.** Python `test_collision`, `test_babylon5_station`, `test_station_hardpoints`, `test_station_sections`,
+- **Tests.** Python `test_collision`, `test_babylon5_station_ref`, `test_station_hardpoints` (the bays as parts),
   `test_station_fidelity`, `test_station_sealed`, `test_coplanar_overlaps`, `test_station_tower`, `test_grid_heavy_cannon`,
   `test_grid_interceptor_battery`; GUT `test_collision_pieces`, `test_station_hardpoints`, `test_piece_sections`,
   `test_station_sections`.

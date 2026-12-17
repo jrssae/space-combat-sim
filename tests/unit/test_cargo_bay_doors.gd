@@ -21,7 +21,7 @@ var _seen: Dictionary = {}
 
 
 func before_all() -> void:
-	var hardpoints := StationHardpoints.from_manifest(MeshAssets.read_manifest(StationModel.ASSET_IDS[StationModel.REFERENCE]))
+	var hardpoints := StationHardpoints.from_manifest(MeshAssets.read_manifest(Station.ASSET_ID))
 	bay = hardpoints.cargo_bay if hardpoints.valid else {}
 
 

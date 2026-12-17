@@ -10,7 +10,6 @@ import unittest
 
 import numpy as np
 
-from tools.procgen.assets import babylon5_station as today
 from tools.procgen.assets import babylon5_station_ref as station
 from tools.procgen.core import collision as col
 from tools.procgen.core import fbx
@@ -23,6 +22,7 @@ from tools.procgen.parts import station_ref_collision as rc
 from tools.procgen.parts import station_ref_lights as rl
 from tools.procgen.parts import station_ref_points as rp
 from tools.procgen.parts import station_ref_shapes as rs
+from tools.procgen.parts import station_tiers as names_8k
 
 HERE = sh.Frames(np.zeros(3), np.zeros(3))
 SHIP_REACH_M = 46.0  # the longest docking hull ahead of or behind its middle, with its end gap
@@ -313,7 +313,8 @@ class BuiltTests(unittest.TestCase):
                 self.assertGreater(float(col.gaps(shapes, self.at(stop)[None])[0]), 40.0, f"{stop['name']} {piece}")
 
     def test_everything_the_8_km_station_names_is_here(self) -> None:
-        boxes = {name: {c.name: ([0.0] * 3, [1.0] * 3) for c in today.section_cuts(name)} for name in ("drum", "frame")}
+        boxes = {name: {s: ([0.0] * 3, [1.0] * 3) for s in sections} for name, sections in (("drum", names_8k.DRUM_SECTIONS),
+                                                                                            ("frame", names_8k.FRAME_SECTIONS))}
         theirs = {"grid_mounts": sh.grid_mounts(HERE), "lights": sh.lights(HERE), "tour_points": sh.tour_points(HERE),
                   "damage_sections": sh.damage_sections(boxes), "cobra_bays": sh.cobra_bays(HERE)}
         self.assertEqual(set(self.points), {*theirs, "frames", "spin_rad_s", "cobra_arm", "launch_clearance", "main_docking_bay", "cargo_bay"})

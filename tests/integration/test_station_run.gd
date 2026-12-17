@@ -99,7 +99,7 @@ func _next_waypoint(c: Combatant) -> Vector3:
 
 func test_the_run_starts_full_its_civilians_between_the_gate_and_the_station() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_run("traffic auto on").ok)
 	await get_tree().physics_frame
@@ -135,7 +135,7 @@ func test_the_run_starts_full_its_civilians_between_the_gate_and_the_station() -
 func test_a_ship_leaving_after_its_lane_flies_on_to_the_gate() -> void:
 	# The bug (m5-056): a route given after the lane took the lane's end for its own, so the ship was let go 5 km out.
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_run("traffic undock skylark_transport").ok)
 	var c: Combatant = main.traffic.last_ship()
@@ -154,7 +154,7 @@ func test_ships_coming_in_along_the_run_queue_and_dock_without_touching_the_stat
 	# The bugs (M7-T56): a ship crossing the lane's axis at 120 m/s overshot its first point and rammed the drum beside the mouth;
 	# two arrivals met at one entry point, and a docking ship met an undocking one in the tunnel.
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var traffic: StationTraffic = main.traffic
 	# Joined 10 km out on the run, 800 m apart (the run's own placing), so the test flies the approach, not the whole 50 km.
@@ -196,7 +196,7 @@ func test_a_new_route_starts_at_its_first_waypoint() -> void:
 
 func test_the_run_refills_one_ship_at_a_time() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_run("traffic auto on").ok)
 	await get_tree().physics_frame
@@ -213,7 +213,7 @@ func test_the_run_refills_one_ship_at_a_time() -> void:
 
 func test_an_encounter_convoy_joins_the_run_past_the_radar_heading_for_the_station() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var e := EncounterEvent.new()
 	e.index = 3
@@ -265,7 +265,7 @@ func test_an_encounter_convoy_joins_the_run_past_the_radar_heading_for_the_stati
 func test_a_convoys_visitors_fly_in_to_the_docking_bay_as_themselves() -> void:
 	# M10 Q97, Q99: the Centauri shuttle and the Flyer are free flight's traffic, each of its own faction, and land in the bay.
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var e := EncounterEvent.new()
 	e.index = 4
@@ -295,7 +295,7 @@ func test_a_convoys_visitors_fly_in_to_the_docking_bay_as_themselves() -> void:
 
 func test_the_runs_docking_draws_take_the_visitors_only_where_the_scenario_pools_them() -> void:
 	if not await _start():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var traffic: StationTraffic = main.traffic
 	var drawn: Dictionary = {}
@@ -311,7 +311,7 @@ func test_the_runs_docking_draws_take_the_visitors_only_where_the_scenario_pools
 func test_an_encounter_raid_drawn_for_the_station_goes_for_it_and_scrambles_its_wing() -> void:
 	DebugConsole.flags.invulnerable = true
 	if not await _start(true):
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var director: EncounterDirector = main.encounter_director
 	assert_true(director.station_run, "the shipped pools put traffic on the run")
@@ -346,7 +346,7 @@ func test_an_encounter_convoy_on_the_run_holds_no_slot_under_the_cap() -> void:
 	Settings.set_value(&"encounter_max_ships", 4)
 	if not await _start(true):
 		Settings.set_value(&"encounter_max_ships", cap_backup)
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var director: EncounterDirector = main.encounter_director
 	var traffic: StationTraffic = main.traffic
@@ -374,7 +374,7 @@ func test_the_station_run_follows_the_civilian_traffic_switch() -> void:
 	Settings.set_value(&"encounters_civilian", false)
 	if not await _start(true):
 		Settings.set_value(&"encounters_civilian", backup)
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	await get_tree().physics_frame
 	assert_false(main.traffic.auto, "civilian traffic off: no run")

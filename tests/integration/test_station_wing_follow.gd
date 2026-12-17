@@ -95,7 +95,7 @@ func test_the_dive_is_the_same_threaded_and_delayed_and_with_one_thread_and_six(
 	# commands must be the same bits every tick with the AI job threaded and delayed, and with one thread and six.
 	var delayed: Dictionary = await _digests(&"delayed", 6)
 	if delayed.is_empty():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var threaded: Dictionary = await _digests(&"threaded", 6)
 	var one: Dictionary = await _digests(&"threaded", 1)
@@ -245,7 +245,7 @@ static func _dive() -> Array[Vector3]:
 func _fly(path: Variant, speed: float, up: Vector3 = Vector3.UP, ghost: bool = false) -> void:
 	var f: Dictionary = await _launch(path, speed, up, ghost, &"threaded", 6)
 	if f.is_empty():
-		pending("the babylon5_station asset is not generated")
+		pending("the babylon5_station_ref asset is not generated")
 		return
 	var scene: TurretScene = f["scene"]
 	var station: Station = f["station"]
