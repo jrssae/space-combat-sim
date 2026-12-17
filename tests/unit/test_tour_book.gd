@@ -434,6 +434,44 @@ func test_every_shot_keeps_the_camera_clear_of_the_hull() -> void:
 	gut.p("closest approach %.2f m (%s)" % [worst, worst_at])
 
 
+# A camera shut in by the hull films the station from inside, through faces drawn one-sided (the drum seen end on through its own
+# skin). The clearance above cannot tell: the inside of the drum is hundreds of metres from any wall.
+func test_no_tour_camera_stands_inside_the_station() -> void:
+	var field: StationClearance = StationClearance.load_station()
+	if field == null:
+		pass_test("the station is not generated here")
+		return
+	assert_true(field.enclosed(field.pivot + Vector3(0.0, 600.0, 0.0), 0.0), "a point in the drum reads as shut in")
+	assert_false(field.enclosed(Vector3(3000.0, 3000.0, 0.0), 0.0), "open space does not")
+	var book: TourBook = _book()
+	var hp: StationHardpoints = _real_or_fixture()
+	var samples: int = 0
+	for stop_name: String in book.order:
+		var tour_point: Dictionary = book.resolve(stop_name, hp)
+		var arm: bool = bool(book.points[stop_name]["arm"])
+		var angles: Array = [0.0]
+		if arm or String(tour_point["body"]) == StationHardpoints.DRUM:
+			angles = []
+			for step: int in 8:
+				angles.append(TAU * float(step) / 8.0)
+		for start_angle: float in angles:
+			var turns: Dictionary = {}
+			if arm:
+				turns[stop_name] = book.arm_turn(hp, tour_point, start_angle, SPIN, 0.0, 9.0, 1)["turn_rad"]
+			for variant: String in book.points[stop_name]["templates"]:
+				var shot: CinematicShot = book.shot_for(stop_name, variant, tour_point)["shot"]
+				var t: float = 0.0
+				while t <= shot.duration_s + 0.001:
+					var angle: float = start_angle + SPIN * t
+					var poser: Callable = _poser(book, hp, Transform3D.IDENTITY, _drum_xf(angle, field.pivot), turns)
+					var pose: CinematicShot.Pose = shot.pose_at(minf(t, shot.duration_s), poser, _no_origin)
+					samples += 1
+					assert_false(field.enclosed(pose.transform.origin, angle), "%s / %s at %.2f s (drum %.0f deg at the start): %s"
+							% [stop_name, variant, t, rad_to_deg(start_angle), "the camera is inside the station"])
+					t += 0.5
+	gut.p("%d camera positions, none inside" % samples)
+
+
 # The field itself reads the hull: the doors of the Cobra bays are within their opening's half height of it, open space is not.
 func test_the_clearance_field_reads_the_hull() -> void:
 	var field: StationClearance = StationClearance.load_station()

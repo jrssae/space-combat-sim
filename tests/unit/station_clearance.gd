@@ -6,6 +6,12 @@ extends RefCounted
 
 const ASSET_DIR: String = "res://assets/generated/" + Station.ASSET_ID + "/"
 
+## The directions `enclosed` looks along.
+const ENCLOSURE_RAYS: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD,
+		Vector3(0.57735, 0.57735, 0.57735), Vector3(0.57735, 0.57735, -0.57735), Vector3(0.57735, -0.57735, 0.57735),
+		Vector3(0.57735, -0.57735, -0.57735), Vector3(-0.57735, 0.57735, 0.57735), Vector3(-0.57735, 0.57735, -0.57735),
+		Vector3(-0.57735, -0.57735, 0.57735), Vector3(-0.57735, -0.57735, -0.57735)]
+
 var pivot: Vector3 = Vector3.ZERO
 var _frame: BotMeshField = null
 var _drum: BotMeshField = null
@@ -61,3 +67,16 @@ static func _prop_faces(piece: Dictionary) -> PackedVector3Array:
 func distance(point: Vector3, drum_angle: float, reach: float = 40.0) -> float:
 	var in_drum: Vector3 = Basis(Vector3.BACK, -drum_angle) * (point - pivot)
 	return minf(_frame.distance(point, reach), _drum.distance(in_drum, reach))
+
+
+## Whether `point` (the station's frame) is shut in by the hull, with the drum turned by `drum_angle` radians: a ray in every one of
+## fourteen directions (the axes and the cube's diagonals) meets the frame or the drum within `reach` metres. A camera there sees
+## the station from inside, through faces drawn one-sided; a camera outside has open sky along some ray.
+func enclosed(point: Vector3, drum_angle: float, reach: float = 20000.0) -> bool:
+	var turn := Basis(Vector3.BACK, -drum_angle)
+	var in_drum: Vector3 = turn * (point - pivot)
+	for direction: Vector3 in ENCLOSURE_RAYS:
+		if not (_frame.ray_hits(point, direction, reach) or _drum.ray_hits(in_drum, turn * direction, reach)):
+			return false
+	return true
+

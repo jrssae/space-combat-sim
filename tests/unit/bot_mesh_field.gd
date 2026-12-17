@@ -84,6 +84,44 @@ func distance(point: Vector3, reach_m: float) -> float:
 	return best
 
 
+## Whether the ray from `origin` along `direction` (unit length) meets a triangle within `length_m`. It walks the grid cell by cell
+## along the ray (Amanatides and Woo), testing each triangle once.
+func ray_hits(origin: Vector3, direction: Vector3, length_m: float) -> bool:
+	var end: Vector3 = origin + direction * length_m
+	var cell: Vector3i = _cell(origin)
+	var steps := Vector3i(1 if direction.x > 0.0 else -1, 1 if direction.y > 0.0 else -1, 1 if direction.z > 0.0 else -1)
+	var next_t := Vector3(INF, INF, INF)
+	var cell_t := Vector3(INF, INF, INF)
+	for axis: int in 3:
+		if absf(direction[axis]) > 1e-9:
+			var edge: float = (float(cell[axis]) + (1.0 if direction[axis] > 0.0 else 0.0)) * CELL_M
+			next_t[axis] = (edge - origin[axis]) / direction[axis]
+			cell_t[axis] = CELL_M / absf(direction[axis])
+	var tested: Dictionary[int, bool] = {}
+	var t: float = 0.0
+	while t <= length_m:
+		for tri: int in _cells.get(cell, PackedInt32Array()):
+			if tested.has(tri):
+				continue
+			tested[tri] = true
+			if Geometry3D.segment_intersects_triangle(origin, end, _a[tri], _b[tri], _c[tri]) != null:
+				return true
+		var axis: int = 0
+		if next_t.y < next_t[axis]:
+			axis = 1
+		if next_t.z < next_t[axis]:
+			axis = 2
+		t = next_t[axis]
+		next_t[axis] += cell_t[axis]
+		if axis == 0:
+			cell.x += steps.x
+		elif axis == 1:
+			cell.y += steps.y
+		else:
+			cell.z += steps.z
+	return false
+
+
 ## The point of triangle `a b c` nearest `p` (Ericson, Real-Time Collision Detection).
 static func closest_point(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
 	var ab: Vector3 = b - a

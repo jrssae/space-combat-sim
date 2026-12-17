@@ -232,7 +232,6 @@
    "templates": [
     "orbit_left",
     "orbit_front",
-    "orbit_right",
     "orbit_high"
    ]
   },
