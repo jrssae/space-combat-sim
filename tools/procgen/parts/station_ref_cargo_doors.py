@@ -9,8 +9,10 @@ block) with its two cargo pods, lit red as the docking tunnel is behind its door
 
 Leaves sliding up and down would stand past the roof's skin when open (it lies only 90 to 106 m over the axis there), so the
 leaves meet on a vertical seam and slide sideways into the room's side walls, which are solid out to x 337 m: each leaf runs
-10 m into the floor and the roof and 8 m into its wall, and slides ``OPEN_M`` until its teeth are inside the wall. The back
-wall's panelling is two flat maps mirrored about x = 0, so each leaf wears its own half's (``wall_tiles``).
+10 m into the floor and the roof and 8 m into its wall, and slides ``OPEN_M`` until its teeth are inside the wall. The leaves wear
+the room's side walls' panelling at the walls' own scale (``side_wall_tile``; the model maps each side wall flat) and keep the
+docking bay's seam, a V groove with a raised lip following the teeth, but not its grid of raised plates, so they read as the walls
+beside them.
 
 Frames: the station frame (x starboard, y up, z aft from the bow tip), and the leaves' own frame (x along the seam, downward;
 y out from the seam, to starboard; z aft), which ``station_ref_docking``'s leaf builder uses.
@@ -33,12 +35,11 @@ INTO_SIDE_M = 8.0  # and into its side wall, shut
 OPEN_M = ROOM_HALF_X + 0.5 * dock.TOOTH_DEPTH + 1.0  # how far each leaf slides: its teeth end inside the side wall
 SIDE_HULL_X = 337.0  # the side hull's outer skin beside the room: open leaves stay inside it
 LEAF_RANGE_M = 60_000.0  # the leaves are the doors: drawn as far as the hull
-# The plates' rows out from the seam, past the lip, to the side wall (about square plates, as on the docking bay's leaves).
-PANEL_ROWS = tuple(float(v) for v in np.linspace(11.5, ROOM_HALF_X + 6.0, 13))
+SIDE_WALL_Y = (798.0, 859.2)  # the side walls' flat stretch between the floor's and the roof's chamfers
 SPEC = dock.LeafSpec(
     half_x=0.5 * (ROOM_Y[1] - ROOM_Y[0]) + INTO_WALLS_M, far=ROOM_HALF_X + INTO_SIDE_M, half_z=dock.LEAF_HALF_Z,
     tooth_period=dock.TOOTH_PERIOD, tooth_depth=dock.TOOTH_DEPTH, tooth_flat=dock.TOOTH_FLAT, groove=dock.GROOVE_M,
-    lip_w=dock.LIP_W, lip_rise=dock.LIP_RISE, panel_cols=12, panel_rows=PANEL_ROWS, panel_gap=dock.PANEL_GAP,
+    lip_w=dock.LIP_W, lip_rise=dock.LIP_RISE, panel_cols=0, panel_rows=(), panel_gap=dock.PANEL_GAP,
     panel_rises=dock.PANEL_RISES)
 BACK_WALL_Z = ROOM_Z[1]
 # A bulkhead of the model under the room, 24 m before the back wall: its top edge stands 6.9 m above the room's floor, a dark
@@ -82,28 +83,27 @@ def to_leaves(points: np.ndarray) -> np.ndarray:
     return rel @ turn()[:, :2]
 
 
-def wall_tiles(positions: np.ndarray, atlas_uvs: np.ndarray) -> tuple[dock.WallTile, dock.WallTile]:
-    """The back wall's panelling, starboard half and port half, in the leaves' frame: ``positions`` (n x 3 x 3, station frame) the
-    frame's faces, ``atlas_uvs`` (n x 3 x 2) their place in the frame's atlas. The model maps each half flat."""
+def side_wall_tile(positions: np.ndarray, atlas_uvs: np.ndarray) -> dock.WallTile:
+    """The room's starboard side wall's panelling in the leaves' frame, to wear at the wall's own scale: ``positions`` (n x 3 x 3,
+    station frame) the frame's faces, ``atlas_uvs`` (n x 3 x 2) their place in the frame's atlas. A point on a leaf takes the wall's
+    paint at the same height (along the seam) and at its distance from the seam taken as metres aft of the room's front (across)."""
     c = positions.mean(axis=1)
     n = np.cross(positions[:, 1] - positions[:, 0], positions[:, 2] - positions[:, 0])
     length = np.maximum(np.linalg.norm(n, axis=1), 1e-9)
-    wall = ((np.abs(c[:, 2] - BACK_WALL_Z) < 1.0) & (n[:, 2] / length < -0.99) & (np.abs(c[:, 0]) < ROOM_HALF_X + 1.0)
-            & (c[:, 1] > ROOM_Y[0] - 1.0) & (c[:, 1] < ROOM_Y[1] + 1.0))
-    tiles = []
-    for side in (1.0, -1.0):
-        pick = wall & (c[:, 0] * side > 0.0)
-        if not pick.any():
-            raise ValueError("no back wall in the cargo bay")
-        tiles.append(dock.flat_tile(to_leaves(positions[pick].reshape(-1, 3)), atlas_uvs[pick].reshape(-1, 2)))
-    return tiles[0], tiles[1]
+    pick = ((np.abs(c[:, 0] - ROOM_HALF_X) < 1.0) & (n[:, 0] / length < -0.99) & (c[:, 2] > ROOM_Z[0]) & (c[:, 2] < ROOM_Z[1])
+            & (c[:, 1] > SIDE_WALL_Y[0]) & (c[:, 1] < SIDE_WALL_Y[1]))
+    if not pick.any():
+        raise ValueError("no side wall in the cargo bay")
+    corners = positions[pick].reshape(-1, 3)
+    st = np.column_stack([SEAM_Y - corners[:, 1], corners[:, 2] - ROOM_Z[0]])
+    return dock.flat_tile(st, atlas_uvs[pick].reshape(-1, 2))
 
 
-def kinds(tiles: tuple[dock.WallTile, dock.WallTile], shift: np.ndarray) -> list[PropKind]:
-    """The two leaves, built in their section's frame (``shift``), each wearing its half of the back wall. Inside the bay, out of the
-    sun, drawn with the hull's material; they are the doors, drawn as far as the hull."""
+def kinds(tile: dock.WallTile, shift: np.ndarray) -> list[PropKind]:
+    """The two leaves, built in their section's frame (``shift``), wearing the side walls' panelling. Inside the bay, out of the sun,
+    drawn with the hull's material; they are the doors, drawn as far as the hull."""
     return [PropKind(kind(starboard), dock.leaf(starboard, tile, placed(shift), SPEC), LEAF_RANGE_M, interior=True,
-                     hull_surface=True) for starboard, tile in ((True, tiles[0]), (False, tiles[1]))]
+                     hull_surface=True) for starboard in (True, False)]
 
 
 def groups(section: str) -> list[PropGroup]:
@@ -112,5 +112,5 @@ def groups(section: str) -> list[PropGroup]:
 
 
 __all__ = ["BACK_WALL_Z", "BULKHEAD_TOP_Y", "BULKHEAD_Z", "DOORS_Z", "groups", "INTO_SIDE_M", "INTO_WALLS_M", "kind", "kinds",
-           "LEAF_RANGE_M", "OPEN_M", "placed", "ROOM_HALF_X", "ROOM_Y", "ROOM_Z", "SEAM_Y", "SIDE_HULL_X", "SPEC", "sunk", "to_leaves",
-           "turn", "UNDER_FLOOR_M", "wall_tiles"]
+           "LEAF_RANGE_M", "OPEN_M", "placed", "ROOM_HALF_X", "ROOM_Y", "ROOM_Z", "SEAM_Y", "SIDE_HULL_X", "side_wall_tile", "SPEC", "sunk",
+           "to_leaves", "turn", "UNDER_FLOOR_M"]

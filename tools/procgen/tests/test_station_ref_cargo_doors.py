@@ -108,8 +108,8 @@ class StationRefCargoDoorsTest(unittest.TestCase):
             self.assertAlmostEqual(float(v[:, 1].min()), cargo.SEAM_Y - cargo.SPEC.half_x, places=4)
             self.assertAlmostEqual(float(v[:, 1].max()), cargo.SEAM_Y + cargo.SPEC.half_x, places=4)
 
-    def test_the_leaves_wear_each_its_half_of_the_back_wall_drawn_as_hull(self) -> None:
-        kinds = cargo.kinds((TILE, TILE), np.zeros(3))
+    def test_the_leaves_wear_the_side_walls_drawn_as_hull(self) -> None:
+        kinds = cargo.kinds(TILE, np.zeros(3))
         self.assertEqual([k.name for k in kinds], ["cargo_door_leaf_starboard", "cargo_door_leaf_port"])
         for k in kinds:
             self.assertTrue(k.hull_surface and k.interior)
@@ -117,33 +117,36 @@ class StationRefCargoDoorsTest(unittest.TestCase):
         groups = cargo.groups("bow_ring")
         self.assertEqual([g.kind for g in groups], [k.name for k in kinds])
 
-    def test_each_half_of_the_back_wall_is_read_as_its_own_flat_map(self) -> None:
-        # Two halves mirrored about x = 0, as the model maps them: u runs up, v outward from the seam.
+    def test_the_leaves_keep_the_docking_seam_but_no_grid_of_plates(self) -> None:
+        """Every face of a leaf lies in its middle (the groove's foot), on a face or on the lip: no plate stands proud of it."""
+        shift = np.zeros(3)
+        mesh = dock.leaf(True, TILE, cargo.placed(shift), cargo.SPEC)
+        depth = np.abs(mesh.vertices[:, 2] - cargo.DOORS_Z)
+        levels = {0.0, cargo.SPEC.half_z, cargo.SPEC.half_z + cargo.SPEC.lip_rise}
+        self.assertTrue(all(min(abs(d - lv) for lv in levels) < 1e-6 for d in depth))
+        self.assertTrue((np.abs(depth - (cargo.SPEC.half_z + cargo.SPEC.lip_rise)) < 1e-6).any(), "the lip beside the seam")
+
+    def test_the_side_wall_is_read_as_one_flat_map_at_its_own_scale(self) -> None:
+        # The starboard wall facing into the room (-x), u along z and v up the wall.
         tris, uvs = [], []
-        for side in (1.0, -1.0):
-            for x0, x1 in ((0.0, 70.0), (70.0, 145.4)):
-                for y0, y1 in ((767.2, 830.0), (830.0, 887.9)):
-                    quad = [(x0, y0), (x1, y0), (x1, y1)], [(x0, y0), (x1, y1), (x0, y1)]
-                    for tri in quad:
-                        tris.append([[side * x, y, cargo.BACK_WALL_Z] for x, y in tri])
-                        uvs.append([[0.1 - 8.5e-5 * (y - 767.2), 0.01 + 8.3e-5 * x] for x, y in tri])
-        tris_a = np.asarray(tris)
-        # Faces toward the mouth (-z): wind them so.
+        for z0, z1 in ((1131.0, 1300.0), (1300.0, 1420.5)):
+            for y0, y1 in ((798.2, 830.0), (830.0, 859.0)):
+                for tri in ([(z0, y0), (z1, y0), (z1, y1)], [(z0, y0), (z1, y1), (z0, y1)]):
+                    tris.append([[cargo.ROOM_HALF_X, y, z] for z, y in tri])
+                    uvs.append([[0.13 + 1.8e-5 * (z - 1131.0), 0.03 + 8.0e-5 * (y - 798.2)] for z, y in tri])
+        tris_a, uvs_a = np.asarray(tris), np.asarray(uvs)
         n = np.cross(tris_a[:, 1] - tris_a[:, 0], tris_a[:, 2] - tris_a[:, 0])
-        flip = n[:, 2] > 0.0
+        flip = n[:, 0] > 0.0
         tris_a[flip] = tris_a[flip][:, ::-1]
-        uvs_a = np.asarray(uvs)
         uvs_a[flip] = uvs_a[flip][:, ::-1]
-        starboard, port = cargo.wall_tiles(tris_a, uvs_a)
-        for tile, side in ((starboard, 1.0), (port, -1.0)):
-            self.assertAlmostEqual(tile.width, cargo.ROOM_Y[1] - cargo.ROOM_Y[0], places=3)
-            self.assertAlmostEqual(tile.height, cargo.ROOM_HALF_X, places=3)
-            # A point on the wall maps where the model puts it.
-            x, y = side * 100.0, 800.0
-            along, out = cargo.to_leaves(np.array([[x, y, cargo.BACK_WALL_Z]]))[0]
-            u, v = tile.uv(along - tile.left, out - tile.bottom)
-            self.assertAlmostEqual(u, 0.1 - 8.5e-5 * (y - 767.2), places=6)
-            self.assertAlmostEqual(v, 0.01 + 8.3e-5 * abs(x), places=6)
+        tile = cargo.side_wall_tile(tris_a, uvs_a)
+        self.assertAlmostEqual(tile.width, 859.0 - 798.2, places=3)
+        self.assertAlmostEqual(tile.height, 1420.5 - 1131.0, places=3)
+        # A point on a leaf at the wall's height takes the wall's paint there, its distance out from the seam as metres aft.
+        along, out = cargo.SEAM_Y - 820.0, 50.0
+        u, v = tile.uv(along - tile.left, out - tile.bottom)
+        self.assertAlmostEqual(u, 0.13 + 1.8e-5 * 50.0, places=6)
+        self.assertAlmostEqual(v, 0.03 + 8.0e-5 * (820.0 - 798.2), places=6)
 
 
 @unittest.skipIf(station.missing(), station.missing() or "")

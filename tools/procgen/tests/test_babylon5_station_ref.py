@@ -315,7 +315,8 @@ class StationRefBuildTests(unittest.TestCase):
                 for key in ("albedo", "normal", "orm", "emissive"):
                     for file in (surface[key], surface["detail"]["low"][key]):
                         self.assertTrue((self.dir / file).is_file() and (self.dir / f"{file}.import").is_file(), file)
-        self.assertNotIn("props", self.pieces["frame"])
+        frame_groups = {g["kind"]: g["section"] for g in self.pieces["frame"]["props"]["groups"]}
+        self.assertEqual(frame_groups, {"cargo_door_leaf_starboard": "bow_ring", "cargo_door_leaf_port": "bow_ring"}, "the cargo doors")
         self.assertEqual(self.pieces["drum"]["props"]["groups"][0]["section"], "waist", "the Cobra bays' doors and halls")
         sections = {g["kind"]: g["section"] for g in self.pieces["drum"]["props"]["groups"]}
         self.assertEqual((sections["airlock_leaf_upper"], sections["airlock_leaf_lower"]), ("aperture", "aperture"), "the inner doors")
@@ -353,8 +354,9 @@ class StationRefBuildTests(unittest.TestCase):
             self.assertGreaterEqual(written, count)
             self.assertLess(written, 1.03 * count, "only the long shells are cut")
             area = sum(station._areas(m.positions).sum() for m in source) * ref.M_PER_UNIT**2
-            # The opened hatches take some 50,000 m2 off the drum's.
-            self.assertAlmostEqual(sum(t["area_m2"] for t in piece["mesh"]["tiers"]) / area, 1.0, delta=1e-3 if name == "drum" else 1e-5)
+            # The opened hatches take some 50,000 m2 off the drum's; the bulkhead sunk under the cargo bay's floor some 4,000 m2 off
+            # the frame's.
+            self.assertAlmostEqual(sum(t["area_m2"] for t in piece["mesh"]["tiers"]) / area, 1.0, delta=1e-3 if name == "drum" else 5e-5)
             drawn = 0.0
             for s in piece["mesh"]["sections"]:
                 inside = s.get("interior_triangles", 0)

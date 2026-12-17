@@ -66,6 +66,7 @@ func test_the_console_slides_the_leaves_sideways_open_and_the_traffic_shuts_them
 		return
 	assert_eq(doors.leaves.count(), 2, "both leaves are built on the frame")
 	assert_true(doors.leaves.on_hull(), "drawn with their section's hull")
+	assert_eq(doors.leaves.tint, Vector3.ONE, "at the bay walls' own brightness")
 	assert_gt(doors.open_m, 145.4, "each slides past the room's side wall")
 	assert_true(doors.gate.doors.is_shut(), "shut with nothing waiting")
 	var starboard: Vector3 = doors.leaves.leaf_origin(0)

@@ -283,7 +283,7 @@ def _write_piece(out_dir: Path, piece: str, model: Mapping[str, FbxMesh], faces:
 PROP_SECTION = "waist"  # the drum section the Cobra doors lie in
 DOORS_SECTION = "aperture"  # and the one the docking bay's inner doors lie in
 WALL_OBJECT = "Main_Cylinder_Accessories"  # the model's object with the docking tunnel's back wall, whose panelling the doors take
-CARGO_WALL_OBJECT = "Main_Chassis"  # and the one with the cargo bay's back wall, whose panelling its doors take
+CARGO_WALL_OBJECT = "Main_Chassis"  # and the one with the cargo bay's side walls, whose panelling its doors take
 
 
 def cobra_props(out_dir: Path, drum: Mapping[str, Any], model: Mapping[str, FbxMesh]) -> tuple[list[Path], dict[str, Any]]:
@@ -315,10 +315,10 @@ def cargo_door_props(out_dir: Path, frame: Mapping[str, Any], model: Mapping[str
     origin = next(e for e in frame["mesh"]["sections"] if e["name"] == section)["origin"]
     shift = ORIGIN + np.asarray(origin)
     walls = model[CARGO_WALL_OBJECT]
-    tiles = cargo_doors.wall_tiles(ref.to_station(walls.positions), maps_.atlas_uvs(FRAME_ATLAS, walls))
+    tile = cargo_doors.side_wall_tile(ref.to_station(walls.positions), maps_.atlas_uvs(FRAME_ATLAS, walls))
     tris, uvs, texture = cobra.panel_texture(model["Cobra_Bays"], MODEL_DIR / "Textures" / "Cobra_Bay_Color.jpg")
     maps = cobra.prop_maps(cobra.door_cell(tris, uvs, texture))
-    return write_props(out_dir, ASSET_ID, cargo_doors.kinds(tiles, shift), cargo_doors.groups(section), maps,
+    return write_props(out_dir, ASSET_ID, cargo_doors.kinds(tile, shift), cargo_doors.groups(section), maps,
                        cobra.EMISSIVE_STRENGTH, cobra.NEAR_M, cobra.MARGIN_M)
 
 

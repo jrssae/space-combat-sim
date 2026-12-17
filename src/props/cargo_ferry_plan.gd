@@ -55,6 +55,10 @@ const ROLL_DONE_M: float = 80.0
 const ROLL_LENGTH_M: float = 120.0
 ## Its cargo pods may let a block go only while its leading face is this far short of the bay's mouth, m.
 const DROP_SHORT_M: float = 60.0
+## Behind cargo bay doors (the reference station's) the blocks lie side by side, each on a lane of its own: the lanes' offsets from
+## the middle of the bay's clear box, (x, y) m. Wide apart enough for the widest block (a Saturn 3's, 45 m by 17 m) and clear of the
+## free pods' lanes on the bay's line.
+const SLOTS: Array[Vector2] = [Vector2(-38.0, 22.0), Vector2(38.0, 22.0), Vector2(-38.0, -22.0), Vector2(38.0, -22.0)]
 ## The convoy (M10-T101, Q131): a cargo pod waiting at its hold keeps its centre this far from another block carried past and from
 ## another pod's way, m; the check looks this far past the stern, where every block has joined the bay's line.
 const CRAFT_CLEAR_M: float = 9.0
@@ -87,6 +91,8 @@ var pod_boxes: Array[AABB] = []
 ## `for_freighter`: the pods' trips in unloading order (loading is the reverse), and the bay's middle the pods fly through.
 var trips: Array[CargoTrip] = []
 var bay_mid: Vector3 = Vector3.ZERO
+## Whether the bay has doors, so its blocks take side-by-side lanes (`SLOTS`) rather than the bay's line.
+var slotted: bool = false
 ## The stern's z (station frame), and beyond it (+Z) where every block's way has joined the bay's line.
 var stern_z: float = 0.0
 var line_z: float = 0.0
@@ -189,6 +195,7 @@ static func for_freighter(bay: Dictionary, chunks: Array[Dictionary], collision:
 	plan.wall_z = clear_max.z + 2.0
 	plan.lane_y = plan.entry.y
 	plan.bay_mid = (clear_min + clear_max) * 0.5
+	plan.slotted = bay.get("cargo_bay_doors") is Vector3
 	var xf: Transform3D = plan.freighter_transform()
 	var pods: Array[Dictionary] = []
 	for entry: Dictionary in chunks:
@@ -229,12 +236,13 @@ static func for_freighter(bay: Dictionary, chunks: Array[Dictionary], collision:
 	plan.line_z = stern_z + longest * 0.5 + STERN_MARGIN_M + CARRY_BLEND_M
 	plan._checks = CargoFerryConflicts.new(plan.trips, stern_z, plan.line_z)
 	var obstacles_of: Array = []
+	var slots: Array[int] = plan._slots_for(pods, order)
 	for n: int in order.size():
 		var obstacles: Array[AABB] = fixed.duplicate()
 		for later: int in range(n + 1, order.size()):
 			obstacles.append(pods[order[later]]["box"])
 		obstacles_of.append(obstacles)
-		var trip: CargoTrip = plan._trip(pods[order[n]], obstacles, stern_z, [], n)
+		var trip: CargoTrip = plan._trip(pods[order[n]], obstacles, stern_z, [], n, slots[n])
 		if trip == null:
 			return plan
 		plan.trips.append(trip)
@@ -247,7 +255,7 @@ static func for_freighter(bay: Dictionary, chunks: Array[Dictionary], collision:
 				wide.append_array(plan._checks.sweep(plan.trips[a]))
 		if wide.is_empty():
 			continue
-		var wider: CargoTrip = plan._trip(pods[order[n]], obstacles_of[n], stern_z, wide, n)
+		var wider: CargoTrip = plan._trip(pods[order[n]], obstacles_of[n], stern_z, wide, n, slots[n])
 		if wider != null:
 			plan.trips[n] = wider
 			plan._checks.reset()
@@ -278,8 +286,32 @@ func clear_z(a: int, b: int) -> float:
 # One pod's trip, keeping clear of `obstacles` (the Saturn's boxes and the pods still on it, station frame), its pods' ways in
 # from the side kept wide of `wide` (another block's way off the hull); `rank` is its place in the plan's order. Null and `error`
 # when no lift off the hull clears them.
-func _trip(pod: Dictionary, obstacles: Array[AABB], stern_z: float, wide: Array[AABB] = [], rank: int = 0) -> CargoTrip:
+## Each block's lane behind the doors (in `order`), or -1 each for a bay without doors: the free lane on the block's own side of the
+## Saturn, first come first served; past four they take the lanes again in turn.
+func _slots_for(pods: Array[Dictionary], order: Array[int]) -> Array[int]:
+	var out: Array[int] = []
+	var taken: Array[int] = []
+	for n: int in order.size():
+		if not slotted:
+			out.append(-1)
+			continue
+		if taken.size() == SLOTS.size():
+			out.append(out[n - SLOTS.size()])
+			continue
+		var across: Vector3 = (pods[order[n]]["box"] as AABB).get_center() - hold
+		var side := Vector2(across.x, across.y).normalized()
+		var best: int = -1
+		for k: int in SLOTS.size():
+			if not taken.has(k) and (best < 0 or SLOTS[k].normalized().dot(side) > SLOTS[best].normalized().dot(side) + 1e-6):
+				best = k
+		taken.append(best)
+		out.append(best)
+	return out
+
+
+func _trip(pod: Dictionary, obstacles: Array[AABB], stern_z: float, wide: Array[AABB] = [], rank: int = 0, slot: int = -1) -> CargoTrip:
 	var trip := CargoTrip.new()
+	trip.slot = slot
 	var box: AABB = pod["box"]
 	var local: AABB = pod["local"]
 	trip.pod_name = pod["name"]
@@ -338,7 +370,8 @@ func _trip(pod: Dictionary, obstacles: Array[AABB], stern_z: float, wide: Array[
 	var slid: Vector3 = c0 + axis * slide
 	var p1: Vector3 = slid + outboard * lift
 	var gate_z: float = stern_z + half.z + STERN_MARGIN_M
-	var lane := Vector2(bay_mid.x, bay_mid.y)
+	var lane := Vector2(bay_mid.x, bay_mid.y) + (SLOTS[slot] if slot >= 0 else Vector2.ZERO)
+	trip.lane_from_z = gate_z + CARRY_BLEND_M
 	# Off the hull in straight moves (it stops at each corner), then a smooth way to the bay.
 	var off := PackedVector3Array([c0])
 	if slide > 0.0:

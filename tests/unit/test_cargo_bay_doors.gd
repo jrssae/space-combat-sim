@@ -2,7 +2,7 @@ extends GutTest
 ## The reference station's cargo bay doors as the cargo pods' traffic sees them (`CargoDoorGate`): they open for a mover waiting to
 ## cross and shut for one waiting at the back wall, stay open while anything is in the doorway, and every Saturn's unload and load
 ## runs through them: blocks and pods cross the doors' plane only while they stand open, go into the back wall or come out of it
-## only while they are shut, one block at a time lies behind them, and the job still finishes.
+## only while they are shut, up to four blocks lie behind them side by side, one on each lane there, and the job still finishes.
 
 const DT: float = 0.1
 const LIMIT_S: float = 1800.0
@@ -10,12 +10,13 @@ const HULLS: Array[String] = ["saturn_3_freighter", "saturn_4_transport", "satur
 
 var bay: Dictionary = {}
 ## Over a run: ticks something lay across the doors' plane, and those where the doors were not open then; what came out of or went
-## into the wall, and while the doors were not shut; the most blocks behind them at once.
+## into the wall, and while the doors were not shut; the most blocks behind them at once, and two of them on one lane or touching.
 var crossing_ticks: int = 0
 var crossing_unopen: Array[String] = []
 var wall_changes: int = 0
 var wall_unshut: Array[String] = []
 var most_behind: int = 0
+var crowded: Array[String] = []
 var _seen: Dictionary = {}
 
 
@@ -30,6 +31,7 @@ func before_each() -> void:
 	wall_changes = 0
 	wall_unshut.clear()
 	most_behind = 0
+	crowded.clear()
 	_seen = {}
 
 
@@ -64,6 +66,20 @@ func test_the_doors_open_for_a_mover_waiting_and_shut_for_one_at_the_wall() -> v
 		gate.report(&"b", CargoDoorGate.WALL)
 		gate.step(DT)
 	assert_true(gate.may_wall(), "shut: into the wall")
+
+
+func test_open_they_stay_so_for_a_block_still_coming_in() -> void:
+	var gate := _gate_at(0.0, 100.0)
+	gate.report(&"b", CargoDoorGate.WALL | CargoDoorGate.COMING)
+	assert_false(gate.target_open(), "shut, they stay shut for the wall")
+	for i: int in 12:
+		gate.report(&"b", CargoDoorGate.PASS)
+		gate.step(DT)
+	assert_true(gate.doors.is_open())
+	gate.report(&"b", CargoDoorGate.WALL | CargoDoorGate.PASS | CargoDoorGate.COMING)
+	assert_true(gate.target_open(), "open, they wait for the block on its way")
+	gate.report(&"b", CargoDoorGate.WALL | CargoDoorGate.PASS)
+	assert_false(gate.target_open(), "then shut for the wall")
 
 
 func test_a_claim_lapses_when_its_source_stops_telling_it() -> void:
@@ -124,7 +140,10 @@ func test_every_saturn_both_ways_passes_only_open_doors_and_works_only_behind_sh
 			assert_eq(crossing_unopen, [] as Array[String], "%s: crossed only while open" % label)
 			assert_gt(wall_changes, 0, "%s: things went into the wall or came out" % label)
 			assert_eq(wall_unshut, [] as Array[String], "%s: in and out of the wall only while shut" % label)
-			assert_eq(most_behind, 1, "%s: one block at a time behind the doors" % label)
+			assert_between(most_behind, 1, job.gate.most_behind, "%s: no more blocks behind the doors than the room takes" % label)
+			if loading:
+				assert_eq(most_behind, mini(plan.trips.size(), job.gate.most_behind), "%s: all go out together" % label)
+			assert_eq(crowded, [] as Array[String], "%s: one block on each lane behind the doors, none touching" % label)
 			gut.p("%s with the doors: %.0f s" % [label, t])
 
 
@@ -146,6 +165,8 @@ func _check(job: CargoFerryJob, at: String) -> void:
 	var gate: CargoDoorGate = job.gate
 	var crossing: Array[String] = []
 	var behind: int = 0
+	var boxes: Array[AABB] = []
+	var lanes: Array[int] = []
 	for i: int in job.pods.size():
 		var p: FerryPod = job.pods[i]
 		var box: AABB = p.trip.pose_at(p.s) * AABB(-p.trip.size * 0.5, p.trip.size)
@@ -153,6 +174,14 @@ func _check(job: CargoFerryJob, at: String) -> void:
 			crossing.append("block %d" % i)
 		if not p.inside_wall() and box.end.z > gate.plane_z and not (p.done() and p.aboard()):
 			behind += 1
+			if lanes.has(p.trip.slot):
+				crowded.append("block %d shares lane %d at %s" % [i, p.trip.slot, at])
+			lanes.append(p.trip.slot)
+		if not p.done():
+			for k: int in boxes.size():
+				if boxes[k].intersects(box):
+					crowded.append("block %d touches another at %s" % [i, at])
+			boxes.append(box)
 		_seen_change("block %d" % i, p.inside_wall(), at, gate)
 	for k: int in job.crew.size():
 		var m: CargoPodMotion = job.crew[k]

@@ -20,8 +20,8 @@ extends RefCounted
 ## **An abort** (`abort`) keeps the blocks already carried; a block in a pod's grip goes back where it came from, the rest stay.
 ##
 ## **The cargo bay's doors** (the reference station's, `gate`): its blocks and pods cross the doors' plane only while they stand
-## open, go into the back wall or come out of it only while they are shut, and one block at a time lies behind them
-## (`CargoDoorGate`). The job tells the doors what waits where each tick; `CargoLoadTime`'s off-screen run has the job step its own
+## open, go into the back wall or come out of it only while they are shut, and up to four blocks lie behind them, side by side,
+## one on each lane there (`CargoDoorGate`, `CargoFerryPlan.SLOTS`). The job tells the doors what waits where each tick; `CargoLoadTime`'s off-screen run has the job step its own
 ## doors (`steps_gate`), so the time it gives counts them.
 
 ## The most cargo pods one freighter's job sends out (B5's convoy, Q131).
@@ -351,14 +351,18 @@ func _door_rules() -> void:
 	var flags: int = 0
 	for m: CargoPodMotion in crew:
 		flags |= gate.rule_craft(m)
-	# A block let out of the wall this tick lies behind the doors for the blocks after it.
-	var let_out: bool = false
+	# A block let out of the wall this tick lies behind the doors for the blocks after it. Each lane there holds one block, the room
+	# at most `gate.most_behind`.
+	var let_out: Array[int] = []
 	for i: int in pods.size():
 		var p: FerryPod = pods[i]
-		var taken: bool = let_out
+		var count: int = let_out.size()
+		var taken: bool = let_out.has(p.trip.slot)
 		for j: int in pods.size():
-			taken = taken or (j != i and gate.behind(pods[j]))
-		var rule: Dictionary = gate.rule_block(p, taken)
+			if j != i and gate.behind(pods[j]):
+				count += 1
+				taken = taken or pods[j].trip.slot == p.trip.slot
+		var rule: Dictionary = gate.rule_block(p, taken or count >= gate.most_behind)
 		flags |= int(rule["flags"])
 		if p.done():
 			continue
@@ -366,7 +370,8 @@ func _door_rules() -> void:
 			p.room_m = 0.0
 		elif not is_inf(float(rule["limit"])):
 			p.room_m = minf(p.room_m, p.room_to(float(rule["limit"])))
-		let_out = let_out or (p.dir < 0.0 and p.inside_wall() and p.room_m > 0.0)
+		if p.dir < 0.0 and p.inside_wall() and p.room_m > 0.0:
+			let_out.append(p.trip.slot)
 	gate.report(self, flags)
 
 
@@ -383,7 +388,7 @@ func _room(i: int, flying_out: bool, homing: bool) -> float:
 		var limit: float = INF
 		for j: int in pods.size():
 			var q: FerryPod = pods[j]
-			if j == i or q.done() or q.inside_wall() or not _ahead(q, j, p, i, 1.0):
+			if j == i or q.done() or q.inside_wall() or _beside(q, p) or not _ahead(q, j, p, i, 1.0):
 				continue
 			limit = minf(limit, q.rear_z() - GAP_M)
 		if flying_out and not p.returning and p.front_z() <= lane_z - LANE_SHORT_M + 1.0:
@@ -396,7 +401,7 @@ func _room(i: int, flying_out: bool, homing: bool) -> float:
 	var low: float = -INF
 	for j: int in pods.size():
 		var q: FerryPod = pods[j]
-		if j == i or q.done() or (q.centre_z() <= lane_z and not _waits_on(i, j)) or not _out_first(q, j, p, i):
+		if j == i or q.done() or (q.centre_z() <= lane_z and not _waits_on(i, j)) or _beside(q, p) or not _out_first(q, j, p, i):
 			continue
 		low = maxf(low, q.front_z() + GAP_M)
 	# Loading, a block in a block's way comes no nearer than the pods of that one need until it is on and they have backed off.
@@ -473,6 +478,11 @@ func _out_first(q: FerryPod, j: int, p: FerryPod, i: int) -> bool:
 	if _waits_on(j, i) != _waits_on(i, j):
 		return _waits_on(i, j)
 	return j < i
+
+
+# Whether blocks `q` and `p` are out of each other's way: both on lanes of their own toward the bay's doors.
+static func _beside(q: FerryPod, p: FerryPod) -> bool:
+	return q.trip.slot != p.trip.slot and q.centre_z() >= q.trip.lane_from_z and p.centre_z() >= p.trip.lane_from_z
 
 
 # Whether block `q` (index `j`) is ahead of block `p` (index `i`) going `way` (+1 toward the bay); level blocks go in order.

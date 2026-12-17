@@ -2,8 +2,9 @@ class_name CargoDoorGate
 extends RefCounted
 ## The cargo bay's doors as the cargo pods' traffic sees them (the reference Babylon 5, `cargo_bay_doors`): a block or a cargo pod
 ## crosses the doors' plane only while they stand open, sinks into the bay's back wall or comes out of it only while they are shut,
-## and one block at a time lies behind them. The doors open for anything waiting at them and shut once nothing is in the doorway and
-## something waits at the wall (or nothing waits at all). Pure: whoever flies the pods tells it, each tick, what waits where
+## and up to `most_behind` blocks lie behind them, one on each of the lanes there (`CargoFerryPlan.SLOTS`). The doors open for
+## anything waiting at them and shut once nothing is in the doorway and something waits at the wall (or nothing waits at all); open,
+## they stay so for a block still on its way in, so blocks close behind each other go in together. Pure: whoever flies the pods tells it, each tick, what waits where
 ## (`report`, from `rule_craft` and `rule_block`), and whoever owns it steps it (`StationCargoDoors` in play, the job itself in
 ## `CargoLoadTime`'s off-screen run). Timing from `data/station/cargo_doors.json`.
 
@@ -12,6 +13,8 @@ const DATA_PATH: String = "res://data/station/cargo_doors.json"
 const PASS: int = 1
 const DOORWAY: int = 2
 const WALL: int = 4
+## A block on its way to the open doors, its lane behind them free: they stay open for it though something waits at the wall.
+const COMING: int = 8
 ## A claim counts for this many steps after it was made (the doors and the traffic step in either order).
 const CLAIM_STEPS: int = 2
 const EPS_M: float = 0.01
@@ -27,6 +30,8 @@ var ask_m: float = 120.0
 var commit_m: float = 40.0
 ## Short of the back wall, where a mover waits for the doors to shut before it goes in, m.
 var wall_gap_m: float = 1.0
+## The most blocks behind the doors at once (each on a lane of its own).
+var most_behind: int = 4
 var doors := AirlockDoors.new()
 
 var _claims: Dictionary = {}  # source -> [flags, step]
@@ -56,6 +61,7 @@ func load_data() -> void:
 	clear_m = maxf(float(data.get("clear_m", clear_m)), 0.0)
 	ask_m = maxf(float(data.get("ask_m", ask_m)), 0.0)
 	commit_m = maxf(float(data.get("commit_m", commit_m)), 0.0)
+	most_behind = maxi(int(data.get("most_behind", most_behind)), 1)
 
 
 ## What `source` (a job, the pod fleet) has waiting this tick: `PASS`, `DOORWAY` and `WALL` or'd together.
@@ -79,7 +85,8 @@ func claims() -> int:
 
 
 ## Whether the doors should stand open: always while something is in the doorway; else for something waiting to cross, unless
-## something waits at the wall (they shut for that first). The console can hold them either way.
+## something waits at the wall (they shut for that first) and no block, open, is still on its way in. The console can hold them
+## either way.
 func target_open() -> bool:
 	match doors.mode:
 		AirlockDoors.Mode.OPEN:
@@ -87,7 +94,11 @@ func target_open() -> bool:
 		AirlockDoors.Mode.SHUT:
 			return false
 	var flags: int = claims()
-	return flags & DOORWAY != 0 or (flags & PASS != 0 and flags & WALL == 0)
+	if flags & DOORWAY != 0:
+		return true
+	if flags & WALL != 0:
+		return flags & COMING != 0 and doors.has_ask(&"traffic")
+	return flags & PASS != 0
 
 
 ## Moves the doors `delta` seconds toward where they are wanted.
@@ -207,7 +218,7 @@ func _edges_of(route: BotRoute) -> PackedFloat64Array:
 
 ## The door rules for block `p` this tick: `{flags, hold, limit}`. `hold` keeps it where it is (it may not come out of the wall
 ## now); `limit` is the station z its leading face may reach (toward the wall its front, toward the hull its back; INF or -INF for
-## none). `room_taken`: another block lies behind the doors.
+## none). `room_taken`: another block lies on its lane behind the doors, or the room is full.
 func rule_block(p: FerryPod, room_taken: bool) -> Dictionary:
 	var out: Dictionary = {"flags": 0, "hold": false, "limit": INF if p.dir > 0.0 else -INF}
 	if p.done():
@@ -224,12 +235,12 @@ func rule_block(p: FerryPod, room_taken: bool) -> Dictionary:
 			var ahead: float = plane_z - clear_m - hi
 			if not may_cross() or room_taken:
 				out["limit"] = plane_z - clear_m - reach
-				if ahead <= ask_m and p.holding.has(1):
+				if ahead <= ask_m and p.holding.has(1) and not room_taken:
 					flags |= PASS
 			elif ahead <= commit_m:
 				flags |= DOORWAY
 			elif ahead <= ask_m and p.holding.has(1):
-				flags |= PASS
+				flags |= PASS | (COMING if p.room_m > EPS_M else 0)
 		elif lo >= plane_z + clear_m - EPS_M:
 			if hi >= at_wall - 0.5:
 				flags |= WALL

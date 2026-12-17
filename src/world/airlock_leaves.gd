@@ -21,6 +21,8 @@ var _leaves: Array[Dictionary] = []
 var _offset: float = -1.0
 ## The way the upper leaf slides open, in its section's frame (the bay's up).
 var slide: Vector3 = Vector3.UP
+## The tint hull-surfaced leaves are drawn with (`HULL_TINT` for the docking bay's; the cargo bay's wear their walls' paint as is).
+var tint: Vector3 = HULL_TINT
 
 
 ## The leaves among `piece`'s props (the drum's `RenderPiece`), sliding along `up`: the docking bay's, or the `kinds` named (the
@@ -86,7 +88,7 @@ func dress() -> void:
 			continue
 		var material: Material = from.get_surface_override_material(0)
 		node.material_override = material if material != null else from.mesh.surface_get_material(0)
-		node.set_instance_shader_parameter(ALBEDO_TINT, HULL_TINT)
+		node.set_instance_shader_parameter(ALBEDO_TINT, tint)
 	_offset = -1.0
 	set_offset(0.0)
 

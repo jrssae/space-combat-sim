@@ -27,6 +27,7 @@ static func make(station: Station) -> StationCargoDoors:
 	made.open_m = float(bay.get("cargo_bay_doors_open_m", made.open_m))
 	made.leaves = AirlockLeaves.find(station.frame_piece, bay.get("cargo_bay_doors_across", Vector3.RIGHT) as Vector3,
 			AirlockLeaves.CARGO_KINDS)
+	made.leaves.tint = Vector3.ONE  # the side walls' paint at the walls' own brightness
 	return made
 
 
