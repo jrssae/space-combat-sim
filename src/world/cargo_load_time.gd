@@ -43,8 +43,13 @@ static func reset() -> void:
 ## planned.
 static func job_seconds(type: StringName, loading: bool, step_s: float = STEP_S,
 		blocks: PackedStringArray = PackedStringArray()) -> float:
+	return job_seconds_at(_cargo_bay(), type, loading, step_s, blocks)
+
+
+## The same at the cargo bay `bay` (a station's hardpoints' `cargo_bay`).
+static func job_seconds_at(bay: Dictionary, type: StringName, loading: bool, step_s: float = STEP_S,
+		blocks: PackedStringArray = PackedStringArray()) -> float:
 	var spec: ShipSpec = ShipCatalog.spec_for(type) if ShipCatalog.has_type(type) else null
-	var bay: Dictionary = _cargo_bay()
 	if spec == null or bay.is_empty():
 		return 0.0
 	var dir: String = ShipSpec.ASSET_ROOT.path_join(spec.asset_id)

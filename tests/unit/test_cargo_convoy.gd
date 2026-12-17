@@ -115,7 +115,7 @@ func test_every_saturn_both_ways_keeps_its_convoy_apart_and_is_much_quicker() ->
 			assert_lt(t, float(OLD_S[hull][1 if loading else 0]) * 0.7, "%s: %.0f s, well inside the old time" % [label, t])
 			if TWO_WAVES_S.has(hull):
 				assert_lt(t, float(TWO_WAVES_S[hull][1 if loading else 0]) * 0.8, "%s: %.0f s, well inside two waves" % [label, t])
-			assert_almost_eq(CargoLoadTime.job_seconds(StringName(hull), loading, DT), t, DT * 1.5,
+			assert_almost_eq(CargoLoadTime.job_seconds_at(BAY, StringName(hull), loading, DT), t, DT * 1.5,
 					"%s: the work's one time source runs the same convoy" % label)
 			assert_gt(least_block, 1.0, "%s: blocks never touch (%.1f m)" % [label, least_block])
 			assert_gte(least_craft, CRAFT_GAP_M, "%s: pods keep apart (%.1f m)" % [label, least_craft])
@@ -169,9 +169,9 @@ func test_a_partly_done_job_carries_only_the_blocks_named() -> void:
 	job.berth()
 	var t: float = _run(job, 600.0)
 	assert_eq(job.delivered_names(), PackedStringArray(["pods_r"]))
-	assert_almost_eq(CargoLoadTime.job_seconds(&"saturn_4_transport", false, DT, PackedStringArray(["pods_r"])), t, DT * 1.5,
+	assert_almost_eq(CargoLoadTime.job_seconds_at(BAY, &"saturn_4_transport", false, DT, PackedStringArray(["pods_r"])), t, DT * 1.5,
 			"its time counts only that block")
-	assert_lt(t, CargoLoadTime.job_seconds(&"saturn_4_transport", false, DT), "less than the whole set")
+	assert_lt(t, CargoLoadTime.job_seconds_at(BAY, &"saturn_4_transport", false, DT), "less than the whole set")
 
 
 func test_an_unloading_abort_keeps_the_block_carried_and_sets_the_one_in_a_grip_back_on() -> void:

@@ -214,7 +214,7 @@ func test_the_cargo_is_done_as_the_last_block_goes_on_before_its_crew_is_home() 
 	var t: float = _run(job, LIMIT_S, false, func() -> bool: return job.cargo_done())
 	assert_true(job.cargo_done(), "every tank on the hull (%.0f s)" % t)
 	assert_false(job.crew_inside(), "its crew still flying home")
-	assert_almost_eq(CargoLoadTime.job_seconds(&"saturn_4_tanker", true, DT), t, 0.5,
+	assert_almost_eq(CargoLoadTime.job_seconds_at(BAY, &"saturn_4_tanker", true, DT), t, 0.5,
 			"the work's time ends there too, not with the crew home")
 
 

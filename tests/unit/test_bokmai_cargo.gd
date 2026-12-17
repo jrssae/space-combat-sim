@@ -148,11 +148,11 @@ func test_the_bokmai_has_its_own_time_both_ways() -> void:
 		return
 	CargoLoadTime.reset()
 	for loading: bool in [false, true]:
-		var seconds: float = CargoLoadTime.job_seconds(&"brakiri_bokmai", loading, DT)
+		var seconds: float = CargoLoadTime.job_seconds_at(BAY, &"brakiri_bokmai", loading, DT)
 		assert_gt(seconds, 0.0, "the cargo pods' job runs (%s)" % ("loading" if loading else "unloading"))
 		assert_lt(seconds, CargoLoadTime.LIMIT_S, "and ends")
-	var part: float = CargoLoadTime.job_seconds(&"brakiri_bokmai", false, DT, PackedStringArray(["pod_aft"]))
-	assert_lt(part, CargoLoadTime.job_seconds(&"brakiri_bokmai", false, DT), "one pod off takes less than all three")
+	var part: float = CargoLoadTime.job_seconds_at(BAY, &"brakiri_bokmai", false, DT, PackedStringArray(["pod_aft"]))
+	assert_lt(part, CargoLoadTime.job_seconds_at(BAY, &"brakiri_bokmai", false, DT), "one pod off takes less than all three")
 
 
 # The albedo map a mesh's first surface draws with ("" when it has none).
