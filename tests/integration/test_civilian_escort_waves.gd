@@ -218,6 +218,7 @@ func test_a_carrier_that_gets_away_is_not_a_kill_and_raiders_gone_home_are_down(
 	var cap: CapitalStandin = carrier_run.carrier
 	assert_eq(cap.targetable.display_name, "RAIDER CARRIER 2")
 	assert_eq(_carriers().runs().size(), 1, "the skipped first wave's carrier is gone with it")
+	cap.damageable.invulnerable = true  # its way out crosses a rock field, and this is about the objective, not its flying
 	await _run_on(60.0, func() -> bool: return carrier_run.state == CarrierRun.State.STANDOFF)
 	for c: Combatant in main.ships.alive(ShipPool.DEFAULT_TYPE):
 		if WAVE_TWO.find(c.display_name) in [0, 1, 2, 3, 4]:

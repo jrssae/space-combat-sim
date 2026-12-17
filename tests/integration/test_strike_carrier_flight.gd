@@ -248,6 +248,33 @@ func test_it_comes_about_in_about_seven_seconds_with_craft_on_its_pads_and_comin
 	assert_eq(cap.damageable.hull.fraction(), 1.0)
 
 
+func test_its_helm_stops_the_turn_on_the_heading_it_was_given() -> void:
+	# Coming about, the bow swings past the heading its helm holds by a few degrees only, and lies on it soon after.
+	var run: CarrierRun = await _bring_in_docked()
+	var cap: CapitalStandin = run.carrier
+	run.options["recall_left"] = 0
+	var bow: Vector3 = -cap.global_basis.z
+	var player: Ship = main.ship
+	player.global_position = cap.global_position + bow * 0.4 * float(run.options["standoff_m"])
+	player.linear_velocity = cap.linear_velocity
+	var t0: float = SimClock.now()
+	var there: Array[bool] = [false]  # the bow has reached the heading once
+	var past_deg: Array[float] = [0.0]
+	var off_s: Array[float] = [0.0]  # when the bow was last well off the heading
+	await _fly(24.0, func() -> bool:
+		var off: float = rad_to_deg((-cap.global_basis.z).angle_to(cap.heading)) if cap.heading != Vector3.ZERO else 180.0
+		there[0] = there[0] or off < 10.0
+		if there[0]:
+			past_deg[0] = maxf(past_deg[0], off)
+		if off > 5.0:
+			off_s[0] = SimClock.now() - t0
+		return false)
+	gut.p("past its heading by %.1f deg, on it after %.1f s" % [past_deg[0], off_s[0]])
+	assert_true(there[0], "it came about")
+	assert_lt(past_deg[0], 14.0, "the bow swings past its heading by a few degrees only (%.1f)" % past_deg[0])
+	assert_lt(off_s[0], 13.0, "and lies within 5 degrees of it seconds after coming about (%.1f s)" % off_s[0])
+
+
 func test_a_badly_hurt_fighter_is_called_back_alone() -> void:
 	var run: CarrierRun = await _bring_in_docked()
 	var cap: CapitalStandin = run.carrier

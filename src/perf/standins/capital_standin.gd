@@ -37,7 +37,7 @@ const CLASSES: Dictionary = {
 }
 const STRIKE_CARRIER: StringName = &"strike_carrier"
 ## The helm brings the turn rate to what is asked within this long, s.
-const HELM_RESPONSE_S: float = 2.0
+const HELM_RESPONSE_S: float = 1.5
 const HULL_COLOR: Color = Color(0.42, 0.44, 0.47)
 ## The generated hulls (M4-T27) and the looks a capital can take: the bench's plain box or the class's textured hull (M4-T30d).
 const HULLS_ASSET: String = "capital_hulls"
