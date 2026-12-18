@@ -1,0 +1,107 @@
+# Architecture: vortex detail, ships in the funnel and who opens a jump point
+
+Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The jumpgate and the vortex itself (§19.10) are in [jumpgate-and-vortex.md](jumpgate-and-vortex.md).
+
+### §19.14 Vortex detail by distance and mass arrivals (M6-T20)
+
+- **Detail by distance** (`VortexLod`, `src/props/vortex_lod.gd`, pure). Six layers drop out as the mouth's projected radius in
+  pixels falls, finest first, each fading over a band whose top is 1.5 times its bottom (no pop): finest hairs 240 to 160 px, fine
+  hairs 120 to 80, broad hairs 54 to 36, patches and rim wisps 24 to 16, fine cloud octave 12 to 8, coarse cloud 6 to 4. That gives
+  seven levels (0 everything, 6 the soft disc of the base colour with its band, rim fade and dark throat). A fading layer blends
+  toward its mean so the tone does not shift, and a layer at weight 0 is not computed. Under 10 px the funnel uses a 24 x 10 mesh
+  instead of 96 x 40 (back above 14 px). The centre flashes are not layers and keep their timing at every level.
+- **Per instance.** Vortexes of one set of colours share one funnel material per direction and one flash material; growth, the
+  base's view, swirl time and layer weights are instance uniforms (`vortex_state`, `vortex_lod_a`, `vortex_lod_b`). A closed vortex
+  does not process. A pool lights its 3 nearest open points (`VortexLod.lit`) and starts at most 4 arrival sounds a second.
+- **`JumpPointPool`.** Up to 100 points (`MAX_POINTS`), driven by one `_process`; opening fills the point's fit and timing in place
+  (`VortexTiming.reset`); a free point comes from a cursor, else the oldest is taken back. Opening and drawing 100 points makes no
+  node or object but a few sound playbacks. `open_for(..., share = false)` and `join` let a caller that grouped its ships open one
+  point per group.
+- **Battle arrivals** (`BattleArrivals`, pure, and `BenchRunner`). In `bench battle` and `bench typical` every ship comes out of a
+  jump point. Ships of one side and one fight within 600 m share the group's first point; a capital opens its own, sized by cross-section.
+  Waves bring whole fights (the player's first), 100 points a wave, each later wave a point's life plus 1.5 s (10 s) after the last,
+  the points spread over 1 s. `battle 1000`: 353 points in 4 waves (100, 100, 100, 53; the last at 31 s), never more than 100 open.
+  The warm-up stretches until the last wave is in (32 s). A battle of one wave places every ship at the start as before
+  (`test_weapon_rows_battle` unchanged). `arrive=placed` places every ship at the start. The report gains `arrivals`, `engine_ticks`
+  and `render`.
+- **Measured.** GPU (RX 6950 XT, 1920x1080, `battle 1000`, headless gamescope, 60 fps cap so GPU time is the measure): chase view
+  0.98 ms median with 100 points forming against 0.86 placed, 1.11 against 0.82 with 100 open; overview 0.82 against 0.69 and 0.93
+  against 0.72; about one draw call per point in view; renderer VRAM 461 to 462 MB in all runs. Tick (headless): arriving median
+  5.10 and 6.31 ms at battle 500 and 1 000, p99 6.87 and 8.48 (placed 4.61 and 5.74; 6.17 and 7.72). While the waves come in the
+  engine tick p99 is 14.8 ms against 10.2 placed, and one tick's arrivals cost up to 4.8 ms.
+- **Console.** `vortex lod <auto|0-6>` forces one level on every vortex, `vortex view [mouth radii]` holds the camera on a point;
+  provider `vortex` gains `lod`, `radius_px`, `forced_lod`, `lit`.
+
+### §19.15 Ships fly the vortex funnel (M6-T22)
+
+- **The passage** (`VortexTransits`, one per World; rules in the pure `VortexTransit`, scaling in `TransitScale`, the record in
+  `VortexPassage`). It serves any ship through any open point or gate, whoever opened it: `begin_arrival(body, vortex, exit_position,
+  exit_velocity)` and `begin_departure(body, vortex, on_through)`. An arriving ship waits on the funnel's base through the opening
+  flash, comes out of the black ring in its own white flash, shrunk, and flies out to its place in the mouth, growing to exactly 1.0
+  there with the velocity its spawn asked for. A departing ship flies on down the axis, shrinking, and flashes and vanishes when its
+  nose touches the base. The vortex is held open for each passage; a gate closes after its last ship is through.
+- **Scale law** (`VortexTransit.scale_at`). The ship keeps its share of the funnel's width as it narrows, at most `MARGIN` (0.8) of it
+  and never above 1; every ship reaches the ring's share of the mouth (0.24) at the base, and one too big for that shrinks further.
+  The size used is the radius across the line of flight. In a ship-made point the funnel keeps T19's depth and the passage takes
+  `MIN_TRANSIT_S` (2.5 s) to `MAX_TRANSIT_S` (6 s) instead, the ship's own speed held between them.
+- **Normal, scaled, in transit** (`TransitScale`). The body is never scaled; its children and Jolt shapes are, and so are the hit
+  volumes (`Damageable.set_hull_scale`), so the ship stays targetable and collides at its scaled size. Mass, inertia and zero damping
+  are kept. Ships in one funnel do not collide with each other. Rebuilds are throttled (6 a tick, exactly 1 at the end).
+- **Pilots and flashes.** An AI pilot is held for the passage (`AiPilotDriver.in_passage`) and decides afresh afterward. Ring flashes
+  are one pooled multimesh of up to 256 (`transit_flash.gdshader`), a rendering-server instance placed in global coordinates every
+  tick so the rebase guard holds. **One flash per ship** going or coming (M10-T159): a ship bursting out holds its flash at the
+  peak for its burst rather than flashing again, which read as a pulse; a departing one's starts 0.25 s before the ring. A group
+  held in hyperspace (a wing behind the player, a carrier's fighters) comes out together in the tick its point is due, each
+  with its own flash at its own place on the ring. An arrival under 2 px on screen comes out in place with the flash (`VortexTransit.worth_flying`),
+  which keeps a far battle wave as cheap as T20's.
+- **The player's jump** (`JumpgateHost`, `GateJump`) is always an outside shot, whatever view was active: it follows the ship down
+  the funnel to the ring's flash, fades to black, and on arrival watches the ship come out and grow, then hands the controls back.
+- **Every path:** missions, encounters, the battle's waves, the gate's departures and the player's jump. Console `transit`, provider
+  `transit` (`info.md`). Costs: `battle 1000` window tick median 5.94 ms, p99 7.81 against T20's 6.31 and 8.48.
+
+### §19.16 Who may open a jump point (M6-T23)
+
+- **The rule** (`JumpCapability`, pure; the maintainer, 2026-11-13): only a jump-capable ship opens a point. `ShipSpec` has
+  `can_open_jump_point` (false for every designed hull: the Starfuries, the raider, the nine civilian ships) and `jump_hold_range_m`
+  (0: twice the ship's length); `CapitalStandin.CLASSES` gives every class `can_open_jump_point: true`. Any other ship arrives or
+  leaves through a gate or through an open point a capable ship holds, of any side. `JumpPointPool.open_for` / `open_with` take the
+  `opener` and refuse one that cannot (`refused`); a point with no opener is a debug tool's (`vortex open`, a fighter's
+  `transit arrive point`) or a test's, held by nothing.
+- **Holding** (`JumpPointPool._physics_process`, its held points only, a hundred at most): a point holds while its opener is within
+  `hold_range_m` of the mouth (the opener's position, or its tier row's). Out of range, destroyed, disabled (a hulk) or gone, it
+  collapses at once (`JumpVortex.collapse`, `VortexTiming.collapse_now`: no fold, the closing flash at its peak) and every ship in
+  its funnel, arriving or departing, is destroyed (`VortexTransits.kill_in`, `HitInfo.CAUSE_VORTEX_COLLAPSE`, no shooter, no kill
+  credit). An opener that touches the black ring of its own point holds it `OWN_DEPARTURE_HOLD_S` (3 s) more, then it collapses on
+  whatever is still inside; while ships asked through the point after it (a carrier's craft) can still come, at most
+  `GateJump.FOLLOW_WINDOW_S` past its crossing of the mouth, or are in its funnel, it holds for them (`JumpVortex.craft_until_s`,
+  `CarrierJumps`, Q11). Gates are exempt: their vortex closes by its timing and waits for its ships (T22).
+- **Raids and missions, by data.** A mission spawn says `arrival: "jump"` with `via: "carrier"` or `via: "gate"` (`arrival: "gate"`
+  is the same as `via: "gate"`; a `jump` with no `via` is only for a capable ship, else an error), and optionally
+  `carrier: {"class", "then"}`. An encounter pools file has `via: {"raid": "carrier" | "gate"}` and `carrier`; its `gate` share still
+  sends raids through the gate while the player is within 25 km of it. `CarrierJumps` (one per World, the carriers pooled at load,
+  D22: 3 for a mission, 3 for the encounters) brings a capital stand-in (a cruiser by default) out of its own point where the raid
+  comes in; fighters of one side arriving within 2 km in that second come out of the same point, each at 0.6 mouth radii round its
+  axis. Once they are out the carrier waits 2 s, lets its arrival point close, opens a departure point 3 s of its 20 m/s ahead of
+  its bow and leaves through it (or stays, `then: "stay"`), back to the pool at the ring. Its guns are silent; it can be shot. A
+  departing AI ship with no gate (`MissionStage.depart`, `MissionArrivals.depart`) routes to the nearest departure point a capable ship holds
+  (`CarrierJumps.send_through_point`).
+- **The battle** (`BattleArrivals`, `BenchRunner`): units and waves as T20 (the same 353 units in 4 waves at `battle 1000`); each
+  fighter group then rides the nearest capital point of its side in its wave within 6 km (its own fight's capitals) that has room
+  (one group per capital) and comes in with that capital, at its point's mouth; any other group comes through the battle's own
+  jumpgate (`BENCH GATE`, 14 km below the first fight, beyond the tier's reach from the player, facing up, made for the run and
+  freed after), on a spiral across its mouth at its 200 m/s, 4 a tick (`Jumpgate.arrivals_per_tick`; 0, all at once, elsewhere).
+  Only capitals open points: `battle 1000` 150 points (46 open at most), 138 groups (713 fighters) through capital points, 65
+  groups (137 fighters) through the gate. A later wave's capitals open two to a tick, evenly over its second
+  (`CAPITALS_PER_SLOT`), and once the battle runs their riders come out 8 a tick in the ticks between (`RIDERS_PER_TICK`), inside
+  their point's opening flash. The warm-up waits `ARRIVAL_SETTLE_S` (14.5 s, the gate's lead-in included) past the last wave.
+  Measured (after T23's follow-up): window tick median 4.55 and 5.76 ms at 500 and 1 000, p99 7.20 and 7.80; engine tick while
+  the waves come in p99 14.4 to 15.1 ms (T22 14.9).
+- **The drive's recharge** (M8-T08, D83; `JumpDrive`, pure). Opening a point empties its opener's jump drive, and the ship
+  opens no other until its class's recharge has passed: `JumpPointPool.open_for` / `open_with` refuse it until then
+  (`refused_charging`). The recharge per class is data (`data/capitals/capitals.json`, `CapitalData.jump_recharge_s`: cruiser
+  60 s, destroyer 90 s, carrier and dreadnought 120 s, the raiders' strike carrier 240 s, the longest). A jumpgate is no pool's point and needs
+  no drive: a ship leaves through it whatever its drive's state. A pooled carrier comes into a raid charged (the jump in is
+  the one that empties it); one with no cradles (the cruiser stand-in) holds its course once its fighters are out, its
+  arrival point let go to close by its timing, and opens its point out when the drive is ready.
+- **Console.** `vortex collapse` (destroys the newest held point's opener), `transit carrier [-] [-] [none|follow]`; provider `vortex`
+  gains `opener`, `hold_range_m`, `opener_distance_m`, `held`, `collapses`, `collapse_kills`, `last_collapse`; provider `carriers`.

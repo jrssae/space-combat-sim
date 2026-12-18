@@ -611,15 +611,15 @@ Read [19.13 Tests and measurements](architecture/world/true-scale-space.md) — 
 
 ### 19.14 Vortex detail by distance and mass arrivals (M6-T20)
 
-Read [19.14 Vortex detail by distance and mass arrivals (M6-T20)](architecture/world/jumpgate-and-vortex.md) — section 19.14.
+Read [19.14 Vortex detail by distance and mass arrivals (M6-T20)](architecture/world/vortex-traffic.md) — section 19.14.
 
 ### 19.15 Ships fly the vortex funnel (M6-T22)
 
-Read [19.15 Ships fly the vortex funnel (M6-T22)](architecture/world/jumpgate-and-vortex.md) — section 19.15.
+Read [19.15 Ships fly the vortex funnel (M6-T22)](architecture/world/vortex-traffic.md) — section 19.15.
 
 ### 19.16 Who may open a jump point (M6-T23)
 
-Read [19.16 Who may open a jump point (M6-T23)](architecture/world/jumpgate-and-vortex.md) — section 19.16.
+Read [19.16 Who may open a jump point (M6-T23)](architecture/world/vortex-traffic.md) — section 19.16.
 
 ### 19.17 Known gaps (carried to later milestones)
 
