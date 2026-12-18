@@ -65,14 +65,15 @@ jobs:
           python-version: "3.12"
 
       - name: Install Python dependencies
-        run: python -m pip install numpy pillow  # Pillow reads the source model's textures
+        uses: ./.github/actions/numpy-noblas
 
-      # The runner's CPU and the kernels NumPy and OpenBLAS pick on it: the assets must be the same bits as on the machines the
-      # parity fixtures are recorded on, and a difference starts here.
+      # The runner's CPU and NumPy's build and loops: the assets must be the same bits as on the machines the parity fixtures are
+      # recorded on (no BLAS, the pinned NumPy: tools/numpy_check.py).
       - name: CPU and arithmetic kernels
         run: |
           grep -m1 "model name" /proc/cpuinfo
           python -c "import numpy; numpy.show_runtime()"
+          python -m tools.numpy_check
 
       # The shard lists and counts live in scripts/python_shards.py and scripts/gut_shards.py only; each check fails the run
       # if any test file would run in no shard (or two), so a new test file is never skipped.
@@ -92,7 +93,7 @@ jobs:
         with:
           path: assets/generated
           lookup-only: true
-          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'reports/lfs-oids.txt') }}
+          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'scripts/build_numpy_noblas.sh', 'reports/lfs-oids.txt') }}
 
       - name: Generate assets
         if: steps.assets.outputs.cache-hit != 'true'
@@ -125,14 +126,14 @@ jobs:
           python-version: "3.12"
 
       - name: Install Python dependencies
-        run: python -m pip install numpy pillow  # Pillow reads the source model's textures
+        uses: ./.github/actions/numpy-noblas
 
       - name: Restore generated assets
         id: assets
         uses: actions/cache/restore@v4
         with:
           path: assets/generated
-          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'reports/lfs-oids.txt') }}
+          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'scripts/build_numpy_noblas.sh', 'reports/lfs-oids.txt') }}
 
       # Only if the entry was evicted between the jobs.
       - name: Generate assets
@@ -173,7 +174,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install Python dependencies
-        run: python -m pip install numpy pillow  # Pillow reads the source model's textures
+        uses: ./.github/actions/numpy-noblas
 
       - name: Set up Godot
         uses: ./.github/actions/setup-godot
@@ -187,7 +188,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: assets/generated
-          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'reports/lfs-oids.txt') }}
+          key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'scripts/build_numpy_noblas.sh', 'reports/lfs-oids.txt') }}
 
       # The assets job has filled the cache; this only runs if the entry was evicted since.
       - name: Generate assets

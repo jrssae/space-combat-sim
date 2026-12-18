@@ -242,6 +242,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return EXIT_USAGE
 
+    # Only the shared NumPy (no BLAS, the pinned version) builds the same bits on every machine: refuse any other.
+    from tools.numpy_check import problems as numpy_problems
+
+    wrong = numpy_problems()
+    if wrong:
+        for line in wrong:
+            print(f"error: {line}", file=sys.stderr)
+        return EXIT_USAGE
+
     options: dict[str, Any] = dict(args.option)
 
     if args.jobs > 1 and len(asset_ids) > 1:

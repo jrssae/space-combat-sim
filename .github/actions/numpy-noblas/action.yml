@@ -1,0 +1,25 @@
+# The asset tools' Python packages on a Linux runner: NumPy built without BLAS (scripts/build_numpy_noblas.sh; a PyPI NumPy's
+# OpenBLAS rounds differently per CPU, and the runners' CPUs vary), from a wheel cached by its version and Python tag, and
+# Pillow (it reads the source model's textures). Needs actions/setup-python first.
+name: NumPy without BLAS
+description: Installs the asset tools' NumPy (no BLAS, from a cached wheel) and Pillow.
+
+runs:
+  using: composite
+  steps:
+    - name: Python tag
+      id: tag
+      shell: bash
+      run: echo "tag=$(python -c 'import sys; print(f"cp{sys.version_info[0]}{sys.version_info[1]}")')" >> "${GITHUB_OUTPUT}"
+
+    - name: Cache the NumPy wheel
+      uses: actions/cache@v4
+      with:
+        path: .tools/wheels
+        key: numpy-noblas-Linux-${{ steps.tag.outputs.tag }}-${{ hashFiles('scripts/build_numpy_noblas.sh') }}
+
+    - name: Install NumPy (built once per version) and Pillow
+      shell: bash
+      run: |
+        python -m pip install pillow
+        scripts/build_numpy_noblas.sh --python python --install

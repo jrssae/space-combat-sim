@@ -216,12 +216,14 @@ builder reads macOS's free memory itself; no `PROCGEN_*` is needed.
 ## Commands
 
 Set up and test in this order: `scripts/setup_godot.sh` (installs the pinned Godot into `.tools/godot/`, checked by SHA-256),
-`scripts/gen_assets.sh` (builds `assets/generated/`; needs `numpy`, and `pillow` for the reference Babylon 5),
+`scripts/build_numpy_noblas.sh --install` (Linux; puts the pinned NumPy, built without BLAS in a container, into `.venv`; with
+`pip install pillow` for the reference Babylon 5), `scripts/gen_assets.sh` (builds `assets/generated/`; refuses any other NumPy),
 `scripts/run_tests.sh` (must exit 0). Run `git lfs install` once per machine before cloning or pulling: the Babylon 5 source model
 (`assets/source/babylon5_classic/`) is under Git LFS, and in a checkout without it (`git lfs pull` fetches it) that asset is skipped.
 
 ```
 scripts/setup_godot.sh
+scripts/build_numpy_noblas.sh --install # the asset tools' NumPy (no BLAS: the same bits on every CPU); needs docker or podman
 scripts/gen_assets.sh
 scripts/run_tests.sh                    # --standard, the default: the merge gate (Python, Rust, import, compile check, GUT with the slow files, smokes)
 scripts/run_tests.sh --quick            # about 3.5 min, every area touched, for iteration; not a gate
