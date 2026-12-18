@@ -23,6 +23,19 @@ instance uniform vec4 vortex_state = vec4(1.0, 0.0, 0.0, 0.24);
 // Per point, the layers' weights (`VortexLod`): finest, fine and broad hairs, patches and wisps; then the fine and coarse cloud.
 instance uniform vec4 vortex_lod_a = vec4(1.0);
 instance uniform vec4 vortex_lod_b = vec4(1.0);
+// How deep a camera is down the funnel toward its base, 0..1 (one following a ship to the black ring): the dark throat gives way
+// to the walls' colour, so the picture never goes black before the ring's flash.
+instance uniform float vortex_near = 0.0;
+// Opening, 1: the unfolded part's rim stays in the mouth's plane while its base goes back with the starburst's core, so the star
+// and the funnel growing round it stay on one axis seen from any side. 0, closing: it folds back into its base. Both agree once
+// the funnel has fully unfolded.
+instance uniform float vortex_mouth = 0.0;
+// Opening (Q149): the starburst's rays shot forward along the walls, which form round them. x the rays' level on the walls, y how
+// far the funnel has filled in round them (0 the rays alone, 1 the open funnel), z their turn and w their seed, the starburst's.
+instance uniform vec4 vortex_rays = vec4(0.0, 1.0, 0.0, 0.0);
+#include "res://src/props/jump_burst_rays.gdshaderinc"
+// The rays' strength on the walls against the starburst's: they brighten as they shoot forward.
+uniform float wall_gain = 2.0;
 // The opener's overall brightness (an arrival is darker than a departure, as the references are).
 uniform float brightness = 1.0;
 // +1 when the pattern travels out toward the rim (an arrival), -1 when it travels in (a departure).
@@ -36,7 +49,8 @@ uniform float spin = 0.02;
 uniform float travel = 0.1;
 // How much of what is behind shows through the walls.
 uniform float body_alpha = 0.72;
-// How wide the well is: its walls fall away over about this share of the radius, round a broad, rounded base.
+// How wide the well is: its walls fall away over about this share of the radius, round a broad, rounded base
+// (`VortexParts.WELL`).
 uniform float well = 0.55;
 // The rim's fade, shares of the mouth's radius: from `rim_from` it thins out toward `rim_to` (past the rim, so a faint edge
 // still reaches the arms), its edge broken up along the streaks by `rim_feather`. Matched to the still's edge (round 6).
@@ -138,14 +152,18 @@ void vertex() {
 	// mouth; the rest waits folded at its edge.
 	float se = min(s, vortex_state.x);
 	float a = UV.x * TAU;
-	VERTEX = vec3(cos(a) * se, sin(a) * se, profile_z(se));
+	float z = profile_z(se);
+	float rim_z = profile_z(vortex_state.x);
+	VERTEX = vec3(cos(a) * se, sin(a) * se, mix(z, (z - rim_z) / max(1.0 - rim_z, 1e-4), vortex_mouth));
 	v_s = s;
 	v_flat = vec2(cos(a), sin(a)) * s;
 }
 
 void fragment() {
 	float r = v_s;
-	float rp = max(r, 0.04);
+	// Close to the base's centre the spiral's lines all meet: the patterns there melt into their mean (the antialiasing below)
+	// rather than freezing into spokes.
+	float rp = max(r, 0.003);
 	// The look's bands and smudge are laid out a little inside the rim, so the body darkens toward its edge.
 	float u = UV.x;
 	float growth = vortex_state.x;
@@ -168,8 +186,12 @@ void fragment() {
 	vec3 base = mix(colour, highlight, 0.15);
 	base -= vec3(min(base.r, min(base.g, base.b))) * 0.92;
 	float band = smoothstep(0.12, 0.5, look_r) * (1.0 - 0.45 * smoothstep(0.55, 0.85, look_r));
-	float coarse = vortex_lod_b.y > 0.0 ? mix(0.5, pnoise(vec2(w * 6.0, along * 2.2), 6.0), vortex_lod_b.y) : 0.5;
-	float fine_cloud = vortex_lod_b.x > 0.0 ? mix(0.5, pnoise(vec2(w * 14.0, along * 4.5 + 5.0), 14.0), vortex_lod_b.x) : 0.5;
+	// A camera down the funnel keeps its walls lit to the base.
+	band = max(band, 0.6 * vortex_near);
+	float coarse = vortex_lod_b.y > 0.0 ? mix(0.5, pnoise(vec2(w * 6.0, along * 2.2), 6.0), vortex_lod_b.y
+			* (1.0 - smoothstep(0.35, 1.1, px_turns * 6.0))) : 0.5;
+	float fine_cloud = vortex_lod_b.x > 0.0 ? mix(0.5, pnoise(vec2(w * 14.0, along * 4.5 + 5.0), 14.0), vortex_lod_b.x
+			* (1.0 - smoothstep(0.35, 1.1, px_turns * 14.0))) : 0.5;
 	float cloud = coarse * 0.6 + fine_cloud * 0.4;
 	float level = (0.1 + 0.9 * band) * (0.45 + 0.9 * cloud);
 	vec3 c = base * level;
@@ -178,7 +200,8 @@ void fragment() {
 	float pale_cover = FEATHER_MEAN;
 	if (w_patches > 0.0) {
 		float around_d = 30.0;
-		vec2 dark = patches(w, along, around_d, 5.0, 0.0, 0.55, 0.5 * px_turns * around_d);
+		// Softer close up from down the funnel, where their straight edges would read as tiles.
+		vec2 dark = patches(w, along, around_d, 5.0, 0.0, 0.55, 0.5 * px_turns * around_d + 0.3 * vortex_near);
 		darken = mix(DARK_MEAN, 1.0 - dark_depth * (0.6 + 0.4 * dark.y) * dark.x, w_patches);
 		// The feathers, two sizes, the smaller a little slower so they slide past each other.
 		// A slow sideways wander keeps the columns from reading as spokes.
@@ -204,6 +227,7 @@ void fragment() {
 	// The dark circle on the base itself, soft-edged.
 	float throat = 1.0 - smoothstep(0.55 * eye, eye, r);
 	deep = max(deep * 0.55, throat);
+	deep *= 1.0 - 0.85 * vortex_near;
 	float glow = 1.0 - smoothstep(0.0, 0.17, look_r);
 	c = mix(c * (1.0 - deep * (1.0 - v_glow)), base_glow, glow * v_glow);
 	// The body thins out toward the rim in a wide soft fade whose edge follows the streaks, as wisps; the unfolding edge is soft.
@@ -219,16 +243,25 @@ void fragment() {
 	// Translucent walls; the base is opaque, black from in front and its glow from behind.
 	float solid = max(glow * v_glow, deep * (1.0 - v_glow));
 	float a = rim * edge * smoothstep(0.0, 0.05, growth) * mix(body_alpha, 1.0, solid);
-	if (a < 0.004) {
+	// Opening, the starburst's rays run along the walls from the base out to the rim, and the body fills in round them.
+	float body = a * vortex_rays.y;
+	float ray_a = 0.0;
+	if (vortex_rays.x > 0.0) {
+		float ray = burst_rays(v_flat / max(growth, 1e-3), vortex_rays.z, vortex_rays.w * 37.0, vortex_rays.y);
+		ray_a = clamp(ray * ray_gain * wall_gain, 0.0, 1.0) * vortex_rays.x * edge;
+	}
+	float total = ray_a + body * (1.0 - ray_a);
+	if (total < 0.004) {
 		discard;
 	}
+	vec3 shown = (ray_tint * ray_a + c * brightness * body * (1.0 - ray_a)) / total;
 #ifdef OVER_GATE
 	// Over the gate's own hull (stencil): drawn as it looks against empty space, over black, so no arm shows through the walls
 	// and none stands out of them (M8-T17).
-	ALBEDO = c * brightness * a;
+	ALBEDO = shown * total;
 	ALPHA = 1.0;
 #else
-	ALBEDO = c * brightness;
-	ALPHA = a;
+	ALBEDO = shown;
+	ALPHA = total;
 #endif
 }

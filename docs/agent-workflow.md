@@ -177,7 +177,8 @@ The harness and its gates: `docs/howto-capital-ship.md`; for fighters, `docs/how
 
 A cut never lands on the same or nearly the same camera angle as the shot before it, even from a different take; consecutive
 shots differ clearly in camera position and direction. The rule and its margin: `docs/architecture/missions/m8-tutorial-slice.md`
-("No same angle after a cut"); `src/camera/cut_angle.gd` measures it and `tests/integration/test_gate_shots.gd` holds it.
+("No same angle after a cut"); `src/camera/cut_angle.gd` measures it and `tests/integration/test_gate_shots.gd` holds it. No frame is all black, all white or one dead flat colour but
+for the gate jump's white ring flash and its 0.75 s black cut (Q149): judge captured frames with `ShotRules.broken` (`src/camera/shot_rules.gd`).
 
 ## Platforms: the rules not in CLAUDE.md
 

@@ -55,6 +55,14 @@ This chapter holds the parts that are new systems; the rest went into the sectio
   `set camera.cut_frames <dir>` saves the frames either side for review sheets); `test_shot_sequencer` (the margin, a toy pool's
   refusal, docking on a stand-in lane over many seeds), `test_gate_shots` (eight jumps), `test_launch_bay` (four seeded launches)
   and `test_docking` assert no logged cut is within it.
+- **No all-black or all-white frame (Q149, M10-T159):** no frame of a cinematic take is all black (nothing lit, not even a lamp),
+  all white (nothing showing through) or dead (one flat lit colour: 87.5% of it within 0.06 of its middle colour, a funnel wall
+  whose streaks have gone), with exactly **two exceptions**, both in the player's gate jump: the **white ring
+  flash** as the ship goes through the black ring (`GateJump`'s `flash` state, `ring_flash_s` 0.3 s) and the **0.75 s hard cut to
+  black** after it (`away`, `black_s`; it will be replaced by hyperspace). `src/camera/shot_rules.gd` (`ShotRules`) judges a frame
+  (`kind_of`, `broken`) and says which exception the jump is in (`exception_of`); the shot reviews' captures judge every frame by
+  it, and `test_shot_rules` pins the two exceptions to those states and lengths and every other moment of a jump to none. A
+  dead frame is allowed only on the way into or out of either exception.
 - **No camera in the inner void (maintainer, 2026-12-03):** no cinematic camera ever stands in the void behind the docking bay's
   inner doors, the hidden space where ships are loaded and unloaded. `BayVoid.take_enters` checks a take's camera over its length
   (the ship flying on) against `StationAirlock.holds`; the docking director sets it as `ShotSequencer.barred`, a rule no fallback

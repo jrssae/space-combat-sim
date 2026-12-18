@@ -47,6 +47,32 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   (`VortexTiming.point_forming_s()`; 2.5 s before), a gate 4.6 s (3.5 s). The funnel's pale layer is **feathers**: short
   tongues along the spiral in two sizes, in the patch layer's place in `VortexLod`, so the detail levels and their cost are M6's.
   The amber hyperspace side of the GIF is recorded for M11, not built.
+- **The opening starburst (Q149, M10-T159).** Every jump point, gate or ship-made, arriving or departing, opens on one common
+  **starburst** in place of the round opening flash above (`jump_burst.gdshader`, data `burst` in `vortex_look.json`), after
+  `references/show/jump_point/Jump_Point_Form.jpg`. A small star appears at the mouth's centre (`burst.from_size` 0.03 mouth
+  radii): 14 soft blue-violet wedges and 23 thinner ones, each of its own seeded length and strength, narrowing and fading
+  toward their tips, in a faint violet haze, feathered to nothing past the tips and turning slowly; round a white heart with a
+  pink fringe (`core_size` 0.15 of its radius; the heart `core_white` 1.4 against the wedges' `ray_gain` 0.35, so a few pixels
+  may clip). The wedges stay uneven by seed. It swells (`VortexTiming.burst_swell`) to `burst.start_share` (0.5) of its whole
+  size as the funnel starts to unfold and to its whole size, `burst.max_size` (0.3 mouth radii), `swell_share` (0.3) into the
+  unfolding; its level holds at the peak until then, and it grows by as much as its way back shrinks it, so on screen it never
+  shrinks. Then its **rays shoot forward and become the funnel's walls**: the funnel starts at the star's size, and in
+  `handover_s` (0.15 s) the wedges pass from the star onto the walls (`jump_burst_rays.gdshaderinc`, shared by both shaders, so
+  the same seeded wedges line up head-on; `wall_gain` 2 times as strong there), running from the base out to the widening rim.
+  At first the funnel is the rays alone; from `fill_from` (0.3) into the unfolding its walls fill in round them (`burst_fill`),
+  every ray reaching the rim, and once the tunnel has formed, `out_share` (0.7) into the unfolding
+  (`VortexTiming.burst_out_at`), the rays have faded out into it. Meanwhile the rim widens in the mouth's plane while the core
+  goes back along the axis to the funnel's base, the base going back with it (`VortexTiming.burst_travel`, done `travel_share`
+  0.45 into the unfolding; the shader's `vortex_mouth`), so star and funnel stay one shape from any side, with no parallax
+  between the star and a funnel seeded behind it. The core holds `core_hold_s` (0.45 s) into the unfolding, then fades into
+  the throat by `out_share`; it is drawn one radius nearer the camera so it does not sink into the base. No lens flare: its
+  haze is its glow. The **closing** flash keeps the opener's round flash, colour and flare (`flash_size`, `centre_colour`,
+  `flare_level`).
+- **A camera deep down the funnel** (`vortex_near`, from 0.45 to 0.85 of its depth, inside the mouth) sees the walls lit and
+  streaked to the base rather than the dark throat filling the picture; where the spiral's lines meet at the base's centre its
+  patterns melt into their mean (antialiased by how many turns a pixel covers) rather than freezing into spokes. A departing
+  ship's one ring flash starts `VortexTransit.FLASH_LEAD_S` (0.25 s) before it reaches the ring, easing in, and peaks as it does,
+  so a shot following it whitens into the flash rather than holding on the base.
 - **Swirl** (`VortexSwirl`): seen from in front, an **arrival** turns counter-clockwise and its patches travel out; a **departure**
   turns clockwise and travels in, along one spiral (checked frame by frame). Colours: arrival blue, dark sky blue; departure
   orange/yellow. The rim fades over a soft wisped edge measured against `references/jumpgate/jumpgate.png`.
@@ -97,7 +123,8 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   limit when the stage ends late). The beats are data (`data/jump/player_jump.json`, `GateJump`): the ship is swallowed from the mouth
   to the ring in 1.2 s (`VortexTransits` carries it at the speed that takes), the ring's flash shows 0.3 s, a hard cut to 0.75 s of
   black (M28's hyperspace goes there), a hard cut to the arrival side, where the departure vortex is ended so the arrival opens at
-  once on the pylons' glow, and the ship bursts out of the ring in 1.0 s with the core glowing white-blue behind it, its running
+  once on the pylons' glow, and the ship bursts out of the ring in 1.0 s with the core glowing behind it in its one ring flash, held
+  at its peak until the ship is out (`VortexTransits.flash`'s `hold_s`; never a train of flashes, M10-T159), its running
   lights on and its mains glowing (`ThrusterVisuals.main_glow_floor`). No fades. During the shots the player's ship carries the
   shared `CinematicKeyLight` (`src/camera/cinematic_key_light.gd`, `data/camera/key_light.json`: a key from the sun's side and a rim
   from behind; `attach(ship, to_sun)`, `update(to_sun)`, `detach()`), which other shot sequencers reuse. `stop_shots()` ends every
@@ -285,7 +312,10 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   are kept. Ships in one funnel do not collide with each other. Rebuilds are throttled (6 a tick, exactly 1 at the end).
 - **Pilots and flashes.** An AI pilot is held for the passage (`AiPilotDriver.in_passage`) and decides afresh afterward. Ring flashes
   are one pooled multimesh of up to 256 (`transit_flash.gdshader`), a rendering-server instance placed in global coordinates every
-  tick so the rebase guard holds. An arrival under 2 px on screen comes out in place with the flash (`VortexTransit.worth_flying`),
+  tick so the rebase guard holds. **One flash per ship** going or coming (M10-T159): a ship bursting out holds its flash at the
+  peak for its burst rather than flashing again, which read as a pulse; a departing one's starts 0.25 s before the ring. A group
+  held in hyperspace (a wing behind the player, a carrier's fighters) comes out together in the tick its point is due, each
+  with its own flash at its own place on the ring. An arrival under 2 px on screen comes out in place with the flash (`VortexTransit.worth_flying`),
   which keeps a far battle wave as cheap as T20's.
 - **The player's jump** (`JumpgateHost`, `GateJump`) is always an outside shot, whatever view was active: it follows the ship down
   the funnel to the ring's flash, fades to black, and on arrival watches the ship come out and grow, then hands the controls back.

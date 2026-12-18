@@ -90,7 +90,8 @@ func test_the_flash_follows_the_lead_in() -> void:
 	assert_eq(t.flash(0.9), 0.0, "no flash during the lead-in")
 	assert_almost_eq(t.flash(1.0 + VortexTiming.FLASH_S * VortexTiming.GATE_FLASH_PEAK), 1.0, EPS, "a gate's flash bursts early")
 	assert_gt(t.flash(1.0 + VortexTiming.FLASH_S), 0.0, "still fading as the funnel starts to unfold")
-	assert_eq(t.flash(1.0 + VortexTiming.FLASH_S + VortexTiming.GROW_S / 3.0 + 0.01), 0.0, "and is out early in the growth")
+	assert_eq(t.flash(t.burst_out_at() + 0.01), 0.0, "and is out early in the growth")
+	assert_lt(t.burst_out_at(), t.open_at_s, "before the funnel is open")
 
 
 func test_extend_keeps_it_open_and_close_now_waits_for_open() -> void:

@@ -134,11 +134,20 @@ func test_a_ship_departing_down_a_point_shrinks_to_the_ring_flashes_and_is_hande
 		smallest[0] = minf(smallest[0], raider.damageable.hull_scale)))
 	var least: float = 1.0
 	var ticks: int = 0
+	var lit_before: int = 0  # ticks its flash was already rising before it reached the ring
+	var level_was: float = 0.0
 	while through.is_empty() and ticks < 600:
 		await _frames(1)
 		ticks += 1
 		least = minf(least, transits.scale_of(raider.ship))
+		if through.is_empty() and transits.brightest_flash() > 0.0:
+			lit_before += 1
+			assert_gte(transits.brightest_flash(), level_was, "the flash only rises into the ring")
+			level_was = transits.brightest_flash()
 	assert_eq(through.size(), 1, "handed back once its nose touched the base")
+	assert_between(lit_before * DT, VortexTransit.FLASH_LEAD_S - 0.05, VortexTransit.FLASH_LEAD_S + 0.05,
+			"its flash starts a quarter second before the ring, so the view whitens into it")
+	assert_lt(level_was, 1.0, "and peaks only at the ring")
 	assert_lt(least, 0.5, "it shrank on the way down")
 	assert_almost_eq(least, VortexTransit.RING_SHARE, 0.1, "about to the ring's share")
 	assert_eq(smallest[0], 1.0, "whole again when handed back")
@@ -194,3 +203,38 @@ func test_through_the_gate_in_and_out_the_vortex_held_open_for_the_last_ship() -
 	assert_eq(raider.damageable.hull_scale, 1.0, "whole when handed back")
 	await _frames(2)
 	assert_ne(gate.vortex.phase_name(), "open", "the gate closes once its last ship is through")
+
+
+func test_a_ship_bursting_out_of_the_gate_shows_one_flash_that_holds_behind_it() -> void:
+	var gate: Jumpgate = Jumpgate.create("JUMPGATE")
+	world.spawn(gate, world.to_universe(Vector3(0.0, 0.0, -6000.0)))
+	await _frames(2)
+	assert_true(gate.open_vortex(JumpVortex.Direction.ARRIVAL))
+	while not gate.vortex.is_open_for(JumpVortex.Direction.ARRIVAL):
+		await _frames(1)
+	raider.ship.reset_to(gate.arrival_transform())
+	raider.ship.linear_velocity = gate.arrival_velocity()
+	var shown_before: int = transits.flashes_shown
+	gate.bring_through(raider.ship, true, GateJump.BURST_OUT_S)
+	var levels := PackedFloat32Array()
+	var bursting := PackedFloat32Array()  # the levels while the ship is still on its way to the mouth
+	for i: int in 4 * 60:
+		await _frames(1)
+		levels.append(transits.brightest_flash())
+		if transits.is_passing(raider.ship):
+			bursting.append(levels[levels.size() - 1])
+		if not transits.is_passing(raider.ship) and transits.flash_count() == 0:
+			break
+	assert_eq(transits.flashes_shown - shown_before, 1, "one flash for the ship, not a pulse of them")
+	var rises: int = 0
+	var fell: bool = false
+	for i: int in range(1, levels.size()):
+		if levels[i] < levels[i - 1] - 1e-4:
+			fell = true
+		elif levels[i] > levels[i - 1] + 1e-4 and fell:
+			rises += 1  # a rise after a fall: another pulse
+	assert_eq(rises, 0, "its level rises once and falls once")
+	assert_gt(bursting.size(), 10)
+	for k: int in range(6, bursting.size()):
+		assert_gt(bursting[k], 0.9, "the core glows behind the ship all the way out (tick %d)" % k)
+	assert_eq(transits.flash_count(), 0, "and is out soon after")

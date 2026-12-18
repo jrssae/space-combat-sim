@@ -32,6 +32,15 @@ static var SPARK_LEVEL: float = VortexLook.number("point", "spark_level", 0.1)
 ## Where in the flash its peak falls, as a share: a gate's bursts at once, a point's star swells to it.
 static var GATE_FLASH_PEAK: float = VortexLook.number("gate", "flash_peak", 0.15)
 static var POINT_FLASH_PEAK: float = VortexLook.number("point", "flash_peak", 0.7)
+## The starburst is out this share into the funnel's unfolding; its white core holds this long into the unfolding, s, inside
+## the widening ring, then fades into the throat by then.
+static var BURST_OUT_SHARE: float = VortexLook.number("burst", "out_share", 0.7)
+static var BURST_TRAVEL_SHARE: float = VortexLook.number("burst", "travel_share", 0.45)
+static var BURST_FILL_FROM: float = VortexLook.number("burst", "fill_from", 0.15)
+static var BURST_CORE_HOLD_S: float = VortexLook.number("burst", "core_hold_s", 0.45)
+## The starburst's share of its whole size as the funnel starts to unfold, and the share of the unfolding by which it is whole.
+static var BURST_START_SHARE: float = VortexLook.number("burst", "start_share", 0.4)
+static var BURST_SWELL_SHARE: float = VortexLook.number("burst", "swell_share", 0.3)
 
 ## The opener's lead-in before the flash (0 for a ship-made point).
 var lead_s: float = 0.0
@@ -153,9 +162,9 @@ func growth(age_s: float) -> float:
 	return 1.0 - smoothstep(0.0, 1.0, (age_s - close_from_s) / CLOSE_S)
 
 
-## The flash at the centre, 0..1. Opening: a point's small star through its lead-in, then up to the peak (early for a gate's
-## burst, late for a point's swelling star) and back down by the time the funnel is a third grown. Closing: up through the last
-## third of the fold, at its peak as the funnel reaches the centre, out by the end.
+## The flash at the centre, 0..1. Opening (the starburst, Q149): a point's small star through its lead-in, then up to the peak
+## (early for a gate's burst, late for a point's swelling star), held there until the funnel starts to unfold, and out by
+## `burst_out_at`. Closing: up through the last third of the fold, at its peak as the funnel reaches the centre, out by the end.
 func flash(age_s: float) -> float:
 	var folded: float = close_from_s + CLOSE_S
 	if age_s >= folded - CLOSE_S / 3.0 and age_s < done_at_s():
@@ -172,10 +181,51 @@ func flash(age_s: float) -> float:
 		var level: float = lerpf(floor_level, 1.0, up * up if spark else up)
 		# With no pause the star still fades in rather than popping.
 		return level * minf(age_s / maxf(SPARK_RISE_S, 1e-3), 1.0) if spark else level
-	# It falls back fast to a spark, which lingers as the funnel starts to unfold.
-	var out_at: float = lead_s + FLASH_S + GROW_S / 3.0
-	var left: float = maxf(1.0 - (age_s - peak_at) / (out_at - peak_at), 0.0)
-	return left * left
+	# The starburst holds its peak until the funnel starts to unfold out of it (Q149: it never dims or shrinks before the rim
+	# takes over), then goes out as the funnel fills its arms.
+	var grow_from: float = lead_s + FLASH_S
+	if age_s < grow_from:
+		return 1.0
+	return 1.0 - smoothstep(grow_from, burst_out_at(), age_s)
+
+
+## How far the opening's starburst has swollen (Q149), 0..1: a small star at the mouth's centre from the end of the lead-in, at
+## `BURST_START_SHARE` as the funnel starts to unfold, then whole `BURST_SWELL_SHARE` into the unfolding, so the funnel grows
+## out of it.
+func burst_swell(age_s: float) -> float:
+	var grow_from: float = lead_s + FLASH_S
+	if age_s < grow_from:
+		var t: float = clampf((age_s - lead_s) / FLASH_S, 0.0, 1.0)
+		return BURST_START_SHARE * t * (2.0 - t)
+	var after: float = smoothstep(grow_from, grow_from + GROW_S * BURST_SWELL_SHARE, age_s)
+	return lerpf(BURST_START_SHARE, 1.0, after)
+
+
+## The starburst's white core, 0..1 (Q149): with the flash until the funnel starts to unfold, held there `BURST_CORE_HOLD_S`
+## inside the widening ring, then fading into the throat by `burst_out_at`.
+func burst_core(age_s: float) -> float:
+	var grow_from: float = lead_s + FLASH_S
+	if age_s < grow_from:
+		return flash(age_s)
+	return 1.0 - smoothstep(grow_from + BURST_CORE_HOLD_S, burst_out_at(), age_s)
+
+
+## How far the starburst's core has gone back from the mouth's centre to the funnel's base (Q149), 0..1: from when the funnel
+## starts to unfold to `BURST_TRAVEL_SHARE` into the unfolding. The funnel's base goes back with it.
+func burst_travel(age_s: float) -> float:
+	var grow_from: float = lead_s + FLASH_S
+	return smoothstep(grow_from, grow_from + GROW_S * BURST_TRAVEL_SHARE, age_s)
+
+
+## How far the unfolding funnel has filled in round the starburst's rays on its walls (Q149), 0..1: the rays alone until
+## `BURST_FILL_FROM` into the unfolding, the whole funnel by `burst_out_at`.
+func burst_fill(age_s: float) -> float:
+	return smoothstep(lead_s + FLASH_S + GROW_S * BURST_FILL_FROM, burst_out_at(), age_s)
+
+
+## The age at which the opening's starburst is out, the funnel filling its arms.
+func burst_out_at() -> float:
+	return lead_s + FLASH_S + GROW_S * BURST_OUT_SHARE
 
 
 # A flash's level at `age_s`: up linearly from `start` to its peak, back down linearly to `end`.

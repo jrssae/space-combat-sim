@@ -36,6 +36,9 @@ const MIN_SEEN_PX: float = 2.0
 const FLASH_RISE_S: float = 0.1
 const FLASH_FALL_S: float = 0.5
 const FLASH_RING_SIZE: float = 1.0
+## A departing ship's flash starts this long before it reaches the ring, so the view whitens into the flash rather than
+## holding on the funnel's base to the last frame.
+const FLASH_LEAD_S: float = 0.25
 
 
 ## How deep the funnel is at radius share `s` (0 the axis, 1 the rim), as a share of its depth: the shader's `profile_z`.
@@ -126,13 +129,20 @@ static func worth_flying(radius_m: float, distance_m: float, px_per_unit: float)
 	return px_per_unit <= 0.0 or VortexLod.projected_radius_px(radius_m, distance_m, px_per_unit) >= MIN_SEEN_PX
 
 
-## The flash's level `t` seconds after it starts, 0..1 (0 once it is out).
-static func flash_level(t: float) -> float:
-	if t < 0.0 or t >= FLASH_RISE_S + FLASH_FALL_S:
+## The flash's level `t` seconds after it starts, 0..1 (0 once it is out): up over `rise_s`, held at its peak `hold_s` (a ship
+## bursting out keeps its glow behind it), then out. One rise and one fall, whatever the hold. A rise longer than the usual one
+## (a ship's last moments before the ring) eases in, so it whitens the view only at its end.
+static func flash_level(t: float, hold_s: float = 0.0, rise_s: float = FLASH_RISE_S) -> float:
+	var held: float = maxf(hold_s, 0.0)
+	var rise: float = maxf(rise_s, 1e-3)
+	if t < 0.0 or t >= rise + held + FLASH_FALL_S:
 		return 0.0
-	if t < FLASH_RISE_S:
-		return t / FLASH_RISE_S
-	return 1.0 - (t - FLASH_RISE_S) / FLASH_FALL_S
+	if t < rise:
+		var up: float = t / rise
+		return up if rise <= FLASH_RISE_S else up * up
+	if t < rise + held:
+		return 1.0
+	return 1.0 - (t - rise - held) / FLASH_FALL_S
 
 
 ## The flash's radius at its peak for a vortex of `fit`, m.

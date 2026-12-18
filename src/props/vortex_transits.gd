@@ -29,8 +29,6 @@ const COLLISION_STEPS_PER_TICK: int = 6
 ## A passage taking this many times its planned time (or a departure this long) is ended anyway: something stopped the ship.
 const STALL_FACTOR: float = 3.0
 const DEPARTURE_LIMIT_S: float = 30.0
-## During a burst out the core flashes again this often, s, so its glow holds behind the ship (each flash fades in 0.5 s).
-const CORE_GLOW_EVERY_S: float = 0.2
 
 ## Passages begun and finished (arrivals out of the mouth, departures through the ring), and flashes shown, so far.
 var arrivals_begun: int = 0
@@ -56,6 +54,8 @@ var _flash_vortex: Array[JumpVortex] = []  # each flash's vortex, which it moves
 var _flash_at := PackedVector3Array()  # in its vortex's frame
 var _flash_radius := PackedFloat32Array()
 var _flash_age := PackedFloat32Array()
+var _flash_hold := PackedFloat32Array()  # how long each holds at its peak, s
+var _flash_rise := PackedFloat32Array()  # how long each takes to reach its peak, s
 var _flash_colour := PackedColorArray()
 var _world: WorldFrame = null
 
@@ -225,8 +225,17 @@ func flash_count() -> int:
 	return _flash_age.size()
 
 
+## The level of the brightest flash showing now, 0..1 (0 with none).
+func brightest_flash() -> float:
+	var best: float = 0.0
+	for k: int in _flash_age.size():
+		best = maxf(best, _flash_level(k))
+	return best
+
+
 ## Shows a ship's white flash at `at` (World) in `vortex`, sized to its ring and in its flash colour; it stays with the vortex.
-func flash(vortex: JumpVortex, at: Vector3) -> void:
+## It holds at its peak `hold_s` before it fades (one flash per ship, never a train of them).
+func flash(vortex: JumpVortex, at: Vector3, hold_s: float = 0.0, rise_s: float = VortexTransit.FLASH_RISE_S) -> void:
 	flashes_shown += 1
 	if _flash_age.size() >= MAX_FLASHES:
 		return  # the oldest still fading keeps its slot; this one is lost in the crowd
@@ -234,6 +243,8 @@ func flash(vortex: JumpVortex, at: Vector3) -> void:
 	_flash_at.append(vortex.true_frame().affine_inverse() * at)
 	_flash_radius.append(VortexTransit.flash_radius_m(vortex.fit))
 	_flash_age.append(0.0)
+	_flash_hold.append(maxf(hold_s, 0.0))
+	_flash_rise.append(maxf(rise_s, VortexTransit.FLASH_RISE_S))
 	_flash_colour.append(vortex.flash_colour)
 	_sync_processing()
 
@@ -272,12 +283,6 @@ func _step(p: VortexPassage, delta: float) -> void:
 	var left_m: float = maxf(local.z, 0.0) if p.kind == VortexPassage.Kind.ARRIVAL else maxf(fit.depth_m - local.z, 0.0)
 	p.vortex.extend(left_m / maxf(p.speed_mps, 1.0) + KEEP_OPEN_S)
 	if p.kind == VortexPassage.Kind.ARRIVAL:
-		if p.burst_s > 0.0:
-			# A burst out: the core glows white-blue behind the ship all the way out, so it reads as a silhouette (M8-T29).
-			p.glow_s -= delta
-			if p.glow_s <= 0.0:
-				p.glow_s = CORE_GLOW_EVERY_S
-				flash(p.vortex, frame * VortexTransit.arrival_start(fit, p.lateral))
 		if (local.z <= 0.0 and factor >= 1.0) or p.age_s > p.limit_s:
 			body.linear_velocity = _rest() + p.exit_velocity_rel
 			arrivals_done += 1
@@ -291,8 +296,15 @@ func _step(p: VortexPassage, delta: float) -> void:
 		ship.set_flight_command(GateAutopilot.follow_axis(ship.global_position, ship.linear_velocity - _rest(), ship.global_basis,
 				frame.origin, axis, GateAutopilot.roll_up(frame.basis.y, fit.mouth_radius_m, p.bounding_radius_m), p.speed_mps,
 				p.capability, GateFacing.reverse(ship)))
-	if VortexTransit.reached_base(fit, local.z, p.bounding_radius_m * factor) or p.age_s > p.limit_s:
-		flash(p.vortex, body.global_position)
+	# Its one flash starts a moment before it reaches the ring and peaks as it does.
+	var nose_m: float = p.bounding_radius_m * factor
+	var to_ring_s: float = maxf(fit.depth_m - local.z - nose_m, 0.0) / maxf(p.speed_mps, 1.0)
+	if not p.flashed and to_ring_s <= VortexTransit.FLASH_LEAD_S:
+		p.flashed = true
+		flash(p.vortex, frame * Vector3(local.x, local.y, fit.depth_m - nose_m), 0.0, to_ring_s)
+	if VortexTransit.reached_base(fit, local.z, nose_m) or p.age_s > p.limit_s:
+		if not p.flashed:
+			flash(p.vortex, body.global_position)
 		if p.vortex.opener == body and p.vortex.held:
 			p.vortex.opener_through_at_s = SimClock.now()  # its own point holds a moment for the ships behind it (M6-T23)
 			p.vortex.extend(JumpCapability.OWN_DEPARTURE_HOLD_S + KEEP_OPEN_S)
@@ -386,7 +398,8 @@ func _emerge(p: VortexPassage, frame: Transform3D) -> void:
 	body.linear_velocity = _rest() + frame.basis * out.normalized() * p.speed_mps
 	p.scaler.apply(VortexTransit.scale_at(fit, fit.depth_m, p.lateral_radius_m))
 	body.reset_physics_interpolation()  # no blend from where it waited, or from its held size
-	flash(p.vortex, at)
+	# A burst out (M8-T29): its one flash holds behind the ship all the way out, so the ship reads as a silhouette.
+	flash(p.vortex, at, out.length() / maxf(p.speed_mps, 1.0) if p.burst_s > 0.0 else 0.0)
 
 
 # The passage's end: the body whole, its pilot let go, back in the tier's reach, colliding with everything again.
@@ -415,36 +428,54 @@ func _step_flashes(delta: float) -> void:
 	var i: int = 0
 	while i < _flash_age.size():
 		_flash_age[i] += delta
-		if VortexTransit.flash_level(_flash_age[i]) <= 0.0 or not is_instance_valid(_flash_vortex[i]):
+		if _flash_level(i) <= 0.0 or not is_instance_valid(_flash_vortex[i]):
 			var last: int = _flash_age.size() - 1
 			_flash_vortex[i] = _flash_vortex[last]
 			_flash_at[i] = _flash_at[last]
 			_flash_radius[i] = _flash_radius[last]
 			_flash_age[i] = _flash_age[last]
+			_flash_hold[i] = _flash_hold[last]
+			_flash_rise[i] = _flash_rise[last]
 			_flash_colour[i] = _flash_colour[last]
 			_flash_vortex.resize(last)
 			_flash_at.resize(last)
 			_flash_radius.resize(last)
 			_flash_age.resize(last)
+			_flash_hold.resize(last)
+			_flash_rise.resize(last)
 			_flash_colour.resize(last)
 			continue
 		i += 1
 	if not _flash_multimesh.is_valid():
 		return
+	# Flashes on one vortex at once (a group coming out in one tick) read as one flash: together no brighter than its brightest.
+	var total: Dictionary = {}  # vortex id -> the sum of its flashes' levels
+	var peak: Dictionary = {}  # and the brightest
 	for k: int in _flash_age.size():
-		var level: float = VortexTransit.flash_level(_flash_age[k])
+		var id: int = _flash_vortex[k].get_instance_id()
+		total[id] = float(total.get(id, 0.0)) + _flash_level(k)
+		peak[id] = maxf(float(peak.get(id, 0.0)), _flash_level(k))
+	for k: int in _flash_age.size():
+		var level: float = _flash_level(k)
+		var id: int = _flash_vortex[k].get_instance_id()
+		var share: float = float(peak[id]) / maxf(float(total[id]), 1e-4)
 		var size: float = _flash_radius[k] * maxf(sqrt(level), 1e-3)
 		var at: Vector3 = _flash_vortex[k].true_frame() * _flash_at[k]
 		RenderingServer.multimesh_instance_set_transform(_flash_multimesh, k,
 				Transform3D(Basis.from_scale(Vector3.ONE * size), at))
 		var c: Color = _flash_colour[k]
-		c.a = level
+		c.a = level * share
 		RenderingServer.multimesh_instance_set_color(_flash_multimesh, k, c)
 	RenderingServer.multimesh_set_visible_instances(_flash_multimesh, _flash_age.size())
 	var shown: bool = not _flash_age.is_empty()
 	if shown != _flash_shown:
 		_flash_shown = shown
 		RenderingServer.instance_set_visible(_flash_instance, shown)
+
+
+# The `k`-th flash's level now.
+func _flash_level(k: int) -> float:
+	return VortexTransit.flash_level(_flash_age[k], _flash_hold[k], _flash_rise[k])
 
 
 func _build_flashes() -> void:

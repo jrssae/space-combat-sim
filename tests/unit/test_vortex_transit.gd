@@ -104,3 +104,28 @@ func test_the_ring_flash_comes_up_fast_and_dies_away() -> void:
 	assert_eq(VortexTransit.flash_level(VortexTransit.FLASH_RISE_S + VortexTransit.FLASH_FALL_S), 0.0, "out")
 	assert_almost_eq(VortexTransit.flash_radius_m(_gate()), VortexTransit.FLASH_RING_SIZE * VortexTransit.ring_radius_m(_gate()),
 			1e-4, "sized to the ring")
+
+
+func test_a_held_ring_flash_rises_once_holds_its_peak_and_falls_once() -> void:
+	var hold: float = 1.0
+	var rise: float = VortexTransit.FLASH_RISE_S
+	assert_almost_eq(VortexTransit.flash_level(rise * 0.5, hold), 0.5, 1e-4, "up as an unheld one")
+	assert_eq(VortexTransit.flash_level(rise + hold * 0.5, hold), 1.0, "at its peak through the hold")
+	assert_almost_eq(VortexTransit.flash_level(rise + hold + VortexTransit.FLASH_FALL_S * 0.5, hold), 0.5, 1e-4, "then out")
+	assert_eq(VortexTransit.flash_level(rise + hold + VortexTransit.FLASH_FALL_S, hold), 0.0)
+	var last: float = 0.0
+	var falling: bool = false
+	for i: int in 200:
+		var level: float = VortexTransit.flash_level(i * 0.01, hold)
+		if level < last:
+			falling = true
+		assert_false(falling and level > last, "no second rise at %.2f s" % (i * 0.01))
+		last = level
+
+
+func test_a_departure_flash_starting_before_the_ring_eases_in_and_peaks_at_it() -> void:
+	var rise: float = VortexTransit.FLASH_LEAD_S
+	assert_almost_eq(VortexTransit.flash_level(rise * 0.5, 0.0, rise), 0.25, 1e-4, "eased in: a quarter at half way")
+	assert_almost_eq(VortexTransit.flash_level(rise, 0.0, rise), 1.0, 1e-4, "at its peak as the ship reaches the ring")
+	assert_almost_eq(VortexTransit.flash_level(rise + VortexTransit.FLASH_FALL_S * 0.5, 0.0, rise), 0.5, 1e-4, "then out as usual")
+	assert_eq(VortexTransit.flash_level(rise + VortexTransit.FLASH_FALL_S, 0.0, rise), 0.0)

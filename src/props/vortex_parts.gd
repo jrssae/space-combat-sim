@@ -8,7 +8,10 @@ const FUNNEL_SHADER: Shader = preload("res://src/props/jump_vortex.gdshader")
 ## Its second pass, over a gate's hull alone: solid walls there, so the arms never show through the vortex.
 const OVER_GATE_SHADER: Shader = preload("res://src/props/jump_vortex_over_gate.gdshader")
 const GLOW_SHADER: Shader = preload("res://src/props/jump_glow.gdshader")
+const BURST_SHADER: Shader = preload("res://src/props/jump_burst.gdshader")
 const SEGMENTS: int = 96
+## How wide the funnel's well is (`well` in `jump_vortex.gdshaderinc`).
+const WELL: float = 0.55
 const RINGS: int = 40
 ## The coarse funnel a point a few pixels across draws (`VortexLod.coarse_mesh`).
 const COARSE_SEGMENTS: int = 24
@@ -24,6 +27,7 @@ static var _coarse_mesh: ArrayMesh = null
 static var _quad: QuadMesh = null
 static var _material_cache: Dictionary = {}  # colours and direction -> the funnel's material
 static var _flash_cache: Dictionary = {}  # flash colour -> the flash's material
+static var _burst: ShaderMaterial = null  # the opening starburst's, shared by every jump point
 static var _stream: AudioStreamWAV = null
 static var _stream_checked: bool = false
 
@@ -52,6 +56,8 @@ static func _funnel_pass(shader: Shader, pair: Array, way: StringName, p_directi
 	material.set_shader_parameter(&"flow", VortexSwirl.radial(p_direction))
 	material.set_shader_parameter(&"turn", VortexSwirl.turn_in_mesh(p_direction))
 	material.set_shader_parameter(&"brightness", BRIGHTNESS[way])
+	# The opening starburst's rays, which become its walls.
+	_set_burst(material, ["ray_tint"], ["ray_count", "thin_count", "ray_width", "thin_level", "ray_gain", "wall_gain"])
 	var look: Dictionary = VortexLook.section("look")
 	for name: String in look:
 		if look[name] is float:
@@ -78,6 +84,37 @@ static func flash_material(colour: Color, rays: float = 0.0, spread: float = 1.0
 	material.set_shader_parameter(&"lift", 0.0)
 	_flash_cache[key] = material
 	return material
+
+
+## The opening starburst's material (Q149), one for every jump point: soft blue-violet wedges in a faint haze round a white
+## centre with a pink fringe, from the `burst` section of the look data.
+static func burst_material() -> ShaderMaterial:
+	if _burst != null:
+		return _burst
+	_burst = ShaderMaterial.new()
+	_burst.shader = BURST_SHADER
+	_set_burst(_burst, ["ray_tint", "haze_tint", "core_tint"],
+			["ray_count", "thin_count", "ray_width", "thin_level", "ray_gain", "haze", "core_size", "core_white", "core_gain"])
+	_burst.render_priority = 2  # over the funnel
+	return _burst
+
+
+# Sets `material`'s colours and numbers named in `colours` and `numbers` from the look data's `burst` section.
+static func _set_burst(material: ShaderMaterial, colours: Array, numbers: Array) -> void:
+	for key: String in colours:
+		var c: Color = VortexLook.colour(VortexLook.section("burst").get(key), Color.WHITE)
+		material.set_shader_parameter(StringName(key), Vector3(c.r, c.g, c.b))
+	for key: String in numbers:
+		var value: Variant = VortexLook.section("burst").get(key)
+		if value is float or value is int:
+			material.set_shader_parameter(StringName(key), float(value))
+
+
+## The funnel's depth behind the mouth (0 at the rim, 1 at the centre) at radius `r`, a share of the mouth's, as its shader
+## shapes it: where an unfolding funnel's rim is.
+static func profile_z(r: float) -> float:
+	var e: float = exp(-1.0 / (WELL * WELL))
+	return (exp(-r * r / (WELL * WELL)) - e) / (1.0 - e)
 
 
 ## Places the vortex at `xform` (its parent's frame: the origin the mouth's centre, -Z the way ships come out), sizes it by
