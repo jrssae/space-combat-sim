@@ -338,3 +338,8 @@ generators, as T141 says above.
 collision and the mounts' places moved, so every tick-by-tick chunk and the end state's hash moved; the counts stay 142 blasts,
 139 hits, 131 events with one and six threads, threaded and delayed. Recorded alone on the assets rebuilt from the commit's
 generators (the station and the three grid turrets; every other asset as T141 left it), with the command T141 gives above.
+
+**M10-T160 re-recorded `blast_landing` again**: the recording above had been taken on a station built before the commit's last
+generator inputs, so the commit's own build (reproducible bit for bit, rebuilt twice) failed it from tick 0. Recorded on the
+station and grid turrets built from the commit's generators (with the bays' portable `hypot`), every other asset as T141 left
+it; the counts stay 142 blasts, 139 hits, 131 events with one and six threads, threaded and delayed.
