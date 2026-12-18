@@ -118,9 +118,12 @@ def convex_points(points: np.ndarray, max_points: int = MAX_HULL_POINTS, strict:
     """At most ``max_points`` corners of the points' convex hull, and how far the farthest point left out lies outside them.
 
     Starts from the extremes along the axes and adds the point farthest outside the hull so far, so the corners kept are
-    the ones that matter most to the shape. ``strict``: raise ``TieCut`` when ``max_points`` falls inside a group of equally far
-    points; which of them a hull keeps is then arbitrary, so an authored part has to give its hull few enough points to keep
-    every corner. Hulls that approximate a mesh or join shapes drop corners by design and are not strict.
+    the ones that matter most to the shape. The corners come sorted by (x, y, z): which of two equally far points is added
+    first can turn on the last bit, which differs between machines, so the order the search found them in is not kept.
+
+    ``strict``: raise ``TieCut`` when ``max_points`` falls inside a group of equally far points; which of them a hull keeps is
+    then arbitrary, so an authored part has to give its hull few enough points to keep every corner. Hulls that approximate a
+    mesh or join shapes drop corners by design and are not strict.
     """
     pts = np.unique(np.asarray(points, dtype=float).reshape(-1, 3), axis=0)
     if len(pts) < 4:
@@ -155,7 +158,7 @@ def convex_points(points: np.ndarray, max_points: int = MAX_HULL_POINTS, strict:
                 kept = sum(1 for i in chosen if added_at.get(i) == last)
                 raise TieCut(f"{max_points} corners cut through {kept + int(np.sum(outside == last))} points {last} m out "
                              f"({kept} kept): give the hull its own points, at most {max_points}")
-            return pts[chosen], residual
+            return pts[sorted(chosen)], residual  # np.unique sorted the rows, so sorted indices are (x, y, z) order
         chosen.append(index)
         added_at[index] = last = residual
 
@@ -299,7 +302,8 @@ class Shape:
     def to_json(self, digits: int = JSON_DIGITS) -> dict[str, Any]:
         """The shape as a manifest entry; a box and a capsule read as a ``hardpoints.json`` collision entry does."""
         if self.kind == HULL:
-            return {"name": self.name, "type": HULL, "points": [_r(p, digits) for p in self.points]}
+            # Sorted after rounding: the corners' order then cannot turn on a last bit that differs between machines.
+            return {"name": self.name, "type": HULL, "points": sorted(_r(p, digits) for p in self.points)}
         out: dict[str, Any] = {"name": self.name, "type": self.kind, "position": _r(self.center, digits)}
         if self.kind == BOX:
             out["size"] = _r(self.size, digits)

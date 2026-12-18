@@ -25,6 +25,11 @@ FACET_TURN = 0.02  # faces whose normals differ by less lie in one side
 FACET_STEP_M = 0.01
 MIN_AREA_M2 = 1e-8
 WELD_M = 1e-5
+# Thinning reads its shell's corners on this grid (metres, as decimals), and decides on distances rounded to the second: a last
+# bit that differs between machines, or between two mirrored corners, then neither keeps another corner nor turns a ring, and
+# equal choices go to the first.
+LEAN_GRID_DIGITS = 7
+LEAN_DECIDE_DIGITS = 9
 PACK_EDGES = 6  # how many of a patch's longest edges are tried as its box's side
 PACK_FULL = 0.5  # a side filling less of its box than this is cut into its patches
 PACK_TOUCH_M = 0.05
@@ -434,6 +439,7 @@ def _lean_outline(o: np.ndarray, tol: float) -> np.ndarray:
         # Half way through the slab too: a corner can sit on both end lines and still stand off the wall between them.
         cost = [max(_off_line(part, keep[m - 1], keep[m], keep[(m + 1) % len(keep)]) for part in (o[:, :2], o[:, 2:], 0.5 * (o[:, :2] + o[:, 2:])))
                 for m in range(len(keep))]  # fmt: skip
+        cost = np.round(cost, LEAN_DECIDE_DIGITS)
         m = int(np.argmin(cost))
         if cost[m] < tol:
             keep.pop(m)
@@ -445,7 +451,7 @@ def _same(a: np.ndarray, b: np.ndarray, tol: float) -> np.ndarray | None:
     """``b`` turned to start at ``a``'s first corner, if the two rings are the same within ``tol``."""
     if len(a) != len(b):
         return None
-    start = int(np.argmin(np.linalg.norm(b - a[0], axis=1)))
+    start = int(np.argmin(np.round(np.linalg.norm(b - a[0], axis=1), LEAN_DECIDE_DIGITS)))
     turned = np.roll(b, -start, axis=0)
     return turned if float(np.abs(turned - a).max()) < tol else None
 
@@ -453,7 +459,8 @@ def _same(a: np.ndarray, b: np.ndarray, tol: float) -> np.ndarray | None:
 def lean(shell: Shell, tol: float) -> Shell:
     """The shell thinned: corners within ``tol`` of their neighbours' line dropped, and two slabs made one where the second goes
     on from the first, corner for corner, in a straight line within ``tol``."""
-    slabs = [Slab(s.t0, s.t1, tuple(r for r in (_lean_outline(o, tol) for o in s.outlines) if len(r) >= 3)) for s in shell.slabs]
+    slabs = [Slab(s.t0, s.t1, tuple(r for r in (_lean_outline(np.round(o, LEAN_GRID_DIGITS) + 0.0, tol) for o in s.outlines) if len(r) >= 3))
+             for s in shell.slabs]
     out: list[Slab] = []
     for s in slabs:
         if not s.outlines:
@@ -466,7 +473,7 @@ def lean(shell: Shell, tol: float) -> Shell:
                 turned = None if len(oa) != len(ob) else _same(oa[:, 2:], ob[:, :2], tol)
                 if turned is None:
                     break
-                ob = np.roll(ob, -int(np.argmin(np.linalg.norm(ob[:, :2] - oa[0, 2:], axis=1))), axis=0)
+                ob = np.roll(ob, -int(np.argmin(np.round(np.linalg.norm(ob[:, :2] - oa[0, 2:], axis=1), LEAN_DECIDE_DIGITS))), axis=0)
                 straight = (1.0 - share) * oa[:, :2] + share * ob[:, 2:]
                 if float(np.abs(straight - oa[:, 2:]).max()) >= tol:
                     break
@@ -475,7 +482,8 @@ def lean(shell: Shell, tol: float) -> Shell:
                 out[-1] = Slab(a.t0, s.t1, tuple(joined))
                 continue
         out.append(s)
-    return Shell(shell.axis, tuple(out), shell.frame)
+    return Shell(shell.axis, tuple(Slab(s.t0, s.t1, tuple(np.round(o, LEAN_GRID_DIGITS) + 0.0 for o in s.outlines)) for s in out),
+                 shell.frame)
 
 
 __all__ = ["PLANE_AXES", "Shell", "Slab", "contains", "face_triangles", "facet_charts", "flat_chart", "lean", "narrowest", "patches", "skin_area", "split", "step_faces",
