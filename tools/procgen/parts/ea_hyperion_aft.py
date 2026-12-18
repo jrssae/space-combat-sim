@@ -47,6 +47,7 @@ from .ea_hyperion_dims import (
     _put,
     _ring,
     _rounded,
+    _rounded_outside,
 )
 
 
@@ -149,7 +150,10 @@ def module(s: Style) -> list[cp.Module]:
     z0, z1 = MODULE_Z
     lo, hi = MODULE_Y
     rings = _ring(_rounded(MODULE_W, hi, lo, 6.0), z0) + _ring(_rounded(MODULE_W, hi, lo, 6.0), z1 - 3.5) + _ring(_rounded(MODULE_W - 3.5, hi - 2.5, lo + 2.5, 5.0), z1)
-    box = cs.convex("module", rings, s, HULL)
+    # The rings' 48 points are more than a collision hull keeps: its own 24 hold the rounded box with every corner kept.
+    shell = (_ring(_rounded_outside(MODULE_W, hi, lo, 6.0), z0) + _ring(_rounded_outside(MODULE_W, hi, lo, 6.0), z1 - 3.5)
+             + _ring(_rounded_outside(MODULE_W - 3.5, hi - 2.5, lo + 2.5, 5.0), z1))
+    box = cs.convex("module", rings, s, HULL, collision_points=shell)
     louvre = cs.box("module_louvre_r", (MODULE_W - 0.5, 2.0, z0 + 8.0), (MODULE_W + 0.8, 30.0, z1 - 8.0), s, DARK, skin=cp.SKIN_FITTING)
     return [_put("reactor", box), _put("reactor", louvre, cp.RIGHT)]
 

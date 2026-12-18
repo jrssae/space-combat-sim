@@ -18,6 +18,7 @@ import numpy as np
 from tools.procgen.assets import ASSETS, BUILD_ALONE
 from tools.procgen.assets import ea_nova as en
 from tools.procgen.core import capital as cap
+from tools.procgen.core import collision as col
 from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
@@ -224,6 +225,21 @@ class NovaSpecTests(unittest.TestCase):
     def test_the_spec_has_no_problems_in_any_look(self) -> None:
         for look in LOOKS:
             self.assertEqual(cap.problems(en.spec(look)), [], look)
+
+    def test_a_retro_throats_collision_keeps_every_corner_and_holds_the_plate(self) -> None:
+        """The throat plate's 52 drawn points are more than a hull keeps: its own 24 hold the racetrack, a quarter metre out."""
+        retro = next(m for m in en.modules() if m.name == "retro_r")
+        (plate,) = [q for q in retro.shapes if len(q.points) > 8]  # the wall's pieces and the lip's are eight-cornered
+        self.assertEqual(len(plate.points), 24)
+        # The drawn plate: the throat's racetrack (13 points an end arc, as ``retro_nozzle`` draws it), two metres deep.
+        (half_w, half_h), (x, y), z1 = en.nv.RETRO_HALF, en.nv.RETRO_XY, en.nv.RETRO_Z[1]
+        r, arc = half_w - en.nv.RETRO_WALL, np.linspace(0.0, np.pi, 13)
+        top, low = y + half_h - half_w, y - half_h + half_w
+        outline = [(x + r * np.cos(a), top + r * np.sin(a)) for a in arc] + [(x - r * np.cos(a), low - r * np.sin(a)) for a in arc]
+        throat = np.array([(px, py, z) for z in (z1 - 2.0, z1) for px, py in outline])
+        self.assertEqual(float(plate.distance(throat).max()), 0.0, "the hull holds the plate")
+        drawn = col.hull_faces(np.unique(np.round(throat, 9), axis=0))
+        self.assertLessEqual(float((plate.points @ drawn.normals.T - drawn.offsets).max()), 0.26)
 
     def test_the_sensor_boom_is_one_sided(self) -> None:
         boom = [m for m in en.modules() if m.name == "sensor_boom"]

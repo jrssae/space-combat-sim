@@ -43,6 +43,34 @@ class SolidTests(unittest.TestCase):
         self.assertFalse(both.solid.contains(np.array([[1.5, 0.5, 0.5]]))[0], "the gap between the parts stays empty")
 
 
+class CollisionPointTests(unittest.TestCase):
+    """An authored part's hull keeps every corner: a part with more corners than a hull holds must give its own points."""
+
+    @staticmethod
+    def _drum(sides: int) -> list[tuple[float, float, float]]:
+        turn = np.arange(sides) * 2.0 * np.pi / sides
+        return [(r * np.cos(t), y, r * np.sin(t)) for y, r in ((0.0, 4.0), (2.0, 4.0), (3.0, 3.0)) for t in turn]
+
+    def test_a_new_part_whose_hull_cuts_a_tie_fails(self) -> None:
+        # Twelve sides in three rings: 36 corners tying in mirrored pairs, more than a hull keeps.
+        with self.assertRaises(col.TieCut):
+            cs.convex("drum", self._drum(12), STYLE)
+
+    def test_its_own_collision_points_make_its_hull(self) -> None:
+        drum = cs.convex("drum", self._drum(12), STYLE, collision_points=self._drum(10))
+        (shape,) = drum.shapes
+        self.assertEqual(len(shape.points), 30)
+        np.testing.assert_allclose(drum.part.mesh.bounds()[0][1], 0.0)  # the drawn part keeps its own twelve sides
+        self.assertEqual(len(np.unique(np.round(drum.part.mesh.vertices, 9), axis=0)), 36)
+
+    def test_a_prism_takes_its_own_collision_outline(self) -> None:
+        turn = np.arange(16) * 2.0 * np.pi / 16
+        outline = [(np.cos(t), np.sin(t)) for t in turn]
+        square = [(-1.5, -1.5), (1.5, -1.5), (1.5, 1.5), (-1.5, 1.5)]
+        (shape,) = cs.prism("plate", outline, 0.0, 1.0, STYLE, collision_outline=square).shapes
+        self.assertEqual(len(shape.points), 8)
+
+
 class RoundBodyTests(unittest.TestCase):
     # A nacelle: a drum, a narrow waist, a bell, and a bore 10 m deep from its mouth.
     PROFILE = [(0.0, 0.0), (0.0, 20.0), (40.0, 20.0), (42.0, 10.0), (60.0, 10.0), (62.0, 24.0), (100.0, 18.0), (100.0, 15.0),

@@ -198,7 +198,7 @@ def frame_pieces(cloud: Mapping[str, np.ndarray], planes: Sequence[float]) -> li
     in_truss = (thin[:, 2] > TRUSS_Z[0] + 60.0) & (thin[:, 2] < TRUSS_Z[1])
     tubes = thin[in_truss & (standing(thin) > PROUD_M)]
     tube = np.floor(np.arctan2(tubes[:, 1], tubes[:, 0]) / (2.0 * np.pi) * TRUSS_TUBES + 0.5).astype(int) % TRUSS_TUBES
-    out += [("truss_tube", col.convex_points(tubes[tube == k])[0]) for k in range(TRUSS_TUBES)]
+    out += [("truss_tube", col.convex_points(tubes[tube == k], strict=False)[0]) for k in range(TRUSS_TUBES)]  # approximates the mesh
 
     proud = thin[~in_truss & (standing(thin) > PROUD_M)]
     side = proud[(proud[:, 0] > SIDE_X) & (proud[:, 2] < TRUSS_Z[0])]

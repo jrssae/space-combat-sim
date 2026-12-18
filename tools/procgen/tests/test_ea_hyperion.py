@@ -19,6 +19,7 @@ import numpy as np
 from tools.procgen.assets import ASSETS, BUILD_ALONE
 from tools.procgen.assets import ea_hyperion as eh
 from tools.procgen.core import capital as cap
+from tools.procgen.core import collision as col
 from tools.procgen.core import detail_layer
 from tools.procgen.core import hull_decals as hd
 from tools.procgen.core import loadout
@@ -346,6 +347,19 @@ class HyperionSpecTests(unittest.TestCase):
                 continue
             lo, hi = m.part.mesh.bounds()
             self.assertAlmostEqual(float(lo[0]), -float(hi[0]), delta=0.05, msg=f"{m.name} is off the axis")
+
+    def test_the_reactor_modules_collision_keeps_every_corner_and_holds_the_mesh(self) -> None:
+        """The module's 48 drawn points are more than a hull keeps, and cutting them to 32 dropped mirrored corners that tie (which
+        ones turned on a last bit): its own 24 points hold the rounded box, a little out of it (half a metre past the arcs, the
+        drawn arcs' own chords inside them adding a sixth)."""
+        box = next(m for m in hy.module(ea_hyperion(DEFAULT_LOOK).style) if m.name == "module")
+        (shape,) = box.shapes
+        self.assertEqual(len(shape.points), 24)
+        vertices = box.part.mesh.vertices
+        self.assertEqual(float(shape.distance(vertices).max()), 0.0, "the hull holds every drawn point")
+        drawn = col.hull_faces(np.unique(vertices, axis=0))
+        out = (shape.points @ drawn.normals.T - drawn.offsets).max(axis=1)  # each corner's distance out of the drawn box
+        self.assertLessEqual(float(out.max()), 0.7)
 
     def test_the_nose_face_is_recessed_inside_a_lip(self) -> None:
         """The maintainer's call, after the V5c's nose: the face's centre set back inside a lip round its edge."""

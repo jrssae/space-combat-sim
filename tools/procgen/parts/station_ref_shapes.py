@@ -176,7 +176,7 @@ def measure(leaf: Leaf, cloud: np.ndarray, buried: Buried, max_points: int = SEA
     pts = leaf.points
     if np.any(np.ptp(pts, axis=0) < 1.0):  # a plate seen edge on still needs a thickness
         pts = np.concatenate([pts - 0.5, pts + 0.5])
-    leaf.shape = col.hull(leaf.label, pts, max_points)
+    leaf.shape = col.hull(leaf.label, pts, max_points, strict=False)  # approximates the mesh: not strict (the excess measures it)
     skin = leaf.shape.surface_points(SPACING_M)
     inside = np.any((skin < leaf.lo + LAP_M + 2.0) & (skin > leaf.lo - LAP_M - 2.0), axis=1) | np.any(
         (skin > leaf.hi - LAP_M - 2.0) & (skin < leaf.hi + LAP_M + 2.0), axis=1)

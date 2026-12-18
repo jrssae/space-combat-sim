@@ -57,6 +57,22 @@ class CapitalPartsTests(unittest.TestCase):
             self.assertGreater(float(m.part.mesh.face_areas().min()), 1e-9, f"{name}: no empty triangle")
             self.assertGreater(m.part.mass_kg, 0.0, name)
 
+    def test_an_interceptors_collision_keeps_every_corner_and_holds_the_round_dome(self) -> None:
+        # Three rings of ten: few enough for a hull to keep every corner (three of twelve cut through ties), and wide enough at
+        # the collar's rim and the top to hold the dome as if it were perfectly round.
+        r = 1.8
+        (shape, _guns) = self.parts["interceptor_dome"].shapes
+        self.assertEqual(len(shape.points), 3 * weapons.DOME_SIDES)
+        collar, turn = 0.3 * r, np.linspace(0.0, 2.0 * np.pi, 120, endpoint=False)
+        profile = [(0.0, 1.15 * r), (collar, 1.15 * r)] + [(collar + r * np.sin(a), r * np.cos(a)) for a in np.linspace(0.0, 0.5 * np.pi, 64)]
+        dome = np.array([(rad * np.cos(t), h, rad * np.sin(t)) for h, rad in profile for t in turn])
+        self.assertEqual(float(shape.distance(dome).max()), 0.0)
+        # Each corner's distance out of the round dome: past its sphere, past the collar's side (below the rim) or from the rim.
+        rho, h = np.hypot(shape.points[:, 0], shape.points[:, 2]), shape.points[:, 1]
+        out = np.minimum.reduce([np.maximum(np.hypot(rho, h - collar) - r, 0.0), np.where(h <= collar, rho - 1.15 * r, np.inf),
+                                 np.hypot(rho - 1.15 * r, h - collar)])
+        self.assertLessEqual(float(out.max()), 0.19 * r, "at most a fifth of the radius out")
+
     def test_the_collision_shapes_hold_the_mesh_and_stay_close(self) -> None:
         for name, m in self.parts.items():
             lo, hi = m.part.mesh.bounds()

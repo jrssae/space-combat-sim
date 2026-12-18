@@ -102,12 +102,21 @@ def retro_nozzle(name: str, x: float, y: float, z: tuple[float, float], half: tu
         top, low = y + half_h - half_w - inset, y - half_h + half_w + inset  # the end arcs' centres
         return [(x + r * np.cos(a), top + r * np.sin(a)) for a in arc] + [(x - r * np.cos(a), low - r * np.sin(a)) for a in arc]
 
+    def outside(r: float, inset: float = 0.0, k: int = 6) -> list[tuple[float, float]]:
+        """The outline held in ``k`` straight edges per end arc, each touching it (the first and last run on along the sides):
+        few enough corners for one collision hull (the drawn outline's 52 are not), at most ``r * (1 / cos(90 / k deg) - 1)``
+        outside it."""
+        top, low = y + half_h - half_w - inset, y - half_h + half_w + inset
+        step = np.pi / k
+        arc = [(r / np.cos(0.5 * step), (i + 0.5) * step) for i in range(k)]
+        return [(x + d * np.cos(a), top + d * np.sin(a)) for d, a in arc] + [(x - d * np.cos(a), low - d * np.sin(a)) for d, a in arc]
+
     outer, mouth, throat = outline(half_w), outline(half_w - wall), outline(half_w - wall, narrow)
     n = len(outer)
     ring = [cs.convex(f"{name}_{k}", [(*p, zz) for zz in z for p in (outer[k], outer[(k + 1) % n])]
                       + [(*mouth[k], z[0]), (*mouth[(k + 1) % n], z[0]), (*throat[k], z[1]), (*throat[(k + 1) % n], z[1])], s, PANEL) for k in range(n)]
     plate = cs.prism(f"{name}_throat", throat, z[1] - 2.0, z[1], s, HullRoles(side="nozzle", deck="nozzle", keel="nozzle", cap="nozzle"),
-                     skin=cp.SKIN_FITTING)
+                     skin=cp.SKIN_FITTING, collision_outline=outside(half_w - wall, narrow))
     return cs.compound(name, [*ring, plate])
 
 
@@ -115,7 +124,8 @@ def paired_hulls(m: cp.Module, group: int = 3) -> cp.Module:
     """``m`` (a ring of hull pieces with one closing part last, as :func:`retro_nozzle`) with each ``group`` neighbouring pieces
     joined in one hull: the ring in fewer shapes, its hole still open."""
     *ring, last = m.shapes
-    joined = [col.hull(f"{m.name}_{k}", np.concatenate([q.points for q in ring[i:i + group]])) for k, i in enumerate(range(0, len(ring), group))]
+    joined = [col.hull(f"{m.name}_{k}", np.concatenate([q.points for q in ring[i:i + group]]), strict=False)  # a join, as a merge's
+              for k, i in enumerate(range(0, len(ring), group))]
     return dataclasses.replace(m, shapes=(*joined, last.renamed(f"{m.name}_plate")))
 
 
@@ -259,7 +269,9 @@ def shell_modules(region: str, s: Style, names: dict[str, list[tuple[str, str, s
                 part = cp.Part(name, mesh, {}, [], round(mesh.area() * cp.AREAL_DENSITY_KG_M2, 1), "")
                 out.append(cp.Module(part, (), (), None, cp.LONE, 1.0, section, cp.SKIN_FITTING, False))
                 continue
-            shapes = [col.hull(f"{name}_{k}", g @ MIRRORS[mirror]) for k, g in enumerate(groups) if _solid(g)]
+            # Each group's hull approximates the loft's mesh, so it is not strict (DECIDE_DIGITS keeps the pick the same on every
+            # machine and the coverage check measures it).
+            shapes = [col.hull(f"{name}_{k}", g @ MIRRORS[mirror], strict=False) for k, g in enumerate(groups) if _solid(g)]
             out.append(cp.module(name, mesh, shapes).in_section(section).on_side(cp.LONE))
     return out
 
@@ -314,7 +326,7 @@ def around_hall(groups: list[np.ndarray]) -> list[np.ndarray]:
         level = _cut(_cut(fore, 1, h, False), 1, lo_y, True)
         parts += [_cut(fore, 1, h, True), _cut(fore, 1, lo_y, False), _cut(level, 0, w, True), _cut(level, 0, -w, False)]
     parts = [q for q in parts if len(q) >= 4 and _solid(q)]
-    hulls = [col.hull("cut", q) for q in parts]
+    hulls = [col.hull("cut", q, strict=False) for q in parts]  # pieces of an approximating hull: not strict either
     keep: list[int] = []
     for i in range(len(parts)):
         others = [j for j in range(len(parts)) if j != i and (j > i or j in keep)]

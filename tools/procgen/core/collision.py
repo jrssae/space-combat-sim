@@ -32,6 +32,10 @@ JSON_DIGITS = 5
 BOX, CAPSULE, HULL = "box", "capsule", "hull"
 KINDS = (BOX, CAPSULE, HULL)
 FLAT = 1e-7  # of a point set's size: thinner than this is no volume
+# Distances a hull's corner search compares are rounded to this many decimals (a nanometre) first: two mirrored points lie
+# equally far out, and which one the last bit favors differs between machines' matrix products. Rounded, the tie goes to
+# the lower index, which np.unique's sorted rows make the same everywhere.
+DECIDE_DIGITS = 9
 
 
 @dataclass(frozen=True)
@@ -106,17 +110,25 @@ def hull_faces(points: np.ndarray) -> Faces:
     return Faces(normals, offsets, tuple(polygons), np.array(sorted(edges), dtype=int).reshape(-1, 2))
 
 
-def convex_points(points: np.ndarray, max_points: int = MAX_HULL_POINTS) -> tuple[np.ndarray, float]:
+class TieCut(ValueError):
+    """A hull's point budget falls inside a group of equally far points (``convex_points``)."""
+
+
+def convex_points(points: np.ndarray, max_points: int = MAX_HULL_POINTS, strict: bool = True) -> tuple[np.ndarray, float]:
     """At most ``max_points`` corners of the points' convex hull, and how far the farthest point left out lies outside them.
 
     Starts from the extremes along the axes and adds the point farthest outside the hull so far, so the corners kept are
-    the ones that matter most to the shape.
+    the ones that matter most to the shape. ``strict``: raise ``TieCut`` when ``max_points`` falls inside a group of equally far
+    points; which of them a hull keeps is then arbitrary, so an authored part has to give its hull few enough points to keep
+    every corner. Hulls that approximate a mesh or join shapes drop corners by design and are not strict.
     """
     pts = np.unique(np.asarray(points, dtype=float).reshape(-1, 3), axis=0)
     if len(pts) < 4:
         raise ValueError("a convex hull needs at least 4 points")
     size = float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0)))
     chosen: list[int] = []
+    added_at: dict[int, float] = {}
+    last = -1.0  # how far outside the last corner the search added was
     for axis in range(3):
         for index in (int(np.argmin(pts[:, axis])), int(np.argmax(pts[:, axis]))):
             if all(np.linalg.norm(pts[index] - pts[other]) > FLAT * size for other in chosen):
@@ -128,19 +140,24 @@ def convex_points(points: np.ndarray, max_points: int = MAX_HULL_POINTS) -> tupl
             # The corners so far are flat: the point farthest from their plane gives them a volume.
             base = pts[chosen] - pts[chosen].mean(axis=0)
             normal = np.linalg.svd(base)[2][-1]
-            away = np.abs((pts - pts[chosen].mean(axis=0)) @ normal)
+            away = np.round(np.abs((pts - pts[chosen].mean(axis=0)) @ normal), DECIDE_DIGITS)
             index = int(np.argmax(away))
             if away[index] <= FLAT * size or index in chosen:
                 raise ValueError("a convex hull needs points that span a volume") from None
             chosen.append(index)
             continue
-        outside = (pts @ faces.normals.T - faces.offsets).max(axis=1)
+        outside = np.round((pts @ faces.normals.T - faces.offsets).max(axis=1), DECIDE_DIGITS)
         outside[chosen] = 0.0  # a corner already kept is on the hull, whatever rounding says: never kept twice
         index = int(np.argmax(outside))
         residual = max(float(outside[index]), 0.0)
         if residual <= 1e-9 * size or len(chosen) >= max_points:
+            if strict and residual > 1e-9 * size and residual == last:
+                kept = sum(1 for i in chosen if added_at.get(i) == last)
+                raise TieCut(f"{max_points} corners cut through {kept + int(np.sum(outside == last))} points {last} m out "
+                             f"({kept} kept): give the hull its own points, at most {max_points}")
             return pts[chosen], residual
         chosen.append(index)
+        added_at[index] = last = residual
 
 
 @dataclass(frozen=True)
@@ -361,9 +378,9 @@ def capsule_between(name: str, a: Sequence[float], b: Sequence[float], radius: f
     return capsule(name, 0.5 * (a_v + b_v), radius, length + 2.0 * float(radius), np.stack([x, np.cross(z, x), z], axis=1))
 
 
-def hull(name: str, points: np.ndarray, max_points: int = MAX_HULL_POINTS) -> Shape:
-    """The convex hull of ``points``, kept to ``max_points`` corners."""
-    corners, _ = convex_points(points, max_points)
+def hull(name: str, points: np.ndarray, max_points: int = MAX_HULL_POINTS, strict: bool = True) -> Shape:
+    """The convex hull of ``points``, kept to ``max_points`` corners (``strict``: see ``convex_points``)."""
+    corners, _ = convex_points(points, max_points, strict)
     return Shape(name, HULL, corners.mean(axis=0), np.eye(3), points=corners, faces=hull_faces(corners))
 
 
@@ -384,7 +401,7 @@ def shape_for_part(part: Any, offset: Sequence[float] = (0.0, 0.0, 0.0), fit_m: 
             fitted = from_primitive(primitive, part.name, offset)
             if float(fitted.distance(points).max()) <= fit_m:
                 return fitted
-    return hull(part.name, points)
+    return hull(part.name, points, strict=False)  # a mesh's vertices: the hull approximates it, so not strict
 
 
 def _axis_frame(axis: Sequence[float]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -442,7 +459,8 @@ def merge_to_budget(shapes: Sequence[Shape], budget: Budget = Budget()) -> list[
                 raise ValueError(f"no two of {len(out)} shapes join within {budget.max_excess_m} m; the budget is {budget.max_shapes}")
             if (id(out[i]), id(out[j])) in rejected:
                 continue
-            joined = hull(out[i].name, np.concatenate([out[i].corners(), out[j].corners()]), budget.max_hull_points)
+            # A joined hull drops corners by design (a capsule's rings alone tie): not strict.
+            joined = hull(out[i].name, np.concatenate([out[i].corners(), out[j].corners()]), budget.max_hull_points, strict=False)
             if budget.max_excess_m is None or _stays_within(joined, shapes, budget.max_excess_m):
                 break
             rejected.add((id(out[i]), id(out[j])))

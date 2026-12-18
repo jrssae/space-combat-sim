@@ -45,21 +45,25 @@ def _convex_solid(points: np.ndarray, faces: col.Faces) -> Solid:
 
 
 def convex(name: str, points: Sequence[Sequence[float]], style: Style, roles: HullRoles = HullRoles(), skin: str = SKIN_HULL,
-           fine: float = 1.0) -> Module:
-    """The convex hull of ``points`` as a closed flat-faced part; faces looking up take the deck's paint, down the keel's."""
+           fine: float = 1.0, collision_points: Sequence[Sequence[float]] | None = None) -> Module:
+    """The convex hull of ``points`` as a closed flat-faced part; faces looking up take the deck's paint, down the keel's.
+    ``collision_points``, when given, make its collision hull instead: for a part with more corners than a hull keeps."""
     pts = np.asarray(points, dtype=float).reshape(-1, 3)
     faces = col.hull_faces(pts)
     inside = pts.mean(axis=0)
     meshes = [flat(pts[ring], style.material(_role_of(n, roles)), inside) for n, ring in zip(faces.normals, faces.polygons, strict=True)]
-    return module(name, Mesh.concatenate(meshes), [col.hull(name, pts)], solid=_convex_solid(pts, faces), skin=skin, fine=fine)
+    shape = col.hull(name, pts if collision_points is None else np.asarray(collision_points, dtype=float).reshape(-1, 3))
+    return module(name, Mesh.concatenate(meshes), [shape], solid=_convex_solid(pts, faces), skin=skin, fine=fine)
 
 
 def prism(name: str, outline_xy: Sequence[Sequence[float]], z0: float, z1: float, style: Style, roles: HullRoles = HullRoles(),
-          skin: str = SKIN_HULL) -> Module:
-    """A convex outline in (x, y) pulled from ``z0`` to ``z1``."""
+          skin: str = SKIN_HULL, collision_outline: Sequence[Sequence[float]] | None = None) -> Module:
+    """A convex outline in (x, y) pulled from ``z0`` to ``z1``; ``collision_outline``, when given, pulled the same way makes its
+    collision hull (``convex``'s ``collision_points``)."""
     if z1 <= z0:
         raise ValueError(f"prism {name!r} needs z1 past z0")
-    return convex(name, [(x, y, z) for z in (z0, z1) for x, y in outline_xy], style, roles, skin)
+    shell = None if collision_outline is None else [(x, y, z) for z in (z0, z1) for x, y in collision_outline]
+    return convex(name, [(x, y, z) for z in (z0, z1) for x, y in outline_xy], style, roles, skin, collision_points=shell)
 
 
 def box(name: str, lo: Sequence[float], hi: Sequence[float], style: Style, roles: HullRoles = HullRoles(), skin: str = SKIN_HULL) -> Module:

@@ -86,6 +86,18 @@ def _rounded(w: float, top: float, bottom: float, r: float, r_low: float | None 
     return out
 
 
+def _rounded_outside(w: float, top: float, bottom: float, r: float) -> list[tuple[float, float]]:
+    """``_rounded``'s outline with each corner cut by one straight edge that touches the arc: eight points that hold the rounded
+    outline, at most ``r * (1 / cos 22.5 deg - 1)`` outside it. A collision hull's points, few enough to keep every corner."""
+    cut = r * np.tan(np.radians(22.5))
+    out = []
+    for cx, cy, a0 in ((w - r, top - r, 0.0), (-w + r, top - r, 90.0), (-w + r, bottom + r, 180.0), (w - r, bottom + r, 270.0)):
+        for a, along in ((a0, 1.0), (a0 + 90.0, -1.0)):
+            c, s = np.cos(np.radians(a)), np.sin(np.radians(a))
+            out.append((cx + r * c - along * cut * s, cy + r * s + along * cut * c))
+    return out
+
+
 def _clip(outline: list[tuple[float, float]], keep) -> list[tuple[float, float]]:  # noqa: ANN001 - a linear function of a point
     """The part of a convex outline where ``keep(p)`` is not negative."""
     out: list[tuple[float, float]] = []

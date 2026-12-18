@@ -138,7 +138,9 @@ def limb_shapes(name: str, path: Path, half_width: np.ndarray, half_height: np.n
         points = rings[a:b + 1].reshape(-1, 3)
         if k in ends:
             points = np.concatenate([points, ends[k][None]])
-        shapes.append(col.hull(f"{name}_{k:02d}", points))  # the hull keeps the 32 corners that matter most
+        # The hull keeps the 32 corners that matter most; it approximates the tube's rings, so it is not strict (DECIDE_DIGITS
+        # keeps the pick the same on every machine and the coverage check measures it).
+        shapes.append(col.hull(f"{name}_{k:02d}", points, strict=False))
     return shapes
 
 

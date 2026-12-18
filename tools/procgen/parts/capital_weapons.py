@@ -28,6 +28,8 @@ from .capital import BEAM, INTERCEPTOR, MINE, MISSILE, SKIN_FITTING, TURRET, Har
 UP = (0.0, 1.0, 0.0)
 FORWARD = (0.0, 0.0, -1.0)
 ROUND = 12  # sides of a mount's round parts
+DOME_SIDES = 10  # an interceptor's collision rings: three of ten corners fit a hull's 32, three of twelve did not
+DOME_TOP = 0.6  # its top ring's radius over the dome's: the cone from the collar's rim clears the dome (0.582 at the least)
 
 
 def _upright(mesh: Mesh, y0: float = 0.0) -> Mesh:
@@ -91,7 +93,9 @@ def interceptor_dome(name: str, radius_m: float, style: Style, elevation_deg: tu
                                                                               *([style.material("hull")] * 4)], creases={1, 2}))
     pivot = np.array([0.0, collar_h + 0.45 * r, 0.0])
     guns = [_barrel(1.6 * r, 0.09 * r, style, (x, float(pivot[1]), -0.7 * r)) for x in (-0.3 * r, 0.3 * r)]
-    shapes = [col.hull(name, col.prism_points((0.0, 0.0, 0.0), UP, [(0.0, 1.15 * r), (collar_h + 0.55 * r, 1.0 * r), (collar_h + r, 0.45 * r)], ROUND)),
+    # The collar's foot and rim, then a ring at the dome's top: the hull holds the whole dome.
+    rings = [(0.0, 1.15 * r), (collar_h, 1.15 * r), (collar_h + r, DOME_TOP * r)]
+    shapes = [col.hull(name, col.prism_points((0.0, 0.0, 0.0), UP, rings, DOME_SIDES)),
               col.box(f"{name}_guns", pivot + (0.0, 0.0, -1.5 * r), (0.85 * r, 0.25 * r, 1.6 * r))]
     point = Hardpoint(name, INTERCEPTOR, pivot, FORWARD, UP, {"traverse_deg": 180.0, "elevation_deg": list(elevation_deg),
                                                              "radius_m": round(r, 3)})

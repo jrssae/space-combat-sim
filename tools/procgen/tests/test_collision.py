@@ -60,6 +60,19 @@ class HullTests(unittest.TestCase):
         # Every corner kept is one of the points given, never an invented one.
         self.assertTrue(all(np.any(np.all(points == c, axis=1)) for c in corners))
 
+    def test_a_point_budget_inside_a_tie_is_refused_unless_the_hull_approximates(self) -> None:
+        # Twelve of an octagonal prism's sixteen corners: the budget falls inside a group of equally far corners, so which ones
+        # the hull kept would turn on the tie-break. An approximating hull (not strict) takes the lowest-indexed ones.
+        turn = np.arange(8) * np.pi / 4.0
+        ring = np.stack([np.cos(turn), np.sin(turn)], axis=1)
+        points = np.concatenate([np.c_[ring, np.full(8, z)] for z in (-1.0, 1.0)])
+        with self.assertRaises(col.TieCut):
+            col.convex_points(points, 12)
+        kept, residual = col.convex_points(points, 12, strict=False)
+        self.assertEqual(len(kept), 12)
+        self.assertGreater(residual, 0.0)
+        self.assertEqual(len(col.convex_points(points, 16)[0]), 16, "a budget that keeps every corner cuts nothing")
+
     def test_flat_or_too_few_points_are_refused(self) -> None:
         flat = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [0.3, 0.6, 0.0]])
         with self.assertRaises(ValueError):
