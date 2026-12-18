@@ -90,7 +90,7 @@ static func problem(given: Variant, where: String) -> String:
 	var stray: String = KeyCheck.problem(block, ScenarioLoader.CARRIER_KEYS + DEFAULTS.keys(), where)
 	if not stray.is_empty():
 		return stray
-	var words: Dictionary = {"class": CapitalStandin.CLASSES.keys(), "then": CarrierJumps.THENS,
+	var words: Dictionary = {"class": CarrierPool.classes(), "then": CarrierJumps.THENS,
 			"arrival": [ARRIVAL_DOCKED, ARRIVAL_BESIDE]}
 	for key: String in words:
 		if block.has(key) and not PackedStringArray(words[key]).has(str(block[key])):
@@ -265,19 +265,3 @@ static func _leg_cost(from: Vector3, to: Vector3, centres: PackedVector3Array, r
 # A number in [0, 1) from a seed and a salt: the same for the same carrier every time, no shared generator.
 static func _unit(seed_value: int, salt: int) -> float:
 	return float(hash([seed_value, salt]) & 0xFFFFFF) / float(0x1000000)
-
-
-## The turn rate the helm asks for, rad/s about each World axis: toward `wanted` from `forward`, eased near it, at most
-## `rate_max` (0 with no wanted heading).
-static func turn_rate(forward: Vector3, wanted: Vector3, rate_max: float, gain: float = 0.5) -> Vector3:
-	if wanted.length() < 1e-3 or forward.length() < 1e-3:
-		return Vector3.ZERO
-	var f: Vector3 = forward.normalized()
-	var w: Vector3 = wanted.normalized()
-	var axis: Vector3 = f.cross(w)
-	var angle: float = f.angle_to(w)
-	if axis.length() < 1e-4:
-		if angle < 1.0:
-			return Vector3.ZERO
-		axis = f.cross(Vector3.UP if absf(f.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT)  # dead astern: any way round
-	return axis.normalized() * minf(angle * gain, rate_max)

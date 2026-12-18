@@ -3,8 +3,8 @@
 //! main thread from the core's rows, so the brain (5 Hz, in the AI job) only moves its heading and velocity.
 //!
 //! - A gravitic hull, or a reaction hull with retros, keeps its bow on the heading and pushes along every axis it has.
-//! - A reaction hull with no retros cannot push backward: when it must slow by more than `FLIP_ENTER_MPS` it turns toward
-//!   the velocity change, burns its mains, and turns back to its heading once the change is met.
+//! - A reaction hull with no retros cannot push backward: when it must slow along its heading by more than `FLIP_ENTER_MPS`
+//!   it turns toward the velocity change, burns its mains, and turns back to its heading once the change is met.
 //! - Turns are paced so the hull can stop on the heading with the torque it has (a 300 m hull turns slowly and must not
 //!   swing past). A half turn is flown as a turn about the hull's own up, not a loop over its back.
 //! - It keeps the hull level, its top on the World's up, unless told another top (an attitude that brings a flank's mounts to
@@ -17,7 +17,10 @@ use crate::brain_maths::{self, Capability, FlightCmd};
 use crate::v3::{UP, col_a, col_c, dot, length, length_squared, maxf, minf, neg, normalized, scale, sub, xform_inv};
 
 /// Mid-flip below this much velocity change left, m/s, the helm turns back; above `FLIP_ENTER_MPS` aft it starts a flip.
-pub const FLIP_EXIT_MPS: f64 = 0.5;
+/// It is where the mains go quiet (`seek` coasts below it): lower, a flip would end with the bow left on its burn for good.
+/// `FLIP_EXIT_T07_MPS` is the recorded helm's, kept for its parity probe.
+pub const FLIP_EXIT_MPS: f64 = brain_maths::COAST_BELOW_MPS;
+pub const FLIP_EXIT_T07_MPS: f64 = 0.5;
 pub const FLIP_ENTER_MPS: f64 = 3.0;
 /// The velocity error is met in about this long at full thrust, s: gentle, as a big hull's helm is.
 pub const HORIZON_S: f64 = 4.0;
@@ -35,7 +38,8 @@ pub struct HelmSpec {
 /// What the helm is told and what it remembers: the way the bow should point (World, unit; zero holds the bow where it is),
 /// the velocity to hold (World frame, m/s), the way the ship's top should face (World, unit; zero: level, M10-T16: an attitude
 /// that brings a flank's mounts to bear), whether it levels the hull at all (`level`: every ship's helm; off only for the parity
-/// probe of T07's helm, which never rolled), and whether a hull with no retros is turned to burn against its motion.
+/// probe of T07's helm, which never rolled and kept its own flip rule), and whether a hull with no retros is turned to burn
+/// against its motion.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Helm {
     pub heading: Vector3,
@@ -55,21 +59,20 @@ pub fn command(spec: &HelmSpec, helm: &mut Helm, basis: &Basis, current: Vector3
     let mut cmd = FlightCmd::default();
     let dv = sub(helm.velocity, current);
     let nose = neg(col_c(basis));
-    let aft_need = -f64::from(dot(dv, nose));
+    let held = if f64::from(length_squared(helm.heading)) > 1e-12 { helm.heading } else { nose };
+    // What its mains cannot give with the bow where it is told to lie: the slowing along that heading. (Measured along the
+    // bow as it lies now, a hull told to come about and run would turn onto the burn and only later onto its heading.) The
+    // recorded helm (`level` off) measured it along the bow as it lay and ended its flip lower.
+    let (along, exit_mps) = if helm.level { (held, FLIP_EXIT_MPS) } else { (nose, FLIP_EXIT_T07_MPS) };
+    let aft_need = -f64::from(dot(dv, along));
     if spec.retros {
         helm.flipping = false;
     } else if helm.flipping {
-        helm.flipping = f64::from(length(dv)) > FLIP_EXIT_MPS;
+        helm.flipping = f64::from(length(dv)) > exit_mps && (aft_need > 0.0 || !helm.level);
     } else {
         helm.flipping = aft_need > FLIP_ENTER_MPS;
     }
-    let face = if helm.flipping {
-        dv
-    } else if f64::from(length_squared(helm.heading)) > 1e-12 {
-        helm.heading
-    } else {
-        nose
-    };
+    let face = if helm.flipping { dv } else { held };
     cmd.rot = turn(spec, basis, face, helm.level);
     if !helm.flipping
         && let Some(up) = top_wanted(helm, nose)

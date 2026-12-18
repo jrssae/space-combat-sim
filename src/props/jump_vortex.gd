@@ -347,9 +347,9 @@ func spares(body: Node) -> bool:
 		return false
 	if body == opener or _spared.has(body.get_instance_id()):
 		return true
-	var carrier := opener as CapitalStandin
-	return carrier != null and is_instance_valid(carrier) and carrier.dock != null and body is Ship \
-			and carrier.dock.is_docked(body as Ship)
+	var carrier := opener as CapitalBody
+	return carrier != null and is_instance_valid(carrier) and carrier.pads != null and body is Ship \
+			and carrier.pads.is_docked(body as Ship)
 
 
 ## Whether it is about to form: the opener's lead-in runs, the flash not yet come (`VortexHazard.warning`).

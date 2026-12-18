@@ -94,7 +94,7 @@ func test_shipped_free_flight_marks_nothing() -> void:
 func test_the_carrier_is_marked_at_its_stand_off_and_hides_close_up() -> void:
 	await _make()
 	var run: CarrierRun = await _raid()
-	var cap: CapitalStandin = run.carrier
+	var cap: CapitalBody = run.carrier
 	await _look_at(cap)
 	var range_m: float = cap.global_position.distance_to(main.ship.global_position)
 	assert_gt(range_m, 6000.0, "it stands off kilometres out")

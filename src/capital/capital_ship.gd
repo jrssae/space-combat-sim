@@ -71,6 +71,8 @@ var bay_lamps: CapitalBayLamps = null
 var hangar: CapitalHangar = null
 ## Its docking collars (M10-T53): where small craft mate with it; null for a hull without `docking_ports`.
 var dock: ShipDock = null
+## What holds its bays' doors open for the craft of its cradles (`pads`); null for a hull without both.
+var pad_doors: CarrierBayDoors = null
 ## 1 when this ship wears its style's second colouring (M10-T06: about a fifth of the Vorlons are red-based), else 0: drawn from
 ## the ship's own name, the same in every run. Its break-up chunks take the same value (`HullSheenMaterial.set_variant`).
 var skin_variant: float = 0.0
@@ -98,6 +100,7 @@ var _hull_shapes: int = 0
 var _world_signals: WorldFrame = null
 var _lights: CapitalHulkLights = null  # its own glow, dimming, while disabled
 var _orders: Array = []  # [heading, velocity] given before its helm joined the core
+var _door_holders: Dictionary = {}  # bay -> who holds its door open (a set of names)
 var _tier_type: int = -1  # its thrusters as the tier flies them, for `_tier_type_core` and `_tier_type_spec`
 var _tier_type_core: Object = null
 var _tier_type_spec: ShipSpec = null
@@ -150,6 +153,23 @@ func _ready() -> void:
 		world = _world_signals
 	if _world_signals != null and not _world_signals.rebased.is_connected(_on_rebased):
 		_world_signals.rebased.connect(_on_rebased)
+	enter_play()
+
+
+func _exit_tree() -> void:
+	_by_body.erase(get_instance_id())
+	SimCore.set_disabled(get_instance_id(), false)
+	_leave_tables()
+	if _world_signals != null and is_instance_valid(_world_signals) and _world_signals.rebased.is_connected(_on_rebased):
+		_world_signals.rebased.disconnect(_on_rebased)
+	_world_signals = null
+
+
+## Into play (its `_ready`, and a pooled carrier taken for a raid): its sections are the core's surface, and its helm, brain,
+## flight and weapons are on the native rows. Twice is harmless.
+func enter_play() -> void:
+	if surfaces.core != null or not is_inside_tree():
+		return
 	_register_surfaces()
 	if _world_signals != null:
 		_join_brain()
@@ -162,12 +182,21 @@ func _ready() -> void:
 		destruction.watch_capital(self)  # its death is drawn and takes it out of play (M10-T21)
 
 
-func _exit_tree() -> void:
-	_by_body.erase(get_instance_id())
-	SimCore.set_disabled(get_instance_id(), false)
+## Out of play but kept (a pooled carrier between raids): hidden, off the native rows, its doors shut, until `enter_play`.
+func stow() -> void:
+	leave_play()
+	_leave_tables()
+	_orders = []
+	_door_holders.clear()
+	for door: Variant in bay_doors.values():
+		(door as BayDoorNode).snap(false)
+	if pad_doors != null:
+		pad_doors.reset()
+
+
+# Off the core's helm, brain, flight and weapon rows, its surface with them.
+func _leave_tables() -> void:
 	if _world_signals != null and is_instance_valid(_world_signals):
-		if _world_signals.rebased.is_connected(_on_rebased):
-			_world_signals.rebased.disconnect(_on_rebased)
 		var flight: CapitalFlight = CapitalFlight.of(_world_signals)
 		if flight != null:
 			flight.leave(self)
@@ -183,7 +212,6 @@ func _exit_tree() -> void:
 		var layers: MineLayers = MineLayers.of(_world_signals)
 		if layers != null:
 			layers.leave(self)
-	_world_signals = null
 	surfaces.clear(get_instance_id(), rotors)
 
 
@@ -227,6 +255,14 @@ func set_course(heading: Vector3, velocity: Vector3) -> void:
 	_orders = [heading, velocity]
 	if surfaces.core != null and is_instance_valid(surfaces.core):
 		surfaces.core.capital_set_course(get_instance_id(), heading, velocity)
+
+
+func course_heading() -> Vector3:
+	return _orders[0] if not _orders.is_empty() else Vector3.ZERO
+
+
+func carrier_class() -> StringName:
+	return capital_class
 
 
 ## Its brain steers the helm again (after `set_course`'s orders).
@@ -424,16 +460,22 @@ func _build(loaded: ShipSpec, display_name: String) -> bool:
 	return true
 
 
-## Opens (true) or shuts a bay's door; false when the hull has no door for that bay or no power to move it (the hangar calls
-## this around a launch or a docking, M10-T17).
-func set_bay_door(bay: String, open: bool, instant: bool = false) -> bool:
+## Opens (true) or shuts a bay's door for `who`; false when the hull has no door for that bay or no power to move it (the
+## hangar calls this around a launch or a docking, M10-T17). A door stays open while anyone holds it open: the hangar for a
+## craft through the mouth, the cradles' craft launching or coming home (`CarrierBayDoors`).
+func set_bay_door(bay: String, open: bool, instant: bool = false, who: StringName = &"hangar") -> bool:
 	var door: BayDoorNode = bay_doors.get(bay) as BayDoorNode
 	if door == null or not damage.has_power():
 		return false
-	if instant:
-		door.snap(open)
+	var holders: Dictionary = _door_holders.get_or_add(bay, {})
+	if open:
+		holders[who] = true
 	else:
-		door.set_open(open)
+		holders.erase(who)
+	if instant:
+		door.snap(not holders.is_empty())
+	else:
+		door.set_open(not holders.is_empty())
 	return true
 
 

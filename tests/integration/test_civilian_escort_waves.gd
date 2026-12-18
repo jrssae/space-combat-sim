@@ -132,16 +132,16 @@ func test_a_wave_rides_in_docked_on_a_strike_carrier_and_is_launched() -> void:
 	await _ticks(2)
 	assert_eq(_carriers().runs().size(), 1, "one carrier brings the wave")
 	var carrier_run: CarrierRun = _carriers().runs()[0]
-	var cap: CapitalStandin = carrier_run.carrier
-	assert_eq(cap.ship_class, CapitalStandin.STRIKE_CARRIER)
+	var cap := carrier_run.carrier as CapitalShip
+	assert_eq(cap.carrier_class(), CarrierPool.STRIKE_CARRIER)
 	assert_eq(cap.targetable.display_name, "RAIDER CARRIER 1", "named by the wave's data")
-	assert_eq(cap.dock.docked_count(), 6, "its six raiders ride in on its cradles (Q6)")
+	assert_eq(cap.pads.docked_count(), 6, "its six raiders ride in on its cradles (Q6)")
 	assert_eq(_alive(WAVE_ONE), 6, "and count as in play while they do")
 	assert_true(api().alive("RAIDER CARRIER 1"), "the carrier is an actor of the mission")
 	assert_eq(api().objective_state(&"carrier"), ObjectiveBook.ACTIVE, "destroying a carrier is offered")
 	await _run_on(60.0, func() -> bool: return carrier_run.state == CarrierRun.State.STANDOFF)
 	assert_eq(carrier_run.state, CarrierRun.State.STANDOFF, "clear of its point it launches them and hangs back")
-	assert_eq(cap.dock.launches, 6)
+	assert_eq(cap.pads.launches, 6)
 	for c: Combatant in main.ships.alive(ShipPool.DEFAULT_TYPE):
 		assert_true(c.ship.is_visible_in_tree(), "%s is launched" % c.display_name)
 		assert_false(c.ship.has_meta(CarrierJumps.RIDING_META))
@@ -176,7 +176,7 @@ func test_destroying_a_carrier_is_the_optional_objective() -> void:
 	assert_eq(api().objective_state(&"carrier"), ObjectiveBook.ACTIVE)
 	# Its death blast (a modest one, scaled to the strike carrier) takes the raiders near it; those out of its reach
 	# fight on, and the blast is small enough that some always are.
-	var blast: BlastSpec = BlastTable.capital_death(&"", carrier_run.carrier.ship_class, carrier_run.carrier.faction, "reactor")
+	var blast: BlastSpec = BlastTable.capital_death(&"", carrier_run.carrier.carrier_class(), carrier_run.carrier.faction, "reactor")
 	# A raider is only 60 points: a launched wave still hovering within 100 m of its carrier dies with it, so the carrier
 	# is killed once the raiders have headed for the civilian and most are clear of the blast.
 	var clear_m: float = blast.radius_m + 100.0
@@ -215,7 +215,7 @@ func test_a_carrier_that_gets_away_is_not_a_kill_and_raiders_gone_home_are_down(
 	assert_true(run("mission goto wave_two").ok)
 	await _ticks(2)
 	var carrier_run: CarrierRun = _carriers().runs()[-1]
-	var cap: CapitalStandin = carrier_run.carrier
+	var cap: CapitalBody = carrier_run.carrier
 	assert_eq(cap.targetable.display_name, "RAIDER CARRIER 2")
 	assert_eq(_carriers().runs().size(), 1, "the skipped first wave's carrier is gone with it")
 	cap.damageable.invulnerable = true  # its way out crosses a rock field, and this is about the objective, not its flying
@@ -225,7 +225,7 @@ func test_a_carrier_that_gets_away_is_not_a_kill_and_raiders_gone_home_are_down(
 			c.damageable.kill()  # five of the eight, just launched: the others are still beside their carrier
 	await _run_on(float(carrier_run.options["wait_s"]) + 5.0, func() -> bool: return carrier_run.state == CarrierRun.State.FLEEING)
 	assert_eq(carrier_run.flee_reason, CarrierTactics.FLEE_ALL_DOCKED, "three left: they went home, and their carrier flees (D83)")
-	assert_eq(cap.dock.docked_count(), 3)
+	assert_eq(cap.pads.docked_count(), 3)
 	await _ticks(2)
 	assert_eq(_alive(WAVE_TWO), 0, "raiders back on their cradles are out of the fight: the wave is down")
 	assert_eq(carrier_run.move, CarrierTactics.MOVE_RUN, "no gate here and its drive recharging: it runs")

@@ -71,9 +71,9 @@ func test_a_refused_file_leaves_the_catalogue_as_it_was() -> void:
 
 
 func test_hulls_built_another_way_are_listed_but_not_pooled() -> void:
-	assert_false(ShipCatalog.has_type(&"raider_strike_carrier"), "the strike carrier rides CapitalStandin")
-	assert_eq(ShipCatalog.entry_text(&"raider_strike_carrier", "capital_class"), String(CapitalStandin.STRIKE_CARRIER))
-	assert_eq(ShipCatalog.entry_text(&"raider_strike_carrier", "spec"), CapitalStandin.CLASSES[CapitalStandin.STRIKE_CARRIER]["spec"])
+	assert_false(ShipCatalog.has_type(&"raider_strike_carrier"), "the strike carrier is a capital ship: CapitalShip builds it")
+	assert_eq(ShipCatalog.entry_text(&"raider_strike_carrier", "capital_class"), String(CarrierPool.STRIKE_CARRIER))
+	assert_eq(ShipCatalog.entry_text(&"raider_strike_carrier", "spec"), "res://assets/ships/raider_strike_carrier.tres")
 
 
 func test_the_shuttles_are_civilians_only_missions_place() -> void:

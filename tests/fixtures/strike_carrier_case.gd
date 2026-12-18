@@ -51,12 +51,24 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 	Engine.time_scale = _scale_backup
 
 
-# The carrier comes in with six fighters docked; returns its run once it stands off with them launched.
-func _bring_in_docked() -> CarrierRun:
+# The carrier comes in with six fighters docked; returns its run once it stands off with them launched and, `settled`, its
+# arrival's braking turn is behind it (it has no retros: it turns round to shed its arrival's speed).
+func _bring_in_docked(settled: bool = true) -> CarrierRun:
 	assert_true(_run("transit docked").ok)
 	var run: CarrierRun = carriers.runs()[0]
 	await _fly(60.0, func() -> bool: return run.state == CarrierRun.State.STANDOFF)
+	if settled:
+		await _settle(run.carrier)
 	return run
+
+
+# Flies until `cap`'s helm has met its course: no braking turn under way, its velocity the one it holds.
+func _settle(cap: CapitalBody) -> void:
+	var ship := cap as CapitalShip
+	if ship == null:
+		return
+	await _fly(60.0, func() -> bool:
+		return not ship.helm_flipping() and (ship.linear_velocity - ship.cruise_velocity).length() < 2.0)
 
 
 func _kill(body: RigidBody3D) -> void:
@@ -64,7 +76,6 @@ func _kill(body: RigidBody3D) -> void:
 
 
 # Brings the carrier's hull down to `share` of its points.
-func _hull_to(cap: CapitalStandin, share: float) -> void:
+func _hull_to(cap: CapitalBody, share: float) -> void:
 	var hull: HullHealth = cap.damageable.hull
-	cap.damageable.apply_hit(HitInfo.new(cap.get_instance_id(), 0, &"", hull.hp - share * hull.max_hp, cap.global_position,
-			Vector3.ZERO, 0.0, HitInfo.CAUSE_CONSOLE))
+	CarrierJumpsConsole.hurt(cap, hull.hp - share * hull.max_hp)

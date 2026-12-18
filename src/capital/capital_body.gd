@@ -2,7 +2,7 @@ class_name CapitalBody
 extends RigidBody3D
 ## What every capital body shares (M10-T07): a Newtonian rigid body with no damping, a `Targetable` of kind capital and a
 ## `Damageable`, a side, a jump drive, and the hand-over to the low-attention tier. The tier director, the destruction director
-## and the jump points take any capital through this class: the bench's `CapitalStandin` (until T45) and the real
+## and the jump points take any capital through this class: the bench's `CapitalStandin` boxes and the real
 ## `CapitalShip`.
 ##
 ## In the tier a capital is a row holding `cruise_velocity` (the tier's capital law, §17.14); a subclass keeps that velocity as
@@ -23,6 +23,8 @@ var jump_anchor: Dictionary = {}
 var jump_drive: JumpDrive = JumpDrive.new()
 ## Kept out of the low-attention tier (M6-T23): while it flies a jump vortex's funnel, as a pooled ship is (`VortexTransits`).
 var tier_exempt: bool = false
+## The cradles its fighters ride outside the hull (the raiders' strike carrier's pads), null for a hull with none.
+var pads: CarrierDock = null
 
 
 func _init() -> void:
@@ -61,6 +63,36 @@ func can_open_jump_point() -> bool:
 func jump_hold_range_m() -> float:
 	var anchor_m: float = (jump_anchor["position"] as Vector3).length() if not jump_anchor.is_empty() else 0.0
 	return JumpCapability.hold_range_m(length_m(), spec.jump_hold_range_m if spec != null else 0.0, anchor_m)
+
+
+## Orders for the helm: the bow toward `heading` (World; zero holds it where it is) and `velocity` to hold (World frame).
+## A bench box has no helm: it holds the velocity only.
+func set_course(_heading: Vector3, velocity: Vector3) -> void:
+	cruise_velocity = velocity
+
+
+## The heading its helm was told to hold (World; zero: none).
+func course_heading() -> Vector3:
+	return Vector3.ZERO
+
+
+## One tick of the engines of a hull whose owner steps them (a bench box); a capital ship's fly in the native flight step.
+func step_engines(_delta: float) -> void:
+	pass
+
+
+## The class a raid asks its carrier by (`CarrierPool`): a bench box's class, a real hull's capital class.
+func carrier_class() -> StringName:
+	return &""
+
+
+## Into play whole from a pool (`CarrierPool`), and out of it again.
+func enter_play() -> void:
+	pass
+
+
+func stow() -> void:
+	leave_play()
 
 
 ## Whether it is a disabled hulk (M10-T10, D12.7): no power or no control, not destroyed. The bench's boxes never are.

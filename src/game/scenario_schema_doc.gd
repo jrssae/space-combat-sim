@@ -77,7 +77,7 @@ static func word_lists() -> Array[Dictionary]:
 	for kind: StringName in TriggerSpec.KINDS:
 		kinds.append("`%s` (%s)" % [kind, ", ".join(PackedStringArray(TriggerSpec.KIND_KEYS[kind]))])
 	lists.append({"label": "Trigger kinds (`kind`, with the keys each reads)", "words": kinds, "raw": true})
-	lists.append(_words("Carrier classes (`carrier.class`)", CapitalStandin.CLASSES.keys()))
+	lists.append(_words("Carrier classes (`carrier.class`)", CarrierPool.classes()))
 	lists.append(_words("Carrier ends (`carrier.then`)", CarrierJumps.THENS))
 	lists.append(_words("Carrier arrivals (`carrier.arrival`)", [CarrierTactics.ARRIVAL_DOCKED, CarrierTactics.ARRIVAL_BESIDE]))
 	var carrier: PackedStringArray = PackedStringArray()

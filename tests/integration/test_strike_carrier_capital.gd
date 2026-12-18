@@ -1,0 +1,119 @@
+extends StrikeCarrierCase
+## The strike carrier as a capital ship: its sections and what hangs on them (its cradles, its docked fighters), the hulk it
+## becomes, who holds its bay door open, and a pooled carrier used for a second raid.
+
+const TYPE: StringName = &"raider_strike_carrier"
+
+
+# A carrier on its own, no raid: built and spawned as a mission or the line-up would.
+func _lone_carrier() -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(TYPE, Factions.RAIDERS, "STRIKE 1", main.world.rest_velocity())
+	main.world.spawn(cap, main.world.to_universe(Vector3(0.0, 3000.0, 0.0)), Basis.IDENTITY)
+	await wait_physics_frames(2)
+	return cap
+
+
+# The carrier of a raid just arrived, its six fighters still on their cradles.
+func _arrived_docked() -> CarrierRun:
+	assert_true(_run("transit docked").ok)
+	var run: CarrierRun = carriers.runs()[0]
+	await _fly(1.0)
+	assert_eq(run.carrier.pads.docked_count(), 6)
+	return run
+
+
+func test_it_has_the_frameworks_sections_cradles_and_far_mesh_and_no_craft_of_its_own() -> void:
+	var cap: CapitalShip = await _lone_carrier()
+	var manifest: Dictionary = MeshAssets.read_manifest(String(TYPE))
+	assert_eq(cap.damage.sections.size(), (manifest["sections"] as Array).size(), "every section of its manifest takes damage")
+	assert_true(cap.damage.sections.has("reactor") and cap.damage.sections.has("bridge"), "a reactor and a bridge among them")
+	assert_not_null(cap.pads, "its cradle dock is the framework's child")
+	assert_eq(cap.pads.cradles.count(), 18)
+	for i: int in cap.pads.cradles.count():
+		assert_true(cap.damage.sections.has(cap.pads.cradles.sections[i]), "cradle %d stands on a section of the hull" % i)
+	assert_not_null(cap.pad_doors, "its cradles' craft hold its bay door")
+	assert_not_null(cap.hangar, "its bay is a hangar for visiting craft")
+	assert_eq(cap.hangar.stock.size(), 0, "with no craft of its own in it: its fighters ride its cradles")
+	assert_false(FarMeshRange.lod_of(manifest.get("mesh", {})).is_empty(), "its manifest lists a far mesh")
+	assert_eq(ShipCatalog.entry_text(TYPE, "name"), "Raider strike carrier")
+
+
+func test_a_lost_ring_takes_its_cradles_and_the_fighters_docked_on_them() -> void:
+	var run: CarrierRun = await _arrived_docked()
+	var cap := run.carrier as CapitalShip
+	var pads: CarrierDock = cap.pads
+	var index: int = pads.cradles.first_in(CarrierCradles.State.DOCKED)
+	var ring: String = pads.cradles.sections[index]
+	var on_ring: int = 0
+	for i: int in pads.cradles.on_section(ring):
+		on_ring += 1 if pads.cradles.states[i] == CarrierCradles.State.DOCKED else 0
+	assert_gt(cap.damage.hit_part(ring, (cap.damage.sections[ring] as CapitalSection).max_hp + 1.0), 0.0)
+	await wait_physics_frames(3)
+	assert_false(cap.damageable.hull.destroyed, "a ring is not what blows it")
+	var dead: int = 0
+	for body: RigidBody3D in run.fighters:
+		dead += 1 if Damageable.of(body).hull.destroyed else 0
+	assert_eq(dead, on_ring, "the fighters docked on the ring die with it")
+	assert_eq(pads.lost_docked, on_ring)
+	assert_eq(pads.docked_count(), 6 - on_ring, "the others ride on")
+	for i: int in pads.cradles.on_section(ring):
+		assert_eq(pads.cradles.states[i], CarrierCradles.State.LOST, "its cradles take nobody now")
+	pads.cradles.set_state(index, CarrierCradles.State.FREE)
+	assert_eq(pads.cradles.states[index], CarrierCradles.State.LOST, "and stay lost")
+
+
+func test_a_hulk_keeps_its_fighters_clamped_and_launches_none() -> void:
+	# Clear of the point it came by (a point whose opener is disabled collapses on whoever is in its mouth), two on its pads.
+	var run: CarrierRun = await _bring_in_docked(false)
+	var cap := run.carrier as CapitalShip
+	run.options["recall_left"] = 0
+	for i: int in 2:
+		assert_true(cap.pads.dock_now(run.fighters[i] as Ship))
+	var launched: int = cap.pads.launches
+	assert_true(cap.scuttle(), "its crew scuttles it")
+	await _fly(1.0)
+	assert_true(cap.is_hulk())
+	assert_false(cap.pads.has_power())
+	assert_eq(cap.pads.launch_all(), 0, "no power: nothing leaves its cradles")
+	assert_eq(cap.pads.scramble(), 0)
+	await _fly(30.0)
+	assert_eq(cap.pads.docked_count(), 2, "they stay clamped to the hulk")
+	assert_eq(cap.pads.launches, launched)
+	assert_eq(carriers.runs().size(), 1, "its raid goes no further, and is not over while the hulk is there")
+	assert_null(run.departure, "it opens no point to leave by")
+
+
+func test_its_bay_door_stays_open_while_anyone_holds_it() -> void:
+	var cap: CapitalShip = await _lone_carrier()
+	var bay: String = cap.bay_doors.keys()[0]
+	assert_false(cap.bay_door_open(bay), "shut at rest")
+	assert_true(cap.set_bay_door(bay, true, true, &"pads"))
+	assert_true(cap.set_bay_door(bay, true, true))
+	assert_true(cap.bay_door_open(bay))
+	cap.set_bay_door(bay, false, true)
+	assert_true(cap.bay_door_open(bay), "the hangar lets go: the cradles' craft still hold it")
+	cap.set_bay_door(bay, false, true, &"pads")
+	assert_false(cap.bay_door_open(bay), "nobody holds it: shut")
+
+
+func test_a_pooled_carrier_comes_back_whole_for_its_next_raid() -> void:
+	var run: CarrierRun = await _arrived_docked()
+	var cap := run.carrier as CapitalShip
+	var ring: String = cap.pads.cradles.sections[cap.pads.cradles.first_in(CarrierCradles.State.DOCKED)]
+	cap.damage.hit_part(ring, (cap.damage.sections[ring] as CapitalSection).max_hp + 1.0)
+	assert_true(_run("carrier charge").ok)
+	assert_true(_run("carrier recall").ok)
+	await _fly(120.0, func() -> bool: return run.state == CarrierRun.State.DONE)
+	assert_eq(run.state, CarrierRun.State.DONE, "it jumped out")
+	assert_eq(carriers.free_count(), carriers.size(), "back in its pool")
+	assert_false(cap.surfaces_held(), "stowed: off the core's rows")
+	assert_true(_run("transit docked").ok)
+	var again: CarrierRun = carriers.runs()[0]
+	assert_eq(again.carrier, cap, "the same hull is taken again")
+	await _fly(1.0)
+	assert_true(cap.surfaces_held(), "in play again")
+	assert_eq(cap.damageable.hull.fraction(), 1.0, "whole")
+	assert_eq(cap.pads.cradles.count_in(CarrierCradles.State.LOST), 0, "its cradles mended")
+	assert_eq(cap.pads.docked_count(), 6)
+	await _fly(60.0, func() -> bool: return again.state == CarrierRun.State.STANDOFF)
+	assert_eq(again.state, CarrierRun.State.STANDOFF, "and its helm flies it")

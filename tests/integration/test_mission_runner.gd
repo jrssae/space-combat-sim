@@ -261,7 +261,7 @@ func test_raiders_jump_in_from_the_pool_without_a_new_ship() -> void:
 	assert_not_null(point)
 	assert_true(point.is_in_group(WorldFrame.SHIFTABLE_GROUP))
 	assert_eq(point.phase_name(), "flash", "a ship-made point opens with its centre flash, no activation")
-	assert_true(point.held and point.opener is CapitalStandin, "raiders cannot open a point: a carrier opened it (M6-T23)")
+	assert_true(point.held and point.opener is CapitalBody, "raiders cannot open a point: a carrier opened it (M6-T23)")
 	assert_true(JumpCapability.can_open(point.opener))
 	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
 	assert_lt(raider.ship.global_position.distance_to(point.global_position), point.fit.depth_m + 50.0,

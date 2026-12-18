@@ -52,8 +52,7 @@ func test_every_flyable_and_finished_hull_has_a_wireframe() -> void:
 		if catalog.role(type) == &"capital" and not lod.is_empty():
 			mesh = MeshAssets.load_textured(ShipSpec.ASSET_ROOT.path_join(spec.asset_id), lod)
 		else:
-			# The raider strike carrier, a capital from its own generator, has no far mesh: its own mesh is drawn.
-			assert_true(catalog.role(type) != &"capital" or type == &"raider_strike_carrier", "%s: a capital has a far mesh" % type)
+			assert_true(catalog.role(type) != &"capital", "%s: a capital has a far mesh" % type)
 			mesh = MeshAssets.for_asset(spec.asset_id)
 		assert_not_null(mesh, "%s: its mesh is generated (scripts/gen_assets.sh)" % type)
 		if mesh != null:
@@ -186,8 +185,7 @@ func test_every_capital_and_the_station_draw_their_rotating_sections_from_far_me
 
 
 func test_the_strike_carrier_is_drawn_from_its_far_mesh() -> void:
-	var carrier: CapitalStandin = CapitalStandin.create(CapitalStandin.STRIKE_CARRIER, Factions.RAIDERS, "Wire carrier",
-			main.world.rest_velocity())
+	var carrier: CapitalShip = CapitalShip.create(&"raider_strike_carrier", Factions.RAIDERS, "Wire carrier", main.world.rest_velocity())
 	main.world.spawn(carrier, main.world.to_universe(main.ship.global_position - main.ship.global_basis.z * 3000.0), Basis.IDENTITY)
 	await wait_physics_frames(1)
 	assert_not_null(carrier.spec, "the strike carrier is generated (scripts/gen_assets.sh)")

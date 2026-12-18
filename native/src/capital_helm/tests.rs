@@ -63,6 +63,33 @@ fn without_retros_it_flips_burns_and_turns_back() {
 }
 
 #[test]
+fn a_ships_flip_ends_where_its_mains_go_quiet() {
+    let s = spec(false, false);
+    let mut h = helm(FORWARD, Vector3::ZERO);
+    h.level = true;
+    h.flipping = true;
+    let turned = Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI);
+    let cmd = command(&s, &mut h, &turned, Vector3::new(0.0, 0.0, -0.9));
+    assert_eq!(cmd.main_left, 0.0, "under the coast threshold nothing burns");
+    assert!(!h.flipping, "so the flip is over: it is not left with its bow on the burn");
+}
+
+#[test]
+fn told_to_come_about_and_run_it_turns_onto_its_heading_not_onto_a_burn() {
+    let s = spec(false, false);
+    let astern = Vector3::new(0.0, 0.0, 1.0);
+    let mut h = helm(astern, Vector3::new(4.0, 0.0, 30.0));
+    h.level = true;
+    let cmd = command(&s, &mut h, &Basis::IDENTITY, Vector3::ZERO);
+    assert!(!h.flipping, "its mains serve the change once its bow lies on the heading: no braking turn");
+    assert!(length(cmd.rot) > 0.1, "it comes about");
+    assert_eq!(cmd.main_left, 0.0, "and burns once its bow is round");
+    h.flipping = true;
+    command(&s, &mut h, &Basis::IDENTITY, Vector3::ZERO);
+    assert!(!h.flipping, "a braking turn under way ends when new orders need no slowing");
+}
+
+#[test]
 fn a_small_slowing_does_not_start_a_flip() {
     let s = spec(false, false);
     let mut h = helm(FORWARD, Vector3::new(0.0, 0.0, -18.0));

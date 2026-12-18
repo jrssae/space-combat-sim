@@ -282,8 +282,8 @@ func test_the_raid_comes_out_of_the_gate_then_off_the_carrier_and_the_whole_wing
 	await wait_for("the carrier's step", func() -> bool: return api().step_name() == &"defense" and not api().is_skipping(), 600)
 	await wait_for("the strike carrier", func() -> bool: return api().fact(&"capitals_in_play") >= 1.0, 3000)
 	assert_eq(api().objective_state(&"carrier"), ObjectiveBook.ACTIVE)
-	var carrier: CapitalStandin = main.mission.stage._actors["raider carrier"]
-	assert_eq(carrier.ship_class, CapitalStandin.STRIKE_CARRIER)
+	var carrier: CapitalShip = main.mission.stage._actors["raider carrier"]
+	assert_eq(carrier.carrier_class(), CarrierPool.STRIKE_CARRIER)
 	assert_true(api().alive("RAIDER 14"), "eight more ride in on it")
 	assert_gt(carrier.global_position.distance_to(gate.global_position), 20000.0, "on its own point, off the station")
 

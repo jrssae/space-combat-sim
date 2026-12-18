@@ -16,7 +16,9 @@ extends Node3D
 ## every craft coming home holds a ticket there.
 ##
 ## While a ship is launched or drawn in it does not collide with the carrier (it passes within centimetres of its pad).
-## A carrier with no power (a hulk, M10-T65, Q78) takes nobody in: a recall is refused and a fighter on its way back is let go.
+## A carrier with no power (a hulk, M10-T65, Q78) takes nobody in and launches nobody: a recall is refused, a fighter on its
+## way back is let go, and its docked fighters stay clamped on their cradles. A cradle is lost with the damage section it stands
+## on (`on_section_changed`): a fighter docked there dies with it.
 ##
 ## M10-T17: a capital carrier's bays are flown the same way (`CapitalHangar` extends this node; its cradles are `BayBerths`):
 ## a launch runs out of the mouth (from a lift first, in the Nova), a recall is drawn in through it once `capture_gate` lets it
@@ -36,6 +38,8 @@ signal lifted(ship: Ship, cradle: int)
 signal in_bay(ship: Ship, cradle: int)
 
 const FIGHTER_ASSET: String = "raider_fighter"
+## The node's name on a hull whose fighters ride cradles (`CapitalBody.pads`).
+const PADS_NAME: StringName = &"Pads"
 const DOCKED_META: StringName = &"_scs_docked"
 ## The gap kept between a docked fighter's belly and its pad, m.
 const DOCK_GAP_M: float = 0.05
@@ -160,6 +164,8 @@ func dock_now(ship: Ship) -> bool:
 ## their way.
 func launch_all() -> int:
 	var entries: Array[Dictionary] = []
+	if not has_power():
+		return 0
 	for i: int in cradles.count():
 		if cradles.states[i] == CarrierCradles.State.DOCKED and not rules.pad_queued(i):
 			var ship: Ship = _pads.on_cradle[i]
@@ -175,6 +181,8 @@ func launch_all() -> int:
 func scramble() -> int:
 	var sent: int = 0
 	rules.clear()
+	if not has_power():
+		return 0
 	for i: int in cradles.count():
 		if cradles.states[i] != CarrierCradles.State.DOCKED:
 			continue
@@ -288,12 +296,26 @@ func take_docked() -> Array[Ship]:
 	return _pads.take_docked()
 
 
-## Empties the dock: every hold let go, every cradle free. Docked ships are returned as `take_docked` does.
+## Empties the dock: every hold let go, every cradle free (a lost one too). Docked ships are returned as `take_docked` does.
 func reset() -> Array[Ship]:
 	for key: int in _held.keys():
 		_let_go(key, false)
 	_rows.clear()
+	cradles.mend()
 	return take_docked()
+
+
+## A damage section of the carrier changed state (`CapitalShip.section_changed`): once it is lost its cradles are too. A fighter
+## docked on one dies where it sits, one launching from or coming home to one is let go.
+func on_section_changed(section: String, state: int) -> void:
+	if state != CapitalSection.State.DISABLED and state != CapitalSection.State.DESTROYED:
+		return
+	for index: int in cradles.on_section(section):
+		for key: int in _held.keys():
+			if int(_held[key]["cradle"]) == index:
+				_let_go(key, true)
+		_pads.lose(index, carrier(), _lose_docked)
+		cradles.lose(index)
 
 
 func _physics_process(delta: float) -> void:
@@ -301,7 +323,9 @@ func _physics_process(delta: float) -> void:
 	var queue: Array[Dictionary] = []
 	if not cradles.is_bays():
 		queue = rules.queue_of("")  # a pad's launches; a hangar's bays pump their own
-	if not queue.is_empty() and _since_launch_s >= launch_gap_s and rules.pad_may_launch():
+	if not queue.is_empty() and not has_power():
+		rules.clear()  # dark: its docked fighters stay clamped
+	elif not queue.is_empty() and _since_launch_s >= launch_gap_s and rules.pad_may_launch():
 		rules.launched(queue[0])
 		_launch(int(queue[0]["cradle"]))
 	if not _held.is_empty():  # every row is a held ship's

@@ -84,14 +84,14 @@ func test_a_raid_comes_in_behind_a_carrier_that_then_jumps_back() -> void:
 	assert_true(_director().start(e))
 	assert_eq(carriers.runs().size(), 1, "one carrier brings the whole raid")
 	var run: CarrierRun = carriers.runs()[0]
-	assert_eq(run.carrier.ship_class, CapitalStandin.STRIKE_CARRIER, "the strike carrier, not the cruiser stand-in")
+	assert_eq(run.carrier.carrier_class(), CarrierPool.STRIKE_CARRIER, "the strike carrier, not the cruiser stand-in")
 	assert_eq(run.arrival.opener, run.carrier, "the carrier opened the point and holds it")
 	assert_almost_eq(run.arrival.hold_range_m, run.carrier.jump_hold_range_m(), 1e-3, "held within its hull's own range")
 	assert_gt(run.carrier.jump_hold_range_m(), (run.carrier.jump_anchor["position"] as Vector3).length(),
 			"its range reaches the anchor it opens its departure at")
 	assert_eq(run.fighters.size(), e.count(), "every raider comes through it")
 	assert_eq(run.carrier.faction, Factions.RAIDERS)
-	assert_eq(run.carrier.dock.docked_count(), 0, "beside it out of its point, as the raid's data says by default (Q29)")
+	assert_eq(run.carrier.pads.docked_count(), 0, "beside it out of its point, as the raid's data says by default (Q29)")
 	await _fly(60.0, func() -> bool: return run.state == CarrierRun.State.STANDOFF)
 	assert_eq(run.state, CarrierRun.State.STANDOFF, "its fighters out, it stands off instead of leaving at once (Q30)")
 	var departed: int = carriers.carriers_departed
@@ -124,11 +124,11 @@ func test_a_raid_can_come_in_docked_on_its_carrier_and_is_launched_at_its_target
 	var e: EncounterEvent = _raid(false)
 	assert_true(_director().start(e))
 	var run: CarrierRun = carriers.runs()[0]
-	assert_eq(run.carrier.dock.docked_count(), e.count(), "every raider is on a cradle")
+	assert_eq(run.carrier.pads.docked_count(), e.count(), "every raider is on a cradle")
 	assert_eq(_director().alive().size(), e.count(), "and still the encounter's own")
 	await _fly(60.0, func() -> bool: return run.state == CarrierRun.State.STANDOFF)
 	assert_eq(run.state, CarrierRun.State.STANDOFF)
-	assert_eq(run.carrier.dock.docked_count(), 0, "all launched")
+	assert_eq(run.carrier.pads.docked_count(), 0, "all launched")
 	await _fly(8.0)
 	for c: Combatant in _director().alive():
 		assert_true(c.ship.is_visible_in_tree(), "%s is in play" % c.display_name)

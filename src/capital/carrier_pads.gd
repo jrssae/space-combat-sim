@@ -102,20 +102,26 @@ func take_docked() -> Array[Ship]:
 ## The carrier died: every docked fighter comes back into play where it sat, and `on_lost` is called for each one.
 func lose_all(body: RigidBody3D, on_lost: Callable) -> void:
 	for i: int in cradles.count():
-		var ship: Ship = on_cradle[i]
-		on_cradle[i] = null
-		cradles.set_state(i, CarrierCradles.State.FREE)
-		show_pad(i, false)
-		if ship == null or not is_instance_valid(ship) or not ship.has_meta(CarrierDock.DOCKED_META):
-			continue
-		ship.remove_meta(CarrierDock.DOCKED_META)
-		ShiftableRegistry.set_out(ship, WorldFrame.PARKED_META, false)
-		ship.process_mode = Node.PROCESS_MODE_INHERIT
-		ship.visible = true
-		ship.reset_to(body.global_transform * cradles.docked_transform(i, rest))
-		ship.linear_velocity = body.linear_velocity
-		release_pilot(ship)
-		on_lost.call(ship)
+		lose(i, body, on_lost)
+
+
+## Cradle `index` is lost (the carrier died, or the section it stands on): a fighter docked there comes back into play where
+## it sat and `on_lost` is called for it.
+func lose(index: int, body: RigidBody3D, on_lost: Callable) -> void:
+	var ship: Ship = on_cradle[index]
+	on_cradle[index] = null
+	cradles.set_state(index, CarrierCradles.State.FREE)
+	show_pad(index, false)
+	if ship == null or not is_instance_valid(ship) or not ship.has_meta(CarrierDock.DOCKED_META):
+		return
+	ship.remove_meta(CarrierDock.DOCKED_META)
+	ShiftableRegistry.set_out(ship, WorldFrame.PARKED_META, false)
+	ship.process_mode = Node.PROCESS_MODE_INHERIT
+	ship.visible = true
+	ship.reset_to(body.global_transform * cradles.docked_transform(index, rest))
+	ship.linear_velocity = body.linear_velocity
+	release_pilot(ship)
+	on_lost.call(ship)
 
 
 ## The radius a craft flying home keeps from `body`, m.

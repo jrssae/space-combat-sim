@@ -3,6 +3,8 @@ extends RefCounted
 ## The carriers' console (architecture §6.4): provider `carriers` and command `carrier`, owned by the `CarrierJumps` node.
 
 const CARRIER_ACTIONS: Array[StringName] = [&"status", &"launch", &"recall", &"hurt", &"kill", &"charge"]
+## The section of a capital ship the console's hit lands on.
+const HURT_SECTION: String = "spine"
 
 var jumps: CarrierJumps = null
 
@@ -58,26 +60,43 @@ func _drive_left_s() -> float:
 
 
 func _door_amount() -> float:
-	var doors: CarrierBayDoors = jumps.runs()[-1].carrier.bay_doors if not jumps.runs().is_empty() and is_instance_valid(jumps.runs()[-1].carrier) else null
+	var doors: CarrierBayDoors = _pad_doors(jumps.runs()[-1].carrier) if not jumps.runs().is_empty() else null
 	return doors.amount() if doors != null else 0.0
 
 
+## Takes `points` off `cap`'s hull as the console's hit. On a capital ship it lands on the spine, where no cradle stands and
+## nothing blows, so the hull's total falls and the ship stays whole.
+static func hurt(cap: CapitalBody, points: float) -> void:
+	var info := HitInfo.new(cap.get_instance_id(), 0, &"", points, cap.global_position, Vector3.ZERO, 0.0, HitInfo.CAUSE_CONSOLE)
+	var ship := cap as CapitalShip
+	var spine: CapitalSection = ship.damage.sections.get(HURT_SECTION) if ship != null else null
+	if spine != null:
+		info.set_meta(CapitalShip.SECTION_META, HURT_SECTION)
+		info.set_meta(CapitalShip.REST_POINT_META, spine.box.get_center())
+	cap.damageable.apply_hit(info)
+
+
+# What holds `cap`'s bay doors open for its cradles' craft (null for a box, or a hull with no door).
+func _pad_doors(cap: CapitalBody) -> CarrierBayDoors:
+	return (cap as CapitalShip).pad_doors if is_instance_valid(cap) and cap is CapitalShip else null
+
+
 func _dock_count(method: StringName) -> int:
-	if jumps.runs().is_empty() or not is_instance_valid(jumps.runs()[-1].carrier) or jumps.runs()[-1].carrier.dock == null:
+	if jumps.runs().is_empty() or not is_instance_valid(jumps.runs()[-1].carrier) or jumps.runs()[-1].carrier.pads == null:
 		return 0
-	return int(jumps.runs()[-1].carrier.dock.call(method))
+	return int(jumps.runs()[-1].carrier.pads.call(method))
 
 
 func run_carrier(args: Dictionary) -> ConsoleResult:
 	if jumps.runs().is_empty():
 		return ConsoleResult.failure("no carrier at work (bring one in: `transit carrier point fighter`)")
 	var run: CarrierRun = jumps.runs()[-1]
-	var cap: CapitalStandin = run.carrier
+	var cap: CapitalBody = run.carrier
 	match StringName(args[&"action"]):
 		&"launch":
-			if cap.dock == null:
+			if cap.pads == null:
 				return ConsoleResult.failure("this carrier has no cradles")
-			var n: int = cap.dock.launch_all()
+			var n: int = cap.pads.launch_all()
 			jumps.fighters_launched += n
 			return ConsoleResult.line("carrier: launching %d" % n)
 		&"recall":
@@ -85,8 +104,7 @@ func run_carrier(args: Dictionary) -> ConsoleResult:
 			return ConsoleResult.line("carrier: its raid is over; it calls its fighters home and flees")
 		&"hurt":
 			var keep: float = maxf(float(run.options["retreat_hull"]) - 0.05, 0.01) * cap.damageable.hull.max_hp
-			cap.damageable.apply_hit(HitInfo.new(cap.get_instance_id(), 0, &"", maxf(cap.damageable.hull.hp - keep, 0.0),
-					cap.global_position, Vector3.ZERO, 0.0, HitInfo.CAUSE_CONSOLE))
+			hurt(cap, maxf(cap.damageable.hull.hp - keep, 0.0))
 			return ConsoleResult.line("carrier: hull at %.0f %%" % (100.0 * cap.damageable.hull.fraction()))
 		&"kill":
 			cap.damageable.kill()
@@ -94,7 +112,8 @@ func run_carrier(args: Dictionary) -> ConsoleResult:
 		&"charge":
 			cap.jump_drive.charge()
 			return ConsoleResult.line("carrier: jump drive charged")
-	var dock: CarrierDock = cap.dock
+	var dock: CarrierDock = cap.pads
+	var doors: CarrierBayDoors = _pad_doors(cap)
 	var left_s: float = JumpCapability.recharge_left_s(cap, SimClock.now())
 	var fleeing: String = "" if run.flee_reason == CarrierTactics.STAYS else ", flees (%s%s)" % [run.flee_reason,
 			"" if run.move == &"" else ": " + String(run.move)]
@@ -102,4 +121,4 @@ func run_carrier(args: Dictionary) -> ConsoleResult:
 			cap.targetable.display_name, run.state_name(), fleeing, 100.0 * cap.damageable.hull.fraction(),
 			"ready" if left_s <= 0.0 else "recharging %.0f s" % left_s, dock.docked_count() if dock != null else 0,
 			dock.returning_count() if dock != null else 0, dock.free_count() if dock != null else 0,
-			"none" if cap.bay_doors == null else "open" if cap.bay_doors.is_open() else "shut"])
+			"none" if doors == null else "open" if doors.amount() > 0.0 else "shut"])

@@ -201,10 +201,10 @@ func _shot(id: StringName, keys: Array) -> CinematicShot:
 	return made["shot"]
 
 
-# Out of play once through: a pooled fighter back to its pool, a capital stand-in parked.
+# Out of play once through: a pooled fighter back to its pool, a capital parked.
 func _leave(body: Node3D) -> void:
 	var services: GameServices = host.services
-	var cap := body as CapitalStandin
+	var cap := body as CapitalBody
 	if cap != null:
 		cap.leave_play()
 		return

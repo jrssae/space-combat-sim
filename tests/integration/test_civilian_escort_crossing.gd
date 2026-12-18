@@ -161,7 +161,7 @@ func _ai_fought_run(seed_value: int, order: AiContext.Order) -> void:
 		c.damageable.destroyed.connect(func(info: HitInfo) -> void:
 			var fleeing: bool = false
 			for carrier_run: CarrierRun in _carriers().runs():
-				fleeing = fleeing or (carrier_run.carrier.dock != null and carrier_run.carrier.dock.is_handling(c.ship))
+				fleeing = fleeing or (carrier_run.carrier.pads != null and carrier_run.carrier.pads.is_handling(c.ship))
 			gut.p("  t %4.0f s  %s destroyed by %s (%s)%s" % [api().time_s(), c.display_name, _name_of(info.shooter_id), info.cause,
 					" on its way home" if fleeing else ""])
 			if c.display_name.begins_with("RAIDER"):

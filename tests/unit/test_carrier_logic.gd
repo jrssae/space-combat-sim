@@ -129,11 +129,11 @@ func test_the_raiders_doctrine_and_the_jump_drives_are_data() -> void:
 	assert_gt(float(raiders["flee_mps"]), CarrierJumps.CARRIER_SPEED_MPS, "it runs faster than it cruises")
 	assert_eq(CapitalData.doctrine(&"nobody"), {}, "a faction with no doctrine takes the defaults")
 	var longest: float = 0.0
-	for cls: StringName in CapitalStandin.CLASSES:
+	for cls: StringName in CarrierPool.classes():
 		var recharge_s: float = CapitalData.jump_recharge_s(cls)
 		assert_gt(recharge_s, 0.0, "%s: its drive needs time after a jump" % cls)
 		longest = maxf(longest, recharge_s)
-	assert_eq(CapitalData.jump_recharge_s(CapitalStandin.STRIKE_CARRIER), longest, "the raiders' carrier has the longest")
+	assert_eq(CapitalData.jump_recharge_s(CarrierPool.STRIKE_CARRIER), longest, "the raiders' carrier has the longest")
 	assert_eq(CapitalData.jump_recharge_s(&"no_such_class"), CapitalData.DEFAULT_RECHARGE_S)
 
 
@@ -149,11 +149,6 @@ func test_it_hangs_back_from_an_enemy_inside_its_stand_off() -> void:
 func test_it_shows_an_attacker_its_stern() -> void:
 	assert_eq(CarrierTactics.heading(Vector3(0.0, 0.0, -4000.0), true, 2500.0), Vector3.ZERO, "outside its stand-off it keeps its heading")
 	assert_almost_eq((CarrierTactics.heading(Vector3(1000.0, 0.0, 0.0), true, 2500.0) - Vector3.LEFT).length(), 0.0, 1e-5)
-	var rate: Vector3 = CarrierTactics.turn_rate(Vector3.FORWARD, Vector3.LEFT, 0.07)
-	assert_almost_eq((rate - Vector3(0.0, 0.07, 0.0)).length(), 0.0, 1e-5, "a turn to port about +Y, at its limit")
-	assert_eq(CarrierTactics.turn_rate(Vector3.FORWARD, Vector3.ZERO, 0.07), Vector3.ZERO, "no heading to hold")
-	assert_gt(CarrierTactics.turn_rate(Vector3.FORWARD, Vector3.BACK, 0.07).length(), 0.06, "dead astern: it still turns")
-	assert_lt(CarrierTactics.turn_rate(Vector3.FORWARD, Vector3(0.01, 0.0, -1.0), 0.07).length(), 0.01, "nearly there: it eases")
 
 
 func test_its_fighters_go_home_when_three_are_left_or_one_is_badly_hurt() -> void:

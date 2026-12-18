@@ -57,7 +57,7 @@ var seed_value: int:
 ## The run's counted numbers (`MissionApi.fact`, M8 D79).
 var facts: MissionFacts = null
 var _services: GameServices = null
-var _actors: Dictionary = {}  # MissionWorld.key -> Combatant, NavBuoy or a raid's named carrier (CapitalStandin)
+var _actors: Dictionary = {}  # MissionWorld.key -> Combatant, NavBuoy or a raid's named carrier (CapitalBody)
 var _carrier_fates: Dictionary = {}  # a carrier's key -> true once it left play whole, false once destroyed
 var _parts: MissionStageParts = MissionStageParts.new()
 var _arrivals: MissionArrivals = null
@@ -125,7 +125,7 @@ func refresh(snapshot: MissionWorld, names: PackedStringArray) -> void:
 		facts.refresh(snapshot)
 		var capitals: int = 0
 		for k: String in _actors:
-			capitals += 1 if _actors[k] is CapitalStandin and _node_of(k) != null else 0
+			capitals += 1 if _actors[k] is CapitalBody and _node_of(k) != null else 0
 		snapshot.set_fact(&"capitals_in_play", float(capitals))
 	var selected: int = _selected_id()
 	for actor: String in names:
@@ -183,9 +183,9 @@ func release(actor: String) -> void:
 			wings.refresh(wing)  # the next member takes the lead from the parked ship
 	elif thing is NavBuoy:
 		(thing as NavBuoy).set_destroyed(true)
-	elif thing is CapitalStandin:
+	elif thing is CapitalBody:
 		_carrier_fates[k] = true  # taken out whole: a skip earns no kill
-		CarrierJumps.attach(world).dismiss(thing as CapitalStandin)
+		CarrierJumps.attach(world).dismiss(thing as CapitalBody)
 
 
 ## From now on the AI ship `ship_name` goes back to the end of the route it leads whenever it has flown it and is no longer
@@ -476,7 +476,7 @@ func target_id(actor: String) -> int:
 
 # A raid's carrier is an actor under the name its raid gives it (M8-T08), so an objective can ask for it destroyed.
 func _register_carrier(run: CarrierRun) -> void:
-	var cap: CapitalStandin = run.carrier
+	var cap: CapitalBody = run.carrier
 	var k: String = MissionWorld.key(cap.targetable.display_name) if is_instance_valid(cap) else ""
 	if k.is_empty() or str(run.options.get("name", "")).is_empty() or _actors.get(k) == cap:
 		return
@@ -487,7 +487,7 @@ func _register_carrier(run: CarrierRun) -> void:
 # Whether the carrier `k` left play whole (it jumped out, or went through a gate) instead of being destroyed. Its fate is
 # kept from the first look: its pool restores a destroyed hull for a later raid.
 func _carrier_left(k: String) -> bool:
-	var cap := _actors.get(k) as CapitalStandin
+	var cap := _actors.get(k) as CapitalBody
 	if cap == null or not is_instance_valid(cap):
 		return false
 	if not _carrier_fates.has(k):
@@ -501,8 +501,8 @@ func _node_of(k: String) -> Node3D:
 	var thing: Object = _actors.get(k)
 	if thing == null or not is_instance_valid(thing):
 		return null
-	if thing is CapitalStandin:
-		var cap := thing as CapitalStandin
+	if thing is CapitalBody:
+		var cap := thing as CapitalBody
 		var in_play: bool = cap.is_inside_tree() and cap.visible and cap.process_mode != Node.PROCESS_MODE_DISABLED \
 				and not cap.damageable.hull.destroyed and MissionWorld.key(cap.targetable.display_name) == k
 		return cap if in_play and not _carrier_fates.has(k) else null

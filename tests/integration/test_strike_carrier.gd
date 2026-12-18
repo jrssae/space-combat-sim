@@ -2,63 +2,88 @@ extends StrikeCarrierCase
 ## The raiders' strike carrier, headless: its hull and engines, the jump-in with fighters docked, calling them back,
 ## the ones left behind, fleeing, and launching when hit.
 
+const TYPE: StringName = &"raider_strike_carrier"
 
-func test_the_hull_is_a_capital_body_built_from_its_asset() -> void:
-	var cap: CapitalStandin = CapitalStandin.create(CapitalStandin.STRIKE_CARRIER, Factions.RAIDERS, "STRIKE 1", Vector3.ZERO)
+
+func test_the_hull_is_a_capital_ship_built_from_its_asset() -> void:
+	var cap: CapitalShip = CapitalShip.create(TYPE, Factions.RAIDERS, "STRIKE 1", main.world.rest_velocity())
+	assert_not_null(cap, "the strike carrier is generated (scripts/gen_assets.sh)")
+	if cap == null:
+		return
 	main.world.spawn(cap, main.world.to_universe(Vector3(0.0, 3000.0, 0.0)), Basis.IDENTITY)
 	await wait_physics_frames(2)
-	assert_not_null(cap.spec, "its numbers come from its ShipSpec")
 	assert_eq(cap.spec.asset_id, "raider_strike_carrier")
+	assert_eq(cap.capital_class, CarrierPool.STRIKE_CARRIER, "the class its raids ask for")
 	assert_almost_eq(cap.mass, cap.spec.mass, 1.0)
 	assert_eq(cap.targetable.kind, Targetable.Kind.CAPITAL)
 	assert_eq(cap.targetable.faction, Factions.RAIDERS)
-	assert_almost_eq(cap.damageable.hull.max_hp, cap.spec.hull_max, 1e-3, "hull points only (Q28)")
+	assert_almost_eq(cap.damageable.hull.max_hp, cap.spec.hull_max, 1e-3)
 	assert_true(cap.can_open_jump_point(), "it opens its own jump points")
 	assert_true(JumpCapability.can_open(cap))
-	assert_eq(cap.guns().size() + cap.interceptors().size() + cap.beams().size(), 0, "no weapons (Q25)")
+	assert_eq((cap.hardpoints().get("weapons", []) as Array).size(), 0, "no weapons (Q25)")
 	assert_eq(cap.linear_damp, 0.0)
 	assert_eq(cap.angular_damp, 0.0)
 	assert_eq(cap.linear_damp_mode, RigidBody3D.DAMP_MODE_REPLACE, "zero damping")
 	var manifest: Dictionary = MeshAssets.read_manifest("raider_strike_carrier")
-	var shapes: int = 0
 	var hulls: int = 0
 	for child: Node in cap.get_children():
 		if child is CollisionShape3D:
-			shapes += 1
 			hulls += 1 if (child as CollisionShape3D).shape is ConvexPolygonShape3D else 0
 	var listed: int = 0
 	for piece: Dictionary in (manifest["collision"] as Dictionary)["pieces"]:
 		listed += (piece["shapes"] as Array).size()
-	assert_eq(shapes, listed, "every shape of the manifest's compound")
+	assert_eq(cap.hull_shape_count(), listed, "every shape of the manifest's compound")
 	assert_gt(hulls, 30, "the rings are convex sectors, not one box")
-	assert_eq(cap.damageable.shapes.size(), shapes, "and a hit volume for each")
+	assert_true(cap.surfaces_held(), "its sections are the core's surface")
 	var dims: Dictionary = manifest["dimensions_m"]
-	assert_almost_eq(cap.length_m(), float(dims["length"]), 0.5, "the class's box is the hull's")
+	assert_almost_eq(cap.length_m(), float(dims["length"]), 0.5, "its box is the hull's")
 	assert_almost_eq(2.0 * cap.half_extents().x, float(dims["span"]), 0.5)
 	assert_almost_eq(2.0 * cap.half_extents().y, float(dims["height"]), 0.5)
-	assert_not_null(cap.dock)
-	assert_eq(cap.dock.cradles.count(), 18, "eighteen cradles")
+	assert_not_null(cap.pads)
+	assert_eq(cap.pads.cradles.count(), 18, "eighteen cradles")
 	assert_false(cap.jump_anchor.is_empty(), "and where it opens its point")
 	assert_lt((cap.jump_anchor["position"] as Vector3).z, -200.0, "ahead of its bow")
+	# What the capital framework gives it: damage by section, a far mesh, break-up chunks, a bay for visiting craft.
+	var kinds: Dictionary = {}
+	var points: float = 0.0
+	for section: CapitalSection in cap.damage.sections.values():
+		kinds[section.kind] = int(kinds.get(section.kind, 0)) + 1
+		points += section.max_hp
+	assert_eq(cap.damage.sections.size(), 10, "ten damage sections")
+	assert_eq(kinds, {"hangar": 1, "bridge": 1, "structure": 3, "reactor": 1, "habitat": 2, "fuel": 1, "engine": 1})
+	assert_almost_eq(points, cap.spec.hull_max, 1.0, "the hull's points shared over them")
+	assert_eq(cap.pads.cradles.on_section("ring_outer").size(), 9, "each cradle stands on a section")
+	assert_eq(cap.pads.cradles.on_section("ring_mid").size(), 6)
+	assert_eq(cap.pads.cradles.on_section("drum").size(), 3)
+	assert_eq((cap.hardpoints().get("chunks", []) as Array).size(), 10, "a chunk a section for its break-up")
+	assert_false(FarMeshRange.lod_of(manifest.get("mesh", {})).is_empty(), "a far mesh to swap to")
+	assert_not_null(cap.hangar, "its docking bay's berth")
+	assert_true(cap.hangar.stock.is_empty(), "which holds no craft of its own: its fighters ride the cradles")
+	assert_not_null(cap.dock, "where a visiting craft docks")
+	assert_eq(cap.bay_doors.size(), 1, "one door across the bay's mouth")
 
 
-func test_its_engines_and_helm_hold_a_course_and_turn_it() -> void:
-	var cap: CapitalStandin = CapitalStandin.create(CapitalStandin.STRIKE_CARRIER, Factions.RAIDERS, "STRIKE 2", Vector3.ZERO)
-	cap.world = main.world
+func test_its_helm_holds_a_course_and_turns_it() -> void:
+	var rest: Vector3 = main.world.rest_velocity()
+	var cap: CapitalShip = CapitalShip.create(TYPE, Factions.RAIDERS, "STRIKE 2", rest)
 	main.world.spawn(cap, main.world.to_universe(Vector3(0.0, 3000.0, 0.0)), Basis.IDENTITY)
+	cap.set_course(Vector3.FORWARD, rest + Vector3(0.0, 0.0, -20.0))
+	await _fly(20.0, func() -> bool: return (cap.linear_velocity - rest).z < -19.0)
+	assert_almost_eq((cap.linear_velocity - rest).z, -20.0, 1.5, "its engine brought it to the cruise it was given")
+	cap.set_course(Vector3.LEFT, rest + Vector3(-20.0, 0.0, 0.0))
+	var fastest: Array[float] = [0.0]
+	await _fly(40.0, func() -> bool:
+		fastest[0] = maxf(fastest[0], cap.angular_velocity.length())
+		return (cap.linear_velocity - rest - Vector3(-20.0, 0.0, 0.0)).length() < 1.5 and (-cap.global_basis.z).dot(Vector3.LEFT) > 0.99)
+	assert_gt((-cap.global_basis.z).dot(Vector3.LEFT), 0.99, "its helm turned the bow to port")
+	assert_lt((cap.linear_velocity - rest - Vector3(-20.0, 0.0, 0.0)).length(), 1.5,
+			"and with no thruster to push it sideways its one engine took up the new course")
+	assert_lt(fastest[0], deg_to_rad(cap.spec.rate_max.y) + 0.01, "no faster than its turn rate")
+	assert_almost_eq(cap.global_basis.y.y, 1.0, 0.02, "level")
+	cap.damageable.kill()
 	await wait_physics_frames(2)
-	cap.cruise_velocity = cap.linear_velocity + Vector3(0.0, 0.0, -20.0)
-	cap.heading = Vector3.LEFT
-	var v0: Vector3 = cap.linear_velocity
-	for i: int in 1200:
-		cap.step_engines(1.0 / 60.0)  # forces are re-applied every tick
-		await get_tree().physics_frame
-	assert_almost_eq((cap.linear_velocity - v0).z, -20.0, 1.5, "its engines brought it to the cruise it was given")
-	assert_gt((-cap.global_basis.z).dot(Vector3.LEFT), 0.15, "its helm is turning the bow to port")
-	assert_lt(cap.angular_velocity.length(), deg_to_rad(cap.spec.rate_max.y) + 0.01, "no faster than its turn rate")
 	var speed: float = cap.linear_velocity.length()
-	for i: int in 120:
-		await get_tree().physics_frame  # no force applied: nothing slows it
+	await wait_physics_frames(60)  # no force applied: nothing slows it
 	assert_almost_eq(cap.linear_velocity.length(), speed, 1e-3, "it coasts: no damping")
 
 
@@ -66,22 +91,22 @@ func test_it_jumps_in_with_its_fighters_docked_and_launches_them() -> void:
 	assert_true(_run("transit docked").ok)
 	assert_eq(carriers.runs().size(), 1)
 	var run: CarrierRun = carriers.runs()[0]
-	var cap: CapitalStandin = run.carrier
-	assert_eq(cap.ship_class, CapitalStandin.STRIKE_CARRIER, "the raiders' raids come behind the strike carrier")
+	var cap := run.carrier as CapitalShip
+	assert_eq(cap.carrier_class(), CarrierPool.STRIKE_CARRIER, "the raiders' raids come behind the strike carrier")
 	assert_eq(run.arrival.opener, cap, "it opened the point itself")
-	assert_eq(cap.dock.docked_count(), 6, "its fighters ride in on its cradles (Q29)")
+	assert_eq(cap.pads.docked_count(), 6, "its fighters ride in on its cradles (Q29)")
 	assert_eq(run.fighters.size(), 6)
 	for body: RigidBody3D in run.fighters:
 		assert_false(body.is_visible_in_tree(), "a docked fighter is out of play")
 		assert_false(VortexTransits.of(main.world).is_passing(body), "and flies no funnel of its own")
 	await _fly(60.0, func() -> bool: return run.state == CarrierRun.State.STANDOFF)
 	assert_eq(run.state, CarrierRun.State.STANDOFF, "clear of its point and its fighters out, it stands off")
-	assert_eq(cap.dock.docked_count(), 0)
-	assert_eq(cap.dock.launches, 6)
+	assert_eq(cap.pads.docked_count(), 0)
+	assert_eq(cap.pads.launches, 6)
 	assert_eq(carriers.fighters_launched, 6)
 	for body: RigidBody3D in run.fighters:
 		assert_true(body.is_visible_in_tree(), "launched: in play")
-		assert_false(cap.dock.is_handling(body as Ship), "and on its own")
+		assert_false(cap.pads.is_handling(body as Ship), "and on its own")
 		assert_gt(body.global_position.distance_to(cap.global_position), 30.0, "clear of the hull")
 		assert_false(Damageable.of(body).hull.destroyed, "unhurt by its launch")
 	assert_eq(cap.damageable.hull.fraction(), 1.0, "nothing scraped the carrier")
@@ -89,7 +114,7 @@ func test_it_jumps_in_with_its_fighters_docked_and_launches_them() -> void:
 
 func test_it_calls_its_fighters_back_and_jumps_out_with_them() -> void:
 	var run: CarrierRun = await _bring_in_docked()
-	var cap: CapitalStandin = run.carrier
+	var cap := run.carrier as CapitalShip
 	var free_before: int = main.ships.free_count(ShipPool.DEFAULT_TYPE)
 	assert_true(_run("carrier charge").ok)  # as if its drive's recharge had passed
 	assert_true(_run("carrier recall").ok)
@@ -97,7 +122,7 @@ func test_it_calls_its_fighters_back_and_jumps_out_with_them() -> void:
 	assert_eq(run.state, CarrierRun.State.FLEEING)
 	assert_eq(run.flee_reason, CarrierTactics.FLEE_RAID_OVER)
 	assert_eq(run.move, CarrierTactics.MOVE_WAIT, "its drive ready, it holds still for its fighters")
-	assert_eq(cap.dock.returning_count() + cap.dock.docked_count(), 6, "every fighter is called back to a cradle")
+	assert_eq(cap.pads.returning_count() + cap.pads.docked_count(), 6, "every fighter is called back to a cradle")
 	await _fly(float(run.options["wait_s"]) + 5.0, func() -> bool: return run.state == CarrierRun.State.LEAVING)
 	assert_eq(run.state, CarrierRun.State.LEAVING)
 	assert_eq(run.recovered, 6, "all six docked again within its wait (Q27)")
@@ -113,13 +138,13 @@ func test_it_calls_its_fighters_back_and_jumps_out_with_them() -> void:
 	assert_lt(SimClock.now() - run.state_at_s, 45.0, "taken down its funnel in seconds, as it came out: no crawl at its cruise")
 	assert_eq(carriers.free_count(), carriers.size(), "and is back in its pool")
 	assert_eq(main.ships.free_count(ShipPool.DEFAULT_TYPE), free_before + 6, "its docked fighters went back to theirs")
-	assert_eq(cap.dock.docked_count(), 0)
+	assert_eq(cap.pads.docked_count(), 0)
 	assert_eq(cap.damageable.hull.fraction(), 1.0, "no fighter scraped it coming home")
 
 
 func test_a_fighter_not_home_in_time_is_left_behind() -> void:
 	var run: CarrierRun = await _bring_in_docked()
-	var cap: CapitalStandin = run.carrier
+	var cap := run.carrier as CapitalShip
 	run.options["wait_s"] = 0.5
 	var far: Ship = run.fighters[0] as Ship
 	far.global_position = cap.global_position + Vector3(0.0, 9000.0, 0.0)  # too far to be home in half a second
@@ -129,16 +154,16 @@ func test_a_fighter_not_home_in_time_is_left_behind() -> void:
 	assert_eq(run.state, CarrierRun.State.LEAVING, "it did not wait")
 	await _fly(45.0, func() -> bool: return run.left_behind > 0)  # decided as it crosses its point's mouth, 650 m off its bow
 	assert_gt(run.left_behind, 0, "too far to follow it through its point within the window (Q11)")
-	assert_false(cap.dock.is_handling(far), "the fighter is let go")
+	assert_false(cap.pads.is_handling(far), "the fighter is let go")
 	assert_true(far.is_visible_in_tree(), "and flies on")
 	assert_false(run.fighters.has(far), "no longer its own")
-	assert_eq(cap.dock.returning_count(), 0)
+	assert_eq(cap.pads.returning_count(), 0)
 
 
 func test_a_ship_sent_through_its_departure_point_is_spared_by_it_until_it_is_let_go() -> void:
 	# A pilot keeps clear of a funnel, and a closing funnel kills, unless the ship is going in on purpose.
 	var run: CarrierRun = await _bring_in_docked()
-	var cap: CapitalStandin = run.carrier
+	var cap := run.carrier as CapitalShip
 	run.options["wait_s"] = 0.5
 	var far: Ship = run.fighters[0] as Ship
 	far.global_position = cap.global_position + Vector3(0.0, 9000.0, 0.0)
@@ -163,7 +188,7 @@ func test_its_craft_still_out_follow_it_through_its_own_point_within_the_window(
 	# point holds for them that long at most. One 50 km out stays. The near ones start far enough astern to be still on their
 	# way home when it crosses, about half a minute after it starts to leave.
 	var run: CarrierRun = await _bring_in_docked()
-	var cap: CapitalStandin = run.carrier
+	var cap := run.carrier as CapitalShip
 	run.options["wait_s"] = 0.5
 	var near: Array[Ship] = _put_behind(run, cap.global_transform, [5500.0, 5650.0, 5800.0])
 	var far: Ship = run.fighters[3] as Ship
@@ -179,7 +204,7 @@ func test_its_craft_still_out_follow_it_through_its_own_point_within_the_window(
 	assert_eq(run.followed + run.left_behind + run.recovered, 6, "every craft aboard, followed or left")
 	assert_gt(run.followed, 0, "craft still out followed it in")
 	assert_gt(run.left_behind, 0, "the far one stayed")
-	assert_false(cap.dock.is_handling(far), "the far one is let go")
+	assert_false(cap.pads.is_handling(far), "the far one is let go")
 	for ship: Ship in near:
 		assert_true(not ship.is_visible_in_tree() or not run.fighters.has(ship), "%s went in or was let go" % ship.name)
 	assert_eq(carriers.maneuvers.fighters_followed, run.followed)
@@ -187,7 +212,7 @@ func test_its_craft_still_out_follow_it_through_its_own_point_within_the_window(
 
 func test_its_craft_still_out_follow_it_through_the_gate_within_the_window() -> void:
 	var run: CarrierRun = await _bring_in_docked()
-	var cap: CapitalStandin = run.carrier
+	var cap := run.carrier as CapitalShip
 	var gate: Jumpgate = main.gates.gate()
 	cap.global_transform = Transform3D(Basis.looking_at(gate.global_basis.z, gate.global_basis.y),
 			gate.global_transform * Vector3(0.0, 0.0, -600.0))
@@ -228,22 +253,22 @@ func _put_behind(run: CarrierRun, frame: Transform3D, behind_m: Array) -> Array[
 func test_its_fighters_go_home_when_only_three_of_the_raid_are_left() -> void:
 	# D83: at three left they are all called home; every survivor docked, the carrier flees.
 	var run: CarrierRun = await _bring_in_docked()
-	var cap: CapitalStandin = run.carrier
+	var cap := run.carrier as CapitalShip
 	var raid: Array[RigidBody3D] = run.fighters.duplicate()
 	_kill(raid[0])
 	_kill(raid[1])
 	await _fly(2.0)
-	assert_eq(cap.dock.returning_count(), 0, "four of six left: they fight on")
+	assert_eq(cap.pads.returning_count(), 0, "four of six left: they fight on")
 	assert_lt(run.recalled_at_s, 0.0)
 	_kill(raid[2])
 	await _fly(2.0, func() -> bool: return run.recalled_at_s >= 0.0)
 	assert_gte(run.recalled_at_s, 0.0, "three left: called home")
-	assert_eq(cap.dock.returning_count(), 3, "all three of them")
+	assert_eq(cap.pads.returning_count(), 3, "all three of them")
 	assert_eq(run.state, CarrierRun.State.STANDOFF, "the carrier stands off while they come")
 	await _fly(float(run.options["wait_s"]) + 5.0, func() -> bool: return run.state == CarrierRun.State.FLEEING)
 	assert_eq(run.state, CarrierRun.State.FLEEING, "every survivor docked: it flees")
 	assert_eq(run.flee_reason, CarrierTactics.FLEE_ALL_DOCKED)
-	assert_eq(cap.dock.docked_count(), 3)
+	assert_eq(cap.pads.docked_count(), 3)
 	assert_eq(run.left_behind, 0)
 	assert_eq(cap.damageable.hull.fraction(), 1.0, "unhurt: it fled for its fighters' sake alone")
 
@@ -259,7 +284,7 @@ func test_with_every_fighter_lost_it_flees() -> void:
 
 func test_it_flees_once_it_has_taken_half_its_hull_in_damage() -> void:
 	var run: CarrierRun = await _bring_in_docked()
-	var cap: CapitalStandin = run.carrier
+	var cap := run.carrier as CapitalShip
 	_hull_to(cap, 0.55)
 	await _fly(2.0)
 	assert_eq(run.state, CarrierRun.State.STANDOFF, "45 % damage: it stays")
@@ -267,19 +292,19 @@ func test_it_flees_once_it_has_taken_half_its_hull_in_damage() -> void:
 	await _fly(3.0, func() -> bool: return run.state == CarrierRun.State.FLEEING)
 	assert_eq(run.state, CarrierRun.State.FLEEING, "50 % damage: it flees (D83)")
 	assert_eq(run.flee_reason, CarrierTactics.FLEE_HURT)
-	assert_eq(cap.dock.returning_count() + cap.dock.docked_count(), 0,
+	assert_eq(cap.pads.returning_count() + cap.pads.docked_count(), 0,
 			"under attack with its drive empty it keeps its fighters out (the play-test rules of 2026-11-20)")
 	assert_true(_run("carrier charge").ok)
-	await _fly(2.0, func() -> bool: return cap.dock.returning_count() + cap.dock.docked_count() == 6)
-	assert_eq(cap.dock.returning_count() + cap.dock.docked_count(), 6, "able to jump, it calls every fighter home")
+	await _fly(2.0, func() -> bool: return cap.pads.returning_count() + cap.pads.docked_count() == 6)
+	assert_eq(cap.pads.returning_count() + cap.pads.docked_count(), 6, "able to jump, it calls every fighter home")
 	assert_true(_run("carrier hurt").ok)
 	assert_lt(cap.damageable.hull.fraction(), float(run.options["retreat_hull"]), "the console's `hurt` takes it under the same share")
 
 
 func test_with_its_drive_recharging_it_runs_for_the_gate_and_gets_away() -> void:
 	# D83: the gate needs no drive. Put 2.5 km in front of the gate with its fighters far behind, it runs in and is gone.
-	var run: CarrierRun = await _bring_in_docked()
-	var cap: CapitalStandin = run.carrier
+	var run: CarrierRun = await _bring_in_docked(false)  # moved at once: its fighters are still all alive, 50 km behind
+	var cap := run.carrier as CapitalShip
 	var gate: Jumpgate = main.gates.gate()
 	assert_not_null(gate, "free flight has its jumpgate")
 	cap.global_transform = Transform3D(Basis.looking_at(gate.global_basis.z, gate.global_basis.y),
@@ -313,7 +338,7 @@ func test_with_its_drive_recharging_it_runs_for_the_gate_and_gets_away() -> void
 
 func test_with_no_gate_it_runs_until_its_drive_is_ready_then_jumps() -> void:
 	var run: CarrierRun = await _bring_in_docked()
-	var cap: CapitalStandin = run.carrier
+	var cap := run.carrier as CapitalShip
 	main.gates.gate().remove_from_group(Jumpgate.GROUP)  # a place with no gate
 	run.options["wait_s"] = 1.0
 	assert_true(_run("carrier recall").ok)
@@ -348,8 +373,8 @@ func test_a_carrier_with_no_cradles_holds_its_course_until_its_drive_has_recharg
 	var run: CarrierRun = carriers.run_for(points, main.world.to_universe(at), Vector3.RIGHT, Factions.EARTH_ALLIANCE,
 			{"class": "cruiser"})
 	assert_not_null(run)
-	var cap: CapitalStandin = run.carrier
-	assert_eq(cap.ship_class, &"cruiser")
+	var cap: CapitalBody = run.carrier
+	assert_eq(cap.carrier_class(), &"cruiser")
 	assert_false(JumpCapability.drive_ready(cap, SimClock.now()), "the jump in emptied its drive")
 	var departed: int = carriers.carriers_departed
 	await _fly(20.0)
@@ -374,8 +399,8 @@ func _flying_home(dock: CarrierDock, ship: Ship) -> bool:
 
 func test_a_fighter_coming_home_holds_for_a_launch_beside_its_pad_and_a_launch_waits_for_one_coming_home() -> void:
 	var run: CarrierRun = await _bring_in_docked()
-	var cap: CapitalStandin = run.carrier
-	var dock: CarrierDock = cap.dock
+	var cap := run.carrier as CapitalShip
+	var dock: CarrierDock = cap.pads
 	run.options["recall_left"] = 0  # only the test calls its fighters home
 	var a: Ship = run.fighters[0] as Ship
 	var b: Ship = run.fighters[1] as Ship

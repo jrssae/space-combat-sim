@@ -10,7 +10,8 @@ extends RefCounted
 ## `CapitalSections`, `CapitalDamage` and `ShipDock` (`docking_ports`).
 ##
 ## Child order, which the rest relies on: the hull's collision shapes, `Hull` (its marks and doors inside it), the bay
-## interiors, the hangar, `Targetable`, `Damageable`, the docking collars; then each rotor's pivot and body.
+## interiors, the hangar, `Targetable`, `Damageable`, the docking collars, the cradles (`cradles`: `CarrierDock`) and what
+## holds the doors open for them; then each rotor's pivot and body.
 
 
 ## Fills `ship` from `loaded` (its catalogue spec); false, with a warning, when its asset is missing or broken.
@@ -99,8 +100,25 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 	ship.dock = ShipDock.make(ship)
 	if ship.dock != null:
 		ship.add_child(ship.dock)
+	_add_pads(ship)
 	ship.surfaces.packed_volumes = Station.pack_volumes(volumes)
 	ship.surfaces.packed_hulls = Station.pack_hulls(shapes, volumes)
+
+
+# The cradles its fighters ride outside the hull (the raiders' strike carrier), and the doors held open while they fly.
+static func _add_pads(ship: CapitalShip) -> void:
+	var raw: Variant = ship._hardpoints.get("cradles")
+	var cradles: CarrierCradles = CarrierCradles.from_hardpoints(raw if raw is Array else [])
+	if cradles.count() == 0:
+		return
+	ship.pads = CarrierDock.new()
+	ship.pads.name = CarrierDock.PADS_NAME
+	ship.pads.setup(cradles)
+	ship.add_child(ship.pads)
+	ship.section_changed.connect(ship.pads.on_section_changed)
+	ship.pad_doors = CarrierBayDoors.make(ship)
+	if ship.pad_doors != null:
+		ship.add_child(ship.pad_doors)
 
 
 # The roll-up doors the hull carries, all shut.

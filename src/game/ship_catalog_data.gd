@@ -8,8 +8,8 @@ extends RefCounted
 ## - `spec`: the `ShipSpec` resource; `asset`: its generated asset (the spec's `asset_id`, kept here so lookups by asset need no load).
 ## - `faction`: whose side the type flies for by default; `role`: `fighter`, `civilian` or `capital` (with its `capital_class`).
 ## - `ai_profile`: the `AiProfile` that flies it by default ("" for the player's own type).
-## - `pooled`: `ShipPool` builds it by type (default true); false for a hull that comes another way (the strike carrier rides
-##   `CapitalStandin` until capitals get their own).
+## - `pooled`: `ShipPool` builds it by type (default true); false for a hull that comes another way (a capital, built by
+##   `CapitalShip.create`).
 ## - `name`: what the target preview calls the asset (the first entry of an asset that has one).
 ## - `look_sheet`: `pool` parks a pooled ship of this type for the asset's look sheet, `hull` the bare hull (`LookScene`).
 ## - `docking`: where it docks at the station: `tunnel` (the main docking bay) or `cargo_bay` (`DockingPlan`). A `traffic_only`

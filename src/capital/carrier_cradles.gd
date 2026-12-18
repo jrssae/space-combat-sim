@@ -3,13 +3,14 @@ extends RefCounted
 ## A carrier's docking cradles and who is on each (M10-T19, Q27): read from the hull's `hardpoints.cradles[]`, in the
 ## carrier's frame. Pure bookkeeping: `CarrierDock` moves the ships.
 ##
-## A cradle is FREE, DOCKED (a fighter sits on it) or BUSY (kept for a fighter launching from it or coming back to it).
+## A cradle is FREE, DOCKED (a fighter sits on it), BUSY (kept for a fighter launching from it or coming back to it) or LOST
+## (the section it stands on is gone: nobody docks there until the hull is whole again).
 ##
 ## M10-T17: a capital carrier's bays are cradles too (`BayBerths` makes them): each a place on a hall's floor with its own way
 ## out (`out_axes`, the bay's mouth), how far its launch runs (`launch_m`), how far a lift starts below the floor (`lift_m`), the
 ## bay it belongs to, the lane of the bay it uses and the craft it takes. A cradle carrier leaves these empty.
 
-enum State { FREE, DOCKED, BUSY }
+enum State { FREE, DOCKED, BUSY, LOST }
 
 ## How far out a returning fighter is handed to its cradle when the hardpoint gives no `approach_from`, m.
 const DEFAULT_APPROACH_M: float = 60.0
@@ -21,6 +22,8 @@ var bases: Array[Basis] = []
 ## How far out along the cradle's +Y a returning fighter is taken, m.
 var approach_m: PackedFloat32Array = PackedFloat32Array()
 var states: PackedInt32Array = PackedInt32Array()
+## The damage section each cradle stands on ("" when the hull names none): lost with it.
+var sections: PackedStringArray = PackedStringArray()
 ## Bay cradles only (empty for a cradle carrier): the way out and in, the launch's run and the lift's drop, m, and per cradle its
 ## bay, its lane in that bay and the craft types it takes.
 var out_axes: PackedVector3Array = PackedVector3Array()
@@ -51,6 +54,7 @@ static func from_hardpoints(entries: Array) -> CarrierCradles:
 		out.bases.append(basis)
 		out.approach_m.append((from as Vector3).distance_to(at) if from != null else DEFAULT_APPROACH_M)
 		out.states.append(State.FREE)
+		out.sections.append(String(entry.get("section", "")))
 	return out
 
 
@@ -110,9 +114,32 @@ func nearest_taking(local: Vector3, type: StringName = &"", usable: Callable = C
 	return best
 
 
+## Sets cradle `index`'s state; a lost cradle stays lost until `mend`.
 func set_state(index: int, state: State) -> void:
-	if index >= 0 and index < count():
+	if index >= 0 and index < count() and states[index] != State.LOST:
 		states[index] = state
+
+
+## The cradles standing on `section`.
+func on_section(section: String) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i: int in sections.size():
+		if sections[i] == section:
+			out.append(i)
+	return out
+
+
+## Cradle `index` is gone with its section.
+func lose(index: int) -> void:
+	if index >= 0 and index < count():
+		states[index] = State.LOST
+
+
+## Every lost cradle is free again (the hull is whole).
+func mend() -> void:
+	for i: int in count():
+		if states[i] == State.LOST:
+			states[i] = State.FREE
 
 
 ## Where a returning fighter is handed to cradle `index`, the carrier's frame.

@@ -12,8 +12,8 @@ const VIA_POINT: StringName = &"point"
 const VIA_GATE: StringName = &"gate"
 
 var state: State = State.ARRIVING
-## The carrier (a capital stand-in) and the pool its points come from.
-var carrier: CapitalStandin = null
+## The carrier (a capital ship, or a bench box for a faction with no carrier hull) and the pool its points come from.
+var carrier: CapitalBody = null
 var pool: JumpPointPool = null
 ## Its arrival point, which the fighters come out of, and the point it leaves through (null until it leaves).
 var arrival: JumpVortex = null

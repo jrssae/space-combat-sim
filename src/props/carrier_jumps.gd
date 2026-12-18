@@ -1,17 +1,18 @@
 class_name CarrierJumps
 extends Node3D
 ## Fighters coming in behind a jump-capable ship (M6-T23, the maintainer's rule of 2026-11-13): a fighter cannot open a jump point,
-## so a mission's or an encounter's raid that says `via: "carrier"` brings a capital stand-in out of its own point first, and the
+## so a mission's or an encounter's raid that says `via: "carrier"` brings a carrier out of its own point first, and the
 ## fighters come out of that point with it. One carrier brings its whole group (fighters of one side arriving within `SHARE_M` in
 ## its first `SHARE_S`). Once its fighters are out it jumps back through a point it opens ahead of itself (or stays, by data), and
 ## leaves play at that point's black ring. One per World (at the identity under it), made on first use.
 ##
 ## The carriers are pooled (D22): `prepare` builds them at load, hidden and out of play; a run takes one and gives it back. The
 ## carrier holds its points (`JumpPointPool`'s rule): destroyed, or out of its hold range, its point collapses and kills the
-## fighters still in the funnel. Its engines hold its course; its guns stay silent (no battle steps them). Any ship may also leave
+## fighters still in the funnel. Its helm is the raid's from its arrival to its jump back (`CapitalBody.set_course`); a bench
+## box's guns stay silent (no battle steps them). Any ship may also leave
 ## through a capable ship's open departure point (`send_through_point`), as through a gate. Console: provider `carriers`.
 ##
-## A raiders' raid comes behind the strike carrier (`CapitalStandin.STRIKE_CARRIER`) instead of the cruiser stand-in. Its fighters
+## A raiders' raid comes behind the strike carrier (`CarrierPool.STRIKE_CARRIER`, a `CapitalShip`) instead of the cruiser box. Its fighters
 ## come in docked on its cradles and are launched once it is clear of its point, or out of its point beside it, by the raid's
 ## data (`carrier.arrival`). What a carrier decides while it works (standing off, calling fighters home, fleeing) is
 ## `CarrierManeuvers`; the pool is `CarrierPool`; the console is `CarrierJumpsConsole` (command `carrier`).
@@ -147,7 +148,7 @@ func run_for(pool: JumpPointPool, at: UniversePos, forward: Vector3, faction: St
 		if run.pool == pool and run.faction == faction and run.state == CarrierRun.State.ARRIVING \
 				and now - run.started_s < SHARE_S and run.first_place.distance_to(local) < SHARE_M:
 			return run
-	var cap: CapitalStandin = fleet.take(StringName(str(options.get("class", class_for(faction)))))
+	var cap: CapitalBody = fleet.take(StringName(str(options.get("class", class_for(faction)))))
 	if cap == null:
 		refused += 1
 		push_warning("CarrierJumps: no free carrier (%d built); prepare more at load" % fleet.size())
@@ -195,7 +196,7 @@ func bring_through(run: CarrierRun, body: RigidBody3D, exit_velocity: Vector3) -
 	# and a carrier far from the player called the rest home at once (the maintainer's play-test, 2026-11-20).
 	if body is Ship:
 		run.tier_was[body] = (body as Ship).tier_exempt
-	var dock: CarrierDock = run.carrier.dock if is_instance_valid(run.carrier) else null
+	var dock: CarrierDock = run.carrier.pads if is_instance_valid(run.carrier) else null
 	if dock != null and body is Ship and String(run.options["arrival"]) == String(CarrierTactics.ARRIVAL_DOCKED) \
 			and dock.dock_now(body as Ship):
 		body.set_meta(RIDING_META, true)
@@ -298,7 +299,7 @@ func end_raid(run: CarrierRun) -> void:
 
 
 ## Takes `carrier` out of play now, its docked fighters with it, with no point and no explosion (a mission's skip).
-func dismiss(carrier: CapitalStandin) -> void:
+func dismiss(carrier: CapitalBody) -> void:
 	var run: CarrierRun = run_of(carrier)
 	if run == null:
 		return
@@ -325,14 +326,17 @@ func _physics_process(delta: float) -> void:
 
 # One tick of one run: the carrier's engines, then waiting for its fighters, holding, and leaving.
 func _step_run(run: CarrierRun, delta: float) -> void:
-	var cap: CapitalStandin = run.carrier
+	var cap: CapitalBody = run.carrier
 	if cap == null or not is_instance_valid(cap) or not cap.is_inside_tree() or JumpCapability.is_destroyed(cap):
 		_finish(run)  # its pool collapses its points
 		fleet.give_back(cap)
 		return
 	var transits: VortexTransits = VortexTransits.of(_world)
 	if transits == null or not transits.is_passing(cap) or run.state == CarrierRun.State.LEAVING:
-		cap.step_engines(delta)  # it holds its course (its arrival's passage flies it out)
+		cap.step_engines(delta)  # a box holds its course (its arrival's passage flies it out); a ship's helm flies it
+	if cap.is_hulk():  # dead in space: its raid goes no further, and the fighters it had called home fight on
+		maneuvers.abandon(run, cap)
+		return
 	var now: float = SimClock.now()
 	match run.state:
 		CarrierRun.State.ARRIVING:
@@ -341,7 +345,7 @@ func _step_run(run: CarrierRun, delta: float) -> void:
 			run.state = CarrierRun.State.HOLDING
 			run.state_at_s = now
 		CarrierRun.State.HOLDING:
-			if cap.dock != null:
+			if cap.pads != null:
 				if maneuvers.launching(run, cap, now):
 					return
 				if run.then != THEN_STAY:
@@ -372,7 +376,7 @@ func _step_run(run: CarrierRun, delta: float) -> void:
 
 # The carrier lets its arrival point close and opens a departure point ahead of its bow, then flies into it.
 func _leave(run: CarrierRun) -> void:
-	var cap: CapitalStandin = run.carrier
+	var cap: CapitalBody = run.carrier
 	maneuvers.close_arrival(run)
 	var fwd: Vector3 = -cap.global_basis.z
 	var mouth: Vector3 = cap.global_position + fwd * (cap.length_m() * 0.5 + CARRIER_SPEED_MPS * DEPART_LEAD_S)
@@ -380,8 +384,7 @@ func _leave(run: CarrierRun) -> void:
 	if not cap.jump_anchor.is_empty():  # a real hull says where it opens its point (M10-T19)
 		mouth = cap.global_transform * (cap.jump_anchor["position"] as Vector3)
 		r = maxf(r, float(cap.jump_anchor["mouth_radius_m"]))
-	cap.cruise_velocity = _rest() + fwd * CARRIER_SPEED_MPS  # under way again, into its point
-	cap.heading = Vector3.ZERO
+	cap.set_course(Vector3.ZERO, _rest() + fwd * CARRIER_SPEED_MPS)  # under way again, into its point
 	var up: Vector3 = cap.global_basis.y
 	var xform := Transform3D(Basis.looking_at(-fwd, up), mouth)  # its way out faces the carrier: it flies in along +Z
 	run.departure = run.pool.open_with(xform, VortexFit.new(r, r * VortexFit.POINT_DEPTH_RATIO), JumpVortex.Direction.DEPARTURE,
@@ -406,7 +409,7 @@ func _craft_follow_point(run: CarrierRun, point: JumpVortex) -> void:
 
 
 # The carrier went through its departure point's ring (or gave up): back to the pool.
-func _gone(run: CarrierRun, cap: CapitalStandin) -> void:
+func _gone(run: CarrierRun, cap: CapitalBody) -> void:
 	cancel_departure(cap)
 	if run.state == CarrierRun.State.LEAVING:
 		carriers_departed += 1
@@ -415,7 +418,7 @@ func _gone(run: CarrierRun, cap: CapitalStandin) -> void:
 
 
 # The run is over and its carrier goes back to the pool.
-func _retire(run: CarrierRun, cap: CapitalStandin) -> void:
+func _retire(run: CarrierRun, cap: CapitalBody) -> void:
 	_finish(run)
 	fleet.give_back(cap)
 

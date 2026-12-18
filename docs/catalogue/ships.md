@@ -65,7 +65,7 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `narn_transport` | `res://assets/ships/narn_transport.tres` | civilian | yes | yes | tunnel | pool | Narn transport | NARN | - |
 | `centauri_brezebel` | `res://assets/ships/centauri_brezebel.tres` | civilian | yes | yes | tunnel | pool | Brezebel transport | BREZEBEL | - |
 | `brakiri_bokmai` | `res://assets/ships/brakiri_bokmai.tres` | civilian | yes | yes | - | pool | Bokmai hauler | BOKMAI | - |
-| `raider_strike_carrier` | `res://assets/ships/raider_strike_carrier.tres` | - | no | - | - | hull | - | - | - |
+| `raider_strike_carrier` | `res://assets/ships/raider_strike_carrier.tres` | - | no | - | - | hull | Raider strike carrier | - | - |
 | `capital_test_cruiser` | `res://assets/ships/capital_test_cruiser.tres` | - | no | - | - | - | Test cruiser | - | - |
 | `ea_omega` | `res://assets/ships/ea_omega.tres` | - | no | - | - | - | Omega-class destroyer | - | - |
 | `ea_nova` | `res://assets/ships/ea_nova.tres` | - | no | - | - | - | Nova-class dreadnought | - | - |

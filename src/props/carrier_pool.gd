@@ -1,11 +1,15 @@
 class_name CarrierPool
 extends RefCounted
 ## The pooled carriers of one World: built at load, hidden and out of play; a run takes one and gives it back. The carrier
-## class a faction's raids come behind is data-driven by `FACTION_CLASSES`.
+## class a faction's raids come behind is data-driven by `FACTION_CLASSES`. A class with a hull of its own (`HULLS`) is that
+## capital ship (`CapitalShip`), flown by its native helm; any other is a bench box (`CapitalStandin`).
 
 const DEFAULT_CLASS: StringName = &"cruiser"
+const STRIKE_CARRIER: StringName = &"strike_carrier"
+## The classes with a hull of their own, and its catalogue type (its `capital_class` is the class).
+const HULLS: Dictionary = {STRIKE_CARRIER: &"raider_strike_carrier"}
 ## The class each faction's raids come behind when their data names none.
-const FACTION_CLASSES: Dictionary = {Factions.RAIDERS: CapitalStandin.STRIKE_CARRIER}
+const FACTION_CLASSES: Dictionary = {Factions.RAIDERS: STRIKE_CARRIER}
 ## A fighter riding in on a cradle, not launched yet: still to come for whoever counts a raid's ships (a mission's triggers).
 const RIDING_META: StringName = &"_scs_riding_in"
 
@@ -15,8 +19,8 @@ var owner_node: Node3D = null
 ## Callables bound to each carrier at `prepare`: `launched`, `hit` and `beamed`.
 var hooks: Dictionary = {}
 
-var _all: Array[CapitalStandin] = []
-var _parked: Array[CapitalStandin] = []
+var _all: Array[CapitalBody] = []
+var _parked: Array[CapitalBody] = []
 var _pool_names: Dictionary = {}  # each carrier's own name, given back when a raid's name for it ends
 
 
@@ -25,11 +29,12 @@ func prepare(count: int, cls: StringName = DEFAULT_CLASS) -> void:
 	if world == null:
 		return
 	var have: int = 0
-	for cap: CapitalStandin in _all:
-		have += 1 if cap.ship_class == cls else 0
+	for cap: CapitalBody in _all:
+		have += 1 if cap.carrier_class() == cls else 0
 	for i: int in range(have, count):
-		var cap: CapitalStandin = CapitalStandin.create(cls, Factions.NEUTRAL, "%s CARRIER %d" % [String(cls).to_upper(),
-				_all.size() + 1], Vector3.ZERO)
+		var cap: CapitalBody = _build(cls, "%s CARRIER %d" % [String(cls).to_upper(), _all.size() + 1])
+		if cap == null:
+			return
 		cap.world = world
 		cap.tier_exempt = true
 		world.spawn(cap, world.to_universe(owner_node.global_position), Basis.IDENTITY, owner_node)
@@ -37,10 +42,28 @@ func prepare(count: int, cls: StringName = DEFAULT_CLASS) -> void:
 		_all.append(cap)
 		_parked.append(cap)
 		_pool_names[cap] = cap.targetable.display_name
-		if cap.dock != null:
-			cap.dock.launched.connect(hooks["launched"] as Callable)
+		if cap.pads != null:
+			cap.pads.launched.connect(hooks["launched"] as Callable)
 			cap.damageable.damaged.connect((hooks["hit"] as Callable).bind(cap))
 			cap.damageable.hits_landed.connect((hooks["beamed"] as Callable).bind(cap))
+
+
+## The classes a raid may ask for: the bench's boxes and the classes with a hull of their own.
+static func classes() -> Array:
+	var out: Array = CapitalStandin.CLASSES.keys()
+	out.append_array(HULLS.keys())
+	return out
+
+
+# A carrier of `cls`: its own hull when the class has one (a bench box of the default class stands in when that hull is not
+# generated), else the class's box.
+static func _build(cls: StringName, display_name: String) -> CapitalBody:
+	if HULLS.has(cls):
+		var ship: CapitalShip = CapitalShip.create(HULLS[cls], Factions.NEUTRAL, display_name, Vector3.ZERO)
+		if ship != null:
+			ship.targetable.class_label = String(cls).capitalize().to_upper()  # a raid's carrier is marked by its class
+			return ship
+	return CapitalStandin.create(cls, Factions.NEUTRAL, display_name, Vector3.ZERO)
 
 
 ## The class `faction`'s raids come behind: the strike carrier for the raiders, a cruiser otherwise.
@@ -50,12 +73,12 @@ static func class_for(faction: StringName) -> StringName:
 
 ## Makes sure a carrier of `cls` is free, building one when none is (a hitch: for the console and tests, never in play).
 func ensure_free(cls: StringName) -> void:
-	for cap: CapitalStandin in _parked:
-		if is_instance_valid(cap) and cap.ship_class == cls:
+	for cap: CapitalBody in _parked:
+		if is_instance_valid(cap) and cap.carrier_class() == cls:
 			return
 	var have: int = 0
-	for cap: CapitalStandin in _all:
-		have += 1 if cap.ship_class == cls else 0
+	for cap: CapitalBody in _all:
+		have += 1 if cap.carrier_class() == cls else 0
 	prepare(have + 1, cls)
 
 
@@ -69,10 +92,10 @@ func free_count() -> int:
 
 
 # A free carrier, of `cls` when one is free, else any; null when every one is out.
-func take(cls: StringName) -> CapitalStandin:
-	var chosen: CapitalStandin = null
-	for cap: CapitalStandin in _parked:
-		if is_instance_valid(cap) and (chosen == null or (cap.ship_class == cls and chosen.ship_class != cls)):
+func take(cls: StringName) -> CapitalBody:
+	var chosen: CapitalBody = null
+	for cap: CapitalBody in _parked:
+		if is_instance_valid(cap) and (chosen == null or (cap.carrier_class() == cls and chosen.carrier_class() != cls)):
 			chosen = cap
 	if chosen != null:
 		_parked.erase(chosen)
@@ -80,7 +103,7 @@ func take(cls: StringName) -> CapitalStandin:
 
 
 # Into play for `faction` at `xform` (World-local), whole, cruising at `velocity`.
-func unpark(cap: CapitalStandin, faction: StringName, xform: Transform3D, velocity: Vector3) -> void:
+func unpark(cap: CapitalBody, faction: StringName, xform: Transform3D, velocity: Vector3) -> void:
 	ShiftableRegistry.set_out(cap, WorldFrame.PARKED_META, false)
 	cap.set_faction(faction)
 	cap.damageable.restore()
@@ -89,8 +112,8 @@ func unpark(cap: CapitalStandin, faction: StringName, xform: Transform3D, veloci
 	cap.global_transform = xform
 	cap.linear_velocity = velocity
 	cap.angular_velocity = Vector3.ZERO
-	cap.cruise_velocity = velocity
-	cap.heading = Vector3.ZERO
+	cap.enter_play()
+	cap.set_course(Vector3.ZERO, velocity)  # the raid has the helm from here
 	cap.jump_drive.charge()  # the jump in is the one that empties it
 	cap.reset_physics_interpolation()
 	var destruction: DestructionDirector = DestructionDirector.current()
@@ -99,28 +122,26 @@ func unpark(cap: CapitalStandin, faction: StringName, xform: Transform3D, veloci
 
 
 # Out of play (hidden, out of Jolt and the rebase) until a run takes it again.
-func _park(cap: CapitalStandin) -> void:
-	cap.leave_play()
+func _park(cap: CapitalBody) -> void:
+	cap.stow()
 	cap.linear_velocity = Vector3.ZERO
 	ShiftableRegistry.set_out(cap, WorldFrame.PARKED_META, true)
 
 
-func give_back(cap: CapitalStandin) -> void:
+func give_back(cap: CapitalBody) -> void:
 	if cap == null or not is_instance_valid(cap) or _parked.has(cap):
 		return
 	var transits: VortexTransits = VortexTransits.of(world)
 	if transits != null:
 		transits.cancel(cap)
-	if cap.dock != null:  # the fighters on its cradles left with it: back to their pool
+	if cap.pads != null:  # the fighters on its cradles left with it: back to their pool
 		var ships: ShipPool = ShipPool.for_tree(owner_node.get_tree()) if owner_node.is_inside_tree() else null
-		for ship: Ship in cap.dock.reset():
+		for ship: Ship in cap.pads.reset():
 			if ship.has_meta(RIDING_META):
 				ship.remove_meta(RIDING_META)
 			var combatant: Combatant = ships.combatant_of(ship) if ships != null else null
 			if combatant != null:
 				ships.release(combatant)
-	if cap.bay_doors != null:
-		cap.bay_doors.reset()
 	if _pool_names.has(cap):
 		cap.targetable.display_name = _pool_names[cap]
 	_park(cap)
