@@ -109,6 +109,7 @@ src/capital/bay_berths.gd           BayBerths, pure: a hull's bays as CarrierCra
 src/capital/bay_elevator.gd         BayElevator, pure: a bay's hidden lift (up, sinking, down, rising, lowering, returning)
 src/capital/bay_elevator_node.gd    BayElevatorNode: the lift's deck plate and the dark well in the floor
 src/capital/hangar_console.gd       the `hangar` command and the `hangars` provider
+src/capital/carrier_complement.gd   CarrierComplement: a cradle carrier's own fighters outside a raid
 src/traffic/hangar_traffic.gd       HangarTraffic: the rules of a carrier's traffic control (its bays' or pads' launches and recoveries)
 src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint
 src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks
@@ -165,162 +166,16 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   exit search until they are aboard or `wait_s` (90 s) has passed, then leaves the rest. While its hangar launches the brain is in
   **launch** (`capital_set_launching`): it holds its course and bow (not over hold, withdraw or screen). `auto = false` (the
   console, tests) stops the hangar's own launches and recalls; a jump still recalls.
-- **Power** (Q72, Q78). No power (a hulk), a lost bay or a dead carrier launches nothing; a recall is refused and a craft on its
-  way back is let go (T19's rule); doors without power stay where they are. Craft aboard die with the carrier (Q28).
-- **Cost.** Two carriers launching through the seeded battle (debug Godot): 18 to 19 us a carrier a tick (82 us when GDScript
-  placed the bodies), the native rows about 1.7 us a craft under the dock; a hangar with nobody out and its bays at rest sleeps.
-- **Console.** `hangar [info|list|stock|launch [type|wing] [n]|recall|jump|auto on|off|door <bay> open|shut|fold <ship>]`;
-  provider `hangars` (`info.md`).
-- **Tests.** Rust `dock_kernels::tests` (a bay launch's run and speed, a lift up then the run, a capture at a walk, the wait and the
-  lift down, a pad row unchanged), `capital_brain::tests` (threat counts, no event for an unchanged count, launching holds the
-  course); GUT `test_hangar_rules` (options, wing sizes, the next wing, calm, hurt, the jump's wait, callsigns, lanes on a lift, at a
-  hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (the
-  Nova's wing up its lift, the Hyperion's doors per craft and a recovery, a Kestrel's fold, a threat and losses and calm, the
-  jump's wait, a hulk) and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
-  byte for byte).
-- **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor (its plate and a dark well), not cut into it; the Omega's craft
-  appear at its hall's back; craft aboard are not drawn; a returning craft may meet the hull on its way round (T19's way round);
-  the bench's stand-in launches stay until T45; fighters of factions whose craft are not built yet (Frazi, Nial, ...) are skipped.
-
-### §22.12 Docking at a ship (T53, Q84)
-
-```
-src/capital/ship_dock.gd            ShipDock (a child of every CapitalShip whose hull has `docking_ports`): the collars, the
-                                    visits, the flying, the hold on a mated craft
-src/capital/ship_dock_nav.gd        ShipDockNav: the collars' and the shuttle bay's nav points (HOLD X: DOCK)
-src/traffic/berth_traffic.gd        BerthTraffic: the dock's traffic rules: who goes, who waits, the waiting spot, the mouth
-src/capital/ship_dock_ports.gd      ShipDockPorts (pure): a hull's collars and the mated pose of a craft's own lock on one
-src/capital/ship_dock_rules.gd      ShipDockRules (pure): a hull's options, the way round its keep-out boxes, the lane's speeds
-src/capital/ship_docks.gd           ShipDocks (Main's child): orders by name, a pooled shuttle sent in, the player's docking;
-                                    command `shipdock`, provider `ship_docks`
-data/capitals/ship_docks.json       `defaults` and a hull's own entry: speeds, the lane, the gap, the keep-out boxes
-data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`) 1.5 km off an Asimov's bow
-```
-
-- **What was generalised.** M8-T06's docking pieces were already pure and frame-free (§21.1): `DockKeepOut` routes round
-  boxes to a goal in whatever frame its boxes are in, `DockAutopilot` takes World poses and a velocity against the dock, and
-  `DockVisit` is a state. `ShipDock` uses all three in a **hull's** frame: the boxes are the hull's (`ship_docks.json`,
-  `hulls.<type>.keep_out`), the velocity is against the capital ship, and the dock is found from the hull's hardpoints, not
-  from the station. `DockAutopilot.lane` gained a `nose` direction (a craft that mates by its stern backs down the lane with
-  its nose out) and `fine` (`fine_seek`: `PilotSteering.seek` has a 1 m/s dead band, too coarse for the last decimetres).
-  The station's `DockingDirector` is unchanged: its bay, doors, repair and Cobra-bay relaunch stay its own.
-- **Collars are data.** A capital hull's `docking_ports` (`position`, `out`, `up`; the generator's `dock` hardpoint kind,
-  written only by a hull that has collars) and a small craft's own `docking_ports` (the crew shuttle's `stern_hatch`) are the
-  same contract. `ShipDockPorts.mate` puts the craft's lock on the collar's, the two `out`s opposed, `gap_m` apart. A craft
-  without a port cannot mate: the Kestrel only lands in bays (Q93). Any hull that gets `docking_ports` gets a dock; nothing
-  names the liner.
-- **A visit.** *Approach:* `DockKeepOut.next_target` to the lane's start, `join_out_m` out on the collar's axis, with
-  `brake_share` of the mains planned (a heavy shuttle turns for seconds before it brakes, and the hull lies beyond the
-  lane's start). *Lane:* within `join_m` and under `join_max_mps` the craft turns as it will lie mated and only then backs
-  in (`nose_tol_deg`): `lane_mps`, `final_mps` over the last `final_m`, easing onto the lock. Within `capture_m` and
-  `capture_mps` it is taken. *Inside:* placed on the collar every tick with the ship's velocity, a collision exception with
-  the ship from the last `final_m` on. *Launching:* out along the lane, let go `release_m` out. An AI craft's pilot is in
-  `in_passage` for the whole visit and the dock sets its command; the player's comes from `ShipDocks.step_player` in
-  `Main`'s autopilot chain (after the gate's and the station's), with `controls_locked` for the whole visit.
-- **The ship holds station (Q84).** `closed_reason`: no visit starts, and a craft on its way in is let go, while the ship
-  moves faster than `hold_max_mps` against the place's rest, is a hulk (Q78) or is lost. `hold_station()` (`shipdock hold`)
-  has it hold; `is_busy()` says a craft is on its way, mated or leaving, for whoever wants to move the ship (stage 3's
-  traffic). A lost ship lets every craft go.
-- **The player.** The collars are one `NavPoint` (kind `dock`, in `NavPoint.DOCKS_GROUP`, `home_id` the ship's name): target
-  it and hold X within `range_m`. `AutopilotAbort` offers the same hold as ABORT until the craft is mated (`ship_dock`) and
-  as UNDOCK once it is (`undock`), since no interaction is offered while the controls are held. Pad X, Shift and Mouse 4 are
-  the one action (`InputAdapter.AUTOTRACK`), so the keyboard has it too.
-- **Who goes (M10-T117, Q142).** Each dock owns a `TrafficControl` (`traffic`, label `<ship> docking`, on the `atc` console)
-  with `BerthTraffic` rules (`src/traffic/berth_traffic.gd`); every visit on its way in holds a ticket. A visit asked for a
-  place that is taken (its named collar or berth, every collar, a berth the hangar's own craft need) is not refused: it
-  holds at a waiting spot (`BerthTraffic.spot`, 400 m out past its lane's start and 500 m aside, each further waiter 150 m
-  further aside) until a place frees, its timeout not running meanwhile; waiting visits go in the order asked. The player
-  goes first over an AI visitor still approaching, which goes back to its waiting spot (`BerthTraffic.requeue`), and waits for
-  one committed (on the lane, through the mouth or mated), as at Babylon 5's cargo bay (Q138). A visit is refused only when
-  it never could dock: no lock and no berth, the ship under way or dark, no such place. Tests: `test_ship_dock`
-  (`test_two_shuttles_sent_to_one_collar_one_waits_clear_and_goes_after`,
-  `test_the_player_goes_before_an_approaching_shuttle_and_waits_for_one_on_the_lane`).
-- **Callers.** `ShipDocks.dock_ship(craft, ship, collar)`, `undock_ship`, `cancel_ship`, `send_craft(dock, type, collar)`;
-  missions `m.dock_at(craft, ship, collar)` and `m.undock(craft)` (§21.3's API list); the console's `shipdock`.
-- **Cost.** A dock with nobody visiting does not tick. With one visitor 76 us a tick in the debug build (GDScript: one
-  `DockKeepOut` lookup or lane command, the hold). At most one craft a collar, so four a liner; if many ships take visitors
-  at once this is the loop to move into the dock kernel (as §22.11's rows).
-- **The shuttle bay (stage 2, Q96).** A bay whose hardpoint says `visitors` (the Asimov's, `docs/assets-capital.md`) adds
-  its berths to the dock's places, after the collars (`ShipDockPorts.add_berths`; `is_berth`, `takes`, `berth_for`). A berth
-  is one of the hangar's cradles (`BayBerths`, §22.11): its point on the deck, its own lane out of the mouth, the one craft it
-  takes. So one bay serves two kinds of craft and there is one list of berths:
-  - *the ship's own* (its loadout's `launches`) are the hangar's: pooled, flown on the dock rows, gone back to their pool
-    once docked (§22.11, unchanged);
-  - *visitors* (the player, a mission's shuttle, `shipdock send`) are `ShipDock`'s: the same visit as at a collar, except
-    that the craft needs no lock, rests on its `rest` point nose out (`ShipDock.points_of`), passes through the hull from
-    the lane's start (the lane is flown true; `test_ea_asimov.py` holds its clearance), folds its wings before it moves down
-    the lane and spreads them when it is let go `BAY_RELEASE_M` out, and stays in play, seen, in its berth.
-  The two share the mouth through three calls on `CapitalHangar`: `free_for_visitor(cradle)` (the cradle is free and the
-  ship's own craft that it would take, aboard, waiting to launch or out, leave a berth over), `set_visitor(cradle, here, passing)` (the
-  cradle is kept; while `passing` the door is open and nothing of the hangar's launches or is drawn in) and
-  `mouth_in_use(bay)` (a visitor waits while one of the hangar's craft is in the mouth). One visitor passes at a time
-  (`BerthTraffic.mouth_free`).
-  A fanned bay (`berth_fan_deg`, `berth_run_m`, `berth_craft` in the hardpoint) gives each berth its own straight lane
-  through the middle of the mouth's sill: `BayBerths._fan`; any other bay is read as before. A craft with no lock is sent to
-  its berth when no place is named, a craft with one to a collar; `bay` names the berth that takes the craft
-  (`ShipDock.place_named`). The player has two targets, the collars and the bay (`ShipDock.nav`, `bay_nav`), with the same
-  hold. A docking called off after the craft is among the hull's walls turns it round: it flies out along its lane and is
-  let go there. `WingFoldNode` now turns the wings' hit volumes with the wings (`Ship.turn_collision`): a folded Kestrel
-  rests beside another craft, which its spread hit volumes would reach.
-- Tests: `tests/unit/test_ship_dock_ports.gd`, `test_ship_dock_rules.gd`, `tests/integration/test_ship_dock.gd`; the collars
-  and a crew shuttle swept onto each, and both shuttles swept down the bay's lanes, in
-  `tools/procgen/tests/test_ea_asimov.py`.
-
-### §22.15 Far meshes for capitals (T89)
-
-Godot's import levels of detail cannot thin a hull made of many small boxes (each box keeps its twelve triangles): an Omega drew
-its whole 17.9 k triangles at 1, 3 and 15 km alike. Every capital piece now carries a far mesh of about 3 k triangles for an
-Omega-size hull, drawn past a swap distance instead.
-
-```
-tools/procgen/core/far_mesh.py      the far mesh of a built piece: shape, paint, outline check, manifest entry (run by core/capital.build)
-tools/procgen/core/far_floor.py     how close a far mesh must stay (Q145): the outline floor of its swap, the large-shapes check
-src/rendering/far_mesh_range.gd     FarMeshRange, pure: the swap distances and fade, the console's modes
-src/rendering/render_piece.gd       RenderPiece draws the far mesh and makes everything else on the piece its visibility dependent
-scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and without their far meshes, a far fleet
-```
-
-- **Built from the finished piece.** `core/capital.build` runs the full build, then (its working data gone, so memory stays
-  under the full build's peak) `far_mesh.add_far_meshes` reads each piece's glb (and its bay halls, `interior_file`) and maps back:
-  the triangles sampled at half a cell, a grid of the hull's length over 384, the outside flooded in from the grid's border
-  (closed rooms and buried boxes are solid), a distance field signed by the flood and next to the skin by the nearest visible
-  sample's facing, plates and masts thinner than a cell taken in at about a cell's thickness, gaps of two cells closed (each hole
-  is triangles the thinning cannot remove), the skin extracted (`isosurface.extract`) and thinned (`decimate`). A hull's far
-  triangles are `FAR_SHARE` (3 %) of its class's budget (capital 3 000), split over its pieces by their triangles; if the top, side
-  or front outline (pixel coverage on a 4K view at the swap) falls under 0.95, it is thinned less, up to twice that. The tests
-  hold a lower floor that follows the swap, and a large-shapes check (Q145, `docs/assets-capital/shared.md`, "Far meshes").
-- **Paint.** One atlas (1 024 px at most, about 2.5 m a texel), each texel the mean of the full maps (the lighter set) near it on
-  surfaces seen from outside facing the same way (six bins), colour in linear light; ORM and glow the same; a flat normal map (the
-  skin is faceted). The surface entry is the hull's, without the detail tile and texture sets, so the far mesh is drawn by
-  `MeshAssets.load_textured` with the hull's own material kinds (sheen, band tints).
-- **Manifest.** The piece's `mesh.lods[0]` (the textured mesh's contract): `file`, `triangles`, `from_m` (7.9 hull lengths: an
-  Omega at 13.5 km), `margin_m` (a tenth of it), the atlas and surfaces, `outline_iou`.
-- **The swap.** `RenderPiece` adds `FarMesh` with `visibility_range_begin` at `from_m` and `VISIBILITY_RANGE_FADE_SELF` over the
-  margin; the full mesh and every other child of the piece (bay halls, and the marks and doors `CapitalShip` adds, then
-  `hide_when_far`) take it as their `visibility_parent`. Godot draws a dependent while its parent is hidden for being near or is
-  fading, so the full hull stays opaque under the far mesh fading in, and stops only once the far mesh is opaque: never a frame
-  with neither, no pop, and no flapping on the boundary, since the fade is a function of distance alone (the hysteresis is the band).
-  Only the fading far mesh goes through the transparent pass. A rotor's picture builds its own far mesh, turning with its pivot.
-  A hulk's lights (`CapitalHulkLights`) dim the far mesh's glow with the rest; the break-up's chunks are cut from the full pieces.
-- **Console.** `capital far [auto|full|far]` (every live piece and every one built after: by distance, never, always), provider
-  key `capital.far_mesh`.
-- **Measured** (RX 6950 XT, 1920x1080, the HEAD hulls of 2026-11-27; `scripts/far_mesh_probe.sh`): see `docs/assets-capital.md`,
-  "Far meshes". At 15 km an Omega draws 3.1 k triangles instead of 17.9 k, a Nova 6.2 k instead of 24.1 k, a Hyperion 3.1 k
-  instead of 17.8 k; 16 capitals 15 to 30 km off 65 k instead of 223 k, in 13 draw calls instead of 23. Under 1 MB of maps a hull.
-- **Tests.** Python `test_far_mesh` (a toy hull: budget, outline, thin parts kept and buried ones gone, a closed skin, paint by
-  facing, glow, the manifest entry, determinism; the test cruiser's build); GUT `test_far_mesh_range` (swap distances by mode, the
-  fade with no gap, the node's range), `test_far_mesh_asset` (every piece's far mesh and its dependents, children added later,
-  the console's modes, a hulk's glow, the chunks).
-- **Known gaps.** The Nova keeps its side outline at 0.949 even at twice the budget (6.2 k): the thinning eats its thin side struts
-  first. The full hull's window lights show as sharp dots at range (tiny triangles caught at pixel centres); the far atlas spreads
-  them into a faint glow of the same light. No intermediate level yet (the maintainer's call, after T68's Omega).
+- **A cradle carrier's own fighters** (`CarrierComplement`, M10-T122, Q155). Outside a raid the strike carrier carries a pooled
+  fighter on every cradle (18). On `on_threat` it launches one wing a fight: from its loadout's `launches` (6) to all, a hash of
+  its display name and the sortie (`launch_count`; 1 and 6 threads agree); the rest stay clamped. `calm_s` calls them home, a
+  withdraw waits for them, a hulk launches nothing. Off for a raid's carrier and a scenario's `"hangar": false`.
 - **Babylon 5 and the raider strike carrier (T125).** Both have far meshes for the HUD's wireframe (§18.20). The 8 km station's two
   pieces (its generator removed in M10-T141; `babylon5_station_ref` writes its own) took 9 000 triangles on a grid of 768 cells: its frame's thin solar arrays, edge
   on in the front view, hold the 0.95 outline only there (frame 9.5 k, drum 4.4 k, against 31 k and 28 k). Their files end in
   `_distant`, since `far` names the station's own farthest section tier. `RenderPiece` swaps them in at 63 km, beyond the
   camera's far plane, so the station draws as before. The strike carrier's one hull mesh (`far_mesh.add_far_mesh`, a cruiser's
-  share, 2.8 k of 10.4 k) is listed in its manifest's `mesh.lods`, but nothing swaps it in: it is drawn by a plain mesh node
-  (`CapitalStandin`), and the importer's levels already take it to 1.3 k at 15 km.
+  share, 2.8 k of 10.4 k) is listed in its manifest's `mesh.lods`, swapped in by the framework since it became a `CapitalShip` (M10-T122).
 
 ### §22.16 Orders for an allied capital (T77, Q74, Q100, Q101)
 

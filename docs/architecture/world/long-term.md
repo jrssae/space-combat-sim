@@ -256,15 +256,15 @@ gravity (§14.1-14.2), on-rails warp (§14.3), the LOD/scaled-space render layer
 The first real capital hull, built ahead of M10's framework (M10-T05, T07) and moved onto it when that lands. The asset is in
 `docs/assets-capital.md`; this is the game side.
 
-- **The body.** `CapitalStandin` gains the class `strike_carrier`: the same rigid body as the bench's capitals (zero damping,
-  `DAMP_MODE_REPLACE`, the engines' force re-applied every tick, `Targetable` of kind capital, hull points only, today's capital
-  explosion and far flash through `DestructionDirector.watch_capital`), but built from the generated hull. Its numbers are a
-  `ShipSpec` (`assets/ships/raider_strike_carrier.tres`: mass, thrust, turn rate and torque, hull points, `can_open_jump_point`).
-  `CompoundCollision` reads the manifest's `collision` section through M7's `CollisionPieces` (one format and one builder,
-  `core/collision.py`, for the station and the carrier since M8-T07, §20.7): every shape becomes a `CollisionShape3D` on the one
-  body, named by its piece (Jolt's compound), hulls as `ConvexPolygonShape3D`; the hit volumes are the section's `hit_volumes`,
-  each hull's fitted box, because the hit sweeps and the ram resolver know boxes and capsules only. It has no weapons. A helm turns it:
-  `heading` (World), a torque toward it limited by the spec, applied with the engines in `step_engines`.
+- **The body.** A `CapitalShip` on the capital framework since M10-T122 (Q155; until then the class `strike_carrier` of
+  `CapitalStandin`, which now builds the bench's boxes only): sections and subsystems, hulk and break-up, engine and light
+  nodes, the far swap and the native helm and brain as any capital (`docs/architecture/capital-ships.md`). `CarrierPool.HULLS`
+  names the hull a raid's class is built from. Its numbers are a `ShipSpec` (`assets/ships/raider_strike_carrier.tres`: mass,
+  thrust, turn rate and torque, hull points, `can_open_jump_point`): a reaction drive with no retros, so it turns about to
+  brake, and side thrusters of 2 m/s2. A 180-degree turn takes about 6.0 s and ends 9.8 degrees past its heading, within 5
+  degrees after 6.2 s. It has no weapons. Raid and mission code read `CapitalBody` (`pads`, `set_course`, `course_heading`,
+  `carrier_class`, `enter_play`, `stow`), never the hull's class. A carrier left a hulk is a kill: its raid ends
+  (`CarrierJumps.carrier_disabled`), the wreck stays until it is shot apart.
 - **Docking** (`CarrierDock`, a child of the carrier; `CarrierCradles` is the bookkeeping, `CarrierPads` the pads). A docked fighter is a pooled ship
   kept out of play (hidden, out of Jolt, its pilot held with `AiPilotDriver.in_passage`) and drawn on its cradle as one instance
   of the dock's multimesh, so riding costs nothing per tick. A launch brings the ship back at its cradle and pushes it 30 m

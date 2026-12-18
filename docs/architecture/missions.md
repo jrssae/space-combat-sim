@@ -94,8 +94,8 @@ stage finds ships through a name map `ShipPool.acquired` keeps current, never a 
 - **Journal.** `MissionApi.journal` lists every world change in order; `mission journal` prints the tail. Tests compare a
   skipped run's journal with a played one's (`test_mission_skip.gd`).
 - **Not yet arrived is not destroyed.** `MissionWorld` counts a name as destroyed only once it was seen alive. The stage
-  records a name it knows (placed at load or handed out by a pool) but finds gone as seen and gone, a carrier stand-in that
-  jumped out as left, and a name the game never had as not arrived.
+  records a name it knows (placed at load or handed out by a pool) but finds gone as seen and gone, a carrier that
+  jumped out as left (one destroyed or left a hulk is a kill, Q155), and a name the game never had as not arrived.
 - **Forced triggers** go through `MissionWorld.place`, `release`, `finish_line`, `finish_route` and `target`, which change the
   snapshot and, through the stage, the game: a placed ship goes through `Ship.reset_to` (tank refilled, assist restarted,
   velocity and spin kept); a released one leaves its wing slots first (not lost), and a wing it led hands the lead on.

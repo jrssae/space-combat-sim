@@ -6,6 +6,12 @@ model under Git LFS in `assets/source/raider_strike_carrier/`); see `docs/resear
 `docs/milestones/m10/T122.md`. The rest of this page still describes the 112 m M10-T19 build it replaced, whose generator is
 gone; M10-T122 rewrites it with the carrier's docs.
 
+**In the game since M10-T122 (Q155):** a `CapitalShip` on the capital framework, no longer a stand-in class (the game side is
+`docs/architecture.md` §19.18 and `docs/architecture/capital-ships.md`): 111 000 t, 2 m/s2 from its mains, no retros (it turns
+about to brake), 2 m/s2 of side thrust, 36 degrees a second, 10 000 hull points, jump capable; 18 cradles as `ship.pads`, each
+on a damage section; a Brezebel docks inside its bay; outside a raid it carries 18 fighters and launches 6 to 18 of them
+(`CarrierComplement`). "In the game" below is the 112 m build's.
+
 The 112 m build stood on `parts/raider_carrier.py`, `styles/raider_capital.py` and `parts/layouts.py` (`raider_carrier`). The shape is described in `docs/design-references.md`, "Raider strike carrier".
 No weapons (Q25): its fighters are its weapons.
 

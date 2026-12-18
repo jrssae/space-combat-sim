@@ -425,32 +425,21 @@ the ship (`play ship_showcase`, the Free flight list). The task row stays `in pr
 Done notes say "awaiting the maintainer's confirmation". **The ship is complete, and its row `done`, only on the
 maintainer's explicit OK**, recorded with its date. Why: rows flipped to done on push needed further rounds (2026-11-24).
 
-## 15. Pitfalls, with the T68 evidence
+## 15. Pitfalls
 
-- **Patching a hull after the reference changed.** 9 rounds; the stern's mismatch went from 0.83 to 0.80 in round 8.
-- **Whole-ship scores pass while detail is missing.** 4 rounds passed IoU >= 0.90 with the face, sides and rear details
-  missing; the maintainer asked "Are you evaluating against the Agamemnon?"
-- **A harness a box can fool.** Fill limits calibrated on box proxies; the best box at 0.599 against 0.6.
-- **Self-judged sheets.** The builder's own sheets passed what the reviewer and the maintainer then rejected.
-- **A balloon of a hull.** Smooth normals across 49 290 corner vertices; 3 262 after splitting hard corners.
-- **Pattern in the atlas.** 0.93 m a texel on a 1.7 km hull; blurry blocks at 50 m.
-- **A tile of soft rectangles.** Magnified-pixel look and a 16 m weave at 300 m, whatever its resolution.
-- **Raised plates and diagonal strips the show lacks.** Removed in Q109 after the build.
-- **A name-board ratio for tone.** Misleading; the maintainer judges tone by eye.
-- **Turrets drawn twice and off the model.** Each of the Omega's twelve gun houses carried a generated turret 4.6 m low inside
-  the measured house, with a 23 m barrel the Agamemnon lacks; the aft ring pointed forward against the reference. The
-  maintainer found it in the showcase (2026-12-03).
-- **A drum lattice that stood still.** The lattice on the Omega's drum's fore face (1 188 faces) was measured with the collars and
-  filed in the fixed magazine, so it stayed put while the drum turned; the maintainer saw it in the showcase (2026-12-03).
-- **Late gates.** The 100-Omega bench found a GDScript ram check costing 10.6 ms; the catalogue page went stale; two
-  capital-gun tests broke on CI.
-- **Unaccounted memory.** A black emissive map bound for 10.7 MB; band maps missing from the manifest budget.
-- **Badly framed close-ups.** Edge-on slabs and recesses where the plates should show.
-- **Slow hull tests.** 19 minutes on CI, past the shard limit, until the hull was built once a module.
-- **Wrong credit.** The reference's author was first named wrong; ask.
-- **Cracks between sections.** On Babylon 5 (M7-T19, station sections and near-only detail) the importer does not hold a
-  section's border still (up to half its border vertices gone at coarser levels), so each section carries a 6 m skirt in its
-  cut planes (`sections.SKIRT_M`, 9 480 triangles on Babylon 5). Budget for it.
-- **Sections that buy nothing yet.** On Babylon 5's 40 k-triangle hull, slicing left GPU time unchanged and raised draw calls
-  near the station from 15 to 18 up to 41 to 44 (M7-T19); the sections were the base later detail was built on. Measure
-  before and after, and claim no gain you have not measured.
+What went wrong before, each with its evidence (the Omega's T68, Babylon 5, the strike carrier's move onto the framework):
+`docs/howto-capital-ship-pitfalls.md`. Read it once before step 5, and add to it, not to this file.
+
+## 16. Game side: the hull on the framework
+
+`CapitalShip.create` builds everything from the manifest and the spec (`CapitalAssembly`); a hull needs no class of its own,
+and raid and mission code read `CapitalBody`, never a hull class. Rules the strike carrier's move off its stand-in paid for
+(M10-T122; the evidence is in the pitfalls page):
+
+- **No retros: give it side thrusters** (`rcs_force_max`), or it cannot weave or line up on a gate; it turns about to brake.
+- **Cradles** (`cradles[]`, each naming its damage section) become `ship.pads`; outside a raid `CarrierComplement` fills
+  them. `"hangar": false` in a scenario empties bays and cradles.
+- **A hulk is a kill** for a raid and a mission; the wreck stays in play.
+- **Seed by the display name,** never the node name.
+- **Tests:** a capital far from the player waits in the low-attention tier (its children do not tick); a new `class_name`
+  needs `--import`; let an arrival's braking turn finish before measuring.

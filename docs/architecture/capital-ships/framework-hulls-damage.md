@@ -117,7 +117,8 @@ src/capital/capital_hulk_lights.gd CapitalHulkLights: one disabled ship's own gl
 - **Known gaps.** A rotor is kinematic, so as heavy as the world to Jolt: a capital ramming another's rotor is stopped as by a
   wall, and a ram on a rotor takes the rotor's motion but not its skin's own turn (a few m/s at the test hull). The tier's
   capital law caps at 2 m/s^2 whatever the hull. Engines with unequal shares fly as equal until the step takes a thrust per
-  nozzle. The raider strike carrier still rides `CapitalStandin`.
+  nozzle. The raider strike carrier is a `CapitalShip` since M10-T122 (Q155): no retros, side thrusters, its cradle dock as
+  `ship.pads` (a lost section loses its cradles); `CapitalStandin` is the bench's boxes only.
 
 ### §22.3 Organic hulls and the sheen layer (D12.2; T06)
 
