@@ -250,7 +250,8 @@ func test_it_comes_about_in_about_seven_seconds_with_craft_on_its_pads_and_comin
 
 
 func test_its_helm_stops_the_turn_on_the_heading_it_was_given() -> void:
-	# Coming about, the bow swings past the heading its helm holds by a few degrees only, and lies on it soon after.
+	# Coming about, the bow swings past the heading its helm holds by a few degrees only, and lies on it soon after: 9.8
+	# degrees and 6.2 s as accepted, held here with a margin a slacker helm would not pass.
 	var run: CarrierRun = await _bring_in_docked()
 	var cap := run.carrier as CapitalShip
 	run.options["recall_left"] = 0
@@ -274,8 +275,8 @@ func test_its_helm_stops_the_turn_on_the_heading_it_was_given() -> void:
 		return false)
 	gut.p("past its heading by %.1f deg, on it after %.1f s" % [past_deg[0], off_s[0]])
 	assert_true(there[0], "it came about")
-	assert_lt(past_deg[0], 14.0, "the bow swings past its heading by a few degrees only (%.1f)" % past_deg[0])
-	assert_lt(off_s[0], 13.0, "and lies within 5 degrees of it seconds after coming about (%.1f s)" % off_s[0])
+	assert_lt(past_deg[0], 12.0, "the bow swings past its heading by a few degrees only (%.1f)" % past_deg[0])
+	assert_lt(off_s[0], 8.0, "and lies within 5 degrees of it seconds after coming about (%.1f s)" % off_s[0])
 
 
 func test_a_badly_hurt_fighter_is_called_back_alone() -> void:

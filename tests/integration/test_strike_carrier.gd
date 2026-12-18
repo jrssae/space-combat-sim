@@ -77,7 +77,7 @@ func test_its_helm_holds_a_course_and_turns_it() -> void:
 		return (cap.linear_velocity - rest - Vector3(-20.0, 0.0, 0.0)).length() < 1.5 and (-cap.global_basis.z).dot(Vector3.LEFT) > 0.99)
 	assert_gt((-cap.global_basis.z).dot(Vector3.LEFT), 0.99, "its helm turned the bow to port")
 	assert_lt((cap.linear_velocity - rest - Vector3(-20.0, 0.0, 0.0)).length(), 1.5,
-			"and with no thruster to push it sideways its one engine took up the new course")
+			"and its engine and side thrusters took up the new course")
 	assert_lt(fastest[0], deg_to_rad(cap.spec.rate_max.y) + 0.01, "no faster than its turn rate")
 	assert_almost_eq(cap.global_basis.y.y, 1.0, 0.02, "level")
 	cap.damageable.kill()
