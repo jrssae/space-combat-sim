@@ -224,6 +224,11 @@ func visits() -> Array[DockVisit]:
 	return out
 
 
+## Whether a craft flying for `faction` may dock here (the hull's `accepts`: the strike carrier's bay takes its own side only).
+func accepts(faction: StringName) -> bool:
+	return ShipDockRules.accepts(options, faction, ship.faction)
+
+
 ## Why nobody can dock here now, or "": the ship holds station with its power on (Q84, Q78).
 func closed_reason() -> String:
 	if ship == null or not is_instance_valid(ship) or JumpCapability.is_destroyed(ship):
@@ -243,6 +248,9 @@ func refusal(craft: Ship, port: int = -1) -> String:
 		return "no such craft in play"
 	if not _entry_of(craft).is_empty():
 		return "it is docking here already"
+	var mark: Targetable = Targetable.of(craft)
+	if mark != null and not accepts(mark.faction):
+		return "%s takes only craft of its own side" % ship.targetable.display_name
 	var type: String = craft.spec.asset_id if craft.spec != null else "craft"
 	return refusal_for(type, not lock_of(craft).is_empty(), port, ship.global_transform.affine_inverse() * craft.global_position)
 

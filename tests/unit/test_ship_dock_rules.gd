@@ -113,3 +113,19 @@ func test_the_fine_seek_sheds_what_the_coarse_one_leaves() -> void:
 	assert_lt((fine["strafe"] as Vector2).x, 0.0, "the fine one pushes back against the drift")
 	assert_gt(float(fine["main"]), 0.0, "and against the drift astern")
 	assert_eq(float(fine["retro"]), 0.0)
+
+
+func test_a_dock_takes_any_side_unless_its_hull_says_allies_only() -> void:
+	var any: Dictionary = ShipDockRules.options(&"ea_asimov")
+	assert_eq(any["accepts"], ShipDockRules.ACCEPTS_ANY, "every hull takes any side unless its entry says otherwise")
+	for craft: StringName in [Factions.EARTH_ALLIANCE, Factions.NEUTRAL, Factions.RAIDERS, &"centauri"]:
+		assert_true(ShipDockRules.accepts(any, craft, Factions.EARTH_ALLIANCE), "%s docks at an Earth Alliance liner, as before" % craft)
+	var allied: Dictionary = ShipDockRules.options(&"raider_strike_carrier")
+	assert_eq(allied["accepts"], ShipDockRules.ACCEPTS_ALLIED, "the strike carrier's bay takes allies only")
+	assert_true(ShipDockRules.accepts(allied, Factions.RAIDERS, Factions.RAIDERS), "its own side")
+	assert_false(ShipDockRules.accepts(allied, Factions.NEUTRAL, Factions.RAIDERS), "no neutral")
+	assert_false(ShipDockRules.accepts(allied, Factions.EARTH_ALLIANCE, Factions.RAIDERS), "no hostile")
+	assert_false(ShipDockRules.accepts(allied, &"centauri", Factions.RAIDERS), "nor the Centauri: no allies of the raiders")
+	Factions.table().set_relation(&"centauri", Factions.RAIDERS, Factions.Relation.FRIENDLY)
+	assert_true(ShipDockRules.accepts(allied, &"centauri", Factions.RAIDERS), "a side marked friendly to the ship's is taken")
+	Factions.reset()

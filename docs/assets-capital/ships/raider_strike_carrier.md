@@ -132,9 +132,11 @@ A `CapitalShip` on the capital framework (`docs/architecture.md` §19.18; `docs/
 - **Cradles** (`CarrierDock` as `ship.pads`): a docked raider is out of play and drawn on its pad; a launch pushes it
   straight out, a recall draws it in from `approach_from`. In a raid `CarrierJumps` brings six; outside one the carrier
   carries 18 and launches 6 to 18 at a hostile within its brain's reach (`CarrierComplement`).
-- **Bay:** a Brezebel or a shuttle docks inside on the bay's traffic control. `CarrierBayDoors` opens the door while a
-  craft launches, comes home or uses the bay, and shuts it 6 s after the last; the red corners show as far as the door is
-  open (`BayGlow`, unlit patches, none of the light rig's slots), times the ship's power.
+- **Bay:** a Brezebel or a shuttle docks inside on the bay's traffic control, of the carrier's own side or one friendly
+  to it only (`"accepts": "allied"` in `data/capitals/ship_docks.json`, Q162): any other craft is refused, the player
+  too, who then sees no "SHUTTLE BAY" nav point; a craft the console sends flies for the carrier. `CarrierBayDoors`
+  opens the door while a craft launches, comes home or uses the bay, and shuts it 6 s after the last; the red corners
+  show as far as the door is open (`BayGlow`, unlit patches, none of the light rig's slots), times the ship's power.
 - **Console:** `carrier`, the providers `carriers` and `capital` (`info.md`).
 
 ### Open for the human tester `(H)`

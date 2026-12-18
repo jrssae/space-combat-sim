@@ -102,10 +102,12 @@ func test_a_brezebel_docks_inside_its_bay_and_leaves_again() -> void:
 	assert_gt(dock.free_berths(), 0, "a berth in the bay")
 	assert_eq(dock.refusal_for("raider_fighter", false), "a raider_fighter has no docking lock (it lands in bays)", "its own fighters ride its cradles, not the bay")
 	var why: Array[String] = []
+	# Centauri and raiders are no allies: the Brezebel sent to this bay flies for the raiders, the carrier's own side.
 	var liner: Combatant = main.ship_docks.send_craft(dock, &"centauri_brezebel", -1, why)
 	assert_not_null(liner, "a Brezebel is sent to the bay: %s" % [why])
 	if liner == null:
 		return
+	assert_eq(liner.faction, Factions.RAIDERS, "flying for the carrier's side")
 	var craft: Ship = liner.ship
 	assert_eq(dock.ports.names[dock.port_of(craft)], "bay_dock_0")
 	var door_opened: Array[bool] = [false]
@@ -129,6 +131,63 @@ func test_a_brezebel_docks_inside_its_bay_and_leaves_again() -> void:
 	assert_false(_in_hall(cap, craft))
 	assert_eq(liner.damageable.hull.fraction(), 1.0)
 	assert_eq([dock.dockings, dock.undockings, dock.given_up], [1, 1, 0])
+
+
+# A pooled craft of `type` for `faction`, holding still 600 m off the carrier's bow.
+func _visitor(cap: CapitalShip, type: StringName, faction: StringName, label: String) -> Combatant:
+	main.ships.prepare(type, 1)
+	var at: UniversePos = main.world.to_universe(cap.global_position - cap.global_basis.z * 600.0)
+	var made: Dictionary = BrainFactory.from_behaviour({"type": "idle", "hold": true}, at, 3)
+	var c: Combatant = main.ships.acquire(label, at, Basis.IDENTITY, main.world.rest_velocity(), made["brain"] as PilotBrain, type)
+	assert_not_null(c, "a %s from the pool" % type)
+	if c != null:
+		HangarCraft.give_faction(c, faction)
+	return c
+
+
+func test_its_bay_takes_its_own_side_only() -> void:
+	var cap: CapitalShip = await _held_carrier()
+	var dock: ShipDock = cap.dock
+	assert_eq(dock.options["accepts"], ShipDockRules.ACCEPTS_ALLIED, "its bay takes allies only")
+	assert_ne(Factions.relation(Factions.RAIDERS, &"centauri"), Factions.Relation.FRIENDLY, "Centauri and raiders are no allies")
+	var refusal: String = "STRIKE 1 takes only craft of its own side"
+	var centauri: Combatant = _visitor(cap, &"centauri_brezebel", &"centauri", "VALERIUS")
+	var hostile: Combatant = _visitor(cap, &"ea_shuttle", Factions.EARTH_ALLIANCE, "SHUTTLE 7")
+	var neutral: Combatant = _visitor(cap, &"ea_shuttle", Factions.NEUTRAL, "SHUTTLE 8")
+	var raider: Combatant = _visitor(cap, &"centauri_brezebel", Factions.RAIDERS, "PRIZE")
+	if centauri == null or hostile == null or neutral == null or raider == null:
+		return
+	assert_true(Factions.is_hostile(Factions.EARTH_ALLIANCE, Factions.RAIDERS))
+	assert_eq(dock.start(centauri.ship), refusal, "a Centauri's own Brezebel is refused")
+	assert_eq(main.ship_docks.dock_ship("SHUTTLE 7", "STRIKE 1"), refusal, "a hostile's craft is refused")
+	assert_eq(dock.start(neutral.ship), refusal, "and a neutral's: allies only")
+	assert_eq(dock.visits().size(), 0, "nobody is on the way in")
+	assert_eq(dock.refusal(raider.ship), "", "a craft of the raiders' own may dock")
+	assert_true(dock.accepts(Factions.RAIDERS))
+	assert_false(dock.accepts(Factions.NEUTRAL))
+
+
+func test_a_hostile_player_in_a_shuttle_is_refused_and_never_sees_its_bay() -> void:
+	var cap: CapitalShip = await _held_carrier()
+	var dock: ShipDock = cap.dock
+	var flown: Variant = Settings.get_value(FreeFlightShips.SETTING)
+	assert_eq(main.ship_swap.swap_to(&"ea_shuttle"), "", "the player flies an Earth Alliance shuttle, a craft the bay has a berth for")
+	await _fly(1.0)
+	assert_true(Factions.is_hostile(main.combatant.faction, cap.faction))
+	assert_eq(dock.refusal_for("ea_shuttle", true, dock.place_named("bay", "ea_shuttle")), "", "the berth would take the hull")
+	assert_false(dock.bay_nav.visible, "its SHUTTLE BAY point is hidden from a hostile player")
+	assert_false(dock.bay_nav.targetable.is_active())
+	assert_false(main.ship.targeting.select_id(dock.bay_nav.targetable.get_instance_id()), "and cannot be selected")
+	assert_eq(main.ship_docks.start_player(dock, "bay"), "STRIKE 1 takes only craft of its own side", "the docking is refused")
+	assert_null(main.ship_docks.player_visit())
+	assert_false(main.controls_locked())
+	# The same player on the carrier's side sees the point and may dock.
+	HangarCraft.give_faction(main.combatant, Factions.RAIDERS)
+	await _fly(1.0)
+	assert_true(dock.bay_nav.visible, "an allied player is shown the bay")
+	assert_true(main.ship.targeting.select_id(dock.bay_nav.targetable.get_instance_id()))
+	assert_eq(dock.refusal(main.ship, dock.place_named("bay", "ea_shuttle")), "", "its berth is open to them")
+	Settings.set_value(FreeFlightShips.SETTING, flown)
 
 
 func test_its_door_stays_open_for_a_visitor_while_its_cradles_are_quiet_and_for_its_cradles_while_the_bay_is() -> void:

@@ -237,7 +237,8 @@ data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`)
   further aside) until a place frees, its timeout not running meanwhile; waiting visits go in the order asked. The player
   goes first over an AI visitor still approaching, which goes back to its waiting spot (`BerthTraffic.requeue`), and waits for
   one committed (on the lane, through the mouth or mated), as at Babylon 5's cargo bay (Q138). A visit is refused only when
-  it never could dock: no lock and no berth, the ship under way or dark, no such place. Tests: `test_ship_dock`
+  it never could dock: no lock and no berth, the ship under way or dark, no such place, or a side its dock does not take
+  (`accepts` in `ship_docks.json`: `any`, or `allied` for the strike carrier's bay, Q162). Tests: `test_ship_dock`
   (`test_two_shuttles_sent_to_one_collar_one_waits_clear_and_goes_after`,
   `test_the_player_goes_before_an_approaching_shuttle_and_waits_for_one_on_the_lane`).
 - **Callers.** `ShipDocks.dock_ship(craft, ship, collar)`, `undock_ship`, `cancel_ship`, `send_craft(dock, type, collar)`;

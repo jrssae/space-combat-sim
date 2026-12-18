@@ -15,12 +15,14 @@ const ACTIONS: Array[StringName] = [&"status", &"list", &"dock", &"undock", &"ca
 ## The craft `send` brings in when none is named, and how far off the collars it appears, m.
 const SEND_TYPE: StringName = &"ea_shuttle"
 const SEND_OUT_M: float = 700.0
+const NAV_CHECK_S: float = 0.5
 
 var services: GameServices = null
 ## Craft `send` brought in so far.
 var sent: int = 0
 
 var _player_dock: ShipDock = null
+var _nav_check_s: float = 0.0
 
 
 func _init() -> void:
@@ -35,6 +37,16 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+
+
+# Twice a second every dock shows its nav points to the player's side, or hides them from a side it refuses.
+func _physics_process(delta: float) -> void:
+	_nav_check_s -= delta
+	if _nav_check_s > 0.0 or services == null or services.combatant == null:
+		return
+	_nav_check_s = NAV_CHECK_S
+	for dock: ShipDock in docks():
+		ShipDockNav.show_to(dock, services.combatant.faction)
 
 
 ## The scene's director, or null.
@@ -131,7 +143,8 @@ func cancel_ship(craft_name: String) -> String:
 
 
 ## Brings a pooled craft of `type` into play off one of `dock`'s places and sends it in (the console's `send`; a test's
-## visitor): `port` -1 for a free collar, or its berth when it has no lock. Returns the craft, or null with `why[0]` saying why not.
+## visitor): `port` -1 for a free collar, or its berth when it has no lock. At a dock that takes its own side only the craft
+## flies for the ship's side. Returns the craft, or null with `why[0]` saying why not.
 func send_craft(dock: ShipDock, type: StringName = SEND_TYPE, port: int = -1, why: Array[String] = []) -> Combatant:
 	var pool: ShipPool = ShipPool.for_tree(get_tree())
 	var world: WorldFrame = WorldFrame.of(dock.ship)
@@ -163,6 +176,8 @@ func send_craft(dock: ShipDock, type: StringName = SEND_TYPE, port: int = -1, wh
 	if combatant == null:
 		why.append("the pool gave no %s" % type)
 		return null
+	if not dock.accepts(combatant.faction):
+		HangarCraft.give_faction(combatant, dock.ship.faction)  # a craft sent to a dock that takes its own side only flies for it
 	var refused: String = dock.start(combatant.ship, index)
 	if not refused.is_empty():
 		pool.release(combatant)

@@ -364,6 +364,21 @@ func test_a_crew_shuttle_and_a_kestrel_berth_in_the_bay_and_leave_again() -> voi
 	assert_eq([dock.dockings, dock.undockings, dock.given_up], [2, 2, 0])
 
 
+func test_a_liner_takes_craft_of_any_side_and_shows_its_places_to_every_player() -> void:
+	var liner: CapitalShip = _liner()
+	if liner == null:
+		return
+	var dock: ShipDock = liner.dock
+	assert_eq(dock.options["accepts"], ShipDockRules.ACCEPTS_ANY)
+	assert_true(dock.accepts(Factions.RAIDERS), "a hostile side is not refused: no dock but the strike carrier's asks a craft's side")
+	HangarCraft.give_faction(main.combatant, Factions.RAIDERS)
+	await _fly(1.5)
+	assert_true(Factions.is_hostile(main.combatant.faction, liner.faction))
+	assert_true(dock.nav.visible and dock.bay_nav.visible, "its nav points stay shown")
+	assert_eq(dock.refusal(main.ship), "", "and the player's shuttle may dock, as before")
+	HangarCraft.give_faction(main.combatant, Factions.EARTH_ALLIANCE)
+
+
 func test_the_player_picks_the_bay_with_a_hold_of_x_on_it() -> void:
 	var liner: CapitalShip = _liner()
 	if liner == null:
