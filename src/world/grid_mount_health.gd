@@ -6,10 +6,11 @@ extends RefCounted
 ## The health lives in the native damage store (M10-T75, Q94, `DamageStore`), registered on first use; this is the copy, and
 ## writing `health` or `max_health` writes the store.
 
-## Health and the radius around the pivot a hit counts within, per kind (`StationGrid.Kind`: 1 light, 2 heavy, 3 interceptor).
-## The heavy cannons are armoured to outlast a cruiser's beams for a whole fight (the balance rule needs them to the end).
-const MAX_HEALTH: Dictionary[int, float] = {1: 300.0, 2: 4000.0, 3: 200.0}
-const RADIUS_M: Dictionary[int, float] = {1: 30.0, 2: 45.0, 3: 25.0}
+## Health and the radius around the pivot a hit counts within, per kind (`StationGrid.Kind`: 1 twin turret, 2 heavy, 3 interceptor,
+## 4 rapid gun; the rapid gun's longer body reaches further). The heavy cannons are armoured to outlast a cruiser's beams for a
+## whole fight (the balance rule needs them to the end).
+const MAX_HEALTH: Dictionary[int, float] = {1: 300.0, 2: 4000.0, 3: 200.0, 4: 300.0}
+const RADIUS_M: Dictionary[int, float] = {1: 30.0, 2: 45.0, 3: 25.0, 4: 45.0}
 
 var names := PackedStringArray()
 var kinds := PackedInt32Array()

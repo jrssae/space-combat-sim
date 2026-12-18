@@ -2,9 +2,9 @@
 
 Part of [Babylon 5 station assets](../assets-station.md). Four original models built from primitives after written notes on the
 show's station guns (the stills are local references, not in the repo): each is a bay with a cover, a carriage that brings the gun
-out of it, and a gun head that turns and lifts. Today they stand in the showcase row on the reference Babylon 5
-(`data/station/grid_showcase.json`, [architecture §20.3](../architecture/station/defense-and-navigation.md)); D75's 23 mounts
-still wear the older models.
+out of it, and a gun head that turns and lifts. The reference Babylon 5's 17 grid mounts wear them
+(`data/station/grid_mounts.json`, Q164), and one of each stands in the showcase row (`data/station/grid_showcase.json`,
+[architecture §20.3](../architecture/station/defense-and-navigation.md)).
 
 ## The kit (`tools/procgen/parts/grid_turret_kit.py`)
 

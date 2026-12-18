@@ -1,8 +1,9 @@
 class_name StationHardpoints
 extends RefCounted
 ## The station's hardpoints as its generator writes them (M7-T05, D72; `tools/procgen/parts/station_hardpoints.py`): the Cobra bays'
-## launch positions, the main docking bay (in the drum) and the cargo bay (zero-gravity, on the spine between the bow's forks), the defense
-## grid's mounts (D75), the lights, the tour points and the damage sections.
+## launch positions, the main docking bay (in the drum) and the cargo bay (zero-gravity, on the spine between the bow's forks), the lights,
+## the tour points and the damage sections. The defense grid's mounts are data of their own (`use_grid_layout`,
+## `data/station/grid_mounts.json`), so a mount moves without a rebuild of the station.
 ## Each sits in the frame of the piece that carries it (`body`): `drum` (the drum node's frame, turning with it) or `frame` (the
 ## station node's). Pure: T06 places them, T07 binds the mounts, T08 launches from the bays, T12 tours the points, T18 lights them.
 ##
@@ -10,6 +11,8 @@ extends RefCounted
 
 const DRUM: String = "drum"
 const FRAME: String = "frame"
+## The grid's mounts, per station asset.
+const GRID_LAYOUT_PATH: String = "res://data/station/grid_mounts.json"
 
 var valid: bool = false
 var error: String = ""
@@ -35,7 +38,9 @@ var main_docking_bay: Dictionary = {}
 ## `_entry`, `_clear_min`, `_clear_max`; on the reference model its doors: `_doors` (on their plane), `_doors_open_m` (each leaf's
 ## travel) and `_doors_across` (the way the starboard leaf slides).
 var cargo_bay: Dictionary = {}
-## D75's mounts: `name`, `kind` (`light_pulse`, `heavy_cannon`, `interceptor`), `body`, Vector3 `position` (the pivot) and `up`.
+## The defense grid's mounts (`use_grid_layout`): `name`, `kind` (`light_pulse` the twin turret, `rapid_fire`, `interceptor`,
+## `heavy_cannon`), `body`, and as Vector3 `position` (the pivot), `up` (the base's normal) and `forward` (the way its bay looks)
+## or `rest` (where its barrels point at rest).
 var grid_mounts: Array[Dictionary] = []
 ## Lights: `name`, `kind` (`beacon`, `running`, `ring`, `bay`, `aperture`), `body`, Vector3 `position`, `colour` (Color), and
 ## for a ring `radius` and Vector3 `axis`, `dashes`; `blink` true on beacons.
@@ -94,6 +99,30 @@ func mount(name: String) -> Dictionary:
 	return _named(grid_mounts, name)
 
 
+## Takes the grid's mounts for station asset `asset_id` from the layout file at `path` (none when it is for another station).
+## Returns what is wrong with the file, "" when it read.
+func use_grid_layout(asset_id: String, path: String = GRID_LAYOUT_PATH) -> String:
+	grid_mounts.clear()
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return "%s is missing" % path
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if not parsed is Dictionary:
+		return "%s is not a JSON object" % path
+	if String((parsed as Dictionary).get("station", "")) != asset_id:
+		return ""
+	var list: Variant = (parsed as Dictionary).get("mounts")
+	if not list is Array:
+		return "%s: mounts is missing" % path
+	for value: Variant in list as Array:
+		var entry: Variant = _entry(value)
+		if entry is String:
+			grid_mounts.clear()
+			return "%s: %s" % [path, entry]
+		grid_mounts.append(entry as Dictionary)
+	return ""
+
+
 func tour(name: String) -> Dictionary:
 	return _named(tour_points, name)
 
@@ -115,8 +144,7 @@ func _named(list: Array[Dictionary], name: String) -> Dictionary:
 
 func _parse(section: Dictionary) -> String:
 	spin_rad_s = float(section.get("spin_rad_s", 0.0))
-	for pair: Array in [[cobra_bays, "cobra_bays"], [grid_mounts, "grid_mounts"], [lights, "lights"], [tour_points, "tour_points"],
-			[damage_sections, "damage_sections"]]:
+	for pair: Array in [[cobra_bays, "cobra_bays"], [lights, "lights"], [tour_points, "tour_points"], [damage_sections, "damage_sections"]]:
 		var list: Variant = section.get(pair[1])
 		if not list is Array:
 			return "hardpoints.%s is missing" % pair[1]

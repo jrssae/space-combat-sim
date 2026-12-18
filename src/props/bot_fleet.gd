@@ -27,8 +27,8 @@ const GOTO_M: float = 25.0
 ## How often the crew decides and the alarms are asked, s (a bot's reaction needs no more).
 const POLL_S: float = 0.25
 ## `bots battle`: the areas it damages, in turn (sections and mounts on the frame and the drum), and how much by default.
-const BATTLE_AREAS: Array[String] = ["L10", "green_zone", "L3", "vanes", "command", "I6", "docking_sphere", "L1", "hub",
-		"I2", "spine", "reactor"]
+const BATTLE_AREAS: Array[String] = ["W1-Ts", "green_zone", "S2-Rs", "vanes", "command", "S1-I", "docking_sphere", "C1-Tp", "hub",
+		"S2-I", "spine", "reactor"]
 const BATTLE_HP: float = 600.0
 
 var bots: Array[MaintenanceBot] = []
@@ -63,7 +63,7 @@ func build(p_station: Station) -> bool:
 	station = p_station
 	var areas: BotRepairAreas = null
 	if p_station.sections != null and p_station.grid != null:
-		areas = BotRepairAreas.make(p_station.sections, p_station.grid.health, p_station.hardpoints.grid_mounts)
+		areas = BotRepairAreas.make(p_station.sections, p_station.grid.health, p_station.grid.points)
 		areas.repair_section = p_station.repair_section
 		areas.repair_mount = p_station.grid.repair_some
 	frames.pivot = p_station.drum_origin

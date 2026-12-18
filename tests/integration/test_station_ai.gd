@@ -7,6 +7,8 @@ const RAIDER: StringName = &"raider_fighter"
 const ALLY: StringName = &"starfury_ally"
 const SPEED_UP: float = 8.0
 const HANG_MPS: float = 8.0
+## The top of the spine's middle, in the gutter between two cargo modules (the frame's frame).
+const SPINE_TOP: Vector3 = Vector3(0.0, 1571.1, -3265.7)
 
 var _rate_backup: int = 60
 var _scale_backup: float = 1.0
@@ -31,9 +33,9 @@ func test_raiders_in_a_crowd_go_round_the_spine_to_their_targets_without_touchin
 		pending("the babylon5_station_ref asset is not generated")
 		return
 	var station: Station = scene.get_meta(&"station")
-	# The spine's second station (L10): allies parked 700 m to port of it, the raid 900 m to starboard, level with the spine's
-	# upper half, so the straight way is through the hull. Sixteen raiders: more than the nearest-12 cut keeps.
-	var mid: Vector3 = station.to_world(station.hardpoints.mount("L10")["position"], StationHardpoints.FRAME) + Vector3.DOWN * 120.0
+	# The spine's middle, between two cargo modules: allies parked 700 m to port of it, the raid 900 m to starboard, level with the
+	# spine's upper half, so the straight way is through the hull. Sixteen raiders: more than the nearest-12 cut keeps.
+	var mid: Vector3 = station.to_world(SPINE_TOP, StationHardpoints.FRAME) + Vector3.DOWN * 120.0
 	var allies: Array[Combatant] = []
 	for i: int in 2:
 		allies.append(scene.ship(ALLY, Factions.EARTH_ALLIANCE, "ALLY %d" % (i + 1), mid + Vector3(-700.0, 0.0, 90.0 * i)))
@@ -87,7 +89,7 @@ func test_a_raid_ordered_at_the_station_goes_for_a_grid_mount_first() -> void:
 		pending("the babylon5_station_ref asset is not generated")
 		return
 	var station: Station = scene.get_meta(&"station")
-	var over: Vector3 = station.to_world(station.hardpoints.mount("L10")["position"], StationHardpoints.FRAME)
+	var over: Vector3 = station.to_world(station.hardpoints.mount("W2-Rs")["position"], StationHardpoints.FRAME)
 	var raiders: Array[Combatant] = []
 	var rams: Array[int] = [0]
 	for i: int in 6:

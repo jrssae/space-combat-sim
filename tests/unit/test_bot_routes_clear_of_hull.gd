@@ -42,6 +42,7 @@ func before_all() -> void:
 	var pivot: Array = (pieces["drum"] as Dictionary).get("pivot", [0.0, 0.0, 0.0])
 	_frames.pivot = Vector3(float(pivot[0]), float(pivot[1]), float(pivot[2]))
 	var hardpoints := StationHardpoints.from_manifest(manifest)
+	hardpoints.use_grid_layout(Station.ASSET_ID)
 	var sections := StationSections.from_hardpoints(hardpoints)
 	var mounts := GridMountHealth.from_mounts(hardpoints.grid_mounts,
 			func(kind_name: String) -> int: return StationGrid.KIND_OF.get(kind_name, StationGrid.Kind.LIGHT))
@@ -72,7 +73,7 @@ func test_every_peace_patrol_clears_the_hull() -> void:
 
 func test_every_repair_trip_clears_the_hull() -> void:
 	var areas: BotRepairAreas = _planner.areas
-	assert_gt(areas.count(), 30, "11 sections and 23 mounts")
+	assert_eq(areas.count(), areas.section_count() + 17, "the sections and the 17 grid mounts")
 	for a: int in areas.count():
 		var trip: BotTrip = _planner.repair_trip(a)
 		assert_not_null(trip, "a trip to %s" % areas.name_of(a))
@@ -105,7 +106,7 @@ func test_every_mount_is_worked_close_and_reached_straight_along_its_up() -> voi
 		for back: float in [0.0, 0.5 * straight, straight]:
 			var at: Vector3 = route.point_at(route.length_m - back)
 			assert_almost_eq(at.distance_to(spot + up * back), 0.0, 0.5, "%s: %.0f m out along its up" % [t["name"], back])
-	assert_gt(seen, 20, "every grid mount")
+	assert_eq(seen, 17 - _data.mount_work.size(), "every grid mount but those given their own spot")
 
 
 func test_the_gate_arm_route_clears_the_gate() -> void:

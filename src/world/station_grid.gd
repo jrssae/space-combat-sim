@@ -1,72 +1,59 @@
 class_name StationGrid
 extends Node
-## The station's defense grid (M7-T07, D75, AC6): D75's 23 mounts from the station's hardpoints (M7-T05) bound to the native
-## turret rows as the grid's kinds: 12 light pulse turrets (anti-fighter), 2 heavy cannons (capitals first) and 9 interceptor
-## batteries. Everything a mount decides runs in the core (`grid_kernels`): the guns' pick in the AI job one tick behind, the
-## aim, gate and shot, and the interceptors' choice, on the main thread. This node builds the mounts, says what they did and
-## holds the console.
+## The station's defense grid (M7-T07, AC6): its mounts (`StationHardpoints.grid_mounts`, from `data/station/grid_mounts.json`)
+## bound to the native turret rows as the grid's kinds. On the reference Babylon 5 (Q164) that is 17 mounts: 10 twin turrets and 4
+## rapid guns (anti-fighter), a heavy cannon (capitals first) and 2 interceptors. Everything a mount decides runs in the core
+## (`grid_kernels`): the guns' pick in the AI job one tick behind, the aim, gate and shot, and the interceptors' choice, on the
+## main thread. This node builds the mounts, says what they did and holds the console.
 ##
 ## - **The station never fires first** (maintainer): the guns hold fire until a hostile fires on the station or on a friendly
 ##   near it; from then on the grid is weapons free against that side for the rest of the fight (the core's latch).
-## - **Interceptors are always on**: each battery fires blue-white pulses from its four barrels in turn at hostile missiles and
-##   pulse bolts whose path meets the hull (never beams); a pulse flies, can miss, and takes the first such projectile it meets
-##   (M7-T41).
-## - **The drum's mounts turn with the drum**: they bind to the drum's body and hang from its visual pivot; the frame's stay
-##   fixed. The station's own frame and drum block every gun's line of fire.
+## - **Interceptors are always on**: each fires pale blue-white pulses, one barrel at a time, at hostile missiles and pulse bolts
+##   whose path meets the hull (never beams); a pulse flies, can miss, and takes the first such projectile it meets (M7-T41).
+## - **Every mount is a deployable turret** (`TurretRig`, one model and weapon a kind, `TURRETS`): it stands out of its bay while
+##   the grid is on and has power, and stows behind its doors while it is off (`set_on`, `set_powered`). The core opens, aims and
+##   fires it; the frame pass shows it. A mount on the drum turns with the drum; the station's own frame and drum block every
+##   gun's line of fire.
 ## - **Mounts can be knocked out** (maintainer, after T07): each has its own health (`GridMountHealth`); a hit on the station near
 ##   it wears it down (the hull half as much, `StationDamage`), and at zero it stops (dark, silent) until `repair` (a mission, or
 ##   `grid repair`). A station with no power (a hulk or a wreck, M10-T65) keeps its grid off (`set_powered`).
 ## - **Sub-points**: `sub_points` (and the core's `grid_points`) give each mount's place and whether it works, for attackers (T10).
-## - The models are per kind (`MODEL_ASSETS`): the light guns wear the Saturns' turret (T27) scaled, the heavy cannons their oval
-##   gun in its recess (M7-T43), the interceptor batteries their own (M7-T42); sounds are the turret shot pitched per kind.
-## - **Heavy cannons** (M7-T43) fire three-shot bursts from their trunnion (the line of fire starts there, clear of the recess), a
-##   large green pulse with a large green flash at the oval muzzle.
-## - **The showcase** (`StationGridShowcase`): on the reference Babylon 5, one of each new deployable turret stands on the deck
-##   aft of the bow tower, apart from the 23 mounts (no health, no lights, no point for attackers), stowed until called out.
-##   They answer to `grid showcase` alone: `set_on` leaves them be, and they shoot only at the showcase's own targets.
-##   They are grid mounts in the core with a rig (`TurretRig`); the rapid-fire gun is a kind of its own (`Kind.RAPID`),
-##   fighters first as the light guns.
+## - **The showcase** (`StationGridShowcase`): on the reference Babylon 5, one of each turret stands on the deck aft of the bow
+##   tower, apart from the grid's mounts (no health, no lights, no point for attackers), stowed until called out. They answer to
+##   `grid showcase` alone: `set_on` leaves them be, and they shoot only at the showcase's own targets. While a showcase target is
+##   out the grid's mounts stand down (Q160).
 ##
 ## Console: provider and command `grid`.
 
 enum Kind { LIGHT = 1, HEAVY = 2, INTERCEPTOR = 3, RAPID = 4 }
 
-## The hardpoints' kind names (`StationHardpoints.grid_mounts[].kind`); `rapid_fire` is the showcase's rapid-fire gun, which
-## D75's mounts do not have.
+## The hardpoints' kind names (`StationHardpoints.grid_mounts[].kind`): `light_pulse` is the twin turret.
 const KIND_OF: Dictionary[String, Kind] = {"light_pulse": Kind.LIGHT, "heavy_cannon": Kind.HEAVY, "interceptor": Kind.INTERCEPTOR,
 		"rapid_fire": Kind.RAPID}
-const KIND_NAMES: Dictionary[Kind, String] = {Kind.LIGHT: "light pulse", Kind.HEAVY: "heavy cannon",
-		Kind.INTERCEPTOR: "interceptor", Kind.RAPID: "rapid fire"}
-const WEAPONS: Dictionary[Kind, String] = {
-	Kind.LIGHT: "res://assets/weapons/grid_light_pulse.tres",
-	Kind.HEAVY: "res://assets/weapons/grid_heavy_cannon.tres",
-	Kind.INTERCEPTOR: "res://assets/weapons/grid_interceptor.tres",
-}
-## The model each kind wears, by asset id, and its scale: the light guns the Saturns' turret (M5-T27), the heavy cannons their
-## oval gun (M7-T43) and the interceptor batteries their four-barrel battery (M7-T42), each at its own size.
-const MODEL_ASSETS: Dictionary[Kind, String] = {Kind.LIGHT: "saturn_4_transport", Kind.HEAVY: "grid_heavy_cannon",
-		Kind.INTERCEPTOR: "grid_interceptor_battery"}
-const MODEL_SCALE: Dictionary[Kind, float] = {Kind.LIGHT: 2.0, Kind.HEAVY: 1.0, Kind.INTERCEPTOR: 1.0}
-## A model's barrel reach when its manifest gives none (the Saturns' turret at scale 1), m.
-const MODEL_BARREL_M: float = 4.5
-## The heavy cannon's own trunnion height and barrel reach (`grid_heavy_cannon`'s manifest), m, so it fires from over its recess
-## even in a build without its model (M7-T43: without them it fired from inside the recess and the balance broke).
-const HEAVY_TRUNNION_M: float = 9.5
-const HEAVY_BARREL_M: float = 22.5
-## An interceptor battery's barrels (M7-T41): each recharges this long after it fires, s; the battery's interval spaces them.
+const KIND_NAMES: Dictionary[Kind, String] = {Kind.LIGHT: "twin turret", Kind.HEAVY: "heavy cannon",
+		Kind.INTERCEPTOR: "interceptor", Kind.RAPID: "rapid gun"}
+## The turret each kind is, by asset id: its model (a `TurretRig`) and its weapon (`WEAPON_DIR/<id>.tres`) share the id.
+const TURRETS: Dictionary[Kind, String] = {Kind.LIGHT: "grid_small_turret", Kind.HEAVY: "grid_heavy_turret",
+		Kind.INTERCEPTOR: "grid_interceptor_turret", Kind.RAPID: "grid_rapid_gun"}
+const WEAPON_DIR: String = "res://assets/weapons"
+## How long a kind charges before each shot, s (its lenses glow): the interceptor and the heavy cannon.
+const CHARGE_S: Dictionary[Kind, float] = {Kind.INTERCEPTOR: 0.1, Kind.HEAVY: 0.3}
+## An interceptor's barrels (M7-T41): each recharges this long after it fires, s; the volley's interval spaces them.
 const BARREL_RECHARGE_S: float = 1.0
-## A battery's muzzle glow: the flash's warm colour scaled to the pulses' blue-white (M7-T41).
-const PULSE_GLOW: Color = Color(0.53, 1.0, 2.0)
-## A heavy cannon's muzzle flash (M7-T43): the warm flash turned green, and as big as its 9 m muzzle.
-const HEAVY_GLOW: Color = Color(0.35, 1.6, 0.55)
-const HEAVY_FLASH_SCALE: float = 9.0
+## Each kind's muzzle flash: the flash's warm colour scaled by the tint, and its size. The twin turret's is warm, the rapid gun's
+## a white-blue burst, the interceptor's blue-white and the heavy cannon's a big green bloom.
+const FLASH_TINT: Dictionary[Kind, Color] = {Kind.LIGHT: Color(1.0, 0.95, 0.7), Kind.HEAVY: Color(0.35, 1.6, 0.55),
+		Kind.INTERCEPTOR: Color(0.53, 1.0, 2.0), Kind.RAPID: Color(0.55, 0.85, 2.2)}
+const FLASH_SIZE: Dictionary[Kind, float] = {Kind.LIGHT: 2.6, Kind.HEAVY: 18.0, Kind.INTERCEPTOR: 6.0, Kind.RAPID: 4.8}
+## The lens glow while a kind charges.
+const GLOW_COLOR: Dictionary[Kind, Color] = {Kind.HEAVY: Color(0.5, 2.4, 0.8), Kind.INTERCEPTOR: Color(0.9, 1.5, 2.4)}
 ## A pulse meeting a projectile shows a smaller flash than a hit on a hull (M7-T41).
 const MEET_FLASH_SCALE: float = 0.6
-## Each mount's cone round its base's up, degrees (a hemisphere and a little below it).
+## A mount's cone round its base's up, degrees, when its model gives none (a hemisphere and a little below it).
 const ARC_DEG: float = 200.0
-## How each kind's shot sounds (M10-T87): the sound, its pitch, and level (dB) on top of its `SoundMix` level. The light turrets
+## How each kind's shot sounds (M10-T87): the sound, its pitch, and level (dB) on top of its `SoundMix` level. The twin turrets
 ## have their own pulse (`grid_light_pulse`), the heavy guns play the Starfury shot's family (`GunSounds`, the pitch already in
-## the sound); the batteries keep their own pulse.
+## the sound); the interceptors keep their own pulse.
 const SOUND_NAME: Dictionary[Kind, StringName] = {Kind.LIGHT: &"grid_light_pulse", Kind.HEAVY: &"gun_heavy",
 		Kind.INTERCEPTOR: &"interceptor_fire", Kind.RAPID: &"grid_light_pulse"}
 const SOUND_PITCH: Dictionary[Kind, float] = {Kind.LIGHT: 1.0, Kind.HEAVY: 1.0, Kind.INTERCEPTOR: 1.6, Kind.RAPID: 1.45}
@@ -81,13 +68,15 @@ signal mount_repaired(mount_name: String)
 
 var station: Station = null
 var mounts: Array[TurretMount] = []
+## The hardpoint of each mount in `mounts` (`name`, `kind`, `body`, `position`, `up`, `forward`), in the same order.
+var points: Array[Dictionary] = []
 ## The station's people: who the grid fires for.
 var faction: StringName = Factions.EARTH_ALLIANCE
 ## Each mount's own health, in `mounts`' order.
 var health: GridMountHealth = null
 ## False while the station has no power (`set_powered`).
 var powered: bool = true
-## The new turrets shown side by side on the reference station (`StationGridShowcase`), null where there is none.
+## The turrets shown side by side on the reference station (`StationGridShowcase`), null where there is none.
 var showcase: StationGridShowcase = null
 var _wanted_on: bool = true
 
@@ -96,51 +85,74 @@ var _fx: FxPool = null
 
 
 ## The grid's mounts for `p_station` (built, its hardpoints read), each under the station's visuals and bound to its frame or
-## drum body as the core comes. Call before the station enters the tree.
+## drum body as the core comes. A mount whose turret is not generated is left out, with a warning. Call before the station
+## enters the tree.
 func build(p_station: Station) -> void:
 	station = p_station
 	name = "Grid"
 	for entry: Dictionary in station.hardpoints.grid_mounts:
 		var kind: Kind = KIND_OF.get(String(entry.get("kind", "")), Kind.LIGHT)
 		var on_drum: bool = entry["body"] == StationHardpoints.DRUM
-		var scale_k: float = MODEL_SCALE[kind]
-		var model_id: String = MODEL_ASSETS[kind]
-		var mount: TurretMount = TurretMount.create({"name": entry["name"], "position": entry["position"], "up": entry["up"],
-				"arc_deg": ARC_DEG, "barrel_m": TurretMount.barrel_reach(model_id,
-				HEAVY_BARREL_M if kind == Kind.HEAVY else MODEL_BARREL_M) * scale_k},
-				load(WEAPONS[kind]) as WeaponSpec, faction)
-		mount.grid_kind = kind
+		var up: Vector3 = entry.get("up", Vector3.UP)
+		var rest: Array = rest_of(up, entry.get("rest", Vector3.ZERO), entry.get("forward", Vector3.ZERO))
+		var mount: TurretMount = rigged_mount(String(entry["name"]), kind, TURRETS[kind], weapon_of(kind), entry["position"], up,
+				rest[0], faction, CHARGE_S.get(kind, 0.0))
+		if mount == null:
+			push_warning("StationGrid: %s is not generated (run scripts/gen_assets.sh, then import); mount %s left out" % [
+					TURRETS[kind], entry["name"]])
+			continue
+		mount.rest_elevation_deg = rest[1]
 		mount.host = station.drum_body if on_drum else station
-		mount.transform.basis = TurretMount.base_basis(mount.up).scaled(Vector3.ONE * scale_k)
-		mount.use_model(TurretMount.model_for(model_id))
-		if kind == Kind.INTERCEPTOR:
-			mount.muzzles_m = muzzles_for(kind)
-			mount.trunnion_m = mount.pitch.position * scale_k
-			mount.barrel_recharge_s = BARREL_RECHARGE_S
-		elif kind == Kind.HEAVY:
-			if mount.pitch.position.is_zero_approx():
-				mount.pitch.position = Vector3(0.0, HEAVY_TRUNNION_M, 0.0)  # no model: the gun's own trunnion all the same
-			mount.trunnion_m = mount.pitch.position * scale_k  # it fires from its trunnion, over its recess
-		mount.shot_fired.connect(_on_fired.bind(mount))
+		mount.starts_deployed = true
+		mount.shot_fired.connect(on_fired.bind(mount))
 		mount.intercepted.connect(_on_intercepted.bind(mount))
 		(station.drum_pivot if on_drum else station.frame_piece).add_child(mount)
 		mounts.append(mount)
-	health = GridMountHealth.from_mounts(station.hardpoints.grid_mounts,
-			func(kind_name: String) -> int: return KIND_OF.get(kind_name, Kind.LIGHT))
+		points.append(entry)
+	health = GridMountHealth.from_mounts(points, func(kind_name: String) -> int: return KIND_OF.get(kind_name, Kind.LIGHT))
 	showcase = StationGridShowcase.make(self)
 	if showcase != null:
 		add_child(showcase)
 
 
-## The barrels a mount of `kind` fires from in turn, in its pitch frame (origin at the trunnion), m, in firing order (M7-T41):
-## the interceptor battery model's four muzzles (M7-T42); none for the guns, which fire down their axis.
-static func muzzles_for(kind: Kind) -> Array[Vector3]:
-	if kind != Kind.INTERCEPTOR:
-		return [] as Array[Vector3]
-	var out: Array[Vector3] = []
-	for m: Vector3 in TurretMount.pitch_muzzles(MODEL_ASSETS[kind]):
-		out.append(m * MODEL_SCALE[kind])
-	return out
+## A turret of `kind` wearing `model`'s rig, its pivot at `position` on a base whose normal is `up`, its bay looking `forward`,
+## firing `weapon` for `p_faction` and charging `charge_s` before each shot; parked as its model stows. Null when the model is
+## not generated or the weapon is missing.
+static func rigged_mount(mount_name: String, kind: Kind, model: String, weapon: WeaponSpec, position: Vector3, up: Vector3,
+		forward: Vector3, p_faction: StringName, charge_s: float) -> TurretMount:
+	var rig_entry: Dictionary = TurretRig.entry_of(model)
+	if rig_entry.is_empty() or weapon == null:
+		return null
+	var mount: TurretMount = TurretMount.create({"name": mount_name, "position": position, "up": up,
+			"arc_deg": float(rig_entry.get("arc_deg", ARC_DEG)), "barrel_m": float(rig_entry.get("barrel_m", 3.0))}, weapon, p_faction)
+	mount.grid_kind = kind
+	mount.forward = forward
+	mount.transform.basis = TurretMount.base_basis_toward(up, forward)
+	mount.rig = TurretRig.build(mount, model)
+	mount.rig.glow_color = GLOW_COLOR.get(kind, Color.WHITE)
+	# The core aims and fires from the trunnion's height over the mount.
+	mount.trunnion_m = Vector3(0.0, mount.rig.heads[0].y, 0.0) + mount.rig.trunnion
+	mount.barrel_recharge_s = BARREL_RECHARGE_S
+	mount.charge_s = charge_s
+	mount.rig.pose(0.0, 0.0)
+	mount.turn_to(0.0, deg_to_rad(mount.rig.park_elevation_deg))
+	return mount
+
+
+## A mount entry's rest as `[forward, elevation_deg]` on a base whose normal is `up`: its `rest` direction (where the barrels
+## point at rest, such as the station's zenith for a gun leaning on a ramp) split into the azimuth's direction and the
+## elevation above the base; without one, `forward` resting level.
+static func rest_of(up: Vector3, rest: Vector3, forward: Vector3) -> Array:
+	if rest.is_zero_approx():
+		return [forward, 0.0]
+	var u: Vector3 = up.normalized()
+	var r: Vector3 = rest.normalized()
+	return [r, rad_to_deg(asin(clampf(u.dot(r), 0.0, 1.0)))]
+
+
+## The weapon a kind's turret fires.
+static func weapon_of(kind: Kind) -> WeaponSpec:
+	return load(WEAPON_DIR.path_join("%s.tres" % TURRETS[kind])) as WeaponSpec
 
 
 ## Repairs mount `mount_name` (or every mount for `all`); false for no such mount.
@@ -215,7 +227,7 @@ func of_kind(kind: Kind) -> Array[TurretMount]:
 	return out
 
 
-## The mount named `mount_name` (D75's `L1` to `I9`), or null.
+## The mount named `mount_name` (`S1-Ts`, `S3-H`, ...), or null.
 func mount(mount_name: String) -> TurretMount:
 	for m: TurretMount in mounts:
 		if m.mount_name == mount_name:
@@ -243,9 +255,9 @@ func set_free(side: StringName, on: bool) -> void:
 		sim.core.set_grid_free(faction, side, on)
 
 
-## Whether the grid fires at all (M8-T34, Control's "defense grid on/off"): off, no gun or interceptor fires; the weapons-free
-## latch is kept for when it comes back on. The turrets that stow (the showcase's) come out with it and fold away as it goes
-## off.
+## Whether the grid fires at all (M8-T34, Control's "defense grid on/off"): off, no gun or interceptor fires and the mounts stow
+## behind their doors; the weapons-free latch is kept for when it comes back on. The showcase's turrets are not the grid's: they
+## answer to `grid showcase` alone (Q158).
 func is_on() -> bool:
 	var sim: SimCore = _sim()
 	return sim == null or not sim.core.grid_is_off(faction)
@@ -264,9 +276,13 @@ func set_powered(on: bool) -> void:
 
 
 func _apply_on() -> void:
+	var on: bool = _wanted_on and powered
 	var sim: SimCore = _sim()
 	if sim != null:
-		sim.core.set_grid_off(faction, not (_wanted_on and powered))
+		sim.core.set_grid_off(faction, not on)
+	for m: TurretMount in mounts:
+		m.starts_deployed = on  # a mount bound again later starts as the grid is
+		m.set_deployed(on)
 
 
 ## How far from the station's centre its guns reach, m: the furthest any mount's fire goes (M8-T08: what a raider carrier
@@ -299,6 +315,14 @@ func readouts() -> PackedInt64Array:
 	return sim.core.grid_readouts() if sim != null else PackedInt64Array([0, 0, 0, 0, 0, 0, 0])
 
 
+## How many mounts stand fully out of their bays now.
+func deployed_count() -> int:
+	var n: int = 0
+	for m: TurretMount in mounts:
+		n += 1 if float(m.rig_state().get("deploy", 0.0)) >= 1.0 else 0
+	return n
+
+
 ## How many mounts the core holds for the grid now.
 func bound_count() -> int:
 	var n: int = 0
@@ -311,15 +335,12 @@ func _sim() -> SimCore:
 	return SimCore.for_tree(get_tree()) if is_inside_tree() else null
 
 
-# A shot: the flash at its muzzle (the pitch holder turns with the barrel); a battery's glows blue-white at the barrel that
-# fired (M7-T41).
-func _on_fired(_at: Vector3, m: TurretMount) -> void:
-	if m.grid_kind == Kind.INTERCEPTOR and m.last_barrel >= 0 and m.last_barrel < m.muzzles_m.size():
-		_flash(m, m.muzzles_m[m.last_barrel] / MODEL_SCALE[Kind.INTERCEPTOR], PULSE_GLOW)
-	elif m.grid_kind == Kind.HEAVY:
-		_flash(m, Vector3(0.0, 0.0, -m.barrel_m / MODEL_SCALE[Kind.HEAVY]), HEAVY_GLOW, HEAVY_FLASH_SCALE)
-	else:
-		_flash(m, Vector3(0.0, 0.0, -MODEL_BARREL_M))
+## A shot from `m`: the flash at the muzzle of the barrel that fired, on the head that carries it.
+func on_fired(_at: Vector3, m: TurretMount) -> void:
+	var holder: Node3D = m.rig.barrel_holder(maxi(m.last_barrel, 0)) if m.rig != null else m.pitch
+	if holder != null:
+		var muzzle: Vector3 = m.rig.barrel_muzzle(maxi(m.last_barrel, 0)) if m.rig != null else Vector3(0.0, 0.0, -m.barrel_m)
+		flash(holder, muzzle, FLASH_TINT.get(m.grid_kind, Color.WHITE), FLASH_SIZE.get(m.grid_kind, 1.0))
 
 
 # A battery's pulse met a projectile (M7-T41): a small flash and a scatter of sparks, both in the projectile's own colour.
@@ -342,11 +363,6 @@ func on_intercepted(point: Vector3, color: Color) -> void:
 		_fx.tint(_fx.burst(FxSpecs.INTERCEPT, point, Vector3.UP, Vector3.ZERO), color)
 
 
-# A muzzle flash at `local` in the mount's pitch frame, its warm colour scaled by `tint` and its size by `size_scale`.
-func _flash(m: TurretMount, local: Vector3, tint: Color = Color.WHITE, size_scale: float = 1.0) -> void:
-	flash(m.pitch, local, tint, size_scale)
-
-
 ## A muzzle flash at `local` in `holder`'s frame (a head's pitch holder), riding with it.
 func flash(holder: Node3D, local: Vector3, tint: Color = Color.WHITE, size_scale: float = 1.0) -> void:
 	if _pool == null or not is_instance_valid(_pool):
@@ -361,7 +377,7 @@ func flash(holder: Node3D, local: Vector3, tint: Color = Color.WHITE, size_scale
 func _register_console() -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
 		&"mounts": {"get": func() -> String: return _mounts_text(),
-				"doc": "The grid's mounts by kind (D75: 12 light pulse, 2 heavy cannons, 9 interceptors) and how many the core holds"},
+				"doc": "The grid's mounts by kind (Q164: 10 twin turrets, 4 rapid guns, 1 heavy cannon, 2 interceptors) and how many the core holds"},
 		&"on": {"get": func() -> bool: return is_on(), "doc": "The grid fires at all (M8-T34: Control's defense grid on/off)"},
 		&"cover": {"get": func() -> int: return cover_body(), "doc": "The body covering fire protects (M8-T34), 0 for none"},
 		&"free": {"get": func() -> String: return ", ".join(free_sides()) if not free_sides().is_empty() else "holding",
@@ -372,7 +388,7 @@ func _register_console() -> void:
 				"doc": "Shots by the light, rapid-fire and heavy guns, interceptor pulses fired, projectiles shot down (missiles), "
 						+ "shots the station's hull blocked"},
 		&"showcase": {"get": func() -> String: return _showcase_text(),
-				"doc": "The new turrets shown on the deck aft of the bow tower, apart from D75's mounts: each one's state "
+				"doc": "The turrets shown on the deck aft of the bow tower, apart from the grid's mounts: each one's state "
 						+ "(stowed, opening, out, closing) and shots, and the target they are given"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
@@ -384,8 +400,9 @@ func _register_console() -> void:
 
 
 func _mounts_text() -> String:
-	return "%d light pulse, %d heavy cannons, %d interceptors; %d bound" % [of_kind(Kind.LIGHT).size(),
-			of_kind(Kind.HEAVY).size(), of_kind(Kind.INTERCEPTOR).size(), bound_count()]
+	return "%d twin turrets, %d rapid guns, %d heavy cannons, %d interceptors; %d bound, %d out of their bays" % [
+			of_kind(Kind.LIGHT).size(), of_kind(Kind.RAPID).size(), of_kind(Kind.HEAVY).size(), of_kind(Kind.INTERCEPTOR).size(),
+			bound_count(), deployed_count()]
 
 
 func _knocked_out_text() -> String:

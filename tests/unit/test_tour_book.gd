@@ -14,17 +14,9 @@ const POINTS: Array[Dictionary] = [
 	{"name": "vanes", "body": "frame", "position": [1500.0, 700.0, -100.0], "look_at": [535.0, 600.0, 800.0], "direction": [-0.7292, -0.0756, 0.6801]},
 	{"name": "reactor", "body": "frame", "position": [420.0, 260.0, 4450.0], "look_at": [0.0, 0.0, 3700.0], "direction": [-0.4677, -0.2895, -0.8351]},
 ]
-# The grid stops' mounts as the reference model places them (light turrets and interceptors on the drum's bow, the bow tower's
-# cannons and battery) and the four Cobra arms with the launch-blocked sector.
-const MOUNTS: Array[Dictionary] = [
-	{"name": "L1", "kind": "light_pulse", "body": "drum", "position": [-120.5, 800.2342, -4412.6082], "up": [-0.1994, 0.9763, -0.0845]},
-	{"name": "L2", "kind": "light_pulse", "body": "drum", "position": [120.5, 800.2342, -4408.1082], "up": [0.191, 0.9774, 0.0906]},
-	{"name": "I1", "kind": "interceptor", "body": "drum", "position": [0.0, 829.5922, -4498.5217], "up": [0.0, 0.9993, -0.0375]},
-	{"name": "H1", "kind": "heavy_cannon", "body": "frame", "position": [-124.5911, 927.2434, -9054.9283], "up": [0.0, 0.9866, -0.1633]},
-	{"name": "H2", "kind": "heavy_cannon", "body": "frame", "position": [115.5911, 929.4785, -9041.4283], "up": [0.0, 0.9866, -0.1633]},
-	{"name": "I5", "kind": "interceptor", "body": "frame", "position": [-1.5, 1169.499, -8878.2674], "up": [-0.0058, 0.9139, -0.4058]},
-]
-# The test station's top-arm door strip: its first and last doors.
+# The test station's four Cobra arms with the launch-blocked sector; the grid stops' mounts are the station's own layout
+# (`data/station/grid_mounts.json`).
+# The top-arm door strip: its first and last doors.
 const BAYS: Array[Dictionary] = [
 	{"name": "cobra_bay_alpha_1", "wing": "alpha", "arm": "top", "door_number": 1, "body": "drum", "door": [0.0, 240.0, -1956.0]},
 	{"name": "cobra_bay_alpha_6", "wing": "alpha", "arm": "top", "door_number": 6, "body": "drum", "door": [0.0, 240.0, -1818.0]},
@@ -45,11 +37,12 @@ func _book() -> TourBook:
 
 
 func _hardpoints(points: Array = POINTS) -> StationHardpoints:
-	var hp := StationHardpoints.from_manifest({"hardpoints": {"spin_rad_s": SPIN, "cobra_bays": BAYS, "grid_mounts": MOUNTS, "lights": [],
+	var hp := StationHardpoints.from_manifest({"hardpoints": {"spin_rad_s": SPIN, "cobra_bays": BAYS, "lights": [],
 			"tour_points": points, "damage_sections": [], "main_docking_bay": {"name": "main_docking_bay", "body": "drum"},
 			"cargo_bay": {"name": "cargo_bay", "body": "frame"}, "cobra_arm": {"arms": ARMS},
 			"launch_clearance": {"blocked_sectors_deg": [[56.5, 124.0]], "clear_distance_m": 240.0, "margin_deg": 10.0}}})
 	assert_true(hp.valid, hp.error)
+	assert_eq(hp.use_grid_layout(Station.ASSET_ID), "")
 	return hp
 
 
@@ -59,6 +52,7 @@ func _real_or_fixture() -> StationHardpoints:
 	if not manifest.is_empty() and manifest.has("hardpoints"):
 		var real: StationHardpoints = StationHardpoints.from_manifest(manifest)
 		if real.valid:
+			assert_eq(real.use_grid_layout(Station.ASSET_ID), "")
 			return real
 	return _hardpoints()
 
@@ -98,11 +92,10 @@ func test_every_stop_is_a_tour_point_of_the_station() -> void:
 	var no_arm_hardpoint: Array = POINTS.filter(func(p: Dictionary) -> bool: return p["name"] != "cobra_arm")
 	assert_eq(book.missing_points(_hardpoints(no_arm_hardpoint)), PackedStringArray(["cobra_arm"]),
 			"a stop with its own view still needs its hardpoint")
-	var hp_no_mount: StationHardpoints = StationHardpoints.from_manifest({"hardpoints": {"spin_rad_s": SPIN, "cobra_bays": [],
-			"grid_mounts": [MOUNTS[0]], "lights": [], "tour_points": POINTS, "damage_sections": [],
-			"main_docking_bay": {"name": "main_docking_bay", "body": "drum"}, "cargo_bay": {"name": "cargo_bay", "body": "frame"}}})
-	assert_eq(book.missing_points(hp_no_mount), PackedStringArray(["defense_grid:L2", "defense_grid:I1", "heavy_cannons:H1", "heavy_cannons:H2", "heavy_cannons:I5"]),
-			"the mounts the grid stops show must exist")
+	var hp_no_mount: StationHardpoints = _hardpoints()
+	hp_no_mount.grid_mounts = [hp_no_mount.mount("S2-Rs")] as Array[Dictionary]
+	assert_eq(book.missing_points(hp_no_mount), PackedStringArray(["defense_grid:S2-Rp", "defense_grid:S2-I", "heavy_cannons:S3-H",
+			"heavy_cannons:S3-Ts", "heavy_cannons:S3-Tp"]), "the mounts the grid stops show must exist")
 
 
 func test_every_shot_holds_at_least_a_second_and_is_smooth() -> void:
@@ -233,43 +226,24 @@ func test_the_subject_stays_in_frame_in_every_shot() -> void:
 							t += 0.5
 
 
-func test_the_heavy_cannon_stop_shows_its_mounts_in_every_shot() -> void:
+func test_the_grid_stops_show_their_mounts_in_every_shot() -> void:
 	var book: TourBook = _book()
 	var station_xf := Transform3D(Basis(Vector3.UP, 0.7), Vector3(-900.0, 300.0, 100.0))
-	assert_eq(book.points["heavy_cannons"]["shows"], PackedStringArray(["H1", "H2", "I5"]), "both cannons and the tower's battery")
-	for hp: StationHardpoints in [_hardpoints(), _real_or_fixture()]:
-		var tour_point: Dictionary = book.resolve("heavy_cannons", hp)
-		for variant: String in book.points["heavy_cannons"]["templates"]:
-			var shot: CinematicShot = book.shot_for("heavy_cannons", variant, tour_point)["shot"]
-			var t: float = 0.0
-			while t <= shot.duration_s + 0.001:
-				var pose: CinematicShot.Pose = shot.pose_at(minf(t, shot.duration_s), _poser(book, hp, station_xf, _drum_xf(1.0)), _no_origin)
-				for mount_name: String in book.points["heavy_cannons"]["shows"]:
-					var world: Variant = book.mount_point("heavy_cannons", mount_name, hp, station_xf, _drum_xf(1.0))
-					assert_true(_in_frame(pose, world as Vector3, 0.9), "heavy_cannons / %s at %.1f s: mount %s is on screen" % [variant, t, mount_name])
-				t += 0.5
-
-
-func test_the_defense_grid_stop_shows_its_mounts_in_every_shot() -> void:
-	var book: TourBook = _book()
-	var station_xf := Transform3D(Basis(Vector3.UP, 0.7), Vector3(-900.0, 300.0, 100.0))
-	assert_eq(book.points["defense_grid"]["shows"], PackedStringArray(["L1", "L2", "I1"]), "two light turrets and the arm's interceptors")
-	var tour_point: Dictionary = {}
-	for hp: StationHardpoints in [_hardpoints(), _real_or_fixture()]:
-		tour_point = book.resolve("defense_grid", hp)
-		for start_angle: float in [0.0, 1.9, 4.0]:
-			var turn: float = book.arm_turn(hp, tour_point, start_angle, SPIN, 0.0, 9.0, 4)["turn_rad"]
-			var turns: Dictionary = {"defense_grid": turn}
-			for variant: String in book.points["defense_grid"]["templates"]:
-				var shot: CinematicShot = book.shot_for("defense_grid", variant, tour_point)["shot"]
+	assert_eq(book.points["defense_grid"]["shows"], PackedStringArray(["S2-Rs", "S2-Rp", "S2-I"]), "the bow deck's rapids and interceptor")
+	assert_eq(book.points["heavy_cannons"]["shows"], PackedStringArray(["S3-H", "S3-Ts", "S3-Tp"]), "the ramp's cannon and twins")
+	for stop_name: String in ["defense_grid", "heavy_cannons"]:
+		for hp: StationHardpoints in [_hardpoints(), _real_or_fixture()]:
+			var tour_point: Dictionary = book.resolve(stop_name, hp)
+			for variant: String in book.points[stop_name]["templates"]:
+				var shot: CinematicShot = book.shot_for(stop_name, variant, tour_point)["shot"]
 				var t: float = 0.0
 				while t <= shot.duration_s + 0.001:
-					var drum: Transform3D = _drum_xf(start_angle + SPIN * t)
-					var pose: CinematicShot.Pose = shot.pose_at(minf(t, shot.duration_s), _poser(book, hp, station_xf, drum, turns), _no_origin)
-					for mount_name: String in book.points["defense_grid"]["shows"]:
-						var world: Variant = book.mount_point("defense_grid", mount_name, hp, station_xf, drum, turns)
+					var pose: CinematicShot.Pose = shot.pose_at(minf(t, shot.duration_s), _poser(book, hp, station_xf, _drum_xf(1.0)), _no_origin)
+					for mount_name: String in book.points[stop_name]["shows"]:
+						var world: Variant = book.mount_point(stop_name, mount_name, hp, station_xf, _drum_xf(1.0))
 						assert_not_null(world, mount_name)
-						assert_true(_in_frame(pose, world as Vector3, 0.9), "defense_grid / %s at %.1f s (drum %.0f deg): mount %s is on screen" % [variant, t, rad_to_deg(start_angle), mount_name])
+						assert_true(_in_frame(pose, world as Vector3, 0.9), "%s / %s at %.1f s: mount %s is on screen" % [stop_name, variant, t,
+								mount_name])
 					t += 0.5
 
 

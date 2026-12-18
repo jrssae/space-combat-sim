@@ -1,9 +1,9 @@
 extends GutTest
-## The station tour's "Defense" stop (M7-T57): player-visible text spells it with an s, and the grid stop films the guns from the
-## side they face (the bow side), not from behind.
+## The station tour's "Defense" stop (M7-T57): player-visible text spells it with an s, and the grid stops film the guns from the
+## bow side, not from behind.
 
 const SHOWN_DIRS: Array[String] = ["res://data", "res://src"]
-# The guns of an arm's head face the bow (-Z in the drum's frame): their facets tilt that way.
+# The bow (-Z in the frame's frame): the tour comes from there, and the ramp's guns lean that way.
 const GUNS_FACING: Vector3 = Vector3(0.0, 0.0, -1.0)
 
 
@@ -43,12 +43,12 @@ func test_the_grid_stop_caption_says_defense() -> void:
 	assert_string_contains(String(book.points["defense_grid"]["caption"]), "DEFENSE GRID")
 
 
-# The grid stops, from the front: the arm head's light turrets and interceptor battery, then the bow tower's cannons and battery.
+# The grid stops, from the front: the bow deck's rapid guns and interceptor, then the ramp's heavy cannon and twin turrets.
 const GRID_STOPS: Array[String] = ["defense_grid", "heavy_cannons"]
 # The widest field of view a stop's moves open with (station_tour.json's) and the picture's aspect.
 const WIDEST_FOV_DEG: float = 62.0
 const ASPECT: float = 16.0 / 9.0
-# How far toward the stern a light turret's up may lean (the sine of the hull's slope under it, about 6 degrees).
+# How far toward the stern a twin turret's up may lean (the sine of about 6 degrees of deck slope).
 const AFT_SLOPE: float = 0.1
 
 
@@ -60,6 +60,7 @@ func test_the_grid_stop_cameras_are_on_the_guns_front_side() -> void:
 	if hp == null or not hp.valid:
 		pending("the station asset is not built here")
 		return
+	assert_eq(hp.use_grid_layout(Station.ASSET_ID), "")
 	_check_front_side(book, hp)
 
 
@@ -75,8 +76,7 @@ func _check_front_side(book: TourBook, hp: StationHardpoints) -> void:
 			var mount: Dictionary = hp.mount(mount_name)
 			var at: Vector3 = mount["position"]
 			kinds.append(String(mount["kind"]))
-			# A light turret faces out from the hull toward the bow side: never tilted aft past the hull's own slope under it (the
-			# reference model seats the arm head's turrets on its 5 degree cone).
+			# A twin turret the tour shows faces out from the hull toward the bow side, never tilted aft.
 			if String(mount["kind"]) == "light_pulse":
 				assert_gt((mount["up"] as Vector3).dot(GUNS_FACING), -AFT_SLOPE, "mount %s is not tilted aft" % mount_name)
 			assert_gt((camera - at).dot(GUNS_FACING), 0.0, "%s: the camera stands in front of %s" % [stop_name, mount_name])
@@ -86,9 +86,9 @@ func _check_front_side(book: TourBook, hp: StationHardpoints) -> void:
 			assert_lte(absf(local.y / local.z), half_v * 0.9, "%s: %s is inside the frustum vertically" % [stop_name, mount_name])
 			assert_lte(absf(local.x / local.z), half_v * ASPECT * 0.9, "%s: %s is inside the frustum sideways" % [stop_name, mount_name])
 		if stop_name == "defense_grid":
-			assert_true(kinds.has("light_pulse") and kinds.has("interceptor"), "the arm head's turrets and battery")
+			assert_true(kinds.has("rapid_fire") and kinds.has("interceptor"), "the bow deck's rapid guns and interceptor")
 		else:
-			assert_true(kinds.has("heavy_cannon") and kinds.has("interceptor"), "the heavy cannons and the tower's battery")
+			assert_true(kinds.has("heavy_cannon") and kinds.has("light_pulse"), "the ramp's heavy cannon and twin turrets")
 		assert_lt(look.dot(GUNS_FACING), 0.0, "%s looks back at the guns" % stop_name)
 
 
@@ -96,5 +96,7 @@ func test_the_grid_stop_captions_name_what_they_show() -> void:
 	var made: Dictionary = TourBook.load_file()
 	var book: TourBook = made["book"]
 	assert_string_contains(String(book.points["defense_grid"]["caption"]), "INTERCEPTOR")
-	assert_string_contains(String(book.points["heavy_cannons"]["caption"]), "HEAVY CANNONS")
+	assert_string_contains(String(book.points["defense_grid"]["caption"]), "RAPID GUNS")
+	assert_string_contains(String(book.points["heavy_cannons"]["caption"]), "HEAVY CANNON")
+	assert_string_contains(String(book.points["heavy_cannons"]["caption"]), "TWIN TURRETS")
 	assert_string_contains(String(book.points["heavy_cannons"]["caption"]), "DEFENSE GRID")

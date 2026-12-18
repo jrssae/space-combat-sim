@@ -117,6 +117,44 @@ fn a_mount_called_in_turns_back_to_its_rest_before_it_folds_away() {
 }
 
 #[test]
+fn a_mount_with_its_own_rest_comes_out_to_it_and_turns_back_to_it() {
+    let mut m = Mounts::default();
+    let level = m.add(1, 1, 7, 0, Vector3::ZERO, Vector3::new(0.0, 1.0, 0.0), 180.0, 3.0, gun());
+    let up = m.add(2, 2, 7, 0, Vector3::ZERO, Vector3::new(0.0, 1.0, 0.0), 180.0, 3.0, gun());
+    let narrow = m.add(3, 3, 7, 0, Vector3::ZERO, Vector3::new(0.0, 1.0, 0.0), 60.0, 3.0, gun());
+    m.rig_mut(level).set_deploy(1.0, FRAC_PI_2, 0.5, false);
+    m.rig_mut(up).rest_elevation = 70_f64.to_radians();
+    m.rig_mut(up).set_deploy(1.0, FRAC_PI_2, 0.5, false);
+    m.rig_mut(narrow).rest_elevation = 10_f64.to_radians();
+    assert_eq!(m.rest_elevation(level), 0.0, "no rest of its own: level");
+    assert!((m.rest_elevation(up) - 70_f64.to_radians()).abs() < 1e-12);
+    assert!((m.rest_elevation(narrow) - 60_f64.to_radians()).abs() < 1e-12, "never below the arc's floor");
+    m.rig_mut(level).want = true;
+    m.rig_mut(up).want = true;
+    for _ in 0..70 {
+        m.deploy_tick(level, DT);
+        m.deploy_tick(up, DT);
+    }
+    assert!(m.ready(level) && m.ready(up));
+    assert!(m.elevation[level].abs() < 1e-9, "out level");
+    assert!((m.elevation[up] - 70_f64.to_radians()).abs() < 1e-9, "out at its own rest");
+    // Called in from a target low and off to the side: straight back to its own rest before it folds.
+    m.azimuth[up] = 1.0;
+    m.elevation[up] = 0.1;
+    m.rig_mut(up).want = false;
+    let mut ticks = 0;
+    let mut last = (m.azimuth[up], m.elevation[up]);
+    while m.rig[up].is_some_and(|r| r.deploy >= 1.0) {
+        last = (m.azimuth[up], m.elevation[up]);
+        m.deploy_tick(up, DT);
+        ticks += 1;
+        assert!(ticks < 1000);
+    }
+    assert!(ticks > 30, "it took its time to turn back, {ticks} ticks");
+    assert!(last.0.abs() < 1e-3 && (last.1 - 70_f64.to_radians()).abs() < 1e-3, "at its rest as it began to fold");
+}
+
+#[test]
 fn a_mount_not_out_holds_no_target_and_is_not_picked_for() {
     let mut m = Mounts::default();
     let plain = m.add(1, 1, 7, 0, Vector3::ZERO, Vector3::new(0.0, 1.0, 0.0), 200.0, 3.0, gun());

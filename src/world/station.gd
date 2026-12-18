@@ -26,8 +26,8 @@ extends Node3D
 ## - **Visuals** are the pieces' `RenderPiece`s, with the drum's on a pivot turned each frame to the body's angle.
 ## - Lights: the bays' red lamps (two down the main docking bay's mouth, two in the cargo bay) take `LightPicker` slots
 ##   (`BayLights`, M7-T25, M7-T32); M7-T18 lights the rest of the station.
-## - **The defense grid** (M7-T07, D75) is a `StationGrid` child: its mounts hang from the visuals and bind to the frame and drum
-##   bodies in the core. A bolt of the station's own side stops on its hull without harm (maintainer).
+## - **The defense grid** (M7-T07) is a `StationGrid` child: its mounts (`data/station/grid_mounts.json`) hang from the visuals
+##   and bind to the frame and drum bodies in the core. A bolt of the station's own side stops on its hull without harm (maintainer).
 ##
 ## Console: provider and command `station` (`StationConsole`).
 
@@ -68,6 +68,8 @@ const BAY_REACH_M: float = 2000.0
 ## The generated asset it was built from, kept for its life.
 var asset_id: String = ASSET_ID
 var hardpoints: StationHardpoints = null
+## The file its grid's mounts come from (`StationHardpoints.use_grid_layout`); set before `build` to try another layout.
+var grid_layout_path: String = StationHardpoints.GRID_LAYOUT_PATH
 var sections: StationSections = null
 ## Its damage by what is hit (M10-T65): the sections', the grid mounts' and the hull's points, and whether it has power.
 var damage: StationDamage = null
@@ -153,6 +155,9 @@ func build(p_asset_id: String = "") -> bool:
 		push_warning("Station: %s is not generated or is broken (%s %s); run scripts/gen_assets.sh, then import" % [asset_id,
 				collision.error, hardpoints.error])
 		return false
+	var layout_error: String = hardpoints.use_grid_layout(asset_id, grid_layout_path)
+	if not layout_error.is_empty():
+		push_warning("Station: the grid's mounts did not read (%s); the station has none" % layout_error)
 	length_m = float(manifest.get("length_m", 0.0))
 	var low: Array = manifest.get("aabb_min", [0.0, 0.0, 0.0])
 	var high: Array = manifest.get("aabb_max", [0.0, 0.0, 0.0])

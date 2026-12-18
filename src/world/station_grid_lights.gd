@@ -1,13 +1,13 @@
 class_name StationGridLights
 extends Node
-## The floodlights that wash the bow frame's heavy cannons and the tower's interceptor battery (M7-T57): the bow faces away from the
-## sun, so without them the guns the tour's Defense Grid stop shows stand in shadow. One `LightEmitter` just ahead of and above each
+## The floodlights that wash the spine's heavy cannon and the bow deck's interceptors (M7-T57): the bow faces away from the sun, so
+## without them the guns the tour's Defense Grid stops show stand in shadow. One `LightEmitter` just ahead of and above each
 ## mount enters the `LightRig`'s competition like the bays' lamps, so only the guns the camera is near hold slots. Console: provider
 ## `grid_lights`.
 
 const PROVIDER: StringName = &"grid_lights"
-## The mounts lit, by name: the two heavy cannons and the bow tower's battery.
-const MOUNTS: Array[String] = ["H1", "H2", "I5"]
+## The mounts lit, by name: the heavy cannon on the ramp and the two interceptors on the bow deck.
+const MOUNTS: Array[String] = ["S3-H", "S1-I", "S2-I"]
 const COLOUR: Color = Color(1.0, 0.89, 0.76)
 const ENERGY: float = 16.0
 const RANGE_M: float = 140.0
@@ -49,7 +49,7 @@ func _ready() -> void:
 		for emitter: LightEmitter in emitters:
 			_rig.add_emitter(emitter)
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
-		&"floods": {"get": func() -> int: return emitters.size(), "doc": "The floodlights on the heavy cannons and the bow tower"},
+		&"floods": {"get": func() -> int: return emitters.size(), "doc": "The floodlights on the heavy cannon and the bow deck's interceptors"},
 	}), self)
 
 

@@ -1,6 +1,7 @@
 extends GutTest
-## The floodlights on the heavy cannons and the bow tower (M7-T57) on the real main scene: one emitter ahead of and above each of
-## H1, H2 and I5, warm white, in the light rig's competition, so a camera at the tour's heavy cannon stop has them in its slots.
+## The floodlights on the heavy cannon and the bow deck's interceptors (M7-T57) on the real main scene: one emitter ahead of and
+## above each of S3-H, S1-I and S2-I, warm white, in the light rig's competition, so a camera at the tour's heavy cannon stop has
+## them in its slots.
 
 const SCENARIO: String = "res://data/scenarios/station_launch.json"
 
@@ -19,13 +20,13 @@ func _start() -> Station:
 	return main.far_props.station
 
 
-func test_the_cannons_and_the_tower_have_their_floods() -> void:
+func test_the_cannon_and_the_interceptors_have_their_floods() -> void:
 	var station: Station = await _start()
 	if station == null or station.grid_lights == null:
 		pending("the babylon5_station_ref asset is not generated")
 		return
 	var lights: StationGridLights = station.grid_lights
-	assert_eq(lights.emitters.size(), 3, "H1, H2 and I5")
+	assert_eq(lights.emitters.size(), 3, "S3-H, S1-I and S2-I")
 	var rig: LightRig = LightRig.of(station)
 	for emitter: LightEmitter in lights.emitters:
 		assert_true(rig.has_emitter(emitter), "%s competes for the rig's slots" % emitter.label)

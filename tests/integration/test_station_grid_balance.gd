@@ -5,7 +5,7 @@ extends GutTest
 ## A balance file, so behind `GUT_BALANCE`.
 ##
 ## - **The raid**: 12 raiders on the raider profile dive from a loose box 0.9 to 1.7 km up and forward of a point 450 m over the
-##   spine's first light turret, ordered to attack the station itself (M7-T10: they aim at the grid's mounts, go round the hull
+##   ramp's heavy cannon, ordered to attack the station itself (M7-T10: they aim at the grid's mounts, go round the hull
 ##   and none may ram it or hang beside it). Their hits set the grid weapons free; the grid answers. Tuned (maintainer, after
 ##   T07) so the grid takes 90 to 120 s on the three seeds' mean, each seed 75 to 140 s, and a section shows damage (Q78's bar).
 ## - **The capital**: a cruiser stand-in holding station 2.2 to 2.7 km off the bow tower (placed by the seed). The stand-in's own director picks fighters
@@ -29,7 +29,9 @@ const SEEDS: Array[int] = [1, 2, 3]
 const RAIDER: StringName = &"raider_fighter"
 ## Where the raid forms up: over this mount, this high. Its objective is the station (M7-T10; T07 needed a decoy here, because
 ## raiders near the hull stalled beside it).
-const RAID_OVER: String = "L9"
+const RAID_OVER: String = "S3-H"
+## The bow deck in front of the bow tower, in the frame's frame: what the capital stands off and fires at.
+const BOW_DECK: Vector3 = Vector3(0.0, 927.0, -9055.0)
 const RAID_UP_M: float = 450.0
 const RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider", "orders": "attack", "objective": Station.DISPLAY_NAME}
 ## A raider slower than this against the station counts as hanging (the stall T07 found), m/s; and the most of the raid's
@@ -156,7 +158,7 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 		await scene.free_scene(get_tree())
 		return {}
 	scene.world.spawn(station, scene.world.to_universe(Vector3.ZERO))
-	var bow: Vector3 = station.to_world(station.hardpoints.mount("H1")["position"], StationHardpoints.FRAME)
+	var bow: Vector3 = station.to_world(BOW_DECK, StationHardpoints.FRAME)
 	var enemies: Array[Node3D] = []
 	var hulls: Array[Damageable] = []
 	var rammed: Array[int] = [0]
@@ -292,9 +294,9 @@ func _missile(cap: CapitalStandin, station: Station, scene: TurretScene, now: fl
 	missile.launch(from, (_aim(station, 0) - from).normalized() * MissileStandin.SPEED_MPS, now)
 
 
-# Where the capital aims: just under the bow's grid mounts, on the hull (H1, H2, the bow battery, the first spine station).
+# Where the capital aims: just under the bow deck's grid mounts, on the hull (its twins and its two interceptors).
 func _aim(station: Station, k: int) -> Vector3:
-	var names: Array[String] = ["H1", "H2", "I5", "L9"]
+	var names: Array[String] = ["S1-Ts", "S1-Tp", "S1-I", "S2-I"]
 	var entry: Dictionary = station.hardpoints.mount(names[k % names.size()])
 	var under: Vector3 = (entry["position"] as Vector3) - (entry["up"] as Vector3).normalized() * 4.0
 	return station.to_world(under, String(entry["body"]))

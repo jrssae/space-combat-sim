@@ -172,25 +172,24 @@
    ]
   },
   "defense_grid": {
-   "caption": "DEFENSE GRID: LIGHT TURRETS AND AN INTERCEPTOR BATTERY ON THE ARM OF WING {wing}",
+   "caption": "DEFENSE GRID: RAPID GUNS AND AN INTERCEPTOR ON THE BOW DECK",
    "scale": 1.0,
-   "arm": true,
    "hardpoint": "",
-   "body": "drum",
+   "body": "frame",
    "camera": [
-    0.0,
-    1155.0,
-    -4930.0
+    -604.0,
+    1775.0,
+    -7820.0
    ],
    "subject": [
-    0.0,
-    810.0,
-    -4440.0
+    -7.0,
+    1196.0,
+    -7475.0
    ],
    "shows": [
-    "L1",
-    "L2",
-    "I1"
+    "S2-Rs",
+    "S2-Rp",
+    "S2-I"
    ],
    "templates": [
     "orbit_left",
@@ -200,24 +199,24 @@
    ]
   },
   "heavy_cannons": {
-   "caption": "DEFENSE GRID: HEAVY CANNONS AND THE BOW TOWER'S INTERCEPTORS",
-   "scale": 0.8,
+   "caption": "DEFENSE GRID: THE HEAVY CANNON AND TWIN TURRETS ON THE RAMP",
+   "scale": 1.0,
    "hardpoint": "",
    "body": "frame",
    "camera": [
-    206.0,
-    1324.0,
-    -9580.0
+    258.0,
+    2191.0,
+    -6558.0
    ],
    "subject": [
-    -3.5,
-    1009.0,
-    -8992.0
+    0.0,
+    1330.0,
+    -6250.0
    ],
    "shows": [
-    "H1",
-    "H2",
-    "I5"
+    "S3-H",
+    "S3-Ts",
+    "S3-Tp"
    ],
    "templates": [
     "orbit_left",

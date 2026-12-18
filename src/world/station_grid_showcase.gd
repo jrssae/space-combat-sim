@@ -1,8 +1,8 @@
 class_name StationGridShowcase
 extends Node
 ## The defense grid's showcase on the reference Babylon 5: one of each new turret side by side on the deck aft of the bow tower,
-## above the cargo bay, to look at and to try (`data/station/grid_showcase.json`). They are grid mounts in the core like D75's 23,
-## but outside that list: they have no health, no lights and no part in a mission, and they start stowed behind their doors.
+## above the cargo bay, to look at and to try (`data/station/grid_showcase.json`). They are grid mounts in the core like the
+## grid's own, but outside that list: they have no health, no lights and no part in a mission, and they start stowed behind their doors.
 ## They answer to the showcase alone: the grid's own switch (`StationGrid.set_on`, Control's orders) neither stows them nor
 ## calls them out, and they join no fight. Each may shoot only at the target the showcase gives it (`TurretMount.take_only`),
 ## whatever the grid's latch says, and at nothing while there is none.
@@ -34,14 +34,6 @@ const FILM_FOV_DEG: float = 50.0
 const RAIDER_PASS_S: float = 45.0
 ## How long past the last missile's flight time a salvo lasts, s.
 const SALVO_TAIL_S: float = 1.0
-## Each kind's muzzle flash (`StationGrid.Kind`): the flash's warm colour scaled by the tint, and its size. The small turret's
-## is warm, the rapid gun's a white-blue burst, the interceptor's blue-white and the heavy gun's a big green bloom.
-const FLASH_TINT: Dictionary[int, Color] = {1: Color(1.0, 0.95, 0.7), 2: Color(0.35, 1.6, 0.55), 3: Color(0.53, 1.0, 2.0),
-		4: Color(0.55, 0.85, 2.2)}
-const FLASH_SIZE: Dictionary[int, float] = {1: 2.6, 2: 18.0, 3: 6.0, 4: 4.8}
-## The lens glow while a turret charges, by kind.
-const GLOW_COLOR: Dictionary[int, Color] = {2: Color(0.5, 2.4, 0.8), 3: Color(0.9, 1.5, 2.4)}
-
 var grid: StationGrid = null
 var mounts: Array[TurretMount] = []
 ## Each mount's console name (`small`, `rapid`, `interceptor`, `heavy`), in `mounts`' order.
@@ -283,43 +275,21 @@ func _build() -> void:
 		var kind: StationGrid.Kind = StationGrid.KIND_OF.get(kind_name, StationGrid.Kind.LIGHT)
 		var model: String = String(entry.get("model", ""))
 		var weapon := load(WEAPON_DIR.path_join("%s.tres" % String(entry.get("weapon", "")))) as WeaponSpec
-		var rig_entry: Dictionary = TurretRig.entry_of(model)
-		if rig_entry.is_empty() or weapon == null:
+		var mount: TurretMount = StationGrid.rigged_mount(String(entry["name"]), kind, model, weapon, _vec3(entry.get("position")),
+				up, forward, grid.faction, float(charges.get(kind_name, 0.0)))
+		if mount == null:
 			push_warning("StationGridShowcase: %s is not generated (run scripts/gen_assets.sh, then import); left out" % model)
 			continue
-		var mount: TurretMount = TurretMount.create({"name": entry["name"], "position": _vec3(entry.get("position")), "up": up,
-				"arc_deg": float(rig_entry.get("arc_deg", StationGrid.ARC_DEG)), "barrel_m": float(rig_entry.get("barrel_m", 3.0))},
-				weapon, grid.faction)
-		mount.grid_kind = kind
 		mount.host = station
-		mount.forward = forward
-		mount.transform.basis = TurretMount.base_basis_toward(up, forward)
-		mount.rig = TurretRig.build(mount, model)
-		mount.rig.glow_color = GLOW_COLOR.get(kind, Color.WHITE)
-		# The core aims and fires from the trunnion's height over the mount.
-		mount.trunnion_m = Vector3(0.0, mount.rig.heads[0].y, 0.0) + mount.rig.trunnion
-		mount.barrel_recharge_s = StationGrid.BARREL_RECHARGE_S
-		mount.charge_s = float(charges.get(kind_name, 0.0))
 		mount.starts_deployed = false
 		mount.aside = true
 		mount.only_id = TurretMount.ONLY_NOTHING  # until the showcase gives it a target
-		mount.rig.pose(0.0, 0.0)
-		mount.turn_to(0.0, deg_to_rad(mount.rig.park_elevation_deg))
-		mount.shot_fired.connect(_on_fired.bind(mount))
+		mount.shot_fired.connect(grid.on_fired.bind(mount))
 		mount.intercepted.connect(grid.on_intercepted)
 		station.frame_piece.add_child(mount)
 		mounts.append(mount)
 		short_names.append(SHORT_NAMES.get(kind_name, kind_name))
 		_wanted_out.append(false)
-
-
-# A shot: the flash at the muzzle of the barrel that fired, on the head that carries it.
-func _on_fired(_at: Vector3, m: TurretMount) -> void:
-	var holder: Node3D = m.rig.barrel_holder(maxi(m.last_barrel, 0))
-	if holder == null:
-		return
-	grid.flash(holder, m.rig.barrel_muzzle(maxi(m.last_barrel, 0)), FLASH_TINT.get(m.grid_kind, Color.WHITE),
-			FLASH_SIZE.get(m.grid_kind, 1.0))
 
 
 # --- the targets -----------------------------------------------------------------------------------------------------

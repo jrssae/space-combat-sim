@@ -39,12 +39,7 @@ APPROACH_M = sh.APPROACH_M
 CARGO_MID_Y = 826.0
 CARGO_CLEAR_X, CARGO_CLEAR_Y, POD_HALF_M = 64.0, (793.0, 860.0), 50.0
 FRAME_CLEAR_M = 2.0  # how near the frame a dropping fighter may pass
-ARM_HEAD_Z = 2230.0  # the middle of the arms' heads, whose slanted sides carry the light pulse cannons
-TOWER_Z = 1395.0  # the bow's tower, with an interceptor on its top
 VANE_Z = (10130.0, 10995.0, 11862.0)  # the middles of the three pairs of vanes
-PAD_M = 9.0  # half the flat spot looked for under a mount
-MOUNTS_APART_M = 60.0
-BURIED_M = 64.0  # how far above a mount's spot it is checked for collision shapes in the way
 
 
 # --- the model's skin ------------------------------------------------------------------------------------------------------------
@@ -93,57 +88,6 @@ class Skin:
         if not np.isfinite(reach[0]):
             raise ValueError(f"no skin under {np.round(at, 1).tolist()} along {np.round(d, 3).tolist()}")
         return start + reach[0] * d, normals[0]
-
-    def seat(self, at: Sequence[float], inward: Sequence[float], search_m: float = 45.0,
-             cover: Sequence[col.Shape] = (), taken: Sequence[np.ndarray] = ()) -> tuple[np.ndarray, np.ndarray]:
-        """The flattest spot of skin near a point for something to stand on: its middle and its normal (the plane through the pad's
-        own points). Of spots about as flat, the nearest, and the one the collision shapes ``cover`` bury least; none
-        within ``MOUNTS_APART_M`` of the places ``taken``."""
-        d = np.asarray(inward, dtype=float) / np.linalg.norm(inward)
-        along = np.array([0.0, 0.0, 1.0]) if abs(d[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
-        along = along - d * (along @ d)
-        along /= np.linalg.norm(along)
-        across = np.cross(d, along)
-        steps = np.arange(-search_m, search_m + 0.1, 0.5 * PAD_M)
-        n = len(steps)
-        grid = np.array([a * along + b * across for a in steps for b in steps])
-        reach = self.hits(np.asarray(at, dtype=float) + grid - 1500.0 * d, d)[0].reshape(n, n)
-        out = np.arange(4.0, BURIED_M, 4.0)
-        best: tuple[float, np.ndarray, np.ndarray] | None = None
-        for i in range(2, n - 2):
-            for j in range(2, n - 2):
-                pad = reach[i - 2 : i + 3, j - 2 : j + 3].ravel()
-                if not np.isfinite(pad).all():
-                    continue
-                own = np.array([[steps[i + a], steps[j + b], 1.0] for a in range(-2, 3) for b in range(-2, 3)])
-                plane = np.linalg.lstsq(own, pad, rcond=None)[0]
-                rough = float(np.abs(own @ plane - pad).max())
-                cost = max(rough, 0.5) + 0.05 * math.hypot(steps[i], steps[j]) + 2.0 * math.hypot(plane[0], plane[1])
-                if best is not None and cost >= best[0]:
-                    continue
-                normal = plane[0] * along + plane[1] * across - d
-                spot = np.asarray(at, dtype=float) + steps[i] * along + steps[j] * across + (reach[i, j] - 1500.0) * d
-                if any(np.linalg.norm(spot - other) < MOUNTS_APART_M for other in taken):
-                    continue
-                if cover:
-                    rod = spot + out[:, None] * normal / np.linalg.norm(normal)
-                    cost += float(_covered(rod, cover).sum())
-                if best is None or cost < best[0]:
-                    best = (cost, spot, normal / np.linalg.norm(normal))
-        if best is None:
-            raise ValueError(f"no flat skin near {np.round(at, 1).tolist()}")
-        return best[1], best[2]
-
-
-def _covered(points: np.ndarray, shapes: Sequence[col.Shape]) -> np.ndarray:
-    """Which points lie inside any of the shapes."""
-    inside = np.zeros(len(points), dtype=bool)
-    for shape in shapes:
-        lo, hi = shape.bounds()
-        near = np.flatnonzero(~inside & np.all((points >= lo) & (points <= hi), axis=1))
-        if len(near):
-            inside[near] = shape.distance(points[near]) <= 0.0
-    return inside
 
 
 # --- from the 8 km station to this one --------------------------------------------------------------------------------------------
@@ -359,27 +303,6 @@ def _inward(body: str, p: Sequence[float]) -> np.ndarray:
     return -np.array([p[0], p[1], 0.0]) / math.hypot(p[0], p[1]) if body == DRUM else np.array([0.0, -1.0, 0.0])
 
 
-def grid_mounts(f: Frames, skins: Mapping[str, Skin], to: Map, cover: Mapping[str, Sequence[col.Shape]]) -> list[dict]:
-    """The 23 mounts, each on the flattest skin near its place that the piece's collision shapes (``cover``) leave free, standing
-    square to it: a buried mount could not be hit."""
-    out: list[dict] = []
-    spots: dict[str, list[np.ndarray]] = {DRUM: [], FRAME: []}
-    for name, kind, body, p, up in sh.GRID_MOUNTS:
-        at = to.point(body, p)
-        inward = _inward(body, p)
-        if body == DRUM and kind == sh.LIGHT:  # on the head's slanted sides, either side of its flat top
-            radial = np.round(np.asarray(p[:2]) / math.hypot(*p[:2]))
-            across = np.asarray(p[:2]) - radial * (np.asarray(p[:2]) @ radial)
-            at = np.array([*(radial * 830.0 + across / np.linalg.norm(across) * 125.0), ARM_HEAD_Z])
-            inward = np.array([*-radial, 0.0])
-        elif name == "I5":
-            at[2] = TOWER_Z
-        spot, normal = skins[body].seat(at, inward, 12.0 if name == "I5" else 45.0 if body == DRUM else 90.0, cover[body], spots[body])
-        spots[body].append(spot)
-        out.append({"name": name, "kind": kind, "body": body, "position": f.to(body, spot), "up": _r(normal)})
-    return out
-
-
 def _tips(points: np.ndarray, near: Sequence[float], direction: Sequence[float], reach: float) -> np.ndarray:
     """The outermost point along ``direction`` of what lies within ``reach`` of ``near`` square to it."""
     d = np.asarray(direction, dtype=float)
@@ -490,7 +413,6 @@ def section(f: Frames, planes: Mapping[str, Sequence[tuple[float, float]]], tria
         "launch_clearance": launch_clearance(shapes["frame"]),
         "main_docking_bay": main_docking_bay(f),
         "cargo_bay": cargo_bay(f),
-        "grid_mounts": grid_mounts(f, skins, to, shapes),
         "lights": lights(f, skins, to, clouds),
         "tour_points": tour_points(f, to),
         "damage_sections": sh.damage_sections(boxes),
@@ -498,5 +420,5 @@ def section(f: Frames, planes: Mapping[str, Sequence[tuple[float, float]]], tria
 
 
 __all__ = ["HATCHES", "HATCH_PITCH_M", "HATCH_R", "SCALE", "Map", "Skin", "blocked_sectors",
-           "cargo_bay", "cobra_arm_layout", "cobra_bays", "grid_mounts", "hatch_centres", "launch_clearance", "lights", "main_docking_bay", "section",
+           "cargo_bay", "cobra_arm_layout", "cobra_bays", "hatch_centres", "launch_clearance", "lights", "main_docking_bay", "section",
            "surface_velocity", "tour_points", "tunnel_outline"]

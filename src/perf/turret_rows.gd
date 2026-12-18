@@ -63,6 +63,8 @@ func register_grid(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction
 		sim.core.set_turret_burst(slot, weapon.burst_shots, weapon.burst_spacing_s)
 	if not mount.forward.is_zero_approx():
 		sim.core.set_turret_forward(slot, mount.forward)
+	if mount.rest_elevation_deg > 0.0:
+		sim.core.set_turret_rest(slot, mount.rest_elevation_deg)
 	if mount.rig != null:
 		_bind_rig(slot, mount, kind)
 	if mount.aside:

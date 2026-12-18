@@ -314,6 +314,9 @@ func _build_markers() -> void:
 	if not hp.valid:
 		print("[station_sheet] hardpoints: %s" % hp.error)
 		return
+	var layout_error: String = hp.use_grid_layout(StationStandin.ASSET_ID)
+	if not layout_error.is_empty():
+		print("[station_sheet] grid mounts: %s" % layout_error)
 	for m: Dictionary in hp.grid_mounts:
 		_marker(m["body"], m["position"], m["kind"], 1.0)
 	for b: Dictionary in hp.cobra_bays:

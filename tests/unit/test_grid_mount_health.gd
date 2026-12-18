@@ -7,13 +7,15 @@ func _health() -> GridMountHealth:
 		{"name": "L1", "kind": "light_pulse", "body": "drum", "position": Vector3(0.0, 300.0, 0.0)},
 		{"name": "H1", "kind": "heavy_cannon", "body": "frame", "position": Vector3(0.0, 300.0, 0.0)},
 		{"name": "I1", "kind": "interceptor", "body": "frame", "position": Vector3(100.0, 300.0, 0.0)},
+		{"name": "R1", "kind": "rapid_fire", "body": "frame", "position": Vector3(0.0, 300.0, 500.0)},
 	]
 	return GridMountHealth.from_mounts(entries, func(k: String) -> int: return StationGrid.KIND_OF.get(k, 1))
 
 
 func test_a_hit_wears_down_only_a_mount_near_it_on_its_body() -> void:
 	var h: GridMountHealth = _health()
-	assert_eq(h.max_health, PackedFloat64Array([300.0, 4000.0, 200.0]), "health per kind")
+	assert_eq(h.max_health, PackedFloat64Array([300.0, 4000.0, 200.0, 300.0]), "health per kind")
+	assert_eq(h.nearest("frame", Vector3(0.0, 300.0, 460.0)), 3, "the rapid gun's longer body: 40 m off is within its 45 m")
 	h.hit("frame", Vector3(0.0, 290.0, 10.0), 50.0)
 	assert_eq(h.health[0], 300.0, "the drum's mount is on another body")
 	assert_eq(h.health[1], 3950.0, "the heavy cannon within its 45 m")

@@ -98,24 +98,13 @@ class ShapesTests(unittest.TestCase):
 class PointsTests(unittest.TestCase):
     """What needs no model."""
 
-    def test_a_ray_lands_on_the_skin_and_a_seat_is_flat(self) -> None:
+    def test_a_ray_lands_on_the_skin(self) -> None:
         skin = rp.Skin(np.concatenate([box_triangles((-200, -200, -200), (200, 100, 200)), box_triangles((-5, 100, -5), (5, 130, 5))]))
         at, normal = skin.drop((50.0, 0.0, 50.0), (0.0, -1.0, 0.0))
         np.testing.assert_allclose(at, [50.0, 100.0, 50.0], atol=1e-6)
         np.testing.assert_allclose(normal, [0.0, 1.0, 0.0], atol=1e-9)
-        seat, up = skin.seat((0.0, 0.0, 0.0), (0.0, -1.0, 0.0))
-        self.assertAlmostEqual(float(seat[1]), 100.0, places=6, msg="beside the post, not on it")
-        np.testing.assert_allclose(up, [0.0, 1.0, 0.0], atol=1e-6)
         with self.assertRaises(ValueError):
             skin.drop((900.0, 0.0, 0.0), (0.0, -1.0, 0.0))
-
-    def test_a_seat_keeps_out_from_under_the_collision_and_clear_of_the_other_mounts(self) -> None:
-        skin = rp.Skin(box_triangles((-200, -200, -200), (200, 100, 200)))
-        roof = [col.box("roof", (-100.0, 120.0, 0.0), (220.0, 40.0, 400.0))]
-        first, _ = skin.seat((0.0, 0.0, 0.0), (0.0, -1.0, 0.0), 60.0, roof)
-        self.assertGreater(float(first[0]), 10.0, "beside the roof")
-        second, _ = skin.seat((0.0, 0.0, 0.0), (0.0, -1.0, 0.0), 80.0, roof, [first])
-        self.assertGreaterEqual(float(np.linalg.norm(second - first)), rp.MOUNTS_APART_M)
 
     def test_the_planes_map_onto_the_planes(self) -> None:
         to = rp.Map({"drum": tuple(station.DRUM_PLANES_8K.values()), "frame": tuple(station.FRAME_PLANES_8K.values())})
@@ -273,15 +262,11 @@ class BuiltTests(unittest.TestCase):
         (a0, a1), = self.points["launch_clearance"]["blocked_sectors_deg"]
         self.assertAlmostEqual(0.5 * (a0 + a1), 90.0, delta=3.0, msg="the spine lies over the top")
 
-    def test_every_mount_and_light_sits_on_its_piece(self) -> None:
+    def test_every_light_sits_on_its_piece(self) -> None:
         afloat = ("main_docking_bay_red", "cargo_bay_red")  # lamps in the middle of the bays
-        for entry in self.points["grid_mounts"] + self.points["lights"]:
+        for entry in self.points["lights"]:
             if not entry["name"].startswith(afloat):
                 self.assertLess(self.skin_gap(entry["body"], self.at(entry)), 4.0, entry["name"])
-        for mount in self.points["grid_mounts"]:
-            self.assertAlmostEqual(float(np.linalg.norm(mount["up"])), 1.0, places=3)
-            out = self.at(mount) + 30.0 * np.array(mount["up"])
-            self.assertGreater(float(col.gaps(self.shapes[mount["body"]], out[None])[0]), 5.0, f"{mount['name']} stands free")
 
     def test_the_lighting_references_lights_are_there(self) -> None:
         names = [light["name"] for light in self.points["lights"]]
@@ -315,7 +300,7 @@ class BuiltTests(unittest.TestCase):
     def test_everything_the_8_km_station_names_is_here(self) -> None:
         boxes = {name: {s: ([0.0] * 3, [1.0] * 3) for s in sections} for name, sections in (("drum", names_8k.DRUM_SECTIONS),
                                                                                             ("frame", names_8k.FRAME_SECTIONS))}
-        theirs = {"grid_mounts": sh.grid_mounts(HERE), "lights": sh.lights(HERE), "tour_points": sh.tour_points(HERE),
+        theirs = {"lights": sh.lights(HERE), "tour_points": sh.tour_points(HERE),
                   "damage_sections": sh.damage_sections(boxes), "cobra_bays": sh.cobra_bays(HERE)}
         self.assertEqual(set(self.points), {*theirs, "frames", "spin_rad_s", "cobra_arm", "launch_clearance", "main_docking_bay", "cargo_bay"})
         theirs["lights"] = [e for e in theirs["lights"] if not e["name"].startswith(rl.DROPPED)]

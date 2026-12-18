@@ -45,6 +45,9 @@ pub struct Rig {
     /// How long the gun charges before each shot, s, and when the charge under way began (none: not a number).
     pub charge_s: f64,
     pub charge_from: f64,
+    /// The elevation the barrels rest at when it is higher than the base's level or its arc's floor (none: negative infinity),
+    /// rad: a mount leaning on a slope can rest pointing at its body's zenith.
+    pub rest_elevation: f64,
 }
 
 impl Default for Rig {
@@ -66,6 +69,7 @@ impl Default for Rig {
             next: 0,
             charge_s: 0.0,
             charge_from: f64::NAN,
+            rest_elevation: f64::NEG_INFINITY,
         }
     }
 }

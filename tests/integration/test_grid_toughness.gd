@@ -34,7 +34,7 @@ func test_a_heavy_bolt_takes_two_of_the_grids_pulses_and_a_plain_one_one() -> vo
 	scene.attach()
 	TurretMount.rebind_all()
 	await _ticks(2)
-	var entry: Dictionary = station.hardpoints.mount("I7")
+	var entry: Dictionary = station.hardpoints.mount("S2-I")
 	var over: Vector3 = station.to_world((entry["position"] as Vector3) + (entry["up"] as Vector3).normalized() * 1100.0, entry["body"])
 	var meetings: Array[int] = [0]
 	for m: TurretMount in station.grid.of_kind(StationGrid.Kind.INTERCEPTOR):

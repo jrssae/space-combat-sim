@@ -106,12 +106,17 @@ func test_raiders_hold_the_pods_only_within_their_weapons_reach_and_10_s_after_t
 	assert_true(_run("grid free raiders").ok)
 	await _seconds(2.0)
 	assert_false(fleet.raided(), "the grid going weapons free holds nothing by itself")
-	# A raider far off the bow draws the heavy cannons beside the bay, but has nothing of the pods' work in its reach.
+	# A raider 2.3 km off the bow deck's starboard twin turrets draws their fire, but 3.6 km from the bay it has nothing of the
+	# pods' work in its reach.
 	var shots: Array[int] = [0]
 	for m: TurretMount in grid.mounts:
 		m.shot_fired.connect(func(_at: Vector3) -> void: shots[0] += 1)
 	assert_true(_run("spawn raider idle 3500").ok)
-	var reach: float = CargoRaidWatch.reach_of_ship(raiders.call()[0] as Combatant)
+	var far: Combatant = raiders.call()[0]
+	var station: Station = main.far_props.station
+	far.ship.reset_to(Transform3D(far.ship.global_basis, station.to_world(Vector3(2600.0, 1000.0, -8500.0), StationHardpoints.FRAME)))
+	assert_gt(far.ship.global_position.distance_to(main.ship.global_position), 3500.0, "the raider is 3.5 km and more from the bay")
+	var reach: float = CargoRaidWatch.reach_of_ship(far)
 	assert_almost_eq(reach, 1400.0, 1.0, "a raider's gun reaches 1.4 km")
 	var far_held: bool = false
 	for i: int in roundi(8.0 / DT):

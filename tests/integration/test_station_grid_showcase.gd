@@ -1,5 +1,5 @@
 extends GutTest
-## The defense grid's showcase on the reference Babylon 5 (`StationGridShowcase`): four deployable turrets beside D75's 23
+## The defense grid's showcase on the reference Babylon 5 (`StationGridShowcase`): four deployable turrets beside the grid's 17
 ## mounts, stowed until called out, which answer to the showcase alone (the grid's switch leaves them be and they join no
 ## fight: each shoots only at the target it is told); each fires as its kind does (the small turret's volleys of four, left pairs then right;
 ## the rapid gun's four barrels in turn; the heavy gun's charged burst; the interceptor's pulses, a barrel at a time, at what comes in);
@@ -113,15 +113,15 @@ func _ready_to_fire(m: TurretMount) -> bool:
 	return bool(m.rig_state().get("ready", false))
 
 
-func test_the_showcase_is_four_turrets_beside_the_23_mounts_and_starts_stowed() -> void:
+func test_the_showcase_is_four_turrets_beside_the_17_mounts_and_starts_stowed() -> void:
 	if not await _start():
 		return
 	assert_eq(Array(showcase.names()), ["small", "rapid", "interceptor", "heavy"])
-	assert_eq(station.grid.mounts.size(), 23, "D75's mounts are as they were")
+	assert_eq(station.grid.mounts.size(), 17, "the grid's mounts are as they were")
 	var kinds: Array[int] = [StationGrid.Kind.LIGHT, StationGrid.Kind.RAPID, StationGrid.Kind.INTERCEPTOR, StationGrid.Kind.HEAVY]
 	for i: int in showcase.mounts.size():
 		var m: TurretMount = showcase.mounts[i]
-		assert_false(station.grid.mounts.has(m), "%s is not one of the 23" % m.mount_name)
+		assert_false(station.grid.mounts.has(m), "%s is not one of the grid's" % m.mount_name)
 		assert_gt(m.slot(), -1, "%s holds a core slot" % m.mount_name)
 		assert_eq(int(scene.sim.core.turret_kind(m.slot())), kinds[i], "%s's kind in the core" % m.mount_name)
 		var state: Dictionary = m.rig_state()
@@ -129,7 +129,7 @@ func test_the_showcase_is_four_turrets_beside_the_23_mounts_and_starts_stowed() 
 		assert_false(bool(state["ready"]))
 		assert_true(bool(state["stows"]))
 	var slots: PackedInt32Array = scene.sim.core.grid_points()[0]
-	assert_eq(slots.size(), 23, "the showcase's turrets are no points an attacker aims at")
+	assert_eq(slots.size(), 17, "the showcase's turrets are no points an attacker aims at")
 	assert_eq(showcase.out_count(), 0)
 	assert_string_contains(showcase.text(), "SC1 small (stowed, 0 shots)")
 	assert_string_contains(String(DebugConsole.registry.read("grid.showcase")["value"]), "SC4 heavy (stowed")

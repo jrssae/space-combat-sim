@@ -20,8 +20,6 @@ func _section() -> Dictionary:
 				"cargo_bay_release": [0.0, 346.0, -4640.0], "cargo_bay_entry": [0.0, 346.0, -3535.0],
 				"cargo_bay_path": [[0.0, 346.0, -4640.0], [0.0, 346.0, -3580.0], [0.0, 346.0, -3535.0]]},
 		"launch_clearance": {"blocked_sectors_deg": [[58.5, 126.5]], "clear_distance_m": 250.0, "margin_deg": 10.0},
-		"grid_mounts": [{"name": "H1", "kind": "heavy_cannon", "body": "frame", "position": [-45.0, 375.0, -3485.0],
-				"up": [0.0, 0.9915, -0.1302]}],
 		"lights": [{"name": "beacon_bow_port", "kind": "beacon", "body": "frame", "position": [-53.5, 329.0, -3999.5],
 				"colour": "#FF2A1A", "blink": true},
 			{"name": "ring_fwd_band_fore", "kind": "ring", "body": "drum", "position": [0.0, 417.5, -1200.0], "colour": "#FFF4E0",
@@ -55,8 +53,7 @@ func test_reads_every_kind_in_its_bodys_frame() -> void:
 	assert_eq(hp.cargo_bay["body"], StationHardpoints.FRAME)
 	assert_eq(hp.cargo_bay["cargo_bay_entry"], Vector3(0.0, 346.0, -3535.0))
 	assert_eq((hp.cargo_bay["cargo_bay_path"] as Array).size(), 3)
-	assert_eq(hp.mount("H1")["kind"], "heavy_cannon")
-	assert_true(hp.mount("H1")["position"] is Vector3)
+	assert_true(hp.grid_mounts.is_empty(), "the grid's mounts are not the manifest's (use_grid_layout)")
 	assert_eq(hp.lights_of("beacon").size(), 1)
 	assert_true(hp.lights_of("beacon")[0]["blink"])
 	assert_true((hp.lights_of("ring")[0]["colour"] as Color).is_equal_approx(Color.html("#FFF4E0")))
@@ -90,10 +87,10 @@ func test_a_drum_point_turns_with_the_drum() -> void:
 func test_a_broken_section_is_refused() -> void:
 	assert_false(StationHardpoints.from_manifest({}).valid)
 	var bad: Dictionary = _section()
-	bad["hardpoints"]["grid_mounts"][0]["body"] = "hull"
+	bad["hardpoints"]["lights"][0]["body"] = "hull"
 	var hp: StationHardpoints = StationHardpoints.from_manifest(bad)
 	assert_false(hp.valid)
-	assert_string_contains(hp.error, "grid_mounts")
+	assert_string_contains(hp.error, "lights")
 	bad = _section()
 	bad["hardpoints"]["cobra_bays"][0]["release"] = [1.0, 2.0]
 	assert_string_contains(StationHardpoints.from_manifest(bad).error, "release")
@@ -110,7 +107,8 @@ func test_the_generated_station_reads() -> void:
 	assert_eq(hp.cobra_bays.size(), 24)
 	for wing: String in ["alpha", "beta", "delta", "zeta"]:
 		assert_eq(hp.bays_of(wing).size(), 6, wing)
-	assert_eq(hp.grid_mounts.size(), 23)
+	assert_eq(hp.use_grid_layout(Station.ASSET_ID), "")
+	assert_eq(hp.grid_mounts.size(), 17, "Q164's mounts")
 	assert_false(hp.tour("cobra_arm").is_empty())
 	assert_false(hp.main_docking_bay.is_empty())
 	assert_false(hp.cargo_bay.is_empty())

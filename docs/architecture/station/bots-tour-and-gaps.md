@@ -36,8 +36,9 @@ data/station/bot_points.json     the crew's tunables, roads, patrol areas and wo
   cinematic camera, captioned in the lower letterbox bar, never under 1 s. A stop is a tour hardpoint or a view of its own; its
   move is one of five templates in fractions of the camera-to-subject distance, drawn per stop from a seeded shuffle bag. Shots
   are placed from the station's pose every frame, so they are rebase-proof, and the Cobra arm's stop rides the drum.
-- **Defense stops (M7-T57).** `defense_grid` stands 85 m ahead of an arm head and shows L1, L2 and I1 from the front;
-  `heavy_cannons` films H1, H2 and I5 from 130 m ahead and above the bow tower, lit by `StationGridLights` (§20.3). Captions say
+- **Defense stops (M7-T57, moved to Q164's mounts in M10-T150).** `defense_grid` films the bow deck's S2 rapid guns and
+  interceptor from high off its port bow; `heavy_cannons` the ramp's heavy turret and S3 twins from high off its starboard bow,
+  lit by `StationGridLights` (§20.3). Captions say
   "Defense". Tests: `test_tour_book`, `test_tour_defense`, `test_station_tour`.
 - **Scenarios.** `station_launch` (the player on Alpha 3 with three wingmen, launched from the bay) and `station_showcase` (the
   same launch, then free flight with the bots, a Saturn at the cargo bay and `tour`; in the New game list).

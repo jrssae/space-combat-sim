@@ -1,7 +1,7 @@
 extends GutTest
 ## The interceptor battery's own model (M7-T42): its three parts load from the asset's part files, hang from the mount as
-## `TurretMount` turns them (the pedestal fixed, the yoke on `yaw`, the barrels on `pitch` at the trunnion), its four muzzles come
-## from the manifest, and every one of the station's nine batteries wears it while the light and heavy guns keep the Saturns'.
+## `TurretMount` turns them (the pedestal fixed, the yoke on `yaw`, the barrels on `pitch` at the trunnion), and its four muzzles
+## come from the manifest. The station's grid no longer wears it (Q164: the deployable turrets).
 
 const ASSET: String = "grid_interceptor_battery"
 const HINT: String = "run scripts/gen_assets.sh and import first"
@@ -66,27 +66,3 @@ func test_the_parts_hang_from_the_mount_and_turn_as_the_core_aims() -> void:
 	assert_not_null((mount.pitch.get_node(^"Barrels") as MeshInstance3D).material_override, "and its barrels")
 	mount.knocked_out = false
 	assert_null(mount.pedestal.material_override, "its own look back when repaired")
-
-
-func test_every_battery_on_the_station_wears_it_and_the_guns_keep_theirs() -> void:
-	if _model().is_empty():
-		return
-	var station := Station.new()
-	if not station.build():
-		station.free()
-		pending("the babylon5_station_ref asset is not generated (%s)" % HINT)
-		return
-	var batteries: int = 0
-	for mount: TurretMount in station.grid.mounts:
-		if mount.grid_kind == StationGrid.Kind.INTERCEPTOR:
-			batteries += 1
-			assert_not_null(mount.pedestal, "%s has the battery's pedestal" % mount.mount_name)
-			assert_not_null(mount.yaw.get_node_or_null(^"Yoke"), "%s has its bracket" % mount.mount_name)
-			assert_not_null(mount.pitch.get_node_or_null(^"Barrels"), "%s has its barrels" % mount.mount_name)
-			assert_almost_eq(mount.basis.get_scale().x, 1.0, 1e-4, "%s at the model's own size" % mount.mount_name)
-			assert_almost_eq(mount.barrel_m, 8.4, 1e-4, "%s reaches as far as its barrels" % mount.mount_name)
-		elif mount.grid_kind == StationGrid.Kind.LIGHT:
-			assert_null(mount.pedestal, "%s is a light gun: no pedestal" % mount.mount_name)
-			assert_not_null(mount.yaw.get_node_or_null(^"Base"), "%s keeps the Saturns' turret" % mount.mount_name)
-	assert_eq(batteries, 9, "D75's nine interceptor batteries")
-	station.free()

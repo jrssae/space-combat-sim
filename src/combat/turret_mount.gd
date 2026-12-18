@@ -37,7 +37,7 @@ var faction: StringName = Factions.NEUTRAL:
 ## The body the core binds the mount to (its row gives the pose each tick); null means the parent ship. The station's mounts
 ## hang from its visuals but bind to its frame or drum body (M7-T07).
 var host: Node3D = null
-## 0 a ship's turret (M5-T21); 1, 2 or 3 one of the station grid's light pulse turrets, heavy cannons or interceptor batteries
+## 0 a ship's turret (M5-T21); 1 to 4 one of the station grid's kinds: twin turrets, heavy cannons, interceptors or rapid guns
 ## (`StationGrid.Kind`, the core's `grid_kernels::MOUNT_*`).
 var grid_kind: int = 0
 ## An interceptor battery's barrels (M7-T41): the trunnion in the yaw frame and each muzzle in the pitch frame, metres, fired in
@@ -58,6 +58,9 @@ var last_barrel: int = -1
 ## The rest direction (azimuth 0) in the ship's frame for a mount that looks out of a bay; zero keeps the ship's nose laid flat
 ## on the base (`base_basis`).
 var forward: Vector3 = Vector3.ZERO
+## How high the barrels rest above the base, degrees: a gun leaning on a slope resting toward its body's zenith. 0 rests them
+## level (or on the arc's floor).
+var rest_elevation_deg: float = 0.0
 ## The moving parts of a turret that stows (`TurretRig`), null for a plain turret.
 var rig: TurretRig = null
 ## Knocked out (a grid mount whose health is gone, M7-T07): the core neither picks nor fires for it, and its model goes dark.
@@ -315,13 +318,19 @@ static func _vec3(v: Variant) -> Vector3:
 
 # A knocked-out mount's model is dark (burnt), its own look when repaired.
 func _show_knocked_out() -> void:
+	var look: Material = _burnt() if knocked_out else null
 	if pedestal != null:
-		pedestal.material_override = _burnt() if knocked_out else null
+		pedestal.material_override = look
+	if rig != null:  # a rig's parts hang at any depth under the mount; its lens glows keep their own look
+		for node: Node in find_children("*", "MeshInstance3D", true, false):
+			if not String(node.name).begins_with("LensGlow"):
+				(node as MeshInstance3D).material_override = look
+		return
 	for holder: Node3D in [yaw, pitch]:
 		for child: Node in holder.get_children():
 			var mesh := child as MeshInstance3D
 			if mesh != null:
-				mesh.material_override = _burnt() if knocked_out else null
+				mesh.material_override = look
 
 
 

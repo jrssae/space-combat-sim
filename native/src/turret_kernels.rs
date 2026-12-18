@@ -193,9 +193,10 @@ impl Mounts {
         self.rig[slot].is_none_or(|r| r.ready())
     }
 
-    /// Where `slot`'s barrels rest: level, or the arc's floor when that lies higher.
+    /// Where `slot`'s barrels rest: level, or the arc's floor or its rig's own rest when that lies higher.
     pub fn rest_elevation(&self, slot: usize) -> f64 {
-        self.min_elevation[slot].max(0.0).min(FRAC_PI_2)
+        let floor = self.min_elevation[slot].max(0.0);
+        self.rig[slot].map_or(floor, |r| floor.max(r.rest_elevation)).min(FRAC_PI_2)
     }
 
     /// Turns `slot`'s rest direction (azimuth 0) to `forward` (its body's frame) laid flat on its base; a direction along the

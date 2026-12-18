@@ -65,6 +65,23 @@ impl ScsSimCore {
         true
     }
 
+    /// How high a mount's barrels rest above its base, degrees (0 to 90): a gun on a slope resting toward its body's zenith.
+    /// The rest never lies below the arc's floor. A mount out with no target turns to it at once; one stowed comes out to it.
+    /// Set before `set_turret_deploy`. False for no mount.
+    #[func]
+    fn set_turret_rest(&mut self, slot: i64, elevation_deg: f64) -> bool {
+        let Some(s) = self.mount_slot(slot) else {
+            return false;
+        };
+        let m = &mut self.turrets.mounts;
+        m.rig_mut(s).rest_elevation = elevation_deg.clamp(0.0, 90.0).to_radians();
+        if m.target[s] == 0 && m.ready(s) {
+            m.azimuth[s] = 0.0;
+            m.elevation[s] = m.rest_elevation(s);
+        }
+        true
+    }
+
     /// A mount's rest direction (azimuth 0) in its body's frame, laid flat on its base: where a gun in a bay looks out. False
     /// for no mount or a direction along the base's axis.
     #[func]

@@ -1,0 +1,31 @@
+{
+  "_doc": "The defense grid's mounts on the reference Babylon 5 (Q164): one entry a mount, read by StationHardpoints.use_grid_layout. Positions are the pivot in the named body's frame (the frame piece: +y up, the bow tip at z -10274.77); `up` is the base's normal (its lean) and `forward` the way the turret's bay looks, its rest direction (resting level); the heavy cannon gives `rest` instead, where its barrels point at rest (the station's zenith, Q166), its base still leaning with the ramp. `kind` picks the turret: light_pulse the twin turret, rapid_fire the rapid gun, interceptor and heavy_cannon. The wall mounts (W1, W2) are set into the spine's side walls, their floor level and their mouth facing outboard. `left_out` holds the places Q164 held back (the ring's twins E2, the cone's rapids C2 and a second pair on the aft tower C1b): move a line into `mounts` to build it.",
+  "station": "babylon5_station_ref",
+  "mounts": [
+    {"name": "S1-Ts", "kind": "light_pulse", "body": "frame", "position": [340.0, 965.35, -8824.77], "up": [0.0, 0.9866, -0.1633], "forward": [1.0, 0.0, 0.0]},
+    {"name": "S1-Tp", "kind": "light_pulse", "body": "frame", "position": [-340.0, 965.35, -8824.77], "up": [0.0, 0.9866, -0.1633], "forward": [-1.0, 0.0, 0.0]},
+    {"name": "S1-I", "kind": "interceptor", "body": "frame", "position": [-20.0, 1062.69, -8304.77], "up": [0.0, 0.9825, -0.1865], "forward": [-1.0, 0.0, 0.0]},
+    {"name": "S2-Rs", "kind": "rapid_fire", "body": "frame", "position": [288.0, 1196.27, -7449.77], "up": [0.0, 1.0, 0.0], "forward": [1.0, 0.0, 0.0]},
+    {"name": "S2-Rp", "kind": "rapid_fire", "body": "frame", "position": [-288.0, 1196.27, -7449.77], "up": [0.0, 1.0, 0.0], "forward": [-1.0, 0.0, 0.0]},
+    {"name": "S2-I", "kind": "interceptor", "body": "frame", "position": [-20.0, 1196.27, -7524.77], "up": [0.0, 1.0, 0.0], "forward": [-1.0, 0.0, 0.0]},
+    {"name": "S3-Ts", "kind": "light_pulse", "body": "frame", "position": [304.0, 1284.12, -6224.77], "up": [0.0, 0.9636, -0.2675], "forward": [1.0, 0.0, 0.0]},
+    {"name": "S3-Tp", "kind": "light_pulse", "body": "frame", "position": [-304.0, 1284.12, -6224.77], "up": [0.0, 0.9636, -0.2675], "forward": [-1.0, 0.0, 0.0]},
+    {"name": "S3-H", "kind": "heavy_cannon", "body": "frame", "position": [0.0, 1420.31, -6299.77], "up": [0.0, 0.9393, -0.343], "rest": [0.0, 1.0, 0.0]},
+    {"name": "W1-Ts", "kind": "light_pulse", "body": "frame", "position": [287.61, 1292.0, -4925.06], "up": [0.0, 1.0, 0.0], "forward": [0.9894, 0.0, -0.1455]},
+    {"name": "W1-Tp", "kind": "light_pulse", "body": "frame", "position": [-287.6, 1292.0, -4925.06], "up": [0.0, 1.0, 0.0], "forward": [-0.9894, 0.0, -0.1455]},
+    {"name": "W2-Rs", "kind": "rapid_fire", "body": "frame", "position": [341.12, 1280.0, -3972.85], "up": [0.0, 1.0, 0.0], "forward": [0.9871, 0.0, 0.1599]},
+    {"name": "W2-Rp", "kind": "rapid_fire", "body": "frame", "position": [-341.12, 1280.0, -3972.85], "up": [0.0, 1.0, 0.0], "forward": [-0.9871, 0.0, 0.1599]},
+    {"name": "C1-Ts", "kind": "light_pulse", "body": "frame", "position": [108.0, 1569.36, 2200.23], "up": [0.0, 1.0, 0.0], "forward": [0.0, 0.0, 1.0]},
+    {"name": "C1-Tp", "kind": "light_pulse", "body": "frame", "position": [-108.0, 1569.36, 2200.23], "up": [0.0, 1.0, 0.0], "forward": [0.0, 0.0, 1.0]},
+    {"name": "E1-Ts", "kind": "light_pulse", "body": "frame", "position": [384.0, 783.66, -9374.77], "up": [0.2348, -0.9719, -0.0127], "forward": [1.0, 0.0, 0.0]},
+    {"name": "E1-Tp", "kind": "light_pulse", "body": "frame", "position": [-380.0, 782.71, -9374.77], "up": [-0.2341, -0.9721, -0.0125], "forward": [-1.0, 0.0, 0.0]}
+  ],
+  "left_out": [
+    {"name": "E2-Ts", "kind": "light_pulse", "body": "frame", "position": [120.0, -891.84, 7375.23], "up": [0.1286, -0.9917, 0.0], "forward": [1.0, 0.0, 0.0]},
+    {"name": "E2-Tp", "kind": "light_pulse", "body": "frame", "position": [-120.0, -891.84, 7375.23], "up": [-0.1286, -0.9917, 0.0], "forward": [-1.0, 0.0, 0.0]},
+    {"name": "C2-Rs", "kind": "rapid_fire", "body": "frame", "position": [144.0, 548.92, 3650.23], "up": [0.2475, 0.9474, 0.2028], "forward": [0.0, 0.0, 1.0]},
+    {"name": "C2-Rp", "kind": "rapid_fire", "body": "frame", "position": [-144.0, 548.92, 3650.23], "up": [-0.2475, 0.9474, 0.2028], "forward": [0.0, 0.0, 1.0]},
+    {"name": "C1b-Ts", "kind": "light_pulse", "body": "frame", "position": [108.0, 1538.32, 2465.23], "up": [0.0, 1.0, 0.0], "forward": [0.0, 0.0, 1.0]},
+    {"name": "C1b-Tp", "kind": "light_pulse", "body": "frame", "position": [-108.0, 1538.32, 2465.23], "up": [0.0, 1.0, 0.0], "forward": [0.0, 0.0, 1.0]}
+  ]
+}

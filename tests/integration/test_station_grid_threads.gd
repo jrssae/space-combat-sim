@@ -40,10 +40,10 @@ func _run(mode: StringName, threads: int) -> Dictionary:
 		await scene.free_scene(get_tree())
 		return {}
 	scene.world.spawn(station, scene.world.to_universe(Vector3.ZERO))
-	# 1.6 km off the bow, above the spike: in the light guns', the heavy cannons' and the interceptors' reach.
-	var bow: Vector3 = station.to_world(station.hardpoints.mount("H1")["position"], StationHardpoints.FRAME)
+	# Above and ahead of the bow deck's first step: its twin turrets the nearest mounts, in their and the interceptors' reach.
+	var bow: Vector3 = station.to_world(station.hardpoints.mount("S1-I")["position"], StationHardpoints.FRAME)
 	for i: int in 6:
-		var at: Vector3 = bow + Vector3(-250.0 + 100.0 * i, 300.0 + 40.0 * i, -900.0)
+		var at: Vector3 = bow + Vector3(-250.0 + 100.0 * i, 400.0 + 40.0 * i, -700.0)
 		scene.ship(RAIDER, Factions.RAIDERS, "RAIDER %d" % (i + 1), at, RAIDER_AI, 71 + i, false,
 				Basis.looking_at(Vector3.BACK, Vector3.UP))
 	for c: Combatant in scene.ships:
@@ -59,7 +59,7 @@ func _run(mode: StringName, threads: int) -> Dictionary:
 		commands.append(int(scene.sim.core.commands_digest()))
 		turrets.append(int(scene.sim.core.turret_digest()))
 	var r: PackedInt64Array = station.grid.readouts()
-	var out: Dictionary = {"rows": rows, "commands": commands, "turrets": turrets, "gun_shots": r[0] + r[1],
+	var out: Dictionary = {"rows": rows, "commands": commands, "turrets": turrets, "gun_shots": r[0] + r[1] + r[6],
 			"intercepts": r[2], "free": station.grid.free_sides().has(String(Factions.RAIDERS))}
 	await scene.free_scene(get_tree())
 	return out

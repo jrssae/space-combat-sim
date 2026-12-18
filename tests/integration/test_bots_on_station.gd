@@ -127,13 +127,13 @@ func test_battle_sends_a_bot_to_each_damaged_area_and_a_turret_comes_back() -> v
 	station.grid.mount_repaired.connect(func(mount_name: String) -> void: repaired.append(mount_name))
 	var results: Array[ConsoleResult] = DebugConsole.registry.execute("bots battle 6")
 	assert_true(results[0].ok, "; ".join(results[0].lines))
-	var l10: int = station.grid.health.index_of("L10")
-	assert_true(station.grid.mounts[l10].knocked_out, "the battle knocked L10 out")
+	var w1: int = station.grid.health.index_of("W1-Ts")
+	assert_true(station.grid.mounts[w1].knocked_out, "the battle knocked W1-Ts out")
 	_run_fleet(1.0)
 	assert_eq(fleet.crew.repair_out(), 6, "one bot for each of the six damaged areas")
-	_run_fleet_until(func() -> bool: return not station.grid.mounts[l10].knocked_out, 1200.0)
-	assert_false(station.grid.mounts[l10].knocked_out, "repaired above zero, L10 works again")
-	assert_has(repaired, "L10")
+	_run_fleet_until(func() -> bool: return not station.grid.mounts[w1].knocked_out, 1200.0)
+	assert_false(station.grid.mounts[w1].knocked_out, "repaired above zero, W1-Ts works again")
+	assert_has(repaired, "W1-Ts")
 	assert_gt(fleet.crew.repaired_hp, 0.0)
 
 

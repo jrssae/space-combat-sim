@@ -12,11 +12,14 @@ native/src/turret_rows.rs        + add_grid_mount, set_grid_free, grid_free_side
                                  turret_out, grid_points, set_battery_barrels, set_turret_lift, set_turret_burst; step_turrets
                                  runs the batteries; note_attackers sets the latch
 native/src/surface.rs            + enters_from_outside: a line entering a volume its start is not inside
-src/world/station_grid.gd        StationGrid: D75's 23 mounts from the hardpoints, their models, flashes, provider and command `grid`
-src/world/station_grid_lights.gd StationGridLights (M7-T57): a flood emitter ahead of and above H1, H2 and I5; provider `grid_lights`
+src/world/station_grid.gd        StationGrid: the 17 mounts of data/station/grid_mounts.json (Q164), their turrets, flashes,
+                                 provider and command `grid`
+src/world/station_grid_lights.gd StationGridLights (M7-T57): a flood emitter ahead of and above S3-H, S1-I and S2-I; provider
+                                 `grid_lights`
 src/combat/turret_mount.gd       + host (the body a mount binds to), grid_kind, the intercepted signal, knocked_out
 src/world/grid_mount_health.gd   GridMountHealth: each mount's own health, worn down by hits near it (pure)
-assets/weapons/grid_*.tres       the light pulse turret, the heavy cannon and the interceptor battery
+assets/weapons/grid_*.tres       the twin turret, the rapid gun, the heavy turret and the interceptor turret (and the older
+                                 light pulse, heavy cannon and battery, no longer mounted)
 ```
 
 The batteries' model (incoming fire, choice, barrels, cover, the pulse sweep) is shared with the capitals' interceptors since
@@ -90,9 +93,8 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
 - **Friendly bolts stop on the station.** `Damageable.stops_friendly_bolts` (the station's two hulls): `HitResolver` keeps a
   big hull's surface pair for a bolt that cannot hurt it, and such a bolt is spent with its flash and nothing else (no damage,
   no attacker note, no `hit_resolved`; `HitResolver.friendly_stops` counts them). Other friendly hulls still let bolts through.
-- **Visuals and sound.** The light guns wear the Saturns' turret model (T27) at 2, the heavy cannons their oval gun
-  (`grid_heavy_cannon`, M7-T43) and the batteries their own (M7-T42), each from `StationGrid.MODEL_ASSETS`,
-  hung from the frame's visual piece or the drum's visual pivot (so the far dress shrinks them with the station and the drum's
+- **Visuals and sound.** Each mount wears its kind's deployable turret (`StationGrid.TURRETS`, the rig below; until M10-T150
+  the Saturns' turret, the oval heavy gun and the battery model), hung from the frame's visual piece or the drum's visual pivot (so the far dress shrinks them with the station and the drum's
   turn carries them); a gun's shot flashes its barrel through the World's `MuzzleFlashPool`. A battery's pulse glows blue-white
   at the muzzle of the barrel that fired (`TurretMount.last_barrel`, the flash pool's per-flash tint), and where a pulse meets a
   projectile a small `ImpactFlash` and a scatter of sparks (`FxSpecs.INTERCEPT`, whose emitters own their process material,
@@ -101,12 +103,12 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   chase view's bolt enlargement never draws a bolt longer than 40 m (`BoltMesh.drawn_scale`), so the heavy pulse leaves its barrel
   and ends at its target, and a hit's flash grows with its damage past 40 (`ImpactFlash.size_for`, at most 9 times; M7-T51,
   `test_heavy_cannon`). The bow faces away from the sun, so `StationGridLights` (always on) hangs a warm `LightEmitter` 24 m ahead
-  of and 16 m above H1, H2 and I5 in the `LightRig`'s competition, as the bays' lamps are (M7-T57, `test_station_grid_lights`).
-- **Knocked-out mounts** (maintainer, after T07). Each of the 23 mounts has its own health (`GridMountHealth`: light 300,
+  of and 16 m above S3-H, S1-I and S2-I in the `LightRig`'s competition, as the bays' lamps are (M7-T57, `test_station_grid_lights`).
+- **Knocked-out mounts** (maintainer, after T07). Each mount has its own health (`GridMountHealth`: twin 300, rapid 300,
   heavy 4 000, interceptor 200). `StationHits.route` passes every hit to `StationDamage.hit` (the grid's mounts) beside the section's share: a
-  mount on the hit body within its radius of the hit (30, 45, 25 m) loses the hit's damage. At zero `TurretMount.knocked_out`
+  mount on the hit body within its radius of the hit (twin 30, heavy 45, interceptor 25, rapid 45 m) loses the hit's damage. At zero `TurretMount.knocked_out`
   sets `Mounts.out` in the core (`set_turret_out`, which also drops its target): the pick job, the gun step and the batteries
-  skip the slot, so it neither picks nor fires; its model wears a dark material; `mount_knocked_out` fires once. Only
+  skip the slot, so it neither picks nor fires; its model goes dark (every mesh but the lens glows); `mount_knocked_out` fires once. Only
   `StationGrid.repair(name | "all")` (a mission, or `grid repair`) brings it back (`mount_repaired`). The wear is per hit, so
   it is GDScript; the per-tick skip is native, and `turret_digest` hashes the flag.
 - **Deployable turrets and the showcase (M10-T150).** A turret whose model carries a rig (`TurretRig`, the manifest's
@@ -124,9 +126,11 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   - `turret_poses(now)`: five floats a slot (azimuth, elevation, deploy, charge, next barrel); `FramePasses` poses each model
     from them, and only the lenses of the volley about to fire glow.
   - Kind `rapid_fire` is `MOUNT_RAPID` (4): fighters first.
+  - `set_turret_rest(slot, deg)` (`Rig::rest_elevation`): barrels that rest that high over the base (never under the arc's
+    floor); they come out to it and turn back to it before they stow. Unset, the rest is level, as before.
 
   `StationGridShowcase` (`data/station/grid_showcase.json`) stands one of each on the reference Babylon 5's deck aft of the
-  bow tower: four grid mounts beside D75's 23, set `aside` (`set_turret_aside`: no point in `grid_points`; no health, no
+  bow tower: four grid mounts beside the station's 17, set `aside` (`set_turret_aside`: no point in `grid_points`; no health, no
   lights) and stowed at the start. They answer to `grid showcase` alone. Each holds `Mounts::only` (`set_turret_only`: 0 the
   grid's rules; a body's id for a gun or a shooter's id for an interceptor, taken whatever the latch says; negative, nothing)
   at nothing until the showcase gives a target: a drone no hit harms, a raider, or missiles. Every pass the interceptor is
@@ -135,6 +139,15 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   pairs, a side every 0.5 s; the rapid gun one barrel every 1/6 s; the interceptor one barrel every 0.25 s after a 0.1 s
   lens glow; the heavy gun three shots 0.35 s apart, each after a 0.3 s glow in the bore, a burst every 9.25 s.
   `test_station_grid_showcase`, `turret_kernels/rig/tests.rs`.
+- **The layout (Q164, M10-T150).** `data/station/grid_mounts.json`, read by `StationHardpoints.use_grid_layout` (the station's
+  manifest no longer names grid mounts): one line a mount, `kind`, `body`, `position`, `up` (the base's lean) and `forward` (the
+  way its bay looks, resting level) or `rest` (where its barrels rest). 17 mounts on the frame: S1 twins and an interceptor on
+  the bow deck, S2 rapids and an interceptor, S3 twins and the heavy turret on the 20 degree ramp (the heavy's base leans with
+  it, its barrels rest on the zenith, Q166), W1 twins and W2 rapids set into the spine's side walls facing outboard, C1 twins on
+  the aft tower facing aft, E1 twins under the bow's prongs. `left_out` keeps the places held back (the ring's twins E2, the
+  cone's rapids C2, a second aft pair C1b): moving a line into `mounts` builds it. The grid's mounts start out and stow while
+  the grid is off (`StationGrid.set_on`). Balance on this layout is M10-T157's (`test_station_grid_balance` fails it today).
+  `test_station_grid_layout`.
 - **Mounts as target points** (for T10's raids). `ScsSimCore.grid_points()` gives `[slots, kinds, World places, alive]` for
   every grid mount in slot order from the rows as they stand (`grid_kernels::mount_points`; alive = bound to a usable row,
   live and not knocked out); `StationGrid.sub_points()` gives the same per mount with its name. T10 reads them; nothing
