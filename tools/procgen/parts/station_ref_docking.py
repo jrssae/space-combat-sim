@@ -32,6 +32,7 @@ from ..core.geometry import Material, Mesh
 from ..core.near_props import PropGroup, PropKind
 from . import station_props as sp
 from . import station_ref_collision as sc
+from ..core.portable_math import hypot
 
 FRAME_PITCH_M = 20.0  # the model's tunnel frames, middle to middle
 MOUTH_FRAME_Z = 1293.5  # the middle of the mouth's own frame
@@ -135,7 +136,7 @@ def back_wall_tile(positions: np.ndarray, atlas_uvs: np.ndarray) -> WallTile:
     c = positions.mean(axis=1)
     n = np.cross(positions[:, 1] - positions[:, 0], positions[:, 2] - positions[:, 0])
     length = np.maximum(np.linalg.norm(n, axis=1), 1e-9)
-    pick = (np.abs(c[:, 2] - sc.TUNNEL_DOORS_Z) < 0.5) & (n[:, 2] / length < -0.99) & (np.hypot(c @ long, c @ short) < BACK_WALL_R)
+    pick = (np.abs(c[:, 2] - sc.TUNNEL_DOORS_Z) < 0.5) & (n[:, 2] / length < -0.99) & (hypot(c @ long, c @ short) < BACK_WALL_R)
     if not pick.any():
         raise ValueError("no back wall in the tunnel")
     corners = positions[pick].reshape(-1, 3)

@@ -24,6 +24,7 @@ import numpy as np
 
 from ..core.geometry import Material, Mesh
 from ..core.near_props import PropGroup, PropKind
+from ..core.portable_math import tanh
 from ..styles.earth_alliance_station import BAY_GLOW, lin
 from . import station_props as sp
 from . import station_ref as ref
@@ -281,7 +282,7 @@ def _flat(column: int):
 
     def uv(axis: int, side: int, p: np.ndarray) -> list[float]:
         a, b = [i for i in range(3) if i != axis]
-        return [u0 + (u1 - u0) * (0.5 + 0.5 * math.tanh(0.02 * p[a])), v0 + (v1 - v0) * (0.5 + 0.5 * math.tanh(0.02 * p[b]))]
+        return [u0 + (u1 - u0) * (0.5 + 0.5 * tanh(0.02 * p[a])), v0 + (v1 - v0) * (0.5 + 0.5 * tanh(0.02 * p[b]))]
 
     return uv
 

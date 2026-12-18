@@ -30,6 +30,7 @@ from ..core import bleed, coplanar, uv_atlas
 from ..core import civilian as cv
 from ..core.civilian import CENTRE, RIGHT, Piece
 from ..core.geometry import Mesh, assign_material_by_predicate, ellipsoid_cap, lathe, rotation_x
+from ..core.portable_math import hypot
 from ..styles import Material, Style
 from . import Anchor, Collision, Part, layouts, slabs
 from .narn import LoftSolid
@@ -395,7 +396,7 @@ def engine(style: Style, full: bool = False) -> list[Piece]:
     floor = float(inner[0][0, 2])
     cup = rings_of("cup", True)
     opening = np.array([[float(np.ptp(r[:, 0])), float(np.ptp(r[:, 1]))] for r in cup]).max(axis=0)
-    in_cup = (np.hypot((cent[:, 0] - AXIS[0]) / (0.5 * opening[0] + 0.05), (cent[:, 1] - AXIS[1]) / (0.5 * opening[1] + 0.05)) <= 1.0) & (
+    in_cup = (hypot((cent[:, 0] - AXIS[0]) / (0.5 * opening[0] + 0.05), (cent[:, 1] - AXIS[1]) / (0.5 * opening[1] + 0.05)) <= 1.0) & (
         cent[:, 2] > floor - 0.01)  # fmt: skip
     mesh = assign_material_by_predicate(mesh, cup_mat, in_cup)
     neck = (cent[:, 2] > NECK_BAND[0]) & (cent[:, 2] < NECK_BAND[1])

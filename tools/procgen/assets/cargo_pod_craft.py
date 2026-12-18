@@ -37,6 +37,7 @@ from ..core.glb import GlbJoint
 from ..core.geometry import Material, Mesh, basis_from_z, box, lathe, rotation_y, tapered_box
 from ..core.manifest import build_manifest, write_manifest
 from ..core.obj import write_obj
+from ..core.portable_math import hypot
 from ..core.seams import Cut, Feature, Hatch, Plates, SeamLayout, Spoke
 from ..core.textured_mesh import TexturedPart, phase_steps, write_textured_mesh
 from ..core.textures import Marking
@@ -333,7 +334,7 @@ def _chequer(points: np.ndarray, normals: np.ndarray, colour_white: bool, side: 
     out = np.zeros(len(p))
     for y in BARREL_Y:
         dx, dy = side * p[:, 0] - ARM_X, p[:, 1] - y
-        near = on & (np.hypot(dx, dy) < 0.3)
+        near = on & (hypot(dx, dy) < 0.3)
         around = np.floor((np.arctan2(dy, dx) + math.pi) * OUTER_BARREL[2] / square)
         along = np.floor((p[:, 2] - z0 + 0.5 * width) / (0.5 * width))
         white = (around + along) % 2 == 0

@@ -23,6 +23,7 @@ import numpy as np
 from ..core.color import linear_to_srgb
 from ..core.geometry import Material, Mesh, rotation_z
 from ..core.near_props import PropGroup, PropKind
+from ..core.portable_math import hypot, tanh
 from ..core.textures import text_coverage
 from ..styles import _hash01
 from ..styles.earth_alliance_station import BAY_GLOW, BAY_RED, BAY_STRENGTH, BAY_TUNNEL, BAY_TUNNEL_STRENGTH, SCHEME, colour, lin
@@ -90,7 +91,7 @@ def _door_cell(number: int, seed: int) -> dict[str, np.ndarray]:
     d = np.full(x.shape, np.inf)
     for (z0, x0), (z1, x1) in zip(line[:-1], line[1:], strict=True):
         t = np.clip(((z - z0) * (z1 - z0) + (x - x0) * (x1 - x0)) / ((z1 - z0) ** 2 + (x1 - x0) ** 2), 0.0, 1.0)
-        d = np.minimum(d, np.hypot(z - z0 - t * (z1 - z0), x - x0 - t * (x1 - x0)))
+        d = np.minimum(d, hypot(z - z0 - t * (z1 - z0), x - x0 - t * (x1 - x0)))
     inside = (np.abs(x) < outer) & (np.abs(z) < half)
     leaf = inside & (d > SEAM_GAP)
     # The slats run across each leaf; the gaps between them are grated and lit from the bay below, and stop short of the teeth.
@@ -112,7 +113,7 @@ def _door_cell(number: int, seed: int) -> dict[str, np.ndarray]:
     ao = np.where(leaf, 1.0, 0.45)
     height = np.where(leaf, 0.0, -0.4) - 0.25 * _smooth(1.0 - (dq - 0.5 * GAP_W) / 0.2) * (leaf & body)  # slats bevelled down to each gap
     # Rivets along each slat's two edges, a metre apart; the leaves' edges worn to bare metal.
-    rivet = leaf & body & ~in_gap & (np.hypot(np.mod(x, 1.0) - 0.5, dq - 0.5 * GAP_W - 0.25) < 0.09)
+    rivet = leaf & body & ~in_gap & (hypot(np.mod(x, 1.0) - 0.5, dq - 0.5 * GAP_W - 0.25) < 0.09)
     height = height + 0.05 * rivet
     worn = leaf & (edge < 0.25)
     albedo = np.where(worn[..., None], np.asarray(colour("machinery"))[None, None, :], albedo)
@@ -286,7 +287,7 @@ def _flat_uv(column: int):
 
     def uv(axis: int, side: int, p: np.ndarray) -> list[float]:
         a, b = [i for i in range(3) if i != axis]
-        return [u0 + (u1 - u0) * (0.5 + 0.5 * math.tanh(0.05 * p[a])), v0 + (v1 - v0) * (0.5 + 0.5 * math.tanh(0.05 * p[b]))]
+        return [u0 + (u1 - u0) * (0.5 + 0.5 * tanh(0.05 * p[a])), v0 + (v1 - v0) * (0.5 + 0.5 * tanh(0.05 * p[b]))]
 
     return uv
 

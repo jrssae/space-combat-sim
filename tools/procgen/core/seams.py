@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..styles import LEGACY_SEAMS, SEAM_DEPTH_SHARE, SEAM_LINE_DARKNESS, SEAM_WIDTH_SHARE, _hash01
+from .portable_math import cbrt, hypot
 
 Vec3 = tuple[float, float, float]
 _INF = float("inf")
@@ -166,7 +167,7 @@ class Spoke(Feature):
     def distance(self, p: np.ndarray, n: np.ndarray) -> np.ndarray:
         a, b = (self.axis + 1) % 3, (self.axis + 2) % 3
         da, db = p[:, a] - self.centre[a], p[:, b] - self.centre[b]
-        radius = np.hypot(da, db)
+        radius = hypot(da, db)
         turn = np.arctan2(db, da) - math.radians(self.angle_deg)
         turn = np.abs((turn + math.pi) % (2.0 * math.pi) - math.pi)
         along = p[:, self.axis]
@@ -184,7 +185,7 @@ class Hoop(Feature):
 
     def distance(self, p: np.ndarray, n: np.ndarray) -> np.ndarray:
         a, b = (self.axis + 1) % 3, (self.axis + 2) % 3
-        return np.abs(np.hypot(p[:, a] - self.centre[a], p[:, b] - self.centre[b]) - self.radius)
+        return np.abs(hypot(p[:, a] - self.centre[a], p[:, b] - self.centre[b]) - self.radius)
 
 
 @dataclass(frozen=True)
@@ -233,7 +234,7 @@ class Hatch(Feature):
         u, v = self._uv(p)
         qx = np.abs(u) - (0.5 * self.size[0] - self.corner_m)
         qy = np.abs(v) - (0.5 * self.size[1] - self.corner_m)
-        return np.hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0)) + np.minimum(np.maximum(qx, qy), 0.0) - self.corner_m
+        return hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0)) + np.minimum(np.maximum(qx, qy), 0.0) - self.corner_m
 
     def distance(self, p: np.ndarray, n: np.ndarray) -> np.ndarray:
         return np.abs(self._signed(p))
@@ -297,7 +298,7 @@ class Plates(Feature):
             a, b = (self.axis + 1) % 3, (self.axis + 2) % 3
             da, db = p[:, a] - self.centre[a], p[:, b] - self.centre[b]
             girth = 2.0 * math.pi * self.radius
-            return np.hypot(da, db), (np.arctan2(db, da) + math.pi) * self.radius, np.zeros(len(p), dtype=np.int64), (cu, girth / self.around)
+            return hypot(da, db), (np.arctan2(db, da) + math.pi) * self.radius, np.zeros(len(p), dtype=np.int64), (cu, girth / self.around)
         if self.wrap == "planar":
             return p @ np.asarray(self.right, dtype=float), p @ np.asarray(self.up, dtype=float), np.zeros(len(p), dtype=np.int64), (cu, cv)
         drop = np.argmax(np.abs(n), axis=1)
@@ -491,7 +492,7 @@ class SeamLayout:
             p = (np.asarray(positions, dtype=float) - origin) @ matrix  # the matrix is orthogonal (times a scale): its transpose undoes the turn
             n = np.asarray(normals, dtype=float) @ matrix
             line = line_m
-            k = float(np.cbrt(abs(np.linalg.det(matrix))))
+            k = float(cbrt(abs(np.linalg.det(matrix))))
             if abs(k - 1.0) > 1e-9:  # a hull built at another size (M10-T69): its layout grows with it, the lines keep their width
                 p, n, line = p / (k * k), n / k, line_m / k
             for f in features:

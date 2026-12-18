@@ -24,6 +24,7 @@ import numpy as np
 from ..core import civilian as cv
 from ..core.color import capture_albedo
 from ..core.context import AssetOutputs, BuildContext
+from ..core.portable_math import hypot
 from ..core.seams import FULL, MAJOR, Hexes, SeamLayout
 from ..core.textures import Marking
 from ..parts import Part
@@ -122,7 +123,7 @@ def _everywhere(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
 def glass_rim(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
     """How far out on the cockpit dome each point sits: the tint lightens towards the rim so the window reads as glass."""
     rim = float(np.abs(np.concatenate(mp.rings_of("cap"))[:, :2]).max())
-    k = np.clip((np.hypot(points[:, 0], points[:, 1]) / rim - GLASS_RIM_FROM) / (1.0 - GLASS_RIM_FROM), 0.0, 1.0)
+    k = np.clip((hypot(points[:, 0], points[:, 1]) / rim - GLASS_RIM_FROM) / (1.0 - GLASS_RIM_FROM), 0.0, 1.0)
     return GLASS_RIM_COVER * k * k * (3.0 - 2.0 * k)
 
 

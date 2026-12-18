@@ -19,6 +19,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..core.portable_math import hypot
+
 STROKE_PITCH_M = 1.6  # bands along a line
 STROKE_WIDTH_M = 0.2  # a band's purple core, half width at its root
 OUTLINE_WIDTHS = 2.8  # the blue outline's half width, in core widths, before a lobe's own ``outline``
@@ -85,7 +87,7 @@ def _layout(p: np.ndarray, lobe: Tube | Sheet, seed: float) -> tuple[np.ndarray,
         cy = np.where(p[:, 1] >= 0.0, lobe.cy, -lobe.cy) if lobe.split_y else np.full(len(p), lobe.cy)
         cx = np.interp(p[:, 2], [z for z, _ in lobe.track], [x for _, x in lobe.track]) if lobe.track else lobe.cx
         dx, dy = p[:, 0] - cx, p[:, 1] - cy
-        r = np.hypot(dx, dy)
+        r = hypot(dx, dy)
         theta = np.arctan2(dy, dx)
         s = p[:, 2]
         best = np.full(len(p), np.inf)

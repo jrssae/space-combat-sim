@@ -15,6 +15,7 @@ import numpy as np
 
 from ..core import collision as col
 from ..core.geometry import rotation_z
+from ..core.portable_math import hypot
 from ..core.sections import SectionCut
 from . import station_ref_shapes as rs
 
@@ -163,7 +164,7 @@ def bow_regions(points: np.ndarray) -> list[rs.Leaf]:
     round the drum's front in sectors, so it stays a hoop."""
     x, y, z = points.T
     (floor, roof), back = CARGO_Y, CARGO_Z[1]
-    r = np.hypot(x, y)
+    r = hypot(x, y)
     collar = (z > COLLAR_Z[0]) & (z < COLLAR_Z[1]) & (y < COLLAR_TOP_Y) & (r < 700.0)
     sector = np.floor(np.arctan2(y, x) / (2.0 * np.pi) * COLLAR_SECTORS).astype(int)
     level = (y > floor) & (y < roof) & ~collar

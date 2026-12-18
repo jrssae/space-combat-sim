@@ -23,6 +23,7 @@ from . import station_ref_collision as sc
 from . import station_ref_cargo_doors as cargo_doors
 from . import station_ref_docking as docking
 from . import station_ref_lights as rl
+from ..core.portable_math import hypot
 from .station_hardpoints import DRUM, FRAME, Frames, _arm_axes, _arm_turn, _r
 
 SCALE = ref.LENGTH_M / 8000.0  # how much longer than the 8 km station
@@ -240,7 +241,7 @@ def launch_clearance(frame_shapes: Sequence[col.Shape]) -> dict:
     centres = hatch_centres()
     z_lo, z_hi = centres[0] - sh.FURY_HALF[1] - FRAME_CLEAR_M, centres[-1] + sh.FURY_HALF[1] + FRAME_CLEAR_M
     over = [s for s in frame_shapes if s.bounds()[1][2] >= z_lo and s.bounds()[0][2] <= z_hi]
-    reach = max((float(np.hypot(*s.corners()[:, :2].T).max()) for s in over), default=cobra.DOOR_R)
+    reach = max((float(hypot(*s.corners()[:, :2].T).max()) for s in over), default=cobra.DOOR_R)
     clear = math.ceil((reach - cobra.DOOR_R) / 10.0) * 10.0 + 10.0
     return {
         "blocked_sectors_deg": blocked_sectors(over, centres, cobra.DOOR_R, clear),

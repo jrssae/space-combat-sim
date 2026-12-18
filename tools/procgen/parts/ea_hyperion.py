@@ -33,6 +33,7 @@ import numpy as np
 
 from ..core import hull_decals
 from ..core.color import srgb_to_linear
+from ..core.portable_math import hypot
 from ..core.textures import Marking
 from ..styles import Style
 from . import capital as cp
@@ -595,7 +596,7 @@ def hull_numbers() -> tuple[cp.Hardpoint, cp.Hardpoint]:
     flat mark square to the beam would sink its aft digit into the hull."""
     span = 0.5 * NUMBER_HEIGHT_M
     w, slope = _lerp(NUMBER_Z, HALF_W), (_lerp(NUMBER_Z + span, HALF_W) - _lerp(NUMBER_Z - span, HALF_W)) / (2.0 * span)
-    n = np.array([1.0, 0.0, -slope]) / np.hypot(1.0, slope)
+    n = np.array([1.0, 0.0, -slope]) / hypot(1.0, slope)
     return tuple(fittings.hull_mark(name, (sx * w, NUMBER_Y, NUMBER_Z), (sx * round(float(n[0]), 5), 0.0, round(float(n[2]), 5)), (0.0, 1.0, 0.0),
                                     NUMBER_HEIGHT_M, colour=NUMBER_INK, text="number", outline=True) for name, sx in (("mark_number_r", 1), ("mark_number_l", -1)))  # type: ignore[return-value]
 

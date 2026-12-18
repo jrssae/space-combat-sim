@@ -24,6 +24,7 @@ from ..core.geometry import (
     sweep_rect,
     unit,
 )
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import Anchor, Collision, Part
 
@@ -314,7 +315,7 @@ class RingPodSpec:
         p = np.asarray(points, dtype=float).reshape(-1, 3)
         z, r = self.outer_profile()
         radius = np.interp(p[:, 2], z, r)
-        inside = np.hypot(p[:, 0], p[:, 1]) < radius - margin
+        inside = hypot(p[:, 0], p[:, 1]) < radius - margin
         return (
             inside
             & (p[:, 2] > self.front_z + self.face_recess + margin)

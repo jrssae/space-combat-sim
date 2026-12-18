@@ -30,6 +30,7 @@ import numpy as np
 from ..core.color import capture_albedo
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh, lathe
+from ..core.portable_math import hypot
 from ..core.sampling import sample_mesh
 from ..core.textured_mesh import TexturedPart, phase_steps
 from ..core.textures import Marking
@@ -360,7 +361,7 @@ def panel_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> 
 def _segment_distance(x: np.ndarray, z: np.ndarray, a: tuple[float, float], b: tuple[float, float]) -> np.ndarray:
     ax, az, dx, dz = a[0], a[1], b[0] - a[0], b[1] - a[1]
     t = np.clip(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0.0, 1.0)
-    return np.hypot(x - ax - t * dx, z - az - t * dz)
+    return hypot(x - ax - t * dx, z - az - t * dz)
 
 
 def chevron_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
@@ -394,7 +395,7 @@ def fin_lamps(spec: FinSpec, sign: float) -> list[tuple[np.ndarray, np.ndarray]]
     """Where the lamps that light a fin's inner face sit and which way they shine (authored frame): at its root, inboard of it,
     shining out at it, so only the face toward the other fin and the hull catches the red, and most of it near the root."""
     x = sign * (spec.x_root - FIN_LAMP_IN_M)
-    return [(np.array([x, spec.root_y + up * FIN_LAMP_RISE, FIN_LAMP_Z]), np.array([sign, up * FIN_LAMP_TILT, 0.0]) / np.hypot(1.0, FIN_LAMP_TILT))
+    return [(np.array([x, spec.root_y + up * FIN_LAMP_RISE, FIN_LAMP_Z]), np.array([sign, up * FIN_LAMP_TILT, 0.0]) / hypot(1.0, FIN_LAMP_TILT))
             for up in (1.0, -1.0)]
 
 

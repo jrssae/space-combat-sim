@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..core.color import linear_to_srgb
+from ..core.portable_math import hypot
 from ..core.seams import Feature, PatchPlates, Plates, Relief, SeamLayout, _keyed_hash, _smooth
 
 
@@ -121,7 +122,7 @@ class PatchTile:
             r = r0 * (0.5 + 0.5 * _keyed_hash(ckey, seed + 631 + k))
             ou = r0 * (2.0 * _keyed_hash(ckey, seed + 641 + k) - 1.0)
             ov = r0 * (2.0 * _keyed_hash(ckey, seed + 651 + k) - 1.0)
-            chip = np.maximum(chip, np.clip((r - np.hypot(u - pu - ou, v - pv - ov)) / texel + 0.5, 0.0, 1.0))
+            chip = np.maximum(chip, np.clip((r - hypot(u - pu - ou, v - pv - ov)) / texel + 0.5, 0.0, 1.0))
         chip *= (_keyed_hash(ckey, seed + 619) < self.chip_share) & inside
         a = np.pi * _keyed_hash(ckey, seed + 661)
         along = (u - pu) * np.cos(a) + (v - pv) * np.sin(a)

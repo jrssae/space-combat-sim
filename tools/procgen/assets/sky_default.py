@@ -38,6 +38,7 @@ from ..core import panorama, rotations
 from ..core.color import blackbody_rgb, lerp, srgb_to_linear
 from ..core.context import AssetOutputs, BuildContext
 from ..core.manifest import build_manifest, write_manifest
+from ..core.portable_math import hypot
 
 ASSET_ID = "sky_default"
 GENERATOR_VERSION = 4  # 4: the star file and the panorama only (M4-T31)
@@ -258,7 +259,7 @@ def generate_nebula(rng: np.random.Generator, count: int, radius: float) -> Blob
     offset = np.radians(
         blobs[blob_id, :2] + rng.normal(0.0, 1.0, (pool, 2)) * blobs[blob_id, 2:3]
     )
-    rho = np.hypot(offset[:, 0], offset[:, 1])
+    rho = hypot(offset[:, 0], offset[:, 1])
     phi = np.arctan2(offset[:, 1], offset[:, 0])
     cand = np.cos(rho)[:, None] * NEBULA_CENTER + np.sin(rho)[:, None] * (
         np.cos(phi)[:, None] * east + np.sin(phi)[:, None] * north

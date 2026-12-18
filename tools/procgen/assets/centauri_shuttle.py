@@ -19,6 +19,7 @@ import numpy as np
 from ..core import civilian as cv
 from ..core.context import AssetOutputs, BuildContext
 from ..core.color import capture_albedo
+from ..core.portable_math import hypot
 from ..core.seams import MAJOR, Feature, Relief, SeamLayout
 from ..core.textures import Marking, value_noise
 from ..parts import Part
@@ -123,9 +124,9 @@ def crest_cover(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
     standing on a short bar: our own sign in the Centauri manner, nose up."""
     p = np.asarray(points, dtype=float)
     u, v = np.abs(p[:, 0]) - CREST_AT[0], CREST_AT[1] - p[:, 2]  # v points to the nose
-    r = np.hypot(u, v)
+    r = hypot(u, v)
     ring = _smooth(0.11 - np.abs(r - CREST_R)) * _smooth(0.65 * CREST_R - v)  # the ring, open over its top
-    outer, inner = np.hypot(u, v + 0.25), np.hypot(u, v + 0.75)
+    outer, inner = hypot(u, v + 0.25), hypot(u, v + 0.75)
     crescent = _smooth(0.95 - outer) * _smooth(inner - 0.95) * _smooth(v + 0.4)  # horns rising towards the nose
     spike = _smooth(0.12 * (1.6 - v) - np.abs(u)) * _smooth(v + 0.2) * _smooth(1.55 - v)
     bar = _smooth(0.1 - np.abs(v + 1.05)) * _smooth(0.7 - np.abs(u))
@@ -179,7 +180,7 @@ def canopy_cover(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
     cover = np.zeros(len(p))
     for oval in cp.SKIN["ovals"]:
         y0, y1, z0, z1 = oval["box"]
-        r = np.hypot((p[:, 1] - 0.5 * (y0 + y1)) / (0.5 * (y1 - y0)), (p[:, 2] - 0.5 * (z0 + z1)) / (0.5 * (z1 - z0)))
+        r = hypot((p[:, 1] - 0.5 * (y0 + y1)) / (0.5 * (y1 - y0)), (p[:, 2] - 0.5 * (z0 + z1)) / (0.5 * (z1 - z0)))
         cover = np.maximum(cover, _smooth((1.0 - r) * 0.5 * (y1 - y0)) * (np.abs(p[:, 0]) > oval["x"][0] - 0.3))
     return DIMPLE_COVER * cover * (np.abs(np.asarray(normals, dtype=float)[:, 0]) > 0.5)
 
@@ -203,7 +204,7 @@ def gold_panel_spots() -> list[tuple[float, float, tuple[float, float]]]:
         for j, share in enumerate((0.3, 0.5, 0.7, 0.88)):
             x = share * w
             clear = (x > cp.SPINE_HALF[0] + 1.0 and not (lo[0] - 0.5 < x < hi[0] + 0.5 and lo[2] - 2.6 < z < hi[2] + 0.4)
-                     and np.hypot(x - CREST_AT[0], z - CREST_AT[1]) > CREST_R + 0.5 and not (z > FINS_FROM_Z - 0.6 and x < FINS_TO_X + 0.4))
+                     and hypot(x - CREST_AT[0], z - CREST_AT[1]) > CREST_R + 0.5 and not (z > FINS_FROM_Z - 0.6 and x < FINS_TO_X + 0.4))
             if clear and (3 * i + 5 * j) % 4 != 0:
                 k = (7 * i + 3 * j) % 5
                 size = (0.45 + 0.15 * k, 0.3 + 0.08 * ((i + j) % 4))

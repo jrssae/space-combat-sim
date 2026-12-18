@@ -15,6 +15,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from ..core.seams import Cut, Feature, Plates, SeamLayout, every, rings
 from ..core.textures import Marking
 from ..styles import _hash01
@@ -37,7 +38,7 @@ def _turn(p: np.ndarray) -> np.ndarray:
 
 def _radial(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     """How squarely each surface point faces out from the axis (1 on a barrel, 0 on a ring's face)."""
-    r = np.maximum(np.hypot(p[:, 0], p[:, 1]), 1e-6)
+    r = np.maximum(hypot(p[:, 0], p[:, 1]), 1e-6)
     return (n[:, 0] * p[:, 0] + n[:, 1] * p[:, 1]) / r
 
 
@@ -122,7 +123,7 @@ def sphere_blue(min_r: float) -> Cover:
     z0, z1, around, cell = SPHERE_CHECKER
 
     def cover(p: np.ndarray, n: np.ndarray) -> np.ndarray:
-        r = np.hypot(p[:, 0], p[:, 1])
+        r = hypot(p[:, 0], p[:, 1])
         turn = _turn(p)
         meridian = np.abs(np.mod(turn * r, 2.0 * math.pi * r / count) - 0.5 * 2.0 * math.pi * r / count) > 0.5 * 2.0 * math.pi * r / count - 0.5 * strip
         girth = np.zeros(len(p), dtype=bool)
@@ -180,7 +181,7 @@ def collar_dark(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     for centre, girth, along, normal in collar_panels():
         d = p - centre
         out |= (np.abs(d @ girth) < 0.5 * length) & (np.abs(d @ along) < 0.5 * width) & (n @ normal > 0.5) & (np.abs(d @ normal) < 6.0)
-    r = np.hypot(p[:, 0], p[:, 1])
+    r = hypot(p[:, 0], p[:, 1])
     turn = _turn(p)
     for a, z0 in collar_strips():
         across = np.abs((turn - a + math.pi) % (2.0 * math.pi) - math.pi) * r
@@ -190,7 +191,7 @@ def collar_dark(p: np.ndarray, n: np.ndarray) -> np.ndarray:
 
 def collar_greebles(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     """The small grey marks along the tech strips."""
-    r = np.hypot(p[:, 0], p[:, 1])
+    r = hypot(p[:, 0], p[:, 1])
     turn = _turn(p)
     out = np.zeros(len(p), dtype=bool)
     for a, z0 in collar_strips():
@@ -269,7 +270,7 @@ def narrow_blue(radius: float, seed: int, stretches: tuple[tuple[float, float], 
                 line = np.abs(across[sel] - 0.5 * width) < 0.5 * DASH_M[2]
                 beat = np.mod(z[sel] - starts[np.maximum(k, 0)], DASH_M[0] + DASH_M[1]) < DASH_M[0]
                 dash[sel] = plate[sel] & dashed & line & beat
-        outward = (_radial(p, n) > 0.6) & (np.hypot(p[:, 0], p[:, 1]) < radius + 4.0)
+        outward = (_radial(p, n) > 0.6) & (hypot(p[:, 0], p[:, 1]) < radius + 4.0)
         return (on & outward & (~plate | dash)).astype(float)
 
     return cover
@@ -279,7 +280,7 @@ def middle_band_blue(z0: float, z1: float, radius: float) -> Cover:
     """The green zone's middle band: blue between two grey rims."""
     def cover(p: np.ndarray, n: np.ndarray) -> np.ndarray:
         z = p[:, 2]
-        on = (z > z0 + MIDDLE_RIM_M) & (z < z1 - MIDDLE_RIM_M) & (np.hypot(p[:, 0], p[:, 1]) > radius - 4.0)
+        on = (z > z0 + MIDDLE_RIM_M) & (z < z1 - MIDDLE_RIM_M) & (hypot(p[:, 0], p[:, 1]) > radius - 4.0)
         return (on & (_radial(p, n) > 0.6)).astype(float)
 
     return cover
@@ -298,7 +299,7 @@ def wide_band_blue(z0: float, z1: float, radius: float) -> Cover:
         middle = (z > z0 + rim + step) & (z < z1 - rim - step)
         edge = np.minimum(z - z0, z1 - z)
         line = np.abs(edge - BAND_LINE_M[0]) < 0.5 * BAND_LINE_M[1]
-        on = (z >= z0) & (z <= z1) & (_radial(p, n) > 0.6) & (np.hypot(p[:, 0], p[:, 1]) > radius - 6.0)
+        on = (z >= z0) & (z <= z1) & (_radial(p, n) > 0.6) & (hypot(p[:, 0], p[:, 1]) > radius - 6.0)
         return (on & (middle | line)).astype(float)
 
     return cover
@@ -334,7 +335,7 @@ BAR_HULL_HALF_M = 12.0  # each bar's dark band on the hull beside its stringer, 
 def bar_band(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     """The dark band each lit bar lays on the green zone's hull either side of its stringer, so the bars read from afar."""
     angle = np.arctan2(p[:, 1], p[:, 0])
-    r = np.hypot(p[:, 0], p[:, 1])
+    r = hypot(p[:, 0], p[:, 1])
     out = np.zeros(len(p), dtype=bool)
     for a, z0, z1 in stringer_bars():
         arc = np.abs((angle - math.radians(a) + math.pi) % (2.0 * math.pi) - math.pi) * r
@@ -445,7 +446,7 @@ def _door_gap(q: np.ndarray) -> np.ndarray:
     centres = np.asarray(st.launch_door_centres())
     along = np.abs(q[:, 2][:, None] - centres[None, :]).min(axis=1) - st.LAUNCH_DOOR_HALF[1]
     across = np.abs(q[:, 0] - st.LAUNCH_STRIP_X) - st.LAUNCH_DOOR_HALF[0]
-    return np.hypot(np.maximum(along, 0.0), np.maximum(across, 0.0))
+    return hypot(np.maximum(along, 0.0), np.maximum(across, 0.0))
 
 
 def door_strip(p: np.ndarray, n: np.ndarray) -> np.ndarray:

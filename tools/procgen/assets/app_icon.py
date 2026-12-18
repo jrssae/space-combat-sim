@@ -23,6 +23,7 @@ import numpy as np
 from ..core.context import AssetOutputs, BuildContext
 from ..core.image import png_bytes
 from ..core.manifest import build_manifest, write_manifest
+from ..core.portable_math import hypot
 
 ASSET_ID = "app_icon"
 GENERATOR_VERSION = 1
@@ -92,13 +93,13 @@ def render_icon(size: int) -> np.ndarray:
         for _ in range(26):
             sx, sy = rng.uniform(0.08, 0.92, 2)
             radius = rng.uniform(0.004, 0.011)
-            glint = np.clip(1.0 - np.hypot(x - sx, y - sy) / radius, 0.0, 1.0)
+            glint = np.clip(1.0 - hypot(x - sx, y - sy) / radius, 0.0, 1.0)
             _over(canvas, np.array([0.85, 0.9, 1.0]), glint * rng.uniform(0.35, 0.9))
 
     # The ring in its own frame: u along the major axis, v across; v < 0 is the far half.
     ring_u, ring_v = _rotate(x - 0.5, y - 0.5, -RING_TILT)
     a, b = RING_RADII
-    rho = np.hypot(ring_u / a, ring_v / b)
+    rho = hypot(ring_u / a, ring_v / b)
     width = RING_WIDTH * (1.6 if small else 1.0)
     ring = np.abs(rho - 1.0) * (a + b) / 2.0 < width / 2.0
     far_half = ring & (ring_v < 0)
@@ -109,7 +110,7 @@ def render_icon(size: int) -> np.ndarray:
     cx, cy = 0.5, 0.49
     craft_u, craft_v = _rotate(x - cx, y - cy, -CRAFT_ANGLE)
     nose, left, right, notch = (0.0, -0.26), (-0.19, 0.19), (0.19, 0.19), (0.0, 0.085)
-    glow_d = np.hypot(craft_u / 0.07, (craft_v - 0.17) / 0.17)
+    glow_d = hypot(craft_u / 0.07, (craft_v - 0.17) / 0.17)
     glow = np.clip(1.0 - glow_d, 0.0, 1.0) ** 1.6
     _over(canvas, GLOW_COLOR, glow * 0.9)
     _over(canvas, CRAFT_LIGHT, _inside_triangle(craft_u, craft_v, nose, left, notch).astype(float))
@@ -120,7 +121,7 @@ def render_icon(size: int) -> np.ndarray:
 
     # The rounded-square outline, as a signed distance to the box.
     qx, qy = np.abs(x - 0.5) - (0.5 - CORNER_RADIUS), np.abs(y - 0.5) - (0.5 - CORNER_RADIUS)
-    outside = np.hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0)) + np.minimum(np.maximum(qx, qy), 0.0) - CORNER_RADIUS
+    outside = hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0)) + np.minimum(np.maximum(qx, qy), 0.0) - CORNER_RADIUS
     canvas *= (outside <= 0.0).astype(float)[..., None]
     rim = (outside <= 0.0) & (outside > -0.012)
     canvas[rim, :3] = canvas[rim, :3] * 0.6 + np.array([0.28, 0.45, 0.62]) * 0.4

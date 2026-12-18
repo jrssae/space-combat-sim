@@ -16,6 +16,7 @@ import numpy as np
 
 from ..core import collision as col
 from ..core.far_mesh import components
+from ..core.portable_math import hypot
 
 ARC_POINTS = 16  # corners on each end of a half frustum: two halves make a ring of 30 sides, inside a hull's 32 points
 LAP_M = 12.0  # neighbours cut from one part share this much, so the gap between two sample points is never a gap between shapes
@@ -70,7 +71,7 @@ def radius_profile(points: np.ndarray, z0: float, z1: float, slab: float, share:
     mine = (k >= 0) & (k < n)
     bin_of = (np.arctan2(points[mine, 1], points[mine, 0]) / (2.0 * np.pi) * bins).astype(int) % bins
     widest = np.zeros((n, bins))
-    np.maximum.at(widest, (k[mine], bin_of), np.hypot(points[mine, 0], points[mine, 1]))
+    np.maximum.at(widest, (k[mine], bin_of), hypot(points[mine, 0], points[mine, 1]))
     r = np.quantile(widest, share, axis=1)
     return np.column_stack([z0 + (np.arange(n) + 0.5) * (z1 - z0) / n, r])
 
@@ -90,7 +91,7 @@ def simplified(profile: np.ndarray, tol: float) -> np.ndarray:
 
 def outside(profile: np.ndarray, points: np.ndarray) -> np.ndarray:
     """How far each point lies outside the round body's side (negative inside it), infinite past its ends."""
-    r, z = np.hypot(points[:, 0], points[:, 1]), points[:, 2]
+    r, z = hypot(points[:, 0], points[:, 1]), points[:, 2]
     return np.where((z >= profile[0, 0]) & (z <= profile[-1, 0]), r - np.interp(z, profile[:, 0], profile[:, 1]), np.inf)
 
 

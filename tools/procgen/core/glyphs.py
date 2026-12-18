@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from .image import write_png
+from .portable_math import hypot
 
 CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 COLUMNS = 6  # the atlas is COLUMNS by COLUMNS cells, row by row in CHARS order
@@ -157,7 +158,7 @@ def width(char: str) -> float:
 def _box_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray, ext_a: float, ext_b: float) -> np.ndarray:
     """Signed distance from points to a stroke segment from ``a`` to ``b`` of the stroke's width, lengthened past each end."""
     d = b - a
-    length = float(np.hypot(*d))
+    length = float(hypot(*d))
     u = d / length
     rel = p - a
     along = rel @ u
@@ -165,7 +166,7 @@ def _box_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray, ext_a: float, ext
     lo, hi = -ext_a, length + ext_b
     qx = np.abs(along - 0.5 * (lo + hi)) - 0.5 * (hi - lo)
     qy = np.abs(across) - _H
-    return np.hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0)) + np.minimum(np.maximum(qx, qy), 0.0)
+    return hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0)) + np.minimum(np.maximum(qx, qy), 0.0)
 
 
 def distance(char: str, p: np.ndarray) -> np.ndarray:
@@ -175,7 +176,7 @@ def distance(char: str, p: np.ndarray) -> np.ndarray:
     for stroke in strokes:
         pts = [np.asarray(stroke[0], dtype=float)]
         for q in stroke[1:]:
-            if np.hypot(*(np.asarray(q) - pts[-1])) > 1e-6:
+            if hypot(*(np.asarray(q) - pts[-1])) > 1e-6:
                 pts.append(np.asarray(q, dtype=float))
 
         def edge(q: np.ndarray) -> bool:
@@ -183,11 +184,11 @@ def distance(char: str, p: np.ndarray) -> np.ndarray:
         ext = [STROKE if edge(pts[0]) else 0.0] + [0.0] * (len(pts) - 2) + [STROKE if edge(pts[-1]) else 0.0]
         for i in range(1, len(pts) - 1):
             d0, d1 = pts[i] - pts[i - 1], pts[i + 1] - pts[i]
-            turn = np.degrees(np.arccos(np.clip(d0 @ d1 / (np.hypot(*d0) * np.hypot(*d1)), -1.0, 1.0)))
+            turn = np.degrees(np.arccos(np.clip(d0 @ d1 / (hypot(*d0) * hypot(*d1)), -1.0, 1.0)))
             if _SHARP_DEG[0] < turn <= _SHARP_DEG[1]:
                 ext[i] = _H * float(np.tan(np.radians(0.5 * turn)))
             else:
-                out = np.minimum(out, np.hypot(*(p - pts[i]).T) - _H)
+                out = np.minimum(out, hypot(*(p - pts[i]).T) - _H)
         for i in range(len(pts) - 1):
             out = np.minimum(out, _box_distance(p, pts[i], pts[i + 1], ext[i] if i > 0 else ext[0], ext[i + 1]))
     clip = np.maximum.reduce([-p[:, 0], p[:, 0] - w, -p[:, 1], p[:, 1] - 1.0])

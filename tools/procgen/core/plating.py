@@ -11,6 +11,7 @@ import numpy as np
 
 from .geometry import Mesh
 from ..styles import Style, _hash01
+from .portable_math import hypot
 
 RIVET_PITCH_M = 0.075
 RIVET_RADIUS_M = 0.0075
@@ -100,7 +101,7 @@ def plating_lattice(style: Style, positions: np.ndarray, normals: np.ndarray, pl
     has_hatch = _hash01(cell + 977, row - 331, drop + 7, seed) < style.hatch_fraction
     hx = (np.abs(fu - 0.5) - 0.3) * panel_length
     hy = (np.abs(fv - 0.5) - 0.22) * (top - bottom) * plating.width_m
-    outside = np.hypot(np.maximum(hx, 0.0), np.maximum(hy, 0.0)) + np.minimum(np.maximum(hx, hy), 0.0)
+    outside = hypot(np.maximum(hx, 0.0), np.maximum(hy, 0.0)) + np.minimum(np.maximum(hx, hy), 0.0)
     hatch = has_hatch & (outside < 0.0)
     # Rivets in a row beside every seam: along the row seams at a pitch along u, along the panel ends at a pitch along v.
     k = wear_scale(style)
@@ -108,7 +109,7 @@ def plating_lattice(style: Style, positions: np.ndarray, normals: np.ndarray, pl
     off = 0.5 * line + RIVET_OFFSET_M * k
     along_u = (np.mod(um / pitch, 1.0) - 0.5) * pitch
     along_v = (np.mod(vm / pitch, 1.0) - 0.5) * pitch
-    rivet_m = np.minimum(np.hypot(dv - off, along_u), np.hypot(du - off, along_v))
+    rivet_m = np.minimum(hypot(dv - off, along_u), hypot(du - off, along_v))
     rivet_m = np.where(edge_m > 0.5 * line + RIVET_RADIUS_M * k, rivet_m, np.inf)  # none in a seam's groove, where two seams cross
     is_z_u, is_z_v = ua == 2, va == 2
     aft_m = np.where(is_z_u, (uu - left) * plating.length_m, np.where(is_z_v, (rv - bottom) * plating.width_m, np.inf))

@@ -21,6 +21,7 @@ import numpy as np
 
 from ..core.geometry import Material, Mesh, basis_from_z, lathe, planar_uv, unit
 from . import station as st
+from ..core.portable_math import hypot
 
 Outline = list[tuple[float, float]]
 
@@ -116,7 +117,7 @@ def offset(outline: Sequence[tuple[float, float]], d: float) -> Outline:
 
 
 def _out_normal(edge: np.ndarray) -> np.ndarray:
-    return np.array([edge[1], -edge[0]]) / float(np.hypot(edge[0], edge[1]))
+    return np.array([edge[1], -edge[0]]) / float(hypot(edge[0], edge[1]))
 
 
 def contains(outline: Sequence[tuple[float, float]], x: float, y: float) -> bool:

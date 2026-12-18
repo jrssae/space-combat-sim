@@ -33,6 +33,7 @@ from ..core import coplanar
 from ..core import stl_clean
 from ..core import collision as col
 from ..core.geometry import Material, Mesh
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import Part
 from . import capital as cp
@@ -180,7 +181,7 @@ def roles_of(entry: dict, tris: np.ndarray) -> np.ndarray:
     if plain:
         return np.full(len(tris), plain, dtype=object)
     n, c = _normals(tris), tris.mean(axis=1)
-    radius = np.hypot(c[:, 0], c[:, 1])
+    radius = hypot(c[:, 0], c[:, 1])
     outward = (n[:, 0] * c[:, 0] + n[:, 1] * c[:, 1]) / np.maximum(radius, 1e-9)  # how far a face looks away from the ship's axis
     if name == "drum":  # plated outside and on its bow face, its window pockets and the hall inside dark
         role = np.where((outward > 0.5) | (n[:, 2] < -0.7), "hull", "hull_dark").astype(object)
@@ -229,7 +230,7 @@ def _mesh(tris: np.ndarray, role: np.ndarray, s: Style) -> Mesh:
 def _ring_shapes(name: str, tris: np.ndarray) -> list[col.Shape]:
     """A shell round the ship's axis as convex sectors between its inner and outer radius."""
     p = tris.reshape(-1, 3)
-    r = np.hypot(p[:, 0], p[:, 1])
+    r = hypot(p[:, 0], p[:, 1])
     return col.ring_sectors(name, (0.0, 0.0, 0.0), (0.0, 0.0, 1.0), float(r.min()), float(r.max()), float(p[:, 2].min()), float(p[:, 2].max()), RING_ARCS)
 
 
@@ -251,7 +252,7 @@ def _radii(outline: list | dict) -> np.ndarray:
     if isinstance(outline, dict):
         return np.asarray(outline["round"][2:], dtype=float)
     corners = np.asarray(outline, dtype=float)
-    return np.concatenate([np.hypot(corners[:, 0], corners[:, 1]), np.hypot(corners[:, 2], corners[:, 3])])
+    return np.concatenate([hypot(corners[:, 0], corners[:, 1]), hypot(corners[:, 2], corners[:, 3])])
 
 
 def _drum_shapes(entry: dict, name: str) -> list[col.Shape]:
@@ -264,7 +265,7 @@ def _drum_shapes(entry: dict, name: str) -> list[col.Shape]:
     channel = float(np.abs(np.asarray(slabs[0][2][0], dtype=float)[:, 1]).min())  # the channels' half width: the rim's halves end on it
     corners = bore_corners()
     half_w, half_h = hall_half()
-    corner = float(np.hypot(corners[:, 0], corners[:, 1]).max())
+    corner = float(hypot(corners[:, 0], corners[:, 1]).max())
     out = []
     for tag, turn in (("top", 0.0), ("keel", math.pi)):
         gap_rim, gap = math.asin(channel / float(rim.max())), math.asin(channel / float(wall.max()))
@@ -312,7 +313,7 @@ def _engine_shapes(entry: dict, name: str, tris: np.ndarray) -> list[col.Shape]:
     stem = float(_radii(entry["slabs"][0][2][-1]).max())
     neck = next(float(t1) for _, t1, outlines in entry["slabs"] if float(max(_radii(o).max() for o in outlines)) > ENGINE_FLARE * stem)
     p = tris.reshape(-1, 3)
-    mouth = float(np.hypot(p[:, 0], p[:, 1]).max())
+    mouth = float(hypot(p[:, 0], p[:, 1]).max())
     return [col.hull(f"{name}_stem", p[p[:, 2] <= neck + 1e-3]),
             *col.ring_sectors(f"{name}_bell", (0.0, 0.0, 0.0), (0.0, 0.0, 1.0), ENGINE_BORE * mouth, mouth, neck, float(p[:, 2].max()), ENGINE_ARCS)]
 
@@ -404,7 +405,7 @@ def _bore_faces(tris: np.ndarray) -> np.ndarray:
     """Which of the drum's faces are the bore's walls: they look at the ship's axis from inside the window pockets' radius, aft
     of the open rim."""
     n, c = _normals(tris), tris.mean(axis=1)
-    radius = np.hypot(c[:, 0], c[:, 1])
+    radius = hypot(c[:, 0], c[:, 1])
     outward = (n[:, 0] * c[:, 0] + n[:, 1] * c[:, 1]) / np.maximum(radius, 1e-9)
     return (outward < -0.5) & (radius < POCKET_R) & (c[:, 2] > float(tris[..., 2].min()) + RIM_M)
 
@@ -521,7 +522,7 @@ def cradle_point(entry: dict, tris: np.ndarray) -> cp.Hardpoint:
     back away from the hull. Named by its ring and its clock angle (degrees from up, towards starboard)."""
     lo, hi = tris.reshape(-1, 3).min(axis=0), tris.reshape(-1, 3).max(axis=0)
     centre = 0.5 * (lo + hi)
-    out = np.array([centre[0], centre[1], 0.0]) / float(np.hypot(centre[0], centre[1]))
+    out = np.array([centre[0], centre[1], 0.0]) / float(hypot(centre[0], centre[1]))
     face = float((tris.reshape(-1, 3) @ out).max())
     ring = _ring_tag(entry["region"])
     clock = round(math.degrees(math.atan2(out[0], out[1])))

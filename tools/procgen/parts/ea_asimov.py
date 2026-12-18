@@ -36,6 +36,7 @@ import numpy as np
 
 from ..core import collision as col
 from ..core.geometry import Material, Mesh, lathe, rotation_z
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import capital as cp
 from . import capital_bays as bays
@@ -166,7 +167,7 @@ def _ring_shapes(name: str, z0: float, z1: float) -> list:
 def _round_the_core(solid: Solid) -> Solid:
     """``solid`` without the fixed core: what the band buries, which is nothing of the bay's hall."""
     def test(p: np.ndarray, margin: float) -> np.ndarray:
-        return solid.test(p, margin) & ((np.hypot(p[:, 0], p[:, 1]) > CORE_R) | (p[:, 2] > CORE_END_Z))
+        return solid.test(p, margin) & ((hypot(p[:, 0], p[:, 1]) > CORE_R) | (p[:, 2] > CORE_END_Z))
 
     return Solid(test, solid.local_bounds)
 
@@ -311,7 +312,7 @@ def _cap_solid(z0: float, z1: float) -> Solid:
     edges = [(a, b - a) for a, b in zip(hex_pts, np.roll(hex_pts, -1, axis=0), strict=True)]
 
     def test(p: np.ndarray, margin: float) -> np.ndarray:
-        r = np.hypot(p[:, 0], p[:, 1])
+        r = hypot(p[:, 0], p[:, 1])
         z = p[:, 2]
         ball = (z > z0) & (z < z1 - (margin if z1 == FORE_SEAM_Z else 0.0)) & (np.linalg.norm(p - np.array([0.0, 0.0, SPHERE_Z]), axis=1) < SPHERE_R - margin)
         if z0 != FACE_Z:

@@ -33,6 +33,7 @@ import numpy as np
 
 from ..parts.solids import Solid
 from .geometry import Material, Mesh, unit
+from .portable_math import hypot
 from .sweep import Path
 from .textures import value_noise
 
@@ -180,7 +181,7 @@ def torus(ring_radius: float, tube_radius: float, centre: Vec3 = (0.0, 0.0, 0.0)
 
     def fn(p: np.ndarray) -> np.ndarray:
         q = p - c
-        return np.hypot(np.hypot(q[:, others[0]], q[:, others[1]]) - ring_radius, q[:, axis]) - tube_radius
+        return hypot(hypot(q[:, others[0]], q[:, others[1]]) - ring_radius, q[:, axis]) - tube_radius
 
     reach = np.full(3, ring_radius + tube_radius)
     reach[axis] = tube_radius

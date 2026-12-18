@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..core.portable_math import hypot
+
 # (u, v) of a section across each axis, as the measure script and ``tools/refview/sections.py`` see it
 PLANE_AXES = {0: (2, 1), 1: (0, 2), 2: (0, 1)}
 EPS = 1e-6
@@ -416,11 +418,11 @@ def flat_chart(tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 # --- thinning (T94) ----------------------------------------------------------------------------------------------------------
 def _off_line(p: np.ndarray, i: int, j: int, k: int) -> float:
     d = p[k] - p[i]
-    length = float(np.hypot(*d))
+    length = float(hypot(*d))
     if length < 1e-9:
-        return float(np.hypot(*(p[j] - p[i])))
+        return float(hypot(*(p[j] - p[i])))
     s = float(np.clip((p[j] - p[i]) @ d / length**2, 0.0, 1.0))
-    return float(np.hypot(*(p[j] - p[i] - s * d)))
+    return float(hypot(*(p[j] - p[i] - s * d)))
 
 
 def _lean_outline(o: np.ndarray, tol: float) -> np.ndarray:

@@ -33,6 +33,7 @@ import numpy as np
 from ..core.color import capture_albedo
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh, lathe
+from ..core.portable_math import hypot
 from ..core.sampling import sample_mesh
 from ..core.textured_mesh import TexturedPart, phase_steps
 from ..core.textures import Marking
@@ -287,7 +288,7 @@ def _solids(spec: SentriSpec) -> dict[str, Any]:
     def barrel(p: np.ndarray, margin: float) -> np.ndarray:
         radius = np.interp(p[:, 2] - bz, [z for z, _ in spec.barrel[3:-1]], [r for _, r in spec.barrel[3:-1]])
         along = (p[:, 2] > bz + margin) & (p[:, 2] < bz + length - margin)
-        return along & (np.hypot(p[:, 0] - bx, p[:, 1] - by) < radius - margin)
+        return along & (hypot(p[:, 0] - bx, p[:, 1] - by) < radius - margin)
 
     return {"pod": pod.contains, "deck": deck.contains, "wing": sided(wing.contains), "horn": sided(horn.contains), "tray": tray.contains,
             "strut": strut.contains, "fairing": sided(fairing.contains), "gun": sided(barrel), "wall": sided(wall.contains)}
@@ -354,7 +355,7 @@ def _within(values: np.ndarray, lo: float, hi: float, soft: float = 0.01) -> np.
 def _rib_distance(a: np.ndarray) -> np.ndarray:
     """How far (m, across the crescent) each point lies from the nearest rib (authored frame)."""
     x, z = np.abs(a[:, 0]), a[:, 2] - CRESCENT_CENTRE_Z
-    radius, turn = np.hypot(x, z), np.arctan2(x, z)
+    radius, turn = hypot(x, z), np.arctan2(x, z)
     return np.min([radius * np.abs(np.sin(turn - math.radians(deg))) for deg in RIB_ANGLES_DEG], axis=0)
 
 
@@ -362,7 +363,7 @@ def _leading_face(a: np.ndarray, normals: np.ndarray) -> np.ndarray:
     """Points on the crescent's leading edge face (authored frame): within its run behind the leading edge, facing forward and in
     towards the crescent's centre."""
     x, z = np.abs(a[:, 0]), a[:, 2] - CRESCENT_CENTRE_Z
-    radius = np.maximum(np.hypot(x, z), 1e-6)
+    radius = np.maximum(hypot(x, z), 1e-6)
     inward = np.column_stack([-np.sign(a[:, 0]) * x / radius, np.zeros(len(a)), -z / radius])
     xs = [s.x for s in SPAN]
     front = np.interp(x, xs, [s.z_le + s.le_run for s in SPAN]) + 0.05

@@ -24,6 +24,7 @@ import numpy as np
 
 from ..core.civilian import scaled_part, scaled_solid
 from ..core.geometry import Material, Mesh
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import Collision, Part, flat_fill, slabs
 from .saturn import CENTRE, COLLAR_RADIUS, ENGINE_LENGTH, RIGHT, Piece
@@ -266,7 +267,7 @@ def disc_paint(tris: np.ndarray) -> tuple[np.ndarray, list[str]]:
     # Only the window band is cut into frames, and only the flat top round the hub into its octagon.
     n, c = _normals(tris), tris.mean(axis=1)
     band = (np.abs(n[:, 1]) < 0.5) & (np.abs(c[:, 1]) < WINDOW_HALF_HEIGHT)
-    hub = (n[:, 1] > 0.5) & (np.hypot(c[:, 0] - cx, c[:, 2] - cz) < HUB_RADIUS + 3.0)
+    hub = (n[:, 1] > 0.5) & (hypot(c[:, 0] - cx, c[:, 2] - cz) < HUB_RADIUS + 3.0)
     rim, flat, rest = tris[band], tris[hub & ~band], tris[~band & ~hub]
     for k in range(int(round(180.0 / WINDOW_STEP_DEG))):
         a = math.radians(k * WINDOW_STEP_DEG)
@@ -276,7 +277,7 @@ def disc_paint(tris: np.ndarray) -> tuple[np.ndarray, list[str]]:
         flat = split(flat, (math.sin(a), 0.0, math.cos(a)), cx * math.sin(a) + cz * math.cos(a) + HUB_RADIUS)
     tris = np.concatenate([rest, rim, flat])
     n, c = _normals(tris), tris.mean(axis=1)
-    rho = np.hypot(c[:, 0] - cx, c[:, 2] - cz)
+    rho = hypot(c[:, 0] - cx, c[:, 2] - cz)
     angle = np.degrees(np.arctan2(c[:, 0] - cx, -(c[:, 2] - cz))) % 360.0
     rim = (np.abs(n[:, 1]) < 0.5) & (np.abs(c[:, 1]) < WINDOW_HALF_HEIGHT) & (n[:, 2] < 0.9)
     window = rim & (np.floor(angle / WINDOW_STEP_DEG + 1e-6).astype(int) % 3 != 0)
@@ -314,7 +315,7 @@ def merged(tris: np.ndarray, roles: Sequence[str]) -> tuple[np.ndarray, list[str
 def engine_body_paint(tris: np.ndarray) -> list[str]:
     """The engine's lathe: a hull-grey collar with dark faces, the dark rod, the bell's outside and its glowing inside."""
     n, c = _normals(tris), tris.mean(axis=1)
-    rho = np.hypot(c[:, 0], c[:, 1])
+    rho = hypot(c[:, 0], c[:, 1])
     outward = (n[:, 0] * c[:, 0] + n[:, 1] * c[:, 1]) / np.maximum(rho, 1e-9)
     roles = np.full(len(tris), "hull_dark", dtype=object)
     roles[(c[:, 2] < ENGINE_COLLAR_END) & (np.abs(n[:, 2]) < 0.7)] = "hull"
@@ -382,7 +383,7 @@ def round_charts(tris: np.ndarray, roles: Sequence[str], axis: int, centre: Sequ
     du, dv = tris[:, :, u] - centre[0], tris[:, :, v] - centre[1]
     mid = np.arctan2(dv.mean(axis=1), du.mean(axis=1))
     angle = mid[:, None] + (np.arctan2(dv, du) - mid[:, None] + np.pi) % (2.0 * np.pi) - np.pi
-    radius = float(np.hypot(du, dv)[part == 0].mean()) if (part == 0).any() else 1.0
+    radius = float(hypot(du, dv)[part == 0].mean()) if (part == 0).any() else 1.0
     side_uv = np.stack([angle * radius, tris[:, :, axis]], axis=2)
     flat_uv = np.stack([tris[:, :, u], tris[:, :, v]], axis=2)
     uv = np.where((part == 0)[:, None, None], side_uv, flat_uv)

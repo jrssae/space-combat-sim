@@ -7,6 +7,7 @@ import dataclasses
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import capital as cp
 from . import capital_bays as bays
@@ -132,7 +133,7 @@ def lattice(s: Style) -> list[cp.Module]:
 
     def strut(name: str, a: tuple[float, float], b: tuple[float, float], half: float = 1.5) -> cp.Module:
         (za, xa), (zb, xb) = a, b
-        d = np.array([xb - xa, zb - za]) / np.hypot(xb - xa, zb - za)
+        d = np.array([xb - xa, zb - za]) / hypot(xb - xa, zb - za)
         nx, nz = -d[1] * half, d[0] * half
         return cs.convex(name, [(x + sx * nx, y, z + sx * nz) for z, x in (a, b) for sx in (-1.0, 1.0) for y in (y0, y1)], s, DARK)
     z1 = MODULE_Z[0] + 1.0

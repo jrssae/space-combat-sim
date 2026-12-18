@@ -19,6 +19,7 @@ from typing import Any
 import numpy as np
 
 from .image import write_png
+from .portable_math import hypot
 
 DESIGN_W, DESIGN_H = 600.0, 191.0
 EMBLEM = "ea_emblem"  # the emblem's key among the decal images (:data:`IMAGES`)
@@ -43,7 +44,7 @@ def _inside_distance(x: np.ndarray, y: np.ndarray, poly: tuple[tuple[float, floa
     out = np.full(x.shape, np.inf)
     for a, b in zip(pts, np.roll(pts, -1, axis=0), strict=True):
         edge = b - a
-        normal = np.array([edge[1], -edge[0]]) / np.hypot(*edge)
+        normal = np.array([edge[1], -edge[0]]) / hypot(*edge)
         if (centre - a) @ normal < 0.0:
             normal = -normal
         out = np.minimum(out, (x - a[0]) * normal[0] + (y - a[1]) * normal[1])
@@ -53,7 +54,7 @@ def _inside_distance(x: np.ndarray, y: np.ndarray, poly: tuple[tuple[float, floa
 def _bar_distance(x: np.ndarray, y: np.ndarray, a: tuple[float, float], b: tuple[float, float]) -> np.ndarray:
     """Distance from a horizontal segment, so a bar has round ends."""
     cx = np.clip(x, a[0], b[0])
-    return np.hypot(x - cx, y - a[1])
+    return hypot(x - cx, y - a[1])
 
 
 def emblem(uv: np.ndarray, height_m: float, soft_m: float) -> tuple[np.ndarray, np.ndarray]:

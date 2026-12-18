@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 import numpy as np
 
 from ..core.geometry import mirror_matrix
+from ..core.portable_math import hypot
 
 LocalTest = Callable[[np.ndarray, float], np.ndarray]
 
@@ -103,7 +104,7 @@ def lathe_solid(profile: Sequence[tuple[float, float]]) -> Solid:
     def test(p: np.ndarray, margin: float) -> np.ndarray:
         radius = np.interp(p[:, 2], zs, rs)
         inside_z = (p[:, 2] > zs[0] + margin) & (p[:, 2] < zs[-1] - margin)
-        return inside_z & (np.hypot(p[:, 0], p[:, 1]) < radius - margin)
+        return inside_z & (hypot(p[:, 0], p[:, 1]) < radius - margin)
 
     return Solid(test, ((-r_max, -r_max, zs[0]), (r_max, r_max, zs[-1])))
 

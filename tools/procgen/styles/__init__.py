@@ -19,6 +19,7 @@ from types import MappingProxyType
 import numpy as np
 
 from ..core.geometry import Material
+from ..core.portable_math import hypot
 
 REQUIRED_ROLES: tuple[str, ...] = (
     "hull",
@@ -141,7 +142,7 @@ class Style:
         has_hatch = _hash01(cell_u + 977, cell_v - 331, drop + 7) < self.hatch_fraction
         hx = (np.abs(fu - 0.5) - 0.3) * self.panel_size_m
         hy = (np.abs(fv - 0.5) - 0.2) * self.panel_size_m
-        outside = np.hypot(np.maximum(hx, 0.0), np.maximum(hy, 0.0)) + np.minimum(np.maximum(hx, hy), 0.0)
+        outside = hypot(np.maximum(hx, 0.0), np.maximum(hy, 0.0)) + np.minimum(np.maximum(hx, hy), 0.0)
         hatch = has_hatch & (outside < 0.0)
         return {
             "drop": drop, "cu": cell_u, "cv": cell_v, "fu": fu, "fv": fv, "u": u, "v": v,

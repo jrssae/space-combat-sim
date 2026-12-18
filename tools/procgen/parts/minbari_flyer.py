@@ -28,6 +28,7 @@ import numpy as np
 
 from ..core.civilian import RIGHT, Piece
 from ..core.geometry import Material, Mesh
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import Anchor, Collision
 from .ea_shuttle import Z_AXIS, loft_solid, piece
@@ -152,7 +153,7 @@ def in_holes(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
 
     def within(at: tuple[float, float], dy: np.ndarray, mouth_z: float, depth: float, reach: Callable[[np.ndarray], np.ndarray]) -> np.ndarray:
         dx = x - at[0]
-        return (np.hypot(dx, dy) <= reach(np.arctan2(dy, dx)) + edge) & (z >= mouth_z - edge) & (z <= mouth_z + depth + edge)
+        return (hypot(dx, dy) <= reach(np.arctan2(dy, dx)) + edge) & (z >= mouth_z - edge) & (z <= mouth_z + depth + edge)
 
     gun = within(GUN_AT, y - GUN_AT[1], GUN_MOUTH[0], GUN_MOUTH[3], mouth_reach(*GUN_MOUTH[1:3]))
     vector = within(VECTOR_AT, y - VECTOR_AT[1], VECTOR_MOUTH[0], VECTOR_MOUTH[3], mouth_reach(*VECTOR_MOUTH[1:3], VECTOR_POWER))

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..core.geometry import Material, Mesh, basis_from_z, box, lathe, loft, unit
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import Anchor, Collision, Part
 from .propulsion import NozzleSpec, RcsSpec, nozzle, rcs_nozzle
@@ -274,7 +275,7 @@ class FuryPodSpec:
     def contains(self, points: np.ndarray, margin: float = 0.0) -> np.ndarray:
         """True for points at least ``margin`` inside the pod body (pod frame)."""
         p = np.asarray(points, dtype=float).reshape(-1, 3)
-        inside = np.hypot(p[:, 0], p[:, 1]) < self.radius_at(p[:, 2]) - margin
+        inside = hypot(p[:, 0], p[:, 1]) < self.radius_at(p[:, 2]) - margin
         return inside & (p[:, 2] > self.front_z + self.face_recess + margin) & (p[:, 2] < self.rear_z - margin)
 
 

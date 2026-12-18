@@ -33,6 +33,7 @@ from ..core.color import capture_albedo, linear_to_srgb
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
+from ..core.portable_math import hypot
 from ..core.seams import Cut, Feature, Hatch, Plates, SeamLayout
 from ..core.textured_mesh import seamless_lods_sidecar
 from ..core.textures import Marking
@@ -134,7 +135,7 @@ PAINT_K = SHUTTLE_LENGTH_M / 18.64
 PAINT_ROOF = ((0.55, 0.39), (1.17, 0.55), (2.00, 0.76), (5.45, 1.65))  # z, the roof's y along the nose
 PAINT_CABIN_Z = (5.45, 12.8)
 PAINT_ROOF_Y, PAINT_KEEL_Y, PAINT_FLANK_Y = 1.65, -2.27, (0.35, -0.97)
-PAINT_CHINE = np.array([1.30, 1.98]) / float(np.hypot(1.30, 1.98))  # out of the upper starboard chine face, in x and y
+PAINT_CHINE = np.array([1.30, 1.98]) / float(hypot(1.30, 1.98))  # out of the upper starboard chine face, in x and y
 PAINT_SLOT_AT, PAINT_SLOT_Z = (2.97, 1.035), (6.96, 7.90, 8.84, 9.775, 10.715)
 
 
