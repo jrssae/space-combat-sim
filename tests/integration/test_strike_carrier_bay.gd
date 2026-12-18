@@ -70,3 +70,70 @@ func test_its_hall_is_lit_dim_and_white_with_the_door_shut() -> void:
 	assert_lt(lamp.attenuation, 1.0, "and little falloff across the hall")
 	assert_gt(minf(lamp.color.r, minf(lamp.color.g, lamp.color.b)), 0.9, "white")
 	assert_true(lamp.interior_only, "it lights the hall, never the hull's outside")
+
+
+# A carrier on its own, held where it is (a dock takes nobody while its ship is under way).
+func _held_carrier() -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(&"raider_strike_carrier", Factions.RAIDERS, "STRIKE 1", main.world.rest_velocity())
+	main.world.spawn(cap, main.world.to_universe(Vector3(0.0, 3000.0, 0.0)), Basis.IDENTITY)
+	await wait_physics_frames(2)
+	cap.dock.hold_station()
+	return cap
+
+
+# Whether `craft` lies inside the bay's hall (its origin, in the carrier's frame).
+func _in_hall(cap: CapitalShip, craft: Ship) -> bool:
+	var bay: Dictionary = cap.hardpoints()["bays"][0]
+	var at: Vector3 = cap.global_transform.affine_inverse() * craft.global_position
+	var exit: Array = bay["exit"]
+	var mouth: Array = bay["mouth_m"]
+	return absf(at.x) < 0.5 * float(mouth[0]) and absf(at.y - float(exit[1])) < float(mouth[1]) \
+			and at.z > float(exit[2]) and at.z < float(exit[2]) + float(bay["depth_m"])
+
+
+func test_a_brezebel_docks_inside_its_bay_and_leaves_again() -> void:
+	var cap: CapitalShip = await _held_carrier()
+	var dock: ShipDock = cap.dock
+	assert_not_null(dock, "its bay takes visitors: the framework's dock")
+	if dock == null:
+		return
+	assert_gt(dock.free_berths(), 0, "a berth in the bay")
+	assert_eq(dock.refusal_for("raider_fighter", false), "a raider_fighter has no docking lock (it lands in bays)", "its own fighters ride its cradles, not the bay")
+	var why: Array[String] = []
+	var liner: Combatant = main.ship_docks.send_craft(dock, &"centauri_brezebel", -1, why)
+	assert_not_null(liner, "a Brezebel is sent to the bay: %s" % [why])
+	if liner == null:
+		return
+	var craft: Ship = liner.ship
+	assert_eq(dock.ports.names[dock.port_of(craft)], "bay_dock_0")
+	var door_opened: Array[bool] = [false]
+	await _fly(600.0, func() -> bool:
+		door_opened[0] = door_opened[0] or cap.bay_door_open("bay_dock")
+		return dock.docked_count() == 1)
+	assert_eq(dock.docked_count(), 1, "it rests in its berth: %s" % [dock.describe_visits()])
+	if dock.docked_count() != 1:
+		return
+	assert_true(door_opened[0], "the door opened for it")
+	await wait_physics_frames(5)
+	assert_true(_in_hall(cap, craft), "inside the hall")
+	assert_eq(liner.damageable.hull.fraction(), 1.0, "and it never touched the hull")
+	assert_eq(cap.damageable.hull.fraction(), 1.0)
+	assert_almost_eq(craft.linear_velocity, cap.linear_velocity, Vector3.ONE * 0.01, "moving with the carrier")
+	await _fly(12.0, func() -> bool: return not cap.bay_door_open("bay_dock"))
+	assert_false(cap.bay_door_open("bay_dock"), "the door shut behind it")
+	assert_eq(main.ship_docks.undock_ship(liner.display_name), "")
+	await _fly(300.0, func() -> bool: return dock.undockings == 1)
+	assert_eq(dock.undockings, 1, "it left through the mouth: %s" % [dock.describe_visits()])
+	assert_false(_in_hall(cap, craft))
+	assert_eq(liner.damageable.hull.fraction(), 1.0)
+	assert_eq([dock.dockings, dock.undockings, dock.given_up], [1, 1, 0])
+
+
+func test_its_door_stays_open_for_a_visitor_while_its_cradles_are_quiet_and_for_its_cradles_while_the_bay_is() -> void:
+	var cap: CapitalShip = await _held_carrier()
+	assert_true(cap.set_bay_door("bay_dock", true, true), "the hangar opens it for a craft through the mouth")
+	cap.pad_doors.reset()
+	await wait_physics_frames(3)
+	assert_true(cap.bay_door_open("bay_dock"), "the cradles, with nobody to hold it for, do not shut it on the visitor")
+	cap.set_bay_door("bay_dock", false, true)
+	assert_false(cap.bay_door_open("bay_dock"))
