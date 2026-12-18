@@ -67,13 +67,12 @@ jobs:
       - name: Install Python dependencies
         run: python -m pip install numpy pillow  # Pillow reads the source model's textures
 
-      # The runner's CPU and the kernels NumPy would pick on it unpinned, then the pinned ones the generators run on
-      # (tools/numeric_pin.py): the assets must be the same bits as on the machines the parity fixtures are recorded on.
+      # The runner's CPU and the kernels NumPy and OpenBLAS pick on it: the assets must be the same bits as on the machines the
+      # parity fixtures are recorded on, and a difference starts here.
       - name: CPU and arithmetic kernels
         run: |
           grep -m1 "model name" /proc/cpuinfo
           python -c "import numpy; numpy.show_runtime()"
-          python -c "from tools import numeric_pin as p; print('pinned:', p.blas_core(), p.problems() or 'ok')"
 
       # The shard lists and counts live in scripts/python_shards.py and scripts/gut_shards.py only; each check fails the run
       # if any test file would run in no shard (or two), so a new test file is never skipped.

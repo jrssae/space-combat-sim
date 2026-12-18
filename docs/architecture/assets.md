@@ -3,11 +3,8 @@
 ## 9. Asset pipeline (`tools/procgen`)
 
 All assets come from committed generator code (D17). Generators are deterministic (`--seed`, default 42) and
-CPU-only Python with NumPy. Meshes, data and pixels are meant to be the same bits on every x86-64 machine with AVX2 (CI's
-runners, the machines parity fixtures are recorded on; PNG bytes still vary with the zlib build): `tools/numeric_pin.py` keeps
-NumPy off AVX-512 and OpenBLAS on its Haswell kernels with one thread, set before NumPy loads (`tools/__init__.py`), because
-kernels chosen per CPU round differently and move far meshes, hull corners and mount seats.
-The heavy builds (the station, the big capitals) need up to about 7 GB each (`PEAK_MB` in `tools/procgen/assets/__init__.py`). The layout (the full table is in `tools/procgen/README.md`,
+CPU-only Python with NumPy. The heavy builds (the station, the big capitals) need up to about 7 GB each (`PEAK_MB` in
+`tools/procgen/assets/__init__.py`). The layout (the full table is in `tools/procgen/README.md`,
 "Layout"):
 
 ```
