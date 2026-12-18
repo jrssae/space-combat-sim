@@ -18,6 +18,7 @@ from typing import Any
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from . import station_ref as ref
 from .station_ref_cobra import _minus_rects
 
@@ -250,7 +251,7 @@ def _rim_points(outline: tuple[float, float, float, float]) -> np.ndarray:
     a0, a1, b0, b1 = outline
     pts = []
     for (pa, pb), (qa, qb) in (((a0, b0), (a1, b0)), ((a1, b0), (a1, b1)), ((a1, b1), (a0, b1)), ((a0, b1), (a0, b0))):
-        n = max(1, int(np.ceil(np.hypot(qa - pa, qb - pb) / RIM_STEP_M)))
+        n = max(1, int(np.ceil(hypot(qa - pa, qb - pb) / RIM_STEP_M)))
         pts += [(pa + (qa - pa) * k / n, pb + (qb - pb) * k / n) for k in range(n)]
     return np.array(pts)
 
