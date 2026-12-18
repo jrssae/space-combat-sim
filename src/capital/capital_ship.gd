@@ -375,6 +375,7 @@ func unpark_from_tier(xform: Transform3D, velocity: Vector3, spin: Vector3) -> v
 
 ## Out of play for good once destroyed: its sections leave the core too, so no bolt or ram meets the wreck before T11's break-up.
 func leave_play() -> void:
+	CarrierComplement.gone_with(self)
 	super.leave_play()
 	surfaces.clear(get_instance_id(), rotors)
 

@@ -119,6 +119,9 @@ static func _add_pads(ship: CapitalShip) -> void:
 	ship.pad_doors = CarrierBayDoors.make(ship)
 	if ship.pad_doors != null:
 		ship.add_child(ship.pad_doors)
+	var complement: CarrierComplement = CarrierComplement.make(ship)
+	if complement != null:
+		ship.add_child(complement)
 
 
 # The roll-up doors the hull carries, all shut.

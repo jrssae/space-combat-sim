@@ -62,8 +62,12 @@ func spawn_capitals() -> void:
 				world.spawn(made, at, basis)
 				if StringName(entry.get("helm", ScenarioLoader.HELM_HOLD)) != ScenarioLoader.HELM_FREE:
 					made.set_course(Vector3.ZERO, world.rest_velocity())  # held still; `helm: free` leaves it to its brain
-				if not bool(entry.get("hangar", true)) and made.hangar != null:
-					made.hangar.empty()  # a parked line-up ship carries no craft (full by default)
+				if not bool(entry.get("hangar", true)):  # a parked line-up ship carries no craft (full by default)
+					if made.hangar != null:
+						made.hangar.empty()
+					var complement: CarrierComplement = CarrierComplement.of(made)
+					if complement != null:
+						complement.empty()
 				cap = made
 		if cap == null:
 			push_warning("Main: capital %s could not be built" % type)

@@ -72,9 +72,11 @@ func test_its_hall_is_lit_dim_and_white_with_the_door_shut() -> void:
 	assert_true(lamp.interior_only, "it lights the hall, never the hull's outside")
 
 
-# A carrier on its own, held where it is (a dock takes nobody while its ship is under way).
+# A carrier on its own, held where it is (a dock takes nobody while its ship is under way), with no fighters of its own
+# aboard: they would launch at the player and hunt the visitor.
 func _held_carrier() -> CapitalShip:
 	var cap: CapitalShip = CapitalShip.create(&"raider_strike_carrier", Factions.RAIDERS, "STRIKE 1", main.world.rest_velocity())
+	CarrierComplement.of(cap).empty()
 	main.world.spawn(cap, main.world.to_universe(Vector3(0.0, 3000.0, 0.0)), Basis.IDENTITY)
 	await wait_physics_frames(2)
 	cap.dock.hold_station()

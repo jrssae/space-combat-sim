@@ -165,14 +165,20 @@ func _physics_process(_delta: float) -> void:
 				beams.set_order_id(ship, targets[i], aims[i], has_aim)
 		if flags[i] & 4:
 			withdraw(ship, core)
-		if flags[i] & 8 and ship.hangar != null and changes.size() >= 6:
-			ship.hangar.on_threat((changes[4] as PackedInt32Array)[i], (changes[5] as PackedInt32Array)[i])
+		if flags[i] & 8 and changes.size() >= 6:
+			var fighters: int = (changes[4] as PackedInt32Array)[i]
+			var warships: int = (changes[5] as PackedInt32Array)[i]
+			if ship.hangar != null:
+				ship.hangar.on_threat(fighters, warships)
+			var complement: CarrierComplement = CarrierComplement.of(ship)
+			if complement != null:
+				complement.on_threat(fighters, warships)
 
 
 ## `ship` wants out (its brain asked, or the console): the exit is booked and its place handed to the brain, or none (it
 ## fights on). A carrier first calls its craft home and waits for them (M10-T17).
 func withdraw(ship: CapitalShip, core: Object) -> void:
-	if ship.hangar != null and not ship.hangar.ready_to_jump():
+	if not _craft_home(ship):
 		if not _waiting_to_jump.has(ship):
 			_waiting_to_jump.append(ship)
 		return
@@ -192,11 +198,18 @@ func withdraw(ship: CapitalShip, core: Object) -> void:
 # Carriers waiting for their craft before a withdraw: each goes once its hangar is ready.
 func _jump_when_ready(core: Object) -> void:
 	for ship: CapitalShip in _waiting_to_jump.duplicate():
-		if not is_instance_valid(ship) or ship.hangar == null:
+		if not is_instance_valid(ship):
 			_waiting_to_jump.erase(ship)
-		elif ship.hangar.ready_to_jump():
+		elif _craft_home(ship):
 			_waiting_to_jump.erase(ship)
 			withdraw(ship, core)
+
+
+# Whether `ship` may jump now: its hangar's craft and its cradles' fighters are home, or their time is up. Asking calls them home.
+func _craft_home(ship: CapitalShip) -> bool:
+	var complement: CarrierComplement = CarrierComplement.of(ship)
+	var bays_ready: bool = ship.hangar == null or ship.hangar.ready_to_jump()
+	return (complement == null or complement.ready_to_jump()) and bays_ready
 
 
 # Through its exit: it leaves play (a mission sees it go).

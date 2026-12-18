@@ -160,14 +160,14 @@ func dock_now(ship: Ship) -> bool:
 	return true
 
 
-## Launches every docked fighter, one after another: one ticket with its traffic control. Returns how many this call sent on
-## their way.
-func launch_all() -> int:
+## Launches every docked fighter (the first `limit` of them when it is 0 or more), one after another: one ticket with its
+## traffic control. Returns how many this call sent on their way.
+func launch_all(limit: int = -1) -> int:
 	var entries: Array[Dictionary] = []
 	if not has_power():
 		return 0
 	for i: int in cradles.count():
-		if cradles.states[i] == CarrierCradles.State.DOCKED and not rules.pad_queued(i):
+		if cradles.states[i] == CarrierCradles.State.DOCKED and not rules.pad_queued(i) and entries.size() != limit:
 			var ship: Ship = _pads.on_cradle[i]
 			entries.append({"cradle": i, "label": String(ship.name) if is_instance_valid(ship) else "pad %d" % i})
 	if not entries.is_empty():

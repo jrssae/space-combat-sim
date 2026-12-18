@@ -30,6 +30,7 @@ func register() -> void:
 		&"type": {"get": func() -> String: return String(_focused().type_id) if _focused() != null else "",
 				"doc": "Its catalogue type and class"},
 		&"propulsion": {"get": _propulsion_text, "doc": "Reaction or gravitic (Q51), with retros or flipping to brake"},
+		&"complement": {"get": _complement_text, "doc": "Its cradles' own fighters: clamped, out, launched so far (empty: it has none)"},
 		&"speed_mps": {"get": func() -> float: return _focused().linear_velocity.length() if _focused() != null else 0.0,
 				"type": TYPE_FLOAT, "doc": "Its speed in the World frame, m/s"},
 		&"helm": {"get": _helm_text, "doc": "The helm: heading, the velocity it holds, flipping"},
@@ -333,6 +334,11 @@ func _names() -> PackedStringArray:
 	for ship: CapitalShip in flight.ships():
 		out.append(ship.targetable.display_name)
 	return out
+
+
+func _complement_text() -> String:
+	var complement: CarrierComplement = CarrierComplement.of(_focused())
+	return complement.describe() if complement != null else ""
 
 
 func _propulsion_text() -> String:

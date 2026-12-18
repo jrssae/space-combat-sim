@@ -387,3 +387,20 @@ func test_rows_are_kept_by_key_in_the_order_they_were_added() -> void:
 	assert_eq(rows.phase_of(2), -1)
 	rows.clear()
 	assert_eq(rows.count(), 0)
+
+
+func test_a_complements_launch_number_is_drawn_from_the_ships_name_and_sortie_within_its_bounds() -> void:
+	var seen: Dictionary = {}
+	for k: int in 100:
+		for sortie: int in 4:
+			var n: int = CarrierComplement.launch_count("CORSAIR %d" % k, sortie, 6, 18)
+			assert_between(n, 6, 18)
+			seen[n] = true
+			assert_eq(CarrierComplement.launch_count("CORSAIR %d" % k, sortie, 6, 18), n, "the same name and sortie: the same number")
+	assert_eq(seen.size(), 13, "every number from 6 to 18 is drawn by some ship (%s)" % [seen.keys()])
+	var sorties: Dictionary = {}
+	for sortie: int in 12:
+		sorties[CarrierComplement.launch_count("CORSAIR", sortie, 6, 18)] = true
+	assert_gt(sorties.size(), 3, "one ship's sorties differ")
+	assert_eq(CarrierComplement.launch_count("CORSAIR", 0, 18, 18), 18, "a loadout of every cradle always sends all")
+	assert_eq(CarrierComplement.launch_count("CORSAIR", 0, 24, 18), 18, "and never more than it has cradles")

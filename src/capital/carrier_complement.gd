@@ -1,0 +1,200 @@
+class_name CarrierComplement
+extends Node
+## The fighters a cradle carrier carries when it is nobody's raid (a mission's, the console's, a line-up's): one on every
+## cradle, clamped, taken from the ship pool once the ship is in play. A raid's carrier has none: `CarrierJumps` brings its own.
+## - **Launch.** When its brain counts a hostile within reach (`on_threat`, the count `CapitalHangar` hears too) it launches
+##   some of them through its dock's traffic control: never fewer than its loadout's `launches` (the strike carrier's 6), at
+##   most every cradle (18), the number drawn from a hash of the ship's name and the sortie (`launch_count`), so one ship
+##   sends the same wings every run and two ships differ. The rest stay clamped.
+## - **Recovery.** Nothing hostile within reach for `calm_s` and those out are called home; the next fight is a new sortie
+##   with a new number. Before a jump they are called home and waited for (`ready_to_jump`, as a hangar's).
+## - A hulk or a ship with no power launches nothing (its dock refuses). The fighters on its cradles die with the ship or
+##   their section (`CarrierDock`); those clamped when it leaves play go with it, back to their pool.
+## A child of the ship, beside its dock; `of(ship)` finds it. Console: the `capital` provider's `complement`.
+
+const NODE_NAME: StringName = &"CarrierComplement"
+
+## Nothing hostile within reach this long, s: those out come home.
+var calm_s: float = 30.0
+## Before a jump it waits this long for them, s, then leaves the rest.
+var wait_s: float = 90.0
+## Off: it carries nothing (a raid's carrier, a parked line-up ship, a test's lone capital).
+var enabled: bool = true
+## Fights it has launched for so far; the next launch's number is drawn from it.
+var sortie: int = 0
+## How many it asked its dock to launch in the fight going on (0: none yet).
+var launched_now: int = 0
+## Every fighter it has sent out, over all sorties.
+var launched_total: int = 0
+## The brain's last count of hostiles within reach, fighters and warships together.
+var threat: int = 0
+var calm_for_s: float = 0.0
+var jumping: bool = false
+var waited_s: float = 0.0
+
+var _ship: CapitalShip = null
+var _type: StringName = &""
+var _least: int = 0
+var _filled: bool = false
+var _label: String = ""  # the ship's name when its fighters came aboard: what its numbers are drawn from
+var _crew: Array[Combatant] = []  # every fighter it brought aboard and has not lost
+var _lost: Dictionary = {}  # combatant -> its destroyed callback
+
+
+## The complement of `ship` when it has cradles and a fighter in its loadout, else null. Not yet aboard: they come once the
+## ship is in play.
+static func make(ship: CapitalShip) -> CarrierComplement:
+	var launches: Dictionary = CapitalData.hull_entry(String(ship.type_id)).get("launches", {}) as Dictionary
+	if ship.pads == null or launches.is_empty() or not CapitalHangar.stocked_on_spawn:
+		return null
+	var made := CarrierComplement.new()
+	made.name = NODE_NAME
+	made._ship = ship
+	made._type = StringName(str(launches.keys()[0]))
+	made._least = int(launches[launches.keys()[0]])
+	return made
+
+
+## The complement of `ship`, or null.
+static func of(ship: Node) -> CarrierComplement:
+	return ship.get_node_or_null(NodePath(NODE_NAME)) as CarrierComplement if ship != null else null
+
+
+## How many fighters the ship called `ship_name` launches on its `sortie`-th fight: from `least` to `cradles`, the same for
+## the same name and sortie whatever else runs. Pure.
+static func launch_count(ship_name: String, sortie_index: int, least: int, cradles: int) -> int:
+	var low: int = clampi(least, 0, cradles)
+	return low + posmod(hash([ship_name, "complement", sortie_index]), cradles - low + 1)
+
+
+## `ship` leaves play (it jumped out, it was taken away): the fighters clamped on it go with it.
+static func gone_with(ship: Node) -> void:
+	var complement: CarrierComplement = of(ship)
+	if complement != null:
+		complement.stow_clamped()
+
+
+## What the console shows of it.
+func describe() -> String:
+	if not enabled:
+		return "none aboard"
+	return "%d clamped, %d out, %d launched in %d sorties" % [_crew.size() - out_count(), out_count(), launched_total, sortie]
+
+
+## It carries nothing from now on: those clamped go back to their pool, those out fly on alone.
+func empty() -> void:
+	enabled = false
+	stow_clamped()
+
+
+## Its clamped fighters leave play with the ship (it jumped out, it was taken away): back to their pool.
+func stow_clamped() -> void:
+	var pool: ShipPool = ShipPool.for_tree(get_tree()) if is_inside_tree() else null
+	if not _filled or pool == null or _crew.is_empty():
+		return
+	for ship: Ship in _ship.pads.take_docked():
+		var c: Combatant = pool.combatant_of(ship)
+		if c != null and _crew.has(c):
+			_drop(c)
+			pool.release(c)
+
+
+## The brain's count of hostiles within reach changed.
+func on_threat(fighters: int, warships: int) -> void:
+	threat = maxi(fighters, 0) + maxi(warships, 0)
+	set_physics_process(true)
+
+
+## Fighters of its own flying now.
+func out_count() -> int:
+	var n: int = 0
+	for c: Combatant in _crew:
+		n += 0 if _ship.pads.is_docked(c.ship) else 1
+	return n
+
+
+## The ship wants to jump: those out are called home and the jump waits for them, up to `wait_s`, then leaves the rest. True
+## once it may go.
+func ready_to_jump() -> bool:
+	if not jumping:
+		jumping = true
+		waited_s = 0.0
+		_recall()
+		set_physics_process(true)
+	return out_count() == 0 or waited_s >= wait_s
+
+
+func _physics_process(delta: float) -> void:
+	if not enabled or _ship == null or not is_instance_valid(_ship) or _ship.pads == null:
+		set_physics_process(false)
+		return
+	if not _filled:
+		_fill()
+		return
+	if jumping:
+		waited_s += delta
+		return
+	if threat > 0:
+		calm_for_s = 0.0
+		if launched_now == 0:
+			_launch()
+		return
+	calm_for_s += delta
+	if launched_now > 0 and calm_for_s >= calm_s:
+		_recall()
+		if out_count() == 0:
+			launched_now = 0  # everyone is home: the next fight is a new sortie
+
+
+# One fighter on every free cradle, each with its pilot and the ship's side. Waits for the pool and the world.
+func _fill() -> void:
+	var pool: ShipPool = ShipPool.for_tree(get_tree())
+	var world: WorldFrame = WorldFrame.of(_ship)
+	if pool == null or world == null or not _ship.visible:
+		return
+	_filled = true
+	_label = _ship.targetable.display_name
+	var pads: CarrierDock = _ship.pads
+	var free: int = pads.free_count()
+	pool.prepare(_type, maxi(free - pool.free_count(_type), 0))
+	for k: int in free:
+		var index: int = pads.cradles.first_in(CarrierCradles.State.FREE)
+		var c: Combatant = HangarCraft.acquire(pool, world, _ship, _ship, pads.cradles, index, _type, k, 0) if index >= 0 else null
+		if c == null:
+			break
+		if not pads.dock_now(c.ship):
+			pool.release(c)
+			break
+		_crew.append(c)
+		_lost[c] = _on_lost.bind(c)
+		c.damageable.destroyed.connect(_lost[c] as Callable)
+
+
+# This fight's wing leaves its cradles, one after another; the others stay clamped.
+func _launch() -> void:
+	var pads: CarrierDock = _ship.pads
+	var count: int = mini(launch_count(_label, sortie, _least, pads.cradles.count()), pads.docked_count())
+	var asked: int = pads.launch_all(count) if count > 0 else 0
+	if asked <= 0:
+		return  # no power, or nobody aboard: it asks again while the threat lasts
+	sortie += 1
+	launched_now = asked
+	launched_total += asked
+
+
+func _recall() -> void:
+	for c: Combatant in _crew:
+		if not _ship.pads.is_docked(c.ship) and not _ship.pads.is_handling(c.ship):
+			_ship.pads.recall(c.ship)
+
+
+func _on_lost(_info: HitInfo, c: Combatant) -> void:
+	_drop(c)
+
+
+func _drop(c: Combatant) -> void:
+	_crew.erase(c)
+	if _lost.has(c):
+		if is_instance_valid(c.damageable) and c.damageable.destroyed.is_connected(_lost[c] as Callable):
+			c.damageable.destroyed.disconnect(_lost[c] as Callable)
+		_lost.erase(c)

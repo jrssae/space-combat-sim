@@ -19,6 +19,8 @@ func _arrived_docked() -> CarrierRun:
 	var run: CarrierRun = carriers.runs()[0]
 	await _fly(1.0)
 	assert_eq(run.carrier.pads.docked_count(), 6)
+	var complement: CarrierComplement = CarrierComplement.of(run.carrier)
+	assert_true(complement == null or not complement.enabled, "a raid brings its own six: the carrier fills no cradle itself")
 	return run
 
 

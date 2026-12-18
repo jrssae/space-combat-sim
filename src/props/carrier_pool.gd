@@ -62,6 +62,9 @@ static func _build(cls: StringName, display_name: String) -> CapitalBody:
 		var ship: CapitalShip = CapitalShip.create(HULLS[cls], Factions.NEUTRAL, display_name, Vector3.ZERO)
 		if ship != null:
 			ship.targetable.class_label = String(cls).capitalize().to_upper()  # a raid's carrier is marked by its class
+			var complement: CarrierComplement = CarrierComplement.of(ship)
+			if complement != null:
+				complement.enabled = false  # a raid brings its own fighters
 			return ship
 	return CapitalStandin.create(cls, Factions.NEUTRAL, display_name, Vector3.ZERO)
 
