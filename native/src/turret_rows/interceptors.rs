@@ -47,11 +47,16 @@ impl ScsSimCore {
         tick: i64,
     ) -> Interceptions {
         let mut out = Interceptions::default();
-        if !m.kind.contains(&MOUNT_INTERCEPTOR) || self.bolts.ids.is_empty() {
+        if !m.kind.contains(&MOUNT_INTERCEPTOR) {
+            return out;
+        }
+        if self.bolts.ids.is_empty() {
+            drop_charges(m);
             return out;
         }
         self.meet_pulses(&mut out);
         if surface_rows.is_empty() {
+            drop_charges(m);
             return out;
         }
         self.turrets.book.refresh(&self.bolts, now_s);
@@ -71,7 +76,11 @@ impl ScsSimCore {
             if !m.taken[s] || !m.live[s] || m.out[s] || m.kind[s] != MOUNT_INTERCEPTOR {
                 continue;
             }
-            if self.turrets.latch.is_off(m.faction_ix[s]) {
+            // A charge lasts only while there is a shot to take: dropped here, taken up again at the trigger.
+            let charge_from = m.rig[s].as_mut().map_or(f64::NAN, |r| std::mem::replace(&mut r.charge_from, f64::NAN));
+            // A battery told its one shooter fires at that shooter's projectiles alone, whatever the latch says.
+            let only = m.only[s];
+            if !m.ready(s) || only < 0 || (only == 0 && self.turrets.latch.is_off(m.faction_ix[s])) {
                 continue;
             }
             let Some(own) = gk::firing_row(&self.rows, self.row_for_kernel(m.body[s])) else {
@@ -92,15 +101,22 @@ impl ScsSimCore {
                 &mut hull_times,
                 &mut incoming,
             );
-            for c in &incoming {
-                self.turrets.latch.set(g, self.bolts.faction_ix[c.bolt as usize]);
+            if only > 0 {
+                incoming.retain(|c| self.bolts.shooters[c.bolt as usize] == only);
+            } else {
+                for c in &incoming {
+                    self.turrets.latch.set(g, self.bolts.faction_ix[c.bolt as usize]);
+                }
             }
             let Some(mut battery) = self.turrets.batteries.get(s).copied().flatten() else {
                 continue;
             };
-            if now_s + 1e-6 < m.ready_at[s] || !battery.barrel_ready(now_s) {
+            let charges = m.rig[s].is_some_and(|r| r.charge_s > 0.0);
+            if !charges && (now_s + 1e-6 < m.ready_at[s] || !battery.barrel_ready(now_s)) {
                 continue;
             }
+            let ready_at = m.ready_at[s].max(battery.ready_at[battery.next]);
+            let volley = m.rig[s].map_or(1, |r| r.volley).clamp(1, battery.count);
             let gun = m.gun[s];
             let rows = &self.rows;
             let mut at = ik::BatteryAt {
@@ -113,27 +129,45 @@ impl ScsSimCore {
                 gun: &gun,
                 lane: m.id[s].wrapping_mul(1 << 20).wrapping_add(m.shots[s]),
             };
-            let shot = ik::fire_battery(
-                &mut at,
-                &self.bolts,
-                &incoming,
-                &mut book.cover,
-                &mut taken,
-                |_| 0,
-                |from, to| !gk::line_blocked(rows, surface_rows, from, to),
-                now_s,
-                delta,
-                tick,
-            );
-            let Some(shot) = shot else {
-                continue;
+            let line_clear = |from, to| !gk::line_blocked(rows, surface_rows, from, to);
+            let shot = if charges {
+                // A battery that charges does so for a shot it will take: the charge begins with one in hand that will still
+                // be coming when the charge is full, and one with nothing left to take is dropped. It fires once charged and
+                // ready.
+                let pick = ik::pick_battery(&at, &self.bolts, &incoming, &book.cover, &taken, |_| 0, line_clear, now_s, delta);
+                let (Some(pick), Some(r)) = (pick, m.rig[s].as_mut()) else {
+                    continue;
+                };
+                if charge_from.is_nan() && pick.hit_in_s < r.charge_s + 2.0 * delta {
+                    continue;
+                }
+                r.charge_from = charge_from;
+                if !r.pull(ready_at, now_s) {
+                    continue;
+                }
+                ik::fire_battery_at(&mut at, &self.bolts, pick.bolt as usize, &mut book.cover, &mut taken, now_s, delta, tick)
+            } else {
+                let fired = ik::fire_battery(&mut at, &self.bolts, &incoming, &mut book.cover, &mut taken, |_| 0, line_clear, now_s, delta, tick);
+                let Some(fired) = fired else {
+                    continue;
+                };
+                fired
             };
+            fired.push((s, shot));
+            m.shots[s] += 1;
+            // The rest of a volley follows the first barrel onto the same shot, each pulse from its own muzzle.
+            for _ in 1..volley {
+                at.lane = at.lane.wrapping_add(1);
+                at.azimuth = shot.azimuth;
+                at.elevation = shot.elevation;
+                let more = ik::fire_battery_at(&mut at, &self.bolts, shot.target_row, &mut book.cover, &mut taken, now_s, delta, tick);
+                fired.push((s, more));
+                m.shots[s] += 1;
+            }
             self.turrets.batteries[s] = Some(battery);
             m.ready_at[s] = now_s + gun.interval_s;
-            m.shots[s] += 1;
             m.azimuth[s] = shot.azimuth;
             m.elevation[s] = shot.elevation;
-            fired.push((s, shot));
         }
         for (s, shot) in fired {
             let gun = m.gun[s];
@@ -248,5 +282,14 @@ impl ScsSimCore {
             let range = m.gun[s].range_m;
             f64::from(crate::v3::dist_sq(pivot, p)) <= range * range
         })
+    }
+}
+
+// Ends every charging battery's charge under way: nothing is left for it to take.
+fn drop_charges(m: &mut Mounts) {
+    for s in 0..m.taken.len() {
+        if m.kind[s] == MOUNT_INTERCEPTOR && let Some(r) = m.rig[s].as_mut() {
+            r.charge_from = f64::NAN;
+        }
     }
 }

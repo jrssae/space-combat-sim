@@ -66,6 +66,8 @@ fn mount(body: i64) -> PickMount {
         reach_m: 1500.0 * PICK_REACH,
         kind: MOUNT_TURRET,
         line_lift_m: LINE_LIFT_M,
+        limits: None,
+        only: 0,
     }
 }
 

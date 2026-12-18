@@ -88,6 +88,8 @@ fn gun(kind: u8, range_m: f64) -> PickMount {
         reach_m: range_m * PICK_REACH,
         kind,
         line_lift_m: tk::LINE_LIFT_M,
+        limits: None,
+        only: 0,
     }
 }
 
@@ -164,6 +166,9 @@ fn a_knocked_out_mount_is_left_out_of_the_pick_and_shows_as_a_dead_point() {
     mount_points(&rows, &finder(&rows), &m, &mut points);
     assert_eq!(points.iter().map(|p| (p.slot, p.alive)).collect::<Vec<_>>(), vec![(0, true), (1, false), (2, true)]);
     assert!((points[0].at - Vector3::new(0.0, 52.0, 0.0)).length() < 1e-4, "at the mount's pivot on its body");
+    m.aside[2] = true;
+    mount_points(&rows, &finder(&rows), &m, &mut points);
+    assert_eq!(points.iter().map(|p| p.slot).collect::<Vec<_>>(), vec![0, 1], "a mount set aside is no point to aim at");
 }
 
 #[test]
@@ -724,4 +729,55 @@ fn covering_fire_takes_hostiles_near_the_covered_ship_first_latched_or_not() {
     assert_eq!(pick_with(&rows, &gun(MOUNT_LIGHT, 3000.0), &unlatched), 0, "outside the radius an unlatched side is held");
     let gone = Latch { cover: vec![Cover { grid: 0, body: 99, radius_m: 2000.0 }], ..Latch::default() };
     assert_eq!(pick_with(&rows, &gun(MOUNT_LIGHT, 3000.0), &gone), 0, "a covered ship no longer in play covers nothing");
+}
+
+#[test]
+fn a_rapid_fire_gun_takes_fighters_first_as_a_light_turret_does() {
+    let rows = rows_with(
+        &[
+            (1, 1, Vector3::new(0.0, 300.0, 0.0), true),
+            (2, 1, Vector3::new(0.0, 1500.0, 0.0), false),
+            (3, 1, Vector3::new(0.0, 900.0, 0.0), false),
+        ],
+        0.0,
+    );
+    assert_eq!(pick_with(&rows, &gun(MOUNT_RAPID, 3000.0), &free_against(&[1])), 3, "the nearest fighter, not the nearer capital");
+    assert_eq!(pick_with(&rows, &gun(MOUNT_RAPID, 3000.0), &Latch::default()), 0, "never first");
+}
+
+#[test]
+fn a_gun_that_turns_only_so_far_takes_what_it_can_lay_on_first() {
+    // Two fighters over the mount: the nearer one behind its rest direction, the farther one ahead of it.
+    let rows = rows_with(
+        &[(1, 1, Vector3::new(0.0, 252.0, 600.0), false), (2, 1, Vector3::new(0.0, 252.0, -1500.0), false)],
+        0.0,
+    );
+    let mut limited = gun(MOUNT_LIGHT, 3000.0);
+    assert_eq!(pick_with(&rows, &limited, &free_against(&[1])), 1, "all round: the nearer");
+    limited.limits = Some(tk::rig::Limits {
+        forward: Vector3::new(0.0, 0.0, -1.0),
+        traverse: 100_f64.to_radians(),
+        max_elevation: 60_f64.to_radians(),
+    });
+    assert_eq!(pick_with(&rows, &limited, &free_against(&[1])), 2, "the one inside its traverse");
+    let behind = rows_with(&[(1, 1, Vector3::new(0.0, 252.0, 600.0), false)], 0.0);
+    assert_eq!(pick_with(&behind, &limited, &free_against(&[1])), 1, "one outside it only when nothing else is there");
+}
+
+#[test]
+fn a_gun_told_its_one_target_takes_it_alone_whatever_the_latch_says() {
+    let near = (1, 1, Vector3::new(0.0, 400.0, 0.0), false);
+    let far = (2, 1, Vector3::new(0.0, 900.0, 0.0), false);
+    let rows = rows_with(&[near, far], 0.0);
+    let told = PickMount { only: 2, ..gun(MOUNT_RAPID, 3000.0) };
+    assert_eq!(pick_with(&rows, &told, &Latch::default()), 2, "its target, though the grid holds fire and another is nearer");
+    assert_eq!(pick_with(&rows, &told, &free_against(&[1])), 2, "and no other with the grid weapons free");
+    let mut off = free_against(&[1]);
+    off.set_off(0, true);
+    assert_eq!(pick_with(&rows, &told, &off), 2, "with the grid off too");
+    assert_eq!(pick_with(&rows, &gun(MOUNT_RAPID, 3000.0), &off), 0, "which stops a gun under the grid's rules");
+    let gone = PickMount { only: 99, ..gun(MOUNT_RAPID, 3000.0) };
+    assert_eq!(pick_with(&rows, &gone, &free_against(&[1])), 0, "nothing when its target is not there");
+    let none = PickMount { only: -1, ..gun(MOUNT_RAPID, 3000.0) };
+    assert_eq!(pick_with(&rows, &none, &free_against(&[1])), 0, "a gun told to take nothing joins no fight");
 }

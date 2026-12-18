@@ -113,3 +113,67 @@ fn a_capital_battery_fires_its_barrels_side_by_side_in_turn() {
     let pod = Battery::row(2, 3.0, 0.5);
     assert_eq!((pod.count, pod.recharge_s), (2, 1.0));
 }
+
+#[test]
+fn a_volleys_second_barrel_follows_the_first_onto_the_same_shot() {
+    // One missile coming down on a battery whose four barrels fire in pairs.
+    let b = bolts_of(&[(KIND_MISSILE, 1, v(0.0, 800.0, -300.0), v(0.0, -2.0, 0.0), 0.5, 1)]);
+    let muzzles = [v(3.9, 2.3, -6.0), v(3.9, -2.3, -6.0), v(-3.9, 2.3, -6.0), v(-3.9, -2.3, -6.0)];
+    let mut battery = Battery::with(v(0.0, 5.0, 0.0), &muzzles, 1.0);
+    let gun = Gun {
+        muzzle_speed: 2000.0,
+        interval_s: 0.25,
+        lifetime_s: 1.0,
+        damage: 0.0,
+        hit_radius: 2.5,
+        range_m: 1500.0,
+        spread_rad: 0.0,
+        traverse_rad_s: 0.0,
+        elevation_rad_s: 0.0,
+        color: [1.0; 4],
+        look: 0,
+    };
+    let up = v(0.0, 1.0, 0.0);
+    let forward = v(0.0, 0.0, -1.0);
+    let mut at = BatteryAt {
+        frame: tk::Frame { pivot: Vector3::ZERO, up, forward, side: crate::v3::cross(up, forward) },
+        min_elevation: -0.17,
+        azimuth: 0.0,
+        elevation: 0.0,
+        battery: &mut battery,
+        gun: &gun,
+        velocity: Vector3::ZERO,
+        lane: 7,
+    };
+    let candidates = [Incoming { bolt: 0, hit_in_s: 3.0, missile: true }];
+    let mut cover = PulseCover::default();
+    let mut taken = vec![0_u8; 1];
+    let picked = pick_battery(&at, &b, &candidates, &cover, &taken, |_| 0, |_, _| true, 0.0, 1.0 / 60.0);
+    assert_eq!(picked, Some(candidates[0]), "asked first, the battery would take the missile");
+    assert_eq!((at.battery.next, taken[0]), (0, 0), "and asking spends nothing");
+    let first = fire_battery(&mut at, &b, &candidates, &mut cover, &mut taken, |_| 0, |_, _| true, 0.0, 1.0 / 60.0, 1)
+        .expect("the battery takes the missile");
+    assert!(
+        pick_battery(&at, &b, &candidates, &cover, &taken, |_| 0, |_, _| true, 0.0, 1.0 / 60.0).is_none(),
+        "covered, the missile is no shot to charge for"
+    );
+    assert!(
+        fire_battery(&mut at, &b, &candidates, &mut cover, &mut taken, |_| 0, |_, _| true, 0.0, 1.0 / 60.0, 1).is_none(),
+        "one pulse covers a missile of one hit: a second choice finds nothing"
+    );
+    at.azimuth = first.azimuth;
+    at.elevation = first.elevation;
+    let second = fire_battery_at(&mut at, &b, first.target_row, &mut cover, &mut taken, 0.0, 1.0 / 60.0, 1);
+    assert_eq!((first.barrel, second.barrel), (0, 1), "the pair on one side");
+    assert_eq!((first.target, second.target), (b.ids[0], b.ids[0]));
+    assert_eq!(taken[0], 2);
+    assert!(f64::from(dist_sq(first.muzzle, second.muzzle)) > 4.0 * 4.0, "each from its own muzzle");
+    for shot in [&first, &second] {
+        // Each pulse is led from its own muzzle: it passes within the pulse's reach of where the missile will be.
+        let flight = shot.meet_at - 1.0 / 60.0;
+        let pulse_at = add(shot.muzzle, scale(shot.velocity, flight as f32));
+        let missile_at = add(b.positions[0], scale(b.velocities[0], shot.meet_at as f32));
+        assert!(f64::from(dist_sq(pulse_at, missile_at)).sqrt() < 1.0, "the pulse meets the missile");
+    }
+    assert_eq!(battery.next, 2, "the other pair is next");
+}

@@ -7,16 +7,17 @@ use std::time::Instant;
 use godot::prelude::*;
 
 use crate::grid_kernels::{
-    self as gk, Latch, MOUNT_HEAVY, MOUNT_INTERCEPTOR, MOUNT_LIGHT, MOUNT_TURRET,
+    self as gk, Latch, MOUNT_HEAVY, MOUNT_INTERCEPTOR, MOUNT_LIGHT, MOUNT_RAPID, MOUNT_TURRET,
 };
-use crate::intercept_kernels::{Battery, Incoming, PulseBook, PulseHit, PulseScratch};
+use crate::intercept_kernels::{self as ik, Battery, Incoming, PulseBook, PulseHit, PulseScratch};
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 use crate::v3::{add, scale};
 use crate::turret_kernels::{
-    self as tk, Gun, Memory, Mounts, PickJob, REL_NEUTRAL, own_hull::Hulls,
+    self as tk, Gun, Memory, Mounts, PickJob, REL_NEUTRAL, own_hull::Hulls, rig,
 };
 
 mod interceptors;
+mod rig_api;
 
 /// How many numbers `add_turret`'s gun takes: muzzle speed (m/s), shot interval (s), lifetime (s), damage, hit radius
 /// (m), range (m), spread (deg), traverse rate (deg/s), elevation rate (deg/s).
@@ -68,6 +69,8 @@ pub struct TurretState {
     pulse_hits: Vec<PulseHit>,
     // Pulses the batteries fired (a readout).
     grid_pulses: i64,
+    // Shots by the rapid-fire guns (a readout).
+    grid_rapid_shots: i64,
     /// The player's trigger over its own turrets (M10-T100): its ship's body, the body it holds the trigger on. Empty for every
     /// AI ship, so their turrets fire as they pick.
     focus: HashMap<i64, i64>,
@@ -166,7 +169,8 @@ impl ScsSimCore {
     }
 
     /// Mounts one of the station grid's guns or interceptor batteries (M7-T07, D75) on body `body_id` (the station's frame
-    /// or drum): `kind` 1 a light pulse turret, 2 a heavy cannon, 3 an interceptor battery; the rest as `add_turret`. Its
+    /// or drum): `kind` 1 a light pulse turret, 2 a heavy cannon, 3 an interceptor battery, 4 a rapid-fire gun; the rest as
+    /// `add_turret`. Its
     /// line of fire is blocked by every big hull's surface, not by hit volumes. Returns its slot, or -1.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -184,9 +188,9 @@ impl ScsSimCore {
         kind: i64,
     ) -> i64 {
         let Ok(kind) = u8::try_from(kind).map_err(|_| ()).and_then(|k| {
-            if (MOUNT_LIGHT..=MOUNT_INTERCEPTOR).contains(&k) { Ok(k) } else { Err(()) }
+            if (MOUNT_LIGHT..=MOUNT_RAPID).contains(&k) { Ok(k) } else { Err(()) }
         }) else {
-            godot_error!("ScsSimCore.add_grid_mount: kind {kind} is not 1, 2 or 3; not mounted");
+            godot_error!("ScsSimCore.add_grid_mount: kind {kind} is not 1 to 4; not mounted");
             return -1;
         };
         self.mount_gun(body_id, local, up, arc_deg, barrel_m, faction, gun, color, look, kind)
@@ -263,7 +267,7 @@ impl ScsSimCore {
     }
 
     /// `[light pulse shots, heavy cannon shots, projectiles shot down, of them missiles, shots the station's hull blocked,
-    /// interceptor pulses fired]`.
+    /// interceptor pulses fired, rapid-fire shots]`.
     #[func]
     fn grid_readouts(&self) -> PackedInt64Array {
         let t = &self.turrets;
@@ -275,6 +279,7 @@ impl ScsSimCore {
                 t.grid_missile_intercepts,
                 t.grid_blocked,
                 t.grid_pulses,
+                t.grid_rapid_shots,
             ][..],
         )
     }
@@ -598,7 +603,8 @@ impl ScsSimCore {
     /// the barrel's tip; then the station grid's interceptor pulses meet what they meet and the batteries fire new ones at
     /// what is coming at the hull (M7-T07, M7-T41). Returns `[slots that fired (the guns', then the batteries'), the shots'
     /// starts, their bolt ids, the batteries whose pulses met a projectile, the projectiles' ids, where they met, the
-    /// projectiles' colours, each shot's barrel (-1 for a gun), whether each meeting downed its projectile (bytes, Q81)]`.
+    /// projectiles' colours, each shot's barrel (-1 for a gun that fires down its axis), whether each meeting downed its
+    /// projectile (bytes, Q81)]`.
     #[func]
     fn step_turrets(&mut self, now_s: f64, delta: f64) -> VarArray {
         let started = Instant::now();
@@ -615,8 +621,20 @@ impl ScsSimCore {
         aimed.clear();
         aimed.resize(m.taken.len(), 0);
         let focusing = !self.turrets.focus.is_empty();
+        let mut barrels: Vec<i32> = Vec::new();
+        // The mounts that stow come out or fold away before anything aims: one that is not out holds no target.
+        for s in 0..m.taken.len() {
+            if m.taken[s] && m.live[s] && !m.out[s] && m.rig[s].is_some() {
+                m.deploy_tick(s, delta);
+            }
+        }
         for s in 0..m.taken.len() {
             if !m.taken[s] || !m.live[s] || m.out[s] || m.kind[s] == MOUNT_INTERCEPTOR {
+                continue;
+            }
+            // A charge lasts only while the gate stays open: dropped here, taken up again at the trigger.
+            let charge_from = m.rig[s].as_mut().map_or(f64::NAN, |r| std::mem::replace(&mut r.charge_from, f64::NAN));
+            if !m.ready(s) {
                 continue;
             }
             let body = m.body[s];
@@ -625,8 +643,12 @@ impl ScsSimCore {
             if m.target[s] == 0 && focus == 0 {
                 continue;
             }
-            if grid && self.turrets.latch.is_off(m.faction_ix[s]) {
+            if grid && m.only[s] == 0 && self.turrets.latch.is_off(m.faction_ix[s]) {
                 m.target[s] = 0;  // a pick made before the grid went off
+                continue;
+            }
+            if m.only[s] != 0 && m.target[s] != m.only[s] {
+                m.target[s] = 0;  // a pick made before the mount was told its one target
                 continue;
             }
             let row = self.row_for_kernel(body);
@@ -661,20 +683,39 @@ impl ScsSimCore {
                 self.rows.velocities[own]
             };
             let gun = m.gun[s];
-            let a = tk::aim(
-                &at,
-                ship_velocity,
-                m.azimuth[s],
-                m.elevation[s],
-                m.min_elevation[s],
-                &gun,
-                self.rows.positions[tr],
-                self.rows.velocities[tr],
-                delta,
-            );
+            let a = match m.rig[s].filter(|r| r.limited()) {
+                Some(limits) => tk::aim_limited(
+                    &at,
+                    ship_velocity,
+                    m.azimuth[s],
+                    m.elevation[s],
+                    m.min_elevation[s],
+                    &limits,
+                    &gun,
+                    self.rows.positions[tr],
+                    self.rows.velocities[tr],
+                    delta,
+                ),
+                None => tk::aim(
+                    &at,
+                    ship_velocity,
+                    m.azimuth[s],
+                    m.elevation[s],
+                    m.min_elevation[s],
+                    &gun,
+                    self.rows.positions[tr],
+                    self.rows.velocities[tr],
+                    delta,
+                ),
+            };
             m.azimuth[s] = a.azimuth;
             m.elevation[s] = a.elevation;
-            if !tk::gate(&a, &gun, self.rows.radii[tr], m.ready_at[s], now_s) {
+            // A gun that charges opens its gate a charge early, and fires through the trigger below.
+            let opens_at = match m.rig[s] {
+                Some(r) if r.charge_s > 0.0 => m.ready_at[s] - r.charge_s,
+                _ => m.ready_at[s],
+            };
+            if !tk::gate(&a, &gun, self.rows.radii[tr], opens_at, now_s) {
                 continue;
             }
             // Q33: the ship's own hull stops the shot; the line runs from the trunnion to the lead point. A grid gun's is
@@ -693,40 +734,75 @@ impl ScsSimCore {
                 }
                 continue;
             }
-            m.ready_at[s] = m.fired(s, now_s);
-            m.shots[s] += 1;
-            match m.kind[s] {
-                MOUNT_LIGHT => self.turrets.grid_light_shots += 1,
-                MOUNT_HEAVY => self.turrets.grid_heavy_shots += 1,
-                _ => {}
+            if let Some(r) = &mut m.rig[s] {
+                r.charge_from = charge_from;
+                if !r.pull(m.ready_at[s], now_s) {
+                    continue;
+                }
             }
-            let direction = tk::spread(a.axis, gun.spread_rad, m.id[s], tick);
-            let (start, velocity) = tk::shot(
-                at.pivot,
-                a.axis,
-                direction,
-                m.barrel_m[s],
-                ship_velocity,
-                gun.muzzle_speed,
-            );
-            let id = self.add_owned_bolt(
-                start,
-                velocity,
-                m.faction_ix[s],
-                body,
-                KIND_BOLT,
-                gun.hit_radius,
-                gun.damage,
-                gun.color,
-                gun.look,
-                now_s + gun.lifetime_s,
-            );
-            slots.push(s as i32);
-            starts.push(start);
-            ids.push(id);
+            let due = m.ready_at[s];
+            m.ready_at[s] = m.fired(s, now_s);
+            if m.rig[s].is_some() {
+                m.ready_at[s] = rig::on_cadence(m.ready_at[s], due, now_s, delta);
+            }
+            // A gun with barrels of its own fires a volley from their muzzles, each bolt turned onto the lead; any other fires
+            // one bolt down its axis from its barrel's tip.
+            let volley = m.rig[s].as_mut().filter(|r| r.muzzle_count > 0).map(|r| (r.take_volley(), *r));
+            let mut leaving: Vec<(Vector3, Vector3, i32)> = Vec::new();
+            match volley {
+                None => {
+                    let direction = tk::spread(a.axis, gun.spread_rad, m.id[s], tick);
+                    let (start, velocity) = tk::shot(
+                        at.pivot,
+                        a.axis,
+                        direction,
+                        m.barrel_m[s],
+                        ship_velocity,
+                        gun.muzzle_speed,
+                    );
+                    leaving.push((start, velocity, -1));
+                }
+                Some(((turn, count), r)) => {
+                    for head in 0..r.head_count {
+                        let hf = rig::head_frame(&f, r.heads[head]);
+                        for &b in &turn[..count] {
+                            let start = ik::muzzle_point(&hf, a.azimuth, a.elevation, r.trunnion, r.muzzles[b]);
+                            let line = rig::converged(at.pivot, a.axis, a.lead_range_m, start);
+                            let index = head * r.muzzle_count + b;
+                            let lane = m.id[s].wrapping_mul(1 << 20).wrapping_add(index as i64 + 1);
+                            let direction = tk::spread(line, gun.spread_rad, lane, tick);
+                            leaving.push((start, add(ship_velocity, scale(direction, gun.muzzle_speed as f32)), index as i32));
+                        }
+                    }
+                }
+            }
+            for (start, velocity, barrel) in leaving {
+                m.shots[s] += 1;
+                match m.kind[s] {
+                    MOUNT_LIGHT => self.turrets.grid_light_shots += 1,
+                    MOUNT_HEAVY => self.turrets.grid_heavy_shots += 1,
+                    MOUNT_RAPID => self.turrets.grid_rapid_shots += 1,
+                    _ => {}
+                }
+                let id = self.add_owned_bolt(
+                    start,
+                    velocity,
+                    m.faction_ix[s],
+                    body,
+                    KIND_BOLT,
+                    gun.hit_radius,
+                    gun.damage,
+                    gun.color,
+                    gun.look,
+                    now_s + gun.lifetime_s,
+                );
+                slots.push(s as i32);
+                starts.push(start);
+                ids.push(id);
+                barrels.push(barrel);
+            }
         }
         let i = self.step_interceptors(&mut m, &surface_rows, now_s, delta, tick);
-        let mut barrels = vec![-1i32; slots.len()];
         barrels.extend_from_slice(&i.shot_barrels);
         slots.extend_from_slice(&i.shot_slots);
         starts.extend_from_slice(&i.shot_starts);
@@ -862,6 +938,17 @@ impl ScsSimCore {
                 for r in &b.ready_at[..b.count] {
                     word(r.to_bits());
                 }
+            }
+            // Only a mount with a rig adds words, so every digest without one is as it was.
+            if let Some(r) = &m.rig[s] {
+                word(r.deploy.to_bits());
+                word(u64::from(r.want));
+                word(r.next as u64);
+                word(r.charge_from.to_bits());
+            }
+            // And only a mount told its one target, likewise.
+            if m.only[s] != 0 {
+                word(m.only[s] as u64);
             }
         }
         let mem = &self.turrets.memory;

@@ -21,15 +21,22 @@ extends Node
 ##   gun in its recess (M7-T43), the interceptor batteries their own (M7-T42); sounds are the turret shot pitched per kind.
 ## - **Heavy cannons** (M7-T43) fire three-shot bursts from their trunnion (the line of fire starts there, clear of the recess), a
 ##   large green pulse with a large green flash at the oval muzzle.
+## - **The showcase** (`StationGridShowcase`): on the reference Babylon 5, one of each new deployable turret stands on the deck
+##   aft of the bow tower, apart from the 23 mounts (no health, no lights, no point for attackers), stowed until called out.
+##   They answer to `grid showcase` alone: `set_on` leaves them be, and they shoot only at the showcase's own targets.
+##   They are grid mounts in the core with a rig (`TurretRig`); the rapid-fire gun is a kind of its own (`Kind.RAPID`),
+##   fighters first as the light guns.
 ##
 ## Console: provider and command `grid`.
 
-enum Kind { LIGHT = 1, HEAVY = 2, INTERCEPTOR = 3 }
+enum Kind { LIGHT = 1, HEAVY = 2, INTERCEPTOR = 3, RAPID = 4 }
 
-## The hardpoints' kind names (`StationHardpoints.grid_mounts[].kind`).
-const KIND_OF: Dictionary[String, Kind] = {"light_pulse": Kind.LIGHT, "heavy_cannon": Kind.HEAVY, "interceptor": Kind.INTERCEPTOR}
+## The hardpoints' kind names (`StationHardpoints.grid_mounts[].kind`); `rapid_fire` is the showcase's rapid-fire gun, which
+## D75's mounts do not have.
+const KIND_OF: Dictionary[String, Kind] = {"light_pulse": Kind.LIGHT, "heavy_cannon": Kind.HEAVY, "interceptor": Kind.INTERCEPTOR,
+		"rapid_fire": Kind.RAPID}
 const KIND_NAMES: Dictionary[Kind, String] = {Kind.LIGHT: "light pulse", Kind.HEAVY: "heavy cannon",
-		Kind.INTERCEPTOR: "interceptor"}
+		Kind.INTERCEPTOR: "interceptor", Kind.RAPID: "rapid fire"}
 const WEAPONS: Dictionary[Kind, String] = {
 	Kind.LIGHT: "res://assets/weapons/grid_light_pulse.tres",
 	Kind.HEAVY: "res://assets/weapons/grid_heavy_cannon.tres",
@@ -61,11 +68,12 @@ const ARC_DEG: float = 200.0
 ## have their own pulse (`grid_light_pulse`), the heavy guns play the Starfury shot's family (`GunSounds`, the pitch already in
 ## the sound); the batteries keep their own pulse.
 const SOUND_NAME: Dictionary[Kind, StringName] = {Kind.LIGHT: &"grid_light_pulse", Kind.HEAVY: &"gun_heavy",
-		Kind.INTERCEPTOR: &"interceptor_fire"}
-const SOUND_PITCH: Dictionary[Kind, float] = {Kind.LIGHT: 1.0, Kind.HEAVY: 1.0, Kind.INTERCEPTOR: 1.6}
-const SOUND_DB: Dictionary[Kind, float] = {Kind.LIGHT: 1.0, Kind.HEAVY: 6.0, Kind.INTERCEPTOR: -2.0}
+		Kind.INTERCEPTOR: &"interceptor_fire", Kind.RAPID: &"grid_light_pulse"}
+const SOUND_PITCH: Dictionary[Kind, float] = {Kind.LIGHT: 1.0, Kind.HEAVY: 1.0, Kind.INTERCEPTOR: 1.6, Kind.RAPID: 1.45}
+const SOUND_DB: Dictionary[Kind, float] = {Kind.LIGHT: 1.0, Kind.HEAVY: 6.0, Kind.INTERCEPTOR: -2.0, Kind.RAPID: -3.0}
 const PROVIDER: StringName = &"grid"
-const ACTIONS: Array[StringName] = [&"info", &"free", &"hold", &"repair"]
+const ACTIONS: Array[StringName] = [&"info", &"free", &"hold", &"repair", &"on", &"off", &"showcase"]
+const SHOWCASE_ACTIONS: Array[String] = ["info", "on", "off", "view", "film", "target"]
 
 ## A mount was knocked out (its health gone) or repaired: its name.
 signal mount_knocked_out(mount_name: String)
@@ -79,6 +87,8 @@ var faction: StringName = Factions.EARTH_ALLIANCE
 var health: GridMountHealth = null
 ## False while the station has no power (`set_powered`).
 var powered: bool = true
+## The new turrets shown side by side on the reference station (`StationGridShowcase`), null where there is none.
+var showcase: StationGridShowcase = null
 var _wanted_on: bool = true
 
 var _pool: MuzzleFlashPool = null
@@ -117,6 +127,9 @@ func build(p_station: Station) -> void:
 		mounts.append(mount)
 	health = GridMountHealth.from_mounts(station.hardpoints.grid_mounts,
 			func(kind_name: String) -> int: return KIND_OF.get(kind_name, Kind.LIGHT))
+	showcase = StationGridShowcase.make(self)
+	if showcase != null:
+		add_child(showcase)
 
 
 ## The barrels a mount of `kind` fires from in turn, in its pitch frame (origin at the trunnion), m, in firing order (M7-T41):
@@ -231,7 +244,8 @@ func set_free(side: StringName, on: bool) -> void:
 
 
 ## Whether the grid fires at all (M8-T34, Control's "defense grid on/off"): off, no gun or interceptor fires; the weapons-free
-## latch is kept for when it comes back on.
+## latch is kept for when it comes back on. The turrets that stow (the showcase's) come out with it and fold away as it goes
+## off.
 func is_on() -> bool:
 	var sim: SimCore = _sim()
 	return sim == null or not sim.core.grid_is_off(faction)
@@ -279,10 +293,10 @@ func cover_body() -> int:
 
 
 ## `[light pulse shots, heavy cannon shots, projectiles shot down, of them missiles, shots the hull blocked, interceptor pulses
-## fired]`.
+## fired, rapid-fire shots]`.
 func readouts() -> PackedInt64Array:
 	var sim: SimCore = _sim()
-	return sim.core.grid_readouts() if sim != null else PackedInt64Array([0, 0, 0, 0, 0, 0])
+	return sim.core.grid_readouts() if sim != null else PackedInt64Array([0, 0, 0, 0, 0, 0, 0])
 
 
 ## How many mounts the core holds for the grid now.
@@ -310,6 +324,11 @@ func _on_fired(_at: Vector3, m: TurretMount) -> void:
 
 # A battery's pulse met a projectile (M7-T41): a small flash and a scatter of sparks, both in the projectile's own colour.
 func _on_intercepted(point: Vector3, color: Color, _m: TurretMount) -> void:
+	on_intercepted(point, color)
+
+
+## The meeting of a pulse and a projectile of colour `color` at `point`, shown.
+func on_intercepted(point: Vector3, color: Color) -> void:
 	var world: Node3D = WorldFrame.of(self)
 	if world == null:
 		return
@@ -325,10 +344,15 @@ func _on_intercepted(point: Vector3, color: Color, _m: TurretMount) -> void:
 
 # A muzzle flash at `local` in the mount's pitch frame, its warm colour scaled by `tint` and its size by `size_scale`.
 func _flash(m: TurretMount, local: Vector3, tint: Color = Color.WHITE, size_scale: float = 1.0) -> void:
+	flash(m.pitch, local, tint, size_scale)
+
+
+## A muzzle flash at `local` in `holder`'s frame (a head's pitch holder), riding with it.
+func flash(holder: Node3D, local: Vector3, tint: Color = Color.WHITE, size_scale: float = 1.0) -> void:
 	if _pool == null or not is_instance_valid(_pool):
 		_pool = MuzzleFlashPool.attach(WorldFrame.of(self))
 	if _pool != null:
-		_pool.trigger(m.pitch, Transform3D(Basis.IDENTITY, local), tint, size_scale)
+		_pool.trigger(holder, Transform3D(Basis.IDENTITY, local), tint, size_scale)
 
 
 # --- console -----------------------------------------------------------------------------------------------------
@@ -345,11 +369,18 @@ func _register_console() -> void:
 		&"knocked_out": {"get": func() -> String: return _knocked_out_text(),
 				"doc": "The mounts knocked out (dark and silent until grid repair), and each damaged one's health"},
 		&"shots": {"get": func() -> String: return _shots_text(),
-				"doc": "Shots by the light and heavy guns, interceptor pulses fired, projectiles shot down (missiles), shots the station's hull blocked"},
+				"doc": "Shots by the light, rapid-fire and heavy guns, interceptor pulses fired, projectiles shot down (missiles), "
+						+ "shots the station's hull blocked"},
+		&"showcase": {"get": func() -> String: return _showcase_text(),
+				"doc": "The new turrets shown on the deck aft of the bow tower, apart from D75's mounts: each one's state "
+						+ "(stowed, opening, out, closing) and shots, and the target they are given"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
-			"The station's defense grid (M7-T07): info, free <side>, hold [side], repair <mount|all>",
-			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"side")]), _cmd_grid, self)
+			"The station's defense grid (M7-T07): info, free <side>, hold [side], repair <mount|all>, on, off, "
+					+ "showcase [info|on [turret]|off [turret]|view [turret]|film [turret|off]|"
+					+ "target <drone|raider|missile|off> [small|rapid|interceptor|heavy|all|each]]",
+			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"side"),
+			ConsoleArg.string_optional(&"what"), ConsoleArg.string_optional(&"which")]), _cmd_grid, self)
 
 
 func _mounts_text() -> String:
@@ -368,8 +399,49 @@ func _knocked_out_text() -> String:
 
 func _shots_text() -> String:
 	var r: PackedInt64Array = readouts()
-	return "light %d, heavy %d, interceptor pulses %d, shot down %d (missiles %d), blocked by the hull %d" % [r[0], r[1], r[5],
-			r[2], r[3], r[4]]
+	return "light %d, rapid fire %d, heavy %d, interceptor pulses %d, shot down %d (missiles %d), blocked by the hull %d" % [r[0],
+			r[6] if r.size() > 6 else 0, r[1], r[5], r[2], r[3], r[4]]
+
+
+func _showcase_text() -> String:
+	return showcase.text() if showcase != null else "none on this station"
+
+
+# `grid showcase [info|on [turret]|off [turret]|view [turret]|target <drone|raider|missile|off> [turret|all|each]]`.
+func _cmd_showcase(action: String, what: String, which: String) -> ConsoleResult:
+	if showcase == null:
+		return ConsoleResult.failure("grid showcase: this station has none (the reference Babylon 5 has, once its turrets are generated)")
+	match action if not action.is_empty() else "info":
+		"on", "off":
+			var turret: String = what if not what.is_empty() else StationGridShowcase.WHICH_ALL
+			if action == "off" and turret == StationGridShowcase.WHICH_ALL:
+				showcase.clear_target()
+			if showcase.deploy(action == "on", turret) == 0:
+				return ConsoleResult.failure("grid showcase %s [%s|all]" % [action, "|".join(showcase.names())])
+			return ConsoleResult.line("grid showcase: %s %s" % [turret, "coming out" if action == "on" else "stowing"])
+		"view":
+			var why: String = showcase.view(what)
+			return ConsoleResult.failure("grid showcase view [%s]: %s" % ["|".join(showcase.names()), why]) if not why.is_empty() \
+					else ConsoleResult.line("grid showcase: at the viewing spot%s" % ("" if what.is_empty() else " of %s" % what))
+		"film":
+			var why: String = showcase.film(what)
+			if not why.is_empty():
+				return ConsoleResult.failure("grid showcase film [%s|off]: %s" % ["|".join(showcase.names()), why])
+			return ConsoleResult.line("grid showcase: %s" % ("the pilot's camera again" if what == "off" else "camera held on %s" % (
+					"the row" if what.is_empty() else what)))
+		"target":
+			if what == "off":
+				showcase.clear_target()
+				return ConsoleResult.line("grid showcase: target gone; the station's own mounts are back")
+			var why: String = showcase.aim_target(what, which if not which.is_empty() else StationGridShowcase.WHICH_ALL)
+			if not why.is_empty():
+				return ConsoleResult.failure("grid showcase target <drone|raider|missile|off> [%s|all|each]: %s" % [
+						"|".join(showcase.names()), why])
+			return ConsoleResult.line("grid showcase: %s for %s; the station's own mounts stand down until 'grid showcase target off'" % [
+					what, showcase.target_which])
+		"info":
+			return ConsoleResult.line("grid showcase: %s" % showcase.text())
+	return ConsoleResult.failure("grid showcase [%s]" % "|".join(SHOWCASE_ACTIONS))
 
 
 func _cmd_grid(args: Dictionary) -> ConsoleResult:
@@ -389,5 +461,12 @@ func _cmd_grid(args: Dictionary) -> ConsoleResult:
 			if side.is_empty() or not repair(side):
 				return ConsoleResult.failure("grid repair <mount|all>; mounts: %s" % ", ".join(health.names))
 			return ConsoleResult.line("grid repaired %s; %s" % [side, _knocked_out_text()])
-	return ConsoleResult.line("grid: %s; free against %s; %s; %s" % [_mounts_text(),
-			", ".join(free_sides()) if not free_sides().is_empty() else "nobody (holding)", _knocked_out_text(), _shots_text()])
+		&"on", &"off":
+			set_on(StringName(args[&"action"]) == &"on")
+			return ConsoleResult.line("grid %s" % ("on" if _wanted_on else "off"))
+		&"showcase":
+			return _cmd_showcase(side, str(args[&"what"]) if args[&"what"] != null else "",
+					str(args[&"which"]) if args[&"which"] != null else "")
+	return ConsoleResult.line("grid: %s; free against %s; %s; %s; showcase: %s" % [_mounts_text(),
+			", ".join(free_sides()) if not free_sides().is_empty() else "nobody (holding)", _knocked_out_text(), _shots_text(),
+			_showcase_text()])

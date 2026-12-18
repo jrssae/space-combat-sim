@@ -17,6 +17,8 @@ var shots_last_tick: int = 0
 ## Projectiles the station's interceptor pulses met in the latest tick (M7-T07, M7-T41).
 var intercepts_last_tick: int = 0
 var step_us: int = 0
+## The sim time of the latest step: what the frame pass reads the turrets' charge at.
+var now_s: float = 0.0
 
 var _mounts: Dictionary[int, TurretMount] = {}
 var _relations_count: int = -1
@@ -59,8 +61,41 @@ func register_grid(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction
 		sim.core.set_turret_lift(slot, mount.trunnion_m.y)  # a gun on a raised trunnion fires from it (M7-T43)
 	if weapon.burst_shots > 1:
 		sim.core.set_turret_burst(slot, weapon.burst_shots, weapon.burst_spacing_s)
+	if not mount.forward.is_zero_approx():
+		sim.core.set_turret_forward(slot, mount.forward)
+	if mount.rig != null:
+		_bind_rig(slot, mount, kind)
+	if mount.aside:
+		sim.core.set_turret_aside(slot, true)
+	if mount.only_id != 0:
+		sim.core.set_turret_only(slot, mount.only_id)
 	_mounts[slot] = mount
 	return slot
+
+
+# Tells the core what a mount's rig is: its barrels (a gun's fire in volleys from each head; a battery's as its rig says), its limits,
+# its charge and that it stows. A mount bound again starts as its model shows it now.
+func _bind_rig(slot: int, mount: TurretMount, kind: int) -> void:
+	var rig: TurretRig = mount.rig
+	var s: float = mount.transform.basis.get_scale().y
+	var muzzles := PackedVector3Array()
+	for m: Vector3 in rig.muzzles:
+		muzzles.append(m * s)
+	if kind == StationGrid.Kind.INTERCEPTOR:
+		sim.core.set_battery_barrels(slot, mount.trunnion_m, muzzles, mount.barrel_recharge_s)
+		sim.core.set_battery_volley(slot, rig.volley)
+	elif not muzzles.is_empty():
+		var heads := PackedVector3Array()
+		for h: Vector3 in rig.heads:
+			heads.append(h * s)
+		sim.core.set_turret_barrels(slot, heads, rig.trunnion * s, muzzles, rig.volley)
+		sim.core.set_turret_lift(slot, mount.trunnion_m.y)
+	if rig.traverse_deg < 180.0 or rig.max_elevation_deg < 90.0:
+		sim.core.set_turret_limits(slot, rig.traverse_deg, rig.max_elevation_deg)
+	if mount.charge_s > 0.0:
+		sim.core.set_turret_charge(slot, mount.charge_s)
+	if rig.deploy_s > 0.0:
+		sim.core.set_turret_deploy(slot, rig.deploy_s, rig.park_elevation_deg, rig.unpark_at, mount.starts_deployed)
 
 
 func unregister(slot: int) -> void:
@@ -115,9 +150,10 @@ static func pack_volumes(shapes: Array[HitShape]) -> PackedFloat64Array:
 ## One tick of every turret (from `SimCore.step_now`, after the cannons and before the bolts move): the relations brought
 ## up to date, the core's step, each shot handed to its mount (a battery's pulse too, M7-T41), and each projectile a pulse
 ## brought down spent at once.
-func step(now_s: float, delta: float) -> void:
+func step(p_now_s: float, delta: float) -> void:
 	shots_last_tick = 0
 	intercepts_last_tick = 0
+	now_s = p_now_s
 	if _mounts.is_empty():
 		return
 	var started: int = Time.get_ticks_usec()  # readout only

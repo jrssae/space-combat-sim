@@ -18,6 +18,7 @@ use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_TIER, Rows};
 use crate::v3::{add, cross, dist_sq, dot, normalized, scale, sub, xform};
 
 pub mod own_hull;
+pub mod rig;
 
 use self::own_hull::{Hulls, Volume, line_blocked};
 
@@ -88,6 +89,16 @@ pub struct Mounts {
     pub burst_spacing_s: Vec<f64>,
     pub burst_fired: Vec<u32>,
     pub burst_started_s: Vec<f64>,
+    /// The moving parts of a mount that has them (`rig`): its deployment, its limits, its barrels and its charge. None for a
+    /// plain turret.
+    pub rig: Vec<Option<rig::Rig>>,
+    /// Set aside from the fight's bookkeeping: a mount put up to be looked at, which attackers are not shown as a point to
+    /// aim at.
+    pub aside: Vec<bool>,
+    /// The one thing this mount may shoot at: a gun the body of this id, an interceptor the projectiles of this shooter.
+    /// 0 for anything the grid's rules allow; negative for nothing at all. A mount told its one target takes it whatever
+    /// the grid's latch says, and takes no other.
+    pub only: Vec<i64>,
 }
 
 impl Mounts {
@@ -138,6 +149,9 @@ impl Mounts {
             self.burst_spacing_s.push(0.0);
             self.burst_fired.push(0);
             self.burst_started_s.push(0.0);
+            self.rig.push(None);
+            self.aside.push(false);
+            self.only.push(0);
         }
         self.taken[slot] = true;
         self.id[slot] = id;
@@ -163,7 +177,68 @@ impl Mounts {
         self.burst_spacing_s[slot] = 0.0;
         self.burst_fired[slot] = 0;
         self.burst_started_s[slot] = 0.0;
+        self.rig[slot] = None;
+        self.aside[slot] = false;
+        self.only[slot] = 0;
         slot
+    }
+
+    /// `slot`'s rig, made on first use: a mount with one keeps every plain turret's behavior until a part of it is set.
+    pub fn rig_mut(&mut self, slot: usize) -> &mut rig::Rig {
+        self.rig[slot].get_or_insert_with(rig::Rig::default)
+    }
+
+    /// Whether `slot` may pick and fire: a mount that stows must be out.
+    pub fn ready(&self, slot: usize) -> bool {
+        self.rig[slot].is_none_or(|r| r.ready())
+    }
+
+    /// Where `slot`'s barrels rest: level, or the arc's floor when that lies higher.
+    pub fn rest_elevation(&self, slot: usize) -> f64 {
+        self.min_elevation[slot].max(0.0).min(FRAC_PI_2)
+    }
+
+    /// Turns `slot`'s rest direction (azimuth 0) to `forward` (its body's frame) laid flat on its base; a direction along the
+    /// base's axis changes nothing.
+    pub fn set_forward(&mut self, slot: usize, forward: Vector3) -> bool {
+        let up = self.up[slot];
+        let flat = sub(forward, scale(up, dot(up, forward)));
+        if f64::from(dot(flat, flat)) <= 1e-8 {
+            return false;
+        }
+        self.forward[slot] = normalized(flat);
+        true
+    }
+
+    /// One tick of `slot`'s deployment (`rig::Rig::deploy_tick`). A mount that is not out holds no target, drops its burst and
+    /// shows the pose its deployment gives. True when it may aim and fire.
+    pub fn deploy_tick(&mut self, slot: usize, delta: f64) -> bool {
+        let Some(mut r) = self.rig[slot] else {
+            return true;
+        };
+        if r.deploy_rate <= 0.0 {
+            return true;
+        }
+        let gun = &self.gun[slot];
+        let answer = r.deploy_tick(
+            self.azimuth[slot],
+            self.elevation[slot],
+            self.rest_elevation(slot),
+            gun.traverse_rad_s.max(rig::STOW_SLEW_RAD_S) * delta,
+            gun.elevation_rad_s.max(rig::STOW_SLEW_RAD_S) * delta,
+            delta,
+        );
+        self.rig[slot] = Some(r);
+        match answer {
+            rig::Deploy::Ready => true,
+            rig::Deploy::Pose(azimuth, elevation) => {
+                self.azimuth[slot] = azimuth;
+                self.elevation[slot] = elevation;
+                self.target[slot] = 0;
+                self.burst_fired[slot] = 0;
+                false
+            }
+        }
     }
 
     /// Where `slot`'s line of fire starts, up its base's axis from the pivot.
@@ -336,6 +411,10 @@ pub struct PickMount {
     pub kind: u8,
     /// How far up its axis its line of fire starts (`Mounts::line_lift`).
     pub line_lift_m: f64,
+    /// A mount that turns or lifts only so far (`rig::Limits`); None for one that covers its whole arc.
+    pub limits: Option<rig::Limits>,
+    /// The one body it may take (`Mounts::only`): 0 for any, negative for none.
+    pub only: i64,
 }
 
 /// A pick's answer: the target for a mount's binding (0 for none).
@@ -409,6 +488,10 @@ impl PickJob {
             if !mounts.taken[s] || !mounts.live[s] || mounts.out[s] || mounts.kind[s] == MOUNT_INTERCEPTOR {
                 continue;
             }
+            // A stowed mount picks nothing: it is given its target once it is out.
+            if !mounts.ready(s) {
+                continue;
+            }
             self.mounts.push(PickMount {
                 slot: s as u32,
                 stamp: mounts.stamp[s],
@@ -420,6 +503,12 @@ impl PickJob {
                 reach_m: mounts.gun[s].range_m * PICK_REACH,
                 kind: mounts.kind[s],
                 line_lift_m: mounts.line_lift(s),
+                limits: mounts.rig[s].filter(|r| r.limited()).map(|r| rig::Limits {
+                    forward: mounts.forward[s],
+                    traverse: r.traverse,
+                    max_elevation: r.max_elevation,
+                }),
+                only: mounts.only[s],
             });
         }
         self.memory.clone_from(memory);
@@ -682,6 +771,59 @@ pub fn aim(
     target_velocity: Vector3,
     delta: f64,
 ) -> Aim {
+    aim_by(f, ship_velocity, gun, target_at, target_velocity, |want_az, want_el| {
+        let (az, el) = slew(
+            azimuth,
+            elevation,
+            want_az,
+            want_el,
+            min_elevation,
+            gun.traverse_rad_s * delta,
+            gun.elevation_rad_s * delta,
+        );
+        (az, el, want_el >= min_elevation)
+    })
+}
+
+/// `aim` for a mount that turns or lifts only so far (`rig`): it slews inside its limits, and a lead outside them is out of
+/// its arc.
+pub fn aim_limited(
+    f: &Frame,
+    ship_velocity: Vector3,
+    azimuth: f64,
+    elevation: f64,
+    min_elevation: f64,
+    limits: &rig::Rig,
+    gun: &Gun,
+    target_at: Vector3,
+    target_velocity: Vector3,
+    delta: f64,
+) -> Aim {
+    aim_by(f, ship_velocity, gun, target_at, target_velocity, |want_az, want_el| {
+        let (az, el) = rig::slew_limited(
+            azimuth,
+            elevation,
+            want_az,
+            want_el,
+            min_elevation,
+            limits,
+            gun.traverse_rad_s * delta,
+            gun.elevation_rad_s * delta,
+        );
+        (az, el, rig::within(limits, min_elevation, want_az, want_el))
+    })
+}
+
+/// The aim's frame: the lead, then `lay` turns the wanted azimuth and elevation into the mount's new ones and whether the
+/// lead is inside its arc.
+pub fn aim_by(
+    f: &Frame,
+    ship_velocity: Vector3,
+    gun: &Gun,
+    target_at: Vector3,
+    target_velocity: Vector3,
+    lay: impl FnOnce(f64, f64) -> (f64, f64, bool),
+) -> Aim {
     let lead = solve(
         f.pivot,
         ship_velocity,
@@ -692,15 +834,7 @@ pub fn aim(
     );
     let wanted = lead.aim_dir;
     let (want_az, want_el) = angles_of(f, wanted);
-    let (az, el) = slew(
-        azimuth,
-        elevation,
-        want_az,
-        want_el,
-        min_elevation,
-        gun.traverse_rad_s * delta,
-        gun.elevation_rad_s * delta,
-    );
+    let (az, el, in_arc) = lay(want_az, want_el);
     let axis = direction_of(f, az, el);
     let cos_error = f64::from(dot(axis, wanted)).clamp(-1.0, 1.0);
     Aim {
@@ -708,7 +842,7 @@ pub fn aim(
         elevation: el,
         axis,
         error_rad: libm::acos(cos_error),
-        in_arc: want_el >= min_elevation,
+        in_arc,
         lead_ok: lead.ok,
         range_m: f64::from(dist_sq(target_at, f.pivot)).sqrt(),
         lead_range_m: if lead.ok { gun.muzzle_speed * lead.t } else { 0.0 },

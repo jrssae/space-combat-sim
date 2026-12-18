@@ -187,6 +187,7 @@ func update_turrets() -> void:
 	if _turrets.is_empty():
 		return
 	var aims_of: Dictionary[SimCore, PackedFloat32Array] = {}
+	var poses_of: Dictionary[SimCore, PackedFloat32Array] = {}
 	for mount: TurretMount in _turrets:
 		if not mount.can_process():
 			continue
@@ -199,6 +200,14 @@ func update_turrets() -> void:
 		var at: int = mount.slot() * 2
 		if at + 1 < aims.size():
 			mount.turn_to(aims[at], aims[at + 1])
+		if mount.rig != null:
+			# A turret that stows also shows how far out it is and its charge.
+			if not poses_of.has(sim):
+				poses_of[sim] = sim.core.turret_poses(sim.turrets.now_s)
+			var poses: PackedFloat32Array = poses_of[sim]
+			var p: int = mount.slot() * TurretRig.POSE_STRIDE
+			if p + TurretRig.POSE_STRIDE <= poses.size():
+				mount.rig.pose(poses[p + 2], poses[p + 3], roundi(poses[p + 4]))
 
 
 ## Pooled muzzle flashes alight over every pool.

@@ -445,11 +445,9 @@ pub struct Fired {
     pub elevation: f64,
 }
 
-/// One battery's shot this tick (its barrel ready), at the best of `candidates` it can take (`choose_by` with `class`): inside
-/// its arc, not covered by enough pulses on their way (`cover`, the shot's hits left less those `taken` this tick), one its
-/// pulse can catch, and with its line clear (`line_clear` from the line's start to the shot). The pulse leaves the barrel's
-/// muzzle on a lead course from there, thrown off by a spread hashed from `lane` and the tick; the battery's barrel is spent
-/// and `cover` and `taken` count the pulse. None when nothing qualifies.
+/// One battery's shot this tick (its barrel ready), at the best of `candidates` it can take (`pick_battery`). The pulse leaves
+/// the barrel's muzzle on a lead course from there, thrown off by a spread hashed from `lane` and the tick; the battery's
+/// barrel is spent and `cover` and `taken` count the pulse. None when nothing qualifies.
 pub fn fire_battery<C, L>(
     b: &mut BatteryAt<'_>,
     bolts: &Bolts,
@@ -457,11 +455,33 @@ pub fn fire_battery<C, L>(
     cover: &mut PulseCover,
     taken: &mut [u8],
     class: C,
-    mut line_clear: L,
+    line_clear: L,
     now_s: f64,
     delta: f64,
     tick: i64,
 ) -> Option<Fired>
+where
+    C: Fn(&Incoming) -> u8,
+    L: FnMut(Vector3, Vector3) -> bool,
+{
+    let pick = pick_battery(b, bolts, candidates, cover, taken, class, line_clear, now_s, delta)?;
+    Some(fire_battery_at(b, bolts, pick.bolt as usize, cover, taken, now_s, delta, tick))
+}
+
+/// The best of `candidates` a battery can take now (`choose_by` with `class`): inside its arc, not covered by enough pulses on
+/// their way (`cover`, the shot's hits left less those `taken` this tick), one its pulse can catch, and with its line clear
+/// (`line_clear` from the line's start to the shot). Nothing is spent. None when nothing qualifies.
+pub fn pick_battery<C, L>(
+    b: &BatteryAt<'_>,
+    bolts: &Bolts,
+    candidates: &[Incoming],
+    cover: &PulseCover,
+    taken: &[u8],
+    class: C,
+    mut line_clear: L,
+    now_s: f64,
+    delta: f64,
+) -> Option<Incoming>
 where
     C: Fn(&Incoming) -> u8,
     L: FnMut(Vector3, Vector3) -> bool,
@@ -476,7 +496,7 @@ where
         solve(from, mount_velocity, ahead, bolts.velocities[p], gun.muzzle_speed, gun.lifetime_s)
     };
     let from = tk::own_hull::line_start(f);
-    let pick = choose_by(candidates, class, |c| {
+    choose_by(candidates, class, |c| {
         let p = c.bolt as usize;
         let hits = bolts.hits_left_of(p);
         if taken.get(p).copied().unwrap_or(0) >= hits {
@@ -488,8 +508,29 @@ where
             && !cover.covered(bolts.ids[p], hits, now_s + c.hit_in_s)
             && lead_from(trunnion, p).ok
             && line_clear(from, at)
-    })?;
-    let p = pick.bolt as usize;
+    })
+}
+
+/// A battery's next barrel fired at the shot in row `p`, whatever covers it already (`fire_battery` has made the choice, or
+/// the barrel is the next of a volley at the same shot): the barrel spent, `cover` and `taken` counting the pulse.
+pub fn fire_battery_at(
+    b: &mut BatteryAt<'_>,
+    bolts: &Bolts,
+    p: usize,
+    cover: &mut PulseCover,
+    taken: &mut [u8],
+    now_s: f64,
+    delta: f64,
+    tick: i64,
+) -> Fired {
+    let f = &b.frame;
+    let gun = b.gun;
+    let mount_velocity = b.velocity;
+    let trunnion = muzzle_point(f, b.azimuth, b.elevation, b.battery.trunnion, Vector3::ZERO);
+    let lead_from = |from: Vector3, p: usize| {
+        let ahead = add(bolts.positions[p], scale(bolts.velocities[p], delta as f32));
+        solve(from, mount_velocity, ahead, bolts.velocities[p], gun.muzzle_speed, gun.lifetime_s)
+    };
     if let Some(t) = taken.get_mut(p) {
         *t = t.saturating_add(1);
     }
@@ -512,7 +553,7 @@ where
     let direction = tk::spread(shot.aim, gun.spread_rad, b.lane, tick);
     let meet_at = now_s + delta + shot.flight_s;
     cover.add(bolts.ids[p], meet_at);
-    Some(Fired {
+    Fired {
         barrel,
         muzzle: shot.muzzle,
         velocity: add(mount_velocity, scale(direction, gun.muzzle_speed as f32)),
@@ -521,7 +562,7 @@ where
         meet_at,
         azimuth: shot.azimuth,
         elevation: shot.elevation,
-    })
+    }
 }
 
 /// When along the tick two spheres moving in straight lines first touch, as a share of the tick (0 to 1): `a` from `a_start`

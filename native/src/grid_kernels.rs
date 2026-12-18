@@ -38,6 +38,8 @@ pub const MOUNT_TURRET: u8 = 0;
 pub const MOUNT_LIGHT: u8 = 1;
 pub const MOUNT_HEAVY: u8 = 2;
 pub const MOUNT_INTERCEPTOR: u8 = 3;
+/// A rapid-fire gun: a fast, light gun that takes fighters first, as the light pulse turrets do.
+pub const MOUNT_RAPID: u8 = 4;
 /// Hulls up to this radius are fighters to the grid; anything larger (and every capital) is a capital, m. As the capitals'
 /// stand-in guns read it (`weapon_kernels::FIGHTER_RADIUS_MAX_M`).
 pub const FIGHTER_RADIUS_MAX_M: f64 = 50.0;
@@ -188,14 +190,20 @@ pub struct PickCtx<'a> {
 /// Inside the arc before outside it; a target the station's hull hides is never picked. A grid that is off picks nothing.
 /// Under covering fire (M8-T34) any hostile within the covered ship's radius comes first, nearest that ship first, whatever
 /// its class and whether or not the grid is weapons free against its side.
+/// A mount told its one target (`PickMount::only`) takes that body alone, whatever its side and whatever the latch says (off,
+/// holding or covering); one told to take nothing picks nothing.
 pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut PickCtx<'_>) -> i64 {
-    if (m.kind != MOUNT_LIGHT && m.kind != MOUNT_HEAVY) || ctx.latch.is_off(m.faction_ix) {
+    let told = m.only > 0;
+    if (m.kind != MOUNT_LIGHT && m.kind != MOUNT_HEAVY && m.kind != MOUNT_RAPID) || m.only < 0 {
         return 0;
     }
-    let cover = ctx.latch.cover_of(m.faction_ix).and_then(|c| {
+    if !told && ctx.latch.is_off(m.faction_ix) {
+        return 0;
+    }
+    let cover = if told { None } else { ctx.latch.cover_of(m.faction_ix) }.and_then(|c| {
         tk::usable_row(rows, row_of(c.body)).map(|r| (rows.positions[r], c.radius_m * c.radius_m))
     });
-    if cover.is_none() && !ctx.latch.free_any(m.faction_ix) {
+    if !told && cover.is_none() && !ctx.latch.free_any(m.faction_ix) {
         return 0;
     }
     let Some(own) = firing_row(rows, row_of(m.body)) else {
@@ -205,6 +213,8 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
     let pivot = add(xform(basis, m.local), rows.positions[own]);
     let up = normalized(xform(basis, m.up));
     let from = add(pivot, scale(up, m.line_lift_m as f32));
+    // A mount that turns only so far: its rest direction in the World, to tell what it can lay its barrels on.
+    let limits = m.limits.map(|l| (l, normalized(xform(basis, l.forward))));
     let view = View {
         body_ids: &rows.body_ids,
         positions: &rows.positions,
@@ -237,12 +247,16 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
             continue;
         }
         let side = rows.faction_ix[j];
-        if relation(ctx.relations, ctx.stride, m.faction_ix, side) != REL_HOSTILE {
+        if told {
+            if rows.body_ids[j] != m.only {
+                continue;
+            }
+        } else if relation(ctx.relations, ctx.stride, m.faction_ix, side) != REL_HOSTILE {
             continue;
         }
         let covered = cover.map(|(at, _)| f64::from(dist_sq(rows.positions[j], at)));
         let near = cover.is_some_and(|(_, r_sq)| covered.is_some_and(|d| d <= r_sq));
-        if !near && !ctx.latch.is_free(m.faction_ix, side) {
+        if !told && !near && !ctx.latch.is_free(m.faction_ix, side) {
             continue;
         }
         let capital = is_capital(rows, j);
@@ -254,6 +268,10 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
         let elevation = libm::asin(f64::from(dot(toward, up)).clamp(-1.0, 1.0));
         let mut score = if near { covered.unwrap_or(d_sq) } else { d_sq };
         if elevation < m.min_elevation {
+            score += ARC_PENALTY * reach_sq;
+        } else if let Some((l, forward)) = &limits
+            && !l.holds(up, *forward, toward)
+        {
             score += ARC_PENALTY * reach_sq;
         }
         if !near {
@@ -275,11 +293,11 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
 }
 
 /// Every grid mount's World place and whether it still works (not knocked out, its body's row usable), in slot order, with its
-/// slot and kind: what an attacker can aim at (M7-T10). Ship turrets are left out.
+/// slot and kind: what an attacker can aim at (M7-T10). Ship turrets are left out, and so are mounts set aside.
 pub fn mount_points<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, mounts: &tk::Mounts, out: &mut Vec<MountPoint>) {
     out.clear();
     for s in 0..mounts.taken.len() {
-        if !mounts.taken[s] || mounts.kind[s] == MOUNT_TURRET {
+        if !mounts.taken[s] || mounts.kind[s] == MOUNT_TURRET || mounts.aside[s] {
             continue;
         }
         let row = firing_row(rows, row_of(mounts.body[s]));

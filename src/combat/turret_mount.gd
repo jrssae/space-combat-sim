@@ -16,6 +16,9 @@ signal shot_fired(at: Vector3)
 ## An interceptor battery's pulse met a projectile at `point` (World frame), M7-T07 and M7-T41; `color` is the projectile's.
 signal intercepted(point: Vector3, color: Color)
 
+## `take_only`'s id for a mount that may shoot at nothing.
+const ONLY_NOTHING: int = -1
+
 ## The entry's name in `hardpoints.json`.
 var mount_name: String = ""
 ## The base's up in the ship's frame, and the cone round it the barrel may point into, degrees (200: a hemisphere and 10
@@ -43,8 +46,20 @@ var grid_kind: int = 0
 var trunnion_m: Vector3 = Vector3.ZERO
 var muzzles_m: Array[Vector3] = []
 var barrel_recharge_s: float = 0.0
+## How long a rigged mount charges before each shot, s (its lenses glow), and whether it starts out or stowed.
+var charge_s: float = 0.0
+var starts_deployed: bool = true
+## Set aside: put up to be looked at, so attackers are not shown it as a point to aim at.
+var aside: bool = false
+## The one thing this mount may shoot at (`take_only`): 0 for whatever the grid's rules allow.
+var only_id: int = 0
 ## The barrel of `muzzles_m` the latest shot left (-1 for a gun's), set before `shot_fired`.
 var last_barrel: int = -1
+## The rest direction (azimuth 0) in the ship's frame for a mount that looks out of a bay; zero keeps the ship's nose laid flat
+## on the base (`base_basis`).
+var forward: Vector3 = Vector3.ZERO
+## The moving parts of a turret that stows (`TurretRig`), null for a plain turret.
+var rig: TurretRig = null
 ## Knocked out (a grid mount whose health is gone, M7-T07): the core neither picks nor fires for it, and its model goes dark.
 var knocked_out: bool = false:
 	set(value):
@@ -95,6 +110,17 @@ static func base_basis(p_up: Vector3) -> Basis:
 		flat = Vector3.UP - u * u.dot(Vector3.UP)
 	var forward: Vector3 = flat.normalized()
 	var z: Vector3 = -forward
+	return Basis(u.cross(z), u, z)
+
+
+## `base_basis` with the rest direction turned to `p_forward` laid flat on the base, as the core's `set_turret_forward` takes
+## it; a direction along the base's axis keeps `base_basis`.
+static func base_basis_toward(p_up: Vector3, p_forward: Vector3) -> Basis:
+	var u: Vector3 = p_up.normalized() if not p_up.is_zero_approx() else Vector3.UP
+	var flat: Vector3 = p_forward - u * u.dot(p_forward)
+	if flat.length_squared() <= 1e-8:
+		return base_basis(p_up)
+	var z: Vector3 = -flat.normalized()
 	return Basis(u.cross(z), u, z)
 
 
@@ -311,6 +337,30 @@ static func _burnt() -> StandardMaterial3D:
 func turn_to(azimuth: float, elevation: float) -> void:
 	yaw.rotation = Vector3(0.0, azimuth, 0.0)
 	pitch.rotation = Vector3(elevation, 0.0, 0.0)
+	if rig != null:
+		rig.turn(azimuth, elevation)
+
+
+## Whether the mount is called out (`out`) or stowed behind its doors; only a mount whose rig stows answers. The core moves it
+## and the frame pass shows it.
+func set_deployed(out: bool) -> bool:
+	var sim: SimCore = bound_sim()
+	return sim != null and bool(sim.core.set_turret_deployed(_slot, out))
+
+
+## The mount's rig in the core (`ScsSimCore.turret_rig`: `deploy`, `want`, `ready`, `charge`, ...); empty for a plain turret or
+## an unbound one.
+func rig_state() -> Dictionary:
+	var sim: SimCore = bound_sim()
+	return sim.core.turret_rig(_slot, sim.turrets.now_s) if sim != null else {}
+
+
+## Tells the mount the one thing it may shoot at: a gun the body with this instance id, an interceptor battery the
+## projectiles of this shooter id. `ONLY_NOTHING` lets it take nothing; 0 gives it back to the grid's rules.
+func take_only(id: int) -> void:
+	only_id = id
+	if _slot >= 0 and is_instance_valid(_sim) and _sim.core != null:
+		_sim.core.set_turret_only(_slot, id)
 
 
 ## The core's slot for this mount, -1 when unbound.

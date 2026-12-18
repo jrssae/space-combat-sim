@@ -1,0 +1,129 @@
+{
+  "_doc": "The defense grid's showcase: one of each new turret side by side on the deck aft of the bow tower of the reference Babylon 5, above the cargo bay, for looking at them (console: grid showcase). Not D75's mounts and not a placement. Positions and directions are in the named body's frame; `up` is the deck's normal there and `forward` the way the bays look (aft, up the deck). The deck-opening turrets stand on their own shafts as plinths.",
+  "station": "babylon5_station_ref",
+  "body": "frame",
+  "up": [
+    0.0,
+    0.98242,
+    -0.18666
+  ],
+  "forward": [
+    0.0,
+    0.18666,
+    0.98242
+  ],
+  "mounts": [
+    {
+      "name": "SC1",
+      "kind": "light_pulse",
+      "model": "grid_small_turret",
+      "weapon": "grid_small_turret",
+      "position": [
+        -120.0,
+        989.239,
+        -8695.112
+      ]
+    },
+    {
+      "name": "SC2",
+      "kind": "rapid_fire",
+      "model": "grid_rapid_gun",
+      "weapon": "grid_rapid_gun",
+      "position": [
+        -46.0,
+        992.089,
+        -8680.112
+      ]
+    },
+    {
+      "name": "SC3",
+      "kind": "interceptor",
+      "model": "grid_interceptor_turret",
+      "weapon": "grid_interceptor_turret",
+      "position": [
+        24.0,
+        1021.233,
+        -8711.552
+      ]
+    },
+    {
+      "name": "SC4",
+      "kind": "heavy_cannon",
+      "model": "grid_heavy_turret",
+      "weapon": "grid_heavy_turret",
+      "position": [
+        108.0,
+        1038.524,
+        -8714.837
+      ]
+    }
+  ],
+  "charge_s": {
+    "interceptor": 0.1,
+    "heavy_cannon": 0.3
+  },
+  "view": {
+    "position": [
+      -368.0,
+      1135.0,
+      -8476.0
+    ],
+    "look_at": [
+      0.0,
+      1015.0,
+      -8700.0
+    ]
+  },
+  "target": {
+    "pass_from": [
+      -800.0,
+      1500.0,
+      -7700.0
+    ],
+    "pass_to": [
+      800.0,
+      1500.0,
+      -7700.0
+    ],
+    "speed_mps": 60.0,
+    "raider_from": [
+      0.0,
+      1700.0,
+      -7300.0
+    ],
+    "missile_from": [
+      [
+        -260.0,
+        1900.0,
+        -7900.0
+      ],
+      [
+        0.0,
+        2000.0,
+        -7800.0
+      ],
+      [
+        260.0,
+        1900.0,
+        -7900.0
+      ]
+    ],
+    "missile_at": [
+      24.0,
+      1021.233,
+      -8705.0
+    ],
+    "missile_interval_s": 1.5,
+    "missiles": 8
+  },
+  "close_view": [
+    60.0,
+    32.0,
+    -120.0
+  ],
+  "close_look_at": [
+    0.0,
+    12.0,
+    0.0
+  ]
+}
