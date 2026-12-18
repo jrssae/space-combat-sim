@@ -2,7 +2,7 @@ extends GutTest
 ## The departure vortex held open for the player's following wingmen (M8-T17; maintainer, 2026-11-20), on the real main scene:
 ## under FORM ON ME it stays open while a wingman inside the group's window (`GateJump.FOLLOW_WINDOW_S`) is on its way in, with the camera outside on
 ## the gate and no black, and closes after the last is through; wingmen in formation trail the player through within seconds; it never waits for a wingman out of range; it closes at once
-## when a wingman it waits for dies or the order changes.
+## when a wingman it waits for dies or the order changes. The hold films the wingmen zoomed out (Q161).
 
 const STARFURY_SPEC: String = "res://assets/ships/starfury_aurora.tres"
 ## A straggler is put this far in front of the mouth as the player crosses it, so the hold lasts long enough to watch.
@@ -85,6 +85,51 @@ func _jump_with_wingmen() -> Array[Combatant]:
 	return out
 
 
+# Q161, measured on screen each tick of the hold: the camera's least distance to any wingman and the largest share of the
+# picture's height (inside the letterbox) a wingman's hull spans, kept in `worst` with the take on screen then.
+func _watch_wingmen(wingmen: Array[Combatant], worst: Dictionary) -> void:
+	var camera: Camera3D = main.camera_rig.cinematic_camera
+	var take: String = String(main.camera_rig.playing_shot().id) if main.camera_rig.playing_shot() != null else ""
+	for c: Combatant in wingmen:
+		if not c.ship.visible:
+			continue
+		var distance: float = camera.global_position.distance_to(c.ship.global_position)
+		if distance < float(worst.get("distance_m", INF)):
+			worst["distance_m"] = distance
+			worst["distance_take"] = take
+		var low: float = INF
+		var high: float = -INF
+		var box: AABB = _hull_box(c.ship)
+		for i: int in 8:
+			var corner: Vector3 = camera.global_transform.affine_inverse() * (c.ship.global_transform * box.get_endpoint(i))
+			if corner.z >= 0.0:
+				low = INF
+				break
+			low = minf(low, corner.y / -corner.z)
+			high = maxf(high, corner.y / -corner.z)
+		var share: float = (high - low) / (2.0 * tan(deg_to_rad(camera.fov) * 0.5) * 0.76) if is_finite(low) else 0.0
+		if share > float(worst.get("share", 0.0)):
+			worst["share"] = share
+			worst["share_take"] = take
+
+
+# A ship's hull in its own frame: the box around its meshes (not its lights or trails).
+func _hull_box(ship: Ship) -> AABB:
+	var box := AABB()
+	for node: Node in ship.find_children("*", "MeshInstance3D", true, false):
+		var visual := node as MeshInstance3D
+		var part: AABB = ship.global_transform.affine_inverse() * (visual.global_transform * visual.get_aabb())
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	return box
+
+
+func _assert_zoomed_out(worst: Dictionary) -> void:
+	gut.p("hold: nearest wingman %.0f m (%s), largest %.1f%% of the picture's height (%s)" % [float(worst.get("distance_m", INF)),
+			worst.get("distance_take", ""), float(worst.get("share", 0.0)) * 100.0, worst.get("share_take", "")])
+	assert_gte(float(worst.get("distance_m", INF)), GateShotPool.HOLD_WINGMAN_CLEAR_M, "the hold's camera stays clear of the wingmen")
+	assert_lte(float(worst.get("share", 0.0)), GateShotPool.HOLD_WINGMAN_SHARE, "and never films one close up")
+
+
 # Waits for the run-in to start (the followers just handed to the gate), then puts `c` `distance_m` in front of the mouth on the
 # axis, at rest: a wingman that has a way to go.
 func _straggle(c: Combatant, distance_m: float) -> void:
@@ -104,10 +149,12 @@ func test_the_vortex_stays_open_for_following_wingmen_with_the_camera_on_the_gat
 	var closed_while_waiting: bool = false
 	var takes: PackedStringArray = PackedStringArray()
 	var hold_ended_pending: int = -1
+	var worst: Dictionary = {}
 	while main.gates.jump.is_active():
 		await get_tree().physics_frame
 		if main.gates.jump.state == GateJump.State.HOLD:
 			held_s += 1.0 / 60.0
+			_watch_wingmen(wingmen, worst)
 			black_seen = black_seen or main.gates.jump.black_level > 0.0
 			camera_off = camera_off or not main.camera_rig.is_playing_shot()
 			if main.gates.wing_jump.holding() and not gate.vortex.is_open_for(JumpVortex.Direction.DEPARTURE):
@@ -125,6 +172,7 @@ func test_the_vortex_stays_open_for_following_wingmen_with_the_camera_on_the_gat
 	for take: String in takes:
 		hold_takes += int(take.begins_with("%s/" % GateShotPool.HOLD))
 	assert_gt(hold_takes, 1, "a long hold cuts between angles: %s" % " ".join(takes))
+	_assert_zoomed_out(worst)
 	assert_eq(main.gates.jump.completed, 1, "out and back (%s)" % main.gates.jump.ended_why)
 	assert_eq(main.gates.wing_jump.carried, 2, "both came back out with the player")
 	for c: Combatant in wingmen:
@@ -139,16 +187,19 @@ func test_wingmen_in_formation_trail_the_player_through_and_the_hold_is_short() 
 	var wingmen: Array[Combatant] = await _jump_with_wingmen()
 	var held_s: float = 0.0
 	var first_hold_take: String = ""
+	var worst: Dictionary = {}
 	while main.gates.jump.is_active():
 		await get_tree().physics_frame
 		if main.gates.jump.state == GateJump.State.HOLD:
 			held_s += 1.0 / 60.0
+			_watch_wingmen(wingmen, worst)
 			assert_eq(main.gates.jump.black_level, 0.0)
 			if first_hold_take.is_empty():
 				var seq: PackedStringArray = main.gates.shots.sequence()
 				first_hold_take = seq[seq.size() - 1] if not seq.is_empty() else ""
 	assert_between(held_s, 2.0, 8.0, "a short hold, the wingmen close behind the player (%.1f s)" % held_s)
 	assert_eq(first_hold_take, "%s/exterior" % GateShotPool.HOLD, "outside the gate first")
+	_assert_zoomed_out(worst)
 	assert_eq(main.gates.wing_jump.carried, 2, "both came back out with the player")
 	for c: Combatant in wingmen:
 		assert_false(c.damageable.hull.destroyed, "%s lived" % c.display_name)

@@ -17,6 +17,12 @@ const SLOTS: Array[StringName] = [APPROACH, MOUTH, ARRIVAL_OPEN, ARRIVAL_OUT, HO
 const WINGMAN_ACTOR: String = "wingman"
 ## ... and the last of them still on its way, for a take that frames them all.
 const LAST_WINGMAN_ACTOR: String = "last_wingman"
+## The hold films the wingmen zoomed out (Q161): its camera stays this far from every wingman, m. A fighter passes that far
+## off slowly across the picture and reads as one ship of the scene, never one sweeping past the lens.
+const HOLD_WINGMAN_CLEAR_M: float = 300.0
+## And no wingman's hull spans more than this share of the picture's height (inside the letterbox): some 40 px of a 1080p
+## picture, a ship beside the gate rather than a close-up.
+const HOLD_WINGMAN_SHARE: float = 0.05
 const DEFAULT_CUT_LEAD_S: float = 3.5
 ## A take is cut no later than this (the maintainer: an angle under 3 s, with room for the ring's 0.3 s flash at the end) ...
 const TAKE_MAX_S: float = 2.6

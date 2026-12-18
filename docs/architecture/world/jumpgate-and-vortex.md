@@ -138,8 +138,9 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   `Wing.leader_away`, so nobody flies formation on the hidden player behind the gate). At the ring flash's peak
   `GateJump` cuts to `HOLD` (no black; never past `follow_hold_max_s`, 20 s): `hold` takes from data/jump/gate_shots.json watch
   the follower nearest the mouth (actor `wingman`), chosen by the moment (`exterior` outside the gate first on a new angle
-  from the mouth's last take, else `beside_pair`, Q154; `follow_in` 40 m behind the last as it enters, the close takes only
-  on a ship still closing), until the last is through; the vortex folds behind it and its closing sweep comes
+  from the mouth's last take, else `beside_pair`, Q154; then `beside_pair`, `long_lens` or `wing_trail` by the next one's
+  distance; Q161: always 300 m or more from every wingman, no wingman's hull over 5% of the picture's height,
+  `GateShotPool.HOLD_WINGMAN_*`), until the last is through; the vortex folds behind it and its closing sweep comes
   before the arrival opens; then the black and the arrival as before (about 4.5 s of hold for two wingmen in formation).
   The wingmen a hold take watches carry the cinematic key light (its `wing` section, from the camera's side) and their mains
   glow (`HOLD_ENGINE_GLOW`).

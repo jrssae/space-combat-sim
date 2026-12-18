@@ -1,5 +1,5 @@
 {
- "_comment": "The gate jump's camera takes (M8-T29, maintainer 2026-11-19, after show-likeness reviews; every take under 3 s). The jump is cut into short takes from these pools, picked at random per jump, never the same take twice in a row, and only takes whose camera stays clear of the gate, the station and the planets and can see the ship: the run-in's 'approach' takes from the moment the ship is on its straight final run (Q135: the turn and the line-up are the pilot's free look, M10-T110) until cut_lead_s before it is predicted at the mouth (M8-T18), then 'mouth' takes to the ring (a take tagged 'when': 'entry' goes on the take that holds the moment of entry, one tagged 'before' only before it; on the way back a take tagged 'after' waits 1.5 s, until the blue vortex opens); at the ring's 0.3 s flash a hard cut to the arrival side: 'arrival_open' takes from the pylons' glow, which starts at the cut, as the blue vortex opens, then 'arrival_out' takes from the moment the ship bursts out of the ring (about 1 s through the funnel) until control returns (3 s or 500 m in front of the mouth). Q147 (maintainer 2026-12-17): an 'arrival_open' take tagged 'forms': true frames the whole jump point as it forms; when the pool has one, the way back opens on a short glow take, then cuts to one forming take (a feature, never an opener: 'opens': false), held until the ship bursts out; the pair is picked so that cut lands on a new angle. Q156 (maintainer 2026-12-17): a 'mouth' take tagged 'forms': true ('depart_quarter', 'depart_front': off to the side, just off-center in front) frames the whole gate as it activates on the way in, the ship small in the foreground flying in; Q159 (maintainer 2026-12-17): 'depart_low' rides with the ship instead, 80 m behind and 30 m below it looking up at the gate, the ship large in the foreground (its hull 8% of the picture's height or more, about 11%) with the vortex forming beyond it and the arms around it as the gate activates (closer in, the frame holds only the inner arms); one of the three is picked per jump: every run-in's mouth opens on one when one keeps clear (else the mouth keeps its usual timing), a feature, from the arms' first glow (6.6 s before the ship reaches the mouth: the vortex opens 2 s ahead of it) until the vortex is open, then the close mouth takes hold the entry; it is picked per jump on a new angle from the take before and with an entry take on a new angle after it, and the approach take before it is picked so one is. Q137 (maintainer 2026-12-04): the approach pool holds takes that open on a clear new angle from the default autopilot view (behind the ship, on the gate): 'gate_side', 'high_over', 'quarter_low' and 'fly_past'; 'beside_behind' and 'trail_wide' look along that view's line and play only after another take ('opens': false); a take's 'apart' names takes it never follows or precedes (near-copies). Each jump opens on a legal opener this round of openers has not used and none of the last two jumps opened on. Each take's keys run 0 to 2.9 s and it is cut at most 2.6 s in (under 3 s with the ring's 0.3 s flash); a take marked 'feature': true (an interesting angle, maintainer 2026-11-19) runs 0 to 4.9 s and is cut at most 4.6 s in. Actors: 'player' (offsets in its frame: +z behind it, +y above it) and 'gate' (its frame: -z in front of the mouth, the ship flies in along +z, the funnel runs on to about +1200). 'roll' turns the picture, degrees. M8-T17 (maintainer 2026-11-20, shot review rounds 2 to 4): 'hold' takes run while the departure vortex is held open for the player's following wingmen, from the ring flash's peak until the last is through, then the hard cut to black as before. Actor 'wingman' is the follower nearest the mouth at the take's cut, 'last_wingman' the last of them still on its way (offsets in their frame, +z behind). The host orders them by the moment: the hold opens on 'exterior', an insert of at most 'max_s' (outside the gate: the throat and all four arms from about 25 degrees up and left of the axis, as the show films it, Q154), when that is a new angle from the mouth's last take, else on 'beside_pair' (after a mouth take near the axis); then by the lead's distance: 'beside_pair' (within 400 m: beside and behind the last, aimed halfway to the core, the last in the right third, both wingmen against the core), 'long_lens' (400 m to 1 km), 'beside_wing' (1 to 2 km), 'wing_trail' (farther, closing), and 'follow_in' (40 m behind the next to go in) as one enters the mouth. After a wingman take the hold cuts back to 'exterior' about half the time (a hash of the jump and the wingman, never a shared RNG) and always after two in a row; a skip goes only to a gate take on a new angle; back on the gate, its take plays to its kind's limit, then the hold goes on to a wingman take it has not played while one is left, and once no wingman is left to watch, 'exterior' and 'exterior_low' (low on the right, the gate alone) take turns rather than film an empty throat; sized against the hold's predicted end (the last wingman through the ring), a take with at most 2.6 s left plays on to the end and one that would leave the last under a second ends early. A take's 'max_s' cuts it sooner than its kind's limit.",
+ "_comment": "The gate jump's camera takes (M8-T29, maintainer 2026-11-19, after show-likeness reviews; every take under 3 s). The jump is cut into short takes from these pools, picked at random per jump, never the same take twice in a row, and only takes whose camera stays clear of the gate, the station and the planets and can see the ship: the run-in's 'approach' takes from the moment the ship is on its straight final run (Q135: the turn and the line-up are the pilot's free look, M10-T110) until cut_lead_s before it is predicted at the mouth (M8-T18), then 'mouth' takes to the ring (a take tagged 'when': 'entry' goes on the take that holds the moment of entry, one tagged 'before' only before it; on the way back a take tagged 'after' waits 1.5 s, until the blue vortex opens); at the ring's 0.3 s flash a hard cut to the arrival side: 'arrival_open' takes from the pylons' glow, which starts at the cut, as the blue vortex opens, then 'arrival_out' takes from the moment the ship bursts out of the ring (about 1 s through the funnel) until control returns (3 s or 500 m in front of the mouth). Q147 (maintainer 2026-12-17): an 'arrival_open' take tagged 'forms': true frames the whole jump point as it forms; when the pool has one, the way back opens on a short glow take, then cuts to one forming take (a feature, never an opener: 'opens': false), held until the ship bursts out; the pair is picked so that cut lands on a new angle. Q156 (maintainer 2026-12-17): a 'mouth' take tagged 'forms': true ('depart_quarter', 'depart_front': off to the side, just off-center in front) frames the whole gate as it activates on the way in, the ship small in the foreground flying in; Q159 (maintainer 2026-12-17): 'depart_low' rides with the ship instead, 80 m behind and 30 m below it looking up at the gate, the ship large in the foreground (its hull 8% of the picture's height or more, about 11%) with the vortex forming beyond it and the arms around it as the gate activates (closer in, the frame holds only the inner arms); one of the three is picked per jump: every run-in's mouth opens on one when one keeps clear (else the mouth keeps its usual timing), a feature, from the arms' first glow (6.6 s before the ship reaches the mouth: the vortex opens 2 s ahead of it) until the vortex is open, then the close mouth takes hold the entry; it is picked per jump on a new angle from the take before and with an entry take on a new angle after it, and the approach take before it is picked so one is. Q137 (maintainer 2026-12-04): the approach pool holds takes that open on a clear new angle from the default autopilot view (behind the ship, on the gate): 'gate_side', 'high_over', 'quarter_low' and 'fly_past'; 'beside_behind' and 'trail_wide' look along that view's line and play only after another take ('opens': false); a take's 'apart' names takes it never follows or precedes (near-copies). Each jump opens on a legal opener this round of openers has not used and none of the last two jumps opened on. Each take's keys run 0 to 2.9 s and it is cut at most 2.6 s in (under 3 s with the ring's 0.3 s flash); a take marked 'feature': true (an interesting angle, maintainer 2026-11-19) runs 0 to 4.9 s and is cut at most 4.6 s in. Actors: 'player' (offsets in its frame: +z behind it, +y above it) and 'gate' (its frame: -z in front of the mouth, the ship flies in along +z, the funnel runs on to about +1200). 'roll' turns the picture, degrees. M8-T17 (maintainer 2026-11-20, shot review rounds 2 to 4): 'hold' takes run while the departure vortex is held open for the player's following wingmen, from the ring flash's peak until the last is through, then the hard cut to black as before. Actor 'wingman' is the follower nearest the mouth at the take's cut, 'last_wingman' the last of them still on its way (offsets in their frame, +z behind). The host orders them by the moment: the hold opens on 'exterior', an insert of at most 'max_s' (outside the gate: the throat and all four arms from about 25 degrees up and left of the axis, as the show films it, Q154), when that is a new angle from the mouth's last take, else on 'beside_pair' (after a mouth take near the axis); then by the lead's distance: 'beside_pair' (within 400 m, or as one enters the mouth: beside and behind the last, aimed ahead of it, the last in the right third), 'long_lens' (400 m to 1 km, and once the last is in the funnel) and 'wing_trail' (farther). Q161 (maintainer 2026-12-17): the hold films the wingmen zoomed out, never close up: every wingman take keeps its camera 300 m or more from every wingman and no wingman's hull spans more than 5% of the picture's height (the takes are made for about 3.5%); the player's own shots stay close. After a wingman take the hold cuts back to 'exterior' about half the time (a hash of the jump and the wingman, never a shared RNG) and always after two in a row; a skip goes only to a gate take on a new angle; back on the gate, its take plays to its kind's limit, then the hold goes on to a wingman take it has not played while one is left, and once no wingman is left to watch, 'exterior' and 'exterior_low' (low on the right, the gate alone) take turns rather than film an empty throat; sized against the hold's predicted end (the last wingman through the ring), a take with at most 2.6 s left plays on to the end and one that would leave the last under a second ends early. A take's 'max_s' cuts it sooner than its kind's limit.",
  "cut_lead_s": 3.5,
  "approach": [
   {
@@ -1294,98 +1294,6 @@
    ]
   },
   {
-   "id": "follow_in",
-   "keys": [
-    {
-     "t": 0,
-     "position": {
-      "actor": "wingman",
-      "offset": [
-       -8,
-       3,
-       40
-      ]
-     },
-     "look_at": {
-      "actor": "wingman",
-      "offset": [
-       0,
-       0,
-       -120
-      ]
-     },
-     "fov": 58
-    },
-    {
-     "t": 2.9,
-     "position": {
-      "actor": "wingman",
-      "offset": [
-       -8,
-       3,
-       40
-      ]
-     },
-     "look_at": {
-      "actor": "wingman",
-      "offset": [
-       0,
-       0,
-       -120
-      ]
-     },
-     "fov": 58
-    }
-   ]
-  },
-  {
-   "id": "beside_wing",
-   "keys": [
-    {
-     "t": 0,
-     "position": {
-      "actor": "wingman",
-      "offset": [
-       -18,
-       -5,
-       30
-      ]
-     },
-     "look_at": {
-      "actor": "wingman",
-      "offset": [
-       0,
-       0,
-       -35
-      ]
-     },
-     "fov": 50,
-     "roll": -10
-    },
-    {
-     "t": 2.9,
-     "position": {
-      "actor": "wingman",
-      "offset": [
-       -16,
-       -5,
-       26
-      ]
-     },
-     "look_at": {
-      "actor": "wingman",
-      "offset": [
-       0,
-       0,
-       -35
-      ]
-     },
-     "fov": 50,
-     "roll": -10
-    }
-   ]
-  },
-  {
    "id": "wing_trail",
    "keys": [
     {
@@ -1393,9 +1301,9 @@
      "position": {
       "actor": "wingman",
       "offset": [
-       12,
-       8,
-       45
+       300,
+       120,
+       340
       ]
      },
      "look_at": {
@@ -1403,19 +1311,19 @@
       "offset": [
        0,
        0,
-       -150
+       -650
       ]
      },
-     "fov": 50
+     "fov": 55
     },
     {
      "t": 2.9,
      "position": {
       "actor": "wingman",
       "offset": [
-       11,
-       7,
-       42
+       292,
+       117,
+       330
       ]
      },
      "look_at": {
@@ -1423,10 +1331,10 @@
       "offset": [
        0,
        0,
-       -150
+       -650
       ]
      },
-     "fov": 48
+     "fov": 54
     }
    ]
   },
@@ -1438,9 +1346,9 @@
      "position": {
       "actor": "last_wingman",
       "offset": [
-       -65,
-       10,
-       25
+       -420,
+       70,
+       200
       ]
      },
      "look_at": {
@@ -1448,19 +1356,19 @@
       "offset": [
        0,
        0,
-       -8
+       -220
       ]
      },
-     "fov": 33
+     "fov": 50
     },
     {
      "t": 2.9,
      "position": {
       "actor": "last_wingman",
       "offset": [
-       -60,
-       9,
-       20
+       -410,
+       68,
+       190
       ]
      },
      "look_at": {
@@ -1468,10 +1376,10 @@
       "offset": [
        0,
        0,
-       -8
+       -220
       ]
      },
-     "fov": 32
+     "fov": 50
     }
    ],
    "max_s": 1.6
@@ -1484,30 +1392,40 @@
      "position": {
       "actor": "wingman",
       "offset": [
-       130,
-       30,
-       150
+       700,
+       -180,
+       520
       ]
      },
      "look_at": {
-      "actor": "wingman"
+      "actor": "wingman",
+      "offset": [
+       0,
+       0,
+       0
+      ]
      },
-     "fov": 9
+     "fov": 28
     },
     {
      "t": 2.9,
      "position": {
       "actor": "wingman",
       "offset": [
-       125,
-       28,
-       140
+       685,
+       -176,
+       505
       ]
      },
      "look_at": {
-      "actor": "wingman"
+      "actor": "wingman",
+      "offset": [
+       0,
+       0,
+       0
+      ]
      },
-     "fov": 9
+     "fov": 28
     }
    ]
   }

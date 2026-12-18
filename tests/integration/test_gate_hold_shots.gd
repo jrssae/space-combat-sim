@@ -46,20 +46,20 @@ func test_a_hold_take_never_watches_a_wingman_gone_into_the_funnel() -> void:
 		"space": main.world.get_world_3d().direct_space_state,
 		"lead_pose_now": func() -> Transform3D: return poses[GateShotPool.WINGMAN_ACTOR],
 		"last_pose_now": func() -> Transform3D: return poses[GateShotPool.LAST_WINGMAN_ACTOR],
-		"hold_order": func() -> PackedStringArray: return PackedStringArray(["beside_pair", "follow_in"]),
+		"hold_order": func() -> PackedStringArray: return PackedStringArray(["beside_pair", "long_lens"]),
 	}
 	var director := GateShotDirector.new()
 	director.actor_pose = func(actor: String) -> Variant: return poses.get(actor, frame)
 	var play: Callable = func(_shot: CinematicShot) -> void: pass
 	director.begin_hold(ctx, play)
-	assert_eq(director.last_id(), "follow_in", "beside_pair would watch the last wingman, already in the funnel: passed over")
+	assert_eq(director.last_id(), "long_lens", "beside_pair would watch the last wingman, already in the funnel: passed over")
 	var dt: float = 1.0 / 60.0
 	for i: int in roundi(0.5 / dt):
 		director.tick(dt, play)
 	poses[GateShotPool.WINGMAN_ACTOR] = in_funnel  # the one it watches goes in
 	for i: int in roundi(0.4 / dt):
 		director.tick(dt, play)
-	assert_eq(director.last_id(), "follow_in", "held for its second")
+	assert_eq(director.last_id(), "long_lens", "held for its second")
 	for i: int in roundi(0.2 / dt):
 		director.tick(dt, play)
 	assert_eq(director.last_id(), GateShotDirector.HOLD_GATE_TAKE, "then the gate, not the empty throat")
@@ -106,7 +106,7 @@ func test_the_hold_passes_over_some_wingman_takes() -> void:
 	var kept: int = 0
 	var inbound: Basis = frame.basis * Basis(Vector3.UP, PI)  # the wingmen fly into the mouth, noses along +z
 	var judge := GateShotDirector.new()  # which hold takes watch a wingman
-	var wingman_takes := PackedStringArray(["long_lens", "follow_in", "beside_pair"])
+	var wingman_takes := PackedStringArray(["long_lens", "wing_trail", "beside_pair"])
 	var stale_cuts := PackedStringArray()  # every hold cut that lands on nearly the angle before it
 	for seed_extra: int in 16:
 		var runs: Array[PackedStringArray] = []
@@ -250,7 +250,7 @@ func test_the_holds_last_take_keeps_its_second() -> void:
 			"space": main.world.get_world_3d().direct_space_state,
 			"lead_pose_now": func() -> Transform3D: return in_funnel,
 			"last_pose_now": func() -> Transform3D: return in_funnel,
-			"hold_order": func() -> PackedStringArray: return PackedStringArray(["beside_pair", "follow_in"]),
+			"hold_order": func() -> PackedStringArray: return PackedStringArray(["beside_pair", "long_lens"]),
 			"hold_left_s": func() -> float: return maxf(float(left[0]), 0.0),
 		}
 		var director := GateShotDirector.new()

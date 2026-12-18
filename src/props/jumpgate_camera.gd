@@ -6,7 +6,7 @@ extends RefCounted
 
 ## The way out's takes start this long before the ship comes out of the ring (the reviewer: catch the core's white burst).
 const SHOT_LEAD_S: float = 0.2
-## A wingman this close in time to the mouth is entering: the hold follows it in.
+## A wingman this close in time to the mouth is entering: the hold frames it beside the last, from well off (Q161).
 const HOLD_ENTERING_S: float = 2.2
 ## The mains of the wingmen a hold take watches glow at least this much (0..1) while they coast in.
 const HOLD_ENGINE_GLOW: float = 0.7
@@ -252,8 +252,8 @@ func hold_left_s() -> float:
 
 
 # The hold's takes in the order they suit now: the hold opens on a short insert outside the gate when that is a new angle from
-# the mouth's last take (Q154), else beside the pair; then it frames the wingmen by how far the next one has to go, and follows
-# it in as it enters.
+# the mouth's last take (Q154), else beside the pair; then it frames the wingmen by how far the next one has to go, always from
+# well off (Q161).
 func _hold_order() -> PackedStringArray:
 	var lead: Combatant = _wing_jump.lead()
 	if shots.played_in(GateShotPool.HOLD) == 0 or lead == null:
@@ -266,14 +266,10 @@ func _hold_order() -> PackedStringArray:
 	var previous: String = shots.last_id()
 	if (jump_gate.vortex.true_frame().affine_inverse() * lead.ship.global_position).z >= 0.0:
 		return PackedStringArray(["long_lens", "beside_pair"])  # the last is already in the funnel: from outside as it goes
-	if eta <= HOLD_ENTERING_S and previous != "exterior":
-		return PackedStringArray(["follow_in", "beside_pair"])
-	if distance <= HOLD_PAIR_M:
-		return PackedStringArray(["beside_pair", "follow_in"])
+	if (eta <= HOLD_ENTERING_S and previous != "exterior") or distance <= HOLD_PAIR_M:
+		return PackedStringArray(["beside_pair", "long_lens"])
 	if distance <= 1000.0:
 		return PackedStringArray(["long_lens", "beside_pair"])
-	if distance <= 2000.0 and closing > 1.0:
-		return PackedStringArray(["beside_wing", "wing_trail", "long_lens"])
 	return PackedStringArray(["wing_trail", "long_lens"])
 
 

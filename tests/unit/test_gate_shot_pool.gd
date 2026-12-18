@@ -28,8 +28,9 @@ func test_the_pools_hold_the_reviewed_takes_each_under_three_seconds() -> void:
 		GateShotPool.MOUTH: ["close_behind", "trail_mid", "pull_out", "over_shoulder", "depart_low", "depart_quarter", "depart_front"],
 		GateShotPool.ARRIVAL_OPEN: ["pylons_wide", "centre_close", "wide_burst", "reverse_exit"],
 		GateShotPool.ARRIVAL_OUT: ["centre_close", "arm_side", "head_on"],
-		GateShotPool.HOLD: ["exterior", "exterior_low", "follow_in", "beside_wing", "wing_trail", "beside_pair", "long_lens"],
+		GateShotPool.HOLD: ["exterior", "exterior_low", "wing_trail", "beside_pair", "long_lens"],
 	}
+	assert_eq(Array(pool.ids(GateShotPool.HOLD)), expected[GateShotPool.HOLD], "no close-up of a wingman left in the hold (Q161)")
 	for slot: StringName in expected:
 		for id: String in expected[slot]:
 			assert_true(pool.ids(slot).has(id), "%s take %s" % [slot, id])
@@ -178,3 +179,35 @@ func test_the_camera_path_follows_the_predicted_poses() -> void:
 			func(_actor: String, i: int) -> Variant: return poses[i])
 	assert_almost_eq(path[0].z, 26.0, 1e-3, "behind the ship")
 	assert_almost_eq(path[1].z - path[0].z, -500.0, 1e-3, "and moving with it")
+
+
+# Q161: every hold take that rides with a wingman keeps its camera at least `HOLD_WINGMAN_CLEAR_M` from it at every key, and a
+# fighter's hull (a Starfury's box, flying the way its frame points) spans at most `HOLD_WINGMAN_SHARE` of the picture's height.
+func test_the_holds_wingman_takes_stay_zoomed_out() -> void:
+	var hull := AABB(Vector3(-7.7, -4.05, -4.9), Vector3(15.4, 8.1, 9.8))
+	var checked: int = 0
+	for id: String in pool.ids(GateShotPool.HOLD):
+		for key: Dictionary in pool.keys(GateShotPool.HOLD, id, "gate:G"):
+			var where: Dictionary = key["position"]
+			var actor: String = where.get("actor", "")
+			if actor != GateShotPool.WINGMAN_ACTOR and actor != GateShotPool.LAST_WINGMAN_ACTOR:
+				continue
+			checked += 1
+			var raw: Array = where.get("offset", [0.0, 0.0, 0.0])
+			var camera := Vector3(raw[0], raw[1], raw[2])
+			var aim: Dictionary = key["look_at"]
+			var raw_aim: Array = aim.get("offset", [0.0, 0.0, 0.0])
+			assert_eq(String(aim.get("actor", "")), actor, "%s aims in its wingman's frame" % id)
+			assert_gte(camera.length(), GateShotPool.HOLD_WINGMAN_CLEAR_M, "%s at %.1f s: %.0f m from the wingman" % [id,
+					float(key["t"]), camera.length()])
+			var view: Transform3D = Transform3D.IDENTITY.translated(camera).looking_at(Vector3(raw_aim[0], raw_aim[1], raw_aim[2]))
+			var low: float = INF
+			var high: float = -INF
+			for i: int in 8:
+				var corner: Vector3 = view.affine_inverse() * hull.get_endpoint(i)
+				low = minf(low, corner.y / -corner.z)
+				high = maxf(high, corner.y / -corner.z)
+			var share: float = (high - low) / (2.0 * tan(deg_to_rad(float(key["fov"])) * 0.5) * 0.76)
+			assert_lte(share, GateShotPool.HOLD_WINGMAN_SHARE, "%s at %.1f s: the hull spans %.1f%% of the picture" % [id,
+					float(key["t"]), share * 100.0])
+	assert_eq(checked, 6, "three wingman takes of two keys each")
