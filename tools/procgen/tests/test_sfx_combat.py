@@ -23,7 +23,7 @@ from tools.procgen.core.context import BuildContext
 EXPECTED = {
     "pulse_fire": 1.08, "raider_fire": 1.08, "turret_fire": 1.188, "gun_light": 1.296, "gun_medium": 1.512,
     "gun_railgun": 1.35, "gun_heavy": 1.944, "interceptor_fire": 0.075, "hit_hull": 2.0, "grid_light_pulse": 1.0, "mine_detonate": 1.5,
-    "explosion": 1.8, "main_burst": 4.0, "rcs_burst": 2.0, "warning_beep": 0.48, "target_blip": 0.48,
+    "explosion": 1.8, "explosion_capital": 4.5, "main_burst": 4.0, "rcs_burst": 2.0, "warning_beep": 0.48, "target_blip": 0.48,
 }  # fmt: skip
 SOURCED = ("hit_hull", "grid_light_pulse", "mine_detonate", "warning_beep", "target_blip")  # the ElevenLabs picks
 LOOPS = ("main_burst", "rcs_burst")
@@ -127,11 +127,11 @@ class SfxCombatTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._tmp.cleanup()
 
-    def test_all_sixteen_wavs_and_the_manifest_are_written(self) -> None:
+    def test_all_seventeen_wavs_and_the_manifest_are_written(self) -> None:
         names = {p.name for p in self.dir_a.iterdir()}
         self.assertEqual(names, {f"{n}.wav" for n in EXPECTED} | {"manifest.json"})
         self.assertEqual({p.name for p in self.out_a.files}, names)
-        self.assertEqual(self.out_a.summary, "16 sounds")
+        self.assertEqual(self.out_a.summary, "17 sounds")
 
     def test_the_manifest_is_an_audio_manifest(self) -> None:
         m = self.manifest
@@ -211,6 +211,9 @@ class SfxCombatTests(unittest.TestCase):
         # Measured as the energy median: the explosion's crackle and noise would swamp a spectral centroid.
         boom = audio.read_wav(self.dir_a / "explosion.wav")[0]
         self.assertLess(energy_median(boom), 200.0, "an explosion is a low rumble")
+        capital = audio.read_wav(self.dir_a / "explosion_capital.wav")[0]
+        self.assertLess(energy_median(capital), 0.75 * energy_median(boom), "a capital's blast is lower")
+        self.assertGreater(len(capital), 2 * len(boom), "and more than twice as long")
         self.assertLess(spectral_centroid("main_burst"), spectral_centroid("rcs_burst"), "the jets are brighter than the mains")
 
     def test_the_interceptor_is_two_octaves_below_its_design(self) -> None:
@@ -242,6 +245,7 @@ class SfxCombatTests(unittest.TestCase):
             other = sfx_combat.build(BuildContext(Path(tmp), seed=7))
             changed = {p.name for p in other.files if p.name.endswith(".wav") and sha256(p) != sha256(self.dir_a / p.name)}
         self.assertIn("explosion.wav", changed)
+        self.assertIn("explosion_capital.wav", changed)
         for name in SOURCED:
             self.assertNotIn(f"{name}.wav", changed, f"{name}: a source file, not synthesized")
 

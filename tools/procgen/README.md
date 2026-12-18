@@ -229,8 +229,8 @@ they are untangled.
 
 ## `sfx_combat`
 
-The combat sounds (M2-T12, reshaped by M5-T18 and T19 on the reference in docs/design-references.md "Combat sounds"): sixteen
-mono 16-bit 48 kHz WAVs at the reference loudness (`core/loudness.py`), byte-identical per seed. Eleven are synthesised with
+The combat sounds (M2-T12, reshaped by M5-T18 and T19 on the reference in docs/design-references.md "Combat sounds"): seventeen
+mono 16-bit 48 kHz WAVs at the reference loudness (`core/loudness.py`), byte-identical per seed. Twelve are synthesised with
 NumPy; five are the maintainer's ElevenLabs picks, read from `sources/elevenlabs_sfx/` (its README has each prompt and
 generation id) and only brought to the reference loudness: `hit_hull`, `grid_light_pulse`, `mine_detonate`, `warning_beep`,
 `target_blip`.
@@ -238,6 +238,7 @@ generation id) and only brought to the reference loudness: `hit_hull`, `grid_lig
 - `pulse_fire`, `raider_fire`: the Starfury's and the raiders' guns, a click and a held, inharmonic FM cluster, cut hard.
 - `hit_hull`: a bolt striking a hull. `grid_light_pulse`: a light turret of the Babylon 5 grid firing (capital light guns keep
   `gun_light`). `mine_detonate`: a mine going off. `explosion`: a boom, swept noise and crackle.
+  `explosion_capital`: the same blast for a capital ship, 4.5 s and about two thirds of an octave down.
 - `main_burst`, `rcs_burst`: seamless loops for the per-thruster engine voices, a main pod's roar (400 Hz-16 kHz, loudest
   at 4-8 kHz) and an attitude jet's hiss (2-16 kHz). Nothing below 300 Hz.
 - `warning_beep`, `target_blip`: the hull warning and the target-selected blip.

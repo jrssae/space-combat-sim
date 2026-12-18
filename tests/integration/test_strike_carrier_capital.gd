@@ -130,10 +130,12 @@ func test_a_hulk_taken_away_leaves_no_mark_on_the_hull_flown_again() -> void:
 func test_a_carrier_destroyed_and_broken_up_comes_back_whole_for_its_next_raid() -> void:
 	var run: CarrierRun = await _arrived_docked()
 	var cap := run.carrier as CapitalShip
+	var blasts: int = main.audio.times_played(&"explosion_capital")
 	cap.damageable.kill()
 	var wrecks: CapitalWrecks = CapitalWrecks.of(main.world)
 	await _fly(1.0)
 	assert_true(cap.damageable.hull.destroyed, "destroyed")
+	assert_eq(main.audio.times_played(&"explosion_capital"), blasts + 1, "heard once, as a capital going up")
 	assert_eq(wrecks.started, 1, "and breaking up, section by section")
 	assert_eq(carriers.free_count(), carriers.size(), "the hull itself is its pool's again at once")
 	assert_false(cap.surfaces_held(), "off the core's rows")

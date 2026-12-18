@@ -1,7 +1,7 @@
 """``sfx_combat``: the combat sounds (docs/architecture.md section 15.1 D29, M2-T12), synthesised with NumPy, except four that come
 from the maintainer's ElevenLabs picks (``tools/procgen/sources/elevenlabs_sfx/``, ``docs/third-party.md``).
 
-Sixteen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 ms blocks, M8-T12) and peaking at most -1 dBFS, all from seeded generators or fixed source files (the same seed gives byte-identical files):
+Seventeen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 ms blocks, M8-T12) and peaking at most -1 dBFS, all from seeded generators or fixed source files (the same seed gives byte-identical files):
 
 * ``pulse_fire`` (1.08 s): the Starfury's pulse cannon, our own match for the show's shot (M10-T87, Q82; ``sfx_gun``): shaped
   noise with a sparkle of short tones and a faint ping, approved by the maintainer's A/B.
@@ -18,6 +18,8 @@ Sixteen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 ms
   ``gun_light``.
 * ``mine_detonate`` (1.5 s, ElevenLabs): a mine going off, in place of the pitched-down ``explosion``.
 * ``explosion`` (1.8 s): a boom (a falling sine), noise swept down through a low-pass, and a crackle of sparse impulses.
+* ``explosion_capital`` (4.5 s): a capital ship going up, the same three layers two and a half times as long and about two
+  thirds of an octave down (``CAPITAL_BLAST``); any capital's ``death`` slot can name it.
 * ``main_burst`` (4.0 s, **seamless**): a main pod's roar, shaped on the reference's step roars (M5-T19, D60): noise from
   400 Hz to 16 kHz with the most energy of any octave at 4-8 kHz, a presence peak on a spectrum falling 6.5 dB per octave
   above 1 kHz (fitted over 1-16 kHz, about -5.6 dB per octave), and a slow 3 dB wander at 0.5-1.75 Hz. Nothing below 300 Hz
@@ -38,6 +40,7 @@ bursts, ``loop_begin`` / ``loop_end``).
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import NamedTuple
 
 import numpy as np
 
@@ -47,7 +50,7 @@ from ..core.context import AssetOutputs, BuildContext
 from ..core.source_sounds import source
 
 ASSET_ID = "sfx_combat"
-GENERATOR_VERSION = 9
+GENERATOR_VERSION = 10
 MAIN_BURST_S = 4.0
 RCS_BURST_S = 2.0
 WANDER_CYCLES = (2, 3, 5, 7)  # the main burst's swells: whole cycles in its loop, 0.5 to 1.75 Hz
@@ -74,21 +77,50 @@ def interceptor_fire(rng: np.random.Generator, pitch: float = GUN_PITCH) -> np.n
     return audio.fade(tone + 0.4 * _click(rng, t, pitch, 0.001), 0.0003, 0.0)
 
 
-def explosion(rng: np.random.Generator) -> np.ndarray:
-    duration = 1.8
+class Blast(NamedTuple):
+    """One explosion's shape: the same three layers, sized for what blows up."""
+
+    duration_s: float
+    boom_hz: tuple[float, float]  # the falling sine, from and to
+    boom_decay_s: float
+    cuts_hz: tuple[float, float, float]  # the noise's low-passes, bright to dull
+    sweep_s: float  # how long the noise takes to go dull
+    rumble_decay_s: float
+    crackle_s: float  # how fast the crackle thins out
+    crackle_band_hz: tuple[float, float]
+    fade_s: float
+
+
+FIGHTER_BLAST = Blast(1.8, (90.0, 28.0), 0.45, (5000.0, 900.0, 200.0), 0.9, 0.5, 0.7, (600.0, 7000.0), 0.2)
+# A capital going up: the fighter's blast two and a half times as long and about two thirds of an octave down.
+CAPITAL_BLAST = Blast(4.5, (56.0, 18.0), 1.3, (3100.0, 560.0, 125.0), 2.2, 1.35, 1.9, (375.0, 4400.0), 0.6)
+
+
+def _blast(rng: np.random.Generator, shape: Blast) -> np.ndarray:
+    """A boom (a falling sine), noise swept down through a low-pass, and a crackle of sparse impulses."""
+    duration = shape.duration_s
     t = audio.time_axis(duration)
-    boom = audio.sine(audio.phase_from_frequency(audio.sweep(t, 90.0, 28.0, duration))) * audio.attack_decay(t, 0.01, 0.45)
+    boom = audio.sine(audio.phase_from_frequency(audio.sweep(t, shape.boom_hz[0], shape.boom_hz[1], duration)))
+    boom = boom * audio.attack_decay(t, 0.01, shape.boom_decay_s)
     noise = audio.white_noise(rng, len(t))
     # Noise swept down: blend three low-passes by time, from bright to dull.
-    bright, mid, dull = audio.lowpass(noise, 5000.0), audio.lowpass(noise, 900.0), audio.lowpass(noise, 200.0)
-    w = np.clip(t / 0.9, 0.0, 1.0)
-    rumble = ((1.0 - w) * bright + w * np.where(t < 0.9, mid, dull)) * audio.attack_decay(t, 0.004, 0.5)
+    bright, mid, dull = (audio.lowpass(noise, cut) for cut in shape.cuts_hz)
+    w = np.clip(t / shape.sweep_s, 0.0, 1.0)
+    rumble = ((1.0 - w) * bright + w * np.where(t < shape.sweep_s, mid, dull)) * audio.attack_decay(t, 0.004, shape.rumble_decay_s)
     crackle = np.zeros_like(t)
-    hits = rng.random(len(t)) < (30.0 / audio.SAMPLE_RATE) * np.exp(-t / 0.7)  # sparse impulses, thinning out
+    hits = rng.random(len(t)) < (30.0 / audio.SAMPLE_RATE) * np.exp(-t / shape.crackle_s)  # sparse impulses, thinning out
     crackle[hits] = rng.uniform(-1.0, 1.0, int(hits.sum()))
-    crackle = audio.highpass(audio.lowpass(crackle, 7000.0), 600.0)
+    crackle = audio.highpass(audio.lowpass(crackle, shape.crackle_band_hz[1]), shape.crackle_band_hz[0])
     crackle *= 0.5 / max(float(np.max(np.abs(crackle))), 1e-9)
-    return audio.fade(0.9 * boom + 0.7 * rumble + 0.35 * crackle, 0.0, 0.2)
+    return audio.fade(0.9 * boom + 0.7 * rumble + 0.35 * crackle, 0.0, shape.fade_s)
+
+
+def explosion(rng: np.random.Generator) -> np.ndarray:
+    return _blast(rng, FIGHTER_BLAST)
+
+
+def explosion_capital(rng: np.random.Generator) -> np.ndarray:
+    return _blast(rng, CAPITAL_BLAST)
 
 
 def _band_edges(f: np.ndarray, low_hz: float, high_hz: float) -> np.ndarray:
@@ -158,6 +190,7 @@ SOUNDS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
     "grid_light_pulse": source("grid_light_pulse"),
     "mine_detonate": source("mine_detonate"),
     "explosion": explosion,
+    "explosion_capital": explosion_capital,
     "main_burst": main_burst,
     "rcs_burst": rcs_burst,
     "warning_beep": source("warning_beep"),

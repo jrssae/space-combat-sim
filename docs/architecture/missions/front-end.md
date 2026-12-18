@@ -206,7 +206,7 @@ default_bus_layout    Master -> SFX, UI, Comms; AudioBuses applies master_volume
 ### §18.32 The sound pass as built (T18, T19, T28, D60)
 
 ```
-tools/procgen/assets/sfx_combat.py   pulse_fire, raider_fire, turret_fire, explosion, main_burst, rcs_burst (and the ElevenLabs picks, below)
+tools/procgen/assets/sfx_combat.py   pulse_fire, raider_fire, turret_fire, explosion, explosion_capital, main_burst, rcs_burst (and the ElevenLabs picks, below)
 tools/procgen/core/audio.py          fm, hold_and_cut, hold_and_release, shaped_periodic_noise
 src/audio/engine_voices.gd           EngineVoices, pure: which pod and jet cluster sounds, the cap, the envelopes
 native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radius): rigid ships near a point, nearest first
@@ -240,7 +240,8 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
   blocks every 12.5 ms, gated at -70 LUFS and 10 LU under; a loop read circularly), never above -1 dBFS:
   `tools/procgen/core/loudness.py`, `write_sound_set` for all three sets. `SoundMix` (`src/audio/sound_mix.gd`) is the one table
   of levels against it and of the unit sizes; `AudioDirector.play`, `play_ui`/`play_comms`, the engines and the jump vortex add
-  its level, and a caller's `volume_db` is only a variation (the grid's kinds, a buoy's smaller blast). Master ends in an
+  its level, and a caller's `volume_db` is only a variation (the grid's kinds, a buoy's smaller blast). A pooled voice has a
+  shot's unit size (60 m) but for `SoundMix.VOICE_KIND`'s sounds: a capital's blast (`explosion_capital`) carries from 180 m. Master ends in an
   `AudioEffectHardLimiter` at -0.5 dBFS; `state audio` reads `master_peak_db` and `sfx_peak_db`.
 - **The engines' steady level (M8-T12).** A voice's envelope only places the sound; a ship's loudness is its group level, one for
   its pods (following its strongest pod's demand, 30 ms attack, 80 ms release) and one for its jets (strongest cluster, 40 ms

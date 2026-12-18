@@ -138,6 +138,10 @@ A `CapitalShip` on the capital framework (`docs/architecture.md` §19.18; `docs/
   too, who then sees no "SHUTTLE BAY" nav point; a craft the console sends flies for the carrier. `CarrierBayDoors`
   opens the door while a craft launches, comes home or uses the bay, and shuts it 6 s after the last; the red corners
   show as far as the door is open (`BayGlow`, unlit patches, none of the light rig's slots), times the ship's power.
+- **Sounds:** `death` plays `explosion_capital`, the capitals' own blast (4.5 s, the fighter's `explosion` two and a half times
+  as long and about two thirds of an octave down), approved by A/B against `explosion` on 2026-12-18. It plays at the
+  fighter blast's level with a 180 m unit size (`SoundMix`, `capital_blast`), so it carries to 3 km. Engine, launch, bay
+  doors and break-up stay `none` until their hooks are written; it has no guns or batteries.
 - **Console:** `carrier`, the providers `carriers` and `capital` (`info.md`).
 
 ### Open for the human tester `(H)`
@@ -146,4 +150,3 @@ A `CapitalShip` on the capital framework (`docs/architecture.md` §19.18; `docs/
 - The hulk and the break-up; the hulk's slats read white in the sun (paint: their emission is off).
 - The engine's plume is faint at this size.
 - The door, the lamp and the red corners seen in play (their sheets are approved).
-- Sounds: every slot is `none` until the A/B listening.

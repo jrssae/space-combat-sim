@@ -173,6 +173,20 @@ func test_a_mine_blast_plays_its_own_sound_at_the_pitch_it_was_made() -> void:
 	assert_eq(voices[0].pitch_scale, 1.0)
 
 
+func test_a_capitals_blast_carries_farther_on_its_voice_and_the_voice_is_a_shots_again_after() -> void:
+	var at := Vector3(0.0, 0.0, -3000.0)
+	var voice: AudioStreamPlayer3D = main.audio.play(&"explosion_capital", at)
+	assert_not_null(voice, "loaded")
+	if voice == null:
+		return
+	assert_eq(voice.unit_size, SoundMix.UNIT_SIZE_M[&"capital_blast"])
+	assert_eq(voice.volume_db, SoundMix.level_db(&"explosion"), "no louder than a fighter's blast")
+	assert_gt(voice.max_distance, 3000.0, "not cut off at 3 km")
+	# Every voice plays next, the capital's too: each is a shot's again.
+	for i: int in AudioDirector.VOICES:
+		assert_eq(main.audio.play(&"explosion", at).unit_size, SoundMix.UNIT_SIZE_M[&"shot"], "voice %d" % i)
+
+
 func test_a_new_selection_blips_and_clearing_it_does_not() -> void:
 	main.ship.targeting.refresh()
 	var blips: int = main.audio.times_played(&"target_blip")

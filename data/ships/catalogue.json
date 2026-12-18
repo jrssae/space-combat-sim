@@ -61,7 +61,7 @@
     {"id": "raider_strike_carrier", "finalized": true, "spec": "res://assets/ships/raider_strike_carrier.tres", "asset": "raider_strike_carrier",
       "faction": "raiders", "role": "capital", "capital_class": "strike_carrier", "pooled": false, "name": "Raider strike carrier", "look_sheet": "hull",
       "sounds": {"engine": {"main": "none", "rcs": "none"}, "guns": {}, "interceptors": {}, "launch": "none",
-        "bay_doors": "none", "death": "none", "breakup": "none"}},
+        "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
     {"id": "capital_test_cruiser", "spec": "res://assets/ships/capital_test_cruiser.tres", "asset": "capital_test_cruiser",
       "faction": "earth_alliance", "role": "capital", "capital_class": "cruiser", "pooled": false, "name": "Test cruiser",
       "sounds": {"engine": {"main": "none", "rcs": "none"}, "guns": {}, "interceptors": {}, "launch": "none",

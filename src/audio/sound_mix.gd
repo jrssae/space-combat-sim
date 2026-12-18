@@ -11,6 +11,7 @@ const REFERENCE_LUFS: float = -20.0
 
 const LEVEL_DB: Dictionary[StringName, float] = {
 	&"explosion": 8.0,  # -12: the loudest thing in a fight
+	&"explosion_capital": 8.0,  # -12: a capital going up, no louder than a fighter's blast and heard from farther (`capital_blast`)
 	&"mine_detonate": 8.0,  # -12: as loud as the blast it replaces
 	&"jump_in": 6.0,  # -14: a jump point opening, heard from far off
 	&"main_burst": 4.0,  # -16: a ship's pods at full thrust, the bed the rest sits on
@@ -37,10 +38,16 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 ## Distance at which a 3D sound plays at its level (inverse distance beyond it, `max_db` 3 dB nearer).
 const UNIT_SIZE_M: Dictionary[StringName, float] = {
 	&"shot": 60.0,  # the pooled voices: guns, hits, explosions
+	# A capital going up, on a pooled voice: at its level about a strike carrier's far radius out (174 m), so at 3 km it is
+	# as loud as a fighter's blast at 1 km; a raider carrier stands off 2.5 km.
+	&"capital_blast": 180.0,
 	&"pod": 25.0,
 	&"rcs": 15.0,
 	&"jump_in": 120.0,
 }
+
+## The pooled sounds that carry farther than a shot, each with its kind in `UNIT_SIZE_M`.
+const VOICE_KIND: Dictionary[StringName, StringName] = {&"explosion_capital": &"capital_blast"}
 
 ## The Master bus's limiter ceiling: the mix never clips however many sounds pile up.
 const LIMITER_CEILING_DB: float = -0.5
@@ -49,3 +56,8 @@ const LIMITER_CEILING_DB: float = -0.5
 ## A sound's level against the reference; 0 for a sound the table does not list.
 static func level_db(sound: StringName) -> float:
 	return LEVEL_DB.get(sound, 0.0)
+
+
+## The unit size a pooled voice plays `sound` at: a shot's, but for the sounds of `VOICE_KIND`.
+static func voice_unit_size_m(sound: StringName) -> float:
+	return UNIT_SIZE_M[VOICE_KIND.get(sound, &"shot")]

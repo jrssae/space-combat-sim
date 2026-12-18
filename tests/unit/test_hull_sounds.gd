@@ -6,6 +6,8 @@ extends GutTest
 const OMEGA: StringName = &"ea_omega"
 const STARFURY: StringName = &"starfury_aurora"
 const SATURN: StringName = &"saturn_3_freighter"
+## The capitals whose death is heard, each with its sound.
+const CAPITAL_DEATHS: Dictionary[StringName, StringName] = {&"raider_strike_carrier": &"explosion_capital"}
 
 
 func after_each() -> void:
@@ -103,7 +105,7 @@ func test_a_part_no_event_plays_stays_none_until_its_hook_is_written() -> void:
 
 # The rules every hull played by before its block (M10-T87 and earlier): a ship's fixed gun by its faction, its turrets,
 # its engine voices and its explosion; a capital's bolt guns by weapon (`GunSounds`), its batteries' pulse, and silence for
-# its death, engines and every part no event played.
+# its death, engines and every part no event played. A capital given its death sound since is in `CAPITAL_DEATHS`.
 func test_every_hull_sounds_as_it_did_before_its_block() -> void:
 	var catalog: ShipCatalogData = ShipCatalog.data()
 	var compared: int = 0
@@ -125,7 +127,8 @@ func test_every_hull_sounds_as_it_did_before_its_block() -> void:
 			assert_eq(HullSounds.sound(hull, "turrets", &""), &"turret_fire", "%s turrets" % hull)
 		assert_eq(HullSounds.engine(hull, "main", &"?"), &"" if capital else &"main_burst", "%s engine.main" % hull)
 		assert_eq(HullSounds.engine(hull, "rcs", &"?"), &"" if capital else &"rcs_burst", "%s engine.rcs" % hull)
-		assert_eq(HullSounds.sound(hull, "death", &"?"), &"" if capital else &"explosion", "%s death" % hull)
+		var death: StringName = CAPITAL_DEATHS.get(hull, &"") if capital else &"explosion"
+		assert_eq(HullSounds.sound(hull, "death", &"?"), death, "%s death" % hull)
 		for slot: String in ["launch", "bay_doors", "breakup"]:
 			assert_eq(HullSounds.sound(hull, slot, &"?"), &"", "%s %s" % [hull, slot])
 	assert_gt(compared, 20, "the guns were compared")

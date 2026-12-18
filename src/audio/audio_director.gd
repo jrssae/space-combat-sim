@@ -7,8 +7,9 @@ extends Node3D
 ## Hooks (`connect_combat`, `watch_ship`): cannon fire (`pulse_fire` for the Starfury's side, `raider_fire` for the others, our
 ## own shot and its +3 semitones, M10-T87), a defensive turret's shot (`turret_fire`, M5-T21), a capital's or the grid's bolt
 ## guns (`gun_light`, `gun_medium`, `gun_railgun`, `gun_heavy` by `GunSounds`), the grid's light turrets (`grid_light_pulse`),
-## the interceptors' pulse (`interceptor_fire`), hits (`hit_hull`), destruction (`explosion`; a mine's own `mine_detonate`,
-## M7-T64), the player's hull below 25 % (`warning_beep`, repeating) and a new selection (`target_blip`). `hit_hull`,
+## the interceptors' pulse (`interceptor_fire`), hits (`hit_hull`), destruction (`explosion`; a capital's
+## `explosion_capital` where its `death` slot names it; a mine's own `mine_detonate`, M7-T64), the player's hull below 25 %
+## (`warning_beep`, repeating) and a new selection (`target_blip`). `hit_hull`,
 ## `grid_light_pulse`, `mine_detonate`, `warning_beep`, `target_blip` and the squelches are ElevenLabs sounds (`docs/third-party.md`).
 ##
 ## Which of these a hull plays is its own choice (M10-T123): the `sounds` block of its catalogue entry (`HullSounds`), the
@@ -41,8 +42,8 @@ const SOUND_DIR: String = "res://assets/generated/sfx_combat"
 const UI_SOUND_DIR: String = "res://assets/generated/sfx_ui"
 const UI_SOUND_NAMES: Array[StringName] = [&"ui_move", &"ui_accept", &"ui_back", &"radio_open", &"radio_close"]
 const SOUND_NAMES: Array[StringName] = [&"pulse_fire", &"raider_fire", &"turret_fire", &"gun_light", &"gun_medium",
-		&"gun_railgun", &"gun_heavy", &"interceptor_fire", &"grid_light_pulse", &"hit_hull", &"explosion", &"mine_detonate",
-		&"main_burst", &"rcs_burst", &"warning_beep", &"target_blip"]
+		&"gun_railgun", &"gun_heavy", &"interceptor_fire", &"grid_light_pulse", &"hit_hull", &"explosion", &"explosion_capital",
+		&"mine_detonate", &"main_burst", &"rcs_burst", &"warning_beep", &"target_blip"]
 ## The engine bursts, looped for as long as their thrusters fire.
 const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst"]
 const BUS: StringName = AudioBuses.SFX  ## the bus the 3D voices and the engines play on
@@ -186,6 +187,7 @@ func play(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: fl
 	_serial += 1
 	_voice_serial[index] = _serial
 	voice.stream = _streams[sound_name]
+	voice.unit_size = SoundMix.voice_unit_size_m(sound_name)
 	voice.global_position = at
 	voice.reset_physics_interpolation()  # no blend from its last sound or a rebase
 	_voice_level_db[index] = SoundMix.level_db(sound_name) + volume_db
