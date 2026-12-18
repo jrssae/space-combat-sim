@@ -109,6 +109,32 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   skip the slot, so it neither picks nor fires; its model wears a dark material; `mount_knocked_out` fires once. Only
   `StationGrid.repair(name | "all")` (a mission, or `grid repair`) brings it back (`mount_repaired`). The wear is per hit, so
   it is GDScript; the per-tick skip is native, and `turret_digest` hashes the flag.
+- **Deployable turrets and the showcase (M10-T150).** A turret whose model carries a rig (`TurretRig`, the manifest's
+  `turret.rig`; [the models](../../assets-station/defense-grid-turrets.md)) keeps that rig's state in the core
+  (`turret_kernels::rig`, the calls in `turret_rows/rig_api.rs`; a mount without one is the plain turret it was, and
+  `turret_digest` hashes rig state only where it is in use, so old recordings stand):
+  - `set_turret_deploy`, `set_turret_deployed`: a stowed mount neither picks nor fires; it comes out over `deploy_s`, its
+    barrels parked until `unpark_at`, and lays them back to rest before it stows.
+  - `set_turret_limits`: a head that turns only so far from its rest; `set_turret_barrels`, `set_battery_volley`: heads,
+    muzzles in firing order and how many fire together, each bolt from its own muzzle (`take_volley`).
+  - `set_turret_charge`: the gun charges `charge_s` before each shot. A battery charges only for a shot it can take that will
+    still be coming when the charge is full (`intercept_kernels::pick_battery`), and drops the charge when none is left.
+  - `rig::on_cadence`: a rigged gun that fired on the first tick it could counts from when it was due, so its rate is its
+    interval.
+  - `turret_poses(now)`: five floats a slot (azimuth, elevation, deploy, charge, next barrel); `FramePasses` poses each model
+    from them, and only the lenses of the volley about to fire glow.
+  - Kind `rapid_fire` is `MOUNT_RAPID` (4): fighters first.
+
+  `StationGridShowcase` (`data/station/grid_showcase.json`) stands one of each on the reference Babylon 5's deck aft of the
+  bow tower: four grid mounts beside D75's 23, set `aside` (`set_turret_aside`: no point in `grid_points`; no health, no
+  lights) and stowed at the start. They answer to `grid showcase` alone. Each holds `Mounts::only` (`set_turret_only`: 0 the
+  grid's rules; a body's id for a gun or a shooter's id for an interceptor, taken whatever the latch says; negative, nothing)
+  at nothing until the showcase gives a target: a drone no hit harms, a raider, or missiles. Every pass the interceptor is
+  called out for brings a salvo of missiles, since it shoots only at incoming fire. The station's own mounts stand down
+  meanwhile (`stand_down`). Rates (`assets/weapons/grid_*.tres`): the small turret both heads' left pairs, then the right
+  pairs, a side every 0.5 s; the rapid gun one barrel every 1/6 s; the interceptor one barrel every 0.25 s after a 0.1 s
+  lens glow; the heavy gun three shots 0.35 s apart, each after a 0.3 s glow in the bore, a burst every 9.25 s.
+  `test_station_grid_showcase`, `turret_kernels/rig/tests.rs`.
 - **Mounts as target points** (for T10's raids). `ScsSimCore.grid_points()` gives `[slots, kinds, World places, alive]` for
   every grid mount in slot order from the rows as they stand (`grid_kernels::mount_points`; alive = bound to a usable row,
   live and not knocked out); `StationGrid.sub_points()` gives the same per mount with its name. T10 reads them; nothing

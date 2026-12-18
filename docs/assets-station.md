@@ -32,6 +32,7 @@ This is a navigation index.
 - [Cargo pods move the cargo (M7-T34)](assets-station/bots-and-cargo.md)
 - [The surfaces for fullscreen (M7-T24)](assets-station/exterior.md)
 - [Exterior lights (M7-T18)](assets-station/exterior.md)
+- [The defense grid's deployable turrets (M10-T150)](assets-station/defense-grid-turrets.md)
 
 ## Original heading map
 
@@ -146,3 +147,7 @@ Read [The surfaces for fullscreen (M7-T24)](assets-station/exterior.md).
 ### Exterior lights (M7-T18)
 
 Read [Exterior lights (M7-T18)](assets-station/exterior.md).
+
+### The defense grid's deployable turrets (M10-T150)
+
+Read [The defense grid's deployable turrets (M10-T150)](assets-station/defense-grid-turrets.md).
