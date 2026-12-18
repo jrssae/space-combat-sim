@@ -25,10 +25,10 @@ func test_the_pools_hold_the_reviewed_takes_each_under_three_seconds() -> void:
 	assert_eq(pool.error, "")
 	var expected: Dictionary = {
 		GateShotPool.APPROACH: ["beside_behind", "trail_wide", "gate_side", "high_over", "quarter_low", "fly_past"],
-		GateShotPool.MOUTH: ["close_behind", "trail_mid", "pull_out", "over_shoulder"],
+		GateShotPool.MOUTH: ["close_behind", "trail_mid", "pull_out", "over_shoulder", "depart_low", "depart_quarter", "depart_front"],
 		GateShotPool.ARRIVAL_OPEN: ["pylons_wide", "centre_close", "wide_burst", "reverse_exit"],
 		GateShotPool.ARRIVAL_OUT: ["centre_close", "arm_side", "head_on"],
-		GateShotPool.HOLD: ["exterior", "follow_in", "beside_wing", "wing_trail", "beside_pair", "long_lens"],
+		GateShotPool.HOLD: ["exterior", "exterior_low", "follow_in", "beside_wing", "wing_trail", "beside_pair", "long_lens"],
 	}
 	for slot: StringName in expected:
 		for id: String in expected[slot]:
@@ -65,7 +65,24 @@ func test_a_take_is_held_no_longer_than_it_may_be_and_leaves_the_next_a_second()
 		for id: String in pool.ids(slot):
 			if pool.is_feature(slot, id):
 				features.append("%s/%s" % [slot, id])
-	assert_eq(Array(features), ["arrival_open/wide_burst"], "the take that earns the longer hold")
+	assert_eq(Array(features), ["mouth/depart_low", "mouth/depart_quarter", "mouth/depart_front", "arrival_open/form_low",
+			"arrival_open/form_quarter", "arrival_open/form_front", "arrival_open/wide_burst"],
+			"the takes that earn the longer hold: the jump point forming, both ways (Q147, Q156), and the burst")
+	assert_eq(Array(pool.forming(GateShotPool.MOUTH)), ["depart_low", "depart_quarter", "depart_front"])
+	for seed_value: int in 100:  # the run-in's forming take plays only where the director puts it, never as a pick
+		for slice: String in ["", GateShotPool.BEFORE, GateShotPool.ENTRY, GateShotPool.AFTER]:
+			var picked: String = pool.next(_rng(seed_value), GateShotPool.MOUTH, PackedStringArray(), "", "", _all, slice)
+			assert_false(pool.forms(GateShotPool.MOUTH, picked), "seed %d, %s slice: %s" % [seed_value, slice, picked])
+	assert_eq(Array(pool.forming(GateShotPool.ARRIVAL_OPEN)), ["form_low", "form_quarter", "form_front"])
+	for id: String in pool.forming(GateShotPool.ARRIVAL_OPEN):
+		assert_eq(pool.when(GateShotPool.ARRIVAL_OPEN, id), GateShotPool.BEFORE, "%s opens the way back, never later" % id)
+		# The arms' glow before it cuts in on a new angle: at least two glow takes keep the rule, so the pick has a choice.
+		var fresh := PackedStringArray()
+		for glow: String in pool.openers(GateShotPool.ARRIVAL_OPEN):
+			if pool.when(GateShotPool.ARRIVAL_OPEN, glow) != GateShotPool.AFTER \
+					and GateShotForming.gate_cut_is_new(pool, GateShotPool.ARRIVAL_OPEN, glow, GateShotDirector.FORM_LEAD_S, id):
+				fresh.append(glow)
+		assert_gte(fresh.size(), 2, "%s: glow takes that cut to it on a new angle: %s" % [id, fresh])
 	assert_almost_eq(pool.max_s(GateShotPool.HOLD, "exterior"), 1.4, 1e-6, "the hold's opener is an insert (the reviewer, round 4)")
 	assert_eq(pool.when(GateShotPool.ARRIVAL_OPEN, "wide_burst"), GateShotPool.AFTER, "it waits for the blue vortex to open")
 
@@ -149,7 +166,9 @@ func test_the_picks_are_seeded() -> void:
 	for seed_value: int in 100:
 		var slice: String = GateShotPool.BEFORE if seed_value % 2 == 0 else GateShotPool.AFTER
 		seen[pool.next(_rng(seed_value), GateShotPool.ARRIVAL_OPEN, PackedStringArray(), "", "", _all, slice)] = true
-	assert_eq(seen.size(), pool.ids(GateShotPool.ARRIVAL_OPEN).size(), "every opening take comes up")
+	assert_eq(seen.size(), pool.openers(GateShotPool.ARRIVAL_OPEN).size(), "every opening take comes up")
+	for id: String in pool.forming(GateShotPool.ARRIVAL_OPEN):
+		assert_false(seen.has(id), "%s follows the opening take, never is one" % id)
 
 
 func test_the_camera_path_follows_the_predicted_poses() -> void:

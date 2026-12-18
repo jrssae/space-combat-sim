@@ -155,8 +155,14 @@ func _jump_at(speed: float) -> void:
 	assert_eq(main.gates.shots.pool.when(GateShotPool.MOUTH, shot_at_crossing.trim_prefix("gate_mouth_")), GateShotPool.ENTRY,
 			"one made for the entry")
 	assert_gte(shots_at_s, 0.0, "the run-in's shots started")
-	assert_almost_eq(cut_seen_s, shots_at_s + main.gates.shots.pool.cut_s(main.gates.shot_eta_s), 0.1,
+	# The mouth opens on the gate activating as a whole (Q156), from its predicted first glow (the gate closed as the shots start).
+	var eta_s: float = main.gates.shot_eta_s
+	var forming_s: float = maxf(eta_s - GateFacing.OPEN_SLACK_S - GateShotForming.departure_opening_s(), GateShotPool.MIN_HOLD_S)
+	assert_almost_eq(cut_seen_s, shots_at_s + minf(main.gates.shots.pool.cut_s(eta_s), forming_s), 0.1,
 			"the mouth takes start on the predicted arrival's clock")
+	var mouths: Array = Array(sequence).filter(func(take: String) -> bool: return take.begins_with("mouth/"))
+	assert_true(not mouths.is_empty() and String(mouths[0]).begins_with("mouth/depart_"),
+			"%.0f m/s: the mouth opens on the gate activating, a forming take keeping clear here: %s" % [speed, sequence])
 	assert_lt(cut_seen_s, crossed_s, "before the ship reaches the mouth")
 	assert_lt(longest_take_s, 3.0, "no take held to its limit, 3 s or a feature's 5 s (the closest: %s)" % longest_take)
 	assert_gt(takes, 6, "the jump is cut into many takes")

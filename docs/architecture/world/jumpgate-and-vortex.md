@@ -79,13 +79,16 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   than the vortex opens; `departure_shot_keys` closes in 2 s before it); `gate.run_in_eta_s` shows it, `gate.shot_eta_s` the
   prediction the takes are cut from once they start on the final run (Q135).
 - **Camera takes and the jump's beats (M8-T29, maintainer and a show-likeness review, 2026-11-19).** The jump is cut into short
-  takes from pools in `data/jump/gate_shots.json` (`GateShotPool`, pure; `GateShotDirector`; the glue is `JumpgateCamera`, which `JumpgateHost` drives):
+  takes from pools in `data/jump/gate_shots.json` (`GateShotPool`, pure; `GateShotDirector`, with `GateShotClearance` and `GateShotForming`; the glue is `JumpgateCamera`, which `JumpgateHost` drives):
   approach takes from the run-in's straight final run (Q135, `GateAutopilot.on_final_run`: within 150 m of the axis, heading in,
   the jump-facing axis within 5 degrees of it and turning slower than 0.1 rad/s, Q14; a run that never straightens gets its
   takes 3.5 s out; before it, through the turn and the line-up, the pilot's free look, M10-T110, which the
   first take must cut away from to a new angle, Q136; A there skips through the gate, `JumpgateHost.skip`) until 3.5 s
   before the predicted arrival at the mouth (T18), mouth takes to the ring (a take tagged `entry` holds
-  the entry, one tagged `before` never runs past it), then on the way back `arrival_open` takes (one tagged `after` waits 1.5 s for
+  the entry, one tagged `before` never runs past it; Q156: the mouth opens on a feature take of the gate activating,
+  `depart_*`, picked per jump: gate-wide, the ship small, or (Q159, `depart_low`) riding low behind the ship, its hull 8% of
+  the picture's height or more; from the arms' first glow 6.6 s before the mouth until the vortex is open 2 s before it, cut
+  in and out on a new angle; when none keeps clear, the mouth keeps its usual timing), then on the way back `arrival_open` takes (one tagged `after` waits 1.5 s for
   the blue vortex) and `arrival_out` takes from the moment the ship comes out of the ring until control returns. Each take is
   picked at random per jump (seeded, the session's sim time in the seed), never the same twice in a row, never the last jump's
   opening, and only if its camera stays clear of the gate, the station and the planet along the predicted path and can see the ship
@@ -98,7 +101,7 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   lights on and its mains glowing (`ThrusterVisuals.main_glow_floor`). No fades. During the shots the player's ship carries the
   shared `CinematicKeyLight` (`src/camera/cinematic_key_light.gd`, `data/camera/key_light.json`: a key from the sun's side and a rim
   from behind; `attach(ship, to_sun)`, `update(to_sun)`, `detach()`), which other shot sequencers reuse. `stop_shots()` ends every
-  take in one call. Console `gate shots <approach>,<mouth>|arrive:<id>|auto` pins the opening takes for captures; provider `gate.shots`
+  take in one call. Console `gate shots <approach>,<mouth>[,<entry>]|arrive:<id>|auto` pins the opening takes for captures (the mouth's pins play after its forming take, Q156); provider `gate.shots`
   lists the last jump's takes.
 - **Aborting an autopilot (M8-T32, maintainer 2026-11-19).** One rule for every autopilot, `AutopilotAbort` (Main's child): while
   the gate jump lines up and runs in (`JumpgateHost.abort_offered`, until `ABORT_QUIET_S`, 1 s, before the ship reaches the mouth: the abort ends with its prompt and a hold under way lapses, Q154) or docking approaches
@@ -134,8 +137,9 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   their line-up held short instead of the holding row; only the departure vortex is held for them); the others stay (`JumpVortex.unspare`, and the wing breaks off while the player is away,
   `Wing.leader_away`, so nobody flies formation on the hidden player behind the gate). At the ring flash's peak
   `GateJump` cuts to `HOLD` (no black; never past `follow_hold_max_s`, 20 s): `hold` takes from data/jump/gate_shots.json watch
-  the follower nearest the mouth (actor `wingman`), chosen by the moment (`exterior` outside the gate first, `follow_in` 40 m
-  behind the last as it enters, the close takes only on a ship still closing), until the last is through; the vortex folds behind it and its closing sweep comes
+  the follower nearest the mouth (actor `wingman`), chosen by the moment (`exterior` outside the gate first on a new angle
+  from the mouth's last take, else `beside_pair`, Q154; `follow_in` 40 m behind the last as it enters, the close takes only
+  on a ship still closing), until the last is through; the vortex folds behind it and its closing sweep comes
   before the arrival opens; then the black and the arrival as before (about 4.5 s of hold for two wingmen in formation).
   The wingmen a hold take watches carry the cinematic key light (its `wing` section, from the camera's side) and their mains
   glow (`HOLD_ENGINE_GLOW`).

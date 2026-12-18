@@ -81,6 +81,20 @@ func is_feature(slot: StringName, id: String) -> bool:
 	return bool(_entry(slot, id).get("feature", false))
 
 
+## Whether the take frames the jump point forming as a whole (Q147): it opens the way back while the blue vortex forms.
+func forms(slot: StringName, id: String) -> bool:
+	return bool(_entry(slot, id).get("forms", false))
+
+
+## The takes of `slot` that frame the jump point forming.
+func forming(slot: StringName) -> PackedStringArray:
+	var out := PackedStringArray()
+	for id: String in ids(slot):
+		if forms(slot, id):
+			out.append(id)
+	return out
+
+
 ## Whether the take may open its stage (Q137: a take looking along the default autopilot view's line, `"opens": false`, plays
 ## only after another take of its stage).
 func opens(slot: StringName, id: String) -> bool:
@@ -153,12 +167,16 @@ func next(rng: RandomNumberGenerator, slot: StringName, used: PackedStringArray,
 		usable: Callable, slice: String = "") -> String:
 	# Never broken (Q137): a take kept from opening does not open, near-copies never follow each other.
 	var allowed := PackedStringArray()
+	var picks := PackedStringArray()  # the mouth's takes of the jump point forming play only where the director puts them
 	for id: String in ids(slot):
+		if slot != MOUTH or not forms(slot, id):
+			picks.append(id)
+	for id: String in picks:
 		if (used.is_empty() and not opens(slot, id)) or (not previous.is_empty() and apart(slot, id, previous)):
 			continue
 		allowed.append(id)
 	if allowed.is_empty():
-		allowed = ids(slot)
+		allowed = picks
 	var clear := PackedStringArray()
 	for id: String in allowed:
 		if bool(usable.call(slot, id)):

@@ -167,15 +167,17 @@ func shot_context(arrival_s: float) -> Dictionary:
 	var axis: Vector3 = (jump_gate.global_basis * jump_gate.departure_forward).normalized()
 	var mouth: Vector3 = jump_gate.global_transform * Vector3(0.0, 0.0, jump_gate.fit.mouth_z_m)
 	var open_in: float = jump_gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE)
+	var activates_in: float = open_in - GateShotForming.departure_opening_s()  # already activating: when it began (< 0)
 	if not jump_gate.vortex.is_active():
 		open_in = GateActivation.DURATION_S + VortexTiming.FLASH_S + VortexTiming.GROW_S
+		activates_in = INF  # asked for just in time as the run-in nears the mouth
 	return {
 		"gate": jump_gate, "ship": services.ship, "axis": axis, "arrival_s": arrival_s, "gate_actor": _gate_key(),
 		"to_plane_m": (mouth - services.ship.global_position).dot(axis), "open_in_s": open_in, "capability": _ship_capability(),
 		"speed_mps": (services.ship.linear_velocity - services.world.anchored_velocity()).dot(axis),
 		"space": services.world.get_world_3d().direct_space_state,
 		"planet": services.flight_reference.body_near(jump_gate.global_position) if services.flight_reference != null else null,
-		"seed_extra": roundi(SimClock.now() * 10.0),
+		"seed_extra": roundi(SimClock.now() * 10.0), "start_pose": services.ship.global_transform, "activates_in_s": activates_in,
 	}
 
 
@@ -217,6 +219,10 @@ func hold_context() -> Dictionary:
 		"lead_pose_now": func() -> Transform3D:
 			var now: Combatant = _wing_jump.lead()
 			return now.ship.global_transform if now != null else jump_gate.vortex.true_frame(),
+		"lead_key_now": func() -> String:
+			var now: Combatant = _wing_jump.lead()
+			return now.display_name if now != null else "",
+		"hold_left_s": hold_left_s,
 		"last_pose_now": func() -> Transform3D:
 			var last: Combatant = _wing_jump.last()
 			return last.ship.global_transform if last != null else jump_gate.vortex.true_frame(),
@@ -226,8 +232,28 @@ func hold_context() -> Dictionary:
 	}
 
 
-# The hold's takes in the order they suit now: every hold opens on a short insert outside the gate,
-# then frames the wingmen by how far the next one has to go, and follows it in as it enters.
+## Seconds until the hold's last wingman is through the ring: one still outside flies to the mouth at its closing speed, then the
+## gate swallows it in the group's `GateJump.SWALLOW_S` (the wing asks with the player's swallow, not the AI's
+## `Jumpgate.AI_SWALLOW_S`); one in the funnel has the rest of it. INF while one outside is not closing.
+func hold_left_s() -> float:
+	var frame: Transform3D = jump_gate.vortex.true_frame()
+	var axis: Vector3 = frame.basis.z.normalized()
+	var left: float = 0.0
+	for member: Combatant in _wing_jump.pending():
+		var depth: float = (frame.affine_inverse() * member.ship.global_position).z
+		if depth >= 0.0:
+			left = maxf(left, GateJump.SWALLOW_S * (1.0 - minf(depth / maxf(jump_gate.vortex.fit.depth_m, 1.0), 1.0)))
+			continue
+		var closing: float = (member.ship.linear_velocity - services.world.rest_velocity()).dot(axis)
+		if closing <= 1.0:
+			return INF
+		left = maxf(left, -depth / closing + GateJump.SWALLOW_S)
+	return left
+
+
+# The hold's takes in the order they suit now: the hold opens on a short insert outside the gate when that is a new angle from
+# the mouth's last take (Q154), else beside the pair; then it frames the wingmen by how far the next one has to go, and follows
+# it in as it enters.
 func _hold_order() -> PackedStringArray:
 	var lead: Combatant = _wing_jump.lead()
 	if shots.played_in(GateShotPool.HOLD) == 0 or lead == null:

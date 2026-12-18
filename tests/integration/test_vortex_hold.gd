@@ -133,6 +133,9 @@ func test_the_vortex_stays_open_for_following_wingmen_with_the_camera_on_the_gat
 
 func test_wingmen_in_formation_trail_the_player_through_and_the_hold_is_short() -> void:
 	await _start()
+	# The mouth's entry take, the one on screen as the hold opens, is one the gate's exterior is a new angle from, so the hold
+	# opens outside the gate (the other entry takes: test_gate_hold_shots).
+	assert_eq(main.gates.shots.pin("gate_side", "side_rim", "rim_entry"), "")
 	var wingmen: Array[Combatant] = await _jump_with_wingmen()
 	var held_s: float = 0.0
 	var first_hold_take: String = ""

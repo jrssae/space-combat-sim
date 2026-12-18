@@ -72,8 +72,8 @@ func test_a_camera_in_an_arm_or_a_planet_over_the_gate_rules_takes_out() -> void
 			arm = child
 			break
 	assert_not_null(arm, "the gate's arms collide")
-	assert_true(GateShotDirector._inside(space, arm.global_position, main.ship), "a camera in an arm is inside")
-	assert_false(GateShotDirector._inside(space, gate.global_transform * Vector3(0.0, 0.0, -3000.0), main.ship), "in front is clear")
+	assert_true(GateShotClearance.inside(space, arm.global_position, main.ship), "a camera in an arm is inside")
+	assert_false(GateShotClearance.inside(space, gate.global_transform * Vector3(0.0, 0.0, -3000.0), main.ship), "in front is clear")
 	var planet := ReferenceFrame.Candidate.new()
 	planet.position = gate.global_position
 	planet.radius_m = 6000.0
@@ -134,7 +134,9 @@ func test_a_jump_is_cut_into_short_takes_that_never_repeat_back_to_back() -> voi
 				mouth_at = take["at_s"]
 			if take["slot"] == GateShotPool.MOUTH and float(take["at_s"]) <= arrival:
 				entry_take = take["id"]
-		assert_almost_eq(mouth_at, director.pool.cut_s(arrival), 0.05, "jump %d: the mouth takes start on the predicted arrival's clock" % jump)
+		var forming_at: float = GateShotForming.departure_window(ctx)[0]  # the mouth opens on the gate activating (Q156)
+		assert_almost_eq(mouth_at, minf(director.pool.cut_s(arrival), forming_at), 0.05,
+				"jump %d: the mouth takes start on the predicted arrival's clock" % jump)
 		assert_eq(director.pool.when(GateShotPool.MOUTH, entry_take), GateShotPool.ENTRY, "jump %d: the entry held by %s" % [jump, entry_take])
 		for before: int in range(maxi(jump - GateShotDirector.OPENER_WINDOW, 0), jump):
 			assert_ne(openings[jump], openings[before], "jump %d opens as jump %d did" % [jump, before])
@@ -321,43 +323,125 @@ func _assert_short(starts: Array[float], limits: Array[float], end_s: float, lab
 					until - starts[i]])
 
 
-# The hold's guard against an empty throat: a take never starts on a wingman already past the mouth (the gate's own take instead
-# when every wingman is), and a take watching one gives way, after its second, once that wingman is deep in the funnel.
-func test_a_hold_take_never_watches_a_wingman_gone_into_the_funnel() -> void:
+# Q147: the way back cuts from the arms' glow to a take of the jump point forming as a whole, the whole mouth in frame from its
+# flash until the ship comes out, one feature take under 5 s; ways back after each other use different ones, each keeps clear of
+# the gate, and a take of it pinned for a look review plays in its place.
+func test_the_way_back_shows_the_jump_point_forming_as_a_whole() -> void:
 	await _start()
-	var frame: Transform3D = gate.vortex.true_frame()
-	var outside := Transform3D(frame.basis, frame * Vector3(0.0, 0.0, -300.0))
-	var in_funnel := Transform3D(frame.basis, frame * Vector3(0.0, 0.0, GateShotDirector.HOLD_GONE_M + 80.0))
-	var poses: Dictionary = {GateShotPool.WINGMAN_ACTOR: outside, GateShotPool.LAST_WINGMAN_ACTOR: in_funnel}
-	var ctx: Dictionary = {
-		"gate": gate, "ship": main.ship, "gate_actor": "gate", "lead_pose": outside, "planet": null,
-		"space": main.world.get_world_3d().direct_space_state,
-		"lead_pose_now": func() -> Transform3D: return poses[GateShotPool.WINGMAN_ACTOR],
-		"last_pose_now": func() -> Transform3D: return poses[GateShotPool.LAST_WINGMAN_ACTOR],
-		"hold_order": func() -> PackedStringArray: return PackedStringArray(["beside_pair", "follow_in"]),
-	}
+	var ctx: Dictionary = await _hand_over(0.0, 0.0, 250.0)
+	var back: Dictionary = main.gates._arrival_context()
 	var director := GateShotDirector.new()
-	director.actor_pose = func(actor: String) -> Variant: return poses.get(actor, frame)
-	var play: Callable = func(_shot: CinematicShot) -> void: pass
-	director.begin_hold(ctx, play)
-	assert_eq(director.last_id(), "follow_in", "beside_pair would watch the last wingman, already in the funnel: passed over")
+	var forming: PackedStringArray = director.pool.forming(GateShotPool.ARRIVAL_OPEN)
+	assert_gte(forming.size(), 2, "more than one take of the jump point forming")
+	for id: String in forming:
+		assert_true(director.pool.is_feature(GateShotPool.ARRIVAL_OPEN, id), "%s may run the whole opening" % id)
+		assert_false(director.pool.opens(GateShotPool.ARRIVAL_OPEN, id), "%s follows the arms' glow" % id)
+		assert_true(director.arrival_clear(GateShotPool.ARRIVAL_OPEN, id, back), "%s keeps clear of the gate" % id)
+		_assert_frames_the_gate(director, id)
+	# The director films as in play: the camera now is the take on screen's, so its own angle checks run.
+	var on_screen: Array = [null, 0.0]  # the take on screen and its start, s
+	var now: Array[float] = [0.0]
+	var gate_pose: Callable = func(_actor: String) -> Variant: return gate.global_transform
+	director.actor_pose = func(actor: String) -> Variant: return back["arrival_pose"] if actor == "player" else gate.global_transform
+	director.origin_to_local = func(_offset: PackedFloat64Array) -> Vector3: return Vector3.ZERO
+	director.camera_now = func() -> Variant:
+		var shot: CinematicShot = on_screen[0]
+		return shot.pose_at(now[0] - float(on_screen[1]), gate_pose, Callable()).transform if shot != null else null
+	var placed_s: float = 5.4  # the way out's takes start about this long after the cut (measured in play)
 	var dt: float = 1.0 / 60.0
-	for i: int in roundi(0.5 / dt):
-		director.tick(dt, play)
-	poses[GateShotPool.WINGMAN_ACTOR] = in_funnel  # the one it watches goes in
-	for i: int in roundi(0.4 / dt):
-		director.tick(dt, play)
-	assert_eq(director.last_id(), "follow_in", "held for its second")
-	for i: int in roundi(0.2 / dt):
-		director.tick(dt, play)
-	assert_eq(director.last_id(), GateShotDirector.HOLD_GATE_TAKE, "then the gate, not the empty throat")
-	assert_eq(director.played_in(GateShotPool.HOLD), 2)
-	var again := GateShotDirector.new()
-	again.actor_pose = director.actor_pose
-	again.begin_hold(ctx, play)
-	assert_eq(again.last_id(), GateShotDirector.HOLD_GATE_TAKE, "every wingman past the mouth: the gate's own take")
-	assert_eq(again.pin("gate_side", "side_rim", "rim_entry"), "", "the mouth's entry take can be pinned for a look review")
-	assert_ne(again.pin("gate_side", "side_rim", "side_rim"), "", "but not as the take it follows")
-	assert_ne(again.pin_hold(PackedStringArray(["nope"])), "", "an unknown hold take is refused")
-	assert_eq(again.pin_hold(PackedStringArray(["long_lens", "exterior"])), "")
-	assert_eq(again.pinned_hold, PackedStringArray(["long_lens", "exterior"]))
+	var formed := PackedStringArray()
+	var glows := PackedStringArray()  # every glow take, pinned in turn after the free ways back: each cut to a forming take is tried
+	for id: String in director.pool.openers(GateShotPool.ARRIVAL_OPEN):
+		if director.pool.when(GateShotPool.ARRIVAL_OPEN, id) != GateShotPool.AFTER:
+			glows.append(id)
+	for jump: int in 7 + glows.size() * 3:
+		if jump == 6:
+			director.pinned_arrival = forming[0]
+		elif jump >= 7:
+			director.pinned_arrival = glows[(jump - 7) / 3]
+		var starts: Array[float] = []
+		now[0] = 0.0
+		var play: Callable = func(shot: CinematicShot) -> void:
+			starts.append(now[0])
+			on_screen[0] = shot
+			on_screen[1] = now[0]
+		director.begin(ctx, func(_s: CinematicShot) -> void: pass)
+		while director.clock_s < float(ctx["arrival_s"]) + GateShotDirector.FUNNEL_S:
+			director.tick(dt, func(_s: CinematicShot) -> void: pass)
+		director.on_through(play)
+		director.begin_arrival(back, play)
+		while now[0] < placed_s + 3.0:
+			if now[0] >= placed_s:
+				director.on_placed(play, 3.0)
+			now[0] += dt
+			director.tick(dt, play)
+		var takes: PackedStringArray = director.sequence().slice(-starts.size())
+		var label: String = "jump %d (%s at %s)" % [jump, takes, starts]
+		assert_gte(starts.size(), 3, "%s: the glow, the jump point forming, the way out" % label)
+		if starts.size() < 3:
+			continue
+		var second: String = takes[1].trim_prefix("%s/" % GateShotPool.ARRIVAL_OPEN)
+		assert_false(forming.has(takes[0].get_slice("/", 1)), "%s: the glow opens on another take" % label)
+		assert_true(forming.has(second), "%s: then the jump point forming" % label)
+		var glow: CinematicShot.Pose = _pose_of(director, takes[0].get_slice("/", 1), GateShotDirector.FORM_LEAD_S)
+		var form: CinematicShot.Pose = _pose_of(director, second, 0.0)
+		assert_true(CutAngle.is_new(glow.transform, form.transform, form.look_at), "%s: the cut into the jump point forming is on a new angle (%s)"
+				% [label, CutAngle.describe(glow.transform, form.transform, form.look_at)])
+		assert_almost_eq(starts[1], GateShotDirector.FORM_LEAD_S, 0.05, "%s: after the glow's %.1f s" % [label, GateShotDirector.FORM_LEAD_S])
+		assert_almost_eq(starts[2], placed_s, 0.05, "%s: held until the ship comes out" % label)
+		assert_lt(starts[2] - starts[1], 5.0, "%s: a feature take's length" % label)
+		if jump < 6 and not formed.is_empty():
+			assert_ne(second, formed[formed.size() - 1], "%s: not the take of the way back before" % label)
+		if jump == 6:
+			assert_eq(second, forming[0], "%s: the pinned take plays" % label)
+		elif jump >= 7:
+			assert_eq(takes[0].get_slice("/", 1), director.pinned_arrival, "%s: the pinned glow take opens" % label)
+		formed.append(second)
+	gut.p("the jump point formed on %s" % [formed])
+
+
+# Way-back take `id`'s pose `at_s` into it at the test's gate.
+func _pose_of(director: GateShotDirector, id: String, at_s: float) -> CinematicShot.Pose:
+	var made: Dictionary = CinematicShot.from_dict(StringName(id), {"keys": director.pool.keys(GateShotPool.ARRIVAL_OPEN, id, "gate")})
+	return (made["shot"] as CinematicShot).pose_at(at_s, func(_actor: String) -> Variant: return gate.global_transform, Callable())
+
+
+# The whole jump point is inside take `id`'s picture at every 0.5 s, between the letterbox's bars and with a margin kept: the
+# vortex (its funnel, the mouth's rim and five depths behind it) and the four arms' trusses end to end (their collision boxes).
+func _assert_frames_the_gate(director: GateShotDirector, id: String) -> void:
+	var made: Dictionary = CinematicShot.from_dict(StringName(id), {"keys": director.pool.keys(GateShotPool.ARRIVAL_OPEN, id, "gate")})
+	var shot: CinematicShot = made["shot"]
+	var poses: Callable = func(_actor: String) -> Variant: return gate.global_transform
+	var axes: Vector2 = gate.fit.semi_axes()
+	var t: float = 0.0
+	while t <= GateShotDirector.OPEN_S + 1e-3:
+		var pose: CinematicShot.Pose = shot.pose_at(t, poses, Callable())
+		var half: float = tan(deg_to_rad(pose.fov) * 0.5) * 0.95
+		var half_v: float = half * (1.0 - 2.0 * Letterbox.BAR_FRACTION)
+		var half_h: float = half * 16.0 / 9.0
+		var worst: float = 0.0
+		for depth: float in [0.0, 0.1, 0.25, 0.5, 0.75, 1.0]:
+			var share: float = VortexTransit.radius_share_at(depth)
+			for k: int in 32:
+				var a: float = TAU * float(k) / 32.0
+				var rim: Vector3 = gate.vortex.true_frame() * Vector3(axes.x * share * cos(a), axes.y * share * sin(a), gate.fit.depth_m * depth)
+				var seen: Vector3 = pose.transform.affine_inverse() * rim
+				assert_lt(seen.z, 0.0, "%s at %.1f s: the vortex is in front of the camera" % [id, t])
+				worst = maxf(worst, maxf(absf(seen.x / -seen.z) / half_h, absf(seen.y / -seen.z) / half_v))
+		assert_lt(worst, 1.0, "%s at %.1f s: the whole vortex is in the picture (it reaches %.0f%% of the way to the edge)" % [id, t, worst * 100.0])
+		var arms: int = 0
+		for shape: Node in gate.collision_body.get_children():
+			if not (shape is CollisionShape3D and String(shape.name).contains("truss") and (shape as CollisionShape3D).shape is BoxShape3D):
+				continue
+			arms += 1
+			var half_size: Vector3 = ((shape as CollisionShape3D).shape as BoxShape3D).size * 0.5
+			var reach: float = 0.0
+			for corner: int in 8:
+				var local := Vector3(half_size.x * (1 if corner & 1 else -1), half_size.y * (1 if corner & 2 else -1),
+						half_size.z * (1 if corner & 4 else -1))
+				var seen: Vector3 = pose.transform.affine_inverse() * ((shape as CollisionShape3D).global_transform * local)
+				assert_lt(seen.z, 0.0, "%s at %.1f s: %s is in front of the camera" % [id, t, shape.name])
+				reach = maxf(reach, maxf(absf(seen.x / -seen.z) / half_h, absf(seen.y / -seen.z) / half_v))
+			assert_lt(reach, 1.0, "%s at %.1f s: %s is whole in the picture (%.0f%% of the way to the edge)" % [id, t, shape.name, reach * 100.0])
+		assert_eq(arms, 4, "the gate's four arms")
+		t += 0.5
