@@ -103,6 +103,65 @@ func test_a_hulk_is_a_kill_that_ends_its_raid_keeps_its_fighters_clamped_and_can
 	assert_eq(carriers.free_count(), carriers.size(), "destroyed, it is its pool's again")
 
 
+func test_a_hulk_taken_away_leaves_no_mark_on_the_hull_flown_again() -> void:
+	# A mission's skip dismisses the wreck; the pool hands the same hull to the next raid, and killing that one is a kill.
+	var run: CarrierRun = await _bring_in_docked(false)
+	var cap := run.carrier as CapitalShip
+	var facts := MissionFacts.new()
+	facts.setup(main.services)
+	assert_true(cap.scuttle())
+	await _fly(1.0)
+	assert_true(carriers.is_wreck(cap))
+	assert_eq(int(facts.counts[&"capitals_destroyed"]), 1, "the hulk is a kill")
+	carriers.dismiss(cap)
+	assert_false(carriers.is_wreck(cap), "taken away: no wreck of a raid any more")
+	assert_eq(carriers.free_count(), carriers.size(), "and its pool's again")
+	assert_true(_run("transit docked").ok)
+	var again: CarrierRun = carriers.runs()[0]
+	assert_eq(again.carrier, cap, "the same hull is taken again")
+	await _fly(1.0)
+	assert_false(cap.is_hulk(), "whole again")
+	cap.damageable.kill()
+	await _fly(1.0)
+	assert_true(cap.damageable.hull.destroyed)
+	assert_eq(int(facts.counts[&"capitals_destroyed"]), 2, "destroyed outright on its next raid: a second kill")
+
+
+func test_a_carrier_destroyed_and_broken_up_comes_back_whole_for_its_next_raid() -> void:
+	var run: CarrierRun = await _arrived_docked()
+	var cap := run.carrier as CapitalShip
+	cap.damageable.kill()
+	var wrecks: CapitalWrecks = CapitalWrecks.of(main.world)
+	await _fly(1.0)
+	assert_true(cap.damageable.hull.destroyed, "destroyed")
+	assert_eq(wrecks.started, 1, "and breaking up, section by section")
+	assert_eq(carriers.free_count(), carriers.size(), "the hull itself is its pool's again at once")
+	assert_false(cap.surfaces_held(), "off the core's rows")
+	# The next raid here comes in where the last one died: its break-up is played out and swept first, so no blast of the old
+	# wreck marks the new arrival.
+	await _fly(120.0, func() -> bool: return wrecks.playing().is_empty())
+	assert_true(wrecks.playing().is_empty(), "its break-up over")
+	wrecks.clear()
+	assert_true(_run("transit docked").ok)
+	var again: CarrierRun = carriers.runs()[0]
+	assert_eq(again.carrier, cap, "the same hull is taken again")
+	await _fly(1.0)
+	assert_true(cap.visible and cap.is_inside_tree(), "in play")
+	assert_true(cap.surfaces_held(), "on the core's rows")
+	assert_false(cap.damageable.hull.destroyed)
+	assert_false(cap.is_hulk())
+	assert_eq(cap.damageable.hull.fraction(), 1.0, "whole")
+	for section: String in cap.damage.sections:
+		assert_eq((cap.damage.sections[section] as CapitalSection).state, CapitalSection.State.INTACT, "%s stands" % section)
+	assert_eq(cap.pads.cradles.count_in(CarrierCradles.State.LOST), 0, "every cradle takes a fighter")
+	assert_eq(cap.pads.docked_count(), 6, "six aboard")
+	for child: Node in cap.get_children():
+		if child is RenderPiece or child is MeshInstance3D:
+			assert_true((child as Node3D).visible, "%s is drawn" % child.name)
+	await _fly(60.0, func() -> bool: return again.state == CarrierRun.State.STANDOFF)
+	assert_eq(again.state, CarrierRun.State.STANDOFF, "and its helm flies it")
+
+
 func test_its_bay_door_stays_open_while_anyone_holds_it() -> void:
 	var cap: CapitalShip = await _lone_carrier()
 	var bay: String = cap.bay_doors.keys()[0]

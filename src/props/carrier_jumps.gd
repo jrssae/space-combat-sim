@@ -319,6 +319,11 @@ func dismiss(carrier: CapitalBody) -> void:
 	fleet.give_back(carrier)
 
 
+## Whether `carrier` is the wreck of a raid's carrier left a hulk (told as a kill then), still in play.
+func is_wreck(carrier: CapitalBody) -> bool:
+	return _wrecks.has(carrier)
+
+
 ## The run `carrier` flies now, or null.
 func run_of(carrier: Node) -> CarrierRun:
 	for run: CarrierRun in _runs:
