@@ -314,3 +314,16 @@ of `bolt_rows` and `core_state` 93 → 111 hits (`bolt_rows` 3 → 5 kills), of 
 digests new); `brain_tolerance` native hits furball 379, 445, 396 → 681, 722, 572, spread 462, 426, 378 → 718, 646, 530;
 `flight_parity_fight` 54 → 136 hits at 10 s and 200 → 310 at 30 s, mix attack 15 evade 10 → attack 17 evade 8;
 `beam_landing`'s battle 17 → 22 events; `blast_landing`'s scene 138 → 139 hits (counts 142, 138, 130 → 142, 139, 131).
+
+**M10-T141 re-recorded `blast_landing` alone**: the assets are now built the same on every machine (NumPy without BLAS, its
+AVX-512 loops off, portable math, canonical tie-breaks), and the hulls' collision moved with it (the Hyperion's reactor module,
+the interceptor domes and the retro throats keep every corner now). Every other recording matched the rebuilt assets as it
+was. Run alone, after rebuilding every asset (`scripts/gen_assets.sh`):
+
+```
+SCS_RECORD_FIXTURES=1 GUT_SLOW=1 .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit \
+    -gtest=res://tests/integration/test_blast_landing_parity.gd
+```
+
+What moved: only digests (the tick-by-tick chunks and the hulls' end state); the counts stay 142 blasts, 139 hits, 131 events,
+the same with one and six threads, threaded and delayed.
