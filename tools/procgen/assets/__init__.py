@@ -12,7 +12,7 @@ from ..core.context import AssetOutputs, BuildContext
 from . import app_icon, asteroids, b5_interior, babylon5_station_ref, brakiri_bokmai, capital_hulls, capital_test_cruiser
 from . import cargo_pod_craft, centauri_brezebel, centauri_sentri, centauri_shuttle, drazi_sky_serpent
 from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
-from . import grid_heavy_cannon
+from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
 from . import grid_interceptor_battery, jumpgate, planet, saturn_family, skylark_transport
 from . import maintenance_bot, minbari_flyer, minbari_nial, narn_frazi, narn_transport, nav_buoy, organic_test_hull, raider_fighter, raider_strike_carrier
 from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
@@ -41,7 +41,11 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "ea_shuttle": ea_shuttles.build_shuttle,
     "ea_thunderbolt": ea_thunderbolt.build,
     "grid_heavy_cannon": grid_heavy_cannon.build,
+    "grid_heavy_turret": grid_heavy_turret.build,
     "grid_interceptor_battery": grid_interceptor_battery.build,
+    "grid_interceptor_turret": grid_interceptor_turret.build,
+    "grid_rapid_gun": grid_rapid_gun.build,
+    "grid_small_turret": grid_small_turret.build,
     "jumpgate": jumpgate.build,
     "maintenance_bot": maintenance_bot.build,
     "minbari_flyer": minbari_flyer.build,
@@ -90,6 +94,7 @@ PEAK_MB: dict[str, int] = {
     "skylark_transport": 1800, "ea_construction_tender": 1700, "saturn_4_tanker": 1700, "saturn_8_tanker": 1700,
     "saturn_4_transport": 1700, "saturn_8_transport": 1700, "grid_heavy_cannon": 1700, "raider_fighter": 1700,
     "capital_hulls": 1600, "narn_transport": 1600, "saturn_3_freighter": 1600, "grid_interceptor_battery": 1500,
+    "grid_heavy_turret": 1700, "grid_interceptor_turret": 1700, "grid_rapid_gun": 1700, "grid_small_turret": 1700,
     "centauri_brezebel": 1400, "jumpgate": 1300, "ea_atmo_shuttle": 1300, "brakiri_bokmai": 1300,
 }
 DEFAULT_PEAK_MB = 1300  # an asset not measured yet: about the lighter textured hulls
