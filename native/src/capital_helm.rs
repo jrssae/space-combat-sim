@@ -45,6 +45,8 @@ pub struct Helm {
     pub heading: Vector3,
     pub velocity: Vector3,
     pub up: Vector3,
+    /// Besides levelling the hull, this picks the flip rule in `command`: off is the recorded helm's (measured along the
+    /// bow as it lies, a lower exit speed). A change to what `level` means changes how a hull brakes with it.
     pub level: bool,
     pub flipping: bool,
 }

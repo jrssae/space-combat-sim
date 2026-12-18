@@ -128,7 +128,8 @@ A `CapitalShip` on the capital framework (`docs/architecture.md` §19.18; `docs/
   a second at all times. A 180-degree turn takes about 6.0 s and ends 9.8 degrees past its heading, within 5 degrees after
   6.2 s. 10 000 hull points; it opens its own jump point.
 - **Damage:** the ten sections above, a hulk once it is disabled (a kill for a raid and a mission; the wreck
-  stays), then the break-up by chunk. A lost section loses its cradles and kills the fighters clamped on it.
+  stays), then the break-up by chunk. Only a raid's hulk is counted (`capitals_destroyed`): a carrier a mission places
+  counts, as any capital, once it is destroyed. A lost section loses its cradles and kills the fighters clamped on it.
 - **Cradles** (`CarrierDock` as `ship.pads`): a docked raider is out of play and drawn on its pad; a launch pushes it
   straight out, a recall draws it in from `approach_from`. In a raid `CarrierJumps` brings six; outside one the carrier
   carries 18 and launches 6 to 18 at a hostile within its brain's reach (`CarrierComplement`).

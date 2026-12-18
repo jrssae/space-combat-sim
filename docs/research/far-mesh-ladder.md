@@ -35,7 +35,7 @@ Nothing in the game, the generators or the shared assets changed.
 |---|---|---|---|---|
 | Babylon 5 (8 km) | sections and props, near-only props by range | 63.2 km: **never reached** | 709 km (`FarProp`) | shrunk toward the eye, `lod_bias` 100 |
 | Big capitals | weak (box hulls) | 7.9 lengths: Omega 13.5, Nova 11.9, Hyperion 8.4, Asimov 4.7 km | 150 to 355 km | not drawn (far plane) |
-| Small capital (strike carrier, 112 m) | good: 10.4 k, then 4.0 k at 5 km, 1.3 k from 10 km | built (2.8 k at 0.9 km) but not swapped in (`CapitalStandin`) | 32 km | not drawn |
+| Small capital (strike carrier, then 112 m) | good: 10.4 k, then 4.0 k at 5 km, 1.3 k from 10 km | built (2.8 k at 0.9 km) but not swapped in then (`CapitalStandin`); since rebuilt at 293 m as a `CapitalShip` that swaps to its far mesh (`docs/assets-capital/ships/raider_strike_carrier.md`) | 32 km | not drawn |
 | Civilians | weak: Saturn 8 33.6 k, then 16.8 k; Panama and Skylark full to 10 km | none | Saturn 8 54, Saturn 4 37, Panama 25, Skylark 14 km | not drawn |
 | Fighters | good | none | Starfury 3.8, Frazi 3.7, Nial 4.8 km | - |
 | Small craft | Kestrel fair (13.7 k, then 6.1 k at 5 km); crew shuttle **none** (23.9 k throughout) | none | crew shuttle 8.4, Kestrel 11.6 km | - |
