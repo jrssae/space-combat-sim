@@ -68,6 +68,8 @@ fn mount(body: i64) -> PickMount {
         line_lift_m: LINE_LIFT_M,
         limits: None,
         only: 0,
+        lead: None,
+        avoid: 0,
     }
 }
 
@@ -549,4 +551,17 @@ fn a_mount_bears_only_inside_its_arc_and_range() {
     assert!(!bears(&f, min_el, 1500.0, Vector3::new(0.0, 50.0, -1600.0)), "past the gun's range");
     assert!(!bears(&f, min_el, 1500.0, Vector3::new(0.0, -400.0, -400.0)), "under the base, out of the arc");
     assert!(!bears(&f, min_el, 1500.0, f.pivot), "not at its own pivot");
+}
+
+#[test]
+fn a_split_twins_guns_pair_both_ways_and_unpair_when_one_goes() {
+    let mut m = Mounts::default();
+    let a = m.add(1, 1, 7, 0, Vector3::ZERO, Vector3::new(0.0, 1.0, 0.0), 200.0, 3.0, gun());
+    let b = m.add(2, 1, 7, 0, Vector3::ZERO, Vector3::new(0.0, 1.0, 0.0), 200.0, 3.0, gun());
+    assert!(!m.pair(a, a), "a gun is not its own partner");
+    assert!(m.pair(a, b));
+    assert_eq!((m.partner_of(a), m.partner_of(b)), (Some(b), Some(a)));
+    assert_eq!((m.follows[a], m.follows[b]), (false, true), "the lead picks first");
+    m.remove(b);
+    assert_eq!(m.partner_of(a), None, "a gone partner leaves the lead alone");
 }

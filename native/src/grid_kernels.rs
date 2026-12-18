@@ -53,6 +53,9 @@ pub const KIND_INTERCEPT: u8 = ik::KIND_INTERCEPT;
 // Score offsets that rank the pick's classes ahead of distance: out of the arc, then the heavy cannon's fighters.
 const ARC_PENALTY: f64 = 4.0;
 const CLASS_PENALTY: f64 = 16.0;
+// What taking its lead's target costs a split twin's second gun: less than leaving its arc, so it still shares a target it
+// alone can reach rather than turn to one outside its arc.
+const SHARE_PENALTY: f64 = 2.0;
 // Under covering fire, every hostile outside the covered ship's radius ranks behind every one inside it.
 const COVER_PENALTY: f64 = 64.0;
 
@@ -274,6 +277,10 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
         {
             score += ARC_PENALTY * reach_sq;
         }
+        // The second gun of a split twin leaves its lead's target to it while another is there to take.
+        if m.avoid != 0 && rows.body_ids[j] == m.avoid {
+            score += SHARE_PENALTY * reach_sq;
+        }
         if !near {
             // Each gun's own class first: a light turret's fighters, a heavy cannon's capitals (maintainer, after T07).
             if (m.kind == MOUNT_HEAVY) != capital {
@@ -297,7 +304,7 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
 pub fn mount_points<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, mounts: &tk::Mounts, out: &mut Vec<MountPoint>) {
     out.clear();
     for s in 0..mounts.taken.len() {
-        if !mounts.taken[s] || mounts.kind[s] == MOUNT_TURRET || mounts.aside[s] {
+        if !mounts.taken[s] || mounts.kind[s] == MOUNT_TURRET || mounts.aside[s] || mounts.follows[s] {
             continue;
         }
         let row = firing_row(rows, row_of(mounts.body[s]));

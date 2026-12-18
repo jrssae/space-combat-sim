@@ -1,5 +1,5 @@
 """``grid_rapid_gun``: the defense grid's rapid-fire gun, an original model after written notes on the show's gun behind
-the "H1" hatch: a quad-barrel gun in a dark bay behind a top-hinged armored hatch, which rides out along floor rails until it is
+the "H1" hatch: a quad-barrel gun in a dark bay behind a two-leaf armored hatch flush with the hull, which rides out along floor rails until it is
 clear of the hull, where a fan of armor plates flares out behind its breech.
 
 The gun is a wide, flat chassis (about 2:1) with four long slender barrels in a 2 x 2 square, each with a thick silver collar
@@ -8,8 +8,8 @@ block. Built from primitives, never traced.
 
 Frame and rig: ``parts/grid_turret_kit.py``. The bay opens toward -Z; its floor is y = 0 and the hull's face the plane
 z = ``face_z``, behind the deployed gun, which stands on the end of the rails' tongue. Stowed, everything waits behind the
-shut hatch: the tongue slides out of the sill as the hatch swings up, and the trolley follows it. Nodes: ``housing`` (the bay),
-``hatch`` (hinged along its top edge), ``sled`` (the tongue and its rails), ``carriage`` (the rail trolley), ``yaw`` (the
+shut hatch: the leaves slide apart into the side walls, the tongue slides out of the sill and the trolley follows it. Nodes:
+``housing`` (the bay), ``hatch_left`` and ``hatch_right`` (the leaves), ``sled`` (the tongue and its rails), ``carriage`` (the rail trolley), ``yaw`` (the
 turntable and yoke), ``pitch`` (the gun) and ``fan`` (the shield behind the breech, which grows out of its hub as the gun comes
 clear).
 """
@@ -29,7 +29,7 @@ from ..parts.grid_turret_kit import CARRIAGE, PITCH, YAW, Node, Rig
 from ..styles import Style
 
 ASSET_ID = "grid_rapid_gun"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -49,7 +49,7 @@ class RapidSpec:
     trunnion_y: float = 6.2  # above the bay's floor
     fan_radius: float = 8.0
     fan_plates: int = 11
-    face_z: float = 6.0  # the hull's face behind the deployed gun
+    face_z: float = 7.5  # the hull's face behind the deployed gun: the fan clears the skin at every aim
     mouth_w: float = 16.0
     mouth_h: float = 10.5
     wall_m: float = 1.0
@@ -83,12 +83,12 @@ DEFAULT_SPEC = RapidSpec()
 
 
 def housing(spec: RapidSpec, style: Style) -> tuple[list[tuple[str, Mesh]], list[Marking]]:
-    """The bay behind the hull's face, the hinge beam over its mouth, the strip lights along its ceiling and the floor rails."""
+    """The bay behind the hull's face, the lintel over its mouth, the strip lights along its ceiling and the floor rails."""
     hull, plate, dark, steel = (style.material(k) for k in ("drum_grey", "spine", "bay_dark", "vane_frame"))
     light = kit.lamp("strip_light", 0xFFF2C8, 3.0)
     w, h, d, f = spec.mouth_w, spec.mouth_h, spec.bay_d, spec.face_z
     shell = kit.open_box((w, h, d), spec.wall_m, hull, dark, 2, -1.0, (0.0, 0.5 * h, f + 0.5 * d))
-    beam = box((w + 2.0 * spec.wall_m, 0.9, 0.9), plate, center=(0.0, h + 0.45, f - 0.45))
+    beam = box((w + 2.0 * spec.wall_m, 0.9, 0.9), plate, center=(0.0, h + 0.45, f))  # its front in the skin, a little ahead of the face
     lights = []
     for k in range(6):
         z = f + 2.0 + k * (d - 4.0) / 5.0
@@ -112,40 +112,39 @@ def sled(spec: RapidSpec, style: Style) -> tuple[list[tuple[str, Mesh]], list[Ma
     return [("tongue", tongue), ("tongue_rails", kit.join(rails))], marks
 
 
-def hatch(spec: RapidSpec, style: Style) -> tuple[list[tuple[str, Mesh]], list[Marking]]:
-    """The armored hatch, shut, hanging from its top edge: a grey slab with a raised middle panel in a warning border, two
-    recessed round ports over the orange "H1", placards, and four heavy brackets along the top edge."""
-    hull, plate, dark, steel, mach = (style.material(k) for k in ("drum_grey", "spine", "recess", "vane_frame", "machinery"))
-    w, h, z = spec.mouth_w, spec.mouth_h, spec.face_z
-    slab = box((w - 0.2, h - 0.2, 0.5), hull, center=(0.0, 0.5 * h, z - 0.25))
-    panel_w, panel_h, panel_y = 7.4, 6.6, 0.5 * h - 0.4
-    panel = box((panel_w, panel_h, 0.18), hull, center=(0.0, panel_y, z - 0.59))
-    side_panels = kit.mirror_x(box((2.6, 6.0, 0.12), plate, center=(5.9, panel_y, z - 0.56)))
-    ports = []
-    for x in (-1.9, 1.9):
-        at = (x, panel_y + 1.7, z - 0.68)
-        ports.append(kit.turned([(0.0, 0.0), (0.0, 0.95), (0.12, 0.95), (0.12, 0.7), (0.3, 0.7), (0.3, 0.0)], [steel, steel, steel, dark, dark],
-                                at=(at[0], at[1], z - 0.8)))
-    foot = box((panel_w, 0.5, 0.3), dark, center=(0.0, panel_y - 0.5 * panel_h - 0.6, z - 0.62))
-    brackets = []
-    for x in (-6.2, -2.1, 2.1, 6.2):
-        brackets.append(box((1.5, 1.8, 0.7), plate, center=(x, h - 0.7, z - 0.85)))
-        brackets.append(kit.bar((x, h - 0.6, z - 1.1), (x, h + 0.45, z - 0.45), 0.7, 0.6, mach))
-        brackets.append(kit.cyl((x - 0.6, h + 0.45, z - 0.45), (x + 0.6, h + 0.45, z - 0.45), 0.4, steel, 12))
+def hatch(spec: RapidSpec, style: Style) -> tuple[list[tuple[str, Mesh]], list[tuple[str, Mesh]], list[Marking]]:
+    """The armored hatch, shut: two grey leaves meeting in the mouth's middle, set in the hull's skin so nothing stands proud of
+    it, each with a low panel in a warning border, a recessed round port and a placard. They slide apart into pockets
+    in the bay's side walls. Returns the left leaf's parts, the right leaf's and the markings."""
+    hull, plate, dark, steel = (style.material(k) for k in ("drum_grey", "spine", "recess", "vane_frame"))
+    w, h = spec.mouth_w, spec.mouth_h
+    f = spec.face_z - 0.45  # the hull's skin, a little ahead of the housing's face where the station sets it
+    half = 0.5 * w - 0.15
+    panel_w, panel_h, panel_y = 3.4, 6.6, 0.5 * h - 0.4
     front, right, up = (0.0, 0.0, -1.0), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
-    marks = kit.hazard_frame("hatch_panel", (0.0, panel_y, z - 0.68), right, up, front, (panel_w, panel_h), 0.45, stripe_m=0.45)
-    marks.append(Marking.text("hatch_panel", "H1", (0.0, panel_y - 1.2, z - 0.68), right, up, front, 2.3, kit.STENCIL_ORANGE, 0.42))
-    marks.append(Marking.rect("hatch_panel", (0.0, panel_y + 1.7, z - 0.68), right, up, front, (1.3, 1.1), kit.PLACARD))
-    for x in (-5.9, 5.9):
-        marks.append(Marking.rect("hatch_sides", (x, panel_y + 0.8, z - 0.62), right, up, front, (1.5, 2.2), kit.PLACARD))
-        marks.append(Marking.text("hatch_sides", "KEEP", (x, panel_y + 1.3, z - 0.62), right, up, front, 0.35, kit.DECK_RED))
-        marks.append(Marking.text("hatch_sides", "CLEAR", (x, panel_y + 0.7, z - 0.62), right, up, front, 0.35, kit.DECK_RED))
-    for x in (-6.2, -2.1, 2.1, 6.2):
-        marks.append(Marking.rect("hatch_brackets", (x, h - 0.7, z - 1.2), right, up, front, (1.0, 0.7), kit.PLACARD))
-    marks.append(Marking.text("hatch_foot", "KEEP CLEAR", (0.0, panel_y - 0.5 * panel_h - 0.6, z - 0.77), right, up, front, 0.32,
-                              kit.STENCIL_ORANGE))
-    return [("hatch_slab", slab), ("hatch_panel", panel), ("hatch_sides", side_panels), ("hatch_ports", kit.join(ports)),
-            ("hatch_foot", foot), ("hatch_brackets", kit.join(brackets))], marks
+    leaves: list[list[tuple[str, Mesh]]] = []
+    marks: list[Marking] = []
+    for side in (-1.0, 1.0):
+        tag = "l" if side < 0.0 else "r"
+        mid = side * (0.05 + 0.5 * half)
+        slab = box((half, h - 0.2, 0.5), hull, center=(mid, 0.5 * h, f + 0.35))
+        px = side * 2.0
+        panel = box((panel_w, panel_h, 0.1), hull, center=(px, panel_y, f + 0.05))
+        side_panel = box((2.2, 6.0, 0.08), plate, center=(side * 6.0, panel_y, f + 0.04))
+        port = kit.turned([(0.0, 0.0), (0.0, 0.95), (0.06, 0.95), (0.06, 0.7), (0.1, 0.7), (0.1, 0.0)], [steel, steel, steel, dark, dark],
+                          at=(px, panel_y + 1.7, f))
+        foot = box((panel_w, 0.5, 0.08), dark, center=(px, panel_y - 0.5 * panel_h - 0.6, f + 0.04))
+        leaves.append([(f"hatch_slab_{tag}", slab), (f"hatch_panel_{tag}", panel), (f"hatch_side_{tag}", side_panel),
+                       (f"hatch_port_{tag}", port), (f"hatch_foot_{tag}", foot)])
+        marks += kit.hazard_frame(f"hatch_panel_{tag}", (px, panel_y, f), right, up, front, (panel_w, panel_h), 0.45, stripe_m=0.45)
+        marks.append(Marking.rect(f"hatch_side_{tag}", (side * 6.0, panel_y + 0.8, f), right, up, front, (1.5, 2.2), kit.PLACARD))
+        marks.append(Marking.text(f"hatch_side_{tag}", "KEEP", (side * 6.0, panel_y + 1.3, f), right, up, front, 0.35, kit.DECK_RED))
+        marks.append(Marking.text(f"hatch_side_{tag}", "CLEAR", (side * 6.0, panel_y + 0.7, f), right, up, front, 0.35, kit.DECK_RED))
+        marks.append(Marking.text(f"hatch_foot_{tag}", "KEEP CLEAR", (px, panel_y - 0.5 * panel_h - 0.6, f), right, up, front, 0.3,
+                                  kit.STENCIL_ORANGE))
+    marks.append(Marking.text("hatch_panel_l", "H1", (-2.0, panel_y - 1.2, f), right, up, front, 2.3, kit.STENCIL_ORANGE, 0.42))
+    marks.append(Marking.rect("hatch_panel_r", (2.0, panel_y - 1.2, f), right, up, front, (1.3, 1.1), kit.PLACARD))
+    return leaves[0], leaves[1], marks
 
 
 def trolley(spec: RapidSpec, style: Style) -> list[tuple[str, Mesh]]:
@@ -250,17 +249,20 @@ def fan(spec: RapidSpec, style: Style) -> list[tuple[str, Mesh]]:
 def rig(spec: RapidSpec = DEFAULT_SPEC) -> Rig:
     style = kit.fine_style(1.8)
     bay, bay_marks = housing(spec, style)
-    door, door_marks = hatch(spec, style)
+    left, right, door_marks = hatch(spec, style)
     barrels, gun_marks = gun(spec, style)
     deck, deck_marks = sled(spec, style)
     yaw_at = (0.0, 1.7, 0.0)
     trunnion = (0.0, spec.trunnion_y - yaw_at[1], 0.0)
     lift = (0.0, spec.trunnion_y, 0.0)
     fan_at = (0.0, spec.trunnion_y, 0.5 * spec.chassis_d + 1.0)
-    hinge_at = (0.0, spec.mouth_h + 0.45, spec.face_z - 0.45)
+    pocket = 0.5 * spec.mouth_w - 0.1  # how far each leaf slides into its wall
     nodes = (
         Node("housing", tuple(bay), markings=tuple(bay_marks)),
-        Node("hatch", tuple(door), origin=hinge_at, motion=kit.hinge((1.0, 0.0, 0.0), 0.0, 100.0, (0.0, 0.4)), markings=tuple(door_marks)),
+        Node("hatch_left", tuple(left), motion=kit.slide((0.0, 0.0, 0.0), (0.0, 0.3), (-pocket, 0.0, 0.0)),
+             markings=tuple(m for m in door_marks if m.part.endswith("_l"))),
+        Node("hatch_right", tuple(right), motion=kit.slide((0.0, 0.0, 0.0), (0.0, 0.3), (pocket, 0.0, 0.0)),
+             markings=tuple(m for m in door_marks if m.part.endswith("_r"))),
         Node("sled", tuple(deck), motion=kit.slide((0.0, 0.0, spec.tongue_m + 0.6), (0.2, 0.6)), markings=tuple(deck_marks)),
         Node(CARRIAGE, tuple(trolley(spec, style)), motion=kit.slide((0.0, 0.0, spec.slide_m), (0.3, 0.85))),
         Node(YAW, tuple((n, m.translated(yaw_at)) for n, m in yoke(spec, style)), CARRIAGE, yaw_at),
@@ -269,7 +271,7 @@ def rig(spec: RapidSpec = DEFAULT_SPEC) -> Rig:
              motion=kit.scale((0.12, 0.12, 1.0), (0.75, 1.0))),
     )
     return kit.sized(Rig(ASSET_ID, GENERATOR_VERSION, nodes, trunnion, spec.pitch_muzzles(), volley=1, deploy_s=spec.deploy_s,
-               traverse_deg=100.0, arc_deg=200.0, muzzle_radius_m=0.6, atlas_px=2048, panel_m=1.8,
+               traverse_deg=100.0, arc_deg=340.0, muzzle_radius_m=0.6, atlas_px=2048, panel_m=1.8,
                extra={"bay": {"mouth": "front", "inside_m": [spec.mouth_w, spec.mouth_h, round(spec.bay_d, 3)], "face_z": spec.face_z}}))
 
 

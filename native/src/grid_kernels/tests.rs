@@ -90,6 +90,8 @@ fn gun(kind: u8, range_m: f64) -> PickMount {
         line_lift_m: tk::LINE_LIFT_M,
         limits: None,
         only: 0,
+        lead: None,
+        avoid: 0,
     }
 }
 
@@ -780,4 +782,42 @@ fn a_gun_told_its_one_target_takes_it_alone_whatever_the_latch_says() {
     assert_eq!(pick_with(&rows, &gone, &free_against(&[1])), 0, "nothing when its target is not there");
     let none = PickMount { only: -1, ..gun(MOUNT_RAPID, 3000.0) };
     assert_eq!(pick_with(&rows, &none, &free_against(&[1])), 0, "a gun told to take nothing joins no fight");
+}
+
+#[test]
+fn a_split_twins_second_gun_takes_another_target_than_its_lead_while_there_is_one() {
+    let near = Vector3::new(0.0, 600.0, 0.0);
+    let far = Vector3::new(400.0, 900.0, 0.0);
+    let rows = rows_with(&[(1, 1, near, false), (2, 1, far, false)], 0.0);
+    let latch = free_against(&[1]);
+    assert_eq!(pick_with(&rows, &gun(MOUNT_LIGHT, 3000.0), &latch), 1, "alone, the nearer");
+    let second = PickMount { slot: 1, lead: Some(0), avoid: 1, ..gun(MOUNT_LIGHT, 3000.0) };
+    assert_eq!(pick_with(&rows, &second, &latch), 2, "told its lead holds the nearer, the other");
+    let rows = rows_with(&[(1, 1, near, false)], 0.0);
+    assert_eq!(pick_with(&rows, &second, &latch), 1, "with no other, the same one");
+}
+
+#[test]
+fn the_pick_gives_a_split_twins_guns_two_targets_and_leaves_the_second_out_of_the_points() {
+    let rows = rows_with(&[(1, 1, Vector3::new(0.0, 600.0, 0.0), false), (2, 1, Vector3::new(400.0, 900.0, 0.0), false)], 0.0);
+    let mut m = tk::Mounts::default();
+    let gun_spec = tk::Gun { range_m: 3000.0, ..tk::Gun::default() };
+    // The second gun takes the lower slot, so the pick must still answer for the lead first.
+    let other = m.add(1, 1, STATION, 0, Vector3::new(0.0, 52.0, 0.0), Vector3::new(0.0, 1.0, 0.0), 200.0, 3.0, gun_spec);
+    let lead = m.add(2, 1, STATION, 0, Vector3::new(0.0, 52.0, 0.0), Vector3::new(0.0, 1.0, 0.0), 200.0, 3.0, gun_spec);
+    m.kind[other] = MOUNT_LIGHT;
+    m.kind[lead] = MOUNT_LIGHT;
+    assert!(m.pair(lead, other));
+    let mut job = tk::PickJob::default();
+    job.take_from(&m, &tk::Memory::default(), &table(), STRIDE, &tk::own_hull::Hulls::default(), &free_against(&[1]), &[STATION]);
+    tk::pick_all(&rows, finder(&rows), 0.0, &mut job, &grid_of(&rows));
+    let target = |slot: usize| job.picks.iter().find(|p| p.slot == slot as u32).map(|p| p.target);
+    assert_eq!((target(lead), target(other)), (Some(1), Some(2)), "the lead the nearer, the second the other");
+    assert_eq!(job.points.iter().map(|p| p.slot as usize).collect::<Vec<_>>(), vec![lead], "one point to aim at a casemate");
+    let mut points = Vec::new();
+    mount_points(&rows, &finder(&rows), &m, &mut points);
+    assert_eq!(points.iter().map(|p| p.slot as usize).collect::<Vec<_>>(), vec![lead]);
+    m.remove(lead);
+    assert_eq!(m.partner_of(other), None, "a gun whose partner is gone stands alone");
+    assert!(!m.follows[other]);
 }

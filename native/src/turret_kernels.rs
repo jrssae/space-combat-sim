@@ -19,6 +19,7 @@ use crate::v3::{add, cross, dist_sq, dot, normalized, scale, sub, xform};
 
 pub mod own_hull;
 pub mod rig;
+mod twins;
 
 use self::own_hull::{Hulls, Volume, line_blocked};
 
@@ -99,6 +100,10 @@ pub struct Mounts {
     /// 0 for anything the grid's rules allow; negative for nothing at all. A mount told its one target takes it whatever
     /// the grid's latch says, and takes no other.
     pub only: Vec<i64>,
+    /// The other gun of a split twin (one casemate, two guns that aim and pick apart): its slot, or -1. The lead of the pair
+    /// picks first; the other (`follows`) avoids the lead's target while another is there. Each gun fires on its own cadence.
+    pub partner: Vec<i64>,
+    pub follows: Vec<bool>,
 }
 
 impl Mounts {
@@ -152,6 +157,8 @@ impl Mounts {
             self.rig.push(None);
             self.aside.push(false);
             self.only.push(0);
+            self.partner.push(-1);
+            self.follows.push(false);
         }
         self.taken[slot] = true;
         self.id[slot] = id;
@@ -180,6 +187,8 @@ impl Mounts {
         self.rig[slot] = None;
         self.aside[slot] = false;
         self.only[slot] = 0;
+        self.partner[slot] = -1;
+        self.follows[slot] = false;
         slot
     }
 
@@ -270,6 +279,7 @@ impl Mounts {
             self.taken[slot] = false;
             self.live[slot] = false;
             self.target[slot] = 0;
+            self.unpair(slot);
             self.stamp[slot] = self.stamp[slot].wrapping_add(1);
         }
     }
@@ -416,6 +426,10 @@ pub struct PickMount {
     pub limits: Option<rig::Limits>,
     /// The one body it may take (`Mounts::only`): 0 for any, negative for none.
     pub only: i64,
+    /// The second gun of a split twin: its lead's slot, whose pick it avoids (`Mounts::partner`). None for any other mount.
+    pub lead: Option<u32>,
+    /// The body it would rather leave to its lead, set by the pick from the lead's answer: 0 for none.
+    pub avoid: i64,
 }
 
 /// A pick's answer: the target for a mount's binding (0 for none).
@@ -475,7 +489,7 @@ impl PickJob {
         }
         self.points.clear();
         for s in 0..mounts.taken.len() {
-            if mounts.taken[s] && mounts.live[s] && !mounts.out[s] && mounts.kind[s] != MOUNT_TURRET {
+            if mounts.taken[s] && mounts.live[s] && !mounts.out[s] && mounts.kind[s] != MOUNT_TURRET && !mounts.follows[s] {
                 self.points.push(AimPoint {
                     slot: s as u32,
                     body: mounts.body[s],
@@ -510,6 +524,8 @@ impl PickJob {
                     max_elevation: r.max_elevation,
                 }),
                 only: mounts.only[s],
+                lead: mounts.partner_of(s).filter(|_| mounts.follows[s]).map(|p| p as u32),
+                avoid: 0,
             });
         }
         self.memory.clone_from(memory);
@@ -559,7 +575,8 @@ pub fn pick_all<F: Fn(i64) -> i64>(rows: &Rows, row_of: F, now_s: f64, job: &mut
     } = job;
     picks.clear();
     grid_kernels::surface_rows_of(rows, &row_of, surface_bodies, surface_rows);
-    for m in mounts.iter() {
+    for m in twins::leads_first(mounts) {
+        let m = &twins::told_lead(m, picks);
         let target = if m.kind == MOUNT_TURRET {
             pick(rows, &row_of, m, memory, relations, *stride, now_s, hulls.of(m.body))
         } else {

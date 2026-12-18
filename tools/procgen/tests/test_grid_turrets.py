@@ -178,7 +178,7 @@ class StowedTests(unittest.TestCase):
         spec, rig = rapid.DEFAULT_SPEC, rapid.rig()
         face_z = float(rig.extra["bay"]["face_z"])
         self.assertAlmostEqual(face_z, kit.SIZE * spec.face_z)
-        stowed = [(n, m) for n, m in _moving(rig, 0.0) if n not in {name for name, _ in rig.node("hatch").meshes}]
+        stowed = [(n, m) for n, m in _moving(rig, 0.0) if n not in {name for leaf in ("hatch_left", "hatch_right") for name, _ in rig.node(leaf).meshes}]
         lo, _ = _bounds(stowed)
         self.assertGreaterEqual(lo[2], face_z - 1e-6, f"nothing ahead of the hull's face: {lo[2]:.2f} against {face_z}")
         out_lo, _ = _bounds(_moving(rig, 1.0, elevation_deg=0.0))

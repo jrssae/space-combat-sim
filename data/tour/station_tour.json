@@ -199,24 +199,24 @@
    ]
   },
   "heavy_cannons": {
-   "caption": "DEFENSE GRID: THE HEAVY CANNON AND TWIN TURRETS ON THE RAMP",
+   "caption": "DEFENSE GRID: THE HEAVY CANNON ON THE RAMP AND TWIN TURRETS IN THE SPINE",
    "scale": 1.0,
    "hardpoint": "",
    "body": "frame",
    "camera": [
-    258.0,
-    2191.0,
-    -6558.0
+    1000.0,
+    2500.0,
+    -7600.0
    ],
    "subject": [
     0.0,
-    1330.0,
-    -6250.0
+    1335.0,
+    -5400.0
    ],
    "shows": [
     "S3-H",
-    "S3-Ts",
-    "S3-Tp"
+    "W1-Ts",
+    "W1-Tp"
    ],
    "templates": [
     "orbit_left",

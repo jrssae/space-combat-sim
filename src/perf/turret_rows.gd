@@ -46,11 +46,26 @@ func register(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction: Str
 	return slot
 
 
-## Mounts one of the station grid's guns or interceptor batteries (M7-T07, `kind` 1 to 3) on body `body_id` and returns its slot
-## (-1 when refused). The station's surfaces, already in the core, block its line of fire.
+## Mounts one of the station grid's guns or interceptor batteries (M7-T07, `kind` 1 to 4) on body `body_id` and returns its slot
+## (-1 when refused). The station's surfaces, already in the core, block its line of fire. A rig with two heads is a split twin:
+## each head is a gun of its own in the core, with its own aim, target and beat, paired so the second leaves the first's target
+## to it while another is there; the mount holds the second's slot (`TurretMount.twin_slot`).
 func register_grid(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction: StringName, kind: int) -> int:
 	if sim == null or sim.core == null or weapon == null:
 		return -1
+	var split: bool = mount.rig != null and mount.rig.head_count() > 1 and kind != StationGrid.Kind.INTERCEPTOR
+	var slot: int = _grid_slot(mount, body_id, weapon, faction, kind, 0 if split else -1)
+	if slot < 0 or not split:
+		return slot
+	var second: int = _grid_slot(mount, body_id, weapon, faction, kind, 1)
+	if second >= 0:
+		sim.core.set_turret_pair(slot, second)
+		mount.bind_twin(second)
+	return slot
+
+
+# One grid gun's slot: the whole mount, or one head of a split twin (`head` >= 0).
+func _grid_slot(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction: StringName, kind: int, head: int) -> int:
 	var slot: int = int(sim.core.add_grid_mount(body_id, mount.position, mount.up, mount.arc_deg, mount.barrel_m, faction,
 			gun_of(weapon), weapon.bolt_color, BoltMesh.look_for(weapon), kind))
 	if slot < 0:
@@ -66,7 +81,7 @@ func register_grid(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction
 	if mount.rest_elevation_deg > 0.0:
 		sim.core.set_turret_rest(slot, mount.rest_elevation_deg)
 	if mount.rig != null:
-		_bind_rig(slot, mount, kind)
+		_bind_rig(slot, mount, kind, head)
 	if mount.aside:
 		sim.core.set_turret_aside(slot, true)
 	if mount.only_id != 0:
@@ -75,9 +90,10 @@ func register_grid(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction
 	return slot
 
 
-# Tells the core what a mount's rig is: its barrels (a gun's fire in volleys from each head; a battery's as its rig says), its limits,
-# its charge and that it stows. A mount bound again starts as its model shows it now.
-func _bind_rig(slot: int, mount: TurretMount, kind: int) -> void:
+# Tells the core what a mount's rig is: its barrels (a gun's fire in volleys from each head, or from head `head` alone for one
+# gun of a split twin; a battery's as its rig says), its limits, its charge and that it stows. A mount bound again starts as its
+# model shows it now.
+func _bind_rig(slot: int, mount: TurretMount, kind: int, head: int = -1) -> void:
 	var rig: TurretRig = mount.rig
 	var s: float = mount.transform.basis.get_scale().y
 	var muzzles := PackedVector3Array()
@@ -88,8 +104,9 @@ func _bind_rig(slot: int, mount: TurretMount, kind: int) -> void:
 		sim.core.set_battery_volley(slot, rig.volley)
 	elif not muzzles.is_empty():
 		var heads := PackedVector3Array()
-		for h: Vector3 in rig.heads:
-			heads.append(h * s)
+		for k: int in rig.heads.size():
+			if head < 0 or k == head:
+				heads.append(rig.heads[k] * s)
 		sim.core.set_turret_barrels(slot, heads, rig.trunnion * s, muzzles, rig.volley)
 		sim.core.set_turret_lift(slot, mount.trunnion_m.y)
 	if rig.traverse_deg < 180.0 or rig.max_elevation_deg < 90.0:
@@ -168,7 +185,11 @@ func step(p_now_s: float, delta: float) -> void:
 	for k: int in slots.size():
 		var mount: TurretMount = _mounts.get(slots[k])
 		if mount != null and is_instance_valid(mount):
-			mount.on_fired(starts[k], barrels[k])
+			# A split twin's second gun fires the second head's barrels, numbered after the first's.
+			var barrel: int = barrels[k]
+			if barrel >= 0 and slots[k] == mount.twin_slot() and mount.rig != null:
+				barrel += mount.rig.muzzles.size()
+			mount.on_fired(starts[k], barrel)
 	var kill_slots: PackedInt32Array = out[3]
 	var kill_ids: PackedInt64Array = out[4]
 	var kill_points: PackedVector3Array = out[5]

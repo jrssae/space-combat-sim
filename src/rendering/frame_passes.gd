@@ -200,6 +200,9 @@ func update_turrets() -> void:
 		var at: int = mount.slot() * 2
 		if at + 1 < aims.size():
 			mount.turn_to(aims[at], aims[at + 1])
+		var twin: int = mount.twin_slot() * 2  # a split twin's second gun aims on its own
+		if twin >= 0 and twin + 1 < aims.size():
+			mount.turn_twin_to(aims[twin], aims[twin + 1])
 		if mount.rig != null:
 			# A turret that stows also shows how far out it is and its charge.
 			if not poses_of.has(sim):

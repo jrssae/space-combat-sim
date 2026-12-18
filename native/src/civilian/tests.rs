@@ -354,6 +354,8 @@ fn turrets_cover_a_civilian_hull_within_two_km_of_skin() {
         line_lift_m: crate::turret_kernels::LINE_LIFT_M,
         limits: None,
         only: 0,
+        lead: None,
+        avoid: 0,
     };
     let mut memory = Memory::default();
     memory.note(2, 3, 0.0, false);

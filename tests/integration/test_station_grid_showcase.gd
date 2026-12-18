@@ -1,9 +1,9 @@
 extends GutTest
 ## The defense grid's showcase on the reference Babylon 5 (`StationGridShowcase`): four deployable turrets beside the grid's 17
 ## mounts, stowed until called out, which answer to the showcase alone (the grid's switch leaves them be and they join no
-## fight: each shoots only at the target it is told); each fires as its kind does (the small turret's volleys of four, left pairs then right;
-## the rapid gun's four barrels in turn; the heavy gun's charged burst; the interceptor's pulses, a barrel at a time, at what comes in);
-## the models follow the core; and the console's `grid on|off` and `grid showcase ...` in the real main scene.
+## fight: each shoots only at the target it is told); each fires as its kind does (each of the small turret's two guns a pair at a
+## time, left then right; the rapid gun's four barrels in turn; the heavy gun's charged burst; the interceptor's pulses, a barrel at a
+## time, at what comes in); and the models follow the core. The console's side is `test_station_grid_showcase_console`.
 
 const RAIDER: StringName = &"raider_fighter"
 ## Where the practice target waits: aft of the row and above it, in the station frame's own coordinates.
@@ -13,7 +13,6 @@ const TICK_S: float = 1.0 / 60.0
 var scene: TurretScene
 var station: Station
 var showcase: StationGridShowcase
-var main: Main
 var _tick: int = 0
 
 
@@ -23,7 +22,6 @@ func after_each() -> void:
 	scene = null
 	station = null
 	showcase = null
-	main = null
 	get_tree().paused = false
 	ContactScan.invalidate()
 
@@ -53,27 +51,6 @@ func _start() -> bool:
 	return true
 
 
-# The real main scene in free flight at the station; false (pending) without the station or the turret models.
-func _start_main() -> bool:
-	get_tree().paused = false
-	ContactScan.invalidate()
-	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
-	main.input_source = FakeInputSource.new()
-	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
-	main.waves_auto_start = false
-	main.raider_pool_size = 2
-	add_child_autofree(main)
-	await _ticks(2)
-	station = main.far_props.station
-	if station == null or station.grid == null or station.grid.showcase == null:
-		pending("the station or the showcase's turret models are not generated")
-		return false
-	showcase = station.grid.showcase
-	if main.traffic != null:
-		main.traffic.auto = false
-	return true
-
-
 func _ticks(n: int) -> void:
 	for i: int in n:
 		await get_tree().physics_frame
@@ -86,10 +63,6 @@ func _until(done: Callable, limit_ticks: int) -> bool:
 			return true
 		await _ticks(1)
 	return bool(done.call())
-
-
-func _run(line: String) -> ConsoleResult:
-	return DebugConsole.registry.execute(line)[0]
 
 
 # A raider hull no hit harms, at rest where the row can lay every gun on it, and (`told`) every turret told it is its target.
@@ -194,23 +167,34 @@ func test_the_showcase_joins_no_fight_and_the_grids_switch_leaves_it_be() -> voi
 	rapid.take_only(TurretMount.ONLY_NOTHING)
 
 
-func test_the_small_turret_fires_its_left_pairs_then_its_right_one_side_every_half_second() -> void:
+func test_each_of_the_small_turrets_two_guns_fires_its_left_pair_then_its_right_every_half_second() -> void:
 	if not await _start():
 		return
 	_practice_target()
 	var small: TurretMount = showcase.mount("small")
-	var shots: Array = _record(small)
+	# Every shot as [tick, barrel, where the bolt left, where the flash shows].
+	var shots: Array = []
+	small.shot_fired.connect(func(at: Vector3) -> void:
+		var holder: Node3D = small.rig.barrel_holder(small.last_barrel)
+		shots.append([_tick, small.last_barrel, at, holder.global_transform * small.rig.barrel_muzzle(small.last_barrel)]))
 	showcase.deploy(true, "small")
 	assert_true(await _until(func() -> bool: return shots.size() >= 36, 900), "four seconds of fire")
-	var volleys: Array = _volleys(shots)
-	# Barrels count head by head: 0 to 3 on the first head, 4 to 7 on the second; each head's first two are its left pair.
-	var sides: Array = [[0, 1, 4, 5], [2, 3, 6, 7]]
-	for i: int in 9:
-		assert_eq(volleys[i][1], sides[i % 2], "volley %d: both heads' %s pairs together" % [i + 1, "left" if i % 2 == 0 else "right"])
-	# An even beat with the target held: no side waits longer than another, and none of a cycle is a pause.
-	for i: int in range(1, 9):
-		assert_eq(int(volleys[i][0] - volleys[i - 1][0]), 30, "volley %d comes half a second after the one before" % (i + 1))
-	assert_almost_eq(float(volleys[8][0] - volleys[0][0]) * TICK_S, 4.0, 1e-6, "each side fires once a second")
+	# Barrels count head by head: 0 to 3 on the first gun, 4 to 7 on the second; each gun's first two are its left pair. Each
+	# gun fires a pair every half second, left then right, on its own beat: 4 bolts a second a gun, 8 a casemate.
+	for gun: int in 2:
+		var volleys: Array = _gun_volleys(shots, gun)
+		assert_gte(volleys.size(), 8, "gun %d fires" % (gun + 1))
+		for i: int in mini(volleys.size(), 8):
+			var pair: int = i % 2
+			assert_eq(volleys[i][1], [pair * 2, pair * 2 + 1],
+					"gun %d volley %d: its %s pair, two bolts together" % [gun + 1, i + 1, "left" if pair == 0 else "right"])
+		for i: int in range(1, mini(volleys.size(), 8)):
+			assert_eq(int(volleys[i][0] - volleys[i - 1][0]), 30,
+					"gun %d volley %d comes half a second after its last" % [gun + 1, i + 1])
+	# The flash shows on the head and at the barrel the bolt left from.
+	assert_ne(small.rig.barrel_holder(0), small.rig.barrel_holder(4), "each gun its own head")
+	for shot: Array in shots:
+		assert_lt((shot[2] as Vector3).distance_to(shot[3]), 0.5, "barrel %d flashes where its bolt left" % int(shot[1]))
 
 
 func test_the_rapid_gun_fires_one_barrel_at_a_time_round_its_four_six_a_second() -> void:
@@ -369,15 +353,15 @@ func test_the_model_follows_the_cores_deployment_and_charge() -> void:
 		return
 	var rapid: TurretMount = showcase.mount("rapid")
 	var sled: Node3D = rapid.rig.node(rapid, "sled")
-	var hatch: Node3D = rapid.rig.node(rapid, "hatch")
+	var hatch: Node3D = rapid.rig.node(rapid, "hatch_left")
 	assert_not_null(sled)
 	assert_not_null(hatch)
 	rapid.rig.pose(0.0, 0.0)
 	var stowed: Vector3 = sled.position
-	var shut: Basis = hatch.basis
+	var shut: Vector3 = hatch.position
 	rapid.rig.pose(1.0, 0.0)
 	assert_gt(stowed.distance_to(sled.position), 10.0, "the sled runs the gun and its rails out")
-	assert_false(shut.is_equal_approx(hatch.basis), "the hatch swings open")
+	assert_gt(shut.distance_to(hatch.position), 10.0, "the hatch's leaves slide apart into the walls")
 	rapid.rig.pose(0.0, 0.0)
 	assert_true(stowed.is_equal_approx(sled.position), "and back")
 	# Every barrel has a holder to flash from and a muzzle ahead of its trunnion.
@@ -405,154 +389,6 @@ func test_the_model_follows_the_cores_deployment_and_charge() -> void:
 	assert_eq(poses[interceptor.slot() * TurretRig.POSE_STRIDE + 4], 0.0, "the core says which barrel fires next")
 
 
-func test_the_console_calls_the_showcase_out_and_in_and_parks_the_player_and_a_camera() -> void:
-	if not await _start_main():
-		return
-	assert_true(_run("grid showcase").ok)
-	assert_string_contains(_run("grid showcase info").text(), "SC1 small (stowed")
-	assert_true(_run("grid showcase on rapid").ok)
-	var rapid: TurretMount = showcase.mount("rapid")
-	assert_true(await _until(func() -> bool: return _ready_to_fire(rapid), 300), "the rapid gun comes out")
-	assert_false(_ready_to_fire(showcase.mount("small")), "the others stay in")
-	assert_string_contains(_run("grid").text(), "SC2 rapid (out")
-	assert_true(_run("grid showcase off rapid").ok)
-	assert_true(await _until(func() -> bool: return float(rapid.rig_state()["deploy"]) <= 0.0, 400), "and goes back in")
-	assert_false(_run("grid showcase on tank").ok, "an unknown turret")
-	assert_false(_run("grid showcase dance").ok, "an unknown action")
-	# The whole grid's switch leaves the showcase as it is.
-	assert_true(_run("grid on").ok)
-	assert_eq(showcase.out_count(), 0, "grid on calls no showcase turret out")
-	assert_true(_run("grid showcase on").ok)
-	assert_eq(showcase.out_count(), 4)
-	assert_true(_run("grid off").ok)
-	assert_false(station.grid.is_on())
-	assert_eq(showcase.out_count(), 4, "grid off stows none")
-	assert_true(_run("grid on").ok)
-	assert_true(station.grid.is_on())
-	assert_true(_run("grid showcase off").ok)
-	assert_eq(showcase.out_count(), 0)
-	# The viewing spots.
-	assert_true(_run("grid showcase view").ok)
-	var spot: Vector3 = station.frame_piece.global_transform * StationGridShowcase._vec3(showcase.data["view"]["position"])
-	assert_lt(main.services.ship.global_position.distance_to(spot), 1.0, "the player is at the row's viewing spot")
-	assert_true(_run("grid showcase view heavy").ok)
-	var heavy: TurretMount = showcase.mount("heavy")
-	assert_between(main.services.ship.global_position.distance_to(heavy.global_position), 60.0, 240.0, "close on the heavy gun")
-	assert_lt((-main.services.ship.global_basis.z).angle_to(heavy.global_position - main.services.ship.global_position), 0.2,
-			"looking at it")
-	assert_false(_run("grid showcase view tank").ok)
-	assert_true(_run("grid showcase film interceptor").ok)
-	assert_true(main.services.camera_rig.is_playing_shot(), "a held camera")
-	assert_true(showcase.filming)
-	assert_true(_run("grid showcase film off").ok)
-	assert_false(main.services.camera_rig.is_playing_shot())
-	assert_false(_run("grid showcase film tank").ok)
-
-
-func test_the_console_gives_the_showcase_a_drone_and_missiles_while_the_stations_own_mounts_stand_down() -> void:
-	if not await _start_main():
-		return
-	var sim: SimCore = showcase.mounts[0].bound_sim()
-	if sim == null:
-		pending("no native core in the main scene")
-		return
-	var core: Object = sim.core
-	assert_false(_run("grid showcase target tank").ok)
-	assert_false(_run("grid showcase target drone tank").ok)
-	assert_true(_run("grid showcase view").ok)
-	assert_true(_run("grid showcase target drone rapid").ok)
-	var rapid: TurretMount = showcase.mount("rapid")
-	assert_eq(showcase.target_kind, "drone")
-	assert_eq(showcase.out_count(), 1, "only the gun the drone is for is called out")
-	assert_false(station.grid.free_sides().has(String(Factions.RAIDERS)), "the grid itself goes on holding fire")
-	for m: TurretMount in station.grid.mounts:
-		assert_false(bool(core.turret_state(m.slot())["live"]), "%s stands down" % m.mount_name)
-	assert_true(await _until(func() -> bool: return rapid.shots > 0, 900), "the rapid gun fires at the drone")
-	var drones: Array = main.services.ships.alive().filter(func(c: Combatant) -> bool: return c.display_name.begins_with("DRONE"))
-	assert_eq(drones.size(), 1, "one drone out")
-	assert_true((drones[0] as Combatant).damageable.invulnerable, "which no hit harms")
-	assert_eq(showcase.mount("small").shots, 0, "the stowed turrets do not fire")
-	assert_string_contains(_run("grid showcase").text(), "target drone for rapid, pass 1")
-	assert_true(_run("grid showcase target off").ok)
-	assert_eq(showcase.target_kind, "")
-	assert_false(station.grid.free_sides().has(String(Factions.RAIDERS)), "the grid held fire throughout")
-	assert_eq(rapid.only_id, TurretMount.ONLY_NOTHING, "with no target the turrets may shoot at nothing")
-	assert_eq(main.services.ships.alive().filter(func(c: Combatant) -> bool: return c.display_name.begins_with("DRONE")).size(), 0)
-	for m: TurretMount in station.grid.mounts:
-		assert_true(bool(core.turret_state(m.slot())["live"]), "%s is back" % m.mount_name)
-	# Missiles: the interceptor alone comes out and shoots them down.
-	assert_true(_run("grid showcase target missile").ok)
-	var interceptor: TurretMount = showcase.mount("interceptor")
-	assert_true(await _until(func() -> bool: return showcase.missiles_launched >= 3 and interceptor.shots > 0, 1500),
-			"missiles fly and the interceptor fires at them")
-	assert_eq(showcase.out_count(), 1)
-	assert_true(await _until(func() -> bool: return station.grid.readouts()[3] > 0, 600), "it shoots a missile down")
-	assert_true(_run("grid showcase off").ok)
-	assert_eq(showcase.target_kind, "", "calling every turret in ends the target")
-
-
-func test_each_gives_every_turret_its_pass_and_the_interceptor_a_salvo_of_missiles() -> void:
-	if not await _start_main():
-		return
-	assert_true(_run("grid showcase view").ok)
-	# Short passes and a short salvo, so the turns come round quickly.
-	var spec: Dictionary = showcase.data["target"]
-	var from: Array = spec["pass_from"]
-	spec["pass_to"] = [float(from[0]) + 90.0, from[1], from[2]]
-	spec["missiles"] = 3
-	assert_true(_run("grid showcase target drone each").ok)
-	var interceptor: TurretMount = showcase.mount("interceptor")
-	var turns: Array[String] = []
-	var drones_in_the_salvo: Array[int] = []
-	var seen: Callable = func() -> bool:
-		if turns.is_empty() or turns[-1] != showcase.turn:
-			turns.append(showcase.turn)
-		if showcase.turn == "interceptor" and showcase.missiles_launched > 0 and drones_in_the_salvo.is_empty():
-			drones_in_the_salvo.append(_drones())
-			assert_eq(showcase.out_count(), 1, "the interceptor alone is called out for its pass")
-		return showcase.passes >= 4
-	assert_true(await _until(seen, 3000), "the turns come round to the fourth turret")
-	assert_eq(turns, ["small", "rapid", "interceptor", "heavy"] as Array[String], "every turret gets its pass, in the row's order")
-	assert_eq(showcase.missiles_launched, 3, "the interceptor's pass is a salvo of missiles")
-	assert_eq(drones_in_the_salvo, [0] as Array[int], "with no drone out")
-	assert_gt(interceptor.shots, 0, "and it fires at them")
-	assert_eq(interceptor.only_id, TurretMount.ONLY_NOTHING, "once the salvo is over it may shoot at nothing again")
-	assert_string_contains(_run("grid showcase").text(), "target drone for each, pass 4, 3 missiles")
-	# A drone for the interceptor alone is the same salvo.
-	assert_true(_run("grid showcase target drone interceptor").ok)
-	assert_true(await _until(func() -> bool: return showcase.missiles_launched >= 1, 600), "missiles for the interceptor's own pass")
-	assert_eq(_drones(), 0)
-	assert_true(_run("grid showcase target off").ok)
-
-
-func test_a_target_for_all_brings_the_ship_and_a_salvo_so_all_four_turrets_fire() -> void:
-	if not await _start_main():
-		return
-	assert_true(_run("grid showcase view").ok)
-	assert_true(_run("grid showcase target drone all").ok)
-	assert_eq(showcase.out_count(), 4, "every turret is called out")
-	var together: Array[bool] = []
-	var seen: Callable = func() -> bool:
-		if together.is_empty() and showcase.missiles_launched > 0 and _drones() == 1:
-			together.append(true)
-		for m: TurretMount in showcase.mounts:
-			if m.shots == 0:
-				return false
-		return true
-	assert_true(await _until(seen, 2400), "the guns fire at the drone and the interceptor at the missiles: %s" % showcase.text())
-	assert_eq(together, [true] as Array[bool], "the drone and the missiles are out in the same pass")
-	assert_eq(showcase.passes, 1)
-	assert_string_contains(_run("grid showcase").text(), "target drone for all, pass 1, ")
-	assert_true(_run("grid showcase target off").ok)
-	for m: TurretMount in showcase.mounts:
-		assert_eq(m.only_id, TurretMount.ONLY_NOTHING, "%s: the target gone, it may shoot at nothing" % m.mount_name)
-
-
-# How many practice drones are out.
-func _drones() -> int:
-	return main.services.ships.alive().filter(func(c: Combatant) -> bool: return c.display_name.begins_with("DRONE")).size()
-
-
 # A hostile missile from `at` at `velocity`, fired by `shooter`.
 func _missile(at: Vector3, velocity: Vector3, shooter: int) -> void:
 	var missile := (load(Projectile.SCENE_PATH) as PackedScene).instantiate() as Projectile
@@ -574,6 +410,21 @@ func _volleys(shots: Array) -> Array:
 		if out.is_empty() or int(out[-1][0]) != int(shot[0]):
 			out.append([int(shot[0]), []])
 		(out[-1][1] as Array).append(int(shot[1]))
+	for volley: Array in out:
+		(volley[1] as Array).sort()
+	return out
+
+
+# Gun `gun`'s volleys of a split twin's `shots` ([tick, barrel, ...]) as [tick, its barrels 0 to 3, sorted].
+func _gun_volleys(shots: Array, gun: int) -> Array:
+	var out: Array = []
+	for shot: Array in shots:
+		var barrel: int = int(shot[1])
+		if barrel / 4 != gun:
+			continue
+		if out.is_empty() or int(out[-1][0]) != int(shot[0]):
+			out.append([int(shot[0]), []])
+		(out[-1][1] as Array).append(barrel - gun * 4)
 	for volley: Array in out:
 		(volley[1] as Array).sort()
 	return out

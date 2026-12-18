@@ -7,7 +7,11 @@ extends RefCounted
 
 var sections: StationSections = null
 var mounts: GridMountHealth = null
-## Each mount's hardpoint (`name`, `kind`, `body`, `position`, `up`), in the health's order.
+## The kinds that open out of a casemate: the twin turret and the rapid gun, back-mounted in the hull or set in a side wall, their
+## door facing the mount's `forward` (the hull's normal there, Q167). The deck bays (interceptor, heavy cannon) open along `up`.
+const CASEMATE_KINDS: Array[String] = ["light_pulse", "rapid_fire"]
+
+## Each mount's hardpoint (`name`, `kind`, `body`, `position`, `up`, `forward`), in the health's order.
 var mount_points: Array[Dictionary] = []
 ## `repair_section.call(index, amount)` and `repair_mount.call(index, amount)`; by default straight on the health objects.
 var repair_section: Callable
@@ -88,10 +92,14 @@ func repair(area: int, amount: float) -> bool:
 	return not is_damaged(area)
 
 
-## Where a bot works on `area`: `name`, `body` (`frame` or `drum`) and, for a section, its name; for a mount its hardpoint.
+## Where a bot works on `area`: `name`, `body` (`frame` or `drum`) and, for a section, its name; for a mount its hardpoint and
+## `out`, the way its door faces (the hull's normal there), which the bot works along.
 func target(area: int) -> Dictionary:
 	if is_mount(area):
 		var m: Dictionary = mount_points[area - section_count()]
+		var up: Vector3 = (m.get("up", Vector3.UP) as Vector3).normalized()
+		var forward: Vector3 = m.get("forward", Vector3.ZERO)
+		var casemate: bool = CASEMATE_KINDS.has(String(m.get("kind", ""))) and not forward.is_zero_approx()
 		return {"name": String(m["name"]), "mount": true, "body": String(m["body"]), "kind": String(m.get("kind", "")),
-				"position": m["position"] as Vector3, "up": (m.get("up", Vector3.UP) as Vector3).normalized()}
+				"position": m["position"] as Vector3, "up": up, "out": forward.normalized() if casemate else up}
 	return {"name": String(sections.sections[area]["name"]), "mount": false, "body": String(sections.sections[area]["body"])}

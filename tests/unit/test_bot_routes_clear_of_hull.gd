@@ -81,7 +81,7 @@ func test_every_repair_trip_clears_the_hull() -> void:
 			_check_trip(trip)
 
 
-func test_every_mount_is_worked_close_and_reached_straight_along_its_up() -> void:
+func test_every_mount_is_worked_close_and_reached_straight_along_the_hulls_normal_at_its_door() -> void:
 	var areas: BotRepairAreas = _planner.areas
 	var seen: int = 0
 	for a: int in areas.count():
@@ -94,8 +94,8 @@ func test_every_mount_is_worked_close_and_reached_straight_along_its_up() -> voi
 		var trip: BotTrip = _planner.repair_trip(a)
 		var leg: Dictionary = trip.steps[trip.middle - 1]
 		var route: BotRoute = leg["route"]
-		var spot: Vector3 = (t["position"] as Vector3) + (t["up"] as Vector3) * off
-		var up: Vector3 = t["up"]
+		var spot: Vector3 = (t["position"] as Vector3) + (t["out"] as Vector3) * off
+		var up: Vector3 = t["out"]
 		if t["body"] == StationHardpoints.DRUM:
 			assert_eq(int(leg["frame"]), BotTrip.Frame.DRUM, "%s: flown in on the drum" % t["name"])
 			var psi: float = float(trip.steps[trip.middle - 2]["psi"])
@@ -105,7 +105,7 @@ func test_every_mount_is_worked_close_and_reached_straight_along_its_up() -> voi
 		assert_gt(straight, 10.0, "%s: a straight run in" % t["name"])
 		for back: float in [0.0, 0.5 * straight, straight]:
 			var at: Vector3 = route.point_at(route.length_m - back)
-			assert_almost_eq(at.distance_to(spot + up * back), 0.0, 0.5, "%s: %.0f m out along its up" % [t["name"], back])
+			assert_almost_eq(at.distance_to(spot + up * back), 0.0, 0.5, "%s: %.0f m out along its door's normal" % [t["name"], back])
 	assert_eq(seen, 17 - _data.mount_work.size(), "every grid mount but those given their own spot")
 
 

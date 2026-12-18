@@ -13,6 +13,8 @@ cut into the same named sections and grouped into the same tiers, with a far mes
   the hull's colour maps repainted after the T24 references (``HULL_PAINT``);
 * the Cobra bays (``parts/station_ref_cobra.py``): the six launch hatches an arm opened, with sawtooth doors set into them and a
   launch hall behind, as props of the drum's waist section; the docking doors are shut;
+* the defense grid's bays (``parts/station_ref_grid_bays.py``): an opening cut in the frame's skin for every mount of
+  ``data/station/grid_mounts.json``, the frame's ``grid_bays`` entry saying what each cut did;
 * the collision shapes (``parts/station_ref_collision.py``) and the hardpoints (``parts/station_ref_points.py``) are measured from the
   model at build time, under the 8 km station's names.
 """
@@ -43,13 +45,14 @@ from ..parts import station_ref_cargo_doors as cargo_doors
 from ..parts import station_ref_cobra as cobra
 from ..parts import station_ref_collision as rc
 from ..parts import station_ref_docking as docking
+from ..parts import station_ref_grid_bays as grid_bays
 from ..parts import station_ref_maps as maps_
 from ..parts import station_ref_points as rp
 from ..parts.station_hardpoints import Frames
 from ..parts.station_tiers import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
-GENERATOR_VERSION = 7
+GENERATOR_VERSION = 9
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
 MODEL_DIR = REPO_ROOT / "assets" / "source" / "babylon5_classic"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
@@ -350,12 +353,14 @@ def build_at(ctx: BuildContext, shrink: int) -> AssetOutputs:
     model = read_meshes(MODEL_FILE)
     faces = {piece: piece_faces(piece, model) for piece in PIECES}
     faces["drum"] = cobra.open_hatches(faces["drum"], PIECES["drum"][3])
+    faces["frame"], bays = grid_bays.open_bays(faces["frame"])
     files: list[Path] = []
     pieces: dict[str, dict[str, Any]] = {}
     for piece in PIECES:
         written, pieces[piece] = _write_piece(out_dir, piece, model, faces[piece], shrink)
         files += written
     pieces["drum"].update(pivot=drum_pivot(), axis=[0.0, 0.0, 1.0], spin_rad_s=ref.DRUM_SPIN_RAD_S)
+    pieces["frame"]["grid_bays"] = bays
     prop_files, pieces["drum"]["props"] = cobra_props(out_dir, pieces["drum"], model)
     files += prop_files
     prop_files, pieces["frame"]["props"] = cargo_door_props(out_dir, pieces["frame"], model)

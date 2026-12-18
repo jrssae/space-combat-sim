@@ -30,13 +30,14 @@ Span x height x depth is the whole mesh, deployed and at rest. Build: `python3 -
 
 | Asset | Bay | Built size (m) | Moving nodes | Barrels | Deploys in |
 |---|---|---|---|---|---|
-| `grid_small_turret` | casemate, mouth in front, 44 x 18 x 26 inside | 48 x 29.2 x 42 | `shutter_1` to `_3` rise into the header; `carriage` (sled, two pedestals) slides 18 m to the mouth | two heads of four (2 x 2), reach 14 m; a volley is a head's left pair, then its right | 2.4 s |
-| `grid_rapid_gun` | casemate behind the "H1" hatch, 32 x 21 x 52 inside, hull face at z 12 | 36 x 30.4 x 107 | `hatch` hinges up 100 degrees; `sled` (tongue and rails) slides 21.2 m and `carriage` 55 m out past the face; `fan` of armor plates flares behind the breech | four in a square on a 41 m gun, one a shot: top left, top right, bottom right, bottom left | 3.0 s |
-| `grid_interceptor_turret` | deck bay, mouth on top, 30 x 33 x 22 inside | 42 x 52 x 34 (35 m of it below the deck) | `hatch` hinges back 100 degrees; `carriage` (platform on a lattice) rises 22.2 m; the barrels stand parked straight up until 0.7 of the way | four emitters with a lens each, reach 12 m, one a shot: left top, left bottom, right top, right bottom | 2.0 s |
+| `grid_small_turret` | casemate, mouth in front, 44 x 18 x 26 inside | 48 x 29.2 x 42 | `shutter_1` to `_3` rise into the header; `carriage` (sled, two pedestals) slides 23 m, its heads 5 m clear of the mouth | two heads of four (2 x 2), reach 14 m; each head is its own gun (a split twin, Q168) and fires its left pair, then its right | 2.4 s |
+| `grid_rapid_gun` | casemate behind the "H1" hatch, 32 x 21 x 52 inside, hull face at z 15 | 36 x 30.4 x 107 | `hatch_left`, `hatch_right` (flush with the skin) slide 15.8 m apart into pockets in the bay's side walls; `sled` (tongue and rails) slides 24.2 m and `carriage` 58 m out past the face; `fan` of armor plates flares behind the breech | four in a square on a 41 m gun, one a shot: top left, top right, bottom right, bottom left | 3.0 s |
+| `grid_interceptor_turret` | deck bay, mouth on top, 30 x 33 x 22 inside | 42 x 52 x 34 (35 m of it below the deck) | `hatch_left`, `hatch_right` fold 90 degrees down into the bay; `carriage` (platform on a lattice) rises 22.2 m; the barrels stand parked straight up until 0.7 of the way | four emitters with a lens each, reach 12 m, one a shot: left top, left bottom, right top, right bottom | 2.0 s |
 | `grid_heavy_turret` | deck bay, mouth on top, 29.2 x 50.6 x 18 inside | 68.4 x 74.4 x 46 (52.6 m below the deck) | `door_left`, `door_right` slide 15.2 m apart; `carriage` (elevator) rises 46.8 m; the cannon stands parked straight up until 0.78 of the way | one oval muzzle 18 x 8 m on a 30 m barrel; bore 20 m deep in dark gunmetal, nothing lit at rest | 2.6 s |
 
-- The small turret and the rapid gun turn 100 degrees either way from their rest (their bays wall them in); the two deck
-  turrets turn all the way round.
+- Arcs (Q168): the small turret turns 90 degrees either way from its rest and the rapid gun 100, both pitching from 80 degrees
+  below level to straight along their yaw axis (`arc_deg` 340); the two deck turrets turn all the way round. No cover stands up from
+  the hull when open.
 - The charge glow is the game's (`TurretRig`'s lens glows at the manifest's `lenses`): one on each interceptor emitter, one in
   the heavy gun's bore. The models carry no lit lens.
 - Weapons: `assets/weapons/grid_small_turret.tres`, `grid_rapid_gun.tres`, `grid_interceptor_turret.tres`,

@@ -8,7 +8,8 @@ extends Node
 ## whatever the grid's latch says, and at nothing while there is none.
 ##
 ## - `deploy` calls them out or back in (the core moves them, `TurretRig` shows it).
-## - `aim_target` gives them something to shoot at: a drone drifting past, a raider that attacks, or missiles for the interceptor.
+## - `aim_target` gives them something to shoot at: a drone drifting past, two drones side by side on different lines (`pair`: the
+##   small turret's two guns take one each, as a split twin does), a raider that attacks, or missiles for the interceptor.
 ##   The interceptor shoots at nothing but incoming fire, so every pass it is called out for brings a salvo of missiles
 ##   whatever the target: alone on its turn of `each` or under its name, alongside the ship for `all`. While a target is out
 ##   the station's own mounts stand down, so only the showcase fires; `clear_target` puts them back.
@@ -21,7 +22,7 @@ const WEAPON_DIR: String = "res://assets/weapons"
 ## The console's names for the turrets, by the hardpoints' kind names.
 const SHORT_NAMES: Dictionary[String, String] = {"light_pulse": "small", "rapid_fire": "rapid", "interceptor": "interceptor",
 		"heavy_cannon": "heavy"}
-const TARGETS: Array[String] = ["drone", "raider", "missile", "off"]
+const TARGETS: Array[String] = ["drone", "pair", "raider", "missile", "off"]
 ## `each` takes the turrets in turn, one a pass.
 const WHICH_ALL: String = "all"
 const WHICH_EACH: String = "each"
@@ -52,6 +53,8 @@ var filming: bool = false
 
 var _wanted_out: Array[bool] = []
 var _target: Combatant = null
+# The second drone of a `pair`, which a split twin's second gun takes; null for any other target.
+var _second: Combatant = null
 var _wait_s: float = 0.0
 var _pass_s: float = 0.0
 var _missile_s: float = 0.0
@@ -167,12 +170,13 @@ func film(which: String = "") -> String:
 	return ""
 
 
-## Gives the showcase a target: `drone` (a raider hull drifting slowly past that no hit harms, pass after pass), `raider`
+## Gives the showcase a target: `drone` (a raider hull drifting slowly past that no hit harms, pass after pass), `pair` (two such
+## drones on lines `pair_offset` apart: a twin's first gun takes the first, its second gun the other, the rest the first), `raider`
 ## (one that attacks the station) or `missile` (missiles at the deck by the interceptor), for every turret (`all`), each gun
 ## in turn (`each`) or one turret by name. The turrets it is for are called out, the rest stowed. Returns "" or why not.
 func aim_target(kind: String, which: String = WHICH_ALL) -> String:
 	if not TARGETS.has(kind) or kind == "off":
-		return "a target is drone, raider or missile"
+		return "a target is drone, pair, raider or missile"
 	if which != WHICH_ALL and which != WHICH_EACH and not short_names.has(which):
 		return "the turrets are %s (or all, each)" % ", ".join(short_names)
 	var services: GameServices = grid.station.services
@@ -303,14 +307,16 @@ func stand_down(on: bool) -> void:
 	for m: TurretMount in grid.mounts:
 		var sim: SimCore = m.bound_sim()
 		if sim != null:
-			sim.core.set_turret_live(m.slot(), not on and m.can_process())
+			for s: int in m.slots():
+				sim.core.set_turret_live(s, not on and m.can_process())
 
 
-# Tells the guns (or, with `batteries`, the interceptors) the one thing they may shoot at.
-func _tell(batteries: bool, id: int) -> void:
+# Tells the guns (or, with `batteries`, the interceptors) the one thing they may shoot at; a split twin's second gun takes
+# `second_id` when there is one.
+func _tell(batteries: bool, id: int, second_id: int = 0) -> void:
 	for m: TurretMount in mounts:
 		if (m.grid_kind == StationGrid.Kind.INTERCEPTOR) == batteries:
-			m.take_only(id)
+			m.take_only(id, second_id)
 
 
 # The turrets the coming pass is for come out, the others go in.
@@ -360,22 +366,32 @@ func _begin_pass() -> void:
 		var to: Vector3 = station.to_world(_vec3(spec.get("pass_to")), body)
 		velocity = (to - from).normalized() * float(spec.get("speed_mps", 60.0))
 		behaviour = {"type": "idle"}
-	var ship_name: String = services.ships.next_name("DRONE" if target_kind == "drone" else ShipPool.NAME_PREFIX)
+	var ship_name: String = services.ships.next_name("DRONE" if target_kind != "raider" else ShipPool.NAME_PREFIX)
 	var at: UniversePos = services.world.to_universe(from)
 	var made: Dictionary = BrainFactory.from_behaviour(behaviour, at, hash([ship_name, passes]))
 	if not bool(made["ok"]):
 		push_warning("StationGridShowcase: %s" % String(made["error"]))
 		_wait_s = PASS_GAP_S
 		return
-	services.ensure_free(ShipPool.DEFAULT_TYPE, 1)
+	services.ensure_free(ShipPool.DEFAULT_TYPE, 2 if target_kind == "pair" else 1)
 	_target = services.ships.acquire(ship_name, at, Basis.looking_at(velocity.normalized(), station.global_basis.y),
 			velocity + services.world.rest_velocity(), made["brain"] as PilotBrain, ShipPool.DEFAULT_TYPE)
 	if _target == null:
 		_wait_s = PASS_GAP_S
 		return
-	if target_kind == "drone":
+	if target_kind != "raider":
 		_target.damageable.invulnerable = true  # a practice drone: the hits land and it flies on
-	_tell(false, _target.ship.get_instance_id())
+	var second_id: int = 0
+	if target_kind == "pair":
+		var offset: Vector3 = station.global_basis * _vec3(spec.get("pair_offset", [0.0, -200.0, 500.0]))
+		_second = services.ships.acquire(services.ships.next_name("DRONE"), services.world.to_universe(from + offset),
+				Basis.looking_at(velocity.normalized(), station.global_basis.y), velocity + services.world.rest_velocity(),
+				BrainFactory.from_behaviour({"type": "idle"}, at, hash([ship_name, passes, 2]))["brain"] as PilotBrain,
+				ShipPool.DEFAULT_TYPE)
+		if _second != null:
+			_second.damageable.invulnerable = true
+			second_id = _second.ship.get_instance_id()
+	_tell(false, _target.ship.get_instance_id(), second_id)
 
 
 # Whether the target's pass is over: it was destroyed, a drone reached the end of its line, or a raider had its time.
@@ -396,10 +412,12 @@ func _target_done(delta: float) -> bool:
 
 func _release_target() -> void:
 	var services: GameServices = grid.station.services if grid != null and grid.station != null else null
-	if _target != null and services != null and services.ships != null and services.ships.alive().has(_target):
-		_target.damageable.invulnerable = false
-		services.ships.release(_target)
+	for ship: Combatant in [_target, _second]:
+		if ship != null and services != null and services.ships != null and services.ships.alive().has(ship):
+			ship.damageable.invulnerable = false
+			services.ships.release(ship)
 	_target = null
+	_second = null
 	_tell(false, TurretMount.ONLY_NOTHING)
 
 

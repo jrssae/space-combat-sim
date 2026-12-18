@@ -95,7 +95,7 @@ func test_every_stop_is_a_tour_point_of_the_station() -> void:
 	var hp_no_mount: StationHardpoints = _hardpoints()
 	hp_no_mount.grid_mounts = [hp_no_mount.mount("S2-Rs")] as Array[Dictionary]
 	assert_eq(book.missing_points(hp_no_mount), PackedStringArray(["defense_grid:S2-Rp", "defense_grid:S2-I", "heavy_cannons:S3-H",
-			"heavy_cannons:S3-Ts", "heavy_cannons:S3-Tp"]), "the mounts the grid stops show must exist")
+			"heavy_cannons:W1-Ts", "heavy_cannons:W1-Tp"]), "the mounts the grid stops show must exist")
 
 
 func test_every_shot_holds_at_least_a_second_and_is_smooth() -> void:
@@ -230,7 +230,7 @@ func test_the_grid_stops_show_their_mounts_in_every_shot() -> void:
 	var book: TourBook = _book()
 	var station_xf := Transform3D(Basis(Vector3.UP, 0.7), Vector3(-900.0, 300.0, 100.0))
 	assert_eq(book.points["defense_grid"]["shows"], PackedStringArray(["S2-Rs", "S2-Rp", "S2-I"]), "the bow deck's rapids and interceptor")
-	assert_eq(book.points["heavy_cannons"]["shows"], PackedStringArray(["S3-H", "S3-Ts", "S3-Tp"]), "the ramp's cannon and twins")
+	assert_eq(book.points["heavy_cannons"]["shows"], PackedStringArray(["S3-H", "W1-Ts", "W1-Tp"]), "the ramp's cannon and the spine's twins")
 	for stop_name: String in ["defense_grid", "heavy_cannons"]:
 		for hp: StationHardpoints in [_hardpoints(), _real_or_fixture()]:
 			var tour_point: Dictionary = book.resolve(stop_name, hp)

@@ -25,7 +25,7 @@ from ..parts.grid_turret_kit import CARRIAGE, PITCH, YAW, Node, Rig
 from ..styles import Style
 
 ASSET_ID = "grid_small_turret"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,8 @@ class SmallSpec:
     barrel_dy: float = 0.8
     barrel_radius: float = 0.4
     muzzle_z: float = -7.0
-    slide_m: float = 9.0  # how far back the sled waits
+    slide_m: float = 9.0  # how far back the sled waits, from the mouth
+    run_out: float = 2.5  # how far ahead of the mouth the deployed posts stand, so a head turned square to the bay clears the hull
     teeth: int = 9
     deploy_s: float = 2.4
 
@@ -195,17 +196,20 @@ def rig(spec: SmallSpec = DEFAULT_SPEC) -> Rig:
     style = kit.fine_style(1.6)
     first = np.asarray(spec.heads()[0])
     trunnion = (0.0, spec.trunnion_up, 0.0)
-    nodes = [Node("housing", tuple(housing(spec, style)))]
+    # The bay and its shutter stand `run_out` behind the deployed posts; the sled runs out that much further.
+    back = (0.0, 0.0, spec.run_out)
+    nodes = [Node("housing", tuple((n, m.translated(back)) for n, m in housing(spec, style)))]
     for name, mesh, at, rise in shutter(spec, style):
-        nodes.append(Node(name, ((name, mesh),), origin=at, motion=kit.slide((0.0, 0.0, 0.0), (0.0, 0.5), (0.0, rise, 0.0))))
-    nodes.append(Node(CARRIAGE, tuple(carriage(spec, style)), motion=kit.slide((0.0, 0.0, spec.slide_m), (0.3, 1.0))))
+        nodes.append(Node(name, ((name, mesh.translated(back)),), origin=tuple(np.asarray(at) + np.asarray(back)),
+                          motion=kit.slide((0.0, 0.0, 0.0), (0.0, 0.5), (0.0, rise, 0.0))))
+    nodes.append(Node(CARRIAGE, tuple(carriage(spec, style)), motion=kit.slide((0.0, 0.0, spec.slide_m + spec.run_out), (0.3, 1.0))))
     # The first head's cuts, drawn again at the second head's post.
     nodes.append(Node(YAW, tuple((n, m.translated(tuple(first))) for n, m in yoke(spec, style)), CARRIAGE, tuple(first)))
     lift = tuple(first + np.asarray(trunnion))
     nodes.append(Node(PITCH, tuple((n, m.translated(lift)) for n, m in head(spec, style)), YAW, lift))
     return kit.sized(Rig(ASSET_ID, GENERATOR_VERSION, tuple(nodes), trunnion, spec.pitch_muzzles(), volley=2, deploy_s=spec.deploy_s,
-               heads=spec.heads(), traverse_deg=100.0, arc_deg=200.0, muzzle_radius_m=spec.barrel_radius, atlas_px=2048,
-               panel_m=1.6, extra={"bay": {"mouth": "front", "inside_m": [spec.bay_w, spec.bay_h, spec.bay_d]}}))
+               heads=spec.heads(), traverse_deg=90.0, arc_deg=340.0, muzzle_radius_m=spec.barrel_radius, atlas_px=2048,
+               panel_m=1.6, extra={"bay": {"mouth": "front", "inside_m": [spec.bay_w, spec.bay_h, spec.bay_d], "face_z": spec.run_out}}))
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

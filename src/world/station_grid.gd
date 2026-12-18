@@ -394,7 +394,7 @@ func _register_console() -> void:
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
 			"The station's defense grid (M7-T07): info, free <side>, hold [side], repair <mount|all>, on, off, "
 					+ "showcase [info|on [turret]|off [turret]|view [turret]|film [turret|off]|"
-					+ "target <drone|raider|missile|off> [small|rapid|interceptor|heavy|all|each]]",
+					+ "target <drone|pair|raider|missile|off> [small|rapid|interceptor|heavy|all|each]]",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"side"),
 			ConsoleArg.string_optional(&"what"), ConsoleArg.string_optional(&"which")]), _cmd_grid, self)
 
@@ -424,7 +424,7 @@ func _showcase_text() -> String:
 	return showcase.text() if showcase != null else "none on this station"
 
 
-# `grid showcase [info|on [turret]|off [turret]|view [turret]|target <drone|raider|missile|off> [turret|all|each]]`.
+# `grid showcase [info|on [turret]|off [turret]|view [turret]|target <drone|pair|raider|missile|off> [turret|all|each]]`.
 func _cmd_showcase(action: String, what: String, which: String) -> ConsoleResult:
 	if showcase == null:
 		return ConsoleResult.failure("grid showcase: this station has none (the reference Babylon 5 has, once its turrets are generated)")
@@ -452,7 +452,7 @@ func _cmd_showcase(action: String, what: String, which: String) -> ConsoleResult
 				return ConsoleResult.line("grid showcase: target gone; the station's own mounts are back")
 			var why: String = showcase.aim_target(what, which if not which.is_empty() else StationGridShowcase.WHICH_ALL)
 			if not why.is_empty():
-				return ConsoleResult.failure("grid showcase target <drone|raider|missile|off> [%s|all|each]: %s" % [
+				return ConsoleResult.failure("grid showcase target <drone|pair|raider|missile|off> [%s|all|each]: %s" % [
 						"|".join(showcase.names()), why])
 			return ConsoleResult.line("grid showcase: %s for %s; the station's own mounts stand down until 'grid showcase target off'" % [
 					what, showcase.target_which])

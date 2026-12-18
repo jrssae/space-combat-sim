@@ -332,3 +332,9 @@ the same with one and six threads, threaded and delayed.
 state lists every mount's health, so its hash moved. The tick-by-tick chunks matched as recorded, and the counts stay 142
 blasts, 139 hits, 131 events with one and six threads, threaded and delayed. Recorded on every asset rebuilt from the commit's
 generators, as T141 says above.
+
+**M10-T160 re-recorded `blast_landing`**: the grid's mounts were set into the hull (Q167): bays cut through the reference Babylon
+5's skin, the deck casemates back-mounted, S3's twins moved under the bow's prongs as E3 and E1 under the frame ring. The station's
+collision and the mounts' places moved, so every tick-by-tick chunk and the end state's hash moved; the counts stay 142 blasts,
+139 hits, 131 events with one and six threads, threaded and delayed. Recorded alone on the assets rebuilt from the commit's
+generators (the station and the three grid turrets; every other asset as T141 left it), with the command T141 gives above.

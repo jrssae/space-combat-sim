@@ -1,25 +1,28 @@
 extends GutTest
 ## The defense grid's mounts as data (`data/station/grid_mounts.json`, `StationHardpoints.use_grid_layout`): the reference Babylon 5
-## carries the 17 mounts the maintainer placed (Q164), each with its kind, place, lean and facing, and a mount held back joins the
-## grid by moving its line into the list.
+## carries the 17 mounts the maintainer placed (Q164), set into the hull (Q167), each with its kind, place, lean and facing, and a
+## mount held back joins the grid by moving its line into the list.
 
 ## The station frame Q164 counts from: z from the bow tip, which is at this z in the frame piece's own frame.
 const BOW_Z: float = -10274.77
-## How near a mount stands to Q164's place, m (Q164 rounds to the metre; E1's twins sit 2 to 4 m off the rounded figure).
+## How near a mount stands to its place, m (the places are rounded to the metre).
 const NEAR_M: float = 5.0
-## Q164, station frame (x, y, z from the bow tip): name, kind and place.
+## Q164's mounts where Q167 set them into the hull, station frame (x, y, z from the bow tip): name, kind and place. The S3 deck
+## twins moved under the bow's prongs as E3, E1 under the frame ring.
 const Q164: Array[Array] = [
-	["S1-Ts", "light_pulse", Vector3(340.0, 965.0, 1450.0)], ["S1-Tp", "light_pulse", Vector3(-340.0, 965.0, 1450.0)],
-	["S1-I", "interceptor", Vector3(-20.0, 1063.0, 1970.0)],
-	["S2-Rs", "rapid_fire", Vector3(288.0, 1196.0, 2825.0)], ["S2-Rp", "rapid_fire", Vector3(-288.0, 1196.0, 2825.0)],
+	["S1-Ts", "light_pulse", Vector3(293.0, 970.0, 1449.0)], ["S1-Tp", "light_pulse", Vector3(-293.0, 970.0, 1449.0)],
+	["S1-I", "interceptor", Vector3(-20.0, 1063.0, 1972.0)],
+	["S2-Rs", "rapid_fire", Vector3(263.0, 1210.0, 2825.0)], ["S2-Rp", "rapid_fire", Vector3(-263.0, 1210.0, 2825.0)],
 	["S2-I", "interceptor", Vector3(-20.0, 1196.0, 2750.0)],
-	["S3-Ts", "light_pulse", Vector3(304.0, 1284.0, 4050.0)], ["S3-Tp", "light_pulse", Vector3(-304.0, 1284.0, 4050.0)],
-	["S3-H", "heavy_cannon", Vector3(0.0, 1420.0, 3975.0)],
-	["W1-Ts", "light_pulse", Vector3(288.0, 1292.0, 5350.0)], ["W1-Tp", "light_pulse", Vector3(-288.0, 1292.0, 5350.0)],
-	["W2-Rs", "rapid_fire", Vector3(341.0, 1280.0, 6302.0)], ["W2-Rp", "rapid_fire", Vector3(-341.0, 1280.0, 6302.0)],
-	["C1-Ts", "light_pulse", Vector3(108.0, 1569.0, 12475.0)], ["C1-Tp", "light_pulse", Vector3(-108.0, 1569.0, 12475.0)],
-	["E1-Ts", "light_pulse", Vector3(380.0, 783.0, 900.0)], ["E1-Tp", "light_pulse", Vector3(-380.0, 783.0, 900.0)],
+	["E3-Ts", "light_pulse", Vector3(309.0, 763.0, 728.0)], ["E3-Tp", "light_pulse", Vector3(-309.0, 763.0, 728.0)],
+	["S3-H", "heavy_cannon", Vector3(0.0, 1419.0, 3976.0)],
+	["W1-Ts", "light_pulse", Vector3(291.0, 1292.0, 5349.0)], ["W1-Tp", "light_pulse", Vector3(-291.0, 1292.0, 5349.0)],
+	["W2-Rs", "rapid_fire", Vector3(343.0, 1280.0, 6302.0)], ["W2-Rp", "rapid_fire", Vector3(-343.0, 1280.0, 6302.0)],
+	["C1-Ts", "light_pulse", Vector3(110.0, 1574.0, 12462.0)], ["C1-Tp", "light_pulse", Vector3(-110.0, 1574.0, 12462.0)],
+	["E1-Ts", "light_pulse", Vector3(61.0, -469.0, 1444.0)], ["E1-Tp", "light_pulse", Vector3(-61.0, -469.0, 1444.0)],
 ]
+## The casemates: a bay with its mouth in front, set into a wall or back-mounted under a deck (Q167).
+const CASEMATES: Array[String] = ["light_pulse", "rapid_fire"]
 const LEFT_OUT: Array[String] = ["E2-Ts", "E2-Tp", "C2-Rs", "C2-Rp", "C1b-Ts", "C1b-Tp"]
 
 
@@ -61,17 +64,24 @@ func test_each_mount_stands_square_to_its_base_and_looks_the_way_it_was_placed()
 			assert_lt(absf(up.dot(forward)), 0.5, "%s looks out along its base, not into it" % mount["name"])
 		var name: String = mount["name"]
 		var side: float = signf((mount["position"] as Vector3).x)
+		# A casemate's door lies in the hull: its mouth looks along the hull's normal, its yaw axis along the hull.
+		if CASEMATES.has(String(mount["kind"])):
+			assert_almost_eq(up.dot(forward), 0.0, 0.02, "%s turns about an axis along the hull" % name)
 		if name.begins_with("W"):  # set into the spine's side walls: a level floor, the mouth outboard
 			assert_almost_eq(up, Vector3.UP, Vector3.ONE * 1e-3, "%s stands level" % name)
 			assert_gt(forward.x * side, 0.95, "%s looks outboard" % name)
 			assert_almost_eq(forward.y, 0.0, 1e-3, "%s's mouth is in a wall" % name)
 		elif name.begins_with("S3"):  # on the ramp, leaning with it toward the bow
 			assert_lt(up.z, -0.2, "%s leans with the ramp" % name)
-		elif name.begins_with("C1"):
-			assert_eq(forward, Vector3.BACK, "%s faces aft" % name)
-		elif name.begins_with("E1"):  # under the bow's prongs
-			assert_lt(up.y, -0.9, "%s hangs under the hull" % name)
-			assert_gt(forward.x * side, 0.95, "%s looks outboard" % name)
+		elif name.begins_with("S1-T") or name.begins_with("S2-R"):  # back-mounted in the bow deck, the door in the deck
+			assert_gt(forward.y, 0.95, "%s opens up out of the deck" % name)
+			assert_gt(up.x * side, 0.95, "%s turns about an outboard axis" % name)
+		elif name.begins_with("C1"):  # back-mounted in the aft tower's top, turning about the station's axis
+			assert_eq(forward, Vector3.UP, "%s opens up out of the tower" % name)
+			assert_eq(up, Vector3.BACK, "%s turns about an aft axis" % name)
+		elif name.begins_with("E"):  # back-mounted under the bow's prongs (E3) and the frame ring (E1), the door facing down
+			assert_lt(forward.y, -0.95, "%s opens under the hull" % name)
+			assert_gt(up.x * side, 0.95, "%s turns about an outboard axis" % name)
 	# Q166: the heavy cannon faces up. Its base leans with the ramp; its barrels rest pointing at the station's zenith, 70
 	# degrees up from the base toward the stern (the rest's way laid flat on the ramp).
 	var heavy: Dictionary = hp.mount("S3-H")

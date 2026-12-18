@@ -63,7 +63,7 @@ const ROWS_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basi
 ## and shot, held to the kernels' rules; they import the row tables, the vector maths and the brains' intercept maths.
 const TURRET_KERNEL_FILE: String = "res://native/src/turret_kernels.rs"
 const TURRET_KERNEL_FILES: Array[String] = [TURRET_KERNEL_FILE, "res://native/src/turret_kernels/own_hull.rs",
-		"res://native/src/turret_kernels/rig.rs"]
+		"res://native/src/turret_kernels/rig.rs", "res://native/src/turret_kernels/twins.rs"]
 const TURRET_KERNEL_USERS: Array[String] = ["res://native/src/turret_rows.rs", "res://native/src/brain_step.rs"]
 const TURRET_KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basis, Vector3};",
 		"use godot::builtin::Vector3;", "use crate::rows::",

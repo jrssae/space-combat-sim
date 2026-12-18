@@ -374,14 +374,18 @@ class StationRefBuildTests(unittest.TestCase):
             if name == "drum":  # the launch hatches opened: their panels gone, the plate round them cut
                 self.assertAlmostEqual(piece["mesh"]["triangles"] / count, 1.0, delta=0.02)
                 count = piece["mesh"]["triangles"]
+            if name == "frame":  # the grid's bays opened: the skin cut round them, what lay inside gone, a collar added
+                self.assertAlmostEqual(piece["mesh"]["triangles"] / count, 1.0, delta=0.01)
+                self.assertGreater(sum(b["cut"] + b["removed"] for b in piece["grid_bays"]), 0, "the bays took triangles out")
+                count = piece["mesh"]["triangles"]
             self.assertEqual(piece["mesh"]["triangles"], count)
             written = sum(s["triangles"] for s in piece["mesh"]["sections"])
             self.assertGreaterEqual(written, count)
             self.assertLess(written, 1.03 * count, "only the long shells are cut")
             area = sum(station._areas(m.positions).sum() for m in source) * ref.M_PER_UNIT**2
             # The opened hatches take some 50,000 m2 off the drum's; the bulkhead sunk under the cargo bay's floor some 4,000 m2 off
-            # the frame's.
-            self.assertAlmostEqual(sum(t["area_m2"] for t in piece["mesh"]["tiers"]) / area, 1.0, delta=1e-3 if name == "drum" else 5e-5)
+            # the frame's, and the grid's 17 bays (their openings less their collars) some 22,000 m2.
+            self.assertAlmostEqual(sum(t["area_m2"] for t in piece["mesh"]["tiers"]) / area, 1.0, delta=1e-3 if name == "drum" else 2e-4)
             drawn = 0.0
             for s in piece["mesh"]["sections"]:
                 inside = s.get("interior_triangles", 0)
@@ -389,7 +393,7 @@ class StationRefBuildTests(unittest.TestCase):
                     p = read_glb(self.dir / file).primitives[0]
                     faces = p.positions.astype(float)[p.indices.reshape(-1, 3)][:count]  # the skirts follow the hull's
                     drawn += float(station._areas(faces).sum())
-            self.assertAlmostEqual(drawn / area, 1.0, delta=1e-3 if name == "drum" else 1e-4, msg=f"{name}: the sections cover the piece once")
+            self.assertAlmostEqual(drawn / area, 1.0, delta=1e-3 if name == "drum" else 2e-4, msg=f"{name}: the sections cover the piece once")
 
     def test_the_size_and_the_axis(self) -> None:
         wide = ref.to_station(self.model["Main_Cylinder"].positions.reshape(-1, 3))

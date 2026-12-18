@@ -52,6 +52,17 @@ impl ScsSimCore {
         true
     }
 
+    /// Makes `lead` and `other` the two guns of one split twin: each aims and fires on its own, the second leaves the lead's
+    /// target to it while another is in reach, and when both hold one target their shots come half an interval apart. The
+    /// game keeps their casemate, doors and health as one. False when either is no mount or they are the same.
+    #[func]
+    fn set_turret_pair(&mut self, lead: i64, other: i64) -> bool {
+        let (Some(a), Some(b)) = (self.mount_slot(lead), self.mount_slot(other)) else {
+            return false;
+        };
+        self.turrets.mounts.pair(a, b)
+    }
+
     /// How far a mount turns to each side of its rest and how high its barrels lift, degrees (180 and 90: no limit). The pick
     /// takes a target inside them first and the gun never fires outside them. False for no mount.
     #[func]
@@ -138,8 +149,8 @@ impl ScsSimCore {
     }
 
     /// A mount's rig as it stands: `deploy` (0 stowed to 1 out), `want` (wanted out), `ready`, `stows`, `next` (the barrel next
-    /// in turn), `volley`, `heads`, `muzzles`, `charge` (0 to 1 at `now_s`), `charge_s`, `traverse` and `max_elevation` (rad).
-    /// Empty for a mount without one.
+    /// in turn), `volley`, `heads`, `muzzles`, `charge` (0 to 1 at `now_s`), `charge_s`, `traverse` and `max_elevation` (rad), and `partner` (a
+    /// split twin's other gun, -1 for none). Empty for a mount without one.
     #[func]
     fn turret_rig(&self, slot: i64, now_s: f64) -> VarDictionary {
         let mut out = VarDictionary::new();
@@ -158,6 +169,8 @@ impl ScsSimCore {
         out.set("charge_s", r.charge_s);
         out.set("traverse", r.traverse);
         out.set("max_elevation", r.max_elevation);
+        let s = self.mount_slot(slot).unwrap_or_default();
+        out.set("partner", self.turrets.mounts.partner_of(s).map_or(-1, |p| p as i64));
         out
     }
 

@@ -43,7 +43,8 @@ func test_the_grid_stop_caption_says_defense() -> void:
 	assert_string_contains(String(book.points["defense_grid"]["caption"]), "DEFENSE GRID")
 
 
-# The grid stops, from the front: the bow deck's rapid guns and interceptor, then the ramp's heavy cannon and twin turrets.
+# The grid stops, from the front: the bow deck's rapid guns and interceptor, then the ramp's heavy cannon and the spine's
+# twin turrets.
 const GRID_STOPS: Array[String] = ["defense_grid", "heavy_cannons"]
 # The widest field of view a stop's moves open with (station_tour.json's) and the picture's aspect.
 const WIDEST_FOV_DEG: float = 62.0
@@ -88,7 +89,7 @@ func _check_front_side(book: TourBook, hp: StationHardpoints) -> void:
 		if stop_name == "defense_grid":
 			assert_true(kinds.has("rapid_fire") and kinds.has("interceptor"), "the bow deck's rapid guns and interceptor")
 		else:
-			assert_true(kinds.has("heavy_cannon") and kinds.has("light_pulse"), "the ramp's heavy cannon and twin turrets")
+			assert_true(kinds.has("heavy_cannon") and kinds.has("light_pulse"), "the ramp's heavy cannon and the spine's twin turrets")
 		assert_lt(look.dot(GUNS_FACING), 0.0, "%s looks back at the guns" % stop_name)
 
 

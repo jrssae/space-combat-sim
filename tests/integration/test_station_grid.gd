@@ -168,7 +168,7 @@ func test_the_guns_never_fire_first_and_open_on_the_side_that_fired() -> void:
 		return
 	var raider: Combatant = _raider(_at_mount("S3-H", 1200.0))
 	var far_friend: Combatant = scene.ship(ALLY, Factions.EARTH_ALLIANCE, "FAR", Vector3(0.0, 40000.0, 0.0))
-	var near_friend: Combatant = scene.ship(ALLY, Factions.EARTH_ALLIANCE, "NEAR", _at_mount("S3-Ts", 600.0))
+	var near_friend: Combatant = scene.ship(ALLY, Factions.EARTH_ALLIANCE, "NEAR", _at_mount("W1-Ts", 600.0))
 	scene.attach()
 	TurretMount.rebind_all()
 	await _ticks(180)
@@ -191,6 +191,54 @@ func test_the_guns_never_fire_first_and_open_on_the_side_that_fired() -> void:
 	scene.sim.note_hit(station.get_instance_id(), raider_id)
 	await _ticks(2)
 	assert_eq(station.grid.free_sides().size(), 1, "a hit on the station itself frees it")
+
+
+func test_a_twin_turrets_two_guns_take_two_drones_at_different_bearings_each_on_its_own_beat() -> void:
+	if not await _start():
+		return
+	var entry: Dictionary = station.hardpoints.mount("W1-Ts")
+	var out: Vector3 = (entry["forward"] as Vector3).normalized()
+	var at: Vector3 = entry["position"]
+	# Two drones 600 m out of the casemate, one either side of its rest, well inside the arc and nearer it than any other gun.
+	var ahead: Combatant = _raider(station.to_world(at + out * 600.0 + Vector3(0.0, 120.0, -260.0), "frame"), "AHEAD")
+	var astern: Combatant = _raider(station.to_world(at + out * 600.0 + Vector3(0.0, -120.0, 260.0), "frame"), "ASTERN")
+	for drone: Combatant in [ahead, astern]:
+		drone.damageable.invulnerable = true
+	scene.attach()
+	TurretMount.rebind_all()
+	var twin: TurretMount = station.grid.mount("W1-Ts")
+	assert_gt(twin.twin_slot(), -1, "a twin holds a second gun in the core")
+	assert_eq(int(twin.rig_state()["partner"]), twin.twin_slot(), "paired with it")
+	# Every volley of each gun as [tick, its barrels 0 to 3]: the second gun's barrels count on from the first's four.
+	var volleys: Array = [[], []]
+	twin.shot_fired.connect(func(_p: Vector3) -> void:
+		var gun: Array = volleys[twin.last_barrel / 4]
+		var tick: int = Engine.get_physics_frames()
+		if gun.is_empty() or int(gun[-1][0]) != tick:
+			gun.append([tick, []])
+		(gun[-1][1] as Array).append(twin.last_barrel % 4))
+	station.grid.set_free(Factions.RAIDERS, true)
+	var ids: Array = [ahead.ship.get_instance_id(), astern.ship.get_instance_id()]
+	var state := func(s: int) -> Dictionary: return scene.sim.core.turret_state(s)
+	var both := func() -> bool: return (volleys[0] as Array).size() >= 7 and (volleys[1] as Array).size() >= 7
+	for i: int in 1200:
+		if both.call():
+			break
+		await _ticks(1)
+	assert_true(both.call(), "both guns keep firing")
+	var first: int = int(state.call(twin.slot())["target"])
+	var second: int = int(state.call(twin.twin_slot())["target"])
+	assert_true(ids.has(first) and ids.has(second), "each gun holds one of the drones")
+	assert_ne(first, second, "the two guns engage different drones")
+	assert_ne(state.call(twin.slot())["azimuth"], state.call(twin.twin_slot())["azimuth"], "each aimed its own way")
+	# Each gun on its own beat: a pair every half second, left then right, two bolts a volley.
+	for gun: int in 2:
+		var shots: Array = volleys[gun]
+		for k: int in shots.size():
+			(shots[k][1] as Array).sort()
+			assert_eq(shots[k][1], [0, 1] if k % 2 == 0 else [2, 3], "gun %d volley %d: one pair, in turn" % [gun + 1, k + 1])
+		for k: int in range(2, shots.size()):
+			assert_eq(int(shots[k][0]) - int(shots[k - 1][0]), 30, "gun %d volley %d comes half a second after its last" % [gun + 1, k + 1])
 
 
 func test_the_stations_hull_hides_a_target_from_a_gun() -> void:
@@ -353,36 +401,36 @@ func test_a_pulse_harms_no_ship_and_no_hull() -> void:
 func test_a_mount_worn_down_by_hits_near_it_is_knocked_out_until_repaired() -> void:
 	if not await _start():
 		return
-	var s3: TurretMount = station.grid.mount("S3-Ts")
-	var raider: Combatant = _raider(_at_mount("S3-Ts", 1500.0))
+	var w1: TurretMount = station.grid.mount("W1-Ts")
+	var raider: Combatant = _raider(_at_mount("W1-Ts", 1500.0))
 	raider.damageable.invulnerable = true  # the heavy cannon beside it would bring it down before the repair is seen
 	scene.attach()
 	TurretMount.rebind_all()
 	station.grid.set_free(Factions.RAIDERS, true)
 	await _ticks(300)
-	assert_gt(int(scene.state(s3)["shots"]), 0, "S3-Ts fires while whole")
-	var entry: Dictionary = station.hardpoints.mount("S3-Ts")
+	assert_gt(int(scene.state(w1)["shots"]), 0, "W1-Ts fires while whole")
+	var entry: Dictionary = station.hardpoints.mount("W1-Ts")
 	var whole: float = _health_total()
 	var hull_whole: float = station.hull.hp
 	var knocked: Array[String] = []
 	station.grid.mount_knocked_out.connect(func(n: String) -> void: knocked.append(n))
-	# Hits on the hull beside S3-Ts, as the hit resolver lands them: the mount wears down, the hull half as much (M10-T65, Q72).
+	# Hits on the hull beside W1-Ts, as the hit resolver lands them: the mount wears down, the hull half as much (M10-T65, Q72).
 	for i: int in 3:
 		var info := HitInfo.new(station.get_instance_id(), raider.ship.get_instance_id(), Factions.RAIDERS, 120.0,
 				station.to_world((entry["position"] as Vector3) + Vector3(5.0, -3.0, 0.0), StationHardpoints.FRAME),
 				Vector3.UP, 300.0)
 		station.frame_hull.apply_hit(info)
-	assert_eq(knocked, ["S3-Ts"] as Array[String], "S3-Ts knocked out once")
+	assert_eq(knocked, ["W1-Ts"] as Array[String], "W1-Ts knocked out once")
 	assert_eq(_health_total(), whole, "only the part hit takes it: its section none")
 	assert_almost_eq(station.hull.hp, hull_whole - 180.0, 1e-3, "the hull half of each hit")
-	assert_true(s3.knocked_out)
-	assert_true(bool(scene.sim.core.turret_out(s3.slot())), "the core holds it out")
-	assert_true(String(DebugConsole.registry.read("grid.knocked_out")["value"]).contains("S3-Ts KNOCKED OUT"), "the provider says so")
-	for part: Node in s3.find_children("Mesh", "MeshInstance3D", true, false):
+	assert_true(w1.knocked_out)
+	assert_true(bool(scene.sim.core.turret_out(w1.slot())), "the core holds it out")
+	assert_true(String(DebugConsole.registry.read("grid.knocked_out")["value"]).contains("W1-Ts KNOCKED OUT"), "the provider says so")
+	for part: Node in w1.find_children("Mesh", "MeshInstance3D", true, false):
 		assert_not_null((part as MeshInstance3D).material_override, "its model is dark: %s" % part.get_parent().name)
-	var shots: int = int(scene.state(s3)["shots"])
+	var shots: int = int(scene.state(w1)["shots"])
 	await _ticks(400)
-	assert_eq(int(scene.state(s3)["shots"]), shots, "a knocked-out mount does not fire")
+	assert_eq(int(scene.state(w1)["shots"]), shots, "a knocked-out mount does not fire")
 	var points: Array = scene.sim.core.grid_points()
 	var alive: PackedByteArray = points[3]
 	var slots: PackedInt32Array = points[0]
@@ -394,10 +442,10 @@ func test_a_mount_worn_down_by_hits_near_it_is_knocked_out_until_repaired() -> v
 		assert_almost_eq((p["position"] as Vector3).distance_to(station.to_world(e["position"], String(e["body"]))), 0.0, 0.5,
 				"%s's point is at its hardpoint" % p["name"])
 		assert_almost_eq(places[Array(slots).find(m.slot())].distance_to(p["position"]), 0.0, 0.5, "the core agrees on %s" % p["name"])
-	assert_eq(alive[Array(slots).find(s3.slot())], 0, "S3-Ts's point is dead")
-	assert_false(station.grid.sub_points().filter(func(p: Dictionary) -> bool: return p["name"] == "S3-Ts")[0]["alive"])
-	assert_true(station.grid.repair("S3-Ts"))
-	assert_false(s3.knocked_out)
-	assert_false(bool(scene.sim.core.turret_out(s3.slot())))
+	assert_eq(alive[Array(slots).find(w1.slot())], 0, "W1-Ts's point is dead")
+	assert_false(station.grid.sub_points().filter(func(p: Dictionary) -> bool: return p["name"] == "W1-Ts")[0]["alive"])
+	assert_true(station.grid.repair("W1-Ts"))
+	assert_false(w1.knocked_out)
+	assert_false(bool(scene.sim.core.turret_out(w1.slot())))
 	await _ticks(400)
-	assert_gt(int(scene.state(s3)["shots"]), shots, "repaired, it fires again")
+	assert_gt(int(scene.state(w1)["shots"]), shots, "repaired, it fires again")

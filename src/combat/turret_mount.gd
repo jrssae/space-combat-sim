@@ -32,7 +32,8 @@ var faction: StringName = Factions.NEUTRAL:
 	set(value):
 		faction = value
 		if _slot >= 0 and _sim != null and is_instance_valid(_sim) and _sim.core != null:
-			_sim.core.set_turret_faction(_slot, value)
+			for s: int in slots():
+				_sim.core.set_turret_faction(s, value)
 
 ## The body the core binds the mount to (its row gives the pose each tick); null means the parent ship. The station's mounts
 ## hang from its visuals but bind to its frame or drum body (M7-T07).
@@ -68,7 +69,8 @@ var knocked_out: bool = false:
 	set(value):
 		knocked_out = value
 		if _slot >= 0 and _sim != null and is_instance_valid(_sim) and _sim.core != null:
-			_sim.core.set_turret_out(_slot, value)
+			for s: int in slots():
+				_sim.core.set_turret_out(s, value)
 		_show_knocked_out()
 
 var yaw: Node3D = null
@@ -88,6 +90,9 @@ static var _burnt_material: StandardMaterial3D = null
 var _body: Node3D = null
 var _sim: SimCore = null
 var _slot: int = -1
+# A split twin's second gun (a rig with two heads): its own slot in the core, which aims and picks apart from the first and
+# shares this mount's casemate, doors and health. -1 for every other mount.
+var _twin_slot: int = -1
 
 
 ## A mount from one `Hardpoints.turrets` entry, firing `p_weapon` for `p_faction`.
@@ -157,7 +162,8 @@ func _notification(what: int) -> void:
 	# A parked ship's turrets hold fire; back in play, each starts afresh (a new binding in the core).
 	if _slot >= 0 and (what == NOTIFICATION_DISABLED or what == NOTIFICATION_ENABLED) and is_instance_valid(_sim) \
 			and _sim.core != null:
-		_sim.core.set_turret_live(_slot, what == NOTIFICATION_ENABLED)
+		for s: int in slots():
+			_sim.core.set_turret_live(s, what == NOTIFICATION_ENABLED)
 
 
 ## Puts a model on the mount: `base` turns with the azimuth, `barrel` (optional) lifts with the elevation too.
@@ -346,6 +352,12 @@ static func _burnt() -> StandardMaterial3D:
 func turn_to(azimuth: float, elevation: float) -> void:
 	yaw.rotation = Vector3(0.0, azimuth, 0.0)
 	pitch.rotation = Vector3(elevation, 0.0, 0.0)
+	if rig != null and _twin_slot < 0:
+		rig.turn(azimuth, elevation)
+
+
+## Turns a split twin's second gun to its own azimuth and elevation (rad), as the core's row for `twin_slot` holds them.
+func turn_twin_to(azimuth: float, elevation: float) -> void:
 	if rig != null:
 		rig.turn(azimuth, elevation)
 
@@ -354,7 +366,12 @@ func turn_to(azimuth: float, elevation: float) -> void:
 ## and the frame pass shows it.
 func set_deployed(out: bool) -> bool:
 	var sim: SimCore = bound_sim()
-	return sim != null and bool(sim.core.set_turret_deployed(_slot, out))
+	if sim == null:
+		return false
+	var answered: bool = bool(sim.core.set_turret_deployed(_slot, out))
+	if _twin_slot >= 0:
+		sim.core.set_turret_deployed(_twin_slot, out)
+	return answered
 
 
 ## The mount's rig in the core (`ScsSimCore.turret_rig`: `deploy`, `want`, `ready`, `charge`, ...); empty for a plain turret or
@@ -365,16 +382,39 @@ func rig_state() -> Dictionary:
 
 
 ## Tells the mount the one thing it may shoot at: a gun the body with this instance id, an interceptor battery the
-## projectiles of this shooter id. `ONLY_NOTHING` lets it take nothing; 0 gives it back to the grid's rules.
-func take_only(id: int) -> void:
+## projectiles of this shooter id. `ONLY_NOTHING` lets it take nothing; 0 gives it back to the grid's rules. A split twin's
+## second gun takes `second_id` instead when it is given (not 0).
+func take_only(id: int, second_id: int = 0) -> void:
 	only_id = id
 	if _slot >= 0 and is_instance_valid(_sim) and _sim.core != null:
 		_sim.core.set_turret_only(_slot, id)
+		if _twin_slot >= 0:
+			_sim.core.set_turret_only(_twin_slot, second_id if second_id != 0 else id)
 
 
 ## The core's slot for this mount, -1 when unbound.
 func slot() -> int:
 	return _slot
+
+
+## A split twin's second gun's slot in the core (`TurretRows.register_grid` binds it), -1 for any other mount.
+func twin_slot() -> int:
+	return _twin_slot
+
+
+## Every slot this mount holds in the core: its own and a split twin's second gun's.
+func slots() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if _slot >= 0:
+		out.append(_slot)
+	if _twin_slot >= 0:
+		out.append(_twin_slot)
+	return out
+
+
+## Binds a split twin's second gun to slot `s` (`TurretRows`).
+func bind_twin(s: int) -> void:
+	_twin_slot = s
 
 
 ## The core this mount is bound to, or null.
@@ -416,14 +456,17 @@ func _bind() -> void:
 		return
 	_sim = sim
 	_slot = slot_now
-	if knocked_out:
-		_sim.core.set_turret_out(_slot, true)
-	if not can_process():
-		_sim.core.set_turret_live(_slot, false)
+	for s: int in slots():
+		if knocked_out:
+			_sim.core.set_turret_out(s, true)
+		if not can_process():
+			_sim.core.set_turret_live(s, false)
 
 
 func _unbind() -> void:
 	if _slot >= 0 and is_instance_valid(_sim) and _sim.turrets != null:
-		_sim.turrets.unregister(_slot)
+		for s: int in slots():
+			_sim.turrets.unregister(s)
 	_slot = -1
+	_twin_slot = -1
 	_sim = null

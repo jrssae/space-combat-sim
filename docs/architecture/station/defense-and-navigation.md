@@ -135,16 +135,27 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   grid's rules; a body's id for a gun or a shooter's id for an interceptor, taken whatever the latch says; negative, nothing)
   at nothing until the showcase gives a target: a drone no hit harms, a raider, or missiles. Every pass the interceptor is
   called out for brings a salvo of missiles, since it shoots only at incoming fire. The station's own mounts stand down
-  meanwhile (`stand_down`). Rates (`assets/weapons/grid_*.tres`): the small turret both heads' left pairs, then the right
-  pairs, a side every 0.5 s; the rapid gun one barrel every 1/6 s; the interceptor one barrel every 0.25 s after a 0.1 s
+  meanwhile (`stand_down`). Rates (`assets/weapons/grid_*.tres`): each of the small turret's two guns its left pair, then its
+  right, a pair every 0.5 s on its own beat (4 bolts a second a gun, 8 a casemate, Q169); the rapid gun one barrel every 1/6 s; the interceptor one barrel every 0.25 s after a 0.1 s
   lens glow; the heavy gun three shots 0.35 s apart, each after a 0.3 s glow in the bore, a burst every 9.25 s.
   `test_station_grid_showcase`, `turret_kernels/rig/tests.rs`.
+- **Split twins (Q168, Q169).** A twin casemate's two heads are two guns: `TurretRows.register_grid` gives a rig with more
+  than one head (the interceptor aside) a core slot a head, each bound to its own head, and pairs them (`set_turret_pair`). The
+  lead picks first; the second (`Mounts::follows`) pays `SHARE_PENALTY` for the lead's target while another is in reach, so
+  two raiders get a gun each and one raider gets both. Each gun aims and fires on its own beat: its left pair, then its right,
+  every 0.5 s. One `TurretMount` holds both slots (`twin_slot`): one casemate, one door, one health, one raid aim point (the
+  second gun is left out of `grid_points`); the second gun's barrels count 4 to 7 so the flash shows on its own head. The
+  showcase's `pair` target puts two drones before the small turret. `test_station_grid`, `test_station_grid_showcase`,
+  `grid_kernels/tests.rs`.
 - **The layout (Q164, M10-T150).** `data/station/grid_mounts.json`, read by `StationHardpoints.use_grid_layout` (the station's
   manifest no longer names grid mounts): one line a mount, `kind`, `body`, `position`, `up` (the base's lean) and `forward` (the
-  way its bay looks, resting level) or `rest` (where its barrels rest). 17 mounts on the frame: S1 twins and an interceptor on
-  the bow deck, S2 rapids and an interceptor, S3 twins and the heavy turret on the 20 degree ramp (the heavy's base leans with
-  it, its barrels rest on the zenith, Q166), W1 twins and W2 rapids set into the spine's side walls facing outboard, C1 twins on
-  the aft tower facing aft, E1 twins under the bow's prongs. `left_out` keeps the places held back (the ring's twins E2, the
+  way its bay looks, resting level) or `rest` (where its barrels rest). 17 mounts on the frame, every one in a bay
+  cut through the skin (Q167): S1 twins and an interceptor on the bow deck, S2 rapids and an interceptor, the heavy turret S3 on
+  the 20 degree ramp (its base leans with it, its barrels rest on the zenith, Q166), W1 twins and W2 rapids set into the spine's
+  side walls facing outboard, C1 twins on the aft tower, E3 twins under the bow's prongs and E1 twins under the frame ring. The
+  casemates (twins and rapids) outside the side walls are back-mounted: `up` (the yaw axis) lies along the hull, `forward` is the
+  hull's normal at the door, which lies flush with the skin; deck bays give `up` as the normal and `forward` as the rest bearing.
+  No stowed turret stands more than 2 m proud of the hull around it. `left_out` keeps the places held back (the ring's twins E2, the
   cone's rapids C2, a second aft pair C1b): moving a line into `mounts` builds it. The grid's mounts start out and stow while
   the grid is off (`StationGrid.set_on`). Balance on this layout is M10-T157's (`test_station_grid_balance` fails it today).
   `test_station_grid_layout`.

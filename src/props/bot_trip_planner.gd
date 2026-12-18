@@ -113,11 +113,11 @@ func repair_trip(area: int) -> BotTrip:
 	var out: Array[Dictionary] = []
 	if t["mount"] and data.mount_work.has(t["name"]):
 		var given: Dictionary = data.mount_work[t["name"]]
-		out = [BotTrip.fly(_road_to(given["work"], given["via"]), BotTrip.Frame.STATION, data.cruise_mps, t["up"])]
+		out = [BotTrip.fly(_road_to(given["work"], given["via"]), BotTrip.Frame.STATION, data.cruise_mps, t["out"])]
 	elif t["mount"]:
-		# The work spot close over the mount, reached straight along its up from the approach point farther out, where the
-		# bot gets on the drum or leaves the high road: the last stretch never slides along the hull.
-		var up: Vector3 = t["up"]
+		# The work spot close off the mount's door, reached straight along the hull's normal there from the approach point
+		# farther out, where the bot gets on the drum or leaves the high road: the last stretch never slides along the hull.
+		var up: Vector3 = t["out"]
 		var off: float = float(data.mount_offset_m.get(t["kind"], 15.0))
 		var spot: Vector3 = (t["position"] as Vector3) + up * off
 		var outer: Vector3 = (t["position"] as Vector3) + up * maxf(data.mount_approach_m, off)

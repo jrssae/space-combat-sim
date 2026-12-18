@@ -1,6 +1,6 @@
 """``grid_interceptor_turret``: the defense grid's interceptor, an original model after written notes on the show's
-interceptors: a heavy quad-tube energy turret stowed under a hinged hull hatch, which an elevator lifts out of its bay while
-the weapon cradle, stowed pointing straight up, pitches forward onto the horizontal.
+interceptors: a heavy quad-tube energy turret stowed under a two-leaf hull hatch that folds down into its bay, which an
+elevator lifts out of the bay while the weapon cradle, stowed pointing straight up, pitches forward onto the horizontal.
 
 The cradle is a boxy armored hull with a sloped front shield and louvered vents, flanked by four thick emitter barrels, two
 stacked on each side, each with a silver collar, a red band and a dark recessed lens, tapering back into square housings behind
@@ -8,8 +8,8 @@ the pivot. It lifts between two A-frame uprights, each with a hydraulic strut, o
 lattice. Built from primitives, never traced.
 
 Frame and rig: ``parts/grid_turret_kit.py``. The bay opens toward +Y; the hull's skin is y = 0 and the bay lies below it. Nodes:
-``housing`` (the bay, its rim and apron), ``hatch`` (hinged along its back edge), ``carriage`` (the elevator platform and
-lattice), ``yaw`` (the turntable and A-frames) and ``pitch`` (the cradle).
+``housing`` (the bay, its rim and apron), ``hatch_left`` and ``hatch_right`` (the leaves, hinged along the opening's sides,
+folding down inside it), ``carriage`` (the elevator platform and lattice), ``yaw`` (the turntable and A-frames) and ``pitch`` (the cradle).
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from ..parts.grid_turret_kit import CARRIAGE, PITCH, YAW, Node, Rig
 from ..styles import Style
 
 ASSET_ID = "grid_interceptor_turret"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -97,20 +97,36 @@ def housing(spec: InterceptorSpec, style: Style) -> tuple[list[tuple[str, Mesh]]
     return [("bay", shell), ("bay_apron", kit.join(apron)), ("bay_rim", kit.join(rim)), ("bay_guides", kit.join(guides))], marks
 
 
-def hatch(spec: InterceptorSpec, style: Style) -> tuple[list[tuple[str, Mesh]], list[Marking]]:
-    """The hatch, shut: a grey slab over the opening with a raised panel, a warning band and hinge blocks along its back edge."""
-    hull, plate, mach = style.material("drum_grey"), style.material("spine"), style.material("machinery")
+def hatch(spec: InterceptorSpec, style: Style) -> tuple[list[tuple[str, Mesh]], list[tuple[str, Mesh]], list[Marking]]:
+    """The hatch, shut: two grey leaves meeting over the opening's middle, each with a low panel and a warning band, hinged
+    along the opening's long sides just inside its edge. They fold down into the bay against its side walls, so the opening
+    stays flush with the deck and nothing stands up. Returns the left leaf's parts, the right leaf's and the markings."""
+    hull, plate = style.material("drum_grey"), style.material("spine")
     bx, bz = spec.bay_x, spec.bay_z
-    slab = box((bx - 0.1, 0.45, bz - 0.1), hull, center=(0.0, 0.2, 0.0))
-    panel = box((bx - 4.0, 0.2, bz - 4.5), plate, center=(0.0, 0.5, -0.6))
-    hinges = [kit.join([box((1.4, 0.8, 1.6), plate, center=(x, 0.6, 0.5 * bz - 0.6)),
-                        kit.cyl((x - 0.8, 0.5, 0.5 * bz), (x + 0.8, 0.5, 0.5 * bz), 0.45, mach, 12)]) for x in (-5.0, 0.0, 5.0)]
+    half = 0.5 * bx - 0.15
+    leaves = []
+    for side in (-1.0, 1.0):
+        tag = "l" if side < 0.0 else "r"
+        slab = box((half, 0.45, bz - 0.1), hull, center=(side * (0.05 + 0.5 * half), 0.2, 0.0))
+        panel = box((half - 2.0, 0.1, bz - 4.5), plate, center=(side * (0.05 + 0.5 * half), 0.47, -0.6))
+        leaves.append([(f"hatch_slab_{tag}", slab), (f"hatch_panel_{tag}", panel)])
     up, right, ahead = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, -1.0)
-    marks = kit.hazard_stripes("hatch_panel", (0.0, 0.6, -0.5 * (bz - 4.5) - 0.2), right, ahead, up, (bx - 4.0, 0.8), 0.45)
-    marks.append(Marking.rect("hatch_panel", (0.0, 0.6, 0.6), right, ahead, up, (5.0, 1.6), kit.HAZARD_YELLOW))
-    marks.append(Marking.text("hatch_panel", "I5", (0.0, 0.6, 0.6), right, ahead, up, 1.1, kit.HAZARD_BLACK))
-    marks.append(Marking.rect("hatch_slab", (-0.5 * bx + 1.0, 0.425, 0.0), right, ahead, up, (0.3, bz - 3.0), kit.DECK_RED))
-    return [("hatch_slab", slab), ("hatch_panel", panel), ("hatch_hinges", kit.join(hinges))], marks
+    marks = []
+    for side in (-1.0, 1.0):
+        tag = "l" if side < 0.0 else "r"
+        x = side * (0.05 + 0.5 * half)
+        marks += kit.hazard_stripes(f"hatch_panel_{tag}", (x, 0.52, -0.5 * (bz - 4.5) - 0.2), right, ahead, up, (half - 2.0, 0.8), 0.45)
+    marks.append(Marking.rect("hatch_panel_r", (2.9, 0.52, 0.6), right, ahead, up, (4.0, 1.6), kit.HAZARD_YELLOW))
+    marks.append(Marking.text("hatch_panel_r", "I5", (2.9, 0.52, 0.6), right, ahead, up, 1.1, kit.HAZARD_BLACK))
+    marks.append(Marking.rect("hatch_slab_l", (-0.5 * bx + 1.0, 0.425, 0.0), right, ahead, up, (0.3, bz - 3.0), kit.DECK_RED))
+    return leaves[0], leaves[1], marks
+
+
+# Where each leaf's hinge runs (along z) and how far it turns to hang down inside the bay: the left leaf (x < 0) turns about +z by
+# -90 degrees, the right by +90.
+def leaf_hinges(spec: InterceptorSpec) -> tuple[tuple[tuple[float, float, float], float], ...]:
+    x = 0.5 * spec.bay_x - 0.3
+    return (((-x, 0.2, 0.0), -90.0), ((x, 0.2, 0.0), 90.0))
 
 
 def elevator(spec: InterceptorSpec, style: Style) -> list[tuple[str, Mesh]]:
@@ -194,7 +210,8 @@ def cradle(spec: InterceptorSpec, style: Style) -> tuple[list[tuple[str, Mesh]],
 def rig(spec: InterceptorSpec = DEFAULT_SPEC) -> Rig:
     style = kit.fine_style(1.8)
     bay, bay_marks = housing(spec, style)
-    door, door_marks = hatch(spec, style)
+    left, right, door_marks = hatch(spec, style)
+    (left_at, left_deg), (right_at, right_deg) = leaf_hinges(spec)
     head, _ = cradle(spec, style)
     yaw_at = (0.0, spec.platform_y, 0.0)
     trunnion = (0.0, spec.trunnion_up, 0.0)
@@ -203,8 +220,10 @@ def rig(spec: InterceptorSpec = DEFAULT_SPEC) -> Rig:
                   for m in spec.pitch_muzzles()]
     nodes = (
         Node("housing", tuple(bay), markings=tuple(bay_marks)),
-        Node("hatch", tuple(door), origin=(0.0, 0.5, 0.5 * spec.bay_z), motion=kit.hinge((1.0, 0.0, 0.0), 0.0, 100.0, (0.0, 0.4)),
-             markings=tuple(door_marks)),
+        Node("hatch_left", tuple(left), origin=left_at, motion=kit.hinge((0.0, 0.0, 1.0), 0.0, left_deg, (0.0, 0.35)),
+             markings=tuple(m for m in door_marks if m.part.endswith("_l"))),
+        Node("hatch_right", tuple(right), origin=right_at, motion=kit.hinge((0.0, 0.0, 1.0), 0.0, right_deg, (0.0, 0.35)),
+             markings=tuple(m for m in door_marks if m.part.endswith("_r"))),
         Node(CARRIAGE, tuple(elevator(spec, style)), motion=kit.slide((0.0, -spec.rise_m, 0.0), (0.3, 0.9))),
         Node(YAW, tuple((n, m.translated(yaw_at)) for n, m in uprights(spec, style)), CARRIAGE, yaw_at),
         Node(PITCH, tuple((n, m.translated(lift)) for n, m in head), YAW, lift, markings=tuple(band_marks)),
