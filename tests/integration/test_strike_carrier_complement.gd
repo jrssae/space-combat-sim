@@ -153,6 +153,38 @@ func test_a_hostile_launches_the_number_its_name_draws_and_calm_brings_them_home
 	main.ships.release(raider)
 
 
+func test_a_fighter_that_does_not_come_home_holds_up_no_later_launch() -> void:
+	var label: String = _name_drawing(6, 8)
+	var cap: CapitalShip = await _carrier(label)
+	if cap == null:
+		return
+	var complement: CarrierComplement = CarrierComplement.of(cap)
+	complement.calm_s = 4.0
+	complement.wait_s = 6.0  # far less than a wing needs to land: some are still out when its patience ends
+	var raider: Combatant = _hostile(cap)
+	var first: int = await _sortie(cap)
+	main.ships.release(raider)
+	var t0: float = SimClock.now()
+	await _fly(60.0, func() -> bool: return complement.launched_now == 0)
+	assert_eq(complement.launched_now, 0, "called home and waited for, the sortie is over")
+	assert_almost_eq(SimClock.now() - t0, complement.calm_s + complement.wait_s, 3.0, "after its calm and its wait")
+	var stragglers: int = complement.out_count()
+	assert_gt(stragglers, 0, "though some of the %d are still out" % first)
+	var aboard: int = cap.pads.docked_count()
+	# The next fight launches from those aboard, the stragglers or not.
+	raider = _hostile(cap)
+	await _fly(20.0, func() -> bool: return complement.sortie == 2)
+	assert_eq(complement.sortie, 2, "a new sortie")
+	assert_gt(complement.launched_now, 0)
+	assert_eq(complement.launched_now, mini(CarrierComplement.launch_count(label, 1, 6, 18), aboard), "its own number of those aboard")
+	main.ships.release(raider)
+	# The stragglers are still its own: every one takes its cradle in the end.
+	complement.wait_s = 600.0
+	await _fly(900.0, func() -> bool: return complement.launched_now == 0 and complement.out_count() == 0)
+	assert_eq(complement.out_count(), 0, "all home in the end")
+	assert_eq(cap.pads.docked_count(), 18)
+
+
 func test_the_same_ship_launches_the_same_fighters_with_one_thread_and_with_six() -> void:
 	var label: String = _name_drawing(8, 14)
 	var seen: Array = []

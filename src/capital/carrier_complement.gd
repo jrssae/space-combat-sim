@@ -7,7 +7,8 @@ extends Node
 ##   most every cradle (18), the number drawn from a hash of the ship's name and the sortie (`launch_count`), so one ship
 ##   sends the same wings every run and two ships differ. The rest stay clamped.
 ## - **Recovery.** Nothing hostile within reach for `calm_s` and those out are called home; the next fight is a new sortie
-##   with a new number. Before a jump they are called home and waited for (`ready_to_jump`, as a hangar's).
+##   with a new number, once all are home or `wait_s` after the call (a straggler that cannot come in holds up no launch).
+##   Before a jump they are called home and waited for (`ready_to_jump`, as a hangar's).
 ## - A hulk or a ship with no power launches nothing (its dock refuses). The fighters on its cradles die with the ship or
 ##   their section (`CarrierDock`); those clamped when it leaves play go with it, back to their pool.
 ## A child of the ship, beside its dock; `of(ship)` finds it. Console: the `capital` provider's `complement`.
@@ -16,7 +17,7 @@ const NODE_NAME: StringName = &"CarrierComplement"
 
 ## Nothing hostile within reach this long, s: those out come home.
 var calm_s: float = 30.0
-## Before a jump it waits this long for them, s, then leaves the rest.
+## Called home, they are waited for this long, s: then a jump leaves the rest, and the next fight launches without them.
 var wait_s: float = 90.0
 ## Off: it carries nothing (a raid's carrier, a parked line-up ship, a test's lone capital).
 var enabled: bool = true
@@ -142,8 +143,10 @@ func _physics_process(delta: float) -> void:
 	calm_for_s += delta
 	if launched_now > 0 and calm_for_s >= calm_s:
 		_recall()
-		if out_count() == 0:
-			launched_now = 0  # everyone is home: the next fight is a new sortie
+		# Everyone home, or the stragglers have had their time: the next fight is a new sortie, launched from those aboard.
+		# One still out stays its own and takes its cradle whenever it comes in.
+		if out_count() == 0 or calm_for_s >= calm_s + wait_s:
+			launched_now = 0
 
 
 # One fighter on every free cradle, each with its pilot and the ship's side. Waits for the pool and the world.
