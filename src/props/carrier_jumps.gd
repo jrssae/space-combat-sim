@@ -17,6 +17,9 @@ extends Node3D
 ## data (`carrier.arrival`). What a carrier decides while it works (standing off, calling fighters home, fleeing) is
 ## `CarrierManeuvers`; the pool is `CarrierPool`; the console is `CarrierJumpsConsole` (command `carrier`).
 
+## A raid's carrier became a hulk: a kill. Its raid is over; the wreck stays in play until it is shot apart.
+signal carrier_disabled(carrier: CapitalBody)
+
 const NODE_NAME: StringName = &"CarrierJumps"
 const CARRIER_SPEED_MPS: float = CarrierManeuvers.CARRIER_SPEED_MPS
 const DEPART_AFTER_S: float = CarrierManeuvers.DEPART_AFTER_S
@@ -75,7 +78,11 @@ var fighters_left_behind: int:
 	get: return maneuvers.fighters_left_behind
 	set(value): maneuvers.fighters_left_behind = value
 
+## Carriers left dead in space by their raids so far.
+var carriers_disabled: int = 0
+
 var _runs: Array[CarrierRun] = []
+var _wrecks: Array[CapitalBody] = []  # hulks whose raids are over: back to the pool once they are destroyed
 var _departures: Array[Dictionary] = []  # {body, point, on_through, z, on_mouth, on_stay}
 var _opener_crossed: Dictionary = {}  # point -> SimClock time its opener crossed its mouth
 var _world: WorldFrame = null
@@ -300,6 +307,10 @@ func end_raid(run: CarrierRun) -> void:
 
 ## Takes `carrier` out of play now, its docked fighters with it, with no point and no explosion (a mission's skip).
 func dismiss(carrier: CapitalBody) -> void:
+	if _wrecks.has(carrier):
+		_wrecks.erase(carrier)
+		fleet.give_back(carrier)
+		return
 	var run: CarrierRun = run_of(carrier)
 	if run == null:
 		return
@@ -321,7 +332,11 @@ func _physics_process(delta: float) -> void:
 		if i < _runs.size():
 			_step_run(_runs[i], delta)
 	_step_departures()
-	set_physics_process(not _runs.is_empty() or not _departures.is_empty() or not _opener_crossed.is_empty())
+	for i: int in range(_wrecks.size() - 1, -1, -1):
+		if not is_instance_valid(_wrecks[i]) or JumpCapability.is_destroyed(_wrecks[i]):
+			fleet.give_back(_wrecks[i])
+			_wrecks.remove_at(i)
+	set_physics_process(not _runs.is_empty() or not _departures.is_empty() or not _opener_crossed.is_empty() or not _wrecks.is_empty())
 
 
 # One tick of one run: the carrier's engines, then waiting for its fighters, holding, and leaving.
@@ -334,8 +349,14 @@ func _step_run(run: CarrierRun, delta: float) -> void:
 	var transits: VortexTransits = VortexTransits.of(_world)
 	if transits == null or not transits.is_passing(cap) or run.state == CarrierRun.State.LEAVING:
 		cap.step_engines(delta)  # a box holds its course (its arrival's passage flies it out); a ship's helm flies it
-	if cap.is_hulk():  # dead in space: its raid goes no further, and the fighters it had called home fight on
+	if cap.is_hulk():
+		# Dead in space: a kill. Its raid is over, the fighters it had called home fight on, those on its cradles stay
+		# clamped, and the wreck stays in play until it is shot apart.
 		maneuvers.abandon(run, cap)
+		_finish(run)
+		_wrecks.append(cap)
+		carriers_disabled += 1
+		carrier_disabled.emit(cap)
 		return
 	var now: float = SimClock.now()
 	match run.state:

@@ -208,6 +208,26 @@ func test_destroying_a_carrier_is_the_optional_objective() -> void:
 	gut.p("raiders alive after the carrier's blast: %d of 6 (%d were out of its reach)" % [_alive(WAVE_ONE), out_of_reach.size()])
 
 
+func test_a_carrier_left_a_hulk_is_a_kill() -> void:
+	DebugConsole.flags.invulnerable = true
+	await _fly()
+	_civilian().damageable.invulnerable = true
+	assert_true(run("mission goto wave_one").ok)
+	await _ticks(2)
+	var carrier_run: CarrierRun = _carriers().runs()[0]
+	await _run_on(60.0, func() -> bool: return carrier_run.state == CarrierRun.State.STANDOFF)
+	var cap := carrier_run.carrier as CapitalShip
+	assert_eq(api().objective_state(&"carrier"), ObjectiveBook.ACTIVE)
+	assert_true(cap.scuttle(), "its reactor shut down, its bridge gone: a hulk")
+	await _run_on(2.0, func() -> bool: return _carriers().runs().is_empty())
+	await _ticks(4)
+	assert_true(cap.is_hulk() and cap.visible, "the wreck stays")
+	assert_true(_carriers().runs().is_empty(), "its raid is over")
+	assert_false(api().alive("RAIDER CARRIER 1"))
+	assert_eq(api().objective_state(&"carrier"), ObjectiveBook.DONE, "a carrier left dead in space is a kill")
+	assert_false(api().has_ended(), "an optional objective ends nothing")
+
+
 func test_a_carrier_that_gets_away_is_not_a_kill_and_raiders_gone_home_are_down() -> void:
 	DebugConsole.flags.invulnerable = true
 	await _fly()

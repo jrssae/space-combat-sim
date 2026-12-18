@@ -484,14 +484,14 @@ func _register_carrier(run: CarrierRun) -> void:
 	_carrier_fates.erase(k)
 
 
-# Whether the carrier `k` left play whole (it jumped out, or went through a gate) instead of being destroyed. Its fate is
-# kept from the first look: its pool restores a destroyed hull for a later raid.
+# Whether the carrier `k` left play whole (it jumped out, or went through a gate) instead of being destroyed or left a hulk
+# (a kill too). Its fate is kept from the first look: its pool restores a destroyed hull for a later raid.
 func _carrier_left(k: String) -> bool:
 	var cap := _actors.get(k) as CapitalBody
 	if cap == null or not is_instance_valid(cap):
 		return false
 	if not _carrier_fates.has(k):
-		_carrier_fates[k] = not cap.damageable.hull.destroyed
+		_carrier_fates[k] = not cap.damageable.hull.destroyed and not cap.is_hulk()
 	return bool(_carrier_fates[k])
 
 
@@ -504,7 +504,7 @@ func _node_of(k: String) -> Node3D:
 	if thing is CapitalBody:
 		var cap := thing as CapitalBody
 		var in_play: bool = cap.is_inside_tree() and cap.visible and cap.process_mode != Node.PROCESS_MODE_DISABLED \
-				and not cap.damageable.hull.destroyed and MissionWorld.key(cap.targetable.display_name) == k
+				and not cap.damageable.hull.destroyed and not cap.is_hulk() and MissionWorld.key(cap.targetable.display_name) == k
 		return cap if in_play and not _carrier_fates.has(k) else null
 	if thing is Combatant:
 		var c := thing as Combatant

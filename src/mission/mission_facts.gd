@@ -16,6 +16,7 @@ const READ: Array[StringName] = [&"player_hull", &"capitals_in_play", &"auto_tra
 var services: GameServices = null
 var counts: Dictionary = {}  # StringName -> int
 var _jumps_before: int = 0
+var _hulks_counted: Dictionary = {}  # a carrier counted as lost when it became a hulk -> true
 
 
 func setup(p_services: GameServices) -> void:
@@ -27,12 +28,25 @@ func setup(p_services: GameServices) -> void:
 	services.hits.hit_resolved.connect(_on_hit)
 	services.director.ship_destroyed.connect(_on_ship_destroyed)
 	services.director.buoy_destroyed.connect(func(_buoy: NavBuoy, _info: HitInfo) -> void: counts[&"buoys_lost"] += 1)
-	services.director.capital_destroyed.connect(func(_capital: CapitalBody, _info: HitInfo) -> void: counts[&"capitals_destroyed"] += 1)
+	services.director.capital_destroyed.connect(_on_capital_lost)
+	var carriers: CarrierJumps = CarrierJumps.attach(services.world)
+	if carriers != null:
+		carriers.carrier_disabled.connect(_on_capital_lost)  # a raid's carrier left a hulk is a kill
 	if services.docking != null:
 		services.docking.dock_offered.connect(func() -> void: counts[&"dock_offers"] += 1)
 		services.docking.player_relaunched.connect(func() -> void: counts[&"repairs"] += 1)
 	if services.tours != null:
 		services.tours.point_started.connect(func(_point: String, _caption: String) -> void: counts[&"tour_stops"] += 1)
+
+
+# A capital destroyed, or a raid's carrier left a hulk: counted once, so the wreck shot apart later is no second kill.
+func _on_capital_lost(capital: CapitalBody, _info: HitInfo = null) -> void:
+	var id: int = capital.get_instance_id() if capital != null and is_instance_valid(capital) else 0
+	if _hulks_counted.erase(id):
+		return
+	if _info == null:
+		_hulks_counted[id] = true
+	counts[&"capitals_destroyed"] += 1
 
 
 ## Writes this tick's numbers into `snapshot`.

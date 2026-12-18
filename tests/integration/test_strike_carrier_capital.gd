@@ -62,25 +62,43 @@ func test_a_lost_ring_takes_its_cradles_and_the_fighters_docked_on_them() -> voi
 	assert_eq(pads.cradles.states[index], CarrierCradles.State.LOST, "and stay lost")
 
 
-func test_a_hulk_keeps_its_fighters_clamped_and_launches_none() -> void:
+func test_a_hulk_is_a_kill_that_ends_its_raid_keeps_its_fighters_clamped_and_can_be_shot_apart() -> void:
 	# Clear of the point it came by (a point whose opener is disabled collapses on whoever is in its mouth), two on its pads.
 	var run: CarrierRun = await _bring_in_docked(false)
 	var cap := run.carrier as CapitalShip
 	run.options["recall_left"] = 0
 	for i: int in 2:
 		assert_true(cap.pads.dock_now(run.fighters[i] as Ship))
+	assert_true(cap.pads.recall(run.fighters[2] as Ship), "one on its way home")
 	var launched: int = cap.pads.launches
+	var facts := MissionFacts.new()
+	facts.setup(main.services)
+	var told: Array[CapitalBody] = []
+	carriers.carrier_disabled.connect(func(c: CapitalBody) -> void: told.append(c))
 	assert_true(cap.scuttle(), "its crew scuttles it")
 	await _fly(1.0)
 	assert_true(cap.is_hulk())
+	assert_eq(run.state, CarrierRun.State.DONE, "its raid is over")
+	assert_eq(carriers.runs().size(), 0)
+	assert_eq(told, [cap] as Array[CapitalBody], "and it is told as a kill")
+	assert_eq(carriers.carriers_disabled, 1)
+	assert_eq(int(facts.counts[&"capitals_destroyed"]), 1, "a mission counts it destroyed")
+	assert_null(run.departure, "it opens no point to leave by")
+	assert_true(cap.is_inside_tree() and cap.visible, "the wreck stays in play")
+	assert_eq(carriers.free_count(), carriers.size() - 1, "not back in its pool")
 	assert_false(cap.pads.has_power())
 	assert_eq(cap.pads.launch_all(), 0, "no power: nothing leaves its cradles")
 	assert_eq(cap.pads.scramble(), 0)
-	await _fly(30.0)
-	assert_eq(cap.pads.docked_count(), 2, "they stay clamped to the hulk")
+	assert_eq(cap.pads.returning_count(), 0, "the one coming home is let go: it fights on")
+	await _fly(10.0)
+	assert_eq(cap.pads.docked_count(), 2, "the docked ones stay clamped to the hulk")
 	assert_eq(cap.pads.launches, launched)
-	assert_eq(carriers.runs().size(), 1, "its raid goes no further, and is not over while the hulk is there")
-	assert_null(run.departure, "it opens no point to leave by")
+	cap.damageable.kill()
+	await _fly(1.0)
+	assert_true(cap.damageable.hull.destroyed, "the wreck can still be shot apart")
+	assert_eq(cap.pads.lost_docked, 2, "its clamped fighters go with it")
+	assert_eq(int(facts.counts[&"capitals_destroyed"]), 1, "and that is no second kill")
+	assert_eq(carriers.free_count(), carriers.size(), "destroyed, it is its pool's again")
 
 
 func test_its_bay_door_stays_open_while_anyone_holds_it() -> void:

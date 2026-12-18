@@ -25,6 +25,7 @@ func _register() -> void:
 		&"used": {"get": func() -> int: return jumps.carriers_used, "doc": "Carriers brought in so far"},
 		&"fighters": {"get": func() -> int: return jumps.fighters_brought, "doc": "Fighters brought through a carrier's point so far"},
 		&"departed": {"get": func() -> int: return jumps.carriers_departed, "doc": "Carriers gone back through their own point so far"},
+		&"disabled": {"get": func() -> int: return jumps.carriers_disabled, "doc": "Carriers left dead in space by their raids so far (kills)"},
 		&"state": {"get": func() -> String: return jumps.runs()[-1].state_name() if not jumps.runs().is_empty() else "none",
 				"doc": "The newest carrier's state: arriving, holding, standoff, fleeing or leaving (none with no carrier at work)"},
 		&"flee": {"get": func() -> String: return String(jumps.runs()[-1].flee_reason) if not jumps.runs().is_empty() else "",
