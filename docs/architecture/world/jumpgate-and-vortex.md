@@ -101,7 +101,7 @@ Part of [World and long-term architecture](../world.md): §19.10, §19.14 to §1
   take in one call. Console `gate shots <approach>,<mouth>|arrive:<id>|auto` pins the opening takes for captures; provider `gate.shots`
   lists the last jump's takes.
 - **Aborting an autopilot (M8-T32, maintainer 2026-11-19).** One rule for every autopilot, `AutopilotAbort` (Main's child): while
-  the gate jump lines up and runs in (`JumpgateHost.abort_offered`, until the ship is in the vortex's funnel) or docking approaches
+  the gate jump lines up and runs in (`JumpgateHost.abort_offered`, until `ABORT_QUIET_S`, 1 s, before the ship reaches the mouth: the abort ends with its prompt and a hold under way lapses, Q154) or docking approaches
   and flies the lane (`DockingDirector.abort_offered`, until the inner doors), X's hold runs the abort at
   `data/controls/autopilot_abort.json`'s 1 s instead of the interaction's 2 s; its prompt (`HOLD X / SHIFT / MOUSE 4: ABORT`, the
   live bindings) and bar sit on their own layer over the cinematic (`SkipPrompt`). The abort cancels the jump or the visit where

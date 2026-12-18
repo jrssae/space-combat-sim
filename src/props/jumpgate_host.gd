@@ -15,6 +15,8 @@ const NODE_NAME: StringName = &"JumpgateHost"
 const FALLBACK_DISTANCE_M: float = 50000.0
 ## Where the hidden ship waits while away: behind the gate on its axis, out of every path.
 const PARK_BEHIND_M: float = 3000.0
+## The abort, and its prompt with it, ends this long before the ship reaches the mouth (Q152, Q154), s.
+const ABORT_QUIET_S: float = 1.0
 ## Lit layer of the flash and the fade: over the HUD and the letterbox (39), under the console.
 const FADE_LAYER: int = 60
 
@@ -231,26 +233,40 @@ func start_jump(through: Jumpgate = null) -> String:
 	return ""
 
 
-## Whether the pilot may abort the jump now (M8-T32): while it lines up and runs in, until the ship is in the vortex's funnel.
+## Whether the pilot may abort the jump now (M8-T32): while it lines up and runs in, until `ABORT_QUIET_S` before the ship reaches
+## the mouth (Q154: the abort ends with its prompt, and a hold under way then lapses). Never again after that: not in the funnel,
+## nor in the tick its passage ends at the ring (Q147), before the jump moves on to the flash.
 func abort_offered() -> bool:
-	if not jump.is_active() or services == null or not services.player_alive:
+	if not jump.is_active() or services == null or not services.player_alive or _went_through:
 		return false
 	if jump.state != GateJump.State.LINE_UP and jump.state != GateJump.State.RUN_IN:
 		return false
 	var transits: VortexTransits = VortexTransits.of(services.world)
-	return transits == null or not transits.is_passing(services.ship)
+	return (transits == null or not transits.is_passing(services.ship)) and not _past_abort_point()
+
+
+# Whether the ship is in its last `ABORT_QUIET_S` before its center reaches the mouth's plane, closing on it (Q152, Q154: there it
+# already looks in the vortex; no prompt and no abort).
+func _past_abort_point() -> bool:
+	if jump_gate == null or not is_instance_valid(jump_gate):
+		return false
+	var ship: Ship = services.ship
+	var short_m: float = -jump_gate.local_of(ship.global_position).z
+	var closing_mps: float = (ship.linear_velocity - services.world.rest_velocity()).dot(jump_gate.global_basis * jump_gate.departure_forward)
+	return closing_mps > 0.0 and short_m <= closing_mps * ABORT_QUIET_S
 
 
 ## The pilot's abort (`AutopilotAbort`): the jump ends where the ship is, with its velocity; its shots stop and the controls come
 ## back. "" or why not.
 func abort() -> String:
 	if not abort_offered():
-		return "no jump to abort, or the ship is in the vortex"
+		return "no jump to abort, or the ship is within a second of the mouth"
 	cancel_jump("aborted by the pilot")
 	return ""
 
 
-## Whether A may skip the way in now (Q136): while the jump lines up and runs in, until the ship is in the vortex's funnel.
+## Whether A may skip the way in now (Q136): while the jump lines up and runs in; the skip and its prompt end with the abort,
+## 1 s before the mouth (Q154).
 func skip_offered() -> bool:
 	return abort_offered()
 
