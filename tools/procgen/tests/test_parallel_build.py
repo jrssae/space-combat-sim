@@ -66,6 +66,10 @@ class ParallelFailureTests(unittest.TestCase):
         fork = mock.patch.object(cli, "_pool_context", lambda: multiprocessing.get_context("fork"))
         fork.start()
         self.addCleanup(fork.stop)
+        # Fake assets: the NumPy guard (tested in test_numpy_check) stays out of the way on any NumPy.
+        guard = mock.patch("tools.numpy_check.problems", return_value=[])
+        guard.start()
+        self.addCleanup(guard.stop)
 
     def test_a_failing_asset_is_named_and_the_rest_build(self) -> None:
         fakes = {i: make_fake([], i, fail=(i == "bravo")) for i in ("alpha", "bravo", "charlie")}

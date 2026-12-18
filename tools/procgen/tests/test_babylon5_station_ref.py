@@ -270,6 +270,8 @@ class LeftOutTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.enterContext(mock.patch.object(station, "MODEL_FILE", station.MODEL_DIR / "not_here.fbx"))
+        # Nothing is built here, so the NumPy guard (tested in test_numpy_check) stays out of the way on any NumPy.
+        self.enterContext(mock.patch("tools.numpy_check.problems", return_value=[]))
 
     def _run(self, *argv: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()

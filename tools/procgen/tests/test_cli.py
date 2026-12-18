@@ -102,6 +102,11 @@ class BuildTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.out = Path(self._tmp.name)
         self.calls: list[tuple[str, int, Path]] = []
+        # These tests drive the CLI with fake assets, so the NumPy guard (tested in test_numpy_check) stays out of the way
+        # on machines whose NumPy is not the asset-building one, such as the Windows and macOS runners.
+        guard = mock.patch("tools.numpy_check.problems", return_value=[])
+        guard.start()
+        self.addCleanup(guard.stop)
 
     def fakes(self, **special):
         ids = ("charlie", "alpha", "bravo")
