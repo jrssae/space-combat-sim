@@ -1,142 +1,146 @@
 # `raider_strike_carrier` (M10-T19)
 
-**The 293 m build (M10-T148, flown since M10-T122):** `raider_strike_carrier` draws the carrier at 293.2 m with its source
-model's own faces (`assets/raider_strike_carrier.py` on `parts/raider_carrier_hull.py` and `parts/raider_carrier_source.py`; the
-model under Git LFS in `assets/source/raider_strike_carrier/`); see `docs/research/stl-as-the-model.md` and
-`docs/milestones/m10/T122.md`. The rest of this page still describes the 112 m M10-T19 build it replaced, whose generator is
-gone; M10-T122 rewrites it with the carrier's docs.
+The raiders' carrier as built: the **293.2 m** hull drawn from its reference model's own faces (M10-T148), flown as a
+`CapitalShip` since M10-T122 (Q155). No weapons (Q25): its fighters are its weapons. The decisions are in
+`docs/milestones/m10/T122.md`, the STL path in `docs/research/stl-as-the-model.md`, the shape in `docs/design-references.md`
+("Raider strike carrier"). The 112 m build of M10-T19 (procedural, show green) is gone with its generator; its notes are in this
+page's git history.
 
-**In the game since M10-T122 (Q155):** a `CapitalShip` on the capital framework, no longer a stand-in class (the game side is
-`docs/architecture.md` §19.18 and `docs/architecture/capital-ships.md`): 111 000 t, 2 m/s2 from its mains, no retros (it turns
-about to brake), 2 m/s2 of side thrust, 36 degrees a second, 10 000 hull points, jump capable; 18 cradles as `ship.pads`, each
-on a damage section; a Brezebel docks inside its bay; outside a raid it carries 18 fighters and launches 6 to 18 of them
-(`CarrierComplement`). "In the game" below is the 112 m build's.
-
-The 112 m build stood on `parts/raider_carrier.py`, `styles/raider_capital.py` and `parts/layouts.py` (`raider_carrier`). The shape is described in `docs/design-references.md`, "Raider strike carrier".
-No weapons (Q25): its fighters are its weapons.
+| What | Where |
+|---|---|
+| Generator | `tools/procgen/assets/raider_strike_carrier.py` (`GENERATOR_VERSION` 4) |
+| The model in the ship frame, with the game's edits | `tools/procgen/parts/raider_carrier_source.py`, on `tools/procgen/core/stl_clean.py` |
+| Shells, bay, door, lamp and glow points | `tools/procgen/parts/raider_carrier_hull.py`, `tools/procgen/parts/raider_carrier_shells.py` |
+| Paint | `tools/procgen/styles/raider_capital.py` |
+| Measured table and its script | `tools/procgen/parts/raider_carrier_data/shells.json`, `tools/refview/raider_carrier_measure.py` |
+| Reference model (Git LFS; credit in `docs/third-party.md`) | `assets/source/raider_strike_carrier/Rader_strike_carrier.stl` |
+| Tests | `tools/procgen/tests/test_raider_strike_carrier.py` (a build takes about 10 minutes) |
 
 ### Measurements
 
 | | |
 |---|---|
-| Reference | `Rader_strike_carrier.stl`, mapping `--right=+y --up=+z --aft=+x` |
-| Up | +z, confirmed: the sensor housing over the hangar mouth, three cradles stacked at twelve o'clock, the skirt fins under the boxes' stern (how the painted print stands on its base). Shown on the look sheet |
-| Length | **112 m** (Q26; the maintainer, 2026-11-15: about 110 m, following the painted print). A docked Delta-V overhangs its pad out to the line of the clamp pins: the pins' tips are 15.24 % of the length apart, the span is 17 m (17 / 0.1524 = 111.5 m) |
-| Span, height | 85.5 m, 84.3 m (the reference's box at 112 m: 85.6 and 84.5) |
-| Cradles | **18**: 9 on the outer ring, 6 on the mid ring, 3 on the drum's first collar |
-| Triangles | 10 440 (budget 20 000); Godot's importer adds the levels of detail |
-| Atlas | 4 096 px, 7.1 cm a texel; low and high texture sets |
-| Video memory | 54 MB for the hull with its maps (447 to 501 MB in the look scene), measured on oscar's R9 280X, not the target GPU |
-| Mass (informational) | 13 550 t from the skin's area at 260 kg/m2; the game's value is the capital class's (below) |
+| Reference | `Rader_strike_carrier.stl` ("Badhaircut55", CC BY-NC-SA 4.0), mapping `--right=+y --up=+z --aft=+x` |
+| Length | **293.2 m**, the one published figure (the maintainer, 2026-12-14; replaces Q26's 112 m) |
+| Span, height | 224.2 m, 221.2 m (the model's own box at that length) |
+| Triangles | 57 078 (the cruiser's budget is 60 000); the hall's 70 more are a second file on the interior layer |
+| Far mesh | 4 354 triangles from 2 316 m, outline IoU 0.970 top, 0.966 side, 0.979 front; it also draws the HUD's wireframe |
+| Atlas | 4 096 px, 25.8 cm a texel, 65 % filled; 56 MB of textures (16 MB for the low set) |
+| Mass | 111 000 t, the generator's estimate and the game's value (`assets/ships/raider_strike_carrier.tres`) |
+| Body frame | the origin is the centre of mass: the bow is at z -145.1, the model's axis at y +4.75 |
 
-Every proportion in `parts/raider_carrier.py` is a percentage of the length read off the reference, so the length is
-the one free number (`CarrierSpec.length_m`). The first build was 144 m (the span fitted to the pad's own wide edge);
-the resize changed no proportion.
+**Cradles**, eighteen, the model's own heads at their full size (the maintainer, 2026-12-17). Stations are from the bow, clock
+angles seen from the bow, from up, both sides unless 0 or 180:
 
-**Cradles**, as fractions of the length from the bow spikes' tips, and at 112 m. Clock angles are seen from the bow, from
-up, both sides unless 0 or 180:
-
-| Ring | Arm's station | Pad centre's station | Pad's outer face from the axis | Clock angles | Count |
+| Ring | Section | Pad face from the axis | Station | Clock angles | Count |
 |---|---|---|---|---|---|
-| drum (first collar) | 0.127 (14.2 m) | 0.171 (19.2 m) | 0.235 (26.3 m) | 0, 120 | 3 |
-| mid ring | 0.214 (24.0 m) | 0.258 (28.9 m) | 0.306 (34.3 m) | 0, 60, 120, 180 | 6 |
-| outer ring | 0.298 (33.4 m) | 0.343 (38.4 m) | 0.377 (42.2 m) | 0, 40, 80, 120, 160 | 9 |
+| drum (its arms) | `drum` | 69.2 m | 50.4 m | 0, 120 | 3 |
+| mid ring | `ring_mid` | 89.7 m | 75.3 m | 0, 60, 120, 180 | 6 |
+| outer ring | `ring_outer` | 110.8 m | 100.3 m | 0, 40, 80, 120, 160 | 9 |
 
-A pad is 13.2 m wide at its forward edge, 9.9 m at its aft edge, 3.3 m deep and 1.6 m thick; its clamp pins' tips are
-17.1 m apart and lie below the pad's outer face, so a wing rests over them. The pins were not moved or shortened.
+A pad's face is 34.7 x 8.7 m, its clamp pins about 45 m apart, under a raider of 16.0 x 7.4 m (M10-T152).
+
+**Two measured deviations from the reference,** both applied to it before it is scored:
+
+- **The bay is widened by 1.12** about the drum's axis and its back wall moved aft, so the Brezebel (60.0 x 39.1 x 25.4 m)
+  docks inside: the mouth is 46.3 x 30.8 m clear (the reference's 41.3 x 28.9 m), the hall 48.6 m wide, 31.6 m high above
+  its deck and 63.1 m deep (`raider_carrier_measure.BAY_WIDEN`, `BAY_WALL_Z`). It cannot be wider: the channels down the
+  drum's sides leave a 1.7 m wall.
+- **The mouth's frame is repaired:** six faces missing in the file are added (`raider_carrier_measure.frame_bridges`).
 
 ### Hardpoints
 
-The ships' contract (`docs/assets-civilian.md`, "Hardpoints") with no muzzles, turrets or RCS, plus:
+The capital contract (`docs/assets-capital/shared.md`), with no muzzles, turrets, weapons, RCS or rotors:
 
 - **`cradles[]`**, eighteen, named `<ring>_<clock>` with `_l` or `_r` off the centre line (`outer_040_r`, `mid_180`,
-  `drum_120_l`): `ring`, `clock_deg` (positive to starboard), `position` (on the pad's outer face, 1 m forward of its centre, so a docked fighter's tail stays clear of the next
-  ring's arm),
-  `forward` (the docked fighter's nose: the carrier's bow, `[0, 0, -1]`), `up` (its back: straight out from the axis),
-  `approach_from` (60 m out along `up`), `approach` (the way it comes in: `-up`) and `release` (the way it leaves: `up`).
-  A docked fighter rests its belly on `position` with its own box centred over it; the game adds the fighter's belly
-  offset from its own bounds (`LookScene.docked_transform` does this for the look sheet). A Delta-V's box (17 x 2 x
-  7.2 m) comes down from 60 m onto every cradle without touching a collision shape, and rests within 0.1 m of its pad
-  (a test, at 112 m).
-- **`pods[]`**: one, `main`, on the axis at the bell's mouth (station 0.970), exhaust aft, radius 2.5 m. No retro engine
-  is modelled; how the carrier brakes and turns is stage 2's flight model.
-- **`jump_point`**: 250 m ahead of the bow on the axis, facing forward, mouth radius 100 m (the hull's half diagonal is
-  60 m).
-- **`nav_lights`**: red and green on the boxes' outer flanks, white on the slab's top, a lamp over the spine, and the
-  hangar mouth's glow as the `cabin` light. **`cockpit_camera`**: the sensor housing's bow face, looking forward.
-- **`chunks[]`**: `drum`, `ring_mid`, `ring_outer`, `core`, `box_l`, `box_r`, each with a joint. A ring's cradles and
-  spokes go with their ring; the drum's cradles, spikes and bow fittings with the drum; the spine, centre section and
-  engine cluster are the core.
+  `drum_120_l`): `section` (the damage section it stands on and is lost with), `ring`, `craft` (`raider_fighter`),
+  `position` (on the pad's face), `forward` (the docked fighter's nose: the carrier's bow), `up` (its back: straight out
+  from the axis), `approach_from` (60 m out along `up`), `approach` and `release`. A test brings a raider down onto every
+  cradle clear of the collision shapes.
+- **`bays[]`**: one, `bay_dock`, in the drum: one berth for visiting craft only (`centauri_brezebel`, `ea_shuttle`,
+  `ea_atmo_shuttle`, `centauri_shuttle`), `mouth_m` 48.56 x 31.64, `aperture_m` 46.25 x 30.79, `depth_m` 63.09. The
+  carrier's own fighters never use it.
+- **`doors[]`**: `bay_dock_door`, a roll-up shutter across the bore 0.6 m behind the mouth's frame: 48.6 x 31.6 m, 35 slats,
+  8 s to roll, in the hull's plating color.
+- **`lights[]`**: `bay_dock_light`, one dim white lamp in the middle of the hall (energy 6, attenuation 0.8, specular 0,
+  `steady`: lit with the door shut too, since the bridge looks into the hall), on the interior layer only;
+  `bay_dock_glow`, a dim red glow in the hall's four corners (level 0.28, fading over 14 m, with the hall's outline and
+  corners), not a light; port red and starboard green on the boxes' flanks, a white lamp on the bridge housing, an orange
+  beacon over the reactor.
+- **`engines[]`** and **`pods[]`**: one, `main`, on the axis at the bell's mouth, exhaust aft, radius 6.76 m. No retro and
+  no side nozzle is modelled.
+- **`jump_point`**: 650 m ahead of the bow on the axis, mouth radius 260 m (the hull's far radius is 174 m).
+- **`cockpit_camera`**: on the bridge's gallery on the hall's back wall, in its upper third, looking out through the mouth.
+- **`chunks[]`**: one per section, each with a joint.
 
-### Collision
+### Sections and collision
 
-One piece per break-up chunk, 162 shapes in all, inside the carrier's budget (64 shapes a piece, 32 points a hull):
+Ten damage sections, each one break-up chunk and one collision piece; 166 shapes in all, inside the budget (64 shapes a
+piece, 32 points a hull):
 
-| Piece | Shapes | What they are |
-|---|---|---|
-| `drum` | 31 | the drum (a 16-sided hull), the rim in 10 sectors, the sensor housing, 10 spikes, 3 cradles |
-| `ring_mid` | 34 | the ring in 12 sectors, 2 spokes (a capsule and a block each), 6 cradles |
-| `ring_outer` | 47 | the ring in 16 sectors, 2 spokes, 9 cradles |
-| `core` | 30 | spine, slab, 2 beams, 4 bars, 16 pipe elbows, engine mount, 4 tanks, engine and bell |
-| `box_l`, `box_r` | 10 each | the body and the nose (hulls of their outlines), the bow plate, 2 housings, the fitting, 4 skirt fins |
-
-A cradle is three shapes: a capsule for the arm, a box for the beam, a box for the pad with its clamp pins. The hangar
-slats are not cut into the boxes' collision (they are 2 m deep recesses).
-
-Coverage at the default 0.5 m surface spacing, at 112 m: **covered 1.0** with tolerance 1.0 m (worst gap 0.54 m: the
-bell's petals and the clamp pins' links stand proud of their shapes), **within reach 1.0** with reach 2.5 m (worst
-excess 1.57 m; the same after M8-T07 moved it onto M7's builder). Each hull shape has a hit volume, its tightest box: the
-game's hit sweeps know boxes and capsules only, so bolts and rams meet the box while Jolt collides with the hull itself. The rings' openings are open (a test probes points between the drum, the mid ring and the outer
-ring).
-
-### Fidelity (Q10)
-
-```
-.venv/bin/python3 -I tools/refview/compare.py references/Rader_strike_carrier.stl raider_strike_carrier --length 112 --right=+y --up=+z --aft=+x
-```
-
-| View | IoU | | Dimension | Mesh / STL |
+| Section | Kind | Hull share | Shapes | Holds |
 |---|---|---|---|---|
-| top | 0.979 | | length | 1.000 (112.0 / 112.0 m) |
-| side | 0.969 | | width | 0.998 (85.5 / 85.6 m) |
-| front | 0.981 | | height | 0.998 (84.3 / 84.5 m) |
+| `drum` | hangar | 0.16 | 55 | the bay, its door, lamp and glow, 3 cradles |
+| `bridge` | bridge | 0.04 | 2 | the housing over the mouth, the gallery, the top lamp |
+| `ring_mid` | structure | 0.08 | 28 | 6 cradles |
+| `ring_outer` | structure | 0.10 | 34 | 9 cradles |
+| `spine` | structure | 0.05 | 1 | |
+| `reactor` | reactor | 0.14 | 8 | the stern beacon |
+| `box_r`, `box_l` | habitat | 0.14 each | 12 each | the flank lamps |
+| `fuel` | fuel | 0.06 | 4 | |
+| `engine` | engine | 0.09 | 10 | the main engine |
 
-Verdict: PASS, with no shift. The bar is 0.90 a view and 10 % a dimension.
+Coverage at 0.98 m surface spacing: **covered 1.0** with tolerance 1.0 m (worst gap 0.77 m), **within reach 1.0** with reach
+2.5 m (worst excess 2.32 m). Each hull shape has a hit volume, its tightest box: bolts and rams meet the box while Jolt
+collides with the hull itself.
 
-### Surface: show green (the maintainer, 2026-11-15)
+### Fidelity
 
-The standing rule: colours and texture from show images of this ship and of the raiders. The maintainer chose option A,
-"show green", from three candidates on the first option sheet (B, the Delta-V's worn grey-brown all over, and C, a paler
-salvaged grey-green, were dropped and are no longer in the code). `styles/raider_capital.py` holds it:
+Against the raw STL (the A/B of M10-T148, 2026-12-16): silhouette IoU **0.999** top, **0.989** side, **0.990** front; length,
+span and height 1.000. The bar is 0.90 a view and 10 % a dimension. The per-region harness passed 6 of 12 regions then, all
+failures on one three-quarter bow camera (`docs/research/stl-as-the-model.md`); the recipe's independent review and flicker
+pass are still to come (`docs/milestones/m10/T122.md`). The hull is one piece with no flicker or bleed by its own test.
+
+### Surface: steel grey, brick plating (the maintainer, 2026-12-14)
+
+Look A of `styles/raider_capital.py`, read off two show frames of the carrier bow-on (nothing of them is copied). The game's
+key light is warm, so the paints are bluer than they read when lit:
 
 | Part | Paint |
 |---|---|
-| flanks, drum, the rings' bands | dark green, #3E5647 |
-| decks, the slab, the tanks | dark grey, #4A504B (first #858A84, which washed out under a square-on sun) |
-| structure: rings, arms, beams, recesses, the bow face | dark olive, #3B4239 |
-| cradle pads | the raiders' ochre, #8C6A32 |
-| lit hangar slats | pale green #9CA894, glowing at 0.35 (first #DDE6D4 at 1.6, which bloomed to plain white) |
-| engine | dark metal, a yellow-white throat glow |
+| the box hulls, the drum | steel grey #4A5361, its panels #5B6675 |
+| the rings, the cradle arms, the spine | a lighter blue-grey steel #4B5F78, bare enough to catch a highlight (metallic 0.6) |
+| recesses | near black #232C36 |
+| a cradle pad's face | #39424D |
+| the hall | matte dark steel (roughness 0.9), so its dim lamp shows it |
+| lit slats | cool white #C9D2DC, glowing at 0.35 |
+| engine | dark metal, the raiders' yellow-white glow |
 
-Plating: big plates (9 x 6 m fields, cut twice), frames every 7.5 m, little plate to plate tone, light wear. The low
-texture set draws the boxes' slope breaks and belt and the drum's and the rings' quarter joints; the high set adds the
-frame lines, the plating with its tone, sheen and grime, and small proud hatches.
+Plating: bricks of 6 x 3 m cut twice, frames every 6 m, light tone, grime and sheen. Look B (dark blue-grey steel) is kept
+in the file and not built.
 
-Sheets (gitignored, `references/screenshots/M12-T19 raider strike carrier/`): `look_sheet.png` (three quarters on from
-50 m, 500 m and 5 km, then port, top and front, a Delta-V docked on the top outer cradle for scale), made with
-`scripts/hull_sheet.sh raider_strike_carrier "<folder>"`. The first sheets (144 m, the three options) are in the
-subfolder `stage 1 (144 m, options)`.
+### In the game
 
-### In the game (M12-T19 stage 2)
+A `CapitalShip` on the capital framework (`docs/architecture.md` §19.18; `docs/architecture/capital-ships.md`), spec
+`assets/ships/raider_strike_carrier.tres`:
 
-`docs/architecture.md` §19.18. The hull is the capital class `strike_carrier` with `assets/ships/raider_strike_carrier.tres`:
-13 500 t, 2 m/s2 of thrust, a 4 degree a second turn, 10 000 hull points, jump capable. Jolt collides with the 162 shapes
-(the hulls as convex polygons); bolts and rams meet the same shapes with each hull as its bounding box. The cradles drive
-`CarrierDock`: `position`, `forward` and `up` place a docked Delta-V, and `approach_from` is where a returning one is taken
-over by its cradle. The `jump_point` anchor is where it opens the point it leaves through.
+- **Flight:** 111 000 t, 2 m/s2 from its main engine, no retros (it turns about to brake), 2 m/s2 of side thrust, 36 degrees
+  a second at all times. A 180-degree turn takes about 6.0 s and ends 9.8 degrees past its heading, within 5 degrees after
+  6.2 s. 10 000 hull points; it opens its own jump point.
+- **Damage:** the ten sections above, a hulk once it is disabled (a kill for a raid and a mission; the wreck
+  stays), then the break-up by chunk. A lost section loses its cradles and kills the fighters clamped on it.
+- **Cradles** (`CarrierDock` as `ship.pads`): a docked raider is out of play and drawn on its pad; a launch pushes it
+  straight out, a recall draws it in from `approach_from`. In a raid `CarrierJumps` brings six; outside one the carrier
+  carries 18 and launches 6 to 18 at a hostile within its brain's reach (`CarrierComplement`).
+- **Bay:** a Brezebel or a shuttle docks inside on the bay's traffic control. `CarrierBayDoors` opens the door while a
+  craft launches, comes home or uses the bay, and shuts it 6 s after the last; the red corners show as far as the door is
+  open (`BayGlow`, unlit patches, none of the light rig's slots), times the ship's power.
+- **Console:** `carrier`, the providers `carriers` and `capital` (`info.md`).
 
 ### Open for the human tester `(H)`
 
-- Whether the 7 cm texel reads well enough from 50 m before T05's shared detail layer.
-- The decks' sheen: square-on to the sun a deck shows one bright highlight; the plating stays readable beside it.
-- VRAM and frame cost on the target GPU (the sheets were shot on oscar's R9 280X).
+- The flying feel: the flip to brake and the weave while it stands off.
+- The hulk and the break-up; the hulk's slats read white in the sun (paint: their emission is off).
+- The engine's plume is faint at this size.
+- The door, the lamp and the red corners seen in play (their sheets are approved).
+- Sounds: every slot is `none` until the A/B listening.
