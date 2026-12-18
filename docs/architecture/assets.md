@@ -3,7 +3,31 @@
 ## 9. Asset pipeline (`tools/procgen`)
 
 All assets come from committed generator code (D17). Generators are deterministic (`--seed`, default 42) and
-CPU-only Python with NumPy. The heavy builds (the station, the big capitals) need up to about 7 GB each (`PEAK_MB` in
+CPU-only Python with NumPy. They build the same bits on every x86-64 Linux machine, because parity fixtures recorded on one
+machine are checked against assets CI builds on another, and CI's runners vary (AMD Zen 3 and Zen 4, Intel, with and without
+AVX-512). Four rules hold that:
+- **NumPy without BLAS.** A PyPI NumPy carries OpenBLAS, which picks its kernels by CPU, so matrix products and `linalg` round
+  differently per machine; forcing its core type (`OPENBLAS_CORETYPE`) segfaults on Zen 4. `scripts/build_numpy_noblas.sh`
+  builds the pinned NumPy without BLAS in a pinned manylinux container (one compiler for CI and every machine), and
+  `tools/numpy_check.py` makes the asset build refuse any other NumPy. The script is Linux x86-64 only (docker or podman):
+  Windows and macOS take the built assets as an artifact and never build them; one that did would need such a NumPy built
+  for it, and nothing checks that its bits match Linux's.
+- **No AVX-512 loops.** `tools/__init__.py` turns NumPy's AVX-512 loops off before NumPy loads (`NPY_DISABLE_CPU_FEATURES`):
+  they round exp, log, tan, power and sorts differently from the AVX2 ones.
+- **Portable math.** glibc's `hypot`, `cbrt`, `sinh`, `cosh` and `tanh` differ between releases (Fedora's and Ubuntu's), so
+  generators call `core/portable_math.py` instead of `np.hypot`, `np.cbrt`, `math.tanh` and their kin (a test forbids the raw
+  calls; `math.hypot` is CPython's own and allowed). Decisions that can tie exactly (thinning, hull corners) read rounded
+  values and keep a canonical order, so a stray last bit changes no mesh.
+- **Authored hulls keep every corner.** A hull holds at most 32 corners; when a part has more, the corner search would cut
+  through mirrored corners that tie, and which it kept would be arbitrary. `collision.convex_points` refuses that (`TieCut`):
+  such a part gives its own collision points (`capital_solids.convex(..., collision_points=)`, `prism(..., collision_outline=)`),
+  few enough to keep, holding its mesh. Hulls that approximate a mesh or join shapes (merges, loft groups, the station's
+  pieces, a part's own vertices) drop corners by design and pass `strict=False`; the coverage checks measure them.
+
+A PNG's pixels match everywhere, but its deflate bytes depend on the Python's zlib build (Fedora's links zlib-ng, Ubuntu's the
+classic zlib), so a texture's file can differ between machines while what Godot imports from it does not.
+
+The heavy builds (the station, the big capitals) need up to about 7 GB each (`PEAK_MB` in
 `tools/procgen/assets/__init__.py`). The layout (the full table is in `tools/procgen/README.md`,
 "Layout"):
 

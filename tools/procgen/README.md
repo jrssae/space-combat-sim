@@ -61,6 +61,10 @@ tests/                  unittest: core, parts, CLI, and every asset
 
 - **Deterministic.** Take randomness only from `ctx.rng()` (that is `numpy.random.default_rng(ctx.seed)`) or a
   named, independent sub-stream `ctx.rng("stars")`. No wall clock, no environment, no timestamps in outputs.
+- **The same bits on every machine** (`docs/architecture/assets.md` section 9): run on NumPy built without BLAS
+  (`scripts/build_numpy_noblas.sh --install`; the build refuses another), never call `np.hypot`, `np.cbrt` or the hyperbolic
+  functions (use `core/portable_math.py`; `test_portable_math` checks), and let ties break on rounded values in a fixed order.
+  A part whose hull would have more than 32 corners gives its own collision points (`TieCut` says which).
 - **Godot frame.** Author in metres with +X right, +Y up, -Z forward. A hull is re-centred on the centroid of its surface
   samples; meshes, maps and hardpoints share that frame.
 - **The textured mesh.** Hulls are written with `core.textured_mesh.write_textured_mesh`: one `.glb` (primitive 0 the opaque

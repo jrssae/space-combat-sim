@@ -220,6 +220,7 @@ Set up and test in this order: `scripts/setup_godot.sh` (installs the pinned God
 `pip install pillow` for the reference Babylon 5), `scripts/gen_assets.sh` (builds `assets/generated/`; refuses any other NumPy),
 `scripts/run_tests.sh` (must exit 0). Run `git lfs install` once per machine before cloning or pulling: the Babylon 5 source model
 (`assets/source/babylon5_classic/`) is under Git LFS, and in a checkout without it (`git lfs pull` fetches it) that asset is skipped.
+The shared checkout's `.venv` already holds the NumPy without BLAS; a PyPI NumPy there makes every asset build refuse to run.
 
 ```
 scripts/setup_godot.sh
