@@ -2,6 +2,8 @@
 without BLAS (docs/architecture/assets.md section 9). A NumPy with OpenBLAS picks its kernels by CPU, so its matrix products give
 other last bits on another machine and the generated meshes drift.
 
+It also checks that NumPy's AVX-512 loops are off (``tools/__init__.py``).
+
 ``python -m tools.numpy_check`` prints the problems and exits 1 if there are any; the asset build and scripts/run_tests.sh run it.
 """
 
@@ -10,6 +12,8 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+
+from tools import NUMPY_AVX512
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "build_numpy_noblas.sh"
 FIX = "run scripts/build_numpy_noblas.sh --install"
@@ -41,9 +45,13 @@ def problems() -> list[str]:
     want = pinned_version()
     if np.__version__ != want:
         out.append(f"NumPy {np.__version__} is installed, the asset tools need {want} without BLAS: {FIX}")
-    blas = blas_of(np.show_config(mode="dicts"))
+    config = np.show_config(mode="dicts")
+    blas = blas_of(config)
     if blas is not None:
         out.append(f"NumPy is built with BLAS ({blas}), whose kernels round differently per CPU: {FIX}")
+    on = [name for name in config.get("SIMD Extensions", {}).get("found", []) if name in NUMPY_AVX512]
+    if on:
+        out.append(f"NumPy runs its AVX-512 loops ({' '.join(on)}): it loaded before the tools package could turn them off")
     return out
 
 
