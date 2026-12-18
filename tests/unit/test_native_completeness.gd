@@ -55,6 +55,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/voice_rows.rs": "ScsSimCore methods",
 	"res://native/src/turret_rows.rs": "ScsSimCore methods",
 	"res://native/src/turret_rows/interceptors.rs": "ScsSimCore methods",
+	"res://native/src/turret_rows/rig_api.rs": "ScsSimCore methods",
 	"res://native/src/brain.rs": "the ScsBrains class: the brain host",
 	"res://native/src/brain/describe.rs": "ScsBrains methods",
 	"res://native/src/brain/hosted.rs": "ScsBrains methods",
