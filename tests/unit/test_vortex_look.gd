@@ -113,7 +113,7 @@ func test_every_jump_point_opens_on_the_starburst_and_closes_on_its_round_flash(
 	assert_gt(heart, 1.5 * float(burst.get_shader_parameter(&"ray_gain")) * rays.z, "a white centre brighter than its rays")
 	assert_gte(float(burst.get_shader_parameter(&"ray_count")) + float(burst.get_shader_parameter(&"thin_count")), 20.0,
 			"20 rays or more")
-	assert_between(JumpVortex.BURST_MAX, 0.12, 0.3, "about a fifth of the open vortex")
+	assert_between(VortexBurst.MAX_SIZE, 0.12, 0.3, "about a fifth of the open vortex")
 	for from: Vector3 in [Vector3(0.0, 0.0, -2000.0), Vector3(1400.0, 300.0, -1400.0)]:
 		for own_point: bool in [true, false]:
 			for way: JumpVortex.Direction in [JumpVortex.Direction.ARRIVAL, JumpVortex.Direction.DEPARTURE]:
@@ -141,7 +141,7 @@ func _check_opening(from: Vector3, own_point: bool, way: JumpVortex.Direction, b
 		var shown: float = (vortex.funnel.get_instance_shader_parameter(&"vortex_state") as Vector4).x
 		if vortex.flash_quad.visible:
 			drawn += 1
-			assert_lte(vortex.burst_share, JumpVortex.BURST_MAX + 1e-4, "%s: never more than its size" % what)
+			assert_lte(vortex.burst.share, VortexBurst.MAX_SIZE + 1e-4, "%s: never more than its size" % what)
 			# On the funnel's axis always, its core going back from the mouth's centre with the funnel's base, never forward.
 			assert_almost_eq(Vector2(vortex.flash_quad.position.x, vortex.flash_quad.position.y), Vector2.ZERO, Vector2.ONE * 1e-3)
 			assert_almost_eq(vortex.flash_quad.position.z, vortex.funnel.scale.z, 0.01, "%s: on the base at %.2f s" % [what, at])
@@ -151,18 +151,19 @@ func _check_opening(from: Vector3, own_point: bool, way: JumpVortex.Direction, b
 			back = vortex.flash_quad.position.z
 			var walls: Vector4 = vortex.funnel.get_instance_shader_parameter(&"vortex_rays")
 			if vortex.funnel.visible and size_at_unfold < 0.0:
-				size_at_unfold = vortex.burst_share / JumpVortex.BURST_MAX
-				assert_almost_eq(shown, vortex.burst_share, 0.02, "%s: the funnel starts at the star's size" % what)
+				size_at_unfold = vortex.burst.share / VortexBurst.MAX_SIZE
+				assert_almost_eq(shown, vortex.burst.share, 0.02, "%s: the funnel starts at the star's size" % what)
 			# Its rays shoot forward and become the funnel's walls: the same rays, passing from the star onto the walls, never
 			# both out at once.
 			assert_almost_eq(Vector2(walls.z, walls.w), Vector2(state.z, state.w), Vector2.ONE * 1e-4, "%s: the same rays" % what)
-			assert_almost_eq(walls.x, vortex.rays_on_walls(), 1e-4, what)
+			var handed: float = vortex.burst.handed(vortex.timing, vortex.age_s)
+			assert_almost_eq(walls.x, vortex.burst.on_walls(vortex.timing, vortex.age_s), 1e-4, what)
 			if walls.y <= 0.5:
-				assert_almost_eq(walls.x, vortex.rays_handed(), 1e-4, "%s: they fade only as the walls fill in" % what)
-			assert_almost_eq(state.x, vortex.timing.flash(at) * (1.0 - vortex.rays_handed()), 1e-4, "%s: handed over, not faded (%.2f s)" % [what, at])
+				assert_almost_eq(walls.x, handed, 1e-4, "%s: they fade only as the walls fill in" % what)
+			assert_almost_eq(state.x, vortex.timing.flash(at) * (1.0 - handed), 1e-4, "%s: handed over, not faded (%.2f s)" % [what, at])
 			if not vortex.funnel.visible:
 				assert_eq(walls.x, 0.0, "%s: no walls before the funnel" % what)
-			if vortex.rays_handed() > 0.99 and walls.y < 0.5:
+			if handed > 0.99 and walls.y < 0.5:
 				on_walls = true
 			var seen_now: float = vortex.flash_quad.scale.x / from.distance_to(vortex.flash_quad.position)
 			if state.x >= vortex.timing.flash(at) - 1e-4:

@@ -34,15 +34,8 @@ static var DEFAULT_FLASH: Color = VortexLook.colour(VortexLook.data().get("flash
 static var FLARE_FROM_PX: float = VortexLook.number("flare", "from_px", 40.0)
 static var FLARE_FULL_PX: float = VortexLook.number("flare", "full_px", 160.0)
 static var LIGHT_PEAK_ENERGY: float = float(VortexLook.data().get("light_peak_energy", 12.0))
-## The opening starburst (Q149), the same for every jump point, in shares of the mouth's radius: its size as it appears and its
-## whole size; its spin, rad/s; and how long its rays take to pass from the star onto the unfolding funnel's walls, s.
-static var BURST_FROM: float = VortexLook.number("burst", "from_size", 0.03)
-static var BURST_MAX: float = VortexLook.number("burst", "max_size", 0.26)
-static var BURST_SPIN: float = VortexLook.number("burst", "spin", 0.12)
-static var BURST_HANDOVER_S: float = VortexLook.number("burst", "handover_s", 0.15)
-
-## The opening starburst's radius now, a share of the mouth's, before the perspective that keeps its size on screen.
-var burst_share: float = 0.0
+## The opening starburst (Q149), drawn on the flash quad and the funnel.
+var burst: VortexBurst = VortexBurst.new()
 ## The mouth's semi-axes and the depth.
 var fit: VortexFit = VortexFit.new()
 ## The opening flash's colour, also the screen's flash in the player's jump.
@@ -141,7 +134,6 @@ var _coarse: bool = false
 var _lod_a: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)
 var _lod_b: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)
 var _mouth_pinned: bool = false
-var _rays_on: bool = false
 var _throat: float = 0.24
 var _closing_flash: ShaderMaterial = null  # the opener's round flash as it closes, shared like the starburst's
 
@@ -470,7 +462,7 @@ func update_visuals_for(camera_position: Vector3, px_per_unit: float) -> void:
 	# and a gate's grows from its centre.
 	var opening: bool = age_s < timing.close_from_s
 	var depth_m: float = full_depth_m * (maxf(timing.burst_travel(age_s), 1e-3) if opening else 1.0)
-	var shown: float = lerpf(_burst_size(), 1.0, grown) if opening and grown > 0.0 \
+	var shown: float = lerpf(burst.size(timing, age_s), 1.0, grown) if opening and grown > 0.0 \
 			else lerpf(ring_start * minf(grown * 10.0, 1.0), 1.0, grown)
 	var eye: float = lerpf(eye_share * shown, _throat, smoothstep(0.5, 1.0, grown))
 	funnel.scale = Vector3(fit.mouth_half_width_m, fit.mouth_radius_m, depth_m)
@@ -502,11 +494,9 @@ func update_visuals_for(camera_position: Vector3, px_per_unit: float) -> void:
 		flash_quad.material_override = shown_material
 	flash_quad.visible = flash_level > 0.0
 	if opening:
-		_draw_burst(flash_level, depth_m, cam_local)
+		burst.draw(self, flash_level, depth_m, cam_local)
 	else:
-		if _rays_on:
-			_rays_on = false
-			funnel.set_instance_shader_parameter(&"vortex_rays", Vector4(0.0, 1.0, 0.0, 0.0))
+		burst.clear_walls(funnel)
 		flash_quad.position = Vector3(0.0, 0.0, depth_m)
 		flash_quad.scale = Vector3.ONE * fit.mouth_radius_m * flash_size * maxf(flash_level, 1e-3)
 		flash_quad.set_instance_shader_parameter(&"level", flash_level)
@@ -517,46 +507,6 @@ func update_visuals_for(camera_position: Vector3, px_per_unit: float) -> void:
 		var near: float = FlashFlare.by_size(radius_px, FLARE_FROM_PX, FLARE_FULL_PX)
 		if near > 0.0:
 			FlashFlare.offer(xform * flash_quad.position, centre_colour, flare_level * flash_level * near)
-
-
-# The opening starburst at `level`, the funnel `depth_m` deep now, seen from `cam_local`: a small star at the mouth's centre
-# swells, then its rays shoot forward and become the funnel's walls, starting at its size; the walls fill in round them. Its
-# core goes back along the axis with the funnel's base while the rim widens in the mouth's plane, so star and funnel stay one
-# shape from any side. It grows by as much as the camera's distance shrinks it, so on screen it only grows; its white core
-# holds a moment inside the widening ring, then fades into the throat.
-func _draw_burst(level: float, depth_m: float, cam_local: Vector3) -> void:
-	flash_quad.position = Vector3(0.0, 0.0, depth_m)
-	burst_share = _burst_size()
-	var away: float = clampf(cam_local.distance_to(flash_quad.position) / maxf(cam_local.length(), 1.0), 1.0, 4.0)
-	flash_quad.scale = Vector3.ONE * fit.mouth_radius_m * burst_share * away
-	var seed: float = _burst_seed()
-	var turn: float = age_s * BURST_SPIN + seed
-	var fill: float = timing.burst_fill(age_s)
-	flash_quad.set_instance_shader_parameter(&"burst_state", Vector4(level * (1.0 - rays_handed()), timing.burst_core(age_s), turn, seed))
-	funnel.set_instance_shader_parameter(&"vortex_rays", Vector4(rays_on_walls(), fill, turn, seed))
-	_rays_on = true
-
-
-## How far the opening starburst's rays have passed onto the funnel's walls, 0..1 (Q149).
-func rays_handed() -> float:
-	var grow_from: float = timing.lead_s + VortexTiming.FLASH_S
-	return smoothstep(grow_from, grow_from + BURST_HANDOVER_S, age_s)
-
-
-## The opening starburst's rays' level on the funnel's walls, 0..1 (Q149): up as they pass onto the walls, then melting into the
-## walls as these fill in round them.
-func rays_on_walls() -> float:
-	return rays_handed() * (1.0 - smoothstep(0.5, 1.0, timing.burst_fill(age_s)))
-
-
-# The opening starburst's radius now, a share of the mouth's.
-func _burst_size() -> float:
-	return lerpf(BURST_FROM, BURST_MAX, timing.burst_swell(age_s))
-
-
-# A seed that varies this opening's rays from other points' and its own last opening's.
-func _burst_seed() -> float:
-	return float((get_instance_id() + openings * 7) % 97) * 0.31
 
 
 ## The layers' weights the funnel draws now (`VortexLod.LAYER_NAMES` order): from its size on screen, or the forced level.
