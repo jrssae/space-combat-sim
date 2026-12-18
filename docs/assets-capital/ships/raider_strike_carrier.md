@@ -24,7 +24,7 @@ page's git history.
 | Length | **293.2 m**, the one published figure (the maintainer, 2026-12-14; replaces Q26's 112 m) |
 | Span, height | 224.2 m, 221.2 m (the model's own box at that length) |
 | Triangles | 57 078 (the cruiser's budget is 60 000); the hall's 70 more are a second file on the interior layer |
-| Far mesh | 4 354 triangles from 2 316 m, outline IoU 0.970 top, 0.966 side, 0.979 front; it also draws the HUD's wireframe |
+| Far mesh | 3 624 triangles from 2 316 m, outline IoU 0.956 top, 0.954 side, 0.961 front; it also draws the HUD's wireframe |
 | Atlas | 4 096 px, 25.8 cm a texel, 65 % filled; 56 MB of textures (16 MB for the low set) |
 | Mass | 111 000 t, the generator's estimate and the game's value (`assets/ships/raider_strike_carrier.tres`) |
 | Body frame | the origin is the centre of mass: the bow is at z -145.1, the model's axis at y +4.75 |

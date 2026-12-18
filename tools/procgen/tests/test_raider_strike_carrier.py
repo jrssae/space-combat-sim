@@ -25,6 +25,7 @@ from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import over_budget, low_set_mb, texture_mb
 from tools.procgen.core.context import BuildContext
+from tools.procgen.core.geometry import Material, Mesh
 from tools.procgen.core.glb import read_glb
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import raider_carrier_hull as hull
@@ -371,7 +372,8 @@ class RaiderStrikeCarrierBuildTests(unittest.TestCase):
 
     def test_the_hull_is_one_piece_with_no_flicker_or_bleed(self) -> None:
         """The recipe's final gates (docs/howto-capital-ship.md, section 10): nothing stands off the hull, no two faces z-fight on
-        the drawn hull or its far mesh, no corner is shaded round."""
+        the hull as built, on the files the game draws (the hull with the bay's interior layer, the far mesh), no corner is
+        shaded round. It has no authored LOD1: the importer thins the hull's own faces."""
         mesh = self.manifest["pieces"]["hull"]["mesh"]
         drawn = [self._drawn(mesh["file"]), self._drawn(mesh["interior_file"])]
         self.assertEqual(hull_gates.one_hull(drawn), [])
@@ -380,6 +382,14 @@ class RaiderStrikeCarrierBuildTests(unittest.TestCase):
         self.assertEqual(hull_gates.bleed_scan(parts), [])
         far = self._drawn(self.manifest["mesh"]["lods"][0]["file"])
         self.assertEqual(hull_gates.one_hull([far], gap_m=1.0), [], "the far mesh keeps every part")
+        files = {"LOD0": [("hull", self._soup(drawn[0])), ("interior", self._soup(drawn[1]))], "far": [("far", self._soup(far))]}
+        self.assertEqual(hull_gates.flicker_scan(files), {"LOD0": [], "far": []}, "nor on the files as written")
+
+    @staticmethod
+    def _soup(tris: np.ndarray) -> Mesh:
+        """Triangles as a mesh the scans read."""
+        grey = (Material("grey", (0.5, 0.5, 0.5)),)
+        return Mesh(tris.reshape(-1, 3), np.arange(3 * len(tris)).reshape(-1, 3), np.zeros(len(tris), dtype=int), grey)
 
 
 if __name__ == "__main__":
