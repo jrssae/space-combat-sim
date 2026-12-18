@@ -74,8 +74,6 @@ As every ship, station or liner built from a specific reference model is credite
  https://fonts2u.com/babylon5.font  
    
  https://gitlab.com/croxis/itf  
-  
- https://www.deviantart.com/mallacore/  
    
  https://www.thingiverse.com/thing:4297684  
    
