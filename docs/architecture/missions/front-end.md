@@ -24,7 +24,8 @@ and pause menu (§18.6, §18.27, §18.28, §18.34), the debrief (§18.7), the se
 - Shader warm-up (M9-T22, M10-T120): after Main's build, while the loading screen is still the frame on screen, and once per run
   before the menu first shows, `ShaderWarmup` draws every distinct mesh and material set in the viewport (`WarmupGather`) and the
   HUD's 2D shape kinds (`WarmupCanvas`), so play's first frames compile no pipelines. It is a queue: `WarmupHold` keeps the scene's
-  own models from the renderer, `WarmupStage` draws a few items at a time with `RenderingServer.force_draw` under the scenario's
+  own models from the renderer (their visibility dependents, a hull under its far mesh, are untied while they come back: else
+  the engine logs an error for each), `WarmupStage` draws a few items at a time with `RenderingServer.force_draw` under the scenario's
   light rig, and the next few wait until the engine has started those (`WorkerMarker`). Each batch asks for about one shader per
   core. The first pass compiles the shaders nothing draws without, the second their variants. A node that builds what it draws
   lazily gets a `prepare_warmup()` method. The setting `shader_warmup` turns it off for measuring, and the `pipelines` command
