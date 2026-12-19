@@ -189,6 +189,7 @@ func _build(b: CapitalBreakup) -> Array:
 		var chunk: CapitalChunk = CapitalChunk.create(b.names[i], mesh, b.skin_variant, shapes, b.to_chunk[i], b.mass_kg[i],
 				layer, mask)
 		chunk.ship_name = b.label
+		chunk.dim_lights(b.lights_level)
 		chunk.box = b.boxes[i]
 		chunk.transform = b.wreck.chunk_transform(i)
 		add_child(chunk)

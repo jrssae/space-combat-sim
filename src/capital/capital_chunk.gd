@@ -8,7 +8,11 @@ extends RigidBody3D
 ## ram damage, no rows in the core), until `CapitalWrecks` frees it.
 ##
 ## Frames: the node's origin is the chunk's centroid (`hardpoints.json` `chunks[].offset`); its shapes are moved from their
-## piece's frame into the chunk's.
+## piece's frame into the chunk's, and its mesh is told where its piece's origin lies (`piece_offset`), so what its shaders lay
+## out in the piece's frame (the turning band's bars, the detail tile) lands where it does on the whole hull.
+
+## The hull shaders' offset from a mesh's frame back to its piece's.
+const PIECE_OFFSET: StringName = &"piece_offset"
 
 ## The section it was, and the ship's name (readouts).
 var section: String = ""
@@ -16,6 +20,8 @@ var ship_name: String = ""
 var mesh_instance: MeshInstance3D = null
 ## Its box (the section's, in the chunk's frame): where its fires burn.
 var box := AABB()
+## Its own copies of its glowing materials, dimmed as the hulk's were when it broke up (null: lit as built).
+var lights: CapitalHulkLights = null
 
 var _held: bool = true
 var _pull := HeldPull.new()
@@ -43,6 +49,7 @@ static func create(p_section: String, mesh: Mesh, skin_variant: float, shapes: A
 		chunk.mesh_instance.mesh = mesh
 		chunk.add_child(chunk.mesh_instance)
 		HullSheenMaterial.set_variant(chunk.mesh_instance, skin_variant)
+		chunk.mesh_instance.set_instance_shader_parameter(PIECE_OFFSET, to_chunk.affine_inverse().origin)
 	return chunk
 
 
@@ -61,6 +68,16 @@ func _init() -> void:
 func _physics_process(delta: float) -> void:
 	if not _held:
 		linear_velocity = _pull.kick(self, linear_velocity, delta)
+
+
+## Its glow at `level` of its strength (0 to 1): a hulk's chunks stay as dark as the hulk was; a level of 1 leaves it as built.
+func dim_lights(level: float) -> void:
+	if mesh_instance == null or (lights == null and level >= 1.0):
+		return
+	if lights == null:
+		var roots: Array[Node] = [mesh_instance]
+		lights = CapitalHulkLights.collect(roots)
+	lights.apply(clampf(level, 0.0, 1.0))
 
 
 ## Whether its wreck still holds it.
