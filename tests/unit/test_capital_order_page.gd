@@ -1,8 +1,10 @@
 extends GutTest
 ## The comms menu's page of an allied capital's orders (M10-T77), pure: attack, a carrier's launch ring and recall, escort, hold,
-## jump out only for a hull that opens its own point (Q22), and a sitrep; the payloads the director carries out.
+## jump out only for a hull that opens its own point (Q22), and a sitrep, each only when the ship can carry it out (Q171); the
+## payloads the director carries out.
 
 const WINGS: Array[Dictionary] = [{"callsign": "Delta", "out": true}, {"callsign": "Echo", "out": false}]
+const EVERY_ORDER: Array[StringName] = [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"]
 
 
 func _labels(page: Array[Dictionary]) -> Array[String]:
@@ -13,7 +15,7 @@ func _labels(page: Array[Dictionary]) -> Array[String]:
 
 
 func test_a_carrier_that_jumps_lists_every_order_one_slice_each() -> void:
-	var page: Array[Dictionary] = CapitalOrders.page(WINGS, true, true, "raider 3")
+	var page: Array[Dictionary] = CapitalOrders.page(EVERY_ORDER, WINGS, "raider 3")
 	assert_eq(_labels(page), ["ATTACK", "LAUNCH WING", "RECALL", "ESCORT", "HOLD POSITION", "JUMP OUT", "SITREP"] as Array[String])
 	assert_eq(page[0]["sub"], "raider 3", "attack names the designated target")
 	var menu := CommsMenu.new()
@@ -26,13 +28,28 @@ func test_a_carrier_that_jumps_lists_every_order_one_slice_each() -> void:
 
 
 func test_a_warship_with_no_bays_or_own_point_has_neither() -> void:
-	var page: Array[Dictionary] = CapitalOrders.page([], false, false, "no target")
+	var page: Array[Dictionary] = CapitalOrders.page(CapitalOrderSet.from_traits(false, true, false, false), [], "no target")
 	assert_eq(_labels(page), ["ATTACK", "ESCORT", "HOLD POSITION", "SITREP"] as Array[String])
+
+
+func test_the_orders_follow_what_the_ship_carries() -> void:
+	assert_eq(CapitalOrderSet.from_traits(false, true, true, true), EVERY_ORDER, "an armed carrier that jumps: every order")
+	assert_eq(CapitalOrderSet.from_traits(false, false, true, true),
+			[&"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"] as Array[StringName], "no guns: no attack")
+	assert_eq(CapitalOrderSet.from_traits(false, true, true, false),
+			[&"attack", &"launch", &"recall", &"escort", &"hold", &"sitrep"] as Array[StringName], "no jump engine: no jump out")
+	assert_eq(CapitalOrderSet.from_traits(false, false, false, false), [&"hold", &"sitrep"] as Array[StringName], "nothing to fight with")
+	assert_eq(CapitalOrderSet.from_traits(true, true, true, true), [&"hold", &"jump", &"sitrep"] as Array[StringName],
+			"a civilian: no military order whatever it carries")
+	for order: StringName in [&"attack", &"launch", &"recall", &"escort", &"jump"]:
+		assert_ne(CapitalOrderSet.refusal(order), "", "%s has a refusal" % order)
+	assert_true(CapitalOrderSet.is_armed({"weapons": [{"kind": "interceptor"}, {"kind": "beam"}]}), "a beam fights ships")
+	assert_false(CapitalOrderSet.is_armed({"weapons": [{"kind": "interceptor"}, {"kind": "mine"}]}), "interceptors and mines do not")
 
 
 func test_launch_wing_opens_a_ring_of_its_wings_and_all() -> void:
 	var menu := CommsMenu.new()
-	menu.set_root_page("EAS NOVA", CapitalOrders.page(WINGS, true, true, ""))
+	menu.set_root_page("EAS NOVA", CapitalOrders.page(EVERY_ORDER, WINGS, ""))
 	menu.open()
 	menu.radial.set_highlight(1)
 	assert_true(menu.select().is_empty(), "a ring, not a pick")

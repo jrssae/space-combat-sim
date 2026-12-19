@@ -135,8 +135,8 @@ block now stand in the z cuts' window).
 
 ### In the game
 
-`assets/ships/ea_nova.tres`, catalogue `ea_nova`, capital class `dreadnought` (heard 1 000 km out, Q51; a 120 s jump
-recharge, `data/capitals/capitals.json`): 6.8e8 kg (680 kt from the skin's area at 260 kg/m2, the Omega's rule), its inertia
+`assets/ships/ea_nova.tres`, catalogue `ea_nova`, capital class `dreadnought` (heard 1 000 km out, Q51; no jump engine of
+its own, it uses gates and other ships' points, Q171): 6.8e8 kg (680 kt from the skin's area at 260 kg/m2, the Omega's rule), its inertia
 a solid box of that mass over its length, span and height (as the Omega's), 1.0 m/s2 on its four mains with stand-in retros
 at half a main (reaction, no flip), turns at 3 degrees a second (2.4 in roll) with 3x the Omega's angular acceleration (Q71; torque 7.5e11, 7.0e11,
 7.3e10 N m; to be tuned later), 36 000 hull points (T03), opens its own jump

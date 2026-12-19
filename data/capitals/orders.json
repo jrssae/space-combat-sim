@@ -1,5 +1,5 @@
 {
-  "_doc": "Orders for an allied capital from the comms menu (M10-T77, Q74, Q100, Q101; CapitalOrders): how far its sitrep counts hostiles, and what its captain answers. {SHIP} is the capital's name; {WING}, {WINGS}, {HULL}, {SYSTEMS}, {FIGHTERS}, {WARSHIPS} and {KM} are filled in.",
+  "_doc": "Orders for an allied capital from the comms menu (M10-T77, Q74, Q100, Q101, Q171; CapitalOrders): how far its sitrep counts hostiles, and what its captain answers. {SHIP} is the capital's name; {WING}, {WINGS}, {HULL}, {SYSTEMS}, {FIGHTERS}, {WARSHIPS} and {KM} are filled in.",
   "threat_scan_km": 15,
   "lines": {
     "attack": "COPY. WE'LL ENGAGE YOUR TARGETS",
@@ -11,6 +11,8 @@
     "recall": "ALL FIGHTERS, RETURN TO {SHIP}",
     "recall_none": "NO FIGHTERS OUT TO RECALL",
     "no_hangar": "NEGATIVE, WE CARRY NO FIGHTERS",
+    "no_weapons": "NEGATIVE, WE CARRY NO WEAPONS",
+    "no_escort": "NEGATIVE, WE HAVE NOTHING TO COVER YOU WITH",
     "escort": "COPY. WE'LL COVER YOU",
     "hold": "COPY. HOLDING POSITION",
     "jump": "OPENING A JUMP POINT",

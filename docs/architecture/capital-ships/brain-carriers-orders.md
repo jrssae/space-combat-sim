@@ -332,6 +332,7 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
 ```
 src/capital/capital_orders.gd      CapitalOrders (Main's child): the page, the orders, the captain's answers, `capcmd`, `capital_orders`
 src/capital/capital_order_rule.gd  CapitalOrderRule, pure: who takes the player's orders (Q100)
+src/capital/capital_order_set.gd   CapitalOrderSet, pure: which orders a ship can carry out, from its hull (Q171)
 src/hud/comms_orders.gd            CommsOrders: the base it shares with StationCommands (the comms panel, data lines, `_say`)
 data/capitals/orders.json          the captain's lines and the sitrep's reach
 ```
@@ -339,6 +340,7 @@ data/capitals/orders.json          the captain's lines and the sitrep's reach
 - **The menu.** With a capital that takes the player's orders selected, `CommsMenuDirector` opens its page under its name instead
   of the wing orders (as Babylon 5's, §18.22, M8-T34): ATTACK, LAUNCH WING (a ring of its wings by callsign, and ALL) and RECALL
   for carriers, ESCORT, HOLD POSITION, JUMP OUT for hulls that open their own point (Q22, `can_open_jump_point`), SITREP.
+  Each only when its hull can carry it out (Q171, `CapitalOrderSet`); the captain refuses any other.
 - **The rule** (Q100, `CapitalOrderRule`). Renegades (a faction broadcasting another's transponder) never take orders; Earth
   Alliance capitals always do; any other faction by the mission's word (`MissionApi.set_capital_orders`), else the scenario's
   (`capital_orders: {faction: bool}`), else its relation to the player (friendly yes, neutral or hostile no). The menu asks it of

@@ -15,6 +15,9 @@ extends CommsOrders
 ## - **Jump out**, only hulls that open their own point (Q22): its brain withdraws as when hurt, a carrier recovering first.
 ## - **Sitrep**: its hull and systems lost, wings out, hostiles near.
 ##
+## The ring offers only the orders the ship can carry out (`CapitalOrderSet`, Q171): no attack without guns, no launch or recall
+## without fighters aboard, no jump out without its own jump engine. The captain refuses any other order with a reason.
+##
 ## Console: command `capcmd`, provider `capital_orders`.
 
 const DATA_PATH: String = "res://data/capitals/orders.json"
@@ -36,23 +39,29 @@ var _pushed: Array[int] = [-1, -1]  # the player's target body and part the atta
 var _escorting: Array[CapitalShip] = []
 
 
-## The comms menu's page of a capital's orders: `wings` its wings (`{callsign, out}` each, carriers only), whether it can open
-## its own jump point, and what "attack" would name.
-static func page(wings: Array[Dictionary], carrier: bool, can_jump: bool, attack_sub: String) -> Array[Dictionary]:
-	var out: Array[Dictionary] = [{"label": "ATTACK", "sub": attack_sub, "payload": PAYLOAD_PREFIX + "attack"}]
-	if carrier:
+## The comms menu's page of a capital's orders: `orders` those it can carry out (`CapitalOrderSet`), `wings` its wings
+## (`{callsign, out}` each) and what "attack" would name.
+static func page(orders: Array[StringName], wings: Array[Dictionary], attack_sub: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if orders.has(&"attack"):
+		out.append({"label": "ATTACK", "sub": attack_sub, "payload": PAYLOAD_PREFIX + "attack"})
+	if orders.has(&"launch"):
 		var ring: Array[Dictionary] = []
 		for k: int in wings.size():
 			ring.append({"label": str(wings[k]["callsign"]).to_upper(), "sub": "out" if bool(wings[k]["out"]) else "aboard",
 					"payload": "%slaunch:%d" % [PAYLOAD_PREFIX, k]})
 		ring.append({"label": LAUNCH_ALL.to_upper(), "sub": "every wing", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, LAUNCH_ALL]})
 		out.append({"label": "LAUNCH WING", "sub": "", "page": {"title": "LAUNCH WING", "entries": ring}})
+	if orders.has(&"recall"):
 		out.append({"label": "RECALL", "sub": "fighters", "payload": PAYLOAD_PREFIX + "recall"})
-	out.append({"label": "ESCORT", "sub": "me", "payload": PAYLOAD_PREFIX + "escort"})
-	out.append({"label": "HOLD POSITION", "sub": "", "payload": PAYLOAD_PREFIX + "hold"})
-	if can_jump:
+	if orders.has(&"escort"):
+		out.append({"label": "ESCORT", "sub": "me", "payload": PAYLOAD_PREFIX + "escort"})
+	if orders.has(&"hold"):
+		out.append({"label": "HOLD POSITION", "sub": "", "payload": PAYLOAD_PREFIX + "hold"})
+	if orders.has(&"jump"):
 		out.append({"label": "JUMP OUT", "sub": "", "payload": PAYLOAD_PREFIX + "jump"})
-	out.append({"label": "SITREP", "sub": "", "payload": PAYLOAD_PREFIX + "sitrep"})
+	if orders.has(&"sitrep"):
+		out.append({"label": "SITREP", "sub": "", "payload": PAYLOAD_PREFIX + "sitrep"})
 	return out
 
 
@@ -127,11 +136,12 @@ func current_page() -> Array[Dictionary]:
 	var cap: CapitalShip = capital()
 	if cap == null:
 		return []
+	var orders: Array[StringName] = CapitalOrderSet.of_ship(cap)
 	var wings: Array[Dictionary] = []
-	if cap.hangar != null:
+	if orders.has(&"launch"):
 		for k: int in cap.hangar.wing_count():
 			wings.append({"callsign": HangarRules.callsign(cap.faction, k), "out": cap.hangar.wing_is_out(k)})
-	return page(wings, cap.hangar != null, cap.can_open_jump_point(), "my target")
+	return page(orders, wings, "my target")
 
 
 ## What the attackers go for now: the player's hostile target and the kind picked on it, else the hostile nearest each.
@@ -158,7 +168,10 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 	var said := PackedStringArray()
 	var ok: bool = true
 	last_complied = complies(cap)
-	if not last_complied:
+	if CapitalOrderSet.ORDERS.has(command) and not CapitalOrderSet.of_ship(cap).has(command):
+		said.append(_text(CapitalOrderSet.refusal(command)))  # not an order this ship can carry out (Q171)
+		ok = false
+	elif not last_complied:
 		ok = _pretend(cap, command, arg, said)
 	elif cap.is_hulk() and command != &"sitrep":
 		said.append(_text("no_power"))
@@ -210,17 +223,15 @@ func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedSt
 		&"attack", &"escort", &"hold":
 			said.append(_text(String(command)))
 		&"launch":
-			if cap.hangar == null:
-				said.append(_text("no_hangar"))
-			elif arg == LAUNCH_ALL:
+			if arg == LAUNCH_ALL:
 				said.append(_text("launch_all", {"WINGS": "ALL WINGS"}))
 			else:
 				var k: int = _wing_index(cap, arg)
 				said.append(_text("launch", {"WING": HangarRules.callsign(cap.faction, k).to_upper() if k >= 0 else arg.to_upper()}))
 		&"recall":
-			said.append(_text("recall" if cap.hangar != null else "no_hangar", {"SHIP": cap.targetable.display_name}))
+			said.append(_text("recall", {"SHIP": cap.targetable.display_name}))
 		&"jump":
-			said.append(_text("jump" if cap.can_open_jump_point() else "jump_cannot"))
+			said.append(_text("jump"))
 		&"sitrep":
 			_sitrep(cap, said)
 		_:
@@ -231,9 +242,6 @@ func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedSt
 # One wing by its number or callsign, or every wing still aboard; the hangar decides for itself again.
 func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 	var hangar: CapitalHangar = cap.hangar
-	if hangar == null:
-		said.append(_text("no_hangar"))
-		return false
 	hangar.launch_held = false
 	if wing == LAUNCH_ALL:
 		var went := PackedStringArray()
@@ -263,9 +271,6 @@ func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 # Every craft out comes home, and the hangar launches nothing of its own until a new threat comes or it is told to.
 func _recall(cap: CapitalShip, said: PackedStringArray) -> bool:
 	var hangar: CapitalHangar = cap.hangar
-	if hangar == null:
-		said.append(_text("no_hangar"))
-		return false
 	if hangar.out_count() == 0:
 		said.append(_text("recall_none"))
 		return false
@@ -276,9 +281,6 @@ func _recall(cap: CapitalShip, said: PackedStringArray) -> bool:
 
 # Out through its own point, as its brain withdraws when hurt (a carrier recovers its craft first, `CapitalBrains.withdraw`).
 func _jump(cap: CapitalShip, said: PackedStringArray) -> bool:
-	if not cap.can_open_jump_point():
-		said.append(_text("jump_cannot"))
-		return false
 	if not cap.jump_drive.is_ready(SimClock.now()):
 		said.append(_text("jump_charging"))
 		return false
@@ -432,6 +434,8 @@ func _register_console() -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
 		&"targeted": {"get": func() -> bool: return targeted(), "doc": "An allied capital that takes orders is the selected target: the comms menu shows its orders"},
 		&"capital": {"get": func() -> String: return title() if targeted() else "none", "doc": "The capital the orders would go to"},
+		&"orders": {"get": func() -> String: return ", ".join(CapitalOrderSet.of_ship(capital())) if targeted() else "none",
+				"doc": "The orders the selected capital can carry out, as its ring offers them (Q171)"},
 		&"player_target": {"get": target_label,
 				"doc": "What capitals told to attack go for now: the player's hostile target and its subsystem kind, else the nearest hostile"},
 		&"attacking": {"get": func() -> int: return _attacking.size(), "doc": "Capitals attacking the player's target"},
@@ -444,7 +448,7 @@ func _register_console() -> void:
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"capcmd",
 			"Orders for the selected allied capital (M10-T77), as the comms menu gives them: attack, launch <wing number|callsign|all>, "
-			+ "recall, escort, hold, jump, sitrep; allow <faction> <on|off> sets whether that faction's capitals take orders (Q100)",
+			+ "recall, escort, hold, jump, sitrep (each refused when the ship cannot carry it out); allow <faction> <on|off> sets whether that faction's capitals take orders (Q100)",
 			[ConsoleArg.enum_required(&"command", COMMANDS), ConsoleArg.string_optional(&"arg", ""), ConsoleArg.string_optional(&"value", "")]),
 			_cmd, self)
 

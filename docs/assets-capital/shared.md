@@ -422,8 +422,8 @@ battlecrab's 1 500 m is its leg span. Launches follow the sources: the Hyperion 
 the Firehawk and the Primus none. Pipelines as proposed (the Panama and the construction tender civilian, the Shadow scout
 on the capital framework, T53 and T56 one generator). The jump-point list below is T03's starting point.
 
-**Jump points, first list** (for T03): own for the Omega, Hyperion, Nova, Warlock, G'Quan, Primus, Sharlin, Stormfalcon,
-Avioki, White Star (canon, though small), Victory, the Vorlons and the Explorer; gates for the Vorchan, Sunhawk,
+**Jump points, first list** (for T03): own for the Omega, Hyperion, Warlock, G'Quan, Primus, Sharlin, Stormfalcon,
+Avioki, White Star (canon, though small), Victory, the Vorlons and the Explorer; gates for the Nova, Vorchan, Sunhawk,
 Firehawk, Xill, Drakh carrier (canon) and every civilian; the Shadows shimmer (Q44). Only the Explorer (its mast) cannot
 pass a gate; the Sharlin passes only rolled.
 

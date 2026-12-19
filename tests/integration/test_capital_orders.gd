@@ -221,6 +221,27 @@ func test_a_carrier_launches_the_wing_picked_and_recalls_its_fighters() -> void:
 	assert_false(nova.hangar.launch_held, "one more than the fewest since: a new threat, it may launch again (Q101)")
 
 
+func test_a_capital_refuses_an_order_it_cannot_carry_out() -> void:
+	var nova: CapitalShip = _capital(&"ea_nova", Factions.EARTH_ALLIANCE, "NOVA", 2500.0)
+	var cruiser: CapitalShip = _capital(&"capital_test_cruiser", Factions.EARTH_ALLIANCE, "TESTER", 6000.0)
+	if nova == null or cruiser == null:
+		return
+	await _select("NOVA")
+	await _press(InputAdapter.COMMS_MENU)
+	assert_eq(_read("comms_menu.entries"), PackedStringArray(["attack", "launch wing", "recall", "escort", "hold position", "sitrep"]),
+			"no jump out: the Nova uses gates (Q171)")
+	await _press(InputAdapter.RADIAL_BACK)
+	var refused: ConsoleResult = _run("capcmd jump")
+	assert_false(refused.ok)
+	assert_string_contains(refused.error, "NEGATIVE, WE CANNOT OPEN OUR OWN JUMP POINT")
+	assert_true(CapitalBrains.of(main.world).withdrawing_via(nova).is_empty(), "it stays")
+	await _select("TESTER")
+	assert_eq(_read("capital_orders.orders"), "attack, escort, hold, jump, sitrep", "no fighters aboard: no launch or recall")
+	refused = _run("capcmd launch all")
+	assert_false(refused.ok)
+	assert_string_contains(refused.error, "NEGATIVE, WE CARRY NO FIGHTERS")
+
+
 func test_escort_hold_and_jump_out_go_to_its_brain() -> void:
 	var ally: CapitalShip = _capital(&"ea_omega", Factions.EARTH_ALLIANCE, "AGAMEMNON", 3000.0)
 	if ally == null:

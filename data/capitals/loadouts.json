@@ -724,7 +724,7 @@
    "task": "T23",
    "class": "dreadnought",
    "hull": 36000,
-   "jump": "own",
+   "jump": "gate",
    "weapons": {
     "ea_pulse_cannon_fixed": 12,
     "ea_pulse_cannon_swivel": 2

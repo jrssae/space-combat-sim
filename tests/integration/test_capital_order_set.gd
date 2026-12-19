@@ -1,0 +1,46 @@
+extends GutTest
+## Every catalogue capital's order ring offers only the orders it can carry out (M10-T77, Q171): attack only with guns, launch
+## and recall only with fighters aboard, no military order for a civilian, jump out only with its own jump engine (not the Nova
+## or the Asimov). The table names each hull's ring; a capital added to the catalogue needs a row.
+
+## Each catalogue capital's ring, in ring order.
+const EXPECTED: Dictionary = {
+	&"raider_strike_carrier": [&"hold", &"jump", &"sitrep"],  # no guns; its raiders launch by its own logic, not a hangar
+	&"capital_test_cruiser": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"ea_omega": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
+	&"ea_nova": [&"attack", &"launch", &"recall", &"escort", &"hold", &"sitrep"],
+	&"ea_hyperion": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
+	&"ea_asimov": [&"hold", &"sitrep"],
+}
+## The ring's labels by order.
+const LABELS: Dictionary = {&"attack": "ATTACK", &"launch": "LAUNCH WING", &"recall": "RECALL", &"escort": "ESCORT",
+		&"hold": "HOLD POSITION", &"jump": "JUMP OUT", &"sitrep": "SITREP"}
+
+
+func test_every_catalogue_capital_offers_only_what_it_can_carry_out() -> void:
+	var types: Array[StringName] = ShipCatalog.data().ids_where("role", "capital")
+	assert_eq(types.size(), EXPECTED.size(), "a row per catalogue capital: %s" % [types])
+	for type: StringName in types:
+		assert_true(EXPECTED.has(type), "%s has a row" % type)
+		var cap: CapitalShip = CapitalShip.create(type, Factions.EARTH_ALLIANCE, "TEST", Vector3.ZERO)
+		assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % type)
+		if cap == null or not EXPECTED.has(type):
+			continue
+		var orders: Array[StringName] = CapitalOrderSet.of_ship(cap)
+		var want: Array[StringName] = []
+		want.assign(EXPECTED[type])
+		assert_eq(orders, want, "%s's orders" % type)
+		var labels: Array[String] = []
+		for entry: Dictionary in CapitalOrders.page(orders, [], "my target"):
+			labels.append(str(entry["label"]))
+		var want_labels: Array[String] = []
+		for order: StringName in want:
+			want_labels.append(str(LABELS[order]))
+		assert_eq(labels, want_labels, "%s's ring" % type)
+		assert_eq(orders.has(&"jump"), cap.can_open_jump_point(), "%s: jump out only with its own jump engine" % type)
+		if cap.civilian:
+			for order: StringName in [&"attack", &"launch", &"recall", &"escort"]:
+				assert_false(orders.has(order), "%s is a civilian: no %s" % [type, order])
+		cap.free()
+	for type: StringName in [&"ea_nova", &"ea_asimov"]:
+		assert_false((EXPECTED[type] as Array).has(&"jump"), "%s opens no jump point of its own (Q171)" % type)
