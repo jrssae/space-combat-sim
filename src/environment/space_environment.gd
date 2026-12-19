@@ -33,6 +33,8 @@ var _nebula_shown: bool = true
 ## The key star's energy in full sunlight, as the scene set it.
 var _key_energy: float = 1.0
 var _key_held: bool = false
+## The ambient light's cap from `hold_ambient`; negative when the setting alone decides.
+var _ambient_cap: float = -1.0
 
 @onready var world_environment: WorldEnvironment = $WorldEnvironment
 @onready var light_rig: LightRig = $LightRig
@@ -103,6 +105,13 @@ func hold_key_star(held: bool) -> void:
 		key_star.light_energy = _key_energy
 
 
+## Caps the ambient light at `level` for a caller that lights its own closed space (the menu's hall), below
+## `settings.ambient_level` when that is higher; a negative level gives it back to the setting.
+func hold_ambient(level: float) -> void:
+	_ambient_cap = level
+	_apply_ambient()
+
+
 func _on_setting_changed(key: StringName, _value: Variant) -> void:
 	if key == &"ambient_level":
 		_apply_ambient()
@@ -110,14 +119,15 @@ func _on_setting_changed(key: StringName, _value: Variant) -> void:
 		_apply_background()
 
 
-## The ambient light every PBR surface gets, `settings.ambient_level` of white.
+## The ambient light every PBR surface gets, `settings.ambient_level` of white (at most `hold_ambient`'s cap).
 func _apply_ambient() -> void:
 	var environment: Environment = world_environment.environment
 	if environment == null:
 		return
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color.WHITE
-	environment.ambient_light_energy = float(Settings.get_value(&"ambient_level"))
+	var level: float = float(Settings.get_value(&"ambient_level"))
+	environment.ambient_light_energy = minf(level, _ambient_cap) if _ambient_cap >= 0.0 else level
 
 
 ## Shows the star and the sky of `system_id`, from `data/star_systems.json`.

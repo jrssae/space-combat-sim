@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from tools.procgen.assets import starfury_aurora as ship
+from tools.procgen.assets import starfury_aurora_spec as spec
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
@@ -144,6 +145,15 @@ class StarfuryAuroraTests(fx.StarfuryBuildCase):
         # The origin is pinned at the centroid measured before M10-T79 (`PINNED_OFFSET`, M10-T68), not measured again.
         self.assertLess(float(np.abs(self.godot_xyz.mean(axis=0)).max()), 0.002)
         self.assertEqual(self.manifest["centroid_offset"][0], 0.0)
+
+    def test_the_pod_envelope_constants_match_the_hull(self) -> None:
+        v = self.godot_xyz
+        px, top, pz = spec.FURY_POD
+        pod = v[(np.abs(v[:, 0] - px) < 0.3) & (np.abs(v[:, 2] - pz) < 0.3) & (v[:, 1] > 0.0)]
+        self.assertAlmostEqual(float(pod[:, 1].max()), top, delta=0.08, msg="the upper pods' top")
+        mid = top - spec.FURY_POD_R
+        side = v[(np.abs(v[:, 1] - mid) < 0.3) & (np.abs(v[:, 2] - pz) < 0.3) & (v[:, 0] > 0.0)]
+        self.assertAlmostEqual(float(side[:, 0].max()), px + spec.FURY_POD_R, delta=0.08, msg="the pod's outboard side")
 
     def test_manifest_aabb_is_the_hulls(self) -> None:
         np.testing.assert_allclose(self.obj.vertices.min(axis=0), self.manifest["aabb_min"], atol=1e-4)

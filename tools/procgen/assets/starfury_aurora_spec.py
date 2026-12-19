@@ -75,6 +75,10 @@ STARFURY_FUSELAGE = WedgeFuselageSpec(
 STARFURY_COCKPIT = CockpitSpec()
 STARFURY_GUNS = FuryGunSpec()
 STARFURY_FITTINGS = FittingsSpec()
+# The upper pods' envelope in the rendered frame, for what holds a racked Starfury by them (the Cobra hall's launch carriages):
+# |x|, top y and z of their middles, and their radius.
+FURY_POD = (5.53, 3.21, 0.77)
+FURY_POD_R = 0.82
 STARFURY_POD = FuryPodSpec(
     # Pod frame (pod centre at z = 0.25 of the authored frame). A narrow ring-faced intake widening to a groove, the
     # long body swelling to 0.93 m at the rear groove, then the rear housing tapering to the main bell's face.

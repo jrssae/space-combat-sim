@@ -1,6 +1,6 @@
 # Architecture: Babylon 5 station, the station and its launches
 
-Part of [Babylon 5 station](../station.md): the station in the game, Cobra-bay launches, surfaces, generator and hangar (§20.1, §20.2, §20.6 to §20.8).
+Part of [Babylon 5 station](../station.md): the station in the game, Cobra-bay launches, surfaces, generator and the menu's Cobra hall (§20.1, §20.2, §20.6 to §20.8).
 
 ### §20.1 The station in the game (D74, T06)
 
@@ -331,21 +331,25 @@ src/rendering/piece_sections.gd            PieceSections (pure): sections and pr
   `launch_clearance`, `main_docking_bay_*` (drum frame), `cargo_bay_*`, D75's 23 mounts, the lights, 8 tour points and 11 damage
   sections; `StationHardpoints` reads them and every M7 system places from it.
 - **The bays.** The main docking bay is the STL's, its mouth scaled to 80 m: a stepped cross-shaped mouth, a red-lit tunnel of
-  receding frames and the inner airlock's sliding leaves (T25); the cargo bay a roofed box between the bow's forks in grey metal lit
+  receding frames and the inner airlock's sliding leaves (T25); the cargo bay a roofed box between the bow's forks in gray metal lit
   red (T21, T32).
 - **Tests.** Python `test_collision`, `test_babylon5_station_ref`, `test_station_hardpoints` (the bays as parts),
   `test_station_fidelity`, `test_station_sealed`, `test_coplanar_overlaps`, `test_station_tower`, `test_grid_heavy_cannon`,
   `test_grid_interceptor_battery`; GUT `test_collision_pieces`, `test_station_hardpoints`, `test_piece_sections`,
   `test_station_sections`.
 
-### §20.8 The hangar behind the menu (D77, Q7; T09, T20)
+### §20.8 The Cobra hall behind the menu (D77, Q182, Q183)
 
-- `b5_interior` (`parts/cobra_bay.py`, `styles/cobra_bay.py`) is Alpha's Cobra-bay hall read from the station's `hardpoints.cobra_arm`
-  (six launch positions at the doors' pitch, the upper hall over the doors and the lower hall of the second row). Each racked
-  fighter's `id`, `wing`, `door`, `wave`, release point and staging path match the `cobra_bay_alpha_*` hardpoints, for M8's
-  squadron launch.
-- `HangarBackdrop` (the front end's backdrop) racks twelve real `starfury_aurora` in Alpha's livery (six over the doors on clamp
-  arms, six in the second row on crane trolleys) under six work lamps in the light rig; `HangarCamera` (pure) dollies slowly along
-  the upper hall, with fixed views for look sheets (`backdrop <move|wide|close|rack|second>`, provider `backdrop`). Without the
-  generated interior the front end keeps M5's sky drift. Tests: `test_b5_interior`, `test_hangar_camera`, `test_hangar_backdrop`,
-  M5's `test_front_end` unchanged.
+- `HangarBackdrop` draws the reference station's Cobra hall under the top arm (`babylon5_station_ref`'s drum props, doors
+  down) with Alpha wing's twelve real `starfury_aurora` at the carriages (`alpha_<door>_<wave>`). Lit dark like the show's
+  bay: seven lamps in the light rig's seven omni slots (warm white over the row, red by the walls), a faint fill, the ambient
+  capped (`SpaceEnvironment.hold_ambient`, given back when the menu goes); the blue and green panel lights dimmed on the
+  backdrop's own material copy, the station in play keeping the shared one.
+- `HangarCamera` (pure): one slow loop, no cuts, about 7.6 minutes. The catwalk past the last fighter; its back, a descent
+  turning to the next fighter's engines, a look down under the last one's belly (the only view there keeping the racks out
+  of the menu's column), those engines held across the gap; the floor walk; a climb in front of the first fighter's nose,
+  kept right of the middle. Keys (the pans' from a search over heading and pitch) joined by a closed cubic: place, speed
+  and turn rate meet at the seam, turns under about 7.5 deg/s, no fighter within 3 m, the racks out of the column (tested
+  on each Starfury's body and arm halves). Console `backdrop [time_s]`, provider `backdrop`.
+- Without the generated station the front end keeps M5's sky drift. Tests: `test_hangar_camera`, `test_hangar_backdrop`,
+  `test_front_end`, `test_environment`.

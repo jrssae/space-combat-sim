@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..core.context import AssetOutputs, BuildContext
-from . import app_icon, asteroids, b5_interior, babylon5_station_ref, brakiri_bokmai, capital_hulls, capital_test_cruiser
+from . import app_icon, asteroids, babylon5_station_ref, brakiri_bokmai, capital_hulls, capital_test_cruiser
 from . import cargo_pod_craft, centauri_brezebel, centauri_sentri, centauri_shuttle, drazi_sky_serpent
 from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
@@ -21,7 +21,6 @@ from . import starfury_aurora
 ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "app_icon": app_icon.build,
     "asteroids": asteroids.build,
-    "b5_interior": b5_interior.build,
     "babylon5_station_ref": babylon5_station_ref.build,
     "brakiri_bokmai": brakiri_bokmai.build,
     "capital_hulls": capital_hulls.build,
@@ -90,7 +89,7 @@ BUILD_ALONE: frozenset[str] = frozenset({"ea_asimov", "ea_hyperion", "ea_nova", 
 PEAK_MB: dict[str, int] = {
     "babylon5_station_ref": 3000, "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 6600, "ea_omega": 6200, "ea_panama": 6500,
     "raider_strike_carrier": 7400, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,
-    "ea_thunderbolt": 2200, "b5_interior": 1900, "starfury_aurora": 1900, "ea_shuttle": 1900, "capital_test_cruiser": 1800,
+    "ea_thunderbolt": 2200, "starfury_aurora": 1900, "ea_shuttle": 1900, "capital_test_cruiser": 1800,
     "skylark_transport": 1800, "ea_construction_tender": 1700, "saturn_4_tanker": 1700, "saturn_8_tanker": 1700,
     "saturn_4_transport": 1700, "saturn_8_transport": 1700, "grid_heavy_cannon": 1700, "raider_fighter": 1700,
     "capital_hulls": 1600, "narn_transport": 1600, "saturn_3_freighter": 1600, "grid_interceptor_battery": 1500,

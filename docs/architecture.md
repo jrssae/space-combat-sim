@@ -661,9 +661,9 @@ Read [20.6 The station's surfaces: texel tiers, the hull material and the two te
 
 Read [20.7 The generator and its collision (D72, D73; T03 to T05, T19, T21, T22, T25, T32, T43)](architecture/station/station-and-launches.md) — section 20.7.
 
-### 20.8 The hangar behind the menu (D77, Q7; T09, T20)
+### 20.8 The Cobra hall behind the menu (D77, Q182, Q183)
 
-Read [20.8 The hangar behind the menu (D77, Q7; T09, T20)](architecture/station/station-and-launches.md) — section 20.8.
+Read [20.8 The Cobra hall behind the menu (D77, Q182, Q183)](architecture/station/station-and-launches.md) — section 20.8.
 
 ### 20.9 Maintenance bots and cargo pods (Q11, D78; T11, T33 to T36)
 

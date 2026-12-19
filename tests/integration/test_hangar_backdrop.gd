@@ -1,10 +1,11 @@
 extends GutTest
-## The front end's hangar backdrop (M7-T09, M7-T20; D77, AC8): the generated Cobra-bay interior behind the menu with Alpha wing's
-## twelve real Starfuries (six racked over the doors, six staged in the second row) in their numbered livery, its work lamps in the
-## light rig's slots and the key light turned into the hall's faint fill, the camera on the hangar's move; without the interior the
-## front end keeps M5's sky drift.
+## The front end's backdrop (Q182, Q183): the reference station's Cobra hall behind the menu with Alpha wing's twelve real
+## Starfuries hung from its launch carriages in their numbered livery, its seven lamps in the light rig's slots, the key light
+## turned into the hall's dim fill, the panel lights dimmed on the backdrop's own material, the camera on its slow loop; without
+## the generated station the front end keeps M5's sky drift.
 
 const FrontEndScene: PackedScene = preload("res://src/frontend/front_end.tscn")
+const CameraTest: GDScript = preload("res://tests/unit/test_hangar_camera.gd")
 
 
 func before_each() -> void:
@@ -23,78 +24,140 @@ func _front_end(asset_root: String = "") -> FrontEnd:
 	return front
 
 
-func test_the_hangar_is_behind_the_menu() -> void:
+func test_the_cobra_hall_is_behind_the_menu() -> void:
 	var front: FrontEnd = await _front_end()
 	var backdrop: HangarBackdrop = front.backdrop()
 	assert_true(backdrop.is_loaded(), "run scripts/gen_assets.sh, then import")
-	var pieces: int = 0
-	for child: Node in backdrop.get_children():
-		if child is MeshInstance3D and String(child.name).begins_with("bay_"):
-			pieces += 1
-	assert_eq(pieces, 6, "one launch position drawn at each of the six doors")
-	assert_not_null(backdrop.get_node_or_null(^"ends"))
-	assert_not_null(backdrop.get_node_or_null(^"signs"))
+	var kinds: Array[String] = []
+	for prop: MultiMeshInstance3D in backdrop.props():
+		kinds.append(String(prop.name))
+		assert_gt(prop.multimesh.instance_count, 0, "%s placed" % prop.name)
+	for kind: String in ["cobra_hall", "launch_carriage", "launch_arm"]:
+		assert_has(kinds, kind, "the hall's %s is drawn" % kind)
+	assert_eq(backdrop.camera().hang.size(), 12, "a hang point under each launch carriage")
 
 
-func test_twelve_starfuries_six_racked_and_six_staged_in_alpha_wings_numbered_livery() -> void:
+func test_the_panel_lights_are_dimmed_on_the_backdrops_own_material() -> void:
 	var front: FrontEnd = await _front_end()
-	var fighters: Array[MeshInstance3D] = front.backdrop().fighters()
+	var backdrop: HangarBackdrop = front.backdrop()
+	assert_true(backdrop.is_loaded(), "run scripts/gen_assets.sh, then import")
+	var hall: MultiMeshInstance3D = null
+	for prop: MultiMeshInstance3D in backdrop.props():
+		if prop.name == &"cobra_hall":
+			hall = prop
+	var shared := hall.multimesh.mesh.surface_get_material(0) as StandardMaterial3D
+	var own := hall.material_override as StandardMaterial3D
+	assert_not_null(own, "the hall draws with the backdrop's own material")
+	assert_ne(own, shared, "not the one the station in play shares")
+	var shared_glow: Image = _decompressed(shared.emission_texture.get_image())
+	var own_glow: Image = _decompressed(own.emission_texture.get_image())
+	var panels: int = 0
+	var step: int = maxi(1, shared_glow.get_width() / 64)
+	for y: int in range(step / 2, shared_glow.get_height(), step):
+		for x: int in range(step / 2, shared_glow.get_width(), step):
+			var was: Color = shared_glow.get_pixel(x, y)
+			var now: Color = own_glow.get_pixel(x, y)
+			if maxf(was.g, was.b) > 0.05 and maxf(was.g, was.b) > 1.5 * was.r:
+				panels += 1
+				assert_lt(_brightest(now), _brightest(was) * HangarBackdrop.PANEL_GLOW_KEPT + 0.02, "a panel light dimmed")
+				assert_lt(_spread(now) / _brightest(now), 0.6 * _spread(was) / _brightest(was), "and grayed")
+			elif was.r > 0.3:
+				assert_almost_eq(_brightest(now), _brightest(was), 0.02, "the red lamps and markers keep their glow")
+	assert_gt(panels, 0, "the generated glow map has blue and green panel lights")
+	var again: Image = _decompressed(shared.emission_texture.get_image())
+	assert_true(again.get_data() == shared_glow.get_data(), "the shared glow map stays as it is")
+
+
+static func _decompressed(glow: Image) -> Image:
+	if glow.is_compressed():
+		glow.decompress()
+	return glow
+
+
+static func _brightest(c: Color) -> float:
+	return maxf(c.r, maxf(c.g, c.b))
+
+
+static func _spread(c: Color) -> float:
+	return _brightest(c) - minf(c.r, minf(c.g, c.b))
+
+
+func test_the_camera_tests_starfury_parts_hold_all_of_it() -> void:
+	var mesh: Mesh = MeshAssets.for_asset(HangarBackdrop.FIGHTER)
+	assert_not_null(mesh, "run scripts/gen_assets.sh, then import")
+	var parts: Array[AABB] = []
+	for part: AABB in CameraTest.FURY_PARTS:
+		parts.append(part.grow(0.01))
+	var outside: int = 0
+	var checked: int = 0
+	for surface: int in mesh.get_surface_count():
+		for vertex: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+			checked += 1
+			if not parts.any(func(part: AABB) -> bool: return part.has_point(vertex)):
+				outside += 1
+	assert_gt(checked, 1000, "the Starfury's vertices read")
+	assert_eq(outside, 0, "every vertex inside one of the camera test's parts (re-derive them if the Starfury changed)")
+
+
+func test_twelve_starfuries_hang_from_the_carriages_in_alpha_wings_numbered_livery() -> void:
+	var front: FrontEnd = await _front_end()
+	var backdrop: HangarBackdrop = front.backdrop()
+	var fighters: Array[MeshInstance3D] = backdrop.fighters()
 	assert_eq(fighters.size(), 12)
-	var expected: Mesh = MeshAssets.for_asset("starfury_aurora")
-	var manifest: Dictionary = MeshAssets.read_manifest(HangarBackdrop.ASSET_ID)
-	var entries: Array = manifest["fighters"]
+	var expected: Mesh = MeshAssets.for_asset(HangarBackdrop.FIGHTER)
+	var numbers: Array[int] = []
 	for k: int in fighters.size():
 		var ship: MeshInstance3D = fighters[k]
-		var entry: Dictionary = entries[k]
+		var door: int = floori(k / 2.0) + 1
+		var wave: int = k % 2 + 1
 		assert_eq(ship.mesh, expected, "the real Starfury, not a copy baked into the hall")
-		assert_eq(String(ship.name), "alpha_%d_%d" % [int(entry["door"]), int(entry["wave"])], "named by its id")
-		assert_eq(int(ship.get_instance_shader_parameter(&"livery_number")), int(entry["number"]), "Alpha 1 to 12")
+		assert_eq(String(ship.name), "alpha_%d_%d" % [door, wave], "named by its door and wave")
+		assert_eq(int(ship.get_instance_shader_parameter(&"livery_number")), door + (wave - 1) * 6, "Alpha 1 to 12")
+		assert_true(ship.position.is_equal_approx(backdrop.camera().hang[k]), "hung at its carriage")
 		assert_true(ship.basis.is_equal_approx(Basis.IDENTITY), "nose toward the arm's head")
-	var racked: Array = entries.filter(func(e: Dictionary) -> bool: return int(e["wave"]) == 1)
-	var staged: Array = entries.filter(func(e: Dictionary) -> bool: return int(e["wave"]) == 2)
-	assert_eq(racked.size(), 6, "one over each door")
-	assert_eq(staged.size(), 6, "the second row")
-	assert_gt(float(staged[0]["position"][1]), float(racked[0]["position"][1]), "staged in the lower hall, toward the axis")
+		numbers.append(int(ship.get_instance_shader_parameter(&"livery_number")))
+	numbers.sort()
+	assert_eq(numbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
 
 
 func test_its_lamps_fit_the_light_rigs_budget() -> void:
 	var front: FrontEnd = await _front_end()
 	var backdrop: HangarBackdrop = front.backdrop()
-	assert_eq(backdrop.emitters().size(), 6, "one work lamp a bay")
+	assert_eq(backdrop.emitters().size(), HangarBackdrop.LAMPS, "lamps down the hall")
 	assert_lte(backdrop.emitters().size(), LightPicker.SLOT_COUNT, "never more than the omni slots")
 	var rig: LightRig = LightRig.of(backdrop)
 	assert_not_null(rig)
 	await wait_process_frames(2)
 	assert_lte(rig.active_count(), 8, "the key light and the 7 omni slots")
-	var manifest: Dictionary = MeshAssets.read_manifest(HangarBackdrop.ASSET_ID)
-	assert_almost_eq(rig.key_star.light_energy, float(manifest["fill"]["energy"]), 1e-4, "the key light is the hall's dim fill")
+	assert_almost_eq(rig.key_star.light_energy, HangarBackdrop.FILL_ENERGY, 1e-4, "the key light is the hall's dim fill")
 	assert_gt(rig.key_star.global_basis.z.y, 0.5, "shining down from the ceiling (the light travels along its -Z)")
+	var environment: Environment = (front.get_node(^"Sky/SpaceEnvironment") as SpaceEnvironment).world_environment.environment
+	assert_lte(environment.ambient_light_energy, HangarBackdrop.AMBIENT + 1e-4, "a dark hall: little ambient light")
 
 
-func test_the_camera_follows_the_hangars_move() -> void:
+func test_the_camera_follows_the_loop() -> void:
 	var front: FrontEnd = await _front_end()
 	var camera: Camera3D = front.get_node(^"%Camera") as Camera3D
 	var start: Vector3 = camera.global_position
-	await wait_seconds(0.5)
-	assert_true(camera.transform.is_equal_approx(front.backdrop().camera_pose()), "the camera is where the move puts it")
+	await wait_seconds(1.0)
+	assert_true(camera.transform.is_equal_approx(front.backdrop().camera_pose()), "the camera is where the loop puts it")
 	assert_ne(camera.global_position, start, "and it moves")
-	assert_lt(absf(camera.global_position.x), 20.0, "inside the upper hall")
+	assert_almost_eq(camera.global_position.x, HangarCamera.CATWALK.x, 0.5, "starting on the catwalk")
 
 
-func test_the_console_picks_the_view() -> void:
+func test_the_console_puts_the_camera_into_its_loop() -> void:
 	var front: FrontEnd = await _front_end()
-	var results: Array[ConsoleResult] = DebugConsole.registry.execute("backdrop wide")
-	assert_true(results[0].ok, results[0].text())
-	assert_eq(DebugConsole.registry.read("backdrop.view").get("value"), "wide")
+	var loop_s: float = float(DebugConsole.registry.read("backdrop.loop_s").get("value"))
+	assert_gt(loop_s, 300.0, "a slow loop")
 	assert_eq(int(DebugConsole.registry.read("backdrop.fighters").get("value")), 12)
-	DebugConsole.registry.execute("backdrop second")
-	assert_eq(DebugConsole.registry.read("backdrop.view").get("value"), "second")
-	DebugConsole.registry.execute("backdrop move 30")
-	assert_almost_eq(float(DebugConsole.registry.read("backdrop.time_s").get("value")), 30.0, 0.1)
-	assert_not_null(front)
+	var floor_at: float = front.backdrop().camera().leg_start(HangarCamera.Leg.FLOOR) + 30.0
+	var results: Array[ConsoleResult] = DebugConsole.registry.execute("backdrop %.1f" % floor_at)
+	assert_true(results[0].ok, results[0].text())
+	assert_almost_eq(float(DebugConsole.registry.read("backdrop.time_s").get("value")), floor_at, 0.1)
+	assert_eq(DebugConsole.registry.read("backdrop.leg").get("value"), "floor")
 
 
-func test_without_the_interior_the_sky_drifts_as_before() -> void:
+func test_without_the_hall_the_sky_drifts_as_before() -> void:
 	var front: FrontEnd = await _front_end("res://tests/fixtures/no_such_assets")
 	assert_false(front.backdrop().is_loaded())
 	assert_eq(front.backdrop().fighters().size(), 0)

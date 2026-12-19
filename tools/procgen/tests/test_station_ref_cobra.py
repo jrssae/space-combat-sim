@@ -8,7 +8,7 @@ import unittest
 
 import numpy as np
 
-from tools.procgen.parts import cobra_bay
+from tools.procgen.assets import starfury_aurora_spec as fury_spec
 from tools.procgen.parts import station_ref as ref
 from tools.procgen.parts import station_ref_cobra as cobra
 from tools.procgen.parts import station_ref_cobra_hall as hall
@@ -174,7 +174,7 @@ class LayoutTests(unittest.TestCase):
             self.assertTrue(o_top + 0.1 < float(swung[:, 1].min()) and float(swung[:, 1].max()) < o_under - 0.1, "between the wings")
         reach = py + float(np.hypot(arm[:, 1] - py, arm[:, 2] - pz).max())
         self.assertGreater(hall.FLOOR_Y - reach, 1.0, "its swing stays off the deck")
-        self.assertEqual(hall.FURY_POD, cobra_bay.FURY_POD, "the 8 km station's Starfury")
+        self.assertEqual(hall.FURY_POD, fury_spec.FURY_POD, "the Starfury's upper pods")
 
     def test_a_launching_fighter_fits_the_well_and_clears_the_frame(self) -> None:
         launched = np.array([_turned(c, 1.0) for c in _corners()]) - _turned(np.zeros(3), 1.0) + _aside()

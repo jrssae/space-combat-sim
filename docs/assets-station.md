@@ -20,7 +20,7 @@ This is a navigation index.
 - [Metal and reflection (M7-T04 phase 1, the maintainer 2026-11-13: "metallic, not plastic")](assets-station/exterior.md)
 - [The Cobra arms and the docking aperture (M7-T04 fix round, the maintainer 2026-11-13)](assets-station/exterior.md)
 - [Sections and near-only props (M7-T19)](assets-station/exterior.md)
-- [Interior (M7-T09, refitted in M7-T20 to T05's doors and T21's arm)](assets-station/interior-and-docking.md)
+- [Interior: the menu's backdrop (Q182)](assets-station/interior-and-docking.md)
 - [Near field and hardpoints (M7-T05)](assets-station/interior-and-docking.md)
 - [The Cobra arm's section and the roofed cargo bay (M7-T21)](assets-station/exterior.md)
 - [The dorsal spine, command section and bow to the STL (M7-T22)](assets-station/exterior.md)
@@ -100,9 +100,9 @@ Read [The Cobra arms and the docking aperture (M7-T04 fix round, the maintainer 
 
 Read [Sections and near-only props (M7-T19)](assets-station/exterior.md).
 
-### Interior (M7-T09, refitted in M7-T20 to T05's doors and T21's arm)
+### Interior: the menu's backdrop (Q182)
 
-Read [Interior (M7-T09, refitted in M7-T20 to T05's doors and T21's arm)](assets-station/interior-and-docking.md).
+Read [Interior: the menu's backdrop (Q182)](assets-station/interior-and-docking.md).
 
 ### Near field and hardpoints (M7-T05)
 
