@@ -15,6 +15,8 @@ cut into the same named sections and grouped into the same tiers, with a far mes
   launch hall behind, as props of the drum's waist section; the docking doors are shut;
 * the defense grid's bays (``parts/station_ref_grid_bays.py``): an opening cut in the frame's skin for every mount of
   ``data/station/grid_mounts.json``, the frame's ``grid_bays`` entry saying what each cut did;
+* faces the model draws twice in one plane, which would flicker: the hidden one loses the part the other covers (``core/hidden_faces``,
+  each piece's ``hidden_faces`` entry saying how much went);
 * the collision shapes (``parts/station_ref_collision.py``) and the hardpoints (``parts/station_ref_points.py``) are measured from the
   model at build time, under the 8 km station's names.
 """
@@ -52,7 +54,7 @@ from ..parts.station_hardpoints import Frames
 from ..parts.station_tiers import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
-GENERATOR_VERSION = 9
+GENERATOR_VERSION = 10
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
 MODEL_DIR = REPO_ROOT / "assets" / "source" / "babylon5_classic"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
@@ -242,7 +244,7 @@ def _write_geometry(out_dir: Path, stem: str, faces: ref.Faces, cuts: Sequence[S
         members = [k for k, c in enumerate(cuts) if c.name in tier.sections]
         for k in members:
             written, entry = write_section(out_dir, stem, cuts[k], slabs[k], (surface, surface), (white, white),
-                                           uncut=_corners(faces, faces.home == k, kind))
+                                           uncut=_corners(faces, faces.home == k, kind), skirts_apart=True)
             files += written
             entries.append(entry)
         mine = np.isin(section_of, members)
@@ -354,6 +356,9 @@ def build_at(ctx: BuildContext, shrink: int) -> AssetOutputs:
     faces = {piece: piece_faces(piece, model) for piece in PIECES}
     faces["drum"] = cobra.open_hatches(faces["drum"], PIECES["drum"][3])
     faces["frame"], bays = grid_bays.open_bays(faces["frame"])
+    hidden = {}
+    for piece in PIECES:  # the model's faces drawn twice in one plane would flicker: the hidden ones go
+        faces[piece], hidden[piece] = ref.without_hidden(faces[piece])
     files: list[Path] = []
     pieces: dict[str, dict[str, Any]] = {}
     for piece in PIECES:
@@ -361,6 +366,8 @@ def build_at(ctx: BuildContext, shrink: int) -> AssetOutputs:
         files += written
     pieces["drum"].update(pivot=drum_pivot(), axis=[0.0, 0.0, 1.0], spin_rad_s=ref.DRUM_SPIN_RAD_S)
     pieces["frame"]["grid_bays"] = bays
+    for piece in PIECES:
+        pieces[piece]["hidden_faces"] = hidden[piece]
     prop_files, pieces["drum"]["props"] = cobra_props(out_dir, pieces["drum"], model)
     files += prop_files
     prop_files, pieces["frame"]["props"] = cargo_door_props(out_dir, pieces["frame"], model)

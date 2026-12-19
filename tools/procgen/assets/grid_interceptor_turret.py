@@ -27,7 +27,7 @@ from ..parts.grid_turret_kit import CARRIAGE, PITCH, YAW, Node, Rig
 from ..styles import Style
 
 ASSET_ID = "grid_interceptor_turret"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 
 
 @dataclass(frozen=True)
@@ -228,10 +228,10 @@ def rig(spec: InterceptorSpec = DEFAULT_SPEC) -> Rig:
         Node(YAW, tuple((n, m.translated(yaw_at)) for n, m in uprights(spec, style)), CARRIAGE, yaw_at),
         Node(PITCH, tuple((n, m.translated(lift)) for n, m in head), YAW, lift, markings=tuple(band_marks)),
     )
-    return kit.sized(Rig(ASSET_ID, GENERATOR_VERSION, nodes, trunnion, spec.pitch_muzzles(), volley=1, deploy_s=spec.deploy_s,
+    return kit.apart(kit.sized(Rig(ASSET_ID, GENERATOR_VERSION, nodes, trunnion, spec.pitch_muzzles(), volley=1, deploy_s=spec.deploy_s,
                park_elevation_deg=90.0, unpark_at=0.7, arc_deg=200.0, muzzle_radius_m=spec.barrel_radius - 0.4,
                lenses=spec.pitch_muzzles(), atlas_px=2048, panel_m=1.8,
-               extra={"bay": {"mouth": "top", "inside_m": [spec.bay_x, round(spec.bay_depth, 3), spec.bay_z]}}))
+               extra={"bay": {"mouth": "top", "inside_m": [spec.bay_x, round(spec.bay_depth, 3), spec.bay_z]}})))
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

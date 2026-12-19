@@ -313,15 +313,20 @@ def _sections(entry: dict) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     return {s["name"]: (np.add(s["origin"], s["aabb_min"]), np.add(s["origin"], s["aabb_max"])) for s in entry["mesh"]["sections"]}
 
 
+def quick_build() -> Path:
+    """The quick build's folder, made once a process: small maps, a box for collision, no hardpoints and no far meshes."""
+    boxes = col.section({name: [col.box(name, (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))] for name in station.PIECES})  # the real take minutes
+    with mock.patch.object(station, "collision_section", return_value=boxes), mock.patch.object(station, "hardpoints", return_value={}):
+        return shared_build(station.ASSET_ID, station.build_at, options={"far_mesh": False}, args=(SHRINK,)).out_dir
+
+
 @unittest.skipIf(WHY_NOT, WHY_NOT)
 class StationRefBuildTests(unittest.TestCase):
     """The quick build."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        boxes = col.section({name: [col.box(name, (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))] for name in station.PIECES})  # the real take minutes
-        with mock.patch.object(station, "collision_section", return_value=boxes), mock.patch.object(station, "hardpoints", return_value={}):
-            cls.dir = shared_build(station.ASSET_ID, station.build_at, options={"far_mesh": False}, args=(SHRINK,)).out_dir
+        cls.dir = quick_build()
         cls.manifest = manifest_io.read_manifest(cls.dir)
         cls.pieces = cls.manifest["pieces"]
         cls.model = fbx.read_meshes(station.MODEL_FILE)
@@ -382,7 +387,8 @@ class StationRefBuildTests(unittest.TestCase):
             written = sum(s["triangles"] for s in piece["mesh"]["sections"])
             self.assertGreaterEqual(written, count)
             self.assertLess(written, 1.03 * count, "only the long shells are cut")
-            area = sum(station._areas(m.positions).sum() for m in source) * ref.M_PER_UNIT**2
+            # Less the faces the model drew twice in one plane, whose hidden parts went (test_station_ref_flicker).
+            area = sum(station._areas(m.positions).sum() for m in source) * ref.M_PER_UNIT**2 - piece["hidden_faces"]["area_m2"]
             # The opened hatches take some 50,000 m2 off the drum's; the bulkhead sunk under the cargo bay's floor some 4,000 m2 off
             # the frame's, and the grid's 17 bays (their openings less their collars) some 22,000 m2.
             self.assertAlmostEqual(sum(t["area_m2"] for t in piece["mesh"]["tiers"]) / area, 1.0, delta={"drum": 1e-3, "frame": 2e-4}.get(name, 5e-5))

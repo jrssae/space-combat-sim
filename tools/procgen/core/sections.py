@@ -20,6 +20,7 @@ from typing import Any
 
 import numpy as np
 
+from . import hidden_faces
 from .glb import GlbPrimitive, write_glb
 
 EPS_M = 1e-6
@@ -188,10 +189,16 @@ def _primitive(corners: SectionCorners, kind: int, origin: np.ndarray, name: str
 def write_section(out_dir: Path, asset_id: str, cut: SectionCut, corners: SectionCorners, names: tuple[str, str],
                   bases: tuple[tuple[float, ...], tuple[float, ...]],
                   open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
-                  uncut: SectionCorners | None = None) -> tuple[list[Path], dict[str, Any]]:
+                  uncut: SectionCorners | None = None, skirts_apart: bool = False) -> tuple[list[Path], dict[str, Any]]:
     """Write one section from its triangles and return its files and its manifest entry (``write_sections`` says what is in it).
-    ``uncut`` are more of its triangles, of parts no plane cuts: they may reach past the section's planes and hang no skirt."""
+    ``uncut`` are more of its triangles, of parts no plane cuts: they may reach past the section's planes and hang no skirt.
+    ``skirts_apart``: where the walls of shells lying within a skirt's depth of each other overlap in the cut plane, the hidden
+    part of one goes (``hidden_faces``), so they cannot flicker through a crack."""
     skirt = skirts(corners, [(z, side) for z, side in ((cut.z0, -1.0), (cut.z1, 1.0)) if np.isfinite(z)], open_volume=open_volume)
+    if skirts_apart and len(skirt.glass):
+        source, weights, _ = hidden_faces.trim(skirt.positions)
+        skirt = SectionCorners(*(hidden_faces.apply(weights, a[source]) for a in (skirt.positions, skirt.normals, skirt.uvs)),
+                               skirt.glass[source])
     if uncut is not None:
         corners = _joined(corners, uncut)
     pts = corners.positions.reshape(-1, 3)

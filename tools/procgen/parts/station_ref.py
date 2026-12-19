@@ -15,6 +15,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..core.far_mesh import components
+from ..core import hidden_faces
 from ..core.fbx import FbxMesh
 from ..core.sections import SectionCut
 
@@ -99,5 +100,17 @@ def joined(faces: Sequence[Faces]) -> Faces:
     return Faces(*(np.concatenate([getattr(f, k) for f in faces]) for k in ("positions", "normals", "uvs", "home")))
 
 
+def without_hidden(faces: Faces) -> tuple[Faces, dict[str, float]]:
+    """``faces`` less what the model draws twice in one plane (``core/hidden_faces``): a face under another's loses the covered
+    part, so the two cannot flicker; and what was taken out (triangles repeated, trimmed and removed, and the area)."""
+    source, weights, stats = hidden_faces.trim(faces.positions)
+    normals = hidden_faces.apply(weights, faces.normals[source])
+    length = np.sqrt(np.einsum("kij,kij->ki", normals, normals))[:, :, None]
+    normals = np.divide(normals, length, out=np.zeros_like(normals), where=length > 0.0)
+    out = Faces(hidden_faces.apply(weights, faces.positions[source]), normals, hidden_faces.apply(weights, faces.uvs[source]),
+                faces.home[source])
+    return out, {key: round(value, 3) for key, value in stats.items()}
+
+
 __all__ = ["CUT", "DRUM_MIDDLE_Z", "DRUM_OBJECTS", "DRUM_SPIN_RAD_S", "FRAME_OBJECTS", "LENGTH_M", "M_PER_UNIT", "WIDE_CYLINDER_M", "Faces",
-           "faces_of", "joined", "part_homes", "part_of_face", "to_station", "turned"]
+           "faces_of", "joined", "part_homes", "part_of_face", "to_station", "turned", "without_hidden"]

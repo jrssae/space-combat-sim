@@ -38,7 +38,9 @@ import numpy as np
 from ..core.chunks import ChunkCut, chunk_mesh_name
 from ..core.civilian import DETAIL_LEVELS, at_texel, r, texel_of
 from ..core.context import AssetOutputs, BuildContext
+from ..core.coplanar import separate_meshes
 from ..core.geometry import Material, Mesh, basis_from_z, box, lathe, loft, prism, rotation_x, rotation_y, rotation_z, unit
+from ..core.hidden_faces import trim_mesh
 from ..core.manifest import build_manifest, write_manifest
 from ..core.markings import Marking
 from ..core.obj import write_obj
@@ -354,6 +356,15 @@ def sized(rig: Rig, k: float = SIZE) -> Rig:
                                heads=tuple(at(h) for h in rig.heads), lenses=tuple(at(p) for p in rig.lenses),
                                muzzle_radius_m=k * rig.muzzle_radius_m, panel_m=k * rig.panel_m, extra=_sized_lengths(rig.extra, k),
                                size=k * rig.size)
+
+
+def apart(rig: Rig) -> Rig:
+    """``rig`` with no two of its pieces' faces close enough to flicker, deployed and at rest, where its parts stand on each other:
+    those in the scan's gap set apart (``coplanar.separate_meshes``), and what still lies hidden just behind another face taken out
+    (``hidden_faces.trim_mesh``). Parts that slide past each other are kept apart by their own sizes."""
+    meshes = iter(trim_mesh(m) for m in separate_meshes([m for n in rig.nodes for _, m in n.meshes]))
+    nodes = tuple(dataclasses.replace(n, meshes=tuple((name, next(meshes)) for name, _ in n.meshes)) for n in rig.nodes)
+    return dataclasses.replace(rig, nodes=nodes)
 
 
 def _sized_motion(motion: dict[str, Any] | None, k: float) -> dict[str, Any] | None:

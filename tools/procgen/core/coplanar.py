@@ -139,45 +139,79 @@ class FlickerHit:
     normal: tuple[float, float, float]
 
 
-def _fights(tri: np.ndarray, owner: np.ndarray, gap_m: float):  # noqa: ANN202
+def face_gap(tri: np.ndarray, i: np.ndarray, j: np.ndarray) -> np.ndarray:
+    """How far apart each pair of nearly parallel triangles ``i``, ``j`` lies: the smaller one's middle off the larger one's plane.
+    Measured where they are, not as the difference of their planes' offsets from the origin, which two normals a hair apart turn
+    into centimeters a few kilometers out."""
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    size = np.einsum("ij,ij->i", n, n)
+    big = np.where(size[i] >= size[j], i, j)
+    small = np.where(size[i] >= size[j], j, i)
+    nb = n[big] / np.sqrt(np.maximum(size[big], 1e-30))[:, None]
+    return np.abs(np.einsum("ij,ij->i", nb, tri[small].mean(axis=1) - tri[big][:, 0]))
+
+
+def _fights(tri: np.ndarray, owner: np.ndarray, gap_m: float, measured: bool = False):  # noqa: ANN202
     """Each overlap of two owners' same-facing, parallel triangles nearer than ``gap_m``: (triangle i, triangle j, owner i, owner
-    j, the plane's normal, the shared area, the shared patch's centre)."""
+    j, the plane's normal, the shared area, the shared patch's centre). ``measured``: the gap is taken where the faces are
+    (:func:`face_gap`), not as the difference of their planes' offsets from the origin."""
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     length = np.linalg.norm(n, axis=1)
     ok = length > 1e-9
     n[ok] /= length[ok, None]
     d = np.einsum("ij,ij->i", n, tri[:, 0])
+    middle = tri.mean(axis=1)
     groups: dict[tuple, list[int]] = defaultdict(list)
     for i in np.flatnonzero(ok):
         groups[(*np.round(n[i], NORMAL_DECIMALS), int(np.floor(d[i] / gap_m)))].append(int(i))
     for key, members in groups.items():
-        near = members + groups.get((*key[:3], key[3] + 1), [])  # a plane just over the bin's edge
-        if len({owner[i] for i in near}) < 2:
+        near = np.array(members + groups.get((*key[:3], key[3] + 1), []), dtype=np.int64)  # a plane just over the bin's edge
+        if len(np.unique(owner[near])) < 2:
             continue
         axis = np.asarray(key[:3], dtype=float)
         u = np.cross(axis, (0.0, 0.0, 1.0) if abs(axis[2]) < 0.9 else (1.0, 0.0, 0.0))
         u /= np.linalg.norm(u)
         w = np.cross(axis, u)
-        flat = {i: np.stack([tri[i] @ u, tri[i] @ w], axis=1) for i in near}
-        lo = {i: flat[i].min(0) for i in near}
-        hi = {i: flat[i].max(0) for i in near}
-        own = set(members)
-        for i in members:
-            for j in near:
-                if (j <= i and j in own) or owner[i] == owner[j] or abs(d[i] - d[j]) >= gap_m:
-                    continue
-                if np.any(hi[i] <= lo[j]) or np.any(hi[j] <= lo[i]):
-                    continue
-                poly = _ccw(list(flat[i]))
-                other = _ccw(list(flat[j]))
-                for e in range(3):
-                    poly = _clip(poly, other[e], other[(e + 1) % 3])
-                    if not poly:
-                        break
-                shared = _area(poly)
-                if shared > 1e-6:
-                    mid = np.mean(poly, axis=0)
-                    yield i, j, owner[i], owner[j], axis, shared, mid[0] * u + mid[1] * w + 0.5 * (d[i] + d[j]) * axis
+        flat = np.stack([tri[near] @ u, tri[near] @ w], axis=2)
+        lo, hi = flat.min(axis=1), flat.max(axis=1)
+        m = len(members)
+        order = np.argsort(lo[:m, 0], kind="stable")
+        first, second = [], []
+        for start in range(0, m, 256):  # a block of members against the near faces beside it, all at once
+            rows = order[start:start + 256]
+            cols = np.flatnonzero((hi[:, 0] > lo[rows, 0].min()) & (lo[:, 0] < hi[rows, 0].max()))
+            i, j = near[rows][:, None], near[cols][None]
+            keep = ((owner[i] != owner[j]) & ~((j <= i) & (cols[None] < m))
+                    & np.all(hi[rows][:, None] > lo[cols][None], axis=2) & np.all(hi[cols][None] > lo[rows][:, None], axis=2))
+            a, b = np.nonzero(keep)
+            if not len(a):
+                continue
+            ia, jb = near[rows[a]], near[cols[b]]
+            if measured:
+                big = np.where(length[ia] >= length[jb], ia, jb)
+                small = np.where(length[ia] >= length[jb], jb, ia)
+                v = middle[small] - tri[big, 0]
+                gap = np.abs(n[big, 0] * v[:, 0] + n[big, 1] * v[:, 1] + n[big, 2] * v[:, 2])
+            else:
+                gap = np.abs(d[ia] - d[jb])
+            close = gap < gap_m
+            first.append(rows[a][close])
+            second.append(cols[b][close])
+        if not first:
+            continue
+        pi, pj = np.concatenate(first), np.concatenate(second)
+        for x in np.lexsort((pj, pi)):  # member by member, as the faces were filed
+            i, j = int(near[pi[x]]), int(near[pj[x]])
+            poly = _ccw(list(flat[pi[x]]))
+            other = _ccw(list(flat[pj[x]]))
+            for e in range(3):
+                poly = _clip(poly, other[e], other[(e + 1) % 3])
+                if not poly:
+                    break
+            shared = _area(poly)
+            if shared > 1e-6:
+                mid = np.mean(poly, axis=0)
+                yield i, j, owner[i], owner[j], axis, shared, mid[0] * u + mid[1] * w + 0.5 * (d[i] + d[j]) * axis
 
 
 def flicker_hits(parts: Iterable[tuple[str, Mesh]], gap_m: float = FLICKER_GAP_M, min_area_m2: float = 0.05, pieces: bool = False) -> list[FlickerHit]:
@@ -201,7 +235,7 @@ def flicker_hits(parts: Iterable[tuple[str, Mesh]], gap_m: float = FLICKER_GAP_M
     area: dict[tuple[str, str], float] = defaultdict(float)
     centre: dict[tuple[str, str], np.ndarray] = defaultdict(lambda: np.zeros(3))
     normal: dict[tuple[str, str], np.ndarray] = {}
-    for _, _, a, b, axis, shared, mid in _fights(np.concatenate(corners), np.asarray(names), gap_m):
+    for _, _, a, b, axis, shared, mid in _fights(np.concatenate(corners), np.asarray(names), gap_m, measured=True):
         pair = tuple(sorted((str(a), str(b))))
         area[pair] += shared
         centre[pair] += shared * mid
@@ -281,4 +315,4 @@ def separate_meshes(meshes: Sequence[Mesh], gap_m: float = FLICKER_GAP_M, min_ar
     return out
 
 
-__all__ = ["FLICKER_GAP_M", "FLICKER_STEP_M", "SET_BACK_M", "FlickerHit", "coplanar_overlaps", "flicker_hits", "flush_planes", "separate_meshes", "separate_pieces", "set_back"]
+__all__ = ["FLICKER_GAP_M", "FLICKER_STEP_M", "SET_BACK_M", "FlickerHit", "face_gap", "coplanar_overlaps", "flicker_hits", "flush_planes", "separate_meshes", "separate_pieces", "set_back"]

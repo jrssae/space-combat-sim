@@ -25,7 +25,7 @@ from ..parts.grid_turret_kit import CARRIAGE, PITCH, YAW, Node, Rig
 from ..styles import Style
 
 ASSET_ID = "grid_small_turret"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 
 
 @dataclass(frozen=True)
@@ -207,9 +207,9 @@ def rig(spec: SmallSpec = DEFAULT_SPEC) -> Rig:
     nodes.append(Node(YAW, tuple((n, m.translated(tuple(first))) for n, m in yoke(spec, style)), CARRIAGE, tuple(first)))
     lift = tuple(first + np.asarray(trunnion))
     nodes.append(Node(PITCH, tuple((n, m.translated(lift)) for n, m in head(spec, style)), YAW, lift))
-    return kit.sized(Rig(ASSET_ID, GENERATOR_VERSION, tuple(nodes), trunnion, spec.pitch_muzzles(), volley=2, deploy_s=spec.deploy_s,
+    return kit.apart(kit.sized(Rig(ASSET_ID, GENERATOR_VERSION, tuple(nodes), trunnion, spec.pitch_muzzles(), volley=2, deploy_s=spec.deploy_s,
                heads=spec.heads(), traverse_deg=90.0, arc_deg=340.0, muzzle_radius_m=spec.barrel_radius, atlas_px=2048,
-               panel_m=1.6, extra={"bay": {"mouth": "front", "inside_m": [spec.bay_w, spec.bay_h, spec.bay_d], "face_z": spec.run_out}}))
+               panel_m=1.6, extra={"bay": {"mouth": "front", "inside_m": [spec.bay_w, spec.bay_h, spec.bay_d], "face_z": spec.run_out}})))
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

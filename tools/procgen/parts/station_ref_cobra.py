@@ -22,6 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
+from ..core.coplanar import separate_meshes
+from ..core.hidden_faces import trim_mesh
 from ..core.geometry import Material, Mesh
 from ..core.near_props import PropGroup, PropKind
 from ..core.portable_math import tanh
@@ -369,6 +371,12 @@ def door_leaf(side: float) -> Mesh:
     return b.mesh()
 
 
+def _apart(mesh: Mesh) -> Mesh:
+    """``mesh`` with no two of its pieces' faces close enough to flicker: those in the scan's gap set apart, and what still lies
+    hidden just behind another face (faces about the gap apart, which single precision can bring inside it) taken out."""
+    return trim_mesh(separate_meshes([mesh])[0])
+
+
 def leaf_kind(number: int, side: float) -> str:
     return sp.leaf_kind(number, side)
 
@@ -379,12 +387,13 @@ def kinds() -> list[PropKind]:
     # each, an instance a track slot; the lamps two kinds an arm's bay, one drawn at a time.
     from . import station_ref_cobra_hall as hall  # noqa: PLC0415 - it builds on this module
 
+    # The hall, the carriages and the arms are boxes laid on boxes: their pieces' faces are kept apart so none can flicker.
     doors = range(1, HATCHES - FIRST_HATCH + 1)
     out = [PropKind(leaf_kind(n, side), door_leaf(side), LEAF_RANGE_M) for n in doors for side in (1.0, -1.0)]
-    return out + [PropKind(hall.CARRIAGE_KIND, hall.carriage(), NEAR_M, interior=True),
-                  PropKind(hall.ARM_KIND, hall.launch_arm(), NEAR_M, interior=True),
+    return out + [PropKind(hall.CARRIAGE_KIND, _apart(hall.carriage()), NEAR_M, interior=True),
+                  PropKind(hall.ARM_KIND, _apart(hall.launch_arm()), NEAR_M, interior=True),
                   *[PropKind(kind, hall.jaw(side), NEAR_M, interior=True) for side, kind in hall.JAW_KINDS.items()],
-                  PropKind("cobra_hall", hall.hall(), NEAR_M, interior=True),
+                  PropKind("cobra_hall", _apart(hall.hall()), NEAR_M, interior=True),
                   PropKind("cobra_hall_white", hall.lamps(False), NEAR_M, interior=True),
                   PropKind("cobra_hall_red", hall.lamps(True), NEAR_M, interior=True)]
 

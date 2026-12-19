@@ -29,7 +29,7 @@ from ..parts.grid_turret_kit import CARRIAGE, PITCH, YAW, Node, Rig
 from ..styles import Style
 
 ASSET_ID = "grid_rapid_gun"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 
 
 @dataclass(frozen=True)
@@ -105,7 +105,8 @@ def sled(spec: RapidSpec, style: Style) -> tuple[list[tuple[str, Mesh]], list[Ma
     plate, steel = style.material("spine"), style.material("vane_frame")
     f, n, top = spec.face_z, spec.tongue_m, 0.06
     tongue = box((9.0, 0.9 + top, n), plate, center=(0.0, 0.5 * (top - 0.9), f - 0.5 * n))
-    rails = [box((0.5, 0.35, n), steel, center=(x, top + 0.175, f - 0.5 * n)) for x in (-3.0, 3.0)]
+    # A little narrower than the bay's rails, which it slides along stowed: their sides never share a plane.
+    rails = [box((0.44, 0.35, n), steel, center=(x, top + 0.175, f - 0.5 * n)) for x in (-3.0, 3.0)]
     marks: list[Marking] = []
     for side in (-1.0, 1.0):
         marks += kit.hazard_stripes("tongue", (side * 4.1, top, f - 0.5 * n), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (n, 0.8))
@@ -256,7 +257,7 @@ def rig(spec: RapidSpec = DEFAULT_SPEC) -> Rig:
     trunnion = (0.0, spec.trunnion_y - yaw_at[1], 0.0)
     lift = (0.0, spec.trunnion_y, 0.0)
     fan_at = (0.0, spec.trunnion_y, 0.5 * spec.chassis_d + 1.0)
-    pocket = 0.5 * spec.mouth_w - 0.1  # how far each leaf slides into its wall
+    pocket = 0.5 * spec.mouth_w - 0.07  # how far each leaf slides into its wall: its edge ends inside the wall, clear of the wall's face
     nodes = (
         Node("housing", tuple(bay), markings=tuple(bay_marks)),
         Node("hatch_left", tuple(left), motion=kit.slide((0.0, 0.0, 0.0), (0.0, 0.3), (-pocket, 0.0, 0.0)),
@@ -270,9 +271,9 @@ def rig(spec: RapidSpec = DEFAULT_SPEC) -> Rig:
         Node("fan", tuple((n, m.translated(fan_at)) for n, m in fan(spec, style)), PITCH, fan_at,
              motion=kit.scale((0.12, 0.12, 1.0), (0.75, 1.0))),
     )
-    return kit.sized(Rig(ASSET_ID, GENERATOR_VERSION, nodes, trunnion, spec.pitch_muzzles(), volley=1, deploy_s=spec.deploy_s,
+    return kit.apart(kit.sized(Rig(ASSET_ID, GENERATOR_VERSION, nodes, trunnion, spec.pitch_muzzles(), volley=1, deploy_s=spec.deploy_s,
                traverse_deg=100.0, arc_deg=340.0, muzzle_radius_m=0.6, atlas_px=2048, panel_m=1.8,
-               extra={"bay": {"mouth": "front", "inside_m": [spec.mouth_w, spec.mouth_h, round(spec.bay_d, 3)], "face_z": spec.face_z}}))
+               extra={"bay": {"mouth": "front", "inside_m": [spec.mouth_w, spec.mouth_h, round(spec.bay_d, 3)], "face_z": spec.face_z}})))
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

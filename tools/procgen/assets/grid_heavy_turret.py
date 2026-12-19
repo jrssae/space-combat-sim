@@ -31,7 +31,7 @@ from ..styles.earth_alliance_station import lin
 from .grid_heavy_cannon import annulus, band, chamfered, racetrack, tube
 
 ASSET_ID = "grid_heavy_turret"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 # The bore's own metal: dark gunmetal, a shade darker at its back plate.
 GUNMETAL = Material("grid_gunmetal", lin(0x3C4046), metallic=0.85, roughness=0.36)
 GUNMETAL_DEEP = Material("grid_gunmetal_deep", lin(0x24272B), metallic=0.85, roughness=0.42)
@@ -227,10 +227,10 @@ def rig(spec: HeavySpec = DEFAULT_SPEC) -> Rig:
         Node(YAW, tuple((n, m.translated(yaw_at)) for n, m in yoke(spec, style)), CARRIAGE, yaw_at),
         Node(PITCH, tuple((n, m.translated(lift)) for n, m in cannon(spec, style)), YAW, lift),
     )
-    return kit.sized(Rig(ASSET_ID, GENERATOR_VERSION, nodes, trunnion, (spec.muzzle(),), volley=1, deploy_s=spec.deploy_s, park_elevation_deg=90.0,
+    return kit.apart(kit.sized(Rig(ASSET_ID, GENERATOR_VERSION, nodes, trunnion, (spec.muzzle(),), volley=1, deploy_s=spec.deploy_s, park_elevation_deg=90.0,
                unpark_at=0.78, arc_deg=180.0, muzzle_radius_m=0.5 * spec.muzzle_h, lenses=((0.0, 0.0, spec.muzzle_z + 1.2),), atlas_px=2048,
                panel_m=2.4, extra={"muzzle_size_m": [spec.muzzle_w, spec.muzzle_h],
-                                   "bay": {"mouth": "top", "inside_m": [spec.bay_x, round(spec.bay_depth, 3), spec.bay_z]}}))
+                                   "bay": {"mouth": "top", "inside_m": [spec.bay_x, round(spec.bay_depth, 3), spec.bay_z]}})))
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

@@ -40,7 +40,7 @@ SHOW_FRAMES = 3  # the frames the show's captures count between the mouth's and 
 DOORS_Z = MOUTH_FRAME_Z + (SHOW_FRAMES + 1) * FRAME_PITCH_M  # the doors' plane: the middle of the next frame
 FRAME_HALF = (69.8, 35.9)  # the frame's free half width across the band and half height up the core
 LEAF_HALF_X = 74.0  # a leaf's half width along the long side: 4 m into the frame's sides
-LEAF_FAR = 46.0  # its far edge from the axis, 10 m into the frame past the core
+LEAF_FAR = 45.8  # its far edge from the axis, about 10 m into the frame past the core, clear of the frame's own face at 46 m
 LEAF_HALF_Z = 1.0  # half its thickness along the tunnel
 TOOTH_PERIOD, TOOTH_DEPTH, TOOTH_FLAT = 20.0, 14.0, 6.0  # the show's wide trapezoid teeth, about five across the doorway
 FRAME_NOTCH = 40.5  # over the core the frame's notches reach this far off the axis, along the short side
@@ -56,7 +56,7 @@ LIP_W, LIP_RISE = 2.0, 0.9  # the lip beside the groove: its width and how far i
 PANEL_COLS = 12  # plates across the leaf's long side
 PANEL_ROWS = (11.5, 19.5, 27.5, 35.5, 44.5)  # the plates' row edges up the short side, from the axis (the frame hides past 35.9)
 PANEL_GAP = 0.8  # the bare face left round each plate
-PANEL_RISES = (0.7, 1.2)  # each plate's edges chamfered at 45 degrees, so they catch the floods unlike the faces
+PANEL_RISES = (0.6, 1.2)  # each plate's edges chamfered at 45 degrees, so they catch the floods unlike the faces; the lower one clear of the frame's fore face
 RELIEF_M = max(LIP_RISE, *PANEL_RISES)  # the furthest any relief stands off a face
 
 
