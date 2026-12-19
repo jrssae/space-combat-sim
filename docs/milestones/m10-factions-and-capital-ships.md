@@ -131,7 +131,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T82](m10/T82.md) | A | Babylon 5 at its full size: the wide cylinder 5 miles (Q75, replaced 2026-12-14) | - | Opus | not needed (superseded by T141) |
 | T83 | G | Godot 4.8 evaluation (Q75): against the **4.8 beta**, available now (the maintainer, 2026-11-27; the latest beta when the task runs, its build named in the report: run on **4.8-rc1**, newer than the last beta, report in `docs/research/godot-4-8-evaluation.md`; checked again at the stable release), list what it brings and what it would cost to move (texture streaming, contact shadows, `Trail3D`, multi-bounce ambient occlusion, and the rest), measured on a scratch copy on the maintainer's GPU (fps, draw calls, VRAM, the visual change); a report with a recommendation; no switch without the maintainer's OK (`scripts/setup_godot.sh` pins the version) | - | Opus | not needed (Godot 4.8 adopted by M9.6) |
 | [T84](m10/T84.md) | A | Hyperion follow-up (Q75) | T22 | Opus | not started |
-| [T85](m10/T85.md) | D | Far capitals fire (Q55, Q72, Q78, Q81) | T14 | Opus | in progress |
+| [T85](m10/T85.md) | D | Far capitals fire (Q55, Q72, Q78, Q81) | T14 | Opus | done |
 | [T86](m10/T86.md) | G | Babylon 5 Classic model review: Chris Kuhn's model against the STL and today's generator, with a recommendation | - | Opus | done |
 | [T87](m10/T87.md) | G | Our own Starfury gun sound (Q82): a synthesized match for `references/starfurybolt.wav` (log-mel similarity and envelope correlation >= 0.95, length within 5 %, then the maintainer's A/B (H)) as the Starfury's shot, its tail faded when the same ship fires again; raiders +3 semitones; a pitched-down, lengthened table for larger weapons proposed with samples first; tests | T13 | Opus | done |
 | [T88](m10/T88.md) | A | Agamemnon-pattern skin on the existing hulls (Q98) | T68 | Opus | not started |
@@ -195,29 +195,29 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T107](m10/T107.md) | G | Livery choice and ship descriptions in the ship list | T98, T100, T106 | Opus | not started |
 | [T108](m10/T108.md) | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | done |
 | [T109](m10/T109.md) | G | Names for Earth's civilian ships (maintainer, 2026-12-04): every Saturn, Skylark, Panama and Kestrel calls in under a ship name drawn from the maintainer's list (`data/ships/names.json`), not `SATURN 1`; cargo pods, maintenance bots, the tender, crew shuttles and the named Asimov liners keep theirs; Earth military ships with no class list draw from a second list, Narn ships from a third, Centauri ships from a fourth, Minbari ships from a fifth, Drazi ships from a sixth, Brakiri ships from a seventh | T97, T101 | Opus | done |
-| [T110](m10/T110.md) | G | A free camera under the autopilot | T100, T101 | Opus | in progress |
+| [T110](m10/T110.md) | G | A free camera under the autopilot | T100, T101 | Opus | done |
 | [T111](m10/T111.md) | A | The sheen layer on small craft | T06 | Opus | not started |
 | [T112](m10/T112.md) | E | Fleeing civilians stop short of a station | T100 | Opus | in progress |
-| [T113](m10/T113.md) | - | Shorter test times (moved from M9-T32) | M9's merge into `m10` | Opus | in progress |
+| [T113](m10/T113.md) | - | Shorter test times (moved from M9-T32) | M9's merge into `m10` | Opus | done |
 | [T114](m10/T114.md) | F | Minbari Nial rebuilt against its new reference | T39, T91 | Opus | in progress |
 | [T115](m10/T115.md) | E | Traffic control | M9.6-T14, T101 | Opus | in progress |
-| [T116](m10/T116.md) | E | Traffic control at the gates | T115 | Opus | in progress |
+| [T116](m10/T116.md) | E | Traffic control at the gates | T115 | Opus | done |
 | [T117](m10/T117.md) | E | Traffic control at the bays | T115 | Opus | in progress |
-| [T118](m10/T118.md) | G | The chase camera kept through a pause | - | Sonnet | in progress |
+| [T118](m10/T118.md) | G | The chase camera kept through a pause | - | Sonnet | done |
 | [T119](m10/T119.md) | G | A quit that never hangs (maintainer) | - | Opus | done |
 | [T120](m10/T120.md) | G | The first launch's shader build: a screen with its progress, and several times faster on a Mac (maintainer, 2026-12-14) | T119 | Opus | done |
-| [T121](m10/T121.md) | E | Bay doors on the sim clock | - | Opus | in progress |
+| [T121](m10/T121.md) | E | Bay doors on the sim clock | - | Opus | done |
 | [T122](m10/T122.md) | F | Raider strike carrier rebuilt to the capital-ship recipe | T99, T125 | Fable | done |
-| [T123](m10/T123.md) | G | Sound selection in the fighter and capital recipes | T91, T99 | Opus | in progress |
-| [T124](m10/T124.md) | E | One tick's sim time at any time scale | T121 | Opus | in progress |
+| [T123](m10/T123.md) | G | Sound selection in the fighter and capital recipes | T91, T99 | Opus | done |
+| [T124](m10/T124.md) | E | One tick's sim time at any time scale | T121 | Opus | done |
 | [T125](m10/T125.md) | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (Babylon 5's part superseded by T144) | T89, T78 | Opus | in progress |
-| [T126](m10/T126.md) | A | Babylon 5 from a reference model (experiment, branch `m10-b5-ref`): an A/B test against today's station scaled up | T82, T86 | Opus | in progress |
+| [T126](m10/T126.md) | A | Babylon 5 from a reference model (experiment, branch `m10-b5-ref`): an A/B test against today's station scaled up | T82, T86 | Opus | done |
 | [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | in progress |
 | [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
 | [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | not started |
 | [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | not started |
-| [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | in progress |
-| [T132](m10/T132.md) | - | Research: dynamic model detail reduction, Team Fortress 2 style | - | Opus | in progress |
+| [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | done |
+| [T132](m10/T132.md) | - | Research: dynamic model detail reduction, Team Fortress 2 style | - | Opus | done |
 | [T133](m10/T133.md) | A | The Asimov's far mesh (heavier than its hull) fixed, and far tier capitals drawing their far mesh | T131, T125 | Opus | not started |
 | [T134](m10/T134.md) | A | A nearer far level for the Omega: far meshes become a list of levels | T131, T125 | Opus | not started |
 | [T135](m10/T135.md) | A | Far-mesh cleanups: Saturn 8 and 4 far meshes, the crew shuttle's missing LODs, the far grid scaled to the hull | T131 | Sonnet | done |
@@ -233,7 +233,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T145](m10/T145.md) | G | Agent waits that cannot hang: `ci_wait.sh`, a hold limit in `godot_lock.sh`, renders that fail fast | - | Sonnet | done |
 | [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | done |
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar: two GPU runs at once, `--gpu-index` from the lock, measured with sensors | T145 | Sonnet | done |
-| [T148](m10/T148.md) | A | The reference STL as the model: a license audit of every STL, then an A/B on the strike carrier (STL mesh edited for the game vs T122's rebuild) | T122 | Opus | in progress |
+| [T148](m10/T148.md) | A | The reference STL as the model: a license audit of every STL, then an A/B on the strike carrier (STL mesh edited for the game vs T122's rebuild) | T122 | Opus | done |
 | [T149](m10/T149.md) | A | Every camera shot (the tour, launch, docking and gate shots) reframed for the reference Babylon 5, scored by the shot reviewer against the show | T140, T141, T146 | Opus | in progress |
 | [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed and cannons restyled for the model, reviewed against the show first | T140 | Fable | done |
 | [T151](m10/T151.md) | A | The 8 km station's leftover parts untangled: what the reference Babylon 5 still uses moved to its own modules, the rest removed with its tests | T141 | Opus | in progress |
