@@ -13,7 +13,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - [M9](decisions/q-m9.md): 14 questions, from `docs/milestones/m9-windows-build.md`
 - [M9.5](decisions/q-m9-5.md): 14 questions, from `docs/milestones/m9.5-opus-maintainability.md`
 - [M9.6](decisions/q-m9-6.md): 14 questions, from `docs/milestones/m9.6-godot-4-8.md`
-- [M10](decisions/q-m10.md): 176 questions, from `docs/milestones/m10/decisions.md`
+- [M10](decisions/q-m10.md): 177 questions, from `docs/milestones/m10/decisions.md`
 - [M13.5](decisions/q-m13-5.md): 7 questions, from `docs/milestones/m13.5-fit-and-finish.md`
 
 ## Decisions
@@ -91,7 +91,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - **D74** (M7) The station in the game. `src/world/station.gd`: the frame as a kinematic body and the drum as an `AnimatableBody3D` turned in `_physics_process` from [milestones/m7-babylon-5-station.md](../milestones/m7-babylon-5-station.md#d74-the-station-in-the-game)
 - **D75** (M7) The defense grid. Settled with the maintainer in T02 (2026-11-13). The grid guards the bow; the aft is left to the fighters on purpose. [milestones/m7-babylon-5-station.md](../milestones/m7-babylon-5-station.md#d75-the-defense-grid)
 - **D76** (M7) Launch bays and the launch. A scenario start `{"launch_bay": "cobra_bay_3"}` puts the player's ship on that bay's rail with its controls locked. [milestones/m7-babylon-5-station.md](../milestones/m7-babylon-5-station.md#d76-launch-bays-and-the-launch)
-- **D77** (M7) The front-end interior. A generated interior (`b5_interior`, Q7) behind the menu, replacing M5's sky-only backdrop (M5's Q2), [milestones/m7-babylon-5-station.md](../milestones/m7-babylon-5-station.md#d77-the-front-end-interior). Since Q182 the menu shows the reference station's own Cobra hall (§20.8) and `b5_interior` is gone.
+- **D77** (M7) The front-end interior. A generated interior (`b5_interior`, Q7) behind the menu, replacing M5's sky-only backdrop (M5's Q2), [milestones/m7-babylon-5-station.md](../milestones/m7-babylon-5-station.md#d77-the-front-end-interior)
 - **D78** (M7) Traffic and ambience. Civilian traffic (Q8) uses M5's encounter director and civilian pool: arrivals through M6's gate, an approach to the docking [milestones/m7-babylon-5-station.md](../milestones/m7-babylon-5-station.md#d78-traffic-and-ambience)
 - **D79** (M8) The tutorial mission (T01, settled with the maintainer 2026-11-18). A `MissionScript` (`data/missions/tutorial.gd`) [milestones/m8-tutorial-vertical-slice.md](../milestones/m8-tutorial-vertical-slice.md#d79-the-tutorial-mission-t01-settled-with-the-maintainer-2026-11-18)
 - **D80** (M8) Control checks. A pure `ControlCheck` (one per check: the actions it watches, a pass condition on measured ship state, a hint line, a demo [milestones/m8-tutorial-vertical-slice.md](../milestones/m8-tutorial-vertical-slice.md#d80-control-checks)
