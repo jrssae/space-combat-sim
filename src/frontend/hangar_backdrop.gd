@@ -179,7 +179,7 @@ func _add_props(kind: String, mesh: Mesh, placed: Array[Transform3D], turned: Tr
 	multimesh.mesh = mesh
 	multimesh.instance_count = placed.size()
 	for k: int in placed.size():
-		multimesh.set_instance_transform(k, turned * placed[k])
+		MultiMeshUpload.set_instance_transform(multimesh, k, turned * placed[k])
 	var node := MultiMeshInstance3D.new()
 	node.name = kind
 	node.multimesh = multimesh
