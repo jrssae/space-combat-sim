@@ -1,7 +1,8 @@
 extends GutTest
 ## The HUD's damage wireframes on the real main scene: every flyable and every finished hull has one, the
 ## YOU panel shows the hull the player flies (a Thunderbolt's own, not a Starfury's), the view holds still and draws only on a
-## change, and a capital target is drawn from its far meshes with its lines coloured by section and its mounts marked by kind.
+## change, a capital target is drawn from its far meshes with its lines coloured by section and its mounts marked by kind, and
+## a new target is framed for its own size in the frame it is first drawn.
 
 const OMEGA: StringName = &"ea_omega"
 
@@ -23,6 +24,7 @@ func before_each() -> void:
 	main.input_source = FakeInputSource.new()
 	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
 	main.waves_auto_start = false
+	main.raider_pool_size = 4  # a raider to target
 	add_child_autofree(main)
 	await wait_physics_frames(2)
 
@@ -197,6 +199,55 @@ func test_the_strike_carrier_is_drawn_from_its_far_mesh() -> void:
 		assert_eq(parts[0]["mesh"], MeshAssets.load_textured(ShipSpec.ASSET_ROOT.path_join("raider_strike_carrier"), lod))
 		assert_ne(parts[0]["mesh"], carrier.drawn_mesh(), "not its full hull")
 	assert_eq(HudWires.hull_key_of(carrier), "raider_strike_carrier")
+
+
+func test_a_new_target_is_framed_for_its_own_size_in_the_frame_it_is_shown() -> void:
+	var at: UniversePos = main.world.to_universe(main.ship.global_position).plus_local(Vector3(0.0, 0.0, -800.0))
+	var raider: Combatant = main.ships.acquire("Wire raider", at, Basis.IDENTITY, Vector3.ZERO, IdleBrain.new())
+	raider.damageable.invulnerable = true
+	var cap: CapitalShip = CapitalShip.create(OMEGA, Factions.EARTH_ALLIANCE, "EAS Agamemnon", main.world.rest_velocity())
+	assert_not_null(cap, "the Omega is generated (scripts/gen_assets.sh)")
+	if cap == null:
+		return
+	main.world.spawn(cap, main.world.to_universe(main.ship.global_position - main.ship.global_basis.z * 3000.0), Basis.IDENTITY)
+	await wait_physics_frames(2)
+	var target: WirePreview = main.hud.wires.target
+	# Twice each way: the second time the edges are known, so the frame the target is shown in is the only one drawn.
+	for round: int in 2:
+		for body: Node in [raider.ship, cap, raider.ship, cap]:
+			await _shows_framed(target, body, "round %d" % round)
+			await _built(target)
+
+
+# Targets `body` and checks the target box in the frame it first shows it: one frame drawn, framed for this hull's size, and
+# the camera and the hull drawn where they stand, not blended from the hull shown before.
+func _shows_framed(wire: WirePreview, body: Node, label: String) -> void:
+	var key: String = HudWires.hull_key_of(body)
+	var renders: int = wire.renders
+	main.ship.targeting.select_id(Targetable.of(body).get_instance_id())
+	for _i: int in 30:
+		if wire.hull_key == key:
+			break
+		await get_tree().process_frame
+	assert_eq(wire.hull_key, key, "%s: %s is shown" % [label, key])
+	assert_gt(wire.renders, renders, "%s, %s: a frame is drawn" % [label, key])
+	var bounds := AABB()
+	var first: bool = true
+	for part: Dictionary in HudWires.parts_of(body):
+		var box: AABB = (part["transform"] as Transform3D) * (part["mesh"] as Mesh).get_aabb()
+		bounds = box if first else bounds.merge(box)
+		first = false
+	var camera := wire.get_node("Camera") as Camera3D
+	var hull := wire.get_node("Pivot/Hull") as Node3D
+	var height: float = WireFraming.fixed_view_height(bounds, deg_to_rad(WireFraming.FIXED_YAW_DEG),
+			float(wire.size.x) / float(wire.size.y))
+	assert_almost_eq(camera.size, height, height * 0.01, "%s, %s: the view fits this hull" % [label, key])
+	assert_almost_eq(camera.position.length(), WireFraming.radius(bounds) * 2.0, WireFraming.radius(bounds) * 0.02,
+			"%s, %s: the camera stands off by this hull's size" % [label, key])
+	assert_true(camera.get_global_transform_interpolated().origin.is_equal_approx(camera.global_position),
+			"%s, %s: the camera is drawn where it stands, not on its way from the last hull's place" % [label, key])
+	assert_true(hull.get_global_transform_interpolated().origin.is_equal_approx(hull.global_position),
+			"%s, %s: the hull is drawn centred, not on its way from the last hull's place" % [label, key])
 
 
 func _meshes(parts: Array[Dictionary]) -> Array[Mesh]:

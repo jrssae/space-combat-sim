@@ -85,6 +85,9 @@ func _init() -> void:
 	size = Vector2i(256, 256)
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Nothing here moves with physics, and a fixed view draws one frame on a change: interpolated, that frame would show the
+	# camera and the hull blended from the hull shown before, framed for its size.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
 func _ready() -> void:
