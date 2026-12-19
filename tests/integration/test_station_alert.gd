@@ -1,7 +1,8 @@
 extends GutTest
 ## The station's alert and the defense grid standing down (Q172): with no hostile near, the grid stays stowed and silent; a
 ## raider within 40 km raises the alert and the grid comes out of its bays; once the raider is gone the all clear comes, after the
-## cargo pods' quiet, and the grid stows again. A raider beyond 40 km raises nothing.
+## cargo pods' quiet, and the grid stows again. A raider beyond 40 km raises nothing. The tour's demonstration (Q175) brings the grid
+## up with no threat and without the alert.
 
 const RAIDER: StringName = &"raider_fighter"
 
@@ -136,3 +137,27 @@ func test_a_grid_switched_off_stays_down_through_an_alert() -> void:
 	grid.set_on(true)
 	assert_true(grid.is_up(), "on again under the alert, it comes up")
 	assert_true(await _until(func() -> bool: return grid.deployed_count() == 17, 8.0))
+
+
+func test_the_tours_demonstration_brings_the_grid_up_without_the_alert() -> void:
+	if not await _start():
+		return
+	var grid: StationGrid = station.grid
+	await _seconds(2.0)
+	assert_false(grid.is_up(), "no threat: the grid stands down")
+	grid.set_demo(true)
+	assert_true(grid.is_up(), "the tour's demonstration brings it up")
+	assert_true(await _until(func() -> bool: return grid.deployed_count() == 17, 8.0), "every mount comes out of its bay")
+	await _seconds(2.0)
+	assert_false(grid.alert.alerted, "the alert is not raised for it")
+	assert_true(grid.is_up(), "the alert's polls leave the demonstration up")
+	grid.set_demo(false)
+	assert_false(grid.is_up(), "handed back, the grid stands down")
+	assert_true(await _until(func() -> bool: return _stowed(grid), 8.0), "every mount stows again")
+	grid.set_on(false)
+	grid.set_demo(true)
+	assert_false(grid.is_up(), "Control's off holds the grid down through a demonstration")
+	await _seconds(2.0)
+	assert_true(_stowed(grid))
+	grid.set_demo(false)
+	grid.set_on(true)

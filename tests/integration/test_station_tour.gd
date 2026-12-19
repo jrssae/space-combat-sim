@@ -2,7 +2,7 @@ extends GutTest
 ## The station sandbox and its exterior tour on the real main scene (M7-T12): `station_showcase` starts the player in a Cobra bay with
 ## the station's traffic on (the maintenance bots, the cargo pods with their Saturn); the `tour` command plays the eight stops end to
 ## end on the cinematic camera, every shot at least a second, each stop's subject on screen; A or Start skips it; a stop plays alone;
-## the camera goes back to the player's view afterwards.
+## the camera goes back to the player's view afterwards; the grid comes up for the gun stops and stows after (Q175).
 
 const DT: float = 1.0 / 60.0
 const SCENARIO: String = "res://data/scenarios/station_showcase.json"
@@ -217,6 +217,7 @@ func test_the_arm_filmed_is_clear_of_the_spine_and_named_in_the_caption() -> voi
 	_run("tour stop")
 
 
+# Q175: every moment of a grid stop shows at least one of the mounts it names, and each of them is on screen at some point of it.
 func test_the_grid_stops_have_their_mounts_on_screen() -> void:
 	await _start()
 	await _fly_free()
@@ -226,12 +227,67 @@ func test_the_grid_stops_have_their_mounts_on_screen() -> void:
 		var view: Vector2 = main.get_viewport().get_visible_rect().size
 		var shown: PackedStringArray = main.tours.book.points[stop_name]["shows"]
 		assert_gte(shown.size(), 2)
-		for step: int in 4:
-			await _ticks(120)
+		var seen: Dictionary = {}
+		var samples: int = 0
+		while main.tours.playing:
+			await _ticks(30)
+			if not main.tours.playing:
+				break
 			main.camera_rig.update_cinematic(1.0)
+			var on_screen := PackedStringArray()
 			for mount_name: String in shown:
 				var drum := Transform3D(Basis(Vector3.BACK, station.visual_angle(1.0)), station.drum_origin)
 				var at: Vector3 = main.tours.book.mount_point(stop_name, mount_name, station.hardpoints, station.global_transform, drum, main.tours._turns)
-				assert_false(camera.is_position_behind(at), "%s: %s is ahead of the camera" % [stop_name, mount_name])
-				assert_true(Rect2(Vector2.ZERO, view).grow(-view.y * 0.05).has_point(camera.unproject_position(at)), "%s: %s is on screen" % [stop_name, mount_name])
-		_run("tour stop")
+				if not camera.is_position_behind(at) and Rect2(Vector2.ZERO, view).grow(-view.y * 0.05).has_point(camera.unproject_position(at)):
+					on_screen.append(mount_name)
+					seen[mount_name] = true
+			assert_false(on_screen.is_empty(), "%s at %.1f s: one of %s is on screen" % [stop_name, main.camera_rig.shot_time_s(), shown])
+			samples += 1
+		assert_gte(samples, 12, "%s was looked at through its whole shot" % stop_name)
+		for mount_name: String in shown:
+			assert_true(seen.has(mount_name), "%s: %s was on screen in some move" % [stop_name, mount_name])
+
+
+# Whether every mount of the grid is stowed behind its doors.
+func _grid_stowed() -> bool:
+	for m: TurretMount in station.grid.mounts:
+		if float(m.rig_state().get("deploy", 1.0)) > 0.0:
+			return false
+	return true
+
+
+# Q175: with no threat near the grid is stowed (Q172), so the tour raises it for its gun stops and stows it again after, without
+# raising the station's alert; a tour stopped on a gun stop hands the grid back too.
+func test_the_tour_raises_the_grid_for_its_gun_stops_and_stows_it_after() -> void:
+	await _start()
+	await _fly_free()
+	var grid: StationGrid = station.grid
+	assert_not_null(grid)
+	assert_false(grid.alert.alerted, "no threat near")
+	assert_false(grid.is_up(), "the grid stands down")
+	assert_true(_grid_stowed(), "its mounts are stowed")
+	assert_true(_run("tour defense_grid").ok)
+	assert_true(grid.demo, "the gun stop asks for the grid")
+	assert_true(grid.is_up(), "the grid is up for the gun stop")
+	var waited: int = 0
+	while grid.deployed_count() < grid.mounts.size() and waited < 480:
+		await _ticks(10)
+		waited += 10
+	assert_eq(grid.deployed_count(), grid.mounts.size(), "every mount comes out of its bay during the stop")
+	assert_true(main.tours.playing, "while the stop still plays")
+	assert_false(grid.alert.alerted, "the station's alert was not raised for it")
+	while main.tours.playing:
+		await _ticks(10)
+	assert_false(grid.demo, "the tour is over: the grid goes back to its alert")
+	assert_false(grid.is_up())
+	await _ticks(240)
+	assert_true(_grid_stowed(), "the mounts stowed again")
+	assert_true(_run("tour heavy_cannons").ok)
+	await _ticks(60)
+	assert_true(grid.is_up())
+	assert_true(_run("tour stop").ok)
+	assert_false(grid.demo, "a stopped tour hands the grid back too")
+	assert_false(grid.is_up())
+	assert_true(_run("tour cobra_arm").ok)
+	assert_false(grid.demo, "a lone stop without guns leaves the grid down")
+	_run("tour stop")

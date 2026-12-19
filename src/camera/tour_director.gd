@@ -5,6 +5,9 @@ extends Node
 ## captions each stop in the lower letterbox bar. The shots are rebase-proof and ride the drum for the Cobra arm's stop, because
 ## their actors are placed from the station's pose every frame.
 ##
+## The defense grid stays stowed without a threat (Q172), so the tour brings it up for its gun stops (Q175): from the stop before
+## the first of them, so the turrets are out when they are filmed, until the tour leaves them or ends (`StationGrid.set_demo`).
+##
 ## A or Start (`Main`'s shot skip) ends the whole tour: any shot that stops before its time was cut, and the tour stops with it.
 ## The ship is out of the player's hands while a shot plays and flies on its own momentum. Console: command and provider `tour`.
 
@@ -132,6 +135,7 @@ func stop() -> void:
 	playing = false
 	index = -1
 	_caption.visible = false
+	_show_grid(false)
 	if services != null and services.camera_rig != null and services.camera_rig.playing_shot() != null:
 		services.camera_rig.stop_shot()
 	tour_finished.emit(false)
@@ -163,8 +167,10 @@ func _play_next() -> void:
 		playing = false
 		index = -1
 		_caption.visible = false
+		_show_grid(false)
 		tour_finished.emit(true)
 		return
+	_show_grid(_grid_wanted(index))
 	var entry: Dictionary = stops[index]
 	played.append({"point": entry["point"], "variant": entry["variant"], "start_s": _clock_s})
 	services.camera_rig.play_shot(entry["shot"], _actor_pose, _origin_to_local)
@@ -184,9 +190,25 @@ func _on_shot_finished(shot_id: StringName) -> void:
 		playing = false
 		index = -1
 		_caption.visible = false
+		_show_grid(false)
 		tour_finished.emit(false)
 		return
 	_play_next()
+
+
+# Whether the grid should be up while stop `at` plays: it is a gun stop, or the next one is (the turrets take a moment to come out).
+func _grid_wanted(at: int) -> bool:
+	for k: int in [at, at + 1]:
+		if k < stops.size() and book.shows_grid(String(stops[k]["point"])):
+			return true
+	return false
+
+
+# Asks the station's grid to come up for the tour or hands it back to its alert.
+func _show_grid(on: bool) -> void:
+	var s: Station = station()
+	if s != null and s.grid != null:
+		s.grid.set_demo(on)
 
 
 func _actor_pose(actor: String) -> Variant:

@@ -25,7 +25,8 @@ var order: PackedStringArray = PackedStringArray()
 ## Per stop: `{caption (with `{wing}` for an arm's wing), scale: float, stand: Vector3 (metres the camera's base moves from where it
 ## stands, in the stop's frame: -z toward the subject), aim: Vector3 (metres, in the subject's frame), templates: PackedStringArray,
 ## hardpoint: String ("" for none), body, camera, subject (Vector3 in the body's frame, or null), shows: PackedStringArray (grid
-## mounts the shot points out), arm: bool (a stop on a Cobra arm, filmed on the best placed arm)}`.
+## mounts the shot points out), arm: bool (a stop on a Cobra arm, filmed on the best placed arm), grid: bool (a gun stop: the
+## defense grid is brought up to be filmed, Q175)}`.
 var points: Dictionary = {}
 ## Per template id: its keys as written (`t`, `at`, `aim`, `fov`).
 var templates: Dictionary = {}
@@ -59,6 +60,11 @@ static func from_dict(data: Variant, source: String = "tour") -> Dictionary:
 		return {"ok": false, "error": "%s: %s" % [source, why]}
 	book.valid = true
 	return {"ok": true, "book": book}
+
+
+## Whether stop `point_name` films the defense grid (Q175: the tour brings the grid up for it).
+func shows_grid(point_name: String) -> bool:
+	return points.has(point_name) and bool(points[point_name]["grid"])
 
 
 ## The stops the station cannot place (empty when the tour is whole): a stop whose tour hardpoint is missing, or "stop:mount" for a
@@ -350,7 +356,7 @@ func _parse_point(stop_name: String, entry: Dictionary) -> String:
 		shows.append(str(mount_name))
 	points[stop_name] = {"caption": str(entry.get("caption", stop_name)), "scale": scale, "stand": vectors["stand"],
 			"aim": vectors["aim"], "templates": pool, "hardpoint": hardpoint, "body": body, "camera": vectors["camera"],
-			"subject": vectors["subject"], "shows": shows, "arm": bool(entry.get("arm", false))}
+			"subject": vectors["subject"], "shows": shows, "arm": bool(entry.get("arm", false)), "grid": bool(entry.get("grid", false))}
 	return ""
 
 

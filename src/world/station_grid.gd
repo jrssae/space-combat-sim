@@ -83,6 +83,9 @@ var powered: bool = true
 var showcase: StationGridShowcase = null
 ## The station's alert (Q172): the grid is up only while it is raised.
 var alert: StationAlert = null
+## Whether the station tour has the grid up for its gun stops (Q175): a demonstration with no threat near, apart from the alert;
+## it still needs Control's switch and power (`set_demo`).
+var demo: bool = false
 var _wanted_on: bool = true
 
 var _pool: MuzzleFlashPool = null
@@ -272,7 +275,8 @@ func is_on() -> bool:
 	return _wanted_on and powered
 
 
-## Whether the grid is up now: on, with power, and the station's alert raised (Q172); its mounts come out and may fire.
+## Whether the grid is up now: on, with power, and the station's alert raised (Q172) or the tour's demonstration on (Q175); its
+## mounts come out and may fire.
 func is_up() -> bool:
 	var sim: SimCore = _sim()
 	return not sim.core.grid_is_off(faction) if sim != null else _wants_up()
@@ -290,8 +294,17 @@ func set_powered(on: bool) -> void:
 	_apply_on()
 
 
+## The station tour shows the grid on its gun stops (Q175): `on` brings the mounts out with no threat near, `false` hands the grid
+## back to the alert (stowed again unless a hostile is near). Control's switch and power still rule.
+func set_demo(on: bool) -> void:
+	if demo == on:
+		return
+	demo = on
+	_apply_on()
+
+
 func _wants_up() -> bool:
-	return is_on() and (alert == null or alert.alerted)
+	return is_on() and (alert == null or alert.alerted or demo)
 
 
 # Each poll of the alert: the grid comes up or stands down when it is not as the alert, the switch and the power say (a core
@@ -409,6 +422,8 @@ func _register_console() -> void:
 				"doc": "Control has the grid on and it has power (M8-T34: Control's defense grid on/off)"},
 		&"up": {"get": func() -> bool: return is_up(),
 				"doc": "The grid is up: on, and the station's alert raised (Q172); stowed and silent until a hostile comes near"},
+		&"demo": {"get": func() -> bool: return demo,
+				"doc": "The station tour has the grid up for its gun stops (Q175), with no threat near"},
 		&"cover": {"get": func() -> int: return cover_body(), "doc": "The body covering fire protects (M8-T34), 0 for none"},
 		&"free": {"get": func() -> String: return ", ".join(free_sides()) if not free_sides().is_empty() else "holding",
 				"doc": "The sides the grid is weapons free against (it never fires first; a hostile shot at the station frees it)"},
@@ -438,7 +453,8 @@ func _mounts_text() -> String:
 func _up_text() -> String:
 	if not is_on():
 		return "off" if powered else "off (no power)"
-	return "%s (alert: %s)" % ["up" if is_up() else "standing by", alert.text() if alert != null else "none"]
+	return "%s (alert: %s%s)" % ["up" if is_up() else "standing by", alert.text() if alert != null else "none",
+			"; the tour's demonstration" if demo else ""]
 
 
 func _knocked_out_text() -> String:

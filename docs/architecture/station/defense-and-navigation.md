@@ -166,7 +166,9 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   far tier's rows; hulks and the showcase's targets never count. A hostile raises it at once; `CargoRaidWatch.RESUME_S` (10 s)
   after the last one has gone the all clear stows the grid again, as the cargo pods resume. `StationGrid.is_on` is Control's
   switch with power, `is_up` whether the grid is up now. Control's sitrep counts raiders with the same check
-  (`StationAlert.hostiles_within`, its own 30 km) and says `ONLINE, STANDING BY` while the grid waits for the alert. Balance on this layout is M10-T157's (`test_station_grid_balance` fails it today).
+  (`StationAlert.hostiles_within`, its own 30 km) and says `ONLINE, STANDING BY` while the grid waits for the alert. The station
+  tour's gun stops bring the grid up without the alert (Q175: `StationGrid.set_demo`, from the stop before them until the tour
+  leaves them or ends; Control's switch and power still rule). Balance on this layout is M10-T157's (`test_station_grid_balance` fails it today).
   `test_station_grid_layout`.
 - **Mounts as target points** (for T10's raids). `ScsSimCore.grid_points()` gives `[slots, kinds, World places, alive]` for
   every grid mount in slot order from the rows as they stand (`grid_kernels::mount_points`; alive = bound to a usable row,
