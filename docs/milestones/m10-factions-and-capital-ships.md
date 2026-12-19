@@ -163,11 +163,11 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T24](m10/T24.md) | F | EA Warlock-class destroyer | T19, T62 | Fable | not started |
 | [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Fable | not started |
 | [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q174) | T19, T62 | Opus | in progress |
-| [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Fable | not started |
+| [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | not started |
 | [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Fable | not started |
 | [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | not started |
 | [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | not started |
-| [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Fable | not started |
+| [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Opus | not started |
 | [T32](m10/T32.md) | F | Vree Xill | T19, T62 | Fable | not started |
 | [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | not started |
 | [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | not started |
@@ -249,6 +249,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T161](m10/T161.md) | A | Tests that fail only under load: the core snapshot's flip, the liner visit's config read, a rebase timing test | | Opus | in progress |
 | [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | not started |
 | [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a list grouped by target group and sorted by distance | | Opus | not started |
+| [T164](m10/T164.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q176) | T31 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
