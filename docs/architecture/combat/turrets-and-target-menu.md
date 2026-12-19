@@ -190,6 +190,19 @@ radius, on the nearer side only. A flat face has no bend however steep, so only 
 (the Saturns' tanks) whose outline has no crease. The viewport has MSAA 4x, a transparent ground and `mesh_lod_threshold`
 0, so the solid is the same full mesh the edges were found on.
 
+**An unknown contact's outline (Q176, Q181, M10-T166).** An unidentified contact must not show what kind of ship it is, so the
+menu's panel (ring and list) and the HUD's target box draw it as the outline of its big parts alone, fading in and out
+(`TargetPreviewModel.fade_alpha`; `HudWires.target_alpha` for the box), with no lines inside and no damage colours. The solid
+is built once per hull with its asset (`tools/procgen/core/outline_mesh.py`, run by `build_one` for every hull that can be
+unknown: the catalogue's ships and capitals with a freighter's pods, the station and the display models): each mesh entry's
+far mesh (else the mesh), welded, its parts under 12 % of the hull's radius across dropped (aerials, turrets, loose plates),
+thinned to 3 000 triangles where the shape allows, written beside the source as `<source>_outline.glb` and named in the
+entry's `outline`. `python3 -m tools.procgen outline <ids|all>` adds them to hulls already built. `HudWires.outline_parts_of`
+places them as `parts_of` places the wireframe; `WirePreview.show_hull(..., outline_only = true)` finds no edges and swaps the
+depth pass for `wire_silhouette.gdshader`: a line only where the solid meets space open to the view's edge along one of eight
+directions, gaps under about 1.6 % of the view's height closed, and a hole the hull closes round filled in the ground colour, so
+neither a slot nor a ring's middle shows. A known contact keeps the full wireframe.
+
 **Edges are found once per mesh and kept for the session** (`WirePreview._edges`, by the mesh's instance id). The search is
 GDScript, about 1 microsecond a triangle: 53 ms for the largest hull in one go. That is several frames, so `WirePreview`
 gives it 2 ms a frame (`FeatureEdgeJob`); the outline shows at once and the creases appear when the search ends (4 frames

@@ -7,6 +7,10 @@ extends SubViewport
 ## viewport is `UPDATE_DISABLED` and the node does not process. A mesh's edges are found once (`FeatureEdgeJob`, a slice a
 ## frame) and kept for the session.
 ##
+## `outline_only` (an unknown contact, Q176, Q181): the parts are the hull's outline solids (`MeshAssets.outline_mesh`), no
+## lines are found or drawn, and the pass over the view draws only where the solid meets empty space (`wire_silhouette`), so
+## nothing inside the outline shows.
+##
 ## `fixed` (the HUD's damage wireframes): the hull holds still, bow toward the camera and seen from above
 ## (`WireFraming.FIXED_*`), and the viewport draws one frame when something changes (the hull, its lines, its colours), never
 ## every frame. Given a `WireDamage`, each line takes the colour of the zone its middle lies in (`set_zone_colors`), and the
@@ -15,6 +19,9 @@ extends SubViewport
 const SOLID_SHADER: Shader = preload("res://assets/shaders/wire_solid.gdshader")
 const LINES_SHADER: Shader = preload("res://assets/shaders/wire_lines.gdshader")
 const OUTLINE_SHADER: Shader = preload("res://assets/shaders/wire_outline.gdshader")
+const SILHOUETTE_SHADER: Shader = preload("res://assets/shaders/wire_silhouette.gdshader")
+## An outline-only view closes gaps up to about twice this share of its height (a slot, a crack), so they draw no speckle.
+const CLOSE_SHARE: float = 0.008
 ## What a frame may spend on finding edges, microseconds.
 const BUILD_BUDGET_USEC: int = 2000
 ## The lines come toward the camera by this share of the hull's radius, and a depth step of this share is an outline.
@@ -35,6 +42,8 @@ var live: bool = false
 var fixed: bool = false
 ## Frames asked for while fixed (tests and the console).
 var renders: int = 0
+## The hull shows as its outline only (`show_hull`'s `outline_only`).
+var outline_only: bool = false
 
 # Mesh instance id -> {"mesh": Mesh (kept alive), "lines": ArrayMesh, "points": PackedVector3Array, "edges": int}: every
 # hull whose edges have been found.
@@ -49,6 +58,7 @@ var _outline: MeshInstance3D = null
 var _solid_material: ShaderMaterial = null
 var _lines_material: ShaderMaterial = null
 var _outline_material: ShaderMaterial = null
+var _silhouette_material: ShaderMaterial = null
 var _parts: Array[Dictionary] = []  # {"mesh": Mesh, "solid": MeshInstance3D, "lines": MeshInstance3D}
 var _job: FeatureEdgeJob = null
 var _job_mesh: Mesh = null
@@ -97,6 +107,8 @@ func _ready() -> void:
 	_lines_material.shader = LINES_SHADER
 	_outline_material = ShaderMaterial.new()
 	_outline_material.shader = OUTLINE_SHADER
+	_silhouette_material = ShaderMaterial.new()
+	_silhouette_material.shader = SILHOUETTE_SHADER
 	_pivot = Node3D.new()
 	_pivot.name = "Pivot"
 	add_child(_pivot)
@@ -126,7 +138,10 @@ func _ready() -> void:
 func set_colors(line: Color) -> void:
 	_lines_material.set_shader_parameter(&"line_color", line)
 	_outline_material.set_shader_parameter(&"line_color", line)
-	_solid_material.set_shader_parameter(&"ground", Color(line.r * 0.03, line.g * 0.07, line.b * 0.06, 1.0))
+	_silhouette_material.set_shader_parameter(&"line_color", line)
+	var ground := Color(line.r * 0.03, line.g * 0.07, line.b * 0.06, 1.0)
+	_solid_material.set_shader_parameter(&"ground", ground)
+	_silhouette_material.set_shader_parameter(&"ground", ground)
 
 
 ## Renders and turns while on; off, nothing of it runs. Fixed, on draws one frame now and one on each change.
@@ -161,11 +176,14 @@ func set_view_size(px: Vector2i) -> void:
 
 
 ## Shows a hull: `parts` are its meshes in the hull's frame (`{mesh, transform}`, the hull first, then what is mounted on
-## it), `key` names it. The turn starts over. With a `damage` (fixed only) the lines are split by its zones.
-func show_hull(key: String, parts: Array[Dictionary], damage: WireDamage = null) -> void:
+## it), `key` names it. The turn starts over. With a `damage` (fixed only) the lines are split by its zones. `outline_only`:
+## the parts are outline solids, drawn as their outline alone (no lines, no damage).
+func show_hull(key: String, parts: Array[Dictionary], damage: WireDamage = null, p_outline_only: bool = false) -> void:
 	clear()
 	hull_key = key
-	_damage = damage if fixed else null
+	outline_only = p_outline_only
+	_outline.material_override = _silhouette_material if outline_only else _outline_material
+	_damage = damage if fixed and not outline_only else null
 	_bounds = AABB()
 	for part: Dictionary in parts:
 		var mesh: Mesh = part.get("mesh")
@@ -208,6 +226,7 @@ func clear() -> void:
 	_marks.clear()
 	_zone_materials.clear()
 	_damage = null
+	outline_only = false
 	_job = null
 	_job_mesh = null
 	building = false
@@ -231,6 +250,8 @@ func _process(delta: float) -> void:
 		_pivot.rotation.y = WireFraming.yaw_at(_shown_s)
 		if _camera != null and size.y > 0:
 			_camera.size = WireFraming.view_height(_bounds, float(size.x) / float(size.y))
+			if outline_only:
+				_silhouette_material.set_shader_parameter(&"close_px", maxi(roundi(CLOSE_SHARE * float(size.y)), 1))
 	if building:
 		_work()
 
@@ -256,12 +277,16 @@ func _frame() -> void:
 	for zone: int in _zone_materials:
 		(_zone_materials[zone] as ShaderMaterial).set_shader_parameter(&"pull_m", _pull_m)
 	_outline_material.set_shader_parameter(&"step_m", OUTLINE_STEP_SHARE * r)
+	_silhouette_material.set_shader_parameter(&"close_px", maxi(roundi(CLOSE_SHARE * float(size.y)), 1))
 
 
 # Gives every part the lines already found and starts on the first part without them.
 func _assign_lines() -> void:
 	edge_count = 0
 	building = false
+	if outline_only:
+		_sync_process()
+		return
 	for part: Dictionary in _parts:
 		var mesh: Mesh = part["mesh"]
 		var known: Dictionary = _edges.get(mesh.get_instance_id(), {})

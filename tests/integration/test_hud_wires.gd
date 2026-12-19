@@ -61,6 +61,73 @@ func test_every_flyable_and_finished_hull_has_a_wireframe() -> void:
 			assert_gt(FeatureEdges.from_mesh(mesh).size(), 0, "%s: its wireframe has lines" % type)
 
 
+func test_every_hull_that_can_be_unknown_has_its_outline() -> void:
+	# Q181: every ship and capital of the catalogue (with a freighter's pods), the station and the display models: each mesh
+	# entry a wireframe is drawn from has its outline solid, built with the asset.
+	var assets: Array[String] = [Station.ASSET_ID]
+	assets.append_array(DisplayModel.ASSETS)
+	var catalog: ShipCatalogData = ShipCatalog.data()
+	for type: StringName in catalog.ids():
+		var spec: ShipSpec = load(catalog.spec_path(type)) as ShipSpec
+		if not assets.has(spec.asset_id):
+			assets.append(spec.asset_id)
+	for asset_id: String in assets:
+		var manifest: Dictionary = MeshAssets.read_manifest(asset_id)
+		assert_false(manifest.is_empty(), "%s is generated (scripts/gen_assets.sh)" % asset_id)
+		var entries: Dictionary = {}
+		if not (manifest.get("mesh", {}) as Dictionary).is_empty():
+			entries["mesh"] = manifest["mesh"]
+		for piece: String in (manifest.get("pieces", {}) as Dictionary):
+			entries["piece " + piece] = manifest["pieces"][piece]["mesh"]
+		if manifest.has("pod"):
+			entries["pod"] = manifest["pod"]["mesh"]
+		assert_false(entries.is_empty(), "%s has a mesh" % asset_id)
+		for name: String in entries:
+			var entry: Dictionary = entries[name]
+			var outline: Dictionary = entry.get("outline", {})
+			assert_false(outline.is_empty(), "%s %s: its outline is built" % [asset_id, name])
+			var mesh: Mesh = MeshAssets.outline_mesh(ShipSpec.ASSET_ROOT.path_join(asset_id), entry)
+			assert_not_null(mesh, "%s %s: its outline is imported" % [asset_id, name])
+			if mesh != null:
+				assert_eq(mesh.get_surface_count(), 1, "%s %s: one plain solid" % [asset_id, name])
+				assert_gt(int(outline.get("triangles", 0)), 0, "%s %s" % [asset_id, name])
+
+
+func test_an_unknown_target_shows_its_outline_only_and_a_known_one_its_wireframe() -> void:
+	# Q181: out of identification range the target box draws the big parts' outline alone, fading (Q176), no damage.
+	var far_m: float = TargetCategories.IDENT_RANGE_M + 3000.0
+	var at: UniversePos = main.world.to_universe(main.ship.global_position).plus_local(Vector3(0.0, 0.0, -far_m))
+	var raider: Combatant = main.ships.acquire("Far raider", at, Basis.IDENTITY, Vector3.ZERO, IdleBrain.new())
+	raider.damageable.invulnerable = true
+	await wait_physics_frames(2)
+	main.ship.targeting.select_id(Targetable.of(raider.ship).get_instance_id())
+	await wait_physics_frames(3)
+	await get_tree().process_frame
+	assert_false(main.ship.targeting.selection_identified, "out of identification range")
+	var target: WirePreview = main.hud.wires.target
+	assert_true(target.has_hull(), "the target box shows it")
+	assert_true(target.outline_only, "as its outline only")
+	assert_eq(target.edge_count, 0, "no lines inside the outline")
+	var outline: Array[Dictionary] = HudWires.outline_parts_of(raider.ship)
+	assert_false(outline.is_empty(), "the raider has an outline")
+	assert_not_null(main.hud.frame.target_wire, "the frame carries it")
+	assert_eq(main.hud.frame.target_layout, DamageZones.Layout.NONE, "no damage")
+	assert_true(bool(DebugConsole.registry.read("hud_wires.target_outline")["value"]))
+	var lowest: float = 1.0
+	for _i: int in 150:
+		await get_tree().process_frame
+		lowest = minf(lowest, main.hud.wires.target_alpha())
+	assert_lt(lowest, 0.1, "it fades in and out")
+	raider.ship.global_position = main.ship.global_position - main.ship.global_basis.z * 800.0
+	await wait_physics_frames(3)
+	await get_tree().process_frame
+	assert_true(main.ship.targeting.selection_identified, "identified close by")
+	await _built(target)
+	assert_false(target.outline_only, "an identified target shows its wireframe")
+	assert_gt(target.edge_count, 0)
+	assert_almost_eq(main.hud.wires.target_alpha(), 1.0, 1e-6, "drawn whole")
+
+
 func test_the_you_panel_shows_the_hull_the_player_flies_held_still() -> void:
 	var own: WirePreview = main.hud.wires.own
 	await _built(own)

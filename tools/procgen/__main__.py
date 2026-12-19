@@ -111,7 +111,33 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="KEY=VALUE",
         help="extra BuildContext option (JSON value), e.g. --option overlap=1.2; repeatable",
     )
+    outline = sub.add_parser("outline", help="add the unknown contact's outline to hulls already built (no rebuild)")
+    outline.add_argument("assets", nargs="+", metavar="asset_id", help="asset ids, or 'all' for every hull that can be unknown")
+    outline.add_argument("--out", type=Path, default=DEFAULT_OUT_ROOT, help="output root (default: <repo>/assets/generated)")
     return parser
+
+
+def _outline(requested: Sequence[str], out_root: Path) -> int:
+    """Writes the outline of each built hull in ``requested`` (``outline_mesh``) and records it in its manifest."""
+    import time
+
+    from .core import outline_mesh
+    from .core.manifest import read_manifest, write_manifest
+
+    ids = sorted(outline_mesh.catalogue_assets() | set(outline_mesh.EXTRA_ASSETS)) if "all" in requested else list(requested)
+    failed = 0
+    for asset_id in ids:
+        out_dir = out_root / asset_id
+        if not outline_mesh.wanted(asset_id) or not (out_dir / "manifest.json").is_file():
+            print(f"error: {asset_id} is not a built hull that can be unknown", file=sys.stderr)
+            failed += 1
+            continue
+        started = time.perf_counter()
+        manifest = read_manifest(out_dir)
+        written = outline_mesh.add_outlines(out_dir, manifest)
+        write_manifest(out_dir, manifest)
+        print(f"outlined {asset_id}: {len(written)} files ({time.perf_counter() - started:.1f}s)")
+    return EXIT_BUILD_FAILED if failed else EXIT_OK
 
 
 def _buildable() -> list[str]:
@@ -231,6 +257,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         for asset_id in _buildable():
             print(asset_id)
         return EXIT_OK
+
+    if args.command == "outline":
+        return _outline(args.assets, args.out)
 
     try:
         asset_ids = _resolve_ids(args.assets)

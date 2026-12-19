@@ -5,7 +5,8 @@ extends Node
 ## coloured by zone (`WireDamage`). A capital, Babylon 5 and the raider strike carrier are drawn from their far meshes, every
 ## rotating section's too, every other ship from its own hull mesh (with its mounted pods). The edges are found a slice a frame and kept for the session, shared with the
 ## target menu. The HUD's feed calls `follow` every frame; a viewport draws a frame only when its hull or a colour changes.
-## `HudPainter` draws the textures into the YOU and target rects on every canvas, the cockpit's screens too.
+## `HudPainter` draws the textures into the YOU and target rects on every canvas, the cockpit's screens too. An unknown
+## target shows its outline only (`outline_parts_of`, Q181), no damage, fading in and out as the target menu's does (Q176).
 ##
 ## Console: provider `hud_wires`.
 
@@ -21,6 +22,9 @@ var target: WirePreview = null
 # Per wire: the body and hull it shows ("<body id>|<hull key>"), and that hull's zones.
 var _shown: Dictionary = {}
 var _damage: Dictionary = {}
+# How long the target box has shown its unknown outline, seconds, and the body it is of (the fade's seed).
+var _outline_s: float = 0.0
+var _outline_seed: int = 0
 
 
 func _ready() -> void:
@@ -30,6 +34,9 @@ func _ready() -> void:
 		&"own": {"get": func() -> String: return _describe(own), "doc": "The YOU panel's hull: its key, lines, zones, frames drawn"},
 		&"target": {"get": func() -> String: return _describe(target), "doc": "The target box's hull: its key, lines, zones, frames drawn"},
 		&"cache": {"get": func() -> int: return WirePreview.cache_size(), "doc": "Meshes whose edges are kept for the session"},
+		&"target_outline": {"get": func() -> bool: return target != null and target.has_hull() and target.outline_only,
+				"doc": "The target box shows an unknown contact's outline only (no lines inside, no damage)"},
+		&"target_alpha": {"get": target_alpha, "doc": "How opaque the target box's wireframe is drawn now (an unknown's outline fades)"},
 	}), self)
 
 
@@ -37,10 +44,22 @@ func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 
 
-## Shows `own_body` in the YOU panel and `target_body` in the target box (null: none), coloured by their damage now.
-func follow(own_body: Node, target_body: Node) -> void:
+## Shows `own_body` in the YOU panel and `target_body` in the target box (null: none), coloured by their damage now; an
+## unidentified target (`target_unknown`) as its outline only.
+func follow(own_body: Node, target_body: Node, target_unknown: bool = false) -> void:
 	_follow(own, own_body)
-	_follow(target, target_body)
+	_follow(target, target_body, target_unknown)
+
+
+func _process(delta: float) -> void:
+	_outline_s += delta
+
+
+## How opaque the target box is drawn now: whole, or an unknown's outline coming and going (`TargetPreviewModel.fade_alpha`).
+func target_alpha() -> float:
+	if target == null or not target.has_hull() or not target.outline_only:
+		return 1.0
+	return TargetPreviewModel.fade_alpha(_outline_s, _outline_seed)
 
 
 ## The YOU panel's drawing, or null while it shows no hull.
@@ -85,6 +104,41 @@ static func parts_of(body: Node) -> Array[Dictionary]:
 	var capital := body as CapitalBody
 	if out.is_empty() and capital != null and capital.drawn_mesh() != null:
 		out.append({"mesh": capital.drawn_mesh(), "transform": Transform3D.IDENTITY})
+	return out
+
+
+## A body's outline solids (Q181: what it shows as an unknown contact), as `parts_of` places its wireframe: each render
+## piece's (`RenderPiece.outline_mesh`), else its asset's own (a ship's, a capital's, a display model's) with its mounted
+## pods'. Empty when its asset has none.
+static func outline_parts_of(body: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var body_3d := body as Node3D
+	if body_3d == null:
+		return out
+	var inverse: Transform3D = body_3d.global_transform.affine_inverse()
+	for node: Node in body_3d.find_children("*", "RenderPiece", true, false):
+		var piece := node as RenderPiece
+		var mesh: Mesh = piece.outline_mesh()
+		if mesh != null:
+			var at: Transform3D = piece.far_node.global_transform if piece.far_node != null else piece.global_transform
+			out.append({"mesh": mesh, "transform": inverse * at})
+	if not out.is_empty():
+		return out
+	var spec: ShipSpec = (body as Ship).spec if body is Ship else ((body as CapitalBody).spec if body is CapitalBody else null)
+	var asset_id: String = spec.asset_id if spec != null else ((body as DisplayModel).asset_id if body is DisplayModel else "")
+	if asset_id.is_empty():
+		return out
+	var dir: String = ShipSpec.ASSET_ROOT.path_join(asset_id)
+	var manifest: Dictionary = MeshAssets.read_manifest(asset_id)
+	var hull: Mesh = MeshAssets.outline_mesh(dir, manifest.get("mesh", {}))
+	if hull == null:
+		return out
+	out.append({"mesh": hull, "transform": Transform3D.IDENTITY})
+	var pods: CargoPods = CargoPods.of(body as Ship) if body is Ship else null
+	var pod: Mesh = MeshAssets.outline_mesh(dir, (manifest.get("pod", {}) as Dictionary).get("mesh", {})) if pods != null else null
+	if pod != null:
+		for mounted: Dictionary in pods.mounted_parts():
+			out.append({"mesh": pod, "transform": mounted["transform"]})
 	return out
 
 
@@ -142,31 +196,39 @@ func _make(wire_name: String) -> WirePreview:
 	return wire
 
 
-func _follow(wire: WirePreview, body: Node) -> void:
+func _follow(wire: WirePreview, body: Node, outline_only: bool = false) -> void:
 	if body != null and not is_instance_valid(body):
 		body = null
-	var key: String = "" if body == null else "%d|%s" % [body.get_instance_id(), hull_key_of(body)]
+	var key: String = "" if body == null else "%d|%s%s" % [body.get_instance_id(), hull_key_of(body), "|outline" if outline_only else ""]
 	if key != String(_shown.get(wire, "")):
 		_shown[wire] = key
 		var parts: Array[Dictionary] = []
 		if body != null:
-			parts = parts_of(body)
+			parts = outline_parts_of(body) if outline_only else parts_of(body)
 		if parts.is_empty():
 			wire.clear()
 			wire.set_live(false)
 			_damage.erase(wire)
 			return
-		var damage: WireDamage = damage_of(body)
-		_damage[wire] = damage
-		wire.show_hull(hull_key_of(body), parts, damage)
+		if outline_only:
+			_damage.erase(wire)
+			_outline_s = 0.0
+			_outline_seed = body.get_instance_id()
+			wire.show_hull(hull_key_of(body), parts, null, true)
+		else:
+			var damage: WireDamage = damage_of(body)
+			_damage[wire] = damage
+			wire.show_hull(hull_key_of(body), parts, damage)
 		wire.set_live(true)
-	if wire.has_hull() and body != null:
+	if wire.has_hull() and body != null and not wire.outline_only:
 		wire.set_zone_colors(WireDamage.colors(severities_of(body)))
 
 
 func _describe(wire: WirePreview) -> String:
 	if wire == null or not wire.has_hull():
 		return "none"
+	if wire.outline_only:
+		return "%s, outline only, %d frames" % [wire.hull_key, wire.renders]
 	var damage: WireDamage = _damage.get(wire)
 	return "%s, %d lines%s, %d zones, %d frames" % [wire.hull_key, wire.edge_count, " (building)" if wire.building else "",
 			damage.zone_count if damage != null else 1, wire.renders]

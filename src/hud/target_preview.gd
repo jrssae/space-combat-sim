@@ -60,7 +60,8 @@ func _exit_tree() -> void:
 
 
 ## Shows `entry`; `parts` are its hull's meshes (`WirePreview.show_hull`), `key` names the hull. With no parts the panel
-## shows the model's placeholder in the hull's place.
+## shows the model's placeholder in the hull's place. An unknown contact's (`fading`) parts are its outline solids
+## (`TargetMenuFacts.outline_parts`), drawn as the outline alone (Q181).
 func show_model(entry: TargetPreviewModel, key: String = "", parts: Array[Dictionary] = []) -> void:
 	model = entry if entry != null else TargetPreviewModel.none()
 	shows += 1
@@ -70,7 +71,7 @@ func show_model(entry: TargetPreviewModel, key: String = "", parts: Array[Dictio
 		wire.set_live(false)
 	else:
 		_fit_wire()
-		wire.show_hull(key, parts)
+		wire.show_hull(key, parts, null, model.fading)
 		wire.set_live(true)
 	visible = true
 	set_process(true)
@@ -212,6 +213,8 @@ func _register_console() -> void:
 		&"hull": {"get": func() -> String: return wire.hull_key if not wire.hull_key.is_empty() else "none",
 				"doc": "The hull drawn as a wireframe (its asset, with its mounted pods), or none"},
 		&"edges": {"get": func() -> int: return wire.edge_count, "doc": "Lines in the wireframe (0 while they are being found)"},
+		&"outline_only": {"get": func() -> bool: return wire.outline_only,
+				"doc": "The hull shows as its outline only, no lines inside (an unknown contact, Q181)"},
 		&"building": {"get": func() -> bool: return wire.building, "doc": "The hull's edges are still being found, a slice a frame"},
 		&"rendering": {"get": func() -> bool: return wire.live, "doc": "The wireframe's viewport renders (never while the panel is hidden)"},
 		&"lines": {"get": func() -> String: return _console_lines(), "doc": "The panel's rows"},

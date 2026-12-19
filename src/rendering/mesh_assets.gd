@@ -223,6 +223,24 @@ static func load_textured(dir: String, entry: Dictionary, sheen: bool = true) ->
 	return mesh
 
 
+## The outline solid a manifest mesh entry names (`entry.outline`, `tools/procgen/core/outline_mesh.py`): what an unknown
+## contact's outline is drawn from (Q181), in the frame of the entry's far mesh, or of its own without one. Cached per file;
+## null when the entry has none or its glb is not imported.
+static func outline_mesh(dir: String, entry: Dictionary) -> Mesh:
+	var outline: Dictionary = entry.get("outline", {})
+	var file: String = String(outline.get("file", ""))
+	if file.is_empty():
+		return null
+	var path: String = dir.path_join(file)
+	if not _cache.has(path):
+		var mesh: Mesh = _imported_mesh(path)
+		if mesh == null:
+			push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
+			return null
+		_cache[path] = mesh
+	return _cache[path]
+
+
 ## Whether a hull surface's material is its running lamps' (M10-T97), which go out with the ship's running lights.
 static func is_lamp_surface(material: Material) -> bool:
 	return material != null and String(material.resource_name).begins_with(LAMP_SURFACE)

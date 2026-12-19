@@ -95,6 +95,7 @@ var target_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var target_zones: PackedFloat32Array = PackedFloat32Array()
 var own_wire: Texture2D = null
 var target_wire: Texture2D = null
+var target_wire_alpha: float = 1.0
 var charge_fraction: float = 1.0
 ## False: the hull has nothing the trigger fires, so no charge bar (M10-T100).
 var armed: bool = true

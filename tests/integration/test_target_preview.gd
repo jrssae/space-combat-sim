@@ -215,6 +215,11 @@ func test_an_unknown_contact_shows_a_fading_outline_and_no_name_or_hull() -> voi
 	assert_eq(preview.model.title, TargetMenu.UNKNOWN_LABEL)
 	assert_true(preview.wire.has_hull(), "its outline shows")
 	assert_true(preview.model.fading)
+	# Q181: the outline of its big parts alone, no lines inside it.
+	assert_true(preview.wire.outline_only, "drawn as its outline only")
+	assert_eq(preview.wire.edge_count, 0, "no lines inside the outline")
+	assert_false(preview.wire.building, "no edges are found for it")
+	assert_true(bool(_read("target_preview.outline_only")))
 	assert_null(preview.model.row(&"hull"), "nothing of its hull's state")
 	var seen: Dictionary = {}
 	var lowest: float = 1.0
@@ -232,6 +237,18 @@ func test_an_unknown_contact_shows_a_fading_outline_and_no_name_or_hull() -> voi
 	for line: String in preview.drawn_lines:
 		assert_false(line.to_lower().contains("raider"), "nothing on the panel names it: %s" % line)
 	assert_false(preview.drawn_lines.has("HULL"), "no hull bar")
+
+
+func test_a_known_contact_keeps_its_full_wireframe() -> void:
+	_raider("RAIDER 8", 800.0)
+	await _ticks(3)
+	_run("targetmenu open")
+	_run("targetmenu pick enemies")
+	var preview: TargetPreview = main.target_menu.preview
+	assert_eq(preview.model.kind, TargetPreviewModel.Kind.SHIP)
+	await _built()
+	assert_false(preview.wire.outline_only, "an identified contact is not an outline")
+	assert_gt(preview.wire.edge_count, 0, "its lines show")
 
 
 func test_a_buoy_shows_its_wireframe_and_no_hull_bar() -> void:

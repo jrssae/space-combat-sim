@@ -72,6 +72,11 @@ static func parts(id: int) -> Array[Dictionary]:
 	return out
 
 
+## The hull's outline solids (`HudWires.outline_parts_of`): what an unknown contact shows (Q181); empty for anything without.
+static func outline_parts(id: int) -> Array[Dictionary]:
+	return HudWires.outline_parts_of(owner_of(id))
+
+
 ## Names what the wireframe shows: the asset (with its pods), a capital's type, the station's name; `fallback` for the rest.
 static func hull_key(id: int, fallback: String) -> String:
 	var body: Node = owner_of(id)

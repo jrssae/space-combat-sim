@@ -100,7 +100,8 @@ func paint(f: HudFrame, surface: HudSurface) -> void:
 	if items.has(HudSurface.OWN_SILHOUETTE):
 		_draw_wire(f.own_wire, surface.own_silhouette_rect, "YOU")
 	if items.has(HudSurface.TARGET_SILHOUETTE):
-		_draw_wire(f.target_wire, surface.target_silhouette_rect, "" if items.has(HudSurface.TARGET_PANEL) else f.target_name)
+		_draw_wire(f.target_wire, surface.target_silhouette_rect, "" if items.has(HudSurface.TARGET_PANEL) else f.target_name,
+				f.target_wire_alpha)
 	if items.has(HudSurface.TRACKING) and f.tracking:
 		_text("AUTO-TRACK", surface.tracking_pos, 16.0 * s, HudLayout.AMBER, HORIZONTAL_ALIGNMENT_CENTER)
 	if items.has(HudSurface.STATUS) and not f.status_line.is_empty():
@@ -480,10 +481,10 @@ func _draw_speed(f: HudFrame, surface: HudSurface, s: float) -> void:
 
 # A hull's damage wireframe (`HudWires`) fitted into `rect` at its own aspect, with `caption` above; nothing for
 # no texture.
-func _draw_wire(texture: Texture2D, rect: Rect2, caption: String) -> void:
+func _draw_wire(texture: Texture2D, rect: Rect2, caption: String, alpha: float = 1.0) -> void:
 	if texture == null or rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return
-	_canvas.draw_texture_rect(texture, wire_rect(rect, texture.get_size()), false)
+	_canvas.draw_texture_rect(texture, wire_rect(rect, texture.get_size()), false, Color(1.0, 1.0, 1.0, alpha))
 	if not caption.is_empty():
 		_text(caption, rect.position + Vector2(0.0, -4.0), 13.0 * (rect.size.y / 112.0), LINE_COLOR)
 
