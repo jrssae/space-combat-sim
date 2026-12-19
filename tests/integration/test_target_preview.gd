@@ -1,7 +1,8 @@
 extends TestSteps
 ## The target menu's preview panel on the real main scene (architecture §18.20, M5-T43): highlighting an entry of the second
 ## ring shows it (read once per highlight), the wireframe's viewport renders only while the panel shows, an unknown contact
-## gives nothing away, and a hull's edges are found a slice a frame.
+## gives away neither its name nor its hull's state (its outline fades in and out, Q176), and a hull's edges are found a slice
+## a frame.
 
 const DT: float = 1.0 / 60.0
 const MISSION_PATH: String = "res://tests/fixtures/missions/test_mission.json"
@@ -203,7 +204,8 @@ func test_the_hull_turns_while_the_game_is_paused() -> void:
 	assert_lt(turned, WireFraming.TURN_DEG_S * (elapsed_s + 0.5), "slowly")
 
 
-func test_an_unknown_contact_shows_no_name_and_no_hull() -> void:
+func test_an_unknown_contact_shows_a_fading_outline_and_no_name_or_hull() -> void:
+	# Q176: out of contact range its outline fades in and out with an occasional flicker; no name, no hull state.
 	_raider("RAIDER 9", 7000.0)
 	await _ticks(3)
 	_run("targetmenu open")
@@ -211,14 +213,25 @@ func test_an_unknown_contact_shows_no_name_and_no_hull() -> void:
 	var preview: TargetPreview = main.target_menu.preview
 	assert_eq(preview.model.kind, TargetPreviewModel.Kind.UNKNOWN)
 	assert_eq(preview.model.title, TargetMenu.UNKNOWN_LABEL)
-	assert_eq(preview.model.placeholder, TargetPreviewModel.NO_ID)
-	assert_false(preview.wire.has_hull(), "no wireframe gives its hull away")
-	assert_eq(_read("target_preview.hull"), "none")
-	assert_null(preview.model.row(&"hull"))
-	await _frames(2)
+	assert_true(preview.wire.has_hull(), "its outline shows")
+	assert_true(preview.model.fading)
+	assert_null(preview.model.row(&"hull"), "nothing of its hull's state")
+	var seen: Dictionary = {}
+	var lowest: float = 1.0
+	var highest: float = 0.0
+	for _i: int in 150:
+		await get_tree().process_frame
+		var alpha: float = preview.wire_alpha()
+		seen[snappedf(alpha, 0.05)] = true
+		lowest = minf(lowest, alpha)
+		highest = maxf(highest, alpha)
+	assert_lt(lowest, 0.1, "it fades out")
+	assert_gt(highest, 0.3, "and back in")
+	assert_gt(seen.size(), 5, "smoothly, through many steps")
+	assert_almost_eq(float(_read("target_preview.wire_alpha")), preview.wire_alpha(), 1e-6)
 	for line: String in preview.drawn_lines:
 		assert_false(line.to_lower().contains("raider"), "nothing on the panel names it: %s" % line)
-	assert_true(preview.drawn_lines.has(TargetPreviewModel.NO_ID))
+	assert_false(preview.drawn_lines.has("HULL"), "no hull bar")
 
 
 func test_a_buoy_shows_its_wireframe_and_no_hull_bar() -> void:

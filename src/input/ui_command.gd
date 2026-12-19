@@ -29,9 +29,16 @@ var target_menu_open: bool = false
 var radial_point: Vector2 = Vector2.ZERO
 var radial_select: bool = false
 var radial_back: bool = false
-## A numbered key (1-9: 0-8) pressed while a radial menu is open: the entry in that place of the ring's page order to pick
+## A numbered key (1-8: 0-7) pressed while a radial menu is open: the entry in that place of the ring's page order to pick
 ## (M8-T24); -1 when none was pressed.
 var radial_entry: int = -1
+## For a list in a radial menu (the target menu's "more" list): the stick or the arrow keys alone (`radial_point` without the
+## mouse; x right, y up), the mouse's travel this tick (pixels, y down), the wheel's notches (+ down) and a page key's edge
+## (LB or Page Up -1, RB or Page Down +1).
+var radial_stick: Vector2 = Vector2.ZERO
+var radial_mouse: Vector2 = Vector2.ZERO
+var radial_wheel: int = 0
+var radial_page: int = 0
 ## X (the auto-track action) held `InputAdapter.interact_hold_s` while the selected target offers an interaction (M7-T27): run it
 ## (a gate's jump; a bay's placeholder answers "not available"). An edge. `interact_progress` is how far the hold has run, 0..1
 ## (0 = no hold): the HUD's bar across the top.
@@ -57,6 +64,7 @@ func to_dict() -> Dictionary:
 		"toggle_running_lights": toggle_running_lights,
 		"comms_open": comms_open,
 		"target_menu_open": target_menu_open, "radial_point": radial_point, "radial_select": radial_select,
-		"radial_back": radial_back, "radial_entry": radial_entry, "interact": interact, "interact_progress": interact_progress,
+		"radial_back": radial_back, "radial_entry": radial_entry, "radial_stick": radial_stick, "radial_mouse": radial_mouse,
+		"radial_wheel": radial_wheel, "radial_page": radial_page, "interact": interact, "interact_progress": interact_progress,
 		"look_active": look_active, "look_stick": look_stick, "look_mouse_px": look_mouse_px, "look_reset": look_reset,
 	}

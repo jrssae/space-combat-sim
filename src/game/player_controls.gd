@@ -69,7 +69,7 @@ func step(delta: float) -> void:
 		return
 	if services.target_menu.is_open():
 		# The target menu has the pad and the game is paused: only its stick, select, back and Start are read.
-		services.target_menu.step(adapter.sample_radial(input_source, delta))
+		services.target_menu.step(adapter.sample_radial(input_source, delta), delta)
 		return
 	if services.comms.is_open():
 		services.comms.step(adapter.sample_radial(input_source, delta))

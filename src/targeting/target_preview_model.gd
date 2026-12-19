@@ -28,6 +28,14 @@ const ATTACK_BEHAVIOURS: Array[String] = ["attack", "ram"]
 const NO_ID: String = "NO ID"
 const OBJECTIVE_SUBTITLE: String = "Mission objective"
 const UNKNOWN_SUBTITLE: String = "No transponder"
+## An unknown contact's outline (Q176): it swells in and out over `FADE_PERIOD_S`, at most `FADE_PEAK` opaque, and in about one
+## `FLICKER_SLOT_S` in `FLICKER_ONE_IN` it flickers for `FLICKER_S`, toggling every `FLICKER_TOGGLE_S`.
+const FADE_PERIOD_S: float = 3.6
+const FADE_PEAK: float = 0.85
+const FLICKER_SLOT_S: float = 1.2
+const FLICKER_ONE_IN: int = 3
+const FLICKER_S: float = 0.2
+const FLICKER_TOGGLE_S: float = 0.05
 
 var kind: Kind = Kind.NONE
 ## The marker's id (`TargetInfo.id`), 0 for a bare place or nothing.
@@ -40,6 +48,8 @@ var hull_id: String = ""
 var placeholder: String = ""
 ## One line over the drawing, "" for none.
 var flag: String = ""
+## The drawing fades in and out (`fade_alpha`): an unknown contact's outline, out of contact range.
+var fading: bool = false
 ## `{field, label, value}` each, with `bar` (0..1) and `color` on a bar row; the `text` row has no label and may wrap.
 var rows: Array[Dictionary] = []
 
@@ -93,6 +103,9 @@ static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vecto
 		out.title_color = TargetCategories.COLORS[category]
 		out.subtitle = UNKNOWN_SUBTITLE
 		out.placeholder = NO_ID
+		# Its outline, faint and coming and going; nothing of its hull's state.
+		out.hull_id = asset_id
+		out.fading = not asset_id.is_empty()
 	else:
 		out.kind = Kind.BEACON if category == TargetCategories.Category.NAVIGATION else Kind.SHIP
 		out.title = info.display_name.to_upper()
@@ -122,6 +135,31 @@ static func objective(entry: Dictionary, own_position: Vector3, asset_id: String
 	var at: Vector3 = entry.get("position", own_position)
 	out._fill({"text": str(entry.get("text", "")), "range": TargetingSystem.range_between(own_position, at)})
 	return out
+
+
+## How opaque an unknown contact's outline is `seconds` after it was highlighted: from nothing, a slow swell in and out, and now
+## and then a short flicker; `seed` (its target id) places the flickers, so two contacts do not flicker together. The same
+## for the same time and seed, from no shared random state.
+static func fade_alpha(seconds: float, seed: int) -> float:
+	var swell: float = 0.5 - 0.5 * cos(TAU * seconds / FADE_PERIOD_S)
+	var alpha: float = FADE_PEAK * smoothstep(0.0, 1.0, swell)
+	var slot: int = floori(seconds / FLICKER_SLOT_S)
+	var h: int = _mix(seed, slot)
+	if h % FLICKER_ONE_IN != 0:
+		return alpha
+	var start: float = float((h >> 4) % 1000) / 1000.0 * (FLICKER_SLOT_S - FLICKER_S)
+	var into: float = seconds - float(slot) * FLICKER_SLOT_S - start
+	if into < 0.0 or into >= FLICKER_S:
+		return alpha
+	return alpha * 0.15 if floori(into / FLICKER_TOGGLE_S) % 2 == 0 else minf(alpha + 0.35, 1.0)
+
+
+# A small integer hash of a contact's seed and a time slot (31 bits, never negative).
+static func _mix(a: int, b: int) -> int:
+	var x: int = (a & 0x7FFFFFFF) ^ ((b & 0xFFFF) * 0x9E37)
+	x = ((x ^ (x >> 15)) * 0x2C1B3C6D) & 0x7FFFFFFF
+	x = ((x ^ (x >> 12)) * 0x297A2D39) & 0x7FFFFFFF
+	return x ^ (x >> 15)
 
 
 ## The row of `field`, or null when there is none.

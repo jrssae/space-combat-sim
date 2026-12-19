@@ -5,7 +5,10 @@ extends Node
 ## behind the pause menu) and the pad belongs to the menu until a pick, B out of the first ring, or Start (which hands over
 ## to the pause menu). A picked ship becomes the target; a picked beacon or objective becomes the HUD waypoint and never the
 ## target. Closed, it does nothing per tick: `Main` only calls `step` while it is open. While the second ring is open the
-## highlighted entry shows in the `TargetPreview` panel at the other side (§18.20, T43), read once per highlight.
+## highlighted entry shows in the `TargetPreview` panel at the other side (§18.20, T43), read once per highlight. MORE opens the
+## "more" list (`TargetList`, Q176) in the ring's place, drawn by `TargetListView`: the stick or arrows step its rows (held:
+## repeating) and its groups, LB/RB or Page Up/Down page it, the mouse's travel and wheel step it, A picks, B goes back to
+## the ring; the preview follows its highlight too.
 ##
 ## Console: provider `target_menu`, command `targetmenu open|pick <entry>|highlight <entry>|back|close`.
 
@@ -13,14 +16,20 @@ const HINT_ROOT: String = "A  OPEN      B  CLOSE"
 const HINT_TARGET: String = "A  TARGET      B  BACK"
 const HINT_WAYPOINT: String = "A  WAYPOINT      B  BACK"
 const HINT_SUBSYSTEM: String = "A  AIM AT      B  BACK"
+const HINT_LIST: String = "A  TARGET      B  BACK      LB RB  PAGE"
+const HINT_LIST_WAYPOINT: String = "A  WAYPOINT      B  BACK      LB RB  PAGE"
 const ACTIONS: Array[StringName] = [&"open", &"pick", &"highlight", &"back", &"close"]
 ## What "none" says in the preview panel.
 const NONE_CLEARS_TARGET: String = "Clears the target"
 const NONE_CLEARS_WAYPOINT: String = "Clears the waypoint"
+## What MORE says in the preview panel.
+const MORE_OPENS_LIST: String = "Every contact, by group, nearest first"
 
 var services: GameServices = null
 var menu: TargetMenu = TargetMenu.new()
 var view: RadialMenuView = null
+var list_view: TargetListView = null
+var list_driver: ListDriver = ListDriver.new()
 var preview: TargetPreview = null
 var waypoint: HudWaypoint = HudWaypoint.new()
 ## Times it opened, and how long the last opening took (reading the candidates and building the first ring), microseconds:
@@ -33,8 +42,9 @@ var last_candidates: int = 0
 var last_pick: String = ""
 
 var _paused_before: bool = false
-# The ring and slice the preview last read, so an entry is read once per highlight.
-var _previewed: Vector2i = Vector2i(-2, -2)
+# The ring (or the list) and entry the preview last read, so an entry is read once per highlight.
+var _previewed: Vector3i = Vector3i(-2, -2, -2)
+var _was_listing: bool = false
 
 
 func _ready() -> void:
@@ -44,6 +54,10 @@ func _ready() -> void:
 	view.name = "TargetMenuView"
 	view.menu = menu.radial
 	add_child(view)
+	list_view = TargetListView.new()
+	list_view.name = "TargetListView"
+	list_view.list = menu.list
+	add_child(list_view)
 	preview = TargetPreview.new()
 	preview.name = "TargetPreview"
 	add_child(preview)
@@ -84,6 +98,7 @@ func open() -> String:
 	var started: int = Time.get_ticks_usec()
 	var candidates: Array[TargetInfo] = services.ship.targeting.candidates()
 	menu.subsystems_of = _subsystems_of
+	menu.class_of = TargetMenuFacts.class_text
 	menu.open(candidates, services.ship.global_position, services.combatant.faction, _objectives(), launch_base_id())
 	last_open_usec = Time.get_ticks_usec() - started
 	last_candidates = candidates.size()
@@ -92,6 +107,7 @@ func open() -> String:
 	get_tree().paused = true
 	services.adapter.begin_radial(services.input_source)
 	view.pointer = Vector2.ZERO
+	_was_listing = false
 	_show_page()
 	view.set_showing(true)
 	return ""
@@ -110,13 +126,16 @@ func launch_base_id() -> int:
 	return 0
 
 
-## One tick of the open menu, from `InputAdapter.sample_radial`.
-func step(ui: UiCommand) -> void:
+## One tick of the open menu, from `InputAdapter.sample_radial`; `delta` times a held stick's repeats in the list.
+func step(ui: UiCommand, delta: float = 1.0 / 60.0) -> void:
 	if not menu.is_open():
 		return
 	if ui.pause:
 		close(&"pause")
 		services.pause_menu.on_pause_action()
+		return
+	if menu.is_listing():
+		_step_list(ui, delta)
 		return
 	if not ui.radial_point.is_zero_approx():
 		view.pointer = ui.radial_point
@@ -132,6 +151,23 @@ func step(ui: UiCommand) -> void:
 	if menu.is_open():
 		view.refresh()
 		_sync_preview()
+
+
+# The list's tick: rows and groups from the stick, the mouse and the wheel, pages from LB/RB, then B or A.
+func _step_list(ui: UiCommand, delta: float) -> void:
+	var moves: Vector2i = list_driver.steps(ui.radial_stick, ui.radial_mouse, ui.radial_wheel, delta)
+	if moves.x != 0:
+		menu.list.jump_group(moves.x)
+	if moves.y != 0:
+		menu.list.step(moves.y)
+	if ui.radial_page != 0:
+		menu.list.page(ui.radial_page)
+	if ui.radial_back:
+		back()
+	elif ui.radial_select:
+		select()
+	if menu.is_open():
+		_show_page()
 
 
 ## A on the highlighted entry: opens a category, or carries out the pick and resumes.
@@ -180,13 +216,30 @@ func fill_hud_input(input: HudInput) -> void:
 # The game resumes as it was, with nothing held over from the menu.
 func _resume() -> void:
 	view.set_showing(false)
+	list_view.set_showing(false)
+	view.ring_hidden = false
+	_was_listing = false
 	_sync_preview()
 	get_tree().paused = _paused_before
 	services.adapter.end_radial(services.input_source)
 
 
 func _show_page() -> void:
-	if menu.category < 0:
+	var listing: bool = menu.is_listing()
+	if listing != _was_listing:
+		# The list takes the ring's place; whatever leaned or moved before it starts from rest.
+		_was_listing = listing
+		services.adapter.recentre_radial_pointer()
+		view.pointer = Vector2.ZERO
+		list_driver.begin()
+		list_view.selected_id = services.ship.targeting.selected_id() if listing else 0
+	view.ring_hidden = listing
+	list_view.set_showing(listing)
+	if listing:
+		var waypoint_row: bool = (menu.list.highlighted().get("payload", {}) as Dictionary).get("action") == TargetMenu.ACTION_WAYPOINT
+		list_view.hint = HINT_LIST_WAYPOINT if waypoint_row else HINT_LIST
+		list_view.refresh()
+	elif menu.category < 0:
 		view.hint = HINT_ROOT
 	elif menu.subsystem_level() > 0:
 		view.hint = HINT_SUBSYSTEM
@@ -196,11 +249,13 @@ func _show_page() -> void:
 	_sync_preview()
 
 
-# The preview follows the highlight on the second ring and hides everywhere else. An entry is read when the highlight
-# lands on it, never again while it stays (the game is paused, so nothing in it changes).
+# The preview follows the highlight on the second ring and in the list, and hides everywhere else. An entry is read when the
+# highlight lands on it, never again while it stays (the game is paused, so nothing in it changes).
 func _sync_preview() -> void:
 	var on_ship_ring: bool = menu.is_open() and menu.category >= 0 and menu.subsystem_level() == 0
-	var at := Vector2i(menu.category, menu.radial.highlight()) if on_ship_ring else Vector2i(-1, -1)
+	var listing: bool = menu.is_listing()
+	var at := Vector3i(menu.category, menu.list.highlight() if listing else menu.radial.highlight(), 1 if listing else 0) \
+			if on_ship_ring else Vector3i(-1, -1, -1)
 	if at == _previewed:
 		return
 	_previewed = at
@@ -208,19 +263,22 @@ func _sync_preview() -> void:
 		preview.hide_panel()
 		return
 	preview.ring_right_side = view.right_side
-	var slot: Dictionary = menu.radial.highlighted()
+	var slot: Dictionary = menu.list.highlighted() if listing else menu.radial.highlighted()
 	var source: Variant = slot.get("source")
 	var own: Vector3 = services.ship.global_position
 	if source is TargetInfo:
 		var info: TargetInfo = source
 		var model: TargetPreviewModel = TargetPreviewModel.contact(info, own, services.ship.linear_velocity, services.combatant.faction,
-				_facts(info.id))
-		preview.show_model(model, _hull_key(info.id, model.hull_id), _parts(info.id))
+				TargetMenuFacts.facts(info.id, services.combatant.targetable))
+		preview.show_model(model, TargetMenuFacts.hull_key(info.id, model.hull_id), TargetMenuFacts.parts(info.id))
 	elif source is Dictionary:
 		var objective: Dictionary = source
 		var id: int = int(objective.get("target_id", 0))
-		var model: TargetPreviewModel = TargetPreviewModel.objective(objective, own, String(_facts(id).get("asset_id", "")))
-		preview.show_model(model, _hull_key(id, model.hull_id), _parts(id))
+		var model: TargetPreviewModel = TargetPreviewModel.objective(objective, own,
+				String(TargetMenuFacts.facts(id, services.combatant.targetable).get("asset_id", "")))
+		preview.show_model(model, TargetMenuFacts.hull_key(id, model.hull_id), TargetMenuFacts.parts(id))
+	elif (slot.get("payload", {}) as Dictionary).get("action") == TargetMenu.ACTION_MORE:
+		preview.show_model(TargetPreviewModel.none(str(slot.get("label", "")), MORE_OPENS_LIST))
 	else:
 		var clears_waypoint: bool = TargetMenu.WAYPOINT_CATEGORIES.has(menu.category)
 		preview.show_model(TargetPreviewModel.none(str(slot.get("label", "")),
@@ -229,82 +287,13 @@ func _sync_preview() -> void:
 
 # The subsystems the pilot may pick on target `id` (M10-T18): a capital's whose make the pilot can tell, nearest first; else none.
 func _subsystems_of(id: int) -> Array[Dictionary]:
-	var cap := _owner_of(id) as CapitalShip
+	var cap := TargetMenuFacts.owner_of(id) as CapitalShip
 	if cap == null or cap.damage == null:
 		return []
 	var range_m: float = TargetingSystem.range_between(services.ship.global_position, cap.global_position)
 	if not TargetCategories.is_identified(range_m, cap.targetable.broadcast_range_m):
 		return []
 	return CapitalSubsystems.list(cap.damage, cap.global_transform.affine_inverse() * services.ship.global_position)
-
-
-# The body a marker sits on, or null once it is gone.
-func _owner_of(id: int) -> Node:
-	var marker := instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
-	return marker.get_parent() if marker != null else null
-
-
-# What the candidate list does not carry about an entry: its hull, its cargo pods, whether it is after the pilot.
-func _facts(id: int) -> Dictionary:
-	var body: Node = _owner_of(id)
-	var ship := body as Ship
-	if ship != null and ship.spec != null:
-		var facts: Dictionary = {"asset_id": ship.spec.asset_id}
-		var pods: CargoPods = CargoPods.of(ship)
-		if pods != null:
-			facts["cargo_pods"] = pods.count
-			facts["cargo_mounts"] = pods.mount_count()
-		facts["attacking_you"] = _attacks_pilot(ship)
-		return facts
-	if body is NavBuoy:
-		return {"asset_id": NavBuoy.ASSET_ID}
-	if body is Jumpgate:
-		return {"asset_id": Jumpgate.ASSET_ID}
-	if body is DisplayModel:
-		return {"asset_id": (body as DisplayModel).asset_id}
-	if body is NavPoint:
-		return {"class": (body as NavPoint).class_text}  # a bay: a place on the station, no hull of its own (M7-T27)
-	return {}
-
-
-# Whether `ship`'s pilot has the player selected and is attacking (not idling, fleeing or flying past).
-func _attacks_pilot(ship: Ship) -> bool:
-	var own_marker: Targetable = services.combatant.targetable
-	var driver := ship.get_node_or_null(^"AiPilotDriver") as AiPilotDriver
-	if own_marker == null or driver == null or driver.brain == null or ship.targeting == null:
-		return false
-	if ship.targeting.selected_id() != own_marker.get_instance_id():
-		return false
-	var doing: Dictionary = driver.brain.describe()
-	return TargetPreviewModel.is_attacking(str(doing.get("behaviour", "")), str(doing.get("state", "")))
-
-
-# The hull's meshes in its own frame: the hull, then the pods mounted on it.
-func _parts(id: int) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var body: Node = _owner_of(id)
-	var ship := body as Ship
-	if ship != null:
-		if ship.hull_mesh() != null:
-			out.append({"mesh": ship.hull_mesh(), "transform": Transform3D.IDENTITY})
-			var pods: CargoPods = CargoPods.of(ship)
-			if pods != null:
-				out.append_array(pods.mounted_parts())
-	elif body is NavBuoy or body is Jumpgate:
-		var mesh: Mesh = MeshAssets.for_asset(NavBuoy.ASSET_ID if body is NavBuoy else Jumpgate.ASSET_ID)
-		if mesh != null:
-			out.append({"mesh": mesh, "transform": Transform3D.IDENTITY})
-	elif body is DisplayModel:
-		var shown: Mesh = (body as DisplayModel).preview_mesh()
-		if shown != null:
-			out.append({"mesh": shown, "transform": Transform3D.IDENTITY})
-	return out
-
-
-# Names what the wireframe shows: the asset, and its pods when it carries some.
-func _hull_key(id: int, asset_id: String) -> String:
-	var pods: CargoPods = CargoPods.of(_owner_of(id) as Ship)
-	return "%s+%d pods" % [asset_id, pods.count] if pods != null and pods.count > 0 and not asset_id.is_empty() else asset_id
 
 
 # Makes the pick real. The game is running again by now, so the ship's targeting sees its candidates.
@@ -375,10 +364,12 @@ func _register_console() -> void:
 	DebugConsole.registry.register_provider(&"target_menu", ConsoleVars.new({
 		&"open": {"get": func() -> bool: return menu.is_open(), "doc": "The target menu is showing (the game is paused behind it)"},
 		&"page": {"get": func() -> String: return menu.page_name() if menu.is_open() else "none",
-				"doc": "The ring showing: categories, a category's name, or none"},
-		&"highlight": {"get": func() -> String: return str(menu.radial.highlighted().get("label", "none")),
-				"doc": "The entry the stick points at"},
-		&"entries": {"get": _console_entries, "doc": "The ring's entries clockwise from the top, in page order"},
+				"doc": "The page showing: categories, a category's name, subsystems, list (MORE's list), or none"},
+		&"highlight": {"get": func() -> String: return str(_highlighted().get("label", "none")),
+				"doc": "The entry the stick points at (on the ring or in the list)"},
+		&"entries": {"get": _console_entries, "doc": "The ring's entries clockwise from the top, in page order; in the list, its entries in order"},
+		&"list_first": {"get": func() -> int: return menu.list.first if menu.is_listing() else -1,
+				"doc": "The list's first line in view (headers count), -1 while it does not show"},
 		&"selection": {"get": func() -> String: return _console_selection(), "doc": "The ship's target (as the HUD names it), or none"},
 		&"waypoint": {"get": func() -> String: return waypoint.describe(),
 				"doc": "The HUD waypoint: the pilot's pick by name, script (a mission's or the route's), or none"},
@@ -393,14 +384,19 @@ func _register_console() -> void:
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"targetmenu",
 			"The target menu: open (pauses the game), pick <entry> (its index in page order, 0 at the top and clockwise, or its label: enemies, none, "
-			+ "\"raider 2\"), highlight <entry> (points at it without picking; the preview panel shows it), back, close",
+			+ "\"raider 2\", more; in the list, its index among the entries or its label), highlight <entry> (points at it without picking; "
+			+ "the preview panel shows it), back, close",
 			[ConsoleArg.enum_required(&"action", ACTIONS), ConsoleArg.string_optional(&"entry", "").with_suggestions(_console_entries)]),
 			_cmd_targetmenu, self)
 
 
+func _highlighted() -> Dictionary:
+	return menu.list.highlighted() if menu.is_listing() else menu.radial.highlighted()
+
+
 func _console_entries() -> PackedStringArray:
 	var out := PackedStringArray()
-	for slot: Dictionary in menu.radial.slots():
+	for slot: Dictionary in (menu.list.entries() if menu.is_listing() else menu.radial.slots()):
 		out.append(str(slot.get("label", "-")).to_lower())
 	return out
 
@@ -426,15 +422,14 @@ func _cmd_targetmenu(args: Dictionary) -> ConsoleResult:
 			var index: int = _entry_index(entry)
 			if index < 0:
 				return ConsoleResult.failure("no entry '%s' on this ring (it has: %s)" % [entry, ", ".join(_console_entries())])
-			menu.radial.set_highlight(index)
+			_set_highlight(index)
 			select()
 		&"highlight":
 			var index: int = _entry_index(entry)
 			if index < 0:
 				return ConsoleResult.failure("no entry '%s' on this ring (it has: %s)" % [entry, ", ".join(_console_entries())])
-			menu.radial.set_highlight(index)
-			view.refresh()
-			_sync_preview()
+			_set_highlight(index)
+			_show_page()
 		&"back":
 			back()
 		&"close":
@@ -442,15 +437,25 @@ func _cmd_targetmenu(args: Dictionary) -> ConsoleResult:
 	return _describe()
 
 
-# An entry by its index in page order or by its label (the first match, case-insensitive); -1 for none.
+func _set_highlight(index: int) -> void:
+	if menu.is_listing():
+		menu.list.set_highlight(index)
+	else:
+		menu.radial.set_highlight(index)
+
+
+# An entry by its index in page order (in the list, among its entries) or by its label (the first match, case-insensitive);
+# -1 for none.
 func _entry_index(entry: String) -> int:
-	var slots: Array[Dictionary] = menu.radial.slots()
+	var slots: Array[Dictionary] = menu.list.entries() if menu.is_listing() else menu.radial.slots()
 	var index: int = entry.to_int() if entry.is_valid_int() else -1
 	if index < 0:
 		for i: int in slots.size():
 			if str(slots[i].get("label", "")).to_lower() == entry.to_lower():
 				index = i
 				break
+	if menu.is_listing():
+		return index if index >= 0 and index < slots.size() else -1
 	return index if menu.radial.has_entry(index) else -1
 
 

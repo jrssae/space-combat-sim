@@ -1,6 +1,6 @@
 extends GutTest
-## TargetMenu, pure (M5-T25): the categories ring with counts, a category's ring of the nearest eight with "none" straight
-## down (one slice per entry, M8-T24), what a pick returns, and B walking back out. Also HudWaypoint: the later of the pilot's pick and a script's wins.
+## TargetMenu, pure (M5-T25): the categories ring with counts, a category's ring of the nearest with "none" straight
+## down (one slice per entry, M8-T24; at most eight, six and MORE when there are more, Q176), what a pick returns, and B walking back out. Also HudWaypoint: the later of the pilot's pick and a script's wins.
 
 const C := TargetCategories.Category
 const OWN: StringName = Factions.EARTH_ALLIANCE
@@ -78,7 +78,7 @@ func test_the_first_ring_is_the_six_categories_with_counts() -> void:
 	assert_eq(menu.radial.slots()[3]["color"], Factions.UNIDENTIFIED_COLOR)
 
 
-func test_a_category_ring_holds_the_nearest_eight_and_none_in_the_down_slice() -> void:
+func test_a_category_ring_holds_the_nearest_seven_and_none_in_the_down_slice() -> void:
 	_open_category(C.ENEMIES)
 	assert_eq(menu.page_name(), "enemies")
 	assert_eq(menu.radial.depth(), 2)
@@ -189,21 +189,27 @@ func test_back_goes_to_the_categories_then_closes() -> void:
 	assert_eq(menu.radial.closed_by, &"back")
 
 
-func test_an_empty_category_still_offers_none_and_at_most_eight_objectives_show() -> void:
+func test_an_empty_category_still_offers_none_and_ten_objectives_show_six_and_more() -> void:
 	var objectives: Array[Dictionary] = []
 	for i: int in 10:
 		objectives.append({"text": "Objective %d" % i, "label": "p", "target_id": 0, "point": null, "position": Vector3.ZERO})
 	menu.open([] as Array[TargetInfo], Vector3.ZERO, OWN, objectives)
 	assert_eq(str(menu.radial.slots()[0]["sub"]), "0 in range")
-	assert_eq(menu.count(C.OBJECTIVES), TargetCategories.RING_SIZE, "up to eight objectives")
+	assert_eq(menu.count(C.OBJECTIVES), 10, "every objective counts")
 	assert_true(menu.select().is_empty())
 	assert_eq(_labels(), ["NONE"] as Array[String], "a ring of one")
 	assert_eq(menu.radial.highlight(), 0, "the highlight starts on the only entry")
 	assert_eq(menu.select()["action"], TargetMenu.ACTION_CLEAR_TARGET)
+	menu.open([] as Array[TargetInfo], Vector3.ZERO, OWN, objectives)
+	menu.radial.set_highlight(TargetCategories.ORDER.find(C.OBJECTIVES))
+	menu.select()
+	assert_eq(_labels(), ["OBJECTIVE 0", "OBJECTIVE 1", "OBJECTIVE 2", "OBJECTIVE 3", "NONE", "OBJECTIVE 4", "OBJECTIVE 5", "MORE"]
+			as Array[String], "six objectives in the mission's order, NONE down, MORE last")
+	assert_eq(str(menu.radial.slots()[7]["sub"]), "4 more")
 
 
-func test_a_ring_holds_eight_of_ten_candidates() -> void:
-	# Maintainer, 2026-11-20: up to eight ships a target ring, from ten in range.
+func test_a_ring_of_ten_candidates_holds_the_nearest_six_more_and_none() -> void:
+	# Q176: a ring has at most eight slices; with more contacts than seven it holds the nearest six, MORE and NONE.
 	var candidates: Array[TargetInfo] = []
 	for i: int in 10:
 		candidates.append(_info(100 + i, 500.0 + 100.0 * float(i)))
@@ -211,9 +217,18 @@ func test_a_ring_holds_eight_of_ten_candidates() -> void:
 	assert_eq(menu.count(C.ENEMIES), 10)
 	menu.radial.set_highlight(TargetCategories.ORDER.find(C.ENEMIES))
 	menu.select()
-	assert_eq(menu.radial.slice_count(), 9, "eight ships and NONE")
-	assert_false(_labels().has("RAIDER 108"), "the two farthest are left out")
-	assert_false(_labels().has("RAIDER 109"))
+	assert_eq(_labels(), ["RAIDER 100", "RAIDER 101", "RAIDER 102", "RAIDER 103", "NONE", "RAIDER 104", "RAIDER 105", "MORE"]
+			as Array[String], "the nearest six, NONE straight down, MORE last")
+	assert_eq(str(menu.radial.slots()[7]["sub"]), "4 more")
+	assert_eq(menu.radial.slots()[7]["payload"]["action"], TargetMenu.ACTION_MORE)
+	assert_eq(menu.radial.slots()[7]["color"], Factions.HUD_LINE_COLOR)
+	menu.close()
+	candidates.resize(7)
+	menu.open(candidates, Vector3.ZERO, OWN)
+	menu.radial.set_highlight(TargetCategories.ORDER.find(C.ENEMIES))
+	menu.select()
+	assert_eq(menu.radial.slice_count(), 8, "seven fit with NONE: no MORE")
+	assert_false(_labels().has("MORE"))
 
 
 func test_the_launch_base_heads_allies_whatever_is_nearer() -> void:
@@ -227,7 +242,8 @@ func test_the_launch_base_heads_allies_whatever_is_nearer() -> void:
 	menu.radial.set_highlight(TargetCategories.ORDER.find(C.ALLIES))
 	menu.select()
 	assert_eq(_labels()[0], "BABYLON 5", "pinned at the top, the farthest of eleven")
-	assert_eq(_labels().size(), 9, "it counts toward the eight")
+	assert_eq(_labels().size(), 8, "it counts toward the six shown beside MORE and NONE")
+	assert_eq(_labels()[7], "MORE")
 	menu.close()
 	menu.open(candidates, Vector3.ZERO, OWN)
 	menu.radial.set_highlight(TargetCategories.ORDER.find(C.ALLIES))
@@ -317,7 +333,7 @@ func test_opening_on_five_hundred_candidates_is_one_cheap_pass() -> void:
 	for category: C in TargetCategories.ORDER:
 		menu.radial.set_highlight(TargetCategories.ORDER.find(category))
 		menu.select()
-		assert_lte(menu.radial.slice_count(), TargetCategories.RING_SIZE + 1)
+		assert_lte(menu.radial.slice_count(), TargetMenu.RING_SLICES, "never more than eight slices")
 		menu.back()
 	assert_eq(TargetInfo.built_count, built, "the rings are cut from the one sorted read: nothing is built again")
 	# Opening is per event, during a pause: half a frame at 60 fps is plenty, and far above what it takes.

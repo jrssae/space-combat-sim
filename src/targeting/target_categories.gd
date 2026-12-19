@@ -13,8 +13,11 @@ enum Category { ENEMIES, ALLIES, CIVILIAN, UNKNOWN, NAVIGATION, OBJECTIVES }
 
 ## Beyond this a contact with no transponder cannot be told apart, m (`ContactScan.SENSOR_RANGE_M`).
 const IDENT_RANGE_M: float = 5000.0
-## Entries a category's ring shows besides "none" (maintainer, 2026-11-20: eight; the launch base counts among them).
-const RING_SIZE: int = 8
+## Contacts a category's ring shows at most besides "none" (the launch base counts among them): a ring has at most eight slices
+## (Q176), so seven and NONE, or six, MORE and NONE when there are more.
+const RING_SIZE: int = 7
+## Contacts a group of the target menu's list holds at most (Q176).
+const LIST_GROUP_MAX: int = 99
 ## A node that can be the player's launch base (a station, later a carrier) joins this group and carries `home_id` (the id a
 ## scenario's `player.home` names) and `targetable`: the target menu pins it in ALLIES while it is a candidate.
 const LAUNCH_BASES: StringName = &"launch_bases"
@@ -110,6 +113,31 @@ static func summarise(candidates: Array[TargetInfo], own_position: Vector3, own_
 		ranges_of[category] = ranges
 		priorities_of[category] = priorities
 	return {"counts": counts, "nearest": nearest_of}
+
+
+## Every candidate by category, each nearest first (by id on a tie), at most `limit` a category: the target menu's list (Q176).
+## Range alone orders it; nothing is pinned. One pass and one native sort a category.
+static func grouped(candidates: Array[TargetInfo], own_position: Vector3, own_faction: StringName, limit: int = LIST_GROUP_MAX,
+		ident_range_m: float = IDENT_RANGE_M) -> Dictionary:
+	var keyed: Dictionary = {}
+	for category: Category in ORDER:
+		keyed[category] = []
+	var hostile: Dictionary = {}
+	for i: int in candidates.size():
+		var info: TargetInfo = candidates[i]
+		var r: float = TargetingSystem.range_between(own_position, info.position)
+		if not hostile.has(info.faction):
+			hostile[info.faction] = Factions.relation(own_faction, info.faction)
+		(keyed[_category_for(info, r, hostile[info.faction], ident_range_m)] as Array).append([r, info.id, i])
+	var out: Dictionary = {}
+	for category: Category in ORDER:
+		var rows: Array = keyed[category]
+		rows.sort()
+		var listed: Array[TargetInfo] = []
+		for k: int in mini(rows.size(), maxi(limit, 0)):
+			listed.append(candidates[int(rows[k][2])])
+		out[category] = listed
+	return out
 
 
 ## The nearest `limit` candidates of `category`, nearest first.

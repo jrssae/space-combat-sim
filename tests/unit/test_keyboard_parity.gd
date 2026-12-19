@@ -230,3 +230,51 @@ func test_the_skip_key_skips_a_shotless_autopilot_leg_and_esc_still_pauses() -> 
 	assert_true(pc.ui.pause, "Esc is Start's key")
 	assert_false(lock.apply(pc, true, false, true), "it does not skip the leg")
 	assert_true(pc.ui.pause, "it opens the pause menu")
+
+
+# --- the target menu's "more" list through the real keys (Q176) -------------------------------------------------------
+
+
+# One radial sample with `key` held, then lets it go.
+func _radial_with(adapter: InputAdapter, key: Key) -> UiCommand:
+	_key(key, true)
+	var ui: UiCommand = adapter.sample_radial(_source, DT)
+	_key(key, false)
+	adapter.sample_radial(_source, DT)
+	return ui
+
+
+func test_the_more_list_is_driven_by_the_keys_as_by_the_pad() -> void:
+	# Arrows step rows and groups (as the stick), Page Down and Page Up page (as RB and LB), Enter picks (A), Backspace goes
+	# back (B): each through the real key, into the list as the director applies it.
+	_source = GodotInputSource.new()
+	_source.keyboard_mouse_enabled = true
+	var adapter := InputAdapter.new()
+	var menu := TargetMenu.new()
+	var candidates: Array[TargetInfo] = []
+	for i: int in 30:
+		candidates.append(TargetInfo.new(100 + i, "Raider %d" % i, Factions.RAIDERS, Vector3(0.0, 0.0, -300.0 - 100.0 * float(i))))
+	candidates.append(TargetInfo.new(300, "Alpha 2", Factions.EARTH_ALLIANCE, Vector3(0.0, 0.0, -400.0)))
+	menu.open(candidates, Vector3.ZERO, Factions.EARTH_ALLIANCE)
+	adapter.begin_radial(_source)
+	assert_true(_radial_with(adapter, KEY_ENTER).radial_select, "Enter selects")
+	menu.select()
+	menu.radial.set_highlight(menu.radial.slice_count() - 1)
+	menu.select()
+	assert_true(menu.is_listing(), "MORE opened the list")
+	var driver := ListDriver.new()
+	driver.begin()
+	driver.steps(Vector2.ZERO, Vector2.ZERO, 0, DT)
+	var at: int = menu.list.highlight()
+	var down: UiCommand = _radial_with(adapter, KEY_DOWN)
+	menu.list.step(driver.steps(down.radial_stick, down.radial_mouse, down.radial_wheel, DT).y)
+	assert_eq(menu.list.highlight(), at + 1, "Down: the next row")
+	driver.steps(Vector2.ZERO, Vector2.ZERO, 0, DT)
+	var right: UiCommand = _radial_with(adapter, KEY_RIGHT)
+	menu.list.jump_group(driver.steps(right.radial_stick, right.radial_mouse, right.radial_wheel, DT).x)
+	assert_eq(menu.list.highlighted()["label"], "ALPHA 2", "Right: the next group")
+	var page_down: UiCommand = _radial_with(adapter, KEY_PAGEDOWN)
+	assert_eq(page_down.radial_page, 1, "Page Down pages down")
+	assert_eq(_radial_with(adapter, KEY_PAGEUP).radial_page, -1, "Page Up pages up")
+	assert_true(_radial_with(adapter, KEY_BACKSPACE).radial_back, "Backspace goes back")
+	adapter.end_radial(_source)

@@ -26,6 +26,8 @@ var pointer: Vector2 = Vector2.ZERO
 var hint: String = ""
 ## The ring sits at the right side instead (T43's panel then takes the left).
 var right_side: bool = false
+## A list shows in the ring's place (the target menu's "more" list): the ring is not drawn, the focus pull stays.
+var ring_hidden: bool = false
 
 ## What the last draw put on screen (tests read it).
 var drawn_centre: Vector2 = Vector2.ZERO
@@ -90,7 +92,7 @@ func _process(_delta: float) -> void:
 ## Draws the menu on `canvas`. Called from the canvas's `_draw`.
 func paint(canvas: Control) -> void:
 	drawn_labels = []
-	if menu == null or not menu.is_open():
+	if menu == null or not menu.is_open() or ring_hidden:
 		return
 	var size: Vector2 = canvas.size
 	var outer: float = RadialLayout.outer_radius(size)
