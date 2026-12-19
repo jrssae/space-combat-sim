@@ -489,3 +489,46 @@ fn a_civilian_running_to_a_warship_of_its_people_keeps_its_course_under_a_statio
     civilian_think(&mut bench, &mut brain, 2.0);
     assert_ne!(brain.current_kind(), i32::from(KIND_RETREAT), "under the guns it keeps its course");
 }
+
+// Whether the civilian's last describe says a station's alert holds it (Q178).
+fn held(brain: &Brain) -> bool {
+    brain.describe().flags.iter().any(|&(k, v)| k == "held" && v)
+}
+
+#[test]
+fn a_civilian_that_fled_within_a_stations_alert_waits_for_its_all_clear() {
+    // Q178: civilians near the station resume their routes only at the station's all clear, not at their own.
+    let at = Vector3::new(0.0, 0.0, 30_000.0);
+    let gone = Vector3::new(0.0, 0.0, 300_000.0); // the raider out of every sensor's range
+    let mut bench = attacked_bench(at, at + Vector3::new(0.0, 0.0, -2000.0));
+    bench.field.alert_zones = vec![(Vector3::ZERO, 40_000.0)]; // a station at the origin, its alert raised
+    let mut brain = attacked_brain();
+    civilian_think(&mut bench, &mut brain, 1.0);
+    assert_eq!(brain.current_kind(), i32::from(KIND_RETREAT), "it runs from a raider 2 km off");
+    assert!(!held(&brain), "its own threat runs it, not the alert");
+    move_row(&mut bench, 2, gone);
+    civilian_think(&mut bench, &mut brain, 2.0);
+    assert_eq!(brain.current_kind(), i32::from(KIND_RETREAT), "the raider gone, it keeps running while the alert holds");
+    assert!(held(&brain), "held by the station's alert");
+    civilian_think(&mut bench, &mut brain, 1.0 + civilian::PANIC_HOLD_S + 30.0);
+    assert_eq!(brain.current_kind(), i32::from(KIND_RETREAT), "long past its own panic's time, still waiting");
+    bench.field.alert_zones.clear(); // the all clear
+    civilian_think(&mut bench, &mut brain, 1.0 + civilian::PANIC_HOLD_S + 31.0);
+    assert_ne!(brain.current_kind(), i32::from(KIND_RETREAT), "the all clear: back to its route");
+    assert!(!held(&brain));
+    // Outside the alert's radius a civilian keeps its own rule: the raider gone from sight, it is calm at once.
+    let mut bench = attacked_bench(at, at + Vector3::new(0.0, 0.0, -2000.0));
+    bench.field.alert_zones = vec![(Vector3::ZERO, 20_000.0)];
+    let mut brain = attacked_brain();
+    civilian_think(&mut bench, &mut brain, 1.0);
+    assert_eq!(brain.current_kind(), i32::from(KIND_RETREAT));
+    move_row(&mut bench, 2, gone);
+    civilian_think(&mut bench, &mut brain, 2.0);
+    assert_ne!(brain.current_kind(), i32::from(KIND_RETREAT), "30 km off a station whose alert reaches 20 km");
+    // An alert alone makes no civilian run: only one that fled is held.
+    let mut bench = attacked_bench(at, gone);
+    bench.field.alert_zones = vec![(Vector3::ZERO, 40_000.0)];
+    let mut brain = attacked_brain();
+    civilian_think(&mut bench, &mut brain, 1.0);
+    assert_ne!(brain.current_kind(), i32::from(KIND_RETREAT), "nothing near and never fled: on its route");
+}

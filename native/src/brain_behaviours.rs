@@ -229,6 +229,8 @@ pub struct Field {
     pub capitals: Vec<(i64, Arc<CapitalSpec>)>,
     pub runs: RunTuning,
     pub raiders_ix: Option<u32>,
+    /// The stations whose alert is raised (M10-T160, Q178): each one's centre and radius, m. Filled by the job before any think.
+    pub alert_zones: Vec<(Vector3, f64)>,
 }
 
 /// A weapon mount on a big hull as an attacker sees it (M7-T10): its hull's row, its slot and its place in the hull's frame.

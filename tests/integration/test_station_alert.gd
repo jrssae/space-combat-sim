@@ -2,9 +2,12 @@ extends GutTest
 ## The station's alert and the defense grid standing down (Q172): with no hostile near, the grid stays stowed and silent; a
 ## raider within 40 km raises the alert and the grid comes out of its bays; once the raider is gone the all clear comes, after the
 ## cargo pods' quiet, and the grid stows again. A raider beyond 40 km raises nothing. The tour's demonstration (Q175) brings the grid
-## up with no threat and without the alert.
+## up with no threat and without the alert. Civilians wait for the same all clear (Q178): one near the station that fled keeps
+## off its route while the alert holds and resumes only when it ends.
 
 const RAIDER: StringName = &"raider_fighter"
+const FREIGHTER: StringName = &"saturn_4_transport"
+const CIVILIAN_AI: Dictionary = {"type": "ai", "profile": "civilian"}
 
 var scene: TurretScene
 var station: Station
@@ -161,3 +164,40 @@ func test_the_tours_demonstration_brings_the_grid_up_without_the_alert() -> void
 	assert_true(_stowed(grid))
 	grid.set_demo(false)
 	grid.set_on(true)
+
+
+func _behaviour(c: Combatant) -> String:
+	var pilot := c.driver.brain as AiPilot if c.driver != null else null
+	return String(pilot.describe().get("behaviour", "")) if pilot != null else ""
+
+
+func test_a_civilian_near_the_station_that_fled_waits_for_the_stations_all_clear() -> void:
+	if not Hardpoints.load_file(ShipCatalog.spec_for(FREIGHTER).hardpoints_path()).valid:
+		pending("the Saturn 4 is not generated (scripts/gen_assets.sh)")
+		return
+	if not await _start():
+		return
+	var alert: StationAlert = station.grid.alert
+	# A freighter 20 km off the station, and an idle raider 2 km off it: inside its flee range and the station's alert.
+	var at := Vector3(0.0, 2000.0, -20000.0)
+	var civ: Combatant = scene.ship(FREIGHTER, Factions.EARTH_ALLIANCE, "SATURN", at, CIVILIAN_AI, 3, true)
+	var raider: Combatant = scene.ship(RAIDER, Factions.RAIDERS, "RAIDER", at + Vector3(2000.0, 0.0, 0.0))
+	assert_true(await _until(func() -> bool: return _behaviour(civ) == "retreat" and alert.alerted, 10.0),
+			"the freighter flees and the station's alert is up: %s, %s" % [_behaviour(civ), alert.alerted])
+	# The raider gone from everyone's sight: on its own the freighter would be calm at once; the alert holds it.
+	raider.ship.global_position = Vector3(0.0, 2000.0, -300000.0)
+	assert_true(await _until(func() -> bool: return alert.hostiles == 0, 2.5), "the raider is out of range")
+	var gone_s: float = SimClock.now()
+	var left_s: float = -1.0
+	var cleared_s: float = -1.0
+	while SimClock.now() - gone_s < CargoRaidWatch.RESUME_S + 5.0:
+		await get_tree().physics_frame
+		if cleared_s < 0.0 and not alert.alerted:
+			cleared_s = SimClock.now()
+		if left_s < 0.0 and _behaviour(civ) != "retreat":
+			left_s = SimClock.now()
+	gut.p("raider gone at %.2f s, all clear at %.2f s, the freighter back on its way at %.2f s" % [gone_s, cleared_s, left_s])
+	assert_gt(cleared_s, 0.0, "the all clear came")
+	assert_gt(left_s, 0.0, "the freighter resumed")
+	assert_gte(left_s, cleared_s, "it kept off its route while the alert held")
+	assert_lt(left_s - cleared_s, 1.0, "and resumed with the all clear")

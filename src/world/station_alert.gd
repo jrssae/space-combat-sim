@@ -9,6 +9,9 @@ extends Node
 ## tier's ships from its rows (`TierTargets`), and the capitals in play. A ship counts when the station takes it for hostile
 ## (a disguised raider broadcasting a friendly transponder does not) and it is no hulk. The showcase's own targets never count.
 ##
+## Civilians wait for it too (Q178): every poll sends the raised alerts to the native brains (`set_station_alerts`), and a
+## civilian within one that has fled keeps running or sheltering until its all clear, not its own.
+##
 ## The all clear comes as the cargo pods' does (`CargoRaidWatch.RESUME_S` after the last threat), so after a fight the grid
 ## stows as the station's civilian work resumes and the HUD reads its all clear.
 ##
@@ -16,6 +19,7 @@ extends Node
 
 const DATA_PATH: String = "res://data/station/alert.json"
 const PROVIDER: StringName = &"alert"
+const GROUP: StringName = &"station_alerts"
 ## How often the alert looks for hostiles, s of sim time.
 const POLL_S: float = 1.0
 const ACTIONS: Array[StringName] = [&"info", &"poll"]
@@ -57,11 +61,15 @@ static func make(p_station: Station, p_faction: StringName) -> StationAlert:
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_register_console()
 
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+	if alerted:  # a station leaving play holds no civilian
+		alerted = false
+		send_to_brains(get_tree())
 
 
 func _physics_process(_delta: float) -> void:
@@ -75,7 +83,23 @@ func poll(now_s: float) -> void:
 	_last_poll_s = now_s
 	hostiles = hostiles_within(threat_radius_m)
 	step(hostiles > 0, now_s)
+	send_to_brains(get_tree())
 	polled.emit()
+
+
+## Sends every station's raised alert in `tree` to the native brains: each station's body and its alert's radius.
+static func send_to_brains(tree: SceneTree) -> void:
+	var host: Object = NativeBrains.host(tree) if tree != null else null
+	if host == null:
+		return
+	var bodies := PackedInt64Array()
+	var radii := PackedFloat64Array()
+	for node: Node in tree.get_nodes_in_group(GROUP):
+		var alert := node as StationAlert
+		if alert != null and alert.alerted and alert.station != null and is_instance_valid(alert.station):
+			bodies.append(alert.station.get_instance_id())
+			radii.append(alert.threat_radius_m)
+	host.set_station_alerts(bodies, radii)
 
 
 ## The alert's rule, given whether a hostile is near at `now_s`: raised at once, cleared `all_clear_s` after the last one.

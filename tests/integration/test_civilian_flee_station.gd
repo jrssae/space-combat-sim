@@ -12,6 +12,9 @@ const SHIPPED_POOLS: String = "res://data/encounters/free_flight.json"
 const RAIDER: StringName = &"raider_fighter"
 ## The AI's sensors and a civilian's alarm reach (Q25).
 const SENSOR_M: float = 5000.0
+## A civilian's flee range, and how long it keeps running after a hostile was last that near.
+const FLEE_M: float = 3000.0
+const PANIC_HOLD_S: float = 20.0
 ## How long the watch goes on once the Skylark has taken up its route again, s: past where the freighter met the hull.
 const AFTER_RUN_S: float = 90.0
 
@@ -116,15 +119,27 @@ func test_a_skylark_leaving_runs_back_to_babylon_5_and_the_panic_sends_a_freight
 	main.rams.ram_resolved.connect(func(info: HitInfo) -> void: rams.append(info))
 	var held: bool = true
 	var resumed: bool = false
+	var now_raider: float = from_raider
+	var raider_left: bool = false
+	var far_since_s: float = SimClock.now()
 	t0 = SimClock.now()
-	# Judged when the run ends (where it has fled to), and again once its way back past the station is under way.
+	# Judged when the run ends (where it has fled to), and again once its way back past the station is under way. The raider
+	# leaves once the Skylark has run out of its sight, or kept beyond its flee range for its panic's time, where it would
+	# once have taken up its route, so the station's alert ends (Q178: civilians near it wait for its all clear).
 	while SimClock.now() - t0 < 120.0 and not resumed:
 		await get_tree().physics_frame
-		var seen_it: bool = skylark.ship.global_position.distance_to(raider.ship.global_position) < SENSOR_M
+		var seen_it: bool = not raider_left and skylark.ship.global_position.distance_to(raider.ship.global_position) < SENSOR_M
 		held = held and (_behaviour(skylark) == "retreat" or not seen_it)
+		var off: float = skylark.ship.global_position.distance_to(raider.ship.global_position) if not raider_left else INF
+		if off < FLEE_M:
+			far_since_s = SimClock.now()
+		if not raider_left and (not seen_it or SimClock.now() - far_since_s >= PANIC_HOLD_S):
+			now_raider = skylark.ship.global_position.distance_to(raider.ship.global_position)
+			main.ships.release(raider)
+			raider_left = true
 		resumed = _behaviour(skylark) == "follow_path"
-	assert_true(resumed, "once the raider is out of sight it takes up its route again: %s" % _describe(skylark))
-	var now_raider: float = skylark.ship.global_position.distance_to(raider.ship.global_position)
+	assert_true(raider_left, "the Skylark ran clear of the raider")
+	assert_true(resumed, "once the raider is gone it takes up its route again at the station's all clear: %s" % _describe(skylark))
 	var now_station: float = skylark.ship.global_position.distance_to(station)
 	# Its way back to its route, and the freighter's to its lane, end with no collision (they once rammed the station).
 	var t1: float = SimClock.now()
