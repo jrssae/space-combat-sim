@@ -180,7 +180,7 @@ func _step_departures(control: TrafficControl) -> void:
 
 
 # A group's opening is held for the rest of it, at most `GateJump.FOLLOW_WINDOW_S` past its leader's crossing (Q11). After that
-# a ship that would stay (`on_stay`, a carrier's craft) is told `STAY` and let go; the others go through a later opening.
+# a ship that would stay (`on_stay`, a carrier's craft) is let go and its `on_stay` called; the others go through a later opening.
 func _hold_for_groups(control: TrafficControl) -> void:
 	var hold: bool = false
 	for ticket: TrafficTicket in control.tickets.duplicate():
@@ -193,7 +193,6 @@ func _hold_for_groups(control: TrafficControl) -> void:
 			var on_stay: Callable = entry.get("on_stay", Callable())
 			if on_stay.is_valid():
 				control.drop_entry(entry)
-				entry["instruction"] = TrafficControl.STAY
 				on_stay.call(entry["body"])
 	var v: JumpVortex = gate.vortex
 	if hold and v.is_active() and v.direction == JumpVortex.Direction.DEPARTURE:

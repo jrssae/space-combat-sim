@@ -565,3 +565,19 @@ fn a_split_twins_guns_pair_both_ways_and_unpair_when_one_goes() {
     m.remove(b);
     assert_eq!(m.partner_of(a), None, "a gone partner leaves the lead alone");
 }
+
+#[test]
+fn pairing_a_gun_again_frees_its_old_partner() {
+    let mut m = Mounts::default();
+    let a = m.add(1, 1, 7, 0, Vector3::ZERO, Vector3::new(0.0, 1.0, 0.0), 200.0, 3.0, gun());
+    let b = m.add(2, 1, 7, 0, Vector3::ZERO, Vector3::new(0.0, 1.0, 0.0), 200.0, 3.0, gun());
+    let c = m.add(3, 1, 7, 0, Vector3::ZERO, Vector3::new(0.0, 1.0, 0.0), 200.0, 3.0, gun());
+    assert!(m.pair(a, b));
+    assert!(m.pair(a, c));
+    assert_eq!((m.partner_of(a), m.partner_of(c)), (Some(c), Some(a)));
+    assert_eq!(m.partner_of(b), None, "the old partner is a single gun again");
+    assert!(!m.follows[b], "and leads its own picks");
+    assert!(m.pair(c, b), "the second gun of one pair can lead another");
+    assert_eq!(m.partner_of(a), None, "its old lead is left single");
+    assert!(!m.follows[a] && !m.follows[c] && m.follows[b]);
+}

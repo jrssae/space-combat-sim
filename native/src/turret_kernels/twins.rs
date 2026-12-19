@@ -8,6 +8,9 @@ impl Mounts {
         if lead == other || !self.has(lead) || !self.has(other) {
             return false;
         }
+        // A gun paired before leaves its old partner a single gun, free to lead again.
+        self.unpair(lead);
+        self.unpair(other);
         self.partner[lead] = other as i64;
         self.partner[other] = lead as i64;
         self.follows[lead] = false;
@@ -27,6 +30,7 @@ impl Mounts {
             self.follows[p] = false;
         }
         self.partner[slot] = -1;
+        self.follows[slot] = false;
     }
 }
 

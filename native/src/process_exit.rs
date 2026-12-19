@@ -18,8 +18,12 @@ impl ScsProcessExit {
     }
 
     /// Ends the process `seconds` from now if it is still there by then. An engine that shuts down in time takes this with it.
+    /// A wait that is not a finite number (NaN, infinity) sets no backstop rather than ending the process at once.
     #[func]
     fn exit_after(&self, seconds: f64, code: i32) {
+        if !seconds.is_finite() {
+            return;
+        }
         let wait = std::time::Duration::from_secs_f64(seconds.max(0.0));
         std::thread::spawn(move || {
             std::thread::sleep(wait);

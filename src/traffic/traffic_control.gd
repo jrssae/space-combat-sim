@@ -11,7 +11,6 @@ extends Node
 const HOLD: StringName = &"hold"
 const LINE_UP: StringName = &"line_up"
 const CLEARED: StringName = &"cleared"
-const STAY: StringName = &"stay"
 ## Every guarded place's control, for the console and `TrafficCenter`.
 const GROUP: StringName = &"traffic_controls"
 ## Before the brains' launch and `TrafficCenter`, so this tick's orders go with this tick's job.
