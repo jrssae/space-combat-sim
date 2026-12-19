@@ -4,7 +4,7 @@
 CLAUDE.md 2047 tokens # the maintainer's fan-model rule in "What this is", worded by them (M10-T148, 2026-12-16)
 docs/assets-capital/shared.md 17071 tokens
 docs/assets-station/exterior.md 14507 tokens
-docs/milestones/m10/decisions.md 25661 tokens # T127 moved M10's Q table here verbatim from the milestone file; each new answer raises this row (2026-12-14)
+docs/milestones/m10/decisions.md 25914 tokens # T127 moved M10's Q table here verbatim from the milestone file; each new answer raises this row (2026-12-14)
 docs/research-notes.md 18525 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12657 tokens # shrink-only (AC6); grew by the M9.6 row (planned 2026-12-11), the inserted milestones' dates (M9.6-T01) and the items carried from M9.6 (2026-12-12)
