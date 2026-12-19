@@ -152,9 +152,9 @@ func whole_mesh() -> Mesh:
 	return MeshAssets.load_textured(_dir, _mesh_entry)
 
 
-## The piece's outline solid (`MeshAssets.outline_mesh`), in its far mesh's frame when it has one; null without one.
+## The piece's outline solid (`OutlineAssets.outline_mesh`), in its far mesh's frame when it has one; null without one.
 func outline_mesh() -> Mesh:
-	return MeshAssets.outline_mesh(_dir, _mesh_entry)
+	return OutlineAssets.outline_mesh(_dir, _mesh_entry)
 
 
 ## The drawn meshes' box in the piece's frame: the whole mesh's, or every section's together.

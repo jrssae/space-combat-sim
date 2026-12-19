@@ -80,7 +80,7 @@ static func chunk_mesh(dir: String, file: String, piece: Dictionary = {}) -> Mes
 	if not piece.is_empty() and piece != hull:
 		return section_mesh(dir, piece, file)
 	var parent: Mesh = load_textured(dir, hull) if not hull.is_empty() else null
-	var mesh: Mesh = _imported_mesh(path) if parent != null else null
+	var mesh: Mesh = imported_mesh(path) if parent != null else null
 	if mesh == null:
 		push_warning("MeshAssets: %s or its parent's mesh is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
@@ -103,7 +103,7 @@ static func section_mesh(dir: String, entry: Dictionary, file: String) -> Mesh:
 	var path: String = dir.path_join(file)
 	if _cache.has(path):
 		return _cache[path]
-	var mesh: Mesh = _imported_mesh(path)
+	var mesh: Mesh = imported_mesh(path)
 	if mesh == null:
 		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
@@ -123,7 +123,7 @@ static func interior_mesh(dir: String, entry: Dictionary, hull: Mesh) -> Mesh:
 	var path: String = dir.path_join(String(entry.get("interior_file", "")))
 	if _cache.has(path):
 		return _cache[path]
-	var mesh: Mesh = _imported_mesh(path)
+	var mesh: Mesh = imported_mesh(path)
 	if mesh == null:
 		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
@@ -177,7 +177,7 @@ static func prop_mesh(dir: String, surface: Dictionary, file: String, world_deta
 	var path: String = dir.path_join(file)
 	if _cache.has(path):
 		return _cache[path]
-	var mesh: Mesh = _imported_mesh(path)
+	var mesh: Mesh = imported_mesh(path)
 	if mesh == null:
 		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
@@ -204,7 +204,7 @@ static func load_textured(dir: String, entry: Dictionary, sheen: bool = true) ->
 	var path: String = dir.path_join(String(entry.get("file", "")))
 	if _cache.has(path):
 		return _cache[path]
-	var mesh: Mesh = _imported_mesh(path)
+	var mesh: Mesh = imported_mesh(path)
 	if mesh == null:
 		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
@@ -221,24 +221,6 @@ static func load_textured(dir: String, entry: Dictionary, sheen: bool = true) ->
 			_lamps_dark[material] = _surface_material(dir, surface.merged({"emissive_strength": 0.0}, true), livery, sheen)
 	_cache[path] = mesh
 	return mesh
-
-
-## The outline solid a manifest mesh entry names (`entry.outline`, `tools/procgen/core/outline_mesh.py`): what an unknown
-## contact's outline is drawn from (Q181), in the frame of the entry's far mesh, or of its own without one. Cached per file;
-## null when the entry has none or its glb is not imported.
-static func outline_mesh(dir: String, entry: Dictionary) -> Mesh:
-	var outline: Dictionary = entry.get("outline", {})
-	var file: String = String(outline.get("file", ""))
-	if file.is_empty():
-		return null
-	var path: String = dir.path_join(file)
-	if not _cache.has(path):
-		var mesh: Mesh = _imported_mesh(path)
-		if mesh == null:
-			push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
-			return null
-		_cache[path] = mesh
-	return _cache[path]
 
 
 ## Whether a hull surface's material is its running lamps' (M10-T97), which go out with the ship's running lights.
@@ -593,8 +575,8 @@ static func _texture(path: String) -> Texture2D:
 	return load(path) as Texture2D
 
 
-# The first mesh of an imported glb scene.
-static func _imported_mesh(path: String) -> Mesh:
+## The first mesh of an imported glb scene; null when the file is missing or not imported.
+static func imported_mesh(path: String) -> Mesh:
 	if not ResourceLoader.exists(path):
 		return null
 	var scene := load(path) as PackedScene

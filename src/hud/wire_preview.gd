@@ -7,7 +7,7 @@ extends SubViewport
 ## viewport is `UPDATE_DISABLED` and the node does not process. A mesh's edges are found once (`FeatureEdgeJob`, a slice a
 ## frame) and kept for the session.
 ##
-## `outline_only` (an unknown contact, Q176, Q181): the parts are the hull's outline solids (`MeshAssets.outline_mesh`), no
+## `outline_only` (an unknown contact, Q176, Q181): the parts are the hull's outline solids (`OutlineAssets.outline_mesh`), no
 ## lines are found or drawn, and the pass over the view draws only where the solid meets empty space (`wire_silhouette`), so
 ## nothing inside the outline shows.
 ##

@@ -130,12 +130,12 @@ static func outline_parts_of(body: Node) -> Array[Dictionary]:
 		return out
 	var dir: String = ShipSpec.ASSET_ROOT.path_join(asset_id)
 	var manifest: Dictionary = MeshAssets.read_manifest(asset_id)
-	var hull: Mesh = MeshAssets.outline_mesh(dir, manifest.get("mesh", {}))
+	var hull: Mesh = OutlineAssets.outline_mesh(dir, manifest.get("mesh", {}))
 	if hull == null:
 		return out
 	out.append({"mesh": hull, "transform": Transform3D.IDENTITY})
 	var pods: CargoPods = CargoPods.of(body as Ship) if body is Ship else null
-	var pod: Mesh = MeshAssets.outline_mesh(dir, (manifest.get("pod", {}) as Dictionary).get("mesh", {})) if pods != null else null
+	var pod: Mesh = OutlineAssets.outline_mesh(dir, (manifest.get("pod", {}) as Dictionary).get("mesh", {})) if pods != null else null
 	if pod != null:
 		for mounted: Dictionary in pods.mounted_parts():
 			out.append({"mesh": pod, "transform": mounted["transform"]})

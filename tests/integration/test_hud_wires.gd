@@ -86,7 +86,7 @@ func test_every_hull_that_can_be_unknown_has_its_outline() -> void:
 			var entry: Dictionary = entries[name]
 			var outline: Dictionary = entry.get("outline", {})
 			assert_false(outline.is_empty(), "%s %s: its outline is built" % [asset_id, name])
-			var mesh: Mesh = MeshAssets.outline_mesh(ShipSpec.ASSET_ROOT.path_join(asset_id), entry)
+			var mesh: Mesh = OutlineAssets.outline_mesh(ShipSpec.ASSET_ROOT.path_join(asset_id), entry)
 			assert_not_null(mesh, "%s %s: its outline is imported" % [asset_id, name])
 			if mesh != null:
 				assert_eq(mesh.get_surface_count(), 1, "%s %s: one plain solid" % [asset_id, name])
