@@ -14,6 +14,8 @@ native/src/turret_rows.rs        + add_grid_mount, set_grid_free, grid_free_side
 native/src/surface.rs            + enters_from_outside: a line entering a volume its start is not inside
 src/world/station_grid.gd        StationGrid: the 17 mounts of data/station/grid_mounts.json (Q164), their turrets, flashes,
                                  provider and command `grid`
+src/world/station_alert.gd       StationAlert (M10-T160, Q172): a hostile within 40 km (data/station/alert.json) raises it,
+                                 the cargo pods' quiet clears it; polled once a second; provider and command `alert`
 src/world/station_grid_lights.gd StationGridLights (M7-T57): a flood emitter ahead of and above S3-H, S1-I and S2-I; provider
                                  `grid_lights`
 src/combat/turret_mount.gd       + host (the body a mount binds to), grid_kind, the intercepted signal, knocked_out
@@ -156,8 +158,15 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   casemates (twins and rapids) outside the side walls are back-mounted: `up` (the yaw axis) lies along the hull, `forward` is the
   hull's normal at the door, which lies flush with the skin; deck bays give `up` as the normal and `forward` as the rest bearing.
   No stowed turret stands more than 2 m proud of the hull around it. `left_out` keeps the places held back (the ring's twins E2, the
-  cone's rapids C2, a second aft pair C1b): moving a line into `mounts` builds it. The grid's mounts start out and stow while
-  the grid is off (`StationGrid.set_on`). Balance on this layout is M10-T157's (`test_station_grid_balance` fails it today).
+  cone's rapids C2, a second aft pair C1b): moving a line into `mounts` builds it. The grid's mounts start stowed.
+- **Standing down (M10-T160, Q172).** The grid is up (mounts out, the core's `grid_off` clear) only while the station's alert is
+  raised, Control has it on (`StationGrid.set_on`) and the station has power (`set_powered`); otherwise it stows and holds all
+  fire, interceptors included. `StationAlert` looks once a second of sim time for a ship the station takes for hostile within
+  `threat_radius_km` (40) of its centre: the fighters in Jolt from the core's rows (`ships_near`), the capitals in play and the
+  far tier's rows; hulks and the showcase's targets never count. A hostile raises it at once; `CargoRaidWatch.RESUME_S` (10 s)
+  after the last one has gone the all clear stows the grid again, as the cargo pods resume. `StationGrid.is_on` is Control's
+  switch with power, `is_up` whether the grid is up now. Control's sitrep counts raiders with the same check
+  (`StationAlert.hostiles_within`, its own 30 km) and says `ONLINE, STANDING BY` while the grid waits for the alert. Balance on this layout is M10-T157's (`test_station_grid_balance` fails it today).
   `test_station_grid_layout`.
 - **Mounts as target points** (for T10's raids). `ScsSimCore.grid_points()` gives `[slots, kinds, World places, alive]` for
   every grid mount in slot order from the rows as they stand (`grid_kernels::mount_points`; alive = bound to a usable row,

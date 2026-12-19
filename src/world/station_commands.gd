@@ -6,7 +6,8 @@ extends CommsOrders
 ##
 ## - **Launch wing** (a ring of Alpha, Beta, Delta, Zeta, All): `LaunchDirector.launch_wing`; a wing still out or in the bay says so.
 ## - **Recall fighters**: `DockingDirector.recall_all`, every fighter of the station's, the player's wingmen too, docks and stays.
-## - **Defense grid** on/off: `StationGrid.set_on` (a core flag: off, no gun or interceptor fires).
+## - **Defense grid** on/off: `StationGrid.set_on` (off, no gun or interceptor fires; on, the grid still stands down until the
+##   station's alert, Q172).
 ## - **Fire support** on/off: covering fire round the player's ship, `StationGrid.set_cover` (the core's pick takes hostiles within
 ##   `cover_radius_m` of the player first, nearest the player first, latched or not). A toggle; it follows the player's ship.
 ## - **Shelter civilians** on/off: `StationTraffic.set_shelter`.
@@ -194,7 +195,9 @@ func _sitrep(said: PackedStringArray) -> void:
 	said.append(_text("sitrep_raiders", {"RAIDERS": raiders_near(), "KM": roundi(raider_scan_km)}))
 	var grid: StationGrid = _grid()
 	var state: String = "OFFLINE"
-	if grid != null and grid.is_on():
+	if grid != null and grid.is_on() and not grid.is_up():
+		state = "ONLINE, STANDING BY"  # stowed until a hostile comes near (Q172)
+	elif grid != null and grid.is_on():
 		state = "ONLINE, " + ("WEAPONS FREE" if not grid.free_sides().is_empty() else "HOLDING FIRE")
 		if grid.health != null and grid.health.out_count() > 0:
 			state += ", %d MOUNTS DOWN" % grid.health.out_count()
@@ -203,18 +206,10 @@ func _sitrep(said: PackedStringArray) -> void:
 	said.append(_text("sitrep_grid", {"GRID": state}))
 
 
-## Hostile ships within `raider_scan_km` of the station.
+## Hostile ships within `raider_scan_km` of the station, as the station's alert counts them (`StationAlert.hostiles_within`).
 func raiders_near() -> int:
-	var s: Station = station()
-	if s == null or services.ships == null:
-		return 0
-	var reach: float = raider_scan_km * 1000.0
-	var n: int = 0
-	for c: Combatant in services.ships.alive():
-		if is_instance_valid(c.ship) and Factions.is_hostile(s.targetable.faction, c.targetable.faction_seen_by(s.targetable.faction)) \
-				and c.ship.global_position.distance_to(s.global_position) <= reach:
-			n += 1
-	return n
+	var grid: StationGrid = _grid()
+	return grid.alert.hostiles_within(raider_scan_km * 1000.0) if grid != null and grid.alert != null else 0
 
 
 func _grid() -> StationGrid:

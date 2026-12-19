@@ -219,6 +219,7 @@ func test_sitrep_reports_sections_wings_raiders_and_the_grid() -> void:
 	var section: String = str(station.sections.sections[0]["name"])
 	station.sections.damage(0, StationSections.SECTION_HEALTH * 0.5)
 	assert_true(_run("spawn raider idle").ok)
+	await get_tree().physics_frame  # the raider into the core's rows, where the station's alert counts it
 	_run("stationcmd grid off")
 	said = main.station_commands.run(&"sitrep")["lines"]
 	assert_eq(said[0], "SITREP. HULL: %s 50%%" % section.to_upper())

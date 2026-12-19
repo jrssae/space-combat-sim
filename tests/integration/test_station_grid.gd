@@ -104,6 +104,7 @@ func test_the_17_mounts_bind_to_the_turret_rows_with_their_kinds_and_stow_while_
 		return
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	await _ticks(2)
 	var grid: StationGrid = station.grid
 	assert_eq(grid.mounts.size(), 17, "Q164's mounts")
@@ -145,6 +146,7 @@ func test_a_drum_mount_turns_with_the_drum_and_fires_from_where_it_put_it() -> v
 	_raider(_at_mount("D1", 900.0))
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	await _ticks(2)
 	# Each of its shots, with where the drum put its pivot in the same tick.
 	var starts: Array = []
@@ -171,6 +173,7 @@ func test_the_guns_never_fire_first_and_open_on_the_side_that_fired() -> void:
 	var near_friend: Combatant = scene.ship(ALLY, Factions.EARTH_ALLIANCE, "NEAR", _at_mount("W1-Ts", 600.0))
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	await _ticks(180)
 	assert_eq(_gun_shots(), 0, "a hostile in range is not fired on before it fires")
 	assert_eq(station.grid.free_sides().size(), 0)
@@ -206,6 +209,7 @@ func test_a_twin_turrets_two_guns_take_two_drones_at_different_bearings_each_on_
 		drone.damageable.invulnerable = true
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	var twin: TurretMount = station.grid.mount("W1-Ts")
 	assert_gt(twin.twin_slot(), -1, "a twin holds a second gun in the core")
 	assert_eq(int(twin.rig_state()["partner"]), twin.twin_slot(), "paired with it")
@@ -249,6 +253,7 @@ func test_the_stations_hull_hides_a_target_from_a_gun() -> void:
 	var below: Combatant = _raider(Vector3(c1_at.x, -900.0, c1_at.z), "BELOW")
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	station.grid.set_free(Factions.RAIDERS, true)
 	var c1: TurretMount = station.grid.mount("C1-Ts")
 	await _ticks(180)
@@ -267,6 +272,7 @@ func test_a_bolt_of_the_stations_side_stops_on_its_hull_without_harm_with_friend
 		return
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	await _ticks(2)
 	var whole: float = _health_total()
 	# Aft, out of every interceptor's reach, straight down onto the hull.
@@ -286,6 +292,7 @@ func test_interceptor_pulses_meet_bolts_and_missiles_at_the_hull_at_a_capped_rat
 		return
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	await _ticks(2)
 	var over: Vector3 = _at_mount("S2-I", 1100.0)
 	var down := Vector3(0.0, -350.0, 0.0)
@@ -336,6 +343,7 @@ func test_an_interceptor_fires_its_barrels_in_turn_and_its_pulses_can_miss() -> 
 		return
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	await _ticks(2)
 	var s1: TurretMount = station.grid.mount("S1-I")
 	var barrels: Array = scene.sim.core.battery_state(s1.slot())
@@ -406,6 +414,7 @@ func test_a_mount_worn_down_by_hits_near_it_is_knocked_out_until_repaired() -> v
 	raider.damageable.invulnerable = true  # the heavy cannon beside it would bring it down before the repair is seen
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	station.grid.set_free(Factions.RAIDERS, true)
 	await _ticks(300)
 	assert_gt(int(scene.state(w1)["shots"]), 0, "W1-Ts fires while whole")

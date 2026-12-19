@@ -66,6 +66,7 @@ func test_a_lifted_heavy_cannon_hits_a_crossing_fighter_at_2_km() -> void:
 	raider.ship.linear_velocity = velocity
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	_alone(heavy)
 	station.grid.set_free(Factions.RAIDERS, true)
 	await _ticks(60 * 30)
@@ -88,6 +89,7 @@ func test_the_ramp_heavy_cannon_rests_pointing_at_the_zenith() -> void:
 		return
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	var heavy: TurretMount = station.grid.mount("S3-H")
 	var entry: Dictionary = station.hardpoints.mount("S3-H")
 	assert_almost_eq(rad_to_deg((entry["up"] as Vector3).angle_to(Vector3.UP)), 20.0, 1.0, "its base leans with the ramp")
@@ -116,6 +118,7 @@ func test_an_interceptor_shows_the_line_of_the_pulse_it_fires() -> void:
 		return
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	await _ticks(2)
 	var ic: TurretMount = station.grid.mount("S1-I")
 	_alone(ic)
@@ -159,6 +162,7 @@ func test_an_interceptors_pulse_starts_at_the_drawn_barrel_tip_at_30_m_and_at_lo
 		return
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	await _ticks(2)
 	var ic: TurretMount = station.grid.mount("S1-I")
 	_alone(ic)

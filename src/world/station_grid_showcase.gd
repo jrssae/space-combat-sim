@@ -311,6 +311,14 @@ func stand_down(on: bool) -> void:
 				sim.core.set_turret_live(s, not on and m.can_process())
 
 
+## Whether `body` is one of the showcase's own targets (the station's alert never counts them).
+func owns(body: Node) -> bool:
+	for ship: Combatant in [_target, _second]:
+		if ship != null and ship.ship == body:
+			return true
+	return false
+
+
 # Tells the guns (or, with `batteries`, the interceptors) the one thing they may shoot at; a split twin's second gun takes
 # `second_id` when there is one.
 func _tell(batteries: bool, id: int, second_id: int = 0) -> void:

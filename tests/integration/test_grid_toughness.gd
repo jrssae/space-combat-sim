@@ -33,6 +33,7 @@ func test_a_heavy_bolt_takes_two_of_the_grids_pulses_and_a_plain_one_one() -> vo
 	station.set_spinning(false)
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station)  # a hostile near brings the grid up (Q172)
 	await _ticks(2)
 	var entry: Dictionary = station.hardpoints.mount("S2-I")
 	var over: Vector3 = station.to_world((entry["position"] as Vector3) + (entry["up"] as Vector3).normalized() * 1100.0, entry["body"])

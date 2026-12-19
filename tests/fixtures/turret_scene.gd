@@ -99,6 +99,23 @@ func attach() -> SimCore:
 	return sim
 
 
+## Brings `station`'s defense grid up as a hostile near it does (Q172: the grid stands down until the station's alert): with
+## `lookout`, an idle raider 35 km off the station, beyond every gun's reach and kept out of `ships`; then the alert looks at
+## once and this waits until every mount stands out of its bay. The lookout, or null. Call after `attach`.
+func grid_up(station: Station, lookout: bool = true) -> Combatant:
+	var tree: SceneTree = space.get_tree()
+	var c: Combatant = null
+	if lookout:
+		c = ship(&"raider_fighter", Factions.RAIDERS, "LOOKOUT", station.global_position + Vector3(0.0, 0.0, 35000.0))
+		ships.erase(c)
+	await tree.physics_frame  # into the core's rows
+	station.grid.alert.poll(SimClock.now())
+	var t0: float = SimClock.now()
+	while station.grid.deployed_count() < station.grid.bound_count() and SimClock.now() - t0 < 15.0:
+		await tree.physics_frame
+	return c
+
+
 ## A turret's state in the core.
 func state(m: TurretMount) -> Dictionary:
 	return sim.core.turret_state(m.slot())
