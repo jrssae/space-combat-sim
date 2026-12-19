@@ -1,8 +1,9 @@
 """Takes out the faces a source model draws twice in one plane: where faces of two pieces face the same way, lie within the flicker
 gap of each other and overlap (``coplanar.flicker_hits``), the face behind loses the part the other covers; a face wholly covered
 goes. Two faces in the very same plane: the larger piece's face loses, so a panel laid flush on a plate stays and the plate under
-it is cut away. Triangles a piece repeats corner for corner, in the same winding, go too. Every new corner is a weighted sum of
-its triangle's corners, so the caller carries normals and UVs over with the same weights.
+it is cut away. Triangles a piece repeats corner for corner, in the same winding, go too, and where one piece draws a surface
+twice in one plane, triangulated two ways (a hatch panel the source holds twice), the copy that comes later gives way. Every new
+corner is a weighted sum of its triangle's corners, so the caller carries normals and UVs over with the same weights.
 
 Plain arithmetic only (no libm calls), so a build gives the same bits on every machine."""
 
@@ -99,6 +100,18 @@ def overlaps(tris: np.ndarray, owner: np.ndarray, gap_m: float = GAP_M) -> list[
     """Each pair (i, j), i < j, of different owners' triangles that face the same way, lie parallel (``PARALLEL``), nearer each
     other than ``gap_m`` (``coplanar.face_gap``) and overlap: a superset of the pairs the flicker scan pairs
     (``coplanar.flicker_hits``), however its rounding of the normals falls."""
+    return _pairs(tris, owner, gap_m, same=False)
+
+
+def self_overlaps(tris: np.ndarray, owner: np.ndarray, gap_m: float = TIE_M) -> list[tuple[int, int]]:
+    """Each pair (i, j), i < j, of one owner's triangles that face the same way in one plane (nearer each other than ``gap_m``) and
+    overlap: a surface the source draws twice, triangulated two ways, which the renderer cannot order. Triangles that only share
+    an edge do not overlap."""
+    return _pairs(tris, owner, gap_m, same=True)
+
+
+def _pairs(tris: np.ndarray, owner: np.ndarray, gap_m: float, same: bool) -> list[tuple[int, int]]:
+    """``overlaps`` (``same`` false: pairs of different owners) or ``self_overlaps`` (``same``: pairs within one owner)."""
     n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
     length = np.sqrt(np.einsum("ij,ij->i", n, n))
     ok = length > 1e-9
@@ -112,7 +125,8 @@ def overlaps(tris: np.ndarray, owner: np.ndarray, gap_m: float = GAP_M) -> list[
     first, second = [], []
     for key, members in groups.items():
         near = np.array(members + groups.get((*key[:3], key[3] + 1), []), dtype=np.int64)
-        if len(np.unique(owner[near])) < 2:
+        # Nothing to pair: no owner twice (``same``), or only one owner.
+        if len(near) < 2 or len(np.unique(owner[near])) == (len(near) if same else 1):
             continue
         rows = np.array(members, dtype=np.int64)
         axis = int(np.argmax(hi[near].max(axis=0) - lo[near].min(axis=0)))
@@ -121,7 +135,8 @@ def overlaps(tris: np.ndarray, owner: np.ndarray, gap_m: float = GAP_M) -> list[
             i = rows[start:start + 256, None]
             span = (hi[near, axis] > lo[i, axis].min() - gap_m) & (lo[near, axis] < hi[i, axis].max() + gap_m)
             beside = near[span]
-            keep = ((owner[beside][None] != owner[i]) & (np.abs(d[beside][None] - d[i]) < BIN_M)
+            pair = (owner[beside][None] == owner[i]) & (beside[None] != i) if same else owner[beside][None] != owner[i]
+            keep = (pair & (np.abs(d[beside][None] - d[i]) < BIN_M)
                     & np.all(np.abs(n[beside][None] - n[i]) < PARALLEL, axis=2)
                     & np.all(hi[beside][None] > lo[i] - gap_m, axis=2)
                     & np.all(lo[beside][None] < hi[i] + gap_m, axis=2))
@@ -132,6 +147,8 @@ def overlaps(tris: np.ndarray, owner: np.ndarray, gap_m: float = GAP_M) -> list[
     if not first:
         return []
     pairs = np.unique(np.sort(np.stack([np.concatenate(first), np.concatenate(second)], axis=1), axis=1), axis=0)
+    if same:
+        pairs = pairs[~_hinged(tris, n, pairs)]
     pairs = pairs[(face_gap(tris, pairs[:, 0], pairs[:, 1]) < gap_m) & _apart_2d(tris, n, pairs)]
     found = []
     for i, j in pairs:
@@ -146,6 +163,21 @@ def overlaps(tris: np.ndarray, owner: np.ndarray, gap_m: float = GAP_M) -> list[
         if _area(poly) > SLIVER_M2:
             found.append((int(i), int(j)))
     return found
+
+
+def _hinged(tris: np.ndarray, n: np.ndarray, pairs: np.ndarray) -> np.ndarray:
+    """Which pairs share an edge, corner for corner, with their third corners on its two sides: neighbors in one surface, which
+    cannot overlap (most of a piece's coplanar pairs, left out before the slower clipping)."""
+    a, b = tris[pairs[:, 0]], tris[pairs[:, 1]]
+    same = np.all(a[:, :, None, :] == b[:, None, :, :], axis=3)  # corner k of a is corner m of b
+    edge = same.sum(axis=(1, 2)) == 2
+    lone_a, lone_b = np.argmin(same.any(axis=2), axis=1), np.argmin(same.any(axis=1), axis=1)  # the corner each does not share
+    rows = np.arange(len(pairs))
+    e0, e1 = a[rows, (lone_a + 1) % 3], a[rows, (lone_a + 2) % 3]
+    normal = n[pairs[:, 0]]
+    side_a = np.einsum("ij,ij->i", np.cross(e1 - e0, a[rows, lone_a] - e0), normal)
+    side_b = np.einsum("ij,ij->i", np.cross(e1 - e0, b[rows, lone_b] - e0), normal)
+    return edge & (side_a * side_b < 0.0)
 
 
 def _apart_2d(tris: np.ndarray, n: np.ndarray, pairs: np.ndarray) -> np.ndarray:
@@ -235,6 +267,9 @@ def _trim_once(tris: np.ndarray, gap_m: float) -> tuple[np.ndarray, np.ndarray, 
         else:  # one plane: the larger piece gives way, the lower-numbered on a tie
             loser = i if (size[owner[i]], owner[i]) > (size[owner[j]], owner[j]) else j
         covers[loser].append(j if loser == i else i)
+    for i, j in self_overlaps(tris, owner):  # a surface drawn twice in one piece: the copy that comes later gives way
+        if not (repeat[i] or repeat[j]):
+            covers[max(i, j)].append(min(i, j))
     source = [k for k in range(len(tris)) if not repeat[k] and k not in covers]
     weights = [np.eye(3)] * len(source)
     stats = {"repeats": float(repeat.sum()), "trimmed": 0.0, "removed": 0.0, "area_m2": 0.0}
@@ -291,4 +326,4 @@ def apply(weights: np.ndarray, corners: np.ndarray) -> np.ndarray:
     return np.einsum("kij,kjm->kim", weights, corners)
 
 
-__all__ = ["GAP_M", "PARALLEL", "SLIVER_M2", "TIE_M", "apply", "overlaps", "trim", "trim_mesh"]
+__all__ = ["GAP_M", "PARALLEL", "SLIVER_M2", "TIE_M", "apply", "overlaps", "self_overlaps", "trim", "trim_mesh"]

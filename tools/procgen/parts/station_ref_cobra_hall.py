@@ -240,18 +240,23 @@ def hall() -> Mesh:
         b.quad([[-x, deck, a], [x, deck, a], [x, deck, c], [-x, deck, c]], (0.0, -1.0, 0.0), DECK)
     for d in doors:
         for s in (-1.0, 1.0):
-            b.quad([[s * wx, deck, d - hz], [s * x, deck, d - hz], [s * x, deck, d + hz], [s * wx, deck, d + hz]], (0.0, -1.0, 0.0), DECK)
-            # The slot the leaves slide into: its floor (the deck's top), its roof (the plate's underside), its far wall.
-            b.quad([[s * wx, deck + 0.01, d - hz], [s * xs, deck + 0.01, d - hz], [s * xs, deck + 0.01, d + hz],
-                    [s * wx, deck + 0.01, d + hz]], (0.0, 1.0, 0.0), STEEL)
+            # Past the rim's stripe, whose underside is the floor there.
+            b.quad([[s * (wx + 0.8), deck, d - hz], [s * x, deck, d - hz], [s * x, deck, d + hz], [s * (wx + 0.8), deck, d + hz]],
+                   (0.0, -1.0, 0.0), DECK)
+            # The slot the leaves slide into: its floor (the deck's top, past the rim's stripe), its roof (the plate's underside), its
+            # far wall.
+            b.quad([[s * (wx + 0.8), deck + 0.01, d - hz], [s * xs, deck + 0.01, d - hz], [s * xs, deck + 0.01, d + hz],
+                    [s * (wx + 0.8), deck + 0.01, d + hz]], (0.0, 1.0, 0.0), STEEL)
             b.quad([[s * hx, plate, d - hz], [s * xs, plate, d - hz], [s * xs, plate, d + hz], [s * hx, plate, d + hz]], (0.0, -1.0, 0.0), STEEL)
             b.quad([[s * xs, deck, d - hz], [s * xs, plate, d - hz], [s * xs, plate, d + hz], [s * xs, deck, d + hz]], (-s, 0.0, 0.0), STEEL)
-            # The well's rim striped, in the bay and on the slot's floor.
-            _stripes(b, (min(s * wx, s * (wx + 0.8)), deck - 0.06, d - hz), (max(s * wx, s * (wx + 0.8)), deck, d + hz), 2)
-            _stripes(b, (min(s * wx, s * (wx + 0.8)), deck + 0.01, d - hz), (max(s * wx, s * (wx + 0.8)), deck + 0.05, d + hz), 2)
+            # The well's rim striped, in the bay up to the slot's floor and between the stripes fore and aft, and on that floor: no
+            # two of the stripes' faces in one plane, nor one just under the floor.
+            rim = (min(s * wx, s * (wx + 0.8)), max(s * wx, s * (wx + 0.8)))
+            _stripes(b, (rim[0], deck - 0.06, d - hz + 0.8), (rim[1], deck + 0.01, d + hz - 0.8), 2)
+            _stripes(b, (rim[0], deck + 0.01, d - hz), (rim[1], deck + 0.05, d + hz), 2)
         for z, s in ((d - hz, 1.0), (d + hz, -1.0)):
             b.quad([[-xs, deck, z], [xs, deck, z], [xs, plate + 0.05, z], [-xs, plate + 0.05, z]], (0.0, 0.0, s), MACHINERY)
-            _stripes(b, (-wx - 0.8, deck - 0.06, min(z, z + s * 0.8)), (wx + 0.8, deck, max(z, z + s * 0.8)), 0)
+            _stripes(b, (-wx - 0.8, deck - 0.06, min(z, z + s * 0.8)), (wx + 0.8, deck + 0.01, max(z, z + s * 0.8)), 0)
     hang = cobra.HANG_R - cobra.DOOR_R
     t0, t1 = hang + TRACK_Y[0], hang + TRACK_Y[1]
     # The track down the bay's middle, on the ceiling's beams: an I-beam whose lower flange carries the trolleys' wheels.
