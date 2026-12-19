@@ -5,9 +5,10 @@ extends TestSteps
 const SPEED_UP: float = 4.0
 const DOGFIGHT_PATH: String = "res://data/scenarios/dogfight.json"
 const DOGFIGHT_SECONDS: float = 45.0
-## AC13: the hit and ram resolvers together, per tick. A kill's effects run inside the resolve and a busy machine doubles the worst tick
-## (see test_m2_run), so the 99th percentile is what is asserted and the worst is recorded.
-const RESOLVER_BUDGET_US: int = 2000
+## AC13: the hit and ram resolvers together, per tick. A kill's effects run inside the resolve, and on a machine with every thread
+## busy the scheduler pushes 1.5 to 2.5% of ticks to several ms, so the 95th percentile is what is asserted (it holds under load
+## yet fails at about twice the cost) and the median, 99th percentile and worst are recorded.
+const RESOLVER_BUDGET_US: int = 1000
 const MAX_LIGHTS: int = 8
 
 var main: Main
@@ -127,7 +128,8 @@ func test_the_dogfight_records_the_ai_time_and_holds_the_resolver_budget() -> vo
 	Engine.time_scale = 1.0
 	assert_eq(ships_at_start, 10, "four allies and six raiders")
 	assert_gt(hit_resolver.hits_total, 0, "the sides met")
-	var resolve_p99: int = _percentile(resolvers, 0.99)
-	gut.p("M3 dogfight, %d ticks: ai.think_us median %d p99 %d worst %d; hit + ram resolve median %d p99 %d worst %d" % [think.size(),
-			_percentile(think, 0.5), _percentile(think, 0.99), _percentile(think, 1.0), _percentile(resolvers, 0.5), resolve_p99, _percentile(resolvers, 1.0)])
-	WallClockBudget.assert_under(self, resolve_p99, RESOLVER_BUDGET_US, "AC13: the hit and ram resolvers stay under 2 ms a tick (p99)")
+	var resolve_p95: int = _percentile(resolvers, 0.95)
+	gut.p("M3 dogfight, %d ticks: ai.think_us median %d p99 %d worst %d; hit + ram resolve median %d p95 %d p99 %d worst %d" % [
+			think.size(), _percentile(think, 0.5), _percentile(think, 0.99), _percentile(think, 1.0), _percentile(resolvers, 0.5),
+			resolve_p95, _percentile(resolvers, 0.99), _percentile(resolvers, 1.0)])
+	WallClockBudget.assert_under(self, resolve_p95, RESOLVER_BUDGET_US, "AC13: the hit and ram resolvers stay under 1 ms a tick (p95)")
